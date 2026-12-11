@@ -1,6 +1,6 @@
 # The railway's course: laid by the simulation and kept (`ways.rail_course`, off)
 
-**10 December 2026, roads stage 5b.** Born asleep: off under the game's rules, and nothing in the economy reads what it lays. The code is `crates/isostate-core/src/rail_course.rs`; its test is `tests/rail_course.rs`.
+**10 December 2026, roads stage 5b; priced the same day.** Born asleep: off under the game's rules, and nothing in the economy reads what it lays. The code is `crates/isostate-core/src/rail_course.rs`; its test is `tests/rail_course.rs`.
 
 ## Why
 
@@ -11,7 +11,7 @@ The promoters (`ways.rs`) choose a railway's route over the 2 km cells, and the 
 With the switch on, the year a line is promoted (`ways::promote` calls `rail_course::promoted` once the project is made):
 
 - **A point in each cell of the line**, chosen the first year a line reaches the cell and never moved (`choose_point`). Of the cell's meeting place and the 81 spots the roads try for a place, the dry ones off a river's band, not on a town's built square, and no steeper than a cart takes, it is the one where the straight lengths to the points on either side cost the railway least, each cell of distance from the meeting place costing half a cell of open line (the roads' `LEAN`). A town's built squares (house blocks and parks, as the squares book holds them) are priced at the road card's town price, four times open ground, so a station stands at the edge of an old town, near its market.
-- **Each point's level**, chosen with it (`point_levels`) and kept: of the levels that keep every two neighbouring points of the line within the ruling grade, 1 in 100, over the straight line between them (as the finder reads that line, `finder::straight_reach`), those that move least earth at the points themselves. Points kept before hold their levels, so lines meet at one level and a branch added later moves nothing. Only where two kept points lie further apart than the ruling grade climbs is the step between them allowed the bank, 1 in 37.7, and past that it is free (and counted).
+- **Each point's level**, chosen with it (`point_levels`) and kept: of the levels that keep every two neighbouring points of the line within the ruling grade, 1 in 100, over the straight line between them (as the finder reads that line, `finder::straight_reach`), those that cost least at the points themselves (each the cheapest of its earth, a tunnel and a viaduct). Points kept before hold their levels, so lines meet at one level and a branch added later moves nothing. Only where two kept points lie further apart than the ruling grade climbs is the step between them allowed the bank, 1 in 37.7, and past that it is free (and counted).
 - **Each link's course**, between its two cells' points, found by the builder's search on the railway's card with its two ends pinned to the points' kept levels (`Field::ends`), and graded (`lay_link`). Its formation is kept, and later railways ride it (only railways' formations: a railway does not ride a road's).
 - **Its quantities, apart from its prices** (`Quantities`): its length, the metres climbed and fallen, the earth cut and banked, the steepest grade along it, and its structures, each by kind (bridge, viaduct, tunnel, bank, cutting), where it begins, its length and its greatest height or depth. The card prices them; it does not compute them, so a later price list can price the same quantities.
 
@@ -26,13 +26,43 @@ Laid on the same box as a road's (`finder::LandBox`), with the roads' reading of
 | ruling grade | 1 in 100 | the Settle and Carlisle (`railways::RULING`, docs/rules/railways.md, "What a climb costs") |
 | bank | 1 in 37.7 | the Lickey Incline (`railways::BANK`) |
 | earth | Gillespie's 1/110 hand-month a cubic metre, side slopes 1.5 to 1 | the roads' (docs/rules/courses.md, "The builder's way") |
-| a tunnel | a cutting deeper than 67 m; its earth priced to 67 m only | the viewer's `rails::metres::TUNNEL` |
-| a viaduct | a bank higher than 47 m; its earth priced to 47 m only | the viewer's `rails::metres::VIADUCT` |
+| a tunnel | 20.9 hand-months a metre, and 0.0111 more for each metre of cover (`TUNNEL_HM`, `COVER_HM`) | the median of six tunnels, and Simms's shafts: "The price list" below |
+| a viaduct | 0.90 hand-months a metre of length for each metre of height (`VIADUCT_HM`) | the median of four viaducts: "The price list" below |
 | a town's built square | 6 against open ground's 2 | the road card's `TOWN` |
 | standing water | refused | |
 | formations ridden | the railways' alone | |
 
-Tunnels and viaducts are counted, not priced: no source for their cost has been read (F. W. Simms, *Practical Tunnelling*, 1844, is still to read). A cutting or a bank is listed among the structures where it is deeper or higher than 2 m (`LISTED_M`, a threshold of the list, not a price).
+Each sample of a course costs the least of its earth (uncapped), a tunnel at its depth and a viaduct at its height, and is a tunnel or a viaduct where that is the cheapest (`finder::BuildStep::earth` and `class`). The thresholds follow from the prices: a cutting costs more than a tunnel from 36.7 m deep, and a bank more than a viaduct from 60.2 m high. A cutting or a bank is listed among the structures where it is deeper or higher than 2 m (`LISTED_M`, a threshold of the list, not a price). A road's card has no price for either and its arithmetic is as it was, to the bit.
+
+## The price list
+
+**10 December 2026.** Read directly, each cost turned into hand-months the same way: its money a metre over 22 working days of the day wage of an ordinary hand (a labourer or a navvy) of its trade and year, since the game's hand-month is one ordinary hand's month and Gillespie's earth is a labourer's work. A single-line tunnel is counted twice for the card's double line, as Woodhead was doubled by a second single bore.
+
+| work | years | £ a metre | day wage | hand-months a metre | what it includes |
+|---|---|---|---|---|---|
+| Blechingley tunnel | 1840-41 | 78.7 | 3s 6d, its labourers (Simms) | 20.4 | the whole tunnel: shafts, bricks, plant, inspection; Weald clay |
+| Saltwood tunnel | 1842-43 | 129.0 | 3s 3d, its labourers (Simms) | 36.1 | the whole tunnel; quicksand works |
+| Kilsby tunnel | 1835-38 | 144.4 | 3s 6d (Simms's of 1840, the nearest read) | 37.5 | its cost as given; quicksand and pumping |
+| Woodhead 1, twice | 1838-45 | 82.6 | 3s 6d (Simms's of 1840) | 21.5 | a single bore's cost, twice |
+| Standedge 1848, twice | 1846-48 | 82.6 | 5s, the navvies at Bramhope, 1845-49 | 15.0 | a single bore's cost, twice |
+| Blea Moor tunnel | 1872-75 | 45.3 | 5s 3d, its miners (no labourer's wage read) | 7.9 | its cost as given, 150 m of cover; a floor |
+| **a tunnel, the median** | | | | **20.9** | |
+| Stockport viaduct | 1839-40 | 3.89 a m2 | 3s 6d (Simms) | 1.01 | brick; its cost over length times greatest height |
+| Ouse Valley viaduct | 1839-41 | 2.92 a m2 | 3s 6d (Simms) | 0.76 | brick; the accepted tender over length times greatest height |
+| Digswell viaduct | 1848-50 | 4.87 a m2 | 3s, London builders' labourers in 1847 (Bowley) | 1.48 | brick; 475 m by 30 m (1.59 at 440 m) |
+| Lockwood viaduct | 1846-48 | 2.62 a m2 | 3s (Bowley) | 0.79 | stone; its cost over length times its average height |
+| **a viaduct, the median** | | | | **0.90** a metre of length a metre of height | |
+
+The cover: Simms's working shafts cost £5 16s 4d a yard down and a ring curb of £3 19s 4d about every third yard, 2.03 hand-months a metre down at 3s 6d, one shaft each 200 yards: 0.0111 hand-months a metre of tunnel for each metre of cover. The six tunnels' own costs include their shafts, so the term counts a little twice at shallow cover (2 per cent at Blechingley's depth).
+
+The sources:
+
+- F. W. Simms, *Practical Tunnelling* (1844; archive.org `practicaltunnel00simmgoog`): Blechingley, "£71 : 18s : 7d. per lineal yard, for the whole tunnel"; Saltwood, "£118 per lineal yard"; the wages, "5s. and 3s. 3d. per diem" for miners and labourers at Saltwood, "6s. and 3s. 6d." at Blechingley; the working shafts. The study before this page called 3s 6d the miners' wage: Simms gives it as the labourers', the miners' being 6s.
+- A. L. Bowley, *Wages in the United Kingdom in the Nineteenth Century* (1900; archive.org `cu31924032453502`), section XII: London builders' labourers had 3s a day in 1847.
+- Wikipedia, read 10 December 2026: Kilsby Tunnel (2,216 m, £320,000), Woodhead Tunnel (Woodhead 1, 4,840 m, about £200,000), Standedge Tunnels (the 1848 bore, 4,880 m, £201,608), Bramhope Tunnel (the navvies' £1.50 a week), Blea Moor Tunnel (2,404 m, £109,000; its miners' 5s to 5s 6d a day), Stockport Viaduct (546.2 m by 33.85 m, £72,000), Ouse Valley Viaduct (450 m by 29.3 m, the tender £38,500), Digswell Viaduct (about 475 m by 30 m, £69,397), Lockwood Viaduct (340 m, 37 m on average, £33,000).
+- Read and not used: Box and Clayton tunnels (no cost given), Primrose Hill (its cost is a six-mile section's), Ribblehead (its £343,318 is the whole first contract's estimate), Harringworth (an infobox's £12,000 for 30 million bricks).
+
+**The haul of spoil is not priced.** Earth is paid as dug and placed, wherever it goes. W. M. Gillespie, *A Manual of the Principles and Practice of Road-Making* (1853 edition, pp. 128-131; archive.org `manualofprincipl00gill_0`), prices it: hauling a cubic yard on the level by one-horse cart costs the day's wage of a cart and driver ($1.34 against a labourer's $1.00) divided by 12 for a lead of 1,000 feet, by 5 for 3,000 feet, and "vertical transport of the earth" counts 14 to 24 times the same horizontal distance. A lead of 305 m then adds 73 per cent to the earth's price and one of 914 m 175 per cent. Applied, a bank would become a viaduct from 32 m (Stockport chose arches at 34 m) and a cutting a tunnel from 27 m, at the shorter lead; from 18 m and 21 m at the longer. It is not applied: the earth's price is shared with the roads, so pricing the haul is a planned move of its own, for every built way at once.
 
 **The corridor.** The builder's search reads only the squares within 2 squares (250 m) of the straight line between the two points (`Card::corridor`), searched in full there with no guess. Over the whole box (0.4 cells either side) a run of planet 6 to 1850 spent 158 s of search on its 650 links, 38 s with the corridor and 6.5 s with the water's check below as well (wall clock, on a machine shared by other work at loads that changed through the hour, so only a rough guide). Narrowed from 3 squares to 2, the eight areas' runs to 2050 from both starts, side by side with main's under one load, went from 1.093 to 1.068 times main's processor time, and the km of line fell by 2 per cent. Railways are straight in kind, and a 2 km link climbing at 1 in 100 has little room to wind. Where standing water parts the points within the corridor, no search is run (`Field::reachable`) and the link keeps the straight line between its points with no quantities.
 
@@ -40,9 +70,34 @@ Tunnels and viaducts are counted, not priced: no source for their cost has been 
 
 Beside the ways' log and in its layout (`courses::encode_year`): `rail_first` and `rail_log`, each year's points chosen (cell, point in 256ths of a cell, year) and courses laid (link, its points, and the formation's level at each in decimetres, flag 4), told once, the year the line is promoted, with the "drawn" flag set. The header's `"rails"` says the layout. Beside them three tables for the whole run: `rail_quant`, a row a course (its columns named in the header's `rails.quant`: link, year, length, climbed, fallen, cut, banked, steepest, the grade held, the bill and what building costs in hand-months, whether found, its points, and the line it was laid for); `rail_works`, a row a structure (link, kind, from, length, height); and `rail_lines`, a row a line promoted (year, new cells, what the promoters reckoned to pay in hand-months, links laid). With the switch off none of them is written.
 
-## What it measured
+## What the price list measured
 
-The gate's eight areas from both starts, played to 2050 under the game's rules with six families and the switch on, each beside main's program for its processor time (notes: `.claude/night/reports/go/roads-5b/build.md`). Measured on the tree with the ferries and the height in metres on in the game, the corridor at 2 squares.
+The gate's eight areas from both starts, played to 2050 under the game's rules with six families and the switch on: main's program with the switch off, the course as landed in stage 5b (the earth capped at 67 and 47 m) and the course with the price list, side by side on each area and start, four areas at once (notes: `.claude/night/reports/go/rail-price/build.md`). Each cell gives 5b's figure, then the price list's. A tunnel here is a run of tunnel within one link, as the record lists it; "in strings" is the share of tunnel km in links that are more than 90 per cent tunnel. The rulers are the study's, and are rulers, not gates.
+
+| | settled 1850 | settled 1900 | settled 2050 | landfall 1900 | landfall 2050 | ruler |
+|---|---|---|---|---|---|---|
+| km of line | 7,670 / 7,777 | 15,708 / 15,994 | 21,825 / 22,292 | 14,279 / 14,717 | 20,563 / 21,313 | |
+| in tunnel | 23.7 / 32.5 % | 23.4 / 32.6 % | 24.4 / 34.9 % | 25.0 / 32.7 % | 28.4 / 35.0 % | Britain 2.1 %, Settle and Carlisle 5.6 %, Gotthard 14.5 % |
+| on viaducts | 12.7 / 2.2 % | 13.4 / 2.6 % | 14.8 / 2.7 % | 12.2 / 3.1 % | 12.6 / 4.3 % | 1.3 to 3.5 % |
+| the median tunnel, m | 1,989 / 1,932 | 1,963 / 1,875 | 1,944 / 1,871 | 1,966 / 1,894 | 1,958 / 1,870 | 323 to 532 |
+| tunnel km in strings | 74 / 75 % | 73 / 72 % | 73 / 72 % | 73 / 72 % | 74 / 72 % | toward nothing |
+| the deepest cover, m | 1,886 / 1,804 | 3,257 / 3,052 | 4,260 / 3,667 | 3,406 / 2,897 | 5,408 / 4,203 | Simplon 2,150 |
+| the tallest viaduct, m | 1,067 / 571 | 1,067 / 571 | 1,912 / 692 | 836 / 698 | 1,017 / 770 | Fades 132.5 before 1914 |
+| the bill, hand-months a km | 22,246 / 12,572 | 22,229 / 12,916 | 23,351 / 14,001 | 22,794 / 16,318 | 25,113 / 19,730 | Settle and Carlisle 8,100 |
+| courses steeper than 1 in 100 | 7 / 7 | 15 / 12 | 49 / 37 | 17 / 26 | 25 / 36 | |
+
+Landfall in 1850 (3,488 / 3,565 km): tunnel 14.4 / 23.3 %, viaduct 8.2 / 0.9 %, the bill 14,615 / 8,048 a km. Processor time, summed over the eight areas against main's with the switch off: settled 1.049 for 5b and 1.062 with the price list (960 s, 1,007 s, 1,020 s; the price list by area 1.01 to 1.14), landfall 1.042 and 1.045 (999 s, 1,041 s, 1,044 s; by area 1.03 to 1.06). Off, the price list is main to the digit: on both starts' sweeps of the eight areas no fact differs, and both golden files stand.
+
+What it says:
+
+- **The viaducts are history's now.** A bank becomes a viaduct only from 60 m, and a viaduct costs by its height, so the line no longer strides over valleys on arches: 2 to 4 per cent of it is on viaducts, inside the ruler. The tallest are still 570 to 770 m, where the points' levels hold the line high over a valley between two ridges.
+- **The tunnels are not.** A cutting becomes a tunnel from 37 m, not 67 m, so the share in tunnel rises from a quarter to a third. They are still kilometres long and kilometres deep: nearly three quarters of the tunnel km lie in links that are all tunnel. A price cannot mend that. The line is held to the ruling grade between points set on the promoters' route over the cells, and that route crosses ridges a railway would go round. Depth now costs, so the deepest cover falls by 5 to 22 per cent, to what the points force and no further.
+- **The bill falls by a third to a half,** to 13,000 to 20,000 hand-months a km, against the Settle and Carlisle's 8,100 with everything in it. Nearly all of it is tunnel. The earth moved falls from 2.5 million m3 a km to about 0.11 million, since earth is now counted only where it is the cheapest.
+- **The haul of spoil.** A diagnostic build (not kept) with the railway's earth dearer by Gillespie's haul at a 305 m lead, settled to 2050: tunnels 34.7 per cent in 1900 (32.6 without), viaducts 3.7 (2.6), the bill 13,494 a km (12,916). It moves the thresholds a long way but the shares only by a point or two.
+
+## What it measured (stage 5b, as landed)
+
+The gate's eight areas from both starts, played to 2050 under the game's rules with six families and the switch on, each beside main's program for its processor time (notes: `.claude/night/reports/go/roads-5b/build.md`). Measured on the tree with the ferries and the height in metres on in the game, the corridor at 2 squares. The earth was then priced only to 67 m and 47 m, and tunnels and viaducts were counted, not priced.
 
 | | settled 1850 | settled 1900 | settled 2050 | landfall 1900 | landfall 2050 |
 |---|---|---|---|---|---|
@@ -77,7 +132,9 @@ What it says:
 
 ## What worries me
 
-- The tunnels and viaducts are counted and not priced; the earth up to their depths stands in for their price, and dominates the bill. A source for a tunnel's and a viaduct's cost a metre is the first thing the charging piece needs.
+- The price list is thin: six tunnels and four viaducts, built from 1835 to 1875, each turned into hand-months at one ordinary hand's wage of its year, three of them at a wage read for a nearby year or another trade. One price serves every rock and every year to 2050, and the rock drill and the steam shovel are not in it.
+- The haul of spoil is not priced (see "The price list"). Pricing it moves the earth's price for the roads too, so it is a planned move of its own.
+- The tunnels are still kilometres deep and long. The points' levels (held to the ruling grade) and the cells' route make them; the next step holds the points within the bank, and the route priced by the same card is the one after it.
 - The corridor is a number chosen for time, not read; a course that would wind more than 250 m off the straight line to hold its grade is not found.
 - The points' levels hold the ruling grade, not the bank, between new points. Tried held to the bank instead (a build not kept, settled start to 2050): the tunnels fall from 25.6 to 10.4 per cent (both measured with the corridor at 3 squares, before main's ferries landed) of the line and the viaducts from 12.5 to 7.5, the bill halves to 11,085 hand-months a km, but 3,768 of 8,206 courses then climb steeper than 1 in 100, and the run takes 1.16 times main's time, since a search at the steeper grade runs twice. A main line's grade first, and the bank where the points demand it, is the rule kept; whether to bank a climb is a choice for the charging piece, once a tunnel has a price.
 - The width of the formation is estimated.

@@ -216,22 +216,70 @@ pub(crate) struct BuildStep {
     /// its formation's width, metres, and the rise a metre of length its ruling grade allows
     pub(crate) b: f32,
     pub(crate) g: f32,
-    /// The deepest cutting and the highest bank whose earth is priced,
-    /// metres: deeper the way is in a tunnel and higher on a viaduct, which
-    /// are counted and not priced, so a sample's earth is no more than at
-    /// these (a railway's: `rail_course`). Infinite for a road.
-    pub(crate) deep: f32,
-    pub(crate) high: f32,
+    /// A tunnel's price, hand-months a metre, and what each metre of its
+    /// cover adds to it (its shafts); and a viaduct's, hand-months a metre
+    /// for each metre of its height. A sample costs the least of its earth,
+    /// a tunnel at its depth and a viaduct at its height (a railway's:
+    /// `rail_course`). Infinite for a road, which neither tunnels nor bridges
+    /// a valley on arches, and whose earth is then all there is.
+    pub(crate) tunnel: f32,
+    pub(crate) cover: f32,
+    pub(crate) viaduct: f32,
 }
 
 impl BuildStep {
-    /// The earth of a sample whose formation stands `d` metres below the
-    /// ground (`earth_at`), no deeper than `deep` and no higher than `high`.
-    /// Where both are infinite (a road) it is `earth_at` to the bit.
+    /// What a sample whose formation stands `d` metres below the ground
+    /// costs for `w` metres of way: the least of its earth (`earth_at`), a
+    /// tunnel `d` under the ground and a viaduct `-d` over it. Where the
+    /// structures have no price (a road) it is `earth_at` to the bit.
     pub(crate) fn earth(&self, d: f32, w: f32) -> f32 {
-        let d = if d > 0.0 { d.min(self.deep) } else { -(-d).min(self.high) };
-        earth_at(self.b, d, w)
+        let e = earth_at(self.b, d, w);
+        if d > 0.0 && self.tunnel.is_finite() {
+            e.min(w * (self.tunnel + self.cover * d))
+        } else if d < 0.0 && self.viaduct.is_finite() {
+            e.min(w * self.viaduct * -d)
+        } else {
+            e
+        }
     }
+
+    /// What a sample `d` metres below the ground is, by the cheapest of the
+    /// three: a cutting or a bank (its earth), a tunnel or a viaduct.
+    pub(crate) fn class(&self, d: f32) -> Leave {
+        let e = earth_at(self.b, d, 1.0);
+        if d > 0.0 && self.tunnel.is_finite() && self.tunnel + self.cover * d < e {
+            Leave::Tunnel
+        } else if d < 0.0 && self.viaduct.is_finite() && self.viaduct * -d < e {
+            Leave::Viaduct
+        } else {
+            Leave::Earth
+        }
+    }
+
+    /// The depth (and the height) to which a sample's cost, for `w` metres
+    /// of way, stays within `room` hand-months: the deepest of its earth's
+    /// and a tunnel's, and the highest of its earth's and a viaduct's, whose
+    /// `d_earth` the caller has solved. Each of the three grows with depth or
+    /// height, so the least of them is within the room wherever one is.
+    fn reach_in(&self, room: f32, w: f32, d_earth: f32) -> (f32, f32) {
+        let deep = if self.tunnel.is_finite() && w > 0.0 {
+            let d = (room / w - self.tunnel) / self.cover;
+            if d.is_nan() { d_earth } else { d_earth.max(d) }
+        } else {
+            d_earth
+        };
+        let high = if self.viaduct.is_finite() && w > 0.0 { d_earth.max(room / (w * self.viaduct)) } else { d_earth };
+        (deep, high)
+    }
+}
+
+/// How a built way leaves the ground at a sample, by the cheapest
+/// (`BuildStep::class`): its own earth, a tunnel or a viaduct.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Leave {
+    Earth,
+    Tunnel,
+    Viaduct,
 }
 
 /// The box as its card prices it, square by square (named for the carter's
@@ -1297,13 +1345,14 @@ fn search_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, 
                 // the depth d at which its earth takes up the room
                 let x = room / (EARTH * (half[i] + w));
                 let d = (-bs.b + (bs.b * bs.b + 4.0 * SIDE * x).sqrt()) / (2.0 * SIDE);
-                // (no deeper or higher than the earth priced, a tunnel's or a viaduct's,
-                // whose earth stops growing: every level past it is within the room)
-                if d < bs.deep {
-                    lo = lo.max(((z - d) / RES).floor() as i32);
+                // (or deeper in a tunnel, or higher on a viaduct, where those fit the room;
+                // a road's is its earth's alone)
+                let (deep, high) = bs.reach_in(room, half[i] + w, d);
+                if deep.is_finite() {
+                    lo = lo.max(((z - deep) / RES).floor() as i32);
                 }
-                if d < bs.high {
-                    hi = hi.min(((z + d) / RES).ceil() as i32);
+                if high.is_finite() {
+                    hi = hi.min(((z + high) / RES).ceil() as i32);
                 }
                 if let Quick::Near(dz) = quick {
                     let k = (z / RES).round() as i32;
@@ -1978,7 +2027,7 @@ mod tests {
     /// `courses::road_card` hands them in).
     fn builder_field(l: &Plane, a: (f32, f32), b: (f32, f32), kind: u8, lp: f32, made: Vec<[f32; 6]>) -> Field {
         let mut card = road_numbers(0);
-        card.build = Some(BuildStep { lp, surface: lp, b: WIDTH[kind as usize], g: 1.0 / ruling(kind), deep: f32::INFINITY, high: f32::INFINITY });
+        card.build = Some(BuildStep { lp, surface: lp, b: WIDTH[kind as usize], g: 1.0 / ruling(kind), tunnel: f32::INFINITY, cover: 0.0, viaduct: f32::INFINITY });
         card.made = made;
         Field::of(plane_box(l, a, b, |_, _| OPEN), card)
     }
@@ -1990,6 +2039,30 @@ mod tests {
 
     fn length(pts: &[(f32, f32)]) -> f32 {
         pts.windows(2).map(|p| (p[1].0 - p[0].0).hypot(p[1].1 - p[0].1)).sum()
+    }
+
+    #[test]
+    fn a_railway_sample_costs_the_least_of_earth_tunnel_and_viaduct() {
+        // a road prices its earth alone, to the bit, however deep or high
+        let road = BuildStep { lp: 1.0, surface: 1.0, b: 6.7, g: 0.05, tunnel: f32::INFINITY, cover: 0.0, viaduct: f32::INFINITY };
+        for d in [-900.0, -47.5, -3.0, 0.0, 3.0, 67.5, 4000.0] {
+            assert_eq!(road.earth(d, 12.5).to_bits(), earth_at(6.7, d, 12.5).to_bits());
+            assert_eq!(road.class(d), Leave::Earth);
+        }
+        // the railway's: a cutting becomes a tunnel from about 37 m and a bank a viaduct from
+        // about 60 m (docs/rules/rail-course.md, "The price list"), and a deeper tunnel costs more
+        let rail = crate::rail_course::build_step(1.0, 0.01);
+        assert_eq!((rail.class(36.0), rail.class(37.5)), (Leave::Earth, Leave::Tunnel));
+        assert_eq!((rail.class(-59.5), rail.class(-61.0)), (Leave::Earth, Leave::Viaduct));
+        assert!(rail.earth(1000.0, 1.0) > rail.earth(100.0, 1.0) && rail.earth(100.0, 1.0) < earth_at(rail.b, 100.0, 1.0));
+        assert!((rail.earth(-200.0, 2.0) - 2.0 * 0.90 * 200.0).abs() < 1e-3);
+        // the search's band: the depth within a room is the deepest of the earth's and the tunnel's
+        let room = 30.0;
+        let x = room / EARTH;
+        let s = crate::courses::SIDE;
+        let d_earth = (-rail.b + (rail.b * rail.b + 4.0 * s * x).sqrt()) / (2.0 * s);
+        let (deep, high) = rail.reach_in(room, 1.0, d_earth);
+        assert!((rail.earth(deep, 1.0) - room).abs() < 1e-2 && (rail.earth(-high, 1.0) - room).abs() < 1e-2, "{deep} {high}");
     }
 
     #[test]
