@@ -172,6 +172,12 @@ fn ways(form: Form) -> (f32, f32) {
         Form::MuskOx => (4.0, 0.35),
         // a few grazing over the open slopes, quick between bites
         Form::Guanaco | Form::Vicuna => (8.0, 0.7),
+        // the missing biota's big hunters of the north: a pack trotting far over its ground
+        Form::Wolf => (10.0, 0.7),
+        // a bear foraging slowly from one patch of berries or roots to the next, its cubs behind
+        Form::BrownBear | Form::BlackBear => (6.0, 0.45),
+        // a puma stalking along the cover's edge, slowly, and still for long whiles
+        Form::Puma => (7.0, 0.45),
     }
 }
 

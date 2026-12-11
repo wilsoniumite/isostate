@@ -12,8 +12,9 @@
 //! arctic fox, rock ptarmigan and barnacle goose; and with the tropical dry forest, Tadoba's
 //! sambar, gaur, sloth bear and grey langur; and, 11 December, the second of the missing biota
 //! Lexi asked for, the large grazers of the cold and the dry: the Bactrian camel and the
-//! dromedary, the bison and the wisent, the musk ox, the guanaco and the vicuña), for the
-//! showcase's real places: the viewer's catalogue of living things
+//! dromedary, the bison and the wisent, the musk ox, the guanaco and the vicuña; and the third,
+//! the big hunters of the north: the grey wolf, the brown bear, the American black bear and the
+//! puma), for the showcase's real places: the viewer's catalogue of living things
 //! (`assets/living.toml`) says where each lives and when, and the showcase walks them about.
 //! Each is a handful of blocks, as plain as the
 //! game's horses (the viewer's carts), and drawn half again as large as a horse is beside the
@@ -351,10 +352,31 @@ pub enum Form {
     /// the vicuña (Vicugna vicugna), of the high Andes' grasslands: the guanaco's shape a sixth
     /// smaller, a paler cinnamon to its face, with a bib of long white hair on its chest
     Vicuna,
+    /// the grey wolf (Canis lupus), of the northern forests, the tundra and the steppes: the
+    /// golden wolf's lanky shape a third again as large, its ears the shorter for its size;
+    /// grizzled grey over tawny legs, a darker saddle, its
+    /// face and its underparts pale, its tail hanging and tipped black; paler and thicker in
+    /// winter
+    Wolf,
+    /// the brown bear (Ursus arctos), of Eurasia's forests and North America's west and north,
+    /// the grizzly among them: massive, on thick legs, the hump of its shoulders' muscle high over
+    /// them and its rump lower; its broad head high at the brow over its muzzle, its ears
+    /// small and round; brown, grizzled paler over the hump and the shoulders, its legs darker
+    BrownBear,
+    /// the American black bear (Ursus americanus), of North America's forests: smaller than the
+    /// brown bear and with no hump, its rump as high as its shoulders, its face straight and its
+    /// ears larger and more upright; black, its muzzle tan
+    BlackBear,
+    /// the puma (Puma concolor), the cougar or mountain lion, from the Yukon to Patagonia: a long,
+    /// slender cat, its back rising to its rump, its head small and round; plain tawny grey-brown,
+    /// white at the muzzle, the chin and under the belly, black at the sides of the muzzle and
+    /// the backs of the ears; its long thick tail hanging low and turned up at its black tip; the
+    /// kittens spotted black
+    Puma,
 }
 
 impl Form {
-    pub const ALL: [Form; 67] = [
+    pub const ALL: [Form; 71] = [
         Form::Moose,
         Form::RoeDeer,
         Form::Fox,
@@ -422,6 +444,10 @@ impl Form {
         Form::MuskOx,
         Form::Guanaco,
         Form::Vicuna,
+        Form::Wolf,
+        Form::BrownBear,
+        Form::BlackBear,
+        Form::Puma,
     ];
 
     pub fn name(self) -> &'static str {
@@ -493,6 +519,10 @@ impl Form {
             Form::MuskOx => "musk ox",
             Form::Guanaco => "guanaco",
             Form::Vicuna => "vicuña",
+            Form::Wolf => "wolf",
+            Form::BrownBear => "brown bear",
+            Form::BlackBear => "black bear",
+            Form::Puma => "puma",
         }
     }
 
@@ -625,6 +655,11 @@ impl Form {
                 Form::MuskOx => 0.027,
                 Form::Guanaco => 0.026,
                 Form::Vicuna => 0.022,
+                Form::Wolf => 0.031,
+                Form::BrownBear => 0.025,
+                Form::BlackBear => 0.02,
+                // (its long tail hanging low behind)
+                Form::Puma => 0.033,
             }
     }
 }
@@ -1311,9 +1346,16 @@ pub fn animal(solid: &mut MeshBuf, site: &Site, a: &Animal, pal: &Palette) {
                 b.ear(root, facing, toward, [0.0011, 0.001, 0.0016], shade(coat, 1.15), shade(coat, 0.95));
             }
         }
-        Form::GoldenWolf => {
-            let coat = var(*f.golden_wolf);
-            let (saddle, rufous, pale, dark) = (*f.golden_wolf_saddle, *f.golden_wolf_legs, *f.golden_wolf_pale, *f.golden_wolf_dark);
+        Form::GoldenWolf | Form::Wolf => {
+            // the grey wolf the golden wolf's shape a third again as large, grey, paler and
+            // thicker in winter, its ears the shorter for its size
+            let grey = a.form == Form::Wolf;
+            let (coat, saddle, rufous, pale, dark, ear) = if grey {
+                b.s *= WOLF;
+                (var(mix(*f.wolf, *f.wolf_winter, a.coat)), *f.wolf_saddle, *f.wolf_legs, *f.wolf_pale, *f.wolf_dark, 0.8)
+            } else {
+                (var(*f.golden_wolf), *f.golden_wolf_saddle, *f.golden_wolf_legs, *f.golden_wolf_pale, *f.golden_wolf_dark, 1.0)
+            };
             // long in the leg, a little higher at the shoulders than the hips
             b.legs([0.004, -0.0042], 0.0012, 0.0064, -0.001, 0.0013, 0.0019 * step, shade(rufous, 0.95));
             let trunk = Trunk { from: v(-0.0056, 0.0074, 0.0), to: v(0.0048, 0.0077, 0.0), a: [0.0032, 0.0034], b: [0.0034, 0.0038] };
@@ -1337,7 +1379,7 @@ pub fn animal(solid: &mut MeshBuf, site: &Site, a: &Animal, pal: &Palette) {
                 let out = Vec3::Z * side;
                 let root = head.at(0.15, 0.0008, 0.0009 * side);
                 let toward = (Vec3::Y * 0.85 + head.up * 0.2 + out * 0.3).normalize();
-                b.ear(root, (head.dir + out * 0.25).normalize(), toward, [0.0017, 0.0011, 0.003], pale, rufous);
+                b.ear(root, (head.dir + out * 0.25).normalize(), toward, [0.0017 * ear, 0.0011 * ear, 0.003 * ear], pale, rufous);
             }
             // the bushy tail, hanging, its tip black
             let (root, tip) = (v(-0.0048, 0.0076, 0.0), v(-0.0096, 0.0036, 0.0));
@@ -3031,8 +3073,118 @@ pub fn animal(solid: &mut MeshBuf, site: &Site, a: &Animal, pal: &Palette) {
                 b.taper(v(-0.0082, 0.0166, 0.0), v(-0.0096, 0.0134, 0.0), [0.0018, 0.002], [0.0017, 0.0017], shade(coat, 0.9));
             }
         }
+        Form::BrownBear | Form::BlackBear => {
+            let young = a.size < YOUNG;
+            let brown = a.form == Form::BrownBear;
+            // (built at about the sloth bear's frame, and drawn the larger)
+            b.s *= if brown { BROWN_BEAR } else { BLACK_BEAR };
+            // the brown bear brown, grizzled paler over its hump, its legs darker; the black bear
+            // black, its muzzle tan
+            let (coat, pale, dark) = if brown {
+                (var(*f.brown_bear), *f.brown_bear_pale, *f.brown_bear_dark)
+            } else {
+                (var(*f.black_bear), *f.black_bear_muzzle, shade(*f.black_bear, 0.85))
+            };
+            b.legs([0.0036, -0.0042], 0.0024, 0.0088, -0.0012, 0.0028, 0.0022 * step, if brown { dark } else { shade(coat, 0.9) });
+            // the heavy body: the brown bear's rump lower than its shoulders, the black bear's as
+            // high or higher
+            let (rump, withers) = if brown { (0.0104, 0.0108) } else { (0.011, 0.0104) };
+            let trunk = Trunk { from: v(-0.0062, rump, 0.0), to: v(0.0046, withers, 0.0), a: [0.0068, 0.0066], b: [0.0072, 0.0074] };
+            b.trunk(&trunk, coat);
+            if brown && !young {
+                // the hump of muscle over its shoulders, rising from its back, grizzled paler
+                b.taper(v(-0.002, 0.0142, 0.0), v(0.0044, 0.0146, 0.0), [0.0056, 0.0014], [0.0068, 0.0042], mix(coat, pale, 0.25));
+            }
+            // the head on its short thick neck, up to look or down to forage: the brown bear's
+            // broad, its brow high over its muzzle; the black bear's narrower, its face straight
+            // and its muzzle longer and tan
+            let head = Head::between([v(0.0076, 0.0122, 0.0), v(0.008, 0.006, 0.0)], [-0.3, -1.2], 0.0058, h);
+            b.limb(v(0.005, 0.0114, 0.0), head.at(0.3, -0.0004, 0.0), 0.005, 0.0052, coat);
+            let (skull, from) = if brown { ([0.0056, 0.0056], 0.45) } else { ([0.0048, 0.0046], 0.38) };
+            b.taper(head.at(-0.05, 0.0, 0.0), head.at(0.5, -0.0002, 0.0), skull, [skull[0] - 0.0008, skull[1] - 0.001], coat);
+            b.taper(head.at(from, -0.0009, 0.0), head.at(0.84, -0.0011, 0.0), [0.003, 0.0028], [0.0024, 0.0021], if brown { shade(coat, 1.08) } else { pale });
+            if !young {
+                // its dark nose (a cub's finer than the far view draws)
+                b.taper(head.at(0.78, -0.0011, 0.0), head.at(1.0, -0.0011, 0.0), [0.0022, 0.0019], [0.0019, 0.0016], dark);
+            }
+            // its ears, small and round, the black bear's larger and more upright
+            let (ears, up, over) = if brown { ([0.0018, 0.0011, 0.0022], 0.6, 0.0026) } else { ([0.0021, 0.0012, 0.0028], 0.8, 0.0022) };
+            for side in [1.0, -1.0] {
+                let out = Vec3::Z * side;
+                let root = head.at(0.1, over, 0.0019 * side);
+                let toward = (Vec3::Y * up + out * (1.2 - up) - head.dir * 0.15).normalize();
+                b.ear(root, (head.dir * 0.8 + out * 0.4).normalize(), toward, ears, shade(coat, 1.15), coat);
+            }
+        }
+        Form::Puma => {
+            let young = a.size < YOUNG;
+            // (built at the lioness's frame, and drawn the smaller)
+            b.s *= PUMA;
+            let coat = var(*f.puma);
+            let (pale, dark) = (*f.puma_pale, *f.puma_dark);
+            b.legs([0.0074, -0.0086], 0.0024, 0.0102, -0.0012, 0.0024, 0.0032 * step, shade(coat, 0.95));
+            // the long, slender body, its back rising to its rump, which stands higher than its
+            // shoulders, and pale under its belly
+            let trunk = Trunk { from: v(-0.011, 0.0138, 0.0), to: v(0.0088, 0.0124, 0.0), a: [0.0064, 0.0066], b: [0.0066, 0.0072] };
+            b.trunk(&trunk, coat);
+            b.lump(v(-0.0078, 0.0104, 0.0), v(0.0068, 0.0098, 0.0), 0.0052, 0.002, pale);
+            if young {
+                // a kitten's black spots in rows along its sides, as large as the far view draws
+                for side in [1.0, -1.0] {
+                    for (row, u) in [0.32, -0.36].into_iter().enumerate() {
+                        for k in 0..3 {
+                            let t = 0.15 + 0.7 * (k as f32 + 0.25 + 0.5 * row as f32) / 3.0;
+                            b.mark(trunk.side(side, patch([t - 0.075, t + 0.075], [u - 0.32, u + 0.32])), dark);
+                        }
+                    }
+                }
+            }
+            // the small round head, held up to watch or down to drink, its muzzle and its chin
+            // white, its round ears black behind (the black at its muzzle's sides finer than the
+            // far view draws)
+            let head = Head::between([v(0.0116, 0.0182, 0.0), v(0.013, 0.0096, 0.0)], [-0.3, -1.2], 0.006, h);
+            b.limb(v(0.0074, 0.0132, 0.0), head.at(0.25, -0.0006, 0.0), 0.0048, 0.0054, coat);
+            b.taper(head.at(-0.05, 0.0, 0.0), head.at(0.6, 0.0, 0.0), [0.0054, 0.0052], [0.0048, 0.0046], coat);
+            b.taper(head.at(0.55, -0.0012, 0.0), head.at(1.0, -0.0015, 0.0), [0.0036, 0.003], [0.0028, 0.0022], pale);
+            // (a kitten's ears the larger for its size)
+            let ears = if young { [0.0025, 0.0015, 0.0025] } else { [0.002, 0.0012, 0.002] };
+            for side in [1.0, -1.0] {
+                let out = Vec3::Z * side;
+                let root = head.at(0.12, 0.0022, 0.002 * side);
+                let toward = (Vec3::Y * 0.7 + head.up * 0.2 + out * 0.45 - head.dir * 0.2).normalize();
+                b.ear(root, (head.dir * 0.8 + out * 0.4).normalize(), toward, ears, pale, dark);
+            }
+            // the long, thick tail, hanging from its rump and out behind it low over the ground,
+            // turned up at its black tip (a kitten's finer than the far view draws)
+            let (p0, c, p2) = (v(-0.0106, 0.0152, 0.0), v(-0.0126, 0.0062, 0.0), v(-0.0196, 0.004, 0.0));
+            let curve = |t: f32| quad(p0, c, p2, t);
+            for k in 0..4 {
+                b.limb(curve(k as f32 / 4.0), curve((k + 1) as f32 / 4.0), 0.0021, 0.0021, coat);
+            }
+            if !young {
+                let along = (p2 - curve(0.9)).normalize();
+                b.taper(p2 - along * 0.0006, p2 + v(-0.0018, 0.0022, 0.0), [0.0021, 0.0021], [0.0016, 0.0016], dark);
+            }
+        }
     }
 }
+
+/// How much larger the grey wolf is drawn than the golden wolf: some 0.65 to 0.85 m at the
+/// shoulder against its 0.4 to 0.5, the smaller drawn the nearer their size, as all are.
+const WOLF: f32 = 1.3;
+
+/// How much larger the brown bear is drawn than its frame, the sloth bear's size: some 0.9 to
+/// 1.5 m at the shoulder on all fours, against the sloth bear's 0.6 to 0.9.
+const BROWN_BEAR: f32 = 1.3;
+
+/// How much larger the American black bear is drawn than its frame: some 0.7 to 1 m at the
+/// shoulder.
+const BLACK_BEAR: f32 = 1.06;
+
+/// How large the puma is drawn against its frame, the lioness's: some 0.6 to 0.9 m at the
+/// shoulder against her 1 to 1.1, the smaller drawn the nearer her size, and taller than the
+/// lynx.
+const PUMA: f32 = 0.84;
 
 /// How much larger a red deer's stag is drawn than a hind.
 const RED_STAG: f32 = 1.08;
@@ -3490,6 +3642,11 @@ mod tests {
                 Form::MuskOx => (0.029..0.037, 0.037..0.047),
                 Form::Guanaco => (0.04..0.05, 0.035..0.045),
                 Form::Vicuna => (0.033..0.042, 0.029..0.038),
+                // the big hunters of the north: the brown bear by its hump
+                Form::Wolf => (0.021..0.03, 0.041..0.054),
+                Form::BrownBear => (0.027..0.037, 0.033..0.043),
+                Form::BlackBear => (0.022..0.03, 0.027..0.035),
+                Form::Puma => (0.023..0.032, 0.043..0.056),
             };
             assert!(tall.contains(&hi), "{form:?} stands {hi} high");
             assert!(length.contains(&long), "{form:?} is {long} long");
@@ -3539,9 +3696,10 @@ mod tests {
         };
         // (the tiger far the longest after the moose of those before the Serengeti's, whose big ones
         // are longer, and Doñana's red deer, nearly as long, Hustai's takhi and maral, the
-        // Tarim's Yarkand deer, Tadoba's sambar and gaur, and the camels and the bison)
+        // Tarim's Yarkand deer, Tadoba's sambar and gaur, the camels and the bison, and the grey
+        // wolf and the puma, their tails long)
         let serengeti = [Form::Wildebeest, Form::Zebra, Form::ThomsonsGazelle, Form::Impala, Form::Buffalo, Form::Giraffe, Form::Elephant, Form::Warthog, Form::Hippo, Form::Lion, Form::Hyena, Form::Ostrich];
-        let big = [Form::Moose, Form::Tiger, Form::RedDeer, Form::Takhi, Form::Maral, Form::YarkandDeer, Form::Sambar, Form::Gaur, Form::BactrianCamel, Form::Dromedary, Form::Bison, Form::Wisent];
+        let big = [Form::Moose, Form::Tiger, Form::RedDeer, Form::Takhi, Form::Maral, Form::YarkandDeer, Form::Sambar, Form::Gaur, Form::BactrianCamel, Form::Dromedary, Form::Bison, Form::Wisent, Form::Wolf, Form::Puma];
         assert!(Form::ALL.into_iter().filter(|&f| !big.contains(&f) && !serengeti.contains(&f)).all(|f| length(Form::Tiger) > 1.2 * length(f)));
         assert!(length(Form::Tiger) > 1.1 * length(Form::RedDeer));
         assert!(length(Form::WaterMonitor) > 1.3 * length(Form::Fox) && length(Form::WaterMonitor) > 1.5 * length(Form::FishingCat));
@@ -3649,6 +3807,17 @@ mod tests {
         assert!((male_height(Form::MuskOx) / height(Form::MuskOx) - MUSK_OX_BULL).abs() < 0.01);
         assert!(height(Form::Guanaco) > height(Form::Takhi) && length(Form::Guanaco) < length(Form::Takhi));
         assert!((height(Form::Vicuna) / height(Form::Guanaco) - VICUNA).abs() < 0.01 && (length(Form::Vicuna) / length(Form::Guanaco) - VICUNA).abs() < 0.01);
+        // the big hunters of the north: the grey wolf the golden wolf's shape a third again as
+        // long, and taller by a sixth (its ears the shorter for its size), and shorter than the
+        // tiger by a sixth; the brown bear, its hump up, taller than the black bear by a sixth and
+        // longer, and the black bear larger than the sloth bear; the puma taller than the lynx,
+        // longer by half with its long tail, and lower than the tiger and shorter
+        assert!((length(Form::Wolf) / length(Form::GoldenWolf) - WOLF).abs() < 0.01 && height(Form::Wolf) > 1.15 * height(Form::GoldenWolf));
+        assert!(length(Form::Tiger) > 1.15 * length(Form::Wolf));
+        assert!(height(Form::BrownBear) > 1.15 * height(Form::BlackBear) && length(Form::BrownBear) > 1.15 * length(Form::BlackBear));
+        assert!(height(Form::BlackBear) > 1.05 * height(Form::SlothBear) && length(Form::BlackBear) > length(Form::SlothBear));
+        assert!(height(Form::Puma) > 1.04 * height(Form::Lynx) && length(Form::Puma) > 1.4 * length(Form::Lynx));
+        assert!(height(Form::Tiger) > 1.05 * height(Form::Puma) && length(Form::Tiger) > 1.1 * length(Form::Puma));
         // only the deer carry antlers, the reindeer's cows as well as its bulls; the wild boar's boars are drawn apart by their tusks, the
         // grey kangaroo's bucks by their size; in the Serengeti the gazelle's bucks and the
         // impala's rams by their horns, the buffalo's bulls by the boss of theirs, the elephant's
@@ -3713,6 +3882,10 @@ mod tests {
         let fallow = |coat| colour(&built(Animal { coat, ..Animal::standing(Form::FallowDeer) }), *pal.fauna.fallow_white, [-0.0068, 0.0064]);
         assert_eq!((fallow(0.0), fallow(1.0)), (18 * 4, 0));
         assert_eq!(colour(&built(Animal::standing(Form::Lynx)), *pal.fauna.lynx_spots, [-0.0058, 0.0042]), 30 * 4);
+        // the puma's kitten spotted black, three in each of two rows down either side, and none on
+        // its mother's flanks
+        let puma = |size| colour(&built(Animal { size, ..Animal::standing(Form::Puma) }), *pal.fauna.puma_dark, [-0.005, 0.0045]);
+        assert_eq!((puma(0.6), puma(1.0)), (12 * 4, 0));
         // and each mark a hair out from the side it is on
         assert!(LIFT > 0.0 && LIFT < 0.0002);
     }
@@ -3809,10 +3982,11 @@ mod tests {
                 // down into it
                 let tip = |m: &MeshBuf| m.pos.iter().copied().max_by(|p, q| p[0].total_cmp(&q[0])).unwrap()[1];
                 assert!(tip(&up) > 0.0 && tip(&down) < 0.0, "{form:?}: its snout at {} and {}", tip(&up), tip(&down));
-            } else if matches!(form, Form::Wildebeest | Form::Buffalo | Form::Elephant | Form::Hippo | Form::Gaur | Form::SlothBear | Form::Bison | Form::Wisent | Form::MuskOx) {
+            } else if matches!(form, Form::Wildebeest | Form::Buffalo | Form::Elephant | Form::Hippo | Form::Gaur | Form::SlothBear | Form::Bison | Form::Wisent | Form::MuskOx | Form::BrownBear | Form::BlackBear) {
                 // one that carries its head no higher than its back (the wildebeest's shoulders,
                 // the buffalo's hump, the elephant's and the hippo's backs, the gaur's ridge, the
-                // sloth bear's mane, the bison's, the wisent's and the musk ox's humps): the lowest of it ahead
+                // sloth bear's mane, the bison's, the wisent's and the musk ox's humps, the brown
+                // bear's hump and the black bear's back): the lowest of it ahead
                 // of the shoulders comes down to the grass, the elephant's trunk to the ground
                 let low = |m: &MeshBuf| m.pos.iter().filter(|p| p[0] > 0.55 * span(m, 0).1).map(|p| p[1]).fold(f32::MAX, f32::min);
                 assert!(low(&down) < 0.004 && low(&down) < 0.4 * low(&up), "{form:?}: {} grazing, {} watching", low(&down), low(&up));
