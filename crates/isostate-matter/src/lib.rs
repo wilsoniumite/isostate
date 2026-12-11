@@ -229,6 +229,7 @@ pub mod tasks_rule;
 pub mod inventions;
 pub mod history;
 pub mod worlds;
+pub mod rulers;
 
 // stage 4: computation, the bridge to the game's content and the design of the core
 // (docs/designs/matter-core.md): menus of every size and an iterative market to time
