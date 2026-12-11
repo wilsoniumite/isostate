@@ -470,13 +470,16 @@ presence = 0.0
 reads = ["haul", "tend", "clerk", "judge"]
 # estimated, because no source opened gives a pan's crew: one man to a pan
 tend_crew = 1.0
-# estimated, because no source opened gives a pan's size: two tonnes of brine; the 1911 Britannica's "Salt"
-# (https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Salt, read 11 December 2026) gives the
-# brine at 25 or 26 per cent salt and no pan's size
-tend_charge_kg = 2000.0
+# estimated, because no source opened gives a pan's yield: a tonne of salt drawn a day, of the main good. The
+# 1911 Britannica's "Salt" (https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Salt, read 11
+# December 2026) gives the brine at 25 or 26 per cent salt and no pan's size. Restated after the first run
+# (it was two tonnes of brine, of the charge): that counted the sea water of a pond in the sun as a fire
+# pan's charge, thirty kilograms of it for each of salt, and made salt a third of the hand hours of 1900
+tend_charge_kg = 1000.0
 # a day: the 1911 Britannica's "Salt" has the time from "twelve hours to three or four weeks" for the
 # unboiled salts; boiled salt is the quicker, a day taken (estimated, within that range)
 tend_hold_h = 24.0
+tend_of = "main"
 # estimated, because: drawing the salt and carrying it to the hothouse is haul, the pan and its fire tend
 fallback = { haul = 0.4, tend = 0.5, clerk = 0.05, judge = 0.05 }
 
