@@ -91,3 +91,11 @@ partly. Each says at its head what it is for and where it stands.
   once and the core prices and times it; each method's labour by class of
   task, hauling from physics; the content move with step 5's; matter's new
   families of goods after 1.0. A page only: nothing is built from it yet.
+- The hand hours of matter's route, written on 11 December 2026, in
+  `crates/isostate-matter` behind `p.era.hand` and read by nothing in the
+  game: `matter-haul.md` (each row's hauling by hand from the tonnes it moves
+  and breaks, its rates from Rankine, Gillespie, Bald, Galloway, Holland,
+  Percy and Peele) and `matter-tasks.md` (each row's tending, clerking and
+  judging read from its process, presence set by hand, every row at work
+  given its five classes; with both, coal at 1750 takes 19.4 hours a tonne
+  by hand against 2.2 written).
