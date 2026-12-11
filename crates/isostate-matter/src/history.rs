@@ -84,7 +84,8 @@ pub fn capability(y: i32, top: &Top) -> Capability {
     for k in top.keys_by(y) {
         keys.insert(k);
     }
-    Capability { name: y.to_string(), hottest_c: hottest_c(y), engine_eff: engine_eff(y), keys, deepest_m: f64::INFINITY, deepest_well_m: f64::INFINITY }
+    Capability { name: y.to_string(), hottest_c: hottest_c(y), engine_eff: engine_eff(y), keys, deepest_m: f64::INFINITY, deepest_well_m: f64::INFINITY,
+        deepest_pit_m: f64::INFINITY }
 }
 
 /// Know-how in a year with the era's switches: `capability`, with the deepest reach of the year from

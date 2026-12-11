@@ -49,23 +49,27 @@ pub struct Capability {
     /// the steam engine's efficiency from heat to work (0 without `steam_engine`)
     pub engine_eff: f64,
     pub keys: BTreeSet<String>,
-    /// the deepest a shaft (or a pit) may be worked, m, and the deepest a well may be drilled, m: infinite
+    /// the deepest a shaft may be worked, m, and the deepest a well may be drilled, m: infinite
     /// unless `p.era.reach` asks `reach.rs` for the era's (docs/designs/matter-era.md)
     pub deepest_m: f64,
     pub deepest_well_m: f64,
+    /// the deepest an open pit may be dug, m: infinite unless `p.era.reach` asks `reach.rs` (a pit is dug
+    /// by earth-moving, not sunk, so its reach is its own: docs/designs/matter-depth.md)
+    pub deepest_pit_m: f64,
 }
 
 impl Capability {
     /// Everything known: every key, furnaces to 3000 C, a modern turbine's efficiency.
     pub fn all() -> Capability {
         Capability { name: "all".into(), hottest_c: 3000.0, engine_eff: 0.38, keys: KEYS.iter().map(|k| k.0.to_string()).collect(), deepest_m: f64::INFINITY,
-            deepest_well_m: f64::INFINITY }
+            deepest_well_m: f64::INFINITY, deepest_pit_m: f64::INFINITY }
     }
 
     /// Nothing but charcoal, a bellows and the oldest crafts, at a given hottest furnace.
     pub fn ancient(hottest_c: f64) -> Capability {
         let keys = ["bellows", "fire_refining", "cupellation", "amalgamation"].iter().map(|s| s.to_string()).collect();
-        Capability { name: format!("ancient {hottest_c:.0} C"), hottest_c, engine_eff: 0.0, keys, deepest_m: f64::INFINITY, deepest_well_m: f64::INFINITY }
+        Capability { name: format!("ancient {hottest_c:.0} C"), hottest_c, engine_eff: 0.0, keys, deepest_m: f64::INFINITY, deepest_well_m: f64::INFINITY,
+            deepest_pit_m: f64::INFINITY }
     }
 
     pub fn has(&self, k: &str) -> bool {
@@ -104,15 +108,15 @@ impl Capability {
     pub fn deepest(&self, dug: Dug) -> f64 {
         match dug {
             Dug::Well => self.deepest_well_m,
-            Dug::Surface | Dug::Shaft | Dug::Pit => self.deepest_m,
+            Dug::Pit => self.deepest_pit_m,
+            Dug::Surface | Dug::Shaft => self.deepest_m,
         }
     }
 }
 
 /// How a row reaches its depth. A well is drilled and a shaft is sunk, and the era limits each to a
 /// depth of its own (`Capability::deepest_m` and `deepest_well_m`), so `Req.depth_m` alone cannot tell
-/// them apart: this is the least more that can. A pit is named apart so that a reach of its own needs
-/// one arm in `Capability::deepest`; until then it is held to a shaft's.
+/// them apart: this is the least more that can. A pit has a reach of its own (`Capability::deepest_pit_m`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Dug {
     /// not dug: every row but a mine's (its depth is nought)

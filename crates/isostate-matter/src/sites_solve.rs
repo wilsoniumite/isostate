@@ -167,7 +167,9 @@ impl Spatial {
     pub fn build(base: &Data, sites: &Sites, ks: &[f64], ask: &Ask) -> Spatial {
         let t0 = std::time::Instant::now();
         let mut d = base.clone();
-        let (ores, ore_site, water) = area_ores(base, sites, ks, ask.deepest_band);
+        // the deepest band kept: the caller's, or the deepest any of the capability's reaches touches, if shallower
+        let band = ask.deepest_band.min(crate::reach::deepest_band(&ask.cap));
+        let (ores, ore_site, water) = area_ores(base, sites, ks, band);
         d.ores = ores;
         let wanted: Vec<usize> = ask.basket.iter().map(|(s, _)| d.el.idx(s)).collect();
         let (mut m, _) = generate::top_down(&d, &wanted);
