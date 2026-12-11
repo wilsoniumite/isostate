@@ -126,6 +126,15 @@ fn main() {
         }
     }
 
+    // matter's whole mix where history's is read (each share names its region: matter's is the run's)
+    println!("\n== matter's energy at its first conversion by source, {region} (shares; history's lines above name theirs)");
+    for y in [1750, 1800, 1850, 1870, 1900, 1950, 2000] {
+        if let Some(j) = years.iter().position(|&d| d == y) {
+            let parts: Vec<String> = me[j].energy.iter().filter(|x| *x.1 >= 0.0005).map(|(k, v)| format!("{k} {v:.3}")).collect();
+            println!("  {y} ({:.1} GJ a head): {}", me[j].energy_gj, parts.join(", "));
+        }
+    }
+
     // coal by decade, both ways, and at the six steps
     println!("\n== coal's hours a tonne in matter: bituminous coal as mined (the ore the bridge's counterpart reads through shallow_typical), {region}");
     let coal = rulers::coal_good(&e);
