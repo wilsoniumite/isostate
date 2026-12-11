@@ -41,7 +41,7 @@ colony with nobody coming. `--set start.landfall=true` alone is the one town
 under today's rules of people. A saved game says its start
 (`Save::landfall`, left out of the file for the settled island) and is played
 again from it. The start is fixed when the island is made, so the Rules tab
-offers it as nothing to change (`edits::FIXED_AT_START`).
+offers it as nothing to change (`params::Rule::AT_START`).
 
 ### The start's switches
 
@@ -70,7 +70,7 @@ A saved game remembers how it began (`Save::settlers`, `Save::ideas_by_sea`),
 each written only where it differs from the start's own, so that every save
 made before, and every save of a start as it comes, is written and played as
 it always was. In the middle of a game both are switches of the Rules tab
-like any other (`edits::SWITCHES` and `SWITCHABLE`): ships may stop coming,
+like any other (`params::Rule::SWITCH`): ships may stop coming,
 and come again, each change an edit kept in the game's log and played again
 from its save. Nothing ties either to the start: settlers stop arriving from
 the next year's reckoning and ideas by sea from the next year's spreading,

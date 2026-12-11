@@ -187,7 +187,7 @@ fn balances(rules: Rules, seed: u64, families: usize, end: i64) {
         assert!(near(y.rent_by_sector.iter().sum(), y.rent_farm + y.rent_pits));
         // the pits' rent is that of the four sectors that dig: quarries and clay
         // pits as well as the two the content marks as mines
-        let digs: f64 = (0..C.NS).filter(|&s| mines::is_extractive(&C.sector_name[s])).map(|s| y.rent_by_sector[s]).sum();
+        let digs: f64 = (0..C.NS).filter(|&s| mines::is_extractive(C, s)).map(|s| y.rent_by_sector[s]).sum();
         assert!((y.rent_pits - digs).abs() <= 1e-9 * digs.abs().max(1.0), "{}: {} to the pits, {digs} by sector", y.year, y.rent_pits);
         assert!(y.rent_by_sector[C.sector_name.iter().position(|n| n == "quarry").unwrap()] != 0.0);
         // what was spent on each need is what was spent on goods

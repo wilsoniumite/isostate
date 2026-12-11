@@ -42,6 +42,11 @@ pub struct StartParams {
     pub people: f64,
 }
 
+/// Fixed whole when the island is made: its towns are placed then.
+impl crate::params::Rule for StartParams {
+    const AT_START: crate::params::AtStart = crate::params::AtStart::Whole;
+}
+
 impl Default for StartParams {
     /// The settled island.
     fn default() -> StartParams {

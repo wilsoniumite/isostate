@@ -125,7 +125,7 @@ since it is not the book. A pension share set by hand where the book has no age 
 
 | name | game | what it is |
 |---|---|---|
-| `state.enabled` | on | the switch; fixed when the island is made (`edits::FIXED_AT_START`) |
+| `state.enabled` | on | the switch; fixed when the island is made (`params::Rule::AT_START`) |
 | `state.book` | `default` | the book of acts (`default` or `none`) |
 | `state.reserve_months` | 2 | the months of its own spending the treasury means to hold |
 | `state.rate_cap` | 0.5 | the highest rate on pay; past it the programmes are cut |

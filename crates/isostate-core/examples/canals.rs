@@ -80,7 +80,7 @@ fn main() {
                 SERVES_TRUNK if l.new_cells == 0 => format!("junction, {} to {}", st.town_name[l.a], st.town_name[l.b]),
                 SERVES_TRUNK => format!("{} to {}", st.town_name[l.a], st.town_name[l.b]),
                 SERVES_TOWN => format!("{} (its first)", st.town_name[l.a]),
-                s => format!("{} near {}", serves_word(s), st.town_name[l.a]),
+                s => format!("{} near {}", serves_word(&st.uses, s), st.town_name[l.a]),
             };
             println!("{}  {:6.1}  {:3.0}  {:<26} {:>9.0} {:>8.0}  {:5.2}", l.start, l.opened, l.km, what, l.cost, l.spent, l.roi);
         }

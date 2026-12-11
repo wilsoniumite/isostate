@@ -746,7 +746,7 @@ fn towns_and_districts_have_stories() {
         for e in stories.iter().filter(|e| e.text.contains("brings it down from the pits")) {
             let (t, year) = (e.town.unwrap(), e.year.floor());
             assert!(e.text.contains("A branch line to the collieries, opened in "), "{}", e.text);
-            assert!(lines.iter().any(|l| l.a == t && l.opened < year + 1.0 && ways::serves_word(l.serves) == "collieries" && e.text.contains(&format!("opened in {},", l.opened.floor()))), "{}", e.text);
+            assert!(lines.iter().any(|l| l.a == t && l.opened < year + 1.0 && ways::serves_word(&r.state.uses, l.serves) == "collieries" && e.text.contains(&format!("opened in {},", l.opened.floor()))), "{}", e.text);
         }
     }
     // a founding somewhere does not silence the rest of the island: seed 7's last

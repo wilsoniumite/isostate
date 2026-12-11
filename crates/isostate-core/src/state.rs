@@ -167,8 +167,11 @@ pub struct State {
     pub pop: Vec<f64>,
 
     // ---------------- cells
-    /// Dominant use for the map (`land::USE_*`); Python's `st["use"]`.
+    /// Dominant use for the map (`land::USE_*` and `uses`); Python's `st["use"]`.
     pub land_use: Vec<u8>,
+    /// The numbers of the land uses after the content's sectors, and every
+    /// use's name (`land::Uses::of`, set when the run is made).
+    pub uses: crate::land::Uses,
     pub cover: Vec<f64>,
     /// 0 none, 1 track, 2 road, 3 turnpike.
     pub road: Vec<u8>,

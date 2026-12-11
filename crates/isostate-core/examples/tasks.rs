@@ -102,7 +102,7 @@ fn rows(r: &RunResult, seed: u64, from: i64) -> Vec<String> {
             let made: f64 = book.map_or(f64::NAN, |b| (0..st.T_max).map(|t| b.goods[(t * C.G + g) * accounts::KG + col] as f64).sum());
             ratio(t.run_used.get(g).copied().unwrap_or(0.0), made)
         });
-        let pits = (0..C.NS.min(t.land_work.len())).filter(|&k| mines::is_extractive(&C.sector_name[k]));
+        let pits = (0..C.NS.min(t.land_work.len())).filter(|&k| mines::is_extractive(C, k));
         let (ph, pa, pw) = pits.fold((0.0, 0.0, 0.0), |(h, a, w), k| (h + t.land_held[k][0], a + t.land_aim.get(k).map_or(0.0, |r| r[0]), w + t.land_work[k][0]));
         out.push(format!(
             "{seed},{y},{q:.3},{:.4},{:.4},{:.4},{:.4},{:.4},{:.3},{:.3},{:.3},{:.4},{:.4},{:.4},{:.3},{:.3},{:.3},{elec:.4}",

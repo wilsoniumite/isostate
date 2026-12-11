@@ -117,6 +117,8 @@ pub struct CrossingParams {
     pub standing: bool,
 }
 
+impl crate::params::Rule for CrossingParams {}
+
 impl Default for CrossingParams {
     /// Off: what the port runs with.
     fn default() -> CrossingParams {

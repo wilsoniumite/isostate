@@ -79,6 +79,15 @@ Each year, after the island's own finding (`tech::discovery`, unchanged):
 Off, `abroad::sea` is None, the old `tech::diffusion` runs to the bit (a test
 holds it), and nothing is read.
 
+**Under `tree.causes`** (off; step 4's first stage, [causes.md](causes.md),
+10 December 2026) the table is history's, `data/abroad_history.toml`: each
+idea's year of first use anywhere with its source, none read off the game's
+islands or held to a floor. A machine for tasks has no line and no lag: it
+waits on an idea, which comes by sea as every idea does, so `abroad.lag` and
+`use_comes` are not read. And while ideas come by sea the island finds no
+idea of the table before its year there; an idea the table lacks is the
+island's own. The table below is the one read with the switch off.
+
 ## The table
 
 `data/abroad.toml` is made by `examples/abroad_table.rs` from a sweep:
@@ -117,7 +126,7 @@ content do not matter, and nothing new is kept in a saved game.
 Since 10 December 2026 the table of years is part of the content
 (`Content::abroad`), laid as the run begins (`tree::content`): the one built
 in, or the file `abroad.file` names. `abroad.file` is left out of a run's
-`params.json` while empty, fixed at the start (`edits::FIXED_AT_START`), and
+`params.json` while empty, fixed at the start (`params::Rule::AT_START`), and
 read only while ideas come by sea. Since the content prints the table, the
 rules' fingerprint a save carries (`save::rules_id`) moved once that day, and
 an edit to `data/abroad.toml` now moves it, as an edit to any other table of

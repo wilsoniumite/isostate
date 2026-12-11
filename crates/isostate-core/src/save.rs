@@ -439,7 +439,7 @@ impl Game {
     /// The island's settings the game was made with (island.rs): None where a
     /// setting is as the island comes. They are fixed at the start (no edit
     /// by hand may set the land, the people of 1750 or the first towns:
-    /// `edits::FIXED_AT_START`), so the game's parameters say them still.
+    /// `params::Rule::AT_START`), so the game's parameters say them still.
     pub fn island(&self) -> crate::island::Island {
         crate::island::Island::read(&self.sim.params)
     }

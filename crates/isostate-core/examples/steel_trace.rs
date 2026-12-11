@@ -194,7 +194,7 @@ fn site(st: &State, C: &Content, P: &Params, i: usize, m: usize, K: f64) -> Opti
     let cells: Vec<usize> = st.town_cells[i]
         .iter()
         .copied()
-        .filter(|&c| st.cell_K_share[c] < 0.9 && st.land_use[c] != 0 && st.land_use[c] != land::USE_DERELICT)
+        .filter(|&c| st.cell_K_share[c] < 0.9 && st.land_use[c] != 0 && st.land_use[c] != st.uses.derelict)
         .collect();
     if cells.is_empty() {
         return None;

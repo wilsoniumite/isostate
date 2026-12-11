@@ -270,7 +270,7 @@ fn the_gap_of_a_good_that_does_not_keep_is_asking_against_making() {
     // the loss at a month's end: all that is left of electricity and of care (docs/rules/care.md),
     // the two goods that do not keep, each other good's decay
     let loss = tree::month_loss(&C, &P);
-    let decay = tree::decay(&C, &P);
+    let decay = tree::decay(&C);
     let care = C.gi("care");
     for g in 0..C.G {
         assert_eq!(loss[g], if g == e || g == care { 1.0 } else { decay[g] }, "{}", C.good_name[g]);

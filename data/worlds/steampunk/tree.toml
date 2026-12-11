@@ -6,6 +6,13 @@
 # Thresholds are machinery made since 1750, aimed by the table at the head of this world's tasks.toml
 # (about 600 thousand by 1875, 780 thousand by 1880, 1.3 million by 1890). Each `discover` written here
 # replaces the tree's whole, so the electrical goods and oil the tree's ideas waited on are gone from them.
+#
+# Written in step 4's form (docs/rules/causes.md, 10 December 2026): no idea has a year before which it
+# cannot be found (the three that the game's tree has say `found_after = 0`, which lifts the game's
+# floor while the switch is off), and every machine of this world's tasks.toml waits on an idea of this
+# file or the tree's and has no thresholds of its own, so the world reads the same with `tree.causes` off
+# and on. Until then the ideas below had floors of 1830 to 1880, each some ten to twenty years before its
+# year here; with them gone an idea comes when its machinery is made, as every idea does.
 
 # The motor vehicle becomes the steam wagon: found on machinery alone, in the 1870s.
 [[tech]]
@@ -13,7 +20,7 @@ name = "motor_vehicle"
 label = "The steam wagon"
 discover = { machinery = 600000.0 }
 target = 1875
-found_after = 1860
+found_after = 0  # no floor: lifts the game's own while `tree.causes` is off (none is laid when it is on)
 headline = "Steam wagons on the road at {town}"
 story = "{who} sets a boiler and a two-cylinder engine on an iron chassis at {town} and sells the first steam wagons to the carriers. It eats coal and drinks water at every inn, and takes in a day what a carter and his horses took in a week."
 
@@ -23,7 +30,7 @@ name = "moving_line"
 label = "The line shaft"
 discover = { machinery = 780000.0 }
 target = 1880
-found_after = 1870
+found_after = 0  # no floor, as the steam wagon
 headline = "A line shaft at {town}"
 story = "{who} runs a shaft the length of the shop at {town}, driven by the works' engine, and sets every lathe and press on it by its own belt. The work comes past each hand in its turn, and the foreman times it by the works' clock."
 
@@ -33,9 +40,35 @@ name = "automatic_machine"
 label = "Clockwork automata"
 discover = { machinery = 1300000.0 }
 target = 1890
-found_after = 1880
+found_after = 0  # no floor, as the steam wagon
 headline = "Automata at the bench at {town}"
 story = "{who} fits the shop at {town} with machines of brass and spring that feed, cut and stack by themselves, wound each hour from the line shaft. One fitter keeps a row of them going that once kept twenty busy."
+
+# The steam world's own ideas for its three machines that had thresholds of their own: the steam hoist,
+# the traction engine and the steam harvester (tasks.toml), each on the machinery its machine waited on.
+[[tech]]
+name = "steam_hoist"
+label = "The steam winder"
+discover = { machinery = 60000.0 }
+target = 1830
+headline = "A steam winder at the pit head at {town}"
+story = "{who} sets a rotary engine over the shaft at {town} to wind the coal and lift the stone. The horse gin is broken up, and the cage comes up three times as often."
+
+[[tech]]
+name = "traction_engine"
+label = "The traction engine"
+discover = { machinery = 290000.0 }
+target = 1860
+headline = "A traction engine in the fields at {town}"
+story = "{who} drives a steam engine on iron wheels into the fields at {town} and drags the plough across by cable. It eats a ton of coal a day and does the work of thirty horses."
+
+[[tech]]
+name = "steam_harvester"
+label = "The steam harvester"
+discover = { machinery = 600000.0 }
+target = 1875
+headline = "A steam harvester in the corn at {town}"
+story = "{who} sends a harvester driven by its own small boiler through the wheat at {town}. It cuts, threshes and sacks as it goes, and the gangs of reapers are not hired this year."
 
 # Calculating engines, the world's own ideas.
 [[tech]]
@@ -43,7 +76,6 @@ name = "difference_engine"
 label = "The difference engine"
 discover = { machinery = 160000.0 }
 target = 1850
-found_after = 1830
 headline = "A difference engine at {town}"
 story = "{who} sets up a calculating engine at {town}, columns of brass wheels turned by a crank, that prints its tables without a slip. The counting houses buy them for their ledgers, and the clerks who are left check the engine's work."
 
@@ -52,7 +84,6 @@ name = "analytical_engine"
 label = "The analytical engine"
 discover = { machinery = 1300000.0 }
 target = 1890
-found_after = 1870
 headline = "An analytical engine at {town}"
 story = "{who} builds at {town} an engine that is told what to reckon by cards punched like a loom's, and stores its working in ranks of wheels. It fills a room, it is driven by steam, and it does in an afternoon the books of a month."
 

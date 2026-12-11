@@ -230,9 +230,8 @@ fn params_round_trip_and_overrides() {
     assert_eq!(q.rent_regime, isostate_core::RentRegime::Commons);
     assert_eq!(q.hurdle, P.hurdle, "fields left out keep their defaults");
     assert!(Params::from_toml_str("land_thetaa = 2.5").is_err(), "a misspelt field is an error");
-    let r = P.with_json_overrides(r#"{"seed": 11, "decay": [0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0]}"#).unwrap();
-    assert_eq!(r.seed, 11);
-    assert_eq!(r.decay.len(), 16);
+    let r = P.with_json_overrides(r#"{"seed": 11, "price_floor": 0.1}"#).unwrap();
+    assert_eq!((r.seed, r.price_floor), (11, 0.1));
     // the same on top of the game's rules, from TOML
     let g = isostate_core::default_params();
     let t = g.with_toml_overrides("seed = 5\nhurdle = 0.2\n").unwrap();

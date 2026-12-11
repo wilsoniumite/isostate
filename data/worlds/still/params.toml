@@ -14,9 +14,16 @@ discovery_rate = 0.0
 # the towns' room grows 14 a cell and 6 an old cell a year from the start, by the calendar
 urban_density_growth = 0.0
 
-# no machines for tasks: the hoist is found on machinery made, not by the hazard
+# no machines for tasks: the hoist is found on machinery made, not by the hazard (under step 4's first
+# stage, `tree.causes`, every machine waits on an idea found by the hazard, so the rate above holds them
+# too; the switch stays off so that the world is the same with that stage off)
 [tasks]
 enabled = false
+
+# nothing comes by sea: ideas by sea are off on the settled start already, and on at landfall, where
+# they would bring the world's ideas year by year (docs/rules/abroad.md); pinned off for both starts
+[abroad]
+ideas = false
 
 [towns]
 d_old_growth = 0.0
