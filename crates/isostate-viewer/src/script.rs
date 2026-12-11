@@ -12,8 +12,10 @@
 //! Steps, separated by semicolons:
 //!
 //!     key:NAME        press a key for one frame (Space, Left, Right, Up, Down,
-//!                     PageUp, PageDown, Escape, a letter or a digit; Shift+M
-//!                     with Shift held)
+//!                     PageUp, PageDown, Escape, Tab, a letter or a digit;
+//!                     Shift+M with Shift held)
+//!     hold:NAME       press a key and keep it down, until release:NAME lets it
+//!                     go (hold:tab, the interface out of sight while held: bare.rs)
 //!     click:LABEL     click the button that says LABEL (the smallest thing on
 //!                     screen holding that text; a card open over it stops the click)
 //!     decide:N        click option N of the open decision, counting from 0
@@ -180,6 +182,8 @@ enum Step {
     Shot(String),
     /// the interface left undrawn, or drawn again (`--bare`, bare.rs)
     Bare(bool),
+    /// a key pressed and kept down, or let go
+    Hold(KeyCode, bool),
     /// a chip of the legend card: an overlay, or none for Plain map and the pill
     Chip(String),
     /// the legend's step through the goods: 1 on, -1 back
@@ -312,6 +316,7 @@ fn key_code(name: &str) -> Option<KeyCode> {
         "pageup" => KeyCode::PageUp,
         "pagedown" => KeyCode::PageDown,
         "escape" | "esc" => KeyCode::Escape,
+        "tab" => KeyCode::Tab,
         "period" => KeyCode::Period,
         "comma" => KeyCode::Comma,
         "1" => KeyCode::Digit1,
@@ -354,6 +359,7 @@ fn parse(s: &str) -> Result<Vec<Step>, String> {
                 };
                 Step::Key(key_code(name).ok_or_else(|| format!("{part}: no key called {name}"))?, shift)
             }
+            "hold" | "release" => Step::Hold(key_code(arg).ok_or_else(|| format!("{part}: no key called {arg}"))?, word == "hold"),
             "click" if !arg.is_empty() => Step::Click(arg.to_string()),
             "decide" => Step::Decide(num("the option")? as usize),
             "wait" => Step::Wait(num("the seconds")?),
@@ -1457,6 +1463,11 @@ fn step(world: &mut World, sc: &mut Script) {
                 println!("script: bare: {}", if on { "the interface is not drawn" } else { "the interface is drawn" });
                 frame = true;
             }
+            Step::Hold(k, down) => {
+                let mut keys = world.resource_mut::<ButtonInput<KeyCode>>();
+                if down { keys.press(k) } else { keys.release(k) }
+                frame = true;
+            }
             Step::Shot(path) => {
                 if !sc.begun {
                     sc.begun = true;
@@ -1572,6 +1583,8 @@ mod tests {
     #[test]
     fn the_interface_is_left_undrawn_and_drawn_again_by_steps() {
         assert_eq!(parse("bare:on;shot:a.png;bare:Off;shot:b.png").unwrap(), [Step::Bare(true), Step::Shot("a.png".into()), Step::Bare(false), Step::Shot("b.png".into())]);
+        assert_eq!(parse("hold:tab;shot:a.png;release:Tab").unwrap(), [Step::Hold(KeyCode::Tab, true), Step::Shot("a.png".into()), Step::Hold(KeyCode::Tab, false)]);
+        assert_eq!(parse("hold:capslock").err().unwrap(), "hold:capslock: no key called capslock");
         for bad in ["bare:", "bare:yes", "bare"] {
             assert!(parse(bad).is_err(), "{bad}");
         }

@@ -1,0 +1,6 @@
+# Scant forest: a tenth of the forest Earth's rule gives a land (3 per cent of it under trees, not 30).
+name = "scant forest"
+note = "a tenth of the forest"
+
+[cap]
+forest = 0.1

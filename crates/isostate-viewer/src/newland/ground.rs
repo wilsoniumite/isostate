@@ -32,6 +32,9 @@ use crate::world::VRES;
 /// four or five every one of those thresholds moves (the railways' ruling
 /// gradient of 0.085 is 1 in 35 at three times and 1 in 59 at five), and at
 /// five the railways' profile breaks. So it is not a setting of the look yet.
+/// The player's setting `relief` raises the hills further, over this, and every
+/// one of those rules reads the height it was written for (`ruled`); the
+/// railways read theirs in metres (`rise`).
 pub const RELIEF: f32 = 3.0;
 
 /// Metres to a cell's side.
@@ -71,7 +74,17 @@ const LAKE_UNDER: f32 = 0.01;
 /// old shore then goes on meaning what it meant. Its price is a shore drawn
 /// as a bank some twenty times steeper than it is; the honest answer is the
 /// thresholds in metres (the design's stage 3).
+///
+/// The player may draw the hills taller still (`relief`): what stands above
+/// the shore's stretch (`SHORE_TOP`) is then raised `relief` times more, and
+/// the shore and the sea's floor are drawn as they were (`taller`).
 pub fn units(m: f32) -> f32 {
+    taller(units_ruled(m))
+}
+
+/// `units` as every rule of the picture was written for: the relief raised `RELIEF` times and
+/// no more (`relief` 1).
+fn units_ruled(m: f32) -> f32 {
     if m >= 0.0 {
         RELIEF * m / CELL_M + 0.055 * (1.0 - (-m / 0.7).exp())
     } else {
@@ -85,25 +98,90 @@ pub fn units(m: f32) -> f32 {
 /// shore's stretch has run out. A rule about how far one thing stands over or
 /// under another (how deep the ground may stand over a railway before it
 /// tunnels, how high a line may stand on arches) is stated in metres and read
-/// through this, so that it means the same whatever `RELIEF` is; and a
-/// gradient of 1 in N is `rise(CELL_M / N)` for each cell of length.
+/// through this, so that it means the same whatever `RELIEF` and `relief`
+/// are; and a gradient of 1 in N is `rise(CELL_M / N)` for each cell of length.
 pub fn rise(m: f32) -> f32 {
-    RELIEF * m / CELL_M
+    RELIEF * relief() * m / CELL_M
 }
 
 /// The height in metres that is drawn at `u`: `units` the other way.
 pub fn metres(u: f32) -> f32 {
+    let u = ruled(u);
     // `units` only ever rises, so its place is found by halving
     let (mut lo, mut hi) = if u >= 0.0 { (0.0, u * CELL_M / RELIEF) } else { (u / 0.006 - 60.0, 0.0) };
     for _ in 0..48 {
         let mid = 0.5 * (lo + hi);
-        if units(mid) < u {
+        if units_ruled(mid) < u {
             lo = mid;
         } else {
             hi = mid;
         }
     }
     0.5 * (lo + hi)
+}
+
+/// The top of the shore's stretch in the viewer's heights (`units`): what the first metre and a
+/// half over the tide is drawn up to. Above it the land is the hills, and `relief` raises it.
+pub const SHORE_TOP: f32 = 0.055;
+
+/// How many times taller than `RELIEF` the hills are drawn: the viewer's setting `relief`
+/// (`--relief 1.5`, or the start page's Relief), 1 as the game comes. The rule of 10
+/// December 2026: where what a player sees and the real economy pull apart, the core runs the
+/// real thing and the viewer exaggerates it. The core keeps true metres; this raises only what
+/// is drawn. Kept as an f32's bits; set once, before the ground is made (`set_relief`).
+static RELIEF_DRAWN: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0x3F80_0000);
+
+/// The setting `relief` (`RELIEF_DRAWN`): 1 draws the land as the game has always drawn it.
+pub fn relief() -> f32 {
+    f32::from_bits(RELIEF_DRAWN.load(std::sync::atomic::Ordering::Relaxed))
+}
+
+/// The least and the most `relief` may be.
+pub const RELIEF_RANGE: (f32, f32) = (1.0, 3.0);
+
+/// Set `relief` for the rest of the run: before the ground is made, since everything drawn on
+/// it is laid at the heights it had then.
+pub fn set_relief(r: f32) {
+    let r = r.clamp(RELIEF_RANGE.0, RELIEF_RANGE.1);
+    RELIEF_DRAWN.store(r.to_bits(), std::sync::atomic::Ordering::Relaxed);
+}
+
+/// A height as the rules wrote it (`relief` 1) as it is drawn at `relief`: the hills above the
+/// shore's stretch raised `relief` times, the shore and everything under the tide as they were.
+pub fn taller(h: f32) -> f32 {
+    taller_at(h, relief())
+}
+
+/// `taller` at a relief of `r`.
+pub fn taller_at(h: f32, r: f32) -> f32 {
+    if r == 1.0 || h <= SHORE_TOP {
+        h
+    } else {
+        SHORE_TOP + (h - SHORE_TOP) * r
+    }
+}
+
+/// A height as drawn, as the rules read it: `taller` the other way. Every rule of the picture
+/// that reads a height (the summer snow, the moor, the conifers, the field system's hill, the
+/// rock, the contours, how far a works' yard may rise) was written for the land at `relief` 1,
+/// and reads it through this, so that a taller picture is the same land and not another.
+pub fn ruled(h: f32) -> f32 {
+    ruled_at(h, relief())
+}
+
+/// `ruled` at a relief of `r`.
+pub fn ruled_at(h: f32, r: f32) -> f32 {
+    if r == 1.0 || h <= SHORE_TOP {
+        h
+    } else {
+        SHORE_TOP + (h - SHORE_TOP) / r
+    }
+}
+
+/// A rise, a depth or a slope that a rule was written for at `relief` 1, as it is drawn now: a
+/// difference of heights above the shore's stretch is `relief` times as tall.
+pub fn steeper(d: f32) -> f32 {
+    d * relief()
 }
 
 /// Catmull-Rom weights for the four nodes about a spot `t` of the way from the second to the third.
@@ -1147,6 +1225,36 @@ mod tests {
             last = u;
             let back = metres(u);
             assert!((back - m).abs() < 0.02 + 2e-4 * m.abs(), "{m} m is drawn at {u} and read back as {back} m");
+        }
+    }
+
+    /// The relief drawn (`relief`): at 1 every height is the one the game has always drawn, to
+    /// the bit, so the picture is main's to the pixel; taller, the hills over the shore's stretch
+    /// are raised and nothing else, and the rules read them back as they were written.
+    #[test]
+    fn relief_one_draws_every_height_as_before_and_taller_is_undone_by_the_rules() {
+        // (the setting is never changed by a test: tests run side by side in one program)
+        assert_eq!(relief(), 1.0);
+        for i in -2000..=30000 {
+            let m = i as f32 * 0.1;
+            assert_eq!(units(m).to_bits(), units_ruled(m).to_bits(), "{m} m");
+            assert_eq!(taller_at(units_ruled(m), 1.0).to_bits(), units_ruled(m).to_bits());
+            assert_eq!(ruled_at(units_ruled(m), 1.0).to_bits(), units_ruled(m).to_bits());
+            assert_eq!(rise(m).to_bits(), (RELIEF * m / CELL_M).to_bits(), "a rise of {m} m");
+        }
+        for r in [1.5f32, 2.0, 3.0] {
+            // the sea's floor, the beach and the building line stay where they were
+            for m in [-50.0f32, -1.0, 0.0, 0.3, 1.0, 1.45] {
+                assert_eq!(taller_at(units_ruled(m), r), units_ruled(m), "{m} m at {r}");
+            }
+            // a hill of 1,000 m stands r times as high over the shore's top
+            let hill = taller_at(units_ruled(1000.0), r);
+            assert!((hill - SHORE_TOP - r * (units_ruled(1000.0) - SHORE_TOP)).abs() < 1e-5, "{hill} at {r}");
+            // and every height drawn is read back by the rules as it was written
+            for i in -200..=3000 {
+                let u = units_ruled(i as f32);
+                assert!((ruled_at(taller_at(u, r), r) - u).abs() < 1e-5, "{i} m at {r}");
+            }
         }
     }
 }

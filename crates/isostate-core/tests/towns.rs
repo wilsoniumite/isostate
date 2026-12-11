@@ -231,7 +231,7 @@ fn check_ground(st: &State, C: &Content, P: &Params, year: i64) {
             // (the works' share has moved on since the room was reckoned, so only the bounds are checked)
             let clear = towns::room(C, P, year, st.town_built[c]);
             assert!(st.town_room[c] <= clear + 1e-9 && st.town_room[c] >= P.towns.works_room * clear - 1e-9);
-            assert!(st.land_use[c] == land::USE_URBAN);
+            assert!(st.land_use[c] == st.uses.urban);
             assert!(st.town_ground_rent[c] >= 0.0 && st.land_rent_only[c] == st.town_ground_rent[c]);
             assert!(st.cell_urban_rent[c] <= st.town_ground_rent[c] + 1e-9, "works on the cell pay for their part themselves");
         } else {
@@ -295,7 +295,7 @@ fn a_town_keeps_its_ground_and_grows_from_it() {
                 });
                 if !touches && !new_town {
                     detached += 1;
-                    let pit = |u: u8| u == land::USE_SECTOR0 + 5 || u == land::USE_SECTOR0 + 6;
+                    let pit = |u: u8| land::mine_use(&C, u);
                     // (until 4 December 2026 only the old pits were looked for: island 7 under the
                     // people kept by age has Dunheath grow round a working's pit head in 1780, cell
                     // 7481 beyond the pit head on 7482, and the test was held back over it)
@@ -518,6 +518,30 @@ fn a_record_past_1900_packs_its_towns_in_two_year_steps() {
     assert_eq!(second.res_byte(10_000.0), 255);
     assert_eq!(second.res_byte(2_040.0), 128);
     assert_eq!(TownBytes::FIRST.res_byte(2_040.0), 255);
+}
+
+/// A record past 2155 (since 10 December 2026) packs `built` in steps as long
+/// as its end year needs, so that no year it plays is past the byte's end: a
+/// run of a thousand years from 1750, to 2749, in steps of five.
+#[test]
+fn a_record_of_a_thousand_years_packs_every_year_it_plays() {
+    use record::TownBytes;
+    assert_eq!(TownBytes::of(BUILT_YEAR0 + 2 * 255), TownBytes::SECOND);
+    assert_eq!(TownBytes::of(BUILT_YEAR0 + 2 * 255 + 1).built_step(), 3);
+    for end in [2156, 2410, 2411, 2749, 5000, 20_000] {
+        let tb = TownBytes::of(end);
+        let step = tb.built_step();
+        assert!(tb.second() && step > 2 && BUILT_YEAR0 + 255 * step >= end && BUILT_YEAR0 + 255 * (step - 1) < end, "{end}: step {step}");
+        let mut last = 0;
+        for year in 1750..=end {
+            let b = tb.built_byte(year);
+            let back = tb.built_year(b).unwrap();
+            assert!(back <= year && year - back < step, "{end}: {year} read back as {back}");
+            assert!(b >= last, "the bytes keep the years' order");
+            last = b;
+        }
+    }
+    assert_eq!(TownBytes::of(2749).built_step(), 5);
 }
 
 #[test]

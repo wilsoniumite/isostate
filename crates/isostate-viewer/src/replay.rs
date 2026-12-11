@@ -56,11 +56,11 @@ pub struct Good {
     pub begins: Option<Begins>,
 }
 
-/// When a later good begins: a year, or the name of the idea it comes with.
+/// When a later good begins: the name of the idea it comes with. (A good
+/// could begin on a year until 10 December 2026; no record ever said one.)
 #[derive(Deserialize, Clone, Debug, PartialEq)]
 #[serde(untagged)]
 pub enum Begins {
-    Year(i32),
     Idea(String),
 }
 
@@ -69,7 +69,6 @@ impl Begins {
     pub fn of(c: &isostate_core::content::Content, g: usize) -> Option<Begins> {
         match c.good_begins.get(g).copied().unwrap_or_default() {
             isostate_core::content::Begins::Start => None,
-            isostate_core::content::Begins::Year(y) => Some(Begins::Year(y as i32)),
             isostate_core::content::Begins::Idea(t) => Some(Begins::Idea(c.tech_name[t].clone())),
         }
     }
@@ -265,6 +264,11 @@ pub enum Crossed {
     /// through a ford, or by a ferry where the river is too wide to ford
     Ford,
     Ferry,
+    /// the run keeps its crossings and holds none for this link (the course
+    /// meets water its straight line does not): no bridge, and each water
+    /// crossed as its width allows by the crossings' own rule, a ford where
+    /// it is fordable, else a ferry (`network::fords_on`)
+    Unbuilt,
 }
 
 /// Everything the viewer needs from one run, copied into plain vectors.
@@ -641,8 +645,8 @@ impl Builds {
 /// Anything the run does not keep is empty, and the views say so.
 #[derive(Clone, Default, Debug)]
 pub struct Holds {
-    /// Each land sector's name and the good it makes, in the core's order.
-    pub sectors: Vec<(String, usize)>,
+    /// Each land sector, in the core's order.
+    pub sectors: Vec<Sector>,
     /// The fields of the ground by name (`isostate_core::record::STATIC_FIELDS`:
     /// fertility, ore, coal, rock, clay, pasture, forest_pot), 0 to 255 a cell.
     pub fields: Vec<(String, Vec<u8>)>,
@@ -753,20 +757,6 @@ pub fn sector_field(sector: &str) -> Option<&'static str> {
     })
 }
 
-/// The display class of a land sector, by its name (`isostate_core::record::DISP`).
-pub fn sector_class_named(sector: &str) -> Option<u8> {
-    Some(match sector {
-        "farm" => 1,
-        "pasture" => 2,
-        "forestry" => 3,
-        "quarry" => 5,
-        "claypit" => 6,
-        "ironmine" => 7,
-        "coalmine" => 8,
-        _ => return None,
-    })
-}
-
 /// `Replay::built` counts years from here (`isostate_core::record::BUILT_YEAR0`).
 pub const BUILT_YEAR0: i32 = 1645;
 /// People to one step of `Replay::res` in a run to 1900 (`isostate_core::record::RES_UNIT`);
@@ -782,7 +772,9 @@ impl Replay {
     }
 
     /// How the road between cells `c` and `m` crosses water in year `k`: on
-    /// a bridge where the run built one, or where it kept no crossings at all.
+    /// a bridge where the run built one, or where it kept no crossings at all;
+    /// where it keeps them and holds none for the link, by no bridge nobody
+    /// paid for (`Crossed::Unbuilt`).
     pub fn crossed(&self, c: usize, m: usize, k: usize) -> Crossed {
         let list = &self.header.crossings;
         if list.is_empty() {
@@ -795,8 +787,9 @@ impl Replay {
             Some(l) if l.bridged.is_some_and(|y| y <= year) => Crossed::Bridge,
             Some(l) if l.ferry => Crossed::Ferry,
             Some(_) => Crossed::Ford,
-            // (a way the core found no water on; whatever the picture finds there is bridged)
-            None => Crossed::Bridge,
+            // (a way the core found no water on: whatever water the course meets there is forded
+            // or ferried by its width, never bridged)
+            None => Crossed::Unbuilt,
         }
     }
 
@@ -812,10 +805,22 @@ impl Replay {
         self.header.meta.town_bytes >= 2
     }
 
+    /// Years to one step of `built`: one in the first layout, two in the
+    /// second, and more in a run past 2155, the fewest whole years with which
+    /// 255 steps from `BUILT_YEAR0` reach the run's end year (the core's
+    /// `record::TownBytes::of`, which writes that step as `meta.built_step`).
+    fn built_step(&self) -> i32 {
+        if !self.second_layout() {
+            return 1;
+        }
+        let end = self.header.meta.start_year + self.header.meta.n_years as i32 - 1;
+        ((end - BUILT_YEAR0 + 254) / 255).max(2)
+    }
+
     /// The year a `built` byte stands for (the first year of its step); a byte
     /// of 0, not town ground, is read as the year before the first.
     pub fn built_year(&self, b: u8) -> i32 {
-        BUILT_YEAR0 + if self.second_layout() { 2 } else { 1 } * b as i32
+        BUILT_YEAR0 + self.built_step() * b as i32
     }
 
     /// People to one step of `res`.
@@ -906,11 +911,31 @@ pub struct Working {
     pub surface: f32,
 }
 
-/// The display class of one of the core's sectors: the sectors come in the
-/// order of the display classes, after sea and before heath (farm, pasture and
-/// wood are 1 to 3, the four kinds of diggings 5 to 8).
-pub fn sector_class(sector: usize) -> u8 {
-    if sector < 3 { sector as u8 + 1 } else { sector as u8 + 2 }
+/// One of the core's land sectors, as the run says it: its card in the
+/// content, by way of the record's header (the core's `record::pack`) or the
+/// content of a game being played.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Sector {
+    pub name: String,
+    /// the good it makes, by its place in the run's goods
+    pub good: usize,
+    pub label: String,
+    /// how the map draws its land (`world::FARM` .. `world::COALMINE`): the
+    /// card's `class`, a place in the core's `record::DISP`
+    pub class: u8,
+    /// it works a deposit, drawn as diggings (the card's `digs`)
+    pub digs: bool,
+}
+
+impl Sector {
+    /// A sector of a run whose header gives its name and good only (one
+    /// recorded before 10 December 2026): drawn by its place among the game's
+    /// seven, which came in the order of the display classes, after sea and
+    /// before heath (farm, pasture and wood 1 to 3, the four diggings 5 to 8).
+    pub fn of_old_record(place: usize, name: String, good: usize) -> Sector {
+        let class = if place < 3 { place as u8 + 1 } else { place as u8 + 2 };
+        Sector { label: name.clone(), name, good, class, digs: class >= 5 }
+    }
 }
 
 /// The bytes of one array, or an error if the file ends before the array does.
@@ -943,13 +968,18 @@ fn typed<'a>(path: &str, buf: &'a [u8], base: usize, a: &ArrayInfo, want: &str) 
 /// their numbers, so a run that numbered them otherwise would be drawn wrong
 /// without a word. A list the run does not give (as in the tests' tiny runs)
 /// is taken on trust.
+/// The land uses as the game's content numbers them (the core's `land::Uses`),
+/// which the ground's shader, the inspector and the towns read by number.
+pub fn game_uses() -> &'static [String] {
+    static USES: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
+    USES.get_or_init(|| isostate_core::land::Uses::of(&isostate_core::default_content()).names)
+}
+
 fn known_names(path: &str, header: &Header) -> Result<(), String> {
-    let lists: [(&str, &[String], &[&str]); 2] = [
-        ("display classes", &header.disp, &isostate_core::record::DISP),
-        ("land uses", &header.uses, &isostate_core::land::USE_NAMES),
-    ];
+    let disp: Vec<String> = isostate_core::record::DISP.iter().map(|s| s.to_string()).collect();
+    let lists: [(&str, &[String], &[String]); 2] = [("display classes", &header.disp, &disp), ("land uses", &header.uses, game_uses())];
     for (what, names, known) in lists {
-        if !names.is_empty() && !names.iter().map(String::as_str).eq(known.iter().copied()) {
+        if !names.is_empty() && names != known {
             return Err(format!("{path}: its {what} are {}, where the viewer draws {}, in that order", names.join(", "), known.join(", ")));
         }
     }
@@ -1037,6 +1067,35 @@ pub(crate) fn parse(path: &str, buf: &[u8]) -> Result<Replay, String> {
     if use_.len() != ny * w * h {
         return Err(format!("{path}: its land use has {} values, where {ny} years of {w} by {h} cells need {}", use_.len(), ny * w * h));
     }
+    // the land's sectors, read from the header a second time, since the viewer's header
+    // leaves them out: each with its display class and whether it digs, as the content
+    // says them, or, in a record made before 10 December 2026, by its place among the seven
+    #[derive(Deserialize)]
+    struct SectorsOnly {
+        #[serde(default)]
+        sectors: Vec<SectorInfo>,
+    }
+    #[derive(Deserialize)]
+    struct SectorInfo {
+        name: String,
+        good: usize,
+        #[serde(default)]
+        label: Option<String>,
+        #[serde(default)]
+        class: Option<u8>,
+        #[serde(default)]
+        digs: Option<bool>,
+    }
+    let sectors: Vec<Sector> = serde_json::from_slice::<SectorsOnly>(&buf[4..base])
+        .map(|s| s.sectors)
+        .unwrap_or_default()
+        .into_iter()
+        .enumerate()
+        .map(|(k, s)| {
+            let old = Sector::of_old_record(k, s.name, s.good);
+            Sector { label: s.label.unwrap_or(old.label.clone()), class: s.class.unwrap_or(old.class), digs: s.digs.unwrap_or(old.digs), ..old }
+        })
+        .collect();
     // the workings, where the run keeps its quarries, pits and mines as such: year k's
     // are rows mine_first[k] .. mine_first[k + 1] of the other arrays. A run without
     // them (the port, an older recording) has none, and its pits are read off the mix.
@@ -1057,7 +1116,7 @@ pub(crate) fn parse(path: &str, buf: &[u8]) -> Result<Replay, String> {
                 (a..b)
                     .map(|i| Working {
                         cell: cell[i] as u32,
-                        class: sector_class(sector[i] as usize),
+                        class: sectors.get(sector[i] as usize).map_or_else(|| Sector::of_old_record(sector[i] as usize, String::new(), 0).class, |s| s.class),
                         opened: opened[i],
                         hands: hands[i],
                         out: out[i],
@@ -1139,20 +1198,8 @@ pub(crate) fn parse(path: &str, buf: &[u8]) -> Result<Replay, String> {
         }
         None => None,
     };
-    // what the ground holds and what each town made (`Holds`): the sectors are read
-    // from the header a second time, since the viewer's header leaves them out
-    #[derive(Deserialize)]
-    struct SectorsOnly {
-        #[serde(default)]
-        sectors: Vec<SectorInfo>,
-    }
-    #[derive(Deserialize)]
-    struct SectorInfo {
-        name: String,
-        good: usize,
-    }
-    let sectors = serde_json::from_slice::<SectorsOnly>(&buf[4..base]).map(|s| s.sectors).unwrap_or_default();
-    let mut holds = Holds { sectors: sectors.into_iter().map(|s| (s.name, s.good)).collect(), ..Default::default() };
+    // what the ground holds and what each town made (`Holds`)
+    let mut holds = Holds { sectors, ..Default::default() };
     for name in isostate_core::record::STATIC_FIELDS {
         if has(name) {
             let v = u8s(name)?;
@@ -1520,13 +1567,12 @@ pub fn made_by(r: &Replay, good: &str, t: usize) -> bool {
 }
 
 /// Whether good `g` has begun by month `t` of the run (docs/rules/goods.md): a
-/// good of the start always has; one of a year from its January; one that comes
-/// with an idea once any of it is made, which is the first the record can tell
-/// of it (the header keeps the ideas' names, not the years they were found).
+/// good of the start always has; one that comes with an idea once any of it is
+/// made, which is the first the record can tell of it (the header keeps the
+/// ideas' names, not the years they were found).
 pub fn begun(r: &Replay, g: usize, t: usize) -> bool {
     match r.header.goods.get(g).and_then(|good| good.begins.as_ref()) {
         None => true,
-        Some(Begins::Year(y)) => r.y0 + (t / 12) as i32 >= *y,
         Some(Begins::Idea(_)) => made_by(r, &r.header.goods[g].name, t),
     }
 }
@@ -1701,6 +1747,10 @@ mod tests {
         assert_eq!(r.joined(0, 0), Some(2001));
         assert_eq!(r.rent_scale(0), 3.0);
         assert_eq!(r.rent_scale(1), 1.0, "a year the record has no scale for is read in 1750's money");
+        // a run past 2155 (the core's record::TownBytes::of): steps as long as
+        // its end year needs, five years for a run of a thousand
+        r.header.meta.n_years = 1000;
+        assert_eq!(r.joined(0, 0), Some(BUILT_YEAR0 + 5 * 178));
     }
 
     #[test]
@@ -2032,7 +2082,7 @@ mod tests {
         // the lists as the core writes them are read, and so is a run that gives none (the tiny run here)
         let same = with_header(|v| {
             v["disp"] = ours(&isostate_core::record::DISP);
-            v["uses"] = ours(&isostate_core::land::USE_NAMES);
+            v["uses"] = serde_json::json!(game_uses());
         });
         assert!(parse("same.bin", &same).is_ok());
         // two classes the other way round
@@ -2044,7 +2094,7 @@ mod tests {
         assert!(e.ends_with(", where the viewer draws sea, farm, pasture, wood, heath, quarry, claypit, ironmine, coalmine, industry, urban, derelict, in that order"), "{e}");
         // a land use more
         let file = with_header(|v| {
-            let mut uses: Vec<&str> = isostate_core::land::USE_NAMES.to_vec();
+            let mut uses: Vec<&str> = game_uses().iter().map(String::as_str).collect();
             uses.push("canal");
             v["uses"] = ours(&uses);
         });
@@ -2055,6 +2105,36 @@ mod tests {
         assert_eq!(numbers.len(), isostate_core::record::DISP.len());
         for (i, n) in numbers.into_iter().enumerate() {
             assert_eq!(n as usize, i, "{}", isostate_core::record::DISP[i]);
+        }
+    }
+
+    #[test]
+    fn a_sectors_class_is_read_from_the_record_and_an_old_record_keeps_the_old_order() {
+        // as the core writes it since 10 December 2026: each sector says its class and whether it digs
+        let new = with_header(|v| {
+            v["sectors"] = serde_json::json!([
+                {"name": "peat", "label": "Peat bog", "good": 0, "class": 4, "digs": true},
+                {"name": "farm", "label": "Farmland", "good": 1, "class": 1, "digs": false},
+            ])
+        });
+        let r = parse("new.bin", &new).unwrap();
+        assert_eq!(r.holds.sectors[0], Sector { name: "peat".into(), good: 0, label: "Peat bog".into(), class: 4, digs: true });
+        assert_eq!((r.holds.sectors[1].class, r.holds.sectors[1].digs), (1, false));
+        // a record made before: the seven in their places, the diggings from the fourth on
+        let old = with_header(|v| {
+            v["sectors"] = serde_json::json!(["farm", "pasture", "forestry", "quarry", "claypit", "ironmine", "coalmine"]
+                .iter()
+                .enumerate()
+                .map(|(g, n)| serde_json::json!({"name": n, "label": n, "good": g}))
+                .collect::<Vec<_>>())
+        });
+        let r = parse("old.bin", &old).unwrap();
+        let classes: Vec<(u8, bool)> = r.holds.sectors.iter().map(|s| (s.class, s.digs)).collect();
+        assert_eq!(classes, [(1, false), (2, false), (3, false), (5, true), (6, true), (7, true), (8, true)]);
+        // and the game's content gives the same as the old order did
+        let content = isostate_core::default_content();
+        for s in 0..content.NS {
+            assert_eq!((content.sector_class[s], content.sector_digs[s]), classes[s], "{}", content.sector_name[s]);
         }
     }
 }

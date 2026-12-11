@@ -41,7 +41,15 @@ With the switch on, `rail::plan` hands the year over to `ways::plan`, and
 port's promoters reckon a route (`transport::rail_build_graph`): hills cost
 2.2 times the lowland, mountains 6, a river 1.5 more for the bridge, every
 unit of height 40, and a cell already carrying track 0.15. So a branch may
-leave the network some way from the point nearest in kilometres.
+leave the network some way from the point nearest in kilometres. A unit of
+height is 1,500 m, and the height read is each cell's mean height over it,
+which stops at 1; but in the game a cell above 1,500 m reads its metres to
+the route, to `climb`'s grade, and to the carts (`land.metres`, on since 10
+December 2026: [land.md](land.md), "What a way reads of the height"),
+where it used to read 1,500 m. Alone it moves the railway little (2 to 5
+per cent fewer km by 2050 on the gate's eight areas), since 40 cells for
+1,500 m is a small price; with `climb` it makes the grade true on a
+plateau.
 
 **Every line is valued by one sum**, trunks too: the carting it would save in
 a year, over the whole map, at today's traffic. The promoters copy the cost
@@ -146,6 +154,7 @@ with these.
 | `branch_gap` | 3 | a district is looked at only this many cells from track |
 | `district_spacing` | 6 | and this far from the year's other districts |
 | `cool_years` | 5 | years a refused branch is left alone |
+| `climb` | false | the route winds at 1 in 100 and refuses a link past 1 in 37.7, in place of 40 cells for each 1,500 m of height ("What a climb costs", below) |
 
 The cap on lines building at once was a setting, `max_projects`, until stage
 5 of the pass over the rules made it a constant, `railways::MAX_PROJECTS`
@@ -156,7 +165,10 @@ it was at 40 (`sens-ways.md`). A settings file or a `--set` that names
 The hurdle (`rail_hurdle`, 0.06), the induced traffic (`rail_induced`, 2.5),
 the know-how (`rail_know`) and the running cost of a cell of track
 (`transport::RAIL_COST`) are the port's and are shared with it, so they stay
-settings, held by the port's golden test. Two things about them are worth
+settings, held by the port's golden test. (The running cost, 0.07 a cell
+against a turnpike's 0.3, is history's ratio of about 1845 to within three
+per cent: Hawke's 1.8d a ton-mile beside the best road's 7.5d of 1830, so
+`carting.sourced` leaves it as it is; [modes.md](modes.md).) Two things about them are worth
 knowing before either is turned. **`rail_hurdle` and `rail_induced` are one
 number.** The one decision either takes part in, in the port's promoters and
 the game's alike, is `rail_induced * saving / cost >= rail_hurdle`, so what
@@ -418,6 +430,78 @@ one, the first railway, as before. The major feed is the length it was
 (58 items a run for 57.5). (Those were the merge's sweeps. Today's gives 95
 openings and 27 schemes a run, one scheme for each trunk; the major feed is
 not among the sweep's facts and was not counted again.)
+
+## What a climb costs (`railways.climb`, off)
+
+*Written 10 December 2026, from main at 7398f9a5.*
+
+The promoters' route charges a unit of height (1,500 m) as 40 cells of level
+line, so 100 m of climb costs about 5 km of level line, and nothing refuses a
+gradient. On planet 6 in 1900, a fifth of the line's links climbed faster
+than 1 in 35 and the steepest 1 in 2. With `railways.climb` the route reads
+the height between two cells as the line's grade:
+
+- **It winds to climb at its ruling grade.** A link that rises h needs at
+  least h / (1 in 100) of line; where that is longer than the link, the link
+  costs that length, times the mean of its two cells' prices.
+- **Past the bank it is refused.** A link steeper than 1 in 37.7 straight is
+  priced as the sea is, and the route finds its way round by other cells. Not
+  a tunnel: a tunnel goes under a ridge between two points of about one
+  height, and here it is the cells' mean heights that differ, which a tunnel
+  does not lose. I found no price for a tunnel I could read either.
+- **The 40 cells go.** Hills' 2.2, mountains' 6 and a river's 1.5 stay: the
+  land names hills and mountains by the ground inside a cell (a mean slope
+  over 1 in 20, a relief over 260 m: `globeland::terrain`), which two cells'
+  mean heights do not see, so they stand for the cuttings, banks and bridges
+  of rough ground, not for the climb.
+
+A line's materials are still by the cell, not by the length it winds: the
+route sees the winding and the bill does not yet.
+
+| number | value | source, read 10 December 2026 |
+|---|---|---|
+| `RULING` | 1 in 100 | the Settle and Carlisle's engineers kept to grades of 1 in 100 or less, and its climb from Settle to Blea Moor is almost all at 1 in 100 for 16 miles, by 14 tunnels and 22 viaducts (Wikipedia, "Settle-Carlisle line"); Shap is 1 in 75 one way and 1 in 125 the other, banked from Tebay (Wikipedia, "Shap summit") |
+| `BANK` | 1 in 37.7 | the Lickey Incline, two miles at 1 in 37.7, "the steepest sustained main-line railway incline in Great Britain", where many trains needed banking engines (Wikipedia, "Lickey Incline") |
+
+**What it does on the gate's eight areas** (sweeps to 2050 from both starts,
+`railways.climb` and `canals.climb` on together, against main; the links are
+those of each pair of neighbouring cells with track, as the viewer joins them,
+read from the record by the script of `ways-look-dec`):
+
+| | settled, main | settled, on | landfall, main | landfall, on |
+|---|---|---|---|---|
+| railway in 1850, km (`rail_km_1850`, the eight summed) | 5,764 | 3,330 | 779 | 768 |
+| in 1900 | 11,270 | 5,975 | 9,227 | 5,772 |
+| in 2050 | 15,780 | 9,062 | 14,340 | 8,694 |
+| links steeper than 1 in 100, 1900 | 50 % | 41 % | 48 % | 42 % |
+| links steeper than 1 in 37.7, 1900 | 1,368 (24 %) | 200 (7 %) | 1,052 (22 %) | 206 (7 %) |
+| the steepest, 1900 | 1 in 2.0 | 1 in 10 | 1 in 1.8 | 1 in 8.1 |
+| freight by rail, 1900 (`freight_rail_1900`, summed) | 19,050 | 13,480 | 18,090 | 14,800 |
+| freight by cart, 1900 | 1,423 | 2,596 | 1,213 | 1,979 |
+
+The links still steeper than the bank are pairs of cells with track that lie
+side by side without a line between them, and cells whose ground the record
+reads a little differently from the core; no link a route takes is (a test,
+`a_railway_climbs_by_its_grade`, holds it).
+
+The network halves, and most where the land is roughest: planet 6 keeps 280
+of 1,590 km in 1900, planet 7, dry and gentle, 1,492 of 1,904. The land is
+the reason. On the four areas I read (6, 7, 22 and 23), 56 to 88 per cent
+of the links between neighbouring land cells climb faster than 1 in 100, and
+a quarter to seven tenths faster than 1 in 37.7 (planet 7 27 per cent,
+planet 22 45, planet 6 59, planet 23 70), whether read from the cells' mean
+heights or from their lowest ground (25 to 66 per cent); the gate's areas are rougher
+than lowland England, for which these grades were the rule. With the canals'
+climb on as well, planet 6 has nine years of hunger before 1900 on the
+settled island, and landfall's planets 6 and 22 six and ten (none and none
+on main); each switch alone, to 1900 on the settled island, gives none.
+
+My view is that it should not be switched on as it stands. A mountain country's railway
+climbs steeper than Britain's and winds further: by spirals and loops, by
+banks of 1 in 25 to 1 in 40, in tunnels. Before it is switched on, a link
+past the bank wants a price (a tunnel's, from Simms's *Practical Tunnelling*
+of 1844 or a contractor's account; a steeper bank's, from a mountain line's
+history), and the bill wants the winding as well as the route.
 
 ## Other ways: the canals
 

@@ -91,6 +91,7 @@ pub fn init_before_firms(P: &Params, C: &Content, world: World, rng: &mut Rngs) 
 
     // cells
     st.land_use = world.land.iter().map(|&l| if l { land::USE_WILD } else { land::USE_SEA }).collect();
+    st.uses = land::Uses::of(C);
     st.cover = world.forest0.clone();
     st.road = vec![0; N];
     st.rail = vec![0; N];
@@ -167,11 +168,10 @@ pub fn init_before_firms(P: &Params, C: &Content, world: World, rng: &mut Rngs) 
     }
     st.pexp = st.price.clone();
     st.lam = Mat::zeros(C.NS + 1, N);
-    let guess = [1.3, 0.06, 0.45, 0.06, 0.03, 0.02, 0.03, 0.04, 0.01, 0.0, 0.006, 0.02, 0.02, 0.0, 0.0, 0.05];
     st.inv = Mat::zeros(T, G);
     st.outflow = Mat::zeros(T, G);
-    // tree: a good the port does not have opens with what its content says
-    let guess: Vec<f64> = (0..G).map(|g| crate::tree::stock0(C, g, &guess)).collect();
+    // each good opens with the stock a head its card in the content says
+    let guess: Vec<f64> = (0..G).map(|g| crate::tree::stock0(C, g)).collect();
     for t in 0..T {
         for g in 0..G {
             st.inv[(t, g)] = 2.0 * pop[t] * guess[g];
@@ -201,6 +201,7 @@ pub fn init_before_firms(P: &Params, C: &Content, world: World, rng: &mut Rngs) 
     }
     st.tech_year = C.tech_known.iter().map(|&k| if k { C.start_year - 100 } else { -1 }).collect();
     st.tech_town = vec![-1; C.NT];
+    st.tech_way = C.tech_known.iter().map(|&k| if k { tech::WAY_START } else { tech::WAY_NONE }).collect();
     st.t_pump = tech_index(C, "steam_pumping");
     st.t_wagon = tech_index(C, "wagonway");
     st.t_rail = tech_index(C, "railway");
@@ -490,7 +491,14 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, year: i64
         None => tech::diffusion(st, C, P),
         Some(sea) => {
             tech::diffusion_with(st, C, P, Some(&sea));
+            // what `landed` finds came by sea (its way, for the record)
+            let before: Vec<bool> = st.tech_year.iter().map(|&y| y >= 0).collect();
             crate::abroad::landed(st, C, &sea, year, events);
+            for t in 0..C.NT {
+                if !before[t] && st.tech_year[t] >= 0 {
+                    tech::came(st, t, tech::WAY_SEA);
+                }
+            }
         }
     }
     st.cell_flow_year = st.cell_flow.clone();
@@ -517,6 +525,8 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, year: i64
     // towns: a new town's year is its donor's. Here, after whichever rule founds
     // towns has run and while the market areas are still last year's
     towns::new_town_year(st, P, &founded, &mut pbar, &mut wbar);
+    // by month: a new town's last twelve months are that year, as just set
+    crate::by_month::new_towns(st, P, &founded);
     st.prev_catch = st.catch.clone();
     // haulage (docs/rules/haulage.md): the year the cost graph is made at the close of
     crate::haulage::year(st, year);
@@ -532,22 +542,42 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, year: i64
     after_transport(st, C, P);
     // city (docs/rules/city.md): after 1900, works are more productive in larger towns
     crate::city::year_scale(st, P, year);
-    firms::update_productivity(st, C, P);
-    land::update_land_use(st, C, P, year, &pbar, &wbar, false);
-    land::delta_fields(st, C, P);
+    crate::turn_times::time(crate::turn_times::Step::Productivity, || firms::update_productivity(st, C, P));
+    // the turn timed (`turn_times`, off unless asked): one refresh of
+    // `same_counts` on its own, read by nothing
+    if crate::turn_times::on() {
+        crate::turn_times::time(crate::turn_times::Step::SameCounts, || std::hint::black_box(firms::same_method_counts(st, C)));
+    }
+    crate::turn_times::time(crate::turn_times::Step::LandUse, || {
+        land::update_land_use(st, C, P, year, &pbar, &wbar, false);
+        land::delta_fields(st, C, P);
+    });
     // the far cost (docs/rules/far-cost.md): c on every land square, read by nothing (nothing while off)
     crate::far::year(st, C, P, year, &pbar, &wbar);
-    st.new_firms_year.clear();
-    st.closed_year.clear();
-    let closed = firms::review(st, C, P, &mut rng.firms, year, &pbar, &wbar);
-    firms::entry(st, C, P, &mut rng.firms, year, &pbar, &wbar, None);
+    // by month (src/by_month.rs): each works was reviewed, and each town's
+    // entrants came, in its own month, and the year's lists hold what its months
+    // did; only the ground turns here (and the year's tally of what was added,
+    // which the room's store no longer reads). The warm-up reviews and enters
+    // at the year's end, as ever.
+    let by_month = crate::by_month::on(P) && !warm;
+    let closed = if by_month {
+        crate::works::year_room(st, C, P);
+        st.bm.closed.clone()
+    } else {
+        st.new_firms_year.clear();
+        st.closed_year.clear();
+        crate::turn_times::time(crate::turn_times::Step::Review, || firms::review(st, C, P, &mut rng.firms, year, &pbar, &wbar))
+    };
+    if !by_month {
+        crate::turn_times::time(crate::turn_times::Step::Entry, || firms::entry(st, C, P, &mut rng.firms, year, &pbar, &wbar, None));
+    }
     after_transport(st, C, P);
     // harvest: the books close on the year's crop and the coming year's weather is
     // drawn, on the land as it has just been shared out and before the families
     // act (they price land on the year's rents)
     harvest::yearly(st, C, P, &mut rng.harvest, year, events, warm);
     if !warm {
-        rail::plan(st, C, P, &mut rng.rail, year, &pbar, events);
+        crate::turn_times::time(crate::turn_times::Step::RailPlan, || rail::plan(st, C, P, &mut rng.rail, year, &pbar, events));
         rail::plan_spurs(st, C, P, &mut rng.rail, year, &pbar, events);
         // canals (docs/rules/canals.md): their promoters look round too
         crate::canals::plan(st, C, P, year, &pbar, events);
@@ -698,8 +728,13 @@ pub fn start_from(P: &Params, content: Content, mut st: State, mut rngs: Rngs) -
     // courses (docs/rules/courses.md): the places and courses of the roads that stand
     crate::courses::open(&mut st, &C, P, y0);
     crate::squares::open(&mut st, &C, P, y0);
+    // by month (src/by_month.rs): each works standing takes its month, and the
+    // ring of prices and wages opens on the warm-up's last year
+    crate::by_month::start(&mut st, &C, P);
     st.money_start = econ::money_total(&st);
     st.issued = 0.0;
+    // the turn timed (`turn_times`, off unless asked): from the first recorded month
+    crate::turn_times::start_run();
     // engel: the lean's date (the warm-up's months ran with none, and lean nowhere)
     st.engel.year_now = y0;
     Sim { st, content: C, params: P.clone(), rngs, events: Vec::new(), rec, year: y0, end_year: y1, t: 0, check_money: true }
@@ -707,7 +742,9 @@ pub fn start_from(P: &Params, content: Content, mut st: State, mut rngs: Rngs) -
 
 /// One month of the recorded run: the economy, railway construction, the money check, the observer.
 pub fn run_month(sim: &mut Sim, month: usize) -> Result<(), String> {
-    let Sim { st, content: C, params: P, events, year, .. } = sim;
+    // the turn timed (`turn_times`, off unless asked)
+    let _timed = crate::turn_times::timer(crate::turn_times::Step::Months);
+    let Sim { st, content: C, params: P, events, year, rngs, .. } = sim;
     // state (docs/rules/state.md): last year's acts are news as they come into force
     if month == 0 {
         crate::purse::announce(st, P, *year, events);
@@ -725,6 +762,8 @@ pub fn run_month(sim: &mut Sim, month: usize) -> Result<(), String> {
     crate::crossings::month(st, C, P, sim.year as f64 + (month as f64 + 0.5) / 12.0, events);
     // highways (docs/rules/highways.md): the treasury pays its works, and finished ones open
     crate::highways::month(st, C, P, sim.year as f64 + (month as f64 + 0.5) / 12.0, events);
+    // by month (src/by_month.rs): the works whose month it is are reviewed on their own twelve months
+    crate::by_month::month(st, C, P, &mut rngs.firms, sim.year, month);
     st.money_now = econ::money_total(st);
     if sim.check_money {
         check_money(st, sim.year, month)?;
@@ -823,8 +862,10 @@ pub fn run_year(sim: &mut Sim) -> Result<(), String> {
 /// played a month at a time (`save::Game::month`) calls this after December.
 pub fn end_year(sim: &mut Sim) {
     let year = sim.year;
+    // the turn timed (`turn_times`, off unless asked): the year's line goes to stderr at its end
+    let timed = crate::turn_times::timer(crate::turn_times::Step::YearEnd);
     let Sim { st, content: C, params: P, rngs, events, rec, .. } = sim;
-    yearly(st, C, P, rngs, year, events, false);
+    crate::turn_times::time(crate::turn_times::Step::Yearly, || yearly(st, C, P, rngs, year, events, false));
     // accounts: the year's books close on the year's prices, works and owners
     crate::accounts::close_year(st, C, P, year);
     // tasks (docs/rules/tasks.md): the year's machines, before the gauges read
@@ -851,6 +892,8 @@ pub fn end_year(sim: &mut Sim) {
     // squares (docs/rules/squares.md): the place of what the books now hold; read by no rule
     // courses (docs/rules/courses.md): the ways the carts wore, their places and courses; read by no rule
     crate::courses::close_year(st, C, P, year);
+    // the railway's course (docs/rules/rail-course.md): the year's points and courses; read by no rule
+    crate::rail_course::close_year(st, P, year);
     crate::squares::close_year(st, C, P, year);
     observer::yearly(st, C, P, year, events);
     // engel: the date the lean reads in next year's months, whatever the switches
@@ -861,9 +904,12 @@ pub fn end_year(sim: &mut Sim) {
     harvest::snapshot(rec, st, P, (year - C.start_year) as usize);
     crate::mines::snapshot(rec, st, P, (year - C.start_year) as usize); // mines: the year's workings
     sim.year += 1;
+    drop(timed);
+    crate::turn_times::year_done(year);
 }
 
 pub fn finish(sim: Sim) -> RunResult {
+    crate::turn_times::run_done();
     let mut events = sim.events;
     events.sort_by(|a, b| a.year.total_cmp(&b.year));
     // chronicle: the marks a live game has reached, on the sorted list

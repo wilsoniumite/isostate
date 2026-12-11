@@ -4,23 +4,30 @@
 //! and stands alone so that other ways can be put on it; the move changed
 //! no rule and no number.
 //!
-//! - **The box** (`Field`): the squares in a box round the two places, what
-//!   hauling over each costs a carter (the carter's way) and what building a
-//!   turnpike or a trunk road over them costs (the builder's way), laid from
-//!   the roads' book (`Field::priced`).
+//! - **The box** (`LandBox`): the squares in a box round the two places as
+//!   the land has them: the natural ground, standing water, wet ground and
+//!   the rivers' bands, and which squares are a town's (`LandBox::laid`). It
+//!   reads the land only, and every kind of way's search starts from one.
+//! - **The card** (`Card`): what the way's own book hands in to price the
+//!   box with: what a length costs, the formation's width and ruling grade,
+//!   the formations already made that the way may ride, what a town's square
+//!   costs, and what the way does at standing water. The roads' card is
+//!   `courses::road_card`; a box priced by a card is a `Field` (`Field::of`).
 //! - **The search** (`seek`): a lane by the carter's way (`walk`), a built
 //!   way by the builder's, which carries the formation's level from square
 //!   to square (`walk_built`), each pulled taut and its corners dropped
-//!   (`pull`, `drop_corners`).
+//!   (`pull`, `drop_corners`). The searches read the card and no book.
 //! - **The grade** (`grade`): a built course's formation that moves least
 //!   earth within its ruling grade, and its bill.
 //!
-//! What a road is, its kinds, widths and ruling grades, the prices the two
-//! ways read, the ground square by square, and what is built and kept, stay
-//! in `courses.rs`, which calls the finder when a link's course is found
-//! (`courses::lay`) and for its measures.
+//! What a road is, its kinds, widths and ruling grades, its prices, the
+//! ground square by square (`courses::know`: the land, read once and kept),
+//! and what is built and kept, stay in `courses.rs`, which lays the box,
+//! writes the roads' card, and calls the finder when a link's course is
+//! found (`courses::lay`) and for its measures. The box and the card were
+//! cut apart on 10 December 2026 (roads stage 5a); the cut moved no number.
 
-use crate::courses::{ground_at, index_made, made_level, quant, resistance, ruling, seg_dist, square_at, CourseBook, CART_LIMIT, CELL_M, EARTH, FERRY, FINE, LANE, ON_WAY, PAD, RES, R_OPEN, R_WAY, SIDE, STEPS, TOWN, WIDTH};
+use crate::courses::{ground_at, index_made, made_level, quant, seg_dist, square_at, CourseBook, CELL_M, EARTH, FINE, ON_WAY, PAD, RES, SIDE, STEPS, WATER_SQ, WET};
 use crate::crossings::{self, Fine, OnLand};
 use crate::state::State;
 
@@ -38,8 +45,146 @@ impl PartialOrd for Reach {
     }
 }
 
+/// The box: the squares of 125 m in a box `PAD` round two places, as the
+/// land has them before any way prices them. It reads the land only: the
+/// ground the courses read once and keep square by square (`courses::know`)
+/// and the land's own surface. A lake's number and level at a square are
+/// the land's (`Fine::lake` and `Fine::lake_level` at the node nearest its
+/// middle), which every search holds beside its box.
+pub(crate) struct LandBox {
+    pub(crate) x0: isize,
+    pub(crate) y0: isize,
+    pub(crate) x1: isize,
+    pub(crate) y1: isize,
+    pub(crate) nx: usize,
+    pub(crate) ny: usize,
+    /// Each square's ground as a way reads it (`courses::ground_at`): open,
+    /// wet (marsh, ground too low to build on, or a river's band) or
+    /// standing water (the sea or a lake).
+    pub(crate) lie: Vec<u8>,
+    /// Each square: a town's ground in neither of the two places' own cells.
+    pub(crate) town: Vec<bool>,
+    /// The natural ground's metres on the lattice of half squares over the
+    /// box, `2 nx + 1` to a row: a square's middle at odd and odd, and the
+    /// middle of every step the search takes on it.
+    pub(crate) h2: Vec<f32>,
+    /// The squares of the two places, where they lie in the box: never
+    /// refused, since a place stands where it was chosen.
+    pub(crate) ends: [Option<usize>; 2],
+}
+
+impl LandBox {
+    /// The box round `a` and `b`; `own` are the two places' own cells,
+    /// `town` tells a town's cell. The ground must be known (`courses::know`).
+    pub(crate) fn laid(st: &State, a: (f32, f32), b: (f32, f32), own: [usize; 2], town: &[bool]) -> LandBox {
+        let mut bx = LandBox::flat(st, a, b, own, town);
+        let (w, h) = (st.world.W, st.world.H);
+        let f = FINE as f32;
+        let (x0, y0, nx, ny) = (bx.x0, bx.y0, bx.nx, bx.ny);
+        let lf = st.world.landform.as_deref().expect("the new land");
+        let l = OnLand { lf, w, h };
+        let (hx, hy) = (2 * nx + 1, 2 * ny + 1);
+        let mut h2 = vec![0.0f32; hx * hy];
+        for j in 0..hy {
+            for i in 0..hx {
+                h2[j * hx + i] = if i % 2 == 1 && j % 2 == 1 {
+                    square_at(&st.wc, w, (x0 + (i / 2) as isize) as usize, (y0 + (j / 2) as isize) as usize).0
+                } else {
+                    crossings::metres_at(&l, (x0 as f32 + 0.5 * i as f32) / f, (y0 as f32 + 0.5 * j as f32) / f)
+                };
+            }
+        }
+        bx.h2 = h2;
+        bx
+    }
+
+    /// The box round `a` and `b` without its heights (`h2` empty): enough
+    /// to price a straight length over it (`Field::length_price`), not to search.
+    pub(crate) fn flat(st: &State, a: (f32, f32), b: (f32, f32), own: [usize; 2], town: &[bool]) -> LandBox {
+        let (w, h) = (st.world.W, st.world.H);
+        let f = FINE as f32;
+        let (fw, fh) = ((w * FINE) as isize, (h * FINE) as isize);
+        let (x0, y0) = ((((a.0.min(b.0) - PAD) * f).floor() as isize).max(0), (((a.1.min(b.1) - PAD) * f).floor() as isize).max(0));
+        let (x1, y1) = ((((a.0.max(b.0) + PAD) * f).floor() as isize).min(fw - 1), (((a.1.max(b.1) + PAD) * f).floor() as isize).min(fh - 1));
+        let (nx, ny) = ((x1 - x0 + 1) as usize, (y1 - y0 + 1) as usize);
+        let n = nx * ny;
+        let sq = |i: usize| ((x0 + (i % nx) as isize) as usize, (y0 + (i / nx) as isize) as usize);
+        let lie = (0..n).map(|i| ground_at(&st.wc, w, sq(i).0, sq(i).1)).collect();
+        let town = (0..n)
+            .map(|i| {
+                let c = (sq(i).1 / FINE) * w + sq(i).0 / FINE;
+                !own.contains(&c) && town[c]
+            })
+            .collect();
+        let at = |p: (f32, f32)| {
+            let (sx, sy) = ((p.0 * f).floor() as isize, (p.1 * f).floor() as isize);
+            (sx >= x0 && sx <= x1 && sy >= y0 && sy <= y1).then(|| (sy - y0) as usize * nx + (sx - x0) as usize)
+        };
+        LandBox { x0, y0, x1, y1, nx, ny, lie, town, h2: Vec::new(), ends: [at(a), at(b)] }
+    }
+}
+
+/// What a way does at standing water (the sea and the lakes).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum Water {
+    /// Refused: no way is found over it.
+    Refused,
+    /// Crossed, at `Card::ferry` a square.
+    Ferried,
+}
+
+/// What a way's own book hands the finder to price a box with (the roads'
+/// is `courses::road_card`). The searches read it, and nothing of the book.
+pub(crate) struct Card {
+    /// What a length over a square costs (the carter's way), as its rolling
+    /// resistance against a worn way's: open ground, wet ground, a worn way.
+    pub(crate) open: f32,
+    pub(crate) wet: f32,
+    pub(crate) worn: f32,
+    /// Each square of the box: worn, a kept course passes over it (empty:
+    /// none is).
+    pub(crate) worn_sq: Vec<bool>,
+    /// The kept courses' straight lengths about the box, in cells: a spot
+    /// within `ON_WAY` of one is on a worn way (the straight lines read it so).
+    pub(crate) segs: Vec<[f32; 4]>,
+    /// A worn way's rolling resistance as a share of the load: a metre
+    /// climbed is paid as half of `1 / r_way` metres of worn way
+    /// (`Field::climb`).
+    pub(crate) r_way: f32,
+    /// The steepest a lane climbs, rise over run: refused beyond it, and
+    /// None where the refusal is lifted.
+    pub(crate) limit: Option<f32>,
+    /// A built way's length's price, its formation's width and its ruling
+    /// grade (the builder's way); None for a lane.
+    pub(crate) build: Option<BuildStep>,
+    /// The formations already made that this way rides, `[x0, y0, z0, x1,
+    /// y1, z1]` between two of their samples (cells and metres): a built way
+    /// reads the ground, wherever one passes within `ON_WAY`, as its earth
+    /// moved has left it. The roads' card hands in every road's formation
+    /// about the box; a railway's card would hand in the railways' alone.
+    pub(crate) made: Vec<[f32; 6]>,
+    /// A town's ground that is neither of the two places' own cells, for
+    /// each cell of length (beside open ground's `open`).
+    pub(crate) town: f32,
+    /// What the way does at standing water, and what a square of it costs
+    /// where it is crossed: everywhere where it is ferried, and at the two
+    /// places' own squares always. Not a price, but enough to outweigh any
+    /// way over the land of a box, so that a course crosses as little water
+    /// as it can; a square costing half of it or more is standing water to
+    /// the searches.
+    pub(crate) water: Water,
+    pub(crate) ferry: f32,
+    /// Searched in full each time (`CourseBook::plain`, which a test sets).
+    pub(crate) plain: bool,
+    /// A built way's search kept to the squares whose middles lie within so
+    /// many squares of the straight line between its two places (a
+    /// railway's, whose courses are long in number and straight in kind);
+    /// None, the whole box.
+    pub(crate) corridor: Option<f32>,
+}
+
 /// The squares round two places as a way of one kind finds them (`seek`):
-/// in a box `PAD` round the two, and what hauling and building over them cost.
+/// the box (`LandBox`) priced by the way's card (`Card`).
 pub(crate) struct Field {
     pub(crate) x0: isize,
     pub(crate) y0: isize,
@@ -47,20 +192,19 @@ pub(crate) struct Field {
     pub(crate) y1: isize,
     pub(crate) nx: usize,
     pub(crate) ny: usize,
-    /// What hauling over the box costs (the carter's way).
+    /// The box priced square by square.
     pub(crate) carter: Carter,
-    /// What building a turnpike or a trunk road costs (the builder's way); None for a lane.
-    pub(crate) build: Option<BuildStep>,
-    /// The kept built courses' formations about the box, `[x0, y0, z0, x1, y1, z1]`
-    /// between two of their samples (cells and metres), and for each square
-    /// of the box those that come within `ON_WAY` of it (`Field::ground_at`).
-    pub(crate) made: Vec<[f32; 6]>,
+    /// The card it is priced by.
+    pub(crate) card: Card,
+    /// For each square of the box, the pieces of the formations the way
+    /// rides (`Card::made`) that come within `ON_WAY` of it (`Field::ground_at`).
     pub(crate) made_at: Vec<Vec<u32>>,
-    /// Searched in full, as `CourseBook::plain` asks.
-    plain: bool,
     /// A trunk road's link: the squares of the way its last search found
     /// (`Memo`), to guess the bound by; empty where there is none.
     pub(crate) along: Vec<(isize, isize)>,
+    /// A built way's levels at its two ends, where they are held (a
+    /// railway's points keep theirs: `rail_course`); None, the ground's there.
+    pub(crate) ends: Option<[i32; 2]>,
 }
 
 /// A built way's prices in the box (the builder's way), in hand-months.
@@ -72,141 +216,91 @@ pub(crate) struct BuildStep {
     /// its formation's width, metres, and the rise a metre of length its ruling grade allows
     pub(crate) b: f32,
     pub(crate) g: f32,
+    /// The deepest cutting and the highest bank whose earth is priced,
+    /// metres: deeper the way is in a tunnel and higher on a viaduct, which
+    /// are counted and not priced, so a sample's earth is no more than at
+    /// these (a railway's: `rail_course`). Infinite for a road.
+    pub(crate) deep: f32,
+    pub(crate) high: f32,
 }
 
-/// The box as the carter's way prices it.
+impl BuildStep {
+    /// The earth of a sample whose formation stands `d` metres below the
+    /// ground (`earth_at`), no deeper than `deep` and no higher than `high`.
+    /// Where both are infinite (a road) it is `earth_at` to the bit.
+    pub(crate) fn earth(&self, d: f32, w: f32) -> f32 {
+        let d = if d > 0.0 { d.min(self.deep) } else { -(-d).min(self.high) };
+        earth_at(self.b, d, w)
+    }
+}
+
+/// The box as its card prices it, square by square (named for the carter's
+/// way, which reads all of it; the builder's reads its open ground, its
+/// towns and its heights).
 pub(crate) struct Carter {
-    /// each square's rolling resistance against a worn way's (`resistance`),
+    /// each square's rolling resistance against a worn way's,
     /// and the same as though no way were worn there
     rr: Vec<f32>,
     pub(crate) open: Vec<f32>,
-    /// the kept courses' straight lengths about the box, in cells: a spot
-    /// within `ON_WAY` of one is on a worn way (the straight lines read it so)
-    segs: Vec<[f32; 4]>,
     /// a town's ground that is neither of the link's own cells, for each cell of length
     pub(crate) town: Vec<f32>,
-    /// the ground's metres on the lattice of half squares over the box, `2 nx + 1`
-    /// to a row: a square's middle at odd and odd, and the middle of every step
-    /// the search takes on it
+    /// the ground's metres on the lattice of half squares over the box
+    /// (`LandBox::h2`), as the formations the way rides have left it
     pub(crate) h2: Vec<f32>,
-    /// the refusals lifted, where no way was found within them: 1 the cart's
-    /// limit, 2 that and standing water
-    lift: u8,
 }
 
 impl Field {
-    /// The box round `a` and `b` for a road of `kind`; `own` are the link's
-    /// own cells, `town` tells a town's cell, `lift` the carter's refusals
-    /// lifted (`Carter::lift`). The ground must be known (`know`) and the
-    /// worn squares laid (`ensure_worn`).
-    #[allow(clippy::too_many_arguments)]
-    pub(crate) fn priced(st: &State, a: (f32, f32), b: (f32, f32), kind: u8, own: [usize; 2], town: &[bool], lift: u8, weight: f32) -> Field {
-        let built = kind != LANE;
-        let (w, h) = (st.world.W, st.world.H);
+    /// The box `bx` priced by the card `card`: each square's resistance by
+    /// its ground (standing water as the card says, the two places' own
+    /// squares never refused), its town's price, and, for a built way, the
+    /// ground as the formations it rides have left it.
+    pub(crate) fn of(bx: LandBox, card: Card) -> Field {
+        let LandBox { x0, y0, x1, y1, nx, ny, lie, town, mut h2, ends } = bx;
+        let built = card.build.is_some();
         let f = FINE as f32;
-        let (fw, fh) = ((w * FINE) as isize, (h * FINE) as isize);
-        let (x0, y0) = ((((a.0.min(b.0) - PAD) * f).floor() as isize).max(0), (((a.1.min(b.1) - PAD) * f).floor() as isize).max(0));
-        let (x1, y1) = ((((a.0.max(b.0) + PAD) * f).floor() as isize).min(fw - 1), (((a.1.max(b.1) + PAD) * f).floor() as isize).min(fh - 1));
-        let (nx, ny) = ((x1 - x0 + 1) as usize, (y1 - y0 + 1) as usize);
-        let n = nx * ny;
-        let ground: Vec<f32> = (0..n).map(|i| square_at(&st.wc, w, (x0 + (i % nx) as isize) as usize, (y0 + (i / nx) as isize) as usize).0).collect();
-        // the builder's way: the kept built courses' formations about the box, and for each
-        // square the pieces of them that come within `ON_WAY` of some spot of it
-        let (mut made, mut made_at) = (Vec::new(), Vec::new());
-        if built {
-            let (lo, hi) = ((x0 as f32 / f - ON_WAY, y0 as f32 / f - ON_WAY), ((x1 + 1) as f32 / f + ON_WAY, (y1 + 1) as f32 / f + ON_WAY));
-            for samples in st.wc.made.values() {
-                for pair in samples.windows(2) {
-                    let (p, q) = (pair[0], pair[1]);
-                    if p[0].max(q[0]) >= lo.0 && p[0].min(q[0]) <= hi.0 && p[1].max(q[1]) >= lo.1 && p[1].min(q[1]) <= hi.1 {
-                        made.push([p[0], p[1], p[2], q[0], q[1], q[2]]);
-                    }
-                }
-            }
-            made_at = index_made(&made, (x0, y0, x1, y1));
-        }
-        let build = built.then(|| {
-            let bp = &st.wc.prices;
-            let k = kind as usize;
-            BuildStep { lp: 2.0 * (bp.surface[k] + weight.max(0.0) * bp.haul[k]), surface: 2.0 * bp.surface[k], b: WIDTH[k], g: 1.0 / ruling(kind) }
-        });
-        let carter = {
-            let fw = w * FINE;
-            let worn = |sx: usize, sy: usize| st.wc.worn_sq.get(sy * fw + sx).copied().unwrap_or(false);
-            let mut rr = vec![0.0f32; n];
-            let mut open = vec![0.0f32; n];
-            let mut tw = vec![0.0f32; n];
-            for i in 0..n {
-                let (sx, sy) = ((x0 + (i % nx) as isize) as usize, (y0 + (i / nx) as isize) as usize);
-                let g = ground_at(&st.wc, w, sx, sy);
-                rr[i] = resistance(g, worn(sx, sy), lift);
-                open[i] = resistance(g, false, lift);
-                let c = (sy / FINE) * w + sx / FINE;
-                if !own.contains(&c) && town[c] {
-                    tw[i] = TOWN;
-                }
-            }
-            // the two ends are never refused: a place stands where it was chosen
-            let sq = |p: (f32, f32)| {
-                let (sx, sy) = ((p.0 * f).floor() as isize, (p.1 * f).floor() as isize);
-                (sx >= x0 && sx <= x1 && sy >= y0 && sy <= y1).then(|| (sy - y0) as usize * nx + (sx - x0) as usize)
-            };
-            for e in [sq(a), sq(b)].into_iter().flatten() {
-                rr[e] = rr[e].min(FERRY);
-                open[e] = open[e].min(FERRY);
-            }
-            // the kept courses' straight lengths near the box: last year's end's (`near`)
-            // and those found since
-            let (lo, hi) = ((x0 as f32 / f - ON_WAY, y0 as f32 / f - ON_WAY), ((x1 + 1) as f32 / f + ON_WAY, (y1 + 1) as f32 / f + ON_WAY));
-            let meets = |s: &[f32; 4]| s[0].max(s[2]) >= lo.0 && s[0].min(s[2]) <= hi.0 && s[1].max(s[3]) >= lo.1 && s[1].min(s[3]) <= hi.1;
-            let mut segs: Vec<[f32; 4]> = Vec::new();
-            for cy in (y0 as usize / FINE)..=(y1 as usize / FINE) {
-                for cx in (x0 as usize / FINE)..=(x1 as usize / FINE) {
-                    segs.extend(st.wc.near.get(cy * w + cx).into_iter().flatten().filter(|s| meets(s)));
-                }
-            }
-            for l in &st.wc.new_courses {
-                for pair in st.wc.courses[l].pts.windows(2) {
-                    let (p, q) = (CourseBook::at(pair[0]), CourseBook::at(pair[1]));
-                    let s = [p.0, p.1, q.0, q.1];
-                    if meets(&s) {
-                        segs.push(s);
-                    }
-                }
-            }
-            segs.sort_by(|x, y| x.iter().zip(y).fold(std::cmp::Ordering::Equal, |o, (a, b)| o.then(a.total_cmp(b))));
-            segs.dedup();
-            let lf = st.world.landform.as_deref().expect("the new land");
-            let l = OnLand { lf, w, h };
-            let (hx, hy) = (2 * nx + 1, 2 * ny + 1);
-            let mut h2 = vec![0.0f32; hx * hy];
-            for j in 0..hy {
-                for i in 0..hx {
-                    let (x, y) = ((x0 as f32 + 0.5 * i as f32) / f, (y0 as f32 + 0.5 * j as f32) / f);
-                    // the builder's way reads the ground as earth moved has left it
-                    let here = || (((x * f).floor() as isize).clamp(x0, x1) - x0) as usize + (((y * f).floor() as isize).clamp(y0, y1) - y0) as usize * nx;
-                    let laid = if built { made_level(&made, &made_at[here()], x, y) } else { None };
-                    h2[j * hx + i] = if let Some(z) = laid {
-                        z
-                    } else if i % 2 == 1 && j % 2 == 1 {
-                        ground[(j / 2) * nx + i / 2]
-                    } else {
-                        crossings::metres_at(&l, x, y)
-                    };
-                }
-            }
-            Carter { rr, open, segs, town: tw, h2, lift }
+        // the builder's way: for each square the pieces of the formations it rides that come
+        // within `ON_WAY` of some spot of it
+        let made_at = if built { index_made(&card.made, (x0, y0, x1, y1)) } else { Vec::new() };
+        let resistance = |g: u8, worn: bool| match g {
+            WATER_SQ => match card.water {
+                Water::Refused => f32::INFINITY,
+                Water::Ferried => card.ferry,
+            },
+            WET => card.wet,
+            _ if worn => card.worn,
+            _ => card.open,
         };
-        Field { x0, y0, x1, y1, nx, ny, carter, build, made, made_at, plain: st.wc.plain, along: Vec::new() }
+        let mut rr: Vec<f32> = lie.iter().enumerate().map(|(i, &g)| resistance(g, card.worn_sq.get(i).copied().unwrap_or(false))).collect();
+        let mut open: Vec<f32> = lie.iter().map(|&g| resistance(g, false)).collect();
+        let tw = town.iter().map(|&t| if t { card.town } else { 0.0 }).collect();
+        // the two ends are never refused: a place stands where it was chosen
+        for e in ends.into_iter().flatten() {
+            rr[e] = rr[e].min(card.ferry);
+            open[e] = open[e].min(card.ferry);
+        }
+        if built && !card.made.is_empty() {
+            // the builder's way reads the ground as earth moved has left it
+            let hx = 2 * nx + 1;
+            for (k, z) in h2.iter_mut().enumerate() {
+                let (i, j) = (k % hx, k / hx);
+                let (x, y) = ((x0 as f32 + 0.5 * i as f32) / f, (y0 as f32 + 0.5 * j as f32) / f);
+                let here = (((x * f).floor() as isize).clamp(x0, x1) - x0) as usize + (((y * f).floor() as isize).clamp(y0, y1) - y0) as usize * nx;
+                if let Some(laid) = made_level(&card.made, &made_at[here], x, y) {
+                    *z = laid;
+                }
+            }
+        }
+        let carter = Carter { rr, open, town: tw, h2 };
+        Field { x0, y0, x1, y1, nx, ny, carter, card, made_at, along: Vec::new(), ends: None }
     }
 
-    /// The ground's metres at a spot as a way finds it: the level of a kept
-    /// built course's formation where one passes within `ON_WAY` (the builder's
+    /// The ground's metres at a spot as a way finds it: the level of a
+    /// formation it rides where one passes within `ON_WAY` (the builder's
     /// way), the land's own elsewhere.
     fn ground_at<L: Fine + ?Sized>(&self, l: &L, x: f32, y: f32) -> f32 {
-        if !self.made.is_empty() {
+        if !self.card.made.is_empty() {
             if let Some(v) = self.square((x, y)) {
-                if let Some(z) = made_level(&self.made, &self.made_at[v], x, y) {
+                if let Some(z) = made_level(&self.card.made, &self.made_at[v], x, y) {
                     return z;
                 }
             }
@@ -217,26 +311,31 @@ impl Field {
     /// What a piece of a lane `len` cells long that climbs or falls `dh`
     /// metres pays for it: half its rise and fall at a worn way's resistance,
     /// in cells of worn way (each metre between its ends is climbed once in
-    /// the two journeys of a link hauled both ways), refused beyond the cart's
-    /// limit unless lifted. (A built way's climb is its earth, carried with its
-    /// level: `carry`.)
+    /// the two journeys of a link hauled both ways), refused beyond the
+    /// card's limit unless lifted. (A built way's climb is its earth, carried
+    /// with its level: `carry`.)
     fn climb(&self, dh: f32, len: f32) -> Option<f32> {
         let dh = dh.abs();
-        if self.carter.lift == 0 && dh > CART_LIMIT * len * CELL_M {
+        if self.card.limit.is_some_and(|limit| dh > limit * len * CELL_M) {
             return None;
         }
-        Some(0.5 * dh / (R_WAY * CELL_M))
+        Some(0.5 * dh / (self.card.r_way * CELL_M))
+    }
+
+    /// Whether a square whose resistance is `r` is standing water to the searches.
+    fn water(&self, r: f32) -> bool {
+        r >= 0.5 * self.card.ferry
     }
 
     /// What a cell of length costs, where its squares' resistance is `r` and
     /// the town's price `town`: for a lane their sum, in cells of worn way;
     /// for a built way its surface and haul,
-    /// in hand-months, standing water crossed at `FERRY` times that, and a
+    /// in hand-months, standing water crossed at the ferry's price times that, and a
     /// town's ground at as many times more as it is dearer than open ground
     /// for a carter.
     fn per_length(&self, r: f32, town: f32) -> f32 {
-        match &self.build {
-            Some(bs) => bs.lp * (if r >= 0.5 * FERRY { r } else { 1.0 }) * (1.0 + town / (R_OPEN / R_WAY)),
+        match &self.card.build {
+            Some(bs) => bs.lp * (if self.water(r) { r } else { 1.0 }) * (1.0 + town / self.card.open),
             None => r + town,
         }
     }
@@ -262,7 +361,7 @@ impl Field {
             // a spot's resistance: its square's, and a worn way's where it lies on a kept course
             let r_at = |v: usize, x: f32, y: f32| {
                 let r = cw.open[v];
-                if r == R_OPEN / R_WAY && cw.segs.iter().any(|s| seg_dist(x, y, s) <= ON_WAY) { 1.0 } else { r }
+                if r == self.card.open && self.card.segs.iter().any(|s| seg_dist(x, y, s) <= ON_WAY) { self.card.worn } else { r }
             };
             let first = self.square(p)?;
             let (mut prev, mut rp, mut h, mut total) = (first, r_at(first, p.0, p.1), self.ground_at(l, p.0, p.1), 0.0f32);
@@ -310,27 +409,18 @@ pub(crate) struct Sought {
     pub(crate) path: Vec<(u32, i32)>,
 }
 
-/// The cheapest way from `a` to `b` for a road of `kind`, over the squares in
-/// a box `PAD` round them, pulled taut: its points between `a` and `b` (not
-/// those two), and how many corners the true line dropped. `own` are the
-/// link's own cells, `town` tells a town's cell. Empty where the two are in
-/// one square or no way is found. `lift`: the carter's refusals lifted
-/// (`Carter::lift`); `weight` the link's last year (the builder's way's
-/// haul). A lane is found by the carter's way (`walk`), a turnpike or trunk
-/// road by the builder's, which carries the formation's level (`walk_built`),
-/// bound by the bill of `old`, the link's course kept before, where given.
-/// The box is handed back with it.
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn seek(st: &State, a: (f32, f32), b: (f32, f32), kind: u8, own: [usize; 2], town: &[bool], lift: u8, weight: f32, old: Option<&[(f32, f32)]>) -> (Sought, Field) {
-    let fd = Field::priced(st, a, b, kind, own, town, lift, weight);
-    seek_in(st, fd, a, b, old)
-}
-
-/// `seek` in a box laid already.
-pub(crate) fn seek_in(st: &State, fd: Field, a: (f32, f32), b: (f32, f32), old: Option<&[(f32, f32)]>) -> (Sought, Field) {
+/// The cheapest way from `a` to `b` over the squares of the box `fd` (laid
+/// round them, `Field::of`), pulled taut: its points between `a` and `b`
+/// (not those two), and how many corners the true line dropped. Empty where
+/// the two are in one square or no way is found. A way whose card has no
+/// built way's prices (a lane) is found by the carter's way (`walk`); one
+/// whose card has them (a turnpike or a trunk road) by the builder's, which
+/// carries the formation's level (`walk_built`), bound by the bill of `old`,
+/// the link's course kept before, where given. The box is handed back with it.
+pub(crate) fn seek(st: &State, fd: Field, a: (f32, f32), b: (f32, f32), old: Option<&[(f32, f32)]>) -> (Sought, Field) {
     let lf = st.world.landform.as_deref().expect("the new land");
     let land = OnLand { lf, w: st.world.W, h: st.world.H };
-    let got = match &fd.build {
+    let got = match &fd.card.build {
         Some(bs) => {
             // a built way's search is bound by the bill of the course kept before, graded
             let known = old.and_then(|p| grade(&fd, &land, p, bs.g, None)).map_or(f32::INFINITY, |g| g.bill);
@@ -394,6 +484,13 @@ fn half_step() -> f32 {
 /// cubic metre takes (`EARTH`), in hand-months.
 fn earth_at(b: f32, d: f32, w: f32) -> f32 {
     w * EARTH * (b * d.abs() + SIDE * d * d)
+}
+
+/// How many levels a straight piece `dist` cells long climbs at grade `g`,
+/// read in its gaps as `Piece` reads it, each gap's reach whole (`reach`).
+pub(crate) fn straight_reach(g: f32, dist: f32) -> i32 {
+    let n = ((dist * FINE as f32 / half_step() - 1e-3).ceil() as usize).max(2);
+    n as i32 * reach(g, dist / n as f32 * CELL_M, false).unwrap_or(0)
 }
 
 /// How many levels the formation may change by over a gap of `gap` metres
@@ -545,10 +642,10 @@ struct Room {
 /// gets for each sample after the first the level at the one before that
 /// each of its levels came from.
 #[allow(clippy::too_many_arguments)]
-fn carry(cr: &mut Carried, row: &Row, ground: &[f32], water: &[bool], gaps: &[f32], b: f32, g: f32, range: (i32, i32), last: Option<(i32, i32)>, bound: f32, mut trace: Option<&mut Vec<Row>>) {
+fn carry(cr: &mut Carried, row: &Row, ground: &[f32], water: &[bool], gaps: &[f32], bs: BuildStep, g: f32, range: (i32, i32), last: Option<(i32, i32)>, bound: f32, mut trace: Option<&mut Vec<Row>>) {
     let n = ground.len();
     let weight = |i: usize| 0.5 * (if i > 0 { gaps[i - 1] } else { 0.0 } + if i + 1 < n { gaps[i] } else { 0.0 });
-    let add = |i: usize, w: f32, k: i32| if water[i] { 0.0 } else { earth_at(b, ground[i] - k as f32 * RES, w) };
+    let add = |i: usize, w: f32, k: i32| if water[i] { 0.0 } else { bs.earth(ground[i] - k as f32 * RES, w) };
     cr.row.k0 = row.k0;
     cr.row.c.clear();
     let w0 = weight(0);
@@ -624,9 +721,9 @@ struct SharedRow {
 /// (`Shared`): a level the bound would have trimmed reads as infinite, as it
 /// does in `carry`, and one under it reads the same least from the same level.
 #[allow(clippy::too_many_arguments)]
-fn carry_step(cr: &mut Carried, row: &Row, st: &Step, b: f32, g: f32, range: (i32, i32), last: (i32, i32), bound: f32, shared: Option<&mut Shared>) {
+fn carry_step(cr: &mut Carried, row: &Row, st: &Step, bs: BuildStep, g: f32, range: (i32, i32), last: (i32, i32), bound: f32, shared: Option<&mut Shared>) {
     let (ground, water, gaps) = (&st.ground, &st.water, &st.gaps);
-    let add = |i: usize, w: f32, k: i32| if water[i] { 0.0 } else { earth_at(b, ground[i] - k as f32 * RES, w) };
+    let add = |i: usize, w: f32, k: i32| if water[i] { 0.0 } else { bs.earth(ground[i] - k as f32 * RES, w) };
     let keep = |c: f32| c.is_finite() && c <= bound;
     let ws = [0.5 * (0.0 + gaps[0]), 0.5 * (gaps[0] + gaps[1]), 0.5 * (gaps[1] + 0.0)];
     let r = reach(g, gaps[0], water[0] || water[1]);
@@ -673,7 +770,7 @@ fn carry_step(cr: &mut Carried, row: &Row, st: &Step, b: f32, g: f32, range: (i3
             cr.out.push(if c <= bound { c } else { f32::INFINITY });
             cr.arg.push(x.from[j]);
         }
-        return carry_on(cr, ground, water, gaps, ws, b, g, range, last, bound, lo);
+        return carry_on(cr, ground, water, gaps, ws, bs, g, range, last, bound, lo);
     }
     // the first sample, trimmed: each level's own, so where it came from is itself
     let a = &mut cr.row.c;
@@ -704,14 +801,14 @@ fn carry_step(cr: &mut Carried, row: &Row, st: &Step, b: f32, g: f32, range: (i3
         return;
     }
     slide(&cr.row.c[f..=l], k0, r, lo, hi, &mut cr.out, &mut cr.arg, &mut cr.room);
-    carry_on(cr, ground, water, gaps, ws, b, g, range, last, bound, lo)
+    carry_on(cr, ground, water, gaps, ws, bs, g, range, last, bound, lo)
 }
 
 /// The rest of `carry_step`, from the middle's least (`cr.out` and
 /// `cr.arg`, from level `lo` on) to the last sample.
 #[allow(clippy::too_many_arguments)]
-fn carry_on(cr: &mut Carried, ground: &[f32; 3], water: &[bool; 3], gaps: &[f32; 2], ws: [f32; 3], b: f32, g: f32, range: (i32, i32), last: (i32, i32), bound: f32, lo: i32) {
-    let add = |i: usize, w: f32, k: i32| if water[i] { 0.0 } else { earth_at(b, ground[i] - k as f32 * RES, w) };
+fn carry_on(cr: &mut Carried, ground: &[f32; 3], water: &[bool; 3], gaps: &[f32; 2], ws: [f32; 3], bs: BuildStep, g: f32, range: (i32, i32), last: (i32, i32), bound: f32, lo: i32) {
+    let add = |i: usize, w: f32, k: i32| if water[i] { 0.0 } else { bs.earth(ground[i] - k as f32 * RES, w) };
     let keep = |c: f32| c.is_finite() && c <= bound;
     let mid = &mut cr.next.c;
     mid.clear();
@@ -758,7 +855,7 @@ impl Field {
     /// the ground at each sample read by `ground` (its index and spot); None
     /// where it leaves the box.
     fn piece_by(&self, p: (f32, f32), q: (f32, f32), ground: impl Fn(usize, (f32, f32)) -> f32) -> Option<Piece> {
-        let bs = self.build.as_ref()?;
+        let bs = self.card.build.as_ref()?;
         let cw = &self.carter;
         let f = FINE as f32;
         let dist = (q.0 - p.0).hypot(q.1 - p.1);
@@ -773,12 +870,12 @@ impl Field {
             if s > 0 {
                 let r = 0.5 * (cw.open[prev] + cw.open[v]);
                 pc.price += if r.is_finite() { len * self.per_length(r, 0.5 * (cw.town[prev] + cw.town[v])) } else { f32::INFINITY };
-                if r < 0.5 * FERRY {
+                if !self.water(r) {
                     pc.surface += len * bs.surface;
                 }
             }
             pc.ground.push(ground(s, at));
-            pc.water.push(cw.open[v] >= 0.5 * FERRY);
+            pc.water.push(self.water(cw.open[v]));
             pc.at.push(at);
             prev = v;
         }
@@ -809,7 +906,7 @@ impl Field {
                 let r = 0.5 * (cw.open[prev] + cw.open[v]);
                 price += if r.is_finite() { len * self.per_length(r, 0.5 * (cw.town[prev] + cw.town[v])) } else { f32::INFINITY };
             }
-            water[s] = cw.open[v] >= 0.5 * FERRY;
+            water[s] = self.water(cw.open[v]);
             prev = v;
         }
         price.is_finite().then_some(Step { to, price, ground: hs, water, gaps: [len * CELL_M; 2] })
@@ -823,6 +920,53 @@ impl Field {
         ((lo.max(0.0) / RES).floor() as i32, (hi / RES).ceil() as i32)
     }
 
+    /// The squares of the box a built way's search reads: those within its
+    /// card's corridor of the straight line from `a` to `b` (`Card::corridor`), or all.
+    fn within(&self, a: (f32, f32), b: (f32, f32)) -> Vec<bool> {
+        let f = FINE as f32;
+        let seg = [a.0, a.1, b.0, b.1];
+        let wide = self.card.corridor.unwrap_or(f32::INFINITY);
+        (0..self.nx * self.ny).map(|i| seg_dist(((self.x0 + (i % self.nx) as isize) as f32 + 0.5) / f, ((self.y0 + (i / self.nx) as isize) as f32 + 0.5) / f, &seg) <= wide / f).collect()
+    }
+
+    /// Whether `b`'s square can be reached from `a`'s by the search's steps
+    /// over the squares it reads that are not standing water: where not, no
+    /// search over the squares finds a way (a step is refused where any of
+    /// its three samples is over water), so a railway asks this first.
+    pub(crate) fn reachable(&self, a: (f32, f32), b: (f32, f32)) -> bool {
+        let (Some(sa), Some(sb)) = (self.square(a), self.square(b)) else { return false };
+        let on = self.within(a, b);
+        let ok = |i: usize| i == sa || i == sb || (on[i] && !self.water(self.carter.open[i]));
+        let mut seen = vec![false; self.nx * self.ny];
+        let mut todo = vec![sa];
+        seen[sa] = true;
+        while let Some(u) = todo.pop() {
+            if u == sb {
+                return true;
+            }
+            let (ux, uy) = ((u % self.nx) as isize, (u / self.nx) as isize);
+            for &(dx, dy) in &STEPS {
+                let (vx, vy) = (ux + dx, uy + dy);
+                if vx < 0 || vy < 0 || vx as usize >= self.nx || vy as usize >= self.ny {
+                    continue;
+                }
+                let v = vy as usize * self.nx + vx as usize;
+                if !seen[v] && ok(v) {
+                    seen[v] = true;
+                    todo.push(v);
+                }
+            }
+        }
+        false
+    }
+
+    /// What the length of the straight piece from `p` to `q` costs a built
+    /// way, its earth aside (`Piece::price`); None where it leaves the box.
+    pub(crate) fn length_price(&self, p: (f32, f32), q: (f32, f32)) -> Option<f32> {
+        // (the ground is not read: the price of length does not need it)
+        self.piece_by(p, q, |_, _| 0.0).map(|pc| pc.price)
+    }
+
     /// The straight piece from `p` to `q`, the ground read on the line.
     fn piece<L: Fine + ?Sized>(&self, l: &L, p: (f32, f32), q: (f32, f32)) -> Option<Piece> {
         self.piece_by(p, q, |_, at| self.ground_at(l, at.0, at.1))
@@ -834,13 +978,13 @@ impl Field {
     /// infinite where refused or out of reach, or above `bound`.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn pinned<L: Fine + ?Sized>(&self, l: &L, p: (f32, f32), kp: i32, q: (f32, f32), kq: i32, g: f32, range: (i32, i32), bound: f32) -> f32 {
-        let (Some(bs), Some(pc)) = (self.build.as_ref(), self.piece(l, p, q)) else { return f32::INFINITY };
+        let (Some(bs), Some(pc)) = (self.card.build, self.piece(l, p, q)) else { return f32::INFINITY };
         if !pc.price.is_finite() {
             return f32::INFINITY;
         }
         let range = (range.0.min(kp).min(kq), range.1.max(kp).max(kq));
         let mut cr = Carried::default();
-        carry(&mut cr, &Row::pinned(kp), &pc.ground, &pc.water, &pc.gaps, bs.b, g, range, Some((kq, kq)), bound - pc.price, None);
+        carry(&mut cr, &Row::pinned(kp), &pc.ground, &pc.water, &pc.gaps, bs, g, range, Some((kq, kq)), bound - pc.price, None);
         cr.row.at(kq) + pc.price
     }
 }
@@ -857,6 +1001,10 @@ pub(crate) struct Graded {
     /// The formation's `[x, y, level]` at each of its samples, and its level at each point of the course.
     pub(crate) samples: Vec<[f32; 3]>,
     pub(crate) levels: Vec<f32>,
+    /// The ground's metres at each sample as the way found it (as earth
+    /// moved has left it), and whether the sample is over standing water.
+    pub(crate) ground: Vec<f32>,
+    pub(crate) water: Vec<bool>,
 }
 
 /// The grader (the builder's way): the formation of a course of points `pts`
@@ -870,7 +1018,7 @@ pub(crate) struct Graded {
 /// search's sum along it. None where a piece is refused (standing water), the
 /// ends are out of reach at `g`, or not a built way's box.
 pub(crate) fn grade<L: Fine + ?Sized>(fd: &Field, l: &L, pts: &[(f32, f32)], g: f32, pins: Option<&[i32]>) -> Option<Graded> {
-    let bs = fd.build.as_ref()?;
+    let bs = fd.card.build?;
     // the whole course's samples, each corner shared by the pieces on either side of it
     let (mut at, mut ground, mut water, mut gaps, mut corner) = (Vec::new(), Vec::new(), Vec::new(), Vec::new(), vec![0usize]);
     let (mut price, mut surface) = (0.0f32, 0.0f32);
@@ -904,7 +1052,7 @@ pub(crate) fn grade<L: Fine + ?Sized>(fd: &Field, l: &L, pts: &[(f32, f32)], g: 
     for (j, e) in ends.windows(2).enumerate() {
         let (first, last) = (pins[j], pins[j + 1]);
         trace.clear();
-        carry(&mut cr, &Row::pinned(first), &ground[e[0]..=e[1]], &water[e[0]..=e[1]], &gaps[e[0]..e[1]], bs.b, g, (lo, hi), Some((last, last)), f32::INFINITY, Some(&mut trace));
+        carry(&mut cr, &Row::pinned(first), &ground[e[0]..=e[1]], &water[e[0]..=e[1]], &gaps[e[0]..e[1]], bs, g, (lo, hi), Some((last, last)), f32::INFINITY, Some(&mut trace));
         if !cr.row.at(last).is_finite() {
             return None;
         }
@@ -920,12 +1068,12 @@ pub(crate) fn grade<L: Fine + ?Sized>(fd: &Field, l: &L, pts: &[(f32, f32)], g: 
     for i in 0..n {
         if !water[i] {
             let w = 0.5 * (if i > 0 { gaps[i - 1] } else { 0.0 } + if i + 1 < n { gaps[i] } else { 0.0 });
-            moved += earth_at(bs.b, ground[i] - z(ks[i]), w);
+            moved += bs.earth(ground[i] - z(ks[i]), w);
         }
     }
     let samples = (0..n).map(|i| [at[i].0, at[i].1, z(ks[i])]).collect();
     let levels = corner.iter().map(|&i| z(ks[i])).collect();
-    Some(Graded { bill: price + moved, build: surface + moved, earth: moved / EARTH, samples, levels })
+    Some(Graded { bill: price + moved, build: surface + moved, earth: moved / EARTH, samples, levels, ground, water })
 }
 
 /// The least grade, from `g` up by 5 per cent at a time, at which the
@@ -961,7 +1109,7 @@ struct Held {
     open: Vec<bool>,
 }
 
-/// The builder's search and its taut pull, in a box laid (`Field::priced`),
+/// The builder's search and its taut pull, in a box laid (`Field::of`),
 /// on the ground `land`. Over every square of the box it keeps a row of the
 /// least cost to reach the square's middle by the formation's level there,
 /// from `a` at the ground's level (its own square's middle and its sixteen
@@ -1005,10 +1153,21 @@ struct Held {
 /// infinite (the straight line cannot climb), the search first asks whether
 /// any way climbs at all (`climbs`), and goes straight to the steeper grade
 /// where none does. And at the steeper grade the quick searches guess again.
+///
+/// A card with a corridor (a railway's, `Card::corridor`) is searched in full
+/// over the corridor's squares alone, with no guess (`Quick::Within`); and a
+/// way whose two ends are held (`Field::ends`, a railway's points) starts and
+/// ends at those levels, not the ground's.
 fn walk_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, f32), known: f32) -> Sought {
-    let bs = *fd.build.as_ref().expect("a built way's box");
-    if fd.plain {
+    let bs = *fd.card.build.as_ref().expect("a built way's box");
+    if fd.card.plain {
         return search_built(fd, land, a, b, known, f32::INFINITY, Quick::Full, bs.g);
+    }
+    if fd.card.corridor.is_some() {
+        // a way kept to a corridor along the straight line (a railway's): searched in full
+        // over its squares alone, with no guess
+        let on = fd.within(a, b);
+        return search_built(fd, land, a, b, known, f32::INFINITY, Quick::Within(&on), bs.g);
     }
     let (guess, states) = quick_guess(fd, land, a, b, known, bs.g);
     let mut got = search_built(fd, land, a, b, known, guess, Quick::Full, bs.g);
@@ -1052,6 +1211,8 @@ enum Quick<'a> {
     Full,
     Near(i32),
     Along(&'a [bool]),
+    /// The full search, over the squares marked alone (`Card::corridor`).
+    Within(&'a [bool]),
 }
 
 /// The builder's search (`walk_built`), bound by `guess` where it is the
@@ -1060,7 +1221,7 @@ enum Quick<'a> {
 /// it found none).
 #[allow(clippy::too_many_arguments)]
 fn search_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, f32), known: f32, guess: f32, quick: Quick, g0: f32) -> Sought {
-    let bs = *fd.build.as_ref().expect("a built way's box");
+    let bs = *fd.card.build.as_ref().expect("a built way's box");
     let none = |found: bool| Sought { found, sum: f32::NAN, g: bs.g, ..Sought::default() };
     let (Some(sa), Some(sb)) = (fd.square(a), fd.square(b)) else { return none(true) };
     let f = FINE as f32;
@@ -1069,10 +1230,10 @@ fn search_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, 
     let cw = &fd.carter;
     let hx = 2 * nx + 1;
     let kof = |p: (f32, f32)| (fd.ground_at(land, p.0, p.1) / RES).round() as i32;
-    let (ka, kb) = (kof(a), kof(b));
+    let (ka, kb) = fd.ends.map_or((kof(a), kof(b)), |e| (e[0], e[1]));
     let range = fd.levels();
     let range = (range.0.min(ka).min(kb), range.1.max(ka).max(kb));
-    let water = cw.open.iter().any(|&r| r >= 0.5 * FERRY);
+    let water = cw.open.iter().any(|&r| fd.water(r));
     let mid = |i: usize| (((fd.x0 + (i % nx) as isize) as f32 + 0.5) / f, ((fd.y0 + (i / nx) as isize) as f32 + 0.5) / f);
     let to_b = |i: usize| {
         let p = mid(i);
@@ -1093,7 +1254,7 @@ fn search_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, 
     // each square's sixteen steps as `Piece` reads them, the first time it is carried from
     let mut steps: Vec<Option<Box<[Option<Step>; 16]>>> = vec![None; n];
     loop {
-        carry(&mut cr, &Row::pinned(ka), &straight.ground, &straight.water, &straight.gaps, bs.b, g, range, Some((kb, kb)), f32::INFINITY, None);
+        carry(&mut cr, &Row::pinned(ka), &straight.ground, &straight.water, &straight.gaps, bs, g, range, Some((kb, kb)), f32::INFINITY, None);
         let open = (cr.row.at(kb) + straight.price).min(known);
         // the guess binds only where it is the least of the bounds
         let guessed = guess < open;
@@ -1110,14 +1271,14 @@ fn search_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, 
         // by square: the length's price of the straight distance to `b`, the ground at its
         // middle (none over standing water), and the levels it lies within climbing reach of `b`'s
         let floors: Vec<f32> = (0..n).map(|i| bs.lp * to_b(i)).collect();
-        let zs: Vec<Option<f32>> = (0..n).map(|i| (cw.open[i] < 0.5 * FERRY).then(|| cw.h2[(2 * (i / nx) + 1) * hx + 2 * (i % nx) + 1])).collect();
+        let zs: Vec<Option<f32>> = (0..n).map(|i| (!fd.water(cw.open[i])).then(|| cw.h2[(2 * (i / nx) + 1) * hx + 2 * (i % nx) + 1])).collect();
         let lefts: Vec<i32> = (0..n).map(|i| if water { i32::MAX / 4 } else { (g * to_b(i) * CELL_M / RES + 1e-3).floor() as i32 }).collect();
         // with nothing to bound it the search would read every level of the box: first
         // asked whether any way climbs from `a` to `b` at all
-        let dead = !fd.plain && !bound.is_finite() && !climbs(fd, land, &mut steps, a, ka, sa, &ends, kb, range, g, &lefts);
+        let dead = !fd.card.plain && !bound.is_finite() && !climbs(fd, land, &mut steps, a, ka, sa, &ends, kb, range, g, &lefts);
         let floor = |i: usize| floors[i];
         let est = |i: usize, k: i32| match zs[i] {
-            Some(z) => floors[i] + earth_at(bs.b, z - k as f32 * RES, half[i]),
+            Some(z) => floors[i] + bs.earth(z - k as f32 * RES, half[i]),
             None => floors[i],
         };
         let within = |i: usize, k: i32| (k - kb).abs() <= lefts[i];
@@ -1136,7 +1297,14 @@ fn search_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, 
                 // the depth d at which its earth takes up the room
                 let x = room / (EARTH * (half[i] + w));
                 let d = (-bs.b + (bs.b * bs.b + 4.0 * SIDE * x).sqrt()) / (2.0 * SIDE);
-                (lo, hi) = (lo.max(((z - d) / RES).floor() as i32), hi.min(((z + d) / RES).ceil() as i32));
+                // (no deeper or higher than the earth priced, a tunnel's or a viaduct's,
+                // whose earth stops growing: every level past it is within the room)
+                if d < bs.deep {
+                    lo = lo.max(((z - d) / RES).floor() as i32);
+                }
+                if d < bs.high {
+                    hi = hi.min(((z + d) / RES).ceil() as i32);
+                }
                 if let Quick::Near(dz) = quick {
                     let k = (z / RES).round() as i32;
                     (lo, hi) = (lo.max(k - dz), hi.min(k + dz));
@@ -1195,12 +1363,12 @@ fn search_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, 
         };
         if sa != sb && !dead {
             for v in 0..n {
-                if !near(sa, v) || matches!(quick, Quick::Along(on) if !on[v]) {
+                if !near(sa, v) || matches!(quick, Quick::Along(on) | Quick::Within(on) if !on[v]) {
                     continue;
                 }
                 if let Some(pc) = fd.piece(land, a, mid(v)).filter(|pc| pc.price.is_finite()) {
                     let Some(band) = band(v, bound, pc.price, 0.5 * pc.gaps[pc.gaps.len() - 1]) else { continue };
-                    carry(&mut cr, &Row::pinned(ka), &pc.ground, &pc.water, &pc.gaps, bs.b, g, range, Some(band), bound - floor(v) - pc.price, None);
+                    carry(&mut cr, &Row::pinned(ka), &pc.ground, &pc.water, &pc.gaps, bs, g, range, Some(band), bound - floor(v) - pc.price, None);
                     better(v, &cr, pc.price, u32::MAX, bound, &mut held, &mut due, &mut heap);
                 }
             }
@@ -1243,11 +1411,11 @@ fn search_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, 
             let mine = steps[u].get_or_insert_with(|| steps_from(fd, u));
             for st in mine.iter().flatten() {
                 let v = st.to as usize;
-                if matches!(quick, Quick::Along(on) if !on[v]) {
+                if matches!(quick, Quick::Along(on) | Quick::Within(on) if !on[v]) {
                     continue;
                 }
                 let Some(band) = band(v, bound, low + st.price, 0.5 * st.gaps[1]) else { continue };
-                let band = if fd.plain {
+                let band = if fd.card.plain {
                     band
                 } else {
                     // the levels at either end of the band that square v holds already for no
@@ -1255,7 +1423,7 @@ fn search_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, 
                     // carried, the earth of v's own sample and the step's price, summed as the
                     // step sums them) are left out: the step cannot better them
                     let h = &held[v].row;
-                    let least = |k: i32| (low + if st.water[2] { 0.0 } else { earth_at(bs.b, st.ground[2] - k as f32 * RES, 0.5 * st.gaps[1]) }) + st.price;
+                    let least = |k: i32| (low + if st.water[2] { 0.0 } else { bs.earth(st.ground[2] - k as f32 * RES, 0.5 * st.gaps[1]) }) + st.price;
                     let (mut lo, mut hi) = band;
                     while lo <= hi && h.at(lo) <= least(lo) {
                         lo += 1;
@@ -1277,16 +1445,16 @@ fn search_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, 
                 } else {
                     &sub
                 };
-                if fd.plain {
-                    carry(&mut cr, row, &st.ground, &st.water, &st.gaps, bs.b, g, range, Some(band), bound - floor(v) - st.price, None);
+                if fd.card.plain {
+                    carry(&mut cr, row, &st.ground, &st.water, &st.gaps, bs, g, range, Some(band), bound - floor(v) - st.price, None);
                 } else {
                     let sh = if std::ptr::eq(row, &sub) { Some(&mut shared) } else { None };
-                    carry_step(&mut cr, row, st, bs.b, g, range, band, bound - floor(v) - st.price, sh);
+                    carry_step(&mut cr, row, st, bs, g, range, band, bound - floor(v) - st.price, sh);
                 }
                 better(v, &cr, st.price, u as u32, bound, &mut held, &mut due, &mut heap);
             }
             if let Some((_, pc)) = ends.iter().find(|(e, _)| *e == u) {
-                carry(&mut cr, &sub, &pc.ground, &pc.water, &pc.gaps, bs.b, g, range, Some((kb, kb)), bound - pc.price, None);
+                carry(&mut cr, &sub, &pc.ground, &pc.water, &pc.gaps, bs, g, range, Some((kb, kb)), bound - pc.price, None);
                 let c = cr.row.at(kb) + pc.price;
                 if c < bound {
                     bound = c;
@@ -1305,14 +1473,14 @@ fn search_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, 
                 (u, k) = (pu as usize, pk);
             }
             back.reverse();
-            if !matches!(quick, Quick::Full) {
+            if !matches!(quick, Quick::Full | Quick::Within(_)) {
                 // a quick search: only the cost of the way it found
                 return Sought { found: true, sum: bound, g, states, ..Sought::default() };
             }
             path = back;
             break;
         }
-        if !matches!(quick, Quick::Full) {
+        if !matches!(quick, Quick::Full | Quick::Within(_)) {
             return Sought { states, ..none(false) };
         }
         if guessed {
@@ -1331,7 +1499,7 @@ fn search_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, 
         }
         g = steeper;
         steep = true;
-        if !fd.plain {
+        if !fd.card.plain && !matches!(quick, Quick::Within(_)) {
             // the quick searches' guess at the steeper grade
             let (gs, more) = quick_guess(fd, land, a, b, known, g);
             guess = gs;
@@ -1349,7 +1517,7 @@ pub(crate) fn pull<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f3
     let f = FINE as f32;
     let (nx, ny) = (fd.nx, fd.ny);
     let kof = |p: (f32, f32)| (fd.ground_at(land, p.0, p.1) / RES).round() as i32;
-    let (ka, kb) = (kof(a), kof(b));
+    let (ka, kb) = fd.ends.map_or((kof(a), kof(b)), |e| (e[0], e[1]));
     let range = fd.levels();
     let range = (range.0.min(ka).min(kb), range.1.max(ka).max(kb));
     let mid = |i: usize| (((fd.x0 + (i % nx) as isize) as f32 + 0.5) / f, ((fd.y0 + (i / nx) as isize) as f32 + 0.5) / f);
@@ -1473,7 +1641,7 @@ fn widen(src: &[u64], r: usize, out: &mut Vec<u64>, tmp: &mut Vec<u64>) {
 /// the search can take climbs.
 #[allow(clippy::too_many_arguments)]
 fn climbs<L: Fine + ?Sized>(fd: &Field, land: &L, steps: &mut [Option<Box<[Option<Step>; 16]>>], a: (f32, f32), ka: i32, sa: usize, ends: &[(usize, Piece)], kb: i32, range: (i32, i32), g: f32, lefts: &[i32]) -> bool {
-    let bs = *fd.build.as_ref().expect("a built way's box");
+    let bs = *fd.card.build.as_ref().expect("a built way's box");
     let (nx, n) = (fd.nx, fd.nx * fd.ny);
     let f = FINE as f32;
     let mid = |i: usize| (((fd.x0 + (i % nx) as isize) as f32 + 0.5) / f, ((fd.y0 + (i / nx) as isize) as f32 + 0.5) / f);
@@ -1496,7 +1664,7 @@ fn climbs<L: Fine + ?Sized>(fd: &Field, land: &L, steps: &mut [Option<Box<[Optio
             continue;
         }
         let Some(pc) = fd.piece(land, a, mid(v)).filter(|pc| pc.price.is_finite()) else { continue };
-        carry(&mut cr, &Row::pinned(ka), &pc.ground, &pc.water, &pc.gaps, bs.b, g, range, None, f32::INFINITY, None);
+        carry(&mut cr, &Row::pinned(ka), &pc.ground, &pc.water, &pc.gaps, bs, g, range, None, f32::INFINITY, None);
         for (j, &c) in cr.row.c.iter().enumerate() {
             let k = cr.row.k0 + j as i32;
             if c.is_finite() && allowed(v, k) {
@@ -1516,7 +1684,7 @@ fn climbs<L: Fine + ?Sized>(fd: &Field, land: &L, steps: &mut [Option<Box<[Optio
     };
     for (u, pc) in ends {
         let (rg, rw, rgap): (Vec<f32>, Vec<bool>, Vec<f32>) = (pc.ground.iter().rev().copied().collect(), pc.water.iter().rev().copied().collect(), pc.gaps.iter().rev().copied().collect());
-        carry(&mut cr, &Row::pinned(kb), &rg, &rw, &rgap, bs.b, g, range, None, f32::INFINITY, None);
+        carry(&mut cr, &Row::pinned(kb), &rg, &rw, &rgap, bs, g, range, None, f32::INFINITY, None);
         for (j, &c) in cr.row.c.iter().enumerate() {
             let k = cr.row.k0 + j as i32;
             if c.is_finite() && allowed(*u, k) {
@@ -1579,7 +1747,7 @@ fn climbs<L: Fine + ?Sized>(fd: &Field, land: &L, steps: &mut [Option<Box<[Optio
     start.iter().any(|&(v, i)| set[v * words + i / 64] & (1 << (i % 64)) != 0)
 }
 
-/// The search and the taut pull of `seek`, in a box laid (`Field::priced`),
+/// The search and the taut pull of `seek`, in a box laid (`Field::of`),
 /// on the ground `land`.
 fn walk<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, f32)) -> Sought {
     let none = |found: bool| Sought { found, sum: f32::NAN, ..Sought::default() };
@@ -1700,7 +1868,7 @@ fn drop_corners<T: Copy>(pts: &mut Vec<T>, line: impl Fn(T, T) -> Option<f32>) -
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::courses::TURNPIKE;
+    use crate::courses::{road_numbers, ruling, CART_LIMIT, OPEN, R_OPEN, R_WAY, TURNPIKE, WIDTH};
 
     /// A land that is one tilted plane, `gx` and `gy` metres a metre east and
     /// south, 1,000 m high at the corner, nodes 500 m apart as the core's are,
@@ -1764,37 +1932,55 @@ mod tests {
         }
     }
 
-    /// The box `Field::new` lays round `a` and `b` for a road of `kind`, on
-    /// the plane, with its ground at the squares' middles and nothing dear.
-    /// The box round `a` and `b` priced as a lane, each square's resistance
-    /// against a worn way's given by `rr` from the square's place on the map
-    /// (in squares), no town.
-    fn carter_field(l: &Plane, a: (f32, f32), b: (f32, f32), rr: impl Fn(isize, isize) -> f32) -> Field {
+    /// The box round `a` and `b` on the plane (as `LandBox::laid` lays one on
+    /// the land), each square's ground given by `lie` from its place on the
+    /// map (in squares), its heights read on the plane's surface, no town.
+    fn plane_box(l: &Plane, a: (f32, f32), b: (f32, f32), lie: impl Fn(isize, isize) -> u8) -> LandBox {
         let f = FINE as f32;
         let fw = (SIDE * FINE) as isize;
         let (x0, y0) = ((((a.0.min(b.0) - PAD) * f).floor() as isize).max(0), (((a.1.min(b.1) - PAD) * f).floor() as isize).max(0));
         let (x1, y1) = ((((a.0.max(b.0) + PAD) * f).floor() as isize).min(fw - 1), (((a.1.max(b.1) + PAD) * f).floor() as isize).min(fw - 1));
         let (nx, ny) = ((x1 - x0 + 1) as usize, (y1 - y0 + 1) as usize);
-        let r: Vec<f32> = (0..nx * ny).map(|i| rr(x0 + (i % nx) as isize, y0 + (i / nx) as isize)).collect();
+        let lie = (0..nx * ny).map(|i| lie(x0 + (i % nx) as isize, y0 + (i / nx) as isize)).collect();
         let (hx, hy) = (2 * nx + 1, 2 * ny + 1);
         let h2 = (0..hx * hy).map(|k| crossings::metres_at(l, (x0 as f32 + 0.5 * (k % hx) as f32) / f, (y0 as f32 + 0.5 * (k / hx) as f32) / f)).collect();
-        let carter = Carter { open: r.clone(), rr: r, segs: Vec::new(), town: vec![0.0; nx * ny], h2, lift: 0 };
-        Field { x0, y0, x1, y1, nx, ny, carter, build: None, made: Vec::new(), made_at: Vec::new(), plain: false, along: Vec::new() }
+        let at = |p: (f32, f32)| {
+            let (sx, sy) = ((p.0 * f).floor() as isize, (p.1 * f).floor() as isize);
+            (sx >= x0 && sx <= x1 && sy >= y0 && sy <= y1).then(|| (sy - y0) as usize * nx + (sx - x0) as usize)
+        };
+        LandBox { x0, y0, x1, y1, nx, ny, lie, town: vec![false; nx * ny], h2, ends: [at(a), at(b)] }
     }
 
-    /// The same box priced as a built way of `kind` (the builder's way), a cell
-    /// of its length costing `lp` hand-months, on open ground, with the kept
-    /// built formations `made` (pieces between samples, as `Field::priced` lays them).
-    fn builder_field(l: &Plane, a: (f32, f32), b: (f32, f32), kind: u8, lp: f32, made: Vec<[f32; 6]>) -> Field {
-        let mut fd = carter_field(l, a, b, |_, _| R_OPEN / R_WAY);
-        fd.made_at = index_made(&made, (fd.x0, fd.y0, fd.x1, fd.y1));
-        fd.made = made;
-        fd.build = Some(BuildStep { lp, surface: lp, b: WIDTH[kind as usize], g: 1.0 / ruling(kind) });
-        let f = FINE as f32;
-        let hx = 2 * fd.nx + 1;
-        let h2: Vec<f32> = (0..hx * (2 * fd.ny + 1)).map(|k| fd.ground_at(l, (fd.x0 as f32 + 0.5 * (k % hx) as f32) / f, (fd.y0 as f32 + 0.5 * (k / hx) as f32) / f)).collect();
-        fd.carter.h2 = h2;
+    /// The box round `a` and `b` priced by the roads' card as a lane, each
+    /// square's resistance against a worn way's given by `rr` from its place
+    /// on the map (in squares): open ground's, a worn way's, or infinite for
+    /// standing water.
+    fn carter_field(l: &Plane, a: (f32, f32), b: (f32, f32), rr: impl Fn(isize, isize) -> f32) -> Field {
+        let mut card = road_numbers(0);
+        let (open, worn) = (card.open, card.worn);
+        let lie = |x: isize, y: isize| {
+            let r = rr(x, y);
+            assert!(r.is_infinite() || r == open || r == worn, "a resistance of {r}");
+            if r.is_infinite() { WATER_SQ } else { OPEN }
+        };
+        let bx = plane_box(l, a, b, lie);
+        card.worn_sq = (0..bx.nx * bx.ny).map(|i| rr(bx.x0 + (i % bx.nx) as isize, bx.y0 + (i / bx.nx) as isize) == worn).collect();
+        let mut fd = Field::of(bx, card);
+        // a worn square is read as worn by the straight lines too, with no kept course's
+        // lengths to say so (`Card::segs`)
+        fd.carter.open = fd.carter.rr.clone();
         fd
+    }
+
+    /// The same box on open ground priced as a built way of `kind` (the
+    /// builder's way), a cell of its length costing `lp` hand-months, riding
+    /// the built formations `made` (pieces between samples, as
+    /// `courses::road_card` hands them in).
+    fn builder_field(l: &Plane, a: (f32, f32), b: (f32, f32), kind: u8, lp: f32, made: Vec<[f32; 6]>) -> Field {
+        let mut card = road_numbers(0);
+        card.build = Some(BuildStep { lp, surface: lp, b: WIDTH[kind as usize], g: 1.0 / ruling(kind), deep: f32::INFINITY, high: f32::INFINITY });
+        card.made = made;
+        Field::of(plane_box(l, a, b, |_, _| OPEN), card)
     }
 
     /// A hill 150 m high and about 700 m across, at (5.5, 6.0) cells, on level ground.
@@ -1870,7 +2056,7 @@ mod tests {
 
     /// A course's points, its two ends first and last.
     fn course(fd: &Field, l: &Plane, a: (f32, f32), b: (f32, f32)) -> Vec<(f32, f32)> {
-        let got = if fd.build.is_some() { walk_built(fd, l, a, b, f32::INFINITY) } else { walk(fd, l, a, b) };
+        let got = if fd.card.build.is_some() { walk_built(fd, l, a, b, f32::INFINITY) } else { walk(fd, l, a, b) };
         assert!(got.found, "a way is found");
         let mut pts = vec![a];
         pts.extend(got.mid);

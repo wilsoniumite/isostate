@@ -81,6 +81,9 @@ struct PatchworkParams {
     // corner and its far one, in cells; and each square's side, 0 for none
     squares: vec4<f32>,
     square_side: f32,
+    // how many times taller the hills are drawn than the rules below were written for
+    // (newland::relief; 1 as the game comes, and on the old kind of island)
+    relief: f32,
     // 1 on the new land, whose sea's shore is drawn smooth from `shore_tex`
     // (0 leaves the shore where the mesh crosses the tide)
     sea_shore: f32,
@@ -632,6 +635,16 @@ fn edge_warp(p: vec2<f32>) -> vec2<f32> {
 // What is added to both fields at a spot, to fray their edges (world::edge_fray).
 fn edge_fray(p: vec2<f32>) -> f32 {
     return 0.09 * vnoise(p.x * 3.7, p.y * 3.7, 465) + 0.055 * vnoise(p.x * 8.9, p.y * 8.9, 467) + 0.028 * vnoise(p.x * 21.0, p.y * 21.0, 469);
+}
+
+// A height as drawn, as the rules read it (newland::ruled): above the shore's stretch (0.055) the
+// hills are drawn `relief` times taller than every height in this file was written for, and each
+// rule reads the land as it was, so that a taller picture paints the same land.
+fn ruled_height(h: f32, relief: f32) -> f32 {
+    if (relief == 1.0 || h <= 0.055) {
+        return h;
+    }
+    return 0.055 + (h - 0.055) / relief;
 }
 
 // The height at which the snow that lies all summer begins at a spot
@@ -1984,7 +1997,8 @@ fn one_thread(rv: vec4<f32>, px: f32) -> f32 {
 fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     var pbr_input = pbr_input_from_standard_material(in, is_front);
     let p = in.world_position.xz;
-    let h = in.world_position.y;
+    // (the height as the rules read it: the same land whatever the relief drawn)
+    let h = ruled_height(in.world_position.y, ground.relief);
 
     // Everything that needs screen-space derivatives comes first, while the
     // control flow is still uniform.
@@ -2156,7 +2170,8 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         depth_w < 0.12,
     );
     let nrm = normalize(in.world_normal);
-    let slope = length(nrm.xz) / max(nrm.y, 0.05);
+    // (and the slope as the rules read it: drawn taller, the hills are as much steeper)
+    let slope = length(nrm.xz) / max(nrm.y, 0.05) / select(1.0, ground.relief, in.world_position.y > 0.055);
     // how far off the view is: 0 at play distance, 1 from where the whole
     // island is seen
     let far = smoothstep(0.012, 0.05, foot);

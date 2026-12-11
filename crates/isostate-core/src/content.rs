@@ -21,7 +21,7 @@ pub struct Content {
     pub end_year: i64,
     pub G: usize,
     /// When each good begins: `Begins::Start` for a good every run has from the
-    /// start (no `begins` in the file), or a year or an idea (docs/rules/goods.md).
+    /// start (no `begins` in the file), or an idea (docs/rules/goods.md).
     pub good_begins: Vec<Begins>,
     pub good_name: Vec<String>,
     pub good_label: Vec<String>,
@@ -54,7 +54,14 @@ pub struct Content {
     pub sector_alpha: Vec<f64>,
     pub sector_A: Vec<f64>,
     pub sector_field: Vec<String>,
+    /// The sector's pits go below ground: pumps and wagonways serve them, and
+    /// no town spreads over their ground (`mine` on its card).
     pub sector_mine: Vec<bool>,
+    /// The sector works a deposit that tires as it is dug: the mines' rule
+    /// keeps its workings, and the map draws its land as diggings (`digs`).
+    pub sector_digs: Vec<bool>,
+    /// How the map draws the sector's land: its place in `record::DISP` (`class`).
+    pub sector_class: Vec<u8>,
     pub M: usize,
     pub method_name: Vec<String>,
     pub method_label: Vec<String>,
@@ -85,10 +92,10 @@ pub struct Content {
     // in the port's content, and then the port's own tables are read instead.
     /// The stage of the game's overlay laid over this content (0: none).
     pub stage: u32,
-    /// Monthly loss of stock, where the content says it; `None` is `P.decay`.
+    /// Monthly loss of stock, where the content says it; `None` is none.
     pub decay: Vec<Option<f64>>,
     /// Opening stock a head (and the opening guess of a month's trade), where the
-    /// content says it; `None` is the port's table in `sim.rs`.
+    /// content says it; `None` is none.
     pub stock0: Vec<Option<f64>>,
     /// Carried between towns. False for a good made where it is used (building
     /// work, town gas): it is left out of the monthly trade.
@@ -115,8 +122,19 @@ pub struct Content {
     pub tech_target: Vec<i64>,
     /// The first year an invention may be found (the overlay's `found_after`;
     /// 0: any year). No number is drawn for it before then (`tech::discovery`).
-    /// Nothing in the port's content says it.
+    /// Nothing in the port's content says it, and nothing is laid under
+    /// `tree.causes` (docs/rules/causes.md).
     pub tech_after: Vec<i64>,
+    /// The idea's thresholds are read a head (the overlay's `per_head`): what
+    /// the island has made of each good since the start over its people at the
+    /// year's end. Said only by the ideas of step 4's first stage, the office
+    /// machines' three, whose thresholds were a head as uses.
+    pub tech_per_head: Vec<bool>,
+    /// Laid under step 4's first stage (`tree.causes`, docs/rules/causes.md):
+    /// no idea has a floor year, each machine for tasks waits on an idea of its
+    /// own and on no thresholds of its own (`tasks::table_from`), and the table
+    /// of years abroad is history's.
+    pub causes: bool,
     /// How far an idea of medicine lowers the yearly hazard of children, the
     /// working ages and the old where a town knows it whole and its food is
     /// full (the overlay's `medicine`; nought for every other idea). Laid only
@@ -135,6 +153,10 @@ pub struct Content {
     /// them (`data/tasks.toml`), filled by `default_content`; empty in a
     /// content read from a file alone.
     pub tasks: crate::tasks::TaskTable,
+    /// The year abroad knows each idea and each use (docs/rules/abroad.md):
+    /// `data/abroad.toml` as built in, or the file `abroad.file` names, laid
+    /// as the run begins (`tree::content`). Read only while ideas come by sea.
+    pub abroad: crate::abroad::Table,
 }
 
 /// When a good begins (the content's `begins`, docs/rules/goods.md).
@@ -143,8 +165,6 @@ pub enum Begins {
     /// Every run has it from the start: the goods with no `begins`.
     #[default]
     Start,
-    /// From January of this year (`begins = 1950`).
-    Year(i64),
     /// Once this idea, a method or an invention, is found anywhere on the
     /// island (`begins = "motor_works"`): an index into `tech_name`.
     Idea(usize),
@@ -183,7 +203,6 @@ impl Content {
     pub fn good_begun(&self, g: usize, year: i64, tech_year: &[i64]) -> bool {
         match self.good_begins.get(g).copied().unwrap_or_default() {
             Begins::Start => true,
-            Begins::Year(y) => year >= y,
             Begins::Idea(t) => self.tech_known.get(t).copied().unwrap_or(false) || tech_year.get(t).is_some_and(|&y| y >= 0 && y <= year),
         }
     }
@@ -228,16 +247,18 @@ pub(crate) struct RawGood {
     pub(crate) traded: Option<bool>,
     pub(crate) stock_months: Option<f64>,
     pub(crate) opens_dear: Option<bool>,
-    /// goods (docs/rules/goods.md): a year, or the name of an idea
+    /// goods (docs/rules/goods.md): the name of an idea
     #[serde(default)]
     pub(crate) begins: Option<RawBegins>,
 }
 
-/// `begins = 1950` or `begins = "motor_works"`.
+/// `begins = "motor_works"`. A good began on a year too (`begins = 1950`)
+/// until 10 December 2026, when step 4 of the order toward a stable core took
+/// the form away: nothing in the content said it, and a good begins with its
+/// cause, an idea, not with a date.
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 #[serde(untagged)]
 pub(crate) enum RawBegins {
-    Year(i64),
     Idea(String),
 }
 
@@ -264,8 +285,25 @@ pub(crate) struct RawSector {
     #[serde(rename = "A")]
     pub(crate) a: f64,
     pub(crate) field: String,
+    /// How the map draws it: a name of `record::DISP`.
+    pub(crate) class: String,
+    #[serde(default)]
+    pub(crate) digs: bool,
     #[serde(default)]
     pub(crate) mine: bool,
+}
+
+/// The place in `record::DISP` of a sector's display class, or why it has none:
+/// sea, industry, urban and derelict ground are the map's own, not a sector's.
+fn sector_class(sector: &str, class: &str) -> Result<u8, String> {
+    let own = ["sea", "industry", "urban", "derelict"];
+    match crate::record::DISP.iter().position(|d| *d == class).filter(|_| !own.contains(&class)) {
+        Some(k) => Ok(k as u8),
+        None => Err(format!(
+            "content: sector {sector:?} has class {class:?}, where a sector's is one of {}",
+            crate::record::DISP.iter().filter(|d| !own.contains(d)).copied().collect::<Vec<_>>().join(", ")
+        )),
+    }
 }
 
 /// A threshold is either a number of units or "xN", N years of start-year output.
@@ -309,6 +347,8 @@ pub(crate) struct RawMethod {
     pub(crate) seed: bool,
     pub(crate) target: Option<i64>,
     pub(crate) found_after: Option<i64>,
+    #[serde(default)]
+    pub(crate) per_head: bool,
     // medicine (docs/rules/medicine.md)
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) medicine: Option<[f64; 3]>,
@@ -420,7 +460,6 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
     for g in &goods {
         good_begins.push(match &g.begins {
             None => Begins::Start,
-            Some(RawBegins::Year(y)) => Begins::Year(*y),
             Some(RawBegins::Idea(name)) => match tech_list.iter().position(|(d, _)| &d.name == name) {
                 Some(t) => Begins::Idea(t),
                 None => return Err(format!("content: the good {:?} begins with {name:?}, which is neither a method nor an invention", g.name)),
@@ -458,6 +497,8 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
         sector_A: sectors.iter().map(|s| s.a).collect(),
         sector_field: sectors.iter().map(|s| s.field.clone()).collect(),
         sector_mine: sectors.iter().map(|s| s.mine).collect(),
+        sector_digs: sectors.iter().map(|s| s.digs).collect(),
+        sector_class: sectors.iter().map(|s| sector_class(&s.name, &s.class)).collect::<Result<_, _>>()?,
         M,
         method_name: methods.iter().map(|d| d.name.clone()).collect(),
         method_label: methods.iter().map(|d| d.label.clone()).collect(),
@@ -490,10 +531,13 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
         method_seed: methods.iter().map(|d| d.seed).collect(),
         tech_target: tech_list.iter().map(|(d, _)| d.target.unwrap_or(0)).collect(),
         tech_after: tech_list.iter().map(|(d, _)| d.found_after.unwrap_or(0)).collect(),
+        tech_per_head: tech_list.iter().map(|(d, _)| d.per_head).collect(),
+        causes: false,
         tech_medicine: tech_list.iter().map(|(d, _)| d.medicine.unwrap_or([0.0; 3])).collect(),
         m_ground: methods.iter().map(|d| d.ground.unwrap_or(0.0)).collect(),
         m_ground_history: methods.iter().map(|d| d.ground_history.unwrap_or(0.0)).collect(),
         tasks: Default::default(),
+        abroad: crate::abroad::table().clone(),
     };
     for s in sectors {
         c.sector_good.push(good(&s.good)?);

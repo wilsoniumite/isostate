@@ -1833,7 +1833,15 @@ fn shell(stat: &LiveStatic, content: &iso::content::Content, seed: u64) -> Repla
         land: stat.land.as_deref().map(|lf| std::sync::Arc::new(crate::newland::NewLand::from_core(lf, w, h))),
         // the ground's fields and the sectors' goods now; the rest by the year (`holds_year`)
         holds: replay::Holds {
-            sectors: content.sector_name.iter().cloned().zip(content.sector_good.iter().copied()).collect(),
+            sectors: (0..content.NS)
+                .map(|s| replay::Sector {
+                    name: content.sector_name[s].clone(),
+                    good: content.sector_good[s],
+                    label: content.sector_label[s].clone(),
+                    class: content.sector_class[s],
+                    digs: content.sector_digs[s],
+                })
+                .collect(),
             fields: stat.field_names.iter().cloned().zip(stat.fields.iter().cloned()).filter(|f| f.1.len() == n).collect(),
             ..Default::default()
         },
@@ -2175,7 +2183,7 @@ pub fn apply_year(r: &mut Replay, y: &LiveYear) {
             .iter()
             .map(|w| replay::Working {
                 cell: w.cell as u32,
-                class: replay::sector_class(w.sector),
+                class: r.holds.sectors.get(w.sector).map_or_else(|| replay::Sector::of_old_record(w.sector, String::new(), 0).class, |s| s.class),
                 opened: w.opened,
                 hands: w.hands,
                 out: w.out,

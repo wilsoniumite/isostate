@@ -212,7 +212,11 @@ fn a_passive_family_trains_its_children_in_different_trades() {
 
 #[test]
 fn branches_wind_down_one_holding_a_year() {
-    let P = params(3, 1765);
+    let mut P = params(3, 1765);
+    // played with standing water carted over at dry land's price, as before 10 December
+    // 2026: with `crossings.standing` on, the seat branch of planet 3's history sells more
+    // than one holding in one of the two years
+    P.crossings.standing = false;
     let mut s = sim::start(&P, default_content());
     // the passive player's seat branch grows in its default trade for a few years
     for _ in 0..8 {

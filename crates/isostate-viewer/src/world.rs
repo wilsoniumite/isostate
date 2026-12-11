@@ -636,15 +636,16 @@ fn build_land(r: &Replay, f: &Fields, quant: &[f32], cen: &[(f32, f32)]) -> Land
     let n = bw * bh * 8;
     // the ground's height as `height_at` tells it, and the nearest water as `water_dist` does:
     // on the new land a lake is water to both
+    // (as the rules read it, `newland::ruled`: drawn taller, the land is the same land)
     let height = |x: f32, z: f32| {
         if let Some(one) = f.one {
-            return one_height_at(f.laid, one, x, z);
+            return crate::newland::ruled(one_height_at(f.laid, one, x, z));
         }
         let h = grid_at(f.hgt, f.gw, f.gh, x, z);
-        match f.laid {
+        crate::newland::ruled(match f.laid {
             Some(laid) => laid.asked(h, x, z),
             None => h,
-        }
+        })
     };
     let water_off = |at: Vec2| {
         if let Some(one) = f.one {
@@ -684,7 +685,7 @@ fn build_land(r: &Replay, f: &Fields, quant: &[f32], cen: &[(f32, f32)]) -> Land
         best.1
     };
     // heights smoothed over a square and a half each way, to tell tops from hollows
-    let mut smooth = f.hgt.to_vec();
+    let mut smooth: Vec<f32> = f.hgt.iter().map(|&h| crate::newland::ruled(h)).collect();
     box_blur(&mut smooth, f.gw, f.gh, VRES * 3 / 2);
     // the towns that stand when the record begins: the open fields are theirs, and the small
     // closes round them are there from the first year. A town founded later was never the
@@ -1888,7 +1889,7 @@ pub struct Place {
 
 pub fn place_at(g: &Ground, fx: f32, fy: f32) -> Place {
     // (in one of the showcase's squares, everything but the snow is read at its middle)
-    let snow = height_at(g, fx, fy) > summer_snow_line(fx, fy);
+    let snow = crate::newland::ruled(height_at(g, fx, fy)) > summer_snow_line(fx, fy);
     let (fx, fy) = g.squares.middle(fx, fy).unwrap_or((fx, fy));
     let (bl, pc, _) = fields::parcel(Vec2::new(fx, fy));
     let l = &g.land;
@@ -1977,6 +1978,8 @@ pub const RIDE: f32 = 0.3;
 /// the summer snow line of terrain.wesl (`sp.snow`), with the same noise, so
 /// the trees stop where the white begins.
 pub fn above_tree_line(x: f32, z: f32, h: f32) -> f32 {
+    // (`h` as drawn, read as the rules read it: `newland::ruled`)
+    let h = crate::newland::ruled(h);
     // nearly all the island lies below the lowest the line can come, and needs no noise
     if h < 1.75 - 0.12 - 0.3 {
         return 0.0;

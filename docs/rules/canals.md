@@ -24,7 +24,10 @@ for a railway. So a load that takes the canal pays 0.8 for its two wharves
 and then well under half the road's rate, which is worth it from about five
 cells of turnpike or three of made road. A cart that only crosses a canal
 pays nothing for it, and a hop of a cell or two stays on the road. The mean
-haul by boat comes out at 44 km.
+haul by boat comes out at 44 km. (These two numbers have no source. Under
+`carting.sourced`, off for now, history's take their place: a cell of canal
+0.08 and the wharf 0.45, beside a step at sea of 0.0067, so that a canal no
+longer carries more cheaply than a ship; [modes.md](modes.md).)
 
 **A canal is joined link by link.** The water runs from cell to cell only
 along the lines that were dug. Two canals in neighbouring cells are not one
@@ -46,9 +49,19 @@ as a bend made straighter.
 
 **It keeps to low ground.** The route search finds a river's valley cheap
 (a river cell costs 0.7 of a lowland cell), hills twice the lowland, and
-every unit of height `lock_cells` (80) cells' worth: the map's heights run
-from 0 to 1 and the lowland ends at 0.24, so climbing out of the lowland
-costs as much as nineteen cells of level cut. Mountains are priced like the
+every unit of height `lock_cells` (80) cells' worth. A unit of height is
+1,500 m (`h_ref`): on the island the heights ran from 0 to 1 and the lowland
+ended at 0.24, so climbing out of the lowland cost as much as nineteen cells
+of level cut. The height a canal reads is each cell's mean height over
+`h_ref`, which stops at 1: on a piece of a globe, whose land stands up to
+some 4,800 m, every cell above 1,500 m read 1,500 m, and a canal climbed
+among them for nothing, in the route and in the locks' bill alike. Since 10
+December 2026 the game's canals pay for every metre: `land.metres` is on,
+and a cell past 1,500 m reads its metres ([land.md](land.md), "What a way
+reads of the height"). Before, 46 canal cells of the gate's eight areas
+stood above 1,500 m by 1900 from the settled start (planet 12's line of
+1786 climbed to 2,821 m, its route seeing 129 m of its 2,443); with it on,
+none does. Mountains are priced like the
 sea. No canal crosses them, and a pair of towns with only mountains between
 them is left alone for ten years at a time.
 
@@ -202,6 +215,8 @@ these.
 | `discover_coal`, `discover_stone` | 3,000,000 each | dug since 1750 before a survey is likely (with the production tree laid the stone asked for is 0.35 of this, because builders make the same houses of a third of the stone: [tree.md](tree.md), "In company with the canals") |
 | `know` | 0.25 | how well a town must know canals to dig one |
 | `hearsay` | 0.2 | what a town with no canal counts for when the know-how spreads |
+| `climb` | false | a metre of lockage costs `LIFT_CELLS` (0.079) cells of cut, in the route and in the locks' materials, in place of `lock_cells`; a river's cell is no cheaper ("What a climb costs", below) |
+| `water` | false | the route passes no cell whose pound no stream can feed (`SUMMIT_NEED`, 0.26 m3 a second; the same section) |
 
 Seven more were settings until stage 5 of the pass over the rules
 (`docs/designs/rules-pass.md`, section 4.5), and are constants in `canals.rs`
@@ -509,6 +524,80 @@ Only when the switch is on:
 
 A canal's level is not recorded. The viewer would have to work out pounds
 and locks from the heights along the links, as map-viewer-ground suggests.
+
+## What a climb costs (`canals.climb` and `canals.water`, off)
+
+*Written 10 December 2026, from main at 7398f9a5.*
+
+The route charges a unit of height (1,500 m) as `lock_cells`, 80 cells of
+level cut, and asks nothing of the water. On planet 6 by 1900 the canals
+climbed and fell 4,001 m between their cells, some 1,600 locks, to a summit
+cell at 1,302 m. Britain's highest summit is the Huddersfield Narrow's, about
+196 m. Two switches, each born off:
+
+- **`climb`: a lock at an engineer's price.** James Geddes, surveying the
+  Black River Canal of New York under the act of 1825, priced its canal at
+  $5,000 a mile and its lockage at $150 a foot of lift, in locks of eight
+  feet (Whitford, *History of the Canal System of the State of New York*,
+  1906, chapter IX). So a metre of lift costs 0.158 km of canal, 0.079
+  cells, and a lock of 2.44 m 0.39 km; 1,500 m of height is 119 cells
+  against `lock_cells`' 80. The locks' stone, bricks and timber take the same
+  number, so the route and the bill agree as they did. The price is by the
+  metre, not by whole locks a link: cells' mean heights differ by a few
+  metres even on level ground, where a real canal holds one pound over
+  several cells and puts its locks in flights. A river's cell loses its 0.3
+  off: it stood for level ground with water in it, which the locks' price
+  and the water's rule now say. Hills' 2 stays (a level cut's cuttings and
+  banks in ground sloping over 1 in 20 inside the cell), and so does the
+  mountains' refusal (a relief over 260 m or a slope over 1 in 5 inside the
+  cell, ground no canal was cut through). In Britain, Rennie's locks on the
+  Gipping of 1792 were £550 each at six feet (Wikipedia, "River Gipping");
+  I found no British cost a mile of cut to set beside it.
+- **`water`: no pound where no stream can feed it.** A cell may hold a
+  pound if its largest stream, or that of a neighbour standing higher, has a
+  mean flow of `SUMMIT_NEED`, 0.26 m3 a second: 50 boats a day (the
+  Rochdale's summit at its peak in 1880: pcurtis.com, "The Rochdale Canal"),
+  each drawing two lockfuls from the summit, one to rise into it and one to
+  fall out of it, at 50,000 gallons, 227 m3, a lockful (canaljunction.com,
+  "Canal Locks and Canal Lifts"). The mean flow, because a summit's
+  reservoirs turn a stream's mean into the canal's supply.
+
+**What they do on the gate's eight areas**, to 2050 from both starts, with
+the railway's climb on as well (`railways.md`, "What a climb costs"); "climb"
+is `climb` without `water`, "both" is the two. Canal km from the sweep's
+facts, the eight areas summed; the rest read from each run's record by the
+script of `ways-look-dec` (the summit is the highest canal cell's mean
+height; locks at 2.44 m):
+
+| | settled: main | climb | both | landfall: main | climb | both |
+|---|---|---|---|---|---|---|
+| canals open in 1800, km | 1,026 | 740 | 0 | 0 | 0 | 0 |
+| in 1850 | 1,960 | 1,650 | 66 | 890 | 634 | 156 |
+| in 1890 | 2,334 | 2,238 | 238 | 1,082 | 1,110 | 156 |
+| locks a km | 4.8 | 5.9 | 4.8 | 4.6 | 6.0 | 3.1 |
+| the highest canal cell, m | 2,821 | 2,821 | 1,007 | 2,827 | 2,827 | 749 |
+| freight by boat, 1800 (`freight_boat_1800`, summed) | 578 | 444 | 135 | 52 | 52 | 52 |
+| freight by boat, 1850 | 451 | 618 | 113 | 328 | 227 | 112 |
+
+With the railway's climb off, on the settled island to 1900 (sweeps of the
+gate's areas): the locks' price alone takes canals in 1850 from 1,960 km to
+1,560; with the water's rule too, at 50 boats a day, to 66 km, and at the
+Rochdale's 12 boats a day of 1921 (0.063 m3 a second) to 662 km. The water rule binds because only 21 to
+42 per cent of the land cells of the areas I read (6, 7, 22, 23) can be fed
+at 0.26 m3 a second (36 to 65 per cent at 0.063).
+
+My view: neither should be switched on as it stands.
+
+- The locks' price, read from a source, is half as dear again as the game's
+  and still lets a canal climb to 2,800 m: with the railways fewer, the
+  canals dug after 1850 go further into the hills, and climb more a km than
+  on main. A canal's height was settled by its water, not its locks' price.
+- The water's rule asks every cell of a canal to be fed, which is stricter
+  than history: only the summit pound needs a feeder; a pound below it is fed
+  through the locks above. A rule that asks it of the summit alone (on the
+  route, the cell where a canal stops climbing and starts to fall) is what I
+  would build next, with the boats a day read from the tons the canal is
+  promoted to carry rather than the Rochdale's busiest year.
 
 ## What worries me
 

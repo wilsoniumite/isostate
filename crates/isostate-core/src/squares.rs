@@ -67,6 +67,8 @@ pub struct SquaresParams {
     pub keep: f64,
 }
 
+impl crate::params::Rule for SquaresParams {}
+
 impl Default for SquaresParams {
     /// Off: what the port runs with.
     fn default() -> SquaresParams {

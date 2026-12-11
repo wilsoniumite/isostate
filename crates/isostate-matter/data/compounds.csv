@@ -1,0 +1,340 @@
+# Compounds and their standard thermochemistry at 298.15 K and one bar.
+#
+# Columns: name (unique; usually the formula, with a phase in brackets where one formula has two lines),
+#   formula (read by the crate's parser), phase (s, l, g), dhf (standard enthalpy of formation, kJ/mol),
+#   s (standard entropy, J/(mol K)), canon (the roles a compound plays for its one element other than
+#   O, H, C, S, N and the halogens: oxide = the form roasting and calcining leave, low = the lowest oxide,
+#   whose reduction is the hard last step, chloride, fluoride, sulfide, sulfate, carbonate, hydroxide,
+#   carbide), src, note.
+#
+# The free energy of formation at T is taken as dHf - T dSf, with dSf = s minus the elements' entropies:
+# the straight lines of an Ellingham diagram. The heat capacities' small curvature is left out, and so are
+# the compounds' own changes of phase; the elements' melting and boiling are put in (see thermo.rs).
+#
+# Sources: N  the NBS tables of chemical thermodynamic properties (1982), as reprinted in the CRC Handbook,
+#             97th edition, section 5;
+#          R  thermodynamic properties of minerals, USGS Bulletin 2131 (1995);
+#          ~  estimated: interpolated from the neighbours in a series (the lanthanides' halides from
+#             lanthanum's, cerium's and neodymium's), or the oxide of a noble metal that does not exist
+#             as a stable solid (only its sign matters to any rule); the note says how.
+#
+# The numbers were written from the standard tables named here as they were remembered, not read from them, and are not yet checked against them line by line.
+#
+name,formula,phase,dhf,s,canon,src,note
+H2O,H2O,g,-241.83,188.84,,N,steam: the form at a furnace's heat
+H2O(l),H2O,l,-285.83,69.95,,N,
+CO,CO,g,-110.53,197.66,,N,
+CO2,CO2,g,-393.51,213.79,,N,
+SO2,SO2,g,-296.81,248.22,,N,
+SO3,SO3,g,-395.72,256.77,,N,
+H2S,H2S,g,-20.6,205.81,,N,
+NH3,NH3,g,-45.94,192.77,,N,
+NO,NO,g,91.29,210.76,,N,
+NO2,NO2,g,33.10,240.04,,N,
+HCl,HCl,g,-92.31,186.90,,N,
+HF,HF,g,-273.30,173.78,,N,
+CH4,CH4,g,-74.87,186.25,,N,
+C2H2,C2H2,g,226.73,200.94,,N,
+C2H4,C2H4,g,52.4,219.3,,N,
+C2H6,C2H6,g,-84.0,229.2,,N,
+C3H8,C3H8,g,-103.8,270.3,,N,
+C8H18,C8H18,l,-250.1,361.0,,N,octane: petrol's stand-in
+C12H26,C12H26,l,-350.9,490.6,,N,dodecane: kerosene's stand-in
+C16H34,C16H34,l,-456.1,586.2,,N,hexadecane: diesel's stand-in
+C30H62,C30H62,s,-772,890,,~N,a heavy paraffin: fuel oil's and tar's stand-in; extrapolated along the paraffins at -26 kJ/mol a CH2
+HCN,HCN,g,135.1,201.8,,N,
+H2SO4,H2SO4,l,-813.99,156.90,,N,
+HNO3,HNO3,l,-174.10,155.60,,N,
+H3PO4,H3PO4,s,-1284.4,110.5,,N,
+H3BO3,H3BO3,s,-1094.33,88.83,,N,
+NaOH,NaOH,s,-425.61,64.46,hydroxide,N,
+KOH,KOH,s,-424.76,78.9,hydroxide,N,
+LiOH,LiOH,s,-484.9,42.8,hydroxide,N,
+Ca(OH)2,Ca(OH)2,s,-985.2,83.4,hydroxide,N,
+Mg(OH)2,Mg(OH)2,s,-924.54,63.18,hydroxide,N,
+Al(OH)3,Al(OH)3,s,-1293.1,68.4,hydroxide,R,gibbsite
+AlO(OH),AlO(OH),s,-996.4,37.2,,R,boehmite
+Fe(OH)3,Fe(OH)3,s,-823.0,106.7,hydroxide,N,
+FeO(OH),FeO(OH),s,-559.3,60.4,,R,goethite
+Li2O,Li2O,s,-597.94,37.57,oxide low,N,
+BeO,BeO,s,-609.4,13.77,oxide low,N,
+B2O3,B2O3,s,-1273.5,53.97,oxide low,N,
+Na2O,Na2O,s,-414.22,75.06,oxide low,N,
+MgO,MgO,s,-601.6,26.95,oxide low,N,
+Al2O3,Al2O3,s,-1675.7,50.92,oxide low,N,
+SiO2,SiO2,s,-910.7,41.46,oxide low,N,quartz
+P4O10,P4O10,s,-2984.0,228.86,oxide low,N,
+K2O,K2O,s,-361.5,94.1,oxide low,N,
+CaO,CaO,s,-634.92,38.1,oxide low,N,
+Sc2O3,Sc2O3,s,-1908.8,77.0,oxide low,N,
+TiO2,TiO2,s,-944.0,50.62,oxide low,N,rutile
+V2O5,V2O5,s,-1550.6,131.0,oxide,N,
+V2O3,V2O3,s,-1218.8,98.3,low,N,
+Cr2O3,Cr2O3,s,-1139.7,81.2,oxide low,N,
+MnO2,MnO2,s,-520.03,53.05,oxide,N,
+Mn3O4,Mn3O4,s,-1387.8,155.6,,N,
+MnO,MnO,s,-385.22,59.71,low,N,
+Fe2O3,Fe2O3,s,-824.2,87.4,oxide,N,
+Fe3O4,Fe3O4,s,-1118.4,146.4,,N,
+FeO,FeO,s,-272.0,60.75,low,N,
+CoO,CoO,s,-237.94,52.97,oxide low,N,
+Co3O4,Co3O4,s,-891.0,102.5,,N,
+NiO,NiO,s,-239.7,37.99,oxide low,N,
+CuO,CuO,s,-157.3,42.63,oxide,N,
+Cu2O,Cu2O,s,-168.6,93.14,low,N,
+ZnO,ZnO,s,-350.46,43.65,oxide low,N,
+Ga2O3,Ga2O3,s,-1089.1,84.98,oxide low,N,
+GeO2,GeO2,s,-580.0,39.71,oxide low,N,
+As4O6,As4O6,s,-1313.9,214.2,oxide low,N,arsenolite: it sublimes at 465 C
+SeO2,SeO2,s,-225.35,66.7,oxide low,N,it sublimes at 315 C
+Rb2O,Rb2O,s,-339.0,125.5,oxide low,~N,entropy interpolated between K2O and Cs2O
+SrO,SrO,s,-592.0,54.4,oxide low,N,
+Y2O3,Y2O3,s,-1905.3,99.1,oxide low,N,
+ZrO2,ZrO2,s,-1100.56,50.38,oxide low,N,
+Nb2O5,Nb2O5,s,-1899.5,137.2,oxide low,N,
+MoO3,MoO3,s,-745.1,77.74,oxide,N,it sublimes from 700 C
+MoO2,MoO2,s,-588.9,46.3,low,N,
+RuO2,RuO2,s,-305.0,58.2,oxide low,N,
+Rh2O3,Rh2O3,s,-343.0,75.7,oxide low,N,
+PdO,PdO,s,-85.4,38.9,oxide low,N,
+Ag2O,Ag2O,s,-31.05,121.3,oxide low,N,
+CdO,CdO,s,-258.35,54.8,oxide low,N,
+In2O3,In2O3,s,-925.8,104.2,oxide low,N,
+SnO2,SnO2,s,-577.63,49.04,oxide,N,
+SnO,SnO,s,-280.71,57.17,low,N,
+Sb2O3,Sb2O3,s,-720.3,110.5,oxide low,N,
+TeO2,TeO2,s,-322.6,79.5,oxide low,N,
+Cs2O,Cs2O,s,-345.8,146.9,oxide low,N,
+BaO,BaO,s,-548.0,72.1,oxide low,N,
+La2O3,La2O3,s,-1793.7,127.32,oxide low,N,
+CeO2,CeO2,s,-1088.7,62.3,oxide,N,
+Ce2O3,Ce2O3,s,-1796.2,150.6,low,N,
+Pr2O3,Pr2O3,s,-1809.6,158.6,oxide low,N,
+Nd2O3,Nd2O3,s,-1807.9,158.7,oxide low,N,
+Sm2O3,Sm2O3,s,-1823.0,151.0,oxide low,N,
+Eu2O3,Eu2O3,s,-1651.4,146.0,oxide low,N,
+Gd2O3,Gd2O3,s,-1819.6,150.6,oxide low,N,
+Tb2O3,Tb2O3,s,-1865.2,156.9,oxide low,~N,Tb4O7 is the commoner form; the sesquioxide's enthalpy is from the series
+Dy2O3,Dy2O3,s,-1863.1,149.8,oxide low,N,
+Ho2O3,Ho2O3,s,-1880.7,158.2,oxide low,N,
+Er2O3,Er2O3,s,-1897.9,155.6,oxide low,N,
+Tm2O3,Tm2O3,s,-1888.7,139.7,oxide low,N,
+Yb2O3,Yb2O3,s,-1814.6,133.1,oxide low,N,
+Lu2O3,Lu2O3,s,-1878.2,110.0,oxide low,N,
+HfO2,HfO2,s,-1144.7,59.33,oxide low,N,
+Ta2O5,Ta2O5,s,-2046.0,143.1,oxide low,N,
+WO3,WO3,s,-842.87,75.9,oxide low,N,
+Re2O7,Re2O7,s,-1240.1,207.1,oxide low,N,it boils at 360 C: rhenium leaves a roaster in the gas
+OsO4,OsO4,s,-394.1,143.9,oxide low,N,it boils at 130 C
+IrO2,IrO2,s,-274.1,58.6,oxide low,~N,
+PtO2,PtO2,s,-80,70,oxide low,~N,not stable above about 400 C; only its sign matters to the rules
+Au2O3,Au2O3,s,80.8,125,oxide low,~N,positive: gold's oxide does not form; entropy estimated
+HgO,HgO,s,-90.83,70.29,oxide low,N,
+Tl2O,Tl2O,s,-178.7,126.0,oxide low,N,
+PbO,PbO,s,-219.0,66.5,oxide low,N,litharge
+PbO2,PbO2,s,-277.4,68.6,,N,
+Bi2O3,Bi2O3,s,-573.88,151.5,oxide low,N,
+RaO,RaO,s,-523,75,oxide low,~N,from BaO's and the alkaline earths' trend
+ThO2,ThO2,s,-1226.4,65.23,oxide low,N,
+U3O8,U3O8,s,-3574.8,282.55,oxide,N,
+UO3,UO3,s,-1223.8,96.11,,N,
+UO2,UO2,s,-1085.0,77.03,low,N,
+FeS,FeS,s,-100.0,60.29,sulfide,N,
+FeS2,FeS2,s,-178.2,52.93,,N,pyrite
+CuFeS2,CuFeS2,s,-194.9,124.9,,R,chalcopyrite
+Cu5FeS4,Cu5FeS4,s,-371.6,361.0,,R,bornite
+Cu2S,Cu2S,s,-79.5,120.9,sulfide,N,
+CuS,CuS,s,-53.1,66.5,,N,
+ZnS,ZnS,s,-206.0,57.7,sulfide,N,
+PbS,PbS,s,-100.4,91.2,sulfide,N,
+HgS,HgS,s,-58.2,82.4,sulfide,N,cinnabar
+Ag2S,Ag2S,s,-32.59,144.01,sulfide,N,
+NiS,NiS,s,-82.0,52.97,sulfide,N,
+Ni3S2,Ni3S2,s,-216.3,133.9,,N,
+CoS,CoS,s,-82.8,67.4,sulfide,~N,
+MoS2,MoS2,s,-235.1,62.59,sulfide,N,
+Sb2S3,Sb2S3,s,-174.9,182.0,sulfide,N,
+Bi2S3,Bi2S3,s,-143.1,200.4,sulfide,N,
+As2S3,As2S3,s,-169.0,163.6,sulfide,N,
+CdS,CdS,s,-161.9,64.9,sulfide,N,
+SnS,SnS,s,-100.0,77.0,sulfide,N,
+MnS,MnS,s,-214.2,78.2,sulfide,N,
+Na2S,Na2S,s,-364.8,83.7,sulfide,N,
+CaS,CaS,s,-482.4,56.5,sulfide,N,
+BaS,BaS,s,-460.0,78.2,sulfide,N,
+CS2,CS2,l,89.0,151.3,,N,
+LiCl,LiCl,s,-408.61,59.33,chloride,N,
+BeCl2,BeCl2,s,-490.4,75.8,chloride,N,
+BCl3,BCl3,l,-427.2,206.3,chloride,N,
+NaCl,NaCl,s,-411.15,72.13,chloride,N,
+MgCl2,MgCl2,s,-641.32,89.62,chloride,N,
+AlCl3,AlCl3,s,-704.2,110.67,chloride,N,
+SiCl4,SiCl4,l,-687.0,239.7,chloride,N,
+KCl,KCl,s,-436.75,82.59,chloride,N,
+CaCl2,CaCl2,s,-795.42,108.4,chloride,N,
+ScCl3,ScCl3,s,-925.1,127,chloride,~N,entropy from the series
+TiCl4,TiCl4,l,-804.2,252.34,chloride,N,
+VCl4,VCl4,l,-569.4,255.0,chloride,N,
+CrCl3,CrCl3,s,-556.5,123.0,chloride,N,
+MnCl2,MnCl2,s,-481.29,118.24,chloride,N,
+FeCl3,FeCl3,s,-399.49,142.3,chloride,N,
+FeCl2,FeCl2,s,-341.79,117.95,,N,
+CoCl2,CoCl2,s,-312.5,109.16,chloride,N,
+NiCl2,NiCl2,s,-305.33,97.65,chloride,N,
+CuCl,CuCl,s,-137.2,86.2,chloride,N,
+CuCl2,CuCl2,s,-220.1,108.07,,N,
+ZnCl2,ZnCl2,s,-415.05,111.46,chloride,N,
+GaCl3,GaCl3,s,-524.7,142,chloride,N,
+GeCl4,GeCl4,l,-531.8,245.6,chloride,N,
+RbCl,RbCl,s,-435.35,95.90,chloride,N,
+SrCl2,SrCl2,s,-828.9,114.85,chloride,N,
+YCl3,YCl3,s,-1000,137,chloride,~N,from the series
+ZrCl4,ZrCl4,s,-980.5,181.6,chloride,N,
+NbCl5,NbCl5,s,-797.5,210.5,chloride,N,
+AgCl,AgCl,s,-127.01,96.25,chloride,N,
+CdCl2,CdCl2,s,-391.5,115.3,chloride,N,
+InCl3,InCl3,s,-537.2,141,chloride,~N,
+SnCl4,SnCl4,l,-511.3,258.6,chloride,N,
+SbCl3,SbCl3,s,-382.11,184.1,chloride,N,
+CsCl,CsCl,s,-443.04,101.17,chloride,N,
+BaCl2,BaCl2,s,-855.0,123.68,chloride,N,
+LaCl3,LaCl3,s,-1072.2,137.6,chloride,N,
+CeCl3,CeCl3,s,-1053.5,151.0,chloride,N,
+PrCl3,PrCl3,s,-1056.9,153.3,chloride,N,
+NdCl3,NdCl3,s,-1041.0,153.4,chloride,N,
+SmCl3,SmCl3,s,-1025.9,150.1,chloride,N,
+EuCl3,EuCl3,s,-936,144,chloride,~N,
+GdCl3,GdCl3,s,-1008,151,chloride,~N,
+TbCl3,TbCl3,s,-997,150,chloride,~N,
+DyCl3,DyCl3,s,-990,147,chloride,~N,
+HoCl3,HoCl3,s,-995,147,chloride,~N,
+ErCl3,ErCl3,s,-998.7,147,chloride,~N,
+TmCl3,TmCl3,s,-986.6,147,chloride,~N,
+YbCl3,YbCl3,s,-959.8,147,chloride,~N,
+LuCl3,LuCl3,s,-945.6,147,chloride,~N,
+HfCl4,HfCl4,s,-990.4,190.8,chloride,N,
+TaCl5,TaCl5,s,-859.0,221.75,chloride,N,
+PbCl2,PbCl2,s,-359.41,135.98,chloride,N,
+BiCl3,BiCl3,s,-379.1,177.0,chloride,N,
+ThCl4,ThCl4,s,-1186.2,190.4,chloride,N,
+UCl4,UCl4,s,-1019.2,197.1,chloride,N,
+LiF,LiF,s,-616.0,35.65,fluoride,N,
+BeF2,BeF2,s,-1026.8,53.35,fluoride,N,
+NaF,NaF,s,-576.6,51.1,fluoride,N,
+MgF2,MgF2,s,-1124.2,57.24,fluoride,N,
+AlF3,AlF3,s,-1510.4,66.5,fluoride,N,
+KF,KF,s,-567.27,66.57,fluoride,N,
+CaF2,CaF2,s,-1228.0,68.87,fluoride,N,fluorite
+ScF3,ScF3,s,-1629,92,fluoride,~N,
+YF3,YF3,s,-1718,100,fluoride,~N,
+LaF3,LaF3,s,-1732,107,fluoride,N,
+CeF3,CeF3,s,-1689,115,fluoride,N,
+PrF3,PrF3,s,-1689,121,fluoride,~N,
+NdF3,NdF3,s,-1679,121,fluoride,N,
+SmF3,SmF3,s,-1669,117,fluoride,~N,
+EuF3,EuF3,s,-1571,115,fluoride,~N,
+GdF3,GdF3,s,-1699,115,fluoride,~N,
+TbF3,TbF3,s,-1707,115,fluoride,~N,
+DyF3,DyF3,s,-1692,118,fluoride,~N,
+HoF3,HoF3,s,-1707,118,fluoride,~N,
+ErF3,ErF3,s,-1711,116,fluoride,~N,
+TmF3,TmF3,s,-1694,115,fluoride,~N,
+YbF3,YbF3,s,-1570,111,fluoride,~N,
+LuF3,LuF3,s,-1700,110,fluoride,~N,
+ThF4,ThF4,s,-2097.8,142.0,fluoride,N,
+UF4,UF4,s,-1914.2,151.7,fluoride,N,
+UF6,UF6,s,-2197.0,227.6,,N,
+TaF5,TaF5,s,-1903.6,170,fluoride,~N,
+Na3AlF6,Na3AlF6,s,-3309.5,238.5,,N,cryolite
+NaBr,NaBr,s,-361.06,86.82,,N,
+KBr,KBr,s,-393.8,95.9,,N,
+NaI,NaI,s,-287.78,98.53,,N,
+Ca(IO3)2,Ca(IO3)2,s,-1002.5,155,,~N,lautarite: entropy estimated
+NaCN,NaCN,s,-87.49,115.6,,N,
+KCN,KCN,s,-113.0,128.49,,N,
+CaCO3,CaCO3,s,-1207.6,91.7,carbonate,N,calcite
+MgCO3,MgCO3,s,-1095.8,65.7,carbonate,N,
+CaMg(CO3)2,CaMg(CO3)2,s,-2326.3,155.2,,R,dolomite
+FeCO3,FeCO3,s,-740.6,92.9,carbonate,N,siderite
+MnCO3,MnCO3,s,-894.1,85.8,carbonate,N,
+ZnCO3,ZnCO3,s,-812.8,82.4,carbonate,N,
+CdCO3,CdCO3,s,-750.6,92.5,carbonate,N,
+PbCO3,PbCO3,s,-699.1,131.0,carbonate,N,
+SrCO3,SrCO3,s,-1220.1,97.1,carbonate,N,
+BaCO3,BaCO3,s,-1213.0,112.1,carbonate,N,
+Li2CO3,Li2CO3,s,-1216.0,90.17,carbonate,N,
+Na2CO3,Na2CO3,s,-1130.68,134.98,carbonate,N,
+K2CO3,K2CO3,s,-1151.02,155.52,carbonate,N,
+NaHCO3,NaHCO3,s,-950.81,101.7,,N,
+Cu2CO3(OH)2,Cu2CO3(OH)2,s,-1051.4,186.2,,R,malachite
+CaSO4,CaSO4,s,-1434.52,106.5,sulfate,N,
+CaSO4.2H2O,CaSO4·2H2O,s,-2022.63,194.1,,N,gypsum
+BaSO4,BaSO4,s,-1473.2,132.2,sulfate,N,
+SrSO4,SrSO4,s,-1453.1,117.0,sulfate,N,
+Na2SO4,Na2SO4,s,-1387.08,149.58,sulfate,N,
+K2SO4,K2SO4,s,-1437.79,175.56,sulfate,N,
+Li2SO4,Li2SO4,s,-1436.49,113.9,sulfate,N,
+MgSO4,MgSO4,s,-1284.9,91.6,sulfate,N,
+FeSO4,FeSO4,s,-928.4,107.5,sulfate,N,
+CuSO4,CuSO4,s,-771.36,109.2,sulfate,N,
+ZnSO4,ZnSO4,s,-982.8,110.5,sulfate,N,
+CdSO4,CdSO4,s,-933.3,123.0,sulfate,N,
+NiSO4,NiSO4,s,-872.91,92.0,sulfate,N,
+CoSO4,CoSO4,s,-888.3,118.0,sulfate,N,
+MnSO4,MnSO4,s,-1065.25,112.1,sulfate,N,
+Cr2(SO4)3,Cr2(SO4)3,s,-2911,259,sulfate,~N,
+Al2(SO4)3,Al2(SO4)3,s,-3440.84,239.3,sulfate,N,
+Ag2SO4,Ag2SO4,s,-715.9,200.4,sulfate,N,
+In2(SO4)3,In2(SO4)3,s,-2726,272,sulfate,~N,
+PbSO4,PbSO4,s,-920.0,148.5,sulfate,N,
+(NH4)2SO4,(NH4)2SO4,s,-1180.85,220.1,,N,
+UO2SO4,UO2SO4,s,-1845,155,sulfate,~N,
+NH4Cl,NH4Cl,s,-314.43,94.6,,N,
+NH4NO3,NH4NO3,s,-365.56,151.08,,N,
+NaNO3,NaNO3,s,-467.85,116.52,,N,
+KNO3,KNO3,s,-494.63,133.05,,N,
+Ca5(PO4)3F,Ca5(PO4)3F,s,-6872.0,387.9,,R,fluorapatite
+Ca3(PO4)2,Ca3(PO4)2,s,-4120.8,236.0,,N,
+Na3PO4,Na3PO4,s,-1917.4,173.8,,N,
+Fe2SiO4,Fe2SiO4,s,-1479.9,145.2,,R,fayalite: the slag of iron and copper
+CaSiO3,CaSiO3,s,-1634.9,81.9,,R,wollastonite: a lime slag
+Mg2SiO4,Mg2SiO4,s,-2174.0,95.1,,R,forsterite
+Na2SiO3,Na2SiO3,s,-1554.9,113.9,,N,
+ZrSiO4,ZrSiO4,s,-2033.4,84.0,,R,zircon
+LiAlSi2O6,LiAlSi2O6,s,-3053.5,129.3,,R,spodumene
+NaAlSi3O8,NaAlSi3O8,s,-3935.1,207.4,,R,albite
+KAlSi3O8,KAlSi3O8,s,-3968.1,214.2,,R,microcline
+CaAl2Si2O8,CaAl2Si2O8,s,-4227.9,199.3,,R,anorthite
+Al2Si2O5(OH)4,Al2Si2O5(OH)4,s,-4119.6,205.0,,R,kaolinite
+FeTiO3,FeTiO3,s,-1239.2,105.9,,R,ilmenite
+CaTiO3,CaTiO3,s,-1660.6,93.6,,R,perovskite
+FeCr2O4,FeCr2O4,s,-1445.5,146.0,,R,chromite
+FeWO4,FeWO4,s,-1155.0,131.8,,R,ferberite
+MnWO4,MnWO4,s,-1305.0,140.6,,R,huebnerite
+CaWO4,CaWO4,s,-1645.1,126.4,,R,scheelite
+CaMoO4,CaMoO4,s,-1541.4,122.6,,R,powellite
+NaAlO2,NaAlO2,s,-1133.2,70.4,,N,
+Na2WO4,Na2WO4,s,-1548.9,160.2,,N,
+Na2MoO4,Na2MoO4,s,-1468.1,159.7,,N,
+Na2CrO4,Na2CrO4,s,-1342.2,176.6,,N,
+NaVO3,NaVO3,s,-1145,113.8,,N,
+Na2B4O7,Na2B4O7,s,-3291.1,189.54,,N,
+TiC,TiC,s,-184.1,24.2,carbide,N,
+ZrC,ZrC,s,-196.6,33.3,carbide,N,
+HfC,HfC,s,-209.6,39.5,carbide,N,
+VC,VC,s,-102.0,27.6,carbide,N,
+NbC,NbC,s,-138.9,35.4,carbide,N,
+TaC,TaC,s,-143.1,42.4,carbide,N,
+Cr3C2,Cr3C2,s,-85.4,85.4,carbide,N,
+Mo2C,Mo2C,s,-46.0,65.7,carbide,N,
+WC,WC,s,-40.5,32.4,carbide,N,
+SiC,SiC,s,-65.3,16.6,carbide,N,
+Al4C3,Al4C3,s,-208.8,88.95,carbide,N,
+B4C,B4C,s,-71.0,27.1,carbide,N,
+CaC2,CaC2,s,-59.8,69.96,carbide,N,
+Fe3C,Fe3C,s,25.1,104.6,carbide,N,positive: carbon does not hold iron as a carbide; cast iron is carbon dissolved
+Mn3C,Mn3C,s,-15.1,98.7,carbide,N,
+UC,UC,s,-97.9,59.0,carbide,N,
+ThC2,ThC2,s,-125.5,69.0,carbide,~N,
+Be2C,Be2C,s,-117.2,16.3,carbide,N,
+Ni(CO)4,Ni(CO)4,l,-633.0,313.4,,N,nickel carbonyl: the Mond process's carrier

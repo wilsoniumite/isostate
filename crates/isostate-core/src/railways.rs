@@ -54,7 +54,27 @@ pub struct RailwayParams {
     pub district_spacing: f64,
     /// Years a refused branch is left alone.
     pub cool_years: i64,
+    /// What a climb costs (docs/rules/railways.md): the promoters' route winds
+    /// to climb at the ruling grade (`RULING`) and takes no link steeper than
+    /// the bank (`BANK`), in place of 40 cells of level line for each 1,500 m
+    /// of height. Off: the old price.
+    pub climb: bool,
 }
+
+impl crate::params::Rule for RailwayParams {
+    const SWITCH: Option<&'static str> = Some("enabled");
+}
+
+/// climb: a main line's ruling grade, 1 in 100. The Settle and Carlisle's
+/// engineers kept its grades to 1 in 100 or less, and its climb from Settle
+/// to Blea Moor is almost all at 1 in 100 for 16 miles, by 14 tunnels and 22
+/// viaducts (Wikipedia, "Settle-Carlisle line", read 10 December 2026).
+pub const RULING: f64 = 1.0 / 100.0;
+/// climb: the steepest bank of a main line, worked with banking engines, 1 in
+/// 37.7: the Lickey Incline, "the steepest sustained main-line railway incline
+/// in Great Britain", two miles at 1 in 37.7, where many trains needed banking
+/// locomotives (Wikipedia, "Lickey Incline", read 10 December 2026).
+pub const BANK: f64 = 1.0 / 37.7;
 
 impl Default for RailwayParams {
     /// Off: what the port runs with. The other numbers are the game's, so that
@@ -69,6 +89,7 @@ impl Default for RailwayParams {
             branch_gap: 3.0,
             district_spacing: 6.0,
             cool_years: 5,
+            climb: false,
         }
     }
 }
@@ -123,8 +144,7 @@ pub fn way(_st: &State, C: &Content, P: &Params) -> Way {
         wharf: None,
         // a month at the least: `Project::months` of 0 marks a project of the port's
         build_months: R.build_months.max(1.0),
-        // transport::rail_build_graph's numbers: slopes, mountains and bridges are dear
-        build: BuildCost { lowland: 1.0, hills: 2.2, mountains: 6.0, other: 50.0, river: 1.5, slope: 40.0, laid: 0.15 },
+        build: build_cost(R.climb),
         knows: rail_knows,
         know: P.rail_know,
         hurdle: P.rail_hurdle,
@@ -146,6 +166,21 @@ pub fn way(_st: &State, C: &Content, P: &Params) -> Way {
         // carting by the time a line opens; nothing while no canal is digging
         rivals: Some(crate::canals::digging),
     }
+}
+
+/// What the ground charges a railway. Off, `transport::rail_build_graph`'s
+/// numbers: slopes, mountains and bridges are dear, and a unit of height
+/// (1,500 m) costs 40 cells of level line. With `climb` the height between
+/// two cells is the line's grade: it winds at `RULING` and is refused past
+/// `BANK`, and the 40 cells go. Hills' 2.2 and mountains' 6 stay: the land
+/// names a cell hills or mountains by the ground inside it (a mean slope over
+/// 1 in 20, a relief over 260 m: `globeland::terrain`), which the cells' mean
+/// heights do not see, so they stand for the cuttings, banks and bridges a
+/// line needs in rough ground, not for the climb. So does a river's 1.5, a
+/// bridge.
+pub fn build_cost(climb: bool) -> BuildCost {
+    let grade = climb.then_some(ways::Grade { ruling: RULING, bank: BANK });
+    BuildCost { lowland: 1.0, hills: 2.2, mountains: 6.0, other: 50.0, river: 1.5, slope: if climb { 0.0 } else { 40.0 }, laid: 0.15, grade, fed: 0.0 }
 }
 
 /// The yearly step (called from `rail::plan` when the mechanism is on).
@@ -195,7 +230,7 @@ pub fn line_for_coal(st: &State, t: usize, since: f64) -> Option<CoalLine> {
         SERVES_TOWN => l.a == t,
         _ => false,
     };
-    let collieries = |l: &ways::Line| l.serves != SERVES_TRUNK && l.serves != SERVES_TOWN && l.a == t && ways::serves_word(l.serves) == "collieries";
+    let collieries = |l: &ways::Line| l.serves != SERVES_TRUNK && l.serves != SERVES_TOWN && l.a == t && ways::serves_word(&st.uses, l.serves) == "collieries";
     // the book lists lines as they open
     let lines = &st.rw.lines;
     let k = lines.iter().rposition(|l| l.opened >= since && (reaches(l) || collieries(l)))?;
@@ -307,9 +342,9 @@ pub fn facts(r: &RunResult) -> Vec<(String, Kind, f64)> {
     let worst = book.lines.iter().filter(|l| l.cost > 0.0).map(|l| l.spent / l.cost).fold(f64::NAN, f64::max);
     out.push(("rail_worst_overrun".into(), Kind::Ratio, worst));
     // what the lines serve, by the words the news uses
-    let lines_to = |words: &[&str]| nan_off(book.lines.iter().filter(|l| words.contains(&ways::serves_word(l.serves))).count() as f64);
-    out.push(("rail_lines_trunk".into(), Kind::Count, lines_to(&[ways::serves_word(SERVES_TRUNK)])));
-    out.push(("rail_lines_to_towns".into(), Kind::Count, lines_to(&[ways::serves_word(SERVES_TOWN)])));
+    let lines_to = |words: &[&str]| nan_off(book.lines.iter().filter(|l| words.contains(&ways::serves_word(&st.uses, l.serves))).count() as f64);
+    out.push(("rail_lines_trunk".into(), Kind::Count, lines_to(&[ways::serves_word(&st.uses, SERVES_TRUNK)])));
+    out.push(("rail_lines_to_towns".into(), Kind::Count, lines_to(&[ways::serves_word(&st.uses, SERVES_TOWN)])));
     out.push(("rail_lines_to_farms".into(), Kind::Count, lines_to(&["farms"])));
     out.push(("rail_lines_to_pastures".into(), Kind::Count, lines_to(&["pastures"])));
     out.push(("rail_lines_to_quarries".into(), Kind::Count, lines_to(&["quarries", "clay pits"])));
@@ -325,15 +360,16 @@ pub fn facts(r: &RunResult) -> Vec<(String, Kind, f64)> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::land::{USE_NAMES, USE_SECTOR0};
+    use crate::land::{USE_SECTOR0, Uses};
     use crate::ways::Line;
 
     #[test]
     fn the_chronicle_is_told_what_a_line_was_for() {
-        let code = |name: &str| USE_NAMES.iter().position(|n| *n == name).expect("a land use of that name") as u8;
-        assert!(code("coalmine") >= USE_SECTOR0 && ways::serves_word(code("coalmine")) == "collieries");
+        let uses = Uses::of(&crate::content::default_content());
+        let code = |name: &str| uses.names.iter().position(|n| n == name).expect("a land use of that name") as u8;
+        assert!(code("coalmine") >= USE_SECTOR0 && ways::serves_word(&uses, code("coalmine")) == "collieries");
         let line = |opened: f64, serves: u8, a: usize, b: usize| Line { opened, serves, a, b, ..Line::default() };
-        let mut st = State::default();
+        let mut st = State { uses: uses.clone(), ..State::default() };
         // town 2: its first line in 1831, a branch to its farms in 1836, one to its
         // pits in 1838 and one to its works in 1840; a trunk from 0 to 1 in 1833
         st.rw.lines = vec![

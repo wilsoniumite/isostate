@@ -59,6 +59,10 @@ pub struct OwnersParams {
     pub enabled: bool,
 }
 
+impl crate::params::Rule for OwnersParams {
+    const SWITCH: Option<&'static str> = Some("enabled");
+}
+
 impl Default for OwnersParams {
     /// Off: what the port runs with.
     fn default() -> OwnersParams {

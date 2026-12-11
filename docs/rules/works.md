@@ -45,10 +45,12 @@ Six parts, lettered as in the diagnosis. Each has its own number or switch in
 (`built_share` 0.05). `works::building`: a works counts as building while more
 than a twentieth of its capacity, built and on order together, is still to
 come (and always while nothing is built yet). The yearly review
-(`firms::review`) can then grow a works every year, shrink it when it stands
-idle and close it after three years in a row of losing money while it stood
-nearly idle (a return below nothing and under 15 per cent of its capacity
-used, the port's test), which the port's flag had been preventing.
+(`firms::review`, at the year's end; with `firms.by_month` on, each works'
+review comes in its own month, part K) can then grow a works every year,
+shrink it when it stands idle and close it after three years in a row of
+losing money while it stood nearly idle (a return below nothing and under 15
+per cent of its capacity used, the port's test), which the port's flag had
+been preventing.
 
 **B. Land by hands, and the cell as the size limit** (`hands_per_cell` 2,000,
 `cell_limit` 0.8). `works::land_take` is the one place that says how much land
@@ -119,7 +121,9 @@ of the room (`works::growth_allowed`). Entry takes what is left
 (`works::sites_with_room`) and builds one works sized to its market, a tenth of
 the town's trade within the room and the cell (`works::entry_K`); the port's
 doubling of a works that promises over 60 per cent, and its second works a
-year, are dropped. `State::works_added` keeps the tally.
+year, are dropped. `State::works_added` keeps the tally. (With
+`firms.by_month` on, off under the game's rules, the room is a store that
+fills by a twelfth of the year's room each month: part K.)
 
 This is the part that decides how hard the island invests. Without it (four
 seeds, no families) output per head reads a third higher but the real wage is
@@ -670,6 +674,174 @@ again.
 - **Care's hands** stand under history's band on four islands of eight.
 - **A record of layout 1** (before 26 November) keeps its squares in a form
   the viewer no longer reads; it opens without them and says so.
+
+## K. Each works in its own month
+
+`firms.by_month`, in `crates/isostate-core/src/by_month.rs`, with its hooks
+in `firms.rs`, `works.rs`, `sim.rs` and `pace.rs` marked "by month". **Off
+under the game's rules and the port's.** Built on 10 December 2026 in four
+steps, as step 4 of the order of work toward a stable core
+([../BACKLOG.md](../BACKLOG.md), "Agreed in the same talk", item 5). Off,
+nothing of it is called and every run is the game's to the bit: both starts'
+golden files stand, and the gate's eight areas differ in none of their facts.
+
+**Why.** With the switch off, every works on the island is reviewed in one
+pass at the year's end, on the year's books and the year's mean prices and
+wages, and every town's entrants come at the same moment. So the whole
+year's orders for plant go to the merchants in one month, and the island has
+a turn of the year that no economy has. The switch spreads the works' year
+over the twelve months.
+
+**What changes with it on.**
+
+- **Each works is reviewed in its own month.** A works holds a month, one
+  byte. The works standing when the recorded run opens take their place in
+  the works' table modulo 12, so nothing is drawn; a works founded later
+  takes the month it was founded in; one founded at the year's end (the
+  families' works, the hand's) takes December, and so comes to its first
+  review a whole twelve months later. At the close of its month a works
+  grows, shrinks or closes as in part A, on its own last twelve months'
+  books, which are set back to nothing at its founding and at each review.
+  It is worn by a year's `depreciation` at its review. There is no review at
+  the year's end. In 1750 alone the works standing since the warm-up come to
+  their first review holding one to twelve months, and their return and their
+  wear are taken for the months held, as a year's rate (`by_month::year_profit`,
+  `by_month::kept_after_wear`); without that, eleven in twelve of them would
+  read a fraction of a year's return in 1750 and none could grow.
+- **Prices and wages are read over twelve months.** Each town's prices and
+  wage of the last twelve months are kept in a ring, one place for each month
+  of the year, and a review and entry read their mean. In December the ring
+  holds January to December and its mean is the year's mean, to the last digit.
+- **Entry comes town by town, each in its own month.** A town's month is its
+  place in the towns' table times seven, modulo 12 (`by_month::town_month`):
+  the settled island's six towns enter in every other month, landfall's one
+  town in January, and towns founded later take their place's month. Within a
+  town nothing changes: its proposals ranked by return, its own pool, the
+  hurdle. Entry by town and trade, each pair in a month of its own, was
+  refused: a trade's place in the content would then decide, for a whole run,
+  which trade reaches a town's savings first.
+- **The year's room is a store** (part D). For each town and trade it fills by
+  a twelfth of the year's room at each month's close and holds no more than
+  one year's room; growth and entry draw on it. There is no new number. It
+  opens on what the warm-up's last year left of the room. A store and not a
+  fresh twelfth each month, because one new works is often larger than a
+  twelfth of a small town's room.
+- **Pace acts from 1750,** not from `pace.from` ([pace.md](pace.md), "With
+  each works in its own month"): with the review by month and without pace,
+  timber and bricks swung more than the game does, on both starts, by the
+  rule written before the measure, so pace stays as the time to build.
+
+**What stays yearly.** The settling of ground (part I); the year's lists of
+the works opened and closed, which the year's months fill and January
+clears, so that the year's news and the chronicle read the whole year; the
+counts of works nearby that entry reads (`same_counts`, `any_counts`); the
+families; and the warm-up, which plays no month of the recorded run and so
+reviews and enters at the year's end as before, which leaves the make of
+1750 that the ideas' thresholds read where it was.
+
+### What it does
+
+The swing of timber's and bricks' prices (the standard deviation of the yearly
+change in the log of the island's yearly mean price, from 1800), the mean of 21
+islands (the gate's eight areas and 17 to 32) with its standard error, six
+families, to 2050; pace.md has the whole table, with pace on and off:
+
+| | settled, timber | settled, bricks | landfall, timber | landfall, bricks |
+|---|---|---|---|---|
+| the game (switch off) | 0.284 ± 0.027 | 0.395 ± 0.018 | 0.277 ± 0.021 | 0.361 ± 0.010 |
+| switch on | 0.244 ± 0.026 | 0.291 ± 0.013 | 0.253 ± 0.025 | 0.248 ± 0.009 |
+
+Island by island, the switch lowers bricks' swing on all 21 of each start and
+timber's on 18 and 15. From 1901 both are the game's within a standard
+error. Most of it is pace from 1750: the months alone, with pace off on both
+sides, take about a tenth off bricks' swing and nothing off timber's.
+
+**The building cycle on one island.** Planet 7, six families, 1800 to 1900
+(`run --seed 7 --families 6 --end-year 1900`, with `--start landfall` for
+landfall and `--params ON.toml` for the switch, below); the yearly
+swing as above, and the pulse within the year, the mean over years of the log
+of the dearest month's price over the cheapest's:
+
+| planet 7, 1800-1900 | timber, yearly | timber, within the year | bricks, yearly | bricks, within the year |
+|---|---|---|---|---|
+| settled, off | 0.329 | 0.471 | 0.191 | 0.390 |
+| settled, on | 0.144 | 0.191 | 0.134 | 0.180 |
+| landfall, off | 0.170 | 0.244 | 0.398 | 0.567 |
+| landfall, on | 0.084 | 0.124 | 0.165 | 0.228 |
+
+Off, on the settled island, bricks are dearest in March to May in 75 years of
+101 from 1800, and timber's yearly sawtooth grows from the 1830s to peaks of
+three times its troughs by the 1880s. On, bricks' dearest month is spread
+over the year, the sawtooth is gone and a wave of a few years is left;
+timber is nearly smooth to the 1860s, and a cycle of two to four years
+remains after that, with troughs near 5 a unit rather than 2. At landfall the
+young colony's bricks, which off spike to 13 and 12 a unit in 1756 and 1770,
+rise once to about 9 in the 1750s and then fall calmly.
+
+**Beside the rest** (islands 1 to 8, both starts, to 2050, the colony's check;
+`sweep --seeds 1-8 --rules game --families 6 --start settled,landfall
+--end-year 2050 --standing --set firms.by_month=false,true`; 10 December 2026):
+no run fails. The colony's check meets 14 of 24 with the switch on against 17
+off. Three facts leave their band: years of hunger from 1770 to 1900 (none
+off; one island of eight has four years on) and from 1901 to 2050 (none off;
+0.1 a run on), and towns in 1900 over the settled island's (1.49 to 1.58,
+against a band up to 1.50). The written check meets 14 of 29 on the settled
+island (12 off) and 14 of 25 at landfall (15 off). The standing check flags
+the linked real wage of 1900 over 1750 13 per cent lower with the switch on,
+the towns' share in 1900 2 per cent higher, and the first railway at landfall
+1.6 years later.
+
+**Its cost.** Processor time a run is the same within the noise of a shared
+machine (about 1 per cent, side by side in one sweep). Entry's own time, by
+the turn's timer (`ISOSTATE_TURN_TIMES=1`, planet 7 to 2050): 12.2 against
+12.9 milliseconds a year on the settled island and 13.2 against 14.3 at
+landfall, off and on. The island has 4 to 5 per cent more towns with the
+switch on; per town a year entry takes the same within a few per cent, since
+each active town is weighed once a year either way.
+
+### What worries me in part K
+
+- **A cycle stays in timber.** Every works still reads a twelve-month mean,
+  a month apart from its neighbour's, so prices and building can still chase
+  each other: on planet 7 a timber cycle of two to four years remains after
+  1865. History's building cycles were long swings of fifteen to twenty years,
+  tied to migration and credit, not a price of timber tripling every few
+  years. What is left is the game's own, and is described as such.
+- **The colony's check loses three** (17 to 14 of 24): a few years of hunger
+  on one island of eight, and a few more towns in 1900 on the settled
+  island. Not traced.
+- **Entry reads the counts of works nearby as the year's end left them.**
+  Counting them afresh over the whole grid before each month's entry costs
+  about as much as a year of entry, so twelve a year would break the bound
+  on entry's time. Counting over a town's own cells, in its month, is left.
+- **A works closed in a month leaves its cell's share** (`cell_K_share`) as
+  it was until the year's end, so a month's entrant may find its cell fuller
+  than it is.
+- **Entry's time a year is a little over the game's** on planet 7 (6 to 8 per
+  cent), because the island has more towns; per town it is the game's.
+- **The hand's works edits still wait for the year's turn**, and their works
+  take December; acting in the month given would change the saved game's
+  layout. A game saved and loaded with the switch on has not been tried.
+- **Bricks on planet 7 (settled) spike to about 7 near 1810** with the switch
+  on, which neither the game nor the switch with pace from 1901 has. Not
+  chased.
+
+### Measuring it
+
+```bash
+cargo test --profile work -p isostate-core --test by_month --test pace
+isostate-core sweep --seeds 1-8 --rules game --families 6 --start settled,landfall --end-year 2050 --standing --set firms.by_month=false,true --out DIR/standing
+isostate-core run --seed 7 --families 6 --end-year 1900 --params ON.toml --out DIR/run7-on
+```
+
+`ON.toml` holds `[firms]` and `by_month = true`; the swing sweeps are in
+[pace.md](pace.md). `tests/by_month.rs` holds, on both starts, that each
+works is reviewed in its own month and in no other, never at the year's end,
+on exactly twelve months of its own books from 1751; that about a twelfth of
+the works are due in each month; that the prices and wages a review reads
+are each town's last twelve months to the last digit; that a town's entrants
+come in its month; and that the room's store never holds more than a year's
+room.
 
 ## What was tried and left out
 

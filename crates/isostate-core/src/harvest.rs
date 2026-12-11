@@ -86,6 +86,10 @@ pub struct HarvestParams {
     pub rent_as_paid: bool,
 }
 
+impl crate::params::Rule for HarvestParams {
+    const SWITCH: Option<&'static str> = Some("enabled");
+}
+
 impl Default for HarvestParams {
     /// Off: what the port runs with. The numbers are the game's, so that
     /// `--set harvest.enabled=true` measures the mechanism as it is played.

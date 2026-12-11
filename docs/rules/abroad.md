@@ -79,6 +79,15 @@ Each year, after the island's own finding (`tech::discovery`, unchanged):
 Off, `abroad::sea` is None, the old `tech::diffusion` runs to the bit (a test
 holds it), and nothing is read.
 
+**Under `tree.causes`** (off; step 4's first stage, [causes.md](causes.md),
+10 December 2026) the table is history's, `data/abroad_history.toml`: each
+idea's year of first use anywhere with its source, none read off the game's
+islands or held to a floor. A machine for tasks has no line and no lag: it
+waits on an idea, which comes by sea as every idea does, so `abroad.lag` and
+`use_comes` are not read. And while ideas come by sea the island finds no
+idea of the table before its year there; an idea the table lacks is the
+island's own. The table below is the one read with the switch off.
+
 ## The table
 
 `data/abroad.toml` is made by `examples/abroad_table.rs` from a sweep:
@@ -112,6 +121,16 @@ content do not matter, and nothing new is kept in a saved game.
 | `abroad.ideas` | on at landfall | the colony is a piece of the world its settlers come from |
 | `abroad.sea` | 105 | in the units of the cost of the way between towns (a cell of lowland with no road is 1, of open sea 0.22): three times the distance over which contact falls by e, so a port alone weighs abroad at 0.05. The real Atlantic is some 550 of these units and would carry nothing; the number is set by the lag it gives, not the miles |
 | `abroad.lag` | 5 years | the uses all come after 1900, with steamships and the cable: the tractor and the lorry reached the colonies of settlement within a few years of the old countries (from memory) |
+| `abroad.file` | "" | a table in the form of `data/abroad.toml`, read in place of the one built in, so that another world's years abroad can be tried without building again ([docs/worlds/README.md](../worlds/README.md)); empty is the one built in |
+
+Since 10 December 2026 the table of years is part of the content
+(`Content::abroad`), laid as the run begins (`tree::content`): the one built
+in, or the file `abroad.file` names. `abroad.file` is left out of a run's
+`params.json` while empty, fixed at the start (`params::Rule::AT_START`), and
+read only while ideas come by sea. Since the content prints the table, the
+rules' fingerprint a save carries (`save::rules_id`) moved once that day, and
+an edit to `data/abroad.toml` now moves it, as an edit to any other table of
+the content does.
 
 What the sea's cost gives, measured on islands 1 to 8 (below): the colony
 first uses an idea a median 8 years after abroad has it, and knows it as well

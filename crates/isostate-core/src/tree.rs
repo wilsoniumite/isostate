@@ -71,12 +71,54 @@ pub struct TreeParams {
     /// 1770), so a clock that counts stone dug runs at a third of the speed
     /// and the first canal came nine years late. 1 leaves the clock alone.
     pub canal_stone: f64,
+    /// Goods, sectors, methods and inventions of the tree's stages 1 and on,
+    /// by name, that are left out of the run as if they were of a stage not
+    /// laid: whatever names a good left out (an input, a plant's line, a
+    /// threshold, a row of the needs or of heat, a machine for tasks) is dropped
+    /// without complaint, as for a good of a later stage, and a method that
+    /// makes a good left out is left out with it. Another world's way of taking
+    /// away what ours has (docs/worlds/README.md): electricity, say. A name that
+    /// is not among the tree's stages 1 and on is refused. Left out of the
+    /// params' file while empty.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub leave_out: Vec<String>,
+    /// A file in the form of `data/content.toml` laid over the tree once the
+    /// tree is laid, by the same rules: an entry whose name the tree has
+    /// changes only the keys it writes, and a new name is added, a name
+    /// `leave_out` took out of the tree too, which the world then lays whole.
+    /// An entry that says no stage is of stage 1, and only stages up to `stage`
+    /// are laid.
+    /// Another world's way of changing and adding to ours, in a file of its
+    /// differences alone (docs/worlds/README.md). Empty is none. Left out of
+    /// the params' file while empty.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub world: String,
+    /// Ideas found by their causes, not by the calendar: step 4's first stage
+    /// (docs/rules/causes.md). No idea and no machine for tasks has a year
+    /// before which it cannot be found (the overlay's `found_after` and the
+    /// uses' are not laid); each machine for tasks waits on an idea of its own
+    /// and on nothing else, its thresholds moved onto that idea; the canal is
+    /// an idea of the content; one chance with a hard gate finds them all
+    /// (`tech::chance`); and the table of years abroad is history's
+    /// (`data/abroad_history.toml`), the world's year a cap on the island's own
+    /// finding while ideas come by sea. Off, born off: nothing of it is laid
+    /// or read. Left out of the params' file while off.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub causes: bool,
+}
+
+/// The tree's stage, its file, its seeded trades, what it leaves out, its
+/// world and whether ideas come by their causes are laid over the content as
+/// the run begins (`tree::content`), and are fixed then; its other numbers act
+/// month by month and may be set.
+impl crate::params::Rule for TreeParams {
+    const AT_START: crate::params::AtStart = crate::params::AtStart::These(&["stage", "file", "seed_trades", "leave_out", "world", "causes"]);
 }
 
 impl Default for TreeParams {
     /// Off: the content's stage 0 as it is.
     fn default() -> TreeParams {
-        TreeParams { stage: 0, file: String::new(), seed_trades: true, plant_waits: false, canal_stone: 1.0 }
+        TreeParams { stage: 0, file: String::new(), seed_trades: true, plant_waits: false, canal_stone: 1.0, leave_out: Vec::new(), world: String::new(), causes: false }
     }
 }
 
@@ -162,6 +204,8 @@ struct OverSector {
     #[serde(rename = "A")]
     a: Option<f64>,
     field: Option<String>,
+    class: Option<String>,
+    digs: Option<bool>,
     mine: Option<bool>,
     stage: Option<u32>,
 }
@@ -190,8 +234,17 @@ struct OverMethod {
     group: Option<String>,
     seed: Option<bool>,
     target: Option<i64>,
-    /// The first year it may be found (`Content::tech_after`).
+    /// The first year it may be found (`Content::tech_after`). Not laid under
+    /// `tree.causes`.
     found_after: Option<i64>,
+    /// Laid only under `tree.causes` (docs/rules/causes.md): an idea that
+    /// stage brings, so that with the switch off the content is the content
+    /// without it.
+    causes: Option<bool>,
+    /// Its thresholds are read a head: what the island has made of each good
+    /// since the start over its people at the year's end
+    /// (`Content::tech_per_head`).
+    per_head: Option<bool>,
     /// An idea of medicine: how far it lowers the hazard of children, the
     /// working ages and the old (`Content::tech_medicine`). An entry that says
     /// it is laid only while the people are played (`lay_with`).
@@ -244,6 +297,7 @@ fn raw_of(C: &Content) -> RawContent {
             seed: m.and_then(|m| C.method_seed.get(m)).copied().unwrap_or(false),
             target: C.tech_target.get(t).copied().filter(|&y| y != 0),
             found_after: C.tech_after.get(t).copied().filter(|&y| y != 0),
+            per_head: C.tech_per_head.get(t).copied().unwrap_or(false),
             medicine: C.tech_medicine.get(t).copied().filter(|m| m.iter().any(|&v| v != 0.0)),
             ground: m.and_then(|m| C.m_ground.get(m)).copied().filter(|&v| v != 0.0),
             ground_history: m.and_then(|m| C.m_ground_history.get(m)).copied().filter(|&v| v != 0.0),
@@ -268,7 +322,6 @@ fn raw_of(C: &Content) -> RawContent {
                     opens_dear: C.opens_dear.get(g).copied().filter(|&d| d),
                     begins: match C.good_begins.get(g).copied().unwrap_or_default() {
                         Begins::Start => None,
-                        Begins::Year(y) => Some(RawBegins::Year(y)),
                         Begins::Idea(t) => Some(RawBegins::Idea(C.tech_name[t].clone())),
                     },
                 })
@@ -302,6 +355,8 @@ fn raw_of(C: &Content) -> RawContent {
                 alpha: C.sector_alpha[s],
                 a: C.sector_A[s],
                 field: C.sector_field[s].clone(),
+                class: crate::record::DISP[C.sector_class[s] as usize].to_string(),
+                digs: C.sector_digs[s],
                 mine: C.sector_mine[s],
             })
             .collect(),
@@ -323,14 +378,69 @@ pub fn lay(base: &Content, over: &str, stage: u32) -> Result<Content, String> {
 /// without the ideas of medicine, so that with the game's people off nothing a
 /// run makes reads them.
 pub fn lay_with(base: &Content, over: &str, stage: u32, cures: bool) -> Result<Content, String> {
+    lay_world(base, over, stage, cures, &[], None)
+}
+
+/// As [`lay_with`], for another world (docs/worlds/README.md): the entries
+/// `leave` names are left out of the tree as if of a stage not laid
+/// (`TreeParams::leave_out`), and the file `world`, if any, is laid over the
+/// tree once it is laid (`TreeParams::world`).
+pub fn lay_world(base: &Content, over: &str, stage: u32, cures: bool, leave: &[String], world: Option<&str>) -> Result<Content, String> {
+    lay_all(base, over, stage, (cures, false), leave, world)
+}
+
+/// As [`lay_world`], with the ideas of medicine laid where the first of
+/// `(cures, causes)` says so and step 4's first stage where the second does
+/// (`TreeParams::causes`, docs/rules/causes.md): its own ideas laid, every
+/// year before which an idea may not be found (`found_after`) left unlaid, and
+/// the content marked so (`Content::causes`), so that the machines for tasks
+/// are read in its form.
+pub fn lay_all(base: &Content, over: &str, stage: u32, (cures, causes): (bool, bool), leave: &[String], world: Option<&str>) -> Result<Content, String> {
     if stage == 0 {
+        if let Some(name) = world_named(leave, world.is_some()) {
+            return Err(format!("{name} does nothing while tree.stage is 0: a world is laid with the tree's stages, and none is laid"));
+        }
         return Ok(base.clone());
     }
     let over: Overlay = toml::from_str(over).map_err(|e| format!("tree: {e}"))?;
     let mut raw = raw_of(base);
-    lay_raw(&mut raw, &over, (1, stage), 1, "tree", cures)?;
+    // every name left out is an entry of the tree's stages 1 and on, so that a
+    // name mistyped is not taken for a world without it
+    let in_tree = |n: &str| {
+        over.meta.goods.iter().filter(|o| stage_of(o.stage, 1) >= 1).any(|o| o.name == n)
+            || over.sector.iter().filter(|o| stage_of(o.stage, 1) >= 1).any(|o| o.name == n)
+            || over.method.iter().chain(&over.tech).filter(|o| stage_of(o.stage, 1) >= 1).any(|o| o.name == n)
+    };
+    if let Some(n) = leave.iter().find(|n| !in_tree(n)) {
+        return Err(format!("tree.leave_out: {n:?} is not a good, sector, method or invention of the tree's stages 1 and on"));
+    }
+    let mut skip: BTreeSet<String> = leave.iter().cloned().collect();
+    with_their_makers(&mut skip, &over);
+    lay_raw(&mut raw, &over, (1, stage), 1, "tree", (cures, causes), &skip, &skip)?;
+    if let Some(text) = world {
+        let world: Overlay = toml::from_str(text).map_err(|e| format!("world: {e}"))?;
+        // the world's own entries are all laid, a name left out of the tree
+        // too; a good the tree has and did not lay (left out, or of a later
+        // stage) is as a later stage's to the world, unless the world lays it
+        // itself: whatever names it is dropped
+        let gone: BTreeSet<String> =
+            skip.iter().cloned().chain(over.meta.goods.iter().filter(|g| !raw.meta.goods.iter().any(|r| r.name == g.name)).map(|g| g.name.clone())).collect();
+        lay_raw(&mut raw, &world, (1, stage), 1, "world", (cures, causes), &BTreeSet::new(), &gone)?;
+    }
+    // causes: no idea has a year before which it may not be found, whoever wrote one
+    if causes {
+        for r in raw.method.iter_mut().chain(raw.tech.iter_mut()) {
+            r.found_after = None;
+        }
+    }
     let mut C = content_from_raw(&raw).map_err(|e| format!("tree: {e}"))?;
     C.stage = stage;
+    C.causes = causes;
+    // and the years abroad are history's, every one with its source
+    // (`data/abroad_history.toml`); a world's own table still wins (`files`)
+    if causes {
+        C.abroad = crate::abroad::history().clone();
+    }
     // tasks (docs/rules/tasks.md): the game's table, laid again on the new
     // methods by name, where the content laid over had it
     if !base.tasks.is_empty() {
@@ -365,21 +475,34 @@ pub(crate) fn content_of(text: &str) -> Result<Content, String> {
         method: Vec::new(),
         tech: Vec::new(),
     };
-    lay_raw(&mut raw, &over, (0, 0), 0, "content", false)?;
+    lay_raw(&mut raw, &over, (0, 0), 0, "content", (false, false), &BTreeSet::new(), &BTreeSet::new())?;
     content_from_raw(&raw)
 }
 
 /// The entries of `over` whose stage is within `(lo, hi)` laid over `raw`, in
 /// the order written; `bare` is the stage of an entry that says none. Errors
-/// begin with `who`. An idea of medicine is laid only with `cures`.
-fn lay_raw(raw: &mut RawContent, over: &Overlay, (lo, hi): (u32, u32), bare: u32, who: &str, cures: bool) -> Result<(), String> {
+/// begin with `who`. An idea of medicine is laid only with `cures`, and an
+/// entry of step 4's first stage (`causes = true`) only with `causes`.
+/// A method that makes a good in `skip` joins it there: a world without the good
+/// has no works that makes it.
+fn with_their_makers(skip: &mut BTreeSet<String>, over: &Overlay) {
+    let makers: Vec<String> = over.method.iter().filter(|o| o.output.as_ref().is_some_and(|g| skip.contains(g))).map(|o| o.name.clone()).collect();
+    skip.extend(makers);
+}
+
+/// Lays `over`'s entries of stages `lo` to `hi` over `raw`. An entry whose name
+/// is in `skip` is not laid (`TreeParams::leave_out`), and a good in `gone` is
+/// as a good of a later stage to what names it: dropped without complaint. The
+/// content's own lays and the tree's built in give both empty.
+#[allow(clippy::too_many_arguments)]
+fn lay_raw(raw: &mut RawContent, over: &Overlay, (lo, hi): (u32, u32), bare: u32, who: &str, (cures, causes): (bool, bool), skip: &BTreeSet<String>, gone: &BTreeSet<String>) -> Result<(), String> {
     let laid = |s: Option<u32>| (lo..=hi).contains(&stage_of(s, bare));
     let missing = |what: &str, name: &str, key: &str| format!("{who}: the new {what} {name:?} has no {key}");
 
     // goods: a new one goes after the old ones; one of a later stage does not
     // exist yet, and whatever names it below is dropped without complaint
-    let later: BTreeSet<&str> = over.meta.goods.iter().filter(|g| stage_of(g.stage, bare) > hi).map(|g| g.name.as_str()).collect();
-    for g in over.meta.goods.iter().filter(|g| laid(g.stage)) {
+    let later: BTreeSet<&str> = over.meta.goods.iter().filter(|g| stage_of(g.stage, bare) > hi).map(|g| g.name.as_str()).chain(gone.iter().map(|s| s.as_str())).collect();
+    for g in over.meta.goods.iter().filter(|g| laid(g.stage) && !skip.contains(&g.name)) {
         match raw.meta.goods.iter_mut().find(|r| r.name == g.name) {
             Some(r) => {
                 r.label = g.label.clone().unwrap_or(std::mem::take(&mut r.label));
@@ -450,7 +573,7 @@ fn lay_raw(raw: &mut RawContent, over: &Overlay, (lo, hi): (u32, u32), bare: u32
         }
     }
 
-    for o in over.sector.iter().filter(|o| laid(o.stage)) {
+    for o in over.sector.iter().filter(|o| laid(o.stage) && !skip.contains(&o.name)) {
         match raw.sector.iter_mut().find(|r| r.name == o.name) {
             Some(r) => {
                 r.label = o.label.clone().unwrap_or(std::mem::take(&mut r.label));
@@ -458,6 +581,8 @@ fn lay_raw(raw: &mut RawContent, over: &Overlay, (lo, hi): (u32, u32), bare: u32
                 r.field = o.field.clone().unwrap_or(std::mem::take(&mut r.field));
                 r.alpha = o.alpha.unwrap_or(r.alpha);
                 r.a = o.a.unwrap_or(r.a);
+                r.class = o.class.clone().unwrap_or(std::mem::take(&mut r.class));
+                r.digs = o.digs.unwrap_or(r.digs);
                 r.mine = o.mine.unwrap_or(r.mine);
             }
             None => raw.sector.push(RawSector {
@@ -467,6 +592,8 @@ fn lay_raw(raw: &mut RawContent, over: &Overlay, (lo, hi): (u32, u32), bare: u32
                 alpha: o.alpha.ok_or_else(|| missing("sector", &o.name, "alpha"))?,
                 a: o.a.ok_or_else(|| missing("sector", &o.name, "A"))?,
                 field: o.field.clone().ok_or_else(|| missing("sector", &o.name, "field"))?,
+                class: o.class.clone().ok_or_else(|| missing("sector", &o.name, "class"))?,
+                digs: o.digs.unwrap_or(false),
                 mine: o.mine.unwrap_or(false),
             }),
         }
@@ -484,7 +611,7 @@ fn lay_raw(raw: &mut RawContent, over: &Overlay, (lo, hi): (u32, u32), bare: u32
         Ok(out)
     };
     for (list, kind, over_list) in [(&mut raw.method, "method", &over.method), (&mut raw.tech, "invention", &over.tech)] {
-        for o in over_list.iter().filter(|o| laid(o.stage) && (cures || o.medicine.is_none())) {
+        for o in over_list.iter().filter(|o| laid(o.stage) && !skip.contains(&o.name) && (cures || o.medicine.is_none()) && (causes || o.causes != Some(true))) {
             let what = format!("the {kind} {:?}", o.name);
             let r = match list.iter().position(|r| r.name == o.name) {
                 Some(k) => &mut list[k],
@@ -525,6 +652,7 @@ fn lay_raw(raw: &mut RawContent, over: &Overlay, (lo, hi): (u32, u32), bare: u32
             r.group = o.group.clone().or(r.group.take());
             r.target = o.target.or(r.target);
             r.found_after = o.found_after.or(r.found_after);
+            r.per_head = o.per_head.unwrap_or(r.per_head);
             r.medicine = o.medicine.or(r.medicine);
             r.ground = o.ground.or(r.ground);
             r.ground_history = o.ground_history.or(r.ground_history);
@@ -609,19 +737,71 @@ fn lay_needs(s: &mut RawServices, o: &OverServices, laid: &dyn Fn(Option<u32>) -
 /// The content a run under `P` is played on: the one given, with the tree's
 /// stages of `data/content.toml` (or of `P.tree.file`) laid over it up to
 /// `P.tree.stage`. Content that already carries that stage (or a later one) is
-/// returned as it is.
+/// not laid again, and a world's changes to the tree (`tree.leave_out`,
+/// `tree.world`) are then refused by name, since they would do nothing. Either
+/// way the files of another world are laid last (`files`): the table of years
+/// abroad and the machines for tasks.
 pub fn content(P: &Params, C: Content) -> Result<Content, String> {
     if P.tree.stage <= C.stage {
-        return Ok(C);
+        if P.tree.causes != C.causes && C.stage > 0 {
+            return Err(format!(
+                "tree.causes does nothing here: the content given already carries the tree to stage {}, laid {} it, and the switch is laid only with the tree",
+                C.stage,
+                if C.causes { "with" } else { "without" }
+            ));
+        }
+        if let Some(name) = world_named(&P.tree.leave_out, !P.tree.world.is_empty()) {
+            return Err(if P.tree.stage == 0 {
+                format!("{name} does nothing while tree.stage is 0: a world is laid with the tree's stages, and none is laid")
+            } else {
+                format!("{name} does nothing here: the content given already carries the tree to stage {}, and a world is laid only with the tree", C.stage)
+            });
+        }
+        return files(P, C);
     }
     // the ideas of medicine only while the people are played (docs/rules/medicine.md)
     let cures = crate::ages::played(P);
-    if P.tree.file.is_empty() {
-        lay_with(&C, DEFAULT_CONTENT_TOML, P.tree.stage, cures)
+    let read = |what: &str, path: &str| std::fs::read_to_string(path).map_err(|e| format!("{what}: {path}: {e}"));
+    let world = if P.tree.world.is_empty() { None } else { Some(read("tree.world", &P.tree.world)?) };
+    let laid = if P.tree.file.is_empty() {
+        lay_all(&C, DEFAULT_CONTENT_TOML, P.tree.stage, (cures, P.tree.causes), &P.tree.leave_out, world.as_deref())?
     } else {
-        let text = std::fs::read_to_string(&P.tree.file).map_err(|e| format!("tree: {}: {e}", P.tree.file))?;
-        lay_with(&C, &text, P.tree.stage, cures)
+        lay_all(&C, &read("tree", &P.tree.file)?, P.tree.stage, (cures, P.tree.causes), &P.tree.leave_out, world.as_deref())?
+    };
+    files(P, laid)
+}
+
+/// The first of a world's changes to the tree that is set, by its parameter's
+/// name: what is refused where no tree is laid.
+fn world_named(leave: &[String], world: bool) -> Option<&'static str> {
+    if !leave.is_empty() {
+        Some("tree.leave_out")
+    } else if world {
+        Some("tree.world")
+    } else {
+        None
     }
+}
+
+/// The tables a run may read from files of its own in place of those built in
+/// (docs/worlds/README.md): the years abroad knows each idea (`abroad.file`)
+/// and the machines for tasks (`tasks.file`), laid by name on the content as it
+/// stands. With neither file the content is returned as it was given. The
+/// machines are laid only on a content that has the tasks' table, as the one
+/// built in is (`lay_with`); on one without it (a content read from a file
+/// alone, `--content`) `tasks.file` would do nothing, and is refused.
+pub fn files(P: &Params, mut C: Content) -> Result<Content, String> {
+    if !P.abroad.file.is_empty() {
+        C.abroad = crate::abroad::table_for(P)?;
+    }
+    if !P.tasks.file.is_empty() {
+        if C.tasks.is_empty() {
+            return Err(format!("tasks.file does nothing here: the content has no table of tasks to lay {} on (a content read from a file alone has none)", P.tasks.file));
+        }
+        let text = std::fs::read_to_string(&P.tasks.file).map_err(|e| format!("tasks: {}: {e}", P.tasks.file))?;
+        C.tasks = crate::tasks::table_from(&C, &text).map_err(|e| format!("{e} (in {})", P.tasks.file))?;
+    }
+    Ok(C)
 }
 
 /// The game's content at a stage of the tree: `default_content()` with the
@@ -632,28 +812,17 @@ pub fn game_content_at(stage: u32) -> Content {
 
 // ---------------------------------------------------------------- what the engine reads
 
-/// The port's sixteen goods, in the order of its two tables of the goods
-/// (`P.decay`, and the opening stocks a head in `sim::start`). A good finds its
-/// row in them by its name, so that a good written among these in the content
-/// moves no other good's row (until 4 December 2026 the row was the good's
-/// place, and a good added before steel gave steel the tools' rates).
-pub const PORT_GOODS: [&str; 16] =
-    ["grain", "wool", "timber", "stone", "clay", "iron_ore", "coal", "charcoal", "iron", "steel", "tools", "cloth", "bricks", "machinery", "rails", "services"];
-
-/// Good `g`'s row in the port's tables, if it is one of the port's goods.
-fn port_row(C: &Content, g: usize) -> Option<usize> {
-    PORT_GOODS.iter().position(|n| *n == C.good_name[g])
-}
-
-/// Monthly loss of stock of each good: the content's where it says, the
-/// port's table for the port's goods, and nothing for a good neither names.
-pub fn decay(C: &Content, P: &Params) -> Vec<f64> {
-    (0..C.G).map(|g| decay_of(C, P, g)).collect()
+/// Monthly loss of stock of each good: what its card in the content says, and
+/// nothing for a good whose card does not say. Until 10 December 2026 the port's
+/// sixteen goods had theirs in a table of their own (`P.decay`); their cards now
+/// carry the same numbers.
+pub fn decay(C: &Content) -> Vec<f64> {
+    (0..C.G).map(|g| decay_of(C, g)).collect()
 }
 
 /// Good `g`'s monthly loss of stock, as [`decay`] gives it.
-fn decay_of(C: &Content, P: &Params, g: usize) -> f64 {
-    C.decay.get(g).copied().flatten().unwrap_or_else(|| port_row(C, g).and_then(|r| P.decay.get(r)).copied().unwrap_or(0.0))
+fn decay_of(C: &Content, g: usize) -> f64 {
+    C.decay.get(g).copied().flatten().unwrap_or(0.0)
 }
 
 /// What is lost of each good's stock left at a month's end, once the month's
@@ -663,7 +832,7 @@ fn decay_of(C: &Content, P: &Params, g: usize) -> f64 {
 /// (`accounts::note_month`) both read this, so the books count the loss as
 /// spoiled. With no such good it is `decay`, to the bit.
 pub fn month_loss(C: &Content, P: &Params) -> Vec<f64> {
-    let mut d = decay(C, P);
+    let mut d = decay(C);
     for (g, v) in d.iter_mut().enumerate() {
         // under `prices.spoils_unkept` a good that spoils is not kept either
         if !keeps(C, g) || crate::prices::unkept(&P.prices, *v) {
@@ -689,7 +858,7 @@ pub fn keeps(C: &Content, g: usize) -> bool {
 pub fn price_gap(C: &Content, P: &Params, g: usize, stock: f64, outflow: f64, asked: f64, made: f64) -> f64 {
     // under `prices.spoils_unkept` a good that spoils is read as one that does not keep
     let months = C.stock_months.get(g).copied().flatten();
-    let months = if P.prices.spoils_unkept && crate::prices::unkept(&P.prices, decay_of(C, P, g)) { Some(0.0) } else { months };
+    let months = if P.prices.spoils_unkept && crate::prices::unkept(&P.prices, decay_of(C, g)) { Some(0.0) } else { months };
     match months {
         Some(m) if m == 0.0 => {
             let big = asked.max(made);
@@ -719,11 +888,11 @@ pub fn opening_price(st: &crate::state::State, C: &Content, P: &Params, g: usize
     if C.opens_dear.get(g).copied().unwrap_or(false) { crate::longrun::ceiling(st, P, C, g) } else { C.base_price[g] }
 }
 
-/// Opening stock a head of good `g`: the content's where it says, else the
-/// port's table (`port`, in the order of [`PORT_GOODS`]) for a good of the
-/// port's, found by its name, and nothing for a good neither names.
-pub fn stock0(C: &Content, g: usize, port: &[f64]) -> f64 {
-    C.stock0.get(g).copied().flatten().unwrap_or_else(|| port_row(C, g).and_then(|r| port.get(r)).copied().unwrap_or(0.0))
+/// Opening stock a head of good `g`: what its card in the content says, and
+/// nothing for a good whose card does not say. Until 10 December 2026 the port's
+/// sixteen goods had theirs in a table in `sim::start`.
+pub fn stock0(C: &Content, g: usize) -> f64 {
+    C.stock0.get(g).copied().flatten().unwrap_or(0.0)
 }
 
 /// The logit's width within each need: the content's, or the port's one
@@ -819,13 +988,29 @@ pub fn seed_plan(C: &Content, P: &Params, need: &mut Mat) -> Vec<usize> {
 /// "service" or "heat") and its members.
 pub type ShareGroup = (String, String, Vec<String>);
 
+/// The port's groups as far as the content has them: a method group's
+/// methods, a need's goods (and the need itself) and the heat's fuels that the
+/// content names, and no group left with fewer than two members, as
+/// `merge_group` adds none. A world with other goods keeps the groups it can
+/// tell; the game has every name, and its groups are the port's whole.
+pub fn port_groups(C: &Content, port: &[(&str, &str, &[&str])]) -> Vec<ShareGroup> {
+    let has = |kind: &str, group: &str, m: &str| match kind {
+        "method" => C.method_name.iter().any(|n| n == m),
+        "service" => C.service_name.iter().any(|n| n == group) && C.good_index.contains_key(m),
+        _ => C.good_index.get(m).is_some_and(|g| C.fuel_goods.contains(g)),
+    };
+    port.iter()
+        .map(|&(n, k, mem)| (n.to_string(), k.to_string(), mem.iter().filter(|m| has(k, n, m)).map(|m| m.to_string()).collect::<Vec<_>>()))
+        .filter(|(_, _, mem)| mem.len() > 1)
+        .collect()
+}
+
 /// The observer's groups with the tree laid: the port's own, each with any
 /// further good that now serves its need or method that now makes its good,
 /// then a group for every need and every good that has more than one member
 /// and no group yet. Under the port (`C.stage == 0`) the list is the port's.
 pub fn share_groups(C: &Content, port: &[(&str, &str, &[&str])]) -> Vec<ShareGroup> {
-    let mut groups: Vec<ShareGroup> =
-        port.iter().map(|&(n, k, mem)| (n.to_string(), k.to_string(), mem.iter().map(|m| m.to_string()).collect())).collect();
+    let mut groups = port_groups(C, port);
     if C.stage == 0 {
         return groups;
     }
@@ -947,8 +1132,10 @@ fn merge_group(groups: &mut Vec<ShareGroup>, name: &str, kind: &str, members: Ve
 /// News of a new way of making a good overtaking the old, for the methods the
 /// port has no words for: (group, member, title, text), as the observer's own.
 pub fn crossings(C: &Content, groups: &[ShareGroup], port: &[(&str, &str, &str, &str)]) -> Vec<(String, String, String, String)> {
+    // the port's own, for the groups and members the content has (`port_groups`)
+    let kept = |g: &str, m: &str| groups.iter().any(|(n, _, mem)| n == g && mem.iter().any(|x| x == m));
     let mut out: Vec<(String, String, String, String)> =
-        port.iter().map(|&(g, m, t, x)| (g.to_string(), m.to_string(), t.to_string(), x.to_string())).collect();
+        port.iter().filter(|&&(g, m, _, _)| kept(g, m)).map(|&(g, m, t, x)| (g.to_string(), m.to_string(), t.to_string(), x.to_string())).collect();
     if C.stage == 0 {
         return out;
     }

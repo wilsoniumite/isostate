@@ -159,7 +159,7 @@ fn island(seed: u64, mut sim: Sim, spot: Option<(i64, i64, i64)>) -> Island {
                     .filter(|&f| st.f_cell[f] == c && (st.f_alive[f] || st.f_reason[f].kind == "old"))
                     .map(|f| format!("{} ({}, {}{})", C.method_name[st.f_method[f]], st.f_reason[f].kind, st.f_born[f], if st.f_alive[f] { String::new() } else { format!(", closed {}", st.f_died[f]) }))
                     .collect();
-                out.cells.push(format!("cell {x},{z}: {} of {}, works' share {:.2}; {}", isostate_core::land::USE_NAMES[st.land_use[c] as usize], if st.catch[c] >= 0 { st.town_name[st.catch[c] as usize].as_str() } else { "-" }, st.cell_K_share[c], here.join("; ")));
+                out.cells.push(format!("cell {x},{z}: {} of {}, works' share {:.2}; {}", st.uses.names[st.land_use[c] as usize], if st.catch[c] >= 0 { st.town_name[st.catch[c] as usize].as_str() } else { "-" }, st.cell_K_share[c], here.join("; ")));
             }
         }
     }

@@ -68,9 +68,16 @@ Every rule has a switch, so that it can be turned off to see what it does.
    `Clone, Debug, PartialEq, Serialize, Deserialize` and carries
    `#[serde(default, deny_unknown_fields)]`. Its `Default` is the mechanism
    switched off. A `game()` constructor gives the values a game is played
-   with.
+   with. Beside it the struct says what it is to the sandbox, in an
+   `impl params::Rule`: its own switch (`SWITCH`, the one the Rules tab shows
+   beside the rule's name, the core's table turns off and an edit by hand may
+   throw), and which of its names are fixed when the island is made
+   (`AT_START`), or `{}` for neither. Nothing else lists them: a switch added
+   later is written there and nowhere else (since 10 December 2026; before,
+   it was written again in lists in `edits.rs`).
 2. **One field in `Params`**, at the end, marked
-   `#[serde(default, skip_serializing_if = "is_default")]`. `default_params()`
+   `#[serde(default, skip_serializing_if = "is_default")]`, and its line in
+   `params::RULES`, the list of the rules by their fields. `default_params()`
    sets it to `game()` once it is on; while it is built and measured it can
    stay at its default, off. A field at its default (off) is left out of
    `params.json` and read back off.
@@ -81,7 +88,7 @@ Every rule has a switch, so that it can be turned off to see what it does.
    disturbs none of the others), not `misc`, which the families draw from.
 4. **New state is empty while off**, as the family tables are. New goods or
    methods go into `data/content.toml`. A new good says when it begins
-   (`begins`, a year or an idea), or it moves the run from 1750
+   (`begins`, an idea), or it moves the run from 1750
    ([goods.md](goods.md)).
 5. **It acts through the same prices and bids as everyone else.** Every flow
    of money is a transfer between purses that `econ::money_total` counts, so
@@ -118,6 +125,10 @@ impl Default for CanalParams {
     }
 }
 
+impl crate::params::Rule for CanalParams {
+    const SWITCH: Option<&'static str> = Some("enabled");
+}
+
 impl CanalParams {
     /// The game's canals.
     pub fn game() -> CanalParams {
@@ -130,6 +141,7 @@ impl CanalParams {
     #[serde(default, skip_serializing_if = "is_default")]
     pub canals: CanalParams,
 
+// in RULES:              said::<crate::canals::CanalParams>("canals"),
 // in default_params():   canals: CanalParams::game(),
 ```
 
@@ -1188,7 +1200,11 @@ away.
   where the carting it saves pays for it; the cells of a valley meet on one
   bank, a way goes round the meanders its straight line cuts, and the
   picture draws a bridge, a ford or a ferry only where the simulation has
-  one. [crossings.md](crossings.md), `crossings.enabled`.
+  one. [crossings.md](crossings.md), `crossings.enabled`. Standing water (a
+  lake, the tide) between two cells is crossed the same way, gone round or
+  ferried and bridged no longer than its year's builders made, behind
+  `crossings.standing`, on in the game's rules since 10 December 2026 and
+  off by default ("Lakes and tideways").
 - **ground** (a stage of the run to 2050; acts only from 1901): a town's
   room is counted by what is built, each cell built up as its rent rises,
   and its house rent clears that room, blended in from 1901 to 1920; a cell
@@ -1240,14 +1256,25 @@ away.
 - **pace** (acts only from 1901; on since its check of 26 November 2026): a works asks each
   month for a twelfth of the plant still to come and not a quarter, so that it comes in over a
   year on the mean, which takes three tenths off timber's swing and nearly half off bricks'
-  after 1900, and half off building's ([tr-timber.md](../probes/tr-timber.md)).
-  [pace.md](pace.md), `pace.enabled`.
+  after 1900, and half off building's ([tr-timber.md](../probes/tr-timber.md)). With
+  `firms.by_month` on it acts from 1750. [pace.md](pace.md), `pace.enabled`.
+- **each works in its own month** (off under the game's rules): each works is reviewed at the close
+  of its own month on its own last twelve months' books, and none at the year's end; each town's
+  entrants come in the town's month; prices and wages are read over the last twelve months; the
+  year's room is a store that fills by a twelfth a month; and pace acts from 1750. It takes about a
+  quarter off bricks' swing from 1800 on both starts. [works.md](works.md), part K, `firms.by_month`.
 - **tending's wider reach** (off under the game's rules, and nothing while `tasks.tending` is off): the
   robot and the line that runs itself reach the tending of the land, the pits and the carts as well as
   the works'. Traced from where the hands go when machines tend: on islands 1 to 8 it halves the towns'
   fall under tending (0.488 to 0.532 against 0.570) and lifts 2050 over 1970 to 1.28, and the towns
   still fall, so it stands off with tending. [tending.md](tending.md), "Where the hands go",
   `tasks.tending_wide`.
+- **the ways' costs from history** (off under the game's rules, built 10 December 2026): a step by
+  river, at sea and by canal, and the harbour's and the wharf's charges, stand to the turnpike as they
+  stood to the road wagon in England in 1830 (Alvarez-Palau, Bogart and others, 2024; Bogart 2013): the
+  sea at 0.022 of the road, inland water at 0.27, a harbour worth 4.9 km of turnpike. The port's river,
+  sea and harbour had no source, and made a canal cheaper than a ship. [modes.md](modes.md),
+  `carting.sourced`.
 - **haulage** (acts only from 1901): the railway is a layer of its own in the cost graph, and a load
   pays the canal's wharf charge to be put on a train and again to be taken off, so the road takes the
   short hauls (`haulage.handling`); and a road is worn by what goes over it by road, not by the
@@ -1288,6 +1315,11 @@ away.
   cost, its formation graded; a trunk road the treasury paid for runs on the course it paid for. The
   squares face the kept courses and take the frontage first, and the record and a live game carry a log
   of them. [courses.md](courses.md), `courses.enabled`.
+- **the railway's course** (read by no rule; off): the simulation lays a railway's course the year its line
+  is promoted, link by link between each cell's railway point (chosen once, at the edge of an old town,
+  with a level it keeps), on the roads' finder with the railway's own card (1 in 100, a double line's
+  formation, tunnels and viaducts counted), and keeps its quantities and a rail log in the record.
+  [rail-course.md](rail-course.md), `ways.rail_course`.
 
 **Off under the game's rules, on with the landfall start.** The start itself is a choice, not a rule:
 the settled island under both sets of rules, and landfall, one town of 5,000 at a harbour in a corner,
@@ -1320,3 +1352,9 @@ setting at the year it was (`ground.from`, `haulage.wear_from` and the rest), wi
 that never bound taken out, a switch that begins made roads kept and the trunk roads with the motor vehicle's
 find (`lorry.from_motor`, off), and a table of what each does when it is set back to 1750:
 [years.md](years.md).
+
+**Ideas by their causes** (off, step 4's first stage, born asleep): no idea or machine for tasks has a
+year before which it cannot be found; each machine waits on an idea of its own and on nothing else; one
+chance with a hard gate finds every idea, the canal among them; the years abroad are history's, each with
+its source, and while ideas come by sea the island finds nothing before the world has it.
+[causes.md](causes.md), `tree.causes`.

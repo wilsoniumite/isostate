@@ -140,6 +140,9 @@ struct Args {
     time: Option<f32>,
     /// the most frames a second for this run, not kept (`--fps`; pace.rs)
     fps: Option<pace::Cap>,
+    /// how many times taller the hills are drawn than the game draws them (`--relief`;
+    /// `newland::relief`): 1 unless given
+    relief: f32,
     /// each picture as moments of the water side by side: how many, and how many seconds apart
     /// (`--strip`)
     strip: Option<(usize, f32)>,
@@ -328,6 +331,8 @@ it was left, behind a short card (Go on, or Begin again). --family plays the fam
   --fps 30|60|screen   the most frames a second, for this run (the help card's choice is kept;
                        60 unless chosen); 30 while the clock is stopped and nothing is touched,
                        10 while the window is behind others
+  --relief R           draw the hills R times taller (1 to 3; 1 as the game comes). The
+                       simulation keeps true heights, and every number shown is true
   --at X,Z             where the camera looks, in map cells
   --look FILE          a look file laid over the standard look (two numbers are taken as --at)
   --yaw D              the camera's turn, in degrees
@@ -530,6 +535,7 @@ fn parse(v: &[String]) -> Result<Args, String> {
         wait: None,
         time: None,
         fps: None,
+        relief: 1.0,
         strip: None,
         crop: None,
         tilt: true,
@@ -610,6 +616,15 @@ fn parse(v: &[String]) -> Result<Args, String> {
             "--fps" => {
                 let w = next(i)?;
                 a.fps = Some(pace::Cap::parse(&w).ok_or_else(|| format!("{opt}: {w} is not a cap: 30, 60 or screen"))?);
+                i += 1;
+            }
+            "--relief" => {
+                let r: f32 = number(opt, &next(i)?)?;
+                let (lo, hi) = newland::RELIEF_RANGE;
+                if !(lo..=hi).contains(&r) {
+                    return Err(format!("{opt}: {r} is not a relief from {lo} to {hi}: how many times taller the hills are drawn"));
+                }
+                a.relief = r;
                 i += 1;
             }
             "--time" => {
@@ -1223,6 +1238,8 @@ fn main() {
         }
     }
     let args = parse_args();
+    // (before any ground is made: everything is laid on the heights it was made at)
+    newland::set_relief(args.relief);
     if let Some((a, b, diff)) = &args.compare {
         // no island and no window: two pictures, compared as numbers
         let read = |p: &str| shots::load_rgba(std::path::Path::new(p));
@@ -1359,6 +1376,10 @@ fn main() {
             }
         }
     };
+    // the relief is the new land's: the old kind of island is drawn as it always was
+    if r.land.is_none() {
+        newland::set_relief(1.0);
+    }
     let mut g = world::build_ground(&r);
     if let Some(show) = &showing {
         // each swatch of ground its own through and through, square to its straight edges
@@ -2892,6 +2913,25 @@ fn apply_camera(
 
 // ------------------------------------------------------------------ interface
 
+/// The line in the corner when the hills are drawn taller than the game draws them (`relief`
+/// not 1), and its tooltip's words; none at 1, so that the picture is the game's own.
+fn relief_said(relief: f32) -> Option<(String, String)> {
+    if relief == 1.0 {
+        return None;
+    }
+    let all = newland::RELIEF * relief;
+    let n = |x: f32| if x.fract() == 0.0 { format!("{x:.0}") } else { format!("{x:.1}") };
+    Some((
+        format!("Relief {}: heights drawn {} times", n(relief), n(all)),
+        format!(
+            "The land is drawn {} times as tall as it is. The game draws it {} times, and the Relief setting {} times more. Every height, grade and depth shown in numbers is true.",
+            n(all),
+            n(newland::RELIEF),
+            n(relief)
+        ),
+    ))
+}
+
 /// The smallest window the game opens, in logical pixels (pictures with no window may be any size).
 const MIN_WINDOW: (f32, f32) = (1280.0, 720.0);
 
@@ -2904,6 +2944,22 @@ const INSPECT_W: f32 = 380.0;
 #[allow(deprecated)]
 fn setup_ui(mut commands: Commands, font: Res<UiFont>, data: Res<Data>) {
     let f = &font.0;
+    // the relief drawn, when it is not the game's own: a small line at the bottom right, over the
+    // timeline (under the note on what was clicked, when one is open), and in its tooltip that
+    // every number shown is true (`newland::relief`)
+    if let Some(said) = relief_said(crate::newland::relief()) {
+        commands
+            .spawn((
+                Node { position_type: PositionType::Absolute, right: Val::Px(TOAST_RIGHT), bottom: Val::Px(74.0), padding: UiRect::axes(Val::Px(8.0), Val::Px(3.0)), border_radius: BorderRadius::all(Val::Px(8.0)), ..default() },
+                BackgroundColor(PAPER),
+                GlobalZIndex(4),
+                Interaction::default(),
+                crate::tips::Tip::new("Relief", crate::tips::TipBody { term: "Relief".to_string(), says: crate::words::glossary().pieces(&said.1, None), ..default() }),
+            ))
+            .with_children(|p| {
+                p.spawn(ui::text(f, &said.0, 12.5, ui::MUTED));
+            });
+    }
     // news as it happens, top right under the tabs
     commands.spawn((crate::window_memory::HudTop::default(),
         Node {
@@ -4530,9 +4586,27 @@ mod tests {
         // asking for the list
         assert_eq!(args("--help").err().unwrap(), "");
         // the list names every option the reader knows
-        for opt in ["--new", "--seed", "--landfall", "--settlers", "--ideas-by-sea", "--load", "--save", "--keep", "--sandbox", "--family", "--families", "--to", "--advance", "--demo", "--year", "--size", "--at", "--look", "--yaw", "--pitch", "--dist", "--no-tilt", "--season", "--pick", "--overlay", "--describe", "--probe", "--xray", "--bare", "--town", "--view", "--shot", "--wait", "--frames", "--time", "--fps", "--strip", "--crop", "--ground-debug", "--class-map", "--script", "--shots", "--land-shots", "--shots-compare", "--shots-note", "--compare-shots", "--compare", "--lab", "--out", "--tilt", "--loupe", "--turn", "--census", "--places", "--version", "--help", "--start-page", "--page-shot", "--carry-planets"] {
+        for opt in ["--new", "--seed", "--landfall", "--settlers", "--ideas-by-sea", "--load", "--save", "--keep", "--sandbox", "--family", "--families", "--to", "--advance", "--demo", "--year", "--size", "--at", "--look", "--yaw", "--pitch", "--dist", "--no-tilt", "--season", "--pick", "--overlay", "--describe", "--probe", "--xray", "--bare", "--town", "--view", "--shot", "--wait", "--frames", "--time", "--fps", "--relief", "--strip", "--crop", "--ground-debug", "--class-map", "--script", "--shots", "--land-shots", "--shots-compare", "--shots-note", "--compare-shots", "--compare", "--lab", "--out", "--tilt", "--loupe", "--turn", "--census", "--places", "--version", "--help", "--start-page", "--page-shot", "--carry-planets"] {
             assert!(USAGE.contains(opt), "the usage text leaves out {opt}");
         }
+    }
+
+    /// The line in the corner says the relief, and nothing is said at the game's own.
+    #[test]
+    fn the_corner_says_the_relief_drawn() {
+        assert_eq!(relief_said(1.0), None);
+        assert_eq!(relief_said(1.5).unwrap().0, "Relief 1.5: heights drawn 4.5 times");
+        assert_eq!(relief_said(2.0).unwrap().0, "Relief 2: heights drawn 6 times");
+        assert!(relief_said(2.0).unwrap().1.contains("shown in numbers is true"));
+    }
+
+    /// 10 December 2026: the hills drawn taller than they are, by one stated factor.
+    #[test]
+    fn the_relief_is_a_number_from_one_to_three() {
+        assert_eq!(args("--sandbox").unwrap().relief, 1.0);
+        assert_eq!(args("--relief 1.5 --sandbox").unwrap().relief, 1.5);
+        assert!(args("--relief 0.5").err().unwrap().starts_with("--relief: 0.5 is not a relief from 1 to 3"));
+        assert!(args("--relief tall").is_err());
     }
 
     /// Lexi, 4 December 2026: the island alone, with nothing of the interface drawn over it.

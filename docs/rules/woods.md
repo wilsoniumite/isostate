@@ -123,7 +123,7 @@ column.
 
 In `data/content.toml`: `discover = { timber = 40000000.0 }`, `target = 1902`,
 `found_after = 1895`. `woods.enabled` may be thrown in a running island
-(`edits::SWITCHABLE`; tried as every switch is, `tests/edits.rs`).
+(its own switch, `params::Rule::SWITCH`; tried as every switch is, `tests/edits.rs`).
 
 ## What the sweeps showed
 

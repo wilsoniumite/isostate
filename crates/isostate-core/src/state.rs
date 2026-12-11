@@ -167,8 +167,11 @@ pub struct State {
     pub pop: Vec<f64>,
 
     // ---------------- cells
-    /// Dominant use for the map (`land::USE_*`); Python's `st["use"]`.
+    /// Dominant use for the map (`land::USE_*` and `uses`); Python's `st["use"]`.
     pub land_use: Vec<u8>,
+    /// The numbers of the land uses after the content's sectors, and every
+    /// use's name (`land::Uses::of`, set when the run is made).
+    pub uses: crate::land::Uses,
     pub cover: Vec<f64>,
     /// 0 none, 1 track, 2 road, 3 turnpike.
     pub road: Vec<u8>,
@@ -245,6 +248,10 @@ pub struct State {
     pub know: Mat,
     pub tech_year: Vec<i64>,
     pub tech_town: Vec<i64>,
+    /// How each idea came (`tech::WAYS`): known at the start, found on the
+    /// island, by sea or by hand; 0 until it comes. Read by no rule; the
+    /// record keeps it (`tech_way` in `run.bin`).
+    pub tech_way: Vec<u8>,
     pub t_pump: usize,
     pub t_wagon: usize,
     pub t_rail: usize,
@@ -652,4 +659,12 @@ pub struct State {
     /// Which ways the carts wore, each cell's place and each way's course,
     /// kept for the squares and the record. Read by no rule.
     pub wc: crate::courses::CourseBook,
+    // ---------------- by month (src/by_month.rs; empty while `firms.by_month` is off)
+    /// Each works' month and the months of books it holds, and the last
+    /// twelve months' prices and wages its review reads.
+    pub bm: crate::by_month::ByMonth,
+    // ---------------- the railway's course (docs/rules/rail-course.md; empty while `ways.rail_course` is off)
+    /// Each cell's railway point and its level, each link's course, its
+    /// formation and its quantities. Read by no rule.
+    pub rc: crate::rail_course::RailBook,
 }

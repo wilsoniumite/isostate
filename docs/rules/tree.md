@@ -83,7 +83,8 @@ sets its own thresholds over the machines' five.
 All of it reads as the port when the content does not say otherwise.
 
 - **Decay and opening stock from the content** (`decay`, `stock0` on a good).
-  The port's sixteen keep theirs from `P.decay` and the table in `sim.rs`.
+  The port's sixteen kept theirs in `P.decay` and a table in `sim.rs` until
+  10 December 2026; their cards carry the same numbers now.
 - **A width of the logit for each need** (`theta` in `[services]`;
   `econ::service_mix_widths`). Household goods are unlike each other: at the
   port's 0.25 the first of pottery, glass, paper and soap to get a factory
@@ -215,6 +216,15 @@ built.
 | `seed_trades` | true | true | open 1750 with the new goods' trades in place |
 | `plant_waits` | false | true | households and the works at work are served before orders for plant; acts only with a stage laid |
 | `canal_stone` | 1 | 0.35 | the share of `canals.discover_stone` the canals' first survey waits for; acts only with a stage laid ("In company with the canals", below) |
+| `leave_out` | [] | [] | goods, sectors, methods and inventions of stages 1 and on, by name, left out as if of a stage not laid, with the methods that make a good left out; another world's way of taking away what ours has ([docs/worlds/README.md](../worlds/README.md)). A name the tree's stages 1 and on do not have is refused |
+| `world` | "" | "" | a file in the form of `data/content.toml` laid over the tree once it is laid: an entry the tree has by name changes only the keys it writes, a new name is added; a world's differences alone ([docs/worlds/README.md](../worlds/README.md)) |
+
+`leave_out` and `world` (since 10 December 2026) are left out of a run's
+`params.json` while empty, so a run without them is the run it was, and both
+are fixed at the start (`params::Rule::AT_START`). They act only where the tree
+is laid: with `tree.stage = 0`, or on a content that already carries the tree,
+either is refused by its name rather than doing nothing. `tests/worlds.rs`
+holds them.
 
 `--set tree.stage=1 --set tree.plant_waits=true` measured the tree alone under
 the port's rules until 3 December 2026. Under the game's rules, `--set tree.stage=0` is the game

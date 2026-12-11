@@ -824,7 +824,7 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
             ..default()
         })))
         .with_children(|h| {
-            for (key, what) in [("H", "help"), ("Space", "play"), ("Drag", "look around")] {
+            for (key, what) in [("H", "help"), ("Space", "play"), ("Drag", "look around"), ("Tab", "hold: no windows")] {
                 h.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(5.0), ..default() }).with_children(|kv| {
                     keycap(kv, f, key);
                     kv.spawn(text(f, what, 13.5, MUTED));
@@ -876,6 +876,8 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
                     ("M", "map views: rent, markets, reach, prices, made here, wages, town growth, residents, deposits, traffic"),
                     ("G", "the next good, or kind of ground, when one is mapped"),
                     ("T", "miniature focus on or off"),
+                    // bare.rs: hers of 11 December
+                    ("Tab", "held, every window, label and bar out of sight, to look at the land; let go and they are back"),
                     ("F11", "fullscreen on or off, kept for the next game; the strip at the top has the build and a red \u{00d7} to quit"),
                     // note.rs: her words, kept where she stands
                     ("N", "a note in your words, with a picture of the screen if you tick it"),
@@ -995,9 +997,10 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
 // ------------------------------------------------------------------ behaviour
 
 /// Runs before the camera and the map picking, so neither acts on a click meant for a panel.
-/// While a stack of tooltips is open the map takes no click and no hover (tips.rs).
-pub fn ui_hover(mut ui: ResMut<UiState>, q: Query<&Interaction>, tips: Option<Res<crate::tips::Tips>>) {
-    ui.hover = tips.is_some_and(|t| t.open()) || q.iter().any(|i| *i != Interaction::None);
+/// While a stack of tooltips is open the map takes no click and no hover (tips.rs). With the
+/// interface left out by the key held (bare.rs), the map takes them all.
+pub fn ui_hover(mut ui: ResMut<UiState>, q: Query<&Interaction>, tips: Option<Res<crate::tips::Tips>>, held: Option<Res<crate::bare::Held>>) {
+    ui.hover = !held.is_some_and(|h| h.0) && (tips.is_some_and(|t| t.open()) || q.iter().any(|i| *i != Interaction::None));
 }
 
 /// The help card's Quit: the game closes, saved as on any close.

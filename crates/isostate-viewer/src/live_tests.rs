@@ -1531,9 +1531,12 @@ fn the_roads_drawn_are_those_the_carts_wore_and_close_few_squares() {
     // a road once drawn stays drawn while its squares are made roads, until twenty years
     // go by in which it never carries what wears it; the drawn roads close fewer squares
     // than every road between road squares does, and carry most of the year's carting;
-    // and with the rule off the picture is the one before.
+    // and with the rule off the picture is the one before. Played with the core's
+    // `courses.made_stays` off (a made road stays drawn, since 10 December 2026), so that
+    // the simulation's log is set beside the carts' rule alone.
     let mut game = isostate_core::save::Game::new(7, 6, 0);
     assert!(game.sim.params.traffic.enabled, "the case is played with the traffic kept");
+    game.sim.params.courses.made_stays = false;
     for _ in 0..40 {
         game.year().unwrap();
         game.turn();

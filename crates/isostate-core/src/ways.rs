@@ -38,7 +38,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::content::Content;
-use crate::land::{USE_INDUSTRY, USE_NAMES, USE_SECTOR0};
+use crate::land::USE_SECTOR0;
 use crate::mat::Mat;
 use crate::ndimage::{self, Mode};
 use crate::params::Params;
@@ -81,6 +81,55 @@ pub struct BuildCost {
     pub slope: f64,
     /// A cell that already carries the way.
     pub laid: f64,
+    /// climb (docs/rules/railways.md, "What a climb costs"): a way that climbs
+    /// by its grade. None prices height by `slope` alone.
+    pub grade: Option<Grade>,
+    /// climb (docs/rules/canals.md, "What a climb costs"): the mean flow in
+    /// cubic metres a second that a cell's stream, or a higher neighbour's,
+    /// must have for the way to pass the cell (a canal's pound must be fed).
+    /// Nought asks nothing of the water.
+    pub fed: f64,
+}
+
+/// A way that climbs by its grade (`BuildCost::grade`): a link that rises h
+/// between two cells takes at least h / `ruling` of line, so where that is
+/// longer than the link the line winds and the link is priced by that length;
+/// a link steeper than `bank` straight is refused, as the sea is.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Grade {
+    /// The ruling grade, rise over length (1 in 100 is 0.01).
+    pub ruling: f64,
+    /// The steepest grade a link may have straight, worked with a banking engine.
+    pub bank: f64,
+}
+
+/// A cell's side in metres, for the climb's grades.
+pub const CELL_M: f64 = 2000.0;
+
+/// What `build_graph` charges for a link it refuses: the sea's price, which the
+/// promoters' route search takes as no way at all.
+pub const REFUSED: f64 = 1e6;
+
+/// climb: the metres one unit of `World::h` stands for (the landform's
+/// `h_ref`, 1,500 m on every land made since the landform).
+pub fn h_ref(world: &World) -> f64 {
+    world.landform.as_ref().map_or(1500.0, |lf| lf.h_ref)
+}
+
+/// climb (docs/rules/canals.md): whether a pound can be fed in each cell: the
+/// largest stream of the cell, or of a neighbour that stands higher, has a
+/// mean flow of `need` or more. Every cell can on a land with no landform, or
+/// when `need` is nought.
+pub fn fed(world: &World, need: f64) -> Vec<bool> {
+    let N = world.H * world.W;
+    let Some(lf) = world.landform.as_ref().filter(|_| need > 0.0) else { return vec![true; N] };
+    let flow = |c: usize| lf.discharge.get(c).copied().unwrap_or(0.0) as f64;
+    let h = crate::landcells::way_heights(world);
+    (0..N)
+        .map(|c| {
+            flow(c) >= need || (0..8).any(|k| tr::neighbour(world.H, world.W, c, k).is_some_and(|n| world.land[n] && h[n] > h[c] && flow(n) >= need))
+        })
+        .collect()
 }
 
 /// The words the news uses for a way.
@@ -261,12 +310,28 @@ pub fn build_graph(world: &World, laid: &[bool], b: &BuildCost) -> tr::Graph {
             if laid[c] { b.laid } else { base + b.river * (world.river[c] as u8 as f64) }
         })
         .collect();
+    // climb: the cells a pound can be fed in, and a unit of height in metres
+    let fed = if b.fed > 0.0 { fed(world, b.fed) } else { Vec::new() };
+    let metres = h_ref(world);
+    // metres (docs/rules/land.md): the height read past `h_ref` where the rule is on
+    let h = crate::landcells::way_heights(world);
     let mut w = vec![f64::INFINITY; N * 8];
     for a in 0..N {
         for k in 0..8 {
             let Some(n) = tr::neighbour(H, W, a, k) else { continue };
             let step = tr::step_len(k);
-            let mut cost = step * 0.5 * (cell[a] + cell[n]) + b.slope * (world.h[a] - world.h[n]).abs();
+            let mut cost = step * 0.5 * (cell[a] + cell[n]) + b.slope * (h[a] - h[n]).abs();
+            // climb (docs/rules/railways.md): the line winds to climb at its
+            // ruling grade, and no link is steeper straight than the bank
+            if let Some(g) = b.grade {
+                let (rise, run) = ((h[a] - h[n]).abs() * metres, step * CELL_M);
+                let length = step.max(rise / g.ruling / CELL_M);
+                cost = if rise > g.bank * run { REFUSED } else { length * 0.5 * (cell[a] + cell[n]) + b.slope * (h[a] - h[n]).abs() };
+            }
+            // climb (docs/rules/canals.md): no pound where no stream can feed it
+            if !fed.is_empty() && !(fed[a] && fed[n]) {
+                cost = REFUSED;
+            }
             if !(world.land[a] && world.land[n]) {
                 cost = 1e6;
             }
@@ -589,7 +654,8 @@ fn materials(way: &Way, world: &World, path: &[usize], new_cells: &[usize]) -> V
     let cells = if way.wharf.is_some() { new_cells.len().max(1) } else { new_cells.len() };
     let mut need: Vec<f64> = way.materials.iter().map(|&m| m * cells as f64).collect();
     if !way.rise.is_empty() {
-        let climb: f64 = path.windows(2).filter(|p| new_cells.contains(&p[0]) || new_cells.contains(&p[1])).map(|p| (world.h[p[0]] - world.h[p[1]]).abs()).sum();
+        let h = crate::landcells::way_heights(world);
+        let climb: f64 = path.windows(2).filter(|p| new_cells.contains(&p[0]) || new_cells.contains(&p[1])).map(|p| (h[p[0]] - h[p[1]]).abs()).sum();
         for (n, &r) in need.iter_mut().zip(&way.rise) {
             *n += r * climb;
         }
@@ -710,7 +776,7 @@ fn district_use(st: &State, C: &Content, c: usize) -> u8 {
             works += (st.cell_flow_year[cell] - land_flow.get(&cell).copied().unwrap_or(0.0)).max(0.0);
         }
     }
-    let mut best = (works, USE_INDUSTRY);
+    let mut best = (works, st.uses.industry);
     for s in 0..C.NS {
         if by_sector[s] > best.0 {
             best = (by_sector[s], USE_SECTOR0 + s as u8);
@@ -720,12 +786,12 @@ fn district_use(st: &State, C: &Content, c: usize) -> u8 {
 }
 
 /// The plural the news uses for what a line serves: for a district branch, the
-/// land use of `district_use` by its name in `land::USE_NAMES`.
-pub fn serves_word(serves: u8) -> &'static str {
+/// land use of `district_use` by its name in the run's `uses` (`State::uses`).
+pub fn serves_word(uses: &crate::land::Uses, serves: u8) -> &'static str {
     match serves {
         SERVES_TRUNK => "towns",
         SERVES_TOWN => "town",
-        _ => match USE_NAMES.get(serves as usize).copied() {
+        _ => match uses.name(serves) {
             Some("farm") => "farms",
             Some("pasture") => "pastures",
             Some("forestry") => "woods",
@@ -781,7 +847,7 @@ fn report_branches(st: &State, way: &Way, book: &mut WayBook, year: i64, events:
         }
     }
     kinds.sort_by(|x, y| y.1.total_cmp(&x.1).then(x.0.cmp(&y.0)));
-    let parts: Vec<String> = kinds.iter().map(|k| format!("the {} near {}", serves_word(k.0), list(&k.2))).collect();
+    let parts: Vec<String> = kinds.iter().map(|k| format!("the {} near {}", serves_word(&st.uses, k.0), list(&k.2))).collect();
     let longest = lines.iter().fold(lines[0], |best, l| if l.km > best.km { l } else { best });
     let title = if lines.len() == 1 {
         format!("A {} opens near {}", way.words.branch, st.town_name[longest.a])
@@ -949,6 +1015,8 @@ fn promote(st: &mut State, C: &Content, P: &Params, way: &Way, book: &mut WayBoo
         // a pair with a line building is not looked at again
         book.links.insert((a_, b_));
         st.projects.push(pr);
+        // the railway's course (docs/rules/rail-course.md): laid as the line is promoted; off, nothing
+        crate::rail_course::promoted(st, C, P, way.id, year);
         net = Net::new(st, P, way);
     }
 
@@ -1044,6 +1112,7 @@ fn promote(st: &mut State, C: &Content, P: &Params, way: &Way, book: &mut WayBoo
             continue;
         };
         st.projects.push(project(way, serves, town, jt, target, buy_town, path, new_cells, need, raised, subs, year, roi, cost, W));
+        crate::rail_course::promoted(st, C, P, way.id, year);
         net = Net::new(st, P, way);
     }
 }
@@ -1212,7 +1281,7 @@ pub fn progress(st: &mut State, C: &Content, way: &Way, year_float: f64, events:
             events.push(ev);
         } else if first && way.first_any {
             // the first line of all runs to a district (`Way::first_any`)
-            let what = serves_word(pr.serves);
+            let what = serves_word(&st.uses, pr.serves);
             let mut ev = Event::new(
                 year_float,
                 way.words.kind,
@@ -1258,6 +1327,124 @@ mod tests {
         let path = tr::path_cells(&paths.pred, na, nb);
         assert!(path.len() > 3, "the two towns are joined over land");
         path
+    }
+
+    /// climb (docs/rules/railways.md, "What a climb costs"): with `railways.climb`
+    /// a line found between two towns is nowhere steeper straight than the bank,
+    /// a link steeper than the ruling grade is priced by the length the line
+    /// winds, and the 40 cells for a unit of height are gone.
+    #[test]
+    fn a_railway_climbs_by_its_grade() {
+        let (P, C) = (default_params(), default_content());
+        let (st, _) = init_state(&P, &C);
+        let mut P = P;
+        P.railways.climb = true;
+        let way = crate::railways::way(&st, &C, &P);
+        let route = build_graph(&st.world, &vec![false; st.N], &way.build);
+        let (w, metres) = (&st.world, h_ref(&st.world));
+        let (mut wound, mut refused) = (0, 0);
+        for a in (0..st.N).filter(|&a| w.land[a]) {
+            for k in 0..8 {
+                let Some(n) = tr::neighbour(w.H, w.W, a, k) else { continue };
+                if !w.land[n] {
+                    continue;
+                }
+                let (rise, run) = ((w.h[a] - w.h[n]).abs() * metres, tr::step_len(k) * CELL_M);
+                let cost = route.w[a * 8 + k];
+                if rise > crate::railways::BANK * run {
+                    assert_eq!(cost, REFUSED);
+                    refused += 1;
+                } else if rise > crate::railways::RULING * run {
+                    let level = build_graph(&st.world, &vec![false; st.N], &BuildCost { grade: None, slope: 0.0, ..way.build.clone() });
+                    let ratio = cost / level.w[a * 8 + k];
+                    assert!((ratio - rise / crate::railways::RULING / run).abs() < 1e-9, "a link wound {ratio} times for {rise} m over {run} m");
+                    wound += 1;
+                }
+            }
+        }
+        assert!(wound > 0, "some link climbs faster than the ruling grade");
+        let path = a_line(&st, &way);
+        for p in path.windows(2) {
+            let run = apart(w.W, p[0], p[1]) * CELL_M;
+            assert!((w.h[p[0]] - w.h[p[1]]).abs() * metres <= crate::railways::BANK * run + 1e-9);
+        }
+        eprintln!("links wound {wound}, refused {refused}; a line of {} cells between the first two towns", path.len());
+    }
+
+    /// climb (docs/rules/canals.md, "What a climb costs"): with `canals.climb`
+    /// a metre of lockage costs `LIFT_CELLS` cells of cut, and with
+    /// `canals.water` no link of the canal's route graph touches a cell whose
+    /// pound no stream can feed.
+    #[test]
+    fn a_canal_passes_only_where_a_stream_can_feed_it() {
+        let (P, C) = (default_params(), default_content());
+        let (st, _) = init_state(&P, &C);
+        let mut P = P;
+        P.canals.climb = true;
+        P.canals.water = true;
+        let way = crate::canals::way(&st, &C, &P);
+        assert_eq!(way.build.slope, crate::canals::LIFT_CELLS * h_ref(&st.world));
+        assert!(way.build.fed > 0.0);
+        let route = build_graph(&st.world, &vec![false; st.N], &way.build);
+        let fed = fed(&st.world, way.build.fed);
+        let w = &st.world;
+        let (mut dry, mut wet) = (0, 0);
+        for a in (0..st.N).filter(|&a| w.land[a]) {
+            if fed[a] { wet += 1 } else { dry += 1 }
+            for k in 0..8 {
+                if let Some(n) = tr::neighbour(w.H, w.W, a, k) {
+                    if !(fed[a] && fed[n]) {
+                        assert!(route.w[a * 8 + k] >= REFUSED);
+                    }
+                }
+            }
+        }
+        assert!(dry > 0 && wet > 0, "{dry} cells dry, {wet} fed");
+    }
+
+    /// metres (docs/rules/land.md, "What a way reads of the height"): off, a
+    /// way reads `World::h`; with `land.metres` it reads a cell that `h` stops
+    /// at 1 by its metres, and every other cell by `h` to the bit, so that two
+    /// cells at 3,000 and 2,400 m are 0.4 of a unit of height apart to the
+    /// railway's route and the port's rail graph alike.
+    #[test]
+    fn a_way_reads_the_height_past_h_ref_in_metres() {
+        // played with the rule off, then on, by name: on in the game's rules since 10 December 2026
+        let (mut P, C) = (default_params(), default_content());
+        P.land.metres = false;
+        let (st, _) = init_state(&P, &C);
+        assert!(st.world.landform.as_ref().is_some_and(|lf| lf.metres.is_empty()));
+        assert!(matches!(crate::landcells::way_heights(&st.world), std::borrow::Cow::Borrowed(_)));
+        P.land.metres = true;
+        let (st, _) = init_state(&P, &C);
+        let (w, lf) = (&st.world, st.world.landform.as_ref().unwrap());
+        let h = crate::landcells::way_heights(w);
+        for c in 0..st.N {
+            if w.h[c] < 1.0 {
+                assert_eq!(h[c].to_bits(), w.h[c].to_bits());
+            } else {
+                assert_eq!(h[c], (lf.metres[c] / lf.h_ref).max(1.0));
+            }
+        }
+        // two neighbouring cells of lowland raised onto a plateau by hand
+        let a = (0..st.N).find(|&a| w.land[a] && w.terrain[a] == LOWLAND && tr::neighbour(w.H, w.W, a, 3).is_some_and(|n| w.land[n] && w.terrain[n] == LOWLAND)).unwrap();
+        let n = tr::neighbour(w.H, w.W, a, 3).unwrap();
+        let mut high = w.clone();
+        high.h[a] = 1.0;
+        high.h[n] = 1.0;
+        let mut flat = high.clone();
+        let lh = high.landform.as_mut().unwrap();
+        lh.metres[a] = 3000.0;
+        lh.metres[n] = 2400.0;
+        let lf = flat.landform.as_mut().unwrap();
+        lf.metres[a] = 1500.0;
+        lf.metres[n] = 1500.0;
+        let way = crate::railways::way(&st, &C, &P);
+        let none = vec![false; st.N];
+        let climb = build_graph(&high, &none, &way.build).w[a * 8 + 3] - build_graph(&flat, &none, &way.build).w[a * 8 + 3];
+        assert!((climb - way.build.slope * 0.4).abs() < 1e-9, "the climb costs {climb}");
+        let port = tr::rail_build_graph(&high, &st.rail).w[a * 8 + 3] - tr::rail_build_graph(&flat, &st.rail).w[a * 8 + 3];
+        assert!((port - 40.0 * 0.4).abs() < 1e-9, "the port's climb costs {port}");
     }
 
     #[test]
@@ -1463,7 +1650,8 @@ mod tests {
         let (P, C) = (default_params(), default_content());
         let canal = crate::canals::way(&st, &C, &P);
         let path = a_line(&st, &railway);
-        let climb: f64 = path.windows(2).map(|p| (st.world.h[p[0]] - st.world.h[p[1]]).abs()).sum();
+        let h = crate::landcells::way_heights(&st.world);
+        let climb: f64 = path.windows(2).map(|p| (h[p[0]] - h[p[1]]).abs()).sum();
         assert!(climb > 0.0);
         let need = materials(&canal, &st.world, &path, &path);
         let stone = C.gi("stone");

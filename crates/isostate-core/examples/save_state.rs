@@ -297,7 +297,7 @@ bin_struct!(Why { test, series, value, threshold, baseline, note });
 bin_struct!(Event { year, kind, clock, weight, title, text, span, series, town, cell, cell2, tech, firm, family, why, kept });
 bin_struct!(MonthStats { prod, method_out, hh_got, lord_got, share, hh_spend, lord_spend, urban_rent, employment, ex_labor_by_sector, firm_labor_by_method, heat_use, supply });
 bin_struct!(World { W, H, land, h, terrain, down, acc, river, navigable, coast, fertility, pasture, forest_pot, rock, clay, ore, coal, jitter, town_sites, forest0, landform });
-bin_struct!(Graph { N, W, H, w, railed, min_w, max_w, boat, wharf, train, handling });
+bin_struct!(Graph { N, W, H, w, railed, min_w, max_w, boat, wharf, train, handling, river });
 bin_struct!(SeriesMeta { label, group, unit });
 bin_struct!(ObserverState { cross_state, milestones, last_alarm, peak, in_slump, slump_start, trough, first_output, base, groups, crossings });
 bin_struct!(EngelState { year_now, need_spend, real_income, chain, base_p, base_q, acc_p, acc_q, months });
@@ -314,8 +314,8 @@ bin_struct!(CanalState { book, links, traffic, pair_cells, trade_acc, years, nav
 bin_struct!(Founding { town, year, kind, port, rail, cells, people, saving });
 bin_struct!(Working { cell, sector, opened, left, hands, out, heap, surface, royalty, cells });
 bin_struct!(ProjectSnap { a, b, done });
-bin_struct!(TownBytes { version });
-bin_struct!(Record { n_years, N, T, layers, town_active, town_pop, town_urban, town_wage, town_y, town_price, town_know, firm_K, projects, town_harvest, harvest, town_layers, workings, town_bytes, rent_scale, ground_layers, way_goods, way_mode, squares, squares_first, sq_hold, sq_hold_first, way_log, way_first, hands, town_births, town_rent, town_y_raised });
+bin_struct!(TownBytes { version, step });
+bin_struct!(Record { n_years, N, T, layers, town_active, town_pop, town_urban, town_wage, town_y, town_price, town_know, firm_K, projects, town_harvest, harvest, town_layers, workings, town_bytes, rent_scale, ground_layers, way_goods, way_mode, squares, squares_first, sq_hold, sq_hold_first, way_log, way_first, rail_log, rail_first, hands, town_births, town_rent, town_y_raised, use_rungs, use_quality });
 bin_struct!(Change { at, tenant, year, face, floor });
 
 /// The series: names, labels and every month so far. The index by name is a
@@ -498,6 +498,8 @@ macro_rules! state_parts {
                 tasks: Default::default(),
                 // crossings (docs/rules/crossings.md): carried across as the roads are
                 xs: Default::default(),
+                // the land uses' numbers (land::Uses): made from the content, carried across as the roads are
+                uses: Default::default(),
                 // ground (docs/rules/ground.md): carried across as the roads are
                 ground: Default::default(),
                 // linked (docs/rules/measures.md): carried across as the roads are
@@ -527,6 +529,10 @@ macro_rules! state_parts {
                 wc: Default::default(),
                 // the far cost (docs/rules/far-cost.md): carried across as the roads are
                 far: Default::default(),
+                // by month (src/by_month.rs): carried across as the roads are
+                bm: Default::default(),
+                // the railway's course (docs/rules/rail-course.md): carried across as the roads are
+                rc: Default::default(),
             }
         }
 
@@ -572,7 +578,7 @@ state_parts! {
     hh_cash: "money", lord_cash: "money", merch_cash: "money", hh_income: "money", lord_income: "money", hh_income_prev: "money", lord_income_prev: "money",
     fund_cash: "money", issued: "money", price: "money", pexp: "money", lam: "money", inv: "money", outflow: "money", fill: "money", wage: "money",
     tools_mult: "money", imp_pc: "money", urban_rent: "money", urban_pop: "money", ag_labor: "money", ind_labor: "money", y_ratio: "money",
-    know: "knowledge", tech_year: "knowledge", tech_town: "knowledge", t_pump: "knowledge", t_wagon: "knowledge", t_rail: "knowledge", t_husb: "knowledge",
+    know: "knowledge", tech_year: "knowledge", tech_town: "knowledge", tech_way: "knowledge", t_pump: "knowledge", t_wagon: "knowledge", t_rail: "knowledge", t_husb: "knowledge",
     t_fmach: "knowledge", forestry_sector: "knowledge", method_Q: "knowledge", method_A: "knowledge",
     y_acc: "accumulators", price_acc: "accumulators", wage_acc: "accumulators", town_prod: "accumulators", town_prod_year: "accumulators",
     cumprod: "accumulators", trade_F: "accumulators", trade_F_year: "accumulators", food_min_acc: "accumulators", projects: "accumulators",
@@ -652,6 +658,7 @@ fn get_sim(bytes: &[u8], rules: Rules, seed: u64, families: usize, carry: &State
     st.owners = carry.owners.clone();
     st.tasks = carry.tasks.clone();
     st.xs = carry.xs.clone();
+    st.uses = carry.uses.clone();
     st.ground = carry.ground.clone();
     st.linked = carry.linked.clone();
     st.ages = carry.ages.clone();
@@ -666,6 +673,8 @@ fn get_sim(bytes: &[u8], rules: Rules, seed: u64, families: usize, carry: &State
     st.sq = carry.sq.clone();
     st.wc = carry.wc.clone();
     st.far = carry.far.clone();
+    st.bm = carry.bm.clone();
+    st.rc = carry.rc.clone();
     let rngs = get_rngs(&mut r);
     let events = Bin::get(&mut r);
     let rec = Bin::get(&mut r);

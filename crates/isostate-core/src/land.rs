@@ -16,11 +16,43 @@ use crate::util::{argsort, bool_f, pairwise_sum};
 pub const USE_SEA: u8 = 0;
 pub const USE_WILD: u8 = 1;
 pub const USE_SECTOR0: u8 = 2;
-pub const USE_INDUSTRY: u8 = 9;
-pub const USE_URBAN: u8 = 10;
-pub const USE_DERELICT: u8 = 11;
-pub const USE_NAMES: [&str; 12] =
-    ["sea", "wild", "farm", "pasture", "forestry", "quarry", "claypit", "ironmine", "coalmine", "industry", "urban", "derelict"];
+
+/// The land uses a cell may have (`State::land_use`), numbered from the
+/// content's sectors: sea 0, wild 1, then each sector in the content's order
+/// from `USE_SECTOR0`, then works, town ground and derelict ground. The game's
+/// seven sectors put works at 9, town ground at 10 and derelict ground at 11,
+/// as they were written by hand until 10 December 2026; a world with another
+/// count of sectors numbers its last three on from its own.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Uses {
+    pub industry: u8,
+    pub urban: u8,
+    pub derelict: u8,
+    /// Each use's name, by its number: "sea", "wild", the sectors' names,
+    /// "industry", "urban", "derelict" (the record's `uses`).
+    pub names: Vec<String>,
+}
+
+impl Uses {
+    pub fn of(C: &Content) -> Uses {
+        let industry = USE_SECTOR0 + u8::try_from(C.NS).ok().filter(|&n| n <= 250).expect("at most 250 land sectors");
+        let mut names = vec!["sea".to_string(), "wild".to_string()];
+        names.extend(C.sector_name.iter().cloned());
+        names.extend(["industry", "urban", "derelict"].map(String::from));
+        Uses { industry, urban: industry + 1, derelict: industry + 2, names }
+    }
+
+    /// The name of use `u`, if a use has that number.
+    pub fn name(&self, u: u8) -> Option<&str> {
+        self.names.get(u as usize).map(String::as_str)
+    }
+}
+
+/// Whether use `u` is the land of a sector whose card says `mine`: ground no
+/// town spreads over (until 10 December 2026, the uses of sectors 5 and 6).
+pub fn mine_use(C: &Content, u: u8) -> bool {
+    u >= USE_SECTOR0 && C.sector_mine.get((u - USE_SECTOR0) as usize).copied().unwrap_or(false)
+}
 
 /// Rebuild the cost graph, the shortest paths from every town, catchments and
 /// town-to-town costs.
@@ -29,6 +61,8 @@ pub const USE_NAMES: [&str; 12] =
 /// and `yearly`) recomputes the delta fields before anything reads them, so that
 /// pass (one Dijkstra per good) is left to the callers here.
 pub fn update_transport(st: &mut State, _C: &Content, _P: &Params) {
+    // the turn timed (`turn_times`, off unless asked): every call of the year
+    let _timed = crate::turn_times::timer(crate::turn_times::Step::Transport);
     let N = st.N;
     let T = st.T_max;
     let mut port = vec![false; N];
@@ -201,7 +235,7 @@ pub fn update_urban(st: &mut State, C: &Content, P: &Params, year: i64, wbar: &[
     let blocked: Vec<bool> = st
         .land_use
         .iter()
-        .map(|&u| u == USE_INDUSTRY || u == USE_SEA || (u >= USE_SECTOR0 + 5 && u <= USE_SECTOR0 + 6))
+        .map(|&u| u == st.uses.industry || u == USE_SEA || mine_use(C, u))
         .enumerate()
         // mines: nor over a pit head at work, which no longer shows as the cell's main use
         .map(|(c, b)| b || crate::mines::blocks_town(st, P, c))
@@ -383,13 +417,13 @@ pub fn update_land_use(st: &mut State, C: &Content, P: &Params, year: i64, pbar:
         }
         let mut u = if dom == NS { USE_WILD } else { USE_SECTOR0 + dom as u8 };
         if st.derelict_timer[c] > 0 {
-            u = USE_DERELICT;
+            u = st.uses.derelict;
         }
         if st.urban[c] {
-            u = USE_URBAN;
+            u = st.uses.urban;
         }
         if ks[c] >= 0.25 && !st.urban[c] {
-            u = USE_INDUSTRY;
+            u = st.uses.industry;
         }
         if !(land[c] && st.catch[c] >= 0) {
             u = if land[c] { USE_WILD } else { USE_SEA };

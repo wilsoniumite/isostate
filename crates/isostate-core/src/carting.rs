@@ -40,12 +40,24 @@ pub struct CartingParams {
     /// the carters, the wage halves, and so on month about (docs/rules/carting.md,
     /// "The wage that flipped").
     pub adjust: f64,
+    /// What each way of carrying costs, read from history (docs/rules/modes.md):
+    /// a step by river, at sea and by canal, the harbour and the wharf at their
+    /// ratios to the road wagon in 1830 (`transport::Carry::sourced`), in place
+    /// of the port's river, sea and harbour and of `canals.cost` and
+    /// `canals.wharf`. A switch of its own, apart from `enabled`. Off by
+    /// `Default`, and then not written to a run's parameters.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub sourced: bool,
+}
+
+impl crate::params::Rule for CartingParams {
+    const SWITCH: Option<&'static str> = Some("enabled");
 }
 
 impl Default for CartingParams {
     /// Off: what the port runs with.
     fn default() -> CartingParams {
-        CartingParams { enabled: false, labor: 1.0, max_share: 0.5, adjust: 0.25 }
+        CartingParams { enabled: false, labor: 1.0, max_share: 0.5, adjust: 0.25, sourced: false }
     }
 }
 
@@ -54,6 +66,24 @@ impl CartingParams {
     pub fn game() -> CartingParams {
         CartingParams { enabled: true, ..CartingParams::default() }
     }
+}
+
+/// What the ways on water cost (docs/rules/modes.md): history's under
+/// `carting.sourced`; else the port's river, sea and harbour, with the canals'
+/// own `canals.cost` and `canals.wharf`.
+pub fn carry(P: &Params) -> crate::transport::Carry {
+    if P.carting.sourced {
+        return crate::transport::Carry::sourced();
+    }
+    port_carry(P)
+}
+
+/// The port's ways on water, with the canals' own `canals.cost` and
+/// `canals.wharf`: what `carry` gives while `carting.sourced` is off, and what
+/// a journey's time on the water is still weighed by when it is on
+/// (`far::journey_paths`).
+pub fn port_carry(P: &Params) -> crate::transport::Carry {
+    crate::transport::Carry { canal: P.canals.cost, wharf: P.canals.wharf, ..crate::transport::CARRY }
 }
 
 /// The start of a month's labour market: last month's carting bill, at last
