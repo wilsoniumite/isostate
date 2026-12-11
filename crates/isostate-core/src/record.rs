@@ -1078,9 +1078,11 @@ pub fn pack(st: &State, C: &Content, P: &Params, events: &[Event], rec: &Record,
     // canals (docs/rules/canals.md): the network as links from cell to cell, each with
     // the year its canal was begun and the moment it opened (null if still digging)
     if P.canals.enabled {
+        // what the graph used: history's under carting.sourced (docs/rules/modes.md)
+        let carry = crate::carting::carry(P);
         header["canals"] = json!({
-            "cost": P.canals.cost,
-            "wharf": P.canals.wharf,
+            "cost": carry.canal,
+            "wharf": carry.wharf,
             "links": serde_json::to_value(crate::canals::links_out(st)).unwrap(),
         });
     }
