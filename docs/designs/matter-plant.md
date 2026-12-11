@@ -313,4 +313,7 @@ each decade, the first decade's solve with every switch off, and the durable car
   activity; a bill that is not a number never makes a good free; every entry of the durable table finds its
   rows);
 - the measure: `cargo run --profile work -p isostate-matter --example plant -- [--bills test] [--out DIR]`;
-- a switch on in the history run: `cargo run --profile work -p isostate-matter --example history -- run --set p.era.plant=1`.
+- a switch on in the history run: `cargo run --profile work -p isostate-matter --example history -- run --set p.era.plant=1`
+  (its iron and steel a head are the example's to the third decimal);
+- off is main's: `--example history -- run`, on this branch merged with main and on main itself, prints the same
+  but for the seconds each decade took, and draws its six pictures the same to the byte.
