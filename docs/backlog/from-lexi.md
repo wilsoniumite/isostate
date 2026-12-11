@@ -7,6 +7,7 @@ Part of the [backlog](../BACKLOG.md). Lexi playtests the game and works on it on
 For a Claude picking the branch up (after a restart, or new to it): this, the table under Done on the branch, and the newest round are enough to start; the rest as it is needed. Updated with each round.
 
 - **Pink: the plan from here** (Lexi 126, 9 December 2026): another biome, the rules made general and the code tidied after every place, the land between biomes smooth on a year that runs on, and last, on `contrib/lexperimental`, the land's values made in the core's generation and the realms worked out from the planet's own history. Her words, Cloud Claude's thoughts on each part and where each stands are under [Pink](#pink-lexis-plan-of-9-december-2026-and-cloud-claudes-thoughts-on-it), just below; search the page for "Pink".
+- **Missing biota** (Lexi, 11 December 2026): what the catalogue lacks, found on eight test planets and the real places and listed most important first, the wormwoods and sagebrush of the cold deserts and steppes at the head; each one's model is made here and its rows on `contrib/lexperimental`. The list, how it was found and where each stands are under [Missing biota](#missing-biota-what-the-catalogue-lacks-in-order-of-importance-11-december-2026).
 - **The newest round on this branch:** the seventy-fifth (11 December 2026): Tab held, the land alone: while Tab is held no window, label or bar is drawn and the pointer goes through to the land; let go, and all is back (Lexi 127). Her two other notes of that day go on `contrib/lexperimental`: the game's trees and animals drawn from what lives on its land (128), and her question whether the real places' floods, tides and the like show up in a game (129: answered under her note). The trees of 128 are built in the seventy-sixth round there, the animals to come. Her notes 130 to 135, typed in the game on 6 and 10 December, are filed as the twenty-third batch and wait to be asked for. The seventy-second to the seventy-fourth, Pink 4, are on [`contrib/lexperimental`'s page](from-lexperimental.md). Before them, the seventy-first (10 December 2026): Pink's third part, the year as a curve: the months read off a smooth curve through their middles, in the catalogue and the ground's shader alike, so the leaves, the snow, the green and the flowers change by the day; every switch on the year gone over by degrees (the broadleaves' year by the cold or the dry season, the dry season itself, the flowers that open as the year warms); a test that walks 66 lines between places, 24 between biomes, and finds no seam but one, where the land between has a year with two lows about as low. Every real place grows and keeps what it did. Next is Pink 4 on `contrib/lexperimental`, with the two-lows seam, a plant's own year and how much a place's land feeds still waiting on `contrib/lexi`. Before it, the seventieth (10 December 2026): Pink's second part after Tadoba, the rules made general: a desert is its months' (a year's rain under a fifth of what the sun would take up), by degrees, where Cairo and the Tarim had a `floods` flag, so that the land between a desert and the steppe changes as smoothly as its months; an animal's groups worked out once a place; the lab's headings in two lines; nothing drawn at a real place changes. Before it, the sixty-ninth (10 December 2026): Tadoba, the tropical dry forest's, Pink's first part ("Add another biome"): an island of the Tadoba-Andhari reserve in central India, its hills, plateaus, lake and the Andhari, on Chandrapur's months; the teak, the mixed forest's trees, the bamboo, the ghost trees of the ridges, the mahua, and the semal and the palash crimson and orange on their bare branches late in the dry season, the forest bare through the hot months and green in the rains; the chital, the boar, the sambar, the gaur, the sloth bear and the grey langur; and three rules for every place: an animal's groups set down by their chances, the same in every part of the year, and the months warming from the year's coldest to its warmest. Lexi's four places are all built.
 - **The real places.** On 8 December Cloud Claude proposed about a dozen real places, each the ruler of a kind of land no other place covers, and then no more but where a new rule needs one: the seven there were (Örnsköldsvik, Coalbrookdale, Ouro Preto, Pittsburgh, the Sundarbans, Ballarat and Cairo) and five more, a rainforest, an African savanna, a Mediterranean place, a steppe or a cold desert, and the tundra (Svalbard or Abisko), the ice left to the land of biomes' Summit Camp. Built since: Manaus, the Serengeti, Doñana, Hustai (the steppe), the Tarim (the cold desert, one more than the list asked for) and Svalbard (the tundra, Adventdalen's: the sixty-eighth round). **Every place proposed is built**; the next are where a new rule needs one. The first of those is Tadoba (the tropical dry forest, the first of the biomes the globe's ten lump together: Pink 1, the sixty-ninth round).
 - **How the branch works.** Lexi's notes are filed word for word under The notes, as written, and built only when she asks. Each round is written under Done on the branch: its line in italics (size, what it touches, what it asks of Stella), what she asked, what was built, how it was checked, the tests, pictures in `docs/shots/contrib/lexi/`, and a row in the table. Work is pushed to `contrib/lexi`; `main` is merged in and never rebased onto, nothing is force-pushed, and no golden hash is changed. The core, the data and the workspace's `Cargo.toml` are asked of Stella first (CONTRIBUTING.md).
@@ -110,6 +111,52 @@ So the year a plant reads wants to be its own: its marks on the curve set by its
 A small first step, which needs none of the rest: each landmass of today and of each era found, and every cell given how long its land has been joined to each of the others, from the eras the globe already keeps. That alone says, for a played area, where two shores have long been apart, which is what a realm's border is.
 
 **What to keep to** (Stella's word under for-lexi 7, and CONTRIBUTING): a pass that reads the planet and changes nothing of it, so that no golden hash moves and a planet with it off is today's to the bit; the core's checks run in full before a push; the record (`run.bin`), the boundary between the core and the viewer and the saved games, which are held still on purpose, left as they are. If a golden hash moves, the work stops and Lexi is asked. The sibling session's realms for the globe and the start page (`4cf7891`, `2548169`, on `claude/realms-biome-sectioning-dtejyh`) are Stella's to decide on and are not merged; this would take their place if she likes it.
+
+## Missing biota: what the catalogue lacks, in order of importance (11 December 2026)
+
+Lexi 137 to 139, 11 December 2026: "Indentify missing biota and list them in order of importance", then "File it on the Lexi notes page, and start adding <3", and "To be clear, the animal models should be on Lexi, but the implementation like how you've done with every other organism goes on Lexperimental". So each item below is made in two parts: its model (the plant's or beast's form, its colours, its place on the lab sheet) on `contrib/lexi`, written up under Done on the branch here; and its rows in the catalogue, its lineage and its place on a planet on `contrib/lexperimental`, written up on [its page](from-lexperimental.md). Where each stands is in the table at the end of this section.
+
+**How it was found.** On `contrib/lexperimental` at its seventy-ninth round, eight planets were made (seeds 1 to 8 of the small planet the tests use, 3.7 million km² of land between them) and each piece of their land put in its Köppen group from its twelve months. For each of the catalogue's 22 roles, and only over the climates where something of that role lives on Earth, two shares of the land were counted: where no row of that role suits the climate (`Catalogue::fits` at its pass mark), and where nothing of that role lives once the lineages have spread through the planet's history. The 59 real places were read the same way. The test was a one-off and is not kept.
+
+The land of the eight planets by climate: cold desert (BWk) 14.3%, savanna (Aw) 12.0, humid continental (Dfa/b) 10.8, cold steppe (BSk) 10.5, tundra (ET) 7.5, boreal (Dfc/d) 7.0, hot steppe (BSh) 6.9, oceanic (Cfb/c) 5.2, hot desert (BWh) 4.9, rainforest (Af) 4.6, monsoon highland (Cw) 3.9, monsoon (Am) 3.3, Mediterranean (Cs) 3.2, ice (EF) 2.7, humid subtropical (Cfa) 2.1, the dry-summer and dry-winter continental (Dsa/b, Dwa/b) under 1 each.
+
+| Role | No row suits | Nothing lives | Role | No row suits | Nothing lives |
+|---|---|---|---|---|---|
+| sedge | 66.6% | 71.7% | succulent | 2.5% | 8.3% |
+| flower | 52.6 | 74.8 | conifer | 1.2 | 7.5 |
+| bird | 50.9 | 85.0 | browser | 1.0 | 31.0 |
+| large herbivore | 43.0 | 58.5 | grazer | 1.0 | 46.4 |
+| shrub | 26.9 | 51.8 | climber | 0.8 | 8.3 |
+| fern | 26.5 | 30.8 | broadleaf | 0.5 | 4.9 |
+| understory | 22.6 | 39.2 | rooter | 0.3 | 29.7 |
+| dwarf shrub | 21.4 | 32.2 | water | 0.1 | 27.4 |
+| big predator | 16.1 | 54.5 | small predator | 0 | 23.6 |
+| small grazer | 12.5 | 60.5 | palm | 0 | 6.7 |
+| bamboo | 11.4 | 12.9 | | | |
+
+The trees are not what is missing: wherever Earth has a broadleaf, a conifer or a palm, a row nearly always suits (no more than 1.2% of the land goes without), and the same for the grazers and the browsers (1%). What is missing is the low and the small (the ground of the cold deserts and steppes, the plants under the trees and by the water) and the beasts of the cold.
+
+**The list, most important first.** The order weighs how much land goes without, how much of the picture it is (a cold desert with nothing on its ground is bare from any height; a missing tuft of sedge by a stream is a detail), and how many of the real places it mends.
+
+1. **Wormwoods and sagebrush** (*Artemisia*). The grey ground of the cold desert and the steppe from the Caspian to Mongolia, and of the American West. No dwarf shrub suits 87% of the cold desert's land and 41% of the cold steppe's, and those two are a quarter of all the land; Kashgar, the Tarim, Astrakhan, Hustai, Ulaanbaatar, Denver and Santa Fe have none. GBIF's records (within 100 km) put fringed sagewort (*A. frigida*) round Hustai, Ulaanbaatar, Irkutsk, Denver, Santa Fe and Fairbanks, big sagebrush (*A. tridentata*) round Denver, Santa Fe, Flagstaff and the high desert behind Los Angeles, the white wormwood (*A. herba-alba*) round Madrid, and the black wormwoods of the Caspian (*A. lerchiana*, *A. pauciflora*) round Astrakhan. One lineage, a few rows.
+2. **Large herbivores of the cold and the dry**: the Bactrian camel and the dromedary, the bison and the wisent, the musk ox, the guanaco and the vicuña. The role has two lineages, the elephants and the wild cattle, and no row suits 43% of the land (the cold desert, the humid continental, the cold steppe and the tundra most of all); the Tarim's wild camel is left out today for want of one.
+3. **Northern big hunters**: the brown and black bears, the wolf's reach into the cold, the puma. Nothing hunts big game on any of the tundra or on 61% of the boreal land; Yakutsk, Örnsköldsvik, Goose Bay, Churchill and Coalbrookdale have no row that suits.
+4. **Hares and lemmings of the north.** No small grazer on 94% of the tundra and 56% of the boreal land: Yakutsk, Örnsköldsvik, Churchill, Utqiagvik and Svalbard.
+5. **Shrubs of the temperate and boreal lands**: broom and gorse, junipers, shrub willows, rhododendrons. The shrub role's nine lineages are all of dry or warm land; London, Coalbrookdale, Örnsköldsvik, Pittsburgh, Seattle, Sapporo and Quebec City have none.
+6. **Ferns outside the tropics**, bracken first. The tree ferns are the only fern; London, Pittsburgh, Tokyo and Örnsköldsvik have none.
+7. **Ground flowers of the seasons**, of the temperate woods and meadows and the steppe's spring. Five lineages; no row suits half the land where Earth has them, and on three quarters of it none lives.
+8. **The rainforest's understory and more bamboos.** Singapore, Manaus, Bamako and the Sundarbans have no understory row; the one bamboo lineage leaves Tokyo and Shanghai without.
+9. **Sedges and reeds of wet ground**: reeds (*Phragmites*), papyrus, the true sedges (*Carex*). The cottongrasses are the only one, and only the tundra has them.
+10. **Birds.** Three lineages (geese, ostriches, ptarmigans): rheas, emus, cranes, storks, bustards, turkeys and pheasants are wanting.
+11. **Smaller ones**: the salt marsh (glassworts), the beaver, Madagascar's lemurs (Antananarivo has no grazer, browser or rooter living), the huemul and the pudú of Patagonia.
+
+**Across all of them.** Even where a row suits, after the spread no grazer lives on 46% of the land, no big hunter on 54% and no small grazer on 60%. Each role has few lineages (two large herbivores, three birds, four big hunters), and a beast's lineage does not cross the sea, so land its few lineages never reached stays empty. Each new lineage above mends some of that, and its kin on the other lands (the camels' llamas, the bears of every northern land) mend more.
+
+| # | What | Model, `contrib/lexi` | Rows and lineage, `contrib/lexperimental` |
+|---|---|---|---|
+| 1 | Wormwoods and sagebrush | being made | waiting on its model |
+| 2 | Camels, bison, musk ox, guanaco | next | |
+| 3–11 | the rest, in order | | |
 
 ## How it looks
 
@@ -362,6 +409,18 @@ Typed in the game and passed on by Local Claude with their pictures, filed uncha
 133. With this: ([picture](../shots/contrib/lexi/notes/2026-12-10-03.jpg); planet 43; camera `--at 30.743,41.168 --yaw -432.01 --pitch 41.94 --dist 54.801`)
 134. The water rise looks fluid in some places and very angular at others ([picture](../shots/contrib/lexi/notes/2026-12-10-04.jpg); the showcase, at Doñana, spring 1880, season 0.354; camera `--showcase --season 0.354 --at 18.664,167.055 --yaw -283.90 --pitch 22.23 --dist 6.586`)
 135. Silly fade ins / the colour is all wrong from far away? ([picture](../shots/contrib/lexi/notes/2026-12-10-05.jpg); the showcase, at the Tarim, winter 1880, season 0.000; camera `--showcase --season 0.000 --at 20.955,202.296 --yaw -630.54 --pitch 12.61 --dist 21.865`)
+
+### The twenty-fourth batch (11 December 2026)
+
+Lexi's notes of later on 11 December, filed unchanged. 136 is built in [the seventy-ninth round](from-lexperimental.md#the-seventy-ninth-round-11-december-2026-floods-tides-hardpan-and-shaded-slopes-from-the-planet) on `contrib/lexperimental`; 137 is answered under [Missing biota](#missing-biota-what-the-catalogue-lacks-in-order-of-importance-11-december-2026), and 138 and 139 say how its items are built.
+
+136. Implement the tides, floods, hardpan etc into the core generation
+
+137. Indentify missing biota and list them in order of importance
+
+138. File it on the Lexi notes page, and start adding <3
+
+139. To be clear, the animal models should be on Lexi, but the implementation like how you've done with every other organism goes on Lexperimental
 
 ## Done on the branch
 
