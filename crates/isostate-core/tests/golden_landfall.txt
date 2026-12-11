@@ -141,10 +141,13 @@
 # Taken: Taken again on night/g-batch-clock-next with main at 22e4a46a merged
 # in: the railway's course on in the game meets roles part 2's sector field in
 # the record's header; husbandry bought and history's book are asleep
+# Taken: news only: an idea whose name is plural now takes a plural verb in
+# the news of ideas by sea ("Railways come by sea"), which landfall turns on;
+# no number moved (economy and books as they were)
 1750-1900 economy  0x362b00ffbb74d8c2
 1750-1900 books    0xbcb3df422eb03998
-1750-1900 news     0x44d53781eb1ebca3
+1750-1900 news     0xd34abd5f3357c04f
 1901-2050 economy  0x0c31a26bd988e33e
 1901-2050 books    0xbc0942294cfef5c9
-1901-2050 news     0x1d10951b48db9dc8
-1901-2050 run.bin  0x4f3e3bf1e77e1676
+1901-2050 news     0x0f2d91eb5dcb4c6a
+1901-2050 run.bin  0x0bc7cc6b33ff85b4
