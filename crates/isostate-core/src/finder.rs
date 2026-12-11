@@ -1186,7 +1186,10 @@ struct Held {
 /// sixteen neighbours (`carry`); `b` is reached, at the
 /// ground's level, by a straight piece from its own square's middle and its
 /// neighbours'. No level is carried straight back over the step it came by
-/// (a way that turned on itself would lose height for its length alone).
+/// (a way that turned on itself would lose height for its length alone);
+/// with a least radius (`Card::radius`, a railway's), the search's state is
+/// a square and the step it was reached by, and no step turns from that
+/// heading more sharply than the radius allows.
 /// Bound by the straight line from `a` to `b`, or `known` (the bill of a
 /// course known already) where less: a level whose cost and the price of
 /// the distance left reach the bound is dropped, and so is one further from
