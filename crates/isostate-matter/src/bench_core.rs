@@ -164,13 +164,27 @@
 //! takes it would take at the scale meeting its own main good's whole demand. With a few rows that is
 //! plain. On a real menu, where a good has many makers (a hay field at six yields and three methods),
 //! it would count each input once for every way of making the good that takes it, and the capacities
-//! would stand for menus nobody would build. So on the real cases and the whole menus a good's whole
-//! demand is carried upstream through one maker of each good only, the one the cost recursion chooses
-//! at the step (each row's whole cost charged to each output, rents at nought: the maker whose cost
-//! sets the good's base price). It is a choice read from the menu, never from the programme, and it
-//! gives the same capacities as step 1's on every hand case, where no good that takes an input has
-//! two makers (a test holds this). Every row, chosen or not, is still sized to meet its own main
-//! good's whole demand at a use of 0.65.
+//! would stand for menus nobody would build. So on the real cases and the whole menus each way of
+//! making a good is counted once: a good's whole demand is its final demand plus, for each good h that a
+//! row is named for, what the most demanding of h's makers would take of it at the scale meeting h's
+//! whole demand, summed over the goods h and the largest over the makers of one h. It is read from the
+//! menu, never from the programme, and it gives the same capacities as step 1's on every hand case,
+//! where no two makers of one good take the same input (a test holds this). Every row is still sized
+//! to meet its own main good's whole demand at a use of 0.65.
+//! - *Changed before the reported runs.* As first committed, this line carried the whole demand
+//!   through one maker of each good only, the one the cost recursion chooses. A first run of the real
+//!   cases showed what that does: a row off the chosen chain is sized at nought, and stays at nought
+//!   under the review, whose growth is a share of what stands (the copper converter that keeps its SO2,
+//!   chalcopyrite's mine below it). The rule was changed to the one above before any run reported here.
+//! - *The real cases' named goods.* Each row of a real case is named for matter's own main good (the
+//!   menu's `Row::main`), except two, each for a stated reason. The whole sheep is named for its wool, as
+//!   matter names it; step 1's one flock was named for its mutton, and that stays for the hand cases, but
+//!   on matter's numbers of 1900 a unit of food from meat costs about ten times one from grain at the
+//!   opening prices, the households ask almost no meat there, and a sheep sized to its meat would be
+//!   sized at nought. The refinery is named for its lamp oil (C12H26), not for matter's petroleum coke
+//!   (carbon), whose whole demand is the coke ovens' and would size the refinery for all the island's
+//!   coke, nor for step 1's petrol, which on the case's demands is the smaller trade: about 1900 a
+//!   refinery was run for its lamp oil (memory, not a source; it chooses a name, sets no number).
 //!
 //! **The yearly review, switched on** (firms.rs `review_these`, :501-575, each constant at its line
 //! below). Each twelfth month: wear of 0.04; a loss year at a return under nought with a use under
@@ -784,63 +798,29 @@ pub fn whole_demand(p: &Problem, sh: &Shape) -> Vec<f64> {
     d
 }
 
-/// The maker of each good the cost recursion chooses: the column with the least whole cost a unit of the
-/// good at the whole-cost prices (each column's whole cost charged to each of its outputs, rents
-/// nought), the lowest index on a tie; None for a good no column makes.
-pub fn chosen_makers(p: &Problem) -> Vec<Option<usize>> {
-    let base = whole_cost(p);
-    let mut best: Vec<(f64, Option<usize>)> = vec![(f64::INFINITY, None); p.demand.len()];
-    for j in 0..p.cost.len() {
-        let mut c = p.cost[j];
-        for &(g, a) in &p.cols[j] {
-            if a < 0.0 {
-                c += -a * base[g];
-            }
-        }
-        if !c.is_finite() {
-            continue;
-        }
-        for &(g, a) in &p.cols[j] {
-            if a > 0.0 {
-                let u = c / a;
-                if u < best[g].0 {
-                    best[g] = (u, Some(j));
-                }
-            }
-        }
-    }
-    best.into_iter().map(|b| b.1).collect()
-}
-
-/// The whole demand carried upstream through one maker of each good, the recursion's choice (the bar's
-/// lines for step 2): each good's final demand, plus what its chosen maker's inputs are at the scale that
-/// meets the whole demand of the good it is chosen for, to a fixed point. A column chosen for several
-/// goods is scaled to the largest of their needs. Returns the demand and whether the fixed point was
-/// reached within 2,000 sweeps.
-pub fn whole_demand_chosen(p: &Problem, chosen: &[Option<usize>]) -> (Vec<f64>, bool) {
-    let ng = p.demand.len();
+/// The whole demand with each way of making a good counted once (the bar's lines for step 2): each good's
+/// final demand, plus, for each good h that a row is named for, what the most demanding of h's makers
+/// would take of it at the scale that meets h's whole demand; summed over the goods h, the largest over
+/// the makers of one h. To a fixed point; returns whether it was reached within 2,000 sweeps. Where no two
+/// makers of one good take the same input (every hand case), this is step 1's `whole_demand`.
+pub fn whole_demand_once(p: &Problem, sh: &Shape) -> (Vec<f64>, bool) {
+    let ng = sh.ng;
     let mut d = p.demand.clone();
     for _ in 0..2000 {
-        let mut scale = vec![0.0f64; p.cost.len()];
-        for g in 0..ng {
-            if let Some(j) = chosen[g] {
-                let y: f64 = p.cols[j].iter().filter(|x| x.0 == g && x.1 > 0.0).map(|x| x.1).sum();
-                if y > 0.0 {
-                    scale[j] = scale[j].max(d[g] / y);
-                }
+        // for each named good h and input g, the most any of h's makers would take
+        let mut most: std::collections::BTreeMap<(usize, usize), f64> = std::collections::BTreeMap::new();
+        for j in 0..sh.nr {
+            let scale = d[sh.main[j]] / sh.y_main[j];
+            for &(g, a) in &sh.ins[j] {
+                let e = most.entry((sh.main[j], g)).or_insert(0.0);
+                *e = e.max(a * scale);
             }
         }
         let mut next = p.demand.clone();
-        for j in 0..p.cost.len() {
-            if scale[j] > 0.0 {
-                for &(g, a) in &p.cols[j] {
-                    if a < 0.0 {
-                        next[g] += -a * scale[j];
-                    }
-                }
-            }
+        for (&(_, g), &q) in &most {
+            next[g] += q;
         }
-        let same = next.iter().zip(&d).all(|(a, b)| (a - b).abs() <= 1e-12 * a.abs().max(1e-300));
+        let same = (0..ng).all(|g| (next[g] - d[g]).abs() <= 1e-12 * next[g].abs().max(1e-300));
         d = next;
         if same {
             return (d, true);
@@ -849,12 +829,10 @@ pub fn whole_demand_chosen(p: &Problem, chosen: &[Option<usize>]) -> (Vec<f64>, 
     (d, false)
 }
 
-/// Step 1's stated rule read through the chosen makers (the bar's lines for step 2): each row can meet
-/// the whole demand for its main good, carried upstream through the recursion's chosen makers, at use
-/// `u`, within its site's cap.
-pub fn capacity_chosen(p: &Problem, sh: &Shape, u: f64) -> (Vec<f64>, bool) {
-    let chosen = chosen_makers(p);
-    let (d, ok) = whole_demand_chosen(p, &chosen);
+/// Step 1's stated rule on a real menu (the bar's lines for step 2): each row can meet the whole demand
+/// for its main good, each way of making a good counted once, at use `u`, within its site's cap.
+pub fn capacity_once(p: &Problem, sh: &Shape, u: f64) -> (Vec<f64>, bool) {
+    let (d, ok) = whole_demand_once(p, sh);
     let k = (0..sh.nr)
         .map(|j| {
             let mut k = d[sh.main[j]] / sh.y_main[j] / u;
@@ -990,6 +968,8 @@ pub struct Month {
     pub expected: Vec<f64>,
     pub stock: Vec<f64>,
     pub asked: Vec<f64>,
+    /// the final demand of the month (fixed, shocked or the households')
+    pub wanted: Vec<f64>,
     pub made: Vec<f64>,
     pub sold: Vec<f64>,
     pub thrown: Vec<f64>,
@@ -1004,6 +984,10 @@ pub struct Month {
     pub rent: Vec<f64>,
     /// the largest |made - sold - thrown - lost - change in stock| over the goods
     pub books: f64,
+    /// the same over the larger of one, what was made and the stock before and after (step 2: on a real
+    /// menu a good is made by the hundred thousand kilograms a month, where 1e-9 is below a double's
+    /// rounding)
+    pub books_rel: f64,
 }
 
 /// A run: the opening as month 0, then each month played.
@@ -1088,9 +1072,9 @@ pub fn run_with(p: &Problem, main: &[usize], loss: &[f64], k: &[f64], s: &Settin
     // the review's plant a unit of capacity, and each column's labour share of its hours
     let plant_unit: Vec<f64> = (0..nr).map(|j| o.plant.as_ref().map(|v| v[j]).filter(|&x| x > 0.0).unwrap_or(s.plant_months * p.cost[j])).collect();
     let labour_share: Vec<f64> = (0..nr).map(|j| o.labour_share.as_ref().map_or(1.0, |v| v[j])).collect();
-    // the opening's sales: the whole demand through the chosen makers, which is step 1's on every hand
-    // case (a test holds this) and stays finite on a real menu
-    let dwhole = whole_demand_chosen(p, &chosen_makers(p)).0;
+    // the opening's sales: the whole demand with each way of making a good counted once, which is step 1's
+    // on every hand case (a test holds this) and stays finite on a real menu
+    let dwhole = whole_demand_once(p, &sh).0;
     let floor: Vec<f64> = (0..ng).map(|g| if s.arm == Arm::B && sh.co[g] { 0.0 } else { PRICE_FLOOR * base[g] }).collect();
     let ceil: Vec<f64> = base.iter().map(|b| PRICE_CEILING * b).collect();
     // which works stand on each site, and how much of it a unit takes
@@ -1255,6 +1239,7 @@ pub fn run_with(p: &Problem, main: &[usize], loss: &[f64], k: &[f64], s: &Settin
         let mut thrown = vec![0.0; ng];
         let mut lost = vec![0.0; ng];
         let mut books = 0.0f64;
+        let mut books_rel = 0.0f64;
         for g in 0..ng {
             thrown[g] = made[g] - entering[g];
             let before = inv[g];
@@ -1265,6 +1250,7 @@ pub fn run_with(p: &Problem, main: &[usize], loss: &[f64], k: &[f64], s: &Settin
             inv[g] = v.max(0.0);
             let gap = made[g] - (sold[g] + thrown[g] + lost[g] + (inv[g] - before));
             books = books.max(gap.abs());
+            books_rel = books_rel.max(gap.abs() / made[g].max(before).max(inv[g]).max(1.0));
         }
         // 10. prices, 11. the expected price
         let mut arriving = vec![0.0; ng];
@@ -1315,6 +1301,7 @@ pub fn run_with(p: &Problem, main: &[usize], loss: &[f64], k: &[f64], s: &Settin
             expected: pexp.clone(),
             stock: inv.clone(),
             asked,
+            wanted: final_d,
             made,
             sold,
             thrown,
@@ -1325,6 +1312,7 @@ pub fn run_with(p: &Problem, main: &[usize], loss: &[f64], k: &[f64], s: &Settin
             capacity: keff,
             rent: rent.clone(),
             books,
+            books_rel,
         });
     }
     Run { months, base, floor, secs: t0.elapsed().as_secs_f64() }

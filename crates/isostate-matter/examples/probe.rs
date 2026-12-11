@@ -59,8 +59,54 @@ struct Done {
     v: Verdict,
 }
 
+/// `probe -- find PATTERN [--menu s1-all|s2] [--cap 1900]`: the rows of a menu whose name or class holds
+/// the pattern, allowed at the step, with their inputs and outputs, hours and the whole-cost prices.
+fn find(rest: &[String]) {
+    let pat = rest.get(1).expect("a pattern").to_lowercase();
+    let menu = arg(rest, "--menu").unwrap_or_else(|| "s2".into());
+    let capn = arg(rest, "--cap").unwrap_or_else(|| "1900".into());
+    let cap = isostate_matter::principles::step(&capn);
+    let b = isostate_matter::bench::build(&menu, &isostate_matter::bench::island_world());
+    let m = &b.menu;
+    let allowed = m.allowed(&cap);
+    let pr = isostate_matter::solve::recursion(m, &allowed, isostate_matter::solve::Joint::Whole, &vec![0.0; m.sites.len()], 50_000);
+    let gn = |g: usize| format!("{} [{}]", m.goods[g].name, f(pr.p[g]));
+    if rest.iter().any(|a| a == "--goods") {
+        // patterns joined by "," read as any of them; "=" at a pattern's head matches a key exactly
+        let hit = |s: &str| pat.split(',').any(|q| if let Some(e) = q.strip_prefix('=') { s.to_lowercase() == e } else { s.to_lowercase().contains(q) });
+        let mut keys: Vec<(&String, &usize)> = m.index.iter().filter(|x| hit(x.0)).collect();
+        keys.sort();
+        for (k, &g) in keys {
+            println!("{k} = {}", gn(g));
+        }
+        for (s, st) in m.sites.iter().enumerate() {
+            if st.name.to_lowercase().contains(&pat) {
+                println!("site {s} {} cap {:?} {}", st.name, st.cap, st.unit);
+            }
+        }
+        return;
+    }
+    for (ri, r) in m.rows.iter().enumerate() {
+        if !(r.name.to_lowercase().contains(&pat) || r.class.to_lowercase().contains(&pat)) {
+            continue;
+        }
+        let outs: Vec<String> = r.outs.iter().map(|&(g, q)| format!("{} {}", gn(g), f(q))).collect();
+        let ins: Vec<String> = r.ins.iter().map(|&(g, q)| format!("{} {}", gn(g), f(q))).collect();
+        let sites: Vec<String> = r.sites.iter().map(|&(s, q)| format!("{} {} (cap {:?} {})", m.sites[s].name, f(q), m.sites[s].cap, m.sites[s].unit)).collect();
+        println!("{ri} [{}] {} {}: labour {} plant {}; main {}\n   out: {}\n   in: {}\n   sites: {}", r.class, if allowed[ri] { "ALLOWED" } else { "not" }, r.name, f(r.labour), f(r.plant), m.goods[r.main].name, outs.join("; "), ins.join("; "), sites.join("; "));
+    }
+}
+
 fn main() {
     let rest: Vec<String> = std::env::args().skip(1).collect();
+    if rest.first().map(|s| s.as_str()) == Some("find") {
+        find(&rest);
+        return;
+    }
+    if rest.first().map(|s| s.as_str()) == Some("step2") {
+        step2::main(&rest);
+        return;
+    }
     let out = arg(&rest, "--out");
     let months: usize = arg(&rest, "--months").and_then(|s| s.parse().ok()).unwrap_or(300);
     let t0 = std::time::Instant::now();
@@ -400,4 +446,788 @@ fn picture(c: &Case, lp: &lp::Solution, gross: Option<&[f64]>, best: &Done, wors
         img.text(x + 34, 668, c.goods[g], 3, col);
     }
     img.save(path).unwrap();
+}
+
+/// Step 2 of the probe (docs/designs/matter-probe.md, "Step 2's results"): matter's own joint rows cut from
+/// its menus, two hand cases with fields beside the flocks, and two whole menus, under both arms and both
+/// readings, capacity frozen and following use, demand fixed and by need, each then shocked by a tenth up
+/// and down. One town, no trade, no carriage. 300 rounds are 300 months, 25 years; a shock runs 300 more.
+///
+///   cargo run --profile work -p isostate-matter --example probe -- step2 [--out DIR] [--only hand,real,menus]
+///       [--content FILE] [--menu-caps frozen|both] [--menu-shocks]
+mod step2 {
+    use super::{arg, f};
+    use isostate_matter::bench::{self, Built};
+    use isostate_matter::bench_cases::{self, Case};
+    use isostate_matter::bench_core::{self as core, Arm, Demand, Flow, Households, Need, Opts, Run, Settings, Shape, ShockGood, Verdict};
+    use isostate_matter::lp::{self, Problem, Solution, Status};
+    use isostate_matter::picture::{palette, Image};
+    use isostate_matter::{principles, sites_lp, worlds};
+
+    /// The one rate (the core's `rail_hurdle`, params.rs :869), passed to the review's plant.
+    const R: f64 = 0.06;
+    /// The months before the shock, and the months it runs after.
+    const BASE: usize = 300;
+    const AFTER: usize = 300;
+
+    #[derive(Clone, Copy, PartialEq, Debug)]
+    pub enum Cap {
+        Frozen,
+        Following,
+    }
+
+    impl Cap {
+        fn name(self) -> &'static str {
+            match self {
+                Cap::Frozen => "frozen",
+                Cap::Following => "following use",
+            }
+        }
+    }
+
+    /// A case ready to run.
+    struct Setup {
+        case: Case,
+        hh: Option<Households>,
+        kind: &'static str,
+        /// columns from abroad (the whole menus)
+        abroad: Vec<bool>,
+        /// the programme at the fixed demand
+        lp: Solution,
+        build_s: f64,
+        /// the run's capacities (the stated rule through the chosen makers) and whether its fixed point closed
+        k: Vec<f64>,
+        k_ok: bool,
+    }
+
+    /// One run and what was read of it.
+    struct One {
+        setup: usize,
+        arm: Arm,
+        flow: Flow,
+        cap: Cap,
+        need: bool,
+        v: Verdict,
+        /// the run itself, kept for the pictures (cases only)
+        run: Option<Run>,
+        lp_ref: Vec<f64>,
+        gross: Option<Vec<f64>>,
+        /// each shock: its factor, the goods read, and the run (cases only)
+        shocks: Vec<(f64, Vec<ShockGood>, Option<Run>)>,
+        secs: f64,
+        abroad_share: f64,
+        books: f64,
+        books_rel: f64,
+    }
+
+    fn solve(p: &Problem, big: bool) -> Solution {
+        if big { sites_lp::solve_limited(p, None).0 } else { lp::solve(p) }
+    }
+
+    fn status(s: Status) -> &'static str {
+        match s {
+            Status::Optimal => "optimal",
+            Status::Infeasible => "infeasible",
+            Status::Unbounded => "unbounded",
+            Status::IterationLimit => "limit",
+        }
+    }
+
+    /// The households of a case that serves needs: its heads, and a budget a head of twice the
+    /// subsistence bundle at the opening prices (the bar's lines for step 2). Its fixed demand of each good
+    /// that serves a need becomes what they ask at those prices.
+    fn households(c: &mut Case, needs: &[Need]) -> Households {
+        let base = core::whole_cost(&c.problem);
+        let mut hh = Households { heads: c.heads, budget: 0.0, needs: needs.to_vec(), props: c.serves.clone() };
+        hh.budget = 2.0 * hh.subsistence_cost(&base);
+        let asks = hh.asks(&base, c.goods.len(), 1.0);
+        for &(g, _, _) in &c.serves {
+            c.problem.demand[g] = asks[g];
+        }
+        hh
+    }
+
+    fn ready(mut case: Case, hh: Option<Households>, kind: &'static str, abroad: Vec<bool>, build_s: f64, big: bool) -> Setup {
+        let lp = solve(&case.problem, big);
+        let hours = lp.x.iter().zip(&case.problem.cost).map(|(x, h)| x * h).sum();
+        case.answer = bench_cases::Answer { x: lp.x.clone(), prices: lp.prices.clone(), rents: lp.rents.clone(), hours, second_could_pay: None };
+        let sh = Shape::of(&case.problem, &case.main);
+        let (k, k_ok) = core::capacity_once(&case.problem, &sh, core::GROW_USE);
+        Setup { case, hh, kind, abroad, lp, build_s, k, k_ok }
+    }
+
+    fn opts(s: &Setup, need: bool, shock: Option<f64>) -> Opts {
+        let c = &s.case;
+        let plant = c.plant_h.as_ref().map(|ph| core::plant_from_hours(ph, R).into_iter().map(|x| x.unwrap_or(0.0)).collect());
+        let labour_share = match (&c.plant_h, &c.labour_h) {
+            (Some(ph), Some(lh)) => Some(ph.iter().zip(lh).map(|(&p, &l)| if p + l > 0.0 { l / (p + l) } else { 1.0 }).collect()),
+            _ => None,
+        };
+        let mut mask = vec![false; c.goods.len()];
+        for &g in &c.shocked {
+            mask[g] = true;
+        }
+        Opts {
+            plant,
+            labour_share,
+            demand: if need { Demand::Need(s.hh.clone().unwrap()) } else { Demand::Fixed },
+            shock: shock.map(|x| (BASE, x)),
+            shock_goods: mask,
+        }
+    }
+
+    fn play(s: &Setup, arm: Arm, flow: Flow, cap: Cap, need: bool, shock: Option<f64>) -> Run {
+        let set = Settings { months: if shock.is_some() { BASE + AFTER } else { BASE }, review: cap == Cap::Following, ..Settings::new(arm, flow) };
+        core::run_with(&s.case.problem, &s.case.main, &s.case.loss, &s.k, &set, &opts(s, need, shock))
+    }
+
+    /// The mean final demand over months `from..=to`.
+    fn wanted(r: &Run, from: usize, to: usize) -> Vec<f64> {
+        let n = (to + 1 - from) as f64;
+        let ng = r.months[to].wanted.len();
+        (0..ng).map(|g| (from..=to).map(|t| r.months[t].wanted[g]).sum::<f64>() / n).collect()
+    }
+
+    fn with_demand(p: &Problem, d: Vec<f64>) -> Problem {
+        Problem { cols: p.cols.clone(), site_cols: p.site_cols.clone(), cost: p.cost.clone(), demand: d, cap: p.cap.clone() }
+    }
+
+    fn gross_of(p: &Problem, sh: &Shape, k: &[f64], lp: &Solution, big: bool) -> Option<Vec<f64>> {
+        // on a whole menu the grossed-up system is a dense square of over a thousand goods, whose rows are
+        // seldom as many as its goods: the menus are read raw
+        if big { None } else { core::grossed(p, sh, k, lp) }
+    }
+
+    /// The goods a shock is read on: each co-product the programme prices above nought, and each single
+    /// good with a final demand (a co-product at nought is read by its quantities, as step 1 decided; a
+    /// demand under a billionth of the largest counts as none).
+    fn shock_goods(s: &Setup, sh: &Shape, lp: &Solution, d: &[f64]) -> Vec<usize> {
+        let top = d.iter().cloned().fold(0.0, f64::max);
+        (0..s.case.goods.len()).filter(|&g| if sh.co[g] { lp.prices[g] > 1e-12 * lp.prices.iter().cloned().fold(0.0, f64::max) } else { d[g] > 1e-9 * top }).collect()
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn one(si: usize, s: &Setup, arm: Arm, flow: Flow, cap: Cap, need: bool, keep: bool, shocks: bool) -> One {
+        let big = s.kind == "menu";
+        let p = &s.case.problem;
+        let sh = Shape::of(p, &s.case.main);
+        let r = play(s, arm, flow, cap, need, None);
+        let mut secs = r.secs;
+        // what the run is read against: the programme at the fixed demand, or at the households' last asks
+        let (p_ref, lp_ref) = if need {
+            let pr = with_demand(p, wanted(&r, BASE - 11, BASE));
+            let l = solve(&pr, big);
+            (pr, l)
+        } else {
+            (with_demand(p, p.demand.clone()), s.lp.clone())
+        };
+        let k_end = r.months[BASE].capacity.clone();
+        let gross = if lp_ref.status == Status::Optimal { gross_of(&p_ref, &sh, &k_end, &lp_ref, big) } else { None };
+        let v = core::judge(&r, &p_ref, &s.case.main, &lp_ref, gross.as_deref(), arm);
+        let hours_all: f64 = (BASE - 11..=BASE).map(|t| r.months[t].hours.iter().sum::<f64>()).sum();
+        let hours_abroad: f64 = (BASE - 11..=BASE).map(|t| r.months[t].hours.iter().enumerate().filter(|x| s.abroad.get(x.0).copied().unwrap_or(false)).map(|x| x.1).sum::<f64>()).sum();
+        let mut books = r.months.iter().map(|m| m.books).fold(0.0, f64::max);
+        let mut books_rel = r.months.iter().map(|m| m.books_rel).fold(0.0, f64::max);
+        let mut out_shocks = Vec::new();
+        if shocks {
+            for factor in [1.1, 0.9] {
+                let r2 = play(s, arm, flow, cap, need, Some(factor));
+                secs += r2.secs;
+                books = books.max(r2.months.iter().map(|m| m.books).fold(0.0, f64::max));
+                books_rel = books_rel.max(r2.months.iter().map(|m| m.books_rel).fold(0.0, f64::max));
+                // the programme at the shocked demand
+                let d = if need {
+                    let mut d = wanted(&r2, BASE - 11, BASE);
+                    for &(g, _, _) in &s.case.serves {
+                        d[g] *= factor;
+                    }
+                    d
+                } else {
+                    (0..p.demand.len()).map(|g| p.demand[g] * if s.case.shocked.contains(&g) { factor } else { 1.0 }).collect()
+                };
+                let ps = with_demand(p, d.clone());
+                let ls = solve(&ps, big);
+                let prog = if ls.status == Status::Optimal { Some(gross_of(&ps, &sh, &r2.months[BASE].capacity, &ls, big).unwrap_or_else(|| ls.prices.clone())) } else { None };
+                let goods = if ls.status == Status::Optimal { shock_goods(s, &sh, &ls, &d) } else { shock_goods(s, &sh, &s.lp, &d) };
+                let read = core::shock_read(&r2, &sh, BASE, &goods, prog.as_deref());
+                out_shocks.push((factor, read, if keep { Some(r2) } else { None }));
+            }
+        }
+        One {
+            setup: si,
+            arm,
+            flow,
+            cap,
+            need,
+            v,
+            run: if keep { Some(r) } else { None },
+            lp_ref: lp_ref.prices.clone(),
+            gross,
+            shocks: out_shocks,
+            secs,
+            abroad_share: hours_abroad / hours_all.max(1e-300),
+            books,
+            books_rel,
+        }
+    }
+
+    /// The whole menu of a size, built as `bench size` builds it, as a case.
+    fn whole_menu(name: &str, world: &isostate_matter::World) -> Setup {
+        let t = std::time::Instant::now();
+        let cap = principles::step("1900");
+        let mut b: Built = bench::build(name, world);
+        let dem = bench::demand(&b, &cap, "1900", false);
+        let before = b.menu.rows.len();
+        b.menu.rows.retain(|r| principles::self_share(r) <= 0.9);
+        let walls = before - b.menu.rows.len();
+        let lifted = bench::lift_caps(&mut b.menu, &dem);
+        let n_abroad = bench::add_abroad(&mut b.menu, &cap, &dem);
+        let allowed = b.menu.allowed(&cap);
+        let (prob, goods, rows, _capped) = sites_lp::menu_problem(&b.menu, &allowed, &dem);
+        let m = &b.menu;
+        let pr = isostate_matter::solve::recursion(m, &allowed, isostate_matter::solve::Joint::Whole, &vec![0.0; m.sites.len()], 50_000);
+        let mut gpos = vec![usize::MAX; m.goods.len()];
+        for (k, &g) in goods.iter().enumerate() {
+            gpos[g] = k;
+        }
+        // each column's main good: the menu's where the programme keeps it, else its output of most worth
+        let main: Vec<usize> = rows
+            .iter()
+            .enumerate()
+            .map(|(j, &ri)| {
+                let mg = gpos[m.rows[ri].main];
+                if mg != usize::MAX && prob.cols[j].iter().any(|x| x.0 == mg && x.1 > 0.0) {
+                    mg
+                } else {
+                    prob.cols[j].iter().filter(|x| x.1 > 0.0).max_by(|a, b| (a.1 * pr.p[goods[a.0]]).total_cmp(&(b.1 * pr.p[goods[b.0]])).then(b.0.cmp(&a.0))).map(|x| x.0).expect("a column with no output")
+                }
+            })
+            .collect();
+        let leak = |s: String| -> &'static str { Box::leak(s.into_boxed_str()) };
+        let ng = goods.len();
+        let shocked: Vec<usize> = (0..ng).filter(|&g| prob.demand[g] > 0.0).collect();
+        let abroad: Vec<bool> = rows.iter().map(|&ri| m.rows[ri].class == "abroad").collect();
+        let how = format!(
+            "built as the bench builds it: {} goods and {} rows in the menu, {walls} rows near their wall left out, {lifted} capacities lifted, {n_abroad} rows from abroad; a programme of {} goods and {} sites by {} columns",
+            m.goods.len(),
+            before,
+            ng,
+            prob.cap.len(),
+            prob.cost.len()
+        );
+        let case = Case {
+            key: leak(name.to_string()),
+            name: leak(format!("the whole menu {name} (1900)")),
+            goods: goods.iter().map(|&g| leak(m.goods[g].name.clone())).collect(),
+            rows: rows.iter().map(|&ri| leak(m.rows[ri].name.clone())).collect(),
+            sites: Vec::new(),
+            main,
+            loss: vec![0.0; ng],
+            answer: bench_cases::Answer { x: vec![], prices: vec![], rents: vec![], hours: 0.0, second_could_pay: None },
+            plant_h: Some(rows.iter().map(|&ri| m.rows[ri].plant).collect()),
+            labour_h: Some(rows.iter().map(|&ri| m.rows[ri].labour).collect()),
+            shocked,
+            serves: Vec::new(),
+            heads: 0.0,
+            how,
+            problem: prob,
+        };
+        ready(case, None, "menu", abroad, t.elapsed().as_secs_f64(), true)
+    }
+
+    fn content_path(rest: &[String]) -> String {
+        arg(rest, "--content").unwrap_or_else(|| format!("{}/../../data/content.toml", env!("CARGO_MANIFEST_DIR")))
+    }
+
+    pub fn main(rest: &[String]) {
+        let t0 = std::time::Instant::now();
+        let out = arg(rest, "--out");
+        let only = arg(rest, "--only").unwrap_or_else(|| "hand,real,menus".into());
+        let menu_caps = if arg(rest, "--menu-caps").as_deref() == Some("both") { vec![Cap::Frozen, Cap::Following] } else { vec![Cap::Frozen] };
+        let menu_shocks = rest.iter().any(|a| a == "--menu-shocks");
+        // the game's needs, read at run time (never compiled in)
+        let path = content_path(rest);
+        let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{path}: {e}"));
+        let needs = core::needs_from_content(&text, 6, &["food", "clothing"]).unwrap();
+        let (grain_t, grain_food) = core::content_good(&text, "grain", "food").unwrap();
+        let (wool_t, wool_cl) = core::content_good(&text, "wool", "clothing").unwrap();
+        let food_kg = grain_t * 1000.0 / grain_food;
+        let clothing_kg = wool_t * 1000.0 / wool_cl;
+        println!("The probe of joint products, step 2: matter's own joint rows and whole menus. One town, no trade, no carriage.");
+        println!("Each run is {BASE} months ({} years); a shock of a tenth up or down at month {BASE} runs {AFTER} months more, to month {} ({} years).", BASE / 12, BASE + AFTER, (BASE + AFTER) / 12);
+        println!("The game's needs (content.toml, stage 6, the game's calibration):");
+        for n in &needs {
+            println!("  {}: subsistence {} a head a month, marginal share {}, the logit's width {}", n.name, n.sub, n.share, n.theta);
+        }
+        println!("  a unit of food is {} kg of grain ({} Mcal at 3.4 a kg); a unit of clothing is {} kg of wool", f(food_kg), f(food_kg * 3.4), f(clothing_kg));
+        let mut setups: Vec<Setup> = Vec::new();
+        if only.contains("hand") {
+            for flocks in [2, 1] {
+                let mut c = bench_cases::with_fields(flocks);
+                let hh = households(&mut c, &needs);
+                setups.push(ready(c, Some(hh), "hand", Vec::new(), 0.0, false));
+            }
+        }
+        if only.contains("real") {
+            let world = bench::island_world();
+            let cap = principles::step("1900");
+            let t = std::time::Instant::now();
+            let s1 = bench::build("s1-all", &world);
+            let c = bench_cases::copper_acid(&s1.menu, &cap);
+            setups.push(ready(c, None, "real", Vec::new(), t.elapsed().as_secs_f64(), false));
+            let t = std::time::Instant::now();
+            let c = bench_cases::fuels(&s1.menu, &cap);
+            setups.push(ready(c, None, "real", Vec::new(), t.elapsed().as_secs_f64() + s1.gen_s, false));
+            let t = std::time::Instant::now();
+            let s2 = bench::build("s2", &world);
+            let mut c = bench_cases::whole_sheep(&s2.menu, &cap, food_kg, clothing_kg);
+            let hh = households(&mut c, &needs);
+            setups.push(ready(c, Some(hh), "real", Vec::new(), t.elapsed().as_secs_f64(), false));
+            let t = std::time::Instant::now();
+            let earth = worlds::setup(&worlds::load(&worlds::dir().join("others").join("earth.toml")), None);
+            let c = bench_cases::full_deposit(&earth.m, &earth.top);
+            setups.push(ready(c, None, "real", Vec::new(), t.elapsed().as_secs_f64(), false));
+        }
+        if only.contains("menus") {
+            let world = bench::island_world();
+            for name in ["s1-all", "s2"] {
+                setups.push(whole_menu(name, &world));
+            }
+        }
+        let runs = [(Arm::A, Flow::Today), (Arm::A, Flow::Offered), (Arm::B, Flow::Today), (Arm::B, Flow::Offered)];
+        let mut done: Vec<One> = Vec::new();
+        for (si, s) in setups.iter().enumerate() {
+            let c = &s.case;
+            let p = &c.problem;
+            let sh = Shape::of(p, &c.main);
+            println!();
+            println!("==== {} ({}) ====", c.name, c.how);
+            let nco = (0..sh.ng).filter(|&g| sh.co[g]).count();
+            let njoint = (0..sh.nr).filter(|&j| sh.outs[j].len() > 1).count();
+            println!(
+                "{} goods ({} co-products), {} rows ({} joint), {} capped sites; built in {:.2} s; the programme {} at {} hours a month; capacities' fixed point {}",
+                sh.ng,
+                nco,
+                sh.nr,
+                njoint,
+                sh.ns,
+                s.build_s,
+                status(s.lp.status),
+                f(c.answer.hours),
+                if s.k_ok { "closed" } else { "NOT closed in 2,000 sweeps" }
+            );
+            if s.kind != "menu" {
+                let base = core::whole_cost(p);
+                for j in 0..sh.nr {
+                    if s.lp.x[j] > 1e-12 || sh.outs[j].len() > 1 {
+                        let outs: Vec<String> = sh.outs[j].iter().map(|&(g, a)| format!("{} {}", c.goods[g], f(a))).collect();
+                        println!(
+                            "  row {} [{}] makes {}; {} h; named for {}; the programme runs it at {} (capacity {})",
+                            c.rows[j],
+                            if sh.outs[j].len() > 1 { "joint" } else { "single" },
+                            outs.join(", "),
+                            f(p.cost[j]),
+                            c.goods[c.main[j]],
+                            f(s.lp.x[j]),
+                            f(s.k[j])
+                        );
+                    }
+                }
+                for g in 0..sh.ng {
+                    if p.demand[g] > 0.0 || sh.co[g] {
+                        println!("  good {:<36} final demand {:<10} dual {:<10} base {:<10}{}", c.goods[g], f(p.demand[g]), f(s.lp.prices[g]), f(base[g]), if sh.co[g] { " co-product" } else { "" });
+                    }
+                }
+                for (k, name) in c.sites.iter().enumerate() {
+                    println!("  site {name}: cap {} a month, rent {}", f(p.cap[k]), f(s.lp.rents[k]));
+                }
+            } else {
+                let abroad_h: f64 = (0..sh.nr).filter(|&j| s.abroad[j]).map(|j| s.lp.x[j] * p.cost[j]).sum();
+                println!("  the programme takes {:.2} per cent of its hours from abroad", 100.0 * abroad_h / c.answer.hours.max(1e-300));
+            }
+            if let Some(hh) = &s.hh {
+                println!("  households: {} heads, a budget of {} hours a head a month (twice the subsistence bundle at the opening prices)", f(hh.heads), f(hh.budget));
+            }
+            if s.lp.status != Status::Optimal {
+                println!("  the programme is not optimal: no run");
+                continue;
+            }
+            let caps = if s.kind == "menu" { menu_caps.clone() } else { vec![Cap::Frozen, Cap::Following] };
+            let needs_of: Vec<bool> = if s.hh.is_some() { vec![false, true] } else { vec![false] };
+            for &cap in &caps {
+                for &need in &needs_of {
+                    for &(arm, flow) in &runs {
+                        let keep = s.kind != "menu";
+                        let shocks = s.kind != "menu" || menu_shocks;
+                        let o = one(si, s, arm, flow, cap, need, keep, shocks);
+                        eprintln!("{} {:?} {:?} {:?} need {}: {:.2} s", c.key, cap, arm, flow, need, o.secs);
+                        print_one(s, &o);
+                        done.push(o);
+                    }
+                }
+            }
+            // two runs the same to the bit (arm B, flow as offered, the last capacity rule and demand, shocked up)
+            let cap = *caps.last().unwrap();
+            let need = *needs_of.last().unwrap();
+            let a = play(s, Arm::B, Flow::Offered, cap, need, Some(1.1));
+            let b = play(s, Arm::B, Flow::Offered, cap, need, Some(1.1));
+            let bits = |r: &Run| -> Vec<u64> { r.months.iter().flat_map(|m| m.price.iter().chain(&m.stock).chain(&m.q).chain(&m.hours).chain(&m.rent).chain(&m.thrown).chain(&m.capacity).map(|x| x.to_bits())).collect() };
+            println!();
+            println!("  two runs (arm B, flow as offered, {}, {}, shocked up) are the same to the bit: {}", cap.name(), if need { "by need" } else { "fixed demand" }, if bits(&a) == bits(&b) { "yes" } else { "NO" });
+        }
+        summary(&setups, &done);
+        if let Some(dir) = out {
+            std::fs::create_dir_all(&dir).unwrap();
+            pictures(&setups, &done, std::path::Path::new(&dir));
+        }
+        eprintln!("all of step 2: {:.1} s", t0.elapsed().as_secs_f64());
+    }
+
+    fn months_of(l: &core::Line) -> String {
+        if !l.applies {
+            "-".into()
+        } else if l.met {
+            format!("{}", l.from.unwrap_or(0))
+        } else {
+            l.from.map_or("never".to_string(), |m| format!("late {m}"))
+        }
+    }
+
+    /// The largest swing after a shock and the months back of the slowest, against the rule's new rest,
+    /// with how many came back inside 36: for the co-products, and for the single goods.
+    fn shock_line(read: &[ShockGood]) -> (String, String) {
+        let part = |co: bool| -> String {
+            let g: Vec<&ShockGood> = read.iter().filter(|x| x.co == co).collect();
+            if g.is_empty() {
+                return "none".into();
+            }
+            let swing = g.iter().map(|x| x.swing).fold(0.0, f64::max);
+            let worst = if g.iter().any(|x| x.back_rest.is_none()) { "never".to_string() } else { format!("{}", g.iter().map(|x| x.back_rest.unwrap()).max().unwrap()) };
+            let met = g.iter().filter(|x| x.ruler_met()).count();
+            format!("{:.1}% back {} ({}/{} in 36)", swing * 100.0, worst, met, g.len())
+        };
+        (part(true), part(false))
+    }
+
+    fn print_one(s: &Setup, o: &One) {
+        let c = &s.case;
+        let sh = Shape::of(&c.problem, &c.main);
+        println!();
+        println!(
+            "-- {}, {}, capacity {}, demand {}: the bar {}",
+            o.arm.name(),
+            o.flow.name(),
+            o.cap.name(),
+            if o.need { "by need (read against the programme at the households' last asks)" } else { "fixed" },
+            if o.v.passes() { "MET" } else { "not met" }
+        );
+        println!(
+            "   lines (from month, of {BASE}, {} years): steady {}, prices {}, books {}, unwanted {}; error raw {}, grossed {}; hours / programme's {}; books {} (relative {})",
+            BASE / 12,
+            months_of(&o.v.lines[0]),
+            months_of(&o.v.lines[1]),
+            months_of(&o.v.lines[2]),
+            months_of(&o.v.lines[3]),
+            f(o.v.werr_raw),
+            o.v.werr_grossed.map_or("-".into(), f),
+            f(o.v.hours / c.answer.hours.max(1e-300)),
+            f(o.books),
+            f(o.books_rel)
+        );
+        println!("   largest move of a price in the last 50 months {:.2} per cent", o.v.last_move * 100.0);
+        if s.kind == "menu" {
+            println!("   hours from abroad, the last 12 months: {:.2} per cent", o.abroad_share * 100.0);
+        } else {
+            let mut co: Vec<String> = Vec::new();
+            for g in 0..sh.ng {
+                if sh.co[g] && o.lp_ref[g] > 1e-12 {
+                    let t = o.gross.as_ref().map_or(o.lp_ref[g], |gr| gr[g]);
+                    co.push(format!("{} {} against {} ({:+.1}%)", c.goods[g], f(o.v.price[g]), f(t), (o.v.price[g] / t - 1.0) * 100.0));
+                }
+            }
+            println!("   co-products the programme prices, mean of the last 12 months: {}", if co.is_empty() { "none".into() } else { co.join("; ") });
+            for u in &o.v.unwanted {
+                println!(
+                    "   unwanted co-product {} at {} (floor {}): a month over the last 50, beyond use {}, thrown {}, stocked {} (programme's surplus {})",
+                    c.goods[u.good],
+                    f(u.price),
+                    f(u.floor),
+                    f(u.beyond_use),
+                    f(u.thrown),
+                    f(u.stocked),
+                    f(u.lp_surplus)
+                );
+            }
+            for j in 0..sh.nr {
+                if sh.outs[j].len() > 1 {
+                    let worth: f64 = sh.outs[j].iter().map(|&(g, a)| a * o.v.price[g]).sum();
+                    let inputs: f64 = sh.ins[j].iter().map(|&(g, a)| a * o.v.price[g]).sum();
+                    let lpw: f64 = sh.outs[j].iter().map(|&(g, a)| a * o.lp_ref[g]).sum();
+                    println!(
+                        "   joint row {}: worth {} a unit at the market against its cost {}, the programme's worth {}; runs at {} (programme {})",
+                        c.rows[j],
+                        f(worth),
+                        f(c.problem.cost[j] + inputs),
+                        f(lpw),
+                        f(o.v.q[j]),
+                        f(c.answer.x[j])
+                    );
+                }
+            }
+        }
+        for (factor, read, _) in &o.shocks {
+            let (co, single) = shock_line(read);
+            println!("   shock x{factor}: co-products' largest swing {co}; single goods {single}");
+            if s.kind != "menu" {
+                for x in read {
+                    println!(
+                        "      {} {}: at month {BASE} {}, swing {:.1}%, new rest {} (back {}), programme {} (back {})",
+                        if x.co { "co" } else { "single" },
+                        c.goods[x.good],
+                        f(x.p_at),
+                        x.swing * 100.0,
+                        f(x.rest),
+                        x.back_rest.map_or("never".into(), |m| format!("in {m} months")),
+                        x.prog.map_or("-".into(), f),
+                        x.back_prog.map_or("never".into(), |m| format!("in {m} months"))
+                    );
+                }
+            }
+        }
+        println!("   time: {:.3} s for the run and its shocks (wall, one thread)", o.secs);
+    }
+
+    fn summary(setups: &[Setup], done: &[One]) {
+        println!();
+        println!("==== summary, step 2: {BASE} months ({} years) a run; shocks at month {BASE} to month {} ====", BASE / 12, BASE + AFTER);
+        println!(
+            "{:<13} {:<8} {:<6} {:<3} {:<7} {:<4} {:<9} {:<9} {:>8} {:>8} {:>7} {:<30} {:<30} {:>7}",
+            "case", "capacity", "demand", "arm", "flow", "bar", "steady", "prices", "err raw", "err grs", "hrs/lp", "shock up: co swing, back", "shock down: co swing, back", "secs"
+        );
+        for o in done {
+            let s = &setups[o.setup];
+            let up = o.shocks.iter().find(|x| x.0 > 1.0).map(|x| shock_line(&x.1).0);
+            let down = o.shocks.iter().find(|x| x.0 < 1.0).map(|x| shock_line(&x.1).0);
+            println!(
+                "{:<13} {:<8} {:<6} {:<3} {:<7} {:<4} {:<9} {:<9} {:>8} {:>8} {:>7} {:<30} {:<30} {:>7.2}",
+                s.case.key,
+                if o.cap == Cap::Frozen { "frozen" } else { "follows" },
+                if o.need { "need" } else { "fixed" },
+                if o.arm == Arm::A { "A" } else { "B" },
+                if o.flow == Flow::Today { "today" } else { "offered" },
+                if o.v.passes() { "met" } else { "not" },
+                months_of(&o.v.lines[0]),
+                months_of(&o.v.lines[1]),
+                f(o.v.werr_raw),
+                o.v.werr_grossed.map_or("-".into(), f),
+                f(o.v.hours / s.case.answer.hours.max(1e-300)),
+                up.unwrap_or("-".into()),
+                down.unwrap_or("-".into()),
+                o.secs
+            );
+        }
+        let books = done.iter().map(|o| o.books).fold(0.0, f64::max);
+        let rel = done.iter().map(|o| o.books_rel).fold(0.0, f64::max);
+        let small = done.iter().filter(|o| setups[o.setup].kind == "hand").map(|o| o.books).fold(0.0, f64::max);
+        println!("the books' largest gap in any month of any run: {} absolute ({} on the hand cases), {} relative to the good's make and stock", f(books), f(small), f(rel));
+    }
+
+    /// One panel of a picture: a run, and where it is a shock's, the goods' reading after it.
+    struct Panel<'a> {
+        label: String,
+        run: &'a Run,
+        shock: Option<&'a [ShockGood]>,
+    }
+
+    /// Price paths, panel by panel, two to a row: each good its colour, on a logarithm; a shock's panel
+    /// draws the shock's month, the 36-month mark and the band of a tenth about each good's new rest.
+    fn draw(path: &std::path::Path, title: &str, sub: &str, goods: &[(usize, &str)], panels: &[Panel], duals: Option<&[f64]>) {
+        let cols = panels.len().clamp(1, 2);
+        let rows = panels.len().div_ceil(2).max(1);
+        let (pw, ph) = (720usize, 520usize);
+        let legend_rows = goods.len().div_ceil(6);
+        let (w, h) = (90 + cols * pw, 100 + rows * ph + 30 * legend_rows + 20);
+        let mut img = Image::new(w, h, [255, 255, 255]);
+        img.text(30, 16, title, 3, [20, 20, 20]);
+        img.text(30, 42, sub, 2, [80, 80, 80]);
+        for (pi, pn) in panels.iter().enumerate() {
+            let x0 = 90 + (pi % 2) as i64 * pw as i64;
+            let y0 = 100 + (pi / 2) as i64 * ph as i64 + 40;
+            let x1 = x0 + pw as i64 - 110;
+            let y1 = y0 + ph as i64 - 110;
+            let months = pn.run.months.len() - 1;
+            let (mut lo, mut hi) = (f64::INFINITY, 0.0f64);
+            for m in &pn.run.months {
+                for &(g, _) in goods {
+                    let x = m.price[g];
+                    if x > 1e-12 {
+                        lo = lo.min(x);
+                        hi = hi.max(x);
+                    }
+                }
+            }
+            if let Some(d) = duals {
+                for &(g, _) in goods {
+                    if d[g] > 1e-12 {
+                        lo = lo.min(d[g]);
+                        hi = hi.max(d[g]);
+                    }
+                }
+            }
+            if !lo.is_finite() {
+                lo = 1e-3;
+                hi = 1.0;
+            }
+            let (ly0, ly1) = ((lo * 0.8).log10().floor(), (hi * 1.25).log10().ceil());
+            let ly1 = if ly1 <= ly0 { ly0 + 1.0 } else { ly1 };
+            let px = |t: usize| x0 + (t as f64 / months.max(1) as f64 * (x1 - x0) as f64) as i64;
+            let py = |v: f64| y1 - ((v.max(1e-300).log10().clamp(ly0, ly1) - ly0) / (ly1 - ly0) * (y1 - y0) as f64) as i64;
+            img.text(x0 as usize, (y0 - 26) as usize, &pn.label, 2, [20, 20, 20]);
+            for e in (ly0 as i32)..=(ly1 as i32) {
+                let y = py(10f64.powi(e));
+                img.line(x0, y, x1, y, [228, 228, 228]);
+                img.text((x0 - 70).max(0) as usize, (y - 5).max(0) as usize, &format!("1E{e}"), 2, [90, 90, 90]);
+            }
+            let step = if months > 360 { 10 } else { 5 };
+            for yr in (0..=months / 12).step_by(step) {
+                let x = px(yr * 12);
+                img.line(x, y0, x, y1, [236, 236, 236]);
+                img.text((x - 8).max(0) as usize, y1 as usize + 8, &format!("{yr}"), 2, [90, 90, 90]);
+            }
+            img.text((x0 + 250) as usize, y1 as usize + 26, "YEARS", 2, [60, 60, 60]);
+            if let Some(read) = pn.shock {
+                let xs = px(BASE);
+                for (k, &(g, _)) in goods.iter().enumerate() {
+                    if let Some(x) = read.iter().find(|x| x.good == g) {
+                        let col = palette(k);
+                        let light = [(col[0] as u16 / 4 + 190) as u8, (col[1] as u16 / 4 + 190) as u8, (col[2] as u16 / 4 + 190) as u8];
+                        img.rect(xs, py(x.rest * 1.1), x1, py(x.rest / 1.1), light);
+                    }
+                }
+                let x36 = px(BASE + 36);
+                img.thick(xs, y0, xs, y1, 2, [120, 120, 120]);
+                img.thick(x36, y0, x36, y1, 2, [200, 60, 60]);
+                img.text((x36 + 4) as usize, (y0 + 4) as usize, "36 MONTHS", 2, [200, 60, 60]);
+            }
+            img.frame(x0, y0, x1, y1, [60, 60, 60]);
+            for (k, &(g, _)) in goods.iter().enumerate() {
+                let col = palette(k);
+                if let Some(d) = duals {
+                    if d[g] > 1e-12 {
+                        let y = py(d[g]);
+                        let mut x = x0;
+                        while x < x1 {
+                            img.thick(x, y, (x + 10).min(x1), y, 2, col);
+                            x += 18;
+                        }
+                    }
+                }
+                for t in 1..=months {
+                    let (a, b) = (pn.run.months[t - 1].price[g], pn.run.months[t].price[g]);
+                    img.thick(px(t - 1), py(a), px(t), py(b), 3, col);
+                }
+            }
+        }
+        for (k, &(_, name)) in goods.iter().enumerate() {
+            let col = palette(k);
+            let x = 90 + (k % 6) * 230;
+            let y = h - 20 - 30 * legend_rows + 30 * (k / 6);
+            img.rect(x as i64, y as i64, x as i64 + 22, y as i64 + 12, col);
+            img.text(x + 28, y, &name.chars().take(24).collect::<String>().to_uppercase(), 2, col);
+        }
+        img.save(path).unwrap();
+    }
+
+    /// The goods a case's pictures draw: its joint rows' outputs and its final goods, at most twelve.
+    fn drawn(s: &Setup) -> Vec<(usize, &'static str)> {
+        let c = &s.case;
+        let sh = Shape::of(&c.problem, &c.main);
+        let mut g: Vec<usize> = Vec::new();
+        for j in 0..sh.nr {
+            if sh.outs[j].len() > 1 {
+                for &(x, _) in &sh.outs[j] {
+                    if !g.contains(&x) {
+                        g.push(x);
+                    }
+                }
+            }
+        }
+        for x in 0..sh.ng {
+            if c.problem.demand[x] > 0.0 && !g.contains(&x) {
+                g.push(x);
+            }
+        }
+        g.truncate(12);
+        g.into_iter().map(|x| (x, c.goods[x])).collect()
+    }
+
+    fn label(o: &One, what: &str) -> String {
+        format!(
+            "{}: {}, {}, CAPACITY {}{}. BAR {}, ERROR {}",
+            what,
+            if o.arm == Arm::A { "ARM A" } else { "ARM B" },
+            if o.flow == Flow::Today { "FLOW TODAY" } else { "FLOW OFFERED" },
+            o.cap.name().to_uppercase(),
+            if o.need { ", BY NEED" } else { "" },
+            if o.v.passes() { "MET" } else { "NOT MET" },
+            f(o.v.werr_grossed.unwrap_or(o.v.werr_raw))
+        )
+    }
+
+    fn pictures(setups: &[Setup], done: &[One], dir: &std::path::Path) {
+        let score = |o: &One| if o.v.passes() { 0.0 } else { 1e6 } + o.v.werr_grossed.unwrap_or(o.v.werr_raw);
+        for (si, s) in setups.iter().enumerate() {
+            if s.kind == "menu" {
+                continue;
+            }
+            let goods = drawn(s);
+            let key = s.case.key;
+            // the best and the worst arm, frozen above following use, fixed demand
+            let mut panels = Vec::new();
+            for cap in [Cap::Frozen, Cap::Following] {
+                let mine: Vec<&One> = done.iter().filter(|o| o.setup == si && o.cap == cap && !o.need).collect();
+                if mine.is_empty() {
+                    continue;
+                }
+                let best = mine.iter().min_by(|a, b| score(a).total_cmp(&score(b))).unwrap();
+                let worst = mine.iter().max_by(|a, b| score(a).total_cmp(&score(b))).unwrap();
+                panels.push(Panel { label: label(best, "BEST"), run: best.run.as_ref().unwrap(), shock: None });
+                panels.push(Panel { label: label(worst, "WORST"), run: worst.run.as_ref().unwrap(), shock: None });
+            }
+            let title = format!("{}: PRICES BY MONTH, {} MONTHS ({} YEARS)", s.case.name.to_uppercase(), BASE, BASE / 12);
+            let sub = "ONE TOWN, NO TRADE, NO CARRIAGE. TOP: CAPACITY FROZEN; BELOW: FOLLOWING USE. DASHED: THE PROGRAMME'S DUAL. LOG SCALE, HOURS A UNIT.";
+            let file = dir.join(format!("matter-probe-2-{key}.png"));
+            draw(&file, &title, sub, &goods, &panels, Some(&s.lp.prices));
+            println!("{}", file.display());
+            // fixed demand beside demand by need, each shocked up (where the case has households)
+            if s.hh.is_some() {
+                let mut panels = Vec::new();
+                for need in [false, true] {
+                    if let Some(o) = done.iter().find(|o| o.setup == si && o.cap == Cap::Frozen && o.need == need && o.arm == Arm::B && o.flow == Flow::Offered) {
+                        if let Some((_, read, Some(r))) = o.shocks.iter().find(|x| x.0 > 1.0) {
+                            panels.push(Panel { label: format!("{}: ARM B, FLOW OFFERED, FROZEN; UP A TENTH AT MONTH {BASE}", if need { "BY NEED (THE HEADS)" } else { "FIXED (MEAT)" }), run: r, shock: Some(read) });
+                        }
+                    }
+                }
+                let title = format!("{}: FIXED DEMAND BESIDE DEMAND BY NEED, {} MONTHS ({} YEARS)", s.case.name.to_uppercase(), BASE + AFTER, (BASE + AFTER) / 12);
+                let sub = "GREY: THE SHOCK. RED: 36 MONTHS AFTER. SHADED: A TENTH EITHER SIDE OF EACH GOOD'S NEW REST. ONE TOWN, NO TRADE, NO CARRIAGE.";
+                let file = dir.join(format!("matter-probe-2-{key}-need.png"));
+                draw(&file, &title, sub, &goods, &panels, None);
+                println!("{}", file.display());
+            }
+            // one shock's path: arm B, flow as offered, following use, up and down
+            if let Some(o) = done.iter().find(|o| o.setup == si && o.cap == Cap::Following && !o.need && o.arm == Arm::B && o.flow == Flow::Offered) {
+                let panels: Vec<Panel> = o
+                    .shocks
+                    .iter()
+                    .filter_map(|(factor, read, r)| r.as_ref().map(|r| Panel { label: format!("X{factor} AT MONTH {BASE}: ARM B, FLOW OFFERED, FOLLOWING USE"), run: r, shock: Some(read) }))
+                    .collect();
+                let title = format!("{}: A SHOCK OF A TENTH TO ITS DEMAND, {} MONTHS ({} YEARS)", s.case.name.to_uppercase(), BASE + AFTER, (BASE + AFTER) / 12);
+                let sub = "GREY: THE SHOCK. RED: 36 MONTHS AFTER. SHADED: A TENTH EITHER SIDE OF EACH GOOD'S NEW REST (THE MEAN OF ITS LAST 60 MONTHS). ONE TOWN, NO TRADE.";
+                let file = dir.join(format!("matter-probe-2-{key}-shock.png"));
+                draw(&file, &title, sub, &goods, &panels, None);
+                println!("{}", file.display());
+            }
+        }
+    }
 }
