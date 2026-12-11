@@ -1293,6 +1293,10 @@ mod tests {
             zero.insert(list.into(), Value::Array(entries.iter().filter(|e| first(e)).map(unstaged).collect()));
             tree.insert(list.into(), Value::Array(entries.iter().filter(|e| !first(e)).cloned().collect()));
         }
+        // the news's shares are stage 0's (they say no stage)
+        if let Some(news) = all.get("news") {
+            zero.insert("news".into(), news.clone());
+        }
         (toml::to_string(&zero).unwrap(), toml::to_string(&tree).unwrap())
     }
 
