@@ -31,7 +31,7 @@ A toy that moves plates, not a model of the mantle. Every rule is in kilometres 
   - None was: the plates part. The gap is filled from its edges inward. Continental crust beside it is stretched, thinning by e for each 40 km of opening (a **rift**); below 22 km, or beside ocean, the gap is new ocean floor (a **ridge**).
   - Four **hotspots** sit still under the moving plates and add 30 km of crust an era at their middle (a bell 20 km wide): chains of volcanic islands. Thickened crust settles back with an e-folding time of 250 Myr (125 under the sea), so old belts wear low.
 - **At the start of each era** the plates' headings drift (a random turn), and are turned away from the middle of the continents by a share three times their gathering (the length of the mean of the floating crust's positions: 1 when all of it is in one place, near 0 when it is spread round the ball). This is the toy's supercontinent cycle: gathered land warms the mantle under it, which rises and breaks it up. Without it the continents of a planet this small gathered again into one by today on most seeds (part "Numbers"). The first era always splits the plate with the most continent along a ragged line through the middle of its continents (the supercontinent breaks); later eras split it with a chance of one half, and again while there are fewer than six plates. A plate under 1 per cent of the surface is taken in by the neighbour it shares the longest edge with.
-- **Heights** (`raw_height`), before the sea is put on: continents 250 m at 35 km of crust and 150 m higher for each km more (as ice floats); the ocean floor 2,600 m down at the ridge, sinking 330 m for each square root of a million years of age to 6,000 m, and raised 350 m for each km of volcanic crust over 7 km; today's trenches 2,500 m deeper in a bell 25 km wide on the side that goes down; today's arcs up to 1,200 m higher. Smoothed over about 12 km so that a continent's edge falls as a slope, roughened by noise of 350 m at 90 km read where the crust was made (so the roughness moves with the crust), and lifted and lowered by broad swells of the mantle 300 km across that stay put as the crust passes. The sea's level is then set so that land is 30 per cent of the surface, today and in each era of the past. No erosion: that is stage 4.
+- **Heights** (`raw_height`), before the sea is put on: continents 250 m at 35 km of crust and 150 m higher for each km more (as ice floats); the ocean floor 2,600 m down at the ridge, sinking 330 m for each square root of a million years of age to 6,000 m, and raised 350 m for each km of volcanic crust over 7 km; today's trenches 2,500 m deeper in a bell 25 km wide on the side that goes down; today's arcs up to 1,200 m higher (`arc_bump_m`). Smoothed over about 12 km so that a continent's edge falls as a slope, roughened by noise of 350 m at 90 km (`rough_m`) read where the crust was made (so the roughness moves with the crust), and lifted and lowered by broad swells of the mantle 300 km across that stay put as the crust passes. The sea's level is then set so that land is 30 per cent of the surface, today and in each era of the past. No erosion: that is stage 4.
 
 ### What each cell keeps for stage 3
 
@@ -1701,3 +1701,69 @@ Built on 5 December 2026. 0.3.0 is the first version whose land is a piece of a 
 - **The zigzag lines in the hills at Sunwater** are roads: a course over ground steeper than a cart's limit climbs in short hairpins, since nothing prices a corner, and it is drawn as it is kept (docs/rules/courses.md, "What is left" and "Zigzags": the game should ease it when it draws it). Seen at 48.6, 36.0 on planet 23 (`before/sunwater-zigzag.png`); not mended here.
 - **Not looked into:** the pale blank lots by towns in 1900, a steep stream drawn as a doubled line.
 - **A closed lake is still drawn and used as fresh.**
+
+## The lowland's rulers (10 December 2026)
+
+The planet's land is upland almost everywhere. Of the land people farm in 1800 on the gate's eight areas, a fifth of the links between neighbouring cells of 2 km step more than 53 m (1 in 37.7), where the lowlands the economies of 1750 to 1900 grew on step so in 0 to 7 per cent of theirs. Two causes stand out in how the land is made. The arcs build several times the crust Earth's do: 4 km³ for each km² of ocean floor that goes down, where Earth's arcs add about 2.5 km³ a year (Scholl and von Huene 2009, a USGS abstract) as about 3 km² of floor goes down, some 0.8 km³ a km². And the rivers' load builds nothing on land: it is laid under the sea or taken off the planet, so no delta or coastal plain forms. This section is the first of four steps that mend both from their causes, each born asleep, and measure them together before the globe's model 2 is switched on once.
+
+### Three of the plates' numbers made settings
+
+Three numbers in `plates.rs` became settings, each at the value the code had:
+
+- `arc_bump_m`, 1,200: a height given to the arcs active in an era, at the middle of the arc's bell, on top of what their crust holds up. It is not isostatic, and in deep time it stands under each era's wear and goes when the arc moves on.
+- `rough_m`, 350: the roughness laid on the heights after the 12 km smoothing (noise 90 km across with octaves down to about 6 km, moving with the crust).
+- `crust_noise_km`, 5: how far the continents' first crust departs from its 34 km (noise 250 km across, about 750 m of height either way).
+
+With `swell_m` (500) they are the three heights that come from numbers rather than causes; `arc_yield_km` (4) was a setting already. A kept planet's name is made from its settings written out (the core's `globeland::cache_path`), so a new setting always written would rename every planet. Each of the three is therefore written only when it is not today's value (serde's `skip_serializing_if`), and every planet keeps its name and its land: the small planet's three fingerprints are held to main's in `tests/lowland.rs`, and planet 1 at full size gave the same plates, rock, worn land and handed-over area, to the bit, as before (af20e9d67c1e2bc3, e33a8b2af03fd23b, 4b4dc21f455b130e, dc2ff9bec780f185). The names of planets 1 to 8 and the gate's eight are unchanged.
+
+### The rulers
+
+`cargo run --profile work -p isostate-core --example lowland -- --cache DIR --out DIR --arms "today:;arcs:arc_yield_km=0.8,arc_bump_m=0"` measures, for planets 1 to 8 and the gate's eight, each arm's planet against Earth (the example's head says how each ruler is taken). An arm is a set of the globe's settings. The example makes each arm's planet, keeps its played area in a folder of the arm's own under the name the game gives the planet as it comes, and plays the game there to 1800 (the game's rules, the settled start, six families), so that the farmed land is the game's own. It changes nothing of the game's.
+
+| ruler | where | Earth |
+|---|---|---|
+| land under 200 m, under 500 m; median; over 2 km | the whole worn planet, ice left out | 28 / 56 %, 417 m, 11 % (all land); 30 / 60 %, 376 m, 6 % (without Antarctica and Greenland) |
+| low links over 53 m | links between two cells both under 200 m, on the played area | real lowlands 0 to 1 %; the Pennines' valley floors 12 % |
+| level cells, best 40 km square | cells whose four links all step 20 m or less; the 20 by 20 cells with most | Kantō plain 100 %, Po 98, Midlands 66, Paris 53, Bohemia 36, Saxony 13, Wales 2, Pennines 1, Swiss plateau 1 |
+| level links at 9 km | points 9 km apart over the played area, stepping under 36 m (8 m a 2 km) | the regions round Paris 71 %, the Ruhr 62, the Midlands 55, Saxony 50, the Pennines 44, the Po 36, Kantō 36, Bohemia 32, Wales 28, Switzerland 16 |
+| broad tilt | the mean step between 10 km means, over links of land farmed or built on in 1800 | lowlands 1 to 4 m, Bohemia 9, Saxony 8, the Pennines 16 |
+| lived-on links over 53 m | links of land farmed or built on in 1800 | lowlands 0 to 7 %, uplands 34 to 50 % |
+| copper and gold within 300 m, limestone and chalk at the surface, islands of 50 to 5,000 km², the young ranges' height | the whole planet | none: what an arm may lose, set against today |
+
+Earth's heights are ETOPO1, NOAA's one arc-minute grid of the ice's surface, read at 20,000 points of an equal-area lattice through OpenTopoData's public service. The squares and the regions are SRTM version 3 at 3 arc-seconds, read the same way at 500 m and taken in cells of 2 km as the game takes its own. They are rulers, not targets: no number of the making is to be chosen to bring the land to them.
+
+### The first measure: the arcs at Earth's yield, then the noises off
+
+Three arms on the sixteen areas (planets 1 to 8 and the gate's eight, 14 planets), measured through the whole making and played to 1800:
+
+- **today**, the planet as it comes;
+- **arcs**: `arc_yield_km` 0.8 (Earth's, above), `arc_bump_m` 0, and `rock.arc_km` 0.4 in place of 2, so that an arc needs a fifth of the gain it needed to lay granite, copper and gold;
+- **quiet**: the arcs, and the three noises off (`swell_m`, `rough_m`, `crust_noise_km` at 0).
+
+Means of the eight planets (the whole planet) and of their played areas, link shares pooled; planets 1 to 8 first, the gate's eight after the stroke:
+
+| | today | arcs | quiet | Earth |
+|---|---|---|---|---|
+| land under 200 m | 23.6 / 20.6 % | 27.9 / 25.8 | 34.0 / 29.1 | 28 to 30 |
+| land under 500 m | 49.3 / 45.2 % | 56.8 / 54.2 | 68.9 / 59.5 | 56 to 60 |
+| median height | 513 / 572 m | 423 / 453 | 325 / 410 | 376 to 417 |
+| land over 2 km | 6.0 / 6.7 % | 2.9 / 2.5 | 1.6 / 2.7 | 6 (11 with the ice sheets) |
+| highest point | 4,831 / 5,364 m | 4,335 / 4,539 | 3,717 / 3,817 | |
+| low links over 53 m | 15.9 / 20.8 % | 12.5 / 12.4 | 5.9 / 5.1 | 0 to 1 |
+| level cells, best 40 km square | 32 / 28 % | 47 / 63 | 72 / 60 | Kantō 100 ... Saxony 13 |
+| level links at 9 km | 18.8 / 19.2 % | 27.6 / 30.6 | 42.9 / 37.5 | 16 to 71 |
+| lived-on links over 53 m, 1800 | 21.7 / 17.7 % | 12.4 / 11.8 | 9.1 / 9.1 | lowlands 0 to 7 |
+| broad tilt, lived on, 1800 | 20.4 / 19.0 m | 14.3 / 14.0 | 11.5 / 11.7 | lowlands 1 to 4, Pennines 16 |
+| copper / gold within 300 m | 0.64 / 0.29 % ; 0.94 / 0.46 | 1.18 / 0.46 ; 2.12 / 0.85 | 1.03 / 0.42 ; 2.18 / 0.86 | |
+| limestone and chalk at the surface | 16.8 / 13.9 % | 15.7 / 13.8 | 12.3 / 10.4 | |
+| islands of 50 to 5,000 km² | 44 / 42 | 32 / 18 | 20 / 18 | |
+
+What it says:
+
+- **The arcs at Earth's yield do most of the work, and alone bring the planet's heights to Earth's**: under 200 m, under 500 m and the median each fall inside or beside Earth's band. They cut the rough low links by a fifth to two fifths (still far above the lowlands'), cut the farmed land's rough links by about two fifths and its broad tilt by 30 per cent, and raise the level land by about half.
+- **The noises off take the land further,** past Earth's share under 200 m on planets 1 to 8 (34 against 28 to 30 per cent). Its farmed land tilts less than the Pennines' (11.5 m against 16), still three to ten times the lowlands'.
+- **Mountains go.** Land over 2 km falls from Earth's 6 per cent to 2 or 3, and the highest points by 500 to 1,500 m: the arcs were standing in for the Andes' shortening, which nothing yet makes.
+- **What is lost:** island arcs (44 to 32 and 20 on planets 1 to 8, 42 to 18 on the gate's) and, with the noises, a quarter of the limestone at the surface. Copper and gold are not lost but nearly doubled, though `rock.arc_km` was scaled by the same fifth as the yield; why is not yet known.
+- **Each arm is a different planet,** not the same one lowered: the first crust and the arcs move the welds and the splits, so the continents lie elsewhere and the played area is found elsewhere. The comparison is between spreads of planets, not place by place.
+
+The steps after this one add the rivers' load (`wear.delta`, `deep.delta`, `ice.river_fill`), which builds plains that this measure has none of, and measure all the arms together before model 2 is switched on.

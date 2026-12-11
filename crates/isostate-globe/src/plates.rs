@@ -964,9 +964,11 @@ impl<'a> World<'a> {
         let raw: Vec<f32> = {
             let c = &self.crust;
             let arc = &self.arc_now;
+            // today's arcs stand `arc_bump_m` above what their crust holds up (1,200 m as the game comes)
+            let bump = self.s.arc_bump_m as f32;
             (0..n)
                 .into_par_iter()
-                .map(|i| raw_height(c.kind[i], (t_now as f32 - c.born[i]).max(0.0), c.thick[i]) + 1200.0 * arc[i])
+                .map(|i| raw_height(c.kind[i], (t_now as f32 - c.born[i]).max(0.0), c.thick[i]) + bump * arc[i])
                 .collect()
         };
         let mut raw = raw;
@@ -1030,12 +1032,13 @@ impl<'a> World<'a> {
         let rk = self.s.radius_km;
         let seed = self.noise_seed;
         let swell = self.s.swell_m;
+        let rough_m = self.s.rough_m;
         let origin = &self.crust.origin;
         let grid = &self.grid;
         (0..n)
             .into_par_iter()
             .map(|i| {
-                let rough = 350.0 * fbm(d3(origin[i]), rk, 90.0, seed, 5, 0.55);
+                let rough = rough_m * fbm(d3(origin[i]), rk, 90.0, seed, 5, 0.55);
                 // the mantle's swells and basins stay where they are as the crust passes over
                 let lift = swell * fbm(grid.centre(i), rk, 300.0, seed ^ 0xD7, 3, 0.5) * 2.0;
                 smooth[i] + (rough + lift) as f32
@@ -1402,7 +1405,7 @@ pub fn make(seed: u64, s: &Settings) -> Planet {
             .collect(),
         thick: (0..n)
             .into_par_iter()
-            .map(|c| if score[c] < cut { (34.0 + 5.0 * fbm(grid.centre(c), rk, 250.0, tseed ^ 2, 3, 0.5)) as f32 } else { 7.0 })
+            .map(|c| if score[c] < cut { (34.0 + s.crust_noise_km * fbm(grid.centre(c), rk, 250.0, tseed ^ 2, 3, 0.5)) as f32 } else { 7.0 })
             .collect(),
         what: vec![What::Nothing; n],
         gain: vec![0.0; n],
