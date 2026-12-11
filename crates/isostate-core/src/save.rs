@@ -331,12 +331,16 @@ pub struct Game {
 pub struct Switches {
     pub settlers: Option<bool>,
     pub ideas_by_sea: Option<bool>,
+    /// The experimental rules (`experimental.rs`, docs/designs/experimental.md):
+    /// the newest switches, not yet the game's, laid on the start before the
+    /// two above. Off as every game comes.
+    pub experimental: bool,
 }
 
 impl Switches {
-    /// Both as the start has them.
+    /// Both as the start has them, and the game's rules.
     pub fn plain(&self) -> bool {
-        self.settlers.is_none() && self.ideas_by_sea.is_none()
+        self.settlers.is_none() && self.ideas_by_sea.is_none() && !self.experimental
     }
 
     /// `P`, a start already made, with these switches set, and the switches
@@ -344,6 +348,9 @@ impl Switches {
     /// already has it is the start's own, None. Only the switch is thrown, as
     /// the Rules tab throws it; the rule's numbers are the start's.
     pub fn set(self, P: &mut Params) -> Switches {
+        if self.experimental {
+            crate::experimental::lay(P).expect("the experimental rules are set as --set sets them (tests/experimental.rs)");
+        }
         let settlers = self.settlers.filter(|&on| on != P.immigration.enabled);
         if let Some(on) = settlers {
             P.immigration.enabled = on;
@@ -352,7 +359,7 @@ impl Switches {
         if let Some(on) = ideas_by_sea {
             P.abroad.ideas = on;
         }
-        Switches { settlers, ideas_by_sea }
+        Switches { settlers, ideas_by_sea, experimental: self.experimental }
     }
 }
 
@@ -372,7 +379,7 @@ impl Game {
     /// Its save keeps the year (`Save::to`), and loading plays it to the same.
     pub fn under_to(rules: Rules, seed: u64, families: usize, started: u64, to: i64) -> Result<Game, String> {
         let P = params_to(rules, seed, families, to)?;
-        Ok(Game { sim: sim::start(&P, rules.content()), rules, orders: Vec::new(), started, month: 0, waiting: Vec::new(), outcomes: Vec::new(), begun: Switches::default() })
+        Ok(Game { sim: sim::try_start(&P, rules.content())?, rules, orders: Vec::new(), started, month: 0, waiting: Vec::new(), outcomes: Vec::new(), begun: Switches::default() })
     }
 
     /// A new game begun at landfall, one town in a corner with the rules that
@@ -381,7 +388,7 @@ impl Game {
     pub fn landfall_to(rules: Rules, seed: u64, families: usize, started: u64, to: i64) -> Result<Game, String> {
         let mut P = params_to(rules, seed, families, to)?;
         crate::landfall::landfall(&mut P);
-        Ok(Game { sim: sim::start(&P, rules.content()), rules, orders: Vec::new(), started, month: 0, waiting: Vec::new(), outcomes: Vec::new(), begun: Switches::default() })
+        Ok(Game { sim: sim::try_start(&P, rules.content())?, rules, orders: Vec::new(), started, month: 0, waiting: Vec::new(), outcomes: Vec::new(), begun: Switches::default() })
     }
 
     /// A new game played to the year `to`, from landfall or the settled
@@ -409,7 +416,7 @@ impl Game {
         }
         let begun = switches.set(&mut P);
         island.set(&mut P)?;
-        Ok(Game { sim: sim::start(&P, rules.content()), rules, orders: Vec::new(), started, month: 0, waiting: Vec::new(), outcomes: Vec::new(), begun })
+        Ok(Game { sim: sim::try_start(&P, rules.content())?, rules, orders: Vec::new(), started, month: 0, waiting: Vec::new(), outcomes: Vec::new(), begun })
     }
 
     /// FOR THE TESTS: a game on the tests' frozen island (`params::
@@ -433,7 +440,7 @@ impl Game {
         }
         let begun = switches.set(&mut P);
         island.set(&mut P)?;
-        Ok(Game { sim: sim::start(&P, rules.content()), rules, orders: Vec::new(), started, month: 0, waiting: Vec::new(), outcomes: Vec::new(), begun })
+        Ok(Game { sim: sim::try_start(&P, rules.content())?, rules, orders: Vec::new(), started, month: 0, waiting: Vec::new(), outcomes: Vec::new(), begun })
     }
 
     /// The island's settings the game was made with (island.rs): None where a
@@ -632,6 +639,7 @@ impl Game {
             landfall: self.sim.params.start.landfall,
             settlers: self.begun.settlers,
             ideas_by_sea: self.begun.ideas_by_sea,
+            experimental: self.begun.experimental,
             island: self.island(),
             to: (self.to() != content_last_year(self.rules)).then_some(self.to()),
             orders: self.orders.clone(),
@@ -693,6 +701,11 @@ pub struct Save {
     /// Ideas by sea (`abroad.ideas`) as the game began, as `settlers` is.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ideas_by_sea: Option<bool>,
+    /// Begun under the experimental rules (`Switches::experimental`), and
+    /// played again under them. Left out of the file for a game under the
+    /// game's rules, so every such save is written as it always was.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub experimental: bool,
     /// The island's settings the game was made with (island.rs), those that
     /// are not as the island comes: `"island": {"rain": 600.0, "coal": 2.0}`.
     /// Left out of the file when there are none, so every save made before
@@ -860,7 +873,7 @@ pub fn load(save: &Save, each_year: impl FnMut(&Sim)) -> Result<Loaded, String> 
     // played to the year it was begun to (a save that does not say is a game to 1900)
     let to = save.last_year_of_game();
     // and from the start it says, with the start's switches as it began
-    let switches = Switches { settlers: save.settlers, ideas_by_sea: save.ideas_by_sea };
+    let switches = Switches { settlers: save.settlers, ideas_by_sea: save.ideas_by_sea, experimental: save.experimental };
     // and on the piece of a globe its settings made (island.rs)
     let game = Game::begin_with(save.played_under(), save.seed, save.families, save.started, to, save.landfall, switches, &save.island)?;
     replay(save, game, each_year)
@@ -880,7 +893,7 @@ pub fn load_on_test_island(save: &Save, each_year: impl FnMut(&Sim)) -> Result<L
     if save.refused().is_none() {
         return Err("this save stands on a piece of a globe: load plays it".to_string());
     }
-    let switches = Switches { settlers: save.settlers, ideas_by_sea: save.ideas_by_sea };
+    let switches = Switches { settlers: save.settlers, ideas_by_sea: save.ideas_by_sea, experimental: save.experimental };
     let game = Game::on_test_island(save.played_under(), save.seed, save.families, save.started, save.last_year_of_game(), !save.land, save.landfall, switches, &save.island)?;
     replay(save, game, each_year)
 }

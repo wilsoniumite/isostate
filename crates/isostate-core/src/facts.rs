@@ -166,7 +166,9 @@ pub fn makers(r: &RunResult, k: usize) -> Vec<bool> {
             None => st.f_town[f],
         };
         if t < T {
-            made[t * G + C.method_out[st.f_method[f]]] = true;
+            for &(g, _) in &C.method_outputs[st.f_method[f]] {
+                made[t * G + g] = true;
+            }
         }
     }
     made

@@ -2,6 +2,14 @@
 
 What changed for a player in each marked version, the newest first. The game shows the newest version's part at the head of its What's new card (H, then What's new), and the version's page on GitHub begins with it (docs/RELEASING.md). Each point is a bold lead and a few short sentences, in the interface's own words (docs/designs/words.md). The account of the work day by day is [DEVLOG.md](DEVLOG.md), which the same card lists below.
 
+## 0.4.2
+
+**Sea lanes.** The Traffic view draws shipping as ships sail it. Lanes run port to port in smooth courses, clear of the shore. The busiest are the widest. A landing is a short spur off its shore.
+
+## 0.4.1
+
+**Experimental rules.** Rules on the start page plays the newest systems before they are the game's. They are the lowland, technology by sea and by its causes, history's acts and monthly reviews. They have not passed the game's checks yet, and their planet is another. It is off unless chosen, and a saved game remembers it.
+
 ## 0.4.0
 
 **Climbs above 1,500 m.** Canals and railways now pay for every metre they climb, above 1,500 m too. No more canals on high plateaus.

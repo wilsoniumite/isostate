@@ -441,10 +441,15 @@
 # rail log sample by sample, its quantities and its works; no fact moves
 # (taken on the batch of rail-price, rail-bank and rail-drawn merged into
 # main)
+# Taken: roles part 2 on main at f1c0b83f: the run file's header writes each
+# sector's field beside it, and nothing else moved
+# Taken: Taken again on night/g-batch-clock-next with main at 22e4a46a merged
+# in: the railway's course on in the game meets roles part 2's sector field in
+# the record's header; husbandry bought and history's book are asleep
 1750-1900 economy  0x8818188b23af36a3
 1750-1900 books    0x0326926b0af05c44
 1750-1900 news     0x5bdd8d3378b205f5
 1901-2050 economy  0xc102bd67ad0a4b4f
 1901-2050 books    0xb992880ad9199be9
 1901-2050 news     0x275474fd99c9759e
-1901-2050 run.bin  0x95f983708de8d15e
+1901-2050 run.bin  0x809c558667a68bc0

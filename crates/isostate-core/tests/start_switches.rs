@@ -37,7 +37,7 @@ fn throw(name: &str, on: bool) -> Order {
     Order::ByHand { edit: Edit::Rule { name: name.to_string(), value: serde_json::json!(on) } }
 }
 
-const NO_SETTLERS: Switches = Switches { settlers: Some(false), ideas_by_sea: None };
+const NO_SETTLERS: Switches = Switches { settlers: Some(false), ideas_by_sea: None, experimental: false };
 
 #[test]
 fn begun_with_the_starts_own_switches_a_game_is_the_one_the_old_ways_begin() {
@@ -51,21 +51,21 @@ fn begun_with_the_starts_own_switches_a_game_is_the_one_the_old_ways_begin() {
         assert_eq!(save::check(&new.sim), save::check(&old.sim));
         assert_eq!(new.begun, plain);
         // a switch asked for as the start has it is the start's own
-        let same = Switches { settlers: Some(landfall), ideas_by_sea: Some(landfall) };
+        let same = Switches { settlers: Some(landfall), ideas_by_sea: Some(landfall), experimental: false };
         let g = Game::begin(Rules::Game, seed, fam, 0, to, landfall, same).unwrap();
         assert_eq!((g.begun, &g.sim.params), (plain, &old.sim.params));
     }
     // and one asked for the other way is thrown, and nothing else is
-    let g = Game::begin(Rules::Game, seed, fam, 0, to, true, Switches { settlers: Some(false), ideas_by_sea: Some(false) }).unwrap();
+    let g = Game::begin(Rules::Game, seed, fam, 0, to, true, Switches { settlers: Some(false), ideas_by_sea: Some(false), experimental: false }).unwrap();
     let mut P = Game::landfall_to(Rules::Game, seed, fam, 0, to).unwrap().sim.params;
     assert!(P.immigration.enabled && P.abroad.ideas);
     P.immigration.enabled = false;
     P.abroad.ideas = false;
     assert_eq!(g.sim.params, P);
     // on the settled island the colony's switches may be thrown on, as the Rules tab throws them
-    let g = Game::begin(Rules::Game, seed, fam, 0, to, false, Switches { settlers: Some(true), ideas_by_sea: None }).unwrap();
+    let g = Game::begin(Rules::Game, seed, fam, 0, to, false, Switches { settlers: Some(true), ideas_by_sea: None, experimental: false }).unwrap();
     assert!(g.sim.params.immigration.enabled && !g.sim.params.abroad.ideas && !g.sim.params.start.landfall);
-    assert_eq!(g.begun, Switches { settlers: Some(true), ideas_by_sea: None });
+    assert_eq!(g.begun, Switches { settlers: Some(true), ideas_by_sea: None, experimental: false });
 }
 
 #[test]

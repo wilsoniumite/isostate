@@ -141,6 +141,12 @@ stands for something the island comes to have beginning with it. The lorry's own
 (`lorry.roads`) needs no such switch: it is nothing until the lorry has carted. What it does to the
 islands is in [years.md](years.md), "Begun with the motor vehicle".
 
+**Under history's book** (`state.book = "history"`, asleep since 11 December 2026, [state.md](state.md)),
+made roads are kept from the year of the start's roads line, the act that put main roads on the rates
+(England's Local Government Act 1888, in force in 1889; the colony's own act is not yet read from a source,
+so at landfall they are never kept by the book), read from the table whether or not the purse is on;
+`keep_from` and `from_motor` are then not read.
+
 The facts: `lorry_share_Y` (the carting's hauling done by the lorries in place), `cart_hands_a_load_Y`
 (the hands an hour of the carting's work takes, 1 by hand) and `cart_kappa_Y` (its cost over the wage),
 every tenth year from 1900; `cart_hands_half_year`; `freight_lorry_Y` at the marks (the freight by road

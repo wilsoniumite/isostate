@@ -1321,6 +1321,9 @@ away.
   with a level it keeps), on the roads' finder with the railway's own card (1 in 100, a double line's
   formation, tunnels and viaducts counted), and keeps its quantities and a rail log in the record.
   [rail-course.md](rail-course.md), `ways.rail_course`.
+- **the railway's least radius** (read by no rule; off): the railway's course turns no tighter than
+  264 m, the median least radius of three main lines on a bank, so it no longer coils.
+  [rail-course.md](rail-course.md), "The least radius", `ways.rail_radius`.
 
 **Off under the game's rules, on with the landfall start.** The start itself is a choice, not a rule:
 the settled island under both sets of rules, and landfall, one town of 5,000 at a harbour in a corner,

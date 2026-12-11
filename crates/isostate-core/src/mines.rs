@@ -393,8 +393,12 @@ pub fn review(st: &mut State, C: &Content, P: &Params, year: i64, pbar: &Mat, wb
     let far: Option<Vec<f64>> = crate::far::read(st, P).map(|c| c.to_vec());
     for r in 0..R {
         let s = st.mine_sectors[r];
+        // the named output's market: its glut and its trade (interface 2 will say
+        // how a market takes goods made together)
         let (g, a) = (C.sector_good[s], C.sector_alpha[s]);
-        let field = st.world.field(&C.sector_field[s]);
+        let outs = &C.sector_outputs[s];
+        // (a field the world does not make is refused when the game is made)
+        let Some(field) = st.world.field(&C.sector_field[s]) else { continue };
         let fx: Vec<f64> = (0..N)
             .map(|c| if st.world.land[c] && field[c] > 0.0 { worn(P, field[c], st.mine_dug[(r, c)]).powf(1.0 / a) } else { 0.0 })
             .collect();
@@ -433,13 +437,14 @@ pub fn review(st: &mut State, C: &Content, P: &Params, year: i64, pbar: &Mat, wb
                     // machines hold part of it (the wage itself where none does);
                     // its royalty is still counted in wages
                     let cl = crate::tasks::land_cost(st, C, P, t, s, w, &|g| pbar[(t, g)]);
-                    let p = if pbar[(t, g)] > 0.0 { pbar[(t, g)] } else { st.price[(t, g)] };
+                    // a run's revenue at the year's prices, or this month's for a good with none
+                    let p = crate::content::revenue(outs, |g| if pbar[(t, g)] > 0.0 { pbar[(t, g)] } else { st.price[(t, g)] });
                     let v = (C.sector_A[s] * mult, in_unit, p, w, cl);
                     per_town[t] = Some(v);
                     v
                 }
             };
-            let npr = p - crate::carriage::freight_at(st, P, t) * C.weight[g] * st.dcatch[h] - in_unit;
+            let npr = p - crate::content::revenue(outs, |g| crate::carriage::freight_at(st, P, t) * C.weight[g] * st.dcatch[h]) - in_unit;
             if npr > 0.0 && w > 0.0 {
                 // the far cost (docs/rules/far-cost.md): a pit's hands there do
                 // 1/(1 + c) of a hand's work, so the hands' part of its hour costs more
@@ -949,14 +954,14 @@ pub fn royalty_month(st: &State, C: &Content, P: &Params, s: usize) -> f64 {
     if let Some(r) = row(st, s) {
         return st.mine_royalty.row(r).iter().sum::<f64>() / 12.0;
     }
-    let (g, a) = (C.sector_good[s], C.sector_alpha[s]);
+    let a = C.sector_alpha[s];
     let mut total = 0.0;
     for u in (0..st.ex_cell.len()).filter(|&u| st.ex_sector[u] == s) {
         let (t, L, lam) = (st.ex_town[u], st.ex_Lprev[u], st.ex_lam[u]);
         if L > 0.0 && lam > 0.0 {
             let (mult, _, _, in_unit) = sector_tfp(st, C, P, s, t, &st.price, &st.fill);
             let Y = C.sector_A[s] * mult * st.ex_field[u] * lam * (L / lam).powf(1.0 - a);
-            total += Y * (st.price[(t, g)] * (1.0 - P.merchant_spread) - st.ex_tau[u] - in_unit) - st.wage[t] * L;
+            total += Y * (crate::econ::sector_revenue(C, s, t, &st.price) * (1.0 - P.merchant_spread) - st.ex_tau[u] - in_unit) - st.wage[t] * L;
         }
     }
     total

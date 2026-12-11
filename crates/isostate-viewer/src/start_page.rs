@@ -78,6 +78,8 @@ pub struct PictureAsk {
     /// Landfall's settlers and ideas by sea chosen off (`settlers:off`, `ideas-by-sea:off`)
     pub no_settlers: bool,
     pub no_ideas: bool,
+    /// the experimental rules chosen (`experimental`)
+    pub experimental: bool,
     /// the island's settings unfolded (`island`), and each one chosen
     /// (`island:rain=450`, once a setting), the picture waiting for the whole
     /// island's map
@@ -138,6 +140,7 @@ pub fn wanted(argv: &[String], set: &[String]) -> Result<Option<Asked>, String> 
                         "begin" => pic.begin = true,
                         "settlers:off" => pic.no_settlers = true,
                         "ideas-by-sea:off" => pic.no_ideas = true,
+                        "experimental" => pic.experimental = true,
                         "island" => pic.island = true,
                         "time" => pic.time = true,
                         "still" => pic.still = true,
@@ -161,7 +164,7 @@ pub fn wanted(argv: &[String], set: &[String]) -> Result<Option<Asked>, String> 
                         w if w.starts_with("seed:") => pic.seed = Some(w["seed:".len()..].parse().map_err(|_| format!("--page-shot: {w} needs the planet's number after seed:"))?),
                         w if w.starts_with("tip:") => pic.tip = Some(w["tip:".len()..].to_string()),
                         w if w.starts_with("start:") && starts().iter().any(|s| s.word == &w["start:".len()..]) => pic.start = Some(w["start:".len()..].to_string()),
-                        w => return Err(format!("--page-shot: {w} is not a word it takes: more, family, begin, settlers:off, ideas-by-sea:off, island, island:NAME=VALUE, seed:N, time, still, slow, make, view:NAME, tip:NAME or start:WORD ({})", isostate_core::landfall::STARTS.join(", "))),
+                        w => return Err(format!("--page-shot: {w} is not a word it takes: more, family, begin, settlers:off, ideas-by-sea:off, experimental, island, island:NAME=VALUE, seed:N, time, still, slow, make, view:NAME, tip:NAME or start:WORD ({})", isostate_core::landfall::STARTS.join(", "))),
                     }
                 }
                 asked.mode = Mode::Picture(pic);
@@ -265,6 +268,10 @@ pub struct Choices {
     /// Landfall alone, and said on the command line only when off
     pub settlers: bool,
     pub ideas: bool,
+    /// the experimental rules (docs/designs/experimental.md): the newest
+    /// systems, not yet the game's; off as the page comes, said on the
+    /// command line only when on
+    pub experimental: bool,
     /// which of `SEASONS`
     pub season: usize,
     /// which of `RELIEFS`
@@ -280,7 +287,7 @@ pub struct Choices {
 
 impl Default for Choices {
     fn default() -> Self {
-        Choices { kind: Kind::Sandbox, start: 0, seed: SEED, families: FAMILIES, to: isostate_core::save::LATEST_YEAR, advance: 0, old_land: false, settlers: true, ideas: true, season: 0, relief: 0, size: SIZE, view: None, island: Island::default() }
+        Choices { kind: Kind::Sandbox, start: 0, seed: SEED, families: FAMILIES, to: isostate_core::save::LATEST_YEAR, advance: 0, old_land: false, settlers: true, ideas: true, experimental: false, season: 0, relief: 0, size: SIZE, view: None, island: Island::default() }
     }
 }
 
@@ -436,6 +443,8 @@ pub enum Field {
     Kind,
     Start,
     Abroad,
+    /// the game's rules or the experimental rules (docs/designs/experimental.md)
+    Rules,
     Seed,
     Families,
     To,
@@ -458,7 +467,7 @@ pub enum Field {
 
 impl Field {
     /// The new island's rows, and More's. Abroad shows under Landfall alone (`shown`).
-    pub const NEW: [Field; 7] = [Field::Kind, Field::Start, Field::Abroad, Field::Seed, Field::Families, Field::To, Field::Advance];
+    pub const NEW: [Field; 8] = [Field::Kind, Field::Start, Field::Abroad, Field::Rules, Field::Seed, Field::Families, Field::To, Field::Advance];
     pub const MORE: [Field; 5] = [Field::Land, Field::Season, Field::Relief, Field::Size, Field::View];
 
     /// The island's settings' rows, in the order of their groups: the land's
@@ -498,6 +507,7 @@ impl Field {
             Field::Kind => "Play",
             Field::Start => "Start",
             Field::Abroad => "Abroad",
+            Field::Rules => "Rules",
             Field::Seed => "Planet",
             Field::Families => "Families",
             Field::To => "Last year",
@@ -517,6 +527,7 @@ impl Field {
             Field::Kind => "A sandbox is a region to watch and to change with tools. The family game is one family among the great families. Both are saved as you play.",
             Field::Start => "How the game begins in 1750. Settled has towns, farms and great families from the first year. Landfall is one town of 5,000 at a harbour, with settlers coming by ship.",
             Field::Abroad => "Settlers come by ship to the ports while income per head is above abroad. Ports learn technology from abroad, as from a town across the sea. Without either, the colony is alone.",
+            Field::Rules => "Experimental rules turn on the newest systems before they are the game's. They have not passed the game's checks yet. Their planet is another, made the first time.",
             Field::Seed => "The number that makes the planet, the region and its first towns. The same number makes the same planet every time.",
             Field::Families => "The great families hold land and firms across the region. In the family game you play one of them.",
             Field::To => "The game ends after this year. A game saved goes on to the last year it began with.",
@@ -536,7 +547,7 @@ impl Field {
 
     /// Whether its options are laid side by side (else it steps, with - and +).
     pub fn laid_out(self) -> bool {
-        matches!(self, Field::Kind | Field::Start | Field::Abroad | Field::Land | Field::Season | Field::Relief | Field::Ground | Field::Rivers)
+        matches!(self, Field::Kind | Field::Start | Field::Abroad | Field::Rules | Field::Land | Field::Season | Field::Relief | Field::Ground | Field::Rivers)
     }
 
     /// Whether its row is on the page with these choices: Landfall's two
@@ -601,6 +612,7 @@ impl Choices {
             Field::Start => (starts().iter().map(|s| s.name.to_string()).collect(), self.start),
             // (each chip on or off: `lit`)
             Field::Abroad => (vec!["Settlers".into(), "Technology".into()], 0),
+            Field::Rules => (vec!["Game".into(), "Experimental".into()], self.experimental as usize),
             Field::Land => (vec!["New land".into(), "Old island".into()], self.old_land as usize),
             Field::Season => (SEASONS.iter().map(|s| s.0.to_string()).collect(), self.season),
             Field::Relief => (RELIEFS.iter().map(|s| s.0.to_string()).collect(), self.relief),
@@ -681,7 +693,7 @@ impl Choices {
 
     /// The island the small map is of (its planet not to be made, drawn by height).
     pub fn map_ask(&self) -> MapAsk {
-        MapAsk { seed: self.seed, landfall: self.landfall(), island: self.island_said(), make: false, view: island_map::PlanetView::Height }
+        MapAsk { seed: self.seed, landfall: self.landfall(), island: self.island_said(), make: false, view: island_map::PlanetView::Height, experimental: self.experimental }
     }
 
     /// Put the region's middle at `lat`, `lon` (degrees), as a click on the planet does.
@@ -702,6 +714,7 @@ impl Choices {
                 }
             }
             // a chip turned the other way
+            Field::Rules => self.experimental = i == 1,
             Field::Abroad if i == 0 => self.settlers = !self.settlers,
             Field::Abroad => self.ideas = !self.ideas,
             // (one land: the two rows that chose another are not shown, and their chips choose nothing)
@@ -844,6 +857,7 @@ impl Choices {
                 (true, false) => "Ships bring settlers. No technology from abroad.".into(),
                 (false, false) => "No ships. The colony is alone.".into(),
             },
+            Field::Rules => if self.experimental { format!("{} newer systems on. Not yet through the checks.", isostate_core::experimental::SET.len()) } else { "The game as released.".into() },
             Field::Seed => "Each number is another planet.".into(),
             Field::Families => "Great families, holding land and firms.".into(),
             Field::To => format!("{} years from 1750.", self.to - 1750 + 1),
@@ -899,6 +913,9 @@ impl Choices {
         }
         if self.landfall() && !self.ideas {
             v.extend(["--ideas-by-sea".to_string(), "off".to_string()]);
+        }
+        if self.experimental {
+            v.push("--experimental".to_string());
         }
         if self.seed != SEED {
             v.extend(["--seed".to_string(), self.seed.to_string()]);
@@ -1327,6 +1344,18 @@ fn tip(name: &str, says: &str) -> crate::tips::Tip {
     crate::tips::Tip::new(name, crate::tips::TipBody { term: name.to_string(), says: g.pieces(says, g.key_of(name)), ..default() })
 }
 
+/// The tooltip of Rules: what the experimental rules are, then one row for
+/// each system they turn on, its name and a plain line, and a link for each
+/// to Wikipedia where it has one (`isostate_core::experimental::SET`).
+pub fn rules_tip() -> crate::tips::Tip {
+    use crate::words::{Link, plain};
+    let g = crate::words::glossary();
+    let set = isostate_core::experimental::SET;
+    let rows = set.iter().map(|l| (plain(l.label), g.pieces(l.says, None))).collect();
+    let links = set.iter().filter(|l| !l.wiki.is_empty()).map(|l| (Link::Wiki(l.wiki.to_string()), l.wiki.to_string())).collect();
+    crate::tips::Tip::new("Rules", crate::tips::TipBody { term: "Rules".to_string(), says: g.pieces(Field::Rules.says(), None), rows, links, ..default() })
+}
+
 /// Run the page, and return the program's exit code.
 pub fn run(asked: Asked, t0: std::time::Instant) -> i32 {
     let picture = match &asked.mode {
@@ -1347,6 +1376,7 @@ pub fn run(asked: Asked, t0: std::time::Instant) -> i32 {
     if let Some(p) = &picture {
         choices.settlers &= !p.no_settlers;
         choices.ideas &= !p.no_ideas;
+        choices.experimental |= p.experimental;
         choices.island = choices.island.and(&p.sets);
         if let Some(s) = p.seed {
             choices.seed = s.clamp(1, MOST_SEED);
@@ -1358,7 +1388,7 @@ pub fn run(asked: Asked, t0: std::time::Instant) -> i32 {
     isostate_core::globeland::hold_planets(true);
     // Enter goes on with the newest saved game, as a plain start did before the page; a
     // picture of a choice made shows the new island's command line
-    let chose = picture.as_ref().is_some_and(|p| p.more || p.family || p.start.is_some() || p.no_settlers || p.no_ideas || p.island || p.seed.is_some());
+    let chose = picture.as_ref().is_some_and(|p| p.more || p.family || p.start.is_some() || p.no_settlers || p.no_ideas || p.experimental || p.island || p.seed.is_some());
     let focus = if saves.is_empty() || chose { Focus::Begin } else { Focus::Save(0) };
     eprintln!("the start page: {} saved game{} in {}", saves.len(), if saves.len() == 1 { "" } else { "s" }, saves::folder().display());
     let island_open = picture.as_ref().is_some_and(|p| p.island);
@@ -1762,7 +1792,7 @@ fn field_row(p: &mut ChildSpawnerCommands, f: &Handle<Font>, field: Field) {
     .with_children(|r| {
         r.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(10.0), ..default() }).with_children(|line| {
             line.spawn((Node { width: Val::Px(84.0), flex_shrink: 0.0, ..default() },)).with_children(|l| {
-                l.spawn((ui::text(f, field.label(), 14.5, MUTED), tip(field.label(), field.says())));
+                l.spawn((ui::text(f, field.label(), 14.5, MUTED), if field == Field::Rules { rules_tip() } else { tip(field.label(), field.says()) }));
             });
             line.spawn((Node { align_items: AlignItems::Center, column_gap: Val::Px(5.0), ..default() }, FieldBox(field)));
         });
@@ -2865,7 +2895,7 @@ mod tests {
         assert_eq!(wanted(&line("--start-page"), &[]), Ok(Some(Asked { mode: Mode::Window { from_game: true }, size: None, crop: None })));
         assert_eq!(
             wanted(&line("--page-shot out/p.png,more,begin --size 1280x720"), &[]),
-            Ok(Some(Asked { mode: Mode::Picture(PictureAsk { path: "out/p.png".into(), more: true, family: false, begin: true, tip: None, start: None, no_settlers: false, no_ideas: false, island: false, sets: Island::default(), seed: None, time: false, still: false, slow: false, make: false, view: None }), size: Some((1280, 720)), crop: None }))
+            Ok(Some(Asked { mode: Mode::Picture(PictureAsk { path: "out/p.png".into(), more: true, family: false, begin: true, tip: None, start: None, no_settlers: false, no_ideas: false, experimental: false, island: false, sets: Island::default(), seed: None, time: false, still: false, slow: false, make: false, view: None }), size: Some((1280, 720)), crop: None }))
         );
         // the island's settings in a picture: open, each chosen, and timed
         // a part of the picture kept, and none without a picture
@@ -2906,9 +2936,10 @@ mod tests {
             ("Map view: Rent", Box::new(|c| c.step(Field::View, 1)), "--sandbox --new --overlay rent", |a| a.overlay.as_deref() == Some("rent")),
             ("Start: Landfall", Box::new(|c| c.set(Field::Start, 1)), "--sandbox --new --landfall", |a| a.landfall && a.sandbox && a.fresh),
             ("Start: Landfall, family", Box::new(|c| { c.set(Field::Kind, 1); c.set(Field::Start, 1); }), "--family --new --landfall", |a| a.landfall && !a.sandbox),
-            ("Landfall, Abroad: Settlers off", Box::new(|c| { c.set(Field::Start, 1); c.set(Field::Abroad, 0); }), "--sandbox --new --landfall --settlers off", |a| a.landfall && a.switches == isostate_core::save::Switches { settlers: Some(false), ideas_by_sea: None }),
-            ("Landfall, Abroad: Technology off", Box::new(|c| { c.set(Field::Start, 1); c.set(Field::Abroad, 1); }), "--sandbox --new --landfall --ideas-by-sea off", |a| a.landfall && a.switches == isostate_core::save::Switches { settlers: None, ideas_by_sea: Some(false) }),
-            ("Landfall alone, family", Box::new(|c| { c.set(Field::Kind, 1); c.set(Field::Start, 1); c.step(Field::Abroad, -1); }), "--family --new --landfall --settlers off --ideas-by-sea off", |a| a.landfall && !a.sandbox && a.switches == isostate_core::save::Switches { settlers: Some(false), ideas_by_sea: Some(false) }),
+            ("Landfall, Abroad: Settlers off", Box::new(|c| { c.set(Field::Start, 1); c.set(Field::Abroad, 0); }), "--sandbox --new --landfall --settlers off", |a| a.landfall && a.switches == isostate_core::save::Switches { settlers: Some(false), ideas_by_sea: None, experimental: false }),
+            ("Landfall, Abroad: Technology off", Box::new(|c| { c.set(Field::Start, 1); c.set(Field::Abroad, 1); }), "--sandbox --new --landfall --ideas-by-sea off", |a| a.landfall && a.switches == isostate_core::save::Switches { settlers: None, ideas_by_sea: Some(false), experimental: false }),
+            ("Landfall alone, family", Box::new(|c| { c.set(Field::Kind, 1); c.set(Field::Start, 1); c.step(Field::Abroad, -1); }), "--family --new --landfall --settlers off --ideas-by-sea off", |a| a.landfall && !a.sandbox && a.switches == isostate_core::save::Switches { settlers: Some(false), ideas_by_sea: Some(false), experimental: false }),
+            ("Rules: Experimental", Box::new(|c| c.set(Field::Rules, 1)), "--sandbox --new --experimental", |a| !a.landfall && a.switches == isostate_core::save::Switches { experimental: true, ..Default::default() }),
             ("Landfall, Settlers off and on again", Box::new(|c| { c.set(Field::Start, 1); c.set(Field::Abroad, 0); c.set(Field::Abroad, 0); }), "--sandbox --new --landfall", |a| a.landfall && a.switches.plain()),
             // (the settled island has neither: a choice left off under Landfall says nothing there)
             ("Settled after Landfall alone", Box::new(|c| { c.set(Field::Start, 1); c.set(Field::Abroad, 0); c.set(Field::Abroad, 1); c.set(Field::Start, 0); }), "--sandbox --new", |a| !a.landfall && a.switches.plain()),

@@ -107,7 +107,10 @@ All of it reads as the port when the content does not say otherwise.
 - **The observer's shares from the content** (`tree::share_groups`): a
   group for every need and every good with more than one way of making it,
   beside the port's own, and a line of news when a new way of making a good
-  passes half of it.
+  passes half of it. The port's own groups and their lines of news are the
+  content's since 11 December 2026 (`[[news.group]]` and `[[news.crossing]]`
+  in `data/content.toml`, word for word as the tables in code were); a name
+  the content does not have is skipped, as before.
 - **Names for the new works** (`names::firm_patterns`): "Hartley & Co.
   Brewery" and "Ashgate Gas Light Co." instead of "Hartley & Co." for all of
   them.

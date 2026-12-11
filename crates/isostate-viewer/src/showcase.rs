@@ -846,7 +846,7 @@ pub fn replay(m: &Map, fair: &fair::Fair) -> Replay {
         };
         (r.mix_a[c], r.mix_b[c], r.mix_s[c]) = (a, b, s);
         if kind[c] == 'T' {
-            r.use_[c] = 10;
+            r.use_[c] = r.header.urban_use();
             r.inten[c] = 200;
         }
     }

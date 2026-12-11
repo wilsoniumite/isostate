@@ -618,7 +618,7 @@ pub fn year_parcels(r: &Replay, g: &Ground, k: usize, land: &crate::world::YearL
         // (task A) on kept town ground, how many houses stand on the cell against the most a cell
         // comes to hold: its closes are gardens between the houses while it is young
         let kept = land.town.cells.get(&g.land.wcell[i]).filter(|_| class == crate::world::URBAN).map(|c| (c.houses as f32 / 119.0 * 255.0).min(255.0) as u8);
-        let dense = kept.unwrap_or(if r.use_[off] == 10 { r.inten[off] } else { 115 });
+        let dense = kept.unwrap_or(if r.use_[off] == r.header.urban_use() { r.inten[off] } else { 115 });
         // (task A) a parcel of town ground is never farmed, so its last byte says which of
         // its eight closes are built up
         let last = if class == crate::world::URBAN { land.town.built[i] } else { land.under[i] };

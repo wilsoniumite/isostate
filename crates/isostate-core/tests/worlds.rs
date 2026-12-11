@@ -111,6 +111,7 @@ fn the_files_left_empty_are_not_written_into_the_params() {
     assert!(json["tasks"].get("file").is_none());
     assert!(json["tree"].get("leave_out").is_none());
     assert!(json["tree"].get("world").is_none());
+    assert!(json["state"].get("book_file").is_none());
     // and each, once set, is written and read back
     let mut Q = P.clone();
     Q.abroad.file = "worlds/a.toml".to_string();
@@ -304,6 +305,7 @@ fn world_params(name: &str) -> Params {
     whole(&mut P.tree.world);
     whole(&mut P.tasks.file);
     whole(&mut P.abroad.file);
+    whole(&mut P.state.book_file);
     P
 }
 
@@ -336,6 +338,31 @@ fn the_still_world_is_read_whole() {
     assert!(!P.tasks.enabled);
     assert!(P.state.book_from > 10_000 && P.city.from > 10_000 && P.highways.trunk_from > 10_000);
     played(&P).unwrap();
+}
+
+/// The still world meets no act under either book: under the default its acts
+/// wait past any run's end (`state.book_from`), and under history's, which
+/// reads no year, its own empty book is read in place of history's, so there
+/// is no line for either start and made roads are never kept by an act.
+#[test]
+fn the_still_world_meets_no_act_under_either_book() {
+    use isostate_core::purse::{Book, history};
+    for book in [Book::Default, Book::History] {
+        let mut P = world_params("still");
+        P.state.book = book;
+        played(&P).unwrap();
+        history::check(&P).unwrap();
+        for landfall in [false, true] {
+            P.start.landfall = landfall;
+            assert!(history::lines(&P).is_empty(), "{book:?}, landfall {landfall}");
+            assert_eq!(history::roads_from(&P), None);
+        }
+    }
+    // and the file is the world's own, with nothing in it
+    let P = world_params("still");
+    assert!(P.state.book_file.ends_with("book.toml"));
+    let t = history::table_for(&P).unwrap();
+    assert!(t.settled.is_empty() && t.landfall.is_empty());
 }
 
 // ---------------------------------------------------------------- step 4, stage 1

@@ -1,0 +1,4 @@
+# The still world's book of acts (docs/worlds/still.md): none, for either start. Read in place of data/book.toml
+# when the world is played under history's book (state.book = "history"); under the default book its params.toml
+# holds every act back with state.book_from. No line, so no act is met, no university founded by the book, and made
+# roads are never kept by an act.

@@ -136,7 +136,9 @@ plant pass converts nothing.
 ## Kinds of process
 
 `src/kinds.rs` reads `data/kinds.toml` (the crate's own) and gives every row of the three stages exactly one
-kind: 51 kinds over the 21,768 rows of Earth's menu, and the same on a world with mithril (21,835 rows). The
+kind: 51 kinds over the 21,768 rows of Earth's menu, and the same on a world with mithril (21,835 rows);
+53 since matter-machines added two templates, `machinery` and `machine`, which have a kind each at the
+file's end (neighbour engine and machine works, flagged schedule). The
 rows' classes are the names nature's rules and the templates write, about eighty distinct ones; a kind
 gathers those that are one unit operation, and refines a class that holds different work:
 

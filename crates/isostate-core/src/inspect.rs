@@ -404,7 +404,7 @@ const LAND: [(&str, &str); 7] = [("fertility", "fertility"), ("pasture", "pastur
 /// highest, fair between; none where it has nothing.
 fn land_word(sim: &Sim, field: &str, c: usize) -> String {
     let w = &sim.st.world;
-    let v = if field == "forest" { &sim.st.cover[..] } else { w.field(field) };
+    let v = if field == crate::world::FOREST { &sim.st.cover[..] } else { w.field(field).expect("one of the world's fields") };
     let x = v[c];
     if x <= 0.0 {
         return "none".to_string();
@@ -428,9 +428,6 @@ fn land_word(sim: &Sim, field: &str, c: usize) -> String {
     };
     format!("{}, {word}", amount(x))
 }
-
-/// The land use as a reader would name it (`land::USE_NAMES`).
-const USE_WORDS: [&str; 12] = ["sea", "wild land", "farmland", "pasture", "woodland", "a quarry", "a clay pit", "an iron mine", "a colliery", "works", "town", "derelict ground"];
 
 fn cell(sim: &Sim, c: usize) -> Result<(String, Vec<Group>), String> {
     let (st, C, P) = (&sim.st, &sim.content, &sim.params);
@@ -476,7 +473,8 @@ fn cell(sim: &Sim, c: usize) -> Result<(String, Vec<Group>), String> {
     groups.push(g);
 
     let mut g = Group::new("Land");
-    g.row("used for", USE_WORDS.get(st.land_use[c] as usize).copied().unwrap_or("something else"));
+    // the land use as a reader would name it (`land::Uses::square`)
+    g.row("used for", st.uses.square.get(st.land_use[c] as usize).map_or("something else", String::as_str));
     if !st.urban[c] && st.lam.cols == N {
         // the shares of the square each sector works, and wild land (the last row)
         let mut parts: Vec<(f64, String)> = (0..st.lam.rows)
@@ -766,6 +764,15 @@ pub(crate) fn technique_words(name: &str) -> Option<&'static str> {
     })
 }
 
+/// [`technique_words`] for idea `k` of the content a run is played on: while
+/// husbandry is bought where it pays (`machines.husbandry_bought`, whose line
+/// is laid only then), its words say so.
+pub(crate) fn technique_words_of(C: &crate::content::Content, k: usize) -> Option<String> {
+    let words = technique_words(&C.tech_name[k])?;
+    let bought = C.improvements.iter().any(|i| i.known_by == k && i.kind == "husbandry");
+    Some(if bought { format!("{words}; each farm takes it up only where its yearly cost pays") } else { words.to_string() })
+}
+
 /// A sentence's first letter in capitals.
 fn capital(s: &str) -> String {
     let mut c = s.chars();
@@ -813,7 +820,7 @@ pub fn town_ideas(sim: &Sim, t: usize, learnt: Option<&Learnt>) -> Result<Ideas,
         who.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
         let opens = |here: bool| -> String {
             if !method {
-                let what = technique_words(&C.tech_name[k]).map_or(String::new(), |w| format!(": {w}"));
+                let what = technique_words_of(C, k).map_or(String::new(), |w| format!(": {w}"));
                 return if here { format!("It adds no works of its own, and changes how work is done{what}.") } else { format!("Known here, it would change how work is done{what}.") };
             }
             let good = lower(&C.good_label[C.method_out[k]]);
@@ -995,9 +1002,9 @@ pub(crate) fn tree_waits(sim: &Sim, k: usize) -> String {
         let mut words = format!("{} made since {start}, {} of the {} it needs", lower(&C.good_label[g]), whole(made), whole(need));
         if made >= need {
             words.push_str(", met");
-        } else if !C.sector_good.contains(&g) {
+        } else if !(0..C.NS).any(|s| C.sector_makes(s, g)) {
             // the idea before it: no land makes the good, and no works that makes it is known anywhere
-            let makers: Vec<usize> = (0..C.M).filter(|&m| C.method_out[m] == g).collect();
+            let makers: Vec<usize> = (0..C.M).filter(|&m| C.method_makes(m, g)).collect();
             if !makers.is_empty() && !makers.iter().any(|&m| C.tech_known[m] || st.tech_year[m] >= 0) {
                 let names: Vec<String> = makers.iter().map(|&m| lower(&C.method_label[m])).collect();
                 let which = if makers.len() == 1 { "itself not found yet".to_string() } else { "none of them found yet".to_string() };
