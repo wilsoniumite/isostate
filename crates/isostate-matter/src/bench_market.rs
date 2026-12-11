@@ -77,16 +77,6 @@ pub fn run(p: &Problem, main: &[usize], lp_prices: &[f64], lp_hours: f64, lambda
             }
         }
     }
-    // the hours a unit of each site, a scale for its rent's steps: the least, over the columns that use
-    // it, of the column's hours a unit of the site
-    let mut site_scale = vec![f64::INFINITY; ns];
-    for j in 0..nc {
-        for &(k, s) in &p.site_cols[j] {
-            if s > 0.0 {
-                site_scale[k] = site_scale[k].min((p.cost[j] / s).max(1e-12));
-            }
-        }
-    }
     let mut price = vec![1.0; ng];
     let mut rent = vec![0.0; ns];
     let mut x = vec![0.0; nc];
@@ -117,7 +107,9 @@ pub fn run(p: &Problem, main: &[usize], lp_prices: &[f64], lp_hours: f64, lambda
                 for &(k, s) in &p.site_cols[j] {
                     c += s * rent[k];
                 }
-                let u = (c / a_main[j]).max(0.0);
+                // a cost that is not a number is no price: the row does not run and its good is not
+                // made free by it (`f64::max` would have read NaN as nought, the cheapest of all)
+                let u = if c.is_nan() { f64::INFINITY } else { (c / a_main[j]).max(0.0) };
                 cost_of[j] = u;
                 if u < unit[i] {
                     unit[i] = u;
@@ -279,7 +271,6 @@ pub fn run(p: &Problem, main: &[usize], lp_prices: &[f64], lp_hours: f64, lambda
             }
         }
         for k in 0..ns {
-            let _ = site_scale[k];
             rent[k] += lambda * (target[k] - rent[k]);
         }
         // how far from the programme
