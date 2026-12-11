@@ -434,10 +434,12 @@
 # (sectors[].class, sectors[].digs), so the later era's run.bin moves on both
 # starts; with those two keys taken out of the header it hashes as before. The
 # economy, the books and the news of both eras hold
-1750-1900 economy  0x28721b748ef6b4a8
-1750-1900 books    0x8a2032367fdc006c
-1750-1900 news     0x28f2998b23f120c6
-1901-2050 economy  0xa6423a00d4d79413
-1901-2050 books    0xa5f20da334108589
-1901-2050 news     0x2b7e682fc7ebaefb
-1901-2050 run.bin  0xfec59f54921e3945
+# Taken: carting.sourced on in the game: history's 1830 freight costs,
+# landings at any shore, and a journey's time on water kept
+1750-1900 economy  0x8818188b23af36a3
+1750-1900 books    0x0326926b0af05c44
+1750-1900 news     0x5bdd8d3378b205f5
+1901-2050 economy  0xc102bd67ad0a4b4f
+1901-2050 books    0xb992880ad9199be9
+1901-2050 news     0x275474fd99c9759e
+1901-2050 run.bin  0x1feadeeb274945b2

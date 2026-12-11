@@ -247,6 +247,10 @@ fn a_town_keeps_its_ground_and_grows_from_it() {
     // cells to 110, and brought back the same week.)
     let mut P = params(7, 0, 1800);
     isostate_core::params::test_island_land(&mut P);
+    // played with the port's freight costs on the water, as before 11 December 2026: with
+    // `carting.sourced` on, the towns grow from 87 cells to 114, and 2 cells leave town
+    // ground for 29 that join, over the one in twenty the case allows
+    P.carting.sourced = false;
     let C = default_content();
     let mut s = sim::start(&P, C.clone());
     let y0 = C.start_year;

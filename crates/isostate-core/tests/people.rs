@@ -291,8 +291,11 @@ fn in_company_no_wage_runs_away_or_flips() {
     P.end_year = Some(1800);
     // played with standing water carted over at dry land's price, as before 10 December
     // 2026: with `crossings.standing` on, planet 4 founds only two towns by 1800 and the
-    // case of the young towns is gone
+    // case of the young towns is gone; and with history's freight costs, as before 11
+    // December 2026: with `carting.sourced` on, its four towns founded by 1800 are too
+    // few young town-months for the case
     P.crossings.standing = false;
+    P.carting.sourced = false;
     let mut sim = sim::start(&P, default_content());
     sim.check_money = true;
     let T = sim.st.T_max;
