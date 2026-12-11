@@ -82,7 +82,10 @@ A round is a month.
    in proportion to their asks, out of what is made this month; each site among its rows, out of its room. A row
    runs at its hands times the least share of its inputs and sites. What a row was given and could not use goes
    to the final demand first, and the rest of what was made is thrown away (free disposal). So for each good,
-   every month: made = taken by the rows + final demand met + thrown away. The tests hold that to 10^-9.
+   every month: made = taken by the rows + final demand met + thrown away. The tests hold that to 10^-9, and
+   every run that settles keeps it. In a runaway the month's make is sometimes not found within the 1,000
+   sweeps allowed (up to 243 months of 3,600 on s1-all), and in those months the rows take up to 1.8 per cent
+   more of a good than was made: the books still add up, but one of their terms goes below nought.
 4. **Each price moves on its own excess demand**: by 0.08 times (asked − offered) / (asked + offered) in logs.
    It never falls below 10^-9 hours a unit, which is read as nought.
 5. **Each full site's rent moves on the site's own excess demand** by the same step, toward the price less the
@@ -319,5 +322,7 @@ shock never comes back within 300 years, at any speed, and the best warm runs co
 - The probe's four hand cases: the probe had not landed when this ran.
 - A hand-back of what a starved row cannot use to the other rows that asked (here it goes to final demand or is
   thrown away). It would change the way from a cold start, not the rest point.
+- The books in a runaway's unsettled months (above, the rule's step 3): a repair that finds the make exactly
+  when the sweeps run out was not built.
 - The runs are on the generic endowment at the island's 40,000 km² and 135,000 people; the menus' numbers rest on
   rows not yet read against their sources.
