@@ -1,6 +1,7 @@
 //! The railway's course (`docs/rules/rail-course.md`), laid by the
-//! simulation and kept: roads stage 5b, asleep behind `ways.rail_course`.
-//! Nothing in the economy reads it.
+//! simulation and kept: roads stage 5b, behind `ways.rail_course`, on in the
+//! game since roads stage 5c (11 December 2026), when the viewer began to
+//! draw it. Nothing in the economy reads it.
 //!
 //! - **The railway's point in a cell.** The lines through a cell pass at one
 //!   point, chosen the year the first of them reaches it and never moved
@@ -30,8 +31,10 @@
 //!   by kind, length and height. The card prices them; it does not compute them.
 //!
 //! What it writes for the record is a log of each year's points and courses
-//! in the ways' log's layout (`courses::encode_year`), and a table of every
-//! course's quantities and one of its structures.
+//! in the ways' log's layout (`courses::encode_year`), each course its
+//! formation sample by sample, and a table of every course's quantities and
+//! one of its structures. A live game hands the same log over a year at a
+//! time (`live::LiveYear::rails`).
 
 use std::collections::BTreeMap;
 
@@ -61,9 +64,17 @@ pub struct WaysParams {
 impl crate::params::Rule for WaysParams {}
 
 impl Default for WaysParams {
-    /// Off, as the game is played until the viewer draws it (roads stage 5c).
+    /// Off.
     fn default() -> WaysParams {
         WaysParams { rail_course: false }
+    }
+}
+
+impl WaysParams {
+    /// The game's: the railway's course laid and kept, which the viewer
+    /// draws (roads stage 5c, 11 December 2026).
+    pub fn game() -> WaysParams {
+        WaysParams { rail_course: true }
     }
 }
 
@@ -101,10 +112,24 @@ pub const CORRIDOR: f32 = 2.0;
 /// The kinds of structure (`Structure::kind`).
 pub const STRUCTURES: [&str; 5] = ["bridge", "viaduct", "tunnel", "bank", "cutting"];
 const BRIDGE: u8 = 0;
-const VIADUCT: u8 = 1;
-const TUNNEL: u8 = 2;
+pub const VIADUCT: u8 = 1;
+pub const TUNNEL: u8 = 2;
 const BANK: u8 = 3;
 const CUTTING: u8 = 4;
+
+/// What a sample of a railway's formation lying `d` metres under the ground
+/// (over it where `d` is negative) is by the price list: a tunnel or a viaduct
+/// where that is cheaper than its earth (`TUNNEL`, `VIADUCT`), and its own
+/// earth, a cutting or a bank, where not (None). The rule a course's
+/// structures are classed by (`quantities`), for the viewer, which draws each
+/// structure as it was priced.
+pub fn class(d: f32) -> Option<u8> {
+    match build_step(0.0, 0.0).class(d) {
+        Leave::Tunnel => Some(TUNNEL),
+        Leave::Viaduct => Some(VIADUCT),
+        Leave::Earth => None,
+    }
+}
 
 /// One structure of a course: its kind (`STRUCTURES`), where it begins along
 /// the course and its length, metres, and its height (a bridge's, a
@@ -151,7 +176,9 @@ pub struct RailCourse {
     /// The year its line was promoted.
     pub year: i16,
     /// Its points, the two cells' points first and last, `[x, y]` in `courses::UNIT`s,
-    /// and the formation's level at each, decimetres above the sea.
+    /// and the formation's level at each, decimetres above the sea: where a way
+    /// was found, the formation as graded, sample by sample (at most 140 m
+    /// apart, the course's corners among them); where none was, the two points.
     pub pts: Vec<[u16; 2]>,
     pub levels: Vec<i16>,
     pub q: Quantities,
@@ -184,8 +211,11 @@ pub struct RailBook {
     pub lines: Vec<Promoted>,
     new_points: Vec<u32>,
     new_courses: Vec<u32>,
-    /// The log of the last year's end (`courses::encode_year`'s layout).
+    /// The log of the last year's end (`courses::encode_year`'s layout), and
+    /// how many years' ends have written one (a live game's cursor reads it,
+    /// as `CourseBook::told`).
     pub log: Vec<u8>,
+    pub told: u64,
     /// Links sought, and the levels the search carried (for the measure);
     /// of the links, those whose search began steeper than the ruling grade
     /// (`need_grade`), and those whose search found no way at the grade it
@@ -496,8 +526,10 @@ fn lay_link(st: &mut State, l: usize, year: i16, lp: f32) {
     let course = match graded {
         Some(g) => {
             let q = quantities(st, &g, got.g);
-            let mut pts: Vec<[u16; 2]> = pts.iter().map(|&p| courses::quant(p)).collect();
-            let mut levels: Vec<i16> = g.levels.iter().map(|&v| (v * 10.0).round().clamp(i16::MIN as f32, i16::MAX as f32) as i16).collect();
+            // the formation sample by sample (its corners among them), so that the course is
+            // drawn as it was graded and not straight between its corners (roads stage 5c)
+            let mut pts: Vec<[u16; 2]> = g.samples.iter().map(|s| courses::quant((s[0], s[1]))).collect();
+            let mut levels: Vec<i16> = g.samples.iter().map(|s| (s[2] * 10.0).round().clamp(i16::MIN as f32, i16::MAX as f32) as i16).collect();
             // (two points that round to one are kept once, with the first's level, but the
             // last point, the neighbour's, is always kept with its own)
             let mut keep = vec![true; pts.len()];
@@ -642,9 +674,19 @@ pub fn close_year(st: &mut State, P: &Params, year: i64) {
     b.log = courses::encode(&places, &links);
     b.new_points.clear();
     b.new_courses.clear();
+    b.told += 1;
     if std::env::var_os("ISOSTATE_RAIL_TIMES").is_some() {
         eprintln!("rail_course {year}: {} links sought ({} begun steeper than the ruling grade, {} sought again steeper), {} levels carried, {:.2} s", b.sought, b.steeper, b.again, b.states, b.secs);
     }
+}
+
+/// Everything the book holds, as one year's log from nothing: every point
+/// and every course, for a live game that has missed a year's end (as
+/// `courses::whole` is for the ways).
+pub fn whole(b: &RailBook) -> Vec<u8> {
+    let places: Vec<(u32, [u16; 2], i16)> = (0..b.pointed.len()).filter(|&c| b.pointed[c] != 0).map(|c| (c as u32, b.point[c], b.pointed[c])).collect();
+    let links: Vec<(u32, bool, Option<Course>)> = b.courses.iter().map(|(&l, c)| (l, true, Some(Course { year: c.year, kind: 0, pts: c.pts.clone(), levels: c.levels.clone() }))).collect();
+    courses::encode(&places, &links)
 }
 
 /// The columns of the record's table of courses (`quant_table`).

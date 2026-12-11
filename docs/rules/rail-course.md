@@ -1,6 +1,6 @@
-# The railway's course: laid by the simulation and kept (`ways.rail_course`, off)
+# The railway's course: laid by the simulation and kept (`ways.rail_course`, on in the game)
 
-**10 December 2026, roads stage 5b; priced the same day; its points levelled within the bank on 11 December.** Born asleep: off under the game's rules, and nothing in the economy reads what it lays. The code is `crates/isostate-core/src/rail_course.rs`; its test is `tests/rail_course.rs`.
+**10 December 2026, roads stage 5b; priced the same day; its points levelled within the bank on 11 December.** Born asleep; **on under the game's rules since roads stage 5c (11 December 2026)**, when the viewer began to draw the line it lays, and off on the tests' island. Nothing in the economy reads what it lays. The code is `crates/isostate-core/src/rail_course.rs`; its test is `tests/rail_course.rs`.
 
 ## Why
 
@@ -68,7 +68,22 @@ The sources:
 
 ## In the record
 
-Beside the ways' log and in its layout (`courses::encode_year`): `rail_first` and `rail_log`, each year's points chosen (cell, point in 256ths of a cell, year) and courses laid (link, its points, and the formation's level at each in decimetres, flag 4), told once, the year the line is promoted, with the "drawn" flag set. The header's `"rails"` says the layout. Beside them three tables for the whole run: `rail_quant`, a row a course (its columns named in the header's `rails.quant`: link, year, length, climbed, fallen, cut, banked, steepest, the grade held, the bill and what building costs in hand-months, whether found, its points, and the line it was laid for); `rail_works`, a row a structure (link, kind, from, length, height); and `rail_lines`, a row a line promoted (year, new cells, what the promoters reckoned to pay in hand-months, links laid). With the switch off none of them is written.
+Beside the ways' log and in its layout (`courses::encode_year`): `rail_first` and `rail_log`, each year's points chosen (cell, point in 256ths of a cell, year) and courses laid (link, its points, and the formation's level at each in decimetres, flag 4; since stage 5c the points are the grader's samples, one every 140 m or closer, and not only the course's corners, so that a course read straight between its points is the formation as it was graded: read between its corners only, a bank across a valley would be a viaduct 2 km long), told once, the year the line is promoted, with the "drawn" flag set. The header's `"rails"` says the layout. Beside them three tables for the whole run: `rail_quant`, a row a course (its columns named in the header's `rails.quant`: link, year, length, climbed, fallen, cut, banked, steepest, the grade held, the bill and what building costs in hand-months, whether found, its points, and the line it was laid for); `rail_works`, a row a structure (link, kind, from, length, height); and `rail_lines`, a row a line promoted (year, new cells, what the promoters reckoned to pay in hand-months, links laid). With the switch off none of them is written. A live game is handed the year's points and courses as a recording keeps them (`LiveYear::rails`, the whole book again after a year missed).
+
+## How the viewer draws it (stage 5c)
+
+**11 December 2026.** The viewer draws the simulation's line and lays none of its own (`crates/isostate-viewer/src/rails.rs`; notes: `.claude/night/reports/go/rail-drawn/build.md`). It reads the rail log year by year, from a recording or a live game; the line between two cells runs through the logged samples, its corners eased into curves (two rounds of cutting each corner a quarter of the way along), at the logged level. What a stretch stands on is classed by the simulation's own rule (`rail_course::class`), on the simulation's ground in metres less the logged level: a tunnel from 36.6 m of cover, a viaduct from 60 m of bank, earth between (a bank where the formation stands over the ground, a cutting where under it). So `--relief`, which stretches the drawn ground and the drawn formation alike, never changes a structure's kind. The viewer's ground is squares of 250 m and is not cut: a cutting is drawn on the ground with its faces either side, and the check says how far the drawn rails stand over the simulation's level there. A stretch steeper than 1 in 45 for 3 km is worked as a bank (a winding engine's house at its head before 1850, a banking engine's shed at its foot after). A record with no rail log (before this stage, or the tests' island) has its railways drawn straight between the cells' places on the ground with no structure, and the terminal says so once. The viewer's own course and levels (`course.rs`'s winding, `profile.rs`, `newland/passing.rs`) are deleted.
+
+Planet 6, settled, as `ISOSTATE_RAIL_CHECK=list` counts the drawn line (a cell 2 km): 
+
+| | the viewer's own line, 1850 | the simulation's, 1850 | the viewer's own, 1900 | the simulation's, 1900 |
+|---|---|---|---|---|
+| line drawn, km | 1,173 | 1,355 | 1,838 | 2,117 |
+| on viaducts, km | 188 | 19 | 262 | 29 |
+| the tallest over the ground, m | 727 | 324 | 727 | 324 |
+| in tunnels, km | 26 | 419 | 97 | 660 |
+| worked as inclines or banks, km (the viewer's own up to 1 in 0.5; the simulation's 1 in 45 to 1 in 37.7 for 3 km, many underground) | 238 | 267 | 412 | 390 |
+| the steepest track drawn where it can be seen | 1 in 4.4 | see below | 1 in 0.5 | see below |
 
 ## What the bank measured
 
@@ -154,11 +169,11 @@ What it says:
 ## What it does not do
 
 - It changes no rule: the promoters' route is the cells', and their bill the cells'. Charging the line by its courses is stage 5f.
-- The viewer still draws its own railway; stage 5c switches this on and draws the simulation's points, levels and structures, deleting the viewer's finder.
-- A live game is not yet handed the rail log (the ways' log has `LiveWays`; a twin is 5c's).
+- The viewer's ground is not dug: a cutting is drawn on the ground with faces either side, the rails up to some 50 m over the level the simulation laid them at (stage 5c).
 
 ## What worries me
 
+- **The course coils** (seen when it was first drawn, stage 5c). The builder's search carries a level with each square but not a heading, so where losing height is cheaper than a bank or a tunnel it doubles back and forth over the same squares of 125 m, falling at the bank's grade on each pass: a corkscrew some 60 m across that no train could take. Played to 1900, settled, 167 of planet 6's 744 links coil, 250 of its 2,247 km (the most 369 m of height in one coil), on planet 22 220 of 2,477 km and on planet 21 58 of 767. The viewer draws them as laid, a knot of track. A real line gains such height by a spiral of 300 m radius or more, or a reversing switchback; a search that carries the heading (and forbids turning back), or a spiral priced as a structure, would mend it.
 - The price list is thin: six tunnels and four viaducts, built from 1835 to 1875, each turned into hand-months at one ordinary hand's wage of its year, three of them at a wage read for a nearby year or another trade. One price serves every rock and every year to 2050, and the rock drill and the steam shovel are not in it.
 - The haul of spoil is not priced (see "The price list"). Pricing it moves the earth's price for the roads too, so it is a planned move of its own.
 - The tunnels are still kilometres deep and long, though half as many with the points within the bank. The cells' route makes them; the route priced by the same card is the next step.
@@ -172,4 +187,4 @@ What it says:
 
 | setting | off | the game | what it does |
 |---|---|---|---|
-| `ways.rail_course` | false | false | the railway's course laid and kept, its quantities and the rail log |
+| `ways.rail_course` | false | true | the railway's course laid and kept, its quantities and the rail log |
