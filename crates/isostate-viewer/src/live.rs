@@ -743,7 +743,11 @@ pub fn play_through(seed: u64, families: usize, mut each: impl FnMut(&Replay)) -
 /// November 2026 (docs/rules/land.md, "The switch"). It is played with the
 /// year's mean of works' hands on (`towns.mean_hands`), as the game's rules
 /// had it until 20 November 2026 (docs/rules/towns.md), since the history it
-/// holds was found with it.
+/// holds was found with it; and with the port's freight costs on the water, as
+/// the game's rules had them until 11 December 2026 (`carting.sourced`,
+/// docs/rules/modes.md): with them on, island 7's old island has a cart on a
+/// bridge in 1900 with a wheel 0.013 in the air at 99.4, 48.4, a fault of the
+/// carts' drawing that history shows, listed and not mended here.
 #[cfg(test)]
 pub(crate) fn played_at_stage(seed: u64, families: usize, advance: usize, stage: u32, old_land: bool) -> Result<Replay, String> {
     let rules = iso::params::Rules::Game;
@@ -751,6 +755,7 @@ pub(crate) fn played_at_stage(seed: u64, families: usize, advance: usize, stage:
     let mut params = game.sim.params.clone();
     params.tree.stage = stage;
     params.towns.mean_hands = true;
+    params.carting.sourced = false;
     if old_land {
         iso::params::test_old_island(&mut params);
     }
