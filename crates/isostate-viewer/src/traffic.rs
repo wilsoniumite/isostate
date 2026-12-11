@@ -39,6 +39,9 @@ pub struct Traffic {
     pub pairs: Vec<Vec<Pair>>,
     /// where the ways run, as the simulation keeps them (the core's courses.rs)
     pub ways: Ways,
+    /// where the railways run and at what level, as the simulation keeps them: the rail log,
+    /// in the ways' log's layout (the core's rail_course.rs; read by `rails.rs`)
+    pub rails: Ways,
 }
 
 /// The ways' log, year by year (the core's docs/rules/courses.md, "In the
@@ -70,6 +73,14 @@ impl Ways {
             Default::default()
         });
         Some((*whole, year))
+    }
+
+    /// A number for year `k`'s log as it stands (nought for a year not filled), which changes
+    /// when the year is handed over again differently (a take back): its bytes, and whether
+    /// they are the whole book.
+    pub fn stamp(&self, k: usize) -> u64 {
+        let Some(Some((whole, log, a, b))) = self.years.get(k) else { return 0 };
+        log[*a..*b].iter().fold(1469598103934665603u64 ^ *whole as u64, |h, &x| (h ^ x as u64).wrapping_mul(1099511628211)) | 1
     }
 
     /// The years of a record's log: bytes `first[k] .. first[k + 1]` of `log` are year k's.

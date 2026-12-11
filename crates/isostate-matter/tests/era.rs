@@ -9,7 +9,8 @@ use isostate_matter::era::{self, Before, Carry, EraCtx, EraSettings};
 use isostate_matter::history;
 use isostate_matter::kinds::{self, Flag};
 use isostate_matter::principles::{self, Settings};
-use isostate_matter::{inventions, worlds, Data, Menu, World};
+use isostate_matter::solve::{self, Joint};
+use isostate_matter::{inventions, worlds, Data, Good, Kind, Menu, Req, Row, World};
 
 fn earth_with(s: &Settings) -> worlds::Setup {
     worlds::setup_with(&worlds::load(&worlds::dir().join("others").join("earth.toml")), None, s)
@@ -112,6 +113,40 @@ fn every_row_the_three_stages_write_has_exactly_one_kind() {
         }
         assert!(bad.is_empty(), "{world}: {} rows without exactly one kind, e.g. {:?}", bad.len(), &bad[..bad.len().min(10)]);
     }
+}
+
+fn good(m: &mut Menu, k: &str) -> usize {
+    m.add_good(k.to_string(), Good { name: k.to_string(), kind: Kind::Mix(vec![]), atoms: vec![] }).0
+}
+
+fn row(class: &'static str, ins: Vec<(usize, f64)>, out: usize, labour: f64) -> Row {
+    Row { class, name: class.to_string(), ins, outs: vec![(out, 1.0)], waste: vec![], labour, plant: 0.0, sites: vec![], req: Req::default(), main: out }
+}
+
+#[test]
+fn a_nan_cost_is_no_price_never_a_free_good() {
+    // a: made only by a row whose hours are NaN; b: made from a; c: by a sound row of 2 hours and a NaN row
+    let mut m = Menu::default();
+    let (a, b, c) = (good(&mut m, "a"), good(&mut m, "b"), good(&mut m, "c"));
+    m.add_row(row("nan a", vec![], a, f64::NAN)).unwrap();
+    m.add_row(row("b from a", vec![(a, 1.0)], b, 1.0)).unwrap();
+    m.add_row(row("sound c", vec![], c, 2.0)).unwrap();
+    m.add_row(row("nan c", vec![], c, f64::NAN)).unwrap();
+    let allowed = vec![true; m.rows.len()];
+    let p = solve::recursion(&m, &allowed, Joint::Whole, &[], 100);
+    assert!(p.p[a].is_infinite() && p.best[a].is_none(), "a's price {} where it should have none", p.p[a]);
+    assert!(p.p[b].is_infinite(), "b's price {}", p.p[b]);
+    assert_eq!(p.p[c], 2.0, "c is priced by its NaN row");
+    assert_eq!(p.best[c], Some(2));
+    // the logit's shares and the books pass over the NaN rows too
+    let sh = history::shares(&m, &allowed, &p, &[], history::THETA);
+    assert!(sh[a].is_empty());
+    assert!(sh[c].len() == 1 && sh[c][0].0 == 2 && sh[c][0].1 == 1.0, "c's makers {:?}", sh[c]);
+    let (under, gap) = history::books_recursion(&m, &allowed, &p, &[]);
+    assert!(under <= 1e-12 && gap <= 1e-12, "books {under} {gap}");
+    // and Earth's menu has no row whose hours are not a number: the guard finds no free good on main
+    let (em, _, _) = inventions::build(&Data::earth(), &Settings::default());
+    assert!(em.rows.iter().all(|r| !r.labour.is_nan() && !r.plant.is_nan()));
 }
 
 #[test]

@@ -547,6 +547,30 @@ between about 1775 and 1790, so any such threshold would be met some seventy yea
 of Britain's (crucible steel dear and rare, implements made of iron) before steel is used as a ruler.
 That is a choice for stage 2 and for the content, not made here.
 
+**The answer at the content's units (11 December 2026).** Since M2 every good has a mass a unit
+([units.md](units.md)): a unit of grain is a month's bread for one, 18.1 kg, and a unit of iron or steel
+weighs its `weight` times that, 18.1 kg, which the furnaces' and the converter's recipes keep (3.6 t of
+ore and 1.8 t of charcoal a tonne of iron). That is about 37 times lighter than the two thirds of a tonne
+read above from steel's price, and it changes the answer. On the gate's eight areas, settled start
+(`sweep --seeds gate --rules game --families 6`, main at 86c41cbf):
+
+| 1850, kg a head a year | the island (least to greatest) | Britain | the island over Britain |
+|---|---|---|---|
+| steel | 3.5 (1.8 to 4.7) | at most 2.4 | 1.4 or more |
+| iron, against pig | 5.3 (2.0 to 8.4) | about 116 (83 to 150) | 0.05 |
+| the two together | 8.8 | about 118 | 0.07 |
+
+So **the game's steel before the converter is about the size of Britain's, and its iron a twentieth of
+Britain's**: its whole trade in metal is small, and its steel stands for most of what Britain made of
+wrought iron (steel over iron 0.65 against 0.02, which no unit moves). For stage 2 this leaves the
+conclusion above standing, with new numbers: Britain's steel of 1850, 0.13 of a unit a head a year, is
+passed by the islands' mean in 1800, fifty years early; and Britain's pig iron of 1850, 6.4 units a head,
+is not reached by any area before 1900, so iron cannot carry such a threshold either. A threshold read
+from Britain's tonnage a head works for neither good as the content stands. Either the converter's
+readiness is read on the island's own growth (its iron and steel grew ninefold from 1760 to 1850, Britain's
+iron about thirtyfold), or the content's metals are made the size of Britain's first. The sources of
+Britain's figures, and the table for coal, cloth and grain too, are on [units.md](units.md).
+
 ## What stage 3 still has to do
 
 - **Add the new ideas**: 31 of the 42 rungs are *new* (11 ride on ideas the tree has), each with its
