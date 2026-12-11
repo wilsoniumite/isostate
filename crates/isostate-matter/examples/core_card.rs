@@ -80,6 +80,17 @@ fn main() {
     let build_s = t.elapsed().as_secs_f64();
     say(format!("the menu: {} goods, {} rows, built in {build_s:.3} s", m.goods.len(), m.rows.len()));
     let vgrid: Vec<f64> = H_GRID[2..].to_vec();
+    // timber's wall: the height at which the windward leg's pull reaches what one splice of the largest stick
+    // holds (templates::timber_wall, data/timber.toml), on a deck of 20 m (arches, girders) and of 200 m (trusses)
+    let q = 0.5 * d.world.air_density * settings.design_wind_m_s.powi(2) * 1.3;
+    let iron_st = pr.mat(&isostate_matter::materials::timber().splice.iron).map(|i| i.st()).unwrap_or(0.0);
+    for k in ["hardwood", "softwood"] {
+        let Some(mt) = pr.mat(k) else { continue };
+        let st = mt.stick().unwrap();
+        say(format!("timber's wall, {}: {:.0} m on a deck of 20 m, {:.0} m on trusses of 200 m (a stick {:.2} m square and {:.1} m long; a splice holds {:.2} MN)",
+            mt.name, templates::timber_wall(mt, q, settings.deck_t_m, g, 20.0, iron_st), templates::timber_wall(mt, q, settings.deck_t_m, g, 200.0, iron_st), st.side_m, st.length_m, mt.splice_holds(iron_st) / 1e6));
+    }
+    say(format!("   the tallest timber trestle built, a ruler: {:.0} m", isostate_matter::materials::timber().ruler.tallest_trestle_m));
     let mut tables: Vec<(String, Table)> = Vec::new();
     for cap in principles::steps() {
         let t = std::time::Instant::now();
@@ -125,8 +136,11 @@ fn main() {
         }).collect();
         say(format!("step {}: the recursion {solve_s:.4} s, the table read in {:.1} us ({entries} numbers, {} bytes); a viaduct from {} m, a km-long tunnel from {} m of rock; tallest viaduct on the grid {wall} m; viaducts of {}",
             cap.name, read_s * 1e6, entries * 8, if cross_v.is_nan() { "-".into() } else { format!("{cross_v:.0}") }, if cross_t.is_nan() { "-".into() } else { format!("{cross_t:.0}") }, mats.join(", ")));
-        say(format!("   a metre, hand-months: viaduct 20 m {:.1}, 50 m {:.1}, 100 m {:.1}, 300 m {:.1}, 1000 m {:.1}; bank 10 m {:.2}, 30 m {:.2}, 50 m {:.2}; rock cutting 30 m {:.2}, 67 m {:.2}; tunnel (sandstone, 60 m2) 1 km {:.2}, 5 km {:.2}, 20 km {:.2}; bridge 30 m {:.1}, 100 m {:.1}; earth a m3 {:.4}; track a metre a million tonnes {:.3}",
-            tab.viaduct[3] / HOURS_A_MONTH, tab.viaduct[5] / HOURS_A_MONTH, tab.viaduct[7] / HOURS_A_MONTH, tab.viaduct[10] / HOURS_A_MONTH, tab.viaduct[13] / HOURS_A_MONTH,
+        // (the viaduct's table is on H_GRID[2..], from 10 m: read at its heights, not by H_GRID's indices, which
+        // until 11 December 2026 printed the 50, 100, 200, 700 and 2,000 m prices under 20 to 1,000 m)
+        say(format!("   a metre, hand-months: viaduct 20 m {:.2}, 50 m {:.2}, 100 m {:.1}, 300 m {:.1}, 1000 m {:.1}; bank 10 m {:.2}, 30 m {:.2}, 50 m {:.2}; rock cutting 30 m {:.2}, 67 m {:.2}; tunnel (sandstone, 60 m2) 1 km {:.2}, 5 km {:.2}, 20 km {:.2}; bridge 30 m {:.1}, 100 m {:.1}; earth a m3 {:.4}; track a metre a million tonnes {:.3}",
+            interp(&tab.viaduct, &vgrid, 20.0) / HOURS_A_MONTH, interp(&tab.viaduct, &vgrid, 50.0) / HOURS_A_MONTH, interp(&tab.viaduct, &vgrid, 100.0) / HOURS_A_MONTH,
+            interp(&tab.viaduct, &vgrid, 300.0) / HOURS_A_MONTH, interp(&tab.viaduct, &vgrid, 1000.0) / HOURS_A_MONTH,
             tab.bank[3] / HOURS_A_MONTH, tab.bank[5] / HOURS_A_MONTH, tab.bank[6] / HOURS_A_MONTH,
             interp(&tab.cut_rock, &EARTH_H, 30.0) / HOURS_A_MONTH,
             interp(&tab.cut_rock, &EARTH_H, 67.0) / HOURS_A_MONTH,
