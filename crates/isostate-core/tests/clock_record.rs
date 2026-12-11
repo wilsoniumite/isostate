@@ -59,7 +59,7 @@ fn the_record_says_how_each_idea_came_and_each_uses_rungs_and_quality_by_town() 
     let (mut sea, mut found) = (0, 0);
     for e in res.events.iter().filter(|e| e.kind == "discovery") {
         let Some(t) = e.tech else { continue };
-        if e.title.contains("comes by sea") {
+        if e.title.contains(" by sea to ") {
             assert_eq!(st.tech_way[t], tech::WAY_SEA, "{}", e.title);
             sea += 1;
         } else {
