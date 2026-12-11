@@ -1053,3 +1053,5 @@ Faults found since 19 November 2026 that wait for a round of mending, one to a l
 - Island's iron is a twentieth of Britain's a head from 1850 (units.md table; matter-m2-heads.png) (from night/g-matter-m2-units, 2026-12-11)
 - Content's prices and needs disagree on grain's unit about tenfold (bridge: hours agree at 222 kg, needs 18 kg) (from night/g-matter-m2-units, 2026-12-11)
 - Rules' fingerprint moves with the new Content fields, so saves from before show their rules as changed (save::rules_id) (from night/g-matter-m2-units, 2026-12-11)
+- The build cache's work profile is out of date: a fresh link rebuilds serde and the rest, and its shared serde_derive .dll can be held open by another build, which fails the link with LNK1104 (seen when run_tests.py --quick failed in a builder's worktree). (from night/g-matter-route-fold, 2026-12-11)
+- In docs/designs/matter-route.md, 'Where things are' says interface 3 'changes as decided above'; now that docs/designs/core-interfaces.md carries the change, that line could say so. (from night/g-matter-route-fold, 2026-12-11)
