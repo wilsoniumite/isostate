@@ -536,6 +536,10 @@ pub fn switch_words(s: isostate_core::save::Switches) -> Vec<&'static str> {
         Some(false) => v.push("no technology from abroad"),
         None => {}
     }
+    // (the rules, not the start: docs/designs/experimental.md)
+    if s.experimental {
+        v.push("experimental rules");
+    }
     v
 }
 
@@ -663,7 +667,7 @@ pub fn listed_in(folder: &Path) -> Vec<Listed> {
                     family: if place == Place::Sandbox { String::new() } else { s.family.clone() },
                     refused: s.refused(),
                     landfall: s.landfall,
-                    switches: isostate_core::save::Switches { settlers: s.settlers, ideas_by_sea: s.ideas_by_sea },
+                    switches: isostate_core::save::Switches { settlers: s.settlers, ideas_by_sea: s.ideas_by_sea, experimental: s.experimental },
                     island: s.island.clone(),
                     when,
                     started: s.started,
@@ -1563,7 +1567,7 @@ mod tests {
         // and the start's switches go with the start: a colony alone begun again is a colony as it comes
         let alone: Vec<String> = ["--landfall", "--settlers", "off", "--ideas-by-sea", "off", "--size", "1280x720"].iter().map(|s| s.to_string()).collect();
         assert_eq!(new_game_args(&alone, 7, 6, true, true), ["--size", "1280x720", "--seed", "7", "--families", "6", "--new", "--sandbox", "--landfall"]);
-        assert_eq!(switch_words(isostate_core::save::Switches { settlers: Some(false), ideas_by_sea: Some(false) }), ["no settlers", "no technology from abroad"]);
+        assert_eq!(switch_words(isostate_core::save::Switches { settlers: Some(false), ideas_by_sea: Some(false), experimental: false }), ["no settlers", "no technology from abroad"]);
         assert!(switch_words(isostate_core::save::Switches::default()).is_empty());
         assert_eq!(new_game_args(&args, 7, 6, false, false), ["--to", "1950", "--seed", "7", "--families", "6", "--new", "--family"]);
         // Begin again on a sandbox's card: a sandbox again, whether it was asked for by name or opened

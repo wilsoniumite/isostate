@@ -24,8 +24,15 @@ pub struct Line {
     pub name: &'static str,
     /// The value, as `--set` takes it (`true`, `history`).
     pub value: &'static str,
-    /// What it does, in a plain line for the start page's tooltip.
+    /// Its name on the start page's tooltip, in the game's words
+    /// (docs/designs/words.md).
+    pub label: &'static str,
+    /// What it does, in a plain line of twelve words at most for the same
+    /// tooltip.
     pub says: &'static str,
+    /// An article of the English Wikipedia the tooltip links to, by its title,
+    /// or "" for none.
+    pub wiki: &'static str,
     /// Its page, from the top of the repository.
     pub page: &'static str,
 }
@@ -36,31 +43,41 @@ pub const SET: &[Line] = &[
     Line {
         name: "land.globe.arcshore",
         value: "true",
-        says: "Lowland: plains at the coast, deltas, valleys filled by rivers.",
+        label: "Lowland",
+        says: "Coastal plains, deltas, and valleys filled by their rivers.",
+        wiki: "River delta",
         page: "docs/designs/globe.md",
     },
     Line {
         name: "abroad.ideas",
         value: "true",
-        says: "Technology comes by sea to the settled island too.",
+        label: "Abroad",
+        says: "Ports learn technology from abroad on the Settled start too.",
+        wiki: "Diffusion of innovations",
         page: "docs/rules/abroad.md",
     },
     Line {
         name: "tree.causes",
         value: "true",
-        says: "Ideas are found by their causes, not by a year.",
+        label: "Causes",
+        says: "Technology is discovered by its causes, not after a year.",
+        wiki: "Induced innovation",
         page: "docs/rules/causes.md",
     },
     Line {
         name: "state.book",
         value: "history",
+        label: "Acts",
         says: "Schools, pensions and roads come in history's years.",
+        wiki: "Elementary Education Act 1870",
         page: "docs/rules/state.md",
     },
     Line {
         name: "firms.by_month",
         value: "true",
+        label: "Reviews",
         says: "Each firm is reviewed in its own month.",
+        wiki: "",
         page: "docs/rules/works.md",
     },
 ];

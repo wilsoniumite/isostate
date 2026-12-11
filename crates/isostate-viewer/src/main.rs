@@ -281,6 +281,9 @@ it was left, behind a short card (Go on, or Begin again). --family plays the fam
   --ideas-by-sea on|off
                        a new game whose ports learn from abroad, or not (on at landfall, off
                        on the settled island). In a game both are switches of the Rules tab
+  --experimental       a new game under the experimental rules: the newest systems, not yet
+                       the game's and not through its checks, on a planet of their own
+                       (docs/designs/experimental.md). A saved game says its rules itself
   --island NAME=VALUE[,NAME=VALUE...]
                        a new game on an island made otherwise. The land is a piece of a planet
                        made from the island's number, and the planet's knobs are its settings:
@@ -375,7 +378,7 @@ Pictures and checks with no window:
   --ground-debug       draw the ground as flat class colours and nothing else
   --class-map          write the CPU's land class under every pixel of each view, and stop
   --script STEPS       play keys and clicks and print what happens (see src/script.rs)
-  --page-shot PATH[,more][,family][,start:WORD][,settlers:off][,ideas-by-sea:off][,tip:NAME][,begin]
+  --page-shot PATH[,more][,family][,start:WORD][,settlers:off][,ideas-by-sea:off][,experimental][,tip:NAME][,begin]
                        a picture of the start page, with More open, with the family game
                        chosen, with a start chosen and landfall's switches off, and then
                        Begin pressed: the game it starts takes a picture of its own
@@ -652,6 +655,7 @@ fn parse(v: &[String]) -> Result<Args, String> {
             "--landfall" => { a.landfall = true; a.new = true; a.fresh = true; }
             "--settlers" => { a.switches.settlers = Some(on_off(opt, &next(i)?)?); a.new = true; a.fresh = true; i += 1; }
             "--ideas-by-sea" => { a.switches.ideas_by_sea = Some(on_off(opt, &next(i)?)?); a.new = true; a.fresh = true; i += 1; }
+            "--experimental" => { a.switches.experimental = true; a.new = true; a.fresh = true; }
             "--island" => { a.island = a.island.and(&isostate_core::island::Island::parse(&next(i)?)?); a.new = true; a.fresh = true; i += 1; }
             "--load" => { a.load = Some(named(opt, next(i)?, "the name of a saved game")?); i += 1; }
             "--save" => { a.save = Some(named(opt, next(i)?, "the name of a file to keep the game in")?); i += 1; }
@@ -792,7 +796,7 @@ fn parse(v: &[String]) -> Result<Args, String> {
         return Err(format!("--landfall starts a new game, and --load goes on with one: a saved game is played again from the start it says without being told, so leave --landfall out to go on with {file}"));
     }
     if let (false, Some(file)) = (a.switches.plain(), &a.load) {
-        return Err(format!("--settlers and --ideas-by-sea begin a new game, and --load goes on with one: a saved game is played again as it began without being told, and in a game the two are switches of the Rules tab, so leave them out to go on with {file}"));
+        return Err(format!("--settlers, --ideas-by-sea and --experimental begin a new game, and --load goes on with one: a saved game is played again as it began without being told, and in a game the first two are switches of the Rules tab, so leave them out to go on with {file}"));
     }
     if let (false, Some(file)) = (a.island.plain(), &a.load) {
         return Err(format!("--island makes a new island, and --load goes on with one: a saved game is played again on the island it was made with without being told, so leave --island out to go on with {file}"));
@@ -1832,7 +1836,7 @@ fn begun(args: &Args, seed: u64, families: usize) -> Option<Begun> {
 impl Begun {
     fn from_save(s: &isostate_core::save::Save) -> Begun {
         // (a save that does not say its last year is a game to 1900)
-        let switches = isostate_core::save::Switches { settlers: s.settlers, ideas_by_sea: s.ideas_by_sea };
+        let switches = isostate_core::save::Switches { settlers: s.settlers, ideas_by_sea: s.ideas_by_sea, experimental: s.experimental };
         Begun { seed: s.seed, families: s.families, landfall: s.landfall, switches, island: s.island.clone(), to: Some(s.to.unwrap_or(1900)) }
     }
 
@@ -1859,6 +1863,9 @@ impl Begun {
         }
         if let Some(b) = self.switches.ideas_by_sea {
             c.push_str(&format!(" --ideas-by-sea {}", on(b)));
+        }
+        if self.switches.experimental {
+            c.push_str(" --experimental");
         }
         if !self.island.plain() {
             c.push_str(&format!(" --island {}", self.island.words()));
@@ -4406,12 +4413,12 @@ mod tests {
         // the start's two switches ask for a new game, on or off, and not a saved one
         let a = args("--landfall --settlers off --ideas-by-sea on").unwrap();
         assert!(a.new && a.fresh && a.landfall);
-        assert_eq!(a.switches, isostate_core::save::Switches { settlers: Some(false), ideas_by_sea: Some(true) });
-        assert_eq!(args("--ideas-by-sea off").unwrap().switches, isostate_core::save::Switches { settlers: None, ideas_by_sea: Some(false) });
+        assert_eq!(a.switches, isostate_core::save::Switches { settlers: Some(false), ideas_by_sea: Some(true), experimental: false });
+        assert_eq!(args("--ideas-by-sea off").unwrap().switches, isostate_core::save::Switches { settlers: None, ideas_by_sea: Some(false), experimental: false });
         assert!(args("--landfall").unwrap().switches.plain() && args("--new").unwrap().switches.plain());
         assert_eq!(args("--settlers no").err().unwrap(), "--settlers takes on or off, not no");
         assert_eq!(args("--settlers").err().unwrap(), "--settlers needs a value after it");
-        assert!(args("--settlers off --load mine.json").err().unwrap().starts_with("--settlers and --ideas-by-sea begin a new game, and --load goes on with one"));
+        assert!(args("--settlers off --load mine.json").err().unwrap().starts_with("--settlers, --ideas-by-sea and --experimental begin a new game, and --load goes on with one"));
         // the island's settings (isostate_core::island) make a new game, are tried on the start
         // asked for before an island is made, and are refused beside --load
         // (the land is a piece of a globe: rain and coal are the planet's knobs)
