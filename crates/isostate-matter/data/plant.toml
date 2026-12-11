@@ -1,0 +1,731 @@
+# The kinds of plant behind matter's processes, as bills of goods with a life and a least size
+# (docs/designs/matter-plant-bills.md). Read by src/plant_bills.rs with include_str!. Written on 11 December
+# 2026, before any run printed a charge: every number is either read from a source opened that day (`src`, a
+# source listed under [[source]], and `page`) or says "estimated, because ..." in `est`. A line may carry
+# both, where a source gives part of it (a works' dimensions) and the rest is estimated (a wall's thickness).
+#
+# A bill is the works of one kind of process, keyed by the kind's name in data/kinds.toml, or
+# `<kind>:<refinement>` where one kind holds works of different make. `refine` narrows the rows it fits, every
+# field of it to hold: `template` (the row's template, principles' Info), `makes` (the material it makes),
+# `class` (the row's class), `name` (a piece of the row's name) and `key` (a key the row needs). The most
+# narrowly refined bill that fits a row is its bill.
+#
+#   capacity  the works' make, in units of the row's own good a year (kg, or m2 of cloth)
+#   life      years the works stands
+#   least     the least works the source gives at work in its time, units of the row's good a year
+#   line      a good (as data/inventions.toml names goods: mat:KEY, prod:KEY) and its amount for the whole
+#             works; `life`, where a part lasts less or more than the works, so that it is provided
+#             life / its life times over the works' life (after the pattern of Mat::renewals)
+#   hours     hours to build and erect the whole works
+#   with      parts (`[[part]]`, each with its own capacity) whose goods and hours a unit are added
+#   from      an estimated bill copies another bill's goods, hours, life and least a unit, unchanged
+#
+# Nothing counted twice. A bill leaves out what its rows already take as goods: the refractory lining of a
+# furnace above 1000 C (prod:furnace:*, machines.rs), the engines, wheels and horses whose work the rows buy as
+# work (blowing, winding, pumping, stamping, driving a mill), the carts and wagons that bring ore and coal
+# (matter-carting's), a well's boring (matter-depth's drilling), and the fitting hours of machinery, which are in
+# prod:machinery:* already. Which tasks are bought as work and which a works' own plant carries rests on the
+# matter session's decision of 11 December 2026 on two ways machines come, made in planning, not by the
+# designer, who may overrule it.
+#
+# Conversions: a long ton 1,016.05 kg; a short ton (an American source's ton where it says so) 907.18 kg; a
+# pound 0.4536 kg; a foot 0.3048 m; a cubic foot 0.02832 m3; a cubic yard 0.7646 m3; a perch, as Overman counts
+# it, 25 cubic feet (0.708 m3). A mass from a volume takes the density of matter's own material
+# (data/materials.toml: ashlar 2,400, brickwork 1,900, fireclay brick 2,100, cast iron 7,200, wrought iron
+# 7,700, softwood 450, concrete 2,350 kg/m3). Hours a source gives as money for labour alone become hours by a
+# day wage of the same place and decade; where no source gives the hours they are matter's own building rate
+# for the material (materials.rs: masonry 12 h/t, metal 25, timber 30, ceramics 15, concrete 5, over the
+# material's workability), marked estimated. A life read as a yearly rate of depreciation is one over the rate.
+#
+# Bills from sources: the blast furnace (charcoal, coke, and the stoves of hot blast), coke ovens, the colliery,
+# the brickworks and the vitriol works' lead chambers. Estimated, by the rule on the page: the puddling furnace
+# and forge, the copper works, the cotton mill and the stamps, from what their sources give; and lime, the
+# other ceramics, salt, alkali, the other heavy chemicals, steelmaking, refining by fire, the dressing floor,
+# copied from the nearest sourced bill a unit of good. Kinds with no bill keep their plant hours.
+
+# ------------------------------------------------------------------------------------------- sources
+
+[[source]]
+id = "overman-1851"
+cite = "Frederick Overman, The Manufacture of Iron, in All Its Various Branches (Philadelphia: H. C. Baird, 1851)"
+address = "https://archive.org/details/manufactureofiro00overrich"
+read = "2026-12-11"
+
+[[source]]
+id = "truran-1863"
+cite = "William Truran, The Iron Manufacture of Great Britain, Theoretically and Practically Considered, second edition (London: Spon, 1863)"
+address = "https://archive.org/details/ironmanufacture00trurgoog"
+read = "2026-12-11"
+
+[[source]]
+id = "trautwine-1904"
+cite = "John C. Trautwine, The Civil Engineer's Pocket-Book (New York: Wiley, 1904)"
+address = "https://archive.org/details/civilenginpocket00traurich"
+read = "2026-12-11"
+
+[[source]]
+id = "matheson-1910"
+cite = "Ewing Matheson, The Depreciation of Factories, Mines and Industrial Undertakings and their Valuation, fourth edition (London: Spon, 1910)"
+address = "https://archive.org/details/depreciationoffa00mathrich"
+read = "2026-12-11"
+
+[[source]]
+id = "pamely-1904"
+cite = "Caleb Pamely, The Colliery Manager's Handbook, fifth edition (London: Crosby Lockwood, 1904)"
+address = "https://archive.org/details/collierymanagers00pame"
+read = "2026-12-11"
+
+[[source]]
+id = "dobson-1850"
+cite = "Edward Dobson, A Rudimentary Treatise on the Manufacture of Bricks and Tiles (London: John Weale, 1850)"
+address = "https://archive.org/details/rudimentarytrea00dobsgoog"
+read = "2026-12-11"
+
+[[source]]
+id = "lunge-1879"
+cite = "George Lunge, A Theoretical and Practical Treatise on the Manufacture of Sulphuric Acid and Alkali, volume 1 (London: Van Voorst, 1879)"
+address = "https://archive.org/details/atheoreticaland08lunggoog"
+read = "2026-12-11"
+
+[[source]]
+id = "percy-1861"
+cite = "John Percy, Metallurgy: Fuel; Fire-clays; Copper; Zinc; Brass (London: John Murray, 1861)"
+address = "https://archive.org/details/metallurgyartofe00percrich"
+read = "2026-12-11"
+
+[[source]]
+id = "montgomery-1840"
+cite = "James Montgomery, A Practical Detail of the Cotton Manufacture of the United States of America (Glasgow: John Niven, 1840)"
+address = "https://archive.org/details/apracticaldetai00montgoog"
+read = "2026-12-11"
+
+[[source]]
+id = "richards-1909"
+cite = "Robert H. Richards, A Text Book of Ore Dressing (New York: McGraw-Hill, 1909)"
+address = "https://archive.org/details/atextbookoredre01richgoog"
+read = "2026-12-11"
+
+# ---------------------------------------------------------------------- the blast furnace and its stoves
+
+[[bill]]
+key = "ironworks:blast furnace:charcoal"
+kind = "ironworks"
+refine = { template = "blast furnace", name = "charcoal, cold" }
+unit = "kg of pig iron"
+works = "a charcoal blast furnace of stone, 35 ft high, 30 ft square at the base and 15 ft 7 in at the top, with its foundation, binders, plates and trunnel-head chimney (Overman's stack, built in Pennsylvania about 1850)"
+left_out = "the in-wall, hearth and boshes (the lining, prod:furnace:1500); the blowing engine or wheel (the row buys work); the casting house and the coaling sheds"
+capacity = { value = 690912.0, says = "a well-regulated furnace makes 16 to 18 tons a week from its second week on: 17 long tons a week for 40 weeks", factor = "1,016.05 kg a long ton", src = "overman-1851", page = "p. 165", est = "estimated, because he gives a week's make and not the weeks in blast a year: 40 weeks taken, the blast stopping for the hearth and for want of charcoal or water" }
+life = { value = 20.0, says = "blast furnaces: a depreciation rate of 5 per cent on capital value will generally prove sufficient to meet actual rebuilding", factor = "one over the rate", src = "matheson-1910", page = "p. 83" }
+least = { value = 690912.0, says = "the stack he describes building is the smallest he gives at work; a furnace worked beyond its capacity makes 50 or 60 tons", src = "overman-1851", page = "pp. 154, 165, 176" }
+
+[[bill.line]]
+good = "mat:ashlar"
+amount = 339802.0
+says = "the rough stonework of the foundation, 200 perches of 25 cubic feet"
+factor = "0.708 m3 a perch, ashlar's 2,400 kg/m3"
+src = "overman-1851"
+page = "p. 162"
+
+[[bill.line]]
+good = "mat:ashlar"
+amount = 1019406.0
+says = "the rough wall, nearly 600 perches"
+factor = "0.708 m3 a perch, ashlar's 2,400 kg/m3"
+src = "overman-1851"
+page = "p. 162"
+
+[[bill.line]]
+good = "mat:wrought_iron"
+amount = 2862.0
+says = "binders of wrought iron bars 3 in by 3/4 in, two feet longer than the stack is wide, five to a side (twenty), and eight bars from the top to the lowest binder"
+factor = "the twenty taken 32 ft long and the eight 25 ft: 0.372 m3 at 7,700 kg/m3"
+src = "overman-1851"
+page = "p. 157"
+est = "estimated, because the eight bars' length is read from the drawing's proportions, not stated"
+
+[[bill.line]]
+good = "mat:cast_iron"
+amount = 2422.0
+says = "a cast iron circular plate on the top, as wide inside as the lining (7 ft) and about 24 in broad; a timp-plate two inches thick, and a dam-plate"
+factor = "the top plate 2 in thick: 0.267 m3 at 7,200 kg/m3 (1,922 kg); timp and dam plates 500 kg"
+src = "overman-1851"
+page = "pp. 157, 161"
+est = "estimated, because the plates' thickness (but the timp-plate's) and the timp and dam plates' size are not given"
+
+[[bill.line]]
+good = "mat:brickwork_lime"
+amount = 35000.0
+says = "the arches turned of hard-burned brick, and a square trunnel-head chimney of 10 to 12 ft on the top, as wide inside as the top of the furnace"
+factor = "the chimney 9 in walls, 11 ft high: 7.9 m3 at 1,900 kg/m3 (15,091 kg); the arches 20,000 kg"
+src = "overman-1851"
+page = "pp. 154-158"
+est = "estimated, because the brickwork's volume is worked from the drawing's sizes, the arches' wholly"
+
+[[bill.hours]]
+hours = 6648.0
+says = "laying the foundation at 20 cents a perch (40 dollars), the excavation (24.75 dollars) and the rough wall at one dollar a perch laid (600 dollars): 664.75 dollars of labour, the stone priced apart"
+factor = "a dollar a day of ten hours, common labour in the eastern states from 1825 to 1845 (Trautwine, pp. 601-602, and his standard day of ten working hours)"
+src = "overman-1851"
+page = "p. 162"
+
+[[bill.hours]]
+hours = 727.0
+says = "the binders and plates smithed and set (4.9 t), the arches and chimney laid (35 t)"
+factor = "matter's rates: wrought iron 35.7 h/t, cast iron 41.7, brickwork 15"
+est = "estimated, because the source prices the binders and plates with their iron (850 dollars) and the in-wall with its brick"
+
+[[part]]
+key = "stoves"
+works = "the hot-blast stoves of a coke furnace at Dowlais: three to a furnace, one to each tuyere, each of two horizontal cast-iron mains and 26 vertical pipes over two grates, walled and arched in brick"
+capacity = { value = 4572212.0, says = "the Dowlais furnace makes 90 tons a week: 50 weeks taken", factor = "1,016.05 kg a long ton", src = "truran-1863", page = "pp. 46, 95", est = "estimated, because the weeks a year a coke furnace blows are not given: 50 taken" }
+
+[[part.line]]
+good = "mat:cast_iron"
+amount = 68102.0
+life = 5.0
+says = "horizontal pipes 14 in bore and 18 in outside, 26 sockets 8.5 in apart; vertical pipes giving 1,001 sq ft of heating surface a stove; three stoves to a furnace"
+factor = "each main taken 20 ft long (1,898 kg); the vertical pipes 1 in of metal over their surface (5,669 kg a stove); at 7,200 kg/m3"
+src = "truran-1863"
+page = "pp. 46-47"
+est = "estimated, because the mains' length and the vertical pipes' metal are not given; a burnt-out pipe is 'a matter of very frequent occurrence', taken as the pipes renewed every 5 years"
+
+[[part.line]]
+good = "mat:brickwork_lime"
+amount = 180000.0
+says = "the pipes surrounded with walling arched at the top and lined with fire-brick, with a flue and a chimney 8 or 9 ft above the roof"
+src = "truran-1863"
+page = "p. 46"
+est = "estimated, because no size of the walling is given: 60 t a stove"
+
+[[part.hours]]
+hours = 5540.0
+says = "the pipes set and the walling laid"
+factor = "matter's rates: cast iron 41.7 h/t, brickwork 15"
+est = "estimated, because no hours or labour are given"
+
+[[bill]]
+key = "ironworks:blast furnace:charcoal, hot blast"
+kind = "ironworks"
+refine = { template = "blast furnace", name = "charcoal, hot" }
+unit = "kg of pig iron"
+works = "the charcoal stack with stoves, the stoves' goods a unit as Dowlais's"
+with = ["stoves"]
+from = "ironworks:blast furnace:charcoal"
+est = "estimated, because no opened source gives a charcoal furnace's stoves: Overman's stack and the Dowlais stoves a unit of iron"
+
+[[bill]]
+key = "ironworks:blast furnace:coke"
+kind = "ironworks"
+refine = { template = "blast furnace", name = "coke, cold" }
+unit = "kg of pig iron"
+works = "a coke blast furnace with a square stack of masonry, 50 ft high and 275 cubic yards inside (Dowlais, South Wales, in the 1850s)"
+left_out = "the lining (prod:furnace:1500); the blowing engines and their boilers (the row buys work); the lifts and the casting house"
+capacity = { value = 4572212.0, says = "the Dowlais grey-iron furnace of 275 yards makes on average 90 tons a week", factor = "1,016.05 kg a long ton; 50 weeks", src = "truran-1863", page = "p. 95", est = "estimated, because the weeks in blast a year are not given: 50 taken" }
+life = { value = 20.0, says = "blast furnaces: 5 per cent on capital value", factor = "one over the rate", src = "matheson-1910", page = "p. 83" }
+least = { value = 2560451.0, says = "the anthracite furnace of 112 yards smelts 9 cwt to each yard a week: 50.4 tons", factor = "1,016.05 kg a long ton; 50 weeks", src = "truran-1863", page = "p. 95", est = "estimated, because the weeks a year are not given" }
+
+[[bill.line]]
+good = "mat:ashlar"
+amount = 2293665.0
+says = "about 1,250 cubic yards of masonry in the stack of a furnace 50 ft high and 275 cubic yards inside"
+factor = "0.7646 m3 a cubic yard, ashlar's 2,400 kg/m3"
+src = "truran-1863"
+page = "p. 39"
+
+[[bill.line]]
+good = "mat:wrought_iron"
+amount = 4826.0
+says = "the stack bound by wrought-iron binders"
+src = "truran-1863"
+page = "pp. 28-29"
+est = "estimated, because the binders' weight is not given: Overman's binders a cubic foot of masonry (2,862 kg in 20,000 cu ft)"
+
+[[bill.line]]
+good = "mat:cast_iron"
+amount = 12000.0
+says = "a massive cast-iron mantle about 13 ft long built in across each of the arches, joined by stout plates"
+src = "truran-1863"
+page = "p. 29"
+est = "estimated, because the mantles' weight is not given: four of 3 t"
+
+[[bill.hours]]
+hours = 15000.0
+says = "rough rubble of small stones roughly scabbled and laid for 1.20 dollars a cubic yard, labour at a dollar a day"
+factor = "1.2 day's wages of ten hours a cubic yard, over 1,250 cubic yards"
+src = "trautwine-1904"
+page = "pp. 601-602"
+
+[[bill.hours]]
+hours = 672.0
+says = "the binders and mantles set"
+factor = "matter's rates: wrought iron 35.7 h/t, cast iron 41.7"
+est = "estimated, because no hours are given"
+
+[[bill]]
+key = "ironworks:blast furnace:coke, hot blast"
+kind = "ironworks"
+refine = { template = "blast furnace", name = "coke, hot" }
+unit = "kg of pig iron"
+works = "the Dowlais stack with its three stoves"
+with = ["stoves"]
+from = "ironworks:blast furnace:coke"
+
+# ------------------------------------------------------------------------- the puddling furnace and forge
+
+[[bill]]
+key = "ironworks:wrought_iron"
+kind = "ironworks"
+refine = { makes = "wrought_iron" }
+unit = "kg of wrought iron"
+works = "one puddling (boiling) furnace with its stack and its share of the forge: the squeezer, the puddle rolls and the shed (South Wales in the 1850s); the bloomery and the finery take it too"
+left_out = "the fire-brick of the furnace (the lining, prod:furnace:1500 where the route is above 1000 C); the engine that drives the squeezer and rolls (work)"
+capacity = { value = 914442.0, says = "the weekly make of a boiling furnace will not fall short of 21 tons where all is favourable, and the average may be estimated at 18 tons", factor = "1,016.05 kg a long ton; 50 weeks", src = "truran-1863", page = "p. 262", est = "estimated, because the weeks a year are not given: 50 taken" }
+life = { value = 20.0, says = "blast furnaces' rate of 5 per cent, taken for a forge's furnaces", src = "matheson-1910", page = "p. 83", est = "estimated, because Matheson gives no rate for puddling furnaces: the blast furnaces' taken" }
+least = { value = 508024.0, says = "the Staffordshire furnaces do not usually average more than 10 tons weekly", factor = "1,016.05 kg a long ton; 50 weeks", src = "truran-1863", page = "p. 262", est = "estimated, because the weeks a year are not given" }
+
+[[bill.line]]
+good = "mat:cast_iron"
+amount = 4005.0
+life = 8.0
+says = "a double squeezer's castings weigh 21 tons 18 cwt; a squeezer will squeeze 100 tons of iron a week: a share of 18 in 100"
+factor = "1,016.05 kg a long ton; the life one over the rolling-mill machinery's 12.5 per cent, the middle of Matheson's 10 to 15 (p. 84)"
+src = "truran-1863"
+page = "p. 266; Overman p. 341"
+
+[[bill.line]]
+good = "mat:cast_iron"
+amount = 4005.0
+life = 8.0
+says = "the puddle rolls and their housings, a share as large as the squeezer's"
+est = "estimated, because no opened source gave the rolls' weight"
+
+[[bill.line]]
+good = "mat:cast_iron"
+amount = 8000.0
+says = "the furnace's cast-iron plates, buckstaves and doors"
+est = "estimated, because no opened source gave a puddling furnace's ironwork"
+
+[[bill.line]]
+good = "mat:brickwork_lime"
+amount = 70000.0
+says = "the furnace's common-brick casing (40 t) and its stack (30 t)"
+est = "estimated, because no opened source gave the furnace's brickwork"
+
+[[bill.line]]
+good = "mat:softwood"
+amount = 5000.0
+says = "a share of the forge's roof"
+est = "estimated, because no opened source gave the forge's building"
+
+[[bill.line]]
+good = "mat:wrought_iron"
+amount = 3000.0
+says = "a share of the forge's roof ties and columns"
+est = "estimated, because no opened source gave the forge's building"
+
+[[bill.hours]]
+hours = 1983.0
+says = "the furnace, stack and share of the forge built and the machinery set"
+factor = "matter's rates: cast iron 41.7 h/t, brickwork 15, softwood 31.6, wrought iron 35.7"
+est = "estimated, because no hours are given"
+
+# -------------------------------------------------------------------------------------------- coke ovens
+
+[[bill]]
+key = "charcoal and coke:coke"
+kind = "charcoal and coke"
+refine = { name = "coke" }
+unit = "kg of coke"
+works = "an English coke oven of the Northumberland and Lemington works, one of four in a line: hearth 10 by 12 ft, 3 ft to the arch, rough walls of common brick 2 ft thick, lined with fire-brick, a cast-iron frame and wrought doors on the top"
+left_out = "nothing is taken by the row as goods: the fire-brick lining is on the bill, since the coke row (1000 C) takes no prod:furnace good"
+capacity = { value = 403879.0, says = "charged with from two to three tons of coal; ten or twelve hours' burning and eight or ten cooling; 100 lb of coal give 53 lb of coke", factor = "2.5 long tons a charge, a charge a day for 300 days, 0.53 kg of coke a kg of coal", src = "overman-1851", page = "pp. 125-128", est = "estimated, because the charges a year are worked from the heat's hours, not stated" }
+life = { value = 25.0, says = "buildings that suffer rough usage, 4 per cent", factor = "one over the rate", src = "matheson-1910", page = "pp. 68-69", est = "estimated, because Matheson gives no oven: his rate for buildings of rough usage taken" }
+least = { value = 403879.0, says = "one oven", est = "estimated, because the source shows ovens built in a line of four: one oven taken as the least" }
+
+[[bill.line]]
+good = "mat:brickwork_lime"
+amount = 32281.0
+says = "rough walls of common brick, two feet thick, round a hearth of 10 by 12 ft, four ovens in a line"
+factor = "walls 3 ft high, a crown of 2 ft and a floor of 1 ft over the hearth, shared walls halved: 17.0 m3 an oven at 1,900 kg/m3"
+src = "overman-1851"
+page = "p. 126"
+est = "estimated, because the crown's and floor's thickness are not given"
+
+[[bill.line]]
+good = "mat:fireclay_brick"
+amount = 17037.0
+life = 8.0
+says = "the lining of fire brick"
+factor = "9 in over the hearth, walls and arch (about 380 sq ft): 8.1 m3 at 2,100 kg/m3"
+src = "overman-1851"
+page = "pp. 125-126"
+est = "estimated, because the lining's thickness and its renewal every 8 years are not given"
+
+[[bill.line]]
+good = "mat:cast_iron"
+amount = 1000.0
+says = "a cast iron frame on the top with two ribs, the gas hole's plate"
+src = "overman-1851"
+page = "p. 126"
+est = "estimated, because no weight is given"
+
+[[bill.line]]
+good = "mat:wrought_iron"
+amount = 500.0
+says = "doors of wrought iron filled with brickwork, a balanced lever, iron hooks and bars"
+src = "overman-1851"
+page = "pp. 124-126"
+est = "estimated, because no weight is given"
+
+[[bill.hours]]
+hours = 908.0
+says = "the oven built"
+factor = "matter's rates: brickwork 15 h/t, fireclay brick 21.4, cast iron 41.7, wrought iron 35.7"
+est = "estimated, because no hours are given"
+
+# ------------------------------------------------------------------------------------------- the colliery
+
+[[bill]]
+key = "underground mines"
+kind = "underground mines"
+unit = "kg of ore or coal"
+works = "a colliery's two shafts walled in brick, their headgear of pitch pine, winding drums, pulleys and cages, and the winding ropes (Britain, about 1900); every underground mine takes it"
+left_out = "the winding and pumping engines and their boilers (the row buys work as lifting and pumping); the putting and haulage underground (hand hours); the railway sidings (carriage)"
+capacity = { value = 254011750.0, says = "if 5,000 tons of coal per week be got for fifty weeks each year", factor = "1,016.05 kg a long ton", src = "matheson-1910", page = "p. 107" }
+life = { value = 50.0, says = "if the lease or term be for fifty years, or if the minerals are estimated to last that time", src = "matheson-1910", page = "p. 107" }
+least = { value = 10160470.0, says = "a small pit of 10,000 tons a year", est = "estimated, because no opened source gave the least colliery at work" }
+
+[[bill.line]]
+good = "mat:brickwork_lime"
+amount = 5797261.0
+says = "a pit finished 15 ft in diameter, walled with bricks shaped to the curve, 13 in for a 15-ft pit, in mortar of a slightly hydraulic character"
+factor = "two shafts of 300 m: 5.09 m2 of walling, 3,051 m3 at 1,900 kg/m3"
+src = "pamely-1904"
+page = "pp. 25-26"
+est = "estimated, because the depth and the second shaft are not read from the source: 300 m and two shafts (an upcast and a downcast) taken"
+
+[[bill.line]]
+good = "mat:softwood"
+amount = 14430.0
+life = 40.0
+says = "headgear of pitch pine, uprights 30 to 70 ft, two or four, 12 to 16 in square, two back-stays of the same section"
+factor = "four uprights of 50 ft and two stays of 60 ft, 14 in square, and 30 per cent for diagonals: 16.0 m3 a shaft at 450 kg/m3; softwood lasts 40 years in the weather (Mat::renewals)"
+src = "pamely-1904"
+page = "pp. 48-49"
+est = "estimated, because the stays' length and the diagonals are not given"
+
+[[bill.line]]
+good = "prod:machinery:winding_set"
+amount = 80000.0
+life = 13.3
+says = "winding drums, headgear pulleys, cages and guides, two shafts"
+factor = "the life one over the 7.5 per cent Matheson gives an engine and boiler (p. 84)"
+est = "estimated, because no opened source gave their weight"
+
+[[bill.line]]
+good = "mat:steel_080"
+amount = 11200.0
+life = 2.0
+says = "winding ropes of steel wire, two to a shaft, 350 m each"
+est = "estimated, because no opened source gave a rope's weight a metre or its life: 8 kg a metre, renewed every two years"
+
+[[bill.hours]]
+hours = 701453.0
+says = "sinking two shafts of 300 m, dug 17 ft 6 in across to allow for the walling"
+factor = "13,407 m3 of rock at 4 day's wages of ten hours a cubic yard, the dearer end of Trautwine's 2 to 4 for rock got out by wedges (p. 601)"
+src = "pamely-1904"
+page = "p. 25"
+est = "estimated, because no opened source gave the hours of sinking: Trautwine's quarrying rate at its dearest, for work in a shaft"
+
+[[bill.hours]]
+hours = 87415.0
+says = "the walling laid and the headgear raised"
+factor = "matter's rates: brickwork 15 h/t, softwood 31.6"
+est = "estimated, because no hours are given"
+
+# ---------------------------------------------------------------------------------------- the brickworks
+
+[[bill]]
+key = "ceramics and glass:brick"
+kind = "ceramics and glass"
+refine = { makes = "brick" }
+unit = "kg of brick"
+works = "a brickyard of six moulders at Nottingham: two kilns of 36,000 bricks, 120 yards of hovel 6 yards wide, 1,200 square yards of working floor and a clay mill"
+left_out = "the horse or engine of the clay mill (work); the clay pits (the clay is a mine row's)"
+capacity = { value = 4380954.0, says = "six moulders at 1,300 a day, 46,800 a week; a burnt brick weighs about 7 lb 15 oz", factor = "a season of 26 weeks; 3.60 kg a brick", src = "dobson-1850", page = "pp. 84, 88-89", est = "estimated, because the season's length is not given (it begins in April): 26 weeks taken" }
+life = { value = 25.0, says = "buildings that suffer rough usage, 4 per cent; 'a well-built kiln will last for many years with occasional repairs' (Dobson, p. 80)", factor = "one over the rate", src = "matheson-1910", page = "pp. 68-69", est = "estimated, because neither gives a kiln's life in years: the rough-usage rate taken" }
+least = { value = 730159.0, says = "one moulder at 1,300 a day for the season", factor = "26 weeks of six days; 3.60 kg a brick", src = "dobson-1850", page = "p. 88", est = "estimated, because a yard of one moulder is not named, nor the season's length" }
+
+[[bill.line]]
+good = "mat:brick"
+amount = 259228.0
+says = "a kiln 20 ft by 10 by 12 burns 25,000 at once and will require rather more than that number of bricks for its erection; two kilns of 36,000"
+factor = "36,000 bricks a kiln of 36,000, at 3.60 kg; laid in loam without mortar"
+src = "dobson-1850"
+page = "pp. 79, 89"
+
+[[bill.line]]
+good = "mat:softwood"
+amount = 18000.0
+says = "120 yards lineal of hovel, 6 yards wide"
+factor = "602 m2 of shed on timber, 30 kg/m2"
+src = "dobson-1850"
+page = "p. 89"
+est = "estimated, because the hovel's build is not given"
+
+[[bill.line]]
+good = "mat:fired_clay"
+amount = 36000.0
+says = "the hovel's tiled roof"
+factor = "602 m2 at 60 kg/m2"
+src = "dobson-1850"
+page = "p. 89"
+est = "estimated, because the roof's covering is not given"
+
+[[bill.line]]
+good = "mat:brick"
+amount = 135453.0
+says = "1,200 yards superficial of working floor"
+factor = "1,003 m2 of brick laid flat, 75 mm, at 1,800 kg/m3"
+src = "dobson-1850"
+page = "p. 89"
+est = "estimated, because the floor's make is not given"
+
+[[bill.line]]
+good = "prod:machinery:mill_gearing"
+amount = 2000.0
+life = 13.3
+says = "1 claymill"
+factor = "the life one over Matheson's 7.5 per cent for machinery (p. 84)"
+src = "dobson-1850"
+page = "p. 89"
+est = "estimated, because its weight is not given"
+
+[[bill.hours]]
+hours = 8644.0
+says = "two kilns of 36,000 (each 25,000-brick kiln costing 30 to 60 pounds, the value of the materials being almost nominal), the hovel and the floor"
+factor = "matter's rates: brick 18.75 h/t, softwood 31.6"
+src = "dobson-1850"
+page = "p. 79"
+est = "estimated, because the kiln's cost is labour but no opened source of the place and decade gave a day wage"
+
+# -------------------------------------------------------------------------------- the vitriol works
+
+[[bill]]
+key = "heavy chemicals:the lead chamber"
+kind = "heavy chemicals"
+refine = { name = "the lead chamber" }
+unit = "kg of sulphuric acid (H2SO4)"
+works = "a lead chamber of 100 by 20 by 20 ft (40,000 cubic feet) in 6- and 7-lb sheet lead on a timber frame (England, 1870s)"
+left_out = "the sulphur or pyrites burners (the burning is its own row); the Glover and Gay-Lussac towers; the steam boiler (work)"
+capacity = { value = 719527.0, says = "Schwarzenberg: 32 cubic feet of chamber for 1 lb of brimstone burnt daily, 29 the lower limit, and 22.8 to 24.6 in larger works", factor = "27 cu ft a lb of sulphur a day: 1,481 lb of sulphur, 3.06 lb of acid a lb of sulphur by its formula, 350 days", src = "lunge-1879", page = "p. 295", est = "estimated, because the days a year are not given: 350 taken" }
+life = { value = 10.0, says = "the usual strength in England is 6 lb to the superficial foot; this thickness is sufficient for a chamber to last ten years", src = "lunge-1879", page = "p. 270" }
+least = { value = 719527.0, says = "one chamber", est = "estimated, because no least set of chambers is named" }
+
+[[bill.line]]
+good = "mat:lead"
+amount = 25945.0
+says = "a chamber of 100 x 20 x 20 ft has a capacity of 40,000 cubic feet and a surface of 8,800 square feet; sheet lead of 6 lb, sometimes 7 for the ends, top and first chamber"
+factor = "6.5 lb a square foot, 0.4536 kg a pound"
+src = "lunge-1879"
+page = "pp. 270, 292"
+
+[[bill.line]]
+good = "mat:softwood"
+amount = 20000.0
+life = 20.0
+says = "the chamber's frame, posts and joists that carry the lead"
+src = "lunge-1879"
+page = "pp. 268-269"
+est = "estimated, because the frame's timber is not weighed: 20 t lasting 20 years"
+
+[[bill.hours]]
+hours = 1281.0
+says = "the lead burnt together and hung, the frame raised"
+factor = "matter's rates: lead 25 h/t, softwood 31.6"
+est = "estimated, because no hours are given"
+
+# ---------------------------------------------------------------------------------- the copper works
+
+[[bill]]
+key = "roasting and smelting"
+kind = "roasting and smelting"
+unit = "kg of the row's good"
+works = "a copper works of 1775 in South Wales: 12 calciners, 21 smelting furnaces and 2 refineries for 473 tons of fine copper a year; every roasting and smelting row takes it, lead's and the rest by the same goods a kilogram"
+left_out = "the furnaces' fire-brick (the lining); the stack's share (not weighed)"
+capacity = { value = 480793.0, says = "to smelt in one year 4,732 tons of ore, expected to yield 473 tons 4 cwt of fine copper, 11 calciners, 21 smelting furnaces and 2 refineries would be required, and an additional calciner", factor = "1,016.05 kg a long ton", src = "percy-1861", page = "p. 501" }
+life = { value = 20.0, says = "blast furnaces' rate of 5 per cent, taken for reverberatory furnaces", src = "matheson-1910", page = "p. 83", est = "estimated, because no rate for copper works is given" }
+least = { value = 480793.0, says = "the works of 1775", src = "percy-1861", page = "p. 501", est = "estimated, because a smaller works is not named" }
+
+[[bill.line]]
+good = "mat:cast_iron"
+amount = 280000.0
+says = "35 reverberatory furnaces' plates and buckstaves"
+est = "estimated, because Percy gives the count of furnaces and not their ironwork: 8 t a furnace, as the puddling furnace's"
+
+[[bill.line]]
+good = "mat:brickwork_lime"
+amount = 1400000.0
+says = "35 furnaces' common-brick casing"
+est = "estimated, because Percy gives the count of furnaces and not their brickwork: 40 t a furnace, as the puddling furnace's"
+
+[[bill.hours]]
+hours = 32700.0
+says = "the furnaces built"
+factor = "matter's rates: cast iron 41.7 h/t, brickwork 15"
+est = "estimated, because no hours are given"
+
+# --------------------------------------------------------------------------------------- the cotton mill
+
+[[bill]]
+key = "cloth:mill"
+kind = "cloth"
+refine = { key = "mule" }
+unit = "m2 of cloth"
+works = "a cotton mill of about 4,000 spindles and 170 looms in two granite buildings of three stories, 118 by 44 ft and 90 by 40 ft (New England, 1830s), with its mill gearing; every row spun on the mule takes it, of any fibre, by the square metre"
+left_out = "the water wheel or engine (the row buys work); the machine shop and sizing house"
+capacity = { value = 1451496.0, says = "a cotton mill of 5,000 spindles will manufacture one ton of goods per day, 300 tons per annum", factor = "4,000 spindles' share; a ton taken as 2,000 lb; 0.15 kg of cotton cloth a square metre (matter's own, living.rs)", src = "montgomery-1840", page = "pp. 191, 202", est = "estimated, because the ton is not said to be the short ton" }
+life = { value = 33.3, says = "in most factories an average of 3 per cent for buildings will generally be found appropriate", factor = "one over the rate", src = "matheson-1910", page = "p. 69" }
+least = { value = 483835.0, says = "the Shetucket factory contains 1,650 spindles and consumes about 14,000 lb of cotton a month", factor = "0.4536 kg a pound, twelve months, 0.1575 kg of fibre a square metre (living.rs)", src = "montgomery-1840", page = "p. 184" }
+
+[[bill.line]]
+good = "mat:ashlar"
+amount = 3175111.0
+says = "two mills of granite, three stories, 118 by 44 ft and 90 by 40 ft"
+factor = "walls 2 ft thick and 40 ft high: 1,323 m3 at 2,400 kg/m3"
+src = "montgomery-1840"
+page = "p. 191"
+est = "estimated, because the walls' thickness and height are not given"
+
+[[bill.line]]
+good = "mat:softwood"
+amount = 110000.0
+says = "the floors and roofs over 2,450 m2"
+est = "estimated, because no floor's make is given: 0.1 m3 of timber a square metre"
+
+[[bill.line]]
+good = "prod:machinery:textile_frame"
+amount = 128000.0
+life = 13.3
+says = "about 4,000 spindles and 170 looms, with cards, drawing, speeders and dressing"
+factor = "15 kg a spindle and 400 kg a loom; the life one over Matheson's 7.5 per cent for machinery (p. 84)"
+src = "montgomery-1840"
+page = "p. 191"
+est = "estimated, because no opened source gave a frame's or a loom's weight"
+
+[[bill.line]]
+good = "prod:machinery:mill_gearing"
+amount = 20000.0
+life = 13.3
+says = "the shafts, wheels and drums that carry the power through the stories"
+est = "estimated, because no weight is given"
+
+[[bill.hours]]
+hours = 130476.0
+says = "the walls and floors built"
+factor = "matter's rates: ashlar 40 h/t, softwood 31.6"
+est = "estimated, because no hours are given"
+
+# ----------------------------------------------------------------------------------------------- stamps
+
+[[bill]]
+key = "crushing"
+kind = "crushing"
+unit = "kg of crushed ore"
+works = "one stamp of a battery: its stem, head and shoe, its share of the mortar, cams and frame, and a mortar block of concrete (the Homestake mill, about 1905)"
+left_out = "the engine or wheel that lifts the stamps (the row buys the breaking as work); the shoes and dies worn (not counted)"
+capacity = { value = 1088622.0, says = "stamps of 900 lb new; the stamp duty is 4 tons per stamp per 24 hours", factor = "907.18 kg a short ton, 300 days", src = "richards-1909", page = "p. 484", est = "estimated, because the days a year are not given: 300 taken" }
+life = { value = 13.3, says = "machinery, 7.5 per cent", factor = "one over the rate", src = "matheson-1910", page = "p. 84", est = "estimated, because Matheson gives no stamp mill: the engine's rate taken" }
+least = { value = 5443110.0, says = "a battery of five stamps", est = "estimated, because no least mill is named" }
+
+[[bill.line]]
+good = "mat:steel_045"
+amount = 408.0
+says = "a stamp of 900 lb, new"
+factor = "0.4536 kg a pound"
+src = "richards-1909"
+page = "p. 484"
+
+[[bill.line]]
+good = "mat:cast_iron"
+amount = 1200.0
+says = "a fifth of a battery's mortar, cam shaft and guides"
+est = "estimated, because no weight is given: three times the stamp"
+
+[[bill.line]]
+good = "mat:softwood"
+amount = 1000.0
+says = "a share of the battery's frame"
+est = "estimated, because no weight is given"
+
+[[bill.line]]
+good = "mat:concrete"
+amount = 2350.0
+says = "in practically all of the more recent installations concrete mortar blocks have been employed, carried down to bed rock"
+factor = "1 m3 a stamp at 2,350 kg/m3"
+src = "richards-1909"
+page = "p. 86"
+est = "estimated, because the block's size is not given"
+
+[[bill.hours]]
+hours = 116.0
+says = "the stamp set, its block cast and frame raised"
+factor = "matter's rates: steel and cast iron 41.7 h/t, softwood 31.6, concrete 7.1"
+est = "estimated, because no hours are given"
+
+# --------------------------------------------------------------------- estimated from the nearest bill
+
+[[bill]]
+key = "lime and cement"
+kind = "lime and cement"
+from = "ceramics and glass:brick"
+est = "estimated, because no opened source gave a lime kiln: the brickworks' goods and hours a kilogram, a kiln burning stone as a kiln burns clay"
+
+[[bill]]
+key = "ceramics and glass"
+kind = "ceramics and glass"
+from = "ceramics and glass:brick"
+est = "estimated, because no opened source gave a pottery, a firebrick works or a glasshouse: the brickworks' a kilogram"
+
+[[bill]]
+key = "salt works"
+kind = "salt works"
+from = "ceramics and glass:brick"
+est = "estimated, because the opened source (Ure's Dictionary, 1840) gave the salt pans' area and not their make: the brickworks' a kilogram, both a fire under a shed on a yard"
+
+[[bill]]
+key = "heavy chemicals:soda"
+kind = "heavy chemicals"
+refine = { class = "soda" }
+from = "roasting and smelting"
+est = "estimated, because no alkali works was opened: the salt-cake and black-ash furnaces are reverberatories, taken at the copper works' goods a kilogram"
+
+[[bill]]
+key = "heavy chemicals"
+kind = "heavy chemicals"
+from = "heavy chemicals:the lead chamber"
+est = "estimated, because no opened source gave the other chemical works: a chemical works' train of vessels taken at the lead chamber's goods a kilogram"
+
+[[bill]]
+key = "steelmaking"
+kind = "steelmaking"
+from = "ironworks:wrought_iron"
+est = "estimated, because no steelworks was opened: the puddling furnace and forge a kilogram"
+
+[[bill]]
+key = "refining by fire and distilling"
+kind = "refining by fire and distilling"
+from = "roasting and smelting"
+est = "estimated, because no refinery was opened: the copper works' a kilogram, whose refineries it counts"
+
+[[bill]]
+key = "gravity and washing"
+kind = "gravity and washing"
+from = "crushing"
+est = "estimated, because no dressing floor was opened: the stamps' goods a kilogram, the floor's buddles and jigs standing where the stamps stand"
+
+[[bill]]
+key = "picking"
+kind = "picking"
+from = "crushing"
+est = "estimated, because no dressing floor was opened: the stamps' goods a kilogram"
