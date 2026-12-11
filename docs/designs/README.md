@@ -72,8 +72,8 @@ partly. Each says at its head what it is for and where it stands.
 - `core-interfaces.md`: four interfaces the stable core must have, from the
   matter proof of concept, written on 11 December 2026 on the designer's yes
   of that day: methods that can have several outputs, a market that prices co-products
-  and rations a full site, a price abroad for every input nobody makes, and
-  demand by need. For each: what the core does today, with file and line; why
+  and rations a full site, a price abroad for goods that can be traded and
+  never for land (as the route changed it the same day), and demand by need. For each: what the core does today, with file and line; why
   that is not enough (copper and sulphur, wool and mutton, the refinery's
   split); the interface; the step of the order toward a stable core that
   builds it and what that piece must show; and what it costs if left until
