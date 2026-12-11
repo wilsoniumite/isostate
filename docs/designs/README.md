@@ -100,3 +100,13 @@ partly. Each says at its head what it is for and where it stands.
   and 51 methods against matter; the hard names, silent skips and hand fits;
   sizes at 300 goods and 1,200 methods; and the compiler at about 25 pieces.
   A page only: nothing is built from it yet.
+- The first wave of matter's route, written on 11 December 2026, all in
+  `crates/isostate-matter` and read by nothing in the game:
+  `matter-tasks-rule.md` (the game's tasks rule copied as pure functions,
+  the rate passed in), `matter-machines.md` (machinery as a template, and
+  every machine that takes tasks priced as a bill of matter's goods in
+  history's year), `matter-rulers.md` (history's rulers for matter, each line
+  read from a source or marked, and the command that sets matter beside
+  them), `matter-card.md` (timber's wall, and the railway's ten works of 1835
+  to 1875 as a ruler) and `matter-market.md` (the bench's textbook market,
+  measured on hours and quantities from the game's starts; the old rule kept).
