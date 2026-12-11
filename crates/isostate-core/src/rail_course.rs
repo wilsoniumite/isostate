@@ -125,6 +125,17 @@ pub const CORRIDOR: f32 = 2.0;
 /// wider, and the speed's term waits for line speeds read by year.
 pub const RADIUS_M: f32 = 264.0;
 
+/// The wider corridors, in squares of 125 m either side of the straight
+/// line and beside it alone (`finder::Card::flank`), in which a link is
+/// sought again, in turn, where `ways.rail_radius` is on and the search in
+/// `CORRIDOR` lays it straight or finds no way: 362 m. Under the radius a
+/// curve that leaves the straight line round a spur needs more room than
+/// 250 m; but a ring of the radius, some 750 m across, must not fit, or the
+/// course coils again, so the flank stays under 375 m and does not reach
+/// round the points (docs/rules/rail-course.md, "The corridor under the
+/// least radius"). The box round the two points (`courses::PAD`, 800 m) holds it.
+pub const WIDER: [f32; 1] = [2.9];
+
 /// The kinds of structure (`Structure::kind`).
 pub const STRUCTURES: [&str; 5] = ["bridge", "viaduct", "tunnel", "bank", "cutting"];
 const BRIDGE: u8 = 0;
@@ -244,6 +255,9 @@ pub struct RailBook {
     /// (`finder::Sought::refused`; for the measure, printed with
     /// `ISOSTATE_RAIL_TIMES` and never written to the record).
     pub refused: u64,
+    /// The searches run again in a wider corridor (`WIDER`; for the measure,
+    /// printed with `ISOSTATE_RAIL_TIMES` and never written to the record).
+    pub wider: usize,
     /// Seconds spent laying them (for the measure, printed with
     /// `ISOSTATE_RAIL_TIMES`; never written to the record).
     pub secs: f64,
@@ -528,7 +542,25 @@ fn lay_link(st: &mut State, l: usize, year: i16, lp: f32, radius: Option<f32>) {
         bs.g = g;
     }
     // (where standing water parts the two points within the corridor, no search is run)
-    let (got, fd) = if fd.reachable(a, b) { seek(st, fd, a, b, None) } else { (crate::finder::Sought::default(), fd) };
+    let (mut got, mut fd) = if fd.reachable(a, b) { seek(st, fd, a, b, None) } else { (crate::finder::Sought::default(), fd) };
+    if radius.is_some() {
+        // with a least radius, a link the search lays straight or not at all is sought again
+        // in a wider corridor (`WIDER`), where a curve that the radius allows may fit
+        for &wide in &WIDER {
+            if got.found && !got.mid.is_empty() {
+                break;
+            }
+            fd.card.flank = Some(wide);
+            let (more, back) = if fd.reachable(a, b) { seek(st, fd, a, b, None) } else { (crate::finder::Sought::default(), fd) };
+            fd = back;
+            st.rc.wider += 1;
+            let (states, refused) = (got.states + more.states, got.refused + more.refused);
+            if more.found && (!more.mid.is_empty() || !got.found) {
+                got = more;
+            }
+            (got.states, got.refused) = (states, refused);
+        }
+    }
     st.rc.sought += 1;
     st.rc.steeper += (g > crate::railways::RULING as f32) as usize;
     st.rc.again += got.steep as usize;
@@ -699,7 +731,7 @@ pub fn close_year(st: &mut State, P: &Params, year: i64) {
     b.new_courses.clear();
     b.told += 1;
     if std::env::var_os("ISOSTATE_RAIL_TIMES").is_some() {
-        eprintln!("rail_course {year}: {} links sought ({} begun steeper than the ruling grade, {} sought again steeper), {} levels carried, steps refused for the radius {}, {:.2} s", b.sought, b.steeper, b.again, b.states, b.refused, b.secs);
+        eprintln!("rail_course {year}: {} links sought ({} begun steeper than the ruling grade, {} sought again steeper), {} levels carried, steps refused for the radius {}, sought again wider {}, {:.2} s", b.sought, b.steeper, b.again, b.states, b.refused, b.wider, b.secs);
     }
 }
 
