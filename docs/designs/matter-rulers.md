@@ -264,6 +264,9 @@ route, which run this command after merging main, with their switch on and with 
   unchecked.
 - **The bridge's goods**: of the sixteen goods the bridge maps (less services, which has no
   counterpart), coal alone found an open source of hours a unit. Grain, wool, timber, stone, clay,
-  iron ore, charcoal, iron, steel, tools, cloth, bricks, machinery and rails are unchecked. The
-  bridge's own column of history waits for M2 to land; matter-mended adds it.
+  iron ore, charcoal, iron, steel, tools, cloth, bricks, machinery and rails are unchecked. M2 was
+  on main when this was finished, so the bridge (`examples/core_bridge.rs`) now has history's column,
+  read by `rulers::bridge_hours` from the two coal lines marked `bridge_good = "coal"`: in the
+  content's unit of coal (29 kg), 0.121 hours in 1750 (north-east England, 1745) and 0.086 in 1900
+  (the United States' bituminous mines), beside matter's 0.046 and 0.045. The other goods show none.
 - **Iron and steel's share of ships built** is unchecked.
