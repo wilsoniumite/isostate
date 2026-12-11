@@ -161,8 +161,8 @@ fn main() {
     println!("\n== lines not set beside matter");
     for r in table.ruler.iter().filter(|r| !r.is_compared() && r.kind != "working time") {
         let pts: Vec<String> = r.point.iter().map(|p| format!("{} {}", p.year, fmt(r.compared(p)))).collect();
-        println!("  {} [{}] ({}), {}: {}{}", r.name, r.key, r.region, r.status, if pts.is_empty() { String::new() } else { format!("{} {}; ", pts.join(", "), r.compared_unit) },
-            if r.why.is_empty() { "read; it names no measure of matter's (a price)".to_string() } else { r.why.clone() });
+        let why = if r.why.is_empty() { format!("{}; it names no measure of matter's", r.status) } else if r.why.starts_with(&r.status) { r.why.clone() } else { format!("{}: {}", r.status, r.why) };
+        println!("  {} [{}] ({}): {}{}", r.name, r.key, r.region, if pts.is_empty() { String::new() } else { format!("{} {}; ", pts.join(", "), r.compared_unit) }, why);
     }
     let n = |s: &str| table.ruler.iter().filter(|r| r.status == s).count();
     println!("\nthe table: {} lines read ({} set beside matter, {} of working time, {} of prices), {} estimated, {} unchecked; {} sources",
@@ -201,7 +201,13 @@ fn main() {
         ("matter, oil of fuels".to_string(), series_of("oil_share_of_fuels")),
     ];
     mix_series.extend(rulers_of(&["energy mix"], &[]));
-    history::lines(&out.join("rulers-mix.png"), "The energy mix: matter beside history's rulers", "year", "share", &mix_series, false, true, &note);
+    // a share under a ten-thousandth is not drawn (matter's wood of fuels is 1e-12 or nothing, and would
+    // stretch the scale over twelve decades)
+    for s in mix_series.iter_mut() {
+        s.1.retain(|p| p.1 >= 1e-4);
+    }
+    history::lines(&out.join("rulers-mix.png"), "The energy mix: matter beside history's rulers", "year", "share", &mix_series, false, true,
+        &format!("{note} Shares under 0.0001 are not drawn."));
     println!("\nfiles: rulers.csv, coal.csv, rulers-coal.png, rulers-metals.png, rulers-energy.png, rulers-mix.png in {}", out.display());
     let worst = ratios.iter().filter(|r| r.3.is_finite() && r.3 > 0.0).map(|r| (r.3.ln().abs(), r)).fold(None::<(f64, &(String, String, i32, f64))>, |a, b| match a {
         Some(x) if x.0 >= b.0 => Some(x),
