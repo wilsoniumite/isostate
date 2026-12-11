@@ -1,0 +1,5 @@
+# Mithril, scarce: stage 2's invented metal, strong, light and easy to work, a thousandth as common as
+# iron and found as copper is (data/worlds/mithril-scarce.toml).
+name = "scarce mithril"
+note = "mithril at copper's abundance, in porphyries"
+extras = ["mithril-scarce.toml"]

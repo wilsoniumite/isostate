@@ -1,0 +1,103 @@
+# isostate-matter
+
+Matter grown from the elements up: the elements, minerals with their compositions, ores in deposits,
+and chemistry written as rules that generate every row (a way of making things) from ore to pure
+element, priced by a cost recursion and by a linear programme. A proof of concept beside the game;
+the game does not use it. The design, and what it found, is in `docs/designs/matter.md`.
+
+## Running it
+
+Every example takes world settings by name, `--set name=value` (as many as you like), and a world file
+with `--world FILE`. Settings: `g` (gravity, m/s², 9.81), `air_density` (kg/m³, 1.225), `oxygen`
+(the air's share of O2, 0.2095), `wind_m_s`, `ambient_c`, `land_km2`, `deposit_years`, and
+`abundance.X` (a factor on element X's crustal abundance, so on its deposits' endowment).
+
+```
+cargo run --profile work -p isostate-matter --example menu      # the menu both ways: size, classes, time, memory
+cargo run --profile work -p isostate-matter --example ages -- --out DIR   # the metal ages, tables and four pictures (DIR: else the temporary folder)
+cargo run --profile work -p isostate-matter --example solve     # the two solvers side by side (--single, --no-caps, --all)
+cargo run --profile work -p isostate-matter --example edges     # growth, rows never chosen, gravity's sweep
+cargo test --profile work -p isostate-matter                    # atoms, books, agreement, determinism, counts
+```
+
+Examples of worlds: `--set g=4.9` (half gravity), `--world crates/isostate-matter/data/worlds/mithril.toml`
+(an invented element), `--set abundance.Cu=0.1`.
+
+`menu` also lists rows: `--rows CLASS` prints every row of a class, `--good NAME` every row that makes a
+good (`--good copper`).
+
+## The data
+
+`data/elements.csv` (92 elements), `data/compounds.csv` (formation enthalpies and entropies),
+`data/minerals.csv`, `data/deposits.toml`, `data/potentials.csv` (electrode potentials),
+`data/history.csv` and `data/prices.csv` (history's dates and prices, rulers only). Each file's head
+names its sources; every row carries its source code.
+
+## Stage 2: principles
+
+Materials with properties and the rows that make them (`data/materials.toml`, `src/materials.rs`),
+what grows on land (`src/living.rs`), and templates that write a row for every material and
+configuration that qualifies, their quantities from physics (`src/templates.rs`, `src/machines.rs`,
+`src/carriage.rs`, `src/needs.rs`), laid on stage 1's menu by `principles::build`. The design page is
+`docs/designs/matter-principles.md`.
+
+```
+cargo run --profile work -p isostate-matter --example principles -- all --out DIR   # menu, steps, viaduct, gravity, storeys, substitution, mithril, checks
+cargo test --profile work -p isostate-matter --test principles                      # atoms, templates, determinism, walls, storeys, books
+```
+
+Its own settings take `--set p.NAME=VALUE` (`town_rent_h_m2`, `farm_rent_h_ha`, `deck_t_m`,
+`design_wind_m_s`, `storey_m`, `floor_live_kpa`, `traffic_mt`, `traffic_years`). Mithril's two worlds
+with the material: `--world crates/isostate-matter/data/worlds/mithril-scarce.toml` and
+`mithril-plentiful.toml`.
+
+## Stage 2s: the crust from the planet
+
+The deposits laid from the game's planet (its rock, history and climate), the played area's sites,
+haulage priced from each course's length and climb, and one programme of where every works stands
+(`docs/designs/matter-crust.md`; `src/crust.rs`, `src/sites*.rs`, `src/haul.rs`, `data/crust.toml`).
+
+```
+cargo run --profile work -p isostate-matter --example crust_planets -- --seeds 1-8 --out DIR --lands LANDS
+        # make planets, lay their crust, draw it, keep each played area (LANDS); --gate for the gate's eight
+cargo run --profile work -p isostate-matter --example crust_planets -- --seeds 1-8 --calibrate-from DIR/crust-planets.csv --calibrate crates/isostate-matter/data/crust.toml
+        # calibrate each type's constant on planets 1 to 8
+cargo run --profile work -p isostate-matter --example crust_sites -- --lands LANDS --sites 60 --out DIR
+        # sites, haulage and the spatial programme on the gate's eight areas; --set g=4.905, --no-climb,
+        # --modes pack,cart, --cap "+ Kroll", --basket Fe=150,Cu=3, --maps-only
+cargo run --profile work -p isostate-matter --example crust_lp  # the sparse simplex against the dense one
+```
+
+## Stage 3: inventions, the run from 1750 to 2050, other worlds and the edges
+
+The top layer written by hand: 140 inventions (`data/inventions.toml`, each a row of components,
+materials and know-how, dated by history and by `data/abroad.toml` where the game has the idea) and 76
+ways that meet the services (travel, journeys, messages, reckoning, news, pictures, laundry) and make
+electricity. The run solves each decade by the recursion of costs (Leontief, Sraffa), a logit over the
+rows that make each good, and rents found by tatonnement (`src/inventions.rs`, `src/history.rs`,
+`src/worlds.rs`, `data/worlds/others/`). The design page is `docs/designs/matter-inventions.md`.
+
+```
+cargo run --profile work -p isostate-matter --example history -- all --out DIR
+        # inventions, the run, the programme as check, every world, the game's content;
+        # --land LAND for one played area of stage 2s, --abroad 100 for a backstop on rents, --theta X
+cargo run --profile work -p isostate-matter --example edges3 -- all --out DIR --draws 16
+        # (a) menu, (b) walls, (c) knife, (d) mc, (e) joint, (f) cascade
+cargo test --profile work -p isostate-matter --test history
+```
+
+## Stage 4: computation, the bridge and the core
+
+Menus of eight sizes timed (generation, the recursion, the programme cold and warm from last year's
+basis, an iterative market like the game's); the game's sixteen goods set beside matter's chains at
+1750 and 1900; the ways' card measured as a table a step (`docs/designs/matter-core.md`;
+`src/bench.rs`, `src/bench_market.rs`, `sites_lp::solve_warm`).
+
+```
+cargo run --profile work -p isostate-matter --example bench -- size s2 --rounds 300 --csv FILE
+        # one size: s1-4types, s1-16types, s1-all, s1-all-x4, s2, s2-x2, s2-x5, s2-x10; --single,
+        # --theta 0.3, --no-credit, --keep-walls; MATTER_BENCH_NO_NEEDS=1, MATTER_BENCH_JITTER=0.5
+cargo run --profile work -p isostate-matter --example bench -- curves --csv FILE --out DIR
+cargo run --profile work -p isostate-matter --example core_bridge -- --out DIR
+cargo run --profile work -p isostate-matter --example core_card -- --out DIR   # --set g=4.905
+```

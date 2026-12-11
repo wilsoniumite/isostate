@@ -60,6 +60,15 @@ partly. Each says at its head what it is for and where it stands.
   living, every number with its source before any island, with five
   corrections and what the islands showed. The first, on the still people's
   reading, became the game's the same evening (`docs/rules/births.md`).
+- `matter.md` and its five pages (`matter-principles.md`, `matter-crust.md`,
+  `matter-inventions.md`, `matter-core.md`, `matter-verdict.md`): matter from
+  the world, a proof of concept of 10 and 11 December 2026 in
+  `crates/isostate-matter`, which the game does not use: every element,
+  minerals and ores with their compositions, chemistry as rules, templates
+  from physics, the crust from the globe, inventions by hand, the run from 1750
+  to 2050, other worlds and the edges that explode. The verdict answers her
+  three questions and recommends the card of structures and physical units
+  next.
 - `core-interfaces.md`: four interfaces the stable core must have, from the
   matter proof of concept, written on 11 December 2026 on the designer's yes
   of that day: methods that can have several outputs, a market that prices co-products

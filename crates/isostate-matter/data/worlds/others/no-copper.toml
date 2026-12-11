@@ -1,0 +1,5 @@
+# No copper: every deposit type worked for copper taken away. Copper still rides as a trace in other
+# ores (chalcopyrite in nickel sulfides and the platinum reefs), which the menu may find.
+name = "no copper"
+note = "no deposit worked for copper"
+remove_element = ["Cu"]
