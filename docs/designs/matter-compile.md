@@ -1,29 +1,33 @@
 # The compile, part by part: what matter will write into a world's content, and what stays by hand
 
-Written on 11 December 2026, read from `main` at f1c0b83f. Every line number on this page is `main`'s at that
-commit, and they move. It is the page that the route's first step asks for, "a page that maps the compile: land
+Written on 11 December 2026, read from `main` at a42e8f53, the commit that landed M2. Every line number on this
+page is `main`'s at that commit, and they move. It is the page that the route's first step asks for, "a page that maps the compile: land
 sectors, heat by band, needs" ([matter-route.md](matter-route.md), "When", point 1), and it answers one question
 of that step: what must the core gain to take matter's content? It builds nothing and changes no code, and no
 island moves.
 
-It will go stale in two places soon. M2, physical units, gives every good a mass a unit; roles part 2
-(11 December 2026) gives every method and sector card a list of outputs and the sector's card three words
-([core-interfaces.md](core-interfaces.md), interface 1). Neither is on `main` as this is written. Where a key
-"comes with M2" or "comes with roles part 2", it is not yet a key the core reads, and where a hard name "goes
-with roles part 2", it is still in the code today.
+It will go stale as two pieces change the keys it describes. M2, physical units, landed as this was written
+([units.md](units.md)): every good now has a mass a unit, `unit_t`, or says why it has none, `no_mass`, and
+nothing in play reads either. Roles part 2 (11 December 2026) gives every method and sector card a list of
+outputs and the sector's card three words ([core-interfaces.md](core-interfaces.md), interface 1), and is not
+on `main` as this is written. Where a key "comes with roles part 2", it is not yet a key the core reads, and
+where a hard name "goes with roles part 2", it is still in the code today.
 
 ## In short
 
 - **The form the core reads cannot hold most of what the route says matter writes.** Of the route's five
   contents (goods with a mass, methods with several outputs, plants with a life, deposits, ideas with parents
-  and sources), four have no key today and the fifth, plant, has half of one. Every content file is read with
-  `deny_unknown_fields` (`crates/isostate-core/src/tree.rs`:138-261), so a file that writes any of them is
-  refused, not merely ignored.
+  and sources), the goods' mass has had its key since M2 landed today, plant has half of one, and three have
+  none: several outputs (whose key comes with roles part 2, and which a run then refuses until step 5's
+  market), deposits, and ideas' parents and sources. Every content file is read with `deny_unknown_fields`
+  (`crates/isostate-core/src/tree.rs`:138-264), so a file that writes any of them is refused, not merely
+  ignored.
 - **So the compile writes two things.** An overlay in today's keys (`tree.world`), which re-keys today's 30
   goods and 51 methods by name and plays with no core change, so that the world of today's goods can be played
   in January; and a sidecar beside it, read by nothing in a run, which lists line by line what those keys
-  cannot hold. The sidecar is the requirement list of M2 and of interfaces 1 to 3, and each core piece that
-  comes later is measured by how many of its lines go.
+  cannot hold. The sidecar is the requirement list of interfaces 1 to 3 and of the keys no agreed piece adds
+  (it held M2's lines too, until M2 landed), and each core piece that comes later is measured by how many of
+  its lines go.
 - **What matter can say of today's content.** Of the 30 goods, 25 are written by matter's rules and templates,
   3 only by its hand-written top layer (machinery, electrical goods, care as things) and 2 not at all
   (services, beer). Of the 51 methods, 38, 6 and 7 (services, the brewhouse, the steam brewery, the emporium,
@@ -43,21 +47,21 @@ with roles part 2", it is still in the code today.
 
 ```text
  data/content.toml, stage 0 ──► content_from_str ──► machines_content ──► tasks::fill    = default_content()
-   (tree.rs:455, content_of)      (content.rs:582-608:     (the classes of task,
+   (tree.rs:460, content_of)      (content.rs:596-622:     (the classes of task,
                                    bessemer and the steel    data/tasks.toml)
                                    rail mill's plant x 0.3,
                                    five thresholds)
                                                                    │
- stages 1 to tree.stage of the same file, laid by name ◄──────────┘   (tree.rs:398-449, lay_all)
-   tree.leave_out: names of stages 1 and on only (:409-416)
-   tree.world:     a file laid after the tree, its entries read at stages 1 to tree.stage (:428)
+ stages 1 to tree.stage of the same file, laid by name ◄──────────┘   (tree.rs:403-454, lay_all)
+   tree.leave_out: names of stages 1 and on only (:414-421)
+   tree.world:     a file laid after the tree, its entries read at stages 1 to tree.stage (:433)
                                                                    │
- files(): abroad.file, tasks.file, each read in place of the one built in (:793-804)
+ files(): abroad.file, tasks.file, each read in place of the one built in (:802-813)
                                                                    ▼
-                                 the content a run plays  (tree::game_content_at(6), tree.rs:809-812)
+                                 the content a run plays  (tree::game_content_at(6), tree.rs:818-821)
 
- --content FILE: the file's stage 0 alone (content.rs:553-556): no machines_content, no table of tasks,
-                 and tasks.file is then refused (tree.rs:798-800).
+ --content FILE: the file's stage 0 alone (content.rs:567-570): no machines_content, no table of tasks,
+                 and tasks.file is then refused (tree.rs:807-809).
 ```
 
 The content a run plays is not the file: `machines_content` changes two methods' plant and steel and five
@@ -97,12 +101,13 @@ waits for.
 
 ### Goods
 
-**(a) Today.** Each good is an inline table in `[meta] goods` (`data/content.toml`:74-105; read by
-`tree.rs`:160-177). A new good must give `name`, `label`, `weight`, `price` and `color` (`tree.rs`:519-524);
+**(a) Today.** Each good is an inline table in `[meta] goods` (`data/content.toml`:76-107; read by
+`tree.rs`:160-178). A new good must give `name`, `label`, `weight`, `price` and `color` (`tree.rs`:526-531);
 it may give `decay` (its monthly loss of stock), `stock0` (its opening stock a head), `stock_months` (the
 months of sales the merchants mean to hold; 0 is a good that does not keep), `traded` (false: made where it is
-used), `opens_dear` (it opens at its ceiling price) and `begins` (the idea it comes with). Three of these
-matter more than they look.
+used), `opens_dear` (it opens at its ceiling price) and `begins` (the idea it comes with). Since M2 every good
+of the game's content also says `unit_t`, the tonnes a unit weighs, or `no_mass`, why it has none; nothing in
+play reads either ([units.md](units.md)). Three of the older keys matter more than they look.
 
 - `weight` is carriage bulk a unit, not mass: what a unit costs to cart beside a unit of grain. Freight is the
   freight rate times the good's weight times the path's cost (`crates/isostate-core/src/econ.rs`:648 and
@@ -117,16 +122,16 @@ matter more than they look.
 **(b) Matter.** Each good is a material, a compound or a product of a template, with its atoms, so it has a
 mass; the row that makes it has a cost in hours a kilogram. M2's units say what a unit of each of today's goods
 weighs: `unit_t` in tonnes for 25 of them, and `no_mass` with its reason for the five that have none
-(services, building work, town gas, electricity and care). That key comes with M2. M2 found that for every
-carted good `weight` already reads as mass relative to grain, a unit of grain being a month's bread grain for
-one person, 18.1 kg.
+(services, building work, town gas, electricity and care). M2 found that for every carted good `weight`
+already reads as mass relative to grain, a unit of grain being a month's bread grain for one person, 18.1 kg.
 
 **(c) The compile.**
 
 - `name`, `label`, `color`: today's, by name, for the 30 goods it re-keys; a new good's label from matter's
   name for the material, and its colour from the hand file.
 - `weight` from mass, by one rule: **a carted good's weight is its `unit_t` over grain's, 0.0181 t**, to two
-  figures. That is M2's reading turned round, so today's weights come back as they are. A good with `no_mass`
+  figures, and its `unit_t` is written beside it. That is M2's reading turned round, so today's weights come
+  back as they are. A good with `no_mass`
   keeps a weight from the hand file, since its weight is a reason to stay at home, not a load (building work
   12, gas and electricity 20).
 - `price`: for the world of January, **today's base price, by name, counted as hand.** History's prices for the
@@ -136,7 +141,7 @@ one person, 18.1 kg.
   goods 17 to 100 times cheaper than the game's, [matter-core.md](matter-core.md), "The bridge") into every
   opening price and every ceiling before matter is mended. After the move, the base price is matter's
   full-chain hours a unit at 1750's keys, in hand-months of 208 hours, at the wage the content's own comments
-  reckon at (2.5 a month, `data/content.toml`:52-53), and the ceiling's work passes to the price abroad
+  reckon at (2.5 a month, `data/content.toml`:54-55), and the ceiling's work passes to the price abroad
   (below, "Prices abroad").
 - `decay` and `stock0`: today's by name, hand. A new good's decay from its material's class by a stated rule
   in the hand file (grain and beer spoil, metals and stone barely); its opening stock nothing, with
@@ -148,18 +153,18 @@ one person, 18.1 kg.
 - `opens_dear` for every good whose first row needs a key unknown in 1750; `begins` is the idea that brings
   that key (below, "Ideas").
 
-**(d) Sidecar.** Until M2 lands, each good's mass a unit or its reason for none: one line a good. Once M2 is
-on `main`, nothing: `unit_t` and `no_mass` are keys.
+**(d) Sidecar.** Nothing: since M2 landed, `unit_t` and `no_mass` are keys. Before it, each good's mass was a
+line here, thirty in all.
 
-**(e) Waits for.** M2 for the mass. Interface 3 for the ceiling to become a price abroad, and interface 2 for a
+**(e) Waits for.** Nothing for the mass, which M2 brought. Interface 3 for the ceiling to become a price abroad, and interface 2 for a
 good made jointly to fall below a twentieth of its base price ([core-interfaces.md](core-interfaces.md)).
 
 ### The seven land sectors
 
 **(a) Today.** Each sector's card gives `label`, `good`, `alpha`, `A`, `field` and `class`, all required for a
-new sector (`tree.rs`:589-596), and `digs` and `mine` (`data/content.toml`:243-317). A square's output is
+new sector (`tree.rs`:598-605), and `digs` and `mine` (`data/content.toml`:259-333). A square's output is
 `A * f * L^(1 - alpha)` of its one good, f being the square's field, and the land's rent is the alpha share
-(the file's own words, `data/content.toml`:233-234). The field is one of seven the world makes by name:
+(the file's own words, `data/content.toml`:249-250). The field is one of seven the world makes by name:
 fertility, pasture, forest_pot, rock, clay, ore and coal (`world.rs`:53-64), any other a panic; "forest" is
 read as the current tree cover, not a world field (`land.rs`:162-164). Deposits are not content: they are
 those fields square by square, worked by pit heads under the mines' rule
@@ -201,9 +206,9 @@ of the land's hands by sector number (`sim.rs`:468) still take seven.
 
 ### Heat by band
 
-**(a) Today.** `[heat]` gives each fuel one value, units of heat a unit (`data/content.toml`:221-231: timber
+**(a) Today.** `[heat]` gives each fuel one value, units of heat a unit (`data/content.toml`:237-247: timber
 1.0, charcoal 1.8, coal 2.4, electricity 5.0, oil 3.5), and the fuels are the goods with heat above nought
-(`content.rs`:418-421). A method has one `heat`, units of heat a unit of its good. A works' heat is bought as a
+(`content.rs`:430-433). A method has one `heat`, units of heat a unit of its good. A works' heat is bought as a
 logit over every fuel by its price a unit of heat, of width 0.2 (`econ.rs`:101-118, `params.rs`:807), so any
 fuel serves any heat. The logit keeps fixed buffers of eight (`econ.rs`:103-104), and a ninth fuel indexes past
 them and panics. Furnaces that reduce ore take their fuel as a named input with heat nought: the charcoal
@@ -245,11 +250,11 @@ in `econ.rs`, which a world of more fuels needs first. Step 5's "each plant keep
 **(a) Today.** `[services]` gives the needs' `names` and `labels`, their bare living a head a month
 (`subsistence`), the shares of the budget above it (`shares`, `shares_rich`, `shares_lean`, `lord_shares`),
 the logit's width within each need (`theta`) and each good's `props`, the units of a need a unit of the good
-serves (`data/content.toml`:131-219; read by `tree.rs`:182-196). At stage 6 there are nine needs: food, warmth
+serves (`data/content.toml`:147-235; read by `tree.rs`:185-199). At stage 6 there are nine needs: food, warmth
 (shown as "Fuel and light"), shelter, clothing, implements, comfort, table (shown as "Drink and groceries"),
 wares (household goods) and care. Food has one way, grain; comfort one, services; care one, care; table two,
 clothing two, implements four, warmth six, shelter six, wares seven. The lists may only grow, the old names
-first and in their order (`tree.rs`:693-697). Two needs are read by position: need 0 is food, which feeds the
+first and in their order (`tree.rs`:703-706). Two needs are read by position: need 0 is food, which feeds the
 people, and need 4 implements, which makes every land worker better (`econ.rs`:1660-1665). Engel's richer set
 names six needs (`engel.rs`:125-126).
 
@@ -287,7 +292,7 @@ pasture's mutton, so for interfaces 1 and 2.
 
 ### Methods
 
-**(a) Today.** A method's card (`tree.rs`:214-261) gives `label`, one `output` (`content.rs`:436-437),
+**(a) Today.** A method's card (`tree.rs`:217-264) gives `label`, one `output` (`content.rs`:448-449),
 `inputs` (units of each good a unit), `heat`, `labor` (worker-months a unit), `capital` (units of each good a
 unit of monthly capacity), `K0` (the size at which it is reasonably efficient), `known`, the learning numbers
 `A0`, `Q0` and `b` (the works' skill is `A0 * (1 + Q/Q0)^b` on what the method has made, capped:
@@ -305,7 +310,7 @@ Three things a compile must know about these numbers:
   life.
 - **The families' trades are six** (`families.rs`:55-66). The 15 works of stage 0 that a family may own are
   given theirs by name (`families.rs`:88-100), the rest by `group`, which must be one of the six
-  (`tree.rs`:665-668).
+  (`tree.rs`:674-677).
 
 **(b) Matter.** A row (`crates/isostate-matter/src/menu.rs`:97-110) has a class, inputs, several outputs, the
 waste with its atoms, labour in hours, plant as hours, the sites it takes, the know-how it needs, and the
@@ -315,7 +320,7 @@ of goods with a life and a least size, and its interest is charged at r = 0.06.
 **(c) The compile.**
 
 - **One output, the row's `main`.** Co-products are netted the gasworks' way until interfaces 1 and 2: the
-  gasworks' coal "is net of the coke sold back" (`data/content.toml`:948). In order: a co-product that is also
+  gasworks' coal "is net of the coke sold back" (`data/content.toml`:964). In order: a co-product that is also
   an input of the row or its chain is netted against that input; otherwise matter's row split by value is
   taken (as for the sheep); otherwise the co-product is dropped, and goes to the sidecar.
 - **Labour in worker-months**: matter's hours a unit, at M2's unit, over 208 hours a month
@@ -352,10 +357,10 @@ skill is a rule of its own, which no agreed piece makes.
 
 ### Ideas
 
-**(a) Today.** Ideas are the methods in order, then the inventions (`content.rs`:442-444). An idea is found
+**(a) Today.** Ideas are the methods in order, then the inventions (`content.rs`:454-456). An idea is found
 by a hazard of 0.18 a year times p⁴ / (1 + p⁴), p the least over its goods of what has been made since 1750
 over its threshold ([../rules/tree.md](../rules/tree.md)). A threshold is a number of units, or "xN", N times
-the warm-up's mean yearly make (`content.rs`:450-457, resolved at `sim.rs`:671-686; a good not made in the
+the warm-up's mean yearly make (`content.rs`:462-469, resolved at `sim.rs`:671-686; a good not made in the
 warm-up gets 10^18, never reached). `target` is history's year, read by no run; `found_after` the first year it
 may be found. Five ideas are read by name (`sim.rs`:205-209). An idea has no parents and no source key.
 
@@ -383,7 +388,7 @@ the clock, is where it belongs. The five ideas read by name need a role each bef
 **(a) Today.** No good crosses the sea. A ceiling of 40 times the base price stands in for a price abroad
 (`params.rs`:814). The world's tables abroad hold years, never prices: `data/abroad.toml` (45 ideas and 13
 machines for tasks) and `data/abroad_history.toml` (54 ideas, read under `tree.causes`), and `abroad.file`
-reads a world's own in place of the first (`tree.rs`:794-796). The table's reader refuses any part it does not
+reads a world's own in place of the first (`tree.rs`:803-805). The table's reader refuses any part it does not
 know (`abroad.rs`:121-126), so a `[price]` part is refused today.
 
 **(b) Matter.** History's prices of five metals as ratios to iron's, about 1750 and 1900
@@ -414,7 +419,7 @@ running, its minders, its life and its `scale` (from :218). A method no kind nam
 machine ever touches it (:33-35); a name the content lacks is passed over (`tasks.rs`:438-443). The header says
 "the game's 46 methods" (:34); every one of today's 51 is in a kind. The tasks rule names the seven sectors
 (`tasks.rs`:91). Machines are priced at the hurdle of 0.12 and wear of one over their life (the hoist's comment,
-`data/tasks.toml`:205). A world's tasks file is read in place of the built-in one (`tree.rs`:797-803);
+`data/tasks.toml`:205). A world's tasks file is read in place of the built-in one (`tree.rs`:806-812);
 `--content` has no table of tasks, and `tasks.file` is then refused.
 
 **(b) Matter.** Its rows are written under some eighty class and template names (a grep of the crate's
@@ -493,27 +498,27 @@ hand's.
 A world folder whose `params.toml` names `tree.world` (the overlay), `tasks.file` and `abroad.file`, with
 `tree.stage = 6`. The overlay re-keys today's 30 goods, 7 sectors and 51 methods, and today's 15 inventions, by
 name, in no key the core does not read today. Each entry changes only the keys it writes, and a table written
-(inputs, plant, thresholds) replaces the old one whole (`tree.rs`:614-660). It plays with no core change. Its
+(inputs, plant, thresholds) replaces the old one whole (`tree.rs`:623-669). It plays with no core change. Its
 traps:
 
 - **An entry written at stage 0 is skipped without a word.** A world's entries are laid at stages 1 to
-  `tree.stage` (`tree.rs`:428), and an entry that says `stage = 0` is outside that window (`:499`). The
+  `tree.stage` (`tree.rs`:433), and an entry that says `stage = 0` is outside that window (`:504`). The
   overlay writes no stage, which a world reads as stage 1, for stage 0's goods and methods too: an entry whose
   name the tree has changes it, whatever stage first wrote it.
 - **Stage 0's goods and methods cannot be left out.** `tree.leave_out` takes names of stages 1 and on only, and
-  refuses any other (`tree.rs`:409-416). The compiled world keeps all sixteen of stage 0's goods and methods,
+  refuses any other (`tree.rs`:414-421). The compiled world keeps all sixteen of stage 0's goods and methods,
   re-keyed; a method matter has no use for stays, unfound or dear.
 - **The tasks file must name every method at work.** A world that gives `tasks.file` gives the whole table, read
   in place of the built-in one; one that does not keeps the built-in kinds, and a method they do not list, new
   or renamed, has no classes and no machine touches it, without a word.
 - **Not by `--content`.** A content given by file loses `machines_content` and the table of tasks, and then
-  `tasks.file` is refused (`tree.rs`:798-800). The compiled world goes by `--params`.
+  `tasks.file` is refused (`tree.rs`:807-809). The compiled world goes by `--params`.
 - **`machines_content` runs first.** It changes stage 0's converter and steel rail mill before the tree and the
-  world are laid (`content.rs`:582-608). An overlay that writes their `capital` or `discover` replaces the
+  world are laid (`content.rs`:596-622). An overlay that writes their `capital` or `discover` replaces the
   changed tables whole, so the compile writes what it means to be played, and says where it drops those
   changes on purpose.
 - **Ideas of medicine and of `tree.causes`** are laid only while the people are played and only under that
-  switch (`tree.rs`:614).
+  switch (`tree.rs`:623).
 
 ### A sidecar of what those keys cannot hold
 
@@ -523,7 +528,7 @@ this page and not measured:
 
 | kind of line | lines | the core piece that takes them |
 |---|---|---|
-| mass a unit, or why none | 30 | M2 (all go when it lands) |
+| mass a unit, or why none | none now (30 before M2) | M2, landed: all went |
 | each output beyond the first | 7 or more (the sheep's six, the gasworks' coke) | interface 1's key (roles part 2); played only with interface 2 (step 5) |
 | a plant's life and least size | 51 | step 5 |
 | a method's heat band, a fuel's reach | 37 (32 methods, 5 fuels) | a new key; none agreed |
@@ -532,17 +537,17 @@ this page and not measured:
 | a price abroad | 26 | interface 3 (step 5) |
 | a method's hours by class | up to 51 | a new key in the tasks rule; none agreed |
 
-About 280 lines. Step 5 takes the most of any agreed piece, some 84 (the plants, the prices abroad, and the
-co-products played); M2 the next, 30. A third of the lines (the heat bands, the deposits, the parents and
-sources, the hours by class) wait for keys that no agreed piece adds, which is this page's main answer to the
-question of what the core must gain.
+About 250 lines, and about 280 before M2 took its thirty. Of what is left, step 5 takes the most of any agreed
+piece, some 84, a third (the plants, the prices abroad, and the co-products played). Two thirds, some 167 (the
+heat bands, the deposits, the parents and sources, the hours by class), wait for keys that no agreed piece adds,
+which is this page's main answer to the question of what the core must gain.
 
 ## The five contents, against the keys
 
 | the route's content | key today | what the core reads instead | the missing key | the core piece that adds it |
 |---|---|---|---|---|
-| goods with a mass a unit | none (`weight` is carriage bulk) | `weight`, `price` | `unit_t`, `no_mass` | M2, physical units |
-| methods with several outputs | none (`output` is one good) | one output; a co-product netted (`data/content.toml`:948) | `outputs` on a method's and a sector's card | interface 1 (roles part 2); its market, interface 2 (step 5) |
+| goods with a mass a unit | `unit_t` or `no_mass` since M2 landed; read by nothing in play (`weight` is still carriage bulk) | `weight`, `price` | none now (it was `unit_t`, `no_mass`) | M2, physical units, landed 11 December 2026 |
+| methods with several outputs | none (`output` is one good) | one output; a co-product netted (`data/content.toml`:964) | `outputs` on a method's and a sector's card | interface 1 (roles part 2); its market, interface 2 (step 5) |
 | plants as bills of goods with a life | half: `capital` is a bill a unit of monthly capacity | `capital`, `K0`, `depreciation` 0.04 for all | a life, a least size, a rate | step 5 |
 | deposits | none: the world's seven fields | `World::field` (`world.rs`:53-64), the mines' rule | deposit types as content, fields of any name | the world and the core; none agreed |
 | ideas with parents and sources | none | `discover`, `found_after`, the tables abroad; sources only in comments | `parents`, `source` | a new key; step 4 |
@@ -625,9 +630,9 @@ rest is the hand file's.
 ## Hard names
 
 What the core reads by name or by position, so that a content without the name stops the run or quietly does
-something else. Counted on `main` at f1c0b83f.
+something else. Counted on `main` at a42e8f53 (the same as before M2 landed).
 
-- **Good lookups that panic on a missing name**: `Content::gi` (`content.rs`:175-178), called with a good's
+- **Good lookups that panic on a missing name**: `Content::gi` (`content.rs`:182-185), called with a good's
   name 34 times in 12 files outside test modules: stone 11 (the roads, trunk roads, crossings, courses and
   railways), rails 10, machinery 6, timber 3, and iron, tools, charcoal and bricks once each. With the tests a
   plain search finds 38. The places: `accounts.rs`:939, `courses.rs`:821, `crossings.rs`:1271 and :1386,
@@ -637,7 +642,7 @@ something else. Counted on `main` at f1c0b83f.
 - **The plan of 1750** (`sim.rs`:308-314): the works of `tools`, `cloth`, `iron`, `charcoal`, `bricks` and
   `services`, with recipes in code (0.55 iron a tool, 2.3 charcoal an iron, 0.03 bricks a head).
 - **Five ideas by name** (`sim.rs`:205-209): steam_pumping, wagonway, railway, improved_husbandry and
-  farm_machinery, through `tech_index`, which panics (`content.rs`:627-629), as `method_index` does (:631-633).
+  farm_machinery, through `tech_index`, which panics (`content.rs`:641-643), as `method_index` does (:645-647).
 - **The woods** (`sim.rs`:210): a sector named `forestry`, or the run stops. Goes with roles part 2, which finds
   the woods by their field.
 - **The land's machines** name the farm and the pasture (`econ.rs`:197 and :209). Goes with roles part 2.
@@ -650,7 +655,7 @@ something else. Counted on `main` at f1c0b83f.
   (`families.rs`:93-100). The land's sectors, given theirs by name (`families.rs`:107-110), go with roles part 2,
   which reads `digs` and `mine`.
 - **`machines_content`** names the converter, the steel rail mill, steel, machinery and rails
-  (`content.rs`:582-623).
+  (`content.rs`:596-637).
 
 Beside the gauge's count: [core-interfaces.md](core-interfaces.md) gives 147 places in the rules' code naming 20
 of the content's 30 goods. That counts every place a good's name is written, most of them only reading (a
@@ -661,20 +666,20 @@ re-keyed world keeps every name and meets none of them; a world with other goods
 
 Where a content says something and the core passes over it without a word.
 
-1. An entry of a world file that says `stage = 0` is not laid (`tree.rs`:428 with :499).
+1. An entry of a world file that says `stage = 0` is not laid (`tree.rs`:433 with :504).
 2. Whatever names a good of a later stage, a good left out, or a good the world's tree did not lay (an input, a
-   line of plant, a threshold, a row of the needs or of heat) is dropped (`tree.rs`:504, :536-543, :570-573,
-   :685 and :722; the rule in words at :74-79).
-3. A method that makes a good left out is left out with it (`tree.rs`:488-491).
+   line of plant, a threshold, a row of the needs or of heat) is dropped (`tree.rs`:509, :545-552, :579-582,
+   :694 and :731; the rule in words at :74-79).
+3. A method that makes a good left out is left out with it (`tree.rs`:493-496).
 4. An idea of medicine is laid only while the people are played, and an entry marked `causes` only under
-   `tree.causes` (`tree.rs`:614).
-5. Needs' lists written for fewer needs than the content has are passed over (`tree.rs`:682-683).
-6. `site` on a method is read and ignored (`tree.rs`:257-259).
+   `tree.causes` (`tree.rs`:623).
+5. Needs' lists written for fewer needs than the content has are passed over (`tree.rs`:691-692).
+6. `site` on a method is read and ignored (`tree.rs`:260-262).
 7. A method that no kind of the tasks file names has no classes, and no machine touches it
    (`data/tasks.toml`:33-35); a method or sector the content lacks is passed over, and a machine that names a
    good or an idea the content lacks is not laid (`tasks.rs`:438-443).
 8. A threshold "xN" on a good not made in the warm-up becomes 10^18, never reached (`sim.rs`:680-681).
-9. A content given by `--content` has no machines' changes and no table of tasks (`content.rs`:553-556), so
+9. A content given by `--content` has no machines' changes and no table of tasks (`content.rs`:567-570), so
    the tasks rule does nothing ([../worlds/inventory.md](../worlds/inventory.md), part 4).
 10. A stage-0 method a family owns by name, renamed, belongs to no trade (`families.rs`:88-100).
 
@@ -682,7 +687,7 @@ Where a content says something and the core passes over it without a word.
 
 - **The thresholds of the ideas.** 88 thresholds on 45 of the 66 ideas: 74 plain numbers of units and 14
   "xN". The tree's are fitted to target years by `crates/isostate-core/tools/tree_fit.py`, which the content's
-  own header says (`data/content.toml`:56-63); five are overwritten in code (`content.rs`:619-623). None is read
+  own header says (`data/content.toml`:58-65); five are overwritten in code (`content.rs`:633-637). None is read
   from a source.
 - **The machines for tasks** (`data/tasks.toml`, from :218): thirteen machines, each with its plant (21 lines
   of goods), its running (13), its minders and a `scale` "refitted once in its first sweep so that it takes its
@@ -792,6 +797,7 @@ is not needed for the world of January, since `tree.world` re-keys every entry o
 - [matter-route.md](matter-route.md): the route this page serves.
 - [core-interfaces.md](core-interfaces.md): the four interfaces, the first of which comes with roles part 2.
 - [matter-core.md](matter-core.md): "The bridge" and "A migration path", M1 to M6.
+- [units.md](units.md): M2, the goods' units, `unit_t` and `no_mass`.
 - [matter-inventions.md](matter-inventions.md): what matter cannot express.
 - [../worlds/README.md](../worlds/README.md), [../worlds/inventory.md](../worlds/inventory.md),
   [../worlds/for-the-core.md](../worlds/for-the-core.md): what a world is, what ties the core to our history,
