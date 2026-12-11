@@ -234,3 +234,4 @@ pub mod worlds;
 pub mod bench;
 pub mod bench_market;
 pub mod bench_core;
+pub mod bench_cases;

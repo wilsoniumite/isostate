@@ -138,3 +138,938 @@
 //! assume: read today's way, a refused co-product shows as a shortage, so a deep glut lifts the
 //! anchor about 5 per cent a month, and the core's guard on tiny asks (1e-9) does not catch an ask
 //! of a few millionths.
+//!
+//! # The rule as copied
+//!
+//! One town, one month a round, the wage the unit of account (one an hour, as the programme's duals
+//! are in hours). The core's labour market is left out: the wage stays at one and every works hires
+//! what it asks for. There is no trade between towns and no carriage, so a works' gate price is the
+//! town's price and an input costs the town's price. Line numbers are `isostate-core`'s, `src/`, on
+//! main at f1c0b83f. The order of a month, from `econ::step_month` (econ.rs :423):
+//!
+//! 1. Prices are fixed for the month; works hire on them.
+//! 2. The merchants' take of each works' make is read from last month's stock and smoothed sales
+//!    (`prices::merchants_take`, prices.rs :371-377; `take_from` :394-399, a stock under a crumb of
+//!    0.01 of a month's make is no glut, `CRUMB` :381, the game's setting at :122; `take_at`
+//!    :350-357, all taken up to 4 months of sales, nothing from 8, the floor `GLUT_FLOOR` nought,
+//!    :117, the months at :97).
+//! 3. Each works' use follows its margin through a sigmoid, times the take (econ.rs :697-705):
+//!    u = sigmoid((m / pout - 0.03) / 0.04), m = pout - inputs - hours x wage (`util_target_margin`
+//!    and `util_band`, params.rs :836-837; `sigmoid` clamps at 50, econ.rs :53-55). Hands move 0.35 of
+//!    the way a month toward capacity x use x hours x last month's fill (`labor_adjust_firm`,
+//!    params.rs :811).
+//! 4. A full site is shared (arm A by rooms, arm B by bid, as above), which sets each works'
+//!    capacity for the month. (In the core this comes before the month, in the room each works
+//!    holds; it is read here before the hands are hired so that no hand is hired for ground a works
+//!    does not hold.)
+//! 5. The month's desired make is the hands over the hours a unit and last month's fill (never under
+//!    0.05), within capacity (econ.rs :916-921).
+//! 6. Every buyer asks: the final demand and the works' inputs. Each good's fill is its stock at the
+//!    month's start over what was asked, at most one (econ.rs :1033-1039): what is made this month
+//!    sells next month.
+//! 7. Each works makes its desired make times the least fill of its inputs (econ.rs :1117-1118).
+//!    Last month's fill is smoothed 0.7 old and 0.3 new, the use 0.9 and 0.1 (:1140-1141). The hands
+//!    kept are those hired, cut by the fill against last month's, and never more than one and a half
+//!    times what the make needs (:1137-1138, kept at :1704).
+//! 8. Money: revenue less the spread, q (pout - 0.06 p) (`merchant_spread`, params.rs :829;
+//!    econ.rs :1164-1165), less the inputs, the wages and (arm B) the rent.
+//! 9. Stocks: what was sold goes out, what spoils is lost, what was made comes in, never under
+//!    nought (econ.rs :1362-1375). No good in these cases spoils.
+//! 10. Prices (econ.rs :1535-1567). Sales are smoothed 0.8 old and 0.2 new (:1540-1542). The gap is
+//!     the stock against two months of sales as a share of the larger (`tree::price_gap`, tree.rs
+//!     :858-876; `price_target_months`, params.rs :812); a good that does not keep would read asked
+//!     against made, and none here is such. The imbalance is (asked - arriving) / (asked + arriving),
+//!     nought where the two together are under 1e-9 (:1547-1550). The anchor moves by
+//!     exp(0.03 gap + 0.08 imbalance), at most 0.12 in logs, within the floor and ceiling; the price
+//!     heads for anchor x exp(0.5 gap), at most 0.12 in logs a month, within the same (`prices::mark`,
+//!     prices.rs :203-212; `price_speed` and `price_flow`, params.rs :808-809; `MAX_STEP`, prices.rs
+//!     :40; the markup 0.5, :97, none on a good that loses more than 0.1 a month, `SPOILS` :221 and
+//!     `markup_for` :241-243, the game's `no_spoil_markup` at :122). The floor is 0.05 of base and
+//!     the ceiling 40 times base (`price_floor` and `price_ceiling`, params.rs :813-814;
+//!     `longrun::floor` and `ceiling`, longrun.rs :155-168). The long-run riding is off: there is no
+//!     cost of living here for the bounds to ride on, so they stay at base's multiples.
+//! 11. The expected price follows, 0.7 old and 0.3 new (econ.rs :1565; `expect_rate`, params.rs :855).
+//!     Nothing here hires on it; it is kept and reported because the core keeps it.
+//!
+//! **The start**, as the core opens (sim.rs, the opening): every price, anchor and expected price at
+//! base, the whole-cost price of the cost recursion (`whole_cost`, below); every stock at two months
+//! of sales, its sales at the good's whole demand; every fill at one; each works' hands those its
+//! capacity would hire at its use at the opening prices.
+//!
+//! **The yearly review** (firms.rs `review_these`, :501-575) is written and switched off in this
+//! step's runs; step 2 turns it on. Each twelfth month: the return is the year's profit over the
+//! capacity's plant; wear takes 0.04 (`depreciation`, params.rs :838); a year with a return below
+//! nought and a use under 0.15 is a loss year, and a works closes after three (:523-531) or when its
+//! capacity falls under 0.03 of where it began (:529); a use under 0.25 shrinks it by 0.15 (:535-536);
+//! a return above 0.12 (`hurdle`, params.rs :833) with a use above 0.65 grows it by
+//! K x min(0.5, 0.2 x return / 0.12) (:538-540). The growth arrives at once here, with no plant
+//! orders, no year's room and no cash to check. The cases carry no plant, so a unit of capacity's
+//! plant is `plant_months` months of the row's hours (12, estimated, because a works' plant in the
+//! core is worth about a year of what it makes; step 2 replaces it with matter's own).
+
+use crate::lp::{self, Problem};
+
+// ---- the core's numbers, each at its line (isostate-core/src, main at f1c0b83f)
+
+/// `price_speed`, params.rs :808: the anchor's move a month for a whole gap.
+pub const PRICE_SPEED: f64 = 0.03;
+/// `price_flow`, params.rs :809: the anchor's move a month for a whole imbalance.
+pub const PRICE_FLOW: f64 = 0.08;
+/// `labor_adjust_firm`, params.rs :811: the share of the way hands move a month.
+pub const LABOR_ADJUST: f64 = 0.35;
+/// `price_target_months`, params.rs :812: the merchants' target stock, in months of sales.
+pub const TARGET_MONTHS: f64 = 2.0;
+/// `price_floor`, params.rs :813, as a share of base.
+pub const PRICE_FLOOR: f64 = 0.05;
+/// `price_ceiling`, params.rs :814, as a multiple of base.
+pub const PRICE_CEILING: f64 = 40.0;
+/// `merchant_spread`, params.rs :829.
+pub const SPREAD: f64 = 0.06;
+/// `hurdle`, params.rs :833: the return above which the review grows a works.
+pub const HURDLE: f64 = 0.12;
+/// `util_target_margin`, params.rs :836.
+pub const TARGET_MARGIN: f64 = 0.03;
+/// `util_band`, params.rs :837.
+pub const BAND: f64 = 0.04;
+/// `depreciation`, params.rs :838: the wear of a year.
+pub const WEAR: f64 = 0.04;
+/// `land_adjust`, params.rs :853: the share of the way the land's use moves a month, the speed arm
+/// B's rent moves at.
+pub const LAND_ADJUST: f64 = 0.2;
+/// `expect_rate`, params.rs :855.
+pub const EXPECT_RATE: f64 = 0.3;
+/// `MAX_STEP`, prices.rs :40: the most a price or anchor moves a month, in logs.
+pub const MAX_STEP: f64 = 0.12;
+/// The merchants' markup, prices.rs :97 (default and game).
+pub const MARKUP: f64 = 0.5;
+/// `glut_months`, prices.rs :97.
+pub const GLUT_MONTHS: f64 = 4.0;
+/// `glut_stop_months`, prices.rs :97.
+pub const GLUT_STOP_MONTHS: f64 = 8.0;
+/// `GLUT_FLOOR`, prices.rs :117.
+pub const GLUT_FLOOR: f64 = 0.0;
+/// `CRUMB`, prices.rs :381, the game's (`PriceParams::game`, :122).
+pub const CRUMB: f64 = 0.01;
+/// `SPOILS`, prices.rs :221: a good losing more than this a month carries no markup.
+pub const SPOILS: f64 = 0.1;
+/// Sales smoothed 0.8 old, 0.2 new: econ.rs :1541.
+pub const SALES_NEW: f64 = 0.2;
+/// The use above which the review grows a works (firms.rs :538), and the stated capacity rule's use.
+pub const GROW_USE: f64 = 0.65;
+/// A price under this share of its base counts as nought (the bar, above).
+pub const NOUGHT: f64 = 1e-3;
+
+/// `econ::sigmoid`, econ.rs :53-55.
+pub fn sigmoid(x: f64) -> f64 {
+    1.0 / (1.0 + (-x.clamp(-50.0, 50.0)).exp())
+}
+
+/// The margin a works holds at use `u`, the inverse of the use rule: m*(u) = 0.03 + 0.04 ln(u/(1-u)).
+pub fn held_margin(u: f64) -> f64 {
+    TARGET_MARGIN + BAND * (u / (1.0 - u)).ln()
+}
+
+/// `prices::take_at`, prices.rs :350-357.
+pub fn take_at(stock: f64, outflow: f64) -> f64 {
+    if stock <= 0.0 {
+        return 1.0;
+    }
+    let months = stock / outflow.max(1e-12);
+    let width = (GLUT_STOP_MONTHS - GLUT_MONTHS).max(1e-9);
+    (1.0 - (months - GLUT_MONTHS) / width).clamp(GLUT_FLOOR, 1.0)
+}
+
+/// `prices::take_from`, prices.rs :394-399: a stock under a crumb of the month's make is no glut.
+pub fn take_from(stock: f64, outflow: f64, month: f64) -> f64 {
+    if stock < CRUMB * month {
+        return 1.0;
+    }
+    take_at(stock, outflow)
+}
+
+/// `tree::price_gap` for a good that keeps, tree.rs :868-875.
+pub fn price_gap(stock: f64, outflow: f64) -> f64 {
+    let target = TARGET_MONTHS * outflow;
+    (target - stock) / target.max(stock).max(1e-9)
+}
+
+/// `prices::markup_for` under the game's `no_spoil_markup`, prices.rs :241-243.
+pub fn markup_for(loss: f64) -> f64 {
+    if loss > SPOILS { 0.0 } else { MARKUP }
+}
+
+/// `prices::mark`, prices.rs :203-212: the anchor and the price, each moved at most `MAX_STEP`.
+pub fn mark(anchor: &mut f64, price: &mut f64, gap: f64, imbalance: f64, lo: f64, hi: f64, loss: f64) {
+    let a = (*anchor * (PRICE_SPEED * gap + PRICE_FLOW * imbalance).clamp(-MAX_STEP, MAX_STEP).exp()).clamp(lo, hi);
+    *anchor = a;
+    let p0 = *price;
+    let want = a * (markup_for(loss) * gap).exp();
+    let newp = p0 * (want / p0).ln().clamp(-MAX_STEP, MAX_STEP).exp();
+    *price = newp.clamp(lo, hi);
+}
+
+// ---- the arms, the readings and the capacity rules
+
+/// Which reading of a works with several outputs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Arm {
+    /// today's rule: valued on the named output, the brake on it, every floor 0.05 of base, a full
+    /// site shared by rooms
+    A,
+    /// interface 2: whole revenue, a brake on each output with the refused thrown away, a co-product's
+    /// floor nought, a full site by bid with a rent
+    B,
+}
+
+/// What the flow term counts as arriving.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Flow {
+    /// what entered the merchants' stock
+    Today,
+    /// what the works made and offered
+    Offered,
+}
+
+/// How each row's capacity is set.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Capacity {
+    /// each row can meet the whole demand for its main good at this use, within its site's cap
+    /// (`GROW_USE` is the stated rule; 1 is the brief's words at full use, a control)
+    Demand(f64),
+    /// twice the programme's activity, within each site's cap: a control that hands the rule the
+    /// programme's answer as its scale
+    Twice,
+}
+
+impl Arm {
+    pub fn name(self) -> &'static str {
+        match self {
+            Arm::A => "arm A (today's rule)",
+            Arm::B => "arm B (interface 2)",
+        }
+    }
+}
+
+impl Flow {
+    pub fn name(self) -> &'static str {
+        match self {
+            Flow::Today => "flow read today",
+            Flow::Offered => "flow read as offered",
+        }
+    }
+}
+
+impl Capacity {
+    pub fn name(self) -> String {
+        match self {
+            Capacity::Demand(u) if u == GROW_USE => "stated rule: each row meets the whole demand for its main good at a use of 0.65".to_string(),
+            Capacity::Demand(u) if u == 1.0 => "control: the brief's words at full use (each row meets the whole demand at a use of one)".to_string(),
+            Capacity::Demand(u) => format!("each row meets the whole demand at a use of {u}"),
+            Capacity::Twice => "control: twice the programme's activity (it hands the rule the programme's answer as its scale)".to_string(),
+        }
+    }
+}
+
+/// A programme read as the market reads it: each column's outputs and inputs, its main good, and
+/// which goods are co-products (an output of a column with two or more).
+pub struct Shape {
+    pub ng: usize,
+    pub nr: usize,
+    pub ns: usize,
+    /// each row's outputs (good, a unit of activity)
+    pub outs: Vec<Vec<(usize, f64)>>,
+    /// each row's inputs (good, a unit of activity), as positive amounts
+    pub ins: Vec<Vec<(usize, f64)>>,
+    /// each row's main good and its yield a unit of activity
+    pub main: Vec<usize>,
+    pub y_main: Vec<f64>,
+    pub co: Vec<bool>,
+}
+
+impl Shape {
+    pub fn of(p: &Problem, main: &[usize]) -> Shape {
+        let (ng, nr, ns) = (p.demand.len(), p.cost.len(), p.cap.len());
+        let mut outs = vec![Vec::new(); nr];
+        let mut ins = vec![Vec::new(); nr];
+        let mut co = vec![false; ng];
+        let mut y_main = vec![0.0; nr];
+        for j in 0..nr {
+            for &(g, a) in &p.cols[j] {
+                if a > 0.0 {
+                    outs[j].push((g, a));
+                } else if a < 0.0 {
+                    ins[j].push((g, -a));
+                }
+            }
+            if outs[j].len() > 1 {
+                for &(g, _) in &outs[j] {
+                    co[g] = true;
+                }
+            }
+            y_main[j] = outs[j].iter().filter(|o| o.0 == main[j]).map(|o| o.1).sum();
+            assert!(y_main[j] > 0.0, "bench_core: row {j}'s main good is not among its outputs");
+        }
+        Shape { ng, nr, ns, outs, ins, main: main.to_vec(), y_main, co }
+    }
+}
+
+/// The whole-cost prices the core opens at: the cost recursion's `Joint::Whole` (solve.rs,
+/// `recursion`), each row's whole cost charged to each output in turn, rents nought, applied over the
+/// programme's columns instead of a menu's rows (Leontief 1936; Sraffa 1960).
+pub fn whole_cost(p: &Problem) -> Vec<f64> {
+    let ng = p.demand.len();
+    let mut price = vec![f64::INFINITY; ng];
+    for _ in 0..10_000 {
+        let mut changed = false;
+        for j in 0..p.cost.len() {
+            let mut c = p.cost[j];
+            let mut ok = true;
+            for &(g, a) in &p.cols[j] {
+                if a < 0.0 {
+                    if !price[g].is_finite() {
+                        ok = false;
+                        break;
+                    }
+                    c += -a * price[g];
+                }
+            }
+            if !ok {
+                continue;
+            }
+            for &(g, a) in &p.cols[j] {
+                if a > 0.0 {
+                    let cand = (c / a).max(0.0);
+                    if cand < price[g] * (1.0 - 1e-13) - 1e-300 {
+                        price[g] = cand;
+                        changed = true;
+                    }
+                }
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+    price
+}
+
+/// The whole demand of each good: its final demand plus what each row that takes it would take at the
+/// scale that meets its own main good's whole demand, to a fixed point.
+pub fn whole_demand(p: &Problem, sh: &Shape) -> Vec<f64> {
+    let mut d = p.demand.clone();
+    for _ in 0..1000 {
+        let mut next = p.demand.clone();
+        for j in 0..sh.nr {
+            let scale = d[sh.main[j]] / sh.y_main[j];
+            for &(g, a) in &sh.ins[j] {
+                next[g] += a * scale;
+            }
+        }
+        let same = next.iter().zip(&d).all(|(a, b)| (a - b).abs() <= 1e-12 * a.abs().max(1.0));
+        d = next;
+        if same {
+            break;
+        }
+    }
+    d
+}
+
+/// Each row's capacity under a rule, frozen for the run. `lp_x` is read only by the control.
+pub fn capacity(p: &Problem, sh: &Shape, rule: Capacity, lp_x: &[f64]) -> Vec<f64> {
+    let d = whole_demand(p, sh);
+    (0..sh.nr)
+        .map(|j| {
+            let mut k = match rule {
+                Capacity::Demand(u) => d[sh.main[j]] / sh.y_main[j] / u,
+                Capacity::Twice => 2.0 * lp_x[j],
+            };
+            for &(s, a) in &p.site_cols[j] {
+                if a > 0.0 {
+                    k = k.min(p.cap[s] / a);
+                }
+            }
+            k
+        })
+        .collect()
+}
+
+/// The programme's duals grossed up by the wedge the core holds on purpose (the bar, above): for each
+/// row the programme runs and that is not on a site with a rent, (1 - m*(u)) x its outputs' worth =
+/// its hours + its inputs' worth, u its programme activity over its capacity; a good priced at nought
+/// stays at nought. None where a row the programme runs would need a use of one or more, or the
+/// system is not square and solvable.
+pub fn grossed(p: &Problem, sh: &Shape, k: &[f64], lp: &lp::Solution) -> Option<Vec<f64>> {
+    let ng = sh.ng;
+    let mut rows: Vec<(Vec<f64>, f64)> = Vec::new();
+    for g in 0..ng {
+        if lp.prices[g] <= 1e-9 {
+            let mut r = vec![0.0; ng];
+            r[g] = 1.0;
+            rows.push((r, 0.0));
+        }
+    }
+    for j in 0..sh.nr {
+        if lp.x[j] <= 1e-9 {
+            continue;
+        }
+        if p.site_cols[j].iter().any(|&(s, a)| a > 0.0 && lp.rents[s] > 1e-9) {
+            continue;
+        }
+        let u = lp.x[j] / k[j].max(1e-300);
+        if u >= 1.0 - 1e-12 {
+            return None;
+        }
+        let keep = 1.0 - held_margin(u);
+        let mut r = vec![0.0; ng];
+        for &(g, a) in &sh.outs[j] {
+            r[g] += keep * a;
+        }
+        for &(g, a) in &sh.ins[j] {
+            r[g] -= a;
+        }
+        rows.push((r, p.cost[j]));
+    }
+    if rows.len() != ng {
+        return None;
+    }
+    solve_square(rows)
+}
+
+/// Gaussian elimination with partial pivoting, in a fixed order.
+fn solve_square(mut rows: Vec<(Vec<f64>, f64)>) -> Option<Vec<f64>> {
+    let n = rows.len();
+    for c in 0..n {
+        let mut piv = c;
+        for r in c + 1..n {
+            if rows[r].0[c].abs() > rows[piv].0[c].abs() {
+                piv = r;
+            }
+        }
+        if rows[piv].0[c].abs() < 1e-12 {
+            return None;
+        }
+        rows.swap(c, piv);
+        for r in 0..n {
+            if r != c {
+                let f = rows[r].0[c] / rows[c].0[c];
+                if f != 0.0 {
+                    for k in c..n {
+                        let v = rows[c].0[k];
+                        rows[r].0[k] -= f * v;
+                    }
+                    let b = rows[c].1;
+                    rows[r].1 -= f * b;
+                }
+            }
+        }
+    }
+    Some((0..n).map(|i| rows[i].1 / rows[i].0[i]).collect())
+}
+
+// ---- the month
+
+/// How a run is played.
+#[derive(Clone, Copy, Debug)]
+pub struct Settings {
+    pub arm: Arm,
+    pub flow: Flow,
+    pub months: usize,
+    /// the yearly review; off in step 1
+    pub review: bool,
+    /// a unit of capacity's plant, in months of the row's hours (the review's stand-in)
+    pub plant_months: f64,
+}
+
+impl Settings {
+    /// Step 1's settings: 300 months (25 years), the review off.
+    pub fn new(arm: Arm, flow: Flow) -> Settings {
+        Settings { arm, flow, months: 300, review: false, plant_months: 12.0 }
+    }
+}
+
+/// One month's record.
+#[derive(Clone, Debug, Default)]
+pub struct Month {
+    pub price: Vec<f64>,
+    pub anchor: Vec<f64>,
+    pub expected: Vec<f64>,
+    pub stock: Vec<f64>,
+    pub asked: Vec<f64>,
+    pub made: Vec<f64>,
+    pub sold: Vec<f64>,
+    pub thrown: Vec<f64>,
+    pub lost: Vec<f64>,
+    /// what the flow term counted as arriving
+    pub arriving: Vec<f64>,
+    /// each row's activity, hours kept and capacity this month
+    pub q: Vec<f64>,
+    pub hours: Vec<f64>,
+    pub capacity: Vec<f64>,
+    /// each site's rent a unit
+    pub rent: Vec<f64>,
+    /// the largest |made - sold - thrown - lost - change in stock| over the goods
+    pub books: f64,
+}
+
+/// A run: the opening as month 0, then each month played.
+pub struct Run {
+    pub months: Vec<Month>,
+    pub base: Vec<f64>,
+    pub floor: Vec<f64>,
+    pub secs: f64,
+}
+
+/// The merchants' take: of each works' main good (arm A), or of each of its outputs (arm B).
+struct Takes {
+    main: Vec<f64>,
+    each: Vec<Vec<f64>>,
+}
+
+fn takes(sh: &Shape, inv: &[f64], of: &[f64], k: &[f64], arm: Arm) -> Takes {
+    let mut main = vec![1.0; sh.nr];
+    let mut each: Vec<Vec<f64>> = sh.outs.iter().map(|o| vec![1.0; o.len()]).collect();
+    for j in 0..sh.nr {
+        match arm {
+            Arm::A => {
+                let g = sh.main[j];
+                main[j] = take_from(inv[g], of[g], k[j] * sh.y_main[j]);
+            }
+            Arm::B => {
+                for (o, &(g, a)) in sh.outs[j].iter().enumerate() {
+                    each[j][o] = take_from(inv[g], of[g], k[j] * a);
+                }
+            }
+        }
+    }
+    Takes { main, each }
+}
+
+/// Each works' use at the month's margin before the brake (`u_sig`) and with it (`u`), and its
+/// surplus a unit of activity at the prices of what is taken (its bid for a site).
+struct Margins {
+    u_sig: Vec<f64>,
+    u: Vec<f64>,
+    surplus: Vec<f64>,
+    take: Takes,
+}
+
+fn margins(sh: &Shape, p: &Problem, price: &[f64], inv: &[f64], of: &[f64], k: &[f64], arm: Arm) -> Margins {
+    let take = takes(sh, inv, of, k, arm);
+    let mut u_sig = vec![0.0; sh.nr];
+    let mut u = vec![0.0; sh.nr];
+    let mut surplus = vec![0.0; sh.nr];
+    for j in 0..sh.nr {
+        let inputs: f64 = sh.ins[j].iter().map(|&(g, a)| a * price[g]).sum();
+        // the gate price: the named output's (arm A), or the whole run's at what is taken (arm B)
+        let pout = match arm {
+            Arm::A => sh.y_main[j] * price[sh.main[j]],
+            Arm::B => sh.outs[j].iter().enumerate().map(|(o, &(g, a))| take.each[j][o] * a * price[g]).sum(),
+        };
+        let m = pout - inputs - p.cost[j];
+        u_sig[j] = if pout > 0.0 { sigmoid((m / pout.max(1e-9) - TARGET_MARGIN) / BAND) } else { 0.0 };
+        u[j] = match arm {
+            Arm::A => u_sig[j] * take.main[j],
+            Arm::B => u_sig[j],
+        };
+        surplus[j] = m;
+    }
+    Margins { u_sig, u, surplus, take }
+}
+
+/// The core's month for one town, played `s.months` times on programme `p`, with each row's main good
+/// `main`, each good's share lost a month `loss`, and frozen capacities `k`.
+pub fn run(p: &Problem, main: &[usize], loss: &[f64], k: &[f64], s: &Settings) -> Run {
+    let t0 = std::time::Instant::now();
+    let sh = Shape::of(p, main);
+    let (ng, nr, ns) = (sh.ng, sh.nr, sh.ns);
+    let base = whole_cost(p);
+    let dwhole = whole_demand(p, &sh);
+    let floor: Vec<f64> = (0..ng).map(|g| if s.arm == Arm::B && sh.co[g] { 0.0 } else { PRICE_FLOOR * base[g] }).collect();
+    let ceil: Vec<f64> = base.iter().map(|b| PRICE_CEILING * b).collect();
+    // which works stand on each site, and how much of it a unit takes
+    let on: Vec<Vec<(usize, f64)>> = (0..ns).map(|site| (0..nr).flat_map(|j| p.site_cols[j].iter().filter(|x| x.0 == site && x.1 > 0.0).map(move |x| (j, x.1))).collect()).collect();
+    let mut kk = k.to_vec();
+    let k0 = k.to_vec();
+    // the opening
+    let mut price = base.clone();
+    let mut anchor = base.clone();
+    let mut pexp = base.clone();
+    let mut inv: Vec<f64> = dwhole.iter().map(|d| TARGET_MONTHS * d).collect();
+    let mut of = dwhole.clone();
+    let mut phi = vec![1.0; nr];
+    let mut fu = vec![0.0; nr];
+    let mut rent = vec![0.0; ns];
+    let mut profit = vec![0.0; nr];
+    let mut loss_years = vec![0usize; nr];
+    let mut hands = vec![0.0; nr];
+    {
+        let m0 = margins(&sh, p, &price, &inv, &of, &kk, s.arm);
+        for j in 0..nr {
+            fu[j] = m0.u[j];
+            hands[j] = kk[j] * m0.u[j] * p.cost[j];
+        }
+    }
+    let mut months = vec![Month {
+        price: price.clone(),
+        anchor: anchor.clone(),
+        expected: pexp.clone(),
+        stock: inv.clone(),
+        q: vec![0.0; nr],
+        hours: hands.clone(),
+        capacity: kk.clone(),
+        rent: rent.clone(),
+        ..Month::default()
+    }];
+    for month in 1..=s.months {
+        // 1-3. at the month's prices: the merchants' take and each works' use
+        let mm = margins(&sh, p, &price, &inv, &of, &kk, s.arm);
+        // 4. a full site is shared, which sets each works' capacity this month
+        let mut keff = kk.clone();
+        for site in 0..ns {
+            match s.arm {
+                Arm::A => {
+                    // rooms in proportion to capacity, at no rent, where the works would overrun it
+                    let all: f64 = on[site].iter().map(|&(j, a)| kk[j] * a).sum();
+                    if all > p.cap[site] {
+                        for &(j, a) in &on[site] {
+                            let room = p.cap[site] * kk[j] * a / all;
+                            keff[j] = keff[j].min(room / a);
+                        }
+                    }
+                }
+                Arm::B => {
+                    // the works that bid most take the site, in order of their surplus a unit of it
+                    let want: f64 = on[site].iter().map(|&(j, a)| kk[j] * mm.u[j] * a).sum();
+                    let mut target = 0.0;
+                    if want > p.cap[site] {
+                        let mut order: Vec<(usize, f64, f64)> = on[site].iter().map(|&(j, a)| (j, a, mm.surplus[j] / a)).collect();
+                        order.sort_by(|x, y| y.2.total_cmp(&x.2).then(x.0.cmp(&y.0)));
+                        let mut left = p.cap[site];
+                        for &(j, a, bid) in &order {
+                            let got = (kk[j] * mm.u[j] * a).min(left.max(0.0));
+                            if got > 0.0 {
+                                // the works at the margin: the last one served
+                                target = bid.max(0.0);
+                            }
+                            // its capacity this month: the ground it was given, as a make at its use
+                            keff[j] = if mm.u[j] > 0.0 { (got / a / mm.u[j]).min(kk[j]) } else { 0.0 };
+                            left -= got;
+                        }
+                    }
+                    rent[site] += LAND_ADJUST * (target - rent[site]);
+                }
+            }
+        }
+        // the take on the month's capacity (a crumb is read against the month's make)
+        let take = if keff == kk { mm.take } else { takes(&sh, &inv, &of, &keff, s.arm) };
+        let mut u = vec![0.0; nr];
+        let mut lf = vec![0.0; nr];
+        let mut qdes = vec![0.0; nr];
+        for j in 0..nr {
+            u[j] = match s.arm {
+                Arm::A => mm.u_sig[j] * take.main[j],
+                Arm::B => mm.u_sig[j],
+            };
+            lf[j] = (hands[j] + LABOR_ADJUST * (keff[j] * u[j] * p.cost[j] * phi[j] - hands[j])).max(0.0);
+            // 5. the month's desired make
+            qdes[j] = if p.cost[j] > 0.0 { (lf[j] / (p.cost[j] * phi[j].max(0.05)).max(1e-12)).min(keff[j]) } else { 0.0 };
+        }
+        // 6. every buyer asks; the fill is read against the stock at the month's start
+        let mut asked = p.demand.clone();
+        for j in 0..nr {
+            for &(g, a) in &sh.ins[j] {
+                asked[g] += qdes[j] * a;
+            }
+        }
+        let fill: Vec<f64> = (0..ng).map(|g| if asked[g] > 1e-12 { (inv[g] / asked[g].max(1e-12)).min(1.0) } else { 1.0 }).collect();
+        // 7. each works makes
+        let mut q = vec![0.0; nr];
+        let mut made = vec![0.0; ng];
+        let mut entering = vec![0.0; ng];
+        let mut held = vec![0.0; ng];
+        let mut sold: Vec<f64> = (0..ng).map(|g| fill[g] * p.demand[g]).collect();
+        let mut hours = vec![0.0; nr];
+        let mut rev = vec![0.0; nr];
+        let mut spend = vec![0.0; nr];
+        for j in 0..nr {
+            let f = sh.ins[j].iter().map(|&(g, _)| fill[g]).fold(1.0, f64::min);
+            q[j] = qdes[j] * f;
+            for &(g, a) in &sh.ins[j] {
+                sold[g] += q[j] * a;
+                spend[j] += q[j] * a * price[g];
+            }
+            for (o, &(g, a)) in sh.outs[j].iter().enumerate() {
+                made[g] += q[j] * a;
+                match s.arm {
+                    Arm::A => {
+                        entering[g] += q[j] * a;
+                        if g == sh.main[j] {
+                            // no co-product is credited to the works
+                            rev[j] += q[j] * a * price[g] * (1.0 - SPREAD);
+                            // what the brake held back of the named output, for the offered reading
+                            held[g] += keff[j] * mm.u_sig[j] * (1.0 - take.main[j]) * f * a;
+                        }
+                    }
+                    Arm::B => {
+                        let t = take.each[j][o];
+                        entering[g] += q[j] * a * t;
+                        rev[j] += q[j] * a * t * price[g] * (1.0 - SPREAD);
+                    }
+                }
+            }
+            let kept = lf[j] * if phi[j] > 0.0 { (f / phi[j].max(0.05)).min(1.0) } else { 0.0 };
+            hours[j] = kept.min(q[j] * p.cost[j] * 1.5 + 1e-9);
+            fu[j] = 0.9 * fu[j] + 0.1 * u[j] * f;
+            phi[j] = 0.7 * phi[j] + 0.3 * f;
+        }
+        hands.clone_from(&hours);
+        // 8. money: revenue less the spread, less the inputs, the wages and the rent
+        for j in 0..nr {
+            let r: f64 = p.site_cols[j].iter().map(|&(st, a)| rent[st] * q[j] * a).sum();
+            profit[j] += rev[j] - spend[j] - hours[j] - r;
+        }
+        // 9. stocks, and the books
+        let mut thrown = vec![0.0; ng];
+        let mut lost = vec![0.0; ng];
+        let mut books = 0.0f64;
+        for g in 0..ng {
+            thrown[g] = made[g] - entering[g];
+            let before = inv[g];
+            let mut v = before - sold[g];
+            lost[g] = v * loss[g];
+            v -= lost[g];
+            v += entering[g];
+            inv[g] = v.max(0.0);
+            let gap = made[g] - (sold[g] + thrown[g] + lost[g] + (inv[g] - before));
+            books = books.max(gap.abs());
+        }
+        // 10. prices, 11. the expected price
+        let mut arriving = vec![0.0; ng];
+        for g in 0..ng {
+            of[g] = (1.0 - SALES_NEW) * of[g] + SALES_NEW * sold[g];
+            let gap = price_gap(inv[g], of[g]);
+            arriving[g] = match (s.flow, s.arm) {
+                (Flow::Today, _) => entering[g],
+                (Flow::Offered, Arm::B) => made[g],
+                (Flow::Offered, Arm::A) => made[g] + held[g],
+            };
+            let r = asked[g];
+            let imbalance = if r + arriving[g] > 1e-9 { (r - arriving[g]) / (r + arriving[g]).max(1e-9) } else { 0.0 };
+            mark(&mut anchor[g], &mut price[g], gap, imbalance, floor[g], ceil[g], loss[g]);
+            pexp[g] = (1.0 - EXPECT_RATE) * pexp[g] + EXPECT_RATE * price[g];
+        }
+        // the yearly review, off in step 1
+        if s.review && month % 12 == 0 {
+            for j in 0..nr {
+                let kj = kk[j];
+                if kj <= 0.0 {
+                    continue;
+                }
+                let capval = kj.max(1e-9) * s.plant_months * p.cost[j];
+                let roi = profit[j] / capval.max(1e-9);
+                kk[j] = kj * (1.0 - WEAR);
+                if roi < 0.0 && fu[j] < 0.15 {
+                    loss_years[j] += 1;
+                } else {
+                    loss_years[j] = 0;
+                }
+                if kk[j] < 0.03 * k0[j] || loss_years[j] >= 3 {
+                    kk[j] = 0.0;
+                    continue;
+                }
+                if fu[j] < 0.25 {
+                    kk[j] *= 0.85;
+                }
+                if roi > HURDLE && fu[j] > GROW_USE {
+                    kk[j] += kj * 0.5f64.min(0.2 * roi / HURDLE);
+                }
+            }
+            profit.iter_mut().for_each(|x| *x = 0.0);
+        }
+        months.push(Month {
+            price: price.clone(),
+            anchor: anchor.clone(),
+            expected: pexp.clone(),
+            stock: inv.clone(),
+            asked,
+            made,
+            sold,
+            thrown,
+            lost,
+            arriving,
+            q,
+            hours,
+            capacity: keff,
+            rent: rent.clone(),
+            books,
+        });
+    }
+    Run { months, base, floor, secs: t0.elapsed().as_secs_f64() }
+}
+
+// ---- the bar, read
+
+/// The rounds over which a line must hold: the last 50.
+pub const LAST: usize = 50;
+
+/// One line of the bar, read on a run.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Line {
+    /// false where the case has nothing for the line to read (line 4 without an unwanted co-product)
+    pub applies: bool,
+    /// the first month from which the line holds in every month to the end (None: it does not hold
+    /// at the end)
+    pub from: Option<usize>,
+    /// held in each of the last 50 rounds (and, for line 4, its quantities placed as the arm says)
+    pub met: bool,
+}
+
+/// An unwanted co-product (one the programme prices at nought), read on a run.
+#[derive(Clone, Debug)]
+pub struct Unwanted {
+    pub good: usize,
+    pub price: f64,
+    pub floor: f64,
+    pub base: f64,
+    /// over the last 50 rounds, a month: made beyond use, thrown away, put into the stock
+    pub beyond_use: f64,
+    pub thrown: f64,
+    pub stocked: f64,
+    /// the programme's surplus of it, a month
+    pub lp_surplus: f64,
+}
+
+/// A run read against the bar and the programme.
+#[derive(Clone, Debug)]
+pub struct Verdict {
+    pub lines: [Line; 4],
+    /// the weighted price error at the last month, against the duals as they are and as grossed up
+    /// (None where the grossed-up duals do not exist)
+    pub werr_raw: f64,
+    pub werr_grossed: Option<f64>,
+    /// the reading the bar's line 2 used
+    pub read_grossed: bool,
+    pub unwanted: Vec<Unwanted>,
+    /// the means over the last 12 months: each row's activity, each good's price, the hours kept
+    pub q: Vec<f64>,
+    pub price: Vec<f64>,
+    pub hours: f64,
+    /// the books' largest gap in any month
+    pub books: f64,
+    /// the largest move of any price, in logs, over the last 50 rounds, and the drift of each price
+    /// over them (ln of its last over its 250th)
+    pub last_move: f64,
+    pub drift: Vec<f64>,
+}
+
+impl Verdict {
+    pub fn passes(&self) -> bool {
+        self.lines.iter().all(|l| !l.applies || l.met)
+    }
+}
+
+fn first_from(holds: &[bool]) -> Option<usize> {
+    // months are 1-based: holds[0] is month 1
+    let n = holds.len();
+    if n == 0 || !holds[n - 1] {
+        return None;
+    }
+    let mut m = n;
+    while m > 0 && holds[m - 1] {
+        m -= 1;
+    }
+    Some(m + 1)
+}
+
+/// Read a run against the bar (the head of this module) and the programme's answer `lp`, with the
+/// grossed-up duals `gross` where they exist.
+pub fn judge(r: &Run, p: &Problem, main: &[usize], lp: &lp::Solution, gross: Option<&[f64]>, arm: Arm) -> Verdict {
+    let sh = Shape::of(p, main);
+    let ng = sh.ng;
+    let t_end = r.months.len() - 1;
+    let target: Vec<f64> = gross.map_or(lp.prices.clone(), |g| g.to_vec());
+    let total: f64 = (0..ng).map(|g| p.demand[g] * lp.prices[g].abs()).sum::<f64>().max(1e-300);
+    let werr = |price: &[f64], tgt: &[f64]| -> f64 {
+        (0..ng).filter(|&g| p.demand[g] > 0.0 && lp.prices[g] > 1e-9).map(|g| p.demand[g] * lp.prices[g] / total * (price[g] - tgt[g]).abs() / tgt[g]).sum()
+    };
+    let unwanted_goods: Vec<usize> = (0..ng).filter(|&g| sh.co[g] && lp.prices[g] <= 1e-9).collect();
+    let nought = |g: usize, x: f64| x < NOUGHT * r.base[g];
+    let mut h1 = Vec::new();
+    let mut h2 = Vec::new();
+    let mut h3 = Vec::new();
+    let mut h4 = Vec::new();
+    for t in 1..=t_end {
+        let (a, b) = (&r.months[t - 1].price, &r.months[t].price);
+        let steady = (0..ng).all(|g| (arm == Arm::B && sh.co[g] && nought(g, a[g]) && nought(g, b[g])) || (b[g] / a[g] - 1.0).abs() <= 0.01);
+        h1.push(steady);
+        let co_ok = (0..ng).filter(|&g| sh.co[g] && lp.prices[g] > 1e-9).all(|g| (b[g] - target[g]).abs() <= 0.1 * target[g]);
+        h2.push(werr(b, &target) < 0.1 && co_ok);
+        h3.push(r.months[t].books <= 1e-9);
+        let at_floor = unwanted_goods.iter().all(|&g| match arm {
+            Arm::B => nought(g, b[g]),
+            Arm::A => b[g] <= r.floor[g] * 1.01,
+        });
+        h4.push(at_floor);
+    }
+    let start = t_end.saturating_sub(LAST) + 1; // the first of the last 50 months
+    let window = |f: &dyn Fn(&Month) -> f64| -> f64 { (start..=t_end).map(|t| f(&r.months[t])).sum::<f64>() };
+    // the programme's surplus of each good, a month
+    let mut lp_made = vec![0.0; ng];
+    for j in 0..sh.nr {
+        for &(g, a) in &p.cols[j] {
+            lp_made[g] += a * lp.x[j];
+        }
+    }
+    let n = (t_end + 1 - start) as f64;
+    let unwanted: Vec<Unwanted> = unwanted_goods
+        .iter()
+        .map(|&g| {
+            let beyond = window(&|m: &Month| m.made[g] - m.sold[g]) / n;
+            let thrown = window(&|m: &Month| m.thrown[g]) / n;
+            let stocked = (r.months[t_end].stock[g] - r.months[start - 1].stock[g]) / n;
+            Unwanted { good: g, price: r.months[t_end].price[g], floor: r.floor[g], base: r.base[g], beyond_use: beyond, thrown, stocked, lp_surplus: lp_made[g] - p.demand[g] }
+        })
+        .collect();
+    let quantities_ok = unwanted.iter().all(|u| {
+        u.beyond_use > 1e-12
+            && match arm {
+                Arm::B => u.thrown >= 0.9 * u.beyond_use,
+                Arm::A => u.stocked >= 0.9 * u.beyond_use,
+            }
+    });
+    let line = |holds: &[bool], applies: bool, extra: bool| -> Line {
+        let from = first_from(holds);
+        Line { applies, from, met: applies && extra && from.is_some_and(|m| m <= start) }
+    };
+    let lines = [line(&h1, true, true), line(&h2, true, true), line(&h3, true, true), line(&h4, !unwanted_goods.is_empty(), quantities_ok)];
+    let last12 = t_end.saturating_sub(11).max(1);
+    let k12 = (t_end + 1 - last12) as f64;
+    let q: Vec<f64> = (0..sh.nr).map(|j| (last12..=t_end).map(|t| r.months[t].q[j]).sum::<f64>() / k12).collect();
+    let price: Vec<f64> = (0..ng).map(|g| (last12..=t_end).map(|t| r.months[t].price[g]).sum::<f64>() / k12).collect();
+    let hours = (last12..=t_end).map(|t| r.months[t].hours.iter().sum::<f64>()).sum::<f64>() / k12;
+    let books = r.months.iter().map(|m| m.books).fold(0.0, f64::max);
+    let mut last_move = 0.0f64;
+    for t in start..=t_end {
+        for g in 0..ng {
+            let (a, b) = (r.months[t - 1].price[g], r.months[t].price[g]);
+            if !(arm == Arm::B && sh.co[g] && nought(g, a) && nought(g, b)) {
+                last_move = last_move.max((b / a).ln().abs());
+            }
+        }
+    }
+    let drift: Vec<f64> = (0..ng).map(|g| (r.months[t_end].price[g] / r.months[start - 1].price[g]).ln()).collect();
+    let end = &r.months[t_end].price;
+    Verdict {
+        lines,
+        werr_raw: werr(end, &lp.prices),
+        werr_grossed: gross.map(|g| werr(end, g)),
+        read_grossed: gross.is_some(),
+        unwanted,
+        q,
+        price,
+        hours,
+        books,
+        last_move,
+        drift,
+    }
+}
