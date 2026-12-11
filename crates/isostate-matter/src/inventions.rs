@@ -244,7 +244,7 @@ fn write_invention(c: &mut Ctx, top: &mut Top, done: &mut HashMap<String, usize>
             }
             if ok {
                 let plant = inv.plant.unwrap_or(0.5 * inv.hours);
-                row = c.row("invention", good, ins, 0.0, (inv.hours, plant), vec![], Req { t_c: 0.0, keys, engine: 0.0 }, None, None, inv.name.clone());
+                row = c.row("invention", good, ins, 0.0, (inv.hours, plant), vec![], Req { t_c: 0.0, keys, engine: 0.0, ..Req::default() }, None, None, inv.name.clone());
                 if row.is_none() {
                     top.failed.push(format!("invention {}: the row could not be written", inv.key));
                 }
@@ -302,7 +302,7 @@ fn write_way(c: &mut Ctx, top: &mut Top, done: &HashMap<String, usize>, w: &WayD
         }
     }
     let keys: Vec<&'static str> = invs.iter().map(|k| intern(&format!("inv:{k}"))).collect();
-    let row = c.row("way", good, ins, 0.0, (w.hours, 0.0), sites, Req { t_c: 0.0, keys, engine: 0.0 }, None, None, w.name.clone());
+    let row = c.row("way", good, ins, 0.0, (w.hours, 0.0), sites, Req { t_c: 0.0, keys, engine: 0.0, ..Req::default() }, None, None, w.name.clone());
     if row.is_none() {
         top.failed.push(format!("way {}: the row could not be written", w.name));
     }

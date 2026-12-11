@@ -617,7 +617,7 @@ pub fn mine_rows(b: &mut Builder) {
             ins.push((work, mj));
         }
         b.add(Row { class: "mine", name: format!("mine {}", o.name), ins, outs: vec![(og, 1.0)], waste: vec![], labour: lab / 1000.0, plant: plant / 1000.0,
-            sites: vec![(site, 1.0)], req: Req::new(0.0, if dt.method == "well" { &["refinery"] } else { &[] }), main: og });
+            sites: vec![(site, 1.0)], req: Req { depth_m: o.depth_m, dug: crate::capability::Dug::of_method(&dt.method), ..Req::new(0.0, if dt.method == "well" { &["refinery"] } else { &[] }) }, main: og });
     }
 }
 

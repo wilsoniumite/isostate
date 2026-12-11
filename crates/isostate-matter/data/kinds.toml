@@ -1,0 +1,425 @@
+# Matter's kinds of process: every row the three stages write (nature's rules, the principles' templates,
+# the inventions) has exactly one kind, read by src/kinds.rs (docs/designs/matter-era.md says why they are
+# grouped so). The route keys the task margin to these kinds, not to the names of rows.
+#
+# A kind holds rows by their class (a row of the templates has its template's name for its class), and
+# may refine a class that holds different work:
+#   methods   a mine row by its deposit's method (data/deposits.toml), a dressing row by its method (the
+#             head of its name, before " of ")
+#   makes     a material row by what it makes: a material's key (a key ending in * is a prefix), or its
+#             family; a key named by one kind wins over a family named by another
+#   layer     "rules" for rows nature's rules write, "templates" for rows the templates and the inventions
+#             write (where one class name is used by both for different work)
+# Each kind names its nearest kind or land sector of the game's own table of tasks (data/tasks.toml at the
+# repository's root), and is flagged:
+#   schedule  machines will take its hours through the copied tasks rule
+#   keyed     its rows already come in hand and machine variants, which price chooses between; the rule
+#             leaves it alone
+# The flag speaks only for the hours a person's time sets (handling, hewing, tending, clerking, judging).
+# Work that physics sets by energy (lifting, pumping, crushing to a size, grinding, rolling) stays a work
+# input, bought from muscle or engines by price, whatever the flag, so nothing is counted both ways. That
+# boundary was decided on 11 December 2026 for this round, not by the designer, who may overrule it.
+#
+# No numbers here: a kind carries its name, its classes, its refinements, its neighbour and its flag. A
+# kind is fixed for its process, whatever the year. Kinds once written keep their names: later pieces add
+# kinds, never rename them. `presence` (a share from 0 to 1) and `fallback` (a split from class name to
+# share) are declared by the reader for the tending piece to fill; fields the reader does not know are
+# passed over. The bench's own rows (its trade abroad and its haul) are not the menu's and have no kind.
+
+# ------------------------------------------------------------------------------------------- energy
+
+[[kind]]
+name = "work"
+classes = ["work", "water", "wind"]
+neighbour = "power stations"
+flag = "keyed"
+note = "a man's, a horse's, a wheel's and a mill's work: the hand and machine variants of work itself"
+
+[[kind]]
+name = "engines"
+classes = ["engine"]
+neighbour = "power stations"
+flag = "keyed"
+note = "engines, generators and motors that turn heat or electricity into work, each a variant of the last"
+
+[[kind]]
+name = "firing"
+classes = ["furnace"]
+layer = "rules"
+neighbour = "furnaces, forges and rolling mills"
+flag = "schedule"
+note = "fuel burnt to heat at a temperature, and heat let down to a cooler use: the stoker's work"
+
+[[kind]]
+name = "charcoal and coke"
+classes = ["charcoal", "coke", "fuel"]
+neighbour = "hand trades"
+flag = "schedule"
+note = "wood burnt to charcoal and coal baked to coke; the game counts charcoal burning a hand trade"
+
+# ------------------------------------------------------------------------------- the land and the woods
+
+[[kind]]
+name = "forestry"
+classes = ["forest"]
+neighbour = "forestry"
+flag = "keyed"
+note = "felling, with pit-saw and mill-saw variants, and what the woods give besides (bark, potash)"
+
+[[kind]]
+name = "crops"
+classes = ["crop"]
+neighbour = "farm"
+flag = "keyed"
+note = "each crop by sickle, reaper or machine: written in hand and machine variants"
+
+[[kind]]
+name = "land and the wild"
+classes = ["farm", "free"]
+neighbour = "farm"
+flag = "schedule"
+note = "farmland's year, clover, nitre beds, plantations, whales, bees, ice and reservoirs; and air, water and carbon dioxide drawn, which take no hours"
+
+[[kind]]
+name = "husbandry"
+classes = ["animal", "animal, split"]
+neighbour = "pasture"
+flag = "schedule"
+note = "animals kept for their meat, milk, wool, hides, work and silk"
+
+# ------------------------------------------------------------------------------- mines, by their method
+
+[[kind]]
+name = "open pits and quarries"
+classes = ["mine"]
+methods = ["open_pit", "quarry"]
+neighbour = "quarry"
+flag = "schedule"
+note = "rock broken and loaded at an open face"
+
+[[kind]]
+name = "placers and bogs"
+classes = ["mine"]
+methods = ["placer", "bog"]
+neighbour = "claypit"
+flag = "schedule"
+note = "loose ground dug and washed, and peat cut: digging rather than breaking"
+
+[[kind]]
+name = "underground mines"
+classes = ["mine"]
+methods = ["underground"]
+neighbour = "coalmine"
+flag = "schedule"
+note = "hewing and putting below ground; winding and pumping are the row's work input"
+
+[[kind]]
+name = "wells and brines"
+classes = ["mine"]
+methods = ["well", "brine"]
+neighbour = "oil from coal"
+flag = "schedule"
+note = "oil, gas, sulphur and brine drawn up a bore: minding a pump more than breaking rock"
+
+[[kind]]
+name = "sea water"
+classes = ["mine"]
+methods = ["sea"]
+neighbour = "quarry"
+flag = "schedule"
+note = "sea water drawn for its salts: winning a mineral at the surface"
+
+# ---------------------------------------------------------------------------- dressing, by its method
+
+[[kind]]
+name = "crushing"
+classes = ["crush"]
+neighbour = "ironmine"
+flag = "schedule"
+note = "ore broken to ten millimetres; the breaking is its work input"
+
+[[kind]]
+name = "picking"
+classes = ["concentrate"]
+methods = ["hand-sorting", "hand-pick coal"]
+neighbour = "coalmine"
+flag = "schedule"
+note = "ore and coal sorted by eye and hand on the dressing floor"
+
+[[kind]]
+name = "gravity and washing"
+classes = ["concentrate"]
+methods = ["gravity separation", "wash coal"]
+neighbour = "ironmine"
+flag = "schedule"
+note = "heavy from light in moving water: buddles, jigs, tables and coal washers"
+
+[[kind]]
+name = "magnets and flotation"
+classes = ["concentrate"]
+methods = ["magnetic separation", "high-intensity magnetic separation", "froth flotation"]
+neighbour = "ironmine"
+flag = "schedule"
+note = "finely ground ore parted by magnets or by froth: a mill's minding"
+
+[[kind]]
+name = "oil and gas works"
+classes = ["concentrate", "refinery"]
+methods = ["gas plant", "gas plant with helium", "separate oil from water"]
+neighbour = "oil from coal"
+flag = "schedule"
+note = "a well's fluids parted, and crude oil distilled into its fractions"
+
+# --------------------------------------------------------------------------- metals from their ores
+
+[[kind]]
+name = "roasting and smelting"
+classes = ["roast", "calcine", "smelt", "reduce", "matte"]
+neighbour = "furnaces, forges and rolling mills"
+flag = "schedule"
+note = "ores opened by heat and reduced in a furnace: charging, tapping and minding the fire's charge"
+
+[[kind]]
+name = "refining by fire and distilling"
+classes = ["fire refine", "cupel", "parkes", "distil"]
+neighbour = "furnaces, forges and rolling mills"
+flag = "schedule"
+note = "molten metals cleaned, parted on a hearth or boiled off and condensed"
+
+[[kind]]
+name = "leaching and amalgamation"
+classes = ["leach", "alkali", "bayer", "cyanide", "amalgamate", "cement", "parting"]
+neighbour = "mills and factories"
+flag = "schedule"
+note = "metals taken into a liquid in vats and won back from it"
+
+[[kind]]
+name = "electrolysis"
+classes = ["electrolysis", "electrorefine", "electrowin"]
+neighbour = "electrical works"
+flag = "schedule"
+note = "metals freed or refined in cells"
+
+[[kind]]
+name = "reactive metals"
+classes = ["metallothermic", "chlorinate", "halide", "hydrogen"]
+neighbour = "nitrogen works"
+flag = "schedule"
+note = "chlorides, halides and reductions by a more reactive metal or by hydrogen: closed chemical plant"
+
+# ------------------------------------------------------------------------------------------ chemicals
+
+[[kind]]
+name = "heavy chemicals"
+classes = ["sulfuric acid", "soda", "chlor-alkali", "ammonia", "halogens", "air separation", "chemistry", "fertiliser", "explosive"]
+neighbour = "nitrogen works"
+flag = "schedule"
+note = "acids, alkalis, ammonia, gases, fertilisers and explosives made in a chemical works"
+
+[[kind]]
+name = "salt works"
+classes = ["salts", "evaporate", "purify"]
+neighbour = "mills and factories"
+flag = "schedule"
+note = "brines and salts evaporated, crystallised and purified, in pans or over a fire"
+
+# ----------------------------------------------------------------------- materials, by what they make
+
+[[kind]]
+name = "ironworks"
+classes = ["material"]
+makes = ["cast_iron", "wrought_iron"]
+neighbour = "furnaces, forges and rolling mills"
+flag = "schedule"
+note = "pig iron from the blast furnace and the cupola, and wrought iron from the bloomery, the finery and the puddling furnace"
+
+[[kind]]
+name = "steelmaking"
+classes = ["material"]
+makes = ["steel_010", "steel_025", "steel_045", "steel_080", "steel_120"]
+neighbour = "furnaces, forges and rolling mills"
+flag = "keyed"
+note = "carbon steels by cementation, crucible, converter, open hearth, oxygen and arc: written as routes of their time"
+
+[[kind]]
+name = "special steels and alloys"
+classes = ["material"]
+makes = ["metal"]
+neighbour = "furnaces, forges and rolling mills"
+flag = "schedule"
+note = "tool and stainless steels, carbide, the bronzes, brass, pewter, solder and the light alloys; any metal no other kind names"
+
+[[kind]]
+name = "wire drawing"
+classes = ["material"]
+makes = ["wire_*"]
+neighbour = "furnaces, forges and rolling mills"
+flag = "schedule"
+note = "metals drawn through dies into wire"
+
+[[kind]]
+name = "ceramics and glass"
+classes = ["material"]
+makes = ["ceramic", "glass", "refractory"]
+neighbour = "mills and factories"
+flag = "schedule"
+note = "brick, tile, porcelain, firebricks and glass, moulded and fired in a kiln or melted"
+
+[[kind]]
+name = "lime and cement"
+classes = ["material"]
+makes = ["binder"]
+neighbour = "mills and factories"
+flag = "schedule"
+note = "limestone burnt in a kiln, lime slaked, cement clinker ground"
+
+[[kind]]
+name = "masonry and concrete"
+classes = ["material"]
+makes = ["masonry", "concrete"]
+neighbour = "builders"
+flag = "schedule"
+note = "brickwork, stonework and concrete mixed"
+
+[[kind]]
+name = "polymers"
+classes = ["material"]
+makes = ["rubber", "plastic"]
+neighbour = "nitrogen works"
+flag = "schedule"
+note = "rubber vulcanised and plastics polymerised"
+
+[[kind]]
+name = "electrical materials"
+classes = ["material"]
+makes = ["semiconductor", "magnet"]
+neighbour = "electrical works"
+flag = "schedule"
+note = "silicon refined and magnets made"
+
+[[kind]]
+name = "tanning and paper"
+classes = ["material"]
+makes = ["leather", "paper"]
+neighbour = "mills and factories"
+flag = "schedule"
+note = "hides tanned in pits, and paper made from rags or pulp"
+
+# ---------------------------------------------------------------------------- the templates' products
+
+[[kind]]
+name = "furnace linings"
+classes = ["furnace"]
+layer = "templates"
+neighbour = "builders"
+flag = "schedule"
+note = "a furnace's refractory lining laid, the good its hot rows take"
+
+[[kind]]
+name = "structures"
+classes = ["column", "pier", "beam", "arch", "tie", "cable", "tower", "anchorage", "bridge", "viaduct"]
+neighbour = "builders"
+flag = "schedule"
+note = "members shaped and set in place, and the bridges and viaducts built of them"
+
+[[kind]]
+name = "buildings"
+classes = ["building"]
+neighbour = "builders"
+flag = "schedule"
+note = "floors, walls and buildings of their storeys"
+
+[[kind]]
+name = "earthworks and tunnels"
+classes = ["earthworks", "embankment", "cutting", "tunnel"]
+neighbour = "builders"
+flag = "keyed"
+note = "earth moved and rock broken by hand, by fire and by drill, banks, cuttings and tunnels: written by method"
+
+[[kind]]
+name = "ways and waterways"
+classes = ["track", "road", "canal", "lock"]
+neighbour = "builders"
+flag = "schedule"
+note = "track, roads, canals and locks laid and kept"
+
+[[kind]]
+name = "carriage"
+classes = ["carriage"]
+neighbour = "carting"
+flag = "keyed"
+note = "goods carried by cart, wagon, ship and aeroplane: each mode a variant"
+
+[[kind]]
+name = "vessels and hulls"
+classes = ["boiler", "vessel", "pipe", "ship", "aircraft"]
+neighbour = "engine and machine works"
+flag = "schedule"
+note = "boilers, pressure vessels, pipes, hulls and airframes, plated and riveted or welded"
+
+[[kind]]
+name = "lines"
+classes = ["line"]
+neighbour = "electrical works"
+flag = "schedule"
+note = "wires drawn into lines, insulated and hung"
+
+[[kind]]
+name = "tools and dies"
+classes = ["tool", "die"]
+neighbour = "hand trades"
+flag = "schedule"
+note = "edges, implements, drill bits, a lathe's tools and dies, made and worn"
+
+[[kind]]
+name = "food"
+classes = ["food"]
+neighbour = "mills and factories"
+flag = "schedule"
+note = "grain milled, meat butchered, food cooked and kept"
+
+[[kind]]
+name = "cloth"
+classes = ["cloth"]
+neighbour = "mills and factories"
+flag = "keyed"
+note = "fibre spun and woven by hand loom, mule and power loom: written in hand and machine variants"
+
+[[kind]]
+name = "household"
+classes = ["needs", "warmth", "light"]
+neighbour = "shops and trades"
+flag = "schedule"
+note = "a home's shelter, table and wares, its warmth and its light"
+
+# --------------------------------------------------------------------------------------- the top layer
+
+[[kind]]
+name = "inventions"
+classes = ["invention"]
+neighbour = "engine and machine works"
+flag = "schedule"
+note = "an invention assembled from its parts"
+
+[[kind]]
+name = "services"
+classes = ["way"]
+neighbour = "shops and trades"
+flag = "schedule"
+note = "the ways a need is met: travel, messages, reckoning, news, pictures, laundry, and the stations that make power"
+
+# ---------------------------------------------------------------- rows written at build time by a switch
+
+[[kind]]
+name = "plant"
+classes = ["plant"]
+neighbour = "builders"
+flag = "schedule"
+note = "a works built from its bill of goods (under p.era.plant): the building of a works"
+
+[[kind]]
+name = "drilling"
+classes = ["drilling"]
+neighbour = "coalmine"
+flag = "keyed"
+note = "a metre of well by each method (under p.era.drilling): its methods are its hand and machine variants"

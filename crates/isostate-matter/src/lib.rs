@@ -27,6 +27,21 @@ pub mod thermo;
 pub mod world;
 pub mod ages;
 
+// the era's hooks for the route's mends (docs/designs/matter-era.md): the switches, the year's menu, the
+// build and the carry, and every row's kind of process; the mends' own modules, each a stub until its
+// owner fills it, every one asleep behind its switch
+pub mod era;
+pub mod kinds;
+pub mod tasks;
+pub mod hauling;
+pub mod tending;
+pub mod plant;
+pub mod plant_bills;
+pub mod carting;
+pub mod reach;
+pub mod drilling;
+pub mod labour;
+
 use std::collections::HashMap;
 
 use serde::Deserialize;
