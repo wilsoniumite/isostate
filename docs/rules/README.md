@@ -1316,7 +1316,7 @@ away.
   cost, its formation graded; a trunk road the treasury paid for runs on the course it paid for. The
   squares face the kept courses and take the frontage first, and the record and a live game carry a log
   of them. [courses.md](courses.md), `courses.enabled`.
-- **the railway's course** (read by no rule; off): the simulation lays a railway's course the year its line
+- **the railway's course** (read by no rule; on since roads stage 5c, 11 December 2026): the simulation lays a railway's course the year its line
   is promoted, link by link between each cell's railway point (chosen once, at the edge of an old town,
   with a level it keeps), on the roads' finder with the railway's own card (1 in 100, a double line's
   formation, tunnels and viaducts counted), and keeps its quantities and a rail log in the record.

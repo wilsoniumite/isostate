@@ -372,6 +372,8 @@ mine = true
 # K0: scale at which the method is reasonably efficient (smaller is allowed, just worse).
 # A0, Q0, b: learning curve A = A0 * (1 + Q/Q0)^b on cumulative output Q.
 # discover: cumulative production of goods needed before the method can be found.
+# plural (methods and techs; may be left out, false): true where the label names many things and
+# takes a plural verb in the news ("Offices come by sea"); words only, read by nothing in a run.
 [[method]]
 name = "charcoal_burning"
 stage = 0
@@ -430,6 +432,7 @@ story = "{who} fires a blast furnace with coked coal instead of charcoal. The fi
 name = "services"
 stage = 0
 label = "Shops and trades"
+plural = true
 output = "services"
 inputs = { }
 heat = 0.0
@@ -568,6 +571,7 @@ story = "{who} blows air through molten iron and gets steel in twenty minutes in
 name = "forge_rails"
 stage = 0
 label = "Forged rails"
+plural = true
 output = "rails"
 inputs = { iron = 1.25 }
 heat = 1.5
@@ -625,6 +629,7 @@ story = "Engines pump water from the workings around {town}. The miners can go d
 name = "wagonway"
 stage = 0
 label = "Iron wagonways"
+plural = true
 known = true
 headline = "Iron wagonways at {town}"
 story = "The pits around {town} lay iron rails so one horse can haul what four did."
@@ -633,6 +638,7 @@ story = "The pits around {town} lay iron rails so one horse can haul what four d
 name = "railway"
 stage = 0
 label = "Railways"
+plural = true
 discover = { rails = 150000.0, machinery = 60000.0 }
 headline = "A locomotive runs at {town}"
 story = "{who} puts a steam engine on wheels and runs it along the wagonway at {town}. Investors start drawing lines on maps."
@@ -872,6 +878,7 @@ stage = 1
 [[method]]
 name = "masons"
 label = "Masons and carpenters"
+plural = true
 output = "building"
 inputs = { stone = 1.1, lumber = 0.2, lime = 0.1 }
 heat = 0.0
@@ -891,6 +898,7 @@ stage = 1
 [[method]]
 name = "carpenters"
 label = "Timber-frame builders"
+plural = true
 output = "building"
 inputs = { lumber = 0.5, timber = 0.3, clay = 0.3 }
 heat = 0.0
@@ -910,6 +918,7 @@ stage = 1
 [[method]]
 name = "bricklayers"
 label = "Bricklayers"
+plural = true
 output = "building"
 inputs = { bricks = 0.6, lime = 0.12, lumber = 0.05 }   # RUN: sawn timber was 0.2; see the contract builders
 heat = 0.0
@@ -937,6 +946,7 @@ stage = 1
 [[method]]
 name = "contract_builders"
 label = "Contract builders"
+plural = true
 output = "building"
 inputs = { bricks = 0.65, lime = 0.1, lumber = 0.02, glass = 0.02 }
 heat = 0.0
@@ -1343,6 +1353,7 @@ story = "{who} builds a ring of chambers round one tall chimney at {town}. The f
 [[method]]
 name = "emporium"
 label = "Shops, offices and warehouses"
+plural = true
 output = "services"
 inputs = { gas = 0.04, paper = 0.02 }
 heat = 0.0
@@ -1365,6 +1376,7 @@ story = "{who} opens a warehouse of fixed prices at {town}, lit by gas behind pl
 [[method]]
 name = "soap_boilers"
 label = "Soap boilers and ash burners"
+plural = true
 output = "chemicals"
 inputs = { timber = 2.5 }
 heat = 1.0
@@ -1719,6 +1731,7 @@ story = "{who} fixes the nitrogen of the air with coal and electric power at {to
 [[method]]
 name = "offices"
 label = "Offices"
+plural = true
 output = "services"
 inputs = { paper = 0.04, electricity = 0.02 }
 heat = 0.0
@@ -1764,6 +1777,7 @@ story = "{who} takes three floors over the station at {town} and fills them with
 [[method]]
 name = "steel_frame"
 label = "Steel-frame builders"
+plural = true
 output = "building"
 inputs = { steel = 0.06, lime = 0.4, glass = 0.035 }
 heat = 0.0
@@ -1806,6 +1820,7 @@ stage = 1
 [[tech]]
 name = "breeding"
 label = "Breeding and sprays"
+plural = true
 # RUN (19 November 2026): 110 million while the farms' nitrogen was bought as chemicals and counted among
 # the chemicals made; once it is fertiliser of its own the islands made about 83 million by 1950 (59 to 96
 # on islands 1 to 16), and breeding came in 1958 on the mean island (1925 to 1981). At 75 million it is
@@ -1956,6 +1971,7 @@ story = "{who} bolts an oil engine to a steel chassis at {town} and sells the fi
 [[method]]
 name = "care_homes"
 label = "Hospitals and homes of care"
+plural = true
 output = "care"
 inputs = { chemicals = 0.04 }
 heat = 0.3
@@ -1995,6 +2011,7 @@ story = "{who} opens wards and a home for the old at {town}, staffed by trained 
 [[tech]]
 name = "germ_theory"
 label = "Vaccines and the germ theory"
+plural = true
 discover = { glass = 1000000.0 }
 target = 1880
 medicine = [0.74, 0.43, 0.15]
@@ -2009,6 +2026,7 @@ story = "{who} shows at {town} that a fever is carried by a living germ, too sma
 [[tech]]
 name = "antibiotics"
 label = "Antibiotics"
+plural = true
 discover = { chemicals = 59000000.0 }
 target = 1940
 medicine = [1.04, 0.34, 0.08]
@@ -2100,6 +2118,7 @@ story = "{who} sends an electric cutter down the pit at {town}. It undercuts the
 [[tech]]
 name = "combine"
 label = "The combine and the milker"
+plural = true
 causes = true
 discover = { oil = 100000.0 }
 target = 1835
@@ -2110,6 +2129,7 @@ story = "{who} drives a machine through the wheat at {town} that cuts, threshes 
 [[tech]]
 name = "office_machines"
 label = "The typewriter and the telephone"
+plural = true
 causes = true
 discover = { electricals = 0.02 }
 per_head = true
@@ -2132,6 +2152,7 @@ story = "{who} installs an electronic computer in a room of its own at {town} an
 [[tech]]
 name = "models"
 label = "Models that judge"
+plural = true
 causes = true
 discover = { electricals = 11.6 }
 per_head = true

@@ -255,6 +255,9 @@ pub struct Use {
     /// The year our own history had it (`target`, may be left out): a label
     /// for the atlas's third plate (docs/atlas.md), read by nothing in a run.
     pub target: Option<i64>,
+    /// Its name names many things and takes a plural verb in the news ("Office
+    /// machines were pinned"): words only, read by nothing in a run.
+    pub plural: bool,
     /// Found at the first year's turn when the island has made this much of
     /// each good, counted from the start year.
     pub discover: Vec<(usize, f64)>,
@@ -406,6 +409,9 @@ struct RawUse {
     /// The year our own history had it: a label, read by nothing in a run.
     #[serde(default)]
     target: Option<i64>,
+    /// Its name names many things (`Use::plural`).
+    #[serde(default)]
+    plural: bool,
     /// Thresholds of its own, which it is found on at a year's turn; none
     /// where it is left out. Not read under `tree.causes`, where a use is found
     /// on its idea alone.
@@ -571,6 +577,7 @@ pub fn table_from(C: &Content, text: &str) -> Result<TaskTable, String> {
             cap: u.cap,
             found_after,
             target: u.target,
+            plural: u.plural,
             discover,
             discover_per_head: u.discover_per_head,
             scale: u.scale,

@@ -62,11 +62,17 @@ pub fn crossing(years: usize, rate: f32) -> f32 {
     years as f32 / rate
 }
 
+/// A number and its noun, agreeing: "1 year", "149 years". The noun is
+/// given in the singular and takes an s for any other number.
+pub fn count(n: usize, word: &str) -> String {
+    format!("{n} {word}{}", if n == 1 { "" } else { "s" })
+}
+
 /// A length of time in the largest two units that matter: "2 hours", "1 hour
 /// 15 minutes", "2 minutes 30 seconds", "75 seconds".
 pub fn length_words(secs: f32) -> String {
     let s = secs.round() as u64;
-    let unit = |n: u64, word: &str| format!("{n} {word}{}", if n == 1 { "" } else { "s" });
+    let unit = |n: u64, word: &str| count(n as usize, word);
     let two = |a: u64, aw: &str, b: u64, bw: &str| if b == 0 { unit(a, aw) } else { format!("{} {}", unit(a, aw), unit(b, bw)) };
     if s >= 3600 {
         two(s / 3600, "hour", (s % 3600 + 30) / 60, "minute")
@@ -283,6 +289,12 @@ mod tests {
         }
         assert_eq!(length_words(4500.0), "1 hour 15 minutes");
         assert_eq!(length_words(1.0), "1 second");
+    }
+
+    #[test]
+    fn a_number_and_its_noun_agree() {
+        // a game opened with --advance 149 said "the 1 years to 1900" when it opened
+        assert_eq!((count(1, "year"), count(0, "year"), count(149, "year")), ("1 year".to_string(), "0 years".to_string(), "149 years".to_string()));
     }
 
     #[test]

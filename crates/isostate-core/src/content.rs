@@ -117,6 +117,10 @@ pub struct Content {
     /// "method" or "tech"
     pub tech_kind: Vec<String>,
     pub tech_known: Vec<bool>,
+    /// Whether the idea's label names many things and takes a plural verb in
+    /// the news ("Railways come by sea"): the content's `plural` mark, never
+    /// guessed from a final s (glass, gas, a brickworks). See `agree`.
+    pub tech_plural: Vec<bool>,
     /// (NT, G): cumulative production thresholds counted from the start year, 0 = not needed;
     /// negative values mean "N years of start-year output" and are resolved after warm-up.
     pub tech_disc: Mat,
@@ -292,6 +296,14 @@ pub enum Begins {
 }
 
 impl Content {
+    /// Of two words, the one that agrees with idea `t`'s label: `one` for a
+    /// label that names one thing or a mass, `many` for one marked `plural`
+    /// ("Offices come by sea", "Glass comes by sea"). A method's index is its
+    /// idea's, since the ideas list the methods first.
+    pub fn agree<'a>(&self, t: usize, one: &'a str, many: &'a str) -> &'a str {
+        if self.tech_plural.get(t).copied().unwrap_or(false) { many } else { one }
+    }
+
     /// Index of a good by name; panics on a name the content does not have.
     pub fn gi(&self, name: &str) -> usize {
         match self.good_index.get(name) {
@@ -545,6 +557,10 @@ pub(crate) struct RawMethod {
     pub(crate) b: Option<f64>,
     #[serde(default)]
     pub(crate) discover: BTreeMap<String, Threshold>,
+    /// The label names many things and takes a plural verb ("Railways",
+    /// "Masons and carpenters"); false, the default, for one thing or a mass.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) plural: bool,
     #[serde(default)]
     pub(crate) headline: String,
     #[serde(default)]
@@ -733,6 +749,7 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
         tech_label: tech_list.iter().map(|(d, _)| d.label.clone()).collect(),
         tech_kind: tech_list.iter().map(|(_, k)| k.to_string()).collect(),
         tech_known: tech_list.iter().map(|(d, _)| d.known).collect(),
+        tech_plural: tech_list.iter().map(|(d, _)| d.plural).collect(),
         tech_disc: t_disc,
         tech_headline: tech_list.iter().map(|(d, _)| d.headline.clone()).collect(),
         tech_story: tech_list.iter().map(|(d, _)| d.story.clone()).collect(),

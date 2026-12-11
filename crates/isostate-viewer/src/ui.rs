@@ -585,9 +585,16 @@ fn tabs_fit(parts: Query<(&ComputedNode, &TopPart)>, mut labels: Query<&mut Node
     }
 }
 
-pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam: Option<Res<FamilyView>>, icons: Res<crate::icons::Icons>, sandbox: Option<Res<crate::sandbox::Sandbox>>) {
+/// The sign on the top left card of a game under the experimental rules: the
+/// saved game's card's words for them (`saves::switch_words`).
+pub const EXPERIMENTAL_SIGN: &str = "Experimental rules";
+
+pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam: Option<Res<FamilyView>>, icons: Res<crate::icons::Icons>, sandbox: Option<Res<crate::sandbox::Sandbox>>, live: Option<Res<crate::live::Live>>) {
     let f = &font.0;
     let sandbox = sandbox.is_some();
+    // a game begun under the experimental rules says so on its card, as its saved game's card does
+    // (docs/designs/experimental.md); the tooltip is the start page's, which names each system
+    let experimental = live.as_ref().is_some_and(|l| l.experimental);
     // in a sandbox the hand's ink takes the family colour's place (docs/designs/sandbox.md, 4.1)
     let crest_col = if sandbox { crate::sandbox::HAND_INK } else { fam.as_ref().and_then(|v| v.player()).map(|p| p.colour).unwrap_or(Color::srgb(0.55, 0.47, 0.38)) };
     let family_name = fam.as_ref().and_then(|v| v.player()).map(|p| format!("The {} family", p.name)).unwrap_or_else(|| "A recorded history".into());
@@ -677,6 +684,9 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
                                 row.spawn(crate::icons::icon(&icons.people, 15.0, MUTED));
                                 slot(row, 0, true);
                                 slot(row, 1, false);
+                            }
+                            if experimental {
+                                row.spawn((text(f, EXPERIMENTAL_SIGN, 13.5, DEARER), Node { margin: UiRect::left(Val::Px(8.0)), ..default() }, Interaction::default(), crate::start_page::rules_tip()));
                             }
                         });
                     });

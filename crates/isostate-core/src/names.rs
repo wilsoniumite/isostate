@@ -103,17 +103,53 @@ fn pick<'a>(rng: &mut Rng, items: &[&'a str]) -> &'a str {
     items[choice_index(rng, items.len())]
 }
 
+/// The names the prefixes and suffixes put together that are real places of
+/// about 100,000 people or more today (cities, towns, and the boroughs and
+/// townships that bear a town's name), each with the made name that stands in
+/// its place: the same prefix and an ending no list has, so that no made name
+/// can be drawn as it is, and the draws, the names already used and every
+/// number of a run are as they were. Melbourne was the first town of a game on
+/// a Mac in the 0.4.0 trial.
+pub const REAL_PLACES: &[(&str, &str)] = &[
+    ("Ashfield", "Ashlaw"),
+    ("Ashford", "Ashbeck"),
+    ("Burbank", "Burcote"),
+    ("Eastbourne", "Eastholme"),
+    ("Fairfield", "Fairlaw"),
+    ("Glendale", "Glenbeck"),
+    ("Halton", "Halcote"),
+    ("Hartford", "Hartholme"),
+    ("Langley", "Langbeck"),
+    ("Melbourne", "Melbeck"),
+    ("Melton", "Melcote"),
+    ("Oldham", "Oldcote"),
+    ("Redbridge", "Redholme"),
+    ("Roswell", "Rosbeck"),
+    ("Salford", "Salcote"),
+    ("Sandton", "Sandcote"),
+    ("Sandwell", "Sandlaw"),
+    ("Thornton", "Thornholme"),
+    ("Whitby", "Whitbeck"),
+    ("Woodbridge", "Woodlaw"),
+];
+
+/// A prefix and a suffix put together, with a real place's name made up instead (`REAL_PLACES`).
+fn made(prefix: &str, suffix: &str) -> String {
+    let name = format!("{prefix}{suffix}");
+    REAL_PLACES.iter().find(|(real, _)| *real == name).map_or(name, |(_, made)| made.to_string())
+}
+
 /// A new unused town name; context picks a fitting suffix list.
 pub fn town_name(rng: &mut Rng, context: &str, used: &mut BTreeSet<String>) -> String {
     let suffixes = suffixes(context);
     for _ in 0..200 {
-        let name = format!("{}{}", pick(rng, PREFIXES), pick(rng, suffixes));
+        let name = made(pick(rng, PREFIXES), pick(rng, suffixes));
         if !used.contains(&name) {
             used.insert(name.clone());
             return name;
         }
     }
-    let name = format!("New {}{}", pick(rng, PREFIXES), pick(rng, suffixes));
+    let name = format!("New {}", made(pick(rng, PREFIXES), pick(rng, suffixes)));
     used.insert(name.clone());
     name
 }
