@@ -91,7 +91,8 @@ fn strip_years(ny: usize) -> Replay {
     r.town_active = (0..ny).flat_map(|_| [1, 1]).collect();
     r.town_wage = (0..ny).flat_map(|_| [2.0, 3.0]).collect();
     r.town_price = (0..ny).flat_map(|_| [1.0, 0.0, 1.5, 0.8]).collect();
-    r.holds.sectors = vec![("farm".into(), 0), ("coalmine".into(), 1)];
+    let sector = |name: &str, good: usize, class: u8, digs: bool| crate::replay::Sector { name: name.into(), good, label: name.into(), class, digs };
+    r.holds.sectors = vec![sector("farm", 0, 1, false), sector("coalmine", 1, 8, true)];
     r.holds.fields = vec![("fertility".into(), vec![0, 200, 100, 50]), ("coal".into(), vec![0, 255, 51, 0])];
     // Ashby grows 30 grain, Brill 12; Brill raises 5 coal
     r.holds.made_towns = 2;

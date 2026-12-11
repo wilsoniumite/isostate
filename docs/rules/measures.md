@@ -193,7 +193,7 @@ which is the chained wage's gain of 1910 to 1940 above its band, and a little th
 | `linked.link` | 5 | years a link keeps its basket |
 | `linked.window` | 5 | years before a link whose means make its basket and prices |
 
-The rule is fixed when the island is made (`edits::FIXED_AT_START`): its series are made with the record, and
+The rule is fixed when the island is made (`params::Rule::AT_START`): its series are made with the record, and
 its first link is the warm-up's end. The game's golden hashes moved for it on 20 November 2026 (1750-1900
 economy and news, 1901-2050 economy, news and `run.bin`; the books held).
 

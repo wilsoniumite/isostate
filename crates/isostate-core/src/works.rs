@@ -134,6 +134,10 @@ pub struct WorksParams {
     pub block_weight: f64,
 }
 
+impl crate::params::Rule for WorksParams {
+    const SWITCH: Option<&'static str> = Some("enabled");
+}
+
 impl Default for WorksParams {
     /// Off: what the port runs with. The numbers are the game's, so that
     /// `--set works.enabled=true` alone measures the mechanism as it is played;

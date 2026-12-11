@@ -121,7 +121,7 @@ fn market(o: &Opts) {
         let P = sim.params.clone();
         let g = C.gi(&good);
         // each good's decay as the month's step takes it (the content's for a good of the production tree)
-        let decay = isostate_core::tree::decay(&C, &P);
+        let decay = isostate_core::tree::decay(&C);
         sim.st.watch_markets = true;
         println!("month     price   anchor  stock in  requests      sold   spoiled      made  came in (net)  stock out   merchants' cash   their change   cheapest source, landed");
         while sim.year <= sim.end_year.min(o.to) {

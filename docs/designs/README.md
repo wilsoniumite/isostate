@@ -60,3 +60,12 @@ partly. Each says at its head what it is for and where it stands.
   living, every number with its source before any island, with five
   corrections and what the islands showed. The first, on the still people's
   reading, became the game's the same evening (`docs/rules/births.md`).
+- `core-interfaces.md`: four interfaces the stable core must have, from the
+  matter proof of concept, written on 11 December 2026 on the designer's yes
+  of that day: methods that can have several outputs, a market that prices co-products
+  and rations a full site, a price abroad for every input nobody makes, and
+  demand by need. For each: what the core does today, with file and line; why
+  that is not enough (copper and sulphur, wool and mutton, the refinery's
+  split); the interface; the step of the order toward a stable core that
+  builds it and what that piece must show; and what it costs if left until
+  after step 5. A page only: nothing is built from it yet.

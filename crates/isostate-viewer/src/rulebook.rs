@@ -525,7 +525,7 @@ mod tests {
         assert_eq!(money.2.iter().map(|e| e.name.as_str()).collect::<Vec<_>>(), ["money.growth"]);
         // every rule with a switch has it as its switch, none twice
         let switches: usize = rules.iter().filter(|r| r.1.is_some()).count();
-        assert_eq!(switches, isostate_core::edits::SWITCHES.len());
+        assert_eq!(switches, isostate_core::params::switches().len());
         assert!(rules.iter().all(|r| !r.2.iter().any(|e| matches!(e.kind, Kind::Switch { .. }))));
         // the game's own rules differ from nothing
         assert!(!book.iter().any(differs));
@@ -540,5 +540,68 @@ mod tests {
         assert_eq!(switch_state(land), "on: fixed when the game begins");
         let ration = book.iter().find(|e| e.name == "hands.ration").unwrap();
         assert_eq!(switch_state(ration), "on");
+    }
+
+    /// The rules' own switches as the tab offers them, one line a rule in its
+    /// order: the rule, its switch, and its chips where it may be thrown or its
+    /// state in words where not (as `panel` draws them).
+    fn switches_offered(params: &isostate_core::params::Params) -> Vec<String> {
+        let book = rulebook(params);
+        by_rule(&book)
+            .into_iter()
+            .filter_map(|(rule, switch, _)| {
+                let s = switch?;
+                let throwable = s.fixed.is_none() && s.offers.iter().any(|o| o.refused.is_none());
+                let shown: Vec<&str> = s.offers.iter().filter(|o| o.refused.is_none() || same(&o.value, &s.value)).map(|o| o.word.as_str()).collect();
+                let said = if throwable && !shown.is_empty() { shown.join(" ") } else { switch_state(s) };
+                Some(format!("{}: {} {said}", rule_label(rule), s.name))
+            })
+            .collect()
+    }
+
+    /// The switches the tab offers, under the game's rules and from landfall,
+    /// held to the list main offered on 10 December 2026, when each rule came to
+    /// say its own switch beside its struct (`params::Rule`) in place of the
+    /// lists `edits::SWITCHES` and `SWITCHABLE`. Leans on no island's history:
+    /// the rules alone. A switch added or taken away is written in here.
+    #[test]
+    fn the_tab_offers_the_switches_it_offered() {
+        let game = [
+            "prices: prices.enabled On Off",
+            "engel: engel.enabled On Off",
+            "machines: machines.enabled On Off",
+            "harvest: harvest.enabled On Off",
+            "chronicle: chronicle.enabled On Off",
+            "works: works.enabled On Off",
+            "railways: railways.enabled On Off",
+            "carting: carting.enabled On Off",
+            "people: people.enabled On Off",
+            "towns: towns.enabled On Off",
+            "mines: mines.enabled On Off",
+            "canals: canals.enabled On Off",
+            "land: land.enabled on: fixed when the game begins",
+            "accounts: accounts.enabled on: fixed when the game begins",
+            "gauges: gauges.enabled On Off",
+            "roads: roads.enabled On Off",
+            "commons: commons.carry_debt On Off",
+            "hands: hands.ration On Off",
+            "money: money.true_total On Off",
+            "longrun: longrun.enabled On Off",
+            "owners: owners.enabled On Off",
+            "tasks: tasks.enabled On Off",
+            "woods: woods.enabled On Off",
+            "pace: pace.enabled On Off",
+            "frontier: frontier.enabled On Off",
+            "immigration: immigration.enabled On Off",
+            "abroad: abroad.ideas On Off",
+        ];
+        let said = switches_offered(&default_params());
+        eprintln!("{said:#?}");
+        assert_eq!(said, game);
+        let mut landfall = default_params();
+        isostate_core::landfall::landfall(&mut landfall);
+        let said = switches_offered(&landfall);
+        eprintln!("{said:#?}");
+        assert_eq!(said, game);
     }
 }

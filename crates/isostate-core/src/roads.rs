@@ -97,6 +97,10 @@ pub struct RoadParams {
     pub mender_adjust: f64,
 }
 
+impl crate::params::Rule for RoadParams {
+    const SWITCH: Option<&'static str> = Some("enabled");
+}
+
 impl Default for RoadParams {
     /// Off: what the port runs with, and the game too while this is a probe.
     fn default() -> RoadParams {

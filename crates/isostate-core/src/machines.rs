@@ -80,6 +80,10 @@ pub struct MachineParams {
     pub ramp_from: i64,
 }
 
+impl crate::params::Rule for MachineParams {
+    const SWITCH: Option<&'static str> = Some("enabled");
+}
+
 impl Default for MachineParams {
     /// Off: what the port runs with.
     fn default() -> MachineParams {

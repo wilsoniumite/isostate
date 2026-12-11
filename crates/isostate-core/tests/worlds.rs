@@ -337,3 +337,102 @@ fn the_still_world_is_read_whole() {
     assert!(P.state.book_from > 10_000 && P.city.from > 10_000 && P.highways.trunk_from > 10_000);
     played(&P).unwrap();
 }
+
+// ---------------------------------------------------------------- step 4, stage 1
+
+/// Step 4's first stage (`tree.causes`, docs/rules/causes.md), laid on the
+/// game's content: no idea and no machine for tasks has a floor year, every
+/// machine waits on an idea and on no thresholds of its own, the canal is an
+/// idea, and the years abroad are history's. With the switch off none of it is
+/// laid.
+#[test]
+fn under_causes_the_floors_go_and_every_machine_waits_on_an_idea() {
+    let mut P = default_params();
+    let off = played(&P).unwrap();
+    assert!(!off.causes);
+    assert!(off.tech_after.iter().any(|&y| y > 0), "the floors are laid while the switch is off");
+    assert!(!off.tech_name.iter().any(|n| n == "canal" || n == "tractor"));
+    assert_eq!(&off.abroad, abroad::table());
+    assert!(off.tasks.uses.iter().any(|u| u.idea.is_none() && !u.discover.is_empty()));
+    P.tree.causes = true;
+    let on = played(&P).unwrap();
+    assert!(on.causes);
+    assert!(on.tech_after.iter().all(|&y| y == 0), "a floor is laid under the switch");
+    // the methods are as they were, and the switch's ideas come after every other
+    assert_eq!(on.method_name, off.method_name);
+    assert_eq!(&on.tech_name[..off.NT], &off.tech_name[..]);
+    for n in ["canal", "hoist", "electric_drive", "tractor", "cutter", "combine", "office_machines", "office_computing", "models"] {
+        assert!(on.tech_name[off.NT..].iter().any(|x| x == n), "{n} is not an idea of the switch");
+    }
+    // the same machines, each on an idea and nothing else
+    let names = |C: &Content| C.tasks.uses.iter().map(|u| u.name.clone()).collect::<Vec<_>>();
+    assert_eq!(names(&on), names(&off));
+    for u in &on.tasks.uses {
+        assert_eq!(u.found_after, 0, "{}", u.name);
+        assert!(u.discover.is_empty(), "{}", u.name);
+        let t = u.idea.unwrap_or_else(|| panic!("{} waits on no idea", u.name));
+        // where it had thresholds of its own, its idea has them now, a head where they were
+        let was = off.tasks.uses.iter().find(|v| v.name == u.name).unwrap();
+        for &(g, x) in &was.discover {
+            assert_eq!(on.tech_disc[(t, g)], x, "{}: {}", u.name, on.good_name[g]);
+        }
+        if !was.discover.is_empty() {
+            assert_eq!(on.tech_per_head[t], was.discover_per_head, "{}", u.name);
+        }
+    }
+    // abroad is history's, with no line for a machine apart from its idea
+    assert_eq!(&on.abroad, abroad::history());
+    assert!(on.abroad.uses.is_empty());
+}
+
+/// History's table of years abroad has a year for every idea the game's content
+/// can find under the switch, each line with its source.
+#[test]
+fn history_has_a_sourced_year_for_every_idea() {
+    let mut P = default_params();
+    P.tree.causes = true;
+    let C = played(&P).unwrap();
+    for t in (0..C.NT).filter(|&t| !C.tech_known[t]) {
+        assert!(abroad::history().idea.contains_key(&C.tech_name[t]), "{} has no year in history's table", C.tech_name[t]);
+    }
+    for line in abroad::HISTORY_TOML.lines().filter(|l| l.contains(" = ") && !l.starts_with('#')) {
+        let (_, after) = line.split_once(" = ").unwrap();
+        let (year, source) = after.split_once("  # ").unwrap_or_else(|| panic!("no source on {line:?}"));
+        let year: i64 = year.trim().parse().unwrap();
+        assert!((1600..=2050).contains(&year), "{line}");
+        assert!(source.len() > 20, "a source too short to settle {line:?}");
+    }
+}
+
+/// Both worlds are written in step 4's form, and read the same with the
+/// switch off and on.
+#[test]
+fn the_worlds_read_the_same_with_causes_off_and_on() {
+    for world in ["steampunk", "still"] {
+        let mut P = world_params(world);
+        let off = played(&P).unwrap();
+        P.tree.causes = true;
+        let on = played(&P).unwrap();
+        // the same machines; the steam world's on the same ideas (the still world
+        // reads the game's machines, which take ideas under the switch, and it
+        // finds none of them: no draw finds anything there, and its tasks are off)
+        let names = |C: &Content| C.tasks.uses.iter().map(|u| (u.name.clone(), if world == "still" { None } else { u.idea.map(|t| C.tech_name[t].clone()) })).collect::<Vec<_>>();
+        assert_eq!(names(&on), names(&off), "{world}");
+    }
+    // the steam world's machines each name their idea, so they do in either form
+    let C = played(&world_params("steampunk")).unwrap();
+    for u in &C.tasks.uses {
+        assert!(u.idea.is_some() && u.discover.is_empty() && u.found_after == 0, "{} is not in step 4's form", u.name);
+    }
+    // and its own ideas have no floor (the game's tree keeps its own while the switch is off)
+    for n in ["motor_vehicle", "moving_line", "automatic_machine", "steam_hoist", "traction_engine", "steam_harvester", "difference_engine", "analytical_engine"] {
+        let t = C.tech_name.iter().position(|x| x == n).unwrap();
+        assert_eq!(C.tech_after[t], 0, "the steam world's {n} has a floor year");
+    }
+    // and the still world takes nothing from the sea, on either start
+    let mut S = default_params();
+    landfall::landfall(&mut S);
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let S = S.load_over(&root.join("data/worlds/still/params.toml")).unwrap();
+    assert!(!S.abroad.ideas);
+}

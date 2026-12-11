@@ -50,6 +50,10 @@ pub struct CartingParams {
     pub sourced: bool,
 }
 
+impl crate::params::Rule for CartingParams {
+    const SWITCH: Option<&'static str> = Some("enabled");
+}
+
 impl Default for CartingParams {
     /// Off: what the port runs with.
     fn default() -> CartingParams {
@@ -71,6 +75,14 @@ pub fn carry(P: &Params) -> crate::transport::Carry {
     if P.carting.sourced {
         return crate::transport::Carry::sourced();
     }
+    port_carry(P)
+}
+
+/// The port's ways on water, with the canals' own `canals.cost` and
+/// `canals.wharf`: what `carry` gives while `carting.sourced` is off, and what
+/// a journey's time on the water is still weighed by when it is on
+/// (`far::journey_paths`).
+pub fn port_carry(P: &Params) -> crate::transport::Carry {
     crate::transport::Carry { canal: P.canals.cost, wharf: P.canals.wharf, ..crate::transport::CARRY }
 }
 

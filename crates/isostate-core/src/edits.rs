@@ -38,7 +38,7 @@ use crate::content::Content;
 use crate::families::{self, Group, SiteOption, SiteSums};
 use crate::firms::{self, SiteEval};
 use crate::names;
-use crate::params::Params;
+use crate::params::{self, AtStart, Params, Rule};
 use crate::rng::Rng;
 use crate::sim::{self, RunResult, Sim};
 use crate::state::{Event, State};
@@ -54,140 +54,16 @@ const MONEY_BOUNDS: (f64, f64) = (0.1, 10.0);
 const PEOPLE_BOUNDS: (f64, f64) = (0.1, 10.0);
 const HARVEST_BOUNDS: (f64, f64) = (0.2, 2.0);
 
-/// The rules' names a `Rule` edit may not set (section 2.7 of the design): those
-/// that size the run or are read only at its start. A name is refused when it
-/// is one of these or its first part is, so `land` and `accounts` are refused
-/// whole. The production tree's stage, its file and its seeded trades are laid
-/// over the content as the run begins (`tree::content`), and are refused too.
-/// So is the linked measure (`linked`, docs/rules/measures.md), whose series
-/// are made when the record is, and whose first link is the warm-up's end.
-pub const FIXED_AT_START: &[&str] = &[
-    "tree.stage",
-    "tree.file",
-    "tree.seed_trades",
-    "tree.leave_out",
-    "tree.world",
-    "abroad.file",
-    "tasks.file",
-    "seed",
-    "W",
-    "H",
-    "n_towns",
-    "pop0",
-    "T_max",
-    "F_max",
-    "warmup_years",
-    "decay",
-    "n_families",
-    "end_year",
-    "land",
-    "accounts",
-    "family_start_share",
-    "family_start_cash",
-    "linked",
-    // (its series are made with the record; its dials may be turned)
-    "pay.watch",
-    // (the state's purse: its treasury and its book are kept from the start; its chips may be set)
-    "state.enabled",
-    // (the start, settled or landfall: the island's towns are placed when it is made)
-    "start",
-];
-
-/// Every rule's own switch, by the dotted name `--set` takes: `enabled` where
-/// the rule has one, and the one switch of the four rules that have none
-/// (`abroad.ideas`, `commons.carry_debt`, `hands.ration`, `money.true_total`). A `Rule` edit
-/// may throw one of these only if it is also on [`SWITCHABLE`]. The rules'
-/// lesser switches (`works.keep_order`, `prices.no_spoil_markup` and the like)
-/// are set as any of their numbers is.
-pub const SWITCHES: &[&str] = &[
-    "prices.enabled",
-    "engel.enabled",
-    "machines.enabled",
-    "harvest.enabled",
-    "chronicle.enabled",
-    "works.enabled",
-    "railways.enabled",
-    "carting.enabled",
-    "people.enabled",
-    "towns.enabled",
-    "mines.enabled",
-    "canals.enabled",
-    "land.enabled",
-    "accounts.enabled",
-    "roads.enabled",
-    "longrun.enabled",
-    "gauges.enabled",
-    "owners.enabled",
-    "tasks.enabled",
-    "woods.enabled",
-    "pace.enabled",
-    "frontier.enabled",
-    "immigration.enabled",
-    "abroad.ideas",
-    "commons.carry_debt",
-    "hands.ration",
-    "money.true_total",
-];
-
-/// The switches that may be thrown in the middle of a run, found by trying
-/// each (`tests/edits.rs`, `which_switches_can_be_thrown_in_a_running_island`):
-/// on island 7 under the game's rules with six families, played to 1790, each
-/// was thrown the other way on a copy at a year's turn, played five years,
-/// thrown back and played five more, and every one came through with no
-/// panic, no failed money check and no figure that is not a number.
-/// `land.enabled` and `accounts.enabled` were left out untried: the island's
-/// land is made once, and the books open once (both are refused whole by
-/// [`FIXED_AT_START`]). Section 6.3 of the design says what "came through"
-/// does not promise. The run to 2050's three switches (longrun, the
-/// transition, the gauges) joined both lists when they met the sandbox's
-/// stage 3 on night/g-batch-1, and were tried there as above: all came through.
-/// Its owners and tasks (`owners.enabled`, `tasks.enabled`) joined both on
-/// night/g-batch-2, where they met the Rules tab; both came through, tasks
-/// tried a third time from 1905, after island 7 finds its first machine.
-/// The woods' rule (`woods.enabled`, docs/rules/woods.md) joined both on
-/// night/g-woods-managed and came through as they did. Who works by age
-/// (`who_works.enabled`) joined both on night/g-who-works and left them on
-/// 4 December 2026, when the hands came to be counted by age from 1750
-/// wherever the game's people are on (docs/rules/who-works.md); so did the
-/// transition (`transition.enabled`), whose rule went. Since then
-/// `people.enabled` thrown on takes the rows up again (docs/rules/played.md).
-/// Pace (`pace.enabled`, docs/rules/pace.md) joined both on night/g-timber-check,
-/// when it was switched on: it too acts only from 1901, and thrown either way
-/// after it only changes the share of the plant still to come that the works
-/// ask for from the next month, which `tests/pace.rs` plays with the money
-/// checked every month. Ideas by sea (`abroad.ideas`, docs/rules/abroad.md)
-/// joined both on night/g-start-switches, so that a colony's ships may stop
-/// bringing ideas in the middle of a game as they may stop bringing settlers:
-/// it keeps nothing of its own (abroad's know is worked out from the year), and
-/// it came through as the rest did, here on the settled island and in
-/// `tests/start_switches.rs` thrown off and on again in a colony.
-pub const SWITCHABLE: &[&str] = &[
-    "prices.enabled",
-    "engel.enabled",
-    "machines.enabled",
-    "harvest.enabled",
-    "chronicle.enabled",
-    "works.enabled",
-    "railways.enabled",
-    "carting.enabled",
-    "people.enabled",
-    "towns.enabled",
-    "mines.enabled",
-    "canals.enabled",
-    "roads.enabled",
-    "longrun.enabled",
-    "gauges.enabled",
-    "owners.enabled",
-    "tasks.enabled",
-    "woods.enabled",
-    "pace.enabled",
-    "frontier.enabled",
-    "immigration.enabled",
-    "abroad.ideas",
-    "commons.carry_debt",
-    "hands.ration",
-    "money.true_total",
-];
+// What a `Rule` edit may set is said by each rule beside its struct
+// (`params::Rule`): its own switch, and its names fixed when the island is
+// made (section 2.7 of the design), which are refused. Until 10 December 2026
+// it was said here too, in three lists (`FIXED_AT_START`, `SWITCHES`,
+// `SWITCHABLE`), and a new switch was written in its struct and again in them.
+// Every own switch not fixed at the start may be thrown in a running island:
+// `tests/edits.rs` (`which_switches_can_be_thrown_in_a_running_island`) throws
+// each on island 7 under the game's rules, as `SWITCHABLE` was found, and
+// every one must come through. Which switches joined when is in
+// docs/designs/sandbox.md (section 6.3) and the rules' own pages.
 
 /// One edit by hand. Stage 1 of the design has three; stage 3 adds three more.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -726,11 +602,20 @@ fn pin(sim: &mut Sim, name: &str, year: i64, when: PinWhen) -> Result<(String, S
     Ok((title, text, None))
 }
 
-/// Whether a name is fixed when the island is made (section 2.7): it is on
-/// [`FIXED_AT_START`], or its first part is.
+/// Whether a name is fixed when the island is made (section 2.7), as the rules
+/// say beside their structs (`params::Rule::AT_START`): a plain number of
+/// `Params` that says so (and anything under it), a rule fixed whole, or a
+/// field its rule names.
 pub fn fixed_at_start(name: &str) -> bool {
-    let first = name.split('.').next().unwrap_or_default();
-    FIXED_AT_START.contains(&first) || FIXED_AT_START.contains(&name)
+    let (first, field) = match name.split_once('.') {
+        Some((first, field)) => (first, Some(field)),
+        None => (name, None),
+    };
+    <Params as Rule>::AT_START.holds(first)
+        || params::rule_named(first).is_some_and(|r| match field {
+            Some(field) => r.at_start.holds(field),
+            None => r.at_start == AtStart::Whole,
+        })
 }
 
 /// The rules as they would stand with `name` set to `value` by hand, or the
@@ -739,9 +624,6 @@ pub fn fixed_at_start(name: &str) -> bool {
 fn rule_set(params: &Params, name: &str, value: &serde_json::Value) -> Result<Params, String> {
     if fixed_at_start(name) {
         return Err(format!("the rule {name} sizes the island or is read only as a run begins, and cannot be changed in the middle of one"));
-    }
-    if SWITCHES.contains(&name) && !SWITCHABLE.contains(&name) {
-        return Err(format!("{name} is a rule's own switch, and it is not among those shown to be safe to throw in a running game (edits::SWITCHABLE)"));
     }
     if value.is_object() {
         return Err(format!("{name} cannot be set to {value}: set a rule's numbers one at a time"));

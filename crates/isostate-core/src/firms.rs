@@ -11,7 +11,6 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::content::Content;
 use crate::econ::{firm_coefficients, heat_mix};
 use crate::families;
-use crate::land::{USE_DERELICT, USE_NAMES};
 use crate::mat::Mat;
 use crate::names::{self, firm_name};
 use crate::ndimage::{self, Mode};
@@ -32,6 +31,8 @@ pub struct FirmsParams {
     /// Off: every works reviewed, and every town's entrants, at the year's end.
     pub by_month: bool,
 }
+
+impl crate::params::Rule for FirmsParams {}
 
 pub fn learning(C: &Content, P: &Params, Q: &[f64]) -> Vec<f64> {
     (0..C.M).map(|m| crate::longrun::learn_cap(P).min(C.m_A0[m] * (1.0 + Q[m] / C.m_Q0[m]).powf(C.m_b[m]))).collect()
@@ -176,7 +177,7 @@ pub fn site_roi(K: f64, margin: f64, rent_bid: f64, cap_cost: f64) -> f64 {
 /// A cell a new works may stand on: not nine tenths built over, and neither
 /// sea (use 0) nor derelict.
 pub fn can_stand(st: &State, c: usize) -> bool {
-    st.cell_K_share[c] < 0.9 && st.land_use[c] != 0 && st.land_use[c] != USE_DERELICT
+    st.cell_K_share[c] < 0.9 && st.land_use[c] != 0 && st.land_use[c] != st.uses.derelict
 }
 
 pub fn candidate_cells(st: &State, C: &Content, P: &Params, i: usize, m: usize, rng: &mut Rng) -> Vec<usize> {
@@ -306,7 +307,7 @@ pub fn reason_record(st: &State, i: usize, m: usize, cell: usize, ev: &SiteEval,
         heat: [round_dp(ev.h[j], 4), round_dp(ev.hunit[j], 4)],
         labor: [round_dp(ev.l[j], 4), round_dp(ev.labor_cost[j] / ev.l[j].max(1e-12), 4)],
         rent: round_dp(ev.rent_bid[j], 4),
-        displaced: USE_NAMES[st.land_use[cell] as usize].to_string(),
+        displaced: st.uses.names[st.land_use[cell] as usize].clone(),
         agglo: round_dp(ev.agglo[j], 3),
         dist: round_dp(st.dcatch[cell], 2),
         n_cand: ev.roi.len(),

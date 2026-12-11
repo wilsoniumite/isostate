@@ -79,6 +79,8 @@ pub struct HighwayParams {
     pub trunk_from: i64,
 }
 
+impl crate::params::Rule for HighwayParams {}
+
 impl Default for HighwayParams {
     /// Off: what the port runs with.
     fn default() -> HighwayParams {

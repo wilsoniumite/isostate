@@ -38,7 +38,7 @@ fn run(P: &Params) -> RunResult {
 
 /// The land under each extractive sector, in cells.
 fn mine_area(st: &State, C: &Content) -> f64 {
-    (0..C.NS).filter(|&s| mines::is_extractive(&C.sector_name[s])).map(|s| st.lam.row(s).iter().sum::<f64>()).sum()
+    (0..C.NS).filter(|&s| mines::is_extractive(C, s)).map(|s| st.lam.row(s).iter().sum::<f64>()).sum()
 }
 
 #[test]
@@ -240,7 +240,7 @@ fn the_workings_give_the_surface_back() {
     assert!(was > 500.0, "the port's mines hold hundreds of cells: {was}");
     assert!(now > 0.0 && now < 0.03 * was, "the workings hold a few: {now} of {was}");
     // what they gave up is farmed, grazed, wooded or left wild
-    let rest = |st: &State| (0..=C.NS).filter(|&r| r == C.NS || !mines::is_extractive(&C.sector_name[r])).map(|r| st.lam.row(r).iter().sum::<f64>()).sum::<f64>();
+    let rest = |st: &State| (0..=C.NS).filter(|&r| r == C.NS || !mines::is_extractive(C, r)).map(|r| st.lam.row(r).iter().sum::<f64>()).sum::<f64>();
     assert!(rest(&on.state) > rest(&off.state) + 0.8 * (was - now), "{} against {}", rest(&on.state), rest(&off.state));
     // and no less is raised for it: within a third of the port's stone, clay and coal
     for g in ["stone", "clay", "coal"] {
@@ -490,7 +490,7 @@ fn the_viewer_is_given_the_workings() {
     let at_work: Vec<&mines::Working> = last.iter().filter(|w| w.opened != 0).collect();
     assert!(at_work.len() > 50 && at_work.len() < 2000, "{} workings", at_work.len());
     for w in &at_work {
-        assert!(mines::is_extractive(&C.sector_name[w.sector]) && st.world.land[w.cell]);
+        assert!(mines::is_extractive(C, w.sector) && st.world.land[w.cell]);
         assert!(w.hands >= 0.0 && w.surface >= 0.0 && w.surface <= 0.5 && w.heap >= w.out && w.opened <= 1760);
     }
     assert!(at_work.iter().any(|w| w.hands > 20.0 && w.out > 0.0 && w.cells > 1 && w.surface > 0.0));
@@ -530,7 +530,7 @@ fn a_working_is_taken_at_the_size_of_its_market() {
     let s_farm = C.sector_name.iter().position(|n| n == "farm").unwrap();
     let coal = C.gi("coal");
     let mut st = State { T_max: 1, town_active: vec![true], ..State::default() };
-    st.mine_sectors = (0..C.NS).filter(|&s| mines::is_extractive(&C.sector_name[s])).collect();
+    st.mine_sectors = (0..C.NS).filter(|&s| mines::is_extractive(&C, s)).collect();
     (st.inv, st.outflow, st.requests) = (mat::Mat::zeros(1, C.G), mat::Mat::zeros(1, C.G), mat::Mat::zeros(1, C.G));
     let (et, sec, make) = ([0, 0], [s_coal, s_farm], [1000.0, 500.0]);
     let take = |st: &State, P: &Params| mines::merchants_take(st, &C, P, &et, &sec, &make);

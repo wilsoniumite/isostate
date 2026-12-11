@@ -90,9 +90,8 @@ use serde_json::{Value, json};
 
 use crate::cli::check_end_year;
 use crate::content::Content;
-use crate::edits::SWITCHES;
 use crate::facts::{Kind, NEWS, SPEED};
-use crate::params::{Params, Rules, default_params};
+use crate::params::{self, Params, Rules, default_params};
 use crate::rulebook::{self, Entry};
 use crate::standing::{self, FACTS, GROWTH, Verdict};
 use crate::sweep::{self, Run, STAR_RUNS, Setting, Side, Sweep, Then, stat};
@@ -124,7 +123,7 @@ pub const SWITCHED_OFF: [(&str, &str); 2] = [("towns.mean_hands", "20 November 2
 /// `game` and of `port`:
 ///
 /// - a true/false name on under `game` and off under `port` is asked: a rule's
-///   own switch (`edits::SWITCHES`), or a lesser one (`works.keep_order`);
+///   own switch (`params::Rule::SWITCH`), or a lesser one (`works.keep_order`);
 /// - a true/false name on under both is asked when its rule is the game's (its
 ///   own switch is on under `game`, or, with no switch of its own, the rule
 ///   differs from the port's: the tree), and left out otherwise (it is part of
@@ -136,12 +135,12 @@ pub fn asked(game: &Params, port: &Params) -> (Vec<String>, Vec<LeftOut>) {
     let g = rulebook::rulebook(game);
     let p: HashMap<String, Value> = rulebook::rulebook(port).into_iter().map(|e| (e.name, e.value)).collect();
     let on = |name: &str| g.iter().any(|e| e.name == name && e.value == Value::Bool(true));
-    let own_switch = |rule: &str| SWITCHES.iter().find(|s| s.split('.').next() == Some(rule)).copied();
+    let own_switch = params::own_switch;
     // a rule is the game's when its own switch is on, or, for a rule with no
     // switch of its own (the tree, whose stage says how much of it there is),
     // when any of its names differs from the port's
     let rule_on = |rule: &str| match own_switch(rule) {
-        Some(s) => on(s),
+        Some(s) => on(&s),
         None => rule != "general" && g.iter().any(|e| e.rule == rule && p.get(&e.name) != Some(&e.value)),
     };
     let mut ask: Vec<String> = Vec::new();
@@ -153,7 +152,7 @@ pub fn asked(game: &Params, port: &Params) -> (Vec<String>, Vec<LeftOut>) {
             Value::Bool(true) => {
                 if port_value != Some(&Value::Bool(true)) {
                     ask.push(e.name.clone());
-                } else if own_switch(&e.rule) != Some(e.name.as_str()) && rule_on(&e.rule) {
+                } else if own_switch(&e.rule).as_deref() != Some(e.name.as_str()) && rule_on(&e.rule) {
                     // a lesser switch, on under both, of a rule the game switches on
                     ask.push(e.name.clone());
                 } else {
@@ -164,7 +163,7 @@ pub fn asked(game: &Params, port: &Params) -> (Vec<String>, Vec<LeftOut>) {
                 let since = SWITCHED_OFF.iter().find(|(n, _)| *n == e.name).map_or("", |(_, d)| d);
                 leave(&mut out, e, format!("switched off under the game's rules on {since}, when the table found it idle, and kept in the code: `--set {}=true` plays it", e.name));
             }
-            Value::Bool(false) if SWITCHES.contains(&e.name.as_str()) => {
+            Value::Bool(false) if params::is_own_switch(&e.name) => {
                 leave(&mut out, e, "off under the game's rules already: there is nothing to turn off".to_string());
             }
             Value::Bool(false) => {}
@@ -173,7 +172,7 @@ pub fn asked(game: &Params, port: &Params) -> (Vec<String>, Vec<LeftOut>) {
                     continue;
                 }
                 // a number of a rule whose own switch is asked goes off with it
-                if own_switch(&e.rule).is_some_and(|s| on(s)) {
+                if own_switch(&e.rule).is_some_and(|s| on(&s)) {
                     continue;
                 }
                 let port_said = port_value.map_or("not walked".to_string(), |x| x.to_string());
@@ -1841,9 +1840,9 @@ mod tests {
             println!("left out: {}: {}", l.name, l.why);
         }
         let g = rulebook::rulebook(&default_params());
-        for &s in SWITCHES {
+        for s in params::switches() {
             let on = g.iter().any(|e| e.name == s && e.value == Value::Bool(true));
-            assert_eq!(ask.contains(&s.to_string()), on, "{s}");
+            assert_eq!(ask.contains(&s), on, "{s}");
             if !on {
                 assert!(out.iter().any(|l| l.name == s), "{s} is off and not listed as left out");
             }

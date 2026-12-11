@@ -22,7 +22,15 @@
 //!
 //! The island's own finding stays as it was: the colony may find a thing
 //! before abroad does, as history's colonies found labour-saving machines of
-//! their own. A pin by hand (`edits::Pin`) that holds an idea back holds it
+//! their own.
+//!
+//! Under step 4's first stage (`tree.causes`, docs/rules/causes.md) the table
+//! is history's, `data/abroad_history.toml`: the year each idea was first used
+//! anywhere, with its source, and no line read off the game's own islands. A
+//! use has no line and no lag of its own there: it waits on an idea, which
+//! comes by sea as every idea does. And while ideas come by sea the island
+//! finds no idea of the table before the world's year for it
+//! (`tech::sought_from`); an idea the table lacks is the island's own. A pin by hand (`edits::Pin`) that holds an idea back holds it
 //! back from the sea too.
 //!
 //! Off, nothing here runs and nothing is read. It is off under both sets of
@@ -42,6 +50,10 @@ use crate::state::{Event, State};
 
 /// The table of years built in (`data/abroad.toml`).
 pub const ABROAD_TOML: &str = include_str!("../../../data/abroad.toml");
+
+/// History's table of years, read in place of [`ABROAD_TOML`] under
+/// `tree.causes` (`data/abroad_history.toml`, docs/rules/causes.md).
+pub const HISTORY_TOML: &str = include_str!("../../../data/abroad_history.toml");
 
 /// The know at which an idea counts as found on the island when it came by
 /// sea: 0.02, the know at which a works may first take a method
@@ -82,6 +94,13 @@ pub struct AbroadParams {
     pub file: String,
 }
 
+/// Its own switch, ideas by sea, may be thrown in a running game; its file is
+/// read as the run begins, and is fixed then.
+impl crate::params::Rule for AbroadParams {
+    const SWITCH: Option<&'static str> = Some("ideas");
+    const AT_START: crate::params::AtStart = crate::params::AtStart::These(&["file"]);
+}
+
 impl Default for AbroadParams {
     /// Off: the island alone, the isolated state.
     fn default() -> AbroadParams {
@@ -116,6 +135,13 @@ pub fn table_from(text: &str) -> Result<Table, String> {
 pub fn table() -> &'static Table {
     static T: OnceLock<Table> = OnceLock::new();
     T.get_or_init(|| table_from(ABROAD_TOML).expect("embedded data/abroad.toml is valid"))
+}
+
+/// History's table (`data/abroad_history.toml`): every idea's year of first
+/// use anywhere, laid on the content under `tree.causes` (`tree::lay_all`).
+pub fn history() -> &'static Table {
+    static T: OnceLock<Table> = OnceLock::new();
+    T.get_or_init(|| table_from(HISTORY_TOML).expect("embedded data/abroad_history.toml is valid"))
 }
 
 /// The table a run under `P` reads: the file `P.abroad.file` names, or the one
@@ -174,8 +200,8 @@ pub fn sea(st: &State, C: &Content, P: &Params, year: i64) -> Option<Sea> {
 
 /// Whether idea `t` may come by sea in `year`: the island may seek it at all
 /// (the rules that keep an idea back while their switch is off, as
-/// `tech::discovery` asks them), not before the content's first year for it,
-/// and not while a pin by hand holds it back.
+/// `tech::discovery` asks them), not before the content's first year for it
+/// (none under `tree.causes`), and not while a pin by hand holds it back.
 fn may_come(st: &State, C: &Content, P: &Params, t: usize, year: i64) -> bool {
     if C.tech_known[t] {
         return false;
@@ -187,6 +213,9 @@ fn may_come(st: &State, C: &Content, P: &Params, t: usize, year: i64) -> bool {
         return false;
     }
     if crate::ages::is_cure(C, t) && !crate::ages::by_ideas(P) {
+        return false;
+    }
+    if crate::canals::is_idea(C, t) && !crate::canals::sought(P) {
         return false;
     }
     if !crate::woods::sought(C, P, t) || year < C.tech_after.get(t).copied().unwrap_or(0) {
@@ -231,7 +260,8 @@ pub fn landed(st: &mut State, C: &Content, sea: &Sea, year: i64, events: &mut Ve
 }
 
 /// Whether use `u` of the tasks rule comes by sea at the turn into `next`:
-/// `lag` years after abroad has it.
+/// `lag` years after abroad has it. Never under `tree.causes`, where a use
+/// comes with its idea and the lag is not read.
 pub fn use_comes(C: &Content, P: &Params, u: usize, next: i64) -> bool {
-    P.abroad.ideas && use_year(C, u).is_some_and(|y| next >= y + P.abroad.lag)
+    !C.causes && P.abroad.ideas && use_year(C, u).is_some_and(|y| next >= y + P.abroad.lag)
 }

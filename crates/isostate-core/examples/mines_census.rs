@@ -95,8 +95,7 @@ fn mark(st: &State, C: &Content, P: &Params, k: usize, map_sector: Option<usize>
     let employed: f64 = st.month_stats.employment.iter().sum::<f64>().max(1e-9);
     let mut out = Mark { real_wage: series("real_wage"), grain: series("out_grain"), cpi: series("cpi"), gdp_pc: series("gdp_pc"), ..Mark::default() };
     for s in 0..NS {
-        let name = C.sector_name[s].as_str();
-        let extractive = mines::is_extractive(name);
+        let extractive = mines::is_extractive(C, s);
         out.hands_share.push(st.month_stats.ex_labor_by_sector[s] / employed);
         out.area.push((0..N).map(|c| st.lam[(s, c)]).sum());
         if !extractive {
@@ -257,7 +256,7 @@ fn main() {
     });
     let n = all.len() as f64;
     println!("{} rules, {} families, seeds {:?}{}", rules.as_str(), families, seeds, set.as_ref().map_or(String::new(), |s| format!(", {s}")));
-    let ex: Vec<usize> = (0..C.NS).filter(|&s| mines::is_extractive(&C.sector_name[s])).collect();
+    let ex: Vec<usize> = (0..C.NS).filter(|&s| mines::is_extractive(&C, s)).collect();
     for &y in all[0].keys() {
         let marks: Vec<&Mark> = all.iter().filter_map(|c| c.get(&y)).collect();
         println!("\n{y}");

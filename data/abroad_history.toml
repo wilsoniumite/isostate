@@ -1,0 +1,73 @@
+# History's table of years abroad (docs/rules/causes.md): the year each idea of the content was first used
+# anywhere, read under step 4's first stage (`tree.causes`) in place of data/abroad.toml. Every year is
+# history's, written before any island was played under the switch; no line is read off the game's own
+# islands, and none is held to a year before which the game would not let the idea be found. Each line
+# names the event and a work that settles it. They are from memory of the standard histories unless they
+# say otherwise: the machines' first generations (hoist to models, and the tending machines) are read
+# from docs/designs/ladders.md, where their sources were looked at on 10 December 2026.
+#
+# A use of the tasks rule has no line of its own here: under the switch each waits on an idea of the same
+# name (or on the idea it names), which comes by sea as every idea does. While ideas come by sea the
+# island finds no idea of this table before its year here; an idea the table lacks is the island's own.
+# The years are a ruler for reading a run, never a target to fit it to.
+
+[idea]
+# the first century's works
+coke_furnace = 1709  # Abraham Darby I smelts iron with coke at Coalbrookdale: Hyde, Technological Change and the British Iron Industry 1700-1870 (1977), ch. 3
+crucible_steel = 1742  # Benjamin Huntsman's cast steel at Handsworth, about 1740-42: Barraclough, Steelmaking before Bessemer, vol. 2 (1984)
+pottery_works = 1769  # Wedgwood's Etruria works opens: McKendrick, "Josiah Wedgwood and factory discipline", Historical Journal (1961)
+textile_mill = 1771  # Arkwright's water-powered spinning mill at Cromford: Fitton and Wadsworth, The Strutts and the Arkwrights (1958)
+engine_works = 1775  # Boulton and Watt's partnership at Soho builds engines for sale: Dickinson and Jenkins, James Watt and the Steam Engine (1927)
+rolling_mill = 1784  # Henry Cort's grooved rolls (1783) and puddling (1784): Mott, Henry Cort: the Great Finer (1983)
+steam_brewery = 1784  # the first steam engine in a brewery, Goodwyn's in London, with Whitbread's of 1785: Mathias, The Brewing Industry in England 1700-1830 (1959)
+edge_tool_works = 1786  # the first steam grinding wheel at Sheffield: Hey, The Fiery Blades of Hallamshire (1991)
+alkali_works = 1791  # Leblanc's soda works at Saint-Denis: Haber, The Chemical Industry during the Nineteenth Century (1958)
+machine_shop = 1797  # Henry Maudslay's machine-tool works in London; his screw-cutting lathe of about 1800: Rolt, Tools for the Job (1965)
+steam_sawmill = 1803  # the steam-driven saws and block mills of Portsmouth Dockyard (Bentham and Brunel): Gilbert, The Portsmouth Block-making Machinery (1965)
+machine_paper = 1803  # the Fourdriniers' paper machine at work at Frogmore: Coleman, The British Paper Industry 1495-1860 (1958)
+gasworks = 1812  # the Gas Light and Coke Company, London, the first works to sell gas through mains: Falkus, "The British gas industry before 1850", Economic History Review (1967)
+contract_builders = 1815  # Thomas Cubitt employs every building trade under one master in London: Hobhouse, Thomas Cubitt, Master Builder (1971)
+cement_works = 1825  # Aspdin's Portland cement made at Wakefield after his patent of 1824: Francis, The Cement Industry 1796-1914 (1977)
+tool_factory = 1826  # Collins and Company make axes by machine at Collinsville, Connecticut: Hounshell, From the American System to Mass Production (1984)
+hot_blast = 1828  # Neilson's hot blast at the Clyde Ironworks: Hyde (1977), ch. 9
+sheet_glass = 1832  # Chance Brothers make cylinder sheet glass at Smethwick: Barker, The Glassmakers: Pilkington 1826-1976 (1977)
+emporium = 1852  # Boucicaut's Bon Marché in Paris: Miller, The Bon Marché (1981)
+engineering_works = 1855  # Colt's armoury at Hartford, parts made to gauge in hundreds: Hounshell (1984)
+bessemer = 1856  # Bessemer's converter, made public at Cheltenham in August 1856: Barraclough, Steelmaking 1850-1900 (1990)
+steel_rolling = 1857  # the first steel rail, rolled at Ebbw Vale from Mushet's steel and laid at Derby: Barraclough (1990)
+continuous_kiln = 1858  # Hoffmann's ring kiln, patented in Prussia: Dobson, A Rudimentary Treatise on the Manufacture of Bricks and Tiles (14th edition, 1936)
+ammonia_soda = 1865  # Solvay's works at Couillet: Haber (1958)
+tank_furnace = 1867  # the Siemens brothers' continuous tank furnace: Barker (1977)
+# the land
+improved_husbandry = 1730  # the Norfolk four-course rotation, made famous by Townshend at Raynham from 1730: Overton, Agricultural Revolution in England (1996)
+managed_woodland = 1795  # Hartig's rules of a sustained yield, planted and felled by blocks in rotation: Lowood, "The calculating forester", in The Quantifying Spirit in the 18th Century (1990)
+farm_machinery = 1841  # Ransomes' portable steam engine shown at the Royal Agricultural Society's show: Collins (ed.), The Agrarian History of England and Wales, vol. 7 (2000)
+breeding = 1933  # hybrid seed corn first planted on Iowa's farms in earnest: Griliches, "Hybrid corn", Econometrica (1957)
+# ways
+canal = 1681  # the Canal du Midi, the first summit-level canal with locks of the modern kind: Mukerji, Impossible Engineering (2009). Britain's canal age, from the Bridgewater Canal of 1761, came from its trade, not from news of the idea
+railway = 1825  # the Stockton and Darlington, the first public line worked by locomotives: Tomlinson, The North Eastern Railway (1914)
+motor_vehicle = 1886  # Benz's Patent-Motorwagen, the first motor vehicle sold: Laux, The European Automobile Industry (1992)
+# after 1850
+care_homes = 1860  # the Nightingale school of trained nurses at St Thomas's: Abel-Smith, A History of the Nursing Profession (1960)
+germ_theory = 1867  # Lister's antiseptic surgery, on Pasteur's germs: Porter, The Greatest Benefit to Mankind (1997)
+offices = 1880  # clerks by the hundred in offices of the typewriter and the telephone: Anderson, Victorian Clerks (1976)
+electrical_works = 1880  # Edison's lamp works at Menlo Park: Passer, The Electrical Manufacturers 1875-1900 (1953)
+coal_power_station = 1882  # Edison's Holborn Viaduct and Pearl Street stations: Hughes, Networks of Power (1983)
+steel_frame = 1885  # the Home Insurance Building, Chicago: Condit, The Chicago School of Architecture (1964)
+nitrogen_works = 1913  # Haber and Bosch's works at Oppau: Smil, Enriching the Earth (2001)
+oil_from_coal = 1927  # Bergius's hydrogenation at Leuna: Stranges, "Germany's synthetic fuel industry, 1927-45", in Lesch (ed.), The German Chemical Industry in the Twentieth Century (2000)
+antibiotics = 1935  # Domagk's Prontosil, the first sulfonamide: Porter (1997)
+modern_medicine = 1962  # the first coronary care unit, at Kansas City; beta blockers from 1964: Porter (1997)
+# the machines for tasks, each on an idea of its own (docs/designs/ladders.md, the first rung of each)
+hoist = 1763  # a rotary engine winding coal at Hartley Colliery: Kanefsky's Early Engine Database, record 408; Galloway (1882)
+combine = 1835  # Moore and Hascall's combine, Michigan: docs/designs/ladders.md
+office_machines = 1874  # the Sholes and Glidden typewriter on sale by Remington: Current, The Typewriter and the Men Who Made It (1954)
+cutter = 1887  # the first electric coal-cutter, at the Bowers' collieries, Yorkshire: Atkinson and Atkinson (1891)
+electric_drive = 1891  # group drive at General Electric's Schenectady works: Devine, "From shafts to wires", Journal of Economic History (1983)
+tractor = 1892  # Froelich's petrol tractor threshes for hire: Olmstead and Rhode, Journal of Economic History (2001)
+moving_line = 1913  # Ford's moving line at Highland Park: Hounshell (1984)
+office_computing = 1951  # LEO takes over J. Lyons's bakery valuations: Ferry, A Computer Called LEO (2003)
+automatic_machine = 1952  # numerical control's first commercial uses: Carlsson (1983)
+industrial_robot = 1961  # the Unimate at General Motors' Trenton plant: docs/designs/ladders.md
+lights_out_line = 2002  # FANUC's robot cells run unattended for up to 720 hours: docs/designs/ladders.md
+models = 2022  # the chat model, public from 30 November 2022: docs/designs/ladders.md

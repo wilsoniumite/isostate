@@ -68,9 +68,16 @@ Every rule has a switch, so that it can be turned off to see what it does.
    `Clone, Debug, PartialEq, Serialize, Deserialize` and carries
    `#[serde(default, deny_unknown_fields)]`. Its `Default` is the mechanism
    switched off. A `game()` constructor gives the values a game is played
-   with.
+   with. Beside it the struct says what it is to the sandbox, in an
+   `impl params::Rule`: its own switch (`SWITCH`, the one the Rules tab shows
+   beside the rule's name, the core's table turns off and an edit by hand may
+   throw), and which of its names are fixed when the island is made
+   (`AT_START`), or `{}` for neither. Nothing else lists them: a switch added
+   later is written there and nowhere else (since 10 December 2026; before,
+   it was written again in lists in `edits.rs`).
 2. **One field in `Params`**, at the end, marked
-   `#[serde(default, skip_serializing_if = "is_default")]`. `default_params()`
+   `#[serde(default, skip_serializing_if = "is_default")]`, and its line in
+   `params::RULES`, the list of the rules by their fields. `default_params()`
    sets it to `game()` once it is on; while it is built and measured it can
    stay at its default, off. A field at its default (off) is left out of
    `params.json` and read back off.
@@ -81,7 +88,7 @@ Every rule has a switch, so that it can be turned off to see what it does.
    disturbs none of the others), not `misc`, which the families draw from.
 4. **New state is empty while off**, as the family tables are. New goods or
    methods go into `data/content.toml`. A new good says when it begins
-   (`begins`, a year or an idea), or it moves the run from 1750
+   (`begins`, an idea), or it moves the run from 1750
    ([goods.md](goods.md)).
 5. **It acts through the same prices and bids as everyone else.** Every flow
    of money is a transfer between purses that `econ::money_total` counts, so
@@ -118,6 +125,10 @@ impl Default for CanalParams {
     }
 }
 
+impl crate::params::Rule for CanalParams {
+    const SWITCH: Option<&'static str> = Some("enabled");
+}
+
 impl CanalParams {
     /// The game's canals.
     pub fn game() -> CanalParams {
@@ -130,6 +141,7 @@ impl CanalParams {
     #[serde(default, skip_serializing_if = "is_default")]
     pub canals: CanalParams,
 
+// in RULES:              said::<crate::canals::CanalParams>("canals"),
 // in default_params():   canals: CanalParams::game(),
 ```
 
@@ -1340,3 +1352,9 @@ setting at the year it was (`ground.from`, `haulage.wear_from` and the rest), wi
 that never bound taken out, a switch that begins made roads kept and the trunk roads with the motor vehicle's
 find (`lorry.from_motor`, off), and a table of what each does when it is set back to 1750:
 [years.md](years.md).
+
+**Ideas by their causes** (off, step 4's first stage, born asleep): no idea or machine for tasks has a
+year before which it cannot be found; each machine waits on an idea of its own and on nothing else; one
+chance with a hard gate finds every idea, the canal among them; the years abroad are history's, each with
+its source, and while ideas come by sea the island finds nothing before the world has it.
+[causes.md](causes.md), `tree.causes`.

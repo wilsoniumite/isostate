@@ -520,7 +520,7 @@ fn shape(st: &State, C: &Content) -> Shape {
     Shape {
         works: ids.len(),
         largest: ids.iter().map(|&f| st.f_K[f] / C.m_K0[st.f_method[f]]).fold(0.0, f64::max),
-        industry_cells: st.land_use.iter().filter(|&&u| u == land::USE_INDUSTRY).count(),
+        industry_cells: st.land_use.iter().filter(|&&u| u == st.uses.industry).count(),
         walk: walked / hands.max(1e-9),
     }
 }

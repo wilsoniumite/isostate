@@ -13,7 +13,7 @@ landing asked for (a world's changes to the tree, or machines, where they would
 do nothing, are refused by name). Four parameters, each empty by default:
 `tree.leave_out`, `tree.world`, `tasks.file` and `abroad.file` (README.md here
 says what each does). All four are refused as edits in the middle of a run
-(`edits::FIXED_AT_START`) and left out of a run's `params.json` while empty, so a
+(`params::Rule::AT_START`) and left out of a run's `params.json` while empty, so a
 run without them is the run it was: seeds 7 and 22 to 1900, the worlds' build
 against `main`'s (f6df60c), 0 of 1,278 facts differ. `tests/worlds.rs` has
 fourteen tests, and reads every world kept in `data/worlds/` whole. At the
@@ -71,11 +71,34 @@ centuries of history. Three answers, for Stella to choose between:
 The tree as it was in 1900, played to 2050, dies out: the schools acts come by
 the calendar in 1900 (`state.book_from`) and cut births, while the medicine
 that would lengthen lives never comes. Held back, the people hold at some 600
-thousand (README.md here, first finding). This is the inventory's first and
-cheapest generalisation and the order of work's step 4: a gate keyed to an
-idea, as `lorry.from_motor` already is, in place of a year. The still world sets
-ten gates past its end by hand; a world with its own history of ideas
-cannot.
+thousand (README.md here, first finding). The still world sets ten gates past
+its end by hand; a world with its own history cannot do that for every rule.
+
+*Corrected 10 December 2026.* This part first asked for each gate keyed to an
+idea, as `lorry.from_motor` is, in place of a year. Step 4 of the order toward
+a stable core does not do that, and a world should not plan on it:
+
+- **Ideas and machines lose their years.** Under step 4's first stage
+  (`tree.causes`, [../rules/causes.md](../rules/causes.md)) no idea and no
+  machine for tasks has a year before which it cannot be found; each machine
+  waits on an idea; and the world's years for each idea are history's, in a
+  table a world may replace (`abroad.file`). A world's ideas are found on what
+  its region makes, or brought by its own sea. Both world files here are
+  written in that form now, and read the same with the switch off and on.
+- **The acts of the state stay dated, as data.** Step 4's fifth stage moves the
+  book's acts (the schools acts, the pensions, the act that put main roads on
+  the rates, the universities' foundings) out of the code into lines of data,
+  each an act and the year it came in with its source: England's for the
+  settled start, New Zealand's for the colony. The causes of those acts in
+  history (the franchise, the parties) are not in the game, and a threshold on
+  the island's income standing in for them was refused as a year in disguise.
+  So the acts are not keyed to ideas. A world that wants other acts, or none,
+  lays its own file of them in place of the start's, as it lays its own table
+  of years abroad. Until that stage is built the still world goes on setting
+  the dates past its end.
+- **`lorry.from_motor` and the trunk road's date go**: trunk roads may come
+  from 1750 wherever they pay (the same stage), so that gate is not a pattern
+  to copy either.
 
 ## 4. Machines for tasks laid over by name
 

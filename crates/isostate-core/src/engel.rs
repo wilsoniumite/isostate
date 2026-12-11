@@ -76,6 +76,10 @@ pub struct EngelParams {
     pub lean_years: i64,
 }
 
+impl crate::params::Rule for EngelParams {
+    const SWITCH: Option<&'static str> = Some("enabled");
+}
+
 impl Default for EngelParams {
     /// Off: what the port runs with.
     fn default() -> EngelParams {

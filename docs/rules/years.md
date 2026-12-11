@@ -188,4 +188,5 @@ woodland (1895), the moving line (1908), the automatic machine (1952), the indus
 runs itself (2030), the motor vehicle (1905). In `data/tasks.toml`: the hoist (1901), the electric drive (1901),
 the tractor (1915), the cutter (1920), the combine (1935), office machines (1901), office computing (1960),
 models (2022), the moving line (1908), the automatic machine (1952), the robot (1978), the line that runs itself
-(2030), the lorry (1905).
+(2030), the lorry (1905). Under `tree.causes` (off; [causes.md](causes.md), 10 December 2026) none of them is
+laid: each machine waits on an idea of its own, and every idea is found by one chance or comes by sea.

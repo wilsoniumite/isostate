@@ -6,6 +6,13 @@ says "mines") in `land::update_land_use`, `land::update_urban`,
 `towns::update_urban` and `econ::step_month`, and a few in `record.rs`,
 `live.rs`, `sim.rs` and `facts.rs`.
 
+Which sectors work a deposit is the content's word: each such sector's card in
+`data/content.toml` says `digs = true` (the game's quarry, clay pit, iron mine
+and colliery), and `mines::is_extractive` reads it; until 10 December 2026 it
+was a list of the four names in `mines.rs` and another in `record.rs`. The
+card's other flag, `mine`, is narrower: it marks the two whose pits go below
+ground, which pumps and wagonways serve and no town spreads over.
+
 Stella looked at the map and said: "mines still look like big blobs. perhaps
 the deposit is big but the surface mine area might just be at the base of the
 mountain." She was right about the simulation as well as the picture.
