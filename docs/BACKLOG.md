@@ -927,6 +927,27 @@ Her words are under "The notes, as written", 10 December.
 - **New processes bring new tasks.** *Proposed by Claude on 11 December, not agreed.* *What is so:* a new works holds its town's share of each class for machines from its first day (`docs/rules/tasks.md`, "The works"), so a new way of making a thing never brings tasks that machines cannot yet do: labour keeps ground only through the classes machines reach late, and presence. In history new industries brought new kinds of work, and machines followed them years later (the reinstatement of new tasks, in Acemoglu and Restrepo's account of automation, 2019). *The idea:* a machine reaches into a method's tasks only as far as that method's own learning has gone, reusing the learning each method already keeps, so that each new process matter brings opens with work for people that machines catch up with. To be tried once the task margin is built, and judged by turning it off. Its limit: matter brings only material processes, so new services would need their own source of new tasks.
 - **For the managing session:** the landing of `night/g-matter` and the builds of M1 and M2 are yours. M1 meets the railway's course card now on main (`ways.rail_course`).
 
+## Matter, planets and games saved apart (her notes of 10 December)
+
+Her words are under "The notes, as written", 10 December, later. Filed on `night/g-backlog-matter-tiers` that day and brought to `main` on 11 December; the proof of concept's own lines are under "Matter from the world" above.
+
+- **Where it goes, as she put it:** matter systems made and saved on their own; planets made on a matter system and saved, each attached to its matter; games played on a planet. Each has a viewer crate of its own: the game's as it is, a 3D planet, and something for exploring matter. Editing is a subgoal of each, as it is in the game's viewer.
+- **My answer, agreed** ("alright, good ideas, file it"):
+  - *Gravity belongs to the planet.* The crate's world settings mix two kinds of fact. Gravity, the air's density and oxygen, and each element's abundance belong to a planet; the elements, the chemistry, the templates over properties and the inventions are true everywhere. Cut along that line, her mithril musing comes apart cleanly: one matter in which mithril exists, and two planets with little or much of it. The matter view alone shows chemistry and materials; prices need a planet, a reference like Earth until one is picked.
+  - *A child copies its parent; it does not point at it.* A game never changes because its planet was edited, and a planet keeps the matter it was made with. "Attached to" says where it came from. Editing a parent offers to make its children again. It is the 1.0 promise that a save is kept as state and opens in every 1.x.
+  - *A matter save and a world of [worlds/](worlds/README.md) are one thing.* A steam world whose ideas stop at steam is a fact of matter's inventions. It is to be settled before other worlds as data lands, so that the two do not grow apart.
+  - *The player goes the other way.* The data flows from matter to planet to game, but a newcomer presses Begin on Earth's matter and planet 7, and steps up into the planet, and further into matter, only when they want to. Earth's matter is read only and is copied to be changed. A library shows the tree: matters, their planets, their games.
+  - *Crates as plugins in one window* (one window is part of 1.0), with a shared `isostate-ui` crate taken out first (tooltips, links, cards, `data/words.toml`), so that neither new crate copies them or depends on the 76,000-line viewer, whose rebuild after a one-line change takes 31 to 35 s today.
+  - *The matter view: three rooms for the three authors of rows, one ladder across them.* Nature: the periodic table scrubbed along the ladder of capability (a first sketch from stage 1's numbers was shown to her on 10 December), and the Ellingham diagram with a furnace's temperature dragged across it. Principles: an Ashby chart (strength against density on log scales, the engineer's chart for choosing a material), with gravity moving the line of self-weight, mithril alone in its corner, and the tallest pier each material can stand. Inventions and the menu: a book of recipes, made by and used in for every good, the cheapest chain drawn as a tree with the alternatives greyed beside each step at their cost, and by-products as branches. Matter is cheap enough to be live, so an edit shows at once what it moved against Earth; the programme runs behind and never holds the view.
+  - *The planet view:* a 3D globe of the cube-sphere, heights drawn taller by a stated factor; views of height, climate, rock and each element's deposits (copper picked in the matter view is shown on the globe); the region picked on the globe; the minute's wait while a planet is made shown as its eras forming (stage 6 of the globe). Its edits start with causes (plates, hotspots, then the planet run again) before results painted on, since a painted mountain has no history of rock and so no deposits.
+- **The order** (mine):
+  1. `isostate-ui`;
+  2. the 3D planet, which serves 1.0 now (the player picks a planet and a region) and waits on nothing;
+  3. a matter view that only reads, once the verdict is in, since it is how the verdict is best read;
+  4. the edits of each view.
+
+  If the verdict says matter feeds the core, that change and the view that reads come before 1.0; editing worlds comes after 1.0, beside other worlds on the start page. Nothing is started from these notes yet.
+
 ## Towards a release (26 November)
 
 A release on Steam is the far goal (her note of 26 November, at the foot). Nothing here is taken up for its own sake yet; the list is kept so that work in hand does not close a door. What the store page says and what the game costs are hers, and are not kept in this file.
@@ -1680,6 +1701,16 @@ After the answer (what she describes is the cost recursion's table of methods ge
 > Ok I really like this, could you do a PoC on a branch, but go big because we really want to tease out both if this creates good emergent behavior, has edges that easily explode, and what it means for computation and design of the core. but also, do elements please, I want ores with compositions, and recipes for extracting pure elements, don't start small, nor only where it's needed. If we can do this and want it, it should be done soon since it may change significant parts of the core.
 
 Filed above as "Matter from the world", with the proof of concept begun that day, and in one row under In flight.
+
+**10 December 2026, later, on how to show matter and where it goes in the game:**
+
+> Hey I'm wondering, could you investigate ideas for how to visualize the matter branch, and where to put it in the game? For the latter, I'm thinking that before running a sim, you can generate matter systems (which get saved for themselves), and then on those generate planets (also saved individually, attached to a matter save), and then on those go into sims. Each could have their own vis crate, the sim has its ofc, the planet could be a nice 3d planet, and then we'd want to setup something nice for matter that would allow you to explore. As with the sim vis, editing is a subgoal of the vis system. Thoughts on that as a whole?
+
+After the answer (gravity to the planet, children that copy, a matter save as a world's folder, the player's way from the game upward, crates in one window with a shared one for the interface, the three rooms of the matter view, the 3D planet, the order):
+
+> alright, good ideas, file it
+
+Filed under "Matter, planets and games saved apart".
 
 Later the same day, on the metal ages' rank correlation with history:
 
