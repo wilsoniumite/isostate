@@ -52,8 +52,9 @@ the four, and where one of them should change.
   (food by grain, care by care), and the ways' and the land's bills written in code as named goods. Step 3
   puts the ways' bills on their cards; step 4 the land machines'; step 5 the plants'.
 - **Pieces in flight.** None undoes an interface. Step 4's first chain is on main and undid none. Roles' part 2,
-  in flight, carries interface 1, and two later stages of step 4 (the base per good, and husbandry bought, now
-  in flight) should each change a line (below).
+  landed with stages 5 and 6 on 11 December (`night/g-batch-clock-next`), carries interface 1; husbandry
+  bought reads a farm's ground through the sector's revenue, and the base per good, not built, should change a
+  line (below).
 
 ## The cases they must survive
 
@@ -394,7 +395,7 @@ Landed:
 
 In flight, or not built:
 
-- **roles, part 2** (`night/g-roles-2`, in flight: the rest of the sectors read from the content). **It carries
+- **roles, part 2** (`night/g-roles-2`, landed on 11 December in `night/g-batch-clock-next`: the rest of the sectors read from the content). **It carries
   interface 1:** each method and sector gets a list of outputs, one long today, every place that values a run
   reads its revenue through one function, and a content with two outputs is refused. No switch is needed,
   since nothing in the game moves.
@@ -403,9 +404,9 @@ In flight, or not built:
   dumping sulphur would teach the island sulphuric acid. **Stage 2 should count the make that is kept: made,
   less thrown away.** It is a line in its rule, and it changes nothing while no method has two outputs. Once
   interface 2's switch comes in, by early January, that line has something to read.
-- **Stage 5, history's book** (`night/g-clock-5-book`, in flight). It carries none of the four, and names no good
+- **Stage 5, history's book** (`night/g-clock-5-book`, landed asleep on 11 December in `night/g-batch-clock-next`). It carries none of the four, and names no good
   in code for the state's demand, which is step 5's to make a need (interface 4).
-- **Stage 6, husbandry bought where it pays** (`night/g-clock-6-husbandry`, in flight). It reads what a farm's
+- **Stage 6, husbandry bought where it pays** (`night/g-clock-6-husbandry`, landed asleep on 11 December in `night/g-batch-clock-next`; it reads the ground through `econ::sector_revenue`, which roles part 2 values through `content::revenue`). It reads what a farm's
   and a pasture's ground earns. **It should read that through the sector's revenue (roles part 2's function,
   or one written beside it if part 2 has not landed)**, so that a pasture's mutton counts when it comes, as it
   will in interface 2's trial.
