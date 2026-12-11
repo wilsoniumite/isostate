@@ -250,7 +250,7 @@ fn main() {
             }
             sourced += x * (h - s.est.iter().sum::<f64>());
         }
-        println!("{y}: kinds that read their total hold {:.1} per cent of the hand hours, {:.1} per cent of theirs on estimates and fallbacks; hours on a sourced rate or read from written hours {:.2} per cent of all",
+        println!("{y}: kinds that read their total hold {:.1} per cent of the hand hours, {:.1} per cent of theirs on estimates and fallbacks; hours on a sourced rate, read from written hours, or haul (matter-haul's, not counted here) {:.2} per cent of all",
             100.0 * rd / all, 100.0 * rd_est / rd.max(1e-300), 100.0 * sourced / all);
     }
     println!("pictures: {}", out.display());
