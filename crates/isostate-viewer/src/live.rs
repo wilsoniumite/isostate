@@ -353,6 +353,9 @@ pub struct Live {
     /// when the game began (`Save::started`): the saved game's own mark, which a new game on the
     /// same island does not share, and by which the player's name for it is kept (`saves::names`)
     pub started: u64,
+    /// the game was begun under the experimental rules (docs/designs/experimental.md), for
+    /// the opening card to say
+    pub experimental: bool,
 }
 
 /// How going on with a saved game went.
@@ -1112,6 +1115,8 @@ fn carried_words(s: &iso::Sim, o: &Outcome, what: &str) -> (bool, String) {
 fn planet_wait(o: &Opening) -> Option<String> {
     let mut p = iso::params::default_params();
     p.seed = o.seed;
+    // (the experimental rules' planet is another: docs/designs/experimental.md)
+    o.switches.set(&mut p);
     o.island.set(&mut p).ok()?;
     iso::globeland::wait_line(&[(o.seed, &p)])
 }
@@ -1354,6 +1359,7 @@ pub fn start(o: &Opening) -> Result<(Replay, Live, FamilyView), String> {
     let kept = saver.is_some();
     // a place that could not be written from the start: the thread says so once it can be
     let saved = cannot_save.is_none();
+    let experimental = game.begun.experimental;
     let months = game.month;
 
     let (tx_cmd, rx_cmd) = mpsc::channel::<Cmd>();
@@ -1385,6 +1391,7 @@ pub fn start(o: &Opening) -> Result<(Replay, Live, FamilyView), String> {
         unread,
         months_kept: Some(months_kept),
         started,
+        experimental,
     };
     Ok((r, live, view))
 }

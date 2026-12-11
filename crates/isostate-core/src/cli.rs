@@ -94,7 +94,7 @@ pub fn run_scenario(P: &Params, content: Content, out: &Path, progress: bool, li
 
 const USAGE: &str = "usage: isostate-core run --out DIR [--seed N] [--rules game] [--regime landlords|commons] [--end-year Y]
                          [--start settled|landfall] [--island NAME=VALUE[,NAME=VALUE...]] [--lite] [--families N]
-                         [--params FILE.toml|FILE.json] [--content content.toml] [--quiet]
+                         [--params FILE.toml|FILE.json] [--content content.toml] [--experimental] [--quiet]
                          (the island's settings: the globe's knobs, radius, land, rain, wander, coal and the rest,
                          and ore, stone, clay, woods, people, towns; lat and lon, degrees, put the region's middle
                          on the planet; docs/rules/land.md, \"The island's settings\")
@@ -162,6 +162,7 @@ pub fn main_with_args(args: &[String]) -> Result<(), String> {
     let mut end_year: Option<i64> = None;
     let mut n_families: Option<usize> = None;
     let mut lite = false;
+    let mut experimental = false;
     let mut quiet = false;
     let mut params_file: Option<PathBuf> = None;
     let mut content_file: Option<PathBuf> = None;
@@ -181,6 +182,7 @@ pub fn main_with_args(args: &[String]) -> Result<(), String> {
             "--end-year" => end_year = Some(value("--end-year")?.parse().map_err(|e| format!("--end-year: {e}"))?),
             "--families" => n_families = Some(value("--families")?.parse().map_err(|e| format!("--families: {e}"))?),
             "--lite" => lite = true,
+            "--experimental" => experimental = true,
             "--quiet" => quiet = true,
             "--params" => params_file = Some(PathBuf::from(value("--params")?)),
             "--content" => content_file = Some(PathBuf::from(value("--content")?)),
@@ -200,6 +202,10 @@ pub fn main_with_args(args: &[String]) -> Result<(), String> {
     let mut base = rules.params();
     if let Some(w) = &start {
         crate::landfall::set_start(&mut base, w)?;
+    }
+    // the experimental rules (docs/designs/experimental.md), laid on the start as a new game lays them
+    if experimental {
+        crate::experimental::lay(&mut base)?;
     }
     let mut P = match &params_file {
         Some(p) => base.load_over(p)?,
