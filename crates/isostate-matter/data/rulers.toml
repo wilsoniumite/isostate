@@ -377,6 +377,7 @@ region = "England: the north-east coalfield (the 1850s share is Britain's)"
 definition = "mining labour's share of costs (Table 6) times the pithead price (Table 1, 'Pithead average', s./ton) over the predicted hewer's day wage (Table 7, d./day): the days of labour a ton paid for, at a hewer's wage"
 measure = "coal_hours_row"
 difference = "a lower bound: every day of labour is priced at the hewer's wage, the best paid at the pit, and turned into hours at the hewer's short shift, while putters, boys and banksmen earned less and worked eleven or twelve hours (Galloway, p. 468). Craftsmen and supplies (26.6 per cent in 1717-59) and capital are left out, as matter's row counts its own hours only. Matter's figure is the chosen row's own hours a tonne of bituminous coal as mined"
+bridge_good = "coal"
 status = "read"
 
 [[ruler.point]]
@@ -436,6 +437,7 @@ region = "the United States, bituminous mines"
 definition = "men employed (average number working daily from 1948) times average days worked, over net tons produced: one over the table's net tons a man-day"
 measure = "coal_hours_row"
 difference = "all employees of the mines, underground and on the surface; matter's row is one deposit's mining row"
+bridge_good = "coal"
 status = "read"
 
 [[ruler.point]]
@@ -1099,7 +1101,8 @@ why = "unchecked: the prices are read (crude_price_us, coal_price_us, 1900 only 
 
 # ------------------------------------------------------------------------------------------ the bridge's goods
 # The bridge's sixteen goods less services (examples/core_bridge.rs, counterpart). Coal has its rulers
-# above (bituminous coal as mined, the counterpart's ore). The rest found no open source in this
+# above (bituminous coal as mined, the counterpart's ore); the two marked `bridge_good = "coal"` are
+# the bridge's column of history, the nearer in year to each of its dates (1750, 1900). The rest found no open source in this
 # sitting and are listed here so that the page can say so.
 
 [[ruler]]

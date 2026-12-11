@@ -101,6 +101,20 @@ fn every_conversion_names_a_working_day_that_exists() {
 }
 
 #[test]
+fn the_bridges_coal_has_history_at_both_dates() {
+    // the bridge's goods (examples/core_bridge.rs) less services, which has no counterpart
+    let goods = ["grain", "wool", "timber", "stone", "clay", "iron_ore", "coal", "charcoal", "iron", "steel", "tools", "cloth", "bricks", "machinery", "rails"];
+    for r in &rulers::table().ruler {
+        assert!(r.bridge_good.is_empty() || goods.contains(&r.bridge_good.as_str()), "{}: no bridge good {}", r.key, r.bridge_good);
+    }
+    for y in [1750, 1900] {
+        let (h, key, _) = rulers::bridge_hours("coal", y).unwrap_or_else(|| panic!("no coal near {y}"));
+        assert!(h.is_finite() && h > 0.0, "{key} {y}: {h}");
+    }
+    assert!(rulers::bridge_hours("grain", 1750).is_none());
+}
+
+#[test]
 fn keys_and_source_ids_are_each_used_once() {
     let t = rulers::table();
     let mut keys = BTreeSet::new();

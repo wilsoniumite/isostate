@@ -90,6 +90,9 @@ pub struct Ruler {
     /// for estimated and unchecked lines: because ...
     #[serde(default)]
     pub why: String,
+    /// the bridge's good (examples/core_bridge.rs) this line gives history's hours a unit for, if any
+    #[serde(default)]
+    pub bridge_good: String,
     #[serde(default)]
     pub point: Vec<Point>,
 }
@@ -201,6 +204,22 @@ pub fn working_month_britain(year: i32) -> f64 {
         }
     };
     a.map(|h| h / 12.0).unwrap_or(f64::NAN)
+}
+
+/// History's hours a tonne for one of the bridge's goods near a year: of the read lines marked with
+/// that `bridge_good`, the point nearest the year within fifteen years (a tie goes to the line first in
+/// the table). (hours a tonne, the line's key, the point's year); None where no line is near.
+pub fn bridge_hours(good: &str, year: i32) -> Option<(f64, String, i32)> {
+    let mut best: Option<(i32, f64, String, i32)> = None;
+    for r in table().ruler.iter().filter(|r| r.is_read() && r.bridge_good == good && r.compared_unit == "h/t") {
+        for p in &r.point {
+            let gap = (p.year - year).abs();
+            if gap <= 15 && best.as_ref().is_none_or(|b| gap < b.0) {
+                best = Some((gap, r.compared(p), r.key.clone(), p.year));
+            }
+        }
+    }
+    best.map(|b| (b.1, b.2, b.3))
 }
 
 /// The decade of a run nearest a ruler's year, within ten years (a tie goes to the earlier decade).
