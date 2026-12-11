@@ -457,6 +457,39 @@ why the colony's table is thinner.
 - **The chart** in the Markets panel begins at the run's first act, the first year the rate on pay is above
   nothing, under either book.
 
+### What it does, measured on 11 December 2026
+
+Asleep, it moves nothing: the gate's eight areas on both starts to 2050 (`sweep --seeds gate --start
+settled,landfall --end-year 2050 --standing`) give the same 4,836 and 4,846 facts as main to the digit, and
+`params.json` is the same byte for byte. Under `--set state.book=history`, the same sweep against main, the means
+of the eight areas:
+
+| | settled, main | settled, history | colony, main | colony, history |
+|---|---:|---:|---:|---:|
+| the seat chosen | 1900.6 | 1827 | 1900 | 1870 |
+| first university, second | 1908.6, 1958.6 | 1828, 1833 | 1905, 1955 | 1871, 1874 |
+| first paid from the purse | 1901.6 | 1881 | 1901 | 1878 |
+| the first pension | 1903.8 (70) | 1909 (70) | 1941.2 (70) | 1898 (65) |
+| made roads kept from | 1901 | 1889 | 1901 | never |
+| first trunk road | 1950.4 | 1892.6 | 1940 | 1912.4 |
+| the rate on pay, 1850 to 1899 / in 1899 | 0 / 0 | 0.009 / 0.034 | 0 / 0 | 0.018 / 0.081 |
+| the rate on pay, 1950 / 2000 / 2050 | 0.064 / 0.125 / 0.174 | 0.066 / 0.105 / 0.115 | 0.053 / 0.122 / 0.178 | 0.096 / 0.162 / 0.261 |
+| children a woman, 1900 / 1950 | 4.00 / 2.34 | 3.82 / 1.91 | 4.71 / 2.32 | 3.70 / 2.42 |
+| years of school, 1900 / 1950 / 2000 | 3.67 / 7.06 / 11.2 | 4.01 / 8.40 / 11.0 | 3.02 / 7.14 / 11.0 | 4.75 / 7.63 / 10.1 |
+| people, 1950 / 2050 | 696k / 539k | 584k / 398k | 1.06m / 1.10m | 783k / 910k |
+
+Before 1900 the rate on pay is the universities' (from 1828 on the settled island) and the trunk roads', which
+have no year now and are put in hand out of the purse as soon as they pay (the colony's purse first paid for
+road-making in 1844, on one area), then the schools' from the first schools act. Schooling paid earlier lowers the births a generation sooner,
+and the islands are smaller by 1950 for it; the pension at 65 from 1898 and the later school-leaving ages make the
+colony's rate the highest of the four by 2050, and England's late pension ages make the settled island's the
+lowest. Of the checks, the written check goes from 14 to 13 of 29 on the settled island (the second town over
+the first in 1900, 0.64 to 0.66, past its band of 0.65) and from 14 to 13 of 25 on the colony, and the colony's
+check from 15 to 14 of 24, both for one year of hunger after 1900 on one area of eight. Of the facts, 4,041 of
+4,836 differ on the settled island and 3,973 of 4,843 on the colony; those whose ranges no longer overlap are the
+acts' and the purse's own, the ages' (children, school, the under 15s) and work by age, and the share of the
+income that is pay or rent in 1900.
+
 ## What is not built, and where each will hang
 
 Of the design's state only the purse, the rate on pay, schools and pensions are here.
