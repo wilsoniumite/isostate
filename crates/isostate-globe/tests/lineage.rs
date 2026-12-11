@@ -4,7 +4,7 @@
 //! keeping off the like of them that came later.
 
 use isostate_globe::grid::{Grid, angle};
-use isostate_globe::lineage::{BAND, CHANCE_RAD, History, Lineage, NONE, PASS, REACH_RAD, Sample, WIDE_SEA_RAD, alike, origins, spread};
+use isostate_globe::lineage::{BAND, Beyond, CHANCE_RAD, History, Lineage, NONE, PASS, REACH_RAD, Sample, WIDE_SEA_RAD, alike, origins, spread};
 use isostate_globe::plates::JOINED_M;
 use isostate_globe::{Settings, make};
 
@@ -252,6 +252,54 @@ fn two_of_one_role_that_meet_share_a_band_and_hold_each_its_own_side() {
         assert_eq!(w[a * 2 + 1] > 0.0, off <= reach, "node {a}, {off} from the newcomer's start: {}", w[a * 2 + 1]);
     }
     assert!(reach > 2 * band && reach < n - 1, "{reach} of {n}");
+}
+
+/// Land of a node's whose own climate is not the node's (`Beyond`): what its
+/// climate suits of what lives at the node, and of what the node's climate kept
+/// off, what lives next to it, against what holds the land as the spread
+/// weighs a newcomer; of a role none of which is left, what the seeds carry.
+#[test]
+fn land_whose_climate_is_not_its_node_s_has_what_its_own_suits_from_the_node_and_next_to_it() {
+    // a row of six nodes: a dry forest's lineage over the first three, which
+    // its climate suits, a wet forest's of the same role over the last three,
+    // and one of another role over all
+    let h = row(6, 0.05, None);
+    let ls = [lineage(0.0, 0, 0.0), lineage(0.0, 0, 0.0), lineage(0.0, 1, 0.0)];
+    let fit = [[1.0f32, 1.0, 1.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0, 1.0, 1.0], [1.0; 6]].concat();
+    let out = spread(&h, &ls, &fit, 7, Some(&[Some(0), Some(5), Some(0)]));
+    assert_eq!(out, [1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0]);
+    let beyond = Beyond::of(&h, &ls, &fit, &out);
+    // land whose climate is its node's has the node's
+    for a in 0..6 {
+        let own: Vec<f32> = (0..3).map(|l| fit[l * 6 + a]).collect();
+        assert_eq!(beyond.at(a, &own), out[a * 3..a * 3 + 3], "node {a}");
+    }
+    // land of the dry forest's whose climate is the wet's: the wet one comes to
+    // it from the node next to it, and nothing of its role holds it
+    let wet = [0.0, 1.0, 1.0];
+    assert_eq!(beyond.at(2, &wet), [0.0, 1.0, 1.0]);
+    // two nodes off, its seeds carry it; a beast's are none
+    assert_eq!(beyond.at(1, &wet), [0.0, 1.0, 1.0]);
+    let beasts = ls.map(|l| Lineage { chance_rad: 0.0, ..l });
+    assert_eq!(Beyond::of(&h, &beasts, &fit, &out).at(1, &wet), [0.0, 0.0, 1.0]);
+    // nor over a sea it does not cross
+    let cut = row(6, 0.05, Some((2, 0.2)));
+    let out = spread(&cut, &beasts, &fit, 7, Some(&[Some(0), Some(5), Some(0)]));
+    assert_eq!(Beyond::of(&cut, &beasts, &fit, &out).at(2, &wet), [0.0, 0.0, 1.0]);
+    // an old lineage that holds all the land and a newcomer whose climates are
+    // all its, kept off by it over a band, and walled off at the fourth node by
+    // its climate: land of the fourth's that suits the newcomer has it as the
+    // spread would have, one way on; and whole, where the holder is not suited
+    let ls = [lineage(50.0, 0, 0.0), lineage(0.0, 0, 0.0)];
+    let fit = [[1.0f32; 6], [0.0, 0.0, 0.0, 0.4, 1.0, 1.0]].concat();
+    let out = spread(&h, &ls, &fit, 7, Some(&[Some(0), Some(5)]));
+    let one_way = ((-0.05 / REACH_RAD).exp() - (1.0 - BAND)) / BAND;
+    assert_eq!(out[6..], [1.0, 0.0, 1.0, one_way, 1.0, 1.0]);
+    let beyond = Beyond::of(&h, &ls, &fit, &out);
+    assert_eq!(beyond.at(3, &[1.0, 1.0]), [1.0, one_way]);
+    assert_eq!(beyond.at(3, &[0.0, 1.0]), [0.0, 1.0]);
+    // and no further than one way from where it lives
+    assert_eq!(beyond.at(2, &[1.0, 1.0]), [1.0, 0.0]);
 }
 
 /// How far two lineages' climates are each other's: of a wide one's, a narrow

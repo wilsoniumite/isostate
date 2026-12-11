@@ -458,7 +458,7 @@ pub fn size(field: &Field) -> Vec4 {
 /// `STEP_C` and the rest, and their lineages to a third, share a place.
 pub fn of_land(living: &crate::newland::Living, w: usize, h: usize, cat: &Catalogue) -> Field {
     let m = &living.months;
-    let lineages = crate::lineages::Land::of(cat, &living.history, &living.node, w, h);
+    let lineages = crate::lineages::Land::of(cat, &living.history, &living.node, m, w, h);
     let cells: Vec<usize> = (0..w * h).filter(|&c| living.lith.get(c).is_some_and(|&r| r != 255) && c < m.temp_c.len()).collect();
     let mut coarse = 1.0;
     loop {
@@ -560,7 +560,7 @@ mod tests {
         let a = isostate_core::globeland::make(1, &isostate_core::globeland::small_planet()).unwrap();
         let living = crate::newland::Living { months: a.months.clone(), history: a.history.clone(), node: a.node.clone(), lith: a.cell_lith() };
         let field = of_land(&living, a.w, a.h, cat);
-        let lineages = crate::lineages::Land::of(cat, &living.history, &living.node, a.w, a.h);
+        let lineages = crate::lineages::Land::of(cat, &living.history, &living.node, &living.months, a.w, a.h);
         let m = &living.months;
         let (mut land, mut lived) = (0, 0);
         for c in 0..a.w * a.h {

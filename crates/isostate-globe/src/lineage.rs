@@ -484,6 +484,91 @@ pub fn spread(h: &History, lineages: &[Lineage], fit: &[f32], seed: u64, begin: 
     out
 }
 
+/// What lives on land that the history's grid holds only as part of a node, by
+/// the land's own climate (a game's cell, whose months are its own and not its
+/// node's): the spread gone on one step from the node, by its own rule. A
+/// node's climate is its coarse cell's, and land a few hundred kilometres from
+/// its middle, or beyond a coast where the node's cell is mostly sea, can have
+/// months that suit little of what lives at the node: the rain the year round
+/// where the node has four dry months. Built once for a history, its fits and
+/// its spread (`spread`'s `out`); `at` for each piece of land.
+#[derive(Clone, Debug)]
+pub struct Beyond<'a> {
+    h: &'a History,
+    lineages: &'a [Lineage],
+    fit: &'a [f32],
+    out: &'a [f32],
+    like: Vec<f32>,
+    /// how far each node is from the nearest node each lineage lives at, over
+    /// any sea and land, `far[l * nodes + a]`: for the seeds carried by chance
+    far: Vec<f32>,
+}
+
+impl<'a> Beyond<'a> {
+    pub fn of(h: &'a History, lineages: &'a [Lineage], fit: &'a [f32], out: &'a [f32]) -> Beyond<'a> {
+        let (nodes, nl) = (h.nodes(), lineages.len());
+        assert_eq!((fit.len(), out.len()), (nl * nodes, nl * nodes), "a fit and a share of each lineage at each node");
+        let mut far = vec![f32::INFINITY; nl * nodes];
+        for l in (0..nl).filter(|&l| lineages[l].chance_rad > 0.0) {
+            let lives: Vec<bool> = (0..nodes).map(|a| out[a * nl + l] > 0.0).collect();
+            if lives.contains(&true) {
+                far[l * nodes..(l + 1) * nodes].copy_from_slice(&walk(h, &lives, f32::INFINITY, |_| true));
+            }
+        }
+        Beyond { h, lineages, fit, out, like: alike(lineages, fit, nodes), far }
+    }
+
+    /// How far each lineage lives, 0 to 1, on land of node `a`'s whose own
+    /// climate suits each as `fit` says (`fit[l]`). What lives at the node and
+    /// suits the land lives on it as at the node; what does not suit it, not
+    /// at all. What the node's own climate kept off and the land's does not
+    /// comes to it from a node next to it that it lives at, by a way over no
+    /// wider sea than it crosses: placed by how well the land suits it, faded
+    /// by the way's length (`REACH_RAD`), against what holds the land of its
+    /// role as far as their climates are its own, as the spread keeps a
+    /// newcomer off (`BAND`). And where none of a role lives on the land and one suits it, the
+    /// nearest that suit it are carried to it by chance, as the spread's seeds
+    /// are. So land whose climate is its node's has the node's living things.
+    pub fn at(&self, a: usize, fit: &[f32]) -> Vec<f32> {
+        let (nodes, nl, lin) = (self.h.nodes(), self.lineages.len(), self.lineages);
+        assert_eq!(fit.len(), nl, "a fit for each lineage");
+        let at_node = &self.out[a * nl..(a + 1) * nl];
+        let holds = |l: usize| at_node[l] > 0.0 && fit[l] >= PASS;
+        let mut out: Vec<f32> = (0..nl).map(|l| if holds(l) { at_node[l] } else { 0.0 }).collect();
+        // what the node's climate kept off, from the nodes next to it
+        for l in (0..nl).filter(|&l| fit[l] >= PASS && self.fit[l * nodes + a] < PASS) {
+            let against = (0..nl).filter(|&m| m != l && lin[m].role == lin[l].role && holds(m)).map(|m| fit[m] * self.like[l * nl + m]).fold(0.0f32, f32::max);
+            let near = self.h.ways(a).filter(|&(b, _, sea)| sea <= lin[l].sea_rad && self.out[b * nl + l] > 0.0).map(|(_, len, _)| len).fold(f32::INFINITY, f32::min);
+            if near.is_finite() {
+                out[l] = band(fit[l] * (-near / REACH_RAD).exp() / against);
+            }
+        }
+        // the seeds carried by chance, to a role none of which is on the land
+        let roles: BTreeSet<u32> = lin.iter().map(|l| l.role).collect();
+        for r in roles {
+            let of: Vec<usize> = (0..nl).filter(|&l| lin[l].role == r).collect();
+            if of.iter().any(|&l| out[l] > 0.0) {
+                continue;
+            }
+            let came: Vec<f32> = of.iter().map(|&l| if fit[l] >= PASS && self.far[l * nodes + a] <= lin[l].chance_rad { fit[l].ln() - self.far[l * nodes + a] / REACH_RAD } else { f32::NEG_INFINITY }).collect();
+            let best = came.iter().copied().fold(f32::NEG_INFINITY, f32::max);
+            if best.is_finite() {
+                for (&l, &c) in of.iter().zip(&came) {
+                    out[l] = band((c - best).exp());
+                }
+            }
+        }
+        out
+    }
+
+    /// How far node `a` is from the nearest node lineage `l` lives at, radians, over any sea and
+    /// land: as far as its seeds would be carried to land of `a`'s (`at`); infinite for one not
+    /// carried by chance, or that lives nowhere.
+    pub fn far(&self, a: usize, l: usize) -> f32 {
+        self.far[l * self.h.nodes() + a]
+    }
+}
+
 /// How far a lineage lives at a node, 0 to 1, placed there `x` times as well
 /// as what keeps it off: whole as well placed, not at all half as well, and
 /// between by degrees (`BAND`).

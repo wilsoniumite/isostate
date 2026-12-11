@@ -13,13 +13,15 @@
 //! their own living things, as the Earth's have, and none of it is written on the planet by hand.
 //!
 //! A game's land reads it (`Land`, conditions.rs `of_land`): each of its cells' share of each
-//! lineage, its node's, smoothed over the land so that a band between two is a band and not the
-//! coarse grid's squares; and a place of it grows and keeps what lives there (`Place::spread`).
+//! lineage, by the cell's own months, of what lives at its node and next to it (`lineage::Beyond`),
+//! smoothed over the land so that a band between two is a band and not the coarse grid's squares;
+//! and a place of it grows and keeps what lives there (`Place::spread`).
 //!
 //! The Earth's own history, written by hand from its plates' (`earth` in the tests), is the ruler:
 //! spread over it from where each began, the lineages are to live where the catalogue's rows say
 //! they live on the Earth.
 
+use isostate_core::globeland::Months;
 use isostate_core::globeland::lineage::{self, History, Sample};
 
 use crate::living::{Catalogue, Climate};
@@ -44,16 +46,20 @@ pub fn fits(cat: &Catalogue, h: &History) -> Vec<f32> {
 
 /// How far each of the catalogue's lineages lives at each node of a planet's history, 0 to 1,
 /// `out[node * lineages + l]`: spread from where each begins by the history's own number
-/// (`History::seed`).
+/// (`History::seed`), as `Land::of` spreads them.
+#[cfg(test)]
 pub fn of_history(cat: &Catalogue, h: &History) -> Vec<f32> {
     lineage::spread(h, &cat.spreading(), &fits(cat, h), h.seed(), None)
 }
 
 /// A game's land's lineages: those that live anywhere on it (`lineages`, in the catalogue's
-/// order), and each cell's share of each by thirds, `thirds[cell * lineages.len() + i]`: its
-/// node's (`Area::node`), smoothed over the land's cells within half a node of it, so that the
-/// band where two meet runs smooth across the land rather than in the history's squares. Nought
-/// under the sea.
+/// order), and each cell's share of each by thirds, `thirds[cell * lineages.len() + i]`: what its
+/// own months suit of what lives at its node (`Area::node`) and next to it (`lineage::Beyond`),
+/// smoothed over the land's cells within half a node of it, so that the band where two meet runs
+/// smooth across the land rather than in the history's squares. A node's months are its coarse
+/// cell's, and a cell of it some hundreds of kilometres off, or on a coast where the node's cell
+/// is mostly sea, can have months of its own that suit little of what lives at the node: the
+/// rain the year round where the node has four dry months. Nought under the sea.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Land {
     pub lineages: Vec<usize>,
@@ -62,12 +68,25 @@ pub struct Land {
 
 impl Land {
     /// The land of `w` by `h` cells, each of `node` of history `hist` (`lineage::NONE` under the
-    /// sea).
-    pub fn of(cat: &Catalogue, hist: &History, node: &[u32], w: usize, h: usize) -> Land {
+    /// sea), of `months`.
+    pub fn of(cat: &Catalogue, hist: &History, node: &[u32], months: &Months, w: usize, h: usize) -> Land {
         let nl = cat.lineages.len();
-        let shares = of_history(cat, hist);
+        let (spreading, fit) = (cat.spreading(), fits(cat, hist));
+        let shares = lineage::spread(hist, &spreading, &fit, hist.seed(), None);
+        let beyond = lineage::Beyond::of(hist, &spreading, &fit, &shares);
         let dry: Vec<bool> = node.iter().map(|&a| a != lineage::NONE && (a as usize) < hist.nodes()).collect();
-        let lineages: Vec<usize> = (0..nl).filter(|&l| node.iter().zip(&dry).any(|(&a, &d)| d && shares[a as usize * nl + l] > 0.0)).collect();
+        // each cell's own, by its months
+        let mut own = vec![0.0f32; w * h * nl];
+        for c in (0..w * h).filter(|&c| dry[c]) {
+            let a = node[c] as usize;
+            let here = &mut own[c * nl..(c + 1) * nl];
+            if c < months.temp_c.len() {
+                here.copy_from_slice(&beyond.at(a, &cat.fits(&Climate::of(months.lat_deg[c], &months.temp_c[c], &months.rain_mm[c]))));
+            } else {
+                here.copy_from_slice(&shares[a * nl..(a + 1) * nl]);
+            }
+        }
+        let lineages: Vec<usize> = (0..nl).filter(|&l| (0..w * h).any(|c| own[c * nl + l] > 0.0)).collect();
         // half a node, in cells: a node's land over its cells'
         let mut seen: Vec<u32> = node.iter().zip(&dry).filter(|&(_, &d)| d).map(|(&a, _)| a).collect();
         let land = seen.len();
@@ -92,7 +111,7 @@ impl Land {
         };
         let count = sums(&|c| dry[c] as u8 as f64);
         for (i, &l) in lineages.iter().enumerate() {
-            let of = sums(&|c| if dry[c] { shares[node[c] as usize * nl + l] as f64 } else { 0.0 });
+            let of = sums(&|c| own[c * nl + l] as f64);
             for c in (0..w * h).filter(|&c| dry[c]) {
                 let (x, y) = (c % w, c / w);
                 thirds[c * n + i] = (within(&of, x, y) / within(&count, x, y).max(1.0) * 3.0).round() as u8;
@@ -372,6 +391,46 @@ mod tests {
                 m.text(8, 8, &format!("PLANET {seed} TREE LINEAGES"), 2, [240, 240, 240]);
                 m.save(&std::path::Path::new(&dir).join(format!("lineages-{seed}.png"))).unwrap();
             }
+        }
+    }
+
+    /// A game's land has what its own months suit (`Land`, `lineage::Beyond`): of its cells whose
+    /// months suit a tree that lives within its seeds' reach of them (`CHANCE_RAD`), few have none
+    /// that suits them, though their nodes' months may suit others. Its numbers are written out,
+    /// beside those of the cells' nodes' lineages alone, as the land had them before (round 76, on
+    /// planet 7: a third of its trees), and of the cells whose trees live too far off to come, as
+    /// the planet's own wanting.
+    #[test]
+    fn a_game_s_land_has_trees_where_its_own_months_suit_one() {
+        use isostate_core::globeland::{make, small_planet};
+        let cat = Catalogue::standard();
+        let nl = cat.lineages.len();
+        let trees: Vec<usize> = (0..nl).filter(|&l| ["broadleaf", "conifer", "palm"].contains(&ROLES[cat.lineages[l].role])).collect();
+        let spreading = cat.spreading();
+        for seed in [1, 2, 3] {
+            let a = make(seed, &small_planet()).unwrap();
+            let land = Land::of(cat, &a.history, &a.node, &a.months, a.w, a.h);
+            let (fit, at_node) = (fits(cat, &a.history), of_history(cat, &a.history));
+            let beyond = lineage::Beyond::of(&a.history, &spreading, &fit, &at_node);
+            let (mut wooded, mut bare, mut was, mut wanting) = (0, 0, 0, 0);
+            for c in (0..a.w * a.h).filter(|&c| a.node[c] != lineage::NONE && c < a.months.temp_c.len()) {
+                let fit = cat.fits(&Climate::of(a.months.lat_deg[c], &a.months.temp_c[c], &a.months.rain_mm[c]));
+                let n = a.node[c] as usize;
+                let suited: Vec<usize> = trees.iter().copied().filter(|&l| fit[l] >= PASS).collect();
+                if suited.is_empty() {
+                    continue;
+                }
+                if !suited.iter().any(|&l| beyond.far(n, l) <= spreading[l].chance_rad) {
+                    wanting += 1;
+                    continue;
+                }
+                let shares = land.shares(c, nl);
+                wooded += 1;
+                bare += !suited.iter().any(|&l| shares[l] > 0.0) as usize;
+                was += !suited.iter().any(|&l| at_node[n * nl + l] > 0.0) as usize;
+            }
+            eprintln!("planet {seed}: of {wooded} cells of land a tree within reach suits, {bare} have none that suits them; by their nodes' lineages alone, {was}; and {wanting} whose trees live too far off");
+            assert!(wooded > 0 && bare * 20 < wooded, "planet {seed}: {bare} of {wooded}");
         }
     }
 
