@@ -12,11 +12,13 @@
 # the compounds' own changes of phase; the elements' melting and boiling are put in (see thermo.rs).
 #
 # Sources: N  the NBS tables of chemical thermodynamic properties (1982), as reprinted in the CRC Handbook,
-#             97th edition, section 5;  J  the NIST-JANAF thermochemical tables, 4th edition (1998);
+#             97th edition, section 5;
 #          R  thermodynamic properties of minerals, USGS Bulletin 2131 (1995);
 #          ~  estimated: interpolated from the neighbours in a series (the lanthanides' halides from
 #             lanthanum's, cerium's and neodymium's), or the oxide of a noble metal that does not exist
 #             as a stable solid (only its sign matters to any rule); the note says how.
+#
+# The numbers were written from the standard tables named here as they were remembered, not read from them, and are not yet checked against them line by line.
 #
 name,formula,phase,dhf,s,canon,src,note
 H2O,H2O,g,-241.83,188.84,,N,steam: the form at a furnace's heat

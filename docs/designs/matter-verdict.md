@@ -391,8 +391,8 @@ Two things are not affordable:
 
 ### What the core would have to decide
 
-The stages agree, and so do I, that matter's arithmetic fits the core: the cost recursion is the paper's
-own, it always solves, and it takes milliseconds. What would change is not the arithmetic. It is five
+The stages agree, and so do I, that matter's arithmetic fits the core: the cost recursion is that of Leontief and
+Sraffa, it always solves, and it takes milliseconds. What would change is not the arithmetic. It is five
 things the core decides today by writing content by hand:
 
 1. **Goods with physical units.** The bridge (`core_bridge -- --out DIR`, picture

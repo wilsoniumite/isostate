@@ -47,14 +47,14 @@ treats them properly.
 
 ## What this stage built
 
-**Nature, as data** (`crates/isostate-matter/data/`, every number with its source code):
+**Nature, as data** (`crates/isostate-matter/data/`, every number with its source code). The numbers were written from the standard tables named in the data files as they were remembered, not read from them, and are not yet checked against them line by line.
 
 - 92 elements, hydrogen to uranium: atomic mass, phase, density, melting and boiling points, heats of
   fusion and vaporisation, entropy, crustal abundance, sea water, air, resistivity, conductivity,
   oxidation states, stiffness, strength, hardness (the handbook of chemistry and physics, the treatise
   on geochemistry's upper crust, the metals handbook). 86 have sourced properties; technetium,
   promethium and the short-lived daughters carry estimates and next to no abundance.
-- 317 compounds with formation enthalpy and entropy (the NBS tables and JANAF), each tagged with the
+- 317 compounds with formation enthalpy and entropy (the NBS tables), each tagged with the
   role it plays for its element (oxide, lower oxide, chloride, fluoride, sulfide, sulfate, carbonate,
   hydroxide, carbide), so that every chain to an element meets at the same few compounds.
 - 232 minerals with real formulas, trace elements in solid solution included (galena carries silver

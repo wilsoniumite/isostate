@@ -38,6 +38,9 @@
 #   kilogram for kilns, furnaces, arc and electrolysis); ~ an estimate, a stated round number, with the reason
 #   in `note`.
 #
+# The numbers were written from the standard tables named here as they were remembered, not read from them, and are
+# not yet checked against them line by line.
+#
 # Pure metals (`pure = SYM`) take every property from data/elements.csv unless one is given here: the yield half the
 # annealed tensile strength, the highest service temperature 0.4 of the melting point in kelvin (where creep sets in),
 # corrosion from the electrode potential (stated in materials.rs), workability from hardness.

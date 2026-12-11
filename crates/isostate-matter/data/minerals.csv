@@ -9,13 +9,15 @@
 #   halide, borate, nitrate, iodate, organic, dissolved, gas); role (ore, gangue, industrial, fuel, brine);
 #   density (g/cm3); mohs (hardness); magnetic (strong, weak, or blank for none); src; note.
 #
-# Sources: H  the Handbook of Mineralogy (Mineral Data Publishing, 1990-2003); W  the mineral tables of
-#   webmineral.com and mindat.org (consulted 2026); T  trace contents of ore minerals, from the USGS mineral
+# Sources: H  the Handbook of Mineralogy (Mineral Data Publishing, 1990-2003);
+#   T  trace contents of ore minerals, from the USGS mineral
 #   commodity profiles and the by-product literature as summarised in the USGS professional paper 1802 on
 #   critical minerals (2017): the typical trace is stated in the note; ~ estimated, the note says how.
 #   P  coal's, oil's and peat's formulas: the typical ultimate analyses (C, H, O, N, S on a dry, ash-free
 #      basis) of each rank, written per carbon atom, from the fuel tables of the chemical engineers' handbooks;
 #   C  the CRC Handbook (a gas or a dissolved salt: the pure compound's density).
+#
+# The numbers were written from the standard tables named here as they were remembered, not read from them, and are not yet checked against them line by line.
 #
 name,formula,class,role,density,mohs,magnetic,src,note
 native gold,Au0.85Ag0.15,native,ore,17.5,2.75,,H;T,electrum-poor native gold: a tenth to a fifth silver is usual

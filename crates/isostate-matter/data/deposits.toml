@@ -25,6 +25,8 @@
 #   ~ the share, the water and an assemblage's proportions are estimates, stated round numbers, meant to be
 #   right within a factor of a few: they matter only where a deposit binds.
 
+#
+# The numbers were written from the standard tables named here as they were remembered, not read from them, and are not yet checked against them line by line.
 [[deposit]]
 name = "porphyry copper"
 method = "open_pit"

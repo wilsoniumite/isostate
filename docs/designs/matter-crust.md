@@ -267,7 +267,7 @@ once; the same area on Earth took 6 minutes). Area 23 has no base to set them ag
   at that site's prices, plus rent) and of hauling it in from a neighbour (the neighbour's price plus
   the course's price). That is Bellman–Ford over 60 sites × a few hundred goods, a few milliseconds, it
   gives every site's prices and every works' choice of where to stand, and it is exactly the
-  recursion the paper's cost theory has. The programme stays as the check on it where joint products
+  cost recursion of Leontief and Sraffa. The programme stays as the check on it where joint products
   and capacities bite.
 - **Haulage as a price of the course's quantities** works as designed: the finder's course (length,
   metres up and down, bridges by span) is all the price needs, gravity enters once, and the one knob

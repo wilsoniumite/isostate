@@ -6,12 +6,15 @@
 # Sources: Y  the CRC Handbook, 97th edition, section 4 ("The elements": the history of each);
 #             the ancient metals' dates from the archaeology of metallurgy as summarised in the same
 #             and in general histories of technology; uncertain by centuries before 1000 CE.
-#          P1750  London prices about 1750, from the price histories of the period (bar iron about
+#          P1750  London prices about 1750, estimates as remembered from the price histories of the
+#             period, not read from them (bar iron about
 #             17 pounds a ton, copper about 120, tin about 75, silver 5s 2d an ounce, gold 3 pounds
 #             17s 10d an ounce): rough, within perhaps a third
 #          P1900  US prices of 1900 in the USGS historical statistics for mineral commodities (Data
 #             Series 140): pig iron 19 dollars a long ton, copper 16.2 cents a pound, tin 29.9 cents,
 #             silver 62 cents an ounce, gold 20.67 dollars an ounce
+#
+# The numbers were written from the standard tables named here as they were remembered, not read from them, and are not yet checked against them line by line.
 #
 sym,year,how,src
 Au,-6000,native,Y

@@ -2,6 +2,8 @@
 # (the electrochemical series of the CRC Handbook, 97th edition, section 5). The rules read them for
 # nobility: which metals a refining cell sends to the slime, which it leaves in the electrolyte, which
 # metal can be won from water at all, and which displaces which (cementation).
+#
+# The numbers were written from the standard tables named here as they were remembered, not read from them, and are not yet checked against them line by line.
 sym,e0,ion,src
 Li,-3.04,Li+,C
 Cs,-3.03,Cs+,C

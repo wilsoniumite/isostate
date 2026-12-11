@@ -27,9 +27,13 @@
 #      SiO2 66.62, P2O5 0.15, K2O 2.80, CaO 3.59, TiO2 0.64, MnO 0.10, FeO total 5.04)
 #   K  crustal abundance from the CRC Handbook's section 14 table, where the Treatise gives none (H, C, noble
 #      gases, Te, Rh, the short-lived daughters of uranium and thorium)
+#   S  the sea_mg_l column: content in sea water, from the CRC Handbook's section 14 table
+#   A  the air_ppmv column: content of dry air, from the CRC Handbook's section 14 table
 #   M  mechanical properties of pure metals: ASM Metals Handbook vol. 2 (1990) and CRC section 12; strength of
 #      annealed pure metal varies with purity and grain by a factor of up to two: treat these as within 30 per cent
 #   ~  in front of a code: the line's numbers from that source are rough or estimated; the note column says why
+#
+# The numbers were written from the standard tables named here as they were remembered, not read from them, and are not yet checked against them line by line.
 #
 z,sym,name,group,mass,phase,density,melt_c,boil_c,h_fus,h_vap,s298,crust_ppm,sea_mg_l,air_ppmv,rho_nohm_m,k_w_mk,ox,young_gpa,uts_mpa,vickers_mpa,mohs,src,note
 1,H,hydrogen,nonmetal,1.008,g,0.0000899,-259.16,-252.88,0.12,0.90,65.34,1400,108000,0.55,,0.1805,1 -1,,,,,C;K;S;A,
