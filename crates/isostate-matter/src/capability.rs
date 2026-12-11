@@ -1,12 +1,14 @@
 //! Know-how and capability: a set of known keys and a few limits (the hottest
-//! furnace, the steam engine's efficiency). A row the rules write names the keys
-//! it needs and the heat it takes; a capability keeps the rows it allows. Stage 3
-//! writes history's dates; here capabilities are swept.
+//! furnace, the steam engine's efficiency, the deepest shaft and well). A row the
+//! rules write names the keys it needs, the heat it takes and how deep it works; a
+//! capability keeps the rows it allows. Stage 3 writes history's dates; here
+//! capabilities are swept.
 
 use std::collections::BTreeSet;
 
 /// Every key the rules know, with a word on what it stands for and the year it came in our
-/// history (for the reader only: nothing reads the year).
+/// history. Stage 3's run reads the year: `history::capability` knows each key from its year on (stage 2's
+/// steps are stand-ins, and read no year).
 pub const KEYS: &[(&str, &str, i32)] = &[
     ("bellows", "a forced draught of cold air", -3000),
     ("fire_refining", "oxidising the base metals out of a molten metal", -3000),
@@ -48,18 +50,23 @@ pub struct Capability {
     /// the steam engine's efficiency from heat to work (0 without `steam_engine`)
     pub engine_eff: f64,
     pub keys: BTreeSet<String>,
+    /// the deepest a shaft (or a pit) may be worked, m, and the deepest a well may be drilled, m: infinite
+    /// unless `p.era.reach` asks `reach.rs` for the era's (docs/designs/matter-era.md)
+    pub deepest_m: f64,
+    pub deepest_well_m: f64,
 }
 
 impl Capability {
     /// Everything known: every key, furnaces to 3000 C, a modern turbine's efficiency.
     pub fn all() -> Capability {
-        Capability { name: "all".into(), hottest_c: 3000.0, engine_eff: 0.38, keys: KEYS.iter().map(|k| k.0.to_string()).collect() }
+        Capability { name: "all".into(), hottest_c: 3000.0, engine_eff: 0.38, keys: KEYS.iter().map(|k| k.0.to_string()).collect(), deepest_m: f64::INFINITY,
+            deepest_well_m: f64::INFINITY }
     }
 
     /// Nothing but charcoal, a bellows and the oldest crafts, at a given hottest furnace.
     pub fn ancient(hottest_c: f64) -> Capability {
         let keys = ["bellows", "fire_refining", "cupellation", "amalgamation"].iter().map(|s| s.to_string()).collect();
-        Capability { name: format!("ancient {hottest_c:.0} C"), hottest_c, engine_eff: 0.0, keys }
+        Capability { name: format!("ancient {hottest_c:.0} C"), hottest_c, engine_eff: 0.0, keys, deepest_m: f64::INFINITY, deepest_well_m: f64::INFINITY }
     }
 
     pub fn has(&self, k: &str) -> bool {
@@ -91,20 +98,61 @@ impl Capability {
     /// A row's requirements met?
     pub fn allows(&self, req: &Req) -> bool {
         req.t_c <= self.hottest_c + 1e-9 && req.keys.iter().all(|k| self.has(k)) && (req.engine == 0.0 || self.engine_eff + 1e-12 >= req.engine)
+            && req.depth_m <= self.deepest(req.dug) + 1e-9
+    }
+
+    /// The deepest a row dug in this way may work, m.
+    pub fn deepest(&self, dug: Dug) -> f64 {
+        match dug {
+            Dug::Well => self.deepest_well_m,
+            Dug::Surface | Dug::Shaft | Dug::Pit => self.deepest_m,
+        }
     }
 }
 
-/// What a row needs: heat at a temperature, keys known, and (for an engine's row) an engine
-/// at least this efficient.
+/// How a row reaches its depth. A well is drilled and a shaft is sunk, and the era limits each to a
+/// depth of its own (`Capability::deepest_m` and `deepest_well_m`), so `Req.depth_m` alone cannot tell
+/// them apart: this is the least more that can. A pit is named apart so that a reach of its own needs
+/// one arm in `Capability::deepest`; until then it is held to a shaft's.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Dug {
+    /// not dug: every row but a mine's (its depth is nought)
+    #[default]
+    Surface,
+    /// sunk: underground mines
+    Shaft,
+    /// dug open: open pits, quarries, placers and bogs
+    Pit,
+    /// drilled or bored: oil and gas wells and brines
+    Well,
+}
+
+impl Dug {
+    /// How a deposit worked by a method of `data/deposits.toml` is reached.
+    pub fn of_method(method: &str) -> Dug {
+        match method {
+            "underground" => Dug::Shaft,
+            "open_pit" | "quarry" | "placer" | "bog" => Dug::Pit,
+            "well" | "brine" => Dug::Well,
+            _ => Dug::Surface,
+        }
+    }
+}
+
+/// What a row needs: heat at a temperature, keys known, (for an engine's row) an engine at least this
+/// efficient, and (for a mine's row) the depth it works at and how it reaches it.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Req {
     pub t_c: f64,
     pub keys: Vec<&'static str>,
     pub engine: f64,
+    /// the depth the row works at, m: nought at the surface
+    pub depth_m: f64,
+    pub dug: Dug,
 }
 
 impl Req {
     pub fn new(t_c: f64, keys: &[&'static str]) -> Req {
-        Req { t_c, keys: keys.to_vec(), engine: 0.0 }
+        Req { t_c, keys: keys.to_vec(), engine: 0.0, depth_m: 0.0, dug: Dug::Surface }
     }
 }

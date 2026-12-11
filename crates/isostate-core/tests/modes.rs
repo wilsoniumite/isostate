@@ -11,8 +11,10 @@ use isostate_core::*;
 
 #[test]
 fn off_it_is_the_port_s_and_the_canals_own() {
+    // on in the game's rules since 11 December 2026, off by its struct's default
     let mut P = default_params();
-    assert!(!P.carting.sourced, "born asleep");
+    assert!(P.carting.sourced && !carting::CartingParams::default().sourced);
+    P.carting.sourced = false;
     P.canals.cost = 0.2;
     P.canals.wharf = 0.5;
     let c = carting::carry(&P);
@@ -22,6 +24,9 @@ fn off_it_is_the_port_s_and_the_canals_own() {
     assert_eq!(haulage::station(&P), 0.5);
     // and a run's parameters do not mention the switch while it is off
     assert!(!serde_json::to_string(&P.carting).unwrap().contains("sourced"));
+    // and a run's parameters written before it are read back with it off
+    let old: carting::CartingParams = serde_json::from_str(r#"{"enabled":true,"labor":1.0,"max_share":0.5,"adjust":0.25}"#).unwrap();
+    assert!(!old.sourced);
 }
 
 #[test]

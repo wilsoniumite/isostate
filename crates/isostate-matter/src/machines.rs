@@ -10,7 +10,7 @@ use crate::materials::{Mat, MatSpec, RouteSpec};
 use crate::principles::{build_hours, key, Ctx};
 
 fn req(keys: &[&str]) -> Req {
-    Req { t_c: 0.0, keys: keys.iter().map(|k| key(k)).collect(), engine: 0.0 }
+    Req { t_c: 0.0, keys: keys.iter().map(|k| key(k)).collect(), engine: 0.0, ..Req::default() }
 }
 
 /// The furnace good for a process at a temperature: one tonne of charge treated at that band, its

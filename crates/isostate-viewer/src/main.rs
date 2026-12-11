@@ -56,7 +56,6 @@ mod note;
 mod overlay;
 mod pick;
 mod plan;
-mod profile;
 mod ranges;
 mod rails;
 mod lineages;

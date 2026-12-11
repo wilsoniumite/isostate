@@ -28,9 +28,8 @@ mod one_ground_tests;
 pub mod water_measure;
 #[cfg(test)]
 mod on_islands;
-pub mod passing;
 #[cfg(test)]
-mod passing_tests;
+mod ways_tests;
 pub mod shore;
 
 pub use ground::{ground_as, metres, relief, rise, ruled, set_relief, steeper, units, Laid, CELL_M, RELIEF, RELIEF_RANGE};
