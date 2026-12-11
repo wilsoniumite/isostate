@@ -55,3 +55,18 @@ fn a_game_with_an_eighth_sector_runs_and_numbers_its_uses_after_it() {
     assert!(hands > 0.0, "the orchard is worked");
     assert!(st.land_use.iter().any(|&u| u == st.uses.urban), "town ground stands");
 }
+
+#[test]
+fn a_sector_on_a_field_the_world_does_not_make_is_refused() {
+    let text = DEFAULT_CONTENT_TOML.replace("\r\n", "\n");
+    let at = text.find("name = \"coalmine\"").expect("the colliery's card");
+    let end = at + text[at..].find("\n\n").expect("its end");
+    let text = format!("{}\n{}{}", &text[..end], ORCHARD.replace("field = \"fertility\"", "field = \"peat\""), &text[end..]);
+    let C = tree::lay(&default_content_of(&text).unwrap(), &text, tree::GAME_STAGE).unwrap();
+    let mut P = default_params();
+    params::test_island_land(&mut P);
+    let e = sim::try_start(&P, C).err().expect("refused");
+    for word in ["orchard", "peat", "fertility", "coal", "forest"] {
+        assert!(e.contains(word), "{word:?} is not in {e:?}");
+    }
+}
