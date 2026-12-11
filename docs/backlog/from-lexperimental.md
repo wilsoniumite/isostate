@@ -62,7 +62,7 @@ How it was checked:
 ![The High Coast in July: a mountain hare in the clearing, grey-brown, and enlarged; and the same clearing in January, three of them together, white but for their ears' black tips, enlarged and as seen](../shots/contrib/lexi/hares-r87.jpg)
 
 Not done, and known:
-- **The pictures look straight down.** A picture's view is raised until the line from the camera to the spot it looks at is clear of the ground (`clear_pitch`), and close in that line's first step, a thirty-second of the distance, can never be a twentieth of a cell over the ground but at the steepest, so a near view is always taken from above. The rule is the viewer's, not this branch's, and is mended next on `contrib/lexi`.
+- **The pictures look straight down.** A picture's view is raised until the line from the camera to the spot it looks at is clear of the ground (`clear_pitch`), and close in that line's first step, a thirty-second of the distance, can never be a twentieth of a cell over the ground but at the steepest, so a near view is always taken from above. The rule is the viewer's, not this branch's: mended in [the eighty-eighth round](from-lexi.md#the-eighty-eighth-round-11-december-2026-a-pictures-view-kept-low-close-in) on `contrib/lexi`, the line asked to keep over the ground by its share of the way.
 - **Utqiagvik's months take the arctic hare**, though no hare lives on the coastal plain there (GBIF none); and **Flagstaff's take the snowshoe hare**, though Arizona has none. Both are near the rows' edges, and no month of the catalogue's tells them from where they live.
 - **Pittsburgh's snowshoe hares**: Pennsylvania's are of the Poconos and its northern high forest and West Virginia's of the Allegheny highlands over 900 m; whether the island's high ground about Pittsburgh was cool enough for them in 1750 is doubtful.
 - **The high Arctic's arctic hare is white the year round**, and is drawn grey-brown in summer as the southern ones are.
@@ -107,7 +107,7 @@ Not done, and known:
 - **Doñana and Hustai take the brown bear's months.** Spain's and Mongolia's bears are of the mountains a day's walk off (the Cantabrian range and the Khentii); neither place is.
 - **Bears not yet in the catalogue**: Asia's black bear (Honshu, Indochina), the sun bear (Sundaland), the polar bear (the Arctic's coasts and Svalbard), and the Atlas bear (North Africa's, gone in the 1870s). India's and Arabia's small wolves are left for rows of their own, and the red wolf of the south-east is under the grey wolf's row at Atlanta.
 - **The salmon coasts' brown bears**, many times as many as the forests', which no month of the catalogue's tells.
-- **The pictures' tilt**: `--pitch` showed no change at 40° and 20°; the picture's tilt is set by its distance.
+- **The pictures' tilt**: `--pitch` showed no change at 40° and 20°: a view from near the ground was always raised to look straight down, which [the eighty-eighth round](from-lexi.md#the-eighty-eighth-round-11-december-2026-a-pictures-view-kept-low-close-in) mended on `contrib/lexi`.
 
 ### The eighty-third round (11 December 2026): the camels, the bison, the musk ox and the guanaco, in the catalogue
 
