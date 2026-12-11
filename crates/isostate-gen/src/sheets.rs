@@ -1274,6 +1274,8 @@ fn flora(pal: &Palette, _detail: Detail) -> Vec<Vec<Cell>> {
         // bamboo between the trees
         &[Form::Teak, Form::Ain, Form::Semal, Form::Mahua],
         &[Form::GhostTree, Form::Palash, Form::Bamboo],
+        // the cold deserts' and the steppes' wormwood, and the American West's sagebrush
+        &[Form::Wormwood, Form::Sagebrush],
     ];
     rows.iter()
         .map(|forms| {
@@ -1282,8 +1284,8 @@ fn flora(pal: &Palette, _detail: Detail) -> Vec<Vec<Cell>> {
                 .flat_map(|&form| {
                     [0.75, 1.0, 1.25].into_iter().enumerate().map(move |(i, size)| {
                         // the wattle's flowers, the date palm's dates, the sausage tree's
-                        // sausages, the caragana's, the saltcedar's and the avens's flowers and
-                        // the cottongrass's wool, which the showcase shows only in their weeks:
+                        // sausages, the caragana's, the saltcedar's, the avens's and the
+                        // wormwood's flowers and the cottongrass's wool, which the showcase shows only in their weeks:
                         // on its largest here, with the evergreens (the lab draws no flowers of
                         // their own)
                         let flowering = form.blossoms() && i == 2;

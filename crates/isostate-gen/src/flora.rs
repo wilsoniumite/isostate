@@ -117,6 +117,18 @@
 //! twigs; and the bamboo, clumps of arching culms between the trees. The arjun and the jamun of
 //! its streams are the sycamore fig.
 //!
+//! And the first of what the catalogue lacked (Lexi, 11 December 2026: "Indentify missing biota
+//! and list them in order of importance", and "start adding"), the wormwoods and the sagebrush
+//! (Artemisia), the grey ground of the cold deserts and the steppes from the Caspian to Mongolia
+//! and of the American West. The wormwood is the low ones: the fringed sagewort of the steppe, the
+//! black and white wormwoods of the Caspian's and Kazakhstan's semi-deserts, and the white wormwood
+//! of Spain's and North Africa's steppes, a low, dense cushion of finely cut silver-grey leaves,
+//! wider than it is high, and late in the summer its slender flowering stems up out of it, each a
+//! narrow spike of small yellow heads. The sagebrush is the American West's big sagebrush, a shrub
+//! to the waist or the shoulder: a short, twisted stem of grey, shredding bark, forking near the
+//! ground into crooked stems under an uneven, flat-topped crown of silver grey-green. Both are
+//! evergreen, grey over the snow.
+//!
 //! Which of them grows where is not decided here: the viewer's catalogue of
 //! living things (`isostate-viewer/assets/living.toml`, `living.rs`) reads a
 //! place's climate and names a form by its `name` (Lexi, 4 December 2026: a
@@ -398,10 +410,20 @@ pub enum Form {
     /// the mahua (Madhuca longifolia): a short, thick, dark stem and a dense, round, dark crown,
     /// broader than it is tall; bare briefly in the hot season
     Mahua,
+    /// the wormwoods (Artemisia frigida, the fringed sagewort, and the semi-deserts' black and
+    /// white wormwoods): a low, dense cushion of finely cut, silver-grey leaves, wider than it is
+    /// high, and a lesser one against it; late in the summer its flowering stems stand up out of
+    /// it, slender, each a narrow spike of small yellow heads; evergreen, grey over the snow
+    Wormwood,
+    /// the big sagebrush (Artemisia tridentata) of the American West: a short, twisted stem of
+    /// grey, shredding bark, forking near the ground into three or four crooked stems under an
+    /// uneven, flat-topped crown of silver grey-green clumps, a little wider than it is tall, the
+    /// grey stems showing beneath it; evergreen
+    Sagebrush,
 }
 
 impl Form {
-    pub const ALL: [Form; 87] = [
+    pub const ALL: [Form; 89] = [
         Form::Oak,
         Form::Pine,
         Form::RainforestGiant,
@@ -489,6 +511,8 @@ impl Form {
         Form::Semal,
         Form::Palash,
         Form::Mahua,
+        Form::Wormwood,
+        Form::Sagebrush,
     ];
 
     /// The name the catalogue knows it by.
@@ -581,6 +605,8 @@ impl Form {
             Form::Semal => "semal",
             Form::Palash => "palash",
             Form::Mahua => "mahua",
+            Form::Wormwood => "wormwood",
+            Form::Sagebrush => "sagebrush",
         }
     }
 
@@ -635,9 +661,10 @@ impl Form {
     /// saltcedar's pink, through the Tarim's summer; at Svalbard the mountain avens' white, in
     /// the summer's first weeks, and the cottongrass's wool (`fruits`) at its end; and at Tadoba
     /// the teak's white sprays through the rains, and the semal's crimson and the palash's orange
-    /// on their bare crowns late in the dry season.
+    /// on their bare crowns late in the dry season; and the wormwood's spikes of small yellow
+    /// heads, late in the summer.
     pub fn blossoms(self) -> bool {
-        matches!(self, Form::Wattle | Form::DatePalm | Form::SausageTree | Form::Caragana | Form::Saltcedar | Form::Cottongrass | Form::Avens | Form::Teak | Form::Semal | Form::Palash)
+        matches!(self, Form::Wattle | Form::DatePalm | Form::SausageTree | Form::Caragana | Form::Saltcedar | Form::Cottongrass | Form::Avens | Form::Teak | Form::Semal | Form::Palash | Form::Wormwood)
     }
 
     /// Whether what it shows in its weeks (`blossoms`) is its fruit and not its flowers: the date
@@ -2258,6 +2285,47 @@ pub fn plant(green: &mut Greenery, site: &Site, pl: &Plant, pal: &Palette) {
             green.leaves.ball(p + Vec3::Y * 0.05 * s - lean * 0.02 * s + side * 0.017 * s, 0.02 * s, 0.016 * s, 6, 2, shade(c, 1.04), t + 2.6);
             limbs(&mut green.bare, p, s * 0.8, t, bark);
         }
+        Form::Wormwood => {
+            // the wormwood: a low, dense cushion of silver-grey leaves, wider than it is high, and
+            // a lesser one against it, the year round; late in the summer three or four flowering
+            // stems up out of it (`blossom`, shown in its weeks), each a narrow spike of small
+            // yellow heads tapering from within the cushion, as fine as the far view draws, the
+            // outer ones lower
+            let c = var(*f.wormwood, 3.9);
+            green.evergreen.ball(p + Vec3::Y * 0.0012 * s, 0.0036 * s, 0.0016 * s, 6, 2, c, t);
+            green.evergreen.ball(p + lean * 0.0034 * s + Vec3::Y * 0.001 * s, 0.0024 * s, 0.0013 * s, 5, 2, shade(c, 0.93), t + 1.7);
+            let gold = *f.wormwood_flowers;
+            let n = 3 + (pl.tint * 9.0) as usize % 2;
+            for i in 0..n {
+                let a = t + 0.6 + i as f32 * std::f32::consts::TAU / n as f32;
+                let foot = p + Vec3::new(a.cos(), 0.0, a.sin()) * (0.0008 + 0.0008 * (i % 2) as f32) * s + Vec3::Y * 0.0006 * s;
+                let high = (0.0052 - 0.0006 * (i % 2) as f32) * s;
+                green.blossom.frustum_turned(foot, 0.0011 * s, 0.0, high, 3, a, 0.0, shade(gold, 0.94 + 0.06 * (i % 2) as f32), None);
+            }
+        }
+        Form::Sagebrush => {
+            // the big sagebrush: a short, thick stem of grey, shredding bark, forking near the
+            // ground into three or four crooked stems that lean out and rise, each bent once; an
+            // uneven clump of silver grey-green leaves over each stem's end and a broad, flat one
+            // over the fork, so that the crown is flat-topped and uneven, the grey stems showing
+            // beneath it; evergreen
+            let bark = *f.sagebrush_bark;
+            let b = &mut green.evergreen;
+            let knee = p + Vec3::Y * 0.0022 * s + lean * 0.0008 * s;
+            b.beam(p, knee, 0.003 * s, shade(bark, 0.9));
+            let c = var(*f.sagebrush, 4.9);
+            let n = 3 + (pl.tint * 7.0) as usize % 2;
+            for i in 0..n {
+                let a = t + 0.5 + i as f32 * std::f32::consts::TAU / n as f32 + 0.4 * ((pl.tint * 13.0 + i as f32 * 0.37).fract() - 0.5);
+                let out = Vec3::new(a.cos(), 0.0, a.sin());
+                let elbow = knee + out * 0.0027 * s + Vec3::Y * 0.003 * s;
+                let end = elbow + out * (0.0015 + 0.0007 * (i % 2) as f32) * s + Vec3::Y * (0.0035 + 0.0008 * (i % 3) as f32) * s;
+                b.beam(knee - Vec3::Y * 0.0004 * s, elbow, 0.0022 * s, bark);
+                b.beam(elbow, end, 0.002 * s, shade(bark, 1.06));
+                b.ball(end + Vec3::Y * 0.0012 * s, 0.0043 * s, 0.003 * s, 6, 2, shade(c, 0.92 + 0.05 * (i % 3) as f32), t + i as f32 * 1.6);
+            }
+            b.ball(knee + Vec3::Y * 0.0076 * s, 0.0052 * s, 0.0026 * s, 6, 2, shade(c, 1.04), t + 0.4);
+        }
     }
 }
 
@@ -2434,6 +2502,10 @@ mod tests {
                 // birch, the avens and the polar willow lowest, flat on the ground)
                 Form::Cottongrass | Form::BellHeather => assert!(tall < 0.018, "{} is {tall} tall", form.name()),
                 Form::Avens | Form::PolarWillow => assert!(tall < 0.004, "{} is {tall} tall", form.name()),
+                // (the wormwoods a hand or two high, and their flowering stems to the knee; the
+                // big sagebrush to the waist or the shoulder)
+                Form::Wormwood => assert!((0.004..0.008).contains(&tall), "{} is {tall} tall", form.name()),
+                Form::Sagebrush => assert!((0.009..0.02).contains(&tall), "{} is {tall} tall", form.name()),
                 Form::Golpata | Form::Hental => assert!((0.025..0.06).contains(&tall), "{} is {tall} tall", form.name()),
                 Form::Cactus => assert!((0.04..0.09).contains(&tall), "{} is {tall} tall", form.name()),
                 Form::Juniper => assert!((0.025..0.06).contains(&tall), "{} is {tall} tall", form.name()),
@@ -2583,6 +2655,30 @@ mod tests {
     }
 
     /// A plant of a form drawn as the tests draw it: of size 1, its tint and turn the same.
+    #[test]
+    fn the_wormwood_lies_low_and_the_sagebrush_stands_over_its_stems() {
+        // the wormwood's cushion wider than it is high, and its flowering stems up over it, from
+        // within it and not past its edge
+        let pal = Palette::standard();
+        let worm = built(Form::Wormwood, &pal);
+        let (lo, hi) = worm.evergreen.bounds().unwrap();
+        assert!(hi.x - lo.x > 2.0 * hi.y && hi.z - lo.z > 1.5 * hi.y, "{lo:?} {hi:?}");
+        let (flo, fhi) = worm.blossom.bounds().unwrap();
+        assert!(fhi.y > 1.5 * hi.y && flo.x > lo.x && fhi.x < hi.x && flo.z > lo.z && fhi.z < hi.z, "{lo:?} {hi:?} {flo:?} {fhi:?}");
+        // the sagebrush over twice the wormwood's height with its flowers, its crown a little
+        // wider than it is tall, and its stems showing under it: the lowest of its silver-grey
+        // well off the ground
+        let sage = built(Form::Sagebrush, &pal);
+        let (lo, hi) = sage.evergreen.bounds().unwrap();
+        let wide = (hi.x - lo.x).min(hi.z - lo.z);
+        assert!(hi.y > 2.0 * tall(&worm) && wide > hi.y && wide < 1.8 * hi.y, "{lo:?} {hi:?}");
+        // (its leaves greener than red and its bark redder than green, however a face is shaded)
+        let (leaf, bark) = (*pal.flora.sagebrush, *pal.flora.sagebrush_bark);
+        assert!(leaf[1] > leaf[0] && bark[0] > bark[1]);
+        let under = sage.evergreen.pos.iter().zip(&sage.evergreen.col).filter(|(_, c)| c[1] > c[0]).map(|(q, _)| q[1]).fold(f32::MAX, f32::min);
+        assert!(under > 0.35 * hi.y, "its crown from {under}, {} tall", hi.y);
+    }
+
     fn built(form: Form, pal: &Palette) -> Greenery {
         let mut g = Greenery::default();
         plant(&mut g, &Site::level(Vec3::ZERO, 0.0), &Plant { form, size: 1.0, tint: 0.4, turn: 0.7 }, pal);

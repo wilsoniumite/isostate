@@ -264,7 +264,8 @@ pub enum Habit {
     /// cork oak over the vera's grazed lawns and the lentisk's thickets on the sand; and Hustai's,
     /// the Siberian elm, alone or a few together, and the caragana over the steppe's grass; and the
     /// Tarim's, the saltcedar over the floodplain's grass and the desert's earth, and the saxaul on
-    /// its earth and sand
+    /// its earth and sand; and the wormwoods and the sagebrush over the steppe's grass and the cold
+    /// desert's earth
     Open,
     /// a mangrove: it stands in the mud the salt tides cover and leave, its roots up out of it to
     /// breathe, and the mud is its floor on any kind of ground; it grows only where the tides come
@@ -295,6 +296,8 @@ pub fn habit(form: Form) -> Habit {
         // and the palash, which stand alone on the rock and in the grass
         Form::Teak | Form::Ain | Form::Semal | Form::Mahua | Form::Bamboo => Habit::Deciduous,
         Form::GhostTree | Form::Palash => Habit::Open,
+        // the wormwoods and the sagebrush, over the steppe's grass and the cold desert's earth
+        Form::Wormwood | Form::Sagebrush => Habit::Open,
         Form::Sundari | Form::Keora | Form::Baen | Form::Gewa | Form::Golpata | Form::Hental | Form::Goran => Habit::Mangrove,
     }
 }
