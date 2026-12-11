@@ -95,3 +95,48 @@ fn the_delta_in_deep_time_moves_the_land_and_keeps_its_books() {
     // the 500 m wear runs on the land deep time left
     assert_ne!(wear(&q).fingerprint(), wear(&p).fingerprint(), "the 500 m wear did not see deep time's deltas");
 }
+
+/// The ice-age sea's sawtooth (`ice.sawtooth`, lowland-d): off, the sea
+/// stands its whole fall in every glacial step; on, it falls a share at a
+/// time and stands its whole fall only in a phase's last step. Over the
+/// middle grid's schedule as the game comes (12 steps, 2 cycles, three
+/// quarters glacial) it stands on average half its fall below today's.
+#[test]
+fn the_sawtooth_lowers_the_sea_a_step_at_a_time() {
+    use isostate_globe::ice::{falls, schedule};
+    let sched = schedule(8, 2, 0.75);
+    assert_eq!(sched, [true, true, true, false, true, true, true, false]);
+    assert_eq!(falls(&sched, 120.0, false), [120.0, 120.0, 120.0, 0.0, 120.0, 120.0, 120.0, 0.0]);
+    assert_eq!(falls(&sched, 120.0, true), [40.0, 80.0, 120.0, 0.0, 40.0, 80.0, 120.0, 0.0]);
+    let f = falls(&schedule(12, 2, 0.75), 120.0, true);
+    assert_eq!(f.iter().sum::<f64>() / f.len() as f64, 60.0);
+}
+
+/// The drowned valleys filled by their rivers (`ice.river_fill`) and the
+/// sawtooth (lowland-d): off, the planet is as it was (the first test); each
+/// on, with the delta's front, moves the worn land and not the plates or the
+/// rock, and the books still balance.
+#[test]
+fn the_river_fill_and_the_sawtooth_move_only_the_worn_land() {
+    let s = small();
+    assert!(!s.ice.river_fill && !s.ice.sawtooth);
+    let mut d = s.clone();
+    d.set("wear.delta", "true").unwrap();
+    // glacial phases of three steps on the middle grid (the small wear's
+    // phases are a step long, where the sawtooth has nothing to do)
+    d.set("wear.steps_mid", "8").unwrap();
+    let p = make(3, &d);
+    let base = wear(&p);
+    for name in ["ice.river_fill", "ice.sawtooth"] {
+        let mut t = d.clone();
+        t.set(name, "true").unwrap();
+        let q = make(3, &t);
+        assert_eq!((q.fingerprint(), q.rock_fingerprint()), (p.fingerprint(), p.rock_fingerprint()), "{name} moved the plates or the rock");
+        let w = wear(&q);
+        assert_ne!(w.fingerprint(), base.fingerprint(), "{name} moved nothing");
+        for b in &w.books[..w.levels.len()] {
+            let out = b.front_km3 + b.deep_km3;
+            assert!((out - b.to_sea_km3).abs() <= 1e-6 * b.to_sea_km3, "{name}: brought to the sea {} km³, on the front and in the deep {out}: {b:?}", b.to_sea_km3);
+        }
+    }
+}

@@ -2452,6 +2452,9 @@ pub fn wear(p: &Planet) -> Worn {
             is.cycles
         };
         let sched = ice::schedule(steps.max(1), cycles, is.glacial_share);
+        let falls = ice::falls(&sched, fall, is.sawtooth);
+        // how far the sea stands below today's in the step being worn, m
+        let mut sea_fall = 0.0f64;
         let to_pg = if iced { blocks(&cur.grid, pg) } else { Vec::new() };
         let mut glacial = false;
         let mut gair: Option<ice::Air> = None;
@@ -2494,7 +2497,7 @@ pub fn wear(p: &Planet) -> Worn {
                 }
             }
         };
-        for &g in sched.iter() {
+        for (si, &g) in sched.iter().enumerate() {
             if g != glacial {
                 if g {
                     // into an ice age: the colder world run on the land as it
@@ -2506,8 +2509,9 @@ pub fn wear(p: &Planet) -> Worn {
                     cur.runoff = per_second(&cur.grid, &read(cg, &gr, &cur.grid));
                     cur.evap = per_second(&cur.grid, &read(cg, &ge, &cur.grid));
                     gair = Some(ice::air(&gl.climate, pg));
+                    sea_fall = falls[si];
                     for c in 0..nc {
-                        cur.z[c] += fall;
+                        cur.z[c] += sea_fall;
                         if cur.sea[c] && cur.z[c] > 0.0 {
                             cur.sea[c] = false;
                         }
@@ -2521,14 +2525,18 @@ pub fn wear(p: &Planet) -> Worn {
                     cur.gice = ph.h;
                     cur.gsea = cur.sea.clone();
                     for c in 0..nc {
-                        cur.z[c] -= fall;
+                        cur.z[c] -= sea_fall;
                         cur.ice[c] = 0.0;
                     }
+                    sea_fall = 0.0;
                     // the sea rises into the valleys the rivers cut to its
                     // lower level; the mud of the estuaries and marshes fills
                     // back what it drowns shallowly, so the deep valleys stay
-                    // drowned (rias) and the plains between them come back
-                    if is.fill_m > 0.0 {
+                    // drowned (rias) and the plains between them come back.
+                    // With `Ice::river_fill` nothing is raised here: the
+                    // rivers now reach the sea at their valleys' heads, and
+                    // their load fills the valleys from there by the front
+                    if is.fill_m > 0.0 && !is.river_fill {
                         let mut wet = cur.sea.clone();
                         drown(&cur.grid, &cur.z, &[], &mut wet);
                         for c in 0..nc {
@@ -2550,6 +2558,17 @@ pub fn wear(p: &Planet) -> Worn {
                     }
                 }
                 glacial = g;
+            } else if g && falls[si] != sea_fall {
+                // the sawtooth (`Ice::sawtooth`): the sea falls further as
+                // the world's ice grows through the phase
+                let more = falls[si] - sea_fall;
+                for c in 0..nc {
+                    cur.z[c] += more;
+                    if cur.sea[c] && cur.z[c] > 0.0 {
+                        cur.sea[c] = false;
+                    }
+                }
+                sea_fall = falls[si];
             }
             drown(&cur.grid, &cur.z, &cur.ice, &mut cur.sea);
             erod = erodibility(&cur, &strat);
@@ -2566,7 +2585,7 @@ pub fn wear(p: &Planet) -> Worn {
             // the ice on its own grid, from the ground's mean and the sea
             let ti = Instant::now();
             let air = if glacial { gair.as_ref().unwrap() } else { iair.as_ref().unwrap_or(&today_air) };
-            let bed = mean_by(&to_pg, pg.cells(), |c| cur.z[c], |k| p.height_m[k] as f64 + if glacial { fall } else { 0.0 });
+            let bed = mean_by(&to_pg, pg.cells(), |c| cur.z[c], |k| p.height_m[k] as f64 + if glacial { sea_fall } else { 0.0 });
             let seaf = mean_by(&to_pg, pg.cells(), |c| cur.sea[c] as u8 as f64, |k| (p.height_m[k] <= 0.0) as u8 as f64);
             let psea: Vec<bool> = seaf.iter().map(|&v| v > 0.5).collect();
             let sh = ice::sheet(pg, &pcentre, &bed, &psea, air, &sheet_h, is, lapse);
@@ -2574,7 +2593,7 @@ pub fn wear(p: &Planet) -> Worn {
             // on this grid: the ice fills the ground up to its surface, and
             // carves as it slides, no deeper than the floor
             let rows = ice_on_fine(pg, &sh, &cur, is, &to_pg);
-            let floor = is.floor_m + if glacial { fall } else { 0.0 };
+            let floor = is.floor_m + if glacial { sea_fall } else { 0.0 };
             let yr = dt * 1e6;
             let mut hf: Vec<f32> = rows.iter().map(|v| v.0).collect();
             let mut debris = vec![0.0f64; nc];
