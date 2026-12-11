@@ -1,0 +1,211 @@
+# Hauling by hand: the rates src/hauling.rs reads to give each of matter's rows its hours of haul, the
+# first of the five classes of task (docs/designs/matter-haul.md says what is built on them).
+#
+# Every number sits on a line with its source: the author, the title, the year, the page or article, the
+# public address, and the day it was read (all were opened and read on 11 December 2026, in the full text
+# the Internet Archive gives of each book). Where no source gave the number, the line says "estimated,
+# because ...". A source's day is given with its own length in hours. The rates are those of the years when
+# each kind of work was done by hand at scale (the eighteenth and early nineteenth centuries); what changes
+# after that comes through machines and new rows, never through these numbers.
+#
+# Weights: a pound is 0.45359237 kg, a hundredweight (cwt) 112 lb, a cubic yard 0.764555 m3. Rankine says
+# that for the handling of earth "the labour of those operations varies nearly as the heaviness of the
+# earth" (Manual of Civil Engineering, 1862, art. 194, p. 336): so the hours go by the tonne, and one rate
+# a tonne serves every material, earth, ore, coal, slag and stone alike.
+#
+# The sources (each opened in this sitting):
+#   Rankine 1862   W. J. M. Rankine, A Manual of Civil Engineering (London, 1862),
+#                  https://archive.org/details/manualofcivileng00rankuoft
+#   Rankine 1858   W. J. M. Rankine, A Manual of Applied Mechanics (London, 1858),
+#                  https://archive.org/details/manualappmecha00rankrich
+#   Gillespie 1853 W. M. Gillespie, A Manual of the Principles and Practice of Road-Making (New York, 1853),
+#                  https://archive.org/details/manualofprincipl00gill
+#   Bald 1812      R. Bald, A General View of the Coal Trade of Scotland (Edinburgh, 1812),
+#                  https://archive.org/details/ageneralviewcoa00baldgoog
+#   Galloway 1882  R. L. Galloway, A History of Coal Mining in Great Britain (London, 1882),
+#                  https://archive.org/details/historyofcoalmin00gallrich
+#   Galloway 1898  R. L. Galloway, Annals of Coal Mining and the Coal Trade, first series (London, 1898),
+#                  https://archive.org/details/annalsofcoalmini01gall
+#   Holland 1835   J. Holland, The History and Description of Fossil Fuel, the Collieries, and Coal Trade of
+#                  Great Britain (London, 1835), https://archive.org/details/historydescripti00holluoft
+#   Percy 1864     J. Percy, Metallurgy: Iron and Steel (London, 1864),
+#                  https://archive.org/details/metallurgyartex02percgoog
+#   Peele 1918     R. Peele, Mining Engineers' Handbook (New York, 1918),
+#                  https://archive.org/details/miningengineers00peelgoog
+#   Pryce 1778     W. Pryce, Mineralogia Cornubiensis (London, 1778),
+#                  https://archive.org/details/mineralogiacorn00prycgoog
+
+[rates]
+
+# Filling a tonne into barrows by the shovel, hours. Rankine 1862, art. 194, pp. 337-338: a shoveller keeps
+# one line of wheelers at work and the cutting advances, a shoveller, "20 cubic yards of loose sand, or
+# mould, or 16 cubic yards of clay, or compact earth" a day; their weights, p. 317: dry sand 2,400 lb a cubic
+# yard, clay 3,240 to 3,645 (taken at 3,442). The day is ten hours: Rankine reckons shovelling and wheeling
+# earth at ten hours a day in his table of a man's daily work (Rankine 1858, art. 695, p. 626). Sand:
+# 48,000 lb, 21.77 t, 0.459 h/t; clay: 55,080 lb, 24.98 t, 0.400 h/t; the mean of the two, 0.43. A check,
+# not used: Gillespie 1853, pp. 127-128 (the trials at Fort Adams, a labourer's day of ten hours at a
+# dollar): loosening, filling and dropping cost 4.2 cents a cubic yard, 0.42 hours, 0.27 to 0.34 h/t at
+# Rankine's weights of gravel and clay.
+fill_h_t = 0.43
+
+# Wheeling a tonne in a barrow on the level, hours a tonne-kilometre (the empty barrow's return and the
+# tipping included). Rankine 1862, art. 194, p. 337: "a shoveller takes about as long to fill an ordinary
+# barrow with earth as a wheeler takes to wheel a full barrow about 100 or 120 feet, on a horizontal plank,
+# and return with an empty barrow". So a stage of 110 ft (33.5 m) costs the filling's 0.43 h/t: 12.8 h a
+# tonne-km. A check, not used: Gillespie 1853, p. 128, "the cost, after loading, of removing the earth 100
+# feet, was, in barrows, 4.43 cents per cubic yard", 0.443 hours a cubic yard a 30.5 m: 9.3 h a tonne-km for
+# clay, 11.9 for gravel, at Rankine's weights.
+wheel_h_tkm = 12.8
+
+# Putting underground, carrying the coal from the face to the pit bottom, hours a tonne-km. Bald 1812,
+# pp. 133-137: a bearer's load is "at least 170 lbs", and where the pit is too deep to carry to the hill the
+# distance to the pit bottom "may be stated at 280 yards. This journey they will perform thirty times with
+# the weight above mentioned, in the space of ten hours". 5,100 lb, 2.313 t over 256 m: 0.592 tonne-km in
+# ten hours, 16.9 h a tonne-km (the ascent of the coal's slope, 700 ft a day, is in it and not taken apart).
+# Carrying on the back was the way of the eastern Scottish pits through the eighteenth century.
+put_h_tkm = 16.9
+
+# Hewing coal and filling it into the corf at the face, hours a tonne. Holland 1835, about p. 300, quoting
+# the pitmen's own Appeal to Coal Owners and Viewers (Newcastle, 1826): a hewer at "twelve corves each day,
+# at 6s. 6d. per score"; Galloway 1898, p. 468, the coalowners' committee of 1832: two-thirds of the hewers
+# made 4s. a day "in six hours, and the remaining one-third the same sum in seven hours", eight hours being
+# the customary day (4s. at 6s. 6d. a score is 12.3 corves, so the two agree); the corf, Galloway 1898,
+# p. 178: "corves, containing 14 or 15 pecks (about 4 1/2 cwt.) each", on the Tyne about 1700. Twelve corves
+# of 4.5 cwt, 2.743 t, in 6 1/3 hours: 2.31 h/t. The corf's size is a century older than the count of corves:
+# the Tyne's corf grew over the century, so this is high rather than low.
+hew_coal_h_t = 2.31
+
+# Rock broken at the face by boring and blasting with powder, hours a tonne, at two hardnesses. Rankine
+# 1862, art. 207, pp. 345-346: a day's work a man in jumping holes is 100 to 150 cylindrical inches in granite
+# by hammering and 500 to 700 in limestone (taken at 125 and 600); a pound of powder fills 38.2 cylindrical
+# inches of a hole an inch across; the rock loosened is 7,000 to 14,000 times the powder's weight, "on an
+# average at 10,000 : 1". Two further numbers are estimated, because Rankine gives neither: the powder fills
+# half the hole's depth ("part of the depth of the hole is filled", the rest being tamping), and the day is
+# ten hours, as in his table of a man's daily work (Rankine 1858, art. 695). Granite: 125 x 0.5 / 38.2 x
+# 10,000 = 16,361 lb, 7.42 t a day, 1.35 h/t; limestone: 600 inches, 35.6 t a day, 0.28 h/t. The rows of
+# matter that break rock at the face take this as the boring's hours; loading the broken rock is the filling.
+rock_soft_h_t = 0.28
+rock_hard_h_t = 1.35
+
+# The hardness of the two rocks above, Mohs, for the rule between them: limestone is calcite (3), and
+# granite is taken at 6.5, the mean of quartz (7) and feldspar (orthoclase 6), its two chief minerals, as
+# data/minerals.csv gives them. The rule (src/hauling.rs, `break_h_t`): hours a tonne go geometrically with
+# the ore's mean Mohs hardness (its minerals' weighted by mass, as rules.rs's `work_index` reads it) through
+# the two points, rock_soft_h_t x (rock_hard_h_t / rock_soft_h_t) ^ ((mohs - 3) / 3.5). Two points fix it;
+# the shape between and beyond them is estimated, because no source read gives a third hardness.
+rock_soft_mohs = 3.0
+rock_hard_mohs = 6.5
+
+# Quarrying stone in blocks by wedges, hours a tonne: a check, used by no row (matter's quarries give lime,
+# sand, clay and gypsum, not blocks). Rankine 1862, art. 207, p. 344: "Gauthey's estimate of the labour of
+# this operation, per cubic yard of rock, is about 0.4 of a day's work of a man"; limestone weighs 4,560 to
+# 4,720 lb a cubic yard (p. 344, taken at 4,640, 2.105 t); ten hours a day as above: 1.90 h/t.
+quarry_stone_h_t = 1.90
+
+# Spalling and cobbing ore (breaking it by sledge and hammer to a size for the stamps), hours a tonne: a
+# check only. Pryce 1778 describes both (about p. 235, in "Of dressing copper and lead ores": "spaling with sledges, or cobbing with hammers to a
+# proper size", the cobbers being girls breaking it on large stones), but no rate a day or a tonne was found
+# in this sitting, so the check is not made and no number is written.
+
+# The lead of putting underground, metres from the face to the pit bottom. Galloway 1882, chap. IX, pp.
+# 84-85, of the pits before horses went below: "the coal lying within a radius of two hundred yards in all
+# directions from the shaft being considered a sufficient extent to be worked by one pit". The mean distance
+# from the centre of a disc to its points is two-thirds of its radius: 133 yards, 122 m.
+put_lead_m = 122.0
+
+# The lead inside a works, metres: one stage of the barrow. Gillespie 1853, p. 157: "On a level the length
+# of a stage is usually from 60 to 100 feet" (taken at 80 ft, 24.4 m). That one stage is a works' lead is
+# estimated, because no source read gives the distances inside a works; the kinds below that differ say why.
+lead_m = 24.4
+
+# The putting lead by band of depth (deposits.rs's DEPTHS): every band takes Galloway's one field,
+# estimated, because the one source gives the field of shallow pits only, and a deeper shaft's field is not
+# known to be larger or smaller; a source for the deep bands would replace these.
+[[put]]
+band_m = [0.0, 100.0]
+lead_m = 122.0
+[[put]]
+band_m = [100.0, 500.0]
+lead_m = 122.0
+[[put]]
+band_m = [500.0, 1500.0]
+lead_m = 122.0
+[[put]]
+band_m = [1500.0, 3000.0]
+lead_m = 122.0
+[[put]]
+band_m = [3000.0, 6000.0]
+lead_m = 122.0
+
+# Stripping: tonnes of overburden moved for each tonne of ore won, by the deposit's method. The overburden is
+# filled and wheeled once over the kind's lead to its tip; its lift, if any, is energy and not counted here.
+[[strip]]
+method = "open_pit"
+# Peele 1918, the section on rock excavation, p. 202 of it, on the Mesabi range's open pits: "a column of ore 1 sq yd in area by 36 ft deep, with 65 ft of
+# overburden", where a ton of ore is "say 0.5 cu yd"; so 0.90 cubic yards of overburden a short ton of ore,
+# 0.99 a tonne; at 3,000 lb a cubic yard (between Rankine's gravel and clay, 1862, p. 317) 1.36 t/t. Peele's
+# limit of the method agrees: "not more than 1 cu yd of overburden to 1 ton", 1.5 t/t. A pit worked by steam
+# shovels; a hand-worked open cast would have stopped at less, which no source read gives.
+t_per_t = 1.36
+[[strip]]
+method = "quarry"
+# estimated, because no source read gives it: a quarry's face is stone almost to the turf, a tenth of a
+# tonne of soil for each tonne of stone
+t_per_t = 0.1
+[[strip]]
+method = "placer"
+# estimated, because no source read gives it: the barren gravel over a placer's pay streak, a tonne for each
+# tonne washed
+t_per_t = 1.0
+[[strip]]
+method = "bog"
+# estimated: peat is cut from the surface, with nothing above it
+t_per_t = 0.0
+
+# Deposits got by digging alone, with no breaking at the face: loose or earthy ground that the shovel takes
+# (Rankine 1862, art. 194, p. 336: "Loose sand and gravel, soft vegetable mould and peat, can be dug with the
+# shovel or the spade alone"). Placers and bogs are so by their method. Which other types are loose is
+# estimated, because data/deposits.toml does not say: sands, clays, laterites, bauxite and lake beds.
+loose = ["silica sand", "fireclay and kaolin", "ion-adsorption clay", "borate lake beds", "bauxite", "nickel laterite"]
+
+# The kinds of process (data/kinds.toml) that differ from one stage's lead or handle their charge again.
+# `rehandle` is how many times more the charge (every input with mass) is filled and wheeled over the lead:
+# not rules.rs's unit operations, which were written for 1900's pace.
+[[kind]]
+name = "roasting and smelting"
+# a furnace's charge is barrowed from the stock to the furnace's top and tipped in: Percy 1864, pp. 484-486
+# ("the charging-plate is so placed as to prevent the nose of the barrow projecting any distance into the
+# furnace") and the blowing-in at Ebbw Vale, its charge reckoned in barrows ("18 barrows of coke, of 7 cwts.
+# each"). The lead, two stages, is estimated, because Percy gives no distance: the ore and fuel lie in yards
+# beside the furnace bank.
+rehandle = 1.0
+lead_m = 48.8
+[[kind]]
+name = "ironworks"
+# as roasting and smelting (Percy 1864, pp. 484-486); the lead estimated as two stages, as there
+rehandle = 1.0
+lead_m = 48.8
+[[kind]]
+name = "lime and cement"
+# estimated, because no source read gives it: a kiln is charged at its top, as a furnace is
+rehandle = 1.0
+[[kind]]
+name = "charcoal and coke"
+# estimated, because no source read gives it: the wood is stacked into the clamp, the coal into the oven
+rehandle = 1.0
+[[kind]]
+name = "ceramics and glass"
+# estimated, because no source read gives it: the ware is set in the kiln and drawn from it
+rehandle = 1.0
+[[kind]]
+name = "structures"
+# estimated, because no source read gives it: the material goes from the yard to its place, two stages
+lead_m = 48.8
+[[kind]]
+name = "buildings"
+# estimated, as structures
+lead_m = 48.8
+[[kind]]
+name = "ways and waterways"
+# estimated, as structures
+lead_m = 48.8
