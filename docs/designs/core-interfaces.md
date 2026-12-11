@@ -3,6 +3,11 @@
 Written on 11 December 2026, on her yes of that day (`docs/BACKLOG.md`, "Matter from the world", "Her yes,
 11 December"). It is a page and nothing else: no code is built from it yet, and no island moved.
 
+Later the same day she agreed the route by which matter becomes the core ([matter-route.md](matter-route.md)).
+The route changed interface 3, which is now a price abroad for goods that can be traded and never for land, and
+it timed interface 2, whose rules for co-products go into the core behind a switch by early January. Both are
+carried below.
+
 The matter proof of concept (`crates/isostate-matter`) grew a production tree from the world's elements and
 priced it with one cost recursion. Its verdict found five things the core decides today by writing content by
 hand, and recommended that four of them go into steps 3 to 5 of the order toward a stable core while those
@@ -14,7 +19,8 @@ The four:
 
 1. **methods that can have several outputs**, even while every method has one;
 2. **a market that prices co-products and rations a full site**;
-3. **a price abroad for every input nobody makes**, so that the region is never closed;
+3. **a price abroad for goods that can be traded, never for land**, so that no good's price climbs without end,
+   while land and sites are rationed by rent;
 4. **demand by need**, each need with several ways to meet it, never demand for one product.
 
 For each this page says what the core does today, with file and line (on `main` at fad2bf9c); why that is not
@@ -32,16 +38,22 @@ the four, and where one of them should change.
 - **The market for co-products and full sites.** Each good's price already follows its own stock, but it
   cannot fall below a twentieth of its base price, a glut of one good puts a works on short time, and a works
   takes ground by rules of room, not by a bid. The interface: a co-product nobody wants falls to nought and is
-  thrown away; a full site goes to the works that bid most for it. Built in step 5, at its heart.
-- **A price abroad.** Today no good crosses the sea, and a ceiling of 40 times the base price stands in for
-  one. The interface: every good has a price abroad, by year, in the world's table; on the settled island no
-  ship carries goods, and that price is the price at which a buyer goes without. Built in step 5 (its "door
-  abroad"), with the ways' ground in step 3.
+  thrown away; a full site goes to the works that bid most for it. First a probe in matter's crate, its pass
+  mark written before it runs; then the rules for co-products in the core behind a switch by early January,
+  tried on the gasworks' coke and a pasture's mutton; the market of plants and the full site's auction in
+  step 5, at its heart.
+- **A price abroad for goods that can be traded, never for land.** Today no good crosses the sea, and a
+  ceiling of 40 times the base price stands in for one. The interface: every good that can be traded has a
+  price abroad, by year, in the world's table. The settled island stays alone by default and trade abroad is a
+  setting; alone, that price is the price at which a buyer goes without. Land and sites have no price abroad:
+  they are rationed by rent and never capped, and demand by need keeps their rents finite. Built in step 5
+  (its "door abroad"), with the ways' ground in step 3.
 - **Demand by need.** The households already buy needs, each met by several goods. Left: needs met by one good
   (food by grain, care by care), and the ways' and the land's bills written in code as named goods. Step 3
   puts the ways' bills on their cards; step 4 the land machines'; step 5 the plants'.
-- **Pieces in flight.** None undoes an interface. Roles' part 2 should carry interface 1, and two later stages
-  of step 4 (the base per good, and husbandry bought) should each change a line (below).
+- **Pieces in flight.** None undoes an interface. Step 4's first chain is on main and undid none. Roles' part 2,
+  in flight, carries interface 1, and two later stages of step 4 (the base per good, and husbandry bought, now
+  in flight) should each change a line (below).
 
 ## The cases they must survive
 
@@ -176,10 +188,25 @@ ever, and its glut would put the copper works on short time, which is the wrong 
   what lets such a market settle (7 of 7 decades at the game's width of 0.25, 0 of 7 at none), at 6 per cent
   more hours than the cheapest ways.
 
+**When, from the route** ([matter-route.md](matter-route.md), "When"). The rules for co-products do not wait
+for step 5:
+
+- **First, the probe of joint products, in matter's crate.** The core's own rule of stock and price is copied
+  into matter's bench and run on copper and sulphur, wool and mutton, the refinery's split and a full deposit.
+  Its pass mark is written before it runs. It touches no core file.
+- **Then, by early January, the rules go into the core behind a switch** born off, so that no golden hash
+  moves. They are tried on the game's own joint products: the gasworks' coke, which the content nets out of its
+  coal today, and a pasture's mutton. Each co-product must be steady within a tenth inside 36 months. While the
+  switch is on, a content with two outputs on a method or a sector is no longer refused (interface 1).
+
+The probe and that trial are one of the two points that can stop matter's move ([matter-route.md](matter-route.md),
+"When"). A chain that will not settle can be netted into one row, as the gasworks' coke is today.
+
 **Which step, which piece, what it must show.** Step 5: this is the market of plants. Its design study (three
-designs and a judge) takes the four rules as binding, and every design must say how it meets them. The piece that
-builds them comes first in step 5's building, behind a switch born off. It must show, on a test island laid by a
-content overlay:
+designs and a judge) takes the four rules as binding, and every design must say how it meets them. The three
+rules for co-products are in the core by then, behind their switch; the full site's auction, which replaces
+the rules of room, is step 5's own and comes first in its building, behind a switch born off. Together they
+must show, on a test island laid by a content overlay:
 
 - *copper and sulphur.* A smelter makes both and little sulphur is wanted. Sulphur's price falls to nought and
   stays there, the surplus is thrown away (the books: made equals sold, plus thrown away, plus the change in
@@ -200,7 +227,7 @@ auction each rewrite that decision a second time, which is what step 5's own out
 apart, that decision and its numbers would be written twice"). And the price floor of a twentieth stays on the
 gauge as a number chosen by hand.
 
-## 3. A price abroad for every input nobody makes
+## 3. A price abroad for goods that can be traded, never for land
 
 **What the core does today.**
 
@@ -229,30 +256,35 @@ ceiling and floor (two numbers on the gauge) at which goods neither arrive nor l
 the crust, every element worked from deposits takes goods down when its deposits are gone (silicon 261 goods of
 2,353), and the ceiling is the only thing standing between the island and a price without end.
 
-**The tension with the game's name, and my answer.** "A region never closed" sits badly with an isolated state.
-I would keep both. The interface is a price abroad *in the core's shape*, not trade by default:
+**The interface, as the route decided it** (11 December; [matter-route.md](matter-route.md), "Decided, with
+reasons"). Until then this page asked for a price abroad for every input nobody makes, land included, with the
+living abroad as land's price. That changed because a price abroad on land would cap the rents of land and
+sites, and those rents are what the cost recursion is for. Now:
 
-- Every good has a price abroad, a path by year, in the world's table: the table that already holds each idea's
-  year abroad (`data/abroad.toml`, and history's table on step 4's branch). It is counted in the units the
-  ceiling rides on today, so that it keeps its meaning as money's value drifts.
-- A setting of the start says which goods ships carry. On the settled island they carry none, and then the price
-  abroad is the price at which the buyer goes without: today's ceiling, made explicit, read from history and
-  not set at 40 times the base. At landfall with ships, goods come in at the price abroad plus freight and go
-  out at the price abroad less freight, which is then a co-product's floor.
-- A non-produced input (a square, a deposit, a forest) has a rent that rations it, and no bid can pass what the
-  good it yields is worth at the price abroad less the cost of working it.
-- For land itself the price abroad is the living abroad that `immigration.rs` already keeps: people leave land
-  that is too dear when they can live better over the sea. On the settled island that door stays shut, and the
-  land's backstop is the households' own budget, which `econ::les` already respects.
+- **Every good that can be traded has a price abroad,** a path by year, in the world's table: the table that
+  already holds each idea's year abroad (`data/abroad.toml`, and history's table, `data/abroad_history.toml`,
+  on main since step 4's first stage landed, asleep). It is counted in the units the ceiling rides on today,
+  so that it keeps its meaning as money's value drifts.
+- **The settled island stays alone by default,** as the game's name says, and trade abroad is a setting of the
+  start. Alone, no ship carries goods, and the price abroad is the price at which the buyer goes without:
+  today's ceiling, made explicit, read from history and not set at 40 times the base. With ships (at landfall,
+  or by the setting), goods come in at the price abroad plus freight and go out at the price abroad less
+  freight, which is then a co-product's floor.
+- **Land and sites have no price abroad.** A square, a deposit's reach and a stand of forest are rationed by
+  rent and never capped.
+- **Demand by need keeps those rents finite** (interface 4). Households can go without, as `econ::les` already
+  lets them, so no demand is fixed, and a closed region with no fixed demand does not need a cap on its land.
+  Matter's land exploded because its demand was fixed.
 
 **Which step, which piece, what it must show.** Step 5, in the piece its outline already names: "the door abroad
 at the world's price as a ceiling and a floor". This page adds two things to it. The floor must be allowed to be
-nought for a good nobody abroad takes. The door covers every non-produced input, not only goods. Born off, its
-first form changes no number: each good's price abroad is today's ceiling, and every reader of
+nought for a good nobody abroad takes. The door covers every good that can be traded, and no land or site.
+Born off, its first form changes no number: each good's price abroad is today's ceiling, and every reader of
 `longrun::ceiling` reads the price abroad instead. It must show:
 
 - a test island on which the only deposit of copper is worked out. Copper's price rises to its price abroad and
-  stops; the works that use it carry on (with ships) or go without (alone). No rent passes the cap;
+  stops; the works that use it carry on (with ships) or go without (alone). The rents of land stay finite with
+  no cap on them;
 - the same on the settled start with no ships: the price stops at the price of going without, and no run fails;
 - the gate's islands on both starts: no run fails.
 
@@ -301,6 +333,7 @@ machines, and later the plants' plant. Each is a good named in code, which no wo
 - A need may have one way for a time, as care has, but the content's check says so: a need with a single way
   is listed, with the reason.
 - A household that cannot afford a need goes short (`econ::les` already does), so going without is always a way.
+  That is what keeps the rents of land and sites finite with no price abroad on them (interface 3).
 
 **Which step, which piece, what it must show.**
 
@@ -322,54 +355,81 @@ content must rewrite each place.
 
 ## Where step 4's pieces in flight meet the four
 
-Step 4 is being built on the chain `night/g-batch-core-general`: `night/g-rules-once`, `-port-tables`, `-roles-1`
-and `-clock-1-causes`, each holding the one before. None of them undoes an interface. One later piece meets one
-squarely, and two later stages should change a line each.
+Step 4's first chain, `night/g-batch-core-general` (`night/g-rules-once`, `-port-tables`, `-roles-1` and
+`-clock-1-causes`), landed on main on 11 December (f1548637), with stage 1 asleep behind `tree.causes`. None
+of it undid an interface. Of the pieces in flight now, one carries interface 1 whole, and two later stages
+should change a line each.
+
+Landed:
 
 - **rules-once** (each rule says its own switch beside its settings). It does not touch the four. Each interface
   will be born off behind a switch declared in its way.
 - **port-tables** (the sixteen goods' decay and opening stock on their cards). It meets interfaces 2 and 3: a
   good's card is where its floor and its price abroad can say they differ from the rule's.
 - **roles-1** (each sector's card says its display class and whether it digs). It keeps `good = "wool"`, one good
-  a sector, and reads it as before. It undoes nothing, but its part 2, which reads the rest of the sectors from
-  the content, is where interface 1 is cheapest: **part 2 should read a sector's (and a method's) outputs as a
-  list, one long today, and give `land.rs`'s bid and the works' margins the run's revenue through one function.**
-  Its counter of goods named in code is the measure of interface 4: step 3's and step 4's pieces should each
-  lower it.
-- **clock-1-causes** (ideas found by their causes, behind `tree.causes`). History's table abroad, with its parts
-  `[idea]` and `[use]`, is the form a `[price]` part fits for interface 3. Nothing to change. Its **stage 2**
-  (readiness a head on one base per good) counts the make of goods, "never its use" (the study's verdict, 2.5).
-  With free disposal a thrown-away co-product would count as made, and a copper smelter dumping sulphur would
-  teach the island sulphuric acid. **Stage 2 should count the make that is kept: made, less thrown away.** It is
-  a line in its rule, and it changes nothing while no method has two outputs.
-- **Stage 6, husbandry bought where it pays** (not built). It reads what a farm's and a pasture's ground earns.
-  **It should read that through the sector's revenue (roles part 2's function)**, so that a pasture's mutton
-  counts when it comes.
+  a sector, and reads it as before. Its counter of goods named in code is the measure of interface 4: step 3's
+  and step 4's pieces should each lower it.
+- **clock-1-causes** (ideas found by their causes, behind `tree.causes`). History's table abroad,
+  `data/abroad_history.toml`, with its parts `[idea]` and `[use]`, is the form a `[price]` part fits for
+  interface 3: a price for each good that can be traded, none for land. Nothing to change.
+
+In flight, or not built:
+
+- **roles, part 2** (`night/g-roles-2`, in flight: the rest of the sectors read from the content). **It carries
+  interface 1:** each method and sector gets a list of outputs, one long today, every place that values a run
+  reads its revenue through one function, and a content with two outputs is refused. No switch is needed,
+  since nothing in the game moves.
+- **Stage 2** (readiness a head on one base per good, not built) counts the make of goods, "never its use" (the
+  study's verdict, 2.5). With free disposal a thrown-away co-product would count as made, and a copper smelter
+  dumping sulphur would teach the island sulphuric acid. **Stage 2 should count the make that is kept: made,
+  less thrown away.** It is a line in its rule, and it changes nothing while no method has two outputs. Once
+  interface 2's switch comes in, by early January, that line has something to read.
+- **Stage 5, history's book** (`night/g-clock-5-book`, in flight). It carries none of the four, and names no good
+  in code for the state's demand, which is step 5's to make a need (interface 4).
+- **Stage 6, husbandry bought where it pays** (`night/g-clock-6-husbandry`, in flight). It reads what a farm's
+  and a pasture's ground earns. **It should read that through the sector's revenue (roles part 2's function,
+  or one written beside it if part 2 has not landed)**, so that a pasture's mutton counts when it comes, as it
+  will in interface 2's trial.
 - **Stage 4, the land's rungs** (not built) is where the land machines' machinery and rails leave the code
   (interface 4, above).
 
-On step 3's side, two of matter's own next pieces meet the four: M2's physical units write a co-product's yields
-from chemistry (interface 1), and M1's card of structures is the first card whose prices come from outside the
-island's markets (interface 3: it must read the price abroad for a material the island does not make).
+On step 3's side, two of matter's own next pieces meet the four, both built in the core beside the order: M2's
+physical units (`night/g-matter-m2-units`, in flight) write a co-product's yields from chemistry (interface 1),
+and M1's card of structures, after the rail chain (`night/g-rail-*`) lands, is the first card whose prices come
+from outside the island's markets (interface 3: it must read the price abroad for a material the island does not
+make).
+
+The route adds one thing to step 4 that is not among the four: the task margin, each method's labour by class
+of task, keyed to kinds of process and not to method names ([matter-route.md](matter-route.md), "The task
+margin"). It meets the roles pieces where they stop. Roles takes sector names out of the rules' code, but the
+tasks' table (`data/tasks.toml`) still names its methods and sectors, as data naming data. The task margin is
+what takes those names away: the classes are read from a method's kind of process, so a method the table never
+named still has its tasks.
 
 ## Where each sits in the order
 
-| interface | step 3, ways as data | step 4, knowledge and the clock | step 5, capital as plants |
-|---|---|---|---|
-| 1. several outputs | (M2's units write the yields) | the type and the run's revenue: roles part 2 | the plants are sized in runs |
-| 2. co-products and full sites | | stage 2 counts make kept; stage 6 reads revenue | the four rules: the market's first piece |
-| 3. a price abroad | a way pays for its ground | the world's table takes prices | the door abroad, for goods and sites |
-| 4. demand by need | the ways' bills on their cards | the land machines' bills on the uses' cards | a plant's plant as data; the state's needs |
+| interface | beside the order (the route) | step 3, ways as data | step 4, knowledge and the clock | step 5, capital as plants |
+|---|---|---|---|---|
+| 1. several outputs | | (M2's units write the yields) | the type and the run's revenue: roles part 2, in flight | the plants are sized in runs |
+| 2. co-products and full sites | the probe in matter's crate; then the rules for co-products behind a switch, by early January | | stage 2 counts make kept; stage 6 reads revenue | the full site's auction; the market of plants on the co-product rules |
+| 3. a price abroad for traded goods | | a way pays for its ground at its rent | the world's table takes prices | the door abroad for goods that can be traded; land and sites by rent; alone by default |
+| 4. demand by need | | the ways' bills on their cards | the land machines' bills on the uses' cards | a plant's plant as data; the state's needs |
+
+Step 5's planned move is also matter's content move ([matter-route.md](matter-route.md), "When"): the game's
+content becomes today's 30 goods compiled from matter, so every island moves once, with all four interfaces in
+the shape the core then has.
 
 ## What this page does not decide
 
-- **How a co-product's price is found within a month.** Matter measured that following costs does not find it
-  and designed nothing in its place. Step 5's three designs each propose a rule, and the four tests above judge
-  them.
+- **How a co-product's price is found within a month.** Matter measured that following costs does not find it.
+  The route's study found that the textbook rule settles on matter's bench (each price moves on its own excess
+  demand, each works decides on its whole revenue), and the probe tries the core's own rule before anything is
+  built. Step 5's three designs each propose a rule, and the four tests above judge them.
 - **The price abroad's numbers.** Each good's path by year is history's, read with its source like the ideas'
   years, and none is chosen to make an island come out right.
-- **Whether the settled island ever trades.** It stays the isolated state unless she says otherwise. The interface
-  only makes the price at which it goes without a number that is read, not set.
+- **Whether the settled island ever trades.** It stays alone by default, as the route decided, and trade abroad
+  is a setting. The interface only makes the price at which it goes without a number that is read, not set.
 - **The spatial recursion** (a good's price at a site is the lower of making it there and hauling it in), which
-  the verdict recommends as matter's next proof of concept. It is not asked for yet. It would sit under
-  interfaces 2 and 3 when it comes.
+  the verdict recommends as matter's next proof of concept. It is not asked for yet. The route puts a line in
+  step 5's brief that answers it in the core's own terms: the core's trade between towns is the spatial price
+  system.
