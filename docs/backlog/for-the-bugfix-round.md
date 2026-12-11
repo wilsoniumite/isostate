@@ -1160,3 +1160,5 @@ Faults found since 19 November 2026 that wait for a round of mending, one to a l
 - [matter-tend] examples/history.rs's summary reads the books, need hours and materials from the base menu, not the year's menu era::menu_at made, so under p.era.hand the books print 1.0e0 and 7.2e1 where off they print 1.0e-13 (from night/g-batch-matter-wave-1a, 2026-12-11)
 - [matter-tend] examples/tasks.rs still prints "haul at nought until matter-haul lands" over its hours by class once haul is on main (from night/g-batch-matter-wave-1a, 2026-12-11)
 - [matter-tend] the rulers command (examples/rulers.rs) reads the base menu, not the year's menu era::menu_at makes, so with --set p.era.hand=1 coal still shows 1.55 h a tonne at the pit, as off, beside matter-rulers' 1745 line of 4.18 (from night/g-batch-matter-wave-1a, 2026-12-11)
+- The viewer's clock line says '1 years to 1900' for a game opened with --advance 149 (from night/g-experimental-shelf, 2026-12-11)
+- No sign of the experimental rules inside a new sandbox: the card at the top left still says 'Simulation · Planet 7' (from night/g-experimental-shelf, 2026-12-11)
