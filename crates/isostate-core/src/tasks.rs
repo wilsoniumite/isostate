@@ -709,6 +709,11 @@ fn top_for_units(kn: &[(f64, f64)], a: f64, u: f64) -> f64 {
 
 // ---------------------------------------------------------------- the state
 
+/// A figure of the yearly record left unwritten while it is nothing.
+fn is_nothing(x: &f64) -> bool {
+    *x == 0.0
+}
+
 /// One year's machines in the works, for the facts and the gauges. Hours are
 /// worker-months a month, the year's mean.
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
@@ -778,6 +783,11 @@ pub struct TasksYear {
     pub farm_hands: f64,
     pub nitrogen_out: f64,
     pub breeding_out: f64,
+    /// The output of the farms whose husbandry stands, under
+    /// `machines.husbandry_bought` (docs/rules/machines.md, "Husbandry bought
+    /// where it pays"); nothing, and not written, while it is off.
+    #[serde(skip_serializing_if = "is_nothing")]
+    pub husbandry_out: f64,
     /// The carting, once a lorry is found (docs/rules/lorry.md; nothing before):
     /// its work a month (as by hand), the share of its hauling the lorries in
     /// place did and the share meant, the hands an hour of its work took (1 by
@@ -818,8 +828,9 @@ struct Acc {
     land_value: f64,
     run_used: Vec<f64>,
     use_run: Vec<[f64; 2]>,
-    /// The farms: output, hands, and output with nitrogen and with breeding.
-    farm: [f64; 4],
+    /// The farms: output, hands, and output with nitrogen, with breeding and
+    /// (under `machines.husbandry_bought`) with husbandry.
+    farm: [f64; 5],
     /// The carting (the lorry): its work, the part of its hauling held by the
     /// lorries in place and meant, its hands, its bill, and the bill times the
     /// cost of an hour of its work over the wage.
@@ -1801,12 +1812,17 @@ pub fn end_month(st: &mut State, C: &Content, P: &Params) {
             let ms = &st.machine_stock;
             if ms.cols == NS * crate::machines::SLOTS && t < ms.rows { ms[(t, farm * crate::machines::SLOTS + slot)].max(0.0) } else { 0.0 }
         };
+        // husbandry's column, while its line is laid (docs/rules/machines.md)
+        let husbandry = C.improvements.iter().position(|i| i.kind == "husbandry").and_then(|i| crate::machines::improvement_column(C, farm, i));
         for u in (0..st.ex_sector.len().min(st.ex_out.len())).filter(|&u| st.ex_sector[u] == farm) {
             let (t, y) = (st.ex_town[u], st.ex_out[u]);
             acc.farm[0] += y;
             acc.farm[1] += st.ex_labor.get(u).copied().unwrap_or(0.0);
             acc.farm[2] += y * stock(t, crate::machines::FARM_NITROGEN_SLOT);
             acc.farm[3] += y * stock(t, crate::machines::FARM_BREEDING_SLOT);
+            if let Some(c) = husbandry {
+                acc.farm[4] += y * stock(t, c);
+            }
         }
     }
     for f in 0..st.F_count {
@@ -2403,6 +2419,7 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
         farm_hands: acc.farm[1] / n,
         nitrogen_out: acc.farm[2] / n,
         breeding_out: acc.farm[3] / n,
+        husbandry_out: acc.farm[4] / n,
         cart_work: acc.cart[0] / n,
         cart_held: if acc.cart[0] > 0.0 { acc.cart[1] / acc.cart[0] } else { 0.0 },
         cart_aim: if acc.cart[0] > 0.0 { acc.cart[5] / acc.cart[0] } else { 0.0 },
@@ -2568,8 +2585,11 @@ pub fn rank_correlation(x: &[f64], y: &[f64]) -> f64 {
 /// with whether the town made the use's run goods in the year found in place
 /// of the wage); and under `land`, for a use that reaches the land,
 /// `use_auto_land_after10_NAME` (its class on the sectors it reaches, done by
-/// the machines in place ten years after the find). A fact read past the
-/// run's end is none. None unless the rule was on.
+/// the machines in place ten years after the find); and while husbandry's
+/// line is laid (`machines.husbandry_bought`, docs/rules/machines.md),
+/// `husbandry_share_Y`, of the farms' output the share grown where husbandry
+/// stands, at every mark. A fact read past the run's end is none. None unless
+/// the rule was on.
 pub fn facts(r: &RunResult) -> Vec<(String, Kind, f64)> {
     let (st, C) = (&r.state, &r.content);
     let mut out = Vec::new();
@@ -2853,6 +2873,13 @@ pub fn facts(r: &RunResult) -> Vec<(String, Kind, f64)> {
         out.push((format!("local_run_first_{name}"), Kind::Real, works(local)));
     }
     out.extend(land_century_facts(r, &marks));
+    // husbandry bought where it pays (docs/rules/machines.md), only while its
+    // line is laid: of the farms' output, the share grown where it stands
+    if C.improvements.iter().any(|i| i.kind == "husbandry") {
+        for &y in &marks {
+            out.push((format!("husbandry_share_{y}"), Kind::Share, at(y).map_or(f64::NAN, |t| ratio(t.husbandry_out, t.farm_out))));
+        }
+    }
     out
 }
 

@@ -766,6 +766,15 @@ pub(crate) fn technique_words(name: &str) -> Option<&'static str> {
     })
 }
 
+/// [`technique_words`] for idea `k` of the content a run is played on: while
+/// husbandry is bought where it pays (`machines.husbandry_bought`, whose line
+/// is laid only then), its words say so.
+pub(crate) fn technique_words_of(C: &crate::content::Content, k: usize) -> Option<String> {
+    let words = technique_words(&C.tech_name[k])?;
+    let bought = C.improvements.iter().any(|i| i.known_by == k && i.kind == "husbandry");
+    Some(if bought { format!("{words}; each farm takes it up only where its yearly cost pays") } else { words.to_string() })
+}
+
 /// A sentence's first letter in capitals.
 fn capital(s: &str) -> String {
     let mut c = s.chars();
@@ -813,7 +822,7 @@ pub fn town_ideas(sim: &Sim, t: usize, learnt: Option<&Learnt>) -> Result<Ideas,
         who.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
         let opens = |here: bool| -> String {
             if !method {
-                let what = technique_words(&C.tech_name[k]).map_or(String::new(), |w| format!(": {w}"));
+                let what = technique_words_of(C, k).map_or(String::new(), |w| format!(": {w}"));
                 return if here { format!("It adds no works of its own, and changes how work is done{what}.") } else { format!("Known here, it would change how work is done{what}.") };
             }
             let good = lower(&C.good_label[C.method_out[k]]);

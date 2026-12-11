@@ -78,10 +78,20 @@ pub struct MachineParams {
     pub ramp_top: f64,
     /// The first year the ramp acts in (1901: the played century stood as it was).
     pub ramp_from: i64,
+    /// Step 4, stage 6 (docs/rules/machines.md, "Husbandry bought where it
+    /// pays"): improved husbandry is an improvement of the ground bought where
+    /// it pays, from its line in the content (`Content::improvements`), in
+    /// place of `husbandry_boost`'s free lift. Off by default, and left out of
+    /// params.json while off. Refused while the machines are off, and while
+    /// its line has no lift read from a source (docs/designs/husbandry.md).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub husbandry_bought: bool,
 }
 
 impl crate::params::Rule for MachineParams {
     const SWITCH: Option<&'static str> = Some("enabled");
+    // what a farm's lift is made of, from the first month
+    const AT_START: crate::params::AtStart = crate::params::AtStart::These(&["husbandry_bought"]);
 }
 
 impl Default for MachineParams {
@@ -102,6 +112,7 @@ impl Default for MachineParams {
             ramp: 0.0,
             ramp_top: 9.0,
             ramp_from: RAMP_FROM,
+            husbandry_bought: false,
         }
     }
 }
@@ -172,7 +183,7 @@ pub struct Use {
     /// "pump", "wagonway", "farm machinery", "quarry machinery", "nitrogen"
     /// or "breeding".
     pub kind: &'static str,
-    /// Its column among the sector's uses in `State::machine_stock` (0 to 2).
+    /// Its column among the sector's uses in `State::machine_stock` (0 to 3).
     pub slot: usize,
     /// The good bought: machinery or rails for a machine, chemicals for an
     /// improvement of the ground.
@@ -200,10 +211,154 @@ pub struct Use {
     pub share: f64,
     /// Bought by the rule (true) or the port's way, per unit of output whatever it costs.
     pub priced: bool,
+    /// An improvement read from its line in the content (husbandry, under
+    /// `husbandry_bought`): its place in `Content::improvements`. It buys every
+    /// good of its line's `buys` (`good` and `input` are the first of them);
+    /// None for a use whose one good is written here.
+    pub line: Option<usize>,
 }
 
-/// At most this many machines per land sector.
-pub const SLOTS: usize = 3;
+/// At most this many machines per land sector: the farm's machinery,
+/// nitrogen, breeding and, under `husbandry_bought`, husbandry. (Three until
+/// stage 6; the fourth column stays empty while the switch is off.)
+pub const SLOTS: usize = 4;
+
+/// An improvement of the ground read from its line in the content
+/// (`[[improvement]]` in data/content.toml, docs/designs/husbandry.md):
+/// known as a town comes to know an idea, lifting the sectors it names by
+/// what its line says, and buying its goods for each unit of their output.
+/// Laid only under its switch (`lay`); empty otherwise. The form is meant to
+/// carry nitrogen and breeding too, once the land machines' bills move to
+/// the cards (stage 4).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Improvement {
+    /// Its name in the content ("husbandry"), and the kind its uses show.
+    pub name: String,
+    pub kind: &'static str,
+    /// The idea a town knows it by (an index into `tech_name`).
+    pub known_by: usize,
+    /// (sector, lift): what it multiplies each sector's output by, `1 + lift`.
+    pub lift: Vec<(usize, f64)>,
+    /// (good, amount): what a farm that keeps it up buys for each unit of its
+    /// output, good by good.
+    pub buys: Vec<(usize, f64)>,
+}
+
+/// An improvement's line as the content writes it.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct RawImprovement {
+    name: String,
+    known_by: String,
+    #[serde(default)]
+    lift: std::collections::BTreeMap<String, f64>,
+    #[serde(default)]
+    buys: std::collections::BTreeMap<String, f64>,
+}
+
+/// The content's text, only its improvements' lines; every other table is
+/// left to the content's own reader.
+#[derive(Deserialize)]
+struct ImprovementLines {
+    #[serde(default)]
+    improvement: Vec<RawImprovement>,
+}
+
+/// The improvements written in a content's text, resolved against `C`.
+pub fn improvements_from(C: &Content, text: &str) -> Result<Vec<Improvement>, String> {
+    let lines: ImprovementLines = toml::from_str(text).map_err(|e| format!("content: improvements: {e}"))?;
+    let mut out = Vec::new();
+    for r in lines.improvement {
+        let known_by = C.tech_name.iter().position(|n| n == &r.known_by).ok_or_else(|| format!("content: the improvement {:?} is known by {:?}, which is no idea of the content", r.name, r.known_by))?;
+        let mut lift = Vec::new();
+        for (sec, &x) in &r.lift {
+            let s = C.sector_name.iter().position(|n| n == sec).ok_or_else(|| format!("content: the improvement {:?} lifts {sec:?}, which is no sector of the content", r.name))?;
+            lift.push((s, x));
+        }
+        let mut buys = Vec::new();
+        for (good, &x) in &r.buys {
+            let g = C.good_index.get(good).copied().ok_or_else(|| format!("content: the improvement {:?} buys {good:?}, which is no good of the content", r.name))?;
+            buys.push((g, x));
+        }
+        let kind = if r.name == "husbandry" { "husbandry" } else { "improvement" };
+        out.push(Improvement { name: r.name, kind, known_by, lift, buys });
+    }
+    Ok(out)
+}
+
+/// How many columns of a sector's machines standing the uses written in code
+/// take (`uses`): the improvements read from the content take the ones after.
+fn fixed_columns(C: &Content, sec: usize) -> usize {
+    let name = C.sector_name[sec].as_str();
+    if C.sector_mine[sec] {
+        2
+    } else if name == "farm" {
+        3
+    } else if name == "pasture" || name == "quarry" || name == "claypit" {
+        1
+    } else {
+        0
+    }
+}
+
+/// The column of sector `sec`'s machines standing that improvement `i` of
+/// the content takes, if it lifts that sector.
+pub fn improvement_column(C: &Content, sec: usize, i: usize) -> Option<usize> {
+    let lifts = |j: usize| C.improvements[j].lift.iter().any(|&(s, x)| s == sec && x > 0.0);
+    if i >= C.improvements.len() || !lifts(i) {
+        return None;
+    }
+    Some(fixed_columns(C, sec) + (0..i).filter(|&j| lifts(j)).count())
+}
+
+/// The switch's refusals, as params are read (`Params::check`): husbandry is
+/// bought by the machines' rule, and its line must carry a lift read from a
+/// source.
+pub fn check(P: &Params) -> Result<(), String> {
+    if !P.machines.husbandry_bought {
+        return Ok(());
+    }
+    if !P.machines.enabled {
+        return Err("machines.husbandry_bought does nothing while machines.enabled is off: husbandry is bought by the machines' rule, and the game does not run without its lift".to_string());
+    }
+    let built = improvements_from(&crate::content::default_content(), crate::content::DEFAULT_CONTENT_TOML)?;
+    unlifted(&built)
+}
+
+/// Refused while the content's husbandry has no lift on any sector: its
+/// numbers are to be read from history first, never stood in for.
+fn unlifted(lines: &[Improvement]) -> Result<(), String> {
+    match lines.iter().find(|i| i.kind == "husbandry") {
+        None => Err("machines.husbandry_bought: the content has no line for husbandry (an [[improvement]] named \"husbandry\")".to_string()),
+        Some(i) if !i.lift.iter().any(|&(_, x)| x > 0.0) => Err("machines.husbandry_bought: husbandry's line in the content has no lift read from a source yet (docs/designs/husbandry.md, \"What is still to read\")".to_string()),
+        Some(_) => Ok(()),
+    }
+}
+
+/// The content's improvements laid for a run (`tree::files`): only under
+/// `husbandry_bought`, from data/content.toml as built in, unless the content
+/// given already carries some (a test's own line). Refused as `check` refuses.
+pub fn lay(P: &Params, C: &mut Content) -> Result<(), String> {
+    if !P.machines.husbandry_bought {
+        C.improvements.clear();
+        return Ok(());
+    }
+    if !P.machines.enabled {
+        return check(P);
+    }
+    if C.improvements.is_empty() {
+        C.improvements = improvements_from(C, crate::content::DEFAULT_CONTENT_TOML)?;
+    }
+    unlifted(&C.improvements)?;
+    for sec in 0..C.NS {
+        for i in 0..C.improvements.len() {
+            if improvement_column(C, sec, i).is_some_and(|c| c >= SLOTS) {
+                return Err(format!("content: the improvement {:?} would be the sector {:?}'s use number {} of at most {SLOTS}", C.improvements[i].name, C.sector_name[sec], SLOTS + 1));
+            }
+        }
+    }
+    Ok(())
+}
 
 /// Nitrogen on the farms: found in a town as the nitrogen works is known
 /// there; what it adds to the farm's output, and the chemicals a unit of
@@ -248,7 +403,7 @@ pub fn uses(st: &State, C: &Content, P: &Params, sec: usize, town: usize, price:
     let mut out: Vec<Use> = Vec::with_capacity(SLOTS);
     let mut add = |kind: &'static str, slot: usize, good: usize, boost: f64, input: f64, know: f64, priced: bool, improves: bool| {
         if know > 0.05 && boost > 0.0 {
-            out.push(Use { kind, slot, good, boost, improves, input, know, gain: 0.0, cost: 0.0, share: 1.0, priced });
+            out.push(Use { kind, slot, good, boost, improves, input, know, gain: 0.0, cost: 0.0, share: 1.0, priced, line: None });
         }
     };
     // nitrogen and breeding: only where the content has what they are found by
@@ -274,13 +429,28 @@ pub fn uses(st: &State, C: &Content, P: &Params, sec: usize, town: usize, price:
         // the steam engine is what a quarry's cranes and a pit's pug mills run on
         add("quarry machinery", 0, gm, M.quarry_reach * (q - 1.0), M.quarry_input, kp, true, false);
     }
+    // the improvements read from the content (husbandry, under its switch):
+    // each on the sectors its line lifts, in the columns after those above
+    if M.husbandry_bought {
+        for (i, imp) in C.improvements.iter().enumerate() {
+            let (Some(slot), Some(&(_, lift))) = (improvement_column(C, sec, i), imp.lift.iter().find(|l| l.0 == sec)) else { continue };
+            let know = k[(town, imp.known_by)];
+            let (good, input) = imp.buys.first().copied().unwrap_or((C.sector_good[sec], 0.0));
+            if know > 0.05 && lift > 0.0 {
+                out.push(Use { kind: imp.kind, slot, good, boost: lift, improves: true, input, know, gain: 0.0, cost: 0.0, share: 1.0, priced: true, line: Some(i) });
+            }
+        }
+    }
     // a pit or farm with every machine it knows: what each one is owed of its
     // output; an improvement of the ground is owed what it multiplies
     let all = 1.0 + out.iter().filter(|u| !u.improves).map(|u| u.boost).sum::<f64>();
-    let p_out = price[(town, C.sector_good[sec])];
+    let p_out = crate::econ::sector_revenue(C, sec, town, price);
     for u in out.iter_mut().filter(|u| u.priced) {
         u.gain = if u.improves { p_out * u.boost / (1.0 + u.boost) } else { p_out * u.boost / all };
-        u.cost = u.input * price[(town, u.good)];
+        u.cost = match u.line {
+            Some(i) => C.improvements[i].buys.iter().map(|&(g, x)| x * price[(town, g)]).sum(),
+            None => u.input * price[(town, u.good)],
+        };
         u.share = if u.cost > 0.0 { ((u.gain / u.cost - 1.0) / M.adopt_span.max(1e-9)).clamp(0.0, 1.0) } else { 1.0 };
     }
     out
@@ -344,15 +514,23 @@ fn sector_buys(st: &State, C: &Content, P: &Params, sec: usize, town: usize, pri
     let (mut mach, mut rails) = (0.0, 0.0);
     let mut more: Vec<(usize, f64)> = Vec::new();
     for u in &us {
-        let asked = if u.priced { u.input * u.kept() * own } else { u.input };
-        if u.good == gm {
-            mach += asked;
-        } else if u.good == gr {
-            rails += asked;
-        } else {
-            match more.iter_mut().find(|m| m.0 == u.good) {
-                Some(m) => m.1 += asked,
-                None => more.push((u.good, asked)),
+        // an improvement read from the content buys each good of its line
+        let one = [(u.good, u.input)];
+        let bill: &[(usize, f64)] = match u.line {
+            Some(i) => &C.improvements[i].buys,
+            None => &one,
+        };
+        for &(good, input) in bill {
+            let asked = if u.priced { input * u.kept() * own } else { input };
+            if good == gm {
+                mach += asked;
+            } else if good == gr {
+                rails += asked;
+            } else {
+                match more.iter_mut().find(|m| m.0 == good) {
+                    Some(m) => m.1 += asked,
+                    None => more.push((good, asked)),
+                }
             }
         }
     }
@@ -392,7 +570,13 @@ pub fn end_month(st: &mut State, C: &Content, P: &Params) {
             }
             let now = uses(st, C, P, sec, town, &st.pexp);
             for slot in 0..SLOTS {
-                let target = now.iter().find(|u| u.slot == slot).map_or(0.0, |u| u.kept() * st.fill[(town, u.good)]);
+                // an improvement that buys several goods stands as far as the
+                // least supplied of them allows
+                let fill = |u: &Use| match u.line {
+                    Some(i) => C.improvements[i].buys.iter().map(|&(g, _)| st.fill[(town, g)]).fold(1.0, f64::min),
+                    None => st.fill[(town, u.good)],
+                };
+                let target = now.iter().find(|u| u.slot == slot).map_or(0.0, |u| u.kept() * fill(u));
                 let s = &mut st.machine_stock[(town, sec * SLOTS + slot)];
                 *s = if first || *s < 0.0 { target } else { *s + step * (target - *s) };
             }

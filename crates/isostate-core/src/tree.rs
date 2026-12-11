@@ -143,6 +143,10 @@ struct Overlay {
     sector: Vec<OverSector>,
     method: Vec<OverMethod>,
     tech: Vec<OverMethod>,
+    /// The improvements of the ground (`machines::Improvement`): read by the
+    /// machines' rule under its switch (`machines::lay`), not laid here.
+    #[allow(dead_code)]
+    improvement: Vec<crate::machines::RawImprovement>,
 }
 
 #[derive(Default, Deserialize)]
@@ -801,6 +805,8 @@ pub fn files(P: &Params, mut C: Content) -> Result<Content, String> {
         let text = std::fs::read_to_string(&P.tasks.file).map_err(|e| format!("tasks: {}: {e}", P.tasks.file))?;
         C.tasks = crate::tasks::table_from(&C, &text).map_err(|e| format!("{e} (in {})", P.tasks.file))?;
     }
+    // husbandry's line, only under its switch (docs/rules/machines.md)
+    crate::machines::lay(P, &mut C)?;
     Ok(C)
 }
 
