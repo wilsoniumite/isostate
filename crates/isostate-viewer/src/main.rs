@@ -1428,7 +1428,7 @@ fn main() {
     if live.is_some() && left > 0 {
         // how long the game's years take at each of the clock's speeds, if nothing stops it
         let speeds: Vec<String> = clock::SPEEDS.iter().map(|s| format!("{} ({}; {})", s.name, s.pace, clock::length_words(clock::crossing(left, s.rate)))).collect();
-        eprintln!("the clock's speeds, with how long the {left} years to {} would take: {}", r.y0 + r.ny as i32 - 1, speeds.join(", "));
+        eprintln!("the clock's speeds, with how long the {} to {} would take: {}", clock::count(left, "year"), r.y0 + r.ny as i32 - 1, speeds.join(", "));
     }
     if let Some(me) = families.as_ref().and_then(|f| f.player()) {
         let at = r.header.towns.get(me.seat).map(|t| cen[t.node]).unwrap_or((0.0, 0.0));

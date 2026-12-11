@@ -860,13 +860,13 @@ impl Choices {
             Field::Rules => if self.experimental { format!("{} newer systems on. Not yet through the checks.", isostate_core::experimental::SET.len()) } else { "The game as released.".into() },
             Field::Seed => "Each number is another planet.".into(),
             Field::Families => "Great families, holding land and firms.".into(),
-            Field::To => format!("{} years from 1750.", self.to - 1750 + 1),
+            Field::To => format!("{} from 1750.", crate::clock::count((self.to - 1750 + 1).max(0) as usize, "year")),
             Field::Advance => {
                 if self.advance == 0 {
                     "1750 played. Nothing to wait for.".into()
                 } else {
                     let trial = if self.kind == Kind::Family { " Saved apart, as a trial." } else { "" };
-                    format!("{} years played first: {}.{trial}", self.advance + 1, play_words(self.advance + 1))
+                    format!("{} played first: {}.{trial}", crate::clock::count(self.advance + 1, "year"), play_words(self.advance + 1))
                 }
             }
             Field::Land => if self.old_land { "The island before 19 November 2026.".into() } else { "Every new game's land.".into() },
