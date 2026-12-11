@@ -1531,7 +1531,7 @@ pub(crate) fn town_ground(r: &Replay, k: usize, c: usize) -> bool {
     if r.kept() {
         r.built[off] > 0
     } else {
-        r.use_[off] == 10 || r.mix_a[off] == world::URBAN || r.mix_b[off] == world::URBAN
+        r.use_[off] == r.header.urban_use() || r.mix_a[off] == world::URBAN || r.mix_b[off] == world::URBAN
     }
 }
 

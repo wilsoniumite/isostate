@@ -147,6 +147,9 @@ struct Overlay {
     /// machines' rule under its switch (`machines::lay`), not laid here.
     #[allow(dead_code)]
     improvement: Vec<crate::machines::RawImprovement>,
+    /// The news's shares: the content's own, read with its stage 0 (they say
+    /// no stage) and kept as they are by every stage laid over it.
+    news: crate::content::RawNews,
 }
 
 #[derive(Default, Deserialize)]
@@ -214,6 +217,12 @@ struct OverSector {
     class: Option<String>,
     digs: Option<bool>,
     mine: Option<bool>,
+    square: Option<String>,
+    district: Option<String>,
+    trade: Option<String>,
+    /// Its list of outputs (`Content::sector_outputs`). A `good` written
+    /// without it leaves the new good alone at a yield of 1.
+    outputs: Option<BTreeMap<String, f64>>,
     stage: Option<u32>,
 }
 
@@ -223,6 +232,9 @@ struct OverMethod {
     name: String,
     label: Option<String>,
     output: Option<String>,
+    /// Its list of outputs (`Content::method_outputs`). An `output` written
+    /// without it leaves the new good alone at a yield of 1.
+    outputs: Option<BTreeMap<String, f64>>,
     inputs: Option<BTreeMap<String, f64>>,
     heat: Option<f64>,
     labor: Option<f64>,
@@ -287,6 +299,7 @@ fn raw_of(C: &Content) -> RawContent {
             name: C.tech_name[t].clone(),
             label: C.tech_label[t].clone(),
             output: m.map(|m| C.good_name[C.method_out[m]].clone()),
+            outputs: m.map(|m| crate::content::outputs_card(C, &C.method_outputs[m])).unwrap_or_default(),
             inputs: m.map(|m| line(C.m_in.row(m))).unwrap_or_default(),
             heat: m.map(|m| C.m_heat[m]),
             labor: m.map(|m| C.m_labor[m]),
@@ -367,10 +380,18 @@ fn raw_of(C: &Content) -> RawContent {
                 class: crate::record::DISP[C.sector_class[s] as usize].to_string(),
                 digs: C.sector_digs[s],
                 mine: C.sector_mine[s],
+                square: Some(C.sector_square[s].clone()),
+                district: Some(C.sector_district[s].clone()),
+                trade: Some(C.sector_trade[s].clone()).filter(|t| !t.is_empty()),
+                outputs: crate::content::outputs_card(C, &C.sector_outputs[s]),
             })
             .collect(),
         method: (0..C.M).map(item).collect(),
         tech: (C.M..C.NT).map(item).collect(),
+        news: crate::content::RawNews {
+            group: C.news_groups.iter().map(|(n, k, m)| crate::content::RawNewsGroup { name: n.clone(), kind: k.clone(), members: m.clone() }).collect(),
+            crossing: C.news_crossings.iter().map(|(g, m, t, x)| crate::content::RawCrossing { group: g.clone(), member: m.clone(), title: t.clone(), text: x.clone() }).collect(),
+        },
     }
 }
 
@@ -483,6 +504,7 @@ pub(crate) fn content_of(text: &str) -> Result<Content, String> {
         sector: Vec::new(),
         method: Vec::new(),
         tech: Vec::new(),
+        news: over.news.clone(),
     };
     lay_raw(&mut raw, &over, (0, 0), 0, "content", (false, false), &BTreeSet::new(), &BTreeSet::new())?;
     content_from_raw(&raw)
@@ -590,13 +612,22 @@ fn lay_raw(raw: &mut RawContent, over: &Overlay, (lo, hi): (u32, u32), bare: u32
         match raw.sector.iter_mut().find(|r| r.name == o.name) {
             Some(r) => {
                 r.label = o.label.clone().unwrap_or(std::mem::take(&mut r.label));
+                if o.good.is_some() {
+                    r.outputs.clear();
+                }
                 r.good = o.good.clone().unwrap_or(std::mem::take(&mut r.good));
+                if let Some(t) = &o.outputs {
+                    r.outputs = t.clone();
+                }
                 r.field = o.field.clone().unwrap_or(std::mem::take(&mut r.field));
                 r.alpha = o.alpha.unwrap_or(r.alpha);
                 r.a = o.a.unwrap_or(r.a);
                 r.class = o.class.clone().unwrap_or(std::mem::take(&mut r.class));
                 r.digs = o.digs.unwrap_or(r.digs);
                 r.mine = o.mine.unwrap_or(r.mine);
+                r.square = o.square.clone().or(r.square.take());
+                r.district = o.district.clone().or(r.district.take());
+                r.trade = o.trade.clone().or(r.trade.take());
             }
             None => raw.sector.push(RawSector {
                 name: o.name.clone(),
@@ -608,6 +639,10 @@ fn lay_raw(raw: &mut RawContent, over: &Overlay, (lo, hi): (u32, u32), bare: u32
                 class: o.class.clone().ok_or_else(|| missing("sector", &o.name, "class"))?,
                 digs: o.digs.unwrap_or(false),
                 mine: o.mine.unwrap_or(false),
+                square: o.square.clone(),
+                district: o.district.clone(),
+                trade: o.trade.clone(),
+                outputs: o.outputs.clone().unwrap_or_default(),
             }),
         }
     }
@@ -639,6 +674,10 @@ fn lay_raw(raw: &mut RawContent, over: &Overlay, (lo, hi): (u32, u32), bare: u32
             }
             if let Some(v) = &o.output {
                 r.output = Some(v.clone());
+                r.outputs.clear();
+            }
+            if let Some(t) = &o.outputs {
+                r.outputs = line(&what, t)?;
             }
             if let Some(t) = &o.inputs {
                 r.inputs = line(&what, t)?;
@@ -816,6 +855,10 @@ pub fn files(P: &Params, mut C: Content) -> Result<Content, String> {
     }
     // husbandry's line, only under its switch (docs/rules/machines.md)
     crate::machines::lay(P, &mut C)?;
+    // a method or a sector that makes two goods waits for their market, and a
+    // sector works a field the world makes
+    crate::content::one_output_each(&C)?;
+    crate::world::fields_made(&C)?;
     Ok(C)
 }
 
@@ -977,7 +1020,7 @@ pub fn seed_plan(C: &Content, P: &Params, need: &mut Mat) -> Vec<usize> {
     }
     // a good that feeds another on the list comes after it: its need then
     // counts what the first one's works will buy
-    let feeds = |a: usize, b: usize| (0..C.M).any(|m| C.method_seed[m] && C.method_out[m] == b && C.m_in[(m, a)] > 0.0);
+    let feeds = |a: usize, b: usize| (0..C.M).any(|m| C.method_seed[m] && C.method_makes(m, b) && C.m_in[(m, a)] > 0.0);
     let mut order: Vec<usize> = Vec::new();
     while !plan.is_empty() {
         let k = plan.iter().position(|&g| !plan.iter().any(|&h| h != g && feeds(g, h))).unwrap_or(0);
@@ -985,7 +1028,7 @@ pub fn seed_plan(C: &Content, P: &Params, need: &mut Mat) -> Vec<usize> {
     }
     for &g in &order {
         // the first seeded method of g stands for its trade
-        for m in (0..C.M).filter(|&m| C.method_seed[m] && C.tech_known[m] && C.method_out[m] == g) {
+        for m in (0..C.M).filter(|&m| C.method_seed[m] && C.tech_known[m] && C.method_makes(m, g)) {
             for t in 0..need.rows {
                 for h in 0..C.G {
                     if order.contains(&h) && h != g {
@@ -1008,14 +1051,15 @@ pub type ShareGroup = (String, String, Vec<String>);
 /// content names, and no group left with fewer than two members, as
 /// `merge_group` adds none. A world with other goods keeps the groups it can
 /// tell; the game has every name, and its groups are the port's whole.
-pub fn port_groups(C: &Content, port: &[(&str, &str, &[&str])]) -> Vec<ShareGroup> {
+pub fn port_groups(C: &Content) -> Vec<ShareGroup> {
     let has = |kind: &str, group: &str, m: &str| match kind {
         "method" => C.method_name.iter().any(|n| n == m),
         "service" => C.service_name.iter().any(|n| n == group) && C.good_index.contains_key(m),
         _ => C.good_index.get(m).is_some_and(|g| C.fuel_goods.contains(g)),
     };
-    port.iter()
-        .map(|&(n, k, mem)| (n.to_string(), k.to_string(), mem.iter().filter(|m| has(k, n, m)).map(|m| m.to_string()).collect::<Vec<_>>()))
+    C.news_groups
+        .iter()
+        .map(|(n, k, mem)| (n.clone(), k.clone(), mem.iter().filter(|m| has(k, n, m)).cloned().collect::<Vec<_>>()))
         .filter(|(_, _, mem)| mem.len() > 1)
         .collect()
 }
@@ -1024,8 +1068,8 @@ pub fn port_groups(C: &Content, port: &[(&str, &str, &[&str])]) -> Vec<ShareGrou
 /// further good that now serves its need or method that now makes its good,
 /// then a group for every need and every good that has more than one member
 /// and no group yet. Under the port (`C.stage == 0`) the list is the port's.
-pub fn share_groups(C: &Content, port: &[(&str, &str, &[&str])]) -> Vec<ShareGroup> {
-    let mut groups = port_groups(C, port);
+pub fn share_groups(C: &Content) -> Vec<ShareGroup> {
+    let mut groups = port_groups(C);
     if C.stage == 0 {
         return groups;
     }
@@ -1034,7 +1078,7 @@ pub fn share_groups(C: &Content, port: &[(&str, &str, &[&str])]) -> Vec<ShareGro
         merge_group(&mut groups, need, "service", serve);
     }
     for (g, good) in C.good_name.iter().enumerate() {
-        let makers: Vec<String> = (0..C.M).filter(|&m| C.method_out[m] == g).map(|m| C.method_name[m].clone()).collect();
+        let makers: Vec<String> = (0..C.M).filter(|&m| C.method_makes(m, g)).map(|m| C.method_name[m].clone()).collect();
         merge_group(&mut groups, good, "method", makers);
     }
     // the works' heat, with any fuel the overlay adds (electricity, from stage 6;
@@ -1146,11 +1190,11 @@ fn merge_group(groups: &mut Vec<ShareGroup>, name: &str, kind: &str, members: Ve
 
 /// News of a new way of making a good overtaking the old, for the methods the
 /// port has no words for: (group, member, title, text), as the observer's own.
-pub fn crossings(C: &Content, groups: &[ShareGroup], port: &[(&str, &str, &str, &str)]) -> Vec<(String, String, String, String)> {
+pub fn crossings(C: &Content, groups: &[ShareGroup]) -> Vec<(String, String, String, String)> {
     // the port's own, for the groups and members the content has (`port_groups`)
     let kept = |g: &str, m: &str| groups.iter().any(|(n, _, mem)| n == g && mem.iter().any(|x| x == m));
     let mut out: Vec<(String, String, String, String)> =
-        port.iter().filter(|&&(g, m, _, _)| kept(g, m)).map(|&(g, m, t, x)| (g.to_string(), m.to_string(), t.to_string(), x.to_string())).collect();
+        C.news_crossings.iter().filter(|(g, m, _, _)| kept(g, m)).cloned().collect();
     if C.stage == 0 {
         return out;
     }
@@ -1257,6 +1301,10 @@ mod tests {
             let entries = all[list].as_array().unwrap();
             zero.insert(list.into(), Value::Array(entries.iter().filter(|e| first(e)).map(unstaged).collect()));
             tree.insert(list.into(), Value::Array(entries.iter().filter(|e| !first(e)).cloned().collect()));
+        }
+        // the news's shares are stage 0's (they say no stage)
+        if let Some(news) = all.get("news") {
+            zero.insert("news".into(), news.clone());
         }
         (toml::to_string(&zero).unwrap(), toml::to_string(&tree).unwrap())
     }

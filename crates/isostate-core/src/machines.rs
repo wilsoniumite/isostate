@@ -171,7 +171,8 @@ pub fn quality(st: &State, C: &Content, P: &Params) -> f64 {
         return 1.0;
     }
     let Some(&steel) = C.good_index.get("steel") else { return 1.0 };
-    let Q: f64 = (0..C.M).filter(|&m| C.method_out[m] == steel).map(|m| st.method_Q[m]).sum();
+    // the steel each method has poured: its runs times its yield of steel
+    let Q: f64 = (0..C.M).filter_map(|m| C.method_outputs[m].iter().find(|o| o.0 == steel).map(|&(_, y)| y * st.method_Q[m])).sum();
     // the ceiling, and the stand-in's ramp over it from 1901 (`close_year`)
     let cap = crate::longrun::quality_cap(P) + if M.ramp > 0.0 { st.machine_cap_lift } else { 0.0 };
     (1.0 + Q / M.quality_Q0.max(1e-9)).powf(M.quality_b).min(cap.max(1.0))
@@ -289,12 +290,11 @@ pub fn improvements_from(C: &Content, text: &str) -> Result<Vec<Improvement>, St
 /// How many columns of a sector's machines standing the uses written in code
 /// take (`uses`): the improvements read from the content take the ones after.
 fn fixed_columns(C: &Content, sec: usize) -> usize {
-    let name = C.sector_name[sec].as_str();
     if C.sector_mine[sec] {
         2
-    } else if name == "farm" {
+    } else if C.tilled(sec) {
         3
-    } else if name == "pasture" || name == "quarry" || name == "claypit" {
+    } else if C.grazed(sec) || C.quarried(sec) {
         1
     } else {
         0
@@ -396,7 +396,6 @@ impl Use {
 pub fn uses(st: &State, C: &Content, P: &Params, sec: usize, town: usize, price: &Mat) -> Vec<Use> {
     let M = &P.machines;
     let (gm, gr) = (C.gi("machinery"), C.gi("rails"));
-    let name = C.sector_name[sec].as_str();
     let k = &st.know;
     let (kp, kw, kf) = (k[(town, st.t_pump)], k[(town, st.t_wagon)], k[(town, st.t_fmach)]);
     let q = quality(st, C, P);
@@ -413,7 +412,7 @@ pub fn uses(st: &State, C: &Content, P: &Params, sec: usize, town: usize, price:
     if C.sector_mine[sec] {
         add("pump", 0, gm, P.pump_boost * q, P.pump_input, kp, M.adopt_pumps, false);
         add("wagonway", 1, gr, P.wagon_boost * q, P.wagon_input, kw, M.adopt_wagonways, false);
-    } else if name == "farm" {
+    } else if C.tilled(sec) {
         add("farm machinery", 0, gm, P.farm_mach_boost * q, P.farm_mach_input, kf, true, false);
         if let Some((t, gc)) = found(NITROGEN.0) {
             add("nitrogen", FARM_NITROGEN_SLOT, gc, NITROGEN.1, NITROGEN.2, k[(town, t)], true, true);
@@ -421,11 +420,11 @@ pub fn uses(st: &State, C: &Content, P: &Params, sec: usize, town: usize, price:
         if let Some((t, gc)) = found(BREEDING.0) {
             add("breeding", FARM_BREEDING_SLOT, gc, BREEDING.1, BREEDING.3, k[(town, t)], true, true);
         }
-    } else if name == "pasture" {
+    } else if C.grazed(sec) {
         if let Some((t, gc)) = found(BREEDING.0) {
             add("breeding", 0, gc, BREEDING.2, BREEDING.3, k[(town, t)], true, true);
         }
-    } else if name == "quarry" || name == "claypit" {
+    } else if C.quarried(sec) {
         // the steam engine is what a quarry's cranes and a pit's pug mills run on
         add("quarry machinery", 0, gm, M.quarry_reach * (q - 1.0), M.quarry_input, kp, true, false);
     }

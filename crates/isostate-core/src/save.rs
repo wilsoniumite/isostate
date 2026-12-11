@@ -372,7 +372,7 @@ impl Game {
     /// Its save keeps the year (`Save::to`), and loading plays it to the same.
     pub fn under_to(rules: Rules, seed: u64, families: usize, started: u64, to: i64) -> Result<Game, String> {
         let P = params_to(rules, seed, families, to)?;
-        Ok(Game { sim: sim::start(&P, rules.content()), rules, orders: Vec::new(), started, month: 0, waiting: Vec::new(), outcomes: Vec::new(), begun: Switches::default() })
+        Ok(Game { sim: sim::try_start(&P, rules.content())?, rules, orders: Vec::new(), started, month: 0, waiting: Vec::new(), outcomes: Vec::new(), begun: Switches::default() })
     }
 
     /// A new game begun at landfall, one town in a corner with the rules that
@@ -381,7 +381,7 @@ impl Game {
     pub fn landfall_to(rules: Rules, seed: u64, families: usize, started: u64, to: i64) -> Result<Game, String> {
         let mut P = params_to(rules, seed, families, to)?;
         crate::landfall::landfall(&mut P);
-        Ok(Game { sim: sim::start(&P, rules.content()), rules, orders: Vec::new(), started, month: 0, waiting: Vec::new(), outcomes: Vec::new(), begun: Switches::default() })
+        Ok(Game { sim: sim::try_start(&P, rules.content())?, rules, orders: Vec::new(), started, month: 0, waiting: Vec::new(), outcomes: Vec::new(), begun: Switches::default() })
     }
 
     /// A new game played to the year `to`, from landfall or the settled
@@ -409,7 +409,7 @@ impl Game {
         }
         let begun = switches.set(&mut P);
         island.set(&mut P)?;
-        Ok(Game { sim: sim::start(&P, rules.content()), rules, orders: Vec::new(), started, month: 0, waiting: Vec::new(), outcomes: Vec::new(), begun })
+        Ok(Game { sim: sim::try_start(&P, rules.content())?, rules, orders: Vec::new(), started, month: 0, waiting: Vec::new(), outcomes: Vec::new(), begun })
     }
 
     /// FOR THE TESTS: a game on the tests' frozen island (`params::
@@ -433,7 +433,7 @@ impl Game {
         }
         let begun = switches.set(&mut P);
         island.set(&mut P)?;
-        Ok(Game { sim: sim::start(&P, rules.content()), rules, orders: Vec::new(), started, month: 0, waiting: Vec::new(), outcomes: Vec::new(), begun })
+        Ok(Game { sim: sim::try_start(&P, rules.content())?, rules, orders: Vec::new(), started, month: 0, waiting: Vec::new(), outcomes: Vec::new(), begun })
     }
 
     /// The island's settings the game was made with (island.rs): None where a

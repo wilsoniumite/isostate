@@ -822,7 +822,7 @@ fn coalfields(st: &State, C: &Content, P: &Params, ch: &mut ChronicleState, coal
         // the game's railways (docs/rules/railways.md): a line with no second town
         // may be a branch to farms, woods or works as well as to pits, or the town's
         // own first line, so the promoters' book is asked what the line was for
-        carried_by(name, was, crate::railways::line_for_coal(st, t, was as f64), "A branch line to the collieries", &st.town_name)
+        carried_by(name, was, crate::railways::line_for_coal(st, C, t, was as f64), "A branch line to the collieries", &st.town_name)
     } else {
         carried_by(name, was, port_line_for_coal(st, t, was as f64), "A mineral line", &st.town_name)
     };
@@ -836,7 +836,7 @@ fn coalfields(st: &State, C: &Content, P: &Params, ch: &mut ChronicleState, coal
     } else {
         format!(" Its price has hardly moved since {was}: the new pits found buyers as fast as they opened.")
     };
-    let mine = C.sector_name.iter().position(|n| n == "coalmine");
+    let mine = (0..C.NS).find(|&s| crate::ways::colliery(C, s));
     let mut ev = Event::new(
         year as f64 + 0.9,
         "region",
@@ -1235,7 +1235,7 @@ fn closures(st: &State, C: &Content, P: &Params, ch: &mut ChronicleState, year: 
         let dw = ch.wage[k][t] / ch.wage[k - 1][t].max(1e-9) - 1.0;
         // what the commonest kind among them spends most on, and what that costs now
         let mut by_method: BTreeMap<usize, usize> = BTreeMap::new();
-        for &f in closed[t].iter().filter(|&&f| C.method_out[st.f_method[f]] == g) {
+        for &f in closed[t].iter().filter(|&&f| C.method_makes(st.f_method[f], g)) {
             *by_method.entry(st.f_method[f]).or_insert(0) += 1;
         }
         let m = *by_method.iter().max_by(|a, b| a.1.cmp(b.1).then(b.0.cmp(a.0))).expect("some made it").0;

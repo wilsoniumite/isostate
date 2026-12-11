@@ -404,7 +404,7 @@ const LAND: [(&str, &str); 7] = [("fertility", "fertility"), ("pasture", "pastur
 /// highest, fair between; none where it has nothing.
 fn land_word(sim: &Sim, field: &str, c: usize) -> String {
     let w = &sim.st.world;
-    let v = if field == "forest" { &sim.st.cover[..] } else { w.field(field) };
+    let v = if field == crate::world::FOREST { &sim.st.cover[..] } else { w.field(field).expect("one of the world's fields") };
     let x = v[c];
     if x <= 0.0 {
         return "none".to_string();
@@ -428,9 +428,6 @@ fn land_word(sim: &Sim, field: &str, c: usize) -> String {
     };
     format!("{}, {word}", amount(x))
 }
-
-/// The land use as a reader would name it (`land::USE_NAMES`).
-const USE_WORDS: [&str; 12] = ["sea", "wild land", "farmland", "pasture", "woodland", "a quarry", "a clay pit", "an iron mine", "a colliery", "works", "town", "derelict ground"];
 
 fn cell(sim: &Sim, c: usize) -> Result<(String, Vec<Group>), String> {
     let (st, C, P) = (&sim.st, &sim.content, &sim.params);
@@ -476,7 +473,8 @@ fn cell(sim: &Sim, c: usize) -> Result<(String, Vec<Group>), String> {
     groups.push(g);
 
     let mut g = Group::new("Land");
-    g.row("used for", USE_WORDS.get(st.land_use[c] as usize).copied().unwrap_or("something else"));
+    // the land use as a reader would name it (`land::Uses::square`)
+    g.row("used for", st.uses.square.get(st.land_use[c] as usize).map_or("something else", String::as_str));
     if !st.urban[c] && st.lam.cols == N {
         // the shares of the square each sector works, and wild land (the last row)
         let mut parts: Vec<(f64, String)> = (0..st.lam.rows)
@@ -1004,9 +1002,9 @@ pub(crate) fn tree_waits(sim: &Sim, k: usize) -> String {
         let mut words = format!("{} made since {start}, {} of the {} it needs", lower(&C.good_label[g]), whole(made), whole(need));
         if made >= need {
             words.push_str(", met");
-        } else if !C.sector_good.contains(&g) {
+        } else if !(0..C.NS).any(|s| C.sector_makes(s, g)) {
             // the idea before it: no land makes the good, and no works that makes it is known anywhere
-            let makers: Vec<usize> = (0..C.M).filter(|&m| C.method_out[m] == g).collect();
+            let makers: Vec<usize> = (0..C.M).filter(|&m| C.method_makes(m, g)).collect();
             if !makers.is_empty() && !makers.iter().any(|&m| C.tech_known[m] || st.tech_year[m] >= 0) {
                 let names: Vec<String> = makers.iter().map(|&m| lower(&C.method_label[m])).collect();
                 let which = if makers.len() == 1 { "itself not found yet".to_string() } else { "none of them found yet".to_string() };

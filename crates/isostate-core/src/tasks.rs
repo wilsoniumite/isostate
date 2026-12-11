@@ -2857,7 +2857,7 @@ pub fn facts(r: &RunResult) -> Vec<(String, Kind, f64)> {
         // the drive, a station)
         let (mut dearer, mut local) = (f64::NAN, f64::NAN);
         if let (Some(y), Some(a), Some(b)) = (found, found.and_then(at), found.and_then(|y| at(y + 10))) {
-            let stood = |t: usize, g: usize| (0..st.F_count).any(|f| st.f_town[f] == t && C.method_out[st.f_method[f]] == g && st.f_born[f] <= y && (st.f_alive[f] || st.f_died[f] > y));
+            let stood = |t: usize, g: usize| (0..st.F_count).any(|f| st.f_town[f] == t && C.method_makes(st.f_method[f], g) && st.f_born[f] <= y && (st.f_alive[f] || st.f_died[f] > y));
             let (mut w, mut s, mut h) = (Vec::new(), Vec::new(), Vec::new());
             for t in 0..a.town_wage.len().min(b.town_work.len()) {
                 if a.town_wage[t] > 0.0 && a.town_work[t][k] > 0.0 && b.town_work[t][k] > 0.0 {
