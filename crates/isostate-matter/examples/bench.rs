@@ -7,9 +7,19 @@
 //!   cargo run --profile work -p isostate-matter --example bench -- size NAME [--cap 1900] [--csv FILE]
 //!       [--max-pivots N] [--rounds N] [--no-lp] [--no-market] [--trace FILE]
 //!   cargo run --profile work -p isostate-matter --example bench -- curves --csv FILE --out DIR
+//!   cargo run --profile work -p isostate-matter --example bench -- size NAME --rule textbook [--market-csv FILE]
+//!       [--traces DIR] [--steps 1750,1800,1850,1900,1950,2000] [--measured 1900] [--smoothing game|small|both]
+//!       [--rounds N] [--repeat N]
+//!   cargo run --profile work -p isostate-matter --example bench -- market-curves --traces DIR --out FILE
+//!       [--sizes s1-4types,s1-all,s2]
+//!
+//! `--rule textbook` runs the textbook market (`bench_market::textbook`, docs/designs/matter-market.md):
+//! the chain of steps warm from 1750's cold start, then at the measured step the shock and the cold
+//! start, at each smoothing, and the old rule's 300 rounds on the measured step for the pictures.
 //!
 //! NAME is one of `bench::SIZES` (s1-4types, s1-16types, s1-all, s1-all-x4, s2, s2-x2, s2-x5, s2-x10).
 
+use std::collections::HashMap;
 use std::io::Write;
 
 use isostate_matter::bench::{self, SIZES};
@@ -54,14 +64,21 @@ fn main() {
     match rest.first().map(|s| s.as_str()) {
         Some("size") => size(&rest, &world),
         Some("curves") => curves(&rest),
+        Some("market-curves") => market_curves(&rest),
         _ => {
-            eprintln!("bench size NAME | bench curves --csv FILE --out DIR; sizes: {}", SIZES.iter().map(|s| s.0).collect::<Vec<_>>().join(", "));
+            eprintln!("bench size NAME [--rule old|textbook] | bench curves --csv FILE --out DIR | bench market-curves --traces DIR --out FILE; sizes: {}",
+                SIZES.iter().map(|s| s.0).collect::<Vec<_>>().join(", "));
             std::process::exit(2);
         }
     }
 }
 
 fn size(rest: &[String], world: &isostate_matter::World) {
+    match arg(rest, "--rule").as_deref() {
+        None | Some("old") => {}
+        Some("textbook") => return market(rest, world),
+        Some(r) => panic!("no rule {r}: old (the default) or textbook"),
+    }
     let name = rest.get(1).expect("a size's name").clone();
     let cap_name = arg(rest, "--cap").unwrap_or_else(|| "1900".into());
     let cap = principles::step(&cap_name);
@@ -279,4 +296,322 @@ fn curves(rest: &[String]) {
     let path = std::path::Path::new(&out).join("matter-4-timings.png");
     img.save(&path).unwrap();
     println!("{}", path.display());
+}
+
+/// A state carried from one step to the next by the menu's own numbers: prices by good, rents by site,
+/// activities by row (a row from abroad by the good it brings in).
+struct Carried {
+    prices: HashMap<usize, f64>,
+    rents: HashMap<usize, f64>,
+    activity: HashMap<usize, f64>,
+}
+
+/// A column's key across steps: its menu row below `base_rows`, or a row from abroad by its good.
+fn col_key(st: &bench::Step, c: usize) -> usize {
+    let ri = st.rows[c];
+    if ri < st.base_rows { ri } else { usize::MAX / 2 + st.menu.rows[ri].main }
+}
+
+fn carry(st: &bench::Step, prices: &[f64], rents: &[f64], activity: &[f64]) -> Carried {
+    Carried {
+        prices: st.goods.iter().zip(prices).map(|(&g, &p)| (g, p)).collect(),
+        rents: st.capped.iter().zip(rents).map(|(&k, &r)| (k, r)).collect(),
+        activity: (0..st.rows.len()).map(|c| (col_key(st, c), activity[c])).collect(),
+    }
+}
+
+/// A carried state laid onto a step: the start, the supply scale (the carried activity, no less than
+/// `COLD_SCALE`), and the counts of columns new at the step and of columns that ran below the floor.
+fn onto(c: &Carried, st: &bench::Step) -> (bench_market::Start, Vec<f64>, usize, usize) {
+    let prices = st.goods.iter().map(|g| c.prices.get(g).copied().unwrap_or(bench_market::COLD_PRICE)).collect();
+    let rents = st.capped.iter().map(|k| c.rents.get(k).copied().unwrap_or(0.0)).collect();
+    let (mut new, mut idle) = (0, 0);
+    let mut activity = Vec::with_capacity(st.rows.len());
+    let mut scale = Vec::with_capacity(st.rows.len());
+    for col in 0..st.rows.len() {
+        match c.activity.get(&col_key(st, col)) {
+            Some(&a) => {
+                activity.push(a);
+                if a < bench_market::COLD_SCALE {
+                    idle += 1;
+                }
+                scale.push(a.max(bench_market::COLD_SCALE));
+            }
+            None => {
+                new += 1;
+                activity.push(0.0);
+                scale.push(bench_market::COLD_SCALE);
+            }
+        }
+    }
+    (bench_market::Start { prices, rents, activity }, scale, new, idle)
+}
+
+const MARKET_HEAD: &str = "size,rule,smoothing,start,step,goods,sites,cols,joint_cols,programme,rounds,to_1pct,to_1pct_max,within_from,at_rest,secs,ms_round,\
+price_err,price_max_err,hours_err,qty_err,qty_single_err,qty_joint_err,joint_value_err,rent_err,new_cols,idle_cols,free_goods,programme_free_goods,books_goods,books_rows,least_term";
+
+/// One run of the textbook market: its line for `--market-csv`, its trace for `--traces`, a line on stderr.
+#[allow(clippy::too_many_arguments)]
+fn report(rest: &[String], size: &str, sm_name: &str, start: &str, st: &bench::Step, r: &bench_market::Textbook, new: usize, idle: usize) {
+    let p = &st.problem;
+    let optimal = st.solution.status == Status::Optimal;
+    let joint = (0..p.cost.len()).filter(|&j| p.cols[j].iter().any(|&(i, a)| a > 0.0 && i != st.main[j])).count();
+    let free = r.prices.iter().filter(|&&x| x <= bench_market::PRICE_FLOOR).count();
+    let prog_free = if optimal { st.solution.prices.iter().filter(|&&x| x <= 1e-12).count().to_string() } else { String::new() };
+    let o = |v: Option<usize>| v.map(|x| x.to_string()).unwrap_or("-".into());
+    let end = r.trace.last().copied();
+    let e = |f: fn(&bench_market::Measures) -> f64| end.map(|m| format!("{:.4e}", f(&m))).unwrap_or_default();
+    let line = [size.to_string(), "textbook".into(), sm_name.into(), start.into(), st.name.clone(), p.demand.len().to_string(), p.cap.len().to_string(),
+        p.cost.len().to_string(), joint.to_string(), status(st.solution.status).into(), r.rounds.to_string(),
+        if optimal { o(r.to_1pct) } else { String::new() }, if optimal { o(r.to_1pct_max) } else { String::new() },
+        if optimal { o(r.within_from) } else { String::new() }, o(r.at_rest), format!("{:.4}", r.secs), format!("{:.5}", 1e3 * r.secs / r.rounds.max(1) as f64),
+        e(|m| m.price), e(|m| m.price_max), e(|m| m.hours), e(|m| m.quantity), e(|m| m.quantity_single), e(|m| m.quantity_joint), e(|m| m.joint_value), e(|m| m.rent),
+        new.to_string(), idle.to_string(), free.to_string(), prog_free, format!("{:.1e}", r.books_goods), format!("{:.1e}", r.books_rows), format!("{:.1e}", r.least_term)].join(",");
+    eprintln!("textbook {sm_name} {start} {}: {} rounds ({:.1} years), within 1 per cent from {} to {}, at rest {}; end errors prices {} hours {} quantities {} (joint {}) joint value {} rents {}; \
+{new} new and {idle} idle columns at the floor scale; {free} goods free",
+        st.name, r.rounds, r.rounds as f64 / 12.0, o(r.to_1pct), o(r.within_from), o(r.at_rest), e(|m| m.price), e(|m| m.hours), e(|m| m.quantity), e(|m| m.quantity_joint),
+        e(|m| m.joint_value), e(|m| m.rent));
+    if let Some(f) = arg(rest, "--market-csv") {
+        let new_file = !std::path::Path::new(&f).exists();
+        let mut w = std::fs::OpenOptions::new().create(true).append(true).open(&f).unwrap();
+        if new_file {
+            writeln!(w, "{MARKET_HEAD}").unwrap();
+        }
+        writeln!(w, "{line}").unwrap();
+    }
+    if let Some(d) = arg(rest, "--traces") {
+        if !r.trace.is_empty() {
+            let mut w = std::fs::File::create(std::path::Path::new(&d).join(format!("{size}-{sm_name}-{start}-{}.csv", st.name))).unwrap();
+            writeln!(w, "round,price,price_max,hours,quantity,quantity_single,quantity_joint,joint_value,rent").unwrap();
+            for (i, m) in r.trace.iter().enumerate() {
+                writeln!(w, "{},{:.6e},{:.6e},{:.6e},{:.6e},{:.6e},{:.6e},{:.6e},{:.6e}", i + 1, m.price, m.price_max, m.hours, m.quantity, m.quantity_single, m.quantity_joint,
+                    m.joint_value, m.rent).unwrap();
+            }
+        }
+    }
+}
+
+/// The co-products at nought at the end of a run: the goods made only beside another row's main good
+/// (by-products of every row that makes them), with the market's price and the programme's, and how
+/// many sit at the floor in each.
+fn co_products(st: &bench::Step, r: &bench_market::Textbook) {
+    let p = &st.problem;
+    let ng = p.demand.len();
+    let (mut as_main, mut as_by) = (vec![false; ng], vec![false; ng]);
+    for j in 0..p.cost.len() {
+        for &(i, a) in &p.cols[j] {
+            if a > 0.0 {
+                if i == st.main[j] { as_main[i] = true } else { as_by[i] = true }
+            }
+        }
+    }
+    let co: Vec<usize> = (0..ng).filter(|&i| as_by[i] && !as_main[i]).collect();
+    let optimal = st.solution.status == Status::Optimal;
+    let both = co.iter().filter(|&&i| r.prices[i] <= bench_market::PRICE_FLOOR && optimal && st.solution.prices[i] <= 1e-12).count();
+    let market_only = co.iter().filter(|&&i| r.prices[i] <= bench_market::PRICE_FLOOR && !(optimal && st.solution.prices[i] <= 1e-12)).count();
+    let prog_only = co.iter().filter(|&&i| r.prices[i] > bench_market::PRICE_FLOOR && optimal && st.solution.prices[i] <= 1e-12).count();
+    eprintln!("  co-products (made only beside another row's main good) at {}: {}; at nought in both {both}, in the market alone {market_only}, in the programme alone {prog_only}",
+        st.name, co.len());
+    for &i in &co {
+        let pp = if optimal { format!("{:.4e}", st.solution.prices[i]) } else { "-".into() };
+        eprintln!("    {:<60} market {:>11.4e} programme {:>11}", st.menu.goods[st.goods[i]].name, r.prices[i], pp);
+    }
+}
+
+/// `size NAME --rule textbook`: the chain warm from 1750, then the shock and the cold start at the
+/// measured step, at each smoothing; the time a round; the old rule's 300 rounds for the pictures.
+fn market(rest: &[String], world: &isostate_matter::World) {
+    use bench_market::{Smoothing, Start};
+    let name = rest.get(1).expect("a size's name").clone();
+    let steps: Vec<String> = arg(rest, "--steps").unwrap_or_else(|| "1750,1800,1850,1900,1950,2000".into()).split(',').map(|s| s.to_string()).collect();
+    let measured = arg(rest, "--measured").unwrap_or_else(|| "1900".into());
+    let rounds: usize = arg(rest, "--rounds").map(|v| v.parse().unwrap()).unwrap_or(bench_market::ROUNDS);
+    let repeat: usize = arg(rest, "--repeat").map(|v| v.parse().unwrap()).unwrap_or(5);
+    let smoothings: Vec<(&str, Smoothing)> = match arg(rest, "--smoothing").as_deref() {
+        Some("game") => vec![("game", Smoothing::game())],
+        Some("small") => vec![("small", Smoothing::small())],
+        None | Some("both") => vec![("game", Smoothing::game()), ("small", Smoothing::small())],
+        Some(s) => panic!("no smoothing {s}: game, small or both"),
+    };
+    let b = bench::build(&name, world);
+    eprintln!("{name}: {} goods, {} rows, {} sites; rule textbook; steps {}; measured at {measured}; limit {rounds} rounds ({} years)", b.menu.goods.len(),
+        b.menu.rows.len(), b.menu.sites.len(), steps.join(", "), rounds / 12);
+    // each step's programme from its own copy of the menu
+    let progs: Vec<bench::Step> = steps.iter().map(|s| bench::step_programme(&b, s, 1.0)).collect();
+    for st in &progs {
+        eprintln!("  {}: programme {} goods and {} sites by {} columns ({} from abroad), {}, hours {:.4e}", st.name, st.problem.demand.len(), st.problem.cap.len(),
+            st.problem.cost.len(), st.abroad, status(st.solution.status), st.solution.objective);
+    }
+    let mi = progs.iter().position(|s| s.name == measured).expect("the measured step among the steps");
+    let shocked = bench::step_programme(&b, &measured, bench_market::SHOCK);
+    eprintln!("  {measured} shocked (demand times {}): {} goods and {} sites by {} columns, {}, hours {:.4e}", bench_market::SHOCK, shocked.problem.demand.len(),
+        shocked.problem.cap.len(), shocked.problem.cost.len(), status(shocked.solution.status), shocked.solution.objective);
+    fn against(st: &bench::Step) -> Option<&isostate_matter::lp::Solution> {
+        (st.solution.status == Status::Optimal).then_some(&st.solution)
+    }
+    for (sm_name, sm) in &smoothings {
+        let mut prev: Option<Carried> = None;
+        let mut warm_scale: Option<Carried> = None;
+        let mut warm_start: Option<(Start, Vec<f64>)> = None;
+        for (si, st) in progs.iter().enumerate() {
+            let p = &st.problem;
+            let (start, scale, new, idle, kind) = match &prev {
+                None => (Start::cold(p), vec![bench_market::COLD_SCALE; p.cost.len()], p.cost.len(), 0, "cold"),
+                Some(c) => {
+                    let (s, sc, n, i) = onto(c, st);
+                    (s, sc, n, i, "warm")
+                }
+            };
+            let r = bench_market::textbook(p, &st.main, &start, &scale, sm, against(st), rounds);
+            report(rest, &name, sm_name, kind, st, &r, new, idle);
+            if si == mi {
+                co_products(st, &r);
+                // the warm start's scale, carried to the shocked programme by the menu's numbers
+                warm_scale = Some(carry(st, &start.prices, &start.rents, &scale));
+                warm_start = Some((start.clone(), scale.clone()));
+            }
+            prev = Some(carry(st, &r.prices, &r.rents, &r.activity));
+        }
+        let st = &progs[mi];
+        // the shock: the programme's own answer, demand raised by a tenth, the warm start's scale
+        if st.solution.status == Status::Optimal {
+            let from = onto(&carry(st, &st.solution.prices, &st.solution.rents, &st.solution.x), &shocked);
+            // (the warm scale was carried as an "activity", so `onto` floors it again and counts the columns
+            // new to it, and those that took the floor)
+            let (scale, new, idle) = match warm_scale.as_ref().map(|c| onto(c, &shocked)) {
+                Some((s, _, n, i)) => (s.activity.iter().map(|&a| a.max(bench_market::COLD_SCALE)).collect(), n, i),
+                None => (vec![bench_market::COLD_SCALE; shocked.problem.cost.len()], shocked.problem.cost.len(), 0),
+            };
+            let r = bench_market::textbook(&shocked.problem, &shocked.main, &from.0, &scale, sm, against(&shocked), rounds);
+            report(rest, &name, sm_name, "shock", &shocked, &r, new, idle);
+        } else {
+            eprintln!("textbook {sm_name} shock {measured}: not run, the programme at the step is {}", status(st.solution.status));
+        }
+        // the cold start at the measured step
+        let r = bench_market::textbook(&st.problem, &st.main, &Start::cold(&st.problem), &vec![bench_market::COLD_SCALE; st.problem.cost.len()], sm, against(st), rounds);
+        report(rest, &name, sm_name, "cold", st, &r, st.problem.cost.len(), 0);
+        // the time a round: the warm run at the measured step again, the median of `repeat`
+        if let Some((start, scale)) = &warm_start {
+            let mut per: Vec<f64> = Vec::new();
+            let mut to1 = None;
+            let mut n = 0;
+            for _ in 0..repeat.max(1) {
+                let r = bench_market::textbook(&st.problem, &st.main, start, scale, sm, against(st), rounds);
+                per.push(r.secs / r.rounds.max(1) as f64);
+                to1 = r.to_1pct;
+                n = r.rounds;
+            }
+            per.sort_by(|a, b| a.total_cmp(b));
+            let med = per[per.len() / 2];
+            let year = to1.map(|r| r as f64 * med);
+            eprintln!("time a round, {name} {sm_name} warm {measured}: median {:.4} ms of {} runs (least {:.4}, most {:.4}); twelve rounds {:.3} ms; \
+matter's market, a year at {name}: {} rounds to within 1 per cent, {}",
+                1e3 * med, per.len(), 1e3 * per[0], 1e3 * per[per.len() - 1], 12e3 * med, to1.map(|r| r.to_string()).unwrap_or(format!("not within {n}")),
+                year.map(|s| format!("{:.3} s", s)).unwrap_or(format!("{:.3} s to the limit", n as f64 * med)));
+            if let Some(f) = arg(rest, "--market-csv") {
+                let t = std::path::Path::new(&f).with_extension("times.csv");
+                let new_file = !t.exists();
+                let mut w = std::fs::OpenOptions::new().create(true).append(true).open(&t).unwrap();
+                if new_file {
+                    writeln!(w, "size,smoothing,step,runs,ms_round_median,ms_round_least,ms_round_most,ms_twelve_rounds,rounds_to_1pct,rounds_run,s_to_1pct").unwrap();
+                }
+                writeln!(w, "{name},{sm_name},{measured},{},{:.5},{:.5},{:.5},{:.4},{},{n},{}", per.len(), 1e3 * med, 1e3 * per[0], 1e3 * per[per.len() - 1], 12e3 * med,
+                    to1.map(|r| r.to_string()).unwrap_or("-".into()), year.map(|s| format!("{s:.4}")).unwrap_or("-".into())).unwrap();
+            }
+        }
+    }
+    // the old rule's 300 rounds on the measured step, for the pictures (its trace as `--trace` writes it)
+    let st = &progs[mi];
+    if st.solution.status == Status::Optimal {
+        let mk = bench_market::run(&st.problem, &st.main, &st.solution.prices, st.solution.objective, 0.5, 0.0, true, 300);
+        eprintln!("old rule {measured}: 300 rounds, within 1 per cent after {:?}, end errors prices {:.4e} hours {:.4e}, {} ran away", mk.to_1pct,
+            mk.trace.last().map(|t| t.0).unwrap_or(f64::NAN), mk.trace.last().map(|t| t.2).unwrap_or(f64::NAN), mk.blown);
+        if let Some(d) = arg(rest, "--traces") {
+            let mut w = std::fs::File::create(std::path::Path::new(&d).join(format!("{name}-old-{measured}.csv"))).unwrap();
+            writeln!(w, "round,price,price_max,hours").unwrap();
+            for (i, t) in mk.trace.iter().enumerate() {
+                writeln!(w, "{},{:.6e},{:.6e},{:.6e}", i + 1, t.0, t.1, t.2).unwrap();
+            }
+        }
+    }
+}
+
+/// The convergence curves: for each menu and start, the textbook market's weighted errors of prices,
+/// hours and quantities by month on a log scale, at the game's smoothing (thick) and the small copy's
+/// (thin), with the old rule's 300 rounds (grey) beside them.
+fn market_curves(rest: &[String]) {
+    let dir = arg(rest, "--traces").expect("--traces");
+    let out = arg(rest, "--out").expect("--out");
+    let sizes: Vec<String> = arg(rest, "--sizes").unwrap_or_else(|| "s1-4types,s1-all,s2".into()).split(',').map(|s| s.to_string()).collect();
+    let measured = arg(rest, "--measured").unwrap_or_else(|| "1900".into());
+    let starts = ["warm", "shock", "cold"];
+    let read = |f: &str| -> Option<Vec<Vec<f64>>> {
+        let text = std::fs::read_to_string(std::path::Path::new(&dir).join(f)).ok()?;
+        Some(text.lines().skip(1).map(|l| l.split(',').map(|v| v.parse().unwrap_or(f64::NAN)).collect()).collect())
+    };
+    let (pw, ph) = (620i64, 420i64);
+    let (w, h) = (60 + pw * starts.len() as i64 + 40, 150 + ph * sizes.len() as i64 + 40);
+    let mut img = Image::new(w as usize, h as usize, [255, 255, 255]);
+    img.text(60, 18, &format!("MATTER'S TEXTBOOK MARKET AT {measured}'S CAPABILITY: ERRORS AGAINST THE PROGRAMME BY MONTH (LOG SCALES)"), 3, [20, 20, 20]);
+    let legend = [("PRICES", palette(0)), ("HOURS", palette(4)), ("QUANTITIES", palette(2)), ("OLD RULE, 300 ROUNDS FROM COLD: PRICES, HOURS", [150, 150, 150])];
+    let mut lx = 60usize;
+    for (l, c) in legend {
+        img.rect(lx as i64, 52, lx as i64 + 24, 62, c);
+        img.text(lx + 32, 50, l, 2, c);
+        lx += 60 + Image::text_w(l, 2);
+    }
+    img.text(60, 76, "THICK: THE GAME'S SPEEDS (WIDTH 0.04, STEP 0.08). THIN: THE SMALL COPY'S (WIDTH 0.1, STEP 0.05). DASHED: 1 PER CENT. MONTHS 1 TO 3600, LOG.", 2, [70, 70, 70]);
+    let (lx0, lx1) = (0.0f64, 3600f64.log10());
+    let (ly0, ly1) = (-4.0f64, 2.0f64);
+    for (ri, size) in sizes.iter().enumerate() {
+        for (ci, start) in starts.iter().enumerate() {
+            let (x0, y0) = (60 + ci as i64 * pw + 40, 120 + ri as i64 * ph + 30);
+            let (x1, y1) = (x0 + pw - 80, y0 + ph - 90);
+            let px = |m: f64| x0 + ((m.max(1.0).log10() - lx0) / (lx1 - lx0) * (x1 - x0) as f64) as i64;
+            let py = |v: f64| y1 - ((v.max(1e-300).log10().clamp(ly0, ly1) - ly0) / (ly1 - ly0) * (y1 - y0) as f64) as i64;
+            img.text(x0 as usize, y0 as usize - 22, &format!("{size}, {start}"), 3, [20, 20, 20]);
+            for e in (ly0 as i32)..=(ly1 as i32) {
+                let y = py(10f64.powi(e));
+                img.line(x0, y, x1, y, [228, 228, 228]);
+                img.text(x0 as usize - 38, y as usize - 4, &format!("1E{e}"), 2, [90, 90, 90]);
+            }
+            for (m, l) in [(1.0, "1"), (12.0, "12"), (120.0, "120"), (300.0, "300"), (1200.0, "1200"), (3600.0, "3600")] {
+                let x = px(m);
+                img.line(x, y0, x, y1, [228, 228, 228]);
+                img.text(x as usize - 6, y1 as usize + 8, l, 2, [90, 90, 90]);
+            }
+            let one = py(0.01);
+            let mut x = x0;
+            while x < x1 {
+                img.line(x, one, (x + 6).min(x1), one, [120, 120, 120]);
+                x += 12;
+            }
+            img.frame(x0, y0, x1, y1, [40, 40, 40]);
+            let draw = |img: &mut Image, rows: &[Vec<f64>], col: usize, c: [u8; 3], wd: i64| {
+                let pts: Vec<(i64, i64)> = rows.iter().filter(|r| r.len() > col && r[col].is_finite()).map(|r| (px(r[0]), py(r[col]))).collect();
+                for s in pts.windows(2) {
+                    if wd > 1 { img.thick(s[0].0, s[0].1, s[1].0, s[1].1, wd, c) } else { img.line(s[0].0, s[0].1, s[1].0, s[1].1, c) }
+                }
+            };
+            if let Some(old) = read(&format!("{size}-old-{measured}.csv")) {
+                draw(&mut img, &old, 1, [170, 170, 170], 1);
+                draw(&mut img, &old, 3, [120, 120, 120], 1);
+            }
+            for (sm, wd) in [("small", 1), ("game", 3)] {
+                let f = format!("{size}-{sm}-{start}-{measured}.csv");
+                match read(&f) {
+                    Some(rows) => {
+                        let fade = |c: [u8; 3]| if wd == 1 { c.map(|v| (v as u16 + (255 - v as u16) / 3) as u8) } else { c };
+                        draw(&mut img, &rows, 1, fade(palette(0)), wd);
+                        draw(&mut img, &rows, 3, fade(palette(4)), wd);
+                        draw(&mut img, &rows, 4, fade(palette(2)), wd);
+                    }
+                    None => img.text(x0 as usize + 20, (y0 + 20 + 20 * wd) as usize, &format!("NO TRACE {f}"), 2, [200, 0, 0]),
+                }
+            }
+        }
+    }
+    img.text(60, (h - 30) as usize, "ERROR: PRICES WEIGHTED BY THE VALUE OF DEMAND; HOURS, THE WHOLE AGAINST THE PROGRAMME'S; QUANTITIES, EACH ROW'S ACTIVITY WEIGHTED BY ITS HOURS", 2, [70, 70, 70]);
+    img.save(std::path::Path::new(&out)).unwrap();
+    println!("{out}");
 }

@@ -32,8 +32,96 @@
 //!
 //! No price is set from the programme: the market starts with every good at an
 //! hour a unit and every rent at nought.
+//!
+//! That is the old rule, `run`, kept as it was (`bench size ... --rule old`, the
+//! default). It had two faults: a row ran only for its main good, and a full
+//! site's rent was set against the next maker, usually the row from abroad at a
+//! hundred times the island's price.
+//!
+//! # The textbook rule (`textbook`, `bench size ... --rule textbook`)
+//!
+//! Each price moves on its own excess demand, and each row decides on its whole
+//! revenue (docs/designs/matter-market.md). A round is a month:
+//!
+//! 1. Each row's margin at last month's prices and rents: its whole revenue (every
+//!    output at its price) less its inputs, its hours and its sites' rents, over
+//!    that whole cost. Fault 1 mended: no output is the row's "own".
+//! 2. What the row asks of its hands: its supply scale times e^(margin / width),
+//!    the exponent held within ±50 as the core's sigmoid holds its argument
+//!    (isostate-core econ.rs :54). Its hands move a share `hands` of the way there
+//!    each month. A row whose cost is not a number asks for no hands at all: a NaN
+//!    cost is no price, and never makes a good free.
+//! 3. Each good is shared among the rows that ask for it and the final demand in
+//!    proportion to their asks, out of what was made last month; each site among
+//!    its rows, out of its room. A row runs at its hands' level times the least
+//!    share of its inputs and sites. What a row was given and could not use goes
+//!    to the final demand first; the rest of what was made is thrown away (free
+//!    disposal). So for each good, every month: made = taken by the rows + final
+//!    demand met + thrown away.
+//! 4. Each price moves by `price_step` times its relative excess demand, (asked −
+//!    offered) / (asked + offered), in logs, the move held within `cap`; it never
+//!    falls below `PRICE_FLOOR`, which is read as nought (free disposal).
+//! 5. Fault 2 mended: each full site's rent moves on the site's own excess demand,
+//!    (asked − room) / (asked + room), by the same step, rising no further than the
+//!    bid, which is what a unit of the site is worth to the row that values it most
+//!    (its revenue less its cost without this site's rent, a unit of the site: the
+//!    price less the row's cost). It falls on room left over, to nought below
+//!    `RENT_FLOOR`. A rent at nought cannot move by a multiple, so its first step is
+//!    the price's step times the excess demand, taken as a share of the bid. `ABROAD`
+//!    plays no part: it is the programme's door, not the rent's yardstick.
+//!
+//! ## The smoothing, from the core's own monthly speeds (`Smoothing::game`)
+//!
+//! Read from isostate-core's source on main at f1c0b83f:
+//!
+//! - **The cap, 0.12 in logs a month.** `prices::MAX_STEP` (prices.rs :40) holds
+//!   every price's move in a month; the old rule's step (econ.rs :1561) holds it
+//!   the same. Here it holds every price's and rent's step. With an excess demand
+//!   of at most 1 and a step of 0.08 it does not bind, as in the core, where 0.03
+//!   + 0.08 = 0.11 is under it too.
+//! - **0.08 a unit of imbalance** (`price_flow`, params.rs :809) is the price step:
+//!   the core's imbalance (econ.rs :1550) is this rule's relative excess demand,
+//!   with the same form, asked against arriving over their sum.
+//! - **0.03 a unit of stock gap** (`price_speed`, params.rs :808) is dropped. It
+//!   reads a stock's distance from its target, and the bench keeps no stocks:
+//!   what a month does not take is thrown away. A stock is the sum of past
+//!   imbalances, and the price, moving on each month's imbalance, already holds
+//!   that sum; a second sum would need the core's markup (prices.rs :203-212) to
+//!   damp it, which the bench does not copy.
+//! - **The works' band, 0.04** (`util_band`, params.rs :837), is the width: the
+//!   margin that moves a row's answer by a factor of e. The core reads its margin
+//!   over revenue and puts it through a sigmoid of a works' capacity (econ.rs
+//!   :702); the bench has no capacity (no plant, no investment), so its answer is
+//!   unbounded, its scale standing where capacity stands. The core's
+//!   `util_target_margin` 0.03 (params.rs :836) is left out: it stands for a
+//!   normal return on plant, which the programme's hours already carry, and kept
+//!   it would hold every price about 3 per cent above the programme's.
+//! - **Hands move 0.35 of the way a month** (`labor_adjust_firm`, params.rs :811,
+//!   taken as `kf` at econ.rs :689 and used at :703) toward what that answer asks.
+//!
+//! The small copy's smoothing (`Smoothing::small`): a width of 0.1 and a price
+//! step of half that, 0.05, with the same cap and hands.
+//!
+//! ## The starts and the scales, fixed before any run
+//!
+//! - **Cold:** every price an hour a unit, every rent nought (as the old rule
+//!   starts), no activity, and a supply scale of `COLD_SCALE` (10) on every row.
+//! - **Warm, as the game would start:** the step before's final state (its prices,
+//!   rents and activities); its activities are the supply scale. A row that ran
+//!   below `COLD_SCALE` at the step before, or is new at the step, takes
+//!   `COLD_SCALE`, as at a cold start: the scale is never nought, so a row the
+//!   step before had no use for can still come in. 1750 has no step before, so it
+//!   starts cold.
+//! - **Shock:** the programme's own prices, rents and activities, with demand
+//!   raised by a tenth (`SHOCK`), and the warm start's scale. A measure of
+//!   stability, since it starts at the answer.
+//! - **The limit:** `ROUNDS`, 3,600 months, the game's 300 years. A run also stops
+//!   when it is at rest by its own measure (no price, rent or activity moving by
+//!   more than a part in 10^10 in a month).
+//!
+//! The supply scale is never the programme's activity, from any start.
 
-use crate::lp::Problem;
+use crate::lp::{Problem, Solution};
 
 /// What the market did.
 #[derive(Clone, Debug, Default)]
@@ -309,5 +397,369 @@ pub fn run(p: &Problem, main: &[usize], lp_prices: &[f64], lp_hours: f64, lambda
         }
     }
     out.prices = price;
+    out
+}
+
+/// The least price, hours a unit, read as nought: a good at it is free (free disposal). Below it a good's
+/// whole value on the island is under a tenth of an hour a year even at 10^8 units a year (the largest
+/// flows, heat in megajoules), against some 5×10^5 hours of the programme. Climbing back from it to an
+/// hour a unit takes 259 months at the game's step and a full excess demand.
+pub const PRICE_FLOOR: f64 = 1e-9;
+/// The least rent, hours a unit of the site, read as nought.
+pub const RENT_FLOOR: f64 = 1e-9;
+/// The cold start's price, hours a unit, as the old rule starts.
+pub const COLD_PRICE: f64 = 1.0;
+/// The cold start's supply scale on every row, and the scale of a row new at a step or idle at the step
+/// before: a stated uniform scale, not the programme's. Ten units a year is far below any demanded
+/// good's flow (the island's least, tin, is 4×10^4 kg a year), so a row's activity is the market's doing.
+pub const COLD_SCALE: f64 = 10.0;
+/// The round limit: 3,600 months, the game's 300 years, so "does not settle within the game's span" is a
+/// plain reading.
+pub const ROUNDS: usize = 3600;
+/// The shock: demand raised by a tenth.
+pub const SHOCK: f64 = 1.1;
+/// A run is at rest when nothing moves by more than this share in a month.
+pub const REST: f64 = 1e-10;
+
+/// How fast the textbook market moves (see the module's head for each number's source).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Smoothing {
+    /// the margin that moves a row's answer by a factor of e
+    pub width: f64,
+    /// a price's (and a rent's) move in logs a unit of relative excess demand
+    pub price_step: f64,
+    /// the most a price or rent moves in a month, in logs
+    pub cap: f64,
+    /// the share of the way a row's hands move toward its answer in a month
+    pub hands: f64,
+}
+
+impl Smoothing {
+    /// The core's monthly speeds: `util_band` 0.04, `price_flow` 0.08, `MAX_STEP` 0.12,
+    /// `labor_adjust_firm` 0.35.
+    pub fn game() -> Smoothing {
+        Smoothing { width: 0.04, price_step: 0.08, cap: 0.12, hands: 0.35 }
+    }
+    /// The small copy's: a width of 0.1 and a price step of half that.
+    pub fn small() -> Smoothing {
+        Smoothing { width: 0.1, price_step: 0.05, cap: 0.12, hands: 0.35 }
+    }
+}
+
+/// Where a textbook market starts: each good's price, each capped site's rent, each column's activity.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Start {
+    pub prices: Vec<f64>,
+    pub rents: Vec<f64>,
+    pub activity: Vec<f64>,
+}
+
+impl Start {
+    /// The cold start: an hour a unit, no rent, nothing running.
+    pub fn cold(p: &Problem) -> Start {
+        Start { prices: vec![COLD_PRICE; p.demand.len()], rents: vec![0.0; p.cap.len()], activity: vec![0.0; p.cost.len()] }
+    }
+    /// The programme's own answer (the shock's start).
+    pub fn programme(s: &Solution) -> Start {
+        Start { prices: s.prices.clone(), rents: s.rents.clone(), activity: s.x.clone() }
+    }
+}
+
+/// How far a month of the market stands from the programme.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Measures {
+    /// prices: the demanded goods' relative errors weighted by the value of their demand at the
+    /// programme's prices (as the old rule weighs them), and the largest
+    pub price: f64,
+    pub price_max: f64,
+    /// the whole hours against the programme's objective
+    pub hours: f64,
+    /// quantities: each row's activity against the programme's, weighted by its hours,
+    /// Σ hours_j |x_j − x*_j| / Σ hours_j x*_j; then over the rows of one output and the joint rows alone
+    pub quantity: f64,
+    pub quantity_single: f64,
+    pub quantity_joint: f64,
+    /// the joint rows' revenue a unit at the market's prices against the programme's, weighted by the
+    /// programme's revenue of each: Σ x*_j |v_j − v*_j| / Σ x*_j v*_j
+    pub joint_value: f64,
+    /// the rents against the programme's, weighted by the sites' room: Σ cap_k |r_k − r*_k| / Σ cap_k r*_k
+    pub rent: f64,
+}
+
+/// What the textbook market did.
+#[derive(Clone, Debug, Default)]
+pub struct Textbook {
+    pub rounds: usize,
+    /// the first round with the weighted price error and the hours error both under 1 per cent, as the
+    /// old rule counts it; and with the largest price error under 1 per cent too
+    pub to_1pct: Option<usize>,
+    pub to_1pct_max: Option<usize>,
+    /// the round from which the weighted price and hours errors stayed under 1 per cent to the end
+    pub within_from: Option<usize>,
+    /// the round at which nothing moved any more (None: it moved to the end)
+    pub at_rest: Option<usize>,
+    pub secs: f64,
+    /// each round's measures (empty when no programme was given to measure against)
+    pub trace: Vec<Measures>,
+    /// the state at the end: prices, rents, each row's hands (its level) and what it ran
+    pub prices: Vec<f64>,
+    pub rents: Vec<f64>,
+    pub hands: Vec<f64>,
+    pub activity: Vec<f64>,
+    /// the worst books of any round: for a good, |made − taken − met − thrown| over made; for a row,
+    /// |revenue − inputs − hours − rents − profit| over its revenue and costs; and the least of any of
+    /// those terms (none may be negative)
+    pub books_goods: f64,
+    pub books_rows: f64,
+    pub least_term: f64,
+}
+
+/// The textbook market on a programme from `start`, with each row's supply `scale`, for at most
+/// `max_rounds` months; `main` is each column's main good (a row of the problem's goods, or `usize::MAX`),
+/// read only to tell joint rows (a kept output besides the main) in the measures; `against` is the
+/// programme's answer to measure against, if it has one. The probe (docs/designs/matter-probe.md) calls
+/// it on its own cases.
+pub fn textbook(p: &Problem, main: &[usize], start: &Start, scale: &[f64], sm: &Smoothing, against: Option<&Solution>, max_rounds: usize) -> Textbook {
+    let t0 = std::time::Instant::now();
+    let ng = p.demand.len();
+    let ns = p.cap.len();
+    let nc = p.cost.len();
+    assert_eq!((start.prices.len(), start.rents.len(), start.activity.len(), scale.len(), main.len()), (ng, ns, nc, nc, nc));
+    let mut price = start.prices.clone();
+    let mut rent = start.rents.clone();
+    let mut hands = start.activity.clone();
+    let mut x = vec![0.0; nc];
+    // what was made last month, on the market this month: as if the start's activity had run
+    let mut made = vec![0.0; ng];
+    for j in 0..nc {
+        for &(i, a) in &p.cols[j] {
+            if a > 0.0 {
+                made[i] += a * start.activity[j];
+            }
+        }
+    }
+    let joint: Vec<bool> = (0..nc).map(|j| p.cols[j].iter().any(|&(i, a)| a > 0.0 && i != main[j])).collect();
+    // the programme's side of the measures
+    let (dem_value, dem_total, prog_hours, prog_hours_s, prog_hours_j, prog_value, prog_rent) = match against {
+        Some(s) => {
+            let dv: Vec<f64> = (0..ng).map(|i| p.demand[i] * s.prices[i].abs()).collect();
+            let dt = dv.iter().sum::<f64>().max(1e-300);
+            let h = |f: &dyn Fn(usize) -> bool| (0..nc).filter(|&j| f(j)).map(|j| p.cost[j] * s.x[j]).sum::<f64>().max(1e-300);
+            let v: Vec<f64> = (0..nc).map(|j| p.cols[j].iter().filter(|x| x.1 > 0.0).map(|&(i, a)| a * s.prices[i]).sum()).collect();
+            let pr = (0..ns).map(|k| p.cap[k] * s.rents[k]).sum::<f64>();
+            (dv, dt, h(&|_| true), h(&|j| !joint[j]), h(&|j| joint[j]), v, pr)
+        }
+        None => (Vec::new(), 1.0, 1.0, 1.0, 1.0, Vec::new(), 0.0),
+    };
+    let mut out = Textbook { least_term: f64::INFINITY, ..Textbook::default() };
+    let mut last_out = 0usize;
+    let mut ask = vec![0.0; ng];
+    let mut room_ask = vec![0.0; ns];
+    let mut fill = vec![0.0; ng];
+    let mut fill_site = vec![0.0; ns];
+    let mut margin = vec![0.0; nc];
+    let mut whole = vec![0.0; nc];
+    let mut bid = vec![0.0; ns];
+    for round in 1..=max_rounds {
+        // 1 and 2: each row's margin on its whole revenue, and its hands
+        let mut moved = 0.0f64;
+        for j in 0..nc {
+            let (mut rev, mut inp) = (0.0, 0.0);
+            for &(i, a) in &p.cols[j] {
+                if a > 0.0 {
+                    rev += a * price[i];
+                } else {
+                    inp -= a * price[i];
+                }
+            }
+            let rents: f64 = p.site_cols[j].iter().map(|&(k, s)| s * rent[k]).sum();
+            whole[j] = inp + p.cost[j] + rents;
+            margin[j] = (rev - whole[j]) / whole[j];
+            let want = if margin[j].is_nan() || !(whole[j] > 0.0) { 0.0 } else { scale[j] * (margin[j] / sm.width).clamp(-50.0, 50.0).exp() };
+            let h = hands[j] + sm.hands * (want - hands[j]);
+            let h = if h.is_finite() { h.max(0.0) } else { 0.0 };
+            moved = moved.max((h - hands[j]).abs() / h.max(hands[j]).max(1e-300));
+            hands[j] = h;
+        }
+        // 3: what is asked of each good and site, and the share each asker gets
+        for i in 0..ng {
+            ask[i] = p.demand[i];
+        }
+        room_ask.iter_mut().for_each(|v| *v = 0.0);
+        for j in 0..nc {
+            for &(i, a) in &p.cols[j] {
+                if a < 0.0 {
+                    ask[i] -= a * hands[j];
+                }
+            }
+            for &(k, s) in &p.site_cols[j] {
+                room_ask[k] += s * hands[j];
+            }
+        }
+        for i in 0..ng {
+            fill[i] = if ask[i] > made[i] { made[i] / ask[i] } else { 1.0 };
+        }
+        for k in 0..ns {
+            fill_site[k] = if room_ask[k] > p.cap[k] { p.cap[k] / room_ask[k] } else { 1.0 };
+        }
+        // each row runs at its hands times its least share; what it was given and could not use is left
+        let mut taken = vec![0.0; ng];
+        let mut left = vec![0.0; ng];
+        let mut now_made = vec![0.0; ng];
+        for j in 0..nc {
+            let mut f = 1.0f64;
+            for &(i, a) in &p.cols[j] {
+                if a < 0.0 {
+                    f = f.min(fill[i]);
+                }
+            }
+            for &(k, s) in &p.site_cols[j] {
+                if s > 0.0 {
+                    f = f.min(fill_site[k]);
+                }
+            }
+            x[j] = hands[j] * f;
+            for &(i, a) in &p.cols[j] {
+                if a < 0.0 {
+                    taken[i] -= a * x[j];
+                    left[i] -= a * (fill[i] * hands[j] - x[j]);
+                } else {
+                    now_made[i] += a * x[j];
+                }
+            }
+        }
+        // the goods' books: made = taken + final demand met + thrown away
+        for i in 0..ng {
+            let given = fill[i] * p.demand[i];
+            let met = (given + left[i]).min(p.demand[i]);
+            let thrown = made[i] - fill[i] * ask[i] + left[i] - (met - given);
+            if made[i] > 0.0 {
+                out.books_goods = out.books_goods.max((made[i] - taken[i] - met - thrown).abs() / made[i]);
+                out.least_term = out.least_term.min(taken[i].min(met).min(thrown) / made[i]);
+            } else {
+                // nothing made: nothing may be taken, met or thrown
+                out.books_goods = out.books_goods.max(taken[i].abs() + met.abs() + thrown.abs());
+            }
+        }
+        // the rows' books at the month's prices: revenue = inputs + hours + rents + profit
+        for j in 0..nc {
+            if x[j] <= 0.0 || !whole[j].is_finite() {
+                continue;
+            }
+            let (mut rev, mut inp) = (0.0, 0.0);
+            for &(i, a) in &p.cols[j] {
+                if a > 0.0 {
+                    rev += a * price[i] * x[j];
+                } else {
+                    inp -= a * price[i] * x[j];
+                }
+            }
+            let hours = p.cost[j] * x[j];
+            let rents: f64 = p.site_cols[j].iter().map(|&(k, s)| s * rent[k] * x[j]).sum();
+            let profit = margin[j] * whole[j] * x[j];
+            let gap = (rev - inp - hours - rents - profit).abs() / rev.max(inp + hours + rents).max(1e-300);
+            out.books_rows = out.books_rows.max(gap);
+        }
+        // 4: prices on their own excess demand, offered being what was made last month
+        for i in 0..ng {
+            let (a, o) = (ask[i], made[i]);
+            if a + o > 0.0 {
+                let step = (sm.price_step * (a - o) / (a + o)).clamp(-sm.cap, sm.cap);
+                let np = (price[i] * step.exp()).max(PRICE_FLOOR);
+                moved = moved.max((np / price[i]).ln().abs());
+                price[i] = np;
+            }
+        }
+        // 5: rents on the site's own excess demand, rising no further than the bid (at the month's
+        // prices, the ones the rows decided on)
+        bid.iter_mut().for_each(|v| *v = f64::NEG_INFINITY);
+        for j in 0..nc {
+            if p.site_cols[j].is_empty() || !margin[j].is_finite() {
+                continue;
+            }
+            for &(k, s) in &p.site_cols[j] {
+                if s > 0.0 {
+                    // what a unit of the site is worth to this row: its profit before this site's rent
+                    bid[k] = bid[k].max((margin[j] * whole[j] + s * rent[k]) / s);
+                }
+            }
+        }
+        for k in 0..ns {
+            let (a, c) = (room_ask[k], p.cap[k]);
+            if a + c <= 0.0 {
+                continue;
+            }
+            let e = (a - c) / (a + c);
+            let r0 = rent[k];
+            let r = if e > 0.0 {
+                if rent[k] < RENT_FLOOR {
+                    (sm.price_step * e).min(sm.cap) * bid[k].max(0.0)
+                } else {
+                    let up = rent[k] * (sm.price_step * e).min(sm.cap).exp();
+                    if rent[k] >= bid[k] { rent[k] } else { up.min(bid[k]) }
+                }
+            } else {
+                let down = rent[k] * (sm.price_step * e).max(-sm.cap).exp();
+                if down < RENT_FLOOR { 0.0 } else { down }
+            };
+            moved = moved.max((r - r0).abs() / r.max(r0).max(1e-300));
+            rent[k] = r;
+        }
+        made = now_made;
+        // how far from the programme
+        if let Some(s) = against {
+            let mut m = Measures::default();
+            for i in 0..ng {
+                if p.demand[i] > 0.0 && s.prices[i] > 0.0 {
+                    let e = (price[i] - s.prices[i]).abs() / s.prices[i];
+                    m.price += dem_value[i] / dem_total * e;
+                    m.price_max = m.price_max.max(e);
+                }
+            }
+            let hours: f64 = (0..nc).map(|j| p.cost[j] * x[j]).sum();
+            m.hours = (hours - s.objective).abs() / s.objective.abs().max(1e-300);
+            let (mut q, mut qs, mut qj, mut jv, mut jv0) = (0.0, 0.0, 0.0, 0.0, 0.0);
+            for j in 0..nc {
+                let d = p.cost[j] * (x[j] - s.x[j]).abs();
+                q += d;
+                if joint[j] {
+                    qj += d;
+                    let v: f64 = p.cols[j].iter().filter(|x| x.1 > 0.0).map(|&(i, a)| a * price[i]).sum();
+                    jv += s.x[j] * (v - prog_value[j]).abs();
+                    jv0 += s.x[j] * prog_value[j];
+                } else {
+                    qs += d;
+                }
+            }
+            m.quantity = q / prog_hours;
+            m.quantity_single = qs / prog_hours_s;
+            m.quantity_joint = qj / prog_hours_j;
+            m.joint_value = if jv0 > 0.0 { jv / jv0 } else { 0.0 };
+            m.rent = if prog_rent > 0.0 { (0..ns).map(|k| p.cap[k] * (rent[k] - s.rents[k]).abs()).sum::<f64>() / prog_rent } else { 0.0 };
+            if m.price >= 0.01 || m.hours >= 0.01 {
+                last_out = round;
+            }
+            if out.to_1pct.is_none() && m.price < 0.01 && m.hours < 0.01 {
+                out.to_1pct = Some(round);
+            }
+            if out.to_1pct_max.is_none() && m.price_max < 0.01 && m.hours < 0.01 {
+                out.to_1pct_max = Some(round);
+            }
+            out.trace.push(m);
+        }
+        out.rounds = round;
+        if moved <= REST {
+            out.at_rest = Some(round);
+            break;
+        }
+    }
+    out.secs = t0.elapsed().as_secs_f64();
+    if against.is_some() && last_out < out.rounds {
+        out.within_from = Some(last_out + 1);
+    }
+    out.prices = price;
+    out.rents = rent;
+    out.hands = hands;
+    out.activity = x;
     out
 }
