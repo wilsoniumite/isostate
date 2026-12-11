@@ -373,7 +373,7 @@ fn wild_plants(_detail: Detail, pal: &Palette) -> Vec<Specimen> {
 /// showcase draws none, nor the marmot's pups, nor the golden wolf's pups, which keep to the den, nor the hare's
 /// leverets, which lie out alone; nor a Thomson's gazelle's fawn, which lies hidden in the grass
 /// its first weeks, nor a goitered gazelle's, which lies hidden likewise, nor the spotted hyena's cubs, which keep to the den, nor the ostrich's chicks,
-/// nor the ptarmigan's, finer than the far view draws, nor the sloth bear's cubs and the langur's young, which ride on their mothers, nor the grey wolf's pups, which keep to the den as the golden wolf's do).
+/// nor the ptarmigan's, finer than the far view draws, nor the sloth bear's cubs and the langur's young, which ride on their mothers, nor the grey wolf's pups, which keep to the den as the golden wolf's do, nor the mountain hare's and the snowshoe hare's leverets, which lie out alone as the Cape hare's do, nor the lemmings' young, in their nests in the moss and under the snow).
 fn wild_animals(_detail: Detail, pal: &Palette) -> Vec<Specimen> {
     use crate::fauna::{animal, Animal, Form};
     let mut out = Vec::new();

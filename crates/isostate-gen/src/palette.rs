@@ -629,6 +629,21 @@ pub struct Fauna {
     pub puma: Colour,
     pub puma_pale: Colour,
     pub puma_dark: Colour,
+    pub mountain_hare: Colour,
+    pub mountain_hare_winter: Colour,
+    pub mountain_hare_dark: Colour,
+    pub snowshoe_hare: Colour,
+    pub snowshoe_hare_winter: Colour,
+    pub snowshoe_hare_feet: Colour,
+    pub snowshoe_hare_dark: Colour,
+    pub lemming: Colour,
+    pub lemming_head: Colour,
+    pub norway_lemming: Colour,
+    pub norway_lemming_black: Colour,
+    pub collared_lemming: Colour,
+    pub collared_lemming_winter: Colour,
+    pub collared_lemming_stripe: Colour,
+    pub collared_lemming_collar: Colour,
 }
 
 #[derive(Deserialize, Clone, Debug)]

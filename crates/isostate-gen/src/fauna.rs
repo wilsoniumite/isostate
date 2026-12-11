@@ -14,7 +14,9 @@
 //! Lexi asked for, the large grazers of the cold and the dry: the Bactrian camel and the
 //! dromedary, the bison and the wisent, the musk ox, the guanaco and the vicuña; and the third,
 //! the big hunters of the north: the grey wolf, the brown bear, the American black bear and the
-//! puma), for the showcase's real places: the viewer's catalogue of living things
+//! puma; and the fourth, the hares and lemmings of the north: the mountain hare, the snowshoe
+//! hare, the brown lemming, the Norway lemming and the collared lemming), for the showcase's real
+//! places: the viewer's catalogue of living things
 //! (`assets/living.toml`) says where each lives and when, and the showcase walks them about.
 //! Each is a handful of blocks, as plain as the
 //! game's horses (the viewer's carts), and drawn half again as large as a horse is beside the
@@ -373,10 +375,34 @@ pub enum Form {
     /// the backs of the ears; its long thick tail hanging low and turned up at its black tip; the
     /// kittens spotted black
     Puma,
+    /// the mountain hare (Lepus timidus), of the boreal forest, the tundra and the uplands from
+    /// Scandinavia and Scotland to the Pacific, and the arctic hare (L. arcticus), its sister of
+    /// North America's tundra, drawn as it: the Cape hare's shape a ninth again as large, its ears
+    /// shorter and tipped black; grey-brown in summer and white in winter, its tail white the year
+    /// round; hopping as the rabbit does
+    MountainHare,
+    /// the snowshoe hare (Lepus americanus), of North America's boreal forest: a little smaller
+    /// than the Cape hare, its ears short and dark at their tips, its hind feet long and broad,
+    /// the snowshoes it runs over the snow on; rusty grey-brown in summer, its feet pale, and
+    /// white in winter; hopping as the rabbit does
+    SnowshoeHare,
+    /// the brown lemming (Lemmus sibiricus and L. trimucronatus), of the tundra of Siberia and
+    /// North America: a small round vole on short legs, its ears in its fur and its tail a stub;
+    /// grey over its head and shoulders and chestnut behind; the same the year round, under the
+    /// snow in winter
+    Lemming,
+    /// the Norway lemming (Lemmus lemmus), of the fells of Scandinavia and the Kola: the brown
+    /// lemming's shape, black over its head and shoulders and in a stripe down its back, and
+    /// yellow-brown behind
+    NorwayLemming,
+    /// the collared lemming (Dicrostonyx), of the Arctic's drier tundra and its islands: the brown
+    /// lemming's shape, grey, a black stripe down its back and a rusty collar at its throat in
+    /// summer, and white all over in winter, the only rodent that turns white
+    CollaredLemming,
 }
 
 impl Form {
-    pub const ALL: [Form; 71] = [
+    pub const ALL: [Form; 76] = [
         Form::Moose,
         Form::RoeDeer,
         Form::Fox,
@@ -448,6 +474,11 @@ impl Form {
         Form::BrownBear,
         Form::BlackBear,
         Form::Puma,
+        Form::MountainHare,
+        Form::SnowshoeHare,
+        Form::Lemming,
+        Form::NorwayLemming,
+        Form::CollaredLemming,
     ];
 
     pub fn name(self) -> &'static str {
@@ -523,6 +554,11 @@ impl Form {
             Form::BrownBear => "brown bear",
             Form::BlackBear => "black bear",
             Form::Puma => "puma",
+            Form::MountainHare => "mountain hare",
+            Form::SnowshoeHare => "snowshoe hare",
+            Form::Lemming => "lemming",
+            Form::NorwayLemming => "norway lemming",
+            Form::CollaredLemming => "collared lemming",
         }
     }
 
@@ -548,9 +584,9 @@ impl Form {
     }
 
     /// Whether it hops (`Animal::stride` is a hop's): the kangaroo, the wallaby, the rabbit and the
-    /// hare.
+    /// hares.
     pub fn hops(self) -> bool {
-        matches!(self, Form::Kangaroo | Form::SwampWallaby | Form::Rabbit | Form::CapeHare)
+        matches!(self, Form::Kangaroo | Form::SwampWallaby | Form::Rabbit | Form::CapeHare | Form::MountainHare | Form::SnowshoeHare)
     }
 
     /// Whether it sits up in a tree's fork and never walks (the showcase sets it in one of the
@@ -660,6 +696,9 @@ impl Form {
                 Form::BlackBear => 0.02,
                 // (its long tail hanging low behind)
                 Form::Puma => 0.033,
+                Form::MountainHare => 0.0076 * MOUNTAIN_HARE,
+                Form::SnowshoeHare => 0.0076 * SNOWSHOE_HARE,
+                Form::Lemming | Form::NorwayLemming | Form::CollaredLemming => 0.0042,
             }
     }
 }
@@ -1408,9 +1447,29 @@ pub fn animal(solid: &mut MeshBuf, site: &Site, a: &Animal, pal: &Palette) {
             b.limb(root, tip, 0.0018, 0.0018, coat);
             b.spike(tip - along * 0.0001, tip + along * 0.0019, [0.002, 0.002], dark);
         }
-        Form::CapeHare => {
-            let coat = var(*f.cape_hare);
-            let (white, dark) = (*f.cape_hare_white, *f.cape_hare_dark);
+        Form::CapeHare | Form::MountainHare | Form::SnowshoeHare => {
+            // the hares of the north the Cape hare's shape: the mountain hare a ninth again as
+            // large, the snowshoe hare a little smaller, each with shorter ears; grey-brown in
+            // summer and white in winter, the tips of their ears dark the year round; the
+            // mountain hare's tail white the year round, and the snowshoe hare's coloured above
+            // as its back is, its hind feet long, broad and pale
+            let (coat, white, dark, top, foot, ear, feet) = match a.form {
+                Form::CapeHare => {
+                    let coat = var(*f.cape_hare);
+                    (coat, *f.cape_hare_white, *f.cape_hare_dark, Some(*f.cape_hare_dark), shade(coat, 0.9), 0.0027, None)
+                }
+                Form::MountainHare => {
+                    b.s *= MOUNTAIN_HARE;
+                    let coat = var(mix(*f.mountain_hare, *f.mountain_hare_winter, a.coat));
+                    (coat, *f.mountain_hare_winter, *f.mountain_hare_dark, None, shade(coat, 0.9), 0.0019, None)
+                }
+                _ => {
+                    b.s *= SNOWSHOE_HARE;
+                    let coat = var(mix(*f.snowshoe_hare, *f.snowshoe_hare_winter, a.coat));
+                    let pale = mix(*f.snowshoe_hare_feet, *f.snowshoe_hare_winter, a.coat);
+                    (coat, *f.snowshoe_hare_winter, *f.snowshoe_hare_dark, Some(coat), pale, 0.0018, Some(SNOWSHOE_FEET))
+                }
+            };
             // crouched higher than the rabbit, or in a hop: off the ground in the air, its long
             // hind feet pushing off behind it and landing under it, its fore feet reaching ahead
             let hop = step != 0.0;
@@ -1421,9 +1480,13 @@ pub fn animal(solid: &mut MeshBuf, site: &Site, a: &Animal, pal: &Palette) {
             } else {
                 (v(-0.0024, 0.0005, 0.0), v(0.0008, 0.0001, 0.0), v(0.0019, -0.0003, 0.0))
             };
+            let (toe, sole) = match feet {
+                Some(k) => (heel + (toe - heel) * k, 0.0015),
+                None => (toe, 0.0012),
+            };
             for side in [1.0, -1.0] {
                 let z = Vec3::Z * 0.0011 * side;
-                b.spike(heel + up + z, toe + up + z, [0.0012, 0.0012], shade(coat, 0.9));
+                b.spike(heel + up + z, toe + up + z, [sole, 0.0012], foot);
                 b.limb(v(-0.0013, 0.0021, 0.0) + up + z * 0.9, heel + up + z, 0.0013, 0.0013, coat);
                 b.limb(v(0.0012, 0.0021, 0.0) + up + z * 0.7, fore + up + z * 0.7, 0.0012, 0.0012, shade(coat, 0.95));
             }
@@ -1432,7 +1495,9 @@ pub fn animal(solid: &mut MeshBuf, site: &Site, a: &Animal, pal: &Palette) {
             b.taper(v(-0.0031, 0.0019, 0.0) + up, v(0.0015, 0.0023, 0.0) + up, [0.0029, 0.0028], [0.0022, 0.0022], coat);
             let tail = Trunk { from: v(-0.0041, 0.0021, 0.0) + up, to: v(-0.0026, 0.0026, 0.0) + up, a: [0.0014, 0.0013], b: [0.0014, 0.0013] };
             b.trunk(&tail, white);
-            b.mark(tail.back(patch([0.0, 1.0], [-1.0, 1.0])), dark);
+            if let Some(top) = top {
+                b.mark(tail.back(patch([0.0, 1.0], [-1.0, 1.0])), top);
+            }
             // the head, watching or down to the grass, and the long ears up, or laid back along it
             // as it grazes, their tips black
             let head = Head::between([v(0.0016, 0.0035, 0.0) + up, v(0.0021, 0.0018, 0.0) + up], [-0.4, -1.2], 0.0023, h);
@@ -1444,7 +1509,7 @@ pub fn animal(solid: &mut MeshBuf, site: &Site, a: &Animal, pal: &Palette) {
                 let facing = (Vec3::X * (0.9 - 0.6 * h) + Vec3::Y * (0.15 + 0.8 * h) + out * 0.3).normalize();
                 // (its black tip, finer than the far view draws as a part of its own, is the ear
                 // shading to black toward its point)
-                b.ear_tipped(root, facing, toward, [0.0012, 0.0009, 0.0027], shade(coat, 1.15), shade(coat, 0.95), dark);
+                b.ear_tipped(root, facing, toward, [0.0012, 0.0009, ear], shade(coat, 1.15), shade(coat, 0.95), dark);
             }
         }
         Form::Tamarin => {
@@ -3166,8 +3231,67 @@ pub fn animal(solid: &mut MeshBuf, site: &Site, a: &Animal, pal: &Palette) {
                 b.taper(p2 - along * 0.0006, p2 + v(-0.0018, 0.0022, 0.0), [0.0021, 0.0021], [0.0016, 0.0016], dark);
             }
         }
+        Form::Lemming | Form::NorwayLemming | Form::CollaredLemming => {
+            // a small round vole, drawn as large as the far view's grain lets its legs be, the
+            // ptarmigan's size (some 13 to 16 cm long, against its 35): its ears in its fur and
+            // its stub of a tail finer than the far view draws. The brown lemming grey over its
+            // head and shoulders and chestnut behind; the Norway lemming black over its head and
+            // shoulders and down its back, yellow-brown on its sides and rump; the collared
+            // lemming grey, a black stripe down its back and its collar rusty, and white all
+            // over in winter
+            let (coat, fore, stripe, collar) = match a.form {
+                Form::Lemming => (var(*f.lemming), Some(*f.lemming_head), None, None),
+                Form::NorwayLemming => {
+                    let black = *f.norway_lemming_black;
+                    (var(*f.norway_lemming), Some(black), Some(black), None)
+                }
+                _ => {
+                    let white = *f.collared_lemming_winter;
+                    let coat = var(mix(*f.collared_lemming, white, a.coat));
+                    (coat, None, Some(mix(*f.collared_lemming_stripe, white, a.coat)), Some(mix(*f.collared_lemming_collar, white, a.coat)))
+                }
+            };
+            // four short legs under it, the near fore and the far hind forward in a step
+            b.legs([0.0008, -0.0009], 0.0006, 0.0016, -0.0004, 0.0011, 0.0008 * step, shade(coat, 0.8));
+            // the round body, a little higher over its rump; the head's colour over the
+            // shoulders, the stripe down the back from them, and the collar low on either side
+            // ahead (each as fine as the far view draws: half the back across)
+            let trunk = Trunk { from: v(-0.0017, 0.0016, 0.0), to: v(0.0009, 0.0015, 0.0), a: [0.0024, 0.0024], b: [0.0024, 0.0021] };
+            b.trunk(&trunk, coat);
+            if let Some(fore) = fore {
+                b.mark(trunk.back(patch([0.5, 1.0], [-1.0, 1.0])), fore);
+                for side in [1.0, -1.0] {
+                    b.mark(trunk.side(side, patch([0.5, 1.0], [-1.0, 1.0])), fore);
+                }
+            }
+            if let Some(stripe) = stripe {
+                let along = if fore.is_some() { [0.0, 0.5] } else { [0.0, 1.0] };
+                b.mark(trunk.back(patch(along, [-0.55, 0.55])), stripe);
+            }
+            if let Some(collar) = collar {
+                for side in [1.0, -1.0] {
+                    b.mark(trunk.side(side, patch([0.5, 1.0], [-1.0, 0.3])), collar);
+                }
+            }
+            // the blunt round head, up to watch or down to the moss and the sedge
+            let head = Head::between([v(0.0011, 0.0027, 0.0), v(0.0015, 0.0011, 0.0)], [-0.15, -1.1], 0.0017, h);
+            b.taper(head.at(-0.3, 0.0, 0.0), head.at(1.0, -0.0001, 0.0), [0.0019, 0.0019], [0.0014, 0.0014], fore.unwrap_or(coat));
+        }
     }
 }
+
+/// How much larger the mountain hare is drawn than the Cape hare: some 50 to 65 cm long and 2 to
+/// 5 kg, against its 40 to 55 cm and 1.5 to 3.5 kg.
+const MOUNTAIN_HARE: f32 = 1.11;
+
+/// How large the snowshoe hare is drawn against the Cape hare: some 40 to 50 cm long and 1 to 2
+/// kg, a little the smaller, drawn as near its size as the far view's grain lets the Cape hare's
+/// finest part be.
+const SNOWSHOE_HARE: f32 = 0.98;
+
+/// How much longer the snowshoe hare's hind feet are drawn than the Cape hare's, heel to toe:
+/// some 12 to 15 cm against its 10 to 12, on a smaller hare.
+const SNOWSHOE_FEET: f32 = 1.3;
 
 /// How much larger the grey wolf is drawn than the golden wolf: some 0.65 to 0.85 m at the
 /// shoulder against its 0.4 to 0.5, the smaller drawn the nearer their size, as all are.
@@ -3647,6 +3771,10 @@ mod tests {
                 Form::BrownBear => (0.027..0.037, 0.033..0.043),
                 Form::BlackBear => (0.022..0.03, 0.027..0.035),
                 Form::Puma => (0.023..0.032, 0.043..0.056),
+                // the hares of the north, their ears up, and the lemmings, their heads up
+                Form::MountainHare => (0.0085..0.011, 0.012..0.0155),
+                Form::SnowshoeHare => (0.007..0.0095, 0.0105..0.0135),
+                Form::Lemming | Form::NorwayLemming | Form::CollaredLemming => (0.0045..0.0065, 0.006..0.008),
             };
             assert!(tall.contains(&hi), "{form:?} stands {hi} high");
             assert!(length.contains(&long), "{form:?} is {long} long");
@@ -3678,17 +3806,20 @@ mod tests {
         // the fishing cat as tall as a fox at the shoulder; the water monitor, its head up, lower
         // than all but Ballarat's three low ones and Cairo's mongoose and hare, and longer than the
         // fox and the fishing cat by half
-        let low = |f: Form| matches!(f, Form::Wombat | Form::Echidna | Form::Rabbit | Form::Mongoose | Form::CapeHare | Form::Tamarin | Form::SquirrelMonkey | Form::Agouti | Form::Caiman | Form::Badger | Form::Marmot | Form::Ptarmigan);
+        let low = |f: Form| matches!(f, Form::Wombat | Form::Echidna | Form::Rabbit | Form::Mongoose | Form::CapeHare | Form::Tamarin | Form::SquirrelMonkey | Form::Agouti | Form::Caiman | Form::Badger | Form::Marmot | Form::Ptarmigan | Form::MountainHare | Form::SnowshoeHare | Form::Lemming | Form::NorwayLemming | Form::CollaredLemming);
         assert!(height(Form::FishingCat) > 1.3 * height(Form::WaterMonitor) && Form::ALL.into_iter().all(|f| f == Form::WaterMonitor || low(f) || height(f) > height(Form::WaterMonitor)));
         // Ballarat's: the grey kangaroo's doe sitting up a good deal taller than the fox, and her
         // buck a third as large again; the swamp wallaby lower than her by a fifth; the wombat
         // lower than the fox, the rabbit lower than the wombat, and the echidna the lowest of all
-        // but Svalbard's ptarmigan, a little taller than it
+        // but Svalbard's ptarmigan, a little taller than it, and the lemmings, their heads up a
+        // little taller still
         let buck = male_height(Form::Kangaroo);
         assert!(height(Form::Kangaroo) > 1.3 * height(Form::Fox) && buck > 1.25 * height(Form::Kangaroo));
         assert!(height(Form::SwampWallaby) < 0.8 * height(Form::Kangaroo) && height(Form::SwampWallaby) > height(Form::Fox) * 0.9);
         assert!(height(Form::Wombat) < 0.7 * height(Form::Fox) && height(Form::Rabbit) < 0.8 * height(Form::Wombat));
-        assert!(Form::ALL.into_iter().all(|f| f == Form::Echidna || f == Form::Ptarmigan || height(f) > 1.4 * height(Form::Echidna)));
+        let lemming = |f: Form| matches!(f, Form::Lemming | Form::NorwayLemming | Form::CollaredLemming);
+        assert!(Form::ALL.into_iter().all(|f| f == Form::Echidna || f == Form::Ptarmigan || lemming(f) || height(f) > 1.4 * height(Form::Echidna)));
+        assert!(Form::ALL.into_iter().filter(|&f| lemming(f)).all(|f| height(f) > 1.1 * height(Form::Echidna)));
         assert!(height(Form::Ptarmigan) > 1.1 * height(Form::Echidna));
         let length = |form| {
             let (back, front) = span(&built(Animal::standing(form)), 0);
@@ -3818,6 +3949,13 @@ mod tests {
         assert!(height(Form::BlackBear) > 1.05 * height(Form::SlothBear) && length(Form::BlackBear) > length(Form::SlothBear));
         assert!(height(Form::Puma) > 1.04 * height(Form::Lynx) && length(Form::Puma) > 1.4 * length(Form::Lynx));
         assert!(height(Form::Tiger) > 1.05 * height(Form::Puma) && length(Form::Tiger) > 1.1 * length(Form::Puma));
+        // the hares and lemmings of the north: the mountain hare longer than the Cape hare by a
+        // tenth and the snowshoe hare a little shorter, both lower with their shorter ears; the lemmings
+        // shorter than the rabbit by a third and lower than the ptarmigan, the three of a size
+        assert!(length(Form::MountainHare) > 1.08 * length(Form::CapeHare) && length(Form::SnowshoeHare) < length(Form::CapeHare));
+        assert!(height(Form::MountainHare) < height(Form::CapeHare) && height(Form::SnowshoeHare) < height(Form::MountainHare));
+        assert!(length(Form::Lemming) < 0.72 * length(Form::Rabbit) && height(Form::Lemming) < 0.9 * height(Form::Ptarmigan));
+        assert!([Form::NorwayLemming, Form::CollaredLemming].into_iter().all(|f| height(f) == height(Form::Lemming) && length(f) == length(Form::Lemming)));
         // only the deer carry antlers, the reindeer's cows as well as its bulls; the wild boar's boars are drawn apart by their tusks, the
         // grey kangaroo's bucks by their size; in the Serengeti the gazelle's bucks and the
         // impala's rams by their horns, the buffalo's bulls by the boss of theirs, the elephant's
@@ -3831,7 +3969,7 @@ mod tests {
         );
         // the macropods, the rabbit and the hare hop; the koala, the Amazon's monkeys and its sloth
         // sit in the trees
-        assert_eq!(Form::ALL.into_iter().filter(|f| f.hops()).collect::<Vec<_>>(), [Form::Kangaroo, Form::SwampWallaby, Form::Rabbit, Form::CapeHare]);
+        assert_eq!(Form::ALL.into_iter().filter(|f| f.hops()).collect::<Vec<_>>(), [Form::Kangaroo, Form::SwampWallaby, Form::Rabbit, Form::CapeHare, Form::MountainHare, Form::SnowshoeHare]);
         assert_eq!(Form::ALL.into_iter().filter(|f| f.perches()).collect::<Vec<_>>(), [Form::Koala, Form::Tamarin, Form::Howler, Form::SquirrelMonkey, Form::Sloth]);
         let boar = |male| built(Animal { male, ..Animal::standing(Form::WildBoar) }).pos.len();
         assert!(boar(true) > boar(false));
@@ -3886,6 +4024,12 @@ mod tests {
         // its mother's flanks
         let puma = |size| colour(&built(Animal { size, ..Animal::standing(Form::Puma) }), *pal.fauna.puma_dark, [-0.005, 0.0045]);
         assert_eq!((puma(0.6), puma(1.0)), (12 * 4, 0));
+        // the collared lemming's black stripe down its back and its rusty collar on either side in
+        // summer, and neither in winter, when it is white all over
+        let collared = |coat| built(Animal { coat, ..Animal::standing(Form::CollaredLemming) });
+        let (stripe, collar) = (*pal.fauna.collared_lemming_stripe, *pal.fauna.collared_lemming_collar);
+        assert_eq!((colour(&collared(0.0), stripe, all), colour(&collared(0.0), collar, all)), (4, 2 * 4));
+        assert_eq!((colour(&collared(1.0), stripe, all), colour(&collared(1.0), collar, all)), (0, 0));
         // and each mark a hair out from the side it is on
         assert!(LIFT > 0.0 && LIFT < 0.0002);
     }

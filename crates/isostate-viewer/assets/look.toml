@@ -1348,6 +1348,32 @@ black_bear_muzzle = "#9a7550"
 puma = "#a88a68"
 puma_pale = "#e8e0d2"
 puma_dark = "#2a231e"
+# (the missing biota's fourth: the hares and lemmings of the north)
+# the mountain hare (and the arctic hare): grey-brown in summer, white in
+# winter, its tail white and the tips of its ears black the year round
+mountain_hare = "#8a7e6e"
+mountain_hare_winter = "#f1efea"
+mountain_hare_dark = "#1f1b18"
+# the snowshoe hare: rusty grey-brown in summer, its long hind feet pale, and
+# white in winter; the tips of its ears dark the year round
+snowshoe_hare = "#8b6e50"
+snowshoe_hare_winter = "#f3f1ec"
+snowshoe_hare_feet = "#d8cfc0"
+snowshoe_hare_dark = "#2b241f"
+# the brown lemming: chestnut over its back and rump, grey over its head and
+# shoulders
+lemming = "#8c5a33"
+lemming_head = "#7d756b"
+# the Norway lemming: yellow-brown, black over its head and shoulders and in
+# a stripe down its back
+norway_lemming = "#ad8547"
+norway_lemming_black = "#1d1a17"
+# the collared lemming: grey, a black stripe down its back and a rusty
+# collar in summer; white all over in winter
+collared_lemming = "#8e877d"
+collared_lemming_winter = "#f2f0eb"
+collared_lemming_stripe = "#2a2622"
+collared_lemming_collar = "#a5683e"
 
 [water]
 river = "#5d9fc4"
