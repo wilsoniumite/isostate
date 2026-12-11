@@ -463,22 +463,29 @@ pub struct Smoothing {
     pub cap: f64,
     /// the share of the way a row's hands move toward its answer in a month
     pub hands: f64,
+    /// whether a price reads each row's effective ask of a good (what it could use given what it got of
+    /// its other inputs and sites) rather than its notional one (what its hands ask)
+    pub effective: bool,
 }
 
 impl Smoothing {
     /// The core's monthly speeds: `util_band` 0.04, `price_flow` 0.08, `MAX_STEP` 0.12,
     /// `labor_adjust_firm` 0.35.
     pub fn game() -> Smoothing {
-        Smoothing { width: 0.04, price_step: 0.08, cap: 0.12, hands: 0.35 }
+        Smoothing { width: 0.04, price_step: 0.08, cap: 0.12, hands: 0.35, effective: false }
     }
     /// The small copy's: a width of 0.1 and a price step of half that.
     pub fn small() -> Smoothing {
-        Smoothing { width: 0.1, price_step: 0.05, cap: 0.12, hands: 0.35 }
+        Smoothing { width: 0.1, price_step: 0.05, cap: 0.12, hands: 0.35, effective: false }
+    }
+    /// The same speeds with prices that read effective asks.
+    pub fn effective(self) -> Smoothing {
+        Smoothing { effective: true, ..self }
     }
     /// The game's speeds with the width read at half a works' capacity, where the core's sigmoid is half
     /// as steep as at its foot: twice `util_band`, 0.08 (reported beside the two, for what it tells).
     pub fn middle() -> Smoothing {
-        Smoothing { width: 0.08, price_step: 0.08, cap: 0.12, hands: 0.35 }
+        Smoothing { width: 0.08, price_step: 0.08, cap: 0.12, hands: 0.35, effective: false }
     }
 }
 
@@ -587,6 +594,7 @@ pub fn textbook(p: &Problem, main: &[usize], start: &Start, scale: &[f64], sm: &
     let mut out = Textbook { least_term: f64::INFINITY, ..Textbook::default() };
     let mut last_out = 0usize;
     let mut ask = vec![0.0; ng];
+    let mut price_ask = vec![0.0; ng];
     let mut room_ask = vec![0.0; ns];
     let mut fill = vec![0.0; ng];
     let mut fill_site = vec![0.0; ns];
@@ -739,10 +747,40 @@ pub fn textbook(p: &Problem, main: &[usize], start: &Start, scale: &[f64], sm: &
             let gap = (rev - inp - hours - rents - earned).abs() / rev.max(inp + hours + rents).max(1e-300);
             out.books_rows = out.books_rows.max(gap);
         }
+        // what is asked, for the prices: each row's notional ask (its hands), or with `effective` what it
+        // could use given what it got of its other inputs and its sites (Clower's effective demand)
+        if sm.effective {
+            for i in 0..ng {
+                price_ask[i] = p.demand[i];
+            }
+            for j in 0..nc {
+                // the least and second least share among the row's inputs
+                let (mut lo, mut lo2, mut at) = (f64::INFINITY, f64::INFINITY, usize::MAX);
+                for &(i, a) in &p.cols[j] {
+                    if a < 0.0 {
+                        if fill[i] < lo {
+                            lo2 = lo;
+                            lo = fill[i];
+                            at = i;
+                        } else if fill[i] < lo2 {
+                            lo2 = fill[i];
+                        }
+                    }
+                }
+                for &(i, a) in &p.cols[j] {
+                    if a < 0.0 {
+                        let other = if i == at { lo2 } else { lo };
+                        price_ask[i] -= a * hands[j] * site_share[j].min(other).min(1.0);
+                    }
+                }
+            }
+        } else {
+            price_ask.copy_from_slice(&ask);
+        }
         // 4: prices on their own excess demand, offered being what was made this month; a good asked and
         // offered in less than 1e-9 units all told does not move, as in the core (econ.rs :1550)
         for i in 0..ng {
-            let (a, o) = (ask[i], made[i]);
+            let (a, o) = (price_ask[i], made[i]);
             if a + o > 1e-9 {
                 let step = (sm.price_step * (a - o) / (a + o)).clamp(-sm.cap, sm.cap);
                 let np = (price[i] * step.exp()).max(PRICE_FLOOR);

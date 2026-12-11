@@ -453,6 +453,8 @@ fn market(rest: &[String], world: &isostate_matter::World) {
         Some("game") => vec![("game", Smoothing::game())],
         Some("small") => vec![("small", Smoothing::small())],
         Some("middle") => vec![("middle", Smoothing::middle())],
+        Some("effective") => vec![("game-eff", Smoothing::game().effective()), ("small-eff", Smoothing::small().effective()),
+            ("middle-eff", Smoothing::middle().effective())],
         Some("both") => vec![("game", Smoothing::game()), ("small", Smoothing::small())],
         None | Some("all") => vec![("game", Smoothing::game()), ("small", Smoothing::small()), ("middle", Smoothing::middle())],
         Some(s) => panic!("no smoothing {s}: game, small, middle, both (game and small) or all"),
@@ -572,6 +574,14 @@ fn market_curves(rest: &[String]) {
     let sizes: Vec<String> = arg(rest, "--sizes").unwrap_or_else(|| "s1-4types,s1-all,s2".into()).split(',').map(|s| s.to_string()).collect();
     let measured = arg(rest, "--measured").unwrap_or_else(|| "1900".into());
     let starts = ["warm", "shock", "cold"];
+    // the first smoothing drawn thick, the second thin
+    let sms: Vec<String> = arg(rest, "--smoothings").unwrap_or_else(|| "game,small".into()).split(',').map(|s| s.to_string()).collect();
+    let words = |n: &str| match n {
+        "game" => "THE GAME'S SPEEDS (WIDTH 0.04, STEP 0.08)",
+        "small" => "THE SMALL COPY'S (WIDTH 0.1, STEP 0.05)",
+        "middle" => "THE GAME'S AT HALF CAPACITY (WIDTH 0.08, STEP 0.08)",
+        _ => "?",
+    };
     let read = |f: &str| -> Option<Vec<Vec<f64>>> {
         let text = std::fs::read_to_string(std::path::Path::new(&dir).join(f)).ok()?;
         Some(text.lines().skip(1).map(|l| l.split(',').map(|v| v.parse().unwrap_or(f64::NAN)).collect()).collect())
@@ -580,14 +590,15 @@ fn market_curves(rest: &[String]) {
     let (w, h) = (60 + pw * starts.len() as i64 + 40, 150 + ph * sizes.len() as i64 + 40);
     let mut img = Image::new(w as usize, h as usize, [255, 255, 255]);
     img.text(60, 18, &format!("MATTER'S TEXTBOOK MARKET AT {measured}'S CAPABILITY: ERRORS AGAINST THE PROGRAMME BY MONTH (LOG SCALES)"), 3, [20, 20, 20]);
-    let legend = [("PRICES", palette(0)), ("HOURS", palette(4)), ("QUANTITIES", palette(2)), ("OLD RULE, 300 ROUNDS FROM COLD: PRICES, HOURS", [150, 150, 150])];
+    let legend = [("PRICES", palette(0)), ("HOURS", palette(4)), ("QUANTITIES", palette(2)), ("OLD RULE, 300 ROUNDS FROM COLD: PRICES", [110, 110, 110]), ("ITS HOURS", [190, 190, 190])];
     let mut lx = 60usize;
     for (l, c) in legend {
         img.rect(lx as i64, 52, lx as i64 + 24, 62, c);
         img.text(lx + 32, 50, l, 2, c);
         lx += 60 + Image::text_w(l, 2);
     }
-    img.text(60, 76, "THICK: THE GAME'S SPEEDS (WIDTH 0.04, STEP 0.08). THIN: THE SMALL COPY'S (WIDTH 0.1, STEP 0.05). DASHED: 1 PER CENT. MONTHS 1 TO 3600, LOG.", 2, [70, 70, 70]);
+    let thin = sms.get(1).map(|n| format!(" THIN: {}.", words(n))).unwrap_or_default();
+    img.text(60, 76, &format!("THICK: {}.{thin} DASHED: 1 PER CENT. MONTHS 1 TO 3600, LOG.", words(&sms[0])), 2, [70, 70, 70]);
     let (lx0, lx1) = (0.0f64, 3600f64.log10());
     let (ly0, ly1) = (-4.0f64, 2.0f64);
     for (ri, size) in sizes.iter().enumerate() {
@@ -600,7 +611,8 @@ fn market_curves(rest: &[String]) {
             for e in (ly0 as i32)..=(ly1 as i32) {
                 let y = py(10f64.powi(e));
                 img.line(x0, y, x1, y, [228, 228, 228]);
-                img.text(x0 as usize - 38, y as usize - 4, &format!("1E{e}"), 2, [90, 90, 90]);
+                let l = if e == ly1 as i32 { format!("1E{e}+") } else { format!("1E{e}") };
+                img.text(x0 as usize - 38, y as usize - 4, &l, 2, [90, 90, 90]);
             }
             for (m, l) in [(1.0, "1"), (12.0, "12"), (120.0, "120"), (300.0, "300"), (1200.0, "1200"), (3600.0, "3600")] {
                 let x = px(m);
@@ -621,10 +633,11 @@ fn market_curves(rest: &[String]) {
                 }
             };
             if let Some(old) = read(&format!("{size}-old-{measured}.csv")) {
-                draw(&mut img, &old, 1, [170, 170, 170], 1);
-                draw(&mut img, &old, 3, [120, 120, 120], 1);
+                draw(&mut img, &old, 3, [215, 215, 215], 1);
+                draw(&mut img, &old, 1, [110, 110, 110], 1);
             }
-            for (sm, wd) in [("small", 1), ("game", 3)] {
+            for (k, sm) in sms.iter().enumerate().rev() {
+                let wd = if k == 0 { 3 } else { 1 };
                 let f = format!("{size}-{sm}-{start}-{measured}.csv");
                 match read(&f) {
                     Some(rows) => {
@@ -638,7 +651,7 @@ fn market_curves(rest: &[String]) {
             }
         }
     }
-    img.text(60, (h - 30) as usize, "ERROR: PRICES WEIGHTED BY THE VALUE OF DEMAND; HOURS, THE WHOLE AGAINST THE PROGRAMME'S; QUANTITIES, EACH ROW'S ACTIVITY WEIGHTED BY ITS HOURS", 2, [70, 70, 70]);
+    img.text(60, (h - 30) as usize, "ERRORS: PRICES WEIGHTED BY THE VALUE OF DEMAND; HOURS, THE WHOLE AGAINST THE PROGRAMME'S; QUANTITIES, EACH ROW'S ACTIVITY WEIGHTED BY ITS HOURS. ERRORS ABOVE 100 ARE DRAWN AT 100.", 2, [70, 70, 70]);
     img.save(std::path::Path::new(&out)).unwrap();
     println!("{out}");
 }

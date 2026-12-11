@@ -81,6 +81,30 @@ fn the_textbook_rule_keeps_its_books() {
     }
 }
 
+/// The programme's answer is where the textbook rule rests when its supply scale is the programme's own
+/// activity: every running row breaks even, every priced good is made as fast as it is asked for, and
+/// every full site's rent is what its row can bid. So both faults are mended: a joint row is paid for all
+/// it makes, and a full site's rent is its own row's, not the importer's. (Never a start the bench
+/// measures from: there the scale is never the programme's.) On the hand case and on s1-4types at 1900.
+#[test]
+fn the_programme_is_where_the_textbook_rule_rests() {
+    let (p, main) = joint_case(1.0);
+    let sol = isostate_matter::lp::solve(&p);
+    let b = bench::build("s1-4types", &bench::island_world());
+    let st = step_programme(&b, "1900", 1.0);
+    for (pr, mn, s) in [(&p, &main, &sol), (&st.problem, &st.main, &st.solution)] {
+        for sm in [Smoothing::game(), Smoothing::small(), Smoothing::middle()] {
+            let r = bench_market::textbook(pr, mn, &Start::programme(s), &s.x, &sm, Some(s), 120);
+            let worst = r.trace.iter().fold(0.0f64, |a, m| a.max(m.price).max(m.hours).max(m.quantity));
+            let first = r.trace[0];
+            assert!(first.price.max(first.hours).max(first.quantity).max(first.rent) < 1e-12, "{sm:?}: the first month left the answer: {first:?}");
+            // (rounding in the programme's duals, a part in 10^12, grows by a part in 10^6 in ten years at
+            // the game's speeds, which sit on the edge of their stability: see the module's head)
+            assert!(worst < 1e-4, "{sm:?}: the rule left the programme's answer by {worst:e}");
+        }
+    }
+}
+
 /// Two runs of the textbook rule are the same to the bit.
 #[test]
 fn the_textbook_rule_runs_the_same_twice() {
