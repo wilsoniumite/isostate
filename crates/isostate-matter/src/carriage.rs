@@ -129,6 +129,8 @@ pub fn write_rail_carriage(c: &mut Ctx) {
     let wagons: Vec<usize> = ["hardwood", "wrought_iron", "steel_025", "duralumin"].iter().filter_map(|k| c.p.mat_index.get(*k).copied()).collect();
     let work_ic = c.need("prod:work:ic");
     let work_motor = c.need("prod:work:motor");
+    // the journey back (p.era.back, data/carting.toml): empty km run for each loaded one; nought when off
+    let (k_rail, k_road) = (crate::carting::back_k(c, "rail"), crate::carting::back_k(c, "road"));
     for &a in AXLES.iter() {
         let track = c.need(&format!("prod:track:{}", a as i64));
         // traction: (name, h a tkm, work good, keys, axle loads it fits)
@@ -149,7 +151,8 @@ pub fn write_rail_carriage(c: &mut Ctx) {
                 // the rail's own resistance is the track's: the cheapest track row decides it, so a stated 0.003
                 // here (iron and steel, curves and grades)
                 let mj = 0.003 * g * 1000.0 * 1000.0 * (1.0 + tare) / 0.8 / 1e6;
-                c.row("carriage", rail, vec![(track, 1e-3), (wm.good, wagon_kg), (wg, mj)], 0.0, (hrs, 0.3 * hrs), vec![], req(&keys), Some(wi), Some(track),
+                let (way, kg, mj, hrs) = back(k_rail, tare, wagon_kg, mj, hrs);
+                c.row("carriage", rail, vec![(track, way), (wm.good, kg), (wg, mj)], 0.0, (hrs, 0.3 * hrs), vec![], req(&keys), Some(wi), Some(track),
                     format!("{tname}, {a} t axles, wagons of {}", wm.name));
             }
         }
@@ -168,11 +171,23 @@ pub fn write_rail_carriage(c: &mut Ctx) {
                 }
                 let kg = tare * 1000.0 / life_km;
                 let mj = crr * g * 1000.0 * 1000.0 * (1.0 + tare) / 0.8 / 1e6;
-                c.row("carriage", road, vec![(surface, 1e-3), (wm.good, kg), (wg, mj)], 0.0, (hrs, 0.2 * hrs), vec![], req(&keys), Some(wi), Some(surface),
+                let (way, kg, mj, hrs) = back(k_road, tare, kg, mj, hrs);
+                c.row("carriage", road, vec![(surface, way), (wm.good, kg), (wg, mj)], 0.0, (hrs, 0.2 * hrs), vec![], req(&keys), Some(wi), Some(surface),
                     format!("{vname} on {k}, of {}", wm.name));
             }
         }
     }
+}
+
+/// The journey back on a row of land carriage (p.era.back): `k` empty km for each loaded one, each run at the
+/// tare alone. The crew's and the plant's hours and the wagon's wear by distance come again in full; the work
+/// of rolling comes again for the tare only, the load's share of it (1 / (1 + tare)) staying behind; the way
+/// is worn again at the tare's weight, since a rail and a road wear by the gross tonnes that pass (a decision,
+/// stated on the page). Loading is not here: these rows are travel alone, and a mass's handling at each end
+/// is matter-haul's. With k nought every number is as it was. Returns the way's wear, the wagon's kg, the work
+/// and the hours, a tonne-km.
+pub fn back(k: f64, tare: f64, wagon_kg: f64, mj: f64, hrs: f64) -> (f64, f64, f64, f64) {
+    (1e-3 * (1.0 + k * tare), wagon_kg * (1.0 + k), mj * (1.0 + k * tare / (1.0 + tare)), hrs * (1.0 + k))
 }
 
 pub const SHIP_L: [f64; 6] = [20.0, 40.0, 80.0, 150.0, 300.0, 600.0];
@@ -197,6 +212,10 @@ pub fn write_ships(c: &mut Ctx) {
     let steel = c.p.mat("steel_025").map(|m| m.good);
     let work = c.need("work");
     let work_ic = c.need("prod:work:ic");
+    // the journey back in ballast (p.era.back): the crew's hours and the hull's wear again for each empty km,
+    // and the ballast's share of the fuel (data/carting.toml); nought when off
+    let k_sea = crate::carting::back_k(c, "sea");
+    let ballast = crate::carting::table().ballast.fuel_share;
     for &l in SHIP_L.iter() {
         let disp = 5.29 * l.powi(3);
         let b = l / 7.0;
@@ -233,7 +252,9 @@ pub fn write_ships(c: &mut Ctx) {
             let life_tkm = v * 3.6 * 4000.0 * 25.0 * 0.5;
             let crew = (4.0 + 0.02 * (disp / 1000.0).powf(2.0 / 3.0)) * if prop == "sail" { 2.0 } else { 1.0 };
             let hrs = crew / (payload_t * v * 3.6);
-            let mut ins = vec![(cap, 1.0 / life_tkm)];
+            let hrs = hrs * (1.0 + k_sea);
+            let mj_tkm = mj_tkm * (1.0 + k_sea * ballast);
+            let mut ins = vec![(cap, (1.0 + k_sea) / life_tkm)];
             match prop {
                 "steam" => ins.push((work, mj_tkm)),
                 "diesel" => ins.push((work_ic, mj_tkm)),
@@ -290,6 +311,7 @@ pub fn write_aircraft(c: &mut Ctx) {
             let Some(fu) = fuel else { continue };
             let life_tkm = v * 3.6 * 3000.0 * 20.0 * 0.6;
             let mj = 1000.0 * g * 1000.0 / ld / eta / 1e6 / (1.0 - a).max(1e-3);
+            // the journey back: no source gives an aeroplane's empty running (data/carting.toml), so none is added
             let hrs = 2.0 / (10.0 * v * 3.6);
             c.row("carriage", air, vec![(cap, 1.0 / life_tkm), (fu, mj / 43.0)], 0.0, (hrs, hrs), vec![], req(&keys), None, Some(cap), format!("{ek} aeroplane of {}", m.name));
         }
