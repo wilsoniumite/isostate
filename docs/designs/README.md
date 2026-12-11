@@ -78,6 +78,12 @@ partly. Each says at its head what it is for and where it stands.
   split); the interface; the step of the order toward a stable core that
   builds it and what that piece must show; and what it costs if left until
   after step 5. A page only: nothing is built from it yet.
+- `units.md`: the goods' units, matter's M2 of 11 December 2026: what a unit
+  of each good weighs (`unit_t` in `data/content.toml`, read by nothing in
+  play), how each was chosen (grain a month's bread, 18.1 kg; the rest their
+  carting weight times that), matter's hours at those units, the island's make
+  a head beside Britain's for coal, iron, steel, cloth and grain in 1760, 1800,
+  1850 and 1900 with every source, and the answer to step 4's steel question.
 - `matter-route.md`: matter as the core, written on 11 December 2026 on the
   designer's question of that day: what could stop it (nothing does; two
   close calls, the market for joint products and labour the same at every
