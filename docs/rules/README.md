@@ -1269,12 +1269,13 @@ away.
   fall under tending (0.488 to 0.532 against 0.570) and lifts 2050 over 1970 to 1.28, and the towns
   still fall, so it stands off with tending. [tending.md](tending.md), "Where the hands go",
   `tasks.tending_wide`.
-- **the ways' costs from history** (off under the game's rules, built 10 December 2026): a step by
-  river, at sea and by canal, and the harbour's and the wharf's charges, stand to the turnpike as they
-  stood to the road wagon in England in 1830 (Alvarez-Palau, Bogart and others, 2024; Bogart 2013): the
-  sea at 0.022 of the road, inland water at 0.27, a harbour worth 4.9 km of turnpike. The port's river,
-  sea and harbour had no source, and made a canal cheaper than a ship. [modes.md](modes.md),
-  `carting.sourced`.
+- **the ways' costs from history** (on under the game's rules since 11 December 2026, built on the
+  10th, off by default): a step by river, at sea and by canal, and the harbour's and the wharf's
+  charges, stand to the turnpike as they stood to the road wagon in England in 1830 (Alvarez-Palau,
+  Bogart and others, 2024; Bogart 2013): the sea at 0.022 of the road, inland water at 0.27, a harbour
+  worth 4.9 km of turnpike, and a ship may load at any shore for 5.2 km (the Tyne's keels, 1829). A
+  journey on the water keeps the time it took before. The port's river, sea and harbour had no source,
+  and made a canal cheaper than a ship. [modes.md](modes.md), `carting.sourced`.
 - **haulage** (acts only from 1901): the railway is a layer of its own in the cost graph, and a load
   pays the canal's wharf charge to be put on a train and again to be taken off, so the road takes the
   short hauls (`haulage.handling`); and a road is worn by what goes over it by road, not by the
@@ -1315,11 +1316,14 @@ away.
   cost, its formation graded; a trunk road the treasury paid for runs on the course it paid for. The
   squares face the kept courses and take the frontage first, and the record and a live game carry a log
   of them. [courses.md](courses.md), `courses.enabled`.
-- **the railway's course** (read by no rule; off): the simulation lays a railway's course the year its line
+- **the railway's course** (read by no rule; on since roads stage 5c, 11 December 2026): the simulation lays a railway's course the year its line
   is promoted, link by link between each cell's railway point (chosen once, at the edge of an old town,
   with a level it keeps), on the roads' finder with the railway's own card (1 in 100, a double line's
   formation, tunnels and viaducts counted), and keeps its quantities and a rail log in the record.
   [rail-course.md](rail-course.md), `ways.rail_course`.
+- **the railway's least radius** (read by no rule; off): the railway's course turns no tighter than
+  264 m, the median least radius of three main lines on a bank, so it no longer coils.
+  [rail-course.md](rail-course.md), "The least radius", `ways.rail_radius`.
 
 **Off under the game's rules, on with the landfall start.** The start itself is a choice, not a rule:
 the settled island under both sets of rules, and landfall, one town of 5,000 at a harbour in a corner,

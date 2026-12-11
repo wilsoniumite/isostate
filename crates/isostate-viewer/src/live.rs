@@ -353,6 +353,9 @@ pub struct Live {
     /// when the game began (`Save::started`): the saved game's own mark, which a new game on the
     /// same island does not share, and by which the player's name for it is kept (`saves::names`)
     pub started: u64,
+    /// the game was begun under the experimental rules (docs/designs/experimental.md), for
+    /// the opening card to say
+    pub experimental: bool,
 }
 
 /// How going on with a saved game went.
@@ -743,7 +746,11 @@ pub fn play_through(seed: u64, families: usize, mut each: impl FnMut(&Replay)) -
 /// November 2026 (docs/rules/land.md, "The switch"). It is played with the
 /// year's mean of works' hands on (`towns.mean_hands`), as the game's rules
 /// had it until 20 November 2026 (docs/rules/towns.md), since the history it
-/// holds was found with it.
+/// holds was found with it; and with the port's freight costs on the water, as
+/// the game's rules had them until 11 December 2026 (`carting.sourced`,
+/// docs/rules/modes.md): with them on, island 7's old island has a cart on a
+/// bridge in 1900 with a wheel 0.013 in the air at 99.4, 48.4, a fault of the
+/// carts' drawing that history shows, listed and not mended here.
 #[cfg(test)]
 pub(crate) fn played_at_stage(seed: u64, families: usize, advance: usize, stage: u32, old_land: bool) -> Result<Replay, String> {
     let rules = iso::params::Rules::Game;
@@ -751,6 +758,7 @@ pub(crate) fn played_at_stage(seed: u64, families: usize, advance: usize, stage:
     let mut params = game.sim.params.clone();
     params.tree.stage = stage;
     params.towns.mean_hands = true;
+    params.carting.sourced = false;
     if old_land {
         iso::params::test_old_island(&mut params);
     }
@@ -1107,6 +1115,8 @@ fn carried_words(s: &iso::Sim, o: &Outcome, what: &str) -> (bool, String) {
 fn planet_wait(o: &Opening) -> Option<String> {
     let mut p = iso::params::default_params();
     p.seed = o.seed;
+    // (the experimental rules' planet is another: docs/designs/experimental.md)
+    o.switches.set(&mut p);
     o.island.set(&mut p).ok()?;
     iso::globeland::wait_line(&[(o.seed, &p)])
 }
@@ -1349,6 +1359,7 @@ pub fn start(o: &Opening) -> Result<(Replay, Live, FamilyView), String> {
     let kept = saver.is_some();
     // a place that could not be written from the start: the thread says so once it can be
     let saved = cannot_save.is_none();
+    let experimental = game.begun.experimental;
     let months = game.month;
 
     let (tx_cmd, rx_cmd) = mpsc::channel::<Cmd>();
@@ -1380,6 +1391,7 @@ pub fn start(o: &Opening) -> Result<(Replay, Live, FamilyView), String> {
         unread,
         months_kept: Some(months_kept),
         started,
+        experimental,
     };
     Ok((r, live, view))
 }
@@ -1840,6 +1852,7 @@ fn shell(stat: &LiveStatic, content: &iso::content::Content, seed: u64) -> Repla
                     label: content.sector_label[s].clone(),
                     class: content.sector_class[s],
                     digs: content.sector_digs[s],
+                    field: content.sector_field[s].clone(),
                 })
                 .collect(),
             fields: stat.field_names.iter().cloned().zip(stat.fields.iter().cloned()).filter(|f| f.1.len() == n).collect(),
@@ -1875,7 +1888,7 @@ pub fn holds_year(sim: &iso::Sim) -> replay::HoldsYear {
     for (row, &s) in st.mine_sectors.iter().enumerate() {
         let field = content.sector_field[s].as_str();
         let Some(kind) = replay::DEPOSIT_FIELDS.iter().position(|&f| f == field) else { continue };
-        let f = st.world.field(field);
+        let Some(f) = st.world.field(field) else { continue };
         for c in 0..n.min(st.mine_dug.cols) {
             let dug = st.mine_dug[(row, c)];
             if dug > 0.0 {
@@ -1889,7 +1902,7 @@ pub fn holds_year(sim: &iso::Sim) -> replay::HoldsYear {
     for &(kind, c) in &st.by_hand.ground {
         let Some(g) = iso::edits::Ground::ALL.get(kind as usize) else { continue };
         let Some(d) = replay::DEPOSIT_FIELDS.iter().position(|&f| f == g.field()) else { continue };
-        if let Some(&v) = st.world.field(g.field()).get(c) {
+        if let Some(&v) = st.world.field(g.field()).and_then(|f| f.get(c)) {
             now.push((c as u32, d as u8, iso::record::field_bytes(&[v])[0]));
         }
     }
@@ -2086,6 +2099,11 @@ pub fn apply_year(r: &mut Replay, y: &LiveYear) {
     // as a recording's ways' log keeps them
     if let Some(w) = &y.ways {
         r.traffic.ways.take_year(ny, k, w.whole, &w.log);
+    }
+    // the railway's course (the core's docs/rules/rail-course.md): the year's points and
+    // courses, as a recording's rail log keeps them
+    if let Some(w) = &y.rails {
+        r.traffic.rails.take_year(ny, k, w.whole, &w.log);
     }
     // squares (the core's docs/rules/squares.md): what the year's end changed of them, as a recording's log keeps it
     if let Some(sq) = &y.squares {

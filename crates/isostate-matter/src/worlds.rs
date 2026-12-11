@@ -87,6 +87,11 @@ pub struct Setup {
 /// Set a world up: its settings, the region (one played area of stage 2s if given, else the generic
 /// endowment over `LAND_KM2`), the deposits it lacks taken away, the menu written, its capacities scaled.
 pub fn setup(wf: &WorldFile, land: Option<&crate::sites_land::Land>) -> Setup {
+    setup_with(wf, land, &crate::principles::Settings::default())
+}
+
+/// As `setup`, with the templates' settings given (the era's switches among them: docs/designs/matter-era.md).
+pub fn setup_with(wf: &WorldFile, land: Option<&crate::sites_land::Land>, s: &crate::principles::Settings) -> Setup {
     let w = world(wf, &World::default());
     let mut d = Data::load(w);
     let land_km2 = match land {
@@ -97,7 +102,7 @@ pub fn setup(wf: &WorldFile, land: Option<&crate::sites_land::Land>) -> Setup {
         }
     };
     let ores_removed = remove_deposits(&mut d, wf);
-    let (mut m, pr, top) = crate::inventions::build(&d, &crate::principles::Settings::default());
+    let (mut m, pr, top) = crate::inventions::build(&d, s);
     scale_caps(&mut m, wf);
     Setup { file: wf.clone(), d, m, pr, top, land_km2, ores_removed }
 }

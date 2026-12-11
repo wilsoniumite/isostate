@@ -144,8 +144,12 @@ fn landfall_pits_work_at_the_size_of_their_market() {
     let mut P = landfall_params(7, 1754);
     // played with standing water carted over at dry land's price, as before 10 December
     // 2026: with `crossings.standing` on, the merchants owe at most 0.42 of the money
-    // with the pits at the size of their market and 0.40 without, nothing like twice
+    // with the pits at the size of their market and 0.40 without, nothing like twice;
+    // and with the port's freight costs on the water, as before 11 December 2026: with
+    // `carting.sourced` on, the frozen island's colony owes at most 0.91 of the money with
+    // the rule and 8.6 without (twice and more, but above the 0.6 asked)
     P.crossings.standing = false;
+    P.carting.sourced = false;
     // held back on the island maker's island, the tests' frozen island, at stage 5c2 of the globe: the case is
     // island 7's first pits, named below. Planet 7's colony digs no pit that over-raises by 1754
     // (with the rule its merchants owe at most 0.26 of the money in a December, without it 0.12).

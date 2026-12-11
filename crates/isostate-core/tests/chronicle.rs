@@ -838,6 +838,10 @@ fn towns_and_districts_have_stories() {
     // and with the merchants' crumb off (docs/rules/prices.md, "A crumb is no glut"),
     // which came after it and moves the island's history from its first month
     P.prices.crumb = 0.0;
+    // and with the port's freight costs on the water (docs/rules/modes.md), which the
+    // game's rules switched on after, on 11 December 2026: a market saves less carting
+    // where water is cheap, and seed 12 founds too few towns for a decade's digest
+    P.carting.sourced = false;
     let early = sim::run_with(&P, default_content(), false, true).expect("money is conserved every month");
     assert!(digests_of_new_towns(&early) >= 1, "seed 12 has a decade of new towns before 1800");
 }

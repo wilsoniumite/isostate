@@ -54,6 +54,10 @@ partly. Each says at its head what it is for and where it stands.
   the game uses and those it keeps out. The glossary they point to is
   `data/words.toml`, and a test of the viewer holds its terms and the firm's
   card to the rules (`words.rs`).
+- `experimental.md`: the experimental rules, one choice on the start page
+  since 11 December 2026 that plays the newest switches before they are the
+  game's: which switches are in the set and why, those left out, how to add
+  or take out one, and what the gate's eight areas showed under them.
 - `births-compare.md`: what births compare a wage to, a study of 4 December
   2026: two rules played beside the older one (the young's living against the
   living they grew up in; a child's cost in wages), on two readings of the bare
@@ -72,12 +76,18 @@ partly. Each says at its head what it is for and where it stands.
 - `core-interfaces.md`: four interfaces the stable core must have, from the
   matter proof of concept, written on 11 December 2026 on the designer's yes
   of that day: methods that can have several outputs, a market that prices co-products
-  and rations a full site, a price abroad for every input nobody makes, and
-  demand by need. For each: what the core does today, with file and line; why
+  and rations a full site, a price abroad for goods that can be traded and
+  never for land (as the route changed it the same day), and demand by need. For each: what the core does today, with file and line; why
   that is not enough (copper and sulphur, wool and mutton, the refinery's
   split); the interface; the step of the order toward a stable core that
   builds it and what that piece must show; and what it costs if left until
   after step 5. A page only: nothing is built from it yet.
+- `units.md`: the goods' units, matter's M2 of 11 December 2026: what a unit
+  of each good weighs (`unit_t` in `data/content.toml`, read by nothing in
+  play), how each was chosen (grain a month's bread, 18.1 kg; the rest their
+  carting weight times that), matter's hours at those units, the island's make
+  a head beside Britain's for coal, iron, steel, cloth and grain in 1760, 1800,
+  1850 and 1900 with every source, and the answer to step 4's steel question.
 - `matter-route.md`: matter as the core, written on 11 December 2026 on the
   designer's question of that day: what could stop it (nothing does; two
   close calls, the market for joint products and labour the same at every
@@ -85,3 +95,30 @@ partly. Each says at its head what it is for and where it stands.
   once and the core prices and times it; each method's labour by class of
   task, hauling from physics; the content move with step 5's; matter's new
   families of goods after 1.0. A page only: nothing is built from it yet.
+- `matter-compile.md`: the compile, part by part, written on 11 December 2026:
+  for goods, the seven land sectors, heat by band, needs, methods, ideas,
+  prices abroad, tasks and words, what the core reads today, what matter
+  holds, how the compile writes it, what today's keys cannot carry and the
+  core change it waits for; the two outputs (an overlay in today's keys that
+  plays in January, and a sidecar of what they cannot hold); today's 30 goods
+  and 51 methods against matter; the hard names, silent skips and hand fits;
+  sizes at 300 goods and 1,200 methods; and the compiler at about 25 pieces.
+  A page only: nothing is built from it yet.
+- The first wave of matter's route, written on 11 December 2026, all in
+  `crates/isostate-matter` and read by nothing in the game:
+  `matter-tasks-rule.md` (the game's tasks rule copied as pure functions,
+  the rate passed in), `matter-machines.md` (machinery as a template, and
+  every machine that takes tasks priced as a bill of matter's goods in
+  history's year), `matter-rulers.md` (history's rulers for matter, each line
+  read from a source or marked, and the command that sets matter beside
+  them), `matter-card.md` (timber's wall, and the railway's ten works of 1835
+  to 1875 as a ruler) and `matter-market.md` (the bench's textbook market,
+  measured on hours and quantities from the game's starts; the old rule kept).
+- The hand hours of matter's route, written on 11 December 2026, in
+  `crates/isostate-matter` behind `p.era.hand` and read by nothing in the
+  game: `matter-haul.md` (each row's hauling by hand from the tonnes it moves
+  and breaks, its rates from Rankine, Gillespie, Bald, Galloway, Holland,
+  Percy and Peele) and `matter-tasks.md` (each row's tending, clerking and
+  judging read from its process, presence set by hand, every row at work
+  given its five classes; with both, coal at 1750 takes 19.4 hours a tonne
+  by hand against 2.2 written).

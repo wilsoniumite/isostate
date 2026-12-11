@@ -49,6 +49,7 @@ pub mod edits;
 // the gauge of elegance: the switches and named numbers, counted from the source (docs/core.md)
 pub mod elegance;
 pub mod engel;
+pub mod experimental;
 pub mod facts;
 pub mod families;
 pub mod far;

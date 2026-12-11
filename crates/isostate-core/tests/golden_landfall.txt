@@ -129,10 +129,25 @@
 # (sectors[].class, sectors[].digs), so the later era's run.bin moves on both
 # starts; with those two keys taken out of the header it hashes as before. The
 # economy, the books and the news of both eras hold
-1750-1900 economy  0x2167762fe80b53a1
-1750-1900 books    0xa892fb531f8018c4
-1750-1900 news     0xc9deb7ebfa29c702
-1901-2050 economy  0xbf0089aa674a6ab3
-1901-2050 books    0x61dcd924bcc4239d
-1901-2050 news     0xcec321ea0da92261
-1901-2050 run.bin  0x2f6680d2c1f266b9
+# Taken: carting.sourced on in the game: history's 1830 freight costs,
+# landings at any shore, and a journey's time on water kept
+# Taken: roads stage 5c with the price list and the bank: the railway's course
+# is on in the game (ways.rail_course), so the record from 1901 carries the
+# rail log sample by sample, its quantities and its works; no fact moves
+# (taken on the batch of rail-price, rail-bank and rail-drawn merged into
+# main)
+# Taken: roles part 2 on main at f1c0b83f: the run file's header writes each
+# sector's field beside it, and nothing else moved
+# Taken: Taken again on night/g-batch-clock-next with main at 22e4a46a merged
+# in: the railway's course on in the game meets roles part 2's sector field in
+# the record's header; husbandry bought and history's book are asleep
+# Taken: news only: an idea whose name is plural now takes a plural verb in
+# the news of ideas by sea ("Railways come by sea"), which landfall turns on;
+# no number moved (economy and books as they were)
+1750-1900 economy  0x362b00ffbb74d8c2
+1750-1900 books    0xbcb3df422eb03998
+1750-1900 news     0xd34abd5f3357c04f
+1901-2050 economy  0x0c31a26bd988e33e
+1901-2050 books    0xbc0942294cfef5c9
+1901-2050 news     0x0f2d91eb5dcb4c6a
+1901-2050 run.bin  0x0bc7cc6b33ff85b4

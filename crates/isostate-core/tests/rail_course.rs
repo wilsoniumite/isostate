@@ -31,7 +31,8 @@ fn params(on: bool) -> Params {
 
 #[test]
 fn the_railways_course_moves_nothing_and_holds_its_points_levels_and_grade() {
-    assert!(!default_params().ways.rail_course, "born off");
+    assert!(default_params().ways.rail_course, "on in the game since roads stage 5c");
+    assert!(!params::test_island().ways.rail_course, "off on the tests' island");
     let runs: Vec<RunResult> = std::thread::scope(|sc| {
         let hs: Vec<_> = [true, false].into_iter().map(|on| sc.spawn(move || sim::run_with(&params(on), default_content(), false, true).expect("money is conserved"))).collect();
         hs.into_iter().map(|h| h.join().unwrap()).collect()
@@ -63,6 +64,13 @@ fn the_railways_course_moves_nothing_and_holds_its_points_levels_and_grade() {
         let q = &course.q;
         if q.found {
             found += 1;
+            // the formation sample by sample: no two points further apart than the search's
+            // samples are (half its longest step, 140 m, and the rounding of the points to 8 m)
+            for i in 1..course.pts.len() {
+                let (a, b) = (CourseBook::at(course.pts[i - 1]), CourseBook::at(course.pts[i]));
+                let run = (b.0 - a.0).hypot(b.1 - a.1) * 2000.0;
+                assert!(run <= 152.0, "link {l}'s points {} and {i} lie {run} m apart", i - 1);
+            }
             let (a, b) = (CourseBook::at(rc.point[c]), CourseBook::at(rc.point[m]));
             assert!(q.length >= (b.0 - a.0).hypot(b.1 - a.1) * 2000.0 * (1.0 - 1e-3), "link {l} is shorter than the straight line");
             assert!(q.steepest <= q.held * (1.0 + 1e-3) + 1e-4, "link {l} climbs at {} where its search held {}", q.steepest, q.held);
@@ -90,4 +98,90 @@ fn the_railways_course_moves_nothing_and_holds_its_points_levels_and_grade() {
     assert_eq!(links, rc.courses.len(), "every course told once");
     assert_eq!(points, rc.pointed.iter().filter(|&&y| y != 0).count(), "every point told once");
     println!("planet 3 to 1850: {} courses, {found} found, {steep} held steeper than 1 in 100, {} links sought, {} levels carried", rc.courses.len(), rc.sought, rc.states);
+}
+
+/// Each corner of a formation `s` (`[x, y, level]`, cells and metres), its
+/// samples along a straight piece merged (a turn under 2 milliradians is the
+/// rounding of f32): the radius it turns at, metres
+/// (half its two pieces over its turn), where both pieces are a quarter
+/// square (31 m) or longer.
+fn corner_radii(s: &[[f32; 3]]) -> Vec<f32> {
+    let mut pts: Vec<(f32, f32)> = Vec::new();
+    for p in s {
+        let q = (p[0], p[1]);
+        if pts.last() == Some(&q) {
+            continue;
+        }
+        if pts.len() >= 2 {
+            let (a, b) = (pts[pts.len() - 2], pts[pts.len() - 1]);
+            let cross = (b.0 - a.0) * (q.1 - b.1) - (b.1 - a.1) * (q.0 - b.0);
+            let dot = (b.0 - a.0) * (q.0 - b.0) + (b.1 - a.1) * (q.1 - b.1);
+            if cross.atan2(dot).abs() < 2e-3 {
+                pts.pop();
+            }
+        }
+        pts.push(q);
+    }
+    let short = 0.25 / 16.0;
+    pts.windows(3)
+        .filter_map(|w| {
+            let (ix, iy, ox, oy) = (w[1].0 - w[0].0, w[1].1 - w[0].1, w[2].0 - w[1].0, w[2].1 - w[1].1);
+            let (li, lo) = (ix.hypot(iy), ox.hypot(oy));
+            let turn = (ix * oy - iy * ox).atan2(ix * ox + iy * oy).abs();
+            (li >= short && lo >= short && turn > 2e-3).then(|| 0.5 * (li + lo) * 2000.0 / turn)
+        })
+        .collect()
+}
+
+/// Planet 3 to 1850 as above, with `ways.rail_radius` on as well: every
+/// course found turns no tighter than the least radius, read on the
+/// formation as graded (`RailBook::made`, unrounded), within a thousandth;
+/// and none comes back within 60 m of a sample of its own three or more
+/// samples before (the measure of a coil) unless it is a spiral, climbing or
+/// falling one way between the two and passing over itself 5 m or more
+/// apart (a link sought again in a wider corridor, `rail_course::WIDER`, has
+/// room for a ring of the radius), the piece from or to a point
+/// that lies within a quarter square (31 m) of its square's middle left out
+/// (the search gives it no direction: its turn is the point's). Played under
+/// the switches `params` sets by name, and this one.
+#[test]
+fn with_its_least_radius_no_course_turns_tighter_or_coils_but_in_spirals() {
+    assert!(!params::test_island().ways.rail_radius, "off on the tests' island");
+    let mut P = params(true);
+    P.ways.rail_radius = true;
+    let run = sim::run_with(&P, default_content(), false, true).expect("money is conserved");
+    let rc = &run.state.rc;
+    let r = rail_course::RADIUS_M;
+    let short = 0.25 / 16.0;
+    let (mut found, mut least, mut spirals) = (0, f32::INFINITY, 0);
+    for (&l, course) in &rc.courses {
+        if !course.q.found {
+            continue;
+        }
+        found += 1;
+        let s = &rc.made[&l];
+        for rad in corner_radii(s) {
+            least = least.min(rad);
+            assert!(rad >= r * (1.0 - 1e-3), "link {l} turns at a radius of {rad} m: {s:?}");
+        }
+        let d = |p: &[f32; 3], q: &[f32; 3]| (p[0] - q[0]).hypot(p[1] - q[1]);
+        let lo = if s.len() > 2 && d(&s[0], &s[1]) < short { 1 } else { 0 };
+        let hi = if s.len() > 2 && d(&s[s.len() - 1], &s[s.len() - 2]) < short { s.len() - 1 } else { s.len() };
+        for i in lo..hi {
+            for j in lo..i.saturating_sub(2) {
+                if d(&s[i], &s[j]) * 2000.0 >= 60.0 {
+                    continue;
+                }
+                // a spiral: from the one sample to the other the level climbs, or falls, the
+                // same way throughout, and passes over itself with a bridge's room or more
+                let dz: Vec<f32> = s[j..=i].windows(2).map(|w| w[1][2] - w[0][2]).collect();
+                let one_way = dz.iter().all(|&z| z >= -0.05) || dz.iter().all(|&z| z <= 0.05);
+                assert!(one_way && (s[i][2] - s[j][2]).abs() >= 5.0, "link {l} comes back over itself and is no spiral: samples {j} and {i}: {s:?}");
+                spirals += 1;
+                break;
+            }
+        }
+    }
+    assert!(found > 0, "planet 3 lays courses by 1850");
+    println!("planet 3 to 1850 with the least radius: {found} courses found, the tightest corner {least:.0} m, {} steps refused, {} sought again wider, {spirals} samples on a spiral", rc.refused, rc.wider);
 }

@@ -30,7 +30,10 @@ one-line hooks in `econ::step_month`, one in `sim::yearly`, one in
 - **Who feels it.** Farms feel all of it. Pastures feel two fifths
   (`pasture`): grass fails in a drought too, but flocks carry over and are
   driven to better ground. Woods feel none of it (`woods`), since a tree does
-  not notice one summer, and nor do quarries, pits or mines.
+  not notice one summer, and nor do quarries, pits or mines. Each sector is
+  known by the ground its card says it works (`field`, since 11 December
+  2026; before, by its name): tilled ground ("fertility") is a farm, grazing
+  ("pasture") a pasture, and the tree cover ("forest") the woods.
 - **When.** The multiplier is applied in the monthly step to what each farm
   and pasture brings in, after its hands are hired and its machines asked for.
   The crop is not what the wage bill was laid out for, and the landlord, who

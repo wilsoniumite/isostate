@@ -209,12 +209,14 @@ pub fn find_pinned(st: &mut State, C: &Content, t: usize, year: i64, events: &mu
     st.tech_year[t] = year;
     st.tech_town[t] = i as i64;
     let (label, town) = (C.tech_label[t].clone(), st.town_name[i].clone());
+    // the verbs and pronouns agree with the label ("Offices were pinned")
+    let (it, they, was, is, spreads) = (C.agree(t, "it", "them"), C.agree(t, "it", "they"), C.agree(t, "was", "were"), C.agree(t, "is", "are"), C.agree(t, "spreads", "spread"));
     let mut ev = Event::new(
         year as f64 + 0.5,
         "discovery",
         0.9,
-        format!("{label} found in {town}, in the year it was pinned to"),
-        format!("{label} was pinned by hand to {year}, and is found in {town}, the town that handled most of what it is found on. A quarter of the town knows it at once, and it spreads from there along the region's trade as any idea does."),
+        format!("{label} found in {town}, in the year {they} {was} pinned to"),
+        format!("{label} {was} pinned by hand to {year}, and {is} found in {town}, the town that handled most of what {they} {is} found on. A quarter of the town knows {it} at once, and {they} {spreads} from there along the region's trade as any idea does."),
     );
     ev.town = Some(i);
     ev.cell = Some(st.town_node[i]);
@@ -539,13 +541,14 @@ fn discover(sim: &mut Sim, name: &str, town: usize) -> Result<((String, String, 
     };
     town_ok(sim, town)?;
     let label = C.tech_label[t].clone();
+    let (was, it, they, spreads) = (C.agree(t, "was", "were"), C.agree(t, "it", "them"), C.agree(t, "it", "they"), C.agree(t, "spreads", "spread"));
     let st = &mut sim.st;
     if C.tech_known[t] {
-        return Err(format!("{label} was known before the region's history began"));
+        return Err(format!("{label} {was} known before the region's history began"));
     }
     if st.tech_year[t] >= 0 {
         let where_ = st.town_name.get(st.tech_town[t].max(0) as usize).cloned().unwrap_or_default();
-        return Err(format!("{label} was found already, in {where_} in {}", st.tech_year[t]));
+        return Err(format!("{label} {was} found already, in {where_} in {}", st.tech_year[t]));
     }
     st.know[(town, t)] = st.know[(town, t)].max(0.25);
     st.tech_year[t] = sim.year;
@@ -554,7 +557,7 @@ fn discover(sim: &mut Sim, name: &str, town: usize) -> Result<((String, String, 
     let place = st.town_name[town].clone();
     let title = format!("By hand: {label} found in {place} in {}", sim.year);
     let text = format!(
-        "{label} was found in {place} by hand, with no inventor named. A quarter of the town knows it at once, and it spreads from there along the region's trade as any idea does."
+        "{label} {was} found in {place} by hand, with no inventor named. A quarter of the town knows {it} at once, and {they} {spreads} from there along the region's trade as any idea does."
     );
     Ok(((title, text, Some(town)), t))
 }
@@ -567,18 +570,25 @@ fn pin(sim: &mut Sim, name: &str, year: i64, when: PinWhen) -> Result<(String, S
     let Some((idea, label)) = idea_named(C, name) else {
         return Err(format!("there is no idea called {name:?}: neither a method, a technique nor a use of the tasks rule"));
     };
+    // the verbs and pronouns agree with the label ("Offices were pinned")
+    let many = match idea {
+        Idea::Tech(t) => C.agree(t, "", "many") == "many",
+        Idea::Use(u) => C.tasks.uses.get(u).is_some_and(|u| u.plural),
+    };
+    let agree = |one: &'static str, other: &'static str| if many { other } else { one };
+    let (was, it) = (agree("was", "were"), agree("it", "them"));
     let st = &mut sim.st;
     let found = match idea {
         Idea::Tech(t) => {
             if C.tech_known[t] {
-                return Err(format!("{label} was known before the region's history began"));
+                return Err(format!("{label} {was} known before the region's history began"));
             }
             st.tech_year[t]
         }
         Idea::Use(u) => st.tasks.found.get(u).copied().unwrap_or(-1),
     };
     if found >= 0 {
-        return Err(format!("{label} was found already, in {found}"));
+        return Err(format!("{label} {was} found already, in {found}"));
     }
     // a tree's idea is looked for at the end of each year, a use at the turn
     // for the year after; a pin to find one must leave its year to come
@@ -587,13 +597,13 @@ fn pin(sim: &mut Sim, name: &str, year: i64, when: PinWhen) -> Result<(String, S
         Idea::Use(_) => sim.year + 1,
     };
     if when == PinWhen::In && year < first {
-        return Err(format!("{label} cannot be found in {year}: the first year it can still be found in is {first}"));
+        return Err(format!("{label} cannot be found in {year}: the first year {} can still be found in is {first}", agree("it", "they")));
     }
     let replaced = st.by_hand.pins.iter().position(|p| p.idea == idea).map(|k| st.by_hand.pins.remove(k));
     st.by_hand.pins.push(Pin { idea, year, when });
     let (title, what) = match when {
-        PinWhen::In => (format!("By hand: {label} pinned to {year}"), format!("{label} was pinned by hand to {year}: the region will not find it before then, and finds it in that year whatever it has made.")),
-        PinWhen::NotBefore => (format!("By hand: {label} held back until {year}"), format!("{label} was held back by hand until {year}: the region will not find it before then, and after it finds it as it would have.")),
+        PinWhen::In => (format!("By hand: {label} pinned to {year}"), format!("{label} {was} pinned by hand to {year}: the region will not find {it} before then, and finds {it} in that year whatever it has made.")),
+        PinWhen::NotBefore => (format!("By hand: {label} held back until {year}"), format!("{label} {was} held back by hand until {year}: the region will not find {it} before then, and after it finds {it} as it would have.")),
     };
     let text = match replaced {
         Some(p) => format!("{what} The pin takes the place of the one given before, to {}.", p.year),
@@ -858,7 +868,7 @@ struct HandWorks {
 fn hand_works(sim: &Sim, m: usize, cell: usize, i: usize) -> (Option<HandWorks>, Result<(), String>) {
     let (st, C, P) = (&sim.st, &sim.content, &sim.params);
     if !(st.know[(i, m)] > 0.02) {
-        return (None, Err(format!("{} is not known in {} yet", C.method_label[m], st.town_name[i])));
+        return (None, Err(format!("{} {} not known in {} yet", C.method_label[m], C.agree(m, "is", "are"), st.town_name[i])));
     }
     let K = works::entry_K(st, C, P, i, m);
     // TOWN-FLOW-HAND: a method turned off here by hand is refused, as it is to the island's own entrants
@@ -1067,7 +1077,7 @@ pub fn play(P: &Params, content: Content, edits: &[Dated]) -> Result<Sim, String
 pub fn play_noting(P: &Params, content: Content, edits: &[Dated], mut note: impl FnMut(&Sim, Option<usize>)) -> Result<Sim, String> {
     let mut list: Vec<&Dated> = edits.iter().collect();
     list.sort_by_key(|d| d.before);
-    let mut sim = sim::start(P, content);
+    let mut sim = sim::try_start(P, content)?;
     sim.check_money = true;
     let first = (sim.year, 1);
     for d in &list {
@@ -1140,7 +1150,7 @@ pub fn forbidden(st: &State, i: usize, m: usize) -> bool {
 
 /// The sentence that refuses a works of a method turned off in a town.
 fn forbidden_words(st: &State, C: &Content, i: usize, m: usize) -> String {
-    format!("{} may not be built in {}: it was turned off there by hand", C.method_label[m], st.town_name[i])
+    format!("{} may not be built in {}: {} turned off there by hand", C.method_label[m], st.town_name[i], C.agree(m, "it was", "they were"))
 }
 
 /// A method's place among the ideas (`Content::tech_name`), for the news.
@@ -1151,7 +1161,7 @@ pub fn tech_of_method(C: &Content, m: usize) -> Option<usize> {
 /// The works of town t that make good g, standing now: the smallest plant
 /// first, and of two alike the newer. "Close one" closes the first.
 pub fn kind_works(st: &State, C: &Content, t: usize, g: usize) -> Vec<usize> {
-    let mut ws: Vec<usize> = (0..st.F_count).filter(|&f| st.f_alive[f] && st.f_town[f] == t && C.method_out[st.f_method[f]] == g).collect();
+    let mut ws: Vec<usize> = (0..st.F_count).filter(|&f| st.f_alive[f] && st.f_town[f] == t && C.method_makes(st.f_method[f], g)).collect();
     ws.sort_by(|&a, &b| st.f_K[a].total_cmp(&st.f_K[b]).then(b.cmp(&a)));
     ws
 }
@@ -1170,16 +1180,18 @@ fn method_here(sim: &mut Sim, t: usize, method: &str, off: bool) -> Result<((Str
     town_ok(sim, t)?;
     let st = &mut sim.st;
     let (label, place) = (C.method_label[m].clone(), st.town_name[t].clone());
+    // the verbs agree with the label ("Offices were turned off")
+    let (is, was) = (C.agree(m, "is", "are"), C.agree(m, "was", "were"));
     let standing = (0..st.F_count).filter(|&f| st.f_alive[f] && st.f_town[f] == t && st.f_method[f] == m).count();
     let k = st.by_hand.forbidden.iter().position(|&x| x == (t, m));
     if off {
         if k.is_some() {
-            return Err(format!("{label} is turned off in {place} already"));
+            return Err(format!("{label} {is} turned off in {place} already"));
         }
         st.by_hand.forbidden.push((t, m));
         let title = format!("By hand: {label} turned off in {place}");
         let text = format!(
-            "{label} was turned off in {place} by hand: no new works of it may stand there, whether the town's savers would found it, a family, or the hand itself, nor may a works of it open another next door. {}",
+            "{label} {was} turned off in {place} by hand: no new works of it may stand there, whether the town's savers would found it, a family, or the hand itself, nor may a works of it open another next door. {}",
             match standing {
                 0 => "None of it stands there now.".to_string(),
                 1 => "The one works of it standing keeps the way it was built with until it closes.".to_string(),
@@ -1189,11 +1201,11 @@ fn method_here(sim: &mut Sim, t: usize, method: &str, off: bool) -> Result<((Str
         Ok(((title, text, Some(t)), m))
     } else {
         let Some(k) = k else {
-            return Err(format!("{label} is not turned off in {place}"));
+            return Err(format!("{label} {is} not turned off in {place}"));
         };
         st.by_hand.forbidden.remove(k);
         let title = format!("By hand: {label} turned on again in {place}");
-        let text = format!("{label} was turned on again in {place} by hand: new works of it may stand there again, as the region and its families judge them.");
+        let text = format!("{label} {was} turned on again in {place} by hand: new works of it may stand there again, as the region and its families judge them.");
         Ok(((title, text, Some(t)), m))
     }
 }
@@ -1206,7 +1218,7 @@ fn kind_plan(sim: &Sim, t: usize, good: &str) -> Result<(usize, Vec<usize>, Vec<
         return Err(format!("there is no good called {good:?}"));
     };
     town_ok(sim, t)?;
-    let ms: Vec<usize> = (0..C.M).filter(|&m| C.method_out[m] == g).collect();
+    let ms: Vec<usize> = (0..C.M).filter(|&m| C.method_makes(m, g)).collect();
     if ms.is_empty() {
         return Err(format!("no works in this region makes {}", C.good_label[g].to_lowercase()));
     }
@@ -1281,9 +1293,9 @@ pub fn best_build(sim: &Sim, t: usize, g: usize) -> Result<Offer, String> {
     let mut why: Vec<String> = Vec::new();
     let mut best: Option<Offer> = None;
     let district: Vec<usize> = (0..st.N).filter(|&c| st.catch[c] == t as i64 && families::buildable(st, c).is_ok()).collect();
-    for m in (0..C.M).filter(|&m| C.method_out[m] == g) {
+    for m in (0..C.M).filter(|&m| C.method_makes(m, g)) {
         if !(st.know[(t, m)] > 0.02) {
-            why.push(format!("{} is not known in {place} yet", C.method_label[m]));
+            why.push(format!("{} {} not known in {place} yet", C.method_label[m], C.agree(m, "is", "are")));
             continue;
         }
         if forbidden(st, t, m) {
@@ -1488,7 +1500,7 @@ pub fn ground_plan(st: &State, C: &Content, kind: Ground, lay: bool, size: u8, s
             (stroke(&st.cover, w, lay, size, squares, top), 0.0)
         }
         _ => {
-            let f = st.world.field(kind.field());
+            let f = st.world.field(kind.field()).expect("one of the world's fields");
             let rich = richness(f, &st.world.land);
             (stroke(f, w, lay, size, squares, |c| if st.world.land[c] { rich } else { 0.0 }), rich)
         }

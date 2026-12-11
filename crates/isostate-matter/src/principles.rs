@@ -22,7 +22,8 @@ use crate::solve::{self, Joint, Prices};
 use crate::{generate, Data, World};
 
 /// The keys this stage adds to stage 1's (capability.rs): (key, what it stands for, its year in our
-/// history, for the reader only: the steps below are stand-ins and stage 3 writes history's dates).
+/// history). The steps below are stand-ins and read no year; stage 3's run does: `history::capability`
+/// knows each key from its year on.
 pub const KEYS: &[(&str, &str, i32)] = &[
     ("rotation", "a rotation of crops with clover, fixing nitrogen", 1730),
     ("crucible", "steel melted in clay crucibles", 1740),
@@ -160,16 +161,22 @@ pub struct Settings {
     /// the traffic over a way, millions of tonnes a year, and the years it is counted for
     pub traffic_mt: f64,
     pub traffic_years: f64,
+    /// the era's switches for the route's mends, every one off (`--set p.era.NAME=V`; era.rs)
+    pub era: crate::era::EraSettings,
 }
 
 impl Default for Settings {
     fn default() -> Settings {
-        Settings { floor_live_kpa: 3.0, storey_m: 3.5, design_wind_m_s: 40.0, deck_t_m: 12.5, farm_rent_h_ha: 150.0, town_rent_h_m2: 20.0, traffic_mt: 1.0, traffic_years: 50.0 }
+        Settings { floor_live_kpa: 3.0, storey_m: 3.5, design_wind_m_s: 40.0, deck_t_m: 12.5, farm_rent_h_ha: 150.0, town_rent_h_m2: 20.0, traffic_mt: 1.0, traffic_years: 50.0,
+            era: crate::era::EraSettings::default() }
     }
 }
 
 impl Settings {
     pub fn set(&mut self, name: &str, v: f64) -> Result<(), String> {
+        if let Some(e) = name.strip_prefix("era.") {
+            return self.era.set(e, v);
+        }
         match name {
             "floor_live_kpa" => self.floor_live_kpa = v,
             "storey_m" => self.storey_m = v,
@@ -426,6 +433,8 @@ pub fn extend(d: &Data, m: Menu, s: &Settings) -> (Menu, Principles) {
     crate::machines::write(&mut c);
     crate::carriage::write(&mut c);
     crate::needs::write(&mut c);
+    // the route's build-time rows (plant, carting, drilling), each only when its switch is on: era.rs
+    crate::era::build(&mut c);
     (c.b.m, c.p)
 }
 
@@ -502,6 +511,17 @@ pub fn step(name: &str) -> Capability {
         return Capability::all();
     }
     steps().into_iter().find(|c| c.name == name).unwrap_or_else(|| panic!("no step {name}"))
+}
+
+/// The six steps with the era's reach laid on each (era.rs's entry for a step's capability): `steps()`
+/// itself when `p.era.reach` is off.
+pub fn steps_with(s: &Settings) -> Vec<Capability> {
+    steps().into_iter().map(|c| crate::era::step_capability(c, &s.era)).collect()
+}
+
+/// One step by name, with the era's reach laid on it (see `steps_with`).
+pub fn step_with(name: &str, s: &Settings) -> Capability {
+    crate::era::step_capability(step(name), &s.era)
 }
 
 /// Allowed rows at a capability with one template's rows held to one material (for the sweeps that ask

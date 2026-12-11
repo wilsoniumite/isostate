@@ -342,7 +342,7 @@ fn sparkline(p: &mut ChildSpawnerCommands, f: &Handle<Font>, history: &[f32], co
                 }
             });
         col.spawn(Node { justify_content: JustifyContent::SpaceBetween, ..default() }).with_children(|row| {
-            row.spawn(text(f, &format!("{} years ago", n - 1), 11.5, MUTED));
+            row.spawn(text(f, &format!("{} ago", crate::clock::count(n - 1, "year")), 11.5, MUTED));
             row.spawn(text(f, "now", 11.5, MUTED));
         });
     });

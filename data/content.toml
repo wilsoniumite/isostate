@@ -40,7 +40,9 @@
 #             at its end, and its price moves on the month's asking against its making), opens_dear (true:
 #             the good opens at its ceiling price in every town, for a good nobody has until it is found),
 #             begins (a year, or the name of the method or invention it comes with: a good added after
-#             26 November 2026 says it, so that it moves nothing before then; docs/rules/goods.md)
+#             26 November 2026 says it, so that it moves nothing before then; docs/rules/goods.md),
+#             unit_t (the tonnes a unit weighs; no_mass in its place says why a good has none and what
+#             its unit is instead: read by nothing in play; docs/designs/units.md)
 #   services: theta (the logit's width within each need; stage 0 has 0.25 for all)
 #   method:   group (the family trade, one of iron, textiles, coal, engineering, building, estates:
 #             without it no family can own the works), seed (opened in 1750 where its good is wanted),
@@ -72,37 +74,51 @@ start_year = 1750
 end_year = 1900
 
 goods = [
-  { name = "grain",    label = "Grain",     weight = 1.0, price = 1.0,  color = "#d6b85a", decay = 0.03,  stock0 = 1.3,   stage = 0 },
-  { name = "wool",     label = "Wool",      weight = 0.6, price = 1.5,  color = "#e8e1cf", decay = 0.01,  stock0 = 0.06,  stage = 0 },
-  { name = "timber",   label = "Timber",    weight = 1.6, price = 0.8,  color = "#7a5a32", decay = 0.005, stock0 = 0.45,  stage = 0 },
-  { name = "stone",    label = "Stone",     weight = 2.2, price = 0.6,  color = "#9a9590", decay = 0.002, stock0 = 0.06,  stage = 0 },
-  { name = "clay",     label = "Clay",      weight = 2.0, price = 0.4,  color = "#c08a5a", decay = 0.002, stock0 = 0.03,  stage = 0 },
-  { name = "iron_ore", label = "Iron ore",  weight = 1.8, price = 0.8,  color = "#8e4a34", decay = 0.002, stock0 = 0.02,  stage = 0 },
-  { name = "coal",     label = "Coal",      weight = 1.6, price = 0.9,  color = "#2e2b28", decay = 0.003, stock0 = 0.03,  stage = 0 },
-  { name = "charcoal", label = "Charcoal",  weight = 0.9, price = 2.4,  color = "#4a4038", decay = 0.01,  stock0 = 0.04,  stage = 0 },
-  { name = "iron",     label = "Iron",      weight = 1.0, price = 6.0,  color = "#5b6670", decay = 0.002, stock0 = 0.01,  stage = 0 },
-  { name = "steel",    label = "Steel",     weight = 1.0, price = 30.0, color = "#3d5a73", decay = 0.002, stock0 = 0.0,   stage = 0 },
-  { name = "tools",    label = "Tools",     weight = 0.4, price = 8.0,  color = "#6e5b45", decay = 0.003, stock0 = 0.006, stage = 0 },
-  { name = "cloth",    label = "Cloth",     weight = 0.3, price = 5.0,  color = "#a8476b", decay = 0.005, stock0 = 0.02,  stage = 0 },
-  { name = "bricks",   label = "Bricks",    weight = 1.6, price = 1.8,  color = "#a4492f", decay = 0.002, stock0 = 0.02,  stage = 0 },
-  { name = "machinery",label = "Machinery", weight = 1.2, price = 70.0, color = "#2f4b3c", decay = 0.003, stock0 = 0.0,   stage = 0 },
-  { name = "rails",    label = "Rails",     weight = 1.3, price = 18.0, color = "#4b4b55", decay = 0.002, stock0 = 0.0,   stage = 0 },
-  { name = "services", label = "Services",  weight = 4.0, price = 3.0,  color = "#8a6fa8", decay = 0.5,   stock0 = 0.05,  stage = 0 },
-  { name = "building", label = "Building work", weight = 12.0, price = 2.2, color = "#b08d6a", decay = 0.1, stock0 = 0.09, traded = false, stage = 1 },
-  { name = "lumber", label = "Sawn timber", weight = 1.2, price = 2.2, color = "#b98d54", decay = 0.004, stock0 = 0.02, stage = 1 },
-  { name = "lime", label = "Lime and cement", weight = 1.5, price = 2.0, color = "#e2ddd0", decay = 0.01, stock0 = 0.03, stage = 1 },
-  { name = "beer", label = "Beer", weight = 2.0, price = 2.0, color = "#b8742a", decay = 0.06, stock0 = 0.07, stage = 1 },
-  { name = "pottery", label = "Pottery", weight = 1.0, price = 3.4, color = "#c9b08a", decay = 0.003, stock0 = 0.01, stage = 1 },
-  { name = "gas", label = "Town gas", weight = 20.0, price = 2.4, color = "#e6c94f", decay = 0.15, stock0 = 0.0, traded = false, stage = 1 },
-  { name = "chemicals", label = "Soap and chemicals", weight = 0.9, price = 4.5, color = "#c9c23a", decay = 0.003, stock0 = 0.006, stage = 1 },
-  { name = "glass", label = "Glass", weight = 1.0, price = 9.0, color = "#9fd0c8", decay = 0.003, stock0 = 0.003, stage = 1 },
-  { name = "paper", label = "Paper", weight = 0.5, price = 4.6, color = "#f2ecd9", decay = 0.004, stock0 = 0.004, stage = 1 },
-  { name = "electricity", label = "Electricity", weight = 20.0, price = 1.2, color = "#8cc4ea", stock0 = 0.0, traded = false, stock_months = 0.0, opens_dear = true, stage = 6 },
-  { name = "electricals", label = "Electrical goods", weight = 0.5, price = 7.0, color = "#b8733b", decay = 0.003, stock0 = 0.0, opens_dear = true, stage = 6 },
-  { name = "oil", label = "Oil", weight = 1.0, price = 1.0, color = "#5a4a2e", decay = 0.002, stock0 = 0.0, opens_dear = true, stage = 6 },
-  { name = "fertiliser", label = "Fertiliser", weight = 1.0, price = 1.0, color = "#9fb86a", decay = 0.002, stock0 = 0.0, opens_dear = true, stage = 6 },
-  { name = "care", label = "Care", weight = 0.5, price = 3.0, color = "#d9839b", stock0 = 0.0, traded = false, stock_months = 0.0, opens_dear = true, begins = "care_homes", stage = 6 },
+  { name = "grain",    label = "Grain",     weight = 1.0, price = 1.0,  color = "#d6b85a", decay = 0.03,  stock0 = 1.3,   unit_t = 0.0181, stage = 0 },
+  { name = "wool",     label = "Wool",      weight = 0.6, price = 1.5,  color = "#e8e1cf", decay = 0.01,  stock0 = 0.06,  unit_t = 0.0109, stage = 0 },
+  { name = "timber",   label = "Timber",    weight = 1.6, price = 0.8,  color = "#7a5a32", decay = 0.005, stock0 = 0.45,  unit_t = 0.029, stage = 0 },
+  { name = "stone",    label = "Stone",     weight = 2.2, price = 0.6,  color = "#9a9590", decay = 0.002, stock0 = 0.06,  unit_t = 0.0399, stage = 0 },
+  { name = "clay",     label = "Clay",      weight = 2.0, price = 0.4,  color = "#c08a5a", decay = 0.002, stock0 = 0.03,  unit_t = 0.0363, stage = 0 },
+  { name = "iron_ore", label = "Iron ore",  weight = 1.8, price = 0.8,  color = "#8e4a34", decay = 0.002, stock0 = 0.02,  unit_t = 0.0327, stage = 0 },
+  { name = "coal",     label = "Coal",      weight = 1.6, price = 0.9,  color = "#2e2b28", decay = 0.003, stock0 = 0.03,  unit_t = 0.029, stage = 0 },
+  { name = "charcoal", label = "Charcoal",  weight = 0.9, price = 2.4,  color = "#4a4038", decay = 0.01,  stock0 = 0.04,  unit_t = 0.0163, stage = 0 },
+  { name = "iron",     label = "Iron",      weight = 1.0, price = 6.0,  color = "#5b6670", decay = 0.002, stock0 = 0.01,  unit_t = 0.0181, stage = 0 },
+  { name = "steel",    label = "Steel",     weight = 1.0, price = 30.0, color = "#3d5a73", decay = 0.002, stock0 = 0.0,   unit_t = 0.0181, stage = 0 },
+  { name = "tools",    label = "Tools",     weight = 0.4, price = 8.0,  color = "#6e5b45", decay = 0.003, stock0 = 0.006, unit_t = 0.00726, stage = 0 },
+  { name = "cloth",    label = "Cloth",     weight = 0.3, price = 5.0,  color = "#a8476b", decay = 0.005, stock0 = 0.02,  unit_t = 0.00544, stage = 0 },
+  { name = "bricks",   label = "Bricks",    weight = 1.6, price = 1.8,  color = "#a4492f", decay = 0.002, stock0 = 0.02,  unit_t = 0.029, stage = 0 },
+  { name = "machinery",label = "Machinery", weight = 1.2, price = 70.0, color = "#2f4b3c", decay = 0.003, stock0 = 0.0,   unit_t = 0.0218, stage = 0 },
+  { name = "rails",    label = "Rails",     weight = 1.3, price = 18.0, color = "#4b4b55", decay = 0.002, stock0 = 0.0,   unit_t = 0.0236, stage = 0 },
+  { name = "services", label = "Services",  weight = 4.0, price = 3.0,  color = "#8a6fa8", decay = 0.5,   stock0 = 0.05,  no_mass = "a hand-month of shop, trade and office work", stage = 0 },
+  { name = "building", label = "Building work", weight = 12.0, price = 2.2, color = "#b08d6a", decay = 0.1, stock0 = 0.09, traded = false, no_mass = "work done where it stands: 12 to 51 kg put in place a unit, by its method", stage = 1 },
+  { name = "lumber", label = "Sawn timber", weight = 1.2, price = 2.2, color = "#b98d54", decay = 0.004, stock0 = 0.02, unit_t = 0.0218, stage = 1 },
+  { name = "lime", label = "Lime and cement", weight = 1.5, price = 2.0, color = "#e2ddd0", decay = 0.01, stock0 = 0.03, unit_t = 0.0272, stage = 1 },
+  { name = "beer", label = "Beer", weight = 2.0, price = 2.0, color = "#b8742a", decay = 0.06, stock0 = 0.07, unit_t = 0.0363, stage = 1 },
+  { name = "pottery", label = "Pottery", weight = 1.0, price = 3.4, color = "#c9b08a", decay = 0.003, stock0 = 0.01, unit_t = 0.0181, stage = 1 },
+  { name = "gas", label = "Town gas", weight = 20.0, price = 2.4, color = "#e6c94f", decay = 0.15, stock0 = 0.0, traded = false, no_mass = "piped and sold by volume: the gas of 1.2 units of coal", stage = 1 },
+  { name = "chemicals", label = "Soap and chemicals", weight = 0.9, price = 4.5, color = "#c9c23a", decay = 0.003, stock0 = 0.006, unit_t = 0.0163, stage = 1 },
+  { name = "glass", label = "Glass", weight = 1.0, price = 9.0, color = "#9fd0c8", decay = 0.003, stock0 = 0.003, unit_t = 0.0181, stage = 1 },
+  { name = "paper", label = "Paper", weight = 0.5, price = 4.6, color = "#f2ecd9", decay = 0.004, stock0 = 0.004, unit_t = 0.00907, stage = 1 },
+  { name = "electricity", label = "Electricity", weight = 20.0, price = 1.2, color = "#8cc4ea", stock0 = 0.0, traded = false, stock_months = 0.0, opens_dear = true, no_mass = "energy by wire: what a station makes of 1.1 units of coal", stage = 6 },
+  { name = "electricals", label = "Electrical goods", weight = 0.5, price = 7.0, color = "#b8733b", decay = 0.003, stock0 = 0.0, opens_dear = true, unit_t = 0.00907, stage = 6 },
+  { name = "oil", label = "Oil", weight = 1.0, price = 1.0, color = "#5a4a2e", decay = 0.002, stock0 = 0.0, opens_dear = true, unit_t = 0.0181, stage = 6 },
+  { name = "fertiliser", label = "Fertiliser", weight = 1.0, price = 1.0, color = "#9fb86a", decay = 0.002, stock0 = 0.0, opens_dear = true, unit_t = 0.0181, stage = 6 },
+  { name = "care", label = "Care", weight = 0.5, price = 3.0, color = "#d9839b", stock0 = 0.0, traded = false, stock_months = 0.0, opens_dear = true, begins = "care_homes", no_mass = "nursing and doctoring: 0.8 of a hand-month a unit", stage = 6 },
 ]
+# Units (11 December 2026, docs/designs/units.md): what a unit of each good weighs, `unit_t` in tonnes. Nothing
+# in play reads it. Grain's is set by the needs: a head eats 1.0 a month, so a unit is a month's bread grain,
+# a twelfth of the quarter of wheat (480 lb) a head ate in a year in 18th-century England: 40 lb, 18.1 kg.
+# Every other good's is its `weight` times grain's, since `weight` is what a unit costs to cart beside a unit
+# of grain, and the recipes keep mass within a factor of two on that reading (charcoal 28 per cent of its
+# wood, iron 3.6 times its weight in ore, cloth 42 to 45 per cent of its wool, lime 43 per cent of its stone).
+# Where `weight` is not a load but a reason to stay at home, the good has `no_mass` and says its unit:
+#   - services, care: work, not a thing (a hand-month of the method that makes them);
+#   - building work: put up where it stands (weight 12); its unit lays 12 to 51 kg by its method;
+#   - town gas and electricity: by pipe and by wire (weight 20), a volume and an energy, not a load.
+# Where the recipes do not keep mass on this reading, the unit is the content's and the recipe is the fault
+# the units page lists: paper (9 kg from 1.1 kg of rags), rails rolled of steel and the tool factory's tools
+# (each counts a better good as more of the old), and machinery (22 kg from 214 kg of timber, iron and tools in
+# 1750, from 11 kg of steel in 1900).
 # The sixteen goods of stage 0 had their decay and stock0 in two tables of the code until
 # 10 December 2026 (`P.decay` in params.rs, `guess` in sim.rs), and carry those numbers here.
 # Building work and town gas are not carried between towns: a house is built where it stands, and
@@ -240,6 +256,22 @@ oil = 3.5
 #          land as diggings and the rest as rough ground.
 #   mine   (false if left out) the sector's pits go below ground: pumps and wagonways serve them,
 #          and no town spreads over the ground they hold.
+#   field  the ground it works, one of the world's fields of riches (fertility, pasture, rock, clay,
+#          ore, coal) or forest, the tree cover. The rules read it too: tilled ground (fertility) has
+#          husbandry, farm machinery and nitrogen and feels the weather whole; grazing (pasture) has
+#          breeding and feels it in part; the woods (forest) feel it in part. A sector that digs and
+#          is no mine has the quarry's machinery.
+#   outputs  (its good alone at a yield of 1 if left out) each good the sector gives and its yield a
+#          unit of its output, its good among them: outputs = { wool = 1.0, mutton = 0.5 }. A game
+#          is not yet made from a content in which a sector or a method makes two goods (the market
+#          for goods made together is step 5's); a method's card may say the same beside its output.
+#   square    what a reader calls a square of its land (the inspector's "used for"); its label in
+#             small letters if left out.
+#   district  what a district of its land is called when a railway or a canal serves it ("a branch
+#             to the collieries"); "district" if left out.
+#   trade     the trade a district of its land is known for when more of the district's hands work
+#             it than the island's do, as the founding of a town is told; left out for land that is
+#             farmed, whose districts are "farm".
 [[sector]]
 name = "farm"
 stage = 0
@@ -249,6 +281,8 @@ alpha = 0.28
 A = 22.0
 field = "fertility"
 class = "farm"
+square = "farmland"
+district = "farms"
 
 [[sector]]
 name = "pasture"
@@ -259,6 +293,8 @@ alpha = 0.4
 A = 7.0
 field = "pasture"
 class = "pasture"
+square = "pasture"
+district = "pastures"
 
 [[sector]]
 name = "forestry"
@@ -269,6 +305,8 @@ alpha = 0.3
 A = 14.0
 field = "forest"
 class = "wood"
+square = "woodland"
+district = "woods"
 
 [[sector]]
 name = "quarry"
@@ -279,6 +317,9 @@ alpha = 0.25
 A = 20.0
 field = "rock"
 class = "quarry"
+square = "a quarry"
+district = "quarries"
+trade = "stone"
 digs = true
 
 [[sector]]
@@ -290,6 +331,9 @@ alpha = 0.25
 A = 20.0
 field = "clay"
 class = "claypit"
+square = "a clay pit"
+district = "clay pits"
+trade = "stone"
 digs = true
 
 [[sector]]
@@ -301,6 +345,9 @@ alpha = 0.3
 A = 18.0
 field = "ore"
 class = "ironmine"
+square = "an iron mine"
+district = "iron mines"
+trade = "iron"
 digs = true
 mine = true
 
@@ -313,6 +360,9 @@ alpha = 0.3
 A = 28.0
 field = "coal"
 class = "coalmine"
+square = "a colliery"
+district = "collieries"
+trade = "coal"
 digs = true
 mine = true
 
@@ -322,6 +372,8 @@ mine = true
 # K0: scale at which the method is reasonably efficient (smaller is allowed, just worse).
 # A0, Q0, b: learning curve A = A0 * (1 + Q/Q0)^b on cumulative output Q.
 # discover: cumulative production of goods needed before the method can be found.
+# plural (methods and techs; may be left out, false): true where the label names many things and
+# takes a plural verb in the news ("Offices come by sea"); words only, read by nothing in a run.
 [[method]]
 name = "charcoal_burning"
 stage = 0
@@ -380,6 +432,7 @@ story = "{who} fires a blast furnace with coked coal instead of charcoal. The fi
 name = "services"
 stage = 0
 label = "Shops and trades"
+plural = true
 output = "services"
 inputs = { }
 heat = 0.0
@@ -518,6 +571,7 @@ story = "{who} blows air through molten iron and gets steel in twenty minutes in
 name = "forge_rails"
 stage = 0
 label = "Forged rails"
+plural = true
 output = "rails"
 inputs = { iron = 1.25 }
 heat = 1.5
@@ -575,6 +629,7 @@ story = "Engines pump water from the workings around {town}. The miners can go d
 name = "wagonway"
 stage = 0
 label = "Iron wagonways"
+plural = true
 known = true
 headline = "Iron wagonways at {town}"
 story = "The pits around {town} lay iron rails so one horse can haul what four did."
@@ -583,6 +638,7 @@ story = "The pits around {town} lay iron rails so one horse can haul what four d
 name = "railway"
 stage = 0
 label = "Railways"
+plural = true
 discover = { rails = 150000.0, machinery = 60000.0 }
 headline = "A locomotive runs at {town}"
 story = "{who} puts a steam engine on wheels and runs it along the wagonway at {town}. Investors start drawing lines on maps."
@@ -595,6 +651,26 @@ discover = { grain = "x25", tools = "x30" }
 headline = "New rotations at {town}"
 story = "Farmers around {town} sow turnips and clover in place of fallow and keep more livestock through the winter. Yields climb."
 
+# Step 4, stage 6 (docs/rules/machines.md, "Husbandry bought where it pays"): improved husbandry as an
+# improvement of the ground, bought on the share of farms where its yearly cost pays, read only under
+# `machines.husbandry_bought`. Every number is to be read from history first (docs/designs/husbandry.md),
+# and none is written here until it is; until then the switch is refused.
+#   known_by  the idea a town knows it by.
+#   lift      by sector, what it multiplies output by (1 + lift). The farm's is NOT READ YET: it wants the
+#             whole farm's output and its hands an acre, with and without the rotation. The pasture's is none:
+#             no source gives permanent grass a lift from the rotation (Allen, "The nitrogen hypothesis", 2004
+#             working paper, pp. 2 and 17).
+#   buys      by good, what a farm that keeps it up buys a unit of its output: grain for the seed of roots and
+#             clover and for the stock lost, clay for marl, lime for lime. NOT READ YET: of the seed only its
+#             amount is read (clover, 10 lb an acre: Young, Farmer's Tour through the East of England, 1771,
+#             vol. 2, p. 4), of the marl its amount and life (60 to 100 loads an acre, about 20 years: vol. 2,
+#             pp. 154-155), and of neither the price.
+#   Enclosure is no condition of the rotation and drainage is an improvement of its own (Allen, Enclosure
+#   and the Yeoman, 1992, ch. 1, pp. 15-16): neither is bought here.
+[[improvement]]
+name = "husbandry"
+known_by = "improved_husbandry"
+
 [[tech]]
 name = "farm_machinery"
 stage = 0
@@ -602,6 +678,127 @@ label = "Farm machinery"
 discover = { machinery = 150000.0, grain = "x110" }
 headline = "Steam threshing at {town}"
 story = "Portable engines and iron reapers appear on the farms around {town}. Fewer hands bring in the same harvest."
+
+# ====================================================================================================
+# The news's shares (crates/isostate-core/src/observer.rs): the groups whose shares the news watches and
+# the record lists, and the crossings it tells of, in the order the news reads them. Until 11 December
+# 2026 they were tables in code (SHARE_GROUPS and CROSSINGS), word for word as here.
+#   [[news.group]]     name, kind ("method": the methods that make a good; "service": the goods that
+#                      serve a need; "heat": the fuels of the works' heat) and members. A name the content
+#                      does not have is skipped, and a group left with fewer than two is dropped.
+#   [[news.crossing]]  group, member, title, and text, in which {share} is the member's share as a whole
+#                      percentage: told the year the member first makes most of its group.
+# With the tree laid the news watches the goods and methods it adds as well (tree::share_groups).
+# ====================================================================================================
+[[news.group]]
+name = "iron"
+kind = "method"
+members = ["bloomery", "charcoal_furnace", "coke_furnace"]
+
+[[news.group]]
+name = "cloth"
+kind = "method"
+members = ["hand_loom", "textile_mill"]
+
+[[news.group]]
+name = "steel"
+kind = "method"
+members = ["crucible_steel", "bessemer"]
+
+[[news.group]]
+name = "rails"
+kind = "method"
+members = ["forge_rails", "rolling_mill", "steel_rolling"]
+
+[[news.group]]
+name = "machinery"
+kind = "method"
+members = ["millwright", "engine_works"]
+
+[[news.group]]
+name = "warmth"
+kind = "service"
+members = ["timber", "charcoal", "coal"]
+
+[[news.group]]
+name = "heat"
+kind = "heat"
+members = ["timber", "charcoal", "coal"]
+
+[[news.group]]
+name = "clothing"
+kind = "service"
+members = ["wool", "cloth"]
+
+[[news.group]]
+name = "shelter"
+kind = "service"
+members = ["timber", "stone", "bricks"]
+
+[[news.group]]
+name = "implements"
+kind = "service"
+members = ["iron", "steel", "tools"]
+
+[[news.crossing]]
+group = "iron"
+member = "coke_furnace"
+title = "Coke iron outweighs charcoal iron"
+text = "Coke furnaces now make {share} of the country's iron. Charcoal is dearer every year as the woods retreat; coal is not."
+
+[[news.crossing]]
+group = "cloth"
+member = "textile_mill"
+title = "Mills now make most of the cloth"
+text = "Powered mills turn out {share} of all cloth. Handloom weavers are paid less each year for the same work."
+
+[[news.crossing]]
+group = "clothing"
+member = "cloth"
+title = "Bought cloth overtakes homespun"
+text = "Households now get {share} of their clothing from bought cloth rather than wool spun at home."
+
+[[news.crossing]]
+group = "steel"
+member = "bessemer"
+title = "Converter steel overtakes crucible steel"
+text = "Air-blown converters make {share} of the steel. What cost a week per pot now takes twenty minutes per charge."
+
+[[news.crossing]]
+group = "rails"
+member = "rolling_mill"
+title = "Rolling mills overtake the rail forges"
+text = "Rolled rails are {share} of output, and the forges that hammered them out by hand are closing."
+
+[[news.crossing]]
+group = "rails"
+member = "steel_rolling"
+title = "Most new rails are steel"
+text = "Steel rails are {share} of output. They cost a little more and last far longer."
+
+[[news.crossing]]
+group = "machinery"
+member = "engine_works"
+title = "Engine works outbuild the millwrights"
+text = "Engine works now build {share} of all machinery. Millwrights go back to mending."
+
+[[news.crossing]]
+group = "warmth"
+member = "coal"
+title = "Coal now heats more homes than wood"
+text = "Coal supplies {share} of household warmth. A coal fire is cheaper than a wood fire almost everywhere the roads reach."
+
+[[news.crossing]]
+group = "heat"
+member = "coal"
+title = "Coal fires most of industry"
+text = "{share} of industrial heat now comes from coal."
+
+[[news.crossing]]
+group = "shelter"
+member = "bricks"
+title = "Brick becomes the building material"
+text = "Bricks now provide {share} of new building and repair."
 
 # ====================================================================================================
 # Stage 0's methods that the tree changes, and the tree's own.
@@ -681,6 +878,7 @@ stage = 1
 [[method]]
 name = "masons"
 label = "Masons and carpenters"
+plural = true
 output = "building"
 inputs = { stone = 1.1, lumber = 0.2, lime = 0.1 }
 heat = 0.0
@@ -700,6 +898,7 @@ stage = 1
 [[method]]
 name = "carpenters"
 label = "Timber-frame builders"
+plural = true
 output = "building"
 inputs = { lumber = 0.5, timber = 0.3, clay = 0.3 }
 heat = 0.0
@@ -719,6 +918,7 @@ stage = 1
 [[method]]
 name = "bricklayers"
 label = "Bricklayers"
+plural = true
 output = "building"
 inputs = { bricks = 0.6, lime = 0.12, lumber = 0.05 }   # RUN: sawn timber was 0.2; see the contract builders
 heat = 0.0
@@ -746,6 +946,7 @@ stage = 1
 [[method]]
 name = "contract_builders"
 label = "Contract builders"
+plural = true
 output = "building"
 inputs = { bricks = 0.65, lime = 0.1, lumber = 0.02, glass = 0.02 }
 heat = 0.0
@@ -1152,6 +1353,7 @@ story = "{who} builds a ring of chambers round one tall chimney at {town}. The f
 [[method]]
 name = "emporium"
 label = "Shops, offices and warehouses"
+plural = true
 output = "services"
 inputs = { gas = 0.04, paper = 0.02 }
 heat = 0.0
@@ -1174,6 +1376,7 @@ story = "{who} opens a warehouse of fixed prices at {town}, lit by gas behind pl
 [[method]]
 name = "soap_boilers"
 label = "Soap boilers and ash burners"
+plural = true
 output = "chemicals"
 inputs = { timber = 2.5 }
 heat = 1.0
@@ -1528,6 +1731,7 @@ story = "{who} fixes the nitrogen of the air with coal and electric power at {to
 [[method]]
 name = "offices"
 label = "Offices"
+plural = true
 output = "services"
 inputs = { paper = 0.04, electricity = 0.02 }
 heat = 0.0
@@ -1573,6 +1777,7 @@ story = "{who} takes three floors over the station at {town} and fills them with
 [[method]]
 name = "steel_frame"
 label = "Steel-frame builders"
+plural = true
 output = "building"
 inputs = { steel = 0.06, lime = 0.4, glass = 0.035 }
 heat = 0.0
@@ -1615,6 +1820,7 @@ stage = 1
 [[tech]]
 name = "breeding"
 label = "Breeding and sprays"
+plural = true
 # RUN (19 November 2026): 110 million while the farms' nitrogen was bought as chemicals and counted among
 # the chemicals made; once it is fertiliser of its own the islands made about 83 million by 1950 (59 to 96
 # on islands 1 to 16), and breeding came in 1958 on the mean island (1925 to 1981). At 75 million it is
@@ -1765,6 +1971,7 @@ story = "{who} bolts an oil engine to a steel chassis at {town} and sells the fi
 [[method]]
 name = "care_homes"
 label = "Hospitals and homes of care"
+plural = true
 output = "care"
 inputs = { chemicals = 0.04 }
 heat = 0.3
@@ -1804,6 +2011,7 @@ story = "{who} opens wards and a home for the old at {town}, staffed by trained 
 [[tech]]
 name = "germ_theory"
 label = "Vaccines and the germ theory"
+plural = true
 discover = { glass = 1000000.0 }
 target = 1880
 medicine = [0.74, 0.43, 0.15]
@@ -1818,6 +2026,7 @@ story = "{who} shows at {town} that a fever is carried by a living germ, too sma
 [[tech]]
 name = "antibiotics"
 label = "Antibiotics"
+plural = true
 discover = { chemicals = 59000000.0 }
 target = 1940
 medicine = [1.04, 0.34, 0.08]
@@ -1909,6 +2118,7 @@ story = "{who} sends an electric cutter down the pit at {town}. It undercuts the
 [[tech]]
 name = "combine"
 label = "The combine and the milker"
+plural = true
 causes = true
 discover = { oil = 100000.0 }
 target = 1835
@@ -1919,6 +2129,7 @@ story = "{who} drives a machine through the wheat at {town} that cuts, threshes 
 [[tech]]
 name = "office_machines"
 label = "The typewriter and the telephone"
+plural = true
 causes = true
 discover = { electricals = 0.02 }
 per_head = true
@@ -1941,6 +2152,7 @@ story = "{who} installs an electronic computer in a room of its own at {town} an
 [[tech]]
 name = "models"
 label = "Models that judge"
+plural = true
 causes = true
 discover = { electricals = 11.6 }
 per_head = true

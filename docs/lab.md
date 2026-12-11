@@ -42,7 +42,7 @@ runs, about what two sweeps cost. Grids of many settings, or many edits from
 ```text
 isostate-core lab --out DIR [--rule NAME=V1[,V2...]@YEAR]... [--edits FILE.json]
                   [--pin NAME@YEAR]... [--hold NAME@YEAR]...
-                  [--seeds 1-8] [--rules game] [--families N] [--end-year Y]
+                  [--seeds 1-8 | gate] [--start settled|landfall] [--rules game] [--families N] [--end-year Y]
                   [--years 1850,1900,1950,2000,2050] [--facts NAME,...] [--jobs N] [--quiet]
 ```
 
@@ -62,6 +62,14 @@ isostate-core lab --out DIR [--rule NAME=V1[,V2...]@YEAR]... [--edits FILE.json]
   against the content before any run.
 - `--seeds` (islands 1 to 8), `--rules` (the game's), `--families` (6) and
   `--end-year` (2050) say which islands are played, and how.
+- `--seeds gate` (since 11 December 2026) plays the landing gate's eight
+  pieces of a globe, each with the island's settings the gate gives it, as
+  `sweep --seeds gate` does; README.txt lists those settings.
+- `--start landfall` (since 11 December 2026) plays every arm, the control's
+  too, from the landfall start with the rules that come with it, as
+  `sweep --start` does ([rules/landfall.md](rules/landfall.md)); `settled`, the
+  default, is the settled island. A lab plays one start: two starts are two
+  labs, each against its own control. Neither option changes what a run does.
 - `--years` (1850, 1900, 1950, 2000 and 2050, those of them inside the run)
   are the years the facts are read in. The facts are taken in 1750, every
   fiftieth year to 1900, every tenth after it and the last; a year between

@@ -45,7 +45,8 @@ pub struct CartingParams {
     /// ratios to the road wagon in 1830 (`transport::Carry::sourced`), in place
     /// of the port's river, sea and harbour and of `canals.cost` and
     /// `canals.wharf`. A switch of its own, apart from `enabled`. Off by
-    /// `Default`, and then not written to a run's parameters.
+    /// `Default`, and then not written to a run's parameters; on in the
+    /// game's rules since 11 December 2026.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub sourced: bool,
 }
@@ -62,9 +63,10 @@ impl Default for CartingParams {
 }
 
 impl CartingParams {
-    /// The game's carting.
+    /// The game's carting: carters out of each town's hands, and since 11
+    /// December 2026 each way on water at history's cost (`sourced`).
     pub fn game() -> CartingParams {
-        CartingParams { enabled: true, ..CartingParams::default() }
+        CartingParams { enabled: true, sourced: true, ..CartingParams::default() }
     }
 }
 

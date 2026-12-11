@@ -1,0 +1,184 @@
+# The experimental rules
+
+One choice on the start page, **Rules: Game or Experimental**, off as the page
+comes, that plays the newest switches before they are the game's. Built on 11
+December 2026, on Stella's ask of that day for "an experimental build
+alongside the release, one with more of the latest systems turned on, even if
+they don't pass our release standards".
+
+It is a choice in the same program, not a second build. A second build would
+be three platforms built twice, and its saves and notes would not say which
+rules they were made under. Here a saved game and a note say so themselves.
+
+## What it turns on
+
+The set is one list in the core, `SET` in
+`crates/isostate-core/src/experimental.rs`. Each line is a switch by its
+dotted name, as `--set` takes it, and the value it is set to; the start page's
+tooltip shows each line's name and one plain line, with a link to Wikipedia
+where there is one. No number is chosen there: each switch keeps the values
+its own piece landed with.
+
+| Switch | On the page | What it does | Its page |
+|---|---|---|---|
+| `land.globe.arcshore` | Lowland | the planet's lowland as measured on 11 December 2026: the plates' arcs yield at 0.8 km and stand no higher than their neighbours, their rock is narrower (0.4), the deltas build fronts in the 500 m wear, the rivers fill their own drowned valleys, and the ice-age sea falls in a sawtooth. Not deep time's deltas; the noises stay as they are | [globe.md](globe.md), "The arms measured together" |
+| `abroad.ideas` | Abroad | technology comes by sea to the settled island too (it is on at landfall already) | [../rules/abroad.md](../rules/abroad.md) |
+| `tree.causes` | Causes | technology discovered by its causes, not after a year; the years abroad are history's (`data/abroad_history.toml`, read against sources on 11 December) | [../rules/causes.md](../rules/causes.md) |
+| `state.book = "history"` | Acts | history's book of acts: schools, pensions, the roads on the rates and the universities in the years they came, England's on the settled island and New Zealand's at landfall | [../rules/state.md](../rules/state.md), "History's book" |
+| `firms.by_month` | Reviews | each firm reviewed in its own month, each town's entry in its own month | [../rules/works.md](../rules/works.md), part K |
+| `ways.rail_radius` | Curves | the railway's course turns no tighter than 264 m, the least radius of the main lines on a bank its engines could take, so the knots in mountain lines are gone. Not the game's yet: the line it leaves is dearer than the bound set before it was measured, with 1.12 to 1.16 times the km on viaducts against 1.10 (the settled island by 2050, landfall from 1850), and 5.8 to 7.4 more links in a hundred laid straight or not found against 1. Added 11 December 2026 | [../rules/rail-course.md](../rules/rail-course.md), "The least radius" |
+
+`abroad.ideas` and `tree.causes` together are "ideas that come by sea at
+history's years": the first alone reads the game's own table of years abroad,
+not history's.
+
+The lowland is a planet's setting, so an experimental game is on another
+planet than the game's: the same number makes a planet with the same plates
+and a lowland of its own. Its file has its own name (the planet's settings are
+in the name, `globeland::cache_path`), so the carried planet of a release and
+every planet made before are left as they were. The first experimental game
+on a number waits about a minute for its planet, and the start page says so,
+as it does for any planet not yet made. The planet is made only when an
+experimental game is begun, or Make planet is pressed with Experimental
+chosen: the program starts as fast as ever.
+
+## Considered and left out
+
+Every switch off under the game's rules was read (the gauge's list,
+`docs/gauge.txt`, against the parameters a run writes), and those landed since
+1 December 2026 weighed:
+
+- `lorry.from_motor` (3 December): under history's book it is never read (the
+  book decides when roads are kept and when the trunk roads begin), so in this
+  set it would do nothing.
+- `canals.climb`, `canals.water` and `railways.climb` (10 December): their
+  own page says "neither should be switched on as it stands"
+  ([../rules/canals.md](../rules/canals.md), "What a climb costs"). Not
+  finished by their author's word.
+- `machines.husbandry_bought` (11 December): it has no lift yet.
+- `longrun.standin_growth`: a stand-in to be deleted, not a system.
+- Matter's switches (`p.era.hand` and the rest): matter's crate, which the
+  game does not play.
+- The globe's `deep.delta`: it costs land, islands and limestone and makes the
+  farmed land rougher in every arm it was measured in (globe.md).
+- Switches older than 1 December that are off (`tasks.tending`,
+  `tasks.tending_wide`, `prices.exports_ask`, `prices.spoils_unkept`,
+  `people.carry_hands`, `towns.mean_hands`, the mines' `adopt_pumps` and
+  `adopt_wagonways`, `roads`, `commons`, `carriage`): each was left off on
+  purpose when it was measured.
+- The landfall start's own (`start.landfall`, `frontier`, `immigration`,
+  `mines.glut`): part of a start, not of the rules.
+
+## Adding or taking out a switch
+
+1. Add a line to `SET` (or take one out): the dotted name and value as
+   `--set` takes them, a name of one word in the game's words
+   ([words.md](words.md)), a line of twelve words at most, a Wikipedia title
+   or nothing, and the switch's page. The core's test
+   `tests/experimental.rs` checks that each line sets, moves the settled
+   island's parameters, keeps to twelve words and names a page that is there.
+2. Play it: `isostate-core sweep --seeds gate --families 6 --start
+   settled,landfall --end-year 2050 --standing --experimental` (with
+   `ISOSTATE_GLOBE_CACHE` pointing at a folder of its own, since its planets
+   are not the game's). A switch that makes any run fail comes out.
+3. Say it in the table above and in the newest version's part of
+   [../WHATS-NEW.md](../WHATS-NEW.md).
+
+A switch moved into the game's rules (`default_params()`) leaves the set in
+the same commit: in the set it would then do nothing.
+
+Saves: a game begun under the experimental rules keeps `"experimental": true`
+in its save (`save::Switches::experimental`) and is played again under the
+set as it is then. A line added or taken out later changes such a game when it
+is gone on with, as any change of the rules does, and its card says that the
+rules have changed where its orders could not all be given again.
+
+## Where it shows
+
+- **The start page**: Rules, under Start, with its tooltip, and the line
+  under it ("6 newer systems on. Not yet through the checks."). The command at
+  the page's foot says `--experimental`.
+- **The command line**: `--experimental` for the viewer (a new game), and for
+  `isostate-core run` and `sweep` (laid on the start, before `--params` and
+  every `--set`; a sweep's columns keep their names, so it compares with one
+  under the game's rules).
+- **A saved game**: the start page's list says "experimental rules" beside
+  it, and so does the card of a game gone on with.
+- **A new family game's opening card** says "Experimental rules: newer
+  systems, not yet through the game's checks."
+- **A note typed with N** says "experimental rules" among its settings, and
+  its command to make the same planet anew carries `--experimental`.
+
+## Measured on 11 December 2026
+
+The gate's eight areas, both starts, six families, to 2050, under the game's
+rules and under the experimental rules:
+
+```bash
+isostate-core sweep --seeds gate --rules game --families 6 --start settled,landfall --end-year 2050 --standing --out DEFAULT
+isostate-core sweep --seeds gate --rules game --families 6 --start settled,landfall --end-year 2050 --standing --experimental --out EXPERIMENTAL
+```
+
+(the second with `ISOSTATE_GLOBE_CACHE` at a folder of its own, where its
+eight planets were made in the same sweep).
+
+- **No run failed**: 16 of 16 under each, and none failed its money check.
+  The experimental sweep took 962 s on the clock with its eight planets made,
+  against 597 s for the game's, on a shared machine.
+- **The written check**: the settled island meets 15 of 29 (13 under the
+  game's rules: the first railway, 1831 in the mean against 1843, and the
+  share of hands on the land in 1850, 0.29 against 0.37, come into their
+  bands); landfall meets 15 of 25 (14). **The colony's check**: 13 of 24
+  (15): the towns' share in 1850 over 1750, the real wage's growth while land
+  feeds it, and the years of hunger from 1770 to 1900 (0.1 a run) leave their
+  bands, and the years of hunger after 1900 come in.
+- **What moves most**, the mean of the eight areas, the game's rules then the
+  experimental:
+
+| | settled | landfall |
+|---|---|---|
+| people in 1900 | 391,000 → 450,000 | 552,000 → 709,000 |
+| people in 2050 | 532,000 → 495,000 | 1,662,000 → 1,587,000 |
+| real wage in 1850 over 1750 | 2.29 → 3.24 | 0.90 → 1.19 |
+| real wage in 1950 over 1750 | 4.42 → 7.31 | 0.99 → 1.40 |
+| real wage in 2050 over 1750 | 7.31 → 9.05 | 0.98 → 1.28 |
+| output a head in 2050 over 1750 | 6.14 → 7.31 | 0.93 → 1.12 |
+| railway km in 1900 | 1,281 → 1,594 | 1,203 → 1,403 |
+| towns in 2050 | 11.8 → 14.1 | 14.5 → 11.0 |
+| road's share of freight, 1960 | 0.08 → 0.25 | |
+| lorries' share of carting, 1920 | | 0.01 → 0.21 |
+
+The spread between the areas narrows under the experimental rules: people in
+1900 on the settled island run 315,000 to 515,000 (202,000 to 485,000), and
+at landfall 408,000 to 960,000 (148,000 to 730,000). The lowland gives every
+area more level land near the sea, and history's years abroad bring the
+railway, the motor and offices to the colony sooner. Nothing was tuned: this
+is what the five systems do together.
+
+## Curves joins, 11 December 2026
+
+The railway's least radius (`ways.rail_radius`,
+[../rules/rail-course.md](../rules/rail-course.md)) joined the set as its
+sixth line the same day. Nothing in the economy reads the course it lays, so
+with it the sweep above gives the same facts to the last digit: the written
+check meets 15 of 29 settled and 15 of 25 at landfall, the colony's check 13
+of 24, and all 16 runs to 2050 finish. What it moves is the rail log. The
+gate's eight areas, both starts, to 2050 under the experimental rules,
+without Curves and then with it (`run --experimental`, with a parameters file
+setting `rail_radius = false` for the first), summed over the eight areas and
+measured as on the railway's page:
+
+| | settled 1900 | settled 2050 | landfall 1900 | landfall 2050 |
+|---|---|---|---|---|
+| km of line | 18,171 → 15,483 | 23,913 → 20,298 | 15,727 → 13,543 | 26,463 → 22,550 |
+| km coiling | 801.6 → 2.8 | 1,094.3 → 4.2 | 646.1 → 3.0 | 1,242.3 → 4.9 |
+| km in tunnel | 1,679 → 1,841 | 2,170 → 2,386 | 1,475 → 1,595 | 2,532 → 2,778 |
+| km on viaducts | 160 → 204 | 263 → 327 | 115 → 154 | 248 → 322 |
+| links laid straight or not found | 1,503 → 1,739 of 6,637 | 1,974 → 2,322 of 8,757 | 1,429 → 1,630 of 5,808 | 2,412 → 2,795 of 9,867 |
+
+On the experimental planet the coils go as they do on the game's (99.5 to
+99.7 per cent of their length), and the price is of the same kind in other
+proportions: fewer links are laid straight than on the game's planet (3.5 to
+4.0 more in a hundred, against 6.6 to 7.4), but the viaducts grow more (1.24
+to 1.34 times, against 1.10 to 1.16 at the same years), on a planet with far fewer of them to
+begin with.

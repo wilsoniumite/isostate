@@ -4,7 +4,7 @@
 //!
 //! ```text
 //! isostate-core lab --out DIR [--rule NAME=V1[,V2...]@YEAR]... [--edits FILE.json] [--pin NAME@YEAR]... [--hold NAME@YEAR]...
-//!                   [--seeds 1-8] [--rules game] [--set NAME=VALUE]... [--families N] [--end-year Y]
+//!                   [--seeds 1-8 | gate] [--start settled|landfall] [--rules game] [--set NAME=VALUE]... [--families N] [--end-year Y]
 //!                   [--years 1850,1900,1950,2000,2050] [--facts NAME,...] [--jobs N] [--quiet]
 //! ```
 //!
@@ -31,6 +31,11 @@
 //!   on every island, and `--hold NAME@YEAR` holds it back until YEAR, both
 //!   given before January of the run's first year, in every treated arm after
 //!   the file's edits. The name is checked against the content before any run.
+//! - `--seeds gate` plays the landing gate's eight pieces of a globe, each
+//!   with its own settings, as the sweep's `--seeds gate` does
+//!   (`sweep::parse_areas`); `--start landfall` plays every arm from the
+//!   landfall start with the rules that come with it, as the sweep's `--start`
+//!   does (`landfall::set_start`). One start a lab: two starts are two labs.
 //! - The defaults are chosen for questions about work and machines: the game's
 //!   rules, six families, islands 1 to 8, played to 2050, and the facts read in
 //!   1850, 1900, 1950, 2000 and 2050 (those of them inside the run).
@@ -79,7 +84,7 @@ use crate::sim;
 use crate::sweep::{self, Done, Run, Setting, Side, Sweep};
 
 pub const USAGE: &str = "usage: isostate-core lab --out DIR [--rule NAME=V1[,V2...]@YEAR]... [--edits FILE.json] [--pin NAME@YEAR]... [--hold NAME@YEAR]...
-                         [--seeds 1-8] [--rules game] [--set NAME=VALUE]... [--families N] [--end-year Y]
+                         [--seeds 1-8 | gate] [--start settled|landfall] [--rules game] [--set NAME=VALUE]... [--families N] [--end-year Y]
                          [--years 1850,1900,1950,2000,2050] [--facts NAME,...] [--jobs N] [--quiet]";
 
 /// The years the facts are read in, unless `--years` says otherwise (those of
@@ -121,6 +126,10 @@ pub struct Options {
     /// Each `--pin` and `--hold`: an idea pinned from the start of the run.
     pub pins: Vec<(String, i64, PinWhen)>,
     pub seeds: Vec<u64>,
+    /// Seeds a named set (`--seeds gate`) gives settings of their own.
+    pub own: Vec<(u64, crate::island::Island)>,
+    /// The start every arm is played from, in `--start`'s word.
+    pub start: String,
     pub rules: Rules,
     /// `--set`: rules' numbers set from the start in every arm, as typed.
     pub sets: Vec<(String, String)>,
@@ -229,6 +238,8 @@ pub fn parse_args(args: &[String]) -> Result<Options, String> {
         edits_file: None,
         pins: Vec::new(),
         seeds: (1..=8).collect(),
+        own: Vec::new(),
+        start: "settled".to_string(),
         rules: Rules::Game,
         sets: Vec::new(),
         families: 6,
@@ -253,7 +264,15 @@ pub fn parse_args(args: &[String]) -> Result<Options, String> {
                 let year: i64 = year.trim().parse().map_err(|_| format!("{a} {v:?}: {year:?} after the @ is not a year"))?;
                 o.pins.push((name.trim().to_string(), year, if a == "--pin" { PinWhen::In } else { PinWhen::NotBefore }));
             }
-            "--seeds" => o.seeds = sweep::parse_seeds(&value("--seeds")?)?,
+            "--seeds" => (o.seeds, o.own) = sweep::parse_areas(&value("--seeds")?)?,
+            "--start" => {
+                let w = value("--start")?.trim().to_string();
+                if w.contains(',') {
+                    return Err(format!("--start {w}: the lab plays one start; run a lab for each"));
+                }
+                crate::landfall::set_start(&mut crate::params::default_params(), &w)?;
+                o.start = w;
+            }
             "--rules" => o.rules = parse_rules(&value("--rules")?)?,
             "--set" => {
                 let v = value("--set")?;
@@ -391,6 +410,7 @@ pub fn rows(asked: Option<&[String]>, years: &[i64]) -> Vec<Row> {
 /// command line. The edits file is read here.
 pub fn plan(o: &Options) -> Result<Plan, String> {
     let mut P = o.rules.params();
+    crate::landfall::set_start(&mut P, &o.start)?;
     for (key, v) in &o.sets {
         P = sweep::set_field(&P, key, &sweep::parse_value(v))?;
     }
@@ -420,6 +440,10 @@ pub fn plan(o: &Options) -> Result<Plan, String> {
         years.push(y1);
     }
     let rows = rows(o.facts.as_deref(), &years);
+    // a named set's own settings are refused here, before the first run
+    for &seed in &o.seeds {
+        seed_params(o, &P, seed)?;
+    }
     Ok(Plan { params: P, content, arms, years, rows })
 }
 
@@ -453,6 +477,19 @@ fn panic_message(payload: Box<dyn std::any::Any + Send>) -> String {
     format!("panicked: {}", text.unwrap_or_else(|| "no message".to_string()))
 }
 
+/// A seed's rules: the lab's, with the seed, and with the settings a named
+/// set (`--seeds gate`) gives that seed where the land is a piece of a globe,
+/// as the sweep gives them (`sweep::params_of`).
+pub fn seed_params(o: &Options, params: &Params, seed: u64) -> Result<Params, String> {
+    let mut P = params.clone();
+    P.seed = seed;
+    if P.land.enabled && P.land.globe.enabled && let Some((_, island)) = o.own.iter().find(|(s, _)| *s == seed) {
+        island.set(&mut P).map_err(|e| format!("planet {seed}'s own settings ({}): {e}", island.words()))?;
+        P.check()?;
+    }
+    Ok(P)
+}
+
 /// Every arm on every island, a few at a time on their own threads. The pool
 /// is the sweep's (`sweep::run`), copied. Nothing is written or printed here
 /// but the progress lines.
@@ -471,8 +508,7 @@ pub fn run(o: &Options, plan: &Plan) -> Lab {
                 loop {
                     let id = next.fetch_add(1, Ordering::Relaxed);
                     let Some(&(a, seed)) = todo.get(id) else { break };
-                    let mut P = params.clone();
-                    P.seed = seed;
+                    let P = seed_params(o, params, seed).expect("checked in plan");
                     let t = Instant::now();
                     let content = content.clone();
                     let outcome = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| one_arm(&P, content, &arms[a].edits))) {
@@ -774,7 +810,11 @@ fn readme(lab: &Lab, plan: &Plan, o: &Options, code: Option<&str>) -> String {
         let _ = writeln!(s, "set:      {} (in every arm, from the start)", set.join(" "));
     }
     let _ = writeln!(s, "code:     {}", code.map_or("unknown (git describe gave nothing)".to_string(), |c| format!("{c} (git describe where it was run)")));
+    let _ = writeln!(s, "start:    {}", o.start);
     let _ = writeln!(s, "seeds:    {}", seeds.join(" "));
+    for (seed, island) in &o.own {
+        let _ = writeln!(s, "          (planet {seed} is made with {}, where the land is a piece of a globe)", island.words());
+    }
     let _ = writeln!(s, "runs:     {runs} ({failed} failed), {} at a time, {:.0} s in all", lab.jobs, lab.seconds);
     let _ = writeln!(s, "arms:");
     for (a, arm) in plan.arms.iter().enumerate() {

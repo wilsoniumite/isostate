@@ -46,11 +46,44 @@ pub const EARTH_H: [f64; 10] = [1.0, 2.0, 5.0, 10.0, 20.0, 30.0, 50.0, 100.0, 20
 pub const LOCK_LIFT: [f64; 6] = [2.0, 4.0, 8.0, 15.0, 30.0, 60.0];
 
 fn req(keys: &[&str]) -> Req {
-    Req { t_c: 0.0, keys: keys.iter().map(|k| key(k)).collect(), engine: 0.0 }
+    Req { t_c: 0.0, keys: keys.iter().map(|k| key(k)).collect(), engine: 0.0, ..Req::default() }
 }
 
 fn fmt(x: f64) -> String {
     if x == x.round() { format!("{x:.0}") } else { format!("{x}") }
+}
+
+/// A timber member's splices (`Mat::splice_shares`, data/timber.toml): the mass of a member `h` m tall over
+/// its unspliced timber (the scarfs' overlap and the iron), the timber's share of that mass, and the splices'
+/// iron: its material and its share of the mass. (1, 1, None) for a member with no splice.
+fn spliced(c: &Ctx, m: &crate::materials::Mat, h: f64) -> (f64, f64, Option<(crate::materials::Mat, f64)>) {
+    let (extra, iron_m3) = m.splice_shares(h);
+    if extra <= 0.0 {
+        return (1.0, 1.0, None);
+    }
+    let iron = c.p.mat(&crate::materials::timber().splice.iron).cloned();
+    let iron_kg = iron.as_ref().map(|i| iron_m3 * i.rho).unwrap_or(0.0);
+    let k = 1.0 + extra + iron_kg;
+    (k, (1.0 + extra) / k, iron.map(|i| (i, iron_kg / k)))
+}
+
+/// The design strength in tension, Pa, of the iron that strengthens timber's splices (0 if the world has none).
+fn splice_iron_st(c: &Ctx) -> f64 {
+    c.p.mat(&crate::materials::timber().splice.iron).map(|i| i.st()).unwrap_or(0.0)
+}
+
+/// A timber row's inputs and hours for `kg` of member (timber and splices' iron): the timber renewed as
+/// `Mat::renewals` says, the iron kept up for the century as every other material is.
+fn with_splices(m: &crate::materials::Mat, kg: f64, share: f64, iron: &Option<(crate::materials::Mat, f64)>) -> (Vec<(usize, f64)>, (f64, f64)) {
+    let wood = kg * share * m.renewals();
+    let mut ins = vec![(m.good, wood)];
+    let mut hrs = build_hours(m, wood);
+    if let Some((i, s)) = iron {
+        ins.push((i.good, kg * s));
+        let ih = build_hours(i, kg * s);
+        hrs = (hrs.0 + ih.0, hrs.1 + ih.1);
+    }
+    (ins, hrs)
 }
 
 /// The materials a member of a kind may be made of.
@@ -101,6 +134,21 @@ pub fn write_columns(c: &mut Ctx) {
         let tap = c.product("pier", format!("pier:{}", fmt(hgt)), format!("a tapered pier {} m tall, a tonne carried", fmt(hgt)), vec![("height_m", hgt)]);
         for &mi in &mats {
             let m = c.p.mats[mi].clone();
+            if m.stick().is_some() {
+                // timber taller than one stick is spliced: the scarfs and their iron weigh and carry nothing, so
+                // the member's mass a tonne carried, and its self-input, grow by k; in compression a splice
+                // passes the load by bearing, so no wall comes from it here (docs/designs/matter-card.md)
+                let (k, share, iron) = spliced(c, &m, hgt);
+                let a = m.rho * g * hgt / m.sc_member() * k;
+                let (ins, hrs) = with_splices(&m, 1000.0 * a, share, &iron);
+                c.row("column", prod, ins, a, hrs, vec![], Req::default(), Some(mi), None, format!("{} column", m.name));
+                let mt = 1000.0 * (a.exp() - 1.0);
+                if mt.is_finite() && mt * m.renewals() < 1e12 {
+                    let (ins, hrs) = with_splices(&m, mt, share, &iron);
+                    c.row("pier", tap, ins, 0.0, hrs, vec![], Req::default(), Some(mi), None, format!("{} tapered pier", m.name));
+                }
+                continue;
+            }
             let a = m.rho * g * hgt / m.sc_member();
             let m0 = 1000.0 * a * m.renewals();
             c.row("column", prod, vec![(m.good, m0)], a, build_hours(&m, m0), vec![], Req::default(), Some(mi), None, format!("{} column", m.name));
@@ -285,6 +333,29 @@ pub fn write_viaducts(c: &mut Ctx) {
             let d = c.need(deck);
             for &mi in &mats {
                 let m = c.p.mats[mi].clone();
+                if m.stick().is_some() {
+                    // timber: past one stick the windward leg's pull passes through a splice, and the viaduct
+                    // stands only while the splice holds (timber's wall: docs/designs/matter-card.md). A row past
+                    // the wall is not written.
+                    if !m.leg_stands(hgt, lattice_pull(q, w, g, span, hgt), splice_iron_st(c)) {
+                        continue;
+                    }
+                    let spread = hgt / 6.0;
+                    let moment = q * 7.0 * span * hgt + q * 0.25 * spread * hgt * hgt / 2.0;
+                    let (k, share, iron) = spliced(c, &m, hgt);
+                    let a = m.rho * g * hgt / m.sc_member() * k;
+                    let load_kg = 1000.0 * w * (a.exp() - 1.0);
+                    let leg = moment / spread / m.st().min(m.sc_member()).max(1.0);
+                    let stand_kg = 1.5 * 2.0 * m.rho * leg * hgt / span * k;
+                    let kg = load_kg + stand_kg;
+                    if !kg.is_finite() || kg * m.renewals() > 1e12 {
+                        continue;
+                    }
+                    let (mut ins, (l, pl)) = with_splices(&m, kg, share, &iron);
+                    ins.insert(0, (d, w));
+                    c.row("viaduct", prod, ins, 0.0, (l + 1.0, pl + 0.5), vec![], Req::default(), Some(mi), None, format!("{deck} on {} piers", m.name));
+                    continue;
+                }
                 let a = m.rho * g * hgt / m.sc_member();
                 let load_kg = 1000.0 * w * (a.exp() - 1.0);
                 let solid = matches!(m.family.as_str(), "masonry" | "concrete");
@@ -308,6 +379,33 @@ pub fn write_viaducts(c: &mut Ctx) {
     }
 }
 
+/// The pull, N, on the windward leg of a viaduct's lattice `hgt` m tall whose deck spans `span` m: the wind's
+/// moment (dynamic pressure `q`, Pa) on the deck and a train 7 m deep and on the lattice a quarter solid, over
+/// the legs' spread of a sixth of the height, less half the deck's load of `w` t a metre over the span, which
+/// holds the leg down (so the pull falls as gravity `g` grows).
+pub fn lattice_pull(q: f64, w: f64, g: f64, span: f64, hgt: f64) -> f64 {
+    let spread = hgt / 6.0;
+    let moment = q * 7.0 * span * hgt + q * 0.25 * spread * hgt * hgt / 2.0;
+    moment / spread - 0.5 * 1000.0 * w * span * g
+}
+
+/// The tallest a timber viaduct's lattice stands on a deck spanning `span` m before its splices fail, m: the
+/// height at which `lattice_pull` reaches what a splice of the largest stick holds (`Mat::splice_holds`);
+/// infinite for a material that is not timber.
+pub fn timber_wall(m: &crate::materials::Mat, q: f64, w: f64, g: f64, span: f64, iron_st: f64) -> f64 {
+    let Some(s) = m.stick() else { return f64::INFINITY };
+    let holds = m.splice_holds(iron_st);
+    let (mut lo, mut hi) = (s.length_m, 1e6);
+    if lattice_pull(q, w, g, span, lo) > holds {
+        return lo;
+    }
+    for _ in 0..200 {
+        let mid = 0.5 * (lo + hi);
+        if lattice_pull(q, w, g, span, mid) > holds { hi = mid } else { lo = mid }
+    }
+    lo
+}
+
 /// Towers H m tall carrying 10 t at the top and the wind: tapered against their own weight, and legs
 /// spread a sixth of the height resisting the wind's moment on a lattice of solidity a quarter (or a
 /// solid shaft a tenth as wide as it is tall, for masonry and concrete, whose weight holds it down).
@@ -319,6 +417,30 @@ pub fn write_towers(c: &mut Ctx) {
         let prod = c.product("tower", format!("tower:{}", fmt(hgt)), format!("a tower {} m tall carrying 10 t", fmt(hgt)), vec![("height_m", hgt)]);
         for &mi in &mats {
             let m = c.p.mats[mi].clone();
+            if m.stick().is_some() {
+                // timber, as the viaduct's lattice: the windward leg's pull, less half the 10 t it carries, must
+                // pass its splices (docs/designs/matter-card.md); a row past the wall is not written
+                let area = 0.25 * (hgt / 6.0) / 2.0 * hgt;
+                let force = q * area * hgt / 3.0 / (hgt / 6.0);
+                if !m.leg_stands(hgt, force - 0.5 * 10_000.0 * g, splice_iron_st(c)) {
+                    continue;
+                }
+                let (k, share, iron) = spliced(c, &m, hgt);
+                let ac = m.rho * g * hgt / m.sc_member() * k;
+                let self_kg = 10_000.0 * (ac.exp() - 1.0);
+                let wind_kg = 3.0 * force / m.st().min(m.sc()) * hgt * 0.5 * m.rho * 1.5 * k;
+                // the tower's timber is not renewed, as it was not before its splices
+                let kg = self_kg + wind_kg;
+                let mut ins = vec![(m.good, kg * share)];
+                let mut hrs = build_hours(&m, kg * share);
+                if let Some((i, s)) = &iron {
+                    ins.push((i.good, kg * s));
+                    let ih = build_hours(i, kg * s);
+                    hrs = (hrs.0 + ih.0, hrs.1 + ih.1);
+                }
+                c.row("tower", prod, ins, 0.0, hrs, vec![], Req::default(), Some(mi), None, format!("{} tower", m.name));
+                continue;
+            }
             let ac = m.rho * g * hgt / m.sc_member();
             let self_kg = 10_000.0 * (ac.exp() - 1.0);
             let solid = matches!(m.family.as_str(), "masonry" | "concrete") && m.st() <= 0.0 || m.family == "masonry";

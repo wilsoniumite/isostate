@@ -31,7 +31,18 @@ pub struct Uses {
     /// Each use's name, by its number: "sea", "wild", the sectors' names,
     /// "industry", "urban", "derelict" (the record's `uses`).
     pub names: Vec<String>,
+    /// What a reader calls a square of each use, by its number: the map's own
+    /// below (`OWN_WORDS`), each sector's from its card (`square`).
+    pub square: Vec<String>,
+    /// What a district of each use is called when a line serves it: "works"
+    /// for the works, each sector's from its card (`district`), "district"
+    /// for the rest.
+    pub district: Vec<String>,
 }
+
+/// The map's own uses, their words for a square and for a district served:
+/// sea and wild land before the sectors, then works, town and derelict ground.
+const OWN_WORDS: [(&str, &str); 5] = [("sea", "district"), ("wild land", "district"), ("works", "works"), ("town", "district"), ("derelict ground", "district")];
 
 impl Uses {
     pub fn of(C: &Content) -> Uses {
@@ -39,12 +50,26 @@ impl Uses {
         let mut names = vec!["sea".to_string(), "wild".to_string()];
         names.extend(C.sector_name.iter().cloned());
         names.extend(["industry", "urban", "derelict"].map(String::from));
-        Uses { industry, urban: industry + 1, derelict: industry + 2, names }
+        // the map's own two first, the sectors' cards, then the map's own three
+        let words = |sector: &[String], pick: fn(&(&str, &str)) -> String| -> Vec<String> {
+            let mut v: Vec<String> = OWN_WORDS[..2].iter().map(pick).collect();
+            v.extend(sector.iter().cloned());
+            v.extend(OWN_WORDS[2..].iter().map(pick));
+            v
+        };
+        let square = words(&C.sector_square, |w| w.0.to_string());
+        let district = words(&C.sector_district, |w| w.1.to_string());
+        Uses { industry, urban: industry + 1, derelict: industry + 2, names, square, district }
     }
 
     /// The name of use `u`, if a use has that number.
     pub fn name(&self, u: u8) -> Option<&str> {
         self.names.get(u as usize).map(String::as_str)
+    }
+
+    /// The sector whose land use `u` is, if it is a sector's.
+    pub fn sector(&self, u: u8) -> Option<usize> {
+        (u >= USE_SECTOR0 && u < self.industry).then(|| (u - USE_SECTOR0) as usize)
     }
 }
 
@@ -126,13 +151,13 @@ pub fn delta_fields(st: &mut State, C: &Content, P: &Params) {
         is_src.iter_mut().for_each(|x| *x = false);
         let mut any = false;
         for (u, &s) in st.ex_sector.iter().enumerate() {
-            if C.sector_good[s] == g {
+            if C.sector_makes(s, g) {
                 is_src[st.ex_cell[u]] = true;
                 any = true;
             }
         }
         for f in 0..st.F_count {
-            if st.f_alive[f] && C.method_out[st.f_method[f]] == g && st.f_K[f] > 0.0 {
+            if st.f_alive[f] && C.method_makes(st.f_method[f], g) && st.f_K[f] > 0.0 {
                 is_src[st.f_cell[f]] = true;
                 any = true;
             }
@@ -162,7 +187,8 @@ pub fn delta_fields(st: &mut State, C: &Content, P: &Params) {
 
 /// Each sector's resource field: the world's, or the current tree cover for forestry.
 pub fn sector_fields(st: &State, C: &Content) -> Vec<Vec<f64>> {
-    C.sector_field.iter().map(|name| if name == "forest" { st.cover.clone() } else { st.world.field(name).to_vec() }).collect()
+    // a field the world does not make gives no riches (and is refused when the game is made)
+    C.sector_field.iter().map(|name| if name == crate::world::FOREST { st.cover.clone() } else { st.world.field(name).map_or_else(|| vec![0.0; st.N], <[f64]>::to_vec) }).collect()
 }
 
 /// Monthly land rent each land-based sector could pay on every cell.
@@ -178,7 +204,7 @@ pub fn sector_bids(st: &State, C: &Content, P: &Params, pbar: &Mat, wbar: &[f64]
     // 1 + c times as much there (None while the rule is off)
     let far = crate::far::read(st, P);
     for s in 0..NS {
-        let g = C.sector_good[s];
+        let outs = &C.sector_outputs[s];
         let a = C.sector_alpha[s];
         // sector_tfp and the wage factor depend only on the town
         let mut per_town: Vec<Option<(f64, f64, f64)>> = vec![None; T];
@@ -201,7 +227,8 @@ pub fn sector_bids(st: &State, C: &Content, P: &Params, pbar: &Mat, wbar: &[f64]
                 }
             };
             let dd = if ok { d[c] } else { 1e9 };
-            let npr = pbar[(t, g)] - crate::carriage::freight_at(st, P, t) * C.weight[g] * dd - in_unit;
+            // a run's revenue here: each output's price less its carriage to market
+            let npr = crate::content::revenue(outs, |g| pbar[(t, g)] - crate::carriage::freight_at(st, P, t) * C.weight[g] * dd) - in_unit;
             let good = ok && npr > 0.0 && f[c] > 0.0;
             if good {
                 let base = A * f[c] * npr;
@@ -453,7 +480,8 @@ pub fn update_land_use(st: &mut State, C: &Content, P: &Params, year: i64, pbar:
                 ex_lam.push(l);
                 ex_town.push(st.catch[c] as usize);
                 ex_field.push(crate::mines::unit_field(st, P, s, c, fields[s][c]));
-                ex_tau.push(crate::carriage::freight_at(st, P, st.catch[c] as usize) * C.weight[C.sector_good[s]] * st.dcatch[c]);
+                // a run's carriage to market: the same sum as its revenue, of each output's carriage
+                ex_tau.push(crate::content::revenue(&C.sector_outputs[s], |g| crate::carriage::freight_at(st, P, st.catch[c] as usize) * C.weight[g] * st.dcatch[c]));
                 let prev = old_lprev[s * N + c];
                 carried.push(if prev.is_nan() { 0.0 } else { prev });
             }

@@ -29,6 +29,13 @@ pub struct Content {
     pub good_index: HashMap<String, usize>,
     pub weight: Vec<f64>,
     pub base_price: Vec<f64>,
+    /// UNITS (docs/designs/units.md): the tonnes a unit of each good weighs
+    /// (`unit_t`), where it has a mass; `None` where it has none. Nothing in
+    /// play reads it: the inspector shows it, and matter's bridge reads it.
+    pub unit_t: Vec<Option<f64>>,
+    /// Why a good has no mass a unit, and what its unit is instead (`no_mass`);
+    /// empty for a good with a mass.
+    pub no_mass: Vec<String>,
     pub S: usize,
     pub service_name: Vec<String>,
     pub service_label: Vec<String>,
@@ -50,7 +57,16 @@ pub struct Content {
     pub NS: usize,
     pub sector_name: Vec<String>,
     pub sector_label: Vec<String>,
+    /// The sector's named output (`good` on its card): the good its land is
+    /// called by in the news, on the card and in the pictures. Words, pictures
+    /// and names read it; nothing values a run by it, which `sector_outputs` does.
     pub sector_good: Vec<usize>,
+    /// Every good the sector gives and its yield a run, a run being one unit of
+    /// its output (`A * f * L^(1 - alpha)`), the named output first and the
+    /// rest by name (`outputs` on its card; the named output alone at a yield
+    /// of 1 where the card says nothing). A run is valued through [`revenue`],
+    /// and its make is each yield times the runs.
+    pub sector_outputs: Vec<Outputs>,
     pub sector_alpha: Vec<f64>,
     pub sector_A: Vec<f64>,
     pub sector_field: Vec<String>,
@@ -62,15 +78,34 @@ pub struct Content {
     pub sector_digs: Vec<bool>,
     /// How the map draws the sector's land: its place in `record::DISP` (`class`).
     pub sector_class: Vec<u8>,
+    /// What a reader calls a square of the sector's land ("farmland", "a
+    /// colliery": `square` on its card; its label in small letters where the
+    /// card says none).
+    pub sector_square: Vec<String>,
+    /// What a district of its land is called, as a line serves it ("farms",
+    /// "collieries": `district` on its card; "district" where it says none).
+    pub sector_district: Vec<String>,
+    /// The trade a district of its land is known for, where more of the
+    /// district's hands work it than the island's do ("coal", "iron", "stone":
+    /// `trade` on its card; empty for land that is farmed, which is "farm").
+    pub sector_trade: Vec<String>,
     pub M: usize,
     pub method_name: Vec<String>,
     pub method_label: Vec<String>,
+    /// The method's named output (`output` on its card): the good its works are
+    /// called by in the news, on the card and in the pictures. Words, pictures
+    /// and names read it; nothing values a run by it, which `method_outputs` does.
     pub method_out: Vec<usize>,
-    /// (M, G): goods per unit of output.
+    /// Every good the method makes and its yield a run, the named output first
+    /// and the rest by name (`outputs` on its card; the named output alone at
+    /// a yield of 1 where the card says nothing). Its inputs, heat, labour and
+    /// plant below are a run's; a run is valued through [`revenue`].
+    pub method_outputs: Vec<Outputs>,
+    /// (M, G): goods per run.
     pub m_in: Mat,
     pub m_heat: Vec<f64>,
     pub m_labor: Vec<f64>,
-    /// (M, G): goods per unit of monthly capacity.
+    /// (M, G): goods per run a month of capacity.
     pub m_cap: Mat,
     pub m_K0: Vec<f64>,
     pub m_A0: Vec<f64>,
@@ -82,6 +117,10 @@ pub struct Content {
     /// "method" or "tech"
     pub tech_kind: Vec<String>,
     pub tech_known: Vec<bool>,
+    /// Whether the idea's label names many things and takes a plural verb in
+    /// the news ("Railways come by sea"): the content's `plural` mark, never
+    /// guessed from a final s (glass, gas, a brickworks). See `agree`.
+    pub tech_plural: Vec<bool>,
     /// (NT, G): cumulative production thresholds counted from the start year, 0 = not needed;
     /// negative values mean "N years of start-year output" and are resolved after warm-up.
     pub tech_disc: Mat,
@@ -157,6 +196,92 @@ pub struct Content {
     /// `data/abroad.toml` as built in, or the file `abroad.file` names, laid
     /// as the run begins (`tree::content`). Read only while ideas come by sea.
     pub abroad: crate::abroad::Table,
+    /// MACHINES (docs/rules/machines.md, "Husbandry bought where it pays"): the
+    /// improvements of the ground read from their lines (`[[improvement]]`),
+    /// laid as the run begins (`tree::files`) only under
+    /// `machines.husbandry_bought`; empty otherwise.
+    pub improvements: Vec<crate::machines::Improvement>,
+    /// The news's groups of shares as the content writes them, in its order:
+    /// (name, kind, members), kind being "method", "service" or "heat"
+    /// (`[[news.group]]`; `tree::port_groups` keeps what the content has).
+    pub news_groups: Vec<crate::tree::ShareGroup>,
+    /// The crossings the news tells of: (group, member, title, text), `{share}`
+    /// in the text being the share as a whole percentage (`[[news.crossing]]`).
+    pub news_crossings: Vec<(String, String, String, String)>,
+}
+
+/// What a method or a sector gives in one run: each good and its yield, the
+/// named output first (docs/designs/core-interfaces.md, interface 1). Every
+/// list in the game has one entry today, at a yield of 1.
+pub type Outputs = Vec<(usize, f64)>;
+
+/// What one run brings in, its revenue: the sum over its outputs of the yield
+/// times what the good fetches, `fetch(g)`, which the caller says (the price
+/// less the carriage to market for a works, the town's price for the land's
+/// machines). Every place that values a run reads it here. The sum begins with
+/// the named output's term, not with nought, so that with one output at a
+/// yield of 1 it is `fetch` of that good to the last bit.
+pub fn revenue(outputs: &[(usize, f64)], mut fetch: impl FnMut(usize) -> f64) -> f64 {
+    let (&(g, y), rest) = outputs.split_first().expect("a method or a sector has its named output");
+    rest.iter().fold(y * fetch(g), |r, &(g, y)| r + y * fetch(g))
+}
+
+/// What one run weighs: the same sum as [`revenue`], with each good's weight.
+pub fn weight_of_run(C: &Content, outputs: &[(usize, f64)]) -> f64 {
+    revenue(outputs, |g| C.weight[g])
+}
+
+/// What `runs` runs make of each good: its yield times the runs.
+pub fn made(outputs: &[(usize, f64)], runs: f64) -> impl Iterator<Item = (usize, f64)> + '_ {
+    outputs.iter().map(move |&(g, y)| (g, y * runs))
+}
+
+/// A card's list of outputs read against its named output: the named output
+/// first, at the yield the list gives it, and the rest by name; the named
+/// output alone at a yield of 1 where the list is empty. A list that leaves
+/// out the named output, or gives a yield of nought or less, is refused.
+fn outputs_of(card: &str, named: &str, list: &BTreeMap<String, f64>, good: &dyn Fn(&str) -> Result<usize, String>) -> Result<Outputs, String> {
+    if list.is_empty() {
+        return Ok(vec![(good(named)?, 1.0)]);
+    }
+    let Some(&y) = list.get(named) else {
+        return Err(format!("content: {card} lists its outputs without its named output {named:?}"));
+    };
+    if let Some((g, y)) = list.iter().find(|(_, y)| !(**y > 0.0)) {
+        return Err(format!("content: {card} gives {g:?} a yield of {y}, where a yield is above nought"));
+    }
+    let mut out = vec![(good(named)?, y)];
+    for (g, &y) in list.iter().filter(|(g, _)| *g != named) {
+        out.push((good(g)?, y));
+    }
+    Ok(out)
+}
+
+/// The list of outputs as a card writes it: nothing for the named output alone
+/// at a yield of 1, which is what a card that says nothing means.
+pub(crate) fn outputs_card(C: &Content, outputs: &[(usize, f64)]) -> BTreeMap<String, f64> {
+    match outputs {
+        [(_, y)] if *y == 1.0 => BTreeMap::new(),
+        _ => outputs.iter().map(|&(g, y)| (C.good_name[g].clone(), y)).collect(),
+    }
+}
+
+/// Refused, not run wrong: a game is not made from a content in which any
+/// method or sector has more than one output, since the market for goods made
+/// together is not built yet (docs/designs/core-interfaces.md, interface 2,
+/// step 5). Read by every way a game is made (`tree::files`).
+pub fn one_output_each(C: &Content) -> Result<(), String> {
+    let cards = (0..C.NS).map(|s| ("sector", &C.sector_name[s], &C.sector_outputs[s])).chain((0..C.M).map(|m| ("method", &C.method_name[m], &C.method_outputs[m])));
+    for (kind, name, outs) in cards {
+        if outs.len() > 1 {
+            let goods: Vec<&str> = outs.iter().map(|&(g, _)| C.good_name[g].as_str()).collect();
+            return Err(format!(
+                "content: the {kind} {name:?} makes {}, and a game is not made from a content in which a {kind} makes more than one good: the market for goods made together is not built yet (docs/designs/core-interfaces.md, interface 2, step 5)",
+                goods.join(" and ")
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// When a good begins (the content's `begins`, docs/rules/goods.md).
@@ -171,6 +296,14 @@ pub enum Begins {
 }
 
 impl Content {
+    /// Of two words, the one that agrees with idea `t`'s label: `one` for a
+    /// label that names one thing or a mass, `many` for one marked `plural`
+    /// ("Offices come by sea", "Glass comes by sea"). A method's index is its
+    /// idea's, since the ideas list the methods first.
+    pub fn agree<'a>(&self, t: usize, one: &'a str, many: &'a str) -> &'a str {
+        if self.tech_plural.get(t).copied().unwrap_or(false) { many } else { one }
+    }
+
     /// Index of a good by name; panics on a name the content does not have.
     pub fn gi(&self, name: &str) -> usize {
         match self.good_index.get(name) {
@@ -197,6 +330,40 @@ impl Content {
         crate::util::sum_in_order(v.len(), |m| v[m])
     }
 
+    /// The sector tills its ground: its card's `field` is "fertility" (the
+    /// farm). Husbandry, farm machinery and nitrogen are for it, and the
+    /// weather strikes it whole.
+    pub fn tilled(&self, s: usize) -> bool {
+        self.sector_field[s] == "fertility"
+    }
+
+    /// The sector grazes its ground: its card's `field` is "pasture".
+    pub fn grazed(&self, s: usize) -> bool {
+        self.sector_field[s] == "pasture"
+    }
+
+    /// The sector works the woods: its card's `field` is "forest", the tree
+    /// cover (`land::sector_fields`).
+    pub fn wooded(&self, s: usize) -> bool {
+        self.sector_field[s] == "forest"
+    }
+
+    /// The sector digs and is no mine (the quarry, the clay pit): it has the
+    /// quarry's machinery, and its families are the builders'.
+    pub fn quarried(&self, s: usize) -> bool {
+        self.sector_digs[s] && !self.sector_mine[s]
+    }
+
+    /// Whether method `m` makes good `g`, among any of its outputs.
+    pub fn method_makes(&self, m: usize, g: usize) -> bool {
+        self.method_outputs[m].iter().any(|&(o, _)| o == g)
+    }
+
+    /// Whether sector `s` gives good `g`, among any of its outputs.
+    pub fn sector_makes(&self, s: usize, g: usize) -> bool {
+        self.sector_outputs[s].iter().any(|&(o, _)| o == g)
+    }
+
     /// Whether good `g` has begun by `year` (with the ideas found so far in
     /// `tech_year`, `State::tech_year`: a year, or -1 while not found). The
     /// goods every run has from the start always have.
@@ -220,6 +387,37 @@ pub(crate) struct RawContent {
     pub(crate) method: Vec<RawMethod>,
     #[serde(default)]
     pub(crate) tech: Vec<RawMethod>,
+    /// The news's shares (`[[news.group]]`, `[[news.crossing]]`).
+    #[serde(default)]
+    pub(crate) news: RawNews,
+}
+
+/// The news's shares as the content writes them (`Content::news_groups`,
+/// `Content::news_crossings`).
+#[derive(Clone, Default, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct RawNews {
+    #[serde(default)]
+    pub(crate) group: Vec<RawNewsGroup>,
+    #[serde(default)]
+    pub(crate) crossing: Vec<RawCrossing>,
+}
+
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct RawNewsGroup {
+    pub(crate) name: String,
+    pub(crate) kind: String,
+    pub(crate) members: Vec<String>,
+}
+
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct RawCrossing {
+    pub(crate) group: String,
+    pub(crate) member: String,
+    pub(crate) title: String,
+    pub(crate) text: String,
 }
 
 #[derive(Clone, Deserialize, Serialize)]
@@ -241,6 +439,11 @@ pub(crate) struct RawGood {
     pub(crate) weight: f64,
     pub(crate) price: f64,
     pub(crate) color: String,
+    /// units (docs/designs/units.md): tonnes a unit, or why there is no mass
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) unit_t: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) no_mass: Option<String>,
     // tree
     pub(crate) decay: Option<f64>,
     pub(crate) stock0: Option<f64>,
@@ -291,6 +494,19 @@ pub(crate) struct RawSector {
     pub(crate) digs: bool,
     #[serde(default)]
     pub(crate) mine: bool,
+    /// What a reader calls a square of it, and a district of them, and the
+    /// trade a district of it is known for (`Content::sector_square`,
+    /// `sector_district`, `sector_trade`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) square: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) district: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) trade: Option<String>,
+    /// Each good it gives and its yield a run, its `good` among them
+    /// (`Content::sector_outputs`); empty is its `good` alone at a yield of 1.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) outputs: BTreeMap<String, f64>,
 }
 
 /// The place in `record::DISP` of a sector's display class, or why it has none:
@@ -320,6 +536,10 @@ pub(crate) struct RawMethod {
     pub(crate) name: String,
     pub(crate) label: String,
     pub(crate) output: Option<String>,
+    /// Each good it makes and its yield a run, its `output` among them
+    /// (`Content::method_outputs`); empty is its `output` alone at a yield of 1.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) outputs: BTreeMap<String, f64>,
     #[serde(default)]
     pub(crate) inputs: BTreeMap<String, f64>,
     pub(crate) heat: Option<f64>,
@@ -337,6 +557,10 @@ pub(crate) struct RawMethod {
     pub(crate) b: Option<f64>,
     #[serde(default)]
     pub(crate) discover: BTreeMap<String, Threshold>,
+    /// The label names many things and takes a plural verb ("Railways",
+    /// "Masons and carpenters"); false, the default, for one thing or a mass.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) plural: bool,
     #[serde(default)]
     pub(crate) headline: String,
     #[serde(default)]
@@ -426,6 +650,7 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
     let mut m_in = Mat::zeros(M, G);
     let mut m_cap = Mat::zeros(M, G);
     let mut method_out = Vec::with_capacity(M);
+    let mut method_outputs = Vec::with_capacity(M);
     for (m, d) in methods.iter().enumerate() {
         for (g, v) in &d.inputs {
             m_in[(m, good(g)?)] = *v;
@@ -435,6 +660,7 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
         }
         let out = d.output.as_deref().ok_or_else(|| format!("content: method {:?} has no output", d.name))?;
         method_out.push(good(out)?);
+        method_outputs.push(outputs_of(&format!("the method {:?}", d.name), out, &d.outputs, &good)?);
     }
     let need = |v: Option<f64>, what: &str, name: &str| v.ok_or_else(|| format!("content: method {name:?} has no {what}"));
 
@@ -478,6 +704,8 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
         good_index: gi.clone(),
         weight: goods.iter().map(|g| g.weight).collect(),
         base_price: goods.iter().map(|g| g.price).collect(),
+        unit_t: goods.iter().map(|g| g.unit_t).collect(),
+        no_mass: goods.iter().map(|g| g.no_mass.clone().unwrap_or_default()).collect(),
         S,
         service_name: sname,
         service_label: svc.labels.clone(),
@@ -493,16 +721,21 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
         sector_name: sectors.iter().map(|s| s.name.clone()).collect(),
         sector_label: sectors.iter().map(|s| s.label.clone()).collect(),
         sector_good: Vec::new(),
+        sector_outputs: Vec::new(),
         sector_alpha: sectors.iter().map(|s| s.alpha).collect(),
         sector_A: sectors.iter().map(|s| s.a).collect(),
         sector_field: sectors.iter().map(|s| s.field.clone()).collect(),
         sector_mine: sectors.iter().map(|s| s.mine).collect(),
         sector_digs: sectors.iter().map(|s| s.digs).collect(),
         sector_class: sectors.iter().map(|s| sector_class(&s.name, &s.class)).collect::<Result<_, _>>()?,
+        sector_square: sectors.iter().map(|s| s.square.clone().unwrap_or_else(|| s.label.to_lowercase())).collect(),
+        sector_district: sectors.iter().map(|s| s.district.clone().unwrap_or_else(|| "district".to_string())).collect(),
+        sector_trade: sectors.iter().map(|s| s.trade.clone().unwrap_or_default()).collect(),
         M,
         method_name: methods.iter().map(|d| d.name.clone()).collect(),
         method_label: methods.iter().map(|d| d.label.clone()).collect(),
         method_out,
+        method_outputs,
         m_in,
         m_heat: methods.iter().map(|d| d.heat.unwrap_or(0.0)).collect(),
         m_labor: Vec::with_capacity(M),
@@ -516,6 +749,7 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
         tech_label: tech_list.iter().map(|(d, _)| d.label.clone()).collect(),
         tech_kind: tech_list.iter().map(|(_, k)| k.to_string()).collect(),
         tech_known: tech_list.iter().map(|(d, _)| d.known).collect(),
+        tech_plural: tech_list.iter().map(|(d, _)| d.plural).collect(),
         tech_disc: t_disc,
         tech_headline: tech_list.iter().map(|(d, _)| d.headline.clone()).collect(),
         tech_story: tech_list.iter().map(|(d, _)| d.story.clone()).collect(),
@@ -538,9 +772,13 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
         m_ground_history: methods.iter().map(|d| d.ground_history.unwrap_or(0.0)).collect(),
         tasks: Default::default(),
         abroad: crate::abroad::table().clone(),
+        improvements: Vec::new(),
+        news_groups: raw.news.group.iter().map(|g| (g.name.clone(), g.kind.clone(), g.members.clone())).collect(),
+        news_crossings: raw.news.crossing.iter().map(|c| (c.group.clone(), c.member.clone(), c.title.clone(), c.text.clone())).collect(),
     };
     for s in sectors {
         c.sector_good.push(good(&s.good)?);
+        c.sector_outputs.push(outputs_of(&format!("the sector {:?}", s.name), &s.good, &s.outputs, &good)?);
     }
     for d in methods {
         c.m_labor.push(need(d.labor, "labor", &d.name)?);

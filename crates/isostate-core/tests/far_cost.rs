@@ -156,7 +156,13 @@ fn the_reading_at_landfall() {
 /// `MOTOR` of the walk's time to the bit, which shows the steps are read off
 /// the cost graph's own edges.
 fn the_journeys_path(start: &str) {
-    let mut sim = sim::start(&params(3, start, true), default_content());
+    // played with the port's freight costs on the water, as before 11 December 2026: with
+    // `carting.sourced` on, a journey's step on the water takes the port's time, not the
+    // freight's cost, so the journey is no longer the carting's path before the motor
+    // (tests/modes.rs holds the journey under the switch)
+    let mut P = params(3, start, true);
+    P.carting.sourced = false;
+    let mut sim = sim::start(&P, default_content());
     play_year(&mut sim);
     let P = sim.params.clone();
     let st = &mut sim.st;

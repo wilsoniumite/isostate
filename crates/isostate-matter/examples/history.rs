@@ -15,6 +15,9 @@
 //! bought abroad (without it the region is closed).
 //! --land FILE takes the region's land and deposits from one played area of stage 2s (a land-N.bin that
 //! `crust_planets --lands` keeps); without it the region is the generic endowment over 40,000 km2.
+//! --set p.NAME=V sets a setting of the templates, and --set p.era.NAME=1 turns on one of the era's switches
+//! for Earth's run (docs/designs/matter-era.md). The other worlds are built with every switch off, and with a
+//! pass of the year's menu on (hand, tasks or plant) `worlds` stops and says so.
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -42,10 +45,16 @@ fn main() {
         return;
     }
     let abroad: f64 = get("--abroad").map(|v| v.parse().unwrap()).unwrap_or(0.0);
-    let opts = Opts { theta, abroad, ..Opts::default() };
+    // --set p.NAME=V: the templates' settings, the era's switches among them (docs/designs/matter-era.md)
+    let mut settings = principles::Settings::default();
+    for w in args.windows(2).filter(|w| w[0] == "--set" && w[1].starts_with("p.")) {
+        let (k, v) = w[1][2..].split_once('=').expect("--set wants p.name=value");
+        settings.set(k, v.parse().unwrap_or_else(|_| panic!("{v} is not a number"))).unwrap_or_else(|e| panic!("{e}"));
+    }
+    let opts = Opts { theta, abroad, era: settings.era.clone(), ..Opts::default() };
     let t0 = std::time::Instant::now();
     let earth_file = worlds::load(&worlds::dir().join("others").join("earth.toml"));
-    let earth = worlds::setup(&earth_file, land.as_ref());
+    let earth = worlds::setup_with(&earth_file, land.as_ref(), &settings);
     println!("region: {}; {:.0} km2 of land; menu {} goods, {} rows, built in {:.2} s; the logit's width {theta}",
         if land.is_some() { format!("played area of seed {}", land.as_ref().unwrap().seed) } else { "the generic endowment".into() }, earth.land_km2,
         earth.m.goods.len(), earth.m.rows.len(), t0.elapsed().as_secs_f64());
@@ -55,7 +64,7 @@ fn main() {
     let mut base: Option<Summary> = None;
     if has("run") || has("worlds") {
         let t = std::time::Instant::now();
-        let solves = history::run(&earth.m, &earth.top, &opts);
+        let solves = history::run_with(&earth.m, &earth.top, &earth.d, &earth.pr, &opts);
         let secs = t.elapsed().as_secs_f64();
         let s = summarise(&earth, &solves, secs);
         if has("run") {
@@ -357,21 +366,31 @@ fn report_run(e: &Setup, solves: &[Solve], s: &Summary, out: &Path) {
         let top5: Vec<String> = s.binding[j].iter().take(5).map(|b| format!("{} {:.2e}", b.0, b.1)).collect();
         println!("  {y} ({} sites, {:.2} h a head): {}", s.binding[j].len(), tot, top5.join("; "));
     }
-    println!("\nrulers (history's, Great Britain, round figures) beside the run:");
-    for (key, what, pts) in history::rulers() {
-        print!("  {what}:");
-        for (y, val) in &pts {
-            let Some(j) = s.years.iter().position(|x| x == y).or_else(|| s.years.iter().position(|x| (*x - y).abs() < 5)) else { continue };
-            let model = match key {
+    println!("\nrulers (history's, each read from its source, data/rulers.toml) beside the run, at the nearest decade:");
+    let mine: Vec<isostate_matter::rulers::Measures> = solves.iter().map(|v| isostate_matter::rulers::measures(e, v)).collect();
+    match rulers_check(s, &mine) {
+        Ok(()) => println!("  (the measures of src/rulers.rs equal this report's at every decade)"),
+        Err(d) => println!("  the measures of src/rulers.rs DIFFER from this report's: {d}"),
+    }
+    for r in history::rulers() {
+        if r.measure.is_empty() {
+            continue;
+        }
+        print!("  {} [{}] ({}; {}), {}:", r.name, r.key, r.region, r.source_ids().join(", "), r.compared_unit);
+        for (y, val) in r.points() {
+            let Some(j) = isostate_matter::rulers::nearest(&s.years, y) else { continue };
+            let model = match r.measure.as_str() {
                 "iron_steel_kg" => s.metals[j].0 + s.metals[j].3,
+                "steel_kg" => s.metals[j].0,
                 "copper_kg" => s.metals[j].1,
                 "aluminium_kg" => s.metals[j].2,
                 "coal_share" => s.energy[j].get("coal").copied().unwrap_or(0.0),
                 "charcoal_iron_share" => s.charcoal_iron[j],
                 "iron_hull_share" => s.iron_hull[j],
-                _ => f64::NAN,
+                "energy_gj" => s.energy_gj[j],
+                k => mine[j].get(k).unwrap_or(f64::NAN),
             };
-            print!(" {y} {val} (run {model:.3});");
+            print!(" {y} {val:.4} (run {} {model:.4});", s.years[j]);
         }
         println!();
     }
@@ -397,9 +416,9 @@ fn report_run(e: &Setup, solves: &[Solve], s: &Summary, out: &Path) {
         ("copper, run".to_string(), years.iter().enumerate().map(|(j, y)| (*y as f64, s.metals[j].1)).collect()),
         ("aluminium, run".to_string(), years.iter().enumerate().map(|(j, y)| (*y as f64, s.metals[j].2)).collect()),
     ];
-    for (key, what, pts) in history::rulers() {
-        if ["iron_steel_kg", "copper_kg", "aluminium_kg"].contains(&key) {
-            metal_series.push((format!("{what} (history)"), pts.iter().map(|&(y, v)| (y as f64, v)).collect()));
+    for r in history::rulers() {
+        if ["iron_steel_kg", "steel_kg", "copper_kg", "aluminium_kg"].contains(&r.measure.as_str()) {
+            metal_series.push((format!("{} (history)", r.key), r.points().iter().map(|&(y, v)| (y as f64, v)).collect()));
         }
     }
     history::lines(&out.join("run-metals.png"), "Metals a head a year: the run against history's ruler", "year", "kg a head a year", &metal_series, false, true,
@@ -810,4 +829,41 @@ fn content(e: &Setup) {
         println!("  {:<20} {:<10} {}", name, how, note);
     }
     println!("goods: {:?}; methods: {:?} (hours a unit at 2000's know-how in the fourth column; - where the key names nothing)", counts, mc);
+}
+
+// ------------------------------------------------------------------------------------------ the rulers' measures
+
+/// The measures of `isostate_matter::rulers` against this report's own, decade by decade: they copy the
+/// arithmetic of `summarise`, and must be equal to the bit (NaN beside NaN counts as equal).
+fn rulers_check(s: &Summary, mine: &[isostate_matter::rulers::Measures]) -> Result<(), String> {
+    let same = |a: f64, b: f64| a == b || (a.is_nan() && b.is_nan());
+    for (j, me) in mine.iter().enumerate() {
+        let ours = [
+            ("steel", s.metals[j].0, me.steel_kg),
+            ("copper", s.metals[j].1, me.copper_kg),
+            ("aluminium", s.metals[j].2, me.aluminium_kg),
+            ("iron", s.metals[j].3, me.iron_kg),
+            ("charcoal share", s.charcoal_iron[j], me.charcoal_iron_share),
+            ("hull share", s.iron_hull[j], me.iron_hull_share),
+            ("GJ a head", s.energy_gj[j], me.energy_gj),
+        ];
+        for (what, a, b) in ours {
+            if !same(a, b) {
+                return Err(format!("{} {what}: report {a}, rulers {b}", s.years[j]));
+            }
+        }
+        if s.energy[j] != me.energy {
+            return Err(format!("{} energy shares: report {:?}, rulers {:?}", s.years[j], s.energy[j], me.energy));
+        }
+    }
+    Ok(())
+}
+
+/// The same check from a set-up world and its solves (tests/rulers.rs runs it on one decade; the
+/// example itself does not call it).
+#[allow(dead_code)]
+pub fn rulers_agree(e: &Setup, solves: &[Solve]) -> Result<(), String> {
+    let s = summarise(e, solves, 0.0);
+    let mine: Vec<isostate_matter::rulers::Measures> = solves.iter().map(|v| isostate_matter::rulers::measures(e, v)).collect();
+    rulers_check(&s, &mine)
 }

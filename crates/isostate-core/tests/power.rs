@@ -87,9 +87,9 @@ fn the_overlay_at_stage_six_parses_and_every_name_resolves() {
         assert_eq!(on, if m == st { vec!["coal", "electricals"] } else { vec!["steel", "machinery"] }, "{name}");
     }
     // the works' heat is shared out over its fuels with electricity among them
-    let groups = tree::share_groups(&six, &[("heat", "heat", &["timber", "charcoal", "coal"])]);
+    let groups = tree::share_groups(&six);
     assert!(groups.iter().any(|(n, k, m)| n == "heat" && k == "heat" && m.iter().any(|x| x == "electricity")));
-    let groups = tree::share_groups(&one, &[("heat", "heat", &["timber", "charcoal", "coal"])]);
+    let groups = tree::share_groups(&one);
     assert!(groups.iter().any(|(n, k, m)| n == "heat" && k == "heat" && m.len() == 3));
     // laid again it is the same content
     let mut a = six.clone();
@@ -150,6 +150,9 @@ fn at_stage_one_the_island_is_the_island_as_it_was() {
     // fingerprint, though it is nothing to 1900
     P.tasks.lorry = false;
     P.lorry = Default::default();
+    // and with the port's freight costs on the water (docs/rules/modes.md), which the
+    // game's rules switched on after, on 11 December 2026: they move the whole history
+    P.carting.sourced = false;
     let mut s = sim::start(&P, default_content());
     while s.year <= 1900 {
         sim::run_year(&mut s).unwrap();

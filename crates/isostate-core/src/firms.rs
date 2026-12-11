@@ -147,10 +147,11 @@ pub fn evaluate_sites(st: &State, C: &Content, P: &Params, i: usize, m: usize, c
             heat_mix(&fp, &heat_f, P.heat_theta, &mut share)
         })
         .collect();
-    let out = C.method_out[m];
-    let mut pout: Vec<f64> = cells.iter().map(|&c| pbar[(i, out)] - crate::carriage::freight_at(st, P, i) * C.weight[out] * st.dcatch[c]).collect();
-    // works: the merchant's spread comes off the price, as it will off the works' revenue
-    let spread = works::entry_spread(P, pbar[(i, out)]);
+    // a run's revenue on each cell: each output's price less its carriage to market
+    let outs = &C.method_outputs[m];
+    let mut pout: Vec<f64> = cells.iter().map(|&c| crate::content::revenue(outs, |g| pbar[(i, g)] - crate::carriage::freight_at(st, P, i) * C.weight[g] * st.dcatch[c])).collect();
+    // works: the merchant's spread comes off the revenue at the price, as it will off the works'
+    let spread = works::entry_spread(P, crate::content::revenue(outs, |g| pbar[(i, g)]));
     if spread != 0.0 {
         pout.iter_mut().for_each(|p| *p -= spread);
     }

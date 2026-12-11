@@ -18,44 +18,6 @@ use crate::params::Params;
 use crate::state::{Event, State};
 use crate::util::{fmt_pct, fmt_pct_signed, fmt_thousands, fmt_thousands_f0, pairwise_sum};
 
-/// (name, kind, members): kind is "method", "service" or "heat".
-pub const SHARE_GROUPS: &[(&str, &str, &[&str])] = &[
-    ("iron", "method", &["bloomery", "charcoal_furnace", "coke_furnace"]),
-    ("cloth", "method", &["hand_loom", "textile_mill"]),
-    ("steel", "method", &["crucible_steel", "bessemer"]),
-    ("rails", "method", &["forge_rails", "rolling_mill", "steel_rolling"]),
-    ("machinery", "method", &["millwright", "engine_works"]),
-    ("warmth", "service", &["timber", "charcoal", "coal"]),
-    ("heat", "heat", &["timber", "charcoal", "coal"]),
-    ("clothing", "service", &["wool", "cloth"]),
-    ("shelter", "service", &["timber", "stone", "bricks"]),
-    ("implements", "service", &["iron", "steel", "tools"]),
-];
-
-/// (group, member, title, text); `{share}` in the text is the share as a whole percentage.
-pub const CROSSINGS: &[(&str, &str, &str, &str)] = &[
-    ("iron", "coke_furnace", "Coke iron outweighs charcoal iron",
-     "Coke furnaces now make {share} of the country's iron. Charcoal is dearer every year as the woods retreat; coal is not."),
-    ("cloth", "textile_mill", "Mills now make most of the cloth",
-     "Powered mills turn out {share} of all cloth. Handloom weavers are paid less each year for the same work."),
-    ("clothing", "cloth", "Bought cloth overtakes homespun",
-     "Households now get {share} of their clothing from bought cloth rather than wool spun at home."),
-    ("steel", "bessemer", "Converter steel overtakes crucible steel",
-     "Air-blown converters make {share} of the steel. What cost a week per pot now takes twenty minutes per charge."),
-    ("rails", "rolling_mill", "Rolling mills overtake the rail forges",
-     "Rolled rails are {share} of output, and the forges that hammered them out by hand are closing."),
-    ("rails", "steel_rolling", "Most new rails are steel",
-     "Steel rails are {share} of output. They cost a little more and last far longer."),
-    ("machinery", "engine_works", "Engine works outbuild the millwrights",
-     "Engine works now build {share} of all machinery. Millwrights go back to mending."),
-    ("warmth", "coal", "Coal now heats more homes than wood",
-     "Coal supplies {share} of household warmth. A coal fire is cheaper than a wood fire almost everywhere the roads reach."),
-    ("heat", "coal", "Coal fires most of industry",
-     "{share} of industrial heat now comes from coal."),
-    ("shelter", "bricks", "Brick becomes the building material",
-     "Bricks now provide {share} of new building and repair."),
-];
-
 pub const MILESTONE_CITY: [i64; 6] = [10_000, 25_000, 50_000, 100_000, 200_000, 400_000];
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
@@ -108,8 +70,8 @@ pub struct ObserverState {
     /// `obs["annual"]["base"]`: the first year and value of each doubling series.
     pub base: BTreeMap<String, (i64, f64)>,
     /// tree: the groups of shares kept and the crossings watched. Under the port
-    /// they are `SHARE_GROUPS` and `CROSSINGS`; with the tree laid, those and
-    /// the goods and methods the content adds (`tree::share_groups`).
+    /// they are the content's own (`[[news.group]]`, `[[news.crossing]]`); with
+    /// the tree laid, those and the goods and methods it adds (`tree::share_groups`).
     pub groups: Vec<crate::tree::ShareGroup>,
     pub crossings: Vec<(String, String, String, String)>,
 }
@@ -121,10 +83,10 @@ fn label_of(C: &Content, kind: &str, mem: &str) -> String {
     C.good_label[C.gi(mem)].clone()
 }
 
-/// `SHARE_GROUPS` as far as the content has their names (`tree::port_groups`):
-/// the groups a run's record lists.
+/// The content's own groups of shares as far as it has their names
+/// (`tree::port_groups`): the groups a run's record lists.
 pub fn port_groups(C: &Content) -> Vec<crate::tree::ShareGroup> {
-    crate::tree::port_groups(C, SHARE_GROUPS)
+    crate::tree::port_groups(C)
 }
 
 pub fn init(st: &mut State, C: &Content, P: &Params, n_months: usize) {
@@ -156,7 +118,7 @@ pub fn init(st: &mut State, C: &Content, P: &Params, n_months: usize) {
         add(&format!("mout_{name}"), &C.method_label[m], "methods", "units/month");
     }
     // tree: the port's groups, and with the tree laid the content's own beside them
-    let groups = crate::tree::share_groups(C, SHARE_GROUPS);
+    let groups = crate::tree::share_groups(C);
     for (gname, kind, members) in &groups {
         for mem in members {
             add(&format!("share_{gname}_{mem}"), &label_of(C, kind, mem), &format!("share_{gname}"), "share");
@@ -197,7 +159,7 @@ pub fn init(st: &mut State, C: &Content, P: &Params, n_months: usize) {
     crate::ages::births::add_series(&mut reg, P, n_months);
     st.series = reg;
     st.obs = ObserverState::default();
-    st.obs.crossings = crate::tree::crossings(C, &groups, CROSSINGS);
+    st.obs.crossings = crate::tree::crossings(C, &groups);
     st.obs.groups = groups;
 }
 

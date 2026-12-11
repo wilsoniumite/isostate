@@ -10,7 +10,7 @@ use crate::materials::{Mat, MatSpec, RouteSpec};
 use crate::principles::{build_hours, key, Ctx};
 
 fn req(keys: &[&str]) -> Req {
-    Req { t_c: 0.0, keys: keys.iter().map(|k| key(k)).collect(), engine: 0.0 }
+    Req { t_c: 0.0, keys: keys.iter().map(|k| key(k)).collect(), engine: 0.0, ..Req::default() }
 }
 
 /// The furnace good for a process at a temperature: one tonne of charge treated at that band, its
@@ -208,6 +208,8 @@ pub fn write(c: &mut Ctx) {
     write_engines(c);
     write_water_and_wind(c);
     write_light(c);
+    write_machinery(c);
+    write_task_machines(c);
 }
 
 /// Configurations of a line: (key, megawatts, kilovolts, km, how laid).
@@ -644,4 +646,237 @@ pub fn write_light(c: &mut Ctx) {
 pub fn write_wire(c: &mut Ctx) {
     write_dies(c);
     write_wire_materials(c);
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Machinery as a template, and the machines that take tasks (data/machines.toml, docs/designs/matter-machines.md).
+// Both are written last of this module's templates and make only new products, which no row before them
+// takes, so no price written before them moves.
+
+/// The kinds of machinery, `prod:machinery:<kind>`, as first written and kept: later pieces add kinds and never
+/// rename one. `general` stands for the game's machinery good.
+pub const MACHINERY_KINDS: [&str; 5] = ["mill_gearing", "textile_frame", "machine_tool", "winding_set", "general"];
+
+#[derive(Clone, Debug, serde::Deserialize)]
+pub struct Metal {
+    /// kilograms of metal taken for a kilogram of good casting or forging
+    pub metal: f64,
+}
+
+/// A kind of machinery: a kilogram of it, by its parts (data/machines.toml's head says what each is).
+#[derive(Clone, Debug, serde::Deserialize)]
+pub struct MachineryKind {
+    pub key: String,
+    pub name: String,
+    pub cast: f64,
+    pub forged: f64,
+    pub chips: f64,
+    pub bearings: f64,
+    pub belts: f64,
+    pub fit_h: f64,
+    pub timber: f64,
+    #[serde(default)]
+    pub src: Vec<String>,
+    #[serde(default)]
+    pub est: String,
+}
+
+/// A part matter does not write by this stage, written as its nearest materials and hours.
+#[derive(Clone, Debug, serde::Deserialize)]
+pub struct Part {
+    pub key: String,
+    /// the invention that would stand for it once the compile orders the layers
+    pub invention: String,
+    pub bill: Vec<(String, f64)>,
+    pub hours: f64,
+    pub reason: String,
+}
+
+/// A machine that takes tasks: one built and erected, `prod:machine:<key>`, and what the tasks rule needs of it.
+#[derive(Clone, Debug, serde::Deserialize)]
+pub struct TaskMachine {
+    pub key: String,
+    /// the game's use it stands for (data/tasks.toml's name); a machine before 1901 names the nearest use
+    #[serde(rename = "use")]
+    pub use_: String,
+    pub name: String,
+    /// haul, tend, clerk, judge or presence
+    pub class: String,
+    /// where it works, in data/tasks.toml's words
+    pub on: Vec<String>,
+    /// the year history shows it at work
+    pub found: i32,
+    /// what one did when found, as its source says
+    pub did: String,
+    /// the hands of its class one machine did the work of when found, before its own minders
+    pub hands: f64,
+    pub life: f64,
+    pub kw: f64,
+    /// energy goods a month, MJ (or, rented, its own product a month)
+    pub run: Vec<(String, f64)>,
+    /// worker-months a month
+    pub minders: f64,
+    /// priced for the table only: matter already writes this work as keyed rows
+    pub keyed: bool,
+    /// no plant: its product is a month of the thing, rented
+    #[serde(default)]
+    pub rented: bool,
+    /// the source gives the whole machine's mass
+    #[serde(default)]
+    pub mass_sourced: bool,
+    pub bill: Vec<(String, f64)>,
+    pub erect_h: f64,
+    #[serde(default)]
+    pub keys: Vec<String>,
+    #[serde(default)]
+    pub src: Vec<String>,
+    #[serde(default)]
+    pub est: String,
+}
+
+impl TaskMachine {
+    /// Its product's key.
+    pub fn product(&self) -> String {
+        format!("prod:machine:{}", self.key)
+    }
+}
+
+/// The crate's file of machinery and machines.
+#[derive(Clone, Debug, serde::Deserialize)]
+pub struct MachinesFile {
+    pub casting: Metal,
+    pub forging: Metal,
+    pub kind: Vec<MachineryKind>,
+    #[serde(default)]
+    pub part: Vec<Part>,
+    pub machine: Vec<TaskMachine>,
+}
+
+/// data/machines.toml, read.
+pub fn machines_file() -> MachinesFile {
+    toml::from_str(include_str!("../data/machines.toml")).expect("machines.toml")
+}
+
+/// The table of machines that take tasks, for matter-labour: each with its use, class, places, year found,
+/// what it did, life, run, minders and bill (its price is `prod:machine:<key>`'s at a year's prices).
+pub fn table() -> Vec<TaskMachine> {
+    machines_file().machine
+}
+
+/// A material by key, or None (a world without it).
+fn mat_of(c: &Ctx, key: &str) -> Option<crate::materials::Mat> {
+    c.p.mat(key).cloned()
+}
+
+/// Machinery as a template: `prod:machinery:<kind>`, a kilogram of finished machinery, from castings (cast iron
+/// with its loss, the cupola's iron already in mat:cast_iron, moulded and dressed at the metal's build hours),
+/// forgings (wrought iron or steel of 0.25 per cent carbon, with their loss, smithed at the metal's build hours),
+/// the kilograms machined away (prod:machining:* by the hardness of what is cut), bearings of bronze or brass,
+/// belts of leather, a timber frame where the kind may have one, and the hours of fitting and erecting. No
+/// engine: an engine's body is in matter's work rows. Each kind's rows: iron or timber frame, wrought or steel
+/// forgings, bronze or brass bearings; the timber frame is a row the capability allows from 1750, never a date.
+pub fn write_machinery(c: &mut Ctx) {
+    let f = machines_file();
+    let (Some(ci), Some(lea), Some(wood)) = (mat_of(c, "cast_iron"), mat_of(c, "leather"), mat_of(c, "hardwood")) else { return };
+    let forges: Vec<crate::materials::Mat> = ["wrought_iron", "steel_025"].iter().filter_map(|k| mat_of(c, k)).collect();
+    let bears: Vec<crate::materials::Mat> = ["bronze", "brass"].iter().filter_map(|k| mat_of(c, k)).collect();
+    // a frame of equal stiffness at the same depth weighs in proportion to density over Young's modulus
+    let wood_per_cast = (wood.rho / wood.young) / (ci.rho / ci.young);
+    for k in &f.kind {
+        let prod = c.product("machinery", format!("machinery:{}", k.key), format!("a kilogram of {}", k.name),
+            vec![("cast", k.cast), ("forged", k.forged), ("chips", k.chips)]);
+        let frames: Vec<f64> = if k.timber > 0.0 { vec![0.0, k.timber] } else { vec![0.0] };
+        for &tim in &frames {
+            let cast_kg = k.cast * (1.0 - tim);
+            let wood_kg = k.cast * tim * wood_per_cast;
+            for fm in &forges {
+                for bm in &bears {
+                    let metal = cast_kg + k.forged;
+                    let chips_cast = if metal > 0.0 { k.chips * cast_kg / metal } else { 0.0 };
+                    let chips_forged = k.chips - chips_cast;
+                    let cut_cast = c.need(&format!("prod:machining:{}", HARD_CLASSES[hard_class(ci.hv).unwrap_or(2)].0));
+                    let cut_forged = c.need(&format!("prod:machining:{}", HARD_CLASSES[hard_class(fm.hv).unwrap_or(2)].0));
+                    let mut ins = vec![(ci.good, cast_kg * f.casting.metal), (fm.good, k.forged * f.forging.metal), (bm.good, k.bearings), (lea.good, k.belts),
+                        (wood.good, wood_kg)];
+                    if cut_cast == cut_forged {
+                        ins.push((cut_cast, k.chips));
+                    } else {
+                        ins.push((cut_cast, chips_cast));
+                        ins.push((cut_forged, chips_forged));
+                    }
+                    let parts = [build_hours(&ci, cast_kg), build_hours(fm, k.forged), build_hours(&wood, wood_kg), (k.fit_h, 0.5 * k.fit_h)];
+                    let hours = (parts.iter().map(|x| x.0).sum(), parts.iter().map(|x| x.1).sum());
+                    let frame = if tim > 0.0 { "timber frame" } else { "iron frame" };
+                    let fi = c.p.mat_index.get(&fm.key).copied();
+                    c.row("machinery", prod, ins, 0.0, hours, vec![], Req::default(), fi, None,
+                        format!("{}: {frame}, forgings of {}, bearings of {}", k.key, fm.name, bm.name));
+                }
+            }
+        }
+    }
+}
+
+/// A bill's goods and the hours of shaping them: mat:KEY (kilograms, with the metal's build hours),
+/// prod:KEY and energy goods as they are, motor:INSULATION (kW of electric motor by write_engines' rule),
+/// part:KEY (units of a part, as its materials and the part's own hours). None if the world lacks a good it
+/// names. It reads the menu and this stage's books only, so that an example can take a bill apart the same way.
+pub fn bill_goods(pr: &crate::principles::Principles, menu: &crate::menu::Menu, parts: &[Part], bill: &[(String, f64)]) -> Option<(Vec<(usize, f64)>, (f64, f64))> {
+    let mut ins: Vec<(usize, f64)> = Vec::new();
+    let mut h = (0.0, 0.0);
+    let add = |ins: &mut Vec<(usize, f64)>, g: usize, q: f64| {
+        if let Some(x) = ins.iter_mut().find(|x| x.0 == g) {
+            x.1 += q;
+        } else {
+            ins.push((g, q));
+        }
+    };
+    for (k, q) in bill {
+        if let Some(mk) = k.strip_prefix("mat:") {
+            let m = pr.mat(mk)?;
+            let (l, p) = build_hours(m, *q);
+            h.0 += l;
+            h.1 += p;
+            add(&mut ins, m.good, *q);
+        } else if let Some(ik) = k.strip_prefix("motor:") {
+            // write_engines' motor: a field of 1.2 T from an electromagnet, kg a kW 1 / (0.05 B sqrt((T - 40) / 50))
+            let im = pr.mat(ik)?;
+            let kg = q / (0.05 * 1.2 * ((im.t_max - 40.0) / 50.0).sqrt());
+            for (mk, share) in [("wire_copper", 0.30), ("wrought_iron", 0.60), (ik, 0.05), ("cast_iron", 0.05)] {
+                let m = pr.mat(mk)?;
+                let (l, p) = build_hours(m, kg * share);
+                h.0 += l;
+                h.1 += p;
+                add(&mut ins, m.good, kg * share);
+            }
+        } else if let Some(pk) = k.strip_prefix("part:") {
+            let part = parts.iter().find(|p| p.key == pk).unwrap_or_else(|| panic!("no part {pk}"));
+            let (pi, _) = bill_goods(pr, menu, parts, &part.bill)?;
+            for (g, x) in pi {
+                add(&mut ins, g, x * q);
+            }
+            h.0 += part.hours * q;
+            h.1 += 0.5 * part.hours * q;
+        } else {
+            let g = menu.good(k)?;
+            add(&mut ins, g, *q);
+        }
+    }
+    Some((ins, h))
+}
+
+/// The machines that take tasks: `prod:machine:<key>`, one machine built and erected (a rented one: a month of
+/// it), for every use of the game's data/tasks.toml and the machines history gives before 1901, each a bill of
+/// this stage's goods, its shaping hours and its erecting. A machine that runs on work carries no engine; one
+/// that runs on electricity carries its motors. Nothing reads these rows yet (matter-labour applies the table).
+pub fn write_task_machines(c: &mut Ctx) {
+    let f = machines_file();
+    for m in &f.machine {
+        let prod = c.product("machine", format!("machine:{}", m.key), m.name.clone(), vec![("found", m.found as f64), ("kw", m.kw), ("hands", m.hands)]);
+        let Some((ins, h)) = bill_goods(&c.p, &c.b.m, &f.part, &m.bill) else {
+            c.p.failed.push(format!("machine {}: its bill names a good this world lacks", m.key));
+            continue;
+        };
+        let keys: Vec<&str> = m.keys.iter().map(|k| key(k)).collect();
+        c.row("machine", prod, ins, 0.0, (h.0 + m.erect_h, h.1 + 0.5 * m.erect_h), vec![], req(&keys), None, None, m.name.clone());
+    }
 }

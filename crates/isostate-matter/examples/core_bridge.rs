@@ -3,6 +3,14 @@
 //! 1750 and of 1900 (docs/designs/matter-core.md, "The bridge").
 //!
 //!   cargo run --profile work -p isostate-matter --example core_bridge -- [--out DIR]
+//!   cargo test --profile work -p isostate-matter --test core_bridge -- --nocapture
+//!
+//! The test (tests/core_bridge.rs) runs the same and prints the table; it fails only
+//! if a good of the content has no unit (docs/designs/units.md).
+//!
+//! With `--heads FILE` (a CSV of good, year, game_kg, game_min, game_max, britain_kg, ...,
+//! as docs/designs/units.md describes) it also draws the island's make a head over
+//! Britain's, `matter-m2-heads.png` in `--out`.
 //!
 //! For each good and each date it prints, from the game's content: the method
 //! the game would use (the one with the fewest full-chain hours among those known
@@ -13,12 +21,14 @@
 //! two, and the ratio of matter's hours to the game's, are written to `--out` as
 //! CSV, markdown and a picture.
 //!
-//! **Units.** No good of the game has a physical unit (docs/designs/ladders.md, "The
-//! game's unit of steel"). Here a unit of a good weighs its `weight` in tonnes, as
-//! stage 2s took it for haulage (`haul.rs`): a unit of iron is a tonne, of ore 1.8
-//! t, of coal 1.6 t, of cloth 0.3 t. The ladders page's reading by value makes a
-//! unit of iron or steel 0.55 to 0.85 t: within a factor of two of this one. A
-//! hand-month is 208 hours (26 days of 8, `haul::HOURS_A_MONTH`). The game's land
+//! **Units.** Since 11 December 2026 every good of the content says what a unit
+//! weighs, `unit_t` in tonnes, or why it has none, `no_mass` (docs/designs/units.md):
+//! grain's unit is a month's bread grain for one, 18.1 kg, and every carted good
+//! weighs its `weight` times grain's (a unit of iron 18.1 kg, of ore 32.7 kg, of
+//! coal 29 kg, of cloth 5.4 kg). Until then this bridge took a unit to weigh its
+//! `weight` in tonnes, as stage 2s took it for haulage (`haul.rs`), and its table on
+//! docs/designs/matter-core.md is at those units; the column "a unit that would
+//! agree" does not depend on the unit chosen. A hand-month is 208 hours (26 days of 8, `haul::HOURS_A_MONTH`). The game's land
 //! goods (grain, wool, timber, stone, clay, iron ore, coal) come from Cobb-Douglas
 //! sectors with no recipe: their hours a unit are the labour's share of the base
 //! price over the base wage, (1 - alpha) p / w, at the content's 1750 numbers for
@@ -54,7 +64,12 @@ struct Method {
 }
 
 struct Game {
-    weight: HashMap<String, f64>,
+    /// Tonnes a unit (the content's `unit_t`); `None` for a good with no mass.
+    unit_t: HashMap<String, Option<f64>>,
+    /// Why a good has no mass, where it says (the content's `no_mass`).
+    no_mass: HashMap<String, String>,
+    /// Every good of the content, in its order.
+    names: Vec<String>,
     price: HashMap<String, f64>,
     /// land goods: (sector, alpha)
     land: HashMap<String, f64>,
@@ -73,11 +88,17 @@ fn num(v: &toml::Value, k: &str) -> Option<f64> {
 /// keys it writes).
 fn read_game() -> Game {
     let v: toml::Value = toml::from_str(include_str!("../../../data/content.toml")).expect("content.toml");
-    let mut weight = HashMap::new();
+    let mut unit_t = HashMap::new();
+    let mut no_mass = HashMap::new();
+    let mut names = Vec::new();
     let mut price = HashMap::new();
     for g in v["meta"]["goods"].as_array().unwrap() {
         let n = g["name"].as_str().unwrap().to_string();
-        weight.insert(n.clone(), num(g, "weight").unwrap());
+        unit_t.insert(n.clone(), num(g, "unit_t"));
+        if let Some(why) = g.get("no_mass").and_then(|x| x.as_str()) {
+            no_mass.insert(n.clone(), why.to_string());
+        }
+        names.push(n.clone());
         price.insert(n, num(g, "price").unwrap());
     }
     let mut land = HashMap::new();
@@ -109,7 +130,7 @@ fn read_game() -> Game {
             target: t.get("target").and_then(|x| x.as_integer()),
         }
     }).collect();
-    Game { weight, price, land, methods }
+    Game { unit_t, no_mass, names, price, land, methods }
 }
 
 /// The game's full-chain numbers for one date: for each good, the method chosen, its full-chain
@@ -317,26 +338,50 @@ fn raw_of(m: &Menu, d: &Data, g: usize) -> Option<&'static str> {
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let (world, settings, rest) = Settings::from_args(&args);
+    let b = run(&args);
+    println!("{}", b.md);
+    if !b.without_unit.is_empty() {
+        eprintln!("goods with no unit and no reason for none: {}", b.without_unit.join(", "));
+        std::process::exit(1);
+    }
+}
+
+/// What the bridge found: its table as markdown, and the goods of the content with
+/// neither a mass a unit nor a reason for none.
+pub struct Bridge {
+    pub md: String,
+    pub without_unit: Vec<String>,
+}
+
+/// The bridge at the content's units, written to `--out` where the arguments say.
+pub fn run(args: &[String]) -> Bridge {
+    let (world, settings, rest) = Settings::from_args(args);
     let out = rest.iter().position(|a| a == "--out").and_then(|i| rest.get(i + 1)).cloned();
+    let heads = rest.iter().position(|a| a == "--heads").and_then(|i| rest.get(i + 1)).cloned();
     let d = Data::load(world);
     let t = std::time::Instant::now();
     let (m, pr) = principles::build(&d, &settings);
     eprintln!("menu: {} goods, {} rows, {:.2} s", m.goods.len(), m.rows.len(), t.elapsed().as_secs_f64());
     let game = read_game();
     let goods = ["grain", "wool", "timber", "stone", "clay", "iron_ore", "coal", "charcoal", "iron", "steel", "tools", "cloth", "bricks", "machinery", "rails", "services"];
-    let mut csv = String::from("year,good,unit_t,game_method,game_direct,game_raw,game_hours_unit,game_hours_plant_unit,matter_good,matter_row,matter_raw,matter_hours_unit,ratio,ratio_plant,within_two,implied_unit_kg\n");
-    let mut md = String::new();
+    let mut csv = String::from("year,good,unit_t,game_method,game_direct,game_raw,game_hours_unit,game_hours_plant_unit,matter_good,matter_row,matter_raw,matter_hours_unit,ratio,ratio_plant,within_two,implied_unit_kg,history_hours_unit,history_ruler\n");
+    let mut md = String::from("Matter's hours a unit beside the game's, at the content's units (`unit_t`).\n");
+    let without_unit: Vec<String> = game.names.iter().filter(|n| game.unit_t[*n].is_none() && !game.no_mass.contains_key(*n)).cloned().collect();
     let mut ratios: Vec<(i64, &str, f64, f64)> = Vec::new();
     // the matter good keys of the land's raw goods, for the raw table
     for year in [1750i64, 1900] {
         let cap = principles::step(&year.to_string());
         let p = principles::prices(&m, &settings, &cap);
         let gc = game_chain(&game, year);
-        md.push_str(&format!("\n### {year}\n\n| good | a unit | the game: method | its inputs a unit | full chain, land's goods a unit | hours a unit (with plant) | matter: what stands for it | its row | full chain, land's goods a unit | hours a unit | matter / game | a unit that would agree |\n|---|---|---|---|---|---|---|---|---|---|---|---|\n"));
+        md.push_str(&format!("\n### {year}\n\n| good | a unit | the game: method | its inputs a unit | full chain, land's goods a unit | hours a unit (with plant) | matter: what stands for it | its row | full chain, land's goods a unit | hours a unit | matter / game | a unit that would agree | history's hours a unit (its ruler, data/rulers.toml) |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|\n"));
         for good in goods {
-            let w = game.weight[good];
-            let unit_kg = w * 1000.0;
+            // a good with no mass has no hours a kilogram to set beside its own
+            let unit_kg = game.unit_t[good].map(|t| t * 1000.0).unwrap_or(f64::NAN);
+            let w = match (game.unit_t[good], game.no_mass.get(good)) {
+                (Some(t), _) => format!("{:.1} kg", t * 1000.0),
+                (None, Some(why)) => format!("no mass: {why}"),
+                (None, None) => "no unit".to_string(),
+            };
             let gm = gc.chosen.get(good).copied().flatten();
             let (gname, gdirect) = match gm {
                 Some(mi) => {
@@ -388,7 +433,7 @@ fn main() {
                         if q > 0.0 && i != g {
                             if let Some(rk) = raw_of(&m, &d, i) {
                                 if rk != good {
-                                    *raw.entry(rk).or_insert(0.0) += q / kg_of_thing * unit_kg / (game.weight[rk] * 1000.0);
+                                    *raw.entry(rk).or_insert(0.0) += q / kg_of_thing * unit_kg / (game.unit_t[rk].unwrap_or(f64::NAN) * 1000.0);
                                 }
                             }
                         }
@@ -408,26 +453,35 @@ fn main() {
             };
             let within = ratio.is_finite() && (0.5..=2.0).contains(&ratio);
             ratios.push((year, good, ratio, ratio_p));
-            let f = |v: Option<f64>| v.map(|x| format!("{x:.1}")).unwrap_or("-".into());
+            let f = |v: Option<f64>| v.map(|x| if x.abs() < 10.0 { format!("{x:.3}") } else { format!("{x:.1}") }).unwrap_or("-".into());
             // the unit's weight at which the two would agree: the game's hours over matter's hours a kg
             let implied = if ratio.is_finite() { unit_kg / ratio } else { f64::NAN };
             let imp = if implied.is_finite() { if implied >= 1000.0 { format!("{:.2} t", implied / 1000.0) } else { format!("{implied:.0} kg") } } else { "-".into() };
-            md.push_str(&format!("| {good} | {w} t | {gname} | {gdirect} | {graw} | {} ({}) | {mlabel} | {mrow} | {mraw} | {} | {} | {imp} |\n", f(gh), f(ghp), f(mh),
-                if ratio.is_finite() { format!("{ratio:.2}{}", if within { "" } else { " (far)" }) } else { "-".into() }));
-            csv.push_str(&format!("{year},{good},{w},{gname},\"{gdirect}\",\"{graw}\",{},{},\"{mlabel}\",\"{mrow}\",\"{mraw}\",{},{ratio:.4},{ratio_p:.4},{within},{implied:.1}\n",
-                f(gh), f(ghp), f(mh)));
+            // history's hours a unit: the read ruler of data/rulers.toml marked for this good, nearest the date
+            let (hh, hkey) = match isostate_matter::rulers::bridge_hours(good, year as i32) {
+                Some((h_t, key, y)) => (Some(h_t * unit_kg / 1000.0), format!("{key} {y}")),
+                None => (None, String::new()),
+            };
+            md.push_str(&format!("| {good} | {w} | {gname} | {gdirect} | {graw} | {} ({}) | {mlabel} | {mrow} | {mraw} | {} | {} | {imp} | {} |\n", f(gh), f(ghp), f(mh),
+                if ratio.is_finite() { format!("{}{}", if ratio < 0.1 { format!("{ratio:.4}") } else { format!("{ratio:.2}") }, if within { "" } else { " (far)" }) } else { "-".into() },
+                if hh.is_some() { format!("{} ({hkey})", f(hh)) } else { "-".into() }));
+            csv.push_str(&format!("{year},{good},{},{gname},\"{gdirect}\",\"{graw}\",{},{},\"{mlabel}\",\"{mrow}\",\"{mraw}\",{},{ratio:.4},{ratio_p:.4},{within},{implied:.1},{},{hkey}\n",
+                unit_kg / 1000.0, f(gh), f(ghp), f(mh), f(hh)));
         }
     }
-    println!("{md}");
     if let Some(dir) = out {
         let dir = std::path::Path::new(&dir);
         std::fs::create_dir_all(dir).unwrap();
         std::fs::write(dir.join("bridge.csv"), &csv).unwrap();
         std::fs::write(dir.join("bridge.md"), &md).unwrap();
         picture(&ratios, &dir.join("matter-4-bridge.png"));
+        if let Some(h) = &heads {
+            heads_picture(&std::fs::read_to_string(h).expect("--heads"), &dir.join("matter-m2-heads.png"));
+        }
         let mut f = std::fs::File::create(dir.join("bridge-done.txt")).unwrap();
         writeln!(f, "written").unwrap();
     }
+    Bridge { md, without_unit }
 }
 
 /// The bridge as a picture: for each good, matter's full-chain hours a unit over the game's, on a log
@@ -487,6 +541,74 @@ fn picture(ratios: &[(i64, &str, f64, f64)], path: &std::path::Path) {
             if r.3.is_finite() {
                 let x = lx(r.3);
                 img.frame(x - 7, y + dy - 7, x + 7, y + dy + 7, c);
+            }
+        }
+    }
+    img.save(path).unwrap();
+    eprintln!("{}", path.display());
+}
+
+/// The island's make a head a year over Britain's at the content's units, on a log scale, for each good
+/// and year of the CSV (good, year, game_kg, game_min, game_max, britain_kg, ...): a dot for the eight
+/// areas' mean and a bar from the least to the greatest. A row with no British figure is left empty.
+fn heads_picture(csv: &str, path: &std::path::Path) {
+    let rows: Vec<Vec<&str>> = csv.lines().skip(1).map(|l| l.split(',').collect()).filter(|r: &Vec<&str>| r.len() >= 6).collect();
+    let mut goods: Vec<&str> = Vec::new();
+    for r in &rows {
+        if !goods.contains(&r[0]) {
+            goods.push(r[0]);
+        }
+    }
+    let years = ["1760", "1800", "1850", "1900"];
+    let colours = [[196u8, 90, 40], [200, 160, 30], [60, 140, 80], [40, 90, 170]];
+    let band = 22i64 * years.len() as i64 + 16;
+    let (w, h) = (1300usize, 150 + goods.len() * band as usize);
+    let mut img = Image::new(w, h, [255, 255, 255]);
+    let (x0, x1) = (260i64, 1240i64);
+    let lx = |r: f64| x0 + ((r.log10().clamp(-3.0, 1.0) + 3.0) / 4.0 * (x1 - x0) as f64) as i64;
+    img.text(20, 16, "WHAT THE ISLAND MAKES A HEAD OVER WHAT BRITAIN MADE, AT THE CONTENT'S UNITS (LOG)", 3, [20, 20, 20]);
+    img.text(20, 42, "SETTLED START, THE GATE'S EIGHT AREAS: DOT THE MEAN, BAR THE LEAST TO THE GREATEST. SHADED: WITHIN A FACTOR OF TWO", 2, [80, 80, 80]);
+    let mut lx_key = 20usize;
+    for (y, c) in years.iter().zip(colours) {
+        img.rect(lx_key as i64, 62, lx_key as i64 + 12, 74, c);
+        img.text(lx_key + 18, 64, y, 2, [60, 60, 60]);
+        lx_key += 90;
+    }
+    let top = 90i64;
+    let bottom = top + goods.len() as i64 * band;
+    img.rect(lx(0.5), top, lx(2.0), bottom, [222, 240, 222]);
+    for e in -3..=1 {
+        let x = lx(10f64.powi(e));
+        img.line(x, top, x, bottom, if e == 0 { [90, 90, 90] } else { [215, 215, 215] });
+        let label = match e {
+            -3 => "1/1000",
+            -2 => "1/100",
+            -1 => "1/10",
+            0 => "1",
+            _ => "10",
+        };
+        img.text(x as usize - 10, bottom as usize + 8, label, 2, [60, 60, 60]);
+    }
+    for (gi, g) in goods.iter().enumerate() {
+        let y0 = top + gi as i64 * band;
+        img.text(20, (y0 + band / 2 - 6) as usize, &g.to_uppercase(), 3, [30, 30, 30]);
+        img.line(x0, y0, x1, y0, [235, 235, 235]);
+        for (yi, (yr, c)) in years.iter().zip(colours).enumerate() {
+            let y = y0 + 12 + yi as i64 * 22;
+            let Some(r) = rows.iter().find(|r| r[0] == *g && r[1] == *yr) else { continue };
+            let num = |i: usize| r.get(i).and_then(|v| v.trim().parse::<f64>().ok());
+            let (Some(mean), Some(lo), Some(hi), Some(b)) = (num(2), num(3), num(4), num(5)) else { continue };
+            if b <= 0.0 {
+                continue;
+            }
+            img.rect(lx(lo / b), y - 1, lx(hi / b), y + 1, c);
+            let x = lx(mean / b);
+            for yy in -6i64..=6 {
+                for xx in -6i64..=6 {
+                    if xx * xx + yy * yy <= 36 {
+                        img.set((x + xx) as usize, (y + yy) as usize, c);
+                    }
+                }
             }
         }
     }

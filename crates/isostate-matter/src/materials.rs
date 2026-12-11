@@ -200,6 +200,49 @@ impl Mat {
         }
         (100.0_f64 / if self.rho < 600.0 { 40.0 } else { 80.0 }).max(1.0)
     }
+    /// The largest stick of this timber to be had squared (data/timber.toml); None for a material that is not
+    /// timber, or a timber the file does not list.
+    pub fn stick(&self) -> Option<&'static Stick> {
+        if self.family != "wood" {
+            return None;
+        }
+        timber().stick.iter().find(|s| s.material == self.key)
+    }
+    /// The splices in a timber member `h` m tall: one wherever it is longer than one stick.
+    pub fn splices(&self, h: f64) -> f64 {
+        self.stick().map(|s| ((h / s.length_m).ceil() - 1.0).max(0.0)).unwrap_or(0.0)
+    }
+    /// What the splices of a timber member `h` m tall add for each kilogram of its timber: the timber the
+    /// scarfs overlap (kg; each scarf `scarf_depths` depths of the stick long), and the iron of their straps and
+    /// bolts (m3: the caller weighs it at the iron's density). Nothing for a member that needs no splice. A
+    /// member is taken as made of the largest sticks, so a smaller member's splices are in proportion.
+    pub fn splice_shares(&self, h: f64) -> (f64, f64) {
+        let Some(s) = self.stick() else { return (0.0, 0.0) };
+        let n = self.splices(h);
+        if n <= 0.0 {
+            return (0.0, 0.0);
+        }
+        let t = &timber().splice;
+        let scarf = t.scarf_depths * s.side_m;
+        let iron_m3 = t.straps * t.strap_thick_m * t.strap_wide_m * t.strap_scarfs * scarf + t.bolts * std::f64::consts::PI / 4.0 * t.bolt_dia_m.powi(2) * s.side_m;
+        let stick_kg = self.rho * s.side_m * s.side_m * h;
+        (n * scarf / h, n * iron_m3 / stick_kg)
+    }
+    /// The greatest pull, N, a splice of the largest stick passes: the share of the stick's design strength in
+    /// tension its scarf passes, and its straps at the iron's design strength `iron_st` (Pa). A leg built of
+    /// several sticks side by side passes its tension through one stick's splice: bolts across the sticks lose
+    /// their hold as the timber shrinks (data/timber.toml). Infinite for a material that is not timber.
+    pub fn splice_holds(&self, iron_st: f64) -> f64 {
+        let Some(s) = self.stick() else { return f64::INFINITY };
+        let t = &timber().splice;
+        t.tension_share * self.st() * s.side_m * s.side_m + t.straps * t.strap_thick_m * t.strap_wide_m * iron_st
+    }
+    /// Whether a timber leg `h` m tall, pulled by `pull` N net of the load that holds it down, stands: a leg
+    /// no longer than one stick has no splice and stands on the stick's own strength (the template sizes it);
+    /// a longer one only while its splices hold.
+    pub fn leg_stands(&self, h: f64, pull: f64, iron_st: f64) -> bool {
+        self.splices(h) <= 0.0 || pull <= self.splice_holds(iron_st)
+    }
     pub fn is_structural(&self) -> bool {
         matches!(self.family.as_str(), "metal" | "masonry" | "concrete" | "wood")
     }
@@ -221,6 +264,52 @@ impl Mat {
             _ => 20.0,
         }
     }
+}
+
+/// The splice that joins two sticks of timber end to end (data/timber.toml, each number with its source).
+#[derive(Clone, Debug, Deserialize)]
+pub struct Splice {
+    /// the scarf's length in depths of the stick
+    pub scarf_depths: f64,
+    /// the share of a whole stick's strength in tension the scarf's timber passes
+    pub tension_share: f64,
+    pub straps: f64,
+    pub strap_thick_m: f64,
+    pub strap_wide_m: f64,
+    /// a strap's length in scarfs
+    pub strap_scarfs: f64,
+    pub bolt_dia_m: f64,
+    pub bolts: f64,
+    /// the material key of the straps' and bolts' iron
+    pub iron: String,
+}
+
+/// The largest stick of a timber to be had squared: its side and length, m.
+#[derive(Clone, Debug, Deserialize)]
+pub struct Stick {
+    pub material: String,
+    pub side_m: f64,
+    pub length_m: f64,
+}
+
+/// What the file gives as a ruler, never as a limit: the tallest timber trestle built, m.
+#[derive(Clone, Debug, Deserialize)]
+pub struct TimberRuler {
+    pub tallest_trestle_m: f64,
+}
+
+/// A timber member's limits, data/timber.toml.
+#[derive(Clone, Debug, Deserialize)]
+pub struct Timber {
+    pub splice: Splice,
+    pub stick: Vec<Stick>,
+    pub ruler: TimberRuler,
+}
+
+/// data/timber.toml, read once.
+pub fn timber() -> &'static Timber {
+    static T: std::sync::OnceLock<Timber> = std::sync::OnceLock::new();
+    T.get_or_init(|| toml::from_str(include_str!("../data/timber.toml")).unwrap_or_else(|e| panic!("timber.toml: {e}")))
 }
 
 fn family_sf(f: &str) -> (f64, f64) {
@@ -414,7 +503,7 @@ pub fn write_routes(c: &mut Ctx) {
                 ins.push((g, *kg));
             }
             let (l, p) = crate::rules::Builder::hours(1.0, 1.0);
-            c.make("material", format!("mix {}", m.name), ins, vec![(m.good, 1.0)], (l, p), vec![], Req { t_c: 0.0, keys: m.keys.clone(), engine: 0.0 }, Some(mi));
+            c.make("material", format!("mix {}", m.name), ins, vec![(m.good, 1.0)], (l, p), vec![], Req { t_c: 0.0, keys: m.keys.clone(), engine: 0.0, ..Req::default() }, Some(mi));
             continue;
         }
         for r in m.spec.route.clone() {
@@ -502,5 +591,5 @@ pub fn write_route(c: &mut Ctx, mi: usize, r: &RouteSpec) -> Option<usize> {
     keys.extend(m.keys.iter().copied());
     keys.sort();
     keys.dedup();
-    c.make("material", format!("{} by {}", m.name, r.name), ins, vec![(m.good, 1.0)], (l, p), vec![], Req { t_c: r.t_c, keys, engine: 0.0 }, Some(mi))
+    c.make("material", format!("{} by {}", m.name, r.name), ins, vec![(m.good, 1.0)], (l, p), vec![], Req { t_c: r.t_c, keys, engine: 0.0, ..Req::default() }, Some(mi))
 }
