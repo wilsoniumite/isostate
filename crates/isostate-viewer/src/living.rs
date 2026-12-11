@@ -3381,8 +3381,8 @@ mod tests {
     /// Americas' alone. The watered ground is green the year round, the desert bare pale earth and
     /// rock; its trees are never bare (no `Place::leafing`); its dates are out from the middle of
     /// August to the middle of October as the months cool, later on colder land. Its animals are
-    /// the fox, the golden wolf, the Egyptian mongoose and the Cape hare: not the rabbit or the
-    /// rhesus macaque, which want more rain, and not the otter or the tiger, whose months these
+    /// the fox, the golden wolf, the Egyptian mongoose and the Cape hare, and the herds'
+    /// dromedaries out over the desert: not the rabbit or the rhesus macaque, which want more rain, and not the otter or the tiger, whose months these
     /// are but who would be too few on its land (`SCARCE`); and none of its own, plant or animal,
     /// at another real place.
     #[test]
@@ -3474,9 +3474,9 @@ mod tests {
         assert!(place.temperature_at(day(6, 20.0)) > place.temperature_at(day(9, 10.0)) && ripe(day(6, 20.0), 0.0) == 0.0);
         assert!(ripe(day(8, 22.0), 1.0) < 0.5 && ripe(day(8, 22.0), 0.0) >= 0.5);
         assert!(ripe(day(10, 17.0), 1.0) >= 0.5 && ripe(day(10, 17.0), 0.0) < 0.5);
-        // the animals: its own three and the fox
+        // the animals: its own three, the fox and the dromedary
         let at = |place: &Place| -> Vec<&str> { cat.animals.iter().filter(|a| a.suits_place(place) > 0.5).map(|a| a.name.as_str()).collect() };
-        assert_eq!(at(place), ["fox", "golden wolf", "egyptian mongoose", "cape hare"]);
+        assert_eq!(at(place), ["fox", "golden wolf", "egyptian mongoose", "cape hare", "dromedary"]);
         let animal = |name: &str| cat.animals.iter().find(|a| a.name == name).unwrap_or_else(|| panic!("no animal {name}"));
         // the otter and the tiger would take its months, but neither is of the Sahara and Arabia
         for name in ["otter", "tiger"] {
@@ -3485,10 +3485,10 @@ mod tests {
         for name in ["rabbit", "rhesus macaque"] {
             assert!(animal(name).suits(&Climate { wetness: 1.0, ..c }) > 0.5 && animal(name).suits_place(place) == 0.0, "{name}: too dry for it");
         }
-        // on the showcase's land, as much of each kind of ground as it has, the four kept
+        // on the showcase's land, as much of each kind of ground as it has, the five kept
         let land = [7.0, 12.0, 38.0, 42.0, 0.15, 1.0];
         let kept: Vec<&str> = cat.animals.iter().zip(cat.common_animals(place, &land)).filter(|&(_, k)| k).map(|(a, _)| a.name.as_str()).collect();
-        assert_eq!(kept, ["fox", "golden wolf", "egyptian mongoose", "cape hare"]);
+        assert_eq!(kept, ["fox", "golden wolf", "egyptian mongoose", "cape hare", "dromedary"]);
         // the mongoose by the water, the hare on the desert and the fields' edge, the wolf
         // everywhere but the marsh; none of them at another real place
         let mongoose = animal("egyptian mongoose");
@@ -3974,7 +3974,8 @@ mod tests {
     /// and shrubs, nor the saltbush and the creosote of the other deserts, which the soft edges of
     /// their climates' limits would have let in. The saltcedar pink from May to the summer's peak;
     /// the luobuma's pink over the floodplain in June. Its animals: the Yarkand deer, the goitered
-    /// gazelle, the Yarkand hare, the wild boar and the fox, every one kept on the showcase's land
+    /// gazelle, the Yarkand hare, the wild boar, the fox and the herds' Bactrian camels on the
+    /// desert's edge, every one kept on the showcase's land
     /// and about in winter, the otter too few on it (its shores a narrow strip along the river, as
     /// Hustai's are along the Tuul); none of its own at another real place.
     #[test]
@@ -4016,21 +4017,21 @@ mod tests {
         for (m, d, out) in [(5, 15.0, false), (6, 15.0, true), (8, 15.0, false)] {
             assert_eq!(place.bloom(flower.blooms, day(m, d), 0.0) > 0.4, out, "on {d} {m}");
         }
-        // the animals: its five, and the otter, whose months and region it has, too few on its
-        // land to be kept; the five on the showcase's land, as much of each kind of ground as it
+        // the animals: its six, and the otter, whose months and region it has, too few on its
+        // land to be kept; the six on the showcase's land, as much of each kind of ground as it
         // has, every one kept and about in winter
         let at = |place: &Place| -> Vec<&str> { cat.animals.iter().filter(|a| a.suits_place(place) > 0.5).map(|a| a.name.as_str()).collect() };
-        let five = ["fox", "yarkand deer", "goitered gazelle", "yarkand hare", "wild boar"];
-        assert_eq!(at(place), ["fox", "otter", "yarkand deer", "goitered gazelle", "yarkand hare", "wild boar"]);
+        let six = ["fox", "yarkand deer", "goitered gazelle", "yarkand hare", "wild boar", "bactrian camel"];
+        assert_eq!(at(place), ["fox", "otter", "yarkand deer", "goitered gazelle", "yarkand hare", "wild boar", "bactrian camel"]);
         let k = |name: &str| cat.animals.iter().position(|a| a.name == name && a.suits_place(place) > 0.0).unwrap_or_else(|| panic!("no {name} here"));
         let land = [1.6, 270.0, 940.0, 351.0, 5.8, 11.3];
         let kept: Vec<&str> = cat.animals.iter().zip(cat.common_animals(place, &land)).filter(|&(_, k)| k).map(|(a, _)| a.name.as_str()).collect();
-        assert_eq!(kept, five);
+        assert_eq!(kept, six);
         let winter = cat.homes(place, true);
-        assert!(five.iter().all(|n| winter[k(n)].iter().any(|&h| h > 0.0)));
+        assert!(six.iter().all(|n| winter[k(n)].iter().any(|&h| h > 0.0)));
         // none of its own at another real place's island
         for other in islands_but(cat, "Tarim") {
-            for name in &five[1..] {
+            for name in &six[1..] {
                 assert_eq!(cat.animals[k(name)].suits_place(other), 0.0, "{name} at {}", other.name);
             }
             for name in ours {
@@ -4821,6 +4822,48 @@ mod tests {
             let shares = cat.shares_on(&station.climate(), site);
             let i = (0..shares.len()).max_by(|&a, &b| shares[a].total_cmp(&shares[b])).unwrap();
             assert_eq!(cat.plants[i].name, most, "{name}, {}: {shares:?}", site.name());
+        }
+    }
+
+    /// The large grazers of the cold and the dry (the second of the missing biota's list; Lexi, 11
+    /// December 2026: "start adding"), each kept by its own land and not by its neighbour's: the
+    /// bison on the plains and in the boreal north, not in Europe's wetter forest, which is the
+    /// wisent's at Białowieża, and the wisent at none of Europe's other towns, whose winters are
+    /// too mild or summers too short; the musk ox on the tundra and not on the forest's edge at
+    /// Churchill; the guanaco on the steppe and in the matorral, not in Valdivia's rain forest;
+    /// the camels on the deserts' edges, the Bactrian in the cold and the dromedary in the hot,
+    /// neither at the other's.
+    #[test]
+    fn the_large_grazers_keep_to_their_own_lands() {
+        let cat = Catalogue::standard();
+        let at = |name: &str| -> Vec<&str> {
+            let p = cat.place(name).or_else(|| cat.stations.iter().find(|s| s.name == name)).unwrap_or_else(|| panic!("no {name}"));
+            cat.animals.iter().filter(|a| a.suits_place(p) > 0.5).map(|a| a.name.as_str()).collect()
+        };
+        for (name, has, not) in [
+            ("Denver", &["bison"][..], &["wisent", "musk ox"][..]),
+            ("Yellowknife", &["bison"], &["musk ox"]),
+            ("Białowieża", &["wisent"], &["bison"]),
+            ("London", &[], &["wisent"]),
+            ("Coalbrookdale", &[], &["wisent"]),
+            ("Uppsala", &[], &["wisent"]),
+            ("Utqiagvik", &["musk ox"], &["bison"]),
+            ("Churchill", &[], &["musk ox"]),
+            ("Punta Arenas", &["guanaco"], &[]),
+            ("Santiago", &["guanaco"], &[]),
+            ("Valdivia", &[], &["guanaco"]),
+            ("Kashgar", &["bactrian camel"], &["dromedary"]),
+            ("Astrakhan", &["bactrian camel"], &["dromedary"]),
+            ("Khartoum", &["dromedary"], &["bactrian camel"]),
+            ("Alice Springs", &["dromedary"], &[]),
+        ] {
+            let here = at(name);
+            for a in has {
+                assert!(here.contains(a), "{a} at {name}: {here:?}");
+            }
+            for a in not {
+                assert!(!here.contains(a), "no {a} at {name}: {here:?}");
+            }
         }
     }
 

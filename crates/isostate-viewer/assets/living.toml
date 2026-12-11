@@ -3364,7 +3364,9 @@ growing = [1500, 99999]
 # most common medium-sized carnivore in Egypt", is the catalogue's fox above,
 # on the fields' and the desert's edges, the canals' banks and in the wadis;
 # drawn as it is, a little slighter and sandier than the High Coast's, which
-# the far view does not tell apart. Left out: the jungle cat of the reeds and
+# the far view does not tell apart. Since the eighty-third round the
+# dromedary too, the herds' that go out over the desert (its row is with the
+# missing biota's, at the end). Left out: the jungle cat of the reeds and
 # the cane, too few over the whole land (some 0.06 to the square kilometre);
 # the dorcas gazelle, the fennec, Rüppell's fox and the striped hyena, gone
 # from the desert by the city or never there (none of them in the catalogue);
@@ -5313,10 +5315,12 @@ dry_months = [6, 12]
 # The Tarim's animals: the Yarkand deer, the river's red deer, some thousands
 # along the Tarim and its feeders; the goitered gazelle of the desert's edge;
 # the Yarkand hare, the basin's own; and the wild boar of the reeds and the
-# thickets; with the catalogue's red fox. Left out: the wolf and the jungle
-# cat, too few to keep (living.rs `SCARCE`); the wild camel, of the Lop Nur's
-# desert far to the east; and the Caspian tiger, the last of which were shot
-# in the Tarim's tugai in the 1910s. The numbers are round ones from what is
+# thickets; with the catalogue's red fox, and since the eighty-third round
+# the Bactrian camel, the herds' that range the desert's edge (its row is
+# with the missing biota's, below). Left out: the wolf and the jungle cat,
+# too few to keep (living.rs `SCARCE`); the wild camel, of the Lop Nur's
+# desert far to the east and too few anywhere to see; and the Caspian tiger,
+# the last of which were shot in the Tarim's tugai in the 1910s. The numbers are round ones from what is
 # generally written of them; no survey of the reach was read for this.
 
 # The Yarkand deer (Cervus hanglu yarkandensis), the Tarim red deer, 1.2 to
@@ -6047,6 +6051,226 @@ coldest = [-12, 3]
 warmest = [17, 26]
 wetness = [0.15, 0.75]
 
+# The second of the list: the large grazers of the cold and the dry. Of the
+# planets' land the cold deserts, the steppes, the continental forests and
+# the tundra had no row of the role ("large herbivore": the elephants and the
+# wild cattle, both of the tropics), and no grazer of the camels' and the
+# llamas' kind. Each is drawn as one of the eighty-second round's forms
+# (isostate-gen fauna.rs). GBIF's records of these within 100 km of a place
+# or station are few, and many of a zoo's or a farm's: what they say is given
+# with each, and the ranges are what is generally written of them.
+
+# The Bactrian camel, 1.8 to 2.3 m to its humps: brown, darker and shaggy in
+# winter, its long hair on its humps, its throat and its forearms, which it
+# sheds in great hanks in the spring. Of the cold deserts of Central Asia: the
+# wild camel (Camelus ferus), some thousand in the Mongolian Gobi and some six
+# hundred in the Lop Nur's and the Taklamakan's eastern desert, too few
+# anywhere to see (living.rs `SCARCE`); and the herds' camels (C.
+# bactrianus), which range free over the Gobi and the Tarim's and the
+# Caspian's semi-deserts most of the year: Mongolia's some half million, the
+# most of them in its southern provinces, half to one to the square
+# kilometre there, and fewer in the Tarim's basin and on the Caspian's
+# steppe. The row is of the two: a game's cold deserts have their camels as
+# the Earth's have had them for four thousand years. Of the desert and the
+# desert-steppe, not the grassy steppe (Hustai's and Ulaanbaatar's months are
+# too wet for it); on the gravel plains and among the saxaul and the
+# tamarisk, which it browses, and down to the water, but little in the
+# poplars' forest. A few to a dozen together, the calves among them, born in
+# the spring. GBIF has 4 near Hustai, 6 near
+# Ulaanbaatar and 1 near Kashgar; none near the Tarim's reach or Astrakhan.
+[[animal]]
+name = "bactrian camel"
+lineage = "camels"
+form = "bactrian camel"
+density = 0.4
+summer = { rock = 0.3, dry = 1.0, fresh = 0.5, moist = 0.2, wet = 0.05, shore = 0.3 }
+winter = { rock = 0.2, dry = 1.0, fresh = 0.5, moist = 0.15, shore = 0.2 }
+# a cow or a few and their calves, a bull with them
+group = [2, 12]
+young = 0.6
+young_share = 0.25
+realms = ["central asia"]
+coldest = [-25, 0]
+warmest = [18, 30]
+wetness = [0, 0.3]
+
+# The dromedary (Camelus dromedarius), 1.8 to 2 m to its hump: sandy, one
+# hump, its legs longer and its coat shorter than the Bactrian's. No wild
+# one is left; the herds' range free over the Sahara's and Arabia's deserts
+# and the Sahel, the Maghreb's south and the Thar (some 35 million in all),
+# and in Australia's centre they have gone wild since the cameleers'
+# camels were let go in the 1920s and 1930s, up to a million before the
+# culls of 2009 to 2013 (about a third to the square kilometre over its
+# deserts, and more about the waters) and some three hundred thousand
+# since. A game's hot
+# deserts have them as the Earth's do. Of the gravel and the sand, the
+# wadis' acacias and the saltbush; down to the water, little in the
+# fields.
+# GBIF has 43 near Alice Springs, 6 near Marrakech and 2 near Cairo.
+[[animal]]
+name = "dromedary"
+lineage = "camels"
+form = "dromedary"
+density = 0.4
+summer = { rock = 0.4, dry = 1.0, fresh = 0.6, moist = 0.2, shore = 0.3 }
+# a few to a dozen and more, the cows and their calves, a bull with them
+group = [2, 15]
+young = 0.6
+young_share = 0.25
+realms = ["sahara and arabia", "mediterranean", "australia"]
+coldest = [8, 28]
+warmest = [26, 38]
+wetness = [0, 0.3]
+
+# The bison (Bison bison), the bull 1.7 to 1.9 m at his hump and the cow
+# 1.5: brown, its head, its hump and its forequarters under a cape of
+# longer, darker hair, darker and woollier in winter; the calves red for
+# their first months. Of the plains and the northern parkland: the plains
+# bison of Yellowstone, the Henry Mountains, the Black Hills and the
+# reserves of the plains, and the wood bison of Canada's north, Wood Buffalo
+# and the Mackenzie's herd, and of Alaska's Innoko since 2015. Some half
+# to one to the square kilometre where most at home (Yellowstone's northern
+# range in winter); the cows and their calves in herds of tens, the bulls
+# apart or in twos and threes but in the rut, in July and August. Of the
+# grass of the uplands and the valleys, to the valleys and the windswept
+# slopes in winter. GBIF has 789 near Denver (the Rocky Mountain Arsenal's
+# and the Genesee herd's), 24 near Santa Fe, 6 near Flagstaff (the House
+# Rock herd's), 27 near Yellowknife and 1 near Fairbanks. Its months are of
+# the cold and the dry interior; where the summer is wet, the wisent's.
+[[animal]]
+name = "bison"
+lineage = "wild cattle"
+form = "bison"
+density = 0.6
+summer = { rock = 0.1, dry = 1.0, fresh = 1.0, moist = 0.8, wet = 0.3, shore = 0.3 }
+winter = { rock = 0.1, dry = 0.8, fresh = 1.0, moist = 0.6, wet = 0.1, shore = 0.2 }
+winter_cold = 0.85
+# the cows and their calves in a herd; the bulls apart
+group = [4, 30]
+winter_group = [3, 20]
+young = 0.6
+young_share = 0.25
+realms = ["western north america", "north american arctic"]
+coldest = [-30, 2]
+warmest = [15, 27]
+wetness = [0.25, 0.95]
+
+# The wisent (Bison bonasus), Europe's bison, the bull to 1.9 m: taller on
+# its legs than the American bison and its hump lower, its head carried
+# higher. Hunted out of the wild by 1927 and bred back from the few left in
+# zoos; some 7,000 free again, the most in Białowieża's forest on the Polish and
+# Belarusian border (some 800 on the Polish side's 600 km², about one to the
+# square kilometre), and in Lithuania, Ukraine, Romania, the Carpathians and
+# the Caucasus, and a few let go in Germany's and the Netherlands' woods.
+# Of the mixed forest and its meadows and clearings, to the meadows and the
+# hay put out in winter, where the herds gather; a cow and her calves with a
+# few others, ten or so, the bulls apart. GBIF has 33 near Coalbrookdale
+# (the safari park's) and 4 near London; England's winters are too mild for
+# it, and Uppsala's summers too short.
+[[animal]]
+name = "wisent"
+lineage = "wild cattle"
+form = "wisent"
+density = 1.0
+summer = { rock = 0.1, dry = 0.6, fresh = 1.0, moist = 0.9, wet = 0.4, shore = 0.3 }
+winter = { rock = 0.05, dry = 0.5, fresh = 1.0, moist = 0.8, wet = 0.2, shore = 0.2 }
+# the cows and their calves; the bulls apart; together in winter
+group = [3, 12]
+winter_group = [5, 25]
+young = 0.6
+young_share = 0.25
+realms = ["europe"]
+coldest = [-10, 1]
+warmest = [16, 22]
+growing = [1650, 3500]
+wetness = [0.6, 1.6]
+
+# The musk ox (Ovibos moschatus), 1.1 to 1.5 m at the shoulder: near black
+# under a skirt of long guard hair to its hooves, a pale saddle and pale
+# stockings, its horns down beside its face and up at their tips, the
+# bull's met in a boss over his brow; its underwool, the qiviut, shed in
+# the spring. Of the American Arctic's tundra and Greenland's, from Banks
+# Island and the Thelon to the North Slope and Nunivak (Alaska's were shot
+# out by the 1890s and brought back from Greenland in the 1930s), and
+# brought again to the Taimyr, Wrangel Island and Norway's Dovrefjell
+# (Svalbard's, let go in 1929, were gone by the 1970s). Some half to one to
+# the square kilometre where most at home (Banks Island's); in the river
+# valleys' sedge meadows and willows in summer, in winter on the uplands
+# where the wind keeps the snow thin, its herds larger. GBIF has 1 near
+# Utqiagvik, 3 near Yellowknife, 6 near Fairbanks (the university's) and 2
+# near Svalbard (of the ones let go); none near Churchill, whose summers are
+# too warm for it.
+[[animal]]
+name = "musk ox"
+lineage = "musk oxen"
+form = "musk ox"
+density = 0.5
+summer = { rock = 0.3, dry = 0.6, fresh = 0.8, moist = 1.0, wet = 0.7, shore = 0.6 }
+winter = { rock = 0.6, dry = 1.0, fresh = 0.7, moist = 0.3, wet = 0.1, shore = 0.3 }
+# the cows and their calves with a bull or two; the larger in winter
+group = [3, 15]
+winter_group = [8, 30]
+young = 0.6
+young_share = 0.25
+realms = ["north american arctic", "siberia"]
+coldest = [-40, -8]
+warmest = [2, 10.5]
+
+# The guanaco (Lama guanicoe), 1.1 m at the shoulder: cinnamon, white
+# beneath, its face grey, its neck long and its head carried high. Of the
+# Patagonian steppe and Tierra del Fuego, the Andes up to 4,000 m and more
+# and the Atacama's fog-fed hills, from the Peruvian Andes to Navarino; some
+# two million, the most on Patagonia's steppe, a few to the square
+# kilometre and tens in Torres del Paine's valleys. A family of a male and
+# his females and their young, the chulengos born in the summer; the young
+# males in herds of their own; in winter together in larger herds. Of the
+# open steppe and the slopes, the shrubs' and the bunchgrass's, down to the
+# meadows by the water. GBIF has 119 near Punta Arenas and 32 near
+# Santiago (the Andes' front range); none near Valdivia, whose forest is
+# too wet for it, or Buenos Aires.
+[[animal]]
+name = "guanaco"
+lineage = "llamas"
+form = "guanaco"
+density = 3.0
+summer = { rock = 0.4, dry = 1.0, fresh = 0.9, moist = 0.6, wet = 0.2, shore = 0.4 }
+winter = { rock = 0.3, dry = 1.0, fresh = 0.9, moist = 0.5, wet = 0.1, shore = 0.4 }
+# a family, its male and his females and their young; the larger in winter
+group = [3, 12]
+winter_group = [5, 30]
+young = 0.65
+young_share = 0.3
+realms = ["patagonia"]
+coldest = [-3, 14]
+warmest = [8, 26]
+wetness = [0.1, 1.0]
+
+# The vicuña (Vicugna vicugna), 0.9 m at the shoulder: the guanaco's build
+# smaller and finer, pale cinnamon, a white bib on its chest. Of the puna,
+# the high Andes' grassland from 3,500 to 5,000 m in Peru, Bolivia, Chile's
+# north and Argentina's, cold the year round and dry in its winter; brought
+# back from some 6,000 in the 1960s to some half a million, a few to ten to
+# the square kilometre (Pampa Galeras's). A family of a male and his
+# females and their crias; in the dry season to the bofedales, the puna's
+# wet cushions and meadows, which keep green. No station of the catalogue
+# is of the puna's months, so it lives on a planet's cold, dry-wintered
+# highlands only. GBIF has 1 near Santiago.
+[[animal]]
+name = "vicuña"
+lineage = "llamas"
+form = "vicuña"
+density = 3.0
+summer = { rock = 0.3, dry = 1.0, fresh = 1.0, moist = 0.9, wet = 0.6, shore = 0.2 }
+dry = { rock = 0.2, dry = 0.5, fresh = 0.7, moist = 1.0, wet = 1.0, shore = 0.2 }
+# a family, its male and his females and their crias
+group = [3, 10]
+young = 0.75
+young_share = 0.35
+realms = ["patagonia"]
+coldest = [-6, 5]
+warmest = [5, 12]
+dry_months = [4, 10]
+
 # ---------------------------------------------------------------------------
 # The stations (Lexi, 9 December 2026: "Work on sectioning and adding realms to
 # combat the unrealistic blending of biomes, then add the interim animals and
@@ -6348,6 +6572,17 @@ region = "europe"
 latitude = 59.9
 temperature = [-3.3, -3.5, -0.2, 5.0, 10.4, 14.9, 17.8, 16.4, 11.6, 6.1, 1.8, -1.6]
 rain = [40, 29, 28, 31, 40, 60, 70, 70, 50, 55, 50, 45]
+
+# East of Uppsala and Coalbrookdale: the mixed lowland forest of Białowieża,
+# on the Polish and Belarusian border, the last of the lowland's old forest,
+# oak, hornbeam, lime and ash with the spruce and the pine, the alder in its
+# wet hollows; and the wisent's.
+[[station]]
+name = "Białowieża"
+region = "europe"
+latitude = 52.7
+temperature = [-3.6, -2.6, 1.0, 7.6, 13.1, 16.3, 18.2, 17.4, 12.6, 7.4, 2.6, -1.6]
+rain = [36, 32, 36, 39, 62, 70, 86, 66, 55, 45, 41, 40]
 
 # Between Coalbrookdale and Doñana: Aquitaine's oak woods (and the Landes'
 # maritime pine on their sands, which the catalogue does not grow on stone).
@@ -7148,6 +7383,40 @@ role = "large herbivore"
 age = 7
 sea = "none"
 earth = "east africa"
+
+# The camels (Camelus): the Bactrian and the dromedary. The camels began in
+# North America and lived there till the Ice Age's end; their forebears
+# came over the Bering land to Asia some seven million years ago, and the
+# two living ones' last common one lived some five million years ago in
+# Asia. Of the deserts; they crossed no sea.
+[[lineage]]
+name = "camels"
+role = "large herbivore"
+age = 5
+sea = "none"
+earth = "central asia"
+
+# The llamas (the Lamini): the guanaco and the vicuña, and the herds' llama
+# and alpaca, made of them. Their forebears came down into South America
+# when the isthmus joined, some three million years ago, and their last
+# common one lived in the Andes. Grazers, of the open steppe and the puna.
+[[lineage]]
+name = "llamas"
+role = "grazer"
+age = 3
+sea = "none"
+earth = "patagonia"
+
+# The musk oxen (Ovibos): one kind left, of Asia's north a million years ago
+# and more and over the Bering land to America, gone from the Old World
+# but where it was brought again. The ruler starts it in the American
+# Arctic, where its living ones are from.
+[[lineage]]
+name = "musk oxen"
+role = "large herbivore"
+age = 1
+sea = "none"
+earth = "north american arctic"
 
 [[lineage]]
 name = "hippos"
