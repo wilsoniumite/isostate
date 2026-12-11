@@ -615,6 +615,20 @@ pub struct Fauna {
     pub guanaco_white: Colour,
     pub guanaco_face: Colour,
     pub vicuna: Colour,
+    pub wolf: Colour,
+    pub wolf_winter: Colour,
+    pub wolf_saddle: Colour,
+    pub wolf_legs: Colour,
+    pub wolf_pale: Colour,
+    pub wolf_dark: Colour,
+    pub brown_bear: Colour,
+    pub brown_bear_pale: Colour,
+    pub brown_bear_dark: Colour,
+    pub black_bear: Colour,
+    pub black_bear_muzzle: Colour,
+    pub puma: Colour,
+    pub puma_pale: Colour,
+    pub puma_dark: Colour,
 }
 
 #[derive(Deserialize, Clone, Debug)]

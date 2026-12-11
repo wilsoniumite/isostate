@@ -1326,6 +1326,28 @@ guanaco = "#b07a4c"
 guanaco_white = "#ebe6dc"
 guanaco_face = "#55504d"
 vicuna = "#c7955d"
+# (the missing biota's third: the big hunters of the north)
+# the grey wolf: grizzled grey over tawny legs, its saddle darker, its face
+# and underparts pale, its tail's tip black; paler and thicker in winter
+wolf = "#8c8478"
+wolf_winter = "#9d978d"
+wolf_saddle = "#4d4740"
+wolf_legs = "#a98e6b"
+wolf_pale = "#e0d9cb"
+wolf_dark = "#221f1c"
+# the brown bear: brown, grizzled paler over its hump and shoulders, its
+# legs darker
+brown_bear = "#5e4128"
+brown_bear_pale = "#a8875d"
+brown_bear_dark = "#2e2118"
+# the American black bear: black, its muzzle tan
+black_bear = "#1b1918"
+black_bear_muzzle = "#9a7550"
+# the puma: tawny grey-brown, white at its muzzle, chin and belly, black at
+# its muzzle's sides, its ears' backs and its tail's tip
+puma = "#a88a68"
+puma_pale = "#e8e0d2"
+puma_dark = "#2a231e"
 
 [water]
 river = "#5d9fc4"
