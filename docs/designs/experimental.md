@@ -26,6 +26,7 @@ its own piece landed with.
 | `tree.causes` | Causes | technology discovered by its causes, not after a year; the years abroad are history's (`data/abroad_history.toml`, read against sources on 11 December) | [../rules/causes.md](../rules/causes.md) |
 | `state.book = "history"` | Acts | history's book of acts: schools, pensions, the roads on the rates and the universities in the years they came, England's on the settled island and New Zealand's at landfall | [../rules/state.md](../rules/state.md), "History's book" |
 | `firms.by_month` | Reviews | each firm reviewed in its own month, each town's entry in its own month | [../rules/works.md](../rules/works.md), part K |
+| `ways.rail_radius` | Curves | the railway's course turns no tighter than 264 m, the least radius of the main lines on a bank its engines could take, so the knots in mountain lines are gone. Not the game's yet: the line it leaves is dearer than the bound set before it was measured, with 1.12 to 1.16 times the km on viaducts against 1.10 (the settled island by 2050, landfall from 1850), and 5.8 to 7.4 more links in a hundred laid straight or not found against 1. Added 11 December 2026 | [../rules/rail-course.md](../rules/rail-course.md), "The least radius" |
 
 `abroad.ideas` and `tree.causes` together are "ideas that come by sea at
 history's years": the first alone reads the game's own table of years abroad,
@@ -95,7 +96,7 @@ rules have changed where its orders could not all be given again.
 ## Where it shows
 
 - **The start page**: Rules, under Start, with its tooltip, and the line
-  under it ("5 newer systems on. Not yet through the checks."). The command at
+  under it ("6 newer systems on. Not yet through the checks."). The command at
   the page's foot says `--experimental`.
 - **The command line**: `--experimental` for the viewer (a new game), and for
   `isostate-core run` and `sweep` (laid on the start, before `--params` and
