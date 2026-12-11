@@ -21,6 +21,7 @@ use serde::Deserialize;
 
 use crate::era::EraCtx;
 use crate::menu::{Kind, Menu, Row};
+use crate::Data;
 
 /// A row's hours in three of the five classes, for one unit of its main good (as `hauling::haul_hours`).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -103,16 +104,25 @@ pub fn kinds() -> &'static [KindHand] {
 }
 
 /// The lot a good comes in: a waggon for ore, crushed ore and minerals (coal, stone, wood), a cartload
-/// otherwise. None for what is not weighed and paid for by the lot: energy, air and water, and products,
-/// which hold no atoms (a metre of bridge is no lot).
-pub fn lot_kg(m: &Menu, g: usize, r: &Rates) -> Option<f64> {
+/// otherwise. None for what is not weighed and paid for by the lot: energy, air and water, products, which
+/// hold no atoms (a metre of bridge is no lot), and the fluids drawn from wells, brines and the sea, which
+/// run by pipe and channel.
+pub fn lot_kg(m: &Menu, d: &Data, g: usize, r: &Rates) -> Option<f64> {
     let good = &m.goods[g];
-    if good.atoms.is_empty() || good.is_free() || good.is_energy() {
+    if good.atoms.is_empty() || good.is_free() || good.is_energy() || fluid(m, d, g) {
         return None;
     }
     match good.kind {
         Kind::Ore(_) | Kind::Crushed(_) | Kind::Mineral(_) => Some(r.waggon_lot_kg),
         _ => Some(r.road_lot_kg),
+    }
+}
+
+/// Is a good a fluid drawn up a bore or from the sea (an ore of a well, a brine or the sea)?
+pub fn fluid(m: &Menu, d: &Data, g: usize) -> bool {
+    match m.goods[g].kind {
+        Kind::Ore(i) | Kind::Crushed(i) => d.ores.get(i).is_some_and(|o| matches!(d.deposits[o.deposit].method.as_str(), "well" | "brine" | "sea")),
+        _ => false,
     }
 }
 
@@ -123,10 +133,11 @@ pub fn varies(m: &Menu, g: usize) -> bool {
     matches!(m.goods[g].kind, Kind::Ore(_) | Kind::Crushed(_))
 }
 
-/// A row's mass on its larger side, kg a unit of activity (one, for a row with any material: rows are
-/// scaled so at `Menu::add_row`).
+/// The charge a row puts through its vessel, kg a unit of activity: the mass of its larger side, leaving out
+/// energy and the air and water drawn free (blown or run through a vessel, never charged into it). About one
+/// for most rows, which are scaled to one kilogram of their larger side at `Menu::add_row`.
 pub fn larger_side(m: &Menu, row: &Row) -> f64 {
-    let mass = |l: &[(usize, f64)]| l.iter().filter(|x| !m.goods[x.0].is_energy()).map(|x| x.1).sum::<f64>();
+    let mass = |l: &[(usize, f64)]| l.iter().filter(|x| !m.goods[x.0].is_energy() && !m.goods[x.0].is_free()).map(|x| x.1).sum::<f64>();
     mass(&row.ins).max(mass(&row.outs))
 }
 
@@ -164,7 +175,7 @@ pub fn per_activity(cx: &EraCtx, m: &Menu, of: &[Option<usize>]) -> Vec<Reading>
                 // the stoker: the fuel is the burning row's first input, a material (an electric fire and heat let
                 // down from a hotter band have none)
                 if let Some(&(g, q)) = row.ins.first() {
-                    if lot_kg(m, g, rt).is_some() {
+                    if lot_kg(m, cx.d, g, rt).is_some() {
                         o.tend = rt.stoker_h_t * q / 1000.0;
                     }
                 }
@@ -183,7 +194,7 @@ pub fn per_activity(cx: &EraCtx, m: &Menu, of: &[Option<usize>]) -> Vec<Reading>
         if kh.reads("clerk") {
             let mut lots = 0.0;
             for &(g, q) in row.ins.iter().chain(&row.outs) {
-                if let Some(lot) = lot_kg(m, g, rt) {
+                if let Some(lot) = lot_kg(m, cx.d, g, rt) {
                     lots += q / lot;
                 }
             }
@@ -193,7 +204,7 @@ pub fn per_activity(cx: &EraCtx, m: &Menu, of: &[Option<usize>]) -> Vec<Reading>
             let mut assay = 0.0;
             for &(g, q) in &row.ins {
                 if varies(m, g) {
-                    if let Some(lot) = lot_kg(m, g, rt) {
+                    if let Some(lot) = lot_kg(m, cx.d, g, rt) {
                         assay += rt.assay_h * q / lot;
                     }
                 }
