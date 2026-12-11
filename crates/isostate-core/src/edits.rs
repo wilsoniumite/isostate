@@ -1151,7 +1151,7 @@ pub fn tech_of_method(C: &Content, m: usize) -> Option<usize> {
 /// The works of town t that make good g, standing now: the smallest plant
 /// first, and of two alike the newer. "Close one" closes the first.
 pub fn kind_works(st: &State, C: &Content, t: usize, g: usize) -> Vec<usize> {
-    let mut ws: Vec<usize> = (0..st.F_count).filter(|&f| st.f_alive[f] && st.f_town[f] == t && C.method_out[st.f_method[f]] == g).collect();
+    let mut ws: Vec<usize> = (0..st.F_count).filter(|&f| st.f_alive[f] && st.f_town[f] == t && C.method_makes(st.f_method[f], g)).collect();
     ws.sort_by(|&a, &b| st.f_K[a].total_cmp(&st.f_K[b]).then(b.cmp(&a)));
     ws
 }
@@ -1206,7 +1206,7 @@ fn kind_plan(sim: &Sim, t: usize, good: &str) -> Result<(usize, Vec<usize>, Vec<
         return Err(format!("there is no good called {good:?}"));
     };
     town_ok(sim, t)?;
-    let ms: Vec<usize> = (0..C.M).filter(|&m| C.method_out[m] == g).collect();
+    let ms: Vec<usize> = (0..C.M).filter(|&m| C.method_makes(m, g)).collect();
     if ms.is_empty() {
         return Err(format!("no works in this region makes {}", C.good_label[g].to_lowercase()));
     }
@@ -1281,7 +1281,7 @@ pub fn best_build(sim: &Sim, t: usize, g: usize) -> Result<Offer, String> {
     let mut why: Vec<String> = Vec::new();
     let mut best: Option<Offer> = None;
     let district: Vec<usize> = (0..st.N).filter(|&c| st.catch[c] == t as i64 && families::buildable(st, c).is_ok()).collect();
-    for m in (0..C.M).filter(|&m| C.method_out[m] == g) {
+    for m in (0..C.M).filter(|&m| C.method_makes(m, g)) {
         if !(st.know[(t, m)] > 0.02) {
             why.push(format!("{} is not known in {place} yet", C.method_label[m]));
             continue;

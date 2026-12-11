@@ -126,13 +126,13 @@ pub fn delta_fields(st: &mut State, C: &Content, P: &Params) {
         is_src.iter_mut().for_each(|x| *x = false);
         let mut any = false;
         for (u, &s) in st.ex_sector.iter().enumerate() {
-            if C.sector_good[s] == g {
+            if C.sector_makes(s, g) {
                 is_src[st.ex_cell[u]] = true;
                 any = true;
             }
         }
         for f in 0..st.F_count {
-            if st.f_alive[f] && C.method_out[st.f_method[f]] == g && st.f_K[f] > 0.0 {
+            if st.f_alive[f] && C.method_makes(st.f_method[f], g) && st.f_K[f] > 0.0 {
                 is_src[st.f_cell[f]] = true;
                 any = true;
             }
@@ -178,7 +178,7 @@ pub fn sector_bids(st: &State, C: &Content, P: &Params, pbar: &Mat, wbar: &[f64]
     // 1 + c times as much there (None while the rule is off)
     let far = crate::far::read(st, P);
     for s in 0..NS {
-        let g = C.sector_good[s];
+        let outs = &C.sector_outputs[s];
         let a = C.sector_alpha[s];
         // sector_tfp and the wage factor depend only on the town
         let mut per_town: Vec<Option<(f64, f64, f64)>> = vec![None; T];
@@ -201,7 +201,8 @@ pub fn sector_bids(st: &State, C: &Content, P: &Params, pbar: &Mat, wbar: &[f64]
                 }
             };
             let dd = if ok { d[c] } else { 1e9 };
-            let npr = pbar[(t, g)] - crate::carriage::freight_at(st, P, t) * C.weight[g] * dd - in_unit;
+            // a run's revenue here: each output's price less its carriage to market
+            let npr = crate::content::revenue(outs, |g| pbar[(t, g)] - crate::carriage::freight_at(st, P, t) * C.weight[g] * dd) - in_unit;
             let good = ok && npr > 0.0 && f[c] > 0.0;
             if good {
                 let base = A * f[c] * npr;
@@ -453,7 +454,8 @@ pub fn update_land_use(st: &mut State, C: &Content, P: &Params, year: i64, pbar:
                 ex_lam.push(l);
                 ex_town.push(st.catch[c] as usize);
                 ex_field.push(crate::mines::unit_field(st, P, s, c, fields[s][c]));
-                ex_tau.push(crate::carriage::freight_at(st, P, st.catch[c] as usize) * C.weight[C.sector_good[s]] * st.dcatch[c]);
+                // a run's carriage to market: the same sum as its revenue, of each output's carriage
+                ex_tau.push(crate::content::revenue(&C.sector_outputs[s], |g| crate::carriage::freight_at(st, P, st.catch[c] as usize) * C.weight[g] * st.dcatch[c]));
                 let prev = old_lprev[s * N + c];
                 carried.push(if prev.is_nan() { 0.0 } else { prev });
             }

@@ -848,11 +848,14 @@ fn prices_go_with_trade(st: &mut State, C: &Content, P: &Params, share: &Mat) {
         if i < 0 || j < 0 || i == j || !(st.ex_out[u] > 0.0) || !st.pp_dcatch_was[c].is_finite() {
             continue;
         }
-        let (i, j, g) = (i as usize, j as usize, C.sector_good[st.ex_sector[u]]);
-        let saved = crate::carriage::freight_at(st, P, j) * C.weight[g] * (st.pp_dcatch_was[c] - st.dcatch[c]);
-        trade[(j, g)] += st.ex_out[u];
-        worth[(j, g)] += st.ex_out[u] * (st.price[(i, g)] - saved);
-        hoped[(j, g)] += st.ex_out[u] * (st.pexp[(i, g)] - saved);
+        let (i, j) = (i as usize, j as usize);
+        // each output's make, and what it fetches at either market less the carting saved
+        for (g, x) in crate::content::made(&C.sector_outputs[st.ex_sector[u]], st.ex_out[u]) {
+            let saved = crate::carriage::freight_at(st, P, j) * C.weight[g] * (st.pp_dcatch_was[c] - st.dcatch[c]);
+            trade[(j, g)] += x;
+            worth[(j, g)] += x * (st.price[(i, g)] - saved);
+            hoped[(j, g)] += x * (st.pexp[(i, g)] - saved);
+        }
     }
     for i in 0..T {
         for j in 0..T {

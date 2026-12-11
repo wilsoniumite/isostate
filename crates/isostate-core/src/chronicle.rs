@@ -1235,7 +1235,7 @@ fn closures(st: &State, C: &Content, P: &Params, ch: &mut ChronicleState, year: 
         let dw = ch.wage[k][t] / ch.wage[k - 1][t].max(1e-9) - 1.0;
         // what the commonest kind among them spends most on, and what that costs now
         let mut by_method: BTreeMap<usize, usize> = BTreeMap::new();
-        for &f in closed[t].iter().filter(|&&f| C.method_out[st.f_method[f]] == g) {
+        for &f in closed[t].iter().filter(|&&f| C.method_makes(st.f_method[f], g)) {
             *by_method.entry(st.f_method[f]).or_insert(0) += 1;
         }
         let m = *by_method.iter().max_by(|a, b| a.1.cmp(b.1).then(b.0.cmp(a.0))).expect("some made it").0;

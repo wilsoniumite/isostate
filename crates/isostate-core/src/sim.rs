@@ -320,7 +320,7 @@ pub fn seed_firms(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, pbar:
         }
         for &g in &plan {
             let target = need[(i, g)] * 1.25;
-            let meths: Vec<usize> = (0..C.M).filter(|&m| C.method_out[m] == g && C.tech_known[m]).collect();
+            let meths: Vec<usize> = (0..C.M).filter(|&m| C.method_makes(m, g) && C.tech_known[m]).collect();
             let mut best: Option<(f64, usize)> = None;
             for &m in &meths {
                 let K = target.min(2.0 * C.m_K0[m]);
@@ -351,7 +351,7 @@ pub fn seed_firms(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, pbar:
                 let j = crate::util::argmax(&ev.roi);
                 let rent_bid_one = ev.rent_bid[j];
                 let reason = firms::reason_record(st, i, m, cells[j], &ev, j, K_each, C.start_year - 1, "old");
-                let cost_m = K_each * pbar[(i, C.method_out[m])];
+                let cost_m = K_each * crate::content::revenue(&C.method_outputs[m], |g| pbar[(i, g)]);
                 let Some(fid) = firms::create_firm(
                     st,
                     C,

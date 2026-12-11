@@ -1004,9 +1004,9 @@ pub(crate) fn tree_waits(sim: &Sim, k: usize) -> String {
         let mut words = format!("{} made since {start}, {} of the {} it needs", lower(&C.good_label[g]), whole(made), whole(need));
         if made >= need {
             words.push_str(", met");
-        } else if !C.sector_good.contains(&g) {
+        } else if !(0..C.NS).any(|s| C.sector_makes(s, g)) {
             // the idea before it: no land makes the good, and no works that makes it is known anywhere
-            let makers: Vec<usize> = (0..C.M).filter(|&m| C.method_out[m] == g).collect();
+            let makers: Vec<usize> = (0..C.M).filter(|&m| C.method_makes(m, g)).collect();
             if !makers.is_empty() && !makers.iter().any(|&m| C.tech_known[m] || st.tech_year[m] >= 0) {
                 let names: Vec<String> = makers.iter().map(|&m| lower(&C.method_label[m])).collect();
                 let which = if makers.len() == 1 { "itself not found yet".to_string() } else { "none of them found yet".to_string() };

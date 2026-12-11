@@ -763,7 +763,7 @@ fn district_use(st: &State, C: &Content, c: usize) -> u8 {
         let x = st.ex_cell[u];
         if near(x) {
             let s = st.ex_sector[u];
-            let w = 12.0 * st.ex_out[u] * C.weight[C.sector_good[s]];
+            let w = 12.0 * st.ex_out[u] * crate::content::weight_of_run(C, &C.sector_outputs[s]);
             by_sector[s] += w;
             *land_flow.entry(x).or_insert(0.0) += w;
         }

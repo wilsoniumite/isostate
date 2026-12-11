@@ -256,7 +256,7 @@ pub fn hand_methods(C: &Content) -> Vec<Option<usize>> {
     (0..C.G)
         .map(|g| {
             (0..C.M)
-                .filter(|&m| C.method_out[m] == g && C.tech_known[m])
+                .filter(|&m| C.method_makes(m, g) && C.tech_known[m])
                 .max_by(|&a, &b| C.m_labor[a].total_cmp(&C.m_labor[b]))
         })
         .collect()
@@ -582,7 +582,7 @@ fn reckon(st: &State, C: &Content, P: &Params, year: i64, ga: &mut Gauges) -> Ga
     let build_total: f64 = build_g.iter().sum();
 
     // ---- what a wage buys: chained Fisher indexes on what households bought
-    let raw: Vec<bool> = (0..G).map(|g| C.sector_good.contains(&g)).collect();
+    let raw: Vec<bool> = (0..G).map(|g| (0..C.NS).any(|s| C.sector_makes(s, g))).collect();
     let mut qty = vec![0.0; G];
     let mut pr = vec![f64::NAN; G];
     for g in 0..G {
@@ -640,7 +640,7 @@ fn reckon(st: &State, C: &Content, P: &Params, year: i64, ga: &mut Gauges) -> Ga
     for g in 0..G {
         let (mut wm, mut out) = (0.0, 0.0);
         for &t in &towns {
-            for m in (0..M).filter(|&m| C.method_out[m] == g) {
+            for m in (0..M).filter(|&m| C.method_makes(m, g)) {
                 let r = &rec.methods[(t * M + m) * KM..(t * M + m + 1) * KM];
                 wm += 12.0 * f(r[mcol("hands")]);
                 out += f(r[mcol("out")]);

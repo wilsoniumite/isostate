@@ -314,7 +314,7 @@ pub fn brought_in(st: &mut State, C: &Content, P: &Params, Y: Vec<f64>) -> Vec<f
         if track {
             // rent is what is left of the sale after cartage and wages, so every
             // unit of crop lost is lost to the rent at its price net of cartage
-            let net = st.price[(st.ex_town[u], C.sector_good[s])] * keep - st.ex_tau[u];
+            let net = crate::econ::sector_revenue(C, s, st.ex_town[u], &st.price) * keep - st.ex_tau[u];
             st.harvest_rent_gap[c] += (Y[u] - got) * net;
         }
         Y[u] = got;

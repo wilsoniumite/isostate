@@ -597,7 +597,7 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
     // the hands of the works that make services, against all at work, in December
     let services_share = match C.good_index.get("services") {
         Some(&g) => {
-            let hands: f64 = (0..st.F_count).filter(|&f| st.f_alive[f] && C.method_out[st.f_method[f]] == g).map(|f| st.f_labor[f]).sum();
+            let hands: f64 = (0..st.F_count).filter(|&f| st.f_alive[f] && C.method_makes(st.f_method[f], g)).map(|f| st.f_labor[f]).sum();
             let all: f64 = st.month_stats.employment.iter().sum();
             if all > 0.0 { hands / all } else { f64::NAN }
         }

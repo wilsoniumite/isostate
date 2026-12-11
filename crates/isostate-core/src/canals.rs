@@ -780,7 +780,7 @@ pub fn year_traffic(st: &mut State, C: &Content, P: &Params, year: i64, warm: bo
         let mut land_flow = vec![0.0; N];
         let mut by_sector: Vec<(usize, usize, f64)> = Vec::new();
         for u in 0..st.ex_cell.len().min(st.ex_out.len()) {
-            let w = 12.0 * st.ex_out[u] * C.weight[C.sector_good[st.ex_sector[u]]];
+            let w = 12.0 * st.ex_out[u] * crate::content::weight_of_run(C, &C.sector_outputs[st.ex_sector[u]]);
             if w > 0.0 {
                 land_flow[st.ex_cell[u]] += w;
                 by_sector.push((st.ex_cell[u], st.ex_sector[u], w));

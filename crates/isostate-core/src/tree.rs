@@ -211,6 +211,9 @@ struct OverSector {
     class: Option<String>,
     digs: Option<bool>,
     mine: Option<bool>,
+    /// Its list of outputs (`Content::sector_outputs`). A `good` written
+    /// without it leaves the new good alone at a yield of 1.
+    outputs: Option<BTreeMap<String, f64>>,
     stage: Option<u32>,
 }
 
@@ -220,6 +223,9 @@ struct OverMethod {
     name: String,
     label: Option<String>,
     output: Option<String>,
+    /// Its list of outputs (`Content::method_outputs`). An `output` written
+    /// without it leaves the new good alone at a yield of 1.
+    outputs: Option<BTreeMap<String, f64>>,
     inputs: Option<BTreeMap<String, f64>>,
     heat: Option<f64>,
     labor: Option<f64>,
@@ -284,6 +290,7 @@ fn raw_of(C: &Content) -> RawContent {
             name: C.tech_name[t].clone(),
             label: C.tech_label[t].clone(),
             output: m.map(|m| C.good_name[C.method_out[m]].clone()),
+            outputs: m.map(|m| crate::content::outputs_card(C, &C.method_outputs[m])).unwrap_or_default(),
             inputs: m.map(|m| line(C.m_in.row(m))).unwrap_or_default(),
             heat: m.map(|m| C.m_heat[m]),
             labor: m.map(|m| C.m_labor[m]),
@@ -362,6 +369,7 @@ fn raw_of(C: &Content) -> RawContent {
                 class: crate::record::DISP[C.sector_class[s] as usize].to_string(),
                 digs: C.sector_digs[s],
                 mine: C.sector_mine[s],
+                outputs: crate::content::outputs_card(C, &C.sector_outputs[s]),
             })
             .collect(),
         method: (0..C.M).map(item).collect(),
@@ -581,7 +589,13 @@ fn lay_raw(raw: &mut RawContent, over: &Overlay, (lo, hi): (u32, u32), bare: u32
         match raw.sector.iter_mut().find(|r| r.name == o.name) {
             Some(r) => {
                 r.label = o.label.clone().unwrap_or(std::mem::take(&mut r.label));
+                if o.good.is_some() {
+                    r.outputs.clear();
+                }
                 r.good = o.good.clone().unwrap_or(std::mem::take(&mut r.good));
+                if let Some(t) = &o.outputs {
+                    r.outputs = t.clone();
+                }
                 r.field = o.field.clone().unwrap_or(std::mem::take(&mut r.field));
                 r.alpha = o.alpha.unwrap_or(r.alpha);
                 r.a = o.a.unwrap_or(r.a);
@@ -599,6 +613,7 @@ fn lay_raw(raw: &mut RawContent, over: &Overlay, (lo, hi): (u32, u32), bare: u32
                 class: o.class.clone().ok_or_else(|| missing("sector", &o.name, "class"))?,
                 digs: o.digs.unwrap_or(false),
                 mine: o.mine.unwrap_or(false),
+                outputs: o.outputs.clone().unwrap_or_default(),
             }),
         }
     }
@@ -630,6 +645,10 @@ fn lay_raw(raw: &mut RawContent, over: &Overlay, (lo, hi): (u32, u32), bare: u32
             }
             if let Some(v) = &o.output {
                 r.output = Some(v.clone());
+                r.outputs.clear();
+            }
+            if let Some(t) = &o.outputs {
+                r.outputs = line(&what, t)?;
             }
             if let Some(t) = &o.inputs {
                 r.inputs = line(&what, t)?;
@@ -807,6 +826,8 @@ pub fn files(P: &Params, mut C: Content) -> Result<Content, String> {
     }
     // husbandry's line, only under its switch (docs/rules/machines.md)
     crate::machines::lay(P, &mut C)?;
+    // a method or a sector that makes two goods waits for their market
+    crate::content::one_output_each(&C)?;
     Ok(C)
 }
 
@@ -968,7 +989,7 @@ pub fn seed_plan(C: &Content, P: &Params, need: &mut Mat) -> Vec<usize> {
     }
     // a good that feeds another on the list comes after it: its need then
     // counts what the first one's works will buy
-    let feeds = |a: usize, b: usize| (0..C.M).any(|m| C.method_seed[m] && C.method_out[m] == b && C.m_in[(m, a)] > 0.0);
+    let feeds = |a: usize, b: usize| (0..C.M).any(|m| C.method_seed[m] && C.method_makes(m, b) && C.m_in[(m, a)] > 0.0);
     let mut order: Vec<usize> = Vec::new();
     while !plan.is_empty() {
         let k = plan.iter().position(|&g| !plan.iter().any(|&h| h != g && feeds(g, h))).unwrap_or(0);
@@ -976,7 +997,7 @@ pub fn seed_plan(C: &Content, P: &Params, need: &mut Mat) -> Vec<usize> {
     }
     for &g in &order {
         // the first seeded method of g stands for its trade
-        for m in (0..C.M).filter(|&m| C.method_seed[m] && C.tech_known[m] && C.method_out[m] == g) {
+        for m in (0..C.M).filter(|&m| C.method_seed[m] && C.tech_known[m] && C.method_makes(m, g)) {
             for t in 0..need.rows {
                 for h in 0..C.G {
                     if order.contains(&h) && h != g {
@@ -1025,7 +1046,7 @@ pub fn share_groups(C: &Content, port: &[(&str, &str, &[&str])]) -> Vec<ShareGro
         merge_group(&mut groups, need, "service", serve);
     }
     for (g, good) in C.good_name.iter().enumerate() {
-        let makers: Vec<String> = (0..C.M).filter(|&m| C.method_out[m] == g).map(|m| C.method_name[m].clone()).collect();
+        let makers: Vec<String> = (0..C.M).filter(|&m| C.method_makes(m, g)).map(|m| C.method_name[m].clone()).collect();
         merge_group(&mut groups, good, "method", makers);
     }
     // the works' heat, with any fuel the overlay adds (electricity, from stage 6;

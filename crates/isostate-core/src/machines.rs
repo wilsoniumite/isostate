@@ -171,7 +171,8 @@ pub fn quality(st: &State, C: &Content, P: &Params) -> f64 {
         return 1.0;
     }
     let Some(&steel) = C.good_index.get("steel") else { return 1.0 };
-    let Q: f64 = (0..C.M).filter(|&m| C.method_out[m] == steel).map(|m| st.method_Q[m]).sum();
+    // the steel each method has poured: its runs times its yield of steel
+    let Q: f64 = (0..C.M).filter_map(|m| C.method_outputs[m].iter().find(|o| o.0 == steel).map(|&(_, y)| y * st.method_Q[m])).sum();
     // the ceiling, and the stand-in's ramp over it from 1901 (`close_year`)
     let cap = crate::longrun::quality_cap(P) + if M.ramp > 0.0 { st.machine_cap_lift } else { 0.0 };
     (1.0 + Q / M.quality_Q0.max(1e-9)).powf(M.quality_b).min(cap.max(1.0))
