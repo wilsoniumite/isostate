@@ -818,4 +818,29 @@ mod tests {
         let most = trunk.iter().flat_map(|l| l.w.iter().copied()).fold(0.0, f32::max);
         assert_eq!(most, 15.0);
     }
+
+    #[test]
+    fn a_step_across_a_corner_of_the_shore_goes_round_by_the_water_and_threads_are_folded() {
+        // a step of the core's straight over a rock two squares wide goes round it
+        let dry = |x: f32, z: f32| (10.0..12.0).contains(&x) && (10.0..12.0).contains(&z);
+        let clear = sea(dry);
+        let nodes = [Node { sq: (9, 10), at: Vec2::new(9.5, 11.0), pinned: true, land: false }, Node { sq: (12, 10), at: Vec2::new(12.5, 11.0), pinned: true, land: false }];
+        let (ls, _) = lanes(&nodes, &[Link { a: 0, b: 1, w: 1.0 }], &clear);
+        assert!(ls[0].pts.len() > 2, "{:?}", ls[0].pts);
+        for s in ls[0].pts.windows(2) {
+            for i in 0..=40 {
+                let p = s[0].lerp(s[1], i as f32 / 40.0);
+                assert!(!dry(p.x, p.y), "{p} is on the rock");
+            }
+        }
+        // two heavy lanes, west to east along rows 10 and 20, and a thread of a hundredth of
+        // their weight between them: the thread is not drawn, and a hundredth of a part is folded
+        let mut paths = vec![(staircase((2, 10), (30, 10)), 100.0), (staircase((2, 20), (30, 20)), 100.0)];
+        paths.push((staircase((16, 10), (16, 20)), 1.0));
+        let land = [(2, 10), (30, 10), (2, 20), (30, 20)];
+        let (nodes, links) = graph(&paths, &land);
+        let (ls, folded) = lanes(&nodes, &links, &sea(|_, _| false));
+        assert!(ls.iter().all(|l| l.pts.iter().all(|p| (p.y - 10.5).abs() < 1e-3 || (p.y - 20.5).abs() < 1e-3)), "{ls:?}");
+        assert!(folded > 0.0 && folded < 0.01, "{folded}");
+    }
 }
