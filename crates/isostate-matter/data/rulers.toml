@@ -155,6 +155,24 @@ url = "https://archaeologydataservice.ac.uk/catalogue/adsdata/arch-405-1/dissemi
 read = "2026-12-11"
 
 [[source]]
+id = "scrivenor-1854"
+author = "Harry Scrivenor"
+title = "History of the Iron Trade, from the Earliest Records to the Present Period"
+year = "1854"
+place = "London: Longman, Brown, Green and Longmans; public domain, scanned from Cornell's copy at the Internet Archive"
+url = "https://archive.org/details/cu31924030097517"
+read = "2026-12-11"
+
+[[source]]
+id = "wikipedia-1851-census"
+author = "Wikipedia"
+title = "1851 United Kingdom census"
+year = "read 2026"
+place = "CC BY-SA; the total of England, Wales and Scotland the census recorded"
+url = "https://en.wikipedia.org/wiki/1851_United_Kingdom_census"
+read = "2026-12-11"
+
+[[source]]
 id = "owid-crude"
 author = "Our World in Data, from the Energy Institute (Statistical Review of World Energy 2026)"
 title = "Crude oil prices since 1861, current US dollars a cubic metre"
@@ -597,6 +615,74 @@ source = "king-thesis"
 at = "p. 211 (charcoal pig 14,200 tons in 1788, after Scrivenor 1841) and p. 213 (coke pig 48,200 tons in 1788)"
 
 [[ruler]]
+key = "pig_iron_tons_gb"
+name = "pig iron made, tons a year"
+kind = "metals"
+unit = "long tons"
+compared_unit = "long tons"
+region = "Great Britain (1740: England and Wales, charcoal iron)"
+definition = "pig iron made in a year, from the returns and statements Scrivenor collected"
+measure = "iron_steel_kg"
+status = "estimated"
+why = "estimated, because the people of these years (none a census year) were not read from an open source in this sitting, so the tonnage is not put a head; the tonnage alone is printed. The 1788 figure differs from King's 62,400 (iron_kg_britain_1788), who takes the 1788 list to overstate"
+
+[[ruler.point]]
+year = 1740
+value = 17350.0
+source = "scrivenor-1854"
+at = "pp. 136-137, the table of make 1740 to 1830 (1740: fifty-nine furnaces in England and Wales, before pit-coal)"
+
+[[ruler.point]]
+year = 1788
+value = 68300.0
+source = "scrivenor-1854"
+at = "pp. 136-137 (1788: 61,300 in England and Wales, 7,000 in Scotland)"
+
+[[ruler.point]]
+year = 1796
+value = 125079.0
+source = "scrivenor-1854"
+at = "pp. 136-137"
+
+[[ruler.point]]
+year = 1806
+value = 258206.0
+source = "scrivenor-1854"
+at = "pp. 136-137"
+
+[[ruler.point]]
+year = 1830
+value = 678417.0
+source = "scrivenor-1854"
+at = "pp. 136-137 (England and South Wales 615,917, North Wales 25,000, Scotland 37,500)"
+
+[[ruler.point]]
+year = 1840
+value = 1396400.0
+source = "scrivenor-1854"
+at = "the account of 1840 (the make rose to 1,396,400 tons, mostly in Scotland)"
+
+[[ruler]]
+key = "pig_iron_kg_gb_1852"
+name = "pig iron made, kg a head"
+kind = "metals"
+unit = "kg a head"
+compared_unit = "kg a head"
+region = "Great Britain"
+definition = "pig iron made in 1852 (Braithwaite Poole's statistics of commerce), long tons of 1,016.05 kg by definition, over the people of Great Britain at the census of 1851, a year before"
+measure = "iron_steel_kg"
+difference = "history's is all pig iron made, a third or more of it exported as pig, bar and rails; matter's counts iron and steel built into the region's own basket; and the people are 1851's, a year short of the make's (about one per cent more people in 1852)"
+status = "read"
+
+[[ruler.point]]
+year = 1852
+value = 129.93
+source = "scrivenor-1854"
+also = ["wikipedia-1851-census"]
+at = "p. 302, the make of 1852 by district: 2,701,000 tons; people 21,121,967 (England, Wales and Scotland, the census of 1851)"
+note = "2,701,000 x 1,016.05 kg / 21,121,967"
+
+[[ruler]]
 key = "copper_kg_us"
 name = "copper used, kg a head"
 kind = "metals"
@@ -703,7 +789,7 @@ region = "Great Britain"
 definition = "pig iron and crude steel made by decade, over the people"
 measure = "iron_steel_kg"
 status = "unchecked"
-why = "unchecked: Mitchell's British Historical Statistics is not open, and no open witness of Britain's iron and steel by decade was found in this sitting beyond 1788's tonnage (iron_kg_britain_1788)"
+why = "unchecked: Mitchell's British Historical Statistics is not open, and no open witness of Britain's iron and steel a head by decade was found in this sitting; what was read is 1852's pig iron a head (pig_iron_kg_gb_1852) and the tonnages of 1740 to 1840 (pig_iron_tons_gb, iron_kg_britain_1788)"
 
 # ------------------------------------------------------------------------------------------ energy
 
