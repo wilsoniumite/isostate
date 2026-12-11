@@ -261,4 +261,135 @@ while their stocks grow, and arm B with the flow read today lets them slide for 
 
 ## Step 2's results
 
-*Left for step 2 of the probe, which takes the rule to matter's real rows and whole menus.*
+Step 2 takes the same copied rule to matter's own rows: two hand cases with fields, four cases cut from
+matter's menus, and the whole menus s1-all and s2 at 1900. Everything is one town, no trade, no carriage. A
+month is one round of the rule, so "months" below are rounds too. The bar's new lines (the shock and its
+ruler, demand by need, the capacity rule each run names) are in the head of `src/bench_core.rs`, committed
+before their first run; where a line was changed after a first look and before the reported runs, the
+head says so and why.
+
+```
+cargo run --profile work -p isostate-matter --example probe -- step2 --menu-caps both --menu-shocks --out DIR
+cargo run --profile work -p isostate-matter --example probe -- find PATTERN --menu s1-all --cap 1900
+```
+
+s2's whole menu is run with no needs, as the bench runs it (`MATTER_BENCH_NO_NEEDS=1` in the
+environment). The whole of step 2, 216 runs and their shocks, takes 17 seconds; two runs print the same to
+the byte but for the wall times, and each setup's own check (two runs of arm B, flow as offered, capacity
+following use, shocked up) is the same to the bit.
+
+**What was added.**
+
+- *Capacity that follows use.* Step 1's yearly review, switched on as the core has it (hurdle 0.12, wear
+  0.04, grow at a use of 0.65). The return counts wages only, and a row's plant is 120 times matter's plant
+  hours a month (twelve months of capital at a rent of 0.06 and wear of 0.04). Entry, sister works, room and
+  lease, finance, the tasks' machines and trade are left out.
+- *Demand by need.* The game's two needs at stage 6 (food and clothing, read from `data/content.toml` at run
+  time) by the logit within a need and the linear expenditure system across needs, as the core's
+  `econ.rs` does. Food is served by meat and grain, clothing by wool and flax. Each head's budget is twice
+  the subsistence bundle at the opening prices, stated and never read from the programme; "fixed" beside
+  "need" is what the households ask at those prices.
+- *The shock.* Every final demand (or the heads) times 1.1 and times 0.9 from month 300, run to month
+  600. "Back" is the first month after which a good stays within a tenth of its new rest (the mean of months
+  541 to 600); the ruler is back within 36 months.
+- *A control.* Every row at twice the programme's activity, frozen, as in step 1.
+
+**The cases.**
+
+| case | from | goods | rows (joint) | capped sites |
+|---|---|---|---|---|
+| wool and mutton, grain and flax | by hand | 4 | 4 (2) | 0 |
+| one flock, grain and flax | by hand | 4 | 3 (1) | 0 |
+| copper and SO2, then acid | s1-all, 1900 | 75 | 80 (15) | 6 |
+| the refinery's crude split and the coke ovens | s1-all, 1900 | 31 | 33 (6) | 6 |
+| the whole sheep (without the rows that split an animal) | s2, 1900 | 37 | 41 (6) | 0 |
+| a full deposit: tin, copper, zinc and lithium, 1750's four binding sites | the history menu, 1750 | 119 | 153 (19) | 16 |
+| s1-all whole | 1900 | 1191 | 3295 (593) | 388 |
+| s2 whole, no needs | 1900 | 1191 | 3295 (593) | 388 |
+
+The real cases are cut by a rule stated before any run (`bench_cases::cut`): the seed rows, the two or
+three cheapest makers of each good a few steps up, and whatever else they take bought from the rest of the
+menu at its whole-cost price. With no needs, s2's programme is s1-all's to the row: what s2 adds is farms
+and animals, which only the needs ask for. The door abroad stays as rows; the programme takes none of its
+hours from abroad, and no run takes more than nought per cent in its last year.
+
+**At 300 months (25 years).** The bar is step 1's: steady and prices within 1 per cent, books, unwanted
+goods at their floor. Error is the weighted price error at month 300 against the programme's duals (raw;
+grossed up as well on the hand cases). "Best" and "worst" are over the two arms and two flow readings.
+
+| case | capacity | demand | bar met | error, best to worst | hours / programme's | shock, goods back within 36 months |
+|---|---|---|---|---|---|---|
+| hand cases | frozen | fixed | 8 of 8 runs, steady from 26 to 212 months | 0.058 (grossed 4e-11 to 7e-11) | 1.000 | all, no swing |
+| hand cases | following | fixed | none: prices within 1 per cent from month 14 to 18, steady only from 262 | 0.171 (grossed 6e-3) | 0.994 | all, 8 per cent swing |
+| hand cases | frozen | need | none: never steady, prices still moving 12 per cent a month | 0.065 to 0.096 | 0.93 to 0.97 | all but one, 10 to 16 per cent |
+| hand cases | following | need | none | 0.078 to 0.200 | 0.89 to 0.93 | mostly; arm B offered takes 157 to 169 months |
+| copper and acid | frozen | fixed | none | 0.227 to 0.604 | 1.06 to 1.34 | 1 or 2 of 6 |
+| copper and acid | following | fixed | none | 0.343 to 0.759 | 1.02 to 1.27 | 0 to 4 of 6 |
+| copper and acid | twice | fixed | none | 0.156 to 16.0 | 0.59 to 1.00 | 2 to 4 of 6 |
+| refinery and coke | frozen | fixed | none | 0.104 to 0.120 | 1.00 to 1.17 | 0 or 1 of 4 |
+| refinery and coke | following | fixed | none | 0.235 to 0.410 | 0.99 to 1.02 | 1 or 2 of 4 |
+| refinery and coke | twice | fixed | none | 0.090 to 0.213 | 0.99 to 1.08 | 1 to 4 of 4 |
+| whole sheep | frozen | fixed | none | 39.0 (at the ceiling) | 0.80 to 0.90 | 1 to 4 of 6 |
+| whole sheep | frozen | need | none | 0.406 to 0.546 | 0.83 to 0.93 | 0 to 4 of 6 |
+| whole sheep | following | fixed | none | 39.0 | 0.30 to 0.46 | 4 or 5 of 6 |
+| whole sheep | following | need | none | 3.4 to 3.5 | 0.31 to 0.45 | 1 to 4 of 6 |
+| whole sheep | twice | fixed / need | none, but within 6 per cent | 0.032 to 0.055 | 0.98 to 1.00 | 5 or 6 of 6 (fixed); 0 to 6 (need) |
+| full deposit | frozen | fixed | none | 0.230 to 26.7 | 1.10 to 1.31 | 0 to 3 of 11 |
+| full deposit | following | fixed | none | 1.97 to 33.6 | 0.11 to 1.19 | 3 to 8 of 11 |
+| full deposit | twice | fixed | none | 0.214 to 0.332 | 0.99 to 1.02 | 0 to 8 of 11 |
+| s1-all and s2 | frozen | fixed | none | 39.6 to 40.1 | 0.74 to 1.41 | 14 to 48 of 94 |
+| s1-all and s2 | following | fixed | none | 39.4 to 40.1 | 0.01 to 0.80 | 12 to 82 of 94 |
+
+The books close in every month of every run to 1e-12 of the good's make and stock (1.5e-13 in hours on the
+hand cases; 63 units at most on the whole menus, whose largest stocks run to 1e14).
+
+**What it found.**
+
+- *On the hand cases the rule still does what step 1 found.* Frozen with fixed demand, every arm meets
+  the bar and a shock of a tenth is back at once. Under following use the prices come within 1 per cent of
+  the programme's grossed-up duals by month 18, but the yearly review moves capacity in steps, so the
+  quantities hold only from month 262 and a price still moves up to 3.5 per cent in a month. Demand by need
+  never settles: the households' asks answer the prices month by month, a price still moves by the rule's
+  largest step (12 per cent) in the last four years, and the error stays at 0.06 to 0.10 with hours 3 to 11
+  per cent under the programme at the households' last asks.
+- *No real case meets the bar, under any arm, reading or capacity.* The best real run is the refinery,
+  frozen, arm A with the flow read as offered, at an error of 0.104; under the control at twice the
+  programme the whole sheep comes within 0.032 to 0.055 and the refinery within 0.090. A dozen goods on
+  each case still move 10 to 12 per cent a month in their last four years (the rule's largest step), as a
+  two-month chatter: sulphur and H2S on copper, and kerogen, crude oil and the light ends on the
+  refinery, swap between a month of glut and a month of want.
+- *A good whose row takes no hours cannot carry a price.* Matter's farmland and the air are rows with no
+  hours, so their whole cost is nought, and the copied rule's floor and ceiling (0.05 and 40 times the
+  base) hold their price within a few hundredths of nothing. On the whole sheep with fixed demand the
+  farmland is short (asked four times what is on the shelf) while its price sits at its ceiling of
+  4e-11 hours; wheat, flax and hay above it run at under half the programme's activity with spare capacity
+  and every other input on the shelf, and their prices, and wool's, go to their ceilings. Under need the
+  households turn from grain and flax to wool and meat and the error is 0.4 to 0.5; at twice the programme
+  there is land enough and the sheep comes within 3 per cent.
+- *Capacity following use can close a case down.* On the whole sheep and the full deposit the review
+  shrinks rows whose return is under the hurdle while their goods are at their floor, and once a row is
+  small the market has no way to grow it faster than a share of what stands: the deposit's arm B, flow
+  offered, ends at a ninth of the programme's hours with prices at their ceilings, and the whole menus end
+  at one to eighty per cent.
+- *The whole menus are far from the programme.* Frozen, at the capacities the bar's rule gives, the final
+  goods (copper, iron, lead, zinc, tin) sit at 8 to 49 times the programme's duals, 25 to 43 goods of 1191
+  at their ceilings and a quarter to a half of them still moving. Carbon is the plainest want: the coke ovens
+  run at a twelfth of the programme's activity with coal and heat on the shelf and capacity to spare, so
+  iron, which needs carbon, sits at 42 times its dual.
+- *Arm B does not save the real cases.* Interface 2's rules gave the programme's answer on every hand
+  case in step 1; on the real cases neither arm is the better: arm B is worse as often as better (on the full deposit,
+  read as offered, it is the worst run of all). Its whole-revenue valuation needs prices that are already right to pick the
+  right row, and here the prices are not.
+
+The textbook rule the route proposes is not on main, so it is not compared.
+
+**Pictures.** `matter-probe-2-{case}.png` draws each real case's best and worst runs, frozen above and
+following use below; `matter-probe-2-sheep-real-need.png` draws the sheep with fixed demand beside demand by
+need; `matter-probe-2-{case}-shock.png` draws a shock path with the 36-month mark and the band of a tenth.
+The best to look at first is `matter-probe-2-fuels.png`: arm A holds the light ends at their floors and
+the dearest goods near their duals, while arm B lets the light ends slide for 25 years.
+
+**What it leaves.** The farmland and the air need a price that is not tied to hours (a rent the copied
+rule cannot show; interface 2's bid rent is for sites, not for a row with no hours). The chatter of a
+month of glut and a month of want is the rule's own and is not mended here. The cut cases take the
+rest of the menu at its whole-cost price, so their upstream is never short; on the whole menus it is.
