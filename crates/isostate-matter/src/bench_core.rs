@@ -218,14 +218,17 @@
 //!   unit of food, a unit of wool a unit of clothing, a unit of flax two thirds of one (matter's ratio,
 //!   above). Estimated, because the hand cases' goods have no weight; it keeps the game's subsistence
 //!   and shares at the scale they were written for.
-//! - *Heads and the budget.* The real sheep's island has the bench's 135,000 people (`bench::PEOPLE`).
-//!   A head's budget is 83 hours a month: estimated, because the wage is the unit, so a head's budget is
-//!   the hours worked a head, matter's month of 208 hours (`HOURS_A_MONTH`, haul.rs) times two workers
-//!   in five, a round share for a population of 1900 that is not read from a source. The hand cases
-//!   have 20 heads, so that food's subsistence asks 20 units, the size of step 1's fixed mutton, and a
-//!   budget of twice the subsistence bundle at the case's whole-cost prices: estimated, because the hand
-//!   cases' hours are stand-ins in which no budget is stated, and twice leaves about half the budget
-//!   above subsistence. The budget is never read from the programme.
+//! - *Heads and the budget.* The real sheep's island has the bench's 135,000 people (`bench::PEOPLE`);
+//!   the hand cases have 20 heads, so that food's subsistence asks 20 units, the size of step 1's fixed
+//!   mutton. In both a head's budget is twice the subsistence bundle at the case's opening (whole-cost)
+//!   prices: estimated, because neither has a budget stated in its own hours. The hand cases' hours are
+//!   stand-ins, and matter's hours are a mechanised works' of about 1900 at every date (its rules'
+//!   opening comment), far fewer a good than history's, so a budget in history's hours (matter's month of
+//!   208 hours times the workers a head) would buy each need many times over and leave the households
+//!   nowhere near the subsistence the game's are near. Twice leaves about half the budget above
+//!   subsistence. (Written first as 83 hours a month a head, a worker's month times two workers in five,
+//!   and changed before any run when the opening prices showed a bundle of 1.3 hours: 83 would have
+//!   asked about 690 kg of grain a head a month.) The budget is never read from the programme.
 //! - *Fixed demand beside it.* Where a case is run both ways, its fixed demand is what the households
 //!   ask at the opening (whole-cost) prices, so the two runs start from the same quantities.
 //! - Goods that serve no need (copper, acid, the fractions, the coke, the deposits' metals) keep
@@ -438,6 +441,183 @@ pub fn mark(anchor: &mut f64, price: &mut f64, gap: f64, imbalance: f64, lo: f64
     *price = newp.clamp(lo, hi);
 }
 
+// ---- the households: demand by need (step 2)
+
+/// One need as the game's content gives it: subsistence a head a month, the marginal share of the
+/// budget above subsistence, and the logit's width within the need. The game's calibration.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Need {
+    pub name: String,
+    pub sub: f64,
+    pub share: f64,
+    pub theta: f64,
+}
+
+/// The needs named, from the text of the game's `data/content.toml` (read by the caller at run time):
+/// `[services]`, then each `[[services.change]]` of a stage no later than `stage`, laid over it in turn,
+/// a list it gives replacing the one before (content.rs reads it so). A width the file does not give
+/// is the port's one, 0.25 (stage 0 has none). Err names what is missing.
+pub fn needs_from_content(text: &str, stage: i64, names: &[&str]) -> Result<Vec<Need>, String> {
+    let v: toml::Value = toml::from_str(text).map_err(|e| format!("content.toml: {e}"))?;
+    let svc = v.get("services").ok_or("content.toml has no [services]")?;
+    let list = |t: &toml::Value, key: &str| -> Option<Vec<toml::Value>> { t.get(key).and_then(|x| x.as_array()).cloned() };
+    let num = |x: &toml::Value| x.as_float().or_else(|| x.as_integer().map(|i| i as f64));
+    let mut cur_names = list(svc, "names").ok_or("no services.names")?;
+    let mut sub = list(svc, "subsistence").ok_or("no services.subsistence")?;
+    let mut shares = list(svc, "shares").ok_or("no services.shares")?;
+    let mut theta = list(svc, "theta");
+    if let Some(changes) = svc.get("change").and_then(|c| c.as_array()) {
+        for ch in changes {
+            if ch.get("stage").and_then(|s| s.as_integer()).unwrap_or(0) > stage {
+                continue;
+            }
+            if let Some(x) = list(ch, "names") {
+                cur_names = x;
+            }
+            if let Some(x) = list(ch, "subsistence") {
+                sub = x;
+            }
+            if let Some(x) = list(ch, "shares") {
+                shares = x;
+            }
+            if let Some(x) = list(ch, "theta") {
+                theta = Some(x);
+            }
+        }
+    }
+    names
+        .iter()
+        .map(|n| {
+            let i = cur_names.iter().position(|x| x.as_str() == Some(n)).ok_or(format!("no need {n}"))?;
+            Ok(Need {
+                name: n.to_string(),
+                sub: sub.get(i).and_then(num).ok_or(format!("no subsistence for {n}"))?,
+                share: shares.get(i).and_then(num).ok_or(format!("no share for {n}"))?,
+                theta: theta.as_ref().and_then(|t| t.get(i)).and_then(num).unwrap_or(0.25),
+            })
+        })
+        .collect()
+}
+
+/// A good's unit weight (`unit_t`, tonnes) and its property for a need, from the content's text.
+pub fn content_good(text: &str, good: &str, need: &str) -> Result<(f64, f64), String> {
+    let v: toml::Value = toml::from_str(text).map_err(|e| format!("content.toml: {e}"))?;
+    let goods = v.get("goods").or_else(|| v.get("meta").and_then(|m| m.get("goods"))).and_then(|g| g.as_array()).ok_or("no goods")?;
+    let g = goods.iter().find(|g| g.get("name").and_then(|n| n.as_str()) == Some(good)).ok_or(format!("no good {good}"))?;
+    let unit_t = g.get("unit_t").and_then(|x| x.as_float()).ok_or(format!("{good} has no unit_t"))?;
+    let prop = v
+        .get("services")
+        .and_then(|s| s.get("props"))
+        .and_then(|p| p.get(good))
+        .and_then(|p| p.get(need))
+        .and_then(|x| x.as_float().or_else(|| x.as_integer().map(|i| i as f64)))
+        .ok_or(format!("no {need} property for {good}"))?;
+    Ok((unit_t, prop))
+}
+
+/// The households of one town (econ.rs, the households' month): `heads` people with `budget` hours a
+/// head a month to spend on `needs`, each good serving a need by `props` (good, need, units of service a
+/// unit of the good).
+#[derive(Clone, Debug)]
+pub struct Households {
+    pub heads: f64,
+    pub budget: f64,
+    pub needs: Vec<Need>,
+    pub props: Vec<(usize, usize, f64)>,
+}
+
+impl Households {
+    /// What the households ask of each good at `price` (`ng` goods), times `scale` heads: the logit
+    /// within each need (`service_mix_widths`, econ.rs :67-99), the linear expenditure system across
+    /// needs (`les`, :122-136), and each need's units turned into goods (`goods_from_services`, :138-154).
+    pub fn asks(&self, price: &[f64], ng: usize, scale: f64) -> Vec<f64> {
+        let ns = self.needs.len();
+        let mut unit = vec![0.0; ns];
+        let mut share: Vec<Vec<(usize, f64, f64)>> = vec![Vec::new(); ns];
+        for s in 0..ns {
+            // price a unit of service; the least of them (econ.rs :77-82)
+            let serving: Vec<(usize, f64)> = self.props.iter().filter(|x| x.1 == s && x.2 > 0.0).map(|x| (x.0, x.2)).collect();
+            let sv: Vec<f64> = serving.iter().map(|&(g, pr)| price[g] / pr).collect();
+            let smin = sv.iter().cloned().fold(f64::INFINITY, f64::min);
+            // the logit (:83-87)
+            let z: Vec<f64> = sv.iter().map(|&v| (-(v / smin - 1.0) / self.needs[s].theta).exp()).collect();
+            let zsum: f64 = z.iter().sum();
+            // shares and the mean price of a unit of service (:88-94)
+            let mut u = 0.0;
+            for (i, &(g, pr)) in serving.iter().enumerate() {
+                let sh = z[i] / zsum;
+                share[s].push((g, sh, pr));
+                u += sh * sv[i];
+            }
+            unit[s] = u;
+        }
+        // les (:126-134)
+        let subcost: f64 = (0..ns).map(|s| self.needs[s].sub * unit[s]).sum();
+        let extra = (self.budget - subcost).max(0.0);
+        let sc = if self.budget < subcost { self.budget / subcost.max(1e-12) } else { 1.0 };
+        let mut d = vec![0.0; ng];
+        for s in 0..ns {
+            let q = self.needs[s].sub * sc + self.needs[s].share * extra / unit[s].max(1e-12);
+            // goods_from_services (:142-151), times the heads (econ.rs :479-483)
+            for &(g, sh, pr) in &share[s] {
+                d[g] += self.heads * scale * q * sh / pr;
+            }
+        }
+        d
+    }
+
+    /// The cost of the subsistence bundle a head at `price`, each need at its mean price a unit.
+    pub fn subsistence_cost(&self, price: &[f64]) -> f64 {
+        let mut c = 0.0;
+        for (s, n) in self.needs.iter().enumerate() {
+            let serving: Vec<(usize, f64)> = self.props.iter().filter(|x| x.1 == s && x.2 > 0.0).map(|x| (x.0, x.2)).collect();
+            let sv: Vec<f64> = serving.iter().map(|&(g, pr)| price[g] / pr).collect();
+            let smin = sv.iter().cloned().fold(f64::INFINITY, f64::min);
+            let z: Vec<f64> = sv.iter().map(|&v| (-(v / smin - 1.0) / n.theta).exp()).collect();
+            let zsum: f64 = z.iter().sum();
+            c += n.sub * (0..sv.len()).map(|i| z[i] / zsum * sv[i]).sum::<f64>();
+        }
+        c
+    }
+}
+
+/// Final demand in a run: fixed (the problem's own), or the households'.
+#[derive(Clone, Debug)]
+pub enum Demand {
+    Fixed,
+    Need(Households),
+}
+
+/// What step 2 adds to a run: the review's plant and the share of a row's hours that is labour, the
+/// demand, and the shock.
+#[derive(Clone, Debug)]
+pub struct Opts {
+    /// each column's plant a unit of capacity a month, hours (None: step 1's stand-in, `plant_months`
+    /// of the row's hours)
+    pub plant: Option<Vec<f64>>,
+    /// each column's labour share of its hours (None: all labour)
+    pub labour_share: Option<Vec<f64>>,
+    pub demand: Demand,
+    /// the shock: from the end of this month on, the shocked goods' fixed demand (or, by need, the
+    /// heads) times the factor
+    pub shock: Option<(usize, f64)>,
+    /// which goods the shock moves under fixed demand
+    pub shock_goods: Vec<bool>,
+}
+
+impl Opts {
+    pub fn none() -> Opts {
+        Opts { plant: None, labour_share: None, demand: Demand::Fixed, shock: None, shock_goods: Vec::new() }
+    }
+}
+
+/// The plant of each column a unit of capacity a month, from matter's plant hours a unit (the bar's
+/// lines for step 2): 12 x plant / (r + wear), with r the one rate, 0.06, passed in. A column with no
+/// plant hours gets None in its place, and the run gives it the stand-in.
+pub fn plant_from_hours(plant_h: &[f64], r: f64) -> Vec<Option<f64>> {
+    plant_h.iter().map(|&h| if h > 0.0 { Some(12.0 * h / (r + WEAR)) } else { None }).collect()
+}
+
 // ---- the arms, the readings and the capacity rules
 
 /// Which reading of a works with several outputs.
@@ -602,6 +782,91 @@ pub fn whole_demand(p: &Problem, sh: &Shape) -> Vec<f64> {
         }
     }
     d
+}
+
+/// The maker of each good the cost recursion chooses: the column with the least whole cost a unit of the
+/// good at the whole-cost prices (each column's whole cost charged to each of its outputs, rents
+/// nought), the lowest index on a tie; None for a good no column makes.
+pub fn chosen_makers(p: &Problem) -> Vec<Option<usize>> {
+    let base = whole_cost(p);
+    let mut best: Vec<(f64, Option<usize>)> = vec![(f64::INFINITY, None); p.demand.len()];
+    for j in 0..p.cost.len() {
+        let mut c = p.cost[j];
+        for &(g, a) in &p.cols[j] {
+            if a < 0.0 {
+                c += -a * base[g];
+            }
+        }
+        if !c.is_finite() {
+            continue;
+        }
+        for &(g, a) in &p.cols[j] {
+            if a > 0.0 {
+                let u = c / a;
+                if u < best[g].0 {
+                    best[g] = (u, Some(j));
+                }
+            }
+        }
+    }
+    best.into_iter().map(|b| b.1).collect()
+}
+
+/// The whole demand carried upstream through one maker of each good, the recursion's choice (the bar's
+/// lines for step 2): each good's final demand, plus what its chosen maker's inputs are at the scale that
+/// meets the whole demand of the good it is chosen for, to a fixed point. A column chosen for several
+/// goods is scaled to the largest of their needs. Returns the demand and whether the fixed point was
+/// reached within 2,000 sweeps.
+pub fn whole_demand_chosen(p: &Problem, chosen: &[Option<usize>]) -> (Vec<f64>, bool) {
+    let ng = p.demand.len();
+    let mut d = p.demand.clone();
+    for _ in 0..2000 {
+        let mut scale = vec![0.0f64; p.cost.len()];
+        for g in 0..ng {
+            if let Some(j) = chosen[g] {
+                let y: f64 = p.cols[j].iter().filter(|x| x.0 == g && x.1 > 0.0).map(|x| x.1).sum();
+                if y > 0.0 {
+                    scale[j] = scale[j].max(d[g] / y);
+                }
+            }
+        }
+        let mut next = p.demand.clone();
+        for j in 0..p.cost.len() {
+            if scale[j] > 0.0 {
+                for &(g, a) in &p.cols[j] {
+                    if a < 0.0 {
+                        next[g] += -a * scale[j];
+                    }
+                }
+            }
+        }
+        let same = next.iter().zip(&d).all(|(a, b)| (a - b).abs() <= 1e-12 * a.abs().max(1e-300));
+        d = next;
+        if same {
+            return (d, true);
+        }
+    }
+    (d, false)
+}
+
+/// Step 1's stated rule read through the chosen makers (the bar's lines for step 2): each row can meet
+/// the whole demand for its main good, carried upstream through the recursion's chosen makers, at use
+/// `u`, within its site's cap.
+pub fn capacity_chosen(p: &Problem, sh: &Shape, u: f64) -> (Vec<f64>, bool) {
+    let chosen = chosen_makers(p);
+    let (d, ok) = whole_demand_chosen(p, &chosen);
+    let k = (0..sh.nr)
+        .map(|j| {
+            let mut k = d[sh.main[j]] / sh.y_main[j] / u;
+            for &(s, a) in &p.site_cols[j] {
+                if a > 0.0 {
+                    k = k.min(p.cap[s] / a);
+                }
+            }
+            k
+        })
+        .collect();
+    (k, ok)
 }
 
 /// Each row's capacity under a rule, frozen for the run. `lp_x` is read only by the control.
@@ -809,11 +1074,23 @@ fn margins(sh: &Shape, p: &Problem, price: &[f64], inv: &[f64], of: &[f64], k: &
 /// The core's month for one town, played `s.months` times on programme `p`, with each row's main good
 /// `main`, each good's share lost a month `loss`, and frozen capacities `k`.
 pub fn run(p: &Problem, main: &[usize], loss: &[f64], k: &[f64], s: &Settings) -> Run {
+    run_with(p, main, loss, k, s, &Opts::none())
+}
+
+/// `run` with step 2's options: the review's plant from matter's rows, demand by need, and a shock.
+pub fn run_with(p: &Problem, main: &[usize], loss: &[f64], k: &[f64], s: &Settings, o: &Opts) -> Run {
     let t0 = std::time::Instant::now();
     let sh = Shape::of(p, main);
     let (ng, nr, ns) = (sh.ng, sh.nr, sh.ns);
-    let base = whole_cost(p);
-    let dwhole = whole_demand(p, &sh);
+    // a good whose whole cost is nought (what a free row makes) opens at a tiny price, so that its
+    // multiplicative steps have something to move
+    let base: Vec<f64> = whole_cost(p).into_iter().map(|b| b.max(1e-12)).collect();
+    // the review's plant a unit of capacity, and each column's labour share of its hours
+    let plant_unit: Vec<f64> = (0..nr).map(|j| o.plant.as_ref().map(|v| v[j]).filter(|&x| x > 0.0).unwrap_or(s.plant_months * p.cost[j])).collect();
+    let labour_share: Vec<f64> = (0..nr).map(|j| o.labour_share.as_ref().map_or(1.0, |v| v[j])).collect();
+    // the opening's sales: the whole demand through the chosen makers, which is step 1's on every hand
+    // case (a test holds this) and stays finite on a real menu
+    let dwhole = whole_demand_chosen(p, &chosen_makers(p)).0;
     let floor: Vec<f64> = (0..ng).map(|g| if s.arm == Arm::B && sh.co[g] { 0.0 } else { PRICE_FLOOR * base[g] }).collect();
     let ceil: Vec<f64> = base.iter().map(|b| PRICE_CEILING * b).collect();
     // which works stand on each site, and how much of it a unit takes
@@ -904,8 +1181,23 @@ pub fn run(p: &Problem, main: &[usize], loss: &[f64], k: &[f64], s: &Settings) -
             // 5. the month's desired make
             qdes[j] = if p.cost[j] > 0.0 { (lf[j] / (p.cost[j] * phi[j].max(0.05)).max(1e-12)).min(keff[j]) } else { 0.0 };
         }
-        // 6. every buyer asks; the fill is read against the stock at the month's start
-        let mut asked = p.demand.clone();
+        // 6. every buyer asks; the fill is read against the stock at the month's start. Final demand is
+        // fixed or the households', at the month's prices; a shock moves it from the month after its own
+        let shocked = o.shock.filter(|&(at, _)| month > at).map_or(1.0, |x| x.1);
+        let final_d: Vec<f64> = match &o.demand {
+            Demand::Fixed => (0..ng).map(|g| p.demand[g] * if o.shock_goods.get(g).copied().unwrap_or(false) { shocked } else { 1.0 }).collect(),
+            Demand::Need(h) => {
+                let mut d = h.asks(&price, ng, shocked);
+                // goods that serve no need keep their fixed demand
+                for g in 0..ng {
+                    if !h.props.iter().any(|x| x.0 == g) {
+                        d[g] = p.demand[g];
+                    }
+                }
+                d
+            }
+        };
+        let mut asked = final_d.clone();
         for j in 0..nr {
             for &(g, a) in &sh.ins[j] {
                 asked[g] += qdes[j] * a;
@@ -917,7 +1209,7 @@ pub fn run(p: &Problem, main: &[usize], loss: &[f64], k: &[f64], s: &Settings) -
         let mut made = vec![0.0; ng];
         let mut entering = vec![0.0; ng];
         let mut held = vec![0.0; ng];
-        let mut sold: Vec<f64> = (0..ng).map(|g| fill[g] * p.demand[g]).collect();
+        let mut sold: Vec<f64> = (0..ng).map(|g| fill[g] * final_d[g]).collect();
         let mut hours = vec![0.0; nr];
         let mut rev = vec![0.0; nr];
         let mut spend = vec![0.0; nr];
@@ -956,7 +1248,8 @@ pub fn run(p: &Problem, main: &[usize], loss: &[f64], k: &[f64], s: &Settings) -
         // 8. money: revenue less the spread, less the inputs, the wages and the rent
         for j in 0..nr {
             let r: f64 = p.site_cols[j].iter().map(|&(st, a)| rent[st] * q[j] * a).sum();
-            profit[j] += rev[j] - spend[j] - hours[j] - r;
+            // the return the review reads takes off the wages of labour only (the bar's lines for step 2)
+            profit[j] += rev[j] - spend[j] - hours[j] * labour_share[j] - r;
         }
         // 9. stocks, and the books
         let mut thrown = vec![0.0; ng];
@@ -995,7 +1288,7 @@ pub fn run(p: &Problem, main: &[usize], loss: &[f64], k: &[f64], s: &Settings) -
                 if kj <= 0.0 {
                     continue;
                 }
-                let capval = kj.max(1e-9) * s.plant_months * p.cost[j];
+                let capval = kj.max(1e-9) * plant_unit[j];
                 let roi = profit[j] / capval.max(1e-9);
                 kk[j] = kj * (1.0 - WEAR);
                 if roi < 0.0 && fu[j] < 0.15 {
@@ -1096,6 +1389,64 @@ impl Verdict {
     pub fn passes(&self) -> bool {
         self.lines.iter().all(|l| !l.applies || l.met)
     }
+}
+
+/// One good after a shock (the bar's lines for step 2).
+#[derive(Clone, Debug)]
+pub struct ShockGood {
+    pub good: usize,
+    /// a co-product (an output of a row with two or more)
+    pub co: bool,
+    /// its price in the shock's month, and its largest move after against it, |p / p(at) - 1|
+    pub p_at: f64,
+    pub swing: f64,
+    /// the rule's new rest (the mean over the last 60 months) and the months after the shock from which
+    /// the price stays within a tenth of it (None: not by the run's end)
+    pub rest: f64,
+    pub back_rest: Option<usize>,
+    /// the programme at the shocked demand, and the months back within a tenth of it
+    pub prog: Option<f64>,
+    pub back_prog: Option<usize>,
+}
+
+impl ShockGood {
+    /// The ruler: back within a tenth of the rule's new rest inside 36 months.
+    pub fn ruler_met(&self) -> bool {
+        self.back_rest.is_some_and(|m| m <= 36)
+    }
+}
+
+/// Each good's path after a shock applied at the end of month `at`: its swing, and the months it takes
+/// to come back within a tenth of the rule's new rest and of the programme at the shocked demand
+/// (`prog`, where given and above nought).
+pub fn shock_read(r: &Run, sh: &Shape, at: usize, goods: &[usize], prog: Option<&[f64]>) -> Vec<ShockGood> {
+    let end = r.months.len() - 1;
+    let back = |g: usize, target: f64| -> Option<usize> {
+        if !(target > 0.0) || !target.is_finite() {
+            return None;
+        }
+        let within = |t: usize| (r.months[t].price[g] / target - 1.0).abs() <= 0.1;
+        if !within(end) {
+            return None;
+        }
+        let mut t = end;
+        while t > at + 1 && within(t - 1) {
+            t -= 1;
+        }
+        // a price that never leaves the band is back at once
+        Some(if t == at + 1 && within(at + 1) { 0 } else { t - at })
+    };
+    goods
+        .iter()
+        .map(|&g| {
+            let p_at = r.months[at].price[g];
+            let swing = (at + 1..=end).map(|t| (r.months[t].price[g] / p_at - 1.0).abs()).fold(0.0, f64::max);
+            let from = end.saturating_sub(59).max(at + 1);
+            let rest = (from..=end).map(|t| r.months[t].price[g]).sum::<f64>() / (end + 1 - from) as f64;
+            let pg = prog.map(|v| v[g]).filter(|&x| x > 1e-12);
+            ShockGood { good: g, co: sh.co[g], p_at, swing, rest, back_rest: back(g, rest), prog: pg, back_prog: pg.and_then(|x| back(g, x)) }
+        })
+        .collect()
 }
 
 fn first_from(holds: &[bool]) -> Option<usize> {
