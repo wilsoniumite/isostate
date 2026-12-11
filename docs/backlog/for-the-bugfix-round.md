@@ -1174,3 +1174,7 @@ Faults found since 19 November 2026 that wait for a round of mending, one to a l
 - Turns at the points: 1,589 of 6,032 point turns are under 0.9x264 m and 1,782 are sharper than 90 degrees on main, settled 2050; 579 and 334 with the radius. These belong to the points and the route (measure.py) (from night/g-rail-heading, 2026-12-11)
 - Tunnels: 18.5 per cent of the line on main, settled 2050; 24.6 per cent with the radius, once the coils' length is gone (pair/summary.txt) (from night/g-rail-heading, 2026-12-11)
 - rules README lists the railway's course as '(read by no rule; off)' though it is on in the game since stage 5c (docs/rules/README.md near line 1319) (from night/g-rail-heading, 2026-12-11)
+- docs/gauge.txt lists ways.rail_course but not ways.rail_radius: seen by grep (from night/g-experimental-radius, 2026-12-11)
+- Three settled experimental runs remade their planet (about 600 s each) although experimental-shelf's planets had been copied in, so the cache names may have moved: seen in pair/times.txt (from night/g-experimental-radius, 2026-12-11)
+- Under the two rule sets, the same map cells on planet 6 lie on different ground (at (22.4, 44.6) the game's map is sea), so no picture can show the same place: seen in game-b.png against exp-off-b.png (from night/g-experimental-radius, 2026-12-11)
+- Under the game's rules the knot on planet 6 in 1900 at (27.3, 57.6) is still drawn as a tower of track: seen in p6-1900-game-knot.png (from night/g-experimental-radius, 2026-12-11)

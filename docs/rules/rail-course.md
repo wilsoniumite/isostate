@@ -245,3 +245,5 @@ What it says:
 |---|---|---|---|
 | `ways.rail_course` | false | true | the railway's course laid and kept, its quantities and the rail log |
 | `ways.rail_radius` | false | false | the course turns no tighter than its least radius, 264 m (`RADIUS_M`), so it no longer coils; only the rail log moves |
+
+The least radius is one of the experimental rules (docs/designs/experimental.md) since 11 December 2026: a game begun with Rules: Experimental plays it, under the name Curves, and the game's rules do not.
