@@ -84,3 +84,10 @@ partly. Each says at its head what it is for and where it stands.
   carting weight times that), matter's hours at those units, the island's make
   a head beside Britain's for coal, iron, steel, cloth and grain in 1760, 1800,
   1850 and 1900 with every source, and the answer to step 4's steel question.
+- `matter-route.md`: matter as the core, written on 11 December 2026 on the
+  designer's question of that day: what could stop it (nothing does; two
+  close calls, the market for joint products and labour the same at every
+  date, both mended), and the route in: matter compiles each world's content
+  once and the core prices and times it; each method's labour by class of
+  task, hauling from physics; the content move with step 5's; matter's new
+  families of goods after 1.0. A page only: nothing is built from it yet.
