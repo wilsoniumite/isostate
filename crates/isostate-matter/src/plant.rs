@@ -50,6 +50,15 @@ use crate::Data;
 /// rounds are `era::STEP_TOL` and `era::STEP_ROUNDS`, settings of the method too.)
 pub const LEAST_DAMPING: f64 = 0.5;
 
+/// The way into a cycle: each plant product has a second row, which buys the plant at this many times its
+/// price the decade before. The cost recursion prices from above, starting every good at no price, so it
+/// cannot open a cycle such as iron's works being made of iron (no row of either could ever be priced first);
+/// this row gives the cycle a price to start from, and the recursion then falls to the cycle's own fixed
+/// point, where the row made of goods is the cheaper and the way in is never chosen. Ten makes it dearer by
+/// more than the logit's thirty widths (`history::shares`), so that it never takes a share either. A setting
+/// of the method, not a fact; the example reports any decade in which a way in is used.
+pub const WAY_IN_MARKUP: f64 = 10.0;
+
 /// The years of a decade of the run (`history::decades`), over which new plant is spread.
 pub const YEARS_A_DECADE: f64 = 10.0;
 
@@ -183,12 +192,22 @@ fn write_bill(c: &mut Ctx, b: &Bill) -> Option<usize> {
     }
     let prod = c.product("plant", format!("plant:{}", b.key), format!("the plant of a works making a unit a year, worn a year ({})", b.key),
         vec![("life_years", b.life_years), ("least", b.least)]);
+    let has_goods = !ins.is_empty();
     let r = c.row("plant", prod, ins, 0.0, (b.build_hours / b.life_years, 0.0), vec![], Req::default(), None, None, format!("plant of {}", b.key));
     if r.is_none() {
         c.p.failed.push(format!("plant: {}: its row could not be written", b.key));
+        return None;
+    }
+    if has_goods {
+        // the way in (`WAY_IN_MARKUP`): no goods, its hours set by each year's pass; closed until then, by taking
+        // as much of the product as it gives (a row that gives no more than it takes has no price in either solver)
+        c.row("plant", prod, vec![], 1.0, (0.0, 0.0), vec![], Req::default(), None, None, format!("plant of {}{WAY_IN}", b.key));
     }
     r
 }
+
+/// The end of a way in's name (`WAY_IN_MARKUP`).
+pub const WAY_IN: &str = ": the way in";
 
 // ---------------------------------------------------------------- the durable table
 
@@ -438,6 +457,8 @@ pub struct RowBills {
     /// both ways)
     pub set_aside: usize,
     pub source: &'static str,
+    /// each plant product's way in (`WAY_IN_MARKUP`): (its row, the product)
+    pub ways_in: Vec<(usize, usize)>,
 }
 
 impl RowBills {
@@ -451,12 +472,17 @@ impl RowBills {
         let keys = good_keys(m);
         let seen = Seen { m, pr, keys: &keys };
         let mut maker: BTreeMap<usize, usize> = BTreeMap::new();
+        let mut ways_in = Vec::new();
         for (r, row) in m.rows.iter().enumerate() {
             if row.class == "plant" {
-                maker.entry(row.main).or_insert(r);
+                if row.name.ends_with(WAY_IN) {
+                    ways_in.push((r, row.main));
+                } else {
+                    maker.entry(row.main).or_insert(r);
+                }
             }
         }
-        let mut out = RowBills { plan: Vec::with_capacity(m.rows.len()), set_aside: 0, source: src.name };
+        let mut out = RowBills { plan: Vec::with_capacity(m.rows.len()), set_aside: 0, source: src.name, ways_in };
         for r in 0..m.rows.len() {
             let row = &m.rows[r];
             if row.class == "plant" {
@@ -594,6 +620,15 @@ pub fn year_pass_with(cx: &EraCtx, m: &mut Menu, rb: &RowBills, least: &[f64]) -
     }
     let p = &cx.before.p;
     let r = cx.s.r;
+    for &(w, prod) in &rb.ways_in {
+        // opened at ten times the product's price the decade before; left closed where it had none
+        let x = p.get(prod).copied().unwrap_or(f64::INFINITY);
+        if x.is_finite() {
+            let row = &mut m.rows[w];
+            row.ins.retain(|i| i.0 != prod);
+            row.labour = WAY_IN_MARKUP * x * row.out_of(prod);
+        }
+    }
     for (i, plan) in rb.plan.iter().enumerate().take(m.rows.len()) {
         let row = &mut m.rows[i];
         match plan {
