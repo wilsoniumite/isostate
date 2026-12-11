@@ -20,11 +20,77 @@
 # input, bought from muscle or engines by price, whatever the flag, so nothing is counted both ways. That
 # boundary was decided on 11 December 2026 for this round, not by the designer, who may overrule it.
 #
-# No numbers here: a kind carries its name, its classes, its refinements, its neighbour and its flag. A
-# kind is fixed for its process, whatever the year. Kinds once written keep their names: later pieces add
-# kinds, never rename them. `presence` (a share from 0 to 1) and `fallback` (a split from class name to
-# share) are declared by the reader for the tending piece to fill; fields the reader does not know are
-# passed over. The bench's own rows (its trade abroad and its haul) are not the menu's and have no kind.
+# A kind is fixed for its process, whatever the year. Kinds once written keep their names: later pieces add
+# kinds, never rename them. The bench's own rows (its trade abroad and its haul) are not the menu's and have
+# no kind.
+#
+# ------------------------------------------------------------------------------ the hand hours by class
+#
+# Each row's hours by hand, about 1750 or in its process's first years, in the five classes of the game's
+# table of tasks: haul, tend, clerk, judge and presence (docs/designs/matter-tasks.md). src/kinds.rs reads
+# the fields above; src/tending.rs reads the rest with a reader of its own:
+#   presence   the share of a row's hours that only a person may do, set by hand for each kind
+#   fallback   the kind's split of its hours other than presence over haul, tend, clerk and judge (summing
+#              to one), for each class the kind does not read from its rows
+#   reads      the classes read from each row: haul (src/hauling.rs, from physics), tend (the plant kept
+#              running and the charge held, below), clerk (the lots in and out) and judge (the assay of
+#              inputs whose grade varies, and the drawing of a work, below)
+#   total      "read": a row's hand hours are what its read classes come to, with each class it does not
+#              read at its fallback share of them; "written": the row's written hours are its hand total,
+#              split by what is read and the fallback (every keyed kind, and the kinds whose hours are
+#              already hand data stated by need: the land's year, animals kept, food, the household, the
+#              ways). Unset, a schedule kind reads and a keyed kind is written.
+#   tend_crew, tend_charge_kg, tend_hold_h
+#              minders of one vessel while it is kept running, the charge it holds and how long it holds it:
+#              a row's tend is crew x hold / charge for each kilogram of the row's larger side (rows are
+#              scaled to one kilogram of it), or of its main good where tend_of = "main"
+#   tend_fuel  tend is the stoker's hours for each tonne of fuel the row burns (firing alone)
+#   tend_site  tend is the row's written hours where it works a site (a horse, a wheel, a mill)
+#   drawn      a work drawn to its measures: judge adds the fee for drawing it, a share of its price the
+#              decade before, where its product has measures (span, height, storeys)
+# Every rate is on its own line with its source, read on 11 December 2026, or says "estimated, because".
+# Rates are of hand work about 1750, or of a process's first years where it came later: change after that
+# comes only through machines (the copied tasks rule) and new rows. Every hour counts alike: matter's
+# numeraire is the hour, and pay by class is not modelled.
+
+[hand]
+# A lot by road is a cartload: the tonne a carter and a horse draw on earth, as src/carriage.rs's own carts
+# assume (write_rail_carriage's comment and its horse and cart, "a carter and a horse draw a tonne on earth").
+road_lot_kg = 1000.0
+# A lot of ore, coal, stone and other minerals by waggon: the Newcastle chaldron, 53 long hundredweight
+# (2,690 kg), fixed by law in 1694 and the chaldron waggons' load. Wikipedia, "Chaldron",
+# https://en.wikipedia.org/wiki/Chaldron, read 11 December 2026.
+waggon_lot_kg = 2690.0
+# Hours to weigh, enter and pay for a lot: estimated, because no open source opened in this sitting gives
+# the time; a quarter of an hour stands for a weighing on a beam or a turnpike's weighing engine, a line in
+# a book and a payment counted out. Babbage, On the Economy of Machinery and Manufactures (1832), chapter 15
+# (https://www.gutenberg.org/ebooks/4238), says verifying costs are "sometimes considerable" and gives no hours.
+clerk_h_lot = 0.25
+# Hours to assay a lot of ore, the sample taken, ground, weighed out, fused and the button weighed:
+# estimated, because no source opened gives an assayer's day; C. and J. J. Beringer, A Text-book of
+# Assaying, 9th edition (1904), https://www.gutenberg.org/ebooks/18751, read 11 December 2026, gives the
+# pieces: a pot assay is fused "for about half an hour", cupels go six to a muffle ("two rows of three"),
+# and a heap is sampled by "one out of every twenty spade-, bag-, barrow-, or wagon-fuls". Half an hour of
+# an assayer's time a lot, the fusions of six lots sharing one muffle.
+assay_h = 0.5
+# The fee for drawing and superintending a work, a share of its cost: five per cent. The American Institute
+# of Architects' schedule of charges, revised 1903 ("the minimum charge is five per cent upon the cost of
+# the work"; a fifth on the sketches, two fifths on the working drawings, two fifths as the work goes on),
+# in the Cyclopedia of Architecture, Carpentry and Building, Appendix II,
+# https://chestofbooks.com/architecture/Cyclopedia-Carpentry-Building-1-3/Appendix-II-Professional-Practice-Of-Architects-And-Schedule-Of-Usual-And-Prop.html,
+# read 11 December 2026; and Hansard, House of Commons, 4 July 1876, vol. 230 c948, the architect of the
+# New Law Courts engaged in 1870 "to receive 5 per cent on the amount proposed to be spent",
+# https://api.parliament.uk/historic-hansard/commons/1876/jul/04/the-new-law-courts-the-architects, read 11
+# December 2026. Both are later than 1750: that the custom held at 1750 is an assumption.
+fee_share = 0.05
+# The stoker's hours a tonne of fuel fired by hand: 2.33. The Titanic's furnaces took "over 600 tonnes of
+# coal a day" shovelled by hand (Wikipedia, "Titanic", https://en.wikipedia.org/wiki/Titanic, read 11
+# December 2026), fired by 162 firemen and 13 leading firemen, "four hours on and eight hours off"
+# (Wikipedia, "Crew of the Titanic", https://en.wikipedia.org/wiki/Crew_of_the_Titanic, read 11 December
+# 2026): 175 men x 8 hours a day / 600 tonnes = 2.33 hours a tonne. It is 1912's rate, the last of hand
+# firing at its height; that a tonne shovelled into a fire took no fewer hours in 1750 is an assumption.
+# The trimmers who barrowed the coal to the firemen haul; they are not counted here.
+stoker_h_t = 2.33
 
 # ------------------------------------------------------------------------------------------- energy
 
@@ -34,6 +100,13 @@ classes = ["work", "water", "wind"]
 neighbour = "power stations"
 flag = "keyed"
 note = "a man's, a horse's, a wheel's and a mill's work: the hand and machine variants of work itself"
+# no work here must be done by a person by its nature or by law
+presence = 0.0
+reads = ["tend"]
+tend_site = true
+# estimated, because: a man's work is lifting and turning a shaft, haul in the game's own words; a horse's,
+# a wheel's and a mill's hours are minding (tend_site)
+fallback = { haul = 1.0, tend = 0.0, clerk = 0.0, judge = 0.0 }
 
 [[kind]]
 name = "engines"
@@ -41,6 +114,11 @@ classes = ["engine"]
 neighbour = "power stations"
 flag = "keyed"
 note = "engines, generators and motors that turn heat or electricity into work, each a variant of the last"
+presence = 0.0
+reads = []
+# estimated, because: an engine-man minds his engine (tend); a tenth for setting it to its load and its
+# repairs judged (judge); the fire under the boiler is the firing row's, never the engine's
+fallback = { haul = 0.0, tend = 0.9, clerk = 0.0, judge = 0.1 }
 
 [[kind]]
 name = "firing"
@@ -49,6 +127,13 @@ layer = "rules"
 neighbour = "furnaces, forges and rolling mills"
 flag = "schedule"
 note = "fuel burnt to heat at a temperature, and heat let down to a cooler use: the stoker's work"
+presence = 0.0
+reads = ["haul", "tend", "clerk"]
+# tend: the stoker's hours a tonne of fuel (stoker_h_t above); a fire fed by electricity has no stoker, and
+# heat let down to a cooler use has no fire
+tend_fuel = true
+# estimated, because: the stoker's shovelling is tend; judging the fire's heat is his too; no judge apart
+fallback = { haul = 0.3, tend = 0.65, clerk = 0.05, judge = 0.0 }
 
 [[kind]]
 name = "charcoal and coke"
@@ -56,6 +141,22 @@ classes = ["charcoal", "coke", "fuel"]
 neighbour = "hand trades"
 flag = "schedule"
 note = "wood burnt to charcoal and coal baked to coke; the game counts charcoal burning a hand trade"
+presence = 0.0
+reads = ["haul", "tend", "clerk"]
+# estimated, because no source opened gives it: a collier minds two heaps at once, living beside them; the
+# colliers "often lived alone in small huts to tend their wood piles" (Wikipedia, "Charcoal",
+# https://en.wikipedia.org/wiki/Charcoal, read 11 December 2026)
+tend_crew = 0.5
+# estimated, because no source opened gives a heap's size: twenty tonnes of wood, about forty cubic metres
+# of stacked billets (the 1911 Britannica's "Charcoal" describes the conical pile and gives no size,
+# https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Charcoal, read 11 December 2026)
+tend_charge_kg = 20000.0
+# five days: "the logs burned slowly and transformed into charcoal over a period of 5 days" (Wikipedia,
+# "Charcoal", read 11 December 2026): 120 hours
+tend_hold_h = 120.0
+# estimated, because: building and breaking the heap is haul, minding the burn is tend; judging the draught
+# is the collier's own skill, counted as judge
+fallback = { haul = 0.45, tend = 0.45, clerk = 0.02, judge = 0.08 }
 
 # ------------------------------------------------------------------------------- the land and the woods
 
@@ -65,6 +166,10 @@ classes = ["forest"]
 neighbour = "forestry"
 flag = "keyed"
 note = "felling, with pit-saw and mill-saw variants, and what the woods give besides (bark, potash)"
+presence = 0.0
+reads = ["clerk"]
+# estimated, because: felling, sawing and drawing timber out are haul; a tenth for the woodward's marking
+fallback = { haul = 0.8, tend = 0.08, clerk = 0.02, judge = 0.1 }
 
 [[kind]]
 name = "crops"
@@ -72,6 +177,11 @@ classes = ["crop"]
 neighbour = "farm"
 flag = "keyed"
 note = "each crop by sickle, reaper or machine: written in hand and machine variants"
+presence = 0.0
+reads = ["clerk"]
+# estimated, because: ploughing, carting and threshing are haul, reaping and minding the crop tend (the
+# game's word for reaping), and knowing when to sow and reap judge
+fallback = { haul = 0.5, tend = 0.38, clerk = 0.02, judge = 0.1 }
 
 [[kind]]
 name = "land and the wild"
@@ -79,6 +189,11 @@ classes = ["farm", "free"]
 neighbour = "farm"
 flag = "schedule"
 note = "farmland's year, clover, nitre beds, plantations, whales, bees, ice and reservoirs; and air, water and carbon dioxide drawn, which take no hours"
+presence = 0.0
+total = "written"
+reads = []
+# estimated, because: the land's year is ploughing and carrying (haul), minding (tend) and judging the season
+fallback = { haul = 0.55, tend = 0.3, clerk = 0.0, judge = 0.15 }
 
 [[kind]]
 name = "husbandry"
@@ -86,6 +201,12 @@ classes = ["animal", "animal, split"]
 neighbour = "pasture"
 flag = "schedule"
 note = "animals kept for their meat, milk, wool, hides, work and silk"
+presence = 0.0
+total = "written"
+reads = []
+# estimated, because: herding, feeding and milking are tend; carrying fodder and muck haul; the stockman's
+# eye for breeding and sickness judge
+fallback = { haul = 0.25, tend = 0.6, clerk = 0.0, judge = 0.15 }
 
 # ------------------------------------------------------------------------------- mines, by their method
 
@@ -96,6 +217,11 @@ methods = ["open_pit", "quarry"]
 neighbour = "quarry"
 flag = "schedule"
 note = "rock broken and loaded at an open face"
+presence = 0.0
+reads = ["haul", "clerk"]
+# estimated, because: breaking and loading are haul (src/hauling.rs); a tenth minding the face's drainage
+# and the cranes, and the quarry master's choice of beds
+fallback = { haul = 0.82, tend = 0.1, clerk = 0.03, judge = 0.05 }
 
 [[kind]]
 name = "placers and bogs"
@@ -104,6 +230,10 @@ methods = ["placer", "bog"]
 neighbour = "claypit"
 flag = "schedule"
 note = "loose ground dug and washed, and peat cut: digging rather than breaking"
+presence = 0.0
+reads = ["haul", "clerk"]
+# estimated, because: digging and cutting are haul; washing the gravel is minding (tend)
+fallback = { haul = 0.75, tend = 0.17, clerk = 0.03, judge = 0.05 }
 
 [[kind]]
 name = "underground mines"
@@ -112,6 +242,11 @@ methods = ["underground"]
 neighbour = "coalmine"
 flag = "schedule"
 note = "hewing and putting below ground; winding and pumping are the row's work input"
+presence = 0.0
+reads = ["haul", "clerk"]
+# estimated, because: hewing and putting are haul; the onsetters and banksmen at the shaft and the door
+# boys mind (tend); the viewer and his overmen judge
+fallback = { haul = 0.8, tend = 0.1, clerk = 0.03, judge = 0.07 }
 
 [[kind]]
 name = "wells and brines"
@@ -120,6 +255,10 @@ methods = ["well", "brine"]
 neighbour = "oil from coal"
 flag = "schedule"
 note = "oil, gas, sulphur and brine drawn up a bore: minding a pump more than breaking rock"
+presence = 0.0
+reads = ["haul", "clerk"]
+# estimated, because: a well is minded more than worked: its pump and its lines are tend
+fallback = { haul = 0.2, tend = 0.67, clerk = 0.05, judge = 0.08 }
 
 [[kind]]
 name = "sea water"
@@ -128,6 +267,10 @@ methods = ["sea"]
 neighbour = "quarry"
 flag = "schedule"
 note = "sea water drawn for its salts: winning a mineral at the surface"
+presence = 0.0
+reads = ["haul", "clerk"]
+# estimated, because: letting the sea into ponds and minding them is tend
+fallback = { haul = 0.3, tend = 0.62, clerk = 0.03, judge = 0.05 }
 
 # ---------------------------------------------------------------------------- dressing, by its method
 
@@ -137,6 +280,17 @@ classes = ["crush"]
 neighbour = "ironmine"
 flag = "schedule"
 note = "ore broken to ten millimetres; the breaking is its work input"
+presence = 0.0
+reads = ["haul", "tend", "clerk"]
+# estimated, because no source opened gives it: one stamp-man minds a battery day and night. Wikipedia's
+# "Stamp mill" (https://en.wikipedia.org/wiki/Stamp_mill, read 11 December 2026) has a Cornish head crush
+# "1 ton" with no unit of time, flagged there as needing clarification: unchecked, not used
+tend_crew = 1.0
+# estimated, because: a battery of twelve heads at about a tonne a head a day
+tend_charge_kg = 12000.0
+tend_hold_h = 24.0
+# estimated, because: feeding the stamps and barrowing is haul, minding them tend
+fallback = { haul = 0.6, tend = 0.35, clerk = 0.05, judge = 0.0 }
 
 [[kind]]
 name = "picking"
@@ -145,6 +299,14 @@ methods = ["hand-sorting", "hand-pick coal"]
 neighbour = "coalmine"
 flag = "schedule"
 note = "ore and coal sorted by eye and hand on the dressing floor"
+presence = 0.0
+reads = ["haul", "tend", "clerk", "judge"]
+# estimated, because no source opened gives it: one sorter picks two tonnes in a ten-hour day
+tend_crew = 1.0
+tend_charge_kg = 2000.0
+tend_hold_h = 10.0
+# estimated, because: the sorting is tend, barrowing to and from the floor haul
+fallback = { haul = 0.3, tend = 0.65, clerk = 0.05, judge = 0.0 }
 
 [[kind]]
 name = "gravity and washing"
@@ -153,6 +315,15 @@ methods = ["gravity separation", "wash coal"]
 neighbour = "ironmine"
 flag = "schedule"
 note = "heavy from light in moving water: buddles, jigs, tables and coal washers"
+presence = 0.0
+reads = ["haul", "tend", "clerk", "judge"]
+# estimated, because no source opened gives it: one dresser minds a buddle or a jig through five tonnes in
+# a ten-hour day
+tend_crew = 1.0
+tend_charge_kg = 5000.0
+tend_hold_h = 10.0
+# estimated, because: as picking
+fallback = { haul = 0.4, tend = 0.55, clerk = 0.05, judge = 0.0 }
 
 [[kind]]
 name = "magnets and flotation"
@@ -161,6 +332,15 @@ methods = ["magnetic separation", "high-intensity magnetic separation", "froth f
 neighbour = "ironmine"
 flag = "schedule"
 note = "finely ground ore parted by magnets or by froth: a mill's minding"
+presence = 0.0
+reads = ["haul", "tend", "clerk", "judge"]
+# estimated, because no source opened gives it: in its first years (about 1905) a section of cells or
+# separators of fifty tonnes a day, minded by one man a shift
+tend_crew = 1.0
+tend_charge_kg = 50000.0
+tend_hold_h = 24.0
+# estimated, because: a mill's work is minding
+fallback = { haul = 0.2, tend = 0.7, clerk = 0.05, judge = 0.05 }
 
 [[kind]]
 name = "oil and gas works"
@@ -169,6 +349,15 @@ methods = ["gas plant", "gas plant with helium", "separate oil from water"]
 neighbour = "oil from coal"
 flag = "schedule"
 note = "a well's fluids parted, and crude oil distilled into its fractions"
+presence = 0.0
+reads = ["haul", "tend", "clerk", "judge"]
+# estimated, because no source opened gives it: a still of the 1860s run through a hundred tonnes of crude a
+# day, two stillmen a shift
+tend_crew = 2.0
+tend_charge_kg = 100000.0
+tend_hold_h = 24.0
+# estimated, because: a works of pipes and stills is minded
+fallback = { haul = 0.15, tend = 0.7, clerk = 0.05, judge = 0.1 }
 
 # --------------------------------------------------------------------------- metals from their ores
 
@@ -178,6 +367,18 @@ classes = ["roast", "calcine", "smelt", "reduce", "matte"]
 neighbour = "furnaces, forges and rolling mills"
 flag = "schedule"
 note = "ores opened by heat and reduced in a furnace: charging, tapping and minding the fire's charge"
+presence = 0.0
+reads = ["haul", "tend", "clerk", "judge"]
+# estimated, because no source opened gives a furnace's crew: two furnacemen a shift
+tend_crew = 2.0
+# twelve tonnes of cold charge a day in a reverberatory furnace: "smelted 12 tons of cold charge daily"
+# (Richard Pearce's furnaces of 1878, in the 1911 Britannica's "Copper",
+# https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Copper, read 11 December 2026); later than
+# 1750, the nearest charge found
+tend_charge_kg = 12000.0
+tend_hold_h = 24.0
+# estimated, because: charging and wheeling the slag are haul, the fire's minding and tapping tend
+fallback = { haul = 0.5, tend = 0.35, clerk = 0.05, judge = 0.1 }
 
 [[kind]]
 name = "refining by fire and distilling"
@@ -185,6 +386,15 @@ classes = ["fire refine", "cupel", "parkes", "distil"]
 neighbour = "furnaces, forges and rolling mills"
 flag = "schedule"
 note = "molten metals cleaned, parted on a hearth or boiled off and condensed"
+presence = 0.0
+reads = ["haul", "tend", "clerk", "judge"]
+# estimated, because no source opened gives it: a refinery hearth or a zinc furnace's retorts hold a quarter
+# of a smelting furnace's charge for half a day, two men a shift
+tend_crew = 2.0
+tend_charge_kg = 3000.0
+tend_hold_h = 12.0
+# estimated, because: as smelting, with more minding and judging the metal's point
+fallback = { haul = 0.35, tend = 0.45, clerk = 0.05, judge = 0.15 }
 
 [[kind]]
 name = "leaching and amalgamation"
@@ -192,6 +402,14 @@ classes = ["leach", "alkali", "bayer", "cyanide", "amalgamate", "cement", "parti
 neighbour = "mills and factories"
 flag = "schedule"
 note = "metals taken into a liquid in vats and won back from it"
+presence = 0.0
+reads = ["haul", "tend", "clerk", "judge"]
+# estimated, because no source opened gives it: a vat of five tonnes held two days, one man minding it
+tend_crew = 1.0
+tend_charge_kg = 5000.0
+tend_hold_h = 48.0
+# estimated, because: a vat's work is minding
+fallback = { haul = 0.3, tend = 0.55, clerk = 0.05, judge = 0.1 }
 
 [[kind]]
 name = "electrolysis"
@@ -199,6 +417,15 @@ classes = ["electrolysis", "electrorefine", "electrowin"]
 neighbour = "electrical works"
 flag = "schedule"
 note = "metals freed or refined in cells"
+presence = 0.0
+reads = ["haul", "tend", "clerk", "judge"]
+# estimated, because no source opened gives it: in its first years (the 1890s) a house of tanks holding
+# twenty tonnes for ten days, one man minding it
+tend_crew = 1.0
+tend_charge_kg = 20000.0
+tend_hold_h = 240.0
+# estimated, because: lifting the plates is haul, minding the cells tend
+fallback = { haul = 0.3, tend = 0.55, clerk = 0.05, judge = 0.1 }
 
 [[kind]]
 name = "reactive metals"
@@ -206,6 +433,14 @@ classes = ["metallothermic", "chlorinate", "halide", "hydrogen"]
 neighbour = "nitrogen works"
 flag = "schedule"
 note = "chlorides, halides and reductions by a more reactive metal or by hydrogen: closed chemical plant"
+presence = 0.0
+reads = ["haul", "tend", "clerk", "judge"]
+# estimated, because no source opened gives it: in its first years a retort of a tonne held a day, two men
+tend_crew = 2.0
+tend_charge_kg = 1000.0
+tend_hold_h = 24.0
+# estimated, because: closed plant is minded, and its chemistry judged
+fallback = { haul = 0.15, tend = 0.6, clerk = 0.05, judge = 0.2 }
 
 # ------------------------------------------------------------------------------------------ chemicals
 
@@ -215,6 +450,15 @@ classes = ["sulfuric acid", "soda", "chlor-alkali", "ammonia", "halogens", "air 
 neighbour = "nitrogen works"
 flag = "schedule"
 note = "acids, alkalis, ammonia, gases, fertilisers and explosives made in a chemical works"
+presence = 0.0
+reads = ["haul", "tend", "clerk", "judge"]
+# estimated, because no source opened gives it: a lead chamber or a black-ash furnace put through ten tonnes
+# a day, two men a shift
+tend_crew = 2.0
+tend_charge_kg = 10000.0
+tend_hold_h = 24.0
+# estimated, because: a works of chambers and pans is minded, and its chemistry judged
+fallback = { haul = 0.25, tend = 0.55, clerk = 0.05, judge = 0.15 }
 
 [[kind]]
 name = "salt works"
@@ -222,6 +466,22 @@ classes = ["salts", "evaporate", "purify"]
 neighbour = "mills and factories"
 flag = "schedule"
 note = "brines and salts evaporated, crystallised and purified, in pans or over a fire"
+presence = 0.0
+reads = ["haul", "tend", "clerk", "judge"]
+# estimated, because no source opened gives a pan's crew: one man to a pan
+tend_crew = 1.0
+# estimated, because no source opened gives a pan's yield: a tonne of salt drawn a day, of the main good. The
+# 1911 Britannica's "Salt" (https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Salt, read 11
+# December 2026) gives the brine at 25 or 26 per cent salt and no pan's size. Restated after the first run
+# (it was two tonnes of brine, of the charge): that counted the sea water of a pond in the sun as a fire
+# pan's charge, thirty kilograms of it for each of salt, and made salt a third of the hand hours of 1900
+tend_charge_kg = 1000.0
+# a day: the 1911 Britannica's "Salt" has the time from "twelve hours to three or four weeks" for the
+# unboiled salts; boiled salt is the quicker, a day taken (estimated, within that range)
+tend_hold_h = 24.0
+tend_of = "main"
+# estimated, because: drawing the salt and carrying it to the hothouse is haul, the pan and its fire tend
+fallback = { haul = 0.4, tend = 0.5, clerk = 0.05, judge = 0.05 }
 
 # ----------------------------------------------------------------------- materials, by what they make
 
@@ -232,6 +492,21 @@ makes = ["cast_iron", "wrought_iron"]
 neighbour = "furnaces, forges and rolling mills"
 flag = "schedule"
 note = "pig iron from the blast furnace and the cupola, and wrought iron from the bloomery, the finery and the puddling furnace"
+presence = 0.0
+reads = ["haul", "tend", "clerk", "judge"]
+# estimated, because no source opened gives a furnace's crew: the keeper and his helper a shift, the fillers
+# who carry the charge to the top being haul
+tend_crew = 2.0
+# a day's iron, of the main good: 700 tons a year, Hopewell's charcoal blast furnace by 1789 ("annual
+# capacity of 700 tons", Wikipedia, "Hopewell Furnace National Historic Site",
+# https://en.wikipedia.org/wiki/Hopewell_Furnace_National_Historic_Site, read 11 December 2026), over 365
+# days in blast: 1,918 kg
+tend_charge_kg = 1918.0
+tend_hold_h = 24.0
+tend_of = "main"
+# estimated, because: charging and casting are haul, the keeper's minding tend, the founder's judgement of
+# the burden judge
+fallback = { haul = 0.5, tend = 0.35, clerk = 0.03, judge = 0.12 }
 
 [[kind]]
 name = "steelmaking"
@@ -240,6 +515,17 @@ makes = ["steel_010", "steel_025", "steel_045", "steel_080", "steel_120"]
 neighbour = "furnaces, forges and rolling mills"
 flag = "keyed"
 note = "carbon steels by cementation, crucible, converter, open hearth, oxygen and arc: written as routes of their time"
+presence = 0.0
+reads = ["tend", "clerk"]
+# estimated, because no source opened gives the crew: a melter and a puller-out to a furnace
+tend_crew = 2.0
+# twelve crucibles of about fifteen kilograms: Huntsman's furnace held up to twelve, each pot "about 15 kg"
+# of iron (Wikipedia, "Crucible steel", https://en.wikipedia.org/wiki/Crucible_steel, read 11 December 2026)
+tend_charge_kg = 180.0
+# "the pots were removed after about 3 hours in the furnace" (Wikipedia, "Crucible steel", read 11 December 2026)
+tend_hold_h = 3.0
+# estimated, because: teeming and carrying are haul, the melt's minding tend, its temper judged
+fallback = { haul = 0.35, tend = 0.45, clerk = 0.03, judge = 0.17 }
 
 [[kind]]
 name = "special steels and alloys"
@@ -248,6 +534,14 @@ makes = ["metal"]
 neighbour = "furnaces, forges and rolling mills"
 flag = "schedule"
 note = "tool and stainless steels, carbide, the bronzes, brass, pewter, solder and the light alloys; any metal no other kind names"
+presence = 0.0
+reads = ["haul", "tend", "clerk", "judge"]
+# the crucible, as steelmaking: crew estimated, charge and hold from Wikipedia's "Crucible steel"
+tend_crew = 2.0
+tend_charge_kg = 180.0
+tend_hold_h = 3.0
+# estimated, because: as steelmaking
+fallback = { haul = 0.35, tend = 0.45, clerk = 0.03, judge = 0.17 }
 
 [[kind]]
 name = "wire drawing"
@@ -256,6 +550,14 @@ makes = ["wire_*"]
 neighbour = "furnaces, forges and rolling mills"
 flag = "schedule"
 note = "metals drawn through dies into wire"
+presence = 0.0
+reads = ["haul", "tend", "clerk", "judge"]
+# estimated, because no source opened gives it: a drawer at his bench draws a hundred kilograms in a day of ten hours
+tend_crew = 1.0
+tend_charge_kg = 100.0
+tend_hold_h = 10.0
+# estimated, because: drawing is minding the bench; annealing and carrying coils haul
+fallback = { haul = 0.25, tend = 0.65, clerk = 0.03, judge = 0.07 }
 
 [[kind]]
 name = "ceramics and glass"
@@ -264,6 +566,16 @@ makes = ["ceramic", "glass", "refractory"]
 neighbour = "mills and factories"
 flag = "schedule"
 note = "brick, tile, porcelain, firebricks and glass, moulded and fired in a kiln or melted"
+presence = 0.0
+reads = ["haul", "tend", "clerk", "judge"]
+# estimated, because no source opened gives a kiln's or a glasshouse's crew: one burner minding the fire
+tend_crew = 1.0
+# estimated, because no source opened gives a brick kiln's load: thirty tonnes, as a lime kiln's batch below
+tend_charge_kg = 30000.0
+# estimated, because: three days' firing, as a lime kiln's below
+tend_hold_h = 72.0
+# estimated, because: moulding, setting and drawing the kiln are haul and tend; the burner's eye judge
+fallback = { haul = 0.4, tend = 0.45, clerk = 0.05, judge = 0.1 }
 
 [[kind]]
 name = "lime and cement"
@@ -272,6 +584,20 @@ makes = ["binder"]
 neighbour = "mills and factories"
 flag = "schedule"
 note = "limestone burnt in a kiln, lime slaked, cement clinker ground"
+presence = 0.0
+reads = ["haul", "tend", "clerk", "judge"]
+# estimated, because no source opened gives the burner's crew: one burner day and night; the loading and
+# unloading gangs (Wikipedia, "Lime kiln") are haul
+tend_crew = 1.0
+# a batch of lime, of the main good: "kilns always made 25–30 tonnes of lime in a batch" (Wikipedia, "Lime
+# kiln", https://en.wikipedia.org/wiki/Lime_kiln, read 11 December 2026): 27,500 kg
+tend_charge_kg = 27500.0
+# "a day to load, three days to fire, two days to cool and a day to unload" (Wikipedia, "Lime kiln", read 11
+# December 2026): three days' firing minded, 72 hours
+tend_hold_h = 72.0
+tend_of = "main"
+# estimated, because: loading and drawing the kiln are haul, the fire tend
+fallback = { haul = 0.55, tend = 0.35, clerk = 0.05, judge = 0.05 }
 
 [[kind]]
 name = "masonry and concrete"
@@ -280,6 +606,10 @@ makes = ["masonry", "concrete"]
 neighbour = "builders"
 flag = "schedule"
 note = "brickwork, stonework and concrete mixed"
+presence = 0.0
+reads = ["haul", "clerk"]
+# estimated, because: carrying and mixing are haul, laying (fitting) tend, the mason's line judge
+fallback = { haul = 0.5, tend = 0.38, clerk = 0.02, judge = 0.1 }
 
 [[kind]]
 name = "polymers"
@@ -288,6 +618,14 @@ makes = ["rubber", "plastic"]
 neighbour = "nitrogen works"
 flag = "schedule"
 note = "rubber vulcanised and plastics polymerised"
+presence = 0.0
+reads = ["haul", "tend", "clerk", "judge"]
+# estimated, because no source opened gives it: in its first years a vulcaniser or a kettle of two tonnes a day, one man
+tend_crew = 1.0
+tend_charge_kg = 2000.0
+tend_hold_h = 24.0
+# estimated, because: closed plant is minded, and its chemistry judged
+fallback = { haul = 0.2, tend = 0.6, clerk = 0.05, judge = 0.15 }
 
 [[kind]]
 name = "electrical materials"
@@ -296,6 +634,14 @@ makes = ["semiconductor", "magnet"]
 neighbour = "electrical works"
 flag = "schedule"
 note = "silicon refined and magnets made"
+presence = 0.0
+reads = ["haul", "tend", "clerk", "judge"]
+# estimated, because no source opened gives it: in its first years a furnace of half a tonne a day, one man
+tend_crew = 1.0
+tend_charge_kg = 500.0
+tend_hold_h = 24.0
+# estimated, because: as polymers
+fallback = { haul = 0.15, tend = 0.6, clerk = 0.05, judge = 0.2 }
 
 [[kind]]
 name = "tanning and paper"
@@ -304,6 +650,20 @@ makes = ["leather", "paper"]
 neighbour = "mills and factories"
 flag = "schedule"
 note = "hides tanned in pits, and paper made from rags or pulp"
+presence = 0.0
+reads = ["haul", "tend", "clerk", "judge"]
+# estimated, because no source opened gives it: a pit is minded a fiftieth of a man's time while it holds
+# its hides (handling the hides from pit to pit, weekly)
+tend_crew = 0.02
+# a pit of a hundred hides ("per pit of 100 hides", the 1911 Britannica's "Leather",
+# https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Leather, read 11 December 2026) of
+# twenty-five kilograms each (estimated, because no source opened gives a hide's weight): 2,500 kg
+tend_charge_kg = 2500.0
+# eight and a half months: "the time taken to dress the better class of leather is from 7 to 10 months"
+# (the 1911 Britannica's "Leather", read 11 December 2026), at 730 hours a month: 6,205 hours
+tend_hold_h = 6205.0
+# estimated, because: carrying hides and bark is haul, the pits' minding tend
+fallback = { haul = 0.45, tend = 0.45, clerk = 0.03, judge = 0.07 }
 
 # ---------------------------------------------------------------------------- the templates' products
 
@@ -314,6 +674,10 @@ layer = "templates"
 neighbour = "builders"
 flag = "schedule"
 note = "a furnace's refractory lining laid, the good its hot rows take"
+presence = 0.0
+reads = ["haul", "clerk", "judge"]
+# estimated, because: carrying bricks is haul, laying them tend
+fallback = { haul = 0.5, tend = 0.4, clerk = 0.02, judge = 0.08 }
 
 [[kind]]
 name = "structures"
@@ -321,6 +685,11 @@ classes = ["column", "pier", "beam", "arch", "tie", "cable", "tower", "anchorage
 neighbour = "builders"
 flag = "schedule"
 note = "members shaped and set in place, and the bridges and viaducts built of them"
+presence = 0.0
+reads = ["haul", "clerk", "judge"]
+drawn = true
+# estimated, because: lifting and carrying are haul, shaping and fitting tend
+fallback = { haul = 0.45, tend = 0.4, clerk = 0.03, judge = 0.12 }
 
 [[kind]]
 name = "buildings"
@@ -328,6 +697,11 @@ classes = ["building"]
 neighbour = "builders"
 flag = "schedule"
 note = "floors, walls and buildings of their storeys"
+presence = 0.0
+reads = ["haul", "clerk", "judge"]
+drawn = true
+# estimated, because: as structures
+fallback = { haul = 0.45, tend = 0.4, clerk = 0.03, judge = 0.12 }
 
 [[kind]]
 name = "earthworks and tunnels"
@@ -335,6 +709,11 @@ classes = ["earthworks", "embankment", "cutting", "tunnel"]
 neighbour = "builders"
 flag = "keyed"
 note = "earth moved and rock broken by hand, by fire and by drill, banks, cuttings and tunnels: written by method"
+presence = 0.0
+reads = ["clerk", "judge"]
+drawn = true
+# estimated, because: earth moved is haul, almost all of it
+fallback = { haul = 0.85, tend = 0.07, clerk = 0.02, judge = 0.06 }
 
 [[kind]]
 name = "ways and waterways"
@@ -342,6 +721,11 @@ classes = ["track", "road", "canal", "lock"]
 neighbour = "builders"
 flag = "schedule"
 note = "track, roads, canals and locks laid and kept"
+presence = 0.0
+reads = ["haul", "clerk", "judge"]
+drawn = true
+# estimated, because: digging and laying are haul, setting and keeping tend
+fallback = { haul = 0.6, tend = 0.3, clerk = 0.02, judge = 0.08 }
 
 [[kind]]
 name = "carriage"
@@ -349,6 +733,10 @@ classes = ["carriage"]
 neighbour = "carting"
 flag = "keyed"
 note = "goods carried by cart, wagon, ship and aeroplane: each mode a variant"
+presence = 0.0
+reads = ["clerk"]
+# estimated, because: loading and unloading are haul, driving tend (the game's own word for driving)
+fallback = { haul = 0.5, tend = 0.4, clerk = 0.05, judge = 0.05 }
 
 [[kind]]
 name = "vessels and hulls"
@@ -356,6 +744,11 @@ classes = ["boiler", "vessel", "pipe", "ship", "aircraft"]
 neighbour = "engine and machine works"
 flag = "schedule"
 note = "boilers, pressure vessels, pipes, hulls and airframes, plated and riveted or welded"
+presence = 0.0
+reads = ["haul", "clerk", "judge"]
+drawn = true
+# estimated, because: plating and riveting are fitting (tend), lifting plates haul
+fallback = { haul = 0.35, tend = 0.5, clerk = 0.03, judge = 0.12 }
 
 [[kind]]
 name = "lines"
@@ -363,6 +756,11 @@ classes = ["line"]
 neighbour = "electrical works"
 flag = "schedule"
 note = "wires drawn into lines, insulated and hung"
+presence = 0.0
+reads = ["haul", "clerk", "judge"]
+drawn = true
+# estimated, because: raising poles and stringing wire are haul and fitting
+fallback = { haul = 0.45, tend = 0.4, clerk = 0.03, judge = 0.12 }
 
 [[kind]]
 name = "tools and dies"
@@ -370,6 +768,10 @@ classes = ["tool", "die"]
 neighbour = "hand trades"
 flag = "schedule"
 note = "edges, implements, drill bits, a lathe's tools and dies, made and worn"
+presence = 0.0
+reads = ["haul", "clerk"]
+# estimated, because: the smith's forging and grinding are tend, striking haul, the temper judged
+fallback = { haul = 0.3, tend = 0.5, clerk = 0.02, judge = 0.18 }
 
 [[kind]]
 name = "food"
@@ -377,6 +779,11 @@ classes = ["food"]
 neighbour = "mills and factories"
 flag = "schedule"
 note = "grain milled, meat butchered, food cooked and kept"
+presence = 0.0
+total = "written"
+reads = []
+# estimated, because: cooking, baking and milling are minding (tend), carrying sacks haul
+fallback = { haul = 0.3, tend = 0.6, clerk = 0.05, judge = 0.05 }
 
 [[kind]]
 name = "cloth"
@@ -384,6 +791,10 @@ classes = ["cloth"]
 neighbour = "mills and factories"
 flag = "keyed"
 note = "fibre spun and woven by hand loom, mule and power loom: written in hand and machine variants"
+presence = 0.0
+reads = ["clerk"]
+# estimated, because: spinning and weaving are minding a wheel and a loom (tend)
+fallback = { haul = 0.1, tend = 0.8, clerk = 0.03, judge = 0.07 }
 
 [[kind]]
 name = "household"
@@ -391,6 +802,11 @@ classes = ["needs", "warmth", "light"]
 neighbour = "shops and trades"
 flag = "schedule"
 note = "a home's shelter, table and wares, its warmth and its light"
+presence = 0.0
+total = "written"
+reads = []
+# estimated, because: a home's wares shaped and kept, its fire and lamps minded (tend), fuel and water carried (haul)
+fallback = { haul = 0.3, tend = 0.6, clerk = 0.05, judge = 0.05 }
 
 # --------------------------------------------------------------------------------------- the top layer
 
@@ -400,6 +816,11 @@ classes = ["invention"]
 neighbour = "engine and machine works"
 flag = "schedule"
 note = "an invention assembled from its parts"
+presence = 0.0
+reads = ["haul", "clerk", "judge"]
+drawn = true
+# estimated, because: assembling is fitting (tend), the drawing office judges
+fallback = { haul = 0.25, tend = 0.55, clerk = 0.05, judge = 0.15 }
 
 [[kind]]
 name = "services"
@@ -407,6 +828,15 @@ classes = ["way"]
 neighbour = "shops and trades"
 flag = "schedule"
 note = "the ways a need is met: travel, messages, reckoning, news, pictures, laundry, and the stations that make power"
+# set by hand: the ways hold the work of being there, the coachman and guard a traveller goes with, the
+# teller of tales aloud, the clerk at a counter; most of a way's hours are driving, carrying and reckoning,
+# which machines may take, so a little under a sixth
+presence = 0.15
+total = "written"
+reads = []
+# estimated, because: driving and minding (tend), carrying (haul), reckoning and letters (clerk), news and
+# advice (judge), in about equal parts with reckoning the largest
+fallback = { haul = 0.25, tend = 0.3, clerk = 0.3, judge = 0.15 }
 
 # ---------------------------------------------------------------- rows written at build time by a switch
 
@@ -416,6 +846,11 @@ classes = ["plant"]
 neighbour = "builders"
 flag = "schedule"
 note = "a works built from its bill of goods (under p.era.plant): the building of a works"
+presence = 0.0
+reads = ["haul", "clerk", "judge"]
+drawn = true
+# estimated, because: as structures, with more fitting of machinery
+fallback = { haul = 0.4, tend = 0.45, clerk = 0.03, judge = 0.12 }
 
 [[kind]]
 name = "drilling"
@@ -423,6 +858,11 @@ classes = ["drilling"]
 neighbour = "coalmine"
 flag = "keyed"
 note = "a metre of well by each method (under p.era.drilling): its methods are its hand and machine variants"
+presence = 0.0
+reads = ["clerk"]
+# estimated, because: turning and lifting the tools is haul, minding the bore and its engine tend, the
+# driller's feel for the ground judge
+fallback = { haul = 0.35, tend = 0.5, clerk = 0.02, judge = 0.13 }
 
 # ---------------------------------------------------------------- matter-machines' two templates
 
@@ -432,6 +872,12 @@ classes = ["machinery"]
 neighbour = "engine and machine works"
 flag = "schedule"
 note = "machinery as a template: mill gearing, a textile frame, a machine tool, a winding set and machinery in general, of castings, forgings and fitting"
+presence = 0.0
+reads = ["haul", "clerk", "judge"]
+drawn = true
+# estimated, because: as the inventions (the same neighbour): castings and forgings fitted and erected are
+# tend, lifting them haul, the drawing office judges
+fallback = { haul = 0.25, tend = 0.55, clerk = 0.05, judge = 0.15 }
 
 [[kind]]
 name = "machine"
@@ -439,3 +885,8 @@ classes = ["machine"]
 neighbour = "engine and machine works"
 flag = "schedule"
 note = "one machine that takes tasks, built and erected: the hoist, the electric drive, the combine and the rest, each a bill of goods"
+presence = 0.0
+reads = ["haul", "clerk", "judge"]
+drawn = true
+# estimated, because: as machinery, a machine being machinery built and erected to a bill
+fallback = { haul = 0.25, tend = 0.55, clerk = 0.05, judge = 0.15 }

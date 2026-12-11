@@ -110,3 +110,11 @@ partly. Each says at its head what it is for and where it stands.
   them), `matter-card.md` (timber's wall, and the railway's ten works of 1835
   to 1875 as a ruler) and `matter-market.md` (the bench's textbook market,
   measured on hours and quantities from the game's starts; the old rule kept).
+- The hand hours of matter's route, written on 11 December 2026, in
+  `crates/isostate-matter` behind `p.era.hand` and read by nothing in the
+  game: `matter-haul.md` (each row's hauling by hand from the tonnes it moves
+  and breaks, its rates from Rankine, Gillespie, Bald, Galloway, Holland,
+  Percy and Peele) and `matter-tasks.md` (each row's tending, clerking and
+  judging read from its process, presence set by hand, every row at work
+  given its five classes; with both, coal at 1750 takes 19.4 hours a tonne
+  by hand against 2.2 written).
