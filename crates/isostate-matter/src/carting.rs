@@ -271,7 +271,16 @@ pub fn build(c: &mut Ctx) {
         if !here || l.km <= 0.0 {
             continue;
         }
-        let Some(g) = lead_good(&l.lead) else { continue };
+        // a well's fluids go by what they are, whatever their deposit's group: gas by pipe alone, oil as oil
+        let name = &c.b.m.rows[r].name;
+        let kind = if class == "concentrate" && name.starts_with("gas plant") {
+            "gas"
+        } else if class == "concentrate" && name.starts_with("separate oil") {
+            "oil"
+        } else {
+            l.lead.as_str()
+        };
+        let Some(g) = lead_good(kind) else { continue };
         let row = &c.b.m.rows[r];
         let goods = &c.b.m.goods;
         let mass: f64 = row.outs.iter().filter(|x| !goods[x.0].is_energy()).map(|x| x.1).sum();
