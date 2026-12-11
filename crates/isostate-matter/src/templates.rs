@@ -46,7 +46,7 @@ pub const EARTH_H: [f64; 10] = [1.0, 2.0, 5.0, 10.0, 20.0, 30.0, 50.0, 100.0, 20
 pub const LOCK_LIFT: [f64; 6] = [2.0, 4.0, 8.0, 15.0, 30.0, 60.0];
 
 fn req(keys: &[&str]) -> Req {
-    Req { t_c: 0.0, keys: keys.iter().map(|k| key(k)).collect(), engine: 0.0 }
+    Req { t_c: 0.0, keys: keys.iter().map(|k| key(k)).collect(), engine: 0.0, ..Req::default() }
 }
 
 fn fmt(x: f64) -> String {

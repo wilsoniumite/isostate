@@ -10,6 +10,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **Ships along the coast.** Ships carry along the coast more cheaply than canals, as they did. The colony grows faster along its shores.
 
+**Railways where the simulation lays them.** Railways run on the course and levels the simulation lays. Banks, cuttings, viaducts and tunnels are where its builders priced them.
+
 **Older saves.** A save from 0.3.1 says its rules changed. Abroad's year for each technology now counts among the rules.
 
 ## 0.3.1

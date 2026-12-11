@@ -503,7 +503,7 @@ pub fn write_routes(c: &mut Ctx) {
                 ins.push((g, *kg));
             }
             let (l, p) = crate::rules::Builder::hours(1.0, 1.0);
-            c.make("material", format!("mix {}", m.name), ins, vec![(m.good, 1.0)], (l, p), vec![], Req { t_c: 0.0, keys: m.keys.clone(), engine: 0.0 }, Some(mi));
+            c.make("material", format!("mix {}", m.name), ins, vec![(m.good, 1.0)], (l, p), vec![], Req { t_c: 0.0, keys: m.keys.clone(), engine: 0.0, ..Req::default() }, Some(mi));
             continue;
         }
         for r in m.spec.route.clone() {
@@ -591,5 +591,5 @@ pub fn write_route(c: &mut Ctx, mi: usize, r: &RouteSpec) -> Option<usize> {
     keys.extend(m.keys.iter().copied());
     keys.sort();
     keys.dedup();
-    c.make("material", format!("{} by {}", m.name, r.name), ins, vec![(m.good, 1.0)], (l, p), vec![], Req { t_c: r.t_c, keys, engine: 0.0 }, Some(mi))
+    c.make("material", format!("{} by {}", m.name, r.name), ins, vec![(m.good, 1.0)], (l, p), vec![], Req { t_c: r.t_c, keys, engine: 0.0, ..Req::default() }, Some(mi))
 }
