@@ -12,7 +12,7 @@ use crate::capability::Req;
 use crate::principles::{build_hours, key, Ctx};
 
 fn req(keys: &[&str]) -> Req {
-    Req { t_c: 0.0, keys: keys.iter().map(|k| key(k)).collect(), engine: 0.0 }
+    Req { t_c: 0.0, keys: keys.iter().map(|k| key(k)).collect(), engine: 0.0, ..Req::default() }
 }
 
 pub const AXLES: [f64; 4] = [2.0, 10.0, 18.0, 25.0];

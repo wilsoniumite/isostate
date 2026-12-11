@@ -131,6 +131,11 @@
 # economy, the books and the news of both eras hold
 # Taken: carting.sourced on in the game: history's 1830 freight costs,
 # landings at any shore, and a journey's time on water kept
+# Taken: roads stage 5c with the price list and the bank: the railway's course
+# is on in the game (ways.rail_course), so the record from 1901 carries the
+# rail log sample by sample, its quantities and its works; no fact moves
+# (taken on the batch of rail-price, rail-bank and rail-drawn merged into
+# main)
 # Taken: roles part 2 on main at f1c0b83f: the run file's header writes each
 # sector's field beside it, and nothing else moved
 1750-1900 economy  0x362b00ffbb74d8c2
@@ -139,4 +144,4 @@
 1901-2050 economy  0x0c31a26bd988e33e
 1901-2050 books    0xbc0942294cfef5c9
 1901-2050 news     0x1d10951b48db9dc8
-1901-2050 run.bin  0x60eeaababf929f56
+1901-2050 run.bin  0xa17987ac57720884

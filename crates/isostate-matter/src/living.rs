@@ -42,7 +42,7 @@ pub fn nat(c: &mut Ctx, k: &str, name: &str, comp: &[(&str, f64)]) -> usize {
 }
 
 fn req(keys: &[&str]) -> Req {
-    Req { t_c: 0.0, keys: keys.iter().map(|k| key(k)).collect(), engine: 0.0 }
+    Req { t_c: 0.0, keys: keys.iter().map(|k| key(k)).collect(), engine: 0.0, ..Req::default() }
 }
 
 fn h(l: f64) -> (f64, f64) {
