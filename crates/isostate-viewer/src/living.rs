@@ -4472,9 +4472,10 @@ mod tests {
         // no region tells from Sweden's)
         let at = |place: &Place| -> Vec<&str> { cat.animals.iter().filter(|a| a.suits_place(place) > 0.5).map(|a| a.name.as_str()).collect() };
         assert_eq!(at(op), ["capybara", "collared peccary", "puma"]);
-        assert_eq!(at(orn), ["moose", "roe deer", "fox", "otter", "grey wolf", "brown bear"]);
+        // (and the High Coast's hare the mountain hare, and Coalbrookdale's the brown hare)
+        assert_eq!(at(orn), ["moose", "roe deer", "fox", "otter", "grey wolf", "brown bear", "mountain hare"]);
         // (and the rabbit at Coalbrookdale, England's since the Normans; not on the High Coast)
-        assert_eq!(at(coal), ["roe deer", "fox", "otter", "rabbit", "grey wolf", "brown bear"]);
+        assert_eq!(at(coal), ["roe deer", "fox", "otter", "rabbit", "grey wolf", "brown bear", "brown hare"]);
         // at Pittsburgh the red fox, the white-tailed deer and the raccoon, and of 1750 the grey
         // wolf, the black bear and the puma; not the roe deer or the otter (Europe's: its otter is
         // the North American river otter), nor the moose (its summer too hot), nor the brown bear
@@ -4930,6 +4931,65 @@ mod tests {
         assert!(["brown bear", "black bear", "sloth bear"].iter().all(|&n| animal(n).lineage == bears));
     }
 
+    /// The hares and lemmings of the north (the fourth of the missing biota; Lexi, 11 December
+    /// 2026: "start adding <3") keep to their own lands: the mountain hare to the boreal forest and
+    /// the uplands from the High Coast to Yakutsk and Hokkaido, not to England's mild lowlands, the
+    /// brown hare's; the brown hare to Europe's farmland and the Volga's steppe, not to Sweden,
+    /// where it was let go only in the nineteenth century, nor to Iberia and Italy, the Iberian
+    /// hare's; the snowshoe hare to North America's boreal and mountain forests, not to the
+    /// plains' and the south's summers; the arctic hare and the lemmings to the American tundra
+    /// and Hudson Bay's shore, not to the forest; and none of them to Svalbard, which has neither
+    /// hare nor lemming. Each is many enough to be kept where it lives (`SCARCE`), and the
+    /// lemmings are of one lineage and the four hares of the Cape hare's.
+    #[test]
+    fn the_hares_and_lemmings_keep_to_their_own_lands() {
+        let cat = Catalogue::standard();
+        let at = |name: &str| -> Vec<&str> {
+            let p = cat.place(name).or_else(|| cat.stations.iter().find(|s| s.name == name)).unwrap_or_else(|| panic!("no {name}"));
+            cat.animals.iter().filter(|a| a.suits_place(p) > 0.5).map(|a| a.name.as_str()).collect()
+        };
+        let lemmings = ["brown lemming", "norway lemming", "collared lemming"];
+        let hares = ["mountain hare", "arctic hare", "snowshoe hare", "brown hare"];
+        for (name, has, not) in [
+            ("Örnsköldsvik", &["mountain hare"][..], &["brown hare", "brown lemming", "norway lemming"][..]),
+            ("Uppsala", &["mountain hare"], &["brown hare"]),
+            ("Białowieża", &["mountain hare", "brown hare"], &[]),
+            ("Coalbrookdale", &["brown hare", "rabbit"], &["mountain hare"]),
+            ("London", &["brown hare"], &["mountain hare"]),
+            ("Yakutsk", &["mountain hare"], &["brown lemming", "collared lemming"]),
+            ("Sapporo", &["mountain hare"], &[]),
+            ("Beijing", &[], &["mountain hare"]),
+            ("Astrakhan", &["brown hare"], &["tolai hare"]),
+            ("Hustai", &["tolai hare"], &["mountain hare", "brown hare"]),
+            ("Doñana", &["iberian hare"], &["brown hare"]),
+            ("Rome", &["iberian hare"], &["brown hare"]),
+            ("Utqiagvik", &["brown lemming", "collared lemming"], &["snowshoe hare", "mountain hare"]),
+            ("Churchill", &["arctic hare", "snowshoe hare", "brown lemming", "collared lemming"], &[]),
+            ("Fairbanks", &["snowshoe hare"], &["arctic hare", "brown lemming", "collared lemming"]),
+            ("Quebec City", &["snowshoe hare"], &["arctic hare"]),
+            ("Seattle", &["snowshoe hare"], &[]),
+            ("Pittsburgh", &[], &["snowshoe hare"]),
+            ("Denver", &[], &["snowshoe hare"]),
+        ] {
+            let here = at(name);
+            for a in has {
+                assert!(here.contains(a), "{a} at {name}: {here:?}");
+            }
+            for a in not {
+                assert!(!here.contains(a), "no {a} at {name}: {here:?}");
+            }
+        }
+        for name in ["Svalbard", "Summit Camp"] {
+            let here = at(name);
+            assert!(hares.iter().chain(&lemmings).all(|a| !here.contains(a)), "{name}: {here:?}");
+        }
+        let animal = |name: &str| cat.animals.iter().find(|a| a.name == name).unwrap_or_else(|| panic!("no animal {name}"));
+        assert!(hares.iter().chain(&lemmings).all(|&n| animal(n).density > 2.0 * SCARCE));
+        let lineage = |name: &str| cat.lineages.iter().position(|l| l.name == name).unwrap();
+        assert!(lemmings.iter().all(|&n| animal(n).lineage == lineage("lemmings")));
+        assert!(hares.iter().all(|&n| animal(n).lineage == animal("cape hare").lineage));
+    }
+
     #[test]
     fn a_plant_s_ground_is_read_and_a_wrong_one_said() {
         let row = plant_row("spruce");
@@ -5199,12 +5259,12 @@ mod tests {
         // sixty-odd square kilometres; on a land all mire and shore, one to every three
         let land = [15.0, 27.0, 43.0, 10.0, 2.0, 2.0];
         let orn = cat.place("Örnsköldsvik").unwrap();
-        assert_eq!(animals(&cat, orn, &land), ["moose", "roe deer", "fox"]);
-        assert_eq!(animals(&cat, orn, &[0.0, 0.0, 0.0, 0.0, 5.0, 5.0]), ["moose", "roe deer", "fox", "otter"]);
+        assert_eq!(animals(&cat, orn, &land), ["moose", "roe deer", "fox", "mountain hare"]);
+        assert_eq!(animals(&cat, orn, &[0.0, 0.0, 0.0, 0.0, 5.0, 5.0]), ["moose", "roe deer", "fox", "otter", "mountain hare"]);
         // as many of it to a square kilometre however large the land
-        assert_eq!(animals(&cat, orn, &land.map(|v| v * 40.0)), ["moose", "roe deer", "fox"]);
+        assert_eq!(animals(&cat, orn, &land.map(|v| v * 40.0)), ["moose", "roe deer", "fox", "mountain hare"]);
         let (coal, op) = (cat.place("Coalbrookdale").unwrap(), cat.place("Ouro Preto").unwrap());
-        assert_eq!(animals(&cat, coal, &[17.0, 27.0, 40.0, 12.0, 1.0, 3.0]), ["roe deer", "fox", "rabbit"]);
+        assert_eq!(animals(&cat, coal, &[17.0, 27.0, 40.0, 12.0, 1.0, 3.0]), ["roe deer", "fox", "rabbit", "brown hare"]);
         // an animal as common as ten to the square kilometre added to the High Coast's: by its
         // share of the animals the fox would be fewer than one in twenty of them, but as many
         // foxes live there as before, and they are kept
@@ -5214,11 +5274,12 @@ mod tests {
         many.density = 10.0;
         many.summer = [1.0; 6];
         more.animals.push(many);
-        assert_eq!(animals(&more, orn, &land), ["moose", "roe deer", "fox", "many"]);
+        assert_eq!(animals(&more, orn, &land), ["moose", "roe deer", "fox", "mountain hare", "many"]);
         let fox = more.animals.iter().find(|a| a.name == "fox").unwrap();
         let would = |a: &Animal| -> f32 { Site::ALL.into_iter().map(|s| a.density * land[s.index()] * a.home(s, false) * a.suits_place(orn)).sum() };
         let all: f32 = more.animals.iter().map(would).sum();
         assert!(would(fox) < RARE * all, "the fox {} of {all}", would(fox));
         assert_eq!(animals(&cat, op, &[20.0, 33.0, 29.0, 15.0, 1.0, 3.0]), ["capybara", "collared peccary"]);
     }
+
 }

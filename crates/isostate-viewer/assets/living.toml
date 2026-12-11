@@ -2837,7 +2837,10 @@ realms = ["palearctic", "nearctic"]
 # elephant, warthog, hippopotamus, lion, spotted hyena, ostrich, red deer,
 # fallow deer, iberian lynx, badger, takhi, maral, marmot, mongolian gazelle,
 # corsac, yarkand deer, goitered gazelle, reindeer, arctic fox, ptarmigan,
-# barnacle goose). One drawn
+# barnacle goose, sambar, gaur, sloth bear, grey langur, bactrian camel,
+# dromedary, bison, wisent, musk ox, guanaco, vicuña, wolf, brown bear, black
+# bear, puma, mountain hare, snowshoe hare, lemming, norway lemming, collared
+# lemming). One drawn
 # animal stands for ten that live there
 # (living.rs `DRAWN`): they are drawn larger than the game's horses, so as to
 # be seen among the trees, and as many as live would crowd the land. An animal
@@ -6450,6 +6453,210 @@ coldest = [-15, 28]
 warmest = [10, 36]
 wetness = [0.1, 99]
 
+# The fourth of the list: the hares and lemmings of the north. Of the
+# planets' land no small grazer lived on nearly all of the tundra and on more
+# than half of the boreal forest: the role's rows were the rabbit's, the
+# Cape hare's kin of the dry south, the marmots' of the steppe, the wombat's
+# and the capybara's. Each is drawn as one of the eighty-sixth round's forms
+# (isostate-gen fauna.rs), the brown hare as the Cape hare, its kin. GBIF's
+# records within 100 km of a place or station (its occurrence search,
+# December 2026), of people's sightings and cameras', are given with each:
+# no more than that each is there. As of 1750: the brown hare was let go in
+# Sweden only in the nineteenth century, and the mountain hare in England's
+# Peak District in the 1870s (GBIF's 869 near Coalbrookdale and 7,669 brown
+# hares near Uppsala are of those).
+
+# The mountain hare (Lepus timidus), 45 to 65 cm: grey-brown in summer and
+# white in winter but for its ears' black tips, its tail white the year
+# round. Of the boreal forest's clearings, bogs and birch scrub, of the
+# tundra and of the uplands' heather, from Scotland, Ireland and Scandinavia
+# to Siberia's east, Hokkaido and north-east China, and the Alps' in
+# a relict of the last ice age. Alone, browsing the willow's and the birch's
+# twigs in winter, when several may feed together on a hillside; its
+# leverets lie out alone. Some one to five to the km² in Fennoscandia's
+# forest, as its winter tracks are counted, and tens on Scotland's grouse
+# moors. Not of the mild lowlands (a coldest month of 1 °C at the most:
+# Ireland's lowland hare is left out with England's, which had none), nor
+# Svalbard, which has no hare (a warmest month of 9 °C at the least), nor
+# Mongolia's steppe, the tolai hare's (GBIF: none near Ulaanbaatar or
+# Hustai). GBIF has 1,230 near Örnsköldsvik, 773 near Uppsala, 90 near
+# Sapporo, 10 near Białowieża and 4 near Yakutsk.
+[[animal]]
+name = "mountain hare"
+lineage = "hares"
+form = "mountain hare"
+density = 3.0
+summer = { rock = 0.5, dry = 1.0, fresh = 1.0, moist = 0.7, wet = 0.4, shore = 0.3 }
+winter = { rock = 0.4, dry = 0.9, fresh = 1.0, moist = 0.8, wet = 0.5, shore = 0.3 }
+# alone; several where they feed in winter
+group = [1, 1]
+winter_group = [1, 3]
+realms = ["europe", "siberia", "china and japan"]
+coldest = [-45, 1]
+warmest = [9, 23]
+
+# The arctic hare (Lepus arcticus), the mountain hare's sister of North
+# America's tundra, 55 to 70 cm: drawn as it, white in winter (in the high
+# Arctic white the year round, which is not drawn). Of the tundra from
+# Labrador and Hudson Bay to the Arctic's islands and Greenland, on the
+# rocky slopes and among the dwarf willows it eats. A few to a hare to the
+# km²; alone or a few in summer, and in winter on the high Arctic's islands
+# in bands of tens, and of hundreds. Not of the forest (a warmest month of
+# 12.5 °C at the most), the snowshoe hare's. Alaska's own, the Alaskan hare
+# (Lepus othus) of its west, is left for a row of its own; no hare lives on
+# the coastal plain about Utqiagvik, whose months take this row all the
+# same (GBIF: none there). GBIF has 120 near Churchill.
+[[animal]]
+name = "arctic hare"
+lineage = "hares"
+form = "mountain hare"
+density = 0.5
+summer = { rock = 0.8, dry = 1.0, fresh = 1.0, moist = 0.6, wet = 0.3, shore = 0.4 }
+winter = { rock = 0.8, dry = 1.0, fresh = 0.9, moist = 0.5, wet = 0.2, shore = 0.4 }
+# alone or a few; in bands in winter
+group = [1, 3]
+winter_group = [1, 20]
+realms = ["north american arctic"]
+coldest = [-40, -8]
+warmest = [1, 12.5]
+
+# The snowshoe hare (Lepus americanus), 40 to 50 cm: rusty grey-brown in
+# summer and white in winter, its broad hind feet the snowshoes it runs over
+# the snow on. Of North America's boreal forest, from Alaska and Labrador to
+# the Rockies' and the Appalachians' high forests and down the Cascades to
+# Washington's and Oregon's wet lowlands, where it stays brown; in the thick
+# young spruce, the alder and the willow, browsing their twigs in winter.
+# Alone. Its numbers rise and fall over some ten years, from a hare or more
+# to the hectare at the top of the cycle in the Yukon's forest to a hundredth
+# of that at the bottom, its lynx following it: a middle number, five to the
+# km². Not of the plains' and the south's summers (a warmest month of 21 °C
+# at the most: none about Pittsburgh's lowland, GBIF none, nor on Denver's
+# plain below its mountains). Flagstaff's months take it, though Arizona has
+# none. GBIF has 240 near Denver (its mountains'), 177 near Seattle, 140 near
+# Quebec City, 97 near Fairbanks, 22 near Churchill, 19 near Yellowknife, 6
+# near Santa Fe, 2 near Goose Bay and 1 near Sacramento.
+[[animal]]
+name = "snowshoe hare"
+lineage = "hares"
+form = "snowshoe hare"
+density = 5.0
+summer = { rock = 0.2, dry = 0.6, fresh = 1.0, moist = 1.0, wet = 0.6, shore = 0.3 }
+winter = { rock = 0.2, dry = 0.6, fresh = 1.0, moist = 1.0, wet = 0.6, shore = 0.3 }
+# alone
+group = [1, 1]
+winter_group = [1, 1]
+realms = ["north american arctic", "eastern north america", "western north america"]
+coldest = [-35, 5]
+warmest = [10, 21]
+wetness = [0.4, 99]
+
+# The brown hare (Lepus europaeus), 50 to 70 cm, the Cape hare's kin and
+# long counted one with it: drawn as it. Of Europe's farmland and meadows
+# and the steppe from England and France to the Volga and beyond, out in the
+# open fields, on its form in the grass by day; alone. Some ten to the km²
+# where most at home, from a few to many tens over Europe's farmland. Of a
+# long summer (1,600 degree-days over 5 °C at the least: none on the High
+# Coast, where the mountain hare is), not of the desert (a year at least a
+# quarter as wet as its evaporation), nor of Iberia's south and Italy's,
+# whose hares are the Iberian hare's row (above). Before the brown hare was
+# let go in Sweden it lived no further north than Denmark. GBIF has 24,716
+# near Coalbrookdale, 12,880 near London, 6,881 near Bordeaux, 240 near
+# Białowieża and 29 near Astrakhan.
+[[animal]]
+name = "brown hare"
+lineage = "hares"
+form = "cape hare"
+density = 10.0
+summer = { rock = 0.2, dry = 0.9, fresh = 1.0, moist = 0.6, wet = 0.1, shore = 0.3 }
+winter = { rock = 0.2, dry = 0.9, fresh = 1.0, moist = 0.6, wet = 0.1, shore = 0.3 }
+# alone
+group = [1, 1]
+winter_group = [1, 1]
+grazes = true
+realms = ["europe", "central asia"]
+coldest = [-15, 8]
+warmest = [15, 26.5]
+wetness = [0.25, 99]
+growing = [1600, 99999]
+
+# The lemmings, small round voles of the tundra, 10 to 16 cm, drawn larger
+# than they are (fauna.rs). Their numbers rise and fall over three to five
+# years, from one or fewer to the hectare to some hundreds at the top, when
+# they eat the tundra's sedge to the ground and the foxes, the owls and the
+# skuas raise all the young they can; a middle number, some hundreds to the
+# km², drawn one for a hundred. Alone, their young in their nests. Under
+# the snow in winter, in their runs in the moss and the sedge, the nests
+# warm in the snow's bottom layer: none about to see, but the collared
+# lemming on the wind's bare ridges now and then. GBIF's records of them are
+# few, their trapping studies' mostly unpublished to it.
+
+# The brown lemming (Lemmus sibiricus and L. trimucronatus): grey over its
+# head and shoulders and chestnut behind. Of the wet tundra's sedge meadows
+# and the polygons' troughs, from the White Sea's east over Siberia's tundra
+# to Alaska and Canada's arctic mainland and its southern islands; Utqiagvik's
+# lemming, whose cycles were counted there from the 1950s. Not of the forest
+# (a warmest month of 13 °C at the most). GBIF has 106 near Utqiagvik.
+[[animal]]
+name = "brown lemming"
+lineage = "lemmings"
+form = "lemming"
+density = 200.0
+summer = { rock = 0.1, dry = 0.3, fresh = 0.7, moist = 1.0, wet = 0.8, shore = 0.3 }
+winter = {}
+# alone
+group = [1, 1]
+drawn = 100.0
+realms = ["siberia", "north american arctic"]
+coldest = [-40, -8]
+warmest = [2, 13]
+
+# The Norway lemming (Lemmus lemmus): black over its head and shoulders and
+# down its back, yellow-brown about. Of the fells of Norway, Sweden and
+# Finland above the trees and of the Kola's tundra, in the moss and the
+# sedge of the snowbeds and the bogs; in its peak years over the fells and
+# down into the forests below in their thousands, which no month of the
+# catalogue's tells. Not of the forest (a warmest month of 13 °C at the
+# most), nor Svalbard, which has no lemming (9.5 °C at the least): no
+# station of the catalogue's is of a fell's months, so it lives on a
+# planet's cold uplands only. GBIF has none near the catalogue's places.
+[[animal]]
+name = "norway lemming"
+lineage = "lemmings"
+form = "norway lemming"
+density = 100.0
+summer = { rock = 0.4, dry = 0.6, fresh = 1.0, moist = 1.0, wet = 0.6, shore = 0.2 }
+winter = {}
+# alone
+group = [1, 1]
+drawn = 100.0
+realms = ["europe"]
+coldest = [-20, -4]
+warmest = [9.5, 13]
+
+# The collared lemming (Dicrostonyx), grey with a dark stripe down its back
+# and a rusty collar in summer, and white in winter, the only rodent that
+# turns white, its winter's foreclaws grown into a fork to dig the snow. Of
+# the tundra's drier ground, the heath, the ridges and the gravel, from the
+# White Sea's east over Siberia's tundra to Alaska, Canada's Arctic and its
+# islands and Greenland's north and east, further north than the brown
+# lemming; the Hudson Bay collared lemming's at Churchill, where it was
+# studied in the 1930s. Not of the forest (a warmest month of 13 °C at the
+# most), nor Svalbard. GBIF has 11 near Utqiagvik and 6 near Churchill.
+[[animal]]
+name = "collared lemming"
+lineage = "lemmings"
+form = "collared lemming"
+density = 100.0
+summer = { rock = 0.5, dry = 1.0, fresh = 0.8, moist = 0.3, wet = 0.1, shore = 0.2 }
+winter = { rock = 0.1, dry = 0.1 }
+# alone
+group = [1, 1]
+winter_group = [1, 1]
+drawn = 100.0
+realms = ["siberia", "north american arctic"]
+coldest = [-45, -10]
+warmest = [1, 13]
+
 # ---------------------------------------------------------------------------
 # The stations (Lexi, 9 December 2026: "Work on sectioning and adding realms to
 # combat the unrealistic blending of biomes, then add the interim animals and
@@ -7698,6 +7905,22 @@ role = "big predator"
 age = 5
 sea = "none"
 earth = "western north america"
+
+# The lemmings (the Lemmini and the Dicrostonychini, the tundra's voles):
+# the brown lemmings, the Norway lemming and the collared lemmings, with the
+# wood lemming and the bog lemmings, which have no rows. Of the voles'
+# spread over the north some five million years ago; the brown lemmings'
+# and the collared lemmings' lines of the Bering land's tundra in the ice
+# ages, out from it over Siberia's and America's. The ruler starts them in
+# the American Arctic, the Bering land's tundra that is left (the
+# catalogue's Siberia, Irkutsk's and Yakutsk's months, is of the forest);
+# they crossed no sea.
+[[lineage]]
+name = "lemmings"
+role = "small grazer"
+age = 5
+sea = "none"
+earth = "north american arctic"
 
 [[lineage]]
 name = "lynxes"
