@@ -19,6 +19,8 @@
 use std::io::Write;
 
 use isostate_matter::principles::{self, Settings};
+use isostate_matter::solve::{self, Joint};
+use isostate_matter::{history, inventions};
 use isostate_matter::templates::{self, EARTH_H, H_GRID, LOCK_LIFT, TUNNEL_LEN_KM, BRIDGE_SPANS, BRIDGE_KINDS};
 use isostate_matter::Data;
 
@@ -183,13 +185,338 @@ fn main() {
         say(format!("  {label} (step {step}): {:.0} to {:.0} hand-months a km, against 5b's bill of {bill:.0}; shares: {}", low / km / HOURS_A_MONTH, high / km / HOURS_A_MONTH,
             parts.iter().map(|x| format!("{} {:.0} %", x.0, 100.0 * x.1 / tot)).collect::<Vec<_>>().join(", ")));
     }
+    // a viaduct a metre by the material of its piers, at three steps (the wall's picture reads it)
+    let by_mat = by_material(&m, &pr, &settings, &vgrid);
+    say("\nviaducts by the material of their piers, hand-months a metre (208 hours), each held to its material (principles::allowed_only):".into());
+    for (step, rows) in &by_mat {
+        for (name, vals) in rows {
+            let tallest = vgrid.iter().zip(vals).filter(|x| x.1.is_finite()).map(|x| *x.0).fold(0.0, f64::max);
+            say(format!("  {step} {:<34} 20 m {:>8.2}, 50 m {:>8.2}, 100 m {:>8.2}, 300 m {:>8.2}, 1000 m {:>9.2}; tallest priced {}", name,
+                interp(vals, &vgrid, 20.0) / HOURS_A_MONTH, interp(vals, &vgrid, 50.0) / HOURS_A_MONTH, interp(vals, &vgrid, 100.0) / HOURS_A_MONTH,
+                interp(vals, &vgrid, 300.0) / HOURS_A_MONTH, interp(vals, &vgrid, 1000.0) / HOURS_A_MONTH, if tallest > 0.0 { format!("{} m", fmt(tallest)) } else { "none".into() }));
+        }
+    }
+
+    let works = ten_works(&d, &settings, &mut say);
     if let Some(dir) = out {
         let dir = std::path::Path::new(&dir);
         std::fs::create_dir_all(dir).unwrap();
         let mut f = std::fs::File::create(dir.join(format!("card-g{g}.txt"))).unwrap();
         f.write_all(text.as_bytes()).unwrap();
         picture(&tables, &vgrid, g, &dir.join(format!("matter-4-card-g{g}.png")));
+        // the table by material, for a later run's picture of before and after
+        let mut t = String::new();
+        for (step, rows) in &by_mat {
+            for (name, vals) in rows {
+                t.push_str(&format!("{step}\t{name}\t{}\n", vals.iter().map(|v| format!("{v:e}")).collect::<Vec<_>>().join("\t")));
+            }
+        }
+        std::fs::write(dir.join(format!("by-material-g{g}.tsv")), t).unwrap();
+        let before = rest.iter().position(|a| a == "--before").and_then(|i| rest.get(i + 1)).map(|b| read_by_material(&std::path::Path::new(b).join(format!("by-material-g{g}.tsv"))));
+        material_picture(&by_mat, before.as_ref(), &vgrid, g, &dir.join(format!("matter-timber-wall-g{g}.png")));
+        works_picture(&works, g, &dir.join(format!("matter-ten-works-g{g}.png")));
     }
+}
+
+/// The materials the wall's picture and table show, by the crate's keys.
+const BY_MAT: [&str; 6] = ["hardwood", "softwood", "brickwork_lime", "ashlar", "wrought_iron", "steel_080"];
+
+/// A metre of viaduct on the grid with its piers held to each material, at 1750, 1850 and 1900: the recursion
+/// with the viaduct's rows of other materials taken out (`principles::allowed_only`), the deck at its cheapest.
+fn by_material(m: &isostate_matter::menu::Menu, pr: &principles::Principles, s: &Settings, vgrid: &[f64]) -> Vec<(String, Vec<(String, Vec<f64>)>)> {
+    let rent = principles::rents(m, s);
+    let mut out = Vec::new();
+    for step in ["1750", "1850", "1900"] {
+        let cap = principles::step(step);
+        let mut rows = Vec::new();
+        for k in BY_MAT {
+            let Some(&mi) = pr.mat_index.get(k) else { continue };
+            let allowed = principles::allowed_only(m, pr, &cap, "viaduct", mi);
+            let p = solve::recursion(m, &allowed, Joint::Whole, &rent, 50_000);
+            let vals: Vec<f64> = vgrid.iter().map(|h| m.good(&format!("prod:viaduct:{}", fmt(*h))).map(|g| p.p[g]).unwrap_or(f64::INFINITY)).collect();
+            rows.push((pr.mats[mi].name.clone(), vals));
+        }
+        out.push((step.to_string(), rows));
+    }
+    out
+}
+
+fn read_by_material(path: &std::path::Path) -> Vec<(String, Vec<(String, Vec<f64>)>)> {
+    let text = std::fs::read_to_string(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    let mut out: Vec<(String, Vec<(String, Vec<f64>)>)> = Vec::new();
+    for line in text.lines() {
+        let f: Vec<&str> = line.split('\t').collect();
+        let vals: Vec<f64> = f[2..].iter().map(|v| v.parse().unwrap()).collect();
+        if out.last().map(|x| x.0 != f[0]).unwrap_or(true) {
+            out.push((f[0].to_string(), Vec::new()));
+        }
+        out.last_mut().unwrap().1.push((f[1].to_string(), vals));
+    }
+    out
+}
+
+// ------------------------------------------------------------------------------------------ the ten works
+
+/// One of the railway's price list's ten works, as data/works.toml gives it with its sources.
+#[derive(serde::Deserialize, Clone, Debug)]
+struct Work {
+    name: String,
+    kind: String,
+    year: i32,
+    length_m: f64,
+    #[serde(default)]
+    height_m: f64,
+    #[serde(default)]
+    material: String,
+    #[serde(default)]
+    bores: f64,
+    #[serde(default)]
+    rock: String,
+    list_hm: f64,
+    #[allow(dead_code)]
+    wage: String,
+    #[serde(default)]
+    floor: bool,
+    day_lo: f64,
+    day_hi: f64,
+}
+
+#[derive(serde::Deserialize)]
+struct WorksFile {
+    work: Vec<Work>,
+}
+
+/// A work priced in one reading: hours a metre of the work, the material chosen, and its deck if a viaduct.
+#[derive(Clone, Debug)]
+struct Reading {
+    hours_m: f64,
+    mat: String,
+    deck: String,
+}
+
+/// A work in both readings.
+struct Priced {
+    work: Work,
+    own: Reading,
+    cheap: Reading,
+}
+
+impl Priced {
+    /// The list's figure as hours a metre of the work, at a working day of `day` hours: its hand-months a metre
+    /// (a viaduct's for each metre of its height) over 22 working days.
+    fn list_h(&self, day: f64) -> f64 {
+        let w = &self.work;
+        let per_m = if w.kind == "viaduct" { w.list_hm * w.height_m } else { w.list_hm };
+        per_m * 22.0 * day
+    }
+    /// Card over list, at the long day (the low ratio) and the short (the high).
+    fn ratios(&self, r: &Reading) -> (f64, f64) {
+        (r.hours_m / self.list_h(self.work.day_hi), r.hours_m / self.list_h(self.work.day_lo))
+    }
+}
+
+/// The ten works of the railway's price list (docs/rules/rail-course.md, "The price list"), each at its year on
+/// the menu with inventions (`inventions::build`, `history::capability(year)`), at its size, in its own
+/// material (brick or stone piers on arches of the same, a brick-lined bore) and again at the card's cheapest,
+/// set against its own figure in the list. The card's hours become the list's hand-months by the working day of
+/// the hand whose wage the list used, 22 days a month, at each end of the day the sources give (data/works.toml).
+/// Its own section, so that later mends re-run it as it is.
+fn ten_works(d: &Data, s: &Settings, say: &mut dyn FnMut(String)) -> Vec<Priced> {
+    let f: WorksFile = toml::from_str(include_str!("../data/works.toml")).unwrap_or_else(|e| panic!("works.toml: {e}"));
+    let (m, pr, top) = inventions::build(d, s);
+    let rent = principles::rents(&m, s);
+    let vgrid: Vec<f64> = H_GRID[2..].to_vec();
+    say(format!("\nthe ten works of the railway's price list, each at its year on the menu with inventions ({} goods, {} rows), at its size, in its own material and at the card's cheapest;", m.goods.len(), m.rows.len()));
+    say("card over list at the long and the short end of the working day (hours a day in brackets); the card's rows are not yet read against sources (matter-sources-apply), so neither are these ratios:".into());
+    let mut out = Vec::new();
+    for w in f.work {
+        let cap = history::capability(w.year, &top);
+        // the readings' allowed rows: in its own material, and every row
+        let own_allowed = if w.kind == "viaduct" {
+            let mi = pr.mat_index[&w.material];
+            let mut a = principles::allowed_only(&m, &pr, &cap, "viaduct", mi);
+            // brick or stone piers on arches of the same: the viaduct's arch-decked rows, the arch's rows of the material
+            for (ri, info) in &pr.info {
+                if (info.template == "viaduct" && !info.label.starts_with("prod:arch:")) || (info.template == "arch" && info.mat != Some(mi)) {
+                    a[*ri] = false;
+                }
+            }
+            a
+        } else {
+            principles::allowed_only(&m, &pr, &cap, "tunnel", pr.mat_index["brickwork_lime"])
+        };
+        let read = |allowed: &[bool]| -> Reading {
+            let p = solve::recursion(&m, allowed, Joint::Whole, &rent, 50_000);
+            let price = |k: &str| m.good(k).map(|g| p.p[g]).unwrap_or(f64::INFINITY);
+            let name_of = |g: Option<usize>| g.and_then(|g| principles::material_of(&m, &pr, &p, g)).map(|i| pr.mats[i].name.clone()).unwrap_or("none".into());
+            if w.kind == "viaduct" {
+                let vals: Vec<f64> = vgrid.iter().map(|h| price(&format!("prod:viaduct:{}", fmt(*h)))).collect();
+                let key = format!("prod:viaduct:{}", fmt(templates::at_or_above(&vgrid, w.height_m)));
+                let g = m.good(&key);
+                let deck = g.and_then(|g| p.best[g]).and_then(|ri| m.rows[ri].ins.first().copied()).map(|(dg, _)| {
+                    let mat = name_of(Some(dg));
+                    format!("{} of {mat}", m.goods[dg].name)
+                }).unwrap_or("none".into());
+                Reading { hours_m: interp(&vals, &vgrid, w.height_m), mat: name_of(g), deck }
+            } else {
+                let bore = if w.bores >= 2.0 { 30.0 } else { 60.0 };
+                let vals: Vec<f64> = TUNNEL_LEN_KM.iter().map(|l| price(&format!("prod:tunnel:{}:{}:{}", w.rock, fmt(bore), fmt(*l)))).collect();
+                let key = format!("prod:tunnel:{}:{}:{}", w.rock, fmt(bore), fmt(templates::at_or_above(&TUNNEL_LEN_KM, w.length_m / 1000.0)));
+                let lined = if w.rock == "granite" { ", unlined".to_string() } else { String::new() };
+                Reading { hours_m: interp(&vals, &TUNNEL_LEN_KM, w.length_m / 1000.0) * w.bores.max(1.0), mat: format!("{}{lined}", name_of(m.good(&key))), deck: String::new() }
+            }
+        };
+        let own = read(&own_allowed);
+        let cheap = read(&m.allowed(&cap));
+        let pw = Priced { work: w.clone(), own, cheap };
+        let size = if w.kind == "viaduct" {
+            format!("{:.0} m long, priced at {} m{}", w.length_m, w.height_m, if w.name.starts_with("Lockwood") { " (its average)" } else { "" })
+        } else {
+            format!("{:.0} m in {}, {}", w.length_m, w.rock, if w.bores >= 2.0 { "a single bore of 30 m2 counted twice" } else { "a double bore of 60 m2" })
+        };
+        let (ol, oh) = pw.ratios(&pw.own);
+        let (cl, ch) = pw.ratios(&pw.cheap);
+        say(format!("  {:<22} {} {}: list {} hand-months a metre{}", w.name, w.year, size, if w.kind == "viaduct" { format!("{:.2} x {} m = {:.1}", w.list_hm, w.height_m, w.list_hm * w.height_m) } else { format!("{:.1}", w.list_hm) },
+            if w.floor { " (a floor)" } else { "" }));
+        say(format!("      own material: {:.1} to {:.1} hand-months a metre ({} to {} h), ratio {:.2} to {:.2}; {}{}", pw.own.hours_m / 22.0 / w.day_hi, pw.own.hours_m / 22.0 / w.day_lo, w.day_hi, w.day_lo, ol, oh,
+            pw.own.mat, if pw.own.deck.is_empty() { String::new() } else { format!(", deck {}", pw.own.deck) }));
+        say(format!("      the cheapest: {:.1} to {:.1} hand-months a metre, ratio {:.2} to {:.2}; {}{}", pw.cheap.hours_m / 22.0 / w.day_hi, pw.cheap.hours_m / 22.0 / w.day_lo, cl, ch,
+            pw.cheap.mat, if pw.cheap.deck.is_empty() { String::new() } else { format!(", deck {}", pw.cheap.deck) }));
+        out.push(pw);
+    }
+    // the medians, the ranges and the round's ruler: the median within 0.5 to 2, none outside 0.33 to 3
+    let summary = |label: &str, pick: &dyn Fn(&Priced) -> f64| -> String {
+        let mut v: Vec<f64> = out.iter().map(pick).collect();
+        v.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        let n = v.len();
+        let med = if n % 2 == 1 { v[n / 2] } else { (v[n / 2 - 1] + v[n / 2]) / 2.0 };
+        let inside = med >= 0.5 && med <= 2.0;
+        let out_of = v.iter().filter(|x| !(**x >= 0.33 && **x <= 3.0)).count();
+        format!("  {label}: median {med:.2}, range {:.2} to {:.2}; the ruler: median {} 0.5 to 2, {out_of} of {n} outside 0.33 to 3", v[0], v[n - 1], if inside { "within" } else { "outside" })
+    };
+    say("the ten together (Blea Moor's list figure is a floor, so its ratio is a ceiling):".into());
+    say(summary("own material, the long day", &|p: &Priced| p.ratios(&p.own).0));
+    say(summary("own material, the short day", &|p: &Priced| p.ratios(&p.own).1));
+    say(summary("the cheapest, the long day", &|p: &Priced| p.ratios(&p.cheap).0));
+    say(summary("the cheapest, the short day", &|p: &Priced| p.ratios(&p.cheap).1));
+    out
+}
+
+/// Hand-months a metre of viaduct against its height, by the material of its piers, at 1750 and 1850: after
+/// the wall solid, before it (where a run before the wall is given) dashed and thin; timber's tallest priced
+/// height marked.
+fn material_picture(now: &[(String, Vec<(String, Vec<f64>)>)], before: Option<&Vec<(String, Vec<(String, Vec<f64>)>)>>, vgrid: &[f64], g: f64, path: &std::path::Path) {
+    use isostate_matter::picture::{palette, Image};
+    let (w, h) = (1700usize, 860usize);
+    let mut img = Image::new(w, h, [255, 255, 255]);
+    img.text(40, 16, &format!("A METRE OF VIADUCT BY THE MATERIAL OF ITS PIERS: HAND-MONTHS (208 H) AGAINST HEIGHT, LOG BOTH WAYS, G = {g}"), 3, [20, 20, 20]);
+    img.text(40, 44, if before.is_some() { "SOLID: WITH TIMBER'S WALL. DASHED: BEFORE IT. GREY UPRIGHTS: TIMBER'S TALLEST PRICED HEIGHT (OAK, PINE)" } else { "SOLID: AS PRICED NOW. GREY UPRIGHTS: TIMBER'S TALLEST PRICED HEIGHT" }, 2, [90, 90, 90]);
+    let (lx0, lx1, ly0, ly1) = (1.0f64, 4.0f64, -2.0f64, 4.0f64);
+    for (pi, step) in ["1750", "1850"].iter().enumerate() {
+        let Some((_, rows)) = now.iter().find(|x| x.0 == *step) else { continue };
+        let (x0, y0, x1, y1) = (110 + pi as i64 * 800, 110i64, 110 + pi as i64 * 800 + 700, 720i64);
+        let px = |x: f64| x0 + ((x.log10() - lx0) / (lx1 - lx0) * (x1 - x0) as f64) as i64;
+        let py = |y: f64| y1 - ((y.log10().clamp(ly0, ly1) - ly0) / (ly1 - ly0) * (y1 - y0) as f64) as i64;
+        for e in (lx0 as i32)..=(lx1 as i32) {
+            let x = px(10f64.powi(e));
+            img.line(x, y0, x, y1, [228, 228, 228]);
+            img.text(x as usize - 14, y1 as usize + 12, &format!("{} M", 10i64.pow(e as u32)), 2, [60, 60, 60]);
+        }
+        for e in (ly0 as i32)..=(ly1 as i32) {
+            let y = py(10f64.powi(e));
+            img.line(x0, y, x1, y, [228, 228, 228]);
+            img.text(x0 as usize - 60, y as usize - 6, &format!("1E{e}"), 2, [60, 60, 60]);
+        }
+        img.text(x0 as usize + 280, 80, step, 4, [20, 20, 20]);
+        let curve = |img: &mut Image, vals: &[f64], c: [u8; 3], dashed: bool| {
+            let pts: Vec<(i64, i64)> = vgrid.iter().zip(vals).filter(|p| p.1.is_finite()).map(|(x, y)| (px(*x), py(y / HOURS_A_MONTH))).collect();
+            for (k, w2) in pts.windows(2).enumerate() {
+                if dashed {
+                    if k % 2 == 0 {
+                        img.line(w2[0].0, w2[0].1, w2[1].0, w2[1].1, c);
+                    }
+                } else {
+                    img.thick(w2[0].0, w2[0].1, w2[1].0, w2[1].1, 3, c);
+                }
+            }
+            if !dashed {
+                for p in &pts {
+                    img.rect(p.0 - 3, p.1 - 3, p.0 + 4, p.1 + 4, c);
+                }
+            }
+        };
+        for (mi, (name, vals)) in rows.iter().enumerate() {
+            let c = palette(mi);
+            if let Some(b) = before.and_then(|b| b.iter().find(|x| x.0 == *step)).and_then(|x| x.1.iter().find(|r| r.0 == *name)) {
+                curve(&mut img, &b.1, c, true);
+            }
+            curve(&mut img, vals, c, false);
+            if name.starts_with("timber") {
+                let tallest = vgrid.iter().zip(vals).filter(|x| x.1.is_finite()).map(|x| *x.0).fold(0.0, f64::max);
+                if tallest > 0.0 && tallest < 10_000.0 {
+                    img.thick(px(tallest), y0, px(tallest), y1, 2, [160, 160, 160]);
+                    img.text(px(tallest) as usize + 6, y0 as usize + 8 + mi * 18, &format!("{} M", fmt(tallest)), 2, c);
+                }
+            }
+            if pi == 0 {
+                let ly = 760 + (mi as i64 / 3) * 26;
+                let lx = 110 + (mi as i64 % 3) * 520;
+                img.rect(lx, ly, lx + 30, ly + 12, c);
+                img.text(lx as usize + 40, ly as usize, name, 2, c);
+            }
+        }
+        img.frame(x0, y0, x1, y1, [40, 40, 40]);
+    }
+    img.text(620, 838, "HEIGHT OF THE VIADUCT", 2, [40, 40, 40]);
+    img.save(path).unwrap();
+    eprintln!("{}", path.display());
+}
+
+/// The ten works' ratios, card over list, on a logarithm: in their own material (filled) and at the card's
+/// cheapest (hollow), each a bar from the long working day to the short; the round's ruler shaded (0.33 to 3
+/// light, 0.5 to 2 darker).
+fn works_picture(works: &[Priced], g: f64, path: &std::path::Path) {
+    use isostate_matter::picture::Image;
+    let (w, h) = (1400usize, 120 + works.len() * 56 + 90);
+    let mut img = Image::new(w, h, [255, 255, 255]);
+    img.text(30, 16, &format!("THE TEN WORKS: MATTER'S CARD OVER THE PRICE LIST, LOG SCALE, G = {g}"), 3, [20, 20, 20]);
+    img.text(30, 44, "FILLED: IN ITS OWN MATERIAL. HOLLOW: AT THE CARD'S CHEAPEST. EACH BAR RUNS FROM THE LONG WORKING DAY TO THE SHORT", 2, [90, 90, 90]);
+    img.text(30, 64, "SHADED: THIS ROUND'S RULER, 0.5 TO 2 (DARK) AND 0.33 TO 3 (LIGHT). BLEA MOOR'S LIST FIGURE IS A FLOOR", 2, [90, 90, 90]);
+    let (x0, x1) = (360i64, 1360i64);
+    let (y0, y1) = (100i64, 100 + works.len() as i64 * 56);
+    let (l0, l1) = (-2.0f64, 2.0f64);
+    let px = |r: f64| x0 + ((r.log10().clamp(l0, l1) - l0) / (l1 - l0) * (x1 - x0) as f64) as i64;
+    img.rect(px(0.33), y0, px(3.0), y1, [236, 244, 236]);
+    img.rect(px(0.5), y0, px(2.0), y1, [206, 230, 206]);
+    for r in [0.01, 0.1, 1.0, 10.0, 100.0] {
+        let x = px(r);
+        img.line(x, y0, x, y1, if r == 1.0 { [80, 80, 80] } else { [210, 210, 210] });
+        img.text(x as usize - 12, y1 as usize + 10, &format!("{r}"), 2, [60, 60, 60]);
+    }
+    for (i, pw) in works.iter().enumerate() {
+        let yc = y0 + 28 + i as i64 * 56;
+        let c = if pw.work.kind == "tunnel" { [31, 119, 180] } else { [214, 39, 40] };
+        img.text(30, yc as usize - 6, &pw.work.name, 2, [30, 30, 30]);
+        for (k, r) in [&pw.own, &pw.cheap].iter().enumerate() {
+            let (lo, hi) = pw.ratios(r);
+            if !lo.is_finite() {
+                continue;
+            }
+            let y = yc - 8 + k as i64 * 16;
+            img.thick(px(lo), y, px(hi), y, 3, c);
+            if k == 0 {
+                img.rect(px(lo) - 5, y - 5, px(lo) + 6, y + 6, c);
+                img.rect(px(hi) - 5, y - 5, px(hi) + 6, y + 6, c);
+            } else {
+                img.frame(px(lo) - 5, y - 5, px(lo) + 5, y + 5, c);
+                img.frame(px(hi) - 5, y - 5, px(hi) + 5, y + 5, c);
+            }
+        }
+    }
+    img.frame(x0, y0, x1, y1, [40, 40, 40]);
+    img.text(700, h - 40, "CARD OVER LIST (BLUE: TUNNELS, RED: VIADUCTS)", 2, [40, 40, 40]);
+    img.save(path).unwrap();
+    eprintln!("{}", path.display());
 }
 
 /// The card's table as a picture: hand-months a metre against height (or depth), logarithms both ways,
