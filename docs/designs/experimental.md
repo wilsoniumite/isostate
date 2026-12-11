@@ -154,3 +154,31 @@ at landfall 408,000 to 960,000 (148,000 to 730,000). The lowland gives every
 area more level land near the sea, and history's years abroad bring the
 railway, the motor and offices to the colony sooner. Nothing was tuned: this
 is what the five systems do together.
+
+## Curves joins, 11 December 2026
+
+The railway's least radius (`ways.rail_radius`,
+[../rules/rail-course.md](../rules/rail-course.md)) joined the set as its
+sixth line the same day. Nothing in the economy reads the course it lays, so
+with it the sweep above gives the same facts to the last digit: the written
+check meets 15 of 29 settled and 15 of 25 at landfall, the colony's check 13
+of 24, and all 16 runs to 2050 finish. What it moves is the rail log. The
+gate's eight areas, both starts, to 2050 under the experimental rules,
+without Curves and then with it (`run --experimental`, with a parameters file
+setting `rail_radius = false` for the first), summed over the eight areas and
+measured as on the railway's page:
+
+| | settled 1900 | settled 2050 | landfall 1900 | landfall 2050 |
+|---|---|---|---|---|
+| km of line | 18,171 → 15,483 | 23,913 → 20,298 | 15,727 → 13,543 | 26,463 → 22,550 |
+| km coiling | 801.6 → 2.8 | 1,094.3 → 4.2 | 646.1 → 3.0 | 1,242.3 → 4.9 |
+| km in tunnel | 1,679 → 1,841 | 2,170 → 2,386 | 1,475 → 1,595 | 2,532 → 2,778 |
+| km on viaducts | 160 → 204 | 263 → 327 | 115 → 154 | 248 → 322 |
+| links laid straight or not found | 1,503 → 1,739 of 6,637 | 1,974 → 2,322 of 8,757 | 1,429 → 1,630 of 5,808 | 2,412 → 2,795 of 9,867 |
+
+On the experimental planet the coils go as they do on the game's (99.5 to
+99.7 per cent of their length), and the price is of the same kind in other
+proportions: fewer links are laid straight than on the game's planet (3.5 to
+4.0 more in a hundred, against 6.6 to 7.4), but the viaducts grow more (1.24
+to 1.34 times, against 1.10 to 1.16 at the same years), on a planet with far fewer of them to
+begin with.
