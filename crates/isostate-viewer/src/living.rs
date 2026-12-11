@@ -3605,10 +3605,11 @@ mod tests {
             }
         }
         assert!(plant("embaúba").suits(&cat.place("Ouro Preto").unwrap().climate()) > 0.5);
-        // the animals: its eight, none of the Old World's whose climate it is
+        // the animals: its eight, and the puma, whose months it has, too few on its land to be
+        // kept; none of the Old World's whose climate it is
         let at = |place: &Place| -> Vec<&str> { cat.animals.iter().filter(|a| a.suits_place(place) > 0.5).map(|a| a.name.as_str()).collect() };
         let eight = ["capybara", "pied tamarin", "red howler", "squirrel monkey", "sloth", "agouti", "collared peccary", "spectacled caiman"];
-        assert_eq!(at(place), eight);
+        assert_eq!(at(place), [&eight[..], &["puma"]].concat());
         let animal = |name: &str| cat.animals.iter().find(|a| a.name == name).unwrap_or_else(|| panic!("no animal {name}"));
         for name in ["rhesus macaque", "fishing cat", "water monitor"] {
             assert!(animal(name).suits(&Climate { realm: None, ..c }) > 0.5 && animal(name).suits_place(place) == 0.0, "{name}");
@@ -3840,10 +3841,12 @@ mod tests {
         // the animals: its nine, and the otter, whose months it has, too few on its land to be
         // kept (below); none of the roe deer, the macaque or the golden wolf, nor, now that it
         // names its region, the tiger, whose months it has, nor the Cape hare, which is the
-        // Sahara's and the savanna's: its hare is the Iberian hare's row, drawn as the Cape hare
+        // Sahara's and the savanna's: its hare is the Iberian hare's row, drawn as the Cape hare.
+        // And the grey wolf and the brown bear, whose months it has too (the Sierra Morena's, a
+        // day's walk north), too few on its land to be kept
         let at = |place: &Place| -> Vec<&str> { cat.animals.iter().filter(|a| a.suits_place(place) > 0.5).map(|a| a.name.as_str()).collect() };
         let nine = ["fox", "rabbit", "egyptian mongoose", "red deer", "fallow deer", "wild boar", "iberian lynx", "badger", "iberian hare"];
-        assert_eq!(at(place), ["fox", "otter", "rabbit", "egyptian mongoose", "red deer", "fallow deer", "wild boar", "iberian lynx", "badger", "iberian hare"]);
+        assert_eq!(at(place), ["fox", "otter", "rabbit", "egyptian mongoose", "red deer", "fallow deer", "wild boar", "iberian lynx", "badger", "iberian hare", "grey wolf", "brown bear"]);
         for name in ["roe deer", "rhesus macaque", "golden wolf", "tiger", "cape hare"] {
             assert!(cat.animals.iter().filter(|a| a.name == name).all(|a| a.suits_place(place) == 0.0), "{name}");
         }
@@ -3937,11 +3940,12 @@ mod tests {
         for (m, d, out) in [(5, 15.0, false), (6, 15.0, true), (7, 20.0, false), (8, 15.0, false)] {
             assert_eq!(place.bloom(flower.blooms, day(m, d), 0.0) > 0.4, out, "on {d} {m}");
         }
-        // the animals: its seven, and the otter, whose months and region it has, too few on its
-        // land to be kept
+        // the animals: its seven, and the otter, the grey wolf and the brown bear, whose months
+        // and region it has, too few on its land to be kept (the park's wolves, twenty to fifty
+        // over its 1,200 km²; the Khentii's bears, to the north-east, on the same months)
         let at = |place: &Place| -> Vec<&str> { cat.animals.iter().filter(|a| a.suits_place(place) > 0.5).map(|a| a.name.as_str()).collect() };
         let seven = ["fox", "takhi", "maral", "tarbagan marmot", "mongolian gazelle", "corsac", "tolai hare"];
-        assert_eq!(at(place), ["fox", "otter", "takhi", "maral", "tarbagan marmot", "mongolian gazelle", "corsac", "tolai hare"]);
+        assert_eq!(at(place), ["fox", "otter", "takhi", "maral", "tarbagan marmot", "mongolian gazelle", "corsac", "tolai hare", "grey wolf", "brown bear"]);
         let k = |name: &str| cat.animals.iter().position(|a| a.name == name && a.suits_place(place) > 0.0).unwrap_or_else(|| panic!("no {name} here"));
         // on the showcase's land, as much of each kind of ground as it has, every one kept
         let land = [174.0, 1155.0, 21.0, 256.0, 0.0, 23.0];
@@ -4461,17 +4465,22 @@ mod tests {
         // at Ouro Preto the capybara and the collared peccary, of the neotropics (the Amazon's
         // monkeys, sloth, agouti and caiman want its warmth); the otter at Örnsköldsvik and at
         // Coalbrookdale, by both their climates, and not at Ouro Preto (the otter of its rivers is
-        // another, the neotropical otter); the capybara at neither, its climate not Örnsköldsvik's
+        // another, the neotropical otter); the capybara at neither, its climate not Örnsköldsvik's.
+        // The big hunters' months are all three's, each too few on its land to be set down
+        // (`SCARCE`): the puma Ouro Preto's, the grey wolf and the brown bear the High Coast's and
+        // Coalbrookdale's (England's wolves were gone by 1750, and its bears long before, which
+        // no region tells from Sweden's)
         let at = |place: &Place| -> Vec<&str> { cat.animals.iter().filter(|a| a.suits_place(place) > 0.5).map(|a| a.name.as_str()).collect() };
-        assert_eq!(at(op), ["capybara", "collared peccary"]);
-        assert_eq!(at(orn), ["moose", "roe deer", "fox", "otter"]);
+        assert_eq!(at(op), ["capybara", "collared peccary", "puma"]);
+        assert_eq!(at(orn), ["moose", "roe deer", "fox", "otter", "grey wolf", "brown bear"]);
         // (and the rabbit at Coalbrookdale, England's since the Normans; not on the High Coast)
-        assert_eq!(at(coal), ["roe deer", "fox", "otter", "rabbit"]);
-        // at Pittsburgh the red fox, the white-tailed deer and the raccoon; not the roe deer or
-        // the otter (Europe's: its otter is the North American river otter), nor the moose (its
-        // summer too hot); and neither of Pittsburgh's own at the other three
+        assert_eq!(at(coal), ["roe deer", "fox", "otter", "rabbit", "grey wolf", "brown bear"]);
+        // at Pittsburgh the red fox, the white-tailed deer and the raccoon, and of 1750 the grey
+        // wolf, the black bear and the puma; not the roe deer or the otter (Europe's: its otter is
+        // the North American river otter), nor the moose (its summer too hot), nor the brown bear
+        // (of the West and the North); and neither of Pittsburgh's own at the other three
         let pitt = cat.place("Pittsburgh").unwrap();
-        assert_eq!(at(pitt), ["fox", "white-tailed deer", "raccoon"]);
+        assert_eq!(at(pitt), ["fox", "white-tailed deer", "raccoon", "grey wolf", "black bear", "puma"]);
         let roe = cat.animals.iter().find(|a| a.name == "roe deer").unwrap();
         assert!(roe.suits(&pitt.climate()) > 0.5 && roe.suits_place(pitt) == 0.0);
         let capybara = cat.animals.iter().find(|a| a.name == "capybara").unwrap();
@@ -4865,6 +4874,60 @@ mod tests {
                 assert!(!here.contains(a), "no {a} at {name}: {here:?}");
             }
         }
+    }
+
+    /// The big hunters of the north (the third of the missing biota's list), each kept by its own
+    /// land: the grey wolf over the whole north, the tundra wolf on the American Arctic's and
+    /// Siberia's tundra, neither on Svalbard, never reached, nor in the Americas' south or India,
+    /// whose wolves are others; the brown bear
+    /// in the north's forests and mountains and in the West, California's grizzly at Los Angeles,
+    /// not in the East, on Honshu or on the high Arctic's coasts; the American black bear in North
+    /// America's forests, not in the desert or by Los Angeles, whose were brought in 1933; the
+    /// puma from the Rockies and the East to Patagonia, not in the long winters of the North; the
+    /// sloth bear, of their lineage now, India's alone. Hunters are few: the wolf, the brown bear
+    /// and the puma would be fewer than `SCARCE` on the best of any land, so no place keeps them;
+    /// the black bear is kept, at Pittsburgh.
+    #[test]
+    fn the_big_hunters_keep_to_their_own_lands() {
+        let cat = Catalogue::standard();
+        let at = |name: &str| -> Vec<&str> {
+            let p = cat.place(name).or_else(|| cat.stations.iter().find(|s| s.name == name)).unwrap_or_else(|| panic!("no {name}"));
+            cat.animals.iter().filter(|a| a.suits_place(p) > 0.5).map(|a| a.name.as_str()).collect()
+        };
+        for (name, has, not) in [
+            ("Örnsköldsvik", &["grey wolf", "brown bear"][..], &["black bear", "puma"][..]),
+            ("Yakutsk", &["grey wolf", "brown bear"], &["black bear"]),
+            ("Fairbanks", &["grey wolf", "brown bear", "black bear"], &["puma"]),
+            ("Churchill", &["grey wolf", "brown bear", "black bear"], &["puma"]),
+            ("Utqiagvik", &["tundra wolf"], &["grey wolf", "brown bear", "black bear"]),
+            ("Svalbard", &[], &["grey wolf", "tundra wolf", "brown bear"]),
+            ("Pittsburgh", &["grey wolf", "black bear", "puma"], &["brown bear"]),
+            ("Denver", &["grey wolf", "brown bear", "black bear", "puma"], &[]),
+            ("Los Angeles", &["brown bear", "puma"], &["black bear", "grey wolf"]),
+            ("Phoenix", &["puma"], &["grey wolf", "brown bear", "black bear"]),
+            ("Sapporo", &["grey wolf", "brown bear"], &[]),
+            ("Tokyo", &["grey wolf"], &["brown bear"]),
+            ("Rome", &["grey wolf", "brown bear"], &[]),
+            ("Tarim", &[], &["grey wolf", "brown bear"]),
+            ("Nagpur", &["sloth bear"], &["grey wolf", "brown bear"]),
+            ("Manaus", &["puma"], &["grey wolf"]),
+            ("Punta Arenas", &["puma"], &["grey wolf", "brown bear"]),
+        ] {
+            let here = at(name);
+            for a in has {
+                assert!(here.contains(a), "{a} at {name}: {here:?}");
+            }
+            for a in not {
+                assert!(!here.contains(a), "no {a} at {name}: {here:?}");
+            }
+        }
+        let animal = |name: &str| cat.animals.iter().find(|a| a.name == name).unwrap_or_else(|| panic!("no animal {name}"));
+        for name in ["grey wolf", "tundra wolf", "brown bear", "puma"] {
+            assert!(animal(name).density < SCARCE, "{name}");
+        }
+        assert!(animal("black bear").density > 2.0 * SCARCE);
+        let bears = cat.lineages.iter().position(|l| l.name == "bears").unwrap();
+        assert!(["brown bear", "black bear", "sloth bear"].iter().all(|&n| animal(n).lineage == bears));
     }
 
     #[test]

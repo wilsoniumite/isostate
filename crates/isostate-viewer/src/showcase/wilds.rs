@@ -1330,7 +1330,9 @@ mod tests {
     /// a kind of ground is left out of it (`living::RARE`): the tulip tree and the sugar maple off
     /// the dry ridges, the sycamore off the hollows. It keeps the white-tailed deer, the raccoon and
     /// the red fox the year round, the deer in herds in winter on the sheltered ground; the raccoons
-    /// most by the water; no moose (its summer too hot), nor Europe's roe deer or otter.
+    /// most by the water; the black bear in summer, asleep in its den in winter; no moose (its
+    /// summer too hot), nor Europe's roe deer or otter; nor the grey wolf or the puma, whose months
+    /// these are, too few to be kept (`living::SCARCE`).
     #[test]
     fn pittsburgh_grows_its_own_trees_and_keeps_its_deer_and_raccoons() {
         let look = crate::look::Look::standard();
@@ -1373,7 +1375,7 @@ mod tests {
                 let n = h.counts[k(name)] as f32;
                 assert!(n > 0.25 * full && n < 1.1 * full, "{name}: {n} drawn, {full} at most: {}", herd(h));
             }
-            for name in ["moose", "roe deer", "otter", "capybara"] {
+            for name in ["moose", "roe deer", "otter", "capybara", "grey wolf", "puma", "brown bear"] {
                 assert_eq!(h.counts[k(name)], 0, "{name}: {}", herd(h));
             }
             assert!(h.beasts.iter().all(|b| site(b.at.x, b.at.y).is_some() && thicket.clear(b.at, b.round())));
@@ -1381,6 +1383,11 @@ mod tests {
             assert!(h.beasts.iter().all(|b| !b.male || (b.kind == k("white-tailed deer") && !b.winter && b.leader.is_none())));
         }
         assert!(summer.beasts.iter().any(|b| b.male), "bucks in summer");
+        // the black bear of its woods, 1750's as now, in summer; in its den in winter
+        let bear = &cat.animals[k("black bear")];
+        let n = summer.counts[k("black bear")] as f32;
+        assert!(n > 0.25 * bear.density * km2 / bear.drawn && n < 1.1 * bear.density * km2 / bear.drawn, "{n} black bears: {}", herd(&summer));
+        assert_eq!(winter.counts[k("black bear")], 0);
         // the raccoons most by the water and in the hollows, the deer over all the land
         let on = |h: &Herd, name: &str, kinds: &[Site]| {
             let mine: Vec<Vec2> = h.beasts.iter().filter(|b| b.kind == k(name)).map(|b| b.at).collect();
