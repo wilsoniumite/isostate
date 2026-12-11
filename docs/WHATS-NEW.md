@@ -4,7 +4,7 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.4.1
 
-**Experimental rules.** A new choice on the start page, Rules: Game or Experimental. Experimental turns on the newest systems before they are the game's: the lowland, technology by sea, technology by its causes, history's acts and firms reviewed month by month. They have not passed the game's checks yet. Their planet is another, made the first time. It is off unless you choose it, and a saved game remembers it. In the game: the start page, Rules.
+**Experimental rules.** Rules on the start page plays the newest systems before they are the game's. They are the lowland, technology by sea and by its causes, history's acts and monthly reviews. They have not passed the game's checks yet, and their planet is another. It is off unless chosen, and a saved game remembers it.
 
 ## 0.4.0
 
