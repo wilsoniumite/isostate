@@ -355,6 +355,11 @@ pub struct LiveYear {
     /// same the record keeps for the year (None while the rule is off).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ways: Option<LiveWays>,
+    /// the railway's course (docs/rules/rail-course.md): the year's bytes of
+    /// the rail log, the same the record keeps for the year, in the ways'
+    /// log's layout (None while the rule is off, or before the first line).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rails: Option<LiveWays>,
 }
 
 /// courses: one year's log of the ways, as `LiveYear::ways` hands it over.
@@ -492,12 +497,14 @@ pub struct LiveCursor {
     squares: u64,
     /// courses: the year's ends of the ways' log told so far (`CourseBook::told`).
     ways: u64,
+    /// the railway's course: the year's ends of the rail log told so far (`RailBook::told`).
+    rails: u64,
 }
 
 impl LiveCursor {
     /// A cursor that has sent nothing; its first `live_year` reports the first year.
     pub fn new(C: &Content) -> LiveCursor {
-        LiveCursor { next_year: C.start_year, firms: 0, towns: 0, events: 0, alive: Vec::new(), kept: Vec::new(), squares: 0, ways: 0 }
+        LiveCursor { next_year: C.start_year, firms: 0, towns: 0, events: 0, alive: Vec::new(), kept: Vec::new(), squares: 0, ways: 0, rails: 0 }
     }
 
     /// How many works, towns and items of news have been sent, for a viewer
@@ -628,7 +635,18 @@ pub fn live_year(cursor: &mut LiveCursor, st: &State, C: &Content, P: &Params, e
         pairs: crate::traffic::year_pairs(st, C, year),
         squares: live_squares(cursor, st),
         ways: live_ways(cursor, st),
+        rails: live_rails(cursor, st),
     }
+}
+
+/// The railway's course: the year's rail log, or the whole book where the cursor has missed a year's end.
+fn live_rails(cursor: &mut LiveCursor, st: &State) -> Option<LiveWays> {
+    if !st.rc.kept() {
+        return None;
+    }
+    let whole = cursor.rails + 1 != st.rc.told;
+    cursor.rails = st.rc.told;
+    Some(LiveWays { whole, log: if whole { crate::rail_course::whole(&st.rc) } else { st.rc.log.clone() } })
 }
 
 /// courses: the year's log, or the whole book where the cursor has missed a year's end.

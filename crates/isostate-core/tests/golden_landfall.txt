@@ -124,10 +124,12 @@
 # Taken: crossings.standing on in the game's rules: lakes and the tide between
 # meeting places are gone round or ferried, and bridged no longer than their
 # year allows (taken again on main with night/g-ways-kept)
+# Taken: roads stage 5c: the railway's course is on in the game, so the record
+# from 1901 carries the rail log, its quantities and its works; no fact moves
 1750-1900 economy  0x2167762fe80b53a1
 1750-1900 books    0xa892fb531f8018c4
 1750-1900 news     0xc9deb7ebfa29c702
 1901-2050 economy  0xbf0089aa674a6ab3
 1901-2050 books    0x61dcd924bcc4239d
 1901-2050 news     0xcec321ea0da92261
-1901-2050 run.bin  0x5202612667cbf74a
+1901-2050 run.bin  0x56b62eb4b221b89d
