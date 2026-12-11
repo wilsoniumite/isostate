@@ -84,7 +84,15 @@ pub fn capability(y: i32, top: &Top) -> Capability {
     for k in top.keys_by(y) {
         keys.insert(k);
     }
-    Capability { name: y.to_string(), hottest_c: hottest_c(y), engine_eff: engine_eff(y), keys }
+    Capability { name: y.to_string(), hottest_c: hottest_c(y), engine_eff: engine_eff(y), keys, deepest_m: f64::INFINITY, deepest_well_m: f64::INFINITY }
+}
+
+/// Know-how in a year with the era's switches: `capability`, with the deepest reach of the year from
+/// reach.rs under `p.era.reach` (infinite otherwise). docs/designs/matter-era.md.
+pub fn capability_with(y: i32, top: &Top, era: &crate::era::EraSettings) -> Capability {
+    let mut c = capability(y, top);
+    crate::era::reach_at(&mut c, Some(y), era);
+    c
 }
 
 const BASKET_YEARS: [i32; 7] = [1750, 1800, 1850, 1900, 1950, 2000, 2050];
@@ -348,6 +356,12 @@ pub struct Opts {
     /// that, what is mined beyond its capacity is taken to be bought abroad at that price. Nought: the
     /// region is closed, and a rent may grow without end.
     pub abroad: f64,
+    /// the era's switches (docs/designs/matter-era.md): the year's capability asks them for its reach, and
+    /// `run_with` for the passes of the year's menu and the carry. They must be the switches the menu was
+    /// built with (`worlds::setup_with`).
+    pub era: crate::era::EraSettings,
+    /// demand added to the year's own, by good (the carry's new plant and machines): None adds nothing
+    pub extra_demand: Option<Vec<f64>>,
 }
 
 /// The logit's width the run uses unless told otherwise: a row a tenth dearer than the cheapest makes
@@ -359,7 +373,7 @@ pub const THETA: f64 = 0.1;
 
 impl Default for Opts {
     fn default() -> Opts {
-        Opts { max_rounds: 150, tol: 0.01, start_rent: None, theta: THETA, abroad: 0.0 }
+        Opts { max_rounds: 150, tol: 0.01, start_rent: None, theta: THETA, abroad: 0.0, era: crate::era::EraSettings::default(), extra_demand: None }
     }
 }
 
@@ -378,9 +392,14 @@ pub fn scaled(m: &Menu, f: &[f64]) -> Menu {
 /// Solve one year: the recursion at the rents, the quantities, the rents moved, again.
 pub fn solve_year(m: &Menu, top: &Top, y: i32, o: &Opts) -> Solve {
     let t0 = std::time::Instant::now();
-    let cap = capability(y, top);
+    let cap = capability_with(y, top, &o.era);
     let allowed = m.allowed(&cap);
-    let dem = demand(m, top, y);
+    let mut dem = demand(m, top, y);
+    if let Some(e) = &o.extra_demand {
+        for (d, x) in dem.iter_mut().zip(e) {
+            *d += x;
+        }
+    }
     let caps = caps(m, y);
     let mut rent = o.start_rent.clone().unwrap_or_else(|| vec![0.0; m.sites.len()]);
     rent.resize(m.sites.len(), 0.0);
@@ -495,8 +514,10 @@ pub fn solve_year(m: &Menu, top: &Top, y: i32, o: &Opts) -> Solve {
     Solve { year: y, cap, allowed, demand: dem, p, rent, x, caps, used, rounds, worst, excess_ore, unmet, passes, settled, secs: t0.elapsed().as_secs_f64() }
 }
 
-/// The run: every decade, each starting from the decade before's rents.
+/// The run: every decade, each starting from the decade before's rents. The era's reach is read through
+/// `o.era`; its passes of the year's menu and its carry need the world's data and `run_with`.
 pub fn run(m: &Menu, top: &Top, o: &Opts) -> Vec<Solve> {
+    assert!(!o.era.needs_world(), "the era's passes (p.era.hand, tasks or plant) need the world's data: call history::run_with");
     let mut out: Vec<Solve> = Vec::new();
     for y in decades() {
         let mut oo = o.clone();
@@ -504,6 +525,51 @@ pub fn run(m: &Menu, top: &Top, o: &Opts) -> Vec<Solve> {
             oo.start_rent = Some(prev.rent.clone());
         }
         out.push(solve_year(m, top, y, &oo));
+    }
+    out
+}
+
+/// The run with the era's switches (docs/designs/matter-era.md): every decade solves the year's menu,
+/// `era::menu_at` of `m` given the decade before's prices, rents and activities, with the carry's extra
+/// demand added to the year's own; after the year the carry is told what the year did. The run's first
+/// decade takes for its decade before the same year solved with every switch off. With every pass and
+/// the carry asleep (`EraSettings::needs_world`) this is `run`, and the menu is used as it is, never copied.
+/// `d` and `pr` are the world's data and the menu's principles (`worlds::Setup`'s), which the passes read.
+pub fn run_with(m: &Menu, top: &Top, d: &crate::Data, pr: &Principles, o: &Opts) -> Vec<Solve> {
+    if !o.era.needs_world() {
+        return run(m, top, o);
+    }
+    use crate::era::{self, Before, Carry, EraCtx};
+    assert!(pr.settings.era.builds_as(&o.era), "the run's era switches differ from those the menu was built with (worlds::setup_with)");
+    let mut out: Vec<Solve> = Vec::new();
+    let mut carry = Carry::default();
+    for y in decades() {
+        let cap = capability_with(y, top, &o.era);
+        let before = match out.last() {
+            Some(prev) => Before::from_solve(prev),
+            None => {
+                // the run's first decade: the same year solved with every switch off stands for the decade before
+                let off = Opts { era: era::EraSettings { r: o.era.r, ..era::EraSettings::default() }, extra_demand: None, ..o.clone() };
+                Before::from_solve(&solve_year(m, top, y, &off))
+            }
+        };
+        let snap = carry.clone();
+        let cx = EraCtx { year: y, at_step: false, cap: &cap, d, pr, s: &o.era, before: &before, carry: &snap };
+        let ym = era::menu_at(m, &cx);
+        let mut oo = o.clone();
+        if let Some(prev) = out.last() {
+            oo.start_rent = Some(prev.rent.clone());
+        }
+        if let Some(extra) = carry.extra_demand(&cx, &ym) {
+            let mut e = o.extra_demand.clone().unwrap_or_else(|| vec![0.0; ym.goods.len()]);
+            for (a, b) in e.iter_mut().zip(&extra) {
+                *a += b;
+            }
+            oo.extra_demand = Some(e);
+        }
+        let s = solve_year(&ym, top, y, &oo);
+        carry.after_year(&cx, &ym, &s);
+        out.push(s);
     }
     out
 }
