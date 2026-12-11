@@ -1,0 +1,10 @@
+# Prices of five metals around 1750 and 1900 as multiples of iron's (bar iron in 1750, pig iron in
+# 1900): a ruler for the full-chain hours, never a target. Sources: see history.csv (P1750, P1900).
+#
+# The numbers were written from the standard tables named here as they were remembered, not read from them, and are not yet checked against them line by line.
+sym,p1750,p1900,src
+Fe,1,1,P1750;P1900
+Cu,6.5,19,P1750;P1900
+Sn,4.0,35,P1750;P1900
+Ag,460,1050,P1750;P1900
+Au,7600,35000,P1750;P1900

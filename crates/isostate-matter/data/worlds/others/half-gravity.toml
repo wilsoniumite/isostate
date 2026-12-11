@@ -1,0 +1,7 @@
+# Half Earth's gravity: everything that lifts, climbs, settles or carries itself changes; the air and
+# the ground do not.
+name = "half gravity"
+note = "g = 4.905 m/s2"
+
+[set]
+g = 4.905
