@@ -521,6 +521,8 @@ mod step2 {
         abroad_share: f64,
         books: f64,
         books_rel: f64,
+        /// the goods asked for with bare shelves in the last month
+        bare: Vec<usize>,
     }
 
     fn solve(p: &Problem, big: bool) -> Solution {
@@ -647,6 +649,19 @@ mod step2 {
         let hours_abroad: f64 = (BASE - 11..=BASE).map(|t| r.months[t].hours.iter().enumerate().filter(|x| s.abroad.get(x.0).copied().unwrap_or(false)).map(|x| x.1).sum::<f64>()).sum();
         let mut books = r.months.iter().map(|m| m.books).fold(0.0, f64::max);
         let mut books_rel = r.months.iter().map(|m| m.books_rel).fold(0.0, f64::max);
+        let bare: Vec<usize> = (0..sh.ng).filter(|&g| r.months[BASE].asked[g] > 0.0 && r.months[BASE].stock[g] < 1e-6 * r.months[BASE].asked[g]).collect();
+        // (MATTER_PROBE_WHY=good prints that good's makers in the last month on stderr: what each makes
+        // against its capacity and the programme, and the fill of each of its inputs)
+        if let Ok(name) = std::env::var("MATTER_PROBE_WHY") {
+            if let Some(g) = s.case.goods.iter().position(|&x| x == name) {
+                let m = &r.months[BASE];
+                eprintln!("why {} {name} {arm:?} {flow:?} {cap:?}: price {:.4e} base {:.4e} stock {:.4e} asked {:.4e} made {:.4e}", s.case.key, m.price[g], r.base[g], m.stock[g], m.asked[g], m.made[g]);
+                for j in (0..sh.nr).filter(|&j| sh.outs[j].iter().any(|o| o.0 == g) && (s.lp.x[j] > 0.0 || m.q[j] > 0.0)) {
+                    let ins: Vec<String> = sh.ins[j].iter().map(|&(i, _)| format!("{} stock {:.2e} asked {:.2e} price {:.2e}", s.case.goods[i], m.stock[i], m.asked[i], m.price[i])).collect();
+                    eprintln!("  {} q {:.4e} capacity {:.4e} programme {:.4e}; inputs: {}", s.case.rows[j], m.q[j], m.capacity[j], s.lp.x[j], ins.join("; "));
+                }
+            }
+        }
         let mut out_shocks = Vec::new();
         if shocks {
             for factor in [1.1, 0.9] {
@@ -687,6 +702,7 @@ mod step2 {
             abroad_share: hours_abroad / hours_all.max(1e-300),
             books,
             books_rel,
+            bare,
         }
     }
 
@@ -960,6 +976,25 @@ mod step2 {
         println!("   largest move of a price in the last 50 months {:.2} per cent", o.v.last_move * 100.0);
         if s.kind == "menu" {
             println!("   hours from abroad, the last 12 months: {:.2} per cent", o.abroad_share * 100.0);
+            let mut far: Vec<(f64, usize)> = (0..sh.ng).filter(|&g| o.lp_ref[g] > 1e-12 && c.problem.demand[g] > 0.0).map(|g| ((o.v.price[g] / o.lp_ref[g]).ln().abs(), g)).collect();
+            far.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+            let fars: Vec<String> = far.iter().map(|&(e, g)| format!("{} {} against {} (x{:.2})", c.goods[g], f(o.v.price[g]), f(o.lp_ref[g]), e.exp())).collect();
+            println!("   the goods with a final demand, mean of the last 12 months: {}", fars.join("; "));
+            // the goods whose stock is nought at the end while asked for: what starves the menu, if anything
+            let bare: Vec<String> = o.bare.iter().take(12).map(|&g| c.goods[g].to_string()).collect();
+            println!("   goods asked for with bare shelves at the end ({}): {}", o.bare.len(), if bare.is_empty() { "none".into() } else { bare.join("; ") });
+            let base = core::whole_cost(&c.problem);
+            let mut mv = 0usize;
+            let mut at_ceiling = 0usize;
+            for g in 0..sh.ng {
+                if o.v.drift[g].abs() > 0.01 {
+                    mv += 1;
+                }
+                if o.v.price[g] >= 0.99 * core::PRICE_CEILING * base[g].max(1e-12) {
+                    at_ceiling += 1;
+                }
+            }
+            println!("   goods whose price drifted more than 1 per cent over the last 50 months: {mv} of {}; at their ceiling: {at_ceiling}", sh.ng);
         } else {
             let mut co: Vec<String> = Vec::new();
             for g in 0..sh.ng {

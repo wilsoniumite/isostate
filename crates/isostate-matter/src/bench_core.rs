@@ -165,17 +165,23 @@
 //! plain. On a real menu, where a good has many makers (a hay field at six yields and three methods),
 //! it would count each input once for every way of making the good that takes it, and the capacities
 //! would stand for menus nobody would build. So on the real cases and the whole menus each way of
-//! making a good is counted once: a good's whole demand is its final demand plus, for each good h that a
-//! row is named for, what the most demanding of h's makers would take of it at the scale meeting h's
-//! whole demand, summed over the goods h and the largest over the makers of one h. It is read from the
-//! menu, never from the programme, and it gives the same capacities as step 1's on every hand case,
-//! where no two makers of one good take the same input (a test holds this). Every row is still sized
-//! to meet its own main good's whole demand at a use of 0.65.
-//! - *Changed before the reported runs.* As first committed, this line carried the whole demand
-//!   through one maker of each good only, the one the cost recursion chooses. A first run of the real
-//!   cases showed what that does: a row off the chosen chain is sized at nought, and stays at nought
-//!   under the review, whose growth is a share of what stands (the copper converter that keeps its SO2,
-//!   chalcopyrite's mine below it). The rule was changed to the one above before any run reported here.
+//! making a good is counted once, in two parts (`whole_demand_once`). First the whole demand is carried
+//! upstream through one maker of each good, the one the cost recursion chooses at the step (each row's
+//! whole cost charged to each output, rents at nought), to a fixed point. Then each good that leaves at
+//! nought and that some row asks for is filled, once, with the most any row would take of it at the
+//! scale meeting that row's own named good's whole demand, pass by pass, so that a way of making off the
+//! chosen chain has an upstream too. It is read from the menu, never from the programme, and it gives
+//! the same capacities as step 1's on every hand case (a test holds this). Every row is still sized to
+//! meet its own main good's whole demand at a use of 0.65.
+//! - *Changed twice before the reported runs.* As first committed, this line carried the whole demand
+//!   through the chosen makers alone. A first run of the real cases showed what that does: a row off the
+//!   chosen chain is sized at nought, and stays at nought under the review, whose growth is a share of
+//!   what stands (the copper converter that keeps its SO2, chalcopyrite's mine below it). It was then
+//!   changed to count, for each named good, the most demanding of its makers, summed over the goods; on
+//!   the whole menus that ran away (its fixed point did not close in 2,000 sweeps, the capacities reached
+//!   10^130), since the most demanding way of making a good can take more of what feeds it than it gives
+//!   back round a loop. The rule above keeps the chosen chain's fixed point and fills only what it leaves
+//!   at nought, once, so it cannot run away. No run made under the two first rules is reported.
 //! - *The real cases' named goods.* Each row of a real case is named for matter's own main good (the
 //!   menu's `Row::main`), except two, each for a stated reason. The whole sheep is named for its wool, as
 //!   matter names it; step 1's one flock was named for its mutton, and that stays for the hand cases, but
@@ -808,41 +814,98 @@ pub fn whole_demand(p: &Problem, sh: &Shape) -> Vec<f64> {
     d
 }
 
-/// The whole demand with each way of making a good counted once (the bar's lines for step 2): each good's
-/// final demand, plus, for each good h that a row is named for, what the most demanding of h's makers
-/// would take of it at the scale that meets h's whole demand; summed over the goods h, the largest over
-/// the makers of one h. To a fixed point; returns whether it was reached within 2,000 sweeps. Where no two
-/// makers of one good take the same input (every hand case), this is step 1's `whole_demand`.
+/// The maker of each good the cost recursion chooses: the column with the least whole cost a unit of the
+/// good at the whole-cost prices (each column's whole cost charged to each of its outputs, rents
+/// nought), the lowest index on a tie; None for a good no column makes.
+pub fn chosen_makers(p: &Problem) -> Vec<Option<usize>> {
+    let base = whole_cost(p);
+    let mut best: Vec<(f64, Option<usize>)> = vec![(f64::INFINITY, None); p.demand.len()];
+    for j in 0..p.cost.len() {
+        let mut c = p.cost[j];
+        for &(g, a) in &p.cols[j] {
+            if a < 0.0 {
+                c += -a * base[g];
+            }
+        }
+        if !c.is_finite() {
+            continue;
+        }
+        for &(g, a) in &p.cols[j] {
+            if a > 0.0 && c / a < best[g].0 {
+                best[g] = (c / a, Some(j));
+            }
+        }
+    }
+    best.into_iter().map(|b| b.1).collect()
+}
+
+/// The whole demand with each way of making a good counted once (the bar's lines for step 2), in two
+/// parts. First, carried upstream through the maker of each good the cost recursion chooses, to a fixed
+/// point (2,000 sweeps at most; whether it closed is returned): each good's final demand, plus what the
+/// chosen makers' inputs are at the scale meeting the whole demand of the goods they are chosen for.
+/// Then the goods that part leaves at nought and that a row asks for are filled, once each, with the most
+/// any row would take of them at the scale meeting its own named good's whole demand, pass by pass until
+/// none is left, so that a way off the chosen chain has an upstream too. Where no good that is taken has
+/// two makers (every hand case), this is step 1's `whole_demand`.
 pub fn whole_demand_once(p: &Problem, sh: &Shape) -> (Vec<f64>, bool) {
     let ng = sh.ng;
+    let chosen = chosen_makers(p);
     let mut d = p.demand.clone();
+    let mut closed = false;
     for _ in 0..2000 {
-        // for each named good h and input g, the most any of h's makers would take
-        let mut most: std::collections::BTreeMap<(usize, usize), f64> = std::collections::BTreeMap::new();
-        for j in 0..sh.nr {
-            let scale = d[sh.main[j]] / sh.y_main[j];
-            for &(g, a) in &sh.ins[j] {
-                let e = most.entry((sh.main[j], g)).or_insert(0.0);
-                *e = e.max(a * scale);
+        let mut scale = vec![0.0f64; sh.nr];
+        for g in 0..ng {
+            if let Some(j) = chosen[g] {
+                let y: f64 = sh.outs[j].iter().filter(|o| o.0 == g).map(|o| o.1).sum();
+                if y > 0.0 {
+                    scale[j] = scale[j].max(d[g] / y);
+                }
             }
         }
         let mut next = p.demand.clone();
-        for (&(_, g), &q) in &most {
-            next[g] += q;
+        for j in 0..sh.nr {
+            if scale[j] > 0.0 {
+                for &(g, a) in &sh.ins[j] {
+                    next[g] += a * scale[j];
+                }
+            }
         }
         let same = (0..ng).all(|g| (next[g] - d[g]).abs() <= 1e-12 * next[g].abs().max(1e-300));
         d = next;
         if same {
-            return (d, true);
+            closed = true;
+            break;
         }
     }
-    (d, false)
+    // the goods left at nought, filled once each from the rows that ask for them
+    loop {
+        let mut fill = vec![0.0f64; ng];
+        for j in 0..sh.nr {
+            let scale = d[sh.main[j]] / sh.y_main[j];
+            if scale > 0.0 {
+                for &(g, a) in &sh.ins[j] {
+                    if d[g] <= 0.0 {
+                        fill[g] = fill[g].max(a * scale);
+                    }
+                }
+            }
+        }
+        if fill.iter().all(|&x| x <= 0.0) {
+            break;
+        }
+        for g in 0..ng {
+            if fill[g] > 0.0 {
+                d[g] = fill[g];
+            }
+        }
+    }
+    (d, closed)
 }
 
 /// The named goods of a real menu with the bar's one change for step 2: a row with several outputs whose
 /// named good has no whole demand is named instead for the output it would have to make least of to meet
-/// that output's whole demand (the least whole demand over its yield, so that no row is sized for more than one of its goods asks), where any has one. Repeated
-/// until the names hold (at most ten passes), since a new name moves the whole demand upstream.
+/// that output's whole demand (the least whole demand over its yield), where any has one. Repeated until
+/// the names hold (at most ten passes), since a new name moves the whole demand upstream.
 pub fn named_for_demand(p: &Problem, main: &[usize]) -> Vec<usize> {
     let mut main = main.to_vec();
     for _ in 0..10 {
