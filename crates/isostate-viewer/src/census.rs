@@ -60,7 +60,7 @@ pub fn one_game(seed: u64) -> Result<BTreeMap<String, (u64, i32)>, String> {
         }
         before = crate::game::firms_before(r);
         isostate_gen::tally::start_counting();
-        let built = year::build_scenery(year::MESHES, r, g, slots, cen, k, &lk, scatter::Lod::all(Detail::Play));
+        let built = year::build_scenery(year::MESHES, r, g, slots, cen, k, &lk, scatter::Lod::all(Detail::Play), false);
         drop(built);
         // and the fences round each family's land, which the game draws over the year's scenery
         // with the families' marks (`game::build_marks`)

@@ -107,7 +107,7 @@ pub fn plugin(app: &mut App) {
     app.init_resource::<Levels>()
         .init_resource::<super::roam::Roaming>()
         .add_systems(PostStartup, (spawn_stage, spawn_card).after(ui::setup_hud))
-        .add_systems(Update, (levels, finish, grow_biomes, grow_wilds, wild_animals_by_season, wild_blossom, super::roam::roam, (card_clicks, season_bar, keys, tour, picks, fly).chain(), season, card_text, place_labels).chain())
+        .add_systems(Update, (levels, finish, grow_biomes, grow_wilds, super::roam::animals_by_season, wild_blossom, super::roam::roam, (card_clicks, season_bar, keys, tour, picks, fly).chain(), season, card_text, place_labels).chain())
         .add_systems(PostUpdate, hide_game_parts);
 }
 
@@ -305,7 +305,7 @@ fn grow_wilds(mut commands: Commands, show: Res<Showcase>, font: Res<UiFont>, da
         }
         // its animals, a set for its summer and one for its winter, or for its low water and its
         // high water, or for the rains and the dry season, shown by its own months
-        // (`wild_animals_by_season`), and where it has a dry season one for the whole year of
+        // (`roam::animals_by_season`), and where it has a dry season one for the whole year of
         // those that keep the same ground through it; in a matt paint of their own, walking about
         // among the trees (roam.rs)
         let [first, lean, year] = herds;
@@ -313,8 +313,9 @@ fn grow_wilds(mut commands: Commands, show: Res<Showcase>, font: Res<UiFont>, da
         let coat = crate::vertex_coloured(&mut materials, &look.0, look.0.surfaces.foliage);
         for (herd, lean) in [(first, Some(false)), (lean, Some(true)), (year, None)] {
             if !herd.beasts.is_empty() {
-                let parent = commands.spawn((Transform::default(), Visibility::Hidden, WildAnimals { place: w.place, lean })).id();
-                roaming.add(&mut commands, parent, w.place, wild, lean, &herd.beasts, &ground, &coat, &mut meshes, &look.0.palette);
+                let shown = lean.map_or(super::roam::Shown::Always, |lean| super::roam::Shown::Part { place: w.place, lean });
+                let parent = commands.spawn((Transform::default(), Visibility::Hidden, super::roam::AnimalSet(shown))).id();
+                roaming.add(&mut commands, parent, wild, shown, Some(w.place), &herd.beasts, &ground, &coat, &mut meshes, &look.0.palette);
             }
         }
         roaming.keep_out(wild, thicket);
@@ -331,27 +332,6 @@ fn grow_wilds(mut commands: Commands, show: Res<Showcase>, font: Res<UiFont>, da
             _ => format!("{} animals the year round", n_first + n_year),
         };
         eprintln!("showcase: {} grew {} plants on {land} slots of land ({}) and keeps {keeps}, in {:.2} s", w.name, counts.iter().sum::<usize>(), super::wilds::kinds_of_ground(&sites), (took + started.elapsed()).as_secs_f32());
-    }
-}
-
-/// A real place's animals for its summer or for its winter, for its low water or its high water,
-/// or for the rains or the dry season (`lean`: `super::wilds::animals`); or for the whole year
-/// (none), those that keep the same ground through a dry season.
-#[derive(Component)]
-struct WildAnimals {
-    place: usize,
-    lean: Option<bool>,
-}
-
-/// A real place's animals shown as its own months have them: the winter's set while the place is
-/// in its winter, the high water's while its waters are high, or the dry season's while it is in
-/// it (`Place::lean_at`), the other the rest of the year; the whole year's always.
-fn wild_animals_by_season(clock: Res<crate::SeasonClock>, sm: Option<Res<crate::SeasonMats>>, mut sets: Query<(&WildAnimals, &mut Visibility)>) {
-    let ph = crate::season_phase(&clock, sm.and_then(|sm| sm.forced));
-    let cat = crate::living::Catalogue::standard();
-    for (set, mut vis) in &mut sets {
-        let want = if set.lean.is_none_or(|l| cat.places[set.place].lean_at(ph) == l) { Visibility::Inherited } else { Visibility::Hidden };
-        vis.set_if_neq(want);
     }
 }
 

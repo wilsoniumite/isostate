@@ -310,6 +310,13 @@ impl Field {
         self.cells.get(z as usize * self.w + x as usize).copied().flatten().map(|(k, _)| k)
     }
 
+    /// The place at a spot (in cells), its cell's or, as far ragged into its neighbours' as the
+    /// ground's colours are (`ragged`), a neighbour's, by two numbers of the spot's own from 0 to
+    /// 1: a game's trees' (woods.rs) and its animals' (wildlife.rs).
+    pub fn ragged_place_at(&self, x: f32, z: f32, (a, b): (f32, f32)) -> Option<usize> {
+        self.place_at(x + (a - 0.5) * self.ragged, z + (b - 0.5) * self.ragged).or_else(|| self.place_at(x, z))
+    }
+
     /// A broadleaf's year at a spot of a game's land (`LeafYears`); none where the field has
     /// no years of its own (the showcase's) or the spot no place.
     pub fn leaf_at(&self, x: f32, z: f32) -> Option<LeafYear> {

@@ -277,11 +277,9 @@ impl<'a> Woods<'a> {
         Some(Woods { field, cat, tall, outline, known: HashMap::new(), lives: HashMap::new() })
     }
 
-    /// The place at a spot (in cells), its cell's or, as far ragged into its neighbours' as the
-    /// ground's colours are, a neighbour's, by two numbers of the spot's own from 0 to 1.
-    pub fn place_at(&self, x: f32, z: f32, (a, b): (f32, f32)) -> Option<usize> {
-        let f = self.field;
-        f.place_at(x + (a - 0.5) * f.ragged, z + (b - 0.5) * f.ragged).or_else(|| f.place_at(x, z))
+    /// The place at a spot (in cells), as ragged as the ground's colours (`Field::ragged_place_at`).
+    pub fn place_at(&self, x: f32, z: f32, coins: (f32, f32)) -> Option<usize> {
+        self.field.ragged_place_at(x, z, coins)
     }
 
     fn ground(&mut self, place: usize, site: Site) -> &OnGround {

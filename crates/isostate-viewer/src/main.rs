@@ -88,6 +88,7 @@ mod trains;
 mod ui;
 // what's new, read from docs/DEVLOG.md (H, then What's new)
 mod whats_new;
+mod wildlife;
 mod woods;
 mod work_charts;
 mod words;
@@ -1713,6 +1714,9 @@ fn main() {
     if let Some(show) = showing {
         app.insert_resource(show);
         app.add_plugins(showcase::stage::plugin);
+    } else {
+        // a game's animals, on a planet's land (the showcase's real places have their own)
+        app.add_plugins(wildlife::plugin);
     }
     if args.ground_debug {
         app.add_systems(Update, hide_all_but_ground.after(rebuild_year));

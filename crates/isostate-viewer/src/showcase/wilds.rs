@@ -358,11 +358,16 @@ pub const BODY_HIGH: f32 = 0.035;
 pub fn reach(form: isostate_gen::flora::Form, pal: &Palette) -> f32 {
     let mut g = isostate_gen::Greenery::default();
     plant(&mut g, &Stand::level(Vec3::ZERO, 0.0), &Plant { form, size: 1.0, tint: 0.5, turn: 0.0 }, pal);
-    let all = || g.evergreen.pos.iter().chain(&g.leaves.pos).chain(&g.bare.pos);
-    if all().all(|p| p[1] < 0.02) {
+    reach_of(g.evergreen.pos.iter().chain(&g.leaves.pos).chain(&g.bare.pos).map(|&p| Vec3::from(p)))
+}
+
+/// How far round a plant its parts reach that are below an animal's back (`reach`), from the
+/// corners of its model, each from its foot; a game's trees' as they are drawn (scatter.rs).
+pub fn reach_of(corners: impl Iterator<Item = Vec3> + Clone) -> f32 {
+    if corners.clone().all(|p| p.y < 0.02) {
         return 0.0;
     }
-    all().filter(|p| p[1] < BODY_HIGH).map(|p| p[0].hypot(p[2])).fold(0.0, f32::max)
+    corners.filter(|p| p.y < BODY_HIGH).map(|p| p.x.hypot(p.z)).fold(0.0, f32::max)
 }
 
 /// Where a real place's plants stand, for its animals to keep out of: each plant's middle and how
@@ -495,6 +500,8 @@ pub struct Beast {
     /// which animal of the catalogue, by its place in it (the tests count them by it)
     #[allow(dead_code)]
     pub kind: usize,
+    /// the place it is of: the catalogue's on the showcase, the land's on a game's (wildlife.rs)
+    pub place: usize,
     pub form: isostate_gen::fauna::Form,
     /// where it stands, in cells, and which way it faces (radians, fauna.rs `Animal::turn`)
     pub at: Vec2,
@@ -585,20 +592,19 @@ pub const TROPICS: f32 = 23.44;
 
 /// A real place's animals as `animals` sets them down, of the catalogue's animals those that
 /// `kept` says (in its order): for the rest of its year, for its lean part, and for the whole of
-/// it (`animals`; the third set is a dry season's alone).
+/// it (`animals`; the third set is a dry season's alone). Each animal's spots are its own, a little
+/// out of line by its own numbers.
 fn herds(w: &Wild, cat: &Catalogue, site: &dyn Fn(f32, f32) -> Option<Site>, metres: &dyn Fn(f32, f32) -> f32, kept: &[bool], cold: &dyn Fn(f32, f32, Site) -> f32, thicket: &Thicket) -> [Herd; 3] {
-    let place = &cat.places[w.place];
+    let keeps = [Keeps::of(cat, w.place, &cat.places[w.place], kept)];
     let (x0, z0) = (w.lo.x.floor(), w.lo.y.floor());
     let (nx, nz) = (((w.hi.x.ceil() - x0) / SPOT) as usize, ((w.hi.y.ceil() - z0) / SPOT) as usize);
-    let km2 = crate::island_map::CELL_KM2 as f32 * SPOT * SPOT;
-    let dry_season = place.has_dry_season();
     // (the same coins in each part of the year: those that move with it, move for it)
     let seed = |k: usize| 900 + w.place as i32 * 7 + k as i32 * 31;
     // each animal's spots of the land, with their kind of ground, read once for every part of the
     // year (none for an animal of another part of the world's, whatever the climate:
     // `Animal::lives_in`; none for one too rare to set down)
-    let suits: Vec<f32> = cat.animals.iter().zip(kept).map(|(a, &kept)| if kept { a.suits_place(place) } else { 0.0 }).collect();
-    let spots: Vec<Vec<(i32, f32, f32, Option<Site>)>> = suits
+    let spots: Vec<Vec<Spot>> = keeps[0]
+        .suits
         .iter()
         .enumerate()
         .map(|(k, &suits)| {
@@ -613,57 +619,146 @@ fn herds(w: &Wild, cat: &Catalogue, site: &dyn Fn(f32, f32) -> Option<Site>, met
                     let x = x0 + (i as f32 + 0.5 + 0.9 * (coin(1) - 0.5)) * SPOT;
                     let z = z0 + (j as f32 + 0.5 + 0.9 * (coin(2) - 0.5)) * SPOT;
                     if w.covers(x, z) {
-                        out.push((id, x, z, site(x, z)));
+                        out.push(Spot { id, at: Vec2::new(x, z), site: site(x, z), keeps: 0 });
                     }
                 }
             }
             out
         })
         .collect();
+    let spots: Vec<&[Spot]> = spots.iter().map(|s| &s[..]).collect();
+    let range = Range { covers: &|p| w.covers(p.x, p.y), site: &|p, _| site(p.x, p.y), metres: &|p| metres(p.x, p.y), cold: &|p, s, _| cold(p.x, p.y, s), thicket };
+    set_down(cat, &keeps, &spots, &range, &seed)
+}
+
+/// What a place keeps of the catalogue's animals, for setting them down (`set_down`): how well it
+/// suits each it keeps (none for the rest), how far each kind of ground is each one's home in the
+/// rest of its year and in its lean part (`Catalogue::homes`), and what its lean part is.
+#[derive(Clone, Debug)]
+pub struct Keeps {
+    /// the place, as its animals carry it (`Beast::place`)
+    pub place: usize,
+    suits: Vec<f32>,
+    homes: [Vec<[f32; 6]>; 2],
+    lean: bool,
+    dry_season: bool,
+    winter: bool,
+    high: f32,
+    /// whether it is outside the tropics (`TROPICS`)
+    outside: bool,
+}
+
+impl Keeps {
+    /// A place's, `place` being its number as its animals carry it, of the catalogue's animals
+    /// those that `kept` says.
+    pub fn of(cat: &Catalogue, place: usize, p: &crate::living::Place, kept: &[bool]) -> Keeps {
+        let suits = cat.animals.iter().zip(kept).map(|(a, &kept)| if kept { a.suits_place(p) } else { 0.0 }).collect();
+        Keeps::with(cat, place, p, suits, None)
+    }
+
+    /// A place's, keeping of the catalogue's animals those not too rare on its land
+    /// (`Catalogue::common_animals`: `km2`, how many square kilometres of each kind of ground it
+    /// has), how well it suits each and its homes read once: a game's places' (wildlife.rs).
+    pub fn of_land(cat: &Catalogue, place: usize, p: &crate::living::Place, km2: &[f32; 6]) -> Keeps {
+        let suits: Vec<f32> = cat.animals.iter().map(|a| a.suits_place(p)).collect();
+        if !suits.iter().any(|&s| s > 0.0) {
+            return Keeps::with(cat, place, p, suits, None);
+        }
+        let first = cat.homes(p, false);
+        let kept = cat.common_of(km2, &first, &suits);
+        let suits = suits.iter().zip(kept).map(|(&s, kept)| if kept { s } else { 0.0 }).collect();
+        Keeps::with(cat, place, p, suits, Some(first))
+    }
+
+    /// With how well it suits each animal, and its homes for the rest of its year where they are
+    /// read already.
+    fn with(cat: &Catalogue, place: usize, p: &crate::living::Place, suits: Vec<f32>, first: Option<Vec<[f32; 6]>>) -> Keeps {
+        let (any, lean) = (suits.iter().any(|&s| s > 0.0), p.lean());
+        let homes = [if any { first.unwrap_or_else(|| cat.homes(p, false)) } else { Vec::new() }, if any && lean.is_some() { cat.homes(p, true) } else { Vec::new() }];
+        Keeps { place, suits, homes, lean: lean.is_some(), dry_season: lean == Some(crate::living::Lean::DrySeason), winter: p.has_winter(), high: p.high_water(), outside: p.latitude.abs() > TROPICS }
+    }
+
+    /// Whether it keeps any animal at all.
+    pub fn any(&self) -> bool {
+        self.suits.iter().any(|&s| s > 0.0)
+    }
+}
+
+/// A spot of a land that a group of animals may be set down on (`set_down`): its own number,
+/// where it is (in cells), its kind of ground, and the place it is of, by its place among the
+/// `Keeps`.
+#[derive(Clone, Copy, Debug)]
+pub struct Spot {
+    pub id: i32,
+    pub at: Vec2,
+    pub site: Option<Site>,
+    pub keeps: usize,
+}
+
+/// The land animals are set down on (`set_down`): a real place's on the showcase, or a game's
+/// wild land (wildlife.rs).
+pub struct Range<'a> {
+    /// whether one may stand at a spot: on the land
+    pub covers: &'a dyn Fn(Vec2) -> bool,
+    /// a spot's kind of ground at a place (by its place among the `Keeps`), if it is land
+    pub site: &'a dyn Fn(Vec2, usize) -> Option<Site>,
+    /// how high a spot stands, metres, for a place's waters where they rise
+    pub metres: &'a dyn Fn(Vec2) -> f32,
+    /// how much colder a spot of a kind of ground is than its place's months (by its place among
+    /// the `Keeps`)
+    pub cold: &'a dyn Fn(Vec2, Site, usize) -> f32,
+    /// where the plants stand, and the seats in their forks
+    pub thicket: &'a Thicket,
+}
+
+/// Animals set down on a land (`Range`) of one place or many (`keeps`), at each animal's spots
+/// (`spots`, in the catalogue's order), by each animal's own numbers (`seed`): for the rest of the
+/// year, for its lean part, and for the whole of it (`animals`), each spot by its own place's year.
+/// So a game's land, of thousands of places, keeps its animals by the rule a real place's does.
+pub fn set_down(cat: &Catalogue, keeps: &[Keeps], spots: &[&[Spot]], range: &Range, seed: &dyn Fn(usize) -> i32) -> [Herd; 3] {
+    let km2 = crate::island_map::CELL_KM2 as f32 * SPOT * SPOT;
+    let thicket = range.thicket;
     [(false, false), (true, false), (false, true)].map(|(lean, year)| {
         let mut herd = Herd { counts: vec![0; cat.animals.len()], ..Default::default() };
         // the seats in the forks the animals of the trees have taken, one to a seat
         let mut taken = vec![false; thicket.roosts()];
-        // none for a lean part of the year the place never has, which would never be shown; and
-        // none for the whole year but where a dry season leaves some animals on their ground
-        if lean && !place.has_lean() || year && !dry_season {
-            return herd;
-        }
-        // its winter, in their winter coats on their winter's ground; or its high water, on their
-        // ground for it (the catalogue's `winter` rows, as for a winter: `Place::rises`), none on
-        // the land under it but those of the trees, which keep to the flooded forest's crowns; or
-        // its dry season, on their ground for it, in their groups of the rains
-        let winter = lean && place.has_winter();
-        let high = if lean && !winter { place.high_water() } else { 0.0 };
-        // (and in their winter coats at a high water outside the tropics, which comes in its
-        // place's winter months, when the deer have moulted to them whatever the cold: Doñana's
-        // marsh is under water from November to June; their antlers are shed only in a winter,
-        // the red deer's stags carrying theirs to March and the fallow bucks to April)
-        let coat = winter || high > 0.0 && place.latitude.abs() > TROPICS;
-        let dry = |x: f32, z: f32| if high > 0.0 && metres(x, z) < high { None } else { site(x, z) };
-        let winter_rows = lean && !dry_season;
-        // (a grazer's home as far as its ground is open: `Catalogue::homes`)
-        let homes = cat.homes(place, lean);
+        // a place's part of the year: its winter, in their winter coats on their winter's ground;
+        // or its high water, on their ground for it (the catalogue's `winter` rows, as for a
+        // winter: `Place::rises`), none on the land under it but those of the trees, which keep
+        // to the flooded forest's crowns; or its dry season, on their ground for it, in their
+        // groups of the rains. (And in their winter coats at a high water outside the tropics,
+        // which comes in its place's winter months, when the deer have moulted to them whatever
+        // the cold: Doñana's marsh is under water from November to June; their antlers are shed
+        // only in a winter, the red deer's stags carrying theirs to March and the fallow bucks to
+        // April.)
+        let part = |kp: &Keeps| {
+            let winter = lean && kp.winter;
+            let high = if lean && !winter { kp.high } else { 0.0 };
+            (winter, high, winter || high > 0.0 && kp.outside, lean && !kp.dry_season)
+        };
         for (k, a) in cat.animals.iter().enumerate() {
-            // where the place has a dry season, one that keeps other ground in it in the rains'
-            // set and the dry season's, and the rest in the whole year's
-            if suits[k] <= 0.0 || dry_season && a.dry.is_some() == year {
-                continue;
-            }
             let seed = seed(k);
             let coin = |id: i32, q: i32| crate::world::hash2(id, q, seed);
-            // its ground at a spot at this part of the year, if any: none of the land under the high
-            // water but for those of the trees
-            let ground = |x: f32, z: f32, s: Option<Site>| if a.form.perches() || high <= 0.0 || metres(x, z) >= high { s } else { None };
-            let home = |p: Vec2| dry(p.x, p.y).is_some_and(|s| homes[k][s.index()] > 0.0);
             // each spot of its land with its chance of a group, by its ground and the snow on it
             let (mut chosen, mut chances) = (Vec::new(), 0.0);
-            for &(id, x, z, s) in &spots[k] {
-                let Some(s) = ground(x, z, s) else { continue };
-                let snow = snow_share(a, winter, cold(x, z, s));
-                let groups = a.density * km2 * homes[k][s.index()] * suits[k] * snow / a.drawn / a.mean_group(winter_rows);
+            for (n, sp) in spots[k].iter().enumerate() {
+                let kp = &keeps[sp.keeps];
+                // none for a lean part of the year the place never has, nor for the whole year
+                // but where a dry season leaves some animals on their ground; and where the place
+                // has a dry season, one that keeps other ground in it in the rains' set and the
+                // dry season's, and the rest in the whole year's
+                if lean && !kp.lean || year && !kp.dry_season || kp.suits[k] <= 0.0 || kp.dry_season && a.dry.is_some() == year {
+                    continue;
+                }
+                let (winter, high, _, winter_rows) = part(kp);
+                // its ground at the spot at this part of the year, if any: none of the land under
+                // the high water but for those of the trees
+                let Some(s) = sp.site.filter(|_| a.form.perches() || high <= 0.0 || (range.metres)(sp.at) >= high) else { continue };
+                // (the cold read only for a winter: it is all of the chance in any other part)
+                let snow = if winter { snow_share(a, winter, (range.cold)(sp.at, s, sp.keeps)) } else { 1.0 };
+                let groups = a.density * km2 * kp.homes[lean as usize][k][s.index()] * kp.suits[k] * snow / a.drawn / a.mean_group(winter_rows);
                 if groups > 0.0 {
-                    chosen.push((coin(id, 3) / groups, id, x, z));
+                    chosen.push((coin(sp.id, 3) / groups, n));
                     chances += groups;
                 }
             }
@@ -671,7 +766,13 @@ fn herds(w: &Wild, cat: &Catalogue, site: &dyn Fn(f32, f32) -> Option<Site>, met
             // coins are the lowest for their chances (the spots in order where their coins tie)
             chosen.sort_by(|a, b| a.0.total_cmp(&b.0));
             let many = (chances + crate::world::hash2(-1, 0, seed)) as usize;
-            for &(_, id, x, z) in chosen.iter().take(many) {
+            for &(_, n) in chosen.iter().take(many) {
+                let sp = &spots[k][n];
+                let (id, kp) = (sp.id, &keeps[sp.keeps]);
+                let (winter, high, coat, winter_rows) = part(kp);
+                let homes = &kp.homes[lean as usize][k];
+                // land that is its home at this part of the year: out of the high water
+                let home = |p: Vec2| (high <= 0.0 || (range.metres)(p) >= high) && (range.site)(p, sp.keeps).is_some_and(|s| homes[s.index()] > 0.0);
                 let coin = |q: i32| coin(id, q);
                 let [lo, hi] = if winter_rows { a.winter_group } else { a.group };
                 let n = (lo + (coin(4) * (hi - lo + 1) as f32) as u32).min(hi);
@@ -698,8 +799,8 @@ fn herds(w: &Wild, cat: &Catalogue, site: &dyn Fn(f32, f32) -> Option<Site>, met
                         None => 0.9 + 0.2 * c(3),
                     };
                     let (r, around) = if m == 0 { (0.0, 0.0) } else { (length * (1.0 + 0.8 * c(1)), c(2) * std::f32::consts::TAU) };
-                    let want = Vec2::new(x, z) + r * Vec2::from_angle(around);
-                    let mut one = Beast { kind: k, form: a.form, at: want, heading: heading + (c(4) - 0.5) * 1.2, size, male, winter: coat, tint: c(6), grazing: c(5) < 0.45, leader: first, offset: Vec2::ZERO, perched: None };
+                    let want = sp.at + r * Vec2::from_angle(around);
+                    let mut one = Beast { kind: k, place: kp.place, form: a.form, at: want, heading: heading + (c(4) - 0.5) * 1.2, size, male, winter: coat, tint: c(6), grazing: c(5) < 0.45, leader: first, offset: Vec2::ZERO, perched: None };
                     let at = if a.form.perches() {
                         // in the nearest fork free to sit in, facing out of it
                         let Some(f) = thicket.roost_near(want, ROOST, &taken) else { continue };
@@ -712,7 +813,7 @@ fn herds(w: &Wild, cat: &Catalogue, site: &dyn Fn(f32, f32) -> Option<Site>, met
                         // on land that is its home at this part of the year and clear of the
                         // trees: where it was put, or a little off (the first of the group's own
                         // spot is that)
-                        let Some(at) = (0..8).map(|t| if t == 0 { want } else { want + length * (0.6 + 0.3 * t as f32) * Vec2::from_angle(c(7) * 6.3 + t as f32 * 2.4) }).find(|&p| (m == 0 && p == want || w.covers(p.x, p.y) && home(p)) && thicket.clear(p, one.round())) else { continue };
+                        let Some(at) = (0..8).map(|t| if t == 0 { want } else { want + length * (0.6 + 0.3 * t as f32) * Vec2::from_angle(c(7) * 6.3 + t as f32 * 2.4) }).find(|&p| (m == 0 && p == want || (range.covers)(p) && home(p)) && thicket.clear(p, one.round())) else { continue };
                         at
                     };
                     one.at = at;

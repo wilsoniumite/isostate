@@ -1100,13 +1100,27 @@ impl Place {
     /// animals keep off the land under it; or its dry season (`dry_at`), when they keep to their
     /// ground for it.
     pub fn lean_at(&self, phase: f32) -> bool {
-        // (as `lean` goes, reading the year's dryness once)
+        self.lean_by(phase, self.dry_mark())
+    }
+
+    /// Whether it is in its lean part (`lean_at`) at each of `n` steps of the year, at the middle
+    /// of each, its dry season's mark (`dry_mark`) read once for all of them: a game's places'
+    /// animals go by these (wildlife.rs).
+    pub fn lean_steps(&self, n: usize) -> Vec<bool> {
+        let mark = self.dry_mark();
+        (0..n).map(|k| self.lean_by((k as f32 + 0.5) / n as f32, mark)).collect()
+    }
+
+    /// `lean_at`, with its dry season's mark (`dry_mark`) read already.
+    fn lean_by(&self, phase: f32, mark: Option<f32>) -> bool {
+        // (as `lean` goes)
+        let dry = || mark.is_some_and(|m| self.dryness_at(phase) > m);
         if self.has_winter() {
-            self.winter_at(phase) || self.dry_at(phase)
+            self.winter_at(phase) || dry()
         } else if self.rises.is_some() {
             self.high_water_at(phase)
         } else {
-            self.dry_at(phase)
+            dry()
         }
     }
 
@@ -2149,12 +2163,19 @@ impl Catalogue {
     /// goes from one to another, and the otters along the High Coast's water's edge were Lexi's own
     /// example of what to leave out.
     pub fn common_animals(&self, place: &Place, km2: &[f32; 6]) -> Vec<bool> {
+        let suits: Vec<f32> = self.animals.iter().map(|a| a.suits_place(place)).collect();
+        self.common_of(km2, &self.homes(place, false), &suits)
+    }
+
+    /// `common_animals`, with the place's homes for the rest of its year (`homes`) and how well it
+    /// suits each animal (`Animal::suits_place`) read already.
+    pub fn common_of(&self, km2: &[f32; 6], homes: &[[f32; 6]], suits: &[f32]) -> Vec<bool> {
         let land: f32 = km2.iter().sum();
         self.animals
             .iter()
-            .zip(self.homes(place, false))
-            .map(|(a, home)| {
-                let suits = a.suits_place(place);
+            .zip(homes)
+            .zip(suits)
+            .map(|((a, home), &suits)| {
                 let would: f32 = Site::ALL.into_iter().map(|s| a.density * km2[s.index()] * home[s.index()] * suits).sum();
                 would > 0.0 && would >= SCARCE * land
             })
@@ -4818,6 +4839,17 @@ mod tests {
     /// The same of one animal, whose row is `rest`, and what the test adds.
     fn animal_row(rest: &str) -> String {
         format!("[[lineage]]\nname = \"y\"\nrole = \"grazer\"\nage = 10\nsea = \"none\"\nearth = \"europe\"\n[[animal]]\nlineage = \"y\"\n{rest}")
+    }
+
+    /// A place's lean part read at steps through its year (`Place::lean_steps`, for a game's
+    /// animals) is its lean part at each step's middle (`Place::lean_at`), for every real place.
+    #[test]
+    fn a_place_s_lean_steps_are_its_lean_part() {
+        for p in &Catalogue::standard().places {
+            for (k, &lean) in p.lean_steps(64).iter().enumerate() {
+                assert_eq!(lean, p.lean_at((k as f32 + 0.5) / 64.0), "{} at step {k}", p.name);
+            }
+        }
     }
 
     /// A place's dry season, for its animals (`Place::has_dry_season`; Lexi, 8 December 2026:

@@ -12,6 +12,9 @@
 //! the head halfway down, grazing, and four of a step. Each is moved by its place, turn, lean and
 //! size alone, and its mesh is changed only when its pose is. One too small to make out from the
 //! camera is left out of the drawing, and its shadow with it (`LEAST_PIXELS`).
+//!
+//! A game's animals walk about its wild land the same way (wildlife.rs): each set of them keeps to
+//! its land (`Bounds`) and is out in its part of the year (`Shown`).
 
 use bevy::prelude::*;
 use isostate_gen::fauna::{animal, Animal, Form};
@@ -206,6 +209,8 @@ struct Roamer {
     /// left out of the drawing: under its place's risen waters, or too small to make out from the
     /// camera (`roam`)
     hidden: bool,
+    /// how high it is drawn, for how far it is from the camera
+    y: f32,
 }
 
 impl Roamer {
@@ -256,21 +261,90 @@ impl Roamer {
     }
 }
 
-/// The animals of one real place at one time of year: its summer or its winter, its low water or
-/// its high water, or the rains or the dry season (`lean`: `living::Place::lean_at`); or the whole
-/// year (none), those that keep the same ground through a dry season.
+/// The steps of the year a game's set of animals is out in, or not (`Shown::Steps`): a step is
+/// under three days.
+pub const STEPS: usize = 128;
+
+/// The step of the year a phase of it is in (`STEPS`).
+pub fn step_of(phase: f32) -> usize {
+    ((phase.rem_euclid(1.0) * STEPS as f32) as usize).min(STEPS - 1)
+}
+
+/// When a set of animals is out (`animals_by_season`, `roam`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Shown {
+    /// the whole year: those that keep the same ground through a dry season
+    Always,
+    /// one part of a real place's year, by the catalogue's place: its lean part, or the rest of
+    /// it (`living::Place::lean_at`)
+    Part { place: usize, lean: bool },
+    /// the steps of the year it is out in, a bit to each (`STEPS`): a game's, whose places'
+    /// years are read once, when their animals are set down (wildlife.rs)
+    Steps(u128),
+}
+
+impl Shown {
+    /// Whether the set is out at a phase of the year.
+    pub fn at(&self, phase: f32, cat: &crate::living::Catalogue) -> bool {
+        match *self {
+            Shown::Always => true,
+            Shown::Part { place, lean } => cat.places[place].lean_at(phase) == lean,
+            Shown::Steps(bits) => bits >> step_of(phase) & 1 == 1,
+        }
+    }
+}
+
+/// A set of animals, spawned together and shown while they are out (`animals_by_season`).
+#[derive(Component)]
+pub struct AnimalSet(pub Shown);
+
+/// Each set of animals shown while it is out (`Shown`): a real place's for its summer or its
+/// winter, for its low water or its high water, or for the rains or the dry season, by its own
+/// months, and a game's by each of its places'; and none in a map's view, as the trees are not
+/// (`crate::show_trees`).
+pub fn animals_by_season(clock: Res<crate::SeasonClock>, sm: Option<Res<crate::SeasonMats>>, ov: Option<Res<crate::overlay::MapOverlay>>, mut sets: Query<(&AnimalSet, &mut Visibility)>) {
+    let ph = crate::season_phase(&clock, sm.and_then(|sm| sm.forced));
+    let cat = crate::living::Catalogue::standard();
+    let aside = ov.is_some_and(|o| o.kind.is_some());
+    for (set, mut vis) in &mut sets {
+        vis.set_if_neq(if set.0.at(ph, cat) && !aside { Visibility::Inherited } else { Visibility::Hidden });
+    }
+}
+
+/// The land a set of animals walks on: a real place's on the showcase, by its place among the
+/// fair's (`Fair::wilds`), or a game's wild land (wildlife.rs `WildLand`).
+pub enum Bounds {
+    Wild(usize),
+    Land(crate::wildlife::WildLand),
+}
+
+/// A land animals walk on and the plants on it they keep out of.
+struct Range {
+    bounds: Bounds,
+    thicket: Thicket,
+}
+
+/// A set of animals walking about: a real place's at one time of year, its summer or its winter,
+/// its low water or its high water, or the rains or the dry season; or the whole year, those that
+/// keep the same ground through a dry season; or a game's of the places out at the same steps of
+/// the year (`Shown`).
 struct Roamers {
-    place: usize,
-    wild: usize,
-    lean: Option<bool>,
+    shown: Shown,
+    /// its land, by its place among `Roaming::ranges`
+    range: usize,
+    /// the catalogue's place whose waters rise over its land in a season, if any
+    /// (`living::Place::water_at`)
+    rises: Option<usize>,
+    /// the set's own entity, which they are spawned under
+    parent: Entity,
     beasts: Vec<Roamer>,
 }
 
-/// Every real place's animals walking about, and the meshes they are drawn by.
+/// Every set of animals walking about, and the meshes they are drawn by.
 #[derive(Resource, Default)]
 pub struct Roaming {
     herds: Vec<Roamers>,
-    thickets: Vec<Thicket>,
+    ranges: Vec<Option<Range>>,
     looks: Vec<[Handle<Mesh>; POSES]>,
     keys: Vec<(Form, bool, bool, usize)>,
 }
@@ -283,16 +357,36 @@ impl Roaming {
     /// A real place's land's plants, for its animals to keep out of (by the place's land's
     /// place among the fair's, `Fair::wilds`).
     pub fn keep_out(&mut self, wild: usize, thicket: Thicket) {
-        if self.thickets.len() <= wild {
-            self.thickets.resize_with(wild + 1, Default::default);
+        if self.ranges.len() <= wild {
+            self.ranges.resize_with(wild + 1, || None);
         }
-        self.thickets[wild] = thicket;
+        self.ranges[wild] = Some(Range { bounds: Bounds::Wild(wild), thicket });
     }
 
-    /// A real place's animals at a time of year, spawned under `parent`, each standing where it
-    /// was set down.
+    /// A land of its own for animals to walk on, keeping out of its plants: its number, for
+    /// `add`.
+    pub fn land(&mut self, bounds: Bounds, thicket: Thicket) -> usize {
+        self.ranges.push(Some(Range { bounds, thicket }));
+        self.ranges.len() - 1
+    }
+
+    /// Every set of animals on a land (`land`) despawned, and the land let go of.
+    pub fn take_off(&mut self, commands: &mut Commands, range: usize) {
+        self.herds.retain(|h| {
+            if h.range == range {
+                commands.entity(h.parent).despawn();
+            }
+            h.range != range
+        });
+        if let Some(r) = self.ranges.get_mut(range) {
+            *r = None;
+        }
+    }
+
+    /// A set of animals (`Roamers`) on a land (`range`) out at `shown`, spawned under `parent`,
+    /// each standing where it was set down.
     #[allow(clippy::too_many_arguments)]
-    pub fn add(&mut self, commands: &mut Commands, parent: Entity, place: usize, wild: usize, lean: Option<bool>, herd: &[Beast], ground: &dyn Fn(f32, f32) -> f32, coat: &Handle<StandardMaterial>, meshes: &mut Assets<Mesh>, pal: &Palette) {
+    pub fn add(&mut self, commands: &mut Commands, parent: Entity, range: usize, shown: Shown, rises: Option<usize>, herd: &[Beast], ground: &dyn Fn(f32, f32) -> f32, coat: &Handle<StandardMaterial>, meshes: &mut Assets<Mesh>, pal: &Palette) {
         let mut beasts = Vec::with_capacity(herd.len());
         for b in herd {
             let shade = ((b.tint * SHADES as f32) as usize).min(SHADES - 1);
@@ -311,7 +405,7 @@ impl Roaming {
                 }
             };
             let id = (self.herds.len() * 10_000 + beasts.len()) as i32;
-            let mut r = Roamer { b: *b, entity: Entity::PLACEHOLDER, looks, at: b.at, heading: b.heading, head: 0.0, doing: Doing::Looking, left: 0.0, gait: 0.0, pose: STANDING, id, dice: 0, hidden: false };
+            let mut r = Roamer { b: *b, entity: Entity::PLACEHOLDER, looks, at: b.at, heading: b.heading, head: 0.0, doing: Doing::Looking, left: 0.0, gait: 0.0, pose: STANDING, id, dice: 0, hidden: false, y: 0.0 };
             r.rest();
             if b.grazing {
                 r.doing = Doing::Grazing;
@@ -321,10 +415,11 @@ impl Roaming {
             r.left *= r.roll();
             r.pose = r.pose();
             let place = placed(&r, ground);
+            r.y = place.translation.y;
             r.entity = commands.spawn((Mesh3d(self.looks[looks][r.pose].clone()), MeshMaterial3d(coat.clone()), place, Walker, ChildOf(parent))).id();
             beasts.push(r);
         }
-        self.herds.push(Roamers { place, wild, lean, beasts });
+        self.herds.push(Roamers { shown, range, rises, parent, beasts });
     }
 }
 
@@ -346,12 +441,11 @@ fn placed(r: &Roamer, ground: &dyn Fn(f32, f32) -> f32) -> Transform {
     }
 }
 
-/// Whether an animal of `round` may stand at a spot of a real place's land: land of it, of any
-/// kind (`sites::on_ground`), out of its waters where
-/// they have risen over it (`water`, how many metres over its lowest land they stand now: nought
-/// where they do not rise), and clear of the trees.
-fn may_stand(p: Vec2, round: f32, water: f32, w: &super::wilds::Wild, g: &crate::world::Ground, thicket: &Thicket) -> bool {
-    w.covers(p.x, p.y) && crate::sites::on_ground(g, p.x, p.y).is_some() && !under_water(p, water, g) && thicket.clear(p, round)
+/// Whether an animal of `round` may stand at a spot of its land (`covers`): land of any kind
+/// (`sites::on_ground`), out of its waters where they have risen over it (`water`, how many metres
+/// over its lowest land they stand now: nought where they do not rise), and clear of the trees.
+fn may_stand(p: Vec2, round: f32, water: f32, covers: &dyn Fn(Vec2) -> bool, g: &crate::world::Ground, thicket: &Thicket) -> bool {
+    covers(p) && crate::sites::on_ground(g, p.x, p.y).is_some() && !under_water(p, water, g) && thicket.clear(p, round)
 }
 
 /// Whether a spot of a real place's land is under its waters, which stand `water` metres over its
@@ -363,9 +457,9 @@ fn under_water(p: Vec2, water: f32, g: &crate::world::Ground) -> bool {
 /// Whether an animal may walk straight from one spot to another: clear of the trees all the way,
 /// and land out of the waters at every length of it.
 #[allow(clippy::too_many_arguments)]
-fn may_walk(from: Vec2, to: Vec2, round: f32, length: f32, water: f32, w: &super::wilds::Wild, g: &crate::world::Ground, thicket: &Thicket) -> bool {
+fn may_walk(from: Vec2, to: Vec2, round: f32, length: f32, water: f32, covers: &dyn Fn(Vec2) -> bool, g: &crate::world::Ground, thicket: &Thicket) -> bool {
     let n = (from.distance(to) / length.max(1e-4)).ceil().max(1.0) as usize;
-    thicket.clear_way(from, to, round) && (1..=n).all(|k| may_stand(from.lerp(to, k as f32 / n as f32), 0.0, water, w, g, thicket))
+    thicket.clear_way(from, to, round) && (1..=n).all(|k| may_stand(from.lerp(to, k as f32 / n as f32), 0.0, water, covers, g, thicket))
 }
 
 /// How few pixels long an animal may be drawn before it is left out of the drawing, in every pass:
@@ -384,14 +478,16 @@ fn out_of_sight(r: &Roamer, at: Vec3, cam: Vec3, per: f32) -> bool {
     at.distance(cam) * per * LEAST_PIXELS > r.length()
 }
 
-/// The animals of the real places walking about: those of the time of year the place is in
-/// (`stage::wild_animals_by_season` shows them), each a step of its own each frame. Where the
-/// place's waters rise over its land in a season (`living::Place::rises`), none walks into them,
-/// and one they have risen over is hidden until they go down off it again: never drawn standing in
-/// the water (one up a tree stays there over it). One too small to make out from the camera is
-/// left out of the drawing until it is near enough (`LEAST_PIXELS`), walking about all the same.
+/// The animals walking about: those of the time of year their place is in (`animals_by_season`
+/// shows them), each a step of its own each frame. Where a real place's waters rise over its land
+/// in a season (`living::Place::rises`), none walks into them, and one they have risen over is
+/// hidden until they go down off it again: never drawn standing in the water (one up a tree stays
+/// there over it). One too small to make out from the camera is left out of the drawing until it
+/// is near enough (`LEAST_PIXELS`), and stands where it is meanwhile: a game's land has tens of
+/// thousands of animals, most of them far off (wildlife.rs), and they cost a frame nothing but
+/// the reckoning of how far off they are.
 #[allow(clippy::too_many_arguments)]
-pub fn roam(time: Res<Time>, clock: Res<crate::SeasonClock>, sm: Option<Res<crate::SeasonMats>>, data: Res<crate::Data>, show: Res<super::stage::Showcase>, roaming: Option<ResMut<Roaming>>, cams: Query<(&GlobalTransform, &Projection, &Camera), With<crate::MainCam>>, mut drawn: Query<(&mut Transform, &mut Mesh3d, &mut Visibility), With<Walker>>) {
+pub fn roam(time: Res<Time>, clock: Res<crate::SeasonClock>, sm: Option<Res<crate::SeasonMats>>, data: Res<crate::Data>, show: Option<Res<super::stage::Showcase>>, roaming: Option<ResMut<Roaming>>, cams: Query<(&GlobalTransform, &Projection, &Camera), With<crate::MainCam>>, mut drawn: Query<(&mut Transform, &mut Mesh3d, &mut Visibility), With<Walker>>) {
     let Some(mut roaming) = roaming else { return };
     let dt = time.delta_secs().min(0.1);
     if dt <= 0.0 || roaming.herds.is_empty() {
@@ -406,29 +502,43 @@ pub fn roam(time: Res<Time>, clock: Res<crate::SeasonClock>, sm: Option<Res<crat
     let cat = crate::living::Catalogue::standard();
     let g = &data.g;
     let ground = |x: f32, z: f32| crate::world::height_at(g, x, z).max(0.0);
-    let Roaming { herds, thickets, looks, .. } = &mut *roaming;
+    let Roaming { herds, ranges, looks, .. } = &mut *roaming;
     for herd in herds.iter_mut() {
-        let place = &cat.places[herd.place];
-        if herd.lean.is_some_and(|l| place.lean_at(ph) != l) {
+        if !herd.shown.at(ph, cat) {
             continue;
         }
-        let (Some(w), Some(thicket)) = (show.fair.wilds.get(herd.wild), thickets.get(herd.wild)) else { continue };
-        let water = place.water_at(ph);
+        let Some(Some(Range { bounds, thicket })) = ranges.get(herd.range) else { continue };
+        let wild = match bounds {
+            Bounds::Wild(i) => match show.as_ref().and_then(|s| s.fair.wilds.get(*i)) {
+                Some(w) => Some(w),
+                None => continue,
+            },
+            Bounds::Land(_) => None,
+        };
+        let covers = |p: Vec2| match (bounds, wild) {
+            (Bounds::Land(land), _) => land.covers(p),
+            (_, w) => w.is_some_and(|w| w.covers(p.x, p.y)),
+        };
+        let covers: &dyn Fn(Vec2) -> bool = &covers;
+        let water = herd.rises.map_or(0.0, |p| cat.places[p].water_at(ph));
         // where the first of each group means to be, before any of them moves
         let aims: Vec<(Vec2, bool)> = herd.beasts.iter().map(|r| r.aim()).collect();
-        let stand = |p: Vec2, round: f32| may_stand(p, round, water, w, g, thicket);
-        let walk = |from: Vec2, to: Vec2, round: f32, length: f32| may_walk(from, to, round, length, water, w, g, thicket);
+        let stand = |p: Vec2, round: f32| may_stand(p, round, water, covers, g, thicket);
+        let walk = |from: Vec2, to: Vec2, round: f32, length: f32| may_walk(from, to, round, length, water, covers, g, thicket);
         for r in herd.beasts.iter_mut() {
             // hidden while the waters stand over it, shown again when they have gone down; and
-            // while it is too small to make out from the camera
+            // while it is too small to make out from the camera, standing where it is
+            let far = sight.is_some_and(|(cam, per)| out_of_sight(r, Vec3::new(r.at.x, r.y, r.at.y), cam, per));
+            if far && r.hidden {
+                continue;
+            }
             let under = r.b.perched.is_none() && under_water(r.at, water, g);
             let Ok((mut t, mut mesh, mut vis)) = drawn.get_mut(r.entity) else { continue };
-            let far = sight.is_some_and(|(cam, per)| out_of_sight(r, t.translation, cam, per));
             if (under || far) != r.hidden {
                 r.hidden = under || far;
                 *vis = if r.hidden { Visibility::Hidden } else { Visibility::Inherited };
             }
-            if under {
+            if under || far {
                 continue;
             }
             let before = (r.at, r.heading, r.head);
@@ -438,6 +548,7 @@ pub fn roam(time: Res<Time>, clock: Res<crate::SeasonClock>, sm: Option<Res<crat
                 continue;
             }
             *t = placed(r, &ground);
+            r.y = t.translation.y;
             if pose != r.pose {
                 r.pose = pose;
                 mesh.0 = looks[r.looks][pose].clone();
@@ -519,8 +630,8 @@ mod tests {
     use super::*;
 
     fn walker(form: Form) -> Roamer {
-        let b = Beast { kind: 0, form, at: Vec2::ZERO, heading: 0.0, size: 1.0, male: false, winter: false, tint: 0.5, grazing: false, leader: None, offset: Vec2::ZERO, perched: None };
-        Roamer { b, entity: Entity::PLACEHOLDER, looks: 0, at: Vec2::ZERO, heading: 0.0, head: 0.0, doing: Doing::Looking, left: 1.0, gait: 0.0, pose: STANDING, id: 1, dice: 0, hidden: false }
+        let b = Beast { kind: 0, place: 0, form, at: Vec2::ZERO, heading: 0.0, size: 1.0, male: false, winter: false, tint: 0.5, grazing: false, leader: None, offset: Vec2::ZERO, perched: None };
+        Roamer { b, entity: Entity::PLACEHOLDER, looks: 0, at: Vec2::ZERO, heading: 0.0, head: 0.0, doing: Doing::Looking, left: 1.0, gait: 0.0, pose: STANDING, id: 1, dice: 0, hidden: false, y: 0.0 }
     }
 
     /// An animal too small to make out from the camera is left out of the drawing (`LEAST_PIXELS`):
