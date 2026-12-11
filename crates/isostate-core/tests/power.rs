@@ -150,6 +150,9 @@ fn at_stage_one_the_island_is_the_island_as_it_was() {
     // fingerprint, though it is nothing to 1900
     P.tasks.lorry = false;
     P.lorry = Default::default();
+    // and with the port's freight costs on the water (docs/rules/modes.md), which the
+    // game's rules switched on after, on 11 December 2026: they move the whole history
+    P.carting.sourced = false;
     let mut s = sim::start(&P, default_content());
     while s.year <= 1900 {
         sim::run_year(&mut s).unwrap();
