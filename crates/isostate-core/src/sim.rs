@@ -648,12 +648,19 @@ pub struct Sim {
 }
 
 /// World, warm-up and the 1750 baselines: everything before the first recorded month.
+/// Panics where `try_start` refuses.
 pub fn start(P: &Params, content: Content) -> Sim {
+    try_start(P, content).unwrap_or_else(|e| panic!("{e}"))
+}
+
+/// `start`, refusing with an error a content no game is made from
+/// (`tree::content`: a method or a sector that makes two goods among them).
+pub fn try_start(P: &Params, content: Content) -> Result<Sim, String> {
     // tree: the content a run is played on is the one given with the game's
     // overlay laid over it as far as P.tree.stage says (not at all under the port)
-    let content = crate::tree::content(P, content).unwrap_or_else(|e| panic!("{e}"));
+    let content = crate::tree::content(P, content)?;
     let (st, rngs) = init_state(P, &content);
-    start_from(P, content, st, rngs)
+    Ok(start_from(P, content, st, rngs))
 }
 
 /// `start` from a given initial state and streams (the replay test uses
@@ -919,7 +926,7 @@ pub fn finish(sim: Sim) -> RunResult {
 
 /// The whole history, with progress on stderr if asked. Errors if money is not conserved.
 pub fn run_with(P: &Params, content: Content, progress: bool, check_money: bool) -> Result<RunResult, String> {
-    let mut sim = start(P, content);
+    let mut sim = try_start(P, content)?;
     sim.check_money = check_money;
     while sim.year <= sim.end_year {
         run_year(&mut sim)?;

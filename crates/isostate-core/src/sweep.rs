@@ -569,7 +569,7 @@ pub fn thread_cpu_seconds() -> Option<f64> {
 fn one_run(P: &Params, content: Content) -> Result<Done, String> {
     let t0 = Instant::now();
     let cpu0 = thread_cpu_seconds();
-    let mut s = sim::start(P, content);
+    let mut s = sim::try_start(P, content)?;
     let mut gathered = facts::Gathered::default();
     while s.year <= s.end_year {
         // sim::run_year, with the facts' notes taken after each month and the year's end

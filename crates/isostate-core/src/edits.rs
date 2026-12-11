@@ -1067,7 +1067,7 @@ pub fn play(P: &Params, content: Content, edits: &[Dated]) -> Result<Sim, String
 pub fn play_noting(P: &Params, content: Content, edits: &[Dated], mut note: impl FnMut(&Sim, Option<usize>)) -> Result<Sim, String> {
     let mut list: Vec<&Dated> = edits.iter().collect();
     list.sort_by_key(|d| d.before);
-    let mut sim = sim::start(P, content);
+    let mut sim = sim::try_start(P, content)?;
     sim.check_money = true;
     let first = (sim.year, 1);
     for d in &list {
