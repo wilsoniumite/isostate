@@ -1,0 +1,207 @@
+# The ten works of the railway's price list (docs/rules/rail-course.md, "The price list"), six tunnels and four
+# viaducts built from 1835 to 1875, restated one by one with their sources, and the working day that turns the
+# card's hours into the list's hand-months. A ruler for matter's card (examples/core_card.rs, "the ten works"),
+# never a source of any rate matter uses.
+#
+# Every number has its source, opened on 11 December 2026: author, title, year, page and archive.org identifier,
+# or Wikipedia with the date read; or "estimated, because ...". Written and committed before the runs that use
+# them. A yard is 0.9144 m.
+#
+# Each work:
+#   kind        "tunnel" or "viaduct"
+#   year        the year work began, at which it is priced (its methods were chosen then)
+#   length_m    its length
+#   height_m    a viaduct's height at which the list's figure is read and the card priced: its greatest, or
+#               for Lockwood its average, as the list divides by it
+#   material    a viaduct's: "brickwork_lime" or "ashlar", the crate's brick and stone
+#   bores       a tunnel: 1 for a double-line bore (60 m2 on the card), 2 for a single bore of 30 m2 counted
+#               twice, as the list counts Woodhead and Standedge for its double line
+#   rock        a tunnel: the crate's "clay", "sandstone" or "granite" (granite is unlined on the card)
+#   list_hm     the list's hand-months a metre (a viaduct: a metre of length for each metre of height)
+#   wage        the list's day wage, for the record
+#   floor       the list says its figure is a floor
+#   day_lo, day_hi   the working day of the hand whose wage the list used, hours, at each end the sources give
+
+# The working day.
+# - A tunnel's labourers and miners (1835-48): F. W. Simms, Practical Tunnelling (1844; archive.org
+#   practicaltunnel00simmgoog), p. 13: at Saltwood the miners "were obliged to have three, and in some cases
+#   four shifts in every twenty-four hours", a shift of eight hours (six where four were worked); p. 91 counts a
+#   man's "day (or shift)". So eight hours at the low end. A labourer's day above ground at the high end: A. L.
+#   Bowley, Wages in the United Kingdom in the Nineteenth Century (1900; archive.org cu31924032453502), p. 85:
+#   London builders and their labourers worked 60 hours a week in summer and 47 in winter in 1836, and 58 1/2
+#   in 1847: ten hours a day over six days. The list paid each tunnel at a labourer's day wage, and the sources
+#   read do not say whether its labourers worked a shift or a builder's day, so both ends are given.
+# - Blea Moor's miners (1872-75): the list used their wage, 5s 3d. Estimated, because no source read gives
+#   their hours: eight hours, Simms's shift of the 1840s, at the low end; Bowley (1900), pp. 106-107, coal
+#   miners of Ayrshire and Lanark at "9 1/2 hours" a day bank to bank (1887 and 1891), the nearest read, at the
+#   high end.
+# - A viaduct's builders' labourers: Bowley (1900), p. 85, as above: 47 hours a week in winter (7.83 a day)
+#   to 60 in summer (10) in 1836, for the works of 1839-41; 58 1/2 in 1847 (9.75 a day) for those of 1846-50.
+
+[[work]]
+name = "Blechingley tunnel"
+kind = "tunnel"
+# Simms (1844), pp. 8-10: begun in 1840 (the list's years, 1840-41).
+year = 1840
+# Simms (1844), p. 8: 1,324 yards, "three quarters of a mile and four yards".
+length_m = 1210.67
+# Simms (1844), p. 8: about 24 feet wide in the clear, a double line; lined with brick.
+bores = 1
+# Simms (1844), pp. 8-10: driven through the Weald Clay, a jointed shale or "blue bind". The crate's clay: soft
+# ground dug, not blasted, and lined.
+rock = "clay"
+list_hm = 20.4
+wage = "3s 6d, its labourers (Simms, p. 93)"
+day_lo = 8.0
+day_hi = 10.0
+
+[[work]]
+name = "Saltwood tunnel"
+kind = "tunnel"
+# the list's years, 1842-43
+year = 1842
+# Simms (1844), p. 11: "954 yards".
+length_m = 872.34
+# Simms (1844), p. 11: the same form as Blechingley's, a double line.
+bores = 1
+# Simms (1844), pp. 11-16: the middle beds of the Lower Green Sand, water-bearing, which became quicksand. The
+# crate's clay: soft ground dug by hand, not blasted (the crate's sandstone is blasted rock).
+rock = "clay"
+list_hm = 36.1
+wage = "3s 3d, its labourers (Simms, p. 130)"
+day_lo = 8.0
+day_hi = 10.0
+
+[[work]]
+name = "Kilsby tunnel"
+kind = "tunnel"
+# Wikipedia, "Kilsby Tunnel", read 11 December 2026: the contract let in May 1835, the last brick laid in 1838.
+year = 1835
+# Wikipedia, as above: "2,423 yards (2,216 m)".
+length_m = 2216.0
+# Wikipedia, as above: two tracks; lined with brick, its lining thickened from 18 inches to over two feet.
+bores = 1
+# Wikipedia, as above: quicksand "not revealed by trial borings" flooded the works. The crate's clay: soft
+# ground dug, not blasted.
+rock = "clay"
+list_hm = 37.5
+wage = "3s 6d (Simms's of 1840, the nearest read)"
+day_lo = 8.0
+day_hi = 10.0
+
+[[work]]
+name = "Woodhead 1, twice"
+kind = "tunnel"
+# Wikipedia, "Woodhead Tunnel", read 11 December 2026: work began in October 1838, opened 1845.
+year = 1838
+# Wikipedia, as above: 3 miles 13 yards (4,840 m).
+length_m = 4840.0
+# Wikipedia, as above: one bore of a pair planned; the list counts this single bore twice for a double line.
+bores = 2
+# Wikipedia, as above: mainly "Millstone Grit", with shale and softer sandstone. The crate's sandstone: blasted
+# and lined.
+rock = "sandstone"
+list_hm = 21.5
+wage = "3s 6d (Simms's of 1840)"
+day_lo = 8.0
+day_hi = 10.0
+
+[[work]]
+name = "Standedge 1848, twice"
+kind = "tunnel"
+# Wikipedia, "Standedge Tunnels", read 11 December 2026: work began in 1846, done in 1848.
+year = 1846
+# Wikipedia, as above: "3 miles 57 yards (4,880 m)".
+length_m = 4880.0
+# Wikipedia, as above: "The first, single-track railway tunnel"; the list counts it twice.
+bores = 2
+# Wikipedia, as above: the hill "was of gritstone and shale". The crate's sandstone.
+rock = "sandstone"
+list_hm = 15.0
+wage = "5s, the navvies at Bramhope, 1845-49"
+day_lo = 8.0
+day_hi = 10.0
+
+[[work]]
+name = "Blea Moor tunnel"
+kind = "tunnel"
+# Wikipedia, "Blea Moor Tunnel", read 11 December 2026: begun 1872, completed 1875.
+year = 1872
+# Wikipedia, as above: "2,629 yards (2,404 m)".
+length_m = 2404.0
+# Wikipedia, "Settle-Carlisle line", read 11 December 2026: the line is double except Ribblehead viaduct.
+bores = 1
+# Estimated, because neither page read names its rock: sandstone, the crate's rock that is blasted and lined
+# (granite is left unlined on the card, and Blea Moor is lined in part).
+rock = "sandstone"
+list_hm = 7.9
+wage = "5s 3d, its miners (Wikipedia: 5s to 5s 6d)"
+floor = true
+day_lo = 8.0
+day_hi = 9.5
+
+[[work]]
+name = "Stockport viaduct"
+kind = "viaduct"
+# Wikipedia, "Stockport Viaduct", read 11 December 2026: work began in March 1839, the last stone set in
+# December 1840.
+year = 1839
+# Wikipedia, as above: 547.2 m (the list used 546.2).
+length_m = 547.2
+# Wikipedia, as above: 33.85 m greatest (111.1 feet in the infobox).
+height_m = 33.85
+# Wikipedia, as above: 22 brick arches of 19.2 m, "around 11 million common bricks".
+material = "brickwork_lime"
+list_hm = 1.01
+wage = "3s 6d (Simms)"
+day_lo = 7.83
+day_hi = 10.0
+
+[[work]]
+name = "Ouse Valley viaduct"
+kind = "viaduct"
+# Wikipedia, "Ouse Valley Viaduct", read 11 December 2026: begun 1839, the core work done by December 1840.
+year = 1839
+# Wikipedia, as above: "1,480 feet (450 m)".
+length_m = 450.0
+# Wikipedia, as above: "96 feet (29.3 m) above the river" at its highest.
+height_m = 29.3
+# Wikipedia, as above: 37 brick arches of 30 feet on piers of red brick.
+material = "brickwork_lime"
+list_hm = 0.76
+wage = "3s 6d (Simms)"
+day_lo = 7.83
+day_hi = 10.0
+
+[[work]]
+name = "Digswell viaduct"
+kind = "viaduct"
+# Wikipedia, "Digswell Viaduct", read 11 December 2026: built between 1848 and 1850.
+year = 1848
+# Wikipedia, as above: about 1,560 feet (475 m) in the lead, 1,450 feet (440 m) in the infobox; the list's 475.
+length_m = 475.0
+# Wikipedia, as above: "around 100 ft (30 m)" (89 feet, 27 m, before electrification).
+height_m = 30.0
+# Wikipedia, as above: forty arches of 30 feet, "thirteen million red bricks".
+material = "brickwork_lime"
+list_hm = 1.48
+wage = "3s, London builders' labourers in 1847 (Bowley)"
+day_lo = 7.83
+day_hi = 9.75
+
+[[work]]
+name = "Lockwood viaduct"
+kind = "viaduct"
+# Wikipedia, "Lockwood Viaduct", read 11 December 2026: built between 1846 and 1848.
+year = 1846
+# Wikipedia, as above: "17 chains (1,100 ft; 340 m)".
+length_m = 340.0
+# Wikipedia, as above: about 122 feet (37 m) on average, 136 feet (41 m) at most to the parapet. Priced at its
+# average, since the list's figure is its cost over its length times its average height.
+height_m = 37.0
+# Wikipedia, as above: a "stone built railway viaduct" of 32 arches of 30 feet. The crate's ashlar.
+material = "ashlar"
+list_hm = 0.79
+wage = "3s (Bowley)"
+day_lo = 7.83
+day_hi = 9.75

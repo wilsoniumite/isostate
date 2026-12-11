@@ -1,0 +1,73 @@
+# The limits of a timber member: the largest stick to be had squared for a post or a leg, and the splice that
+# joins two sticks end to end where a member is taller than one stick. Read by `materials::timber` (once) and
+# used by the templates that stand timber (columns, tapered piers, viaducts' lattice stands, towers).
+#
+# Every number has its source on the line above it, opened on 11 December 2026: author, title, year, page,
+# and the archive.org identifier; or "estimated, because ...". Written and committed before the runs that use
+# them. A source's inch and foot are turned into metres here (an inch 0.0254 m, a foot 0.3048 m).
+#
+# What the limits are for (docs/designs/matter-card.md): a leg longer than one stick is spliced; in tension a
+# splice passes only part of the stick's strength, and a leg's tension passes through one stick's splice; so
+# the windward leg of a timber lattice, pulled by the wind on the deck, the train and the lattice, stands only
+# as high as that splice holds. Below that height the splices cost their timber, iron and hours.
+
+[splice]
+# The scarf's length in depths of the stick. T. W. Silloway, Text-book of Modern Carpentry (Boston, 1868), p. 93,
+# "about six times the depth of the stick" (archive.org textbookmodernc00sillgoog). Tredgold, Elementary
+# Principles of Carpentry (ed. Barlow, 1853), Art. 290, p. 175, gives six for oak and twelve for fir without
+# bolts, two and four with bolts and indents (archive.org elementaryprinc00barlgoog): six is within his range.
+scarf_depths = 6.0
+# The share of a whole stick's strength in tension that the timber of a scarf passes. Tredgold (1853), Art. 283,
+# p. 174: a scarf keyed and not bolted is "not quite so great as half the strength of an entire piece". Taken at
+# a half, the generous end. Silloway (1868), p. 91, aims at a scarf "equal in strength to a single piece": an
+# aim, not a measure, so not used.
+tension_share = 0.5
+# Iron straps on a scarf, their number and size. Silloway (1868), p. 93: straps "from a fourth to a half inch in
+# thickness, and from two to three inches wide", four to a scarf. The thickest and widest are taken, so the
+# wall is the highest these sources allow.
+straps = 4.0
+# half an inch
+strap_thick_m = 0.0127
+# three inches
+strap_wide_m = 0.0762
+# The straps' length: estimated, because Silloway gives their section and not their length; a strap spans the
+# scarf, so it is taken as long as the scarf.
+strap_scarfs = 1.0
+# Bolts through a scarf. Silloway (1868), p. 93: five-eighths of an inch "the best average size" for beams above
+# eight or nine inches square.
+bolt_dia_m = 0.015875
+# Their number: estimated, because Silloway gives their size and not their number; a pair at each end of the
+# scarf, as his figures of scarfs show them, so four, each as long as the stick is deep.
+bolts = 4.0
+# The iron of straps and bolts: estimated, because neither book names it; wrought iron, the iron that is forged
+# into straps and bolts (cast iron is not), and the crate's `wrought_iron`.
+iron = "wrought_iron"
+
+# The largest stick to be had squared, by the crate's two timbers.
+[[stick]]
+material = "hardwood"
+# The side of the square, m: 28 inches. T. Laslett, Timber and Timber Trees, Native and Foreign (1875), p. 103:
+# American white oak in logs 25 to 40 feet long and 12 to 28 inches in siding (archive.org
+# timbertimbertree00laslrich). The largest siding is taken as the side, the generous end. Five years past the
+# era's books asked for; the nearest that gives oak's sizes: Tredgold (1853) gives none for oak. English oak for
+# the navy, Laslett p. 71: sided "20 inches and upwards, the shortest length being 26 feet".
+side_m = 0.7112
+# Its length, m: 40 feet, Laslett (1875), p. 103, as above.
+length_m = 12.192
+
+[[stick]]
+material = "softwood"
+# The side, m: 26 inches. Laslett (1875), p. 277: American yellow pine (Pinus strobus) in logs "from 14 to 26
+# inches square, and from 18 to 40 feet in length". Tredgold (1853), p. 277: Weymouth pine "often more than 2
+# feet square and 30 feet in length". Longer pieces are masts, round and not squared: Riga masts of 18 to 26
+# inches diameter, "usually 70 or 80 feet in length" (Tredgold 1853, pp. 272-273).
+side_m = 0.6604
+# Its length, m: 40 feet, Laslett (1875), p. 277, as above.
+length_m = 12.192
+
+# A ruler for the wall, never its source: the tallest timber trestles built.
+# The Portage viaduct over the Genesee (Erie Railroad, built 1851-52, burnt 1875) was "the longest and tallest
+# wooden bridge in the world" in its day (Wikipedia, "Portage Viaduct", read 11 December 2026). The page gives
+# no height for it; the iron bridge that replaced it on the same abutments stands 240 feet, 73 m.
+[ruler]
+tallest_trestle_m = 73.0
