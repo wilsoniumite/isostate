@@ -1,19 +1,20 @@
-# The gauge of elegance at d0a27851, counted by `isostate-core elegance` (crates/isostate-core/src/elegance.rs).
-# 102 switches, 358 numbers in settings, 347 named numbers in the rules' code: the gauge is 807.
-# Measured and not counted: 2146 numbers written inline in the rules' code, 1475 numbers in the content's data files.
+# The gauge of elegance at b6b7ee61, counted by `isostate-core elegance` (crates/isostate-core/src/elegance.rs).
+# 105 switches, 358 numbers in settings, 361 named numbers in the rules' code: the gauge is 824.
+# Measured and not counted: 2159 numbers written inline in the rules' code, 1595 numbers in the content's data files.
 # Watched and not counted (docs/core.md, "Two counters"): 20 rules gated on a year, 147 places in the rules' code naming 20 of the content's 30 goods; each is listed at the foot, as `year` and `good`.
 # One item to a line, by tabs: kind, name, numbers in the gauge, where it stands, its type or value, a note, the first sentence of its doc comment.
 # kind	name	count	where	value	note	doc
-switch	abroad.ideas	1	crates/isostate-core/src/abroad.rs:58	bool		Ideas come by sea: every port has abroad as one more neighbour.
+switch	abroad.ideas	1	crates/isostate-core/src/abroad.rs:70	bool		Ideas come by sea: every port has abroad as one more neighbour.
 switch	accounts.enabled	1	crates/isostate-core/src/accounts.rs:40	bool		Keep the books.
 switch	accounts.works	1	crates/isostate-core/src/accounts.rs:43	bool		Keep every works' books too (the larger part of what a recorded run carries).
-switch	canals.climb	1	crates/isostate-core/src/canals.rs:104	bool		What a climb costs (docs/rules/canals.md): a metre of lockage is priced at what an engineer reckoned it against a mile of canal (`LIFT_CE...
+switch	canals.climb	1	crates/isostate-core/src/canals.rs:106	bool		What a climb costs (docs/rules/canals.md): a metre of lockage is priced at what an engineer reckoned it against a mile of canal (`LIFT_CE...
 switch	canals.enabled	1	crates/isostate-core/src/canals.rs:60	bool		Promoters may dig canals.
-switch	canals.navvies	1	crates/isostate-core/src/canals.rs:79	bool		The navvies are hands taken from the town that supplies the works.
-switch	canals.water	1	crates/isostate-core/src/canals.rs:109	bool		The canal's water (docs/rules/canals.md, "What a climb costs"): the route passes no cell whose pound no stream can feed (`SUMMIT_NEED`).
+switch	canals.navvies	1	crates/isostate-core/src/canals.rs:81	bool		The navvies are hands taken from the town that supplies the works.
+switch	canals.water	1	crates/isostate-core/src/canals.rs:111	bool		The canal's water (docs/rules/canals.md, "What a climb costs"): the route passes no cell whose pound no stream can feed (`SUMMIT_NEED`).
 switch	care.enabled	1	crates/isostate-core/src/care.rs:54	bool		Care is sought, wanted, made and bought.
 switch	carriage.in_hands	1	crates/isostate-core/src/carriage.rs:66	bool		A load takes `hands` and they are paid a wage; `freight` and the cost of living are not read.
 switch	carting.enabled	1	crates/isostate-core/src/carting.rs:29	bool		Carters come out of each town's labour supply.
+switch	carting.sourced	1	crates/isostate-core/src/carting.rs:50	bool		What each way of carrying costs, read from history (docs/rules/modes.md): a step by river, at sea and by canal, the harbour and the wharf...
 switch	chronicle.enabled	1	crates/isostate-core/src/chronicle.rs:45	bool		The news is kept as a history: provenance, ranking, regional stories.
 switch	city.dear_room	1	crates/isostate-core/src/city.rs:63	bool		Room is wanted less than in proportion as it dears.
 switch	city.follow_jobs	1	crates/isostate-core/src/city.rs:47	bool		People follow jobs: migration reads the wage and the works' new hands.
@@ -46,7 +47,7 @@ switch	immigration.enabled	1	crates/isostate-core/src/immigration.rs:52	bool		Se
 switch	immigration.shun_hungry	1	crates/isostate-core/src/immigration.rs:78	bool		No settlers to a hungry port: a port whose people went hungry in a year (its worst month's food under the famine line, `facts::FAMINE_LIN...
 switch	land.enabled	1	crates/isostate-core/src/landform.rs:42	bool		The island is made by uplift and erosion, with its water, instead of from noise.
 switch	land.globe.enabled	1	crates/isostate-core/src/globeland.rs:75	bool		The land a piece of a globe.
-switch	land.metres	1	crates/isostate-core/src/landform.rs:92	bool		metres (docs/rules/land.md, "What a way reads of the height"): the ways and the carts read each cell's mean height in metres as the land ...
+switch	land.metres	1	crates/isostate-core/src/landform.rs:93	bool		metres (docs/rules/land.md, "What a way reads of the height"): the ways and the carts read each cell's mean height in metres as the land ...
 switch	linked.enabled	1	crates/isostate-core/src/linked.rs:50	bool		The observer keeps the linked cost of living, the real wage on it and what is made, and the slump clock reads what is made.
 switch	longrun.enabled	1	crates/isostate-core/src/longrun.rs:63	bool		The bounds on prices and the wage, and the freight, ride on the anchor and the wage scale.
 switch	longrun.standin_growth	1	crates/isostate-core/src/longrun.rs:69	bool		A stand-in, to be deleted: both learning caps read as `STANDIN_CAP`.
@@ -79,8 +80,8 @@ switch	railways.order_book	1	crates/isostate-core/src/railways.rs:48	bool		Promo
 switch	roads.enabled	1	crates/isostate-core/src/roads.rs:70	bool		Made roads and turnpikes are paid for; tracks are still worn for nothing.
 switch	squares.enabled	1	crates/isostate-core/src/squares.rs:63	bool		The simulation keeps squares of 125 m where something is built.
 switch	start.landfall	1	crates/isostate-core/src/landfall.rs:33	bool		One town in a corner in place of the settled island.
-switch	state.enabled	1	crates/isostate-core/src/purse.rs:67	bool		The treasury, its tax and its programmes.
-switch	state.university	1	crates/isostate-core/src/purse.rs:88	bool		The university (docs/rules/state.md, "The university"): a programme of the treasury with a place, founded in the island's seat.
+switch	state.enabled	1	crates/isostate-core/src/purse.rs:75	bool		The treasury, its tax and its programmes.
+switch	state.university	1	crates/isostate-core/src/purse.rs:96	bool		The university (docs/rules/state.md, "The university"): a programme of the treasury with a place, founded in the island's seat.
 switch	tasks.computing	1	crates/isostate-core/src/tasks.rs:121	bool		Machines that reckon take clerks' tasks (`docs/rules/computing.md`): the uses of the file with `switch = "computing"` may be found.
 switch	tasks.enabled	1	crates/isostate-core/src/tasks.rs:97	bool		Machines for tasks are found, priced and bought by the works.
 switch	tasks.land	1	crates/isostate-core/src/tasks.rs:108	bool		The land's sectors that a use names are in its reach: a land unit pays its share for work to a mixture of hands and machine units ("On th...
@@ -95,8 +96,10 @@ switch	towns.enabled	1	crates/isostate-core/src/towns.rs:55	bool		Towns keep the
 switch	towns.mean_hands	1	crates/isostate-core/src/towns.rs:81	bool		The year's mean of works' hands, not December's, says how many of a town's people are town people.
 switch	towns.rent_floor	1	crates/isostate-core/src/towns.rs:88	bool		Ground is never priced under what it would earn without them: a town cell pays at least its rent under the plough, and on a cell the work...
 switch	traffic.enabled	1	crates/isostate-core/src/traffic.rs:52	bool		Keep the traffic record: what each link carried each year, by mode.
+switch	tree.causes	1	crates/isostate-core/src/tree.rs:107	bool		Ideas found by their causes, not by the calendar: step 4's first stage (docs/rules/causes.md).
 switch	tree.plant_waits	1	crates/isostate-core/src/tree.rs:66	bool		Plant waits: where a market is short, households and the works at work are served first and the orders for new plant and for the material...
 switch	tree.seed_trades	1	crates/isostate-core/src/tree.rs:57	bool		Open 1750 with the new goods' trades in place (the methods the overlay marks `seed = true`), as the port opens with its smiths and weavers.
+switch	ways.rail_course	1	crates/isostate-core/src/rail_course.rs:52	bool		The railway's course is laid by the simulation and kept, link by link between each cell's railway point, the year a line is promoted, wit...
 switch	woods.enabled	1	crates/isostate-core/src/woods.rs:44	bool		Managed woodland may be found, and where it is known the woods grow back faster.
 switch	woods.record	1	crates/isostate-core/src/woods.rs:50	bool		The observer keeps the woods' cover and timber's price in months of the wage, and the facts read them.
 switch	works.by_method	1	crates/isostate-core/src/works.rs:118	bool		I.
@@ -110,8 +113,8 @@ setting	F_max	1	crates/isostate-core/src/params.rs:130	usize
 setting	H	1	crates/isostate-core/src/params.rs:126	usize		
 setting	T_max	1	crates/isostate-core/src/params.rs:129	usize		
 setting	W	1	crates/isostate-core/src/params.rs:125	usize		
-setting	abroad.lag	1	crates/isostate-core/src/abroad.rs:74	i64		The years after abroad that a use of the tasks rule is found: 5.
-setting	abroad.sea	1	crates/isostate-core/src/abroad.rs:69	f64		The cost of the sea between a port and abroad, in the units of the cost of the way between two towns (`State::town_cost`; a cell of lowla...
+setting	abroad.lag	1	crates/isostate-core/src/abroad.rs:86	i64		The years after abroad that a use of the tasks rule is found: 5.
+setting	abroad.sea	1	crates/isostate-core/src/abroad.rs:81	f64		The cost of the sea between a port and abroad, in the units of the cost of the way between two towns (`State::town_cost`; a cell of lowla...
 setting	absentee_cut	1	crates/isostate-core/src/params.rs:264	f64		Share of a family works' profit a hired manager takes when no branch runs it.
 setting	ages.dearth	1	crates/isostate-core/src/ages.rs:159	f64		How many times as heavily a dearth's deaths fall under five and over 64.
 setting	ages.food	3	crates/isostate-core/src/ages.rs:148	[f64; 3]	an array: one number each	How far full food lowers each broad group's hazard: by `exp(-food * this)`, the log of the ratio of the table at a bare living to the tab...
@@ -120,20 +123,20 @@ setting	ages.hazard	3	crates/isostate-core/src/ages.rs:144	[f64; 3]	an array: on
 setting	ages.movers	1	crates/isostate-core/src/ages.rs:157	f64		How many times as heavily movers (emigrants, migrants, a new town's first people) are drawn from 15 to 34 as from the other ages.
 setting	ages.toll	3	crates/isostate-core/src/ages.rs:154	[f64; 3]	an array: one number each	Each broad group's part of crowding's deaths, against the played rule's toll a head.
 setting	agglo_same	1	crates/isostate-core/src/params.rs:180	f64		
-setting	canals.bricks	1	crates/isostate-core/src/canals.rs:69	f64		
-setting	canals.build_months	1	crates/isostate-core/src/canals.rs:81	f64		Months a canal takes if the market fills every order.
-setting	canals.clay	1	crates/isostate-core/src/canals.rs:71	f64		
-setting	canals.cost	1	crates/isostate-core/src/canals.rs:63	f64		Path cost of a cell of canal (a railway is 0.07, a navigable river or a turnpike on lowland 0.3, a made road 0.45).
-setting	canals.discover_coal	1	crates/isostate-core/src/canals.rs:91	f64		The first canal can be thought of once this much coal and this much stone have been dug since the run began (as the content's `discover` ...
-setting	canals.discover_stone	1	crates/isostate-core/src/canals.rs:92	f64		
-setting	canals.hearsay	1	crates/isostate-core/src/canals.rs:99	f64		What a town with no canal working counts for when the know-how spreads, against a town that has one (1 would be the content's rule for ev...
-setting	canals.hurdle	1	crates/isostate-core/src/canals.rs:86	f64		The yearly return on cost a canal must promise, on the carting it saves at today's traffic.
-setting	canals.know	1	crates/isostate-core/src/canals.rs:95	f64		How well a town must know canals before its promoters dig one (the town of the first canal starts at 0.25, as with any invention).
-setting	canals.lock_cells	1	crates/isostate-core/src/canals.rs:75	f64		Locks: for every unit of height climbed (the map's heights run from 0 to 1, the lowland ends at 0.24), this many cells' worth of stone, b...
-setting	canals.stone	1	crates/isostate-core/src/canals.rs:68	f64		Stone, bricks, timber and clay for a cell of canal (2 km).
-setting	canals.timber	1	crates/isostate-core/src/canals.rs:70	f64		
-setting	canals.wages	1	crates/isostate-core/src/canals.rs:77	f64		Wages paid on every shilling of materials: a canal is mostly digging.
-setting	canals.wharf	1	crates/isostate-core/src/canals.rs:66	f64		The charge for getting a load on to a boat, and again for getting it off, in the same units (a quay on the sea is 0.6).
+setting	canals.bricks	1	crates/isostate-core/src/canals.rs:71	f64		
+setting	canals.build_months	1	crates/isostate-core/src/canals.rs:83	f64		Months a canal takes if the market fills every order.
+setting	canals.clay	1	crates/isostate-core/src/canals.rs:73	f64		
+setting	canals.cost	1	crates/isostate-core/src/canals.rs:64	f64		Path cost of a cell of canal (a railway is 0.07, a navigable river or a turnpike on lowland 0.3, a made road 0.45).
+setting	canals.discover_coal	1	crates/isostate-core/src/canals.rs:93	f64		The first canal can be thought of once this much coal and this much stone have been dug since the run began (as the content's `discover` ...
+setting	canals.discover_stone	1	crates/isostate-core/src/canals.rs:94	f64		
+setting	canals.hearsay	1	crates/isostate-core/src/canals.rs:101	f64		What a town with no canal working counts for when the know-how spreads, against a town that has one (1 would be the content's rule for ev...
+setting	canals.hurdle	1	crates/isostate-core/src/canals.rs:88	f64		The yearly return on cost a canal must promise, on the carting it saves at today's traffic.
+setting	canals.know	1	crates/isostate-core/src/canals.rs:97	f64		How well a town must know canals before its promoters dig one (the town of the first canal starts at 0.25, as with any invention).
+setting	canals.lock_cells	1	crates/isostate-core/src/canals.rs:77	f64		Locks: for every unit of height climbed (the map's heights run from 0 to 1, the lowland ends at 0.24), this many cells' worth of stone, b...
+setting	canals.stone	1	crates/isostate-core/src/canals.rs:70	f64		Stone, bricks, timber and clay for a cell of canal (2 km).
+setting	canals.timber	1	crates/isostate-core/src/canals.rs:72	f64		
+setting	canals.wages	1	crates/isostate-core/src/canals.rs:79	f64		Wages paid on every shilling of materials: a canal is mostly digging.
+setting	canals.wharf	1	crates/isostate-core/src/canals.rs:68	f64		The charge for getting a load on to a boat, and again for getting it off, in the same units (a quay on the sea is 0.6).
 setting	candidates	1	crates/isostate-core/src/params.rs:181	usize		
 setting	care.base	1	crates/isostate-core/src/care.rs:57	f64		A household's marginal share on care in the Engel rule's richer set, where nobody is old.
 setting	care.cap	1	crates/isostate-core/src/care.rs:65	f64		The most of the richer set care may take.
@@ -276,7 +279,7 @@ setting	land.fine_steps	1	crates/isostate-core/src/landform.rs:52	usize		...and 
 setting	land.globe.lat	1	crates/isostate-core/src/globeland.rs:91	Option<f64>		Where the player put the region on the planet: its middle's latitude and longitude, degrees north and east (`--island lat=30,lon=-45`, `-...
 setting	land.globe.lon	1	crates/isostate-core/src/globeland.rs:93	Option<f64>		
 setting	land.h_ref	1	crates/isostate-core/src/landform.rs:86	f64		Height in metres that counts as 1 in the world's `h`.
-setting	land.lakes	1	crates/isostate-core/src/landform.rs:103	f64		How many lakes: the upland lakes looked for (`upland_lakes`) and the chance of the lowland lake (`lowland_lake`, at most 1) this many tim...
+setting	land.lakes	1	crates/isostate-core/src/landform.rs:104	f64		How many lakes: the upland lakes looked for (`upland_lakes`) and the chance of the lowland lake (`lowland_lake`, at most 1) this many tim...
 setting	land.land_fraction	1	crates/isostate-core/src/landform.rs:46	f64		Share of the map that is land, as the port's 0.58.
 setting	land.lowland_lake	1	crates/isostate-core/src/landform.rs:66	f64		Chance that an island has a large lowland lake.
 setting	land.max_slope	1	crates/isostate-core/src/landform.rs:61	f64		Steepest slope rock holds before it slides.
@@ -286,15 +289,15 @@ setting	land.nav_slope	1	crates/isostate-core/src/landform.rs:73	f64
 setting	land.neck	1	crates/isostate-core/src/landform.rs:84	f64		Two parts of a course that come within this many widths of each other meet, and the loop between them is cut off.
 setting	land.rain	1	crates/isostate-core/src/landform.rs:68	f64		Mean rain at sea level on the windward coast, mm a year.
 setting	land.relief	1	crates/isostate-core/src/landform.rs:48	f64		Height the mountain belt is lifted towards, metres.
-setting	land.riches.clay	1	crates/isostate-core/src/landform.rs:133	f64		
-setting	land.riches.coal	1	crates/isostate-core/src/landform.rs:130	f64		
-setting	land.riches.ore	1	crates/isostate-core/src/landform.rs:131	f64		
-setting	land.riches.stone	1	crates/isostate-core/src/landform.rs:132	f64		
-setting	land.riches.woods	1	crates/isostate-core/src/landform.rs:134	f64		
+setting	land.riches.clay	1	crates/isostate-core/src/landform.rs:134	f64		
+setting	land.riches.coal	1	crates/isostate-core/src/landform.rs:131	f64		
+setting	land.riches.ore	1	crates/isostate-core/src/landform.rs:132	f64		
+setting	land.riches.stone	1	crates/isostate-core/src/landform.rs:133	f64		
+setting	land.riches.woods	1	crates/isostate-core/src/landform.rs:135	f64		
 setting	land.river_flow	1	crates/isostate-core/src/landform.rs:70	f64		Mean flow, cubic metres a second, from which a cell counts as having a river...
 setting	land.stream_flow	1	crates/isostate-core/src/landform.rs:75	f64		Smallest stream kept as a line for drawing, cubic metres a second.
 setting	land.upland_lakes	1	crates/isostate-core/src/landform.rs:64	usize		The most upland lakes an island looks for: each seed looks for 2 or more, up to this many (0 for none).
-setting	land.wander	1	crates/isostate-core/src/landform.rs:99	f64		How freely the rivers wander: the meander steps (`meander_steps`) are taken this many times over.
+setting	land.wander	1	crates/isostate-core/src/landform.rs:100	f64		How freely the rivers wander: the meander steps (`meander_steps`) are taken this many times over.
 setting	land_adjust	1	crates/isostate-core/src/params.rs:192	f64		
 setting	land_fixed_cost	1	crates/isostate-core/src/params.rs:193	f64		
 setting	land_rent_floor	1	crates/isostate-core/src/params.rs:240	f64		Rent counted for the price of land is at least this many town wages a month.
@@ -400,18 +403,18 @@ setting	seed	1	crates/isostate-core/src/params.rs:124	u64
 setting	spur_min_flow	1	crates/isostate-core/src/params.rs:212	f64		
 setting	squares.keep	1	crates/isostate-core/src/squares.rs:67	f64		With the ground by method (`works.by_method`): a works keeps the squares it holds while its ground in the books is at this share of them ...
 setting	start.people	1	crates/isostate-core/src/landfall.rs:42	f64		The settlers the one town begins with.
-setting	state.book_from	1	crates/isostate-core/src/purse.rs:99	i64		The default book meets no act before this year (`book::FROM`, 1900).
-setting	state.pension_age	1	crates/isostate-core/src/purse.rs:83	f64		The pension's age by hand; below nothing, the book's.
-setting	state.pension_share	1	crates/isostate-core/src/purse.rs:85	f64		The pension as a share of the wage, by hand; below nothing, the book's.
-setting	state.rate_cap	1	crates/isostate-core/src/purse.rs:73	f64		The highest rate on pay; past it the programmes are cut.
-setting	state.reserve_months	1	crates/isostate-core/src/purse.rs:71	f64		Months of its own spending the treasury means to hold.
-setting	state.school_hands	1	crates/isostate-core/src/purse.rs:78	f64		Hands a pupil: a teacher to fourteen, and those who keep the rooms.
-setting	state.school_years	1	crates/isostate-core/src/purse.rs:81	f64		Years of school by hand, overriding the book from the year it is set; below nothing, the book's.
-setting	state.university_hands	1	crates/isostate-core/src/purse.rs:95	f64		Hands a student: its teachers (judging) and its clerks.
-setting	state.university_rooms	1	crates/isostate-core/src/purse.rs:97	f64		Rooms a student: units of building work standing.
-setting	state.university_share	1	crates/isostate-core/src/purse.rs:91	f64		The share of each cohort the university takes, by hand; below nothing, the book's (history's, `university::book::SHARE`).
-setting	state.university_years	1	crates/isostate-core/src/purse.rs:93	f64		Years a student is taught.
-setting	state.year_room	1	crates/isostate-core/src/purse.rs:76	f64		How far a programme may grow toward its law in a year, as a share of the law (what a trade may add, `works.year_room`).
+setting	state.book_from	1	crates/isostate-core/src/purse.rs:108	i64		The default book meets no act before this year (`book::FROM`, 1900).
+setting	state.pension_age	1	crates/isostate-core/src/purse.rs:91	f64		The pension's age by hand; below nothing, the book's.
+setting	state.pension_share	1	crates/isostate-core/src/purse.rs:93	f64		The pension as a share of the wage, by hand; below nothing, the book's.
+setting	state.rate_cap	1	crates/isostate-core/src/purse.rs:81	f64		The highest rate on pay; past it the programmes are cut.
+setting	state.reserve_months	1	crates/isostate-core/src/purse.rs:79	f64		Months of its own spending the treasury means to hold.
+setting	state.school_hands	1	crates/isostate-core/src/purse.rs:86	f64		Hands a pupil: a teacher to fourteen, and those who keep the rooms.
+setting	state.school_years	1	crates/isostate-core/src/purse.rs:89	f64		Years of school by hand, overriding the book from the year it is set; below nothing, the book's.
+setting	state.university_hands	1	crates/isostate-core/src/purse.rs:103	f64		Hands a student: its teachers (judging) and its clerks.
+setting	state.university_rooms	1	crates/isostate-core/src/purse.rs:105	f64		Rooms a student: units of building work standing.
+setting	state.university_share	1	crates/isostate-core/src/purse.rs:99	f64		The share of each cohort the university takes, by hand; below nothing, the book's (history's, `university::book::SHARE`).
+setting	state.university_years	1	crates/isostate-core/src/purse.rs:101	f64		Years a student is taught.
+setting	state.year_room	1	crates/isostate-core/src/purse.rs:84	f64		How far a programme may grow toward its law in a year, as a share of the law (what a trade may add, `works.year_room`).
 setting	tasks.adopt_years	1	crates/isostate-core/src/tasks.rs:100	f64		Years over which a standing works closes the gap to its town's target (a twelfth of this many years' part of the gap a month).
 setting	tasks.ceiling_from	1	crates/isostate-core/src/tasks.rs:168	i64		The year from which the ceiling on yield is in force, and before which the best years it reads are kept (`CEILING_FROM`, 1950).
 setting	tasks.dial	1	crates/isostate-core/src/tasks.rs:102	f64		Multiplies every machine's quality: for sweeps.
@@ -456,36 +459,36 @@ setting	works.room_share	1	crates/isostate-core/src/works.rs:92	f64		D.
 setting	works.walk	1	crates/isostate-core/src/works.rs:101	f64		F.
 setting	works.year_room	1	crates/isostate-core/src/works.rs:90	f64		D.
 setting	years_purchase	1	crates/isostate-core/src/params.rs:237	f64		Land sells at this many years of its rent.
-constant	abroad::FOUND	1	crates/isostate-core/src/abroad.rs:52	0.25		The know a town has of an idea in the year it finds it (`tech::discovery`).
-constant	abroad::USE	1	crates/isostate-core/src/abroad.rs:49	0.02		The know at which an idea counts as found on the island when it came by sea: 0.02, the know at which a works may first take a method (`fi...
+constant	abroad::FOUND	1	crates/isostate-core/src/abroad.rs:64	0.25		The know a town has of an idea in the year it finds it (`tech::discovery`).
+constant	abroad::USE	1	crates/isostate-core/src/abroad.rs:61	0.02		The know at which an idea counts as found on the island when it came by sea: 0.02, the know at which a works may first take a method (`fi...
 constant	ages::PROFILE	17	crates/isostate-core/src/ages.rs:79	[2.4, 0.3, 0.3, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 1.6, 1.6, 1.6, 1.6, 0.6, 0.9, 1.5, 2.6]	17 numbers	Each group's hazard over its broad group's (children, working ages, the old): the first five years and the last are the dangerous ones, a...
 constant	ages::SCHOOL_YEARS_BACK	1	crates/isostate-core/src/ages.rs:126	10.0		The years over which a town's income is averaged for its children's school: `ybar` moves a tenth of the way to each year's income, so its...
 constant	ages::births::LINE	4	crates/isostate-core/src/ages/births.rs:65	[(3.0, 2.0), (8.0, 5.0)]	4 numbers	The families' schooling, a line in the log of income through two points, `(baskets a head, years of school)`: 2 years at 3 baskets and 5 ...
 constant	ages::births::RAMP	2	crates/isostate-core/src/ages/births.rs:57	(3.0, 9.0)	2 numbers	The years of a woman's schooling over which births go from the old way to the new: below about 3 nearly every country has many children, ...
 constant	ages::births::RISE	1	crates/isostate-core/src/ages/births.rs:45	0.40		How far living better than one grew up lifts births, through earlier and more marriage, and the most it can: England's gross reproduction...
 constant	ages::births::TFR_LOW	1	crates/isostate-core/src/ages/births.rs:51	1.7		Children a woman of a schooled people living as it grew up: the middle of the rich countries' 1.5 to 1.9 from 1975 to 2020 (OECD; the Wor...
-constant	canals::BRANCH_GAP	1	crates/isostate-core/src/canals.rs:187	3.0		A district is looked at only this many cells or more from a canal, a town or a navigable river...
-constant	canals::COOL_YEARS	1	crates/isostate-core/src/canals.rs:191	5		Years a refused branch is left alone.
-constant	canals::DISTRICT_SPACING	1	crates/isostate-core/src/canals.rs:189	6.0		...and this far from the other districts looked at that year.
-constant	canals::LIFT_CELLS	1	crates/isostate-core/src/canals.rs:123	150.0/0.3048/5000.0*1.609344/2.0		climb: cells of level canal (2 km each) that a metre of lockage costs as much as.
-constant	canals::NAVVY_ADJUST	1	crates/isostate-core/src/canals.rs:179	0.25		Each month a town's navvies move this much of the way to the number last month's wage bill pays for (1 would be all at once; the carters'...
-constant	canals::NAVVY_MAX_SHARE	1	crates/isostate-core/src/canals.rs:174	0.2		At most this share of a town's hands can be digging (the navvies are at most some 1,300 people on an island of 200,000).
-constant	canals::SUMMIT_NEED	1	crates/isostate-core/src/canals.rs:131	50.0*2.0*50_000.0*0.004_546_09/86_400.0		climb: the mean flow, cubic metres a second, a stream must have to feed a canal's pound: 50 boats a day (the Rochdale's summit at its pea...
+constant	canals::BRANCH_GAP	1	crates/isostate-core/src/canals.rs:189	3.0		A district is looked at only this many cells or more from a canal, a town or a navigable river...
+constant	canals::COOL_YEARS	1	crates/isostate-core/src/canals.rs:193	5		Years a refused branch is left alone.
+constant	canals::DISTRICT_SPACING	1	crates/isostate-core/src/canals.rs:191	6.0		...and this far from the other districts looked at that year.
+constant	canals::LIFT_CELLS	1	crates/isostate-core/src/canals.rs:125	150.0/0.3048/5000.0*1.609344/2.0		climb: cells of level canal (2 km each) that a metre of lockage costs as much as.
+constant	canals::NAVVY_ADJUST	1	crates/isostate-core/src/canals.rs:181	0.25		Each month a town's navvies move this much of the way to the number last month's wage bill pays for (1 would be all at once; the carters'...
+constant	canals::NAVVY_MAX_SHARE	1	crates/isostate-core/src/canals.rs:176	0.2		At most this share of a town's hands can be digging (the navvies are at most some 1,300 people on an island of 200,000).
+constant	canals::SUMMIT_NEED	1	crates/isostate-core/src/canals.rs:133	50.0*2.0*50_000.0*0.004_546_09/86_400.0		climb: the mean flow, cubic metres a second, a stream must have to feed a canal's pound: 50 boats a day (the Rochdale's summit at its pea...
 constant	care::BASE_AFTER	1	crates/isostate-core/src/care.rs:235	10		Years from care's first purchase to the base year of its price against goods'.
 constant	chronicle::BASE_YEARS	1	crates/isostate-core/src/chronicle.rs:158	5		Doublings are measured from the mean of this many first years.
 constant	chronicle::FILL_FLOOR	1	crates/isostate-core/src/chronicle.rs:156	0.45		An item lighter than this is never kept, even to fill a thin decade.
 constant	chronicle::REDRAWN_SHARE	1	crates/isostate-core/src/chronicle.rs:732	0.1		A town is redrawn when this share of its people came or went with their cells in a year.
 constant	chronicle::YOUNG	1	crates/isostate-core/src/chronicle.rs:756	5		A town younger than this has no stories of booms or closures: its first years are a settling-in.
-constant	content::MACHINES_PLANT_SCALE	1	crates/isostate-core/src/content.rs:600	0.3		The converter's and the steel rail mill's plant, as a share of the port's.
-constant	content::MACHINES_STEEL_RAIL_WORTH	1	crates/isostate-core/src/content.rs:603	3.0		Iron rails one steel rail of the same weight stands in for.
-constant	content::MACHINES_THRESHOLDS	5	crates/isostate-core/src/content.rs:606	[("..", "..", 2_800_000.0), ("..", "..", 90_000.0), ("..", "..", 3_300_000.0), ("..", "..", 350_000.0), ("..", "..", ...	5 numbers	(method, good, cumulative output needed): the thresholds the game changes.
+constant	content::MACHINES_PLANT_SCALE	1	crates/isostate-core/src/content.rs:613	0.3		The converter's and the steel rail mill's plant, as a share of the port's.
+constant	content::MACHINES_STEEL_RAIL_WORTH	1	crates/isostate-core/src/content.rs:616	3.0		Iron rails one steel rail of the same weight stands in for.
+constant	content::MACHINES_THRESHOLDS	5	crates/isostate-core/src/content.rs:619	[("..", "..", 2_800_000.0), ("..", "..", 90_000.0), ("..", "..", 3_300_000.0), ("..", "..", 350_000.0), ("..", "..", ...	5 numbers	(method, good, cumulative output needed): the thresholds the game changes.
 constant	courses::CART_LIMIT	1	crates/isostate-core/src/courses.rs:126	0.15		The steepest a cart takes, rise over run: a horse on a grade of 15 per cent "is less strong than three" men (Byrne 1917).
 constant	courses::DRY_M	1	crates/isostate-core/src/courses.rs:173	1.8		Below this a spot is too low to build on (`crossings::DRY_M`).
 constant	courses::EARTH	1	crates/isostate-core/src/courses.rs:101	1.0/110.0		The builder's way's numbers (their sources are on docs/rules/courses.md, "The builder's way").
 constant	courses::FERRY	1	crates/isostate-core/src/courses.rs:123	1000.0		Where a link's two places lie across standing water with no way round in its box (a ferry), each square of water costs this: not a price,...
 constant	courses::HEAVY_COUNTS	1	crates/isostate-core/src/courses.rs:146	5		
-constant	courses::INSET	1	crates/isostate-core/src/courses.rs:712	0.15		
-constant	courses::LEAN	1	crates/isostate-core/src/courses.rs:715	0.5		What each cell of distance from the meeting place costs a place, against the ways' costs: it keeps a dead end's place from sliding to its...
+constant	courses::INSET	1	crates/isostate-core/src/courses.rs:713	0.15		
+constant	courses::LEAN	1	crates/isostate-core/src/courses.rs:716	0.5		What each cell of distance from the meeting place costs a place, against the ways' costs: it keeps a dead end's place from sliding to its...
 constant	courses::PAD	1	crates/isostate-core/src/courses.rs:169	0.4		How far round the straight line between its places a way may stray, in cells.
 constant	courses::RES	1	crates/isostate-core/src/courses.rs:109	0.25		The levels the grader tries lie this far apart, metres: a grid, not a price.
 constant	courses::R_OPEN	1	crates/isostate-core/src/courses.rs:117	1.0/10.0		
@@ -512,7 +515,7 @@ constant	engel::RICH_SHARES	6	crates/isostate-core/src/engel.rs:125	[("..", 0.05
 constant	families::ADULT_AGE	1	crates/isostate-core/src/families.rs:127	18		Members manage from 18, choose a training at 14 and train for four years.
 constant	families::TRAINING_AGE	1	crates/isostate-core/src/families.rs:128	14		
 constant	families::TRAINING_YEARS	1	crates/isostate-core/src/families.rs:129	4		
-constant	far::FAR	1	crates/isostate-core/src/far.rs:607	20.0		The path units beyond which a land hand is far from its market, and at which the far cost is read by good in the facts: 20.
+constant	far::FAR	1	crates/isostate-core/src/far.rs:623	20.0		The path units beyond which a land hand is far from its market, and at which the far cost is read by good in the facts: 20.
 constant	far::MOTOR	1	crates/isostate-core/src/far.rs:90	0.127		A journey's time by motor over its time on foot, on a made road: 0.127.
 constant	gauges::NEW_WORK_YEARS	1	crates/isostate-core/src/gauges.rs:55	40		Years a method counts as new work after it is found.
 constant	globeland::BEND_LEAST_DEG	1	crates/isostate-core/src/globeland.rs:2166	10.0		
@@ -556,12 +559,12 @@ constant	island::LANDFALL_PEOPLE	3	crates/isostate-core/src/island.rs:94	(5_000.
 constant	island::SETTINGS	33	crates/isostate-core/src/island.rs:79	[Setting{name:"..", part:Part::Land, term:"..", unit:"..", default:1000.0, least:500.0, most:1600.0, does:".."}, Sett...	33 numbers	The settings, in the order they are written.
 constant	landcells::SITES_APART	1	crates/isostate-core/src/landcells.rs:872	17.0		How far apart the first towns stand, in cells, where there are six or fewer.
 constant	landfall::FREIGHT_FROM	1	crates/isostate-core/src/landfall.rs:60	1750		The first year whose freight follows the price level on the landfall start: the first year of the run, so a colony whose money cannot kee...
-constant	landform::DROWN	1	crates/isostate-core/src/landform.rs:631	0.035		Share of the map the sea takes back when it rises at the end, drowning the lower valleys into estuaries.
-constant	landform::K_ALLUVIUM	1	crates/isostate-core/src/landform.rs:476	2.6		
-constant	landform::K_CAP	1	crates/isostate-core/src/landform.rs:474	0.03		Hardness against rivers (1 is ordinary rock; smaller is harder).
-constant	landform::K_SOFT	1	crates/isostate-core/src/landform.rs:475	2.2		
-constant	landform::SOFT_THICK	1	crates/isostate-core/src/landform.rs:478	220.0		Soft rock under a tableland's cap, metres.
-constant	landform::perlin::G	16	crates/isostate-core/src/landform.rs:247	[(1.0, 0.0), (0.7071067811865476, 0.7071067811865476), (0.0, 1.0), (-0.7071067811865476, 0.7071067811865476), (-1.0, ...	16 numbers	
+constant	landform::DROWN	1	crates/isostate-core/src/landform.rs:634	0.035		Share of the map the sea takes back when it rises at the end, drowning the lower valleys into estuaries.
+constant	landform::K_ALLUVIUM	1	crates/isostate-core/src/landform.rs:479	2.6		
+constant	landform::K_CAP	1	crates/isostate-core/src/landform.rs:477	0.03		Hardness against rivers (1 is ordinary rock; smaller is harder).
+constant	landform::K_SOFT	1	crates/isostate-core/src/landform.rs:478	2.2		
+constant	landform::SOFT_THICK	1	crates/isostate-core/src/landform.rs:481	220.0		Soft rock under a tableland's cap, metres.
+constant	landform::perlin::G	16	crates/isostate-core/src/landform.rs:250	[(1.0, 0.0), (0.7071067811865476, 0.7071067811865476), (0.0, 1.0), (-0.7071067811865476, 0.7071067811865476), (-1.0, ...	16 numbers	
 constant	longrun::BOUND_FROM	1	crates/isostate-core/src/longrun.rs:56	1801		The facts count prices and wages at a bound from this year on: the first fifty years are the port's own and not what the anchors are for.
 constant	longrun::STANDIN_CAP	1	crates/isostate-core/src/longrun.rs:47	64.0		What the stand-in lifts both learning caps to.
 constant	longrun::WAGE_HI	1	crates/isostate-core/src/longrun.rs:52	500.0		
@@ -579,16 +582,21 @@ constant	pay::LEAST_BEND	1	crates/isostate-core/src/pay.rs:58	0.05		The least be
 constant	prices::GLUT_FLOOR	1	crates/isostate-core/src/prices.rs:117	0.0		The least share of a works' capacity merchants go on taking in the worst glut: nothing.
 constant	prices::MAX_STEP	1	crates/isostate-core/src/prices.rs:40	0.12		A price moves by at most this much (in logs) a month, as in the port's rule.
 constant	prices::SPOILS	1	crates/isostate-core/src/prices.rs:221	0.1		A good spoils when more than this share of a stock of it is lost in a month.
-constant	purse::SCHOOL_FROM	1	crates/isostate-core/src/purse.rs:159	5.0		Children start school at five.
-constant	purse::TEACHERS_MOST	1	crates/isostate-core/src/purse.rs:163	0.25		The most hands for hire a town gives to its schools in a month.
-constant	purse::book::FROM	1	crates/isostate-core/src/purse.rs:141	1900		No act is met before this year, unless `state.book_from` says otherwise.
-constant	purse::book::GENERATION	1	crates/isostate-core/src/purse.rs:147	25		Each longer schooling a generation after the last.
-constant	purse::book::PENSION_FIRST	2	crates/isostate-core/src/purse.rs:151	(70.0, 0.2)	2 numbers	The first pension's age and share of the wage.
-constant	purse::book::PENSION_LATER	2	crates/isostate-core/src/purse.rs:155	(65.0, 0.25)	2 numbers	The later pension's age and share of the wage.
-constant	purse::book::PENSION_OLD	1	crates/isostate-core/src/purse.rs:149	0.055		The first pension: over-64s more than this share of the people.
-constant	purse::book::PENSION_RICH	1	crates/isostate-core/src/purse.rs:153	12.0		The later pension: baskets a head over this.
-constant	purse::book::SCHOOLS_TOWNS	1	crates/isostate-core/src/purse.rs:143	0.30		Schools: the towns hold this share of the people.
-constant	purse::book::SCHOOL_STEPS	3	crates/isostate-core/src/purse.rs:145	[6.0, 9.0, 11.0]	3 numbers	The years of school of the three school acts.
+constant	purse::SCHOOL_FROM	1	crates/isostate-core/src/purse.rs:337	5.0		Children start school at five.
+constant	purse::TEACHERS_MOST	1	crates/isostate-core/src/purse.rs:341	0.25		The most hands for hire a town gives to its schools in a month.
+constant	purse::book::FROM	1	crates/isostate-core/src/purse.rs:158	1900		No act is met before this year, unless `state.book_from` says otherwise.
+constant	purse::book::GENERATION	1	crates/isostate-core/src/purse.rs:164	25		Each longer schooling a generation after the last.
+constant	purse::book::PENSION_FIRST	2	crates/isostate-core/src/purse.rs:168	(70.0, 0.2)	2 numbers	The first pension's age and share of the wage.
+constant	purse::book::PENSION_LATER	2	crates/isostate-core/src/purse.rs:172	(65.0, 0.25)	2 numbers	The later pension's age and share of the wage.
+constant	purse::book::PENSION_OLD	1	crates/isostate-core/src/purse.rs:166	0.055		The first pension: over-64s more than this share of the people.
+constant	purse::book::PENSION_RICH	1	crates/isostate-core/src/purse.rs:170	12.0		The later pension: baskets a head over this.
+constant	purse::book::SCHOOLS_TOWNS	1	crates/isostate-core/src/purse.rs:160	0.30		Schools: the towns hold this share of the people.
+constant	purse::book::SCHOOL_STEPS	3	crates/isostate-core/src/purse.rs:162	[6.0, 9.0, 11.0]	3 numbers	The years of school of the three school acts.
+constant	rail_course::CORRIDOR	1	crates/isostate-core/src/rail_course.rs:87	2.0		How far either side of the straight line between its two points a link's course is sought, in squares of 125 m: chosen by hand for the ti...
+constant	rail_course::LISTED_M	1	crates/isostate-core/src/rail_course.rs:80	2.0		A cutting or bank deeper or higher than this is listed among a course's structures, metres: a threshold of the list, not a price (every c...
+constant	rail_course::TUNNEL_M	1	crates/isostate-core/src/rail_course.rs:74	67.0		A cutting deeper than this is a tunnel, metres (the viewer's `rails::metres::TUNNEL`).
+constant	rail_course::VIADUCT_M	1	crates/isostate-core/src/rail_course.rs:76	47.0		A bank higher than this is a viaduct, metres (the viewer's `rails::metres::VIADUCT`).
+constant	rail_course::WIDTH_M	1	crates/isostate-core/src/rail_course.rs:71	9.1		A double line's formation, metres: 30 feet, the width a Great Western line kept between the walls of its bridges and tunnels and on its b...
 constant	railways::BANK	1	crates/isostate-core/src/railways.rs:77	1.0/37.7		climb: the steepest bank of a main line, worked with banking engines, 1 in 37.7: the Lickey Incline, "the steepest sustained main-line ra...
 constant	railways::RULING	1	crates/isostate-core/src/railways.rs:72	1.0/100.0		climb: a main line's ruling grade, 1 in 100.
 constant	roads::PORT_FLOW_PER_CELL	1	crates/isostate-core/src/roads.rs:58	0.07		The port's island keeps no flow, only the area upstream of each cell (`acc`, in cells of 4 square km).
@@ -602,15 +610,23 @@ constant	towns::DECLINE_YEARS	1	crates/isostate-core/src/towns.rs:136	15		A town
 constant	traffic::BYTE_HI	1	crates/isostate-core/src/traffic.rs:109	9.0		
 constant	traffic::BYTE_LO	1	crates/isostate-core/src/traffic.rs:108	0.0		The least weight a year the record's byte tells from none, and the most it tells apart, as powers of ten: one unit of weight to a thousan...
 constant	traffic::HAUL_BANDS	2	crates/isostate-core/src/traffic.rs:163	[10.0, 30.0]	2 numbers	The bands of a haul's length, in squares: under 10 (20 km), 10 to 30 (60 km), 30 and over.
-constant	transport::BEACH_COST	1	crates/isostate-core/src/transport.rs:20	4.0		
-constant	transport::NO_PRED	1	crates/isostate-core/src/transport.rs:24	-9999		scipy's predecessor value for sources and unreachable nodes.
-constant	transport::PORT_COST	1	crates/isostate-core/src/transport.rs:19	0.6		
-constant	transport::RAIL_COST	1	crates/isostate-core/src/transport.rs:18	0.07		
-constant	transport::RIVER_COST	1	crates/isostate-core/src/transport.rs:16	0.3		
+constant	transport::BEACH_COST	1	crates/isostate-core/src/transport.rs:24	4.0		
+constant	transport::CARRY	2	crates/isostate-core/src/transport.rs:52	Carry{river:RIVER_COST, sea:SEA_COST, port:PORT_COST, canal:0.13, wharf:0.4, beach:BEACH_COST, bar:BEACH_COST}	2 numbers	The port's ways on water, with the game's canals (`canals.cost` and `canals.wharf`, which `carting::carry` puts in their places).
+constant	transport::CHANGE_PENCE	1	crates/isostate-core/src/transport.rs:70	13.9		
+constant	transport::COAST_PENCE	1	crates/isostate-core/src/transport.rs:68	0.168		
+constant	transport::LANDING_PENCE	1	crates/isostate-core/src/transport.rs:77	24.1		
+constant	transport::NO_PRED	1	crates/isostate-core/src/transport.rs:105	-9999		scipy's predecessor value for sources and unreachable nodes.
+constant	transport::PORT_COST	1	crates/isostate-core/src/transport.rs:21	0.6		
+constant	transport::PORT_PENCE	1	crates/isostate-core/src/transport.rs:69	22.9		
+constant	transport::RAIL_COST	1	crates/isostate-core/src/transport.rs:20	0.07		
+constant	transport::RIVER_COST	1	crates/isostate-core/src/transport.rs:18	0.3		
 constant	transport::ROAD_MULT	4	crates/isostate-core/src/transport.rs:15	[1.0, 0.7, 0.45, 0.3]	4 numbers	
-constant	transport::SEA_COST	1	crates/isostate-core/src/transport.rs:17	0.22		
-constant	transport::SLOPE_K	1	crates/isostate-core/src/transport.rs:21	8.0		
+constant	transport::ROAD_PENCE	1	crates/isostate-core/src/transport.rs:66	7.5		
+constant	transport::SEA_COST	1	crates/isostate-core/src/transport.rs:19	0.22		
+constant	transport::SLOPE_K	1	crates/isostate-core/src/transport.rs:25	8.0		
+constant	transport::STEP_MILES	1	crates/isostate-core/src/transport.rs:79	2.0/1.609_344		Miles in a step of the map, 2 km.
 constant	transport::TERRAIN_COST	4	crates/isostate-core/src/transport.rs:14	[0.0, 1.0, 1.7, 3.2]	4 numbers	
+constant	transport::WATER_PENCE	1	crates/isostate-core/src/transport.rs:67	2.0		
 constant	university::HANDS_MOST	1	crates/isostate-core/src/university.rs:90	0.25		The most of a town's hands left after the teachers that its university's students and staff may take out in a month.
 constant	university::JUDGING	1	crates/isostate-core/src/university.rs:87	2.0/3.0		The share of its staff that teaches (judging); the rest are its clerks.
 constant	university::ROOMS_PURSE	1	crates/isostate-core/src/university.rs:92	1.0/6.0		The most of its money the treasury puts into rooms in a month: a sixth.
@@ -621,16 +637,18 @@ constant	university::book::SHARE	22	crates/isostate-core/src/university.rs:54	[(
 constant	ways::REFUSED	1	crates/isostate-core/src/ways.rs:111	1e6		What `build_graph` charges for a link it refuses: the sea's price, which the promoters' route search takes as no way at all.
 choice	carriage.wage	0	crates/isostate-core/src/carriage.rs:70	Wage	a choice among kinds: listed, not counted	Whose wage they are paid.
 choice	rent_regime	0	crates/isostate-core/src/params.rs:165	RentRegime	a choice among kinds: listed, not counted	
-choice	state.book	0	crates/isostate-core/src/purse.rs:69	Book	a choice among kinds: listed, not counted	The book of acts the island meets by itself.
+choice	state.book	0	crates/isostate-core/src/purse.rs:77	Book	a choice among kinds: listed, not counted	The book of acts the island meets by itself.
 left	ablate::LARGEST	0	crates/isostate-core/src/ablate.rs:104	5	a tool's or a reader's	How many of the largest facts apart are named for each rule.
 left	ablate::Role::ALL	0	crates/isostate-core/src/ablate.rs:643	[Role::HoldsUp, Role::Shapes, Role::Idle, Role::LeanedOn]	a tool's or a reader's	
 left	ablate::SWITCHED_OFF	0	crates/isostate-core/src/ablate.rs:119	[("..", ".."), ("..", "..")]	a tool's or a reader's	The lesser switches that were on under the game's rules, found idle by a table and switched off since, with the day: the page lists them ...
 left	ablate::USAGE	0	crates/isostate-core/src/ablate.rs:99	".."	a tool's or a reader's	
-left	abroad.file	0	crates/isostate-core/src/abroad.rs:82	String	words	A table of years in the form of `data/abroad.toml`, read in place of the one built in, so that another world's ideas abroad can be tried ...
-left	abroad::ABROAD_TOML	0	crates/isostate-core/src/abroad.rs:44	include_str!("..")	not a number	The table of years built in (`data/abroad.toml`).
-left	abroad::AbroadParams::AT_START	0	crates/isostate-core/src/abroad.rs:89	crate::params::AtStart::These(&[".."])	not a number	
-left	abroad::AbroadParams::SWITCH	0	crates/isostate-core/src/abroad.rs:88	Some("..")	not a number	
-left	abroad::table::T	0	crates/isostate-core/src/abroad.rs:124	OnceLock::new()	not a number	
+left	abroad.file	0	crates/isostate-core/src/abroad.rs:94	String	words	A table of years in the form of `data/abroad.toml`, read in place of the one built in, so that another world's ideas abroad can be tried ...
+left	abroad::ABROAD_TOML	0	crates/isostate-core/src/abroad.rs:52	include_str!("..")	not a number	The table of years built in (`data/abroad.toml`).
+left	abroad::AbroadParams::AT_START	0	crates/isostate-core/src/abroad.rs:101	crate::params::AtStart::These(&[".."])	not a number	
+left	abroad::AbroadParams::SWITCH	0	crates/isostate-core/src/abroad.rs:100	Some("..")	not a number	
+left	abroad::HISTORY_TOML	0	crates/isostate-core/src/abroad.rs:56	include_str!("..")	not a number	History's table of years, read in place of [`ABROAD_TOML`] under `tree.causes` (`data/abroad_history.toml`, docs/rules/causes.md).
+left	abroad::history::T	0	crates/isostate-core/src/abroad.rs:143	OnceLock::new()	not a number	
+left	abroad::table::T	0	crates/isostate-core/src/abroad.rs:136	OnceLock::new()	not a number	
 left	accounts::AccountsParams::AT_START	0	crates/isostate-core/src/accounts.rs:49	crate::params::AtStart::Whole	not a number	
 left	accounts::AccountsParams::SWITCH	0	crates/isostate-core/src/accounts.rs:48	Some("..")	not a number	
 left	accounts::GOODS_FIELDS	0	crates/isostate-core/src/accounts.rs:75	["..", "..", "..", "..", "..", "..", "..", "..", "..", "..", "..", "..", "..", "..", "..", "..", "..", "..", "..", "....	not a number	Per town and good, `[(town * G + good) * KG + column]`.
@@ -762,16 +780,17 @@ left	atlas::PLATES	0	crates/isostate-core/src/atlas.rs:59	["..", "..", "..", "..
 left	atlas::USAGE	0	crates/isostate-core/src/atlas.rs:53	".."	a tool's or a reader's	
 left	atlas::depths::NONE	0	crates/isostate-core/src/atlas.rs:301	usize::MAX	a tool's or a reader's	
 left	atlas_ideas::KNOWS	0	crates/isostate-core/src/atlas_ideas.rs:56	0.02	a tool's or a reader's	A town knows an idea once its knowledge is above this: from here a works of it may be built in the town (`families.rs`, `firms.rs`, `edit...
-left	atlas_ideas::PAGE	0	crates/isostate-core/src/atlas_ideas.rs:686	include_str!("..")	a tool's or a reader's	
+left	atlas_ideas::PAGE	0	crates/isostate-core/src/atlas_ideas.rs:694	include_str!("..")	a tool's or a reader's	
 left	atlas_ideas::USAGE	0	crates/isostate-core/src/atlas_ideas.rs:49	".."	a tool's or a reader's	
-left	canals::CanalParams::SWITCH	0	crates/isostate-core/src/canals.rs:113	Some("..")	not a number	
-left	canals::DISTRICTS	0	crates/isostate-core/src/canals.rs:184	6	a code, a size, an index or a step	Districts looked at each year: those with the largest carting bill.
-left	canals::MAX_PROJECTS	0	crates/isostate-core/src/canals.rs:182	12	a code, a size, an index or a step	Canals that may be digging at once: a backstop, which binds for a year on a few islands.
+left	canals::CanalParams::SWITCH	0	crates/isostate-core/src/canals.rs:115	Some("..")	not a number	
+left	canals::DISTRICTS	0	crates/isostate-core/src/canals.rs:186	6	a code, a size, an index or a step	Districts looked at each year: those with the largest carting bill.
+left	canals::IDEA	0	crates/isostate-core/src/canals.rs:280	".."	not a number	The name of the canal's idea in the content under step 4's first stage (`tree.causes`, docs/rules/causes.md), where the canal is found as...
+left	canals::MAX_PROJECTS	0	crates/isostate-core/src/canals.rs:184	12	a code, a size, an index or a step	Canals that may be digging at once: a backstop, which binds for a year on a few islands.
 left	care::GOOD	0	crates/isostate-core/src/care.rs:47	".."	not a number	
 left	care::METHOD	0	crates/isostate-core/src/care.rs:48	".."	not a number	
 left	care::NEED	0	crates/isostate-core/src/care.rs:46	".."	not a number	The name of the need, of the good and of the method (an idea of the tree).
 left	carriage::HANDS	0	crates/isostate-core/src/carriage.rs:49	0.015/4.49	the default of a setting, counted as the setting	The hands a unit of weight takes for a month over a unit of the path's cost: the port's freight, 0.015 coins, over the settled island's m...
-left	carting::CartingParams::SWITCH	0	crates/isostate-core/src/carting.rs:46	Some("..")	not a number	
+left	carting::CartingParams::SWITCH	0	crates/isostate-core/src/carting.rs:54	Some("..")	not a number	
 left	chronicle::AT_LEAST	0	crates/isostate-core/src/chronicle.rs:154	2	a code, a size, an index or a step	A finished decade keeps at least this many, if it has them above `FILL_FLOOR`.
 left	chronicle::ChronicleParams::SWITCH	0	crates/isostate-core/src/chronicle.rs:109	Some("..")	not a number	
 left	chronicle::number::WORDS	0	crates/isostate-core/src/chronicle.rs:1583	["..", "..", "..", "..", "..", "..", "..", "..", "..", "..", "..", "..", ".."]	not a number	
@@ -783,12 +802,12 @@ left	courses::CELL_M	0	crates/isostate-core/src/courses.rs:171	2000.0	a unit or 
 left	courses::FINE	0	crates/isostate-core/src/courses.rs:152	16	a code, a size, an index or a step	Squares to a cell's side, as the squares and the viewer's search have them.
 left	courses::KINDS	0	crates/isostate-core/src/courses.rs:158	["..", "..", ".."]	not a number	
 left	courses::LANE	0	crates/isostate-core/src/courses.rs:155	0	a code, a size, an index or a step	The kinds of road a course is found for (the viewer's `road_ground::Kind`).
-left	courses::LOG_LAYOUT	0	crates/isostate-core/src/courses.rs:1374	1	a reading's: used only where a finished run is read	What the record's header says of the ways' log; a later layout gets a higher number.
-left	courses::ON_WAY	0	crates/isostate-core/src/courses.rs:644	0.5/FINE as f32	computed from FINE	How far from a kept course's line a spot is on it, in cells: half a square, so that a square is worn where its middle lies no further fro...
+left	courses::LOG_LAYOUT	0	crates/isostate-core/src/courses.rs:1375	1	a reading's: used only where a finished run is read	What the record's header says of the ways' log; a later layout gets a higher number.
+left	courses::ON_WAY	0	crates/isostate-core/src/courses.rs:645	0.5/FINE as f32	computed from FINE	How far from a kept course's line a spot is on it, in cells: half a square, so that a square is worn where its middle lies no further fro...
 left	courses::OPEN	0	crates/isostate-core/src/courses.rs:129	0	a code, a size, an index or a step	A square's ground as the carter's way reads it (`Patch::ground`).
 left	courses::STEPS	0	crates/isostate-core/src/courses.rs:176	[(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1), (2, 1), (2, -1), (-2, 1), (-2, -1), (1, 2), (1...	a code, a size, an index or a step	The sixteen steps a way may take from a square (the viewer's `road_ground::STEPS`).
 left	courses::TRUNK	0	crates/isostate-core/src/courses.rs:157	2	a code, a size, an index or a step	
-left	courses::TRY	0	crates/isostate-core/src/courses.rs:711	9	a code, a size, an index or a step	Spots tried along each side of a cell for its place, and how far from its edge they keep.
+left	courses::TRY	0	crates/isostate-core/src/courses.rs:712	9	a code, a size, an index or a step	Spots tried along each side of a cell for its place, and how far from its edge they keep.
 left	courses::TURNPIKE	0	crates/isostate-core/src/courses.rs:156	1	a code, a size, an index or a step	
 left	courses::UNIT	0	crates/isostate-core/src/courses.rs:150	256.0	a unit or a scale	A point's unit: 1/256 of a cell (7.8 m).
 left	courses::WATER_SQ	0	crates/isostate-core/src/courses.rs:131	2	a code, a size, an index or a step	
@@ -906,11 +925,11 @@ left	inspect::USE_WORDS	0	crates/isostate-core/src/inspect.rs:433	["..", "..", "
 left	island::ONE_LAND	0	crates/isostate-core/src/island.rs:183	".."	not a number	What is said to one who asks for another land: there is one.
 left	island::PLACE	0	crates/isostate-core/src/island.rs:166	["..", ".."]	not a number	The names the region's place is given by, on the planet: its middle's latitude and longitude, degrees north and east.
 left	island::TRUE_RIVERS	0	crates/isostate-core/src/island.rs:169	".."	not a number	The name the rivers as the planet ran them are asked for by (`Island::true_rivers`), 1 or 0.
-left	lab::ASKED	0	crates/isostate-core/src/lab.rs:102	".."	a tool's or a reader's	The heading of the rows `--facts` asks for.
-left	lab::MONTHS	0	crates/isostate-core/src/lab.rs:104	["..", "..", "..", "..", "..", "..", "..", "..", "..", "..", "..", ".."]	a tool's or a reader's	
-left	lab::ROWS	0	crates/isostate-core/src/lab.rs:92	&[("..", &["..", "..", "..", ".."]), ("..", &["..", "..", "..", ".."]), ("..", &["..", "..", ".."]), ("..", &["..", "...	a tool's or a reader's	The rows printed unless `--facts` says otherwise, under their headings.
-left	lab::USAGE	0	crates/isostate-core/src/lab.rs:81	".."	a tool's or a reader's	
-left	lab::YEARS	0	crates/isostate-core/src/lab.rs:87	[1850, 1900, 1950, 2000, 2050]	a tool's or a reader's	The years the facts are read in, unless `--years` says otherwise (those of them outside the run are left out).
+left	lab::ASKED	0	crates/isostate-core/src/lab.rs:107	".."	a tool's or a reader's	The heading of the rows `--facts` asks for.
+left	lab::MONTHS	0	crates/isostate-core/src/lab.rs:109	["..", "..", "..", "..", "..", "..", "..", "..", "..", "..", "..", ".."]	a tool's or a reader's	
+left	lab::ROWS	0	crates/isostate-core/src/lab.rs:97	&[("..", &["..", "..", "..", ".."]), ("..", &["..", "..", "..", ".."]), ("..", &["..", "..", ".."]), ("..", &["..", "...	a tool's or a reader's	The rows printed unless `--facts` says otherwise, under their headings.
+left	lab::USAGE	0	crates/isostate-core/src/lab.rs:86	".."	a tool's or a reader's	
+left	lab::YEARS	0	crates/isostate-core/src/lab.rs:92	[1850, 1900, 1950, 2000, 2050]	a tool's or a reader's	The years the facts are read in, unless `--years` says otherwise (those of them outside the run are left out).
 left	land.globe.knobs	0	crates/isostate-core/src/globeland.rs:81	BTreeMap<String, f64>	a type the gauge does not know	The players' knobs turned (`isostate_globe::KNOBS`, by key: `rain`, `land`, `radius`, ...), each its value; a knob not named is at its de...
 left	land::USE_SEA	0	crates/isostate-core/src/land.rs:16	0	a code, a size, an index or a step	
 left	land::USE_SECTOR0	0	crates/isostate-core/src/land.rs:18	2	a code, a size, an index or a step	
@@ -926,19 +945,19 @@ left	landfall::STARTS	0	crates/isostate-core/src/landfall.rs:63	["..", ".."]	not
 left	landfall::StartParams::AT_START	0	crates/isostate-core/src/landfall.rs:47	crate::params::AtStart::Whole	not a number	
 left	landfall::WAGE_IN_GRAIN_YEARS	0	crates/isostate-core/src/landfall.rs:161	[1760, 1800, 1850, 1900, 1950, 2000, 2050]	a reading's: used only where a finished run is read	The years `wage_in_grain_Y` is given for, where the run has them: ten years after landfall, then every fifty years from 1800.
 left	landform::CELL_M	0	crates/isostate-core/src/landform.rs:36	2000.0	a unit or a scale	A cell is 2 km square, as everywhere else.
-left	landform::Design::fields::NS	0	crates/isostate-core/src/landform.rs:691	160	a code, a size, an index or a step	
-left	landform::EPS	0	crates/isostate-core/src/landform.rs:835	2e-4	a tolerance of the arithmetic	Fall given to a filled hollow per node spacing, metres: enough to order the nodes, too little to see.
-left	landform::LandParams::AT_START	0	crates/isostate-core/src/landform.rs:119	crate::params::AtStart::Whole	not a number	
-left	landform::LandParams::SWITCH	0	crates/isostate-core/src/landform.rs:118	Some("..")	not a number	
-left	landform::N8	0	crates/isostate-core/src/landform.rs:294	[(-1, -1, std::f64::consts::SQRT_2), (0, -1, 1.0), (1, -1, std::f64::consts::SQRT_2), (-1, 0, 1.0), (1, 0, 1.0), (-1,...	a code, a size, an index or a step	The eight neighbours as (dx, dy, distance in node spacings).
-left	landform::ROCK_ALLUVIUM	0	crates/isostate-core/src/landform.rs:470	6	a code, a size, an index or a step	
-left	landform::ROCK_BAND	0	crates/isostate-core/src/landform.rs:467	3	a code, a size, an index or a step	
-left	landform::ROCK_BASEMENT	0	crates/isostate-core/src/landform.rs:464	0	a code, a size, an index or a step	Rock at the surface, as `Relief::rock` names it.
-left	landform::ROCK_CAP	0	crates/isostate-core/src/landform.rs:465	1	a code, a size, an index or a step	
-left	landform::ROCK_COAL	0	crates/isostate-core/src/landform.rs:469	5	a code, a size, an index or a step	
-left	landform::ROCK_NAMES	0	crates/isostate-core/src/landform.rs:471	["..", "..", "..", "..", "..", "..", ".."]	not a number	
-left	landform::ROCK_SOFT	0	crates/isostate-core/src/landform.rs:466	2	a code, a size, an index or a step	
-left	landform::ROCK_VALE	0	crates/isostate-core/src/landform.rs:468	4	a code, a size, an index or a step	
+left	landform::Design::fields::NS	0	crates/isostate-core/src/landform.rs:694	160	a code, a size, an index or a step	
+left	landform::EPS	0	crates/isostate-core/src/landform.rs:838	2e-4	a tolerance of the arithmetic	Fall given to a filled hollow per node spacing, metres: enough to order the nodes, too little to see.
+left	landform::LandParams::AT_START	0	crates/isostate-core/src/landform.rs:120	crate::params::AtStart::Whole	not a number	
+left	landform::LandParams::SWITCH	0	crates/isostate-core/src/landform.rs:119	Some("..")	not a number	
+left	landform::N8	0	crates/isostate-core/src/landform.rs:297	[(-1, -1, std::f64::consts::SQRT_2), (0, -1, 1.0), (1, -1, std::f64::consts::SQRT_2), (-1, 0, 1.0), (1, 0, 1.0), (-1,...	a code, a size, an index or a step	The eight neighbours as (dx, dy, distance in node spacings).
+left	landform::ROCK_ALLUVIUM	0	crates/isostate-core/src/landform.rs:473	6	a code, a size, an index or a step	
+left	landform::ROCK_BAND	0	crates/isostate-core/src/landform.rs:470	3	a code, a size, an index or a step	
+left	landform::ROCK_BASEMENT	0	crates/isostate-core/src/landform.rs:467	0	a code, a size, an index or a step	Rock at the surface, as `Relief::rock` names it.
+left	landform::ROCK_CAP	0	crates/isostate-core/src/landform.rs:468	1	a code, a size, an index or a step	
+left	landform::ROCK_COAL	0	crates/isostate-core/src/landform.rs:472	5	a code, a size, an index or a step	
+left	landform::ROCK_NAMES	0	crates/isostate-core/src/landform.rs:474	["..", "..", "..", "..", "..", "..", ".."]	not a number	
+left	landform::ROCK_SOFT	0	crates/isostate-core/src/landform.rs:469	2	a code, a size, an index or a step	
+left	landform::ROCK_VALE	0	crates/isostate-core/src/landform.rs:471	4	a code, a size, an index or a step	
 left	landwater::WET_DRY	0	crates/isostate-core/src/landwater.rs:77	0	a code, a size, an index or a step	A fine node's ground by the water: dry, flood plain, or marsh and fen.
 left	landwater::WET_MARSH	0	crates/isostate-core/src/landwater.rs:79	2	a code, a size, an index or a step	
 left	landwater::WET_PLAIN	0	crates/isostate-core/src/landwater.rs:78	1	a code, a size, an index or a step	
@@ -974,28 +993,28 @@ left	owners::OwnersParams::SWITCH	0	crates/isostate-core/src/owners.rs:63	Some("
 left	owners::PUBLIC	0	crates/isostate-core/src/owners.rs:52	3	a code, a size, an index or a step	
 left	owners::SAVERS	0	crates/isostate-core/src/owners.rs:51	2	a code, a size, an index or a step	
 left	pace::PaceParams::SWITCH	0	crates/isostate-core/src/pace.rs:53	Some("..")	not a number	
-left	params::ABSENTEE_CUT	0	crates/isostate-core/src/params.rs:653	0.2	the default of a setting, counted as the setting	
-left	params::AT_START	0	crates/isostate-core/src/params.rs:523	AtStart::Nothing	not a number	Its names fixed when the island is made, which an edit by hand may not set and the Rules tab offers nothing for: they size the run, or ar...
-left	params::FAMILY_BIRTH_RATE	0	crates/isostate-core/src/params.rs:652	0.15	the default of a setting, counted as the setting	
-left	params::FAMILY_BONUS	0	crates/isostate-core/src/params.rs:641	0.08	the default of a setting, counted as the setting	
-left	params::FAMILY_CONS_INCOME	0	crates/isostate-core/src/params.rs:642	0.7	the default of a setting, counted as the setting	
-left	params::FAMILY_CONS_WEALTH	0	crates/isostate-core/src/params.rs:643	0.01	the default of a setting, counted as the setting	
-left	params::FAMILY_MAX_PRICE_RATIO	0	crates/isostate-core/src/params.rs:650	3.0	the default of a setting, counted as the setting	
-left	params::FAMILY_MAX_SHARE	0	crates/isostate-core/src/params.rs:649	0.25	the default of a setting, counted as the setting	
-left	params::FAMILY_RESERVE_MONTHS	0	crates/isostate-core/src/params.rs:648	3.0	the default of a setting, counted as the setting	
-left	params::FAMILY_SEAT_BONUS	0	crates/isostate-core/src/params.rs:651	0.12	the default of a setting, counted as the setting	
-left	params::FAMILY_START_CASH	0	crates/isostate-core/src/params.rs:647	0.004	the default of a setting, counted as the setting	
-left	params::FAMILY_START_SHARE	0	crates/isostate-core/src/params.rs:646	0.03	the default of a setting, counted as the setting	
-left	params::FORGOTTEN	0	crates/isostate-core/src/params.rs:1067	&["..", ".."]	not a number	Settings that are gone and that an old file may still name: a `params.json` or a TOML file that names one reads as if it did not, and its...
-left	params::ISLAND_H	0	crates/isostate-core/src/params.rs:710	84	a code, a size, an index or a step	
-left	params::ISLAND_W	0	crates/isostate-core/src/params.rs:709	120	a code, a size, an index or a step	The map of the tests' frozen island, cells across and down (`test_island`).
-left	params::LAND_RENT_FLOOR	0	crates/isostate-core/src/params.rs:645	0.5	the default of a setting, counted as the setting	
-left	params::Params::AT_START	0	crates/isostate-core/src/params.rs:482	AtStart::These(&["..", "..", "..", "..", "..", "..", "..", "..", "..", "..", "..", "..", ])	not a number	
-left	params::RETIRED	0	crates/isostate-core/src/params.rs:1033	&[("..", ".."), ("..", ".."), ("..", ".."), ("..", ".."), ("..", ".."), ("..", ".."), ("..", ".."), ("..", ".."), ("....	not a number	Settings that are no longer settings, by the dotted name `--set` gives them, and what each became.
-left	params::RULES	0	crates/isostate-core/src/params.rs:572	&[said::<crate::prices::PriceParams>(".."), said::<crate::engel::EngelParams>(".."), said::<crate::machines::MachineP...	not a number	Every rule of `Params`, by its field's name, in their order: the one place a rule is listed by name.
-left	params::SWITCH	0	crates/isostate-core/src/params.rs:519	None	not a number	The rule's own switch, by its field's name: `enabled` for most, and the one switch of a rule with no `enabled` (`hands.ration`).
-left	params::UNIVERSITY_GAIN	0	crates/isostate-core/src/params.rs:654	0.25	the default of a setting, counted as the setting	
-left	params::YEARS_PURCHASE	0	crates/isostate-core/src/params.rs:644	25.0	the default of a setting, counted as the setting	
+left	params::ABSENTEE_CUT	0	crates/isostate-core/src/params.rs:659	0.2	the default of a setting, counted as the setting	
+left	params::AT_START	0	crates/isostate-core/src/params.rs:528	AtStart::Nothing	not a number	Its names fixed when the island is made, which an edit by hand may not set and the Rules tab offers nothing for: they size the run, or ar...
+left	params::FAMILY_BIRTH_RATE	0	crates/isostate-core/src/params.rs:658	0.15	the default of a setting, counted as the setting	
+left	params::FAMILY_BONUS	0	crates/isostate-core/src/params.rs:647	0.08	the default of a setting, counted as the setting	
+left	params::FAMILY_CONS_INCOME	0	crates/isostate-core/src/params.rs:648	0.7	the default of a setting, counted as the setting	
+left	params::FAMILY_CONS_WEALTH	0	crates/isostate-core/src/params.rs:649	0.01	the default of a setting, counted as the setting	
+left	params::FAMILY_MAX_PRICE_RATIO	0	crates/isostate-core/src/params.rs:656	3.0	the default of a setting, counted as the setting	
+left	params::FAMILY_MAX_SHARE	0	crates/isostate-core/src/params.rs:655	0.25	the default of a setting, counted as the setting	
+left	params::FAMILY_RESERVE_MONTHS	0	crates/isostate-core/src/params.rs:654	3.0	the default of a setting, counted as the setting	
+left	params::FAMILY_SEAT_BONUS	0	crates/isostate-core/src/params.rs:657	0.12	the default of a setting, counted as the setting	
+left	params::FAMILY_START_CASH	0	crates/isostate-core/src/params.rs:653	0.004	the default of a setting, counted as the setting	
+left	params::FAMILY_START_SHARE	0	crates/isostate-core/src/params.rs:652	0.03	the default of a setting, counted as the setting	
+left	params::FORGOTTEN	0	crates/isostate-core/src/params.rs:1074	&["..", ".."]	not a number	Settings that are gone and that an old file may still name: a `params.json` or a TOML file that names one reads as if it did not, and its...
+left	params::ISLAND_H	0	crates/isostate-core/src/params.rs:716	84	a code, a size, an index or a step	
+left	params::ISLAND_W	0	crates/isostate-core/src/params.rs:715	120	a code, a size, an index or a step	The map of the tests' frozen island, cells across and down (`test_island`).
+left	params::LAND_RENT_FLOOR	0	crates/isostate-core/src/params.rs:651	0.5	the default of a setting, counted as the setting	
+left	params::Params::AT_START	0	crates/isostate-core/src/params.rs:487	AtStart::These(&["..", "..", "..", "..", "..", "..", "..", "..", "..", "..", "..", "..", ])	not a number	
+left	params::RETIRED	0	crates/isostate-core/src/params.rs:1040	&[("..", ".."), ("..", ".."), ("..", ".."), ("..", ".."), ("..", ".."), ("..", ".."), ("..", ".."), ("..", ".."), ("....	not a number	Settings that are no longer settings, by the dotted name `--set` gives them, and what each became.
+left	params::RULES	0	crates/isostate-core/src/params.rs:577	&[said::<crate::prices::PriceParams>(".."), said::<crate::engel::EngelParams>(".."), said::<crate::machines::MachineP...	not a number	Every rule of `Params`, by its field's name, in their order: the one place a rule is listed by name.
+left	params::SWITCH	0	crates/isostate-core/src/params.rs:524	None	not a number	The rule's own switch, by its field's name: `enabled` for most, and the one switch of a rule with no `enabled` (`hands.ration`).
+left	params::UNIVERSITY_GAIN	0	crates/isostate-core/src/params.rs:660	0.25	the default of a setting, counted as the setting	
+left	params::YEARS_PURCHASE	0	crates/isostate-core/src/params.rs:650	25.0	the default of a setting, counted as the setting	
 left	pay::CLASSES	0	crates/isostate-core/src/pay.rs:49	["..", "..", "..", ".."]	not a number	The classes reckoned, in the order every table here keeps them.
 left	pay::KINDS	0	crates/isostate-core/src/pay.rs:53	["..", ".."]	not a number	The two kinds, plain (hauling and tending) and schooled (clerking and judging), as groups of the classes.
 left	pay::KIND_OF	0	crates/isostate-core/src/pay.rs:54	[&[0, 1], &[2, 3]]	a code, a size, an index or a step	
@@ -1006,9 +1025,19 @@ left	peopling::PeopleParams::SWITCH	0	crates/isostate-core/src/peopling.rs:114	S
 left	peopling::district_kind::NAMES	0	crates/isostate-core/src/peopling.rs:357	["..", "..", "..", ".."]	not a number	
 left	prices::CRUMB	0	crates/isostate-core/src/prices.rs:381	0.01	the default of a setting, counted as the setting	The game's crumb (`PriceParams::crumb`): a stock smaller than a hundredth of a month of the works' make at full time is no glut.
 left	prices::PriceParams::SWITCH	0	crates/isostate-core/src/prices.rs:91	Some("..")	not a number	
-left	purse::GROWTH_YEARS	0	crates/isostate-core/src/purse.rs:161	10	a code, a size, an index or a step	The years over which the budget reckons how fast pay grows.
-left	purse::MARKS	0	crates/isostate-core/src/purse.rs:823	[1925, 1950, 1975, 2000, 2025]	a reading's: used only where a finished run is read	The years the facts are read at, with the run's last.
-left	purse::StateParams::AT_START	0	crates/isostate-core/src/purse.rs:105	crate::params::AtStart::These(&[".."])	not a number	
+left	purse::GROWTH_YEARS	0	crates/isostate-core/src/purse.rs:339	10	a code, a size, an index or a step	The years over which the budget reckons how fast pay grows.
+left	purse::MARKS	0	crates/isostate-core/src/purse.rs:1052	[1925, 1950, 1975, 2000, 2025]	a reading's: used only where a finished run is read	The years the facts are read at, with the run's last.
+left	purse::StateParams::AT_START	0	crates/isostate-core/src/purse.rs:121	crate::params::AtStart::These(&["..", "..", ".."])	not a number	
+left	purse::history::BOOK_TOML	0	crates/isostate-core/src/purse.rs:188	include_str!("..")	not a number	The book built in.
+left	purse::history::built_in::T	0	crates/isostate-core/src/purse.rs:280	OnceLock::new()	not a number	
+left	purse::history::table_for::FILES	0	crates/isostate-core/src/purse.rs:291	OnceLock::new()	not a number	
+left	rail_course::BANK	0	crates/isostate-core/src/rail_course.rs:94	3	a code, a size, an index or a step	
+left	rail_course::BRIDGE	0	crates/isostate-core/src/rail_course.rs:91	0	a code, a size, an index or a step	
+left	rail_course::CUTTING	0	crates/isostate-core/src/rail_course.rs:95	4	a code, a size, an index or a step	
+left	rail_course::QUANT	0	crates/isostate-core/src/rail_course.rs:604	["..", "..", "..", "..", "..", "..", "..", "..", "..", "..", "..", "..", "..", ".."]	not a number	The columns of the record's table of courses (`quant_table`).
+left	rail_course::STRUCTURES	0	crates/isostate-core/src/rail_course.rs:90	["..", "..", "..", "..", ".."]	not a number	The kinds of structure (`Structure::kind`).
+left	rail_course::TUNNEL	0	crates/isostate-core/src/rail_course.rs:93	2	a code, a size, an index or a step	
+left	rail_course::VIADUCT	0	crates/isostate-core/src/rail_course.rs:92	1	a code, a size, an index or a step	
 left	railways::MAX_PROJECTS	0	crates/isostate-core/src/railways.rs:110	40	a code, a size, an index or a step	Lines that may be building at once.
 left	railways::RailwayParams::SWITCH	0	crates/isostate-core/src/railways.rs:65	Some("..")	not a number	
 left	record::BUILT_YEAR0	0	crates/isostate-core/src/record.rs:103	1645	a tool's or a reader's	`built` counts years from here, in steps of `TownBytes::built_step`.
@@ -1018,7 +1047,7 @@ left	record::HANDS_FLOOR	0	crates/isostate-core/src/record.rs:70	1.0/1024.0	a to
 left	record::HANDS_STEPS	0	crates/isostate-core/src/record.rs:72	10.0	a tool's or a reader's	Steps of the `hands` byte to a doubling.
 left	record::LAYERS	0	crates/isostate-core/src/record.rs:16	["..", "..", "..", "..", "..", "..", "..", "..", ".."]	a tool's or a reader's	
 left	record::RES_UNIT	0	crates/isostate-core/src/record.rs:115	8.0	a tool's or a reader's	People to one step of `res` in a record of the first layout (to 1900).
-left	record::STATIC_FIELDS	0	crates/isostate-core/src/record.rs:756	["..", "..", "..", "..", "..", "..", ".."]	a tool's or a reader's	The resource fields stored once per run, 0 to 255 per cell.
+left	record::STATIC_FIELDS	0	crates/isostate-core/src/record.rs:767	["..", "..", "..", "..", "..", "..", ".."]	a tool's or a reader's	The resource fields stored once per run, 0 to 255 per cell.
 left	record::TOWN_LAYERS	0	crates/isostate-core/src/record.rs:30	["..", "..", ".."]	a tool's or a reader's	towns: three more layers, kept only by a run with `towns.enabled` (a port run's file has none of them).
 left	record::TownBytes::FIRST	0	crates/isostate-core/src/record.rs:147	TownBytes{version:1, step:0}	a tool's or a reader's	
 left	record::TownBytes::SECOND	0	crates/isostate-core/src/record.rs:148	TownBytes{version:2, step:0}	a tool's or a reader's	
@@ -1068,6 +1097,7 @@ left	standing::V010_WHENCE	0	crates/isostate-core/src/standing.rs:1213	".."	a to
 left	standing::WAGES	0	crates/isostate-core/src/standing.rs:618	[("..", ".."), ("..", ".."), ]	a tool's or a reader's	The two wages the growth may be read on, the one read first: (the facts' stem, its words).
 left	standing::WAGE_GROWTH_PCT	0	crates/isostate-core/src/standing.rs:630	1.0	a tool's or a reader's	The least growth a year, per cent, the design asks of the chained wage from 1900 to 1970.
 left	standing::WRITTEN	0	crates/isostate-core/src/standing.rs:1044	{use Class::{Band, Open, Wrong}; use Start::{Both, Landfall, Settled}; [wr("..", Read::Fact(RUNS_FAILED), Kind::Share...	a tool's or a reader's	The written check (the study relay's verdict of 27 November 2026, section 5; docs/rules/standing.md has the table with its sources): band...
+left	state.book_file	0	crates/isostate-core/src/purse.rs:114	String	words	A book in the form of `data/book.toml`, read in place of the one built in under history's book, so that a world may lay its own acts (doc...
 left	sweep::MAX_SEEDS	0	crates/isostate-core/src/sweep.rs:170	10_000	a tool's or a reader's	More seeds than this in one `--seeds` is taken for a slip of the hand (`1-80000` for `1-8`): ten thousand whole runs are already most of ...
 left	sweep::STAR_RUNS	0	crates/isostate-core/src/sweep.rs:1192	4	a tool's or a reader's	A star needs this many runs on each side.
 left	sweep::USAGE	0	crates/isostate-core/src/sweep.rs:64	".."	a tool's or a reader's	
@@ -1101,20 +1131,20 @@ left	traffic::NO_GOOD	0	crates/isostate-core/src/traffic.rs:441	u16::MAX	compute
 left	traffic::RAIL	0	crates/isostate-core/src/traffic.rs:78	2	a code, a size, an index or a step	
 left	traffic::SEA	0	crates/isostate-core/src/traffic.rs:79	3	a code, a size, an index or a step	
 left	traffic::SLOTS	0	crates/isostate-core/src/traffic.rs:73	[(1, 0), (0, 1), (1, 1), (-1, 1)]	a code, a size, an index or a step	A square's four links, as (columns east, rows south) to the neighbour: east, south, south-east, south-west.
-left	transport::BY_BOAT	0	crates/isostate-core/src/transport.rs:288	1	a code, a size, an index or a step	
-left	transport::BY_GROUND	0	crates/isostate-core/src/transport.rs:287	0	a code, a size, an index or a step	How a cell was reached from its predecessor in a search (`Paths::by`): over the ground, off a boat that was loaded at the predecessor, or...
-left	transport::BY_TRAIN	0	crates/isostate-core/src/transport.rs:289	2	a code, a size, an index or a step	
+left	transport::BY_BOAT	0	crates/isostate-core/src/transport.rs:379	1	a code, a size, an index or a step	
+left	transport::BY_GROUND	0	crates/isostate-core/src/transport.rs:378	0	a code, a size, an index or a step	How a cell was reached from its predecessor in a search (`Paths::by`): over the ground, off a boat that was loaded at the predecessor, or...
+left	transport::BY_TRAIN	0	crates/isostate-core/src/transport.rs:380	2	a code, a size, an index or a step	
 left	tree.file	0	crates/isostate-core/src/tree.rs:53	String	words	A file whose stages 1 and on are laid in place of those of the one built in (`data/content.toml`), for trying numbers without building ag...
 left	tree.leave_out	0	crates/isostate-core/src/tree.rs:84	Vec<String>	a type the gauge does not know	Goods, sectors, methods and inventions of the tree's stages 1 and on, by name, that are left out of the run as if they were of a stage no...
 left	tree.world	0	crates/isostate-core/src/tree.rs:95	String	words	A file in the form of `data/content.toml` laid over the tree once the tree is laid, by the same rules: an entry whose name the tree has c...
 left	tree::GAME_STAGE	0	crates/isostate-core/src/tree.rs:40	6	the default of a setting, counted as the setting	The highest stage the overlay has that runs soundly (docs/rules/tree.md).
-left	tree::TreeParams::AT_START	0	crates/isostate-core/src/tree.rs:102	crate::params::AtStart::These(&["..", "..", "..", "..", ".."])	not a number	
+left	tree::TreeParams::AT_START	0	crates/isostate-core/src/tree.rs:115	crate::params::AtStart::These(&["..", "..", "..", "..", "..", ".."])	not a number	
 left	turn_times::N	0	crates/isostate-core/src/turn_times.rs:59	10	a code, a size, an index or a step	
 left	turn_times::NAMES	0	crates/isostate-core/src/turn_times.rs:60	["..", "..", "..", "..", "..", "..", "..", "..", "..", ".."]	not a number	
 left	turn_times::RUN	0	crates/isostate-core/src/turn_times.rs:79	RefCell::new(Sums::default())	not a number	
 left	turn_times::YEAR	0	crates/isostate-core/src/turn_times.rs:78	RefCell::new(Sums::default())	not a number	
 left	turn_times::on::ON	0	crates/isostate-core/src/turn_times.rs:64	OnceLock::new()	not a number	
-left	university::MARKS	0	crates/isostate-core/src/university.rs:687	[1925, 1950, 2000, 2025]	a reading's: used only where a finished run is read	The marks the facts are read at, with the run's last year.
+left	university::MARKS	0	crates/isostate-core/src/university.rs:718	[1925, 1950, 2000, 2025]	a reading's: used only where a finished run is read	The marks the facts are read at, with the run's last year.
 left	util::fmt_g6::P	0	crates/isostate-core/src/util.rs:189	6	a tool's or a reader's	
 left	ways::CANAL	0	crates/isostate-core/src/ways.rs:55	2	a code, a size, an index or a step	`Project::way` of the canals (`canals.rs`).
 left	ways::CELL_M	0	crates/isostate-core/src/ways.rs:107	2000.0	a unit or a scale	A cell's side in metres, for the climb's grades.
@@ -1152,19 +1182,19 @@ year	machines.ramp_from	0	crates/isostate-core/src/machines.rs:80		watched, not 
 year	pace.from	0	crates/isostate-core/src/pace.rs:49		watched, not counted	
 year	pace::BY_MONTH_FROM	0	crates/isostate-core/src/pace.rs:74		watched, not counted	
 year	pay::FROM	0	crates/isostate-core/src/pay.rs:46		watched, not counted	
-year	purse::book::FROM	0	crates/isostate-core/src/purse.rs:141		watched, not counted	
-year	state.book_from	0	crates/isostate-core/src/purse.rs:99		watched, not counted	
+year	state.book_from	0	crates/isostate-core/src/purse.rs:108		watched, not counted	
+year	purse::book::FROM	0	crates/isostate-core/src/purse.rs:158		watched, not counted	
 year	tasks.freeze_from	0	crates/isostate-core/src/tasks.rs:115		watched, not counted	
 year	tasks.ceiling_from	0	crates/isostate-core/src/tasks.rs:168		watched, not counted	
 good	"building" (accounts)	0	crates/isostate-core/src/accounts.rs:84		watched, not counted	
 good	"machinery" (accounts)	0	crates/isostate-core/src/accounts.rs:939		watched, not counted	
 good	"rails" (accounts)	0	crates/isostate-core/src/accounts.rs:939		watched, not counted	
-good	"coal" (canals)	0	crates/isostate-core/src/canals.rs:289		watched, not counted	
-good	"stone" (canals)	0	crates/isostate-core/src/canals.rs:289		watched, not counted	
-good	"bricks" (canals)	0	crates/isostate-core/src/canals.rs:408		watched, not counted	
-good	"clay" (canals)	0	crates/isostate-core/src/canals.rs:408		watched, not counted	
-good	"stone" (canals)	0	crates/isostate-core/src/canals.rs:408		watched, not counted	
-good	"timber" (canals)	0	crates/isostate-core/src/canals.rs:408		watched, not counted	
+good	"coal" (canals)	0	crates/isostate-core/src/canals.rs:320		watched, not counted	
+good	"stone" (canals)	0	crates/isostate-core/src/canals.rs:320		watched, not counted	
+good	"bricks" (canals)	0	crates/isostate-core/src/canals.rs:438		watched, not counted	
+good	"clay" (canals)	0	crates/isostate-core/src/canals.rs:438		watched, not counted	
+good	"stone" (canals)	0	crates/isostate-core/src/canals.rs:438		watched, not counted	
+good	"timber" (canals)	0	crates/isostate-core/src/canals.rs:438		watched, not counted	
 good	"care" (care)	0	crates/isostate-core/src/care.rs:46		watched, not counted	
 good	"care" (care)	0	crates/isostate-core/src/care.rs:47		watched, not counted	
 good	"services" (chronicle)	0	crates/isostate-core/src/chronicle.rs:1201		watched, not counted	
@@ -1174,13 +1204,13 @@ good	"coal" (chronicle)	0	crates/isostate-core/src/chronicle.rs:663		watched, no
 good	"services" (chronicle)	0	crates/isostate-core/src/chronicle.rs:747		watched, not counted	
 good	"coal" (chronicle)	0	crates/isostate-core/src/chronicle.rs:802		watched, not counted	
 good	"coal" (chronicle)	0	crates/isostate-core/src/chronicle.rs:808		watched, not counted	
-good	"steel" (content)	0	crates/isostate-core/src/content.rs:589		watched, not counted	
-good	"steel" (content)	0	crates/isostate-core/src/content.rs:607		watched, not counted	
-good	"machinery" (content)	0	crates/isostate-core/src/content.rs:608		watched, not counted	
-good	"steel" (content)	0	crates/isostate-core/src/content.rs:609		watched, not counted	
-good	"rails" (content)	0	crates/isostate-core/src/content.rs:610		watched, not counted	
-good	"machinery" (content)	0	crates/isostate-core/src/content.rs:611		watched, not counted	
-good	"stone" (courses)	0	crates/isostate-core/src/courses.rs:820		watched, not counted	
+good	"steel" (content)	0	crates/isostate-core/src/content.rs:602		watched, not counted	
+good	"steel" (content)	0	crates/isostate-core/src/content.rs:620		watched, not counted	
+good	"machinery" (content)	0	crates/isostate-core/src/content.rs:621		watched, not counted	
+good	"steel" (content)	0	crates/isostate-core/src/content.rs:622		watched, not counted	
+good	"rails" (content)	0	crates/isostate-core/src/content.rs:623		watched, not counted	
+good	"machinery" (content)	0	crates/isostate-core/src/content.rs:624		watched, not counted	
+good	"stone" (courses)	0	crates/isostate-core/src/courses.rs:821		watched, not counted	
 good	"stone" (crossings)	0	crates/isostate-core/src/crossings.rs:1271		watched, not counted	
 good	"stone" (crossings)	0	crates/isostate-core/src/crossings.rs:1386		watched, not counted	
 good	"machinery" (econ)	0	crates/isostate-core/src/econ.rs:192		watched, not counted	
@@ -1191,7 +1221,7 @@ good	"iron" (families)	0	crates/isostate-core/src/families.rs:59		watched, not c
 good	"building" (families)	0	crates/isostate-core/src/families.rs:63		watched, not counted	
 good	"coal" (families)	0	crates/isostate-core/src/families.rs:82		watched, not counted	
 good	"grain" (far)	0	crates/isostate-core/src/far.rs:167		watched, not counted	
-good	"timber" (far)	0	crates/isostate-core/src/far.rs:426		watched, not counted	
+good	"timber" (far)	0	crates/isostate-core/src/far.rs:442		watched, not counted	
 good	"building" (far)	0	crates/isostate-core/src/far.rs:77		watched, not counted	
 good	"care" (far)	0	crates/isostate-core/src/far.rs:77		watched, not counted	
 good	"services" (far)	0	crates/isostate-core/src/far.rs:77		watched, not counted	
@@ -1202,8 +1232,8 @@ good	"rails" (gauges)	0	crates/isostate-core/src/gauges.rs:418		watched, not cou
 good	"services" (gauges)	0	crates/isostate-core/src/gauges.rs:683		watched, not counted	
 good	"electricals" (ground)	0	crates/isostate-core/src/ground.rs:352		watched, not counted	
 good	"stone" (highways)	0	crates/isostate-core/src/highways.rs:564		watched, not counted	
-good	"stone" (highways)	0	crates/isostate-core/src/highways.rs:674		watched, not counted	
-good	"stone" (highways)	0	crates/isostate-core/src/highways.rs:744		watched, not counted	
+good	"stone" (highways)	0	crates/isostate-core/src/highways.rs:682		watched, not counted	
+good	"stone" (highways)	0	crates/isostate-core/src/highways.rs:752		watched, not counted	
 good	"coal" (island)	0	crates/isostate-core/src/island.rs:378		watched, not counted	
 good	"stone" (island)	0	crates/isostate-core/src/island.rs:380		watched, not counted	
 good	"clay" (island)	0	crates/isostate-core/src/island.rs:381		watched, not counted	
@@ -1263,7 +1293,7 @@ good	"rails" (observer)	0	crates/isostate-core/src/observer.rs:532		watched, not
 good	"steel" (observer)	0	crates/isostate-core/src/observer.rs:532		watched, not counted	
 good	"timber" (observer)	0	crates/isostate-core/src/observer.rs:532		watched, not counted	
 good	"bricks" (observer)	0	crates/isostate-core/src/observer.rs:55		watched, not counted	
-good	"care" (params)	0	crates/isostate-core/src/params.rs:613		watched, not counted	
+good	"care" (params)	0	crates/isostate-core/src/params.rs:618		watched, not counted	
 good	"coal" (peopling)	0	crates/isostate-core/src/peopling.rs:357		watched, not counted	
 good	"iron" (peopling)	0	crates/isostate-core/src/peopling.rs:357		watched, not counted	
 good	"stone" (peopling)	0	crates/isostate-core/src/peopling.rs:357		watched, not counted	
@@ -1271,7 +1301,7 @@ good	"services" (peopling)	0	crates/isostate-core/src/peopling.rs:373		watched, 
 good	"coal" (peopling)	0	crates/isostate-core/src/peopling.rs:636		watched, not counted	
 good	"iron" (peopling)	0	crates/isostate-core/src/peopling.rs:637		watched, not counted	
 good	"stone" (peopling)	0	crates/isostate-core/src/peopling.rs:638		watched, not counted	
-good	"services" (purse)	0	crates/isostate-core/src/purse.rs:598		watched, not counted	
+good	"services" (purse)	0	crates/isostate-core/src/purse.rs:776		watched, not counted	
 good	"rails" (rail)	0	crates/isostate-core/src/rail.rs:33		watched, not counted	
 good	"timber" (rail)	0	crates/isostate-core/src/rail.rs:34		watched, not counted	
 good	"stone" (rail)	0	crates/isostate-core/src/rail.rs:35		watched, not counted	
@@ -1297,9 +1327,9 @@ good	"care" (squares)	0	crates/isostate-core/src/squares.rs:118		watched, not co
 good	"care" (squares)	0	crates/isostate-core/src/squares.rs:129		watched, not counted	
 good	"building" (squares)	0	crates/isostate-core/src/squares.rs:130		watched, not counted	
 good	"services" (squares)	0	crates/isostate-core/src/squares.rs:632		watched, not counted	
-good	"stone" (tree)	0	crates/isostate-core/src/tree.rs:892		watched, not counted	
-good	"building" (university)	0	crates/isostate-core/src/university.rs:493		watched, not counted	
-good	"building" (university)	0	crates/isostate-core/src/university.rs:592		watched, not counted	
+good	"stone" (tree)	0	crates/isostate-core/src/tree.rs:945		watched, not counted	
+good	"building" (university)	0	crates/isostate-core/src/university.rs:524		watched, not counted	
+good	"building" (university)	0	crates/isostate-core/src/university.rs:623		watched, not counted	
 good	"timber" (woods)	0	crates/isostate-core/src/woods.rs:144		watched, not counted	
 good	"clay" (world)	0	crates/isostate-core/src/world.rs:59		watched, not counted	
 good	"coal" (world)	0	crates/isostate-core/src/world.rs:61		watched, not counted	
