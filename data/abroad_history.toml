@@ -9,7 +9,9 @@
 # year kept; 5 kept at their year with an earlier use named) and 7 are not checked against a source read,
 # which those lines say. A line marked "held" names an earlier use that may be the same idea but is not
 # taken, because it differs from what the content's story describes or has no year on record: there the
-# year is the first use in Europe, or of the thing the story names.
+# year is the first use in Europe, or of the thing the story names. The table's years run from 1600 to
+# 2050, so a first use before 1600 (the canal's, managed woodland's) is written 1600 with its own year in
+# the comment: abroad knows such an idea in full by 1750 either way.
 #
 # A use of the tasks rule has no line of its own here: under the switch each waits on an idea of the same
 # name (or on the idea it names), which comes by sea as every idea does. While ideas come by sea the
@@ -45,11 +47,11 @@ ammonia_soda = 1865  # Solvay's works at Couillet makes soda from early 1865 (a 
 tank_furnace = 1867  # not checked against a source read: the Siemens brothers' continuous tank furnace at Dresden; the sources read give 1868, 1870 and a patent of 1872; Barker, The Glassmakers (1977), not opened
 # the land
 improved_husbandry = 1645  # by about 1645 at the latest, when Richard Weston described turnips and clover sown in place of fallow in Flanders and Brabant; no work read gives the first year there (1730 is Townshend's retirement to Raynham): Wikipedia, "Richard Weston (canal builder)" (read December 2026); Mingay, review of Overton, Agricultural Revolution in England 1500-1850 (1996), Reviews in History no. 12
-managed_woodland = 1368  # Peter Stromer sows conifer seed in ploughed furrows on the cut-over Reichswald of Nuremberg, the oldest planted forest (1368 is the usual year; the page read says the mid-14th century); felling in yearly blocks was set down by Carlowitz (1713) and Vierenklee (1767), before Hartig: Deutschlandmuseum, "The death of the father of forestry" (read December 2026); Lowood, "The calculating forester", in The Quantifying Spirit in the 18th Century (1990)
+managed_woodland = 1600  # before the table's first year, so written 1600: in 1368 Peter Stromer sows conifer seed in ploughed furrows on the cut-over Reichswald of Nuremberg, the oldest planted forest (1368 is the usual year; the page read says the mid-14th century); felling in yearly blocks was set down by Carlowitz (1713) and Vierenklee (1767), before Hartig: Deutschlandmuseum, "The death of the father of forestry" (read December 2026); Lowood, "The calculating forester", in The Quantifying Spirit in the 18th Century (1990)
 farm_machinery = 1812  # Trevithick's high-pressure engine of 1811 drives a threshing machine at Trewithen, Cornwall, the first steam engine built for threshing, at work until 1879 (Meikle's threshing machine is of about 1786): Science Museum Group, object co50985 (read December 2026)
 breeding = 1925  # hybrid seed corn first sold, Wallace's Copper Cross, after its trial of 1924 (Iowa's corn was 0.7 per cent hybrid in 1933): Sutch, "Henry Agard Wallace, the Iowa corn yield tests, and the adoption of hybrid corn", NBER Working Paper 14141 (2008)
 # ways
-canal = 984  # Qiao Weiyue's pound lock on China's Grand Canal, the first canal with chamber locks; in Europe the first is at Damme in 1396, the first summit-level canal with pound locks Briare's of 1642, and the Canal du Midi opened in 1681: Wikipedia, "Lock (water navigation)" and "Canal de Briare" (read December 2026). Britain's canal age, from the Bridgewater Canal of 1761, came from its trade, not from news of the idea
+canal = 1600  # before the table's first year, so written 1600: in 984 Qiao Weiyue's pound lock on China's Grand Canal, the first canal with chamber locks; in Europe the first is at Damme in 1396, the first summit-level canal with pound locks Briare's of 1642, and the Canal du Midi opened in 1681: Wikipedia, "Lock (water navigation)" and "Canal de Briare" (read December 2026). Britain's canal age, from the Bridgewater Canal of 1761, came from its trade, not from news of the idea
 railway = 1812  # the Middleton Railway at Leeds, the first line worked commercially by steam locomotives, Murray's on Blenkinsop's rack (the Stockton and Darlington of 1825 was the first public one): Wikipedia, "Middleton Railway" and "Stockton and Darlington Railway" (read December 2026)
 motor_vehicle = 1886  # Benz's Patent-Motorwagen, patented in 1886 and first driven in public at Mannheim on 3 July 1886; it was first sold in 1887, and Benz's first lorry is of 1895: Wikipedia, "Benz Patent-Motorwagen" and "Truck" (read December 2026)
 # after 1850

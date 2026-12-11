@@ -74,9 +74,9 @@ game's golden hashes do not move. Built on 10 December 2026.
 6. **The canal is an idea** (`canal`, laid by the switch, sought while
    `canals.enabled`). Its thresholds are those its survey waited on (coal 3
    million; stone 3 million times the tree's `canal_stone`, 0.35). Its year
-   abroad is 984, the first pound lock, on China's Grand Canal (the Canal du
-   Midi's 1681 until the check of 11 December; either way abroad knows it in
-   full by 1750). `canals::knowledge` reads its find,
+   abroad is written 1600, the table's first year, for the first pound lock,
+   on China's Grand Canal in 984 (the Canal du Midi's 1681 until the check of
+   11 December; either way abroad knows it in full by 1750). `canals::knowledge` reads its find,
    year and town, in place of the survey; what a town knows of the canal still
    spreads by the canal's own rule (a town taught by its canal), and the
    canal's prices are untouched.
