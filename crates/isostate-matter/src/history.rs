@@ -218,8 +218,11 @@ pub fn shares(m: &Menu, allowed: &[bool], p: &Prices, rent: &[f64], theta: f64) 
             if q <= a || !p.p[g].is_finite() {
                 continue;
             }
-            let u = ((c - a * p.p[g]) / (q - a)).max(0.0);
-            cand[g].push((r, u, q - a));
+            let u = (c - a * p.p[g]) / (q - a);
+            if u.is_nan() {
+                continue; // a NaN cost is no price, never a free good
+            }
+            cand[g].push((r, u.max(0.0), q - a));
         }
     }
     for g in 0..ng {
@@ -977,7 +980,11 @@ pub fn books_recursion(m: &Menu, allowed: &[bool], p: &Prices, rent: &[f64]) -> 
             if q <= a || !p.p[g].is_finite() {
                 continue;
             }
-            let u = ((c - a * p.p[g]) / (q - a)).max(0.0);
+            let u = (c - a * p.p[g]) / (q - a);
+            if u.is_nan() {
+                continue; // a NaN cost is no price, never a free good
+            }
+            let u = u.max(0.0);
             let scale = p.p[g].abs().max(1e-300);
             under = under.max((p.p[g] - u) / scale);
             if p.best[g] == Some(r) {

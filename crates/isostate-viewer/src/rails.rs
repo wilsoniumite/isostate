@@ -1,147 +1,102 @@
-//! Railways as engineering. The simulation only knows which cells have track,
-//! and makes it dearer on slopes and over water. Here the railway is made in
-//! three steps, each of which a canal could take in its own way:
+//! Railways as engineering, drawn from the simulation's own line.
 //!
-//! 1. **A course through the cells** (`course.rs`). The line passes each cell
-//!    a little to one side of its middle (where the roads meet and a town has
-//!    its market place), running the way the line through that cell ran when
-//!    it was first laid; every length that meets there, a branch too, leaves
-//!    along that one line, so a junction is a pair of points and not a
-//!    crossroads. Between two cells the line bows toward the ground that
-//!    suits its level and, where it must climb more than its length allows,
-//!    winds to find more length.
-//! 2. **A level under rules** (`profile.rs`). Every cell has one level, settled
-//!    the year its track is laid and kept ever after, so lines meet at one
-//!    level and a branch added later moves nothing. No length climbs more
-//!    than the ruling gradient; the line lies on the ground or above it, and
-//!    under it only in a tunnel; ground too steep for that is climbed by a
-//!    winding length, and at the last by an incline (worked by a stationary
-//!    engine at its head before 1850, by a banking engine from a shed at its
-//!    foot after).
+//! Since roads stage 5c (11 December 2026) the simulation lays each railway's
+//! course itself, the year its line is promoted (the core's rail_course.rs,
+//! docs/rules/rail-course.md): a point in each cell the line passes, kept with
+//! its level so that lines meet at one level and a branch added later moves
+//! nothing, and between two cells' points the formation sample by sample, at
+//! most 140 m apart, each with its level in metres. The record keeps them in
+//! its rail log, and a live game hands them over a year at a time
+//! (`traffic::Ways`, `r.traffic.rails`). The viewer finds no course and no
+//! level of its own. It draws the core's line in three steps:
+//!
+//! 1. **The line.** The links whose two cells have track laid in the year are
+//!    strung into lines between junctions and ends (`course::chains`); each
+//!    link runs on its formation, its corners on the core's squares of 125 m
+//!    eased into curves (`ease`), with points put in every 40 m and their
+//!    levels read straight between the core's. (Where the core's course
+//!    coils, doubling back over its own squares to lose height, the eased
+//!    line is a knot: the core's fault, docs/rules/rail-course.md.)
+//! 2. **What it stands on**, by the core's own rule (`rail_course::class`):
+//!    the formation's level against the core's ground priced as the cheapest
+//!    of its earth, a tunnel and a viaduct, so that each structure is the one
+//!    the course was priced as. The formation is drawn at the height the
+//!    ground's own heights are drawn by (`newland::units`), so when the player
+//!    draws the hills taller (`relief`) the formation stands as much taller
+//!    with them and no structure changes its class. A line in a cutting is
+//!    drawn on the ground, its cut faces either side: the ground's mesh is of
+//!    squares 250 m across, made once a run, and a cutting is 9 to 120 m wide,
+//!    so the mesh cannot be cut for it here, and under the mesh the line would
+//!    not be seen.
 //! 3. **Structures from the difference between level and ground**: a bank
-//!    where the ground falls away, a viaduct of arches where it falls far, a
-//!    girder bridge over a river, a tunnel with a portal at each end (roofed
-//!    over until the hill is high enough to hide a train) where it rises.
+//!    where the ground falls away, a viaduct of arches where the core put one
+//!    (stone in the hills, brick below), a girder bridge over a river, a
+//!    tunnel with a portal at each end; and a banking engine's shed at the foot
+//!    of a long steep bank (a winding engine's house at the head of one laid
+//!    before 1850).
 //!
-//! The drawn track, the earthworks and the trains all read the one level.
-//! What is settled is kept for the run (`Net`), so a year only strings its
-//! lines together from lengths already made.
+//! A record with no rail log (made before 11 December 2026, or by a run with
+//! the course's rule off) has each line drawn straight between the cells'
+//! places, on the ground, with no structure, and the terminal says so once.
 //!
-//! **On the new land** (the core's second island generator, newland.rs) the
-//! relief is real, and two things differ, each only where the ground is the
-//! core's; on the old island every number and every line of track is as it
-//! was.
-//!
-//! - Step 1 chooses where a line passes each cell by the ground, not beside
-//!   the cell's middle: each new line finds its way through its cells on
-//!   squares of 125 m (newland/passing.rs), keeping its level along a valley's
-//!   side, going round a spur, a lake or a tideway where its cells let it and
-//!   crossing a river squarely; a cell is passed where that way passes it, and
-//!   a length's curve is laid along the way. A length that crosses a hollow
-//!   between two ends at one level is never made an incline.
-//! - The rules of step 2 are stated in metres (`metres`) and read through
-//!   the land's one conversion, so that they go on meaning what they mean on
-//!   the old island whatever the relief is raised by (`laws`). A lake's water
-//!   is ground to a line at the lake's own level (`lie`).
+//! Until roads stage 5c the viewer invented the course and its levels itself
+//! (a course through the cells by the ground, `newland/passing.rs`, and one
+//! level a cell under the viewer's own rules, `profile.rs`); on planet 6 a
+//! fifth of that line stood on viaducts up to 1.2 km tall, with inclines of
+//! 1 in 2. Those are gone.
 
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::sync::{Arc, Mutex, OnceLock};
 
 use bevy::math::{Quat, Vec2, Vec3};
 
-use crate::course::{self, Swing};
+use crate::course;
 use crate::look::Look;
 use crate::meshkit::{shade, Builder};
-use crate::profile::{self, Rules};
 use crate::replay::Replay;
 use crate::trains::TrainPath;
 use crate::world::{self, Ground};
 
-/// How steeply a line may climb, in height per unit of length.
-pub const RULING: f32 = 0.085;
-/// The rules the levels are settled by, on the old island: in the viewer's
-/// own heights, where the relief is raised about three times.
-pub const RULES: Rules = Rules { ruling: RULING, ease: 0.9, steep: 0.45, wind: 1.6, wind_steps: 4, high: 0.2, bank: 0.07, tunnel: 0.1 };
-
-/// The same rules as they are meant, in metres of the land itself, which is
-/// how the new land keeps them: each is what the old island's number comes to
-/// with the relief raised three times (0.085 for each cell of length is 57 m
-/// in 2 km). They are read through the land's one conversion
-/// (`newland::rise`), so they go on meaning this whatever the relief is
-/// raised by; at three times they are the old island's to within a hundredth.
-pub mod metres {
-    /// The ruling gradient: 1 in this.
-    pub const RULING_1_IN: f32 = 35.3;
-    /// The steepest an incline may climb: 1 in this.
-    pub const STEEP_1_IN: f32 = 6.67;
-    /// A cell's level may stand this far over its ground before the line must follow the ground more closely.
-    pub const HIGH: f32 = 133.0;
-    /// How long a viaduct may be: a line may stand this high for a short stretch only (less than a cell and all within two of it).
-    pub const BANK: f32 = 47.0;
-    /// Ground that stands this far over the line is bored through and not climbed.
-    pub const TUNNEL: f32 = 67.0;
-    /// A bank higher than this is a viaduct.
-    pub const VIADUCT: f32 = 47.0;
-}
-
-/// The rules a line is laid by on one ground, and the height of bank that is a viaduct there.
-#[derive(Clone, Copy, Debug)]
-pub struct Laws {
-    pub rules: Rules,
-    pub viaduct: f32,
-}
-
-/// The rules for this ground: the old island's as they always were, and the
-/// new land's from their metres.
-pub fn laws(g: &Ground) -> Laws {
-    if g.laid.is_none() {
-        return Laws { rules: RULES, viaduct: VIADUCT };
-    }
-    use crate::newland::rise;
-    let cell = crate::newland::CELL_M;
-    Laws {
-        rules: Rules { ruling: rise(cell / metres::RULING_1_IN), steep: rise(cell / metres::STEEP_1_IN), high: rise(metres::HIGH), bank: rise(metres::BANK), tunnel: rise(metres::TUNNEL), ..RULES },
-        viaduct: rise(metres::VIADUCT),
-    }
-}
 /// How far out a bank's slope reaches from the edge of the bed, where the bed stands `drop` over
 /// the ground (none under it): 1.2 times the drop, at most 0.12. Drawn taller
 /// (`newland::relief`), a bank stands as much taller on the ground it took and no wider, so its
-/// sides are as much steeper.
+/// sides are as much steeper. A cutting's faces reach as far for its depth.
 pub(crate) fn bank_reach(drop: f32) -> f32 {
     (1.2 * drop / crate::newland::relief()).clamp(0.0, 0.12)
 }
 
 /// Height of the rails above their bed.
 const LIFT: f32 = 0.016;
-/// How far apart the points of a line are.
+/// How far apart the points of a line are drawn, in cells (40 m).
 const STEP: f32 = 0.02;
-/// How far to the side of a cell's middle the line passes.
-const BESIDE: f32 = 0.2;
 /// Half the width of the bed.
 const HALF: f32 = 0.026;
-/// A bank higher than this is a viaduct.
-const VIADUCT: f32 = 0.07;
-/// How deep under the ground a train is hidden.
-const HIDDEN: f32 = 0.07;
 
-/// A depth or a height of the line's profile written in the viewer's heights at three times the
-/// relief, as it is drawn now (`newland::steeper`): drawn taller, the line lies where it lay, in
-/// the same tunnels and on the same banks, and only stands taller over the ground.
+/// A depth or a height written in the viewer's heights at three times the relief, as it is
+/// drawn now (`newland::steeper`).
 fn tall(d: f32) -> f32 {
     crate::newland::steeper(d)
 }
-/// How many points between the two cells of a length have a level settled for them.
-const SUBS: usize = 3;
-/// The first year a steep length is worked by a banking engine and not a rope.
+/// The first year a steep bank is worked by a banking engine and not a rope.
 const BANKING_FROM: i32 = 1850;
+/// A stretch of line climbing steeper than this (1 in 45, near the steepest
+/// bank the core lays, 1 in 37.7) for at least `BANKED_RUN` is worked as a
+/// bank: a banking engine's shed at its foot, or a winding engine's house at
+/// its head before 1850. The Lickey incline, 1 in 37.7 for some 3 km, was so
+/// worked. A rule of the drawing, not of the course: the core prices no
+/// grade's working yet.
+const BANKED: f32 = 1.0 / 45.0;
+/// The shortest such stretch, in cells (3 km).
+const BANKED_RUN: f32 = 1.5;
+/// How many points of a tunnel at each mouth the trains' level eases down
+/// from the mouth's to the formation's: inside the hill, so that a train does
+/// not drop to the formation in one step at the portal.
+const MOUTH_EASE: usize = 3;
 /// A curve of less than this radius is tighter than a train can take: the
 /// trains are some 0.15 to 0.24 long (stock.rs).
 const TIGHT: f32 = 0.05;
 /// The length of line a curve's radius is measured over.
 const CURVE_OVER: f32 = 0.08;
-/// The lie of the land bends a line no tighter than this radius.
-const EASY: f32 = 0.07;
 /// Sidings lie beside a line that curves no tighter than this.
 const SIDING_CURVE: f32 = 0.3;
 /// How far the ground under an engine house or a shed may rise over the
@@ -150,10 +105,23 @@ const SIDING_CURVE: f32 = 0.3;
 const STAND_SUNK: f32 = 0.012;
 const STAND_FOOTING: f32 = 0.045;
 
+/// How steeply a line may climb, in the viewer's height for each cell of
+/// length: the steepest bank the core lays (1 in 37.7, `railways::BANK`), as
+/// drawn at the setting `relief`.
+pub fn bank_rise() -> f32 {
+    crate::newland::rise(crate::newland::CELL_M * isostate_core::railways::BANK as f32)
+}
+
+/// A height drawn, as metres of the land (above the shore's stretch).
+fn as_metres(d: f32) -> f32 {
+    d / crate::newland::rise(1.0)
+}
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Kind {
     Grade,
     Embankment,
+    /// in a cutting, which is drawn on the ground with its faces either side (the module's comment says why)
+    Cutting,
     Viaduct,
     /// over a river
     Bridge,
@@ -179,6 +147,9 @@ pub struct Line {
     pub worked: Vec<Worked>,
     /// whether each point lies in the hills, where they build in stone
     pub upland: Vec<bool>,
+    /// how far the line is drawn over the simulation's level, where it is drawn on the ground
+    /// over a cutting (nought elsewhere): the depth of the cutting as drawn
+    pub lifted: Vec<f32>,
 }
 
 /// The line at a cell: where it passes, the way it runs there, and its level.
@@ -211,7 +182,7 @@ pub enum Standing {
 
 pub struct RailYear {
     pub lines: Vec<Line>,
-    /// track being laid: dashed, straight between cell centres
+    /// track being laid, as dashes: along its course where the simulation has laid one
     pub building: Vec<(Vec2, Vec2)>,
     /// the line at each cell that has track
     pub stops: HashMap<usize, Stop>,
@@ -249,7 +220,7 @@ impl RailYear {
             for line in &self.lines {
                 for (i, p) in line.pts.iter().enumerate() {
                     if line.kind[i] != Kind::Tunnel {
-                        take(p.x, p.z, HALF + 0.01 + bank_reach(p.y - line.ground[i]));
+                        take(p.x, p.z, HALF + 0.01 + bank_reach((p.y - line.ground[i]).max(line.lifted[i])));
                     }
                 }
             }
@@ -288,67 +259,32 @@ impl RailYear {
         stations.chain(stands).collect()
     }
 }
+// ------------------------------------------------------------------ what the simulation keeps
 
-// ------------------------------------------------------------------ what is settled and kept
-
-#[derive(Clone, Copy)]
-struct Cell {
-    at: Vec2,
-    /// the way the line runs here (either way along it)
-    dir: Vec2,
-    ground: f32,
-    level: f32,
-    /// the slope of the line here, going the way `dir` points
-    slope: f32,
-    town: bool,
-}
-
-/// A length of line between two neighbouring cells, from `a` to `b`.
-struct Length {
-    a: usize,
-    stage: u8,
-    /// which way along each cell's line it leaves that cell (1 or -1)
-    signs: (f32, f32),
-    /// the year (from the start) it was laid
-    opened: usize,
-    len: f32,
-    /// the levels settled for the points between its ends
-    subs: [f32; SUBS],
+/// A link's course as the simulation laid it: from the point of the link's
+/// own cell to its neighbour's, in cells; the formation's level at each
+/// point in metres (none where a log carries none: drawn on the ground); and
+/// the year its line was promoted.
+struct Laid {
     pts: Vec<Vec2>,
-    level: Vec<f32>,
-    ground: Vec<f32>,
-    /// over a river
-    wet: Vec<bool>,
-    /// under the ground
-    under: Vec<bool>,
+    level: Option<Vec<f32>>,
+    year: i32,
 }
 
-/// The railway as far as it has been worked out: each cell's place and level
-/// and each length's course, as settled the year it was laid.
+/// The rail log as far as it has been read: each cell's point and each
+/// link's course, as the simulation laid them, never moved once laid.
 #[derive(Default)]
 struct Net {
     /// which island and run this is of
     ident: u64,
-    /// the track laid in each year worked out so far
+    /// a number for each year's log read so far (`traffic::Ways::stamp`)
     keys: Vec<u64>,
-    cells: HashMap<usize, Cell>,
-    lengths: HashMap<(usize, usize), Arc<Length>>,
-    /// cells left under the ground or high over it because nothing more could give
-    given_up: usize,
-    /// on the new land: the lie of the land as a line reads it to choose where it passes each cell
-    lie: Option<crate::newland::passing::Lie>,
+    points: HashMap<usize, Vec2>,
+    /// by link (`c * 4 + slot`)
+    courses: BTreeMap<u32, Arc<Laid>>,
 }
 
 static NET: Mutex<Option<Net>> = Mutex::new(None);
-
-fn v2(p: (f32, f32)) -> Vec2 {
-    Vec2::new(p.0, p.1)
-}
-
-/// A number for the track laid in year k (not the track being laid).
-fn laid_key(r: &Replay, k: usize) -> u64 {
-    r.trans[k * r.n..(k + 1) * r.n].iter().fold(1469598103934665603u64, |h, &b| (h ^ (b & 4) as u64).wrapping_mul(1099511628211))
-}
 
 fn ident(r: &Replay, g: &Ground) -> u64 {
     let mut h = 1469598103934665603u64;
@@ -360,6 +296,41 @@ fn ident(r: &Replay, g: &Ground) -> u64 {
         eat(g.hgt[i].to_bits() as u64);
     }
     h
+}
+
+impl Net {
+    /// Read the rail log up to year `k`. A year whose log is not what was
+    /// read before (a take back, another run) starts it again from nothing,
+    /// and a year whose log is the whole book (a live game that missed a
+    /// year) starts from it.
+    fn extend(&mut self, r: &Replay, g: &Ground, k: usize) {
+        let me = ident(r, g);
+        let upto = k.min(r.ny.saturating_sub(1));
+        if self.ident != me || (0..self.keys.len().min(upto + 1)).any(|y| self.keys[y] != r.traffic.rails.stamp(y)) {
+            *self = Net { ident: me, ..Net::default() };
+        }
+        let unit = isostate_core::courses::UNIT;
+        let at = |p: [u16; 2]| Vec2::new(p[0] as f32 / unit, p[1] as f32 / unit);
+        for y in self.keys.len()..=upto {
+            self.keys.push(r.traffic.rails.stamp(y));
+            let Some((whole, year)) = r.traffic.rails.year(y) else { continue };
+            if whole {
+                self.points.clear();
+                self.courses.clear();
+            }
+            for (c, p, _) in year.places {
+                self.points.insert(c as usize, at(p));
+            }
+            for (l, _, course) in year.links {
+                let Some(c) = course else { continue };
+                let pts: Vec<Vec2> = c.pts.iter().map(|&p| at(p)).collect();
+                // (where no way was found the course is the straight line between the two points
+                // at their kept levels, `rail_course::lay_link`, and is drawn so)
+                let level = (c.levels.len() == pts.len()).then(|| c.levels.iter().map(|&v| v as f32 / 10.0).collect());
+                self.courses.insert(l, Arc::new(Laid { pts, level, year: c.year as i32 }));
+            }
+        }
+    }
 }
 
 /// The ground as a line finds it at a spot: the ground itself, and the
@@ -382,384 +353,13 @@ pub(crate) fn lie(g: &Ground, x: f32, z: f32) -> f32 {
     }
 }
 
-/// The ground a line would lie on at a point: the highest under the width of its bed.
-fn bed_ground(g: &Ground, p: Vec2, side: Vec2) -> f32 {
-    let h = |q: Vec2| lie(g, q.x, q.y);
-    h(p).max(h(p + side * 0.022)).max(h(p - side * 0.022)).max(0.0)
-}
-
-impl Net {
-    /// Work out every year up to `k` that has not been yet.
-    fn extend(&mut self, r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize) {
-        let me = ident(r, g);
-        if self.ident != me || self.keys.get(k).is_some_and(|&key| key != laid_key(r, k)) {
-            *self = Net { ident: me, ..Net::default() };
-        }
-        for y in self.keys.len()..=k {
-            self.add_year(r, g, cen, y);
-        }
+/// The ground in metres as the simulation reads it at a spot (`crossings::metres_at` on the
+/// run's land); on a land the record does not carry, the drawn ground read back.
+fn core_metres(r: &Replay, g: &Ground, p: Vec2) -> f32 {
+    match &r.land {
+        Some(land) => land.metres_at(p.x, p.y),
+        None => crate::newland::metres(world::height_at(g, p.x, p.y)),
     }
-
-    fn add_year(&mut self, r: &Replay, g: &Ground, cen: &[(f32, f32)], y: usize) {
-        let key = laid_key(r, y);
-        let same = self.keys.last() == Some(&key);
-        self.keys.push(key);
-        if same {
-            return;
-        }
-        let adj = course::graph(r, y, |v| v & 4 != 0);
-        let tr = &r.trans[y * r.n..(y + 1) * r.n];
-        let fresh: Vec<usize> = (0..r.n).filter(|&c| tr[c] & 4 != 0 && !self.cells.contains_key(&c)).collect();
-        let mut new_links: Vec<(usize, usize)> = Vec::new();
-        for c in 0..r.n {
-            for &m in &adj[c] {
-                if c < m && !self.lengths.contains_key(&(c, m)) {
-                    new_links.push((c, m));
-                }
-            }
-        }
-        if fresh.is_empty() && new_links.is_empty() {
-            return;
-        }
-        let towns: HashSet<usize> = r.header.towns.iter().map(|t| t.node).collect();
-        let laws = laws(g);
-        let rules = laws.rules;
-        // 1. where the line passes each new cell, and the way it runs there: outward from the
-        // lines that are there already, so that each cell can take its neighbour's side
-        let fresh_set: HashSet<usize> = fresh.iter().copied().collect();
-        let mut placed: HashSet<usize> = HashSet::new();
-        let mut queue: VecDeque<usize> = fresh.iter().copied().filter(|&c| adj[c].iter().any(|m| self.cells.contains_key(m))).collect();
-        // on the new land, by the ground: each new line finds its way through its cells
-        // (newland/passing.rs), a cell is passed where that way passes it, and each new
-        // length is laid along the way found for it (`ways`; there are none on the old island)
-        let mut ways: HashMap<(usize, usize), Vec<Vec2>> = HashMap::new();
-        if g.laid.is_some() {
-            queue.clear();
-            placed.extend(fresh.iter().copied());
-            ways = self.place_by_the_ground(g, cen, &adj, &fresh, &new_links, &towns, &laws);
-        }
-        loop {
-            while let Some(c) = queue.pop_front() {
-                if !placed.insert(c) {
-                    continue;
-                }
-                let cell = self.place(g, cen, &adj, c, towns.contains(&c));
-                self.cells.insert(c, cell);
-                for &m in &adj[c] {
-                    if fresh_set.contains(&m) && !placed.contains(&m) {
-                        queue.push_back(m);
-                    }
-                }
-            }
-            match fresh.iter().find(|c| !placed.contains(c)) {
-                Some(&c) => queue.push_back(c),
-                None => break,
-            }
-        }
-        // a line that ends at a new cell comes straight in from where it passes the cell before
-        for &c in fresh.iter().filter(|&&c| adj[c].len() == 1) {
-            let from = self.cells[&adj[c][0]].at;
-            let cell = self.cells.get_mut(&c).unwrap();
-            cell.dir = through(&[(from - cell.at).normalize_or(-cell.dir)]);
-        }
-        // 2. a first course for each new length, by the lie of the land between its two cells
-        // as they stand: straight where its length is enough for the climb, wound where it is
-        // not, an incline where winding is not enough
-        let squares: Vec<Vec2> = towns.iter().map(|&c| v2(cen[c])).collect();
-        let first_level = |c: usize| if fresh_set.contains(&c) { self.cells[&c].ground } else { self.cells[&c].level };
-        // each end of a new length leaves its cell along that cell's line, toward the other
-        // cell. But a line runs through a cell and does not double back on itself there: where
-        // a length would leave the way another length already does and nothing leaves the
-        // other way, it takes the free way and comes round, if the cell has only the two (a
-        // line that ended here and is carried on, or one laid again by another way) or if it
-        // is going off to the side (a branch from the end of a line).
-        let mut out: HashMap<usize, [bool; 2]> = HashMap::new();
-        let mut leave = |c: usize, toward: usize| -> f32 {
-            let cell = &self.cells[&c];
-            let along = cell.dir.dot((self.cells[&toward].at - cell.at).normalize_or_zero());
-            let taken = out.entry(c).or_insert_with(|| {
-                let mut taken = [false; 2];
-                for &m in &adj[c] {
-                    if let Some(l) = self.lengths.get(&(c.min(m), c.max(m))) {
-                        taken[((if l.a == c { l.signs.0 } else { l.signs.1 }) < 0.0) as usize] = true;
-                    }
-                }
-                taken
-            });
-            let mut sign = if along >= 0.0 { 1.0 } else { -1.0 };
-            if taken[(sign < 0.0) as usize] && !taken[(sign > 0.0) as usize] && (adj[c].len() == 2 || along.abs() < 0.5) {
-                sign = -sign;
-            }
-            taken[(sign < 0.0) as usize] = true;
-            sign
-        };
-        let signs: Vec<(f32, f32)> = new_links.iter().map(|&(a, b)| (leave(a, b), leave(b, a))).collect();
-        let mut drafts: Vec<Draft> = new_links
-            .iter()
-            .zip(&signs)
-            .map(|(&(a, b), &signs)| {
-                let (ca, cb) = (self.cells[&a], self.cells[&b]);
-                draft(g, &laws, ways.get(&(a, b)).map(|w| w.as_slice()), a, b, &ca, &cb, signs, first_level(a), first_level(b), 0, &squares)
-            })
-            .collect();
-        // 3. the levels of the new cells and of the points along the new lengths, among the
-        // new and the settled cells they touch. Where the ground cannot be kept to, a length
-        // is wound further or made an incline, laid again, and the levels settled again.
-        let mut region: Vec<usize> = fresh.clone();
-        for &c in &fresh {
-            region.extend(adj[c].iter().copied());
-        }
-        for &(a, b) in &new_links {
-            region.extend([a, b]);
-        }
-        region.sort_unstable();
-        region.dedup();
-        let index: HashMap<usize, usize> = region.iter().enumerate().map(|(i, &c)| (c, i)).collect();
-        let year = r.y0 + y as i32;
-        let longest_tunnel = (SUBS + 1) * if year < 1840 { 1 } else if year < 1870 { 2 } else { 3 };
-        let mut settled;
-        let mut round = 0;
-        // the lengths that winding did not bring down to the ground, which are inclines instead
-        let mut steep = vec![false; drafts.len()];
-        // and, on the new land, those that winding could not help and that have no hill to go up: straight
-        let mut held = vec![false; drafts.len()];
-        loop {
-            let last = round >= 6;
-            let mut nodes: Vec<profile::Node> = region
-                .iter()
-                .map(|&c| {
-                    let cell = &self.cells[&c];
-                    let old = !fresh_set.contains(&c);
-                    // the line must clear the ground along the first of each new length too
-                    let ground = drafts.iter().fold(cell.ground, |g, d| if d.a == c { g.max(d.end_ground[0]) } else if d.b == c { g.max(d.end_ground[1]) } else { g });
-                    // a station stands on the ground, and a line ends on it
-                    let grounded = cell.town || adj[c].len() < 2;
-                    profile::Node {
-                        ground: if old || grounded { cell.ground } else { ground },
-                        fixed: if old { Some(cell.level) } else if grounded { Some(cell.ground) } else { None },
-                        tunnel_ok: !cell.town && adj[c].len() == 2,
-                    }
-                })
-                .collect();
-            let mut edges: Vec<profile::Edge> = Vec::new();
-            for &c in &region {
-                for &m in &adj[c] {
-                    if let (true, Some(&im), Some(old)) = (c < m, index.get(&m), self.lengths.get(&(c, m))) {
-                        let len = self.cells[&c].at.distance(self.cells[&m].at) * 1.02;
-                        edges.push(profile::Edge { a: index[&c], b: im, len, stage: old.stage, new: false, group: usize::MAX - edges.len(), top: old.stage });
-                    }
-                }
-            }
-            for (di, d) in drafts.iter().enumerate() {
-                let first = nodes.len();
-                for k in 0..SUBS {
-                    nodes.push(profile::Node { ground: d.sub_ground[k], fixed: None, tunnel_ok: true });
-                }
-                let whole = self.cells[&d.a].at.distance(self.cells[&d.b].at) * 1.02;
-                let len = whole / (SUBS + 1) as f32;
-                // an incline only where the ground between the two cells is steeper than winding climbs
-                let top = if held[di] {
-                    0
-                } else if steep[di] || (first_level(d.a) - first_level(d.b)).abs() > rules.cap(whole, rules.wind_steps) {
-                    rules.incline()
-                } else {
-                    rules.wind_steps
-                };
-                for k in 0..=SUBS {
-                    let a = if k == 0 { index[&d.a] } else { first + k - 1 };
-                    let b = if k == SUBS { index[&d.b] } else { first + k };
-                    edges.push(profile::Edge { a, b, len, stage: d.stage, new: true, group: di, top });
-                }
-            }
-            settled = profile::settle(&nodes, &mut edges, &rules, longest_tunnel, !last);
-            // the lengths that were made to give are laid again as they now are
-            let mut changed = false;
-            let mut e = edges.iter().filter(|e| e.new);
-            for (di, d) in drafts.iter_mut().enumerate() {
-                let mut stage = e.next().map_or(d.stage, |e| e.stage);
-                for _ in 0..SUBS {
-                    e.next();
-                }
-                // a wound length that still stands in the air for most of its way is no winding
-                // line on a viaduct: it goes straight up the hill, as an incline
-                // and so does one that could not find the length it was to wind to
-                let first = region.len() + di * SUBS;
-                let over = (0..SUBS).filter(|&k| settled.level[first + k] - d.sub_ground[k] > laws.viaduct).count();
-                let short = stage == d.stage && d.len < 0.92 * self.cells[&d.a].at.distance(self.cells[&d.b].at) * 1.02 * rules.wound(stage);
-                if !last && stage > 0 && stage < rules.incline() && (over * 2 > SUBS || short) {
-                    // (on the new land only if it has a hill to go up: a length whose two ends
-                    // stand at levels a straight length can join is crossing a hollow, and an
-                    // incline down into it and up again is no way to cross one. It runs
-                    // straight, on what viaduct the hollow asks for.)
-                    let whole = self.cells[&d.a].at.distance(self.cells[&d.b].at) * 1.02;
-                    if g.laid.is_some() && (settled.level[index[&d.a]] - settled.level[index[&d.b]]).abs() <= rules.cap(whole, 0) {
-                        held[di] = true;
-                        stage = 0;
-                    } else {
-                        steep[di] = true;
-                        stage = rules.incline();
-                    }
-                }
-                if stage != d.stage {
-                    changed = true;
-                    let (ca, cb) = (self.cells[&d.a], self.cells[&d.b]);
-                    let level = |c: usize| settled.level[index[&c]];
-                    *d = draft(g, &laws, ways.get(&(d.a, d.b)).map(|w| w.as_slice()), d.a, d.b, &ca, &cb, d.signs, level(d.a), level(d.b), stage, &squares);
-                }
-            }
-            if !changed || last {
-                break;
-            }
-            round += 1;
-        }
-        self.given_up += settled.given_up;
-        // a length that was wound and then did not need the length it found (what stood in its
-        // way could not be helped by winding) runs straight after all
-        for (di, d) in drafts.iter_mut().enumerate() {
-            if d.stage == 0 || d.stage >= rules.incline() {
-                continue;
-            }
-            let at = region.len() + di * SUBS;
-            let mut levels = vec![settled.level[index[&d.a]]];
-            levels.extend((0..SUBS).map(|k| settled.level[at + k]));
-            levels.push(settled.level[index[&d.b]]);
-            let climb = levels.windows(2).map(|w| (w[0] - w[1]).abs()).fold(0.0, f32::max);
-            let part = self.cells[&d.a].at.distance(self.cells[&d.b].at) * 1.02 / (SUBS + 1) as f32;
-            let stage = (0..d.stage).find(|&s| rules.cap(part, s) >= climb - 1e-5).unwrap_or(d.stage);
-            if stage != d.stage {
-                let (ca, cb) = (self.cells[&d.a], self.cells[&d.b]);
-                *d = draft(g, &laws, ways.get(&(d.a, d.b)).map(|w| w.as_slice()), d.a, d.b, &ca, &cb, d.signs, levels[0], levels[SUBS + 1], stage, &squares);
-            }
-        }
-        let mut under: HashSet<usize> = HashSet::new();
-        for (i, &c) in region.iter().enumerate() {
-            if fresh_set.contains(&c) {
-                self.cells.get_mut(&c).unwrap().level = settled.level[i];
-                if settled.under[i] {
-                    under.insert(c);
-                }
-            }
-        }
-        // 4. the slope of the line at each new cell: level at a station, at the end of a line
-        // and where an incline begins, and elsewhere what the points either side make it
-        let mut slopes: Vec<(usize, f32)> = Vec::new();
-        for &c in &fresh {
-            let cell = self.cells[&c];
-            let mut sides: [Option<(f32, f32, f32)>; 2] = [None, None];
-            let mut flat = cell.town;
-            for &m in &adj[c] {
-                let other = self.cells[&m];
-                let align = cell.dir.dot((other.at - cell.at).normalize_or_zero());
-                // the nearest point along the length to that cell: its level, and how far off it is
-                // and which way along the cell's line the length leaves
-                let (level, dist, stage, sign) = match drafts.iter().position(|d| (d.a, d.b) == (c.min(m), c.max(m))) {
-                    Some(di) => {
-                        let d = &drafts[di];
-                        let k = if d.a == c { 0 } else { SUBS - 1 };
-                        (settled.level[region.len() + di * SUBS + k], d.len / (SUBS + 1) as f32, d.stage, if d.a == c { d.signs.0 } else { d.signs.1 })
-                    }
-                    None => match self.lengths.get(&(c.min(m), c.max(m))) {
-                        Some(l) => (l.subs[if l.a == c { 0 } else { SUBS - 1 }], l.len / (SUBS + 1) as f32, l.stage, if l.a == c { l.signs.0 } else { l.signs.1 }),
-                        None => continue,
-                    },
-                };
-                flat |= stage >= rules.incline();
-                let side = &mut sides[(sign < 0.0) as usize];
-                if side.map_or(true, |s| align.abs() > s.0) {
-                    *side = Some((align.abs(), level - cell.level, dist));
-                }
-            }
-            let lim = rules.ease * rules.ruling;
-            let slope = match sides {
-                [Some(fore), Some(back)] if !flat => ((fore.1 - back.1) / (fore.2 + back.2)).clamp(-lim, lim),
-                _ => 0.0,
-            };
-            slopes.push((c, slope));
-        }
-        for (c, slope) in slopes {
-            self.cells.get_mut(&c).unwrap().slope = slope;
-        }
-        // 5. the profile of each new length along its course
-        for (di, d) in drafts.into_iter().enumerate() {
-            let (ca, cb) = (self.cells[&d.a], self.cells[&d.b]);
-            let at = region.len() + di * SUBS;
-            let subs: [f32; SUBS] = std::array::from_fn(|k| settled.level[at + k]);
-            let mut holes: [bool; SUBS + 2] = [false; SUBS + 2];
-            holes[0] = under.contains(&d.a);
-            holes[SUBS + 1] = under.contains(&d.b);
-            for k in 0..SUBS {
-                holes[k + 1] = settled.under[at + k];
-            }
-            let key = (d.a, d.b);
-            self.lengths.insert(key, Arc::new(finish(d, &rules, &ca, &cb, subs, holes, y)));
-        }
-    }
-
-    /// Where the line passes a cell and the way it runs there, from the track
-    /// about it the year it is laid.
-    fn place(&self, g: &Ground, cen: &[(f32, f32)], adj: &[Vec<usize>], c: usize, town: bool) -> Cell {
-        let mid = v2(cen[c]);
-        let dirs: Vec<Vec2> = adj[c].iter().map(|&m| (v2(cen[m]) - mid).normalize_or(Vec2::X)).collect();
-        let dir = through(&dirs);
-        let perp = Vec2::new(-dir.y, dir.x);
-        let wet = |p: Vec2| world::height_at(g, p.x, p.y) < 0.04 || world::water_dist(g, p.x, p.y) < 0.05;
-        // to one side of the middle: the side its neighbours took, on dry ground
-        let first = if world::hash2(c as i32, 3, 71) < 0.5 { 1.0 } else { -1.0 };
-        let mut best: Option<(f32, Vec2)> = None;
-        for (rank, reach) in [BESIDE, BESIDE * 0.5, 0.0].into_iter().enumerate() {
-            for side in [first, -first] {
-                let off = perp * side * reach;
-                let mut score = rank as f32 * 3.0 + if wet(mid + off) { 10.0 } else { 0.0 } + if side == first { 0.0 } else { 0.5 };
-                for &m in &adj[c] {
-                    if let Some(o) = self.cells.get(&m) {
-                        if (o.at - v2(cen[m])).dot(off) < 0.0 {
-                            score += 1.0;
-                        }
-                    }
-                }
-                if best.map_or(true, |b| score < b.0) {
-                    best = Some((score, mid + off));
-                }
-            }
-        }
-        let at = best.map_or(mid, |b| b.1);
-        // the line clears the highest ground close about the spot, so that whichever way a
-        // length leaves it, now or in years to come, it does not start under the ground
-        let about = (0..8).map(|i| Vec2::from_angle(i as f32 * std::f32::consts::FRAC_PI_4) * 0.07).map(|o| world::height_at(g, at.x + o.x, at.y + o.y)).fold(0.0, f32::max);
-        Cell { at, dir, ground: bed_ground(g, at, perp).max(about).max(0.03), level: 0.0, slope: 0.0, town }
-    }
-
-    /// On the new land: where the line passes each new cell and the way it
-    /// runs there, from the way each new line finds through its cells by the
-    /// ground (newland/passing.rs). The ways are handed back, each from the
-    /// lower-numbered cell of its length to the other.
-    #[allow(clippy::too_many_arguments)]
-    fn place_by_the_ground(&mut self, g: &Ground, cen: &[(f32, f32)], adj: &[Vec<usize>], fresh: &[usize], links: &[(usize, usize)], towns: &HashSet<usize>, laws: &Laws) -> HashMap<(usize, usize), Vec<Vec2>> {
-        use crate::newland::passing;
-        let Net { lie, cells, .. } = self;
-        let lie = lie.get_or_insert_with(|| passing::Lie::new(g));
-        let asked = passing::Asked { g, cen, adj, towns, rules: &laws.rules };
-        let chosen = passing::choose(lie, &asked, fresh, links, &|c| cells.get(&c).map(|cell| cell.at));
-        let placed: Vec<(usize, Cell)> = fresh
-            .iter()
-            .map(|&c| {
-                let (here, dir) = chosen.at.get(&c).copied().unwrap_or((v2(cen[c]), Vec2::X));
-                let perp = Vec2::new(-dir.y, dir.x);
-                // the line clears the ground a little way along it either way, so that a length
-                // does not start under the ground: every length leaves a cell along its one line.
-                // (Not the highest ground all round, as on the old island: on a real hillside
-                // that is the slope above the line, and would stand every cell on a bank.)
-                let along = [-0.07f32, -0.035, 0.035, 0.07].into_iter().map(|d| lie_of(g, here + dir * d)).fold(0.0, f32::max);
-                (c, Cell { at: here, dir, ground: bed_ground(g, here, perp).max(along).max(0.03), level: 0.0, slope: 0.0, town: towns.contains(&c) })
-            })
-            .collect();
-        cells.extend(placed);
-        chosen.ways
-    }
-}
-
-fn lie_of(g: &Ground, p: Vec2) -> f32 {
-    lie(g, p.x, p.y)
 }
 
 /// The way a line runs through a cell, from the ways to the cells it is
@@ -784,337 +384,172 @@ fn through(dirs: &[Vec2]) -> Vec2 {
     }
 }
 
-/// A new length of line as far as its course: where it runs, and the ground
-/// along it.
-struct Draft {
-    a: usize,
-    b: usize,
-    stage: u8,
-    /// which way along each cell's line it leaves that cell (1 or -1)
-    signs: (f32, f32),
-    pts: Vec<Vec2>,
-    /// the distance along it to each point, and its whole length
-    s: Vec<f32>,
-    len: f32,
-    /// the ground under each point, at its middle and under the width of the bed; the least the
-    /// line may lie at there (the bed's ground, and clear of a river where it crosses one); and
-    /// whether the point is over a river
-    ground: Vec<f32>,
-    bed: Vec<f32>,
-    floor: Vec<f32>,
-    wet: Vec<bool>,
-    /// the highest ground about each of the points between its ends whose level is settled, and by each end
-    sub_ground: [f32; SUBS],
-    end_ground: [f32; 2],
+/// Whether the railways of this run are drawn from the simulation's rail
+/// log: wherever the run keeps one (`traffic::Ways::kept`).
+pub fn logged(r: &Replay) -> bool {
+    r.traffic.rails.kept()
 }
 
-/// Choose the course of a length of line from cell `a` to cell `b`, whose
-/// levels are `la` and `lb` for now. `signs` is which way along each cell's
-/// line the length leaves it.
-#[allow(clippy::too_many_arguments)]
-fn draft(g: &Ground, laws: &Laws, way: Option<&[Vec2]>, a_cell: usize, b_cell: usize, a: &Cell, b: &Cell, signs: (f32, f32), la: f32, lb: f32, stage: u8, squares: &[Vec2]) -> Draft {
-    let rules = &laws.rules;
-    let chord = a.at.distance(b.at).max(1e-3);
-    let (sa, sb) = signs;
-    let ends = course::Ends { a: a.at, da: a.dir * sa, b: b.at, db: -b.dir * sb };
-    let incline = stage >= rules.incline();
-    let near: Vec<Vec2> = squares.iter().copied().filter(|s| s.distance(a.at) < 2.0).collect();
-    let new_land = g.laid.is_some();
-    // what a point of the course costs: how far the ground there is from the line's level (a cut
-    // more than a fill: the ground cannot be dug), a river under it, a market place in its way
-    let cost = |p: Vec2, t: f32| -> f32 {
-        // (as the rules read it: drawn taller, `newland::relief`, the course is the same)
-        let dev = (lie(g, p.x, p.y) - (la + (lb - la) * t)) / crate::newland::relief();
-        // (and once the line is up on a viaduct, a little less height is not worth a bend)
-        let mut c = if dev > 0.0 { 3.0 * dev.min(0.3) } else { (-dev).min(0.05) + 0.2 * (-dev - 0.05).clamp(0.0, 0.25) };
-        if world::water_dist(g, p.x, p.y) < 0.02 {
-            c += 0.06;
-        }
-        if near.iter().any(|sq| sq.distance(p) < 0.13) {
-            c += 0.6;
-        }
-        // on the new land the sea's arms and the lakes are where the core put them, and a line
-        // goes round them wherever it can
-        if new_land && world::height_at(g, p.x, p.y) < 0.0 {
-            c += 3.0;
-        }
-        // and it keeps to the way it found through its cells by the ground (unless it is to
-        // wind, which is to leave that way from side to side to find length)
-        if let Some(way) = way {
-            let off = crate::newland::passing::off_way(way, p);
-            c += 6.0 * off * off;
-        }
-        c
-    };
-    // a length that must find length swings from side to side as far as it needs to
-    let want = chord * 1.02 * rules.wound(stage);
-    let scale = chord.min(1.2);
-    let mut swing = Swing::default();
-    if stage > 0 && !incline {
-        let mut best = f32::MAX;
-        for ess in [-0.4f32, -0.3, -0.2, -0.1, 0.0, 0.1, 0.2, 0.3, 0.4] {
-            for wave in [-0.2f32, -0.1, 0.0, 0.1, 0.2] {
-                let sw = Swing { bow: 0.0, ess: ess * scale, wave: wave * scale };
-                let pts = course::curve(&ends, sw, &[], 48);
-                let len = course::length(&pts);
-                let fit: f32 = pts.iter().enumerate().map(|(i, p)| cost(*p, i as f32 / 48.0)).sum::<f32>() / 49.0;
-                // a winding tighter than a train can take is no way to find length
-                let hooked = 4.0 * (1.0 - course::tightest(&pts, CURVE_OVER) / TIGHT).max(0.0);
-                let c = fit + hooked + 2.0 * (want - len).max(0.0) / chord + 0.15 * (len - want).max(0.0) / chord + 0.02 * (ess.abs() + wave.abs());
-                if c < best {
-                    best = c;
-                    swing = sw;
+/// The way from cell `a` to its neighbour `b` as year `k`'s line is drawn
+/// on it: the simulation's course from the one's point to the other's with
+/// its levels in metres and its line's year, or, where the run keeps no rail
+/// log (or none for this link), straight between the cells' places with no
+/// levels.
+fn link_way(r: &Replay, g: &Ground, cen: &[(f32, f32)], net: &Net, k: usize, a: usize, b: usize) -> (Vec<Vec2>, Option<Vec<f32>>, i32) {
+    if let Some((o, s)) = isostate_core::traffic::link(r.w, a.min(b), a.max(b)) {
+        if let Some(laid) = net.courses.get(&((o * 4 + s) as u32)) {
+            let forward = o == a;
+            let mut pts = laid.pts.clone();
+            let mut level = laid.level.clone();
+            if !forward {
+                pts.reverse();
+                if let Some(l) = level.as_mut() {
+                    l.reverse();
                 }
             }
+            return (pts, level, laid.year);
         }
     }
-    // and every length lies to one side or the other of that as the land lies (on the new land
-    // at twice as many places along it: the spurs and hollows there are the size they are)
-    let stations = if new_land { 9 } else { 5 };
-    let mut reach = if swing == Swing::default() { 0.3 * scale } else { 0.12 * scale };
-    let mut lie = course::seek(&ends, swing, stations, reach, &cost);
-    // but not so as to bend it tighter than a train takes easily (or than its winding does):
-    // a shift to the inside of a curve tightens it, and far enough makes a hook of it
-    let easy = EASY.min(course::tightest(&course::curve(&ends, swing, &[], 48), CURVE_OVER));
-    while course::tightest(&course::curve(&ends, swing, &lie, 48), CURVE_OVER) < easy - 1e-4 {
-        reach *= 0.5;
-        lie = course::seek(&ends, swing, stations, if reach < 0.03 { 0.0 } else { reach }, &cost);
+    let place = |c: usize| net.points.get(&c).copied().unwrap_or_else(|| crate::network::ways_meet(r, g, cen, k, c));
+    (vec![place(a), place(b)], None, r.y0 + k as i32)
+}
+
+/// The points of a way every `STEP` or closer, its levels read straight between its own (and
+/// its years, a point's the one's before it).
+fn densify(pts: &[Vec2], level: &[f32], year: &[i32]) -> (Vec<Vec2>, Vec<f32>, Vec<i32>) {
+    let (mut out, mut lev, mut yr) = (vec![pts[0]], vec![level[0]], vec![year[0]]);
+    for i in 1..pts.len() {
+        let (a, b) = (pts[i - 1], pts[i]);
+        let n = ((a.distance(b) / STEP).ceil() as usize).max(1);
+        for q in 1..=n {
+            let t = q as f32 / n as f32;
+            out.push(a.lerp(b, t));
+            lev.push(level[i - 1] + (level[i] - level[i - 1]) * t);
+            yr.push(if q == n { year[i] } else { year[i - 1] });
+        }
     }
-    // On the new land a curve laid so, a station every 400 m and nine places to lie at each,
-    // can still cut the corner of a bay that the way it follows went round. Where it lies over
-    // standing water, each station in turn is moved a little either way if that takes more of
-    // the curve off the water and bends it no tighter than a train takes easily.
-    if new_land {
-        let over_water = |lie: &[f32]| course::curve(&ends, swing, lie, 96).iter().filter(|p| world::height_at(g, p.x, p.y) < 0.0).count();
-        let mut wet = over_water(&lie);
-        for _ in 0..2 {
-            if wet == 0 {
-                break;
-            }
-            for k in 0..lie.len() {
-                let here = lie[k];
-                let mut best = (wet, here);
-                for shift in [-0.02f32, 0.02, -0.04, 0.04, -0.06, 0.06, -0.08, 0.08] {
-                    lie[k] = here + shift;
-                    if course::tightest(&course::curve(&ends, swing, &lie, 48), CURVE_OVER) < easy - 1e-4 {
-                        continue;
-                    }
-                    let now = over_water(&lie);
-                    if now < best.0 {
-                        best = (now, here + shift);
-                    }
+    (out, lev, yr)
+}
+
+/// How many times a line's corners are cut (`ease`).
+const EASE_ROUNDS: usize = 2;
+
+/// A line's corners eased: each corner cut a quarter of the way along the
+/// lengths either side of it, `EASE_ROUNDS` times over (Chaikin's way), its
+/// two ends kept and its levels and years cut with it. The simulation's course
+/// turns on its squares of 125 m, by 18 to 45 degrees a corner and more where
+/// two links meet at a cell's point; eased, a corner of 45 degrees between two
+/// samples 140 m apart is a curve of about 100 m radius, the tightest a train
+/// takes (`TIGHT`), and the line passes within some 30 m of the corner.
+fn ease(pts: &[Vec2], level: &[f32], year: &[i32]) -> (Vec<Vec2>, Vec<f32>, Vec<i32>) {
+    let (mut p, mut l, mut y) = (pts.to_vec(), level.to_vec(), year.to_vec());
+    for _ in 0..EASE_ROUNDS {
+        let n = p.len();
+        if n < 3 {
+            break;
+        }
+        let (mut np, mut nl, mut ny) = (vec![p[0]], vec![l[0]], vec![y[0]]);
+        for i in 0..n - 1 {
+            // (not the quarter by the first point, nor the three quarters by the last: the ends stay)
+            for t in [0.25f32, 0.75] {
+                if (t < 0.5 && i == 0) || (t > 0.5 && i + 2 == n) {
+                    continue;
                 }
-                (wet, lie[k]) = best;
+                np.push(p[i].lerp(p[i + 1], t));
+                nl.push(l[i] + (l[i + 1] - l[i]) * t);
+                ny.push(if t < 0.5 { y[i] } else { y[i + 1] });
             }
         }
+        np.push(p[n - 1]);
+        nl.push(l[n - 1]);
+        ny.push(y[n - 1]);
+        (p, l, y) = (np, nl, ny);
     }
-    let rough = course::length(&course::curve(&ends, swing, &lie, 24));
-    let n = ((rough / STEP).ceil() as usize).max(2 * (SUBS + 1));
-    let pts = course::curve(&ends, swing, &lie, n);
-    let s = course::along(&pts);
-    let len = s[n].max(1e-3);
-    let side = |i: usize| -> Vec2 {
-        let d = (pts[(i + 1).min(n)] - pts[i.saturating_sub(1)]).normalize_or(ends.da);
-        Vec2::new(-d.y, d.x)
-    };
-    let ground: Vec<f32> = pts.iter().map(|&p| lie_of(g, p)).collect();
-    let water: Vec<f32> = pts.iter().map(|p| world::water_dist(g, p.x, p.y)).collect();
-    // over a river (on the new land `water` has the lakes too, and a lake is no river to put a girder over)
-    let wet: Vec<bool> = pts.iter().map(|&p| g.water.dist(p) < 0.012).collect();
-    // the ground under the bed, and clear of a river where it crosses one
-    let bed: Vec<f32> = (0..=n).map(|i| bed_ground(g, pts[i], side(i))).collect();
-    let floor: Vec<f32> = (0..=n).map(|i| bed[i] + if water[i] < 0.03 { tall(0.05) } else { 0.0 }).collect();
-    let highest = |from: f32, to: f32| -> f32 { (0..=n).filter(|&i| s[i] >= from * len - 1e-4 && s[i] <= to * len + 1e-4).map(|i| floor[i]).fold(0.0, f32::max) };
-    let part = 1.0 / (SUBS + 1) as f32;
-    let sub_ground = std::array::from_fn(|k| highest((k as f32 + 0.5) * part, (k as f32 + 1.5) * part));
-    let end_ground = [highest(0.0, 0.5 * part), highest(1.0 - 0.5 * part, 1.0)];
-    Draft { a: a_cell, b: b_cell, stage, signs: (sa, sb), pts, s, len, ground, bed, floor, wet, sub_ground, end_ground }
+    (p, l, y)
 }
 
-/// Give a drafted length its level: a smooth curve through the levels
-/// settled for its two cells and the points between, lifted over what ground
-/// stands above it, and under the ground only where `holes` says a tunnel is
-/// (at each of the settled points, the two cells among them).
-fn finish(d: Draft, rules: &Rules, a: &Cell, b: &Cell, subs: [f32; SUBS], holes: [bool; SUBS + 2], opened: usize) -> Length {
-    let Draft { pts, s, len, ground, bed, floor, wet, .. } = d;
-    let n = pts.len() - 1;
-    let incline = d.stage >= rules.incline();
-    let ruling = rules.ruling;
-    // the settled points: how far along each is, its level, and the slope there
-    let m = SUBS + 1;
-    let at: Vec<f32> = (0..=m).map(|k| len * k as f32 / m as f32).collect();
-    let mut h = vec![a.level];
-    h.extend(subs);
-    h.push(b.level);
-    let lim = if incline { f32::MAX } else { 0.9 * ruling };
-    let slope: Vec<f32> = (0..=m)
-        .map(|k| if k == 0 { d.signs.0 * a.slope } else if k == m { -d.signs.1 * b.slope } else { ((h[k + 1] - h[k - 1]) / (at[k + 1] - at[k - 1])).clamp(-lim, lim) })
-        .collect();
-    let curve = |x: f32, straight: bool| -> f32 {
-        let k = ((x / len * m as f32).floor() as usize).min(m - 1);
-        let (span, u) = (at[k + 1] - at[k], ((x - at[k]) / (at[k + 1] - at[k])).clamp(0.0, 1.0));
-        if straight { h[k] + (h[k + 1] - h[k]) * u } else { profile::hermite(h[k], h[k + 1], slope[k] * span, slope[k + 1] * span, u) }
-    };
-    let mut smooth: Vec<f32> = s.iter().map(|&x| curve(x, false)).collect();
-    let steepest = (1..=n).map(|i| (smooth[i] - smooth[i - 1]).abs() / (s[i] - s[i - 1]).max(1e-6)).fold(0.0, f32::max);
-    if !incline && steepest > ruling {
-        // straight from one settled level to the next, which is within the gradient
-        smooth = s.iter().map(|&x| curve(x, true)).collect();
-    }
-    let grad = if incline { (0..m).map(|k| 1.6 * (h[k + 1] - h[k]).abs() / (at[k + 1] - at[k])).fold(ruling, f32::max) } else { ruling };
-    // a tunnel about each settled point that is to be in one: from where the hill is deepest
-    // over the line there, out to where the line comes to the surface. (The hill is the ground
-    // itself: the room a river asks for over its water is no hill, and is never bored.)
-    let mut under = vec![false; n + 1];
-    for k in (0..=m).filter(|&k| holes[k]) {
-        let (lo, hi) = (at[k] - 0.5 * len / m as f32, at[k] + 0.5 * len / m as f32);
-        let Some(deep) = (0..=n).filter(|&i| s[i] >= lo && s[i] <= hi).max_by(|&i, &j| (bed[i] - smooth[i]).total_cmp(&(bed[j] - smooth[j]))) else { continue };
-        if bed[deep] - smooth[deep] <= tall(HIDDEN) {
-            continue;
-        }
-        let (mut i, mut j) = (deep, deep);
-        while i > 0 && bed[i - 1] - smooth[i - 1] > tall(0.012) {
-            i -= 1;
-        }
-        while j < n && bed[j + 1] - smooth[j + 1] > tall(0.012) {
-            j += 1;
-        }
-        under[i..=j].fill(true);
-    }
-    // elsewhere the line lies on the ground or over it
-    let mut least: Vec<f32> = (0..=n).map(|i| if under[i] { smooth[i] } else { floor[i].max(smooth[i]) }).collect();
-    for i in 0..=n {
-        // the two ends are where their cells have them, and the line can only climb so fast from there
-        let reach = (a.level + grad * s[i]).min(b.level + grad * (len - s[i]));
-        if least[i] > reach {
-            least[i] = reach;
-            // ground that the line cannot get over is roofed (a river it cannot get so far
-            // over is crossed lower)
-            if bed[i] - reach > tall(0.006) {
-                under[i] = true;
-            }
-        }
-    }
-    least[0] = a.level;
-    least[n] = b.level;
-    // a point or two just under the grass is not worth an arch
-    let mut i = 0;
-    while i <= n {
-        let mut j = i;
-        while j < n && under[j + 1] == under[i] {
-            j += 1;
-        }
-        if under[i] && j - i < 2 && (i..=j).all(|q| bed[q] - least[q] < LIFT) {
-            under[i..=j].fill(false);
-        }
-        i = j + 1;
-    }
-    let level = profile::raise(&s, &least, grad);
-    Length { a: d.a, stage: d.stage, signs: d.signs, opened, len, subs, pts, level, ground, wet, under }
-}
-
-/// What the line stands on at each point, with short runs merged into their
-/// neighbours so that a viaduct is never a stub.
-fn classify(pts: &[Vec3], ground: &[f32], wet: &[bool], under: &[bool], viaduct: f32) -> Vec<Kind> {
-    let n = pts.len();
-    let mut kind: Vec<Kind> = (0..n)
-        .map(|i| {
-            let d = pts[i].y - ground[i];
-            if under[i] {
-                Kind::Tunnel
-            } else if wet[i] {
-                Kind::Bridge
-            } else if d > viaduct {
-                Kind::Viaduct
-            } else if d > tall(0.006) {
-                Kind::Embankment
-            } else {
-                Kind::Grade
-            }
-        })
-        .collect();
-    let runs = |kind: &[Kind]| -> Vec<(usize, usize)> {
-        let mut out = Vec::new();
-        let mut i = 0;
-        while i < n {
-            let mut j = i;
-            while j + 1 < n && kind[j + 1] == kind[i] {
-                j += 1;
-            }
-            out.push((i, j));
-            i = j + 1;
-        }
-        out
-    };
-    // a viaduct shorter than this is a bank
-    for (i, j) in runs(&kind) {
-        if kind[i] == Kind::Viaduct && pts[i].distance(pts[j]) < 0.14 {
-            let by_water = (i > 0 && kind[i - 1] == Kind::Bridge) || (j + 1 < n && kind[j + 1] == Kind::Bridge);
-            if !by_water {
-                kind[i..=j].fill(Kind::Embankment);
-            }
-        }
-    }
-    // a viaduct that comes to a river carries on over it
-    for (i, j) in runs(&kind) {
-        if kind[i] == Kind::Bridge && ((i > 0 && kind[i - 1] == Kind::Viaduct) || (j + 1 < n && kind[j + 1] == Kind::Viaduct)) {
-            kind[i..=j].fill(Kind::Viaduct);
-        }
-    }
-    kind
-}
+/// Said once a program: a record that keeps no rail log is drawn straight.
+static SAID_UNLOGGED: std::sync::Once = std::sync::Once::new();
 
 fn build_year(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize) -> RailYear {
-    let adj = course::graph(r, k, |v| v & 4 != 0);
-    let laws = laws(g);
+    let (w, h, n) = (r.w, r.h, r.n);
+    let tr = &r.trans[k * n..(k + 1) * n];
+    let towns: HashSet<usize> = r.header.towns.iter().map(|t| t.node).collect();
+    let logged = logged(r);
     let mut guard = NET.lock().unwrap();
     let net = guard.get_or_insert_with(Net::default);
-    net.extend(r, g, cen, k);
+    // which cells are joined: the links with a course whose two cells have track laid; or, with
+    // no rail log, the cells with track and their neighbours (a diagonal only where no pair of
+    // straight links joins the two)
+    let adj = if logged {
+        net.extend(r, g, k);
+        let mut adj: Vec<Vec<usize>> = vec![Vec::new(); n];
+        for &l in net.courses.keys() {
+            let (c, slot) = ((l / 4) as usize, (l % 4) as usize);
+            let Some(m) = isostate_core::traffic::other_end(w, h, c, slot) else { continue };
+            if tr[c] & 4 != 0 && tr[m] & 4 != 0 {
+                adj[c].push(m);
+                adj[m].push(c);
+            }
+        }
+        adj
+    } else {
+        // (no course of another record's log is read for this one)
+        *net = Net::default();
+        let adj = course::graph(r, k, |v| v & 4 != 0);
+        if adj.iter().any(|a| !a.is_empty()) {
+            SAID_UNLOGGED.call_once(|| {
+                eprintln!("this record keeps no rail log (the simulation has laid the railway's course since 11 December 2026): its railways are drawn straight between the cells' places, on the ground, with no structure");
+            });
+        }
+        adj
+    };
     let mut lines = Vec::new();
+    // the line at each cell it passes: where, its level as drawn, and the ways it leaves by
+    let mut at_cell: HashMap<usize, (Vec2, f32, Vec<Vec2>)> = HashMap::new();
     for cells in course::chains(&adj) {
         if cells.len() < 2 {
             continue;
         }
-        let (mut pts, mut ground, mut wet, mut under, mut worked) = (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
-        for w in cells.windows(2) {
-            let Some(len) = net.lengths.get(&(w[0].min(w[1]), w[0].max(w[1]))) else { continue };
-            let how = if len.stage < RULES.incline() {
-                Worked::Plain
-            } else if r.y0 + (len.opened as i32) < BANKING_FROM {
-                Worked::Rope
-            } else {
-                Worked::Bank
-            };
-            let m = len.pts.len();
-            let forward = len.a == w[0];
-            for q in 0..m {
-                // the end of one length is the start of the next
-                if q == 0 && !pts.is_empty() {
-                    continue;
-                }
-                let i = if forward { q } else { m - 1 - q };
-                pts.push(Vec3::new(len.pts[i].x, len.level[i], len.pts[i].y));
-                ground.push(len.ground[i]);
-                wet.push(len.wet[i]);
-                under.push(len.under[i]);
-                worked.push(how);
+        // the ways from cell to cell, one after another, the end of one the start of the next
+        let (mut pts, mut level, mut opened, mut joints) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+        for pair in cells.windows(2) {
+            let (way, lev, year) = link_way(r, g, cen, net, k, pair[0], pair[1]);
+            let lev = lev.unwrap_or_else(|| vec![f32::NAN; way.len()]);
+            let skip = if pts.is_empty() { 0 } else { 1 };
+            joints.push(*way.first().unwrap_or(&Vec2::ZERO));
+            pts.extend_from_slice(&way[skip..]);
+            level.extend_from_slice(&lev[skip..]);
+            opened.extend(std::iter::repeat_n(year, way.len() - skip));
+        }
+        joints.push(*pts.last().unwrap_or(&Vec2::ZERO));
+        // the course's corners on its squares of 125 m eased into curves a train takes (a line
+        // drawn with no log runs straight from place to place, and is not)
+        let (pts, level, opened) = if logged { ease(&pts, &level, &opened) } else { (pts, level, opened) };
+        let (pts, level, opened) = densify(&pts, &level, &opened);
+        let line = stand_on(r, g, &pts, &level, &opened);
+        // each cell where the line passes nearest its point (its ends at their points)
+        let mut from = 0;
+        for (j, &at) in joints.iter().enumerate() {
+            let c = cells[j];
+            let near = from..(from + 800).min(pts.len());
+            let i = if j + 1 == joints.len() { pts.len() - 1 } else { near.min_by(|&a, &b| pts[a].distance_squared(at).total_cmp(&pts[b].distance_squared(at))).unwrap_or(from) };
+            from = i;
+            let p = Vec2::new(line.pts[i].x, line.pts[i].z);
+            let entry = at_cell.entry(c).or_insert((p, line.pts[i].y, Vec::new()));
+            for q in [i.checked_sub(1), Some(i + 1).filter(|&q| q < line.pts.len())].into_iter().flatten() {
+                entry.2.push((Vec2::new(line.pts[q].x, line.pts[q].z) - p).normalize_or(Vec2::X));
             }
         }
-        if pts.len() < 2 {
-            continue;
-        }
-        let kind = classify(&pts, &ground, &wet, &under, laws.viaduct);
-        let upland = pts.iter().map(|p| r.terrain[(p.z.floor().max(0.0) as usize).min(r.h - 1) * r.w + (p.x.floor().max(0.0) as usize).min(r.w - 1)] >= 2).collect();
-        lines.push(Line { pts, ground, kind, worked, upland });
+        lines.push(line);
     }
-    let stops = (0..r.n)
-        .filter(|&c| r.trans[k * r.n + c] & 4 != 0)
-        .filter_map(|c| net.cells.get(&c).map(|cell| (c, Stop { at: cell.at, dir: cell.dir, level: cell.level, ways: adj[c].len(), town: cell.town })))
+    let stops = at_cell
+        .into_iter()
+        .filter(|(c, _)| tr[*c] & 4 != 0)
+        .map(|(c, (at, level, dirs))| (c, Stop { at, dir: through(&dirs), level, ways: adj[c].len(), town: towns.contains(&c) }))
         .collect();
-    drop(guard);
-    // track being laid
-    let (w, h, n) = (r.w, r.h, r.n);
-    let tr = &r.trans[k * n..(k + 1) * n];
+    // track being laid: dashed, along its course where the simulation has laid one, straight
+    // between the cells' middles where not
     let bit = |x: isize, y: isize, m: u8| x >= 0 && y >= 0 && (x as usize) < w && (y as usize) < h && tr[y as usize * w + x as usize] & m != 0;
     let mut building = Vec::new();
     for c in 0..n {
@@ -1134,14 +569,115 @@ fn build_year(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize) -> RailYear 
             let skip = diag && (bit(x + dx, y, 12) || bit(x, y + dy, 12));
             let laid = v & 4 != 0 && u & 4 != 0;
             if !laid && ((v & 8 != 0 && u & 12 != 0) || (u & 8 != 0 && v & 12 != 0)) && !skip {
-                building.push((Vec2::new(cen[c].0, cen[c].1), Vec2::new(cen[m].0, cen[m].1)));
+                let course = isostate_core::traffic::link(w, c.min(m), c.max(m)).and_then(|(o, s)| net.courses.get(&((o * 4 + s) as u32)));
+                let way: Vec<Vec2> = match course {
+                    Some(laid) if logged => laid.pts.clone(),
+                    _ => vec![Vec2::new(cen[c].0, cen[c].1), Vec2::new(cen[m].0, cen[m].1)],
+                };
+                building.extend(dashes(&way));
             }
         }
     }
+    drop(guard);
     let stands = stands(&lines, &stops, g);
     RailYear { lines, building, stops, stands, works: OnceLock::new(), room: OnceLock::new() }
 }
 
+/// A way cut into pieces of no more than 0.08 of a cell, every other one kept: the dashes
+/// track being laid is drawn in.
+fn dashes(way: &[Vec2]) -> Vec<(Vec2, Vec2)> {
+    let s = course::along(way);
+    let len = *s.last().unwrap_or(&0.0);
+    let point = |t: f32| -> Vec2 {
+        let q = s.partition_point(|&x| x < t).clamp(1, way.len() - 1);
+        let f = ((t - s[q - 1]) / (s[q] - s[q - 1]).max(1e-6)).clamp(0.0, 1.0);
+        way[q - 1].lerp(way[q], f)
+    };
+    let m = ((len / 0.08).ceil() as usize).max(1);
+    (0..m).filter(|q| q % 2 == 0).map(|q| (point(len * q as f32 / m as f32), point(len * (q + 1) as f32 / m as f32))).collect()
+}
+
+/// A line drawn from its points and the simulation's levels there (in
+/// metres; not a number where it has none): what it stands on at each point
+/// by the core's own rule, and the level it is drawn at.
+fn stand_on(r: &Replay, g: &Ground, flat: &[Vec2], level: &[f32], opened: &[i32]) -> Line {
+    use isostate_core::rail_course;
+    let n = flat.len();
+    let (mut pts, mut ground, mut kind, mut lifted) = (Vec::with_capacity(n), Vec::with_capacity(n), Vec::with_capacity(n), Vec::with_capacity(n));
+    let listed = crate::newland::rise(rail_course::LISTED_M);
+    for i in 0..n {
+        let p = flat[i];
+        let gd = lie(g, p.x, p.y);
+        ground.push(gd);
+        if !level[i].is_finite() {
+            // no level kept: on the ground, with no structure
+            pts.push(Vec3::new(p.x, gd, p.y));
+            kind.push(Kind::Grade);
+            lifted.push(0.0);
+            continue;
+        }
+        let core = crate::newland::units(level[i]);
+        let class = rail_course::class(core_metres(r, g, p) - level[i]);
+        if class == Some(rail_course::TUNNEL) {
+            pts.push(Vec3::new(p.x, core, p.y));
+            kind.push(Kind::Tunnel);
+            lifted.push(0.0);
+            continue;
+        }
+        // on the ground or over it: a cutting is drawn on the ground (the module's comment says why)
+        let y = core.max(gd);
+        pts.push(Vec3::new(p.x, y, p.y));
+        lifted.push(y - core);
+        kind.push(if class == Some(rail_course::VIADUCT) {
+            Kind::Viaduct
+        } else if g.water.dist(p) < 0.012 {
+            Kind::Bridge
+        } else if gd - core > listed {
+            Kind::Cutting
+        } else if y - gd > tall(0.006) {
+            Kind::Embankment
+        } else {
+            Kind::Grade
+        });
+    }
+    // a viaduct that comes to a river carries on over it
+    for (i, j) in runs_of(n, |q| kind[q] == Kind::Bridge) {
+        if (i > 0 && kind[i - 1] == Kind::Viaduct) || (j + 1 < n && kind[j + 1] == Kind::Viaduct) {
+            kind[i..=j].fill(Kind::Viaduct);
+        }
+    }
+    // the trains' level eases from a tunnel's mouth down to the formation, inside the hill
+    for (i, j) in runs_of(n, |q| kind[q] == Kind::Tunnel) {
+        for (mouth, inward) in [(i.checked_sub(1), true), ((j + 1 < n).then_some(j + 1), false)] {
+            let Some(mouth) = mouth else { continue };
+            let top = pts[mouth].y;
+            for e in 0..MOUTH_EASE.min(j - i + 1) {
+                let q = if inward { i + e } else { j - e };
+                let t = (e + 1) as f32 / (MOUTH_EASE + 1) as f32;
+                let eased = pts[q].y.max(top + (pts[q].y - top) * t);
+                // (what the trains are lifted by over the simulation's level, as over a cutting)
+                lifted[q] += eased - pts[q].y;
+                pts[q].y = eased;
+            }
+        }
+    }
+    // a long steep bank, worked by a banking engine (or before 1850 a rope)
+    let mut worked = vec![Worked::Plain; n];
+    let steep: Vec<bool> = (0..n)
+        .map(|q| {
+            let (a, b) = (q.saturating_sub(1), (q + 1).min(n - 1));
+            let run = flat[a].distance(flat[b]) * crate::newland::CELL_M;
+            b > a && level[a].is_finite() && level[b].is_finite() && run > 0.0 && (level[b] - level[a]).abs() / run > BANKED
+        })
+        .collect();
+    for (i, j) in runs_of(n, |q| steep[q]) {
+        if course::length(&flat[i..=j]) >= BANKED_RUN {
+            worked[i..=j].fill(if opened[(i + j) / 2] < BANKING_FROM { Worked::Rope } else { Worked::Bank });
+        }
+    }
+    let upland = flat.iter().map(|p| r.terrain[(p.y.floor().max(0.0) as usize).min(r.h - 1) * r.w + (p.x.floor().max(0.0) as usize).min(r.w - 1)] >= 2).collect();
+    Line { pts, ground, kind, worked, upland, lifted }
+}
 /// What stands by the lines: a winding engine house by the head of each
 /// inclined plane, a banking engine's shed by the foot of each steep bank,
 /// and a buffer stop at each dead end. A house or a shed stands on ground of
@@ -1242,7 +778,10 @@ static CACHE: Mutex<Option<(u64, Arc<RailYear>)>> = Mutex::new(None);
 /// same network: the track laid and being laid, cell by cell (so a live
 /// game's new year is noticed too).
 pub fn key(r: &Replay, k: usize) -> u64 {
-    r.trans[k * r.n..(k + 1) * r.n].iter().fold(1469598103934665603u64, |h, &b| (h ^ (b & 12) as u64).wrapping_mul(1099511628211))
+    let laid = r.trans[k * r.n..(k + 1) * r.n].iter().fold(1469598103934665603u64, |h, &b| (h ^ (b & 12) as u64).wrapping_mul(1099511628211));
+    // (and whether it is drawn from the simulation's rail log: a course is laid the year its
+    // line is promoted, which the track being laid shows, so the network says when it changes)
+    (laid ^ logged(r) as u64).wrapping_mul(1099511628211)
 }
 
 /// The railways of year k. They are strung together once and kept for as
@@ -1338,18 +877,10 @@ pub fn track(ry: &RailYear, g: &Ground, lk: &Look, sidings: &[Sidings]) -> Build
             i = j + 1;
         }
     }
+    // (cut into dashes already, `dashes`)
     for &(a, c) in &ry.building {
-        let len = a.distance(c);
-        let m = ((len / 0.08).ceil() as usize).max(1);
-        for q in 0..m {
-            if q % 2 == 1 {
-                continue;
-            }
-            let (t0, t1) = (q as f32 / m as f32, (q as f32 + 1.0) / m as f32);
-            let (p0, p1) = (a + (c - a) * t0, a + (c - a) * t1);
-            let pts = [p0, p1].map(|p| Vec3::new(p.x, world::height_at(g, p.x, p.y).max(0.0) + 0.014, p.y));
-            b.ribbon(&pts, 0.03, build);
-        }
+        let pts = [a, c].map(|p| Vec3::new(p.x, world::height_at(g, p.x, p.y).max(0.0) + 0.014, p.y));
+        b.ribbon(&pts, 0.03, build);
     }
     b
 }
@@ -1403,7 +934,7 @@ pub fn standing(ry: &RailYear, lod: &crate::scatter::Lod, lk: &Look, solid: &mut
 }
 
 /// The runs of points along a line that `pick` holds for.
-fn runs_of(n: usize, pick: impl Fn(usize) -> bool) -> Vec<(usize, usize)> {
+pub(crate) fn runs_of(n: usize, pick: impl Fn(usize) -> bool) -> Vec<(usize, usize)> {
     let mut out = Vec::new();
     let mut i = 0;
     while i < n {
@@ -1455,7 +986,8 @@ fn build_structures(ry: &RailYear, g: &Ground, lk: &Look) -> Builder {
             .collect();
         for i in 0..n - 1 {
             let (k0, k1) = (line.kind[i], line.kind[i + 1]);
-            let open = |k: Kind| k == Kind::Grade || k == Kind::Embankment;
+            // (a cutting along a hillside is a bank on its low side)
+            let open = |k: Kind| k == Kind::Grade || k == Kind::Embankment || k == Kind::Cutting;
             if !(open(k0) || open(k1)) || k0 == Kind::Tunnel || k1 == Kind::Tunnel || k0 == Kind::Bridge || k1 == Kind::Bridge {
                 continue;
             }
@@ -1496,6 +1028,29 @@ fn build_structures(ry: &RailYear, g: &Ground, lk: &Look) -> Builder {
                 b.quad(a0, a1, c1, c0, *lk.rail.bank_top);
             }
         }
+        // cuttings: the line is drawn on the ground, and its cut faces either side of it, bare
+        // earth going to grass, from the edge of the bed out as far as a bank of the cutting's
+        // depth would reach
+        for i in 0..n - 1 {
+            if line.kind[i] != Kind::Cutting && line.kind[i + 1] != Kind::Cutting {
+                continue;
+            }
+            let (p0, p1) = (line.pts[i], line.pts[i + 1]);
+            let (s0, s1) = (dir_at(i), dir_at(i + 1));
+            let (r0, r1) = (bank_reach(line.lifted[i]), bank_reach(line.lifted[i + 1]));
+            for side in [1.0f32, -1.0] {
+                let (t0, t1) = (p0 + s0 * (HALF * side) + Vec3::Y * 0.003, p1 + s1 * (HALF * side) + Vec3::Y * 0.003);
+                let (e0, e1) = (p0 + s0 * ((HALF + r0) * side), p1 + s1 * ((HALF + r1) * side));
+                let (e0, e1) = (Vec3::new(e0.x, height(e0.x, e0.z).max(t0.y) + 0.004, e0.z), Vec3::new(e1.x, height(e1.x, e1.z).max(t1.y) + 0.004, e1.z));
+                let lit = (side > 0.0) == ((s0.x - s0.z) > 0.0);
+                let face = crate::meshkit::lerp(if lit { grass } else { grass_dark }, if lit { *lk.rail.bank_scree } else { shade(*lk.rail.bank_scree, 0.86) }, 0.55);
+                if side > 0.0 {
+                    b.quad(t0, e0, e1, t1, face);
+                } else {
+                    b.quad(t1, e1, e0, t0, face);
+                }
+            }
+        }
         // viaducts: piers and arches, a parapet along the top, an abutment at each end; of stone
         // in the hills and of brick in the low country, as the houses there are
         for (i, j) in runs_of(n, |q| line.kind[q] == Kind::Viaduct) {
@@ -1506,39 +1061,17 @@ fn build_structures(ry: &RailYear, g: &Ground, lk: &Look) -> Builder {
             let (a, c) = (line.pts[i.saturating_sub(1)], line.pts[(j + 1).min(n - 1)]);
             girder_bridge(&mut b, lk, a, c, g);
         }
-        // tunnels: a portal where the line goes into the hill, and a roof over the line from
-        // there until the hill is high enough to hide a train. A rise the line only just goes
-        // under is a short stone arch over it, with no more of a portal than its two faces.
+        // tunnels: a portal at each mouth, half a step into the hill from the last point
+        // outside it and at that point's level, facing out along the line. (The core tunnels
+        // only under some 37 m of ground or more, so no tunnel is roofed over as the viewer's
+        // own shallow ones were.)
         for (i, j) in runs_of(n, |q| line.kind[q] == Kind::Tunnel) {
-            let short = (i..j).map(|q| line.pts[q].distance(line.pts[q + 1])).sum::<f32>() < 0.15;
-            let (i, j) = if short { (i.saturating_sub(1), (j + 1).min(n - 1)) } else { (i, j) };
             for (inside, outside) in [(i, i.checked_sub(1)), (j, (j + 1 < n).then_some(j + 1))] {
                 let Some(outside) = outside else { continue };
                 let (p, q) = (line.pts[outside], line.pts[inside]);
                 let out_dir = Vec3::new(p.x - q.x, 0.0, p.z - q.z).normalize_or(Vec3::X);
-                portal(&mut b, q, out_dir, stone, *lk.rail.tunnel_mouth, !short);
-            }
-            let shallow = |q: usize| short || line.ground[q] - line.pts[q].y < tall(HIDDEN + 0.01);
-            for q in i..j {
-                if !(shallow(q) || shallow(q + 1)) {
-                    continue;
-                }
-                let (p0, p1) = (line.pts[q], line.pts[q + 1]);
-                let (s0, s1) = (dir_at(q), dir_at(q + 1));
-                let (hw, wall, top) = (0.034, 0.05, 0.064);
-                for side in [1.0f32, -1.0] {
-                    let (f0, f1) = (p0 + s0 * (hw * side) - Vec3::Y * 0.02, p1 + s1 * (hw * side) - Vec3::Y * 0.02);
-                    let (e0, e1) = (p0 + s0 * (hw * side) + Vec3::Y * wall, p1 + s1 * (hw * side) + Vec3::Y * wall);
-                    let (r0, r1) = (p0 + Vec3::Y * top, p1 + Vec3::Y * top);
-                    let turf = if short { shade(stone, 1.05) } else if (side > 0.0) == ((s0.x - s0.z) > 0.0) { grass } else { grass_dark };
-                    if side > 0.0 {
-                        b.quad(f0, f1, e1, e0, stone);
-                        b.quad(e0, e1, r1, r0, turf);
-                    } else {
-                        b.quad(f1, f0, e0, e1, shade(stone, 0.85));
-                        b.quad(e1, e0, r0, r1, turf);
-                    }
-                }
+                let mouth = Vec3::new(0.5 * (p.x + q.x), p.y, 0.5 * (p.z + q.z));
+                portal(&mut b, mouth, out_dir, stone, *lk.rail.tunnel_mouth, true);
             }
         }
     }
@@ -1727,8 +1260,13 @@ pub struct Checked {
     pub tunnels: usize,
     pub tunnel_cells: f32,
     pub longest_tunnel: (f32, f32, f32),
-    /// tunnel roofed over because the hill does not hide it
-    pub roofed_cells: f32,
+    /// line in a cutting, drawn on the ground over the simulation's level, and the most it is
+    /// drawn over it there
+    pub cutting_cells: f32,
+    pub lifted: (f32, f32, f32),
+    /// the steepest the simulation's own formation climbs from one point to the next, where the
+    /// line is drawn from its levels
+    pub steepest_core: (f32, f32, f32),
     pub inclines: usize,
     pub incline_cells: f32,
     /// the tightest curve of any line, as one over its radius, and how many curves are
@@ -1746,7 +1284,7 @@ pub struct Checked {
 
 /// Walk every line of a year and measure how well it holds together.
 pub fn check(ry: &RailYear, g: &Ground) -> Checked {
-    let rules = laws(g).rules;
+    let bank = bank_rise();
     let mut c = Checked { lines: ry.lines.len(), ..Checked::default() };
     let worst = |slot: &mut (f32, f32, f32), v: f32, p: Vec3| {
         if v > slot.0 {
@@ -1775,22 +1313,25 @@ pub fn check(ry: &RailYear, g: &Ground) -> Checked {
             let ds = Vec2::new(p.x - q.x, p.z - q.z).length().max(1e-6);
             c.km += ds * 2.0;
             let plain = line.worked[i] == Worked::Plain && line.worked[i - 1] == Worked::Plain;
+            // (the drawn track where it can be seen; a tunnel's is the trains' level, hidden)
+            let seen = line.kind[i] != Kind::Tunnel && line.kind[i - 1] != Kind::Tunnel;
             let grad = (p.y - q.y).abs() / ds;
-            if plain {
-                worst(&mut c.steepest, grad, p);
-                worst(&mut c.step, (p.y - q.y).abs() - rules.ruling * ds, p);
-            } else {
-                worst(&mut c.steepest_incline, grad, p);
-                worst(&mut c.step, (p.y - q.y).abs() - 1.6 * rules.steep * ds, p);
+            if seen {
+                worst(if plain { &mut c.steepest } else { &mut c.steepest_incline }, grad, p);
+            }
+            // the level it is laid at, under what is drawn over a cutting
+            let (zp, zq) = (p.y - line.lifted[i], q.y - line.lifted[i - 1]);
+            worst(&mut c.steepest_core, (zp - zq).abs() / ds, p);
+            worst(&mut c.step, (zp - zq).abs() - bank * ds, p);
+            if !plain {
                 c.incline_cells += ds;
             }
             match line.kind[i] {
                 Kind::Viaduct => c.viaduct_cells += ds,
-                Kind::Tunnel => {
-                    c.tunnel_cells += ds;
-                    if line.ground[i] - p.y < tall(HIDDEN + 0.01) {
-                        c.roofed_cells += ds;
-                    }
+                Kind::Tunnel => c.tunnel_cells += ds,
+                Kind::Cutting => {
+                    c.cutting_cells += ds;
+                    worst(&mut c.lifted, line.lifted[i], p);
                 }
                 _ => {}
             }
@@ -1832,13 +1373,14 @@ pub fn check(ry: &RailYear, g: &Ground) -> Checked {
 }
 
 /// How much the ground under the year's lines rises and falls beyond what
-/// the ruling gradient climbs, in all (in the viewer's heights), and the
-/// length of line over ground that steep, in cells. It is what the viaducts,
-/// tunnels and inclines have to make up between them, so it says how hard a
-/// country the lines were given to cross, whatever the profile then made of
-/// it. The ground is looked at every tenth of a cell along each line (200 m).
-pub fn beyond_the_gradient(ry: &RailYear, g: &Ground) -> (f32, f32) {
-    let ruling = laws(g).rules.ruling;
+/// the steepest bank climbs (1 in 37.7), in all (in the viewer's heights), and
+/// the length of line over ground that steep, in cells. It is what the
+/// viaducts, tunnels, banks and cuttings have to make up between them, so it
+/// says how hard a country the lines were given to cross, whatever the
+/// formation then made of it. The ground is looked at every tenth of a cell
+/// along each line (200 m).
+pub fn beyond_the_gradient(ry: &RailYear, _g: &Ground) -> (f32, f32) {
+    let ruling = bank_rise();
     let (mut beyond, mut over) = (0.0, 0.0);
     for line in &ry.lines {
         let every = (0.1 / STEP).round() as usize;
@@ -1874,16 +1416,17 @@ pub struct OverWater {
 /// outside a tunnel, and whether each need have: whether a way lies from its
 /// one dry end to its other over dry ground, inside the cells of the map the
 /// stretch and its two ends lie in, and within the room a line has about the
-/// cells it passes (`passing::MARGIN`, 500 m: a way round further out is none
-/// the line could have taken). Ground is dry here above the tide's beach,
-/// looked at every sixteenth of a cell (125 m), which is room for a line.
+/// cells it passes (four squares, 500 m: a way round further out is none the
+/// line could have taken). Ground is dry here above the tide's beach, looked
+/// at every sixteenth of a cell (125 m), which is room for a line.
 pub fn over_water(ry: &RailYear, g: &Ground) -> Vec<OverWater> {
     const FINE: i32 = 16;
+    const MARGIN: i32 = 4;
     let square = |p: Vec3| ((p.x * FINE as f32).floor() as i32, (p.z * FINE as f32).floor() as i32);
     let dry = |s: (i32, i32)| world::height_at(g, (s.0 as f32 + 0.5) / FINE as f32, (s.1 as f32 + 0.5) / FINE as f32) >= 0.022;
     // the cells the lines pass, and the room about them (where no cell is told, the cells alone)
     let own: HashSet<(i32, i32)> = ry.stops.keys().map(|&c| ((c % g.w) as i32, (c / g.w) as i32)).collect();
-    let margin = crate::newland::passing::MARGIN as i32;
+    let margin = MARGIN;
     let in_room = |s: (i32, i32)| {
         let c = (s.0.div_euclid(FINE), s.1.div_euclid(FINE));
         own.is_empty()
@@ -1934,9 +1477,10 @@ pub fn over_water(ry: &RailYear, g: &Ground) -> Vec<OverWater> {
 /// `ISOSTATE_RAIL_SECTION=FILE.png,X,Z` (beside `ISOSTATE_RAIL_CHECK=list`):
 /// draw the long section of the line that passes nearest the spot X,Z of the
 /// map: the ground under it in green, with the line over it in the colour of
-/// what it stands on (black on the ground, brown on a bank, red on a viaduct,
-/// blue on a girder bridge, white in a tunnel, yellow where it is an
-/// incline), a tick where it passes each cell, and a grey rule every 0.1 of
+/// what it stands on (black on the ground, brown on a bank, grey in a cutting
+/// (drawn on the ground), red on a viaduct, blue on a girder bridge, white in
+/// a tunnel, yellow where it is worked as a bank), with the simulation's level
+/// in a thin dark line under a cutting, a tick where it passes each cell, and a grey rule every 0.1 of
 /// height. A point of the line is a pixel across, and heights are drawn four
 /// times their length, so a slope looks four times as steep as it is.
 fn section(ry: &RailYear) {
@@ -1949,7 +1493,7 @@ fn section(ry: &RailYear) {
     let near = |line: &Line| line.pts.iter().map(|p| (p.x - x).hypot(p.z - z)).fold(f32::MAX, f32::min);
     let Some((li, line)) = ry.lines.iter().enumerate().min_by(|a, b| near(a.1).total_cmp(&near(b.1))) else { return };
     let n = line.pts.len();
-    let (lo, hi) = (0..n).fold((f32::MAX, f32::MIN), |(lo, hi), q| (lo.min(line.ground[q]).min(line.pts[q].y), hi.max(line.ground[q]).max(line.pts[q].y)));
+    let (lo, hi) = (0..n).fold((f32::MAX, f32::MIN), |(lo, hi), q| (lo.min(line.ground[q]).min(line.pts[q].y - line.lifted[q]), hi.max(line.ground[q]).max(line.pts[q].y)));
     // a point is STEP of a cell long and a pixel wide: heights at four times that
     let scale = 4.0 / STEP;
     let (w, h) = (n, (((hi - lo) + 0.1) * scale) as usize + 1);
@@ -1969,6 +1513,7 @@ fn section(ry: &RailYear) {
             _ if line.worked[q] != Worked::Plain && line.kind[q] != Kind::Tunnel => [240, 215, 25],
             Kind::Grade => [15, 15, 15],
             Kind::Embankment => [115, 70, 30],
+            Kind::Cutting => [150, 150, 150],
             Kind::Viaduct => [230, 25, 25],
             Kind::Bridge => [25, 65, 240],
             Kind::Tunnel => [255, 255, 255],
@@ -1976,6 +1521,9 @@ fn section(ry: &RailYear) {
         let y = row(line.pts[q].y);
         for dy in 0..3 {
             put(q, (y + dy).saturating_sub(1).min(h - 1), c);
+        }
+        if line.lifted[q] > 0.0 {
+            put(q, row(line.pts[q].y - line.lifted[q]), [60, 60, 60]);
         }
         if ry.stops.values().any(|s| s.at.distance(Vec2::new(line.pts[q].x, line.pts[q].z)) < 1e-3) {
             for y in 0..8 {
@@ -2012,8 +1560,29 @@ pub fn maybe_check(r: &Replay, g: &Ground) -> bool {
         let c = check(&ry, g);
         let at = |s: (f32, f32, f32)| format!("{:.3} at {:.1},{:.1}", s.0, s.1, s.2);
         eprintln!(
-            "rail check {}: {} lines, {:.0} km; step along a line {}; step where lines meet {}; steepest {}; steepest incline {}; highest over the ground {}; deepest under it outside a tunnel {}; trains off the track's level {}; a dead end off the ground {}; {} viaducts ({:.1} cells), {} tunnels ({:.1} cells, {:.1} of them roofed, the longest {}; in a tunnel yet over the ground {}), {} inclines and banks ({:.1} cells); the tightest curve has a radius of {:.3} at {:.1},{:.1}, {} curves tighter than {TIGHT}; {} engine houses and sheds, {} of them on a line, the ground furthest from the rails {}",
-            r.y0 + k as i32, c.lines, c.km, at(c.step), at(c.meet), at(c.steepest), at(c.steepest_incline), at(c.tallest), at(c.buried), at(c.train_off), at(c.end_off), c.viaducts, c.viaduct_cells, c.tunnels, c.tunnel_cells, c.roofed_cells, at(c.longest_tunnel), at(c.tunnel_in_air), c.inclines, c.incline_cells, 1.0 / c.curve.0.max(1e-6), c.curve.1, c.curve.2, c.hooks, c.stands, c.stands_on_track, at(c.stand_off)
+            "rail check {}: {} lines, {:.0} km; step along a line {}; step where lines meet {}; steepest {}; steepest incline {}; highest over the ground {}; deepest under it outside a tunnel {}; trains off the track's level {}; a dead end off the ground {}; {} viaducts ({:.1} cells), {} tunnels ({:.1} cells, the longest {}; in a tunnel yet over the ground {}), {} inclines and banks ({:.1} cells); the tightest curve has a radius of {:.3} at {:.1},{:.1}, {} curves tighter than {TIGHT}; {} engine houses and sheds, {} of them on a line, the ground furthest from the rails {}",
+            r.y0 + k as i32, c.lines, c.km, at(c.step), at(c.meet), at(c.steepest), at(c.steepest_incline), at(c.tallest), at(c.buried), at(c.train_off), at(c.end_off), c.viaducts, c.viaduct_cells, c.tunnels, c.tunnel_cells, at(c.longest_tunnel), at(c.tunnel_in_air), c.inclines, c.incline_cells, 1.0 / c.curve.0.max(1e-6), c.curve.1, c.curve.2, c.hooks, c.stands, c.stands_on_track, at(c.stand_off)
+        );
+        // the same in metres and km, as the simulation's measure is read (docs/rules/rail-course.md)
+        let one_in = |rise: f32| crate::newland::CELL_M / as_metres(rise).max(1e-3);
+        eprintln!(
+            "rail check {}, in metres: {:.0} km on viaducts, the tallest {:.0} m over the ground at {:.1},{:.1}; {:.0} km in tunnels; {:.0} km in cuttings drawn on the ground, up to {:.0} m over the simulation's level at {:.1},{:.1}; the steepest track drawn 1 in {:.1} at {:.1},{:.1} (where it can be seen), the steepest of the level it is laid at 1 in {:.1} at {:.1},{:.1}",
+            r.y0 + k as i32,
+            c.viaduct_cells * 2.0,
+            as_metres(c.tallest.0),
+            c.tallest.1,
+            c.tallest.2,
+            c.tunnel_cells * 2.0,
+            c.cutting_cells * 2.0,
+            as_metres(c.lifted.0),
+            c.lifted.1,
+            c.lifted.2,
+            one_in(c.steepest.0.max(c.steepest_incline.0)),
+            if c.steepest.0 >= c.steepest_incline.0 { c.steepest.1 } else { c.steepest_incline.1 },
+            if c.steepest.0 >= c.steepest_incline.0 { c.steepest.2 } else { c.steepest_incline.2 },
+            one_in(c.steepest_core.0),
+            c.steepest_core.1,
+            c.steepest_core.2
         );
         // (lines of their own, so that the line above stays as it has always been printed)
         let wet = over_water(&ry, g);
@@ -2028,17 +1597,16 @@ pub fn maybe_check(r: &Replay, g: &Ground) -> bool {
         );
         let (beyond, over) = beyond_the_gradient(&ry, g);
         eprintln!(
-            "rail check {}, the ground: along the lines as they run the ground rises and falls {:.1} in all beyond what the ruling gradient climbs (some {:.1} m for each km of line), and {:.1} cells of line run over ground that steep",
+            "rail check {}, the ground: along the lines as they run the ground rises and falls {:.1} in all beyond what the steepest bank climbs (some {:.1} m for each km of line), and {:.1} cells of line run over ground that steep",
             r.y0 + k as i32,
             beyond,
-            beyond * 2000.0 / 3.0 / crate::newland::relief() / c.km.max(1e-3),
+            as_metres(beyond) / c.km.max(1e-3),
             over
         );
     }
-    if let Some(net) = NET.lock().unwrap().as_ref() {
-        let wound = net.lengths.values().filter(|l| l.stage > 0 && l.stage < RULES.incline()).count();
-        let inclines = net.lengths.values().filter(|l| l.stage >= RULES.incline()).count();
-        eprintln!("rail check: {} cells and {} lengths settled in {:.0} ms; {} lengths wound to find length, {} inclines, {} cells where nothing more could give", net.cells.len(), net.lengths.len(), t0.elapsed().as_secs_f64() * 1000.0, wound, inclines, net.given_up);
+    match NET.lock().unwrap().as_ref() {
+        Some(net) if logged(r) => eprintln!("rail check: {} cells' points and {} links' courses read from the record's rail log; every year drawn in {:.0} ms", net.points.len(), net.courses.len(), t0.elapsed().as_secs_f64() * 1000.0),
+        _ => eprintln!("rail check: the record keeps no rail log, so its lines are drawn straight between the cells' places; every year drawn in {:.0} ms", t0.elapsed().as_secs_f64() * 1000.0),
     }
     if how == "list" {
         let ry = year(r, g, &cen, last);
@@ -2051,6 +1619,7 @@ pub fn maybe_check(r: &Replay, g: &Ground) -> bool {
                 ("incline", runs_of(n, |q| line.worked[q] != Worked::Plain)),
                 ("viaduct", runs_of(n, |q| line.kind[q] == Kind::Viaduct)),
                 ("tunnel", runs_of(n, |q| line.kind[q] == Kind::Tunnel)),
+                ("cutting", runs_of(n, |q| line.kind[q] == Kind::Cutting)),
                 ("bridge", runs_of(n, |q| line.kind[q] == Kind::Bridge)),
             ] {
                 for (i, j) in runs {
@@ -2074,7 +1643,14 @@ pub fn maybe_check(r: &Replay, g: &Ground) -> bool {
             .iter()
             .enumerate()
             .map(|(li, line)| {
-                let one = RailYear { lines: vec![Line { pts: line.pts.clone(), ground: line.ground.clone(), kind: line.kind.clone(), worked: line.worked.clone(), upland: line.upland.clone() }], building: Vec::new(), stops: HashMap::new(), stands: Vec::new(), works: OnceLock::new(), room: OnceLock::new() };
+                let one = RailYear {
+                    lines: vec![Line { pts: line.pts.clone(), ground: line.ground.clone(), kind: line.kind.clone(), worked: line.worked.clone(), upland: line.upland.clone(), lifted: line.lifted.clone() }],
+                    building: Vec::new(),
+                    stops: HashMap::new(),
+                    stands: Vec::new(),
+                    works: OnceLock::new(),
+                    room: OnceLock::new(),
+                };
                 let (beyond, over) = beyond_the_gradient(&one, g);
                 (beyond, over, li)
             })
@@ -2085,7 +1661,7 @@ pub fn maybe_check(r: &Replay, g: &Ground) -> bool {
             let (a, b) = (line.pts[0], line.pts[line.pts.len() - 1]);
             let count = |k: Kind| runs_of(line.pts.len(), |q| line.kind[q] == k).len();
             eprintln!(
-                "line {li}: from {:.2},{:.2} to {:.2},{:.2}, the ground along it rises and falls {beyond:.2} beyond the ruling gradient over {over:.1} cells of its way; it has {} viaducts, {} tunnels and {} inclines",
+                "line {li}: from {:.2},{:.2} to {:.2},{:.2}, the ground along it rises and falls {beyond:.2} beyond the steepest bank over {over:.1} cells of its way; it has {} viaducts, {} tunnels and {} inclines",
                 a.x,
                 a.z,
                 b.x,
@@ -2115,45 +1691,12 @@ pub fn maybe_check(r: &Replay, g: &Ground) -> bool {
 mod tests {
     use super::*;
 
-    /// A straight line of points 0.02 apart at these heights over ground at nought.
-    fn kinds(over: &[f32], wet: &[usize], under: &[usize]) -> Vec<Kind> {
-        let pts: Vec<Vec3> = over.iter().enumerate().map(|(i, &h)| Vec3::new(i as f32 * 0.02, h, 0.0)).collect();
-        let flag = |at: &[usize]| (0..over.len()).map(|i| at.contains(&i)).collect::<Vec<bool>>();
-        classify(&pts, &vec![0.0; over.len()], &flag(wet), &flag(under), VIADUCT)
-    }
-
-    #[test]
-    fn what_a_line_stands_on_follows_its_height_over_the_ground() {
-        // on the ground, then a bank, then high enough for arches for long enough
-        let mut over = vec![0.0; 4];
-        over.extend([0.03; 4]);
-        over.extend([0.1; 12]);
-        let k = kinds(&over, &[], &[]);
-        assert!(k[..4].iter().all(|&x| x == Kind::Grade) && k[4..8].iter().all(|&x| x == Kind::Embankment) && k[8..].iter().all(|&x| x == Kind::Viaduct));
-        // a few points of height are a bank, not a stub of a viaduct
-        let mut over = vec![0.03; 6];
-        over.extend([0.1; 3]);
-        over.extend([0.03; 6]);
-        assert!(kinds(&over, &[], &[]).iter().all(|&x| x == Kind::Embankment));
-    }
-
-    #[test]
-    fn a_river_is_bridged_and_a_viaduct_carries_on_over_one() {
-        let k = kinds(&[0.05; 12], &[5, 6], &[]);
-        assert_eq!(&k[4..8], &[Kind::Embankment, Kind::Bridge, Kind::Bridge, Kind::Embankment]);
-        let k = kinds(&[0.1; 20], &[9, 10], &[]);
-        assert!(k.iter().all(|&x| x == Kind::Viaduct));
-        // and what is under the ground is a tunnel, whatever else
-        let k = kinds(&[-0.1; 6], &[2], &[1, 2, 3]);
-        assert_eq!(&k[1..4], &[Kind::Tunnel; 3]);
-    }
-
     /// A year's railway of one straight line along x at these heights over ground at nought.
     fn one_line(over: &[f32]) -> RailYear {
         let pts: Vec<Vec3> = over.iter().enumerate().map(|(i, &h)| Vec3::new(3.0 + i as f32 * 0.02, h, 5.5)).collect();
         let n = pts.len();
-        let kind = classify(&pts, &vec![0.0; n], &vec![false; n], &vec![false; n], VIADUCT);
-        let line = Line { pts, ground: vec![0.0; n], kind, worked: vec![Worked::Plain; n], upland: vec![false; n] };
+        let kind = over.iter().map(|&h| if h > tall(0.006) { Kind::Embankment } else { Kind::Grade }).collect();
+        let line = Line { pts, ground: vec![0.0; n], kind, worked: vec![Worked::Plain; n], upland: vec![false; n], lifted: vec![0.0; n] };
         RailYear { lines: vec![line], building: Vec::new(), stops: HashMap::new(), stands: Vec::new(), works: OnceLock::new(), room: OnceLock::new() }
     }
 
@@ -2167,6 +1710,10 @@ mod tests {
         assert!(!ry.near(3.4, 5.9, 0.016) && !ry.near(40.2, 17.5, 0.016) && !ry.near(3.4, 4.5, 0.016));
         // on a bank it takes the bank's slopes too
         let ry = one_line(&[0.06; 40]);
+        assert!(ry.near(3.4, 5.58, 0.0) && !ry.near(3.4, 5.7, 0.0));
+        // and in a cutting its faces
+        let mut ry = one_line(&[0.0; 40]);
+        ry.lines[0].lifted.iter_mut().for_each(|d| *d = 0.06);
         assert!(ry.near(3.4, 5.58, 0.0) && !ry.near(3.4, 5.7, 0.0));
         // just across the edge of a cell from the line is still by the line
         let ry = one_line(&[0.0; 40]);
@@ -2198,13 +1745,19 @@ mod tests {
     }
 
     #[test]
-    fn the_rules_allow_what_the_track_is_drawn_to() {
-        // two neighbouring points of a length may differ by no more than the ruling gradient
-        // allows over a quarter of a straight cell, so the straight line between them holds it
-        let part = 1.02 / (SUBS + 1) as f32;
-        assert!(RULES.cap(part, 0) / part <= RULING);
-        assert!(RULES.cap(part, RULES.wind_steps) / (part * RULES.wind) <= RULING);
-        assert!(RULES.cap(part, RULES.incline()) / part > 4.0 * RULING);
+    fn a_way_is_drawn_through_its_own_points_every_forty_metres_and_dashed_while_it_is_laid() {
+        let pts = [Vec2::new(1.0, 1.0), Vec2::new(1.1, 1.0), Vec2::new(1.1, 1.25)];
+        let (out, lev, _) = densify(&pts, &[10.0, 12.0, 4.0], &[1830, 1830, 1840]);
+        assert!(out.windows(2).all(|w| w[0].distance(w[1]) <= STEP + 1e-6));
+        // through each of its own points at its own level, and straight between them
+        let i = out.iter().position(|&p| p == pts[1]).expect("its corner");
+        assert_eq!(lev[i], 12.0);
+        assert!((0..=i).all(|j| (lev[j] - (10.0 + 2.0 * (out[j].x - 1.0) / 0.1)).abs() < 1e-3), "{lev:?}");
+        assert!(*out.last().unwrap() == pts[2] && *lev.last().unwrap() == 4.0);
+        // dashes every other piece of no more than 0.08 along the way, from its start
+        let d = dashes(&pts);
+        assert!(d.len() == 3 && d[0].0 == pts[0], "{d:?}");
+        assert!(d.iter().all(|&(a, b)| a.distance(b) <= 0.0801));
         assert_eq!(runs_of(6, |i| i == 1 || i == 2 || i == 5), vec![(1, 2), (5, 5)]);
     }
 }
