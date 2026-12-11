@@ -1173,6 +1173,9 @@ struct Held {
     row: Row,
     from: Vec<(u32, i32)>,
     open: Vec<bool>,
+    /// With a least radius (`Card::radius`): the levels carried on already,
+    /// which are not bettered after (empty with none).
+    shut: Vec<bool>,
 }
 
 /// The builder's search and its taut pull, in a box laid (`Field::of`),
@@ -1421,12 +1424,18 @@ fn search_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, 
                 h.row.c.splice(0..0, std::iter::repeat_n(f32::INFINITY, extra));
                 h.from.splice(0..0, std::iter::repeat_n((u32::MAX, 0), extra));
                 h.open.splice(0..0, std::iter::repeat_n(false, extra));
+                if radius.is_some() {
+                    h.shut.splice(0..0, std::iter::repeat_n(false, extra));
+                }
                 h.row.k0 = lo;
             }
             let len = (hi - lo) as usize;
             h.row.c.resize(len, f32::INFINITY);
             h.from.resize(len, (u32::MAX, 0));
             h.open.resize(len, false);
+            if radius.is_some() {
+                h.shut.resize(len, false);
+            }
             let mut least = f32::INFINITY;
             for (j, &c) in got.c.iter().enumerate() {
                 let k = glo + j as i32;
@@ -1436,7 +1445,10 @@ fn search_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, 
                     continue;
                 }
                 let i = (k - h.row.k0) as usize;
-                if c < h.row.c[i] {
+                // (with a least radius, a level carried on already is not bettered: the levels
+                // carried from it keep the turn they were checked by, the course traced back
+                // through it the turns it was costed by)
+                if c < h.row.c[i] && !(radius.is_some() && h.shut[i]) {
                     h.row.c[i] = c;
                     h.from[i] = (u, cr.orig[j]);
                     h.open[i] = true;
@@ -1488,6 +1500,9 @@ fn search_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, 
                 sub.c.push(if take[i] { h.row.c[i] } else { f32::INFINITY });
                 came.push(h.from[i].0);
                 if take[i] {
+                    if radius.is_some() {
+                        h.shut[i] = true;
+                    }
                     low = low.min(h.row.c[i]);
                     states += 1;
                     if turned.last() != Some(&h.from[i].0) && !turned.contains(&h.from[i].0) {
