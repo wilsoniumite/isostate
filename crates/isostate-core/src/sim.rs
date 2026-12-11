@@ -207,7 +207,7 @@ pub fn init_before_firms(P: &Params, C: &Content, world: World, rng: &mut Rngs) 
     st.t_rail = tech_index(C, "railway");
     st.t_husb = tech_index(C, "improved_husbandry");
     st.t_fmach = tech_index(C, "farm_machinery");
-    st.forestry_sector = C.sector_name.iter().position(|n| n == "forestry").expect("a forestry sector");
+    st.forestry_sector = (0..C.NS).find(|&s| C.wooded(s)).expect("a sector of the woods (a card whose field is \"forest\")");
     st.method_Q = vec![0.0; C.M];
     st.method_A = vec![1.0; C.M];
 

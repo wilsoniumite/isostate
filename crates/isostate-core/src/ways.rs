@@ -786,22 +786,28 @@ fn district_use(st: &State, C: &Content, c: usize) -> u8 {
 }
 
 /// The plural the news uses for what a line serves: for a district branch, the
-/// land use of `district_use` by its name in the run's `uses` (`State::uses`).
-pub fn serves_word(uses: &crate::land::Uses, serves: u8) -> &'static str {
+/// word for a district of the land use of `district_use` in the run's `uses`
+/// (`State::uses`; a sector's from its card).
+pub fn serves_word(uses: &crate::land::Uses, serves: u8) -> &str {
     match serves {
         SERVES_TRUNK => "towns",
         SERVES_TOWN => "town",
-        _ => match uses.name(serves) {
-            Some("farm") => "farms",
-            Some("pasture") => "pastures",
-            Some("forestry") => "woods",
-            Some("quarry") => "quarries",
-            Some("claypit") => "clay pits",
-            Some("ironmine") => "iron mines",
-            Some("coalmine") => "collieries",
-            Some("industry") => "works",
-            _ => "district",
-        },
+        _ => uses.district.get(serves as usize).map_or("district", String::as_str),
+    }
+}
+
+/// Whether sector `s` is the collieries: a mine whose named output is coal.
+/// The facts and the chronicle that hold this game against history find the
+/// coal lines by it.
+pub fn colliery(C: &crate::content::Content, s: usize) -> bool {
+    C.sector_mine[s] && C.good_name[C.sector_good[s]] == "coal"
+}
+
+/// The sector a district branch serves, if it serves a sector's land.
+pub fn serves_sector(uses: &crate::land::Uses, serves: u8) -> Option<usize> {
+    match serves {
+        SERVES_TRUNK | SERVES_TOWN => None,
+        _ => uses.sector(serves),
     }
 }
 

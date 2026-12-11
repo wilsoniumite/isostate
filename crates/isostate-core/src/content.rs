@@ -71,6 +71,17 @@ pub struct Content {
     pub sector_digs: Vec<bool>,
     /// How the map draws the sector's land: its place in `record::DISP` (`class`).
     pub sector_class: Vec<u8>,
+    /// What a reader calls a square of the sector's land ("farmland", "a
+    /// colliery": `square` on its card; its label in small letters where the
+    /// card says none).
+    pub sector_square: Vec<String>,
+    /// What a district of its land is called, as a line serves it ("farms",
+    /// "collieries": `district` on its card; "district" where it says none).
+    pub sector_district: Vec<String>,
+    /// The trade a district of its land is known for, where more of the
+    /// district's hands work it than the island's do ("coal", "iron", "stone":
+    /// `trade` on its card; empty for land that is farmed, which is "farm").
+    pub sector_trade: Vec<String>,
     pub M: usize,
     pub method_name: Vec<String>,
     pub method_label: Vec<String>,
@@ -293,6 +304,30 @@ impl Content {
         crate::util::sum_in_order(v.len(), |m| v[m])
     }
 
+    /// The sector tills its ground: its card's `field` is "fertility" (the
+    /// farm). Husbandry, farm machinery and nitrogen are for it, and the
+    /// weather strikes it whole.
+    pub fn tilled(&self, s: usize) -> bool {
+        self.sector_field[s] == "fertility"
+    }
+
+    /// The sector grazes its ground: its card's `field` is "pasture".
+    pub fn grazed(&self, s: usize) -> bool {
+        self.sector_field[s] == "pasture"
+    }
+
+    /// The sector works the woods: its card's `field` is "forest", the tree
+    /// cover (`land::sector_fields`).
+    pub fn wooded(&self, s: usize) -> bool {
+        self.sector_field[s] == "forest"
+    }
+
+    /// The sector digs and is no mine (the quarry, the clay pit): it has the
+    /// quarry's machinery, and its families are the builders'.
+    pub fn quarried(&self, s: usize) -> bool {
+        self.sector_digs[s] && !self.sector_mine[s]
+    }
+
     /// Whether method `m` makes good `g`, among any of its outputs.
     pub fn method_makes(&self, m: usize, g: usize) -> bool {
         self.method_outputs[m].iter().any(|&(o, _)| o == g)
@@ -397,6 +432,15 @@ pub(crate) struct RawSector {
     pub(crate) digs: bool,
     #[serde(default)]
     pub(crate) mine: bool,
+    /// What a reader calls a square of it, and a district of them, and the
+    /// trade a district of it is known for (`Content::sector_square`,
+    /// `sector_district`, `sector_trade`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) square: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) district: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) trade: Option<String>,
     /// Each good it gives and its yield a run, its `good` among them
     /// (`Content::sector_outputs`); empty is its `good` alone at a yield of 1.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -616,6 +660,9 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
         sector_mine: sectors.iter().map(|s| s.mine).collect(),
         sector_digs: sectors.iter().map(|s| s.digs).collect(),
         sector_class: sectors.iter().map(|s| sector_class(&s.name, &s.class)).collect::<Result<_, _>>()?,
+        sector_square: sectors.iter().map(|s| s.square.clone().unwrap_or_else(|| s.label.to_lowercase())).collect(),
+        sector_district: sectors.iter().map(|s| s.district.clone().unwrap_or_else(|| "district".to_string())).collect(),
+        sector_trade: sectors.iter().map(|s| s.trade.clone().unwrap_or_default()).collect(),
         M,
         method_name: methods.iter().map(|d| d.name.clone()).collect(),
         method_label: methods.iter().map(|d| d.label.clone()).collect(),

@@ -429,9 +429,6 @@ fn land_word(sim: &Sim, field: &str, c: usize) -> String {
     format!("{}, {word}", amount(x))
 }
 
-/// The land use as a reader would name it (`land::USE_NAMES`).
-const USE_WORDS: [&str; 12] = ["sea", "wild land", "farmland", "pasture", "woodland", "a quarry", "a clay pit", "an iron mine", "a colliery", "works", "town", "derelict ground"];
-
 fn cell(sim: &Sim, c: usize) -> Result<(String, Vec<Group>), String> {
     let (st, C, P) = (&sim.st, &sim.content, &sim.params);
     let (W, N) = (st.world.W, st.N);
@@ -476,7 +473,8 @@ fn cell(sim: &Sim, c: usize) -> Result<(String, Vec<Group>), String> {
     groups.push(g);
 
     let mut g = Group::new("Land");
-    g.row("used for", USE_WORDS.get(st.land_use[c] as usize).copied().unwrap_or("something else"));
+    // the land use as a reader would name it (`land::Uses::square`)
+    g.row("used for", st.uses.square.get(st.land_use[c] as usize).map_or("something else", String::as_str));
     if !st.urban[c] && st.lam.cols == N {
         // the shares of the square each sector works, and wild land (the last row)
         let mut parts: Vec<(f64, String)> = (0..st.lam.rows)

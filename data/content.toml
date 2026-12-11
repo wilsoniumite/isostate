@@ -240,6 +240,22 @@ oil = 3.5
 #          land as diggings and the rest as rough ground.
 #   mine   (false if left out) the sector's pits go below ground: pumps and wagonways serve them,
 #          and no town spreads over the ground they hold.
+#   field  the ground it works, one of the world's fields of riches (fertility, pasture, rock, clay,
+#          ore, coal) or forest, the tree cover. The rules read it too: tilled ground (fertility) has
+#          husbandry, farm machinery and nitrogen and feels the weather whole; grazing (pasture) has
+#          breeding and feels it in part; the woods (forest) feel it in part. A sector that digs and
+#          is no mine has the quarry's machinery.
+#   outputs  (its good alone at a yield of 1 if left out) each good the sector gives and its yield a
+#          unit of its output, its good among them: outputs = { wool = 1.0, mutton = 0.5 }. A game
+#          is not yet made from a content in which a sector or a method makes two goods (the market
+#          for goods made together is step 5's); a method's card may say the same beside its output.
+#   square    what a reader calls a square of its land (the inspector's "used for"); its label in
+#             small letters if left out.
+#   district  what a district of its land is called when a railway or a canal serves it ("a branch
+#             to the collieries"); "district" if left out.
+#   trade     the trade a district of its land is known for when more of the district's hands work
+#             it than the island's do, as the founding of a town is told; left out for land that is
+#             farmed, whose districts are "farm".
 [[sector]]
 name = "farm"
 stage = 0
@@ -249,6 +265,8 @@ alpha = 0.28
 A = 22.0
 field = "fertility"
 class = "farm"
+square = "farmland"
+district = "farms"
 
 [[sector]]
 name = "pasture"
@@ -259,6 +277,8 @@ alpha = 0.4
 A = 7.0
 field = "pasture"
 class = "pasture"
+square = "pasture"
+district = "pastures"
 
 [[sector]]
 name = "forestry"
@@ -269,6 +289,8 @@ alpha = 0.3
 A = 14.0
 field = "forest"
 class = "wood"
+square = "woodland"
+district = "woods"
 
 [[sector]]
 name = "quarry"
@@ -279,6 +301,9 @@ alpha = 0.25
 A = 20.0
 field = "rock"
 class = "quarry"
+square = "a quarry"
+district = "quarries"
+trade = "stone"
 digs = true
 
 [[sector]]
@@ -290,6 +315,9 @@ alpha = 0.25
 A = 20.0
 field = "clay"
 class = "claypit"
+square = "a clay pit"
+district = "clay pits"
+trade = "stone"
 digs = true
 
 [[sector]]
@@ -301,6 +329,9 @@ alpha = 0.3
 A = 18.0
 field = "ore"
 class = "ironmine"
+square = "an iron mine"
+district = "iron mines"
+trade = "iron"
 digs = true
 mine = true
 
@@ -313,6 +344,9 @@ alpha = 0.3
 A = 28.0
 field = "coal"
 class = "coalmine"
+square = "a colliery"
+district = "collieries"
+trade = "coal"
 digs = true
 mine = true
 

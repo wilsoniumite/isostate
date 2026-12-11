@@ -345,25 +345,32 @@ pub struct Candidate {
     pub donor_share: f64,
     /// Towns that would give up people.
     pub donors: Vec<usize>,
-    pub kind: &'static str,
+    pub kind: String,
     /// The share of the district's land that is free (frontier, docs/rules/frontier.md).
     pub free: f64,
 }
 
 /// What the district is known for: the trade that takes a larger share of its
-/// hands than it does on the island as a whole ("coal", "iron", "stone", "works"),
-/// or "farm" where none stands out. Services are left out: they follow people.
-fn district_kind(st: &State, C: &Content, cells: &[bool]) -> &'static str {
-    const NAMES: [&str; 4] = ["coal", "iron", "stone", "works"];
-    // [land, coal, iron, stone, works], in the district and on the island
-    let (mut here, mut all) = ([0.0; 5], [0.0; 5]);
+/// hands than it does on the island as a whole (each sector's `trade` on its
+/// card, "coal", "iron" and "stone" in the game, or "works"), or "farm" where
+/// none stands out. Services are left out: they follow people.
+fn district_kind(st: &State, C: &Content, cells: &[bool]) -> String {
+    // the trades in the order of the sectors that have one, from the last card
+    // to the first (in the game coal, iron, stone, the order they were written
+    // in until 11 December 2026), and then the works
+    let mut names: Vec<&str> = Vec::new();
+    for t in C.sector_trade.iter().rev().filter(|t| !t.is_empty()) {
+        if !names.contains(&t.as_str()) {
+            names.push(t);
+        }
+    }
+    names.push("works");
+    let n = names.len();
+    let trade_of = |s: usize| names.iter().position(|t| *t == C.sector_trade[s]).map_or(0, |k| k + 1);
+    // [land, each trade, works], in the district and on the island
+    let (mut here, mut all) = (vec![0.0; n + 1], vec![0.0; n + 1]);
     for u in 0..st.ex_cell.len().min(st.ex_labor.len()) {
-        let k = match C.sector_name[st.ex_sector[u]].as_str() {
-            "coalmine" => 1,
-            "ironmine" => 2,
-            "quarry" | "claypit" => 3,
-            _ => 0,
-        };
+        let k = trade_of(st.ex_sector[u]);
         all[k] += st.ex_labor[u];
         if cells[st.ex_cell[u]] {
             here[k] += st.ex_labor[u];
@@ -373,21 +380,21 @@ fn district_kind(st: &State, C: &Content, cells: &[bool]) -> &'static str {
     let services = C.good_index.get("services").copied();
     for f in 0..st.F_count {
         if st.f_alive[f] && Some(C.method_out[st.f_method[f]]) != services {
-            all[4] += st.f_labor[f];
+            all[n] += st.f_labor[f];
             if cells[st.f_cell[f]] {
-                here[4] += st.f_labor[f];
+                here[n] += st.f_labor[f];
             }
         }
     }
     let (h, a): (f64, f64) = (here.iter().sum(), all.iter().sum());
     let mut best = ("farm", 1.25);
-    for k in 1..5 {
+    for k in 1..=n {
         let (share, usual) = (here[k] / h.max(1e-9), all[k] / a.max(1e-9));
         if share >= 0.1 && share / usual.max(1e-9) > best.1 {
-            best = (NAMES[k - 1], share / usual.max(1e-9));
+            best = (names[k - 1], share / usual.max(1e-9));
         }
     }
-    best.0
+    best.0.to_string()
 }
 
 /// The sites worth a look this year, best first: where the most carting would be
@@ -632,7 +639,7 @@ pub fn found_towns(st: &mut State, C: &Content, P: &Params, year: i64, events: &
         st.pp_gave[t] = year;
         let name = st.town_name[t].clone();
         let port = st.world.coast[cand.cell];
-        let what = match (cand.kind, port) {
+        let what = match (cand.kind.as_str(), port) {
             ("coal", _) => "a colliery town",
             ("iron", _) => "a mining town",
             ("stone", _) => "a quarry town",

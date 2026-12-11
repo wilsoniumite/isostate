@@ -822,7 +822,7 @@ fn coalfields(st: &State, C: &Content, P: &Params, ch: &mut ChronicleState, coal
         // the game's railways (docs/rules/railways.md): a line with no second town
         // may be a branch to farms, woods or works as well as to pits, or the town's
         // own first line, so the promoters' book is asked what the line was for
-        carried_by(name, was, crate::railways::line_for_coal(st, t, was as f64), "A branch line to the collieries", &st.town_name)
+        carried_by(name, was, crate::railways::line_for_coal(st, C, t, was as f64), "A branch line to the collieries", &st.town_name)
     } else {
         carried_by(name, was, port_line_for_coal(st, t, was as f64), "A mineral line", &st.town_name)
     };
@@ -836,7 +836,7 @@ fn coalfields(st: &State, C: &Content, P: &Params, ch: &mut ChronicleState, coal
     } else {
         format!(" Its price has hardly moved since {was}: the new pits found buyers as fast as they opened.")
     };
-    let mine = C.sector_name.iter().position(|n| n == "coalmine");
+    let mine = (0..C.NS).find(|&s| crate::ways::colliery(C, s));
     let mut ev = Event::new(
         year as f64 + 0.9,
         "region",

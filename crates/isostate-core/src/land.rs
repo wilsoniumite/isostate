@@ -31,7 +31,18 @@ pub struct Uses {
     /// Each use's name, by its number: "sea", "wild", the sectors' names,
     /// "industry", "urban", "derelict" (the record's `uses`).
     pub names: Vec<String>,
+    /// What a reader calls a square of each use, by its number: the map's own
+    /// below (`OWN_WORDS`), each sector's from its card (`square`).
+    pub square: Vec<String>,
+    /// What a district of each use is called when a line serves it: "works"
+    /// for the works, each sector's from its card (`district`), "district"
+    /// for the rest.
+    pub district: Vec<String>,
 }
+
+/// The map's own uses, their words for a square and for a district served:
+/// sea and wild land before the sectors, then works, town and derelict ground.
+const OWN_WORDS: [(&str, &str); 5] = [("sea", "district"), ("wild land", "district"), ("works", "works"), ("town", "district"), ("derelict ground", "district")];
 
 impl Uses {
     pub fn of(C: &Content) -> Uses {
@@ -39,12 +50,26 @@ impl Uses {
         let mut names = vec!["sea".to_string(), "wild".to_string()];
         names.extend(C.sector_name.iter().cloned());
         names.extend(["industry", "urban", "derelict"].map(String::from));
-        Uses { industry, urban: industry + 1, derelict: industry + 2, names }
+        // the map's own two first, the sectors' cards, then the map's own three
+        let words = |sector: &[String], pick: fn(&(&str, &str)) -> String| -> Vec<String> {
+            let mut v: Vec<String> = OWN_WORDS[..2].iter().map(pick).collect();
+            v.extend(sector.iter().cloned());
+            v.extend(OWN_WORDS[2..].iter().map(pick));
+            v
+        };
+        let square = words(&C.sector_square, |w| w.0.to_string());
+        let district = words(&C.sector_district, |w| w.1.to_string());
+        Uses { industry, urban: industry + 1, derelict: industry + 2, names, square, district }
     }
 
     /// The name of use `u`, if a use has that number.
     pub fn name(&self, u: u8) -> Option<&str> {
         self.names.get(u as usize).map(String::as_str)
+    }
+
+    /// The sector whose land use `u` is, if it is a sector's.
+    pub fn sector(&self, u: u8) -> Option<usize> {
+        (u >= USE_SECTOR0 && u < self.industry).then(|| (u - USE_SECTOR0) as usize)
     }
 }
 

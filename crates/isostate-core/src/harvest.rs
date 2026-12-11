@@ -149,10 +149,10 @@ fn district_field(rng: &mut Rng, world: &World, reach: f64) -> Vec<f64> {
 fn feeling(st: &State, C: &Content, P: &Params) -> Vec<(usize, f64)> {
     let H = &P.harvest;
     let mut v = Vec::new();
-    for (s, name) in C.sector_name.iter().enumerate() {
-        let share = if name == "farm" {
+    for s in 0..C.NS {
+        let share = if C.tilled(s) {
             1.0
-        } else if name == "pasture" {
+        } else if C.grazed(s) {
             H.pasture
         } else if s == st.forestry_sector {
             H.woods
@@ -166,8 +166,9 @@ fn feeling(st: &State, C: &Content, P: &Params) -> Vec<(usize, f64)> {
     v
 }
 
+/// The farm: the first sector that tills its ground (its card's `field`).
 fn farm_sector(C: &Content) -> Option<usize> {
-    C.sector_name.iter().position(|n| n == "farm")
+    (0..C.NS).find(|&s| C.tilled(s))
 }
 
 /// Draw the coming year's weather and work out what it does to each sector's

@@ -211,6 +211,9 @@ struct OverSector {
     class: Option<String>,
     digs: Option<bool>,
     mine: Option<bool>,
+    square: Option<String>,
+    district: Option<String>,
+    trade: Option<String>,
     /// Its list of outputs (`Content::sector_outputs`). A `good` written
     /// without it leaves the new good alone at a yield of 1.
     outputs: Option<BTreeMap<String, f64>>,
@@ -369,6 +372,9 @@ fn raw_of(C: &Content) -> RawContent {
                 class: crate::record::DISP[C.sector_class[s] as usize].to_string(),
                 digs: C.sector_digs[s],
                 mine: C.sector_mine[s],
+                square: Some(C.sector_square[s].clone()),
+                district: Some(C.sector_district[s].clone()),
+                trade: Some(C.sector_trade[s].clone()).filter(|t| !t.is_empty()),
                 outputs: crate::content::outputs_card(C, &C.sector_outputs[s]),
             })
             .collect(),
@@ -602,6 +608,9 @@ fn lay_raw(raw: &mut RawContent, over: &Overlay, (lo, hi): (u32, u32), bare: u32
                 r.class = o.class.clone().unwrap_or(std::mem::take(&mut r.class));
                 r.digs = o.digs.unwrap_or(r.digs);
                 r.mine = o.mine.unwrap_or(r.mine);
+                r.square = o.square.clone().or(r.square.take());
+                r.district = o.district.clone().or(r.district.take());
+                r.trade = o.trade.clone().or(r.trade.take());
             }
             None => raw.sector.push(RawSector {
                 name: o.name.clone(),
@@ -613,6 +622,9 @@ fn lay_raw(raw: &mut RawContent, over: &Overlay, (lo, hi): (u32, u32), bare: u32
                 class: o.class.clone().ok_or_else(|| missing("sector", &o.name, "class"))?,
                 digs: o.digs.unwrap_or(false),
                 mine: o.mine.unwrap_or(false),
+                square: o.square.clone(),
+                district: o.district.clone(),
+                trade: o.trade.clone(),
                 outputs: o.outputs.clone().unwrap_or_default(),
             }),
         }

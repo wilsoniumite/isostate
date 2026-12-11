@@ -292,10 +292,11 @@ pub fn progress(st: &mut State, C: &Content, P: &Params, year_float: f64, events
         let (a_, b_) = (pr.a, pr.b);
         if pr.spur {
             st.rail_opened.push(RailOpened { year: year_float, a: a_, b: -1, km: pr.length_km });
-            let what = match st.land_use[pr.target] {
-                7 => "iron mines",
-                8 => "collieries",
-                9 => "works",
+            // what the line runs to: a mine's district by its card's word, or the works
+            let u = st.land_use[pr.target];
+            let what = match st.uses.sector(u) {
+                Some(s) if C.sector_mine[s] => st.uses.district[u as usize].as_str(),
+                _ if u == st.uses.industry => "works",
                 _ => "pits and works",
             };
             let mut ev = Event::new(

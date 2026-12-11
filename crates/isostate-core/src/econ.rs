@@ -191,10 +191,9 @@ pub fn firm_coefficients(C: &Content, method: &[usize], K: &[f64], prod: &[f64])
 pub fn sector_tfp(st: &State, C: &Content, P: &Params, sec: usize, town: usize, price: &Mat, fill: &Mat) -> (f64, f64, f64, f64) {
     let gm = C.gi("machinery");
     let gr = C.gi("rails");
-    let name = C.sector_name[sec].as_str();
     let k = &st.know;
     let mut mult = st.tools_mult[town];
-    let ag = name == "farm" || name == "pasture";
+    let ag = C.tilled(sec) || C.grazed(sec);
     // under `machines.husbandry_bought` husbandry is bought where it pays, from
     // its line in the content (`machines::uses`), and this free lift is not read
     if ag && !P.machines.husbandry_bought {
@@ -208,7 +207,7 @@ pub fn sector_tfp(st: &State, C: &Content, P: &Params, sec: usize, town: usize, 
     let (kp, kw, kf) = (k[(town, st.t_pump)], k[(town, st.t_wagon)], k[(town, st.t_fmach)]);
     let use_pump = bool_f(mine && kp > 0.05);
     let use_wagon = bool_f(mine && kw > 0.05);
-    let use_fm = bool_f(name == "farm" && kf > 0.05);
+    let use_fm = bool_f(C.tilled(sec) && kf > 0.05);
     mult *= 1.0
         + use_pump * P.pump_boost * kp * fill[(town, gm)]
         + use_wagon * P.wagon_boost * kw * fill[(town, gr)]
