@@ -233,3 +233,4 @@ pub mod worlds;
 // (docs/designs/matter-core.md): menus of every size and an iterative market to time
 pub mod bench;
 pub mod bench_market;
+pub mod bench_core;
