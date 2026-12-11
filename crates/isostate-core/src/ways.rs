@@ -1631,7 +1631,8 @@ mod tests {
         let net = Net::new(&st, &P, &railway);
         let links: usize = net.g.boat.iter().map(|l| l.len()).sum();
         assert_eq!(links, 2 * (path.len() - 1), "every link of the canal, both ways");
-        assert_eq!(net.g.wharf, P.canals.wharf);
+        // the wharf the carting pays (history's under carting.sourced, docs/rules/modes.md)
+        assert_eq!(net.g.wharf, crate::carting::carry(&P).wharf);
         // and the two towns are nearer each other for it
         let from_a = |g: &tr::Graph| tr::distances(g, &[(st.town_node[a], 0.0)])[st.town_node[b]];
         assert!(from_a(&net.g) < from_a(&st.graph), "{} against {}", from_a(&net.g), from_a(&st.graph));

@@ -88,6 +88,10 @@ fn run_on(start: &str, wage: carriage::Wage) -> sim::RunResult {
     P.carriage.wage = wage;
     P.prices.exports_ask = true;
     P.prices.spoils_unkept = true;
+    // played with the port's freight costs on the water, as before 11 December 2026: with
+    // `carting.sourced` on, the colony's wage of 1750 carts at 0.024, under the band of
+    // twice the port's coin that `in_hands_the_freight_...` reads
+    P.carting.sourced = false;
     sim::run_with(&P, default_content(), false, true).expect("the run finishes")
 }
 

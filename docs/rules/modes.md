@@ -1,7 +1,10 @@
 # What each way of carrying costs, read from history
 
-The switch is `carting.sourced`, off under the game's rules (it was built
-on 10 December 2026 and waits for the decision whether to switch it on). The
+The switch is `carting.sourced`, on under the game's rules since 11 December
+2026 (built on the 10th, with its landings and the trace of what it moves;
+[Switched on](#switched-on), at the end, says what the game gained and
+lost). It is off by its struct's default, so a run's parameters written
+before that day, which do not name it, are read back with it off. The
 code is `transport::Carry` and `Carry::sourced`, `carting::carry`, and the
 places that read them: `transport::build_graph_carried` (the river, the sea
 and the harbour), `canals::float` and `canals::way` (a step of canal and the
