@@ -1,0 +1,69 @@
+# Mithril, scarce: the invented element of mithril.toml (every number here is made up, on purpose), a
+# thousandth as common as iron (about copper's abundance) and found as copper is, its sulfide spread
+# thin through great porphyry bodies worked open (a porphyry copper's grades and tonnage). With it, the
+# material mithril of mithril-plentiful.toml. Run an example with
+# --world crates/isostate-matter/data/worlds/mithril-scarce.toml.
+
+[[element]]
+sym = "Mi"
+name = "mithril"
+group = "transition"
+mass = 58.0
+density = 2.4
+melt_c = 960.0
+boil_c = 2600.0
+h_fus = 12.0
+h_vap = 300.0
+s298 = 30.0
+crust_ppm = 56.3
+young_gpa = 210.0
+uts_mpa = 2500.0
+e0 = 0.2
+note = "invented"
+
+[[compound]]
+name = "MiO2"
+formula = "MiO2"
+dhf = -560.0
+s = 50.0
+canon = "oxide"
+
+[[compound]]
+name = "MiS2"
+formula = "MiS2"
+dhf = -150.0
+s = 70.0
+canon = "sulfide"
+
+[[mineral]]
+name = "mithrilite"
+formula = "MiS2"
+class = "sulfide"
+role = "ore"
+density = 4.6
+mohs = 3.0
+
+[[deposit]]
+name = "porphyry mithril"
+method = "open_pit"
+depth_m = [0, 1500]
+tonnage_mt = 250
+element = "Mi"
+share = 2.0e-4
+minerals = [["mithrilite", 0.013], ["chalcopyrite", 0.002]]
+gangue = [["pyrite", 0.03], ["quartz", 0.35], ["orthoclase", 0.22], ["muscovite", 0.15], ["biotite", 0.06], ["kaolinite", 0.05], ["albite", 0.13], ["anhydrite", 0.01]]
+water = 0.5
+src = "~"
+note = "invented, copper's porphyry"
+
+[[material]]
+key = "mithril"
+name = "mithril (worked)"
+family = "metal"
+pure = "Mi"
+hv_mpa = 3000
+corrosion = 0.95
+work = 0.95
+t_max_c = 600
+src = "~"
+note = "invented"

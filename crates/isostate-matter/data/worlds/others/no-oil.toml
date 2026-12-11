@@ -1,0 +1,5 @@
+# No oil or gas: the oil fields, gas fields and oil shales taken away. Petrol, diesel and kerosene must
+# then come from coal, if anything in the menu makes them from it.
+name = "no oil"
+note = "no oil field, gas field or oil shale"
+remove = ["oil field", "natural gas field", "oil shale"]

@@ -1,0 +1,57 @@
+# Mithril: a world with one element more, invented (every number here is made up, on purpose):
+# strong, light and easy to work, its oxide about as hard to reduce as iron's, and scarce, a thousandth
+# of a part per million of the crust, found in silver veins. Run an example with
+# --world crates/isostate-matter/data/worlds/mithril.toml, and make it plentiful with
+# --set abundance.Mi=100000.
+
+[[element]]
+sym = "Mi"
+name = "mithril"
+group = "transition"
+mass = 58.0
+density = 2.4
+melt_c = 960.0
+boil_c = 2600.0
+h_fus = 12.0
+h_vap = 300.0
+s298 = 30.0
+crust_ppm = 0.001
+young_gpa = 210.0
+uts_mpa = 2500.0
+e0 = 0.2
+note = "invented"
+
+[[compound]]
+name = "MiO2"
+formula = "MiO2"
+dhf = -560.0
+s = 50.0
+canon = "oxide"
+
+[[compound]]
+name = "MiS2"
+formula = "MiS2"
+dhf = -150.0
+s = 70.0
+canon = "sulfide"
+
+[[mineral]]
+name = "mithrilite"
+formula = "MiS2"
+class = "sulfide"
+role = "ore"
+density = 4.6
+mohs = 3.0
+
+[[deposit]]
+name = "mithril and silver vein"
+method = "underground"
+depth_m = [0, 1000]
+tonnage_mt = 5
+element = "Mi"
+share = 1.0
+minerals = [["mithrilite", 0.002], ["acanthite", 0.001], ["galena", 0.03]]
+gangue = [["quartz", 0.75], ["calcite", 0.1], ["pyrite", 0.03], ["kaolinite", 0.088]]
+water = 1.0
+src = "~"
+note = "invented"

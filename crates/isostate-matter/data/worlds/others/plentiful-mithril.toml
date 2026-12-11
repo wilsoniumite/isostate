@@ -1,0 +1,4 @@
+# Mithril, plentiful: as common as iron and found as iron is (data/worlds/mithril-plentiful.toml).
+name = "plentiful mithril"
+note = "mithril at iron's abundance, in great beds"
+extras = ["mithril-plentiful.toml"]
