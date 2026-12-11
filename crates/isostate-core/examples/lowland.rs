@@ -52,7 +52,9 @@
 //! height: under 200 m, 200 to 500, 500 to 1,000, 1 to 2 km, higher; ice
 //! white) and `area-SEED-ARM.png` (the played area at 500 m, a band every
 //! 50 m, alternate bands darker, so that steps read as stripes; the best
-//! 40 km square outlined in red); and `planets.png` and `areas.png`, a row a
+//! 40 km square outlined in red); `place-SEED-ARM.png`, the worn land at
+//! 500 m over the first arm's played area, so that every arm is seen over the
+//! same place; and `planets.png`, `areas.png` and `places.png`, a row a
 //! planet and a column an arm.
 //!
 //! `--skip 6,7` leaves those planets out of `--planets`. `--fingerprints` prints each planet's fingerprints as it comes (the plates,
@@ -462,6 +464,31 @@ fn area_picture(w: &World, g: &Ground) -> Image {
     img
 }
 
+/// The worn land over a frame of the planet (the first arm's played area, so
+/// that every arm is drawn over the same place), a pixel every 500 m from
+/// the north-west corner, banded as `area_picture`; ice white.
+fn place_picture(w: &Worn, a: &isostate_globe::area::Area) -> Image {
+    let step = 0.5;
+    let (nx, ny) = ((a.ew_km / step).round() as usize, (a.ns_km / step).round() as usize);
+    let pts = a.lattice(step);
+    let mut img = Image::new(nx, ny, [0, 0, 0]);
+    for (i, &(_, _, q)) in pts.iter().enumerate() {
+        let c = w.grid.cell_of(q);
+        let h = w.height_m[c] as f64;
+        let rgb = if w.ice(c) > 1.0 {
+            [238.0, 242.0, 246.0]
+        } else if w.sea[c] || h <= 0.0 {
+            if h > -120.0 { [150.0, 196.0, 222.0] } else { [110.0, 160.0, 205.0] }
+        } else {
+            let b = band(h);
+            let dark = if ((h / 50.0).floor() as i64) % 2 == 1 { 0.86 } else { 1.0 };
+            [b[0] * dark, b[1] * dark, b[2] * dark]
+        };
+        img.set(i % nx, i / nx, rgb.map(|v| v.clamp(0.0, 255.0) as u8));
+    }
+    img
+}
+
 // ------------------------------------------------------------------ the lines
 
 struct Row {
@@ -661,9 +688,12 @@ fn main() {
     let rows: Arc<Mutex<Vec<Row>>> = Arc::new(Mutex::new(Vec::new()));
     let planet_pics: Arc<Mutex<BTreeMap<(usize, usize), (String, Image)>>> = Arc::new(Mutex::new(BTreeMap::new()));
     let area_pics: Arc<Mutex<BTreeMap<(usize, usize), (String, Image)>>> = Arc::new(Mutex::new(BTreeMap::new()));
+    let mut place_pics: BTreeMap<(usize, usize), (String, Image)> = BTreeMap::new();
     let jsonl = out.as_ref().map(|o| Arc::new(Mutex::new(std::fs::File::create(o.join("rulers.jsonl")).unwrap())));
     let mut running = Vec::new();
     for (pi, &(seed, words)) in planets.iter().enumerate() {
+        // the first arm's played area: every arm's land is drawn over it too
+        let mut place: Option<isostate_globe::area::Area> = None;
         for (ai, (arm, sets)) in arms.iter().enumerate() {
             let P = params(seed, words, year);
             let g: GlobeParams = P.land.globe.clone();
@@ -682,6 +712,10 @@ fn main() {
             if out.is_some() {
                 let img = planet_picture(&w, 480, 240);
                 planet_pics.lock().unwrap().insert((pi, ai), (format!("planet {seed}, {arm}"), img));
+                let at = *place.get_or_insert(chosen);
+                let img = place_picture(&w, &at);
+                img.save(&out.as_ref().unwrap().join(format!("place-{seed}-{arm}.png"))).unwrap();
+                place_pics.insert((pi, ai), (format!("planet {seed}, {arm}"), img.shrink(2)));
             }
             drop((p, w, f));
             let same = against.as_ref().filter(|_| sets.is_empty()).map(|dir| {
@@ -748,6 +782,9 @@ fn main() {
         }
         if let Some(img) = sheet(&area_pics.lock().unwrap(), planets.len(), arms.len()) {
             img.save(&o.join("areas.png")).unwrap();
+        }
+        if let Some(img) = sheet(&place_pics, planets.len(), arms.len()) {
+            img.save(&o.join("places.png")).unwrap();
         }
     }
 }
