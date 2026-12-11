@@ -154,3 +154,25 @@ fn rules_and_their_values_parse() {
     assert_eq!(labels, ["control", "tasks.dial=3 from 1950", "tasks.dial=10 from 1950"]);
     assert_eq!((o.end_year, o.families, o.seeds.len(), o.rules), (2050, 6, 8, Rules::Game));
 }
+
+/// The gate's eight areas and a start, as the sweep takes them: the seeds and
+/// their own settings are the sweep's, and the start is laid on the rules
+/// every arm begins with. One start a lab.
+#[test]
+fn the_gates_areas_and_a_start_are_taken_as_the_sweep_takes_them() {
+    let o = lab::parse_args(&strings(&["--out", "unused", "--seeds", "gate", "--start", "landfall", "--rule", "money.growth=0@1800"])).unwrap();
+    let (seeds, own) = sweep::parse_areas("gate").unwrap();
+    assert_eq!(o.seeds, seeds);
+    assert_eq!(o.own.len(), own.len());
+    assert_eq!(o.start, "landfall");
+    let plan = lab::plan(&o).unwrap();
+    assert!(plan.params.start.landfall && plan.params.abroad.ideas);
+    for &seed in &o.seeds {
+        assert_eq!(lab::seed_params(&o, &plan.params, seed).unwrap().seed, seed);
+    }
+    // the settled island by default, and one start only
+    let o = lab::parse_args(&strings(&["--out", "unused", "--rule", "money.growth=0@1800"])).unwrap();
+    assert!(!lab::plan(&o).unwrap().params.start.landfall);
+    assert!(lab::parse_args(&strings(&["--out", "unused", "--start", "settled,landfall", "--rule", "money.growth=0@1800"])).is_err());
+    assert!(lab::parse_args(&strings(&["--out", "unused", "--start", "corner", "--rule", "money.growth=0@1800"])).is_err());
+}

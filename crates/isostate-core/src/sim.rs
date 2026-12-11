@@ -659,6 +659,8 @@ pub fn try_start(P: &Params, content: Content) -> Result<Sim, String> {
     // tree: the content a run is played on is the one given with the game's
     // overlay laid over it as far as P.tree.stage says (not at all under the port)
     let content = crate::tree::content(P, content)?;
+    // history's book (docs/rules/state.md): its file read now, or refused by name
+    crate::purse::history::check(P)?;
     let (st, rngs) = init_state(P, &content);
     Ok(start_from(P, content, st, rngs))
 }
