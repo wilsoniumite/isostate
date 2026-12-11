@@ -195,8 +195,8 @@ each sector's rent from matter beside the alpha it implies.
 **(e) Waits for.** Copper, tin, lead and zinc cannot be placed without a core change: the world has no field
 for them and `World::field` panics on a name it does not know. Deposits as content need a change in the world
 and the globe and in the core, which no agreed piece makes. The pasture's mutton waits for interface 1, whose
-key comes with roles part 2, and for interface 2's market, without which a run refuses two outputs. An eighth
-sector runs and is read since roles part 2; the tasks rule's list of sector names (`tasks.rs`:91) and the count
+key comes with roles part 2, and for interface 2's market, without which a run refuses two outputs. With roles part 2
+an eighth sector runs and is read; the tasks rule's list of sector names (`tasks.rs`:91) and the count
 of the land's hands by sector number (`sim.rs`:468) still take seven.
 
 ### Heat by band
