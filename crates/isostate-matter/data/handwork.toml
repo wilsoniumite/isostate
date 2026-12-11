@@ -35,6 +35,12 @@
 #   Pryce 1778     W. Pryce, Mineralogia Cornubiensis (London, 1778),
 #                  https://archive.org/details/mineralogiacorn00prycgoog
 
+# Deposits got by digging alone, with no breaking at the face: loose or earthy ground that the shovel takes
+# (Rankine 1862, art. 194, p. 336: "Loose sand and gravel, soft vegetable mould and peat, can be dug with the
+# shovel or the spade alone"). Placers and bogs are so by their method. Which other types are loose is
+# estimated, because data/deposits.toml does not say: sands, clays, laterites, bauxite and lake beds.
+loose = ["silica sand", "fireclay and kaolin", "ion-adsorption clay", "borate lake beds", "bauxite", "nickel laterite"]
+
 [rates]
 
 # Filling a tonne into barrows by the shovel, hours. Rankine 1862, art. 194, pp. 337-338: a shoveller keeps
@@ -161,12 +167,6 @@ t_per_t = 1.0
 method = "bog"
 # estimated: peat is cut from the surface, with nothing above it
 t_per_t = 0.0
-
-# Deposits got by digging alone, with no breaking at the face: loose or earthy ground that the shovel takes
-# (Rankine 1862, art. 194, p. 336: "Loose sand and gravel, soft vegetable mould and peat, can be dug with the
-# shovel or the spade alone"). Placers and bogs are so by their method. Which other types are loose is
-# estimated, because data/deposits.toml does not say: sands, clays, laterites, bauxite and lake beds.
-loose = ["silica sand", "fireclay and kaolin", "ion-adsorption clay", "borate lake beds", "bauxite", "nickel laterite"]
 
 # The kinds of process (data/kinds.toml) that differ from one stage's lead or handle their charge again.
 # `rehandle` is how many times more the charge (every input with mass) is filled and wheeled over the lead:
