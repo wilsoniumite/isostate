@@ -57,10 +57,17 @@ The run stops if any of these is missing from the content:
   `courses.rs`);
 - the news's shares (`observer.rs`, `SHARE_GROUPS`): methods by name and the
   needs `warmth`, `clothing`, `shelter` and `implements`, unwrapped; nine goods
-  by name; `record.rs` writes the groups into the record;
+  by name; `record.rs` writes the groups into the record; *mended 10 December
+  (sectors from the content, part 1): a group's names the content does not
+  have are skipped, and a group left with fewer than two members is dropped
+  (`tree::port_groups`), in the news and in the record alike;*
 - seven named fields of riches on the map (`world.rs`), and the record refuses
-  any sector name but the seven (`record.rs`);
-- `services` for the people (`peopling.rs`).
+  any sector name but the seven (`record.rs`); *the record's refusal mended 10
+  December: each sector's card says its display class (`class`) and whether it
+  works a deposit (`digs`), the record writes both beside the sector, and the
+  viewer reads them; the fields of riches are still seven;*
+- `services` for the people (`peopling.rs`); *mended 10 December: a content
+  with no such good has no services to leave out.*
 
 So another world keeps today's sixteen goods, some sixteen methods, five ideas
 and seven sectors as stubs, and may change only their labels.
@@ -79,12 +86,17 @@ Nothing in the logic takes the fuel to be coal; only the news's words do.
 
 - Seven sectors exactly: the land's use codes (`land.rs`) put industry at 9, so
   an eighth sector would be read as industry. Sectors 5 and 6 (the iron and coal
-  mines, by place) keep towns off (`land.rs`, `towns.rs`).
+  mines, by place) keep towns off (`land.rs`, `towns.rs`). *Mended 10 December:
+  works, town ground and derelict ground are numbered on from the last sector
+  (`land::Uses`, kept in `State::uses`), and a sector whose card says `mine`
+  keeps towns off (`land::mine_use`). The viewer still draws the game's
+  numbering and refuses a record that numbers its uses otherwise.*
 - Need 0 is food (famine, dearth and births read it) and need 4 implements
   (`econ.rs`).
 - The families' six trades are an enum (`families.rs`); the tasks rule names
   the seven sectors (`tasks.rs`); which sectors are mines is written twice
-  (`mines.rs`, `record.rs`).
+  (`mines.rs`, `record.rs`). *The second mended 10 December: both read the
+  card's `digs`.*
 
 ## 4. Data bound to code (S high, F medium)
 

@@ -24,7 +24,7 @@ From January of `from` (1901), a works asks each month for `1 / months` of the p
 | `months` | 12 | 12 | each month a works asks for one part in this many of what is still to come (the port's is a quarter, as if 4) |
 | `from` | 1901 | 1901 | the first year whose months are paced; the played century is untouched. Not read with `firms.by_month` on, which paces from 1750 (below) |
 
-`--set pace.enabled=false` plays the game without it, and `--set pace.months=6,12,24` other paces. It is on the list of switches that may be thrown in a running island (`edits::SWITCHABLE`), and so it is a switch with its two chips in the Rules tab and one of the rules the core's table (`isostate-core ablate`) turns off in turn.
+`--set pace.enabled=false` plays the game without it, and `--set pace.months=6,12,24` other paces. It is its rule's own switch, which may be thrown in a running island (`params::Rule::SWITCH`), and so it is a switch with its two chips in the Rules tab and one of the rules the core's table (`isostate-core ablate`) turns off in turn.
 
 ## What the sweeps showed
 

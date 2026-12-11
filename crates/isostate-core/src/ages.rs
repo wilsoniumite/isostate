@@ -159,6 +159,8 @@ pub struct AgesParams {
     pub dearth: f64,
 }
 
+impl crate::params::Rule for AgesParams {}
+
 impl Default for AgesParams {
     /// The game's: the hazards at a bare living read from the West table at
     /// life 32 (England about 1681, a people that stood still: the still

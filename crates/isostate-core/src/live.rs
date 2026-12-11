@@ -27,7 +27,6 @@ use serde::Serialize;
 
 use crate::content::Content;
 use crate::families::{self, FamilyReport, Group};
-use crate::land::USE_NAMES;
 use crate::observer::annual;
 use crate::params::Params;
 use crate::record::{self, DISP, LAYERS, ProjectSnap, STATIC_FIELDS};
@@ -155,7 +154,7 @@ pub fn live_static(st: &State, C: &Content) -> LiveStatic {
             .map(|t| LiveTech { name: C.tech_name[t].clone(), label: C.tech_label[t].clone(), kind: C.tech_kind[t].clone() })
             .collect(),
         sectors: C.sector_name.clone(),
-        uses: USE_NAMES.iter().map(|s| s.to_string()).collect(),
+        uses: st.uses.names.clone(),
         disp: DISP.iter().map(|s| s.to_string()).collect(),
         // towns: the three it adds are named only where the game keeps town ground
         layers: LAYERS.iter().chain(record::TOWN_LAYERS.iter().filter(|_| crate::towns::kept(st))).map(|s| s.to_string()).collect(),

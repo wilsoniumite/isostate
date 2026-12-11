@@ -43,6 +43,12 @@ pub struct AccountsParams {
     pub works: bool,
 }
 
+/// The books open once, as the run begins: the whole rule is fixed then.
+impl crate::params::Rule for AccountsParams {
+    const SWITCH: Option<&'static str> = Some("enabled");
+    const AT_START: crate::params::AtStart = crate::params::AtStart::Whole;
+}
+
 impl Default for AccountsParams {
     /// Off: what the port runs with.
     fn default() -> AccountsParams {
@@ -796,8 +802,8 @@ pub fn init(st: &mut State, C: &Content, P: &Params) {
         mgoods: (0..C.M)
             .map(|m| (0..C.G).filter(|&g| C.m_in[(m, g)] > 0.0 || (C.m_heat[m] > 0.0 && C.fuel_goods.contains(&g)) || C.tasks.uses.iter().any(|u| u.run.iter().any(|r| r.0 == g))).collect())
             .collect(),
-        // (not the content's `mine` flag, which marks the two that take machinery and rails)
-        digs: C.sector_name.iter().map(|n| crate::mines::is_extractive(n)).collect(),
+        // (the content's `digs`, not its `mine` flag, which marks the two that take machinery and rails)
+        digs: C.sector_digs.clone(),
         ..Books::default()
     };
 }
@@ -1152,8 +1158,8 @@ pub fn note_month(st: &mut State, C: &Content, P: &Params, m: &Month) {
     }
 
     // ---- households, landlords and families; the markets
-    // (each good's decay as econ::step_month takes it: the port's table, or the content's for a good of the tree,
-    // and all that is left of a good that does not keep, which is then spoiled)
+    // (each good's decay as econ::step_month takes it: the content's, and all that is left of a good that does
+    // not keep, which is then spoiled)
     let decay = crate::tree::month_loss(C, P);
     let hh_got = lg.got((Buyer::Households, Trade::Day)).expect("the households are always asked");
     let lord_got = lg.got((Buyer::Landlords, Trade::Day)).expect("the landlords are always asked");

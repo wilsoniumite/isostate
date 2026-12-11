@@ -1,0 +1,16 @@
+[package]
+name = "isostate-matter"
+description = "Isolated State: matter from the bottom up: the elements, minerals and ores, chemistry as rules that write the rows of a production menu, and the two solvers that price it (a proof of concept the game does not use)"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]
+serde = { version = "1.0.229", features = ["derive"] }
+toml = "1.2.1"
+# parallel loops only where each item's answer is its own (rows of the simplex's tableau), so that every
+# answer is the same to the bit whatever the number of threads
+rayon = "1.12.0"
+# stage 2s (the crust): the game's planet, its rock, rivers and climate, read only, so that deposits and
+# sites are laid from the planet the game plays on
+isostate-globe = { path = "../isostate-globe" }

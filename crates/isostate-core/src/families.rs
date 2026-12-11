@@ -21,7 +21,7 @@ use serde::Serialize;
 use crate::content::Content;
 use crate::econ::money_total;
 use crate::firms::{self, SiteEval};
-use crate::land::{USE_DERELICT, USE_SECTOR0};
+use crate::land::USE_SECTOR0;
 use crate::mat::Mat;
 use crate::names;
 use crate::params::{Params, RentRegime};
@@ -948,7 +948,7 @@ pub fn prospect_works(st: &State, C: &Content, P: &Params, t: usize) -> [Prospec
     let mut best = [Prospect { roi: f64::NEG_INFINITY, cost: 0.0 }; N_GROUPS];
     best[Group::Estates.index()].roi = 1.0 / P.years_purchase;
     let cells: Vec<usize> = (0..st.N)
-        .filter(|&c| st.catch[c] == t as i64 && st.cell_K_share[c] < 0.9 && st.land_use[c] != 0 && st.land_use[c] != USE_DERELICT)
+        .filter(|&c| st.catch[c] == t as i64 && st.cell_K_share[c] < 0.9 && st.land_use[c] != 0 && st.land_use[c] != st.uses.derelict)
         .collect();
     if cells.is_empty() {
         return best;
@@ -996,7 +996,7 @@ pub(crate) fn buildable(st: &State, cell: usize) -> Result<usize, String> {
     if t < 0 {
         return Err("the cell is out of every town's reach".to_string());
     }
-    if st.land_use[cell] == USE_DERELICT {
+    if st.land_use[cell] == st.uses.derelict {
         return Err("the cell is derelict ground".to_string());
     }
     if st.cell_K_share[cell] >= 0.9 {

@@ -37,6 +37,10 @@ pub struct CommonsParams {
     pub carry_debt: bool,
 }
 
+impl crate::params::Rule for CommonsParams {
+    const SWITCH: Option<&'static str> = Some("carry_debt");
+}
+
 impl CommonsParams {
     /// The fund that carries its debt. The game's rules had it from the mines
     /// until 20 November 2026, and no longer call it: a town can no longer

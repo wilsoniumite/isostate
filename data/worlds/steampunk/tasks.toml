@@ -160,11 +160,12 @@ tasks = [0.70, 0.20, 0.0, 0.10, 0.0]
 #   minders         worker-months a month of minding one machine
 #   life            years a machine stands: a twelfth of this many years' part wears out a month
 #   pace, cap       quality grows by `pace` a year from the year found, up to `cap`
-#   found_after     nothing is found before this year
+#   found_after     (may be left out; not read under `tree.causes`, and left out in step 4's form, which
+#                   this file is written in) nothing is found before this year
 #   target          (may be left out) the year our own history had it, as the tree's `target`: a label for
 #                   the atlas (docs/atlas.md), read by nothing in a run; left out where history has none
-#   discover        the island finds it at the first year's turn (from `found_after`) when it has made
-#                   at least this much of each good named, counted from 1750
+#   discover        (may be left out, as `found_after`) the island finds it at the first year's turn (from
+#                   `found_after`) when it has made at least this much of each good named, counted from 1750
 #   discover_per_head  (may be left out; false) true: `discover` is read per head, what the island has made
 #                   of each good over its people at the year's end, so that an island's size does not
 #                   decide its find (the tree's inventions reckon nothing per head; their "xN" counts years
@@ -180,7 +181,8 @@ tasks = [0.70, 0.20, 0.0, 0.10, 0.0]
 #                   (`tasks.tending`) and "lorry" (`tasks.lorry`); the file refuses any other
 #   idea            (may be left out) an idea of the tree, a [[tech]] of the content by name, that the use
 #                   waits on: it is found only at a year's turn after the island has found that idea, by
-#                   the tree's own rules; a use whose idea the content lacks is not laid
+#                   the tree's own rules; a use whose idea the content lacks is not laid. In step 4's form
+#                   (docs/rules/causes.md) every use names one, and the idea carries the thresholds
 #   needs           (may be left out) uses by name that must have been found before it
 #   wide            (may be left out) land sectors by name and "carting": places it reaches as well as
 #                   those `on` names, while `tasks.tending_wide` and its own switch are both on
@@ -206,6 +208,11 @@ tasks = [0.70, 0.20, 0.0, 0.10, 0.0]
 # goods it runs on are changed: coal where that machine burned oil or took electricity, at a few times
 # the units, steam being dearer to raise than a motor's current. None has been fitted: the first sweep
 # says what share each takes.
+#
+# Written in step 4's form since 10 December 2026 (docs/rules/causes.md): no machine has a year before
+# which it is not found or thresholds of its own. Each waits on an idea, and the three that had thresholds
+# (the hoist, the traction engine, the harvester) wait on ideas of this world's tree.toml carrying them,
+# so the world reads the same with `tree.causes` off and on. Their floors (1790 to 1870) went with it.
 # ----------------------------------------------------------------------------------------------------
 
 # The steam hoist: the built-in stand-in, found in its own time. Winding engines, steam cranes and
@@ -223,8 +230,7 @@ minders = 0.104
 life = 20.0
 pace = 0.03
 cap = 8.0
-found_after = 1790
-discover = { machinery = 60000.0 }
+idea = "steam_hoist"
 scale = 1.14
 
 # The traction engine: the tractor, on coal. A steam engine on iron wheels that drags the plough by cable
@@ -241,9 +247,8 @@ minders = 0.117
 life = 10.0
 pace = 0.04
 cap = 6.0
-found_after = 1840
 target = 1860
-discover = { machinery = 290000.0 }
+idea = "traction_engine"
 scale = 0.87
 
 # The steam harvester: the combine, on coal.
@@ -259,9 +264,8 @@ minders = 0.025
 life = 12.0
 pace = 0.04
 cap = 6.0
-found_after = 1860
 target = 1875
-discover = { machinery = 600000.0 }
+idea = "steam_harvester"
 scale = 0.96
 
 # The difference engine: office machines of brass and steam, found with the idea of the same name
@@ -278,9 +282,7 @@ minders = 0.09
 life = 15.0
 pace = 0.02
 cap = 2.0
-found_after = 1830
 target = 1850
-discover = {}
 idea = "difference_engine"
 switch = "office_machines"
 scale = 0.58
@@ -298,9 +300,7 @@ minders = 0.0135
 life = 8.0
 pace = 0.05
 cap = 100.0
-found_after = 1870
 target = 1890
-discover = {}
 idea = "analytical_engine"
 needs = ["office_machines"]
 switch = "computing"
@@ -321,8 +321,6 @@ minders = 0.025
 life = 15.0
 pace = 0.03
 cap = 4.0
-found_after = 1870
-discover = {}
 idea = "moving_line"
 needs = ["hoist"]
 switch = "tending"
@@ -342,8 +340,6 @@ minders = 0.00316
 life = 12.0
 pace = 0.04
 cap = 10.0
-found_after = 1880
-discover = {}
 idea = "automatic_machine"
 needs = ["moving_line"]
 switch = "tending"
@@ -363,8 +359,6 @@ minders = 0.15
 life = 10.0
 pace = 0.09
 cap = 50.0
-found_after = 1860
-discover = {}
 idea = "motor_vehicle"
 switch = "lorry"
 scale = 1.0

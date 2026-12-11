@@ -83,6 +83,10 @@ pub struct ImmigrationParams {
     pub shun_years: i64,
 }
 
+impl crate::params::Rule for ImmigrationParams {
+    const SWITCH: Option<&'static str> = Some("enabled");
+}
+
 impl Default for ImmigrationParams {
     /// Off: nobody comes.
     fn default() -> ImmigrationParams {

@@ -65,6 +65,8 @@ pub struct CareParams {
     pub cap: f64,
 }
 
+impl crate::params::Rule for CareParams {}
+
 impl Default for CareParams {
     /// Off: what the port runs with.
     fn default() -> CareParams {

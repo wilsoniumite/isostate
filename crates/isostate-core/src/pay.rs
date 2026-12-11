@@ -73,6 +73,12 @@ pub struct PayParams {
     pub follow_years: f64,
 }
 
+/// Its series are made with the record, so its switch is fixed when the island
+/// is made; its dials may be turned.
+impl crate::params::Rule for PayParams {
+    const AT_START: crate::params::AtStart = crate::params::AtStart::These(&["watch"]);
+}
+
 impl Default for PayParams {
     /// Off: what the port runs with.
     fn default() -> PayParams {

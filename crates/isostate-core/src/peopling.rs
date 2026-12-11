@@ -110,6 +110,10 @@ pub struct PeopleParams {
     pub medicine: bool,
 }
 
+impl crate::params::Rule for PeopleParams {
+    const SWITCH: Option<&'static str> = Some("enabled");
+}
+
 impl Default for PeopleParams {
     /// Off: what the port runs with.
     fn default() -> PeopleParams {
@@ -365,9 +369,10 @@ fn district_kind(st: &State, C: &Content, cells: &[bool]) -> &'static str {
             here[k] += st.ex_labor[u];
         }
     }
-    let services = C.gi("services");
+    // (a content with no good of that name has no services to leave out)
+    let services = C.good_index.get("services").copied();
     for f in 0..st.F_count {
-        if st.f_alive[f] && C.method_out[st.f_method[f]] != services {
+        if st.f_alive[f] && Some(C.method_out[st.f_method[f]]) != services {
             all[4] += st.f_labor[f];
             if cells[st.f_cell[f]] {
                 here[4] += st.f_labor[f];

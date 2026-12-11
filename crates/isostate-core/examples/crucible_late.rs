@@ -197,7 +197,7 @@ fn trace(seed: u64, P: &Params, C: Content, detail: bool, span: i64) -> Island {
         if st.know[(town, crucible)] > 0.02 && st.town_active[town] {
             let base = P.entry_K_frac * C.m_K0[crucible];
             let K = (P.works.entry_share * works::town_trade(st, &C, town, crucible)).min(works::max_K(&C, P, crucible)).max(base);
-            let cells: Vec<usize> = st.town_cells[town].iter().copied().filter(|&c| st.cell_K_share[c] < 0.9 && st.land_use[c] != 0 && st.land_use[c] != land::USE_DERELICT).collect();
+            let cells: Vec<usize> = st.town_cells[town].iter().copied().filter(|&c| st.cell_K_share[c] < 0.9 && st.land_use[c] != 0 && st.land_use[c] != st.uses.derelict).collect();
             if !cells.is_empty() {
                 let ev = firms::evaluate_sites(st, &C, P, town, crucible, &cells, K, &st.pbar, &st.wbar);
                 let j = util::argmax(&ev.roi);

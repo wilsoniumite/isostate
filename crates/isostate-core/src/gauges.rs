@@ -33,6 +33,10 @@ pub struct GaugesParams {
     pub enabled: bool,
 }
 
+impl crate::params::Rule for GaugesParams {
+    const SWITCH: Option<&'static str> = Some("enabled");
+}
+
 impl Default for GaugesParams {
     /// Off: what the port runs with.
     fn default() -> GaugesParams {

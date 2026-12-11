@@ -78,6 +78,8 @@ pub struct CourseParams {
     pub made_stays: bool,
 }
 
+impl crate::params::Rule for CourseParams {}
+
 impl Default for CourseParams {
     /// Off: what the port runs with.
     fn default() -> CourseParams {

@@ -132,3 +132,47 @@ fn the_constants_are_the_values_the_settings_had() {
     // the canals' induced traffic is folded into the hurdle: one times the saving
     assert_eq!((w.hurdle, w.induced), (P.canals.hurdle, 1.0));
 }
+
+/// The forgotten settings (`params::FORGOTTEN`): `decay`, the port's table of
+/// each good's monthly loss of stock, which each good's card in the content
+/// carries since 10 December 2026, and `cluster_K_mult`, which nothing read. An
+/// old `params.json` that still names them reads, by every road a settings
+/// file is read, as the same file without them; a `--set` typed today is
+/// refused, as any name that is not a setting is.
+#[test]
+fn an_old_params_file_that_names_a_forgotten_setting_still_reads() {
+    assert_eq!(params::FORGOTTEN, &["decay", "cluster_K_mult"]);
+    let P = default_params();
+    let mut old = serde_json::to_value(&P).unwrap();
+    for key in params::FORGOTTEN {
+        assert!(old.get(*key).is_none(), "{key} is a setting again: take it off params::FORGOTTEN");
+    }
+    // a params.json written before 10 December 2026 held both, with these numbers
+    let decay = [0.03, 0.01, 0.005, 0.002, 0.002, 0.002, 0.003, 0.01, 0.002, 0.002, 0.003, 0.005, 0.002, 0.003, 0.002, 0.5];
+    old["decay"] = json!(decay);
+    old["cluster_K_mult"] = json!(6.0);
+    let json = serde_json::to_string_pretty(&old).unwrap();
+    // (in TOML the two go first: a key after the first table would be the table's)
+    let toml = format!("decay = {decay:?}\ncluster_K_mult = 6.0\n{}", toml::to_string(&P).unwrap());
+    assert!(json.contains("\"decay\"") && json.contains("\"cluster_K_mult\"") && toml.contains("cluster_K_mult = 6.0"));
+    assert_eq!(Params::from_json_str(&json).unwrap(), P, "params.json");
+    assert_eq!(Params::from_toml_str(&toml).unwrap(), P, "TOML");
+    assert_eq!(default_params().with_json_overrides(&json).unwrap(), P, "laid over the game's rules");
+    assert_eq!(default_params().with_toml_overrides("seed = 7\ncluster_K_mult = 2.0\ndecay = [0.1]\n").unwrap().seed, 7);
+    for (n, text) in [&json, &toml].into_iter().enumerate() {
+        let file = scratch(&format!("forgotten.{}", if n == 0 { "json" } else { "toml" }));
+        std::fs::write(&file, text).unwrap();
+        let (read, over) = (Params::load(&file), default_params().load_over(&file));
+        let _ = std::fs::remove_file(&file);
+        assert_eq!((read.unwrap(), over.unwrap()), (P.clone(), P.clone()), "{}", file.display());
+    }
+    // the same numbers are on the goods' cards, and decay is read from there alone
+    let C = tree::content(&P, default_content()).unwrap();
+    for (g, d) in decay.iter().enumerate() {
+        assert_eq!((C.decay[g], tree::decay(&C)[g]), (Some(*d), *d), "{}", C.good_name[g]);
+    }
+    // typed today, they are not settings
+    for key in params::FORGOTTEN {
+        assert!(sweep::set_field(&P, key, &json!(1)).is_err(), "--set {key}");
+    }
+}

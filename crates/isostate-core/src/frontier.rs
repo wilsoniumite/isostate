@@ -87,6 +87,10 @@ pub struct FrontierParams {
     pub left_half_life: f64,
 }
 
+impl crate::params::Rule for FrontierParams {
+    const SWITCH: Option<&'static str> = Some("enabled");
+}
+
 impl Default for FrontierParams {
     /// Off: what the port and the settled island run with.
     fn default() -> FrontierParams {

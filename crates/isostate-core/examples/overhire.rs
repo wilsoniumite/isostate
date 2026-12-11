@@ -66,7 +66,7 @@ fn watch(P: &Params, port: bool) -> Watch {
             for u in 0..st.ex_cell.len().min(st.ex_labor.len()) {
                 let t = st.ex_town[u];
                 by_sector[t * C.NS + st.ex_sector[u]] += st.ex_labor[u];
-                if mines::is_extractive(&C.sector_name[st.ex_sector[u]]) {
+                if mines::is_extractive(&C, st.ex_sector[u]) {
                     largest[t] = largest[t].max(st.ex_labor[u]);
                 }
             }

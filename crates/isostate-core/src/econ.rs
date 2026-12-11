@@ -1359,7 +1359,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     for (x, y) in prod_TG.data.iter_mut().zip(&prod_firms.data) {
         *x += y;
     }
-    let decay = crate::tree::decay(C, P); // tree: the content's rate for a good the port's table does not have
+    let decay = crate::tree::decay(C);
     // tree: and all that is left of a good that does not keep (electricity)
     let loss = crate::tree::month_loss(C, P);
     // a probe may ask for the merchants' month (`merchants_month`): the stock before sales

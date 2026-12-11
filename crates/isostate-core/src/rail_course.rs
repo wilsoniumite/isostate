@@ -59,6 +59,10 @@ pub struct WaysParams {
     pub rail_course: bool,
 }
 
+/// No switch of its own for the Rules tab and nothing fixed at the start, as
+/// the courses' (`params::RULES`, where it is listed by its field).
+impl crate::params::Rule for WaysParams {}
+
 impl Default for WaysParams {
     /// Off.
     fn default() -> WaysParams {
