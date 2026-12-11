@@ -57,6 +57,12 @@ pub struct WaysParams {
     /// its levels, its quantities and its structures, and the record keeps it
     /// (`rail_course`, docs/rules/rail-course.md). Read by no rule.
     pub rail_course: bool,
+    /// The railway's course turns no more sharply than its least radius
+    /// (`RADIUS_M`): the builder's search refuses any step that turns from
+    /// the step a level came by more than a curve of that radius turns
+    /// between the two steps' middles (docs/rules/rail-course.md, "The least
+    /// radius"). Read by no rule; only the rail log moves.
+    pub rail_radius: bool,
 }
 
 /// No switch of its own for the Rules tab and nothing fixed at the start, as
@@ -66,7 +72,7 @@ impl crate::params::Rule for WaysParams {}
 impl Default for WaysParams {
     /// Off.
     fn default() -> WaysParams {
-        WaysParams { rail_course: false }
+        WaysParams { rail_course: false, rail_radius: false }
     }
 }
 
@@ -74,7 +80,7 @@ impl WaysParams {
     /// The game's: the railway's course laid and kept, which the viewer
     /// draws (roads stage 5c, 11 December 2026).
     pub fn game() -> WaysParams {
-        WaysParams { rail_course: true }
+        WaysParams { rail_course: true, rail_radius: false }
     }
 }
 
@@ -108,6 +114,16 @@ pub const LISTED_M: f32 = 2.0;
 /// times main's processor time, not 1.09, and moved the measure by about
 /// 2 per cent; docs/rules/rail-course.md, "The corridor").
 pub const CORRIDOR: f32 = 2.0;
+
+/// The railway's least radius, metres, where `ways.rail_radius` is on: a
+/// floor set by the rolling stock (its rigid wheelbase, its flanges' wear,
+/// its drag in a curve), not by speed. The median of the least radii of three
+/// standard-gauge main lines laid on a bank near the card's: the Semmering
+/// 190 m (1854), the Brenner 264 m (1867) and the Gotthard's ramps 300 m
+/// (1882), each read from its own article on Wikipedia (docs/rules/rail-course.md,
+/// "The least radius"). One floor for every year: later lines were laid
+/// wider, and the speed's term waits for line speeds read by year.
+pub const RADIUS_M: f32 = 264.0;
 
 /// The kinds of structure (`Structure::kind`).
 pub const STRUCTURES: [&str; 5] = ["bridge", "viaduct", "tunnel", "bank", "cutting"];
@@ -224,6 +240,10 @@ pub struct RailBook {
     pub steeper: usize,
     pub again: usize,
     pub states: u64,
+    /// The steps the search refused for the least radius, for every level
+    /// taken and for some (`finder::Sought::refused`; for the measure,
+    /// printed with `ISOSTATE_RAIL_TIMES` and never written to the record).
+    pub refused: [u64; 2],
     /// Seconds spent laying them (for the measure, printed with
     /// `ISOSTATE_RAIL_TIMES`; never written to the record).
     pub secs: f64,
@@ -491,9 +511,10 @@ fn window(src: &[f32], r: i32) -> (Vec<f32>, Vec<i32>) {
 }
 
 /// The course of link `l` (`c * 4 + slot`) between its two cells' points,
-/// which must be placed and levelled, found in `year` and kept, its formation
+/// which must be placed and levelled, found in `year` and kept (turning no
+/// more sharply than `radius`, metres, where given), its formation
 /// kept for the railways that follow, and its quantities read from it.
-fn lay_link(st: &mut State, l: usize, year: i16, lp: f32) {
+fn lay_link(st: &mut State, l: usize, year: i16, lp: f32, radius: Option<f32>) {
     let (w, h) = (st.world.W, st.world.H);
     let (c, m) = (l / 4, crate::traffic::other_end(w, h, l / 4, l % 4).expect("a link on the map"));
     let (a, b) = (CourseBook::at(st.rc.point[c]), CourseBook::at(st.rc.point[m]));
@@ -501,6 +522,7 @@ fn lay_link(st: &mut State, l: usize, year: i16, lp: f32) {
     let t0 = std::time::Instant::now();
     let mut fd = priced(st, a, b, [c, m], lp, false);
     fd.ends = Some([ka, kb]);
+    fd.card.radius = radius;
     let g = need_grade(st, &fd, a, ka, b, kb);
     if let Some(bs) = fd.card.build.as_mut() {
         bs.g = g;
@@ -511,6 +533,8 @@ fn lay_link(st: &mut State, l: usize, year: i16, lp: f32) {
     st.rc.steeper += (g > crate::railways::RULING as f32) as usize;
     st.rc.again += got.steep as usize;
     st.rc.states += got.states;
+    st.rc.refused[0] += got.refused[0];
+    st.rc.refused[1] += got.refused[1];
     st.rc.secs += t0.elapsed().as_secs_f64();
     if std::env::var_os("ISOSTATE_RAIL_LINKS").is_some() {
         eprintln!("rail_link {l} {:.4} s {} states g {:.4} steep {} found {} dk {} dist {:.3} sq {}", t0.elapsed().as_secs_f64(), got.states, got.g, got.steep, got.found, kb - ka, (b.0 - a.0).hypot(b.1 - a.1), fd.nx * fd.ny);
@@ -653,7 +677,7 @@ pub fn promoted(st: &mut State, C: &Content, P: &Params, way: u8, year: i64) {
         if st.rc.courses.contains_key(&(l as u32)) {
             continue;
         }
-        lay_link(st, l, y16, lp);
+        lay_link(st, l, y16, lp, P.ways.rail_radius.then_some(RADIUS_M));
         links.push(l as u32);
     }
     st.rc.lines.push(Promoted { year: y16, new_cells, paid: (cost / wage) as f32, links });
@@ -676,7 +700,7 @@ pub fn close_year(st: &mut State, P: &Params, year: i64) {
     b.new_courses.clear();
     b.told += 1;
     if std::env::var_os("ISOSTATE_RAIL_TIMES").is_some() {
-        eprintln!("rail_course {year}: {} links sought ({} begun steeper than the ruling grade, {} sought again steeper), {} levels carried, {:.2} s", b.sought, b.steeper, b.again, b.states, b.secs);
+        eprintln!("rail_course {year}: {} links sought ({} begun steeper than the ruling grade, {} sought again steeper), {} levels carried, steps refused for the radius {} (and for some levels {}), {:.2} s", b.sought, b.steeper, b.again, b.states, b.refused[0], b.refused[1], b.secs);
     }
 }
 
