@@ -1290,6 +1290,42 @@ sloth_bear_chest = "#e6dcc2"
 langur = "#a29d94"
 langur_pale = "#d8d1c0"
 langur_dark = "#1f1c1a"
+# The missing biota's large grazers of the cold and the dry (Lexi, 11
+# December 2026). The Bactrian camel: brown, moulted short and warmer in
+# summer, thick and darker in winter; its long hair (on its humps, its
+# throat, its forearms and its crown) darker still; its muzzle pale
+bactrian = "#8f6d4b"
+bactrian_winter = "#76563a"
+bactrian_wool = "#4f3a29"
+bactrian_pale = "#a88c6c"
+# the dromedary: sandy fawn, its muzzle paler
+dromedary = "#c29a68"
+dromedary_pale = "#d8c09a"
+# the American bison: its hindquarters brown, paler in summer as it sheds;
+# its cape over the head, hump and forelegs near black-brown; the calves
+# red-brown; the horns black
+bison = "#6b4e34"
+bison_winter = "#4b3727"
+bison_cape = "#2b2019"
+bison_calf = "#a5643a"
+bison_horn = "#26211e"
+# the wisent: browner and more of a piece than the bison, its cape and
+# beard a little darker
+wisent = "#6a4d36"
+wisent_winter = "#4f3b2b"
+wisent_cape = "#3d2d22"
+# the musk ox: dark brown, near black, a pale grey-buff saddle and muzzle,
+# cream below the knees; its horns pale (their points the horn colour above)
+musk_ox = "#2c231e"
+musk_ox_saddle = "#a8998a"
+musk_ox_legs = "#d9cfbd"
+musk_ox_horn = "#c2b49a"
+# the guanaco: cinnamon over white, its head grey-black; the vicuña a paler
+# cinnamon, its head its coat's colour
+guanaco = "#b07a4c"
+guanaco_white = "#ebe6dc"
+guanaco_face = "#55504d"
+vicuna = "#c7955d"
 
 [water]
 river = "#5d9fc4"
