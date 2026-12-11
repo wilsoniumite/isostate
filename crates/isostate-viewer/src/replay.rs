@@ -1309,6 +1309,29 @@ pub(crate) fn parse(path: &str, buf: &[u8]) -> Result<Replay, String> {
         None if traffic.kept() => eprintln!("{path} keeps no courses of its ways (the simulation has kept them since 27 November 2026): its roads are drawn on curves between the cells' meeting places, as before"),
         None => {}
     }
+    // the railway's course (the core's docs/rules/rail-course.md): the rail log, in the ways'
+    // log's layout, both arrays or neither; a run that keeps none has its railways drawn
+    // straight (`rails.rs`, which says so)
+    #[derive(Deserialize)]
+    struct RailsOnly {
+        rails: Option<SquaresHeader>,
+    }
+    let rails_layout = serde_json::from_slice::<RailsOnly>(&buf[4..base]).ok().and_then(|s| s.rails).map(|s| s.layout);
+    match rails_layout {
+        Some(isostate_core::courses::LOG_LAYOUT) if has("rail_first") && has("rail_log") => {
+            let (first, log) = (i32s("rail_first")?, typed(path, buf, base, find("rail_log")?, "uint8")?);
+            if first.len() != ny + 1 {
+                return Err(format!("{path}: its rail log says where {} years begin, and the run has {ny}", first.len().saturating_sub(1)));
+            }
+            let first: Vec<usize> = first.iter().map(|&f| f.max(0) as usize).collect();
+            if let Some(k) = (0..ny).find(|&k| first[k] > first[k + 1] || first[k + 1] > log.len()) {
+                return Err(format!("{path}: its rail log of year {k} runs from byte {} to {}, and the log has {}", first[k], first[k + 1], log.len()));
+            }
+            traffic.rails = crate::traffic::Ways::of_record(log.into(), &first);
+        }
+        Some(l) => eprintln!("{path} keeps its railways' course in a layout the viewer does not know ({l}; it reads {}), so its railways are drawn straight", isostate_core::courses::LOG_LAYOUT),
+        None => {}
+    }
     if has("acct_trade_off") && has("acct_trade_key") && has("acct_trade_val") {
         #[derive(Deserialize)]
         struct BooksOnly {
