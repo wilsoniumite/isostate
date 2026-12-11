@@ -400,7 +400,7 @@ pub fn maybe_write(r: &Replay, g: &Ground, slots: &Slots) -> bool {
         }
     }
     // ISOSTATE_PLAN_RAILS=1: the railway drawn on the plan by what it stands on (black on the
-    // ground, brown on a bank, red on a viaduct, blue on a girder bridge, white in a tunnel,
+    // ground, brown on a bank, grey in a cutting, red on a viaduct, blue on a girder bridge, white in a tunnel,
     // yellow where it is an incline), with a ring where it passes each cell and contours
     // every 0.1 of height, for seeing how a line's course lies on the relief
     if std::env::var_os("ISOSTATE_PLAN_RAILS").is_some() {
@@ -448,6 +448,7 @@ pub fn maybe_write(r: &Replay, g: &Ground, slots: &Slots) -> bool {
                     _ if line.worked[q] != crate::rails::Worked::Plain && line.kind[q] != crate::rails::Kind::Tunnel => [0.95, 0.85, 0.1],
                     crate::rails::Kind::Grade => [0.05, 0.05, 0.05],
                     crate::rails::Kind::Embankment => [0.45, 0.28, 0.12],
+                    crate::rails::Kind::Cutting => [0.55, 0.55, 0.55],
                     crate::rails::Kind::Viaduct => [0.9, 0.1, 0.1],
                     crate::rails::Kind::Bridge => [0.1, 0.25, 0.95],
                     crate::rails::Kind::Tunnel => [1.0, 1.0, 1.0],

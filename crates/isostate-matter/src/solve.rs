@@ -84,7 +84,11 @@ pub fn recursion(m: &Menu, allowed: &[bool], joint: Joint, rent: &[f64], max_swe
                             }
                         }
                     }
-                    let cand = (c / (q - a)).max(0.0);
+                    let cand = c / (q - a);
+                    if cand.is_nan() {
+                        continue; // a NaN cost is no price, never a free good (f64::max would make it nought)
+                    }
+                    let cand = cand.max(0.0);
                     if cand < p[j] * (1.0 - 1e-13) - 1e-300 {
                         p[j] = cand;
                         best[j] = Some(ri);

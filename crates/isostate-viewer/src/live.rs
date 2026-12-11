@@ -2092,6 +2092,11 @@ pub fn apply_year(r: &mut Replay, y: &LiveYear) {
     if let Some(w) = &y.ways {
         r.traffic.ways.take_year(ny, k, w.whole, &w.log);
     }
+    // the railway's course (the core's docs/rules/rail-course.md): the year's points and
+    // courses, as a recording's rail log keeps them
+    if let Some(w) = &y.rails {
+        r.traffic.rails.take_year(ny, k, w.whole, &w.log);
+    }
     // squares (the core's docs/rules/squares.md): what the year's end changed of them, as a recording's log keeps it
     if let Some(sq) = &y.squares {
         r.builds.squares.take_year(ny, k, sq.whole, &sq.changes);

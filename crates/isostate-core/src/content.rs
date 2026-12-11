@@ -29,6 +29,13 @@ pub struct Content {
     pub good_index: HashMap<String, usize>,
     pub weight: Vec<f64>,
     pub base_price: Vec<f64>,
+    /// UNITS (docs/designs/units.md): the tonnes a unit of each good weighs
+    /// (`unit_t`), where it has a mass; `None` where it has none. Nothing in
+    /// play reads it: the inspector shows it, and matter's bridge reads it.
+    pub unit_t: Vec<Option<f64>>,
+    /// Why a good has no mass a unit, and what its unit is instead (`no_mass`);
+    /// empty for a good with a mass.
+    pub no_mass: Vec<String>,
     pub S: usize,
     pub service_name: Vec<String>,
     pub service_label: Vec<String>,
@@ -241,6 +248,11 @@ pub(crate) struct RawGood {
     pub(crate) weight: f64,
     pub(crate) price: f64,
     pub(crate) color: String,
+    /// units (docs/designs/units.md): tonnes a unit, or why there is no mass
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) unit_t: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) no_mass: Option<String>,
     // tree
     pub(crate) decay: Option<f64>,
     pub(crate) stock0: Option<f64>,
@@ -478,6 +490,8 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
         good_index: gi.clone(),
         weight: goods.iter().map(|g| g.weight).collect(),
         base_price: goods.iter().map(|g| g.price).collect(),
+        unit_t: goods.iter().map(|g| g.unit_t).collect(),
+        no_mass: goods.iter().map(|g| g.no_mass.clone().unwrap_or_default()).collect(),
         S,
         service_name: sname,
         service_label: svc.labels.clone(),
