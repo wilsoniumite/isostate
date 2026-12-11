@@ -81,6 +81,8 @@ fn every_number_is_above_nought_and_every_line_has_a_source_or_a_reason() {
                 assert!(b.from.is_some(), "{}: no {name} and copies no bill", b.key);
             }
         }
+        assert!(b.scale.map(|s| s > 0.0 && s.is_finite()).unwrap_or(true), "{}: a scale of nought", b.key);
+        assert!(b.scale.is_none() || b.from.is_some(), "{}: a scale with nothing copied", b.key);
         for l in &b.line {
             assert!(l.amount > 0.0 && l.amount.is_finite(), "{} {}", b.key, l.good);
             assert!(l.life.map(|x| x > 0.0).unwrap_or(true), "{} {}: a life of nought", b.key, l.good);

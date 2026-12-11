@@ -37,11 +37,13 @@
 # for the material (materials.rs: masonry 12 h/t, metal 25, timber 30, ceramics 15, concrete 5, over the
 # material's workability), marked estimated. A life read as a yearly rate of depreciation is one over the rate.
 #
-# Bills from sources: the blast furnace (charcoal, coke, and the stoves of hot blast), coke ovens, the colliery,
-# the brickworks and the vitriol works' lead chambers. Estimated, by the rule on the page: the puddling furnace
-# and forge, the copper works, the cotton mill and the stamps, from what their sources give; and lime, the
-# other ceramics, salt, alkali, the other heavy chemicals, steelmaking, refining by fire, the dressing floor,
-# copied from the nearest sourced bill a unit of good. Kinds with no bill keep their plant hours.
+# A bill is sourced where its make is read from a source and the line that carries most of its mass is read
+# whole, with nothing in it estimated; otherwise it is estimated. Sourced: the blast furnace (charcoal, coke,
+# and coke with the stoves of hot blast), the brickworks and the vitriol works' lead chamber. Estimated, each
+# from the works its source describes: coke ovens and the colliery (their dimensions read, a crown's thickness
+# and a shaft's depth not), the puddling furnace and forge, the copper works, the cotton mill and the stamps.
+# Estimated by the rule at the foot of this file: lime, the other ceramics, salt, alkali, the other heavy
+# chemicals and steelmaking. Kinds with no bill keep their plant hours.
 
 # ------------------------------------------------------------------------------------------- sources
 
@@ -674,22 +676,37 @@ factor = "matter's rates: steel and cast iron 41.7 h/t, softwood 31.6, concrete 
 est = "estimated, because no hours are given"
 
 # --------------------------------------------------------------------- estimated from the nearest bill
+#
+# The rule: a kind with no works opened takes the nearest sourced bill's goods, hours, life and least a unit
+# of throughput, the mass its works handle. Where the nearest bill's good is its own throughput (brick, acid,
+# iron) a unit of the kind's good stands for a unit of the bill's good (`scale` 1). Where it is not, `scale`
+# is the source's own ratio of good to charge: the copper works smelted 4,732 tons of ore for 473 of copper
+# (Percy, p. 501), so a kilogram of a furnace's charge takes a tenth of a kilogram of copper's works. A kind
+# whose throughput is not its good in any fixed ratio (the dressing floor, where a kilogram of concentrate
+# comes from as much ore as the grade asks) and a kind the nearest bill holds already (refining by fire: the
+# copper works count their refineries) get no bill, and keep their plant hours. This rule was first written
+# without `scale`, with the dressing floor and refining copied a kilogram of good for a kilogram; the first
+# print showed the dressing floor charged a kilogram of concentrate as a kilogram of ore, and copper charged
+# twice, and both were mended here (git log shows the order).
 
 [[bill]]
 key = "lime and cement"
 kind = "lime and cement"
+unit = "kg of lime or cement"
 from = "ceramics and glass:brick"
 est = "estimated, because no opened source gave a lime kiln: the brickworks' goods and hours a kilogram, a kiln burning stone as a kiln burns clay"
 
 [[bill]]
 key = "ceramics and glass"
 kind = "ceramics and glass"
+unit = "kg of ware, firebrick or glass"
 from = "ceramics and glass:brick"
 est = "estimated, because no opened source gave a pottery, a firebrick works or a glasshouse: the brickworks' a kilogram"
 
 [[bill]]
 key = "salt works"
 kind = "salt works"
+unit = "kg of salt"
 from = "ceramics and glass:brick"
 est = "estimated, because the opened source (Ure's Dictionary, 1840) gave the salt pans' area and not their make: the brickworks' a kilogram, both a fire under a shed on a yard"
 
@@ -697,35 +714,22 @@ est = "estimated, because the opened source (Ure's Dictionary, 1840) gave the sa
 key = "heavy chemicals:soda"
 kind = "heavy chemicals"
 refine = { class = "soda" }
+unit = "kg of the row's good"
 from = "roasting and smelting"
-est = "estimated, because no alkali works was opened: the salt-cake and black-ash furnaces are reverberatories, taken at the copper works' goods a kilogram"
+scale = 0.1
+est = "estimated, because no alkali works was opened: the salt-cake and black-ash furnaces are reverberatories, taken at the copper works' goods a kilogram of charge (473 tons of copper from 4,732 of ore, Percy p. 501)"
 
 [[bill]]
 key = "heavy chemicals"
 kind = "heavy chemicals"
+unit = "kg of the row's good"
 from = "heavy chemicals:the lead chamber"
 est = "estimated, because no opened source gave the other chemical works: a chemical works' train of vessels taken at the lead chamber's goods a kilogram"
 
 [[bill]]
 key = "steelmaking"
 kind = "steelmaking"
+unit = "kg of steel"
 from = "ironworks:wrought_iron"
 est = "estimated, because no steelworks was opened: the puddling furnace and forge a kilogram"
 
-[[bill]]
-key = "refining by fire and distilling"
-kind = "refining by fire and distilling"
-from = "roasting and smelting"
-est = "estimated, because no refinery was opened: the copper works' a kilogram, whose refineries it counts"
-
-[[bill]]
-key = "gravity and washing"
-kind = "gravity and washing"
-from = "crushing"
-est = "estimated, because no dressing floor was opened: the stamps' goods a kilogram, the floor's buddles and jigs standing where the stamps stand"
-
-[[bill]]
-key = "picking"
-kind = "picking"
-from = "crushing"
-est = "estimated, because no dressing floor was opened: the stamps' goods a kilogram"

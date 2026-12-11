@@ -141,6 +141,9 @@ pub struct BillData {
     /// the bill whose goods, hours, life and least a unit this one copies
     #[serde(default)]
     pub from: Option<String>,
+    /// a copy's unit of good against the copied bill's, by throughput (1 where each is its own throughput)
+    #[serde(default)]
+    pub scale: Option<f64>,
     /// why the whole bill is estimated, where it is
     #[serde(default)]
     pub est: String,
@@ -224,9 +227,10 @@ fn sourced(f: &Option<Field>) -> bool {
 }
 
 /// A bill worked out from the file: its goods and hours a unit, its life and least. A bill that copies
-/// another (`from`) takes that one's, a unit; its parts (`with`) are added a unit at the bill's life. It
-/// is estimated where it says so, where it copies an estimated bill, or where its capacity or the line
-/// that carries most of its mass has no source.
+/// another (`from`) takes that one's, a unit, times its `scale` (its least over the scale); its parts
+/// (`with`) are added a unit at the bill's life. It is estimated where it says so, where it copies an
+/// estimated bill, where its capacity has no source, or where the line that carries most of its mass has
+/// no source or is estimated in any part.
 pub fn compute(f: &File, key: &str) -> Option<Bill> {
     compute_depth(f, key, 0)
 }
@@ -240,19 +244,21 @@ fn compute_depth(f: &File, key: &str, depth: usize) -> Option<Bill> {
     let (mut hours, life, least, mut estimated);
     if let Some(from) = &b.from {
         let base = compute_depth(f, from, depth + 1)?;
+        let k = b.scale.unwrap_or(1.0);
         for (g, q) in &base.goods {
-            *goods.entry(g.clone()).or_insert(0.0) += q;
+            *goods.entry(g.clone()).or_insert(0.0) += q * k;
         }
-        hours = base.build_hours;
+        hours = base.build_hours * k;
         life = base.life_years;
-        least = base.least;
+        least = base.least / k;
         estimated = base.estimated;
     } else {
         let cap = b.capacity.as_ref()?.value;
         life = b.life.as_ref()?.value;
         least = b.least.as_ref()?.value;
         hours = per_unit(&b.line, &b.hours, cap, life, &mut goods);
-        estimated = !sourced(&b.capacity) || largest(&b.line).map(|l| l.src.is_empty()).unwrap_or(true);
+        // the line that carries most of the works' mass is read whole, or the bill is estimated
+        estimated = !sourced(&b.capacity) || largest(&b.line).map(|l| l.src.is_empty() || !l.est.is_empty()).unwrap_or(true);
     }
     for pk in &b.with {
         let p = f.part.iter().find(|p| &p.key == pk)?;
