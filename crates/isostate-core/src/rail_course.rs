@@ -240,10 +240,10 @@ pub struct RailBook {
     pub steeper: usize,
     pub again: usize,
     pub states: u64,
-    /// The steps the search refused for the least radius, for every level
-    /// taken and for some (`finder::Sought::refused`; for the measure,
-    /// printed with `ISOSTATE_RAIL_TIMES` and never written to the record).
-    pub refused: [u64; 2],
+    /// The steps the search refused for the least radius
+    /// (`finder::Sought::refused`; for the measure, printed with
+    /// `ISOSTATE_RAIL_TIMES` and never written to the record).
+    pub refused: u64,
     /// Seconds spent laying them (for the measure, printed with
     /// `ISOSTATE_RAIL_TIMES`; never written to the record).
     pub secs: f64,
@@ -533,8 +533,7 @@ fn lay_link(st: &mut State, l: usize, year: i16, lp: f32, radius: Option<f32>) {
     st.rc.steeper += (g > crate::railways::RULING as f32) as usize;
     st.rc.again += got.steep as usize;
     st.rc.states += got.states;
-    st.rc.refused[0] += got.refused[0];
-    st.rc.refused[1] += got.refused[1];
+    st.rc.refused += got.refused;
     st.rc.secs += t0.elapsed().as_secs_f64();
     if std::env::var_os("ISOSTATE_RAIL_LINKS").is_some() {
         eprintln!("rail_link {l} {:.4} s {} states g {:.4} steep {} found {} dk {} dist {:.3} sq {}", t0.elapsed().as_secs_f64(), got.states, got.g, got.steep, got.found, kb - ka, (b.0 - a.0).hypot(b.1 - a.1), fd.nx * fd.ny);
@@ -700,7 +699,7 @@ pub fn close_year(st: &mut State, P: &Params, year: i64) {
     b.new_courses.clear();
     b.told += 1;
     if std::env::var_os("ISOSTATE_RAIL_TIMES").is_some() {
-        eprintln!("rail_course {year}: {} links sought ({} begun steeper than the ruling grade, {} sought again steeper), {} levels carried, steps refused for the radius {} (and for some levels {}), {:.2} s", b.sought, b.steeper, b.again, b.states, b.refused[0], b.refused[1], b.secs);
+        eprintln!("rail_course {year}: {} links sought ({} begun steeper than the ruling grade, {} sought again steeper), {} levels carried, steps refused for the radius {}, {:.2} s", b.sought, b.steeper, b.again, b.states, b.refused, b.secs);
     }
 }
 

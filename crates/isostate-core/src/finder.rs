@@ -462,9 +462,8 @@ pub(crate) struct Sought {
     /// box and level, before it was pulled taut (`pull`).
     pub(crate) path: Vec<(u32, i32)>,
     /// A built way with a least radius (`Card::radius`): the steps its
-    /// search refused for every level taken, and those it refused for some
-    /// (for the measure alone).
-    pub(crate) refused: [u64; 2],
+    /// search refused for turning too sharply (for the measure alone).
+    pub(crate) refused: u64,
 }
 
 /// The cheapest way from `a` to `b` over the squares of the box `fd` (laid
@@ -1173,9 +1172,6 @@ struct Held {
     row: Row,
     from: Vec<(u32, i32)>,
     open: Vec<bool>,
-    /// With a least radius (`Card::radius`): the levels carried on already,
-    /// which are not bettered after (empty with none).
-    shut: Vec<bool>,
 }
 
 /// The builder's search and its taut pull, in a box laid (`Field::of`),
@@ -1313,16 +1309,25 @@ fn search_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, 
         (dx == 0 && dy == 0) || STEPS.contains(&(dx, dy))
     };
     let Some(straight) = fd.piece(land, a, b) else { return none(true) };
-    // whether a level that reached square u from square `from` (u32::MAX: by the piece from
-    // `a`) may go on from u's middle to `to`: the turn between the two no sharper than a curve
-    // of the card's least radius turns over the distance between their middles. With no
-    // radius, every turn but the step straight back (which the search refuses apart); and a
-    // piece shorter than a quarter square (`a` or `b` by its square's middle) has no direction.
+    // With a least radius, the search's state is a square and the step it was reached by (its
+    // heading: one of the sixteen, or the piece from `a`), `nh` of them a square; with none,
+    // the square alone. State s is square s / nh, reached by step s % nh (`nh - 1`: from `a`).
     let radius = fd.card.radius;
-    let turns = |from: u32, u: usize, to: (f32, f32)| -> bool {
+    let nh = if radius.is_some() { STEPS.len() + 1 } else { 1 };
+    // the point state s's levels came from: the middle of the square its step left, or `a`
+    let came_by = |s: usize| {
+        let (u, d) = (s / nh, s % nh);
+        let p = mid(u);
+        if d == STEPS.len() { a } else { (p.0 - STEPS[d].0 as f32 / f, p.1 - STEPS[d].1 as f32 / f) }
+    };
+    // whether a level that reached square u's middle from `o` may go on from it to `to`: the
+    // turn between the two no sharper than a curve of the card's least radius turns over the
+    // distance between their middles (every turn, with no radius: the search then refuses the
+    // step straight back apart); a piece shorter than a quarter square (`a` or `b` by its
+    // square's middle) has no direction.
+    let turns = |o: (f32, f32), u: usize, to: (f32, f32)| -> bool {
         let Some(r) = radius else { return true };
         let p = mid(u);
-        let o = if from == u32::MAX { a } else { mid(from as usize) };
         let (ix, iy, ox, oy) = (p.0 - o.0, p.1 - o.1, to.0 - p.0, to.1 - p.1);
         let (li, lo) = (ix.hypot(iy) * CELL_M, ox.hypot(oy) * CELL_M);
         let short = 0.25 * CELL_M / f;
@@ -1332,7 +1337,7 @@ fn search_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, 
         let turn = (ix * oy - iy * ox).atan2(ix * ox + iy * oy).abs();
         turn <= 0.5 * (li + lo) / r
     };
-    let mut refused = [0u64; 2];
+    let mut refused = 0u64;
     let mut cr = Carried::default();
     let mut g = g0;
     let mut steep = false;
@@ -1402,18 +1407,19 @@ fn search_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, 
             }
             (lo <= hi).then_some((lo, hi))
         };
-        let mut held: Vec<Held> = vec![Held::default(); n];
-        let mut due = vec![f32::INFINITY; n];
+        let mut held: Vec<Held> = vec![Held::default(); n * nh];
+        let mut due = vec![f32::INFINITY; n * nh];
         let mut heap = std::collections::BinaryHeap::new();
         let mut goal: Option<(usize, i32)> = None;
-        // betters square v's row by the carried row `cr` (each level's cost before the piece's
-        // length's price `price`), reached from square `u`
-        let better = |v: usize, cr: &Carried, price: f32, u: u32, bound: f32, held: &mut [Held], due: &mut [f32], heap: &mut std::collections::BinaryHeap<Reach>| {
+        // betters state s's row (of square v) by the carried row `cr` (each level's cost before
+        // the piece's length's price `price`), reached from state `u`
+        #[allow(clippy::too_many_arguments)]
+        let better = |v: usize, s: usize, cr: &Carried, price: f32, u: u32, bound: f32, held: &mut [Held], due: &mut [f32], heap: &mut std::collections::BinaryHeap<Reach>| {
             let got = &cr.row;
             if got.c.is_empty() {
                 return;
             }
-            let h = &mut held[v];
+            let h = &mut held[s];
             let (glo, ghi) = (got.k0, got.k0 + got.c.len() as i32);
             if h.row.c.is_empty() {
                 h.row.k0 = glo;
@@ -1424,18 +1430,12 @@ fn search_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, 
                 h.row.c.splice(0..0, std::iter::repeat_n(f32::INFINITY, extra));
                 h.from.splice(0..0, std::iter::repeat_n((u32::MAX, 0), extra));
                 h.open.splice(0..0, std::iter::repeat_n(false, extra));
-                if radius.is_some() {
-                    h.shut.splice(0..0, std::iter::repeat_n(false, extra));
-                }
                 h.row.k0 = lo;
             }
             let len = (hi - lo) as usize;
             h.row.c.resize(len, f32::INFINITY);
             h.from.resize(len, (u32::MAX, 0));
             h.open.resize(len, false);
-            if radius.is_some() {
-                h.shut.resize(len, false);
-            }
             let mut least = f32::INFINITY;
             for (j, &c) in got.c.iter().enumerate() {
                 let k = glo + j as i32;
@@ -1445,19 +1445,16 @@ fn search_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, 
                     continue;
                 }
                 let i = (k - h.row.k0) as usize;
-                // (with a least radius, a level carried on already is not bettered: the levels
-                // carried from it keep the turn they were checked by, the course traced back
-                // through it the turns it was costed by)
-                if c < h.row.c[i] && !(radius.is_some() && h.shut[i]) {
+                if c < h.row.c[i] {
                     h.row.c[i] = c;
                     h.from[i] = (u, cr.orig[j]);
                     h.open[i] = true;
                     least = least.min(e);
                 }
             }
-            if least < due[v] {
-                due[v] = least;
-                heap.push(Reach(least, v as u32));
+            if least < due[s] {
+                due[s] = least;
+                heap.push(Reach(least, s as u32));
             }
         };
         if sa != sb && !dead {
@@ -1468,24 +1465,24 @@ fn search_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, 
                 if let Some(pc) = fd.piece(land, a, mid(v)).filter(|pc| pc.price.is_finite()) {
                     let Some(band) = band(v, bound, pc.price, 0.5 * pc.gaps[pc.gaps.len() - 1]) else { continue };
                     carry(&mut cr, &Row::pinned(ka), &pc.ground, &pc.water, &pc.gaps, bs, g, range, Some(band), bound - floor(v) - pc.price, None);
-                    better(v, &cr, pc.price, u32::MAX, bound, &mut held, &mut due, &mut heap);
+                    better(v, v * nh + nh - 1, &cr, pc.price, u32::MAX, bound, &mut held, &mut due, &mut heap);
                 }
             }
         }
         let (mut sub, mut back, mut came, mut take, mut turned) = (Row::default(), Row::default(), Vec::new(), Vec::new(), Vec::new());
-        let mut ok: Vec<bool> = Vec::new();
         let mut shared = Shared::default();
-        while let Some(Reach(least, u)) = heap.pop() {
+        while let Some(Reach(least, s)) = heap.pop() {
             if least >= bound {
                 break;
             }
-            let u = u as usize;
-            if least != due[u] {
+            let s = s as usize;
+            if least != due[s] {
                 continue;
             }
             // its bettered levels are carried on together, but those the bound has passed
-            due[u] = f32::INFINITY;
-            let h = &mut held[u];
+            due[s] = f32::INFINITY;
+            let u = s / nh;
+            let h = &mut held[s];
             take.clear();
             take.extend((0..h.row.c.len()).map(|i| h.open[i] && h.row.c[i] + est(u, h.row.k0 + i as i32) < bound));
             h.open.iter_mut().for_each(|o| *o = false);
@@ -1500,9 +1497,6 @@ fn search_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, 
                 sub.c.push(if take[i] { h.row.c[i] } else { f32::INFINITY });
                 came.push(h.from[i].0);
                 if take[i] {
-                    if radius.is_some() {
-                        h.shut[i] = true;
-                    }
                     low = low.min(h.row.c[i]);
                     states += 1;
                     if turned.last() != Some(&h.from[i].0) && !turned.contains(&h.from[i].0) {
@@ -1512,24 +1506,18 @@ fn search_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, 
             }
             shared.used = 0;
             let mine = steps[u].get_or_insert_with(|| steps_from(fd, u));
-            for st in mine.iter().flatten() {
+            for (d, st) in mine.iter().enumerate().filter_map(|(d, st)| st.as_ref().map(|st| (d, st))) {
                 let v = st.to as usize;
                 if matches!(quick, Quick::Along(on) | Quick::Within(on) if !on[v]) {
                     continue;
                 }
-                // with a least radius: which of the squares the levels came from may turn onto
-                // the step (none, a step skipped; some, a masked row; all, the shared row)
-                let mut some = false;
-                if radius.is_some() {
-                    ok.clear();
-                    ok.extend(turned.iter().map(|&o| turns(o, u, mid(v))));
-                    if !ok.contains(&true) {
-                        refused[0] += 1;
-                        continue;
-                    }
-                    some = ok.contains(&false);
-                    refused[1] += some as u64;
+                // with a least radius, a step that turns from the state's heading more sharply
+                // than it allows is not taken
+                if radius.is_some() && !turns(came_by(s), u, mid(v)) {
+                    refused += 1;
+                    continue;
                 }
+                let sv = if radius.is_some() { v * nh + d } else { v };
                 let Some(band) = band(v, bound, low + st.price, 0.5 * st.gaps[1]) else { continue };
                 let band = if fd.card.plain {
                     band
@@ -1538,7 +1526,7 @@ fn search_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, 
                     // more than the least the step can bring there (the least of the row
                     // carried, the earth of v's own sample and the step's price, summed as the
                     // step sums them) are left out: the step cannot better them
-                    let h = &held[v].row;
+                    let h = &held[sv].row;
                     let least = |k: i32| (low + if st.water[2] { 0.0 } else { bs.earth(st.ground[2] - k as f32 * RES, 0.5 * st.gaps[1]) }) + st.price;
                     let (mut lo, mut hi) = band;
                     while lo <= hi && h.at(lo) <= least(lo) {
@@ -1552,13 +1540,9 @@ fn search_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, 
                     }
                     (lo, hi)
                 };
-                // no level turns more sharply than the least radius allows (`turns`)
-                let row = if some {
-                    mask(&mut back, &sub, &came, &turned, &ok);
-                    &back
-                } else if radius.is_some() {
+                // with no radius, no level turns straight back over the step it came by
+                let row = if radius.is_some() {
                     &sub
-                // and with none, no level turns straight back over the step it came by
                 } else if turned.contains(&st.to) {
                     back.k0 = sub.k0;
                     back.c.clear();
@@ -1573,36 +1557,26 @@ fn search_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, 
                     let sh = if std::ptr::eq(row, &sub) { Some(&mut shared) } else { None };
                     carry_step(&mut cr, row, st, bs, g, range, band, bound - floor(v) - st.price, sh);
                 }
-                better(v, &cr, st.price, u as u32, bound, &mut held, &mut due, &mut heap);
+                better(v, sv, &cr, st.price, s as u32, bound, &mut held, &mut due, &mut heap);
             }
             if let Some((_, pc)) = ends.iter().find(|(e, _)| *e == u) {
                 // the piece into `b` turns no more sharply than the least radius allows either
-                let mut row = &sub;
-                if radius.is_some() {
-                    ok.clear();
-                    ok.extend(turned.iter().map(|&o| turns(o, u, b)));
-                    if !ok.contains(&true) {
-                        refused[0] += 1;
-                        continue;
-                    }
-                    if ok.contains(&false) {
-                        refused[1] += 1;
-                        mask(&mut back, &sub, &came, &turned, &ok);
-                        row = &back;
-                    }
+                if radius.is_some() && !turns(came_by(s), u, b) {
+                    refused += 1;
+                    continue;
                 }
-                carry(&mut cr, row, &pc.ground, &pc.water, &pc.gaps, bs, g, range, Some((kb, kb)), bound - pc.price, None);
+                carry(&mut cr, &sub, &pc.ground, &pc.water, &pc.gaps, bs, g, range, Some((kb, kb)), bound - pc.price, None);
                 let c = cr.row.at(kb) + pc.price;
                 if c < bound {
                     bound = c;
-                    goal = Some((u, cr.orig[(kb - cr.row.k0) as usize]));
+                    goal = Some((s, cr.orig[(kb - cr.row.k0) as usize]));
                 }
             }
         }
         if let Some((mut u, mut k)) = goal {
             let mut back = Vec::new();
             loop {
-                back.push((u, k));
+                back.push((u / nh, k));
                 let (pu, pk) = held[u].from[(k - held[u].row.k0) as usize];
                 if pu == u32::MAX {
                     break;
@@ -1644,15 +1618,6 @@ fn search_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, 
         }
     }
     Sought { refused, ..pull(fd, land, a, b, &path, g, steep, states) }
-}
-
-/// The row `sub` with each level that came from a square `turned` refuses
-/// (`ok` false at its place in `turned`) made infinite, into `back`; `came`
-/// holds the square each of `sub`'s levels came from.
-fn mask(back: &mut Row, sub: &Row, came: &[u32], turned: &[u32], ok: &[bool]) {
-    back.k0 = sub.k0;
-    back.c.clear();
-    back.c.extend(sub.c.iter().zip(came).map(|(&c, from)| if turned.iter().position(|o| o == from).is_none_or(|i| ok[i]) { c } else { f32::INFINITY }));
 }
 
 /// The way over the squares the builder's search found (`search_built`), at
@@ -1709,7 +1674,7 @@ pub(crate) fn pull<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f3
     let dropped = drop_corners(&mut kept, pinned);
     let sum = kept.windows(2).map(|w| pinned(w[0], w[1]).unwrap_or(f32::INFINITY)).sum();
     let path = path.iter().map(|&(i, k)| (i as u32, k)).collect();
-    Sought { mid: kept[1..kept.len() - 1].iter().map(|x| x.0).collect(), ks: kept.iter().map(|x| x.1).collect(), dropped, edge, found: true, sum, g, steep, states, squares, path, refused: [0; 2] }
+    Sought { mid: kept[1..kept.len() - 1].iter().map(|x| x.0).collect(), ks: kept.iter().map(|x| x.1).collect(), dropped, edge, found: true, sum, g, steep, states, squares, path, refused: 0 }
 }
 
 /// A square's sixteen steps of the builder's search, as `Field::step` reads
