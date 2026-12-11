@@ -742,19 +742,28 @@ pub struct HoldsYear {
     pub now: Vec<(u32, u8, u8)>,
 }
 
-/// The cell field a land sector works, by the sector's name: the farms the
-/// soil, the woods the trees, each digging its deposit.
-pub fn sector_field(sector: &str) -> Option<&'static str> {
-    Some(match sector {
+/// The field a land sector of a run recorded before 11 December 2026 works,
+/// by the sector's name, as its card said: the farms the soil, the woods the
+/// trees ("forest", the cover), each digging its deposit. A run recorded since
+/// writes each sector's `field` beside it (`Sector::field`).
+fn old_sector_field(sector: &str) -> &'static str {
+    match sector {
         "farm" => "fertility",
         "pasture" => "pasture",
-        "forestry" => "forest_pot",
+        "forestry" => "forest",
         "quarry" => "rock",
         "claypit" => "clay",
         "ironmine" => "ore",
         "coalmine" => "coal",
-        _ => return None,
-    })
+        _ => "",
+    }
+}
+
+/// The record's field of riches for a sector's card's `field`: the card's own,
+/// but the woods' "forest", the tree cover, whose most is the record's
+/// `forest_pot`.
+pub fn record_field(field: &str) -> &str {
+    if field == "forest" { "forest_pot" } else { field }
 }
 
 /// `Replay::built` counts years from here (`isostate_core::record::BUILT_YEAR0`).
@@ -925,6 +934,9 @@ pub struct Sector {
     pub class: u8,
     /// it works a deposit, drawn as diggings (the card's `digs`)
     pub digs: bool,
+    /// the ground it works (the card's `field`): a field of riches of the
+    /// record's, or "forest", the tree cover
+    pub field: String,
 }
 
 impl Sector {
@@ -934,7 +946,7 @@ impl Sector {
     /// before heath (farm, pasture and wood 1 to 3, the four diggings 5 to 8).
     pub fn of_old_record(place: usize, name: String, good: usize) -> Sector {
         let class = if place < 3 { place as u8 + 1 } else { place as u8 + 2 };
-        Sector { label: name.clone(), name, good, class, digs: class >= 5 }
+        Sector { label: name.clone(), field: old_sector_field(&name).to_string(), name, good, class, digs: class >= 5 }
     }
 }
 
@@ -963,27 +975,52 @@ fn typed<'a>(path: &str, buf: &'a [u8], base: usize, a: &ArrayInfo, want: &str) 
     slice(path, buf, base, a)
 }
 
-/// Whether the run numbers its display classes and its land uses as the
-/// viewer does: the ground's shader, the inspector and the towns read them by
-/// their numbers, so a run that numbered them otherwise would be drawn wrong
-/// without a word. A list the run does not give (as in the tests' tiny runs)
-/// is taken on trust.
 /// The land uses as the game's content numbers them (the core's `land::Uses`),
-/// which the ground's shader, the inspector and the towns read by number.
+/// for the tests.
+#[cfg(test)]
 pub fn game_uses() -> &'static [String] {
     static USES: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
     USES.get_or_init(|| isostate_core::land::Uses::of(&isostate_core::default_content()).names)
 }
 
-fn known_names(path: &str, header: &Header) -> Result<(), String> {
+/// Whether the run numbers its display classes and its land uses as the
+/// viewer can draw them, so that a run numbered otherwise is not drawn wrong
+/// without a word. A list the run does not give (as in the tests' tiny runs)
+/// is taken on trust. The display classes must be the viewer's palette
+/// (`record::DISP`), fixed by design. The land uses are the record's own: sea and wild land, then its
+/// sectors (`sectors`, where the record names them), then works, town and
+/// derelict ground; each sector's is drawn by its class.
+fn known_names(path: &str, header: &Header, sectors: &[Sector]) -> Result<(), String> {
     let disp: Vec<String> = isostate_core::record::DISP.iter().map(|s| s.to_string()).collect();
-    let lists: [(&str, &[String], &[String]); 2] = [("display classes", &header.disp, &disp), ("land uses", &header.uses, game_uses())];
-    for (what, names, known) in lists {
-        if !names.is_empty() && names != known {
-            return Err(format!("{path}: its {what} are {}, where the viewer draws {}, in that order", names.join(", "), known.join(", ")));
-        }
+    if !header.disp.is_empty() && header.disp != disp {
+        return Err(format!("{path}: its display classes are {}, where the viewer draws {}, in that order", header.disp.join(", "), disp.join(", ")));
+    }
+    let uses = &header.uses;
+    let n = uses.len();
+    let own = n >= 5 && uses[..2] == ["sea", "wild"] && uses[n - 3..] == ["industry", "urban", "derelict"];
+    let named = sectors.is_empty() || (n == sectors.len() + 5 && uses[2..n - 3].iter().zip(sectors).all(|(u, s)| *u == s.name));
+    if n > 0 && !(own && named) {
+        return Err(format!("{path}: its land uses are {}, where the viewer draws sea, wild, the run's sectors, industry, urban, derelict, in that order", uses.join(", ")));
     }
     Ok(())
+}
+
+impl Header {
+    /// The number of the land use the record calls `name`, or `old`, the
+    /// game's, in a record that names none.
+    fn use_of(&self, name: &str, old: u8) -> u8 {
+        self.uses.iter().position(|u| u == name).map_or(old, |u| u as u8)
+    }
+
+    /// The land use of works (9 in the game's numbering, `land::Uses`).
+    pub fn works_use(&self) -> u8 {
+        self.use_of("industry", 9)
+    }
+
+    /// The land use of town ground (10 in the game's numbering).
+    pub fn urban_use(&self) -> u8 {
+        self.use_of("urban", 10)
+    }
 }
 
 /// What is said of a run whose header speaks of the new land and which has
@@ -1027,7 +1064,6 @@ pub(crate) fn parse(path: &str, buf: &[u8]) -> Result<Replay, String> {
             .find(|a| a.name == name)
             .ok_or_else(|| format!("{path} has no array called {name}"))
     };
-    known_names(path, &header)?;
     let u8s = |name: &str| -> Result<Vec<u8>, String> { Ok(typed(path, buf, base, find(name)?, "uint8")?.to_vec()) };
     let f32s = |name: &str| -> Result<Vec<f32>, String> {
         Ok(bytemuck::pod_collect_to_vec::<u8, f32>(typed(path, buf, base, find(name)?, "float32")?))
@@ -1085,6 +1121,8 @@ pub(crate) fn parse(path: &str, buf: &[u8]) -> Result<Replay, String> {
         class: Option<u8>,
         #[serde(default)]
         digs: Option<bool>,
+        #[serde(default)]
+        field: Option<String>,
     }
     let sectors: Vec<Sector> = serde_json::from_slice::<SectorsOnly>(&buf[4..base])
         .map(|s| s.sectors)
@@ -1093,9 +1131,10 @@ pub(crate) fn parse(path: &str, buf: &[u8]) -> Result<Replay, String> {
         .enumerate()
         .map(|(k, s)| {
             let old = Sector::of_old_record(k, s.name, s.good);
-            Sector { label: s.label.unwrap_or(old.label.clone()), class: s.class.unwrap_or(old.class), digs: s.digs.unwrap_or(old.digs), ..old }
+            Sector { label: s.label.unwrap_or(old.label.clone()), class: s.class.unwrap_or(old.class), digs: s.digs.unwrap_or(old.digs), field: s.field.unwrap_or(old.field.clone()), ..old }
         })
         .collect();
+    known_names(path, &header, &sectors)?;
     // the workings, where the run keeps its quarries, pits and mines as such: year k's
     // are rows mine_first[k] .. mine_first[k + 1] of the other arrays. A run without
     // them (the port, an older recording) has none, and its pits are read off the mix.
@@ -2117,7 +2156,7 @@ mod tests {
             ])
         });
         let r = parse("new.bin", &new).unwrap();
-        assert_eq!(r.holds.sectors[0], Sector { name: "peat".into(), good: 0, label: "Peat bog".into(), class: 4, digs: true });
+        assert_eq!(r.holds.sectors[0], Sector { name: "peat".into(), good: 0, label: "Peat bog".into(), class: 4, digs: true, field: String::new() });
         assert_eq!((r.holds.sectors[1].class, r.holds.sectors[1].digs), (1, false));
         // a record made before: the seven in their places, the diggings from the fourth on
         let old = with_header(|v| {
@@ -2135,6 +2174,38 @@ mod tests {
         for s in 0..content.NS {
             assert_eq!((content.sector_class[s], content.sector_digs[s]), classes[s], "{}", content.sector_name[s]);
         }
+        // and each old sector the field its card said, the woods the cover
+        let fields: Vec<&str> = r.holds.sectors.iter().map(|s| s.field.as_str()).collect();
+        assert_eq!(fields, content.sector_field.iter().map(String::as_str).collect::<Vec<_>>());
+    }
+
+    /// An eighth sector, an orchard on good soil drawn as farmland: its record
+    /// numbers works, town and derelict ground on from it, and the viewer reads
+    /// it and finds its town ground and its works by the record's own numbers.
+    #[test]
+    fn a_record_with_an_eighth_sector_is_read() {
+        let mut names: Vec<String> = game_uses().to_vec();
+        names.insert(9, "orchard".into());
+        let file = with_header(|v| {
+            v["uses"] = serde_json::json!(names);
+            let mut sectors: Vec<serde_json::Value> = names[2..10]
+                .iter()
+                .enumerate()
+                .map(|(g, n)| serde_json::json!({"name": n, "label": n, "good": g, "class": 1, "digs": false, "field": "fertility"}))
+                .collect();
+            sectors[7]["label"] = serde_json::json!("Orchard");
+            v["sectors"] = serde_json::json!(sectors);
+        });
+        let r = parse("orchard.bin", &file).unwrap();
+        assert_eq!(r.holds.sectors.len(), 8);
+        assert_eq!((r.holds.sectors[7].label.as_str(), r.holds.sectors[7].field.as_str()), ("Orchard", "fertility"));
+        assert_eq!((r.header.works_use(), r.header.urban_use()), (10, 11));
+        // uses that do not name the record's sectors in their order are refused
+        let file = with_header(|v| {
+            v["uses"] = serde_json::json!(names);
+            v["sectors"] = serde_json::json!([{"name": "farm", "label": "Farmland", "good": 0}]);
+        });
+        assert!(parse("mixed.bin", &file).err().unwrap().starts_with("mixed.bin: its land uses are sea, wild, farm,"));
     }
 }
 

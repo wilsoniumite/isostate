@@ -81,6 +81,13 @@ engine is what a crane and a pug mill run on). The engines of 1750 add nothing
 there; by 1850 they are worth having in most quarries. Bought by the rule of
 point 1.
 
+Which land has which machines is read from each sector's card (since 11
+December 2026; before, from its name): a sector whose card says `mine` has the
+pumps and wagonways; one that works tilled ground (`field = "fertility"`) the
+farm's machinery, nitrogen and breeding and husbandry's lift; one that works
+grazing (`field = "pasture"`) breeding and husbandry's lift; and one that digs
+and is no mine (`digs`, the quarry and the clay pit) the quarry's machinery.
+
 **5. A new method starts from what the trade knows.** A learned method (one
 that starts clumsy and climbs a curve) of making a good for which an earlier
 learned method was found before it (in the same year, the one the content

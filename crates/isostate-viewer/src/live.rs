@@ -1840,6 +1840,7 @@ fn shell(stat: &LiveStatic, content: &iso::content::Content, seed: u64) -> Repla
                     label: content.sector_label[s].clone(),
                     class: content.sector_class[s],
                     digs: content.sector_digs[s],
+                    field: content.sector_field[s].clone(),
                 })
                 .collect(),
             fields: stat.field_names.iter().cloned().zip(stat.fields.iter().cloned()).filter(|f| f.1.len() == n).collect(),

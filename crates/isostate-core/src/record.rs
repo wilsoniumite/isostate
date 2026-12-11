@@ -1034,7 +1034,7 @@ pub fn pack(st: &State, C: &Content, P: &Params, events: &[Event], rec: &Record,
     let sectors: Vec<Value> = (0..C.NS)
         .map(|s| {
             json!({"name": C.sector_name[s], "label": C.sector_label[s], "good": C.sector_good[s],
-                   "class": C.sector_class[s], "digs": C.sector_digs[s]})
+                   "class": C.sector_class[s], "digs": C.sector_digs[s], "field": C.sector_field[s]})
         })
         .collect();
     let mut series_meta = serde_json::Map::new();

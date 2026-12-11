@@ -129,10 +129,12 @@
 # (sectors[].class, sectors[].digs), so the later era's run.bin moves on both
 # starts; with those two keys taken out of the header it hashes as before. The
 # economy, the books and the news of both eras hold
+# Taken: roles part 2: the run file's header writes each sector's field beside
+# it; taking the key out gives main's run.bin byte for byte on both starts
 1750-1900 economy  0x2167762fe80b53a1
 1750-1900 books    0xa892fb531f8018c4
 1750-1900 news     0xc9deb7ebfa29c702
 1901-2050 economy  0xbf0089aa674a6ab3
 1901-2050 books    0x61dcd924bcc4239d
 1901-2050 news     0xcec321ea0da92261
-1901-2050 run.bin  0x2f6680d2c1f266b9
+1901-2050 run.bin  0x7c119d58589263b0

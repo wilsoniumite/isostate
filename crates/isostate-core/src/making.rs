@@ -305,7 +305,7 @@ fn hand(sim: &Sim, t: usize, making: &mut Making) {
     let tech = |m: usize| crate::edits::tech_of_method(C, m);
     let found = |m: usize| tech(m).is_some_and(|k| C.tech_known[k] || st.tech_year[k] >= 0);
     // kinds whose every method is unknown here and one is found nowhere: the hand may find it here
-    let made_here: Vec<usize> = (0..st.F_count).filter(|&f| st.f_alive[f] && st.f_town[f] == t).map(|f| C.method_out[st.f_method[f]]).collect();
+    let made_here: Vec<usize> = (0..st.F_count).filter(|&f| st.f_alive[f] && st.f_town[f] == t).flat_map(|f| C.method_outputs[st.f_method[f]].iter().map(|o| o.0)).collect();
     let (_, depth) = crate::atlas::depths(C);
     let last = making.cols.max(3) - 1;
     for g in 0..C.G {
