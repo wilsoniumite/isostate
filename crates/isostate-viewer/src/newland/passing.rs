@@ -58,6 +58,7 @@ pub(crate) const FINE: usize = 16;
 /// A unit of height climbed or fallen beyond what the ruling gradient allows:
 /// a spur 30 m high in the way (0.045 as drawn at three times) is worth a
 /// cell and a half of way round.
+/// (Drawn taller, `newland::relief`, a spur stands as much taller and costs as much as it did.)
 const CLIMB: f32 = 16.0;
 /// How far outside its cells a way may stray, in squares (500 m): as far as
 /// a length's curve has always been free to lie to one side of the straight
@@ -363,7 +364,7 @@ fn thread(lie: &Lie, asked: &Asked, cells: &[usize], from: Option<Vec2>, to: Opt
             let Some(cj) = owned else { continue };
             let len = ((dx * dx + dy * dy) as f32).sqrt() / f;
             let mut step = len * (1.0 + 0.5 * (here + dear(cj, tx, ty)));
-            step += CLIMB * ((lie.at(asked.g, tx as usize, ty as usize).0 - ground).abs() - asked.rules.ruling * len).max(0.0);
+            step += CLIMB / crate::newland::relief() * ((lie.at(asked.g, tx as usize, ty as usize).0 - ground).abs() - asked.rules.ruling * len).max(0.0);
             // a river is crossed where the way comes to it, and squarely
             if !in_river {
                 if let Some(runs) = lie.river_at(tx as usize, ty as usize) {

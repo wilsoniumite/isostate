@@ -983,14 +983,15 @@ pub(crate) fn tree_waits(sim: &Sim, k: usize) -> String {
             edits::PinWhen::NotBefore => format!("a pin by hand, which holds it back until {}", p.year),
         });
     }
-    let after = C.tech_after.get(k).copied().unwrap_or(0);
+    let after = crate::tech::sought_from(C, P, k);
     if now < after {
-        waits.push(format!("the year {after}, before which it is not sought"));
+        // under `tree.causes` the only such year is the world's, while ideas come by sea
+        waits.push(if C.causes { format!("the year {after}, when the world first had it: while ships come the region finds nothing first") } else { format!("the year {after}, before which it is not sought") });
     }
     let req: Vec<usize> = (0..C.G).filter(|&g| st.disc_X0[(k, g)] > 0.0).collect();
     let mut goods = Vec::new();
     for &g in &req {
-        let (made, need) = (st.cumprod[g], st.disc_X0[(k, g)]);
+        let (made, need) = (crate::tech::made_for(st, C, k, g), st.disc_X0[(k, g)]);
         let mut words = format!("{} made since {start}, {} of the {} it needs", lower(&C.good_label[g]), whole(made), whole(need));
         if made >= need {
             words.push_str(", met");
@@ -1010,9 +1011,8 @@ pub(crate) fn tree_waits(sim: &Sim, k: usize) -> String {
     }
     let mut out = if waits.is_empty() { "Nothing is asked of the region for it: the region never finds it by itself.".to_string() } else { format!("It waits on {}.", waits.join("; ")) };
     if !req.is_empty() && sought && now >= after {
-        let p = req.iter().map(|&g| st.cumprod[g] / st.disc_X0[(k, g)]).fold(f64::INFINITY, f64::min).max(0.0);
-        let p4 = p.powf(4.0);
-        let hz = P.discovery_rate * p4 / (1.0 + p4);
+        let p = req.iter().map(|&g| crate::tech::made_for(st, C, k, g) / st.disc_X0[(k, g)]).fold(f64::INFINITY, f64::min).max(0.0);
+        let hz = crate::tech::chance(P, p);
         let met = if p >= 1.0 { ", every amount being met" } else { "" };
         let chance = if hz < 0.0005 { "less than one in a thousand".to_string() } else { fmt_pct(hz, 1) };
         out.push_str(&format!(" As things stand a draw at the year's end finds it with a chance of {chance} a year{met}."));

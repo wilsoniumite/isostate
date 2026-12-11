@@ -52,6 +52,8 @@ pub struct TrafficParams {
     pub enabled: bool,
 }
 
+impl crate::params::Rule for TrafficParams {}
+
 impl Default for TrafficParams {
     /// Off: what the port runs with.
     fn default() -> TrafficParams {
@@ -206,7 +208,7 @@ pub(crate) fn step_mode(st: &State, p: usize, k: usize, n: usize) -> u8 {
     if !w.land[p] || !w.land[n] {
         return SEA;
     }
-    if w.navigable[p] && w.navigable[n] && g.w[p * 8 + k] <= tr::RIVER_COST * tr::step_len(k) * (1.0 + 1e-9) {
+    if w.navigable[p] && w.navigable[n] && g.w[p * 8 + k] <= g.river * tr::step_len(k) * (1.0 + 1e-9) {
         return BOAT;
     }
     CART

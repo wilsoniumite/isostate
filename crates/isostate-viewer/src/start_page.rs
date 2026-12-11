@@ -233,6 +233,9 @@ pub const ADVANCES: [usize; 8] = [0, 9, 24, 49, 99, 149, 199, 249];
 pub const SIZES: [(u32, u32); 7] = [(1280, 720), (1280, 800), (1600, 900), (1600, 1000), (1920, 1080), (1920, 1200), (2560, 1440)];
 /// The seasons that can be held, as `--season` takes them; the first follows the clock.
 pub const SEASONS: [(&str, Option<f32>); 5] = [("Clock", None), ("Spring", Some(0.25)), ("Summer", Some(0.5)), ("Autumn", Some(0.75)), ("Winter", Some(0.0))];
+/// How many times taller the hills may be drawn, as `--relief` takes it (`newland::relief`); the
+/// first is the game's own.
+pub const RELIEFS: [(&str, f32); 4] = [("1×", 1.0), ("1.5×", 1.5), ("2×", 2.0), ("3×", 3.0)];
 /// The island a game is on when nobody says (`--seed`), and its families.
 pub const SEED: u64 = 7;
 pub const FAMILIES: usize = 6;
@@ -264,6 +267,8 @@ pub struct Choices {
     pub ideas: bool,
     /// which of `SEASONS`
     pub season: usize,
+    /// which of `RELIEFS`
+    pub relief: usize,
     pub size: (u32, u32),
     /// a map view's word (`overlay::Overlay::word`), or None for the plain map
     pub view: Option<String>,
@@ -275,7 +280,7 @@ pub struct Choices {
 
 impl Default for Choices {
     fn default() -> Self {
-        Choices { kind: Kind::Sandbox, start: 0, seed: SEED, families: FAMILIES, to: isostate_core::save::LATEST_YEAR, advance: 0, old_land: false, settlers: true, ideas: true, season: 0, size: SIZE, view: None, island: Island::default() }
+        Choices { kind: Kind::Sandbox, start: 0, seed: SEED, families: FAMILIES, to: isostate_core::save::LATEST_YEAR, advance: 0, old_land: false, settlers: true, ideas: true, season: 0, relief: 0, size: SIZE, view: None, island: Island::default() }
     }
 }
 
@@ -439,6 +444,8 @@ pub enum Field {
     Season,
     Size,
     View,
+    /// how many times taller the hills are drawn (`newland::relief`)
+    Relief,
     /// one of the island's settings, by its place in `SETTINGS`
     Isle(usize),
     /// the land an island of its own or a piece of a globe
@@ -452,7 +459,7 @@ pub enum Field {
 impl Field {
     /// The new island's rows, and More's. Abroad shows under Landfall alone (`shown`).
     pub const NEW: [Field; 7] = [Field::Kind, Field::Start, Field::Abroad, Field::Seed, Field::Families, Field::To, Field::Advance];
-    pub const MORE: [Field; 4] = [Field::Land, Field::Season, Field::Size, Field::View];
+    pub const MORE: [Field; 5] = [Field::Land, Field::Season, Field::Relief, Field::Size, Field::View];
 
     /// The island's settings' rows, in the order of their groups: the land's
     /// head is the choice of an island or a piece of a globe, and each group
@@ -497,6 +504,7 @@ impl Field {
             Field::Advance => "Opens in",
             Field::Land => "Land",
             Field::Season => "Season",
+            Field::Relief => "Relief",
             Field::Size => "Window",
             Field::View => "Map view",
         }
@@ -515,6 +523,7 @@ impl Field {
             Field::Advance => "The years before it are played before the window opens. A family game that opens late is saved apart, as a trial.",
             Field::Land => "The new land has rivers that run downhill, lakes and relief every 500 m. The old island is the land of every game before 19 November 2026.",
             Field::Season => "Holds one season all year, for its look. Clock lets the seasons turn with the months.",
+            Field::Relief => "How many times taller the hills are drawn. The game draws them three times their height already. The simulation and every number shown keep the true heights.",
             Field::Size => "The size of the game's window, in pixels. The window can be made larger once the game is open.",
             Field::View => "The map view the game opens on. M steps through the views in the game.",
             // (a setting's tooltip is its term's, from the glossary: `setting_tip`)
@@ -527,7 +536,7 @@ impl Field {
 
     /// Whether its options are laid side by side (else it steps, with - and +).
     pub fn laid_out(self) -> bool {
-        matches!(self, Field::Kind | Field::Start | Field::Abroad | Field::Land | Field::Season | Field::Ground | Field::Rivers)
+        matches!(self, Field::Kind | Field::Start | Field::Abroad | Field::Land | Field::Season | Field::Relief | Field::Ground | Field::Rivers)
     }
 
     /// Whether its row is on the page with these choices: Landfall's two
@@ -594,6 +603,7 @@ impl Choices {
             Field::Abroad => (vec!["Settlers".into(), "Technology".into()], 0),
             Field::Land => (vec!["New land".into(), "Old island".into()], self.old_land as usize),
             Field::Season => (SEASONS.iter().map(|s| s.0.to_string()).collect(), self.season),
+            Field::Relief => (RELIEFS.iter().map(|s| s.0.to_string()).collect(), self.relief),
             // (the globe first, and chosen as the page comes: stage 5c2)
             Field::Ground => (vec!["Piece of a globe".into(), "Island".into()], world_chip(&self.island)),
             Field::Rivers => (vec!["Meandering".into(), "True".into()], (self.island.true_rivers == Some(true)) as usize),
@@ -698,6 +708,7 @@ impl Choices {
             Field::Land | Field::Ground => {}
             Field::Rivers => self.island.true_rivers = (i == 1).then_some(true),
             Field::Season => self.season = i.min(SEASONS.len() - 1),
+            Field::Relief => self.relief = i.min(RELIEFS.len() - 1),
             _ => {}
         }
     }
@@ -846,6 +857,7 @@ impl Choices {
             }
             Field::Land => if self.old_land { "The island before 19 November 2026.".into() } else { "Every new game's land.".into() },
             Field::Season => if self.season == 0 { "The seasons follow the clock.".into() } else { "Held all year.".into() },
+            Field::Relief => if self.relief == 0 { "The hills as the game draws them.".into() } else { "Drawn taller. Numbers stay true.".into() },
             Field::Size => "The game's window, in pixels.".into(),
             Field::View => if self.view.is_none() { "Opens on the plain map.".into() } else { "Opens on this map view. M steps through them.".into() },
             // (a setting's row has no line under it: its tooltip says what it is)
@@ -860,6 +872,10 @@ impl Choices {
         let mut v = Vec::new();
         if let Some(s) = SEASONS[self.season.min(SEASONS.len() - 1)].1 {
             v.extend(["--season".to_string(), s.to_string()]);
+        }
+        let relief = RELIEFS[self.relief.min(RELIEFS.len() - 1)].1;
+        if relief != 1.0 {
+            v.extend(["--relief".to_string(), relief.to_string()]);
         }
         if self.size != SIZE {
             v.extend(["--size".to_string(), format!("{}x{}", self.size.0, self.size.1)]);
@@ -908,7 +924,7 @@ impl Choices {
     pub fn to_text(&self) -> String {
         let start = starts().get(self.start).map_or("settled", |s| s.word);
         format!(
-            "The start page's last choices. Delete this file to forget them.\nkind: {}\nstart: {start}\nsettlers: {}\nideas_by_sea: {}\nseed: {}\nfamilies: {}\nto: {}\nadvance: {}\nold_land: {}\nseason: {}\nsize: {}x{}\nview: {}\nisland: {}\n",
+            "The start page's last choices. Delete this file to forget them.\nkind: {}\nstart: {start}\nsettlers: {}\nideas_by_sea: {}\nseed: {}\nfamilies: {}\nto: {}\nadvance: {}\nold_land: {}\nseason: {}\nrelief: {}\nsize: {}x{}\nview: {}\nisland: {}\n",
             if self.kind == Kind::Family { "family" } else { "sandbox" },
             if self.settlers { "on" } else { "off" },
             if self.ideas { "on" } else { "off" },
@@ -918,6 +934,7 @@ impl Choices {
             self.advance,
             self.old_land,
             SEASONS[self.season.min(SEASONS.len() - 1)].0,
+            RELIEFS[self.relief.min(RELIEFS.len() - 1)].1,
             self.size.0,
             self.size.1,
             self.view.as_deref().unwrap_or("plain"),
@@ -945,6 +962,7 @@ impl Choices {
                 "settlers" => c.settlers = value != "off",
                 "ideas_by_sea" => c.ideas = value != "off",
                 "season" => c.season = SEASONS.iter().position(|s| s.0 == value).unwrap_or(0),
+                "relief" => c.relief = value.parse::<f32>().ok().and_then(|r| RELIEFS.iter().position(|s| s.1 == r)).unwrap_or(0),
                 "size" => c.size = value.split_once('x').and_then(|(w, h)| Some((w.parse().ok()?, h.parse().ok()?))).filter(|s| SIZES.contains(s)).unwrap_or(SIZE),
                 "view" => c.view = views().into_iter().find(|(w, _)| w.as_deref() == Some(value)).and_then(|(w, _)| w),
                 // (a setting outside every start's range is left as the usual island has it)
@@ -2882,6 +2900,8 @@ mod tests {
             ("Land's and World's second chips", Box::new(|c| { c.set(Field::Land, 1); c.set(Field::Ground, 1); }), "--sandbox --new", |a| a.island.plain() && a.island.on_globe()),
             ("Season: Summer", Box::new(|c| c.set(Field::Season, 2)), "--sandbox --new --season 0.5", |a| a.season == Some(0.5)),
             ("Season: Winter", Box::new(|c| c.set(Field::Season, 4)), "--sandbox --new --season 0", |a| a.season == Some(0.0)),
+            ("Relief: 1.5×", Box::new(|c| c.set(Field::Relief, 1)), "--sandbox --new --relief 1.5", |a| a.relief == 1.5),
+            ("Relief: 1×, as the game comes", Box::new(|c| { c.set(Field::Relief, 2); c.set(Field::Relief, 0); }), "--sandbox --new", |a| a.relief == 1.0),
             ("Window: 1920 x 1080", Box::new(|c| { c.step(Field::Size, 1); }), "--sandbox --new --size 1920x1080", |a| a.size == (1920, 1080)),
             ("Map view: Rent", Box::new(|c| c.step(Field::View, 1)), "--sandbox --new --overlay rent", |a| a.overlay.as_deref() == Some("rent")),
             ("Start: Landfall", Box::new(|c| c.set(Field::Start, 1)), "--sandbox --new --landfall", |a| a.landfall && a.sandbox && a.fresh),
@@ -3030,6 +3050,7 @@ mod tests {
         c.to = 1950;
         c.advance = 49;
         c.set(Field::Season, 3);
+        c.set(Field::Relief, 2);
         c.step(Field::Size, -2);
         c.step(Field::View, 3);
         c.set(Field::Start, 1);

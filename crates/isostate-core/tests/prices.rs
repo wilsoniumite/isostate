@@ -93,7 +93,7 @@ fn a_price_stands_off_its_anchor_with_the_stock() {
         let mut st = s.st.clone();
         st.price_anchor[(t, g)] = 6.0;
         st.price[(t, g)] = 6.0;
-        prices::mark(&mut st, P, t, g, gap, imbalance, lo, hi, P.decay[g]);
+        prices::mark(&mut st, P, t, g, gap, imbalance, lo, hi, isostate_core::tree::decay(C)[g]);
         (st.price_anchor[(t, g)], st.price[(t, g)])
     };
     // the anchor moves as the port's price does
@@ -128,8 +128,8 @@ fn a_good_that_spoils_carries_no_markup() {
     assert!(P.prices.no_spoil_markup, "the game's merchants");
     let s = run_to(&P, 1751);
     let C = &s.content;
-    // each good's loss a month, the content's where it says (the tree's goods) and P.decay's
-    let decay = isostate_core::tree::decay(C, &P);
+    // each good's loss a month, as its card in the content says
+    let decay = isostate_core::tree::decay(C);
     let t = 0;
     let mark = |P: &Params, g: usize, gap: f64| -> (f64, f64) {
         let mut st = s.st.clone();

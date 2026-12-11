@@ -1,0 +1,7 @@
+# Thick air: twice Earth's density at the surface (the wind's work through a square metre doubles, an
+# aeroplane's lift and drag change, a flame's air is the same per kilogram).
+name = "thick air"
+note = "the air's density 2.45 kg/m3"
+
+[set]
+air_density = 2.45

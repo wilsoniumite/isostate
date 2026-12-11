@@ -14,8 +14,8 @@
 
 use std::collections::BTreeSet;
 
-use isostate_core::edits::{self, Edit, SWITCHABLE, SWITCHES};
-use isostate_core::params::default_params;
+use isostate_core::edits::{self, Edit};
+use isostate_core::params::{default_params, switches, RULES};
 use isostate_core::rulebook::{rulebook, unfound, Entry, Kind, FIXED, PINNED, WIDE, WIDE_OFFERS};
 use isostate_core::save::Game;
 use isostate_core::sweep::set_field;
@@ -38,10 +38,18 @@ fn every_name_walked_holds_the_value_the_rules_hold_and_comes_in_their_order() {
             // stage's ceiling on yield and freeze year, unset unless a sweep sets them; the
             // ground's belt, unset unless a sweep sets it)
             let nothing = ["end_year", "tasks.yield_cap", "tasks.freeze_from", "ground.belt"];
-            assert!(!e.value.is_null() || nothing.contains(&e.name.as_str()), "{} was not found: add its line to rulebook::skipped", e.name);
+            assert!(!e.value.is_null() || nothing.contains(&e.name.as_str()), "{} was not found: add its line to params::RULES (a rule) or rulebook::skipped", e.name);
             let again = set_field(&P, &e.name, &e.value).unwrap_or_else(|why| panic!("{}: {why}", e.name));
             assert!(again == P, "{} set to its own value {} changes the rules", e.name, e.value);
         }
+        // every rule is listed once in params::RULES, in the order of Params (the walk's order)
+        let mut walked: Vec<&str> = Vec::new();
+        for e in book.iter().filter(|e| e.rule != "general") {
+            if walked.last() != Some(&e.rule.as_str()) {
+                walked.push(&e.rule);
+            }
+        }
+        assert_eq!(walked, RULES.iter().map(|r| r.name).collect::<Vec<_>>(), "params::RULES is not every rule of Params in its order");
         // the rules that are off under the port are walked with their numbers too
         assert!(entry(&book, "canals.enabled").is_some() && entry(&book, "roads.enabled").is_some());
         assert!(book.iter().filter(|e| e.rule == "money").count() >= 2);
@@ -91,9 +99,9 @@ fn the_pinned_names_and_every_rules_switch_are_there() {
         assert!(matches!(e.kind, Kind::Number | Kind::Choice), "{name} is pinned and is {:?}", e.kind);
         assert!(!e.offers.is_empty(), "{name} is pinned and offers nothing");
     }
-    for &name in SWITCHES {
-        let e = entry(&book, name).unwrap_or_else(|| panic!("{name} is a switch and not walked"));
-        assert_eq!(e.kind, Kind::Switch { throwable: SWITCHABLE.contains(&name) }, "{name}");
+    for name in switches() {
+        let e = entry(&book, &name).unwrap_or_else(|| panic!("{name} is a switch and not walked"));
+        assert_eq!(e.kind, Kind::Switch { throwable: !edits::fixed_at_start(&name) }, "{name}");
     }
     let rent = entry(&book, "rent_regime").unwrap();
     assert_eq!(rent.kind, Kind::Choice);
@@ -170,7 +178,7 @@ fn what_the_walk_says_of_an_offer_is_what_the_edit_does_with_it() {
     assert_eq!(tried, 10, "only {} rules had an offer of each kind: {rules:?}", tried);
     // a switch that may not be thrown is refused in the edit's own words
     let throwable: Vec<&Entry> = book.iter().filter(|e| e.kind == Kind::Switch { throwable: true }).collect();
-    assert_eq!(throwable.len(), SWITCHABLE.len());
+    assert_eq!(throwable.len(), switches().iter().filter(|s| !edits::fixed_at_start(s)).count());
     // the ideas not yet found: none known before 1750, none found already
     let C = &g.sim.content;
     let left = unfound(&g.sim);

@@ -1,0 +1,77 @@
+# Mithril, plentiful: the invented element of mithril.toml (every number here is made up, on purpose),
+# here as common as iron (iron's crustal abundance) and found as iron is, in great beds of its oxide
+# worked open (the grades and tonnage of a banded iron formation). With it, the material mithril: a
+# worked metal, strong, light, stiff and easy to shape. Run an example with
+# --world crates/isostate-matter/data/worlds/mithril-plentiful.toml.
+
+[[element]]
+sym = "Mi"
+name = "mithril"
+group = "transition"
+mass = 58.0
+density = 2.4
+melt_c = 960.0
+boil_c = 2600.0
+h_fus = 12.0
+h_vap = 300.0
+s298 = 30.0
+crust_ppm = 56300.0
+young_gpa = 210.0
+uts_mpa = 2500.0
+e0 = 0.2
+note = "invented"
+
+[[compound]]
+name = "MiO2"
+formula = "MiO2"
+dhf = -560.0
+s = 50.0
+canon = "oxide"
+
+[[compound]]
+name = "MiS2"
+formula = "MiS2"
+dhf = -150.0
+s = 70.0
+canon = "sulfide"
+
+[[mineral]]
+name = "mithrilite"
+formula = "MiS2"
+class = "sulfide"
+role = "ore"
+density = 4.6
+mohs = 3.0
+
+[[mineral]]
+name = "mithril ochre"
+formula = "MiO2"
+class = "oxide"
+role = "ore"
+density = 3.9
+mohs = 5.0
+
+[[deposit]]
+name = "mithril ochre formation"
+method = "open_pit"
+depth_m = [0, 500]
+tonnage_mt = 1000
+element = "Mi"
+share = 2.0e-4
+minerals = [["mithril ochre", 0.5]]
+gangue = [["quartz", 0.95], ["clinochlore", 0.05]]
+water = 0.2
+src = "~"
+note = "invented, iron's bed"
+
+[[material]]
+key = "mithril"
+name = "mithril (worked)"
+family = "metal"
+pure = "Mi"
+hv_mpa = 3000
+corrosion = 0.95
+work = 0.95
+t_max_c = 600
+src = "~"
+note = "invented"

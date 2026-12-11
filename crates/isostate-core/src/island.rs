@@ -152,6 +152,11 @@ pub struct Island {
     /// course the planet's water wore, smoothed, and not the bends the core
     /// grows on it. The rivers and what stands by them are the game's, so it is
     /// a setting of the land, kept in a save. None as the game comes.
+    /// If the core's meanders are one day taken out and this with them (the
+    /// rivers are to be redone: docs/backlog/for-lexi.md, 8), a save that says it must still
+    /// load: the struct refuses a key it does not know (`deny_unknown_fields`)
+    /// and `parse` a word it does not know, so keep the field and the word,
+    /// read and doing nothing, rather than removing them.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub true_rivers: Option<bool>,
 }

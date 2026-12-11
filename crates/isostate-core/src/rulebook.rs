@@ -10,8 +10,10 @@
 //! from their own structs ([`skipped`]), so that a rule that is off is listed
 //! with its numbers. The order of `Params` is read from the reader's own list of
 //! its fields, so a number added to `Params` tomorrow is in the list with no
-//! line written here; a rule added tomorrow needs one line in [`skipped`], and
-//! the test `tests/rulebook.rs` says so if it is missing. A number inside a
+//! line written here; a rule added tomorrow needs one line in `params::RULES`,
+//! and the test `tests/rulebook.rs` says so if it is missing. What kind of
+//! name each is, a rule's own switch or a name fixed when the island is made,
+//! is what the rule says of itself beside its struct (`params::Rule`). A number inside a
 //! rule left out the same way is filled from its field ([`skipped_inside`]).
 //! One name is left out of the walk on purpose: the port's `money_growth` while
 //! the run issues money at `money.growth` instead ([`unread`]).
@@ -25,8 +27,8 @@ use std::collections::HashMap;
 use serde::Serialize;
 use serde_json::{json, Map, Value};
 
-use crate::edits::{self, SWITCHABLE, SWITCHES};
-use crate::params::{default_params, Params};
+use crate::edits;
+use crate::params::{self, default_params, Params};
 use crate::sim::Sim;
 
 /// The numbers that matter most, pinned at the head of the tab (section 4.6),
@@ -102,14 +104,15 @@ pub struct Entry {
     pub kind: Kind,
     /// what a click may set it to, each with why it would be refused, if it would
     pub offers: Vec<Offer>,
-    /// `FIXED` for a name on `edits::FIXED_AT_START`, which offers nothing
+    /// `FIXED` for a name fixed when the island is made (`edits::fixed_at_start`,
+    /// as each rule says it: `params::Rule::AT_START`), which offers nothing
     pub fixed: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
-    /// a rule's own switch (`edits::SWITCHES`), throwable in a running island
-    /// when it is on `edits::SWITCHABLE`
+    /// a rule's own switch (`params::Rule::SWITCH`), throwable in a running
+    /// island unless it is fixed when the island is made
     Switch { throwable: bool },
     /// another switch: a rule's lesser one (`works.keep_order`)
     Flag,
@@ -150,9 +153,10 @@ fn to_json<T: Serialize>(x: &T) -> Option<Value> {
 }
 
 /// A field the parameters' serialiser leaves out while it stands at its
-/// default, read from the field itself. None for a name that is never left out
-/// (or one added to `Params` with a `skip_serializing_if` and not added here,
-/// which `tests/rulebook.rs` catches).
+/// default, read from the field itself; a rule (which is left out only while
+/// it stands at its `Default`) is read from `params::RULES`. None for a name
+/// that is never left out (or one added to `Params` with a `skip_serializing_if`
+/// and not added here or there, which `tests/rulebook.rs` catches).
 fn skipped(P: &Params, name: &str) -> Option<Value> {
     match name {
         "n_families" => to_json(&P.n_families),
@@ -171,52 +175,7 @@ fn skipped(P: &Params, name: &str) -> Option<Value> {
         "absentee_cut" => to_json(&P.absentee_cut),
         "university_gain" => to_json(&P.university_gain),
         "end_year" => to_json(&P.end_year),
-        "prices" => to_json(&P.prices),
-        "engel" => to_json(&P.engel),
-        "machines" => to_json(&P.machines),
-        "harvest" => to_json(&P.harvest),
-        "chronicle" => to_json(&P.chronicle),
-        "works" => to_json(&P.works),
-        "railways" => to_json(&P.railways),
-        "carting" => to_json(&P.carting),
-        "people" => to_json(&P.people),
-        "towns" => to_json(&P.towns),
-        "mines" => to_json(&P.mines),
-        "canals" => to_json(&P.canals),
-        "land" => to_json(&P.land),
-        "tree" => to_json(&P.tree),
-        "accounts" => to_json(&P.accounts),
-        "roads" => to_json(&P.roads),
-        "commons" => to_json(&P.commons),
-        "hands" => to_json(&P.hands),
-        "money" => to_json(&P.money),
-        "longrun" => to_json(&P.longrun),
-        "gauges" => to_json(&P.gauges),
-        "owners" => to_json(&P.owners),
-        "tasks" => to_json(&P.tasks),
-        "woods" => to_json(&P.woods),
-        "crossings" => to_json(&P.crossings),
-        "ground" => to_json(&P.ground),
-        "linked" => to_json(&P.linked),
-        "pay" => to_json(&P.pay),
-        "city" => to_json(&P.city),
-        "ages" => to_json(&P.ages),
-        "state" => to_json(&P.state),
-        "traffic" => to_json(&P.traffic),
-        "who_works" => to_json(&P.who_works),
-        "lorry" => to_json(&P.lorry),
-        "pace" => to_json(&P.pace),
-        "haulage" => to_json(&P.haulage),
-        "highways" => to_json(&P.highways),
-        "start" => to_json(&P.start),
-        "frontier" => to_json(&P.frontier),
-        "immigration" => to_json(&P.immigration),
-        "care" => to_json(&P.care),
-        "squares" => to_json(&P.squares),
-        "courses" => to_json(&P.courses),
-        "abroad" => to_json(&P.abroad),
-        "carriage" => to_json(&P.carriage),
-        _ => None,
+        _ => params::rule_named(name).map(|r| (r.default)()),
     }
 }
 
@@ -286,8 +245,8 @@ fn flat(P: &Params) -> Vec<(String, Value)> {
 }
 
 fn kind_of(name: &str, value: &Value) -> Kind {
-    if SWITCHES.contains(&name) {
-        Kind::Switch { throwable: SWITCHABLE.contains(&name) }
+    if params::is_own_switch(name) {
+        Kind::Switch { throwable: !edits::fixed_at_start(name) }
     } else if value.is_boolean() {
         Kind::Flag
     } else if name == "rent_regime" {

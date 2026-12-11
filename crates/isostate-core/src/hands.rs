@@ -49,6 +49,10 @@ pub struct HandsParams {
     pub short_rise: f64,
 }
 
+impl crate::params::Rule for HandsParams {
+    const SWITCH: Option<&'static str> = Some("ration");
+}
+
 /// `short_rise` at the month's own bound: the rule as it was.
 fn at_bound(v: &f64) -> bool {
     *v == 2.0

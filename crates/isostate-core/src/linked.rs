@@ -56,6 +56,12 @@ pub struct LinkedParams {
     pub window: i64,
 }
 
+/// Fixed whole when the island is made: the linked series are made when the
+/// record is, and their first link is the warm-up's end.
+impl crate::params::Rule for LinkedParams {
+    const AT_START: crate::params::AtStart = crate::params::AtStart::Whole;
+}
+
 impl Default for LinkedParams {
     /// Off: what the port runs with.
     fn default() -> LinkedParams {

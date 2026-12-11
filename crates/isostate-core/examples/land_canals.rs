@@ -107,7 +107,7 @@ fn main() {
                     "       slow railway line: promoted {}, opened {:.1}, serves {}, towns {} and {}, {} new cells, expected {:.0}, spent {:.0}",
                     l.start,
                     l.opened,
-                    ways::serves_word(l.serves),
+                    ways::serves_word(&st.uses, l.serves),
                     st.town_name[l.a],
                     st.town_name[l.b],
                     l.new_cells,

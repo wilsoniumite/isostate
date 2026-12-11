@@ -121,6 +121,12 @@ fn label_of(C: &Content, kind: &str, mem: &str) -> String {
     C.good_label[C.gi(mem)].clone()
 }
 
+/// `SHARE_GROUPS` as far as the content has their names (`tree::port_groups`):
+/// the groups a run's record lists.
+pub fn port_groups(C: &Content) -> Vec<crate::tree::ShareGroup> {
+    crate::tree::port_groups(C, SHARE_GROUPS)
+}
+
 pub fn init(st: &mut State, C: &Content, P: &Params, n_months: usize) {
     let mut reg = Series::default();
     let mut add = |name: &str, label: &str, group: &str, unit: &str| reg.add(name, label, group, unit, n_months);

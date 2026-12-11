@@ -448,13 +448,16 @@ fn tree_on(C: &Content, P: &Params, islands: &[Island], t: usize) -> String {
             parts.push(format!("{} {} years of the island's own 1750 making{range}", C.good_label[g].to_lowercase(), -v));
         }
     }
-    let after = C.tech_after.get(t).copied().filter(|&y| y > 0).map_or(String::new(), |y| format!(", sought from {y}"));
+    let after = Some(crate::tech::sought_from(C, P, t)).filter(|&y| y > 0).map_or(String::new(), |y| format!(", sought from {y}"));
     let woods = if C.tech_name[t] == "managed_woodland" { " (only with the woods' rule on)" } else { "" };
-    format!(
-        "made since 1750: {}; then a draw each year at {} p\u{2074} / (1 + p\u{2074}), p the least of made over threshold{after}{woods}",
-        if parts.is_empty() { "nothing (never sought)".to_string() } else { parts.join(", ") },
-        P.discovery_rate
-    )
+    let head = if C.tech_per_head.get(t).copied().unwrap_or(false) { " a head" } else { "" };
+    // the one chance (`tech::chance`): soft as it has been, or under `tree.causes` the hard gate
+    let draw = if P.tree.causes {
+        format!("then a draw each year at {} once every one is met, and none before", P.discovery_rate)
+    } else {
+        format!("then a draw each year at {} p\u{2074} / (1 + p\u{2074}), p the least of made over threshold", P.discovery_rate)
+    };
+    format!("made since 1750{head}: {}; {draw}{after}{woods}", if parts.is_empty() { "nothing (never sought)".to_string() } else { parts.join(", ") })
 }
 
 /// What a use of the tasks rule is found on, in words.
@@ -463,6 +466,11 @@ fn use_on(C: &Content, P: &Params, u: usize) -> String {
     let goods: Vec<String> = us.discover.iter().map(|&(g, x)| format!("{} {}{}", C.good_label[g].to_lowercase(), amount(x), if us.discover_per_head { " a head" } else { "" })).collect();
     let switch = us.switch.as_ref().map_or(String::new(), |s| format!("; behind the switch tasks.{s}, {}", if P.tasks.switch_on(s) { "on" } else { "off: never found" }));
     let tasks = if P.tasks.enabled { "" } else { "; the tasks rule is off: never found" };
+    // under `tree.causes` a use is found on its idea alone (docs/rules/causes.md)
+    if C.causes {
+        let idea = us.idea.map_or("an idea the content lacks".to_string(), |t| C.tech_label[t].to_string());
+        return format!("found at the year's turn after its idea, {idea}, with no draw of its own{switch}{tasks}");
+    }
     format!("made since 1750: {}; found at the first year's turn from {} once every one is met, with no draw{switch}{tasks}", goods.join(", "), us.found_after)
 }
 

@@ -318,7 +318,7 @@ pub fn land_views(r: &Replay, g: &crate::world::Ground, cen: &[(f32, f32)], home
     }
     // the highest ground, if any of it keeps its snow through the summer
     let top = (0..g.gw * g.gh).max_by(|&a, &b| g.hgt[a].total_cmp(&g.hgt[b])).unwrap_or(0);
-    if g.hgt[top] > 1.75 {
+    if crate::newland::ruled(g.hgt[top]) > 1.75 {
         cams.push(("snowline", "The snow line".into(), ((top % g.gw) as f32 / world::VRES as f32, (top / g.gw) as f32 / world::VRES as f32 + 1.0), PLAY_PITCH, 18.0));
     } else {
         missing.push(("snowline", format!("no ground is high enough to keep its snow through the summer (the highest stands {:.2} units up, and this camera wants more than 1.75)", g.hgt[top])));

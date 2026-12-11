@@ -70,6 +70,8 @@ pub struct CarriageParams {
     pub wage: Wage,
 }
 
+impl crate::params::Rule for CarriageParams {}
+
 impl Default for CarriageParams {
     /// Off, under every set of rules for now.
     fn default() -> CarriageParams {

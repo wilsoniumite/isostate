@@ -8,8 +8,7 @@
 use serde_json::{Value, json};
 
 use crate::content::Content;
-use crate::land::{USE_INDUSTRY, USE_NAMES, USE_URBAN, USE_WILD};
-use crate::observer::SHARE_GROUPS;
+use crate::land::USE_WILD;
 use crate::params::Params;
 use crate::state::{Event, State};
 use crate::world::World;
@@ -21,7 +20,9 @@ pub const LAYERS: [&str; 9] = ["use", "inten", "rent", "trans", "catch", "dist",
 ///
 /// - `built`: the year the cell joined its town less `BUILT_YEAR0`, in steps
 ///   of `TownBytes::built_step` years, held to 1 to 255; 0 where the cell is
-///   not town ground;
+///   not town ground. The step is as long as the run needs, so that no year
+///   it plays is past the byte's end (one year to 1900, two to 2155, three
+///   to 2410, and so on);
 /// - `res`: the cell's residents, in units of `TownBytes::res_unit` people (255
 ///   at the most);
 /// - `works`: the share of the cell under works, 0 to 255, on every cell, town
@@ -98,7 +99,7 @@ pub fn fill_byte(share: f64) -> u8 {
 pub fn park_byte(share: f64) -> u8 {
     to_u8((share.clamp(0.0, 1.0) * 250.0).round_ties_even())
 }
-/// `built` counts years from here.
+/// `built` counts years from here, in steps of `TownBytes::built_step`.
 pub const BUILT_YEAR0: i64 = 1645;
 
 /// The `dens` byte of a town cell built up `d` times its room of 1900.
@@ -125,19 +126,38 @@ pub const RES_UNIT: f64 = 8.0;
 /// 4,080; and the rent byte on the rent over the year's anchor
 /// (`longrun::anchor`), which the record keeps as `rent_scale` so that a
 /// reader can give the rent in money.
+///
+/// A run past 2155 (since 10 December 2026) has the second layout with
+/// `built` in longer steps (`step`): the fewest whole years with which 255
+/// steps from `BUILT_YEAR0` reach its end year, three to 2410, five to 2920
+/// (a run of a thousand years), so that a year the run plays never falls
+/// past the byte's end. Until then a cell that joined its town after 2155
+/// would have been written as 2155. The record says the step in its header
+/// (`meta.built_step`) where it is not the layout's own.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct TownBytes {
     /// 1 or 2; 0 is read as 1.
     pub version: u8,
+    /// Years to one step of `built` where they are not the layout's own (one
+    /// in the first, two in the second); 0: the layout's own.
+    pub step: u8,
 }
 
 impl TownBytes {
-    pub const FIRST: TownBytes = TownBytes { version: 1 };
-    pub const SECOND: TownBytes = TownBytes { version: 2 };
+    pub const FIRST: TownBytes = TownBytes { version: 1, step: 0 };
+    pub const SECOND: TownBytes = TownBytes { version: 2, step: 0 };
 
     /// The layout of a record that ends in `end_year`.
     pub fn of(end_year: i64) -> TownBytes {
-        if end_year <= BUILT_YEAR0 + 255 { TownBytes::FIRST } else { TownBytes::SECOND }
+        if end_year <= BUILT_YEAR0 + 255 {
+            TownBytes::FIRST
+        } else if end_year <= BUILT_YEAR0 + 2 * 255 {
+            TownBytes::SECOND
+        } else {
+            // the fewest whole years a step with which 255 of them reach the end
+            let step = (end_year - BUILT_YEAR0 + 254) / 255;
+            TownBytes { version: 2, step: step.min(255) as u8 }
+        }
     }
 
     pub fn second(self) -> bool {
@@ -146,7 +166,13 @@ impl TownBytes {
 
     /// Years to one step of `built`.
     pub fn built_step(self) -> i64 {
-        if self.second() { 2 } else { 1 }
+        if self.step > 0 {
+            self.step as i64
+        } else if self.second() {
+            2
+        } else {
+            1
+        }
     }
 
     /// People to one step of `res`.
@@ -173,31 +199,18 @@ impl TownBytes {
 
 /// Display classes for the map. Each cell is drawn as a patchwork of its two
 /// largest classes, so mixed land shows as mixed land instead of one colour.
+/// A sector's card in the content names its class (`Content::sector_class`),
+/// and the record writes it beside the sector's name; sea, industry, urban and
+/// derelict are the map's own.
 pub const DISP: [&str; 12] =
     ["sea", "farm", "pasture", "wood", "heath", "quarry", "claypit", "ironmine", "coalmine", "industry", "urban", "derelict"];
 
-fn sector_disp(name: &str) -> usize {
-    match name {
-        "farm" => 1,
-        "pasture" => 2,
-        "forestry" => 3,
-        "quarry" => 5,
-        "claypit" => 6,
-        "ironmine" => 7,
-        "coalmine" => 8,
-        _ => panic!("no display class for sector {name:?}"),
-    }
-}
-
-fn extractive(name: &str) -> bool {
-    matches!(name, "quarry" | "claypit" | "ironmine" | "coalmine")
-}
-
 /// Top two display classes per cell and the share of the first.
 ///
-/// Quarries and mines take land in the model, but most of it is rough ground
-/// around the workings, so only part of their share is drawn as diggings.
-/// Wild land shows as wood or heath depending on its tree cover.
+/// Quarries and mines (the sectors whose card says `digs`) take land in the
+/// model, but most of it is rough ground around the workings, so only part of
+/// their share is drawn as diggings. Wild land shows as wood or heath
+/// depending on its tree cover.
 pub fn display_mix(st: &State, C: &Content) -> (Vec<u8>, Vec<u8>, Vec<u8>) {
     let (N, NS) = (st.N, C.NS);
     let nd = DISP.len();
@@ -215,13 +228,14 @@ pub fn display_mix(st: &State, C: &Content) -> (Vec<u8>, Vec<u8>, Vec<u8>) {
             tot += st.lam[(r, c)];
         }
         let scale = if tot > 0.0 { (1.0 - ks) / tot.max(1e-12) } else { 0.0 };
-        for (s, name) in C.sector_name.iter().enumerate() {
+        for s in 0..NS {
             let share = st.lam[(s, c)] * scale;
-            if extractive(name) {
-                D[sector_disp(name)] += dig * share;
+            let class = C.sector_class[s] as usize;
+            if C.sector_digs[s] {
+                D[class] += dig * share;
                 D[4] += rough * share;
             } else {
-                D[sector_disp(name)] += share;
+                D[class] += share;
             }
         }
         let pot = st.world.forest_pot[c].max(1e-6);
@@ -330,6 +344,11 @@ pub struct Record {
     /// the run keeps its courses).
     pub way_log: Vec<u8>,
     pub way_first: Vec<u32>,
+    /// the railway's course (docs/rules/rail-course.md): the rail log, each
+    /// year's bytes in the ways' log's layout, laid out as the ways' log (both
+    /// empty unless `ways.rail_course` is on).
+    pub rail_log: Vec<u8>,
+    pub rail_first: Vec<u32>,
     /// The land hands on every square, `hands_byte`, laid out as `layers` is.
     pub hands: Vec<u8>,
     /// births' watchers by town (docs/rules/births.md, "Watchers"), `[year *
@@ -341,6 +360,18 @@ pub struct Record {
     pub town_births: Vec<f32>,
     pub town_rent: Vec<f32>,
     pub town_y_raised: Vec<f32>,
+    /// The machines for tasks (docs/rules/tasks.md), by year, town and use
+    /// (`[(year * T + town) * U + use]`, U the uses of the content's table;
+    /// empty while the rule is off), as the year's end leaves them, which is
+    /// what the next year's months read (`use_known`): the rungs of the
+    /// use's ladder the town knows, and the use's quality there (not a number
+    /// where it knows none). Read by no rule. Since 10 December 2026, for the
+    /// stages of step 4 ("knowledge and the clock"), which give each use a
+    /// ladder of rungs and each town its own quality; until then a use has one
+    /// rung, itself, known in every town once the island has found it, and
+    /// one quality for the island.
+    pub use_rungs: Vec<u8>,
+    pub use_quality: Vec<f32>,
 }
 
 /// Whether a record keeps the `GROUND_LAYERS`: one past 1900 of a run whose
@@ -392,10 +423,37 @@ pub fn init(st: &State, C: &Content, P: &Params, n_years: usize) -> Record {
         sq_hold_first: if P.squares.enabled { vec![0; n_years + 1] } else { Vec::new() },
         way_log: Vec::new(),
         way_first: if crate::courses::active(st, P) { vec![0; n_years + 1] } else { Vec::new() },
+        rail_log: Vec::new(),
+        rail_first: if P.ways.rail_course && crate::courses::active(st, P) { vec![0; n_years + 1] } else { Vec::new() },
         hands: vec![0u8; n_years * N],
         town_births: if crate::ages::played(P) { vec![0.0; n_years * T] } else { Vec::new() },
         town_rent: if crate::ages::played(P) { vec![f32::NAN; n_years * T] } else { Vec::new() },
         town_y_raised: if crate::ages::played(P) { vec![f32::NAN; n_years * T] } else { Vec::new() },
+        use_rungs: vec![0; n_years * T * kept_uses(C, P)],
+        use_quality: vec![f32::NAN; n_years * T * kept_uses(C, P)],
+    }
+}
+
+/// The uses of the machines for tasks the record keeps, by town and year
+/// (`use_rungs`, `use_quality`): every use of the content's table while the
+/// rule is on, none while it is off.
+pub fn kept_uses(C: &Content, P: &Params) -> usize {
+    if P.tasks.enabled { C.tasks.uses.len() } else { 0 }
+}
+
+/// Use `u` in town `t` as the year's end leaves it: the rungs of its ladder
+/// the town knows, and its quality there (not a number where it knows none).
+/// Today a use is one rung, itself, known in a town that stands once the
+/// island has found the use while its switch is on (as `tasks` prices it
+/// there), at the island's one quality (`TasksState::quality`, before
+/// `tasks.dial` and the use's `scale`).
+pub fn use_known(st: &State, C: &Content, P: &Params, t: usize, u: usize) -> (u8, f32) {
+    let known = st.town_active.get(t).copied().unwrap_or(false)
+        && st.tasks.found.get(u).is_some_and(|&y| y >= 0)
+        && C.tasks.uses.get(u).is_some_and(|us| us.allowed(P));
+    match st.tasks.quality.get(u) {
+        Some(&q) if known => (1, q as f32),
+        _ => (0, f32::NAN),
     }
 }
 
@@ -433,6 +491,10 @@ pub fn courses_snapshot(rec: &mut Record, st: &State, k: usize) {
         return;
     }
     bytes_snapshot(&mut rec.way_log, &mut rec.way_first, &st.wc.log, k);
+    // the railway's course: the points and courses of lines promoted this year
+    if st.rc.kept() {
+        bytes_snapshot(&mut rec.rail_log, &mut rec.rail_first, &st.rc.log, k);
+    }
 }
 
 fn to_u8(x: f64) -> u8 {
@@ -447,10 +509,10 @@ pub fn layers(st: &State, C: &Content, rent_scale: f64) -> Vec<Vec<u8>> {
     let mut inten: Vec<f64> = st.cell_labor.iter().map(|&l| (l / 45.0).clamp(0.0, 1.0)).collect();
     for c in 0..N {
         let u = st.land_use[c];
-        if u == USE_INDUSTRY {
+        if u == st.uses.industry {
             inten[c] = st.cell_K_share[c].clamp(0.05, 1.0);
         }
-        if u == USE_URBAN {
+        if u == st.uses.urban {
             inten[c] = (st.urban_res[c] / st.urban_density.max(1.0)).clamp(0.05, 1.0);
         }
         if u == USE_WILD {
@@ -593,6 +655,15 @@ pub fn snapshot(rec: &mut Record, st: &State, C: &Content, P: &Params, k: usize)
             rec.town_births[k * T + t] = a.town_births.get(t).copied().unwrap_or(0.0) as f32;
             rec.town_rent[k * T + t] = a.town_rent.get(t).copied().unwrap_or(f64::NAN) as f32;
             rec.town_y_raised[k * T + t] = a.town_y_raised.get(t).copied().unwrap_or(f64::NAN) as f32;
+        }
+        // the machines for tasks: each use's rungs known and quality in the town
+        let nu = kept_uses(C, P);
+        if rec.use_rungs.len() >= (k * T + t + 1) * nu {
+            for u in 0..nu {
+                let (r, q) = use_known(st, C, P, t, u);
+                rec.use_rungs[(k * T + t) * nu + u] = r;
+                rec.use_quality[(k * T + t) * nu + u] = q;
+            }
         }
     }
     let alive: Vec<usize> = (0..st.F_count).filter(|&f| st.f_alive[f]).collect();
@@ -795,6 +866,20 @@ pub fn pack(st: &State, C: &Content, P: &Params, events: &[Event], rec: &Record,
             arrays.push(i32_array("way_first", vec![n_years + 1], &first));
             arrays.push(u8_array("way_log", vec![rec.way_log.len()], rec.way_log.clone()));
         }
+        // the railway's course (docs/rules/rail-course.md): the rail log, laid out as the
+        // ways' log, and its tables of quantities, structures and lines promoted; only in a
+        // run that keeps it
+        if rec.rail_first.len() == n_years + 1 {
+            let first: Vec<i32> = rec.rail_first.iter().map(|&f| f as i32).collect();
+            arrays.push(i32_array("rail_first", vec![n_years + 1], &first));
+            arrays.push(u8_array("rail_log", vec![rec.rail_log.len()], rec.rail_log.clone()));
+            let (quant, works) = crate::rail_course::quant_table(&st.rc);
+            let lines = crate::rail_course::lines_table(&st.rc);
+            let q = crate::rail_course::QUANT.len();
+            arrays.push(f32_array("rail_quant", vec![quant.len() / q, q], &quant));
+            arrays.push(f32_array("rail_works", vec![works.len() / 5, 5], &works));
+            arrays.push(f32_array("rail_lines", vec![lines.len() / 4, 4], &lines));
+        }
     }
     let T = rec.T;
     arrays.push(u8_array("town_active", vec![n_years, T], rec.town_active.clone()));
@@ -809,6 +894,16 @@ pub fn pack(st: &State, C: &Content, P: &Params, events: &[Event], rec: &Record,
         arrays.push(f32_array("town_births", vec![n_years, T], &rec.town_births));
         arrays.push(f32_array("town_rent", vec![n_years, T], &rec.town_rent));
         arrays.push(f32_array("town_y_raised", vec![n_years, T], &rec.town_y_raised));
+    }
+    // the machines for tasks, by year, town and use (`Record::use_rungs`), where the rule is on
+    let nu = kept_uses(C, P);
+    if nu > 0 && rec.use_rungs.len() == n_years * T * nu {
+        arrays.push(u8_array("use_rungs", vec![n_years, T, nu], rec.use_rungs.clone()));
+        arrays.push(f32_array("use_quality", vec![n_years, T, nu], &rec.use_quality));
+    }
+    // how each idea came (`tech::WAYS`, the names in `meta.tech_ways`), in every record since 10 December 2026
+    if st.tech_way.len() == C.NT {
+        arrays.push(u8_array("tech_way", vec![C.NT], st.tech_way.clone()));
     }
 
     // store each firm's capacity only over the years it existed
@@ -905,12 +1000,11 @@ pub fn pack(st: &State, C: &Content, P: &Params, events: &[Event], rec: &Record,
     let goods: Vec<Value> = (0..C.G)
         .map(|g| {
             let mut v = json!({"name": C.good_name[g], "label": C.good_label[g], "color": C.good_color[g], "weight": C.weight[g], "price": C.base_price[g]});
-            // goods (docs/rules/goods.md): when a later good begins, a year or an
+            // goods (docs/rules/goods.md): when a later good begins, the
             // idea's name, so that the viewer lists it from then; nothing is
             // written for the goods of the start, so a record of them is as it was
             match C.good_begins.get(g).copied().unwrap_or_default() {
                 crate::content::Begins::Start => {}
-                crate::content::Begins::Year(y) => v["begins"] = json!(y),
                 crate::content::Begins::Idea(t) => v["begins"] = json!(C.tech_name[t]),
             }
             v
@@ -934,15 +1028,22 @@ pub fn pack(st: &State, C: &Content, P: &Params, events: &[Event], rec: &Record,
                    "year": st.tech_year[t], "town": st.tech_town[t]})
         })
         .collect();
-    let sectors: Vec<Value> =
-        (0..C.NS).map(|s| json!({"name": C.sector_name[s], "label": C.sector_label[s], "good": C.sector_good[s]})).collect();
+    // each sector with its display class, a place in `disp`, and whether it digs
+    // (written from 10 December 2026; the viewer reads a record without them by
+    // the seven sectors' old order)
+    let sectors: Vec<Value> = (0..C.NS)
+        .map(|s| {
+            json!({"name": C.sector_name[s], "label": C.sector_label[s], "good": C.sector_good[s],
+                   "class": C.sector_class[s], "digs": C.sector_digs[s]})
+        })
+        .collect();
     let mut series_meta = serde_json::Map::new();
     for (n, m) in names.iter().zip(&st.series.meta) {
         series_meta.insert(n.clone(), serde_json::to_value(m).unwrap());
     }
     let mut share_groups = serde_json::Map::new();
-    for &(gname, kind, members) in SHARE_GROUPS {
-        share_groups.insert(gname.to_string(), json!({"kind": kind, "members": members}));
+    for (gname, kind, members) in crate::observer::port_groups(C) {
+        share_groups.insert(gname, json!({"kind": kind, "members": members}));
     }
     let mut table: Vec<Value> = Vec::new();
     let mut offset = 0usize;
@@ -963,7 +1064,7 @@ pub fn pack(st: &State, C: &Content, P: &Params, events: &[Event], rec: &Record,
         "methods": methods,
         "techs": techs,
         "sectors": sectors,
-        "uses": USE_NAMES,
+        "uses": st.uses.names,
         "disp": DISP,
         "towns": towns,
         "firms": firms,
@@ -977,9 +1078,11 @@ pub fn pack(st: &State, C: &Content, P: &Params, events: &[Event], rec: &Record,
     // canals (docs/rules/canals.md): the network as links from cell to cell, each with
     // the year its canal was begun and the moment it opened (null if still digging)
     if P.canals.enabled {
+        // what the graph used: history's under carting.sourced (docs/rules/modes.md)
+        let carry = crate::carting::carry(P);
         header["canals"] = json!({
-            "cost": P.canals.cost,
-            "wharf": P.canals.wharf,
+            "cost": carry.canal,
+            "wharf": carry.wharf,
             "links": serde_json::to_value(crate::canals::links_out(st)).unwrap(),
         });
     }
@@ -1009,6 +1112,18 @@ pub fn pack(st: &State, C: &Content, P: &Params, events: &[Event], rec: &Record,
     if rec.town_bytes.second() {
         header["meta"]["town_bytes"] = json!(rec.town_bytes.version);
     }
+    // and the step of `built` where it is not the layout's own (a run past 2155)
+    if rec.town_bytes.step > 0 {
+        header["meta"]["built_step"] = json!(rec.town_bytes.step);
+    }
+    // what each byte of `tech_way` means
+    if st.tech_way.len() == C.NT {
+        header["meta"]["tech_ways"] = json!(crate::tech::WAYS);
+    }
+    // the machines for tasks: the uses by name, in the order of `use_rungs` and `use_quality`
+    if kept_uses(C, P) > 0 {
+        header["task_uses"] = json!(C.tasks.uses.iter().map(|u| u.name.as_str()).collect::<Vec<_>>());
+    }
     if let Some(books) = crate::accounts::header(st) {
         header["accounts"] = books;
     }
@@ -1027,6 +1142,14 @@ pub fn pack(st: &State, C: &Content, P: &Params, events: &[Event], rec: &Record,
     if !lite && rec.way_first.len() == n_years + 1 {
         header["ways"] = json!({
             "layout": crate::courses::LOG_LAYOUT, "unit": crate::courses::UNIT, "slots": crate::traffic::SLOTS, "kinds": crate::courses::KINDS,
+        });
+    }
+    // the railway's course: how the rail log and its tables are laid out, written only where there is one
+    if !lite && rec.rail_first.len() == n_years + 1 {
+        header["rails"] = json!({
+            "layout": crate::courses::LOG_LAYOUT, "unit": crate::courses::UNIT, "slots": crate::traffic::SLOTS, "kinds": ["railway"],
+            "quant": crate::rail_course::QUANT, "works": ["link", "kind", "from_m", "length_m", "height_m"], "structures": crate::rail_course::STRUCTURES,
+            "lines": ["year", "new_cells", "paid", "links"],
         });
     }
     clean(&mut header);

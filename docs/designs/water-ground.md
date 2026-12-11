@@ -107,7 +107,7 @@ The road worry's whole scope. "Grid" says which surface each reads.
 | where | function | asks | of |
 |---|---|---|---|
 | `crossings.rs` | `Fine`, `metres_at`, `node_at`, `lake_beside`, `footing`, meeting places, the crossings' table | height (Catmull-Rom through the nodes), lake and wet per node, the river lines | the 500 m nodes |
-| `courses.rs` | the roads' courses: `priced`, the grade, the wet and the rivers' charge, the bridges' search | height along a course, wet, lake, rivers | `metres_at`, nodes |
+| `courses.rs`, `finder.rs` | the roads' courses: `priced`, the grade, the wet and the rivers' charge, the bridges' search | height along a course, wet, lake, rivers | `metres_at`, nodes |
 | `squares.rs` | the tenants of each square: water, wet, slope, the rivers' book | height and slope by differences, lake, wet | `metres_at`, nodes |
 | `landcells.rs` | each cell's slope, wetness, lake share, shore, estuary, river and navigable flags | aggregates of the nodes | nodes to cells |
 | `land.rs`, `sim.rs` | ports from the shore; a cell's water flag | `lf.shore` | cells |

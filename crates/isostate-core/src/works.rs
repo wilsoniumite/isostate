@@ -134,6 +134,10 @@ pub struct WorksParams {
     pub block_weight: f64,
 }
 
+impl crate::params::Rule for WorksParams {
+    const SWITCH: Option<&'static str> = Some("enabled");
+}
+
 impl Default for WorksParams {
     /// Off: what the port runs with. The numbers are the game's, so that
     /// `--set works.enabled=true` alone measures the mechanism as it is played;
@@ -558,7 +562,7 @@ pub fn walk_to_work(st: &State, P: &Params, cells: &[usize], l: &mut [f64]) {
 
 // ---------------------------------------------------------------- D. the year's room
 
-fn rationed(P: &Params) -> bool {
+pub(crate) fn rationed(P: &Params) -> bool {
     P.works.enabled && P.works.year_room > 0.0
 }
 
@@ -580,9 +584,12 @@ pub fn year_budget(st: &State, C: &Content, P: &Params, i: usize, m: usize) -> f
     (P.works.year_room * town_trade(st, C, i, m)).max(P.entry_K_frac * C.m_K0[m])
 }
 
-/// What is left of the year's room (without limit under the port).
+/// What is left of the year's room (without limit under the port). By month
+/// (src/by_month.rs), what the room's store holds.
 pub fn room_left(st: &State, C: &Content, P: &Params, i: usize, m: usize) -> f64 {
-    if rationed(P) && st.works_added.rows > 0 {
+    if rationed(P) && st.bm.room.rows > 0 {
+        st.bm.room[(i, m)].max(0.0)
+    } else if rationed(P) && st.works_added.rows > 0 {
         (year_budget(st, C, P, i, m) - st.works_added[(i, m)]).max(0.0)
     } else {
         f64::INFINITY
@@ -632,6 +639,14 @@ pub fn sites_with_room(st: &State, C: &Content, P: &Params, i: usize, m: usize, 
 /// works are put in the order they will be served, the best return on capacity
 /// over the past year first (the port reviews them in the order they were founded).
 pub fn new_year(st: &mut State, C: &Content, P: &Params, pbar: &Mat, alive: &mut [usize]) {
+    year_room(st, C, P);
+    best_first(st, C, P, pbar, alive);
+}
+
+/// The year's turn for the works' room: the year's room is whole again, and
+/// the ground works no longer need goes back (part I). With the review by
+/// month (src/by_month.rs) this alone stays at the year's end.
+pub fn year_room(st: &mut State, C: &Content, P: &Params) {
     if !P.works.enabled {
         return;
     }
@@ -641,6 +656,12 @@ pub fn new_year(st: &mut State, C: &Content, P: &Params, pbar: &Mat, alive: &mut
     st.works_added.fill(0.0);
     // I. the ground works no longer need goes back before anyone asks for more
     settle_ground(st, C, P);
+}
+
+/// The works to be reviewed put in the order they will be served, the best
+/// return on capacity over the books they hold first (the port reviews them
+/// in the order they were founded).
+pub fn best_first(st: &State, C: &Content, P: &Params, pbar: &Mat, alive: &mut [usize]) {
     if !rationed(P) {
         return;
     }
@@ -674,6 +695,7 @@ pub fn opened(st: &mut State, C: &Content, P: &Params, f: usize, K: f64) {
     if st.works_added.rows > 0 {
         st.works_added[(i, m)] += K;
     }
+    crate::by_month::draw_room(st, i, m, K); // by month: the room's store
     if f < st.works_lease.len() {
         st.works_lease[f] = land_take(C, P, m, K);
     }
@@ -699,6 +721,7 @@ pub fn ordered(st: &mut State, C: &Content, P: &Params, f: usize, dK: f64) {
     if st.works_added.rows > 0 {
         st.works_added[(i, m)] += dK;
     }
+    crate::by_month::draw_room(st, i, m, dK); // by month: the room's store
     // the ground is taken now, so the next works to ask this year finds the cell
     // that much fuller; a works that kept ground while its hands left (I) builds
     // on that first

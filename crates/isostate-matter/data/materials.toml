@@ -1,0 +1,1423 @@
+# Materials beyond the pure elements: what each is made of, how it is made, and its properties.
+#
+# Properties (characteristic values, before any factor of safety):
+#   density     kg/m3
+#   comp_mpa    strength in compression (crushing, or the compressive yield of a metal), MPa
+#   tens_mpa    strength in tension (the yield of a ductile metal; the breaking strength of a brittle one or of
+#               a cord), MPa; 0 or absent where it carries no tension to speak of (masonry, plain concrete)
+#   young_gpa   stiffness (Young's modulus), GPa
+#   resist      electrical resistivity, ohm metres; absent means an insulator (taken as 1e12)
+#   cond        thermal conductivity, W/(m K)
+#   t_max_c     the highest temperature it serves at, C (a metal's strength is taken to fall to nothing there)
+#   corrosion   resistance to corrosion and decay, 0 (rots or rusts away) to 1 (lasts unattended)
+#   hv_mpa      Vickers hardness, MPa
+#   work        workability, 0 to 1: the hours of shaping, joining and building it are divided by it
+#   sf_c, sf_t  the factors of safety in compression and tension (absent: the family's, in materials.rs)
+#   fibre_mpa   the strength of its fibre, for cloth and cordage; bh_kj_m3 a magnet's energy product;
+#   purity      the share of the main element (silicon)
+#
+# What it is: `comp`, mass fractions of formulas (their atoms are the material's), or `mix`, kilograms of goods
+# in a kilogram (concrete, brickwork). A material made in code (timber, fibres, hides) has `made = "code"`.
+#
+# Routes: each a way of making it. `from` pairs a good with the element it supplies: the good is taken in the
+# amount that supplies what is still wanted of that element, in the order listed, and whatever it brings that
+# is not wanted is waste. `extra` takes fixed kilograms of goods a kilogram (a reductant, an oxidant). The heat
+# (MJ a kg) is taken at the band of t_c; above 1000 C the charge also wears a furnace's lining (the furnace
+# goods of machines.rs). `ops` are unit operations of stage 1's measure (H_OP hours of labour and as many of
+# plant a tonne each); `keys` the know-how it needs (stage 1's keys and those of principles.rs).
+#
+# Goods are named by key: el:SYM, min:NAME, cpd:FORMULA (a listed compound), ore:DEPOSIT and crushed:DEPOSIT
+# (that deposit type's shallowest typical ore), mat:KEY (a material here), work, electricity, air, water.
+#
+# Sources (the src column): H the metals handbook (ASM, vol. 1 and 2) and the CRC handbook (section 12);
+#   E the structural design codes' characteristic values (steel, concrete, masonry and timber: the European
+#   codes 2, 3, 5 and 6) and the engineering tables behind them; B the engineers' and builders' handbooks of
+#   1880 to 1910 (cast and wrought iron, lime mortars, ashlar and brickwork, historic boilers);
+#   G the glass, ceramics and refractories handbooks; P the polymer and rubber handbooks; T the textile
+#   handbooks (fibre strength and density); Q the process handbooks of chemical engineering (heat and power a
+#   kilogram for kilns, furnaces, arc and electrolysis); ~ an estimate, a stated round number, with the reason
+#   in `note`.
+#
+# The numbers were written from the standard tables named here as they were remembered, not read from them, and are
+# not yet checked against them line by line.
+#
+# Pure metals (`pure = SYM`) take every property from data/elements.csv unless one is given here: the yield half the
+# annealed tensile strength, the highest service temperature 0.4 of the melting point in kelvin (where creep sets in),
+# corrosion from the electrode potential (stated in materials.rs), workability from hardness.
+#
+# Steel by carbon is a model, stated in materials.rs (steel_by_carbon): the yield rises 420 MPa for each per
+# cent of carbon from 180 MPa, the hardness 2,200 MPa a per cent from 1,000, the workability falls by half a
+# per cent... the five grades below are written from it, not listed.
+
+[[steel]]
+carbon = [0.1, 0.25, 0.45, 0.8, 1.2]
+
+# ------------------------------------------------------------------ pure metals
+
+[[material]]
+key = "copper"
+name = "copper"
+family = "metal"
+pure = "Cu"
+src = "H"
+
+[[material]]
+key = "aluminium"
+name = "aluminium"
+family = "metal"
+pure = "Al"
+src = "H"
+
+[[material]]
+key = "iron"
+name = "iron (pure)"
+family = "metal"
+pure = "Fe"
+# annealed pure iron is soft: yield about 50 MPa (H); the structural irons are the rows below
+tens_mpa = 50
+comp_mpa = 50
+src = "H"
+
+[[material]]
+key = "lead"
+name = "lead"
+family = "metal"
+pure = "Pb"
+src = "H"
+
+[[material]]
+key = "tin"
+name = "tin"
+family = "metal"
+pure = "Sn"
+src = "H"
+
+[[material]]
+key = "zinc"
+name = "zinc"
+family = "metal"
+pure = "Zn"
+src = "H"
+
+[[material]]
+key = "tungsten"
+name = "tungsten"
+family = "metal"
+pure = "W"
+src = "H"
+
+[[material]]
+key = "silver"
+name = "silver"
+family = "metal"
+pure = "Ag"
+src = "H"
+
+[[material]]
+key = "gold"
+name = "gold"
+family = "metal"
+pure = "Au"
+src = "H"
+
+[[material]]
+key = "nickel"
+name = "nickel"
+family = "metal"
+pure = "Ni"
+src = "H"
+
+[[material]]
+key = "titanium"
+name = "titanium"
+family = "metal"
+pure = "Ti"
+src = "H"
+
+[[material]]
+key = "magnesium"
+name = "magnesium"
+family = "metal"
+pure = "Mg"
+src = "H"
+
+# ------------------------------------------------------------------ irons and steels
+
+[[material]]
+key = "cast_iron"
+name = "cast iron (grey)"
+family = "metal"
+density = 7200
+comp_mpa = 600
+tens_mpa = 150
+young_gpa = 100
+resist = 1.0e-6
+cond = 50
+t_max_c = 400
+corrosion = 0.45
+hv_mpa = 2000
+work = 0.6
+sf_c = 3.0
+sf_t = 4.0
+src = "H;B"
+note = "brittle: strong in crushing, weak in pulling; casts easily, cannot be forged"
+comp = [["Fe", 0.955], ["C", 0.035], ["Si", 0.010]]
+[[material.route]]
+name = "remelt in a cupola"
+t_c = 1250
+heat_mj = 1.5
+ops = 2
+from = [["el:Fe", "Fe"], ["el:C", "C"], ["min:quartz", "Si"]]
+extra = [["el:C", 0.2]]
+src = "Q"
+
+[[material]]
+key = "wrought_iron"
+name = "wrought iron"
+family = "metal"
+density = 7700
+comp_mpa = 190
+tens_mpa = 190
+young_gpa = 190
+resist = 1.2e-7
+cond = 60
+t_max_c = 400
+corrosion = 0.5
+hv_mpa = 1000
+work = 0.7
+src = "H;B"
+note = "nearly pure iron with threads of slag: tough, forges and welds by hammer"
+comp = [["Fe", 0.997], ["C", 0.001], ["Fe2SiO4", 0.002]]
+[[material.route]]
+name = "bloomery"
+t_c = 1200
+heat_mj = 25
+ops = 30
+from = [["min:hematite", "Fe"], ["min:quartz", "Si"], ["el:C", "C"]]
+extra = [["el:C", 1.0]]
+src = "B;~"
+note = "a bloom from ore and charcoal, hammered: the old way, two to three times the charcoal of a blast furnace and finery"
+[[material.route]]
+name = "finery"
+t_c = 1400
+heat_mj = 8
+ops = 8
+from = [["mat:cast_iron", "Fe"], ["min:quartz", "Si"], ["air", "O"]]
+extra = [["air", 0.3]]
+src = "B"
+[[material.route]]
+name = "puddling"
+t_c = 1400
+heat_mj = 6
+ops = 6
+keys = ["puddling"]
+from = [["mat:cast_iron", "Fe"], ["min:quartz", "Si"], ["air", "O"]]
+extra = [["air", 0.3]]
+src = "B"
+
+# ------------------------------------------------------------------ tool materials (dies, edges, drills)
+
+[[material]]
+key = "tool_steel"
+name = "tool steel (1.2% carbon, hardened)"
+family = "metal"
+density = 7850
+comp_mpa = 1500
+tens_mpa = 800
+young_gpa = 210
+resist = 3.2e-7
+cond = 40
+t_max_c = 200
+corrosion = 0.3
+hv_mpa = 8000
+work = 0.2
+src = "H"
+note = "quenched and tempered: it softens above about 200 C, so it cuts only slowly"
+comp = [["Fe", 0.988], ["C", 0.012]]
+[[material.route]]
+name = "forge, quench and temper a high-carbon steel"
+t_c = 850
+heat_mj = 1.0
+ops = 6
+from = [["mat:steel_120", "Fe"]]
+src = "Q"
+
+[[material]]
+key = "hss"
+name = "high-speed steel (18% tungsten)"
+family = "metal"
+density = 8700
+comp_mpa = 2000
+tens_mpa = 1000
+young_gpa = 220
+resist = 5.0e-7
+cond = 20
+t_max_c = 600
+corrosion = 0.4
+hv_mpa = 8500
+work = 0.15
+src = "H"
+note = "keeps its hardness red-hot (to about 600 C): it cuts three times as fast as carbon tool steel"
+comp = [["Fe", 0.763], ["W", 0.18], ["Cr", 0.04], ["V", 0.01], ["C", 0.007]]
+[[material.route]]
+name = "melt, forge and harden"
+t_c = 1600
+heat_mj = 3
+ops = 8
+keys = ["hss"]
+from = [["el:Fe", "Fe"], ["el:W", "W"], ["el:Cr", "Cr"], ["el:V", "V"], ["el:C", "C"]]
+src = "Q"
+
+[[material]]
+key = "carbide"
+name = "cemented carbide (tungsten carbide in cobalt)"
+family = "metal"
+density = 15000
+comp_mpa = 5000
+tens_mpa = 400
+young_gpa = 600
+resist = 2.0e-7
+cond = 80
+t_max_c = 900
+corrosion = 0.7
+hv_mpa = 16000
+work = 0.05
+sf_t = 4.0
+src = "H"
+note = "hardest of the tool materials here: cuts hard steel and rock; ground, never forged"
+comp = [["WC", 0.94], ["Co", 0.06]]
+[[material.route]]
+name = "carburise tungsten, press with cobalt and sinter"
+t_c = 1500
+elec_mj = 8
+ops = 12
+keys = ["carbide"]
+from = [["el:W", "W"], ["el:C", "C"], ["el:Co", "Co"]]
+src = "Q"
+
+# ------------------------------------------------------------------ copper, tin, zinc, lead alloys
+
+[[material]]
+key = "bronze"
+name = "bronze (copper and 12% tin)"
+family = "metal"
+density = 8800
+comp_mpa = 150
+tens_mpa = 150
+young_gpa = 100
+resist = 1.6e-7
+cond = 50
+t_max_c = 300
+corrosion = 0.85
+hv_mpa = 900
+work = 0.75
+src = "H"
+comp = [["Cu", 0.88], ["Sn", 0.12]]
+[[material.route]]
+name = "melt and cast"
+t_c = 1100
+heat_mj = 1.0
+ops = 3
+from = [["el:Cu", "Cu"], ["el:Sn", "Sn"]]
+src = "Q"
+
+[[material]]
+key = "brass"
+name = "brass (copper and 30% zinc)"
+family = "metal"
+density = 8530
+comp_mpa = 120
+tens_mpa = 120
+young_gpa = 110
+resist = 6.2e-8
+cond = 120
+t_max_c = 300
+corrosion = 0.75
+hv_mpa = 800
+work = 0.95
+src = "H"
+comp = [["Cu", 0.70], ["Zn", 0.30]]
+[[material.route]]
+name = "melt and cast"
+t_c = 1000
+heat_mj = 1.0
+ops = 3
+from = [["el:Cu", "Cu"], ["el:Zn", "Zn"]]
+src = "Q"
+
+[[material]]
+key = "pewter"
+name = "pewter (tin with antimony and copper)"
+family = "metal"
+density = 7300
+comp_mpa = 25
+tens_mpa = 25
+young_gpa = 50
+resist = 1.5e-7
+cond = 60
+t_max_c = 150
+corrosion = 0.8
+hv_mpa = 100
+work = 1.0
+src = "H"
+comp = [["Sn", 0.92], ["Sb", 0.06], ["Cu", 0.02]]
+[[material.route]]
+name = "melt and cast"
+t_c = 400
+heat_mj = 0.3
+ops = 2
+from = [["el:Sn", "Sn"], ["el:Sb", "Sb"], ["el:Cu", "Cu"]]
+src = "Q"
+
+[[material]]
+key = "solder"
+name = "solder (tin and 40% lead)"
+family = "metal"
+density = 8500
+comp_mpa = 30
+tens_mpa = 30
+young_gpa = 30
+resist = 1.45e-7
+cond = 50
+t_max_c = 150
+corrosion = 0.7
+hv_mpa = 120
+work = 1.0
+src = "H"
+comp = [["Sn", 0.60], ["Pb", 0.40]]
+[[material.route]]
+name = "melt and cast"
+t_c = 400
+heat_mj = 0.3
+ops = 2
+from = [["el:Sn", "Sn"], ["el:Pb", "Pb"]]
+src = "Q"
+
+[[material]]
+key = "stainless"
+name = "stainless steel (18% chromium, 8% nickel)"
+family = "metal"
+density = 8000
+comp_mpa = 215
+tens_mpa = 215
+young_gpa = 193
+resist = 7.2e-7
+cond = 16
+t_max_c = 870
+corrosion = 0.97
+hv_mpa = 1600
+work = 0.55
+src = "H"
+comp = [["Fe", 0.72], ["Cr", 0.18], ["Ni", 0.10]]
+[[material.route]]
+name = "electric arc"
+t_c = 1600
+elec_mj = 2.5
+ops = 4
+keys = ["stainless", "electricity"]
+from = [["el:Fe", "Fe"], ["el:Cr", "Cr"], ["el:Ni", "Ni"]]
+src = "Q"
+
+[[material]]
+key = "duralumin"
+name = "aluminium alloy (duralumin)"
+family = "metal"
+density = 2780
+comp_mpa = 345
+tens_mpa = 345
+young_gpa = 73
+resist = 5.8e-8
+cond = 121
+t_max_c = 150
+corrosion = 0.55
+hv_mpa = 1350
+work = 0.7
+src = "H"
+comp = [["Al", 0.935], ["Cu", 0.045], ["Mg", 0.015], ["Mn", 0.005]]
+[[material.route]]
+name = "melt, roll and age"
+t_c = 800
+heat_mj = 2.0
+ops = 5
+keys = ["age_hardening"]
+from = [["el:Al", "Al"], ["el:Cu", "Cu"], ["el:Mg", "Mg"], ["el:Mn", "Mn"]]
+src = "Q"
+
+[[material]]
+key = "titanium_alloy"
+name = "titanium alloy (6% aluminium, 4% vanadium)"
+family = "metal"
+density = 4430
+comp_mpa = 880
+tens_mpa = 880
+young_gpa = 114
+resist = 1.78e-6
+cond = 6.7
+t_max_c = 400
+corrosion = 0.98
+hv_mpa = 3400
+work = 0.25
+src = "H"
+comp = [["Ti", 0.90], ["Al", 0.06], ["V", 0.04]]
+[[material.route]]
+name = "vacuum arc, twice"
+t_c = 1800
+elec_mj = 15
+ops = 8
+keys = ["vacuum_arc", "kroll"]
+from = [["el:Ti", "Ti"], ["el:Al", "Al"], ["el:V", "V"]]
+src = "Q;~"
+note = "two vacuum arc remelts at about 1 kWh a kg each, and the losses of a titanium works, stated round"
+
+# ------------------------------------------------------------------ fired clay, glass, refractories
+
+[[material]]
+key = "brick"
+name = "brick (fired clay)"
+family = "ceramic"
+density = 1800
+comp_mpa = 20
+tens_mpa = 2
+young_gpa = 15
+cond = 0.7
+t_max_c = 1100
+corrosion = 0.95
+hv_mpa = 3000
+work = 0.8
+src = "E;G"
+comp = [["Al2Si2O7", 0.45], ["SiO2", 0.50], ["Fe2O3", 0.05]]
+[[material.route]]
+name = "mould and burn in a clamp or kiln"
+t_c = 1000
+heat_mj = 2.5
+ops = 4
+from = [["ore:fireclay and kaolin", "Al"], ["min:quartz", "Si"], ["min:hematite", "Fe"]]
+src = "Q;G"
+note = "a clamp or a Hoffmann kiln: 2 to 4 MJ a kg of brick"
+
+[[material]]
+key = "fired_clay"
+name = "fired clay (tiles, pipes, terracotta)"
+family = "ceramic"
+density = 1900
+comp_mpa = 25
+tens_mpa = 4
+young_gpa = 15
+cond = 0.8
+t_max_c = 1100
+corrosion = 0.95
+hv_mpa = 3500
+work = 0.9
+src = "G"
+comp = [["Al2Si2O7", 0.45], ["SiO2", 0.50], ["Fe2O3", 0.05]]
+[[material.route]]
+name = "throw or press, glaze and fire"
+t_c = 1050
+heat_mj = 4.0
+ops = 6
+from = [["ore:fireclay and kaolin", "Al"], ["min:quartz", "Si"], ["min:hematite", "Fe"]]
+src = "Q"
+
+[[material]]
+key = "porcelain"
+name = "porcelain"
+family = "ceramic"
+density = 2400
+comp_mpa = 500
+tens_mpa = 45
+young_gpa = 70
+cond = 1.5
+t_max_c = 1200
+corrosion = 0.99
+hv_mpa = 6500
+work = 0.5
+src = "G"
+comp = [["Al2Si2O7", 0.45], ["SiO2", 0.35], ["KAlSi3O8", 0.20]]
+[[material.route]]
+name = "body of kaolin, feldspar and quartz, fired hard"
+t_c = 1400
+heat_mj = 12
+ops = 10
+from = [["cpd:K2CO3", "K"], ["min:kaolinite", "Al"], ["min:quartz", "Si"]]
+src = "Q;G"
+
+[[material]]
+key = "glass_potash"
+name = "glass (potash, of the forest)"
+family = "glass"
+density = 2500
+comp_mpa = 900
+tens_mpa = 40
+young_gpa = 65
+cond = 1.0
+t_max_c = 450
+corrosion = 0.8
+hv_mpa = 5000
+work = 0.6
+sf_t = 6.0
+src = "G"
+comp = [["SiO2", 0.60], ["K2O", 0.18], ["CaO", 0.18], ["MgO", 0.04]]
+[[material.route]]
+name = "melt sand with wood ash and lime"
+t_c = 1350
+heat_mj = 15
+ops = 8
+from = [["cpd:K2CO3", "K"], ["cpd:CaCO3", "Ca"], ["min:magnesite", "Mg"], ["min:quartz", "Si"]]
+src = "Q;~"
+note = "pot furnaces fired with wood, about four times the heat of a modern tank"
+
+[[material]]
+key = "glass"
+name = "glass (soda-lime)"
+family = "glass"
+density = 2500
+comp_mpa = 1000
+tens_mpa = 45
+young_gpa = 70
+cond = 1.0
+t_max_c = 500
+corrosion = 0.95
+hv_mpa = 5500
+work = 0.6
+sf_t = 6.0
+src = "G"
+comp = [["SiO2", 0.73], ["Na2O", 0.14], ["CaO", 0.10], ["MgO", 0.03]]
+[[material.route]]
+name = "melt sand with soda and lime"
+t_c = 1400
+heat_mj = 6
+ops = 5
+from = [["cpd:Na2CO3", "Na"], ["cpd:CaCO3", "Ca"], ["min:magnesite", "Mg"], ["min:quartz", "Si"]]
+src = "Q"
+
+[[material]]
+key = "firestone"
+name = "firestone (dressed sandstone or ganister)"
+family = "refractory"
+density = 2300
+comp_mpa = 40
+young_gpa = 20
+cond = 1.5
+t_max_c = 1550
+corrosion = 0.9
+hv_mpa = 8000
+work = 0.3
+src = "G;B"
+note = "a quarried stone that stands a furnace's heat: the first linings, before any brick was fired hard enough"
+comp = [["SiO2", 1.0]]
+[[material.route]]
+name = "quarry and dress"
+ops = 8
+from = [["min:quartz", "Si"]]
+src = "~"
+
+[[material]]
+key = "glass_wool"
+name = "glass wool (insulation)"
+family = "glass"
+density = 30
+tens_mpa = 0.01
+young_gpa = 0.001
+cond = 0.04
+t_max_c = 250
+corrosion = 0.95
+work = 1.0
+src = "G"
+comp = [["SiO2", 0.73], ["Na2O", 0.14], ["CaO", 0.10], ["MgO", 0.03]]
+[[material.route]]
+name = "spin molten glass into fibre"
+t_c = 1100
+heat_mj = 4
+ops = 4
+keys = ["mineral_wool"]
+from = [["mat:glass", "Si"]]
+src = "Q"
+
+[[material]]
+key = "fireclay_brick"
+name = "fireclay brick (refractory)"
+family = "refractory"
+density = 2100
+comp_mpa = 25
+young_gpa = 20
+cond = 1.2
+t_max_c = 1600
+corrosion = 0.9
+hv_mpa = 5000
+work = 0.7
+src = "G"
+comp = [["Al2Si2O7", 0.60], ["SiO2", 0.40]]
+[[material.route]]
+name = "fire kaolin and quartz"
+t_c = 1200
+heat_mj = 4.0
+ops = 4
+from = [["min:kaolinite", "Al"], ["min:quartz", "Si"]]
+src = "Q;G"
+
+[[material]]
+key = "silica_brick"
+name = "silica brick (refractory)"
+family = "refractory"
+density = 1850
+comp_mpa = 30
+young_gpa = 15
+cond = 1.5
+t_max_c = 1650
+corrosion = 0.9
+hv_mpa = 6000
+work = 0.6
+src = "G"
+comp = [["SiO2", 0.97], ["CaO", 0.03]]
+[[material.route]]
+name = "fire quartz with a little lime"
+t_c = 1400
+heat_mj = 5.0
+ops = 4
+from = [["cpd:CaCO3", "Ca"], ["min:quartz", "Si"]]
+src = "Q;G"
+
+[[material]]
+key = "magnesite_brick"
+name = "magnesite brick (basic refractory)"
+family = "refractory"
+density = 2900
+comp_mpa = 50
+young_gpa = 40
+cond = 4.0
+t_max_c = 2000
+corrosion = 0.9
+hv_mpa = 6000
+work = 0.5
+src = "G"
+comp = [["MgO", 0.92], ["Fe2O3", 0.05], ["SiO2", 0.03]]
+[[material.route]]
+name = "dead-burn magnesite and press"
+t_c = 1600
+heat_mj = 8.0
+ops = 5
+from = [["min:magnesite", "Mg"], ["min:hematite", "Fe"], ["min:quartz", "Si"]]
+src = "Q;G"
+
+[[material]]
+key = "alumina_brick"
+name = "high-alumina brick (refractory)"
+family = "refractory"
+density = 2900
+comp_mpa = 60
+young_gpa = 50
+cond = 3.0
+t_max_c = 1850
+corrosion = 0.95
+hv_mpa = 12000
+work = 0.4
+src = "G"
+comp = [["Al2O3", 0.90], ["SiO2", 0.10]]
+[[material.route]]
+name = "sinter alumina"
+t_c = 1750
+heat_mj = 10
+ops = 5
+from = [["cpd:Al2O3", "Al"], ["min:quartz", "Si"]]
+src = "Q;G"
+
+[[material]]
+key = "carbon_block"
+name = "carbon block (refractory and electrode)"
+family = "refractory"
+density = 1600
+comp_mpa = 30
+young_gpa = 10
+resist = 3.0e-5
+cond = 10
+t_max_c = 2800
+corrosion = 0.6
+hv_mpa = 1000
+work = 0.5
+src = "G"
+note = "stands to 2800 C where no air reaches it (the arc, the blast furnace's hearth); burns in air"
+comp = [["C", 1.0]]
+[[material.route]]
+name = "bake coke with pitch"
+t_c = 1200
+heat_mj = 6.0
+ops = 5
+from = [["el:C", "C"]]
+src = "Q"
+
+# ------------------------------------------------------------------ binders, mortars, concrete, masonry
+
+[[material]]
+key = "quicklime"
+name = "quicklime"
+family = "binder"
+density = 3300
+work = 1.0
+src = "Q"
+comp = [["CaO", 1.0]]
+[[material.route]]
+name = "burn limestone in a kiln"
+t_c = 900
+heat_mj = 4.5
+ops = 2
+from = [["min:calcite", "Ca"]]
+src = "Q"
+note = "the shaft kiln: 4 to 5 MJ a kg of lime, of which 3.2 is the reaction"
+
+[[material]]
+key = "slaked_lime"
+name = "slaked lime (for lime mortar)"
+family = "binder"
+density = 2200
+work = 1.0
+src = "Q"
+comp = [["CaO2H2", 1.0]]
+[[material.route]]
+name = "slake quicklime with water"
+ops = 1
+from = [["mat:quicklime", "Ca"], ["water", "H"]]
+src = "Q"
+
+[[material]]
+key = "hydraulic_lime"
+name = "hydraulic lime"
+family = "binder"
+density = 2700
+work = 1.0
+src = "Q;B"
+comp = [["CaO", 0.75], ["SiO2", 0.15], ["Al2O3", 0.10]]
+[[material.route]]
+name = "burn clayey limestone"
+t_c = 1000
+heat_mj = 5.0
+ops = 3
+keys = ["hydraulic_lime"]
+from = [["min:calcite", "Ca"], ["min:kaolinite", "Al"], ["min:quartz", "Si"]]
+src = "Q;B"
+
+[[material]]
+key = "portland"
+name = "Portland cement"
+family = "binder"
+density = 3150
+work = 1.0
+src = "Q"
+comp = [["CaO", 0.65], ["SiO2", 0.22], ["Al2O3", 0.06], ["Fe2O3", 0.04], ["MgO", 0.03]]
+[[material.route]]
+name = "burn limestone and clay to clinker and grind"
+t_c = 1400
+heat_mj = 4.0
+work_mj = 0.4
+ops = 4
+keys = ["portland"]
+from = [["min:calcite", "Ca"], ["min:kaolinite", "Al"], ["min:quartz", "Si"], ["min:hematite", "Fe"], ["min:magnesite", "Mg"]]
+src = "Q"
+note = "a dry kiln: 3 to 4 MJ a kg of clinker (the wet process of 1950: 6), and 110 kWh a tonne of grinding"
+
+[[material]]
+key = "brickwork_lime"
+name = "brickwork in lime mortar"
+family = "masonry"
+density = 1900
+comp_mpa = 4
+young_gpa = 3
+cond = 0.7
+t_max_c = 1000
+corrosion = 0.9
+work = 0.8
+src = "B;E"
+note = "historic brickwork's crushing strength: 2 to 6 MPa"
+mix = [["mat:brick", 0.80], ["mat:slaked_lime", 0.04], ["min:quartz", 0.14], ["water", 0.02]]
+
+[[material]]
+key = "brickwork_cement"
+name = "brickwork in cement mortar"
+family = "masonry"
+density = 2000
+comp_mpa = 10
+young_gpa = 7
+cond = 0.8
+t_max_c = 1000
+corrosion = 0.95
+work = 0.8
+src = "E"
+mix = [["mat:brick", 0.80], ["mat:portland", 0.04], ["min:quartz", 0.14], ["water", 0.02]]
+
+[[material]]
+key = "ashlar"
+name = "stone masonry (dressed limestone in lime mortar)"
+family = "masonry"
+density = 2400
+comp_mpa = 15
+young_gpa = 20
+cond = 1.5
+t_max_c = 800
+corrosion = 0.95
+work = 0.3
+src = "B;E"
+note = "ashlar of a sound limestone; granite ashlar stands twice the crushing and takes twice the dressing"
+mix = [["ore:limestone", 0.92], ["mat:slaked_lime", 0.02], ["min:quartz", 0.05], ["water", 0.01]]
+
+[[material]]
+key = "lime_concrete"
+name = "lime concrete (hydraulic lime binder)"
+family = "concrete"
+density = 2200
+comp_mpa = 5
+young_gpa = 10
+cond = 1.2
+t_max_c = 400
+corrosion = 0.85
+work = 0.7
+src = "B"
+mix = [["mat:hydraulic_lime", 0.15], ["min:quartz", 0.30], ["crushed:limestone", 0.48], ["water", 0.07]]
+
+[[material]]
+key = "concrete"
+name = "concrete (Portland cement)"
+family = "concrete"
+density = 2350
+comp_mpa = 25
+young_gpa = 30
+cond = 1.7
+t_max_c = 300
+corrosion = 0.85
+hv_mpa = 3000
+work = 0.7
+src = "E"
+mix = [["mat:portland", 0.13], ["min:quartz", 0.30], ["crushed:limestone", 0.50], ["water", 0.07]]
+
+[[material]]
+key = "reinforced_concrete"
+name = "reinforced concrete"
+family = "concrete"
+density = 2450
+comp_mpa = 25
+tens_mpa = 6
+bend_mpa = 30
+young_gpa = 30
+cond = 2.0
+t_max_c = 300
+corrosion = 0.8
+hv_mpa = 3000
+work = 0.6
+sf_t = 1.7
+src = "E;~"
+note = "tension carried by 1.5 per cent of steel by volume, written as a tensile strength spread over the section (6 MPa) and, in bending, where the bars sit at the edge, as a modulus of rupture (30 MPa: a beam's moment over its section modulus at failure)"
+mix = [["mat:concrete", 0.955], ["mat:steel_025", 0.045]]
+keys = ["reinforced"]
+
+# ------------------------------------------------------------------ grown: timber, fibres, hides, latex
+
+[[material]]
+key = "softwood"
+name = "timber, softwood (pine, spruce)"
+family = "wood"
+density = 450
+comp_mpa = 21
+tens_mpa = 14
+young_gpa = 11
+cond = 0.12
+t_max_c = 150
+corrosion = 0.35
+hv_mpa = 300
+work = 0.95
+src = "E"
+note = "grown on land at about 8 m3 a hectare a year, felled at 60 years"
+comp = [["CH1.44O0.66·0.33H2O", 1.0]]
+made = "code"
+
+[[material]]
+key = "hardwood"
+name = "timber, hardwood (oak)"
+family = "wood"
+density = 700
+comp_mpa = 26
+tens_mpa = 24
+young_gpa = 13
+cond = 0.17
+t_max_c = 150
+corrosion = 0.6
+hv_mpa = 450
+work = 0.7
+src = "E"
+note = "grown on land at about 4 m3 a hectare a year, felled at 120 years"
+comp = [["CH1.44O0.66·0.33H2O", 1.0]]
+made = "code"
+
+[[material]]
+key = "wool"
+name = "wool"
+family = "fibre"
+density = 1310
+tens_mpa = 50
+fibre_mpa = 150
+young_gpa = 3
+cond = 0.04
+t_max_c = 100
+corrosion = 0.4
+work = 0.9
+src = "T"
+comp = [["C5H8NO2", 1.0]]
+made = "code"
+
+[[material]]
+key = "flax"
+name = "flax (linen)"
+family = "fibre"
+density = 1500
+tens_mpa = 150
+fibre_mpa = 600
+young_gpa = 50
+cond = 0.08
+t_max_c = 120
+corrosion = 0.4
+work = 0.8
+src = "T"
+comp = [["C6H10O5", 1.0]]
+made = "code"
+
+[[material]]
+key = "hemp"
+name = "hemp"
+family = "fibre"
+density = 1480
+tens_mpa = 90
+fibre_mpa = 550
+young_gpa = 35
+cond = 0.08
+t_max_c = 120
+corrosion = 0.45
+work = 0.7
+src = "T;B"
+note = "tens_mpa is a rope's strength on its whole section (a 25 mm hemp rope breaks at about 45 kN)"
+comp = [["C6H10O5", 1.0]]
+made = "code"
+
+[[material]]
+key = "cotton"
+name = "cotton"
+family = "fibre"
+density = 1540
+tens_mpa = 100
+fibre_mpa = 400
+young_gpa = 8
+cond = 0.06
+t_max_c = 120
+corrosion = 0.4
+work = 1.0
+src = "T"
+comp = [["C6H10O5", 1.0]]
+made = "code"
+
+[[material]]
+key = "silk"
+name = "silk"
+family = "fibre"
+density = 1340
+tens_mpa = 150
+fibre_mpa = 500
+young_gpa = 10
+cond = 0.05
+t_max_c = 120
+corrosion = 0.5
+work = 0.9
+src = "T"
+comp = [["C3H5NO2", 1.0]]
+made = "code"
+
+[[material]]
+key = "leather"
+name = "leather"
+family = "leather"
+density = 900
+tens_mpa = 20
+young_gpa = 0.2
+cond = 0.15
+t_max_c = 100
+corrosion = 0.5
+work = 0.8
+src = "~"
+note = "a tanned hide; belts, harness, boots"
+comp = [["C5H9NO2", 1.0]]
+made = "code"
+
+[[material]]
+key = "paper"
+name = "paper"
+family = "paper"
+density = 800
+tens_mpa = 40
+young_gpa = 4
+cond = 0.06
+t_max_c = 150
+corrosion = 0.3
+work = 1.0
+src = "~"
+comp = [["C6H10O5", 1.0]]
+made = "code"
+
+[[material]]
+key = "natural_rubber"
+name = "rubber, natural (vulcanised)"
+family = "rubber"
+density = 930
+tens_mpa = 20
+young_gpa = 0.003
+cond = 0.15
+t_max_c = 80
+corrosion = 0.5
+work = 0.9
+src = "P"
+comp = [["C5H8", 0.97], ["S", 0.03]]
+[[material.route]]
+name = "vulcanise latex with sulfur"
+t_c = 150
+heat_mj = 1.0
+ops = 4
+keys = ["vulcanisation"]
+from = [["mat:latex", "C"], ["el:S", "S"]]
+src = "P"
+
+[[material]]
+key = "latex"
+name = "latex (raw rubber)"
+family = "rubber"
+density = 920
+tens_mpa = 2
+young_gpa = 0.001
+cond = 0.15
+t_max_c = 40
+corrosion = 0.2
+work = 0.9
+src = "P"
+note = "raw rubber: sticky in summer and brittle in winter until it is vulcanised"
+comp = [["C5H8", 1.0]]
+made = "code"
+
+[[material]]
+key = "gutta_percha"
+name = "gutta-percha"
+family = "rubber"
+density = 960
+tens_mpa = 25
+young_gpa = 0.5
+cond = 0.2
+t_max_c = 50
+corrosion = 0.9
+work = 0.9
+src = "P;B"
+note = "a hard latex that lasts under sea water: the insulation of the first submarine cables"
+comp = [["C5H8", 1.0]]
+made = "code"
+
+[[material]]
+key = "synthetic_rubber"
+name = "rubber, synthetic (styrene-butadiene)"
+family = "rubber"
+density = 940
+tens_mpa = 15
+young_gpa = 0.003
+cond = 0.2
+t_max_c = 100
+corrosion = 0.7
+work = 0.9
+src = "P"
+comp = [["C4H6", 0.75], ["C8H8", 0.25]]
+[[material.route]]
+name = "crack, polymerise, vulcanise"
+t_c = 600
+heat_mj = 25
+ops = 6
+keys = ["synthetic_rubber"]
+from = [["cpd:C2H6", "C"]]
+src = "Q;~"
+
+# ------------------------------------------------------------------ plastics
+
+[[material]]
+key = "bakelite"
+name = "Bakelite (phenol-formaldehyde)"
+family = "plastic"
+density = 1300
+comp_mpa = 200
+tens_mpa = 50
+young_gpa = 6
+cond = 0.2
+t_max_c = 150
+corrosion = 0.9
+hv_mpa = 400
+work = 0.8
+src = "P"
+comp = [["C7H6O", 1.0]]
+[[material.route]]
+name = "phenol and formaldehyde, moulded hot"
+t_c = 200
+heat_mj = 20
+ops = 6
+keys = ["bakelite"]
+from = [["cpd:C8H18", "C"], ["air", "O"]]
+src = "Q;~"
+note = "phenol from coal tar, written here from the refinery's fractions"
+
+[[material]]
+key = "pvc"
+name = "PVC"
+family = "plastic"
+density = 1400
+comp_mpa = 60
+tens_mpa = 50
+young_gpa = 3
+cond = 0.19
+t_max_c = 60
+corrosion = 0.95
+hv_mpa = 150
+work = 0.9
+src = "P"
+comp = [["C2H3Cl", 1.0]]
+[[material.route]]
+name = "chlorinate ethylene, polymerise"
+t_c = 400
+heat_mj = 20
+ops = 5
+keys = ["pvc"]
+from = [["el:Cl", "Cl"], ["cpd:C2H6", "C"]]
+src = "Q"
+
+[[material]]
+key = "polyethylene"
+name = "polyethylene"
+family = "plastic"
+density = 950
+comp_mpa = 25
+tens_mpa = 25
+young_gpa = 0.8
+cond = 0.4
+t_max_c = 80
+corrosion = 0.98
+hv_mpa = 60
+work = 1.0
+src = "P"
+comp = [["C2H4", 1.0]]
+[[material.route]]
+name = "crack ethane, polymerise"
+t_c = 850
+heat_mj = 25
+ops = 4
+keys = ["polyethylene"]
+from = [["cpd:C2H6", "C"]]
+src = "Q"
+
+[[material]]
+key = "nylon"
+name = "nylon"
+family = "plastic"
+density = 1150
+comp_mpa = 80
+tens_mpa = 80
+fibre_mpa = 600
+young_gpa = 3
+cond = 0.25
+t_max_c = 120
+corrosion = 0.9
+hv_mpa = 150
+work = 0.9
+src = "P;T"
+comp = [["C12H22N2O2", 1.0]]
+[[material.route]]
+name = "adipic acid and hexamethylenediamine, polymerise and draw"
+t_c = 300
+heat_mj = 60
+ops = 8
+keys = ["nylon"]
+from = [["cpd:NH3", "N"], ["cpd:C8H18", "C"], ["air", "O"]]
+src = "Q;~"
+
+# ------------------------------------------------------------------ silicon by purity
+
+[[material]]
+key = "silicon_met"
+name = "silicon, metallurgical (98%)"
+family = "semiconductor"
+density = 2330
+comp_mpa = 500
+young_gpa = 130
+resist = 1.0e-3
+cond = 150
+t_max_c = 1000
+corrosion = 0.9
+hv_mpa = 10000
+work = 0.2
+purity = 0.98
+src = "H;Q"
+comp = [["Si", 0.98], ["Fe", 0.02]]
+[[material.route]]
+name = "reduce quartz with carbon in an arc"
+t_c = 2000
+elec_mj = 45
+ops = 4
+keys = ["electricity"]
+from = [["min:quartz", "Si"], ["min:hematite", "Fe"]]
+extra = [["el:C", 0.9]]
+src = "Q"
+note = "11 to 13 kWh a kg in the submerged arc"
+
+[[material]]
+key = "silicon_solar"
+name = "silicon, solar (99.9999%)"
+family = "semiconductor"
+density = 2330
+comp_mpa = 500
+young_gpa = 130
+resist = 1.0
+cond = 150
+t_max_c = 1000
+corrosion = 0.9
+hv_mpa = 10000
+work = 0.2
+purity = 0.999999
+src = "H;Q"
+comp = [["Si", 1.0]]
+[[material.route]]
+name = "reduce the chloride on hot rods with hydrogen"
+t_c = 1100
+elec_mj = 400
+ops = 10
+keys = ["siemens_silicon", "electricity"]
+from = [["cpd:SiCl4", "Si"]]
+extra = [["el:H", 0.15]]
+src = "Q"
+note = "the Siemens reactor: 100 to 150 kWh a kg of polysilicon"
+
+[[material]]
+key = "silicon_electronic"
+name = "silicon, electronic (99.9999999%)"
+family = "semiconductor"
+density = 2330
+comp_mpa = 500
+young_gpa = 130
+resist = 1000
+cond = 150
+t_max_c = 1000
+corrosion = 0.9
+hv_mpa = 10000
+work = 0.2
+purity = 0.999999999
+src = "H;Q"
+comp = [["Si", 1.0]]
+[[material.route]]
+name = "zone-refine and draw a single crystal"
+t_c = 1450
+elec_mj = 250
+ops = 20
+keys = ["zone_refining", "electricity"]
+from = [["mat:silicon_solar", "Si"]]
+extra = [["mat:silicon_solar", 0.5]]
+src = "Q;~"
+note = "half the solar silicon is lost to the kerf and the crucible's ends (stated)"
+
+# ------------------------------------------------------------------ magnets
+
+[[material]]
+key = "steel_magnet"
+name = "magnet steel (1% carbon, hardened)"
+family = "magnet"
+density = 7800
+comp_mpa = 700
+tens_mpa = 700
+young_gpa = 210
+resist = 2.0e-7
+cond = 45
+t_max_c = 200
+corrosion = 0.3
+hv_mpa = 7000
+work = 0.3
+bh_kj_m3 = 1.6
+src = "H"
+comp = [["Fe", 0.99], ["C", 0.01]]
+[[material.route]]
+name = "harden and magnetise a carbon steel"
+t_c = 1600
+heat_mj = 3
+ops = 5
+keys = ["crucible"]
+from = [["mat:wrought_iron", "Fe"], ["el:C", "C"]]
+src = "Q"
+
+[[material]]
+key = "alnico"
+name = "alnico (aluminium, nickel, cobalt, iron)"
+family = "magnet"
+density = 7300
+comp_mpa = 300
+tens_mpa = 50
+young_gpa = 160
+resist = 5.0e-7
+cond = 12
+t_max_c = 500
+corrosion = 0.7
+hv_mpa = 5000
+work = 0.2
+bh_kj_m3 = 40
+src = "H"
+comp = [["Fe", 0.50], ["Co", 0.24], ["Ni", 0.15], ["Al", 0.08], ["Cu", 0.03]]
+[[material.route]]
+name = "cast and cool in a field"
+t_c = 1600
+heat_mj = 3
+ops = 6
+keys = ["alnico"]
+from = [["el:Fe", "Fe"], ["el:Co", "Co"], ["el:Ni", "Ni"], ["el:Al", "Al"], ["el:Cu", "Cu"]]
+src = "Q"
+
+[[material]]
+key = "ferrite_magnet"
+name = "ferrite magnet (barium ferrite)"
+family = "magnet"
+density = 4900
+comp_mpa = 600
+tens_mpa = 30
+young_gpa = 150
+cond = 4
+t_max_c = 250
+corrosion = 0.99
+hv_mpa = 6000
+work = 0.3
+bh_kj_m3 = 28
+src = "H"
+comp = [["BaFe12O19", 1.0]]
+[[material.route]]
+name = "sinter barium carbonate and iron oxide"
+t_c = 1250
+heat_mj = 5
+ops = 5
+keys = ["ferrite"]
+from = [["cpd:BaCO3", "Ba"], ["min:hematite", "Fe"]]
+src = "Q"
+
+[[material]]
+key = "ndfeb"
+name = "neodymium magnet"
+family = "magnet"
+density = 7500
+comp_mpa = 1000
+tens_mpa = 80
+young_gpa = 160
+resist = 1.4e-6
+cond = 9
+t_max_c = 150
+corrosion = 0.4
+hv_mpa = 6000
+work = 0.2
+bh_kj_m3 = 350
+src = "H"
+comp = [["Nd2Fe14B", 1.0]]
+[[material.route]]
+name = "melt, mill, press in a field and sinter"
+t_c = 1100
+heat_mj = 5
+elec_mj = 10
+ops = 10
+keys = ["ndfeb"]
+from = [["el:Nd", "Nd"], ["el:Fe", "Fe"], ["el:B", "B"]]
+src = "Q"

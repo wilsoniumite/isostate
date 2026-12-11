@@ -59,10 +59,12 @@ pub struct CanalParams {
     /// Promoters may dig canals.
     pub enabled: bool,
     /// Path cost of a cell of canal (a railway is 0.07, a navigable river or a
-    /// turnpike on lowland 0.3, a made road 0.45).
+    /// turnpike on lowland 0.3, a made road 0.45). Not read under
+    /// `carting.sourced`, which takes history's (docs/rules/modes.md).
     pub cost: f64,
     /// The charge for getting a load on to a boat, and again for getting it
-    /// off, in the same units (a quay on the sea is 0.6).
+    /// off, in the same units (a quay on the sea is 0.6). Not read under
+    /// `carting.sourced`, as `cost`.
     pub wharf: f64,
     /// Stone, bricks, timber and clay for a cell of canal (2 km).
     pub stone: f64,
@@ -97,7 +99,38 @@ pub struct CanalParams {
     /// spreads, against a town that has one (1 would be the content's rule
     /// for every other invention).
     pub hearsay: f64,
+    /// What a climb costs (docs/rules/canals.md): a metre of lockage is priced
+    /// at what an engineer reckoned it against a mile of canal (`LIFT_CELLS`),
+    /// in the route and in the locks' materials, in place of `lock_cells`, and
+    /// a river's cell is no cheaper than another. Off: the old price.
+    pub climb: bool,
+    /// The canal's water (docs/rules/canals.md, "What a climb costs"): the
+    /// route passes no cell whose pound no stream can feed (`SUMMIT_NEED`).
+    /// A switch of its own, apart from `climb`, because on the gate's areas it
+    /// all but ends the canals.
+    pub water: bool,
 }
+
+impl crate::params::Rule for CanalParams {
+    const SWITCH: Option<&'static str> = Some("enabled");
+}
+
+/// climb: cells of level canal (2 km each) that a metre of lockage costs as
+/// much as. James Geddes, surveying for the Black River Canal of New York
+/// under the act of 1825, priced its line "at $5,000 per mile" of canal and its
+/// lockage "at $150 per foot" of lift, in locks of eight feet (Whitford,
+/// "History of the Canal System of the State of New York", 1906, chapter IX,
+/// read 10 December 2026). So a foot of lift is 0.03 of a mile of canal, and a
+/// metre 0.158 km: 0.0792 cells. A lock of 2.44 m (8 ft) is 0.39 km of canal.
+pub const LIFT_CELLS: f64 = 150.0 / 0.3048 / 5000.0 * 1.609344 / 2.0;
+
+/// climb: the mean flow, cubic metres a second, a stream must have to feed a
+/// canal's pound: 50 boats a day (the Rochdale's summit at its peak in 1880:
+/// pcurtis.com, "The Rochdale Canal", read 10 December 2026), each drawing two
+/// lockfuls from the summit (one to rise into it, one to fall out of it on the
+/// far side), a lockful 50,000 gallons, 227 m3 (canaljunction.com, "Canal
+/// Locks and Canal Lifts", read 10 December 2026): 0.26 m3 a second.
+pub const SUMMIT_NEED: f64 = 50.0 * 2.0 * 50_000.0 * 0.004_546_09 / 86_400.0;
 
 impl Default for CanalParams {
     /// Off: what the port runs with. The other numbers are the game's, so that
@@ -120,6 +153,8 @@ impl Default for CanalParams {
             discover_stone: 3.0e6,
             know: 0.25,
             hearsay: 0.2,
+            climb: false,
+            water: false,
         }
     }
 }
@@ -239,6 +274,21 @@ fn canal_knows(st: &State, t: usize) -> f64 {
     st.cn.know.get(t).copied().unwrap_or(0.0)
 }
 
+/// The name of the canal's idea in the content under step 4's first stage
+/// (`tree.causes`, docs/rules/causes.md), where the canal is found as every
+/// idea is and not by a survey of its own.
+pub const IDEA: &str = "canal";
+
+/// Whether idea `t` of the content is the canal's.
+pub fn is_idea(C: &Content, t: usize) -> bool {
+    C.tech_name.get(t).is_some_and(|n| n == IDEA)
+}
+
+/// Whether the canal's idea is sought: while canals may be dug.
+pub fn sought(P: &Params) -> bool {
+    P.canals.enabled
+}
+
 /// The know-how: found once, where most coal and stone are dug, and spread
 /// between towns afterwards. Both rules are `tech.rs`'s, for one invention that
 /// is not in the content: the chance of the discovery from the goods handled so
@@ -252,7 +302,21 @@ fn knowledge(st: &mut State, C: &Content, P: &Params, year: i64, events: &mut Ve
         st.cn.know = vec![0.0; T];
     }
     let act: Vec<usize> = (0..T).filter(|&t| st.town_active[t]).collect();
-    if st.cn.found.is_none() {
+    // step 4's first stage (docs/rules/causes.md): the canal is an idea of the
+    // content, found by the one chance on its thresholds or brought by sea
+    // (`tech::discovery`, `abroad::landed`), and its year and town are read
+    // here; the survey below is not made, and its numbers are not read. What
+    // a town knows of it still spreads by the canal's own rule, below.
+    if st.cn.found.is_none() && C.causes {
+        if let Some(t) = (0..C.NT).find(|&t| is_idea(C, t)) {
+            let (y, i) = (st.tech_year[t], st.tech_town[t]);
+            if y >= 0 && y <= year && i >= 0 && (i as usize) < T {
+                let i = i as usize;
+                st.cn.know[i] = st.cn.know[i].max(0.25);
+                st.cn.found = Some((y, i));
+            }
+        }
+    } else if st.cn.found.is_none() {
         let req: Vec<(usize, f64)> = [("coal", P.canals.discover_coal), ("stone", P.canals.discover_stone)]
             .into_iter()
             // tree (docs/rules/tree.md, "In company with the canals"): with builders
@@ -260,8 +324,7 @@ fn knowledge(st: &mut State, C: &Content, P: &Params, year: i64, events: &mut Ve
             .filter_map(|(name, x)| C.good_index.get(name).map(|&g| (g, (x * crate::tree::canal_clock(C, P, name)).max(1e-9))))
             .collect();
         let progress = req.iter().map(|&(g, x)| st.cumprod[g] / x).fold(f64::INFINITY, f64::min).max(0.0);
-        let p4 = if progress.is_finite() { progress.powf(4.0) } else { 0.0 };
-        let hz = P.discovery_rate * p4 / (1.0 + p4);
+        let hz = crate::tech::chance(P, progress);
         let rng = st.cn.rng.get_or_insert_with(|| crate::rng::canal_stream(P.seed));
         if !act.is_empty() && random(rng) < hz {
             let w: Vec<f64> = act
@@ -358,24 +421,26 @@ pub fn digging(st: &State, P: &Params, g: &mut tr::Graph) {
     }
     let W = st.world.W;
     for pr in st.projects.iter().filter(|pr| pr.way == ways::CANAL) {
-        g.wharf = P.canals.wharf;
+        g.wharf = crate::carting::carry(P).wharf;
         for p in pr.cells.windows(2) {
             let step = ((p[0] / W) as f64 - (p[1] / W) as f64).hypot((p[0] % W) as f64 - (p[1] % W) as f64);
-            g.link_boats(p[0], p[1], P.canals.cost * step);
+            g.link_boats(p[0], p[1], crate::carting::carry(P).canal * step);
         }
     }
 }
 
 /// The canal as the promoters of `ways.rs` see it.
-pub fn way(_st: &State, C: &Content, P: &Params) -> Way {
+pub fn way(st: &State, C: &Content, P: &Params) -> Way {
     let K = &P.canals;
+    let build = build_cost(K, &st.world);
     let mut materials = vec![0.0; C.G];
     let mut rise = vec![0.0; C.G];
     for (name, per_cell, lock) in [("stone", K.stone, true), ("bricks", K.bricks, true), ("timber", K.timber, true), ("clay", K.clay, false)] {
         if let Some(&g) = C.good_index.get(name) {
             materials[g] = per_cell;
             if lock {
-                rise[g] = K.lock_cells * per_cell;
+                // (the locks cost what the route search charges for them)
+                rise[g] = build.slope * per_cell;
             }
         }
     }
@@ -383,16 +448,14 @@ pub fn way(_st: &State, C: &Content, P: &Params) -> Way {
         id: ways::CANAL,
         // the first canal is news of the first weight; the rest are told modestly
         words: Words { kind: "canal", plan_kind: "canal_plan", noun: "canal", Noun: "Canal", track: "canal", branch: "branch canal", line: "canal", weight: 0.3, branches_weight: 0.25 },
-        run_cost: K.cost,
+        run_cost: crate::carting::carry(P).canal,
         materials,
         rise,
         wages: K.wages.max(1e-9),
-        wharf: Some(K.wharf),
+        wharf: Some(crate::carting::carry(P).wharf),
         // a month at the least: `Project::months` of 0 marks a project of the port's
         build_months: K.build_months.max(1.0),
-        // a river's valley is where a canal wants to be, height is locks, and
-        // mountains are priced like the sea: no canal crosses them
-        build: BuildCost { lowland: 1.0, hills: 2.0, mountains: 1e6, other: 50.0, river: -0.3, slope: K.lock_cells, laid: 0.15 },
+        build,
         knows: canal_knows,
         know: K.know,
         hurdle: K.hurdle,
@@ -416,17 +479,40 @@ pub fn way(_st: &State, C: &Content, P: &Params) -> Way {
     }
 }
 
+/// What the ground charges a canal. Off: a river's valley is where a canal
+/// wants to be (a river's cell 0.3 cheaper), height is locks (`lock_cells`
+/// cells of cut for each unit of height, 1,500 m), and mountains are priced
+/// like the sea: no canal crosses them.
+///
+/// With `climb` a metre of lockage costs `LIFT_CELLS` cells of cut, read from
+/// an engineer's estimate. The river's 0.3 goes: what it stood for, level
+/// ground with water in it, is now the locks' price and (with `water`) the
+/// water's rule. With `water`, under either price, the route passes no cell a
+/// stream cannot feed (`SUMMIT_NEED`). Hills' 2 stays,
+/// for the cuttings and banks a level cut needs in ground sloping more than 1
+/// in 20 (the land names hills by the ground inside a cell, which the cells'
+/// mean heights do not see), and so does the mountains' refusal: the land
+/// names mountains by a relief over 260 m or a slope over 1 in 5 inside the
+/// cell, ground no canal was cut through, whatever its height.
+pub fn build_cost(K: &CanalParams, world: &crate::world::World) -> BuildCost {
+    let fed = if K.water { SUMMIT_NEED } else { 0.0 };
+    if !K.climb {
+        return BuildCost { lowland: 1.0, hills: 2.0, mountains: 1e6, other: 50.0, river: -0.3, slope: K.lock_cells, laid: 0.15, grade: None, fed };
+    }
+    BuildCost { lowland: 1.0, hills: 2.0, mountains: 1e6, other: 50.0, river: 0.0, slope: LIFT_CELLS * ways::h_ref(world), laid: 0.15, grade: None, fed }
+}
+
 /// The canals open so far, put on a cost graph that `transport::build_graph`
 /// has just made (called from `land::update_transport`).
 pub fn float(st: &State, P: &Params, g: &mut tr::Graph) {
     if !P.canals.enabled || st.cn.links.is_empty() {
         return;
     }
-    g.wharf = P.canals.wharf;
+    g.wharf = crate::carting::carry(P).wharf;
     let W = st.world.W;
     for l in &st.cn.links {
         let step = ((l.a / W) as f64 - (l.b / W) as f64).hypot((l.a % W) as f64 - (l.b % W) as f64);
-        g.link_boats(l.a, l.b, P.canals.cost * step);
+        g.link_boats(l.a, l.b, crate::carting::carry(P).canal * step);
     }
 }
 
@@ -446,7 +532,7 @@ pub fn plan(st: &mut State, C: &Content, P: &Params, year: i64, pbar: &Mat, even
     // its boats carried, and the wharves
     let freight = crate::longrun::freight(st, P);
     if let (Some(note), Some(y)) = (st.cn.book.years.last_mut(), st.cn.years.last()) {
-        note.fares = if y.year == year { freight * (P.canals.cost * y.ton_cells + 2.0 * P.canals.wharf * y.boarded) } else { 0.0 };
+        note.fares = if y.year == year { freight * (crate::carting::carry(P).canal * y.ton_cells + 2.0 * crate::carting::carry(P).wharf * y.boarded) } else { 0.0 };
     }
     st.cn.pair_cells = pair_cells(st);
 }
@@ -956,8 +1042,8 @@ pub fn facts(r: &RunResult) -> Vec<(String, Kind, f64)> {
     // (a junction cut between two canals side by side is in the book as a trunk
     // with no new cell: it is counted by itself and not among the canals)
     let junction = |l: &ways::Line| l.serves == SERVES_TRUNK && l.new_cells == 0;
-    let lines_to = |words: &[&str]| book.lines.iter().filter(|l| !junction(l) && words.contains(&ways::serves_word(l.serves))).count() as f64;
-    out.push(("canal_lines_trunk".into(), Kind::Count, lines_to(&[ways::serves_word(SERVES_TRUNK)])));
+    let lines_to = |words: &[&str]| book.lines.iter().filter(|l| !junction(l) && words.contains(&ways::serves_word(&st.uses, l.serves))).count() as f64;
+    out.push(("canal_lines_trunk".into(), Kind::Count, lines_to(&[ways::serves_word(&st.uses, SERVES_TRUNK)])));
     out.push(("canal_junctions_cut".into(), Kind::Count, book.lines.iter().filter(|l| junction(l)).count() as f64));
     out.push(("canal_lines_to_collieries".into(), Kind::Count, lines_to(&["collieries"])));
     out.push(("canal_lines_to_quarries".into(), Kind::Count, lines_to(&["quarries", "clay pits"])));
