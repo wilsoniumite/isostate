@@ -391,6 +391,10 @@ pub struct Flora {
     pub palash_flowers: Colour,
     pub mahua: Colour,
     pub mahua_bark: Colour,
+    pub wormwood: Colour,
+    pub wormwood_flowers: Colour,
+    pub sagebrush: Colour,
+    pub sagebrush_bark: Colour,
 }
 
 /// The wild animals' coats (fauna.rs).

@@ -965,6 +965,15 @@ palash_flowers = "#f26a1b"
 # grey-brown, cracked
 mahua = "#3f5a33"
 mahua_bark = "#4a433c"
+# the wormwoods and the sagebrush (the first of the missing biota). The
+# wormwood: finely cut leaves, silver-grey with their fine hairs, a little
+# green; its small flower heads a dull yellow, late in the summer
+wormwood = "#a3ac9b"
+wormwood_flowers = "#c9ad4f"
+# the big sagebrush: small, three-toothed leaves of a silver grey-green,
+# a little blue; its bark grey, shredding in long strips
+sagebrush = "#8d9a86"
+sagebrush_bark = "#74695d"
 
 [fauna]
 # The wild animals (isostate-gen's fauna.rs), which the showcase's real
