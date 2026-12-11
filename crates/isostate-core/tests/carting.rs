@@ -141,8 +141,11 @@ fn carters_taken_on_by_degrees_do_not_set_the_wage_flipping() {
     // swinging, which the game's other rules damp: it is played with every other
     // rule off (`params::every_rule_off`), as under the port's rules until 3
     // December 2026
+    // and with the port's freight costs on the water, as before 11 December 2026: with
+    // `carting.sourced` on, the boats and ships carry the heavy bills and the swing seen
+    // at once falls to 0.019 of town-months, too little for the case
     let mut at_once = isostate_core::params::every_rule_off(&params(true, 1.0, 1789));
-    at_once.carting = CartingParams { adjust: 1.0, ..CartingParams::game() };
+    at_once.carting = CartingParams { adjust: 1.0, sourced: false, ..CartingParams::game() };
     at_once.seed = 4;
     at_once.carting.adjust = 1.0;
     let mut by_degrees = at_once.clone();

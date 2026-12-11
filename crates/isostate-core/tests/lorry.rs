@@ -211,6 +211,9 @@ fn the_hauliers_till_island_1_to_2050() {
         P.seed = 1;
         P.end_year = Some(2050);
         P.lorry.till = till;
+        // both played with the port's freight costs on the water, as before 11 December
+        // 2026: with `carting.sourced` on, planet 1's towns buy no lorry by 2050 with the till
+        P.carting.sourced = false;
         if !till {
             isostate_core::params::test_island_land(&mut P);
             // played with standing water carted over at dry land's price, as before 10

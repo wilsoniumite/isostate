@@ -412,6 +412,9 @@ fn a_trunk_road_pays_the_bill_of_the_courses_it_is_laid_on() {
     isostate_core::params::test_island_land(&mut P);
     P.highways = isostate_core::highways::HighwayParams::game();
     P.state.enabled = true;
+    // played with the port's freight costs on the water, as before 11 December 2026: with
+    // `carting.sourced` on, island 5 puts no trunk road in hand by 1955
+    P.carting.sourced = false;
     let on = sim::run_with(&P, default_content(), false, true).expect("money is conserved");
     let routes = &on.state.hw.routes;
     assert!(!routes.is_empty(), "no trunk road was put in hand");
@@ -462,8 +465,11 @@ fn the_quicker_search_finds_the_courses_the_plain_one_finds_to_the_bit() {
                     P.state.enabled = true;
                     // played with standing water carted over at dry land's price, as before
                     // 10 December 2026: with `crossings.standing` on, island 6 lays no trunk
-                    // link from the memo by 1968
+                    // link from the memo by 1968; and with the port's freight costs on the
+                    // water, as before 11 December 2026: with `carting.sourced` on, it lays
+                    // none by 1968 either
                     P.crossings.standing = false;
+                    P.carting.sourced = false;
                     let mut s = sim::start(&P, default_content());
                     s.st.wc.plain = plain;
                     while s.year <= s.end_year {

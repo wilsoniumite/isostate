@@ -165,6 +165,10 @@ fn the_facts_no_file_holds_agree_with_the_record() {
     let mut P = default_params();
     isostate_core::params::test_island_land(&mut P);
     P.people = Default::default();
+    // and with the port's freight costs on the water, as before 11 December 2026: with
+    // `carting.sourced` on, island 3 has under 500 works by 1790 and its top hundredth is
+    // 4 works, under the 5 the case asks
+    P.carting.sourced = false;
     P.seed = 3;
     P.end_year = Some(1790);
     let mut s = sim::start(&P, default_content());
