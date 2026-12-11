@@ -222,7 +222,7 @@ fn main() {
         s.push(("all".into(), years.iter().zip(h).map(|(y, v)| (*y as f64, v.iter().sum::<f64>())).collect()));
         s
     };
-    let note = "the generic endowment; haul at nought until matter-haul lands; hours a head a year";
+    let note = "the generic endowment; hours a head a year. Haul read from physics is nought until matter-haul lands: the haul here is the fallback share of written hours";
     history::lines(&out.join("matter-tasks-head-off.png"), "Hand hours a head by class: the off run's quantities", "year", "hours a head a year", &series(&head_off), false, true,
         note);
     history::lines(&out.join("matter-tasks-head-on.png"), "Hand hours a head by class: the run with p.era.hand on", "year", "hours a head a year", &series(&head_on), false, true,
@@ -231,5 +231,27 @@ fn main() {
     history::stacked(&out.join("matter-tasks-mix-on.png"), "The mix of hand hours by class, p.era.hand on", &years, &st, note);
     println!("\nshare of the hand hours resting on estimates and fallbacks, p.era.hand on: 1750 {:.1} per cent, 1900 {:.1}, 2050 {:.1}", 100.0 * est_share[0],
         100.0 * est_share[15], 100.0 * est_share[est_share.len() - 1]);
+    // the same within the kinds that read their total (the rest take their written hours, split by fallback)
+    for y in [1750, 1900, 2050] {
+        let j = years.iter().position(|&x| x == y).unwrap();
+        let (mut all, mut rd, mut rd_est, mut sourced) = (0.0, 0.0, 0.0, 0.0);
+        for (r, s) in sp_on[j].iter().enumerate() {
+            let x = on[j].x[r];
+            if x <= 0.0 {
+                continue;
+            }
+            let h: f64 = s.split.iter().sum();
+            all += x * h;
+            if let Some(k) = s.kind {
+                if tasks::reads_total(&ks[k], &hs[k]) {
+                    rd += x * h;
+                    rd_est += x * s.est.iter().sum::<f64>();
+                }
+            }
+            sourced += x * (h - s.est.iter().sum::<f64>());
+        }
+        println!("{y}: kinds that read their total hold {:.1} per cent of the hand hours, {:.1} per cent of theirs on estimates and fallbacks; hours on a sourced rate or read from written hours {:.2} per cent of all",
+            100.0 * rd / all, 100.0 * rd_est / rd.max(1e-300), 100.0 * sourced / all);
+    }
     println!("pictures: {}", out.display());
 }
