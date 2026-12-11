@@ -8,7 +8,7 @@
 //!       [--max-pivots N] [--rounds N] [--no-lp] [--no-market] [--trace FILE]
 //!   cargo run --profile work -p isostate-matter --example bench -- curves --csv FILE --out DIR
 //!   cargo run --profile work -p isostate-matter --example bench -- size NAME --rule textbook [--market-csv FILE]
-//!       [--traces DIR] [--steps 1750,1800,1850,1900,1950,2000] [--measured 1900] [--smoothing game|small|both]
+//!       [--traces DIR] [--steps 1750,1800,1850,1900,1950,2000] [--measured 1900] [--smoothing game|small|middle|both|all]
 //!       [--rounds N] [--repeat N]
 //!   cargo run --profile work -p isostate-matter --example bench -- market-curves --traces DIR --out FILE
 //!       [--sizes s1-4types,s1-all,s2]
@@ -348,7 +348,8 @@ fn onto(c: &Carried, st: &bench::Step) -> (bench_market::Start, Vec<f64>, usize,
 }
 
 const MARKET_HEAD: &str = "size,rule,smoothing,start,step,goods,sites,cols,joint_cols,programme,rounds,to_1pct,to_1pct_max,within_from,at_rest,secs,ms_round,\
-price_err,price_max_err,hours_err,qty_err,qty_single_err,qty_joint_err,joint_value_err,rent_err,new_cols,idle_cols,free_goods,programme_free_goods,books_goods,books_rows,least_term";
+price_err,price_max_err,hours_err,qty_err,qty_single_err,qty_joint_err,joint_value_err,rent_err,new_cols,idle_cols,free_goods,programme_free_goods,books_goods,books_rows,least_term,\
+sweeps_mean,sweeps_most,unsettled_months";
 
 /// One run of the textbook market: its line for `--market-csv`, its trace for `--traces`, a line on stderr.
 #[allow(clippy::too_many_arguments)]
@@ -366,7 +367,8 @@ fn report(rest: &[String], size: &str, sm_name: &str, start: &str, st: &bench::S
         if optimal { o(r.to_1pct) } else { String::new() }, if optimal { o(r.to_1pct_max) } else { String::new() },
         if optimal { o(r.within_from) } else { String::new() }, o(r.at_rest), format!("{:.4}", r.secs), format!("{:.5}", 1e3 * r.secs / r.rounds.max(1) as f64),
         e(|m| m.price), e(|m| m.price_max), e(|m| m.hours), e(|m| m.quantity), e(|m| m.quantity_single), e(|m| m.quantity_joint), e(|m| m.joint_value), e(|m| m.rent),
-        new.to_string(), idle.to_string(), free.to_string(), prog_free, format!("{:.1e}", r.books_goods), format!("{:.1e}", r.books_rows), format!("{:.1e}", r.least_term)].join(",");
+        new.to_string(), idle.to_string(), free.to_string(), prog_free, format!("{:.1e}", r.books_goods), format!("{:.1e}", r.books_rows), format!("{:.1e}", r.least_term),
+        format!("{:.1}", r.sweeps_total as f64 / r.rounds.max(1) as f64), r.sweeps_most.to_string(), r.unsettled_months.to_string()].join(",");
     eprintln!("textbook {sm_name} {start} {}: {} rounds ({:.1} years), within 1 per cent from {} to {}, at rest {}; end errors prices {} hours {} quantities {} (joint {}) joint value {} rents {}; \
 {new} new and {idle} idle columns at the floor scale; {free} goods free",
         st.name, r.rounds, r.rounds as f64 / 12.0, o(r.to_1pct), o(r.within_from), o(r.at_rest), e(|m| m.price), e(|m| m.hours), e(|m| m.quantity), e(|m| m.quantity_joint),
@@ -388,6 +390,26 @@ fn report(rest: &[String], size: &str, sm_name: &str, start: &str, st: &bench::S
                     m.joint_value, m.rent).unwrap();
             }
         }
+    }
+}
+
+/// `--explain`: the goods and rows furthest from the programme at the end of a run.
+fn explain(st: &bench::Step, r: &bench_market::Textbook) {
+    let p = &st.problem;
+    let s = &st.solution;
+    let ok = s.status == Status::Optimal;
+    let gname = |i: usize| st.menu.goods[st.goods[i]].name.clone();
+    let rname = |j: usize| st.menu.rows[st.rows[j]].name.clone();
+    let mut g: Vec<(f64, usize)> = (0..p.demand.len()).map(|i| (r.prices[i].max(if ok { s.prices[i] } else { 0.0 }), i)).collect();
+    g.sort_by(|a, b| b.0.total_cmp(&a.0));
+    for &(_, i) in g.iter().take(8) {
+        eprintln!("    price {:<56} market {:>11.4e} programme {:>11.4e} demand {:>10.3e}", gname(i), r.prices[i], if ok { s.prices[i] } else { f64::NAN }, p.demand[i]);
+    }
+    let mut c: Vec<(f64, usize)> = (0..p.cost.len()).map(|j| (p.cost[j] * (r.activity[j] - if ok { s.x[j] } else { 0.0 }).abs(), j)).collect();
+    c.sort_by(|a, b| b.0.total_cmp(&a.0));
+    for &(h, j) in c.iter().take(8) {
+        eprintln!("    row {:<58} ran {:>11.4e} hands {:>11.4e} programme {:>11.4e} hours a unit {:>10.3e} gap in hours {:>10.3e}", rname(j), r.activity[j], r.hands[j],
+            if ok { s.x[j] } else { f64::NAN }, p.cost[j], h);
     }
 }
 
@@ -430,8 +452,10 @@ fn market(rest: &[String], world: &isostate_matter::World) {
     let smoothings: Vec<(&str, Smoothing)> = match arg(rest, "--smoothing").as_deref() {
         Some("game") => vec![("game", Smoothing::game())],
         Some("small") => vec![("small", Smoothing::small())],
-        None | Some("both") => vec![("game", Smoothing::game()), ("small", Smoothing::small())],
-        Some(s) => panic!("no smoothing {s}: game, small or both"),
+        Some("middle") => vec![("middle", Smoothing::middle())],
+        Some("both") => vec![("game", Smoothing::game()), ("small", Smoothing::small())],
+        None | Some("all") => vec![("game", Smoothing::game()), ("small", Smoothing::small()), ("middle", Smoothing::middle())],
+        Some(s) => panic!("no smoothing {s}: game, small, middle, both (game and small) or all"),
     };
     let b = bench::build(&name, world);
     eprintln!("{name}: {} goods, {} rows, {} sites; rule textbook; steps {}; measured at {measured}; limit {rounds} rounds ({} years)", b.menu.goods.len(),
@@ -464,6 +488,9 @@ fn market(rest: &[String], world: &isostate_matter::World) {
             };
             let r = bench_market::textbook(p, &st.main, &start, &scale, sm, against(st), rounds);
             report(rest, &name, sm_name, kind, st, &r, new, idle);
+            if rest.iter().any(|a| a == "--explain") {
+                explain(st, &r);
+            }
             if si == mi {
                 co_products(st, &r);
                 // the warm start's scale, carried to the shocked programme by the menu's numbers

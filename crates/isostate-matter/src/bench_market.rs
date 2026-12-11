@@ -49,18 +49,26 @@
 //! 2. What the row asks of its hands: its supply scale times e^(margin / width),
 //!    the exponent held within ±50 as the core's sigmoid holds its argument
 //!    (isostate-core econ.rs :54). Its hands move a share `hands` of the way there
-//!    each month. A row whose cost is not a number asks for no hands at all: a NaN
-//!    cost is no price, and never makes a good free.
-//! 3. Each good is shared among the rows that ask for it and the final demand in
-//!    proportion to their asks, out of what was made last month; each site among
-//!    its rows, out of its room. A row runs at its hands' level times the least
-//!    share of its inputs and sites. What a row was given and could not use goes
-//!    to the final demand first; the rest of what was made is thrown away (free
-//!    disposal). So for each good, every month: made = taken by the rows + final
-//!    demand met + thrown away.
+//!    each month, rising by no more than `cap` in logs above the larger of its
+//!    hands and its scale: the core's works are bounded by their capacity, which
+//!    grows only by investment, and the bench has neither. A row that costs nothing
+//!    (drawing air or water) has an unbounded margin while what it makes has any
+//!    price. A row whose cost is not a number asks for no hands at all: a NaN cost
+//!    is no price, and never makes a good free.
+//! 3. The month's make, all at once. Each good is shared among the rows that ask
+//!    for it and the final demand in proportion to their asks, out of what is made
+//!    this month; each site among its rows, out of its room. A row runs at its
+//!    hands times the least share of its inputs and sites. From every row at its
+//!    hands, sweeps come down to the greatest such level (at most `SWEEPS`, to a
+//!    part in 10^13), so a loop of rows that feeds itself keeps running. What a row
+//!    was given and could not use goes to the final demand first; the rest of what
+//!    was made is thrown away (free disposal). So for each good, every month: made =
+//!    taken by the rows + final demand met + thrown away.
 //! 4. Each price moves by `price_step` times its relative excess demand, (asked −
 //!    offered) / (asked + offered), in logs, the move held within `cap`; it never
-//!    falls below `PRICE_FLOOR`, which is read as nought (free disposal).
+//!    falls below `PRICE_FLOOR`, which is read as nought (free disposal). A good
+//!    asked and offered in less than 10^-9 units all told does not move, as in the
+//!    core (econ.rs :1550).
 //! 5. Fault 2 mended: each full site's rent moves on the site's own excess demand,
 //!    (asked − room) / (asked + room), by the same step, rising no further than the
 //!    bid, which is what a unit of the site is worth to the row that values it most
@@ -102,6 +110,18 @@
 //! The small copy's smoothing (`Smoothing::small`): a width of 0.1 and a price
 //! step of half that, 0.05, with the same cap and hands.
 //!
+//! What the speeds imply, for one good and one row near its answer, in logs: the
+//! price moves by −(step / 2) times the activity's gap, and the hands a share h of
+//! the way to e^(price's gap / width). The pair's two roots have a product of
+//! 1 − h + h × step / (2 × width), and they are complex, so each month's swing is
+//! that product's square root. At the game's speeds it is 1 − 0.35 + 0.35 × 0.08 /
+//! 0.08 = 1 exactly: the core's `price_flow` is twice its `util_band`, and a lone
+//! good swings for ever, neither growing nor dying. At the small copy's it is
+//! 0.74, and a swing halves in four or five months. The core's own sigmoid is
+//! half as steep at half its capacity as at its foot (its slope in logs is (1 −
+//! use) / band), so a width of twice the band, 0.08 (`Smoothing::middle`), is the
+//! game's speeds read at half capacity: there the product is 0.825.
+//!
 //! ## The starts and the scales, fixed before any run
 //!
 //! - **Cold:** every price an hour a unit, every rent nought (as the old rule
@@ -120,6 +140,15 @@
 //!   more than a part in 10^10 in a month).
 //!
 //! The supply scale is never the programme's activity, from any start.
+//!
+//! The order of things, for the record: the speeds, starts, scales and limit were
+//! committed before any run. The first runs on s1-4types then showed three faults
+//! of the rule as first written, mended before any run that is reported: rows that
+//! cost nothing never ran (so air, and all heat, were never made); last month's
+//! make as this month's supply let no loop of rows start from nothing; and the
+//! clamp at ±50 let a new row leap to e^50 times its scale in a month. The third
+//! mend, the hands' rise held within the cap, is the one new speed, and it is the
+//! cap's own number. The core's guard on tiny goods was added with them.
 
 use crate::lp::{Problem, Solution};
 
@@ -418,6 +447,8 @@ pub const COLD_SCALE: f64 = 10.0;
 pub const ROUNDS: usize = 3600;
 /// The shock: demand raised by a tenth.
 pub const SHOCK: f64 = 1.1;
+/// The most sweeps of a month's make (each row's level given what is made of what it takes).
+pub const SWEEPS: usize = 1000;
 /// A run is at rest when nothing moves by more than this share in a month.
 pub const REST: f64 = 1e-10;
 
@@ -443,6 +474,11 @@ impl Smoothing {
     /// The small copy's: a width of 0.1 and a price step of half that.
     pub fn small() -> Smoothing {
         Smoothing { width: 0.1, price_step: 0.05, cap: 0.12, hands: 0.35 }
+    }
+    /// The game's speeds with the width read at half a works' capacity, where the core's sigmoid is half
+    /// as steep as at its foot: twice `util_band`, 0.08 (reported beside the two, for what it tells).
+    pub fn middle() -> Smoothing {
+        Smoothing { width: 0.08, price_step: 0.08, cap: 0.12, hands: 0.35 }
     }
 }
 
@@ -512,6 +548,11 @@ pub struct Textbook {
     pub books_goods: f64,
     pub books_rows: f64,
     pub least_term: f64,
+    /// the sweeps of the month's make: the most in any month, all told, and the months that reached
+    /// `SWEEPS` before their level settled
+    pub sweeps_most: usize,
+    pub sweeps_total: usize,
+    pub unsettled_months: usize,
 }
 
 /// The textbook market on a programme from `start`, with each row's supply `scale`, for at most
@@ -529,15 +570,7 @@ pub fn textbook(p: &Problem, main: &[usize], start: &Start, scale: &[f64], sm: &
     let mut rent = start.rents.clone();
     let mut hands = start.activity.clone();
     let mut x = vec![0.0; nc];
-    // what was made last month, on the market this month: as if the start's activity had run
     let mut made = vec![0.0; ng];
-    for j in 0..nc {
-        for &(i, a) in &p.cols[j] {
-            if a > 0.0 {
-                made[i] += a * start.activity[j];
-            }
-        }
-    }
     let joint: Vec<bool> = (0..nc).map(|j| p.cols[j].iter().any(|&(i, a)| a > 0.0 && i != main[j])).collect();
     // the programme's side of the measures
     let (dem_value, dem_total, prog_hours, prog_hours_s, prog_hours_j, prog_value, prog_rent) = match against {
@@ -557,7 +590,9 @@ pub fn textbook(p: &Problem, main: &[usize], start: &Start, scale: &[f64], sm: &
     let mut room_ask = vec![0.0; ns];
     let mut fill = vec![0.0; ng];
     let mut fill_site = vec![0.0; ns];
+    let mut site_share = vec![0.0; nc];
     let mut margin = vec![0.0; nc];
+    let mut profit = vec![0.0; nc];
     let mut whole = vec![0.0; nc];
     let mut bid = vec![0.0; ns];
     for round in 1..=max_rounds {
@@ -574,9 +609,15 @@ pub fn textbook(p: &Problem, main: &[usize], start: &Start, scale: &[f64], sm: &
             }
             let rents: f64 = p.site_cols[j].iter().map(|&(k, s)| s * rent[k]).sum();
             whole[j] = inp + p.cost[j] + rents;
-            margin[j] = (rev - whole[j]) / whole[j];
-            let want = if margin[j].is_nan() || !(whole[j] > 0.0) { 0.0 } else { scale[j] * (margin[j] / sm.width).clamp(-50.0, 50.0).exp() };
-            let h = hands[j] + sm.hands * (want - hands[j]);
+            // a row that costs nothing (drawing air or water) has an unbounded margin while what it makes
+            // has any price at all, and asks for the most the clamp allows
+            profit[j] = rev - whole[j];
+            margin[j] = if whole[j] == 0.0 && rev >= 0.0 { if rev > 0.0 { f64::INFINITY } else { 0.0 } } else { (rev - whole[j]) / whole[j] };
+            let want = if margin[j].is_nan() || whole[j] < 0.0 { 0.0 } else { scale[j] * (margin[j] / sm.width).clamp(-50.0, 50.0).exp() };
+            // a share `hands` of the way toward the answer, rising by no more than the cap in logs above
+            // the larger of the hands and the scale (the bench has no capacity to bound it, and no
+            // investment to build one)
+            let h = (hands[j] + sm.hands * (want - hands[j])).min(hands[j].max(scale[j]) * sm.cap.exp());
             let h = if h.is_finite() { h.max(0.0) } else { 0.0 };
             moved = moved.max((h - hands[j]).abs() / h.max(hands[j]).max(1e-300));
             hands[j] = h;
@@ -596,35 +637,73 @@ pub fn textbook(p: &Problem, main: &[usize], start: &Start, scale: &[f64], sm: &
                 room_ask[k] += s * hands[j];
             }
         }
-        for i in 0..ng {
-            fill[i] = if ask[i] > made[i] { made[i] / ask[i] } else { 1.0 };
-        }
         for k in 0..ns {
             fill_site[k] = if room_ask[k] > p.cap[k] { p.cap[k] / room_ask[k] } else { 1.0 };
         }
-        // each row runs at its hands times its least share; what it was given and could not use is left
+        for j in 0..nc {
+            site_share[j] = p.site_cols[j].iter().filter(|x| x.1 > 0.0).map(|x| fill_site[x.0]).fold(1.0, f64::min);
+            x[j] = hands[j] * site_share[j];
+        }
+        // the month's make, all at once: each row runs at its hands times the least share it gets of its
+        // sites and of the goods it takes, each good shared among those who ask for it, in proportion to
+        // their asks, out of what is made this month. From every row at its hands the sweeps come down to
+        // the greatest such level (a loop of rows that feeds itself keeps running), to a part in 10^13
+        let mut sweeps = 0;
+        loop {
+            made.iter_mut().for_each(|v| *v = 0.0);
+            for j in 0..nc {
+                for &(i, a) in &p.cols[j] {
+                    if a > 0.0 {
+                        made[i] += a * x[j];
+                    }
+                }
+            }
+            sweeps += 1;
+            if sweeps > SWEEPS {
+                out.unsettled_months += 1;
+                break;
+            }
+            for i in 0..ng {
+                fill[i] = if ask[i] > made[i] { made[i] / ask[i] } else { 1.0 };
+            }
+            let mut change = 0.0f64;
+            for j in 0..nc {
+                let mut f = site_share[j];
+                for &(i, a) in &p.cols[j] {
+                    if a < 0.0 {
+                        f = f.min(fill[i]);
+                    }
+                }
+                let v = hands[j] * f;
+                change = change.max((x[j] - v).abs() / x[j].max(1e-300));
+                x[j] = v;
+            }
+            if change <= 1e-13 {
+                // made once more from the level found, for the books
+                made.iter_mut().for_each(|v| *v = 0.0);
+                for j in 0..nc {
+                    for &(i, a) in &p.cols[j] {
+                        if a > 0.0 {
+                            made[i] += a * x[j];
+                        }
+                    }
+                }
+                break;
+            }
+        }
+        out.sweeps_most = out.sweeps_most.max(sweeps);
+        out.sweeps_total += sweeps;
+        for i in 0..ng {
+            fill[i] = if ask[i] > made[i] { made[i] / ask[i] } else { 1.0 };
+        }
+        // what each row took, and what it was given and could not use
         let mut taken = vec![0.0; ng];
         let mut left = vec![0.0; ng];
-        let mut now_made = vec![0.0; ng];
         for j in 0..nc {
-            let mut f = 1.0f64;
-            for &(i, a) in &p.cols[j] {
-                if a < 0.0 {
-                    f = f.min(fill[i]);
-                }
-            }
-            for &(k, s) in &p.site_cols[j] {
-                if s > 0.0 {
-                    f = f.min(fill_site[k]);
-                }
-            }
-            x[j] = hands[j] * f;
             for &(i, a) in &p.cols[j] {
                 if a < 0.0 {
                     taken[i] -= a * x[j];
                     left[i] -= a * (fill[i] * hands[j] - x[j]);
-                } else {
-                    now_made[i] += a * x[j];
                 }
             }
         }
@@ -635,7 +714,7 @@ pub fn textbook(p: &Problem, main: &[usize], start: &Start, scale: &[f64], sm: &
             let thrown = made[i] - fill[i] * ask[i] + left[i] - (met - given);
             if made[i] > 0.0 {
                 out.books_goods = out.books_goods.max((made[i] - taken[i] - met - thrown).abs() / made[i]);
-                out.least_term = out.least_term.min(taken[i].min(met).min(thrown) / made[i]);
+                out.least_term = out.least_term.min(taken[i].min(met).min(thrown).min(left[i]) / made[i]);
             } else {
                 // nothing made: nothing may be taken, met or thrown
                 out.books_goods = out.books_goods.max(taken[i].abs() + met.abs() + thrown.abs());
@@ -643,7 +722,7 @@ pub fn textbook(p: &Problem, main: &[usize], start: &Start, scale: &[f64], sm: &
         }
         // the rows' books at the month's prices: revenue = inputs + hours + rents + profit
         for j in 0..nc {
-            if x[j] <= 0.0 || !whole[j].is_finite() {
+            if x[j] <= 0.0 {
                 continue;
             }
             let (mut rev, mut inp) = (0.0, 0.0);
@@ -656,14 +735,15 @@ pub fn textbook(p: &Problem, main: &[usize], start: &Start, scale: &[f64], sm: &
             }
             let hours = p.cost[j] * x[j];
             let rents: f64 = p.site_cols[j].iter().map(|&(k, s)| s * rent[k] * x[j]).sum();
-            let profit = margin[j] * whole[j] * x[j];
-            let gap = (rev - inp - hours - rents - profit).abs() / rev.max(inp + hours + rents).max(1e-300);
+            let earned = profit[j] * x[j];
+            let gap = (rev - inp - hours - rents - earned).abs() / rev.max(inp + hours + rents).max(1e-300);
             out.books_rows = out.books_rows.max(gap);
         }
-        // 4: prices on their own excess demand, offered being what was made last month
+        // 4: prices on their own excess demand, offered being what was made this month; a good asked and
+        // offered in less than 1e-9 units all told does not move, as in the core (econ.rs :1550)
         for i in 0..ng {
             let (a, o) = (ask[i], made[i]);
-            if a + o > 0.0 {
+            if a + o > 1e-9 {
                 let step = (sm.price_step * (a - o) / (a + o)).clamp(-sm.cap, sm.cap);
                 let np = (price[i] * step.exp()).max(PRICE_FLOOR);
                 moved = moved.max((np / price[i]).ln().abs());
@@ -674,13 +754,13 @@ pub fn textbook(p: &Problem, main: &[usize], start: &Start, scale: &[f64], sm: &
         // prices, the ones the rows decided on)
         bid.iter_mut().for_each(|v| *v = f64::NEG_INFINITY);
         for j in 0..nc {
-            if p.site_cols[j].is_empty() || !margin[j].is_finite() {
+            if p.site_cols[j].is_empty() || !profit[j].is_finite() {
                 continue;
             }
             for &(k, s) in &p.site_cols[j] {
                 if s > 0.0 {
                     // what a unit of the site is worth to this row: its profit before this site's rent
-                    bid[k] = bid[k].max((margin[j] * whole[j] + s * rent[k]) / s);
+                    bid[k] = bid[k].max((profit[j] + s * rent[k]) / s);
                 }
             }
         }
@@ -705,7 +785,6 @@ pub fn textbook(p: &Problem, main: &[usize], start: &Start, scale: &[f64], sm: &
             moved = moved.max((r - r0).abs() / r.max(r0).max(1e-300));
             rent[k] = r;
         }
-        made = now_made;
         // how far from the programme
         if let Some(s) = against {
             let mut m = Measures::default();
