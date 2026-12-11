@@ -35,6 +35,9 @@ growth = 0.0
 # the rules that begin in a year of our calendar, moved past any run's end
 [state]
 book_from = 100000
+# history's book (state.book = "history", docs/rules/state.md) reads no year: the world's own, empty, is read
+# in its place, so that no act is met under either book (still.md)
+book_file = "data/worlds/still/book.toml"
 [city]
 from = 100000
 [ground]

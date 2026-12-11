@@ -432,6 +432,37 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64, news: &mut
             st.purse.uni.book_step = 1;
         }
     }
+    // history's book (docs/rules/state.md, "History's book"): each university
+    // line is a founding in its year, the first in the seat and the next in the
+    // largest town without one; `FIRST_AFTER` and `SECOND_AFTER` are not read
+    if P.state.book == crate::purse::Book::History {
+        let lines = crate::purse::history::lines(P);
+        for l in lines.iter().filter(|l| l.kind == crate::purse::history::Kind::University && crate::purse::history::due(l, year, C.start_year)) {
+            let u = &st.purse.uni;
+            let open_in = |t: usize| u.unis.iter().any(|v| v.town == t && v.open());
+            let want = match (u.book_step, u.seat) {
+                // (the seat has one by hand already: the first line is met by it)
+                (0, Some(seat)) if open_in(seat) => None,
+                (0, Some(seat)) => Some(seat),
+                _ => (0..T).filter(|&t| st.town_active[t] && !open_in(t)).max_by(|&a, &b| st.urban_pop[a].total_cmp(&st.urban_pop[b]).then(b.cmp(&a))),
+            };
+            let Some(t) = want else {
+                if st.purse.uni.book_step == 0 {
+                    st.purse.uni.book_step = 1;
+                }
+                continue;
+            };
+            st.purse.uni.book_step += 1;
+            let (title, _) = found(st, t, l.year, false);
+            let name = &st.town_name[t];
+            let text = if st.purse.uni.book_step == 1 {
+                format!("The treasury founds the region's first university, in its seat, {name}. It stands for {} ({}, {}).", l.act, l.country, l.year)
+            } else {
+                format!("The treasury founds a university in {name}, the largest town without one. It stands for {} ({}, {}).", l.act, l.country, l.year)
+            };
+            news.push((if st.purse.uni.book_step == 1 { 0.95 } else { 0.85 }, title, text));
+        }
+    }
 
     // ---- the year's intake, to the nearest university
     let any_open = st.purse.uni.unis.iter().any(|v| v.open() && st.town_active[v.town]);
