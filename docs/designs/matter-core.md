@@ -184,8 +184,9 @@ The game runs 50 to 200 towns, 300 years, 3,600 months. From the measures above:
 
 `core_bridge -- --out <dir>` writes the table as markdown and CSV, and draws it.
 
-**Units.** No good of the game has a physical unit ([ladders.md](ladders.md), "The game's unit of
-steel"). A unit is taken to weigh its content `weight` in tonnes, as stage 2s did for haulage, and
+**Units.** (Since 11 December 2026 every good has one, [units.md](units.md), and the bridge reads it; the
+table below is at the units it took before.) No good of the game had a physical unit ([ladders.md](ladders.md), "The game's unit of
+steel"). Here a unit was taken to weigh its content `weight` in tonnes, as stage 2s did for haulage, and
 a hand-month is 208 hours. The game's land goods have no recipe: their hours are the labour's share of
 the base price over the base wage, (1 − α) p / w. The game's heat is bought as coal at 2.4 units of heat a
 unit.
@@ -397,7 +398,8 @@ What the table says, in hand-months a metre (Earth):
    - *Before it:* a wall for timber piers on the template.
 2. **M2, physical units.** Each of the game's goods gets a mass a unit (`unit_t` in the content), chosen
    with the ladders page. The bridge becomes a test that prints matter's numbers beside the content's.
-   No play changes.
+   No play changes. *Built 11 December 2026* ([units.md](units.md)): grain 18.1 kg a unit, the carted goods
+   their `weight` times that, five goods with no mass; the test is `tests/core_bridge.rs` in the matter crate.
 3. **M3, the land goods' hours from matter.** The Cobb–Douglas sectors keep their form. Their labour
    share is read from matter's hours at the face, plus carting. This is where the 17 to 100 times gap is
    closed, by a choice. Off; it moves every island.
