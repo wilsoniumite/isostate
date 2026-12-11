@@ -37,6 +37,7 @@
 #   minders   worker-months a month of minding one machine
 #   rented    true for a use with no plant: its product is a month of the thing, rented, and its run names
 #             that product
+#   mass_sourced  true where the source gives the whole machine's mass (its split is estimated all the same)
 #   keyed     true where matter already writes this work as keyed rows (the tractor and the combine on the
 #             crops, living.rs; the lorry in carriage, carriage.rs): priced for the table only
 #   bill      [good, quantity]: mat:KEY and prod:machinery:KIND in kilograms; "motor:INSULATION" in kW of
@@ -295,6 +296,7 @@ life = 10.0
 kw = 26.0
 run = [["electricity", 9734.0]]
 minders = 2.0
+mass_sourced = true
 keyed = false
 bill = [["prod:machinery:general", 574.0], ["mat:steel_080", 100.0], ["motor:cotton", 26.0], ["mat:wire_copper", 30.0], ["mat:natural_rubber", 20.0]]
 erect_h = 50.0
@@ -315,6 +317,7 @@ life = 10.0
 kw = 33.0
 run = [["prod:work:steam", 12355.0]]
 minders = 2.0
+mass_sourced = true
 keyed = false
 bill = [["prod:machinery:general", 540.0], ["mat:wrought_iron", 200.0], ["mat:steel_080", 22.0]]
 erect_h = 40.0
@@ -437,6 +440,7 @@ life = 10.0
 kw = 7.5
 run = [["electricity", 3370.0]]
 minders = 0.1
+mass_sourced = true
 keyed = false
 bill = [["mat:steel_045", 1200.0], ["mat:cast_iron", 200.0], ["prod:machinery:general", 300.0], ["motor:cotton", 7.5], ["mat:wire_copper", 20.0], ["part:transistor", 500.0]]
 erect_h = 300.0
@@ -519,6 +523,7 @@ life = 8.0
 kw = 2.88
 run = [["electricity", 2157.0]]
 minders = 2.0
+mass_sourced = true
 keyed = false
 bill = [["mat:steel_010", 900.0], ["mat:wire_copper", 150.0], ["mat:aluminium", 50.0], ["prod:machinery:general", 200.0], ["part:transistor", 4315.0], ["part:diode", 6213.0]]
 erect_h = 2000.0

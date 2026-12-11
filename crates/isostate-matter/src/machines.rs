@@ -721,6 +721,9 @@ pub struct TaskMachine {
     /// no plant: its product is a month of the thing, rented
     #[serde(default)]
     pub rented: bool,
+    /// the source gives the whole machine's mass
+    #[serde(default)]
+    pub mass_sourced: bool,
     pub bill: Vec<(String, f64)>,
     pub erect_h: f64,
     #[serde(default)]
@@ -815,8 +818,9 @@ pub fn write_machinery(c: &mut Ctx) {
 
 /// A bill's goods and the hours of shaping them: mat:KEY (kilograms, with the metal's build hours),
 /// prod:KEY and energy goods as they are, motor:INSULATION (kW of electric motor by write_engines' rule),
-/// part:KEY (units of a part, as its materials and hours). None if the world lacks a good it names.
-pub fn bill_goods(c: &mut Ctx, parts: &[Part], bill: &[(String, f64)]) -> Option<(Vec<(usize, f64)>, (f64, f64))> {
+/// part:KEY (units of a part, as its materials and the part's own hours). None if the world lacks a good it
+/// names. It reads the menu and this stage's books only, so that an example can take a bill apart the same way.
+pub fn bill_goods(pr: &crate::principles::Principles, menu: &crate::menu::Menu, parts: &[Part], bill: &[(String, f64)]) -> Option<(Vec<(usize, f64)>, (f64, f64))> {
     let mut ins: Vec<(usize, f64)> = Vec::new();
     let mut h = (0.0, 0.0);
     let add = |ins: &mut Vec<(usize, f64)>, g: usize, q: f64| {
@@ -828,32 +832,32 @@ pub fn bill_goods(c: &mut Ctx, parts: &[Part], bill: &[(String, f64)]) -> Option
     };
     for (k, q) in bill {
         if let Some(mk) = k.strip_prefix("mat:") {
-            let m = mat_of(c, mk)?;
-            let (l, p) = build_hours(&m, *q);
+            let m = pr.mat(mk)?;
+            let (l, p) = build_hours(m, *q);
             h.0 += l;
             h.1 += p;
             add(&mut ins, m.good, *q);
         } else if let Some(ik) = k.strip_prefix("motor:") {
             // write_engines' motor: a field of 1.2 T from an electromagnet, kg a kW 1 / (0.05 B sqrt((T - 40) / 50))
-            let im = mat_of(c, ik)?;
+            let im = pr.mat(ik)?;
             let kg = q / (0.05 * 1.2 * ((im.t_max - 40.0) / 50.0).sqrt());
             for (mk, share) in [("wire_copper", 0.30), ("wrought_iron", 0.60), (ik, 0.05), ("cast_iron", 0.05)] {
-                let m = mat_of(c, mk)?;
-                let (l, p) = build_hours(&m, kg * share);
+                let m = pr.mat(mk)?;
+                let (l, p) = build_hours(m, kg * share);
                 h.0 += l;
                 h.1 += p;
                 add(&mut ins, m.good, kg * share);
             }
         } else if let Some(pk) = k.strip_prefix("part:") {
             let part = parts.iter().find(|p| p.key == pk).unwrap_or_else(|| panic!("no part {pk}"));
-            let (pi, _) = bill_goods(c, parts, &part.bill)?;
+            let (pi, _) = bill_goods(pr, menu, parts, &part.bill)?;
             for (g, x) in pi {
                 add(&mut ins, g, x * q);
             }
             h.0 += part.hours * q;
             h.1 += 0.5 * part.hours * q;
         } else {
-            let g = c.good(k)?;
+            let g = menu.good(k)?;
             add(&mut ins, g, *q);
         }
     }
@@ -868,7 +872,7 @@ pub fn write_task_machines(c: &mut Ctx) {
     let f = machines_file();
     for m in &f.machine {
         let prod = c.product("machine", format!("machine:{}", m.key), m.name.clone(), vec![("found", m.found as f64), ("kw", m.kw), ("hands", m.hands)]);
-        let Some((ins, h)) = bill_goods(c, &f.part, &m.bill) else {
+        let Some((ins, h)) = bill_goods(&c.p, &c.b.m, &f.part, &m.bill) else {
             c.p.failed.push(format!("machine {}: its bill names a good this world lacks", m.key));
             continue;
         };
