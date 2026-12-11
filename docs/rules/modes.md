@@ -3,9 +3,10 @@
 The switch is `carting.sourced`, on under the game's rules since 11 December
 2026 (built on the 10th, with its landings and the trace of what it moves;
 [Switched on](#switched-on), at the end, says what the game gained and
-lost). It is off by its struct's default, so a run's parameters written
-before that day, which do not name it, are read back with it off. The
-code is `transport::Carry` and `Carry::sourced`, `carting::carry`, and the
+lost). It is off by its struct's default, so a run's parameters file
+written before that day (`--params`), which does not name it, is read back
+with it off; a saved game is played again under the game's rules of the
+day, and says its rules changed. The code is `transport::Carry` and `Carry::sourced`, `carting::carry`, and the
 places that read them: `transport::build_graph_carried` (the river, the sea
 and the harbour), `canals::float` and `canals::way` (a step of canal and the
 wharf), `haulage::station` (the station's charge, which is the wharf's), and
@@ -503,3 +504,71 @@ the band of 100,000 to 500,000) and years of hunger 1901 to 2050 (0.1, one
 area a year) are lost; years of hunger 1770 to 1900 (0 for 0.5) and towns in
 1900 over the settled island's (1.33 for 1.51, inside 0.5 to 1.5) are
 gained. The hunger rows move with which area's history the fault falls in.
+
+## Switched on
+
+On 11 December 2026 `carting.sourced` was switched on under the game's rules
+(`CartingParams::game()`); `CartingParams::default()` keeps it off, so the
+bare island of the core's table (`params::every_rule_off`) and a run's
+parameters file written before that day, which does not name it, still run
+on the port's water. The tests' frozen island (`params::test_island`) is the game's
+rules on the island maker's land, and so has it on.
+
+**What it moved**, measured on the gate's eight areas from both starts to
+2050 against main of that morning (`sweep --seeds gate --start
+settled,landfall --end-year 2050 --standing`, run once with main's program
+and once with the switch on, set area by area; t as above):
+
+| fact | start | before | on | t |
+|---|---|---|---|---|
+| people, 1800 | landfall | 44,690 | 61,460 (+38%) | +4.3 |
+| people, 1900 | landfall | 375,300 | 551,900 (+47%) | +4.4 |
+| people, 2050 | landfall | 1,103,000 | 1,662,000 (+51%) | +3.8 |
+| towns, 1900 | settled | 12.75 | 10.38 | -2.7 |
+| towns, 1900 | landfall | 18.0 | 13.4 | -3.5 |
+| first railway | settled | 1857 | 1843 | -2.1 |
+| railway km, 1900 | settled | 1,309 | 1,281 | -0.3 |
+| people, 1900 | settled | 398,000 | 391,200 | -0.4 |
+| the sea's share of the ton-km, 1900 | settled | 0.03 | 0.40 | |
+| the sea's share of the ton-km, 1900 | landfall | 0.04 | 0.43 | |
+| canal km, 1900, summed over the eight | settled | 2,778 | 1,978 | |
+| canal km, 1900, summed over the eight | landfall | 1,268 | 1,338 | |
+| canal links beside the sea / along the shore, 1900, summed | settled | 96 / 56 | 16 / 5 | |
+| the same | landfall | 39 / 24 | 0 / 0 | |
+| the same, planet 12 | settled | 54 / 28 | 10 / 4 | |
+
+(The shares, the canals and the links are `examples/modes_probe.rs` to
+1900, which runs the eight areas with the switch off and on.) These are the
+numbers of [Why the colony moves](#why-the-colony-moves) after the mend, to
+the digits it gives: nothing moved that the trace had not named. The
+written check falls from 14 of 29 to 13 on the settled island and stays at
+14 of 25 from landfall; the colony's check stays at 15 of 24; the growth
+after 1900 is met on both starts, as before. A run takes the same processor
+time (to 2050: settled 110 s for 113, landfall 135 s for 133).
+
+**The standing check** against main: on the settled island `towns_1900`
+(-16 per cent, the areas' shared move) and `rail_km_1900` (+15 per cent
+shared, -2 per cent by the mean, carried by planet 23's small railway) are
+outside; from landfall `pop_1800`, `pop_1850`, `pop_1900` (+44, +48 and +49
+per cent, every area up), `towns_1900` (-25 per cent) and
+`rail_first_year` (-2.1 years, carried by planet 23's 21 years) are. Each
+has its cause above.
+
+**Tests held with it off.** Fourteen cases that lean on one island's
+history are played with `carting.sourced` off by name and say so in their
+comment: canals.rs, carriage.rs, carting.rs, chronicle.rs, courses.rs
+(two), edits.rs, far_cost.rs (the journey before the motor, whose premise
+is the carting's path), landfall.rs, lorry.rs, people.rs, power.rs,
+sweep.rs and towns.rs.
+
+**What the switch leaves unread.** With it on, the old numbers are read in
+one place in the game: `transport::RIVER_COST`, `SEA_COST` and
+`canals.cost` are a journey's time on the water (`far::journey_paths`,
+through `carting::port_carry`); `RIVER_COST` is also the river a graph
+built with no carry says it has (`Graph::new`, on graphs nothing floats
+on). `PORT_COST`, `BEACH_COST`, the canal's 0.13 in `transport::CARRY` and
+`canals.wharf` are read by nothing in the game. Deleting them and the switch
+is a later cleanup: the journey's three times on the water need a name of
+their own first; the field must still be read from older runs' parameters
+(`deny_unknown_fields`), or such runs refused; and the bare island's
+reference moves onto history's water when the switch goes.
