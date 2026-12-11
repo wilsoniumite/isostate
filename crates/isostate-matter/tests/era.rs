@@ -52,8 +52,8 @@ fn the_year_s_menu_with_every_switch_off_is_the_menu_itself() {
 #[test]
 fn each_switch_alone_with_the_stubs_moves_nothing() {
     let base = earth_with(&Settings::default());
-    // (reach is filled, and moves what it is for: tests/depth.rs holds it)
-    for name in ["hand", "tasks", "plant", "carting", "back", "drilling"] {
+    // (reach and drilling are filled, and move what they are for: tests/depth.rs holds them)
+    for name in ["hand", "tasks", "plant", "carting", "back"] {
         let mut s = Settings::default();
         s.set(&format!("era.{name}"), 1.0).unwrap();
         let e = earth_with(&s);

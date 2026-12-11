@@ -39,6 +39,9 @@ pub const KEYS: &[(&str, &str, i32)] = &[
     ("haber", "ammonia from nitrogen and hydrogen (Haber and Bosch)", 1913),
     ("kroll", "reactive metals reduced under argon (the Kroll process)", 1940),
     ("solvent_extraction", "like metals separated between two liquids in many stages", 1950),
+    ("spring_pole", "a well drilled by a bit on a spring pole, kicked down by a man's leg", 1806),
+    ("cable_tool", "a well drilled by heavy tools dropped on a rope, lifted by an engine", 1859),
+    ("rotary", "a well drilled by a turning bit, its cuttings washed up by mud", 1901),
 ];
 
 #[derive(Clone, Debug)]

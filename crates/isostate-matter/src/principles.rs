@@ -120,11 +120,13 @@ pub fn steps() -> Vec<Capability> {
     out.push(c.clone().named("1800"));
     add(&mut c, &["hot_blast", "parkes", "metallothermy", "fractional_crystallisation", "high_pressure", "gas_light", "canning", "macadam", "portland",
         "power_loom", "tunnel_shield", "superphosphate", "reaper", "gutta_percha", "vulcanisation", "wood_pulp", "steam_shovel"]);
+    add(&mut c, &["spring_pole"]);
     c.engine_eff = 0.08;
     out.push(c.clone().named("1850"));
     add(&mut c, &["converter", "pgm_refining", "refinery", "solvay", "contact_acid", "electricity", "turbine", "magnetic_separation", "cyanide", "bayer",
         "cryogenics", "elevator", "aniline", "rock_drill", "open_hearth", "dynamite", "compound", "refrigeration", "ic_engine", "carbon_filament",
         "chrome_tanning", "steel_frame", "gas_mantle", "reinforced", "diesel", "hss", "arc_steel", "tarmac"]);
+    add(&mut c, &["cable_tool", "rotary"]);
     c.engine_eff = 0.15;
     c.hottest_c = 2000.0;
     out.push(c.clone().named("1900"));
