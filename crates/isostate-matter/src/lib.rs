@@ -221,6 +221,7 @@ pub mod sites_lp;
 pub mod sites;
 pub mod sites_solve;
 pub mod haul;
+pub mod tasks_rule;
 
 // stage 3: inventions, the run from 1750 to 2050, other worlds and the edges
 // (docs/designs/matter-inventions.md): rows written by hand on top of the menu, history's years, and the
