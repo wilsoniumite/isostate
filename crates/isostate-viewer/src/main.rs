@@ -2228,23 +2228,28 @@ fn haze_falloff(lk: &Look, height: f32) -> FogFalloff {
     FogFalloff::Linear { start: at(lk.haze.start), end: at(lk.haze.end) }
 }
 
-/// How much of a cell the camera's line to the spot it looks at keeps above the ground drawn,
-/// for a picture (`clear_pitch`).
+/// How much of a cell the camera's eye keeps above the ground drawn, for a picture
+/// (`clear_pitch`).
 const VIEW_CLEARANCE: f32 = 0.05;
 
 /// The tilt a picture's camera (`--view`) looks down at: the one asked for, or, where the ground
 /// between the camera and the spot it looks at rises into that line (a view across a mountain's
 /// slope, its fall or its rapids, from below the hill behind), the least tilt above it, in steps of
-/// two degrees, that keeps the whole line `VIEW_CLEARANCE` over the ground. Radians.
+/// two degrees, that keeps the line over the ground: by `VIEW_CLEARANCE` at the eye, and by less
+/// the nearer the spot, which is on the ground, as `eye_floor` asks of the player's view. (Asked
+/// for the whole of it from the line's first step on, a view over flat ground from nearer than a
+/// cell and a half was always taken from straight above.) Radians.
 fn clear_pitch(g: &Ground, target: Vec3, yaw: f32, pitch: f32, dist: f32) -> f32 {
     let mut p = pitch;
     while p < 89f32.to_radians() {
         let dir = Vec3::new(yaw.sin() * p.cos(), p.sin(), yaw.cos() * p.cos());
         let clear = (1..=32).all(|i| {
-            let at = target + dir * (dist * i as f32 / 32.0);
+            // (the line comes down to the spot, so the clearance shrinks toward it)
+            let t = i as f32 / 32.0;
+            let at = target + dir * (dist * t);
             // (off the map there is only the sea)
             let off = at.x < 0.0 || at.z < 0.0 || at.x > g.w as f32 || at.z > g.h as f32;
-            off || at.y >= world::height_at(g, at.x, at.z).max(0.0) + VIEW_CLEARANCE
+            off || at.y >= world::height_at(g, at.x, at.z).max(0.0) + VIEW_CLEARANCE * t
         });
         if clear {
             break;
@@ -4083,6 +4088,33 @@ mod tests {
         let g = ground_shaped(|_, z| 0.2 + (1.0 - (z - 9.5).abs() / 0.5).max(0.0));
         assert!(0.2 + 2.0 * LOWEST_TILT.tan() < 1.2);
         assert_eq!(eye_floor(&g, target, 0.0, 6.0), LOWEST_TILT);
+    }
+
+    /// A picture's view keeps the tilt asked for wherever the ground lets the eye see the spot,
+    /// near or far, and is raised where it does not (`clear_pitch`). Before the eighty-eighth
+    /// round its line was asked to keep the whole of `VIEW_CLEARANCE` over the ground from its
+    /// first step, a thirty-second of the way, so a view nearer than a cell and a half over flat
+    /// ground was always taken from straight above, and the hares and the lemmings could only be
+    /// seen from over their backs.
+    #[test]
+    fn a_picture_s_view_keeps_its_tilt_close_in_and_is_raised_over_a_hill() {
+        let level = ground_shaped(|_, _| 0.2);
+        let target = Vec3::new(10.0, 0.2, 10.0);
+        let deg = |p: f32| p.to_radians();
+        // level ground: a near view, a close one and a far one each keep a low tilt
+        for dist in [0.4, 1.0, 8.0] {
+            assert_eq!(clear_pitch(&level, target, 0.0, deg(20.0), dist), deg(20.0), "{dist}");
+        }
+        // an eye so near and so low it would be within VIEW_CLEARANCE of the ground is raised until
+        // it is not
+        let p = clear_pitch(&level, target, 0.0, deg(5.0), 0.2);
+        assert!(p > deg(5.0) && 0.2 * p.sin() >= VIEW_CLEARANCE && 0.2 * (p - deg(2.0)).sin() < VIEW_CLEARANCE, "{}", p.to_degrees());
+        // a ridge 0.5 high a cell behind the spot, toward the eye, hides it from a low view three
+        // cells off: raised until the line goes over the ridge
+        let ridge = ground_shaped(|_, z| 0.2 + 0.5 * (1.0 - (z - 11.0).abs() / 0.3).max(0.0));
+        let p = clear_pitch(&ridge, target, 0.0, deg(10.0), 3.0);
+        assert!(p > deg(24.0) && p < deg(34.0), "{}", p.to_degrees());
+        assert!(0.2 + p.tan() > 0.7, "{}", p.to_degrees());
     }
 
     #[test]
