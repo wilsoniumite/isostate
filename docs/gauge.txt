@@ -1,6 +1,6 @@
-# The gauge of elegance at 1739111a and changes not committed, counted by `isostate-core elegance` (crates/isostate-core/src/elegance.rs).
+# The gauge of elegance at c9cd5bd1, counted by `isostate-core elegance` (crates/isostate-core/src/elegance.rs).
 # 106 switches, 358 numbers in settings, 361 named numbers in the rules' code: the gauge is 825.
-# Measured and not counted: 2151 numbers written inline in the rules' code, 1557 numbers in the content's data files.
+# Measured and not counted: 2151 numbers written inline in the rules' code, 1582 numbers in the content's data files.
 # Watched and not counted (docs/core.md, "Two counters"): 20 rules gated on a year, 118 places in the rules' code naming 19 of the content's 30 goods; each is listed at the foot, as `year` and `good`.
 # One item to a line, by tabs: kind, name, numbers in the gauge, where it stands, its type or value, a note, the first sentence of its doc comment.
 # kind	name	count	where	value	note	doc
@@ -14,7 +14,7 @@ switch	canals.water	1	crates/isostate-core/src/canals.rs:111	bool		The canal's w
 switch	care.enabled	1	crates/isostate-core/src/care.rs:54	bool		Care is sought, wanted, made and bought.
 switch	carriage.in_hands	1	crates/isostate-core/src/carriage.rs:66	bool		A load takes `hands` and they are paid a wage; `freight` and the cost of living are not read.
 switch	carting.enabled	1	crates/isostate-core/src/carting.rs:29	bool		Carters come out of each town's labour supply.
-switch	carting.sourced	1	crates/isostate-core/src/carting.rs:50	bool		What each way of carrying costs, read from history (docs/rules/modes.md): a step by river, at sea and by canal, the harbour and the wharf...
+switch	carting.sourced	1	crates/isostate-core/src/carting.rs:51	bool		What each way of carrying costs, read from history (docs/rules/modes.md): a step by river, at sea and by canal, the harbour and the wharf...
 switch	chronicle.enabled	1	crates/isostate-core/src/chronicle.rs:45	bool		The news is kept as a history: provenance, ranking, regional stories.
 switch	city.dear_room	1	crates/isostate-core/src/city.rs:63	bool		Room is wanted less than in proportion as it dears.
 switch	city.follow_jobs	1	crates/isostate-core/src/city.rs:47	bool		People follow jobs: migration reads the wage and the works' new hands.
@@ -480,9 +480,9 @@ constant	chronicle::BASE_YEARS	1	crates/isostate-core/src/chronicle.rs:158	5		Do
 constant	chronicle::FILL_FLOOR	1	crates/isostate-core/src/chronicle.rs:156	0.45		An item lighter than this is never kept, even to fill a thin decade.
 constant	chronicle::REDRAWN_SHARE	1	crates/isostate-core/src/chronicle.rs:732	0.1		A town is redrawn when this share of its people came or went with their cells in a year.
 constant	chronicle::YOUNG	1	crates/isostate-core/src/chronicle.rs:756	5		A town younger than this has no stories of booms or closures: its first years are a settling-in.
-constant	content::MACHINES_PLANT_SCALE	1	crates/isostate-core/src/content.rs:820	0.3		The converter's and the steel rail mill's plant, as a share of the port's.
-constant	content::MACHINES_STEEL_RAIL_WORTH	1	crates/isostate-core/src/content.rs:823	3.0		Iron rails one steel rail of the same weight stands in for.
-constant	content::MACHINES_THRESHOLDS	5	crates/isostate-core/src/content.rs:826	[("..", "..", 2_800_000.0), ("..", "..", 90_000.0), ("..", "..", 3_300_000.0), ("..", "..", 350_000.0), ("..", "..", ...	5 numbers	(method, good, cumulative output needed): the thresholds the game changes.
+constant	content::MACHINES_PLANT_SCALE	1	crates/isostate-core/src/content.rs:834	0.3		The converter's and the steel rail mill's plant, as a share of the port's.
+constant	content::MACHINES_STEEL_RAIL_WORTH	1	crates/isostate-core/src/content.rs:837	3.0		Iron rails one steel rail of the same weight stands in for.
+constant	content::MACHINES_THRESHOLDS	5	crates/isostate-core/src/content.rs:840	[("..", "..", 2_800_000.0), ("..", "..", 90_000.0), ("..", "..", 3_300_000.0), ("..", "..", 350_000.0), ("..", "..", ...	5 numbers	(method, good, cumulative output needed): the thresholds the game changes.
 constant	courses::CART_LIMIT	1	crates/isostate-core/src/courses.rs:126	0.15		The steepest a cart takes, rise over run: a horse on a grade of 15 per cent "is less strong than three" men (Byrne 1917).
 constant	courses::DRY_M	1	crates/isostate-core/src/courses.rs:173	1.8		Below this a spot is too low to build on (`crossings::DRY_M`).
 constant	courses::EARTH	1	crates/isostate-core/src/courses.rs:101	1.0/110.0		The builder's way's numbers (their sources are on docs/rules/courses.md, "The builder's way").
@@ -791,7 +791,7 @@ left	care::GOOD	0	crates/isostate-core/src/care.rs:47	".."	not a number
 left	care::METHOD	0	crates/isostate-core/src/care.rs:48	".."	not a number	
 left	care::NEED	0	crates/isostate-core/src/care.rs:46	".."	not a number	The name of the need, of the good and of the method (an idea of the tree).
 left	carriage::HANDS	0	crates/isostate-core/src/carriage.rs:49	0.015/4.49	the default of a setting, counted as the setting	The hands a unit of weight takes for a month over a unit of the path's cost: the port's freight, 0.015 coins, over the settled island's m...
-left	carting::CartingParams::SWITCH	0	crates/isostate-core/src/carting.rs:54	Some("..")	not a number	
+left	carting::CartingParams::SWITCH	0	crates/isostate-core/src/carting.rs:55	Some("..")	not a number	
 left	chronicle::AT_LEAST	0	crates/isostate-core/src/chronicle.rs:154	2	a code, a size, an index or a step	A finished decade keeps at least this many, if it has them above `FILL_FLOOR`.
 left	chronicle::ChronicleParams::SWITCH	0	crates/isostate-core/src/chronicle.rs:109	Some("..")	not a number	
 left	chronicle::number::WORDS	0	crates/isostate-core/src/chronicle.rs:1583	["..", "..", "..", "..", "..", "..", "..", "..", "..", "..", "..", "..", ".."]	not a number	
@@ -1201,12 +1201,12 @@ good	"coal" (chronicle)	0	crates/isostate-core/src/chronicle.rs:663		watched, no
 good	"services" (chronicle)	0	crates/isostate-core/src/chronicle.rs:747		watched, not counted	
 good	"coal" (chronicle)	0	crates/isostate-core/src/chronicle.rs:802		watched, not counted	
 good	"coal" (chronicle)	0	crates/isostate-core/src/chronicle.rs:808		watched, not counted	
-good	"steel" (content)	0	crates/isostate-core/src/content.rs:809		watched, not counted	
-good	"steel" (content)	0	crates/isostate-core/src/content.rs:827		watched, not counted	
-good	"machinery" (content)	0	crates/isostate-core/src/content.rs:828		watched, not counted	
-good	"steel" (content)	0	crates/isostate-core/src/content.rs:829		watched, not counted	
-good	"rails" (content)	0	crates/isostate-core/src/content.rs:830		watched, not counted	
-good	"machinery" (content)	0	crates/isostate-core/src/content.rs:831		watched, not counted	
+good	"steel" (content)	0	crates/isostate-core/src/content.rs:823		watched, not counted	
+good	"steel" (content)	0	crates/isostate-core/src/content.rs:841		watched, not counted	
+good	"machinery" (content)	0	crates/isostate-core/src/content.rs:842		watched, not counted	
+good	"steel" (content)	0	crates/isostate-core/src/content.rs:843		watched, not counted	
+good	"rails" (content)	0	crates/isostate-core/src/content.rs:844		watched, not counted	
+good	"machinery" (content)	0	crates/isostate-core/src/content.rs:845		watched, not counted	
 good	"stone" (courses)	0	crates/isostate-core/src/courses.rs:821		watched, not counted	
 good	"stone" (crossings)	0	crates/isostate-core/src/crossings.rs:1271		watched, not counted	
 good	"stone" (crossings)	0	crates/isostate-core/src/crossings.rs:1386		watched, not counted	
@@ -1292,7 +1292,7 @@ good	"care" (squares)	0	crates/isostate-core/src/squares.rs:118		watched, not co
 good	"care" (squares)	0	crates/isostate-core/src/squares.rs:129		watched, not counted	
 good	"building" (squares)	0	crates/isostate-core/src/squares.rs:130		watched, not counted	
 good	"services" (squares)	0	crates/isostate-core/src/squares.rs:632		watched, not counted	
-good	"stone" (tree)	0	crates/isostate-core/src/tree.rs:994		watched, not counted	
+good	"stone" (tree)	0	crates/isostate-core/src/tree.rs:1003		watched, not counted	
 good	"building" (university)	0	crates/isostate-core/src/university.rs:493		watched, not counted	
 good	"building" (university)	0	crates/isostate-core/src/university.rs:592		watched, not counted	
 good	"coal" (ways)	0	crates/isostate-core/src/ways.rs:803		watched, not counted	
