@@ -57,7 +57,14 @@ game's golden hashes do not move. Built on 10 December 2026.
    `data/abroad_history.toml`: the year each idea was first used anywhere,
    each line with the event and a work that settles it, written before any
    island was played under the switch. It has no line for a machine apart from
-   its idea. A world's own table (`abroad.file`) still wins.
+   its idea. A world's own table (`abroad.file`) still wins. On 11 December
+   2026 every year was checked against sources read on the web: of 54 lines,
+   15 are confirmed, 32 corrected (25 years moved, 8 of them by more than ten)
+   and 7 not checked against a source read, which those lines say. Seven
+   lines marked "held" name an earlier use elsewhere that is not taken,
+   because it differs from what the content's story describes or has no year
+   on record (the coke furnace's Song China, Jingdezhen's divided pottery,
+   Bologna's silk mills).
 5. **In contact, nothing before the world.** While ideas come by sea
    (`abroad.ideas`, on at landfall), the island finds no idea of the table
    before the world's year for it (`tech::sought_from`): what is possible is
@@ -67,7 +74,9 @@ game's golden hashes do not move. Built on 10 December 2026.
 6. **The canal is an idea** (`canal`, laid by the switch, sought while
    `canals.enabled`). Its thresholds are those its survey waited on (coal 3
    million; stone 3 million times the tree's `canal_stone`, 0.35). Its year
-   abroad is the Canal du Midi's, 1681. `canals::knowledge` reads its find,
+   abroad is 984, the first pound lock, on China's Grand Canal (the Canal du
+   Midi's 1681 until the check of 11 December; either way abroad knows it in
+   full by 1750). `canals::knowledge` reads its find,
    year and town, in place of the survey; what a town knows of the canal still
    spreads by the canal's own rule (a town taught by its canal), and the
    canal's prices are untouched.
