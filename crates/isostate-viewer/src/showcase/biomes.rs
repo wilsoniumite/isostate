@@ -255,12 +255,14 @@ mod tests {
             counts[cat.plants.iter().position(|p| p.name == name).unwrap()]
         };
         let slots = (b.side as usize * SLOTS).pow(2);
-        // the rainforest is near closed canopy; the ice bare; the steppe mostly grass
+        // the rainforest is near closed canopy; the ice bare; the steppe mostly grass, and its
+        // wormwoods low over it
         assert!(count(0, "rainforest giant") > slots * 8 / 10);
         let (_, ice) = plants(&b.districts[9], cat, &pal, &|_, _| 0.0);
         assert!(ice.iter().all(|&n| n == 0));
         let (_, steppe) = plants(&b.districts[4], cat, &pal, &|_, _| 0.0);
-        assert!(steppe.iter().sum::<usize>() < slots / 4);
+        let wormwood = cat.plants.iter().position(|p| p.name == "desert wormwoods").unwrap();
+        assert!(steppe.iter().sum::<usize>() - steppe[wormwood] < slots / 4 && steppe[wormwood] > 0);
         assert!(count(7, "larch") > slots / 2 && count(7, "spruce") == 0);
         // and the same land grows the same
         let (m1, c1) = plants(&b.districts[6], cat, &pal, &|_, _| 0.0);
@@ -277,8 +279,8 @@ mod tests {
     /// hundredth, Singapore's its giant alone (the palm and the tree fern left out, and Brazil's
     /// Atlantic forest and embaúba not of its part of the world: `Plant::realms`),
     /// Rome's its pines, olives, cypresses and lentisk, Yakutsk's its larch and birch, Astrakhan's its
-    /// camelthorn and a few of the sands' saxaul and calligonum; and each as thickly as with all of
-    /// them.
+    /// camelthorn and its wormwoods (the sands' saxaul and calligonum too few beside them since the
+    /// eighty-first round); and each as thickly as with all of them.
     #[test]
     fn each_district_leaves_out_its_rare_plants() {
         let b = standard();
@@ -287,7 +289,7 @@ mod tests {
         let slots = (b.side as usize * SLOTS).pow(2) as f32;
         for (d, kinds) in [
             (0, &["rainforest giant"][..]),
-            (4, &["saxaul", "camelthorn", "calligonum"][..]),
+            (4, &["camelthorn", "desert wormwoods"][..]),
             // (Rome's coast's macchia has Doñana's lentisk)
             (5, &["mediterranean pine", "olive and holm oak", "cypress", "lentisk"][..]),
             (6, &["oak", "beech", "ash", "birch", "hazel"][..]),

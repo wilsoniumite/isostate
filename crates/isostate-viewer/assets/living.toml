@@ -394,10 +394,11 @@
 # A plant drawn with its flowers over its crown (the wattle) says when it is in
 # flower, `blooms`: as the months warm through those temperatures (°C), as a
 # flower of the ground does (below), and later on land colder than the place's
-# months (living.rs `Place::bloom`). One drawn with its fruit (the date palm's
-# dates) says when it is in fruit, the higher first: as the months cool through
-# those temperatures, from the summer's warmest, and later on colder land,
-# which the summer's warmth takes the longer to ripen.
+# months (living.rs `Place::bloom`). One that shows them as the months cool,
+# from the summer's warmest, says the higher first: the date palm's dates,
+# which the summer's warmth ripens, and the wormwoods' flowers of the late
+# summer; and later on colder land, which the summer's warmth takes the
+# longer to bring on.
 #
 # For now a plant that would be fewer than one in twenty of what grows on a
 # kind of ground is left out of that ground (living.rs `RARE`), and an animal
@@ -5921,6 +5922,132 @@ warmest = [20, 38]
 wetness = [0.2, 99]
 
 # ---------------------------------------------------------------------------
+# What the catalogue lacked (Lexi, 11 December 2026: "Indentify missing biota
+# and list them in order of importance", then "File it on the Lexi notes page,
+# and start adding <3"; the list is on docs/backlog/from-lexi.md). Of the
+# planets' land the cold deserts and the steppes are some of the most, and
+# the plants that hold them on the Earth are the wormwoods (Artemisia), which
+# it had none of: the Caspian's and Kazakhstan's semi-desert, the Mongolian
+# steppe's grazed ground, the Maghreb's and Spain's high plains and the
+# American West's sagebrush. Each is drawn as one of the two forms the
+# eightieth round made for them (isostate-gen flora.rs `Form::Wormwood`,
+# `Form::Sagebrush`). Of a lineage's rows of one form only the one that
+# suits a place best grows there, so the three wormwoods share out the dry
+# lands between them by their months. How many of each GBIF holds within 100
+# km of each place and station (its occurrence search, December 2026) is
+# given with each: no more than that each is there.
+
+# The fringed sagewort (Artemisia frigida), 10 to 40 cm: a mat of silky,
+# silver-grey, finely cut leaves on a woody base, its stems of small nodding
+# yellow heads up over it from late July into September; and with it the
+# grazed steppe's other wormwoods (A. adamsii, and the annual A. scoparia).
+# The more the steppe is grazed the more of it there is, the Mongolian
+# steppe's sign of its herds. Of the steppes from Kazakhstan and southern
+# Siberia to Mongolia and north China, the relict steppes on the Lena's
+# slopes at Yakutsk, and North America's plains and mountains from the
+# Yukon to New Mexico: GBIF has 125 near Hustai, 130 near Ulaanbaatar, 284
+# near Irkutsk, 24 near Yakutsk, 3,394 near Denver, 251 near Santa Fe and
+# 46 near Flagstaff; two near Kashgar and none near Astrakhan, whose months
+# are too dry and too warm in the summer for it. Yellow
+# with its flowers as the months cool from 20 °C to 10 (`blooms`, the
+# higher first): at Hustai from late July to the middle of September. The
+# most on the steppe's steep dry slopes and its rock, fewer on its ordinary
+# ground. It is the Yukon's and Alaska's too, on the south-facing bluffs
+# (34 near Fairbanks), but the boreal forest's months are the steppe's here,
+# so it is left out of the North American Arctic, as the forest's own rows
+# are out of the steppe.
+[[plant]]
+name = "fringed sagewort"
+lineage = "wormwoods"
+form = "wormwood"
+cover = 0
+sites = { rock = 0.1, dry = 0.15, fresh = 0.06, moist = 0.02 }
+size = [0.8, 1.2]
+realms = ["central asia", "siberia", "western north america"]
+coldest = [-40, 0]
+warmest = [14, 24]
+wetness = [0.25, 1.1]
+blooms = [20, 10]
+
+# The semi-desert's wormwoods, the white and the black (Artemisia lerchiana,
+# A. terrae-albae and A. pauciflora), 20 to 40 cm: grey cushions a step
+# apart over the bare brown earth, the most of the plants of the
+# semi-desert from the lower Volga and the Caspian to Lake Balkhash and the
+# Junggar, with the fescue and the feather grass between them where it is
+# wetter and the saltworts where it is salt; flowering in September and
+# October. GBIF has 5 of the white and 9 of the black near Astrakhan; none
+# near Kashgar or in the Tarim, whose piedmonts have wormwoods of their own
+# (A. kaschgarica) and whose desert's core has none. Yellow with their
+# flowers as the months cool from 18 °C to 8: at Astrakhan from the middle
+# of September to the end of October. Too warm and too dry for the steppe's
+# fringed sagewort, too cold in the winter for the Mediterranean's white
+# wormwood.
+[[plant]]
+name = "desert wormwoods"
+lineage = "wormwoods"
+form = "wormwood"
+cover = 0
+sites = { rock = 0.06, dry = 0.15, fresh = 0.12, moist = 0.03 }
+size = [0.8, 1.2]
+realms = ["central asia"]
+coldest = [-16, 0]
+warmest = [22, 30]
+wetness = [0.2, 0.45]
+blooms = [18, 8]
+
+# The white wormwood (Artemisia herba-alba, the Maghreb's chih), 20 to 40
+# cm: a grey-white, woolly, strong-smelling cushion, the steppe of the
+# Maghreb's high plains between the Atlases with the alfa grass, of
+# Spain's dry interior on its gypsum and marl, and (as A. sieberi) of the
+# Levant's and Arabia's steppes to the deserts' edges; flowering from
+# September into the winter. GBIF has 189 near Madrid, 5 near Marrakech
+# and 5 near Doñana. Yellow with its flowers as the months cool from 21 °C
+# to 12: at Madrid from the middle of September to the end of October, at
+# Marrakech from the middle of October into the winter. A plant of a long
+# dry summer (`dry_months`), and not of the wetter Mediterranean's maquis
+# nor of Doñana's sands, whose months are wetter than Madrid's.
+[[plant]]
+name = "white wormwood"
+lineage = "wormwoods"
+form = "wormwood"
+cover = 0
+sites = { rock = 0.08, dry = 0.12, fresh = 0.06 }
+size = [0.8, 1.2]
+realms = ["mediterranean", "sahara and arabia"]
+coldest = [2, 12]
+warmest = [22, 32]
+wetness = [0.12, 0.48]
+dry_months = [3, 10]
+blooms = [21, 12]
+
+# The big sagebrush (Artemisia tridentata), 0.5 to 2 m and more on the
+# valleys' deep soils: a grey-green, strong-smelling shrub of small
+# three-toothed leaves on twisted, shreddy-barked stems, the sagebrush steppe
+# of the Great Basin, the Columbia Plateau, Wyoming's basins and the
+# Colorado Plateau, with the bunchgrasses between; and with it the silver
+# sage (A. cana) of the northern plains, the black sage (A. nova) of the
+# shallow stony soils, and the sand sage (A. filifolia) of the southern
+# plains' sands. Its flowers, in the autumn, are small and the wind's, and
+# not drawn. GBIF has 166 near Denver (and 135 of the sand sage, 69 of the
+# silver), 187 near Santa Fe (and 301 of the sand sage), 39 near
+# Flagstaff, and none near Phoenix or Sacramento; the 744 near Los Angeles
+# are of the Mojave's edge, not the coast's (whose own, the California
+# sagebrush, is the coastal sage scrub's: not here). The most on the
+# ordinary ground and the dry, fewer on the rock and in the hollows; none
+# where the pines close over it (Flagstaff, whose months are too wet for it).
+[[plant]]
+name = "big sagebrush"
+lineage = "sagebrushes"
+form = "sagebrush"
+cover = 0
+sites = { rock = 0.05, dry = 0.15, fresh = 0.2, moist = 0.06 }
+size = [0.8, 1.2]
+realms = ["western north america"]
+coldest = [-12, 3]
+warmest = [17, 26]
+wetness = [0.15, 0.75]
+
+# ---------------------------------------------------------------------------
 # The stations (Lexi, 9 December 2026: "Work on sectioning and adding realms to
 # combat the unrealistic blending of biomes, then add the interim animals and
 # plants that could be useful (like lacking American fir?)").
@@ -6829,6 +6956,29 @@ role = "dwarf shrub"
 age = 20
 sea = "wide"
 earth = "europe"
+
+# The wormwoods (Artemisia): some 500 kinds, the steppes' and the cold
+# deserts' most of all, from Central Asia, where the most of them live and
+# they began, some twenty million years ago or less, their small seeds on
+# the wind; to North America over the Bering land, and round the
+# Mediterranean to Arabia. Their dwarf shrubs are of this lineage, and the
+# American West's tall sagebrushes of their own, below.
+[[lineage]]
+name = "wormwoods"
+role = "dwarf shrub"
+age = 20
+sea = "narrow"
+earth = "central asia"
+
+# The sagebrushes (Artemisia's North American shrubs, the Tridentatae): a
+# lineage of the American West's own, some ten million years old or less
+# (the dating is loose), which crossed no sea.
+[[lineage]]
+name = "sagebrushes"
+role = "shrub"
+age = 10
+sea = "none"
+earth = "western north america"
 
 [[lineage]]
 name = "cottongrasses"

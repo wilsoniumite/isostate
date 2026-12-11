@@ -667,8 +667,9 @@ pub struct Plant {
 
 /// When a plant drawn with its flowers or its fruit (flora.rs `Form::blossoms`) shows them
 /// (`Place::shows`): as its place's months warm through two temperatures (°C), the lower first,
-/// as a flower of the ground's does, or, its fruit, as they cool through them, the higher first
-/// (`Place::bloom`); or through its place's rains, outside its dry season (`Place::dry_at`), as
+/// as a flower of the ground's does, or as they cool through them, the higher first, as the date
+/// palm's fruit and the wormwood's flowers of the late summer (`Place::bloom`), whichever it is
+/// that it shows (flora.rs `Form::fruits`); or through its place's rains, outside its dry season (`Place::dry_at`), as
 /// the catalogue says `blooms = "in the rains"`. A place on the equator is as warm in one month
 /// as the next, give or take a degree or two, and its rain makes its seasons: the Serengeti's
 /// sausage trees carry their fruit from the short rains to the middle of the year, and its
@@ -1184,19 +1185,20 @@ impl Place {
         }
     }
 
-    /// How far a plant or a flower that is in flower as the months warm through `blooms` (°C) is
-    /// in flower at a phase of the year, 0 to 1, on land `cold` degrees colder than the place's
-    /// months (sites.rs `cold_at`): in flower while the year rises (`rising`), from the first mark
-    /// to the second, coming out over its first two degrees and over by the second. As the
-    /// ground's shader has its flower's drifts bloom (terrain.wesl `conditions_ground`): Ballarat's
-    /// wattles are gold from late July to the middle of October, a month later on its hills.
+    /// How far a plant or a flower that shows its flowers or its fruit through `blooms` (°C) shows
+    /// them at a phase of the year, 0 to 1, on land `cold` degrees colder than the place's months
+    /// (sites.rs `cold_at`). Where `blooms` runs from the lower to the higher, while the year rises
+    /// (`rising`), from the first mark to the second, coming out over its first two degrees and
+    /// over by the second. As the ground's shader has its flower's drifts bloom (terrain.wesl
+    /// `conditions_ground`): Ballarat's wattles are gold from late July to the middle of October,
+    /// a month later on its hills.
     ///
-    /// A plant whose `blooms` runs from the higher to the lower shows its fruit, not its flowers
-    /// (isostate-gen flora.rs `Form::fruits`): in fruit while the year falls, from the first
-    /// mark to the second, coming over its first two degrees and gone by the second; and later on
-    /// colder land, which the summer's warmth takes the longer to ripen. Cairo's dates hang red
-    /// and yellow from the middle of August, as the year turns from its warmest, to the middle of
-    /// October.
+    /// Where it runs from the higher to the lower, while the year falls, from the first mark to
+    /// the second, coming over its first two degrees and gone by the second; and later on colder
+    /// land, which the summer's warmth takes the longer to bring on, flowers of the late summer as
+    /// fruit. Cairo's dates (isostate-gen flora.rs `Form::fruits`) hang red and yellow from the
+    /// middle of August, as the year turns from its warmest, to the middle of October; Hustai's
+    /// fringed sagewort is yellow with its flowers from early August into September.
     pub fn bloom(&self, [from, to]: [f32; 2], phase: f32, cold: f32) -> f32 {
         if from > to {
             let t = self.temperature_at(phase) + cold;
@@ -1958,9 +1960,9 @@ impl Catalogue {
                 return Err(format!("the plant \"{}\" has a cover of {c} on the sand ({} of its cover): it is a share, 0 to 1", p.name, p.sand));
             }
             let (realms, regions) = ranges_named(&p.realms, &format!("the plant \"{}\"", p.name))?;
-            // a plant drawn with its flowers says when it is in flower, and only one drawn so: as
-            // the months warm, the lower first; one drawn with its fruit (the date palm's dates)
-            // when it is in fruit, as they cool, the higher first; or either in its place's rains
+            // a plant drawn with its flowers or its fruit says when it shows them, and only one
+            // drawn so: as the months warm, the lower first, or as they cool, the higher first
+            // (`Place::bloom`), whichever it is that it shows; or in its place's rains
             let blooms = match p.blooms {
                 None => None,
                 Some(BloomsRow::Warmth(w)) => Some(Blooms::Warmth(w)),
@@ -1970,9 +1972,8 @@ impl Catalogue {
             match (form.blossoms(), blooms) {
                 (true, None) => return Err(format!("the plant \"{}\" is drawn as \"{}\", with its flowers, and says not when it is in flower (blooms)", p.name, p.form)),
                 (false, Some(_)) => return Err(format!("the plant \"{}\" says when it is in flower (blooms), but \"{}\" is drawn without flowers", p.name, p.form)),
-                (_, Some(Blooms::Warmth([a, b]))) if a == b || (a > b) != form.fruits() => {
-                    let (what, first) = if form.fruits() { ("in fruit, as the months cool,", "the higher") } else { ("in flower, as the months warm,", "the lower") };
-                    return Err(format!("the plant \"{}\" is {what} from {a} to {b} °C: {first} first", p.name));
+                (_, Some(Blooms::Warmth([a, b]))) if !(a.is_finite() && b.is_finite() && a != b) => {
+                    return Err(format!("the plant \"{}\" shows its flowers or its fruit from {a} to {b} °C: two temperatures, the lower first as the months warm, the higher as they cool", p.name));
                 }
                 _ => {}
             }
@@ -2919,10 +2920,13 @@ mod tests {
         assert!(share(&s, "camelthorn") > 0.1 && share(&s, "saxaul") > 0.0 && share(&s, "cactus") == 0.0 && share(&s, "saltbush and creosote") == 0.0, "{s:?}");
         // and no tree away from the rivers' water, not even the desert poplar
         assert_eq!(share(&s, "desert poplar") + share(&s, "russian olive"), 0.0, "{s:?}");
-        // the steppe's grass, the camelthorn where it gives out and a little of the sands'
-        // saxaul and calligonum, but not the shrubs of the desert's water under the land
+        // the steppe's grass and its wormwoods, the camelthorn where they give out and a little
+        // of the sands' saxaul and calligonum, but not the shrubs of the desert's water under the
+        // land
         let s = shares_at("Astrakhan");
-        assert!(share(&s, "oak") == 0.0 && s.iter().map(|x| x.1).sum::<f32>() < 0.2, "the steppe is grass: {s:?}");
+        let above: f32 = s.iter().filter(|x| x.0 != "desert wormwoods").map(|x| x.1).sum();
+        assert!(share(&s, "oak") == 0.0 && above < 0.2, "the steppe is grass and wormwood: {s:?}");
+        assert!(share(&s, "desert wormwoods") > 0.05, "{s:?}");
         assert!(share(&s, "camelthorn") > 0.05 && share(&s, "saxaul") < share(&s, "camelthorn") / 8.0, "{s:?}");
         assert!(share(&s, "saltcedar") == 0.0 && share(&s, "nitre bush and saltworts") == 0.0, "{s:?}");
         // the Mediterranean's dry summer keeps the deciduous oak out and lets the olive in
@@ -3306,18 +3310,19 @@ mod tests {
             assert!(daisies(d) < 0.5, "not in flower on day {:.0}: {}", d * 365.0, daisies(d));
         }
         // a plant drawn with its flowers and saying not when, one drawn without them saying when,
-        // and a season the wrong way round, are each said
+        // and a season of no length, are each said
         let row = plant_row;
         assert!(Catalogue::read(&row("wattle")).unwrap_err().contains("blooms"));
         assert!(Catalogue::read(&format!("{}blooms = [6, 12]\n", row("spruce"))).unwrap_err().contains("without flowers"));
-        assert!(Catalogue::read(&format!("{}blooms = [12, 6]\n", row("wattle"))).unwrap_err().contains("the lower first"));
+        assert!(Catalogue::read(&format!("{}blooms = [12, 12]\n", row("wattle"))).unwrap_err().contains("the lower first as the months warm"));
         assert_eq!(Catalogue::read(&format!("{}blooms = [6, 12]\n", row("wattle"))).unwrap().plants[0].blooms, Some(Blooms::Warmth([6.0, 12.0])));
-        // and a plant drawn with its fruit says when it is in fruit as the months cool, the
-        // higher first
+        // and as the months cool, the higher first, whether it is its fruit it shows or its
+        // flowers: the date palm's dates, and the wormwood's flowers of the late summer
         assert!(Catalogue::read(&row("date palm")).unwrap_err().contains("blooms"));
-        assert!(Catalogue::read(&format!("{}blooms = [24, 31]\n", row("date palm"))).unwrap_err().contains("the higher first"));
-        assert!(Catalogue::read(&format!("{}blooms = [24, 24]\n", row("date palm"))).unwrap_err().contains("the higher first"));
+        assert!(Catalogue::read(&format!("{}blooms = [24, 24]\n", row("date palm"))).unwrap_err().contains("the higher as they cool"));
         assert_eq!(Catalogue::read(&format!("{}blooms = [31, 24]\n", row("date palm"))).unwrap().plants[0].blooms, Some(Blooms::Warmth([31.0, 24.0])));
+        assert_eq!(Catalogue::read(&format!("{}blooms = [24, 31]\n", row("date palm"))).unwrap().plants[0].blooms, Some(Blooms::Warmth([24.0, 31.0])));
+        assert_eq!(Catalogue::read(&format!("{}blooms = [18, 9]\n", row("wormwood"))).unwrap().plants[0].blooms, Some(Blooms::Warmth([18.0, 9.0])));
         // or in its place's rains, which no other name says
         assert_eq!(Catalogue::read(&format!("{}blooms = \"in the rains\"\n", row("date palm"))).unwrap().plants[0].blooms, Some(Blooms::Rains));
         assert!(Catalogue::read(&format!("{}blooms = \"in the spring\"\n", row("wattle"))).unwrap_err().contains("in the rains"));
@@ -3890,7 +3895,7 @@ mod tests {
         assert_eq!((place.realm, place.region, place.rock.as_str(), place.has_winter(), place.has_dry_season()), (Some(Realm::Palearctic), Some(Region::CentralAsia), "granite", true, false));
         assert_eq!(place.shaded, Some([1390.0, 1490.0]));
         let plant = |name: &str| cat.plants.iter().find(|p| p.name == name).unwrap_or_else(|| panic!("no plant {name}"));
-        let ours = ["laurel poplar", "asian white birch", "siberian elm", "siberian willows", "caragana and spiraea"];
+        let ours = ["laurel poplar", "asian white birch", "siberian elm", "siberian willows", "caragana and spiraea", "fringed sagewort"];
         let [rock, dry, fresh, moist, wet, shore] = on_each("Hustai");
         for s in [&rock, &dry, &fresh, &moist, &wet, &shore] {
             for (name, x) in s.iter() {
@@ -3898,7 +3903,9 @@ mod tests {
             }
         }
         assert!(most(&rock, "caragana and spiraea") && share(&rock, "siberian elm") > 0.0, "{rock:?}");
-        assert!(most(&dry, "caragana and spiraea") && share(&dry, "siberian elm") > 0.0, "{dry:?}");
+        // the fringed sagewort the most of the open steppe's, the grazed steppe's own (the
+        // eighty-first round), the caragana with it
+        assert!(most(&dry, "fringed sagewort") && share(&dry, "caragana and spiraea") > 0.0 && share(&dry, "siberian elm") > 0.0, "{dry:?}");
         assert!(most(&fresh, "asian white birch") && share(&fresh, "asian white birch") / sum(&fresh) > 0.8, "{fresh:?}");
         for s in [&dry, &moist, &wet, &shore] {
             assert_eq!(share(s, "asian white birch"), 0.0, "{s:?}");
@@ -3916,6 +3923,12 @@ mod tests {
         let caragana = plant("caragana and spiraea");
         let blooms = caragana.blooms.expect("the caragana says when it is in flower");
         for (m, d, out) in [(4, 15.0, false), (5, 15.0, true), (6, 1.0, true), (7, 1.0, false), (8, 15.0, false), (9, 15.0, false)] {
+            assert_eq!(place.shows(blooms, day(m, d), 0.0) >= 0.5, out, "on {d} {m}");
+        }
+        // the fringed sagewort yellow with its flowers as the months cool through 20 to 10 °C,
+        // from the end of July into September, and not as they warm through the same in June
+        let blooms = plant("fringed sagewort").blooms.expect("the sagewort says when it is in flower");
+        for (m, d, out) in [(6, 15.0, false), (7, 1.0, false), (8, 15.0, true), (9, 1.0, true), (9, 25.0, false), (10, 15.0, false)] {
             assert_eq!(place.shows(blooms, day(m, d), 0.0) >= 0.5, out, "on {d} {m}");
         }
         // the stellera over the steppe in June

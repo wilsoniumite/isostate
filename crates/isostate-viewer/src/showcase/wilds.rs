@@ -2295,10 +2295,12 @@ mod tests {
     /// dry, the most of it by far; the slopes over its ridge's upper heights that face from the
     /// afternoon's sun fresh, the birch woods', a little of it (`sites::shade_of`); the granite's
     /// crags and crests rock; the Tuul's floodplain and the valleys' floors moist, their banks the
-    /// shore. Its own plants alone, each of them: the caragana the most, and the most of the rock's
-    /// and the dry ground's; the birch the most of the fresh ground's and on no other ground but a
+    /// shore. Its own plants alone, each of them: the fringed sagewort the most, and the most of the
+    /// dry ground's (the eighty-first round), the caragana the most of the rock's and the most of
+    /// the rest; the birch the most of the fresh ground's and on no other ground but a
     /// few on the rock; the Siberian willows the shore's, the elm and the poplar among them; as
-    /// thickly grown as its plants would have it; the caragana drawn in flower, the only one. Its
+    /// thickly grown as its plants would have it; the caragana and the sagewort drawn in flower,
+    /// the only ones (each in its own weeks, `Place::bloom`). Its
     /// seven animals in summer, and in winter all but the marmots, asleep in their burrows; as
     /// many as their densities and the land say in summer, give or take what coming in groups
     /// makes of it; the takhi in their harems with their foals, the maral's stags with their
@@ -2336,27 +2338,31 @@ mod tests {
         let near: Vec<Option<Site>> = (0..25).map(|t| site(west.x + 0.0625 * (t % 5) as f32 - 0.125, west.y + 0.0625 * (t / 5) as f32 - 0.125)).collect();
         eprintln!("by the West forest's mark: {near:?}");
         assert!(near.contains(&Some(Site::Fresh)), "{near:?}");
-        // its own plants, each of them, and nothing else; the caragana the most
-        let ours = ["caragana and spiraea", "asian white birch", "siberian elm", "siberian willows", "laurel poplar"];
+        // its own plants, each of them, and nothing else; the sagewort the most, the caragana the
+        // most of the rest
+        let ours = ["caragana and spiraea", "asian white birch", "siberian elm", "siberian willows", "laurel poplar", "fringed sagewort"];
         for name in ours {
             assert!(n(name) > 0, "no {name}: {said:?}");
         }
         for p in cat.plants.iter().filter(|p| !ours.contains(&p.name.as_str())) {
             assert_eq!(n(&p.name), 0, "{}: {said:?}", p.name);
         }
-        assert!(counts.iter().all(|&c| c <= n("caragana and spiraea")), "{said:?}");
+        assert!(counts.iter().all(|&c| c <= n("fringed sagewort")), "{said:?}");
+        assert!(counts.iter().all(|&c| c <= n("caragana and spiraea") || c == n("fringed sagewort")), "{said:?}");
         // (of the slots: each takes the first plant whose chance it falls under, `shares_on`)
         let most_on = |s: Site| most_of(cat, &cat.shares_on(&c, s));
         assert_eq!(
             [Site::Rock, Site::Dry, Site::Fresh, Site::Shore].map(most_on),
-            ["caragana and spiraea", "caragana and spiraea", "asian white birch", "siberian willows"].map(String::from)
+            ["caragana and spiraea", "fringed sagewort", "asian white birch", "siberian willows"].map(String::from)
         );
         let birch = at("asian white birch");
         for s in Site::ALL {
             assert_eq!(cat.shares_on(&c, s)[birch] > 0.0, matches!(s, Site::Rock | Site::Fresh), "the birch on {}", s.name());
         }
         as_thickly_grown(cat, place, &sites, counts.iter().sum(), thinned, &said);
-        assert!(!blossom.is_empty() && blossom.iter().all(|b| b.plant == at("caragana and spiraea") && !b.mesh.is_empty()), "the caragana's flowers, the only ones");
+        let flowering = [at("caragana and spiraea"), at("fringed sagewort")];
+        assert!(blossom.iter().all(|b| flowering.contains(&b.plant) && !b.mesh.is_empty()), "the caragana's flowers and the sagewort's, the only ones");
+        assert!(flowering.iter().all(|&p| blossom.iter().any(|b| b.plant == p)), "the caragana's flowers and the sagewort's, both");
         assert_eq!(thicket.roosts(), 0, "none to sit in");
         // the animals in summer and in winter
         let [summer, winter, _] = animals(w, cat, &site, &metres, &sites, &cold, &thicket);
