@@ -16,9 +16,9 @@ Nothing here touches the game. The crate is matter's, and the old rule is still 
 ## In short
 
 - **Both faults are mended, and the mend is shown to hold.** When the market starts at the programme's answer
-  with the programme's own activity as its supply scale, nothing moves but rounding: every running row breaks even, every
-  priced good is made as fast as it is asked for, and every full site's rent is what its own row can bid. That
-  is a test (`tests/bench.rs`), not a measured start.
+  with the programme's own activity as its supply scale, nothing moves but rounding: every running row breaks
+  even, every priced good is made as fast as it is asked for, and every full site's rent is what its own row can
+  bid. That is a test (`tests/bench.rs`), not a measured start.
 - **From the game's start the rule does not find the programme on matter's real menus within the game's 300
   years.** On the smallest menu (s1-4types) it comes within 1 per cent of the programme's prices and hours at
   1800 and 1850, warm from the decade before, after 28 to 135 months, and stays there from month 221 to 759. It
@@ -33,8 +33,8 @@ Nothing here touches the game. The crate is matter's, and the old rule is still 
   good that a row still asks for a trickle of, with nothing made, rises in price without end, there being no
   door abroad for it and no ceiling.
 - **A round costs 0.36 to 0.91 ms on s1-4types and 3 to 11 ms on s1-all** (the median of five runs), so twelve
-  months cost 4 to 11 ms and 36 to 126 ms. Matter's market, a year at s1-4types: it does not come within 1 per cent
-  from 1850's state in 3,600 months, which takes 1.3 to 3.3 s in all.
+  months cost 4 to 11 ms and 36 to 126 ms. Matter's market, a year at s1-4types: it does not come within 1 per
+  cent from 1850's state in 3,600 months, which take 1.3 to 3.3 s in all.
 
 ## What was built
 
