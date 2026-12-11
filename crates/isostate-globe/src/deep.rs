@@ -51,9 +51,20 @@ pub struct Deep {
     pub flex_km: f64,
     pub flex_sea_km: f64,
     /// The rivers' load is spread over the sea about each mouth over this
-    /// width, km, and laid up to this depth below the sea, m.
+    /// width, km, and laid up to this depth below the sea, m; the rest is
+    /// lost to the deep. With `delta` the rivers' load no longer reads them
+    /// (the dust laid as loess is still spread over `shelf_km`).
     pub shelf_km: f64,
     pub shelf_top_m: f64,
+    /// A delta's front in deep time (lowland-c), off as the game comes: the
+    /// load each mouth brings to the sea builds the sea floor up to the
+    /// river's flood height, nearest the mouth first, with a front at
+    /// `Wear::front_deg` down to its foot, as the 500 m wear's does with
+    /// `Wear::delta` (`wear::front`); what reaches the ocean floor deeper than
+    /// the ice age's fall of the sea is booked to the deep. Written into a
+    /// planet's settings only when on, so that a kept planet keeps its name.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub delta: bool,
     /// Before each stretch's wear, hollows the plates' carrying of the relief
     /// broke into the land are filled, each cell by at most this, m (0, none).
     pub pit_m: f64,
@@ -130,6 +141,7 @@ impl Default for Deep {
             flex_sea_km: 80.0,
             shelf_km: 30.0,
             shelf_top_m: 20.0,
+            delta: false,
             pit_m: 50.0,
             leave_fine: true,
             fine_rebound: true,
@@ -163,7 +175,9 @@ pub struct Stretch {
     /// the rebound; and the floods that fill the pits and measure the hollows.
     pub parts_s: [f64; 5],
     /// km³: rock worn off the land, laid on land (rivers, lakes, playas),
-    /// laid on the shelf, lost to the deep, and blown off dry basins as dust.
+    /// laid on the shelf (with `Deep::delta`, on the front), lost to the deep
+    /// (with the delta, passed beyond the front's foot to the ocean floor),
+    /// and blown off dry basins as dust.
     pub worn_km3: f64,
     pub land_km3: f64,
     pub shelf_km3: f64,

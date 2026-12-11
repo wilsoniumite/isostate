@@ -1748,7 +1748,11 @@ impl DeepSpreads {
 /// given (mm a year on `cg`), with each cell's erodibility (`erod`, against
 /// sandstone's; loose cover twice as soft). What the rivers bring to the sea
 /// is laid on the shelf near their mouths, spread over `d.shelf_km`, up to
-/// `d.shelf_top_m` below the sea, the rest lost to the deep. After each step
+/// `d.shelf_top_m` below the sea, the rest lost to the deep; with
+/// `d.delta`, each mouth's load builds a delta's front (`front`) instead,
+/// which ends where the ocean floor (`ocean`, the crust that does not float)
+/// lies deeper than `deep_m` below the sea, and what passes it is booked to
+/// the deep. After each step
 /// the ground rebounds by `d.rebound` of the mass taken off the land, spread
 /// over the land within `d.flex_km`, and the sea floor sinks by as much of
 /// what was laid on it, spread over the sea within `d.flex_sea_km`: each on
@@ -1759,7 +1763,7 @@ impl DeepSpreads {
 /// empty: part B), the rock wears `d.cover` times faster while its cover
 /// lasts (`erod` is the basement's), loose cover laid in the wear included.
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn deep_wear(grid: &Grid, z: Vec<f64>, cg: &Grid, run_mm: &[f32], ev_mm: &[f32], erod: &[f32], d: &crate::deep::Deep, sp: &DeepSpreads, ws: &Wear, myr: f64, steps: usize, wander: Wander, rough: Option<u64>, rise: &[f32], cover: &[f32]) -> DeepOut {
+pub(crate) fn deep_wear(grid: &Grid, z: Vec<f64>, cg: &Grid, run_mm: &[f32], ev_mm: &[f32], erod: &[f32], d: &crate::deep::Deep, sp: &DeepSpreads, ws: &Wear, myr: f64, steps: usize, wander: Wander, rough: Option<u64>, rise: &[f32], cover: &[f32], ocean: &[bool], deep_m: f64) -> DeepOut {
     let n = grid.cells();
     let centre = centres(grid);
     let mut z = z;
@@ -1790,8 +1794,8 @@ pub(crate) fn deep_wear(grid: &Grid, z: Vec<f64>, cg: &Grid, run_mm: &[f32], ev_
         spill: d.spill,
         spilt: 0.0,
         blown: if d.spill { vec![0.0; n] } else { Vec::new() },
-        ocean: Vec::new(),
-        deep_m: 0.0,
+        ocean: if d.delta { ocean.to_vec() } else { Vec::new() },
+        deep_m,
         to_sea: 0.0,
         front: 0.0,
         front_sed: 0.0,
@@ -1855,7 +1859,30 @@ pub(crate) fn deep_wear(grid: &Grid, z: Vec<f64>, cg: &Grid, run_mm: &[f32], ev_
         // the load brought to the sea, laid on the shelf about each mouth: the
         // spread is a mean, so what it would lay beyond what came is not laid
         let to_sea: f64 = lv.lost.iter().sum();
-        if to_sea > 0.0 {
+        if to_sea > 0.0 && !lv.ocean.is_empty() {
+            // with the delta (`Deep::delta`), each mouth builds its front, the
+            // mouths in the order of their cells, its top the sea plus one
+            // bankfull depth of the rivers that reach it (as in the 500 m wear)
+            let mut q = vec![0.0f64; n];
+            for c in 0..n {
+                let rc = r.rcv[c];
+                if !sea[c] && r.lake[c] == NONE && rc != NONE && sea[rc as usize] {
+                    q[rc as usize] += r.q[c].max(0.0) as f64;
+                }
+            }
+            let tan = ws.front_deg.to_radians().tan();
+            let mut s = Search::new(n);
+            let (f0, d0) = (lv.front, lv.deep);
+            for c in 0..n {
+                let m3 = lv.lost[c];
+                if m3 > 0.0 {
+                    front(&mut lv, &mut s, c, m3, ws.depth_c * q[c].powf(ws.depth_f), tan);
+                }
+            }
+            shelf += lv.front - f0;
+            deep += lv.deep - d0;
+            lv.lost.iter_mut().for_each(|v| *v = 0.0);
+        } else if to_sea > 0.0 {
             let t: Vec<f32> = (0..n).map(|c| (lv.lost[c] / area[c]) as f32).collect();
             let want = sp.shelf.within(grid, &t, &sea);
             let lay: Vec<f64> = (0..n).map(|c| if sea[c] { (want[c] as f64).min((-d.shelf_top_m - lv.z[c]).max(0.0)) } else { 0.0 }).collect();

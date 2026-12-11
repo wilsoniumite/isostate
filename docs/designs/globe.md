@@ -1809,3 +1809,44 @@ What it says:
 - **Where a bay lies between ranges, the rivers fill it.** Planet 8's bay becomes a plain running up between its two ranges, and its played area goes from Saxony's flatness (6 per cent level in the best square) to Bohemia's (46); its farmed land's rough links fall from 39 to 17 per cent. Planets 3 and 7 gain likewise in place.
 - **On planets 2 and 6 the lowland gets rougher:** the plain by the coast stands about 50 m higher and the rivers have cut into it, so their best squares fall from 18 and 40 per cent to 0 and 1. Why is not yet known; a likely cause is that the plain behind an advancing coast rises at the slope the rivers carry their load on, which for small streams is steep (0.02 over the root of their area in km²).
 - **Taken together the played areas move little:** low links over 53 m fall by 2 and 5 points, level links rise by 2, the broad tilt by 2 m. The arcs (above) did more; the deltas add plains on top of whatever land the plates make, and the last step measures them together.
+
+### A delta's front in deep time (`deep.delta`, off)
+
+Deep time's rivers wear every era of the plates ("Deep time A", above). What they bring to the sea is spread over 30 km of sea about each mouth (`deep.shelf_km`) and laid up to 20 m under the sea (`deep.shelf_top_m`); what the spread has no room for is lost to the deep. So no era ever builds land at a coast: the shelf stops 20 m short of the sea. The third step of the four puts the 500 m wear's front (above) in its place, born off.
+
+**The rule.** With `deep.delta` on, each mouth's load in each step of an era's wear builds its front as in the 500 m wear: up to the sea plus one bankfull depth of the rivers reaching that mouth, nearest the mouth first, with a front at `wear.front_deg` (3 degrees) down to its foot. The mouths are built in the order of their cells. What full lakes pass down their outlets to the sea joins the front of the mouth it reaches. The shelf's spread, its depth and the loss to the deep are then not read for the rivers' load; `deep.shelf_km` is still the width over which the dust of dry basins is laid as loess.
+
+**The deep.** The front ends, and what it would lay is booked to the deep, where the sea floor lies more than the ice age's fall of the sea (120 m) under the era's sea over crust that does not float, as in the 500 m wear, so that both wears end their shelves at one depth. In deep time it also ends over a trench's trough. The plates' heights pull the riding plate down by up to 2,500 m within 60 km of a trench, a depth held by the plate going down and not by the crust beneath. The first build let the front fill those troughs. Deep time carries the worn surface's departure from the plates' heights with the crust, as relief, so a trough filled with 2.5 km of sediment kept its fill after the trench had moved on, and a later collision lifted it higher still: planet 6 had 137 cells over 7 km before its 500 m wear and a top of 11.5 km (52 cells and 8.8 km with the delta off). With the trough as the deep it has 25 cells over 7 km and a top of 7.7 km. Earth's trenches take most of what reaches them down with the plate, or scrape it into a wedge.
+
+**The books.** Each era's line (`deep::Stretch`) keeps its meaning with the delta on: worn, kept on land, on the front (`shelf_km3`), passed to the deep, and dust, in km³. They balance to within 0.4 to 0.6 per cent an era, as they do today (`tests/lowland.rs` holds 1 per cent on the small planet, every era). On planet 1, of 420,000 to 670,000 km³ worn an era, the front keeps 30,000 to 48,000 where the shelf kept 200,000 to 305,000; nine tenths go to the deep, as in the 500 m wear. Deep time's wear takes about 5 s more on the clock (planet 1: 12.7 against 17.5 s; these numbers from before the trough was made the deep).
+
+**Asleep.** `deep.delta` is written into a planet's settings only when on: the small planet's fingerprints are main's, the names of planets 1 to 8 and the gate's eight are unchanged, and the game's sweeps on both starts and on the gate's eight differ from main in no fact.
+
+**What it does.** Deep time's own land, before the 500 m wear, stands much lower with the delta: on planets 1 to 6, 17 to 23 per cent of it is under 200 m, against 5 per cent on planet 1 without; planet 1's median falls from 643 to 516 m (the globe's `deep` example, measured before the trough was made the deep). Through the whole making and played to 1800 (`lowland --arms "today:;delta:wear.delta=true;deltas:wear.delta=true,deep.delta=true"`), on planets 1 to 8 and the gate's eight:
+
+| | today | delta | deltas | Earth |
+|---|---|---|---|---|
+| land, share of the surface | 32.7 / 32.3 % | 34.9 / 34.3 | 31.2 / 30.6 | 29 |
+| land under 200 m | 23.6 / 20.6 % | 25.8 / 22.0 | 25.6 / 20.6 | 28 to 30 |
+| land under 500 m | 49.3 / 45.2 % | 53.0 / 49.2 | 52.2 / 47.2 | 56 to 60 |
+| median height | 513 / 572 m | 459 / 510 | 472 / 546 | 376 to 417 |
+| land over 2 km | 6.0 / 6.7 % | 5.3 / 5.9 | 5.7 / 7.8 | 6 |
+| low links over 53 m | 15.9 / 20.8 % | 14.0 / 15.9 | 20.5 / 15.8 | 0 to 1 |
+| level cells, best 40 km square | 32 / 28 % | 31 / 35 | 20 / 34 | Kantō 100 ... Saxony 13 |
+| level links at 9 km | 18.8 / 19.2 % | 21.0 / 20.8 | 16.4 / 16.7 | 16 to 71 |
+| lived-on links over 53 m, 1800 | 20.2 / 17.4 % | 19.0 / 18.2 | 25.7 / 20.9 | lowlands 0 to 7 |
+| broad tilt, lived on, 1800 | 19.2 / 18.8 m | 17.4 / 17.2 | 20.8 / 17.9 | lowlands 1 to 4 |
+| copper, gold within 300 m, planets 1 to 8 | 0.64, 0.29 % | 0.64, 0.29 | 0.59, 0.23 | |
+| limestone and chalk at the surface | 16.8 / 13.9 % | 16.0 / 13.1 | 14.4 / 11.3 | |
+| islands of 50 to 5,000 km² | 44 / 42 | 44 / 42 | 37 / 31 | |
+
+("Delta" is the 500 m wear's front alone, "deltas" both fronts. Means of the planets, link shares pooled; planets 1 to 8 first, the gate's eight after the stroke. All three arms were played under the same game rules, those of main on 10 December with the height in metres on.)
+
+What it says:
+
+- **Deep time's deltas build land, but little of it reaches the played world.** Deep time's land is a fifth lower at its median, yet after the 500 m wear the planets hold no more land under 200 m than with the 500 m front alone (25.6 against 25.8 per cent; 20.6 against 22.0), and the land is about 3.7 points of the surface smaller, near Earth's 29.
+- **The broad shelves go.** Today's spread laid every mouth's load thinly over 30 km to 20 m under the sea, which built platforms along the coasts, and the 500 m wear's front then filled them into plains. The front keeps its load by the mouth and sends nine tenths past the shelf's edge, so the coasts between the mouths face deep water (the pale shallows in the planets' pictures are fewer), and the 500 m front has less to fill. Earth's shelves are spread along their coasts by the waves and the sand they drift alongshore, which neither wear has.
+- **The played areas get rougher on planets 1 to 8 and stay about as they were on the gate's eight.** Each arm with deep time's delta is a different planet (deep time's wear goes into the crust), and the search finds its played area elsewhere: on planets 6 and 13 in high ground (best squares 0 and 4 per cent), on 12, 21 and 22 on a plain (44, 62 and 89 per cent). Taken together it does less than the 500 m front alone.
+- **What is lost:** islands fall by a sixth to a quarter (why is not yet looked into), limestone at the surface by about 2 points, gold within 300 m by a fifth on planets 1 to 8. Land over 2 km rises on the gate's eight (5.9 to 7.8 per cent): likely the relief deep time carries with the crust, which still lifts some basins filled over continental crust (planet 6's highest cell after the mend had 4 km laid in a basin and then three collisions), if less than before the trough was made the deep.
+
+So deep time's front, as built, is not yet a case for model 2. It may become one with the fourth step, if the ice-age sea stands low only while the ice is large (a sea 120 m down for most of the 500 m wear's years lets the rivers cut the plains deep time built), or with a shelf spread along its coast by the waves. It should be measured again among the last step's arms rather than switched on on these numbers.
