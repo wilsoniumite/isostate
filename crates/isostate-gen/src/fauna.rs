@@ -10,7 +10,10 @@
 //! Hustai, the takhi, maral, tarbagan marmot, Mongolian gazelle and corsac; and with the Tarim's
 //! poplar forest, the Yarkand deer and the goitered gazelle; with the tundra, Svalbard's reindeer,
 //! arctic fox, rock ptarmigan and barnacle goose; and with the tropical dry forest, Tadoba's
-//! sambar, gaur, sloth bear and grey langur), for the showcase's real places: the viewer's catalogue of living things
+//! sambar, gaur, sloth bear and grey langur; and, 11 December, the second of the missing biota
+//! Lexi asked for, the large grazers of the cold and the dry: the Bactrian camel and the
+//! dromedary, the bison and the wisent, the musk ox, the guanaco and the vicuña), for the
+//! showcase's real places: the viewer's catalogue of living things
 //! (`assets/living.toml`) says where each lives and when, and the showcase walks them about.
 //! Each is a handful of blocks, as plain as the
 //! game's horses (the viewer's carts), and drawn half again as large as a horse is beside the
@@ -314,10 +317,44 @@ pub enum Form {
     /// grey above and paler beneath, its head pale about its black face, its hands and feet black;
     /// walking on all fours, its long tail held up in an arch over its back
     Langur,
+    /// the Bactrian camel (Camelus bactrianus, and the wild camel of the Gobi and the Lop Nur,
+    /// C. ferus): high on its long legs, its long neck forward and down from its chest and up
+    /// again to its head, two humps on its back; brown, thick and darker in winter, when long dark
+    /// hair hangs from its throat and its forearms and stands on its humps and its crown, and
+    /// moulting to a shorter, paler coat in summer
+    BactrianCamel,
+    /// the dromedary (Camelus dromedarius), of the Sahara, Arabia and the Horn of Africa, and
+    /// feral in Australia's deserts: the Bactrian's shape, a little higher on its longer legs,
+    /// with one hump in the middle of its back; sandy fawn, short-haired the year round
+    Dromedary,
+    /// the American bison (Bison bison), of the plains and the northern forests: its great head
+    /// held low under a mop of long hair, a beard at its chin, a hump high over its shoulders and
+    /// its back falling to a small rump; a cape of long dark hair over its head, hump and
+    /// forelegs to their knees, its hindquarters paler and short-haired, the more so as it sheds
+    /// in summer; its short black horns curving up; the bulls larger, the calves red-brown
+    Bison,
+    /// the wisent (Bison bonasus), the European bison of Białowieża and the Caucasus: the
+    /// bison's shape on longer legs, its hump lower, its head carried higher, its horns longer and
+    /// turned forward, its coat more of a piece and its beard and chaps slighter
+    Wisent,
+    /// the musk ox (Ovibos moschatus), of the Arctic's tundra: low and broad, its coat of long
+    /// dark guard hair hanging in a skirt nearly to the ground, a hump over its shoulders and a
+    /// pale saddle behind it, its short legs pale below the skirt; its head held low, the horns
+    /// down beside its face and hooking out and up at their points, the bull's meeting in a boss
+    /// across his brow
+    MuskOx,
+    /// the guanaco (Lama guanicoe), of the Andes, Patagonia and the Atacama's edges: slender, on
+    /// long thin legs, its long neck upright and its small head grey-black, its ears long and
+    /// pointed; cinnamon above and white beneath and down the front of its neck, its short tail
+    /// held down
+    Guanaco,
+    /// the vicuña (Vicugna vicugna), of the high Andes' grasslands: the guanaco's shape a sixth
+    /// smaller, a paler cinnamon to its face, with a bib of long white hair on its chest
+    Vicuna,
 }
 
 impl Form {
-    pub const ALL: [Form; 60] = [
+    pub const ALL: [Form; 67] = [
         Form::Moose,
         Form::RoeDeer,
         Form::Fox,
@@ -378,6 +415,13 @@ impl Form {
         Form::Gaur,
         Form::SlothBear,
         Form::Langur,
+        Form::BactrianCamel,
+        Form::Dromedary,
+        Form::Bison,
+        Form::Wisent,
+        Form::MuskOx,
+        Form::Guanaco,
+        Form::Vicuna,
     ];
 
     pub fn name(self) -> &'static str {
@@ -442,6 +486,13 @@ impl Form {
             Form::Gaur => "gaur",
             Form::SlothBear => "sloth bear",
             Form::Langur => "grey langur",
+            Form::BactrianCamel => "bactrian camel",
+            Form::Dromedary => "dromedary",
+            Form::Bison => "bison",
+            Form::Wisent => "wisent",
+            Form::MuskOx => "musk ox",
+            Form::Guanaco => "guanaco",
+            Form::Vicuna => "vicuña",
         }
     }
 
@@ -459,10 +510,11 @@ impl Form {
     /// tusks, the lions with their manes and the ostrich's cocks in black and white; at Hustai the
     /// Mongolian gazelle's bucks with their horns, at the Tarim the goitered gazelle's, with
     /// their horns and their swollen throats, and at Tadoba the gaur's bulls, near black and
-    /// heavier of horn than the brown cows.
+    /// heavier of horn than the brown cows; and the bison's and the wisent's bulls, larger and
+    /// heavier of horn, and the musk ox's, larger, their horns meeting in a boss across the brow.
     pub fn males_apart(self) -> bool {
         self.antlered()
-            || matches!(self, Form::WildBoar | Form::Kangaroo | Form::ThomsonsGazelle | Form::Impala | Form::Buffalo | Form::Elephant | Form::Lion | Form::Ostrich | Form::MongolianGazelle | Form::GoiteredGazelle | Form::Gaur)
+            || matches!(self, Form::WildBoar | Form::Kangaroo | Form::ThomsonsGazelle | Form::Impala | Form::Buffalo | Form::Elephant | Form::Lion | Form::Ostrich | Form::MongolianGazelle | Form::GoiteredGazelle | Form::Gaur | Form::Bison | Form::Wisent | Form::MuskOx)
     }
 
     /// Whether it hops (`Animal::stride` is a hop's): the kangaroo, the wallaby, the rabbit and the
@@ -564,6 +616,15 @@ impl Form {
                 Form::SlothBear => 0.019,
                 // (its long tail up over its back)
                 Form::Langur => 0.0165,
+                Form::BactrianCamel => 0.046,
+                Form::Dromedary => 0.046,
+                // (a cow's: a bull is a seventh again as long)
+                Form::Bison => 0.033,
+                Form::Wisent => 0.033,
+                // (a cow's: a bull is a tenth again as long)
+                Form::MuskOx => 0.027,
+                Form::Guanaco => 0.026,
+                Form::Vicuna => 0.022,
             }
     }
 }
@@ -2718,6 +2779,258 @@ pub fn animal(solid: &mut MeshBuf, site: &Site, a: &Animal, pal: &Palette) {
                 b.block(curve(lengths[k]), curve(lengths[k + 1]), [w, w], [w - 0.0001, w - 0.0001], coat, k == 3);
             }
         }
+        Form::BactrianCamel | Form::Dromedary => {
+            let young = a.size < YOUNG;
+            let two = a.form == Form::BactrianCamel;
+            // the Bactrian's coat brown, thicker and darker in winter, its long hair darker still;
+            // the dromedary's sandy and short the year round; their muzzles pale
+            let (coat, wool, pale) = if two {
+                (var(mix(*f.bactrian, *f.bactrian_winter, a.coat)), *f.bactrian_wool, *f.bactrian_pale)
+            } else {
+                (var(*f.dromedary), *f.dromedary, *f.dromedary_pale)
+            };
+            // how long the Bactrian's long hair is: some in summer, the most in winter, none on a
+            // calf or a dromedary
+            let shag = if two && !young { 0.4 + 0.6 * a.coat } else { 0.0 };
+            // (the dromedary stands a little higher on its longer legs)
+            let y = if two { 0.0 } else { 0.0008 };
+            // the long legs, and the Bactrian's forearms in their long hair
+            let (fore, track, top, w) = (0.0098, 0.0027, 0.0176 + y, 0.0021);
+            b.legs([fore, -0.0104], track, top, -0.0012, w, 0.0036 * step, shade(coat, 0.95));
+            if shag > 0.0 {
+                for (z, sign) in [(track, 1.0), (-track, -1.0)] {
+                    let (from, to) = (v(fore, top, z), v(fore + 0.0036 * step * sign, -0.0012, z));
+                    let thick = w + 0.0012 + 0.001 * shag;
+                    b.lump(from.lerp(to, 0.08), from.lerp(to, 0.3 + 0.1 * shag), thick, thick, wool);
+                }
+            }
+            // the body, deepest at the chest, the withers lower than the humps
+            let trunk = Trunk { from: v(-0.0128, 0.0214 + y, 0.0), to: v(0.0118, 0.0204 + y, 0.0), a: [0.0076, 0.0094], b: [0.0086, 0.0104] };
+            b.trunk(&trunk, coat);
+            // the humps, rounded: the Bactrian's two over its shoulders and its loins, the
+            // dromedary's one over the middle of its back; a calf's low; long hair on the
+            // Bactrian's tops
+            let humps: &[(f32, [f32; 2])] = if two { &[(0.0044, [0.0068, 0.0072]), (-0.0064, [0.0068, 0.0072])] } else { &[(-0.0008, [0.0076, 0.013])] };
+            for &(x, [across, long]) in humps {
+                let foot = v(x, 0.0248 + y, 0.0);
+                let (mid, crest) = (foot + Vec3::Y * 0.0052, foot + Vec3::Y * 0.0082);
+                let (waist, top) = ([across * 0.82, long * 0.76], [across * 0.45, long * 0.36]);
+                if young {
+                    // (a calf's in one piece, no finer than the far view draws)
+                    b.taper(foot, foot + Vec3::Y * 0.0037, [across, long], top, coat);
+                    continue;
+                }
+                b.taper(foot, mid, [across, long], waist, coat);
+                b.taper(mid, crest, waist, top, coat);
+                if shag > 0.0 {
+                    b.lump(crest - Vec3::Y * 0.0018, crest + Vec3::Y * (0.0004 + 0.0008 * shag), across * 0.6, long * 0.55, wool);
+                }
+            }
+            // the long neck, forward and down from the chest and up again to the head, held high
+            // to watch or reaching down to the ground's shrubs
+            let head = Head::between([v(0.0236, 0.0328 + y, 0.0), v(0.0236, 0.0078, 0.0)], [-0.12, -1.35], 0.0082, h);
+            let base = v(0.0106, 0.0218 + y, 0.0);
+            let bend = v(0.0186, 0.021 + y, 0.0).lerp(v(0.0196, 0.0138, 0.0), h);
+            let throat = head.at(0.14, -0.0006, 0.0);
+            let waist = [0.0042, 0.0054];
+            b.taper(base, bend + (bend - base).normalize() * 0.0012, [0.0052, 0.0078], waist, coat);
+            b.taper(bend - (throat - bend).normalize() * 0.0012, throat, waist, [0.0036, 0.0046], coat);
+            if shag > 0.0 {
+                // the Bactrian's long hair hanging under its neck, and on its crown
+                let deep = 0.0016 + 0.003 * shag;
+                let (p, q) = (base.lerp(bend, 0.3), bend);
+                b.taper(p - Vec3::Y * (0.0024 + deep * 0.5), q - Vec3::Y * (0.0018 + deep * 0.4), [0.0036, deep], [0.0032, deep * 0.8], wool);
+                b.taper(head.at(-0.04, 0.0022, 0.0), head.at(0.3, 0.0018, 0.0), [0.0034, 0.0016 + 0.0012 * shag], [0.003, 0.0014 + 0.001 * shag], wool);
+            }
+            // the long head, its muzzle pale and its lip over its chin
+            b.taper(head.at(-0.06, 0.0, 0.0), head.at(0.6, -0.0004, 0.0), [0.0038, 0.0046], [0.003, 0.0034], coat);
+            b.taper(head.at(0.56, -0.0006, 0.0), head.at(1.0, -0.0009, 0.0), [0.003, 0.0034], [0.0027, 0.003], pale);
+            // its small round ears, set back and out to the sides
+            for side in [1.0, -1.0] {
+                let out = Vec3::Z * side;
+                let root = head.at(0.06, 0.0016, 0.0013 * side);
+                let toward = (Vec3::Y * 0.5 + head.up * 0.2 + out * 0.6 - head.dir * 0.45).normalize();
+                b.ear(root, (head.dir * 0.4 + out * 0.8).normalize(), toward, [0.002, 0.0016, 0.002], shade(coat, 0.85), coat);
+            }
+            // the thin tail to its hocks, and its tuft (a calf's finer than the far view draws)
+            if !young {
+                b.limb(v(-0.0126, 0.0248 + y, 0.0), v(-0.0136, 0.0176 + y, 0.0), 0.0014, 0.0014, coat);
+                b.spike(v(-0.0136, 0.0182 + y, 0.0), v(-0.0138, 0.0148 + y, 0.0), [0.002, 0.002], shade(coat, 0.7));
+            }
+        }
+        Form::Bison | Form::Wisent => {
+            let young = a.size < YOUNG;
+            let bull = a.male && !young;
+            let wisent = a.form == Form::Wisent;
+            // the cape over the head, the hump and the forelegs, darker than the hindquarters, the
+            // more so in summer as the bison sheds; the calves red-brown all over
+            let (coat, cape) = if young {
+                (var(*f.bison_calf), var(*f.bison_calf))
+            } else if wisent {
+                (var(mix(*f.wisent, *f.wisent_winter, a.coat)), var(*f.wisent_cape))
+            } else {
+                (var(mix(*f.bison, *f.bison_winter, a.coat)), var(*f.bison_cape))
+            };
+            if bull {
+                b.s *= BISON_BULL;
+            }
+            // (the wisent stands higher on its longer legs)
+            let y = if wisent { 0.0018 } else { 0.0 };
+            let (fore, track, top) = (0.0078, 0.0026, 0.0122 + y);
+            b.legs([fore, -0.0088], track, top, -0.0012, 0.0026, 0.003 * step, shade(coat, 0.8));
+            // the body, deep at the shoulders and falling to the small rump
+            let trunk = Trunk { from: v(-0.0124, 0.0156 + y, 0.0), to: v(0.0096, 0.0166 + y, 0.0), a: [0.008, 0.009], b: [0.0096, 0.012] };
+            b.trunk(&trunk, coat);
+            // the cape standing out over the forequarters, the hump high over the shoulders (the
+            // wisent's lower, a calf's low), and the long hair of the forelegs to the knees (the
+            // bison's chaps; the wisent's slighter)
+            b.taper(v(-0.0008, 0.0164 + y, 0.0), v(0.0102, 0.0166 + y, 0.0), [0.0102, 0.0124], [0.0104, 0.0128], cape);
+            let hump = if young {
+                0.4
+            } else if wisent {
+                0.6
+            } else {
+                1.0
+            };
+            b.taper(v(-0.0046, 0.0204 + y, 0.0), v(0.0072, 0.0208 + y + 0.0012 * hump, 0.0), [0.0074, 0.002], [0.0088, 0.004 + 0.003 * hump], cape);
+            let chaps = if wisent || young { 0.0032 } else { 0.0042 };
+            for (z, sign) in [(track, 1.0), (-track, -1.0)] {
+                let (from, to) = (v(fore, top, z), v(fore + 0.003 * step * sign, -0.0012, z));
+                b.lump(from.lerp(to, 0.1), from.lerp(to, 0.5), chaps, chaps, cape);
+            }
+            // the great head held low, its brow to the front, watching or down to graze (the
+            // wisent's carried higher), on its short thick neck; the long hair over its brow, and
+            // its muzzle dark
+            let head = if wisent {
+                Head::between([v(0.0136, 0.0198 + y, 0.0), v(0.0142, 0.0094, 0.0)], [-0.95, -1.45], 0.0084, h)
+            } else {
+                Head::between([v(0.0132, 0.0172, 0.0), v(0.0138, 0.0092, 0.0)], [-1.1, -1.45], 0.0086, h)
+            };
+            b.limb(v(0.0092, 0.0188 + y, 0.0), head.at(0.25, -0.0004, 0.0), 0.0072, 0.0092, cape);
+            b.taper(head.at(-0.06, 0.0006, 0.0), head.at(0.74, -0.0002, 0.0), [0.0066, 0.0074], [0.005, 0.0052], cape);
+            b.taper(head.at(0.7, -0.0004, 0.0), head.at(1.0, -0.0006, 0.0), [0.0044, 0.0044], [0.0038, 0.0036], shade(cape, 0.75));
+            // its ears out to the sides under its horns
+            for side in [1.0, -1.0] {
+                let out = Vec3::Z * side;
+                let root = head.at(0.18, 0.0, 0.0028 * side);
+                let toward = (out * 0.9 - head.up * 0.2 - head.dir * 0.2).normalize();
+                b.ear(root, (head.dir * 0.6 + out * 0.6).normalize(), toward, [0.0026, 0.0014, 0.003], shade(cape, 1.2), cape);
+            }
+            if !young {
+                // the beard hanging from its chin (the wisent's shorter), the less as it grazes
+                let chin = head.at(0.55, -0.003, 0.0);
+                let long = if wisent { 0.0024 } else { 0.004 } * (1.0 - 0.5 * h);
+                b.taper(chin + Vec3::Y * 0.0008, chin - Vec3::Y * long, [0.003, 0.0034], [0.0024, 0.0024], cape);
+                // the short horns out from the sides of its head and curving up and back, black
+                // (the wisent's longer and turned forward at their points); the cow's slighter
+                let k = if bull { 1.0 } else { 0.8 } * if wisent { 1.3 } else { 1.0 };
+                let rise = (head.up * 0.35 - head.dir * 0.65).normalize();
+                let ahead = if wisent { 0.0008 } else { 0.0 };
+                for side in [1.0, -1.0] {
+                    let out = Vec3::Z * side;
+                    let root = head.at(0.1, 0.0016, 0.0026 * side);
+                    let bend = root + (out * 0.0022 + rise * 0.0004) * k;
+                    let tip = bend + (rise * 0.0022 - out * 0.0006 + head.up * ahead) * k;
+                    b.taper(root - out * 0.0012, bend, [0.002, 0.002], [0.0018, 0.0018], *f.bison_horn);
+                    b.spike(bend, tip, [0.0018, 0.0018], *f.bison_horn);
+                }
+                // the tail, and its tuft
+                b.limb(v(-0.0124, 0.0186 + y, 0.0), v(-0.0134, 0.0118 + y, 0.0), 0.0012, 0.0012, coat);
+                b.spike(v(-0.0134, 0.0122 + y, 0.0), v(-0.0136, 0.0094 + y, 0.0), [0.0018, 0.0018], cape);
+            }
+        }
+        Form::MuskOx => {
+            let young = a.size < YOUNG;
+            let bull = a.male && !young;
+            let coat = var(*f.musk_ox);
+            let (saddle, legs, horn) = (*f.musk_ox_saddle, *f.musk_ox_legs, *f.musk_ox_horn);
+            if bull {
+                b.s *= MUSK_OX_BULL;
+            }
+            // the short legs, pale below the skirt
+            b.legs([0.0062, -0.0068], 0.0022, 0.0092, -0.0012, 0.0022, 0.0024 * step, legs);
+            // the body, and over it the coat of long guard hair hanging in a skirt nearly to the
+            // ground (the longer in winter, a calf's short); the hump over the shoulders, and the
+            // pale saddle behind it
+            let trunk = Trunk { from: v(-0.0108, 0.0124, 0.0), to: v(0.0074, 0.0128, 0.0), a: [0.0086, 0.009], b: [0.0094, 0.0108] };
+            b.trunk(&trunk, coat);
+            let hang = if young { 0.0012 } else { 0.0028 + 0.0012 * a.coat };
+            b.taper(v(-0.0114, 0.0122 - hang * 0.5, 0.0), v(0.008, 0.0126 - hang * 0.5, 0.0), [0.0104, 0.0084 + hang], [0.0112, 0.0098 + hang], coat);
+            b.taper(v(-0.0026, 0.0168, 0.0), v(0.0066, 0.0176, 0.0), [0.0074, 0.0028], [0.0088, 0.005], coat);
+            if !young {
+                b.mark(trunk.back(patch([0.12, 0.5], [-0.45, 0.45])), mix(coat, saddle, 0.6));
+            }
+            // the head held low on its short neck, watching or down to graze, its muzzle pale,
+            // and the long hair hanging from its throat
+            let head = Head::between([v(0.0104, 0.0138, 0.0), v(0.0112, 0.0068, 0.0)], [-1.15, -1.45], 0.0066, h);
+            b.limb(v(0.0066, 0.0146, 0.0), head.at(0.25, -0.0004, 0.0), 0.0064, 0.0074, coat);
+            b.taper(head.at(-0.05, 0.0004, 0.0), head.at(0.76, -0.0002, 0.0), [0.005, 0.0054], [0.0038, 0.0038], coat);
+            b.taper(head.at(0.72, -0.0003, 0.0), head.at(1.0, -0.0004, 0.0), [0.0036, 0.0034], [0.0032, 0.0028], saddle);
+            b.lump(head.at(0.15, -0.0026, 0.0), head.at(0.6, -0.0028, 0.0), 0.0042, 0.0036, coat);
+            if !young {
+                // the horns, pale and dark at their points: the bull's meet in a boss across his
+                // brow, the cow's are smaller with hair between them; each goes down beside the
+                // face and hooks out and up at its point
+                let k = if bull { 1.0 } else { 0.75 };
+                if bull {
+                    b.taper(head.at(-0.02, 0.0024, 0.0), head.at(0.22, 0.0022, 0.0), [0.0064, 0.0022], [0.0062, 0.002], horn);
+                }
+                for side in [1.0, -1.0] {
+                    let out = Vec3::Z * side;
+                    let root = head.at(0.08, 0.0022, if bull { 0.0026 } else { 0.0018 } * side);
+                    let p1 = root + out * 0.0018 * k - head.up * 0.0002;
+                    let p2 = p1 + (head.dir * 0.0026 - head.up * 0.0008) * k + out * 0.0004;
+                    let tip = p2 + (out * 0.0012 + head.up * 0.0012 - head.dir * 0.0004) * k;
+                    b.taper(root, p1, [0.0026, 0.0022], [0.0022, 0.0019], horn);
+                    b.taper(p1, p2, [0.0022, 0.0019], [0.0018, 0.0016], horn);
+                    b.spike(p2, tip, [0.0016, 0.0016], *f.horn);
+                }
+            }
+        }
+        Form::Guanaco | Form::Vicuna => {
+            let young = a.size < YOUNG;
+            let vicuna = a.form == Form::Vicuna;
+            // cinnamon over a white belly, the guanaco's head grey-black and the vicuña's its
+            // coat's colour
+            let coat = var(if vicuna { *f.vicuna } else { *f.guanaco });
+            let white = *f.guanaco_white;
+            let face = if vicuna { shade(coat, 0.94) } else { *f.guanaco_face };
+            if vicuna {
+                b.s *= VICUNA;
+            }
+            // the long, slender legs
+            b.legs([0.0058, -0.0064], 0.0018, 0.0118, -0.0012, 0.0016, 0.0026 * step, coat);
+            let trunk = Trunk { from: v(-0.0082, 0.0142, 0.0), to: v(0.0068, 0.0148, 0.0), a: [0.0056, 0.0066], b: [0.0058, 0.0074] };
+            b.trunk(&trunk, coat);
+            for side in [1.0, -1.0] {
+                b.mark(trunk.side(side, patch([0.08, 0.92], [-1.0, -0.5])), white);
+            }
+            // the long neck, upright to watch or bent down to graze, pale down the front of its
+            // lower part (no further up than the far view can draw the stripe)
+            let head = Head::between([v(0.0116, 0.0262, 0.0), v(0.0136, 0.0054, 0.0)], [-0.35, -1.35], 0.0048, h);
+            let neck = Trunk { from: v(0.0056, 0.0154, 0.0), to: head.at(0.12, -0.0004, 0.0), a: [0.0034, 0.0054], b: [0.0024, 0.0028] };
+            b.trunk(&neck, coat);
+            for side in [1.0, -1.0] {
+                b.mark(neck.side(side, patch([0.05, 0.7], [-1.0, -0.2])), mix(coat, white, 0.6));
+            }
+            // the vicuña's bib of long white hair, on its chest between its forelegs
+            if vicuna && !young {
+                b.taper(v(0.0064, 0.0136, 0.0), v(0.0072, 0.0092, 0.0), [0.0036, 0.0028], [0.003, 0.0022], white);
+            }
+            // the small head, and its long pointed ears, upright
+            b.taper(head.at(-0.06, 0.0, 0.0), head.at(0.62, -0.0003, 0.0), [0.0026, 0.003], [0.0022, 0.0024], face);
+            b.taper(head.at(0.58, -0.0004, 0.0), head.at(1.0, -0.0005, 0.0), [0.0022, 0.0024], [0.002, 0.002], face);
+            for side in [1.0, -1.0] {
+                let out = Vec3::Z * side;
+                let root = head.at(0.06, 0.0009, 0.0008 * side);
+                let toward = (Vec3::Y * 0.85 + head.up * 0.2 + out * 0.3 + head.dir * 0.05).normalize();
+                b.ear(root, (head.dir + out * 0.4).normalize(), toward, [0.0015, 0.0012, 0.0034], shade(face, 1.2), face);
+            }
+            // the short tail, held down (a young one's finer than the far view draws)
+            if !young {
+                b.taper(v(-0.0082, 0.0166, 0.0), v(-0.0096, 0.0134, 0.0), [0.0018, 0.002], [0.0017, 0.0017], shade(coat, 0.9));
+            }
+        }
     }
 }
 
@@ -2729,6 +3042,15 @@ const MARAL: f32 = 1.22;
 
 /// How much larger a gaur's bull is drawn than a cow.
 const GAUR_BULL: f32 = 1.12;
+
+/// How much larger a bison's or a wisent's bull is drawn than a cow.
+const BISON_BULL: f32 = 1.15;
+
+/// How much larger a musk ox's bull is drawn than a cow.
+const MUSK_OX_BULL: f32 = 1.1;
+
+/// How much smaller the vicuña is drawn than the guanaco.
+const VICUNA: f32 = 0.84;
 
 /// How much larger the sambar is drawn than the Iberian red deer: as the maral, a hind standing
 /// some 1.1 to 1.2 m at the shoulder.
@@ -3158,6 +3480,16 @@ mod tests {
                 Form::Gaur => (0.042..0.054, 0.06..0.076),
                 Form::SlothBear => (0.02..0.026, 0.025..0.033),
                 Form::Langur => (0.02..0.027, 0.021..0.029),
+                // the missing biota's grazers of the cold and the dry: the camels with their heads
+                // up, the bison's, the wisent's and the musk ox's bulls, the guanaco's and the
+                // vicuña's necks up
+                Form::BactrianCamel => (0.048..0.06, 0.062..0.077),
+                Form::Dromedary => (0.048..0.06, 0.062..0.077),
+                Form::Bison => (0.039..0.049, 0.05..0.062),
+                Form::Wisent => (0.04..0.05, 0.052..0.065),
+                Form::MuskOx => (0.029..0.037, 0.037..0.047),
+                Form::Guanaco => (0.04..0.05, 0.035..0.045),
+                Form::Vicuna => (0.033..0.042, 0.029..0.038),
             };
             assert!(tall.contains(&hi), "{form:?} stands {hi} high");
             assert!(length.contains(&long), "{form:?} is {long} long");
@@ -3207,9 +3539,9 @@ mod tests {
         };
         // (the tiger far the longest after the moose of those before the Serengeti's, whose big ones
         // are longer, and Doñana's red deer, nearly as long, Hustai's takhi and maral, the
-        // Tarim's Yarkand deer, and Tadoba's sambar and gaur)
+        // Tarim's Yarkand deer, Tadoba's sambar and gaur, and the camels and the bison)
         let serengeti = [Form::Wildebeest, Form::Zebra, Form::ThomsonsGazelle, Form::Impala, Form::Buffalo, Form::Giraffe, Form::Elephant, Form::Warthog, Form::Hippo, Form::Lion, Form::Hyena, Form::Ostrich];
-        let big = [Form::Moose, Form::Tiger, Form::RedDeer, Form::Takhi, Form::Maral, Form::YarkandDeer, Form::Sambar, Form::Gaur];
+        let big = [Form::Moose, Form::Tiger, Form::RedDeer, Form::Takhi, Form::Maral, Form::YarkandDeer, Form::Sambar, Form::Gaur, Form::BactrianCamel, Form::Dromedary, Form::Bison, Form::Wisent];
         assert!(Form::ALL.into_iter().filter(|&f| !big.contains(&f) && !serengeti.contains(&f)).all(|f| length(Form::Tiger) > 1.2 * length(f)));
         assert!(length(Form::Tiger) > 1.1 * length(Form::RedDeer));
         assert!(length(Form::WaterMonitor) > 1.3 * length(Form::Fox) && length(Form::WaterMonitor) > 1.5 * length(Form::FishingCat));
@@ -3298,15 +3630,35 @@ mod tests {
         assert!((male_height(Form::Gaur) / height(Form::Gaur) - 1.12).abs() < 0.01);
         assert!((height(Form::SlothBear) / height(Form::WildBoar) - 1.0).abs() < 0.12 && height(Form::SlothBear) < 0.75 * height(Form::Tiger));
         assert!(length(Form::Langur) > 1.15 * length(Form::Macaque) && height(Form::Langur) > 1.5 * height(Form::Macaque));
+        // the missing biota's grazers of the cold and the dry: the camels, their heads up, taller
+        // than the gaur's cow by a fifth (and lower than the giraffe by a third, above) and longer
+        // than the buffalo by a tenth, the dromedary a little the higher on its longer legs; the
+        // bison's cow lower than the gaur's and shorter than the buffalo by a sixth, her bull a
+        // seventh again as large; the wisent taller than the bison on its longer legs, and about
+        // as long; the musk ox lower and shorter than the bison by a fifth, its bull a tenth again
+        // as large; the guanaco, its neck up, taller than the takhi and shorter; and the vicuña a
+        // sixth smaller than the guanaco
+        for camel in [Form::BactrianCamel, Form::Dromedary] {
+            assert!(height(camel) > 1.2 * height(Form::Gaur) && length(camel) > 1.1 * length(Form::Buffalo), "{camel:?}");
+        }
+        assert!(height(Form::Dromedary) > height(Form::BactrianCamel));
+        assert!(height(Form::Bison) < height(Form::Gaur) && length(Form::Bison) < 0.84 * length(Form::Buffalo));
+        assert!((male_height(Form::Bison) / height(Form::Bison) - BISON_BULL).abs() < 0.01);
+        assert!(height(Form::Wisent) > height(Form::Bison) && (length(Form::Wisent) / length(Form::Bison) - 1.0).abs() < 0.05);
+        assert!(height(Form::MuskOx) < 0.8 * height(Form::Bison) && length(Form::MuskOx) < 0.8 * length(Form::Bison));
+        assert!((male_height(Form::MuskOx) / height(Form::MuskOx) - MUSK_OX_BULL).abs() < 0.01);
+        assert!(height(Form::Guanaco) > height(Form::Takhi) && length(Form::Guanaco) < length(Form::Takhi));
+        assert!((height(Form::Vicuna) / height(Form::Guanaco) - VICUNA).abs() < 0.01 && (length(Form::Vicuna) / length(Form::Guanaco) - VICUNA).abs() < 0.01);
         // only the deer carry antlers, the reindeer's cows as well as its bulls; the wild boar's boars are drawn apart by their tusks, the
         // grey kangaroo's bucks by their size; in the Serengeti the gazelle's bucks and the
         // impala's rams by their horns, the buffalo's bulls by the boss of theirs, the elephant's
         // by their size and their tusks, the lions by their manes and the ostrich's cocks by
-        // their black and white; at Tadoba the gaur's bulls by their black and their size
+        // their black and white; at Tadoba the gaur's bulls by their black and their size; and the
+        // bison's, the wisent's and the musk ox's bulls by their size and their horns
         assert_eq!(Form::ALL.into_iter().filter(|f| f.antlered()).collect::<Vec<_>>(), [Form::Moose, Form::RoeDeer, Form::WhiteTailedDeer, Form::Chital, Form::RedDeer, Form::FallowDeer, Form::Maral, Form::YarkandDeer, Form::Reindeer, Form::Sambar]);
         assert_eq!(
             Form::ALL.into_iter().filter(|f| f.males_apart() && !f.antlered()).collect::<Vec<_>>(),
-            [Form::WildBoar, Form::Kangaroo, Form::ThomsonsGazelle, Form::Impala, Form::Buffalo, Form::Elephant, Form::Lion, Form::Ostrich, Form::MongolianGazelle, Form::GoiteredGazelle, Form::Gaur]
+            [Form::WildBoar, Form::Kangaroo, Form::ThomsonsGazelle, Form::Impala, Form::Buffalo, Form::Elephant, Form::Lion, Form::Ostrich, Form::MongolianGazelle, Form::GoiteredGazelle, Form::Gaur, Form::Bison, Form::Wisent, Form::MuskOx]
         );
         // the macropods, the rabbit and the hare hop; the koala, the Amazon's monkeys and its sloth
         // sit in the trees
@@ -3314,8 +3666,9 @@ mod tests {
         assert_eq!(Form::ALL.into_iter().filter(|f| f.perches()).collect::<Vec<_>>(), [Form::Koala, Form::Tamarin, Form::Howler, Form::SquirrelMonkey, Form::Sloth]);
         let boar = |male| built(Animal { male, ..Animal::standing(Form::WildBoar) }).pos.len();
         assert!(boar(true) > boar(false));
-        // the horned males have more to them than the females; the buffalo's bull his boss
-        for form in [Form::ThomsonsGazelle, Form::Impala, Form::Buffalo, Form::Lion, Form::MongolianGazelle, Form::GoiteredGazelle] {
+        // the horned males have more to them than the females; the buffalo's bull and the musk
+        // ox's their bosses
+        for form in [Form::ThomsonsGazelle, Form::Impala, Form::Buffalo, Form::Lion, Form::MongolianGazelle, Form::GoiteredGazelle, Form::MuskOx] {
             let faces = |male| built(Animal { male, ..Animal::standing(form) }).pos.len();
             assert!(faces(true) > faces(false), "{form:?}");
         }
@@ -3456,10 +3809,10 @@ mod tests {
                 // down into it
                 let tip = |m: &MeshBuf| m.pos.iter().copied().max_by(|p, q| p[0].total_cmp(&q[0])).unwrap()[1];
                 assert!(tip(&up) > 0.0 && tip(&down) < 0.0, "{form:?}: its snout at {} and {}", tip(&up), tip(&down));
-            } else if matches!(form, Form::Wildebeest | Form::Buffalo | Form::Elephant | Form::Hippo | Form::Gaur | Form::SlothBear) {
+            } else if matches!(form, Form::Wildebeest | Form::Buffalo | Form::Elephant | Form::Hippo | Form::Gaur | Form::SlothBear | Form::Bison | Form::Wisent | Form::MuskOx) {
                 // one that carries its head no higher than its back (the wildebeest's shoulders,
                 // the buffalo's hump, the elephant's and the hippo's backs, the gaur's ridge, the
-                // sloth bear's mane): the lowest of it ahead
+                // sloth bear's mane, the bison's, the wisent's and the musk ox's humps): the lowest of it ahead
                 // of the shoulders comes down to the grass, the elephant's trunk to the ground
                 let low = |m: &MeshBuf| m.pos.iter().filter(|p| p[0] > 0.55 * span(m, 0).1).map(|p| p[1]).fold(f32::MAX, f32::min);
                 assert!(low(&down) < 0.004 && low(&down) < 0.4 * low(&up), "{form:?}: {} grazing, {} watching", low(&down), low(&up));

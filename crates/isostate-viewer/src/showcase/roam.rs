@@ -160,6 +160,15 @@ fn ways(form: Form) -> (f32, f32) {
         Form::SlothBear => (7.0, 0.5),
         // a troop foraging over the ground, quick between bites, never far from the trees
         Form::Langur => (5.0, 0.8),
+        // the missing biota's grazers of the cold and the dry: a few camels browsing far apart
+        // over the desert's shrubs, slow and steady
+        Form::BactrianCamel | Form::Dromedary => (8.0, 0.45),
+        // a herd grazing slowly on over the grass, the bulls about it
+        Form::Bison | Form::Wisent => (6.0, 0.45),
+        // a herd grazing slowly together over the tundra, never far apart
+        Form::MuskOx => (4.0, 0.35),
+        // a few grazing over the open slopes, quick between bites
+        Form::Guanaco | Form::Vicuna => (8.0, 0.7),
     }
 }
 
