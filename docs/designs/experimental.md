@@ -26,6 +26,7 @@ its own piece landed with.
 | `tree.causes` | Causes | technology discovered by its causes, not after a year; the years abroad are history's (`data/abroad_history.toml`, read against sources on 11 December) | [../rules/causes.md](../rules/causes.md) |
 | `state.book = "history"` | Acts | history's book of acts: schools, pensions, the roads on the rates and the universities in the years they came, England's on the settled island and New Zealand's at landfall | [../rules/state.md](../rules/state.md), "History's book" |
 | `firms.by_month` | Reviews | each firm reviewed in its own month, each town's entry in its own month | [../rules/works.md](../rules/works.md), part K |
+| `ways.rail_radius` | Curves | the railway's course turns no tighter than 264 m, the least radius of the main lines on a bank its engines could take, so the knots in mountain lines are gone. Not the game's yet: the line it leaves is dearer than the bound set before it was measured, with 1.12 to 1.16 times the km on viaducts against 1.10 (the settled island by 2050, landfall from 1850), and 5.8 to 7.4 more links in a hundred laid straight or not found against 1. Added 11 December 2026 | [../rules/rail-course.md](../rules/rail-course.md), "The least radius" |
 
 `abroad.ideas` and `tree.causes` together are "ideas that come by sea at
 history's years": the first alone reads the game's own table of years abroad,
@@ -95,7 +96,7 @@ rules have changed where its orders could not all be given again.
 ## Where it shows
 
 - **The start page**: Rules, under Start, with its tooltip, and the line
-  under it ("5 newer systems on. Not yet through the checks."). The command at
+  under it ("6 newer systems on. Not yet through the checks."). The command at
   the page's foot says `--experimental`.
 - **The command line**: `--experimental` for the viewer (a new game), and for
   `isostate-core run` and `sweep` (laid on the start, before `--params` and
@@ -153,3 +154,31 @@ at landfall 408,000 to 960,000 (148,000 to 730,000). The lowland gives every
 area more level land near the sea, and history's years abroad bring the
 railway, the motor and offices to the colony sooner. Nothing was tuned: this
 is what the five systems do together.
+
+## Curves joins, 11 December 2026
+
+The railway's least radius (`ways.rail_radius`,
+[../rules/rail-course.md](../rules/rail-course.md)) joined the set as its
+sixth line the same day. Nothing in the economy reads the course it lays, so
+with it the sweep above gives the same facts to the last digit: the written
+check meets 15 of 29 settled and 15 of 25 at landfall, the colony's check 13
+of 24, and all 16 runs to 2050 finish. What it moves is the rail log. The
+gate's eight areas, both starts, to 2050 under the experimental rules,
+without Curves and then with it (`run --experimental`, with a parameters file
+setting `rail_radius = false` for the first), summed over the eight areas and
+measured as on the railway's page:
+
+| | settled 1900 | settled 2050 | landfall 1900 | landfall 2050 |
+|---|---|---|---|---|
+| km of line | 18,171 → 15,483 | 23,913 → 20,298 | 15,727 → 13,543 | 26,463 → 22,550 |
+| km coiling | 801.6 → 2.8 | 1,094.3 → 4.2 | 646.1 → 3.0 | 1,242.3 → 4.9 |
+| km in tunnel | 1,679 → 1,841 | 2,170 → 2,386 | 1,475 → 1,595 | 2,532 → 2,778 |
+| km on viaducts | 160 → 204 | 263 → 327 | 115 → 154 | 248 → 322 |
+| links laid straight or not found | 1,503 → 1,739 of 6,637 | 1,974 → 2,322 of 8,757 | 1,429 → 1,630 of 5,808 | 2,412 → 2,795 of 9,867 |
+
+On the experimental planet the coils go as they do on the game's (99.5 to
+99.7 per cent of their length), and the price is of the same kind in other
+proportions: fewer links are laid straight than on the game's planet (3.5 to
+4.0 more in a hundred, against 6.6 to 7.4), but the viaducts grow more (1.24
+to 1.34 times, against 1.10 to 1.16 at the same years), on a planet with far fewer of them to
+begin with.

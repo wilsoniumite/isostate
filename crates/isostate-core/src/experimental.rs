@@ -80,6 +80,14 @@ pub const SET: &[Line] = &[
         wiki: "",
         page: "docs/rules/works.md",
     },
+    Line {
+        name: "ways.rail_radius",
+        value: "true",
+        label: "Curves",
+        says: "Railways turn no tighter than their engines could.",
+        wiki: "Minimum railway curve radius",
+        page: "docs/rules/rail-course.md",
+    },
 ];
 
 /// `P` with the experimental rules laid on it, each line set as `--set` sets
