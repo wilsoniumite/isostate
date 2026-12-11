@@ -256,6 +256,22 @@ oil = 3.5
 #          land as diggings and the rest as rough ground.
 #   mine   (false if left out) the sector's pits go below ground: pumps and wagonways serve them,
 #          and no town spreads over the ground they hold.
+#   field  the ground it works, one of the world's fields of riches (fertility, pasture, rock, clay,
+#          ore, coal) or forest, the tree cover. The rules read it too: tilled ground (fertility) has
+#          husbandry, farm machinery and nitrogen and feels the weather whole; grazing (pasture) has
+#          breeding and feels it in part; the woods (forest) feel it in part. A sector that digs and
+#          is no mine has the quarry's machinery.
+#   outputs  (its good alone at a yield of 1 if left out) each good the sector gives and its yield a
+#          unit of its output, its good among them: outputs = { wool = 1.0, mutton = 0.5 }. A game
+#          is not yet made from a content in which a sector or a method makes two goods (the market
+#          for goods made together is step 5's); a method's card may say the same beside its output.
+#   square    what a reader calls a square of its land (the inspector's "used for"); its label in
+#             small letters if left out.
+#   district  what a district of its land is called when a railway or a canal serves it ("a branch
+#             to the collieries"); "district" if left out.
+#   trade     the trade a district of its land is known for when more of the district's hands work
+#             it than the island's do, as the founding of a town is told; left out for land that is
+#             farmed, whose districts are "farm".
 [[sector]]
 name = "farm"
 stage = 0
@@ -265,6 +281,8 @@ alpha = 0.28
 A = 22.0
 field = "fertility"
 class = "farm"
+square = "farmland"
+district = "farms"
 
 [[sector]]
 name = "pasture"
@@ -275,6 +293,8 @@ alpha = 0.4
 A = 7.0
 field = "pasture"
 class = "pasture"
+square = "pasture"
+district = "pastures"
 
 [[sector]]
 name = "forestry"
@@ -285,6 +305,8 @@ alpha = 0.3
 A = 14.0
 field = "forest"
 class = "wood"
+square = "woodland"
+district = "woods"
 
 [[sector]]
 name = "quarry"
@@ -295,6 +317,9 @@ alpha = 0.25
 A = 20.0
 field = "rock"
 class = "quarry"
+square = "a quarry"
+district = "quarries"
+trade = "stone"
 digs = true
 
 [[sector]]
@@ -306,6 +331,9 @@ alpha = 0.25
 A = 20.0
 field = "clay"
 class = "claypit"
+square = "a clay pit"
+district = "clay pits"
+trade = "stone"
 digs = true
 
 [[sector]]
@@ -317,6 +345,9 @@ alpha = 0.3
 A = 18.0
 field = "ore"
 class = "ironmine"
+square = "an iron mine"
+district = "iron mines"
+trade = "iron"
 digs = true
 mine = true
 
@@ -329,6 +360,9 @@ alpha = 0.3
 A = 28.0
 field = "coal"
 class = "coalmine"
+square = "a colliery"
+district = "collieries"
+trade = "coal"
 digs = true
 mine = true
 
@@ -611,6 +645,26 @@ discover = { grain = "x25", tools = "x30" }
 headline = "New rotations at {town}"
 story = "Farmers around {town} sow turnips and clover in place of fallow and keep more livestock through the winter. Yields climb."
 
+# Step 4, stage 6 (docs/rules/machines.md, "Husbandry bought where it pays"): improved husbandry as an
+# improvement of the ground, bought on the share of farms where its yearly cost pays, read only under
+# `machines.husbandry_bought`. Every number is to be read from history first (docs/designs/husbandry.md),
+# and none is written here until it is; until then the switch is refused.
+#   known_by  the idea a town knows it by.
+#   lift      by sector, what it multiplies output by (1 + lift). The farm's is NOT READ YET: it wants the
+#             whole farm's output and its hands an acre, with and without the rotation. The pasture's is none:
+#             no source gives permanent grass a lift from the rotation (Allen, "The nitrogen hypothesis", 2004
+#             working paper, pp. 2 and 17).
+#   buys      by good, what a farm that keeps it up buys a unit of its output: grain for the seed of roots and
+#             clover and for the stock lost, clay for marl, lime for lime. NOT READ YET: of the seed only its
+#             amount is read (clover, 10 lb an acre: Young, Farmer's Tour through the East of England, 1771,
+#             vol. 2, p. 4), of the marl its amount and life (60 to 100 loads an acre, about 20 years: vol. 2,
+#             pp. 154-155), and of neither the price.
+#   Enclosure is no condition of the rotation and drainage is an improvement of its own (Allen, Enclosure
+#   and the Yeoman, 1992, ch. 1, pp. 15-16): neither is bought here.
+[[improvement]]
+name = "husbandry"
+known_by = "improved_husbandry"
+
 [[tech]]
 name = "farm_machinery"
 stage = 0
@@ -618,6 +672,127 @@ label = "Farm machinery"
 discover = { machinery = 150000.0, grain = "x110" }
 headline = "Steam threshing at {town}"
 story = "Portable engines and iron reapers appear on the farms around {town}. Fewer hands bring in the same harvest."
+
+# ====================================================================================================
+# The news's shares (crates/isostate-core/src/observer.rs): the groups whose shares the news watches and
+# the record lists, and the crossings it tells of, in the order the news reads them. Until 11 December
+# 2026 they were tables in code (SHARE_GROUPS and CROSSINGS), word for word as here.
+#   [[news.group]]     name, kind ("method": the methods that make a good; "service": the goods that
+#                      serve a need; "heat": the fuels of the works' heat) and members. A name the content
+#                      does not have is skipped, and a group left with fewer than two is dropped.
+#   [[news.crossing]]  group, member, title, and text, in which {share} is the member's share as a whole
+#                      percentage: told the year the member first makes most of its group.
+# With the tree laid the news watches the goods and methods it adds as well (tree::share_groups).
+# ====================================================================================================
+[[news.group]]
+name = "iron"
+kind = "method"
+members = ["bloomery", "charcoal_furnace", "coke_furnace"]
+
+[[news.group]]
+name = "cloth"
+kind = "method"
+members = ["hand_loom", "textile_mill"]
+
+[[news.group]]
+name = "steel"
+kind = "method"
+members = ["crucible_steel", "bessemer"]
+
+[[news.group]]
+name = "rails"
+kind = "method"
+members = ["forge_rails", "rolling_mill", "steel_rolling"]
+
+[[news.group]]
+name = "machinery"
+kind = "method"
+members = ["millwright", "engine_works"]
+
+[[news.group]]
+name = "warmth"
+kind = "service"
+members = ["timber", "charcoal", "coal"]
+
+[[news.group]]
+name = "heat"
+kind = "heat"
+members = ["timber", "charcoal", "coal"]
+
+[[news.group]]
+name = "clothing"
+kind = "service"
+members = ["wool", "cloth"]
+
+[[news.group]]
+name = "shelter"
+kind = "service"
+members = ["timber", "stone", "bricks"]
+
+[[news.group]]
+name = "implements"
+kind = "service"
+members = ["iron", "steel", "tools"]
+
+[[news.crossing]]
+group = "iron"
+member = "coke_furnace"
+title = "Coke iron outweighs charcoal iron"
+text = "Coke furnaces now make {share} of the country's iron. Charcoal is dearer every year as the woods retreat; coal is not."
+
+[[news.crossing]]
+group = "cloth"
+member = "textile_mill"
+title = "Mills now make most of the cloth"
+text = "Powered mills turn out {share} of all cloth. Handloom weavers are paid less each year for the same work."
+
+[[news.crossing]]
+group = "clothing"
+member = "cloth"
+title = "Bought cloth overtakes homespun"
+text = "Households now get {share} of their clothing from bought cloth rather than wool spun at home."
+
+[[news.crossing]]
+group = "steel"
+member = "bessemer"
+title = "Converter steel overtakes crucible steel"
+text = "Air-blown converters make {share} of the steel. What cost a week per pot now takes twenty minutes per charge."
+
+[[news.crossing]]
+group = "rails"
+member = "rolling_mill"
+title = "Rolling mills overtake the rail forges"
+text = "Rolled rails are {share} of output, and the forges that hammered them out by hand are closing."
+
+[[news.crossing]]
+group = "rails"
+member = "steel_rolling"
+title = "Most new rails are steel"
+text = "Steel rails are {share} of output. They cost a little more and last far longer."
+
+[[news.crossing]]
+group = "machinery"
+member = "engine_works"
+title = "Engine works outbuild the millwrights"
+text = "Engine works now build {share} of all machinery. Millwrights go back to mending."
+
+[[news.crossing]]
+group = "warmth"
+member = "coal"
+title = "Coal now heats more homes than wood"
+text = "Coal supplies {share} of household warmth. A coal fire is cheaper than a wood fire almost everywhere the roads reach."
+
+[[news.crossing]]
+group = "heat"
+member = "coal"
+title = "Coal fires most of industry"
+text = "{share} of industrial heat now comes from coal."
+
+[[news.crossing]]
+group = "shelter"
+member = "bricks"
+title = "Brick becomes the building material"
+text = "Bricks now provide {share} of new building and repair."
 
 # ====================================================================================================
 # Stage 0's methods that the tree changes, and the tree's own.

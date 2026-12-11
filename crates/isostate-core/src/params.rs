@@ -1141,6 +1141,7 @@ impl Params {
     /// this file. A `Params` built in code is not checked.
     pub fn check(&self) -> Result<(), String> {
         crate::prices::check(self).map_err(|e| format!("params: {e}"))?;
+        crate::machines::check(self).map_err(|e| format!("params: {e}"))?;
         crate::globeland::check(self).map_err(|e| format!("params: {e}"))
     }
 

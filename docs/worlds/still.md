@@ -8,7 +8,8 @@ simulation, with nothing pushing it, stands still.
 
 ## The file
 
-`data/worlds/still/params.toml`, laid over the game's rules. No other file.
+`data/worlds/still/params.toml`, laid over the game's rules, and since 11 December 2026 an empty book of
+acts beside it, `data/worlds/still/book.toml`, which its params name as `state.book_file`.
 
 - `discovery_rate = 0`: no idea and no method is ever found.
 - `tasks.enabled = false`: no machines for tasks (the hoist is found on
@@ -22,6 +23,13 @@ simulation, with nothing pushing it, stands still.
   ramp (`machines.ramp_from`), the station's charge and the roads' wear
   (`haulage.handling_from`, `wear_from`), roads kept (`lorry.keep_from`), plant
   over a year (`pace.from`) and the trunk roads (`highways.trunk_from`).
+- **The book of acts holds under either book.** Under the default book its acts wait for
+  `state.book_from`. Under history's book (`state.book = "history"`, docs/rules/state.md), which reads
+  neither that year nor `lorry.keep_from` nor `highways.trunk_from`, the world's own book is read in
+  place of history's: it has no line for either start, so no act is met, the book founds no
+  university, and made roads are never kept by an act. Trunk roads have no year under history's book:
+  the treasury puts one in hand wherever it pays. The world is played under the default book, as the
+  game's rules have it.
 
 One rule of the calendar is left: carting's cost in coin rides on the cost of
 living from 1900 (`longrun.freight_from`). In a world whose money does not grow

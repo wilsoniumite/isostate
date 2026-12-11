@@ -565,7 +565,7 @@ pub(super) fn landmarks(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize, lk
 /// town patches in mixed squares.
 fn density(r: &Replay, k: usize, c: usize) -> f32 {
     let off = k * r.n + c;
-    if r.use_[off] == 10 { r.inten[off] as f32 / 255.0 } else { 0.4 }
+    if r.use_[off] == r.header.urban_use() { r.inten[off] as f32 / 255.0 } else { 0.4 }
 }
 
 /// The class of the ground at a point, by the same patchwork rule the ground is painted with.
@@ -580,7 +580,7 @@ fn class_here(r: &Replay, g: &Ground, k: usize, x: f32, z: f32) -> (u8, usize) {
 fn streets(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize, sq: &[Square]) -> Vec<Street> {
     let townish = |c: usize| {
         let off = k * r.n + c;
-        r.use_[off] == 10 || r.mix_a[off] == world::URBAN || r.mix_b[off] == world::URBAN
+        r.use_[off] == r.header.urban_use() || r.mix_a[off] == world::URBAN || r.mix_b[off] == world::URBAN
     };
     let mut out = Vec::new();
     for (c, m, lv) in crate::network::road_segments(r, k) {

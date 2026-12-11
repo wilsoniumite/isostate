@@ -103,12 +103,15 @@ impl Group {
 
     /// The group a land sector belongs to, for the units on a family's land.
     pub fn of_sector(C: &Content, s: usize) -> Option<Group> {
-        match C.sector_name[s].as_str() {
-            "farm" | "pasture" | "forestry" => Some(Group::Estates),
-            "quarry" | "claypit" => Some(Group::Building),
-            "ironmine" | "coalmine" => Some(Group::CoalMining),
-            _ => None,
-        }
+        // read from its card: the estates where it does not dig, the builders
+        // where it digs and is no mine, the coal owners where it is a mine
+        Some(if !C.sector_digs[s] {
+            Group::Estates
+        } else if C.sector_mine[s] {
+            Group::CoalMining
+        } else {
+            Group::Building
+        })
     }
 }
 
