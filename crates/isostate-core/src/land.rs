@@ -187,7 +187,8 @@ pub fn delta_fields(st: &mut State, C: &Content, P: &Params) {
 
 /// Each sector's resource field: the world's, or the current tree cover for forestry.
 pub fn sector_fields(st: &State, C: &Content) -> Vec<Vec<f64>> {
-    C.sector_field.iter().map(|name| if name == "forest" { st.cover.clone() } else { st.world.field(name).to_vec() }).collect()
+    // a field the world does not make gives no riches (and is refused when the game is made)
+    C.sector_field.iter().map(|name| if name == crate::world::FOREST { st.cover.clone() } else { st.world.field(name).map_or_else(|| vec![0.0; st.N], <[f64]>::to_vec) }).collect()
 }
 
 /// Monthly land rent each land-based sector could pay on every cell.

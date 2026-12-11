@@ -658,6 +658,127 @@ headline = "Steam threshing at {town}"
 story = "Portable engines and iron reapers appear on the farms around {town}. Fewer hands bring in the same harvest."
 
 # ====================================================================================================
+# The news's shares (crates/isostate-core/src/observer.rs): the groups whose shares the news watches and
+# the record lists, and the crossings it tells of, in the order the news reads them. Until 11 December
+# 2026 they were tables in code (SHARE_GROUPS and CROSSINGS), word for word as here.
+#   [[news.group]]     name, kind ("method": the methods that make a good; "service": the goods that
+#                      serve a need; "heat": the fuels of the works' heat) and members. A name the content
+#                      does not have is skipped, and a group left with fewer than two is dropped.
+#   [[news.crossing]]  group, member, title, and text, in which {share} is the member's share as a whole
+#                      percentage: told the year the member first makes most of its group.
+# With the tree laid the news watches the goods and methods it adds as well (tree::share_groups).
+# ====================================================================================================
+[[news.group]]
+name = "iron"
+kind = "method"
+members = ["bloomery", "charcoal_furnace", "coke_furnace"]
+
+[[news.group]]
+name = "cloth"
+kind = "method"
+members = ["hand_loom", "textile_mill"]
+
+[[news.group]]
+name = "steel"
+kind = "method"
+members = ["crucible_steel", "bessemer"]
+
+[[news.group]]
+name = "rails"
+kind = "method"
+members = ["forge_rails", "rolling_mill", "steel_rolling"]
+
+[[news.group]]
+name = "machinery"
+kind = "method"
+members = ["millwright", "engine_works"]
+
+[[news.group]]
+name = "warmth"
+kind = "service"
+members = ["timber", "charcoal", "coal"]
+
+[[news.group]]
+name = "heat"
+kind = "heat"
+members = ["timber", "charcoal", "coal"]
+
+[[news.group]]
+name = "clothing"
+kind = "service"
+members = ["wool", "cloth"]
+
+[[news.group]]
+name = "shelter"
+kind = "service"
+members = ["timber", "stone", "bricks"]
+
+[[news.group]]
+name = "implements"
+kind = "service"
+members = ["iron", "steel", "tools"]
+
+[[news.crossing]]
+group = "iron"
+member = "coke_furnace"
+title = "Coke iron outweighs charcoal iron"
+text = "Coke furnaces now make {share} of the country's iron. Charcoal is dearer every year as the woods retreat; coal is not."
+
+[[news.crossing]]
+group = "cloth"
+member = "textile_mill"
+title = "Mills now make most of the cloth"
+text = "Powered mills turn out {share} of all cloth. Handloom weavers are paid less each year for the same work."
+
+[[news.crossing]]
+group = "clothing"
+member = "cloth"
+title = "Bought cloth overtakes homespun"
+text = "Households now get {share} of their clothing from bought cloth rather than wool spun at home."
+
+[[news.crossing]]
+group = "steel"
+member = "bessemer"
+title = "Converter steel overtakes crucible steel"
+text = "Air-blown converters make {share} of the steel. What cost a week per pot now takes twenty minutes per charge."
+
+[[news.crossing]]
+group = "rails"
+member = "rolling_mill"
+title = "Rolling mills overtake the rail forges"
+text = "Rolled rails are {share} of output, and the forges that hammered them out by hand are closing."
+
+[[news.crossing]]
+group = "rails"
+member = "steel_rolling"
+title = "Most new rails are steel"
+text = "Steel rails are {share} of output. They cost a little more and last far longer."
+
+[[news.crossing]]
+group = "machinery"
+member = "engine_works"
+title = "Engine works outbuild the millwrights"
+text = "Engine works now build {share} of all machinery. Millwrights go back to mending."
+
+[[news.crossing]]
+group = "warmth"
+member = "coal"
+title = "Coal now heats more homes than wood"
+text = "Coal supplies {share} of household warmth. A coal fire is cheaper than a wood fire almost everywhere the roads reach."
+
+[[news.crossing]]
+group = "heat"
+member = "coal"
+title = "Coal fires most of industry"
+text = "{share} of industrial heat now comes from coal."
+
+[[news.crossing]]
+group = "shelter"
+member = "bricks"
+title = "Brick becomes the building material"
+text = "Bricks now provide {share} of new building and repair."
+
+# ====================================================================================================
 # Stage 0's methods that the tree changes, and the tree's own.
 # ====================================================================================================
 

@@ -397,7 +397,8 @@ pub fn review(st: &mut State, C: &Content, P: &Params, year: i64, pbar: &Mat, wb
         // how a market takes goods made together)
         let (g, a) = (C.sector_good[s], C.sector_alpha[s]);
         let outs = &C.sector_outputs[s];
-        let field = st.world.field(&C.sector_field[s]);
+        // (a field the world does not make is refused when the game is made)
+        let Some(field) = st.world.field(&C.sector_field[s]) else { continue };
         let fx: Vec<f64> = (0..N)
             .map(|c| if st.world.land[c] && field[c] > 0.0 { worn(P, field[c], st.mine_dug[(r, c)]).powf(1.0 / a) } else { 0.0 })
             .collect();

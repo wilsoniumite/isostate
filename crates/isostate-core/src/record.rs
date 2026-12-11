@@ -820,7 +820,7 @@ pub fn pack(st: &State, C: &Content, P: &Params, events: &[Event], rec: &Record,
     let down: Vec<i32> = world.down.iter().map(|&d| d as i32).collect();
     arrays.push(i32_array("down", vec![N], &down));
     for f in STATIC_FIELDS {
-        arrays.push(u8_array(f, vec![H, W], field_bytes(world.field(f))));
+        arrays.push(u8_array(f, vec![H, W], field_bytes(world.field(f).expect("one of the world's fields"))));
     }
     if !lite {
         for (name, layer) in LAYERS.iter().zip(&rec.layers) {

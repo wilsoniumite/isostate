@@ -1875,7 +1875,7 @@ pub fn holds_year(sim: &iso::Sim) -> replay::HoldsYear {
     for (row, &s) in st.mine_sectors.iter().enumerate() {
         let field = content.sector_field[s].as_str();
         let Some(kind) = replay::DEPOSIT_FIELDS.iter().position(|&f| f == field) else { continue };
-        let f = st.world.field(field);
+        let Some(f) = st.world.field(field) else { continue };
         for c in 0..n.min(st.mine_dug.cols) {
             let dug = st.mine_dug[(row, c)];
             if dug > 0.0 {
@@ -1889,7 +1889,7 @@ pub fn holds_year(sim: &iso::Sim) -> replay::HoldsYear {
     for &(kind, c) in &st.by_hand.ground {
         let Some(g) = iso::edits::Ground::ALL.get(kind as usize) else { continue };
         let Some(d) = replay::DEPOSIT_FIELDS.iter().position(|&f| f == g.field()) else { continue };
-        if let Some(&v) = st.world.field(g.field()).get(c) {
+        if let Some(&v) = st.world.field(g.field()).and_then(|f| f.get(c)) {
             now.push((c as u32, d as u8, iso::record::field_bytes(&[v])[0]));
         }
     }

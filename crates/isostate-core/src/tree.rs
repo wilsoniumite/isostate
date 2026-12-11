@@ -147,6 +147,9 @@ struct Overlay {
     /// machines' rule under its switch (`machines::lay`), not laid here.
     #[allow(dead_code)]
     improvement: Vec<crate::machines::RawImprovement>,
+    /// The news's shares: the content's own, read with its stage 0 (they say
+    /// no stage) and kept as they are by every stage laid over it.
+    news: crate::content::RawNews,
 }
 
 #[derive(Default, Deserialize)]
@@ -380,6 +383,10 @@ fn raw_of(C: &Content) -> RawContent {
             .collect(),
         method: (0..C.M).map(item).collect(),
         tech: (C.M..C.NT).map(item).collect(),
+        news: crate::content::RawNews {
+            group: C.news_groups.iter().map(|(n, k, m)| crate::content::RawNewsGroup { name: n.clone(), kind: k.clone(), members: m.clone() }).collect(),
+            crossing: C.news_crossings.iter().map(|(g, m, t, x)| crate::content::RawCrossing { group: g.clone(), member: m.clone(), title: t.clone(), text: x.clone() }).collect(),
+        },
     }
 }
 
@@ -492,6 +499,7 @@ pub(crate) fn content_of(text: &str) -> Result<Content, String> {
         sector: Vec::new(),
         method: Vec::new(),
         tech: Vec::new(),
+        news: over.news.clone(),
     };
     lay_raw(&mut raw, &over, (0, 0), 0, "content", (false, false), &BTreeSet::new(), &BTreeSet::new())?;
     content_from_raw(&raw)
@@ -838,8 +846,10 @@ pub fn files(P: &Params, mut C: Content) -> Result<Content, String> {
     }
     // husbandry's line, only under its switch (docs/rules/machines.md)
     crate::machines::lay(P, &mut C)?;
-    // a method or a sector that makes two goods waits for their market
+    // a method or a sector that makes two goods waits for their market, and a
+    // sector works a field the world makes
     crate::content::one_output_each(&C)?;
+    crate::world::fields_made(&C)?;
     Ok(C)
 }
 
@@ -1032,14 +1042,15 @@ pub type ShareGroup = (String, String, Vec<String>);
 /// content names, and no group left with fewer than two members, as
 /// `merge_group` adds none. A world with other goods keeps the groups it can
 /// tell; the game has every name, and its groups are the port's whole.
-pub fn port_groups(C: &Content, port: &[(&str, &str, &[&str])]) -> Vec<ShareGroup> {
+pub fn port_groups(C: &Content) -> Vec<ShareGroup> {
     let has = |kind: &str, group: &str, m: &str| match kind {
         "method" => C.method_name.iter().any(|n| n == m),
         "service" => C.service_name.iter().any(|n| n == group) && C.good_index.contains_key(m),
         _ => C.good_index.get(m).is_some_and(|g| C.fuel_goods.contains(g)),
     };
-    port.iter()
-        .map(|&(n, k, mem)| (n.to_string(), k.to_string(), mem.iter().filter(|m| has(k, n, m)).map(|m| m.to_string()).collect::<Vec<_>>()))
+    C.news_groups
+        .iter()
+        .map(|(n, k, mem)| (n.clone(), k.clone(), mem.iter().filter(|m| has(k, n, m)).cloned().collect::<Vec<_>>()))
         .filter(|(_, _, mem)| mem.len() > 1)
         .collect()
 }
@@ -1048,8 +1059,8 @@ pub fn port_groups(C: &Content, port: &[(&str, &str, &[&str])]) -> Vec<ShareGrou
 /// further good that now serves its need or method that now makes its good,
 /// then a group for every need and every good that has more than one member
 /// and no group yet. Under the port (`C.stage == 0`) the list is the port's.
-pub fn share_groups(C: &Content, port: &[(&str, &str, &[&str])]) -> Vec<ShareGroup> {
-    let mut groups = port_groups(C, port);
+pub fn share_groups(C: &Content) -> Vec<ShareGroup> {
+    let mut groups = port_groups(C);
     if C.stage == 0 {
         return groups;
     }
@@ -1170,11 +1181,11 @@ fn merge_group(groups: &mut Vec<ShareGroup>, name: &str, kind: &str, members: Ve
 
 /// News of a new way of making a good overtaking the old, for the methods the
 /// port has no words for: (group, member, title, text), as the observer's own.
-pub fn crossings(C: &Content, groups: &[ShareGroup], port: &[(&str, &str, &str, &str)]) -> Vec<(String, String, String, String)> {
+pub fn crossings(C: &Content, groups: &[ShareGroup]) -> Vec<(String, String, String, String)> {
     // the port's own, for the groups and members the content has (`port_groups`)
     let kept = |g: &str, m: &str| groups.iter().any(|(n, _, mem)| n == g && mem.iter().any(|x| x == m));
     let mut out: Vec<(String, String, String, String)> =
-        port.iter().filter(|&&(g, m, _, _)| kept(g, m)).map(|&(g, m, t, x)| (g.to_string(), m.to_string(), t.to_string(), x.to_string())).collect();
+        C.news_crossings.iter().filter(|(g, m, _, _)| kept(g, m)).cloned().collect();
     if C.stage == 0 {
         return out;
     }

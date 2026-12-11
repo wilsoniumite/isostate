@@ -190,6 +190,13 @@ pub struct Content {
     /// laid as the run begins (`tree::files`) only under
     /// `machines.husbandry_bought`; empty otherwise.
     pub improvements: Vec<crate::machines::Improvement>,
+    /// The news's groups of shares as the content writes them, in its order:
+    /// (name, kind, members), kind being "method", "service" or "heat"
+    /// (`[[news.group]]`; `tree::port_groups` keeps what the content has).
+    pub news_groups: Vec<crate::tree::ShareGroup>,
+    /// The crossings the news tells of: (group, member, title, text), `{share}`
+    /// in the text being the share as a whole percentage (`[[news.crossing]]`).
+    pub news_crossings: Vec<(String, String, String, String)>,
 }
 
 /// What a method or a sector gives in one run: each good and its yield, the
@@ -361,6 +368,37 @@ pub(crate) struct RawContent {
     pub(crate) method: Vec<RawMethod>,
     #[serde(default)]
     pub(crate) tech: Vec<RawMethod>,
+    /// The news's shares (`[[news.group]]`, `[[news.crossing]]`).
+    #[serde(default)]
+    pub(crate) news: RawNews,
+}
+
+/// The news's shares as the content writes them (`Content::news_groups`,
+/// `Content::news_crossings`).
+#[derive(Clone, Default, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct RawNews {
+    #[serde(default)]
+    pub(crate) group: Vec<RawNewsGroup>,
+    #[serde(default)]
+    pub(crate) crossing: Vec<RawCrossing>,
+}
+
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct RawNewsGroup {
+    pub(crate) name: String,
+    pub(crate) kind: String,
+    pub(crate) members: Vec<String>,
+}
+
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct RawCrossing {
+    pub(crate) group: String,
+    pub(crate) member: String,
+    pub(crate) title: String,
+    pub(crate) text: String,
 }
 
 #[derive(Clone, Deserialize, Serialize)]
@@ -704,6 +742,8 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
         tasks: Default::default(),
         abroad: crate::abroad::table().clone(),
         improvements: Vec::new(),
+        news_groups: raw.news.group.iter().map(|g| (g.name.clone(), g.kind.clone(), g.members.clone())).collect(),
+        news_crossings: raw.news.crossing.iter().map(|c| (c.group.clone(), c.member.clone(), c.title.clone(), c.text.clone())).collect(),
     };
     for s in sectors {
         c.sector_good.push(good(&s.good)?);

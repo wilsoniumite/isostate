@@ -1488,7 +1488,7 @@ pub fn ground_plan(st: &State, C: &Content, kind: Ground, lay: bool, size: u8, s
             (stroke(&st.cover, w, lay, size, squares, top), 0.0)
         }
         _ => {
-            let f = st.world.field(kind.field());
+            let f = st.world.field(kind.field()).expect("one of the world's fields");
             let rich = richness(f, &st.world.land);
             (stroke(f, w, lay, size, squares, |c| if st.world.land[c] { rich } else { 0.0 }), rich)
         }

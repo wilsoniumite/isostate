@@ -404,7 +404,7 @@ const LAND: [(&str, &str); 7] = [("fertility", "fertility"), ("pasture", "pastur
 /// highest, fair between; none where it has nothing.
 fn land_word(sim: &Sim, field: &str, c: usize) -> String {
     let w = &sim.st.world;
-    let v = if field == "forest" { &sim.st.cover[..] } else { w.field(field) };
+    let v = if field == crate::world::FOREST { &sim.st.cover[..] } else { w.field(field).expect("one of the world's fields") };
     let x = v[c];
     if x <= 0.0 {
         return "none".to_string();
