@@ -64,7 +64,7 @@ fn lo(class: &str) -> f64 {
 fn monthly(m: &Menu, mc: &TaskMachine, p: &[f64], r: f64) -> (f64, f64, f64, f64) {
     let price = |k: &str| m.good(k).map(|g| p[g]).unwrap_or(f64::INFINITY);
     let plant = if mc.rented { 0.0 } else { (r + 1.0 / mc.life) / 12.0 * price(&mc.product()) };
-    let run: f64 = mc.run.iter().map(|(k, q)| q * price(k)).sum();
+    let run: f64 = 0.0 + mc.run.iter().map(|(k, q)| q * price(k)).sum::<f64>();
     let mind = mc.minders * HOURS;
     (plant, run, mind, plant + run + mind)
 }
@@ -193,8 +193,8 @@ fn main() {
                 format!("{:.1}", monthly(&e.m, mc, &prices[i], r).3)
             };
             let units = mc.hands * lo(&mc.class);
-            println!("| {} | {} | {} | {:.0} | {:.1} ({:.1} + {:.1} + {:.1}) | {} | {} | {:.3} | {:.3} | {:.5} |", mc.key, mc.use_, mc.found,
-                if mc.rented { f64::NAN } else { plant }, tot, a, b, c, later(1950), later(2000), tot / HOURS, units, tot / units / HOURS);
+            println!("| {} | {} | {} | {} | {:.1} ({:.1} + {:.1} + {:.1}) | {} | {} | {:.3} | {:.3} | {:.5} |", mc.key, mc.use_, mc.found,
+                if mc.rented { "rented".to_string() } else { format!("{plant:.0}") }, tot, a, b, c, later(1950), later(2000), tot / HOURS, units, tot / units / HOURS);
         }
     }
 
