@@ -171,6 +171,9 @@ struct OverGood {
     weight: Option<f64>,
     price: Option<f64>,
     color: Option<String>,
+    /// Tonnes a unit, or why there is none (`Content::unit_t`, docs/designs/units.md).
+    unit_t: Option<f64>,
+    no_mass: Option<String>,
     decay: Option<f64>,
     stock0: Option<f64>,
     traded: Option<bool>,
@@ -332,6 +335,8 @@ fn raw_of(C: &Content) -> RawContent {
                     weight: C.weight[g],
                     price: C.base_price[g],
                     color: C.good_color[g].clone(),
+                    unit_t: C.unit_t.get(g).copied().flatten(),
+                    no_mass: C.no_mass.get(g).filter(|s| !s.is_empty()).cloned(),
                     decay: C.decay.get(g).copied().flatten(),
                     stock0: C.stock0.get(g).copied().flatten(),
                     traded: C.traded.get(g).copied().filter(|&t| !t),
@@ -535,6 +540,8 @@ fn lay_raw(raw: &mut RawContent, over: &Overlay, (lo, hi): (u32, u32), bare: u32
                 r.color = g.color.clone().unwrap_or(std::mem::take(&mut r.color));
                 r.weight = g.weight.unwrap_or(r.weight);
                 r.price = g.price.unwrap_or(r.price);
+                r.unit_t = g.unit_t.or(r.unit_t);
+                r.no_mass = g.no_mass.clone().or(r.no_mass.take());
                 r.decay = g.decay.or(r.decay);
                 r.stock0 = g.stock0.or(r.stock0);
                 r.traded = g.traded.or(r.traded);
@@ -548,6 +555,8 @@ fn lay_raw(raw: &mut RawContent, over: &Overlay, (lo, hi): (u32, u32), bare: u32
                 weight: g.weight.ok_or_else(|| missing("good", &g.name, "weight"))?,
                 price: g.price.ok_or_else(|| missing("good", &g.name, "price"))?,
                 color: g.color.clone().ok_or_else(|| missing("good", &g.name, "color"))?,
+                unit_t: g.unit_t,
+                no_mass: g.no_mass.clone(),
                 decay: g.decay,
                 stock0: g.stock0,
                 traded: g.traded,
