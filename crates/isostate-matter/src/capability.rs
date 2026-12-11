@@ -7,7 +7,8 @@
 use std::collections::BTreeSet;
 
 /// Every key the rules know, with a word on what it stands for and the year it came in our
-/// history (for the reader only: nothing reads the year).
+/// history. Stage 3's run reads the year: `history::capability` knows each key from its year on (stage 2's
+/// steps are stand-ins, and read no year).
 pub const KEYS: &[(&str, &str, i32)] = &[
     ("bellows", "a forced draught of cold air", -3000),
     ("fire_refining", "oxidising the base metals out of a molten metal", -3000),
