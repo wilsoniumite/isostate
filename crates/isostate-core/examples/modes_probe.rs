@@ -10,8 +10,10 @@
 //! - the canals' and the railways' km;
 //! - freight by way (million ton-km: cart, boat, rail, sea), and the sea's share.
 //!
-//!     cargo run --profile work -p isostate-core --example modes_probe -- [--start settled|landfall] [--end-year 2050] [--only SEED]
+//!     cargo run --profile work -p isostate-core --example modes_probe -- [--start settled|landfall] [--end-year 2050] [--only SEED] [--on-only]
 //!
+//! With `--on-only` it runs the areas with the switch on alone (both columns
+//! are then the same), to set beside another build's.
 //! With `--only SEED` it runs that area alone and lists, at the last mark, the
 //! cells (x, y) of each link along the shore, to point a camera at.
 #![allow(non_snake_case)]
@@ -89,21 +91,29 @@ fn main() {
     let mut start = "settled".to_string();
     let mut end = 2050;
     let mut only: Option<u64> = None;
+    // --on-only: run the areas with the switch on alone, and print them in both columns
+    let mut on_only = false;
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
             "--start" => start = args[i + 1].clone(),
             "--end-year" => end = args[i + 1].parse().unwrap(),
             "--only" => only = Some(args[i + 1].parse::<u64>().unwrap()),
+            "--on-only" => {
+                on_only = true;
+                i += 1;
+                continue;
+            }
             a => panic!("unknown argument {a}"),
         }
         i += 2;
     }
     let areas: Vec<(u64, &str, &str)> = globeland::GATE_AREAS.iter().copied().filter(|a| only.is_none_or(|o| o == a.0)).collect();
-    let runs: Vec<((u64, bool), Vec<Mark>)> = std::thread::scope(|s| {
+    let mut runs: Vec<((u64, bool), Vec<Mark>)> = std::thread::scope(|s| {
         let hs: Vec<_> = areas
             .iter()
             .flat_map(|&(seed, words, _)| [false, true].map(|on| ((seed, on), words)))
+            .filter(|&((_, on), _)| on || !on_only)
             .map(|((seed, on), words)| {
                 let start = start.clone();
                 ((seed, on), s.spawn(move || area(seed, words, &start, end, on)))
@@ -111,6 +121,10 @@ fn main() {
             .collect();
         hs.into_iter().map(|(k, h)| (k, h.join().unwrap())).collect()
     });
+    if on_only {
+        let off: Vec<_> = runs.iter().map(|((seed, _), m)| ((*seed, false), m.clone())).collect();
+        runs.extend(off);
+    }
     println!("start {start}, to {end}; off | on (carting.sourced)");
     println!("planet year | coastal shore links canal_km rail_km  cart boat rail sea  sea_share | coastal shore links canal_km rail_km  cart boat rail sea  sea_share");
     let row = |m: &Mark| {

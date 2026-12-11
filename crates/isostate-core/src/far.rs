@@ -210,6 +210,12 @@ pub fn journey_paths(st: &State, P: &Params) -> (Vec<f64>, Vec<f64>) {
         let woods = if st.cover.get(c).copied().unwrap_or(0.0) > 0.6 && st.road[c] == 0 { 0.25 } else { 0.0 };
         TERRAIN_COST[wd.terrain[c] as usize] * (1.0 + woods)
     };
+    // a journey on the water takes the time it took before history's freight
+    // rates (`carting.sourced`, docs/rules/modes.md): those are money a ton,
+    // and a boat or a ship was not the faster for carrying more tons a man.
+    // Each step on the water is weighed by the port's cost over the graph's,
+    // one to one while the switch is off.
+    let (now, was) = (crate::carting::carry(P), crate::carting::port_carry(P));
     let (mut a_go, mut a_walk) = (vec![0.0; N], vec![0.0; N]);
     for t in 0..T {
         if !st.town_active[t] {
@@ -242,8 +248,15 @@ pub fn journey_paths(st: &State, P: &Params) -> (Vec<f64>, Vec<f64>) {
                         if !river && ground > 0.0 {
                             fg = (step * 0.5 * (bp * by_motor[lp] + bn * by_motor[ln]) + slope) / ground;
                             fw = (step * 0.5 * (bp * ROAD_MULT[lp] + bn * ROAD_MULT[ln]) + slope) / ground;
+                        } else if river {
+                            (fg, fw) = (was.river / now.river, was.river / now.river);
                         }
+                    } else if by_ground && !wd.land[p] && !wd.land[n] {
+                        (fg, fw) = (was.sea / now.sea, was.sea / now.sea);
                     }
+                } else {
+                    // not a neighbour: a link of canal, with its wharf
+                    (fg, fw) = (was.canal / now.canal, was.canal / now.canal);
                 }
                 a_go[n] = a_go[p] + d * fg;
                 a_walk[n] = a_walk[p] + d * fw;
