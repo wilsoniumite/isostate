@@ -1178,3 +1178,8 @@ Faults found since 19 November 2026 that wait for a round of mending, one to a l
 - Three settled experimental runs remade their planet (about 600 s each) although experimental-shelf's planets had been copied in, so the cache names may have moved: seen in pair/times.txt (from night/g-experimental-radius, 2026-12-11)
 - Under the two rule sets, the same map cells on planet 6 lie on different ground (at (22.4, 44.6) the game's map is sea), so no picture can show the same place: seen in game-b.png against exp-off-b.png (from night/g-experimental-radius, 2026-12-11)
 - Under the game's rules the knot on planet 6 in 1900 at (27.3, 57.6) is still drawn as a tower of track: seen in p6-1900-game-knot.png (from night/g-experimental-radius, 2026-12-11)
+- Since experimental-radius landed, Curves (ways.rail_radius) carries this fix, so docs/designs/experimental.md's Curves measures predate it (seen at the merge) (from night/g-rail-radius-on, 2026-12-11)
+- Knots of grade and need come back from landfall with the wider corridor: 3 links by 2050 (pairC measure.py, bars.py) (from night/g-rail-radius-on, 2026-12-11)
+- measure.py classes any coil through a link's first or last sample as the point's, some km long and untested (landfall 1850: 6 km in 6 links) (from night/g-rail-radius-on, 2026-12-11)
+- Processor time per area swings about 18 per cent with load: the same main program took 82.0 s and 96.4 s on planet 6 settled (times-raw.txt) (from night/g-rail-radius-on, 2026-12-11)
+- On planet 6 settled, link 18979 is not found under the radius alone and becomes a spiral with a bill of 6.9 million hand-months under the fix (mended.py) (from night/g-rail-radius-on, 2026-12-11)
