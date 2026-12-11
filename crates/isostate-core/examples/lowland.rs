@@ -71,7 +71,7 @@ use std::time::Instant;
 
 use isostate_core::globeland::{self, GlobeParams};
 use isostate_core::island::Island;
-use isostate_core::land::{USE_SECTOR0, USE_URBAN};
+use isostate_core::land::USE_SECTOR0;
 use isostate_core::sim;
 use isostate_core::world::World;
 use isostate_core::{Params, Rules};
@@ -405,7 +405,7 @@ fn lived(g: &mut Ground, s: &sim::Sim) {
     let (W, H) = (w.W, w.H);
     let (mean, land) = cells(w);
     let farm = USE_SECTOR0 + s.content.sector_name.iter().position(|n| n == "farm").expect("the game farms") as u8;
-    let on: Vec<bool> = (0..W * H).map(|c| land[c] && (s.st.land_use[c] == farm || s.st.land_use[c] == USE_URBAN || s.st.urban[c])).collect();
+    let on: Vec<bool> = (0..W * H).map(|c| land[c] && (s.st.land_use[c] == farm || s.st.land_use[c] == s.st.uses.urban || s.st.urban[c])).collect();
     // the broad land: the mean of the land cells in the 5 by 5 round each
     let broad: Vec<f64> = (0..W * H)
         .map(|c| {
