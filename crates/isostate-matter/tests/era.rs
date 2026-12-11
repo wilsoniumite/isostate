@@ -53,7 +53,8 @@ fn the_year_s_menu_with_every_switch_off_is_the_menu_itself() {
 #[test]
 fn each_switch_alone_with_the_stubs_moves_nothing() {
     let base = earth_with(&Settings::default());
-    for name in ["hand", "tasks", "plant", "carting", "back", "reach", "drilling"] {
+    // carting and back are filled (tests/carting.rs holds what they write)
+    for name in ["hand", "tasks", "plant", "reach", "drilling"] {
         let mut s = Settings::default();
         s.set(&format!("era.{name}"), 1.0).unwrap();
         let e = earth_with(&s);
