@@ -22,7 +22,8 @@ use crate::solve::{self, Joint, Prices};
 use crate::{generate, Data, World};
 
 /// The keys this stage adds to stage 1's (capability.rs): (key, what it stands for, its year in our
-/// history, for the reader only: the steps below are stand-ins and stage 3 writes history's dates).
+/// history). The steps below are stand-ins and read no year; stage 3's run does: `history::capability`
+/// knows each key from its year on.
 pub const KEYS: &[(&str, &str, i32)] = &[
     ("rotation", "a rotation of crops with clover, fixing nitrogen", 1730),
     ("crucible", "steel melted in clay crucibles", 1740),

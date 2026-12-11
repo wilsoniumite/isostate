@@ -31,7 +31,7 @@ A toy that moves plates, not a model of the mantle. Every rule is in kilometres 
   - None was: the plates part. The gap is filled from its edges inward. Continental crust beside it is stretched, thinning by e for each 40 km of opening (a **rift**); below 22 km, or beside ocean, the gap is new ocean floor (a **ridge**).
   - Four **hotspots** sit still under the moving plates and add 30 km of crust an era at their middle (a bell 20 km wide): chains of volcanic islands. Thickened crust settles back with an e-folding time of 250 Myr (125 under the sea), so old belts wear low.
 - **At the start of each era** the plates' headings drift (a random turn), and are turned away from the middle of the continents by a share three times their gathering (the length of the mean of the floating crust's positions: 1 when all of it is in one place, near 0 when it is spread round the ball). This is the toy's supercontinent cycle: gathered land warms the mantle under it, which rises and breaks it up. Without it the continents of a planet this small gathered again into one by today on most seeds (part "Numbers"). The first era always splits the plate with the most continent along a ragged line through the middle of its continents (the supercontinent breaks); later eras split it with a chance of one half, and again while there are fewer than six plates. A plate under 1 per cent of the surface is taken in by the neighbour it shares the longest edge with.
-- **Heights** (`raw_height`), before the sea is put on: continents 250 m at 35 km of crust and 150 m higher for each km more (as ice floats); the ocean floor 2,600 m down at the ridge, sinking 330 m for each square root of a million years of age to 6,000 m, and raised 350 m for each km of volcanic crust over 7 km; today's trenches 2,500 m deeper in a bell 25 km wide on the side that goes down; today's arcs up to 1,200 m higher. Smoothed over about 12 km so that a continent's edge falls as a slope, roughened by noise of 350 m at 90 km read where the crust was made (so the roughness moves with the crust), and lifted and lowered by broad swells of the mantle 300 km across that stay put as the crust passes. The sea's level is then set so that land is 30 per cent of the surface, today and in each era of the past. No erosion: that is stage 4.
+- **Heights** (`raw_height`), before the sea is put on: continents 250 m at 35 km of crust and 150 m higher for each km more (as ice floats); the ocean floor 2,600 m down at the ridge, sinking 330 m for each square root of a million years of age to 6,000 m, and raised 350 m for each km of volcanic crust over 7 km; today's trenches 2,500 m deeper in a bell 25 km wide on the side that goes down; today's arcs up to 1,200 m higher (`arc_bump_m`). Smoothed over about 12 km so that a continent's edge falls as a slope, roughened by noise of 350 m at 90 km (`rough_m`) read where the crust was made (so the roughness moves with the crust), and lifted and lowered by broad swells of the mantle 300 km across that stay put as the crust passes. The sea's level is then set so that land is 30 per cent of the surface, today and in each era of the past. No erosion: that is stage 4.
 
 ### What each cell keeps for stage 3
 
@@ -1701,3 +1701,208 @@ Built on 5 December 2026. 0.3.0 is the first version whose land is a piece of a 
 - **The zigzag lines in the hills at Sunwater** are roads: a course over ground steeper than a cart's limit climbs in short hairpins, since nothing prices a corner, and it is drawn as it is kept (docs/rules/courses.md, "What is left" and "Zigzags": the game should ease it when it draws it). Seen at 48.6, 36.0 on planet 23 (`before/sunwater-zigzag.png`); not mended here.
 - **Not looked into:** the pale blank lots by towns in 1900, a steep stream drawn as a doubled line.
 - **A closed lake is still drawn and used as fresh.**
+
+## The lowland's rulers (10 December 2026)
+
+The planet's land is upland almost everywhere. Of the land people farm in 1800 on the gate's eight areas, a fifth of the links between neighbouring cells of 2 km step more than 53 m (1 in 37.7), where the lowlands the economies of 1750 to 1900 grew on step so in 0 to 7 per cent of theirs. Two causes stand out in how the land is made. The arcs build several times the crust Earth's do: 4 km³ for each km² of ocean floor that goes down, where Earth's arcs add about 2.5 km³ a year (Scholl and von Huene 2009, a USGS abstract) as about 3 km² of floor goes down, some 0.8 km³ a km². And the rivers' load builds nothing on land: it is laid under the sea or taken off the planet, so no delta or coastal plain forms. This section is the first of four steps that mend both from their causes, each born asleep, and measure them together before the globe's model 2 is switched on once.
+
+### Three of the plates' numbers made settings
+
+Three numbers in `plates.rs` became settings, each at the value the code had:
+
+- `arc_bump_m`, 1,200: a height given to the arcs active in an era, at the middle of the arc's bell, on top of what their crust holds up. It is not isostatic, and in deep time it stands under each era's wear and goes when the arc moves on.
+- `rough_m`, 350: the roughness laid on the heights after the 12 km smoothing (noise 90 km across with octaves down to about 6 km, moving with the crust).
+- `crust_noise_km`, 5: how far the continents' first crust departs from its 34 km (noise 250 km across, about 750 m of height either way).
+
+With `swell_m` (500) they are the three heights that come from numbers rather than causes; `arc_yield_km` (4) was a setting already. A kept planet's name is made from its settings written out (the core's `globeland::cache_path`), so a new setting always written would rename every planet. Each of the three is therefore written only when it is not today's value (serde's `skip_serializing_if`), and every planet keeps its name and its land: the small planet's three fingerprints are held to main's in `tests/lowland.rs`, and planet 1 at full size gave the same plates, rock, worn land and handed-over area, to the bit, as before (af20e9d67c1e2bc3, e33a8b2af03fd23b, 4b4dc21f455b130e, dc2ff9bec780f185). The names of planets 1 to 8 and the gate's eight are unchanged.
+
+### The rulers
+
+`cargo run --profile work -p isostate-core --example lowland -- --cache DIR --out DIR --arms "today:;arcs:arc_yield_km=0.8,arc_bump_m=0"` measures, for planets 1 to 8 and the gate's eight, each arm's planet against Earth (the example's head says how each ruler is taken). An arm is a set of the globe's settings. The example makes each arm's planet, keeps its played area in a folder of the arm's own under the name the game gives the planet as it comes, and plays the game there to 1800 (the game's rules, the settled start, six families), so that the farmed land is the game's own. It changes nothing of the game's.
+
+| ruler | where | Earth |
+|---|---|---|
+| land under 200 m, under 500 m; median; over 2 km | the whole worn planet, ice left out | 28 / 56 %, 417 m, 11 % (all land); 30 / 60 %, 376 m, 6 % (without Antarctica and Greenland) |
+| low links over 53 m | links between two cells both under 200 m, on the played area | real lowlands 0 to 1 %; the Pennines' valley floors 12 % |
+| level cells, best 40 km square | cells whose four links all step 20 m or less; the 20 by 20 cells with most | Kantō plain 100 %, Po 98, Midlands 66, Paris 53, Bohemia 36, Saxony 13, Wales 2, Pennines 1, Swiss plateau 1 |
+| level links at 9 km | points 9 km apart over the played area, stepping under 36 m (8 m a 2 km) | the regions round Paris 71 %, the Ruhr 62, the Midlands 55, Saxony 50, the Pennines 44, the Po 36, Kantō 36, Bohemia 32, Wales 28, Switzerland 16 |
+| broad tilt | the mean step between 10 km means, over links of land farmed or built on in 1800 | lowlands 1 to 4 m, Bohemia 9, Saxony 8, the Pennines 16 |
+| lived-on links over 53 m | links of land farmed or built on in 1800 | lowlands 0 to 7 %, uplands 34 to 50 % |
+| copper and gold within 300 m, limestone and chalk at the surface, islands of 50 to 5,000 km², the young ranges' height | the whole planet | none: what an arm may lose, set against today |
+
+Earth's heights are ETOPO1, NOAA's one arc-minute grid of the ice's surface, read at 20,000 points of an equal-area lattice through OpenTopoData's public service. The squares and the regions are SRTM version 3 at 3 arc-seconds, read the same way at 500 m and taken in cells of 2 km as the game takes its own. They are rulers, not targets: no number of the making is to be chosen to bring the land to them.
+
+### The first measure: the arcs at Earth's yield, then the noises off
+
+Three arms on the sixteen areas (planets 1 to 8 and the gate's eight, 14 planets), measured through the whole making and played to 1800:
+
+- **today**, the planet as it comes;
+- **arcs**: `arc_yield_km` 0.8 (Earth's, above), `arc_bump_m` 0, and `rock.arc_km` 0.4 in place of 2, so that an arc needs a fifth of the gain it needed to lay granite, copper and gold;
+- **quiet**: the arcs, and the three noises off (`swell_m`, `rough_m`, `crust_noise_km` at 0).
+
+Means of the eight planets (the whole planet) and of their played areas, link shares pooled; planets 1 to 8 first, the gate's eight after the stroke:
+
+| | today | arcs | quiet | Earth |
+|---|---|---|---|---|
+| land under 200 m | 23.6 / 20.6 % | 27.9 / 25.8 | 34.0 / 29.1 | 28 to 30 |
+| land under 500 m | 49.3 / 45.2 % | 56.8 / 54.2 | 68.9 / 59.5 | 56 to 60 |
+| median height | 513 / 572 m | 423 / 453 | 325 / 410 | 376 to 417 |
+| land over 2 km | 6.0 / 6.7 % | 2.9 / 2.5 | 1.6 / 2.7 | 6 (11 with the ice sheets) |
+| highest point | 4,831 / 5,364 m | 4,335 / 4,539 | 3,717 / 3,817 | |
+| low links over 53 m | 15.9 / 20.8 % | 12.5 / 12.4 | 5.9 / 5.1 | 0 to 1 |
+| level cells, best 40 km square | 32 / 28 % | 47 / 63 | 72 / 60 | Kantō 100 ... Saxony 13 |
+| level links at 9 km | 18.8 / 19.2 % | 27.6 / 30.6 | 42.9 / 37.5 | 16 to 71 |
+| lived-on links over 53 m, 1800 | 21.7 / 17.7 % | 12.4 / 11.8 | 9.1 / 9.1 | lowlands 0 to 7 |
+| broad tilt, lived on, 1800 | 20.4 / 19.0 m | 14.3 / 14.0 | 11.5 / 11.7 | lowlands 1 to 4, Pennines 16 |
+| copper / gold within 300 m | 0.64 / 0.29 % ; 0.94 / 0.46 | 1.18 / 0.46 ; 2.12 / 0.85 | 1.03 / 0.42 ; 2.18 / 0.86 | |
+| limestone and chalk at the surface | 16.8 / 13.9 % | 15.7 / 13.8 | 12.3 / 10.4 | |
+| islands of 50 to 5,000 km² | 44 / 42 | 32 / 18 | 20 / 18 | |
+
+What it says:
+
+- **The arcs at Earth's yield do most of the work, and alone bring the planet's heights to Earth's**: under 200 m, under 500 m and the median each fall inside or beside Earth's band. They cut the rough low links by a fifth to two fifths (still far above the lowlands'), cut the farmed land's rough links by about two fifths and its broad tilt by 30 per cent, and raise the level land by about half.
+- **The noises off take the land further,** past Earth's share under 200 m on planets 1 to 8 (34 against 28 to 30 per cent). Its farmed land tilts less than the Pennines' (11.5 m against 16), still three to ten times the lowlands'.
+- **Mountains go.** Land over 2 km falls from Earth's 6 per cent to 2 or 3, and the highest points by 500 to 1,500 m: the arcs were standing in for the Andes' shortening, which nothing yet makes.
+- **What is lost:** island arcs (44 to 32 and 20 on planets 1 to 8, 42 to 18 on the gate's) and, with the noises, a quarter of the limestone at the surface. Copper and gold are not lost but nearly doubled, though `rock.arc_km` was scaled by the same fifth as the yield; why is not yet known.
+- **Each arm is a different planet,** not the same one lowered: the first crust and the arcs move the welds and the splits, so the continents lie elsewhere and the played area is found elsewhere. The comparison is between spreads of planets, not place by place.
+
+The steps after this one add the rivers' load (`wear.delta`, `deep.delta`, `ice.river_fill`), which builds plains that this measure has none of, and measure all the arms together before model 2 is switched on.
+
+### A delta's front in the 500 m wear (`wear.delta`, off)
+
+Today the 500 m wear drops almost everything its rivers wear. On planet 1 its three grids wear 193,600 km³ of rock and bring 182,000 km³ to the sea; the sea's first cell keeps 9,000 km³ (filled to 1 m under the sea, over the ocean floor too) and the other 173,000 km³ leave the planet unbooked, as does all that the waves cut. The second step of the four puts a delta's front in its place, born off.
+
+**The rule.** Where a river reaches the sea, its load builds the sea floor up to the sea plus the river's flood depth (one bankfull depth, 0.3 Q^0.4 m, the wear's own hydraulic geometry: 1.9 m at 100 m³/s), nearest the mouth first, with a front sloping down from that top at 3 degrees, the continental slope's mean (1 to 10; `wear.front_deg`), to where it meets the sea floor: its foot. The front's surface is a cone from the mouth, measured along the sea, with its top cut flat at the flood height. Its apex is raised until the cone holds the step's load; a large load makes a flat top running out from the mouth (land: a delta plain), a small one only a mound under the sea. Each step's mouths are built after the drainage, in the order of their cells, so that the result does not hang on the order the rivers were met, or on the number of threads. Next step the river runs across its new plain to the new coast, and the plain behind rises with it, as a graded river's must.
+
+**The deep.** What reaches the ocean floor deeper than the ice age's fall of the sea (`climate.glacial_sea_m`, 120 m under the sea of the moment) is not laid: it passes the front's foot to the fans of the ocean floor, and is booked to the deep. That depth is where the shelves of the ice ages end, as Earth's shelves break near 140 m, and it uses a number the planet already has. Two other ways were tried and dropped. Every cell over ocean floor as the deep: the ocean crust begins at the coast on these planets, so the front built less than today's first cell. And everything laid, fans included: the cone into 3 to 4 km of water is 60 to 80 km across and is searched again for each mouth at every step, which on planet 1 would have taken an hour.
+
+**The waves.** With the delta on, what the waves cut is laid the same way from the deepest sea beside the cut cell, with its top at the 2 m under the sea the waves cut to: a wave-built terrace in front of the wave-cut platform. With the foreshore rule of stage 4c a terrace in front of a cliff slows its cutting.
+
+**The books.** `Worn::books` holds a line for each grid of the wear and one for the flats filled at the end, in km³: rock worn, loose cover kept on land (laid less what the front laid, net of what the rivers cut out of it again, so it can fall below 0), brought to the sea, on the front, to the deep, and dust (what lakes and dry basins could not hold, which the 500 m wear also dropped unbooked). They are kept with the delta off too: then the front is the first cell and the deep what it dropped. On every grid of the small test planet, brought to the sea equals the front and the deep together to a millionth (`tests/lowland.rs`). The globe's `wear` example and the core's `lowland` example print them.
+
+**Asleep.** `wear.delta` is written into a planet's settings only when on, and `wear.front_deg` only when not 3, so no kept planet is renamed: the small planet's fingerprints are main's, the names of planets 1 to 8 and the gate's eight are unchanged, and the game's sweeps on both starts differ from main in no fact. With the delta on a planet takes about 40 s more to make (88 against 130 s for planet 1 on a quiet machine).
+
+**What it does.** Planets 1 to 8 and the gate's eight, today and with the delta, through the whole making and played to 1800 as in the first measure (`lowland --arms "today:;delta:wear.delta=true"`). The plates are the same in both arms, and so is the played area on planets 1 to 8, 11 and 13; on 12, 21, 22 and 23 the search finds another place, since the climate run on the new land is not the same:
+
+| | today | delta | Earth |
+|---|---|---|---|
+| land, share of the surface | 32.7 / 32.3 % | 34.9 / 34.3 | 29 |
+| land under 200 m | 23.6 / 20.6 % | 25.8 / 22.0 | 28 to 30 |
+| land under 500 m | 49.3 / 45.2 % | 53.0 / 49.2 | 56 to 60 |
+| median height | 513 / 572 m | 459 / 510 | 376 to 417 |
+| land over 2 km | 6.0 / 6.7 % | 5.3 / 5.9 | 6 |
+| low links over 53 m | 15.9 / 20.8 % | 14.0 / 15.9 | 0 to 1 |
+| level cells, best 40 km square | 32 / 28 % | 31 / 35 | Kantō 100 ... Saxony 13 |
+| level links at 9 km | 18.8 / 19.2 % | 21.0 / 20.8 | 16 to 71 |
+| lived-on links over 53 m, 1800 | 20.5 / 17.3 % | 19.1 / 18.2 | lowlands 0 to 7 |
+| broad tilt, lived on, 1800 | 19.1 / 18.9 m | 17.4 / 17.2 | lowlands 1 to 4 |
+| limestone and chalk at the surface | 16.8 / 13.9 % | 16.0 / 13.1 | |
+| books, km³ (planets 1 to 8): worn, to the sea | 179,100, 168,500 | 157,500, 139,700 | |
+| on the front (today: the first cell), to the deep | 10,500, 158,000 | 14,600, 125,000 | |
+
+(Means of the planets, link shares pooled; planets 1 to 8 first, the gate's eight after the stroke. The 1800 games were played under the game's rules before the height in metres was switched on, in both arms alike.)
+
+What it says:
+
+- **The front keeps a tenth of what reaches the sea; nine tenths still go to the deep.** On these planets the ocean floor deepens fast beyond the coast, so most mouths reach the deep within a few cells. It is still half as much again as the first cell kept, and none of it is laid as towers over the ocean floor.
+- **The land grows by about 2 points of the surface and stands lower:** the median falls by about 55 m, land under 500 m rises by 4 points (Earth's is 3 to 11 points higher still), and under 200 m by 1.4 to 2.2.
+- **Where a bay lies between ranges, the rivers fill it.** Planet 8's bay becomes a plain running up between its two ranges, and its played area goes from Saxony's flatness (6 per cent level in the best square) to Bohemia's (46); its farmed land's rough links fall from 39 to 17 per cent. Planets 3 and 7 gain likewise in place.
+- **On planets 2 and 6 the lowland gets rougher:** the plain by the coast stands about 50 m higher and the rivers have cut into it, so their best squares fall from 18 and 40 per cent to 0 and 1. Why is not yet known; a likely cause is that the plain behind an advancing coast rises at the slope the rivers carry their load on, which for small streams is steep (0.02 over the root of their area in km²).
+- **Taken together the played areas move little:** low links over 53 m fall by 2 and 5 points, level links rise by 2, the broad tilt by 2 m. The arcs (above) did more; the deltas add plains on top of whatever land the plates make, and the last step measures them together.
+
+### A delta's front in deep time (`deep.delta`, off)
+
+Deep time's rivers wear every era of the plates ("Deep time A", above). What they bring to the sea is spread over 30 km of sea about each mouth (`deep.shelf_km`) and laid up to 20 m under the sea (`deep.shelf_top_m`); what the spread has no room for is lost to the deep. So no era ever builds land at a coast: the shelf stops 20 m short of the sea. The third step of the four puts the 500 m wear's front (above) in its place, born off.
+
+**The rule.** With `deep.delta` on, each mouth's load in each step of an era's wear builds its front as in the 500 m wear: up to the sea plus one bankfull depth of the rivers reaching that mouth, nearest the mouth first, with a front at `wear.front_deg` (3 degrees) down to its foot. The mouths are built in the order of their cells. What full lakes pass down their outlets to the sea joins the front of the mouth it reaches. The shelf's spread, its depth and the loss to the deep are then not read for the rivers' load; `deep.shelf_km` is still the width over which the dust of dry basins is laid as loess.
+
+**The deep.** The front ends, and what it would lay is booked to the deep, where the sea floor lies more than the ice age's fall of the sea (120 m) under the era's sea over crust that does not float, as in the 500 m wear, so that both wears end their shelves at one depth. In deep time it also ends over a trench's trough. The plates' heights pull the riding plate down by up to 2,500 m within 60 km of a trench, a depth held by the plate going down and not by the crust beneath. The first build let the front fill those troughs. Deep time carries the worn surface's departure from the plates' heights with the crust, as relief, so a trough filled with 2.5 km of sediment kept its fill after the trench had moved on, and a later collision lifted it higher still: planet 6 had 137 cells over 7 km before its 500 m wear and a top of 11.5 km (52 cells and 8.8 km with the delta off). With the trough as the deep it has 25 cells over 7 km and a top of 7.7 km. Earth's trenches take most of what reaches them down with the plate, or scrape it into a wedge.
+
+**The books.** Each era's line (`deep::Stretch`) keeps its meaning with the delta on: worn, kept on land, on the front (`shelf_km3`), passed to the deep, and dust, in km³. They balance to within 0.4 to 0.6 per cent an era, as they do today (`tests/lowland.rs` holds 1 per cent on the small planet, every era). On planet 1, of 420,000 to 670,000 km³ worn an era, the front keeps 30,000 to 48,000 where the shelf kept 200,000 to 305,000; nine tenths go to the deep, as in the 500 m wear. Deep time's wear takes about 5 s more on the clock (planet 1: 12.7 against 17.5 s; these numbers from before the trough was made the deep).
+
+**Asleep.** `deep.delta` is written into a planet's settings only when on: the small planet's fingerprints are main's, the names of planets 1 to 8 and the gate's eight are unchanged, and the game's sweeps on both starts and on the gate's eight differ from main in no fact.
+
+**What it does.** Deep time's own land, before the 500 m wear, stands much lower with the delta: on planets 1 to 6, 17 to 23 per cent of it is under 200 m, against 5 per cent on planet 1 without; planet 1's median falls from 643 to 516 m (the globe's `deep` example, measured before the trough was made the deep). Through the whole making and played to 1800 (`lowland --arms "today:;delta:wear.delta=true;deltas:wear.delta=true,deep.delta=true"`), on planets 1 to 8 and the gate's eight:
+
+| | today | delta | deltas | Earth |
+|---|---|---|---|---|
+| land, share of the surface | 32.7 / 32.3 % | 34.9 / 34.3 | 31.2 / 30.6 | 29 |
+| land under 200 m | 23.6 / 20.6 % | 25.8 / 22.0 | 25.6 / 20.6 | 28 to 30 |
+| land under 500 m | 49.3 / 45.2 % | 53.0 / 49.2 | 52.2 / 47.2 | 56 to 60 |
+| median height | 513 / 572 m | 459 / 510 | 472 / 546 | 376 to 417 |
+| land over 2 km | 6.0 / 6.7 % | 5.3 / 5.9 | 5.7 / 7.8 | 6 |
+| low links over 53 m | 15.9 / 20.8 % | 14.0 / 15.9 | 20.5 / 15.8 | 0 to 1 |
+| level cells, best 40 km square | 32 / 28 % | 31 / 35 | 20 / 34 | Kantō 100 ... Saxony 13 |
+| level links at 9 km | 18.8 / 19.2 % | 21.0 / 20.8 | 16.4 / 16.7 | 16 to 71 |
+| lived-on links over 53 m, 1800 | 20.2 / 17.4 % | 19.0 / 18.2 | 25.7 / 20.9 | lowlands 0 to 7 |
+| broad tilt, lived on, 1800 | 19.2 / 18.8 m | 17.4 / 17.2 | 20.8 / 17.9 | lowlands 1 to 4 |
+| copper, gold within 300 m, planets 1 to 8 | 0.64, 0.29 % | 0.64, 0.29 | 0.59, 0.23 | |
+| limestone and chalk at the surface | 16.8 / 13.9 % | 16.0 / 13.1 | 14.4 / 11.3 | |
+| islands of 50 to 5,000 km² | 44 / 42 | 44 / 42 | 37 / 31 | |
+
+("Delta" is the 500 m wear's front alone, "deltas" both fronts. Means of the planets, link shares pooled; planets 1 to 8 first, the gate's eight after the stroke. All three arms were played under the same game rules, those of main on 10 December with the height in metres on.)
+
+What it says:
+
+- **Deep time's deltas build land, but little of it reaches the played world.** Deep time's land is a fifth lower at its median, yet after the 500 m wear the planets hold no more land under 200 m than with the 500 m front alone (25.6 against 25.8 per cent; 20.6 against 22.0), and the land is about 3.7 points of the surface smaller, near Earth's 29.
+- **The broad shelves go.** Today's spread laid every mouth's load thinly over 30 km to 20 m under the sea, which built platforms along the coasts, and the 500 m wear's front then filled them into plains. The front keeps its load by the mouth and sends nine tenths past the shelf's edge, so the coasts between the mouths face deep water (the pale shallows in the planets' pictures are fewer), and the 500 m front has less to fill. Earth's shelves are spread along their coasts by the waves and the sand they drift alongshore, which neither wear has.
+- **The played areas get rougher on planets 1 to 8 and stay about as they were on the gate's eight.** Each arm with deep time's delta is a different planet (deep time's wear goes into the crust), and the search finds its played area elsewhere: on planets 6 and 13 in high ground (best squares 0 and 4 per cent), on 12, 21 and 22 on a plain (44, 62 and 89 per cent). Taken together it does less than the 500 m front alone.
+- **What is lost:** islands fall by a sixth to a quarter (why is not yet looked into), limestone at the surface by about 2 points, gold within 300 m by a fifth on planets 1 to 8. Land over 2 km rises on the gate's eight (5.9 to 7.8 per cent): likely the relief deep time carries with the crust, which still lifts some basins filled over continental crust (planet 6's highest cell after the mend had 4 km laid in a basin and then three collisions), if less than before the trough was made the deep.
+
+So deep time's front, as built, is not yet a case for model 2. It may become one with the fourth step, if the ice-age sea stands low only while the ice is large (a sea 120 m down for most of the 500 m wear's years lets the rivers cut the plains deep time built), or with a shelf spread along its coast by the waves. It should be measured again among the last step's arms rather than switched on on these numbers.
+
+### The drowned valleys filled by their rivers, and the ice-age sea's sawtooth (`ice.river_fill`, `ice.sawtooth`, off)
+
+Two things in the ice ages ("Stage 4b", above) undo plains. At each glacial phase's end, ground the risen sea drowns less than 40 m deep is raised to a metre above it at once (`ice.fill_m`): mass from nothing, and the only thing that made today's few flats. And the sea stands 120 m down through every glacial step, 16 steps of the 500 m wear's 20, which is 3.25 of its last 4 Myr, so the rivers cut every plain by the coast down toward a sea that low. On Earth the sea stood that low only near each glacial maximum. The fourth step of the four makes a switch for each, born off.
+
+**The river fill.** With `ice.river_fill` on, nothing is raised at a phase's end. The risen sea floods the valleys the rivers cut, and each river now reaches the sea at the head of its drowned valley; that is its mouth, and the delta's front (above) fills the sea nearest its mouth first, up to the sea plus the river's flood depth. So each drowned valley is filled from its head by its own river's load, as the bay-head deltas of the last 7,000 years have filled Earth's (Stanley and Warne 1994, *Science* 265). It asks for `wear.delta`: without the front the drowned valleys stay drowned. No other pass was added: one that handed each river's load to its valley at the moment of the rise would count the load twice, since the front lays it in the next step.
+
+**The sawtooth.** With `ice.sawtooth` on, the sea falls as the world's ice grows. In a glacial phase of g steps it stands k / g of its fall (`climate.glacial_sea_m`, 120 m) below today's in the k-th step, its whole fall only in the last (the glacial maximum), and it comes back at once at the phase's end: ice sheets grow slowly and melt fast, the sawtooth of the sea-level record of the last million years. With the game's schedules (on the middle grid two phases of five glacial steps, on the finest two of three) the sea stands 24, 48, 72, 96 and 120 m down, and 40, 80 and 120, so it stands at its whole fall for 0.75 of the last 4 Myr instead of 3.25, and 60 m below today's on average instead of 97.5. The fall is the world's ice, not this planet's (the glacial sheets of a planet of 350 km hold some thousands of km³ of ice, a few millimetres over its million km² of sea), so it is a schedule and not read off the planet's own sheets. The glacial phase's climate is still the glacial maximum's throughout; only the sea is graded. The ice's carving floor and the bed of the ice's empty cells read the sea of the step.
+
+**Asleep.** Both are written into a planet's settings only when on. With both off the arithmetic is the old one, to the bit: the small planet's fingerprints are main's (`tests/lowland.rs`), the names of planets 1 to 8 and the gate's eight are unchanged, and the game's sweeps on both starts and on the gate's eight differ from main in no fact. `tests/lowland.rs` also holds each switch, with the front, moving the worn land and not the plates or the rock, the books balancing to a millionth, and the sawtooth's falls on the game's two schedules.
+
+### The arms measured together
+
+Seven arms on planets 1 to 8 and the gate's eight (14 planets), each through the whole making and played to 1800 under the game's rules of 11 December, with one program (`lowland --arms ...`):
+
+- **today**, the planet as it comes (each played area the kept one, to the bit);
+- **arcs**: `arc_yield_km` 0.8, `arc_bump_m` 0, `rock.arc_km` 0.4 (the first measure's);
+- **quiet**: the arcs and the three noises off (`swell_m`, `rough_m`, `crust_noise_km` 0);
+- **shore**: the 500 m wear's front, the river fill and the sawtooth (`wear.delta`, `ice.river_fill`, `ice.sawtooth`);
+- **deltas**: the shore and deep time's front (`deep.delta`): all three steps of the rivers' load;
+- **arcshore**: the arcs and the shore;
+- **all**: the quiet arm and the deltas;
+- **quietshore**: the quiet arm and the shore (all but deep time's front), measured after the rest, when they showed deep time's front to be the arm that cost.
+
+Means of the planets, link shares pooled; planets 1 to 8 first, the gate's eight after the stroke:
+
+| | today | arcs | quiet | shore | deltas | arcshore | all | quietshore | Earth |
+|---|---|---|---|---|---|---|---|---|---|
+| land, share of the surface | 32.7 / 32.3 % | 31.9 / 31.7 | 31.4 / 31.6 | 34.7 / 34.1 | 30.9 / 30.3 | 32.8 / 32.3 | 29.1 / 29.1 | 32.0 / 32.2 | 29 |
+| land under 200 m | 23.6 / 20.6 % | 27.9 / 25.8 | 34.0 / 29.1 | 25.3 / 21.5 | 25.0 / 19.9 | 29.4 / 25.4 | 34.3 / 26.9 | 34.9 / 29.5 | 28 to 30 |
+| land under 500 m | 49.3 / 45.2 % | 56.8 / 54.2 | 68.9 / 59.5 | 52.8 / 48.9 | 51.8 / 46.9 | 58.4 / 55.8 | 67.2 / 55.7 | 70.2 / 60.9 | 56 to 60 |
+| median height | 513 / 572 m | 423 / 453 | 325 / 410 | 463 / 513 | 478 / 552 | 401 / 431 | 330 / 456 | 312 / 392 | 376 to 417 |
+| land over 2 km | 6.0 / 6.7 % | 2.9 / 2.5 | 1.6 / 2.7 | 5.4 / 6.0 | 5.8 / 7.9 | 2.7 / 2.3 | 1.5 / 3.1 | 1.5 / 2.6 | 6 |
+| highest point (mean) | 4,831 / 5,364 m | 4,335 / 4,539 | 3,717 / 3,817 | 4,790 / 5,328 | 4,725 / 5,163 | 4,291 / 4,516 | 3,392 / 3,550 | 3,688 / 3,773 | |
+| low links over 53 m | 15.9 / 20.8 % | 12.5 / 12.4 | 5.9 / 5.1 | 13.4 / 16.7 | 15.6 / 14.5 | 7.4 / 7.8 | 5.3 / 6.4 | 3.7 / 2.5 | 0 to 1 |
+| level cells, best 40 km square | 32 / 28 % | 47 / 63 | 72 / 60 | 33 / 30 | 35 / 39 | 65 / 61 | 65 / 56 | 68 / 65 | Kantō 100 ... Saxony 13 |
+| level links at 9 km | 18.8 / 19.2 % | 27.6 / 30.6 | 42.9 / 37.5 | 21.4 / 19.5 | 17.1 / 18.9 | 31.4 / 28.4 | 39.6 / 36.0 | 46.4 / 43.5 | 16 to 71 |
+| lived-on links over 53 m, 1800 | 20.2 / 17.4 % | 12.6 / 11.9 | 8.7 / 9.0 | 20.1 / 19.2 | 23.1 / 19.9 | 9.9 / 12.6 | 15.0 / 13.2 | 9.6 / 10.4 | lowlands 0 to 7 |
+| broad tilt, lived on, 1800 | 19.2 / 18.8 m | 14.6 / 14.0 | 11.0 / 11.6 | 17.6 / 17.4 | 19.3 / 17.5 | 12.5 / 13.7 | 14.0 / 13.7 | 11.5 / 12.2 | lowlands 1 to 4 |
+| copper, gold within 300 m | 0.64, 0.29 ; 0.94, 0.46 % | 1.18, 0.46 ; 2.12, 0.85 | 1.03, 0.42 ; 2.18, 0.86 | as today | 0.59, 0.23 ; 0.99, 0.48 | as arcs | 1.14, 0.44 ; 2.19, 0.93 | as quiet | |
+| limestone and chalk at the surface | 16.8 / 13.9 % | 15.7 / 13.8 | 12.3 / 10.4 | 16.2 / 13.2 | 14.5 / 11.4 | 15.0 / 13.6 | 11.6 / 10.0 | 12.0 / 10.0 | |
+| islands of 50 to 5,000 km² | 44 / 42 | 32 / 18 | 20 / 18 | 44 / 42 | 37 / 31 | 32 / 18 | 12 / 12 | 20 / 18 | |
+| books of the 500 m wear, planets 1 to 8, km³: worn, on the front, to the deep | 179,100, 10,500, 158,000 | 105,400, 5,900, 93,300 | 86,200, 5,300, 76,300 | 157,000, 14,700, 124,400 | 148,100, 15,600, 123,800 | 92,900, 7,200, 76,900 | 68,200, 4,300, 61,100 | 74,200, 5,200, 62,100 | |
+
+What it says:
+
+- **The river fill and the sawtooth change little on their own.** The shore arm is the 500 m front of the second step with the two switches added; set beside that front alone (the table of `wear.delta`, above), the means move by half a point or less: under 200 m 25.8 to 25.3 and 22.0 to 21.5 per cent, low links 14.0 to 13.4 and 15.9 to 16.7, the best square 31 to 33 and 35 to 30. Measured apart, each with the front, they pull a little opposite ways. The river fill alone leaves the land a little higher (median 459 to 466 m and 510 to 516) and the farmed land a little rougher (lived-on links over 53 m 19.0 to 20.7 and 18.2 to 19.6 per cent): in the one interglacial step of each cycle the rivers fill less than the 40 m refill made from nothing. The sawtooth alone leaves the land a little lower (median 456 and 508 m, low links 13.0 and 15.6 per cent) and the farmed land as it was. The interglacials are one step in four or six of the schedule, so the rivers have little time at today's sea to fill their valleys; that, more than either rule, is why so little moves.
+- **The arcs and the shore together come nearest Earth's heights,** each of under 200 m, under 500 m and the median inside or beside Earth's band on both sets (29.4 / 25.4 %, 58.4 / 55.8 %, 401 / 431 m). The front does more on the arcs' land than on today's: with the arcs it cuts the rough low links from 12.5 to 7.4 per cent and lifts the best square from 47 to 65, where on today's land it moved them by a point or two. The arcs' land stands lower, so more of it lies within the reach of a plain graded from the sea. The farmed land of 1800 steps over 53 m on a tenth of its links and tilts 12 to 14 m a link: still above the lowlands' 0 to 7 and 1 to 4, near the Pennines' 16 for the tilt.
+- **Deep time's front still costs more than it gives.** The deltas arm against the shore: land 34.7 to 30.9 per cent of the surface, the lived-on links over 53 m 20.1 to 23.1 per cent on planets 1 to 8, islands 44 to 37 and 42 to 31, limestone down 2 points, land over 2 km up on the gate's eight (6.0 to 7.9). The ice-age sea standing lower only at the maxima did not change that verdict.
+- **All of them** brings the land's share to Earth's 29 per cent exactly and makes the most level land after the quiet arm, but loses the most: islands 44 to 12, a third of the limestone, land over 2 km to 1.5 per cent and the highest points to 3.4 km. Its farmed land is rougher than the quiet arm's (15.0 against 8.7 per cent), deep time's front again.
+- **What is lost**, against today: in arcshore, island arcs (44 to 32 and 42 to 18) and the mountains over 2 km (6 to 2.7 per cent: the Andes by their cause, held in the study's order of work, are what would bring them back); limestone by one to two points; copper and gold are not lost but nearly doubled, as in the first measure.
+- **Without deep time's front, the quiet arm with the shore makes the levellest land of any arm**: rough low links 3.7 and 2.5 per cent, near the real lowlands' 0 to 1, level links at 9 km 46 and 44 per cent, its farmed land as level as the quiet arm's. But it overshoots Earth's heights on planets 1 to 8 (under 500 m 70 against 56 to 60 per cent, the median 312 m against 376 to 417), as the quiet arm did before the rivers were given their load: the overshoot is the noises', not the front's or the sea's.
+
+**Which arms should make model 2.** My reading is the arcshore arm: the arcs at Earth's yield with no lift that is not isostatic, the 500 m wear's front, the river fill and the sawtooth (`arc_yield_km` 0.8, `arc_bump_m` 0, `rock.arc_km` 0.4, `wear.delta`, `ice.river_fill`, `ice.sawtooth`). It is the one arm whose heights fall inside Earth's band on planets 1 to 8 and just beside it on the gate's eight, overshooting on neither; it halves the rough low links and doubles the best square against today; its farmed land of 1800 steps over 53 m on a tenth of its links where today's does on a fifth; and it loses only the island arcs and half to two thirds of the land over 2 km, which the Andes by their cause would give back. The river fill and the sawtooth change little in the means, but each replaces a rule that made or kept ground by number (mass raised from nothing; a sea held 120 m down for 3.25 Myr) with one by cause, at no cost in time. Deep time's front should stay off until the shelves are spread along their coasts. The noises are a later question: with them off the land is the levellest, but lower than Earth's, and more than a quarter of the limestone and more than half the islands go. Switching model 2 on is the designer's decision, after the pictures.
+
+Pictures: `areas.png`, a row a planet and a column an arm, each played area at 500 m with a band every 50 m and the best 40 km square in red; `places.png`, every arm's land drawn over today's played area, so that the same ground is seen in each (in the arms that move the plates it is different ground: the continents lie elsewhere); `planets.png`, each planet whole.
