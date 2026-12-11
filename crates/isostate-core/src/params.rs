@@ -475,8 +475,8 @@ pub struct Params {
     #[serde(default, skip_serializing_if = "is_default")]
     pub firms: crate::firms::FirmsParams,
     /// The ways' switches that are not one way's own: the railway's course
-    /// laid by the simulation and kept (off under the game's rules; see
-    /// docs/rules/rail-course.md).
+    /// laid by the simulation and kept (on under the game's rules since roads
+    /// stage 5c, off on the tests' island; see docs/rules/rail-course.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub ways: crate::rail_course::WaysParams,
 }
@@ -751,6 +751,9 @@ pub fn test_island() -> Params {
 pub fn test_island_land(P: &mut Params) {
     P.land = crate::landform::LandParams::test_island();
     (P.W, P.H) = (ISLAND_W, ISLAND_H);
+    // the railway's course, which nothing in the economy reads, is not laid on it: the tests
+    // that stand on this island hold the economy, and its search would only add to their time
+    P.ways = crate::rail_course::WaysParams::default();
 }
 
 /// THE TESTS' OLD ISLAND: the land's own rule switched off, which leaves the
@@ -945,7 +948,7 @@ pub fn default_params() -> Params {
         abroad: crate::abroad::AbroadParams::default(),
         carriage: crate::carriage::CarriageParams::default(),
         firms: crate::firms::FirmsParams::default(),
-        ways: crate::rail_course::WaysParams::default(),
+        ways: crate::rail_course::WaysParams::game(),
     }
 }
 

@@ -624,7 +624,7 @@ pub(crate) fn road_card(st: &State, bx: &LandBox, kind: u8, lift: u8, weight: f3
         }
         let bp = &st.wc.prices;
         let k = kind as usize;
-        card.build = Some(BuildStep { lp: 2.0 * (bp.surface[k] + weight.max(0.0) * bp.haul[k]), surface: 2.0 * bp.surface[k], b: WIDTH[k], g: 1.0 / ruling(kind), deep: f32::INFINITY, high: f32::INFINITY });
+        card.build = Some(BuildStep { lp: 2.0 * (bp.surface[k] + weight.max(0.0) * bp.haul[k]), surface: 2.0 * bp.surface[k], b: WIDTH[k], g: 1.0 / ruling(kind), tunnel: f32::INFINITY, cover: 0.0, viaduct: f32::INFINITY });
     }
     card
 }

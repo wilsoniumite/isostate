@@ -31,7 +31,8 @@ fn params(on: bool) -> Params {
 
 #[test]
 fn the_railways_course_moves_nothing_and_holds_its_points_levels_and_grade() {
-    assert!(!default_params().ways.rail_course, "born off");
+    assert!(default_params().ways.rail_course, "on in the game since roads stage 5c");
+    assert!(!params::test_island().ways.rail_course, "off on the tests' island");
     let runs: Vec<RunResult> = std::thread::scope(|sc| {
         let hs: Vec<_> = [true, false].into_iter().map(|on| sc.spawn(move || sim::run_with(&params(on), default_content(), false, true).expect("money is conserved"))).collect();
         hs.into_iter().map(|h| h.join().unwrap()).collect()
@@ -63,6 +64,13 @@ fn the_railways_course_moves_nothing_and_holds_its_points_levels_and_grade() {
         let q = &course.q;
         if q.found {
             found += 1;
+            // the formation sample by sample: no two points further apart than the search's
+            // samples are (half its longest step, 140 m, and the rounding of the points to 8 m)
+            for i in 1..course.pts.len() {
+                let (a, b) = (CourseBook::at(course.pts[i - 1]), CourseBook::at(course.pts[i]));
+                let run = (b.0 - a.0).hypot(b.1 - a.1) * 2000.0;
+                assert!(run <= 152.0, "link {l}'s points {} and {i} lie {run} m apart", i - 1);
+            }
             let (a, b) = (CourseBook::at(rc.point[c]), CourseBook::at(rc.point[m]));
             assert!(q.length >= (b.0 - a.0).hypot(b.1 - a.1) * 2000.0 * (1.0 - 1e-3), "link {l} is shorter than the straight line");
             assert!(q.steepest <= q.held * (1.0 + 1e-3) + 1e-4, "link {l} climbs at {} where its search held {}", q.steepest, q.held);
