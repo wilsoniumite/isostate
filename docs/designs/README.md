@@ -69,3 +69,10 @@ partly. Each says at its head what it is for and where it stands.
   split); the interface; the step of the order toward a stable core that
   builds it and what that piece must show; and what it costs if left until
   after step 5. A page only: nothing is built from it yet.
+- `matter-route.md`: matter as the core, written on 11 December 2026 on the
+  designer's question of that day: what could stop it (nothing does; two
+  close calls, the market for joint products and labour the same at every
+  date, both mended), and the route in: matter compiles each world's content
+  once and the core prices and times it; each method's labour by class of
+  task, hauling from physics; the content move with step 5's; matter's new
+  families of goods after 1.0. A page only: nothing is built from it yet.

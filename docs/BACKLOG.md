@@ -912,6 +912,7 @@ Her words are under "The notes, as written", 10 December.
 
   The verdict's next proof of concept, the spatial recursion (a good's price at a site is the lower of making it there and hauling it in), is recommended and not yet asked for.
 - **What the 0.77 of the metal ages is worth** (a check of 11 December, on the verdict page). Four pairs of elements in five come in history's order. One column, each oxide's stability, gives 0.59 against the model's 0.75, and that column with scarcity, fitted to history's dates, ties it (0.735). The chemistry finds the eras, not the order within one. The misses are gaps in the data and elements made long before anyone knew of them: the know-how keys should hold the laboratory's tools (the voltaic pile, potassium as a reducing agent, the spectroscope), and the stronger test is prices.
+- **Anything disqualifying, and when** (her question of 11 December). Nothing disqualifies matter: a red team of five lenses brought 21 charges, 7 serious and each with a mend of known size, 13 minor and 1 not real. Two came close: the market for joint products (the verdict's "no rule" came from a faulty bench; mended, it settles, and so does the textbook rule) and matter's labour, the same at every date (mended in the crate, at the task margin). The route she agreed is on [designs/matter-route.md](designs/matter-route.md): matter compiles each world's content once, and the core prices and times what it writes; each method carries its labour by class of task, hauling's hours from physics; matter's mends and checks start now, beside the order; today's goods are compiled into a world to play by mid-January; the content move rides step 5's planned move; the numbers are chosen once after it; matter's new families of goods come after 1.0. About 70 pieces of matter's own; 1.0 four to eight weeks after the draft road's May. Folding the route into steps 3 to 5 and `core-interfaces.md` is the managing session's.
 - **For the managing session:** the landing of `night/g-matter` and the builds of M1 and M2 are yours. M1 meets the railway's course card now on main (`ways.rail_course`).
 
 ## Towards a release (26 November)
@@ -1677,3 +1678,21 @@ After the answer (real but ordinary: four pairs in five in history's order, abou
 > I love it, go for it
 
 Filed above under "Matter from the world" and in its row under In flight.
+
+Later the same day, on what it would take:
+
+> what does it take for this to actually become the core of the game?
+
+And while that was being studied:
+
+> I already feel like I want matter in, it feels core to the paper and I just love it conceptually, so i guess it's more a case of if there's anything disqualifying, and when to put it in.
+
+After the answer (nothing disqualifies it; the two close calls, both mendable; matter joined to the core at the task margin; when, step by step) and the route (matter compiled into each world's content; the content move with step 5's; matter's new families after 1.0):
+
+> It sounds pretty good to me, just one thing, "the tasks file stay written by hand", what does that mean?
+
+After the answer (the five classes of task and the machines' quality and dates stay sourced; the split moves from method names to kinds of process, so that no method is out of the machines' reach; a machine's plant is priced by matter; and an idea, hauling's hours read from the tonnes a process moves):
+
+> Sure, but yeah that hauling breakdown is what I want, but I imagine those sorts of splits will become more visible as matter is wired in?
+
+Answered yes: tending, clerking and judging are read from each process where they can be, at sourced rates by era. Filed above under "Matter from the world", with the route on [designs/matter-route.md](designs/matter-route.md).
