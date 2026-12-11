@@ -178,6 +178,11 @@ fn ways(form: Form) -> (f32, f32) {
         Form::BrownBear | Form::BlackBear => (6.0, 0.45),
         // a puma stalking along the cover's edge, slowly, and still for long whiles
         Form::Puma => (7.0, 0.45),
+        // the missing biota's hares of the north: a few long hops from one willow or birch to
+        // the next, browsing its twigs, and still for long whiles
+        Form::MountainHare | Form::SnowshoeHare => (5.0, 1.2),
+        // a lemming scurrying a few of its lengths through the sedge and the moss, and still
+        Form::Lemming | Form::NorwayLemming | Form::CollaredLemming => (4.0, 1.0),
     }
 }
 
