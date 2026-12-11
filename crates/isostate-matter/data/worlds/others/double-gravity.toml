@@ -1,0 +1,6 @@
+# Twice Earth's gravity.
+name = "double gravity"
+note = "g = 19.62 m/s2"
+
+[set]
+g = 19.62

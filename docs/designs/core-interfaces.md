@@ -8,8 +8,7 @@ priced it with one cost recursion. Its verdict found five things the core decide
 hand, and recommended that four of them go into steps 3 to 5 of the order toward a stable core while those
 steps are still being built: as the shape of the core, not as its content. She agreed. The five are in
 `matter-verdict.md`, section 3, "What the core would have to decide", and `matter-core.md`, "What the core
-would change" and "How it fits the order toward a stable core" (both under `docs/designs/` once
-`night/g-matter` lands; until then on that branch). The fifth, capital as plants, is step 5 itself.
+would change" and "How it fits the order toward a stable core" (both under `docs/designs/`). The fifth, capital as plants, is step 5 itself.
 
 The four:
 
