@@ -696,17 +696,12 @@ pub fn need_hours(m: &Menu, top: &Top, p: &Prices, y: i32) -> Vec<(String, f64)>
     out
 }
 
-/// History's rulers, set beside the run (never targets; round figures for Great Britain from the
-/// standard historical statistics and energy accounts): (what, [(year, value)]).
-pub fn rulers() -> Vec<(&'static str, &'static str, Vec<(i32, f64)>)> {
-    vec![
-        ("iron_steel_kg", "iron and steel made, kg a head", vec![(1750, 5.0), (1800, 24.0), (1850, 110.0), (1900, 240.0), (1950, 330.0), (2000, 250.0)]),
-        ("copper_kg", "copper used, kg a head", vec![(1850, 1.0), (1900, 3.5), (1950, 9.0), (2000, 7.0)]),
-        ("aluminium_kg", "aluminium used, kg a head", vec![(1900, 0.02), (1950, 4.0), (2000, 18.0)]),
-        ("coal_share", "coal's share of energy", vec![(1750, 0.6), (1800, 0.8), (1850, 0.92), (1900, 0.95), (1950, 0.9), (1970, 0.47), (2000, 0.16), (2020, 0.03)]),
-        ("charcoal_iron_share", "charcoal's share of pig iron", vec![(1750, 0.9), (1775, 0.6), (1790, 0.2), (1800, 0.05), (1850, 0.0)]),
-        ("iron_hull_share", "iron and steel's share of ships built", vec![(1830, 0.02), (1850, 0.1), (1860, 0.3), (1870, 0.6), (1880, 0.85), (1900, 0.98)]),
-    ]
+/// History's rulers, set beside the run (never targets): the lines of `data/rulers.toml` whose status is
+/// read, each with its region, definition and sources (src/rulers.rs; docs/designs/matter-rulers.md).
+/// Estimated and unchecked lines are left out; the lines of working time are among those returned and
+/// name no measure.
+pub fn rulers() -> Vec<crate::rulers::Ruler> {
+    crate::rulers::table().read().into_iter().cloned().collect()
 }
 
 // ---------------------------------------------------------------- pictures
