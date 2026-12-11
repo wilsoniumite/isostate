@@ -1,0 +1,600 @@
+# How deep a shaft, a pit and a well could go, by year and by method, and what a metre of well took by each
+# method of drilling (docs/designs/matter-depth.md). Read by src/reach.rs (the reach, under p.era.reach) and
+# src/drilling.rs (a metre of well, under p.era.drilling). Every source was opened on 11 December 2026.
+#
+# [[reach]]  one record: how (shaft, pit or well), for a well its method, the year, the depth in metres, the
+#            region, what the figure is, and its source; `estimated` is empty for a figure a source gives and
+#            says "estimated, because ..." otherwise.
+#   The reach in a year is read from the records (reach.rs): for each way and method, the deepest record of
+#   the year or before; between two records that each went deeper than every one before, the depth is taken
+#   on a straight line in the year (the frontier is assumed to have grown steadily between them: this is the
+#   one estimate the reader makes, and the page counts it); after the last record the reach stays at that
+#   record's depth (estimated, because no source gives the future): it is never extrapolated. Before a
+#   way's first record its reach is its first record's depth.
+#   Region: the records are the frontier of what was done anywhere in Europe and the Americas, and in South
+#   Africa where its gold mines led; matter's keys follow the same first uses. Older and deeper Asian wells
+#   are noted where a source was opened, and not used.
+#
+# [[rate]]   what a metre of well took by a method: one number to a line, with its unit and its source or the
+#            reason it is estimated.
+# [[output]] a well's lifetime output by method and fluid: tonnes a day (a source's figure, converted with the
+#            density given on the line) times the years of a well's life (estimated, see each line).
+
+# ---------------------------------------------------------------------------------------------------------
+# Shafts: the deepest working shaft or mine. Coal and metal mines together: the deepest of any.
+
+[[reach]]
+how = "shaft"
+year = 1746
+depth_m = 91
+region = "Cornwall"
+definition = "a copper and tin mine called by a writer of the time very considerable, almost 300 feet deep"
+source = "Wikipedia, 'Dolcoath mine' (citing William Borlase), read 11 December 2026, https://en.wikipedia.org/wiki/Dolcoath_mine"
+estimated = ""
+
+[[reach]]
+how = "shaft"
+year = 1778
+depth_m = 180
+region = "Cornwall"
+definition = "the same mine, nearly 600 feet deep"
+source = "Wikipedia, 'Dolcoath mine' (citing William Price), read 11 December 2026, https://en.wikipedia.org/wiki/Dolcoath_mine"
+estimated = ""
+
+[[reach]]
+how = "shaft"
+year = 1800
+depth_m = 283.6
+region = "Bohemia (Pribram)"
+definition = "the Vojtech silver and lead mine's shaft"
+source = "Czech Wikipedia, 'Dul Vojtech', its table of depths by year, read 11 December 2026, https://cs.wikipedia.org/wiki/D%C5%AFl_Vojt%C4%9Bch"
+estimated = ""
+
+[[reach]]
+how = "shaft"
+year = 1820
+depth_m = 316.7
+region = "Bohemia (Pribram)"
+definition = "the Vojtech shaft"
+source = "Czech Wikipedia, 'Dul Vojtech', read 11 December 2026"
+estimated = ""
+
+[[reach]]
+how = "shaft"
+year = 1840
+depth_m = 478.4
+region = "Bohemia (Pribram)"
+definition = "the Vojtech shaft"
+source = "Czech Wikipedia, 'Dul Vojtech', read 11 December 2026"
+estimated = ""
+
+[[reach]]
+how = "shaft"
+year = 1875
+depth_m = 1000.9
+region = "Bohemia (Pribram)"
+definition = "the Vojtech shaft, the first mine in the world to pass a kilometre"
+source = "Czech Wikipedia, 'Dul Vojtech', read 11 December 2026"
+estimated = ""
+
+[[reach]]
+how = "shaft"
+year = 1882
+depth_m = 660
+region = "Cornwall"
+definition = "Dolcoath, 2,160 feet (shallower than the frontier: kept as a check, not on the line)"
+source = "Wikipedia, 'Dolcoath mine', read 11 December 2026"
+estimated = ""
+
+[[reach]]
+how = "shaft"
+year = 1890
+depth_m = 1107.5
+region = "Bohemia (Pribram)"
+definition = "the Vojtech shaft"
+source = "Czech Wikipedia, 'Dul Vojtech', read 11 December 2026"
+estimated = ""
+
+[[reach]]
+how = "shaft"
+year = 1920
+depth_m = 1206.3
+region = "Bohemia (Pribram)"
+definition = "the Vojtech shaft (deeper mines existed by then in Michigan and Brazil, by sources not opened: so the line is low here)"
+source = "Czech Wikipedia, 'Dul Vojtech', read 11 December 2026"
+estimated = ""
+
+[[reach]]
+how = "shaft"
+year = 1935
+depth_m = 1262.9
+region = "Bohemia (Pribram)"
+definition = "the Vojtech shaft"
+source = "Czech Wikipedia, 'Dul Vojtech', read 11 December 2026"
+estimated = ""
+
+[[reach]]
+how = "shaft"
+year = 1961
+depth_m = 2000
+region = "South Africa (Witwatersrand)"
+definition = "Western Deep Levels No. 3 shaft: its main surface shaft, about 2 km deep, commissioned in 1961"
+source = "Wikipedia, 'TauTona Mine', read 11 December 2026, https://en.wikipedia.org/wiki/TauTona_Mine"
+estimated = ""
+
+[[reach]]
+how = "shaft"
+year = 2008
+depth_m = 3900
+region = "South Africa (Witwatersrand)"
+definition = "TauTona, 3.9 km by 2008, then the deepest mine in the world"
+source = "Wikipedia, 'TauTona Mine', read 11 December 2026"
+estimated = ""
+
+[[reach]]
+how = "shaft"
+year = 2026
+depth_m = 4000
+region = "South Africa (Witwatersrand)"
+definition = "Mponeng, over 4 km below the surface, the world's deepest mine from ground level (the page's present tense, taken as the year read)"
+source = "Wikipedia, 'Mponeng Gold Mine', read 11 December 2026, https://en.wikipedia.org/wiki/Mponeng_Gold_Mine"
+estimated = ""
+
+# ---------------------------------------------------------------------------------------------------------
+# Pits: the deepest open pit, and how it was dug.
+
+[[reach]]
+how = "pit"
+year = 1687
+depth_m = 100
+region = "Sweden (Falun)"
+definition = "the Great Pit at Falun, opened by a collapse in 1687 and worked open after it, over a hundred metres deep"
+source = "Wikipedia, 'Falun Mine', read 11 December 2026, https://en.wikipedia.org/wiki/Falun_Mine"
+estimated = ""
+
+[[reach]]
+how = "pit"
+year = 1914
+depth_m = 240
+region = "South Africa (Kimberley)"
+definition = "the Big Hole, dug with picks and shovels from 1871 to 1914 to 240 m, when open working stopped and the pipe was mined underground"
+source = "Wikipedia, 'Kimberley Mine', read 11 December 2026, https://en.wikipedia.org/wiki/Kimberley_Mine"
+estimated = ""
+
+[[reach]]
+how = "pit"
+year = 2004
+depth_m = 900
+region = "Chile (Chuquicamata)"
+definition = "over 900 m, by the owner's annual report of 2004; the second deepest open pit (steam shovels and then electric shovels and trucks)"
+source = "Wikipedia, 'Chuquicamata', citing the Codelco 2004 annual report, read 11 December 2026, https://en.wikipedia.org/wiki/Chuquicamata"
+estimated = ""
+
+[[reach]]
+how = "pit"
+year = 2026
+depth_m = 1210
+region = "Utah (Bingham Canyon)"
+definition = "over 0.75 miles deep, the deepest open pit; mined open with steam shovels and the railway from 1906 (the page's present tense, taken as the year read)"
+source = "Wikipedia, 'Bingham Canyon Mine', read 11 December 2026, https://en.wikipedia.org/wiki/Bingham_Canyon_Mine"
+estimated = ""
+
+# ---------------------------------------------------------------------------------------------------------
+# Wells, by method. A well can always be sunk by hand as a shaft is (the deepest hand-dug well, at
+# Woodingdean, 390 m, was dug from 1858 to 1862: Wikipedia, 'Woodingdean Water Well', read 11 December
+# 2026), so the reach of a well is the deeper of the shaft's and the deepest drilled by any method known.
+
+[[reach]]
+how = "well"
+method = "spring_pole"
+year = 1808
+depth_m = 17.7
+region = "Virginia (the Kanawha, now West Virginia)"
+definition = "the Ruffner brothers' salt well, begun 1806 and finished 15 January 1808, about 58 feet, 40 of them in rock: the first well in America known to be drilled with a spring pole"
+source = "Petroleum History Institute (oil150), 'Cable-tool drilling', read 11 December 2026, https://www.petroleumhistory.org/OilHistory/pages/Cable/cable.html (one fact taken; the American Oil and Gas Historical Society's 'Oil well drilling technology' gives 1802 and 18 months for the same well)"
+estimated = ""
+
+[[reach]]
+how = "well"
+method = "spring_pole"
+year = 1860
+depth_m = 61
+region = "Pennsylvania (Oil Creek)"
+definition = "spring-pole drilling often stopped at about 200 feet and steam took the wells on"
+source = "Petroleum History Institute, 'Cable-tool drilling', read 11 December 2026 (one fact taken)"
+estimated = "estimated, because the page gives no year: the Oil Creek wells of the 1860s, so 1860"
+
+[[reach]]
+how = "well"
+method = "cable_tool"
+year = 1859
+depth_m = 21.2
+region = "Pennsylvania (Titusville)"
+definition = "the Drake well, 69.5 feet on 27 August 1859, drilled 'in the manner of salt wells' with a 6 hp steam engine"
+source = "Wikipedia, 'Drake Well', read 11 December 2026, https://en.wikipedia.org/wiki/Drake_Well"
+estimated = ""
+
+[[reach]]
+how = "well"
+method = "cable_tool"
+year = 1865
+depth_m = 168
+region = "Pennsylvania (Oil Creek)"
+definition = "oil wells in Oil Creek valley generally 400 to 550 feet deep (the deeper end taken)"
+source = "Petroleum History Institute, 'Cable-tool drilling', read 11 December 2026 (one fact taken)"
+estimated = "estimated, because the page gives no year: the valley's first boom, so 1865"
+
+[[reach]]
+how = "well"
+method = "cable_tool"
+year = 1878
+depth_m = 1338
+region = "Germany (Klein Nordende, Holstein)"
+definition = "a deep borehole of 1,338 m, the record of its year"
+source = "German Wikipedia, 'Tiefbohrung', read 11 December 2026, https://de.wikipedia.org/wiki/Tiefbohrung"
+estimated = "estimated, as to its method only: the page gives none; drilling by percussion (with rods or rope) is put on the cable tool's line, since rotary rigs came after 1901"
+
+[[reach]]
+how = "well"
+method = "cable_tool"
+year = 1884
+depth_m = 1748
+region = "Germany (Schladebach)"
+definition = "a deep borehole of 1,748 m, the record of its year"
+source = "German Wikipedia, 'Tiefbohrung', read 11 December 2026"
+estimated = "estimated, as to its method only (as above)"
+
+[[reach]]
+how = "well"
+method = "cable_tool"
+year = 1893
+depth_m = 2003
+region = "Upper Silesia (Paruschowitz, Rybnik)"
+definition = "a deep borehole of 2,003 m, the record of its year"
+source = "German Wikipedia, 'Tiefbohrung', read 11 December 2026"
+estimated = "estimated, as to its method only (as above)"
+
+[[reach]]
+how = "well"
+method = "cable_tool"
+year = 1914
+depth_m = 2240
+region = "Upper Silesia (Rybnik)"
+definition = "the record raised to 2,240 m"
+source = "German Wikipedia, 'Tiefbohrung', read 11 December 2026"
+estimated = "estimated, as to its method only (as above)"
+
+[[reach]]
+how = "well"
+method = "cable_tool"
+year = 1918
+depth_m = 2251
+region = "West Virginia (Harrison County)"
+definition = "the Goff well, an oil well completed at 7,386 feet with cable tools, then the deepest"
+source = "American Oil and Gas Historical Society, 'This week in petroleum history: March 2 - 8' (the Goff well, completed 4 March 1918; it passed a German well of 7,345 feet), read 11 December 2026, https://aoghs.org/tag/utah-oil-history/ (one fact taken)"
+estimated = ""
+
+[[reach]]
+how = "well"
+method = "rotary"
+year = 1901
+depth_m = 347
+region = "Texas (Spindletop)"
+definition = "the Lucas well, spudded 27 October 1900, blew out at 1,139 feet on 10 January 1901, drilled with a fishtail bit and mud"
+source = "Wikipedia, 'Spindletop', read 11 December 2026, https://en.wikipedia.org/wiki/Spindletop"
+estimated = ""
+
+[[reach]]
+how = "well"
+method = "rotary"
+year = 1953
+depth_m = 6657
+region = "California (Paloma field)"
+definition = "the Ohio Oil Company's KCL-A 72-4, then the deepest well in the world"
+source = "Rasoul Sorkhabi, 'The deepest and longest wells ever drilled', AAPG Explorer, 1 April 2025, read 11 December 2026, https://www.aapg.org/?p=46820"
+estimated = ""
+
+[[reach]]
+how = "well"
+method = "rotary"
+year = 1974
+depth_m = 9583
+region = "Oklahoma (Washita County)"
+definition = "Bertha Rogers No. 1, a gas well spudded in November 1972 that reached 31,441 feet in 1974, then the world's deepest"
+source = "American Oil and Gas Historical Society, 'Fishing in petroleum wells', read 11 December 2026, https://aoghs.org/tag/anadarko-basin-history (one fact taken); the depth also in Sorkhabi 2025"
+estimated = ""
+
+[[reach]]
+how = "well"
+method = "rotary"
+year = 1989
+depth_m = 12262
+region = "Russia (Kola)"
+definition = "the Kola superdeep borehole's third hole, 12,262 m in 1989, drilled for science with rotary rigs"
+source = "Wikipedia, 'Kola Superdeep Borehole', read 11 December 2026, https://en.wikipedia.org/wiki/Kola_Superdeep_Borehole"
+estimated = ""
+
+# Noted and not used (Asia, older than the methods above): wells drilled in China from 347 CE with bits on
+# bamboo poles, to about 240 m (Wikipedia, 'Oil well', read 11 December 2026).
+
+# ---------------------------------------------------------------------------------------------------------
+# Drilling: a metre of well by each method. A method's key and year are capability.rs's; its depth limit
+# is its deepest record ever (the cable tool's below), and the capability's well reach for the year.
+
+[[rate]]
+method = "spring_pole"
+what = "metres_a_day"
+value = 0.0324
+unit = "m a day"
+source = "the Ruffner well: about 58 feet (17.7 m) in 18 months (547 days), Petroleum History Institute and the American Oil and Gas Historical Society, read 11 December 2026"
+estimated = ""
+
+[[rate]]
+method = "spring_pole"
+what = "hours_a_day"
+value = 10
+unit = "h"
+source = ""
+estimated = "estimated, because no source opened gives the working day: a day's work by hand of the time"
+
+[[rate]]
+method = "spring_pole"
+what = "crew"
+value = 1
+unit = "people besides the work"
+source = "one man worked the stirrup with his leg, sometimes two together: Petroleum History Institute, 'Kicking it down', read 11 December 2026"
+estimated = "estimated, as to the split: one person turns and guides the tools (counted here as hours), the kicking is work (below)"
+
+[[rate]]
+method = "spring_pole"
+what = "power_kw"
+value = 0.075
+unit = "kW kept up"
+source = "a man's work kept up, 75 W, as matter's rules already take it (src/rules.rs)"
+estimated = ""
+
+[[rate]]
+method = "spring_pole"
+what = "bore_m"
+value = 0.10
+unit = "m across"
+source = ""
+estimated = "estimated, because no source opened gives the bore: a small hole, as the Petroleum History Institute's pages describe"
+
+[[rate]]
+method = "spring_pole"
+what = "casing_kg_m"
+value = 0
+unit = "kg a metre"
+source = ""
+estimated = "estimated: none counted (the salt wells were lined with wooden tubes, not modelled)"
+
+[[rate]]
+method = "spring_pole"
+what = "plant_share"
+value = 0.1
+unit = "plant hours a labour hour"
+source = ""
+estimated = "estimated, because no source gives it: a pole, a stirrup and the tools, little plant"
+
+[[rate]]
+method = "spring_pole"
+what = "deepest_m"
+value = 61
+unit = "m"
+source = "spring-pole drilling often stopped at about 200 feet: Petroleum History Institute, read 11 December 2026"
+estimated = ""
+
+[[rate]]
+method = "cable_tool"
+what = "metres_a_day"
+value = 0.914
+unit = "m a day"
+source = "the Drake well: 3 feet a day once in rock, Wikipedia, 'Drake Well', read 11 December 2026"
+estimated = ""
+
+[[rate]]
+method = "cable_tool"
+what = "hours_a_day"
+value = 12
+unit = "h"
+source = ""
+estimated = "estimated, because no source opened gives it: one tour of twelve hours"
+
+[[rate]]
+method = "cable_tool"
+what = "crew"
+value = 2
+unit = "people"
+source = ""
+estimated = "estimated, because no source opened gives it: a driller and a tool dresser"
+
+[[rate]]
+method = "cable_tool"
+what = "power_kw"
+value = 4.5
+unit = "kW"
+source = "the Drake well's 6 hp (4.5 kW) horizontal steam engine, Wikipedia, 'Drake Well', read 11 December 2026"
+estimated = ""
+
+[[rate]]
+method = "cable_tool"
+what = "load"
+value = 0.5
+unit = "share of the engine's power used over the day"
+source = ""
+estimated = "estimated, because no source gives it: the engine lifts the tools, bails and idles"
+
+[[rate]]
+method = "cable_tool"
+what = "bore_m"
+value = 0.15
+unit = "m across"
+source = ""
+estimated = "estimated, because no source opened gives it: six inches"
+
+[[rate]]
+method = "cable_tool"
+what = "casing_kg_m"
+value = 20
+unit = "kg of cast iron a metre of well"
+source = "the Drake well was lined with cast iron pipe where the hole fell in, Wikipedia, 'Drake Well', read 11 December 2026"
+estimated = "estimated, as to the mass: a six-inch cast pipe of about 44 kg a metre over about half the well"
+
+[[rate]]
+method = "cable_tool"
+what = "plant_share"
+value = 0.5
+unit = "plant hours a labour hour"
+source = ""
+estimated = "estimated, because no source gives it: a wooden derrick, a boiler, an engine and the tools"
+
+[[rate]]
+method = "cable_tool"
+what = "deepest_m"
+value = 3397
+unit = "m"
+source = "the record depth by cable tools, 11,145 feet (no year given), American Oil and Gas Historical Society, 'Oil well drilling technology', read 11 December 2026 (one fact taken)"
+estimated = ""
+
+[[rate]]
+method = "rotary"
+what = "metres_a_day"
+value = 18.3
+unit = "m a day"
+source = "Bertha Rogers No. 1: about 60 feet a day over 16 months to 31,441 feet, American Oil and Gas Historical Society, 'Fishing in petroleum wells', read 11 December 2026 (one fact taken); the first rotary well, Spindletop's, made 347 m in 75 days, 4.6 m a day (Wikipedia, 'Spindletop')"
+estimated = ""
+
+[[rate]]
+method = "rotary"
+what = "hours_a_day"
+value = 24
+unit = "h"
+source = ""
+estimated = "estimated, because no source opened gives it: a rotary rig turns day and night"
+
+[[rate]]
+method = "rotary"
+what = "crew"
+value = 5
+unit = "people on each tour"
+source = ""
+estimated = "estimated, because no source opened gives it: a driller, a derrickman and three on the floor"
+
+[[rate]]
+method = "rotary"
+what = "power_kw"
+value = 1000
+unit = "kW"
+source = ""
+estimated = "estimated, because no source opened gives it: a deep land rig's engines"
+
+[[rate]]
+method = "rotary"
+what = "load"
+value = 0.5
+unit = "share of the engines' power used over the day"
+source = ""
+estimated = "estimated, because no source gives it"
+
+[[rate]]
+method = "rotary"
+what = "bore_m"
+value = 0.20
+unit = "m across"
+source = ""
+estimated = "estimated, because no source opened gives it: eight inches"
+
+[[rate]]
+method = "rotary"
+what = "casing_kg_m"
+value = 60
+unit = "kg of steel a metre of well"
+source = ""
+estimated = "estimated, because no source opened gives it: seven-inch casing the whole depth and wider strings above"
+
+[[rate]]
+method = "rotary"
+what = "plant_share"
+value = 1.0
+unit = "plant hours a labour hour"
+source = ""
+estimated = "estimated, because no source gives it: a steel derrick or mast, pumps, engines and the drill string"
+
+# ---------------------------------------------------------------------------------------------------------
+# A well's lifetime output, by method (the method's years) and fluid: tonnes a day of the fluid's valuable
+# part (or of brine, for a brine) times 365 times the years. Oil at 0.137 tonnes a barrel (0.159 m3 at
+# 860 kg/m3) and gas at 19.2 kg a thousand cubic feet (28.3 m3 of methane at 0.68 kg/m3): these two
+# conversions are standard densities, stated.
+
+[[output]]
+method = "cable_tool"
+fluid = "oil"
+t_a_day = 1.10
+years = 10
+source = "the Drake well's 12 to 20 barrels a day (16 taken, 2.19 t), Wikipedia, 'Drake Well', read 11 December 2026; halved for a well's decline over its life"
+estimated = "estimated, as to the halving and the ten years: no source opened gives an early well's life"
+
+[[output]]
+method = "rotary"
+fluid = "oil"
+t_a_day = 1.70
+years = 25
+source = "the American crude oil well's average output, 12.4 barrels a day in 1954 (12.4 in 1954, 18.1 in 1970, 10.9 in 2000), U.S. Energy Information Administration, Annual Energy Review 2011, table 5.2, read 11 December 2026, https://www.eia.gov/totalenergy/data/annual/pdf/sec5_9.pdf"
+estimated = "estimated, as to the 25 years of a well's life: no source opened gives it"
+
+[[output]]
+method = "rotary"
+fluid = "gas"
+t_a_day = 6.27
+years = 25
+source = "the American gas well's average output, 326.7 thousand cubic feet a day in 1960 (433.6 in 1970, 141.7 in 2000), U.S. Energy Information Administration, Annual Energy Review 2011, table 6.4, read 11 December 2026, https://www.eia.gov/totalenergy/data/annual/pdf/sec6_11.pdf"
+estimated = "estimated, as to the 25 years"
+
+[[output]]
+method = "cable_tool"
+fluid = "gas"
+t_a_day = 4.06
+years = 10
+source = ""
+estimated = "estimated, because no source opened gives an early gas well's output: the cable tool's oil well times the rotary era's ratio of gas to oil by mass (6.27 / 1.70)"
+
+[[output]]
+method = "cable_tool"
+fluid = "sulphur"
+t_a_day = 1.10
+years = 10
+source = ""
+estimated = "estimated, because no source opened gives a Frasch well's output: taken as the oil well's of its method"
+
+[[output]]
+method = "rotary"
+fluid = "sulphur"
+t_a_day = 1.70
+years = 25
+source = ""
+estimated = "estimated, because no source opened gives a Frasch well's output: taken as the oil well's of its method"
+
+[[output]]
+method = "spring_pole"
+fluid = "brine"
+t_a_day = 20
+years = 20
+source = ""
+estimated = "estimated, because no source opened gives a salt well's yield: twenty tonnes of brine a day for twenty years"
+
+[[output]]
+method = "cable_tool"
+fluid = "brine"
+t_a_day = 20
+years = 20
+source = ""
+estimated = "estimated, as the spring pole's"
+
+[[output]]
+method = "rotary"
+fluid = "brine"
+t_a_day = 100
+years = 20
+source = ""
+estimated = "estimated, because no source opened gives a brine well's yield: a pumped well of about a litre a second"
