@@ -396,14 +396,131 @@ pub fn drawn_links(r: &Replay, worn: &crate::network::Worn, k: usize, sc: &Scale
     out
 }
 
+/// Whether the ways at sea are drawn as ships sail them (`sea_lanes`), as they are unless
+/// `ISOSTATE_SEA_LANES=off`, which draws them link by link as before 11 December 2026 (for
+/// setting the two side by side).
+pub fn sea_lanes_on() -> bool {
+    static OFF: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    !*OFF.get_or_init(|| std::env::var("ISOSTATE_SEA_LANES").is_ok_and(|v| v == "off"))
+}
+
+/// The lanes the year's links at sea are drawn as (`sea_lanes::lanes`): the links of `links`
+/// that went by sea, from where the ways of one square meet to where the other's do.
+pub fn sea_lanes(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize, links: &[(usize, usize, f32, u8)]) -> (Vec<crate::sea_lanes::Lane>, f32) {
+    use crate::sea_lanes::{Link, Node};
+    let mut index: std::collections::HashMap<usize, usize> = Default::default();
+    let mut nodes: Vec<Node> = Vec::new();
+    let mut sea: Vec<Link> = Vec::new();
+    // the squares where the sea meets another way (a river, a canal, the land's carting)
+    let ashore: std::collections::HashSet<usize> = links.iter().filter(|l| l.3 != tf::SEA).flat_map(|&(c, s, _, _)| [Some(c), tf::other_end(r.w, r.h, c, s)]).flatten().collect();
+    for &(c, s, w, m) in links {
+        if m != tf::SEA {
+            continue;
+        }
+        let Some(d) = tf::other_end(r.w, r.h, c, s) else { continue };
+        let mut id = |c: usize| {
+            *index.entry(c).or_insert_with(|| {
+                let at = crate::network::ways_meet(r, g, cen, k, c);
+                let land = world::height_at(g, at.x, at.y) >= 0.0;
+                nodes.push(Node { sq: ((c % r.w) as i32, (c / r.w) as i32), at, pinned: land || ashore.contains(&c), land });
+                nodes.len() - 1
+            })
+        };
+        let (a, b) = (id(c), id(d));
+        sea.push(Link { a, b, w });
+    }
+    if sea.is_empty() {
+        return (Vec::new(), 0.0);
+    }
+    crate::sea_lanes::lanes(&nodes, &sea, sea_clear(r, g))
+}
+
+/// How far each spot is from dry land (`sea_lanes::Clear`), worked out once a ground.
+fn sea_clear<'a>(r: &Replay, g: &'a Ground) -> &'a crate::sea_lanes::Clear {
+    use crate::sea_lanes::{Clear, CLEAR_STEP};
+    g.sea_clear.get_or_init(|| world::timed("sea's distance from the shore", || Clear::new(Vec2::ZERO, Vec2::new(r.w as f32, r.h as f32), CLEAR_STEP, |x, z| world::height_at(g, x, z) < 0.0)))
+}
+
+/// Whether to print what the ribbons at sea are each time they are laid (`sea_lanes::stats`).
+fn sea_stats_on() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var_os("ISOSTATE_SEA_STATS").is_some())
+}
+
+/// What is laid, lightest first: a link between two squares, or a length of a lane at sea.
+enum Piece {
+    Link(usize, usize, f32, u8),
+    Sea(f32, Vec<Vec2>),
+}
+
+impl Piece {
+    fn weight(&self) -> f32 {
+        match self {
+            Piece::Link(_, _, w, _) | Piece::Sea(w, _) => *w,
+        }
+    }
+}
+
 /// The ribbons of year `k` on scale `sc`, `near` times as wide as over the whole island.
+/// The links at sea are drawn as lanes (`sea_lanes`) unless `sea_lanes_on` says not.
 pub fn ribbons(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize, sc: &Scale, near: f32) -> Builder {
     let mut b = Builder::default();
     let made = |c: usize| crate::network::by_wear() && r.trans[k * r.n + c] & 3 >= 2;
-    for (i, (c, s, w, m)) in drawn_links(r, &g.worn, k, sc).into_iter().enumerate() {
-        let Some(d) = tf::other_end(r.w, r.h, c, s) else { continue };
+    let links = drawn_links(r, &g.worn, k, sc);
+    let lanes_on = sea_lanes_on();
+    let mut pieces: Vec<Piece> = links.iter().filter(|l| !lanes_on || l.3 != tf::SEA).map(|&(c, s, w, m)| Piece::Link(c, s, w, m)).collect();
+    if lanes_on {
+        // each lane in lengths of one weight
+        let (lanes, folded) = sea_lanes(r, g, cen, k, &links);
+        if sea_stats_on() {
+            eprintln!("sea lanes: {:.2} per cent of the tonne-squares at sea in threads folded away", 100.0 * folded);
+        }
+        for lane in lanes {
+            let mut i = 0;
+            while i < lane.w.len() {
+                let mut j = i + 1;
+                while j < lane.w.len() && lane.w[j] == lane.w[i] {
+                    j += 1;
+                }
+                pieces.push(Piece::Sea(lane.w[i], lane.pts[i..=j].to_vec()));
+                i = j;
+            }
+        }
+        pieces.sort_by(|a, b| a.weight().total_cmp(&b.weight()));
+    }
+    let t0 = std::time::Instant::now();
+    if sea_stats_on() {
+        let dry = |p: Vec2| world::height_at(g, p.x, p.y) >= 0.0;
+        let lines: Vec<(Vec<Vec2>, bool, bool)> = pieces
+            .iter()
+            .filter_map(|p| match p {
+                Piece::Sea(_, way) => Some((way.clone(), dry(way[0]), dry(*way.last().unwrap_or(&way[0])))),
+                Piece::Link(c, s, _, m) if *m == tf::SEA => {
+                    let d = tf::other_end(r.w, r.h, *c, *s)?;
+                    let (a, b) = (crate::network::ways_meet(r, g, cen, k, *c), crate::network::ways_meet(r, g, cen, k, d));
+                    Some((vec![a, b], dry(a), dry(b)))
+                }
+                _ => None,
+            })
+            .collect();
+        eprintln!("sea lanes {} in year {}: {}", if lanes_on { "drawn as sailed" } else { "link by link" }, r.y0 + k as i32, crate::sea_lanes::stats(&lines, sea_clear(r, g)));
+    }
+    for (i, piece) in pieces.into_iter().enumerate() {
+        let w = piece.weight();
         let t = sc.at(w);
         let width = (NARROW + (WIDE - NARROW) * t * t) * near;
+        let (c, s, m) = match piece {
+            Piece::Link(c, s, _, m) => (c, s, m),
+            Piece::Sea(_, way) => {
+                let col = mix(PAPER, INKS[tf::SEA as usize], 0.35 + 0.65 * t);
+                let mut pts: Vec<Vec3> = way.windows(2).enumerate().flat_map(|(j, p)| line(g, (p[0].x, p[0].y), (p[1].x, p[1].y)).into_iter().skip(if j == 0 { 0 } else { 1 })).collect();
+                let up = 1e-6 * i as f32;
+                pts.iter_mut().for_each(|p| p.y += up);
+                b.ribbon(&pts, width, col);
+                continue;
+            }
+        };
+        let Some(d) = tf::other_end(r.w, r.h, c, s) else { continue };
         let col = mix(PAPER, INKS[m as usize & 3], 0.35 + 0.65 * t);
         // carting on a made road follows the road's own course (its curve, or round a meander or a
         // lake, as `network::course` draws it)
@@ -431,6 +548,9 @@ pub fn ribbons(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize, sc: &Scale,
             pts.iter_mut().for_each(|p| p.y += 1e-4);
             b.ribbon(&pts, 0.3 * width, meshkit::hex(if bypass { 0xb3261e } else { 0x262626 }));
         }
+    }
+    if sea_stats_on() {
+        eprintln!("sea lanes: the ribbons laid in {:.1} ms (the lanes worked out before)", t0.elapsed().as_secs_f64() * 1e3);
     }
     b
 }

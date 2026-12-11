@@ -66,6 +66,7 @@ mod sandbox;
 mod saves;
 mod season_hold;
 mod scatter;
+mod sea_lanes;
 mod script;
 mod shots;
 mod showcase;
