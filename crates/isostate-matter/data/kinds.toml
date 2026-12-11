@@ -863,3 +863,30 @@ reads = ["clerk"]
 # estimated, because: turning and lifting the tools is haul, minding the bore and its engine tend, the
 # driller's feel for the ground judge
 fallback = { haul = 0.35, tend = 0.5, clerk = 0.02, judge = 0.13 }
+
+# ---------------------------------------------------------------- matter-machines' two templates
+
+[[kind]]
+name = "machinery"
+classes = ["machinery"]
+neighbour = "engine and machine works"
+flag = "schedule"
+note = "machinery as a template: mill gearing, a textile frame, a machine tool, a winding set and machinery in general, of castings, forgings and fitting"
+presence = 0.0
+reads = ["haul", "clerk", "judge"]
+drawn = true
+# estimated, because: as the inventions (the same neighbour): castings and forgings fitted and erected are
+# tend, lifting them haul, the drawing office judges
+fallback = { haul = 0.25, tend = 0.55, clerk = 0.05, judge = 0.15 }
+
+[[kind]]
+name = "machine"
+classes = ["machine"]
+neighbour = "engine and machine works"
+flag = "schedule"
+note = "one machine that takes tasks, built and erected: the hoist, the electric drive, the combine and the rest, each a bill of goods"
+presence = 0.0
+reads = ["haul", "clerk", "judge"]
+drawn = true
+# estimated, because: as machinery, a machine being machinery built and erected to a bill
+fallback = { haul = 0.25, tend = 0.55, clerk = 0.05, judge = 0.15 }
