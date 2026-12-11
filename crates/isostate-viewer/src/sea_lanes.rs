@@ -12,11 +12,18 @@
 //!
 //! From the year's links at sea, as the record has them:
 //!
-//! 1. **The landings.** A short lane from a shore that joins a lane at least
-//!    `FEEDER` times heavier (a landing of a few tonnes going out to the
-//!    trunk) is drawn as a spur, `SPUR` long, pointing the way its goods go.
-//!    The lightest go first, so that a trunk is what is left. Its tonnes are
-//!    still in the trunk's width from where it joined.
+//! 1. **The landings.** A short lane from a shore (at most `REACH` steps,
+//!    straight on through crossings with lanes as light as itself) that joins
+//!    a lane at least `FEEDER` times heavier (a landing of a few tonnes going
+//!    out to the trunk) is drawn as a spur, `SPUR` long, pointing the way its
+//!    goods go. The lightest go first, so that a trunk is what is left. Its
+//!    tonnes are still in the trunk's width from where it joined.
+//!
+//!    **The threads.** A lane between two meeting places at sea lighter than a
+//!    `THREAD`th of the heaviest lane at both its ends (a few tonnes crossing
+//!    the trunks on the grid's diagonals, a hatching over a busy sound) is
+//!    folded away, as the faintest ways have never been drawn. On planet 12 in
+//!    1900 they held 0.27 per cent of the tonne-squares sailed.
 //! 2. **The courses.** What is left is cut into courses between knots: the
 //!    ports and landings, where the sea meets the land or a river, and the
 //!    places where three or more courses meet. Each course is pulled tight
@@ -30,7 +37,9 @@
 //!    their crossing. Steps 2 and 3 are taken in turn `ROUNDS` times.
 //! 4. **The curve.** Each course is rounded by cutting its corners
 //!    (Chaikin's way, three times), as far as it stays `OFFING_ROUND` off
-//!    the shore.
+//!    the shore. A length that still crosses dry land (the core's step across
+//!    a corner of the shore as it is drawn) goes round it by the water
+//!    (`detour`), where there is water round it.
 //!
 //! Courses that shared water in the core share a course here, so the busiest
 //! stand out by their width as before. Every point of a lane but those
@@ -50,6 +59,9 @@ const WET: f32 = 0.05;
 pub const LANDING: f32 = 0.9;
 /// A lane off a shore joining one at least this many times heavier is a landing's spur.
 const FEEDER: f32 = 2.0;
+/// The most steps between squares a landing's way out to a heavier lane may take and still
+/// be drawn as a spur: further, it is a coasting lane of its own and is drawn whole.
+const REACH: usize = 8;
 /// A lane between two meeting places at sea this many times lighter than the heaviest at
 /// both its ends is a thread, folded away.
 const THREAD: f32 = 10.0;
@@ -202,7 +214,8 @@ pub fn lanes(nodes: &[Node], links: &[Link], clear: &Clear) -> (Vec<Lane>, f32) 
     };
     // A landing's way out from `t` (a square with one lane), if it is a feeder: on through
     // bends, and straight on through crossings with lanes as light as itself, to where it
-    // meets a lane `FEEDER` times its weight. Its weight, squares and links.
+    // meets a lane `FEEDER` times its weight within `REACH` steps, or `THREAD` times its
+    // weight however far. Its weight, squares and links.
     let feeder = |wt: &[f32], t: usize| -> Option<(f32, Vec<usize>, Vec<usize>)> {
         let &(_, l0) = adj[t].iter().find(|&&(_, l)| wt[l] > 0.0)?;
         let w = wt[l0];
@@ -219,8 +232,12 @@ pub fn lanes(nodes: &[Node], links: &[Link], clear: &Clear) -> (Vec<Lane>, f32) 
             if ways.is_empty() {
                 return None;
             }
-            if most >= FEEDER * w {
+            if most >= THREAD * w || (most >= FEEDER * w && ls.len() <= REACH) {
                 return Some((w, sq, ls));
+            }
+            if most >= FEEDER * w {
+                // (a coasting lane of its own, joining the trunk far from its landing)
+                return None;
             }
             // (a bend, or straight on through a crossing of light lanes)
             let d = (nodes[next].sq.0 - nodes[at].sq.0, nodes[next].sq.1 - nodes[at].sq.1);
@@ -235,7 +252,7 @@ pub fn lanes(nodes: &[Node], links: &[Link], clear: &Clear) -> (Vec<Lane>, f32) 
     // 1. the landings: the lightest lanes off a shore into a heavier one become spurs
     let mut out: Vec<Lane> = Vec::new();
     loop {
-        let mut firsts: Vec<(f32, usize)> = (0..n).filter(|&t| deg(&wt, t) == 1).filter_map(|t| feeder(&wt, t).map(|f| (f.0, t))).collect();
+        let mut firsts: Vec<(f32, usize)> = (0..n).filter(|&t| pinned[t] && deg(&wt, t) == 1).filter_map(|t| feeder(&wt, t).map(|f| (f.0, t))).collect();
         firsts.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
         let mut pruned = false;
         for (_, t) in firsts {
