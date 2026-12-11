@@ -91,3 +91,12 @@ partly. Each says at its head what it is for and where it stands.
   once and the core prices and times it; each method's labour by class of
   task, hauling from physics; the content move with step 5's; matter's new
   families of goods after 1.0. A page only: nothing is built from it yet.
+- `matter-compile.md`: the compile, part by part, written on 11 December 2026:
+  for goods, the seven land sectors, heat by band, needs, methods, ideas,
+  prices abroad, tasks and words, what the core reads today, what matter
+  holds, how the compile writes it, what today's keys cannot carry and the
+  core change it waits for; the two outputs (an overlay in today's keys that
+  plays in January, and a sidecar of what they cannot hold); today's 30 goods
+  and 51 methods against matter; the hard names, silent skips and hand fits;
+  sizes at 300 goods and 1,200 methods; and the compiler at about 25 pieces.
+  A page only: nothing is built from it yet.
