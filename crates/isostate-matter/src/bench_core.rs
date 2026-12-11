@@ -139,6 +139,136 @@
 //! anchor about 5 per cent a month, and the core's guard on tiny asks (1e-9) does not catch an ask
 //! of a few millionths.
 //!
+//! # The bar's new lines for step 2, written before any run that uses them
+//!
+//! Step 2 takes the rule to matter's own joint rows (four cases cut from the real menus, in
+//! `bench_cases.rs`) and to two whole menus (s1-all and s2, in `examples/probe.rs`), with the yearly
+//! review switched on and with demand by need. These lines were committed on their own, before the
+//! code that runs them and before any run, so that git log shows them first. Step 1's four lines and
+//! its decisions above stand as they are, for every run: each arm's reading of the bar, the wedge, the
+//! speed limit, and a co-product at nought judged by quantities, hours and joint value. Every run is
+//! still one town, with no trade and no carriage, and 300 rounds are 300 months, 25 years.
+//!
+//! **Each run names its capacity rule and its demand.**
+//! - *Frozen*: step 1's stated rule (each row can meet the whole demand for its main good at a use of
+//!   0.65, within its site's cap), held for the whole run.
+//! - *Following use*: the same capacities at the start, then the yearly review below, each twelfth
+//!   month.
+//! - *The control at twice the programme's activity*, labelled as such wherever it is run. A rule handed
+//!   the programme's own activity as its scale finds the programme's answer by construction, so it is
+//!   never run alone.
+//! - Demand is *fixed* (a stated quantity a month of each final good) or *by need* (the households
+//!   below, choosing at the month's prices).
+//!
+//! **The whole demand on a real menu.** Step 1's whole demand adds, for each good, what every row that
+//! takes it would take at the scale meeting its own main good's whole demand. With a few rows that is
+//! plain. On a real menu, where a good has many makers (a hay field at six yields and three methods),
+//! it would count each input once for every way of making the good that takes it, and the capacities
+//! would stand for menus nobody would build. So on the real cases and the whole menus a good's whole
+//! demand is carried upstream through one maker of each good only, the one the cost recursion chooses
+//! at the step (each row's whole cost charged to each output, rents at nought: the maker whose cost
+//! sets the good's base price). It is a choice read from the menu, never from the programme, and it
+//! gives the same capacities as step 1's on every hand case, where no good that takes an input has
+//! two makers (a test holds this). Every row, chosen or not, is still sized to meet its own main
+//! good's whole demand at a use of 0.65.
+//!
+//! **The yearly review, switched on** (firms.rs `review_these`, :501-575, each constant at its line
+//! below). Each twelfth month: wear of 0.04; a loss year at a return under nought with a use under
+//! 0.15, closing after three; a use under 0.25 shrinks a works by 0.15; a return above 0.12 with a
+//! use above 0.65 grows it by K x min(0.5, 0.2 x return / 0.12). The use is the core's smoothed use
+//! (0.9 old, 0.1 new, of the use times the fill). Left out, each said so on the page: entry
+//! (`spawn_sister`, firms.rs :592), sister works, the town's room and the lease
+//! (`works::growth_allowed`, `cell_fits`, `max_K`), finance (`back_firm`, :324), the tasks' machines
+//! (`machines_a_unit`, :580), and trade between towns. Growth arrives at once, with no plant to order.
+//! - *The return* is the year's profit over the plant of the works' capacity, as the core reads it:
+//!   revenue less the spread, the inputs, the rent and the wages of its labour, its plant's own hours
+//!   not taken off (the core takes no charge for its plant from the profit; its plant wears instead).
+//! - *The plant.* A row of matter's states its plant as hours a unit (`Row::plant`, a charge of hours,
+//!   rules.rs). That charge is read as the plant's yearly cost at r + wear = 0.06 + 0.04 = 0.10 (r the
+//!   one rate, the core's `rail_hurdle`, params.rs :869; wear the core's 0.04), so a unit of capacity
+//!   a month carries plant worth 12 x plant / 0.10 = 120 x plant hours. The hurdle the review reads is
+//!   the core's 0.12, not r: both are reported. A row with no plant hours (the hand cases, nature's rows
+//!   and the stand-ins for the rest of the menu) keeps step 1's stand-in, a year of its row's hours,
+//!   with every hour then counted as labour: estimated, because such a row states no plant of its own.
+//!
+//! **Demand by need**, a small copy of the core's households (econ.rs, below, each line cited).
+//! - A logit within each need over the goods that serve it (`service_mix_widths`): each good's price a
+//!   unit of service, the shares exp(-(that / the least - 1) / width); and the linear expenditure
+//!   system across needs (`les`): each need's subsistence a head, and the marginal shares of the budget
+//!   above it; the goods asked are each need's units over each good's units of service a unit
+//!   (`goods_from_services`). Engel's lean with income is left out.
+//! - Food is served by meat (the probe's mutton) and grain, clothing by wool and flax. The two needs'
+//!   subsistence, marginal shares and widths are the game's calibration, read from `data/content.toml`
+//!   at run time, the game's own stage (6), each change laid over the one before: food 1.0 and
+//!   clothing 0.03 a head a month, shares 0.25 and 0.17, widths 0.25 and 0.25 as the file now stands.
+//!   The other needs are outside the case: their subsistence is left out and their marginal shares go
+//!   to them, spent outside the case. So the budget a head is what is left after the other needs'
+//!   subsistence.
+//! - *The game's units of service brought to matter's.* The game's unit of food is a unit of grain
+//!   (`grain = { food = 1.0 }`), which weighs 0.0181 t (`unit_t`, content.toml), and a kilogram of
+//!   wheat is 3.4 Mcal (living.rs, `write_food`): a unit of food is 61.5 Mcal. Meat is 2.5 Mcal a kg
+//!   (`write_food`). So grain serves 1 / 18.1 = 0.0552 food a kg and meat 2.5 / 61.5 = 0.0406. The
+//!   game's unit of clothing is what 1 / 0.35 units of wool serve (`wool = { clothing = 0.35 }`), and a
+//!   unit of wool weighs 0.0109 t: a unit of clothing is 31.1 kg of wool, so wool serves 0.0321 a kg.
+//!   Flax's against wool's is matter's own (`write_cloth`): warmth a kg 0.4 / 0.18 against 1.0 / 0.30,
+//!   two thirds, so flax serves 0.0214 a kg. The reason: the game's calibration is in its own units,
+//!   and its own units weigh, so a weight and matter's energy and warmth a kg carry them over with no
+//!   number from outside.
+//! - *The hand cases' units* are units of service, one for one: a unit of mutton or of grain serves a
+//!   unit of food, a unit of wool a unit of clothing, a unit of flax two thirds of one (matter's ratio,
+//!   above). Estimated, because the hand cases' goods have no weight; it keeps the game's subsistence
+//!   and shares at the scale they were written for.
+//! - *Heads and the budget.* The real sheep's island has the bench's 135,000 people (`bench::PEOPLE`).
+//!   A head's budget is 83 hours a month: estimated, because the wage is the unit, so a head's budget is
+//!   the hours worked a head, matter's month of 208 hours (`HOURS_A_MONTH`, haul.rs) times two workers
+//!   in five, a round share for a population of 1900 that is not read from a source. The hand cases
+//!   have 20 heads, so that food's subsistence asks 20 units, the size of step 1's fixed mutton, and a
+//!   budget of twice the subsistence bundle at the case's whole-cost prices: estimated, because the hand
+//!   cases' hours are stand-ins in which no budget is stated, and twice leaves about half the budget
+//!   above subsistence. The budget is never read from the programme.
+//! - *Fixed demand beside it.* Where a case is run both ways, its fixed demand is what the households
+//!   ask at the opening (whole-cost) prices, so the two runs start from the same quantities.
+//! - Goods that serve no need (copper, acid, the fractions, the coke, the deposits' metals) keep
+//!   fixed demand.
+//!
+//! **What the programme is under demand by need.** With the households choosing there is no fixed
+//! demand for the programme to meet. Such a run is set against *the programme at the households' last
+//! asks*: the programme solved at the quantities the households asked, the mean of the last 12 months,
+//! at the run's prices, labelled as such everywhere. Line 2 reads its duals (grossed up where they
+//! exist, at the run's capacities in its last month); the books, quantities and joint value are read
+//! as always.
+//!
+//! **The shock and its ruler** (the route's step 2: a co-product steady within a tenth inside 36 months
+//! after a shock of a tenth; a ruler, not a gate).
+//! - The shock: the case's demand times 1.1 (up), and in a second run times 0.9 (down), applied from the
+//!   rule's own state at the end of month 300 and held for 300 months more (to month 600, 50 years from
+//!   the opening). On a hand or real case the demand shocked is the case's main good's final demand (it
+//!   is named with the case); on a whole menu it is the metals basket's (every metal's demand at once);
+//!   under demand by need it is the heads (every need's demand at once). Never started from the
+//!   programme's answer.
+//! - "Back" is measured against two references, each labelled: *the rule's new rest*, the mean of each
+//!   price over the last 60 months after the shock (months 541 to 600); and *the programme at the
+//!   shocked demand*, its duals grossed up where they exist at the run's capacities in month 300 (raw
+//!   where they do not), the households' asks of the last 12 months before the shock times the shock's
+//!   factor under demand by need.
+//! - A good is back from the first month after the shock from which it stays within a tenth of the
+//!   reference in every month to month 600; the ruler is met for a good when that month is no later
+//!   than 36 months after the shock (month 336). Its swing is the largest move of its price after the
+//!   shock against its price in month 300, |p / p(300) - 1|.
+//! - The ruler reads each co-product the programme prices above nought (at the shocked demand); each
+//!   single good is reported beside it, with the same measures, so the two can be compared. A
+//!   co-product at nought is read as step 1 decided: what is thrown away or stocked, the hours, and
+//!   the joint value, before the shock and after.
+//! - A shock started at the programme's own solution, a measure of stability, is not run in this step.
+//!
+//! **The whole menus.** Built as the bench builds them (`bench::build`, then `bench::demand` with no
+//! needs basket for s2, the rows near their wall left out, `bench::lift_caps`, `bench::add_abroad`,
+//! `sites_lp::menu_problem`), with the bench's door abroad kept as rows of the menu at 100 times the
+//! island's price: it is sized and run by the rule like any row, and its share of the hours is reported.
+//! Under arm B a full site's rent is set only by the bids of the works on it, never against the door
+//! abroad. A row whose main good the programme does not keep is named for its output of most worth at
+//! the recursion's prices. Every line of the bar reads a whole menu as it reads a case.
+//!
 //! # The rule as copied
 //!
 //! One town, one month a round, the wage the unit of account (one an hour, as the programme's duals
