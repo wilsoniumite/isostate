@@ -99,3 +99,77 @@ fn the_railways_course_moves_nothing_and_holds_its_points_levels_and_grade() {
     assert_eq!(points, rc.pointed.iter().filter(|&&y| y != 0).count(), "every point told once");
     println!("planet 3 to 1850: {} courses, {found} found, {steep} held steeper than 1 in 100, {} links sought, {} levels carried", rc.courses.len(), rc.sought, rc.states);
 }
+
+/// Each corner of a formation `s` (`[x, y, level]`, cells and metres), its
+/// samples along a straight piece merged (a turn under 2 milliradians is the
+/// rounding of f32): the radius it turns at, metres
+/// (half its two pieces over its turn), where both pieces are a quarter
+/// square (31 m) or longer.
+fn corner_radii(s: &[[f32; 3]]) -> Vec<f32> {
+    let mut pts: Vec<(f32, f32)> = Vec::new();
+    for p in s {
+        let q = (p[0], p[1]);
+        if pts.last() == Some(&q) {
+            continue;
+        }
+        if pts.len() >= 2 {
+            let (a, b) = (pts[pts.len() - 2], pts[pts.len() - 1]);
+            let cross = (b.0 - a.0) * (q.1 - b.1) - (b.1 - a.1) * (q.0 - b.0);
+            let dot = (b.0 - a.0) * (q.0 - b.0) + (b.1 - a.1) * (q.1 - b.1);
+            if cross.atan2(dot).abs() < 2e-3 {
+                pts.pop();
+            }
+        }
+        pts.push(q);
+    }
+    let short = 0.25 / 16.0;
+    pts.windows(3)
+        .filter_map(|w| {
+            let (ix, iy, ox, oy) = (w[1].0 - w[0].0, w[1].1 - w[0].1, w[2].0 - w[1].0, w[2].1 - w[1].1);
+            let (li, lo) = (ix.hypot(iy), ox.hypot(oy));
+            let turn = (ix * oy - iy * ox).atan2(ix * ox + iy * oy).abs();
+            (li >= short && lo >= short && turn > 2e-3).then(|| 0.5 * (li + lo) * 2000.0 / turn)
+        })
+        .collect()
+}
+
+/// Planet 3 to 1850 as above, with `ways.rail_radius` on as well: every
+/// course found turns no tighter than the least radius, read on the
+/// formation as graded (`RailBook::made`, unrounded), within a thousandth;
+/// and none comes back within 60 m of a sample of its own three or more
+/// samples before (the measure of a coil), the piece from or to a point
+/// that lies within a quarter square (31 m) of its square's middle left out
+/// (the search gives it no direction: its turn is the point's). Played under
+/// the switches `params` sets by name, and this one.
+#[test]
+fn with_its_least_radius_no_course_turns_tighter_or_coils() {
+    assert!(!params::test_island().ways.rail_radius, "off on the tests' island");
+    let mut P = params(true);
+    P.ways.rail_radius = true;
+    let run = sim::run_with(&P, default_content(), false, true).expect("money is conserved");
+    let rc = &run.state.rc;
+    let r = rail_course::RADIUS_M;
+    let short = 0.25 / 16.0;
+    let (mut found, mut least) = (0, f32::INFINITY);
+    for (&l, course) in &rc.courses {
+        if !course.q.found {
+            continue;
+        }
+        found += 1;
+        let s = &rc.made[&l];
+        for rad in corner_radii(s) {
+            least = least.min(rad);
+            assert!(rad >= r * (1.0 - 1e-3), "link {l} turns at a radius of {rad} m: {s:?}");
+        }
+        let d = |p: &[f32; 3], q: &[f32; 3]| (p[0] - q[0]).hypot(p[1] - q[1]);
+        let lo = if s.len() > 2 && d(&s[0], &s[1]) < short { 1 } else { 0 };
+        let hi = if s.len() > 2 && d(&s[s.len() - 1], &s[s.len() - 2]) < short { s.len() - 1 } else { s.len() };
+        for i in lo..hi {
+            for j in lo..i.saturating_sub(2) {
+                assert!(d(&s[i], &s[j]) * 2000.0 >= 60.0, "link {l} comes back over itself: samples {j} and {i}");
+            }
+        }
+    }
+    assert!(found > 0, "planet 3 lays courses by 1850");
+    println!("planet 3 to 1850 with the least radius: {found} courses found, the tightest corner {least:.0} m, {} steps refused", rc.refused);
+}

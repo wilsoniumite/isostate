@@ -2273,6 +2273,54 @@ mod tests {
         }
     }
 
+    /// Each corner of a course `pts` (`a` first, `b` last) whose two pieces are
+    /// both a quarter square or longer: the radius it turns at, metres (half
+    /// its two pieces over its turn).
+    fn corner_radii(pts: &[(f32, f32)]) -> Vec<f32> {
+        let short = 0.25 / FINE as f32;
+        pts.windows(3)
+            .filter_map(|w| {
+                let (ix, iy, ox, oy) = (w[1].0 - w[0].0, w[1].1 - w[0].1, w[2].0 - w[1].0, w[2].1 - w[1].1);
+                let (li, lo) = (ix.hypot(iy), ox.hypot(oy));
+                let turn = (ix * oy - iy * ox).atan2(ix * ox + iy * oy).abs();
+                (li >= short && lo >= short && turn > 1e-4).then(|| 0.5 * (li + lo) * CELL_M / turn)
+            })
+            .collect()
+    }
+
+    #[test]
+    fn with_a_least_radius_the_railways_course_turns_no_tighter_and_never_comes_back_over_itself() {
+        // a line 2 km down a plane twice as steep as its ruling grade, kept to its corridor:
+        // without a radius the search loses the height by turning to and fro, at corners of 42 m
+        let l = Plane::new(0.0, 0.02);
+        let (a, b) = ((6.03, 3.52), (6.01, 4.52));
+        let field = |radius: Option<f32>| {
+            let mut card = road_numbers(1);
+            card.build = Some(crate::rail_course::build_step(2.0, 0.01));
+            card.corridor = Some(crate::rail_course::CORRIDOR);
+            card.radius = radius;
+            Field::of(plane_box(&l, a, b, |_, _| OPEN), card)
+        };
+        let fd = field(None);
+        let got = walk_built(&fd, &l, a, b, f32::INFINITY);
+        let old = [vec![a], got.mid.clone(), vec![b]].concat();
+        let squares = |s: &[(isize, isize)]| s.iter().collect::<std::collections::BTreeSet<_>>().len() < s.len();
+        assert!(got.found && (squares(&got.squares) || corner_radii(&old).iter().any(|&r| r < 100.0)), "the land folds the old search back: {old:?}");
+        let r = crate::rail_course::RADIUS_M;
+        let fd = field(Some(r));
+        let got = walk_built(&fd, &l, a, b, f32::INFINITY);
+        assert!(got.found);
+        let pts = [vec![a], got.mid.clone(), vec![b]].concat();
+        // no corner of the course (pulled taut, its corners dropped) turns tighter than the radius
+        for rad in corner_radii(&pts) {
+            assert!(rad >= r * (1.0 - 1e-4), "a corner of {rad} m in {pts:?}");
+        }
+        // and of the search's own way: no square is passed twice
+        assert!(!squares(&got.squares), "{:?}", got.squares);
+        // (with no radius the search is the old one, which the first assertion saw fold back;
+        // that it gives every road's course to the bit as before, the game's golden test holds)
+    }
+
     #[test]
     fn on_a_tilted_plane_a_line_along_the_contour_costs_its_length_and_nothing_more() {
         // 1 in 15 falling to the south-east: the contours run south-west to north-east
