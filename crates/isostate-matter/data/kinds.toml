@@ -423,3 +423,19 @@ classes = ["drilling"]
 neighbour = "coalmine"
 flag = "keyed"
 note = "a metre of well by each method (under p.era.drilling): its methods are its hand and machine variants"
+
+# ---------------------------------------------------------------- matter-machines' two templates
+
+[[kind]]
+name = "machinery"
+classes = ["machinery"]
+neighbour = "engine and machine works"
+flag = "schedule"
+note = "machinery as a template: mill gearing, a textile frame, a machine tool, a winding set and machinery in general, of castings, forgings and fitting"
+
+[[kind]]
+name = "machine"
+classes = ["machine"]
+neighbour = "engine and machine works"
+flag = "schedule"
+note = "one machine that takes tasks, built and erected: the hoist, the electric drive, the combine and the rest, each a bill of goods"
