@@ -572,8 +572,10 @@ fn market_curves(rest: &[String]) {
     let dir = arg(rest, "--traces").expect("--traces");
     let out = arg(rest, "--out").expect("--out");
     let sizes: Vec<String> = arg(rest, "--sizes").unwrap_or_else(|| "s1-4types,s1-all,s2".into()).split(',').map(|s| s.to_string()).collect();
-    let measured = arg(rest, "--measured").unwrap_or_else(|| "1900".into());
-    let starts = ["warm", "shock", "cold"];
+    // the panels across: each start at each step named (by default the three starts at 1900)
+    let steps: Vec<String> = arg(rest, "--measured").unwrap_or_else(|| "1900".into()).split(',').map(|s| s.to_string()).collect();
+    let start_names: Vec<String> = arg(rest, "--starts").unwrap_or_else(|| "warm,shock,cold".into()).split(',').map(|s| s.to_string()).collect();
+    let cols: Vec<(String, String)> = steps.iter().flat_map(|m| start_names.iter().map(move |s| (m.clone(), s.clone()))).collect();
     // the first smoothing drawn thick, the second thin
     let sms: Vec<String> = arg(rest, "--smoothings").unwrap_or_else(|| "game,small".into()).split(',').map(|s| s.to_string()).collect();
     let words = |n: &str| match n {
@@ -587,9 +589,9 @@ fn market_curves(rest: &[String]) {
         Some(text.lines().skip(1).map(|l| l.split(',').map(|v| v.parse().unwrap_or(f64::NAN)).collect()).collect())
     };
     let (pw, ph) = (620i64, 420i64);
-    let (w, h) = (60 + pw * starts.len() as i64 + 40, 150 + ph * sizes.len() as i64 + 40);
+    let (w, h) = (60 + pw * cols.len() as i64 + 40, 150 + ph * sizes.len() as i64 + 40);
     let mut img = Image::new(w as usize, h as usize, [255, 255, 255]);
-    img.text(60, 18, &format!("MATTER'S TEXTBOOK MARKET AT {measured}'S CAPABILITY: ERRORS AGAINST THE PROGRAMME BY MONTH (LOG SCALES)"), 3, [20, 20, 20]);
+    img.text(60, 18, &format!("MATTER'S TEXTBOOK MARKET AT {}'S CAPABILITY: ERRORS AGAINST THE PROGRAMME BY MONTH (LOG SCALES)", steps.join(", ")), 3, [20, 20, 20]);
     let legend = [("PRICES", palette(0)), ("HOURS", palette(4)), ("QUANTITIES", palette(2)), ("OLD RULE, 300 ROUNDS FROM COLD: PRICES", [110, 110, 110]), ("ITS HOURS", [190, 190, 190])];
     let mut lx = 60usize;
     for (l, c) in legend {
@@ -602,12 +604,12 @@ fn market_curves(rest: &[String]) {
     let (lx0, lx1) = (0.0f64, 3600f64.log10());
     let (ly0, ly1) = (-4.0f64, 2.0f64);
     for (ri, size) in sizes.iter().enumerate() {
-        for (ci, start) in starts.iter().enumerate() {
+        for (ci, (measured, start)) in cols.iter().enumerate() {
             let (x0, y0) = (60 + ci as i64 * pw + 40, 120 + ri as i64 * ph + 30);
             let (x1, y1) = (x0 + pw - 80, y0 + ph - 90);
             let px = |m: f64| x0 + ((m.max(1.0).log10() - lx0) / (lx1 - lx0) * (x1 - x0) as f64) as i64;
             let py = |v: f64| y1 - ((v.max(1e-300).log10().clamp(ly0, ly1) - ly0) / (ly1 - ly0) * (y1 - y0) as f64) as i64;
-            img.text(x0 as usize, y0 as usize - 22, &format!("{size}, {start}"), 3, [20, 20, 20]);
+            img.text(x0 as usize, y0 as usize - 22, &format!("{size}, {start}, {measured}"), 3, [20, 20, 20]);
             for e in (ly0 as i32)..=(ly1 as i32) {
                 let y = py(10f64.powi(e));
                 img.line(x0, y, x1, y, [228, 228, 228]);
