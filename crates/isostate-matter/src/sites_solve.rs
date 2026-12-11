@@ -96,29 +96,42 @@ pub struct Spatial {
 }
 
 /// Labour (h/t), plant (h/t) and work (MJ/t) to raise a tonne of ore from a depth, by the type's
-/// method, the host rock's permeability and the rain: a pit to 300 m, a shaft below.
+/// method, the host rock's permeability and the rain: a pit to 300 m, a shaft below (`mining_to` at 300 m).
 pub fn mining(method: &str, depth: f64, perm: f64, rain_mm: f64, g: f64) -> (f64, f64, f64, &'static str) {
-    // water let in, t a t of ore: permeability × the rain in metres × the depth in hundreds of metres ×
-    // 2 (a stated round number: a wet mine in limestone under 1.5 m of rain pumps 9 t a t at 300 m, as
-    // the deep Cornish mines pumped ten and more)
+    mining_to(method, depth, perm, rain_mm, g, 300.0)
+}
+
+/// As `mining`, with pits worked open down to `pit_to_m` and by shaft below it. One table: the hours a
+/// tonne and the share of the depth the ore is lifted are stage 1's (`rules::mining`, which the history
+/// run reads); this programme adds only its own two terms, each set against stage 1's numbers so:
+///
+/// - **water**: the water let in, t a t of ore, is permeability × the rain in metres × the depth in
+///   hundreds of metres × 2 (a stated round number: a wet mine in limestone under 1.5 m of rain pumps 9 t a
+///   t at 300 m, as the deep Cornish mines pumped ten and more), in place of stage 1's water of the deposit
+///   type; it is lifted the whole depth, in pits and shafts alike;
+/// - **stripping**: a pit moves a tonne of waste for each 50 m of depth on top of one, lifted with the ore
+///   (stage 1's half the depth); stage 1's hours a tonne of ore are a pit's at the surface, where the ore
+///   and its one tonne of waste are two tonnes moved, so they are scaled by the tonnes moved over two.
+pub fn mining_to(method: &str, depth: f64, perm: f64, rain_mm: f64, g: f64, pit_to_m: f64) -> (f64, f64, f64, &'static str) {
     let water = perm * rain_mm / 1000.0 * depth / 100.0 * 2.0;
+    let (lab, plant, lift) = crate::rules::mining(method, depth);
+    let mj = |tonnes_lifted: f64, lift: f64, wet: bool| g * tonnes_lifted * depth * lift * 1000.0 / 1e6 + if wet { g * water * depth * 1000.0 / 1e6 } else { 0.0 };
     match method {
-        "open_pit" | "quarry" if depth <= 300.0 => {
-            // stripping: a tonne of waste for each 50 m of depth on top of one, lifted half the depth
+        "open_pit" | "quarry" if depth <= pit_to_m => {
             let strip = 1.0 + depth / 50.0;
-            let mj = g * (1.0 + strip) * depth / 2.0 * 1000.0 / 1e6 + g * water * depth * 1000.0 / 1e6;
-            (0.05 * (1.0 + strip), 0.03 * (1.0 + strip), mj, "pit")
+            let moved = (1.0 + strip) / 2.0;
+            (lab * moved, plant * moved, mj(1.0 + strip, lift, true), "pit")
         }
         "open_pit" | "quarry" | "underground" => {
-            let mj = g * depth * (1.0 + water) * 1000.0 / 1e6;
-            (1.0 * (1.0 + depth / 1000.0), 0.5, mj, "shaft")
+            let (lab, plant, lift) = crate::rules::mining("underground", depth);
+            (lab, plant, mj(1.0, lift, true), "shaft")
         }
-        "placer" => (0.3, 0.05, g * depth * 0.5 * 1000.0 / 1e6, "placer"),
-        "bog" => (2.0, 0.02, 0.0, "bog"),
-        "well" => (0.05, 0.2, g * depth * 1000.0 / 1e6, "well"),
-        "brine" => (0.02, 0.05, g * depth * 1000.0 / 1e6, "brine"),
-        "sea" => (0.002, 0.01, 0.0, "sea"),
-        _ => (1.0, 0.5, g * depth * 1000.0 / 1e6, "shaft"),
+        "placer" => (lab, plant, mj(1.0, lift, false), "placer"),
+        "bog" => (lab, plant, mj(1.0, lift, false), "bog"),
+        "well" => (lab, plant, mj(1.0, lift, false), "well"),
+        "brine" => (lab, plant, mj(1.0, lift, false), "brine"),
+        "sea" => (lab, plant, mj(1.0, lift, false), "sea"),
+        _ => (lab, plant, mj(1.0, lift, false), "shaft"),
     }
 }
 
@@ -176,7 +189,9 @@ impl Spatial {
         if std::env::var("MATTER_SPARSE_TRACE").is_ok() {
             eprintln!("menu: {} ores, {} goods, {} rows, {:.1} s", d.ores.len(), m.goods.len(), m.rows.len(), t0.elapsed().as_secs_f64());
         }
-        // mining by depth, in place of stage 1's rows for these ores
+        // mining by depth, in place of stage 1's rows for these ores; pits worked open to 300 m, or to the
+        // era's pits where the reach is on (an open-pit band deeper than its era's pits is not worked: `allows`)
+        let pit_to = if ask.cap.deepest_pit_m.is_finite() { ask.cap.deepest_pit_m } else { 300.0 };
         let work = m.goods.iter().position(|g| matches!(g.kind, Kind::Work));
         for r in m.rows.iter_mut() {
             if r.class != "mine" {
@@ -187,7 +202,7 @@ impl Spatial {
             let o = &d.ores[i];
             let ty = &d.deposits[o.deposit];
             let (perm, rain) = water[i];
-            let (lab, plant, mj, _) = mining(&ty.method, o.depth_m, perm, rain, d.world.g);
+            let (lab, plant, mj, _) = mining_to(&ty.method, o.depth_m, perm, rain, d.world.g, pit_to);
             r.labour = lab / 1000.0 * q;
             r.plant = plant / 1000.0 * q;
             r.ins.retain(|x| Some(x.0) != work);

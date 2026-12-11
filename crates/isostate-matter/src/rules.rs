@@ -582,7 +582,7 @@ pub fn is_fuel(b: &Builder, g: usize) -> bool {
 
 /// Labour (h/t) and plant (h/t) of a way of mining, and how far the ore and its water are lifted
 /// as a share of the depth.
-fn mining(method: &str, depth: f64) -> (f64, f64, f64) {
+pub(crate) fn mining(method: &str, depth: f64) -> (f64, f64, f64) {
     match method {
         "open_pit" => (0.1, 0.05, 0.5),
         "quarry" => (0.08, 0.04, 0.5),
