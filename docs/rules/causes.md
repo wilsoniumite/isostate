@@ -164,3 +164,29 @@ a ruler and never a target):
   3.29; the wage in grain round 1900 in, 4.34 to 3.34); the colony's check 15
   of 24 off and 14 on, the one row moved being the real wage's growth while
   land feeds it, 1750 to 1850, 0.43 to 0.50 a year against a top of 0.50.
+
+## Measured again with history's years checked (11 December 2026)
+
+The table read against sources (point 4 above), the switch on, the gate's
+eight areas of the globe, both starts, to 2050, before and after:
+
+```bash
+isostate-core sweep --seeds gate --rules game --families 6 --start settled,landfall --end-year 2050 --standing --set tree.causes=true --out AFTER --compare BEFORE
+```
+
+- **The settled island alone does not read the table**: 0 of 4,820 facts
+  differ. Its lateness against history moves by the ruler alone, a median
+  of +40 years to +44 (54 of 59 more than ten years late both times).
+- **At landfall the finds follow the new years**: the median lateness is
+  +9 years before and +8.5 after. More than ten years late: 3 of 59 before,
+  10 after. Six of the ten are ideas whose year is now before 1750, found in
+  1751, the first year the colony may; read no earlier than 1750, the count
+  is 4 (the tractor, the cutter, office machines and the lorry, each +10.5).
+  The median colony now gets its first railway in 1835 (1850 before), farm
+  machinery in 1819 (1849), the engine works in 1751 (1781) and the rolling
+  mill in 1825 (1790). Its real wage in 1850 is 1.72 times 1750's (1.45),
+  and it has 584,000 people in 1900 (492,000).
+- **The checks**: no run failed. The settled island's written check meets
+  12 of 29 both times, landfall's 14 then 15 of 25, and the colony's check
+  14 then 12 of 24 (people in 1900, the towns' share in 1850 over 1750 and
+  the real wage's growth to 1850 leave their bands; years of hunger come in).
