@@ -124,18 +124,10 @@ fn checks(m: &Menu, d: &Data, pr: &Principles) {
             println!("{label}: {} [{}]: in {:.4} kg, out {:.4} kg, waste {:.4} kg of atoms, of it solid {:.4} kg (hot: {})", r.name, r.class, kin, kout, all, solid, hauling::is_hot(m, r));
         }
     };
-    show("furnace, wood", &|r| r.class == "furnace" && r.name.starts_with("burn wood") && r.name.contains("with air"));
-    show("furnace, coal", &|r| r.class == "furnace" && r.name.starts_with("burn bituminous coal") && r.name.contains("with air"));
+    show("furnace (its fuels are dry and ash-free, so no ash)", &|r| r.class == "furnace" && r.name.starts_with("burn bituminous coal") && !r.waste.is_empty());
     show("dressing", &|r| r.class == "concentrate" && r.name.starts_with("gravity separation of crushed porphyry copper"));
     show("smelting", &|r| r.class == "smelt");
-    if std::env::var("HAUL_DEBUG").is_ok() {
-        let br = hauling::breakdown(m, d, pr);
-        for (ri, r) in m.rows.iter().enumerate() {
-            if r.class == "furnace" && !r.waste.is_empty() && ri % 40 == 0 {
-                println!("DEBUG {} [{}] ins {:?} outs {:?} {:?}", r.name, r.class, r.ins, r.outs, br[ri]);
-            }
-        }
-    }
+    let _ = pr;
 }
 
 /// A good by a prefix of its name.
