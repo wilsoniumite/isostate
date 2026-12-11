@@ -1075,7 +1075,7 @@ fn sums_of(st: &State, C: &Content, m: usize, ev: &SiteEval, b: f64, K: f64, i: 
 fn may_found(st: &State, C: &Content, family: usize, m: usize, i: usize) -> Result<(), String> {
     let fam = &st.families[family];
     let Some(g) = Group::of_method(C, m) else {
-        return Err(format!("{} is not a family trade", C.method_label[m]));
+        return Err(format!("{} {} not a family trade", C.method_label[m], C.agree(m, "is", "are")));
     };
     if !fam.known[g.index()] {
         return Err(format!("the {} family does not know {} yet", fam.surname, g.label().to_lowercase()));
@@ -1085,7 +1085,7 @@ fn may_found(st: &State, C: &Content, family: usize, m: usize, i: usize) -> Resu
     }
     // TOWN-FLOW-HAND: a method turned off here by hand (edits.rs)
     if crate::edits::forbidden(st, i, m) {
-        return Err(format!("{} may not be built in {}: it was turned off there by hand", C.method_label[m], st.town_name[i]));
+        return Err(format!("{} may not be built in {}: {} turned off there by hand", C.method_label[m], st.town_name[i], C.agree(m, "it was", "they were")));
     }
     Ok(())
 }
@@ -1100,7 +1100,7 @@ pub fn site_options(st: &State, C: &Content, P: &Params, family: usize, cell: us
         .map(|m| {
             let known_here = st.know[(i, m)] > 0.02;
             let sums = if !known_here {
-                Err(format!("{} is not known in {} yet", C.method_label[m], st.town_name[i]))
+                Err(format!("{} {} not known in {} yet", C.method_label[m], C.agree(m, "is", "are"), st.town_name[i]))
             } else {
                 let (ev, b) = evaluate(st, C, P, family, m, cell, i);
                 Ok(sums_of(st, C, m, &ev, b, founding_K(st, C, P, family, m, i), i, wages(st)[i]))
@@ -1148,11 +1148,11 @@ pub fn found_works(
 fn found_at(st: &mut State, C: &Content, P: &Params, family: usize, method: usize, cell: usize, year: i64, events: &mut Vec<Event>, by_hand: bool) -> Result<usize, String> {
     let i = buildable(st, cell)?;
     if !(st.know[(i, method)] > 0.02) {
-        return Err(format!("{} is not known in {} yet", C.method_label[method], st.town_name[i]));
+        return Err(format!("{} {} not known in {} yet", C.method_label[method], C.agree(method, "is", "are"), st.town_name[i]));
     }
     // TOWN-FLOW-HAND: a method turned off here by hand (edits.rs)
     if crate::edits::forbidden(st, i, method) {
-        return Err(format!("{} may not be built in {}: it was turned off there by hand", C.method_label[method], st.town_name[i]));
+        return Err(format!("{} may not be built in {}: {} turned off there by hand", C.method_label[method], st.town_name[i], C.agree(method, "it was", "they were")));
     }
     if st.F_count >= st.f_alive.len() {
         return Err("the firm table is full".to_string());

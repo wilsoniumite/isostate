@@ -137,12 +137,15 @@ fn corner_radii(s: &[[f32; 3]]) -> Vec<f32> {
 /// course found turns no tighter than the least radius, read on the
 /// formation as graded (`RailBook::made`, unrounded), within a thousandth;
 /// and none comes back within 60 m of a sample of its own three or more
-/// samples before (the measure of a coil), the piece from or to a point
+/// samples before (the measure of a coil) unless it is a spiral, climbing or
+/// falling one way between the two and passing over itself 5 m or more
+/// apart (a link sought again in a wider corridor, `rail_course::WIDER`, has
+/// room for a ring of the radius), the piece from or to a point
 /// that lies within a quarter square (31 m) of its square's middle left out
 /// (the search gives it no direction: its turn is the point's). Played under
 /// the switches `params` sets by name, and this one.
 #[test]
-fn with_its_least_radius_no_course_turns_tighter_or_coils() {
+fn with_its_least_radius_no_course_turns_tighter_or_coils_but_in_spirals() {
     assert!(!params::test_island().ways.rail_radius, "off on the tests' island");
     let mut P = params(true);
     P.ways.rail_radius = true;
@@ -150,7 +153,7 @@ fn with_its_least_radius_no_course_turns_tighter_or_coils() {
     let rc = &run.state.rc;
     let r = rail_course::RADIUS_M;
     let short = 0.25 / 16.0;
-    let (mut found, mut least) = (0, f32::INFINITY);
+    let (mut found, mut least, mut spirals) = (0, f32::INFINITY, 0);
     for (&l, course) in &rc.courses {
         if !course.q.found {
             continue;
@@ -166,10 +169,19 @@ fn with_its_least_radius_no_course_turns_tighter_or_coils() {
         let hi = if s.len() > 2 && d(&s[s.len() - 1], &s[s.len() - 2]) < short { s.len() - 1 } else { s.len() };
         for i in lo..hi {
             for j in lo..i.saturating_sub(2) {
-                assert!(d(&s[i], &s[j]) * 2000.0 >= 60.0, "link {l} comes back over itself: samples {j} and {i}");
+                if d(&s[i], &s[j]) * 2000.0 >= 60.0 {
+                    continue;
+                }
+                // a spiral: from the one sample to the other the level climbs, or falls, the
+                // same way throughout, and passes over itself with a bridge's room or more
+                let dz: Vec<f32> = s[j..=i].windows(2).map(|w| w[1][2] - w[0][2]).collect();
+                let one_way = dz.iter().all(|&z| z >= -0.05) || dz.iter().all(|&z| z <= 0.05);
+                assert!(one_way && (s[i][2] - s[j][2]).abs() >= 5.0, "link {l} comes back over itself and is no spiral: samples {j} and {i}: {s:?}");
+                spirals += 1;
+                break;
             }
         }
     }
     assert!(found > 0, "planet 3 lays courses by 1850");
-    println!("planet 3 to 1850 with the least radius: {found} courses found, the tightest corner {least:.0} m, {} steps refused", rc.refused);
+    println!("planet 3 to 1850 with the least radius: {found} courses found, the tightest corner {least:.0} m, {} steps refused, {} sought again wider, {spirals} samples on a spiral", rc.refused, rc.wider);
 }

@@ -6,6 +6,10 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **Sea lanes.** The Traffic view draws shipping as ships sail it. Lanes run port to port in smooth courses, clear of the shore. The busiest are the widest. A landing is a short spur off its shore.
 
+**Curves in the experimental rules.** Experimental rules now hold railways to curves their engines could take. The knots in mountain lines are gone. The game's rules keep the old lines for now.
+
+**Smaller things.** The news says "Railways come by sea", not "comes". A game under the experimental rules says so on its card at the top left. Towns no longer take the names of real cities.
+
 ## 0.4.1
 
 **Experimental rules.** Rules on the start page plays the newest systems before they are the game's. They are the lowland, technology by sea and by its causes, history's acts and monthly reviews. They have not passed the game's checks yet, and their planet is another. It is off unless chosen, and a saved game remembers it.

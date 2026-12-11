@@ -248,6 +248,8 @@ struct OverMethod {
     q0: Option<f64>,
     b: Option<f64>,
     discover: Option<BTreeMap<String, Threshold>>,
+    /// The label names many things (`RawMethod::plural`).
+    plural: Option<bool>,
     headline: Option<String>,
     story: Option<String>,
     group: Option<String>,
@@ -311,6 +313,7 @@ fn raw_of(C: &Content) -> RawContent {
             b: m.map(|m| C.m_b[m]),
             // a negative threshold is "N years of 1750's output", and is read back as it is
             discover: line(C.tech_disc.row(t)).into_iter().map(|(g, v)| (g, Threshold::Num(v))).collect(),
+            plural: C.tech_plural.get(t).copied().unwrap_or(false),
             headline: C.tech_headline[t].clone(),
             story: C.tech_story[t].clone(),
             group: m.and_then(|m| C.method_group.get(m)).filter(|g| !g.is_empty()).cloned(),
@@ -700,6 +703,7 @@ fn lay_raw(raw: &mut RawContent, over: &Overlay, (lo, hi): (u32, u32), bare: u32
             r.q0 = o.q0.or(r.q0);
             r.b = o.b.or(r.b);
             r.known = o.known.unwrap_or(r.known);
+            r.plural = o.plural.unwrap_or(r.plural);
             r.seed = o.seed.unwrap_or(r.seed);
             r.group = o.group.clone().or(r.group.take());
             r.target = o.target.or(r.target);

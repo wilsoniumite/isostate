@@ -181,6 +181,12 @@ pub(crate) struct Card {
     /// railway's, whose courses are long in number and straight in kind);
     /// None, the whole box.
     pub(crate) corridor: Option<f32>,
+    /// The corridor widened beside the straight line alone, in squares
+    /// either side: the squares whose middles lie between its two places
+    /// along it and within so many squares of it are read too, those beyond
+    /// either place only within `corridor` (a railway's link sought again
+    /// under its least radius, `rail_course::WIDER`). None, the corridor alone.
+    pub(crate) flank: Option<f32>,
     /// A built way's least radius, metres (a railway's, where
     /// `ways.rail_radius` is on): no level of the builder's search turns
     /// from the step it came by more sharply than a curve of this radius
@@ -978,12 +984,25 @@ impl Field {
     }
 
     /// The squares of the box a built way's search reads: those within its
-    /// card's corridor of the straight line from `a` to `b` (`Card::corridor`), or all.
+    /// card's corridor of the straight line from `a` to `b` (`Card::corridor`), or all,
+    /// and beside the line within its flank (`Card::flank`).
     fn within(&self, a: (f32, f32), b: (f32, f32)) -> Vec<bool> {
         let f = FINE as f32;
         let seg = [a.0, a.1, b.0, b.1];
         let wide = self.card.corridor.unwrap_or(f32::INFINITY);
-        (0..self.nx * self.ny).map(|i| seg_dist(((self.x0 + (i % self.nx) as isize) as f32 + 0.5) / f, ((self.y0 + (i / self.nx) as isize) as f32 + 0.5) / f, &seg) <= wide / f).collect()
+        let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+        let l2 = dx * dx + dy * dy;
+        (0..self.nx * self.ny)
+            .map(|i| {
+                let (px, py) = (((self.x0 + (i % self.nx) as isize) as f32 + 0.5) / f, ((self.y0 + (i / self.nx) as isize) as f32 + 0.5) / f);
+                let d = seg_dist(px, py, &seg);
+                d <= wide / f
+                    || self.card.flank.is_some_and(|fl| {
+                        let t = if l2 > 0.0 { ((px - a.0) * dx + (py - a.1) * dy) / l2 } else { -1.0 };
+                        (0.0..=1.0).contains(&t) && d <= fl / f
+                    })
+            })
+            .collect()
     }
 
     /// Whether `b`'s square can be reached from `a`'s by the search's steps
