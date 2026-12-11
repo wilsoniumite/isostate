@@ -443,11 +443,19 @@ fn material_picture(now: &[(String, Vec<(String, Vec<f64>)>)], before: Option<&V
         }
         img.text(x0 as usize + 280, 80, step, 4, [20, 20, 20]);
         let curve = |img: &mut Image, vals: &[f64], c: [u8; 3], dashed: bool| {
-            let pts: Vec<(i64, i64)> = vgrid.iter().zip(vals).filter(|p| p.1.is_finite()).map(|(x, y)| (px(*x), py(y / HOURS_A_MONTH))).collect();
-            for (k, w2) in pts.windows(2).enumerate() {
+            // points off the top are left out, not drawn at the edge
+            let pts: Vec<(i64, i64)> = vgrid.iter().zip(vals).filter(|p| p.1.is_finite() && (p.1 / HOURS_A_MONTH).log10() <= ly1).map(|(x, y)| (px(*x), py(y / HOURS_A_MONTH))).collect();
+            for w2 in pts.windows(2) {
                 if dashed {
-                    if k % 2 == 0 {
-                        img.line(w2[0].0, w2[0].1, w2[1].0, w2[1].1, c);
+                    let (dx, dy) = ((w2[1].0 - w2[0].0) as f64, (w2[1].1 - w2[0].1) as f64);
+                    let len = (dx * dx + dy * dy).sqrt().max(1.0);
+                    let mut t = 0.0;
+                    while t < len {
+                        let t1 = (t + 7.0).min(len);
+                        let at = |u: f64| (w2[0].0 + (dx * u / len) as i64, w2[0].1 + (dy * u / len) as i64);
+                        let (a, b) = (at(t), at(t1));
+                        img.thick(a.0, a.1, b.0, b.1, 2, c);
+                        t += 13.0;
                     }
                 } else {
                     img.thick(w2[0].0, w2[0].1, w2[1].0, w2[1].1, 3, c);
@@ -498,11 +506,11 @@ fn works_picture(works: &[Priced], g: f64, path: &std::path::Path) {
     img.text(30, 64, "SHADED: THIS ROUND'S RULER, 0.5 TO 2 (DARK) AND 0.33 TO 3 (LIGHT). BLEA MOOR'S LIST FIGURE IS A FLOOR", 2, [90, 90, 90]);
     let (x0, x1) = (360i64, 1360i64);
     let (y0, y1) = (100i64, 100 + works.len() as i64 * 56);
-    let (l0, l1) = (-2.0f64, 2.0f64);
+    let (l0, l1) = (-3.0f64, 1.0f64);
     let px = |r: f64| x0 + ((r.log10().clamp(l0, l1) - l0) / (l1 - l0) * (x1 - x0) as f64) as i64;
     img.rect(px(0.33), y0, px(3.0), y1, [236, 244, 236]);
     img.rect(px(0.5), y0, px(2.0), y1, [206, 230, 206]);
-    for r in [0.01, 0.1, 1.0, 10.0, 100.0] {
+    for r in [0.001, 0.01, 0.1, 1.0, 10.0] {
         let x = px(r);
         img.line(x, y0, x, y1, if r == 1.0 { [80, 80, 80] } else { [210, 210, 210] });
         img.text(x as usize - 12, y1 as usize + 10, &format!("{r}"), 2, [60, 60, 60]);
@@ -525,6 +533,9 @@ fn works_picture(works: &[Priced], g: f64, path: &std::path::Path) {
                 img.frame(px(lo) - 5, y - 5, px(lo) + 5, y + 5, c);
                 img.frame(px(hi) - 5, y - 5, px(hi) + 5, y + 5, c);
             }
+            // the material chosen, its name up to the first bracket
+            let short: String = r.mat.split('(').next().unwrap_or("").trim().to_string();
+            img.text(px(hi) as usize + 12, y as usize - 4, &short, 1, [90, 90, 90]);
         }
     }
     img.frame(x0, y0, x1, y1, [40, 40, 40]);
