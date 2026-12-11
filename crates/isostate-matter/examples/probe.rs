@@ -474,6 +474,8 @@ mod step2 {
     pub enum Cap {
         Frozen,
         Following,
+        /// the labelled control: each row at twice the programme's activity, frozen
+        Twice,
     }
 
     impl Cap {
@@ -481,6 +483,7 @@ mod step2 {
             match self {
                 Cap::Frozen => "frozen",
                 Cap::Following => "following use",
+                Cap::Twice => "control at twice the programme's activity",
             }
         }
     }
@@ -548,6 +551,15 @@ mod step2 {
     }
 
     fn ready(mut case: Case, hh: Option<Households>, kind: &'static str, abroad: Vec<bool>, build_s: f64, big: bool) -> Setup {
+        if kind != "hand" {
+            // a joint row named for a good nobody wants is named for the output it must make least of
+            let named = core::named_for_demand(&case.problem, &case.main);
+            let moved = named.iter().zip(&case.main).filter(|(a, b)| a != b).count();
+            if moved > 0 {
+                println!("({}: {moved} joint rows named anew for the output they must make least of, their own named good having no whole demand)", case.key);
+            }
+            case.main = named;
+        }
         let lp = solve(&case.problem, big);
         let hours = lp.x.iter().zip(&case.problem.cost).map(|(x, h)| x * h).sum();
         case.answer = bench_cases::Answer { x: lp.x.clone(), prices: lp.prices.clone(), rents: lp.rents.clone(), hours, second_could_pay: None };
@@ -578,7 +590,14 @@ mod step2 {
 
     fn play(s: &Setup, arm: Arm, flow: Flow, cap: Cap, need: bool, shock: Option<f64>) -> Run {
         let set = Settings { months: if shock.is_some() { BASE + AFTER } else { BASE }, review: cap == Cap::Following, ..Settings::new(arm, flow) };
-        core::run_with(&s.case.problem, &s.case.main, &s.case.loss, &s.k, &set, &opts(s, need, shock))
+        let twice: Vec<f64>;
+        let k = if cap == Cap::Twice {
+            twice = s.lp.x.iter().map(|x| 2.0 * x).collect();
+            &twice
+        } else {
+            &s.k
+        };
+        core::run_with(&s.case.problem, &s.case.main, &s.case.loss, k, &set, &opts(s, need, shock))
     }
 
     /// The mean final demand over months `from..=to`.
@@ -852,7 +871,11 @@ mod step2 {
                 println!("  the programme is not optimal: no run");
                 continue;
             }
-            let caps = if s.kind == "menu" { menu_caps.clone() } else { vec![Cap::Frozen, Cap::Following] };
+            let caps = match s.kind {
+                "menu" => menu_caps.clone(),
+                "real" => vec![Cap::Frozen, Cap::Following, Cap::Twice],
+                _ => vec![Cap::Frozen, Cap::Following],
+            };
             let needs_of: Vec<bool> = if s.hh.is_some() { vec![false, true] } else { vec![false] };
             for &cap in &caps {
                 for &need in &needs_of {
@@ -867,7 +890,7 @@ mod step2 {
                 }
             }
             // two runs the same to the bit (arm B, flow as offered, the last capacity rule and demand, shocked up)
-            let cap = *caps.last().unwrap();
+            let cap = if caps.contains(&Cap::Following) { Cap::Following } else { caps[0] };
             let need = *needs_of.last().unwrap();
             let a = play(s, Arm::B, Flow::Offered, cap, need, Some(1.1));
             let b = play(s, Arm::B, Flow::Offered, cap, need, Some(1.1));
@@ -946,6 +969,62 @@ mod step2 {
                 }
             }
             println!("   co-products the programme prices, mean of the last 12 months: {}", if co.is_empty() { "none".into() } else { co.join("; ") });
+            let fin: Vec<String> = (0..sh.ng)
+                .filter(|&g| !sh.co[g] && c.problem.demand[g] > 0.0)
+                .map(|g| {
+                    let t = o.gross.as_ref().map_or(o.lp_ref[g], |gr| gr[g]);
+                    format!("{} {} against {} ({:+.1}%)", c.goods[g], f(o.v.price[g]), f(t), (o.v.price[g] / t.max(1e-300) - 1.0) * 100.0)
+                })
+                .collect();
+            println!("   single goods with a final demand, mean of the last 12 months: {}", if fin.is_empty() { "none".into() } else { fin.join("; ") });
+            // the goods furthest from the programme by value used (the cause of a large error, where there is one)
+            let mut far: Vec<(f64, usize)> = (0..sh.ng).filter(|&g| o.lp_ref[g] > 1e-12).map(|g| ((o.v.price[g] / o.lp_ref[g]).ln().abs(), g)).collect();
+            far.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+            let far: Vec<String> = far.iter().take(5).map(|&(e, g)| format!("{} x{:.2}", c.goods[g], e.exp())).collect();
+            println!("   furthest from the programme's dual (ratio either way): {}", far.join("; "));
+            // the rows the programme runs, against the run's last 12 months
+            let r = o.run.as_ref().unwrap();
+            let end = r.months.len() - 1;
+            // the goods whose prices still move most over the last 50 months, and how
+            let mut mv: Vec<(f64, usize)> = (0..sh.ng)
+                .map(|g| ((end - 49..=end).map(|t| (r.months[t].price[g] / r.months[t - 1].price[g]).ln().abs()).fold(0.0, f64::max), g))
+                .filter(|x| x.0 > 0.01)
+                .collect();
+            mv.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+            let mvs: Vec<String> = mv
+                .iter()
+                .take(6)
+                .map(|&(x, g)| {
+                    let (lo, hi) = (end - 49..=end).map(|t| r.months[t].price[g]).fold((f64::INFINITY, 0.0f64), |(a, b), p| (a.min(p), b.max(p)));
+                    format!("{} {:.1}% (between {} and {}, base {})", c.goods[g], x * 100.0, f(lo), f(hi), f(r.base[g]))
+                })
+                .collect();
+            println!("   goods still moving more than 1 per cent a month in the last 50 ({} of {}): {}", mv.len(), sh.ng, if mvs.is_empty() { "none".into() } else { mvs.join("; ") });
+            // (MATTER_PROBE_TRACE=good prints that good's last 24 months on stderr, to read how it moves)
+            if let Ok(name) = std::env::var("MATTER_PROBE_TRACE") {
+                if let Some(g) = c.goods.iter().position(|&x| x == name) {
+                    eprintln!("trace {} {} {:?} {:?} {:?}: month price anchor stock asked wanted made sold thrown", c.key, name, o.arm, o.flow, o.cap);
+                    for t in end - 23..=end {
+                        let m = &r.months[t];
+                        eprintln!("  {t} {:.5e} {:.5e} {:.4e} {:.4e} {:.4e} {:.4e} {:.4e} {:.4e}", m.price[g], m.anchor[g], m.stock[g], m.asked[g], m.wanted[g], m.made[g], m.sold[g], m.thrown[g]);
+                    }
+                    let makers: Vec<usize> = (0..sh.nr).filter(|&j| sh.outs[j].iter().any(|x| x.0 == g)).collect();
+                    for j in makers {
+                        eprintln!("  maker {}: q {:?}", c.rows[j], (end - 7..=end).map(|t| format!("{:.4e}", r.months[t].q[j])).collect::<Vec<_>>());
+                    }
+                }
+            }
+            let mut acts: Vec<String> = Vec::new();
+            for j in 0..sh.nr {
+                if c.answer.x[j] > 1e-12 || o.v.q[j] > 1e-12 {
+                    let ratio = o.v.q[j] / c.answer.x[j].max(1e-300);
+                    if !(0.9..=1.1).contains(&ratio) {
+                        let short: Vec<String> = sh.ins[j].iter().filter(|&&(g, _)| r.months[end].asked[g] > 0.0 && r.months[end].stock[g] < 1e-9 * r.months[end].asked[g]).map(|&(g, _)| c.goods[g].to_string()).collect();
+                        acts.push(format!("{} {} (programme {}, capacity {}{})", c.rows[j], f(o.v.q[j]), f(c.answer.x[j]), f(r.months[end].capacity[j]), if short.is_empty() { String::new() } else { format!(", short of {}", short.join(", ")) }));
+                    }
+                }
+            }
+            println!("   rows more than a tenth off the programme's activity, mean of the last 12 months: {}", if acts.is_empty() { "none".into() } else { acts.join("; ") });
             for u in &o.v.unwanted {
                 println!(
                     "   unwanted co-product {} at {} (floor {}): a month over the last 50, beyond use {}, thrown {}, stocked {} (programme's surplus {})",
@@ -1011,7 +1090,11 @@ mod step2 {
             println!(
                 "{:<13} {:<8} {:<6} {:<3} {:<7} {:<4} {:<9} {:<9} {:>8} {:>8} {:>7} {:<30} {:<30} {:>7.2}",
                 s.case.key,
-                if o.cap == Cap::Frozen { "frozen" } else { "follows" },
+                match o.cap {
+                    Cap::Frozen => "frozen",
+                    Cap::Following => "follows",
+                    Cap::Twice => "twice lp",
+                },
                 if o.need { "need" } else { "fixed" },
                 if o.arm == Arm::A { "A" } else { "B" },
                 if o.flow == Flow::Today { "today" } else { "offered" },

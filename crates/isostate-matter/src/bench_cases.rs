@@ -287,8 +287,9 @@ pub struct Cut<'a> {
 
 /// The cut, as a case. The rule, stated before any run:
 /// 1. the seeds;
-/// 2. for each seed's output that is not a final good, every allowed row that takes it and makes a final
-///    good (one step down);
+/// 2. one step down: for each final good, the `makers` cheapest allowed rows that take a seed's output
+///    (not itself final) and make it (at first every such row: on the sheep that kept all ten ways of
+///    growing wheat, each sized to grow all the grain, and was changed before the reported runs);
 /// 3. for each final good, each seed's output and each input of a row kept (to `depth` steps up from the
 ///    seeds and the finals), its `makers` cheapest allowed makers at the recursion's whole-cost prices
 ///    (rents nought), each row's cost a unit of the good being its hours and inputs over its yield of it;
@@ -344,17 +345,17 @@ pub fn cut(c: &Cut, key: &'static str, name: &'static str) -> Case {
         add(&mut kept, s);
     }
     let is_final = |g: usize| c.finals.iter().any(|f| f.0 == g);
-    // 2. one step down from the seeds' outputs to a final good
-    for &s in &c.seeds.clone() {
-        for &(g, _) in &m.rows[s].outs {
-            if is_final(g) || free(g) {
-                continue;
-            }
-            for (ri, r) in m.rows.iter().enumerate() {
-                if usable(ri) && r.ins.iter().any(|x| x.0 == g) && r.outs.iter().any(|o| is_final(o.0)) {
-                    add(&mut kept, ri);
-                }
-            }
+    // 2. one step down from the seeds' outputs: for each final good, the `makers` cheapest rows that take
+    // a seed's output (not itself final) and make it
+    let seed_out = |g: usize| !is_final(g) && !free(g) && c.seeds.iter().any(|&s| m.rows[s].outs.iter().any(|o| o.0 == g));
+    for &(fg, _) in &c.finals {
+        let mut cands: Vec<(f64, usize)> = (0..m.rows.len())
+            .filter(|&ri| usable(ri) && !c.seeds.contains(&ri) && m.rows[ri].ins.iter().any(|x| seed_out(x.0)) && m.rows[ri].outs.iter().any(|o| o.0 == fg))
+            .map(|ri| (unit_cost(ri, fg), ri))
+            .collect();
+        cands.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        for &(_, ri) in cands.iter().take(c.makers) {
+            add(&mut kept, ri);
         }
     }
     // 3. the cheapest makers, level by level

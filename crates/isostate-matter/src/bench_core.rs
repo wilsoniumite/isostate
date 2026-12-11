@@ -185,6 +185,16 @@
 //!   (carbon), whose whole demand is the coke ovens' and would size the refinery for all the island's
 //!   coke, nor for step 1's petrol, which on the case's demands is the smaller trade: about 1900 a
 //!   refinery was run for its lamp oil (memory, not a source; it chooses a name, sets no number).
+//! - *A joint row named for a good nobody wants* (changed before the reported runs, on the same first
+//!   run): a row with several outputs whose named good has no whole demand is named instead for the
+//!   output it would have to make least of to meet that output's whole demand, where one has any
+//!   (`named_for_demand`). The first run showed why: matter names the evaporation of lithium brine for
+//!   its lithium chloride, which nothing in the sheep's case asks for, so it was sized at nought, and
+//!   with it the potash that the wheat needs; the wheat stopped, and every price rose to its ceiling.
+//!   The least, not the most: named for the most it must make, a dairy cow (matter's, named for its
+//!   milk) was named for its manure's nitrogen and sized to give the wheat all its nitrogen, and the
+//!   whole demand ran away through the cow's hay (a second trial run, also before any reported run).
+//!   Under arm A the new name is also the good the row is valued on.
 //!
 //! **The yearly review, switched on** (firms.rs `review_these`, :501-575, each constant at its line
 //! below). Each twelfth month: wear of 0.04; a loss year at a return under nought with a use under
@@ -829,6 +839,32 @@ pub fn whole_demand_once(p: &Problem, sh: &Shape) -> (Vec<f64>, bool) {
     (d, false)
 }
 
+/// The named goods of a real menu with the bar's one change for step 2: a row with several outputs whose
+/// named good has no whole demand is named instead for the output it would have to make least of to meet
+/// that output's whole demand (the least whole demand over its yield, so that no row is sized for more than one of its goods asks), where any has one. Repeated
+/// until the names hold (at most ten passes), since a new name moves the whole demand upstream.
+pub fn named_for_demand(p: &Problem, main: &[usize]) -> Vec<usize> {
+    let mut main = main.to_vec();
+    for _ in 0..10 {
+        let sh = Shape::of(p, &main);
+        let (d, _) = whole_demand_once(p, &sh);
+        let mut changed = false;
+        for j in 0..sh.nr {
+            if sh.outs[j].len() > 1 && d[main[j]] <= 0.0 {
+                let best = sh.outs[j].iter().filter(|o| d[o.0] > 0.0).min_by(|a, b| (d[a.0] / a.1).total_cmp(&(d[b.0] / b.1)).then(a.0.cmp(&b.0)));
+                if let Some(&(g, _)) = best {
+                    main[j] = g;
+                    changed = true;
+                }
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+    main
+}
+
 /// Step 1's stated rule on a real menu (the bar's lines for step 2): each row can meet the whole demand
 /// for its main good, each way of making a good counted once, at use `u`, within its site's cap.
 pub fn capacity_once(p: &Problem, sh: &Shape, u: f64) -> (Vec<f64>, bool) {
@@ -1163,7 +1199,9 @@ pub fn run_with(p: &Problem, main: &[usize], loss: &[f64], k: &[f64], s: &Settin
             };
             lf[j] = (hands[j] + LABOR_ADJUST * (keff[j] * u[j] * p.cost[j] * phi[j] - hands[j])).max(0.0);
             // 5. the month's desired make
-            qdes[j] = if p.cost[j] > 0.0 { (lf[j] / (p.cost[j] * phi[j].max(0.05)).max(1e-12)).min(keff[j]) } else { 0.0 };
+            // (a row that takes no hours, as matter's farmland and air are drawn, needs no hands: it makes
+            // its capacity times its use; every row of step 1's cases takes hours, so they are as before)
+            qdes[j] = if p.cost[j] > 0.0 { (lf[j] / (p.cost[j] * phi[j].max(0.05)).max(1e-12)).min(keff[j]) } else { keff[j] * u[j] };
         }
         // 6. every buyer asks; the fill is read against the stock at the month's start. Final demand is
         // fixed or the households', at the month's prices; a shock moves it from the month after its own
