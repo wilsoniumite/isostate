@@ -592,7 +592,8 @@ pub struct Census {
     pub billed: usize,
     /// rows of the durable table paying interest on their stock
     pub durable: usize,
-    /// rows of either held out this decade: a good of the bill or the stock had no price the decade before
+    /// rows of either that the year allows, held out this decade: a good of the bill or the stock had no price
+    /// the decade before (a row the year does not allow is not counted)
     pub held: usize,
     /// rows with a bill the build did not write: they keep their plant hours
     pub unbuilt: usize,
@@ -640,7 +641,7 @@ pub fn year_pass_with(cx: &EraCtx, m: &mut Menu, rb: &RowBills, least: &[f64]) -
                 row.plant = q * ch.interest_h;
                 if ch.interest_h.is_finite() {
                     c.billed += 1;
-                } else {
+                } else if cx.cap.allows(&row.req) {
                     c.held += 1;
                 }
                 if ch.take > 1.0 {
@@ -654,7 +655,9 @@ pub fn year_pass_with(cx: &EraCtx, m: &mut Menu, rb: &RowBills, least: &[f64]) -
                     c.durable += 1;
                 } else {
                     row.plant = f64::INFINITY;
-                    c.held += 1;
+                    if cx.cap.allows(&row.req) {
+                        c.held += 1;
+                    }
                 }
             }
             Plan::Unbuilt(_) => c.unbuilt += 1,
@@ -680,7 +683,8 @@ pub struct Built {
     /// from the durable table (false))
     pub demand: Vec<(usize, f64, bool)>,
     /// least sizes that swung: (row, output of the decade, its factor before, its target, its factor after),
-    /// where the target crossed one, or the factor moved by more than twice in a decade
+    /// where the factor turned back, moving the other way from the decade before by more than a hundredth of
+    /// itself each time (a factor moving steadily toward its target is no swing)
     pub swings: Vec<(usize, f64, f64, f64, f64)>,
 }
 
@@ -697,8 +701,9 @@ pub struct Carry {
     bills: OnceLock<Arc<RowBills>>,
     /// the plant standing by row, after the last decade told (empty before the first)
     pub standing: Vec<f64>,
-    /// the least size's factor by row, for the next decade (empty: one)
+    /// the least size's factor by row, for the next decade (empty: one), and its last move, in the logarithm
     pub least: Vec<f64>,
+    pub least_moved: Vec<f64>,
     /// the demand to add to each year of the next decade, by good (empty: none)
     pub pending: Vec<f64>,
     /// what each decade built
@@ -744,6 +749,7 @@ impl Carry {
         if first {
             self.standing = vec![0.0; n];
             self.least = vec![1.0; n];
+            self.least_moved = vec![0.0; n];
         }
         let mut pending = vec![0.0; m.goods.len()];
         let mut built = Built { year, ..Built::default() };
@@ -786,10 +792,13 @@ impl Carry {
                 let f0 = self.least[i];
                 let f1 = (f0.ln() + LEAST_DAMPING * (target.ln() - f0.ln())).exp();
                 let f1 = if f1.is_finite() && f1 >= 1.0 { f1 } else { 1.0 };
-                if (f0 > 1.0 + 1e-9) != (target > 1.0 + 1e-9) && (f0 - f1).abs() > 1e-9 || f1 > 2.0 * f0 || f0 > 2.0 * f1 {
+                let moved = f1.ln() - f0.ln();
+                let last = self.least_moved[i];
+                if moved * last < 0.0 && moved.abs() > 0.01 && last.abs() > 0.01 {
                     built.swings.push((i, out, f0, target, f1));
                 }
                 self.least[i] = f1;
+                self.least_moved[i] = moved;
             }
         }
         self.pending = pending;
@@ -823,6 +832,7 @@ pub mod test_values {
 
     fn bill(i: usize) -> Bill {
         let (k, goods, h, life, least) = BILLS[i];
+        let least = if NO_LEAST.with(|c| c.get()) { 0.0 } else { least };
         Bill { key: k.into(), goods: goods.iter().map(|&(g, q)| (g.to_string(), q)).collect(), build_hours: h, life_years: life, least, estimated: true }
     }
 
@@ -838,4 +848,26 @@ pub mod test_values {
 
     /// The test bills as a source. Test values, not the game's.
     pub const SOURCE: Source = Source { name: "test values", all, for_row };
+
+    thread_local! {
+        static NO_LEAST: Cell<bool> = const { Cell::new(false) };
+    }
+
+    fn all_no_least() -> Vec<Bill> {
+        NO_LEAST.with(|c| c.set(true));
+        let v = all();
+        NO_LEAST.with(|c| c.set(false));
+        v
+    }
+
+    fn for_row_no_least(m: &Menu, d: &Data, pr: &Principles, r: usize) -> Option<Bill> {
+        NO_LEAST.with(|c| c.set(true));
+        let b = for_row(m, d, pr, r);
+        NO_LEAST.with(|c| c.set(false));
+        b
+    }
+
+    /// The same test bills with no least size, so that the wear and the interest can be seen apart from it.
+    /// Test values, not the game's.
+    pub const SOURCE_NO_LEAST: Source = Source { name: "test values, no least size", all: all_no_least, for_row: for_row_no_least };
 }
