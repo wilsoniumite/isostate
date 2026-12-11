@@ -1930,7 +1930,7 @@ pub(super) fn houses_kept(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize, 
             What::Villa => {
                 let site = Site::on(ground(g, pl.p.x, pl.p.y), pl.yaw, &height);
                 let v = Villa { plot_width: pl.width, plot_depth: pl.depth, roof: s.roof, era: Era::of(s.year), upland, street, detail: into.lod.at(pl.p.x, pl.p.y), seed };
-                houses::villa(into.houses, into.smoke, &mut into.trees[leaf_group(pl.v)], &site, &v, lk);
+                crate::woods::in_year(into.trees, crate::woods::year_at(g, pl.p.x, pl.p.y, pl.v), |green| houses::villa(into.houses, into.smoke, green, &site, &v, lk));
                 census.villas += 1;
                 census.storeys[1] += 1;
             }
@@ -1945,7 +1945,7 @@ pub(super) fn houses_kept(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize, 
             What::Cottage { raised, .. } => {
                 let site = Site::on(ground(g, pl.p.x, pl.p.y), pl.yaw, &height);
                 let c = Cottage { plot_width: pl.width, plot_depth: pl.depth, storeys, roof: s.roof, era: Era::of(s.year), upland, neighbours: s.neighbours, street, raised, detail: into.lod.at(pl.p.x, pl.p.y), seed };
-                houses::cottage(into.houses, into.smoke, &mut into.trees[leaf_group(pl.v)], &site, &c, lk);
+                crate::woods::in_year(into.trees, crate::woods::year_at(g, pl.p.x, pl.p.y, pl.v), |green| houses::cottage(into.houses, into.smoke, green, &site, &c, lk));
                 census.cottages += 1;
                 census.storeys[storeys as usize - 1] += 1;
             }

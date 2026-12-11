@@ -20,7 +20,7 @@ pub mod towns;
 use isostate_gen::bridge::road_bridge;
 use isostate_gen::farm::{farmstead, Farmstead};
 use isostate_gen::houses::Detail;
-use isostate_gen::trees::{bush, hedge_tree, leaf_group, tree, Greenery, Species, Tree, LEAF_GROUPS};
+use isostate_gen::trees::{bush, hedge_tree, tree, Greenery, Species, Tree, LEAF_GROUPS};
 use isostate_gen::works::site::{self, Edge, Plot};
 use isostate_gen::works::{self, pit, Kind, Pit, PitKind, State};
 use isostate_gen::{Seed, Site};
@@ -28,6 +28,7 @@ use isostate_gen::{Seed, Site};
 use crate::look::Look;
 use crate::meshkit::Builder;
 use crate::replay::{self, Replay};
+use crate::woods::{in_year, year_at, Grows, TYPICAL};
 use crate::world::{self, Ground};
 
 #[derive(Clone, Copy)]
@@ -1762,7 +1763,10 @@ fn build_year_inner(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k
     // Trees stand in stands, taller in one and lower in the next, and the
     // conifers gather on high and poor ground, the broadleaves on the low.
     // ISOSTATE_TREES=1 counts them, and their vertices, by kind (`TreeCensus`).
+    // On a planet's land each is one of the catalogue's that grow on its ground at its place
+    // (woods.rs), its leaves by its place's year.
     let mut tally = TreeCensus::new(std::env::var_os("ISOSTATE_TREES").is_some());
+    let mut woods = crate::woods::Woods::of(&g.conditions, crate::living::Catalogue::standard(), lk);
     for s in &slots.trees {
         let (cls, margin) = land.at(s.place);
         if cls == world::URBAN && land.town.park.get(s.place.parcel as usize).is_some_and(|&m| m != 0) {
@@ -1770,8 +1774,8 @@ fn build_year_inner(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k
             let (parcel, sub) = world::close_at(g, s.x, s.z);
             let clump = fields_smooth(0.5, 0.75, 0.5 + 0.5 * world::vnoise(s.x * 9.0, s.z * 9.0, 459));
             if land.town.park_at(parcel, sub) && s.u < 0.15 + 0.45 * clump && !near_plot(s.x, s.z) && world::water_dist(g, s.x, s.z) > 0.02 {
-                let p = ground(g, s.x, s.z);
-                tally.add(TreeKind::Field, &mut trees, |t| tree(&mut t[leaf_group(s.v)], &Site::level(p, 0.0), &Tree { species: Species::Broadleaf, size: 0.38 + 0.14 * s.v, tint: s.u, turn: s.yaw }, lk));
+                let (p, size) = (ground(g, s.x, s.z), 0.38 + 0.14 * s.v);
+                wild(&mut woods, g, s, p, Wild::Tree(size), TreeKind::Field, &mut tally, &mut trees, lk, |t| tree(t, &Site::level(p, 0.0), &Tree { species: Species::Broadleaf, size, tint: s.u, turn: s.yaw }, lk));
             }
             continue;
         }
@@ -1791,11 +1795,13 @@ fn build_year_inner(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k
         let (u2, u3) = ((s.v * 7.13).fract(), (s.u * 11.7).fract());
         let clump = fields_smooth(0.6, 0.78, 0.5 + 0.5 * world::vnoise(s.x * 5.1, s.z * 5.1, 451));
         let stand = 0.5 + 0.5 * world::vnoise(s.x * 2.9 + 3.1, s.z * 2.9 + 8.7, 457);
+        // a bush: the island's gorse or broom, or on a planet's land a low plant of the place's
+        let mut bush_at = |kind: TreeKind, tally: &mut TreeCensus, trees: &mut [Greenery; LEAF_GROUPS]| wild(&mut woods, g, s, p, Wild::Bush, kind, tally, trees, lk, |t| bush(t, &Site::level(p, 0.0), s.v, s.yaw, lk));
         let (grow, scale) = match cls {
             _ if margin => {
                 // scrub just outside a wood or a heath: bushes, and a low tree here and there
                 if u2 < 0.3 && !near_plot(s.x, s.z) {
-                    tally.add(TreeKind::ScrubBush, &mut trees, |t| bush(&mut t[0], &Site::level(p, 0.0), s.v, s.yaw, lk));
+                    bush_at(TreeKind::ScrubBush, &mut tally, &mut trees);
                 }
                 (s.u < 0.1, 0.5 + 0.25 * s.v)
             }
@@ -1810,7 +1816,7 @@ fn build_year_inner(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k
             world::HEATH => {
                 // gorse and broom: low bushes, and the odd tree, more of them by a wood
                 if u2 < 0.16 && !near_plot(s.x, s.z) {
-                    tally.add(TreeKind::HeathBush, &mut trees, |t| bush(&mut t[0], &Site::level(p, 0.0), s.v, s.yaw, lk));
+                    bush_at(TreeKind::HeathBush, &mut tally, &mut trees);
                 }
                 (s.u < 0.025 + by_wood * (0.03 + 0.3 * clump), 0.55 + 0.15 * stand + 0.25 * s.v)
             }
@@ -1834,7 +1840,7 @@ fn build_year_inner(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k
             _ if s.u < 0.012 => TreeKind::Field,
             _ => TreeKind::ByWood,
         };
-        tally.add(kind, &mut trees, |t| tree(&mut t[leaf_group(s.v)], &Site::level(p, 0.0), &Tree { species, size: scale, tint: s.u, turn: s.yaw }, lk));
+        wild(&mut woods, g, s, p, Wild::Tree(scale), kind, &mut tally, &mut trees, lk, |t| tree(t, &Site::level(p, 0.0), &Tree { species, size: scale, tint: s.u, turn: s.yaw }, lk));
     }
 
     // (task A) the towns are handed the year's land, which says what town ground is built up
@@ -1865,7 +1871,8 @@ fn build_year_inner(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k
         if (s.u * 13.37).fract() < world::above_tree_line(s.x, s.z, p.y) {
             continue;
         }
-        tally.add(TreeKind::Hedgerow, &mut trees, |t| hedge_tree(&mut t[leaf_group(s.v)], &Site::level(p, 0.0), 0.55 + 0.3 * s.v, s.u * 7.3, s.yaw, lk));
+        let size = 0.55 + 0.3 * s.v;
+        wild(&mut woods, g, s, p, Wild::Tree(size), TreeKind::Hedgerow, &mut tally, &mut trees, lk, |t| hedge_tree(t, &Site::level(p, 0.0), size, s.u * 7.3, s.yaw, lk));
     }
 
     // farmsteads among the fields, each with a lane to the nearest road (and for ISOSTATE_TIMING,
@@ -1889,7 +1896,7 @@ fn build_year_inner(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k
         // stone and slate in the hills
         let upland = r.terrain[c] >= 2;
         let site = Site::on(p, s.yaw, &height);
-        farmstead(&mut houses, &mut smoke, &mut trees[leaf_group(s.v)], &site, &Farmstead { arable: main == world::FARM, upland, detail: lod.at(s.x, s.z), seed: Seed::new(s.u, s.v) }, lk);
+        in_year(&mut trees, year_at(g, s.x, s.z, s.v), |t| farmstead(&mut houses, &mut smoke, t, &site, &Farmstead { arable: main == world::FARM, upland, detail: lod.at(s.x, s.z), seed: Seed::new(s.u, s.v) }, lk));
         let q = bevy::math::Quat::from_rotation_y(s.yaw);
         let gate = Vec3::new(s.x, 0.0, s.z) + q * Vec3::new(0.0, 0.0, -0.05);
         farms.0 += 1;
@@ -1967,19 +1974,72 @@ enum TreeKind {
 
 const TREE_KINDS: [&str; 9] = ["wood", "wood conifer", "field", "by a wood", "heath", "scrub", "scrub bush", "heath bush", "hedgerow"];
 
+/// What stands on a slot of the land that grows by itself (`wild`): a tree, at a size of the
+/// island's (scatter's own: 1 the woods' middling tree, `woods::TYPICAL`), or a bush.
+#[derive(Clone, Copy)]
+enum Wild {
+    Tree(f32),
+    Bush,
+}
+
+/// A tree or a bush on a slot at `p`: on a planet's land one of the catalogue's plants that grows
+/// on the slot's ground at its place (woods.rs), each as often as it grows there, a tree as much
+/// larger or smaller than its own middle size as the island's at the slot would be, by its place's
+/// year of the leaves; nothing where the place grows nothing of the kind on that ground; and the
+/// island's own (`island`, by the island's years or its place's) where the catalogue has nothing
+/// for the place, and on the island of old. The slot's own numbers say which place along a cell's
+/// ragged edge, which plant and how large.
+#[allow(clippy::too_many_arguments)]
+fn wild(woods: &mut Option<crate::woods::Woods>, g: &Ground, s: &Slot, p: Vec3, what: Wild, kind: TreeKind, tally: &mut TreeCensus, trees: &mut [Greenery; LEAF_GROUPS], lk: &Look, island: impl FnOnce(&mut Greenery)) {
+    let grows = woods.as_mut().map_or(Grows::Island, |w| {
+        let Some(place) = w.place_at(s.x, s.z, ((s.v * 3.17).fract(), (s.u * 5.31).fract())) else { return Grows::Island };
+        let Some(site) = w.site(g, s.x, s.z, place) else { return Grows::Island };
+        match what {
+            Wild::Tree(_) => w.tree(place, site, (s.u * 11.7).fract()),
+            Wild::Bush => w.bush(place, site, (s.u * 17.3).fract()),
+        }
+    });
+    match (grows, woods.as_ref()) {
+        (Grows::Plant { plant: which, place }, Some(w)) => {
+            let (scale, coin) = match what {
+                Wild::Tree(scale) => (scale, (s.v * 3.7).fract()),
+                Wild::Bush => (TYPICAL, s.v),
+            };
+            let (one, year) = (w.drawn(which, coin, scale, s.u, s.yaw), g.conditions.leaf.of[place]);
+            tally.add_form(kind, one.form, trees, |t| in_year(t, year, |t| w.draw(t, p, which, &one, lk)));
+        }
+        (Grows::Bare, _) => {}
+        // (the island's bushes are green the year round, and go with the first group's evergreens)
+        _ if matches!(what, Wild::Bush) => tally.add(kind, trees, |t| island(&mut t[0])),
+        _ => tally.add(kind, trees, |t| in_year(t, year_at(g, s.x, s.z, s.v), island)),
+    }
+}
+
 /// With ISOSTATE_TREES set, the year's trees and bushes counted by kind, with
 /// the vertices each kind adds (all three of a tree's buffers: its trunk, its
-/// crown and its bare limbs), printed as each year's scenery is built. Off,
-/// it counts nothing.
+/// crown and its bare limbs), and on a planet's land the catalogue's by form,
+/// printed as each year's scenery is built. Off, it counts nothing.
 struct TreeCensus {
     on: bool,
     count: [usize; 9],
     verts: [usize; 9],
+    forms: std::collections::BTreeMap<&'static str, (usize, usize)>,
 }
 
 impl TreeCensus {
     fn new(on: bool) -> TreeCensus {
-        TreeCensus { on, count: [0; 9], verts: [0; 9] }
+        TreeCensus { on, count: [0; 9], verts: [0; 9], forms: Default::default() }
+    }
+
+    /// Put out one of the catalogue's plants as a tree or bush of a kind, and count it by its form too.
+    fn add_form(&mut self, kind: TreeKind, form: isostate_gen::flora::Form, trees: &mut [Greenery; LEAF_GROUPS], put: impl FnOnce(&mut [Greenery; LEAF_GROUPS])) {
+        let before = self.verts[kind as usize];
+        self.add(kind, trees, put);
+        if self.on {
+            let f = self.forms.entry(form.name()).or_default();
+            f.0 += 1;
+            f.1 += self.verts[kind as usize] - before;
+        }
     }
 
     fn total(trees: &[Greenery; LEAF_GROUPS]) -> usize {
@@ -2006,6 +2066,12 @@ impl TreeCensus {
         let rest = all - self.verts.iter().sum::<usize>();
         let kinds: Vec<String> = (0..9).map(|k| format!("{} {} ({} vertices)", TREE_KINDS[k], self.count[k], self.verts[k])).collect();
         eprintln!("trees {year}: {all} vertices, {bare} of them bare limbs; {}; gardens, churchyards and farmsteads {rest} vertices", kinds.join(", "));
+        if !self.forms.is_empty() {
+            let mut forms: Vec<_> = self.forms.iter().collect();
+            forms.sort_by_key(|f| std::cmp::Reverse(f.1 .1));
+            let forms: Vec<String> = forms.iter().map(|(f, (n, v))| format!("{f} {n} ({v})")).collect();
+            eprintln!("trees {year} by the catalogue's forms: {}", forms.join(", "));
+        }
     }
 }
 

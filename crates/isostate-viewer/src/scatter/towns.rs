@@ -894,15 +894,15 @@ fn cottage(into: &mut Into, r: &Replay, lk: &Look, g: &Ground, height: &dyn Fn(f
     let year = year_built(r, built, seed);
     let (era, upland, detail) = (Era::of(year), r.terrain[wc] >= 2, into.lod.at(pl.p.x, pl.p.y));
     let site = Site::on(ground(g, pl.p.x, pl.p.y), pl.yaw, height);
-    let green = &mut into.trees[leaf_group(pl.v)];
+    let leaves = crate::woods::year_at(g, pl.p.x, pl.p.y, pl.v);
     if pl.row.is_none() && houses::villa_plot(year, seed) {
         // (a run whose towns keep no ground knows no streets to tell its houses of: they
         // are the houses they always were)
         let v = Villa { plot_width: pl.width, plot_depth: pl.depth, roof, era, upland, street: houses::Street::ALONE, detail, seed };
-        houses::villa(into.houses, into.smoke, green, &site, &v, lk);
+        crate::woods::in_year(into.trees, leaves, |green| houses::villa(into.houses, into.smoke, green, &site, &v, lk));
     } else {
         let c = Cottage { plot_width: pl.width, plot_depth: pl.depth, storeys: storeys::cottage(dens, seed), roof, era, upland, neighbours, street: houses::Street::ALONE, raised: None, detail, seed };
-        houses::cottage(into.houses, into.smoke, green, &site, &c, lk);
+        crate::woods::in_year(into.trees, leaves, |green| houses::cottage(into.houses, into.smoke, green, &site, &c, lk));
     }
 }
 

@@ -107,7 +107,7 @@ pub fn plugin(app: &mut App) {
     app.init_resource::<Levels>()
         .init_resource::<super::roam::Roaming>()
         .add_systems(PostStartup, (spawn_stage, spawn_card).after(ui::setup_hud))
-        .add_systems(Update, (levels, finish, grow_biomes, grow_wilds, place_leaves, wild_animals_by_season, wild_blossom, super::roam::roam, (card_clicks, season_bar, keys, tour, picks, fly).chain(), season, card_text, place_labels).chain())
+        .add_systems(Update, (levels, finish, grow_biomes, grow_wilds, wild_animals_by_season, wild_blossom, super::roam::roam, (card_clicks, season_bar, keys, tour, picks, fly).chain(), season, card_text, place_labels).chain())
         .add_systems(PostUpdate, hide_game_parts);
 }
 
@@ -238,7 +238,7 @@ fn grow_biomes(mut commands: Commands, show: Res<Showcase>, font: Res<UiFont>, d
 /// ground by the catalogue's rule from the place's climate (wilds.rs `plants`), and its label with
 /// what its ground is and what grows there.
 #[allow(clippy::too_many_arguments)]
-fn grow_wilds(mut commands: Commands, show: Res<Showcase>, font: Res<UiFont>, data: Res<Data>, look: Res<TheLook>, mats: Option<Res<crate::year::Materials>>, mut tree_mats: ResMut<Assets<crate::tree_fade::TreeMaterial>>, mut materials: ResMut<Assets<StandardMaterial>>, mut meshes: ResMut<Assets<Mesh>>, mut roaming: ResMut<super::roam::Roaming>, mut done: Local<bool>) {
+fn grow_wilds(mut commands: Commands, show: Res<Showcase>, font: Res<UiFont>, data: Res<Data>, look: Res<TheLook>, mats: Option<Res<crate::year::Materials>>, mut tree_mats: ResMut<Assets<crate::tree_fade::TreeMaterial>>, mut fading: Option<ResMut<crate::tree_fade::TreeMats>>, mut materials: ResMut<Assets<StandardMaterial>>, mut meshes: ResMut<Assets<Mesh>>, mut roaming: ResMut<super::roam::Roaming>, mut done: Local<bool>) {
     let Some(mats) = mats else { return };
     if *done {
         return;
@@ -271,10 +271,17 @@ fn grow_wilds(mut commands: Commands, show: Res<Showcase>, font: Res<UiFont>, da
         }
         spawn_squares(&mut commands, &mut meshes, green.evergreen, (MeshMaterial3d(mats.evergreen.clone()), crate::Evergreen), None);
         // the broadleaves by the place's own year, where it has one: their leaves under a
-        // material of their own, tinted for it (`place_leaves`)
+        // material of their own, tinted for it (`crate::own_leaves`)
         let year = cat.places[w.place].leafing();
         let leaves_mat = match (year, tree_mats.get(&mats.leaves).cloned()) {
-            (Some(_), Some(m)) => tree_mats.add(m),
+            (Some(_), Some(m)) => {
+                // (faded far off as the island's are)
+                let own = tree_mats.add(m);
+                if let Some(f) = fading.as_mut() {
+                    f.0.push(own.clone());
+                }
+                own
+            }
             _ => mats.leaves.clone(),
         };
         match year {
@@ -369,23 +376,6 @@ fn wild_blossom(clock: Res<crate::SeasonClock>, sm: Option<Res<crate::SeasonMats
     for (set, mut vis) in &mut sets {
         let out = cat.places[set.place].shows(set.blooms, ph, set.cold) >= 0.5;
         vis.set_if_neq(if out { Visibility::Inherited } else { Visibility::Hidden });
-    }
-}
-
-/// The leaves of a real place's broadleaves tinted for its own year (`crate::OwnYear`): gold when
-/// its trees are, not when the island's are. Their showing and hiding is `crate::show_trees`'s.
-fn place_leaves(clock: Res<crate::SeasonClock>, sm: Option<Res<crate::SeasonMats>>, look: Res<TheLook>, own: Query<(&crate::OwnYear, &MeshMaterial3d<crate::tree_fade::TreeMaterial>), With<crate::Leaves>>, mut tree_mats: ResMut<Assets<crate::tree_fade::TreeMaterial>>, mut last: Local<Option<i32>>) {
-    let ph = crate::season_phase(&clock, sm.and_then(|sm| sm.forced));
-    // only when the season moves, as `crate::seasons` does
-    let step = (ph * 192.0).floor() as i32;
-    if *last == Some(step) || own.is_empty() {
-        return;
-    }
-    *last = Some(step);
-    for (year, m) in &own {
-        if let Some(mut mat) = tree_mats.get_mut(&m.0) {
-            mat.base.base_color = crate::leaf_tint(&look.0, year.0.island_phase(ph));
-        }
     }
 }
 

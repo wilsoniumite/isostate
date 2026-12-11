@@ -89,6 +89,7 @@ mod trains;
 mod ui;
 // what's new, read from docs/DEVLOG.md (H, then What's new)
 mod whats_new;
+mod woods;
 mod work_charts;
 mod words;
 mod world;
@@ -1055,7 +1056,8 @@ struct Evergreen;
 
 /// Leaves or bare limbs that go by a real place's year and not the island's (the showcase's
 /// Örnsköldsvik: `showcase::wilds`): they show as the island's do at `Leafing::island_phase`, and
-/// the leaves have a material of their own, tinted so (`showcase::stage::place_leaves`).
+/// the leaves have a material of their own, tinted so (`own_leaves`). A planet's land's go by its
+/// few years of the leaves, a group of the broadleaves to each (conditions.rs `LeafYears`).
 #[derive(Component, Clone)]
 struct OwnYear(living::Leafing);
 
@@ -1695,7 +1697,7 @@ fn main() {
     // the seasons' clock is read by the ground, the trees, the sun and the date alike
     app.add_systems(Update, season_clock.after(advance_time).before(seasons));
     // which of the trees' meshes show is settled in one place, by the season and the map view together
-    app.add_systems(Update, show_trees.after(seasons));
+    app.add_systems(Update, (show_trees, own_leaves).after(seasons));
     // an edit taken back: what came after it is forgotten in the frame its answer is read, before the
     // year's scenery is looked at and before the square or the panels are asked about again
     app.add_systems(Update, back::taken_back.after(game::pump).before(rebuild_year).before(game::ask_site).run_if(resource_exists::<live::Live>));
@@ -2047,7 +2049,6 @@ fn setup_world(
     let evergreen_mat = tree_mats.add(tree_fade::material(foliage()));
     let tree_mat = tree_mats.add(tree_fade::material(foliage()));
     let bare_mat = tree_mats.add(tree_fade::material(bare_limb_material(lk)));
-    commands.insert_resource(tree_fade::TreeMats(vec![evergreen_mat.clone(), tree_mat.clone(), bare_mat.clone()]));
     // houses and works (churches, farm buildings and bridges among them) are drawn in a
     // material that winter lies on; the trains keep the plain one, an engine being warm
     let phase = season_phase(&SeasonClock::default(), forced.0);
@@ -2063,7 +2064,18 @@ fn setup_world(
     // the year's entities go in three runs, with the season's materials and the train's queued
     // between them where they always were: the trees (made first), then the houses and the
     // works (made second and third), then the rest
-    let mats = year::Materials { built: built_mat.clone(), flat: yards_mat.clone(), smoke: smoke_mat.clone(), evergreen: evergreen_mat, leaves: tree_mat.clone(), bare: bare_mat };
+    // on a planet's land each group of the broadleaves goes by one of its years of the leaves
+    // (conditions.rs `LeafYears`), its leaves under a material of their own, tinted for it
+    // (`own_leaves`), and faded far off as the others are
+    let leaves_as_made = tree_mats.get(&tree_mat).cloned();
+    let own: Vec<(living::Leafing, Handle<tree_fade::TreeMaterial>)> = g.conditions.leaf.years.iter().filter_map(|&y| Some((y, tree_mats.add(leaves_as_made.clone()?)))).collect();
+    let mut fading = vec![evergreen_mat.clone(), tree_mat.clone(), bare_mat.clone()];
+    fading.extend(own.iter().map(|(_, m)| m.clone()));
+    commands.insert_resource(tree_fade::TreeMats(fading));
+    if !own.is_empty() {
+        eprintln!("the land's years of the leaves: {}", g.conditions.leaf.summary());
+    }
+    let mats = year::Materials { built: built_mat.clone(), flat: yards_mat.clone(), smoke: smoke_mat.clone(), evergreen: evergreen_mat, leaves: tree_mat.clone(), bare: bare_mat, own };
     let mut drawers = handover::Drawers::default();
     year::spawn(&mut commands, &meshes_of_year, year::MESHES, &mats, ..1, &mut drawers);
     commands.insert_resource(SeasonMats { terrain: terrain_mat, trees: tree_mat, rivers: river_mat, built: [built_mat.clone(), yards_mat.clone()], smoke: smoke_mat.clone(), forced: forced.0 });
@@ -2553,6 +2565,24 @@ fn show_trees(
         let ph = own.map_or(ph, |o| o.0.island_phase(ph));
         let far = matches!((reach, aabb), (Some((at, gone)), Some(b)) if tree_fade::out_of_reach(at, b, gone));
         vis.set_if_neq(if tree_part_shown(part, ph, aside) && !far { Visibility::Inherited } else { Visibility::Hidden });
+    }
+}
+
+/// The leaves of broadleaves that go by a year of their own (`OwnYear`: a showcase's real place's,
+/// a planet's land's) tinted for it: gold when its trees are, not when the island's are. Their
+/// showing and hiding is `show_trees`'s.
+fn own_leaves(clock: Res<SeasonClock>, sm: Option<Res<SeasonMats>>, look: Res<TheLook>, own: Query<(&OwnYear, &MeshMaterial3d<tree_fade::TreeMaterial>), With<Leaves>>, mut tree_mats: ResMut<Assets<tree_fade::TreeMaterial>>, mut last: Local<Option<i32>>) {
+    let ph = season_phase(&clock, sm.and_then(|sm| sm.forced));
+    // only when the season moves, as `seasons` does
+    let step = (ph * 192.0).floor() as i32;
+    if *last == Some(step) || own.is_empty() {
+        return;
+    }
+    *last = Some(step);
+    for (year, m) in &own {
+        if let Some(mut mat) = tree_mats.get_mut(&m.0) {
+            mat.base.base_color = leaf_tint(&look.0, year.0.island_phase(ph));
+        }
     }
 }
 

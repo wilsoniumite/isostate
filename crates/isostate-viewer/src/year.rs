@@ -242,6 +242,10 @@ pub struct Materials {
     pub evergreen: Handle<crate::tree_fade::TreeMaterial>,
     pub leaves: Handle<crate::tree_fade::TreeMaterial>,
     pub bare: Handle<crate::tree_fade::TreeMaterial>,
+    /// on a planet's land, each group of the broadleaves' year of the leaves and its leaves'
+    /// material (conditions.rs `LeafYears`); none on the island of old, whose groups go by the
+    /// island's year
+    pub own: Vec<(crate::living::Leafing, Handle<crate::tree_fade::TreeMaterial>)>,
 }
 
 /// At the start: a handle for each of a year's meshes, holding a stand-in
@@ -279,8 +283,14 @@ pub fn spawn(commands: &mut Commands, handles: &[Handle<Mesh>], table: &[YearMes
         let (h, group) = (handles[i].clone(), parts[i].group);
         let e = match table[parts[i].row].drawn {
             Drawn::Evergreen => commands.spawn((Mesh3d(h), MeshMaterial3d(mats.evergreen.clone()), Evergreen, Whole)),
-            Drawn::Leaves => commands.spawn((Mesh3d(h), MeshMaterial3d(mats.leaves.clone()), Leaves(group), Whole)),
-            Drawn::Bare => commands.spawn((Mesh3d(h), MeshMaterial3d(mats.bare.clone()), BareLimbs(group), Visibility::Hidden, Whole)),
+            Drawn::Leaves => match mats.own.get(group) {
+                Some((year, m)) => commands.spawn((Mesh3d(h), MeshMaterial3d(m.clone()), Leaves(group), crate::OwnYear(*year), Whole)),
+                None => commands.spawn((Mesh3d(h), MeshMaterial3d(mats.leaves.clone()), Leaves(group), Whole)),
+            },
+            Drawn::Bare => match mats.own.get(group) {
+                Some((year, _)) => commands.spawn((Mesh3d(h), MeshMaterial3d(mats.bare.clone()), BareLimbs(group), crate::OwnYear(*year), Visibility::Hidden, Whole)),
+                None => commands.spawn((Mesh3d(h), MeshMaterial3d(mats.bare.clone()), BareLimbs(group), Visibility::Hidden, Whole)),
+            },
             Drawn::Built => commands.spawn((Mesh3d(h), MeshMaterial3d(mats.built.clone()), Whole)),
             Drawn::Smoke => commands.spawn((Mesh3d(h), MeshMaterial3d(mats.smoke.clone()), NotShadowCaster, Whole)),
             Drawn::Flat => commands.spawn((Mesh3d(h), MeshMaterial3d(mats.flat.clone()), NotShadowCaster, Whole)),
@@ -1109,6 +1119,42 @@ mod tests {
     /// Spawn a table's meshes into a world of their own: for each entity in the
     /// order it was spawned, the mesh's name, what it is drawn in and what it
     /// carries beside; and whether the meshes' handles were made in that order.
+    /// On a planet's land each group of the broadleaves goes by one of its years of the leaves
+    /// (conditions.rs `LeafYears`): the group's leaves and bare limbs carry it, for `show_trees`,
+    /// and its leaves are in a material of their own, for `own_leaves` to tint.
+    #[test]
+    fn each_group_of_a_planet_s_broadleaves_goes_by_its_own_year() {
+        use bevy::ecs::world::CommandQueue;
+        let cat = crate::living::Catalogue::standard();
+        let years: Vec<crate::living::Leafing> = ["Coalbrookdale", "Örnsköldsvik", "Ouro Preto", "Svalbard"].iter().map(|n| cat.places.iter().find(|p| p.name == *n).unwrap().leafing().unwrap()).collect();
+        let (mut meshes, mut plain, mut built, mut trees) = (Assets::<Mesh>::default(), Assets::<StandardMaterial>::default(), Assets::<BuiltMaterial>::default(), Assets::<crate::tree_fade::TreeMaterial>::default());
+        let lk = Look::standard();
+        let mut tree = || trees.add(crate::tree_fade::material(StandardMaterial::default()));
+        let (evergreen, leaves, bare) = (tree(), tree(), tree());
+        let own: Vec<_> = years.iter().map(|&y| (y, tree())).collect();
+        let mats = Materials { built: built.add(crate::built::material(&lk, 0.5, 0.4)), flat: built.add(crate::built::material(&lk, 0.5, 0.9)), smoke: plain.add(StandardMaterial::default()), evergreen, leaves, bare: bare.clone(), own: own.clone() };
+        let mut world = World::new();
+        let mut queue = CommandQueue::default();
+        let handles = super::handles(&mut meshes, MESHES);
+        spawn(&mut Commands::new(&mut queue, &world), &handles, MESHES, &mats, .., &mut handover::Drawers::default());
+        queue.apply(&mut world);
+        let (mut groups, mut limbs) = (0, 0);
+        for (l, b, year, mat) in world.query::<(Option<&Leaves>, Option<&BareLimbs>, Option<&crate::OwnYear>, &MeshMaterial3d<crate::tree_fade::TreeMaterial>)>().iter(&world) {
+            match (l, b) {
+                (Some(l), _) => {
+                    assert!(year.is_some_and(|y| y.0 == years[l.0]) && mat.0 == own[l.0].1, "group {}", l.0);
+                    groups += 1;
+                }
+                (_, Some(b)) => {
+                    assert!(year.is_some_and(|y| y.0 == years[b.0]) && mat.0 == bare, "group {}", b.0);
+                    limbs += 1;
+                }
+                _ => assert!(year.is_none()),
+            }
+        }
+        assert_eq!((groups, limbs), (LEAF_GROUPS, LEAF_GROUPS));
+    }
+
     pub(super) fn spawned(table: &[YearMesh]) -> (Vec<String>, bool, Vec<Handle<Mesh>>) {
         use bevy::ecs::world::CommandQueue;
         let mut world = World::new();
@@ -1122,6 +1168,7 @@ mod tests {
             evergreen: trees.add(crate::tree_fade::material(StandardMaterial::default())),
             leaves: trees.add(crate::tree_fade::material(StandardMaterial::default())),
             bare: trees.add(crate::tree_fade::material(StandardMaterial::default())),
+            own: Vec::new(),
         };
         let mut queue = CommandQueue::default();
         let handles = super::handles(&mut meshes, table);

@@ -1,0 +1,543 @@
+//! What a game's trees and bushes are, on a planet's land (Pink 4; Lexi, 11 December 2026: "Then
+//! work on drawing the trees and animals"). The game says where they stand: its woods, deep and
+//! thin, its lone trees and clumps in the fields, its heaths' bushes and the scrub at a wood's edge
+//! (scatter.rs `build_year_inner`, by the uses of the land the simulation keeps). What stands there
+//! is the catalogue's to say, as on the showcase's real places (showcase/wilds.rs `plants`): each
+//! spot of the land is of a place (conditions.rs `of_land`: its months, its rock, the living things
+//! that came to it over the planet's history) and of a kind of ground (sites.rs), and each plant
+//! that grows on that ground in that place stands there as often as it grows there
+//! (`Catalogue::living_kept_on`, the rare ones left out). A tree is one of those that stand tall
+//! (`TALL`) and a bush one of those that stand low; where no tall plant grows on the ground, the
+//! wood is of what does, and where the catalogue has nothing for the place at all, the island's
+//! own trees stand, as they did before.
+//!
+//! A spot's place is its cell's, as far ragged into its neighbours' as the ground's colours are
+//! (`conditions::Field::ragged`), so the trees of two places mix along their edge and do not
+//! change at the cell's straight side; and a broadleaf goes by its place's year of the leaves
+//! (`conditions::LeafYears`, `in_year`).
+//!
+//! The catalogue's models are made to be looked at from near, on the showcase; a game's land has
+//! a hundred thousand trees, seen from further off, and its heavier plants are drawn as their
+//! outlines (`Outline`, `PLAIN`).
+
+use std::collections::HashMap;
+
+use bevy::math::Vec3;
+use isostate_gen::flora::{plant, Form, Plant};
+use isostate_gen::trees::{leaf_group, limbs, Greenery, LEAF_GROUPS};
+use isostate_gen::{shade, MeshBuf, Palette, Rgba, Site as Stand};
+
+use crate::conditions::{Field, LeafYear};
+use crate::living::{shares_of, Catalogue, Site};
+use crate::world::Ground;
+
+/// How tall a plant must stand to be a tree in a game's woods, in the map's units: about five
+/// metres, the height foresters count a tree from (the island's woods' trees are 0.11, more than
+/// a four-storey house: isostate_gen `Tree`), at the middle of its sizes (`living::Plant::size`).
+pub const TALL: f32 = 0.04;
+
+/// The island's woods' trees' middle size (scatter.rs: 0.62 to 1.25 in a wood, 0.7 to 1.2 by
+/// one): a catalogue's tree stands as much taller or lower than its own middle size as the
+/// game's tree at its slot would than that, deep in a wood or out at its edge.
+pub const TYPICAL: f32 = 0.95;
+
+/// The most vertices a game draws one of the catalogue's plants with: about as many as the
+/// island's own oak has (80). A heavier one is drawn as its outline (`Outline`): the rainforest's
+/// giants and the bamboo's clumps have a thousand, and all of a game's land's trees drawn so came
+/// to six times the island's woods' 9 million (planet 7 in 1750, round 76).
+pub const PLAIN: usize = 100;
+
+/// What a game draws of one of the catalogue's plants heavier than `PLAIN`, worked out from its
+/// model at size 1: a stem as thick as its own, up into a crown where its own is, as wide and as
+/// tall, of its colour, round, or narrowing to a point where its own does; its crown with the
+/// leaves that fall where its own falls, and the island's bare limbs (isostate_gen
+/// `trees::limbs`) in its own limbs' colour, as wide as the crown, where it has bare limbs. Some
+/// 20 to 80 vertices, as the island's own trees have.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Outline {
+    /// the stem's top and its thickness at the foot, and its colour
+    stem: (f32, f32, Rgba),
+    crown: Option<Crown>,
+    /// the colour of its bare limbs, where it has any
+    limbs: Option<Rgba>,
+}
+
+/// An outline's crown (`Outline`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Crown {
+    /// its middle, out from the stem the way the plant leans at a turn of nought
+    mid: Vec3,
+    /// half its width and half its height
+    r: f32,
+    hy: f32,
+    col: Rgba,
+    /// whether it narrows to a point, as a spruce's: a cone from its foot to its top
+    cone: bool,
+    /// whether it is the leaves that fall
+    falls: bool,
+}
+
+/// How near the upright through its foot a piece of a plant's model is, of its reach, to be of its
+/// stem (`Outline::of`).
+const STEM: f32 = 0.2;
+
+/// One triangle of a model: its corners, how large it is and its colour.
+struct Tri {
+    at: [Vec3; 3],
+    area: f32,
+    col: Rgba,
+}
+
+impl Tri {
+    fn all(b: &MeshBuf) -> Vec<Tri> {
+        b.idx
+            .chunks_exact(3)
+            .map(|t| {
+                let at = [0, 1, 2].map(|k| Vec3::from(b.pos[t[k] as usize]));
+                let col = [0, 1, 2].map(|k| b.col[t[k] as usize]).into_iter().fold([0.0; 4], |a, c| std::array::from_fn(|i| a[i] + c[i] / 3.0));
+                Tri { at, area: 0.5 * (at[1] - at[0]).cross(at[2] - at[0]).length(), col }
+            })
+            .collect()
+    }
+
+    fn mid(&self) -> Vec3 {
+        (self.at[0] + self.at[1] + self.at[2]) / 3.0
+    }
+}
+
+/// How far a point is from the upright through `about`.
+fn out(p: Vec3, about: Vec3) -> f32 {
+    (p.x - about.x).hypot(p.z - about.z)
+}
+
+/// The colour of some triangles, each as much as it is large, or none.
+fn mean_colour(tris: &[&Tri]) -> Option<Rgba> {
+    let all: f32 = tris.iter().map(|t| t.area).sum();
+    (all > 0.0).then(|| tris.iter().fold([0.0; 4], |a, t| std::array::from_fn(|i| a[i] + t.col[i] * t.area / all)))
+}
+
+impl Outline {
+    /// A plant's outline, from its model at size 1.
+    pub fn of(form: Form, pal: &Palette) -> Outline {
+        let mut g = Greenery::default();
+        plant(&mut g, &Stand::level(Vec3::ZERO, 0.0), &Plant { form, size: 1.0, tint: 0.5, turn: 0.0 }, pal);
+        let (green, leaves) = (Tri::all(&g.evergreen), Tri::all(&g.leaves));
+        let reach = green.iter().chain(&leaves).flat_map(|t| t.at).map(|p| out(p, Vec3::ZERO)).fold(0.0, f32::max);
+        let (stem, rest): (Vec<&Tri>, Vec<&Tri>) = green.iter().partition(|t| out(t.mid(), Vec3::ZERO) < STEM * reach);
+        let falls = !leaves.is_empty();
+        let crown: Vec<&Tri> = if falls { leaves.iter().collect() } else { rest };
+        let crown = Crown::of(&crown, falls);
+        // the stem, up to the crown's middle, as the island's oak's runs up through its crown
+        let foot = {
+            let all: f32 = stem.iter().map(|t| t.area).sum();
+            if all > 0.0 { stem.iter().map(|t| out(t.mid(), Vec3::ZERO) * t.area / all).sum() } else { 0.003 }
+        };
+        let top = crown.map_or_else(|| stem.iter().flat_map(|t| t.at).map(|p| p.y).fold(0.0, f32::max), |c| if c.cone { c.mid.y - c.hy + 0.2 * c.hy } else { c.mid.y });
+        let limbs = mean_colour(&Tri::all(&g.bare).iter().collect::<Vec<_>>());
+        Outline { stem: (top, foot.max(0.002), mean_colour(&stem).unwrap_or(*pal.foliage.trunk)), crown, limbs }
+    }
+
+    /// Draw the outline of a plant of size `s`, standing at `at`, of a number of its own `tint`
+    /// (from 0 to 1: a little lighter or darker) and turned by `turn` (`isostate_gen::flora::Plant`).
+    pub fn draw(&self, green: &mut Greenery, at: Vec3, s: f32, tint: f32, turn: f32) {
+        let (top, foot, bark) = self.stem;
+        if top > 0.0 {
+            green.evergreen.frustum(at, foot * s, 0.6 * foot * s, top * s, 3, bark, None);
+        }
+        let Some(c) = self.crown else { return };
+        // the way it leans, turned as the plant is (isostate_gen::flora::plant leans (cos, sin))
+        let (sin, cos) = turn.sin_cos();
+        let mid = at + Vec3::new(c.mid.x * cos - c.mid.z * sin, c.mid.y, c.mid.x * sin + c.mid.z * cos) * s;
+        let col = shade(c.col, 0.9 + 0.2 * tint);
+        let b = if c.falls { &mut green.leaves } else { &mut green.evergreen };
+        if c.cone {
+            b.frustum(mid - Vec3::Y * c.hy * s, c.r * s, 0.0, 2.0 * c.hy * s, 6, col, None);
+        } else {
+            b.ball(mid, c.r * s, c.hy * s, 5, 3, col, turn);
+        }
+        if let Some(bark) = self.limbs {
+            // the island's limbs reach as far out as its oak's crown, 0.06 at size 1, and as high,
+            // 0.11: no further than this crown does either way
+            limbs(&mut green.bare, at, (c.r / 0.06).min((c.mid.y + c.hy) / 0.11) * s, turn, bark);
+        }
+    }
+
+    /// How many vertices it is drawn with.
+    #[cfg(test)]
+    pub fn vertices(&self) -> usize {
+        let mut g = Greenery::default();
+        self.draw(&mut g, Vec3::ZERO, 1.0, 0.5, 0.0);
+        g.parts().iter().map(|b| b.pos.len()).sum()
+    }
+}
+
+impl Crown {
+    /// The crown of a model's triangles (`Outline::of`): as wide and as tall as they reach (a
+    /// ball's corners lying out on it, `CORNERS` of the way), about the middle of their reach; a
+    /// cone where they reach out less than `CONE` as far at their top as at their foot (a third of
+    /// their height each), and its colour theirs, each as much as it is large.
+    fn of(tris: &[&Tri], falls: bool) -> Option<Crown> {
+        let col = mean_colour(tris)?;
+        let corners = || tris.iter().flat_map(|t| t.at);
+        let (lo, hi) = corners().fold((Vec3::MAX, Vec3::MIN), |(l, h), p| (l.min(p), h.max(p)));
+        let mid = 0.5 * (lo + hi);
+        let (r, hy) = (0.25 * ((hi.x - lo.x) + (hi.z - lo.z)), 0.5 * (hi.y - lo.y));
+        let reach = |from: f32, to: f32| corners().filter(|p| p.y >= lo.y + from * 2.0 * hy && p.y <= lo.y + to * 2.0 * hy).map(|p| out(p, mid)).fold(0.0, f32::max);
+        let cone = reach(2.0 / 3.0, 1.0) < CONE * reach(0.0, 1.0 / 3.0);
+        Some(if cone { Crown { mid, r, hy, col, cone, falls } } else { Crown { mid, r: CORNERS * r, hy: CORNERS * hy, col, cone, falls } })
+    }
+}
+
+/// How far out a model's crown reaches at its top, of how far at its foot, for it to be drawn as a
+/// cone (`Crown::of`).
+const CONE: f32 = 0.6;
+
+/// How far out on a ball its outermost corners lie, of its half-width (a crown drawn round,
+/// `Crown::of`): a little in, the ball's sides being of a few flat faces.
+const CORNERS: f32 = 0.95;
+
+/// What stands on a slot of a game's land.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Grows {
+    /// the catalogue's plant (by its place in the catalogue), at the place (by its place in the
+    /// field)
+    Plant { plant: usize, place: usize },
+    /// the island's own, where the catalogue has nothing for the place
+    Island,
+    /// nothing: the place grows nothing of the kind on that ground
+    Bare,
+}
+
+/// What a place grows on one kind of ground: its tall plants and its low, each with its share of
+/// what they are together, added up (`choose`).
+#[derive(Clone, Debug, Default)]
+struct OnGround {
+    tall: Vec<(usize, f32)>,
+    low: Vec<(usize, f32)>,
+    /// whether the place grows anything on any ground
+    lives: bool,
+}
+
+/// What a game's land grows, by place and kind of ground, worked out as the year's trees are
+/// placed and kept for the rest of them.
+pub struct Woods<'a> {
+    field: &'a Field,
+    cat: &'a Catalogue,
+    tall: Vec<bool>,
+    /// each plant's outline, where it is drawn so (`PLAIN`)
+    outline: Vec<Option<Outline>>,
+    known: HashMap<(usize, usize), OnGround>,
+    lives: HashMap<usize, bool>,
+}
+
+/// A plant's model at size 1 (`isostate_gen::flora::plant`).
+fn model(form: Form, pal: &Palette) -> Greenery {
+    let mut g = Greenery::default();
+    plant(&mut g, &Stand::level(Vec3::ZERO, 0.0), &Plant { form, size: 1.0, tint: 0.5, turn: 0.0 }, pal);
+    g
+}
+
+/// How tall a plant stands at size 1: its highest part.
+pub fn height(form: Form, pal: &Palette) -> f32 {
+    let g = model(form, pal);
+    g.evergreen.pos.iter().chain(&g.leaves.pos).chain(&g.bare.pos).map(|p| p[1]).fold(0.0, f32::max)
+}
+
+/// How many vertices a plant's model has, at any size (a tree's flowers are not drawn in a game).
+pub fn vertices(form: Form, pal: &Palette) -> usize {
+    let g = model(form, pal);
+    [&g.evergreen, &g.leaves, &g.bare].iter().map(|b| b.pos.len()).sum()
+}
+
+/// Pick one of these by a number from 0 to 1, each as often as its share.
+fn choose(of: &[(usize, f32)], coin: f32) -> Option<usize> {
+    let all: f32 = of.iter().map(|&(_, s)| s).sum();
+    if all <= 0.0 {
+        return None;
+    }
+    let mut at = coin.clamp(0.0, 0.999_999) * all;
+    for &(i, s) in of {
+        if at < s {
+            return Some(i);
+        }
+        at -= s;
+    }
+    of.last().map(|&(i, _)| i)
+}
+
+impl<'a> Woods<'a> {
+    /// What a game's land grows, if it is a planet's (its field has years of the leaves:
+    /// conditions.rs `of_land`); none on the island of old and on the showcase.
+    pub fn of(field: &'a Field, cat: &'a Catalogue, pal: &Palette) -> Option<Woods<'a>> {
+        if field.leaf.of.is_empty() {
+            return None;
+        }
+        let tall = cat.plants.iter().map(|p| height(p.form, pal) * 0.5 * (p.size[0] + p.size[1]) >= TALL).collect();
+        let outline = cat.plants.iter().map(|p| (vertices(p.form, pal) > PLAIN).then(|| Outline::of(p.form, pal))).collect();
+        Some(Woods { field, cat, tall, outline, known: HashMap::new(), lives: HashMap::new() })
+    }
+
+    /// The place at a spot (in cells), its cell's or, as far ragged into its neighbours' as the
+    /// ground's colours are, a neighbour's, by two numbers of the spot's own from 0 to 1.
+    pub fn place_at(&self, x: f32, z: f32, (a, b): (f32, f32)) -> Option<usize> {
+        let f = self.field;
+        f.place_at(x + (a - 0.5) * f.ragged, z + (b - 0.5) * f.ragged).or_else(|| f.place_at(x, z))
+    }
+
+    fn ground(&mut self, place: usize, site: Site) -> &OnGround {
+        let (cat, tall) = (self.cat, &self.tall);
+        let c = self.field.places[place].climate();
+        let lives = *self.lives.entry(place).or_insert_with(|| Site::ALL.into_iter().any(|s| cat.living_kept_on(&c, s).iter().any(|&ch| ch > 0.0)));
+        self.known.entry((place, site.index())).or_insert_with(|| {
+            let shares = shares_of(&cat.living_kept_on(&c, site));
+            let of = |t: bool| shares.iter().enumerate().filter(|&(i, &s)| s > 0.0 && tall[i] == t).map(|(i, &s)| (i, s)).collect();
+            OnGround { tall: of(true), low: of(false), lives }
+        })
+    }
+
+    /// What a spot's kind of ground is, at its place.
+    pub fn site(&self, g: &Ground, x: f32, z: f32, place: usize) -> Option<Site> {
+        crate::sites::site_at(g, x, z, self.field.places[place].waters())
+    }
+
+    /// The tree on a slot of a wood or a field, by a number of its own (0 to 1): one of the tall
+    /// plants that grow on its ground, each as often as it grows there, or, where none does, one
+    /// of the low.
+    pub fn tree(&mut self, place: usize, site: Site, coin: f32) -> Grows {
+        let on = self.ground(place, site);
+        match choose(&on.tall, coin).or_else(|| choose(&on.low, coin)) {
+            Some(plant) => Grows::Plant { plant, place },
+            None if on.lives => Grows::Bare,
+            None => Grows::Island,
+        }
+    }
+
+    /// The bush on a slot of a heath or of the scrub at a wood's edge: one of the low plants that
+    /// grow on its ground.
+    pub fn bush(&mut self, place: usize, site: Site, coin: f32) -> Grows {
+        let on = self.ground(place, site);
+        match choose(&on.low, coin) {
+            Some(plant) => Grows::Plant { plant, place },
+            None if on.lives => Grows::Bare,
+            None => Grows::Island,
+        }
+    }
+
+    /// The catalogue's plant drawn at a slot: its form, and a size between its least and its most
+    /// by a number of the slot's own, as much over or under that as the game's tree there is over
+    /// or under the island's middle size (`scale`, `TYPICAL`).
+    pub fn drawn(&self, plant: usize, coin: f32, scale: f32, tint: f32, turn: f32) -> Plant {
+        let p = &self.cat.plants[plant];
+        Plant { form: p.form, size: (p.size[0] + (p.size[1] - p.size[0]) * coin) * scale / TYPICAL, tint, turn }
+    }
+
+    /// Draw one of the catalogue's plants (`drawn`) standing at `at`: its model, or its outline
+    /// where that is heavier than a game draws (`PLAIN`).
+    pub fn draw(&self, green: &mut Greenery, at: Vec3, plant_no: usize, one: &Plant, pal: &Palette) {
+        match &self.outline[plant_no] {
+            Some(o) => o.draw(green, at, one.size, one.tint, one.turn),
+            None => plant(green, &Stand::level(at, 0.0), one, pal),
+        }
+    }
+}
+
+/// A broadleaf's year at a spot: its place's on a game's land (`conditions::Field::leaf_at`),
+/// or, on the island of old, one of the island's groups by a number of its own (`leaf_group`).
+pub fn year_at(g: &Ground, x: f32, z: f32, v: f32) -> LeafYear {
+    g.conditions.leaf_at(x, z).unwrap_or(LeafYear::Group(leaf_group(v)))
+}
+
+/// Put a tree's or a garden's meshes, drawn already, into the year's trees by a broadleaf's year
+/// (`in_year`).
+pub fn put(trees: &mut [Greenery; LEAF_GROUPS], year: LeafYear, green: Greenery) {
+    in_year(trees, year, |t| {
+        let Greenery { evergreen, leaves, bare, blossom } = green;
+        t.evergreen.append(evergreen);
+        t.leaves.append(leaves);
+        t.bare.append(bare);
+        t.blossom.append(blossom);
+    })
+}
+
+/// Draw a tree, a bush or a house's garden into the year's trees by a broadleaf's year: into its
+/// group's meshes; where its leaves are out the year round, its leaves with the evergreens and its
+/// bare limbs not at all; where they never come out, its bare limbs with the evergreens and its
+/// leaves not at all. (A tree's flowers are not drawn in a game.)
+pub fn in_year<R>(trees: &mut [Greenery; LEAF_GROUPS], year: LeafYear, draw: impl FnOnce(&mut Greenery) -> R) -> R {
+    match year {
+        LeafYear::Group(k) => draw(&mut trees[k % LEAF_GROUPS]),
+        LeafYear::Always | LeafYear::Never => {
+            let mut one = Greenery::default();
+            let r = draw(&mut one);
+            let Greenery { evergreen, leaves, bare, .. } = one;
+            trees[0].evergreen.append(evergreen);
+            trees[0].evergreen.append(if year == LeafYear::Always { leaves } else { bare });
+            r
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::conditions::LeafYears;
+    use crate::look::Look;
+
+    /// A game's land of the catalogue's places, a cell to each, with its years of the leaves.
+    fn land_of(names: &[&str]) -> Field {
+        let cat = Catalogue::standard();
+        let mut field = Field::new(names.len(), 1);
+        for (x, n) in names.iter().enumerate() {
+            field.lay(x, 0, cat.places.iter().find(|p| p.name == *n).unwrap(), 1.0);
+        }
+        field.leaf = LeafYears::of(&field, LEAF_GROUPS);
+        field
+    }
+
+    /// The outline of a plant heavier than a game draws (`PLAIN`) is drawn with no more than that,
+    /// and stands about as tall as its model, nearly as wide, and of the same kind: its leaves
+    /// fall where the model's do and it has bare limbs where the model has; a hemlock's and a
+    /// holly's narrow to a point and a palm's, an acacia's and a stone pine's spread flat.
+    #[test]
+    fn a_heavy_plant_is_drawn_as_its_outline() {
+        let look = Look::standard();
+        let reach = |g: &Greenery| [&g.evergreen, &g.leaves].iter().flat_map(|b| b.pos.iter()).map(|p| p[0].hypot(p[2])).fold(0.0, f32::max);
+        let top = |g: &Greenery| g.parts().iter().flat_map(|b| b.pos.iter()).map(|p| p[1]).fold(0.0, f32::max);
+        let mut heavy = 0;
+        for form in Form::ALL.into_iter().filter(|&f| vertices(f, &look) > PLAIN) {
+            heavy += 1;
+            let (whole, o) = (model(form, &look), Outline::of(form, &look));
+            let mut drawn = Greenery::default();
+            o.draw(&mut drawn, Vec3::ZERO, 1.0, 0.5, 0.0);
+            let name = form.name();
+            assert!(o.vertices() <= PLAIN, "{name}: {} vertices", o.vertices());
+            assert!((top(&drawn) - height(form, &look)).abs() <= 0.12 * height(form, &look) + 0.004, "{name}: {} tall, not {}", top(&drawn), height(form, &look));
+            let (wide, was) = (reach(&drawn), reach(&whole));
+            assert!(wide > 0.5 * was && wide < 1.1 * was, "{name}: {wide} wide, not {was}");
+            assert_eq!(drawn.leaves.is_empty(), whole.leaves.is_empty(), "{name}: its leaves");
+            assert_eq!(drawn.bare.is_empty(), whole.bare.is_empty(), "{name}: its bare limbs");
+        }
+        assert!(heavy > 50, "{heavy}");
+        let crown = |f: Form| Outline::of(f, &look).crown.unwrap();
+        for f in [Form::Hemlock, Form::Holly] {
+            assert!(crown(f).cone, "{}", f.name());
+        }
+        for f in [Form::Palm, Form::Acacia, Form::StonePine] {
+            assert!(!crown(f).cone && crown(f).hy < crown(f).r, "{}", f.name());
+        }
+    }
+
+    /// A game draws a plant as its model where that is light enough (`PLAIN`), the oak's, and as
+    /// its outline where it is not, the samaúma's.
+    #[test]
+    fn a_game_draws_its_light_plants_whole_and_its_heavy_in_outline() {
+        let (cat, look) = (Catalogue::standard(), Look::standard());
+        let field = land_of(&["Manaus"]);
+        let w = Woods::of(&field, cat, &look).unwrap();
+        for (name, form) in [("oak", Form::Oak), ("samaúma", Form::Samauma)] {
+            let i = cat.plants.iter().position(|p| p.form == form).unwrap_or_else(|| panic!("no {name}"));
+            let mut g = Greenery::default();
+            w.draw(&mut g, Vec3::ZERO, i, &w.drawn(i, 0.5, TYPICAL, 0.5, 0.0), &look);
+            let n: usize = [&g.evergreen, &g.leaves, &g.bare].iter().map(|b| b.pos.len()).sum();
+            let whole = vertices(form, &look);
+            if whole > PLAIN {
+                assert_eq!(n, Outline::of(form, &look).vertices(), "{name}");
+            } else {
+                assert_eq!(n, whole, "{name}");
+            }
+        }
+    }
+
+    fn plant_named(name: &str) -> usize {
+        Catalogue::standard().plants.iter().position(|p| p.name == name).unwrap_or_else(|| panic!("no plant {name}"))
+    }
+
+    /// Which of the catalogue's plants are a game's trees and which its bushes (`TALL`): the
+    /// woods' oaks and spruces, the savanna's acacias, the palms and the rainforest's giants
+    /// stand tall; the dwarf willows and birches, the bogs' shrubs, Doñana's heath and its
+    /// halimium low. And none is a tree on the island of old, whose field has no places.
+    #[test]
+    fn the_tall_plants_are_the_trees_and_the_low_the_bushes() {
+        let (cat, look) = (Catalogue::standard(), Look::standard());
+        let field = land_of(&["Coalbrookdale"]);
+        let w = Woods::of(&field, cat, &look).unwrap();
+        for n in ["oak", "spruce", "acacia", "palm", "rainforest giant", "date palm", "sundari"] {
+            assert!(w.tall[plant_named(n)], "{n} is low");
+        }
+        for n in ["dwarf willow and birch", "bog shrubs", "heath and gorse", "halimium and rosemary"] {
+            assert!(!w.tall[plant_named(n)], "{n} is tall");
+        }
+        assert!(Woods::of(&Field::new(4, 4), cat, &look).is_none());
+    }
+
+    /// A tree on a game's land is one of the tall plants that grow on its ground at its place,
+    /// each as often as it grows there (`Catalogue::living_kept_on`, the rare ones left out), and a
+    /// bush one of the low; where no tall plant grows, as on Svalbard's tundra, the wood is of what
+    /// does; and a place's own number gives the same plant every time.
+    #[test]
+    fn a_game_s_trees_are_what_grows_on_their_ground_at_their_place() {
+        let (cat, look) = (Catalogue::standard(), Look::standard());
+        let field = land_of(&["Coalbrookdale", "Svalbard"]);
+        let mut w = Woods::of(&field, cat, &look).unwrap();
+        for (place, site) in [(0, Site::Fresh), (0, Site::Wet), (1, Site::Fresh)] {
+            let shares = shares_of(&cat.living_kept_on(&field.places[place].climate(), site));
+            let any_tall = shares.iter().enumerate().any(|(i, &s)| s > 0.0 && w.tall[i]);
+            let mut count = vec![0usize; cat.plants.len()];
+            let n = 4000;
+            for i in 0..n {
+                let coin = (i as f32 + 0.5) / n as f32;
+                let Grows::Plant { plant, place: at } = w.tree(place, site, coin) else { panic!("nothing grows on {site:?} at {}", field.places[place].name) };
+                assert_eq!(at, place);
+                assert!(shares[plant] > 0.0 && w.tall[plant] == any_tall, "{} on {site:?}", cat.plants[plant].name);
+                assert_eq!(w.tree(place, site, coin), Grows::Plant { plant, place });
+                count[plant] += 1;
+            }
+            let all: f32 = shares.iter().enumerate().filter(|&(i, _)| w.tall[i] == any_tall).map(|(_, s)| s).sum();
+            for (i, &c) in count.iter().enumerate().filter(|&(_, &c)| c > 0) {
+                let want = shares[i] / all;
+                assert!((c as f32 / n as f32 - want).abs() < 0.01, "{}: {c} of {n} for a share of {want}", cat.plants[i].name);
+            }
+            if place == 1 {
+                assert!(!any_tall, "Svalbard grows trees");
+            }
+            if let Grows::Plant { plant, .. } = w.bush(place, site, 0.5) {
+                assert!(!w.tall[plant]);
+            }
+        }
+    }
+
+    /// A tree goes into its year's group's meshes; where its leaves are out the year round, its
+    /// leaves go with the evergreens and its bare limbs not at all; where they never come out, its
+    /// bare limbs go with the evergreens and its leaves not at all.
+    #[test]
+    fn a_tree_is_drawn_into_its_year_s_meshes() {
+        let look = Look::standard();
+        let oak = |t: &mut Greenery| isostate_gen::trees::tree(t, &Stand::level(Vec3::ZERO, 0.0), &isostate_gen::trees::Tree { species: isostate_gen::trees::Species::Broadleaf, size: 1.0, tint: 0.5, turn: 0.0 }, &look);
+        let mut one = Greenery::default();
+        oak(&mut one);
+        let n = |b: &isostate_gen::MeshBuf| b.pos.len();
+        let (stem, leaves, bare) = (n(&one.evergreen), n(&one.leaves), n(&one.bare));
+        assert!(stem > 0 && leaves > 0 && bare > 0);
+        for (year, want) in [(LeafYear::Group(2), [0, 0, 0, 0]), (LeafYear::Always, [stem + leaves, 0, 0, 0]), (LeafYear::Never, [stem + bare, 0, 0, 0])] {
+            let mut trees: [Greenery; LEAF_GROUPS] = Default::default();
+            in_year(&mut trees, year, oak);
+            let green: Vec<usize> = trees.iter().map(|t| n(&t.evergreen)).collect();
+            match year {
+                LeafYear::Group(k) => {
+                    assert_eq!((n(&trees[k].evergreen), n(&trees[k].leaves), n(&trees[k].bare)), (stem, leaves, bare));
+                    assert_eq!(trees.iter().map(|t| n(&t.leaves)).sum::<usize>(), leaves);
+                }
+                _ => {
+                    assert_eq!(green, want);
+                    assert!(trees.iter().all(|t| t.leaves.pos.is_empty() && t.bare.pos.is_empty()));
+                }
+            }
+            // and the same drawn already and put
+            let mut put_in: [Greenery; LEAF_GROUPS] = Default::default();
+            let mut drawn = Greenery::default();
+            oak(&mut drawn);
+            put(&mut put_in, year, drawn);
+            assert_eq!(put_in.iter().map(|t| (n(&t.evergreen), n(&t.leaves), n(&t.bare))).collect::<Vec<_>>(), trees.iter().map(|t| (n(&t.evergreen), n(&t.leaves), n(&t.bare))).collect::<Vec<_>>());
+        }
+    }
+}
