@@ -110,6 +110,19 @@ const SLIVER: f32 = 5e-7;
 /// As far as a distance is told: past it, nothing of the water is near.
 const FAR: f32 = 0.5;
 
+/// How far from its water's edge a river's floods reach, in cells, as far as the ground lies low
+/// enough: all of its depth over its level to the first (100 m), and less and less of it to none
+/// at the second (500 m), so that where a valley's floor lies lower than its river the floods
+/// fade out across it and do not stop at a line (`Sample::depth`). The second is as far as the
+/// field is true to a river (`BUCKET`): past it a spot's bucket may not hold the river, and the
+/// floods would stop along the buckets' sides.
+pub const FLOOD_REACH: [f32; 2] = [0.05, BUCKET];
+
+/// How deep a river's floods must stand over the ground for it to be under them, as the rules read
+/// heights: a tenth of a metre (`newland::rise`), so that their edge lies where their depth fades
+/// through it (`FLOOD_REACH`) and not along the mesh's squares. terrain.wesl has the same.
+pub const FLOOD_EDGE: f32 = 0.00015;
+
 /// Which water a spot is nearest.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -139,6 +152,11 @@ pub struct Sample {
     pub lake: f32,
     /// the nearest river's edge's distance alone
     pub river: f32,
+    /// how deep the nearest river is at its mean flow there (`River::depth`), as much as the
+    /// spot's water is the river's, as its level is, and as far as its floods reach
+    /// (`FLOOD_REACH`): nought by a lake or the sea, whose waters keep no seasons here, and far
+    /// from any river
+    pub depth: f32,
 }
 
 impl Sample {
@@ -155,7 +173,10 @@ struct Seg {
     b: Vec2,
     half: (f32, f32),
     level: (f32, f32),
+    depth: (f32, f32),
     mouth: bool,
+    /// its river's line (`River::line`) and one, or nought
+    line: u32,
 }
 
 /// The water as one field, and the ground as one function of it.
@@ -413,6 +434,7 @@ impl Water {
             // one that ends in a lake ends at its last node; the lake's shore, rounded, can stand
             // back from either: the river is carried on, straight, into the lake's water
             let (mut pts, mut half, mut level) = (rv.pts.clone(), rv.half.clone(), rv.level.clone());
+            let mut depth = if rv.depth.len() == pts.len() { rv.depth.clone() } else { vec![0.0; pts.len()] };
             if pts.len() >= 2 {
                 for head in [true, false] {
                     let end = if head { 0 } else { pts.len() - 1 };
@@ -421,10 +443,12 @@ impl Water {
                             pts.insert(0, q);
                             half.insert(0, half[0]);
                             level.insert(0, level[0]);
+                            depth.insert(0, depth[0]);
                         } else {
                             pts.push(q);
                             half.push(half[end]);
                             level.push(level[end]);
+                            depth.push(depth[end]);
                         }
                     }
                 }
@@ -439,7 +463,8 @@ impl Water {
                 let reach = half[i].max(half[i + 1]).max(MIN_HALF) * (1.0 + if rv.mouth { FLARE } else { 0.0 }) + BUCKET;
                 let (lo, hi) = (a.min(b) - Vec2::splat(reach), a.max(b) + Vec2::splat(reach));
                 let id = segs.len() as u32;
-                segs.push(Seg { a, b, half: (half[i], half[i + 1]), level: (level[i].max(0.0), level[i + 1].max(0.0)), mouth: rv.mouth });
+                let line = rv.line.map_or(0, |n| n as u32 + 1);
+                segs.push(Seg { a, b, half: (half[i], half[i + 1]), level: (level[i].max(0.0), level[i + 1].max(0.0)), depth: (depth[i], depth[i + 1]), mouth: rv.mouth, line });
                 for by in ((lo.y / BUCKET).floor().max(0.0) as usize)..=((hi.y / BUCKET).floor().max(0.0) as usize).min(bh - 1) {
                     for bx in ((lo.x / BUCKET).floor().max(0.0) as usize)..=((hi.x / BUCKET).floor().max(0.0) as usize).min(bw - 1) {
                         buckets[by * bw + bx].push(id);
@@ -474,9 +499,9 @@ impl Water {
     }
 
     /// The nearest river's water: its signed distance, its level and its half width there.
-    fn river(&self, p: Vec2) -> (f32, f32, f32) {
+    fn river(&self, p: Vec2) -> (f32, f32, f32, f32) {
         let (bx, by) = ((p.x / BUCKET).floor() as isize, (p.y / BUCKET).floor() as isize);
-        let mut best = (FAR, 0.0, MIN_HALF);
+        let mut best = (FAR, 0.0, MIN_HALF, 0.0);
         if bx < 0 || by < 0 || bx as usize >= self.bw || by as usize >= self.bh {
             return best;
         }
@@ -497,10 +522,39 @@ impl Water {
             }
             let d = along - half;
             if d < best.0 {
-                best = (d, lerp(s.level.0, s.level.1, t), half);
+                best = (d, lerp(s.level.0, s.level.1, t), half, lerp(s.depth.0, s.depth.1, t));
             }
         }
         best
+    }
+
+    /// Each cell of the map's river whose floods reach it: of the rivers drawn within a quarter of
+    /// a cell of it, the deepest (`River::depth`), by its line and one (`River::line`); nought
+    /// where none is near or none keeps a line. No flood reaches further than that
+    /// (`FLOOD_REACH`), so every spot a river's floods reach is in a cell that names a river. A
+    /// cell's ground goes under its river's water in the river's own months
+    /// (`conditions::Field::floods`), and a cell where two rivers meet under the greater's.
+    pub fn cell_rivers(&self) -> Vec<u32> {
+        let (w, h) = (self.map_w, self.lakes_by_cell.len() / self.map_w.max(1));
+        let per = (1.0 / BUCKET).round() as usize;
+        (0..w * h)
+            .map(|c| {
+                let (cx, cz) = (c % w, c / w);
+                let mut own = (0.0f32, 0u32);
+                for by in cz * per..((cz + 1) * per).min(self.bh) {
+                    for bx in cx * per..((cx + 1) * per).min(self.bw) {
+                        for &id in &self.buckets[by * self.bw + bx] {
+                            let s = &self.segs[id as usize];
+                            let d = s.depth.0.max(s.depth.1);
+                            if s.line > 0 && d > own.0 {
+                                own = (d, s.line);
+                            }
+                        }
+                    }
+                }
+                own.1
+            })
+            .collect()
     }
 
     /// The sea's smooth shore's distance (or, with the old shore, the ground as laid at the tide).
@@ -535,7 +589,7 @@ impl Water {
 
     /// What the water's field says at a spot of the map, in cells.
     pub fn at(&self, x: f32, z: f32) -> Sample {
-        let (dr, lr, half) = self.river(Vec2::new(x, z));
+        let (dr, lr, half, depth) = self.river(Vec2::new(x, z));
         let (dl, ll) = self.lake(x, z);
         let ds = self.sea_at(x, z);
         let inland = smin(dr, dl, K);
@@ -547,7 +601,8 @@ impl Water {
         let sum = er + el + es;
         let level = (er * lr + el * ll) / sum;
         let kind = if dr <= dl && dr <= ds { Kind::River } else if dl <= ds { Kind::Lake } else { Kind::Sea };
-        Sample { w, inland, sea: ds, level, kind, half, inland_share: (er + el) / sum, lake: dl, river: dr }
+        let depth = depth * er / sum * (1.0 - smoothstep(FLOOD_REACH[0], FLOOD_REACH[1], dr));
+        Sample { w, inland, sea: ds, level, kind, half, inland_share: (er + el) / sum, lake: dl, river: dr, depth }
     }
 
     /// The one ground's height at a spot, from the field there (`s`) and the ground as laid.
@@ -612,6 +667,9 @@ pub struct OneGround {
     /// at each vertex, the half width of the river nearest (as drawn, flared at a mouth), or
     /// `LAKE_SPAN` where a lake is nearest: whether the water there is a river's or still
     pub span: Vec<f32>,
+    /// at each vertex, how deep the river nearest is at its mean flow (`Sample::depth`): its
+    /// floods stand that times its stage over its level (`flood_over`, terrain.wesl `floods`)
+    pub depth: Vec<f32>,
     pub tris: Vec<[u32; 3]>,
     pub lies: Vec<Lies>,
     /// per square of the grid, where its triangles begin in `tris` (and one past the last)
@@ -750,18 +808,19 @@ impl OneGround {
         }
         start.push(tris.len() as u32);
         // every vertex at the one function's height, with its water's level
-        let at: Vec<[f32; 4]> = verts
+        let at: Vec<[f32; 5]> = verts
             .par_iter()
             .map(|v| {
                 let s = water.at(v.x, v.z);
-                [water.ground(v.x, v.z, &s), s.level, s.inland, s.span()]
+                [water.ground(v.x, v.z, &s), s.level, s.inland, s.span(), s.depth]
             })
             .collect();
         for (v, a) in verts.iter_mut().zip(&at) {
             v.y = a[0];
         }
-        let (level, inland, span) = (at.iter().map(|a| a[1]).collect(), at.iter().map(|a| a[2]).collect(), at.iter().map(|a| a[3]).collect());
-        OneGround { gw, gh, verts, level, inland, span, tris, lies, start, water, cut_squares, loops, fans, slivers, ms: t0.elapsed().as_secs_f64() * 1e3 }
+        let of = |k: usize| at.iter().map(|a| a[k]).collect();
+        let (level, inland, span, depth) = (of(1), of(2), of(3), of(4));
+        OneGround { gw, gh, verts, level, inland, span, depth, tris, lies, start, water, cut_squares, loops, fans, slivers, ms: t0.elapsed().as_secs_f64() * 1e3 }
     }
 
     /// The squares whose triangles do not cover them once, each with how much of it they cover
@@ -826,6 +885,21 @@ impl OneGround {
             return self.water.base_at(x, z);
         }
         self.interpolate(t, w, |v| self.verts[v].y)
+    }
+
+    /// How far the nearest river's floods stand over the ground at a spot at a stage of `stage`
+    /// (`isostate_core::waters::stage`), drawn height, less `FLOOD_EDGE`: its depth that many
+    /// times over its level (`depth`), less how far the ground stands over that level, as the mesh
+    /// has them; under nought where the spot is not under them. Ground lower than the river's
+    /// level is counted at it: it is under the floods while they are over the level, and not while
+    /// the river is low. terrain.wesl `river_flood` paints the same.
+    pub fn flood_over(&self, x: f32, z: f32, stage: f32) -> f32 {
+        let (t, w) = self.locate(x, z);
+        if t == usize::MAX {
+            return f32::MIN;
+        }
+        let (level, depth, ground) = (self.interpolate(t, w, |v| self.level[v]), self.interpolate(t, w, |v| self.depth[v]), self.interpolate(t, w, |v| self.verts[v].y));
+        depth * stage - (ground - level).max(0.0) - super::steeper(FLOOD_EDGE)
     }
 
     /// The water drawn over a spot, if any: its level as drawn (drawn height), and whether it is
@@ -1005,7 +1079,7 @@ impl OneGround {
         if self.water.in_lake(x, z) {
             return (FAR, 0.0);
         }
-        let (d, _, half) = self.water.river(Vec2::new(x, z));
+        let (d, _, half, _) = self.water.river(Vec2::new(x, z));
         (d + half, half)
     }
 }

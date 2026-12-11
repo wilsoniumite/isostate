@@ -63,7 +63,7 @@ use crate::climate::{Group, Koppen, thornthwaite};
 use crate::grid::{V3, angle, cross, dot, from_lat_lon, unit};
 use crate::plates::Planet;
 use crate::rock::{DRILL_M, NEAR_M, Rich, Rock};
-use crate::wear::{NONE, Strat, Wear, Worn, water_mm};
+use crate::wear::{NONE, Strat, Wear, Worn, flow_months, shares, water_mm};
 
 const YEAR_S: f64 = 365.25 * 86400.0;
 
@@ -158,6 +158,10 @@ pub struct Crossing {
     pub edge: u32,
     /// Its mean discharge, m³/s.
     pub q: f32,
+    /// Each month's discharge as a share of the mean, January first: the
+    /// planet's runoff by months gathered down its drainage (`wear::flow_months`)
+    /// to the cells it comes from, or to the cell it leaves by.
+    pub year: [f32; 12],
     /// The river line it runs in or out along, if it is one (`Flat::rivers`).
     pub river: Option<usize>,
 }
@@ -1329,7 +1333,9 @@ pub fn hand_over_by(p: &Planet, w: &Worn, a: &Area, frame: &Frame, rules: Rules)
     let mut ring: Vec<u32> = near_edge.iter().flat_map(|&c| g.neighbours(c as usize).all().to_vec()).chain(near_edge.iter().copied()).collect();
     ring.sort_unstable();
     ring.dedup();
-    let mut came_in: std::collections::BTreeMap<usize, f64> = std::collections::BTreeMap::new();
+    // and each month's share of it, from the planet's months
+    let months = flow_months(&w.climate, p.settings.climate.tilt_deg, g, &w.sea, wt);
+    let mut came_in: std::collections::BTreeMap<usize, (f64, [f64; 12])> = std::collections::BTreeMap::new();
     for &c in &ring {
         let cu = c as usize;
         let Some(k) = node_of(g.centre(cu)) else { continue };
@@ -1337,7 +1343,11 @@ pub fn hand_over_by(p: &Planet, w: &Worn, a: &Area, frame: &Frame, rules: Rules)
             let du = d as usize;
             if wt.rcv[du] == c && !w.sea[du] && !inside(g.centre(du)) {
                 qf[k] += wt.q[du] as f64;
-                *came_in.entry(k).or_insert(0.0) += wt.q[du] as f64;
+                let e = came_in.entry(k).or_insert((0.0, [0.0; 12]));
+                e.0 += wt.q[du] as f64;
+                for (a, b) in e.1.iter_mut().zip(months[du]) {
+                    *a += b;
+                }
             }
         }
     }
@@ -1377,10 +1387,10 @@ pub fn hand_over_by(p: &Planet, w: &Worn, a: &Area, frame: &Frame, rules: Rules)
         nodes.extend((0..fw - 1).rev().map(|i| ((fh - 1) * fw + i) as u32));
         nodes.extend((1..fh - 1).rev().map(|j| (j * fw) as u32));
         let kind: Vec<u8> = nodes.iter().map(|&k| if sea[k as usize] { EDGE_SEA } else if lake[k as usize] != NONE { EDGE_LAKE } else { EDGE_LAND }).collect();
-        let mut inflow: Vec<(u32, f64)> = Vec::new();
-        for (&k, &v) in &came_in {
+        let mut inflow: Vec<(u32, f64, [f64; 12])> = Vec::new();
+        for (&k, &(v, ref m)) in &came_in {
             if v > 0.0 {
-                inflow.push((k as u32, v));
+                inflow.push((k as u32, v, *m));
             }
         }
         inflow.sort_unstable_by_key(|v| v.0);
@@ -1392,8 +1402,8 @@ pub fn hand_over_by(p: &Planet, w: &Worn, a: &Area, frame: &Frame, rules: Rules)
             nodes.iter().position(|&n| n as usize == e).unwrap_or(0) as u32
         };
         let line = |k: usize| if owner[k] == NONE { None } else { Some(owner[k] as usize) };
-        let inflow: Vec<Crossing> = inflow.iter().map(|&(k, v)| Crossing { node: k, edge: place(k as usize), q: v as f32, river: line(k as usize) }).collect();
-        let outflow: Vec<Crossing> = (0..n).filter(|&k| !sea[k] && end[k] == END_EDGE && rcv[k] == NONE && q[k] > 0.0).map(|k| Crossing { node: k as u32, edge: place(k), q: q[k], river: line(k) }).collect();
+        let inflow: Vec<Crossing> = inflow.iter().map(|(k, v, m)| Crossing { node: *k, edge: place(*k as usize), q: *v as f32, year: shares(m), river: line(*k as usize) }).collect();
+        let outflow: Vec<Crossing> = (0..n).filter(|&k| !sea[k] && end[k] == END_EDGE && rcv[k] == NONE && q[k] > 0.0).map(|k| Crossing { node: k as u32, edge: place(k), q: q[k], year: shares(&months[cell[k] as usize]), river: line(k) }).collect();
         Frontier { nodes, kind, inflow, outflow }
     };
 

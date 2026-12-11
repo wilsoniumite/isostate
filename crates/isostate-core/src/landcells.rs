@@ -137,6 +137,11 @@ pub struct Landform {
     /// dry ground (the globe's land only, never recorded). Empty on the island.
     #[serde(skip)]
     pub lith: Vec<u8>,
+    /// What its rivers, its coasts and its ground do beyond their means: the
+    /// rivers' floods, the tides, the hardpan and the shaded slopes
+    /// (`crate::waters`; the globe's land only, never recorded). None on the island.
+    #[serde(skip)]
+    pub waters: Option<Box<crate::waters::Waters>>,
 }
 
 /// `run.bin`'s code for a river that ends nowhere on the map (`RiverEnd::Land`):
@@ -470,6 +475,7 @@ pub fn make_world_in(d: &Design, P: &LandParams, relief: &Relief, wt: &Water, rn
         history: None,
         node: Vec::new(),
         lith: Vec::new(),
+        waters: None,
     };
     for c in 0..N {
         let nd = n_dry[c].max(1) as f64;

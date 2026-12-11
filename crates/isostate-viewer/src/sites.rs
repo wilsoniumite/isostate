@@ -35,7 +35,10 @@
 //! Where a place's waters rise over its land in a season (`living::Place::rises`: the Rio Negro's
 //! and the Solimões' at Manaus, some ten metres from November to June; Lexi, 8 December 2026),
 //! the land lower than they stand at their highest is under them for weeks or months of the year:
-//! wet ground, the flooded forest's, but for its shores, the banks along the low water.
+//! wet ground, the flooded forest's, but for its shores, the banks along the low water. On a game's
+//! land each river rises in its own months, as the core works out from its basin's rain and snow
+//! (`isostate_core::waters`), and the land its floods stand over at their highest is so too
+//! (`flooded`).
 //!
 //! Where a place's level ground lies on a hardpan over some height (`living::Place::hardpan`: the
 //! Serengeti's south-eastern plains, on the volcanic ash of the Crater Highlands set into a crust
@@ -51,7 +54,7 @@
 //! ground, and the slopes the sun is lowest on keep the frozen ground that thaws through the
 //! summer and waters their trees.
 
-use crate::living::{Shade, Site, Waters};
+use crate::living::{Band, Shade, Site, Waters};
 use crate::world::{self, grid_at, Ground};
 
 /// How near the water a spot is the shore, in cells (100 m).
@@ -109,7 +112,7 @@ pub fn site_at(g: &Ground, x: f32, z: f32, waters: Waters) -> Option<Site> {
     if grid_at(&laid.marsh, g.gw, g.gh, x, z) > 0.5 {
         return Some(Site::Wet);
     }
-    if waters.rises > 0.0 && grid_at(&laid.metres, g.gw, g.gh, x, z) < waters.rises {
+    if (waters.rises > 0.0 && grid_at(&laid.metres, g.gw, g.gh, x, z) < waters.rises) || flooded(g, x, z) {
         return Some(if sea < SHORE || water < SHORE { Site::Shore } else { Site::Wet });
     }
     if waters.desert {
@@ -143,13 +146,25 @@ pub fn site_at(g: &Ground, x: f32, z: f32, waters: Waters) -> Option<Site> {
         Site::Dry
     } else if rise < -MOIST_FALL || water < MOIST_WATER || world::flood_at(g, x, z) > 0.4 || tidal {
         Site::Moist
-    } else if pan_of(waters.hardpan, metres, grade, rise) > 0.5 || waters.shaded.is_some() {
+    } else if pan_of(waters.hardpan, metres, grade, rise) > 0.5 || waters.shaded.is_some_and(|s| s.band.share > 0.5) {
         // the thin soil over a hardpan, which the dry months dry through (`pan_at`); or the
-        // forest-steppe's open ground off its shaded slopes, the steppe's
+        // forest-steppe's open ground off its shaded slopes, the steppe's, where it is more
+        // steppe than not (`living::Band`)
         Site::Dry
     } else {
         Site::Fresh
     })
+}
+
+/// Whether a spot of a game's land goes under its river's floods in the year: the river whose
+/// floods reach its cell (`conditions::Field::stages_at`) stands over its ground at its highest
+/// month's stage (`newland::one_ground::OneGround::flood_over`). None on the showcase's lands,
+/// whose places' waters rise by their own months (`living::Place::rises`), or where the one ground
+/// is not drawn.
+pub fn flooded(g: &Ground, x: f32, z: f32) -> bool {
+    let (Some(one), Some(stages)) = (&g.one, g.conditions.stages_at(x, z)) else { return false };
+    let high = stages.iter().cloned().fold(f32::MIN, f32::max);
+    high > 0.0 && one.flood_over(x, z, high) > 0.0
 }
 
 /// Of a place whose slopes that face from the afternoon's sun hold a forest over some heights
@@ -172,11 +187,13 @@ pub const SHADE_ROCK_GRADE: f32 = 0.4;
 /// height and more below it. The afternoon's sun, in the south-west (the north-west), is the
 /// hotter, so of the faces turned from the sun the eastern keep the cooler: Hustai's West forest
 /// stands on north- and east-facing slopes, its East forest on east-facing ones (Verhoeven et al.
-/// 2018). None where the place has none.
+/// 2018). On a planet, whose cells say how far they are forest-steppe and not where its heights
+/// are (`living::Band`), a slope must fall the more steeply the less they are, twice as steeply at
+/// half. None where the place has none.
 pub fn shade_of(waters: Waters, metres: f32, slope: [f32; 2]) -> bool {
-    let Some(Shade { heights: [lo, hi], toward }) = waters.shaded else { return false };
+    let Some(Shade { band, toward }) = waters.shaded else { return false };
     let fall = -(slope[0] * toward[0] + slope[1] * toward[1]);
-    fall * crate::living::smoothstep(lo, hi, metres) > SHADE_FALL
+    fall * band.at(metres) > SHADE_FALL
 }
 
 /// How level the ground must be for a hardpan to lie under it (`pan_at`): steeper than the first
@@ -189,7 +206,8 @@ pub const PAN_RISE: [f32; 2] = [1.0, 3.0];
 
 /// How far a spot of a place's land lies on its hardpan (`living::Place::hardpan`, in `waters`
 /// over the showcase's sea), 0 to 1: as far as its metres are from the hardpan's lower height to
-/// its upper, on level ground (`PAN_GRADE`, `PAN_RISE`); none where the place has none. Its trees
+/// its upper, or on a planet as far as its cells have one (`living::Band`), on level ground
+/// (`PAN_GRADE`, `PAN_RISE`); none where the place has none. Its trees
 /// thin out as far (showcase/wilds.rs `plants`), and fresh ground over halfway is dry
 /// (`site_at`).
 pub fn pan_at(g: &Ground, x: f32, z: f32, waters: Waters) -> f32 {
@@ -201,10 +219,10 @@ pub fn pan_at(g: &Ground, x: f32, z: f32, waters: Waters) -> f32 {
 }
 
 /// The same from a spot's metres and its lie (`shape`).
-fn pan_of(hardpan: Option<[f32; 2]>, metres: f32, grade: f32, rise: f32) -> f32 {
-    let Some([lo, hi]) = hardpan else { return 0.0 };
+fn pan_of(hardpan: Option<Band>, metres: f32, grade: f32, rise: f32) -> f32 {
+    let Some(band) = hardpan else { return 0.0 };
     let level = (1.0 - crate::living::smoothstep(PAN_GRADE[0], PAN_GRADE[1], grade)) * (1.0 - crate::living::smoothstep(PAN_RISE[0], PAN_RISE[1], rise.abs()));
-    crate::living::smoothstep(lo, hi, metres) * level
+    band.at(metres) * level
 }
 
 /// How many metres a spot of the map (in cells) stands over the sea, as the land keeps them
@@ -457,7 +475,7 @@ mod tests {
     /// hollow, nor where the place has none.
     #[test]
     fn a_hardpan_lies_under_the_level_ground_over_its_heights() {
-        let pan = Some([30.0, 60.0]);
+        let pan = Some(Band { heights: Some([30.0, 60.0]), share: 1.0 });
         assert_eq!((pan_of(pan, 70.0, 0.0, 0.0), pan_of(pan, 20.0, 0.0, 0.0)), (1.0, 0.0));
         assert!((pan_of(pan, 45.0, 0.0, 0.0) - 0.5).abs() < 1e-6);
         // a slope of one in twenty, a crest and a hollow five metres over and under the land
@@ -465,6 +483,8 @@ mod tests {
         assert_eq!((pan_of(pan, 70.0, 0.05, 0.0), pan_of(pan, 70.0, 0.0, 5.0), pan_of(pan, 70.0, 0.0, -5.0)), (0.0, 0.0, 0.0));
         assert_eq!(pan_of(pan, 70.0, 0.005, 0.5), 1.0);
         assert_eq!(pan_of(None, 70.0, 0.0, 0.0), 0.0);
+        // a planet's cell three quarters hardpan has it so far everywhere on its level ground
+        assert_eq!(pan_of(Some(Band { heights: None, share: 0.75 }), 5.0, 0.0, 0.0), 0.75);
     }
 
     /// A place's shaded slopes (`shade_of`) are those that fall toward the north-east, or the
@@ -473,7 +493,7 @@ mod tests {
     /// nor any where the place has none.
     #[test]
     fn the_shaded_slopes_face_from_the_afternoon_s_sun() {
-        let north = Waters { shaded: Some(Shade::new([300.0, 450.0], 47.7)), ..Waters::default() };
+        let north = Waters { shaded: Some(Shade::new(Band { heights: Some([300.0, 450.0]), share: 1.0 }, 47.7)), ..Waters::default() };
         // a fall of one in eight to the north (the land rising to the south, the map's z), to the
         // east, to the north-east, and to the south-west, over the upper height
         let (to_north, to_east, to_north_east, to_south_west) = ([0.0, 0.125], [-0.125, 0.0], [-0.0884, 0.0884], [0.0884, -0.0884]);
@@ -488,8 +508,11 @@ mod tests {
         assert!(!shade_of(north, 375.0, [-0.08, 0.08]) && shade_of(north, 375.0, [-0.1, 0.1]));
         assert!(!shade_of(north, 250.0, [-0.2, 0.2]));
         // south of the equator the south-east's
-        let south = Waters { shaded: Some(Shade::new([300.0, 450.0], -47.7)), ..north };
+        let south = Waters { shaded: Some(Shade::new(Band { heights: Some([300.0, 450.0]), share: 1.0 }, -47.7)), ..north };
         assert!(shade_of(south, 500.0, [-0.0884, -0.0884]) && !shade_of(south, 500.0, to_north_east));
         assert!(!shade_of(Waters::default(), 500.0, to_north_east));
+        // a planet's cell half forest-steppe has them at any height, falling twice as steeply
+        let half = Waters { shaded: Some(Shade::new(Band { heights: None, share: 0.5 }, 47.7)), ..north };
+        assert!(!shade_of(half, 0.0, [-0.08, 0.08]) && shade_of(half, 0.0, [-0.1, 0.1]));
     }
 }

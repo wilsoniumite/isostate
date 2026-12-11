@@ -842,6 +842,14 @@ pub struct Place {
     /// December 2026: "Add Amazon, Serengeti, Andalusia, and Mongolia"). Those slopes are its fresh
     /// ground, and its other ground that would be fresh is dry, the steppe's (sites.rs `site_at`)
     pub shaded: Option<[f32; 2]>,
+    /// on a planet, how far its level ground lies on a hardpan, 0 to 1, from its cells' year and
+    /// rock (`isostate_core::waters::hardpan`); nought at the catalogue's places, whose hardpan is
+    /// by its heights (`hardpan`)
+    pub pan: f32,
+    /// on a planet, how far its open ground is too dry for the wood its slopes from the
+    /// afternoon's sun hold, the forest-steppe's, 0 to 1 (`isostate_core::waters::shade`); nought
+    /// at the catalogue's places, whose shaded slopes are by their heights (`shaded`)
+    pub steppe: f32,
     /// on a planet, how far each of the catalogue's rows lives there, from the planet's history
     /// (`Spread`; lineages.rs): none of the Earth's places, whose realm and region say it
     pub spread: Option<Spread>,
@@ -851,33 +859,49 @@ pub struct Place {
 /// months are more a desert's than not, whose rivers water their floodplains the year round and
 /// are all the water its ground has (`Climate::desert`, half or more), and how high its waters rise over
 /// its lowest land in their season (`Place::high_water`; nought where they do not). And what lies
-/// under it, which no water goes through: the heights of its hardpan (`Place::hardpan`) over the
-/// showcase's sea where the place is shown as itself (`Place::base`), if it has one. And which of
-/// its slopes the sun leaves the coolest and over what heights they hold a forest
-/// (`Place::shaded`), if it says.
+/// under it, which no water goes through: its hardpan (`Place::hardpan`, `Place::pan`), if it has
+/// one. And which of its slopes the sun leaves the coolest and where they hold a forest
+/// (`Place::shaded`, `Place::steppe`), if it says.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Waters {
     pub desert: bool,
     pub rises: f32,
-    pub hardpan: Option<[f32; 2]>,
+    pub hardpan: Option<Band>,
     pub shaded: Option<Shade>,
 }
 
-/// A place's slopes that the sun leaves the coolest (`Place::shaded`, sites.rs `shade_of`): the
-/// heights over the showcase's sea over which they hold a forest, and which way they fall, from
-/// the afternoon's sun (a length of one along the map's x, east, and its z, south).
+/// Where on a place's land a thing of its ground lies, its hardpan or its shaded slopes' wood: over
+/// the heights between two, metres over the showcase's sea where the place is shown as itself,
+/// none at the lower and all from the upper, as the catalogue gives them at a real place; or on a
+/// planet, as far as its cells' conditions have it, everywhere alike (`isostate_core::waters`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Band {
+    pub heights: Option<[f32; 2]>,
+    pub share: f32,
+}
+
+impl Band {
+    /// How far it lies at a spot `metres` over the sea, 0 to 1.
+    pub fn at(&self, metres: f32) -> f32 {
+        self.share * self.heights.map_or(1.0, |[lo, hi]| smoothstep(lo, hi, metres))
+    }
+}
+
+/// A place's slopes that the sun leaves the coolest (`Place::shaded`, sites.rs `shade_of`): where
+/// they hold a forest, and which way they fall, from the afternoon's sun (a length of one along
+/// the map's x, east, and its z, south).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Shade {
-    pub heights: [f32; 2],
+    pub band: Band,
     pub toward: [f32; 2],
 }
 
 impl Shade {
-    /// Over those heights, at a place at that latitude: toward the north-east, or south of the
-    /// equator the south-east.
-    pub fn new(heights: [f32; 2], latitude: f32) -> Shade {
+    /// Where the band has them, at a place at that latitude: toward the north-east, or south of
+    /// the equator the south-east.
+    pub fn new(band: Band, latitude: f32) -> Shade {
         let toward = [1.0, if latitude < 0.0 { 1.0 } else { -1.0 }].map(|v| v * std::f32::consts::FRAC_1_SQRT_2);
-        Shade { heights, toward }
+        Shade { band, toward }
     }
 }
 
@@ -967,7 +991,7 @@ impl Place {
     #[allow(clippy::too_many_arguments)]
     pub fn of_months(name: String, latitude: f32, temperature: [f32; 12], rain: [f32; 12], height: f32, rock: String, realm: Option<Realm>, region: Option<Region>) -> Place {
         let biome = biome_of(&temperature, &rain, latitude >= 0.0);
-        Place { name, biome, latitude, temperature, rain, height, base: 0.0, rock, realm, region, tides: false, rises: None, hardpan: None, shaded: None, spread: None }
+        Place { name, biome, latitude, temperature, rain, height, base: 0.0, rock, realm, region, tides: false, rises: None, hardpan: None, shaded: None, pan: 0.0, steppe: 0.0, spread: None }
     }
 
     /// Its climate, worked out from its months, and its realm, tides and spread with it, and
@@ -995,12 +1019,16 @@ impl Place {
         self.temperature.iter().any(|&t| t < WINTER_BELOW)
     }
 
-    /// What its waters do to its land, for its kinds of ground (`Waters`), and the heights of its
-    /// hardpan and of its shaded slopes' forest over the showcase's sea.
+    /// What its waters do to its land, for its kinds of ground (`Waters`): where its hardpan lies
+    /// and its shaded slopes' forest stands, by their heights over the showcase's sea, or a
+    /// planet's shares of them.
     pub fn waters(&self) -> Waters {
-        let over = |h: Option<[f32; 2]>| h.map(|h| h.map(|m| m - self.base));
-        let shaded = over(self.shaded).map(|heights| Shade::new(heights, self.latitude));
-        Waters { desert: self.climate().desert >= 0.5, rises: self.high_water(), hardpan: over(self.hardpan), shaded }
+        let band = |heights: Option<[f32; 2]>, share: f32| match heights {
+            Some(h) => Some(Band { heights: Some(h.map(|m| m - self.base)), share: 1.0 }),
+            None => (share > 0.0).then_some(Band { heights: None, share }),
+        };
+        let shaded = band(self.shaded, self.steppe).map(|b| Shade::new(b, self.latitude));
+        Waters { desert: self.climate().desert >= 0.5, rises: self.high_water(), hardpan: band(self.hardpan, self.pan), shaded }
     }
 
     /// How high its waters stand over its lowest land at a phase of the year, metres (`rises`,
@@ -2003,7 +2031,7 @@ impl Catalogue {
                     }
                 }
             }
-            places.push(Place { name: p.name, biome, latitude: p.latitude, temperature: p.temperature, rain: p.rain, height: p.height, base: p.base, rock, realm, region, tides: p.tides, rises: p.rises, hardpan: p.hardpan, shaded: p.shaded, spread: None });
+            places.push(Place { name: p.name, biome, latitude: p.latitude, temperature: p.temperature, rain: p.rain, height: p.height, base: p.base, rock, realm, region, tides: p.tides, rises: p.rises, hardpan: p.hardpan, shaded: p.shaded, pan: 0.0, steppe: 0.0, spread: None });
         }
         let mut flowers = Vec::new();
         for f in file.flower {
@@ -3646,7 +3674,7 @@ mod tests {
         assert!(c.coldest > 19.0 && c.warmest < 22.5 && (700.0..820.0).contains(&c.rain) && (4.0..4.5).contains(&c.dry_months), "{c:?}");
         assert_eq!((place.realm, place.rock.as_str(), place.station(), place.has_winter()), (Some(Realm::Afrotropic), "granite", 16.0, false));
         assert!(place.has_dry_season() && place.seasons() == Some(["in the rains", "in the dry season"]));
-        assert_eq!(place.waters().hardpan, Some([10.0, 25.0]));
+        assert_eq!(place.waters().hardpan, Some(Band { heights: Some([10.0, 25.0]), share: 1.0 }));
         // its grass green through the rains, which never fill the ground's store of water, and
         // straw through the dry season (`Place::water_year`)
         let water = place.water_year();
@@ -4923,7 +4951,7 @@ mod tests {
     fn a_place_s_hardpan_is_read_and_a_wrong_one_said() {
         let row = format!("{SERONERA}base = 1500\n");
         let cat = Catalogue::read(&format!("{row}hardpan = [1530, 1600]\n")).unwrap();
-        assert_eq!((cat.places[0].hardpan, cat.places[0].waters().hardpan), (Some([1530.0, 1600.0]), Some([30.0, 100.0])));
+        assert_eq!((cat.places[0].hardpan, cat.places[0].waters().hardpan), (Some([1530.0, 1600.0]), Some(Band { heights: Some([30.0, 100.0]), share: 1.0 })));
         assert_eq!(Catalogue::read(&row).unwrap().places[0].waters().hardpan, None);
         assert!(Catalogue::read(&format!("{row}hardpan = [1600, 1530]\n")).unwrap_err().contains("the lower first"));
     }
@@ -4937,7 +4965,7 @@ mod tests {
         let cat = Catalogue::read(&format!("{row}shaded = [1500, 1650]\n")).unwrap();
         let waters = cat.places[0].waters();
         let r = std::f32::consts::FRAC_1_SQRT_2;
-        assert_eq!((cat.places[0].shaded, waters.shaded), (Some([1500.0, 1650.0]), Some(Shade { heights: [320.0, 470.0], toward: [r, -r] })));
+        assert_eq!((cat.places[0].shaded, waters.shaded), (Some([1500.0, 1650.0]), Some(Shade { band: Band { heights: Some([320.0, 470.0]), share: 1.0 }, toward: [r, -r] })));
         assert_eq!(Catalogue::read(row).unwrap().places[0].waters().shaded, None);
         assert!(Catalogue::read(&format!("{row}shaded = [1650, 1500]\n")).unwrap_err().contains("the lower first"));
         // south of the equator

@@ -279,3 +279,44 @@ fn a_rivers_falls_are_looked_for_off_the_lakes_only() {
     assert_eq!(crate::rivers::off_lakes(&pts, &|_| false), vec![(0, 8)]);
     assert!(crate::rivers::off_lakes(&pts, &|_| true).is_empty());
 }
+
+/// A river's floods (Pink 4: what the core works out its waters do): each vertex keeps the depth
+/// of the river nearest at its mean flow, and none far from every river; each cell's river whose
+/// floods reach it is one drawn within reach of it, and the deepest there; and the floods stand
+/// over the ground at a stage as far as that depth times the stage clears the ground's height
+/// over the river's level, nowhere at the river's mean and the further the higher it rises.
+#[test]
+fn a_river_s_floods_stand_as_far_over_the_ground_as_its_stage_clears() {
+    for (seed, g) in grounds() {
+        let o = one(g);
+        assert!(o.depth.iter().all(|&d| d >= 0.0) && o.depth.iter().any(|&d| d > 0.0), "island {seed}: no river keeps a depth");
+        for (k, v) in o.verts.iter().enumerate() {
+            if o.water.at(v.x, v.z).river >= super::one_ground::FLOOD_REACH[1] {
+                assert_eq!(o.depth[k], 0.0, "island {seed}: vertex {k} far from every river keeps a depth");
+            }
+        }
+        // the cells' rivers
+        let cells = o.water.cell_rivers();
+        assert_eq!(cells.len(), g.w * g.h);
+        assert!(cells.iter().any(|&l| l > 0), "island {seed}: no cell's floods are a river's");
+        for (c, &l) in cells.iter().enumerate() {
+            if l == 0 {
+                continue;
+            }
+            let mid = Vec2::new((c % g.w) as f32 + 0.5, (c / g.w) as f32 + 0.5);
+            let near = g.rivers.iter().filter(|rv| rv.line == Some(l as usize - 1)).flat_map(|rv| rv.pts.iter()).any(|p| (*p - mid).abs().max_element() < 2.5);
+            assert!(near, "island {seed}: cell {c}'s floods are the river of line {}, drawn nowhere near it", l - 1);
+        }
+        // the floods over the ground, at the vertices on land by a river
+        let mut over = 0;
+        for (k, v) in o.verts.iter().enumerate().filter(|(k, _)| o.depth[*k] > 0.0).step_by(7) {
+            let at = |stage: f32| o.flood_over(v.x, v.z, stage);
+            assert!(at(0.0) <= 1e-6, "island {seed}: vertex {k} under its river's floods at the river's mean");
+            assert!(at(0.5) <= at(1.0) + 1e-7, "island {seed}: vertex {k}");
+            let want = o.depth[k] - (v.y - o.level[k]).max(0.0) - super::ground::steeper(super::one_ground::FLOOD_EDGE);
+            assert!((at(1.0) - want).abs() < 1e-5, "island {seed}: vertex {k} has the floods {} over it at a stage of one, where {want}", at(1.0));
+            over += (at(1.0) > 0.0) as usize;
+        }
+        assert!(over > 0, "island {seed}: no ground under a river as deep again as its mean");
+    }
+}

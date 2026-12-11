@@ -832,6 +832,80 @@ pub fn water_mm(clim: &Climate, tilt_deg: f64) -> (Vec<f32>, Vec<f32>) {
         .unzip()
 }
 
+/// Each month's runoff from a place, mm, as a river carries it on: rain
+/// less Thornthwaite's evaporation as `water_mm` takes it, but what falls in
+/// the cold as snow lies until the warmth melts it, and the ground lets
+/// the water out over the month after (a store emptying by e each month).
+/// `t` and `p` are the months' mean temperature, °C, and rain, mm, January
+/// first, at latitude `lat` (radians) on an axis tilted `tilt` (radians).
+///
+/// Snow: all of a month's rain below −2 °C, none above 2 °C, a share
+/// between; it melts up to 100 mm for each degree over freezing. The year is
+/// run twice so the store of snow and of water carried over settles; snow
+/// that never melts (on an ice cap) gives nothing.
+pub fn runoff_months(t: &[f32; 12], p: &[f32; 12], lat: f64, tilt: f64) -> [f32; 12] {
+    const MELT_MM_PER_C: f64 = 100.0;
+    let pet = thornthwaite(t, lat, tilt);
+    let keep = (-1.0f64).exp();
+    let (mut snow, mut store) = (0.0f64, 0.0f64);
+    let mut out = [0f32; 12];
+    for _ in 0..2 {
+        for m in 0..12 {
+            let tm = t[m] as f64;
+            let fall = (0.5 - tm / 4.0).clamp(0.0, 1.0);
+            snow += fall * p[m] as f64;
+            let melt = snow.min(MELT_MM_PER_C * tm.max(0.0));
+            snow -= melt;
+            let given = ((1.0 - fall) * p[m] as f64 + melt - pet[m]).max(0.0);
+            store = keep * store + (1.0 - keep) * given;
+            out[m] = store as f32;
+        }
+    }
+    out
+}
+
+/// A year's twelve flows as shares of their mean (1 each month where there
+/// is no flow).
+pub fn shares(v: &[f64; 12]) -> [f32; 12] {
+    let mean = v.iter().sum::<f64>() / 12.0;
+    if mean > 0.0 { v.map(|x| (x / mean) as f32) } else { [1.0; 12] }
+}
+
+/// Each cell of the drainage's grid `grid`: the runoff month by month as a
+/// river carries it on (`runoff_months` of the climate), m³/s, gathered
+/// down the planet's drainage `wt`. For the flow's seasons, not its amount:
+/// a lake neither loses water nor evens out the months here.
+pub fn flow_months(clim: &Climate, tilt_deg: f64, grid: &Grid, sea: &[bool], wt: &Routing) -> Vec<[f64; 12]> {
+    let cg = &clim.grid;
+    let tilt = tilt_deg.to_radians();
+    let mm: Vec<[f32; 12]> = (0..cg.cells())
+        .into_par_iter()
+        .map(|c| {
+            let lat = cg.centre(c)[2].clamp(-1.0, 1.0).asin();
+            let t: [f32; 12] = std::array::from_fn(|m| clim.temp_c[m][c]);
+            let p: [f32; 12] = std::array::from_fn(|m| clim.rain_mm[m][c]);
+            runoff_months(&t, &p, lat, tilt)
+        })
+        .collect();
+    let by_month: Vec<Vec<f32>> = (0..12).map(|m| read(cg, &mm.iter().map(|v| v[m]).collect::<Vec<f32>>(), grid)).collect();
+    let mut q: Vec<[f64; 12]> = (0..grid.cells())
+        .map(|c| {
+            let a = grid.area_km2(c) * 1e3 / (YEAR_S / 12.0);
+            if sea[c] { [0.0; 12] } else { std::array::from_fn(|m| by_month[m][c] as f64 * a) }
+        })
+        .collect();
+    for &c in wt.order.iter().rev() {
+        let r = wt.rcv[c as usize];
+        if r != NONE && !sea[r as usize] {
+            let v = q[c as usize];
+            for (a, b) in q[r as usize].iter_mut().zip(v) {
+                *a += b;
+            }
+        }
+    }
+    q
+}
+
 /// The land on one grid while it is worn.
 struct Level {
     grid: Grid,

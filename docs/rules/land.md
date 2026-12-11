@@ -1406,6 +1406,16 @@ run's files, and no rule of the game reads them: the viewer's catalogue
 paints the land's ground from them (its conditions, crates/isostate-viewer
 `conditions::of_land`). The cache's format is raised to 3.
 
+**What the land's waters do beyond their means** is carried with them too
+(since the seventy-ninth round, on `contrib/lexperimental`: Pink 4): how far
+each river rises and falls through the year, the spring tides at each
+coast, and where the ground lies on a hardpan or its shaded slopes hold a
+wood (`Landform::waters`, "Floods, tides, hardpan and shaded slopes",
+below). For the rivers' months each crossing of the frontier keeps the
+months of what it carries (`isostate_globe::flat::Crossing::year`, from the
+planet's drainage, `wear::flow_months`), and the area keeps them for what
+comes in (`Area::inflow_year`); the cache's format is raised to 5.
+
 **The cache.** A planet takes a minute on all threads, so its area is kept
 as `planet-<island>-<hash>.bin` (9 to 10 MB), the hash of the format, the
 game's version, the island and every setting of the planet. Where: the
@@ -1787,6 +1797,103 @@ of hunger after 1900 now met, towns in 1900 over the settled island's 1.51
 against a band to 1.50 now missed). (`sweep --seeds gate --rules game
 --families 6 --end-year 2050 --standing --growth --compare` main's sweep,
 the gate's own command.)
+
+## Floods, tides, hardpan and shaded slopes
+
+*Since the seventy-ninth round, on `contrib/lexperimental` (Pink 4 on
+docs/backlog/from-lexi.md).* The catalogue's real places have rivers that
+rise in their season (the Tarim, the Amazon at Manaus), tides over their
+flats (the Sundarbans), a hardpan under their plains (the Serengeti) and
+woods on their shaded slopes alone (Hustai); a game's land had none, because
+nothing told it where they were. Now the core works them out for a piece of
+a globe once its land is made (`waters::of_area`, called from
+`globeland::build`) and keeps them in `Landform::waters`
+(`isostate_core::waters::Waters`). Like the climate, they are never written
+to a save or a run's files, no draw is made of the land's stream for them,
+no rule of the game reads them and no golden hash moves; the island has
+none. The viewer draws them (crates/isostate-viewer/README.md).
+
+**A river's months** (`Waters::stage`, one row of twelve for each of
+`Landform::rivers`). Each cell's runoff is worked out month by month as a
+river carries it on (`isostate_globe::wear::runoff_months`): the month's rain
+less what Thornthwaite's evaporation takes, as `water_mm` reckons the year;
+what falls below −2 °C as snow, and none above 2 °C, lies until the warmth
+melts it, up to 100 mm a degree over freezing; and the ground lets what it
+takes in out over the month after, a store emptying by *e* each month. The
+year is run twice so the snow and the store settle. Each fine node gives
+its cell's runoff, what comes in across the frontier gives its own months
+(above), and both are gathered down the area's drainage. A river's months
+are read where its flow is greatest, at its mouth or its end, as shares of
+the mean (`wear::shares`), and its stage in a month is how far over its
+drawn level (its mean flow's) it stands, as a share of its mean depth:
+share^0.4 − 1 (`waters::stage`), as a river's depth follows its flow at a
+station (Leopold and Maddock, 1953). Its mean depth is 0.18 Q^0.4 m
+(`waters::depth_m`): 0.45 m at 10 m³/s, 2.9 m at 1,000, 24 m at the Amazon's
+200,000, so that at Manaus (half the mean flow in November, one and a half
+times it in June) it rises some 10 m from low water to high, as the Rio
+Negro does. At twice its mean flow a river stands a third of its depth
+over its level; dry, its bed is bare (−1).
+
+**The tides** (`Waters::tide_m`, `Waters::tidal`). The spring tides' range in
+the open ocean is 1.3 m (`OPEN_RANGE_M`: twice the moon's and the sun's main
+tides, about 0.45 and 0.2 m away from their amphidromes). A shelf raises it
+as its quarter wave does (Clarke and Battisti, 1981): by 1 / cos(ωL / √(gh)),
+where ω is the moon's main tide's frequency (12.42 hours), L how far the
+shelf runs out to water 200 m deep or to the frontier, and h its mean depth
+on the way there, held off at ωL / √(gh) of 1.4 (5.9 times) short of
+resonance (`waters::range_m`). A shelf 30 km wide and 100 m deep raises it
+by under one per cent, one 200 km wide and 50 m deep by 3.4 times, as the
+Bay of Bengal's and Patagonia's do. A cell's `tide_m` is the most of the
+range of its own and its eight neighbours' sea; its `tidal` is the share of
+its dry nodes lower than the high water (half the range over the sea) and
+joined to the sea by ground as low.
+
+**Hardpan** (`Waters::hardpan`, 0 to 1 for each cell). A calcrete: lime the
+rain carries down through the soil, left a few decimetres under it by the
+dry season and set hard. It forms where the year's rain is a tenth to a
+half of what the warmth would take up (the semi-arid lands': Goudie, 1973,
+200 to 600 mm of rain), fading out over the dry sub-humid: wetness 0.08 to
+0.15 rising, 0.4 to 0.65 falling (`globeland::season`); in the warmth (a
+mean of 4 °C and under none, 10 °C and over all); and on rock that gives up
+lime (`waters::lime`: limestone, chalk, marble, the evaporites and loess
+all; basalt, andesite, the alluvium, shale, red beds and till half; the
+granites, gneisses, schists, slate, sandstones, quartzite, coal measures,
+moraine and outwash none). The Serengeti's plains (wetness 0.79) lie just
+past it: their hardpan is the Crater Highlands' ash's, which the planet does
+not lay, and the showcase keeps it by its heights.
+
+**Shaded slopes** (`Waters::shade`, 0 to 1 for each cell). The
+forest-steppe's: where the year's rain is a third to two-thirds of its
+evaporation (wetness 0.25 to 0.4 rising, 0.55 to 0.7 falling), too little
+for a wood on open ground but enough where the sun is lowest on the ground
+and the snow lies longest; in the middle latitudes (none under 30°, all
+over 40°), where the sun's slant makes a slope turned from it so different;
+and with a summer warm enough for a wood (a warmest month of 15 °C none,
+18 °C all). Hustai (0.45, 47.7° N, 19.1 °C) is all of it, Denver's foothills
+(0.59, 39.7° N, 23.2 °C) most.
+
+**Measured** on planet 7 (island 7's, 6,617 land cells; `waters_probe`, an
+example not kept): 88 rivers; the highest month's stage of each, its 10th,
+50th, 90th per cent and the most, 0.41, 0.58, 0.75 and 0.88 of its depth over
+its level, the lowest −0.95, −0.93, −0.91 and −0.61; at the mouths that is
+a rise of 0.06 to 0.59 m, the land's rivers being small. Its 904 coastal
+cells' spring tides are 1.30 to 1.32 m: its shelves are narrow and the
+frontier counts as open ocean. The tides cover half or more of 28 cells'
+dry ground; the hardpan lies under about 3,150 cells' worth of level ground
+(planet 7 is a warm, dry, limy land), the forest-steppe on about 460. The
+land, read back from the cache and built with them, took about a second.
+
+**Not done.** A lake does not even out the floods below it. The frontier is
+open ocean to the tides, so a sea that runs off the area keeps the
+ocean's range. The tides are not drawn spot by spot: a place is tidal or
+not (crates/isostate-viewer `conditions`). No hardpan of ash.
+
+**Tests.** `waters`'s own: a river stands at its level at its mean flow
+and its bed is bare dry, and the Rio Negro's 10 m; a wide shallow shelf
+raises the tide and a narrow one does not; hardpans lie in the warm dry
+lands on lime; the forest-steppe is in the middle latitudes between steppe
+and forest; snow holds the winter back and the ground lets the water out
+after.
 
 ## What worries me
 

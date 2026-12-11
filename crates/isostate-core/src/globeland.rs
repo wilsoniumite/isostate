@@ -67,7 +67,7 @@ pub const WILD: usize = 1;
 /// The version of what is kept on disk: raised by hand whenever the globe
 /// crate or this file changes what an `Area` holds, so that a kept planet
 /// made by an older rule is made again.
-pub const FORMAT: u32 = 4;
+pub const FORMAT: u32 = 5;
 
 /// The switch and the globe's knobs.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -482,6 +482,9 @@ pub struct Area {
     pub lakes: Vec<AreaLake>,
     /// Water running in across the frontier: the node it comes in at and m³/s.
     pub inflow: Vec<(u32, f32)>,
+    /// And each one's months: its flow in each as a share of its mean,
+    /// January first (`isostate_globe::flat::Crossing::year`).
+    pub inflow_year: Vec<[f32; 12]>,
     // cells
     pub months: Months,
     /// The area's middle, degrees, and the planet's radius, km.
@@ -596,6 +599,7 @@ impl Area {
                 .map(|l| AreaLake { level_m: l.level_m, area_km2: l.area_km2, depth_m: l.depth_m, x: l.x, y: l.y, outlet: l.outlet, outflow: l.outflow, salt: l.salt })
                 .collect(),
             inflow: f.frontier.inflow.iter().map(|c| (c.node, c.q)).collect(),
+            inflow_year: f.frontier.inflow.iter().map(|c| c.year).collect(),
             months: Months {
                 w: cw,
                 h: ch,
@@ -1402,6 +1406,7 @@ pub fn to_bytes(a: &Area) -> Vec<u8> {
     }
     o.u32s(&a.inflow.iter().map(|i| i.0).collect::<Vec<u32>>());
     o.f32s(&a.inflow.iter().map(|i| i.1).collect::<Vec<f32>>());
+    o.months(&a.inflow_year);
     o.months(&a.months.temp_c);
     o.months(&a.months.rain_mm);
     o.months(&a.months.runoff_mm);
@@ -1474,7 +1479,7 @@ pub fn from_bytes(b: &[u8]) -> Option<Area> {
         }
         lakes.push(AreaLake { level_m, area_km2, depth_m, x: xy[0], y: xy[1], outlet: os[0], outflow, salt: os[1] != 0 });
     }
-    let (inn, inq) = (i.u32s()?, i.f32s()?);
+    let (inn, inq, inflow_year) = (i.u32s()?, i.f32s()?, i.months()?);
     let months = Months { w, h, temp_c: i.months()?, rain_mm: i.months()?, runoff_mm: i.months()?, koppen: i.bytes()?, lat_deg: i.f32s()?, station_m: i.f32s()? };
     let map_rgb = i.bytes()?;
     let ol = i.f32s()?;
@@ -1520,6 +1525,7 @@ pub fn from_bytes(b: &[u8]) -> Option<Area> {
         lake,
         lakes,
         inflow: inn.into_iter().zip(inq).collect(),
+        inflow_year,
         months,
         lat_deg,
         lon_deg,
@@ -1537,7 +1543,7 @@ pub fn from_bytes(b: &[u8]) -> Option<Area> {
     let (n, cells) = (a.fw() * a.fh(), w * h);
     let nodes_ok = [a.sea.len(), a.ground_m.len(), a.laid_m.len(), a.ice_m.len(), a.rock.len(), a.lith.len(), a.coal.len(), a.iron.len(), a.rcv.len(), a.end.len(), a.surface_m.len(), a.q.len(), a.area_km2.len(), a.lake.len()].iter().all(|&l| l == n);
     let cells_ok = [a.months.temp_c.len(), a.months.rain_mm.len(), a.months.runoff_mm.len(), a.months.koppen.len(), a.months.lat_deg.len(), a.months.station_m.len()].iter().all(|&l| l == cells);
-    (nodes_ok && cells_ok && a.map_rgb.len() == map_w * map_h * 3).then_some(a)
+    (nodes_ok && cells_ok && a.inflow_year.len() == a.inflow.len() && a.map_rgb.len() == map_w * map_h * 3).then_some(a)
 }
 
 fn read(path: &Path) -> Option<Area> {
@@ -1759,6 +1765,7 @@ pub fn build(a: &Area, seed: u64, W: usize, H: usize, n_towns: usize, P: &LandPa
     lf.history = Some(Box::new(a.history.clone()));
     lf.node = a.node.clone();
     lf.lith = a.cell_lith();
+    lf.waters = Some(Box::new(crate::waters::of_area(a, &m, lf, P.globe.settings().map_or(EARTH_TILT_DEG, |s| s.climate.tilt_deg))));
     if let Ok(mut p) = PLACE.lock() {
         *p = Some(Place { lat_deg: a.lat_deg, lon_deg: a.lon_deg, radius_km: a.radius_km });
     }

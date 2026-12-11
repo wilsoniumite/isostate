@@ -34,6 +34,13 @@ pub struct River {
     pub mouth: bool,
     /// for a river that reaches the sea, how far along it the coast is
     pub coast: f32,
+    /// how deep its water is at each point at its mean flow, drawn height
+    /// (`isostate_core::waters::depth_m`): in a month it stands that times
+    /// its stage over its level (`conditions::Field::stages`); nought on the
+    /// old island, whose rivers keep no seasons
+    pub depth: Vec<f32>,
+    /// the core's line it is drawn from (`NewLand::lines`), on the new land
+    pub line: Option<usize>,
 }
 
 /// The tightest bend a river's meanders may make, as a radius in widths of
@@ -466,7 +473,8 @@ pub fn build(r: &Replay, cen: &[(f32, f32)], hg: &HeightGrid) -> Vec<River> {
                 half[i] *= 1.0 + 4.0 * smoothstep(coast - 0.5, coast + 0.3, s[i]);
             }
         }
-        rivers[ci] = River { pts, half, level, swing, mouth: ch.mouth, coast };
+        let depth = vec![0.0; pts.len()];
+        rivers[ci] = River { pts, half, level, swing, mouth: ch.mouth, coast, depth, line: None };
     }
     rivers.into_iter().filter(|rv| rv.pts.len() >= 2).collect()
 }

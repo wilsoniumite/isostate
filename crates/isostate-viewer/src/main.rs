@@ -1409,8 +1409,46 @@ fn main() {
         // cells of, and its kinds of ground worked out over all of it (Pink 4)
         let cat = living::Catalogue::standard();
         g.conditions = world::timed("the land's conditions", || conditions::of_land(&cells, g.w, g.h, cat));
+        // and each cell's river whose floods reach it, of those whose stages the field keeps
+        if let Some(one) = &g.one {
+            let kept = g.conditions.stages.len() as u32;
+            g.conditions.floods = one.water.cell_rivers().into_iter().map(|l| if l <= kept { l } else { 0 }).collect();
+        }
         g.sites = world::timed("the land's kinds of ground", || sites::SiteGrid::over_field(&g));
         eprintln!("the land's conditions: {} places over {} cells", g.conditions.places.len(), g.conditions.cells.iter().flatten().count());
+        // and what its waters do: how many of its cells a river's floods reach, the tides cover,
+        // or lie on a hardpan or the forest-steppe's, as far as their places say
+        let laid: Vec<&living::Place> = g.conditions.cells.iter().flatten().map(|&(k, _)| &g.conditions.places[k]).collect();
+        eprintln!(
+            "the land's waters: {} rivers' stages, floods reaching {} cells, tides covering {}, hardpan under {:.0} and forest-steppe on {:.0}",
+            g.conditions.stages.len(),
+            g.conditions.floods.iter().filter(|&&l| l > 0).count(),
+            laid.iter().filter(|p| p.tides).count(),
+            laid.iter().map(|p| p.pan).sum::<f32>(),
+            laid.iter().map(|p| p.steppe).sum::<f32>(),
+        );
+        if timing() {
+            // (and how much of the land goes under them, read four by four to a cell)
+            use rayon::prelude::*;
+            let n = 4;
+            let under: Vec<usize> = (0..g.w * g.h)
+                .into_par_iter()
+                .map(|c| (0..n * n).filter(|&s| sites::flooded(&g, (c % g.w) as f32 + ((s % n) as f32 + 0.5) / n as f32, (c / g.w) as f32 + ((s / n) as f32 + 0.5) / n as f32)).count())
+                .collect();
+            let mut most: Vec<usize> = (0..g.w * g.h).filter(|&c| under[c] > 0).collect();
+            most.sort_by_key(|&c| std::cmp::Reverse(under[c]));
+            let km2 = |s: usize| s as f32 * 4.0 / (n * n) as f32;
+            let at: Vec<String> = most
+                .iter()
+                .take(5)
+                .map(|&c| {
+                    let (x, z) = ((c % g.w) as f32 + 0.5, (c / g.w) as f32 + 0.5);
+                    let high = g.conditions.stages_at(x, z).map_or(0, |s| (0..12).max_by(|&a, &b| s[a].total_cmp(&s[b])).unwrap_or(0) + 1);
+                    format!("({x}, {z}) {:.1} km² high in month {high}", km2(under[c]))
+                })
+                .collect();
+            eprintln!("timing floods: {:.1} km² of the land goes under its rivers' floods in the year, the most in cells {}", km2(under.iter().sum()), at.join(", "));
+        }
     }
     let mut slots = scatter::make_slots(&r, &g);
     if let Some(show) = &showing {

@@ -56,6 +56,10 @@ pub const RISES: usize = 23;
 /// places, a game's land).
 pub const TONED: f32 = 0.85;
 
+/// What a cell's row of places' numbers is split by in the field's texture (`image`): the most a
+/// half float holds every whole number to (terrain.wesl `field_row`).
+pub const ROW_SPLIT: usize = 2048;
+
 /// The conditions over the map's cells, where the ground is worked out from them: for each cell,
 /// the place whose conditions it has (by its place in `places`) and how far its ground is its own
 /// over the island's ground of its class (`toned`, 0 to 1: `TONED`, the showcase's land of biomes
@@ -78,6 +82,13 @@ pub struct Field {
     /// a game's land's few years of the broadleaves, and each place's (`LeafYears`); none on the
     /// showcase's lands, whose real places' trees go by their own years (showcase/stage.rs)
     pub leaf: LeafYears,
+    /// a game's land's rivers' stages in each month, January first, by their lines
+    /// (`isostate_core::waters::Waters::stage`): how far each stands over or under its level, as
+    /// a share of its depth at its mean flow (`rivers::River::depth`); none elsewhere
+    pub stages: Vec<[f32; 12]>,
+    /// each cell's river whose floods reach it (`newland::one_ground::Water::cell_rivers`), by
+    /// its line and one, nought where none does; none where the land keeps no stages
+    pub floods: Vec<u32>,
 }
 
 /// A broadleaf's year on a game's land, by its place (`Field::leaf`): one of the land's few years
@@ -251,13 +262,16 @@ pub const STEP_M: f32 = 50.0;
 pub const STEP_LAT: f32 = 0.5;
 
 /// The most places a field's texture has rows for, under the map's own rows: the graphics
-/// cards' least largest texture (8,192 texels a side), less a map's rows.
-pub const MAX_PLACES: usize = 8192 - 1024;
+/// cards' least largest texture (`TEXTURE_SIDE`), less a map's rows and its rivers'.
+pub const MAX_PLACES: usize = TEXTURE_SIDE - 1024;
+
+/// The graphics cards' least largest texture, texels a side.
+pub const TEXTURE_SIDE: usize = 8192;
 
 impl Field {
     /// A field over a map of `w` by `h` cells with no conditions on it yet.
     pub fn new(w: usize, h: usize) -> Field {
-        Field { w, h, places: Vec::new(), cells: vec![None; w * h], ragged: 0.0, farmed: false, leaf: LeafYears::default() }
+        Field { w, h, places: Vec::new(), cells: vec![None; w * h], ragged: 0.0, farmed: false, leaf: LeafYears::default(), stages: Vec::new(), floods: Vec::new() }
     }
 
     /// Whether no cell has conditions.
@@ -315,6 +329,16 @@ impl Field {
     /// 1: a game's trees' (woods.rs) and its animals' (wildlife.rs).
     pub fn ragged_place_at(&self, x: f32, z: f32, (a, b): (f32, f32)) -> Option<usize> {
         self.place_at(x + (a - 0.5) * self.ragged, z + (b - 0.5) * self.ragged).or_else(|| self.place_at(x, z))
+    }
+
+    /// The stages through the year of the river whose floods reach a spot (in cells): its cell's
+    /// (`floods`, `stages`); none where none does.
+    pub fn stages_at(&self, x: f32, z: f32) -> Option<&[f32; 12]> {
+        if x < 0.0 || z < 0.0 || x >= self.w as f32 || z >= self.h as f32 {
+            return None;
+        }
+        let line = *self.floods.get(z as usize * self.w + x as usize)?;
+        self.stages.get((line as usize).checked_sub(1)?)
     }
 
     /// A broadleaf's year at a spot of a game's land (`LeafYears`); none where the field has
@@ -400,7 +424,15 @@ pub fn colours(place: &Place, cat: &Catalogue, cover: &GroundCover, site: Site) 
 /// first number), its `LAYERS` layers side by side. Each place's numbers are kept once and not with
 /// each of its cells: laid with every cell, as until the Amazon's waters asked for three layers
 /// more (Lexi, 8 December 2026), the showcase's field took some 1.6 MB and would have taken 2.0 MB,
-/// where it takes 0.07 MB. One texel of none where the map has no conditions.
+/// where it takes 0.07 MB. On a game's land, each cell's second number is its river whose floods
+/// reach it (`Field::floods`), by its line and one, and at the foot of the texture a row to each
+/// of the land's rivers by its line, the last the first's, its stages through the year in its
+/// first three texels (`Field::stages`). One texel of none where the map has no conditions.
+/// A cell's row is kept in two numbers, its first the row's remainder by `ROW_SPLIT` and its third
+/// how many times it goes into the row: a half float holds every whole number only to 2,048, and
+/// above it rounds them to the even (to steps of four past 4,096), so that a game's land, with some
+/// 6,600 rows on planet 7, painted each cell from a place up to three rows from its own (rounds 73
+/// to 78).
 pub fn image(field: &Field, cat: &Catalogue, cover: &GroundCover) -> Image {
     let half = |texels: &[[f32; 4]]| -> Vec<u8> { texels.iter().flatten().flat_map(|&v| crate::sites::half_bits(v).to_le_bytes()).collect() };
     let (tw, th, data) = if field.is_empty() {
@@ -411,20 +443,28 @@ pub fn image(field: &Field, cat: &Catalogue, cover: &GroundCover) -> Image {
         // a row to each place laid with each share of its own, and each cell's row
         let mut rows: Vec<(usize, f32)> = Vec::new();
         let mut row_at: std::collections::HashMap<(usize, u32), usize> = std::collections::HashMap::new();
-        let mut row_of = vec![0.0f32; w * h];
+        let mut row_of = vec![0usize; w * h];
         for (c, cell) in field.cells.iter().enumerate() {
             let Some((k, toned)) = *cell else { continue };
             let r = *row_at.entry((k, toned.to_bits())).or_insert_with(|| {
                 rows.push((k, toned));
                 rows.len() - 1
             });
-            row_of[c] = (r + 1) as f32;
+            row_of[c] = r + 1;
         }
-        let (tw, th) = (w.max(LAYERS), h + rows.len());
+        let (tw, th) = (w.max(LAYERS), h + rows.len() + field.stages.len());
         let mut texels = vec![[0.0f32; 4]; tw * th];
         for z in 0..h {
             for x in 0..w {
-                texels[z * tw + x][0] = row_of[z * w + x];
+                let row = row_of[z * w + x];
+                texels[z * tw + x][0] = (row % ROW_SPLIT) as f32;
+                texels[z * tw + x][2] = (row / ROW_SPLIT) as f32;
+                texels[z * tw + x][1] = field.floods.get(z * w + x).copied().unwrap_or(0) as f32;
+            }
+        }
+        for (n, stage) in field.stages.iter().enumerate() {
+            for q in 0..3 {
+                texels[(th - 1 - n) * tw + q] = std::array::from_fn(|i| stage[q * 4 + i]);
             }
         }
         for (r, &(k, toned)) in rows.iter().enumerate() {
@@ -461,8 +501,13 @@ pub fn size(field: &Field) -> Vec4 {
 /// the height they are reckoned at (`Months::station_m`), on the catalogue's rock that stands for
 /// the planet's that most of it is (`Catalogue::rock_of`), its living things the lineages that
 /// came to it over the planet's history, as far as each did (lineages.rs `Land`; `Place::spread`),
-/// its ground `TONED` its own, its edges ragged (`RAGGED`), and farmed. Cells alike to within
-/// `STEP_C` and the rest, and their lineages to a third, share a place.
+/// its ground `TONED` its own, its edges ragged (`RAGGED`), and farmed; and what the core worked
+/// out its waters do (`isostate_core::waters`): whether the tides cover half or more of it
+/// (`Place::tides`), and how far its level ground lies on a hardpan and its open ground is the
+/// forest-steppe's off its shaded slopes (`Place::pan`, `Place::steppe`), each to a quarter. Cells
+/// alike to within `STEP_C` and the rest, and their lineages to a third, share a place. The land's
+/// rivers' stages through the year go with it (`Field::stages`), as many as the field's texture
+/// has rows for under its places'.
 pub fn of_land(living: &crate::newland::Living, w: usize, h: usize, cat: &Catalogue) -> Field {
     let m = &living.months;
     let lineages = crate::lineages::Land::of(cat, &living.history, &living.node, m, w, h);
@@ -480,7 +525,10 @@ pub fn of_land(living: &crate::newland::Living, w: usize, h: usize, cat: &Catalo
             let rain: [i32; 12] = std::array::from_fn(|i| (m.rain_mm[c][i].max(0.0).ln_1p() / step_rain).round() as i32);
             let lat = (m.lat_deg[c] / step_lat).round();
             let rock = cat.rock_of(living.lith[c]);
-            let key: Vec<i32> = [station as i32, lat as i32, cat.rocks.iter().position(|r| r.name == rock).unwrap_or(0) as i32]
+            let waters = &living.waters;
+            let quarter = |v: &[f32]| (v.get(c).copied().unwrap_or(0.0).clamp(0.0, 1.0) * 4.0).round() as i32;
+            let (tides, pan, steppe) = ((waters.tidal.get(c).copied().unwrap_or(0.0) >= 0.5) as i32, quarter(&waters.hardpan), quarter(&waters.shade));
+            let key: Vec<i32> = [station as i32, lat as i32, cat.rocks.iter().position(|r| r.name == rock).unwrap_or(0) as i32, tides, pan, steppe]
                 .into_iter()
                 .chain(lineages.at(c).iter().map(|&t| t as i32))
                 .chain(sea)
@@ -491,6 +539,7 @@ pub fn of_land(living: &crate::newland::Living, w: usize, h: usize, cat: &Catalo
                 let temperature = sea.map(|t| t as f32 * step_c - crate::sites::LAPSE * height);
                 let rain = rain.map(|r| (r as f32 * step_rain).exp_m1());
                 let mut place = Place::of_months("the land".to_string(), lat * step_lat, temperature, rain, height, rock.to_string(), None, None);
+                (place.tides, place.pan, place.steppe) = (tides == 1, pan as f32 / 4.0, steppe as f32 / 4.0);
                 place.spread = Some(cat.spread_at(&lineages.shares(c, cat.lineages.len()), &place.climate()));
                 field.places.push(place);
                 field.places.len() - 1
@@ -499,6 +548,8 @@ pub fn of_land(living: &crate::newland::Living, w: usize, h: usize, cat: &Catalo
         }
         if field.places.len() <= MAX_PLACES || coarse >= 64.0 {
             field.leaf = LeafYears::of(&field, isostate_gen::trees::LEAF_GROUPS);
+            let room = TEXTURE_SIDE.saturating_sub(h + field.places.len());
+            field.stages = living.waters.stage.iter().take(room).copied().collect();
             return field;
         }
         coarse *= 2.0;
@@ -553,6 +604,22 @@ mod tests {
         assert_eq!((first(0, 8), first(0, 9)), (h(0.85), h(1.0)));
         // the months, as the catalogue has them brought down to the sea from where they were kept
         assert_eq!(first(1, 8), h(coal.temperature[0] + crate::sites::LAPSE * coal.station()));
+        // a cell's row past what a half float holds every whole number to (each cell here its own
+        // row, the last the 2,116th), kept in two numbers that do, as the shader puts it together
+        let mut many = Field::new(46, 46);
+        for c in 0..46 * 46 {
+            many.lay(c % 46, c / 46, coal, c as f32 / 2116.0);
+        }
+        let img = image(&many, cat, &look.ground_cover);
+        let data = img.data.as_ref().unwrap();
+        let row = |x: u32, y: u32| {
+            let at = ((y * img.width() + x) * 8) as usize;
+            [0, 2].map(|k| u16::from_le_bytes([data[at + 2 * k], data[at + 2 * k + 1]]))
+        };
+        let kept = |r: usize| [h((r % ROW_SPLIT) as f32), h((r / ROW_SPLIT) as f32)];
+        assert_eq!((row(0, 0), row(1, 44), row(44, 44), row(45, 45)), (kept(1), kept(2026), kept(2069), kept(2116)));
+        // (kept as one half float, the 2,069th would be read as the 2,068th)
+        assert_eq!((kept(2069), h(2069.0)), ([h(21.0), h(1.0)], h(2068.0)));
     }
 
     /// A game's land (`of_land`, on one of the tests' small planets): a place to each cell of dry
@@ -565,7 +632,7 @@ mod tests {
     fn a_game_s_land_is_a_place_to_each_cell_of_what_the_core_made_it() {
         let cat = Catalogue::standard();
         let a = isostate_core::globeland::make(1, &isostate_core::globeland::small_planet()).unwrap();
-        let living = crate::newland::Living { months: a.months.clone(), history: a.history.clone(), node: a.node.clone(), lith: a.cell_lith() };
+        let living = crate::newland::Living { months: a.months.clone(), history: a.history.clone(), node: a.node.clone(), lith: a.cell_lith(), waters: Default::default() };
         let field = of_land(&living, a.w, a.h, cat);
         let lineages = crate::lineages::Land::of(cat, &living.history, &living.node, &living.months, a.w, a.h);
         let m = &living.months;
@@ -672,15 +739,64 @@ mod tests {
         lith[w * h - 1] = 255;
         // the same cell twice: a field of two cells
         let two = isostate_core::globeland::Months { w: 2, h: 1, temp_c: vec![months.temp_c[5]; 2], rain_mm: vec![months.rain_mm[5]; 2], lat_deg: vec![45.0; 2], station_m: vec![200.0; 2], ..Default::default() };
-        let pair = of_land(&crate::newland::Living { months: two, history: history.clone(), node: vec![none; 2], lith: vec![0; 2] }, 2, 1, cat);
+        let pair = of_land(&crate::newland::Living { months: two, history: history.clone(), node: vec![none; 2], lith: vec![0; 2], waters: Default::default() }, 2, 1, cat);
         assert_eq!((pair.places.len(), pair.cells[0].map(|c| c.0), pair.cells[1].map(|c| c.0)), (1, Some(0), Some(0)));
         // every cell its own at the steps, which is more than the texture holds: the steps twice as
         // long, and some fifty warmths and forty-five rains
-        let field = of_land(&crate::newland::Living { months, history, node: vec![none; w * h], lith }, w, h, cat);
+        let field = of_land(&crate::newland::Living { months, history, node: vec![none; w * h], lith, waters: Default::default() }, w, h, cat);
         assert!(w * h - 1 > MAX_PLACES);
         assert!(field.places.len() <= MAX_PLACES && field.places.len() > 2000, "{} places", field.places.len());
         assert!(field.cells[w * h - 1].is_none() && field.cells[..w * h - 1].iter().all(Option::is_some));
         assert!(field.places.iter().all(|p| p.realm.is_none() && p.spread == Some(crate::living::Spread::NONE) && p.rock == cat.rock_of(0)));
+    }
+
+    /// What the core worked out a game's land's waters do (`isostate_core::waters`), in its places
+    /// and its field's texture: cells alike but for their tides, their hardpan or their
+    /// forest-steppe, each to a quarter, are places of their own, which say so (`Place::tides`,
+    /// `Place::pan`, `Place::steppe`); the land's rivers' stages go with the field, each cell's
+    /// river whose floods reach it its texel's second number and their stages rows at the foot of
+    /// the texture, the first river's last.
+    #[test]
+    fn a_game_s_places_keep_their_waters_and_the_texture_its_rivers_stages() {
+        let (cat, look) = (Catalogue::standard(), Look::standard());
+        let n = 5;
+        let months = isostate_core::globeland::Months { w: n, h: 1, temp_c: vec![[18.0; 12]; n], rain_mm: vec![[40.0; 12]; n], lat_deg: vec![-20.0; n], station_m: vec![100.0; n], ..Default::default() };
+        let none = isostate_core::globeland::lineage::NONE;
+        let history = isostate_core::globeland::lineage::History { n: 0, radius_km: 1.0, eras: 1, era_myr: 50.0, cell: vec![], area_km2: vec![], climate: vec![], piece: vec![], way_at: vec![0], way_to: vec![], way_rad: vec![], way_sea: vec![] };
+        let year: [f32; 12] = std::array::from_fn(|m| if m == 8 { 0.6 } else { -0.3 });
+        let waters = isostate_core::waters::Waters {
+            stage: vec![year, [0.0; 12]],
+            tide_m: vec![1.3; n],
+            // the first two alike; the third half under the tides, the fourth with a hardpan under
+            // a third of it (to a quarter, a quarter) and the fifth forest-steppe all through
+            tidal: vec![0.0, 0.1, 0.5, 0.0, 0.0],
+            hardpan: vec![0.0, 0.1, 0.0, 0.3, 0.0],
+            shade: vec![0.0, 0.0, 0.0, 0.0, 1.0],
+        };
+        let living = crate::newland::Living { months, history, node: vec![none; n], lith: vec![0; n], waters };
+        let mut field = of_land(&living, n, 1, cat);
+        let place = |c: usize| &field.places[field.cells[c].unwrap().0];
+        assert_eq!(field.places.len(), 4);
+        assert_eq!(field.cells[0].map(|c| c.0), field.cells[1].map(|c| c.0));
+        let said = |c: usize| (place(c).tides, place(c).pan, place(c).steppe);
+        assert_eq!([said(0), said(2), said(3), said(4)], [(false, 0.0, 0.0), (true, 0.0, 0.0), (false, 0.25, 0.0), (false, 0.0, 1.0)]);
+        assert!(place(2).climate().tides && place(3).waters().hardpan.is_some_and(|b| b.heights.is_none() && b.share == 0.25));
+        assert!(place(4).waters().shaded.is_some() && place(0).waters().hardpan.is_none() && place(0).waters().shaded.is_none());
+        // the rivers' stages, and the second cell's floods the first river's
+        assert_eq!(field.stages, living.waters.stage);
+        field.floods = vec![0, 1, 0, 0, 0];
+        assert_eq!((field.stages_at(1.5, 0.5), field.stages_at(0.5, 0.5), field.stages_at(5.5, 0.5)), (Some(&year), None, None));
+        let img = image(&field, cat, &look.ground_cover);
+        assert_eq!(img.height() as usize, 1 + field.places.len() + 2);
+        let data = img.data.as_ref().unwrap();
+        let number = |x: u32, y: u32, k: u32| {
+            let at = ((y * img.width() + x) * 8 + 2 * k) as usize;
+            u16::from_le_bytes([data[at], data[at + 1]])
+        };
+        let h = crate::sites::half_bits;
+        assert_eq!((number(1, 0, 1), number(0, 0, 1)), (h(1.0), h(0.0)));
+        let last = img.height() - 1;
+        assert_eq!((number(0, last, 0), number(2, last, 0), number(2, last - 1, 0)), (h(-0.3), h(0.6), h(0.0)));
     }
 
     /// The colours each kind of ground comes to at the three places, which the round before this

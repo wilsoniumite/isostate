@@ -1445,6 +1445,15 @@ fn marsh_ground(sp: Spot) -> vec3<f32> {
     return mix(fen, sm, sp.salt);
 }
 
+// The row of the field's numbers of the cell a spot is in, or -1 where it has
+// none: kept in its first and third numbers, the remainder by 2048 and how many
+// times it goes in (conditions.rs `ROW_SPLIT`), each a whole number a half float
+// holds.
+fn field_row(p: vec2<f32>) -> i32 {
+    let t = textureLoad(field_tex, vec2<i32>(floor(p)), 0);
+    return i32(round(t.x)) + 2048 * i32(round(t.z)) - 1;
+}
+
 // The row of the field's numbers of the place whose conditions the cell a spot
 // is in has, or -1 across where the map has none there (conditions.rs `image`).
 // Where the field says its cells' sides are not the land's (a game's land, a
@@ -1456,7 +1465,7 @@ fn field_cell(p: vec2<f32>) -> vec2<i32> {
     if (ground_field.size.x <= 0.0 || p.x < 0.0 || p.y < 0.0 || p.x >= ground_field.size.x || p.y >= ground_field.size.y) {
         return vec2<i32>(-1, -1);
     }
-    var row = i32(round(textureLoad(field_tex, vec2<i32>(floor(p)), 0).x)) - 1;
+    var row = field_row(p);
     let r = ground_field.size.z;
     if (r > 0.0 && row >= 0) {
         let off = r * vec2<f32>(
@@ -1464,12 +1473,51 @@ fn field_cell(p: vec2<f32>) -> vec2<i32> {
             0.67 * vnoise(p.x * 1.9 + 9.2, p.y * 1.9 + 4.1, 217) + 0.33 * vnoise(p.x * 6.1 + 3.3, p.y * 6.1 + 7.7, 219),
         );
         let q = clamp(p + off, vec2<f32>(0.0), ground_field.size.xy - vec2<f32>(0.001));
-        let there = i32(round(textureLoad(field_tex, vec2<i32>(floor(q)), 0).x)) - 1;
+        let there = field_row(q);
         if (there >= 0) {
             row = there;
         }
     }
     return vec2<i32>(row, row);
+}
+
+// A game's land's river's floods at a spot (`h` its height as the rules read it) at a phase of the
+// year: how far they stand over the ground, and how deep they are over it; under nought where they
+// stand under it, as where no river's floods reach the spot's cell or the ground keeps no rivers'
+// levels (the showcase's lands, the old island). The river is the cell's (the field's second
+// number: conditions.rs `Field::floods`), its stage through the year its row at the foot of the
+// field (`Field::stages`), read off the year's curve; its level and its depth at its mean flow are
+// the mesh's, at each vertex the nearest river's (terrain.rs `one_chunks`). Ground lower than the
+// river's level is counted at it: under the floods while they stand over the level, and dry while
+// the river is low (newland/one_ground.rs `OneGround::flood_over`, which the kinds of ground read).
+// How deep the floods must stand over the ground for it to be under them: a tenth of a metre
+// (one_ground.rs `FLOOD_EDGE`), so that their edge lies where their depth fades through it and not
+// along the mesh's squares.
+const FLOOD_EDGE: f32 = 0.00015;
+
+fn river_flood(in: VertexOutput, p: vec2<f32>, h: f32, ph: f32) -> vec2<f32> {
+    var out = vec2<f32>(-1.0, 0.0);
+    @if(VERTEX_COLORS) {
+        let c = in.color;
+        let inside = p.x >= 0.0 && p.y >= 0.0 && p.x < ground_field.size.x && p.y < ground_field.size.y;
+        if (c.y > 0.0 && inside) {
+            let line = i32(round(textureLoad(field_tex, vec2<i32>(floor(p)), 0).y));
+            if (line > 0) {
+                let row = i32(textureDimensions(field_tex).y) - line;
+                var stage: array<f32, 12>;
+                for (var q = 0; q < 3; q++) {
+                    let s4 = textureLoad(field_tex, vec2<i32>(q, row), 0);
+                    stage[q * 4] = s4.x;
+                    stage[q * 4 + 1] = s4.y;
+                    stage[q * 4 + 2] = s4.z;
+                    stage[q * 4 + 3] = s4.w;
+                }
+                let rise = c.y * year_curve(stage, ph).x;
+                out = vec2<f32>(rise - max(h - c.x, 0.0) - FLOOD_EDGE, c.x + rise - h);
+            }
+        }
+    }
+    return out;
 }
 
 // A layer of a place's numbers in the field, by its row (`field_cell`).
@@ -2338,31 +2386,39 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     }
     // Where the place's waters rise over its land in a season (the field's layers 22 to 25:
     // living.rs `Place::rises`; the Rio Negro's and the Solimões' at Manaus, some ten metres from
-    // November to June, Lexi, 8 December 2026), the ground lower than they stand in the month is
-    // under them: painted as their water, in the colour the river's own channels are drawn in (the
-    // sea's shallows), over the ground, which it hides as it deepens to a metre or so (the black
-    // water and the white are both as dark as that), level and still. The trees stand up out of it,
-    // as the flooded forest's do.
-    if (tc.x >= 0 && sea_side < 1.0) {
-        let high = field_layer(tc, 22).w;
-        if (high > 0.0 && h < high + hf) {
-            var level: array<f32, 12>;
-            for (var q = 0; q < 3; q++) {
-                let l4 = field_layer(tc, 23 + q);
-                level[q * 4] = l4.x;
-                level[q * 4 + 1] = l4.y;
-                level[q * 4 + 2] = l4.z;
-                level[q * 4 + 3] = l4.w;
+    // November to June, Lexi, 8 December 2026), or on a game's land its river's floods in its own
+    // months (`river_flood`), the ground lower than they stand in the month is under them: painted
+    // as their water, in the colour the river's own channels are drawn in (the sea's shallows), over
+    // the ground, which it hides as it deepens to a metre or so (the black water and the white are
+    // both as dark as that), level and still. The trees stand up out of it, as the flooded forest's
+    // do; a town's streets and its works' yards are left dry, as their banks keep them.
+    if (sea_side < 1.0) {
+        // (how far over the ground they stand, as the rules read heights, and how deep)
+        var flood = vec2<f32>(-1.0, 0.0);
+        if (cls != URBAN && cls != WORKS) {
+            flood = river_flood(in, p, h, ph);
+        }
+        if (tc.x >= 0) {
+            let high = field_layer(tc, 22).w;
+            if (high > 0.0 && h < high + hf) {
+                var level: array<f32, 12>;
+                for (var q = 0; q < 3; q++) {
+                    let l4 = field_layer(tc, 23 + q);
+                    level[q * 4] = l4.x;
+                    level[q * 4 + 1] = l4.y;
+                    level[q * 4 + 2] = l4.z;
+                    level[q * 4 + 3] = l4.w;
+                }
+                // (off the year's curve through its months, as the ground's months are read)
+                flood = max(flood, vec2<f32>(year_curve(level, ph).x - h));
             }
-            // (off the year's curve through its months, as the ground's months are read)
-            let now = year_curve(level, ph).x;
-            let under = clamp((now - h) / hf + 0.5, 0.0, 1.0) * (1.0 - sea_side);
-            if (under > 0.0) {
-                let deep = smoothstep(0.0, FLOOD_METRE, now - h);
-                let water = mix(col, sea_paint.shallows.rgb, mix(surface.opacity_shallows, 1.0, deep));
-                col = mix(col, water, under);
-                pbr_input.N = normalize(mix(pbr_input.N, vec3<f32>(0.0, 1.0, 0.0), under));
-            }
+        }
+        let under = clamp(flood.x / hf + 0.5, 0.0, 1.0) * (1.0 - sea_side);
+        if (under > 0.0) {
+            let deep = smoothstep(0.0, FLOOD_METRE, flood.y);
+            let water = mix(col, sea_paint.shallows.rgb, mix(surface.opacity_shallows, 1.0, deep));
+            col = mix(col, water, under);
+            pbr_input.N = normalize(mix(pbr_input.N, vec3<f32>(0.0, 1.0, 0.0), under));
         }
     }
     // a map overlay, when one is chosen; without one nothing here runs

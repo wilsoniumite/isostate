@@ -88,7 +88,10 @@ pub fn terrain_chunks(g: &Ground) -> Vec<Mesh> {
 
 /// The one ground's mesh in chunks of 8 by 8 cells, as `terrain_chunks` makes the regular one's
 /// (`newland::one_ground`): its own vertices and triangles, its normals from its triangles, and the
-/// valley floor and marsh read at each vertex from the grid.
+/// valley floor and marsh read at each vertex from the grid. On a game's land whose rivers keep
+/// their seasons (`conditions::Field::stages`), each vertex's colour is the nearest river's level
+/// and its depth at its mean flow, as the rules read heights (`newland::ruled`), for its floods
+/// (terrain.wesl `river_flood`).
 fn one_chunks(g: &Ground, one: &crate::newland::one_ground::OneGround) -> Vec<Mesh> {
     let normals = one.normals();
     let marsh = |x: f32, z: f32| g.laid.as_ref().map_or(0.0, |l| crate::world::grid_at(&l.marsh, g.gw, g.gh, x, z));
@@ -120,6 +123,14 @@ fn one_chunks(g: &Ground, one: &crate::newland::one_ground::OneGround) -> Vec<Me
             m.insert_attribute(Mesh::ATTRIBUTE_NORMAL, nrm);
             m.insert_attribute(Mesh::ATTRIBUTE_UV_0, uv);
             m.insert_attribute(Mesh::ATTRIBUTE_UV_1, water);
+            if !g.conditions.stages.is_empty() {
+                let ruled = crate::newland::ruled;
+                let floods: Vec<[f32; 4]> = used.iter().map(|&v| {
+                    let (level, depth) = (one.level[v as usize], one.depth[v as usize]);
+                    [ruled(level), ruled(level + depth) - ruled(level), 0.0, 1.0]
+                }).collect();
+                m.insert_attribute(Mesh::ATTRIBUTE_COLOR, floods);
+            }
             m.insert_indices(Indices::U32(idx));
             out.push(m);
         }
