@@ -39,3 +39,34 @@ fn each_of_the_three_turned_moves_the_planet() {
         assert_ne!(prints(&t)[0], base[0], "{name} at {value} moved nothing");
     }
 }
+
+/// The delta's front in the 500 m wear (`wear.delta`, lowland-b): off, the
+/// planet is as it was (the first test, with it off as the game comes), and
+/// its books say where today's load goes; on, it moves the worn land and not
+/// the plates or the rock, and every cubic metre brought to the sea is on
+/// the front or in the deep.
+#[test]
+fn the_delta_moves_only_the_worn_land_and_keeps_its_books() {
+    let s = small();
+    assert!(!s.wear.delta && s.wear.front_deg == 3.0);
+    let p = make(3, &s);
+    let off = wear(&p);
+    let mut t = s.clone();
+    t.set("wear.delta", "true").unwrap();
+    let q = make(3, &t);
+    assert_eq!((q.fingerprint(), q.rock_fingerprint()), (p.fingerprint(), p.rock_fingerprint()), "the delta moved the plates or the rock");
+    let on = wear(&q);
+    assert_ne!(on.fingerprint(), off.fingerprint(), "the delta moved nothing");
+    for (name, w) in [("off", &off), ("on", &on)] {
+        assert_eq!(w.books.len(), w.levels.len() + 1, "{name}: a line of books for each grid and the flats");
+        for b in &w.books[..w.levels.len()] {
+            let out = b.front_km3 + b.deep_km3;
+            assert!(b.to_sea_km3 > 0.0 && b.worn_km3 > 0.0, "{name}: {b:?}");
+            assert!((out - b.to_sea_km3).abs() <= 1e-6 * b.to_sea_km3, "{name}: brought to the sea {} km³, on the front and in the deep {out}: {b:?}", b.to_sea_km3);
+        }
+    }
+    // (off, the sea's first cell is filled to 1 m under the sea even over
+    // the ocean floor, so it can hold more than a front that ends at the
+    // shelf's edge: the two are not compared)
+    assert!(on.books.iter().all(|b| b.front_km3 >= 0.0) && on.books.iter().map(|b| b.front_km3).sum::<f64>() > 0.0, "the front laid nothing");
+}

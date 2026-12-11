@@ -354,6 +354,8 @@ impl Settings {
             "wear.depth_c" => wear.depth_c,
             "wear.depth_f" => wear.depth_f,
             "wear.wander" => wear.wander,
+            "wear.delta" => wear.delta,
+            "wear.front_deg" => wear.front_deg,
             "ice.on" => ice.on,
             "ice.cycles" => ice.cycles,
             "ice.glacial_share" => ice.glacial_share,
