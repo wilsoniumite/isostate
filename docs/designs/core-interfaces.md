@@ -105,11 +105,30 @@ readers of `method_out` are the same kind of line. One piece of three to five ho
   gives wool and mutton, read into the type with each yield where it belongs, and the books counting each
   output's make;
 - the same content refused by a run under today's market, with the message;
-- the record writes the list beside the old `out`, so that old records still read (the run file's hash moves
-  once, and the commit says so).
+- the record gains the list in step 5's first piece, the one that lets a game hold a list longer than one: while
+  two outputs are refused, a run file could only write the named output a second time, and the viewer already
+  reads `out` and `good` as the named output. (This page said at first that the record writes the list in this
+  piece, moving the run file's hash once; roles part 2 chose otherwise, for that reason.)
 
 M2, matter's physical units for the game's goods (each good's mass a unit), is what lets a yield be written from
 chemistry: with masses, chalcopyrite's two yields are read from its formula and not chosen.
+
+**What was built (roles part 2, 11 December 2026).** Each method and each sector has its list,
+`Content::method_outputs` and `Content::sector_outputs` (in Rust a list of pairs, a good's number and its yield),
+the named output first and the rest by name. `method_out` and `sector_good` stay as the named output, for words,
+pictures and names. A card may say `outputs = { wool = 1.0, mutton = 0.5 }`; one that says nothing has its
+named output at a yield of 1, and no line of `data/content.toml` changed. A list that leaves out the named output,
+or gives a yield of nought or less, is refused when the content is read. `content::revenue` values a run, and
+every place that valued one by its good's price reads it: the works' month and their choice of site, the land's
+bid for a square and its hiring, the mines' review, the weather's loss of rent, the machines' gain, the books'
+value and the opening trades. The land's carriage of a run (`State::ex_tau`) is each output's carriage times its
+yield. Every count of what was made reads each yield times the runs, and every question of which works make a
+good reads any of their outputs. A content in which anything makes two goods is refused when a game is made
+from it (`content::one_output_each`, read by `tree::files`), and `tests/outputs.rs` holds the sheep at the type
+level, the refusal, and the revenue of one output to the last bit. What still reads the named output where a
+co-product would count, a good's glut and its trade (the mines' review, `mines::merchants_take`, the families'
+depth of a market), waits for interface 2, which says what a market does with goods made together. The game's
+golden hashes did not move.
 
 **If it is left until after step 5.** Step 5 builds plants whose size, whose project and whose closing are all
 reckoned in units of one good a month. Each of those becomes a rewrite, on top of today's 88 readers, and the

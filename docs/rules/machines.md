@@ -694,9 +694,9 @@ What changed in the rule to carry it:
   every good on its line: its cost is the sum, what the improved farms buy is each good for their
   own output, and in `end_month` it stands as far as the least supplied of its goods allows.
 - **Revenue through one function.** Every use's gain reads what a unit of the sector's output
-  fetches through `econ::sector_revenue`: today the price of the sector's one good in the town,
-  the same number to the digit. It is interface 1's revenue (`docs/designs/core-interfaces.md`), and
-  the piece that reads the sectors' outputs from the content (roles, part 2) takes it over.
+  fetches through `econ::sector_revenue`: interface 1's revenue (`docs/designs/core-interfaces.md`),
+  the sum over the sector's outputs of each yield times the good's price in the town
+  (`content::revenue`). Every sector has one output today, so it is that good's price, to the digit.
 - **A fact.** `husbandry_share_Y`: of the farms' output, the share grown where husbandry stands, at
   every mark from the first, written only while the line is laid.
 - **The inspector** says, for `improved_husbandry`, that each farm takes it up only where its
