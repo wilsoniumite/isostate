@@ -611,6 +611,26 @@ discover = { grain = "x25", tools = "x30" }
 headline = "New rotations at {town}"
 story = "Farmers around {town} sow turnips and clover in place of fallow and keep more livestock through the winter. Yields climb."
 
+# Step 4, stage 6 (docs/rules/machines.md, "Husbandry bought where it pays"): improved husbandry as an
+# improvement of the ground, bought on the share of farms where its yearly cost pays, read only under
+# `machines.husbandry_bought`. Every number is to be read from history first (docs/designs/husbandry.md),
+# and none is written here until it is; until then the switch is refused.
+#   known_by  the idea a town knows it by.
+#   lift      by sector, what it multiplies output by (1 + lift). The farm's is NOT READ YET: it wants the
+#             whole farm's output and its hands an acre, with and without the rotation. The pasture's is none:
+#             no source gives permanent grass a lift from the rotation (Allen, "The nitrogen hypothesis", 2004
+#             working paper, pp. 2 and 17).
+#   buys      by good, what a farm that keeps it up buys a unit of its output: grain for the seed of roots and
+#             clover and for the stock lost, clay for marl, lime for lime. NOT READ YET: of the seed only its
+#             amount is read (clover, 10 lb an acre: Young, Farmer's Tour through the East of England, 1771,
+#             vol. 2, p. 4), of the marl its amount and life (60 to 100 loads an acre, about 20 years: vol. 2,
+#             pp. 154-155), and of neither the price.
+#   Enclosure is no condition of the rotation and drainage is an improvement of its own (Allen, Enclosure
+#   and the Yeoman, 1992, ch. 1, pp. 15-16): neither is bought here.
+[[improvement]]
+name = "husbandry"
+known_by = "improved_husbandry"
+
 [[tech]]
 name = "farm_machinery"
 stage = 0

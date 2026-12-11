@@ -629,7 +629,8 @@ town's demand counts what the improved farms grow, as for farm machinery.
 The land buys the chemicals with its machinery, at the day's fill, out of its
 revenue; the books count them among the land's inputs. Each sector has three
 columns in the machines standing now (`SLOTS`): the farm's machinery,
-nitrogen and breeding, and the pasture's breeding.
+nitrogen and breeding, and the pasture's breeding. (Four since 11 December
+2026: the fourth is husbandry's, under its switch; see below.)
 
 On islands 1 to 8, six families, to 2050 (`isostate-core sweep --seeds 1-8
 --rules game --families 6 --end-year 2050`), the share of the farms' output
@@ -657,6 +658,75 @@ output in 1950 and 1970 on islands 1 to 8. What holds it there is the rule
 of point 1 at these prices, not the works. Kept by every farm that knows of
 it (the lab below), it lifts the farms' output a hand but hardly the wage.
 `tests/land_century.rs` holds the table at both stages and the sums above.
+
+## Husbandry bought where it pays
+
+*Step 4, stage 6, built on 11 December 2026 and asleep: `machines.husbandry_bought`, off in
+`default_params()`, left out of params.json while off, and fixed when the island is made.*
+
+Today a town's farms and pastures get improved husbandry's whole lift for free, the moment the town
+hears of it: `econ::sector_tfp` multiplies their output by `1 + husbandry_boost × know`, with
+`husbandry_boost` = 0.6, and nobody pays for the turnip and clover seed, the marl or the extra
+stock. With ideas by sea on history's table the rotation's year abroad is 1730, so the whole lift
+would land in the island's first years at no cost.
+
+Under the switch husbandry is what nitrogen and breeding are: an improvement of the ground, bought
+by the rule of point 1 on the share of farms that know of it and where its yearly cost pays, and
+standing for years as a machine does (point 2). One rule goes and none comes in: `sector_tfp`
+does not read `husbandry_boost`. Its lift and what it buys are not written in the code but on its
+own line in the content (`[[improvement]]` in `data/content.toml`, `Content::improvements`), laid
+only under the switch, in a form nitrogen and breeding can take later:
+
+| | where | known as | adds | bought a unit of output |
+|---|---|---|---|---|
+| nitrogen | farms | the nitrogen works is known in the town | up to 0.6 | 0.03 fertiliser |
+| breeding and sprays | farms; pastures | the invention `breeding` is known | up to 0.5 on the farm, 0.4 on the pasture | 0.02 chemicals |
+| husbandry (under the switch) | farms; not pastures | the technique `improved_husbandry` is known | its line's lift: **not read yet** | its line's goods (grain for seed and stock, clay for marl, lime): **not read yet** |
+
+What changed in the rule to carry it:
+
+- **A fourth column.** `SLOTS` is 4: the farm's machinery, nitrogen, breeding and husbandry. The
+  fourth stays empty while the switch is off, and nothing hashed or written to the record reads the
+  shape of the machines standing (saved games keep orders, not the state), so off is the game to
+  the digit. An improvement read from the content takes the columns after those the code's own
+  uses take on its sector (`machines::improvement_column`).
+- **Several goods.** A use the code writes buys one good. An improvement read from the content buys
+  every good on its line: its cost is the sum, what the improved farms buy is each good for their
+  own output, and in `end_month` it stands as far as the least supplied of its goods allows.
+- **Revenue through one function.** Every use's gain reads what a unit of the sector's output
+  fetches through `econ::sector_revenue`: today the price of the sector's one good in the town,
+  the same number to the digit. It is interface 1's revenue (`docs/designs/core-interfaces.md`), and
+  the piece that reads the sectors' outputs from the content (roles, part 2) takes it over.
+- **A fact.** `husbandry_share_Y`: of the farms' output, the share grown where husbandry stands, at
+  every mark from the first, written only while the line is laid.
+- **The inspector** says, for `improved_husbandry`, that each farm takes it up only where its
+  yearly cost pays, while the switch is on.
+
+**Refused, twice.** The switch is refused while `machines.enabled` is off: husbandry is bought by
+this rule, and the game does not run without the lift. And it is refused while husbandry's line has
+no lift read from a source. **That is where it stands.** The sources were read first
+(`docs/designs/husbandry.md`, written before any of this code): the cost could be read only in
+part (how much clover seed and marl an acre, and how long a marling lasts, but not their prices,
+nor the stock's loss), and the lift not at all. No work that could be opened gives, for the same
+farms, both the output and the hands of an acre with and without the rotation. What they do give
+points one way: in corn alone an arable acre gave about the same with the rotation as without (the
+four-course takes the corn from two thirds of the land to half, and the rotation added about five
+bushels an acre to the wheat and the barley), and the rotation's gain was fodder, that is the
+stock, a second output of the farm that waits for interface 1. No stand-in was put on the line;
+the page says what is still to read and where.
+
+`tests/husbandry.rs` holds it: off, the switch is not written and nothing is laid; with the
+machines off, or with no lift on the line, the switch is refused; on, with a line of the test's own
+(today's 0.6 on the farm, and grain and clay bought, numbers of the test and no history's), setting
+`husbandry_boost` to 0 or to 5 moves nothing in two years of island 3, no farm keeps husbandry where
+its gain is below its cost, every farm that knows it keeps it where its gain is `1 + adopt_span`
+times its cost, a town that does not know it keeps none, and it stands as far as its scarcest good.
+
+**What the measure waits on.** The brief's measure (husbandry's share against the town's know,
+the wage in grain by decade 1760 to 1850 off and on, with and without ideas by sea on history's
+table) is run once the line has its lift. **What is left for the move** (step 4's move, when the
+staging switches go): delete `econ::sector_tfp`'s lift, `husbandry_boost` and this switch, and in
+stage 4 move nitrogen and breeding onto the line's form.
 
 ## The ceiling's ramp: a stand-in
 

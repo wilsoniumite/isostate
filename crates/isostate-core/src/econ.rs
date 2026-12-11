@@ -195,7 +195,9 @@ pub fn sector_tfp(st: &State, C: &Content, P: &Params, sec: usize, town: usize, 
     let k = &st.know;
     let mut mult = st.tools_mult[town];
     let ag = name == "farm" || name == "pasture";
-    if ag {
+    // under `machines.husbandry_bought` husbandry is bought where it pays, from
+    // its line in the content (`machines::uses`), and this free lift is not read
+    if ag && !P.machines.husbandry_bought {
         mult *= 1.0 + P.husbandry_boost * k[(town, st.t_husb)];
     }
     // machines (docs/rules/machines.md): bought where they pay, and better with the steel poured
@@ -215,6 +217,18 @@ pub fn sector_tfp(st: &State, C: &Content, P: &Params, sec: usize, town: usize, 
     let rails = use_wagon * P.wagon_input;
     let unit_cost = mach * price[(town, gm)] + rails * price[(town, gr)];
     (mult, mach, rails, unit_cost)
+}
+
+/// What a unit of land sector `sec`'s output fetches in `town` at these
+/// prices: the one function every machine and improvement on the land reads
+/// its gain through (`machines::uses`). Today a sector makes one good and this
+/// is that good's price in the town, the same number to the digit as before.
+/// It is the sector's revenue of interface 1 (docs/designs/core-interfaces.md):
+/// when the sectors' cards list several outputs (roles, part 2), it becomes
+/// the sum of each output's yield times what it fetches, and that piece takes
+/// it over.
+pub fn sector_revenue(C: &Content, sec: usize, town: usize, price: &Mat) -> f64 {
+    price[(town, C.sector_good[sec])]
 }
 
 /// Land rent goes to the landlords of a town, or to the common fund.

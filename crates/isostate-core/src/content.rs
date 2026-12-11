@@ -164,6 +164,11 @@ pub struct Content {
     /// `data/abroad.toml` as built in, or the file `abroad.file` names, laid
     /// as the run begins (`tree::content`). Read only while ideas come by sea.
     pub abroad: crate::abroad::Table,
+    /// MACHINES (docs/rules/machines.md, "Husbandry bought where it pays"): the
+    /// improvements of the ground read from their lines (`[[improvement]]`),
+    /// laid as the run begins (`tree::files`) only under
+    /// `machines.husbandry_bought`; empty otherwise.
+    pub improvements: Vec<crate::machines::Improvement>,
 }
 
 /// When a good begins (the content's `begins`, docs/rules/goods.md).
@@ -552,6 +557,7 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
         m_ground_history: methods.iter().map(|d| d.ground_history.unwrap_or(0.0)).collect(),
         tasks: Default::default(),
         abroad: crate::abroad::table().clone(),
+        improvements: Vec::new(),
     };
     for s in sectors {
         c.sector_good.push(good(&s.good)?);
