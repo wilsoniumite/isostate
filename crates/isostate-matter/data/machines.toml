@@ -1,0 +1,550 @@
+# Machinery as a template, and the machines that take tasks (docs/designs/matter-machines.md).
+#
+# Read by src/machines.rs (`write_machinery`, `write_task_machines` and `table`) with include_str!. Written
+# on 11 December 2026, before any run that printed a price: every number below is either read from a source
+# opened that day (its id in `src`, the source listed at the foot of this head) or marked as estimated, with
+# the reason, in `est`. Nothing is read from the game's data/tasks.toml or docs/rules/tasks.md (the core's
+# sizing is the ruler these machines are set against), nor from this crate's data/inventions.toml, whose
+# bills were written from memory.
+#
+# Machinery: `[[kind]]`, one kilogram of finished machinery of a kind, built of
+#   cast      kilograms of castings in a kilogram of machinery (cast iron, from the cupola already in
+#             mat:cast_iron's route "remelt in a cupola", taken at `[casting]`'s metal a kilogram)
+#   forged    kilograms of forgings (wrought iron, or steel of 0.25 per cent carbon: two rows)
+#   chips     kilograms cut away by machining a kilogram of machinery (prod:machining:*, by the hardness of
+#             what is cut: cast iron and steel medium, wrought iron soft)
+#   bearings  kilograms of bronze (and a row of brass) for brasses and bushes
+#   belts     kilograms of leather for belts and bands
+#   fit_h     hours of fitting and erecting a kilogram (labour; plant half of it, as matter's build_hours)
+#   timber    the share of the castings that a timber frame may stand for, in a row of its own that the
+#             capability allows from 1750: a frame of equal stiffness at the same depth, its mass in proportion
+#             to density over Young's modulus (hardwood against cast iron, from data/materials.toml)
+# Shaping hours (moulding and dressing the castings, smithing the forgings) are matter's build_hours of the
+# metal (25 hours a tonne over its workability).
+#
+# Machines: `[[machine]]`, one machine built and erected (`prod:machine:<key>`), with
+#   use       the game's use it stands for, spelt as data/tasks.toml spells it; a machine before 1901 names
+#             the nearest use, whose `from`, `reach`, `pace` and `cap` matter-labour copies
+#   class     haul, tend, clerk, judge or presence
+#   on        where it works, in the words of data/tasks.toml's `on`: "works", a land sector, "carting"
+#   found     the year history shows it at work, from `src`
+#   did       what one machine did when found, as the source says it
+#   hands     the hands of its class one machine did the work of when found, before its own minders
+#   life      years
+#   kw        its power, kW (for the run and, where electric, its motors)
+#   run       energy goods a month: [good, MJ], work (prod:work:steam, prod:work:ic, or work from any
+#             source), or electricity; never a fuel. A month's run is kw x load x hours a month run x 3.6
+#   minders   worker-months a month of minding one machine
+#   rented    true for a use with no plant: its product is a month of the thing, rented, and its run names
+#             that product
+#   keyed     true where matter already writes this work as keyed rows (the tractor and the combine on the
+#             crops, living.rs; the lorry in carriage, carriage.rs): priced for the table only
+#   bill      [good, quantity]: mat:KEY and prod:machinery:KIND in kilograms; "motor:INSULATION" in kW of
+#             electric motor, written by matter's own rule for motors (write_engines: 1 / (0.05 x 1.2 T x
+#             sqrt((T_max - 40) / 50)) kg a kW, 30 per cent copper wire, 60 iron, 5 insulation, 5 cast iron);
+#             "part:KEY" in units of a part matter does not write by this stage (`[[part]]`, below)
+#   erect_h   hours to put it together and set it up, beyond the shaping hours of its materials (matter's
+#             build_hours) and the fitting already inside its machinery
+#   keys      know-how its bill needs (the materials' own keys are on their rows)
+#   est       which of its numbers are estimates, and why
+#
+# Sources (`src`), each opened and read on 11 December 2026:
+#   eb1911-cranes   Encyclopaedia Britannica, 11th edition (1911), "Cranes", vol. 7.
+#                   https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Cranes
+#                   Hand cranes: four men raise 1 ton 9 ft a minute (9 ton-ft a minute). Steam cranes: the
+#                   engines of a 10-ton crane indicate about 60 horsepower; lift V = 30 + 200/T ft a minute
+#                   at T tons. Electric cranes: V = 3 + 85/T; one brake horsepower of motor for every 10
+#                   foot-tons a minute at the hook; the motors' load factor 1/3 to 1/6.
+#   eb1911-coal     Encyclopaedia Britannica, 11th edition (1911), "Coal", section "Coal-cutting machines".
+#                   https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Coal
+#                   Firth's pick machine: about 15 cwt; at 60 yds a shift of 6 hours, holing about 3 ft deep,
+#                   the work of twelve average men; driven by compressed air. American chain machines: 20 to
+#                   22 cwt, mostly electric, up to 35 hp; 120 to 150 sq ft of undercut an hour.
+#   eb1911-motor    Encyclopaedia Britannica, 11th edition (1911), "Motor Vehicles" (commercial vehicles).
+#                   https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Motor_Vehicles
+#                   Heavy motor-cars run at 5 to 12 miles an hour; lorries of 16 and 20 hp, loads of 30
+#                   cwt to 6 tons.
+#   fairbairn-1863  William Fairbairn, Treatise on Mills and Millwork, Part II (1863), p. 6-9: cast iron took
+#                   the place of wood in mill gearing at the end of the eighteenth century; teeth once chipped
+#                   and filed are now cut by machine. p. 172: on the self-acting mule one man with two or
+#                   three boys works 1,600 spindles, against 600 on hand mules.
+#                   https://archive.org/details/treatiseonmillsm02fair
+#   wp-fairbairn-crane  Wikipedia, "Fairbairn steam crane" (page of 14 May 2026): patented in 1850, the first
+#                   a batch of six for the Admiralty at Keyham and Devonport lifting 12 tons; the Bristol crane
+#                   of 1878 lifts 35 tons at 35 ft and weighs 120 tons, with a vertical boiler in its cab.
+#                   https://en.wikipedia.org/wiki/Fairbairn_steam_crane
+#   graces-west-ardsley  Grace's Guide to British Industrial History, "West Ardsley Iron and Coal Co": in 1861
+#                   the first coal-cutting machine of any practical use was introduced at West Ardsley colliery.
+#                   https://www.gracesguide.co.uk/West_Ardsley_Iron_and_Coal_Co
+#   wp-line-shaft   Wikipedia, "Line shaft": after 1900 most new installations used individual electric drives;
+#                   a line shaft's loss was typically 25 per cent. https://en.wikipedia.org/wiki/Line_shaft
+#   wp-fordson      Wikipedia, "Fordson tractor": on sale 8 October 1917; a 20 hp (15 kW) engine; a government
+#                   test found ploughing with a Fordson cost $0.95 an acre against $1.46 for eight horses and
+#                   two drivers. https://en.wikipedia.org/wiki/Fordson_tractor
+#   usda-627        A. P. Yerkes and L. M. Church, Cost of Harvesting Wheat by Different Methods, US Department of
+#                   Agriculture Bulletin 627 (1918), p. 3, 12, 18-20: a 7-ft combine run by two men with about
+#                   eight horses cuts and threshes 12.4 acres in a 10-hour day, its life about 10 years; a 6-ft
+#                   binder cuts 10.9 acres a day, and two men with it cut, bind and shock.
+#                   https://archive.org/details/costofharvesting627yerk
+#   wp-model-tt     Wikipedia, "Ford Model TT": made 1917 to 1928, rated at one short ton (0.91 t), a 20 hp
+#                   engine, not more than 15 mph recommended. https://en.wikipedia.org/wiki/Ford_Model_TT
+#   wp-sholes       Wikipedia, "Sholes and Glidden typewriter": on the market 1 July 1874, at about $125.
+#                   https://en.wikipedia.org/wiki/Sholes_and_Glidden_typewriter
+#   wp-wpm          Wikipedia, "Words per minute": copying by hand about 13 words a minute; professional
+#                   typists 43 to 80. https://en.wikipedia.org/wiki/Words_per_minute
+#   wp-comptometer  Wikipedia, "Comptometer": patented 1887, eight production machines built by September
+#                   1887, the first in wooden boxes. https://en.wikipedia.org/wiki/Comptometer
+#   wp-ibm-1401     Wikipedia, "IBM 1401": announced 5 October 1959. https://en.wikipedia.org/wiki/IBM_1401
+#   brl-1961        A Third Survey of Domestic Electronic Digital Computing Systems, Ballistic Research
+#                   Laboratories report (1961), entries IBM 1401 and IBM 1620: the 1401's smallest system
+#                   3,063 lb, 2.88 kW, 4,315 transistors and 6,213 diodes; the 1620 run by one supervisor and
+#                   one programmer a shift. https://www.ed-thelen.org/comp-hist/BRL61-ibm1401.html
+#   wp-assembly-line  Wikipedia, "Assembly line": Ford's moving line began on 7 October 1913; a Model T took
+#                   12.5 man-hours before and 1 hour 33 minutes after; cars left at three-minute intervals.
+#                   https://en.wikipedia.org/wiki/Assembly_line
+#   wp-nc-history   Wikipedia, "History of numerical control": the Numericord NC5 went into operation at
+#                   Giddings & Lewis in 1955; MIT's machine of 1952 had about 250 vacuum tubes and 175 relays;
+#                   MIT's economic report of 1958 found control by tape competitive with operators.
+#                   https://en.wikipedia.org/wiki/History_of_numerical_control
+#   wp-unimate      Wikipedia, "Unimate": the first went to work in 1961 at General Motors' Inland Fisher Guide
+#                   plant, taking die castings off a line and welding them to bodies; it weighed 4,000 lb.
+#                   https://en.wikipedia.org/wiki/Unimate
+#   wp-lights-out   Wikipedia, "Lights out (manufacturing)": FANUC's works has run with its lights out since
+#                   2001, its robots unsupervised for up to 30 days, building about 50 robots in 24 hours.
+#                   https://en.wikipedia.org/wiki/Lights_out_(manufacturing)
+#   wp-hopper       Wikipedia, "Hopper (microarchitecture)" (page of 1 December 2026): the H100 launched 20
+#                   September 2022; the SXM5 form draws 700 W; 80 billion transistors on 814 mm2.
+#                   https://en.wikipedia.org/wiki/Hopper_(microarchitecture)
+# Opened and not used, or not opened (unchecked, and nothing below rests on them): the Nebraska tractor test
+# of the Fordson (1920), whose report could not be opened, so the tractor's mass is estimated; a Texas
+# bulletin and the 1954 census of agriculture's graphic summary on hours an acre of wheat, which would not
+# open; Fairbairn's Part II read in three of its seven parts for the weights of gearing, which it did not give
+# there; the 1911 Britannica's "Founding", "Typewriter" and "Mining", which gave no figure used here; Wikipedia's
+# "Steam crane", "Mechanical stoker", "Combine harvester", "Unimation", "Numerical control" and "Crane
+# (machine)", read for what is used above and giving nothing more.
+#
+# Machines the brief named and the sources left out: haulage below ground by engine and rope (no opened
+# source gave the year it was at work); the mechanical stoker (the opened source puts it on locomotives
+# after 1900, where no use of the game works); the steam crane is the hoist's own machine, so it is not
+# written twice.
+
+[casting]
+# cast iron taken for a kilogram of good casting: the runners and risers go back to the cupola, so what is
+# lost is the melting loss and the castings scrapped. Estimated, because no opened source gave a yield.
+metal = 1.10
+
+[forging]
+# wrought iron or steel taken for a kilogram of forging: scale and crop ends. Estimated, as above.
+metal = 1.15
+
+# The kinds' names are kept as first written: later pieces add kinds and never rename one.
+[[kind]]
+key = "mill_gearing"
+name = "mill gearing: wheels, shafts and their bearings"
+cast = 0.70
+forged = 0.27
+chips = 0.05
+bearings = 0.02
+belts = 0.01
+fit_h = 0.03
+timber = 1.0
+src = ["fairbairn-1863"]
+est = "the split by weight, the chips and the fitting hours are estimated, because the opened part of Fairbairn gave no weights; that wheels were cast and could be of wood before about 1800 is his"
+
+[[kind]]
+key = "textile_frame"
+name = "a textile frame: a spinning frame, a mule or a loom"
+cast = 0.50
+forged = 0.40
+chips = 0.10
+bearings = 0.02
+belts = 0.02
+fit_h = 0.10
+timber = 0.8
+src = []
+est = "estimated throughout, because no opened source gave a frame's weight or its parts: spindles and rollers forged, framing cast or of timber, bands of leather"
+
+[[kind]]
+key = "machine_tool"
+name = "a machine tool: a lathe, a planer or a drill"
+cast = 0.80
+forged = 0.15
+chips = 0.15
+bearings = 0.03
+belts = 0.02
+fit_h = 0.08
+timber = 0.5
+src = []
+est = "estimated throughout, because no opened source gave a machine tool's weight by part: a cast bed and headstock, forged spindles and screws, more cut away than in other machinery"
+
+[[kind]]
+key = "winding_set"
+name = "a winding or pumping set, without its engine: drums, pump work, rods and headgear"
+cast = 0.55
+forged = 0.40
+chips = 0.04
+bearings = 0.02
+belts = 0.00
+fit_h = 0.03
+timber = 1.0
+src = []
+est = "estimated throughout, because no opened source gave the weights; rods and headgear could be of timber"
+
+[[kind]]
+key = "general"
+name = "machinery in general: the game's machinery good, the mean of the four kinds above"
+cast = 0.64
+forged = 0.30
+chips = 0.085
+bearings = 0.0225
+belts = 0.0125
+fit_h = 0.06
+timber = 0.825
+src = []
+est = "the mean of the four kinds, each estimated"
+
+# Parts matter does not write by this stage (they are inventions of the top layer, written after these
+# rows): each written as its nearest materials and hours, estimated, so that a price stays finite.
+[[part]]
+key = "vacuum_tube"
+invention = "inv:vacuum_tube"
+bill = [["mat:glass", 0.03], ["mat:nickel", 0.005], ["mat:wire_copper", 0.002]]
+hours = 0.25
+reason = "a valve is a glass envelope, a nickel plate and copper leads; its making by hand, a quarter of an hour, is a round guess"
+
+[[part]]
+key = "relay"
+invention = "none: no invention writes a relay"
+bill = [["mat:wrought_iron", 0.08], ["mat:wire_copper", 0.02], ["mat:brass", 0.005]]
+hours = 0.2
+reason = "an electromagnet of iron and copper wire with brass contacts, of a telephone exchange's size"
+
+[[part]]
+key = "transistor"
+invention = "inv:transistor"
+bill = [["mat:steel_010", 0.0005], ["mat:wire_copper", 0.0002], ["mat:silicon_electronic", 0.00001]]
+hours = 0.02
+reason = "a die a few millimetres across with its losses, in a metal can with copper leads; the 1401's were of germanium, written as silicon, which matter writes"
+
+[[part]]
+key = "diode"
+invention = "inv:transistor (the nearest)"
+bill = [["mat:glass", 0.0003], ["mat:wire_copper", 0.0002], ["mat:silicon_electronic", 0.000005]]
+hours = 0.01
+reason = "half a transistor's die in a glass case"
+
+[[part]]
+key = "chip"
+invention = "inv:microprocessor (or inv:gpu for an accelerator)"
+bill = [["mat:silicon_electronic", 0.002], ["mat:wire_copper", 0.005], ["mat:aluminium", 0.01]]
+hours = 0.5
+reason = "a die of a few square centimetres with its losses, its package and its share of the board; the hours stand for the clean room's work, a round guess"
+
+# ---------------------------------------------------------------------------------------------- haul
+
+[[machine]]
+key = "hoist"
+use = "hoist"
+name = "a steam crane of 10 tons in the works"
+class = "haul"
+on = ["works"]
+found = 1850
+did = "a 10-ton steam crane lifts 50 ft a minute at its load (500 ton-ft), where four men at a hand crane raise 9 ton-ft a minute"
+hands = 222.0
+life = 30.0
+kw = 45.0
+run = [["prod:work:steam", 8424.0]]
+minders = 1.0
+keyed = false
+bill = [["mat:wrought_iron", 13000.0], ["mat:cast_iron", 11000.0], ["prod:machinery:general", 5000.0], ["mat:hardwood", 300.0]]
+erect_h = 2000.0
+keys = ["steam_engine"]
+src = ["wp-fairbairn-crane", "eb1911-cranes"]
+est = "the mass (the Bristol crane's 120 tons for 35 scaled to 10, less a seventh for its engine and boiler, which are in matter's work rows) and its split; the life; the driver as its one minder; the run at a quarter of the time, the electric crane's load factor taken for steam; the erecting hours. hands = 4 x 500 / 9: the lifting of a hand crane's gang, at the same share of the time"
+
+[[machine]]
+key = "electric_drive"
+use = "electric_drive"
+name = "an electric travelling crane of 10 tons in the works"
+class = "haul"
+on = ["works"]
+found = 1900
+did = "a 10-ton electric crane lifts 11.5 ft a minute at its load (115 ton-ft), where four men at a hand crane raise 9"
+hands = 51.0
+life = 25.0
+kw = 17.0
+run = [["electricity", 3182.0]]
+minders = 1.0
+keyed = false
+bill = [["mat:steel_025", 8000.0], ["prod:machinery:general", 2000.0], ["motor:cotton", 17.0]]
+erect_h = 800.0
+keys = ["electricity"]
+src = ["wp-line-shaft", "eb1911-cranes"]
+est = "the girder's and the crab's mass; the travel motors, taken as much again as the hoisting motor's 8.6 kW (one brake horsepower for each 10 foot-tons a minute); the life; the minder; the erecting hours. The year is when individual electric drives became the rule in new works"
+
+[[machine]]
+key = "cutter"
+use = "cutter"
+name = "an electric chain coal cutter"
+class = "haul"
+on = ["coalmine"]
+found = 1911
+did = "undercuts 120 to 150 sq ft an hour; a man holes about 7.5 sq ft an hour (Firth's machine, 60 yds 3 ft deep in 6 hours, did the work of twelve)"
+hands = 18.0
+life = 10.0
+kw = 26.0
+run = [["electricity", 9734.0]]
+minders = 2.0
+keyed = false
+bill = [["prod:machinery:general", 574.0], ["mat:steel_080", 100.0], ["motor:cotton", 26.0], ["mat:wire_copper", 30.0], ["mat:natural_rubber", 20.0]]
+erect_h = 50.0
+keys = ["electricity"]
+src = ["eb1911-coal"]
+est = "the split of its 1,067 kg (motors by matter's rule, cutter chain of hard steel, a trailing cable of copper in rubber, the rest machinery); the life; two minders; the run at half the time; the year, which is the source's own (the machine at work by 1911 at the latest)"
+
+[[machine]]
+key = "coal_cutter"
+use = "cutter"
+name = "Firth's pick machine, worked by compressed air"
+class = "haul"
+on = ["coalmine"]
+found = 1861
+did = "holes 60 yds about 3 ft deep in a shift of 6 hours, the work of twelve average men"
+hands = 12.0
+life = 10.0
+kw = 33.0
+run = [["prod:work:steam", 12355.0]]
+minders = 2.0
+keyed = false
+bill = [["prod:machinery:general", 540.0], ["mat:wrought_iron", 200.0], ["mat:steel_080", 22.0]]
+erect_h = 40.0
+keys = ["steam_engine"]
+src = ["graces-west-ardsley", "eb1911-coal"]
+est = "the split of its 762 kg; the run, 10 kW at the pick from an engine at the surface through air at three tenths, half the time; two minders; the life"
+
+[[machine]]
+key = "tractor"
+use = "tractor"
+name = "a Fordson tractor"
+class = "haul"
+on = ["farm"]
+found = 1917
+did = "ploughing, one tractor and its driver did the work of eight horses and two drivers"
+hands = 2.0
+life = 10.0
+kw = 15.0
+run = [["prod:work:ic", 5616.0]]
+minders = 1.0
+keyed = true
+bill = [["mat:cast_iron", 600.0], ["mat:steel_045", 300.0], ["prod:machinery:general", 300.0]]
+erect_h = 30.0
+keys = ["ic_engine"]
+src = ["wp-fordson"]
+est = "the mass, 1,200 kg without its engine, and its split, because the test report that gives the weight could not be opened; the life; the run at half its power"
+
+[[machine]]
+key = "lorry"
+use = "lorry"
+name = "a Ford Model TT lorry"
+class = "haul"
+on = ["carting"]
+found = 1917
+did = "carries 0.91 tonnes at up to 15 miles an hour, against a carter's cart of about a tonne at a walk"
+hands = 3.0
+life = 8.0
+kw = 15.0
+run = [["prod:work:ic", 4493.0]]
+minders = 1.0
+keyed = true
+bill = [["mat:steel_025", 600.0], ["prod:machinery:general", 250.0], ["mat:hardwood", 200.0], ["mat:natural_rubber", 50.0]]
+erect_h = 40.0
+keys = ["ic_engine"]
+src = ["wp-model-tt", "eb1911-motor"]
+est = "the mass without its engine and its split; hands, five times the tonne-km an hour of a cart at 3 miles an hour, taken to three for loading and waiting; the life; the run at four tenths of its power"
+
+# ---------------------------------------------------------------------------------------------- tend
+
+[[machine]]
+key = "combine"
+use = "combine"
+name = "a horse-drawn combine of 7 ft"
+class = "tend"
+on = ["farm"]
+found = 1918
+did = "two men and about eight horses cut and thresh 12.4 acres a day, where two men with a 6-ft binder cut, bind and shock 10.9, and threshing is still to do"
+hands = 4.2
+life = 10.0
+kw = 4.0
+run = [["work", 2995.0]]
+minders = 2.0
+keyed = true
+bill = [["mat:hardwood", 1200.0], ["mat:steel_025", 800.0], ["mat:cast_iron", 500.0], ["prod:machinery:general", 1000.0]]
+erect_h = 200.0
+keys = ["reaper"]
+src = ["usda-627"]
+est = "the mass and its split; the threshing of 12.4 acres by the older way, 1.9 men's days, of the 4.2 hands (2.3 are the source's); eight horses at half a kilowatt each; the year is the bulletin's, the machines at work in the harvests it surveyed"
+
+[[machine]]
+key = "moving_line"
+use = "moving_line"
+name = "Ford's moving assembly line"
+class = "tend"
+on = ["works"]
+found = 1913
+did = "a Model T took 12.5 man-hours before and 1.55 after, a car leaving every three minutes"
+hands = 219.0
+life = 15.0
+kw = 30.0
+run = [["electricity", 17971.0]]
+minders = 2.0
+keyed = false
+bill = [["mat:steel_025", 20000.0], ["prod:machinery:general", 5000.0], ["motor:cotton", 30.0]]
+erect_h = 3000.0
+keys = ["electricity"]
+src = ["wp-assembly-line"]
+est = "the line's mass, motors and minders; the life. hands = (12.5 - 1.55) man-hours a car x 20 cars an hour"
+
+[[machine]]
+key = "automatic_machine"
+use = "automatic_machine"
+name = "a machine tool controlled by tape"
+class = "tend"
+on = ["works"]
+found = 1955
+did = "control by tape was found competitive with operators"
+hands = 2.0
+life = 15.0
+kw = 20.0
+run = [["electricity", 7488.0]]
+minders = 0.5
+keyed = false
+bill = [["prod:machinery:machine_tool", 8000.0], ["mat:steel_010", 500.0], ["motor:cotton", 20.0], ["part:vacuum_tube", 250.0], ["part:relay", 175.0]]
+erect_h = 500.0
+keys = ["electricity"]
+src = ["wp-nc-history"]
+est = "hands, two, because the source says only competitive; the mass; its controls taken as MIT's of 1952; the minders; the life"
+
+[[machine]]
+key = "robot"
+use = "robot"
+name = "a Unimate robot arm"
+class = "tend"
+on = ["works"]
+found = 1961
+did = "took die castings off a line and welded them to bodies, a task dangerous for the hand it took"
+hands = 1.0
+life = 10.0
+kw = 7.5
+run = [["electricity", 3370.0]]
+minders = 0.1
+keyed = false
+bill = [["mat:steel_045", 1200.0], ["mat:cast_iron", 200.0], ["prod:machinery:general", 300.0], ["motor:cotton", 7.5], ["mat:wire_copper", 20.0], ["part:transistor", 500.0]]
+erect_h = 300.0
+keys = ["electricity"]
+src = ["wp-unimate"]
+est = "the split of its 1,814 kg; hands, one, the man at the casting machine; the pump's motor and its controls; the minders; the life"
+
+[[machine]]
+key = "lights_out_line"
+use = "lights_out_line"
+name = "a cell of robots that runs with its lights out"
+class = "tend"
+on = ["works"]
+found = 2001
+did = "runs unsupervised for up to 30 days, building about 50 robots in 24 hours"
+hands = 30.0
+life = 8.0
+kw = 60.0
+run = [["electricity", 78840.0]]
+minders = 0.2
+keyed = false
+bill = [["mat:steel_045", 8000.0], ["mat:aluminium", 1000.0], ["prod:machinery:general", 1000.0], ["motor:cotton", 60.0], ["mat:wire_copper", 200.0], ["part:chip", 100.0]]
+erect_h = 2000.0
+keys = ["electricity"]
+src = ["wp-lights-out"]
+est = "a cell of ten arms, its mass, motors, chips and minders; hands, thirty, round the clock; the run at half its power for 730 hours a month; the life"
+
+# --------------------------------------------------------------------------------------------- clerk
+
+[[machine]]
+key = "typewriter"
+use = "office_machines"
+name = "a Sholes and Glidden typewriter"
+class = "clerk"
+on = ["works"]
+found = 1874
+did = "a typist writes 43 to 80 words a minute where a hand copies about 13"
+hands = 3.3
+life = 15.0
+kw = 0.0
+run = []
+minders = 1.0
+keyed = false
+bill = [["mat:cast_iron", 8.0], ["mat:steel_080", 4.0], ["mat:hardwood", 3.0]]
+erect_h = 60.0
+keys = []
+src = ["wp-sholes", "wp-wpm"]
+est = "the mass and its split; the hours of making; the life; the speeds are today's, not 1874's"
+
+[[machine]]
+key = "office_machines"
+use = "office_machines"
+name = "a Comptometer adding machine"
+class = "clerk"
+on = ["works"]
+found = 1887
+did = "keyed adding; the source gives no speed against the pen"
+hands = 3.0
+life = 15.0
+kw = 0.0
+run = []
+minders = 1.0
+keyed = false
+bill = [["mat:hardwood", 3.0], ["mat:brass", 3.0], ["mat:steel_080", 2.0]]
+erect_h = 100.0
+keys = []
+src = ["wp-comptometer"]
+est = "hands, three, because no opened source gave its speed; the mass and its split; the hours; the life"
+
+[[machine]]
+key = "office_computing"
+use = "office_computing"
+name = "an IBM 1401, its smallest system"
+class = "clerk"
+on = ["works"]
+found = 1959
+did = "commercial data processing; the source gives no count of the clerks it took"
+hands = 20.0
+life = 8.0
+kw = 2.88
+run = [["electricity", 2157.0]]
+minders = 2.0
+keyed = false
+bill = [["mat:steel_010", 900.0], ["mat:wire_copper", 150.0], ["mat:aluminium", 50.0], ["prod:machinery:general", 200.0], ["part:transistor", 4315.0], ["part:diode", 6213.0]]
+erect_h = 2000.0
+keys = ["electricity"]
+src = ["wp-ibm-1401", "brl-1961"]
+est = "hands, twenty, because no opened source gave it; the split of its 1,389 kg; the hours; the life. Its minders are the 1620's staff in the same survey"
+
+# --------------------------------------------------------------------------------------------- judge
+
+[[machine]]
+key = "models"
+use = "models"
+name = "a model, rented: one accelerator of 700 W for a month"
+class = "judge"
+on = ["works", "farm", "pasture", "forestry", "quarry", "claypit", "ironmine", "coalmine"]
+found = 2022
+did = "the source gives the accelerator, not what it did"
+hands = 1.0
+life = 4.0
+kw = 0.7
+run = [["prod:machine:models", 1.0]]
+minders = 0.0
+keyed = false
+rented = true
+bill = [["electricity", 1840.0], ["part:chip", 0.17], ["mat:steel_010", 0.5], ["mat:wire_copper", 0.05]]
+erect_h = 2.0
+keys = ["electricity"]
+src = ["wp-hopper"]
+est = "rented, so its product is a month of one accelerator's service: its electricity (700 W round the clock) and a 48th of the accelerator (eight chips: its die of 814 mm2 and its memory) and its share of a server over four years; hands, one, because no opened source says; the hours of the firm that rents it"
