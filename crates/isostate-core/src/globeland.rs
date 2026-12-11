@@ -91,7 +91,31 @@ pub struct GlobeParams {
     pub lat: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub lon: Option<f64>,
+    /// The planet's lowland, "arcshore" (docs/designs/globe.md, "The arms
+    /// measured together"): the six settings of `ARCSHORE` laid on the
+    /// planet's after its knobs. Off, born off: the planet is the one it
+    /// was, to the bit, and its file keeps its name. On, the settings differ,
+    /// so the planet is another and is kept under a name of its own
+    /// (`cache_path`). Played under the experimental rules
+    /// (`experimental.rs`); written only when on.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub arcshore: bool,
 }
+
+/// The planet's lowland as measured on 11 December 2026 (lowland-d, the arm
+/// called "arcshore"): the plates' arcs yield sooner and stand no higher
+/// than their neighbours, the arcs' rock is narrower, the deltas build fronts
+/// in the 500 m wear, the rivers fill their own drowned valleys, and the
+/// ice-age sea falls in a sawtooth. Deep time's deltas and the noises are
+/// left as they are. Each is a name of `isostate_globe::Settings::set`.
+pub const ARCSHORE: [(&str, &str); 6] = [
+    ("arc_yield_km", "0.8"),
+    ("arc_bump_m", "0"),
+    ("rock.arc_km", "0.4"),
+    ("wear.delta", "true"),
+    ("ice.river_fill", "true"),
+    ("ice.sawtooth", "true"),
+];
 
 impl GlobeParams {
     /// The game's land: a piece of a globe, no knob turned. (`Default` stays
@@ -111,12 +135,18 @@ impl GlobeParams {
         *self == GlobeParams::default()
     }
 
-    /// The planet's settings: the default's with every knob named turned.
+    /// The planet's settings: the default's with every knob named turned,
+    /// and the lowland's laid on them where `arcshore` is on.
     pub fn settings(&self) -> Result<Settings, String> {
         let mut s = Settings::default();
         for (key, &v) in &self.knobs {
             let k = isostate_globe::knobs::knob(key).ok_or_else(|| format!("the globe has no knob called {key:?}; its knobs are {}", knob_names()))?;
             k.set(&mut s, v);
+        }
+        if self.arcshore {
+            for (name, v) in ARCSHORE {
+                s.set(name, v).map_err(|e| format!("land.globe.arcshore: {e}"))?;
+            }
         }
         Ok(s)
     }
