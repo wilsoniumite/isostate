@@ -1183,3 +1183,6 @@ Faults found since 19 November 2026 that wait for a round of mending, one to a l
 - measure.py classes any coil through a link's first or last sample as the point's, some km long and untested (landfall 1850: 6 km in 6 links) (from night/g-rail-radius-on, 2026-12-11)
 - Processor time per area swings about 18 per cent with load: the same main program took 82.0 s and 96.4 s on planet 6 settled (times-raw.txt) (from night/g-rail-radius-on, 2026-12-11)
 - On planet 6 settled, link 18979 is not found under the radius alone and becomes a spiral with a bill of 6.9 million hand-months under the fix (mended.py) (from night/g-rail-radius-on, 2026-12-11)
+- Ideas cards still use singular verbs and 'it' for plural labels: island_ideas.rs 244-513, inspect.rs 859-963; seen reading the code (from night/g-polish-round, 2026-12-11)
+- Saves made before this branch will report changed rules (save::rules_id prints the content, which gained tech_plural); seen in save.rs (from night/g-polish-round, 2026-12-11)
+- Script step tip: did not open the experimental sign's tooltip; seen in 2-experimental-card picture taken with tip: (identical to the plain one) (from night/g-polish-round, 2026-12-11)
