@@ -2,6 +2,10 @@
 
 What changed for a player in each marked version, the newest first. The game shows the newest version's part at the head of its What's new card (H, then What's new), and the version's page on GitHub begins with it (docs/RELEASING.md). Each point is a bold lead and a few short sentences, in the interface's own words (docs/designs/words.md). The account of the work day by day is [DEVLOG.md](DEVLOG.md), which the same card lists below.
 
+## 0.4.1
+
+**Experimental rules.** A new choice on the start page, Rules: Game or Experimental. Experimental turns on the newest systems before they are the game's: the lowland, technology by sea, technology by its causes, history's acts and firms reviewed month by month. They have not passed the game's checks yet. Their planet is another, made the first time. It is off unless you choose it, and a saved game remembers it. In the game: the start page, Rules.
+
 ## 0.4.0
 
 **Climbs above 1,500 m.** Canals and railways now pay for every metre they climb, above 1,500 m too. No more canals on high plateaus.

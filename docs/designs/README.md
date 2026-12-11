@@ -54,6 +54,10 @@ partly. Each says at its head what it is for and where it stands.
   the game uses and those it keeps out. The glossary they point to is
   `data/words.toml`, and a test of the viewer holds its terms and the firm's
   card to the rules (`words.rs`).
+- `experimental.md`: the experimental rules, one choice on the start page
+  since 11 December 2026 that plays the newest switches before they are the
+  game's: which switches are in the set and why, those left out, how to add
+  or take out one, and what the gate's eight areas showed under them.
 - `births-compare.md`: what births compare a wage to, a study of 4 December
   2026: two rules played beside the older one (the young's living against the
   living they grew up in; a child's cost in wages), on two readings of the bare

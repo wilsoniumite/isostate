@@ -4415,6 +4415,8 @@ mod tests {
         assert!(a.new && a.fresh && a.landfall);
         assert_eq!(a.switches, isostate_core::save::Switches { settlers: Some(false), ideas_by_sea: Some(true), experimental: false });
         assert_eq!(args("--ideas-by-sea off").unwrap().switches, isostate_core::save::Switches { settlers: None, ideas_by_sea: Some(false), experimental: false });
+        let a = args("--experimental").unwrap();
+        assert!(a.new && a.switches.experimental && !a.switches.plain());
         assert!(args("--landfall").unwrap().switches.plain() && args("--new").unwrap().switches.plain());
         assert_eq!(args("--settlers no").err().unwrap(), "--settlers takes on or off, not no");
         assert_eq!(args("--settlers").err().unwrap(), "--settlers needs a value after it");

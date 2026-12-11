@@ -839,6 +839,7 @@ mod tests {
             landfall: false,
             settlers: None,
             ideas_by_sea: None,
+            experimental: false,
             island: Default::default(),
             to: None,
             orders: vec![Given { year: 1750, month: 0, order: Order::MoveSeat { town: 1 } }],
@@ -1568,6 +1569,7 @@ mod tests {
         let alone: Vec<String> = ["--landfall", "--settlers", "off", "--ideas-by-sea", "off", "--size", "1280x720"].iter().map(|s| s.to_string()).collect();
         assert_eq!(new_game_args(&alone, 7, 6, true, true), ["--size", "1280x720", "--seed", "7", "--families", "6", "--new", "--sandbox", "--landfall"]);
         assert_eq!(switch_words(isostate_core::save::Switches { settlers: Some(false), ideas_by_sea: Some(false), experimental: false }), ["no settlers", "no technology from abroad"]);
+        assert_eq!(switch_words(isostate_core::save::Switches { experimental: true, ..Default::default() }), ["experimental rules"]);
         assert!(switch_words(isostate_core::save::Switches::default()).is_empty());
         assert_eq!(new_game_args(&args, 7, 6, false, false), ["--to", "1950", "--seed", "7", "--families", "6", "--new", "--family"]);
         // Begin again on a sandbox's card: a sandbox again, whether it was asked for by name or opened
