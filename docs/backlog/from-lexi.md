@@ -154,8 +154,8 @@ The trees are not what is missing: wherever Earth has a broadleaf, a conifer or 
 
 | # | What | Model, `contrib/lexi` | Rows and lineage, `contrib/lexperimental` |
 |---|---|---|---|
-| 1 | Wormwoods and sagebrush | [the eightieth round](#the-eightieth-round-11-december-2026-the-wormwoods-and-the-sagebrush-drawn) | next |
-| 2 | Camels, bison, musk ox, guanaco | after it | |
+| 1 | Wormwoods and sagebrush | [the eightieth round](#the-eightieth-round-11-december-2026-the-wormwoods-and-the-sagebrush-drawn) | [the eighty-first round](from-lexperimental.md#the-eighty-first-round-11-december-2026-the-wormwoods-and-the-sagebrush-in-the-catalogue) |
+| 2 | Camels, bison, musk ox, guanaco | next | after it |
 | 3–11 | the rest, in order | | |
 
 ## How it looks
