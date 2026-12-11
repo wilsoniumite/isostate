@@ -715,7 +715,7 @@ fn main() {
                 let at = *place.get_or_insert(chosen);
                 let img = place_picture(&w, &at);
                 img.save(&out.as_ref().unwrap().join(format!("place-{seed}-{arm}.png"))).unwrap();
-                place_pics.insert((pi, ai), (format!("planet {seed}, {arm}, {}'s place", arms[0].0), img.shrink(2)));
+                place_pics.insert((pi, ai), (format!("planet {seed}, {arm}"), img.shrink(2)));
             }
             drop((p, w, f));
             let same = against.as_ref().filter(|_| sets.is_empty()).map(|dir| {
