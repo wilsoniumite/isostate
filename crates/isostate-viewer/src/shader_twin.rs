@@ -1546,74 +1546,6 @@ mod tests {
         }
     }
 
-    /// The words WGSL keeps for itself, as naga (the shader compiler under
-    /// bevy) has them (`naga::keywords::wgsl::RESERVED`, synced with the
-    /// WGSL draft of 9 August 2025): first the keywords, then the words
-    /// reserved for later.
-    const KEYWORDS: [&str; 26] = [
-        "alias", "break", "case", "const", "const_assert", "continue", "continuing", "default", "diagnostic", "discard", "else", "enable", "false", "fn", "for", "if", "let", "loop", "override", "requires", "return", "struct", "switch", "true", "var", "while",
-    ];
-    const RESERVED: [&str; 146] = [
-        "NULL", "Self", "abstract", "active", "alignas", "alignof", "as", "asm", "asm_fragment", "async", "attribute", "auto", "await", "become", "cast", "catch", "class", "co_await", "co_return", "co_yield", "coherent", "column_major",
-        "common", "compile", "compile_fragment", "concept", "const_cast", "consteval", "constexpr", "constinit", "crate", "debugger", "decltype", "delete", "demote", "demote_to_helper", "do", "dynamic_cast", "enum", "explicit", "export",
-        "extends", "extern", "external", "fallthrough", "filter", "final", "finally", "friend", "from", "fxgroup", "get", "goto", "groupshared", "highp", "impl", "implements", "import", "inline", "instanceof", "interface", "layout", "lowp",
-        "macro", "macro_rules", "match", "mediump", "meta", "mod", "module", "move", "mut", "mutable", "namespace", "new", "nil", "noexcept", "noinline", "nointerpolation", "non_coherent", "noncoherent", "noperspective", "null", "nullptr",
-        "of", "operator", "package", "packoffset", "partition", "pass", "patch", "pixelfragment", "precise", "precision", "premerge", "priv", "protected", "pub", "public", "readonly", "ref", "regardless", "register", "reinterpret_cast",
-        "require", "resource", "restrict", "self", "set", "shared", "sizeof", "smooth", "snorm", "static", "static_assert", "static_cast", "std", "subroutine", "super", "target", "template", "this", "thread_local", "throw", "trait", "try",
-        "type", "typedef", "typeid", "typename", "typeof", "union", "unless", "unorm", "unsafe", "unsized", "use", "using", "varying", "virtual", "volatile", "wgsl", "where", "with", "writeonly", "yield",
-    ];
-
-    /// The names a shader's source gives that WGSL refuses, in order: any
-    /// word reserved for later, any name beginning `__`,
-    /// and a keyword given as the name of a value, a parameter, a field, a
-    /// function or a struct. The WESL import at the head (`import a::{b};`,
-    /// where `as`, `self` and `super` are allowed) is left out.
-    fn misnamed(src: &str) -> Vec<String> {
-        let mut out = Vec::new();
-        let mut toks = lex(src);
-        // the import statements, from `import` to their `;`
-        while let Some(s) = toks.iter().position(|t| *t == Tok::Id("import".into())) {
-            let e = toks[s..].iter().position(|t| *t == Tok::P(";")).map_or(toks.len(), |e| s + e + 1);
-            toks.drain(s..e);
-        }
-        let named = |k: usize, w: &str| -> bool {
-            // the name after `let`, `var`, `const`, `fn`, `struct`, `alias` or `override`, and a
-            // name with its type after it (`x: f32`; not the `a::b` of a path, nor a switch's
-            // `default:`)
-            let before = k.checked_sub(1).map(|j| &toks[j]);
-            let after = |d: usize| toks.get(k + d);
-            matches!(before, Some(Tok::Id(b)) if ["let", "var", "const", "fn", "struct", "alias", "override"].contains(&b.as_str()))
-                || (w != "default" && after(1) == Some(&Tok::P(":")) && after(2) != Some(&Tok::P(":")) && before != Some(&Tok::P(":")))
-        };
-        for (k, t) in toks.iter().enumerate() {
-            let Tok::Id(w) = t else { continue };
-            if RESERVED.contains(&w.as_str()) || w.starts_with("__") || (named(k, w) && KEYWORDS.contains(&w.as_str())) {
-                out.push(w.clone());
-            }
-        }
-        out
-    }
-
-    /// Every shader of the viewer's (each `.wesl` and `.wgsl` file in its
-    /// source, so a new one is read too) names nothing WGSL keeps for
-    /// itself. A name such as `from` passes every other test here and only
-    /// fails when the renderer compiles the shader, after which the ground
-    /// is simply not drawn (the ninety-third round's `in_flower` had two
-    /// parameters called `from` and `to`; Next 7 of Lexi's lists of 12
-    /// December 2026).
-    #[test]
-    fn no_shader_names_a_word_wgsl_keeps_for_itself() {
-        // the check bites: a parameter called `from`, a value called `loop`, a field called `type`
-        assert_eq!(misnamed("fn f(from: f32, to: f32) -> f32 { let loop = 1.0; return from; }"), ["from", "loop", "from"]);
-        assert_eq!(misnamed("struct S { type: f32, __x: u32 }\nimport a::{self, b as c};"), ["type", "__x"]);
-        // ...and lets pass what is only near one: a path, a keyword in its place
-        assert!(misnamed("@group(constants::MATERIAL_BIND_GROUP) @binding(1) var<uniform> paint: Paint; fn g(k: i32) { for (var f = 0; f < 3; f++) { if (true) { break; } } switch k { case 1: { return; } default: { } } }").is_empty());
-        for (path, src) in shaders() {
-            let bad = misnamed(&src);
-            assert!(bad.is_empty(), "{} names {bad:?}, which WGSL keeps for itself: the renderer would refuse the shader and leave out what it draws", path.display());
-        }
-    }
-
     /// Every shader in the viewer's source, and its text: a new one is read too.
     fn shaders() -> Vec<(std::path::PathBuf, String)> {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
@@ -1636,34 +1568,38 @@ mod tests {
     /// `bevy_shader` reads a shader's imports), so a bracket missing, a word
     /// out of place or a word WGSL keeps for itself fails here, with the line,
     /// rather than leaving out what the shader draws when the renderer is
-    /// asked for it (Next 7 of Lexi's lists of 12 December 2026). The names a
-    /// shader takes from bevy, and whether the types agree, are the
-    /// renderer's to find.
+    /// asked for it (Next 7 of Lexi's lists of 12 December 2026); and so does
+    /// a name beginning `__`, which the parser lets by. The names a shader
+    /// takes from bevy, and whether the types agree, are the renderer's to
+    /// find. (`contrib/lexi` reads the shaders for the words WGSL keeps with
+    /// the twin's own reader, as it has no parser: the parse here does that
+    /// and more.)
     #[test]
     fn every_shader_parses_as_the_renderer_parses_it() {
         let parse = |src: &str| src.parse::<wesl::syntax::TranslationUnit>().map(|_| ()).map_err(|e| e.to_string());
-        // the check bites: the ninety-third round's parameter called `from`, and a brace left open
+        // the check bites: the ninety-third round's parameter called `from`, a value called `loop`, a
+        // field called `type`, and a brace left open
         let from = parse("fn f(from: f32) -> f32 { return from; }").expect_err("a parameter called `from`");
         assert!(from.contains("reserved word"), "{from}");
+        assert!(parse("fn f(x: f32) -> f32 { let loop = x; return loop; }").is_err(), "a value called `loop`");
+        assert!(parse("struct S { type: f32 }").is_err(), "a field called `type`");
         assert!(parse("fn f(x: f32) -> f32 { return x;").is_err());
+        // (and a name beginning `__`, which the parser lets by and the renderer refuses: read with
+        // the twin's own reader)
+        let doubled = |src: &str| lex(src).into_iter().filter_map(|t| if let Tok::Id(w) = t { w.starts_with("__").then_some(w) } else { None }).collect::<Vec<_>>();
+        assert_eq!(doubled("struct S { __x: f32, x__: f32 }"), ["__x"]);
         assert_eq!(parse("import a::{b, c};\nfn f(x: f32) -> f32 { @if(SOME) { return x; } return 2.0 * x; }"), Ok(()));
-        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-        let mut read = 0;
-        for entry in std::fs::read_dir(&dir).expect("the viewer's source") {
-            let path = entry.expect("a file of the viewer's source").path();
-            if !path.extension().is_some_and(|e| e == "wesl" || e == "wgsl") {
-                continue;
-            }
-            let src = std::fs::read_to_string(&path).expect("a shader's source").replace("\r\n", "\n");
+        for (path, src) in shaders() {
+            let src = src.replace("\r\n", "\n");
             if let Err(e) = parse(&src) {
                 // the parser says where in characters; the line is easier to find
                 let at = e.split("chars ").nth(1).and_then(|r| r.split(|c: char| !c.is_ascii_digit()).next()).and_then(|n| n.parse::<usize>().ok());
                 let line = at.map(|c| src.chars().take(c).filter(|&ch| ch == '\n').count() + 1);
                 panic!("{} does not parse{}: {e}", path.display(), line.map_or(String::new(), |l| format!(" (line {l})")));
             }
-            read += 1;
+            let bad = doubled(&src);
+            assert!(bad.is_empty(), "{} names {bad:?}: WGSL keeps the names beginning `__` for itself, and the renderer would refuse the shader", path.display());
         }
-        assert!(read >= 5, "only {read} shaders were found in {}", dir.display());
     }
 
     impl V {

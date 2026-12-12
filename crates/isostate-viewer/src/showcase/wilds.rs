@@ -2162,7 +2162,7 @@ mod tests {
         let lives = what_lives(cat, &rains.counts, &dry.counts, &year.counts, place.seasons());
         eprintln!("{lives:?}");
         assert_eq!(lives[0], "animals, one drawn for 10:");
-        assert_eq!(lives.len(), 15, "{lives:?}");
+        assert_eq!(lives.len(), 1 + movers.len() + stayers.len(), "{lives:?}");
         for name in movers.iter().chain(&stayers) {
             let i = k(name);
             let when = if movers.contains(name) { format!("{} in the rains, {} in the dry season", rains.counts[i], dry.counts[i]) } else { format!("{} the year round", year.counts[i]) };
@@ -2296,7 +2296,7 @@ mod tests {
         let lives = what_lives(cat, &low.counts, &high.counts, &vec![0; cat.animals.len()], place.seasons());
         eprintln!("{lives:?}");
         assert_eq!(lives[0], "animals, one drawn for 10:");
-        assert_eq!(lives.len(), 10, "{lives:?}");
+        assert_eq!(lives.len(), 1 + nine.len(), "{lives:?}");
         for name in nine {
             let i = k(name);
             assert!(lives.contains(&format!("{name} {} at low water, {} at high water", low.counts[i], high.counts[i])), "{name}: {lives:?}");
@@ -2421,7 +2421,7 @@ mod tests {
         let lives = what_lives(cat, &summer.counts, &winter.counts, &vec![0; cat.animals.len()], place.seasons());
         eprintln!("{lives:?}");
         assert_eq!(lives[0], "animals, one drawn for 10:");
-        assert_eq!(lives.len(), 8, "{lives:?}");
+        assert_eq!(lives.len(), 1 + seven.len(), "{lives:?}");
         for name in seven {
             let i = k(name);
             let drawn = if name == "tarbagan marmot" { ", one drawn for 100" } else { "" };
@@ -2548,7 +2548,7 @@ mod tests {
         let lives = what_lives(cat, &summer.counts, &winter.counts, &vec![0; cat.animals.len()], place.seasons());
         eprintln!("{lives:?}");
         assert_eq!(lives[0], "animals, one drawn for 10:");
-        assert_eq!(lives.len(), 7, "{lives:?}");
+        assert_eq!(lives.len(), 1 + six.len(), "{lives:?}");
         for name in six {
             let i = k(name);
             assert!(lives.contains(&format!("{name} {} in summer, {} in winter", summer.counts[i], winter.counts[i])), "{name}: {lives:?}");
@@ -2690,7 +2690,7 @@ mod tests {
         // its label: how many in summer and in winter
         let lives = what_lives(cat, &summer.counts, &winter.counts, &vec![0; cat.animals.len()], place.seasons());
         eprintln!("{lives:?}");
-        assert_eq!(lives.len(), 5, "{lives:?}");
+        assert_eq!(lives.len(), 1 + four.len(), "{lives:?}");
         for name in four {
             let i = k(name);
             assert!(lives.iter().any(|l| l.starts_with(name) && l.contains(&summer.counts[i].to_string())), "{name}: {lives:?}");
@@ -2793,7 +2793,7 @@ mod tests {
         // its label: each the year round, the sloth bear every one drawn
         let lives = what_lives(cat, &rains.counts, &dry.counts, &year.counts, place.seasons());
         eprintln!("{lives:?}");
-        assert_eq!(lives.len(), 7, "{lives:?}");
+        assert_eq!(lives.len(), 1 + six.len(), "{lives:?}");
         assert!(lives.contains(&format!("sloth bear {} the year round, every one drawn", year.counts[k("sloth bear")])), "{lives:?}");
     }
 }

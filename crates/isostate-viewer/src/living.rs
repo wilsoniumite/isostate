@@ -4470,8 +4470,8 @@ mod tests {
         assert!(Site::ALL.into_iter().all(|s| most_on("Johannesburg", s) != Some("proteas and ericas")), "the highveld is not the Cape");
         assert_eq!(share("Fairbanks", "larch"), 0.0, "the tamarack is the nearctic's larch");
         // the animals: each its own region's
-        let at = |name: &str| -> Vec<&str> { cat.animals.iter().filter(|a| a.suits_place(station(name)) > 0.5).map(|a| a.name.as_str()).collect() };
-        for (name, has, not) in [
+        let at = |name: &str| animals_at(&cat, name);
+        keeps(&at, &[
             ("Fairbanks", &["moose", "coyote"][..], &[][..]),
             ("Flagstaff", &["coyote"], &["moose"]),
             ("Santa Fe", &["coyote", "pronghorn"], &["moose"]),
@@ -4483,15 +4483,7 @@ mod tests {
             ("Hokitika", &["red deer", "rabbit"], &[]),
             ("Punta Arenas", &["red deer"], &[]),
             ("Perth", &["eastern grey kangaroo"], &["koala", "swamp wallaby"]),
-        ] {
-            let here = at(name);
-            for a in has {
-                assert!(here.contains(a), "{a} at {name}: {here:?}");
-            }
-            for a in not {
-                assert!(!here.contains(a), "no {a} at {name}: {here:?}");
-            }
-        }
+        ]);
         // the stand-ins at none of the showcase's islands, but the Iberian hare at Doñana
         let stand_in = |a: &Animal| ["coyote", "pronghorn", "springbok", "sika", "bushpig", "iberian hare"].contains(&a.name.as_str()) || a.name == "red deer" && a.regions.contains(&Region::NewZealand);
         assert_eq!(cat.animals.iter().filter(|a| stand_in(a)).count(), 7);
@@ -4964,6 +4956,44 @@ mod tests {
         }
     }
 
+    /// A place or a station of the catalogue, by its name.
+    fn land<'a>(cat: &'a Catalogue, name: &str) -> &'a Place {
+        cat.place(name).or_else(|| cat.stations.iter().find(|s| s.name == name)).unwrap_or_else(|| panic!("no place or station {name}"))
+    }
+
+    /// The animals at a place or a station: those more than half suited to it.
+    fn animals_at<'a>(cat: &'a Catalogue, name: &str) -> Vec<&'a str> {
+        let p = land(cat, name);
+        cat.animals.iter().filter(|a| a.suits_place(p) > 0.5).map(|a| a.name.as_str()).collect()
+    }
+
+    /// The plants at a place or a station: those more than half suited to its months.
+    fn plants_at<'a>(cat: &'a Catalogue, name: &str) -> Vec<&'a str> {
+        let c = land(cat, name).climate();
+        cat.plants.iter().filter(|p| p.suits(&c) > 0.5).map(|p| p.name.as_str()).collect()
+    }
+
+    /// The kinds of ground a plant is kept on at a place, where it is drawn (`Catalogue::common_plants`).
+    fn kept_on(cat: &Catalogue, name: &str, plant: &str) -> Vec<Site> {
+        let row = cat.plants.iter().position(|p| p.name == plant).unwrap_or_else(|| panic!("no plant {plant}"));
+        let c = land(cat, name).climate();
+        Site::ALL.into_iter().filter(|&s| cat.common_plants(&c, s)[row]).collect()
+    }
+
+    /// Each land of `lands` has, of what `at` finds living there, every one of its first list and
+    /// none of its second: where each living thing keeps to its own lands.
+    fn keeps<'a>(at: impl Fn(&str) -> Vec<&'a str>, lands: &[(&str, &[&str], &[&str])]) {
+        for &(name, has, not) in lands {
+            let here = at(name);
+            for a in has {
+                assert!(here.iter().any(|h| h == a), "{a} at {name}: {here:?}");
+            }
+            for a in not {
+                assert!(!here.iter().any(|h| h == a), "no {a} at {name}: {here:?}");
+            }
+        }
+    }
+
     /// The large grazers of the cold and the dry (the second of the missing biota's list; Lexi, 11
     /// December 2026: "start adding"), each kept by its own land and not by its neighbour's: the
     /// bison on the plains and in the boreal north, not in Europe's wetter forest, which is the
@@ -4975,11 +5005,8 @@ mod tests {
     #[test]
     fn the_large_grazers_keep_to_their_own_lands() {
         let cat = Catalogue::standard();
-        let at = |name: &str| -> Vec<&str> {
-            let p = cat.place(name).or_else(|| cat.stations.iter().find(|s| s.name == name)).unwrap_or_else(|| panic!("no {name}"));
-            cat.animals.iter().filter(|a| a.suits_place(p) > 0.5).map(|a| a.name.as_str()).collect()
-        };
-        for (name, has, not) in [
+        let at = |name: &str| animals_at(&cat, name);
+        keeps(&at, &[
             ("Denver", &["bison"][..], &["wisent", "musk ox"][..]),
             ("Yellowknife", &["bison"], &["musk ox"]),
             ("Białowieża", &["wisent"], &["bison"]),
@@ -4995,15 +5022,7 @@ mod tests {
             ("Astrakhan", &["bactrian camel"], &["dromedary"]),
             ("Khartoum", &["dromedary"], &["bactrian camel"]),
             ("Alice Springs", &["dromedary"], &[]),
-        ] {
-            let here = at(name);
-            for a in has {
-                assert!(here.contains(a), "{a} at {name}: {here:?}");
-            }
-            for a in not {
-                assert!(!here.contains(a), "no {a} at {name}: {here:?}");
-            }
-        }
+        ]);
     }
 
     /// The big hunters of the north (the third of the missing biota's list), each kept by its own
@@ -5020,11 +5039,8 @@ mod tests {
     #[test]
     fn the_big_hunters_keep_to_their_own_lands() {
         let cat = Catalogue::standard();
-        let at = |name: &str| -> Vec<&str> {
-            let p = cat.place(name).or_else(|| cat.stations.iter().find(|s| s.name == name)).unwrap_or_else(|| panic!("no {name}"));
-            cat.animals.iter().filter(|a| a.suits_place(p) > 0.5).map(|a| a.name.as_str()).collect()
-        };
-        for (name, has, not) in [
+        let at = |name: &str| animals_at(&cat, name);
+        keeps(&at, &[
             ("Örnsköldsvik", &["grey wolf", "brown bear"][..], &["black bear", "puma"][..]),
             ("Yakutsk", &["grey wolf", "brown bear"], &["black bear"]),
             ("Fairbanks", &["grey wolf", "brown bear", "black bear"], &["puma"]),
@@ -5042,15 +5058,7 @@ mod tests {
             ("Nagpur", &["sloth bear"], &["grey wolf", "brown bear"]),
             ("Manaus", &["puma"], &["grey wolf"]),
             ("Punta Arenas", &["puma"], &["grey wolf", "brown bear"]),
-        ] {
-            let here = at(name);
-            for a in has {
-                assert!(here.contains(a), "{a} at {name}: {here:?}");
-            }
-            for a in not {
-                assert!(!here.contains(a), "no {a} at {name}: {here:?}");
-            }
-        }
+        ]);
         let animal = |name: &str| cat.animals.iter().find(|a| a.name == name).unwrap_or_else(|| panic!("no animal {name}"));
         for name in ["grey wolf", "tundra wolf", "brown bear", "puma"] {
             assert!(animal(name).density < SCARCE, "{name}");
@@ -5073,13 +5081,10 @@ mod tests {
     #[test]
     fn the_hares_and_lemmings_keep_to_their_own_lands() {
         let cat = Catalogue::standard();
-        let at = |name: &str| -> Vec<&str> {
-            let p = cat.place(name).or_else(|| cat.stations.iter().find(|s| s.name == name)).unwrap_or_else(|| panic!("no {name}"));
-            cat.animals.iter().filter(|a| a.suits_place(p) > 0.5).map(|a| a.name.as_str()).collect()
-        };
+        let at = |name: &str| animals_at(&cat, name);
         let lemmings = ["brown lemming", "norway lemming", "collared lemming"];
         let hares = ["mountain hare", "arctic hare", "snowshoe hare", "brown hare"];
-        for (name, has, not) in [
+        keeps(&at, &[
             ("Örnsköldsvik", &["mountain hare"][..], &["brown hare", "brown lemming", "norway lemming"][..]),
             ("Uppsala", &["mountain hare"], &["brown hare"]),
             ("Białowieża", &["mountain hare", "brown hare"], &[]),
@@ -5099,15 +5104,7 @@ mod tests {
             ("Seattle", &["snowshoe hare"], &[]),
             ("Pittsburgh", &[], &["snowshoe hare"]),
             ("Denver", &[], &["snowshoe hare"]),
-        ] {
-            let here = at(name);
-            for a in has {
-                assert!(here.contains(a), "{a} at {name}: {here:?}");
-            }
-            for a in not {
-                assert!(!here.contains(a), "no {a} at {name}: {here:?}");
-            }
-        }
+        ]);
         for name in ["Svalbard", "Summit Camp"] {
             let here = at(name);
             assert!(hares.iter().chain(&lemmings).all(|a| !here.contains(a)), "{name}: {here:?}");
@@ -5135,17 +5132,13 @@ mod tests {
     #[test]
     fn the_temperate_and_boreal_shrubs_keep_to_their_own_lands() {
         let cat = Catalogue::standard();
-        let place = |name: &str| cat.place(name).or_else(|| cat.stations.iter().find(|s| s.name == name)).unwrap_or_else(|| panic!("no {name}"));
-        let at = |name: &str| -> Vec<&str> {
-            let c = place(name).climate();
-            cat.plants.iter().filter(|p| p.suits(&c) > 0.5).map(|p| p.name.as_str()).collect()
-        };
+        let at = |name: &str| plants_at(&cat, name);
         let (gorse, sallows, willows) = ("gorse and broom", "grey and goat willows", "pussy, bebb and sandbar willows");
         let (rosebay, pacific, azaleas, dahurian) = ("rosebay and mountain laurel", "pacific rhododendron and salal", "japanese azaleas and rhododendrons", "dahurian rhododendron");
         let juniper = "common juniper and red cedar";
         let rhododendrons = [rosebay, pacific, azaleas, dahurian];
         let all = [gorse, sallows, willows, rosebay, pacific, azaleas, dahurian, juniper];
-        for (name, has, not) in [
+        keeps(&at, &[
             ("London", &[gorse, sallows][..], &rhododendrons[..]),
             ("Coalbrookdale", &[gorse, sallows], &rhododendrons),
             ("Bordeaux", &[gorse, sallows], &[]),
@@ -5170,25 +5163,14 @@ mod tests {
             ("Flagstaff", &[], &[pacific]),
             ("Sacramento", &[], &[willows, pacific]),
             ("Los Angeles", &[], &[willows, pacific]),
-        ] {
-            let here = at(name);
-            for p in has {
-                assert!(here.contains(p), "{p} at {name}: {here:?}");
-            }
-            for p in not {
-                assert!(!here.contains(p), "no {p} at {name}: {here:?}");
-            }
-        }
+        ]);
         for name in ["Svalbard", "Utqiagvik", "Hustai", "Christchurch", "Valdivia", "Phoenix"] {
             let here = at(name);
             assert!(all.iter().all(|p| !here.contains(p)), "{name}: {here:?}");
         }
         // drawn on the islands: each kept on a kind of ground of its place
         let row = |name: &str| cat.plants.iter().position(|p| p.name == name).unwrap_or_else(|| panic!("no plant {name}"));
-        let kept_on = |name: &str, p: &str| -> Vec<Site> {
-            let c = place(name).climate();
-            Site::ALL.into_iter().filter(|&s| cat.common_plants(&c, s)[row(p)]).collect()
-        };
+        let kept_on = |name: &str, p: &str| kept_on(&cat, name, p);
         for (name, p, sites) in [
             ("Coalbrookdale", gorse, &[Site::Rock, Site::Dry][..]),
             ("Coalbrookdale", sallows, &[Site::Wet, Site::Shore]),
@@ -5224,15 +5206,11 @@ mod tests {
     #[test]
     fn the_ferns_outside_the_tropics_keep_to_their_own_lands() {
         let cat = Catalogue::standard();
-        let place = |name: &str| cat.place(name).or_else(|| cat.stations.iter().find(|s| s.name == name)).unwrap_or_else(|| panic!("no {name}"));
-        let at = |name: &str| -> Vec<&str> {
-            let c = place(name).climate();
-            cat.plants.iter().filter(|p| p.suits(&c) > 0.5).map(|p| p.name.as_str()).collect()
-        };
+        let at = |name: &str| plants_at(&cat, name);
         let (bracken, highland, southern) = ("bracken", "highland bracken", "southern bracken");
         let (male, east, sword, hard) = ("male and lady ferns", "christmas, cinnamon and ostrich ferns", "sword and lady ferns", "hard and shield ferns");
         let all = [bracken, highland, southern, male, east, sword, hard];
-        for (name, has, not) in [
+        keeps(&at, &[
             ("London", &[bracken, male][..], &[southern, highland][..]),
             ("Coalbrookdale", &[bracken, male], &[]),
             ("Bordeaux", &[bracken, male], &[]),
@@ -5258,15 +5236,7 @@ mod tests {
             ("Brasília", &[southern], &[]),
             ("Guatemala City", &[southern], &[]),
             ("Valdivia", &[hard], &[southern]),
-        ] {
-            let here = at(name);
-            for p in has {
-                assert!(here.contains(p), "{p} at {name}: {here:?}");
-            }
-            for p in not {
-                assert!(!here.contains(p), "no {p} at {name}: {here:?}");
-            }
-        }
+        ]);
         for name in ["Rome", "Madrid", "Doñana", "Beijing", "Shanghai", "Yakutsk", "Hustai", "Svalbard", "Churchill", "Fairbanks", "Utqiagvik", "Denver", "Sacramento", "Serengeti", "Cape Town", "Hanoi", "Tadoba", "Manaus", "Darwin", "Santiago", "Buenos Aires", "Punta Arenas"] {
             let here = at(name);
             assert!(all.iter().all(|p| !here.contains(p)), "{name}: {here:?}");
@@ -5274,10 +5244,7 @@ mod tests {
         // drawn on the islands: each kept on a kind of ground of its place, none on the ordinary
         // ground, which the woods hold
         let row = |name: &str| cat.plants.iter().position(|p| p.name == name).unwrap_or_else(|| panic!("no plant {name}"));
-        let kept_on = |name: &str, p: &str| -> Vec<Site> {
-            let c = place(name).climate();
-            Site::ALL.into_iter().filter(|&s| cat.common_plants(&c, s)[row(p)]).collect()
-        };
+        let kept_on = |name: &str, p: &str| kept_on(&cat, name, p);
         for (name, p, sites) in [
             ("Coalbrookdale", bracken, &[Site::Rock, Site::Dry][..]),
             ("Coalbrookdale", male, &[Site::Moist]),
