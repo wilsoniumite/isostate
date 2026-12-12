@@ -1235,14 +1235,16 @@ mod tests {
     }
 
     /// The woods' floor and the open ground over each real place's land (`floors`), read at its
-    /// plants' slots as the shader reads them: over each kind of ground each comes to about one, so
-    /// that a flower of either is as many as before; the woods' floor more under the trees that
+    /// plants' slots as the shader reads them: over each kind of ground each comes to about one
+    /// where thirty slots' worth or more of it stand there (fewer stand on a texel or two each, and
+    /// read as much of their neighbours' as of their own), so that a flower of either is as many as
+    /// before; the woods' floor more under the trees that
     /// make one than in the gaps between them, and the open ground the other way about, on each
     /// kind of ground that has enough of both (the gorge's crests, the forest-steppe's slopes, the
     /// boreal forest's mires); and the mean over the land of biomes, where none is worked out.
     #[test]
     fn the_woods_flowers_are_laid_under_the_trees_and_the_open_grounds_in_the_gaps() {
-        use crate::living::{habit, Habit};
+        use crate::living::{habit, Habit, FLOOR};
         let (_, fair, g) = standard();
         let cat = Catalogue::standard();
         let grid = sites_grid(&fair.wilds, cat, g);
@@ -1254,30 +1256,39 @@ mod tests {
             let site = |x: f32, z: f32| crate::sites::site_at(g, x, z, waters);
             let pan = |x: f32, z: f32| crate::sites::pan_at(g, x, z, waters);
             let cold = |x: f32, z: f32, s: Site| crate::sites::cold_at(g, x, z, Some(s), station);
-            // by the kind of ground and by whether a tree that makes a floor stands on the slot:
-            // how many, and the woods' floor and the open ground read there, summed
-            let (mut n, mut read) = ([[0.0f32; 2]; 6], [[[0.0f32; 2]; 2]; 6]);
+            // by the kind of ground and by what stands on the slot, the gaps' grass or nothing, a
+            // tree that makes a floor, or a heath or a mangrove, which is neither: how many, and the
+            // woods' floor and the open ground read there, summed
+            let (mut n, mut read) = ([[0.0f32; 3]; 6], [[[0.0f32; 2]; 3]; 6]);
             each_slot(w, cat, &site, &pan, &cold, |slot| {
-                let tree = usize::from(matches!(slot.grows, Growth::Plant { which, .. } if matches!(habit(cat.plants[which].form), Habit::Deciduous | Habit::Conifer | Habit::Evergreen)));
+                let kind = match slot.grows {
+                    Growth::Plant { which, .. } => match habit(cat.plants[which].form) {
+                        Habit::Deciduous | Habit::Conifer | Habit::Evergreen => 1,
+                        Habit::Heath | Habit::Mangrove => 2,
+                        Habit::Open => 0,
+                    },
+                    _ => 0,
+                };
                 let [woods, open] = grid.floor_at(slot.at.x, slot.at.y);
                 let s = slot.site.index();
-                n[s][tree] += 1.0;
-                read[s][tree] = [read[s][tree][0] + woods, read[s][tree][1] + open];
+                n[s][kind] += 1.0;
+                read[s][kind] = [read[s][kind][0] + woods, read[s][kind][1] + open];
             });
             for s in Site::ALL {
-                let ([gaps, trees], [in_gaps, under]) = (n[s.index()], read[s.index()]);
-                if gaps + trees < 300.0 {
+                let ([gaps, trees, neither], [in_gaps, under, in_neither]) = (n[s.index()], read[s.index()]);
+                let all = gaps + trees + neither;
+                if all < 300.0 {
                     continue;
                 }
-                let mean = |k: usize| (in_gaps[k] + under[k]) / (gaps + trees);
-                let tell = format!("{} {s:?}: {trees} slots under trees, {gaps} in the gaps; read {:?} and {:?}", w.name, under.map(|v| v / trees), in_gaps.map(|v| v / gaps));
-                if trees > 0.0 {
+                let mean = |k: usize| (in_gaps[k] + under[k] + in_neither[k]) / all;
+                let tell = format!("{} {s:?}: {trees} slots under trees, {gaps} in the gaps, {neither} with a heath or a mangrove; read {:?} and {:?}", w.name, under.map(|v| v / trees), in_gaps.map(|v| v / gaps));
+                if trees * FLOOR[s.index()] >= 30.0 {
                     assert!((mean(0) - 1.0).abs() < 0.2, "the woods' floor's mean {}: {tell}", mean(0));
                 }
-                if gaps > 0.0 && in_gaps[1] > 0.0 {
+                if gaps + trees * (1.0 - FLOOR[s.index()]) >= 30.0 {
                     assert!((mean(1) - 1.0).abs() < 0.2, "the open ground's mean {}: {tell}", mean(1));
                 }
-                if trees >= 0.1 * (gaps + trees) && gaps >= 0.1 * (gaps + trees) {
+                if trees >= 0.1 * all && gaps >= 0.1 * all {
                     assert!(under[0] / trees > 1.5 * in_gaps[0] / gaps && in_gaps[1] / gaps > 1.1 * under[1] / trees, "{tell}");
                     both.push(format!("{} {s:?}", w.name));
                 }
