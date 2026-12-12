@@ -479,6 +479,12 @@ Lexi's note of later on 12 December, filed unchanged and not built: she asked fo
 
 143. Make a few default planets and islands, and the option to make their own, if User hasn't selected one when pressing Begin make a pop up that makes them make a choice before the game begins loading
 
+### The twenty-seventh batch (12 December 2026)
+
+Lexi's note of later on 12 December, filed unchanged and not built. It is about the card that names a new family game's family (Lexi 107, `naming.rs`), which today says "Type a name and press Enter, or Escape to keep it" and has no button to accept; the family game is parked ([CONTRIBUTING.md](../../CONTRIBUTING.md), "What the game is for").
+
+144. In the "name your family" window there should be a "Pick your crest" text above the crests, and the whole window should have an Ok instead of only accepting Enter
+
 ## Done on the branch
 
 A line per change: what it does, the commit, which notes it answers, and a picture if it shows on screen.
