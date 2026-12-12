@@ -1621,6 +1621,41 @@ mod tests {
         assert!(read >= 5, "only {read} shaders were found in {}", dir.display());
     }
 
+    /// Every shader of the viewer's parses as the renderer parses it first,
+    /// with the parser bevy compiles a WESL shader with (`wesl`'s, as
+    /// `bevy_shader` reads a shader's imports), so a bracket missing, a word
+    /// out of place or a word WGSL keeps for itself fails here, with the line,
+    /// rather than leaving out what the shader draws when the renderer is
+    /// asked for it (Next 7 of Lexi's lists of 12 December 2026). The names a
+    /// shader takes from bevy, and whether the types agree, are the
+    /// renderer's to find.
+    #[test]
+    fn every_shader_parses_as_the_renderer_parses_it() {
+        let parse = |src: &str| src.parse::<wesl::syntax::TranslationUnit>().map(|_| ()).map_err(|e| e.to_string());
+        // the check bites: the ninety-third round's parameter called `from`, and a brace left open
+        let from = parse("fn f(from: f32) -> f32 { return from; }").expect_err("a parameter called `from`");
+        assert!(from.contains("reserved word"), "{from}");
+        assert!(parse("fn f(x: f32) -> f32 { return x;").is_err());
+        assert_eq!(parse("import a::{b, c};\nfn f(x: f32) -> f32 { @if(SOME) { return x; } return 2.0 * x; }"), Ok(()));
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let mut read = 0;
+        for entry in std::fs::read_dir(&dir).expect("the viewer's source") {
+            let path = entry.expect("a file of the viewer's source").path();
+            if !path.extension().is_some_and(|e| e == "wesl" || e == "wgsl") {
+                continue;
+            }
+            let src = std::fs::read_to_string(&path).expect("a shader's source").replace("\r\n", "\n");
+            if let Err(e) = parse(&src) {
+                // the parser says where in characters; the line is easier to find
+                let at = e.split("chars ").nth(1).and_then(|r| r.split(|c: char| !c.is_ascii_digit()).next()).and_then(|n| n.parse::<usize>().ok());
+                let line = at.map(|c| src.chars().take(c).filter(|&ch| ch == '\n').count() + 1);
+                panic!("{} does not parse{}: {e}", path.display(), line.map_or(String::new(), |l| format!(" (line {l})")));
+            }
+            read += 1;
+        }
+        assert!(read >= 5, "only {read} shaders were found in {}", dir.display());
+    }
+
     impl V {
         fn v4(&self) -> [f32; 4] {
             match self {
