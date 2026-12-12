@@ -307,6 +307,25 @@ fireweed = "#d4509e"
 goldenrods = "#dcb52a"
 # the asters' blue-violet over the same in September and October, the last
 "asters" = "#7f6cc4"
+# The southern and tropical flowers (Considering 4, round 102).
+# the Cape's daisies over Namaqualand and the Cape's sandveld in August and
+# September, the Namaqualand daisies' and the gazanias' orange with the rain
+# daisies' white among them: from a step off a light orange
+"Cape daisies" = "#f2a03a"
+# the Cape's bulbs over its fynbos and renosterveld in August and September,
+# the sorrels' pink with the moraeas' and the babianas' mauve and blue among
+# them: a warm pink
+"Cape bulbs" = "#e07aa8"
+# the everlastings' papery heads over the wheatbelt's and the Murchison's red
+# sand from August to October, pink and white with some yellow: a pale pink
+everlastings = "#f0a6c4"
+# the slipperworts' yellow pouches over Patagonia's steppe and its stony
+# ground from November to January
+slipperworts = "#eec236"
+# the morning glories' mauve-pink trumpets over the savanna's ground as the
+# rains come, the fireball lilies' red and the crinums' white among them: a
+# warm magenta-pink
+"morning glories" = "#d46fb4"
 
 [sea]
 # The sea's surface, painted by its own shader (src/sea.wesl).
