@@ -4920,6 +4920,44 @@ mod tests {
         assert!(tarim.flower_on(luobuma.blooms, Site::Moist, june, 0.0) > 0.5 && tarim.flower_on(luobuma.blooms, Site::Fresh, june, 0.0) < 0.05);
     }
 
+    /// The south's and the tropics' flowers (Considering 4 of Lexi's lists) come out in their own
+    /// weeks where they live, as GBIF's records of them have them, and nowhere their ground is
+    /// dry then: the Cape's daisies and bulbs at Cape Town from August into October, at the end
+    /// of its wet winter, and never at Johannesburg, whose months warm as the Cape's do in its
+    /// dry one; the everlastings at Perth and Mildura in September and October, and not at
+    /// Ballarat; the slipperworts at Punta Arenas from November; and the savanna's flowers of the
+    /// rains at the Serengeti, Voi and Tadoba as the rains come.
+    #[test]
+    fn the_south_s_and_the_tropics_flowers_come_out_in_their_own_weeks() {
+        let cat = Catalogue::standard();
+        let at = |name: &str| cat.place(name).or_else(|| cat.stations.iter().find(|s| s.name == name)).unwrap_or_else(|| panic!("no place {name}"));
+        let flower = |name: &str| cat.flowers.iter().find(|f| f.name == name).unwrap_or_else(|| panic!("no flower {name}"));
+        // each half-month it is out over the fresh ground, by its first day ("1 9", "16 9")
+        let when = |f: &Flower, p: &Place| -> Vec<String> {
+            (0..24).map(|h| (h / 2 + 1, if h % 2 == 0 { 1.0 } else { 16.0 })).filter(|&(m, d)| p.flower_on(f.blooms, Site::Fresh, day(m, d), 0.0) > 0.4).map(|(m, d)| format!("{d} {m}")).collect()
+        };
+        for (f, p, out, most) in [
+            ("Cape daisies", "Cape Town", &["16 8", "1 9", "16 9"][..], 6),
+            ("Cape bulbs", "Cape Town", &["16 8", "1 9", "16 9"], 6),
+            ("everlastings", "Perth", &["1 9", "16 9", "1 10"], 6),
+            ("slipperworts", "Punta Arenas", &["16 11", "1 12", "16 12"], 6),
+            ("morning glories", "Serengeti", &["16 11", "1 12", "1 3"], 6),
+            ("morning glories", "Tadoba", &["16 6", "1 7"], 6),
+        ] {
+            let (fl, pl) = (flower(f), at(p));
+            let w = when(fl, pl);
+            assert!(cat.flowers_of(pl).iter().any(|(g, _)| g.name == f), "{f} lives at {p}");
+            assert!(out.iter().all(|d| w.contains(&d.to_string())) && w.len() <= most, "{f} at {p} out on {w:?}");
+        }
+        // the Highveld's and the Karoo's months suit the Cape's, but their ground is dry as they warm
+        for (f, p) in [("Cape daisies", "Johannesburg"), ("Cape bulbs", "Johannesburg"), ("Cape daisies", "Kimberley"), ("Cape bulbs", "Kimberley")] {
+            assert_eq!(when(flower(f), at(p)), Vec::<String>::new(), "{f} at {p}");
+        }
+        for (f, p) in [("everlastings", "Ballarat"), ("everlastings", "Darwin"), ("morning glories", "Sundarbans"), ("morning glories", "Manaus"), ("slipperworts", "Valdivia"), ("Cape daisies", "Voi")] {
+            assert!(!cat.flowers_of(at(p)).iter().any(|(g, _)| g.name == f), "{f} at {p}");
+        }
+    }
+
     /// A flower or a plant that comes out as the rains come (`Blooms::RainsCome`) is out as its
     /// place's ground fills with the water to grow in (`Place::rains_come`): at the Serengeti with
     /// the short rains, from the middle of November, and the long rains, at the turn of February

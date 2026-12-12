@@ -2816,6 +2816,101 @@ blooms = [0, 5]
 warmest = [2, 10]
 realms = ["palearctic", "nearctic"]
 
+# The south's and the tropics' (Considering 4 of Lexi's lists of 12 December
+# 2026). The Cape's daisies: Namaqualand's and the Cape's daisies of the open
+# sandy ground, the Dimorphotheca, Ursinia, Arctotis and Gazania orange,
+# yellow and white over the fallow and the veld at the end of the winter's
+# rains: GBIF's 13,847 records of the four in the Western and Northern Cape
+# are 22 in a hundred in August, 29 in September and 17 in October. Their
+# months warm through about 12 to 17.5 °C then, and the ground has the
+# water of the winter's rain in it (living.rs `Place::flower_on`), so the
+# Highveld's months, which warm through the same in its dry winter, have none.
+[[flower]]
+name = "Cape daisies"
+lineage = "cape daisies"
+sites = { dry = 0.6, fresh = 0.4 }
+in = "open"
+blooms = [12, 17.5]
+coldest = [8, 15]
+warmest = [18, 27]
+wetness = [0.15, 1.2]
+realms = ["southern africa"]
+
+# The Cape's bulbs: its irises (Moraea, Babiana, Sparaxis, Ixia) and
+# Lachenalias, with the sorrels, over the flats and the renosterveld in the
+# same weeks, the damper ground the more, and a little sooner (the sorrels
+# from the winter): GBIF's 62,546 records of the five in the Western and
+# Northern Cape are 24 in a hundred in August, 39 in September and 16 in
+# October, as the months warm through about 11.5 to 17 °C.
+[[flower]]
+name = "Cape bulbs"
+lineage = "cape irises"
+sites = { dry = 0.25, fresh = 0.5, moist = 0.4 }
+in = "open"
+blooms = [11.5, 17]
+coldest = [8, 15]
+warmest = [18, 26]
+wetness = [0.3, 1.5]
+realms = ["southern africa"]
+
+# Australia's everlastings, the paper daisies (Rhodanthe, Schoenia,
+# Lawrencella, Hyalosperma), pink and white over the wheatbelt's and the
+# Murchison's open ground in the spring: GBIF's 8,393 records of the four in
+# the south-west of Western Australia are 20 in a hundred in August, 47 in
+# September and 24 in October, as their months warm through about 12.8 to
+# 18.5 °C; those of north-western Victoria's mallee, about Mildura, 30 in
+# September and 31 in October, though Mildura's ground, as its months have
+# it, has dried by then. Not Ballarat's, whose summers are cooler (its
+# golden everlastings, of the summer, are another row's), nor the tropics'.
+[[flower]]
+name = "everlastings"
+lineage = "paper daisies"
+sites = { dry = 0.6, fresh = 0.45 }
+in = "open"
+blooms = [12.8, 18.5]
+coldest = [8, 15]
+warmest = [21, 28]
+wetness = [0.2, 1.2]
+realms = ["australia"]
+
+# Patagonia's slipperworts (Calceolaria uniflora, C. biflora and their kin),
+# yellow slippers low over the steppe's gravel and the meadows from the late
+# spring into the summer: GBIF's 47,137 records of the genus from 48° south
+# down are 26 in a hundred in November, 19 in December and 22 in January, as
+# Punta Arenas's months warm through about 6.5 to 12 °C.
+[[flower]]
+name = "slipperworts"
+lineage = "slipperworts"
+sites = { rock = 0.2, dry = 0.4, fresh = 0.35 }
+in = "open"
+blooms = [6.5, 12]
+coldest = [-5, 5]
+warmest = [8, 17]
+wetness = [0.2, 2.5]
+realms = ["patagonia"]
+
+# The savanna's flowers of the rains: the morning glories (Ipomoea), the
+# fireball lily (Scadoxus multiflorus), the crinums and Ammocharis, which come
+# up out of the dry ground as the first good rains wet it, and are gone as the
+# grass grows over them. In GBIF's records about the Serengeti and Tsavo, the
+# fireball lily is most in November (48), with October (29) and the turn of
+# February and March (25, 27) after it; Ammocharis in November (25) and
+# October (16); the morning glories in April and May (199, 218), the long
+# rains, and November (197), the short. Of Africa's savannas and India's
+# monsoon lands, where a dry season ends in rains, and not of the wetter
+# lands, the Sundarbans' delta among them.
+[[flower]]
+name = "morning glories"
+lineage = "morning glories"
+sites = { dry = 0.45, fresh = 0.55, moist = 0.15 }
+in = "open"
+blooms = "as the rains come"
+coldest = [15, 30]
+warmest = [20, 38]
+wetness = [0.2, 0.95]
+dry_months = [3, 9]
+realms = ["east africa", "southern africa", "west africa", "india"]
+
 # ---- The wild animals ----
 #
 # Lexi, 4 December 2026: "Add foxes, moose, and deer". An animal says what
@@ -8172,6 +8267,46 @@ role = "flower"
 age = 30
 sea = "wide"
 earth = "europe"
+
+# The south's and the tropics' flowers (Considering 4): the Cape's daisies
+# (Arctotideae and Calenduleae, the Cape's own), its irises (Moraea and kin,
+# one of which reached the Mediterranean), Australia's paper daisies, the
+# Andes' and Patagonia's slipperworts, and the morning glories, whose seeds
+# the sea carries round the tropics.
+[[lineage]]
+name = "cape daisies"
+role = "flower"
+age = 25
+sea = "none"
+earth = "southern africa"
+
+[[lineage]]
+name = "cape irises"
+role = "flower"
+age = 30
+sea = "narrow"
+earth = "southern africa"
+
+[[lineage]]
+name = "paper daisies"
+role = "flower"
+age = 20
+sea = "none"
+earth = "australia"
+
+[[lineage]]
+name = "slipperworts"
+role = "flower"
+age = 25
+sea = "none"
+earth = "patagonia"
+
+[[lineage]]
+name = "morning glories"
+role = "flower"
+age = 35
+sea = "wide"
+earth = "east africa"
 
 [[lineage]]
 name = "moose"
