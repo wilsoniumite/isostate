@@ -222,11 +222,13 @@ struct LandPaint {
 // (conditions.rs `image`): a texel to each of the map's cells, its first
 // number the row of its place's numbers below them, counted from one (nought
 // where the cell has none: `field_cell`), and under the map's cells a row to
-// each place, of 26 layers side by side (`field_layer`):
-//   0      how far the ground is its own, the temperatures its flower blooms
-//          between, °C, and whether the tides come (1), or it is a desert,
-//          whose rivers water their floodplains the year round (-1: living.rs
-//          `DESERT`), or neither (0)
+// each place, of 34 layers side by side (`field_layer`):
+//   0      how far the ground is its own; where the place's waters rise over
+//          its land in a season (living.rs `Place::rises`: the Rio Negro's at
+//          Manaus), how high they stand at their highest, as drawn (newland
+//          `units`), nought where they do not; and whether the tides come (1),
+//          or it is a desert, whose rivers water their floodplains the year
+//          round (-1: living.rs `DESERT`), or neither (0)
 //   1-3    the months' mean temperature, °C, four to a texel, January first
 //   4-6    their rain, mm
 //   7-9    how far each has the water to grow in, 0 to 1 (living.rs
@@ -235,15 +237,21 @@ struct LandPaint {
 //          wet, shore), mixed from what covers it there (living.rs
 //          `Catalogue::covering`), and how much of it greens as the
 //          broadleaves leaf
-//   16-21  each one's colour at rest, and how far its flower carpets it
-//   22     the flower's colour, and where the place's waters rise over its
-//          land in a season (living.rs `Place::rises`: the Rio Negro's at
-//          Manaus), how high they stand at their highest, as drawn
-//          (newland `units`), nought where they do not
-//   23-25  how high they stand in each month, as drawn, four to a texel
+//   16-21  each one's colour at rest
+//   22-24  how high its waters stand in each month, as drawn, four to a texel
+//          (`FIELD_RISES`)
+//   25-33  its flowers of the ground (living.rs `Catalogue::flowers_of`),
+//          three layers to each (`FIELD_FLOWERS`), nought for each it has
+//          not: its colour and the temperature it comes into flower at; the
+//          temperature it is over by (the higher first where it flowers as
+//          the months cool), and how far it carpets the rock, the dry ground
+//          and the fresh; and how far the moist, the wet and the shore
 // It names no biome and no place, and has room for as many as the map has
 // cells: a new place, or a climate that changes across the land, is new
 // numbers and not new code here.
+const FIELD_RISES: i32 = 22;
+const FIELD_FLOWERS: i32 = 25;
+const FLOWERS: i32 = 3;
 struct GroundField {
     // the map's cells across and down where it has conditions, nought where it
     // has none
@@ -1456,12 +1464,38 @@ fn field_layer(c: vec2<i32>, l: i32) -> vec4<f32> {
 
 // A kind of ground of a cell (0 rock, 1 dry, 2 fresh, 3 moist, 4 wet, 5
 // shore), between its colour at rest and its green: by how green the open
-// ground is, and as far as it is a woods' floor by how green that is; and how
-// far its flower carpets it (a).
-fn kind_of_ground(c: vec2<i32>, k: i32, g_open: f32, g_woods: f32) -> vec4<f32> {
+// ground is, and as far as it is a woods' floor by how green that is.
+fn kind_of_ground(c: vec2<i32>, k: i32, g_open: f32, g_woods: f32) -> vec3<f32> {
     let green = field_layer(c, 10 + k);
     let rest = field_layer(c, 16 + k);
-    return vec4<f32>(mix(rest.rgb, green.rgb, mix(g_open, g_woods, green.a)), rest.a);
+    return mix(rest.rgb, green.rgb, mix(g_open, g_woods, green.a));
+}
+
+// Shares of the kinds of ground with one more of them, `k`, laid over the rest
+// as far as `a`: each of the rest kept as far as it shows through.
+fn laid(w: array<f32, 6>, k: i32, a: f32) -> array<f32, 6> {
+    var v = w;
+    for (var i = 0; i < 6; i++) {
+        v[i] *= 1.0 - a;
+    }
+    v[k] += a;
+    return v;
+}
+
+// How far a flower of the ground is in flower (living.rs `Place::bloom`), by
+// how far the year is rising and falling (`year_turn`) and how warm the
+// months are, `at`, on land `cold` degrees colder than them: as they warm
+// through `opens` to `ends` while the year rises, coming out over its first two
+// degrees and over by the second; or, where `opens` is the higher, as they
+// cool through them while it falls, coming over its first two and gone by the
+// second, and later on the colder land (the late summer's flowers).
+fn in_flower(turn: vec2<f32>, at: f32, cold: f32, opens: f32, ends: f32) -> f32 {
+    if (opens > ends) {
+        let t = at + cold;
+        return turn.y * (1.0 - smoothstep(opens - 2.0, opens, t)) * smoothstep(ends, ends + 2.0, t);
+    }
+    let t = at - cold;
+    return turn.x * smoothstep(opens, opens + 2.0, t) * (1.0 - smoothstep(ends - 2.0, ends, t));
 }
 
 // The year's curve through twelve months' values at a phase of the year (0
@@ -1502,11 +1536,12 @@ const RISING: f32 = 0.1;
 const SWING_FROM: f32 = 0.5;
 const SWING_TO: f32 = 1.5;
 
-// How far twelve months are on the year's rise at a phase of it, 0 to 1
-// (living.rs `rising`): on their first harmonic's rising half, and a month
-// either side of it, as fast as the year's curve rises there, up to `RISING`;
-// and as far as the year swings at all.
-fn rising(months: array<f32, 12>, ph: f32) -> f32 {
+// How far twelve months are on the year's rise at a phase of it, and on its
+// fall, each 0 to 1 (living.rs `rising`): on their first harmonic's rising
+// half, or its falling half, and a month either side of it, as fast as the
+// year's curve rises there, or falls, up to `RISING`; and as far as the year
+// swings at all.
+fn year_turn(months: array<f32, 12>, ph: f32) -> vec2<f32> {
     var v = months;
     var c = 0.0;
     var s = 0.0;
@@ -1516,10 +1551,16 @@ fn rising(months: array<f32, 12>, ph: f32) -> f32 {
         s += v[m] * sin(x);
     }
     let since = fract(ph - atan2(s, c) / 6.2831855);
+    let slope = year_curve(v, ph).y;
+    let swung = smoothstep(SWING_FROM, SWING_TO, length(vec2<f32>(c, s)) / 6.0);
+    var turn = vec2<f32>(0.0, 0.0);
     if (since >= 0.5 - 1.0 / 12.0 || since < 1.0 / 12.0) {
-        return smoothstep(0.0, RISING, year_curve(v, ph).y) * smoothstep(SWING_FROM, SWING_TO, length(vec2<f32>(c, s)) / 6.0);
+        turn.x = smoothstep(0.0, RISING, slope) * swung;
     }
-    return 0.0;
+    if (since < 0.5 + 1.0 / 12.0 || since >= 1.0 - 1.0 / 12.0) {
+        turn.y = smoothstep(0.0, RISING, -slope) * swung;
+    }
+    return turn;
 }
 
 // What has fallen as snow and lies at the middle of month `m`, on land `cold`
@@ -1581,9 +1622,12 @@ fn snow_lying(temp: array<f32, 12>, rain: array<f32, 12>, cold: f32, ph: f32) ->
 // greened by September's first showers) and is warm enough, in patches where
 // the season comes a little sooner or later. A woods' floor greens as the
 // broadleaves leaf, from about 5 to 10 °C, and lies under their brown leaves
-// the rest of the year however mild it is. The flower that lives there lies in
-// drifts as the months warm through its bloom (the bluebells of the Severn's
-// woods in April and May), as far as the year is rising (`rising`).
+// the rest of the year however mild it is. Each of the flowers that live
+// there, up to three, lies in drifts of its own as the months warm through its
+// bloom, as far as the year is rising (the bluebells of the Severn's woods in
+// April and May), or as they cool through it, as far as the year is falling
+// (the late summer's), on as much of each kind of ground as it carpets
+// (`year_turn`, `in_flower`).
 //
 // The snow is as deep as has fallen since the last month above freezing, and
 // lies where the month is below it: so up the hills it comes sooner and stays
@@ -1624,7 +1668,8 @@ fn conditions_ground(cell: vec2<i32>, lc: vec3<f32>, sp: Spot) -> vec3<f32> {
         water[q * 4 + 3] = w4.w;
     }
     // (midwinter, the season's nought, is the 21st of December)
-    let t = year_curve(temp, sp.ph).x - cold;
+    let at = year_curve(temp, sp.ph).x;
+    let t = at - cold;
     let grow = year_curve(water, sp.ph).x * smoothstep(-2.0, 8.0, t);
     let snow = snow_lying(temp, rain, cold, sp.ph);
     let snow_cover = clamp(1.2 * snow + 0.25 * vnoise(p.x * 4.1, p.y * 4.1, 185) - 0.12, 0.0, 1.0);
@@ -1640,25 +1685,41 @@ fn conditions_ground(cell: vec2<i32>, lc: vec3<f32>, sp: Spot) -> vec3<f32> {
     // and a half either way, so that Cairo's, never under 14 °C, is wholly)
     let g_watered = mix(g_open, smoothstep(-2.0, 8.0, t + 3.0 * (n - 0.5)), max(-head.w, 0.0));
     let g_watered_woods = g_watered * leafing;
-    // fresh into dry into rock, with the rock coming through in slabs; the
-    // moist hollows
-    var c = kind_of_ground(cell, 2, g_open, g_woods);
-    c = mix(c, kind_of_ground(cell, 1, g_open, g_woods), smoothstep(0.1, 0.45, k.r + 0.2 * (n - 0.5)));
+    // each kind of ground's share of the spot (rock, dry, fresh, moist, wet,
+    // shore), each laid over those before it: fresh into dry into rock, with
+    // the rock coming through in slabs; the moist hollows; the shore, and the
+    // marsh's wet ground
     let slabs = k.r + 0.35 * (fine - 0.5) + 0.15 * (n - 0.5);
-    c = mix(c, kind_of_ground(cell, 0, g_open, g_woods), smoothstep(0.62, 0.8, slabs));
-    c = mix(c, kind_of_ground(cell, 3, g_watered, g_watered_woods), smoothstep(0.2, 0.7, k.g));
-    var col = c.rgb;
-    // the flower in drifts, as far as it carpets this ground, while the months
-    // warm through its bloom, as far as the year is rising (living.rs
-    // `Place::bloom`)
-    if (c.a > 0.0) {
-        let bloom = rising(temp, sp.ph) * smoothstep(head.y, head.y + 2.0, t) * (1.0 - smoothstep(head.z - 2.0, head.z, t));
-        let drift = smoothstep(0.45, 0.75, vnoise(p.x * 3.1, p.y * 3.1, 191) + 0.25 * (fine - 0.5));
-        col = mix(col, field_layer(cell, 22).rgb, c.a * bloom * drift);
+    var w: array<f32, 6>;
+    w[2] = 1.0;
+    w = laid(w, 1, smoothstep(0.1, 0.45, k.r + 0.2 * (n - 0.5)));
+    w = laid(w, 0, smoothstep(0.62, 0.8, slabs));
+    w = laid(w, 3, smoothstep(0.2, 0.7, k.g));
+    w = laid(w, 5, smoothstep(0.3, 0.8, k.b));
+    w = laid(w, 4, smoothstep(0.25, 0.6, sp.marsh));
+    // their colours, the moist ground, the wet and the shore greening as
+    // watered
+    var col = vec3<f32>(0.0, 0.0, 0.0);
+    for (var s = 0; s < 6; s++) {
+        if (w[s] > 0.0) {
+            let watered = s >= 3;
+            col += w[s] * kind_of_ground(cell, s, select(g_open, g_watered, watered), select(g_woods, g_watered_woods, watered));
+        }
     }
-    // the shore, and the marsh's wet ground
-    col = mix(col, kind_of_ground(cell, 5, g_watered, g_watered_woods).rgb, smoothstep(0.3, 0.8, k.b));
-    col = mix(col, kind_of_ground(cell, 4, g_watered, g_watered_woods).rgb, smoothstep(0.25, 0.6, sp.marsh));
+    // the place's flowers, each in drifts of its own as far as it carpets the
+    // kinds of ground here, in its weeks (`in_flower`)
+    let turn = year_turn(temp, sp.ph);
+    for (var f = 0; f < FLOWERS; f++) {
+        let l = FIELD_FLOWERS + 3 * f;
+        let a = field_layer(cell, l);
+        let b = field_layer(cell, l + 1);
+        let e = field_layer(cell, l + 2);
+        let share = w[0] * b.y + w[1] * b.z + w[2] * b.w + w[3] * e.x + w[4] * e.y + w[5] * e.z;
+        if (share > 0.0) {
+            let drift = smoothstep(0.45, 0.75, vnoise(p.x * 3.1, p.y * 3.1, 191 + 20 * f) + 0.25 * (fine - 0.5));
+            col = mix(col, a.rgb, share * in_flower(turn, at, cold, a.w, b.x) * drift);
+        }
+    }
     col *= 1.0 + 0.08 * (n - 0.5) + 0.1 * (speck - 0.5) * detail(23.0, sp.foot);
     col = mix(lc, col, head.x);
     // the snow, a little less on the crests' bare rock, which the wind sweeps
@@ -2304,7 +2365,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         col = mix(col, water, painted);
         pbr_input.N = normalize(mix(pbr_input.N, vec3<f32>(0.0, 1.0, 0.0), painted));
     }
-    // Where the place's waters rise over its land in a season (the field's layers 22 to 25:
+    // Where the place's waters rise over its land in a season (the field's layers 22 to 24:
     // living.rs `Place::rises`; the Rio Negro's and the Solimões' at Manaus, some ten metres from
     // November to June, Lexi, 8 December 2026), the ground lower than they stand in the month is
     // under them: painted as their water, in the colour the river's own channels are drawn in (the
@@ -2312,11 +2373,11 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     // water and the white are both as dark as that), level and still. The trees stand up out of it,
     // as the flooded forest's do.
     if (tc.x >= 0 && sea_side < 1.0) {
-        let high = field_layer(tc, 22).w;
+        let high = field_layer(tc, 0).y;
         if (high > 0.0 && h < high + hf) {
             var level: array<f32, 12>;
             for (var q = 0; q < 3; q++) {
-                let l4 = field_layer(tc, 23 + q);
+                let l4 = field_layer(tc, FIELD_RISES + q);
                 level[q * 4] = l4.x;
                 level[q * 4 + 1] = l4.y;
                 level[q * 4 + 2] = l4.z;

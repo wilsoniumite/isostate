@@ -85,7 +85,7 @@ fn months(out: &mut String, cat: &Catalogue, p: &Place) {
         None if p.ever_in_leaf() => row(out, "broadleaves", |_| "leaf".to_string()),
         None => {}
     }
-    if let Some((f, suits)) = cat.flower_of(p) {
+    for (f, suits) in cat.flowers_of(p) {
         let _ = writeln!(out, "its flower: {}, the place suiting it {suits:.2}", f.name);
         row(out, "in flower", |m| format!("{:.2}", p.bloom(f.blooms, middle_of(m), 0.0)));
     }
@@ -104,7 +104,7 @@ fn grounds(out: &mut String, cat: &Catalogue, p: &Place, sites: &[usize; 6]) {
     let all: usize = sites.iter().sum();
     let covering = cat.covering(p);
     let c = p.climate();
-    let has_flower = cat.flower_of(p).is_some();
+    let flowers = cat.flowers_of(p).len();
     let _ = writeln!(out, "each kind of ground: what covers it as it grows, and of every hundred slots how many grow each plant");
     for s in Site::ALL {
         let n = sites[s.index()];
@@ -115,7 +115,11 @@ fn grounds(out: &mut String, cat: &Catalogue, p: &Place, sites: &[usize; 6]) {
         let mut covers: Vec<(Cover, f32)> = Cover::ALL.into_iter().map(|cv| (cv, k.green[cv.index()])).filter(|&(_, v)| v >= 0.005).collect();
         covers.sort_by(|a, b| b.1.total_cmp(&a.1));
         let covers = covers.iter().map(|(cv, v)| format!("{} {:.0}%", cv.name(), v * 100.0)).collect::<Vec<_>>().join(", ");
-        let flower = if has_flower { format!(", the flower {:.2}", k.flowers) } else { String::new() };
+        let flower = match flowers {
+            0 => String::new(),
+            1 => format!(", the flower {:.2}", k.flowers[0]),
+            n => format!(", the flowers {}", k.flowers[..n].iter().map(|v| format!("{v:.2}")).collect::<Vec<_>>().join(" ")),
+        };
         let _ = writeln!(out, "  {} ({:.0}%): {covers}; greening with the broadleaves {:.2}{flower}", s.name(), (n * 100) as f32 / all.max(1) as f32, k.woods);
         let _ = writeln!(out, "    {}", shares(cat, &c, s));
     }
