@@ -473,6 +473,12 @@ Lexi's notes of 12 December, filed unchanged. 140 asked for the two lists under 
 
 142. And remember Considering 9, I'd love to work on that next
 
+### The twenty-sixth batch (12 December 2026)
+
+Lexi's note of later on 12 December, filed unchanged and not built: she asked for it to be written down only. As the start page stands, a planet is always chosen (its number, its knobs and Make planet, `start_page.rs`), so Begin never finds nothing picked; the note asks for a short list of ready-made planets and islands, one's own as a choice beside them, and Begin to ask for a choice before the game loads.
+
+143. Make a few default planets and islands, and the option to make their own, if User hasn't selected one when pressing Begin make a pop up that makes them make a choice before the game begins loading
+
 ## Done on the branch
 
 A line per change: what it does, the commit, which notes it answers, and a picture if it shows on screen.
