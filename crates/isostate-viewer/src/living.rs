@@ -353,14 +353,15 @@ pub struct Rock {
 /// climate suits it, as a plant's does, and its realm is the place's, it covers its share of each
 /// kind of ground (`sites`), all over it or on its woods' floor or its open ground alone (`in`),
 /// in bloom as the months warm through `blooms` (°C), the lower first, or as they cool through
-/// them, the higher first, as the late summer's do (`Place::bloom`). Its colour is the look
-/// file's (`[ground_cover.flowers]`, by its name).
+/// them, the higher first, as the late summer's do (`Place::bloom`), or as its place's rains come
+/// (`blooms = "as the rains come"`, `Place::rains_come`), as the savanna's lilies and morning
+/// glories do (`Blooms`). Its colour is the look file's (`[ground_cover.flowers]`, by its name).
 #[derive(Clone, Debug)]
 pub struct Flower {
     pub name: String,
     pub sites: [f32; 6],
     pub grows_in: Grows,
-    pub blooms: [f32; 2],
+    pub blooms: Blooms,
     pub realms: Vec<Realm>,
     /// the regions it grows in, of realms it does not name whole (`Region`)
     pub regions: Vec<Region>,
@@ -631,18 +632,22 @@ pub struct Plant {
     pub grows_in: Grows,
 }
 
-/// When a plant drawn with its flowers or its fruit (flora.rs `Form::blossoms`) shows them
-/// (`Place::shows`): as its place's months warm through two temperatures (°C), the lower first,
-/// as a flower of the ground's does, or, its fruit, as they cool through them, the higher first
-/// (`Place::bloom`); or through its place's rains, outside its dry season (`Place::dry_at`), as
-/// the catalogue says `blooms = "in the rains"`. A place on the equator is as warm in one month
-/// as the next, give or take a degree or two, and its rain makes its seasons: the Serengeti's
-/// sausage trees carry their fruit from the short rains to the middle of the year, and its
-/// months differ by two degrees in the year.
+/// When a plant drawn with its flowers or its fruit (flora.rs `Form::blossoms`), or a flower of the
+/// ground, shows them (`Place::shows`): as its place's months warm through two temperatures (°C),
+/// the lower first, or, its fruit or a late summer's flower, as they cool through them, the
+/// higher first (`Place::bloom`); through its place's rains, outside its dry season
+/// (`Place::dry_at`), as the catalogue says `blooms = "in the rains"` (a plant's alone: a flower
+/// of the ground is not out half the year); or for the first weeks of them, as the ground fills
+/// with the water to grow in (`Place::rains_come`), `blooms = "as the rains come"`. A place on the
+/// equator is as warm in one month as the next, give or take a degree or two, and its rain makes
+/// its seasons: the Serengeti's sausage trees carry their fruit from the short rains to the
+/// middle of the year, and its months differ by two degrees in the year; and its fireball lilies
+/// and its morning glories come up out of the dry ground with the short rains, in November.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Blooms {
     Warmth([f32; 2]),
     Rains,
+    RainsCome,
 }
 
 /// A wild animal of the catalogue.
@@ -882,6 +887,13 @@ pub const DRY_SEASON: [f32; 2] = [2.0, 3.0];
 /// from, by the same degrees: a desert dry the year round has none, its animals the same the year
 /// round, as Cairo's are.
 pub const RAINS: [f32; 2] = [1.0, 2.0];
+/// How fast a place's ground is to be filling with the water to grow in (`Place::water_year`, a
+/// share of it a month, as the year's curve rises) for a plant or a flower that comes out as the
+/// rains come to be wholly out (`Place::rains_come`): the savanna's flowers of the rains, its
+/// lilies and its morning glories, come up out of the dry ground with the first good rains, and
+/// the grass is up over them as the ground has its fill; and the semi-desert's come up as its
+/// little rain wets its ground, though it never fills it.
+pub const RAINS_COME: f32 = 0.2;
 /// How far either side of Gaussen's line a moment's rain is (mm in a month) for it to count as
 /// dry or as wet by degrees, in how long a place's year is dry (`Place::dry_mark`): so that a
 /// year whose rain runs along the line for a month or two, as the land between Los Angeles and
@@ -1084,12 +1096,31 @@ impl Place {
     /// How far a plant drawn with its flowers or its fruit shows them at a phase of the year, 0 to
     /// 1, on land `cold` degrees colder than the place's months (`Blooms`): by the months' warmth
     /// (`bloom`), or through the rains, wholly outside the place's dry seasons and not at all in
-    /// them, wherever its land (`dry_at`). A place with no dry season has the rains the year round.
+    /// them, wherever its land (`dry_at`). A place with no dry season has the rains the year round;
+    /// or as its rains come (`rains_come`).
     pub fn shows(&self, blooms: Blooms, phase: f32, cold: f32) -> f32 {
         match blooms {
             Blooms::Warmth(w) => self.bloom(w, phase, cold),
             Blooms::Rains => (!self.dry_at(phase)) as u8 as f32,
+            Blooms::RainsCome => self.rains_come(phase, cold),
         }
+    }
+
+    /// How far a plant or a flower that comes out as the rains come is out at a phase of the year,
+    /// 0 to 1, on land `cold` degrees colder than the place's months: as fast as its ground is
+    /// filling with the water to grow in (`water_year`, as fast as the year's curve through it
+    /// rises: from none to `RAINS_COME` a month), and as the month is warm enough to grow in
+    /// (`warm_enough`), as the ground's shader has its drifts come out (terrain.wesl
+    /// `rains_come`). A place whose ground has the water the year round, or never any, has none
+    /// out, and one whose ground fills slowly has them out the longer and the fewer. The
+    /// Serengeti's from the middle of November, with the short rains, and again as the long rains
+    /// come at the turn of February and March;
+    /// Tadoba's in late June, with the monsoon; Kimberley's in the late summer, as its rains wet
+    /// the semi-desert's ground; and the Mediterranean's in its autumn, as its first rains fill
+    /// the ground.
+    pub fn rains_come(&self, phase: f32, cold: f32) -> f32 {
+        let [_, filling] = year_curve(&self.water_year(), phase);
+        smoothstep(0.0, RAINS_COME, filling) * warm_enough(self.temperature_at(phase) - cold)
     }
 
     /// How far a plant or a flower that is in flower as the months warm through `blooms` (°C) is
@@ -1653,7 +1684,7 @@ struct FlowerRow {
     sites: std::collections::BTreeMap<String, f32>,
     #[serde(default, rename = "in")]
     grows_in: Grows,
-    blooms: [f32; 2],
+    blooms: BloomsRow,
     #[serde(default)]
     realms: Vec<String>,
     coldest: Option<[f32; 2]>,
@@ -1727,13 +1758,27 @@ struct PlantRow {
     grows_in: Grows,
 }
 
-/// A plant row's `blooms`, as the catalogue writes it: two temperatures, or the name of a part of
-/// the year ("in the rains").
+/// A plant's or a flower's row's `blooms`, as the catalogue writes it: two temperatures, or the name
+/// of a part of the year ("in the rains", "as the rains come").
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum BloomsRow {
     Warmth([f32; 2]),
     Named(String),
+}
+
+impl BloomsRow {
+    /// What it says (`Blooms`), where `who` (the row, for a message) may say it: a part of the year
+    /// of `parts`' names.
+    fn read(self, who: &str, parts: &[(&str, Blooms)]) -> Result<Blooms, String> {
+        match self {
+            BloomsRow::Warmth(w) => Ok(Blooms::Warmth(w)),
+            BloomsRow::Named(n) => parts.iter().find(|(name, _)| *name == n).map(|&(_, b)| b).ok_or_else(|| {
+                let names: Vec<String> = parts.iter().map(|(name, _)| format!("\"{name}\"")).collect();
+                format!("{who} is in flower \"{n}\": say two temperatures (blooms = [from, to]), or {}", names.join(" or "))
+            }),
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -1830,9 +1875,7 @@ impl Catalogue {
             // when it is in fruit, as they cool, the higher first; or either in its place's rains
             let blooms = match p.blooms {
                 None => None,
-                Some(BloomsRow::Warmth(w)) => Some(Blooms::Warmth(w)),
-                Some(BloomsRow::Named(n)) if n == "in the rains" => Some(Blooms::Rains),
-                Some(BloomsRow::Named(n)) => return Err(format!("the plant \"{}\" is in flower \"{n}\": say two temperatures (blooms = [from, to]), or \"in the rains\"", p.name)),
+                Some(b) => Some(b.read(&format!("the plant \"{}\"", p.name), &[("in the rains", Blooms::Rains), ("as the rains come", Blooms::RainsCome)])?),
             };
             match (form.blossoms(), blooms) {
                 (true, None) => return Err(format!("the plant \"{}\" is drawn as \"{}\", with its flowers, and says not when it is in flower (blooms)", p.name, p.form)),
@@ -1895,11 +1938,16 @@ impl Catalogue {
         let mut flowers = Vec::new();
         for f in file.flower {
             let sites = by_site(&f.sites, 0.0, &format!("the flower \"{}\"", f.name))?;
-            if f.blooms[0] == f.blooms[1] {
-                return Err(format!("the flower \"{}\" blooms from {} to {} °C: two temperatures, the lower first if it is in flower as the months warm, the higher if as they cool", f.name, f.blooms[0], f.blooms[1]));
+            // (a flower of the ground is in flower as the months warm or cool, or as the rains come;
+            // the ground's shader reads two temperatures the same as the rains' coming)
+            let blooms = f.blooms.read(&format!("the flower \"{}\"", f.name), &[("as the rains come", Blooms::RainsCome)])?;
+            if let Blooms::Warmth([a, b]) = blooms {
+                if a == b {
+                    return Err(format!("the flower \"{}\" blooms from {a} to {b} °C: two temperatures, the lower first if it is in flower as the months warm, the higher if as they cool", f.name));
+                }
             }
             let (realms, regions) = ranges_named(&f.realms, &format!("the flower \"{}\"", f.name))?;
-            flowers.push(Flower { name: f.name, sites, grows_in: f.grows_in, blooms: f.blooms, realms, regions, coldest: f.coldest, warmest: f.warmest, growing: f.growing, wetness: f.wetness, dry_months: f.dry_months });
+            flowers.push(Flower { name: f.name, sites, grows_in: f.grows_in, blooms, realms, regions, coldest: f.coldest, warmest: f.warmest, growing: f.growing, wetness: f.wetness, dry_months: f.dry_months });
         }
         let mut animals = Vec::new();
         for a in file.animal {
@@ -3131,7 +3179,7 @@ mod tests {
         let bluebells = cat.flowers.iter().find(|f| f.name == "bluebells").unwrap();
         assert!(bluebells.suits_place(&Place { realm: None, ..place.clone() }) > 0.5 && bluebells.suits_place(place) == 0.0);
         assert_eq!(cat.flowers_of(cat.place("Coalbrookdale").unwrap())[0].0.name, "bluebells");
-        let daisies = |d: f32| place.bloom(murnong.blooms, d, 0.0);
+        let daisies = |d: f32| place.shows(murnong.blooms, d, 0.0);
         for d in [day(10, 1.0), day(10, 15.0), day(10, 31.0)] {
             assert!(daisies(d) >= 0.5, "in flower on day {:.0}: {}", d * 365.0, daisies(d));
         }
@@ -3151,9 +3199,11 @@ mod tests {
         assert!(Catalogue::read(&format!("{}blooms = [24, 31]\n", row("date palm"))).unwrap_err().contains("the higher first"));
         assert!(Catalogue::read(&format!("{}blooms = [24, 24]\n", row("date palm"))).unwrap_err().contains("the higher first"));
         assert_eq!(Catalogue::read(&format!("{}blooms = [31, 24]\n", row("date palm"))).unwrap().plants[0].blooms, Some(Blooms::Warmth([31.0, 24.0])));
-        // or in its place's rains, which no other name says
+        // or in its place's rains, or as they come, which no other name says
         assert_eq!(Catalogue::read(&format!("{}blooms = \"in the rains\"\n", row("date palm"))).unwrap().plants[0].blooms, Some(Blooms::Rains));
-        assert!(Catalogue::read(&format!("{}blooms = \"in the spring\"\n", row("wattle"))).unwrap_err().contains("in the rains"));
+        assert_eq!(Catalogue::read(&format!("{}blooms = \"as the rains come\"\n", row("wattle"))).unwrap().plants[0].blooms, Some(Blooms::RainsCome));
+        let wrong = Catalogue::read(&format!("{}blooms = \"in the spring\"\n", row("wattle"))).unwrap_err();
+        assert!(wrong.contains("\"in the rains\" or \"as the rains come\""), "{wrong}");
         assert!(Catalogue::read(&format!("{}blooms = \"in the rains\"\n", row("spruce"))).unwrap_err().contains("without flowers"));
     }
 
@@ -3662,7 +3712,7 @@ mod tests {
         let (flower, suits) = cat.flowers_of(place).first().copied().expect("a flower");
         assert_eq!((flower.name.as_str(), suits), ("halimium", 1.0));
         for (m, d, out) in [(1, 15.0, true), (2, 15.0, true), (3, 15.0, true), (5, 15.0, false), (7, 15.0, false), (10, 15.0, false), (12, 15.0, false)] {
-            assert_eq!(place.bloom(flower.blooms, day(m, d), 0.0) > 0.4, out, "on {d} {m}");
+            assert_eq!(place.shows(flower.blooms, day(m, d), 0.0) > 0.4, out, "on {d} {m}");
         }
         assert!(cat.flowers_of(cat.place("Rome").unwrap()).is_empty(), "none at Rome: its three dry months");
         // the animals: its nine, and the otter, whose months it has, too few on its land to be
@@ -3755,7 +3805,7 @@ mod tests {
         let (flower, suits) = cat.flowers_of(place).first().copied().expect("a flower");
         assert_eq!((flower.name.as_str(), suits), ("stellera", 1.0));
         for (m, d, out) in [(5, 15.0, false), (6, 15.0, true), (7, 20.0, false), (8, 15.0, false)] {
-            assert_eq!(place.bloom(flower.blooms, day(m, d), 0.0) > 0.4, out, "on {d} {m}");
+            assert_eq!(place.shows(flower.blooms, day(m, d), 0.0) > 0.4, out, "on {d} {m}");
         }
         // the animals: its seven, and the otter, whose months and region it has, too few on its
         // land to be kept
@@ -3834,7 +3884,7 @@ mod tests {
         let (flower, suits) = cat.flowers_of(place).first().copied().expect("a flower");
         assert_eq!((flower.name.as_str(), suits), ("luobuma", 1.0));
         for (m, d, out) in [(5, 15.0, false), (6, 15.0, true), (8, 15.0, false)] {
-            assert_eq!(place.bloom(flower.blooms, day(m, d), 0.0) > 0.4, out, "on {d} {m}");
+            assert_eq!(place.shows(flower.blooms, day(m, d), 0.0) > 0.4, out, "on {d} {m}");
         }
         // the animals: its five, and the otter, whose months and region it has, too few on its
         // land to be kept; the five on the showcase's land, as much of each kind of ground as it
@@ -3924,7 +3974,7 @@ mod tests {
         let (flower, suits) = cat.flowers_of(place).first().copied().expect("a flower");
         assert_eq!((flower.name.as_str(), suits), ("purple saxifrage", 1.0));
         for (m, d, out) in [(5, 20.0, false), (6, 10.0, true), (7, 10.0, false)] {
-            assert_eq!(place.bloom(flower.blooms, day(m, d), 0.0) > 0.4, out, "on {d} {m}");
+            assert_eq!(place.shows(flower.blooms, day(m, d), 0.0) > 0.4, out, "on {d} {m}");
         }
         // its four animals, each kept on the showcase's land, and about in winter but the goose
         let at = |place: &Place| -> Vec<&str> { cat.animals.iter().filter(|a| a.suits_place(place) > 0.5).map(|a| a.name.as_str()).collect() };
@@ -4402,12 +4452,45 @@ mod tests {
         assert!(dry[1] < 0.05 && dry[2] > 0.3, "the steppe's dry ground: {dry:?}");
         // the late summer's, out as the months cool from 16 to 11 °C: at Coalbrookdale in September
         let late = &cat.flowers_of(coal)[2].0;
-        assert!(coal.bloom(late.blooms, day(8, 1.0), 0.0) < 0.05 && coal.bloom(late.blooms, day(9, 20.0), 0.0) > 0.5 && coal.bloom(late.blooms, day(5, 15.0), 0.0) == 0.0);
+        assert!(coal.shows(late.blooms, day(8, 1.0), 0.0) < 0.05 && coal.shows(late.blooms, day(9, 20.0), 0.0) > 0.5 && coal.shows(late.blooms, day(5, 15.0), 0.0) == 0.0);
         // a flower that says one temperature twice, or where it grows wrongly, is refused
         let row = |extra: &str| format!("{STANDARD}\n[[flower]]\nname = \"x\"\nsites = {{ fresh = 0.5 }}\nrealms = [\"europe\"]\n{extra}");
         assert!(Catalogue::read(&row("blooms = [12, 12]\n")).unwrap_err().contains("two temperatures"));
         assert!(Catalogue::read(&row("blooms = [12, 14]\nin = \"anywhere\"\n")).is_err());
         assert!(Catalogue::read(&row("blooms = [14, 8]\nin = \"open\"\n")).is_ok());
+        // one may come out as the rains come, but is not out all through them, half the year
+        assert_eq!(Catalogue::read(&row("blooms = \"as the rains come\"\n")).unwrap().flowers.last().unwrap().blooms, Blooms::RainsCome);
+        let wrong = Catalogue::read(&row("blooms = \"in the rains\"\n")).unwrap_err();
+        assert!(wrong.contains("say two temperatures (blooms = [from, to]), or \"as the rains come\""), "{wrong}");
+    }
+
+    /// A flower or a plant that comes out as the rains come (`Blooms::RainsCome`) is out as its
+    /// place's ground fills with the water to grow in (`Place::rains_come`): at the Serengeti with
+    /// the short rains, from the middle of November, and the long rains, at the turn of February
+    /// and March; at Tadoba with the monsoon, in late June; at Kimberley in the late summer, though
+    /// the rain never fills its ground; at Rome as its autumn's rains fill it, slowly, from August
+    /// into November; at Manaus as its drier months end, in November; out for no more than four
+    /// months of the year; and never where the ground has the water the year round
+    /// (Coalbrookdale, Pittsburgh, Örnsköldsvik) or never any (Cairo), nor in a desert's frozen
+    /// winter, though its ground counts as wet then (the Tarim's). On land too cold to grow in,
+    /// none.
+    #[test]
+    fn a_flower_of_the_rains_comes_out_as_they_come() {
+        let cat = Catalogue::standard();
+        // each half-month it is out, by its first day ("1 12", "16 12")
+        let when = |name: &str| -> Vec<String> {
+            let p = cat.place(name).or_else(|| cat.stations.iter().find(|s| s.name == name)).unwrap_or_else(|| panic!("no place {name}"));
+            (0..24).map(|h| (h / 2 + 1, if h % 2 == 0 { 1.0 } else { 16.0 })).filter(|&(m, d)| p.shows(Blooms::RainsCome, day(m, d), 0.0) > 0.4).map(|(m, d)| format!("{d} {m}")).collect()
+        };
+        for (name, out) in [("Serengeti", &["16 11", "1 12", "1 3"][..]), ("Tadoba", &["16 6", "1 7"]), ("Kimberley", &["1 3", "16 3"]), ("Rome", &["1 9", "1 10", "16 10"])] {
+            let w = when(name);
+            assert!(out.iter().all(|d| w.contains(&d.to_string())) && w.len() <= 8, "{name} out on {w:?}");
+        }
+        for name in ["Coalbrookdale", "Pittsburgh", "Örnsköldsvik", "Cairo", "Tarim"] {
+            assert_eq!(when(name), Vec::<String>::new(), "{name}'s flowers of the rains");
+        }
+        let seren = cat.place("Serengeti").unwrap();
+        assert!(seren.rains_come(day(12, 1.0), 0.0) > 0.9 && seren.rains_come(day(12, 1.0), 25.0) < 0.01, "out on land too cold to grow in");
     }
 
     /// A climate between two places' is covered between theirs: blending Coalbrookdale's months
@@ -4536,7 +4619,7 @@ mod tests {
             }
         }
         for f in cat.flowers.iter() {
-            looks.push((format!("{} in flower", f.name), std::array::from_fn(|p| place.bloom(f.blooms, at(p), 0.0))));
+            looks.push((format!("{} in flower", f.name), std::array::from_fn(|p| place.shows(f.blooms, at(p), 0.0))));
         }
         looks.push(("the animals' lean part".to_string(), std::array::from_fn(|p| place.lean_at(at(p)) as u8 as f32)));
         let water = place.water_year();

@@ -245,7 +245,8 @@ struct LandPaint {
 //          three layers to each (`FIELD_FLOWERS`), nought for each it has
 //          not: its colour and the temperature it comes into flower at; the
 //          temperature it is over by (the higher first where it flowers as
-//          the months cool), and how far it carpets the rock, the dry ground
+//          the months cool, the same, nought, where it comes out as the rains
+//          come: `rains_come`), and how far it carpets the rock, the dry ground
 //          and the fresh; and how far the moist, the wet and the shore, and
 //          whether it grows on the woods' floor alone (1), on the open ground
 //          alone (-1) or all over (0), drawn under the trees or in the gaps
@@ -1509,6 +1510,22 @@ fn in_flower(turn: vec2<f32>, at: f32, cold: f32, opens: f32, ends: f32) -> f32 
     return turn.x * smoothstep(opens, opens + 2.0, t) * (1.0 - smoothstep(ends - 2.0, ends, t));
 }
 
+// How fast the ground is to be filling with the water to grow in, a share of
+// it a month, for a flower that comes out as the rains come to be wholly out
+// (living.rs `RAINS_COME`).
+const RAINS_COME: f32 = 0.2;
+
+// How far a flower of the ground that comes out as the rains come is in flower
+// (living.rs `Place::rains_come`): as fast as the ground is filling with the
+// water to grow in (`filling`, how fast the year's curve through the months'
+// water rises, `year_curve`'s second number), as far as the month is warm
+// enough to grow in (`warm`), so that the savanna's lilies and morning glories
+// come up out of the dry ground with the first good rains, and the grass is up
+// over them as the ground has its fill.
+fn rains_come(filling: f32, warm: f32) -> f32 {
+    return smoothstep(0.0, RAINS_COME, filling) * warm;
+}
+
 // The year's curve through twelve months' values at a phase of the year (0
 // midwinter, the 21st of December), and how fast it rises there, in their unit
 // a month: each month's own value at its middle, and between two middles a
@@ -1681,7 +1698,9 @@ fn conditions_ground(cell: vec2<i32>, head: vec4<f32>, lc: vec3<f32>, sp: Spot) 
     let now = year_curve(temp, sp.ph);
     let at = now.x;
     let t = at - cold;
-    let grow = year_curve(water, sp.ph).x * smoothstep(-2.0, 8.0, t);
+    let wet = year_curve(water, sp.ph);
+    let warm = smoothstep(-2.0, 8.0, t);
+    let grow = wet.x * warm;
     let snow = snow_lying(temp, rain, cold, sp.ph, now);
     let snow_cover = clamp(1.2 * snow + 0.25 * vnoise(p.x * 4.1, p.y * 4.1, 185) - 0.12, 0.0, 1.0);
     let n = vnoise(p.x * 2.3, p.y * 2.3, 181);
@@ -1718,8 +1737,10 @@ fn conditions_ground(cell: vec2<i32>, head: vec4<f32>, lc: vec3<f32>, sp: Spot) 
         }
     }
     // the place's flowers, each in drifts of its own as far as it carpets the
-    // kinds of ground here, in its weeks (`in_flower`): as many as the place has
-    // (the head's third number), and the drifts only where one is out; one of
+    // kinds of ground here, in its weeks (`in_flower`), or as the rains come
+    // where its weeks are its two temperatures the same (`rains_come`): as many
+    // as the place has (the head's third number), and the drifts only where one
+    // is out; one of
     // the woods' floor alone under the trees, and one of the open ground alone
     // in the gaps between them, as far as the spot is that over its mean
     // (`floor_tex`), so that the bluebells and the anemones are drawn under the
@@ -1738,7 +1759,13 @@ fn conditions_ground(cell: vec2<i32>, head: vec4<f32>, lc: vec3<f32>, sp: Spot) 
             let e = field_layer(cell, l + 2);
             let under = select(1.0, select(floor.y, floor.x, e.w > 0.0), e.w != 0.0);
             let share = min(under * (w[0] * b.y + w[1] * b.z + w[2] * b.w + w[3] * e.x + w[4] * e.y + w[5] * e.z), 1.0);
-            let out = share * in_flower(turn, at, cold, a.w, b.x);
+            var weeks: f32;
+            if (a.w == b.x) {
+                weeks = rains_come(wet.y, warm);
+            } else {
+                weeks = in_flower(turn, at, cold, a.w, b.x);
+            }
+            let out = share * weeks;
             if (out > 0.0) {
                 let drift = smoothstep(0.45, 0.75, vnoise(p.x * 3.1, p.y * 3.1, 191 + 20 * f) + 0.25 * (fine - 0.5));
                 col = mix(col, a.rgb, out * drift);

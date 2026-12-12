@@ -24,7 +24,7 @@ use bevy::image::{Image, ImageSampler};
 use bevy::math::{Vec2, Vec4};
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 
-use crate::living::{Catalogue, Cover, Grows, Place, Site, FLOWERS};
+use crate::living::{Blooms, Catalogue, Cover, Grows, Place, Site, FLOWERS};
 use crate::look::GroundCover;
 
 /// The layers of a place's numbers in the field's texture, each of four numbers (terrain.wesl
@@ -43,12 +43,26 @@ pub const RISES: usize = REST + Site::ALL.len();
 /// The first of the layers of the place's flowers (`Catalogue::flowers_of`), three to each, as
 /// many as `living::FLOWERS`, nought for each it has not: its colour, and the temperature it
 /// comes into flower at; the temperature it is over by (the higher first where it flowers as the
-/// months cool: `Place::bloom`), and how far it carpets the rock, the dry ground and the fresh;
+/// months cool: `Place::bloom`; the same, nought, where it flowers as the rains come: `weeks`),
+/// and how far it carpets the rock, the dry ground and the fresh;
 /// and how far it carpets the moist, the wet and the shore (`Site`'s order, `Covering::flowers`),
 /// and whether it grows on the woods' floor alone (1), on the open ground alone (-1) or all over
 /// (0: `living::Grows`), which the shader draws under the trees or in the gaps between them
 /// (`sites::SiteGrid::floors`). How many it has is the first layer's third number.
 pub const FLOWER: usize = RISES + 3;
+
+/// A flower of the ground's weeks as the shader reads them (`FLOWER`'s first layer's last number and
+/// its second's first): the two temperatures it is in flower between, or, where it comes out as
+/// the rains come (`Place::rains_come`), nought twice, which no flower that goes by the warmth
+/// says (`Catalogue::read` refuses one temperature twice), for the shader to read the place's
+/// water to grow in (terrain.wesl `rains_come`).
+pub fn weeks(blooms: Blooms) -> [f32; 2] {
+    match blooms {
+        Blooms::Warmth(w) => w,
+        Blooms::RainsCome => [0.0, 0.0],
+        Blooms::Rains => unreachable!("a flower of the ground is not out all through the rains (Catalogue::read refuses it)"),
+    }
+}
 
 /// The conditions over the map's cells, where the ground is worked out from them: for each cell,
 /// the place whose conditions it has (by its place in `places`) and how far its ground is its own
@@ -170,8 +184,9 @@ pub fn layers(place: &Place, cat: &Catalogue, cover: &GroundCover) -> [[f32; 4];
         let [r, g, b] = colour.srgb();
         let on: [f32; 6] = std::array::from_fn(|s| covering[s].flowers[i]);
         let at = FLOWER + 3 * i;
-        l[at] = [r, g, b, f.blooms[0]];
-        l[at + 1] = [f.blooms[1], on[0], on[1], on[2]];
+        let [opens, ends] = weeks(f.blooms);
+        l[at] = [r, g, b, opens];
+        l[at + 1] = [ends, on[0], on[1], on[2]];
         let grows = match f.grows_in {
             Grows::InWoods => 1.0,
             Grows::InOpen => -1.0,
@@ -322,7 +337,7 @@ mod tests {
         for (i, (f, _)) in flowers.iter().enumerate() {
             let at = FLOWER + 3 * i;
             assert_eq!(hex([l[at][0], l[at][1], l[at][2]]), hex(cover.flowers[&f.name].srgb()), "{}'s colour", f.name);
-            assert_eq!([l[at][3], l[at + 1][0]], f.blooms, "{}'s weeks", f.name);
+            assert_eq!([l[at][3], l[at + 1][0]], weeks(f.blooms), "{}'s weeks", f.name);
             let on = [l[at + 1][1], l[at + 1][2], l[at + 1][3], l[at + 2][0], l[at + 2][1], l[at + 2][2]];
             assert_eq!(on, std::array::from_fn(|s| covering[s].flowers[i]), "where {} carpets", f.name);
         }
