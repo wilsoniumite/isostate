@@ -24,7 +24,7 @@ use bevy::image::{Image, ImageSampler};
 use bevy::math::{Vec2, Vec4};
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 
-use crate::living::{Catalogue, Cover, Place, Site, FLOWERS};
+use crate::living::{Catalogue, Cover, Grows, Place, Site, FLOWERS};
 use crate::look::GroundCover;
 
 /// The layers of a place's numbers in the field's texture, each of four numbers (terrain.wesl
@@ -44,8 +44,10 @@ pub const RISES: usize = REST + Site::ALL.len();
 /// many as `living::FLOWERS`, nought for each it has not: its colour, and the temperature it
 /// comes into flower at; the temperature it is over by (the higher first where it flowers as the
 /// months cool: `Place::bloom`), and how far it carpets the rock, the dry ground and the fresh;
-/// and how far it carpets the moist, the wet and the shore (`Site`'s order, `Covering::flowers`).
-/// How many it has is the first layer's third number.
+/// and how far it carpets the moist, the wet and the shore (`Site`'s order, `Covering::flowers`),
+/// and whether it grows on the woods' floor alone (1), on the open ground alone (-1) or all over
+/// (0: `living::Grows`), which the shader draws under the trees or in the gaps between them
+/// (`sites::SiteGrid::floors`). How many it has is the first layer's third number.
 pub const FLOWER: usize = RISES + 3;
 
 /// The conditions over the map's cells, where the ground is worked out from them: for each cell,
@@ -170,7 +172,12 @@ pub fn layers(place: &Place, cat: &Catalogue, cover: &GroundCover) -> [[f32; 4];
         let at = FLOWER + 3 * i;
         l[at] = [r, g, b, f.blooms[0]];
         l[at + 1] = [f.blooms[1], on[0], on[1], on[2]];
-        l[at + 2] = [on[3], on[4], on[5], 0.0];
+        let grows = match f.grows_in {
+            Grows::InWoods => 1.0,
+            Grows::InOpen => -1.0,
+            Grows::Anywhere => 0.0,
+        };
+        l[at + 2] = [on[3], on[4], on[5], grows];
         l[0][2] = (i + 1) as f32;
     }
     l
@@ -299,8 +306,9 @@ mod tests {
     }
 
     /// A place's flowers of the seasons are laid three layers to each (`FLOWER`), as many as it
-    /// has: each one's colour and weeks, and how far it carpets each kind of ground, as the
-    /// catalogue covers it (`Covering::flowers`); nought for each it has not.
+    /// has: each one's colour and weeks, how far it carpets each kind of ground, as the catalogue
+    /// covers it (`Covering::flowers`), and whether it grows on the woods' floor alone, on the open
+    /// ground alone or all over; nought for each it has not.
     #[test]
     fn a_place_s_flowers_are_laid_each_in_its_layers() {
         let cat = Catalogue::read(&format!("{}{}", crate::living::STANDARD, crate::living::SEASONS)).unwrap();
@@ -319,9 +327,12 @@ mod tests {
             assert_eq!(on, std::array::from_fn(|s| covering[s].flowers[i]), "where {} carpets", f.name);
         }
         // the trial woods' flower on as much of the fresh ground as its trees stand on, the late one
-        // on as much as is open
+        // on as much as is open; and the bluebells all over, the trial woods' on the woods' floor
+        // and the late one on the open ground, for the shader to draw under the trees or between
+        // them
         let fresh = |i: usize| l[FLOWER + 3 * i + 1][3];
         assert!(fresh(1) > fresh(2) && fresh(2) > 0.0, "{} {}", fresh(1), fresh(2));
+        assert_eq!([0, 1, 2].map(|i| l[FLOWER + 3 * i + 2][3]), [0.0, 1.0, -1.0]);
         // Ouro Preto has none: its layers nought
         let op = layers(cat.place("Ouro Preto").unwrap(), &cat, &cover);
         assert!(op[FLOWER..FLOWER + 3 * FLOWERS].iter().all(|v| *v == [0.0; 4]));

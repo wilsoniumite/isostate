@@ -305,6 +305,11 @@ pub struct Patchwork {
     #[texture(115)]
     #[sampler(116)]
     pub sites: Handle<Image>,
+    /// and how far each spot of them is the woods' floor and how far the open ground's grass, over
+    /// their means (`sites::SiteGrid::floors`, `floors_image`), read between texels by the same
+    /// sampler
+    #[texture(117)]
+    pub floors: Handle<Image>,
 }
 
 /// The ground worked out from the land's conditions as the ground's shader reads it (terrain.wesl
@@ -574,13 +579,30 @@ pub fn shore_image(g: &Ground) -> Image {
 /// `showcase::wilds::sites_grid`), read between texels; one texel of fresh ground where
 /// there are none.
 pub fn sites_image(grid: &crate::sites::SiteGrid) -> Image {
-    let (w, h, data) = if grid.texels.is_empty() {
-        (1, 1, vec![0; 8])
+    if grid.texels.is_empty() {
+        halves(1, 1, &[0.0; 4], TextureFormat::Rgba16Float)
     } else {
-        (grid.w, grid.h, grid.texels.iter().flatten().flat_map(|&v| crate::sites::half_bits(v).to_le_bytes()).collect())
-    };
+        halves(grid.w, grid.h, grid.texels.as_flattened(), TextureFormat::Rgba16Float)
+    }
+}
+
+/// How far each spot of the real places' lands is the woods' floor and how far the open ground's
+/// grass, over their means, as the ground's shader reads them (`sites::SiteGrid::floors`), read
+/// between texels; one texel of each at its mean where they are not worked out.
+pub fn floors_image(grid: &crate::sites::SiteGrid) -> Image {
+    if grid.floors.is_empty() {
+        halves(1, 1, &[1.0; 2], TextureFormat::Rg16Float)
+    } else {
+        halves(grid.w, grid.h, grid.floors.as_flattened(), TextureFormat::Rg16Float)
+    }
+}
+
+/// A texture of `w` by `h` texels of half floats, as many to each as `format` has, read between
+/// texels.
+fn halves(w: usize, h: usize, values: &[f32], format: TextureFormat) -> Image {
+    let data = values.iter().flat_map(|&v| crate::sites::half_bits(v).to_le_bytes()).collect();
     let size = Extent3d { width: w as u32, height: h as u32, depth_or_array_layers: 1 };
-    let mut img = Image::new(size, TextureDimension::D2, data, TextureFormat::Rgba16Float, RenderAssetUsages::RENDER_WORLD);
+    let mut img = Image::new(size, TextureDimension::D2, data, format, RenderAssetUsages::RENDER_WORLD);
     img.sampler = ImageSampler::linear();
     img
 }

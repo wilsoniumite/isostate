@@ -282,6 +282,11 @@ pub struct SiteGrid {
     pub w: usize,
     pub h: usize,
     pub texels: Vec<[f32; 4]>,
+    /// and texel by texel, where the plants stand, how far it is the woods' floor and how far the
+    /// open ground's grass, each over its mean on its kind of ground at its place (1 is as much as
+    /// the mean), so that the woods' flowers are drawn under the trees and the open ground's in the
+    /// gaps (showcase wilds.rs `floors`); empty where none is worked out, which is the mean
+    pub floors: Vec<[f32; 2]>,
 }
 
 impl SiteGrid {
@@ -327,23 +332,37 @@ impl SiteGrid {
         // each kind softened over its neighbours, and the cold over more of them, so that where
         // the snow ends follows the land and not the texels' squares
         let texels = blur(&blur(&raw, w, h, [1, 1, 1, 2]), w, h, [0, 0, 0, 2]);
-        SiteGrid { w, h, texels }
+        SiteGrid { w, h, texels, floors: Vec::new() }
     }
 
     /// The four numbers at a spot of the map (in cells), read between texels as the shader reads
     /// them; nought where there are none.
     #[allow(dead_code)]
     pub fn at(&self, x: f32, z: f32) -> [f32; 4] {
-        if self.texels.is_empty() {
-            return [0.0; 4];
-        }
-        let (u, v) = (x * PER_CELL as f32 - 0.5, z * PER_CELL as f32 - 0.5);
-        let (i, j) = (u.floor(), v.floor());
-        let (fu, fv) = (u - i, v - j);
-        let t = |a: f32, b: f32| self.texels[(b.clamp(0.0, self.h as f32 - 1.0) as usize) * self.w + a.clamp(0.0, self.w as f32 - 1.0) as usize];
-        let (p, q, r, s) = (t(i, j), t(i + 1.0, j), t(i, j + 1.0), t(i + 1.0, j + 1.0));
-        std::array::from_fn(|c| (p[c] * (1.0 - fu) + q[c] * fu) * (1.0 - fv) + (r[c] * (1.0 - fu) + s[c] * fu) * fv)
+        between(&self.texels, self.w, self.h, x, z).unwrap_or([0.0; 4])
     }
+
+    /// How far a spot of the map (in cells) is the woods' floor and how far the open ground's
+    /// grass, over their means (`floors`), read between texels as the shader reads them; the mean
+    /// where they are not worked out.
+    #[allow(dead_code)]
+    pub fn floor_at(&self, x: f32, z: f32) -> [f32; 2] {
+        between(&self.floors, self.w, self.h, x, z).unwrap_or([1.0; 2])
+    }
+}
+
+/// The numbers of a grid of `w` by `h` texels, `PER_CELL` to a cell, at a spot of the map (in
+/// cells), read between texels as the shader reads them; none where the grid is empty.
+fn between<const N: usize>(texels: &[[f32; N]], w: usize, h: usize, x: f32, z: f32) -> Option<[f32; N]> {
+    if texels.is_empty() {
+        return None;
+    }
+    let (u, v) = (x * PER_CELL as f32 - 0.5, z * PER_CELL as f32 - 0.5);
+    let (i, j) = (u.floor(), v.floor());
+    let (fu, fv) = (u - i, v - j);
+    let t = |a: f32, b: f32| texels[(b.clamp(0.0, h as f32 - 1.0) as usize) * w + a.clamp(0.0, w as f32 - 1.0) as usize];
+    let (p, q, r, s) = (t(i, j), t(i + 1.0, j), t(i, j + 1.0), t(i + 1.0, j + 1.0));
+    Some(std::array::from_fn(|c| (p[c] * (1.0 - fu) + q[c] * fu) * (1.0 - fv) + (r[c] * (1.0 - fu) + s[c] * fu) * fv))
 }
 
 /// A number as a half float's bits (IEEE 754 binary16), for a texture: rounded toward nought,

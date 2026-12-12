@@ -2065,6 +2065,7 @@ fn setup_world(
             conditions: terrain::GroundField { size: conditions::size(&g.conditions) },
             conditions_field: images.add(world::timed("the ground from its conditions", || conditions::image(&g.conditions, living::Catalogue::standard(), &lk.ground_cover))),
             sites: images.add(terrain::sites_image(&g.sites)),
+            floors: images.add(terrain::floors_image(&g.sites)),
         },
     });
     for chunk in terrain::terrain_chunks(g) {

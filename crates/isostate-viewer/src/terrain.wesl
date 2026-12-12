@@ -246,7 +246,10 @@ struct LandPaint {
 //          not: its colour and the temperature it comes into flower at; the
 //          temperature it is over by (the higher first where it flowers as
 //          the months cool), and how far it carpets the rock, the dry ground
-//          and the fresh; and how far the moist, the wet and the shore
+//          and the fresh; and how far the moist, the wet and the shore, and
+//          whether it grows on the woods' floor alone (1), on the open ground
+//          alone (-1) or all over (0), drawn under the trees or in the gaps
+//          between them (`floor_tex`)
 // It names no biome and no place, and has room for as many as the map has
 // cells: a new place, or a climate that changes across the land, is new
 // numbers and not new code here.
@@ -276,6 +279,11 @@ const FLOOD_METRE: f32 = 0.0015;
 // colder than its place's months.
 @group(constants::MATERIAL_BIND_GROUP) @binding(115) var sites_tex: texture_2d<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(116) var sites_sampler: sampler;
+// And on the same grid, where the plants stand (showcase wilds.rs `floors`), how
+// far a spot is the woods' floor and how far the open ground's grass, each over
+// its mean on its kind of ground at its place: above 1 under the trees and
+// nought in the gaps, or the other way about; 1 where none is worked out.
+@group(constants::MATERIAL_BIND_GROUP) @binding(117) var floor_tex: texture_2d<f32>;
 
 // The sea's colours (look.rs Sea, sea.wesl SeaPaint), for the water the ground paints.
 struct SeaPaint {
@@ -1711,10 +1719,15 @@ fn conditions_ground(cell: vec2<i32>, head: vec4<f32>, lc: vec3<f32>, sp: Spot) 
     }
     // the place's flowers, each in drifts of its own as far as it carpets the
     // kinds of ground here, in its weeks (`in_flower`): as many as the place has
-    // (the head's third number), and the drifts only where one is out
+    // (the head's third number), and the drifts only where one is out; one of
+    // the woods' floor alone under the trees, and one of the open ground alone
+    // in the gaps between them, as far as the spot is that over its mean
+    // (`floor_tex`), so that the bluebells and the anemones are drawn under the
+    // oaks and the buttercups between them, as many as before
     let flowers = i32(head.z);
     if (flowers > 0) {
         let turn = year_turn(temp, sp.ph, now.y);
+        let floor = textureSampleLevel(floor_tex, sites_sampler, p / ground_field.size.xy, 0.0).xy;
         for (var f = 0; f < FLOWERS; f++) {
             if (f >= flowers) {
                 break;
@@ -1723,7 +1736,8 @@ fn conditions_ground(cell: vec2<i32>, head: vec4<f32>, lc: vec3<f32>, sp: Spot) 
             let a = field_layer(cell, l);
             let b = field_layer(cell, l + 1);
             let e = field_layer(cell, l + 2);
-            let share = w[0] * b.y + w[1] * b.z + w[2] * b.w + w[3] * e.x + w[4] * e.y + w[5] * e.z;
+            let under = select(1.0, select(floor.y, floor.x, e.w > 0.0), e.w != 0.0);
+            let share = min(under * (w[0] * b.y + w[1] * b.z + w[2] * b.w + w[3] * e.x + w[4] * e.y + w[5] * e.z), 1.0);
             let out = share * in_flower(turn, at, cold, a.w, b.x);
             if (out > 0.0) {
                 let drift = smoothstep(0.45, 0.75, vnoise(p.x * 3.1, p.y * 3.1, 191 + 20 * f) + 0.25 * (fine - 0.5));
