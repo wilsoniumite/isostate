@@ -630,6 +630,15 @@ pub struct Plant {
     /// (`Catalogue::under_kept_on`), as the wood ferns and the hazel and the holly stand under the
     /// oaks, and the bilberry under the spruce
     pub grows_in: Grows,
+    /// the share of its stands that keep their leaves the year round, 0 to 1, where its form sheds
+    /// them (flora.rs `Form::sheds`) and the catalogue says so (`evergreen`): a year of its own,
+    /// the row's and not its form's, as the Christmas fern, the sword fern and the hard fern keep
+    /// theirs green through the winter where the wood ferns drawn as they are lie dead and flat,
+    /// and a row of evergreen and shedding ferns together keeps as many as are evergreen
+    /// (`keeps`). 0 for the rest, which keep the year their form has. Only the drawing reads it:
+    /// the ground under it is its form's habit's (`habit`), as a fern of the woods' floor stands on
+    /// its tree's floor
+    pub evergreen: f32,
 }
 
 /// When a plant drawn with its flowers or its fruit (flora.rs `Form::blossoms`), or a flower of the
@@ -1781,6 +1790,7 @@ struct PlantRow {
     blooms: Option<BloomsRow>,
     #[serde(default, rename = "in")]
     grows_in: Grows,
+    evergreen: Option<f32>,
 }
 
 /// A plant's or a flower's row's `blooms`, as the catalogue writes it: two temperatures, or the name
@@ -1916,7 +1926,13 @@ impl Catalogue {
             if p.grows_in == Grows::InOpen {
                 return Err(format!("the plant \"{}\" grows in the open: a plant stands on a slot of its own wherever no tree does, so say `in` only for one of the woods' floor (in = \"woods\")", p.name));
             }
-            plants.push(Plant { name: p.name, form, cover, size: p.size, realms, regions, coldest: p.coldest, warmest: p.warmest, growing: p.growing, wetness: p.wetness, dry_months: p.dry_months, sand: p.sand, blooms, grows_in: p.grows_in });
+            // (a year of its own only for a plant whose form sheds its leaves: the rest keep theirs)
+            let evergreen = match p.evergreen {
+                Some(_) if !form.sheds() => return Err(format!("the plant \"{}\" says how many of it keep their leaves (evergreen), but \"{}\" keeps its own the year round", p.name, p.form)),
+                Some(e) if !(e > 0.0 && e <= 1.0) => return Err(format!("the plant \"{}\" has {e} of it evergreen: it is a share, more than 0 and at most 1", p.name)),
+                e => e.unwrap_or(0.0),
+            };
+            plants.push(Plant { name: p.name, form, cover, size: p.size, realms, regions, coldest: p.coldest, warmest: p.warmest, growing: p.growing, wetness: p.wetness, dry_months: p.dry_months, sand: p.sand, blooms, grows_in: p.grows_in, evergreen });
         }
         let mut rocks = file.rock;
         if let Some(r) = rocks.iter().find(|r| !(0.0..=1.0).contains(&r.turf)) {
@@ -2516,6 +2532,14 @@ impl Plant {
         let ease = |t: f32| ((t - least) / EDGES[1] + 1.0).clamp(0.0, 1.0);
         let here = ease(warmest);
         if cold <= 0.0 || here <= 0.0 { 1.0 } else { ease(warmest - cold) / here }
+    }
+
+    /// Whether a stand of it keeps its leaves the year round, by one of its slot's numbers (0 to
+    /// 1): as many of its stands as its `evergreen` share, none of a plant whose form keeps the
+    /// year it has (showcase/biomes.rs `draw_plant` draws such a stand's leaves with the
+    /// evergreens and its bare limbs not at all).
+    pub fn keeps(&self, coin: f32) -> bool {
+        coin < self.evergreen
     }
 }
 
@@ -3230,6 +3254,37 @@ mod tests {
         let wrong = Catalogue::read(&format!("{}blooms = \"in the spring\"\n", row("wattle"))).unwrap_err();
         assert!(wrong.contains("\"in the rains\" or \"as the rains come\""), "{wrong}");
         assert!(Catalogue::read(&format!("{}blooms = \"in the rains\"\n", row("spruce"))).unwrap_err().contains("without flowers"));
+    }
+
+    /// A year of its own for a row (Lexi, 12 December 2026: "then 2, 3, 4, 5, 8, 10 from
+    /// Considering"): a plant whose form sheds its leaves may say how many of its stands keep
+    /// them the year round (`evergreen`), as the Christmas, sword and hard ferns do where the wood
+    /// ferns drawn as they are lie dead through the winter; one whose form keeps its own may not,
+    /// nor say a share of none or more than all. A stand keeps them by one of its slot's numbers
+    /// (`Plant::keeps`), as many as the share; the ground under it is its form's still.
+    #[test]
+    fn a_row_keeps_its_leaves_the_year_round_as_far_as_it_says() {
+        let row = |form: &str, more: &str| format!("[[plant]]\nname = \"x\"\nform = \"{form}\"\ncover = 0.5\nsize = [1, 1]\n{more}");
+        let fern = |share: f32| Catalogue::read(&row("wood fern", &format!("evergreen = {share}\n"))).map(|c| c.plants[0].clone());
+        let ferns = fern(0.85).unwrap();
+        assert_eq!(ferns.evergreen, 0.85);
+        assert!(ferns.keeps(0.0) && ferns.keeps(0.84) && !ferns.keeps(0.86) && !ferns.keeps(0.999));
+        let kept = (0..1000).filter(|&i| ferns.keeps(crate::world::hash2(i, 14, 470))).count();
+        assert!((800..=900).contains(&kept), "{kept} of 1000 kept");
+        assert!(fern(1.0).unwrap().keeps(0.999));
+        assert_eq!(habit(ferns.form), Habit::Deciduous);
+        // (none keeps them where the row says nothing, as every row of the standard catalogue)
+        let shedding = Catalogue::read(&row("wood fern", "")).unwrap().plants[0].clone();
+        assert!(shedding.evergreen == 0.0 && !shedding.keeps(0.0));
+        assert!(Catalogue::standard().plants.iter().all(|p| p.evergreen == 0.0 || p.form.sheds()));
+        // a share of none, of more than all, or for a form that keeps its own, is said
+        for share in [0.0, -0.5, 1.5] {
+            assert!(fern(share).unwrap_err().contains("a share"), "{share}");
+        }
+        for form in ["holly", "spruce", "tree fern"] {
+            let wrong = Catalogue::read(&row(form, "evergreen = 0.5\n")).unwrap_err();
+            assert!(wrong.contains("keeps its own the year round"), "{form}: {wrong}");
+        }
     }
 
     /// Ballarat's animals (Lexi, 7 December 2026: "go for 2 and 7 from list one"): the eastern

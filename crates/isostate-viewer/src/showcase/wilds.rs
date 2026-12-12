@@ -30,7 +30,7 @@ use crate::living::{Catalogue, Site, Waters};
 
 /// The plants' slots along a cell's side, as the woods have them (scatter.rs `grid_slots`).
 pub const SLOTS: usize = super::biomes::SLOTS;
-use super::biomes::{under_at, UNDER};
+use super::biomes::{draw_plant, under_at, DRAWN_BY, UNDER, UNDER_DRAWN_BY};
 
 /// A real place's land.
 #[derive(Clone, Debug, Default)]
@@ -354,28 +354,22 @@ pub fn plants(w: &Wild, cat: &Catalogue, pal: &Palette, site: &dyn Fn(f32, f32) 
             }
             return;
         };
-        // a plant drawn at a spot, its size, tint and turn by three of the slot's numbers
-        let mut draw = |which: usize, at: Vec2, [size, tint, turn]: [f32; 3]| {
+        // a plant drawn at a spot, its size, tint and turn and whether it keeps its leaves the year
+        // round by four of the slot's numbers (`DRAWN_BY`, `draw_plant`)
+        let mut draw = |which: usize, at: Vec2, [size, tint, turn, keep]: [i32; 4]| {
             let p = &cat.plants[which];
-            let (size, turn) = (p.size[0] + (p.size[1] - p.size[0]) * size, turn * std::f32::consts::TAU);
+            let (size, turn) = (p.size[0] + (p.size[1] - p.size[0]) * slot.coin(size), slot.coin(turn) * std::f32::consts::TAU);
             let Vec2 { x, y: z } = at;
-            let (y, one) = (ground(x, z), Plant { form: p.form, size, tint, turn });
+            let (y, one) = (ground(x, z), Plant { form: p.form, size, tint: slot.coin(tint), turn });
             let stand = Stand::level(Vec3::new(x, y, z), 0.0);
+            let gold = draw_plant(&mut model.green, &stand, &one, pal, p.keeps(slot.coin(keep)));
             if p.form.blossoms() {
                 // its flowers with those of its plant on land as cold
-                let mut g = isostate_gen::Greenery::default();
-                plant(&mut g, &stand, &one, pal);
-                let isostate_gen::Greenery { evergreen, leaves, bare, blossom: gold } = g;
-                model.green.evergreen.append(evergreen);
-                model.green.leaves.append(leaves);
-                model.green.bare.append(bare);
                 let band = (cold / BLOSSOM_COLD).round() * BLOSSOM_COLD;
                 match blossom.iter_mut().find(|b| b.plant == which && b.cold == band) {
                     Some(b) => b.mesh.append(gold),
                     None => blossom.push(Blossom { plant: which, cold: band, mesh: gold }),
                 }
-            } else {
-                plant(&mut model.green, &stand, &one, pal);
             }
             // a seat in each gap of its fork's limbs (a gum's one, the Amazon's trees' three)
             if let Some(perch) = p.form.perch() {
@@ -385,11 +379,11 @@ pub fn plants(w: &Wild, cat: &Catalogue, pal: &Palette, site: &dyn Fn(f32, f32) 
             }
             thicket.add(at, reach[which] * size);
         };
-        draw(which, slot.at, [slot.coin(3), slot.coin(4), slot.coin(5)]);
+        draw(which, slot.at, DRAWN_BY);
         counts[which] += 1;
         // and the woods' floor's plant under its crown, if one stands there
         if let Some(u) = slot.under {
-            draw(u, under_at(slot.at, slot.coin(8), slot.coin(9)), [slot.coin(10), slot.coin(11), slot.coin(12)]);
+            draw(u, under_at(slot.at, slot.coin(8), slot.coin(9)), UNDER_DRAWN_BY);
             under[u] += 1;
         }
     });
@@ -1383,6 +1377,59 @@ mod tests {
             let d = under_at(Vec2::ZERO, turn, out).length() * SLOTS as f32;
             assert!((0.2 - 1e-5..=0.35 + 1e-5).contains(&d), "{d}");
         }
+    }
+
+    /// A year of its own for a row (Lexi, 12 December 2026: "then 2, 3, 4, 5, 8, 10 from
+    /// Considering"): a stand that keeps its leaves the year round (`living::Plant::keeps`) is
+    /// drawn with them among the evergreens and its bare limbs not at all (`draw_plant`), a fern's
+    /// green fronds through the winter in place of its dead ones lying flat; one that does not,
+    /// and the rest, as they were. At Coalbrookdale, with every shedding row saying half of it
+    /// keeps them, about half of its broadleaves' leaves go to the evergreens, every one that
+    /// leaves them, and with all, none are left to fall.
+    #[test]
+    fn a_row_that_keeps_its_leaves_is_drawn_in_leaf_the_year_round() {
+        let look = crate::look::Look::standard();
+        let pal = &look.palette;
+        let stand = Stand::level(Vec3::ZERO, 0.0);
+        let one = |form: &str| Plant { form: isostate_gen::flora::Form::named(form).unwrap(), size: 1.0, tint: 0.4, turn: 0.3 };
+        let alone = |form: &str| {
+            let mut g = isostate_gen::Greenery::default();
+            plant(&mut g, &stand, &one(form), pal);
+            g
+        };
+        let drawn = |form: &str, kept: bool| {
+            let mut g = isostate_gen::Greenery::default();
+            let gold = draw_plant(&mut g, &stand, &one(form), pal, kept);
+            (g, gold)
+        };
+        let fern = alone("wood fern");
+        assert!(!fern.leaves.pos.is_empty() && !fern.bare.pos.is_empty());
+        let (kept, gold) = drawn("wood fern", true);
+        assert!(kept.leaves.pos.is_empty() && kept.bare.pos.is_empty() && gold.pos.is_empty());
+        assert_eq!(kept.evergreen.pos.len(), fern.evergreen.pos.len() + fern.leaves.pos.len());
+        let (shed, _) = drawn("wood fern", false);
+        assert_eq!([shed.evergreen.pos.len(), shed.leaves.pos.len(), shed.bare.pos.len()], [fern.evergreen.pos.len(), fern.leaves.pos.len(), fern.bare.pos.len()]);
+        // (a plant's flowers given back apart, kept or not)
+        let wattle = alone("wattle");
+        let (drawn_wattle, gold) = drawn("wattle", false);
+        assert!(drawn_wattle.blossom.pos.is_empty() && gold.pos.len() == wattle.blossom.pos.len() && !gold.pos.is_empty());
+        // a place's broadleaves by the share each row says
+        let (_, fair, g) = standard();
+        let w = fair.wilds.iter().find(|w| w.name == "Coalbrookdale").unwrap();
+        let keeping = |share: f32| {
+            let text = Catalogue::standard().plants.iter().filter(|p| p.form.sheds()).fold(crate::living::STANDARD.to_string(), |t, p| {
+                let row = format!("[[plant]]\nname = \"{}\"\n", p.name);
+                assert_eq!(t.matches(&row).count(), 1, "{}", p.name);
+                if share > 0.0 { t.replace(&row, &format!("{row}evergreen = {share}\n")) } else { t }
+            });
+            let green = grow(w, &Catalogue::read(&text).unwrap(), pal, g).model.green;
+            [green.evergreen.pos.len(), green.leaves.pos.len(), green.bare.pos.len()]
+        };
+        let ([e0, l0, b0], [e1, l1, b1], [e2, l2, b2]) = (keeping(0.0), keeping(0.5), keeping(1.0));
+        assert!(l0 > 10_000 && b0 > 10_000, "{l0} leaves, {b0} bare");
+        assert_eq!(e1 - e0, l0 - l1);
+        assert!((0.4..0.6).contains(&(l1 as f32 / l0 as f32)) && (0.4..0.6).contains(&(b1 as f32 / b0 as f32)), "{l1} of {l0} leaves, {b1} of {b0} bare");
+        assert!(l2 == 0 && b2 == 0 && e2 == e0 + l0, "{e2} {l2} {b2}");
     }
 
     #[test]

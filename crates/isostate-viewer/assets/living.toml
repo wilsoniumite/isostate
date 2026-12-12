@@ -427,6 +427,15 @@
 # among the woods' floor's plants alone (living.rs `Catalogue::under_kept`).
 # So a hazel under one oak in four is kept however many oaks there are, and the
 # trees keep all their slots. `in = "open"` is a flower's alone.
+#
+# A plant drawn as a form that sheds its leaves (isostate-gen flora.rs
+# `Form::sheds`) may keep them the year round as a row of its own
+# (`evergreen`, the share of its stands that do: living.rs `Plant::keeps`; Lexi,
+# 12 December 2026, Considering 5 of her lists): the Christmas, the sword and
+# the hard ferns are drawn as the wood fern, whose fronds lie dead through the
+# winter, and keep theirs green, and a row of evergreen and shedding ferns
+# together keeps as many as are evergreen. Only the drawing reads it; a form
+# that keeps its own may not say it.
 
 # The lowlands' rainforest of the Old World's tropics, the dipterocarps of
 # Singapore's: the Amazon has its own (Manaus's, at the end), and so names
