@@ -29,23 +29,24 @@ use crate::look::GroundCover;
 
 /// The layers of a place's numbers in the field's texture, each of four numbers (terrain.wesl
 /// `GroundField` says what each is).
-pub const LAYERS: usize = RISES + 3 + 3 * FLOWERS;
+pub const LAYERS: usize = FLOWER + 3 * FLOWERS;
 
 /// The first of the layers of each kind of ground's colour as it grows (with how much of it
 /// greens as the broadleaves leaf), in `Site`'s order, and the first of its colour at rest.
 pub const GREEN: usize = 10;
-pub const REST: usize = 16;
+pub const REST: usize = GREEN + Site::ALL.len();
 /// The first of the three layers of how high the place's waters stand in each month, as drawn
 /// (`newland::units`), where they rise over its land in a season, four to a layer, January first
 /// (`Place::rises`; all nought where they do not). How high they stand at their highest is the
 /// first layer's second number.
-pub const RISES: usize = 22;
+pub const RISES: usize = REST + Site::ALL.len();
 /// The first of the layers of the place's flowers (`Catalogue::flowers_of`), three to each, as
 /// many as `living::FLOWERS`, nought for each it has not: its colour, and the temperature it
 /// comes into flower at; the temperature it is over by (the higher first where it flowers as the
 /// months cool: `Place::bloom`), and how far it carpets the rock, the dry ground and the fresh;
 /// and how far it carpets the moist, the wet and the shore (`Site`'s order, `Covering::flowers`).
-pub const FLOWER: usize = 25;
+/// How many it has is the first layer's third number.
+pub const FLOWER: usize = RISES + 3;
 
 /// The conditions over the map's cells, where the ground is worked out from them: for each cell,
 /// the place whose conditions it has (by its place in `places`) and how far its ground is its own
@@ -160,7 +161,8 @@ pub fn layers(place: &Place, cat: &Catalogue, cover: &GroundCover) -> [[f32; 4];
         l[REST + s] = [rest[0], rest[1], rest[2], 0.0];
     }
     // its flowers, each where the look has its colour: its colour and its weeks, and how far it
-    // carpets each kind of ground
+    // carpets each kind of ground; and how many it has, in the first layer, so that the shader
+    // reads no more of them than that
     for (i, (f, _)) in cat.flowers_of(place).into_iter().enumerate() {
         let Some(colour) = cover.flowers.get(&f.name) else { continue };
         let [r, g, b] = colour.srgb();
@@ -169,6 +171,7 @@ pub fn layers(place: &Place, cat: &Catalogue, cover: &GroundCover) -> [[f32; 4];
         l[at] = [r, g, b, f.blooms[0]];
         l[at + 1] = [f.blooms[1], on[0], on[1], on[2]];
         l[at + 2] = [on[3], on[4], on[5], 0.0];
+        l[0][2] = (i + 1) as f32;
     }
     l
 }

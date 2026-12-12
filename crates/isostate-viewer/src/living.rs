@@ -4285,7 +4285,6 @@ mod tests {
         assert!(g(&tundra, Site::Fresh, Cover::Tundra) + g(&tundra, Site::Fresh, Cover::Heath) > 0.5, "{:?}", tundra[Site::Fresh.index()]);
     }
 
-
     /// A place's year has its flowers of the seasons (the missing biota's seventh, 12 December
     /// 2026): the first three of the catalogue's that live there, each in its own weeks. A flower
     /// of the woods' floor carpets as much of a kind of ground as the trees stand on, and one of
