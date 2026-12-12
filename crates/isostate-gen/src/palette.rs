@@ -395,6 +395,15 @@ pub struct Flora {
     pub wormwood_flowers: Colour,
     pub sagebrush: Colour,
     pub sagebrush_bark: Colour,
+    pub gorse: Colour,
+    pub gorse_flowers: Colour,
+    pub shrub_willow: Colour,
+    pub shrub_willow_bark: Colour,
+    pub catkins: Colour,
+    pub rhododendron: Colour,
+    pub rhododendron_bark: Colour,
+    pub rhododendron_flowers: Colour,
+    pub rhododendron_white: Colour,
 }
 
 /// The wild animals' coats (fauna.rs).

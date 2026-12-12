@@ -239,7 +239,8 @@ pub enum Habit {
     /// leaves out of leaf (and the Amazon's two that stand bare at the low water, the samaúma and
     /// the capitari, over the floodplain's floor of silt and the herbs that come up on it as the
     /// water goes down; and the Tarim's desert poplar, its fallen leaves and the silt under it, the
-    /// reeds and the licorice coming up through them as it leafs)
+    /// reeds and the licorice coming up through them as it leafs; and the shrub willows' thickets,
+    /// the fen's and the bank's herbs under them)
     Deciduous,
     /// a conifer: moss under it and its needles, or on poor dry ground in the cold the heath
     Conifer,
@@ -248,10 +249,11 @@ pub enum Habit {
     /// forest on its plateaus and in its valleys and over its floodplain, its palms among it; the
     /// deep shade of the Serengeti's rivers' sausage trees, sycamore figs and wild date palms,
     /// drawn in leaf the year round, the sausage tree's few weeks bare at the dry season's end
-    /// not drawn)
+    /// not drawn; and the rhododendrons' thickets, so dense that nothing grows under them)
     Evergreen,
     /// the dwarf shrubs: the ground's cover themselves, the heath's (and Doñana's scrub on its
-    /// sands, the besom heath's and the halimium's, the monte negro and the monte blanco)
+    /// sands, the besom heath's and the halimium's, the monte negro and the monte blanco; and the
+    /// gorse and the broom of Atlantic Europe's heaths and commons)
     Heath,
     /// a plant that makes no floor of its own, standing over the open ground's grass or earth:
     /// the savanna's acacia, the cerrado's twisted trees and the candeia in their grass, the
@@ -298,6 +300,11 @@ pub fn habit(form: Form) -> Habit {
         Form::GhostTree | Form::Palash => Habit::Open,
         // the wormwoods and the sagebrush, over the steppe's grass and the cold desert's earth
         Form::Wormwood | Form::Sagebrush => Habit::Open,
+        // the temperate and boreal shrubs: the gorse and the broom a heath of their own, the shrub
+        // willows' thickets in leaf and bare, the rhododendrons' dark the year round
+        Form::Gorse => Habit::Heath,
+        Form::ShrubWillow => Habit::Deciduous,
+        Form::Rhododendron => Habit::Evergreen,
         Form::Sundari | Form::Keora | Form::Baen | Form::Gewa | Form::Golpata | Form::Hental | Form::Goran => Habit::Mangrove,
     }
 }
