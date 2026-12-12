@@ -1532,7 +1532,9 @@ mod tests {
         let (_, fair, g) = standard();
         let w = fair.wilds.iter().find(|w| w.name == "Coalbrookdale").unwrap();
         let keeping = |share: f32| {
-            let text = Catalogue::standard().plants.iter().filter(|p| p.form.sheds()).fold(crate::living::STANDARD.to_string(), |t, p| {
+            // (the rows that say their own already, none of which grows at Coalbrookdale, as
+            // they say)
+            let text = Catalogue::standard().plants.iter().filter(|p| p.form.sheds() && p.evergreen == 0.0).fold(crate::living::STANDARD.to_string(), |t, p| {
                 let row = format!("[[plant]]\nname = \"{}\"\n", p.name);
                 assert_eq!(t.matches(&row).count(), 1, "{}", p.name);
                 if share > 0.0 { t.replace(&row, &format!("{row}evergreen = {share}\n")) } else { t }

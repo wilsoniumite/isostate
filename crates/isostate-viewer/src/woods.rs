@@ -343,6 +343,13 @@ impl<'a> Woods<'a> {
         Plant { form: p.form, size: (p.size[0] + (p.size[1] - p.size[0]) * coin) * scale / TYPICAL, tint, turn }
     }
 
+    /// A stand's year: its place's (`year`), or in leaf the year round where its row keeps its
+    /// leaves by a number of the slot's own (`living::Plant::keeps`: the Christmas, the sword and
+    /// the hard ferns' fronds green through the winter), drawn so by `in_year`.
+    pub fn year_of(&self, plant: usize, coin: f32, year: LeafYear) -> LeafYear {
+        if self.cat.plants[plant].keeps(coin) { LeafYear::Always } else { year }
+    }
+
     /// Draw one of the catalogue's plants (`drawn`) standing at `at`: its model, or its outline
     /// where that is heavier than a game draws (`PLAIN`).
     pub fn draw(&self, green: &mut Greenery, at: Vec3, plant_no: usize, one: &Plant, pal: &Palette) {
@@ -547,6 +554,28 @@ mod tests {
             assert!((got - want).abs() < 0.03, "{}: {got} under the oaks for a share of {want}", cat.plants[i].name);
         }
         assert!(count[plant_named("hazel")] > 0 && count[plant_named("holly")] > 0);
+    }
+
+    /// A stand whose row keeps its leaves the year round (`Woods::year_of`, round 106: the
+    /// Christmas, the sword and the hard ferns) goes in leaf the year round, as many of the row's
+    /// as it says, its fronds among the evergreens and none lying dead; the rest, and every stand
+    /// of a row that says nothing, in their place's year.
+    #[test]
+    fn a_game_s_evergreen_ferns_keep_their_fronds_through_the_winter() {
+        let (cat, look) = (Catalogue::standard(), Look::standard());
+        let field = land_of(&["Pittsburgh"]);
+        let w = Woods::of(&field, cat, &look).unwrap();
+        let (ferns, oak) = (plant_named("christmas, cinnamon and ostrich ferns"), plant_named("oak and hickory"));
+        let year = LeafYear::Group(1);
+        let n = 4000;
+        let kept = (0..n).filter(|&i| w.year_of(ferns, crate::fields::hash3(i, 6, 3), year) == LeafYear::Always).count();
+        assert!((0.66..0.74).contains(&(kept as f32 / n as f32)), "{kept} of {n}");
+        assert!((0..n).all(|i| w.year_of(oak, crate::fields::hash3(i, 6, 3), year) == year));
+        assert_eq!(w.year_of(ferns, 0.9, year), year);
+        // (drawn so, its fronds green and none dead)
+        let mut trees: [Greenery; LEAF_GROUPS] = Default::default();
+        in_year(&mut trees, w.year_of(ferns, 0.1, year), |t| w.draw(t, Vec3::ZERO, ferns, &w.drawn(ferns, 0.5, TYPICAL, 0.5, 0.0), &look));
+        assert!(trees.iter().all(|t| t.leaves.pos.is_empty() && t.bare.pos.is_empty()) && trees[0].evergreen.pos.len() > 20);
     }
 
     /// A tree goes into its year's group's meshes; where its leaves are out the year round, its

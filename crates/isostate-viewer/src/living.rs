@@ -3663,6 +3663,13 @@ mod tests {
     /// (`Plant::keeps`), as many as the share; the ground under it is its form's still.
     #[test]
     fn a_row_keeps_its_leaves_the_year_round_as_far_as_it_says() {
+        // (the catalogue's evergreen ferns, round 106: seven in ten of the Christmas fern's row,
+        // eight in ten of the sword fern's, all of the hard and shield ferns', none of the Old
+        // World's, and no other row)
+        let cat = Catalogue::standard();
+        let share = |name: &str| cat.plants.iter().find(|p| p.name == name).unwrap_or_else(|| panic!("no {name}")).evergreen;
+        assert_eq!([share("christmas, cinnamon and ostrich ferns"), share("sword and lady ferns"), share("hard and shield ferns"), share("male and lady ferns")], [0.7, 0.8, 1.0, 0.0]);
+        assert!(cat.plants.iter().filter(|p| p.evergreen > 0.0).all(|p| p.form == Form::WoodFern && p.grows_in == Grows::InWoods));
         let row = |form: &str, more: &str| format!("{}{more}", plant_row(form));
         let fern = |share: f32| Catalogue::read(&row("wood fern", &format!("evergreen = {share}\n"))).map(|c| c.plants[0].clone());
         let ferns = fern(0.85).unwrap();
@@ -3672,7 +3679,7 @@ mod tests {
         assert!((800..=900).contains(&kept), "{kept} of 1000 kept");
         assert!(fern(1.0).unwrap().keeps(0.999));
         assert_eq!(habit(ferns.form), Habit::Deciduous);
-        // (none keeps them where the row says nothing, as every row of the standard catalogue)
+        // (none keeps them where the row says nothing)
         let shedding = Catalogue::read(&row("wood fern", "")).unwrap().plants[0].clone();
         assert!(shedding.evergreen == 0.0 && !shedding.keeps(0.0));
         assert!(Catalogue::standard().plants.iter().all(|p| p.evergreen == 0.0 || p.form.sheds()));

@@ -7170,12 +7170,17 @@ dry_months = [0, 2]
 # 745 sensitive ferns, 294 intermediate wood ferns and 256 ostrich ferns near
 # Quebec City; 29 of the wood ferns' and lady ferns' genera near Goose Bay;
 # and few near Fairbanks (12) and Churchill (1), whose summers are too dry or
-# too short. On the same ground as the Old World's.
+# too short. On the same ground as the Old World's. The Christmas fern and the
+# intermediate wood fern keep their fronds green through the winter, lying
+# over by spring, and the rest shed theirs as the Old World's do: of
+# Pittsburgh's, 5,666 of 8,075, so seven in ten of the row's stands keep them
+# (`evergreen`, round 106; Lexi, 12 December 2026, Considering 5 of her lists).
 [[plant]]
 name = "christmas, cinnamon and ostrich ferns"
 lineage = "polypod ferns"
 form = "wood fern"
 in = "woods"
+evergreen = 0.7
 cover = 0
 sites = { rock = 0.08, moist = 0.8, wet = 0.2, shore = 0.35 }
 size = [0.8, 1.2]
@@ -7194,12 +7199,15 @@ dry_months = [0, 2]
 # Seattle; the 268 sword ferns near Sacramento are of the Sierra's and the
 # Coast Ranges' damp woods, its months too dry, and the 27 male ferns near
 # Flagstaff and 55 near Denver of their mountains' canyons. On the same
-# ground as the others.
+# ground as the others. The sword fern keeps its fronds the winter through,
+# the lady and the spreading wood ferns shed theirs: 9,930 of Seattle's 12,312,
+# so eight in ten of the row's stands keep them (`evergreen`, round 106).
 [[plant]]
 name = "sword and lady ferns"
 lineage = "polypod ferns"
 form = "wood fern"
 in = "woods"
+evergreen = 0.8
 cover = 0
 sites = { rock = 0.08, moist = 0.8, wet = 0.2, shore = 0.35 }
 size = [0.8, 1.2]
@@ -7222,12 +7230,14 @@ dry_months = [0, 3]
 # Paraná's delta, its summers too hot, and none near Punta Arenas or Perth.
 # Of the wet forests most, a year's rain more than the sun would take up:
 # thinner in Ballarat's drier woods than on the West Coast. On the same
-# ground as the north's.
+# ground as the north's. Every one of them keeps its fronds green the year
+# round (`evergreen`, round 106).
 [[plant]]
 name = "hard and shield ferns"
 lineage = "polypod ferns"
 form = "wood fern"
 in = "woods"
+evergreen = 1
 cover = 0
 sites = { rock = 0.08, moist = 0.8, wet = 0.2, shore = 0.35 }
 size = [0.8, 1.2]

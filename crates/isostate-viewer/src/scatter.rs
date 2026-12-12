@@ -2039,12 +2039,14 @@ fn wild(woods: &mut Option<crate::woods::Woods>, thicket: &mut Option<Thicket>, 
                 Wild::Bush => (TYPICAL, s.v),
             };
             let (one, year) = (w.drawn(which, coin_size, scale, s.u, s.yaw), g.conditions.leaf.of[place]);
-            tally.add_form(kind, one.form, trees, |t| in_year(t, year, |t| w.draw(t, p, which, &one, lk)));
+            // (in its own year where its row keeps its leaves: `Woods::year_of`, by the slot's
+            // sixth number, and the plant under it by its seventh)
+            tally.add_form(kind, one.form, trees, |t| in_year(t, w.year_of(which, coin(6), year), |t| w.draw(t, p, which, &one, lk)));
             // the woods' second layer, beside the trunk, at its own size
             if let Some(u) = under {
                 let at = under_at(Vec2::new(p.x, p.z), coin(1), coin(2));
                 let (below, one) = (ground(g, at.x, at.y), w.drawn(u, coin(3), TYPICAL, coin(4), coin(5)));
-                tally.add_form(kind, one.form, trees, |t| in_year(t, year, |t| w.draw(t, below, u, &one, lk)));
+                tally.add_form(kind, one.form, trees, |t| in_year(t, w.year_of(u, coin(7), year), |t| w.draw(t, below, u, &one, lk)));
             }
         }
         (Grows::Bare, _) => {}
