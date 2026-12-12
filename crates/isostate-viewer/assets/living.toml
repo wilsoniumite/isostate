@@ -6657,6 +6657,230 @@ realms = ["siberia", "north american arctic"]
 coldest = [-45, -10]
 warmest = [1, 13]
 
+# The fifth of the missing biota's list (Lexi, 11 December 2026: "start
+# adding <3"): the shrubs of the temperate and the boreal lands. The shrub
+# role's nine lineages were all of dry or warm land, and the cool, wet lands
+# of Atlantic Europe, of eastern and western North America, of Japan and of
+# the north's forests had none: London, Coalbrookdale, the High Coast,
+# Pittsburgh, Seattle, Sapporo and Quebec City no shrub at all. Each is drawn
+# as one of the three forms the eighty-ninth round made for them
+# (isostate-gen flora.rs `Form::Gorse`, `Form::ShrubWillow`,
+# `Form::Rhododendron`), of three new lineages of the role; and the common
+# juniper, whose row was the Old World's alone, has a row of the New World's
+# north and east. They stand where the trees leave room: on the rock, on the
+# dry ground's heaths and commons, in the hollows, on the wet ground and
+# along the water, none on the ordinary ground, which the woods hold (and
+# which the land of biomes' places stand for). Of a lineage's rows of one
+# form only the one that suits a place best grows there. How many of each
+# GBIF holds within 100 km of each place and station (its occurrence search,
+# December 2026) is given with each: no more than that each is there.
+
+# The gorse (Ulex europaeus), 1 to 2.5 m, a dark green mound of spines, gold
+# with its flowers from late winter into June and a few at any time of the
+# year; and the broom (Cytisus scoparius), as tall, its green rods upright
+# and all but leafless, gold in May and June. Of the heaths, the commons, the
+# cliffs, the railway banks and the poor acid ground of Atlantic Europe, the
+# gorse from Portugal and Spain's north to Britain and Ireland, the broom on
+# into Germany and Poland. GBIF has 19,037 of the gorse near London, 52,482
+# near Coalbrookdale and 18,130 near Bordeaux; of the broom 10,155 near
+# London, 24,636 near Coalbrookdale and 4,884 near Bordeaux, and 145 near
+# Uppsala and 66 near Białowieża, where the winters are too cold for the
+# gorse and the broom is few. Doñana's gorse (11,210, the Ulex australis of
+# its damp sands) is the besom heath's row's, and Madrid's and Rome's broom
+# (215 and 139 of the genus and the species) is too few under months two
+# and more dry. The 1,885 gorse and 1,364 broom near Christchurch and the
+# 3,081 broom near Seattle were brought there, and are none of their rows.
+# The most on the dry ground and the rock, some on the shore's cliffs; none
+# in the hollows or on the wet ground. In flower as the months warm from
+# 6 °C to 15 (`blooms`): at Coalbrookdale from March to the end of June.
+[[plant]]
+name = "gorse and broom"
+lineage = "brooms"
+form = "gorse"
+cover = 0
+sites = { rock = 0.15, dry = 0.3, shore = 0.12 }
+size = [0.8, 1.2]
+realms = ["europe", "mediterranean"]
+coldest = [1, 12]
+warmest = [14, 24]
+wetness = [0.6, 99]
+dry_months = [0, 1]
+blooms = [6, 15]
+
+# The rosebay (Rhododendron maximum), 3 to 6 m, its thickets in the
+# Appalachians' ravines and along their streams, white and pale pink in June
+# and July; the Catawba rhododendron (R. catawbiense) of the southern
+# mountains' balds, and the mountain laurel (Kalmia latifolia), Pennsylvania's
+# flower, on the dry acid slopes and the ridges, pink and white from late May
+# into June: the laurel hells, so thick that no one can walk through them.
+# GBIF has 772 rosebays and 907 mountain laurels near Pittsburgh, 152 and
+# 1,045 near Atlanta; none near Quebec City, whose winters are too cold for
+# them. The most in the hollows, some on the dry ground, the rock and the
+# streams' banks. In flower as the months warm from 16 °C to 22.
+[[plant]]
+name = "rosebay and mountain laurel"
+lineage = "rhododendrons"
+form = "rhododendron"
+cover = 0
+sites = { rock = 0.15, dry = 0.25, moist = 0.6, shore = 0.25 }
+size = [0.8, 1.2]
+realms = ["eastern north america"]
+coldest = [-7, 10]
+warmest = [19, 28]
+wetness = [0.9, 99]
+dry_months = [0, 1]
+blooms = [16, 22]
+
+# The Pacific rhododendron (R. macrophyllum), 1 to 5 m, Washington's
+# flower, under the Douglas firs on the poorer and the drier ground, pink in
+# May and June; and the salal (Gaultheria shallon), of the same family, the
+# coastal forests' thick evergreen floor to the knee and higher, drawn with
+# it. GBIF has 901 Pacific rhododendrons and 8,492 salal near Seattle; none
+# in the West's drier lands (Flagstaff's, Denver's, Sacramento's). The most
+# in the hollows and on the dry ground, some on the rock and the shore, a
+# few on the wet. In flower as the months warm from 12 °C to 17.
+[[plant]]
+name = "pacific rhododendron and salal"
+lineage = "rhododendrons"
+form = "rhododendron"
+cover = 0
+sites = { rock = 0.15, dry = 0.3, moist = 0.4, wet = 0.05, shore = 0.2 }
+size = [0.8, 1.2]
+realms = ["western north america"]
+coldest = [0, 10]
+warmest = [14, 23]
+wetness = [1.1, 99]
+dry_months = [0, 3]
+blooms = [12, 17]
+
+# Japan's azaleas and rhododendrons: the mountain azalea (Rhododendron
+# kaempferi, yama-tsutsuji), 1 to 4 m, of the hills' open woods, their edges
+# and the coppices round the villages from Hokkaido's south to Kyushu,
+# vermilion in April and May; the Mitsuba-tsutsuji (R. dilatatum), and the
+# Chinese azalea (R. simsii) of eastern and southern China's hills. GBIF has
+# 504 mountain azaleas near Tokyo, and few near Sapporo and Shanghai, where
+# few are counted; none near Beijing, whose winters are dry. The most on the
+# dry ground and in the hollows, some on the rock and the shore. In flower
+# as the months warm from 12 °C to 19.
+[[plant]]
+name = "japanese azaleas and rhododendrons"
+lineage = "rhododendrons"
+form = "rhododendron"
+cover = 0
+sites = { rock = 0.15, dry = 0.3, moist = 0.3, shore = 0.2 }
+size = [0.8, 1.2]
+realms = ["china and japan"]
+coldest = [-6, 9]
+warmest = [18, 29]
+wetness = [1.0, 99]
+dry_months = [0, 1]
+blooms = [12, 19]
+
+# The Dahurian rhododendron (R. dauricum), 1 to 2 m, under the pines and the
+# larches of the dry slopes about Lake Baikal, in Transbaikalia and on to
+# Mongolia's north, Manchuria and Korea: half evergreen, its few dark leaves
+# lasting the winter, and pink-purple in May before the new leaves. GBIF has
+# 1,007 near Irkutsk, and none near Yakutsk, whose winters are colder than
+# its. On the dry ground and the rock most, a few in the hollows. In flower
+# as the months warm from 5 °C to 11.
+[[plant]]
+name = "dahurian rhododendron"
+lineage = "rhododendrons"
+form = "rhododendron"
+cover = 0
+sites = { rock = 0.15, dry = 0.35, moist = 0.05 }
+size = [0.7, 1.0]
+realms = ["siberia"]
+coldest = [-30, -6]
+warmest = [14, 22]
+wetness = [0.6, 99]
+dry_months = [0, 1]
+blooms = [5, 11]
+
+# The sallows, the shrub willows (Salix), 2 to 6 m and many-stemmed: the
+# grey willow (S. cinerea) of the fens, the carr and the ditches, the goat
+# willow (S. caprea) of the woods' edges, the clearings and the quarries,
+# the eared willow (S. aurita) of the wet heaths, and in the north the
+# tea-leaved and the dark-leaved willows (S. phylicifolia, S. myrsinifolia)
+# of the shores and the wet meadows: grey-green in leaf, and in March and
+# April, before the leaves, silver and then gold with their catkins, the
+# bees' first food of the year. GBIF has 25,067 grey and 26,907 goat
+# willows near London, 26,816 and 44,724 near Coalbrookdale, 2,367 and
+# 12,379 near Uppsala (and 3,384 of the dark-leaved), 1,136 goat and 346
+# tea-leaved near Örnsköldsvik, 209 goat willows near Irkutsk and 44 near
+# Sapporo; Honshu's are the stream willows (S. gracilistyla, 13 near Tokyo,
+# and S. udensis, 26). Doñana's grey willow (S. atrocinerea, 1,173 near it)
+# is of its streams and the marsh's edge, not of the marsh, and is left to a
+# row of the dry summers' own. The most on the wet ground and along the
+# water, some in the hollows. In flower (the catkins) as the months warm
+# from 5 °C to 10: at Coalbrookdale in March and April, at the High Coast in
+# May.
+[[plant]]
+name = "grey and goat willows"
+lineage = "sallows"
+form = "shrub willow"
+cover = 0
+sites = { moist = 0.15, wet = 0.3, shore = 0.4 }
+size = [0.8, 1.2]
+realms = ["europe", "siberia", "china and japan"]
+coldest = [-30, 8]
+warmest = [12, 27]
+wetness = [0.6, 99]
+dry_months = [0, 1]
+blooms = [5, 10]
+
+# North America's sallows: the Bebb willow (S. bebbiana) of the boreal
+# forest's clearings and burns and its muskegs' edges, the pussy willow (S.
+# discolor) of the East's wet meadows and ditches, the Sitka and the
+# Scouler willows (S. sitchensis, S. scouleriana) of the Pacific Northwest,
+# and the sandbar willow (S. exigua) of the West's and the plains' rivers,
+# its thickets on their bars and banks. GBIF has 37 Bebb willows near
+# Fairbanks, 15 near Yellowknife, 46 near Quebec City and 21 near Denver; 17
+# pussy willows near Quebec City and 9 near Pittsburgh; 328 Sitka and 79
+# Scouler willows near Seattle; 832 sandbar willows near Denver and 161 near
+# Santa Fe. Not where the summer's drought is long (the 243 sandbar willows
+# near Sacramento and 469 near Los Angeles are on the rivers of a land that
+# is otherwise its dry scrub's), nor where the summer is hotter than 25 °C.
+# On the same ground as the Old World's, in flower as the months warm from
+# 5 °C to 10: at Quebec City in April.
+[[plant]]
+name = "pussy, bebb and sandbar willows"
+lineage = "sallows"
+form = "shrub willow"
+cover = 0
+sites = { moist = 0.15, wet = 0.3, shore = 0.4 }
+size = [0.8, 1.2]
+realms = ["nearctic"]
+coldest = [-30, 8]
+warmest = [12, 25]
+wetness = [0.4, 99]
+dry_months = [0, 3]
+blooms = [5, 10]
+
+# North America's junipers of the north and the east: the common juniper
+# (Juniperus communis), the Old World's own (its row at the beginning),
+# across Canada's forest and its rocky shores; and in the East the red cedar
+# (J. virginiana), a narrow tree to 15 m, of the old fields, the fence rows,
+# the limestone glades and the rocky bluffs, drawn as the juniper is. GBIF
+# has 88 common junipers near Yellowknife, 47 near Quebec City, 29 near
+# Fairbanks and 16 near Churchill; 112 red cedars near Pittsburgh and 631
+# near Atlanta. The West's are the pinyon and juniper's (and the 2,117
+# common junipers near Denver and the 400 near Seattle, on their mountains,
+# are left out with their dry summers). The most on the rock, some on the
+# dry ground and the shore's rocks.
+[[plant]]
+name = "common juniper and red cedar"
+lineage = "junipers"
+form = "juniper"
+cover = 0
+sites = { rock = 0.15, dry = 0.1, shore = 0.05 }
+size = [0.8, 1.3]
+realms = ["north american arctic", "eastern north america"]
+coldest = [-35, 8]
+warmest = [12, 28]
+wetness = [0.5, 99]
+dry_months = [0, 1]
+
 # ---------------------------------------------------------------------------
 # The stations (Lexi, 9 December 2026: "Work on sectioning and adding realms to
 # combat the unrealistic blending of biomes, then add the interim animals and
@@ -7600,6 +7824,41 @@ role = "shrub"
 age = 10
 sea = "none"
 earth = "western north america"
+
+# The brooms (the legumes' tribe Genisteae: the gorses, the brooms and the
+# greenweeds): the most of their kinds are the Mediterranean's, but the
+# gorse's and the broom's own land, whose months their row asks for, is
+# Atlantic Europe's, from Iberia's wet north to Britain and Ireland over
+# their narrow seas, where the ruler begins them.
+[[lineage]]
+name = "brooms"
+role = "shrub"
+age = 25
+sea = "narrow"
+earth = "europe"
+
+# The sallows, the willows' shrubs: a lineage of their own here, as the
+# arctic willows' are, by what they do, the willows' trees being the
+# broadleaves'. Of the north's wet ground the world over, their seeds on the
+# wind and the water.
+[[lineage]]
+name = "sallows"
+role = "shrub"
+age = 40
+sea = "wide"
+earth = "europe"
+
+# The rhododendrons (Rhododendron, and the heath family's evergreen shrubs
+# with them, the mountain laurel and the salal): of China's and the
+# Himalaya's mountains, where the most of their thousand kinds live, and out
+# over the north's mountains and woods, to North America over the Bering
+# land.
+[[lineage]]
+name = "rhododendrons"
+role = "shrub"
+age = 50
+sea = "narrow"
+earth = "china and japan"
 
 [[lineage]]
 name = "cottongrasses"

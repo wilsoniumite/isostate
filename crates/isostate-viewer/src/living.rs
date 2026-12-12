@@ -2998,6 +2998,15 @@ mod tests {
         s.iter().map(|x| x.1).sum()
     }
 
+    /// The share of a kind of ground its trees take: all its plants' but the shrubs' and the dwarf
+    /// shrubs' (their lineages' roles), which leave a crest as open as they find it, the gorse on
+    /// the Wrekin's and the mountain laurel on the Alleghenies' rocks.
+    fn trees(s: &[(String, f32)]) -> f32 {
+        let cat = Catalogue::standard();
+        let shrub = |name: &str| cat.plants.iter().find(|p| p.name == name).is_some_and(|p| ["shrub", "dwarf shrub"].contains(&ROLES[cat.lineages[p.lineage].role]));
+        s.iter().filter(|x| !shrub(&x.0)).map(|x| x.1).sum()
+    }
+
     /// Coalbrookdale's land comes out as the Severn Gorge's woods: oak on the ordinary slopes with
     /// ash among it, the ash the most on the limestone's dry slopes and in the damp dingles, yew
     /// with the oak and the ash on the crests and edges, open woods there, hazel in the gaps,
@@ -3024,7 +3033,7 @@ mod tests {
         // ordinary slopes
         let crest = ["oak", "ash", "yew"];
         assert!(crest.iter().all(|n| share(&rock, n) > 0.1) && rock.iter().filter(|x| !crest.contains(&x.0.as_str())).all(|x| x.1 < 0.08), "the oak, the ash and the yew on the crests: {rock:?}");
-        assert!(sum(&rock) < 0.6 && sum(&rock) < sum(&fresh) - 0.2, "the crests more open than the slopes: {rock:?} {fresh:?}");
+        assert!(trees(&rock) < 0.6 && trees(&rock) < sum(&fresh) - 0.2, "the crests more open than the slopes: {rock:?} {fresh:?}");
         assert!(share(&wet, "alder") + share(&wet, "willow") > 0.35 && share(&shore, "alder") > 0.2 && share(&shore, "willow") > 0.1, "{wet:?} {shore:?}");
         for s in [&fresh, &moist] {
             assert!(share(s, "holly") > 0.0 && share(s, "birch") > 0.02, "{s:?}");
@@ -3105,7 +3114,7 @@ mod tests {
         assert!(moist.iter().all(|x| x.1 <= share(&moist, "sugar maple and beech")) && share(&moist, "tulip tree") > 0.2 && share(&moist, "hemlock") > 0.05, "{moist:?}");
         assert!(share(&dry, "hemlock") == 0.0 && share(&shore, "hemlock") == 0.0, "the hemlock keeps to the cool ravines");
         // the crests open oak woods, with the hemlock on their shaded rock
-        assert!(rock.iter().all(|x| x.1 <= share(&rock, "oak and hickory")) && share(&rock, "hemlock") > 0.0 && sum(&rock) < 0.6 && sum(&rock) < sum(&fresh) - 0.3, "{rock:?}");
+        assert!(rock.iter().all(|x| x.1 <= share(&rock, "oak and hickory")) && share(&rock, "hemlock") > 0.0 && trees(&rock) < 0.6 && trees(&rock) < sum(&fresh) - 0.3, "{rock:?}");
         // the rivers' banks the floodplain's trees alone, none of the slopes'
         assert!(share(&shore, "silver maple and box-elder") > 0.25 && share(&shore, "sycamore and cottonwood") > 0.2 && share(&shore, "black willow") > 0.05, "{shore:?}");
         for upland in ["tulip tree", "oak and hickory", "sugar maple and beech", "red maple and black cherry"] {
@@ -4997,6 +5006,95 @@ mod tests {
         assert!(hares.iter().all(|&n| animal(n).lineage == animal("cape hare").lineage));
     }
 
+    /// The shrubs of the temperate and the boreal lands (the fifth of the missing biota; Lexi, 11
+    /// December 2026: "start adding <3") keep to their own lands: the gorse and the broom to
+    /// Atlantic Europe's mild winters, not to Sweden's or Poland's, nor to Iberia's and Italy's
+    /// dry summers, nor to New Zealand's and Chile's, where they were brought; the grey and the
+    /// goat willows from England to the High Coast, Baikal and Japan, not to the Mediterranean,
+    /// Yakutsk or Beijing's dry winters; North America's willows from the boreal forest to
+    /// Pittsburgh and the West's rivers, not to California's long droughts or Atlanta's summers;
+    /// the rosebay and the mountain laurel to the Appalachians, not to Quebec City's winters; the
+    /// Pacific rhododendron to Seattle, not to the West's drier lands; Japan's azaleas to Tokyo and
+    /// Sapporo, not to Beijing; the Dahurian rhododendron to Irkutsk, not to Yakutsk; the common
+    /// juniper and the red cedar from the boreal forest to Atlanta; and none of them to the tundra
+    /// or the steppe. On the places' islands each is kept on a kind of ground where it is drawn
+    /// (`RARE`), and the three new lineages are the shrub role's.
+    #[test]
+    fn the_temperate_and_boreal_shrubs_keep_to_their_own_lands() {
+        let cat = Catalogue::standard();
+        let place = |name: &str| cat.place(name).or_else(|| cat.stations.iter().find(|s| s.name == name)).unwrap_or_else(|| panic!("no {name}"));
+        let at = |name: &str| -> Vec<&str> {
+            let c = place(name).climate();
+            cat.plants.iter().filter(|p| p.suits(&c) > 0.5).map(|p| p.name.as_str()).collect()
+        };
+        let (gorse, sallows, willows) = ("gorse and broom", "grey and goat willows", "pussy, bebb and sandbar willows");
+        let (rosebay, pacific, azaleas, dahurian) = ("rosebay and mountain laurel", "pacific rhododendron and salal", "japanese azaleas and rhododendrons", "dahurian rhododendron");
+        let juniper = "common juniper and red cedar";
+        let rhododendrons = [rosebay, pacific, azaleas, dahurian];
+        let all = [gorse, sallows, willows, rosebay, pacific, azaleas, dahurian, juniper];
+        for (name, has, not) in [
+            ("London", &[gorse, sallows][..], &rhododendrons[..]),
+            ("Coalbrookdale", &[gorse, sallows], &rhododendrons),
+            ("Bordeaux", &[gorse, sallows], &[]),
+            ("Örnsköldsvik", &[sallows], &[gorse]),
+            ("Uppsala", &[sallows], &[gorse]),
+            ("Białowieża", &[sallows], &[gorse]),
+            ("Doñana", &[], &[gorse, sallows]),
+            ("Madrid", &[], &[gorse, sallows]),
+            ("Rome", &[], &[gorse, sallows]),
+            ("Irkutsk", &[sallows, dahurian], &[]),
+            ("Yakutsk", &[], &[sallows, dahurian]),
+            ("Sapporo", &[sallows, azaleas], &[dahurian]),
+            ("Tokyo", &[sallows, azaleas], &[]),
+            ("Beijing", &[], &[sallows, azaleas]),
+            ("Pittsburgh", &[willows, rosebay, juniper], &[]),
+            ("Atlanta", &[rosebay, juniper], &[willows]),
+            ("Quebec City", &[willows, juniper], &[rosebay]),
+            ("Fairbanks", &[willows, juniper], &[]),
+            ("Churchill", &[willows, juniper], &[]),
+            ("Seattle", &[willows, pacific], &[juniper]),
+            ("Denver", &[willows], &[pacific]),
+            ("Flagstaff", &[], &[pacific]),
+            ("Sacramento", &[], &[willows, pacific]),
+            ("Los Angeles", &[], &[willows, pacific]),
+        ] {
+            let here = at(name);
+            for p in has {
+                assert!(here.contains(p), "{p} at {name}: {here:?}");
+            }
+            for p in not {
+                assert!(!here.contains(p), "no {p} at {name}: {here:?}");
+            }
+        }
+        for name in ["Svalbard", "Utqiagvik", "Hustai", "Christchurch", "Valdivia", "Phoenix"] {
+            let here = at(name);
+            assert!(all.iter().all(|p| !here.contains(p)), "{name}: {here:?}");
+        }
+        // drawn on the islands: each kept on a kind of ground of its place
+        let row = |name: &str| cat.plants.iter().position(|p| p.name == name).unwrap_or_else(|| panic!("no plant {name}"));
+        let kept_on = |name: &str, p: &str| -> Vec<Site> {
+            let c = place(name).climate();
+            Site::ALL.into_iter().filter(|&s| cat.common_plants(&c, s)[row(p)]).collect()
+        };
+        for (name, p, sites) in [
+            ("Coalbrookdale", gorse, &[Site::Rock, Site::Dry][..]),
+            ("Coalbrookdale", sallows, &[Site::Wet, Site::Shore]),
+            ("Örnsköldsvik", sallows, &[Site::Wet]),
+            ("Pittsburgh", rosebay, &[Site::Rock, Site::Dry, Site::Moist, Site::Shore]),
+            ("Pittsburgh", juniper, &[Site::Rock]),
+            ("Pittsburgh", willows, &[Site::Wet, Site::Shore]),
+        ] {
+            let kept = kept_on(name, p);
+            assert!(sites.iter().all(|s| kept.contains(s)), "{p} at {name} kept on {kept:?}");
+            assert!(!kept.contains(&Site::Fresh), "{p} at {name} kept on the ordinary ground: {kept:?}");
+        }
+        let lineage = |name: &str| cat.lineages.iter().find(|l| l.name == name).unwrap_or_else(|| panic!("no lineage {name}"));
+        assert!(["brooms", "sallows", "rhododendrons"].iter().all(|&l| ROLES[lineage(l).role] == "shrub"));
+        let of = |p: &str| cat.lineages[cat.plants[row(p)].lineage].name.as_str();
+        assert!(of(gorse) == "brooms" && of(sallows) == "sallows" && of(willows) == "sallows" && of(juniper) == "junipers");
+        assert!(rhododendrons.iter().all(|&p| of(p) == "rhododendrons"));
+    }
+
     #[test]
     fn a_plant_s_ground_is_read_and_a_wrong_one_said() {
         let row = plant_row("spruce");
@@ -5230,15 +5328,16 @@ mod tests {
         }
         // each kind of ground on its own: the High Coast's ordinary ground keeps its spruce, pine
         // and birch; the rock its juniper, a quarter of what grows on it, the mire its dwarf shrubs
-        // and the shore its grey alder, about a sixth of each; no ground keeps the rowan or the
-        // aspen; and each is as thickly grown as before
+        // and the shore its grey alder, about a sixth of each, and the mire and the shore their
+        // sallows too; no ground keeps the rowan or the aspen; and each is as thickly grown as
+        // before
         let orn = cat.place("Örnsköldsvik").unwrap();
         let oc = orn.climate();
         let kept = |s: Site| names(&cat.common_plants(&oc, s));
         assert_eq!(kept(Site::Fresh), ["spruce", "pine", "birch"]);
         assert_eq!(kept(Site::Rock), ["pine", "birch", "juniper"]);
-        assert_eq!(kept(Site::Wet), ["spruce", "pine", "birch", "bog shrubs"]);
-        assert_eq!(kept(Site::Shore), ["spruce", "pine", "birch", "grey alder"]);
+        assert_eq!(kept(Site::Wet), ["spruce", "pine", "birch", "bog shrubs", "grey and goat willows"]);
+        assert_eq!(kept(Site::Shore), ["spruce", "pine", "birch", "grey alder", "grey and goat willows"]);
         for s in Site::ALL {
             assert!(kept(s).iter().all(|n| n != "rowan" && n != "aspen"), "{s:?}: {:?}", kept(s));
             let (before, after) = (cat.shares_on(&oc, s), shares_of(&cat.living_kept_on(&oc, s)));
