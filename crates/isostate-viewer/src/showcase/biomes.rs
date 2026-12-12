@@ -22,7 +22,7 @@
 
 use bevy::math::{Vec2, Vec3};
 use isostate_gen::flora::{plant, Plant};
-use isostate_gen::{Model, Palette, Site};
+use isostate_gen::{Greenery, MeshBuf, Model, Palette, Site};
 
 use super::Map;
 use crate::living::{Biome, Catalogue};
@@ -43,6 +43,34 @@ pub const UNDER: i32 = 10_000;
 pub fn under_at(at: Vec2, turn: f32, out: f32) -> Vec2 {
     let (sin, cos) = (turn * std::f32::consts::TAU).sin_cos();
     at + Vec2::new(cos, sin) * (0.2 + 0.15 * out) / SLOTS as f32
+}
+
+/// The numbers of a slot by which its plant is drawn (its size, tint and turn, and whether that
+/// stand keeps its leaves the year round: `living::Plant::keeps`), and by which the plant of the
+/// woods' floor under it is, where one stands there (`under_at`'s two before them).
+pub const DRAWN_BY: [i32; 4] = [3, 4, 5, 14];
+pub const UNDER_DRAWN_BY: [i32; 4] = [10, 11, 12, 15];
+
+/// Draws a catalogue's plant into a model's greenery and gives back its flowers or its fruit
+/// (`Greenery::blossom`), apart; a stand that keeps its leaves the year round (`kept`:
+/// `living::Plant::keeps`, a year of its own where its form sheds them) with its leaves among the
+/// evergreens and its bare limbs not drawn.
+pub fn draw_plant(green: &mut Greenery, stand: &Site, one: &Plant, pal: &Palette, kept: bool) -> MeshBuf {
+    if !kept && !one.form.blossoms() {
+        plant(green, stand, one, pal);
+        return MeshBuf::default();
+    }
+    let mut g = Greenery::default();
+    plant(&mut g, stand, one, pal);
+    let Greenery { evergreen, leaves, bare, blossom } = g;
+    green.evergreen.append(evergreen);
+    if kept {
+        green.evergreen.append(leaves);
+    } else {
+        green.leaves.append(leaves);
+        green.bare.append(bare);
+    }
+    blossom
 }
 
 /// A district: the biome it shows, the place whose climate it has (by its place in the
@@ -174,16 +202,18 @@ pub fn plants(d: &District, cat: &Catalogue, pal: &Palette, ground: &dyn Fn(f32,
             let Some(which) = cat.pick(&chances, |p| coin(20 + p as i32)) else { continue };
             let x = d.lo.x + (i as f32 + 0.5 + 0.9 * (coin(1) - 0.5)) / SLOTS as f32;
             let z = d.lo.y + (j as f32 + 0.5 + 0.9 * (coin(2) - 0.5)) / SLOTS as f32;
-            let mut draw = |which: usize, at: Vec2, [size, tint, turn]: [f32; 3]| {
+            let mut draw = |which: usize, at: Vec2, [size, tint, turn, keep]: [i32; 4]| {
                 let p = &cat.plants[which];
-                let size = p.size[0] + (p.size[1] - p.size[0]) * size;
-                plant(&mut model.green, &Site::level(Vec3::new(at.x, ground(at.x, at.y), at.y), 0.0), &Plant { form: p.form, size, tint, turn: turn * std::f32::consts::TAU }, pal);
+                let size = p.size[0] + (p.size[1] - p.size[0]) * coin(size);
+                let one = Plant { form: p.form, size, tint: coin(tint), turn: coin(turn) * std::f32::consts::TAU };
+                let gold = draw_plant(&mut model.green, &Site::level(Vec3::new(at.x, ground(at.x, at.y), at.y), 0.0), &one, pal, p.keeps(coin(keep)));
+                model.green.blossom.append(gold);
                 counts[which] += 1;
             };
             let at = Vec2::new(x, z);
-            draw(which, at, [coin(3), coin(4), coin(5)]);
+            draw(which, at, DRAWN_BY);
             if let Some(u) = cat.under(which, &below, |p| coin(UNDER + p as i32)) {
-                draw(u, under_at(at, coin(8), coin(9)), [coin(10), coin(11), coin(12)]);
+                draw(u, under_at(at, coin(8), coin(9)), UNDER_DRAWN_BY);
             }
         }
     }
