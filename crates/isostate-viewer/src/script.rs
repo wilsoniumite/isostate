@@ -21,7 +21,8 @@
 //!     decide:N        click option N of the open decision, counting from 0
 //!     wait:SECONDS    let the game run
 //!     frames:N        let N frames pass
-//!     settle          wait until nothing is being worked out, no order is out,
+//!     settle          wait until nothing is being worked out (the renderer's
+//!                     shaders too), no order is out,
 //!                     the scenery shows the year on the clock and the camera
 //!                     has come to rest where it was sent
 //!     sample:SECONDS  let the game run and count, frame by frame, where the
@@ -1138,8 +1139,9 @@ fn step(world: &mut World, sc: &mut Script) {
                 let asking = world.get_resource::<crate::rulebook::Known>().is_some_and(|k| k.out());
                 // (and a take back pressed, until its answer has come and been taken in)
                 let undoing = world.get_resource::<crate::take_back::Undo>().is_some_and(|u| u.out());
-                // (and a note's picture written)
-                let quiet = still && !crate::note::writing() && !stepping(world) && !game.busy && game.follow.is_none() && !running && !asking && !undoing && game.marks_built() && crate::scenery_ready(world.resource::<Timeline>(), world.resource::<Data>());
+                // (and a note's picture written, and every shader the renderer has been asked for made)
+                let shaders = world.get_resource::<crate::PipelinesWaiting>().is_none_or(|w| w.pending() == 0);
+                let quiet = still && shaders && !crate::note::writing() && !stepping(world) && !game.busy && game.follow.is_none() && !running && !asking && !undoing && game.marks_built() && crate::scenery_ready(world.resource::<Timeline>(), world.resource::<Data>());
                 if !quiet && now >= sc.until {
                     fail("the game did not settle in two minutes");
                 }

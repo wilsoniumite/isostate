@@ -1403,16 +1403,13 @@ pub fn run(asked: Asked, t0: std::time::Instant) -> i32 {
     }
 
     let mut app = App::new();
+    let mut watching = None;
     if let Some(p) = &picture {
         // (a timing runs its frames as fast as they come, so that a frame's time is its work)
         let wait = if p.time { std::time::Duration::ZERO } else { std::time::Duration::from_secs_f64(1.0 / 30.0) };
         app.add_plugins(DefaultPlugins.set(WindowPlugin { primary_window: None, exit_condition: ExitCondition::DontExit, ..default() }).disable::<WinitPlugin>())
             .add_plugins(ScheduleRunnerPlugin::run_loop(wait));
-        let waiting = crate::PipelinesWaiting::default();
-        app.insert_resource(waiting.clone());
-        if let Some(render) = app.get_sub_app_mut(bevy::render::RenderApp) {
-            render.insert_resource(waiting).add_systems(bevy::render::Render, crate::count_waiting_pipelines.in_set(bevy::render::RenderSystems::Cleanup));
-        }
+        watching = Some(crate::PipelinesWaiting::watch(&mut app));
     } else {
         app.add_plugins(DefaultPlugins.set(WindowPlugin {
             primary_window: Some(Window { title: crate::build_line(), resolution: WindowResolution::new(size.0, size.1), ..default() }),
@@ -1443,10 +1440,15 @@ pub fn run(asked: Asked, t0: std::time::Instant) -> i32 {
         app.insert_resource(Shooting { ask: p, crop: asked.crop, frames: 0, image: None, asked_at: None, held: None, timing: None });
         app.add_systems(Update, shoot.after(go));
     }
-    // (a picture that was not written, or a game that did not take its own, ends the program with 1)
-    match app.run() {
-        AppExit::Success => 0,
-        AppExit::Error(code) => code.get() as i32,
+    // (a picture that was not written, a game that did not take its own, or a shader the renderer
+    // refused, ends the program with 1)
+    let exit = app.run();
+    match watching {
+        Some(w) => w.verdict(exit),
+        None => match exit {
+            AppExit::Success => 0,
+            AppExit::Error(code) => code.get() as i32,
+        },
     }
 }
 
@@ -2723,7 +2725,7 @@ fn shoot(mut commands: Commands, mut s: ResMut<Shooting>, mut page: ResMut<Page>
     match s.asked_at {
         None => {
             let held = *s.held.get_or_insert_with(std::time::Instant::now);
-            let pending = waiting.0.load(std::sync::atomic::Ordering::Relaxed);
+            let pending = waiting.pending();
             // (with the settings open, the picture waits for the whole island's map)
             let mapped = !page.island || (map.turn > 0 && map.shown == Some((map.turn, true)));
             let ready = (wn.ready || held.elapsed().as_secs_f32() > 10.0) && pending == 0 && (s.ask.tip.is_none() || held.elapsed().as_secs_f32() > 2.5);
