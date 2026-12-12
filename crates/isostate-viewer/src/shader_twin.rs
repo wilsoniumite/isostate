@@ -1250,6 +1250,48 @@ mod tests {
         }
     }
 
+    /// The flowers of the ground are drawn in drifts of their colour all through
+    /// (`flower_drifts`, Considering 11), and not as a wash of it over the ground by
+    /// their share, which mixed a violet or a pink with the grass's green to a grey:
+    /// a value noise is over `over_on`'s line on as much of the ground as is asked,
+    /// within five per cent of it, from a fiftieth of the ground to nine-tenths, and
+    /// over none where none is; a flower's drifts cover as much of the ground as its
+    /// share asks, within a fifth of it here, where three thousand spots are counted,
+    /// and nine-tenths of what they cover up close is in drifts that cover it wholly;
+    /// and as they shrink below a pixel each spot takes the share.
+    #[test]
+    fn a_flower_is_drawn_in_drifts_of_its_colour_on_as_much_ground_as_it_carpets() {
+        let p = shader();
+        let many: Vec<Vec2> = (0..200_000u32).map(|k| Vec2::new(fields::hash3(k, 1, 31) * 900.0, fields::hash3(k, 2, 31) * 900.0)).collect();
+        for area in [0.02, 0.05, 0.1, 0.3, 0.6, 0.9] {
+            let line = p.call("over_on", vec![V::F(area)]).f();
+            let over = many.iter().filter(|x| world::vnoise(x.x * 3.1, x.y * 3.1, 191) > line).count() as f32 / many.len() as f32;
+            assert!((over / area - 1.0).abs() < 0.05, "a value noise is over over_on({area}), {line}, on {over} of the ground");
+        }
+        assert!(p.call("over_on", vec![V::F(0.0)]).f() >= 1.0, "over_on(0) is under the noise's top, so drifts are drawn where none is asked");
+        let few = &many[..3000];
+        for f in 0..3 {
+            for area in [0.05, 0.2, 0.5] {
+                let (mut all, mut whole) = (0.0, 0.0);
+                for (k, x) in few.iter().enumerate() {
+                    let (fine, speck) = (world::vnoise(x.x * 9.0, x.y * 9.0, 183), world::vnoise(x.x * 23.0, x.y * 23.0, 187));
+                    let drift = |foot: f32| p.call("flower_drifts", vec![v2(*x), V::I(f), V::F(area), V::F(fine), V::F(speck), V::F(foot)]).f();
+                    let c = drift(0.002);
+                    all += c;
+                    if c > 0.9 {
+                        whole += c;
+                    }
+                    if k % 10 == 0 {
+                        close("the drifts a pixel a cell across", *x, drift(1.0), area, 1e-6);
+                    }
+                }
+                let mean = all / few.len() as f32;
+                assert!((mean / area - 1.0).abs() < 0.2, "the {f}th flower's drifts cover {mean} of the ground where {area} is asked");
+                assert!(whole / all > 0.9, "the {f}th flower's drifts on {area} of the ground cover only {} of it wholly", whole / all);
+            }
+        }
+    }
+
     #[test]
     fn the_quads_are_inverted_alike() {
         let p = shader();

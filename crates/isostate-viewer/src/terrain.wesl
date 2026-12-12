@@ -259,6 +259,11 @@ const FIELD_REST: i32 = 16;
 const FIELD_RISES: i32 = 22;
 const FIELD_FLOWERS: i32 = 25;
 const FLOWERS: i32 = 3;
+// How much of the ground a flower's drifts cover where it carpets all of it in
+// the heart of its weeks (`flower_drifts`): its drifts cover this much of the
+// ground by its share of it there, each in its own colour all through. The
+// look's, for Stella to change: more is more flowers, and as bright.
+const FLOWER_DRIFTS: f32 = 0.2;
 struct GroundField {
     // the map's cells across and down where it has conditions, nought where it
     // has none
@@ -728,6 +733,16 @@ fn band(d: f32, w: f32, fw: f32) -> f32 {
 // pixel (detail falling to 0) the cover settles on its average share `area`.
 fn spots(n: f32, thr: f32, nf: f32, d: f32, area: f32) -> f32 {
     return mix(area, smoothstep(thr - nf, thr + nf, n), d);
+}
+
+// What a value noise (`vnoise`, from -1 to 1) is over on `area` of the ground,
+// from none of it to all: so the spots where it is over this cover that share,
+// as many and as wide as the share asks (`spots`). Fitted to the noise's own
+// spread, within three hundredths of the share asked from half a hundredth of
+// the ground up (`shader_twin.rs`); nothing is over 1, where none is asked.
+fn over_on(area: f32) -> f32 {
+    let a = clamp(area, 0.0, 1.0);
+    return 1.0 - 1.35 * sqrt(a) + 0.13 * a - 0.45 * a * a;
 }
 
 // 1 where a pattern of `freq` repeats per cell is comfortably larger than a
@@ -1534,6 +1549,21 @@ fn water_on(wet: f32, watered: f32) -> f32 {
     return mix(wet, 1.0, watered);
 }
 
+// How far a place's `f`th flower covers a spot, where it is out on `area` of
+// the ground (its share of the kinds of ground there in its weeks, by
+// `FLOWER_DRIFTS`): in drifts of its own a third of a cell or so across, few
+// and small as it comes out and goes over and many and wide in the heart of its
+// weeks, each of the flower's colour all through, with a ragged edge (the
+// spot moved by the finer noises `fine` and `speck`, which keeps how much of
+// the ground the drifts cover); and the drifts' share of it as they shrink
+// below a pixel (`spots`). A wash of the flower's colour over the ground by its
+// share, as it was drawn before, mixed a violet or a pink with the grass's
+// green to a grey.
+fn flower_drifts(p: vec2<f32>, f: i32, area: f32, fine: f32, speck: f32, foot: f32) -> f32 {
+    let q = (p + 0.06 * vec2<f32>(fine, speck)) * 3.1;
+    return spots(vnoise(q.x, q.y, 191 + 20 * f), over_on(area), 0.01 + 2.0 * foot, detail(3.1, foot), area);
+}
+
 // The year's curve through twelve months' values at a phase of the year (0
 // midwinter, the 21st of December), and how fast it rises there, in their unit
 // a month: each month's own value at its middle, and between two middles a
@@ -1745,11 +1775,11 @@ fn conditions_ground(cell: vec2<i32>, head: vec4<f32>, lc: vec3<f32>, sp: Spot) 
             col += w[s] * kind_of_ground(cell, s, select(g_open, g_watered, watered), select(g_woods, g_watered_woods, watered));
         }
     }
-    // the place's flowers, each in drifts of its own as far as it carpets the
-    // kinds of ground here, in its weeks (`in_flower`), or as the rains come
-    // where its weeks are its two temperatures the same (`rains_come`): as many
-    // as the place has (the head's third number), and the drifts only where one
-    // is out; one of
+    // the place's flowers, each in drifts of its own of its colour all through
+    // (`flower_drifts`), as many and as wide as it carpets the kinds of ground
+    // here, in its weeks (`in_flower`), or as the rains come where its weeks are
+    // its two temperatures the same (`rains_come`): as many as the place has
+    // (the head's third number), and the drifts only where one is out; one of
     // the woods' floor alone under the trees, and one of the open ground alone
     // in the gaps between them, as far as the spot is that over its mean
     // (`floor_tex`), so that the bluebells and the anemones are drawn under the
@@ -1782,8 +1812,7 @@ fn conditions_ground(cell: vec2<i32>, head: vec4<f32>, lc: vec3<f32>, sp: Spot) 
             let share = min(under * ((w[0] * b.y + w[1] * b.z + w[2] * b.w) * water.x + (w[3] * e.x + w[4] * e.y + w[5] * e.z) * water.y), 1.0);
             let out = share * weeks;
             if (out > 0.0) {
-                let drift = smoothstep(0.45, 0.75, vnoise(p.x * 3.1, p.y * 3.1, 191 + 20 * f) + 0.25 * (fine - 0.5));
-                col = mix(col, a.rgb, out * drift);
+                col = mix(col, a.rgb, flower_drifts(p, f, FLOWER_DRIFTS * out, fine, speck, sp.foot));
             }
         }
     }
