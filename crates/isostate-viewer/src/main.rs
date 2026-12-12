@@ -1385,19 +1385,12 @@ fn main() {
     }
     let mut g = world::build_ground(&r);
     if let Some(show) = &showing {
-        // each swatch of ground its own through and through, square to its straight edges
-        showcase::fair::shape_swatches(&show.fair, &mut g.land, &r);
-        g.squares = show.fair.squares();
-        // and the ground of the land of biomes and of each real place's land worked out from its
-        // conditions: each district's place's, and each real place's, over its kinds of ground
-        let cat = living::Catalogue::standard();
-        g.conditions = conditions::Field::new(g.w, g.h);
-        show.fair.biomes.lay(cat, &mut g.conditions);
-        showcase::wilds::lay(&show.fair.wilds, cat, &mut g.conditions);
-        g.sites = showcase::wilds::sites_grid(&show.fair.wilds, cat, &g);
+        // the swatches squared, and the land of biomes' and the real places' ground from their
+        // conditions
+        showcase::lay_ground(&show.fair, &mut g, &r);
         // the report of the real places asks for nothing more of the ground than that
         if args.places {
-            print!("{}", showcase::report::places(&show.fair, cat, &look.palette, &g));
+            print!("{}", showcase::report::places(&show.fair, living::Catalogue::standard(), &look.palette, &g));
             std::process::exit(0);
         }
     }

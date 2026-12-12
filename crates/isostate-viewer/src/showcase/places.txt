@@ -1,0 +1,888 @@
+== Örnsköldsvik
+Örnsköldsvik: boreal forest at 63.3° N, of palearctic, on granite; its months kept at 107 m, the sea standing for 0 m
+its year: -5.8 to 16.1 °C, 4.3 the mean; 657 mm of rain, 1.17 times its evaporation; 1128 degree-days over 5 °C; 0 months dry
+                  Jan    Feb    Mar    Apr    May    Jun    Jul    Aug    Sep    Oct    Nov    Dec
+°C               -5.6   -5.8   -1.8    2.9    8.4   13.1   16.1   14.3    9.9    3.7    0.0   -3.4
+rain, mm           52     37     34     33     38     48     78     79     60     71     67     60
+water held       1.00   1.00   1.00   1.00   0.80   0.30   0.00   0.00   0.00   0.25   0.75   1.00
+water to grow    1.00   1.00   1.00   1.00   1.00   1.00   1.00   1.00   1.00   1.00   1.00   1.00
+animals        winter winter winter summer summer summer summer summer summer summer winter winter
+broadleaves      bare   bare   bare   bare   bare   leaf   leaf   leaf   turn   bare   bare   bare
+the ground: fresh 43%, dry 27%, rock 15%, moist 10%, shore 2%, wet 2%, of 12361 slots
+plants, 9216 of them:
+  spruce 38%
+  pine 28%
+  birch 6%
+  juniper 1%
+  grey alder 1%
+  bog shrubs 1%
+animals, one drawn for 10:
+  moose 83 in summer, 82 in winter
+  roe deer 90 in summer, 73 in winter
+  fox 31 in summer, 31 in winter
+each kind of ground: what covers it as it grows, and of every hundred slots how many grow each plant
+  rock (15%): rock 81%, meadow 9%, heath 9%, woodland 2%; greening with the broadleaves 0.02
+    pine 21, juniper 9, birch 5
+  dry (27%): heath 80%, meadow 16%, woodland 4%; greening with the broadleaves 0.04
+    pine 68, spruce 16
+  fresh (43%): moss 67%, meadow 22%, woodland 11%; greening with the broadleaves 0.11
+    spruce 57, pine 12, birch 9
+  moist (10%): moss 53%, damp 35%, meadow 6%, woodland 6%; greening with the broadleaves 0.06
+    spruce 77, birch 7, pine 6
+  wet (2%): mire 66%, heath 12%, moss 12%, woodland 8%, fen 2%; greening with the broadleaves 0.08
+    pine 28, birch 26, spruce 13, bog shrubs 12
+  shore (2%): meadow 56%, moss 30%, woodland 14%; greening with the broadleaves 0.14
+    spruce 41, pine 19, grey alder 14, birch 13
+
+== Coalbrookdale
+Coalbrookdale: temperate forest at 52.6° N, of palearctic, on limestone; its months kept at 72 m, the sea standing for 0 m
+its year: 4.3 to 16.3 °C, 9.8 the mean; 682 mm of rain, 1.07 times its evaporation; 1809 degree-days over 5 °C; 0 months dry
+                  Jan    Feb    Mar    Apr    May    Jun    Jul    Aug    Sep    Oct    Nov    Dec
+°C                4.3    4.6    6.3    8.6   11.5   14.4   16.3   16.0   13.7   10.4    6.9    4.5
+rain, mm           57     43     43     47     54     59     58     64     61     69     61     66
+water held       1.00   1.00   1.00   1.00   0.90   0.61   0.21   0.00   0.00   0.12   0.44   0.82
+water to grow    1.00   1.00   1.00   1.00   1.00   1.00   1.00   1.00   1.00   1.00   1.00   1.00
+broadleaves      bare   bare   bare   bare   leaf   leaf   leaf   leaf   leaf   leaf   gold   bare
+its flower: bluebells, the place suiting it 1.00
+in flower        0.00   0.00   0.00   0.54   0.82   0.01   0.00   0.00   0.00   0.00   0.00   0.00
+the ground: fresh 40%, dry 27%, rock 17%, moist 12%, shore 3%, wet 1%, of 7940 slots
+plants, 6632 of them:
+  oak 30%
+  ash 21%
+  beech 11%
+  birch 7%
+  hazel 6%
+  yew 4%
+  alder 2%
+  juniper 1%
+  hawthorn 1%
+  willow 1%
+  bog shrubs 1%
+animals, one drawn for 10:
+  roe deer 63 the year round
+  fox 20 the year round
+  rabbit 940 the year round
+each kind of ground: what covers it as it grows, and of every hundred slots how many grow each plant
+  rock (17%): meadow 42%, rock 42%, woodland 11%, heath 4%, moss 1%; greening with the broadleaves 0.11, the flower 0.00
+    yew 13, ash 13, oak 12, juniper 6, hawthorn 5, birch 5, beech 3
+  dry (27%): woodland 74%, meadow 19%, heath 5%, moss 1%, forest 1%; greening with the broadleaves 0.74, the flower 0.00
+    ash 33, oak 22, hazel 8, beech 7, birch 6, yew 5
+  fresh (40%): woodland 91%, meadow 8%, forest 1%, moss 1%; greening with the broadleaves 0.91, the flower 0.85
+    oak 47, beech 17, ash 12, hazel 8, birch 7
+  moist (12%): woodland 59%, damp 35%, meadow 6%; greening with the broadleaves 0.59, the flower 0.85
+    ash 38, oak 19, birch 10, beech 9, alder 8, hazel 6
+  wet (1%): fen 55%, woodland 22%, mire 18%, heath 5%; greening with the broadleaves 0.22, the flower 0.00
+    alder 29, willow 20, birch 19, bog shrubs 5, ash 5
+  shore (3%): meadow 58%, woodland 41%, moss 1%; greening with the broadleaves 0.41, the flower 0.00
+    alder 36, willow 22, ash 10, birch 10, oak 7
+
+== Ouro Preto
+Ouro Preto: temperate forest at 20.4° S, of neotropic, on quartzite; its months kept at 1128 m, the sea standing for 1000 m
+its year: 15.4 to 21.1 °C, 18.6 the mean; 1460 mm of rain, 1.73 times its evaporation; 4954 degree-days over 5 °C; 3 months dry
+                  Jan    Feb    Mar    Apr    May    Jun    Jul    Aug    Sep    Oct    Nov    Dec
+°C               21.0   21.1   20.5   19.0   16.8   15.8   15.4   16.5   17.6   19.2   19.6   20.4
+rain, mm          291    156    178     65     39     18     12     19     76    127    209    270
+water held       1.00   1.00   1.00   0.98   0.90   0.70   0.40   0.12   0.08   0.40   0.82   1.00
+water to grow    1.00   1.00   1.00   1.00   1.00   1.00   0.40   0.00   0.00   1.00   1.00   1.00
+animals         rains  rains  rains  rains  rains    dry    dry    dry  rains  rains  rains  rains
+broadleaves      leaf   leaf   leaf   leaf   leaf   turn   gold   bare   bare   leaf   leaf   leaf
+the ground: dry 33%, fresh 29%, rock 20%, moist 15%, shore 3%, wet 1%, of 7436 slots
+plants, 4586 of them:
+  atlantic forest 32%
+  candeia 10%
+  canela-de-ema 8%
+  cerrado tree 5%
+  ipê 4%
+  macaúba and jerivá 2%
+  tree fern 1%
+  embaúba 1%
+animals, one drawn for 10:
+  capybara 4 the year round
+  collared peccary 150 the year round
+each kind of ground: what covers it as it grows, and of every hundred slots how many grow each plant
+  rock (20%): rock 89%, dry grass 5%, meadow 5%, forest 1%; greening with the broadleaves 0.00
+    canela-de-ema 34, candeia 6, cerrado tree 3
+  dry (33%): dry grass 44%, meadow 39%, forest 11%, woodland 6%; greening with the broadleaves 0.06
+    candeia 25, cerrado tree 13, atlantic forest 8, canela-de-ema 6, ipê 6
+  fresh (29%): forest 58%, dry grass 19%, meadow 17%, woodland 6%; greening with the broadleaves 0.06
+    atlantic forest 56, ipê 7, macaúba and jerivá 5
+  moist (15%): forest 55%, damp 35%, dry grass 5%, meadow 4%, woodland 1%; greening with the broadleaves 0.01
+    atlantic forest 81, tree fern 5
+  wet (1%): fen 95%, forest 5%; greening with the broadleaves 0.00
+    macaúba and jerivá 5, atlantic forest 4, tree fern 4, embaúba 2
+  shore (3%): red earth 51%, forest 34%, brown earth 13%, woodland 1%; greening with the broadleaves 0.01
+    atlantic forest 47, embaúba 14, tree fern 6, macaúba and jerivá 4
+
+== Pittsburgh
+Pittsburgh: temperate forest at 40.4° N, of nearctic, on sandstone; its months kept at 367 m, the sea standing for 216 m
+its year: -1.8 to 22.9 °C, 11.0 the mean; 1006 mm of rain, 1.47 times its evaporation; 2720 degree-days over 5 °C; 0 months dry
+                  Jan    Feb    Mar    Apr    May    Jun    Jul    Aug    Sep    Oct    Nov    Dec
+°C               -1.8   -0.3    4.3   10.8   16.2   20.8   22.9   22.1   18.3   11.9    5.9    0.9
+rain, mm           75     67     80     84     97    105    108     89     84     72     73     72
+water held       1.00   1.00   1.00   1.00   1.00   0.91   0.66   0.32   0.13   0.25   0.67   0.98
+water to grow    1.00   1.00   1.00   1.00   1.00   1.00   1.00   1.00   1.00   1.00   1.00   1.00
+animals        winter winter summer summer summer summer summer summer summer summer summer winter
+broadleaves      bare   bare   bare   leaf   leaf   leaf   leaf   leaf   leaf   leaf   gold   bare
+the ground: fresh 54%, dry 29%, rock 8%, moist 6%, shore 3%, wet 0%, of 11681 slots
+plants, 9526 of them:
+  oak and hickory 37%
+  red maple and black cherry 20%
+  sugar maple and beech 12%
+  tulip tree 9%
+  hemlock 1%
+  silver maple and box-elder 1%
+  sycamore and cottonwood 1%
+  black willow 1%
+animals, one drawn for 10:
+  fox 29 in summer, 29 in winter
+  white-tailed deer 483 in summer, 459 in winter
+  raccoon 278 in summer, 278 in winter
+each kind of ground: what covers it as it grows, and of every hundred slots how many grow each plant
+  rock (8%): rock 61%, meadow 26%, woodland 12%, moss 2%; greening with the broadleaves 0.12
+    oak and hickory 28, red maple and black cherry 11, hemlock 6
+  dry (29%): woodland 76%, meadow 24%; greening with the broadleaves 0.76
+    oak and hickory 54, red maple and black cherry 22
+  fresh (54%): woodland 90%, meadow 10%; greening with the broadleaves 0.90
+    oak and hickory 33, red maple and black cherry 24, sugar maple and beech 18, tulip tree 15
+  moist (6%): woodland 52%, damp 35%, moss 7%, meadow 6%; greening with the broadleaves 0.52
+    sugar maple and beech 36, tulip tree 26, red maple and black cherry 11, hemlock 10, oak and hickory 7
+  wet (0%): fen 82%, woodland 18%; greening with the broadleaves 0.18
+    red maple and black cherry 20, silver maple and box-elder 19, black willow 13, sycamore and cottonwood 7
+  shore (3%): meadow 63%, woodland 37%; greening with the broadleaves 0.37
+    silver maple and box-elder 36, sycamore and cottonwood 27, black willow 12
+
+== Ballarat
+Ballarat: temperate forest at 37.6° S, of australasia, on sandstone; its months kept at 435 m, the sea standing for 400 m
+its year: 6.8 to 18.9 °C, 12.5 the mean; 621 mm of rain, 0.92 times its evaporation; 2722 degree-days over 5 °C; 0.8 months dry
+                  Jan    Feb    Mar    Apr    May    Jun    Jul    Aug    Sep    Oct    Nov    Dec
+°C               18.9   18.7   16.4   12.7    9.7    7.5    6.8    7.5    9.3   11.6   14.3   16.4
+rain, mm           45     40     32     42     50     60     61     67     69     54     55     46
+water held       0.19   0.00   0.00   0.00   0.09   0.37   0.77   0.99   1.00   1.00   0.92   0.60
+water to grow    0.70   0.64   0.53   0.70   0.95   1.00   1.00   1.00   1.00   1.00   1.00   1.00
+broadleaves      leaf   leaf   leaf   leaf   turn   bare   bare   bare   leaf   leaf   leaf   leaf
+its flower: murnong, the place suiting it 1.00
+in flower        0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.20   0.97   0.20   0.00
+the ground: fresh 63%, dry 18%, rock 9%, moist 7%, shore 2%, wet 1%, of 8625 slots
+plants, 2292 of them:
+  messmate and scentbark 6%
+  manna gum and candlebark 6%
+  peppermints 5%
+  silver and black wattle 3%
+  swamp gum and yarra gum 3%
+  sheoaks 2%
+  blackwood 2%
+animals, one drawn for 10:
+  fox 22 the year round
+  eastern grey kangaroo 1142 the year round
+  swamp wallaby 385 the year round
+  koala 175 the year round
+  common wombat 13 the year round
+  echidna 121 the year round
+  rabbit 1267 the year round
+each kind of ground: what covers it as it grows, and of every hundred slots how many grow each plant
+  rock (9%): rock 69%, meadow 24%, dry grass 6%, forest 1%; greening with the broadleaves 0.00, the flower 0.00
+    sheoaks 11, messmate and scentbark 2, peppermints 2, silver and black wattle 1
+  dry (18%): meadow 58%, forest 27%, dry grass 15%; greening with the broadleaves 0.00, the flower 0.50
+    messmate and scentbark 16, peppermints 11, silver and black wattle 6, sheoaks 4, manna gum and candlebark 3
+  fresh (63%): meadow 72%, dry grass 19%, forest 9%; greening with the broadleaves 0.00, the flower 0.80
+    manna gum and candlebark 6, messmate and scentbark 4, peppermints 3, swamp gum and yarra gum 3, silver and black wattle 3, blackwood 1
+  moist (7%): meadow 39%, damp 35%, forest 15%, dry grass 10%; greening with the broadleaves 0.00, the flower 0.30
+    manna gum and candlebark 17, messmate and scentbark 8, blackwood 8, swamp gum and yarra gum 8, peppermints 7, silver and black wattle 6
+  wet (1%): fen 99%, forest 1%; greening with the broadleaves 0.00, the flower 0.00
+    swamp gum and yarra gum 8, blackwood 2, manna gum and candlebark 1, silver and black wattle 1
+  shore (2%): meadow 76%, dry grass 20%, forest 4%; greening with the broadleaves 0.00, the flower 0.00
+    manna gum and candlebark 14, swamp gum and yarra gum 10, blackwood 8, silver and black wattle 4
+
+== Sundarbans
+Sundarbans: savanna at 21.9° N, of indomalaya, on silt; its months kept at 3 m, the sea standing for 0 m
+its year: 20.3 to 29.6 °C, 26.6 the mean; 1750 mm of rain, 1.10 times its evaporation; 7907 degree-days over 5 °C; 6 months dry
+                  Jan    Feb    Mar    Apr    May    Jun    Jul    Aug    Sep    Oct    Nov    Dec
+°C               20.3   23.7   27.1   28.6   29.6   29.4   28.8   28.5   28.6   27.8   25.3   22.0
+rain, mm           14     18     25     37    156    260    353    322    292    226     41      6
+water held       0.00   0.00   0.00   0.00   0.00   0.41   0.91   1.00   1.00   1.00   0.70   0.20
+water to grow    0.00   0.00   0.00   0.00   0.00   0.81   1.00   1.00   1.00   1.00   1.00   0.00
+animals           dry    dry    dry    dry  rains  rains  rains  rains  rains  rains    dry    dry
+broadleaves      leaf   leaf   leaf   leaf   leaf   leaf   leaf   leaf   leaf   leaf   leaf   leaf
+the ground: wet 49%, moist 28%, fresh 14%, shore 9%, of 6319 slots
+plants, 5994 of them:
+  gewa 36%
+  sundari 21%
+  goran 14%
+  passur and kankra 10%
+  baen 6%
+  golpata 3%
+  keora 3%
+  hental 1%
+animals, one drawn for 10:
+  otter 79 the year round, every one drawn
+  chital 540 the year round
+  wild boar 359 the year round
+  rhesus macaque 792 the year round
+  fishing cat 149 the year round, every one drawn
+  water monitor 269 the year round
+each kind of ground: what covers it as it grows, and of every hundred slots how many grow each plant
+  fresh (14%): mud 95%, dry grass 5%; greening with the broadleaves 0.00
+    sundari 33, gewa 33, goran 15, hental 9, passur and kankra 5
+  moist (28%): mud 63%, damp 35%, dry grass 2%; greening with the broadleaves 0.00
+    sundari 38, gewa 32, passur and kankra 13, golpata 9, goran 5
+  wet (49%): mud 100%; greening with the broadleaves 0.00
+    gewa 42, goran 21, sundari 13, passur and kankra 11, baen 8
+  shore (9%): mud 100%; greening with the broadleaves 0.00
+    keora 30, baen 25, golpata 15, passur and kankra 8, gewa 5
+
+== Cairo
+Cairo: hot desert at 30.0° N, of palearctic, on limestone; its months kept at 74 m, the sea standing for 17 m
+its year: 14.5 to 29.6 °C, 22.8 the mean; 25 mm of rain, 0.02 times its evaporation; 6510 degree-days over 5 °C; 12 months dry
+                  Jan    Feb    Mar    Apr    May    Jun    Jul    Aug    Sep    Oct    Nov    Dec
+°C               14.5   15.8   18.5   22.0   25.8   28.4   29.4   29.6   28.1   25.0   20.3   16.1
+rain, mm            5      4      6      1      0      0      0      0      0      1      4      3
+water held       0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.00
+water to grow    0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.00
+broadleaves      leaf   leaf   leaf   leaf   leaf   leaf   leaf   leaf   leaf   leaf   leaf   leaf
+the ground: moist 41%, fresh 38%, dry 12%, rock 7%, shore 1%, wet 0%, of 12675 slots
+plants, 1829 of them:
+  saltbush and creosote 8%
+  date palm 4%
+  sunt 1%
+  tamarisk 1%
+  safsaf willow 1%
+animals, one drawn for 10:
+  fox 31 the year round
+  golden wolf 24 the year round
+  egyptian mongoose 79 the year round
+  cape hare 73 the year round
+each kind of ground: what covers it as it grows, and of every hundred slots how many grow each plant
+  rock (7%): rock 100%; greening with the broadleaves 0.00
+    saltbush and creosote 5
+  dry (12%): pale earth 100%; greening with the broadleaves 0.00
+    saltbush and creosote 15
+  fresh (38%): pale earth 100%; greening with the broadleaves 0.00
+    saltbush and creosote 15
+  moist (41%): meadow 65%, damp 35%; greening with the broadleaves 0.00
+    date palm 10, sunt 4, tamarisk 2
+  wet (0%): fen 98%, woodland 2%; greening with the broadleaves 0.02
+    safsaf willow 7, tamarisk 6, date palm 2
+  shore (1%): meadow 98%, woodland 2%; greening with the broadleaves 0.02
+    tamarisk 9, date palm 8, sunt 6, safsaf willow 5
+
+== Serengeti
+Serengeti: savanna at 2.4° S, of afrotropic, on granite; its months kept at 1516 m, the sea standing for 1500 m
+its year: 19.7 to 21.9 °C, 21.0 the mean; 760 mm of rain, 0.79 times its evaporation; 5830 degree-days over 5 °C; 4.3 months dry
+                  Jan    Feb    Mar    Apr    May    Jun    Jul    Aug    Sep    Oct    Nov    Dec
+°C               21.9   21.9   21.9   20.7   19.7   19.7   19.7   19.9   20.9   21.9   21.7   21.7
+rain, mm           73     90    110    124     62     21      8     17     31     46     90     88
+water held       0.01   0.04   0.17   0.51   0.72   0.44   0.11   0.00   0.00   0.00   0.02   0.03
+water to grow    0.66   0.66   1.00   1.00   1.00   0.58   0.00   0.00   0.00   0.00   0.00   1.00
+animals         rains  rains  rains  rains  rains    dry    dry    dry    dry  rains  rains  rains
+broadleaves      bare   bare   bare   leaf   leaf   turn   bare   bare   bare   bare   bare   bare
+the ground: fresh 65%, dry 18%, moist 8%, wet 5%, rock 3%, shore 2%, of 20280 slots
+plants, 3428 of them:
+  umbrella thorn 6%
+  splendid and red thorn 4%
+  desert date 2%
+  corkwood 1%
+  fever tree 1%
+  sausage tree 1%
+  whistling thorn 1%
+  gum arabic and hook thorn 1%
+  sycamore fig 1%
+  candelabra tree 1%
+  rock figs 1%
+  wild date palm 1%
+animals, one drawn for 10:
+  cape hare 141 the year round
+  wildebeest 1142 in the rains, 0 in the dry season, one drawn for 100
+  plains zebra 308 in the rains, 24 in the dry season, one drawn for 100
+  thomson's gazelle 324 in the rains, 287 in the dry season, one drawn for 100
+  impala 92 the year round, one drawn for 100
+  african buffalo 277 in the rains, 76 in the dry season
+  masai giraffe 76 the year round
+  african elephant 39 in the rains, 23 in the dry season
+  warthog 106 the year round
+  hippopotamus 96 the year round
+  lion 38 in the rains, 31 in the dry season
+  spotted hyena 88 in the rains, 67 in the dry season
+  ostrich 31 the year round
+  golden wolf 24 in the rains, 44 in the dry season
+each kind of ground: what covers it as it grows, and of every hundred slots how many grow each plant
+  rock (3%): rock 87%, dry grass 10%, forest 4%; greening with the broadleaves 0.00
+    candelabra tree 15, rock figs 12, corkwood 7
+  dry (18%): dry grass 100%; greening with the broadleaves 0.00
+    gum arabic and hook thorn 9, corkwood 6, umbrella thorn 5, desert date 1
+  fresh (65%): dry grass 100%; greening with the broadleaves 0.00
+    umbrella thorn 9, splendid and red thorn 3, desert date 2, corkwood 1
+  moist (8%): dry grass 60%, damp 35%, forest 5%; greening with the broadleaves 0.00
+    splendid and red thorn 19, desert date 10, sausage tree 5, fever tree 5, sycamore fig 2
+  wet (5%): fen 100%; greening with the broadleaves 0.00
+    whistling thorn 14, desert date 1
+  shore (2%): dry grass 85%, forest 15%; greening with the broadleaves 0.00
+    fever tree 22, sausage tree 12, wild date palm 9, sycamore fig 9, splendid and red thorn 3
+
+== Manaus
+Manaus: rainforest at 3.1° S, of neotropic, on sandstone; its months kept at 61 m, the sea standing for 11 m
+its year: 27.4 to 29.3 °C, 28.1 the mean; 2362 mm of rain, 1.29 times its evaporation; 8449 degree-days over 5 °C; 0.7 months dry
+                  Jan    Feb    Mar    Apr    May    Jun    Jul    Aug    Sep    Oct    Nov    Dec
+°C               27.5   27.4   27.5   27.5   27.7   27.9   28.1   28.9   29.3   29.3   28.7   28.0
+rain, mm          306    297    321    331    233    117     67     56     79    114    188    254
+water held       1.00   1.00   1.00   1.00   1.00   0.85   0.35   0.00   0.00   0.00   0.15   0.65
+water to grow    1.00   1.00   1.00   1.00   1.00   1.00   0.21   0.00   0.00   0.00   0.31   1.00
+waters, m         2.4    4.4    6.4    8.3    9.6   10.2    9.3    6.4    2.8    0.4    0.1    0.9
+animals           low    low   high   high   high   high   high   high    low    low    low    low
+broadleaves      leaf   leaf   leaf   leaf   leaf   leaf   gold   bare   bare   bare   bare   leaf
+the ground: fresh 37%, dry 29%, wet 23%, rock 6%, shore 3%, moist 3%, of 14474 slots
+plants, 12549 of them:
+  matamatá and abiurana 60%
+  arapari and macacarecuia 9%
+  patauá and bacaba 4%
+  embaúba 3%
+  buriti 3%
+  angelim and piquiá 2%
+  açaí 2%
+  capitari 1%
+  samaúma 1%
+  jauari 1%
+animals, one drawn for 10:
+  capybara 52 at low water, 7 at high water
+  pied tamarin 451 at low water, 451 at high water
+  red howler 429 at low water, 429 at high water
+  squirrel monkey 856 at low water, 856 at high water
+  sloth 1036 at low water, 1036 at high water
+  agouti 852 at low water, 735 at high water
+  collared peccary 347 at low water, 283 at high water
+  spectacled caiman 279 at low water, 32 at high water
+each kind of ground: what covers it as it grows, and of every hundred slots how many grow each plant
+  rock (6%): rock 63%, dry grass 26%, forest 10%, meadow 1%; greening with the broadleaves 0.00
+    matamatá and abiurana 30, angelim and piquiá 2
+  dry (29%): forest 88%, dry grass 12%; greening with the broadleaves 0.00
+    matamatá and abiurana 81, patauá and bacaba 7
+  fresh (37%): forest 97%, dry grass 3%; greening with the broadleaves 0.00
+    matamatá and abiurana 86, angelim and piquiá 6, embaúba 5
+  moist (3%): forest 62%, damp 35%, dry grass 3%; greening with the broadleaves 0.00
+    matamatá and abiurana 60, patauá and bacaba 14, açaí 11, embaúba 10
+  wet (23%): fen 74%, forest 22%, woodland 3%; greening with the broadleaves 0.03
+    arapari and macacarecuia 37, buriti 13, açaí 9, patauá and bacaba 8, matamatá and abiurana 7, samaúma 6, capitari 6
+  shore (3%): red earth 69%, forest 28%, woodland 4%; greening with the broadleaves 0.04
+    embaúba 28, arapari and macacarecuia 13, jauari 12, capitari 5, matamatá and abiurana 5
+
+== Doñana
+Doñana: mediterranean scrub at 37.0° N, of palearctic, on sand; its months kept at 5 m, the sea standing for 0 m
+its year: 10.0 to 24.8 °C, 17.1 the mean; 525 mm of rain, 0.62 times its evaporation; 4449 degree-days over 5 °C; 5 months dry
+                  Jan    Feb    Mar    Apr    May    Jun    Jul    Aug    Sep    Oct    Nov    Dec
+°C               10.0   11.4   13.7   15.1   18.2   21.8   24.8   24.8   22.4   18.5   13.9   11.2
+rain, mm           71     50     38     48     29      8      3      4     26     68     79    101
+water held       1.00   1.00   0.98   0.93   0.64   0.18   0.00   0.00   0.00   0.00   0.22   0.72
+water to grow    1.00   1.00   1.00   1.00   1.00   0.00   0.00   0.00   0.00   0.00   1.00   1.00
+waters, m         0.6    0.7    0.7    0.6    0.4    0.1    0.0    0.0    0.0    0.0    0.2    0.4
+animals          high   high   high   high   high    low    low    low    low    low    low   high
+broadleaves      turn   leaf   leaf   leaf   leaf   leaf   leaf   leaf   leaf   leaf   leaf   turn
+its flower: halimium, the place suiting it 1.00
+in flower        0.31   0.98   0.90   0.18   0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.00
+the ground: wet 41%, fresh 38%, moist 10%, dry 9%, shore 2%, of 15067 slots
+plants, 6092 of them:
+  mediterranean pine 13%
+  halimium and rosemary 11%
+  lentisk 6%
+  phoenician juniper 2%
+  heath and gorse 2%
+  olive and holm oak 2%
+  african tamarisk 1%
+  cork oak 1%
+animals, one drawn for 10:
+  fox 33 at low water, 23 at high water
+  rabbit 1369 at low water, 1259 at high water
+  egyptian mongoose 124 at low water, 30 at high water
+  red deer 847 at low water, 734 at high water
+  fallow deer 261 at low water, 243 at high water
+  wild boar 624 at low water, 498 at high water
+  iberian lynx 20 at low water, 15 at high water
+  badger 35 at low water, 28 at high water
+  iberian hare 68 at low water, 62 at high water
+each kind of ground: what covers it as it grows, and of every hundred slots how many grow each plant
+  dry (9%): rock 47%, heath 36%, moss 9%, dry grass 8%; greening with the broadleaves 0.00, the flower 0.45
+    halimium and rosemary 36, mediterranean pine 6, lentisk 5, phoenician juniper 3
+  fresh (38%): dry grass 45%, moss 35%, heath 20%; greening with the broadleaves 0.00, the flower 0.25
+    mediterranean pine 32, halimium and rosemary 20, lentisk 11, phoenician juniper 5, olive and holm oak 4
+  moist (10%): dry grass 44%, damp 35%, heath 18%, moss 3%; greening with the broadleaves 0.00, the flower 0.05
+    heath and gorse 24, lentisk 20, cork oak 12, olive and holm oak 5, mediterranean pine 5, halimium and rosemary 4
+  wet (41%): fen 100%; greening with the broadleaves 0.00, the flower 0.00
+    african tamarisk 3
+  shore (2%): dry grass 95%, heath 3%, moss 2%; greening with the broadleaves 0.00, the flower 0.00
+    african tamarisk 6, halimium and rosemary 3, phoenician juniper 2, lentisk 2, mediterranean pine 2
+
+== Hustai
+Hustai: steppe at 47.7° N, of palearctic, on granite; its months kept at 1306 m, the sea standing for 1180 m
+its year: -21.4 to 19.1 °C, 0.3 the mean; 228 mm of rain, 0.45 times its evaporation; 1462 degree-days over 5 °C; 1.5 months dry
+                  Jan    Feb    Mar    Apr    May    Jun    Jul    Aug    Sep    Oct    Nov    Dec
+°C              -21.4  -16.2   -6.1    3.1   10.3   16.3   19.1   16.8   10.2    1.1  -10.4  -19.0
+rain, mm            2      2      3      8     18     37     66     54     23      8      5      3
+water held       0.10   0.12   0.15   0.10   0.02   0.00   0.00   0.00   0.00   0.01   0.04   0.08
+water to grow    1.00   1.00   1.00   1.00   0.51   0.97   1.00   1.00   0.98   1.00   1.00   1.00
+animals        winter winter winter summer summer summer summer summer summer winter winter winter
+broadleaves      bare   bare   bare   bare   leaf   leaf   leaf   leaf   leaf   bare   bare   bare
+its flower: stellera, the place suiting it 1.00
+in flower        0.00   0.00   0.00   0.00   0.03   0.73   0.00   0.00   0.00   0.00   0.00   0.00
+the ground: dry 71%, moist 17%, rock 8%, fresh 2%, shore 1%, wet 0%, of 19949 slots
+plants, 1929 of them:
+  caragana and spiraea 6%
+  siberian elm 1%
+  asian white birch 1%
+  siberian willows 1%
+  laurel poplar 1%
+animals, one drawn for 10:
+  fox 50 in summer, 51 in winter
+  takhi 134 in summer, 116 in winter
+  maral 338 in summer, 369 in winter
+  tarbagan marmot 619 in summer, 0 in winter, one drawn for 100
+  mongolian gazelle 152 in summer, 149 in winter
+  corsac 42 in summer, 42 in winter
+  tolai hare 283 in summer, 283 in winter
+each kind of ground: what covers it as it grows, and of every hundred slots how many grow each plant
+  rock (8%): rock 89%, meadow 10%, woodland 1%; greening with the broadleaves 0.01, the flower 0.00
+    caragana and spiraea 14, siberian elm 3, asian white birch 2
+  dry (71%): meadow 97%, dry grass 3%; greening with the broadleaves 0.00, the flower 0.40
+    caragana and spiraea 6, siberian elm 1
+  fresh (2%): woodland 55%, meadow 44%, dry grass 1%; greening with the broadleaves 0.55, the flower 0.10
+    asian white birch 57
+  moist (17%): meadow 60%, damp 35%, woodland 3%, dry grass 2%; greening with the broadleaves 0.03, the flower 0.15
+    siberian elm 3, siberian willows 3, caragana and spiraea 3, laurel poplar 1
+  wet (0%): mire 64%, fen 31%, woodland 5%; greening with the broadleaves 0.05, the flower 0.00
+    siberian willows 15, laurel poplar 2
+  shore (1%): meadow 75%, woodland 22%, dry grass 3%; greening with the broadleaves 0.22, the flower 0.00
+    siberian willows 34, laurel poplar 10, siberian elm 4
+
+== Svalbard
+Svalbard: tundra at 78.2° N, of palearctic, on sandstone; its months kept at 28 m, the sea standing for 0 m
+its year: -12.0 to 7.0 °C, -3.9 the mean; 218 mm of rain, 0.45 times its evaporation; 93 degree-days over 5 °C; 0.3 months dry
+                  Jan    Feb    Mar    Apr    May    Jun    Jul    Aug    Sep    Oct    Nov    Dec
+°C              -10.9  -11.6  -12.0   -8.8   -2.2    3.6    7.0    6.0    2.0   -3.8   -6.4   -9.2
+rain, mm           21     18     16      9      8      9     20     23     27     19     23     25
+water held       0.77   0.94   1.00   1.00   1.00   0.50   0.00   0.00   0.00   0.09   0.31   0.55
+water to grow    1.00   1.00   1.00   1.00   1.00   1.00   1.00   1.00   1.00   1.00   1.00   1.00
+animals        winter winter winter winter winter summer summer summer summer winter winter winter
+broadleaves      bare   bare   bare   bare   bare   leaf   leaf   leaf   bare   bare   bare   bare
+its flower: purple saxifrage, the place suiting it 1.00
+in flower        0.00   0.00   0.00   0.00   0.02   0.55   0.00   0.00   0.00   0.00   0.00   0.00
+the ground: dry 47%, fresh 31%, rock 12%, moist 7%, shore 2%, wet 1%, of 17327 slots
+plants, 6922 of them:
+  mountain avens 21%
+  bell heather 9%
+  polar willow 8%
+  cottongrass 2%
+animals, one drawn for 10:
+  reindeer 362 in summer, 585 in winter
+  arctic fox 43 in summer, 38 in winter, one drawn for 5
+  rock ptarmigan 690 in summer, 589 in winter
+  barnacle goose 98 in summer, 0 in winter
+each kind of ground: what covers it as it grows, and of every hundred slots how many grow each plant
+  rock (12%): rock 60%, tundra 26%, heath 14%; greening with the broadleaves 0.00, the flower 0.30
+    mountain avens 8, polar willow 5, bell heather 2
+  dry (47%): heath 54%, tundra 46%; greening with the broadleaves 0.00, the flower 0.45
+    mountain avens 41, bell heather 8, polar willow 5
+  fresh (31%): heath 52%, tundra 48%; greening with the broadleaves 0.00, the flower 0.12
+    bell heather 30, polar willow 12, mountain avens 10
+  moist (7%): tundra 35%, damp 35%, heath 30%; greening with the broadleaves 0.00, the flower 0.00
+    polar willow 23, bell heather 18, cottongrass 12, mountain avens 6
+  wet (1%): mire 94%, heath 6%; greening with the broadleaves 0.00, the flower 0.00
+    cottongrass 46, polar willow 6
+  shore (2%): tundra 85%, heath 15%; greening with the broadleaves 0.00, the flower 0.00
+    cottongrass 15, mountain avens 8, polar willow 4, bell heather 3
+
+== Tarim
+Tarim: cold desert at 41.2° N, of palearctic, on sand; its months kept at 932 m, the sea standing for 880 m
+its year: -6.5 to 26.4 °C, 11.7 the mean; 61 mm of rain, 0.08 times its evaporation; 3378 degree-days over 5 °C; 9 months dry
+                  Jan    Feb    Mar    Apr    May    Jun    Jul    Aug    Sep    Oct    Nov    Dec
+°C               -6.5   -1.5    7.2   15.1   20.6   24.6   26.4   25.1   19.9   11.5    2.8   -4.4
+rain, mm            2      2      2      3      7     14     12      9      5      2      1      2
+water held       0.02   0.04   0.02   0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.01
+water to grow    1.00   1.00   0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.00   1.00
+animals        winter winter summer summer summer summer summer summer summer summer summer winter
+broadleaves      bare   bare   bare   leaf   leaf   leaf   leaf   leaf   leaf   leaf   bare   bare
+its flower: luobuma, the place suiting it 1.00
+in flower        0.00   0.00   0.00   0.00   0.20   1.00   0.48   0.00   0.00   0.00   0.00   0.00
+the ground: fresh 60%, moist 22%, dry 17%, shore 1%, wet 0%, rock 0%, of 19345 slots
+plants, 6586 of them:
+  desert poplar 9%
+  camelthorn 9%
+  saltcedar 6%
+  saxaul 4%
+  nitre bush and saltworts 4%
+  licorice and salt tree 1%
+  calligonum 1%
+  russian olive 1%
+animals, one drawn for 10:
+  fox 49 in summer, 51 in winter
+  yarkand deer 60 in summer, 65 in winter
+  goitered gazelle 64 in summer, 78 in winter
+  yarkand hare 358 in summer, 358 in winter
+  wild boar 95 in summer, 93 in winter
+each kind of ground: what covers it as it grows, and of every hundred slots how many grow each plant
+  rock (0%): rock 100%; greening with the broadleaves 0.00, the flower 0.00
+    nitre bush and saltworts 2, saxaul 1
+  dry (17%): rock 100%; greening with the broadleaves 0.00, the flower 0.00
+    saxaul 4, calligonum 4, camelthorn 3, nitre bush and saltworts 2
+  fresh (60%): grey earth 94%, pale earth 6%; greening with the broadleaves 0.00, the flower 0.00
+    camelthorn 14, nitre bush and saltworts 6, saltcedar 6, saxaul 6
+  moist (22%): meadow 39%, damp 35%, woodland 26%; greening with the broadleaves 0.26, the flower 0.50
+    desert poplar 41, saltcedar 7, licorice and salt tree 4
+  wet (0%): fen 98%, woodland 2%; greening with the broadleaves 0.02, the flower 0.10
+    saltcedar 9, desert poplar 6, licorice and salt tree 2
+  shore (1%): meadow 90%, woodland 10%; greening with the broadleaves 0.10, the flower 0.05
+    saltcedar 23, desert poplar 20, russian olive 4
+
+== Tadoba
+Tadoba: savanna at 20.0° N, of indomalaya, on sandstone; its months kept at 191 m, the sea standing for 200 m
+its year: 22.3 to 35.8 °C, 27.7 the mean; 1245 mm of rain, 0.76 times its evaporation; 8279 degree-days over 5 °C; 7 months dry
+                  Jan    Feb    Mar    Apr    May    Jun    Jul    Aug    Sep    Oct    Nov    Dec
+°C               22.3   25.6   29.4   33.4   35.8   31.4   27.1   26.5   27.0   26.7   24.5   22.3
+rain, mm           12      7     12     10     17    204    376    325    203     62     14      3
+water held       0.00   0.00   0.00   0.00   0.00   0.07   0.57   1.00   1.00   0.62   0.12   0.00
+water to grow    0.00   0.00   0.00   0.00   0.00   0.00   1.00   1.00   1.00   1.00   0.00   0.00
+animals           dry    dry    dry    dry    dry  rains  rains  rains  rains  rains    dry    dry
+broadleaves      bare   bare   bare   bare   bare   bare   leaf   leaf   leaf   turn   bare   bare
+the ground: fresh 64%, dry 16%, moist 13%, rock 6%, shore 1%, wet 0%, of 22666 slots
+plants, 18750 of them:
+  teak 23%
+  ain, dhaura and bija 19%
+  bamboo 15%
+  tendu and bhirra 9%
+  palash 5%
+  mahua 5%
+  kulu and salai 4%
+  arjun and jamun 3%
+  semal 1%
+  sunt 1%
+animals, one drawn for 10:
+  chital 2956 the year round
+  wild boar 1306 the year round
+  sambar 888 the year round
+  gaur 558 the year round
+  sloth bear 387 the year round, every one drawn
+  grey langur 502 the year round
+each kind of ground: what covers it as it grows, and of every hundred slots how many grow each plant
+  rock (6%): rock 67%, dry grass 29%, woodland 5%; greening with the broadleaves 0.05
+    kulu and salai 22, tendu and bhirra 10, bamboo 6
+  dry (16%): woodland 54%, dry grass 46%; greening with the broadleaves 0.54
+    kulu and salai 18, bamboo 18, tendu and bhirra 14, teak 12, ain, dhaura and bija 10, palash 6
+  fresh (64%): woodland 82%, dry grass 18%; greening with the broadleaves 0.82
+    teak 28, ain, dhaura and bija 24, bamboo 14, tendu and bhirra 10, palash 6, mahua 6
+  moist (13%): woodland 46%, damp 35%, forest 10%, dry grass 9%; greening with the broadleaves 0.46
+    teak 22, bamboo 20, arjun and jamun 16, ain, dhaura and bija 16, mahua 8, semal 7
+  wet (0%): fen 96%, forest 4%; greening with the broadleaves 0.00
+    arjun and jamun 14, palash 6
+  shore (1%): red earth 72%, forest 12%, pale earth 12%, woodland 4%; greening with the broadleaves 0.04
+    arjun and jamun 24, bamboo 8, sunt 6
+
+== The land of biomes
+Rainforest, as at Singapore: rainforest giant 91%
+Savanna, as at Bamako: acacia 33%, palm 4%
+Hot desert, as at Cairo: saltbush and creosote 14%
+Cold desert, as at Kashgar: camelthorn 15%, saltcedar 6%, nitre bush and saltworts 4%, saxaul 4%
+Steppe, as at Astrakhan: camelthorn 16%, saxaul 1%, calligonum 1%
+Mediterranean scrub, as at Rome: mediterranean pine 30%, olive and holm oak 27%, lentisk 8%, cypress 4%
+Temperate forest, as at London: oak 45%, beech 18%, ash 11%, birch 9%, hazel 9%
+Boreal forest, as at Yakutsk: larch 70%, birch 9%
+Tundra, as at Utqiagvik: bell heather 24%, polar willow 13%, mountain avens 10%
+Ice, as at Summit Camp: nothing grows
+
+== Elsewhere: the catalogue's stations, drawn nowhere
+Fairbanks: boreal forest at 64.8° N, of north american arctic
+  its year: -21.6 to 16.9 °C; 289 mm of rain, 0.53 times its evaporation; 1174 degree-days over 5 °C; 0.7 months dry
+  dry: jack and lodgepole pine 46, white and black spruce 33
+  fresh: white and black spruce 51, jack and lodgepole pine 8, paper birch 6, trembling aspen and balsam poplar 5
+  moist: white and black spruce 64, paper birch 10, trembling aspen and balsam poplar 6
+  wet: white and black spruce 50, tamarack 21, paper birch 9
+  animals: moose, fox, coyote
+Yellowknife: boreal forest at 62.5° N, of north american arctic
+  its year: -25.6 to 17.0 °C; 279 mm of rain, 0.56 times its evaporation; 1027 degree-days over 5 °C; 1 month dry
+  dry: jack and lodgepole pine 46, white and black spruce 33
+  fresh: white and black spruce 51, jack and lodgepole pine 8, paper birch 6, trembling aspen and balsam poplar 5
+  moist: white and black spruce 64, paper birch 10, trembling aspen and balsam poplar 6
+  wet: white and black spruce 50, tamarack 21, paper birch 9
+  animals: moose, fox, coyote
+Goose Bay: boreal forest at 53.3° N, of north american arctic
+  its year: -17.3 to 15.4 °C; 935 mm of rain, 2.08 times its evaporation; 926 degree-days over 5 °C; 0 months dry
+  dry: jack and lodgepole pine 45, white and black spruce 34
+  fresh: white and black spruce 50, balsam and subalpine fir 10, jack and lodgepole pine 6, paper birch 5, trembling aspen and balsam poplar 4
+  moist: white and black spruce 66, balsam and subalpine fir 15, paper birch 7
+  wet: white and black spruce 50, tamarack 19, paper birch 8, balsam and subalpine fir 6
+  animals: moose, fox, white-tailed deer
+Churchill: boreal forest at 58.7° N, of north american arctic
+  its year: -26.0 to 12.7 °C; 422 mm of rain, 1.14 times its evaporation; 558 degree-days over 5 °C; 0 months dry
+  dry: dwarf willow and birch 35, jack and lodgepole pine 30, white and black spruce 22
+  fresh: white and black spruce 37, dwarf willow and birch 36, balsam and subalpine fir 5, jack and lodgepole pine 5
+  moist: white and black spruce 44, dwarf willow and birch 35, balsam and subalpine fir 7, paper birch 5
+  wet: dwarf willow and birch 37, white and black spruce 35, tamarack 14, paper birch 6
+  animals: moose, fox, reindeer, arctic fox, rock ptarmigan
+Quebec City: temperate forest at 46.8° N, of eastern north america
+  its year: -12.8 to 19.1 °C; 1185 mm of rain, 2.22 times its evaporation; 1599 degree-days over 5 °C; 0 months dry
+  dry: red maple and black cherry 47, jack and lodgepole pine 21, white and black spruce 16, sugar maple and beech 5
+  fresh: red maple and black cherry 48, sugar maple and beech 37, white and black spruce 10
+  moist: sugar maple and beech 56, red maple and black cherry 20, hemlock 12, white and black spruce 10
+  wet: white and black spruce 24, red maple and black cherry 24, silver maple and box-elder 23, black willow 12, tamarack 9
+  animals: moose, fox, white-tailed deer, raccoon
+Atlanta: temperate forest at 33.7° N, of eastern north america
+  its year: 6.9 to 27.0 °C; 1243 mm of rain, 1.36 times its evaporation; 4519 degree-days over 5 °C; 0 months dry
+  dry: oak and hickory 54, red maple and black cherry 22, loblolly and longleaf pine 12
+  fresh: oak and hickory 34, red maple and black cherry 25, sugar maple and beech 19, tulip tree 16
+  moist: sugar maple and beech 37, tulip tree 27, red maple and black cherry 18, oak and hickory 8
+  wet: red maple and black cherry 20, silver maple and box-elder 19, black willow 13, sycamore and cottonwood 7, loblolly and longleaf pine 6
+  animals: fox, white-tailed deer, raccoon
+Seattle: mediterranean scrub at 47.4° N, of western north america
+  its year: 4.9 to 19.5 °C; 949 mm of rain, 1.40 times its evaporation; 2419 degree-days over 5 °C; 2 months dry
+  dry: douglas fir 40, western hemlock and red cedar 3
+  fresh: douglas fir 45, western hemlock and red cedar 16
+  moist: western hemlock and red cedar 37, douglas fir 34, sycamore and cottonwood 4
+  wet: western hemlock and red cedar 34, douglas fir 9, sycamore and cottonwood 6
+  animals: fox, white-tailed deer, raccoon
+Sacramento: mediterranean scrub at 38.6° N, of western north america
+  its year: 8.4 to 24.8 °C; 477 mm of rain, 0.56 times its evaporation; 4335 degree-days over 5 °C; 6.6 months dry
+  dry: chamise and manzanita 38, blue and valley oak 17, coast live oak 15
+  fresh: coast live oak 26, chamise and manzanita 22, blue and valley oak 16
+  moist: coast live oak 45, blue and valley oak 19, chamise and manzanita 5, mesquite and palo verde 5
+  wet: blue and valley oak 13, coast live oak 10, mesquite and palo verde 6, sycamore and cottonwood 4
+  animals: fox, white-tailed deer, raccoon, collared peccary, coyote, pronghorn
+Los Angeles: steppe at 34.1° N, of western north america
+  its year: 14.3 to 23.9 °C; 369 mm of rain, 0.42 times its evaporation; 5044 degree-days over 5 °C; 8 months dry
+  dry: chamise and manzanita 42, coast live oak 14, saltbush and creosote 7, blue and valley oak 4
+  fresh: chamise and manzanita 23, coast live oak 23, saltbush and creosote 7, blue and valley oak 3
+  moist: coast live oak 42, chamise and manzanita 7, saltbush and creosote 7, blue and valley oak 4
+  wet: coast live oak 9, saltbush and creosote 7, blue and valley oak 3
+  animals: fox, white-tailed deer, raccoon, collared peccary, coyote
+Flagstaff: mediterranean scrub at 35.1° N, of western north america
+  its year: -1.5 to 18.9 °C; 535 mm of rain, 0.98 times its evaporation; 1700 degree-days over 5 °C; 2 months dry
+  dry: ponderosa and jeffrey pine 50, douglas fir 20
+  fresh: ponderosa and jeffrey pine 40, douglas fir 27
+  moist: douglas fir 27, ponderosa and jeffrey pine 19, sycamore and cottonwood 4
+  wet: douglas fir 9, sycamore and cottonwood 7, ponderosa and jeffrey pine 5
+  animals: fox, white-tailed deer, raccoon, coyote
+Santa Fe: steppe at 35.6° N, of western north america
+  its year: -1.2 to 20.8 °C; 325 mm of rain, 0.53 times its evaporation; 2216 degree-days over 5 °C; 2.9 months dry
+  dry: pinyon and juniper 40
+  fresh: pinyon and juniper 30
+  moist: pinyon and juniper 15, sycamore and cottonwood 2
+  wet: sycamore and cottonwood 3
+  animals: fox, white-tailed deer, raccoon, coyote, pronghorn
+Denver: steppe at 39.7° N, of western north america
+  its year: -0.8 to 23.2 °C; 384 mm of rain, 0.59 times its evaporation; 2462 degree-days over 5 °C; 1.2 months dry
+  dry: pinyon and juniper 7, ponderosa and jeffrey pine 4
+  fresh: pinyon and juniper 5, ponderosa and jeffrey pine 3
+  moist: sycamore and cottonwood 4, pinyon and juniper 3, ponderosa and jeffrey pine 2
+  wet: sycamore and cottonwood 6
+  animals: fox, white-tailed deer, raccoon, coyote, pronghorn
+Phoenix: hot desert at 33.4° N, of western north america
+  its year: 13.2 to 35.4 °C; 206 mm of rain, 0.15 times its evaporation; 7037 degree-days over 5 °C; 11.7 months dry
+  dry: saltbush and creosote 14, mesquite and palo verde 12, cactus 5, acacia 4
+  fresh: mesquite and palo verde 15, saltbush and creosote 14, cactus 5, acacia 4
+  moist: acacia 4
+  wet: acacia 4
+  animals: coyote
+Tokyo: temperate forest at 35.7° N, of china and japan
+  its year: 5.4 to 26.9 °C; 1538 mm of rain, 1.83 times its evaporation; 3975 degree-days over 5 °C; 0 months dry
+  dry: evergreen oaks and camphor 29, red and black pines 26, juniper 8, mongolian and konara oak 6
+  fresh: evergreen oaks and camphor 47, japanese maples and lindens 8, red and black pines 7, mongolian and konara oak 5
+  moist: evergreen oaks and camphor 41, alder 25, japanese maples and lindens 9
+  wet: alder 31, willow 22, evergreen oaks and camphor 8, japanese maples and lindens 3
+  animals: fox, otter, rhesus macaque, tiger, sika
+Sapporo: temperate forest at 43.1° N, of china and japan
+  its year: -3.2 to 22.3 °C; 1147 mm of rain, 1.82 times its evaporation; 2346 degree-days over 5 °C; 0 months dry
+  dry: mongolian and konara oak 35, red and black pines 17, spruce 15, juniper 7, japanese maples and lindens 4
+  fresh: spruce 60, mongolian and konara oak 18, japanese maples and lindens 8
+  moist: spruce 81, japanese maples and lindens 6, alder 6
+  wet: alder 29, willow 20, spruce 13, bog shrubs 13, japanese maples and lindens 4
+  animals: fox, otter, rhesus macaque, tiger, sika
+Beijing: temperate forest at 39.9° N, of china and japan
+  its year: -3.1 to 26.7 °C; 576 mm of rain, 0.71 times its evaporation; 3485 degree-days over 5 °C; 4.9 months dry
+  dry: mongolian and konara oak 45, red and black pines 25
+  fresh: mongolian and konara oak 40, red and black pines 9
+  moist: mongolian and konara oak 20, red and black pines 4
+  wet: mongolian and konara oak 5, red and black pines 5
+  animals: fox, otter, rhesus macaque, tiger, wild boar, sika
+Shanghai: temperate forest at 31.2° N, of china and japan
+  its year: 4.8 to 28.6 °C; 1225 mm of rain, 1.34 times its evaporation; 4396 degree-days over 5 °C; 0 months dry
+  dry: evergreen oaks and camphor 28, red and black pines 24, mongolian and konara oak 8, juniper 8, japanese maples and lindens 4
+  fresh: evergreen oaks and camphor 44, japanese maples and lindens 11, mongolian and konara oak 6, red and black pines 6, aspen 4
+  moist: evergreen oaks and camphor 41, alder 25, japanese maples and lindens 13
+  wet: alder 31, willow 22, evergreen oaks and camphor 8, japanese maples and lindens 5
+  animals: fox, otter, rhesus macaque, tiger, sika
+Nagpur: savanna at 21.1° N, of india
+  its year: 20.6 to 35.0 °C; 1089 mm of rain, 0.69 times its evaporation; 8065 degree-days over 5 °C; 7 months dry
+  dry: kulu and salai 18, bamboo 18, tendu and bhirra 14, teak 12, ain, dhaura and bija 10, palash 6
+  fresh: teak 28, ain, dhaura and bija 24, bamboo 14, tendu and bhirra 10, palash 6, mahua 6
+  moist: teak 22, bamboo 20, arjun and jamun 16, ain, dhaura and bija 16, mahua 8, semal 7
+  wet: arjun and jamun 14, palash 6
+  animals: chital, wild boar, tiger, fishing cat, sambar, gaur, sloth bear, grey langur
+Hanoi: temperate forest at 21.0° N, of indochina
+  its year: 16.6 to 29.4 °C; 1678 mm of rain, 1.29 times its evaporation; 6895 degree-days over 5 °C; 3.4 months dry
+  dry: rainforest giant 58, red and black pines 15, teak and dry dipterocarps 4
+  fresh: rainforest giant 57, teak and dry dipterocarps 6, palm 5, red and black pines 5
+  moist: rainforest giant 58, teak and dry dipterocarps 7, palm 6
+  wet: rainforest giant 63
+  animals: otter, wild boar, rhesus macaque, tiger, fishing cat, water monitor, sambar, gaur
+Guatemala City: mediterranean scrub at 14.6° N, of central america
+  its year: 17.3 to 20.8 °C; 1238 mm of rain, 1.43 times its evaporation; 5185 degree-days over 5 °C; 6 months dry
+  dry: ocote pine and highland oak 45, ipê 6, macaúba and jerivá 4
+  fresh: ocote pine and highland oak 27, ipê 12, macaúba and jerivá 11
+  moist: ocote pine and highland oak 16, macaúba and jerivá 11, ipê 8
+  wet: macaúba and jerivá 6, ocote pine and highland oak 5, samaúma 1
+  animals: capybara, white-tailed deer, raccoon, collared peccary
+Santiago: mediterranean scrub at 33.4° S, of patagonia
+  its year: 8.4 to 20.9 °C; 348 mm of rain, 0.47 times its evaporation; 3540 degree-days over 5 °C; 7.4 months dry
+  dry: espino 24, quillay and peumo 20
+  fresh: quillay and peumo 30, espino 21
+  moist: quillay and peumo 45, espino 6
+  wet: quillay and peumo 10
+  animals: capybara, collared peccary
+Valdivia: temperate forest at 39.8° S, of patagonia
+  its year: 7.3 to 16.8 °C; 2260 mm of rain, 3.48 times its evaporation; 2421 degree-days over 5 °C; 0 months dry
+  dry: coihue and southern beech 35
+  fresh: coihue and southern beech 55
+  moist: coihue and southern beech 60
+  wet: coihue and southern beech 30
+  animals: red deer
+Punta Arenas: temperate forest at 53.1° S, of patagonia
+  its year: 1.6 to 11.2 °C; 428 mm of rain, 0.77 times its evaporation; 853 degree-days over 5 °C; 0 months dry
+  dry: lenga and ñire 30
+  fresh: lenga and ñire 50
+  moist: lenga and ñire 55
+  wet: lenga and ñire 30
+  animals: red deer
+Buenos Aires: temperate forest at 34.6° S, of patagonia
+  its year: 10.9 to 24.5 °C; 1190 mm of rain, 1.38 times its evaporation; 4626 degree-days over 5 °C; 0 months dry
+  dry: none
+  fresh: none
+  moist: none
+  wet: none
+  animals: capybara, collared peccary
+Cape Town: mediterranean scrub at 33.9° S, of southern africa
+  its year: 12.6 to 21.6 °C; 515 mm of rain, 0.64 times its evaporation; 4442 degree-days over 5 °C; 5.8 months dry
+  dry: proteas and ericas 44, gum arabic and hook thorn 9, sweet thorn 7, corkwood 6, umbrella thorn 5
+  fresh: proteas and ericas 47, umbrella thorn 10, sweet thorn 9
+  moist: proteas and ericas 26, splendid and red thorn 23, sweet thorn 17, desert date 6
+  wet: proteas and ericas 15, sweet thorn 13
+  animals: cape hare, wildebeest, plains zebra, impala, african buffalo, african elephant, warthog, hippopotamus, lion, spotted hyena, ostrich, springbok
+Johannesburg: temperate forest at 26.2° S, of southern africa
+  its year: 9.6 to 20.4 °C; 709 mm of rain, 0.92 times its evaporation; 4041 degree-days over 5 °C; 5 months dry
+  dry: sweet thorn 16, proteas and ericas 10, gum arabic and hook thorn 8, umbrella thorn 3
+  fresh: sweet thorn 17, proteas and ericas 9, umbrella thorn 5, splendid and red thorn 3
+  moist: sweet thorn 26, splendid and red thorn 19, proteas and ericas 6
+  wet: sweet thorn 15, proteas and ericas 3
+  animals: cape hare, wildebeest, plains zebra, impala, african buffalo, african elephant, warthog, lion, spotted hyena, ostrich, bushpig
+Kimberley: steppe at 28.7° S, of southern africa
+  its year: 10.0 to 25.0 °C; 413 mm of rain, 0.46 times its evaporation; 4790 degree-days over 5 °C; 7 months dry
+  dry: sweet thorn 16, gum arabic and hook thorn 9, proteas and ericas 8, umbrella thorn 3, corkwood 2
+  fresh: sweet thorn 17, proteas and ericas 8, umbrella thorn 6, splendid and red thorn 3
+  moist: sweet thorn 26, splendid and red thorn 23, proteas and ericas 5
+  wet: sweet thorn 13, safsaf willow 8, tamarisk 6, proteas and ericas 2
+  animals: egyptian mongoose, cape hare, wildebeest, plains zebra, impala, african buffalo, african elephant, warthog, lion, spotted hyena, ostrich, springbok
+Antananarivo: temperate forest at 18.9° S, of madagascar
+  its year: 14.6 to 21.3 °C; 1366 mm of rain, 1.61 times its evaporation; 4953 degree-days over 5 °C; 5 months dry
+  dry: none
+  fresh: none
+  moist: sycamore fig 2
+  wet: none
+  animals: bushpig
+Perth: mediterranean scrub at 31.9° S, of australia
+  its year: 13.1 to 24.9 °C; 730 mm of rain, 0.82 times its evaporation; 4971 degree-days over 5 °C; 5.9 months dry
+  dry: jarrah and marri 37, sheoaks 3, acacia 3, palm 3
+  fresh: jarrah and marri 53, palm 9
+  moist: river red gum and coolibah 37, jarrah and marri 25, palm 8
+  wet: river red gum and coolibah 28, jarrah and marri 10, palm 4, acacia 3
+  animals: fox, eastern grey kangaroo, echidna, rabbit
+Darwin: savanna at 12.4° S, of australia
+  its year: 24.7 to 29.4 °C; 1732 mm of rain, 1.00 times its evaporation; 8262 degree-days over 5 °C; 5 months dry
+  dry: acacia 30, darwin stringybark and woollybutt 29
+  fresh: darwin stringybark and woollybutt 31, acacia 30, palm 9
+  moist: acacia 29, river red gum and coolibah 25, darwin stringybark and woollybutt 13, palm 9
+  wet: acacia 29, river red gum and coolibah 20, darwin stringybark and woollybutt 5, palm 4
+  animals: fox, eastern grey kangaroo, swamp wallaby, echidna
+Alice Springs: hot desert at 23.7° S, of australia
+  its year: 11.8 to 28.9 °C; 271 mm of rain, 0.25 times its evaporation; 5798 degree-days over 5 °C; 12 months dry
+  dry: saltbush and creosote 15, mulga 13
+  fresh: mulga 16, saltbush and creosote 15, river red gum and coolibah 3
+  moist: river red gum and coolibah 38, saltbush and creosote 6, mulga 3
+  wet: river red gum and coolibah 28, saltbush and creosote 6
+  animals: fox, eastern grey kangaroo, echidna, rabbit
+Christchurch: temperate forest at 43.5° S, of new zealand
+  its year: 6.3 to 17.4 °C; 640 mm of rain, 0.96 times its evaporation; 2554 degree-days over 5 °C; 0 months dry
+  dry: coihue and southern beech 23, rimu and totara 12
+  fresh: coihue and southern beech 36, rimu and totara 22
+  moist: coihue and southern beech 40, rimu and totara 30
+  wet: rimu and totara 32, coihue and southern beech 20
+  animals: rabbit, red deer
+Hokitika: temperate forest at 42.7° S, of new zealand
+  its year: 7.2 to 15.9 °C; 2930 mm of rain, 4.54 times its evaporation; 2375 degree-days over 5 °C; 0 months dry
+  dry: coihue and southern beech 35, rimu and totara 10
+  fresh: coihue and southern beech 56, rimu and totara 16
+  moist: coihue and southern beech 49, tree fern 18, rimu and totara 16
+  wet: coihue and southern beech 31, rimu and totara 29
+  animals: rabbit, red deer
+Ulaanbaatar: steppe at 47.9° N, of central asia
+  its year: -21.4 to 19.1 °C; 278 mm of rain, 0.55 times its evaporation; 1462 degree-days over 5 °C; 0.6 months dry
+  dry: pine 41, spruce 6, caragana and spiraea 3
+  fresh: asian white birch 38, spruce 21, pine 11
+  moist: spruce 33, pine 12, grey alder 3
+  wet: pine 16, siberian willows 12, spruce 5, grey alder 2
+  animals: fox, otter, takhi, maral, tarbagan marmot, mongolian gazelle, corsac, tolai hare
+Uppsala: temperate forest at 59.9° N, of europe
+  its year: -3.5 to 17.8 °C; 568 mm of rain, 0.97 times its evaporation; 1447 degree-days over 5 °C; 0 months dry
+  dry: pine 62, spruce 15, ash 10, oak 5
+  fresh: spruce 48, oak 11, pine 10, hazel 9, birch 7, ash 7
+  moist: spruce 77, ash 13, pine 6
+  wet: pine 27, alder 19, willow 13, birch 12, spruce 12, bog shrubs 6
+  animals: moose, roe deer, fox, otter, rabbit
+Bordeaux: temperate forest at 44.8° N, of europe
+  its year: 6.6 to 21.7 °C; 942 mm of rain, 1.26 times its evaporation; 3260 degree-days over 5 °C; 0 months dry
+  dry: ash 31, oak 21, hazel 8, beech 7, yew 5, birch 4, hawthorn 4
+  fresh: oak 47, beech 17, ash 12, hazel 9, birch 6
+  moist: ash 38, oak 19, beech 8, alder 8, birch 8, hazel 7
+  wet: alder 29, willow 20, birch 15, ash 5
+  animals: roe deer, fox, otter, rabbit
+Madrid: steppe at 40.4° N, of mediterranean
+  its year: 6.3 to 25.6 °C; 401 mm of rain, 0.50 times its evaporation; 3688 degree-days over 5 °C; 4.2 months dry
+  dry: halimium and rosemary 15, cypress 6, mediterranean pine 5, olive and holm oak 4, rowan 4, lentisk 3
+  fresh: olive and holm oak 29, mediterranean pine 29, halimium and rosemary 7, lentisk 7
+  moist: olive and holm oak 37, heath and gorse 18, lentisk 11, cork oak 8, mediterranean pine 5
+  wet: cypress 6, african tamarisk 1, rowan 1
+  animals: fox, otter, rabbit, egyptian mongoose, red deer, fallow deer, wild boar, iberian lynx, badger, iberian hare
+Marrakech: steppe at 31.6° N, of mediterranean
+  its year: 12.0 to 29.0 °C; 285 mm of rain, 0.28 times its evaporation; 5498 degree-days over 5 °C; 6.2 months dry
+  dry: argan and thuya 24, saltbush and creosote 15, mediterranean pine 3, olive and holm oak 3
+  fresh: olive and holm oak 24, mediterranean pine 16, argan and thuya 14, saltbush and creosote 9, lentisk 5
+  moist: olive and holm oak 30, lentisk 8, argan and thuya 8, saltbush and creosote 7
+  wet: saltbush and creosote 10, african tamarisk 1
+  animals: fox, otter, rabbit, egyptian mongoose, red deer, fallow deer, wild boar, badger, iberian hare
+Khartoum: hot desert at 15.6° N, of sahara and arabia
+  its year: 23.2 to 34.5 °C; 161 mm of rain, 0.09 times its evaporation; 9098 degree-days over 5 °C; 11 months dry
+  dry: saltbush and creosote 15, acacia 2, desert date 1
+  fresh: saltbush and creosote 15, acacia 2, desert date 2
+  moist: desert date 11, date palm 10, sunt 4, acacia 2, tamarisk 2
+  wet: safsaf willow 8, tamarisk 6, acacia 2, date palm 2
+  animals: golden wolf, egyptian mongoose, cape hare
+Voi: steppe at 3.4° S, of east africa
+  its year: 22.6 to 27.8 °C; 528 mm of rain, 0.37 times its evaporation; 7434 degree-days over 5 °C; 8 months dry
+  dry: acacia 30, saltbush and creosote 9, gum arabic and hook thorn 6, corkwood 4
+  fresh: acacia 33, saltbush and creosote 10
+  moist: acacia 33, splendid and red thorn 12, saltbush and creosote 10, date palm 7, desert date 6
+  wet: acacia 31, saltbush and creosote 9, safsaf willow 5, tamarisk 4
+  animals: golden wolf, egyptian mongoose, cape hare, wildebeest, plains zebra, thomson's gazelle, impala, african buffalo, masai giraffe, african elephant, warthog, hippopotamus, lion, spotted hyena, ostrich
+Irkutsk: boreal forest at 52.3° N, of siberia
+  its year: -17.8 to 18.0 °C; 496 mm of rain, 1.00 times its evaporation; 1264 degree-days over 5 °C; 0 months dry
+  dry: pine 67, spruce 16
+  fresh: spruce 57, pine 12, birch 9
+  moist: spruce 78, pine 6, birch 6
+  wet: pine 27, birch 21, spruce 12, bog shrubs 10, alder 6, willow 5
+  animals: moose, fox, otter, maral
+Brasília: savanna at 15.8° S, of eastern brazil
+  its year: 19.3 to 22.6 °C; 1466 mm of rain, 1.48 times its evaporation; 5952 degree-days over 5 °C; 4.1 months dry
+  dry: pequi and pau-terra 42, cerrado tree 10, candeia 9, canela-de-ema 5, ipê 4
+  fresh: pequi and pau-terra 32, atlantic forest 21, ipê 7, macaúba and jerivá 5
+  moist: atlantic forest 29, tree fern 12, pequi and pau-terra 7, embaúba 6, ipê 5, macaúba and jerivá 5
+  wet: buriti 12, macaúba and jerivá 5, samaúma 4, tree fern 3, embaúba 2, atlantic forest 2
+  animals: capybara, sloth, agouti, collared peccary
+Mildura: steppe at 34.2° S, of australia
+  its year: 9.8 to 24.4 °C; 293 mm of rain, 0.35 times its evaporation; 4431 degree-days over 5 °C; 8.2 months dry
+  dry: mallee 26, saltbush and creosote 15, mulga 6
+  fresh: mallee 30, saltbush and creosote 16, mulga 8
+  moist: river red gum and coolibah 34, saltbush and creosote 15, mallee 13, mulga 4
+  wet: river red gum and coolibah 26, saltbush and creosote 15, mallee 3
+  animals: fox, eastern grey kangaroo, echidna, rabbit
