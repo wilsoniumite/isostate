@@ -2581,7 +2581,12 @@ turf = 0.15
 # (the same limits as a plant's) and its `realms` are the place's (as an
 # animal's), it covers its share of each kind of ground (`sites`), in drifts,
 # while the months warm through `blooms` (°C), the lower first; or, the higher
-# first, while they cool through them, as the late summer's flowers do; or
+# first, while they cool through them, as the late summer's flowers do, and
+# either only as far as its ground has the water to grow in (living.rs
+# `Place::water_on`: the rock, the dry and the fresh ground as the months have
+# it, the moist, the wet and the shore as a desert's floodplain does too), so
+# that the Cape's spring flowers, out in its wet winter's end, are not out in
+# Johannesburg's dry one, though its months warm as the Cape's do; or
 # with `blooms = "as the rains come"` as fast as its place's ground fills with
 # the water to grow in (living.rs `Place::rains_come`), as the savanna's
 # lilies and morning glories come up out of the dry ground with the first good
