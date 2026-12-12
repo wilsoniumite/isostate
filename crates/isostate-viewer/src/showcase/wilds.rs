@@ -1537,13 +1537,15 @@ mod tests {
         let all: usize = sites.iter().sum();
         let share = |s: Site| sites[s.index()] as f32 / all as f32;
         assert!(Site::ALL.iter().all(|&s| share(Site::Fresh) >= share(s)) && share(Site::Dry) > 0.1, "{}", kinds_of_ground(&sites));
-        // its own trees, each of them, and none of another realm's; the manna gum or the messmate
-        // the most
+        // its own trees, each of them, and its ferns under them, the bracken on the open ground
+        // and the hard and shield ferns along the creeks, and none of another realm's; the manna
+        // gum or the messmate the most
         let ours = ["messmate and scentbark", "manna gum and candlebark", "peppermints", "swamp gum and yarra gum", "blackwood", "silver and black wattle", "sheoaks"];
-        for name in ours {
+        let ferns = ["southern bracken", "hard and shield ferns"];
+        for name in ours.into_iter().chain(ferns) {
             assert!(n(name) > 0, "no {name}: {said:?}");
         }
-        for p in cat.plants.iter().filter(|p| !ours.contains(&p.name.as_str())) {
+        for p in cat.plants.iter().filter(|p| !ours.contains(&p.name.as_str()) && !ferns.contains(&p.name.as_str())) {
             assert_eq!(n(&p.name), 0, "{}: {said:?}", p.name);
         }
         let most = n("manna gum and candlebark").max(n("messmate and scentbark"));

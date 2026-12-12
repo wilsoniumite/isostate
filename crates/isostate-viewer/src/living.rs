@@ -551,7 +551,7 @@ pub struct Lineage {
 
 /// The roles a lineage may hold (`Lineage::role`): the plants' (`PLANT_ROLES` of them), then the
 /// animals'.
-pub const ROLES: [&str; 22] = [
+pub const ROLES: [&str; 23] = [
     "broadleaf",
     "conifer",
     "palm",
@@ -561,6 +561,7 @@ pub const ROLES: [&str; 22] = [
     "dwarf shrub",
     "succulent",
     "fern",
+    "ground fern",
     "bamboo",
     "sedge",
     "flower",
@@ -577,7 +578,7 @@ pub const ROLES: [&str; 22] = [
 ];
 
 /// How many of `ROLES` are the plants' (and the flowers'): the rest are the animals'.
-pub const PLANT_ROLES: usize = 12;
+pub const PLANT_ROLES: usize = 13;
 
 /// The seas a lineage may cross (`Lineage::sea`), by name: none (the land, and the low sea's
 /// bridges), a narrow one and a wide one (isostate-globe's lineage.rs, `NARROW_SEA_RAD`,
@@ -2983,7 +2984,7 @@ mod tests {
         assert!(share(&moist, "spruce") > 0.6 && share(&moist, "grey alder") > 0.0, "{moist:?}");
         assert!(share(&dry, "pine") > 0.5 && share(&dry, "spruce") < 0.2, "{dry:?}");
         assert!(share(&rock, "pine") > 0.15 && share(&rock, "spruce") == 0.0 && share(&rock, "juniper") > 0.0, "{rock:?}");
-        assert!(rock.iter().map(|x| x.1).sum::<f32>() < 0.4, "the rock mostly bare: {rock:?}");
+        assert!(trees(&rock) < 0.4, "the rock mostly bare of trees: {rock:?}");
         assert!(share(&wet, "bog shrubs") > 0.1 && share(&fresh, "bog shrubs") == 0.0, "{wet:?}");
         assert!(share(&shore, "grey alder") > 0.1 && share(&dry, "grey alder") == 0.0, "{shore:?}");
         for s in [&dry, &fresh, &moist] {
@@ -3002,13 +3003,18 @@ mod tests {
         s.iter().map(|x| x.1).sum()
     }
 
-    /// The share of a kind of ground its trees take: all its plants' but the shrubs' and the dwarf
-    /// shrubs' (their lineages' roles), which leave a crest as open as they find it, the gorse on
-    /// the Wrekin's and the mountain laurel on the Alleghenies' rocks.
-    fn trees(s: &[(String, f32)]) -> f32 {
+    /// The trees of a kind of ground: all its plants but the shrubs, the dwarf shrubs and the
+    /// ground ferns (their lineages' roles), which leave a crest as open as they find it, the gorse
+    /// on the Wrekin's and the mountain laurel on the Alleghenies' rocks, and the bracken on both.
+    fn of_trees(s: &[(String, f32)]) -> Vec<(String, f32)> {
         let cat = Catalogue::standard();
-        let shrub = |name: &str| cat.plants.iter().find(|p| p.name == name).is_some_and(|p| ["shrub", "dwarf shrub"].contains(&ROLES[cat.lineages[p.lineage].role]));
-        s.iter().filter(|x| !shrub(&x.0)).map(|x| x.1).sum()
+        let low = |name: &str| cat.plants.iter().find(|p| p.name == name).is_some_and(|p| ["shrub", "dwarf shrub", "ground fern"].contains(&ROLES[cat.lineages[p.lineage].role]));
+        s.iter().filter(|x| !low(&x.0)).cloned().collect()
+    }
+
+    /// The share of a kind of ground its trees take (`of_trees`).
+    fn trees(s: &[(String, f32)]) -> f32 {
+        sum(&of_trees(s))
     }
 
     /// Coalbrookdale's land comes out as the Severn Gorge's woods: oak on the ordinary slopes with
@@ -3227,12 +3233,15 @@ mod tests {
         assert!(c.coldest > 6.0 && c.coldest < 8.0 && c.warmest > 18.0 && c.warmest < 20.0 && (2400.0..3000.0).contains(&c.growing) && c.dry_months <= 1.0 && c.wetness > 0.8, "{c:?}");
         assert_eq!((place.realm, place.rock.as_str(), place.station(), place.has_winter()), (Some(Realm::Australasia), "sandstone", 35.0, false));
         let ours = ["messmate and scentbark", "manna gum and candlebark", "peppermints", "swamp gum and yarra gum", "blackwood", "silver and black wattle", "sheoaks"];
+        // and the southern lands' ferns under them, New Zealand's too
+        let ferns = ["southern bracken", "hard and shield ferns"];
         let [rock, dry, fresh, moist, wet, shore] = on_each("Ballarat");
         for s in [&rock, &dry, &fresh, &moist, &wet, &shore] {
             for (name, x) in s.iter() {
-                assert!(*x == 0.0 || ours.contains(&name.as_str()), "{name}: {s:?}");
+                assert!(*x == 0.0 || ours.contains(&name.as_str()) || ferns.contains(&name.as_str()), "{name}: {s:?}");
             }
         }
+        let [rock, dry, fresh, moist, shore] = [&rock, &dry, &fresh, &moist, &shore].map(|s| of_trees(s));
         let plant = |name: &str| cat.plants.iter().find(|p| p.name == name).unwrap_or_else(|| panic!("no plant {name}"));
         for name in ours {
             // Australia's, and the sheoaks New Guinea's too
@@ -5099,6 +5108,108 @@ mod tests {
         assert!(rhododendrons.iter().all(|&p| of(p) == "rhododendrons"));
     }
 
+    /// The ferns outside the tropics (the sixth of the missing biota; Lexi, 11 December 2026:
+    /// "start adding <3") keep to their own lands: the bracken from England and the High Coast to
+    /// Baikal and Japan and across North America, not to the Mediterranean's or Beijing's dry
+    /// seasons, nor to the far north's short summers or the steppe; the highlands' bracken to
+    /// Johannesburg's and Antananarivo's, not to the Serengeti's or the hot lowlands; the southern
+    /// bracken to Victoria, New Zealand, Brazil's highlands and Guatemala, not to Chile or the
+    /// pampas, which have none; the male and the lady ferns to Europe's, Siberia's and Japan's
+    /// woods, not to Rome's or Yakutsk's; the Christmas, the cinnamon and the ostrich ferns from
+    /// Atlanta to Labrador, not to Churchill; the sword fern to Seattle, not to Flagstaff's dry
+    /// pines; the hard and the shield ferns to New Zealand's and southern Chile's wet woods, not to
+    /// Patagonia's steppe. On the places' islands each is kept on a kind of ground where it is
+    /// drawn (`RARE`), none on the ordinary ground; and the six are one lineage's, of the ground
+    /// ferns' role, not the tree ferns'.
+    #[test]
+    fn the_ferns_outside_the_tropics_keep_to_their_own_lands() {
+        let cat = Catalogue::standard();
+        let place = |name: &str| cat.place(name).or_else(|| cat.stations.iter().find(|s| s.name == name)).unwrap_or_else(|| panic!("no {name}"));
+        let at = |name: &str| -> Vec<&str> {
+            let c = place(name).climate();
+            cat.plants.iter().filter(|p| p.suits(&c) > 0.5).map(|p| p.name.as_str()).collect()
+        };
+        let (bracken, highland, southern) = ("bracken", "highland bracken", "southern bracken");
+        let (male, east, sword, hard) = ("male and lady ferns", "christmas, cinnamon and ostrich ferns", "sword and lady ferns", "hard and shield ferns");
+        let all = [bracken, highland, southern, male, east, sword, hard];
+        for (name, has, not) in [
+            ("London", &[bracken, male][..], &[southern, highland][..]),
+            ("Coalbrookdale", &[bracken, male], &[]),
+            ("Bordeaux", &[bracken, male], &[]),
+            ("Uppsala", &[bracken, male], &[]),
+            ("Białowieża", &[bracken, male], &[]),
+            ("Örnsköldsvik", &[bracken, male], &[]),
+            ("Irkutsk", &[bracken, male], &[]),
+            ("Tokyo", &[bracken, male], &[]),
+            ("Sapporo", &[bracken, male], &[]),
+            ("Pittsburgh", &[bracken, east], &[male]),
+            ("Quebec City", &[bracken, east], &[]),
+            ("Atlanta", &[bracken, east], &[]),
+            ("Goose Bay", &[east], &[bracken]),
+            ("Seattle", &[bracken, sword], &[east]),
+            ("Flagstaff", &[bracken], &[sword]),
+            ("Johannesburg", &[highland], &[bracken, southern]),
+            ("Antananarivo", &[highland], &[]),
+            ("Ballarat", &[southern], &[bracken]),
+            ("Christchurch", &[southern, hard], &[]),
+            ("Hokitika", &[southern, hard], &[]),
+            ("Perth", &[southern], &[hard]),
+            ("Ouro Preto", &[southern], &[]),
+            ("Brasília", &[southern], &[]),
+            ("Guatemala City", &[southern], &[]),
+            ("Valdivia", &[hard], &[southern]),
+        ] {
+            let here = at(name);
+            for p in has {
+                assert!(here.contains(p), "{p} at {name}: {here:?}");
+            }
+            for p in not {
+                assert!(!here.contains(p), "no {p} at {name}: {here:?}");
+            }
+        }
+        for name in ["Rome", "Madrid", "Doñana", "Beijing", "Shanghai", "Yakutsk", "Hustai", "Svalbard", "Churchill", "Fairbanks", "Utqiagvik", "Denver", "Sacramento", "Serengeti", "Cape Town", "Hanoi", "Tadoba", "Manaus", "Darwin", "Santiago", "Buenos Aires", "Punta Arenas"] {
+            let here = at(name);
+            assert!(all.iter().all(|p| !here.contains(p)), "{name}: {here:?}");
+        }
+        // drawn on the islands: each kept on a kind of ground of its place, none on the ordinary
+        // ground, which the woods hold
+        let row = |name: &str| cat.plants.iter().position(|p| p.name == name).unwrap_or_else(|| panic!("no plant {name}"));
+        let kept_on = |name: &str, p: &str| -> Vec<Site> {
+            let c = place(name).climate();
+            Site::ALL.into_iter().filter(|&s| cat.common_plants(&c, s)[row(p)]).collect()
+        };
+        for (name, p, sites) in [
+            ("Coalbrookdale", bracken, &[Site::Rock, Site::Dry][..]),
+            ("Coalbrookdale", male, &[Site::Moist]),
+            ("Örnsköldsvik", bracken, &[Site::Rock, Site::Dry]),
+            ("Örnsköldsvik", male, &[Site::Rock, Site::Moist]),
+            ("Pittsburgh", bracken, &[Site::Rock, Site::Dry]),
+            ("Pittsburgh", east, &[Site::Wet]),
+            ("Ballarat", southern, &[Site::Rock, Site::Dry, Site::Shore]),
+            ("Ballarat", hard, &[Site::Moist, Site::Wet, Site::Shore]),
+            ("Ouro Preto", southern, &[Site::Rock, Site::Dry]),
+        ] {
+            let kept = kept_on(name, p);
+            assert!(sites.iter().all(|s| kept.contains(s)), "{p} at {name} kept on {kept:?}");
+            assert!(!kept.contains(&Site::Fresh) && !kept_on(name, p).is_empty(), "{p} at {name} kept on {kept:?}");
+        }
+        // the bracken keeps off the wet, the wood ferns off the dry
+        for name in ["Coalbrookdale", "Örnsköldsvik", "Pittsburgh", "Ballarat"] {
+            for p in [bracken, southern] {
+                assert!(!kept_on(name, p).contains(&Site::Wet), "{p} at {name}");
+            }
+            for p in [male, east, hard] {
+                assert!(!kept_on(name, p).contains(&Site::Dry), "{p} at {name}");
+            }
+        }
+        let lineage = |name: &str| cat.lineages.iter().position(|l| l.name == name).unwrap_or_else(|| panic!("no lineage {name}"));
+        assert_eq!(ROLES[cat.lineages[lineage("polypod ferns")].role], "ground fern");
+        assert_eq!(ROLES[cat.lineages[lineage("tree ferns")].role], "fern");
+        assert!(all.iter().all(|&p| cat.plants[row(p)].lineage == lineage("polypod ferns")));
+        assert!([bracken, highland, southern].iter().all(|&p| cat.plants[row(p)].form == Form::Bracken));
+        assert!([male, east, sword, hard].iter().all(|&p| cat.plants[row(p)].form == Form::WoodFern));
+    }
+
     #[test]
     fn a_plant_s_ground_is_read_and_a_wrong_one_said() {
         let row = plant_row("spruce");
@@ -5331,15 +5442,15 @@ mod tests {
             }
         }
         // each kind of ground on its own: the High Coast's ordinary ground keeps its spruce, pine
-        // and birch; the rock its juniper, a quarter of what grows on it, the mire its dwarf shrubs
-        // and the shore its grey alder, about a sixth of each, and the mire and the shore their
-        // sallows too; no ground keeps the rowan or the aspen; and each is as thickly grown as
-        // before
+        // and birch; the rock its juniper, a quarter of what grows on it, and its bracken and male
+        // ferns, the mire its dwarf shrubs and the shore its grey alder, about a sixth of each, and
+        // the mire and the shore their sallows too; no ground keeps the rowan or the aspen; and each
+        // is as thickly grown as before
         let orn = cat.place("Örnsköldsvik").unwrap();
         let oc = orn.climate();
         let kept = |s: Site| names(&cat.common_plants(&oc, s));
         assert_eq!(kept(Site::Fresh), ["spruce", "pine", "birch"]);
-        assert_eq!(kept(Site::Rock), ["pine", "birch", "juniper"]);
+        assert_eq!(kept(Site::Rock), ["pine", "birch", "juniper", "bracken", "male and lady ferns"]);
         assert_eq!(kept(Site::Wet), ["spruce", "pine", "birch", "bog shrubs", "grey and goat willows"]);
         assert_eq!(kept(Site::Shore), ["spruce", "pine", "birch", "grey alder", "grey and goat willows"]);
         for s in Site::ALL {

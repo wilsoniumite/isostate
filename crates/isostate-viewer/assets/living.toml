@@ -6881,6 +6881,213 @@ warmest = [12, 28]
 wetness = [0.5, 99]
 dry_months = [0, 1]
 
+# The sixth of the missing biota's list (Lexi, 11 December 2026: "start
+# adding <3"): the ferns outside the tropics, the bracken first. The tree
+# ferns were the catalogue's only fern, and London, Coalbrookdale, the High
+# Coast, Pittsburgh, Tokyo and every land outside the tropics had none. Each
+# is drawn as one of the two forms the ninety-first round made for them
+# (isostate-gen flora.rs `Form::Bracken`, `Form::WoodFern`), of one new
+# lineage, the polypod ferns, of a new role, the ground ferns' (their note
+# is with the lineages). The bracken holds the open: the dry ground's heaths and banks,
+# the rock's thin soil, the shore's cliffs and the hollows' drier edges; the
+# wood ferns the woods' damp: the hollows and the dingles most, the streams'
+# banks, the wet woods and the shade of the rocks. Neither stands on the
+# ordinary ground, which the woods hold, nor on any ground where the trees
+# leave no room. Of a lineage's rows of one form only the one that suits a
+# place best grows there, so a place has one bracken and one wood fern. How
+# many of each GBIF holds within 100 km of each place and station (its
+# occurrence search, December 2026: people's sightings, and of Brazil's,
+# Guatemala's, Madagascar's and South Africa's, where the most are herbarium
+# sheets, all its records) is given with each.
+
+# The bracken (Pteridium aquilinum), 0.5 to 2.5 m, of the open woods, the
+# hillsides, the heaths and the old pastures from Ireland to Japan and across
+# North America: green from May or June, russet and dead from the first
+# frosts to the spring, so that a hillside of it is brown the winter
+# through. Its roots run deep and wide and it spreads by them: it keeps to
+# the well-drained, deep and acid ground and shuns the wet, and where the
+# trees leave the dry ground open, as on Atlantic Europe's heaths and hill
+# pastures, it takes much of it. GBIF has 61,286 near Coalbrookdale, 22,778
+# near London, 17,718 near Uppsala, 13,958 near Bordeaux and 3,115 near
+# Örnsköldsvik; 554 near Irkutsk, 136 near Tokyo and 25 near Sapporo; 4,060
+# near Seattle, 291 near Flagstaff, 254 near Quebec City, 214 near Pittsburgh
+# and 163 near Atlanta. None near Yakutsk, Ulaanbaatar, Fairbanks,
+# Yellowknife, Goose Bay or Churchill, whose winters are too long or their
+# summers too dry or too short. Those near Rome (216), Madrid (1,544), Doñana
+# (558), Sacramento (693), Denver (303) and Beijing (10) are of the
+# mountains and the damp ground about them, and are left out with the
+# places' own months, whose summers or winters are dry: a summer's drought
+# browns its fronds, and the garrigue and the maquis have little of it.
+# Only 2 near Shanghai, whose summers (a warmest month of 28.6 °C) are
+# hotter than any of its own lands'. The
+# most on the dry ground, some on the rock, the shore's banks and the
+# hollows.
+[[plant]]
+name = "bracken"
+lineage = "polypod ferns"
+form = "bracken"
+cover = 0
+sites = { rock = 0.12, dry = 0.45, moist = 0.05, shore = 0.15 }
+size = [0.8, 1.2]
+realms = ["europe", "mediterranean", "siberia", "china and japan", "eastern north america", "western north america"]
+coldest = [-20, 99]
+warmest = [13, 27]
+growing = [1050, 99999]
+wetness = [0.92, 99]
+dry_months = [0, 2]
+
+# The bracken of the tropics' highlands, of Africa's (Pteridium aquilinum's
+# African kinds), Madagascar's and southern and south-eastern Asia's, on the
+# burnt and grazed slopes and the forests' edges above the hot lowlands,
+# where the dry season is the cool one. GBIF has 111 near Johannesburg and
+# 38 near Antananarivo; none near the Serengeti, Voi, Nagpur or Hanoi, their
+# months too dry or too hot, and the 2,960 near Cape Town are of its
+# mountains, its own months too dry. On the same ground as the northern
+# one's, less of the dry ground's: the highlands' grass holds the most of it.
+[[plant]]
+name = "highland bracken"
+lineage = "polypod ferns"
+form = "bracken"
+cover = 0
+sites = { rock = 0.12, dry = 0.2, moist = 0.05, shore = 0.15 }
+size = [0.8, 1.2]
+realms = ["east africa", "southern africa", "madagascar", "india", "indochina"]
+coldest = [5, 99]
+warmest = [13, 27.5]
+wetness = [0.92, 99]
+dry_months = [0, 6]
+
+# The bracken of the southern lands and of tropical America: the southern
+# bracken (Pteridium esculentum) of Australia's and New Zealand's hills and
+# forests, rarauhe, its roots once the Māori's bread; and the bracken of the
+# Americas' tropical highlands, of Brazil's burnt slopes and old pastures and
+# Central America's (P. arachnoideum, which GBIF counts as the southern
+# bracken's). GBIF has 6,017 near Ballarat, 957 near Christchurch, 535 near
+# Hokitika and 185 near Perth; 102 near Brasília, 65 of the genus near
+# Guatemala City and 37 near Ouro Preto. None near Valdivia, Santiago,
+# Buenos Aires or Punta Arenas: Chile and the pampas have no bracken. The
+# 31 near Manaus are of its clearings, the Amazon's lowland too hot for it
+# but where the forest is cut. On the
+# same ground as the highlands', the dry season's drought thinning it there
+# too.
+[[plant]]
+name = "southern bracken"
+lineage = "polypod ferns"
+form = "bracken"
+cover = 0
+sites = { rock = 0.12, dry = 0.3, moist = 0.05, shore = 0.15 }
+size = [0.8, 1.2]
+realms = ["australia", "new zealand", "central america", "eastern brazil"]
+coldest = [-5, 99]
+warmest = [13, 27.5]
+wetness = [0.8, 99]
+dry_months = [0, 6]
+
+# The wood ferns of Europe, Siberia and Japan, each a ring of fronds from one
+# crown, to the knee or the waist: the male fern (Dryopteris filix-mas), the
+# broad buckler fern (D. dilatata) and the lady fern (Athyrium filix-femina)
+# of the woods' damp floors, the dingles and the streams' banks; in the north
+# the ostrich fern (Matteuccia struthiopteris) of the rivers' floodplains;
+# and in Japan's woods the Japanese male fern (D. crassirhizoma, ooshida).
+# Their fronds die in the autumn and lie round the crown through the winter.
+# GBIF has 56,307 male ferns, 50,265 broad bucklers and 26,744 lady ferns near
+# Coalbrookdale, 21,320 male ferns near London, 13,223 near Uppsala, 2,910
+# and 3,949 ostrich ferns near Örnsköldsvik, 879 male ferns near Bordeaux;
+# 341 lady and 225 ostrich ferns near Irkutsk; 102 Japanese male ferns near
+# Sapporo and 31 near Tokyo. Few near Rome (3 male ferns, 2 lady ferns) and
+# Beijing, whose summers or winters are dry, none near Yakutsk, and none
+# near Shanghai, whose summers are the hotter. The most in the hollows,
+# some along the water, on the wet ground and in the rocks' shade.
+[[plant]]
+name = "male and lady ferns"
+lineage = "polypod ferns"
+form = "wood fern"
+cover = 0
+sites = { rock = 0.08, moist = 0.8, wet = 0.2, shore = 0.35 }
+size = [0.8, 1.2]
+realms = ["europe", "mediterranean", "siberia", "china and japan"]
+coldest = [-25, 99]
+warmest = [12, 27]
+growing = [800, 99999]
+wetness = [0.9, 99]
+dry_months = [0, 2]
+
+# The wood ferns of eastern North America: the Christmas fern (Polystichum
+# acrostichoides), evergreen, of the Appalachians' wooded slopes; the
+# intermediate wood fern (Dryopteris intermedia); the cinnamon and the
+# interrupted ferns (Osmundastrum cinnamomeum, Osmunda claytoniana), tall
+# rings of the swamps' and the wet woods' edges; the sensitive fern (Onoclea
+# sensibilis) of the wet meadows; and the ostrich fern of the rivers' banks,
+# north to Labrador. GBIF has 2,996 Christmas ferns, 2,670 intermediate wood
+# ferns, 1,779 sensitive ferns, 390 cinnamon and 240 interrupted ferns near
+# Pittsburgh; 2,670 Christmas ferns and 824 sensitive ferns near Atlanta;
+# 745 sensitive ferns, 294 intermediate wood ferns and 256 ostrich ferns near
+# Quebec City; 29 of the wood ferns' and lady ferns' genera near Goose Bay;
+# and few near Fairbanks (12) and Churchill (1), whose summers are too dry or
+# too short. On the same ground as the Old World's.
+[[plant]]
+name = "christmas, cinnamon and ostrich ferns"
+lineage = "polypod ferns"
+form = "wood fern"
+cover = 0
+sites = { rock = 0.08, moist = 0.8, wet = 0.2, shore = 0.35 }
+size = [0.8, 1.2]
+realms = ["eastern north america", "north american arctic"]
+coldest = [-25, 99]
+warmest = [12, 27.5]
+growing = [800, 99999]
+wetness = [0.9, 99]
+dry_months = [0, 2]
+
+# The sword fern (Polystichum munitum) of the Pacific Northwest, evergreen,
+# its ring of dark fronds to the waist over the floor of the Douglas fir and
+# the western red cedar's forests, with the western lady fern (Athyrium
+# cyclosorum) and the spreading wood fern (Dryopteris expansa). GBIF has
+# 9,930 sword ferns, 1,711 lady ferns and 671 spreading wood ferns near
+# Seattle; the 268 sword ferns near Sacramento are of the Sierra's and the
+# Coast Ranges' damp woods, its months too dry, and the 27 male ferns near
+# Flagstaff and 55 near Denver of their mountains' canyons. On the same
+# ground as the others.
+[[plant]]
+name = "sword and lady ferns"
+lineage = "polypod ferns"
+form = "wood fern"
+cover = 0
+sites = { rock = 0.08, moist = 0.8, wet = 0.2, shore = 0.35 }
+size = [0.8, 1.2]
+realms = ["western north america"]
+coldest = [-5, 99]
+warmest = [12, 24]
+wetness = [1.1, 99]
+dry_months = [0, 3]
+
+# The hard and the shield ferns of the southern temperate woods: the crown
+# fern (Blechnum discolor) of New Zealand's beech and podocarp forests, its
+# fronds in a ring from a short trunk, the kiokio of their edges, the prickly
+# shield fern (Polystichum vestitum) of its mountains' wet forests; the
+# mother shield fern (P. proliferum) and the fishbone water fern (B. nudum)
+# of Victoria's gullies; and southern Chile's costilla de vaca (B. chilense)
+# along the forests' streams and edges. GBIF has 4,629 shield ferns and 437
+# hard ferns near Hokitika, 2,449 and 40 near Christchurch, 438 and 14 near
+# Ballarat, 120 hard ferns near Valdivia; the 160 near Santiago are of the
+# Andes' streams, its months too dry, the 17 near Buenos Aires of the
+# Paraná's delta, its summers too hot, and none near Punta Arenas or Perth.
+# Of the wet forests most, a year's rain more than the sun would take up:
+# thinner in Ballarat's drier woods than on the West Coast. On the same
+# ground as the north's.
+[[plant]]
+name = "hard and shield ferns"
+lineage = "polypod ferns"
+form = "wood fern"
+cover = 0
+sites = { rock = 0.08, moist = 0.8, wet = 0.2, shore = 0.35 }
+size = [0.8, 1.2]
+realms = ["new zealand", "australia", "patagonia"]
+coldest = [0, 99]
+warmest = [12, 22]
+wetness = [1.0, 99]
+dry_months = [0, 2]
+
 # ---------------------------------------------------------------------------
 # The stations (Lexi, 9 December 2026: "Work on sectioning and adding realms to
 # combat the unrealistic blending of biomes, then add the interim animals and
@@ -7282,8 +7489,8 @@ rain = [22, 22, 19, 20, 27, 23, 26, 27, 29, 30, 24, 24]
 #
 #   role   what it does, which only lineages of the same role compete for:
 #          "broadleaf", "conifer", "palm", "mangrove", "understory", "shrub",
-#          "dwarf shrub", "succulent", "fern", "bamboo", "sedge" and "flower"
-#          of the plants; "grazer", "browser", "rooter", "large herbivore",
+#          "dwarf shrub", "succulent", "fern" (the tree ferns), "ground fern",
+#          "bamboo", "sedge" and "flower" of the plants; "grazer", "browser", "rooter", "large herbivore",
 #          "small grazer", "big predator", "small predator", "climber",
 #          "water" and "bird" of the animals
 #   age    how many million years ago it began, the Earth's (the age of its
@@ -7858,6 +8065,25 @@ name = "rhododendrons"
 role = "shrub"
 age = 50
 sea = "narrow"
+earth = "china and japan"
+
+# The polypod ferns (Polypodiales): the order of nearly all the world's
+# ferns but the tree ferns' and a few older kinds, which spread under the
+# flowering plants' forests in the Cretaceous, the bracken's family and the
+# wood ferns' among them. One lineage here, the bracken and the wood ferns
+# two forms of it, so that neither keeps the other off: the bracken holds the
+# open ground and the wood ferns the woods' damp, and they grow together
+# wherever either grows. Their spores go on the wind over any sea. A role of
+# their own, the ground ferns': the tree ferns (the "fern" role) are small
+# trees of the tropics' wet highlands and the southern lands' gullies, and
+# grow with them there, not in their place. With the two of one role, the
+# older tree ferns kept the polypod ferns out of Brazil's, Chile's and New
+# Zealand's woods on the Earth's history (the ruler, lineages.rs).
+[[lineage]]
+name = "polypod ferns"
+role = "ground fern"
+age = 100
+sea = "wide"
 earth = "china and japan"
 
 [[lineage]]
