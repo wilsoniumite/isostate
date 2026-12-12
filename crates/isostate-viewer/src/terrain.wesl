@@ -1597,6 +1597,14 @@ fn rains_come(filling: f32, warm: f32) -> f32 {
     return smoothstep(0.0, RAINS_COME, filling) * warm;
 }
 
+// How far a kind of ground has the water to grow in (living.rs
+// `Place::water_on`): as the months have it (`wet`, read off the year's curve
+// through their water), or wholly as far as it is a desert's floodplain's
+// watered ground (`watered`, living.rs `watered`), as its grass greens.
+fn water_on(wet: f32, watered: f32) -> f32 {
+    return mix(wet, 1.0, watered);
+}
+
 // The year's curve through twelve months' values at a phase of the year (0
 // midwinter, the 21st of December), and how fast it rises there, in their unit
 // a month: each month's own value at its middle, and between two middles a
@@ -1725,8 +1733,9 @@ fn snow_lying(temp: array<f32, 12>, rain: array<f32, 12>, cold: f32, ph: f32, no
 // there, up to three, lies in drifts of its own as the months warm through its
 // bloom, as far as the year is rising (the bluebells of the Severn's woods in
 // April and May), or as they cool through it, as far as the year is falling
-// (the late summer's), on as much of each kind of ground as it carpets
-// (`year_turn`, `in_flower`).
+// (the late summer's), on as much of each kind of ground as it carpets and as
+// far as that ground has the water to grow in (`year_turn`, `in_flower`,
+// `water_on`); or as the rains come (`rains_come`).
 //
 // The snow is as deep as has fallen since the last month above freezing, and
 // lies where the month is below it: so up the hills it comes sooner and stays
@@ -1829,13 +1838,19 @@ fn conditions_ground(cell: vec2<i32>, head: vec4<f32>, lc: vec3<f32>, sp: Spot) 
             let b = field_layer(cell, l + 1);
             let e = field_layer(cell, l + 2);
             let under = select(1.0, select(floor.y, floor.x, e.w > 0.0), e.w != 0.0);
-            let share = min(under * (w[0] * b.y + w[1] * b.z + w[2] * b.w + w[3] * e.x + w[4] * e.y + w[5] * e.z), 1.0);
+            // (one that goes by the warmth only as far as its ground has the water to
+            // grow in, the rock, the dry and the fresh ground as the months have it
+            // and the moist, the wet and the shore as a desert's floodplain does:
+            // `water_on`; one that comes out as the rains come, with them)
             var weeks: f32;
+            var water = vec2<f32>(1.0, 1.0);
             if (a.w == b.x) {
                 weeks = rains_come(wet.y, warm);
             } else {
                 weeks = in_flower(turn, at, cold, a.w, b.x);
+                water = vec2<f32>(wet.x, water_on(wet.x, max(-head.w, 0.0)));
             }
+            let share = min(under * ((w[0] * b.y + w[1] * b.z + w[2] * b.w) * water.x + (w[3] * e.x + w[4] * e.y + w[5] * e.z) * water.y), 1.0);
             let out = share * weeks;
             if (out > 0.0) {
                 let drift = smoothstep(0.45, 0.75, vnoise(p.x * 3.1, p.y * 3.1, 191 + 20 * f) + 0.25 * (fine - 0.5));

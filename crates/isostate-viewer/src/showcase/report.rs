@@ -68,8 +68,9 @@ pub fn places(fair: &Fair, cat: &Catalogue, pal: &Palette, g: &crate::world::Gro
 /// A place's months, and what its year makes of them: a line of what it is, a line of its
 /// climate (`Place::climate`), and a column to each month: each read at its middle, but its
 /// flowers, how much of it each is in flower (`IN_A_MONTH` days through it, as far as each is
-/// out), as a flower that comes out as the rains come is out between two months' middles, when
-/// the ground fills, and none at either (`Place::rains_come`).
+/// out over the kinds of ground it grows on, by its shares of them: `Place::flower_on`), as a
+/// flower that comes out as the rains come is out between two months' middles, when the ground
+/// fills, and none at either (`Place::rains_come`).
 fn months(out: &mut String, cat: &Catalogue, p: &Place) {
     let c = p.climate();
     let latitude = if p.latitude < 0.0 { format!("{:.1}° S", -p.latitude) } else { format!("{:.1}° N", p.latitude) };
@@ -97,8 +98,14 @@ fn months(out: &mut String, cat: &Catalogue, p: &Place) {
     }
     for (f, suits) in cat.flowers_of(p) {
         let _ = writeln!(out, "its flower: {}, the place suiting it {suits:.2}", f.name);
+        let all: f32 = f.sites.iter().sum();
         row(out, "in flower", |m| {
-            let out: f32 = (0..IN_A_MONTH).map(|d| p.shows(f.blooms, middle_of(m) + (d as f32 + 0.5 - IN_A_MONTH as f32 / 2.0) / (12.0 * IN_A_MONTH as f32), 0.0)).sum();
+            let out: f32 = (0..IN_A_MONTH)
+                .map(|d| {
+                    let ph = middle_of(m) + (d as f32 + 0.5 - IN_A_MONTH as f32 / 2.0) / (12.0 * IN_A_MONTH as f32);
+                    Site::ALL.iter().map(|&s| f.sites[s.index()] * p.flower_on(f.blooms, s, ph, 0.0)).sum::<f32>() / all
+                })
+                .sum();
             format!("{:.2}", out / IN_A_MONTH as f32)
         });
     }

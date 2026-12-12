@@ -1193,7 +1193,8 @@ mod tests {
     /// rise and on its fall (`year_turn`, `rising`), how far a flower of the ground is in flower,
     /// one that opens as the months warm and one that opens as they cool (`in_flower`,
     /// `Place::bloom`), and one that comes out as the rains come (`rains_come`,
-    /// `Place::rains_come`), and how far the snow lies, on level ground and on a hill four degrees
+    /// `Place::rains_come`), and how far a kind of ground has the water to grow in (`water_on`,
+    /// `Place::water_on`), and how far the snow lies, on level ground and on a hill four degrees
     /// colder (`snow_lying`, `Place::snow_at`), at each place and station of the catalogue
     /// through its year; and it reads the field's layers where conditions.rs lays them.
     #[test]
@@ -1228,6 +1229,11 @@ mod tests {
                 let (gpu, cpu) = (turn.v2(), [living::rising(&place.temperature, ph, true), living::rising(&place.temperature, ph, false)]);
                 assert!((gpu[0] - cpu[0]).abs() < 1e-3 && (gpu[1] - cpu[1]).abs() < 1e-3, "the year's rise and fall, {at}: the shader gives {gpu:?} and the Rust {cpu:?}");
                 let filling = living::year_curve(&water, ph)[1];
+                let climate = place.climate();
+                for site in [living::Site::Fresh, living::Site::Moist] {
+                    let (gpu, cpu) = (p.call("water_on", vec![V::F(living::year_at(&water, ph)), V::F(living::watered(&climate, site))]).f(), place.water_on(site, ph));
+                    assert!((gpu - cpu).abs() < 1e-3, "the {site:?} ground's water to grow in, {at}: the shader gives {gpu} and the Rust {cpu}");
+                }
                 for cold in [0.0, 4.0] {
                     let warm = living::warm_enough(warmth - cold);
                     let (gpu, cpu) = (p.call("rains_come", vec![V::F(filling), V::F(warm)]).f(), place.rains_come(ph, cold));

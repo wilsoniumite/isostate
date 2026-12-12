@@ -1297,6 +1297,31 @@ impl Place {
         smoothstep(0.0, RAINS_COME, filling) * warm_enough(self.temperature_at(phase) - cold)
     }
 
+    /// How far a kind of its ground has the water to grow in at a phase of the year, 0 to 1: as its
+    /// months have it (`water_year`, read off the year's curve), or wholly as far as it is a
+    /// desert's floodplain's watered ground (`watered`), as the ground's shader greens it
+    /// (terrain.wesl `water_on`).
+    pub fn water_on(&self, site: Site, phase: f32) -> f32 {
+        let w = year_at(&self.water_year(), phase);
+        w + (1.0 - w) * watered(&self.climate(), site)
+    }
+
+    /// How far a flower of the ground is out on a kind of ground at a phase of the year, 0 to 1, on
+    /// land `cold` degrees colder than the place's months: as its `blooms` say (`shows`), and, one
+    /// that goes by the months' warmth, only as far as that ground has the water to grow in
+    /// (`water_on`), as the grass greens with it, as the ground's shader draws it (terrain.wesl
+    /// `conditions_ground`). So the Cape's spring flowers, out at the end of its wet winter, are
+    /// not out in the Highveld's dry winter at the same warmth, nor a meadow's in a summer's
+    /// drought; and the Tarim's luobuma is out on the floodplain its river waters, though its
+    /// months are a desert's. One that comes out as the rains come comes with the water.
+    pub fn flower_on(&self, blooms: Blooms, site: Site, phase: f32, cold: f32) -> f32 {
+        let out = self.shows(blooms, phase, cold);
+        match blooms {
+            Blooms::Warmth(_) => out * self.water_on(site, phase),
+            _ => out,
+        }
+    }
+
     /// How far a plant or a flower that shows its flowers or its fruit through `blooms` (°C) shows
     /// them at a phase of the year, 0 to 1, on land `cold` degrees colder than the place's months
     /// (sites.rs `cold_at`). Where `blooms` runs from the lower to the higher, while the year rises
@@ -4874,6 +4899,27 @@ mod tests {
         assert!(wrong.contains("say two temperatures (blooms = [from, to]), or \"as the rains come\""), "{wrong}");
     }
 
+    /// A flower of the ground that goes by the months' warmth is out only as far as its ground has
+    /// the water to grow in (`Place::flower_on`, `Place::water_on`): one out as the months warm
+    /// through 12 to 17 °C is out at Cape Town on the 1st of September, at the end of its wet
+    /// winter, and not at Johannesburg, as warm then and at the end of its dry one; and the Tarim's
+    /// luobuma is out in June on the moist ground its river waters, and would not be on the
+    /// desert's fresh ground, though its months are the same.
+    #[test]
+    fn a_flower_of_the_warmth_is_out_where_its_ground_has_the_water() {
+        let cat = Catalogue::standard();
+        let station = |name: &str| cat.stations.iter().find(|s| s.name == name).unwrap_or_else(|| panic!("no station {name}"));
+        let (cape, joburg, spring) = (station("Cape Town"), station("Johannesburg"), Blooms::Warmth([12.0, 17.0]));
+        let sep = day(9, 1.0);
+        assert!(cape.shows(spring, sep, 0.0) > 0.5 && joburg.shows(spring, sep, 0.0) > 0.5, "both as warm: {} {}", cape.shows(spring, sep, 0.0), joburg.shows(spring, sep, 0.0));
+        assert!(cape.flower_on(spring, Site::Fresh, sep, 0.0) > 0.5, "Cape Town's {}", cape.flower_on(spring, Site::Fresh, sep, 0.0));
+        assert!(joburg.flower_on(spring, Site::Fresh, sep, 0.0) < 0.05, "Johannesburg's {}", joburg.flower_on(spring, Site::Fresh, sep, 0.0));
+        let tarim = cat.place("Tarim").unwrap();
+        let luobuma = cat.flowers.iter().find(|f| f.name == "luobuma").unwrap();
+        let june = day(6, 20.0);
+        assert!(tarim.flower_on(luobuma.blooms, Site::Moist, june, 0.0) > 0.5 && tarim.flower_on(luobuma.blooms, Site::Fresh, june, 0.0) < 0.05);
+    }
+
     /// A flower or a plant that comes out as the rains come (`Blooms::RainsCome`) is out as its
     /// place's ground fills with the water to grow in (`Place::rains_come`): at the Serengeti with
     /// the short rains, from the middle of November, and the long rains, at the turn of February
@@ -4886,6 +4932,9 @@ mod tests {
     /// none.
     #[test]
     fn a_flower_of_the_rains_comes_out_as_they_come() {
+        // (and as its own `water_on` would have it whatever its ground: with the water)
+        let seren = Catalogue::standard().place("Serengeti").unwrap().clone();
+        assert_eq!(seren.flower_on(Blooms::RainsCome, Site::Fresh, day(12, 1.0), 0.0), seren.shows(Blooms::RainsCome, day(12, 1.0), 0.0));
         let cat = Catalogue::standard();
         // each half-month it is out, by its first day ("1 12", "16 12")
         let when = |name: &str| -> Vec<String> {
