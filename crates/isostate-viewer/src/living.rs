@@ -240,7 +240,8 @@ pub enum Habit {
     /// the capitari, over the floodplain's floor of silt and the herbs that come up on it as the
     /// water goes down; and the Tarim's desert poplar, its fallen leaves and the silt under it, the
     /// reeds and the licorice coming up through them as it leafs; and the shrub willows' thickets,
-    /// the fen's and the bank's herbs under them)
+    /// the fen's and the bank's herbs under them; and the bracken's stands and the wood ferns, green
+    /// in the summer over the brown of their own dead fronds)
     Deciduous,
     /// a conifer: moss under it and its needles, or on poor dry ground in the cold the heath
     Conifer,
@@ -305,6 +306,9 @@ pub fn habit(form: Form) -> Habit {
         Form::Gorse => Habit::Heath,
         Form::ShrubWillow => Habit::Deciduous,
         Form::Rhododendron => Habit::Evergreen,
+        // the ferns outside the tropics: the bracken's stands green from June and lying dead and
+        // russet through the winter, the wood ferns' likewise on the woods' floor
+        Form::Bracken | Form::WoodFern => Habit::Deciduous,
         Form::Sundari | Form::Keora | Form::Baen | Form::Gewa | Form::Golpata | Form::Hental | Form::Goran => Habit::Mangrove,
     }
 }

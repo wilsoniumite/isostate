@@ -142,6 +142,17 @@
 //! crooked stems under dense clumps of big, dark, glossy leaves, its trusses pink or white early
 //! in the summer. The juniper, the High Coast's, is the boreal lands' other shrub.
 //!
+//! And the sixth, the ferns outside the tropics, where the tree fern had been the only one and
+//! London, Pittsburgh, Tokyo and the High Coast had none. The bracken, the commonest fern of the
+//! world, of the open woods, the hillsides and the heaths of every continent but Antarctica: a
+//! stand of fronds on tall stalks, each blade a broad triangle spread out nearly level, green from
+//! June and russet in the autumn, and through the winter its dead fronds lying broken over the
+//! litter of the years before. And the wood fern, the shuttlecock ferns of the woods' floor and
+//! the streams (the male, the lady and the ostrich ferns of Europe, Siberia and Japan; the
+//! cinnamon, the interrupted and the Christmas ferns of eastern North America; the sword fern of
+//! the North-west): a ring of fronds rising steeply from one crown and arching out at their tips,
+//! each narrow at its foot and widest at its middle, and in the winter lying dead round it.
+//!
 //! Which of them grows where is not decided here: the viewer's catalogue of
 //! living things (`isostate-viewer/assets/living.toml`, `living.rs`) reads a
 //! place's climate and names a form by its `name` (Lexi, 4 December 2026: a
@@ -457,10 +468,23 @@ pub enum Form {
     /// it is tall, the stems showing under its edge; its trusses of flowers dotted over the
     /// crown's top and outside early in the summer, pink, or white flushed pink; evergreen
     Rhododendron,
+    /// the bracken (Pteridium aquilinum) of the open woods, the hillsides and the heaths: a stand
+    /// of seven to nine fronds from its creeping roots, each a bare stalk rising nearly upright and
+    /// a broad, triangular blade spread out from its top nearly level, its tip drooping, the stand
+    /// wider than it is high; green through the summer and russet in the autumn, and through the
+    /// winter its fronds dead, broken and lying low over the brown litter of the years before,
+    /// which lies under it the year round
+    Bracken,
+    /// a wood fern, the shuttlecock ferns of the woods' floor and the streams' banks (the male, the
+    /// lady and the ostrich ferns; the cinnamon, the interrupted and the Christmas ferns; the sword
+    /// fern): seven to nine fronds rising steeply from one brown crown in a ring, each narrow at its
+    /// foot, widest at its middle and arching out to its tip, the outer ones lower; in the winter
+    /// its fronds lying dead and flat round its crown
+    WoodFern,
 }
 
 impl Form {
-    pub const ALL: [Form; 92] = [
+    pub const ALL: [Form; 94] = [
         Form::Oak,
         Form::Pine,
         Form::RainforestGiant,
@@ -553,6 +577,8 @@ impl Form {
         Form::Gorse,
         Form::ShrubWillow,
         Form::Rhododendron,
+        Form::Bracken,
+        Form::WoodFern,
     ];
 
     /// The name the catalogue knows it by.
@@ -650,6 +676,8 @@ impl Form {
             Form::Gorse => "gorse",
             Form::ShrubWillow => "shrub willow",
             Form::Rhododendron => "rhododendron",
+            Form::Bracken => "bracken",
+            Form::WoodFern => "wood fern",
         }
     }
 
@@ -695,6 +723,8 @@ impl Form {
                 | Form::Palash
                 | Form::Mahua
                 | Form::ShrubWillow
+                | Form::Bracken
+                | Form::WoodFern
         )
     }
 
@@ -2496,6 +2526,67 @@ pub fn plant(green: &mut Greenery, site: &Site, pl: &Plant, pal: &Palette) {
                 truss(top, 0.012 * s, 0.008 * s, t + 0.9 + j as f32 * std::f32::consts::FRAC_PI_2, 0.6 + 0.1 * (j % 3) as f32, 20 + j);
             }
         }
+        Form::Bracken => {
+            // the bracken: the brown litter of its dead fronds over the ground the year round, two
+            // low flat mats; seven to nine fronds from its creeping roots, each a bare stalk rising
+            // nearly upright and a broad triangular blade spread out from its top nearly level, a
+            // little up and then its tip drooping (`leaves`); and out of leaf the same fronds dead,
+            // their stalks broken and leaning and their blades hanging toward the ground (`bare`)
+            let c = var(*f.bracken, 4.3);
+            let dead = *f.dead_fronds;
+            green.evergreen.ball(p + Vec3::Y * 0.0003 * s, 0.012 * s, 0.0006 * s, 7, 2, shade(dead, 0.62), t);
+            green.evergreen.ball(p + lean * 0.006 * s + Vec3::Y * 0.0002 * s, 0.0065 * s, 0.0005 * s, 6, 2, shade(dead, 0.57), t + 1.9);
+            let n = 7 + (pl.tint * 9.0) as usize % 3;
+            for i in 0..n {
+                let a = t + i as f32 * 2.4;
+                let out = Vec3::new(a.cos(), 0.0, a.sin());
+                let side = Vec3::new(-a.sin(), 0.0, a.cos());
+                let foot = p + out * if i == 0 { 0.0 } else { 0.003 + 0.0022 * (i % 3) as f32 } * s;
+                let high = 0.0092 - 0.0008 * (i % 2) as f32 + 0.0016 * (pl.tint * 7.0 + i as f32 * 0.31).fract();
+                let top = foot + (out * 0.0012 + Vec3::Y * high) * s;
+                let (mid, tip) = (top + (out * 0.0035 + Vec3::Y * 0.0008) * s, top + (out * 0.0105 - Vec3::Y * 0.001) * s);
+                let k = shade(c, 0.9 + 0.06 * (i % 3) as f32);
+                green.leaves.beam(foot, top, 0.0018 * s, shade(k, 0.82));
+                let w = side * (0.0042 + 0.0006 * (i % 2) as f32) * s;
+                two_sided(&mut green.leaves, [top - w * 0.55, mid - w, mid + w, top + w * 0.55], k);
+                two_sided_tri(&mut green.leaves, [mid - w, tip, mid + w], shade(k, 0.95));
+                // dead: the stalk broken at two thirds and leaning out, the blade hanging from it
+                let d = shade(dead, 0.9 + 0.08 * (i % 3) as f32);
+                let bent = foot + (out * 0.0028 + Vec3::Y * 0.6 * high) * s;
+                let hang = bent + (out * 0.0075 - Vec3::Y * 0.0042) * s;
+                green.bare.beam(foot, bent, 0.0018 * s, shade(d, 0.85));
+                two_sided_tri(&mut green.bare, [bent - w * 0.7, hang, bent + w * 0.7], d);
+            }
+        }
+        Form::WoodFern => {
+            // the wood fern: a brown crown of old stalks' bases the year round (`evergreen`); seven
+            // to nine fronds rising steeply from it in a ring and arching out at their tips, each
+            // narrower at its foot (no narrower than the far view draws) and widest at its middle, the outer ones (by turns) lower and
+            // further out (`leaves`); and out of leaf its fronds lying dead and flat round it
+            // (`bare`)
+            let c = var(*f.wood_fern, 5.1);
+            let dead = *f.dead_fronds;
+            green.evergreen.ball(p + Vec3::Y * 0.001 * s, 0.0026 * s, 0.0014 * s, 5, 2, *f.fern_crown, t);
+            let n = 7 + (pl.tint * 7.0) as usize % 3;
+            for i in 0..n {
+                let a = t + i as f32 * std::f32::consts::TAU / n as f32 + 0.3 * ((pl.tint * 11.0 + i as f32 * 0.37).fract() - 0.5);
+                let out = Vec3::new(a.cos(), 0.0, a.sin());
+                let side = Vec3::new(-a.sin(), 0.0, a.cos());
+                let foot = p + (out * 0.0008 + Vec3::Y * 0.0012) * s;
+                let low = (i % 2) as f32;
+                let mid = foot + (out * (0.0032 + 0.001 * low) + Vec3::Y * (0.0057 - 0.0011 * low)) * s;
+                let tip = foot + (out * (0.0078 + 0.0012 * low) + Vec3::Y * (0.0076 - 0.0015 * low)) * s;
+                let w = side * 0.0018 * s;
+                let k = shade(c, 0.9 + 0.06 * (i % 3) as f32);
+                two_sided(&mut green.leaves, [foot - w * 0.75, mid - w, mid + w, foot + w * 0.75], k);
+                two_sided_tri(&mut green.leaves, [mid - w, tip, mid + w], shade(k, 1.05));
+                // dead, lying round the crown in a low heap of their own
+                let d = shade(dead, 0.88 + 0.08 * (i % 3) as f32);
+                let (lmid, ltip) = (p + (out * 0.0042 + Vec3::Y * 0.0016) * s, p + (out * 0.0085 + Vec3::Y * 0.0009) * s);
+                two_sided(&mut green.bare, [foot - w * 0.75, lmid - w, lmid + w, foot + w * 0.75], d);
+                two_sided_tri(&mut green.bare, [lmid - w, ltip, lmid + w], shade(d, 0.95));
+            }
+        }
     }
 }
 
@@ -2689,6 +2780,9 @@ mod tests {
                 Form::Hazel => assert!((0.03..0.07).contains(&tall), "{} is {tall} tall", form.name()),
                 // (the shrub willows and the rhododendrons, two to five metres)
                 Form::ShrubWillow | Form::Rhododendron => assert!((0.025..0.045).contains(&tall), "{} is {tall} tall", form.name()),
+                // (the bracken to the chest or the shoulder, the wood ferns to the knee or the waist)
+                Form::Bracken => assert!((0.01..0.016).contains(&tall), "{} is {tall} tall", form.name()),
+                Form::WoodFern => assert!((0.006..0.01).contains(&tall), "{} is {tall} tall", form.name()),
                 // (the Serengeti's small ones: the whistling thorn, two to four metres, and the
                 // corkwood, to six, as high as an umbrella thorn's lowest limbs)
                 // (the Tarim's saxaul, two to five metres)
@@ -2907,6 +3001,37 @@ mod tests {
         // six tenths of their red, the pink's about a third)
         let kinds: std::collections::HashSet<bool> = [0.1, 0.4, 0.7, 0.95].into_iter().map(|tint| tinted(Form::Rhododendron, tint, &pal).blossom.col.iter().all(|c| c[1] > 0.6 * c[0])).collect();
         assert_eq!(kinds.len(), 2, "{kinds:?}");
+    }
+
+    #[test]
+    fn the_bracken_spreads_its_blades_and_the_wood_fern_rises_in_a_ring() {
+        let pal = Palette::standard();
+        let span = |(lo, hi): (Vec3, Vec3)| (hi.x - lo.x).min(hi.z - lo.z);
+        // the bracken's stand wider than it is high every way, taller than the wood fern, its
+        // blades high on their stalks (the most of its green over half its height); the brown
+        // litter under it flat on the ground, and its dead fronds lower than its green
+        let bracken = built(Form::Bracken, &pal);
+        let (lo, hi) = bracken.leaves.bounds().unwrap();
+        let fern = built(Form::WoodFern, &pal);
+        assert!(span((lo, hi)) > 1.4 * hi.y && hi.y > 1.2 * tall(&fern), "{lo:?} {hi:?}, the wood fern {}", tall(&fern));
+        let high = bracken.leaves.pos.iter().filter(|q| q[1] > 0.5 * hi.y).count();
+        assert!(high * 3 > bracken.leaves.pos.len() * 2, "{high} of {} corners over half its height", bracken.leaves.pos.len());
+        let (llo, lhi) = bracken.evergreen.bounds().unwrap();
+        assert!(lhi.y < 0.001 && span((llo, lhi)) > 0.5 * span((lo, hi)), "the litter {llo:?} {lhi:?}");
+        let (_, dhi) = bracken.bare.bounds().unwrap();
+        assert!(dhi.y < 0.75 * hi.y, "dead to {}, green to {}", dhi.y, hi.y);
+        // the wood fern a ring as wide as it is high, its fronds widest at their middles, high
+        // (no green within a quarter of its height of the ground but at the crown), and its
+        // dead fronds flat round the crown
+        let (lo, hi) = fern.leaves.bounds().unwrap();
+        assert!(span((lo, hi)) > hi.y && span((lo, hi)) < 2.5 * hi.y, "{lo:?} {hi:?}");
+        let low = fern.leaves.pos.iter().filter(|q| q[1] < 0.25 * hi.y && q[0].hypot(q[2]) > 0.0025).count();
+        assert_eq!(low, 0, "green low and out from the crown");
+        let (dlo, dhi) = fern.bare.bounds().unwrap();
+        assert!(dhi.y < 0.25 * hi.y && span((dlo, dhi)) > 0.8 * span((lo, hi)), "dead {dlo:?} {dhi:?}");
+        // (the bracken's green yellower than the wood fern's, and both dead russet: red over green)
+        let (b, w, d) = (*pal.flora.bracken, *pal.flora.wood_fern, *pal.flora.dead_fronds);
+        assert!(b[0] / b[1] > w[0] / w[1] && d[0] > d[1]);
     }
 
     fn built(form: Form, pal: &Palette) -> Greenery {
