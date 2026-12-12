@@ -2222,9 +2222,18 @@ impl Catalogue {
     /// fields, a step from them. On the wind's sand (`Climate::sand`) each takes its share of its
     /// cover there (`Plant::sand`): Doñana's cotos grow the stone pine, and the holm oak and the
     /// olive thinly. A plant of the woods' floor (`Grows::InWoods`) takes no slot of its own: it
-    /// stands under the trees (`under_on`).
+    /// stands under the trees (`under_on`), and the share of the slots it would have taken goes to
+    /// the plants that take them, in proportion to theirs, as a rare plant's does (`given_to`), so
+    /// that the woods are as thick as with it in them: the hazel's gaps between the oaks the oaks'
+    /// and the ash's, and the hazel under them.
     pub fn living_on(&self, c: &Climate, site: Site) -> Vec<f32> {
-        self.plants.iter().map(|p| if p.grows_in == Grows::InWoods { 0.0 } else { self.chance(p, c, site) }).collect()
+        let all: Vec<f32> = self.plants.iter().map(|p| self.chance(p, c, site)).collect();
+        let slots: Vec<bool> = self.plants.iter().map(|p| p.grows_in != Grows::InWoods).collect();
+        // (where none of the woods' floor's would stand, the chances as they are)
+        if slots.iter().zip(&all).all(|(&slot, &ch)| slot || ch == 0.0) {
+            return all;
+        }
+        given_to(&shares_of(&all), &slots)
     }
 
     /// For each plant, in order, the chance that it stands under a tree that makes a woods' floor
@@ -2668,11 +2677,18 @@ pub fn shares_of(chances: &[f32]) -> Vec<f32> {
 /// the same in all, the plants rare among them left out (`common`) and their shares given to
 /// the plants kept, in proportion to theirs (`Catalogue::living_kept_on`, `under_kept_on`).
 fn kept_chances(shares: &[f32]) -> Vec<f32> {
-    let kept = common(shares);
+    given_to(shares, &common(shares))
+}
+
+/// The chances, in the catalogue's order, that give the plants of these shares (`shares_of`)
+/// the same in all, those not `kept` left out and their shares given to the plants kept, in
+/// proportion to theirs: the rare (`kept_chances`), and the woods' floor's on the slots
+/// (`Catalogue::living_on`).
+fn given_to(shares: &[f32], kept: &[bool]) -> Vec<f32> {
     let all: f32 = shares.iter().sum();
-    let of_kept: f32 = shares.iter().zip(&kept).filter(|&(_, &k)| k).map(|(&v, _)| v).sum();
+    let of_kept: f32 = shares.iter().zip(kept).filter(|&(_, &k)| k).map(|(&v, _)| v).sum();
     let more = if of_kept > 0.0 { all / of_kept } else { 0.0 };
-    chances_for(&shares.iter().zip(&kept).map(|(&v, &k)| if k { v * more } else { 0.0 }).collect::<Vec<_>>())
+    chances_for(&shares.iter().zip(kept).map(|(&v, &k)| if k { v * more } else { 0.0 }).collect::<Vec<_>>())
 }
 
 /// The chances, in the catalogue's order, that give the plants these shares of a kind of ground's
@@ -5613,8 +5629,10 @@ mod tests {
     /// against the trees (`RARE`). With the hazel and the holly said to be of the woods' floor,
     /// London's ordinary ground keeps both under its oaks, the holly too few among its trees to be
     /// kept before, and grows nothing under a heath, a mangrove or the open ground's plants; the
-    /// first layer is as thickly grown as its plants would have it; and a plant said to grow in
-    /// the open is refused, every plant of a slot of its own standing there already.
+    /// first layer is as thickly grown as with the two in slots of their own, the slots they would
+    /// have taken the other plants', in proportion to theirs, and as thickly with the rare left
+    /// out; and a plant said to grow in the open is refused, every plant of a slot of its own
+    /// standing there already.
     #[test]
     fn a_plant_of_the_woods_floor_stands_under_the_trees() {
         let cat = Catalogue::standard();
@@ -5626,17 +5644,24 @@ mod tests {
         assert!(!cat.common_plants(&london, Site::Fresh)[holly], "the holly too few among London's trees");
         for s in Site::ALL {
             let (first, second, before) = (under.living_on(&london, s), under.under_on(&london, s), cat.living_on(&london, s));
+            // (the slots the two would have taken given to the rest, in proportion to theirs)
+            let (first_shares, before_shares) = (shares_of(&first), shares_of(&before));
+            let sum = |v: &[f32]| v.iter().sum::<f32>();
+            let slots: f32 = before_shares.iter().zip(&under.plants).filter(|(_, p)| p.grows_in != Grows::InWoods).map(|(v, _)| v).sum();
+            let more = if slots > 0.0 { sum(&before_shares) / slots } else { 0.0 };
             for (i, p) in under.plants.iter().enumerate() {
                 if p.grows_in == Grows::InWoods {
                     assert_eq!(first[i], 0.0, "{} on a slot of its own on {s:?}", p.name);
                     assert!((second[i] - before[i] * FLOOR[s.index()]).abs() < 1e-6, "{} under the trees on {s:?}: {} for {}", p.name, second[i], before[i]);
                 } else {
-                    assert_eq!((first[i], second[i]), (before[i], 0.0), "{} on {s:?}", p.name);
+                    assert_eq!(second[i], 0.0, "{} under the trees on {s:?}", p.name);
+                    assert!((first_shares[i] - before_shares[i] * more).abs() < 1e-5, "{} on {s:?}: {} for {}", p.name, first_shares[i], before_shares[i]);
                 }
             }
-            // the first layer as thickly grown, the rare left out
-            let sum = |v: Vec<f32>| v.iter().sum::<f32>();
-            assert!((sum(shares_of(&under.living_kept_on(&london, s))) - sum(under.shares_on(&london, s))).abs() < 1e-4, "{s:?}");
+            // the first layer as thickly grown as with the two in slots of their own, and so with
+            // the rare left out
+            assert!((sum(&first_shares) - sum(&before_shares)).abs() < 1e-4, "{s:?}: {} for {}", sum(&first_shares), sum(&before_shares));
+            assert!((sum(&shares_of(&under.living_kept_on(&london, s))) - sum(&under.shares_on(&london, s))).abs() < 1e-4, "{s:?}");
             assert_eq!(under.under_kept(&london)[s.index()], under.under_kept_on(&london, s));
         }
         // under the oaks of the ordinary ground: both kept, the holly first in the catalogue's order
