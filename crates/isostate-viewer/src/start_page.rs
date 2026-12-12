@@ -1443,13 +1443,7 @@ pub fn run(asked: Asked, t0: std::time::Instant) -> i32 {
     // (a picture that was not written, a game that did not take its own, or a shader the renderer
     // refused, ends the program with 1)
     let exit = app.run();
-    match watching {
-        Some(w) => w.verdict(exit),
-        None => match exit {
-            AppExit::Success => 0,
-            AppExit::Error(code) => code.get() as i32,
-        },
-    }
+    watching.unwrap_or_default().verdict(exit)
 }
 
 #[derive(Resource)]

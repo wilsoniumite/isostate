@@ -226,9 +226,10 @@ struct LandPaint {
 //   0      how far the ground is its own; where the place's waters rise over
 //          its land in a season (living.rs `Place::rises`: the Rio Negro's at
 //          Manaus), how high they stand at their highest, as drawn (newland
-//          `units`), nought where they do not; and whether the tides come (1),
-//          or it is a desert, whose rivers water their floodplains the year
-//          round (-1: living.rs `DESERT`), or neither (0)
+//          `units`), nought where they do not; how many flowers it has (as
+//          many of 25-33 as are its); and whether the tides come (1), or it
+//          is a desert, whose rivers water their floodplains the year round
+//          (-1: living.rs `DESERT`), or neither (0)
 //   1-3    the months' mean temperature, °C, four to a texel, January first,
 //          brought down to the sea (the kinds of ground say how much colder
 //          each spot is by its own height: sites.rs `SiteGrid`)
@@ -238,8 +239,8 @@ struct LandPaint {
 //   10-15  each kind of ground's colour as it grows (rock, dry, fresh, moist,
 //          wet, shore), mixed from what covers it there (living.rs
 //          `Catalogue::covering`), and how much of it greens as the
-//          broadleaves leaf
-//   16-21  each one's colour at rest
+//          broadleaves leaf (`FIELD_GREEN`)
+//   16-21  each one's colour at rest (`FIELD_REST`)
 //   22-24  how high its waters stand in each month, as drawn, four to a texel
 //          (`FIELD_RISES`)
 //   25-33  its flowers of the ground (living.rs `Catalogue::flowers_of`),
@@ -251,6 +252,8 @@ struct LandPaint {
 // It names no biome and no place, and has room for as many as the map has
 // cells: a new place, or a climate that changes across the land, is new
 // numbers and not new code here.
+const FIELD_GREEN: i32 = 10;
+const FIELD_REST: i32 = 16;
 const FIELD_RISES: i32 = 22;
 const FIELD_FLOWERS: i32 = 25;
 const FLOWERS: i32 = 3;
@@ -1537,8 +1540,8 @@ fn field_layer(c: vec2<i32>, l: i32) -> vec4<f32> {
 // shore), between its colour at rest and its green: by how green the open
 // ground is, and as far as it is a woods' floor by how green that is.
 fn kind_of_ground(c: vec2<i32>, k: i32, g_open: f32, g_woods: f32) -> vec3<f32> {
-    let green = field_layer(c, 10 + k);
-    let rest = field_layer(c, 16 + k);
+    let green = field_layer(c, FIELD_GREEN + k);
+    let rest = field_layer(c, FIELD_REST + k);
     return mix(rest.rgb, green.rgb, mix(g_open, g_woods, green.a));
 }
 
@@ -1611,8 +1614,9 @@ const SWING_TO: f32 = 1.5;
 // fall, each 0 to 1 (living.rs `rising`): on their first harmonic's rising
 // half, or its falling half, and a month either side of it, as fast as the
 // year's curve rises there, or falls, up to `RISING`; and as far as the year
-// swings at all.
-fn year_turn(months: array<f32, 12>, ph: f32) -> vec2<f32> {
+// swings at all. `slope` is the year's curve's own at `ph` (`year_curve`'s
+// second number), which the caller has worked out already.
+fn year_turn(months: array<f32, 12>, ph: f32, slope: f32) -> vec2<f32> {
     var v = months;
     var c = 0.0;
     var s = 0.0;
@@ -1622,7 +1626,6 @@ fn year_turn(months: array<f32, 12>, ph: f32) -> vec2<f32> {
         s += v[m] * sin(x);
     }
     let since = fract(ph - atan2(s, c) / 6.2831855);
-    let slope = year_curve(v, ph).y;
     let swung = smoothstep(SWING_FROM, SWING_TO, length(vec2<f32>(c, s)) / 6.0);
     var turn = vec2<f32>(0.0, 0.0);
     if (since >= 0.5 - 1.0 / 12.0 || since < 1.0 / 12.0) {
@@ -1661,9 +1664,9 @@ fn fallen_by(temp: array<f32, 12>, rain: array<f32, 12>, cold: f32, m: i32, thaw
 // as has fallen and lies, between the months' middles as far from the one to
 // the next as the year has gone, and what is falling now; where the year is
 // below freezing, and in a thaw (as fast as the year warms) not until it is a
-// few degrees above, the more the deeper it lies.
-fn snow_lying(temp: array<f32, 12>, rain: array<f32, 12>, cold: f32, ph: f32) -> f32 {
-    let now = year_curve(temp, ph);
+// few degrees above, the more the deeper it lies. `now` is the year's curve
+// through the months at `ph` (`year_curve`), which the caller has already.
+fn snow_lying(temp: array<f32, 12>, rain: array<f32, 12>, cold: f32, ph: f32, now: vec2<f32>) -> f32 {
     let thaw = smoothstep(0.0, 1.0, now.y);
     let u = fract(ph + 0.976) * 12.0 - 0.5;
     let a = (i32(floor(u)) + 12) % 12;
@@ -1713,9 +1716,8 @@ fn snow_lying(temp: array<f32, 12>, rain: array<f32, 12>, cold: f32, ph: f32) ->
 // above freezing (four, for some 250 mm of water in it, as a Swedish coast's
 // winter has), and the month the thaw is in still counts the winter's snow
 // before it, as far as the year warms (`snow_lying`).
-fn conditions_ground(cell: vec2<i32>, lc: vec3<f32>, sp: Spot) -> vec3<f32> {
+fn conditions_ground(cell: vec2<i32>, head: vec4<f32>, lc: vec3<f32>, sp: Spot) -> vec3<f32> {
     let p = sp.p;
-    let head = field_layer(cell, 0);
     let k = textureSampleLevel(sites_tex, sites_sampler, p / ground_field.size.xy, 0.0);
     let cold = k.a;
     var temp: array<f32, 12>;
@@ -1739,10 +1741,11 @@ fn conditions_ground(cell: vec2<i32>, lc: vec3<f32>, sp: Spot) -> vec3<f32> {
         water[q * 4 + 3] = w4.w;
     }
     // (midwinter, the season's nought, is the 21st of December)
-    let at = year_curve(temp, sp.ph).x;
+    let now = year_curve(temp, sp.ph);
+    let at = now.x;
     let t = at - cold;
     let grow = year_curve(water, sp.ph).x * smoothstep(-2.0, 8.0, t);
-    let snow = snow_lying(temp, rain, cold, sp.ph);
+    let snow = snow_lying(temp, rain, cold, sp.ph, now);
     let snow_cover = clamp(1.2 * snow + 0.25 * vnoise(p.x * 4.1, p.y * 4.1, 185) - 0.12, 0.0, 1.0);
     let n = vnoise(p.x * 2.3, p.y * 2.3, 181);
     let fine = vnoise(p.x * 9.0, p.y * 9.0, 183);
@@ -1778,17 +1781,25 @@ fn conditions_ground(cell: vec2<i32>, lc: vec3<f32>, sp: Spot) -> vec3<f32> {
         }
     }
     // the place's flowers, each in drifts of its own as far as it carpets the
-    // kinds of ground here, in its weeks (`in_flower`)
-    let turn = year_turn(temp, sp.ph);
-    for (var f = 0; f < FLOWERS; f++) {
-        let l = FIELD_FLOWERS + 3 * f;
-        let a = field_layer(cell, l);
-        let b = field_layer(cell, l + 1);
-        let e = field_layer(cell, l + 2);
-        let share = w[0] * b.y + w[1] * b.z + w[2] * b.w + w[3] * e.x + w[4] * e.y + w[5] * e.z;
-        if (share > 0.0) {
-            let drift = smoothstep(0.45, 0.75, vnoise(p.x * 3.1, p.y * 3.1, 191 + 20 * f) + 0.25 * (fine - 0.5));
-            col = mix(col, a.rgb, share * in_flower(turn, at, cold, a.w, b.x) * drift);
+    // kinds of ground here, in its weeks (`in_flower`): as many as the place has
+    // (the head's third number), and the drifts only where one is out
+    let flowers = i32(head.z);
+    if (flowers > 0) {
+        let turn = year_turn(temp, sp.ph, now.y);
+        for (var f = 0; f < FLOWERS; f++) {
+            if (f >= flowers) {
+                break;
+            }
+            let l = FIELD_FLOWERS + 3 * f;
+            let a = field_layer(cell, l);
+            let b = field_layer(cell, l + 1);
+            let e = field_layer(cell, l + 2);
+            let share = w[0] * b.y + w[1] * b.z + w[2] * b.w + w[3] * e.x + w[4] * e.y + w[5] * e.z;
+            let out = share * in_flower(turn, at, cold, a.w, b.x);
+            if (out > 0.0) {
+                let drift = smoothstep(0.45, 0.75, vnoise(p.x * 3.1, p.y * 3.1, 191 + 20 * f) + 0.25 * (fine - 0.5));
+                col = mix(col, a.rgb, out * drift);
+            }
         }
     }
     col *= 1.0 + 0.08 * (n - 0.5) + 0.1 * (speck - 0.5) * detail(23.0, sp.foot);
@@ -2262,15 +2273,19 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     // where the tides come (the field's first layer, its fourth number: conditions.rs `layers`),
     // the ground they cover and leave twice a day is the shore's own, the Sundarbans' grey mud, and
     // not the look's sand: the band under the tide, and the channels' shallow beds under the water
-    // (the shore's colour at rest, layer 16 + 5); the same number under nought is a desert's,
+    // (the shore's colour at rest, `FIELD_REST` + 5); the same number under nought is a desert's,
     // whose rivers' floods are not tides, and as a weight would paint the sand twice as bright
     var tide = 0.0;
     var tide_mud = vec3<f32>(0.0);
+    // (the place's first layer, read once: whether its land is its own, its high water, how many
+    // flowers it has and its tides)
     let tc = field_cell(p);
+    var head = vec4<f32>(0.0);
     if (tc.x >= 0) {
-        tide = max(field_layer(tc, 0).w, 0.0);
+        head = field_layer(tc, 0);
+        tide = max(head.w, 0.0);
         if (tide > 0.0) {
-            tide_mud = field_layer(tc, 21).rgb * (1.0 + 0.06 * vnoise(p.x * 30.0, p.y * 30.0, 175));
+            tide_mud = field_layer(tc, FIELD_REST + 5).rgb * (1.0 + 0.06 * vnoise(p.x * 30.0, p.y * 30.0, 175));
         }
     }
     var col = select(
@@ -2355,10 +2370,9 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
             // only what grows by itself, its woods, its heath and its pasture's
             // grass: the plough's fields, and what is dug and built, keep their
             // own)
-            let fc = field_cell(p);
             var toned = 0.0;
-            if (fc.x >= 0 && (ground_field.size.w < 0.5 || cls == WOOD || cls == HEATH || cls == PASTURE)) {
-                toned = field_layer(fc, 0).x;
+            if (tc.x >= 0 && (ground_field.size.w < 0.5 || cls == WOOD || cls == HEATH || cls == PASTURE)) {
+                toned = head.x;
             }
             // (a wood its conditions say the floor of, under its trees: where
             // it reads by its canopy, far off or where its trees have gone into
@@ -2371,7 +2385,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
                 lc = class_colour(cls, sp);
             }
             if (toned > 0.0) {
-                lc = conditions_ground(fc, lc, sp);
+                lc = conditions_ground(tc, head, lc, sp);
             }
             top = mix(top, lc, landk);
         }
@@ -2460,7 +2474,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
             flood = river_flood(in, p, h, ph);
         }
         if (tc.x >= 0) {
-            let high = field_layer(tc, 0).y;
+            let high = head.y;
             if (high > 0.0 && h < high + hf) {
                 var level: array<f32, 12>;
                 for (var q = 0; q < 3; q++) {

@@ -2478,11 +2478,8 @@ pub fn plant(green: &mut Greenery, site: &Site, pl: &Plant, pal: &Palette) {
                 let tip = p + out * (0.011 + 0.003 * (i % 2) as f32) * s + Vec3::Y * (0.022 + 0.003 * ((i + 1) % 3) as f32) * s;
                 green.evergreen.beam(p + out * 0.0015 * s, tip, 0.0024 * s, bark);
                 green.leaves.ball(tip + Vec3::Y * 0.002 * s, 0.0095 * s, 0.0075 * s, 6, 2, shade(c, 0.92 + 0.05 * (i % 3) as f32), t + i as f32 * 1.3);
-                let (spread, reach, up) = (0.55, 0.004, 0.006);
-                twigs(&mut green.bare, tip, a, spread, reach, up, s, shade(bark, 1.12));
-                for j in 0..3 {
-                    let b = a + (j as f32 - 1.0) * spread;
-                    let end = tip + Vec3::new(b.cos() * reach, up, b.sin() * reach) * s;
+                let ends = twigs(&mut green.bare, tip, a, 0.55, 0.004, 0.006, s, shade(bark, 1.12));
+                for (j, end) in ends.into_iter().enumerate() {
                     green.blossom.ball(end, 0.002 * s, 0.0016 * s, 4, 2, shade(catkins, 0.94 + 0.04 * j as f32), t + j as f32);
                 }
             }
@@ -2548,8 +2545,7 @@ pub fn plant(green: &mut Greenery, site: &Site, pl: &Plant, pal: &Palette) {
                 let k = shade(c, 0.9 + 0.06 * (i % 3) as f32);
                 green.leaves.beam(foot, top, 0.0018 * s, shade(k, 0.82));
                 let w = side * (0.0042 + 0.0006 * (i % 2) as f32) * s;
-                two_sided(&mut green.leaves, [top - w * 0.55, mid - w, mid + w, top + w * 0.55], k);
-                two_sided_tri(&mut green.leaves, [mid - w, tip, mid + w], shade(k, 0.95));
+                frond(&mut green.leaves, top, mid, tip, w, 0.55, k, 0.95);
                 // dead: the stalk broken at two thirds and leaning out, the blade hanging from it
                 let d = shade(dead, 0.9 + 0.08 * (i % 3) as f32);
                 let bent = foot + (out * 0.0028 + Vec3::Y * 0.6 * high) * s;
@@ -2578,13 +2574,11 @@ pub fn plant(green: &mut Greenery, site: &Site, pl: &Plant, pal: &Palette) {
                 let tip = foot + (out * (0.0078 + 0.0012 * low) + Vec3::Y * (0.0076 - 0.0015 * low)) * s;
                 let w = side * 0.0018 * s;
                 let k = shade(c, 0.9 + 0.06 * (i % 3) as f32);
-                two_sided(&mut green.leaves, [foot - w * 0.75, mid - w, mid + w, foot + w * 0.75], k);
-                two_sided_tri(&mut green.leaves, [mid - w, tip, mid + w], shade(k, 1.05));
+                frond(&mut green.leaves, foot, mid, tip, w, 0.75, k, 1.05);
                 // dead, lying round the crown in a low heap of their own
                 let d = shade(dead, 0.88 + 0.08 * (i % 3) as f32);
                 let (lmid, ltip) = (p + (out * 0.0042 + Vec3::Y * 0.0016) * s, p + (out * 0.0085 + Vec3::Y * 0.0009) * s);
-                two_sided(&mut green.bare, [foot - w * 0.75, lmid - w, lmid + w, foot + w * 0.75], d);
-                two_sided_tri(&mut green.bare, [lmid - w, ltip, lmid + w], shade(d, 0.95));
+                frond(&mut green.bare, foot, lmid, ltip, w, 0.75, d, 0.95);
             }
         }
     }
@@ -2630,14 +2624,16 @@ fn tamarisk(green: &mut Greenery, p: Vec3, pl: &Plant, bark: Rgba, c: Rgba, flow
 
 /// A fan of three bare twigs from a limb's end, the middle one out along `a` and the others
 /// `spread` either side of it, each `out` out and `up` up at size 1: the Siberian elm's, the
-/// desert poplar's and the saltcedar's.
+/// desert poplar's and the saltcedar's. Gives the twigs' tips, in that order.
 #[allow(clippy::too_many_arguments)]
-fn twigs(bare: &mut MeshBuf, end: Vec3, a: f32, spread: f32, out: f32, up: f32, s: f32, bark: Rgba) {
-    for j in 0..3 {
+fn twigs(bare: &mut MeshBuf, end: Vec3, a: f32, spread: f32, out: f32, up: f32, s: f32, bark: Rgba) -> [Vec3; 3] {
+    std::array::from_fn(|j| {
         let b = a + (j as f32 - 1.0) * spread;
         let twig = Vec3::new(b.cos(), 0.0, b.sin());
-        bare.beam(end, end + twig * out * s + Vec3::Y * up * s, 0.0018 * s, bark);
-    }
+        let tip = end + twig * out * s + Vec3::Y * up * s;
+        bare.beam(end, tip, 0.0018 * s, bark);
+        tip
+    })
 }
 
 /// The heights, at size 1, of the middle of the teak's crown, of the ain's fork and of the top of
@@ -2743,6 +2739,15 @@ fn two_sided(b: &mut crate::mesh::MeshBuf, q: [Vec3; 4], c: Rgba) {
 fn two_sided_tri(b: &mut crate::mesh::MeshBuf, t: [Vec3; 3], c: Rgba) {
     b.tri(t[0], t[1], t[2], c);
     b.tri(t[2], t[1], t[0], shade(c, 0.85));
+}
+
+/// A fern's frond seen from both sides: from its foot, `narrow` of its width there, out to its
+/// widest at `mid`, `w` either side, and on to its point at `tip`, the point `point` of its colour
+/// (the bracken's and the wood fern's).
+#[allow(clippy::too_many_arguments)]
+fn frond(b: &mut crate::mesh::MeshBuf, foot: Vec3, mid: Vec3, tip: Vec3, w: Vec3, narrow: f32, c: Rgba, point: f32) {
+    two_sided(b, [foot - w * narrow, mid - w, mid + w, foot + w * narrow], c);
+    two_sided_tri(b, [mid - w, tip, mid + w], shade(c, point));
 }
 
 #[cfg(test)]
@@ -2927,7 +2932,6 @@ mod tests {
         assert!(pale * 2 > g.evergreen.col.len(), "{pale} of {}", g.evergreen.col.len());
     }
 
-    /// A plant of a form drawn as the tests draw it: of size 1, its tint and turn the same.
     #[test]
     fn the_wormwood_lies_low_and_the_sagebrush_stands_over_its_stems() {
         // the wormwood's cushion wider than it is high, and its flowering stems up over it, from
@@ -3034,6 +3038,7 @@ mod tests {
         assert!(b[0] / b[1] > w[0] / w[1] && d[0] > d[1]);
     }
 
+    /// A plant of a form drawn as the tests draw it: of size 1, its tint and turn the same.
     fn built(form: Form, pal: &Palette) -> Greenery {
         tinted(form, 0.4, pal)
     }

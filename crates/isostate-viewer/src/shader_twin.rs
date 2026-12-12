@@ -1202,7 +1202,8 @@ mod tests {
         let k = |n: &str| p.consts.get(n).unwrap_or_else(|| panic!("the shader has no const {n}")).f();
         assert_eq!([k("RISING"), k("SWING_FROM"), k("SWING_TO")], [living::RISING, living::SWING[0], living::SWING[1]]);
         let layer = |n: &str| p.consts.get(n).unwrap_or_else(|| panic!("the shader has no const {n}")).index();
-        assert_eq!([layer("FIELD_RISES"), layer("FIELD_FLOWERS"), layer("FLOWERS")], [crate::conditions::RISES, crate::conditions::FLOWER, living::FLOWERS]);
+        use crate::conditions::{FLOWER, GREEN, REST, RISES};
+        assert_eq!(["FIELD_GREEN", "FIELD_REST", "FIELD_RISES", "FIELD_FLOWERS", "FLOWERS"].map(layer), [GREEN, REST, RISES, FLOWER, living::FLOWERS]);
         let months = |m: &[f32; 12]| V::Vec(m.iter().map(|&x| V::F(x)).collect());
         let cat = Catalogue::standard();
         // the catalogue's flowers' weeks, its plants' that go by the warmth, and the late summer's
@@ -1217,14 +1218,15 @@ mod tests {
             for step in 0..61 {
                 let ph = step as f32 / 61.0;
                 let at = format!("{} at {ph:.3}", place.name);
-                let [gpu, cpu] = [p.call("year_curve", vec![t.clone(), V::F(ph)]).v2(), living::year_curve(&place.temperature, ph)];
+                let now = p.call("year_curve", vec![t.clone(), V::F(ph)]);
+                let [gpu, cpu] = [now.v2(), living::year_curve(&place.temperature, ph)];
                 assert!((gpu[0] - cpu[0]).abs() < 1e-3 && (gpu[1] - cpu[1]).abs() < 1e-3, "the year's curve, {at}: the shader gives {gpu:?} and the Rust {cpu:?}");
-                let warmth = p.call("year_curve", vec![t.clone(), V::F(ph)]).v2()[0];
-                let turn = p.call("year_turn", vec![t.clone(), V::F(ph)]);
+                let [warmth, slope] = gpu;
+                let turn = p.call("year_turn", vec![t.clone(), V::F(ph), V::F(slope)]);
                 let (gpu, cpu) = (turn.v2(), [living::rising(&place.temperature, ph, true), living::rising(&place.temperature, ph, false)]);
                 assert!((gpu[0] - cpu[0]).abs() < 1e-3 && (gpu[1] - cpu[1]).abs() < 1e-3, "the year's rise and fall, {at}: the shader gives {gpu:?} and the Rust {cpu:?}");
                 for cold in [0.0, 4.0] {
-                    let (gpu, cpu) = (p.call("snow_lying", vec![t.clone(), r.clone(), V::F(cold), V::F(ph)]).f(), place.snow_at(ph, cold));
+                    let (gpu, cpu) = (p.call("snow_lying", vec![t.clone(), r.clone(), V::F(cold), V::F(ph), now.clone()]).f(), place.snow_at(ph, cold));
                     assert!((gpu - cpu).abs() < 1e-3, "the snow {cold} °C up, {at}: the shader gives {gpu} and the Rust {cpu}");
                     for &[from, to] in &weeks {
                         let gpu = p.call("in_flower", vec![turn.clone(), V::F(warmth), V::F(cold), V::F(from), V::F(to)]).f();
@@ -1606,19 +1608,27 @@ mod tests {
         assert_eq!(misnamed("struct S { type: f32, __x: u32 }\nimport a::{self, b as c};"), ["type", "__x"]);
         // ...and lets pass what is only near one: a path, a keyword in its place
         assert!(misnamed("@group(constants::MATERIAL_BIND_GROUP) @binding(1) var<uniform> paint: Paint; fn g(k: i32) { for (var f = 0; f < 3; f++) { if (true) { break; } } switch k { case 1: { return; } default: { } } }").is_empty());
-        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-        let mut read = 0;
-        for entry in std::fs::read_dir(&dir).expect("the viewer's source") {
-            let path = entry.expect("a file of the viewer's source").path();
-            if !path.extension().is_some_and(|e| e == "wesl" || e == "wgsl") {
-                continue;
-            }
-            let src = std::fs::read_to_string(&path).expect("a shader's source");
+        for (path, src) in shaders() {
             let bad = misnamed(&src);
             assert!(bad.is_empty(), "{} names {bad:?}, which WGSL keeps for itself: the renderer would refuse the shader and leave out what it draws", path.display());
-            read += 1;
         }
-        assert!(read >= 5, "only {read} shaders were found in {}", dir.display());
+    }
+
+    /// Every shader in the viewer's source, and its text: a new one is read too.
+    fn shaders() -> Vec<(std::path::PathBuf, String)> {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let mut found: Vec<_> = std::fs::read_dir(&dir)
+            .expect("the viewer's source")
+            .map(|entry| entry.expect("a file of the viewer's source").path())
+            .filter(|path| path.extension().is_some_and(|e| e == "wesl" || e == "wgsl"))
+            .map(|path| {
+                let src = std::fs::read_to_string(&path).expect("a shader's source");
+                (path, src)
+            })
+            .collect();
+        found.sort();
+        assert!(found.len() >= 5, "only {} shaders were found in {}", found.len(), dir.display());
+        found
     }
 
     /// Every shader of the viewer's parses as the renderer parses it first,

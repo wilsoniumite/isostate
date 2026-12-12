@@ -2012,8 +2012,14 @@ fn count_pipelines(cache: Option<Res<bevy::render::render_resource::PipelineCach
     use bevy::render::render_resource::CachedPipelineState;
     use bevy::shader::ShaderCacheError;
     if let Some(cache) = cache {
-        waiting.waiting.store(cache.waiting_pipelines().count(), std::sync::atomic::Ordering::Relaxed);
-        // (a shader not loaded yet is tried again by the renderer, and is not refused)
+        let left = cache.waiting_pipelines().count();
+        waiting.waiting.store(left, std::sync::atomic::Ordering::Relaxed);
+        // (a pipeline is refused only on a frame it was waiting on, and stays refused: so the
+        // pipelines are counted only while some wait, and the count kept after; a shader not
+        // loaded yet is tried again by the renderer, and is not refused)
+        if left == 0 {
+            return;
+        }
         let refused = cache.pipelines().filter(|p| matches!(&p.state, CachedPipelineState::Err(e) if !matches!(e, ShaderCacheError::ShaderNotLoaded(_) | ShaderCacheError::ShaderImportNotYetAvailable))).count();
         waiting.refused.store(refused, std::sync::atomic::Ordering::Relaxed);
     }
