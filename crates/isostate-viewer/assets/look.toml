@@ -274,6 +274,39 @@ luobuma = "#f058b8"
 # the purple saxifrage's cushions over Svalbard's ridges and gravels as the
 # snow goes in June, magenta-purple
 "purple saxifrage" = "#b84fb8"
+# The flowers of the seasons (the missing biota's seventh, round 93), each a
+# place's spring's, summer's or late summer's.
+# the wood anemones' white stars over the floor of the broadleaf woods in
+# March and April, before the leaves: white, a little mauve
+"wood anemones" = "#eeeae6"
+# the trilliums' three-petalled white over the floor of North America's
+# woods in April and May, going pink as they age
+trilliums = "#f1efe8"
+# the buttercups' glossy yellow over the hay meadows in May and June
+"meadow buttercups" = "#f2d22e"
+# the oxeye daisies' white over the meadows in June, their yellow eyes too
+# small to tell from a step off: a warm white
+"oxeye daisies" = "#efedd6"
+# the pasqueflowers' pale violet cups over the steppe's spring grass, from the
+# Danube to Mongolia and over the prairie, as the snow goes
+pasqueflowers = "#9a7ccf"
+# the steppe's tulips over the Caspian's and Kazakhstan's steppe in April, red
+# with some yellow among them: from a step off a warm red
+"steppe tulips" = "#cf3a32"
+# the corn poppies' scarlet over the Mediterranean's grass and the fallows in
+# April and May
+"corn poppies" = "#df3a24"
+# the California poppies' orange over the valley's grassland in March and
+# April
+"California poppies" = "#f0921c"
+# the fireweed's magenta spikes over the clearings and burns of the boreal
+# forest in July and August
+fireweed = "#d4509e"
+# the goldenrods' plumes over North America's old fields and prairie as the
+# summer turns, August and September: a deeper yellow than the buttercups'
+goldenrods = "#dcb52a"
+# the asters' blue-violet over the same in September and October, the last
+"asters" = "#7f6cc4"
 
 [sea]
 # The sea's surface, painted by its own shader (src/sea.wesl).

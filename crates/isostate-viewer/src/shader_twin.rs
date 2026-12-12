@@ -1189,18 +1189,29 @@ mod tests {
     }
 
     /// The ground's shader reads a real place's months as living.rs does (Pink 3): off the
-    /// year's curve through them and how fast it rises (`year_curve`), how far a flower that
-    /// opens as the year warms is on its rise (`rising`), and how far the snow lies, on level
-    /// ground and on a hill four degrees colder (`snow_lying`, `Place::snow_at`), at each place
-    /// and station of the catalogue through its year.
+    /// year's curve through them and how fast it rises (`year_curve`), how far the year is on its
+    /// rise and on its fall (`year_turn`, `rising`), how far a flower of the ground is in flower,
+    /// one that opens as the months warm and one that opens as they cool (`in_flower`,
+    /// `Place::bloom`), and how far the snow lies, on level ground and on a hill four degrees
+    /// colder (`snow_lying`, `Place::snow_at`), at each place and station of the catalogue
+    /// through its year; and it reads the field's layers where conditions.rs lays them.
     #[test]
     fn the_shader_reads_the_year_as_the_rust_does() {
-        use crate::living::{self, Catalogue};
+        use crate::living::{self, Blooms, Catalogue};
         let p = shader();
         let k = |n: &str| p.consts.get(n).unwrap_or_else(|| panic!("the shader has no const {n}")).f();
         assert_eq!([k("RISING"), k("SWING_FROM"), k("SWING_TO")], [living::RISING, living::SWING[0], living::SWING[1]]);
+        let layer = |n: &str| p.consts.get(n).unwrap_or_else(|| panic!("the shader has no const {n}")).index();
+        assert_eq!([layer("FIELD_RISES"), layer("FIELD_FLOWERS"), layer("FLOWERS")], [crate::conditions::RISES, crate::conditions::FLOWER, living::FLOWERS]);
         let months = |m: &[f32; 12]| V::Vec(m.iter().map(|&x| V::F(x)).collect());
         let cat = Catalogue::standard();
+        // the catalogue's flowers' weeks, its plants' that go by the warmth, and the late summer's
+        let mut weeks: Vec<[f32; 2]> = cat.flowers.iter().map(|f| f.blooms).collect();
+        weeks.extend(cat.plants.iter().filter_map(|pl| match pl.blooms {
+            Some(Blooms::Warmth(w)) => Some(w),
+            _ => None,
+        }));
+        weeks.extend([[18.0, 11.0], [24.0, 16.0]]);
         for place in cat.places.iter().chain(cat.stations.iter()) {
             let (t, r) = (months(&place.temperature), months(&place.rain));
             for step in 0..61 {
@@ -1208,11 +1219,18 @@ mod tests {
                 let at = format!("{} at {ph:.3}", place.name);
                 let [gpu, cpu] = [p.call("year_curve", vec![t.clone(), V::F(ph)]).v2(), living::year_curve(&place.temperature, ph)];
                 assert!((gpu[0] - cpu[0]).abs() < 1e-3 && (gpu[1] - cpu[1]).abs() < 1e-3, "the year's curve, {at}: the shader gives {gpu:?} and the Rust {cpu:?}");
-                let (gpu, cpu) = (p.call("rising", vec![t.clone(), V::F(ph)]).f(), living::rising(&place.temperature, ph, true));
-                assert!((gpu - cpu).abs() < 1e-3, "the year's rise, {at}: the shader gives {gpu} and the Rust {cpu}");
+                let warmth = p.call("year_curve", vec![t.clone(), V::F(ph)]).v2()[0];
+                let turn = p.call("year_turn", vec![t.clone(), V::F(ph)]);
+                let (gpu, cpu) = (turn.v2(), [living::rising(&place.temperature, ph, true), living::rising(&place.temperature, ph, false)]);
+                assert!((gpu[0] - cpu[0]).abs() < 1e-3 && (gpu[1] - cpu[1]).abs() < 1e-3, "the year's rise and fall, {at}: the shader gives {gpu:?} and the Rust {cpu:?}");
                 for cold in [0.0, 4.0] {
                     let (gpu, cpu) = (p.call("snow_lying", vec![t.clone(), r.clone(), V::F(cold), V::F(ph)]).f(), place.snow_at(ph, cold));
                     assert!((gpu - cpu).abs() < 1e-3, "the snow {cold} °C up, {at}: the shader gives {gpu} and the Rust {cpu}");
+                    for &[from, to] in &weeks {
+                        let gpu = p.call("in_flower", vec![turn.clone(), V::F(warmth), V::F(cold), V::F(from), V::F(to)]).f();
+                        let cpu = place.bloom([from, to], ph, cold);
+                        assert!((gpu - cpu).abs() < 1e-3, "in flower from {from} to {to} °C, {cold} °C up, {at}: the shader gives {gpu} and the Rust {cpu}");
+                    }
                 }
             }
         }

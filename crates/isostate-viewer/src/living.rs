@@ -218,17 +218,22 @@ impl Cover {
 /// How many covers there are (`Cover`).
 pub const COVERS: usize = 17;
 
+/// The most flowers of the ground a place's year has (`Catalogue::flowers_of`): a spring's, a
+/// summer's and a late summer's, as the ground's field has room for (conditions.rs `FLOWER`).
+pub const FLOWERS: usize = 3;
+
 /// How a kind of ground at a place is covered (`Catalogue::covering`): each cover's share of it
 /// as it grows and as it rests, in `Cover`'s order, each summing to 1 (the two differ: the grass
 /// that is green in the rains is straw out of them); how much of it greens as the broadleaves
 /// leaf, as a woods' floor of herbs does (the rest greens with the warmth alone); and how far
-/// the place's flower carpets it in its season (`Catalogue::flower_of`).
+/// each of the place's flowers carpets it in its season (`Catalogue::flowers_of`, in its order,
+/// and nought for each it has not).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Covering {
     pub green: [f32; COVERS],
     pub rest: [f32; COVERS],
     pub woods: f32,
-    pub flowers: f32,
+    pub flowers: [f32; FLOWERS],
 }
 
 /// What a plant's stand does to the ground under it (`Catalogue::covering`), by its form
@@ -330,12 +335,15 @@ pub struct Rock {
 
 /// A flower that carpets the ground in its season (the bluebells of an English wood): where its
 /// climate suits it, as a plant's does, and its realm is the place's, it covers its share of each
-/// kind of ground (`sites`), in bloom as the months warm through `blooms` (°C). Its colour is the
-/// look file's (`[ground_cover.flowers]`, by its name).
+/// kind of ground (`sites`), all over it or on its woods' floor or its open ground alone (`in`),
+/// in bloom as the months warm through `blooms` (°C), the lower first, or as they cool through
+/// them, the higher first, as the late summer's do (`Place::bloom`). Its colour is the look
+/// file's (`[ground_cover.flowers]`, by its name).
 #[derive(Clone, Debug)]
 pub struct Flower {
     pub name: String,
     pub sites: [f32; 6],
+    pub grows_in: Grows,
     pub blooms: [f32; 2],
     pub realms: Vec<Realm>,
     /// the regions it grows in, of realms it does not name whole (`Region`)
@@ -348,6 +356,26 @@ pub struct Flower {
     /// its lineage, of the catalogue's (`Lineage`), and its row of all the catalogue's (`Spread`)
     pub lineage: usize,
     pub row: usize,
+}
+
+/// Where on a kind of ground a flower of the ground grows (`Flower::grows_in`, the catalogue's
+/// `in`): all over it; on the floor of its woods alone, as the spring's flowers of the broadleaf
+/// woods, which flower before the leaves close over them, and the boreal forest's under its
+/// spruce (`in = "woods"`); or on its open ground alone, its living grass, as the meadows' and
+/// the steppe's (`in = "open"`). The woods' floor is every tree's (the broadleaves', shedding
+/// or evergreen, and the conifers') as far as it shows under them (`FLOOR`), and the open
+/// ground the meadow's, the dry grass's and the tundra's, each as far as the damp hollows and
+/// the ice leave it (`Catalogue::covering`): so a wood's flower is as many as the trees, and the
+/// steppe's none under them.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+pub enum Grows {
+    #[default]
+    #[serde(skip)]
+    Anywhere,
+    #[serde(rename = "woods")]
+    InWoods,
+    #[serde(rename = "open")]
+    InOpen,
 }
 
 impl Flower {
@@ -1205,12 +1233,13 @@ impl Place {
     /// `conditions_ground`): Ballarat's wattles are gold from late July to the middle of October,
     /// a month later on its hills.
     ///
-    /// Where it runs from the higher to the lower, while the year falls, from the first mark to
-    /// the second, coming over its first two degrees and gone by the second; and later on colder
-    /// land, which the summer's warmth takes the longer to bring on, flowers of the late summer as
-    /// fruit. Cairo's dates (isostate-gen flora.rs `Form::fruits`) hang red and yellow from the
-    /// middle of August, as the year turns from its warmest, to the middle of October; Hustai's
-    /// fringed sagewort is yellow with its flowers from early August into September.
+    /// Where `blooms` runs from the higher to the lower, a flower of the ground of the late summer
+    /// is in flower, and a plant drawn with its fruit (isostate-gen flora.rs `Form::fruits`) in
+    /// fruit, while the year falls, from the first mark to the second, coming over its first two
+    /// degrees and gone by the second; and later on colder land, which the summer's warmth takes
+    /// the longer to bring on, or to ripen. Cairo's dates hang red and yellow from the middle of
+    /// August, as the year turns from its warmest, to the middle of October; Hustai's fringed
+    /// sagewort is yellow with its flowers from early August into September.
     pub fn bloom(&self, [from, to]: [f32; 2], phase: f32, cold: f32) -> f32 {
         if from > to {
             let t = self.temperature_at(phase) + cold;
@@ -1776,6 +1805,8 @@ struct FlowerRow {
     name: String,
     lineage: String,
     sites: std::collections::BTreeMap<String, f32>,
+    #[serde(default, rename = "in")]
+    grows_in: Grows,
     blooms: [f32; 2],
     #[serde(default)]
     realms: Vec<String>,
@@ -2052,13 +2083,13 @@ impl Catalogue {
         let mut flowers = Vec::new();
         for f in file.flower {
             let sites = by_site(&f.sites, 0.0, &format!("the flower \"{}\"", f.name))?;
-            if f.blooms[0] >= f.blooms[1] {
-                return Err(format!("the flower \"{}\" blooms from {} to {} °C: the lower first", f.name, f.blooms[0], f.blooms[1]));
+            if f.blooms[0] == f.blooms[1] {
+                return Err(format!("the flower \"{}\" blooms from {} to {} °C: two temperatures, the lower first if it is in flower as the months warm, the higher if as they cool", f.name, f.blooms[0], f.blooms[1]));
             }
             let (realms, regions) = ranges_named(&f.realms, &format!("the flower \"{}\"", f.name))?;
             let lineage = lineage_of(&f.lineage, &format!("the flower \"{}\"", f.name), false)?;
             let row = np + flowers.len();
-            flowers.push(Flower { name: f.name, sites, blooms: f.blooms, realms, regions, coldest: f.coldest, warmest: f.warmest, growing: f.growing, wetness: f.wetness, dry_months: f.dry_months, lineage, row });
+            flowers.push(Flower { name: f.name, sites, grows_in: f.grows_in, blooms: f.blooms, realms, regions, coldest: f.coldest, warmest: f.warmest, growing: f.growing, wetness: f.wetness, dry_months: f.dry_months, lineage, row });
         }
         let mut animals = Vec::new();
         for a in file.animal {
@@ -2293,10 +2324,13 @@ impl Catalogue {
         shares_of(&self.living_on(c, site))
     }
 
-    /// The flower that carpets a place's ground in its season, and how well the place suits it:
-    /// the first of the catalogue's that lives there (`Flower::suits_place`), if any.
-    pub fn flower_of(&self, place: &Place) -> Option<(&Flower, f32)> {
-        self.flowers.iter().map(|f| (f, f.suits_place(place))).find(|&(_, s)| s > 0.0)
+    /// The flowers that carpet a place's ground in their seasons, and how well the place suits
+    /// each: the first `FLOWERS` of the catalogue's that live there (`Flower::suits_place`), in
+    /// its order, as the plants take a kind of ground's slots. Each is drawn in its own drifts and
+    /// its own weeks, and two in flower at once share the ground, as the wood anemones and the
+    /// bluebells share a wood's floor in April.
+    pub fn flowers_of(&self, place: &Place) -> Vec<(&Flower, f32)> {
+        self.flowers.iter().map(|f| (f, f.suits_place(place))).filter(|&(_, s)| s > 0.0).take(FLOWERS).collect()
     }
 
     /// Each row's lineage and what it asks of a climate, in `Spread`'s order: the plants, the
@@ -2420,7 +2454,7 @@ impl Catalogue {
         let (hot, wet) = (smoothstep(10.0, 22.0, c.mean), smoothstep(0.3, 0.9, c.wetness));
         let earth = [(Cover::EarthGrey, (1.0 - hot) * (1.0 - wet)), (Cover::EarthBrown, (1.0 - hot) * wet), (Cover::EarthPale, hot * (1.0 - wet)), (Cover::EarthRed, hot * wet)];
         let turf = self.rocks.iter().find(|r| r.name == place.rock).map_or(0.0, |r| r.turf) * (1.0 - bare);
-        let flower = self.flower_of(place);
+        let flowers = self.flowers_of(place);
         Site::ALL.map(|site| {
             // (the river's watered ground has the water to grow in the year round, whatever the
             // rain, as far as it is watered)
@@ -2488,22 +2522,28 @@ impl Catalogue {
             for (e, w) in earth {
                 add(e, grass * bare * w, grass * bare * w);
             }
-            let mut woods = deciduous;
+            // (and the floor of all the woods, and the open ground's living grass, for the flowers
+            // that grow on one of them alone: `Grows`)
+            let (mut woods, mut floor, mut sward) = (deciduous, deciduous + conifer + evergreen, live);
             // damp ground's darker growth, and the ice over all
             for (cover, share) in [(Cover::Damp, if site == Site::Moist { DAMP } else { 0.0 }), (Cover::Ice, ice)] {
-                for v in green.iter_mut().chain(rest.iter_mut()) {
+                for v in green.iter_mut().chain(rest.iter_mut()).chain([&mut woods, &mut floor, &mut sward]) {
                     *v *= 1.0 - share;
                 }
-                woods *= 1.0 - share;
                 green[cover.index()] += share;
                 rest[cover.index()] += share;
             }
             let (gs, rs) = (green.iter().sum::<f32>(), rest.iter().sum::<f32>());
+            let on = |g: Grows| match g {
+                Grows::Anywhere => 1.0,
+                Grows::InWoods => floor / gs.max(1e-6),
+                Grows::InOpen => sward / gs.max(1e-6),
+            };
             Covering {
                 green: green.map(|v| v / gs.max(1e-6)),
                 rest: rest.map(|v| v / rs.max(1e-6)),
                 woods: woods / gs.max(1e-6),
-                flowers: flower.map_or(0.0, |(f, suits)| suits * f.sites[site.index()]),
+                flowers: std::array::from_fn(|i| flowers.get(i).map_or(0.0, |&(f, suits)| suits * f.sites[site.index()] * on(f.grows_in))),
             }
         })
     }
@@ -2786,6 +2826,36 @@ pub fn biome_of(t: &[f32; 12], p: &[f32; 12], north: bool) -> Biome {
         Biome::TemperateForest
     }
 }
+
+/// Three trial flowers of the Palearctic laid after the catalogue's own, for the flowers of the
+/// seasons' tests (living.rs and conditions.rs): one of the woods' floor in early spring, one of
+/// the open ground in the late summer, as the months cool, and one all over the ground in high
+/// summer.
+#[cfg(test)]
+pub(crate) const SEASONS: &str = r#"
+[[flower]]
+name = "trial woods"
+lineage = "saxifrages"
+in = "woods"
+sites = { fresh = 0.8, moist = 0.8 }
+blooms = [3, 9]
+realms = ["palearctic"]
+
+[[flower]]
+name = "trial late"
+lineage = "saxifrages"
+in = "open"
+sites = { dry = 0.6, fresh = 0.8 }
+blooms = [16, 11]
+realms = ["palearctic"]
+
+[[flower]]
+name = "trial summer"
+lineage = "saxifrages"
+sites = { fresh = 0.5 }
+blooms = [13, 17]
+realms = ["palearctic"]
+"#;
 
 #[cfg(test)]
 mod tests {
@@ -3323,14 +3393,14 @@ mod tests {
         assert!(gold(day(10, 20.0), 1.0) >= 0.5 && gold(day(10, 20.0), 0.0) < 0.5);
         // the murnong's carpet, Ballarat's flower of the ground, of the grassy ground, not the
         // wet; the bluebells Europe's alone
-        let (murnong, suits) = cat.flower_of(place).expect("Ballarat's ground flowers");
+        let (murnong, suits) = cat.flowers_of(place).first().copied().expect("Ballarat's ground flowers");
         assert_eq!(murnong.name, "murnong");
         assert!(suits > 0.5);
         let cover = cat.covering(place);
-        assert!(cover[Site::Fresh.index()].flowers > 0.5 && cover[Site::Dry.index()].flowers > 0.3 && cover[Site::Wet.index()].flowers == 0.0 && cover[Site::Rock.index()].flowers == 0.0, "{cover:?}");
+        assert!(cover[Site::Fresh.index()].flowers[0] > 0.5 && cover[Site::Dry.index()].flowers[0] > 0.3 && cover[Site::Wet.index()].flowers[0] == 0.0 && cover[Site::Rock.index()].flowers[0] == 0.0, "{cover:?}");
         let bluebells = cat.flowers.iter().find(|f| f.name == "bluebells").unwrap();
         assert!(bluebells.suits_place(&Place { realm: None, ..place.clone() }) > 0.5 && bluebells.suits_place(place) == 0.0);
-        assert_eq!(cat.flower_of(cat.place("Coalbrookdale").unwrap()).unwrap().0.name, "bluebells");
+        assert_eq!(cat.flowers_of(cat.place("Coalbrookdale").unwrap())[0].0.name, "bluebells");
         let daisies = |d: f32| place.bloom(murnong.blooms, d, 0.0);
         for d in [day(10, 1.0), day(10, 15.0), day(10, 31.0)] {
             assert!(daisies(d) >= 0.5, "in flower on day {:.0}: {}", d * 365.0, daisies(d));
@@ -3861,12 +3931,12 @@ mod tests {
         let (d, f) = (&covering[Site::Dry.index()], &covering[Site::Fresh.index()]);
         assert!(d.green[Cover::Rock.index()] > 0.3 && f.green[Cover::Rock.index()] == 0.0, "{d:?}");
         // the halimium's yellow over the sands from January to April
-        let (flower, suits) = cat.flower_of(place).expect("a flower");
+        let (flower, suits) = cat.flowers_of(place).first().copied().expect("a flower");
         assert_eq!((flower.name.as_str(), suits), ("halimium", 1.0));
         for (m, d, out) in [(1, 15.0, true), (2, 15.0, true), (3, 15.0, true), (5, 15.0, false), (7, 15.0, false), (10, 15.0, false), (12, 15.0, false)] {
             assert_eq!(place.bloom(flower.blooms, day(m, d), 0.0) > 0.4, out, "on {d} {m}");
         }
-        assert!(cat.flower_of(cat.place("Rome").unwrap()).is_none(), "none at Rome: its three dry months");
+        assert!(cat.flowers_of(cat.place("Rome").unwrap()).is_empty(), "none at Rome: its three dry months");
         // the animals: its nine, and the otter, whose months it has, too few on its land to be
         // kept (below); none of the roe deer, the macaque or the golden wolf, nor, now that it
         // names its region, the tiger, whose months it has, nor the Cape hare, which is the
@@ -3964,7 +4034,7 @@ mod tests {
             assert_eq!(place.shows(blooms, day(m, d), 0.0) >= 0.5, out, "on {d} {m}");
         }
         // the stellera over the steppe in June
-        let (flower, suits) = cat.flower_of(place).expect("a flower");
+        let (flower, suits) = cat.flowers_of(place).first().copied().expect("a flower");
         assert_eq!((flower.name.as_str(), suits), ("stellera", 1.0));
         for (m, d, out) in [(5, 15.0, false), (6, 15.0, true), (7, 20.0, false), (8, 15.0, false)] {
             assert_eq!(place.bloom(flower.blooms, day(m, d), 0.0) > 0.4, out, "on {d} {m}");
@@ -4045,7 +4115,7 @@ mod tests {
             assert_eq!(place.shows(blooms, day(m, d), 0.0) >= 0.5, out, "on {d} {m}");
         }
         // the luobuma's over the floodplain in June
-        let (flower, suits) = cat.flower_of(place).expect("a flower");
+        let (flower, suits) = cat.flowers_of(place).first().copied().expect("a flower");
         assert_eq!((flower.name.as_str(), suits), ("luobuma", 1.0));
         for (m, d, out) in [(5, 15.0, false), (6, 15.0, true), (8, 15.0, false)] {
             assert_eq!(place.bloom(flower.blooms, day(m, d), 0.0) > 0.4, out, "on {d} {m}");
@@ -4135,7 +4205,7 @@ mod tests {
         ] {
             assert_eq!(place.shows(blooms(name), day(m, d), 0.0) >= 0.5, out, "the {name} on {d} {m}");
         }
-        let (flower, suits) = cat.flower_of(place).expect("a flower");
+        let (flower, suits) = cat.flowers_of(place).first().copied().expect("a flower");
         assert_eq!((flower.name.as_str(), suits), ("purple saxifrage", 1.0));
         for (m, d, out) in [(5, 20.0, false), (6, 10.0, true), (7, 10.0, false)] {
             assert_eq!(place.bloom(flower.blooms, day(m, d), 0.0) > 0.4, out, "on {d} {m}");
@@ -4548,7 +4618,7 @@ mod tests {
                 let (g, r) = (c.green.iter().sum::<f32>(), c.rest.iter().sum::<f32>());
                 assert!((g - 1.0).abs() < 1e-4 && (r - 1.0).abs() < 1e-4, "{} {site:?}: {c:?}", place.name);
                 assert!(c.green.iter().chain(c.rest.iter()).all(|&v| v >= 0.0), "{} {site:?}: {c:?}", place.name);
-                assert!((0.0..=1.0).contains(&c.woods) && (0.0..=1.0).contains(&c.flowers), "{} {site:?}: {c:?}", place.name);
+                assert!((0.0..=1.0).contains(&c.woods) && c.flowers.iter().all(|f| (0.0..=1.0).contains(f)), "{} {site:?}: {c:?}", place.name);
             }
         }
         let op = cat.place("Ouro Preto").unwrap();
@@ -4583,14 +4653,14 @@ mod tests {
         assert!(g(&coal, Site::Fresh, Cover::Woodland) > 0.5 && coal[Site::Fresh.index()].woods > 0.5, "{:?}", coal[Site::Fresh.index()]);
         assert!(g(&coal, Site::Rock, Cover::Rock) < 0.5 && g(&coal, Site::Rock, Cover::Meadow) > 0.1, "{:?}", coal[0]);
         assert!(g(&coal, Site::Wet, Cover::Fen) > 0.4, "{:?}", coal[Site::Wet.index()]);
-        assert!(coal[Site::Fresh.index()].flowers > 0.5 && coal[Site::Moist.index()].flowers > 0.5 && coal[Site::Rock.index()].flowers == 0.0);
+        assert!(coal[Site::Fresh.index()].flowers[0] > 0.5 && coal[Site::Moist.index()].flowers[0] > 0.5 && coal[Site::Rock.index()].flowers[0] == 0.0);
         // Ouro Preto
         assert!(g(&op, Site::Moist, Cover::Forest) > 0.4, "{:?}", op[Site::Moist.index()]);
         assert!(g(&op, Site::Dry, Cover::DryGrass) > 0.3 && r(&op, Site::Dry, Cover::DryGrass) > g(&op, Site::Dry, Cover::DryGrass) - 0.05, "{:?}", op[1]);
         assert!(r(&op, Site::Dry, Cover::Meadow) < 0.1, "its grass rests for drought: straw");
         assert!(g(&op, Site::Rock, Cover::Rock) > 0.5, "{:?}", op[0]);
         assert!(g(&op, Site::Shore, Cover::EarthRed) > 0.1, "{:?}", op[Site::Shore.index()]);
-        assert!(op.iter().all(|c| c.flowers == 0.0) && orn.iter().all(|c| c.flowers == 0.0), "the bluebell is the Atlantic edge of Europe's");
+        assert!(op.iter().all(|c| c.flowers == [0.0; FLOWERS]) && orn.iter().all(|c| c.flowers == [0.0; FLOWERS]), "the bluebell is the Atlantic edge of Europe's");
         // and the land of biomes' own places: the ice sheet ice, the hot desert bare pale earth
         let ice = cover("Summit Camp");
         assert!(g(&ice, Site::Fresh, Cover::Ice) > 0.95);
@@ -4598,6 +4668,37 @@ mod tests {
         assert!(g(&desert, Site::Fresh, Cover::EarthPale) > 0.5, "{:?}", desert[Site::Fresh.index()]);
         let tundra = cover("Utqiagvik");
         assert!(g(&tundra, Site::Fresh, Cover::Tundra) + g(&tundra, Site::Fresh, Cover::Heath) > 0.5, "{:?}", tundra[Site::Fresh.index()]);
+    }
+
+
+    /// A place's year has its flowers of the seasons (the missing biota's seventh, 12 December
+    /// 2026): the first three of the catalogue's that live there, each in its own weeks. A flower
+    /// of the woods' floor carpets as much of a kind of ground as the trees stand on, and one of
+    /// the open ground as much as is open grass, so that Coalbrookdale's oak wood has more of the
+    /// first, and Hustai's steppe the second and hardly any of the first; and a flower whose weeks
+    /// run from the higher temperature to the lower comes out as the months cool, in the late
+    /// summer. A flower says two temperatures, and grows in the woods, in the open, or all over.
+    #[test]
+    fn a_place_s_year_has_its_flowers_of_the_seasons() {
+        let cat = Catalogue::read(&format!("{STANDARD}{SEASONS}")).unwrap();
+        let names = |p: &Place| cat.flowers_of(p).iter().map(|(f, _)| f.name.as_str()).collect::<Vec<_>>();
+        let (coal, hustai) = (cat.place("Coalbrookdale").unwrap(), cat.place("Hustai").unwrap());
+        assert_eq!(names(coal), ["bluebells", "trial woods", "trial late"], "the first three, in the catalogue's order");
+        assert_eq!(names(hustai), ["stellera", "trial woods", "trial late"]);
+        let fresh = |p: &Place| cat.covering(p)[Site::Fresh.index()].flowers;
+        let ([bluebells, woods, late], dry) = (fresh(coal), cat.covering(hustai)[Site::Dry.index()].flowers);
+        // (the bluebells all over the fresh ground, the trial flowers on as much of it as the trees
+        // stand on and as is open)
+        assert!((bluebells - 0.85).abs() < 1e-4 && woods > 0.4 && late < woods && woods + late <= 0.8 + 1e-4, "{:?}", fresh(coal));
+        assert!(dry[1] < 0.05 && dry[2] > 0.3, "the steppe's dry ground: {dry:?}");
+        // the late summer's, out as the months cool from 16 to 11 °C: at Coalbrookdale in September
+        let late = &cat.flowers_of(coal)[2].0;
+        assert!(coal.bloom(late.blooms, day(8, 1.0), 0.0) < 0.05 && coal.bloom(late.blooms, day(9, 20.0), 0.0) > 0.5 && coal.bloom(late.blooms, day(5, 15.0), 0.0) == 0.0);
+        // a flower that says one temperature twice, or where it grows wrongly, is refused
+        let row = |extra: &str| format!("{STANDARD}\n[[flower]]\nname = \"x\"\nlineage = \"saxifrages\"\nsites = {{ fresh = 0.5 }}\nrealms = [\"europe\"]\n{extra}");
+        assert!(Catalogue::read(&row("blooms = [12, 12]\n")).unwrap_err().contains("two temperatures"));
+        assert!(Catalogue::read(&row("blooms = [12, 14]\nin = \"anywhere\"\n")).is_err());
+        assert!(Catalogue::read(&row("blooms = [14, 8]\nin = \"open\"\n")).is_ok());
     }
 
     /// A climate between two places' is covered between theirs: blending Coalbrookdale's months

@@ -2675,7 +2675,14 @@ planet = ["outwash"]
 # A flower that carpets the ground in its season: where its climate suits it
 # (the same limits as a plant's) and its `realms` are the place's (as an
 # animal's), it covers its share of each kind of ground (`sites`), in drifts,
-# while the months warm through `blooms` (°C). Its colour is the look file's
+# while the months warm through `blooms` (°C), the lower first; or, the higher
+# first, while they cool through them, as the late summer's flowers do. It
+# covers its share of all of each kind of ground, or with `in = "woods"` of its
+# woods' floor alone (the spring's flowers of the broadleaf woods, which
+# flower before the leaves close over them), or with `in = "open"` of its open
+# ground's living grass alone (the meadows' and the steppe's). A place's year
+# has the first three flowers of these that live there, each in drifts of its
+# own and in its own weeks. Its colour is the look file's
 # ([ground_cover.flowers]). The bluebell carpets the floor of the broadleaf
 # woods of Britain and the Atlantic's edge of Europe in April and May, as the
 # months warm through 8 to 13 °C, before the trees' leaves close over it:
