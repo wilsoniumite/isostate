@@ -215,15 +215,9 @@ pub fn run(args: LabArgs, look: Arc<Look>) -> i32 {
         .add_systems(Update, step);
     // (task D) the game's own material for what is built, so that `--season 0` shows a sheet under snow
     crate::built::register(&mut app);
-    let waiting = PipelinesWaiting::default();
-    app.insert_resource(waiting.clone());
-    if let Some(render) = app.get_sub_app_mut(bevy::render::RenderApp) {
-        render.insert_resource(waiting).add_systems(bevy::render::Render, crate::count_waiting_pipelines.in_set(bevy::render::RenderSystems::Cleanup));
-    }
-    match app.run() {
-        AppExit::Success => 0,
-        AppExit::Error(code) => code.get() as i32,
-    }
+    let waiting = PipelinesWaiting::watch(&mut app);
+    let exit = app.run();
+    waiting.verdict(exit)
 }
 
 /// How wide and how tall a label is at the size the lab sets it, in pixels (`layout::label_size`).
@@ -507,7 +501,7 @@ fn step(
         Phase::Settle(left) => {
             // a pipeline still being put together means something is not drawn yet: hold
             // the picture until it is there and has been drawn for a few frames, but not for ever
-            if waiting.0.load(std::sync::atomic::Ordering::Relaxed) > 0 && held.get_or_insert_with(std::time::Instant::now).elapsed().as_secs_f32() < 120.0 {
+            if waiting.pending() > 0 && held.get_or_insert_with(std::time::Instant::now).elapsed().as_secs_f32() < 120.0 {
                 lab.phase = Phase::Settle(left.max(6));
                 return;
             }

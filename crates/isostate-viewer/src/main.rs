@@ -1768,11 +1768,15 @@ fn main() {
     // to take stills the whole year goes at once, as it always did, so the pictures are the same
     let stills = args.script.is_none() && headless;
     app.insert_resource(handover::HandOver::new(if stills { handover::Pace::Whole } else { handover::Pace::from_env() }));
+    // (a run that takes pictures watches the renderer's pipelines: it waits for them, and ends
+    // with 1 where one could not be made)
+    let mut watching = None;
     if let Some(s) = &args.script {
         if let Err(e) = script::add(&mut app, s, args.size, args.crop) {
             eprintln!("--script: {e}");
             std::process::exit(2);
         }
+        watching = Some(PipelinesWaiting::watch(&mut app));
         // a sandbox's inspector prints each new answer the simulation gives it
         app.insert_resource(inspector::Answers::printing());
     } else if headless {
@@ -1782,11 +1786,7 @@ fn main() {
         let wait = args.wait.unwrap_or(if args.shots.is_some() { 120.0 } else { 45.0 });
         app.insert_resource(ShotPlanArgs { views, size: args.size, frames: args.frames, wait, default_dist: dist, default_look: look_at, strip: args.strip.map(|(n, step)| (n, step, args.time.unwrap_or(0.0))), crop: args.crop });
         app.add_systems(Update, take_shot.after(toasts));
-        let waiting = PipelinesWaiting::default();
-        app.insert_resource(waiting.clone());
-        if let Some(render) = app.get_sub_app_mut(bevy::render::RenderApp) {
-            render.insert_resource(waiting).add_systems(bevy::render::Render, count_waiting_pipelines.in_set(bevy::render::RenderSystems::Cleanup));
-        }
+        watching = Some(PipelinesWaiting::watch(&mut app));
     }
     if let Some(sheet) = sheet {
         // the standard shots must come out the same every run: nothing moves while they are taken
@@ -1797,7 +1797,10 @@ fn main() {
     // nothing written where a scripted run or ISOSTATE_TIMING will ask what the frames cost
     frames::add(&mut app, args.script.is_some() || timing());
     bare::add(&mut app, args.bare);
-    app.run();
+    let exit = app.run();
+    if let Some(w) = watching {
+        std::process::exit(w.verdict(exit));
+    }
 }
 
 /// What a note typed at the window says of the game it was typed in, and
@@ -1961,16 +1964,58 @@ fn refuse_map_views(args: &Args, complaint: impl Fn(&str) -> Option<String>) {
 #[derive(Resource)]
 struct ForcedSeason(Option<f32>);
 
-/// How many shader pipelines the renderer has asked for and not yet got.
-/// While one is still being put together, whatever it draws (the ground, say)
-/// is simply left out of the picture, so screenshots wait for none to be.
+/// How many shader pipelines the renderer has asked for and not yet got,
+/// and how many it could not make. While one is still being put together,
+/// whatever it draws (the ground, say) is simply left out of the picture, so
+/// screenshots wait for none to be; one the renderer refused (a shader that
+/// does not compile, such as the ninety-third round's with a parameter called
+/// `from`) is left out for good, and the run that took the pictures ends
+/// with 1 for it (`PipelinesWaiting::verdict`).
 #[derive(Resource, Clone, Default)]
-struct PipelinesWaiting(Arc<std::sync::atomic::AtomicUsize>);
+struct PipelinesWaiting {
+    waiting: Arc<std::sync::atomic::AtomicUsize>,
+    refused: Arc<std::sync::atomic::AtomicUsize>,
+}
 
-/// Runs in the renderer's own world at the end of every frame it draws.
-fn count_waiting_pipelines(cache: Option<Res<bevy::render::render_resource::PipelineCache>>, waiting: Res<PipelinesWaiting>) {
+impl PipelinesWaiting {
+    /// Watches the renderer's pipelines for a run that takes pictures: the
+    /// count is kept in the renderer's own world at the end of every frame it
+    /// draws, and read in the app's.
+    fn watch(app: &mut App) -> Self {
+        let waiting = Self::default();
+        app.insert_resource(waiting.clone());
+        if let Some(render) = app.get_sub_app_mut(bevy::render::RenderApp) {
+            render.insert_resource(waiting.clone()).add_systems(bevy::render::Render, count_pipelines.in_set(bevy::render::RenderSystems::Cleanup));
+        }
+        waiting
+    }
+
+    fn pending(&self) -> usize {
+        self.waiting.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    /// What a run that took pictures ends with: its own code, or 1 where the
+    /// renderer refused a shader (its error is in the log above, from bevy).
+    fn verdict(&self, exit: AppExit) -> i32 {
+        let refused = self.refused.load(std::sync::atomic::Ordering::Relaxed);
+        if refused > 0 {
+            eprintln!("{refused} of the renderer's pipelines could not be made, as a shader did not compile (the error is above): what they draw is missing from the pictures");
+        }
+        match exit {
+            AppExit::Error(code) => code.get() as i32,
+            AppExit::Success => i32::from(refused > 0),
+        }
+    }
+}
+
+fn count_pipelines(cache: Option<Res<bevy::render::render_resource::PipelineCache>>, waiting: Res<PipelinesWaiting>) {
+    use bevy::render::render_resource::CachedPipelineState;
+    use bevy::shader::ShaderCacheError;
     if let Some(cache) = cache {
-        waiting.0.store(cache.waiting_pipelines().count(), std::sync::atomic::Ordering::Relaxed);
+        waiting.waiting.store(cache.waiting_pipelines().count(), std::sync::atomic::Ordering::Relaxed);
+        // (a shader not loaded yet is tried again by the renderer, and is not refused)
+        let refused = cache.pipelines().filter(|p| matches!(&p.state, CachedPipelineState::Err(e) if !matches!(e, ShaderCacheError::ShaderNotLoaded(_) | ShaderCacheError::ShaderImportNotYetAvailable))).count();
+        waiting.refused.store(refused, std::sync::atomic::Ordering::Relaxed);
     }
 }
 
@@ -3470,7 +3515,7 @@ fn take_shot(
     // something in view is not drawn yet, so the shot is held until it is there and has
     // been drawn for a few frames (a busy machine can take many seconds over the ground's
     // shader, and the first frames of a run are black), but no longer than `--wait`
-    let pending = waiting.0.load(std::sync::atomic::Ordering::Relaxed);
+    let pending = waiting.pending();
     if pending > 0 && *gave_up != Some(plan.index) {
         let since = *held.get_or_insert_with(std::time::Instant::now);
         if since.elapsed().as_secs_f32() < plan.wait {
