@@ -994,6 +994,17 @@ rhododendron = "#34502f"
 rhododendron_bark = "#6d625a"
 rhododendron_flowers = "#cc7cb2"
 rhododendron_white = "#efdde6"
+# the ferns outside the tropics (the sixth of the missing biota). The
+# bracken: fronds of a fresh, rather yellow green, lighter than the woods'
+# floor under them; the wood ferns (the male, the lady, the ostrich and the
+# cinnamon ferns, the sword fern): a deeper green, a little blue; their
+# crowns brown with old stalks' bases and scales; and the fronds dead
+# through the winter, lying and broken, the russet of a hillside of bracken
+# from October to May
+bracken = "#6f9440"
+wood_fern = "#4c7a3e"
+fern_crown = "#5b4632"
+dead_fronds = "#9b6236"
 
 [fauna]
 # The wild animals (isostate-gen's fauna.rs), which the showcase's real

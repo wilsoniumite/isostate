@@ -404,6 +404,10 @@ pub struct Flora {
     pub rhododendron_bark: Colour,
     pub rhododendron_flowers: Colour,
     pub rhododendron_white: Colour,
+    pub bracken: Colour,
+    pub wood_fern: Colour,
+    pub fern_crown: Colour,
+    pub dead_fronds: Colour,
 }
 
 /// The wild animals' coats (fauna.rs).
