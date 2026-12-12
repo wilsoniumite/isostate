@@ -33,6 +33,13 @@ pub fn places(fair: &Fair, cat: &Catalogue, pal: &Palette, g: &crate::world::Gro
         for l in super::biomes::what_grows(cat, &grown.counts, land) {
             let _ = writeln!(out, "  {l}");
         }
+        // (and the woods' second layer, where the place has one: `Catalogue::under`)
+        if grown.under.iter().any(|&n| n > 0) {
+            let _ = writeln!(out, "under the trees, {} more:", grown.under.iter().sum::<usize>());
+            for l in super::biomes::what_grows(cat, &grown.under, land) {
+                let _ = writeln!(out, "  {l}");
+            }
+        }
         for (i, l) in super::wilds::what_lives(cat, &first.counts, &lean.counts, &year.counts, place.seasons()).iter().enumerate() {
             let _ = writeln!(out, "{}{l}", if i == 0 { "" } else { "  " });
         }
@@ -99,7 +106,8 @@ fn row(out: &mut String, name: &str, each: impl Fn(usize) -> String) {
 /// What covers each kind of ground the place has as it grows (`Catalogue::covering`), and the
 /// plants' shares of it: of every hundred of its slots, how many each grows, by the chances it
 /// keeps (`Catalogue::living_kept_on`, each taking its chance of the slots the ones before it in
-/// the catalogue left).
+/// the catalogue left), and how many each grows under the trees, where any does
+/// (`Catalogue::under_shares_on`).
 fn grounds(out: &mut String, cat: &Catalogue, p: &Place, sites: &[usize; 6]) {
     let all: usize = sites.iter().sum();
     let covering = cat.covering(p);
@@ -127,11 +135,20 @@ fn grounds(out: &mut String, cat: &Catalogue, p: &Place, sites: &[usize; 6]) {
 
 /// Of every hundred slots of a kind of ground of a climate, how many grow each plant, the most
 /// first (`Catalogue::living_kept_on`, each plant taking its chance of the slots the ones before it
-/// in the catalogue left); "none" where none grows.
+/// in the catalogue left); "none" where none grows; and after them how many grow each plant of the
+/// woods' floor under their trees, where any does (`Catalogue::under_shares_on`).
 fn shares(cat: &Catalogue, c: &Climate, s: Site) -> String {
-    let mut shares: Vec<(usize, f32)> = crate::living::shares_of(&cat.living_kept_on(c, s)).into_iter().enumerate().filter(|&(_, v)| v >= 0.005).collect();
-    shares.sort_by(|a, b| b.1.total_cmp(&a.1));
-    if shares.is_empty() { "none".to_string() } else { shares.iter().map(|&(i, v)| format!("{} {:.0}", cat.plants[i].name, v * 100.0)).collect::<Vec<_>>().join(", ") }
+    let named = |shares: Vec<f32>| {
+        let mut shares: Vec<(usize, f32)> = shares.into_iter().enumerate().filter(|&(_, v)| v >= 0.005).collect();
+        shares.sort_by(|a, b| b.1.total_cmp(&a.1));
+        shares.iter().map(|&(i, v)| format!("{} {:.0}", cat.plants[i].name, v * 100.0)).collect::<Vec<_>>().join(", ")
+    };
+    let (on, under) = (named(crate::living::shares_of(&cat.living_kept_on(c, s))), named(cat.under_shares_on(c, s)));
+    match (on.is_empty(), under.is_empty()) {
+        (true, _) => "none".to_string(),
+        (false, true) => on,
+        (false, false) => format!("{on}; under the trees: {under}"),
+    }
 }
 
 /// The catalogue's stations, drawn nowhere: each one's months as a place's are written, and of

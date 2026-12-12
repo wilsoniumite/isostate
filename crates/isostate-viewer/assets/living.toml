@@ -415,6 +415,15 @@
 # the water, but no holly, aspen or rowan; and Ouro Preto keeps all eight of
 # its own, each only where it is common. The rest below are kept here as they
 # are, and come back as they were when those two are set to nought.
+#
+# A plant of the woods' floor (`in = "woods"`, as a flower's) takes no slot of
+# its own: it stands under a tree that makes a woods' floor (a broadleaf, a
+# conifer or an evergreen; not a heath's shrub or a mangrove), one to a tree at
+# most and beside its trunk, by its chance of a kind of ground (`sites`) times
+# that ground's share of woods' floor (living.rs `FLOOR`), and is judged rare
+# among the woods' floor's plants alone (living.rs `Catalogue::under_kept`).
+# So a hazel under one oak in four is kept however many oaks there are, and the
+# trees keep all their slots. `in = "open"` is a flower's alone.
 
 # The lowlands' rainforest of the Old World's tropics, the dipterocarps of
 # Singapore's: the Amazon has its own (Manaus's, at the end), and so names
