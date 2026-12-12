@@ -491,6 +491,21 @@ Lexi's note of later on 12 December, filed unchanged. The detail of the ground, 
 
 145. Things should be similarly detailed / similar polygon size. Currently the ground is incredibly underdetailed compared to things like trees and especially the animals. The houses are at a good level of detail, so everything else should match it. Trees should be slightly higher detail, animals might be okay? (leave them alone for now at least), the ground should be a lot higher, and make it a rule to yourself that any time you make a new model you adhere to making it as equal as the rest of the game
 
+### The twenty-ninth batch (12 December 2026, typed in the game)
+
+Typed in the game on build 064e784e of `contrib/lexperimental` between 19:46 and 20:55 (UTC), and passed on by Local Claude with their pictures, filed unchanged and not built. Each has where it was typed and the camera to stand there again (a note's line naming the saved game's file on Lexi's computer is left out). 146 to 151 were typed on planet 73 with four families, from landfall, at `lat=-39.8,lon=-56.5` with `true_rivers=1`, in January 1751 (the same planet anew: `--new --sandbox --seed 73 --families 4 --landfall --island lat=-39.8,lon=-56.5,true_rivers=1 --advance 1 --year 1750`); 152 and 153 at the showcase in winter 1880, season 0.968.
+
+146 and 147 are one note typed twice on purpose, as a test: the same words at the same camera, 146 with its picture and 147 without, to see whether a picture makes a note quicker and easier for Claude to act on. The pair was passed to a cloud session that evening, to give each to a fresh Claude and compare; its answer is not in yet. 152 comes back to 131, the far ground.
+
+146. The ground is the wrong colour when viewed at an angle TEST 1 ([picture](../shots/contrib/lexi/notes/2026-12-12-01.jpg); planet 73; camera `--at 59.026,54.573 --yaw -49.56 --pitch 22.00 --dist 48.604`)
+147. The ground is the wrong colour when viewed from an angle TEST 2 (no picture; planet 73; camera `--at 59.026,54.573 --yaw -49.56 --pitch 22.00 --dist 48.604`)
+148. Forests in real life are a lot more uniform, there's too much visual clutter with so many kinds of trees so intermingled, would it be better to make trees have their own forests? Or make each area only have two kinds of trees at most? ([picture](../shots/contrib/lexi/notes/2026-12-12-03.jpg); planet 73; camera `--at 37.524,84.331 --yaw -31.51 --pitch 19.25 --dist 14.639`)
+149. Animals are slightly too common ([picture](../shots/contrib/lexi/notes/2026-12-12-04.jpg); planet 73; camera `--at 38.550,86.565 --yaw -31.51 --pitch 19.25 --dist 1.904`)
+150. The old ground looked better. We theorise that it looked more toy-like instead of being faux-realistic. The variation in ground is good but the overall look is not ([picture](../shots/contrib/lexi/notes/2026-12-12-05.jpg); planet 73; camera `--at 20.126,102.747 --yaw -83.37 --pitch 38.27 --dist 2.420`)
+151. Contour lines z-fighting? ([picture](../shots/contrib/lexi/notes/2026-12-12-06.jpg); planet 73; camera `--at 38.496,85.281 --yaw 258.98 --pitch 30.25 --dist 3.076`)
+152. The LOD ground needs to match the regular ground ([picture](../shots/contrib/lexi/notes/2026-12-12-07.jpg); the showcase, the biomes' islands from afar (Svalbard, Hustai, Tarim, Tadoba, Doñana); camera `--showcase --season 0.968 --at 27.980,178.021 --yaw -192.51 --pitch 26.59 --dist 64.387`)
+153. Clicking on an entity, such as a train or an animal, should lock you on it to let you follow it around smoothly ([picture](../shots/contrib/lexi/notes/2026-12-12-08.jpg); the showcase, a train passing farms and houses; camera `--showcase --season 0.968 --at 45.173,18.987 --yaw -311.69 --pitch 12.61 --dist 1.560`)
+
 ## Done on the branch
 
 A line per change: what it does, the commit, which notes it answers, and a picture if it shows on screen.
