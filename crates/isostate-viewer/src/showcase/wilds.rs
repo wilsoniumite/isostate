@@ -1327,11 +1327,10 @@ mod tests {
     /// to the next slot (`under_at`); and with the standard catalogue grows none.
     #[test]
     fn coalbrookdale_grows_hazel_and_holly_under_its_trees_where_they_are_of_the_woods_floor() {
-        use crate::living::{habit, Grows, STANDARD};
+        use crate::living::{habit, on_the_woods_floor, Grows, STANDARD};
         let look = crate::look::Look::standard();
         let (_, fair, g) = standard();
-        let woods = |name: &str, text: &str| text.replace(&format!("name = \"{name}\"\nform = \"{name}\"\n"), &format!("name = \"{name}\"\nform = \"{name}\"\nin = \"woods\"\n"));
-        let cat = Catalogue::read(&woods("holly", &woods("hazel", STANDARD))).unwrap();
+        let cat = Catalogue::read(&on_the_woods_floor(STANDARD, &["hazel", "holly"])).unwrap();
         let w = fair.wilds.iter().find(|w| w.name == "Coalbrookdale").unwrap();
         let place = &cat.places[w.place];
         let (waters, station, c) = (place.waters(), place.station(), place.climate());

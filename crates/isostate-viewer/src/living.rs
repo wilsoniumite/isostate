@@ -40,6 +40,17 @@ use serde::Deserialize;
 /// The catalogue the game has built in.
 pub const STANDARD: &str = include_str!("../assets/living.toml");
 
+/// A catalogue's text with these plants' rows saying `in = "woods"`, each row found once: the
+/// tests' woods' floor, whatever else a row says.
+#[cfg(test)]
+pub fn on_the_woods_floor(text: &str, names: &[&str]) -> String {
+    names.iter().fold(text.to_string(), |t, name| {
+        let row = format!("[[plant]]\nname = \"{name}\"\n");
+        assert_eq!(t.matches(&row).count(), 1, "the plant \"{name}\"");
+        t.replace(&row, &format!("{row}in = \"woods\"\n"))
+    })
+}
+
 /// The globe's ten biomes for drawing (`isostate_globe::climate::Biome`), in its order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Biome {
@@ -4886,8 +4897,7 @@ mod tests {
     #[test]
     fn a_plant_of_the_woods_floor_stands_under_the_trees() {
         let cat = Catalogue::standard();
-        let woods = |name: &str, text: &str| text.replace(&format!("name = \"{name}\"\nform = \"{name}\"\n"), &format!("name = \"{name}\"\nform = \"{name}\"\nin = \"woods\"\n"));
-        let under = Catalogue::read(&woods("holly", &woods("hazel", STANDARD))).unwrap();
+        let under = Catalogue::read(&on_the_woods_floor(STANDARD, &["hazel", "holly"])).unwrap();
         let at = |name: &str| cat.plants.iter().position(|p| p.name == name).unwrap();
         let (hazel, holly, oak) = (at("hazel"), at("holly"), at("oak"));
         assert_eq!((under.plants[hazel].grows_in, under.plants[holly].grows_in, under.plants[oak].grows_in), (Grows::InWoods, Grows::InWoods, Grows::Anywhere));
