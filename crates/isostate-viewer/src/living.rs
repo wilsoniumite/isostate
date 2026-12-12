@@ -40,15 +40,29 @@ use serde::Deserialize;
 /// The catalogue the game has built in.
 pub const STANDARD: &str = include_str!("../assets/living.toml");
 
-/// A catalogue's text with these plants' rows saying `in = "woods"`, each row found once: the
-/// tests' woods' floor, whatever else a row says.
+/// A catalogue's text with these plants' rows saying `in = "woods"` and no other plant's row
+/// saying it, each named row found once: the tests' woods' floor, whatever the catalogue's own
+/// rows say (`&[]`: none on it).
 #[cfg(test)]
 pub fn on_the_woods_floor(text: &str, names: &[&str]) -> String {
-    names.iter().fold(text.to_string(), |t, name| {
-        let row = format!("[[plant]]\nname = \"{name}\"\n");
-        assert_eq!(t.matches(&row).count(), 1, "the plant \"{name}\"");
-        t.replace(&row, &format!("{row}in = \"woods\"\n"))
-    })
+    let mut parts = text.split("[[plant]]\n");
+    let mut out = parts.next().unwrap_or_default().to_string();
+    let mut found = vec![0; names.len()];
+    for part in parts {
+        // (a row's own lines run to the first blank line, note or table after it)
+        let end: usize = part.split_inclusive('\n').take_while(|l| !(l.trim().is_empty() || l.starts_with('#') || l.starts_with('['))).map(str::len).sum();
+        let (row, rest) = part.split_at(end);
+        let mut row = row.replace("in = \"woods\"\n", "");
+        if let Some(i) = names.iter().position(|n| row.starts_with(&format!("name = \"{n}\"\n"))) {
+            found[i] += 1;
+            row.push_str("in = \"woods\"\n");
+        }
+        out.push_str("[[plant]]\n");
+        out.push_str(&row);
+        out.push_str(rest);
+    }
+    assert!(found.iter().all(|&n| n == 1), "{names:?}: {found:?}");
+    out
 }
 
 /// The globe's ten biomes for drawing (`isostate_globe::climate::Biome`), in its order.
@@ -3112,7 +3126,8 @@ mod tests {
         // the oak the most of an English wood, the beech and the ash with it, the hazel under them
         let s = shares_at("London");
         assert!(s.iter().all(|x| x.1 <= share(&s, "oak")) && share(&s, "oak") + share(&s, "beech") > 0.5, "{s:?}");
-        assert!(share(&s, "ash") > 0.08 && share(&s, "hazel") > 0.03, "{s:?}");
+        let under = &under_each("London")[Site::Fresh.index()];
+        assert!(share(&s, "ash") > 0.08 && share(under, "hazel") > 0.03, "{s:?} {under:?}");
         assert!(share(&s, "olive and holm oak") == 0.0 && share(&s, "pine") == 0.0 && share(&s, "mediterranean pine") == 0.0, "{s:?}");
         // Yakutsk's winter is too cold for spruce: larch and birch
         let s = shares_at("Yakutsk");
@@ -3164,6 +3179,14 @@ mod tests {
         Site::ALL.map(|site| cat.plants.iter().map(|p| p.name.clone()).zip(cat.shares_on(&c, site)).collect())
     }
 
+    /// The shares of the plants under the trees on each kind of ground at a place (the woods'
+    /// floor's, `Catalogue::under_shares_on`), in `Site`'s order.
+    fn under_each(name: &str) -> [Vec<(String, f32)>; 6] {
+        let cat = Catalogue::standard();
+        let c = cat.place(name).unwrap_or_else(|| panic!("{name} is in the catalogue")).climate();
+        Site::ALL.map(|site| cat.plants.iter().map(|p| p.name.clone()).zip(cat.under_shares_on(&c, site)).collect())
+    }
+
     fn sum(s: &[(String, f32)]) -> f32 {
         s.iter().map(|x| x.1).sum()
     }
@@ -3184,9 +3207,9 @@ mod tests {
 
     /// Coalbrookdale's land comes out as the Severn Gorge's woods: oak on the ordinary slopes with
     /// ash among it, the ash the most on the limestone's dry slopes and in the damp dingles, yew
-    /// with the oak and the ash on the crests and edges, open woods there, hazel in the gaps,
-    /// alder and willow along the water; none of the north's spruce or pine nor of the tropics'
-    /// trees.
+    /// with the oak and the ash on the crests and edges, open woods there, alder and willow along
+    /// the water, and under the trees (the woods' floor) the hazel and the holly; none of the
+    /// north's spruce or pine nor of the tropics' trees.
     #[test]
     fn at_coalbrookdale_the_oak_and_the_ash_hold_the_gorge_and_the_alder_its_water() {
         let cat = Catalogue::standard();
@@ -3200,7 +3223,9 @@ mod tests {
                 assert_eq!(share(s, gone), 0.0, "{gone}: {s:?}");
             }
         }
-        assert!(fresh.iter().all(|x| x.1 <= share(&fresh, "oak")) && share(&fresh, "beech") > 0.08 && share(&fresh, "ash") > 0.08 && share(&fresh, "hazel") > 0.05, "{fresh:?}");
+        assert!(fresh.iter().all(|x| x.1 <= share(&fresh, "oak")) && share(&fresh, "beech") > 0.08 && share(&fresh, "ash") > 0.08, "{fresh:?}");
+        let under = under_each("Coalbrookdale");
+        assert!(share(&under[Site::Fresh.index()], "hazel") > 0.05, "{:?}", under[Site::Fresh.index()]);
         assert!(share(&dry, "ash") > 0.2 && share(&dry, "yew") > 0.02 && share(&dry, "hawthorn") > 0.02, "{dry:?}");
         assert!(moist.iter().all(|x| x.1 <= share(&moist, "ash")) && share(&moist, "alder") > 0.04, "{moist:?}");
         // the crests and the steep edges open woods, as Benthall Edge and the Wrekin's slopes
@@ -3211,8 +3236,14 @@ mod tests {
         assert!(trees(&rock) < 0.6 && trees(&rock) < sum(&fresh) - 0.2, "the crests more open than the slopes: {rock:?} {fresh:?}");
         assert!(share(&wet, "alder") + share(&wet, "willow") > 0.35 && share(&shore, "alder") > 0.2 && share(&shore, "willow") > 0.1, "{wet:?} {shore:?}");
         for s in [&fresh, &moist] {
-            assert!(share(s, "holly") > 0.0 && share(s, "birch") > 0.02, "{s:?}");
+            assert!(share(s, "birch") > 0.02, "{s:?}");
         }
+        // the holly under the trees of the ordinary slopes; in the damp dingles it would be, but is
+        // too few there beside the hazel, and left out (`RARE`)
+        let holly = cat.plants.iter().position(|p| p.name == "holly").unwrap();
+        let (fresh_under, moist_under) = (&under[Site::Fresh.index()], &under[Site::Moist.index()]);
+        assert!(share(fresh_under, "holly") > 0.0, "{fresh_under:?}");
+        assert!(cat.under_on(&c, Site::Moist)[holly] > 0.0 && share(moist_under, "holly") == 0.0, "{moist_under:?}");
     }
 
     /// Ouro Preto's land comes out as the highlands' mosaic: the Atlantic forest in the valleys and
@@ -3288,8 +3319,10 @@ mod tests {
         // them
         assert!(moist.iter().all(|x| x.1 <= share(&moist, "sugar maple and beech")) && share(&moist, "tulip tree") > 0.2 && share(&moist, "hemlock") > 0.05, "{moist:?}");
         assert!(share(&dry, "hemlock") == 0.0 && share(&shore, "hemlock") == 0.0, "the hemlock keeps to the cool ravines");
-        // the crests open oak woods, with the hemlock on their shaded rock
-        assert!(rock.iter().all(|x| x.1 <= share(&rock, "oak and hickory")) && share(&rock, "hemlock") > 0.0 && trees(&rock) < 0.6 && trees(&rock) < sum(&fresh) - 0.3, "{rock:?}");
+        // the crests open oak woods, with the hemlock on their shaded rock: some three slots in
+        // five trees, a quarter fewer than on the slopes (the mountain laurel under them since the
+        // hundred-and-first round, its slots theirs)
+        assert!(rock.iter().all(|x| x.1 <= share(&rock, "oak and hickory")) && share(&rock, "hemlock") > 0.0 && trees(&rock) < 0.65 && trees(&rock) < sum(&fresh) - 0.25, "{} {} {rock:?}", trees(&rock), sum(&fresh));
         // the rivers' banks the floodplain's trees alone, none of the slopes'
         assert!(share(&shore, "silver maple and box-elder") > 0.25 && share(&shore, "sycamore and cottonwood") > 0.2 && share(&shore, "black willow") > 0.05, "{shore:?}");
         for upland in ["tulip tree", "oak and hickory", "sugar maple and beech", "red maple and black cherry"] {
@@ -5068,11 +5101,13 @@ mod tests {
         cat.plants.iter().filter(|p| p.suits(&c) > 0.5).map(|p| p.name.as_str()).collect()
     }
 
-    /// The kinds of ground a plant is kept on at a place, where it is drawn (`Catalogue::common_plants`).
+    /// The kinds of ground a plant is kept on at a place, where it is drawn: on slots of its own
+    /// (`Catalogue::common_plants`), or, of the woods' floor, under the trees (`under_kept_on`).
     fn kept_on(cat: &Catalogue, name: &str, plant: &str) -> Vec<Site> {
         let row = cat.plants.iter().position(|p| p.name == plant).unwrap_or_else(|| panic!("no plant {plant}"));
         let c = land(cat, name).climate();
-        Site::ALL.into_iter().filter(|&s| cat.common_plants(&c, s)[row]).collect()
+        let under = cat.plants[row].grows_in == Grows::InWoods;
+        Site::ALL.into_iter().filter(|&s| if under { cat.under_kept_on(&c, s)[row] > 0.0 } else { cat.common_plants(&c, s)[row] }).collect()
     }
 
     /// Each land of `lands` has, of what `at` finds living there, every one of its first list and
@@ -5554,7 +5589,8 @@ mod tests {
     /// A plant that would be fewer than one in twenty of what grows on a kind of ground is left out
     /// of that ground (`RARE`; Lexi, 7 December 2026: "If something is rare enough you needn't
     /// represent them in the biome", and "Yes, do judge each ground on its own"). London's
-    /// ordinary ground keeps its oak, ash, birch and hazel and leaves out the seven kinds that
+    /// ordinary ground keeps its oak, beech, ash and birch (and under them the hazel and the
+    /// holly, of the woods' floor, judged among its plants alone) and leaves out the seven kinds that
     /// would each be about a hundredth of it, and is as thickly grown as before, the kept ones in
     /// the same proportions. Each kind of ground is judged on its own: of the High Coast's months
     /// the rock keeps its juniper, the shore its grey alder and the mire its dwarf shrubs, each too
@@ -5569,7 +5605,8 @@ mod tests {
         assert_eq!(common(&[0.0, 0.0]), [false, false]);
         let names = |kept: &[bool]| -> Vec<String> { cat.plants.iter().zip(kept).filter(|&(_, &k)| k).map(|(p, _)| p.name.clone()).collect() };
         let london = cat.place("London").unwrap().climate();
-        assert_eq!(names(&cat.common_plants(&london, Site::Fresh)), ["oak", "beech", "ash", "birch", "hazel"]);
+        assert_eq!(names(&cat.common_plants(&london, Site::Fresh)), ["oak", "beech", "ash", "birch"]);
+        assert_eq!(names(&cat.under_kept_on(&london, Site::Fresh).iter().map(|&v| v > 0.0).collect::<Vec<_>>()), ["holly", "hazel"]);
         // the shares the chances come to (`shares_on`)
         let shares_of = |chances: &[f32]| -> Vec<f32> {
             let mut left = 1.0;
@@ -5590,7 +5627,7 @@ mod tests {
         let (oak, ash) = (at("oak"), at("ash"));
         assert!((after[ash] / after[oak] - before[ash] / before[oak]).abs() < 1e-4);
         for (p, (a, b)) in cat.plants.iter().zip(after.iter().zip(&before)) {
-            if ["oak", "beech", "ash", "birch", "hazel"].contains(&p.name.as_str()) {
+            if ["oak", "beech", "ash", "birch"].contains(&p.name.as_str()) {
                 assert!(a > b, "{}: {b} then {a}", p.name);
             } else {
                 assert_eq!(*a, 0.0, "{}", p.name);
@@ -5604,15 +5641,16 @@ mod tests {
             }
         }
         // each kind of ground on its own: the High Coast's ordinary ground keeps its spruce, pine
-        // and birch; the rock its juniper, a quarter of what grows on it, and its bracken and male
-        // ferns, the mire its dwarf shrubs and the shore its grey alder, about a sixth of each, and
-        // the mire and the shore their sallows too; no ground keeps the rowan or the aspen; and each
-        // is as thickly grown as before
+        // and birch; the rock its juniper, a quarter of what grows on it, and its bracken (its male
+        // ferns under the pines and the birches, of the woods' floor), the mire its dwarf shrubs and
+        // the shore its grey alder, about a sixth of each, and the mire and the shore their sallows
+        // too; no ground keeps the rowan or the aspen; and each is as thickly grown as before
         let orn = cat.place("Örnsköldsvik").unwrap();
         let oc = orn.climate();
         let kept = |s: Site| names(&cat.common_plants(&oc, s));
         assert_eq!(kept(Site::Fresh), ["spruce", "pine", "birch"]);
-        assert_eq!(kept(Site::Rock), ["pine", "birch", "juniper", "bracken", "male and lady ferns"]);
+        assert_eq!(kept(Site::Rock), ["pine", "birch", "juniper", "bracken"]);
+        assert_eq!(names(&cat.under_kept_on(&oc, Site::Rock).iter().map(|&v| v > 0.0).collect::<Vec<_>>()), ["male and lady ferns"]);
         assert_eq!(kept(Site::Wet), ["spruce", "pine", "birch", "bog shrubs", "grey and goat willows"]);
         assert_eq!(kept(Site::Shore), ["spruce", "pine", "birch", "grey alder", "grey and goat willows"]);
         for s in Site::ALL {
@@ -5635,7 +5673,7 @@ mod tests {
     /// standing there already.
     #[test]
     fn a_plant_of_the_woods_floor_stands_under_the_trees() {
-        let cat = Catalogue::standard();
+        let cat = &Catalogue::read(&on_the_woods_floor(STANDARD, &[])).unwrap();
         let under = Catalogue::read(&on_the_woods_floor(STANDARD, &["hazel", "holly"])).unwrap();
         let at = |name: &str| cat.plants.iter().position(|p| p.name == name).unwrap();
         let (hazel, holly, oak) = (at("hazel"), at("holly"), at("oak"));
@@ -5677,12 +5715,35 @@ mod tests {
         let trees: f32 = shares_of(&under.living_kept_on(&london, Site::Fresh)).iter().zip(&under.plants).filter(|(_, p)| habit(p.form).floors()).map(|(v, _)| v).sum();
         let shares = under.under_shares_on(&london, Site::Fresh);
         assert!((shares.iter().sum::<f32>() - trees * (1.0 - kept.iter().fold(1.0, |left, ch| left * (1.0 - ch)))).abs() < 1e-5, "{shares:?}");
-        assert!(cat.under_shares_on(&london, Site::Fresh).iter().all(|&v| v == 0.0), "the standard catalogue's woods have no second layer");
+        assert!(cat.under_shares_on(&london, Site::Fresh).iter().all(|&v| v == 0.0), "with no plant of the woods' floor, no second layer");
         // a plant said to grow in the open is refused
         // (the row set among the standard catalogue's, whose lineages it is of)
         let row = format!("{STANDARD}\n[[plant]]\nname = \"x\"\nlineage = \"hazels\"\nform = \"hazel\"\ncover = 0.5\nsize = [1, 1]\n");
         assert!(Catalogue::read(&format!("{row}in = \"open\"\n")).unwrap_err().contains("woods"));
         assert_eq!(Catalogue::read(&format!("{row}in = \"woods\"\n")).unwrap().plants.last().unwrap().grows_in, Grows::InWoods);
+    }
+
+    /// The standard catalogue's woods' floor (`in = "woods"`): the holly and the hazel, the
+    /// rhododendrons of four lands and their wood ferns stand under the trees. Uppsala's,
+    /// Białowieża's and Quebec City's hollows kept no fern among their trees, too few of all that
+    /// grows there (`RARE`); under the trees they keep them, as London's ordinary ground keeps its
+    /// holly.
+    #[test]
+    fn the_woods_floor_keeps_its_ferns_under_the_trees() {
+        let (cat, none) = (Catalogue::standard(), Catalogue::read(&on_the_woods_floor(STANDARD, &[])).unwrap());
+        let floor: Vec<&str> = cat.plants.iter().filter(|p| p.grows_in == Grows::InWoods).map(|p| p.name.as_str()).collect();
+        let rhododendrons = ["rosebay and mountain laurel", "pacific rhododendron and salal", "japanese azaleas and rhododendrons", "dahurian rhododendron"];
+        let ferns = ["male and lady ferns", "christmas, cinnamon and ostrich ferns", "sword and lady ferns", "hard and shield ferns"];
+        assert_eq!(floor, [&["holly", "hazel"][..], &rhododendrons, &ferns].concat());
+        let row = |name: &str| cat.plants.iter().position(|p| p.name == name).unwrap();
+        for (name, fern) in [("Uppsala", ferns[0]), ("Białowieża", ferns[0]), ("Quebec City", ferns[1])] {
+            let (c, f) = (land(cat, name).climate(), row(fern));
+            assert!(!none.common_plants(&c, Site::Moist)[f], "{fern} kept among {name}'s trees before");
+            let under = cat.under_shares_on(&c, Site::Moist)[f];
+            assert!(cat.under_kept_on(&c, Site::Moist)[f] > 0.0 && under > 0.1, "{fern} under {name}'s trees: {under}");
+        }
+        let (london, holly) = (land(cat, "London").climate(), row("holly"));
+        assert!(!none.common_plants(&london, Site::Fresh)[holly] && cat.under_kept_on(&london, Site::Fresh)[holly] > 0.0);
     }
 
     /// An animal of which fewer than one would live to every ten square kilometres of a place's

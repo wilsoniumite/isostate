@@ -1261,12 +1261,13 @@ mod tests {
     }
 
     /// Coalbrookdale and Ouro Preto each grow their own trees by their ground: the oak and the ash
-    /// the gorge's woods, the birch and the hazel among them, the yew, the juniper and the hawthorn
+    /// the gorge's woods, the birch among them and the hazel and the holly under them (the woods'
+    /// floor's, `Grown::under`), the yew, the juniper and the hawthorn
     /// on the limestone's rock, the alder and the willow by the water; the Atlantic forest Ouro
     /// Preto's valleys, the candeia and the cerrado's trees its stony slopes, the canela-de-ema its
     /// ridges, the ipê among the forest, the macaúba and the jerivá (its palms), the embaúba and the
     /// tree ferns by its streams. What would be fewer than one in twenty of what grows on every
-    /// kind of ground is left out (`living::RARE`): Coalbrookdale's holly, aspen and rowan.
+    /// kind of ground is left out (`living::RARE`): Coalbrookdale's aspen and rowan.
     /// Coalbrookdale keeps the roe deer and the fox the year round, having no winter (its otters
     /// too few to a square kilometre, and left out: `living::SCARCE`); Ouro Preto the capybara and
     /// the collared peccary, the rest of the catalogue's animals being of other parts of the world
@@ -1281,15 +1282,15 @@ mod tests {
         let site = |x: f32, z: f32| crate::sites::site_at(&g, x, z, Waters::default());
         let grown = |name: &str| {
             let w = fair.wilds.iter().find(|w| w.name == name).unwrap();
-            let Grown { counts, sites, thicket, .. } = grow(w, cat, &look.palette, &g);
+            let Grown { counts, under, sites, thicket, .. } = grow(w, cat, &look.palette, &g);
             let station = cat.places[w.place].station();
             let cold = |x: f32, z: f32, s: Site| crate::sites::cold_at(&g, x, z, Some(s), station);
-            (counts, sites, animals(w, cat, &site, &|x, z| crate::sites::metres_at(&g, x, z), &sites, &cold, &thicket))
+            (counts, under, sites, animals(w, cat, &site, &|x, z| crate::sites::metres_at(&g, x, z), &sites, &cold, &thicket))
         };
         let n = |counts: &[usize], name: &str| counts[cat.plants.iter().position(|p| p.name == name).unwrap()];
         let said = |counts: &[usize]| cat.plants.iter().zip(counts).filter(|(_, c)| **c > 0).map(|(p, c)| format!("{} {c}", p.name)).collect::<Vec<_>>();
         let k = |name: &str| cat.animals.iter().position(|a| a.name == name).unwrap();
-        let (counts, sites, [summer, winter, year]) = grown("Coalbrookdale");
+        let (counts, under, sites, [summer, winter, year]) = grown("Coalbrookdale");
         assert!(year.beasts.is_empty(), "no dry season at Coalbrookdale");
         let s = said(&counts);
         eprintln!("Coalbrookdale: {}; {s:?}", kinds_of_ground(&sites));
@@ -1298,17 +1299,20 @@ mod tests {
         }
         let most = n(&counts, "oak").max(n(&counts, "ash"));
         assert!(counts.iter().all(|&c| c <= most), "{s:?}");
-        for name in ["oak", "beech", "ash", "birch", "hazel", "yew", "juniper", "hawthorn", "alder", "willow"] {
+        for name in ["oak", "beech", "ash", "birch", "yew", "juniper", "hawthorn", "alder", "willow"] {
             assert!(n(&counts, name) > 0, "no {name}: {s:?}");
         }
-        for name in ["holly", "aspen", "rowan", "spruce", "pine", "grey alder", "atlantic forest", "candeia", "olive and holm oak"] {
+        for name in ["hazel", "holly"] {
+            assert!(n(&counts, name) == 0 && n(&under, name) > 0, "{name} under the trees alone: {s:?} and under them {:?}", said(&under));
+        }
+        for name in ["aspen", "rowan", "spruce", "pine", "grey alder", "atlantic forest", "candeia", "olive and holm oak"] {
             assert_eq!(n(&counts, name), 0, "{name}: {s:?}");
         }
         assert!(summer.counts[k("roe deer")] > 0 && summer.counts[k("fox")] > 0 && summer.counts[k("otter")] == 0 && summer.counts[k("moose")] == 0, "{:?}", summer.counts);
         assert!(winter.beasts.is_empty(), "no winter at Coalbrookdale, so no winter's set");
         // (Ouro Preto's dry season, June to August, leaves its animals on their ground: all of
         // them of the whole year's set)
-        let (counts, sites, [rains, winter, summer]) = grown("Ouro Preto");
+        let (counts, _, sites, [rains, winter, summer]) = grown("Ouro Preto");
         assert!(rains.beasts.is_empty(), "Ouro Preto's animals the same the year round");
         let s = said(&counts);
         eprintln!("Ouro Preto: {}; {s:?}", kinds_of_ground(&sites));
@@ -1435,7 +1439,7 @@ mod tests {
     /// chances under them say (`Catalogue::under_kept_on`, and as far as its spots' cold leaves
     /// them, `Plant::thinned`), within three times the spread chance gives, and both of them; draws
     /// them as the slots have them (`Grown::under`), a fifth to a third of the way from the trunk
-    /// to the next slot (`under_at`); and with the standard catalogue grows none.
+    /// to the next slot (`under_at`); and with no plant of the woods' floor grows none.
     #[test]
     fn coalbrookdale_grows_hazel_and_holly_under_its_trees_where_they_are_of_the_woods_floor() {
         use crate::living::{habit, on_the_woods_floor, Grows, STANDARD};
@@ -1488,8 +1492,8 @@ mod tests {
         let at = |name: &str| cat.plants.iter().position(|p| p.name == name).unwrap();
         assert!(drawn[at("hazel")] > 100 && drawn[at("holly")] > 10, "hazel {}, holly {}", drawn[at("hazel")], drawn[at("holly")]);
         assert_eq!(grow(w, &cat, &look.palette, g).under, drawn);
-        let standard = Catalogue::standard();
-        each_slot(w, standard, &site, &pan, &cold, |slot| assert_eq!(slot.under, None));
+        let none = Catalogue::read(&on_the_woods_floor(STANDARD, &[])).unwrap();
+        each_slot(w, &none, &site, &pan, &cold, |slot| assert_eq!(slot.under, None));
         for (turn, out) in [(0.0, 0.0), (0.3, 1.0), (0.8, 0.5)] {
             let d = under_at(Vec2::ZERO, turn, out).length() * SLOTS as f32;
             assert!((0.2 - 1e-5..=0.35 + 1e-5).contains(&d), "{d}");
@@ -1795,7 +1799,7 @@ mod tests {
         assert!(!place.has_winter(), "none of its months under 2 °C");
         let site = |x: f32, z: f32| crate::sites::site_at(&g, x, z, place.waters());
         let cold = |x: f32, z: f32, s: Site| crate::sites::cold_at(&g, x, z, Some(s), place.station());
-        let Grown { counts, sites, thinned, thicket, blossom, .. } = grow(w, cat, &look.palette, &g);
+        let Grown { counts, under, sites, thinned, thicket, blossom, .. } = grow(w, cat, &look.palette, &g);
         let at = |name: &str| cat.plants.iter().position(|p| p.name == name).unwrap_or_else(|| panic!("no plant {name}"));
         let n = |name: &str| counts[at(name)];
         let said: Vec<String> = cat.plants.iter().zip(&counts).filter(|(_, c)| **c > 0).map(|(p, c)| format!("{} {c}", p.name)).collect();
@@ -1808,17 +1812,18 @@ mod tests {
         let all: usize = sites.iter().sum();
         let share = |s: Site| sites[s.index()] as f32 / all as f32;
         assert!(Site::ALL.iter().all(|&s| share(Site::Fresh) >= share(s)) && share(Site::Dry) > 0.1, "{}", kinds_of_ground(&sites));
-        // its own trees, each of them, and its ferns under them, the bracken on the open ground
-        // and the hard and shield ferns along the creeks, and none of another realm's; the manna
-        // gum or the messmate the most
-        let ours = ["messmate and scentbark", "manna gum and candlebark", "peppermints", "swamp gum and yarra gum", "blackwood", "silver and black wattle", "sheoaks"];
-        let ferns = ["southern bracken", "hard and shield ferns"];
-        for name in ours.into_iter().chain(ferns) {
+        // its own trees, each of them, and its ferns, the bracken on the open ground and the hard
+        // and shield ferns under the trees (the woods' floor), and none of another realm's; the
+        // manna gum or the messmate the most
+        let ours = ["messmate and scentbark", "manna gum and candlebark", "peppermints", "swamp gum and yarra gum", "blackwood", "silver and black wattle", "sheoaks", "southern bracken"];
+        for name in ours {
             assert!(n(name) > 0, "no {name}: {said:?}");
         }
-        for p in cat.plants.iter().filter(|p| !ours.contains(&p.name.as_str()) && !ferns.contains(&p.name.as_str())) {
+        for p in cat.plants.iter().filter(|p| !ours.contains(&p.name.as_str())) {
             assert_eq!(n(&p.name), 0, "{}: {said:?}", p.name);
         }
+        let floor: Vec<&str> = cat.plants.iter().zip(&under).filter(|(_, u)| **u > 0).map(|(p, _)| p.name.as_str()).collect();
+        assert_eq!(floor, ["hard and shield ferns"], "under the trees");
         let most = n("manna gum and candlebark").max(n("messmate and scentbark"));
         assert!(counts.iter().all(|&c| c <= most), "{said:?}");
         // as thickly grown as all of its plants would have it, the share of those left out given

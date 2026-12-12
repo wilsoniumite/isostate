@@ -411,11 +411,12 @@
 # ground goes to the plants kept there, so that the woods are no thinner. So
 # the High Coast keeps its spruce, pine and birch, the juniper on its rock, the
 # grey alder on its shores and the dwarf shrubs on its mires, but no rowan or
-# aspen; the Severn's gorge keeps its oak, ash, birch and hazel, the yew, the
-# juniper and the hawthorn on the limestone, and the alder and the willow by
-# the water, but no holly, aspen or rowan; and Ouro Preto keeps all eight of
-# its own, each only where it is common. The rest below are kept here as they
-# are, and come back as they were when those two are set to nought.
+# aspen; the Severn's gorge keeps its oak, ash and birch, the yew, the juniper
+# and the hawthorn on the limestone, and the alder and the willow by the water,
+# but no aspen or rowan (its hazel and holly stand under the trees, below); and
+# Ouro Preto keeps all eight of its own, each only where it is common. The rest
+# below are kept here as they are, and come back as they were when those two
+# are set to nought.
 #
 # A plant of the woods' floor (`in = "woods"`, as a flower's) takes no slot of
 # its own: it stands under a tree that makes a woods' floor (a broadleaf, a
@@ -424,7 +425,12 @@
 # that ground's share of woods' floor (living.rs `FLOOR`), and is judged rare
 # among the woods' floor's plants alone (living.rs `Catalogue::under_kept`).
 # So a hazel under one oak in four is kept however many oaks there are, and the
-# trees keep all their slots. `in = "open"` is a flower's alone.
+# trees keep all their slots. `in = "open"` is a flower's alone. Of the woods'
+# floor (round 101): the holly and the hazel; the wood ferns of Europe and
+# northern Asia, of eastern and of western North America, and of Victoria's
+# gullies; and the rhododendrons of the Appalachians, the Pacific coast, Japan
+# and Siberia. So Uppsala's, Białowieża's and Quebec City's damp hollows have
+# their ferns under the trees, which, too few among the trees, they had not.
 
 # The lowlands' rainforest of the Old World's tropics, the dipterocarps of
 # Singapore's: the Amazon has its own (Manaus's, at the end), and so names
@@ -770,6 +776,7 @@ dry_months = [0, 2]
 name = "holly"
 lineage = "hollies"
 form = "holly"
+in = "woods"
 cover = 0.05
 sites = { rock = 0.01, dry = 0.04, moist = 0.03, wet = 0, shore = 0 }
 size = [0.75, 1.1]
@@ -811,6 +818,7 @@ wetness = [0.45, 99]
 name = "hazel"
 lineage = "hazels"
 form = "hazel"
+in = "woods"
 cover = 0.5
 sites = { rock = 0.02, dry = 0.25, moist = 0.4, wet = 0.02, shore = 0.04 }
 size = [0.8, 1.15]
@@ -6737,6 +6745,7 @@ blooms = [6, 15]
 name = "rosebay and mountain laurel"
 lineage = "rhododendrons"
 form = "rhododendron"
+in = "woods"
 cover = 0
 sites = { rock = 0.15, dry = 0.25, moist = 0.6, shore = 0.25 }
 size = [0.8, 1.2]
@@ -6759,6 +6768,7 @@ blooms = [16, 22]
 name = "pacific rhododendron and salal"
 lineage = "rhododendrons"
 form = "rhododendron"
+in = "woods"
 cover = 0
 sites = { rock = 0.15, dry = 0.3, moist = 0.4, wet = 0.05, shore = 0.2 }
 size = [0.8, 1.2]
@@ -6782,6 +6792,7 @@ blooms = [12, 17]
 name = "japanese azaleas and rhododendrons"
 lineage = "rhododendrons"
 form = "rhododendron"
+in = "woods"
 cover = 0
 sites = { rock = 0.15, dry = 0.3, moist = 0.3, shore = 0.2 }
 size = [0.8, 1.2]
@@ -6803,6 +6814,7 @@ blooms = [12, 19]
 name = "dahurian rhododendron"
 lineage = "rhododendrons"
 form = "rhododendron"
+in = "woods"
 cover = 0
 sites = { rock = 0.15, dry = 0.35, moist = 0.05 }
 size = [0.7, 1.0]
@@ -7018,6 +7030,7 @@ dry_months = [0, 6]
 name = "male and lady ferns"
 lineage = "polypod ferns"
 form = "wood fern"
+in = "woods"
 cover = 0
 sites = { rock = 0.08, moist = 0.8, wet = 0.2, shore = 0.35 }
 size = [0.8, 1.2]
@@ -7045,6 +7058,7 @@ dry_months = [0, 2]
 name = "christmas, cinnamon and ostrich ferns"
 lineage = "polypod ferns"
 form = "wood fern"
+in = "woods"
 cover = 0
 sites = { rock = 0.08, moist = 0.8, wet = 0.2, shore = 0.35 }
 size = [0.8, 1.2]
@@ -7068,6 +7082,7 @@ dry_months = [0, 2]
 name = "sword and lady ferns"
 lineage = "polypod ferns"
 form = "wood fern"
+in = "woods"
 cover = 0
 sites = { rock = 0.08, moist = 0.8, wet = 0.2, shore = 0.35 }
 size = [0.8, 1.2]
@@ -7095,6 +7110,7 @@ dry_months = [0, 3]
 name = "hard and shield ferns"
 lineage = "polypod ferns"
 form = "wood fern"
+in = "woods"
 cover = 0
 sites = { rock = 0.08, moist = 0.8, wet = 0.2, shore = 0.35 }
 size = [0.8, 1.2]

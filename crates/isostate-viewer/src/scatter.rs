@@ -27,6 +27,7 @@ use isostate_gen::{Seed, Site};
 
 use crate::look::Look;
 use crate::meshkit::Builder;
+use crate::showcase::biomes::{under_at, UNDER};
 use crate::showcase::wilds::Thicket;
 use crate::wildlife::WildLand;
 use crate::replay::{self, Replay};
@@ -2008,27 +2009,43 @@ enum Wild {
 /// year of the leaves; nothing where the place grows nothing of the kind on that ground; and the
 /// island's own (`island`, by the island's years or its place's) where the catalogue has nothing
 /// for the place, and on the island of old. The slot's own numbers say which place along a cell's
-/// ragged edge, which plant and how large.
+/// ragged edge, which plant and how large. Under a wood's tree (`TreeKind::Wood`,
+/// `TreeKind::WoodConifer`) stands a plant of the woods' floor where its place grows one there
+/// (`woods::Woods::under`), beside its trunk as on the showcase's real places
+/// (`showcase::biomes::under_at`), by the slot's own numbers too.
 #[allow(clippy::too_many_arguments)]
 fn wild(woods: &mut Option<crate::woods::Woods>, thicket: &mut Option<Thicket>, g: &Ground, s: &Slot, p: Vec3, what: Wild, kind: TreeKind, tally: &mut TreeCensus, trees: &mut [Greenery; LEAF_GROUPS], lk: &Look, island: impl FnOnce(&mut Greenery)) {
     // (how many corners the year's trees had before it, for where it stands: below)
     let before = thicket.as_ref().map(|_| trees.each_ref().map(|t| t.parts().map(|b| b.pos.len())));
-    let grows = woods.as_mut().map_or(Grows::Island, |w| {
-        let Some(place) = w.place_at(s.x, s.z, ((s.v * 3.17).fract(), (s.u * 5.31).fract())) else { return Grows::Island };
-        let Some(site) = w.site(g, s.x, s.z, place) else { return Grows::Island };
-        match what {
+    // (more of the slot's own numbers, for what stands under a wood's tree)
+    let coin = |k: u32| crate::fields::hash3(s.x.to_bits(), s.z.to_bits(), k);
+    let (grows, under) = woods.as_mut().map_or((Grows::Island, None), |w| {
+        let Some(place) = w.place_at(s.x, s.z, ((s.v * 3.17).fract(), (s.u * 5.31).fract())) else { return (Grows::Island, None) };
+        let Some(site) = w.site(g, s.x, s.z, place) else { return (Grows::Island, None) };
+        let grows = match what {
             Wild::Tree(_) => w.tree(place, site, (s.u * 11.7).fract()),
             Wild::Bush => w.bush(place, site, (s.u * 17.3).fract()),
-        }
+        };
+        let under = match grows {
+            Grows::Plant { plant, place } if matches!(kind, TreeKind::Wood | TreeKind::WoodConifer) => w.under(place, site, plant, |u| coin((UNDER + u as i32) as u32)),
+            _ => None,
+        };
+        (grows, under)
     });
     match (grows, woods.as_ref()) {
         (Grows::Plant { plant: which, place }, Some(w)) => {
-            let (scale, coin) = match what {
+            let (scale, coin_size) = match what {
                 Wild::Tree(scale) => (scale, (s.v * 3.7).fract()),
                 Wild::Bush => (TYPICAL, s.v),
             };
-            let (one, year) = (w.drawn(which, coin, scale, s.u, s.yaw), g.conditions.leaf.of[place]);
+            let (one, year) = (w.drawn(which, coin_size, scale, s.u, s.yaw), g.conditions.leaf.of[place]);
             tally.add_form(kind, one.form, trees, |t| in_year(t, year, |t| w.draw(t, p, which, &one, lk)));
+            // the woods' second layer, beside the trunk, at its own size
+            if let Some(u) = under {
+                let at = under_at(Vec2::new(p.x, p.z), coin(1), coin(2));
+                let (below, one) = (ground(g, at.x, at.y), w.drawn(u, coin(3), TYPICAL, coin(4), coin(5)));
+                tally.add_form(kind, one.form, trees, |t| in_year(t, year, |t| w.draw(t, below, u, &one, lk)));
+            }
         }
         (Grows::Bare, _) => {}
         // (the island's bushes are green the year round, and go with the first group's evergreens)

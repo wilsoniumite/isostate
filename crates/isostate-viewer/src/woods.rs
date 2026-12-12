@@ -9,7 +9,9 @@
 //! (`Catalogue::living_kept_on`, the rare ones left out). A tree is one of those that stand tall
 //! (`TALL`) and a bush one of those that stand low; where no tall plant grows on the ground, the
 //! wood is of what does, and where the catalogue has nothing for the place at all, the island's
-//! own trees stand, as they did before.
+//! own trees stand, as they did before. Under a wood's trees stand the plants of its floor, the
+//! woods' second layer (`Woods::under`: the hazel and the holly under the oaks, the ferns and the
+//! rhododendrons), as on the showcase's real places.
 //!
 //! A spot's place is its cell's, as far ragged into its neighbours' as the ground's colours are
 //! (`conditions::Field::ragged`), so the trees of two places mix along their edge and do not
@@ -209,11 +211,13 @@ pub enum Grows {
 }
 
 /// What a place grows on one kind of ground: its tall plants and its low, each with its share of
-/// what they are together, added up (`choose`).
+/// what they are together, added up (`choose`); and the chances of the plants of its woods' floor
+/// under a tree that makes one (`Catalogue::under_kept_on`).
 #[derive(Clone, Debug, Default)]
 struct OnGround {
     tall: Vec<(usize, f32)>,
     low: Vec<(usize, f32)>,
+    under: Vec<f32>,
     /// whether the place grows anything on any ground
     lives: bool,
 }
@@ -289,7 +293,7 @@ impl<'a> Woods<'a> {
         self.known.entry((place, site.index())).or_insert_with(|| {
             let shares = shares_of(&cat.living_kept_on(&c, site));
             let of = |t: bool| shares.iter().enumerate().filter(|&(i, &s)| s > 0.0 && tall[i] == t).map(|(i, &s)| (i, s)).collect();
-            OnGround { tall: of(true), low: of(false), lives }
+            OnGround { tall: of(true), low: of(false), under: cat.under_kept_on(&c, site), lives }
         })
     }
 
@@ -319,6 +323,16 @@ impl<'a> Woods<'a> {
             None if on.lives => Grows::Bare,
             None => Grows::Island,
         }
+    }
+
+    /// What stands under a wood's tree (`plant`, of the catalogue's, at `place`) on its kind of
+    /// ground: a plant of the woods' floor that grows there, each as often as it does under the
+    /// trees there, or nothing; nothing under a tree that makes no floor (`Catalogue::under`). Each
+    /// plant of the floor goes by its own number (`coin`, by its place in the catalogue).
+    pub fn under(&mut self, place: usize, site: Site, plant: usize, coin: impl Fn(usize) -> f32) -> Option<usize> {
+        let cat = self.cat;
+        let on = self.ground(place, site);
+        cat.under(plant, &on.under, coin)
     }
 
     /// The catalogue's plant drawn at a slot: its form, and a size between its least and its most
@@ -502,6 +516,37 @@ mod tests {
                 assert!(!w.tall[plant]);
             }
         }
+    }
+
+    /// Under a game's wood's tree stands a plant of its floor where its place grows one there,
+    /// each as often as it does under the trees there (`Catalogue::under_kept_on`), and the same
+    /// for the same numbers; nothing under a plant that makes no floor, and nothing where the
+    /// place has no plant of the woods' floor: Coalbrookdale's oaks have their hollies and hazels
+    /// under them, its heath nothing, and Svalbard's tundra nothing at all.
+    #[test]
+    fn a_game_s_wood_has_its_floor_under_its_trees() {
+        let (cat, look) = (Catalogue::standard(), Look::standard());
+        let field = land_of(&["Coalbrookdale", "Svalbard"]);
+        let mut w = Woods::of(&field, cat, &look).unwrap();
+        let (oak, heath) = (plant_named("oak"), plant_named("heath and gorse"));
+        let shares = shares_of(&cat.under_kept_on(&field.places[0].climate(), Site::Fresh));
+        let n = 4000;
+        let mut count = vec![0usize; cat.plants.len()];
+        for i in 0..n {
+            let coin = |p: usize| crate::fields::hash3(i, p as u32, 11);
+            if let Some(u) = w.under(0, Site::Fresh, oak, coin) {
+                assert_eq!(cat.plants[u].grows_in, crate::living::Grows::InWoods, "{}", cat.plants[u].name);
+                assert_eq!(w.under(0, Site::Fresh, oak, coin), Some(u));
+                count[u] += 1;
+            }
+            assert_eq!(w.under(0, Site::Fresh, heath, coin), None);
+            assert_eq!(w.under(1, Site::Fresh, oak, coin), None);
+        }
+        for (i, &want) in shares.iter().enumerate() {
+            let got = count[i] as f32 / n as f32;
+            assert!((got - want).abs() < 0.03, "{}: {got} under the oaks for a share of {want}", cat.plants[i].name);
+        }
+        assert!(count[plant_named("hazel")] > 0 && count[plant_named("holly")] > 0);
     }
 
     /// A tree goes into its year's group's meshes; where its leaves are out the year round, its

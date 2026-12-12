@@ -298,8 +298,8 @@ mod tests {
 
     /// A district leaves out a plant that would be fewer than one in twenty of its plants
     /// (`living::RARE`; Lexi, 7 December 2026: "a few of the trees in some biomes"): London's grows
-    /// its oak, beech, ash, birch and hazel and none of the seven kinds that would each be about a
-    /// hundredth, Singapore's its giant alone (the palm and the tree fern left out, and Brazil's
+    /// its oak, beech, ash and birch, the holly and the hazel under them (the woods' floor, judged
+    /// among its own plants), and none of the seven kinds that would each be about a hundredth, Singapore's its giant alone (the palm and the tree fern left out, and Brazil's
     /// Atlantic forest and embaúba not of its part of the world: `Plant::realms`),
     /// Rome's its pines, olives, cypresses and lentisk, Yakutsk's its larch and birch, Astrakhan's its
     /// camelthorn and its wormwoods (the sands' saxaul and calligonum too few beside them since the
@@ -315,7 +315,7 @@ mod tests {
             (4, &["camelthorn", "desert wormwoods"][..]),
             // (Rome's coast's macchia has Doñana's lentisk)
             (5, &["mediterranean pine", "olive and holm oak", "cypress", "lentisk"][..]),
-            (6, &["oak", "beech", "ash", "birch", "hazel"][..]),
+            (6, &["oak", "beech", "ash", "birch", "holly", "hazel"][..]),
             (7, &["larch", "birch"][..]),
         ] {
             let name = b.districts[d].name(cat);
@@ -325,7 +325,9 @@ mod tests {
             // as thickly as all its plants would grow: give or take four times the spread of a
             // count of so many slots
             let share: f32 = cat.shares(&cat.places[b.districts[d].place].climate()).iter().sum();
-            let (drawn, would) = (counts.iter().sum::<usize>() as f32, share * slots);
+            // (of the slots' own plants: those under the trees are on top of them)
+            let first: usize = counts.iter().zip(&cat.plants).filter(|(_, p)| p.grows_in != crate::living::Grows::InWoods).map(|(n, _)| n).sum();
+            let (drawn, would) = (first as f32, share * slots);
             let spread = (would * (1.0 - share)).sqrt();
             assert!((drawn - would).abs() < 4.0 * spread + 2.0, "{name}: {drawn} drawn, {would:.0} would be");
         }
