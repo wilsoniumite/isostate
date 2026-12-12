@@ -1291,28 +1291,15 @@ fn step(world: &mut World, sc: &mut Script) {
                 frame = true;
             }
             Step::Season(s) => {
-                // at the showcase its card holds the season (and sets the materials' by it)
-                if let Some(mut show) = world.get_resource_mut::<crate::showcase::stage::Showcase>() {
-                    show.season = s;
-                } else if let Some(mut sm) = world.get_resource_mut::<crate::SeasonMats>() {
-                    sm.forced = Some(s);
-                }
+                crate::season_hold::pin(world, s);
                 println!("script: season: held at {s}");
                 frame = true;
             }
             Step::Go(words) => {
-                let Some(show) = world.get_resource::<crate::showcase::stage::Showcase>() else {
-                    fail(&format!("go:{words}: go is for the showcase (--showcase)"))
-                };
-                let Some(i) = crate::showcase::find::find(&show.found, &words) else {
-                    fail(&format!("go:{words}: nothing at the showcase is called that; --showcase --list lists everything there"))
-                };
-                let ((x, z), d) = crate::showcase::find::camera_on(&show.found[i]);
-                println!("script: go: {}", crate::showcase::find::full_name(&show.found, i));
-                let y = world::height_at(&world.resource::<Data>().g, x, z).max(0.0);
-                let mut o = world.resource_mut::<Orbit>();
-                o.target = Vec3::new(x, y, z);
-                o.dist = d;
+                match crate::showcase::stage::aim(world, &words) {
+                    Ok(name) => println!("script: go: {name}"),
+                    Err(e) => fail(&e),
+                }
                 frame = true;
             }
             Step::Scroll(px) => {

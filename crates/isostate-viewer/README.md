@@ -513,6 +513,22 @@ ISOSTATE_FRAMES_PLAN="key:Space;settle;wait:2;seg:calm;wait:4;seg:warm;speed:fas
 
 `ISOSTATE_HANDOVER=whole` sends a year's scenery to the card in one frame, as the game did before, to set beside the hand-over; `strict` keeps the budget's first rule; `step:SECONDS` sends one mesh every so many seconds, slowly enough for `queue:N` and `shot:PATH` to take a picture of a year half arrived. F3 shows the frame strip in any run. A scripted run (`--script`) keeps the main thread's half of the recorder as a meter, which `sample` and `print` read; with the recorder off nothing of it is left but a flag read in sixteen systems and a look for F3 (the standard shots take the same time with it in the app as without). `docs/probes/dx-smooth.md` says what was measured and what the stages after this one are.
 
+### Measuring a frame on your machine
+
+`--measure` measures the frames of the machine the game is played on, as someone would see them. It opens a window as any run does, then goes by itself through a set of views, lets each settle, holds it for six seconds, and closes, in about two minutes. Leave the window in front and do not touch it until it has closed:
+
+```bash
+cargo run -p isostate-viewer --release -- --showcase --measure
+```
+
+```bash
+cargo run -p isostate-viewer --release -- --new --measure
+```
+
+The first goes round the showcase: the land of biomes, the real places with their flowers out (Pittsburgh in May, Doñana in April, Sundarbans, Manaus, Örnsköldsvik in its snow), the farms and the houses, and all the real places from afar. The second starts a new game on island 7 and looks at the island from afar, at the first town from where a game opens and from close by, and at a dozen seconds of years going by at the fast speed. Each writes `frames-DAY-TIME.txt`, with a `.csv` of every frame beside it, in the notes folder (`notes` in the saved games' folder, see "A note in your words": on Windows `%APPDATA%\Isolated State\saves\notes\`), and says where. The frames are not held to the screen's rate while it measures, so that a frame's time is the work in it and not the wait for the screen.
+
+The text ends with a table, a line for each view: the middle frame's time and the frames a second it makes, the slowest frame of twenty, and the time of the three that work side by side on a frame (the main thread, which runs the game and the camera; the render thread, which hands the picture to the graphics card; and the card itself) with the slowest of the three, which is what holds the frame up. Above it each view has its own lines, and among them the card's time pass by pass, the largest first: `main_opaque_pass_3d` is the ground, the trees and the houses, and the flowers are part of the ground's; `early prepass` is the depth drawn before it, and `bloom`, `ssao` and `smaa` are the glow, the shading in corners and the smoothing of edges, which cost the same whatever is in view. The card's own time needs a card and a driver that can time their work (Vulkan or DirectX 12 can, on most cards); where it cannot, the text says so and the table leaves it out. With `ISOSTATE_FRAMES_TRY=noflowers` beside it the ground is drawn with no flowers, so two runs set side by side say what the flowers cost on that card.
+
 ### Checking the ground shader against the CPU
 
 The class of every parcel is decided on the CPU and handed to the ground shader in a texture (see "The lie of the land" below), so the two cannot disagree about a parcel. What the shader still works out for itself is which parcel a pixel is in and how the edges of wood and heath lean, and there it must agree with `world.rs`, which places the trees and houses. To check, write the CPU's class under every pixel of some views, shoot the same views with the ground in flat class colours, and compare:

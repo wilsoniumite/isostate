@@ -55,6 +55,24 @@ impl Showcase {
     }
 }
 
+/// The camera on the thing the words name, where `--go` puts it (find.rs `camera_on`): a script's
+/// `go:` and a frame recorder's plan's (frames.rs). Its full name, or why there is none.
+pub fn aim(world: &mut World, words: &str) -> Result<String, String> {
+    let Some(show) = world.get_resource::<Showcase>() else {
+        return Err(format!("go:{words}: go is for the showcase (--showcase)"));
+    };
+    let Some(i) = super::find::find(&show.found, words) else {
+        return Err(format!("go:{words}: nothing at the showcase is called that; --showcase --list lists everything there"));
+    };
+    let ((x, z), d) = super::find::camera_on(&show.found[i]);
+    let name = super::find::full_name(&show.found, i);
+    let y = crate::world::height_at(&world.resource::<Data>().g, x, z).max(0.0);
+    let mut o = world.resource_mut::<Orbit>();
+    o.target = Vec3::new(x, y, z);
+    o.dist = d;
+    Ok(name)
+}
+
 impl Clone for Orbit {
     fn clone(&self) -> Orbit {
         Orbit { target: self.target, yaw: self.yaw, pitch: self.pitch, dist: self.dist, floor: self.floor }

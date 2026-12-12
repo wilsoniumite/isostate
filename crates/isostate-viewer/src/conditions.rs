@@ -220,7 +220,20 @@ pub fn image(field: &Field, cat: &Catalogue, cover: &GroundCover) -> Image {
     let (tw, th, data) = if field.is_empty() {
         (1, 1, half(&[[0.0; 4]]))
     } else {
-        let per: Vec<[[f32; 4]; LAYERS]> = field.places.iter().map(|p| layers(p, cat, cover)).collect();
+        // (`ISOSTATE_FRAMES_TRY=noflowers` leaves the flowers out, the shader reading none, to price
+        // them: frames.rs)
+        let no_flowers = std::env::var("ISOSTATE_FRAMES_TRY").is_ok_and(|t| t.split(',').any(|t| t.trim() == "noflowers"));
+        let per: Vec<[[f32; 4]; LAYERS]> = field
+            .places
+            .iter()
+            .map(|p| {
+                let mut l = layers(p, cat, cover);
+                if no_flowers {
+                    l[0][2] = 0.0;
+                }
+                l
+            })
+            .collect();
         let (w, h) = (field.w, field.h);
         // a row to each place laid with each share of its own, and each cell's row
         let mut rows: Vec<(usize, f32)> = Vec::new();

@@ -139,6 +139,9 @@ struct Args {
     time: Option<f32>,
     /// the most frames a second for this run, not kept (`--fps`; pace.rs)
     fps: Option<pace::Cap>,
+    /// measure the frames at set views with the frame recorder, write what it finds in the notes
+    /// folder, and stop (`--measure`; frames.rs `measure_plan`)
+    measure: bool,
     /// how many times taller the hills are drawn than the game draws them (`--relief`;
     /// `newland::relief`): 1 unless given
     relief: f32,
@@ -333,6 +336,13 @@ it was left, behind a short card (Go on, or Begin again). --family plays the fam
   --fps 30|60|screen   the most frames a second, for this run (the help card's choice is kept;
                        60 unless chosen); 30 while the clock is stopped and nothing is touched,
                        10 while the window is behind others
+  --measure            measure how long a frame takes on this machine: the window goes to a
+                       few set views (with --showcase the real places with the most on them;
+                       in a game the island from afar, its first town and years going by),
+                       counts each one's frames for six seconds, with no frame cap and no
+                       waiting for the screen, and stops: a table of them is printed and kept
+                       with the notes (frames-DAY-TIME.txt), with the graphics card's own time
+                       where it can give it. Leave the window in front until it closes
   --relief R           draw the hills R times taller (1 to 3; 1 as the game comes). The
                        simulation keeps true heights, and every number shown is true
   --at X,Z             where the camera looks, in map cells
@@ -537,6 +547,7 @@ fn parse(v: &[String]) -> Result<Args, String> {
         wait: None,
         time: None,
         fps: None,
+        measure: false,
         relief: 1.0,
         strip: None,
         crop: None,
@@ -615,6 +626,7 @@ fn parse(v: &[String]) -> Result<Args, String> {
             "--dist" => { a.dist = Some(number(opt, &next(i)?)?); i += 1; }
             "--frames" => { a.frames = number(opt, &next(i)?)?; i += 1; }
             "--wait" => { a.wait = Some(number(opt, &next(i)?)?); i += 1; }
+            "--measure" => a.measure = true,
             "--fps" => {
                 let w = next(i)?;
                 a.fps = Some(pace::Cap::parse(&w).ok_or_else(|| format!("{opt}: {w} is not a cap: 30, 60 or screen"))?);
@@ -821,6 +833,9 @@ fn parse(v: &[String]) -> Result<Args, String> {
     }
     if a.strip.is_some() && a.script.is_some() {
         return Err("--strip is for --shot, --view and --shots: a script takes its moments with time:SECONDS and shot:PATH steps".into());
+    }
+    if a.measure && (a.script.is_some() || a.shots.is_some() || a.shot.is_some() || !a.views.is_empty()) {
+        return Err("--measure measures the frames of a window someone would play in: it does not go with --script, --shot, --view or --shots".into());
     }
     if (a.strip.is_some() || a.crop.is_some()) && a.shot.is_none() && a.views.is_empty() && a.shots.is_none() && a.script.is_none() {
         return Err("--strip and --crop shape the pictures this run takes: give --shot, --view or --shots with them (or --crop with --script)".into());
@@ -1621,7 +1636,8 @@ fn main() {
         app.add_plugins(window_icon::plugin);
     }
     // fewer frames: a cap, fewer while nothing moves and while the window is behind (pace.rs; Lexi 109)
-    pace::plugin(&mut app, args.fps, !headless);
+    // (a measure is of the frames as fast as they come: no cap, and nobody's hand to wait for)
+    pace::plugin(&mut app, args.fps, !headless && !args.measure);
     // the island's season held by hand, from the help card (season_hold.rs; Lexi 114)
     app.add_plugins(season_hold::plugin);
     // the frame's systems one after another, which is cheaper for so many small ones (pace.rs)
@@ -1736,7 +1752,7 @@ fn main() {
     }
     // the frame recorder (frames.rs): asked for by ISOSTATE_FRAMES, and kept as a meter with
     // nothing written where a scripted run or ISOSTATE_TIMING will ask what the frames cost
-    frames::add(&mut app, args.script.is_some() || timing());
+    frames::add(&mut app, args.script.is_some() || timing(), args.measure);
     bare::add(&mut app, args.bare);
     let exit = app.run();
     if let Some(w) = watching {
@@ -4664,7 +4680,7 @@ mod tests {
         // asking for the list
         assert_eq!(args("--help").err().unwrap(), "");
         // the list names every option the reader knows
-        for opt in ["--new", "--seed", "--landfall", "--settlers", "--ideas-by-sea", "--load", "--save", "--keep", "--sandbox", "--family", "--families", "--to", "--advance", "--demo", "--year", "--size", "--at", "--look", "--yaw", "--pitch", "--dist", "--no-tilt", "--season", "--pick", "--overlay", "--describe", "--probe", "--xray", "--bare", "--town", "--view", "--shot", "--wait", "--frames", "--time", "--fps", "--relief", "--strip", "--crop", "--ground-debug", "--class-map", "--script", "--shots", "--land-shots", "--shots-compare", "--shots-note", "--compare-shots", "--compare", "--lab", "--out", "--tilt", "--loupe", "--turn", "--census", "--places", "--version", "--help", "--start-page", "--page-shot", "--carry-planets"] {
+        for opt in ["--new", "--seed", "--landfall", "--settlers", "--ideas-by-sea", "--load", "--save", "--keep", "--sandbox", "--family", "--families", "--to", "--advance", "--demo", "--year", "--size", "--at", "--look", "--yaw", "--pitch", "--dist", "--no-tilt", "--season", "--pick", "--overlay", "--describe", "--probe", "--xray", "--bare", "--town", "--view", "--shot", "--wait", "--frames", "--time", "--fps", "--measure", "--relief", "--strip", "--crop", "--ground-debug", "--class-map", "--script", "--shots", "--land-shots", "--shots-compare", "--shots-note", "--compare-shots", "--compare", "--lab", "--out", "--tilt", "--loupe", "--turn", "--census", "--places", "--version", "--help", "--start-page", "--page-shot", "--carry-planets"] {
             assert!(USAGE.contains(opt), "the usage text leaves out {opt}");
         }
     }

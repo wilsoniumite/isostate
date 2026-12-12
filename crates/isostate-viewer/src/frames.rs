@@ -16,10 +16,15 @@
 //!                                    or 4 if one is and a "calm" segment, in which nothing is asked
 //!                                    of the game, shows the machine was busy with something else
 //!     ISOSTATE_FRAMES_TRY=instances  trees as things of their own, to price that way of drawing them
+//!     ISOSTATE_FRAMES_TRY=noflowers  the real places' flowers of the ground left out of the ground's
+//!                                    shader (conditions.rs `image`), to price them
 //!     ISOSTATE_FRAMES_CHUNKS=1750-1760
 //!                                    no window: how much of a year's scenery differs from the year before
 //!     ISOSTATE_FRAMES_STRIP=1|off    the strip up from the start, or not in the app at all
 //!     F3                             the frame-time strip, in any run (no variable needed)
+//!     --measure                      all of it at once, for a player's own machine: the recorder,
+//!                                    a plan of set views (`measure_plan`), no waiting for the
+//!                                    screen, the files in the notes folder, and a short table
 //!
 //! (`ISOSTATE_HANDOVER=whole` is handover.rs's: a year's scenery to the
 //! renderer in one frame, as it went before, to set beside the hand-over.)
@@ -43,6 +48,15 @@
 //! shed, `P` a panel was opened or closed, `R` a panel's content changed, `O`
 //! the map view changed, `D` a decision opened). W and C are `Shown::swaps`,
 //! which `rebuild_year` counts; H is `HandOver::sent`.
+//!
+//! `gpu_ms` is the graphics card's own time on a frame, from its clock, where it has one that the
+//! engine can read (timestamp queries: on Vulkan and DirectX 12, not on Metal or with OpenGL): the
+//! sum of the passes the engine times (Bevy's `RenderDiagnosticsPlugin`, added with the recorder),
+//! the shadows, the opaque things, among them the ground's shader, the see-through ones, the
+//! interface and the rest. It comes back from the card a frame or two late, and is put on the frame
+//! it came back in; within a segment of a few seconds that makes no difference. The summary gives
+//! each pass's share too. A frame can go no quicker than the slowest of the three that work side by
+//! side: the main thread (its schedules and the extract), the render thread, and the card.
 //!
 //! `work_ms` is the frame's cost with the screen left out: what the main thread
 //! did (schedules and extract) and then what the render thread did for the same
@@ -90,6 +104,10 @@
 //!                         or fewer still wait (with ISOSTATE_HANDOVER=step:1 there is a second
 //!                         between one mesh and the next: time for a picture of a year half arrived)
 //!     shot:PATH           save a picture of what is on screen, and say what was still waiting
+//!     go:NAME             at the showcase, the camera on the thing NAME names, as --go does
+//!     near:DIST           the camera DIST off what it looks at, still looking at it
+//!     season:PHASE        hold the island in a season, 0 midwinter and 0.5 midsummer (at the
+//!                         showcase, as its card's slider does)
 //!     quit                write the files and stop (the end of the plan does the same)
 //!
 //! While a plan runs, a decision that opens is given its default and the clock
@@ -244,11 +262,24 @@ struct Frame {
     /// how long the year that arrived this frame took to come from the simulation
     sim_ms: f32,
     marks: String,
+    /// the graphics card's own time on each pass of the engine's that came back this frame
+    /// (`Recorder::passes` names them), for a frame a frame or two before
+    gpu: Vec<(usize, f32)>,
 }
 
 impl Frame {
     fn render_ms(&self) -> f32 {
         self.render.map_or(0.0, |r| r.iter().sum())
+    }
+
+    /// The card's own time on a frame, where one came back in this one.
+    fn gpu_ms(&self) -> Option<f32> {
+        (!self.gpu.is_empty()).then(|| self.gpu.iter().map(|g| g.1).sum())
+    }
+
+    /// The render thread's own work, its wait for the screen left out.
+    fn render_work_ms(&self) -> Option<f32> {
+        self.render.map(|r| r.iter().sum::<f32>() - r[4])
     }
 
     /// The frame's cost with the wait for the screen left out: its schedules,
@@ -307,6 +338,13 @@ struct Recorder {
     swap_longest: Option<f32>,
     /// the frame in hand did a scripted check's work, not the game's (`aside`)
     aside: bool,
+    /// the engine's passes the card has timed, by the names it gives them, and when the last of
+    /// their times came back
+    passes: Vec<String>,
+    gpu_seen: Option<bevy::platform::time::Instant>,
+    /// the graphics adapter, as the run found it, and the window's size in pixels when last seen
+    adapter: Option<String>,
+    window: Option<(u32, u32)>,
 }
 
 /// What the last whole frame cost the main thread, for a scripted run's `sample`.
@@ -463,7 +501,9 @@ fn chunk_report(data: &Data, look: &crate::look::Look, spec: &str) {
 /// `ISOSTATE_FRAMES_PLAN` the plan that drives the run. `meter` asks for the
 /// main thread's half of the recorder where no file is asked for: a scripted
 /// run's `sample` and `print`, and `ISOSTATE_TIMING`, read their frames from it.
-pub fn add(app: &mut App, meter: bool) {
+/// `measure` (`--measure`) asks for the recorder with a plan of its own, the
+/// files in the notes folder, and no waiting for the screen.
+pub fn add(app: &mut App, meter: bool, measure: bool) {
     if let Ok(spec) = std::env::var("ISOSTATE_FRAMES_CHUNKS") {
         chunk_report(app.world().resource::<Data>(), &app.world().resource::<crate::look::TheLook>().0, &spec);
         std::process::exit(0);
@@ -473,7 +513,15 @@ pub fn add(app: &mut App, meter: bool) {
     if std::env::var("ISOSTATE_FRAMES_STRIP").as_deref() != Ok("off") {
         app.init_resource::<Strip>().add_systems(Last, strip_draw);
     }
-    let plan = std::env::var("ISOSTATE_FRAMES_PLAN").ok().filter(|s| !s.is_empty());
+    // --measure: the views of `measure_plan`, the files beside the player's notes
+    let measuring = measure.then(|| {
+        let (day, time) = crate::note::day_and_time(crate::saves::now());
+        let out = crate::saves::notes().join(format!("frames-{day}-{}", time.replace(':', ""))).to_string_lossy().into_owned();
+        let plan = measure_plan(app.world());
+        eprintln!("measure: {} views of {MEASURE_SECS} seconds each, after each has settled; leave the window in front and untouched until it closes", plan.matches("seg:").count());
+        (out, plan)
+    });
+    let plan = measuring.as_ref().map(|m| m.1.clone()).or_else(|| std::env::var("ISOSTATE_FRAMES_PLAN").ok().filter(|s| !s.is_empty()));
     if let Some(steps) = &plan {
         match parse(steps) {
             Ok(steps) => {
@@ -495,6 +543,8 @@ pub fn add(app: &mut App, meter: bool) {
             "instances" => {
                 app.add_systems(Update, try_instances);
             }
+            // (taken up where the ground's field is laid for its shader: conditions.rs `image`)
+            "noflowers" => eprintln!("ISOSTATE_FRAMES_TRY: the real places' flowers of the ground are left out of the ground's shader"),
             // (the probe's other tries are built now, or gone: see docs/probes/dx-smooth.md)
             "nobounds" | "renderonly" => eprintln!("ISOSTATE_FRAMES_TRY: {t} is how the game is now, and is no longer a try"),
             "slices" => eprintln!("ISOSTATE_FRAMES_TRY: the squares are not in this build; the year's meshes go one a frame under a budget (handover.rs), and the prototype that cut them is in frames.rs as of 9dae4ab"),
@@ -504,7 +554,9 @@ pub fn add(app: &mut App, meter: bool) {
     let mut present = String::from("none (no window: the picture is drawn off screen, thirty frames a second)");
     let mut q = app.world_mut().query_filtered::<&mut Window, With<bevy::window::PrimaryWindow>>();
     let windowed = if let Some(mut w) = q.iter_mut(app.world_mut()).next() {
-        match std::env::var("ISOSTATE_FRAMES_PRESENT").as_deref() {
+        // (a measure is of what the frame costs, not of how often the screen takes one)
+        let asked_mode = if measure { Ok("novsync".to_string()) } else { std::env::var("ISOSTATE_FRAMES_PRESENT") };
+        match asked_mode.as_deref() {
             Ok("novsync") => w.present_mode = bevy::window::PresentMode::AutoNoVsync,
             Ok("vsync") => w.present_mode = bevy::window::PresentMode::AutoVsync,
             _ => {}
@@ -514,11 +566,15 @@ pub fn add(app: &mut App, meter: bool) {
     } else {
         false
     };
-    let out = asked();
+    let out = measuring.map(|m| m.0).or_else(asked);
     if out.is_none() && !meter {
         return;
     }
     ON.store(true, Relaxed);
+    // the card's own time on each of the engine's passes, where it can say (`gpu_ms`)
+    if out.is_some() {
+        app.add_plugins(bevy::render::diagnostic::RenderDiagnosticsPlugin);
+    }
     let pools = format!(
         "{} hardware threads; Bevy's pools: compute {}, async compute {}, io {}; rayon {}",
         std::thread::available_parallelism().map_or(0, |n| n.get()),
@@ -540,7 +596,7 @@ pub fn add(app: &mut App, meter: bool) {
     let now = Instant::now();
     let world = app.world_mut();
     let (meshes, images) = (world.resource::<Messages<AssetEvent<Mesh>>>().get_cursor(), world.resource::<Messages<AssetEvent<Image>>>().get_cursor());
-    world.insert_resource(Recorder { out, t0: now, begun: now, stamps: [now; MAIN_PARTS.len() - 1], cur: None, frames: Vec::new(), segs: vec!["warm-up".into()], seen: None, meshes, images, windowed, about, written: false, build_began: None, longest: 0.0, swap: None, swap_longest: None, aside: false });
+    world.insert_resource(Recorder { out, t0: now, begun: now, stamps: [now; MAIN_PARTS.len() - 1], cur: None, frames: Vec::new(), segs: vec!["warm-up".into()], seen: None, meshes, images, windowed, about, written: false, build_began: None, longest: 0.0, swap: None, swap_longest: None, aside: false, passes: Vec::new(), gpu_seen: None, adapter: None, window: None });
 
     // the main thread: a stamp before First, after PreUpdate, Update and PostUpdate, and after Last
     let mut order = app.world_mut().resource_mut::<MainScheduleOrder>();
@@ -833,6 +889,7 @@ fn end(world: &mut World) {
         f.building = n.building;
         f.cam = n.cam != was.cam;
         f.dist = orbit.dist;
+        gpu_times(world, &mut rec, &mut f);
         rec.cur = Some(f);
         // the window was closed, or the script ended: say what was seen
         let leaving = !world.resource::<Messages<AppExit>>().is_empty();
@@ -845,6 +902,40 @@ fn end(world: &mut World) {
             }
         }
     });
+}
+
+/// The card's own times that came back this frame (`gpu_ms`): the engine's passes themselves, not
+/// the spans it times within them, each a frame or two late. And the adapter, once, and the window.
+fn gpu_times(world: &mut World, rec: &mut Recorder, f: &mut Frame) {
+    if let Some(store) = world.get_resource::<bevy::diagnostic::DiagnosticsStore>() {
+        let mut newest = rec.gpu_seen;
+        for d in store.iter() {
+            let mut path = d.path().as_str().split('/');
+            let (Some("render"), Some(pass), Some("elapsed_gpu"), None) = (path.next(), path.next(), path.next(), path.next()) else { continue };
+            let Some(m) = d.measurement() else { continue };
+            if rec.gpu_seen.is_some_and(|t| m.time <= t) {
+                continue;
+            }
+            newest = Some(newest.map_or(m.time, |t| t.max(m.time)));
+            let i = rec.passes.iter().position(|p| p == pass).unwrap_or_else(|| {
+                rec.passes.push(pass.to_string());
+                rec.passes.len() - 1
+            });
+            f.gpu.push((i, m.value as f32));
+        }
+        rec.gpu_seen = newest;
+    }
+    if rec.adapter.is_none() {
+        if let Some(info) = world.get_resource::<bevy::render::renderer::RenderAdapterInfo>() {
+            let timed = world.get_resource::<bevy::render::renderer::RenderDevice>().is_some_and(|d| d.features().contains(bevy::render::settings::WgpuFeatures::TIMESTAMP_QUERY));
+            let cannot = if timed { "" } else { "; it cannot time its own work, so the card's time is not measured" };
+            rec.adapter = Some(format!("{} ({:?}, {:?}, driver {}){cannot}", info.name, info.backend, info.device_type, info.driver));
+        }
+    }
+    let mut q = world.query_filtered::<&Window, With<bevy::window::PrimaryWindow>>();
+    if let Some(w) = q.iter(world).next() {
+        rec.window = Some((w.physical_width(), w.physical_height()));
+    }
 }
 
 // ------------------------------------------------------------------ the summary
@@ -966,6 +1057,67 @@ impl Limits {
     }
 }
 
+/// The middle of what took these frames' times give, or none where none do.
+fn middle(mut v: Vec<f32>) -> Option<f32> {
+    v.sort_by(f32::total_cmp);
+    (!v.is_empty()).then(|| centile(&v, 0.5))
+}
+
+/// Each pass the card timed in these frames, and its middle time, the largest first.
+fn passes(names: &[String], fs: &[&Frame]) -> Vec<(String, f32)> {
+    let mut by: Vec<(String, f32)> = names
+        .iter()
+        .enumerate()
+        .filter_map(|(i, name)| Some((name.clone(), middle(fs.iter().flat_map(|f| f.gpu.iter().filter(|g| g.0 == i).map(|g| g.1)).collect())?)))
+        .collect();
+    by.sort_by(|a, b| b.1.total_cmp(&a.1));
+    by
+}
+
+/// The segments at a glance, but the warm-up: the middle frame of each, and the middle of each of
+/// the three that work side by side on a frame, the main thread (its schedules and the extract), the
+/// render thread (less its wait for the screen) and the card; a frame can go no quicker than the
+/// slowest of them, which is said. With a window the frame is from one picture handed to the screen
+/// to the next; without one, the slowest of the three, since the run draws thirty frames a second
+/// whatever they cost.
+fn glance(segs: &[String], frames: &[Frame], windowed: bool) -> String {
+    let mut txt = format!(
+        "\nframes: at a glance, the middle frame of each segment in ms ({}), and of the three that work side by side on it, the slowest of which holds it up:\n  {:<44} {:>7} {:>9} {:>6} {:>8} {:>8} {:>8}   held up by\n",
+        if windowed { "picture to picture" } else { "no window: the slowest of the three" },
+        "segment",
+        "a frame",
+        "a second",
+        "95th",
+        "main",
+        "render",
+        "card"
+    );
+    let ms = |v: Option<f32>| v.map_or("-".to_string(), |v| format!("{v:.1}"));
+    for (s, name) in segs.iter().enumerate() {
+        let fs: Vec<&Frame> = frames.iter().filter(|f| f.seg == s).collect();
+        if name.starts_with("warm") || fs.len() < 2 {
+            continue;
+        }
+        let main = middle(fs.iter().map(|f| f.main_ms + f.extract_ms).collect());
+        let render = middle(fs.iter().filter_map(|f| f.render_work_ms()).collect());
+        let gpu = middle(fs.iter().filter_map(|f| f.gpu_ms()).collect());
+        let three = [("the main thread", main), ("the render thread", render), ("the card", gpu)];
+        let slowest = three.iter().filter_map(|(n, v)| Some((*n, (*v)?))).max_by(|a, b| a.1.total_cmp(&b.1));
+        let mut shown: Vec<f32> = if windowed { fs.iter().filter(|f| f.shown_at.is_some() && f.present_ms > 0.0).map(|f| f.present_ms).collect() } else { Vec::new() };
+        shown.sort_by(f32::total_cmp);
+        let (frame, p95) = if shown.is_empty() { (slowest.map(|s| s.1), None) } else { (Some(centile(&shown, 0.5)), Some(centile(&shown, 0.95))) };
+        let fps = frame.filter(|&f| f > 0.0).map_or("-".to_string(), |f| format!("{:.0}", 1e3 / f));
+        let held = match slowest {
+            Some((n, _)) if gpu.is_none() => format!("{n} (the card's time not measured)"),
+            Some((n, _)) => n.to_string(),
+            None => "-".to_string(),
+        };
+        let name: String = name.chars().take(44).collect();
+        txt.push_str(&format!("  {name:<44} {:>7} {fps:>9} {:>6} {:>8} {:>8} {:>8}   {held}\n", ms(frame), ms(p95), ms(main), ms(render), ms(gpu)));
+    }
+    txt
+}
+
 /// Write the CSV and the summary. The exit code the run should leave with:
 /// 0, or 3 if a limit was broken, or 4 if one was but a "calm" segment shows
 /// the machine was busy with something else.
@@ -994,18 +1146,26 @@ fn write(rec: &mut Recorder) -> i32 {
         csv.push(',');
         csv.push_str(name);
     }
-    csv.push_str(",mesh_mb,meshes,handed_mb,queue,rate_mb_s,images,entities,spawned,year,newest,stepping,building,camera_moved,dist,build_ms,sim_ms,marks\n");
+    csv.push_str(",mesh_mb,meshes,handed_mb,queue,rate_mb_s,images,entities,spawned,year,newest,stepping,building,camera_moved,dist,build_ms,sim_ms,marks,gpu_ms\n");
     for (i, f) in rec.frames.iter().enumerate() {
-        csv.push_str(&format!("{i},{:.3},{},{:.2},{:.2},{:.2},{:.2}", f.at, rec.segs[f.seg], f.frame_ms, f.present_ms, f.work_ms(), f.main_ms));
+        // (a segment's name in quotes, since `--measure`'s have commas in them)
+        csv.push_str(&format!("{i},{:.3},\"{}\",{:.2},{:.2},{:.2},{:.2}", f.at, rec.segs[f.seg].replace('"', "\"\""), f.frame_ms, f.present_ms, f.work_ms(), f.main_ms));
         for v in f.parts.iter().chain(&[f.extract_ms, f.wait_ms]).chain(&f.spans).chain(&[f.render_ms()]).chain(f.render.unwrap_or_default().iter()) {
             csv.push_str(&format!(",{v:.2}"));
         }
-        csv.push_str(&format!(",{:.2},{},{:.2},{},{:.0},{},{},{},{},{},{},{},{},{:.1},{:.0},{:.0},{}\n", f.mesh_mb, f.meshes, f.handed_mb, f.queue, f.rate, f.images, f.entities, f.spawned, f.year, f.newest, f.stepping as u8, f.building as u8, f.cam as u8, f.dist, f.build_ms, f.sim_ms, f.marks));
+        let gpu = f.gpu_ms().map_or(String::new(), |v| format!("{v:.2}"));
+        csv.push_str(&format!(",{:.2},{},{:.2},{},{:.0},{},{},{},{},{},{},{},{},{:.1},{:.0},{:.0},{},{gpu}\n", f.mesh_mb, f.meshes, f.handed_mb, f.queue, f.rate, f.images, f.entities, f.spawned, f.year, f.newest, f.stepping as u8, f.building as u8, f.cam as u8, f.dist, f.build_ms, f.sim_ms, f.marks));
     }
     let limits = Limits::from_env();
     let mut broken = Vec::new();
     let mut busy = Vec::new();
     let mut txt = format!("frames: {}\n", rec.about);
+    if let Some(a) = &rec.adapter {
+        txt.push_str(&format!("frames: graphics adapter {a}\n"));
+    }
+    if let Some((w, h)) = rec.window {
+        txt.push_str(&format!("frames: the window {w} by {h} pixels\n"));
+    }
     let which = if rec.windowed { "present_ms (with a window: from one picture handed to the screen to the next, on the render thread)" } else { "work_ms (no window: the frame's cost on either thread)" };
     txt.push_str(&format!("frames: stalls are read from {which}\n"));
     for (s, name) in rec.segs.iter().enumerate() {
@@ -1038,6 +1198,12 @@ fn write(rec: &mut Recorder) -> i32 {
         txt.push('\n');
         txt.push_str(&spread_line("  of it, waiting for a frame", fs.iter().filter_map(|f| f.render.map(|r| r[4])).collect()));
         txt.push('\n');
+        let gpu: Vec<f32> = fs.iter().filter_map(|f| f.gpu_ms()).collect();
+        if !gpu.is_empty() {
+            txt.push_str(&spread_line("the card's own time (GPU)", gpu));
+            txt.push('\n');
+            txt.push_str(&format!("  of it, each pass in the middle: {}\n", passes(&rec.passes, &fs).iter().map(|(n, v)| format!("{n} {v:.2}")).collect::<Vec<_>>().join(", ")));
+        }
         // the frames something came in during, which are the ones that can hitch
         for (mark, what) in [('Y', "a year arriving"), ('W', "a whole year queued"), ('C', "houses and works for the camera"), ('H', "a mesh handed over"), ('K', "the clock's year changing"), ('L', "trees shedding or budding"), ('P', "a panel opened"), ('R', "a panel's content"), ('O', "the map view changing")] {
             let hit: Vec<f32> = fs.iter().filter(|f| f.marks.contains(mark)).map(|f| stall(f)).collect();
@@ -1135,6 +1301,7 @@ fn write(rec: &mut Recorder) -> i32 {
             }
         }
     }
+    txt.push_str(&glance(&rec.segs, &rec.frames, rec.windowed));
     for b in &broken {
         txt.push_str(&format!("\nframes: BROKEN {b}"));
     }
@@ -1186,6 +1353,9 @@ enum Step {
     Overlay(String),
     Queue(usize),
     Shot(String),
+    Go(String),
+    Near(f32),
+    Season(f32),
     Quit,
 }
 
@@ -1226,6 +1396,76 @@ impl Plan {
         }
         self.tally = (next.into(), Instant::now(), 0);
     }
+}
+
+/// How long `--measure` counts the frames of each view, once it has settled.
+const MEASURE_SECS: f32 = 6.0;
+
+/// The showcase's views `--measure` takes, each a thing it names, a season, and whether it is
+/// looked at from where a game opens (`shots::PLAY_DIST`) or whole: the land of biomes in summer;
+/// the real places with flowers of the ground out, from near enough that their drifts are drawn
+/// (Coalbrookdale's bluebells in May, Doñana's halimium on its dunes in February, out of the marsh's
+/// winter flood, Hustai's stellera in June, and
+/// Pittsburgh's woods in May, where a catalogue with more flowers has them); those with the most
+/// drawn on them whole (the Sundarbans the most animals, Manaus the thickest woods, Örnsköldsvik
+/// under snow); the island's own farmland and a town.
+const SHOWCASE_VIEWS: [(&str, f32, bool); 10] = [
+    ("The land of biomes", 0.56, false),
+    ("Coalbrookdale", 0.40, true),
+    ("Cerro de los Ánsares", 0.15, true),
+    ("Hustai", 0.48, true),
+    ("Pittsburgh", 0.40, true),
+    ("Sundarbans", 0.56, false),
+    ("Manaus", 0.56, false),
+    ("Örnsköldsvik", 0.08, false),
+    ("Farms, pits, trees and heath", 0.56, false),
+    ("Houses", 0.56, false),
+];
+
+/// The plan `--measure` drives the run by: each view settled, a second let go by, and then its
+/// frames counted for `MEASURE_SECS` under its name. At the showcase the views of `SHOWCASE_VIEWS`
+/// and the real places from afar; in a game the island from afar, its first town as a game opens
+/// over it and close by, and the clock run on at the fast speed over the town (years arriving and
+/// their scenery going up).
+fn measure_plan(world: &World) -> String {
+    if world.contains_resource::<crate::showcase::stage::Showcase>() {
+        return plan_of(None);
+    }
+    let data = world.resource::<Data>();
+    let r = &data.r;
+    let middle = (r.w as f32 * 0.5, r.h as f32 * 0.5);
+    plan_of(Some((middle, r.header.towns.first().map_or(middle, |t| data.cen[t.node]))))
+}
+
+/// `measure_plan`'s plan: the showcase's with no island, or a game's on an island with this middle
+/// and its first town here.
+fn plan_of(island: Option<((f32, f32), (f32, f32))>) -> String {
+    let view = |name: &str, aim: &str| format!("{aim};settle;wait:1;seg:{name};wait:{MEASURE_SECS}");
+    let far = crate::shots::FAR_DIST;
+    let mut steps = vec!["settle".to_string()];
+    if let Some(((cx, cz), (tx, tz))) = island {
+        let play = crate::shots::PLAY_DIST;
+        // (a family game opens on its card, which Space closes; a game with no card up has its
+        // clock started by Space, and stopped again: the views are of the year the game is in)
+        steps.insert(0, "key:Space;wait:0.5;pause".into());
+        steps.push(view("The island from afar", &format!("look:{cx},{cz},{far}")));
+        steps.push(view("The first town, as a game opens", &format!("look:{tx},{tz},{play}")));
+        steps.push(view("The first town, close by", &format!("look:{tx},{tz},4")));
+        steps.push(format!("look:{tx},{tz},{play};settle;wait:1;seg:Years going by;speed:fast;play;wait:{};pause", 2.0 * MEASURE_SECS));
+    } else {
+        // (each named by its month: the season's phase is (10 + the day of the year) / 365)
+        let month = |phase: f32| crate::clock::MONTHS[((phase * 365.0 - 10.0).rem_euclid(365.0) / (365.0 / 12.0)) as usize % 12];
+        for (thing, season, near) in SHOWCASE_VIEWS {
+            let (name, aim) = (format!("{thing} in {}", month(season)), format!("go:{thing};season:{season}"));
+            steps.push(match near {
+                true => view(&format!("{name}, near"), &format!("{aim};near:{}", crate::shots::PLAY_DIST)),
+                false => view(&name, &aim),
+            });
+        }
+        steps.push(view(&format!("The real places from afar in {}", month(0.56)), &format!("look:26,120,{far};season:0.56")));
+    }
+    steps.push("quit".into());
+    steps.join(";")
 }
 
 fn parse(s: &str) -> Result<Vec<Step>, String> {
@@ -1271,6 +1511,12 @@ fn parse(s: &str) -> Result<Vec<Step>, String> {
             "overlay" if crate::overlay::is_word(arg) => Step::Overlay(arg.to_string()),
             "queue" => Step::Queue(arg.parse().map_err(|_| format!("{part}: how many meshes may still wait"))?),
             "shot" if !arg.is_empty() => Step::Shot(arg.to_string()),
+            "go" if !arg.trim().is_empty() => Step::Go(arg.trim().to_string()),
+            "near" => match nums()?.as_slice() {
+                [d] if *d > 0.0 => Step::Near(*d),
+                _ => return Err(format!("{part}: how far off the camera stands, one number over nought")),
+            },
+            "season" => Step::Season(arg.trim().parse::<f32>().ok().filter(|s| (0.0..=1.0).contains(s)).ok_or_else(|| format!("{part}: a season is a part of the year from 0 (midwinter) to 1"))?),
             "quit" => Step::Quit,
             _ => return Err(format!("{part}: not a step (see the top of frames.rs)")),
         });
@@ -1487,6 +1733,21 @@ fn step(world: &mut World, plan: &mut Plan) {
                 world.spawn(shot).observe(save_to_disk(path));
                 frame = true;
             }
+            Step::Go(words) => {
+                match crate::showcase::stage::aim(world, &words) {
+                    Ok(name) => eprintln!("frames: go: {name}"),
+                    Err(e) => eprintln!("frames: {e}"),
+                }
+                frame = true;
+            }
+            Step::Near(d) => {
+                world.resource_mut::<Orbit>().dist = d;
+                frame = true;
+            }
+            Step::Season(s) => {
+                crate::season_hold::pin(world, s);
+                frame = true;
+            }
             Step::Quit => {
                 plan.tell(recording, "");
                 world.write_message(AppExit::Success);
@@ -1649,6 +1910,66 @@ mod tests {
         assert!(parse("pan:1,2,3").is_err());
         assert_eq!(parse("queue:11;shot:out/half.png").unwrap(), vec![Step::Queue(11), Step::Shot("out/half.png".into())]);
         assert!(parse("queue:some").is_err() && parse("shot").is_err());
+        assert_eq!(parse("go:Doñana;near:14;season:0.4").unwrap(), vec![Step::Go("Doñana".into()), Step::Near(14.0), Step::Season(0.4)]);
+        assert!(parse("near:0").is_err() && parse("near:far").is_err());
+        assert!(parse("season:1.5").err().unwrap().contains("from 0 (midwinter) to 1"));
+        assert!(parse("go:").is_err());
+    }
+
+    /// Round 108 (Lexi 141, Considering 10): `--measure`'s plans are plans, the showcase's of its
+    /// views and the real places from afar, a game's of four, each counted under its name after
+    /// it has settled.
+    #[test]
+    fn the_measures_plans_read_as_plans() {
+        let showcase = parse(&plan_of(None)).unwrap();
+        let segs: Vec<&Step> = showcase.iter().filter(|s| matches!(s, Step::Seg(_))).collect();
+        assert_eq!(segs.len(), SHOWCASE_VIEWS.len() + 1);
+        assert_eq!((segs[1], segs[2], segs[7]), (&Step::Seg("Coalbrookdale in May, near".into()), &Step::Seg("Cerro de los Ánsares in February, near".into()), &Step::Seg("Örnsköldsvik in January".into())));
+        assert!(showcase.contains(&Step::Go("Coalbrookdale".into())) && showcase.contains(&Step::Season(0.4)) && showcase.contains(&Step::Near(crate::shots::PLAY_DIST)));
+        assert_eq!(showcase.last(), Some(&Step::Quit));
+        let game = parse(&plan_of(Some(((60.0, 46.0), (31.5, 27.5))))).unwrap();
+        assert_eq!((&game[0], &game[2]), (&Step::Key(KeyCode::Space), &Step::Play(false)));
+        assert_eq!(game.iter().filter(|s| matches!(s, Step::Seg(_))).count(), 4);
+        assert!(game.contains(&Step::Look(60.0, 46.0, crate::shots::FAR_DIST)) && game.contains(&Step::Look(31.5, 27.5, 4.0)));
+        // each segment begins once its view has settled, and a second after
+        for plan in [&showcase, &game] {
+            for (i, s) in plan.iter().enumerate() {
+                if matches!(s, Step::Seg(_)) {
+                    assert_eq!((&plan[i - 2], &plan[i - 1]), (&Step::Settle, &Step::Wait(1.0)));
+                }
+            }
+        }
+    }
+
+    /// Round 108: the table at a glance says the middle frame of each segment and which of the
+    /// three that work side by side holds it up; the warm-up is left out, and a card that gives no
+    /// time of its own is said to.
+    #[test]
+    fn at_a_glance_the_slowest_of_the_three_holds_a_frame_up() {
+        let frame = |seg: usize, main: f32, render: f32, gpu: Option<f32>| Frame {
+            seg,
+            main_ms: main - 1.0,
+            extract_ms: 1.0,
+            render: Some([render, 0.0, 0.0, 0.0, 5.0, 0.0, 0.0, 0.0]),
+            gpu: gpu.map_or(Vec::new(), |g| vec![(0, g * 0.75), (1, g * 0.25)]),
+            ..default()
+        };
+        let segs = ["warm-up".to_string(), "the card's".into(), "the main thread's".into(), "untimed".into()];
+        let mut frames = Vec::new();
+        for _ in 0..5 {
+            frames.extend([frame(0, 50.0, 50.0, Some(50.0)), frame(1, 3.0, 4.0, Some(12.0)), frame(2, 9.0, 4.0, Some(2.0)), frame(3, 3.0, 6.0, None)]);
+        }
+        let txt = glance(&segs, &frames, false);
+        let line = |name: &str| txt.lines().find(|l| l.trim_start().starts_with(name)).unwrap_or_else(|| panic!("no line for {name} in\n{txt}")).to_string();
+        assert!(!txt.contains("warm-up"), "{txt}");
+        // no window: the frame is the slowest of the three, and a second holds as many as it allows
+        let card = line("the card's");
+        assert!(card.ends_with("the card") && card.contains(" 12.0 ") && card.contains(" 83 "), "{card}");
+        assert!(line("the main thread's").ends_with("the main thread"));
+        assert!(line("untimed").ends_with("the render thread (the card's time not measured)"));
+        // each pass's middle, the largest first
+        let fs: Vec<&Frame> = frames.iter().filter(|f| f.seg == 1).collect();
+        assert_eq!(passes(&["opaque".into(), "shadows".into()], &fs), vec![("opaque".to_string(), 9.0), ("shadows".to_string(), 3.0)]);
     }
 
     #[test]
