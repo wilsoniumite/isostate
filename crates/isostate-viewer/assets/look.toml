@@ -974,6 +974,26 @@ wormwood_flowers = "#c9ad4f"
 # a little blue; its bark grey, shredding in long strips
 sagebrush = "#8d9a86"
 sagebrush_bark = "#74695d"
+# the shrubs of the temperate and boreal lands (the fifth of the missing
+# biota). The gorse: spiny shoots of a dark green, a little blue, darker than
+# the home heath's bushes, which are drawn in flower; its flowers a deep
+# gold, as the ground's gorse in flower and the caragana's (the broom drawn
+# with it is the home heath's broom, [foliage])
+gorse = "#56663a"
+gorse_flowers = "#e2bd30"
+# the shrub willows, the sallows: leaves a dull grey-green, greyer than the
+# willow's by the water, grey-felted beneath; their twigs reddish brown;
+# their catkins silver going yellow with their pollen
+shrub_willow = "#788c60"
+shrub_willow_bark = "#7a5a45"
+catkins = "#ddd17c"
+# the rhododendrons: big, leathery leaves of a dark, glossy green; their
+# bark grey-brown; their trusses rose-pink (the Pacific rhododendron, the
+# catawba) or white flushed pink (the rosebay, the mountain laurel)
+rhododendron = "#34502f"
+rhododendron_bark = "#6d625a"
+rhododendron_flowers = "#cc7cb2"
+rhododendron_white = "#efdde6"
 
 [fauna]
 # The wild animals (isostate-gen's fauna.rs), which the showcase's real

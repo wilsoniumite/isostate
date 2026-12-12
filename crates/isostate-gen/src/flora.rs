@@ -129,6 +129,19 @@
 //! ground into crooked stems under an uneven, flat-topped crown of silver grey-green. Both are
 //! evergreen, grey over the snow.
 //!
+//! And the fifth, the shrubs of the temperate and boreal lands, which the catalogue's shrubs, all
+//! of dry or warm land, left London, Coalbrookdale, the High Coast, Pittsburgh, Seattle, Sapporo
+//! and Quebec without. The gorse is Atlantic Europe's heaths' and commons': a dense, rounded mound
+//! of dark, spiny shoots, gold all over in the spring, and the broom drawn with it, a third of
+//! them, a clump of upright, bright green rods. The shrub willow is the sallows of the fens, the
+//! bogs' edges, the streams' banks and the boreal forest's clearings, in Europe, Siberia and North
+//! America: thin stems leaning out like a vase under a lumpy grey-green dome, bare in the winter,
+//! when its catkins come out on its twigs before its leaves. The rhododendron is the rosebay and
+//! the mountain laurel of the Appalachians, the Pacific rhododendron and the salal of the
+//! North-west, and the rhododendrons and azaleas of Japan's, China's and the Himalaya's mountains:
+//! crooked stems under dense clumps of big, dark, glossy leaves, its trusses pink or white early
+//! in the summer. The juniper, the High Coast's, is the boreal lands' other shrub.
+//!
 //! Which of them grows where is not decided here: the viewer's catalogue of
 //! living things (`isostate-viewer/assets/living.toml`, `living.rs`) reads a
 //! place's climate and names a form by its `name` (Lexi, 4 December 2026: a
@@ -420,10 +433,34 @@ pub enum Form {
     /// uneven, flat-topped crown of silver grey-green clumps, a little wider than it is tall, the
     /// grey stems showing beneath it; evergreen
     Sagebrush,
+    /// the gorse (Ulex europaeus, and the western gorse and the dwarf furze of the heaths) of
+    /// Atlantic Europe's heaths, commons and banks: a dense, rounded mound of dark, spiny shoots
+    /// down to the ground, a big clump and two or three lesser ones run together, wider than it
+    /// is high, a few stiff shoots standing up out of its top; and the broom (Cytisus scoparius)
+    /// drawn with it, a third of them (`is_broom`), a clump of upright, bright green rods from one
+    /// root, the middle ones the tallest. Gold all over with their flowers in the spring;
+    /// evergreen
+    Gorse,
+    /// a shrub willow, the sallows of the fens, the bogs' edges, the streams' banks and the boreal
+    /// forest's clearings (the grey, the goat and the tea-leaved willows of Europe and Siberia; the
+    /// Bebb, the pussy and the sandbar willows of North America): six to eight thin stems from one
+    /// root, leaning out like a vase, each under a clump of grey-green leaves, the clumps run
+    /// together in a broad, lumpy dome wider than it is tall; bare in the winter, a fan of reddish
+    /// twigs at each stem's end, and its catkins on them, silver turning yellow, before the leaves
+    /// come
+    ShrubWillow,
+    /// a rhododendron: the rosebay and the mountain laurel of the Appalachians' slopes and streams,
+    /// the Pacific rhododendron and the salal of the North-west's forests, the rhododendrons and
+    /// azaleas of Japan's, China's and the Himalaya's mountains: four or five crooked grey-brown
+    /// stems from one root, leaning out low and then rising, under dense clumps of big, dark,
+    /// glossy leaves, one over each stem's end and one over the middle, an uneven mound wider than
+    /// it is tall, the stems showing under its edge; its trusses of flowers dotted over the
+    /// crown's top and outside early in the summer, pink, or white flushed pink; evergreen
+    Rhododendron,
 }
 
 impl Form {
-    pub const ALL: [Form; 89] = [
+    pub const ALL: [Form; 92] = [
         Form::Oak,
         Form::Pine,
         Form::RainforestGiant,
@@ -513,6 +550,9 @@ impl Form {
         Form::Mahua,
         Form::Wormwood,
         Form::Sagebrush,
+        Form::Gorse,
+        Form::ShrubWillow,
+        Form::Rhododendron,
     ];
 
     /// The name the catalogue knows it by.
@@ -607,6 +647,9 @@ impl Form {
             Form::Mahua => "mahua",
             Form::Wormwood => "wormwood",
             Form::Sagebrush => "sagebrush",
+            Form::Gorse => "gorse",
+            Form::ShrubWillow => "shrub willow",
+            Form::Rhododendron => "rhododendron",
         }
     }
 
@@ -651,6 +694,7 @@ impl Form {
                 | Form::Semal
                 | Form::Palash
                 | Form::Mahua
+                | Form::ShrubWillow
         )
     }
 
@@ -662,9 +706,27 @@ impl Form {
     /// the summer's first weeks, and the cottongrass's wool (`fruits`) at its end; and at Tadoba
     /// the teak's white sprays through the rains, and the semal's crimson and the palash's orange
     /// on their bare crowns late in the dry season; and the wormwood's spikes of small yellow
-    /// heads, late in the summer.
+    /// heads, late in the summer; and the gorse's and the broom's gold in the spring, the shrub
+    /// willow's catkins on its bare twigs before its leaves, and the rhododendron's trusses early
+    /// in the summer.
     pub fn blossoms(self) -> bool {
-        matches!(self, Form::Wattle | Form::DatePalm | Form::SausageTree | Form::Caragana | Form::Saltcedar | Form::Cottongrass | Form::Avens | Form::Teak | Form::Semal | Form::Palash | Form::Wormwood)
+        matches!(
+            self,
+            Form::Wattle
+                | Form::DatePalm
+                | Form::SausageTree
+                | Form::Caragana
+                | Form::Saltcedar
+                | Form::Cottongrass
+                | Form::Avens
+                | Form::Teak
+                | Form::Semal
+                | Form::Palash
+                | Form::Wormwood
+                | Form::Gorse
+                | Form::ShrubWillow
+                | Form::Rhododendron
+        )
     }
 
     /// Whether what it shows in its weeks (`blossoms`) is its fruit and not its flowers: the date
@@ -2326,7 +2388,122 @@ pub fn plant(green: &mut Greenery, site: &Site, pl: &Plant, pal: &Palette) {
             }
             b.ball(knee + Vec3::Y * 0.0076 * s, 0.0052 * s, 0.0026 * s, 6, 2, shade(c, 1.04), t + 0.4);
         }
+        Form::Gorse if is_broom(pl.tint) => {
+            // the broom: seven to nine rods from one root, the first upright and the rest leaning
+            // out round it, the outer ones lower, each in two lengths, the upper finer; bright
+            // green, the home island's broom's colour; in flower each upper length gold, drawn
+            // just over it (`blossom`, shown in its weeks)
+            let c = var(*pal.foliage.broom, 4.1);
+            let gold = *f.gorse_flowers;
+            let n = 7 + (pl.tint * 9.0) as usize % 3;
+            for i in 0..n {
+                let a = t + i as f32 * 2.4;
+                let out = Vec3::new(a.cos(), 0.0, a.sin()) * if i == 0 { 0.0 } else { 0.0035 + 0.002 * (i % 2) as f32 };
+                let high = 0.018 - 0.002 * (i % 2) as f32 + 0.002 * (pl.tint * 7.0 + i as f32 * 0.31).fract();
+                let (mid, tip) = (p + (out * 0.45 + Vec3::Y * 0.5 * high) * s, p + (out + Vec3::Y * high) * s);
+                let k = shade(c, 0.9 + 0.06 * (i % 3) as f32);
+                green.evergreen.beam(p, mid, 0.0026 * s, k);
+                green.evergreen.beam(mid, tip, 0.002 * s, shade(k, 1.06));
+                green.blossom.beam(mid, tip + (tip - mid).normalize() * 0.0006 * s, 0.0028 * s, shade(gold, 0.94 + 0.05 * (i % 2) as f32));
+            }
+        }
+        Form::Gorse => {
+            // the gorse: a dense, rounded mound of dark, spiny shoots down to the ground, a big
+            // clump and two or three lesser ones run together, wider than it is high, and five
+            // stiff shoots standing up out of its top; gold all over in the spring, its flowers
+            // drawn just over the clumps (`blossom`, shown in its weeks), the shoots through them
+            let c = var(*f.gorse, 5.3);
+            let gold = *f.gorse_flowers;
+            let main = p + Vec3::Y * 0.007 * s;
+            let n = 2 + (pl.tint * 5.0) as usize % 2;
+            let lesser = (0..n).map(|i| {
+                let a = t + 0.8 + i as f32 * std::f32::consts::TAU / n as f32;
+                (p + Vec3::new(a.cos(), 0.0, a.sin()) * 0.011 * s + Vec3::Y * 0.0048 * s, 0.0082, 0.0052)
+            });
+            for (i, (at, r, hy)) in std::iter::once((main, 0.0115, 0.0075)).chain(lesser).enumerate() {
+                let k = shade(c, 1.0 - 0.06 * (i % 2) as f32);
+                green.evergreen.ball(at, r * s, hy * s, 7, 3, k, t + i as f32 * 2.3);
+                green.blossom.ball(at + Vec3::Y * 0.0003 * s, (r + 0.0005) * s, (hy + 0.0004) * s, 7, 3, shade(gold, 0.94 + 0.05 * (i % 2) as f32), t + i as f32 * 2.3);
+            }
+            for i in 0..5 {
+                let a = t + 0.3 + i as f32 * 1.3;
+                let r = (0.002 + 0.0022 * (i % 3) as f32) * s;
+                let foot = main + Vec3::new(a.cos() * r, 0.003 * s, a.sin() * r);
+                green.evergreen.frustum_turned(foot, 0.0017 * s, 0.0, (0.0085 - 0.0012 * (i % 2) as f32) * s, 4, a, 0.0, shade(c, 1.1), None);
+            }
+        }
+        Form::ShrubWillow => {
+            // the shrub willow: six to eight thin stems from one root, leaning out like a vase,
+            // the outer ones lower, each under a clump of grey-green leaves, and a broad clump
+            // over the middle, so that the crown is a broad, lumpy dome; bare, a fan of reddish
+            // twigs at each stem's end, and on each twig's tip its catkins, silver turning yellow,
+            // before the leaves come (`blossom`, shown in its weeks)
+            let bark = *f.shrub_willow_bark;
+            let c = var(*f.shrub_willow, 4.7);
+            let catkins = *f.catkins;
+            let n = 6 + (pl.tint * 7.0) as usize % 3;
+            for i in 0..n {
+                let a = t + i as f32 * std::f32::consts::TAU / n as f32 + 0.35 * ((pl.tint * 11.0 + i as f32 * 0.37).fract() - 0.5);
+                let out = Vec3::new(a.cos(), 0.0, a.sin());
+                let tip = p + out * (0.011 + 0.003 * (i % 2) as f32) * s + Vec3::Y * (0.022 + 0.003 * ((i + 1) % 3) as f32) * s;
+                green.evergreen.beam(p + out * 0.0015 * s, tip, 0.0024 * s, bark);
+                green.leaves.ball(tip + Vec3::Y * 0.002 * s, 0.0095 * s, 0.0075 * s, 6, 2, shade(c, 0.92 + 0.05 * (i % 3) as f32), t + i as f32 * 1.3);
+                let (spread, reach, up) = (0.55, 0.004, 0.006);
+                twigs(&mut green.bare, tip, a, spread, reach, up, s, shade(bark, 1.12));
+                for j in 0..3 {
+                    let b = a + (j as f32 - 1.0) * spread;
+                    let end = tip + Vec3::new(b.cos() * reach, up, b.sin() * reach) * s;
+                    green.blossom.ball(end, 0.002 * s, 0.0016 * s, 4, 2, shade(catkins, 0.94 + 0.04 * j as f32), t + j as f32);
+                }
+            }
+            green.leaves.ball(p + Vec3::Y * 0.027 * s, 0.013 * s, 0.009 * s, 6, 3, c, t + 0.5);
+        }
+        Form::Rhododendron => {
+            // the rhododendron: four or five crooked stems from one root, leaning out low and then
+            // rising, a dense clump of big, dark, glossy leaves over each one's end and a broad one
+            // over the middle, an uneven mound wider than it is tall, the grey-brown stems showing
+            // under its edge; early in the summer its trusses dotted over the clumps' tops and
+            // outsides (`blossom`, shown in its weeks), pink, or on some white flushed pink
+            let bark = *f.rhododendron_bark;
+            let c = var(*f.rhododendron, 3.7);
+            let bloom = if (pl.tint * 13.0).fract() < 0.3 { *f.rhododendron_white } else { *f.rhododendron_flowers };
+            // a truss on a clump's outside, `up` of the way from its middle to its top
+            let mut truss = |at: Vec3, r: f32, hy: f32, a: f32, up: f32, k: usize| {
+                let e = up * std::f32::consts::FRAC_PI_2;
+                let on = at + Vec3::new(a.cos() * r * e.cos(), hy * e.sin(), a.sin() * r * e.cos()) * 1.06;
+                green.blossom.ball(on, 0.0022 * s, 0.0018 * s, 4, 2, shade(bloom, 0.94 + 0.04 * (k % 3) as f32), t + k as f32);
+            };
+            let n = 4 + (pl.tint * 7.0) as usize % 2;
+            let mut clumps = Vec::with_capacity(n);
+            for i in 0..n {
+                let a = t + 0.4 + i as f32 * std::f32::consts::TAU / n as f32 + 0.4 * ((pl.tint * 13.0 + i as f32 * 0.41).fract() - 0.5);
+                let out = Vec3::new(a.cos(), 0.0, a.sin());
+                let knee = p + out * 0.008 * s + Vec3::Y * 0.006 * s;
+                let end = knee + out * (0.006 + 0.002 * (i % 2) as f32) * s + Vec3::Y * (0.01 + 0.002 * (i % 3) as f32) * s;
+                green.evergreen.beam(p, knee, 0.003 * s, shade(bark, 0.92));
+                green.evergreen.beam(knee, end, 0.0026 * s, bark);
+                clumps.push((end + Vec3::Y * 0.003 * s, a));
+            }
+            for (i, &(at, a)) in clumps.iter().enumerate() {
+                green.evergreen.ball(at, 0.0105 * s, 0.0072 * s, 6, 3, shade(c, 0.9 + 0.06 * (i % 3) as f32), t + i as f32 * 1.7);
+                for j in 0..3 {
+                    truss(at, 0.0105 * s, 0.0072 * s, a + (j as f32 - 1.0) * 0.7, 0.25 + 0.5 * ((j as f32 * 0.37 + i as f32 * 0.21).fract()), i * 3 + j);
+                }
+            }
+            let top = p + Vec3::Y * 0.024 * s;
+            green.evergreen.ball(top, 0.012 * s, 0.008 * s, 7, 3, shade(c, 1.04), t + 0.3);
+            for j in 0..4 {
+                truss(top, 0.012 * s, 0.008 * s, t + 0.9 + j as f32 * std::f32::consts::FRAC_PI_2, 0.6 + 0.1 * (j % 3) as f32, 20 + j);
+            }
+        }
     }
+}
+
+/// Whether a gorse of this tint (`Plant::tint`) is drawn as the broom: a third of them, so that a
+/// heath's yellow bushes are of both (and on the lab's sheet, whose tints are 0, a third and two
+/// thirds, the smallest is a broom and the two larger gorse).
+fn is_broom(tint: f32) -> bool {
+    (tint * 5.0 + 0.2).fract() < 1.0 / 3.0
 }
 
 /// The tamarisks' shape, Cairo's and the Tarim's saltcedar's: a few thin reddish-brown stems from
@@ -2497,7 +2674,7 @@ mod tests {
             // (a column sinks a little below its base, so the height is read from the ground up)
             let tall = tall(&g);
             match form {
-                Form::DryShrub | Form::DwarfShrub | Form::Vellozia | Form::Goran | Form::Lentisk | Form::BesomHeath | Form::Halimium | Form::Caragana => assert!(tall < 0.03, "{} is {tall} tall", form.name()),
+                Form::DryShrub | Form::DwarfShrub | Form::Vellozia | Form::Goran | Form::Lentisk | Form::BesomHeath | Form::Halimium | Form::Caragana | Form::Gorse => assert!(tall < 0.03, "{} is {tall} tall", form.name()),
                 // (Svalbard's, a hand high and less: lower than the tundra's dwarf willow and
                 // birch, the avens and the polar willow lowest, flat on the ground)
                 Form::Cottongrass | Form::BellHeather => assert!(tall < 0.018, "{} is {tall} tall", form.name()),
@@ -2510,6 +2687,8 @@ mod tests {
                 Form::Cactus => assert!((0.04..0.09).contains(&tall), "{} is {tall} tall", form.name()),
                 Form::Juniper => assert!((0.025..0.06).contains(&tall), "{} is {tall} tall", form.name()),
                 Form::Hazel => assert!((0.03..0.07).contains(&tall), "{} is {tall} tall", form.name()),
+                // (the shrub willows and the rhododendrons, two to five metres)
+                Form::ShrubWillow | Form::Rhododendron => assert!((0.025..0.045).contains(&tall), "{} is {tall} tall", form.name()),
                 // (the Serengeti's small ones: the whistling thorn, two to four metres, and the
                 // corkwood, to six, as high as an umbrella thorn's lowest limbs)
                 // (the Tarim's saxaul, two to five metres)
@@ -2679,9 +2858,65 @@ mod tests {
         assert!(under > 0.35 * hi.y, "its crown from {under}, {} tall", hi.y);
     }
 
+    #[test]
+    fn the_gorse_lies_in_a_mound_the_broom_stands_up_and_the_willow_and_the_rhododendron_spread() {
+        let pal = Palette::standard();
+        let span = |(lo, hi): (Vec3, Vec3)| ((hi.x - lo.x).min(hi.z - lo.z), (hi.x - lo.x).max(hi.z - lo.z));
+        // a third of the gorse is broom
+        let brooms = (0..300).filter(|&i| is_broom(i as f32 / 300.0)).count();
+        assert!((90..=110).contains(&brooms), "{brooms} of 300");
+        // the gorse a mound as wide as it is high every way and much wider one way, its gold over
+        // its clumps on every side and its stiff shoots up through it
+        let gorse = tinted(Form::Gorse, 0.5, &pal);
+        let (lo, hi) = gorse.evergreen.bounds().unwrap();
+        let (narrow, wide) = span((lo, hi));
+        assert!(!is_broom(0.5) && narrow > hi.y && wide > 1.6 * hi.y && lo.y > -0.001, "{lo:?} {hi:?}");
+        let (glo, ghi) = gorse.blossom.bounds().unwrap();
+        assert!(glo.x < lo.x && ghi.x > hi.x && glo.z < lo.z && ghi.z > hi.z && ghi.y < 0.9 * hi.y && ghi.y > 0.7 * hi.y, "{lo:?} {hi:?} {glo:?} {ghi:?}");
+        // the broom taller than it is wide, gold along its rods' upper halves and just over them
+        let broom = tinted(Form::Gorse, 0.0, &pal);
+        let (lo, hi) = broom.evergreen.bounds().unwrap();
+        assert!(is_broom(0.0) && hi.y > 1.2 * span((lo, hi)).1, "{lo:?} {hi:?}");
+        let (glo, ghi) = broom.blossom.bounds().unwrap();
+        assert!(glo.y > 0.3 * hi.y && ghi.y > hi.y && ghi.y < hi.y + 0.002, "{lo:?} {hi:?} {glo:?} {ghi:?}");
+        // the shrub willow's crown a lumpy dome wider than it is tall, well up its stems; bare, its
+        // twigs over the stems; and its catkins at the twigs' tips, in its upper half
+        let willow = built(Form::ShrubWillow, &pal);
+        let (lo, hi) = willow.leaves.bounds().unwrap();
+        let all = tall(&willow);
+        assert!(span((lo, hi)).0 > hi.y - lo.y && lo.y > 0.35 * all, "{lo:?} {hi:?}, {all} tall");
+        let ((blo, bhi), (clo, chi)) = (willow.bare.bounds().unwrap(), willow.blossom.bounds().unwrap());
+        assert!(blo.y > 0.5 * all && clo.y > blo.y && clo.x > blo.x - 0.0025 && chi.x < bhi.x + 0.0025 && clo.z > blo.z - 0.0025 && chi.z < bhi.z + 0.0025, "{blo:?} {bhi:?} {clo:?} {chi:?}");
+        let (leaf, bark) = (*pal.flora.shrub_willow, *pal.flora.shrub_willow_bark);
+        assert!(leaf[1] > leaf[0] && bark[0] > bark[1]);
+        // the rhododendron an uneven mound wider than it is tall, its stems showing under its
+        // edge (the lowest of its leaves a quarter of its height up: leaf and bark told apart by
+        // whether green or red is the more), and its trusses on its crown's top and outside, no
+        // further out than one truss across past it
+        let rhodo = built(Form::Rhododendron, &pal);
+        let (lo, hi) = rhodo.evergreen.bounds().unwrap();
+        assert!(span((lo, hi)).0 > 1.2 * hi.y, "{lo:?} {hi:?}");
+        let (leaf, bark) = (*pal.flora.rhododendron, *pal.flora.rhododendron_bark);
+        assert!(leaf[1] > leaf[0] && bark[0] > bark[1]);
+        let under = rhodo.evergreen.pos.iter().zip(&rhodo.evergreen.col).filter(|(_, c)| c[1] > c[0]).map(|(q, _)| q[1]).fold(f32::MAX, f32::min);
+        assert!(under > 0.25 * hi.y, "its leaves from {under}, {} tall", hi.y);
+        let (flo, fhi) = rhodo.blossom.bounds().unwrap();
+        let past = 0.0044;
+        assert!(flo.y > 0.5 * hi.y && fhi.y < hi.y + past && flo.x > lo.x - past && fhi.x < hi.x + past && flo.z > lo.z - past && fhi.z < hi.z + past, "{lo:?} {hi:?} {flo:?} {fhi:?}");
+        // and both kinds are drawn, the pink and the white (white: its corners' green more than
+        // six tenths of their red, the pink's about a third)
+        let kinds: std::collections::HashSet<bool> = [0.1, 0.4, 0.7, 0.95].into_iter().map(|tint| tinted(Form::Rhododendron, tint, &pal).blossom.col.iter().all(|c| c[1] > 0.6 * c[0])).collect();
+        assert_eq!(kinds.len(), 2, "{kinds:?}");
+    }
+
     fn built(form: Form, pal: &Palette) -> Greenery {
+        tinted(form, 0.4, pal)
+    }
+
+    /// A plant of a form drawn as the tests draw it, of a tint of its own.
+    fn tinted(form: Form, tint: f32, pal: &Palette) -> Greenery {
         let mut g = Greenery::default();
-        plant(&mut g, &Site::level(Vec3::ZERO, 0.0), &Plant { form, size: 1.0, tint: 0.4, turn: 0.7 }, pal);
+        plant(&mut g, &Site::level(Vec3::ZERO, 0.0), &Plant { form, size: 1.0, tint, turn: 0.7 }, pal);
         g
     }
 
