@@ -399,6 +399,9 @@
 # which the summer's warmth ripens, and the wormwoods' flowers of the late
 # summer; and later on colder land, which the summer's warmth takes the
 # longer to bring on.
+# Either may say "in the rains", out all through them, outside its place's
+# dry season, or "as the rains come", out as fast as its place's ground fills
+# with the water to grow in, as a flower of the ground may (`Place::shows`).
 #
 # For now a plant that would be fewer than one in twenty of what grows on a
 # kind of ground is left out of that ground (living.rs `RARE`), and an animal
@@ -2693,7 +2696,12 @@ planet = ["outwash"]
 # (the same limits as a plant's) and its `realms` are the place's (as an
 # animal's), it covers its share of each kind of ground (`sites`), in drifts,
 # while the months warm through `blooms` (°C), the lower first; or, the higher
-# first, while they cool through them, as the late summer's flowers do. It
+# first, while they cool through them, as the late summer's flowers do; or
+# with `blooms = "as the rains come"` as fast as its place's ground fills with
+# the water to grow in (living.rs `Place::rains_come`), as the savanna's
+# lilies and morning glories come up out of the dry ground with the first good
+# rains, the semi-desert's as its little rain wets the ground, and none where
+# the ground has the water the year round or never any. It
 # covers its share of all of each kind of ground, or with `in = "woods"` of its
 # woods' floor alone (the spring's flowers of the broadleaf woods, which
 # flower before the leaves close over them), or with `in = "open"` of its open

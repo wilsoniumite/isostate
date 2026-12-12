@@ -1192,7 +1192,8 @@ mod tests {
     /// year's curve through them and how fast it rises (`year_curve`), how far the year is on its
     /// rise and on its fall (`year_turn`, `rising`), how far a flower of the ground is in flower,
     /// one that opens as the months warm and one that opens as they cool (`in_flower`,
-    /// `Place::bloom`), and how far the snow lies, on level ground and on a hill four degrees
+    /// `Place::bloom`), and one that comes out as the rains come (`rains_come`,
+    /// `Place::rains_come`), and how far the snow lies, on level ground and on a hill four degrees
     /// colder (`snow_lying`, `Place::snow_at`), at each place and station of the catalogue
     /// through its year; and it reads the field's layers where conditions.rs lays them.
     #[test]
@@ -1201,20 +1202,21 @@ mod tests {
         let p = shader();
         let k = |n: &str| p.consts.get(n).unwrap_or_else(|| panic!("the shader has no const {n}")).f();
         assert_eq!([k("RISING"), k("SWING_FROM"), k("SWING_TO")], [living::RISING, living::SWING[0], living::SWING[1]]);
+        assert_eq!(k("RAINS_COME"), living::RAINS_COME);
         let layer = |n: &str| p.consts.get(n).unwrap_or_else(|| panic!("the shader has no const {n}")).index();
         use crate::conditions::{FLOWER, GREEN, REST, RISES};
         assert_eq!(["FIELD_GREEN", "FIELD_REST", "FIELD_RISES", "FIELD_FLOWERS", "FLOWERS"].map(layer), [GREEN, REST, RISES, FLOWER, living::FLOWERS]);
         let months = |m: &[f32; 12]| V::Vec(m.iter().map(|&x| V::F(x)).collect());
         let cat = Catalogue::standard();
         // the catalogue's flowers' weeks, its plants' that go by the warmth, and the late summer's
-        let mut weeks: Vec<[f32; 2]> = cat.flowers.iter().map(|f| f.blooms).collect();
-        weeks.extend(cat.plants.iter().filter_map(|pl| match pl.blooms {
-            Some(Blooms::Warmth(w)) => Some(w),
+        let mut weeks: Vec<[f32; 2]> = cat.flowers.iter().map(|f| f.blooms).chain(cat.plants.iter().filter_map(|pl| pl.blooms)).filter_map(|b| match b {
+            Blooms::Warmth(w) => Some(w),
             _ => None,
-        }));
+        }).collect();
         weeks.extend([[18.0, 11.0], [24.0, 16.0]]);
         for place in cat.places.iter().chain(cat.stations.iter()) {
             let (t, r) = (months(&place.temperature), months(&place.rain));
+            let water = place.water_year();
             for step in 0..61 {
                 let ph = step as f32 / 61.0;
                 let at = format!("{} at {ph:.3}", place.name);
@@ -1225,7 +1227,11 @@ mod tests {
                 let turn = p.call("year_turn", vec![t.clone(), V::F(ph), V::F(slope)]);
                 let (gpu, cpu) = (turn.v2(), [living::rising(&place.temperature, ph, true), living::rising(&place.temperature, ph, false)]);
                 assert!((gpu[0] - cpu[0]).abs() < 1e-3 && (gpu[1] - cpu[1]).abs() < 1e-3, "the year's rise and fall, {at}: the shader gives {gpu:?} and the Rust {cpu:?}");
+                let filling = living::year_curve(&water, ph)[1];
                 for cold in [0.0, 4.0] {
+                    let warm = living::warm_enough(warmth - cold);
+                    let (gpu, cpu) = (p.call("rains_come", vec![V::F(filling), V::F(warm)]).f(), place.rains_come(ph, cold));
+                    assert!((gpu - cpu).abs() < 1e-3, "out as the rains come, {cold} °C up, {at}: the shader gives {gpu} and the Rust {cpu}");
                     let (gpu, cpu) = (p.call("snow_lying", vec![t.clone(), r.clone(), V::F(cold), V::F(ph), now.clone()]).f(), place.snow_at(ph, cold));
                     assert!((gpu - cpu).abs() < 1e-3, "the snow {cold} °C up, {at}: the shader gives {gpu} and the Rust {cpu}");
                     for &[from, to] in &weeks {
