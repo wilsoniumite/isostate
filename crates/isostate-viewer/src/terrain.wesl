@@ -36,12 +36,21 @@ import bevy_pbr::render::{
 };
 
 // How wide a pixel is on the map, in cells, where the trees begin to go and
-// where they are gone (tree_fade.rs FADE_FROM and FADE_TO): the woods' canopy
-// is painted whole from where they have gone, so that a wood is still a wood.
+// where they are gone (tree_fade.rs FADE_FROM and FADE_TO), and the noise they
+// go by, its cells to a cell of the map (PATCHES): as they go the ground paints
+// the canopy they were, drawn from them (canopy.rs), so that a wood is still a
+// wood, of its own trees.
 const TREES_GO_FROM: f32 = 0.018;
 const TREES_GONE: f32 = 0.04;
-// how much darker a wood is far off than its canopy's colour, the trees' shade
-const WOOD_SHADE: f32 = 0.18;
+const TREE_PATCHES: f32 = 2.0;
+// the canopy's texels to a cell (canopy.rs PER_CELL)
+const CANOPY_PER_CELL: f32 = 4.0;
+// The look's, to change by eye: how light the crowns are far off against their
+// own colour (each is lit on one side and shaded on the other, and the lower in
+// the shade of the higher), and how much darker the ground between them is in
+// their shade, which they cast no more once they have gone.
+const CANOPY_LIGHT: f32 = 0.8;
+const CANOPY_SHADOW: f32 = 0.6;
 
 // terrain.rs PatchworkParams
 struct PatchworkParams {
@@ -84,6 +93,12 @@ struct PatchworkParams {
     // how many times taller the hills are drawn than the rules below were written for
     // (newland::relief; 1 as the game comes, and on the old kind of island)
     relief: f32,
+    // 1 while the trees are not drawn (a map view): the canopy they would be is
+    // painted near and far
+    trees_hidden: f32,
+    // each year of the leaves the canopy goes by (canopy.rs Years): its tint,
+    // linear, and 1 while it is in leaf, 0 while its limbs are bare
+    leaves: array<vec4<f32>, 32>,
     // 1 on the new land, whose sea's shore is drawn smooth from `shore_tex`
     // (0 leaves the shore where the mesh crosses the tide)
     sea_shore: f32,
@@ -290,6 +305,13 @@ const FLOOD_METRE: f32 = 0.0015;
 // its mean on its kind of ground at its place: above 1 under the trees and
 // nought in the gaps, or the other way about; 1 where none is worked out.
 @group(constants::MATERIAL_BIND_GROUP) @binding(117) var floor_tex: texture_2d<f32>;
+// The trees summed into the canopy they are far off (canopy.rs Canopy), four
+// layers: the evergreens', the leaves' and the bare limbs', each its colour
+// (linear) summed by its crowns and its tops, as much of the ground as they
+// cover from above; and the three's sides, as much as they cover from a side,
+// with the slot of the leaves' year (`ground.leaves`). Read between texels by
+// the sites' sampler, a smaller copy as the view goes further off.
+@group(constants::MATERIAL_BIND_GROUP) @binding(118) var canopy_tex: texture_2d_array<f32>;
 
 // The sea's colours (look.rs Sea, sea.wesl SeaPaint), for the water the ground paints.
 struct SeaPaint {
@@ -689,6 +711,12 @@ fn srgb_to_linear(c: vec3<f32>) -> vec3<f32> {
     let lo = c / 12.92;
     let hi = pow((c + 0.055) / 1.055, vec3<f32>(2.4));
     return select(hi, lo, c <= vec3<f32>(0.04045));
+}
+
+fn linear_to_srgb(c: vec3<f32>) -> vec3<f32> {
+    let lo = c * 12.92;
+    let hi = 1.055 * pow(max(c, vec3<f32>(0.0)), vec3<f32>(1.0 / 2.4)) - 0.055;
+    return select(hi, lo, c <= vec3<f32>(0.0031308));
 }
 
 // A one-dimensional value noise in 0..1 along t, different for every line k.
@@ -1168,27 +1196,8 @@ fn wood_floor(sp: Spot) -> vec3<f32> {
     // the floor is half grass: it darkens inward, so the floor has no hard
     // rim and a copse of a dozen trees is not a dark stain on its field
     c = mix(grass_season(paint.rough_grass.rgb, sp.ph), c, 0.5 + 0.5 * smoothstep(0.0, 0.4, deep));
-    // from far off the trees are too small to tell apart and the wood reads
-    // by its canopy: darker in its depths, with a slow swell of taller and
-    // lower stands (the stands scatter.rs grows the trees in)
-    // (not worked out where it does not show: near, where the trees stand, Lexi 111)
-    let by_canopy = max(sp.far, sp.gone);
-    if (by_canopy > 0.0) {
-        let stand = 0.5 + 0.5 * vnoise(sp.p.x * 2.9 + 3.1, sp.p.y * 2.9 + 8.7, 457);
-        var canopy = mix(paint.wood_canopy.rgb, paint.wood_shade.rgb, 0.1 + 0.4 * deep * stand);
-        // in October the broadleaf woods of the low ground are gold, as their
-        // trees are, so that the far view is one tone and not gold specks on
-        // green; the conifers of the high ground keep their colour
-        let broadleaf = 1.0 - 0.75 * smoothstep(0.34, 0.8, sp.h);
-        canopy = mix(canopy, paint.wood_canopy_autumn.rgb, 0.7 * broadleaf * bell(sp.ph, 0.83, 0.12));
-        // (far off, where the trees have gone into it, a wood keeps more of its green through the
-        // winter, so that it reads as a wood against the frosted fields and not as bare ground: Lexi 86)
-        canopy = mix(canopy, paint.wood_winter.rgb, 0.55 * winter(sp.ph) * (1.0 - 0.45 * by_canopy));
-        // where the trees have gone (tree_fade.rs) the canopy carries the shade they cast on one
-        // another and on the floor between them, which the trees drew while they stood
-        canopy *= 1.0 - WOOD_SHADE * sp.gone;
-        c = mix(c, canopy, by_canopy);
-    }
+    // (from far off, where the trees have gone, the wood reads by the canopy
+    // they were, painted over its floor: `canopy_at`)
     // glades and rides, which the trees keep out of
     let open = glade(sp.p, deep) * (1.0 - smoothstep(0.03, 0.08, sp.foot));
     c = mix(c, rough(sp), open);
@@ -1198,6 +1207,67 @@ fn wood_floor(sp: Spot) -> vec3<f32> {
         c = mix(c, moor_margin(sp, 1.0), sp.climb);
     }
     return c;
+}
+
+// ------------------------------------------------------------------ the canopy far off
+
+// How many of the trees at `p` have gone, as a share of their pixels, where the
+// view is `fade` into their going (`gone`, by the trees' own measure). A tree's
+// pixel goes where fade > 0.04 + 0.92 (0.75 clump + 0.25 grain) (tree_fade.wesl
+// `faded`), its grain even over nought to one from pixel to pixel: so where the
+// clump is c, (fade - 0.04 - 0.69 c) / 0.23 of them have gone, none below and
+// all above.
+fn trees_gone(p: vec2<f32>, fade: f32) -> f32 {
+    let clump = 0.5 + 0.5 * vnoise(p.x * TREE_PATCHES, p.y * TREE_PATCHES, 86);
+    return clamp((fade - 0.04 - 0.69 * clump) / 0.23, 0.0, 1.0);
+}
+
+// The trees' crowns over a spot, as the ground paints them where the trees have
+// gone: their colour (sRGB), how much of the ground they cover from where it is
+// seen, and how much of it lies in their shade.
+struct Crowns {
+    colour: vec3<f32>,
+    cover: f32,
+    shade: f32,
+}
+
+// The crowns over a spot seen from `v` (the way to the eye) on ground facing
+// `n`: `e`, `l` and `b` the evergreens', the leaves' and the bare limbs' colour
+// (linear) summed by their crowns, and their tops, as much of the ground as they
+// cover from above; `s` the three's sides, as much as they cover from a side;
+// `leaf` the leaves' year here, its tint (linear) and 1 in leaf, 0 bare.
+fn canopy_of(e: vec4<f32>, l: vec4<f32>, b: vec4<f32>, s: vec4<f32>, leaf: vec4<f32>, v: vec3<f32>, n: vec3<f32>) -> Crowns {
+    let tops = e.w + mix(b.w, l.w, leaf.w);
+    let sides = s.x + mix(s.z, s.y, leaf.w);
+    var c: Crowns;
+    // their tops as much as they face the eye and their sides likewise, over as
+    // much as the ground does; strewn as they are, they leave as much of it
+    // uncovered as none of them falls on. From above the gaps between them show
+    // the ground; from low down their sides close them up, as the trees did.
+    let seen = (tops * max(v.y, 0.0) + sides * length(v.xz)) * n.y / max(dot(v, n), 0.05);
+    c.cover = 1.0 - exp(-seen);
+    // (and from the sun, high or low, about as much as from above with half their sides)
+    c.shade = 1.0 - exp(-(tops + 0.5 * sides));
+    let sum = e.rgb + mix(b.rgb, l.rgb * leaf.xyz, leaf.w);
+    c.colour = linear_to_srgb(CANOPY_LIGHT * sum / max(tops + sides, 0.000001));
+    return c;
+}
+
+// The canopy at `p`, read at the size a pixel `foot` cells across reads it at,
+// seen from `v` on ground facing `n` (`canopy_of`), the leaves by the year of
+// those most of them there go by.
+fn canopy_at(p: vec2<f32>, foot: f32, v: vec3<f32>, n: vec3<f32>) -> Crowns {
+    let uv = p * CANOPY_PER_CELL / vec2<f32>(textureDimensions(canopy_tex, 0));
+    let lod = max(log2(max(foot * CANOPY_PER_CELL, 0.000001)), 0.0);
+    let e = textureSampleLevel(canopy_tex, sites_sampler, uv, 0, lod);
+    let l = textureSampleLevel(canopy_tex, sites_sampler, uv, 1, lod);
+    let b = textureSampleLevel(canopy_tex, sites_sampler, uv, 2, lod);
+    let s = textureSampleLevel(canopy_tex, sites_sampler, uv, 3, lod);
+    let level = min(u32(round(lod)), textureNumLevels(canopy_tex) - 1u);
+    let dims = vec2<i32>(textureDimensions(canopy_tex, level));
+    let texel = clamp(vec2<i32>(floor(uv * vec2<f32>(dims))), vec2<i32>(0), dims - vec2<i32>(1));
+    let slot = clamp(i32(textureLoad(canopy_tex, texel, 3, level).w + 0.5), 0, 31);
+    return canopy_of(e, l, b, s, ground.leaves[slot], v, n);
 }
 
 fn heath(sp: Spot) -> vec3<f32> {
@@ -1885,11 +1955,8 @@ fn class_colour(cls: u32, sp: Spot) -> vec3<f32> {
     if (sp.marsh > 0.0 && (cls == FARM || cls == PASTURE || cls == HEATH)) {
         c = mix(c, marsh_ground(sp), smoothstep(0.3, 0.75, sp.marsh));
     }
+    // (the frost lies on a wood's floor, which the trees hide, and far off the canopy they were)
     var frost = sp.frost;
-    // the frost lies on a wood's floor, which the canopy hides far off: the treetops take little
-    if (cls == WOOD) {
-        frost *= 1.0 - 0.85 * max(sp.far, sp.gone);
-    }
     if ((cls == URBAN && !sp.town_open) || cls == WORKS) {
         frost *= 0.6;
     } else if (cls != FARM && cls != PASTURE) {
@@ -2316,6 +2383,9 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     // how far the trees here have gone, by the same measure as theirs (tree_fade.wesl)
     let per_cell = 2.0 / (view.clip_from_view[1][1] * view.viewport.w);
     let gone = smoothstep(TREES_GO_FROM, TREES_GONE, distance(in.world_position.xyz, view.world_position) * per_cell);
+    // (the crowns painted where the trees have gone, their colour and how much of the ground they
+    // cover: painted again over a flood the trees stand in)
+    var crowns_over = vec4<f32>(0.0);
     if (wetk < 1.0) {
         // dry sand, darker where the sea has just been; shingle and rock on a steep shore
         // (on the new land wet only so far in from the sea's drawn shore, some 10 m, however low the
@@ -2388,6 +2458,15 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
             }
             if (toned > 0.0) {
                 lc = conditions_ground(tc, head, lc, sp);
+            }
+            // where the trees have gone far off, the canopy they were, drawn from
+            // them, as far as they have gone; all of it while they are not drawn
+            // (canopy.rs; Lexi 131 to 135, 146, 147 and 152)
+            let went = select(trees_gone(p, gone), 1.0, ground.trees_hidden > 0.5);
+            if (went > 0.0) {
+                let crowns = canopy_at(p, foot, normalize(view.world_position - in.world_position.xyz), nrm);
+                lc = mix(lc * (1.0 - CANOPY_SHADOW * crowns.shade * went), crowns.colour, crowns.cover * went);
+                crowns_over = vec4<f32>(crowns.colour, crowns.cover * went * landk);
             }
             top = mix(top, lc, landk);
         }
@@ -2486,6 +2565,8 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
                 let deep = smoothstep(0.0, FLOOD_METRE, now - h);
                 let water = mix(col, sea_paint.shallows.rgb, mix(surface.opacity_shallows, 1.0, deep));
                 col = mix(col, water, under);
+                // (and far off, where the trees have gone, the crowns they were over it)
+                col = mix(col, crowns_over.rgb, crowns_over.a * under);
                 pbr_input.N = normalize(mix(pbr_input.N, vec3<f32>(0.0, 1.0, 0.0), under));
             }
         }
