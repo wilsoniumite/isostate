@@ -2578,6 +2578,8 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
             tide_mud = field_layer(tc, FIELD_REST + 5).rgb * (1.0 + 0.06 * vnoise(p.x * 30.0, p.y * 30.0, 175));
         }
     }
+    // how far the ground here is painted from its conditions (below; the contour lines ask too)
+    var toned = 0.0;
     var col = select(
         mix(paint.seabed_shelf.rgb, paint.seabed_deep.rgb, min((depth_w - 0.12) / 0.6, 1.0)),
         mix(mix(paint.seabed_sand.rgb, 0.8 * tide_mud, tide), paint.seabed_shelf.rgb, depth_w / 0.12),
@@ -2663,7 +2665,6 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
             // only what grows by itself, its woods, its heath and its pasture's
             // grass: the plough's fields, and what is dug and built, keep their
             // own; and none of it while the old ground is asked for, Lexi 150)
-            var toned = 0.0;
             if (tc.x >= 0 && ground.old_ground < 0.5 && (ground_field.size.w < 0.5 || cls == WOOD || cls == HEATH || cls == PASTURE)) {
                 toned = head.x;
             }
@@ -2700,9 +2701,15 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     // faint contour lines on the open hillsides (heath and moor, rock and
     // snow), as on an engraved map; not across fields, where they would read as
     // marks on the crops. Gone before they crowd closer than a few pixels.
+    // Where the ground is painted from its conditions, heath, pasture and a wood's floor are one
+    // ground to the eye, and the lines between them, where the fields of heath and wood cross a
+    // half, are not to be seen: there the contours run over all of it, as an engraved map's run
+    // on through its woods; and nowhere over the crowns drawn where the trees have gone (Lexi 151:
+    // they stopped short in the middle of the grass, at such an unseen line, and read as a fault)
     let ci = h / 0.08;
     let cw = hf / 0.08;
-    let open_ground = select(0.0, 1.0, cls == HEATH || cls == DERELICT || terr >= 3u);
+    let class_open = select(0.0, 1.0, cls == HEATH || cls == DERELICT || terr >= 3u);
+    let open_ground = mix(class_open, 1.0, toned) * (1.0 - crowns_over.a);
     let contour = lines(ci, cw, contour_width(cw)) * smoothstep(0.45, 0.7, h) * (1.0 - smoothstep(0.12, 0.3, cw));
     col *= 1.0 - 0.15 * contour * landk * open_ground;
     // fine grain, gone before it gets smaller than a pixel

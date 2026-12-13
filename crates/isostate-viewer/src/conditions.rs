@@ -979,6 +979,19 @@ mod tests {
         }
     }
 
+    /// On ground painted from its conditions, heath, pasture and a wood's floor look alike, and the
+    /// contour lines, drawn on heath alone, stopped short where one became another (Lexi 151): there
+    /// they run on over all of it, and only the crowns drawn far off cover them (terrain.wesl).
+    #[test]
+    fn the_contours_run_on_over_ground_painted_from_its_conditions() {
+        let wesl = include_str!("terrain.wesl").replace("\r\n", "\n");
+        let open = wesl.find("let open_ground =").expect("the contours' open ground");
+        let line = wesl[open..].lines().next().unwrap();
+        assert!(line.contains("mix(class_open, 1.0, toned)") && line.contains("(1.0 - crowns_over.a)"), "{line}");
+        // (how far the ground is painted from its conditions is known at the fragment's own level)
+        assert!(wesl.find("\n    var toned = 0.0;").is_some_and(|t| t < open));
+    }
+
     /// The colours each kind of ground comes to at the three places, which round 44 painted from
     /// palettes of their own by hand: close to the look's colours of what covers most of each, from
     /// their conditions alone (the look's brighter since round 113, Lexi 150: "it looked more
