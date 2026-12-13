@@ -425,6 +425,11 @@ fn between<const N: usize>(texels: &[[f32; N]], w: usize, h: usize, x: f32, z: f
     Some(std::array::from_fn(|c| (p[c] * (1.0 - fu) + q[c] * fu) * (1.0 - fv) + (r[c] * (1.0 - fu) + s[c] * fu) * fv))
 }
 
+/// Numbers as half floats' bytes one after another (`half_bits`): a texture's data.
+pub fn half_bytes(values: impl IntoIterator<Item = f32>) -> Vec<u8> {
+    values.into_iter().flat_map(|v| half_bits(v).to_le_bytes()).collect()
+}
+
 /// A number as a half float's bits (IEEE 754 binary16), for a texture: rounded toward nought,
 /// the smallest flushed to nought and the largest to infinity.
 pub fn half_bits(v: f32) -> u16 {

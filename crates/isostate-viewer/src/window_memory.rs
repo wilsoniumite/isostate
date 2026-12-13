@@ -259,7 +259,9 @@ fn remember(whose: Res<Whose>, windows: Query<&Window, With<PrimaryWindow>>, mon
         Kept::Windowed
     };
     if now < 2.0 {
-        *last = Some(read(*whose));
+        if last.is_none() {
+            *last = Some(read(*whose));
+        }
         return;
     }
     match *seen {

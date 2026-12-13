@@ -36,20 +36,49 @@ const GLIDE: f32 = 6.0;
 /// year's carts and boats, the trains when the lines change) is taken in its place.
 const TAKE_OVER: f32 = 1.0;
 
-/// A thing that can be followed, by what it is called ("train", "animal", "boat", "cart"), and how
-/// long it is, in cells, for how near a click must fall.
+/// What a thing that can be followed is, as a toast and a script's `follow:` call it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Kind {
+    #[default]
+    Train,
+    Animal,
+    Boat,
+    Cart,
+}
+
+impl Kind {
+    pub const ALL: [Kind; 4] = [Kind::Train, Kind::Animal, Kind::Boat, Kind::Cart];
+
+    /// What it is called.
+    pub fn word(self) -> &'static str {
+        match self {
+            Kind::Train => "train",
+            Kind::Animal => "animal",
+            Kind::Boat => "boat",
+            Kind::Cart => "cart",
+        }
+    }
+
+    /// The kind called this, if any (a script's `follow:`).
+    pub fn called(word: &str) -> Option<Kind> {
+        Kind::ALL.into_iter().find(|k| k.word() == word)
+    }
+}
+
+/// A thing that can be followed, what it is, and how long it is, in cells, for how near a click
+/// must fall.
 #[derive(Component, Clone, Copy, Debug)]
 pub struct Followable {
-    pub what: &'static str,
+    pub what: Kind,
     pub size: f32,
 }
 
-/// What the view follows, if anything, what it is called, where it was last drawn, and where the
-/// view's middle was left on the level when it was last moved after it.
+/// What the view follows, if anything, what it is, where it was last drawn, and where the view's
+/// middle was left on the level when it was last moved after it.
 #[derive(Resource, Default, Debug)]
 pub struct Following {
     pub on: Option<Entity>,
-    what: &'static str,
+    what: Kind,
     at: Vec3,
     left: Option<Vec2>,
 }
@@ -60,32 +89,33 @@ impl Following {
     }
 
     /// Follow `e`, a `what` drawn at `at`.
-    pub fn take(&mut self, e: Entity, what: &'static str, at: Vec3) {
+    pub fn take(&mut self, e: Entity, what: Kind, at: Vec3) {
         *self = Following { on: Some(e), what, at, left: None };
     }
 
-    /// The one of the same kind within `TAKE_OVER` of where the thing followed was last drawn,
-    /// nearest first, for when it is gone.
+    /// The one of the same kind within `TAKE_OVER` of where the thing followed was last drawn, for
+    /// when it is gone.
     fn heir<'a>(&self, things: impl Iterator<Item = (Entity, &'a GlobalTransform, &'a Followable)>) -> Option<Entity> {
-        things
-            .filter(|(_, _, f)| f.what == self.what)
-            .map(|(e, t, _)| (e, t.translation().distance(self.at)))
-            .filter(|(_, d)| *d <= TAKE_OVER)
-            .min_by(|a, b| a.1.total_cmp(&b.1))
-            .map(|(e, _)| e)
+        nearest(things, self.what, self.at).filter(|&(_, _, d)| d <= TAKE_OVER).map(|(e, _, _)| e)
     }
+}
+
+/// The thing of a kind drawn nearest to `at`, where it is drawn, and how far from `at`
+/// (`Following::heir`, and a script's `follow:`).
+pub fn nearest<'a>(things: impl Iterator<Item = (Entity, &'a GlobalTransform, &'a Followable)>, what: Kind, at: Vec3) -> Option<(Entity, Vec3, f32)> {
+    things.filter(|(_, _, f)| f.what == what).map(|(e, t, _)| (e, t.translation(), t.translation().distance(at))).min_by(|a, b| a.2.total_cmp(&b.2))
 }
 
 pub fn plugin(app: &mut App) {
     app.init_resource::<Following>().add_systems(PostUpdate, track.after(bevy::transform::TransformSystems::Propagate));
 }
 
-/// The thing a click at `cursor` takes, if any: the nearest on the screen whose middle lies within
-/// `REACH` pixels of the pointer, or within its own length on the screen, whichever is more.
-/// `fov` is the camera's field of view up and down, in radians.
-pub fn under<'a>(cam: &Camera, cam_t: &GlobalTransform, fov: f32, cursor: Vec2, things: impl Iterator<Item = (Entity, &'a GlobalTransform, &'a InheritedVisibility, &'a Followable)>) -> Option<(Entity, &'static str)> {
+/// The thing a click at `cursor` takes, if any, what it is and where it is drawn: the nearest on
+/// the screen whose middle lies within `REACH` pixels of the pointer, or within its own length on
+/// the screen, whichever is more. `fov` is the camera's field of view up and down, in radians.
+pub fn under<'a>(cam: &Camera, cam_t: &GlobalTransform, fov: f32, cursor: Vec2, things: impl Iterator<Item = (Entity, &'a GlobalTransform, &'a InheritedVisibility, &'a Followable)>) -> Option<(Entity, Kind, Vec3)> {
     let eye = cam_t.translation();
-    let px_per_cell = cam.logical_viewport_size().map_or(1000.0, |s| s.y) / (2.0 * (fov * 0.5).tan());
+    let px_per_cell = 1.0 / crate::tree_fade::pixel_per_cell(fov, cam.logical_viewport_size().map_or(1000.0, |s| s.y));
     things
         .filter(|(_, _, v, _)| v.get())
         .filter_map(|(e, t, _, f)| {
@@ -94,17 +124,11 @@ pub fn under<'a>(cam: &Camera, cam_t: &GlobalTransform, fov: f32, cursor: Vec2, 
             let far = (at - eye).length().max(1e-3);
             let reach = REACH.max(0.6 * f.size * px_per_cell / far);
             let d = on_screen.distance(cursor);
-            (d <= reach).then_some((e, f.what, d))
+            (d <= reach).then_some((e, f.what, t.translation(), d))
         })
-        .min_by(|a, b| a.2.total_cmp(&b.2))
-        .map(|(e, what, _)| (e, what))
+        .min_by(|a, b| a.3.total_cmp(&b.3))
+        .map(|(e, what, at, _)| (e, what, at))
 }
-
-/// What a toast says when the view takes hold of a thing, and under it how to let go.
-pub fn said(what: &str) -> String {
-    format!("Following the {what}")
-}
-pub const LET_GO: &str = "A right click lets go";
 
 /// Whether the view's middle was taken somewhere else since it was last moved after the thing
 /// followed, to `now` from `left`, by something other than the follow: a jump to a town, a works
@@ -165,11 +189,10 @@ pub fn click(
     things: Query<(Entity, &GlobalTransform, &InheritedVisibility, &Followable)>,
     mut right: Local<Option<f32>>,
 ) {
-    let may = !ui.hover && !brush.is_some_and(|b| b.in_hand());
-    if crate::right_click(&mut right, &buttons, motion.delta.length(), may) {
+    if crate::right_click(&mut right, &buttons, motion.delta.length(), crate::may_right_click(&ui, brush.as_deref())) {
         following.on = None;
     }
-    if !buttons.just_released(MouseButton::Left) || picked.press.is_none() || picked.moved > 5.0 || ui.hover {
+    if !picked.left_click(&buttons) || ui.hover {
         return;
     }
     let Some(cursor) = windows.single().ok().and_then(|w| w.cursor_position()) else { return };
@@ -178,15 +201,13 @@ pub fn click(
         Projection::Perspective(p) => p.fov,
         _ => 30f32.to_radians(),
     };
-    let Some((e, what)) = under(cam, cam_t, fov, cursor, things.iter()) else { return };
+    let Some((e, what, at)) = under(cam, cam_t, fov, cursor, things.iter()) else { return };
     if following.on != Some(e) {
         if let Some(t) = toasts.as_mut() {
-            t.say("follow", &said(what), LET_GO, time.elapsed_secs());
+            t.say("follow", &format!("Following the {}", what.word()), "A right click lets go", time.elapsed_secs());
         }
     }
-    if let Ok((_, t, _, _)) = things.get(e) {
-        following.take(e, what, t.translation());
-    }
+    following.take(e, what, at);
     // (the click is the thing's: nothing on the ground under it is picked)
     picked.press = None;
 }
@@ -250,19 +271,20 @@ mod tests {
         assert!(!taken_elsewhere(None, Vec3::new(50.0, 0.0, 50.0)));
         assert!(!taken_elsewhere(left, Vec3::new(10.0, 3.0, -4.0)), "its height is the ground's");
         assert!(taken_elsewhere(left, Vec3::new(30.0, 0.0, 12.0)), "a town gone to");
-        assert_eq!(said("train"), "Following the train");
-        assert_eq!(LET_GO, "A right click lets go");
+        // a script's follow: names them as a toast does
+        assert!(Kind::ALL.into_iter().all(|k| Kind::called(k.word()) == Some(k)));
+        assert_eq!(Kind::called("tram"), None);
     }
 
     #[test]
     fn a_thing_made_anew_where_the_one_followed_was_is_followed_in_its_place() {
         let mut world = World::new();
-        let cart = |at: Vec3| (GlobalTransform::from_translation(at), Followable { what: "cart", size: 0.02 });
+        let cart = |at: Vec3| (GlobalTransform::from_translation(at), Followable { what: Kind::Cart, size: 0.02 });
         let near = world.spawn(cart(Vec3::new(10.4, 0.0, 5.0))).id();
         world.spawn(cart(Vec3::new(13.0, 0.0, 5.0)));
-        world.spawn((GlobalTransform::from_translation(Vec3::new(10.1, 0.0, 5.0)), Followable { what: "boat", size: 0.03 }));
+        world.spawn((GlobalTransform::from_translation(Vec3::new(10.1, 0.0, 5.0)), Followable { what: Kind::Boat, size: 0.03 }));
         let mut following = Following::default();
-        following.take(Entity::PLACEHOLDER, "cart", Vec3::new(10.0, 0.0, 5.0));
+        following.take(Entity::PLACEHOLDER, Kind::Cart, Vec3::new(10.0, 0.0, 5.0));
         let mut q = world.query::<(Entity, &GlobalTransform, &Followable)>();
         // the nearest cart, not the nearer boat nor the cart too far off
         assert_eq!(following.heir(q.iter(&world)), Some(near));

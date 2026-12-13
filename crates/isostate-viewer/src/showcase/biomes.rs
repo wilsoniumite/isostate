@@ -46,10 +46,19 @@ pub fn under_at(at: Vec2, turn: f32, out: f32) -> Vec2 {
 }
 
 /// The numbers of a slot by which its plant is drawn (its size, tint and turn, and whether that
-/// stand keeps its leaves the year round: `living::Plant::keeps`), and by which the plant of the
-/// woods' floor under it is, where one stands there (`under_at`'s two before them).
+/// stand keeps its leaves the year round: `stand_of`), and by which the plant of the woods' floor
+/// under it is, where one stands there, and where it stands (`under_at`'s turn and how far out).
 pub const DRAWN_BY: [i32; 4] = [3, 4, 5, 14];
 pub const UNDER_DRAWN_BY: [i32; 4] = [10, 11, 12, 15];
+pub const UNDER_AT_BY: [i32; 2] = [8, 9];
+
+/// A catalogue's plant as a slot draws it, by four of the slot's numbers (`coin`, `DRAWN_BY` or
+/// `UNDER_DRAWN_BY`): its size between the row's two, its tint and its turn; and whether the stand
+/// keeps its leaves the year round (`living::Plant::keeps`), for `draw_plant`.
+pub fn stand_of(p: &crate::living::Plant, coin: impl Fn(i32) -> f32, [size, tint, turn, keep]: [i32; 4]) -> (Plant, bool) {
+    let size = p.size[0] + (p.size[1] - p.size[0]) * coin(size);
+    (Plant { form: p.form, size, tint: coin(tint), turn: coin(turn) * std::f32::consts::TAU }, p.keeps(coin(keep)))
+}
 
 /// Draws a catalogue's plant into a model's greenery and gives back its flowers or its fruit
 /// (`Greenery::blossom`), apart; a stand that keeps its leaves the year round (`kept`:
@@ -202,18 +211,16 @@ pub fn plants(d: &District, cat: &Catalogue, pal: &Palette, ground: &dyn Fn(f32,
             let Some(which) = cat.pick(&chances, |p| coin(20 + p as i32)) else { continue };
             let x = d.lo.x + (i as f32 + 0.5 + 0.9 * (coin(1) - 0.5)) / SLOTS as f32;
             let z = d.lo.y + (j as f32 + 0.5 + 0.9 * (coin(2) - 0.5)) / SLOTS as f32;
-            let mut draw = |which: usize, at: Vec2, [size, tint, turn, keep]: [i32; 4]| {
-                let p = &cat.plants[which];
-                let size = p.size[0] + (p.size[1] - p.size[0]) * coin(size);
-                let one = Plant { form: p.form, size, tint: coin(tint), turn: coin(turn) * std::f32::consts::TAU };
-                let gold = draw_plant(&mut model.green, &Site::level(Vec3::new(at.x, ground(at.x, at.y), at.y), 0.0), &one, pal, p.keeps(coin(keep)));
+            let mut draw = |which: usize, at: Vec2, by: [i32; 4]| {
+                let (one, kept) = stand_of(&cat.plants[which], coin, by);
+                let gold = draw_plant(&mut model.green, &Site::level(Vec3::new(at.x, ground(at.x, at.y), at.y), 0.0), &one, pal, kept);
                 model.green.blossom.append(gold);
                 counts[which] += 1;
             };
             let at = Vec2::new(x, z);
             draw(which, at, DRAWN_BY);
             if let Some(u) = cat.under(which, &below, |p| coin(UNDER + p as i32)) {
-                draw(u, under_at(at, coin(8), coin(9)), UNDER_DRAWN_BY);
+                draw(u, under_at(at, coin(UNDER_AT_BY[0]), coin(UNDER_AT_BY[1])), UNDER_DRAWN_BY);
             }
         }
     }

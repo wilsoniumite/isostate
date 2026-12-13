@@ -36,7 +36,7 @@ pub const SLOTS: usize = super::biomes::SLOTS;
 /// The slot's number by which a tree is one of its stand's kinds (`each_slot`, woods.rs
 /// `Standing::coin_at`), apart from its others (`DRAWN_BY`, 20 on and `UNDER` on).
 const STAND: i32 = 16;
-use super::biomes::{draw_plant, under_at, DRAWN_BY, UNDER, UNDER_DRAWN_BY};
+use super::biomes::{draw_plant, stand_of, under_at, DRAWN_BY, UNDER, UNDER_AT_BY, UNDER_DRAWN_BY};
 
 /// A real place's land.
 #[derive(Clone, Debug, Default)]
@@ -244,27 +244,20 @@ pub const FLOOR_REACH: f32 = 1.5 / SLOTS as f32;
 /// flowers of the woods' floor under the trees and those of the open ground in the gaps between
 /// them, as many of each as before (terrain.wesl `conditions_ground`).
 pub fn floors(wilds: &[Wild], cat: &Catalogue, st: &Standing, g: &crate::world::Ground, w: usize, h: usize) -> Vec<[f32; 2]> {
-    use crate::living::{habit, Habit, FLOOR};
+    use crate::living::{habit, Habit};
     use rayon::prelude::*;
     let slots: Vec<(Vec2, [f32; 2])> = wilds
         .par_iter()
         .flat_map_iter(|wild| {
-            let place = &cat.places[wild.place];
-            let (waters, station) = (place.waters(), place.station());
-            let site = |x: f32, z: f32| crate::sites::site_at(g, x, z, waters);
-            let pan = |x: f32, z: f32| crate::sites::pan_at(g, x, z, waters);
-            let cold = |x: f32, z: f32, s: Site| crate::sites::cold_at(g, x, z, Some(s), station);
+            let (site, pan, cold) = readers(&cat.places[wild.place], g);
             let (mut each, mut sum, mut n) = (Vec::new(), [[0.0f32; 2]; 6], [0.0f32; 6]);
             each_slot(wild, cat, st, &site, &pan, &cold, |slot| {
                 let s = slot.site.index();
                 let floor = match slot.grows {
-                    Growth::Plant { which, .. } => match habit(cat.plants[which].form) {
-                        Habit::Deciduous | Habit::Conifer | Habit::Evergreen => [FLOOR[s], 1.0 - FLOOR[s]],
-                        Habit::Heath | Habit::Mangrove => [0.0, 0.0],
-                        Habit::Open => [0.0, 1.0],
-                    },
-                    _ => [0.0, 1.0],
-                };
+                    Growth::Plant { which, .. } => habit(cat.plants[which].form),
+                    _ => Habit::Open,
+                }
+                .floor_and_open(slot.site);
                 sum[s] = [sum[s][0] + floor[0], sum[s][1] + floor[1]];
                 n[s] += 1.0;
                 each.push((slot.at, s, floor));
@@ -368,14 +361,14 @@ pub fn plants(w: &Wild, cat: &Catalogue, lk: &Look, site: &dyn Fn(f32, f32) -> O
             return;
         };
         // a plant drawn at a spot, its size, tint and turn and whether it keeps its leaves the year
-        // round by four of the slot's numbers (`DRAWN_BY`, `draw_plant`)
-        let mut draw = |which: usize, at: Vec2, [size, tint, turn, keep]: [i32; 4]| {
+        // round by four of the slot's numbers (`DRAWN_BY`, `stand_of`, `draw_plant`)
+        let mut draw = |which: usize, at: Vec2, by: [i32; 4]| {
             let p = &cat.plants[which];
-            let (size, turn) = (p.size[0] + (p.size[1] - p.size[0]) * slot.coin(size), slot.coin(turn) * std::f32::consts::TAU);
-            let Vec2 { x, y: z } = at;
-            let (y, one) = (ground(x, z), Plant { form: p.form, size, tint: slot.coin(tint), turn });
+            let (one, kept) = stand_of(p, |k| slot.coin(k), by);
+            let (Vec2 { x, y: z }, Plant { size, turn, .. }) = (at, one);
+            let y = ground(x, z);
             let stand = Stand::level(Vec3::new(x, y, z), 0.0);
-            let gold = draw_plant(&mut model.green, &stand, &one, pal, p.keeps(slot.coin(keep)));
+            let gold = draw_plant(&mut model.green, &stand, &one, pal, kept);
             if p.form.blossoms() {
                 // its flowers with those of its plant on land as cold
                 let band = (cold / BLOSSOM_COLD).round() * BLOSSOM_COLD;
@@ -396,7 +389,7 @@ pub fn plants(w: &Wild, cat: &Catalogue, lk: &Look, site: &dyn Fn(f32, f32) -> O
         counts[which] += 1;
         // and the woods' floor's plant under its crown, if one stands there
         if let Some(u) = slot.under {
-            draw(u, under_at(slot.at, slot.coin(8), slot.coin(9)), UNDER_DRAWN_BY);
+            draw(u, under_at(slot.at, slot.coin(UNDER_AT_BY[0]), slot.coin(UNDER_AT_BY[1])), UNDER_DRAWN_BY);
             under[u] += 1;
         }
     });
@@ -436,6 +429,15 @@ pub enum Growth {
     Thinned,
     /// nothing: the catalogue's rule gives it none
     Nothing,
+}
+
+/// How a real place's land is read off the showcase's ground `g` (sites.rs), as `each_slot` and
+/// `plants` read it: a spot's kind of ground, its hardpan, and how much colder it is than the
+/// place's months on a kind of ground.
+#[allow(clippy::type_complexity)]
+pub fn readers<'a>(place: &crate::living::Place, g: &'a crate::world::Ground) -> (impl Fn(f32, f32) -> Option<Site> + 'a, impl Fn(f32, f32) -> f32 + 'a, impl Fn(f32, f32, Site) -> f32 + 'a) {
+    let (waters, station) = (place.waters(), place.station());
+    (move |x, z| crate::sites::site_at(g, x, z, waters), move |x, z| crate::sites::pan_at(g, x, z, waters), move |x, z, s| crate::sites::cold_at(g, x, z, Some(s), station))
 }
 
 /// Each of a real place's plants' slots on its land, in order (`plants`: `SLOTS` a side to a cell,
@@ -1029,11 +1031,7 @@ pub fn kinds_of_ground(sites: &[usize; 6]) -> String {
 /// (stage.rs `grow_wilds`), the tests try them and `--places` counts them (report.rs).
 pub fn grow(w: &Wild, cat: &Catalogue, lk: &Look, g: &crate::world::Ground) -> Grown {
     let ground = |x: f32, z: f32| crate::world::height_at(g, x, z).max(0.0);
-    let waters = cat.places[w.place].waters();
-    let site = |x: f32, z: f32| crate::sites::site_at(g, x, z, waters);
-    let pan = |x: f32, z: f32| crate::sites::pan_at(g, x, z, waters);
-    let station = cat.places[w.place].station();
-    let cold = |x: f32, z: f32, s: Site| crate::sites::cold_at(g, x, z, Some(s), station);
+    let (site, pan, cold) = readers(&cat.places[w.place], g);
     plants(w, cat, lk, &site, &pan, &ground, &cold)
 }
 
@@ -1457,11 +1455,7 @@ mod tests {
         assert_eq!(grid.floors.len(), grid.w * grid.h);
         let mut both = Vec::new();
         for w in &fair.wilds {
-            let place = &cat.places[w.place];
-            let (waters, station) = (place.waters(), place.station());
-            let site = |x: f32, z: f32| crate::sites::site_at(g, x, z, waters);
-            let pan = |x: f32, z: f32| crate::sites::pan_at(g, x, z, waters);
-            let cold = |x: f32, z: f32, s: Site| crate::sites::cold_at(g, x, z, Some(s), station);
+            let (site, pan, cold) = readers(&cat.places[w.place], g);
             // by the kind of ground and by what stands on the slot, the gaps' grass or nothing, a
             // tree that makes a floor, or a heath or a mangrove, which is neither: how many, and the
             // woods' floor and the open ground read there, summed
@@ -1469,9 +1463,9 @@ mod tests {
             each_slot(w, cat, &st, &site, &pan, &cold, |slot| {
                 let kind = match slot.grows {
                     Growth::Plant { which, .. } => match habit(cat.plants[which].form) {
-                        Habit::Deciduous | Habit::Conifer | Habit::Evergreen => 1,
-                        Habit::Heath | Habit::Mangrove => 2,
+                        h if h.floors() => 1,
                         Habit::Open => 0,
+                        _ => 2,
                     },
                     _ => 0,
                 };
@@ -1520,10 +1514,8 @@ mod tests {
         let cat = Catalogue::read(&on_the_woods_floor(STANDARD, &["hazel", "holly"])).unwrap();
         let w = fair.wilds.iter().find(|w| w.name == "Coalbrookdale").unwrap();
         let place = &cat.places[w.place];
-        let (waters, station, c) = (place.waters(), place.station(), place.climate());
-        let site = |x: f32, z: f32| crate::sites::site_at(g, x, z, waters);
-        let pan = |x: f32, z: f32| crate::sites::pan_at(g, x, z, waters);
-        let cold = |x: f32, z: f32, s: Site| crate::sites::cold_at(g, x, z, Some(s), station);
+        let (site, pan, cold) = readers(place, g);
+        let c = place.climate();
         let below = cat.under_kept(&c);
         let (mut under, mut would, mut spread) = ([0.0f32; 6], [0.0f32; 6], [0.0f32; 6]);
         let mut drawn = vec![0usize; cat.plants.len()];
@@ -1612,11 +1604,9 @@ mod tests {
         let keeping = |share: f32| {
             // (the rows that say their own already, none of which grows at Coalbrookdale, as
             // they say)
-            let text = Catalogue::standard().plants.iter().filter(|p| p.form.sheds() && p.evergreen == 0.0).fold(crate::living::STANDARD.to_string(), |t, p| {
-                let row = format!("[[plant]]\nname = \"{}\"\n", p.name);
-                assert_eq!(t.matches(&row).count(), 1, "{}", p.name);
-                if share > 0.0 { t.replace(&row, &format!("{row}evergreen = {share}\n")) } else { t }
-            });
+            let standard = Catalogue::standard();
+            let shedding = standard.plants.iter().filter(|p| p.form.sheds() && p.evergreen == 0.0).map(|p| p.name.as_str());
+            let text = if share > 0.0 { crate::living::with_line(crate::living::STANDARD, shedding, &format!("evergreen = {share}")) } else { crate::living::STANDARD.to_string() };
             let green = grow(w, &Catalogue::read(&text).unwrap(), &look, g).model.green;
             [green.evergreen.pos.len(), green.leaves.pos.len(), green.bare.pos.len()]
         };

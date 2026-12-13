@@ -1121,6 +1121,12 @@ impl Page {
         self.unchosen.as_ref().is_none_or(|(seed, island)| (*seed, island) != (self.choices.seed, &self.choices.island))
     }
 
+    /// The which-planet card answered: it closes, and whatever planet the page then has is chosen.
+    fn answered(&mut self) {
+        self.asking = false;
+        self.unchosen = None;
+    }
+
     /// Whether the chosen region's planet waits for Make planet: not kept, not in hand, not asked for.
     pub fn unmade(&self) -> bool {
         let ask = self.map_ask();
@@ -1549,21 +1555,10 @@ fn spawn_page(commands: &mut Commands, f: &Handle<Font>, page: &Page, map: Handl
         });
     // the card that asks before a saved game's place is taken, over the page
     commands
-        .spawn((
-            Node { position_type: PositionType::Absolute, left: Val::Px(0.0), right: Val::Px(0.0), top: Val::Px(0.0), bottom: Val::Px(0.0), justify_content: JustifyContent::Center, align_items: AlignItems::Center, display: Display::None, ..default() },
-            BackgroundColor(Color::srgba(0.1, 0.1, 0.12, 0.25)),
-            GlobalZIndex(30),
-            // (the page under it takes no click while it asks)
-            Interaction::default(),
-            FocusPolicy::Block,
-            ConfirmCard,
-        ))
+        .spawn((asking_shade(), ConfirmCard))
         .with_children(|w| {
-            // (over the shade that dims the page: a card stands at 10 of its own, under the shade,
-            // which then took every click; Lexi 105: "Keeping or beginning a new save buttons ...
-            // don't work, only Enter and Esc does")
-            w.spawn(ui::card(Node { flex_direction: FlexDirection::Column, width: Val::Px(470.0), row_gap: Val::Px(10.0), padding: UiRect::axes(Val::Px(22.0), Val::Px(16.0)), border_radius: BorderRadius::all(Val::Px(16.0)), ..default() }))
-                .insert((Interaction::default(), FocusPolicy::Block, GlobalZIndex(31), ConfirmFace))
+            w.spawn(asking_face(470.0))
+                .insert((GlobalZIndex(31), ConfirmFace))
                 .with_children(|c| {
                     c.spawn(ui::text(f, "This planet is already saved", 19.0, INK));
                     c.spawn((ui::text(f, "", 14.0, MUTED), ConfirmText));
@@ -1580,17 +1575,10 @@ fn spawn_page(commands: &mut Commands, f: &Handle<Font>, page: &Page, map: Handl
     // the card that asks which planet when Begin is pressed with none chosen (Lexi 143), as the one
     // above is laid
     commands
-        .spawn((
-            Node { position_type: PositionType::Absolute, left: Val::Px(0.0), right: Val::Px(0.0), top: Val::Px(0.0), bottom: Val::Px(0.0), justify_content: JustifyContent::Center, align_items: AlignItems::Center, display: Display::None, ..default() },
-            BackgroundColor(Color::srgba(0.1, 0.1, 0.12, 0.25)),
-            GlobalZIndex(30),
-            Interaction::default(),
-            FocusPolicy::Block,
-            WhichCard,
-        ))
+        .spawn((asking_shade(), WhichCard))
         .with_children(|w| {
-            w.spawn(ui::card(Node { flex_direction: FlexDirection::Column, width: Val::Px(500.0), row_gap: Val::Px(10.0), padding: UiRect::axes(Val::Px(22.0), Val::Px(16.0)), border_radius: BorderRadius::all(Val::Px(16.0)), ..default() }))
-                .insert((Interaction::default(), FocusPolicy::Block, GlobalZIndex(31), WhichFace))
+            w.spawn(asking_face(500.0))
+                .insert((GlobalZIndex(31), WhichFace))
                 .with_children(|c| {
                     c.spawn(ui::text(f, "Which planet?", 19.0, INK));
                     c.spawn((ui::text(f, "", 14.0, MUTED), WhichText));
@@ -1613,6 +1601,25 @@ fn spawn_page(commands: &mut Commands, f: &Handle<Font>, page: &Page, map: Handl
                     c.spawn((ui::text(f, "", 12.0, MUTED), WhichFoot));
                 });
         });
+}
+
+/// The shade over the whole page that a card asking something stands on, hidden until it asks:
+/// the page under it takes no click while it asks.
+fn asking_shade() -> impl Bundle {
+    (
+        Node { position_type: PositionType::Absolute, left: Val::Px(0.0), right: Val::Px(0.0), top: Val::Px(0.0), bottom: Val::Px(0.0), justify_content: JustifyContent::Center, align_items: AlignItems::Center, display: Display::None, ..default() },
+        BackgroundColor(Color::srgba(0.1, 0.1, 0.12, 0.25)),
+        GlobalZIndex(30),
+        Interaction::default(),
+        FocusPolicy::Block,
+    )
+}
+
+/// The card on that shade, `width` wide. Its caller lifts it to 31, over the shade: a card
+/// stands at 10 of its own, under the shade, which then took every click (Lexi 105: "Keeping or
+/// beginning a new save buttons ... don't work, only Enter and Esc does").
+fn asking_face(width: f32) -> impl Bundle {
+    ui::card(Node { flex_direction: FlexDirection::Column, width: Val::Px(width), row_gap: Val::Px(10.0), padding: UiRect::axes(Val::Px(22.0), Val::Px(16.0)), border_radius: BorderRadius::all(Val::Px(16.0)), ..default() })
 }
 
 fn heading(p: &mut ChildSpawnerCommands, f: &Handle<Font>, title: &str, aside: &str, says: Option<&str>) {
@@ -2134,19 +2141,16 @@ fn act(page: &mut Page, press: Press) {
             }
         }
         Press::BeginOn => {
-            page.asking = false;
-            page.unchosen = None;
+            page.answered();
             begin(page);
         }
         Press::DrawBegin => {
-            page.asking = false;
-            page.unchosen = None;
+            page.answered();
             draw_another(page);
             begin(page);
         }
         Press::ChooseWorld => {
-            page.asking = false;
-            page.unchosen = None;
+            page.answered();
             page.island = true;
             page.more = false;
             page.focus = Focus::Island;
@@ -2989,6 +2993,12 @@ fn back_to_page(q: Query<&Interaction, (Changed<Interaction>, With<OpenStartPage
 mod tests {
     use super::*;
 
+    /// A page of these choices and saves, at Begin, with nothing open, asked or typed, and the
+    /// planet chosen.
+    fn page_of(choices: Choices, saves: Vec<Listed>) -> Page {
+        Page { choices, saves, focus: Focus::Begin, more: false, island: false, said: None, mode: Mode::Window { from_game: false }, typing: None, naming: None, go: None, confirm: None, t0: std::time::Instant::now(), make: None, view: island_map::PlanetView::Height, unchosen: None, asking: false }
+    }
+
     fn line(s: &str) -> Vec<String> {
         s.split_whitespace().map(String::from).collect()
     }
@@ -3149,7 +3159,7 @@ mod tests {
         let trial = crate::parse(&listed(Place::Trial, "s/trials/island-11-families-4.json").args()).unwrap();
         assert_eq!(crate::opening(&trial).keeping(), crate::live::Keeping::Named("s/trials/island-11-families-4.json".into()));
         // the window's choices go with it
-        let mut page = Page { choices: Choices::default(), saves: vec![listed(Place::Sandbox, "a b/x.json")], focus: Focus::Save(0), more: false, island: false, said: None, mode: Mode::Window { from_game: false }, typing: None, naming: None, go: None, confirm: None, t0: std::time::Instant::now(), make: None, view: island_map::PlanetView::Height, unchosen: None, asking: false };
+        let mut page = Page { focus: Focus::Save(0), ..page_of(Choices::default(), vec![listed(Place::Sandbox, "a b/x.json")]) };
         page.choices.step(Field::Size, -1);
         assert_eq!(page.args(), ["--sandbox", "--load", "a b/x.json", "--size", "1600x900"]);
         assert_eq!(command_line("isolated-state", &page.args()), "isolated-state --sandbox --load \"a b/x.json\" --size 1600x900");
@@ -3252,7 +3262,7 @@ mod tests {
     #[test]
     fn every_choice_is_reached_without_the_mouse() {
         let listed = Listed { path: PathBuf::from("x.json"), place: Place::Sandbox, seed: 7, families: 6, year: 1790, month: 0, to: 2050, family: String::new(), refused: None, landfall: false, switches: Default::default(), island: Default::default(), when: 0, started: 0, name: "Fairfax Family".into() };
-        let mut page = Page { choices: Choices::default(), saves: vec![listed.clone(), listed], focus: Focus::Save(0), more: false, island: false, said: None, mode: Mode::Window { from_game: false }, typing: None, naming: None, go: None, confirm: None, t0: std::time::Instant::now(), make: None, view: island_map::PlanetView::Height, unchosen: None, asking: false };
+        let mut page = Page { focus: Focus::Save(0), ..page_of(Choices::default(), vec![listed.clone(), listed]) };
         // on the settled island, and under Landfall with its two switches; More open, or the island's settings
         for (more, island, start) in [(false, false, 0), (true, false, 0), (false, true, 0), (false, false, 1), (true, false, 1), (false, true, 1)] {
             page.more = more;
@@ -3399,7 +3409,7 @@ mod tests {
         assert_eq!(c.knob_value(0), 1500.0);
         // kept and read back; Reset keeps the globe and puts its knobs back
         assert_eq!(Choices::from_text(&c.to_text()).island_said(), c.island_said());
-        let mut page = Page { choices: c.clone(), saves: vec![], focus: Focus::Begin, more: false, island: true, said: None, mode: Mode::Window { from_game: false }, typing: None, naming: None, go: None, confirm: None, t0: std::time::Instant::now(), make: None, view: island_map::PlanetView::Height, unchosen: None, asking: false };
+        let mut page = Page { island: true, ..page_of(c.clone(), vec![]) };
         act(&mut page, Press::Reset);
         assert_eq!(page.choices.args().join(" "), "--sandbox --new");
         // nothing the keyboard reaches is a row that is not shown, with More and the settings open
@@ -3414,7 +3424,7 @@ mod tests {
     /// choices.
     #[test]
     fn a_planet_is_made_only_when_asked_and_the_region_goes_where_clicked() {
-        let mut page = Page { choices: Choices { seed: 9_999, ..Choices::default() }, saves: vec![], focus: Focus::Begin, more: false, island: true, said: None, mode: Mode::Window { from_game: false }, typing: None, naming: None, go: None, confirm: None, t0: std::time::Instant::now(), make: None, view: island_map::PlanetView::Height, unchosen: None, asking: false };
+        let mut page = Page { island: true, ..page_of(Choices { seed: 9_999, ..Choices::default() }, vec![]) };
         assert!(island_map::waits(&page.map_ask()), "planet 9999 is kept somewhere");
         page.choices.step(Field::Knob(1), 1);
         assert!(!page.map_ask().make && page.unmade() && page.order().contains(&Focus::Make));
@@ -3474,7 +3484,7 @@ mod tests {
     #[test]
     fn a_new_island_in_a_saved_games_place_is_asked_about_first() {
         let saved = |place: Place, seed: u64| Listed { path: PathBuf::from("x.json"), place, seed, families: 6, year: 1790, month: 2, to: 2050, family: "Fairfax".into(), refused: None, landfall: false, switches: Default::default(), island: Default::default(), when: 0, started: 0, name: "Fairfax Family".into() };
-        let mut page = Page { choices: Choices { seed: 7, families: 6, ..Choices::default() }, saves: vec![saved(Place::Family, 7), saved(Place::Sandbox, 7), saved(Place::Trial, 9)], focus: Focus::Begin, more: false, island: false, said: None, mode: Mode::Window { from_game: false }, typing: None, naming: None, go: None, confirm: None, t0: std::time::Instant::now(), make: None, view: island_map::PlanetView::Height, unchosen: None, asking: false };
+        let mut page = page_of(Choices { seed: 7, families: 6, ..Choices::default() }, vec![saved(Place::Family, 7), saved(Place::Sandbox, 7), saved(Place::Trial, 9)]);
         // a sandbox of island 7 with six families is saved: Begin asks, and begins nothing yet
         assert_eq!(page.clash(), Some(1));
         act(&mut page, Press::Begin);
@@ -3502,7 +3512,7 @@ mod tests {
         // (the shade takes every click under it: a card under it could be pressed by keys alone)
         let mut app = App::new();
         app.add_plugins((MinimalPlugins, bevy::asset::AssetPlugin::default())).init_asset::<Font>().init_asset::<Image>();
-        let page = Page { choices: Choices::default(), saves: vec![], focus: Focus::Begin, more: false, island: false, said: None, mode: Mode::Window { from_game: false }, typing: None, naming: None, go: None, confirm: None, t0: std::time::Instant::now(), make: None, view: island_map::PlanetView::Height, unchosen: None, asking: false };
+        let page = page_of(Choices::default(), vec![]);
         app.insert_resource(page).insert_resource(PageSize((1600, 900))).init_resource::<MapState>().add_systems(Startup, setup);
         app.update();
         let world = app.world_mut();
@@ -3522,7 +3532,7 @@ mod tests {
         let fresh = || {
             let c = Choices::default();
             let unchosen = Some((c.seed, c.island.clone()));
-            Page { choices: c, saves: vec![], focus: Focus::Begin, more: false, island: false, said: None, mode: Mode::Window { from_game: false }, typing: None, naming: None, go: None, confirm: None, t0: std::time::Instant::now(), make: None, view: island_map::PlanetView::Height, unchosen, asking: false }
+            Page { unchosen, ..page_of(c, vec![]) }
         };
         // Begin asks and begins nothing; Back goes back to the page
         let mut page = fresh();

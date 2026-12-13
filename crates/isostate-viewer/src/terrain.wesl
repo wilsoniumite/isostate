@@ -207,10 +207,8 @@ struct LandPaint {
     soil_light: vec4<f32>,
     soil_red: vec4<f32>,
     rough_grass: vec4<f32>,
-    wood_canopy: vec4<f32>,
     river_thread: vec4<f32>,
     shore_far: vec4<f32>,
-    wood_canopy_autumn: vec4<f32>,
     moor_grass: vec4<f32>,
     bracken: vec4<f32>,
     bracken_autumn: vec4<f32>,
@@ -871,9 +869,6 @@ struct Spot {
     // 0 near, rising to 1 as the view draws so far off that trees and fields
     // are too small to see one by one
     far: f32,
-    // 0 where the trees stand, rising to 1 where they have gone far off into
-    // the canopy (tree_fade.rs, Lexi 86)
-    gone: f32,
     // (task A) town ground: the close the spot lies in (its parcel cut three
     // times more, world::CLOSE_LEVEL), and whether that close is open ground
     // at the town's edge and not built up (world::town_ground)
@@ -2022,7 +2017,8 @@ fn conditions_ground(cell: vec2<i32>, head: vec4<f32>, lc: vec3<f32>, sp: Spot) 
     // year round, living.rs `watered`, as far as it is a desert, the head's fourth number under
     // nought: as far as the month is warm enough, whatever the rain, the edge ragged by a degree
     // and a half either way, so that Cairo's, never under 14 °C, is wholly)
-    let g_watered = mix(g_open, smoothstep(-2.0, 8.0, t + 3.0 * (n - 0.5)), max(-head.w, 0.0));
+    let watered = max(-head.w, 0.0);
+    let g_watered = mix(g_open, smoothstep(-2.0, 8.0, t + 3.0 * (n - 0.5)), watered);
     let g_watered_woods = g_watered * leafing;
     // each kind of ground's share of the spot (rock, dry, fresh, moist, wet,
     // shore), each laid over those before it: fresh into dry into rock, with
@@ -2087,7 +2083,7 @@ fn conditions_ground(cell: vec2<i32>, head: vec4<f32>, lc: vec3<f32>, sp: Spot) 
                 weeks = rains_come(wet.y, warm);
             } else {
                 weeks = in_flower(turn, at, cold, a.w, b.x);
-                water = vec2<f32>(wet.x, water_on(wet.x, max(-head.w, 0.0)));
+                water = vec2<f32>(wet.x, water_on(wet.x, watered));
             }
             let share = min(under * ((w[0] * b.y + w[1] * b.z + w[2] * b.w) * water.x + (w[3] * e.x + w[4] * e.y + w[5] * e.z) * water.y), 1.0);
             let out = share * weeks;
@@ -2647,7 +2643,6 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
             sp.enclosed = 1.0 - smoothstep(-0.1, -0.01, above);
             sp.climb = smoothstep(-0.3, 0.0, above);
             sp.far = far;
-            sp.gone = gone;
             // (task A) on town ground, the close and whether it is built up:
             // a bit for each of a parcel's eight closes, in the year's texture
             // (where a parcel of open land has what it is farmed as)
@@ -2679,8 +2674,15 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
             }
             // where the trees have gone far off, the canopy they were, drawn from
             // them, as far as they have gone; all of it while they are not drawn
-            // (canopy.rs; Lexi 131 to 135, 146, 147 and 152)
-            let went = select(trees_gone(p, gone), 1.0, ground.trees_hidden > 0.5);
+            // (canopy.rs; Lexi 131 to 135, 146, 147 and 152). Its noise is read only
+            // where some may have gone: none have where `gone` is 0.04 or less
+            var went = 1.0;
+            if (ground.trees_hidden <= 0.5) {
+                went = 0.0;
+                if (gone > 0.04) {
+                    went = trees_gone(p, gone);
+                }
+            }
             if (went > 0.0) {
                 let crowns = canopy_at(p, foot, normalize(view.world_position - in.world_position.xyz), nrm);
                 lc = mix(lc * (1.0 - CANOPY_SHADOW * crowns.shade * went), crowns.colour, crowns.cover * went);

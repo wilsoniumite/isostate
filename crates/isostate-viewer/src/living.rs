@@ -65,6 +65,16 @@ pub fn on_the_woods_floor(text: &str, names: &[&str]) -> String {
     out
 }
 
+/// A catalogue's text with this line added to these plants' rows, each row found once.
+#[cfg(test)]
+pub fn with_line<'a>(text: &str, names: impl IntoIterator<Item = &'a str>, line: &str) -> String {
+    names.into_iter().fold(text.to_string(), |t, name| {
+        let row = format!("[[plant]]\nname = \"{name}\"\n");
+        assert_eq!(t.matches(&row).count(), 1, "the plant \"{name}\"");
+        t.replace(&row, &format!("{row}{line}\n"))
+    })
+}
+
 /// The globe's ten biomes for drawing (`isostate_globe::climate::Biome`), in its order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Biome {
@@ -314,6 +324,18 @@ impl Habit {
     /// (`Catalogue::under`) and the woods' flowers grow (showcase/wilds.rs `floors`).
     pub fn floors(self) -> bool {
         matches!(self, Habit::Deciduous | Habit::Conifer | Habit::Evergreen)
+    }
+
+    /// How far a slot that a plant of this habit stands on, on a kind of ground, is the woods'
+    /// floor and how far the open ground's grass: a tree that makes a floor its floor as far as
+    /// that shows (`FLOOR`) and the grass the rest; a heath or a mangrove neither; the open ground,
+    /// and a gap, the grass all (showcase/wilds.rs `floors`).
+    pub fn floor_and_open(self, site: Site) -> [f32; 2] {
+        match self {
+            h if h.floors() => [FLOOR[site.index()], 1.0 - FLOOR[site.index()]],
+            Habit::Open => [0.0, 1.0],
+            _ => [0.0, 0.0],
+        }
     }
 }
 
@@ -2330,7 +2352,7 @@ impl Catalogue {
     /// that the woods are as thick as with it in them: the hazel's gaps between the oaks the oaks'
     /// and the ash's, and the hazel under them.
     pub fn living_on(&self, c: &Climate, site: Site) -> Vec<f32> {
-        let all: Vec<f32> = self.plants.iter().map(|p| self.chance(p, c, site)).collect();
+        let all: Vec<f32> = self.plants.iter().map(|p| p.chance(c, site)).collect();
         let slots: Vec<bool> = self.plants.iter().map(|p| p.grows_in != Grows::InWoods).collect();
         // (where none of the woods' floor's would stand, the chances as they are)
         if slots.iter().zip(&all).all(|(&slot, &ch)| slot || ch == 0.0) {
@@ -2347,15 +2369,7 @@ impl Catalogue {
     /// shrubs and the small trees under the crowns, judged against each other and not against the
     /// trees, which would leave them less than the line (`RARE`) wherever the woods are full.
     pub fn under_on(&self, c: &Climate, site: Site) -> Vec<f32> {
-        self.plants.iter().map(|p| if p.grows_in == Grows::InWoods { self.chance(p, c, site) * FLOOR[site.index()] } else { 0.0 }).collect()
-    }
-
-    /// A plant's chance of a slot of a kind of ground of a climate (`living_on`, `under_on`).
-    fn chance(&self, p: &Plant, c: &Climate, site: Site) -> f32 {
-        let dry_land = p.wetness.is_some_and(|[_, most]| most < 1.0);
-        let kept_off = if dry_land { watered(c, site) } else { 0.0 };
-        let sand = if c.sand { p.sand } else { 1.0 };
-        p.suits(c) * p.cover[site.index()] * sand * (1.0 - kept_off)
+        self.plants.iter().map(|p| if p.grows_in == Grows::InWoods { p.chance(c, site) * FLOOR[site.index()] } else { 0.0 }).collect()
     }
 
     /// Which plants a kind of ground keeps in a climate (`common`): of all that would stand on it
@@ -2835,6 +2849,14 @@ impl Plant {
         let grows = lives_at(&self.realms, &self.regions, c.realm, c.region);
         let salt = (habit(self.form) == Habit::Mangrove) == c.tides;
         if grows && salt { spread_of(c.spread, self.row) * within([self.coldest, self.warmest, self.growing, self.wetness, self.dry_months], c) } else { 0.0 }
+    }
+
+    /// Its chance of a slot of a kind of ground of a climate (`Catalogue::living_on`, `under_on`).
+    fn chance(&self, c: &Climate, site: Site) -> f32 {
+        let dry_land = self.wetness.is_some_and(|[_, most]| most < 1.0);
+        let kept_off = if dry_land { watered(c, site) } else { 0.0 };
+        let sand = if c.sand { self.sand } else { 1.0 };
+        self.suits(c) * self.cover[site.index()] * sand * (1.0 - kept_off)
     }
 
     /// Of as many as grow on a place's ground, the share that grows on a spot `cold` degrees
