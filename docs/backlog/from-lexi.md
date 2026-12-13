@@ -161,7 +161,7 @@ The trees are not what is missing: wherever Earth has a broadleaf, a conifer or 
 | 4 | Hares and lemmings | [the eighty-sixth round](#the-eighty-sixth-round-11-december-2026-the-hares-and-the-lemmings-drawn) | [the eighty-seventh round](from-lexperimental.md#the-eighty-seventh-round-11-december-2026-the-hares-and-the-lemmings-in-the-catalogue) |
 | 5 | Gorse and broom, shrub willows, rhododendrons (and the juniper's rows) | [the eighty-ninth round](#the-eighty-ninth-round-12-december-2026-the-gorse-the-shrub-willow-and-the-rhododendron-drawn) | [the ninetieth round](from-lexperimental.md#the-ninetieth-round-12-december-2026-the-gorse-the-shrub-willows-and-the-rhododendrons-in-the-catalogue) |
 | 6 | Bracken and wood ferns | [the ninety-first round](#the-ninety-first-round-12-december-2026-the-bracken-and-the-wood-fern-drawn) | [the ninety-second round](from-lexperimental.md#the-ninety-second-round-12-december-2026-the-bracken-and-the-wood-ferns-in-the-catalogue) |
-| 7 | Ground flowers of the seasons | [the ninety-third round](#the-ninety-third-round-12-december-2026-the-flowers-of-the-seasons-drawn) (how they are drawn) | to come ([Next 1](#next-and-worth-considering-12-december-2026)) |
+| 7 | Ground flowers of the seasons | [the ninety-third round](#the-ninety-third-round-12-december-2026-the-flowers-of-the-seasons-drawn) (how they are drawn) | [the hundred-and-twenty-third round](from-lexperimental.md#the-hundred-and-twenty-third-round-13-december-2026-the-norths-flowers-of-the-seasons) |
 | 8–11 | the rest, in order (Next 2 to 5) | | |
 
 ## Next, and worth considering (12 December 2026)
@@ -172,7 +172,7 @@ Lexi 140 to 142, 12 December 2026. She asked for two lists, one of what should b
 
 | # | What | Asked | Where it stands |
 |---|---|---|---|
-| 1 | The flowers' catalogue rows: wood anemones, trilliums, meadow buttercups, oxeye daisies, pasqueflowers, steppe tulips, corn and California poppies, fireweed, goldenrods and asters, as spring, summer and late-summer flowers so that lineages of one role don't keep each other off a game's land | **yes** ([160](#the-thirty-fifth-batch-13-december-2026)) | under way when the lists were made (the counts of each flower at every place are gathered), paused for the work asked; parts of it come with Considering 2 and 4 |
+| 1 | The flowers' catalogue rows: wood anemones, trilliums, meadow buttercups, oxeye daisies, pasqueflowers, steppe tulips, corn and California poppies, fireweed, goldenrods and asters, as spring, summer and late-summer flowers so that lineages of one role don't keep each other off a game's land | **yes** ([160](#the-thirty-fifth-batch-13-december-2026)) | done: [the hundred-and-twenty-third round](from-lexperimental.md#the-hundred-and-twenty-third-round-13-december-2026-the-norths-flowers-of-the-seasons), on `contrib/lexperimental` |
 | 2 | The missing biota's eighth: the rainforest's understory and more bamboos (Singapore, Manaus, Bamako and the Sundarbans have no understory row; Tokyo and Shanghai no bamboo) | **yes** (160) | waiting |
 | 3 | The ninth: reeds and sedges | **yes** (160) | waiting |
 | 4 | The tenth: the birds (cranes, storks, bustards, rheas, emus, turkeys, pheasants) | **yes** (160) | waiting |
