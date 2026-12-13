@@ -271,6 +271,14 @@ struct LandPaint {
 //          whether it grows on the woods' floor alone (1), on the open ground
 //          alone (-1) or all over (0), drawn under the trees or in the gaps
 //          between them (`floor_tex`)
+//   34-45  the covers each kind of ground is painted in near, a patch to each
+//          (`blob_colour`), two to each kind: the three most of it is, by
+//          their place in the covers' order (living.rs `Cover`), and the
+//          first one's share of the three as it grows; the second one's, and
+//          the first two's at rest (`FIELD_PICKS`)
+//   46     its bare rock's colour (`FIELD_ROCK`)
+// The covers' colours, as they grow and then at rest, are the look's, laid
+// once in a row between the map's cells and the places' rows (`cover_colour`).
 // It names no biome and no place, and has room for as many as the map has
 // cells: a new place, or a climate that changes across the land, is new
 // numbers and not new code here.
@@ -279,6 +287,13 @@ const FIELD_REST: i32 = 16;
 const FIELD_RISES: i32 = 22;
 const FIELD_FLOWERS: i32 = 25;
 const FLOWERS: i32 = 3;
+const FIELD_PICKS: i32 = 34;
+const FIELD_ROCK: i32 = 46;
+// How many covers there are, and the woods' floor's and the bare rock's places
+// among them (living.rs `Cover`).
+const COVERS: i32 = 17;
+const COVER_WOODLAND: i32 = 3;
+const COVER_ROCK: i32 = 15;
 // How much of the ground a flower's drifts cover where it carpets all of it in
 // the heart of its weeks (`flower_drifts`): its drifts cover this much of the
 // ground by its share of it there, each in its own colour all through. The
@@ -1628,18 +1643,20 @@ fn river_flood(in: VertexOutput, p: vec2<f32>, h: f32, ph: f32) -> vec2<f32> {
     return out;
 }
 
-// A layer of a place's numbers in the field, by its row (`field_cell`).
+// A layer of a place's numbers in the field, by its row (`field_cell`): under
+// the map's cells and the covers' row.
 fn field_layer(c: vec2<i32>, l: i32) -> vec4<f32> {
-    return textureLoad(field_tex, vec2<i32>(l, i32(ground_field.size.y) + c.x), 0);
+    return textureLoad(field_tex, vec2<i32>(l, i32(ground_field.size.y) + 1 + c.x), 0);
 }
 
-// A kind of ground of a cell (0 rock, 1 dry, 2 fresh, 3 moist, 4 wet, 5
-// shore), between its colour at rest and its green: by how green the open
-// ground is, and as far as it is a woods' floor by how green that is.
-fn kind_of_ground(c: vec2<i32>, k: i32, g_open: f32, g_woods: f32) -> vec3<f32> {
-    let green = field_layer(c, FIELD_GREEN + k);
-    let rest = field_layer(c, FIELD_REST + k);
-    return mix(rest.rgb, green.rgb, mix(g_open, g_woods, green.a));
+// A cover's colour as it grows, or at rest, the look's (`[ground_cover]`), from
+// the field's row of them under the map's cells (conditions.rs `image`); the
+// bare rock's the place's own (`FIELD_ROCK`).
+fn cover_colour(c: vec2<i32>, i: i32, at_rest: bool) -> vec3<f32> {
+    if (i == COVER_ROCK) {
+        return field_layer(c, FIELD_ROCK).rgb;
+    }
+    return textureLoad(field_tex, vec2<i32>(i + select(0, COVERS, at_rest), i32(ground_field.size.y)), 0).rgb;
 }
 
 // Shares of the kinds of ground with one more of them, `k`, laid over the rest
@@ -1812,6 +1829,113 @@ fn snow_lying(temp: array<f32, 12>, rain: array<f32, 12>, cold: f32, ph: f32, no
     return smoothstep(1.0 + melt, -3.0 + melt, now.x - cold) * smoothstep(4.0, 24.0, fallen);
 }
 
+// ------------------------------------------------------------------ the ground in blobs
+
+// The ground its conditions say is painted as the old ground was, in blobs of clean colour (Lexi,
+// 12 December 2026, note 150: "The old ground looked better. We theorise that it looked more
+// toy-like instead of being faux-realistic. The variation in ground is good but the overall look
+// is not"; and the next day, "Both shapes and colours are off"): each blob one kind of ground of
+// those that lie there, and of its covers (the meadow, a woods' floor, the heath, the straw of a
+// dry summer) one, at one of four tones between its colour at rest and its green, with a clean
+// edge between one blob and the next; and not every kind and every cover mixed into every spot at
+// its own share, with soft blotches over it. Each is picked where a number that changes smoothly
+// over the ground (`even`) is under its share, so that the blobs are round and as much of the
+// ground is each kind and each cover as before, and as green: from far off, where the blobs are
+// smaller than a pixel or two, it is the mix it was (`detail`).
+//
+// How many blobs to a cell, near enough, each way: of the kinds of ground, of the covers, of the
+// tones and of the shades.
+const BLOB_KIND: f32 = 1.6;
+const BLOB_COVER: f32 = 1.2;
+const BLOB_TONE: f32 = 1.0;
+const BLOB_SHADE: f32 = 1.9;
+
+// A number from nought to one that changes smoothly over the ground, `f` blobs to a cell, as often
+// at each stretch of its range as at any other: the noise's own spread evened out by a curve fitted
+// to it (to within a hundredth; a share of a fifth of the ground is a fifth to within a five
+// hundredth), so that a cover with a fifth of the ground has a fifth of the blobs. It changes by
+// some 0.8 `f` over a cell, and by 1.5 `f` where it changes fastest of nine spots in ten.
+fn even(p: vec2<f32>, f: f32, s: i32) -> f32 {
+    let q = p * f;
+    let n = 0.7 * vnoise(q.x, q.y, s) + 0.3 * vnoise(q.x * 2.3 + 5.1, q.y * 2.3 + 1.7, s + 1);
+    let n2 = n * n;
+    return clamp(0.5 + n * (1.1024 + n2 * (-1.0473 + n2 * (0.4696 - 0.0102 * n2))), 0.0, 1.0);
+}
+
+// How far each kind of ground is the one a number `r` picks, against their shares `w`
+// laid end to end from nought to one: wholly the one whose stretch `r` is in, and between it and
+// the next over `fw` (a pixel's worth of `r`), so that the edge is clean.
+fn picked(w: array<f32, 6>, r: f32, fw: f32) -> array<f32, 6> {
+    var share = w;
+    var v: array<f32, 6>;
+    var upto = 0.0;
+    var below = 0.0;
+    for (var s = 0; s < 6; s++) {
+        upto += share[s];
+        let reach = select(clamp((upto - r) / fw + 0.5, 0.0, 1.0), 1.0, s == 5);
+        v[s] = reach - below;
+        below = reach;
+    }
+    return v;
+}
+
+// The same of a kind of ground's three covers, by their shares `s.x`, `s.y` and the rest.
+fn slots(s: vec2<f32>, r: f32, fw: f32) -> vec3<f32> {
+    let a = clamp((s.x - r) / fw + 0.5, 0.0, 1.0);
+    let b = clamp((s.x + s.y - r) / fw + 0.5, 0.0, 1.0);
+    return vec3<f32>(a, b - a, 1.0 - b);
+}
+
+// How green a blob is, as a step of four (nought, a third, two thirds, wholly), where the ground
+// is `g` green, the blob a little sooner or later than the rest by its number `r` (`fw` a pixel's
+// worth of it): half way through a season the ground is blobs of green and of straw and the two
+// tones between, and not all of it the olive between them.
+fn blob_green(g: f32, r: f32, fw: f32) -> f32 {
+    let s = clamp(g + 0.5 * (r - 0.5), 0.0, 1.0) * 3.0;
+    return (floor(s) + clamp((fract(s) - 0.5) / max(1.5 * fw, 0.001) + 0.5, 0.0, 1.0)) / 3.0;
+}
+
+// The ground's colour in blobs at `p` (in cells, of the place whose row is `cell`): the kind of
+// ground picked there of the kinds' shares `w` (`picked`), and of its covers the one picked
+// (`slots`), as it grows and at rest, which may be another cover (the grass green in the rains is
+// straw out of them, an evergreen wood's dark floor its fallen leaves through a dry season); at the
+// tone it is at (`blob_green`, as green as `g` says: `g.x` the open ground's, `g.y` a woods'
+// floor's, which greens as the broadleaves leaf, and `g.zw` the same on the watered kinds); at one
+// of two shades. `foot` is a pixel's footprint in cells.
+fn blob_colour(cell: vec2<i32>, p: vec2<f32>, w: array<f32, 6>, g: vec4<f32>, foot: f32) -> vec3<f32> {
+    // (each read a little way off by a slow noise, so that the blobs are lobed)
+    let q = p + 0.15 * vec2<f32>(vnoise(p.x * 0.9 + 1.9, p.y * 0.9 + 6.1, 223), vnoise(p.x * 0.9 + 7.3, p.y * 0.9 + 3.4, 225));
+    let f = vec4<f32>(BLOB_KIND, BLOB_TONE, BLOB_SHADE, BLOB_COVER);
+    let r = vec4<f32>(even(q, f.x, 231), even(q, f.y, 233), even(q, f.z, 235), even(q, f.w, 237));
+    let fw = max(1.5 * f * foot, vec4<f32>(0.0005));
+    let k = picked(w, r.x, fw.x);
+    var c = vec3<f32>(0.0);
+    for (var s = 0; s < 6; s++) {
+        if (k[s] > 0.0) {
+            let a = field_layer(cell, FIELD_PICKS + 2 * s);
+            let b = field_layer(cell, FIELD_PICKS + 2 * s + 1);
+            let covers = vec3<i32>(i32(round(a.x)), i32(round(a.y)), i32(round(a.z)));
+            let wg = slots(vec2<f32>(a.w, b.x), r.w, fw.w);
+            let wr = slots(b.yz, r.w, fw.w);
+            let gs = select(g.xy, g.zw, s >= 3);
+            var green = vec3<f32>(0.0);
+            var rest = vec3<f32>(0.0);
+            var grow = 0.0;
+            for (var j = 0; j < 3; j++) {
+                if (wg[j] > 0.0) {
+                    green += wg[j] * cover_colour(cell, covers[j], false);
+                    grow += wg[j] * select(gs.x, gs.y, covers[j] == COVER_WOODLAND);
+                }
+                if (wr[j] > 0.0) {
+                    rest += wr[j] * cover_colour(cell, covers[j], true);
+                }
+            }
+            c += k[s] * mix(rest, green, blob_green(grow, r.y, fw.y));
+        }
+    }
+    return c * (0.96 + 0.08 * clamp((r.z - 0.5) / fw.z + 0.5, 0.0, 1.0));
+}
+
 // The ground of a cell with conditions, from them alone (conditions.rs): each
 // kind of ground where it lies (sites.rs), between its colour at rest and its
 // green by the month as cold as the spot is, over a little of the ground of its
@@ -1885,11 +2009,13 @@ fn conditions_ground(cell: vec2<i32>, head: vec4<f32>, lc: vec3<f32>, sp: Spot) 
     let warm = smoothstep(-2.0, 8.0, t);
     let grow = wet.x * warm;
     let snow = snow_lying(temp, rain, cold, sp.ph, now);
-    let snow_cover = clamp(1.2 * snow + 0.25 * vnoise(p.x * 4.1, p.y * 4.1, 185) - 0.12, 0.0, 1.0);
+    // (the snow's edge clean too, as the blobs' are)
+    let snow_soft = clamp(1.2 * snow + 0.25 * vnoise(p.x * 4.1, p.y * 4.1, 185) - 0.12, 0.0, 1.0);
+    let snow_cover = mix(snow_soft, clamp((snow_soft - 0.5) / max(4.0 * sp.foot, 0.0001) + 0.5, 0.0, 1.0), detail(4.1, sp.foot));
     let n = vnoise(p.x * 2.3, p.y * 2.3, 181);
     let fine = vnoise(p.x * 9.0, p.y * 9.0, 183);
     let speck = vnoise(p.x * 23.0, p.y * 23.0, 187);
-    let g_open = clamp(grow + 0.3 * (n - 0.5), 0.0, 1.0);
+    let g_open = clamp(grow, 0.0, 1.0);
     let leafing = smoothstep(5.0, 10.0, t + 1.5 * (n - 0.5));
     let g_woods = g_open * leafing;
     // (the moist ground, the wet and the shores of a place whose river waters its floodplain the
@@ -1911,13 +2037,23 @@ fn conditions_ground(cell: vec2<i32>, head: vec4<f32>, lc: vec3<f32>, sp: Spot) 
     w = laid(w, 5, smoothstep(0.3, 0.8, k.b));
     w = laid(w, 4, smoothstep(0.25, 0.6, sp.marsh));
     // their colours, the moist ground, the wet and the shore greening as
-    // watered
-    var col = vec3<f32>(0.0, 0.0, 0.0);
+    // watered: in blobs, each one cover of one kind at one tone
+    // (`blob_colour`), and far off, where the blobs are too small to see,
+    // mixed by their shares
+    var mixed = vec3<f32>(0.0, 0.0, 0.0);
     for (var s = 0; s < 6; s++) {
         if (w[s] > 0.0) {
             let watered = s >= 3;
-            col += w[s] * kind_of_ground(cell, s, select(g_open, g_watered, watered), select(g_woods, g_watered_woods, watered));
+            let gr = field_layer(cell, FIELD_GREEN + s);
+            let g = mix(select(g_open, g_watered, watered), select(g_woods, g_watered_woods, watered), gr.a);
+            mixed += w[s] * mix(field_layer(cell, FIELD_REST + s).rgb, gr.rgb, g);
         }
+    }
+    var col = mixed;
+    // (gone by the time the kinds' blobs are some three pixels across)
+    let seen = detail(2.0 * BLOB_KIND, sp.foot);
+    if (seen > 0.0) {
+        col = mix(mixed, blob_colour(cell, p, w, vec4<f32>(g_open, g_woods, g_watered, g_watered_woods), sp.foot), seen);
     }
     // the place's flowers, each in drifts of its own of its colour all through
     // (`flower_drifts`), as many and as wide as it carpets the kinds of ground
@@ -1960,7 +2096,6 @@ fn conditions_ground(cell: vec2<i32>, head: vec4<f32>, lc: vec3<f32>, sp: Spot) 
             }
         }
     }
-    col *= 1.0 + 0.08 * (n - 0.5) + 0.1 * (speck - 0.5) * detail(23.0, sp.foot);
     col = mix(lc, col, head.x);
     // the snow, a little less on the crests' bare rock, which the wind sweeps
     let swept = 1.0 - 0.4 * smoothstep(0.6, 0.9, k.r + 0.3 * (fine - 0.5));

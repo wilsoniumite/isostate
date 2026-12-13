@@ -37,7 +37,7 @@ use crate::look::GroundCover;
 /// say how much colder each spot of the land is than the sea by its own height (sites.rs
 /// `SiteGrid`): the same warmth at each spot as its place's months and its height over them, but
 /// with nothing to step where two places' months were kept at heights apart.
-pub const LAYERS: usize = FLOWER + 3 * FLOWERS;
+pub const LAYERS: usize = ROCK + 1;
 
 /// The first of the layers of each kind of ground's colour as it grows (with how much of it
 /// greens as the broadleaves leaf), in `Site`'s order, and the first of its colour at rest.
@@ -58,6 +58,19 @@ pub const RISES: usize = REST + Site::ALL.len();
 /// (0: `living::Grows`), which the shader draws under the trees or in the gaps between them
 /// (`sites::SiteGrid::floors`). How many it has is the first layer's third number.
 pub const FLOWER: usize = RISES + 3;
+/// The first of the layers of the covers each kind of ground is painted in, near, a blob to a cover
+/// (terrain.wesl `blob_colour`), two to each kind in `Site`'s order: the `SLOTS` covers most of it
+/// is, by their place in `Cover`'s order, and the first one's share of the three as it grows; the
+/// second one's, and the first two's at rest (the third's the rest of each). The covers' colours are
+/// the look's, kept once in the field (`image`), but for the bare rock's, the place's own (`ROCK`).
+pub const PICKS: usize = FLOWER + 3 * FLOWERS;
+/// The layer of the place's bare rock's colour (`GroundCover::rock`).
+pub const ROCK: usize = PICKS + 2 * Site::ALL.len();
+/// How many covers of each kind of ground its blobs are painted in: the three most of it is,
+/// which at the real places are 85 parts in a hundred of it and more (Lexi, 12 December 2026:
+/// "it looked more toy-like instead of being faux-realistic"; the next day, "Both shapes and colours
+/// are off"): each blob one of them, and not their mix.
+pub const SLOTS: usize = 3;
 
 /// How far land that grows by itself has the ground its conditions give it, over the ground of its
 /// class: nearly all, keeping a little of the woods' floor's glades and rides (the showcase's real
@@ -419,7 +432,12 @@ pub fn layers(place: &Place, cat: &Catalogue, cover: &GroundCover) -> [[f32; 4];
         }
         l[GREEN + s] = [green[0], green[1], green[2], c.woods];
         l[REST + s] = [rest[0], rest[1], rest[2], 0.0];
+        let ([i1, i2, i3], g, r) = picks(c);
+        l[PICKS + 2 * s] = [i1 as f32, i2 as f32, i3 as f32, g[0]];
+        l[PICKS + 2 * s + 1] = [g[1], r[0], r[1], 0.0];
     }
+    let [r, g, b] = cover.rock(&place.rock).srgb();
+    l[ROCK] = [r, g, b, 0.0];
     // its flowers, each where the look has its colour: its colour and its weeks, and how far it
     // carpets each kind of ground; and how many it has, in the first layer, so that the shader
     // reads no more of them than that
@@ -442,6 +460,35 @@ pub fn layers(place: &Place, cat: &Catalogue, cover: &GroundCover) -> [[f32; 4];
     l
 }
 
+/// The covers a kind of ground is painted in, a blob to each (`PICKS`): the `SLOTS` most of it is,
+/// as it grows and as it rests together, in the order of how much (the same cover where fewer cover
+/// it, so that no blob is painted in one with no share), and their shares of the three as it grows
+/// and as it rests, each summing to one.
+pub fn picks(c: &crate::living::Covering) -> ([usize; SLOTS], [f32; SLOTS], [f32; SLOTS]) {
+    let mut order: Vec<usize> = (0..c.green.len()).collect();
+    order.sort_by(|&a, &b| (c.green[b] + c.rest[b]).total_cmp(&(c.green[a] + c.rest[a])).then(a.cmp(&b)));
+    let mut at = [order[0]; SLOTS];
+    for k in 1..SLOTS {
+        at[k] = if c.green[order[k]] + c.rest[order[k]] > 0.0 { order[k] } else { at[k - 1] };
+    }
+    let share = |of: &[f32]| -> [f32; SLOTS] {
+        let mut v = [0.0f32; SLOTS];
+        for k in 0..SLOTS {
+            if at[..k].contains(&at[k]) {
+                continue;
+            }
+            v[k] = of[at[k]];
+        }
+        let sum: f32 = v.iter().sum();
+        if sum > 0.0 {
+            v.map(|x| x / sum)
+        } else {
+            [1.0, 0.0, 0.0]
+        }
+    };
+    (at, share(&c.green), share(&c.rest))
+}
+
 /// The colour of a kind of ground at a place as it grows and as it rests (sRGB): what `layers`
 /// gives the shader for it.
 #[allow(dead_code)]
@@ -461,7 +508,11 @@ pub fn colours(place: &Place, cat: &Catalogue, cover: &GroundCover, site: Site) 
 /// where it takes 0.07 MB. On a game's land, each cell's second number is its river whose floods
 /// reach it (`Field::floods`), by its line and one, and at the foot of the texture a row to each
 /// of the land's rivers by its line, the last the first's, its stages through the year in its
-/// first three texels (`Field::stages`). One texel of none where the map has no conditions.
+/// first three texels (`Field::stages`). Between the map's cells and the places' rows, a row of the
+/// look's colours of each cover (`[ground_cover]`), as it grows in `Cover`'s order and then as it
+/// rests, which a place's covers of each kind of ground are painted in near (`PICKS`): the bare
+/// rock's the stone's, each place's rock its own (`ROCK`). One texel of none where the map has no
+/// conditions.
 /// A cell's row is kept in two numbers, its first the row's remainder by `ROW_SPLIT` and its third
 /// how many times it goes into the row: a half float holds every whole number only to 2,048, and
 /// above it rounds them to the even (to steps of four past 4,096), so that a game's land, with some
@@ -499,8 +550,14 @@ pub fn image(field: &Field, cat: &Catalogue, cover: &GroundCover) -> Image {
             });
             row_of[c] = r + 1;
         }
-        let (tw, th) = (w.max(LAYERS), h + rows.len() + field.stages.len());
+        let (tw, th) = (w.max(LAYERS).max(2 * Cover::ALL.len()), h + 1 + rows.len() + field.stages.len());
         let mut texels = vec![[0.0f32; 4]; tw * th];
+        for (i, c) in Cover::ALL.iter().enumerate() {
+            for (k, colour) in cover.of(*c, crate::living::STONE).iter().enumerate() {
+                let [r, g, b] = colour.srgb();
+                texels[h * tw + k * Cover::ALL.len() + i] = [r, g, b, 1.0];
+            }
+        }
         for z in 0..h {
             for x in 0..w {
                 let row = row_of[z * w + x];
@@ -520,7 +577,7 @@ pub fn image(field: &Field, cat: &Catalogue, cover: &GroundCover) -> Image {
                 if n == 0 {
                     v[0] = toned;
                 }
-                texels[(h + r) * tw + n] = v;
+                texels[(h + 1 + r) * tw + n] = v;
             }
         }
         (tw, th, half(&texels))
@@ -636,10 +693,10 @@ mod tests {
         assert!(field.at(0.5, 0.5).is_none() && field.at(-1.0, 3.0).is_none());
         assert_eq!(size(&field), Vec4::new(10.0, 8.0, 0.0, 0.0));
         // the texture: a texel to each cell, its row counted from one (nought where it has none),
-        // and under them a row to each place laid with each share of its own (here two), its layers
-        // side by side, its share of its own first
+        // under them a row of the covers' colours, and then a row to each place laid with each
+        // share of its own (here two), its layers side by side, its share of its own first
         let img = image(&field, cat, &look.ground_cover);
-        assert_eq!((img.width(), img.height()), (LAYERS as u32, 8 + 2));
+        assert_eq!((img.width(), img.height()), (LAYERS as u32, 8 + 1 + 2));
         // (each number as the half float's bits it is kept as)
         let data = img.data.as_ref().unwrap();
         let first = |x: u32, y: u32| {
@@ -648,9 +705,13 @@ mod tests {
         };
         let h = crate::sites::half_bits;
         assert_eq!((first(2, 2), first(9, 7), first(0, 0)), (h(1.0), h(2.0), h(0.0)));
-        assert_eq!((first(0, 8), first(0, 9)), (h(0.85), h(1.0)));
+        assert_eq!((first(0, 9), first(0, 10)), (h(0.85), h(1.0)));
         // the months, as the catalogue has them brought down to the sea from where they were kept
-        assert_eq!(first(1, 8), h(coal.temperature[0] + crate::sites::LAPSE * coal.station()));
+        assert_eq!(first(1, 9), h(coal.temperature[0] + crate::sites::LAPSE * coal.station()));
+        // (the covers' colours: the meadow's red as it grows, and as it rests)
+        let n = Cover::ALL.len() as u32;
+        let red = |c: crate::look::Colour| h(c.srgb()[0]);
+        assert_eq!((first(0, 8), first(n, 8)), (red(look.ground_cover.meadow), red(look.ground_cover.meadow_rest)));
         // a cell's row past what a half float holds every whole number to (each cell here its own
         // row, the last the 2,116th), kept in two numbers that do, as the shader puts it together
         let mut many = Field::new(46, 46);
@@ -834,7 +895,7 @@ mod tests {
         field.floods = vec![0, 1, 0, 0, 0];
         assert_eq!((field.stages_at(1.5, 0.5), field.stages_at(0.5, 0.5), field.stages_at(5.5, 0.5)), (Some(&year), None, None));
         let img = image(&field, cat, &look.ground_cover);
-        assert_eq!(img.height() as usize, 1 + field.places.len() + 2);
+        assert_eq!(img.height() as usize, 1 + 1 + field.places.len() + 2);
         let data = img.data.as_ref().unwrap();
         let number = |x: u32, y: u32, k: u32| {
             let at = ((y * img.width() + x) * 8 + 2 * k) as usize;
@@ -879,8 +940,49 @@ mod tests {
         assert!(op[FLOWER..FLOWER + 3 * FLOWERS].iter().all(|v| *v == [0.0; 4]));
     }
 
-    /// The colours each kind of ground comes to at the three places, which the round before this
-    /// one painted from palettes of their own by hand: close to those, from their conditions alone.
+    /// The covers each kind of ground is painted in near, a blob to each (`picks`, `PICKS`): the
+    /// three most of it is, by how much, their shares of the three as it grows and as it rests; the
+    /// same cover again where fewer cover it, with no share; and the place's own bare rock.
+    #[test]
+    fn each_kind_of_ground_is_painted_in_blobs_of_the_covers_most_of_it_is() {
+        let (cat, look) = (Catalogue::standard(), Look::standard());
+        let high_coast = cat.place("Örnsköldsvik").unwrap();
+        let covering = cat.covering(high_coast);
+        // the High Coast's fresh ground: the moss under the spruce, the meadow, the woods' floor
+        let fresh = &covering[Site::Fresh.index()];
+        let (at, g, r) = picks(fresh);
+        assert_eq!(at, [Cover::Moss, Cover::Meadow, Cover::Woodland].map(|c| c.index()), "{fresh:?}");
+        let kept: f32 = at.iter().map(|&i| fresh.green[i]).sum();
+        assert!(kept > 0.85, "{kept}");
+        for k in 0..SLOTS {
+            assert!((g[k] - fresh.green[at[k]] / kept).abs() < 1e-5, "{g:?}");
+        }
+        assert!((g.iter().sum::<f32>() - 1.0).abs() < 1e-5 && (r.iter().sum::<f32>() - 1.0).abs() < 1e-5);
+        // laid in the place's layers as the shader reads them
+        let l = layers(high_coast, cat, &look.ground_cover);
+        let s = PICKS + 2 * Site::Fresh.index();
+        assert_eq!([l[s][0], l[s][1], l[s][2]], at.map(|i| i as f32));
+        assert_eq!([l[s][3], l[s + 1][0], l[s + 1][1], l[s + 1][2]], [g[0], g[1], r[0], r[1]]);
+        assert_eq!(&l[ROCK][..3], &look.ground_cover.rock(&high_coast.rock).srgb()[..]);
+        // Hustai's dry steppe, all but wholly the meadow: the dry grass its second, and its third
+        // the second again, with no share
+        let hustai = cat.place("Hustai").unwrap();
+        let dry = &cat.covering(hustai)[Site::Dry.index()];
+        let (at, g, _) = picks(dry);
+        assert_eq!(at, [Cover::Meadow, Cover::DryGrass, Cover::DryGrass].map(|c| c.index()), "{dry:?}");
+        assert!(g[0] > 0.9 && g[2] == 0.0, "{g:?}");
+        // and the shader reads them where they are laid (terrain.wesl)
+        let wesl = include_str!("terrain.wesl");
+        let n = crate::living::COVERS;
+        for (name, v) in [("FIELD_PICKS", PICKS), ("FIELD_ROCK", ROCK), ("COVERS", n), ("COVER_WOODLAND", Cover::Woodland.index()), ("COVER_ROCK", Cover::Rock.index())] {
+            assert!(wesl.contains(&format!("const {name}: i32 = {v};")), "terrain.wesl's {name} is not {v}");
+        }
+    }
+
+    /// The colours each kind of ground comes to at the three places, which round 44 painted from
+    /// palettes of their own by hand: close to the look's colours of what covers most of each, from
+    /// their conditions alone (the look's brighter since round 113, Lexi 150: "it looked more
+    /// toy-like instead of being faux-realistic").
     #[test]
     fn the_three_places_come_near_the_colours_once_painted_by_hand() {
         let (cat, look) = (Catalogue::standard(), Look::standard());
@@ -898,16 +1000,16 @@ mod tests {
         };
         // the High Coast: the moss under the spruce, the mire, the granite
         let [g, r] = colour("Örnsköldsvik", Site::Fresh);
-        near(g, "#4e6a38", 0.06);
-        near(r, "#6a5b40", 0.06);
-        near(colour("Örnsköldsvik", Site::Wet)[1], "#a06f45", 0.08);
+        near(g, "#5a7e40", 0.07);
+        near(r, "#7c6b4a", 0.07);
+        near(colour("Örnsköldsvik", Site::Wet)[1], "#b67d4c", 0.08);
         near(colour("Örnsköldsvik", Site::Rock)[0], "#7e7b73", 0.08);
         // the Severn: its woods' floor
         let [g, r] = colour("Coalbrookdale", Site::Fresh);
-        near(g, "#5e7a3a", 0.06);
-        near(r, "#7a5f3e", 0.06);
+        near(g, "#6a9040", 0.06);
+        near(r, "#8e6e45", 0.06);
         // Ouro Preto: the campo straw at rest, the quartzite
-        near(colour("Ouro Preto", Site::Dry)[1], "#c2a865", 0.12);
+        near(colour("Ouro Preto", Site::Dry)[1], "#d6bd72", 0.12);
         near(colour("Ouro Preto", Site::Rock)[0], "#867c6c", 0.1);
     }
 

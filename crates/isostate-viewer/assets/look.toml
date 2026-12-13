@@ -193,45 +193,48 @@ mud = "#7b705b"
 # or what place it is (Lexi, 7 December 2026: "conditions -> ground rather
 # than conditions -> biome -> ground"), so a new place needs no colours here.
 # Each has its colour as it grows and `_rest` as it rests: for the grass, a
-# month too cold or too dry to grow in.
+# month too cold or too dry to grow in. They are picked clean and bright, as
+# the old ground's were, and not as the real ground is seen (Lexi, 12 December
+# 2026: "it looked more toy-like instead of being faux-realistic"), and near,
+# each blob of ground is one of them at one tone (terrain.wesl `blob_colour`).
 #
 # the grass of a land wet the year round, dull in the cold
-meadow = "#6f9a46"
-meadow_rest = "#8b8a5c"
+meadow = "#86b84f"
+meadow_rest = "#9ea468"
 # the grass of a land with a dry season: green in the rains, straw
-dry_grass = "#8fa34c"
-dry_grass_rest = "#c6ad6e"
+dry_grass = "#a8bf58"
+dry_grass_rest = "#d6bd72"
 # the cold's sedge and grass, the tundra's and the fell's
-tundra = "#8a8f57"
-tundra_rest = "#8c7d5f"
+tundra = "#9da862"
+tundra_rest = "#a08f68"
 # a broadleaf wood's floor: dog's mercury, ramsons and fern while the trees
 # are in leaf, under their brown leaves the rest of the year
-woodland = "#5e7a3a"
-woodland_rest = "#7a5f3e"
+woodland = "#6a9040"
+woodland_rest = "#8e6e45"
 # an evergreen broadleaf forest's dark floor
-forest = "#3b6f33"
-forest_rest = "#59703a"
+forest = "#437f39"
+forest_rest = "#648042"
 # a conifer wood's floor: moss and bilberry, and its needles
-moss = "#4e6a38"
-moss_rest = "#6a5b40"
+moss = "#5a7e40"
+moss_rest = "#7c6b4a"
 # the pale lichen, heather and crowberry of poor dry ground in the cold
-heath = "#8a9066"
-heath_rest = "#88795a"
+heath = "#a3a872"
+heath_rest = "#9e8b66"
 # a cold land's mire, its sedge and sphagnum orange out of the summer
-mire = "#9a9658"
-mire_rest = "#a06f45"
+mire = "#b2ab62"
+mire_rest = "#b67d4c"
 # a warmer land's fen: reeds, sedge and wet grass
-fen = "#6f8a45"
-fen_rest = "#8d7f55"
+fen = "#80a64e"
+fen_rest = "#a39462"
 # the hollows' ferns and dark moss
-damp = "#34522c"
-damp_rest = "#4a4a30"
+damp = "#3d6334"
+damp_rest = "#5a5a3a"
 # bare earth: of a cold dry land, a hot dry one, a temperate one, and a hot
 # wet one, which the weather has worked red
 earth_grey = "#c7b28d"
 earth_pale = "#e0c38c"
-earth_brown = "#8b7355"
-earth_red = "#a0704a"
+earth_brown = "#9a7f5c"
+earth_red = "#b07a4f"
 # the ice of a land that never thaws (its snow lies over it)
 ice = "#eef3f7"
 ice_rest = "#cfe0ea"
