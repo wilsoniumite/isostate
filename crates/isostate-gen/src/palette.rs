@@ -415,6 +415,18 @@ pub struct Flora {
     pub grove_bamboo: Colour,
     pub grove_bamboo_culm: Colour,
     pub dwarf_bamboo: Colour,
+    pub reed: Colour,
+    pub reed_straw: Colour,
+    pub reed_plume: Colour,
+    pub reed_seed: Colour,
+    pub papyrus: Colour,
+    pub papyrus_head: Colour,
+    pub papyrus_sheath: Colour,
+    pub sedge: Colour,
+    pub sedge_straw: Colour,
+    pub sedge_tussock: Colour,
+    pub sedge_spikes: Colour,
+    pub sedge_flowers: Colour,
 }
 
 /// The wild animals' coats (fauna.rs).
