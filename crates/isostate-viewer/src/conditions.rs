@@ -28,7 +28,7 @@ use bevy::image::{Image, ImageSampler};
 use bevy::math::{Vec2, Vec4};
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 
-use crate::living::{Blooms, Catalogue, Cover, Grows, Leafing, Place, Site, FLOWERS};
+use crate::living::{Blooms, Catalogue, Cover, Grows, Leafing, Place, Site, COVERS, FLOWERS};
 use crate::look::GroundCover;
 
 /// The layers of a place's numbers in the field's texture, each of four numbers (terrain.wesl
@@ -38,6 +38,8 @@ use crate::look::GroundCover;
 /// `SiteGrid`): the same warmth at each spot as its place's months and its height over them, but
 /// with nothing to step where two places' months were kept at heights apart.
 pub const LAYERS: usize = ROCK + 1;
+// (the field's covers' row, each cover's two colours, fits in a row as wide as the layers)
+const _: () = assert!(LAYERS >= 2 * COVERS);
 
 /// The first of the layers of each kind of ground's colour as it grows (with how much of it
 /// greens as the broadleaves leaf), in `Site`'s order, and the first of its colour at rest.
@@ -436,7 +438,7 @@ pub fn layers(place: &Place, cat: &Catalogue, cover: &GroundCover) -> [[f32; 4];
         l[PICKS + 2 * s] = [i1 as f32, i2 as f32, i3 as f32, g[0]];
         l[PICKS + 2 * s + 1] = [g[1], r[0], r[1], 0.0];
     }
-    let [r, g, b] = cover.rock(&place.rock).srgb();
+    let [r, g, b] = colours[Cover::Rock.index()][0];
     l[ROCK] = [r, g, b, 0.0];
     // its flowers, each where the look has its colour: its colour and its weeks, and how far it
     // carpets each kind of ground; and how many it has, in the first layer, so that the shader
@@ -471,14 +473,9 @@ pub fn picks(c: &crate::living::Covering) -> ([usize; SLOTS], [f32; SLOTS], [f32
     for k in 1..SLOTS {
         at[k] = if c.green[order[k]] + c.rest[order[k]] > 0.0 { order[k] } else { at[k - 1] };
     }
+    // (a pick that is the one before again has no share of its own: its cover has none)
     let share = |of: &[f32]| -> [f32; SLOTS] {
-        let mut v = [0.0f32; SLOTS];
-        for k in 0..SLOTS {
-            if at[..k].contains(&at[k]) {
-                continue;
-            }
-            v[k] = of[at[k]];
-        }
+        let v: [f32; SLOTS] = std::array::from_fn(|k| of[order[k]]);
         let sum: f32 = v.iter().sum();
         if sum > 0.0 {
             v.map(|x| x / sum)
@@ -550,12 +547,12 @@ pub fn image(field: &Field, cat: &Catalogue, cover: &GroundCover) -> Image {
             });
             row_of[c] = r + 1;
         }
-        let (tw, th) = (w.max(LAYERS).max(2 * Cover::ALL.len()), h + 1 + rows.len() + field.stages.len());
+        let (tw, th) = (w.max(LAYERS), h + 1 + rows.len() + field.stages.len());
         let mut texels = vec![[0.0f32; 4]; tw * th];
         for (i, c) in Cover::ALL.iter().enumerate() {
             for (k, colour) in cover.of(*c, crate::living::STONE).iter().enumerate() {
                 let [r, g, b] = colour.srgb();
-                texels[h * tw + k * Cover::ALL.len() + i] = [r, g, b, 1.0];
+                texels[h * tw + k * COVERS + i] = [r, g, b, 1.0];
             }
         }
         for z in 0..h {
@@ -971,12 +968,7 @@ mod tests {
         let (at, g, _) = picks(dry);
         assert_eq!(at, [Cover::Meadow, Cover::DryGrass, Cover::DryGrass].map(|c| c.index()), "{dry:?}");
         assert!(g[0] > 0.9 && g[2] == 0.0, "{g:?}");
-        // and the shader reads them where they are laid (terrain.wesl)
-        let wesl = include_str!("terrain.wesl");
-        let n = crate::living::COVERS;
-        for (name, v) in [("FIELD_PICKS", PICKS), ("FIELD_ROCK", ROCK), ("COVERS", n), ("COVER_WOODLAND", Cover::Woodland.index()), ("COVER_ROCK", Cover::Rock.index())] {
-            assert!(wesl.contains(&format!("const {name}: i32 = {v};")), "terrain.wesl's {name} is not {v}");
-        }
+        // (and the shader reads them where they are laid: shader_twin.rs)
     }
 
     /// On ground painted from its conditions, heath, pasture and a wood's floor look alike, and the

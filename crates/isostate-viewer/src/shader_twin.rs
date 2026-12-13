@@ -1277,8 +1277,11 @@ mod tests {
         assert_eq!([k("RISING"), k("SWING_FROM"), k("SWING_TO")], [living::RISING, living::SWING[0], living::SWING[1]]);
         assert_eq!(k("RAINS_COME"), living::RAINS_COME);
         let layer = |n: &str| p.consts.get(n).unwrap_or_else(|| panic!("the shader has no const {n}")).index();
-        use crate::conditions::{FLOWER, GREEN, REST, RISES};
+        use crate::conditions::{FLOWER, GREEN, PICKS, REST, RISES, ROCK};
+        use crate::living::Cover;
         assert_eq!(["FIELD_GREEN", "FIELD_REST", "FIELD_RISES", "FIELD_FLOWERS", "FLOWERS"].map(layer), [GREEN, REST, RISES, FLOWER, living::FLOWERS]);
+        // the kinds of ground's picks, the bare rock's colour, and the covers it reads by number
+        assert_eq!(["FIELD_PICKS", "FIELD_ROCK", "COVERS", "COVER_WOODLAND", "COVER_ROCK"].map(layer), [PICKS, ROCK, living::COVERS, Cover::Woodland.index(), Cover::Rock.index()]);
         let cat = Catalogue::standard();
         // the catalogue's flowers' weeks, its plants' that go by the warmth, and the late summer's
         let mut weeks: Vec<[f32; 2]> = cat.flowers.iter().map(|f| f.blooms).chain(cat.plants.iter().filter_map(|pl| pl.blooms)).filter_map(|b| match b {

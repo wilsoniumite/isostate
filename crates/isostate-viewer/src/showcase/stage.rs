@@ -273,9 +273,10 @@ fn grow_wilds(mut commands: Commands, show: Res<Showcase>, font: Res<UiFont>, da
     // (how long it took kept for the line it is reported in), the places side by side
     let all: Vec<_> = {
         use rayon::prelude::*;
+        let st = crate::woods::Standing::of(cat, &look.0);
         show.fair.wilds.par_iter().map(|w| {
             let started = std::time::Instant::now();
-            let grown = super::wilds::grow(w, cat, &look.0, &data.g);
+            let grown = super::wilds::grow(w, cat, &st, &look.0, &data.g);
             let herds = super::wilds::keep(w, cat, &data.g, &grown);
             (grown, herds, started.elapsed())
         }).collect()

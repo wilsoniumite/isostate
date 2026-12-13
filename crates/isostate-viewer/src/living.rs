@@ -3293,17 +3293,20 @@ mod tests {
 
     /// The shares of the plants on each kind of ground at a place, in `Site`'s order.
     fn on_each(name: &str) -> [Vec<(String, f32)>; 6] {
-        let cat = Catalogue::standard();
-        let c = cat.place(name).unwrap_or_else(|| panic!("{name} is in the catalogue")).climate();
-        Site::ALL.map(|site| cat.plants.iter().map(|p| p.name.clone()).zip(cat.shares_on(&c, site)).collect())
+        each_by(name, Catalogue::shares_on)
     }
 
     /// The shares of the plants under the trees on each kind of ground at a place (the woods'
     /// floor's, `Catalogue::under_shares_on`), in `Site`'s order.
     fn under_each(name: &str) -> [Vec<(String, f32)>; 6] {
+        each_by(name, Catalogue::under_shares_on)
+    }
+
+    /// A place's plants named, with their shares on each kind of ground by `shares`.
+    fn each_by(name: &str, shares: fn(&Catalogue, &Climate, Site) -> Vec<f32>) -> [Vec<(String, f32)>; 6] {
         let cat = Catalogue::standard();
         let c = cat.place(name).unwrap_or_else(|| panic!("{name} is in the catalogue")).climate();
-        Site::ALL.map(|site| cat.plants.iter().map(|p| p.name.clone()).zip(cat.under_shares_on(&c, site)).collect())
+        Site::ALL.map(|site| cat.plants.iter().map(|p| p.name.clone()).zip(shares(&cat, &c, site)).collect())
     }
 
     fn sum(s: &[(String, f32)]) -> f32 {

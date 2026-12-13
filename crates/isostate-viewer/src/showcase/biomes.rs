@@ -51,6 +51,9 @@ pub fn under_at(at: Vec2, turn: f32, out: f32) -> Vec2 {
 pub const DRAWN_BY: [i32; 4] = [3, 4, 5, 14];
 pub const UNDER_DRAWN_BY: [i32; 4] = [10, 11, 12, 15];
 pub const UNDER_AT_BY: [i32; 2] = [8, 9];
+/// The slot's number by which a real place's tree is one of its stand's kinds (wilds.rs
+/// `each_slot`, woods.rs `Standing::coin_at`).
+pub const STAND: i32 = 16;
 
 /// A catalogue's plant as a slot draws it, by four of the slot's numbers (`coin`, `DRAWN_BY` or
 /// `UNDER_DRAWN_BY`): its size between the row's two, its tint and its turn; and whether the stand
@@ -241,6 +244,21 @@ pub fn what_grows(cat: &Catalogue, counts: &[usize], slots: usize) -> Vec<String
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A slot's numbers are each for one thing: where it stands (1, 2), whether the hardpan or
+    /// the thinning takes it or the plant under it (6, 7, 13: wilds.rs), how its plant and the
+    /// one under it are drawn and where that one stands, its stand's kind, then its plant picked
+    /// by one number each (20 on) and the one under it by one each (`UNDER` on).
+    #[test]
+    fn a_slot_s_numbers_are_each_for_one_thing() {
+        let mut fixed: Vec<i32> = [1, 2, 6, 7, 13, STAND].into_iter().chain(DRAWN_BY).chain(UNDER_DRAWN_BY).chain(UNDER_AT_BY).collect();
+        let n = fixed.len();
+        fixed.sort();
+        fixed.dedup();
+        assert_eq!(fixed.len(), n, "a number used twice: {fixed:?}");
+        assert!(fixed.iter().all(|&k| k < 20), "{fixed:?}");
+        assert!(20 + Catalogue::standard().plants.len() as i32 <= UNDER);
+    }
 
     fn standard() -> Biomes {
         let m = super::super::parse(super::super::STANDARD_MAP).unwrap();

@@ -1867,7 +1867,7 @@ fn picked(w: array<f32, 6>, r: f32, fw: f32) -> array<f32, 6> {
     var below = 0.0;
     for (var s = 0; s < 6; s++) {
         upto += share[s];
-        let reach = select(clamp((upto - r) / fw + 0.5, 0.0, 1.0), 1.0, s == 5);
+        let reach = select(band(r, upto, fw), 1.0, s == 5);
         v[s] = reach - below;
         below = reach;
     }
@@ -1876,8 +1876,8 @@ fn picked(w: array<f32, 6>, r: f32, fw: f32) -> array<f32, 6> {
 
 // The same of a kind of ground's three covers, by their shares `s.x`, `s.y` and the rest.
 fn slots(s: vec2<f32>, r: f32, fw: f32) -> vec3<f32> {
-    let a = clamp((s.x - r) / fw + 0.5, 0.0, 1.0);
-    let b = clamp((s.x + s.y - r) / fw + 0.5, 0.0, 1.0);
+    let a = band(r, s.x, fw);
+    let b = band(r, s.x + s.y, fw);
     return vec3<f32>(a, b - a, 1.0 - b);
 }
 
@@ -1887,7 +1887,7 @@ fn slots(s: vec2<f32>, r: f32, fw: f32) -> vec3<f32> {
 // tones between, and not all of it the olive between them.
 fn blob_green(g: f32, r: f32, fw: f32) -> f32 {
     let s = clamp(g + 0.5 * (r - 0.5), 0.0, 1.0) * 3.0;
-    return (floor(s) + clamp((fract(s) - 0.5) / max(1.5 * fw, 0.001) + 0.5, 0.0, 1.0)) / 3.0;
+    return (floor(s) + band(0.5, fract(s), max(1.5 * fw, 0.001))) / 3.0;
 }
 
 // The ground's colour in blobs at `p` (in cells, of the place whose row is `cell`): the kind of
@@ -1928,7 +1928,7 @@ fn blob_colour(cell: vec2<i32>, p: vec2<f32>, w: array<f32, 6>, g: vec4<f32>, fo
             c += k[s] * mix(rest, green, blob_green(grow, r.y, fw.y));
         }
     }
-    return c * (0.96 + 0.08 * clamp((r.z - 0.5) / fw.z + 0.5, 0.0, 1.0));
+    return c * (0.96 + 0.08 * band(0.5, r.z, fw.z));
 }
 
 // The ground of a cell with conditions, from them alone (conditions.rs): each
@@ -2006,10 +2006,9 @@ fn conditions_ground(cell: vec2<i32>, head: vec4<f32>, lc: vec3<f32>, sp: Spot) 
     let snow = snow_lying(temp, rain, cold, sp.ph, now);
     // (the snow's edge clean too, as the blobs' are)
     let snow_soft = clamp(1.2 * snow + 0.25 * vnoise(p.x * 4.1, p.y * 4.1, 185) - 0.12, 0.0, 1.0);
-    let snow_cover = mix(snow_soft, clamp((snow_soft - 0.5) / max(4.0 * sp.foot, 0.0001) + 0.5, 0.0, 1.0), detail(4.1, sp.foot));
+    let snow_cover = mix(snow_soft, band(0.5, snow_soft, max(4.0 * sp.foot, 0.0001)), detail(4.1, sp.foot));
     let n = vnoise(p.x * 2.3, p.y * 2.3, 181);
     let fine = vnoise(p.x * 9.0, p.y * 9.0, 183);
-    let speck = vnoise(p.x * 23.0, p.y * 23.0, 187);
     let g_open = clamp(grow, 0.0, 1.0);
     let leafing = smoothstep(5.0, 10.0, t + 1.5 * (n - 0.5));
     let g_woods = g_open * leafing;
@@ -2035,19 +2034,21 @@ fn conditions_ground(cell: vec2<i32>, head: vec4<f32>, lc: vec3<f32>, sp: Spot) 
     // their colours, the moist ground, the wet and the shore greening as
     // watered: in blobs, each one cover of one kind at one tone
     // (`blob_colour`), and far off, where the blobs are too small to see,
-    // mixed by their shares
+    // mixed by their shares, only where the blobs are not wholly seen
+    // (gone by the time the kinds' blobs are some three pixels across)
+    let seen = detail(2.0 * BLOB_KIND, sp.foot);
     var mixed = vec3<f32>(0.0, 0.0, 0.0);
-    for (var s = 0; s < 6; s++) {
-        if (w[s] > 0.0) {
-            let watered = s >= 3;
-            let gr = field_layer(cell, FIELD_GREEN + s);
-            let g = mix(select(g_open, g_watered, watered), select(g_woods, g_watered_woods, watered), gr.a);
-            mixed += w[s] * mix(field_layer(cell, FIELD_REST + s).rgb, gr.rgb, g);
+    if (seen < 1.0) {
+        for (var s = 0; s < 6; s++) {
+            if (w[s] > 0.0) {
+                let on_watered = s >= 3;
+                let gr = field_layer(cell, FIELD_GREEN + s);
+                let g = mix(select(g_open, g_watered, on_watered), select(g_woods, g_watered_woods, on_watered), gr.a);
+                mixed += w[s] * mix(field_layer(cell, FIELD_REST + s).rgb, gr.rgb, g);
+            }
         }
     }
     var col = mixed;
-    // (gone by the time the kinds' blobs are some three pixels across)
-    let seen = detail(2.0 * BLOB_KIND, sp.foot);
     if (seen > 0.0) {
         col = mix(mixed, blob_colour(cell, p, w, vec4<f32>(g_open, g_woods, g_watered, g_watered_woods), sp.foot), seen);
     }
@@ -2063,6 +2064,7 @@ fn conditions_ground(cell: vec2<i32>, head: vec4<f32>, lc: vec3<f32>, sp: Spot) 
     let flowers = i32(head.z);
     if (flowers > 0) {
         let turn = year_turn(temp, sp.ph, now.y);
+        let speck = vnoise(p.x * 23.0, p.y * 23.0, 187);
         let floor = textureSampleLevel(floor_tex, sites_sampler, p / ground_field.size.xy, 0.0).xy;
         for (var f = 0; f < FLOWERS; f++) {
             if (f >= flowers) {

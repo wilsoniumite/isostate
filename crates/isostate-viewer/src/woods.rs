@@ -39,7 +39,7 @@ use isostate_gen::trees::{leaf_group, limbs, Greenery, LEAF_GROUPS};
 use isostate_gen::{shade, MeshBuf, Palette, Rgba, Site as Stand};
 
 use crate::conditions::{Field, LeafYear};
-use crate::fields::hash3;
+use crate::fields::{hash3, hash_at};
 use crate::living::{shares_of, Catalogue, Site};
 use crate::look::{Look, Stands};
 use crate::world::Ground;
@@ -265,7 +265,7 @@ pub fn vertices(form: Form, pal: &Palette) -> usize {
 }
 
 /// Pick one of these by a number from 0 to 1, each as often as its share.
-pub fn choose(of: &[(usize, f32)], coin: f32) -> Option<usize> {
+fn choose(of: &[(usize, f32)], coin: f32) -> Option<usize> {
     let all: f32 = of.iter().map(|&(_, s)| s).sum();
     if all <= 0.0 {
         return None;
@@ -290,7 +290,7 @@ const OVER: u32 = 0x5717_0020;
 /// square `apart` wide (`Stands`), to the spot moved by numbers of its own, `blend` in all each
 /// way, so that two stands blend along their edge and meet on no line.
 fn stand_at(st: &Stands, x: f32, z: f32) -> (u32, u32) {
-    let over = |k| (hash3(x.to_bits(), z.to_bits(), OVER + k) - 0.5) * st.blend;
+    let over = |k| (hash_at(x, z, OVER + k) - 0.5) * st.blend;
     let at = Vec2::new(x + over(0), z + over(1)) / st.apart;
     let (i, j) = (at.x.floor() as i32, at.y.floor() as i32);
     let mut near = (f32::MAX, (0, 0));
@@ -339,6 +339,21 @@ impl Standing {
     pub fn coin_at(&self, (x, z): (f32, f32), coin: f32) -> f32 {
         kind_coin(&self.stands, stand_at(&self.stands, x, z), coin)
     }
+
+    /// A kind of ground's trees and its low plants (`tall`), each with its share of the slots by
+    /// these chances (`shares_of`): what a slot's tree is picked of (`pick`), and the low what a
+    /// game's wood falls back on where no tree grows (`Woods::tall_or_low`).
+    pub fn tall_and_low(&self, chances: &[f32]) -> [Vec<(usize, f32)>; 2] {
+        let shares = shares_of(chances);
+        let of = |t: bool| shares.iter().enumerate().filter(|&(i, &s)| s > 0.0 && self.tall[i] == t).map(|(i, &s)| (i, s)).collect();
+        [of(true), of(false)]
+    }
+
+    /// The tree a slot at a spot (in cells) is of these trees (`tall_and_low`), by a number of its
+    /// own: of its stand's kinds (`coin_at`), each as often as it grows there.
+    pub fn pick(&self, trees: &[(usize, f32)], at: (f32, f32), coin: f32) -> Option<usize> {
+        choose(trees, self.coin_at(at, coin))
+    }
 }
 
 impl<'a> Woods<'a> {
@@ -357,14 +372,18 @@ impl<'a> Woods<'a> {
         self.field.ragged_place_at(x, z, coins)
     }
 
+    /// What grows on a kind of ground at a place, worked out the first time it is asked for: its
+    /// place's climate only then, as it takes a while.
     fn ground(&mut self, place: usize, site: Site) -> &OnGround {
-        let (cat, tall) = (self.cat, &self.standing.tall);
-        let c = self.field.places[place].climate();
-        let lives = *self.lives.entry(place).or_insert_with(|| Site::ALL.into_iter().any(|s| cat.living_kept_on(&c, s).iter().any(|&ch| ch > 0.0)));
+        let (cat, field, standing) = (self.cat, self.field, &self.standing);
+        let lives = *self.lives.entry(place).or_insert_with(|| {
+            let c = field.places[place].climate();
+            Site::ALL.into_iter().any(|s| cat.living_kept_on(&c, s).iter().any(|&ch| ch > 0.0))
+        });
         self.known.entry((place, site.index())).or_insert_with(|| {
-            let shares = shares_of(&cat.living_kept_on(&c, site));
-            let of = |t: bool| shares.iter().enumerate().filter(|&(i, &s)| s > 0.0 && tall[i] == t).map(|(i, &s)| (i, s)).collect();
-            OnGround { tall: of(true), low: of(false), under: cat.under_kept_on(&c, site), lives }
+            let c = field.places[place].climate();
+            let [tall, low] = standing.tall_and_low(&cat.living_kept_on(&c, site));
+            OnGround { tall, low, under: cat.under_kept_on(&c, site), lives }
         })
     }
 

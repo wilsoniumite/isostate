@@ -2018,7 +2018,7 @@ fn wild(woods: &mut Option<crate::woods::Woods>, thicket: &mut Option<Thicket>, 
     // (how many corners the year's trees had before it, for where it stands: below)
     let before = thicket.as_ref().map(|_| trees.each_ref().map(|t| t.parts().map(|b| b.pos.len())));
     // (more of the slot's own numbers, for what stands under a wood's tree)
-    let coin = |k: u32| crate::fields::hash3(s.x.to_bits(), s.z.to_bits(), k);
+    let coin = |k: u32| crate::fields::hash_at(s.x, s.z, k);
     let (grows, under) = woods.as_mut().map_or((Grows::Island, None), |w| {
         let Some(place) = w.place_at(s.x, s.z, ((s.v * 3.17).fract(), (s.u * 5.31).fract())) else { return (Grows::Island, None) };
         let Some(site) = w.site(g, s.x, s.z, place) else { return (Grows::Island, None) };
@@ -2038,15 +2038,15 @@ fn wild(woods: &mut Option<crate::woods::Woods>, thicket: &mut Option<Thicket>, 
                 Wild::Tree(scale) => (scale, (s.v * 3.7).fract()),
                 Wild::Bush => (TYPICAL, s.v),
             };
-            let (one, year) = (w.drawn(which, coin_size, scale, s.u, s.yaw), g.conditions.leaf.of[place]);
+            let year = g.conditions.leaf.of[place];
             // (in its own year where its row keeps its leaves: `Woods::year_of`, by the slot's
             // sixth number, and the plant under it by its seventh)
-            tally.add_form(kind, one.form, trees, |t| in_year(t, w.year_of(which, coin(6), year), |t| w.draw(t, p, which, &one, lk)));
-            // the woods' second layer, beside the trunk, at its own size
+            let mut put = |at: Vec3, which: usize, one: isostate_gen::flora::Plant, keep: f32| tally.add_form(kind, one.form, trees, |t| in_year(t, w.year_of(which, keep, year), |t| w.draw(t, at, which, &one, lk)));
+            put(p, which, w.drawn(which, coin_size, scale, s.u, s.yaw), coin(6));
+            // the woods' second layer, beside the trunk, at its own size, turned any way round
             if let Some(u) = under {
                 let at = under_at(Vec2::new(p.x, p.z), coin(1), coin(2));
-                let (below, one) = (ground(g, at.x, at.y), w.drawn(u, coin(3), TYPICAL, coin(4), coin(5)));
-                tally.add_form(kind, one.form, trees, |t| in_year(t, w.year_of(u, coin(7), year), |t| w.draw(t, below, u, &one, lk)));
+                put(ground(g, at.x, at.y), u, w.drawn(u, coin(3), TYPICAL, coin(4), coin(5) * std::f32::consts::TAU), coin(7));
             }
         }
         (Grows::Bare, _) => {}

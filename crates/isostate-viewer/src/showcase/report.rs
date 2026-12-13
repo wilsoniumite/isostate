@@ -19,10 +19,11 @@ const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Au
 pub fn places(fair: &Fair, cat: &Catalogue, lk: &crate::look::Look, g: &crate::world::Ground) -> String {
     use rayon::prelude::*;
     // each place's part grown and written on its own, and the parts set down in the map's order
+    let st = crate::woods::Standing::of(cat, lk);
     let parts: Vec<String> = fair.wilds.par_iter().map(|w| {
         let mut out = String::new();
         let place = &cat.places[w.place];
-        let grown = super::wilds::grow(w, cat, lk, g);
+        let grown = super::wilds::grow(w, cat, &st, lk, g);
         let [first, lean, year] = super::wilds::keep(w, cat, g, &grown);
         let land: usize = grown.sites.iter().sum();
         let _ = writeln!(out, "== {}", w.name);

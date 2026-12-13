@@ -784,7 +784,7 @@ pub fn lay_ground(fair: &fair::Fair, g: &mut world::Ground, r: &Replay, lk: &cra
     g.conditions = crate::conditions::Field::new(g.w, g.h);
     fair.biomes.lay(cat, &mut g.conditions);
     wilds::lay(&fair.wilds, cat, &mut g.conditions);
-    g.sites = wilds::sites_grid(&fair.wilds, cat, lk, g);
+    g.sites = wilds::sites_grid(&fair.wilds, cat, &crate::woods::Standing::of(cat, lk), g);
 }
 
 /// The map made a run of one year, `YEAR`, with no economy: the land as

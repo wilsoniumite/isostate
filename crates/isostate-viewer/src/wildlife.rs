@@ -157,7 +157,7 @@ pub fn set_down_on(field: &Field, cat: &Catalogue, land: WildLand, thicket: Thic
     use rayon::prelude::*;
     let keeps: Vec<Keeps> = places.par_iter().zip(&grounds).map(|(&p, km2)| Keeps::of_land(cat, p, &field.places[p], km2)).collect();
     // (a game's places' waters never rise over their land: `Place::of_months`)
-    let range = Range { covers: &|p| land.covers(p), site: &|p, k| site(p, keeps[k].place), metres: &|_| 0.0, cold: &|p, s, k| cold(p, s, keeps[k].place), thicket: &thicket, numbers: &|k| numbers(&cat.animals[k]) };
+    let range = Range { covers: &|p| land.covers(p), site: &|p, k| site(p, keeps[k].place), metres: &|_| 0.0, cold: &|p, s, k| cold(p, s, keeps[k].place), thicket: &thicket, numbers };
     let every: Vec<&[Spot]> = vec![&spots[..]; cat.animals.len()];
     let herds = wilds::set_down(cat, &keeps, &every, &range, &|k| SEED + 31 * k as i32);
     // the steps of the year each place is in its lean part (none where it has none)
