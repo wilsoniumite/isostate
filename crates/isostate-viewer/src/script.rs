@@ -15,8 +15,9 @@
 //!                     PageUp, PageDown, Escape, Tab, a letter or a digit;
 //!                     Shift+M with Shift held)
 //!     hold:NAME       press a key and keep it down, until release:NAME lets it
-//!                     go (hold:tab, the interface out of sight while held: bare.rs;
-//!                     hold:o, the ground painted the old way: old_ground.rs)
+//!                     go (hold:w walks the view; hold:o, the ground painted the
+//!                     old way: old_ground.rs; key:tab puts the interface out of
+//!                     sight and back, bare.rs)
 //!     click:LABEL     click the button that says LABEL (the smallest thing on
 //!                     screen holding that text; a card open over it stops the click)
 //!     decide:N        click option N of the open decision, counting from 0
@@ -498,7 +499,7 @@ pub fn add(app: &mut App, script: &str, size: (u32, u32), crop: Option<crate::Cr
             }
         })
         // after the interface has read the (absent) pointer and keyboard, so a press made here lasts the frame
-        .add_systems(PreUpdate, run.after(UiSystems::Focus).after(bevy::input::InputSystems).before(crate::note::keys).before(crate::tips::escape));
+        .add_systems(PreUpdate, run.after(UiSystems::Focus).after(bevy::input::InputSystems).before(crate::note::keys).before(crate::tips::escape).before(crate::bare::toggle));
     // (what the frames cost is the frame recorder's to say, which a scripted run keeps on
     // as a meter: frames.rs, `last_work`)
     Ok(())
