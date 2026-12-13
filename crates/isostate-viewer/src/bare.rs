@@ -60,8 +60,12 @@ fn held(
     focus: Option<Res<InputFocus>>,
     mut held: ResMut<Held>,
 ) {
-    let typing = note.is_some_and(|n| n.open()) || naming.is_some_and(|n| n.typing()) || focus.is_some_and(|f| f.get().is_some());
-    held.set_if_neq(Held(keys.pressed(KEY) && !typing));
+    held.set_if_neq(Held(keys.pressed(KEY) && !typing(note, naming, focus)));
+}
+
+/// Whether the keyboard is a note's or a name's, being typed, or a text box's.
+pub fn typing(note: Option<Res<crate::note::NoteLine>>, naming: Option<Res<crate::naming::Naming>>, focus: Option<Res<InputFocus>>) -> bool {
+    note.is_some_and(|n| n.open()) || naming.is_some_and(|n| n.typing()) || focus.is_some_and(|f| f.get().is_some())
 }
 
 /// Held, the pointer is over nothing of the interface: no button is pressed or lit, no row, no

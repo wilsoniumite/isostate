@@ -96,6 +96,9 @@ struct PatchworkParams {
     // 1 while the trees are not drawn (a map view): the canopy they would be is
     // painted near and far
     trees_hidden: f32,
+    // 1 while the ground is painted the old way, from the look file's colours of
+    // each kind of land and not from its conditions (old_ground.rs, Lexi 150)
+    old_ground: f32,
     // each year of the leaves the canopy goes by (canopy.rs Years): its tint,
     // linear, and 1 while it is in leaf, 0 while its limbs are bare
     leaves: array<vec4<f32>, 32>,
@@ -2524,9 +2527,9 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
             // real places' lands, a game's land; conditions.rs. On farmed land
             // only what grows by itself, its woods, its heath and its pasture's
             // grass: the plough's fields, and what is dug and built, keep their
-            // own)
+            // own; and none of it while the old ground is asked for, Lexi 150)
             var toned = 0.0;
-            if (tc.x >= 0 && (ground_field.size.w < 0.5 || cls == WOOD || cls == HEATH || cls == PASTURE)) {
+            if (tc.x >= 0 && ground.old_ground < 0.5 && (ground_field.size.w < 0.5 || cls == WOOD || cls == HEATH || cls == PASTURE)) {
                 toned = head.x;
             }
             // (a wood's, under its trees, its floor as its conditions say, near

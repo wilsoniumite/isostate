@@ -376,6 +376,9 @@ pub struct PatchworkParams {
     /// 1 while the trees are not drawn (a map view, `--ground-debug`): the ground then paints the
     /// canopy they would be near and far (canopy.rs)
     pub trees_hidden: f32,
+    /// 1 while the ground is painted the old way, from the look file's colours of each kind of land
+    /// and not from its conditions, to set beside the new (old_ground.rs; Lexi 150)
+    pub old_ground: f32,
     /// each year of the leaves the canopy goes by (`canopy::Years`): its tint, linear, and 1 while
     /// it is in leaf (`canopy::leaves_now`)
     pub leaves: [Vec4; crate::canopy::SLOTS],
@@ -569,7 +572,7 @@ fn one_water(one: &crate::newland::one_ground::OneGround) -> Mesh {
 }
 
 pub fn patchwork_params(r: &Replay, g: &Ground, season: f32, debug: bool) -> PatchworkParams {
-    PatchworkParams { season, width: r.w as f32, height: r.h as f32, debug: debug as u32, year: r.y0 as f32, overlay: 0.0, overlay_soft: 0.06, overlay_lines: 0.0, block_i0: g.land.bi0, block_j0: g.land.bj0, town_kept: r.kept() as u8 as f32, soft_shore: g.laid.is_some() as u8 as f32, overlay_built: 0.0, sea_shore: smooth_shore(g), squares: Vec4::new(g.squares.lo.x, g.squares.lo.y, g.squares.hi.x, g.squares.hi.y), square_side: g.squares.side, relief: if g.laid.is_some() { crate::newland::relief() } else { 1.0 }, trees_hidden: 0.0, leaves: [Vec4::ZERO; crate::canopy::SLOTS] }
+    PatchworkParams { season, width: r.w as f32, height: r.h as f32, debug: debug as u32, year: r.y0 as f32, overlay: 0.0, overlay_soft: 0.06, overlay_lines: 0.0, block_i0: g.land.bi0, block_j0: g.land.bj0, town_kept: r.kept() as u8 as f32, soft_shore: g.laid.is_some() as u8 as f32, overlay_built: 0.0, sea_shore: smooth_shore(g), squares: Vec4::new(g.squares.lo.x, g.squares.lo.y, g.squares.hi.x, g.squares.hi.y), square_side: g.squares.side, relief: if g.laid.is_some() { crate::newland::relief() } else { 1.0 }, trees_hidden: 0.0, old_ground: 0.0, leaves: [Vec4::ZERO; crate::canopy::SLOTS] }
 }
 
 /// 1 where the sea's shore is drawn smooth (`newland::shore`): on the new land, unless

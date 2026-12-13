@@ -15,7 +15,8 @@
 //!                     PageUp, PageDown, Escape, Tab, a letter or a digit;
 //!                     Shift+M with Shift held)
 //!     hold:NAME       press a key and keep it down, until release:NAME lets it
-//!                     go (hold:tab, the interface out of sight while held: bare.rs)
+//!                     go (hold:tab, the interface out of sight while held: bare.rs;
+//!                     hold:o, the ground painted the old way: old_ground.rs)
 //!     click:LABEL     click the button that says LABEL (the smallest thing on
 //!                     screen holding that text; a card open over it stops the click)
 //!     decide:N        click option N of the open decision, counting from 0
@@ -334,6 +335,7 @@ fn key_code(name: &str) -> Option<KeyCode> {
         "h" => KeyCode::KeyH,
         "m" => KeyCode::KeyM,
         "n" => KeyCode::KeyN,
+        "o" => KeyCode::KeyO,
         "enter" | "return" => KeyCode::Enter,
         "backspace" => KeyCode::Backspace,
         "q" => KeyCode::KeyQ,

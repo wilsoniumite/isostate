@@ -888,6 +888,8 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
                     ("T", "miniature focus on or off"),
                     // bare.rs: hers of 11 December
                     ("Tab", "held, every window, label and bar out of sight, to look at the land; let go and they are back"),
+                    // old_ground.rs: hers of 12 December, to set the two side by side
+                    ("O", "held, the ground painted the old way, from each kind of land's own colours; let go and it is worked out from the land's conditions again"),
                     ("F11", "fullscreen on or off, kept for the next game; the strip at the top has the build and a red \u{00d7} to quit"),
                     // note.rs: her words, kept where she stands
                     ("N", "a note in your words, with a picture of the screen if you tick it"),

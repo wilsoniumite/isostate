@@ -20,6 +20,7 @@ mod boats;
 mod tree_fade;
 mod built;
 mod canopy;
+mod old_ground;
 mod carried;
 mod census;
 mod carts;
@@ -1812,6 +1813,7 @@ fn main() {
     // nothing written where a scripted run or ISOSTATE_TIMING will ask what the frames cost
     frames::add(&mut app, args.script.is_some() || timing(), args.measure);
     bare::add(&mut app, args.bare);
+    old_ground::add(&mut app);
     let exit = app.run();
     if let Some(w) = watching {
         std::process::exit(w.verdict(exit));
