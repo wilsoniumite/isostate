@@ -470,6 +470,19 @@ pub struct Surfaces {
     pub bare_limb_translucence: f32,
 }
 
+/// How a planet's woods stand (woods.rs `stand_at`; Lexi, 13 December 2026: "some forests are
+/// uniform and others mix at most two kinds of trees").
+#[derive(Deserialize, Clone, Copy, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct Stands {
+    /// how far apart the stands' middles are, in cells (a cell is 2 km)
+    pub apart: f32,
+    /// how far, in all, a tree may stand over its stand's edge into the next, in cells
+    pub blend: f32,
+    /// the shares of the stands of one kind of tree, of two and of three
+    pub kinds: [f32; 3],
+}
+
 /// Winter on what is built (`built.rs`, built.wesl); the land's own snow and
 /// frost are among its paints.
 #[derive(Deserialize, Clone, Debug)]
@@ -507,6 +520,7 @@ pub struct Look {
     pub ambient_occlusion: AmbientOcclusion,
     pub tilt_shift: TiltShift,
     pub surfaces: Surfaces,
+    pub stands: Stands,
 }
 
 impl std::ops::Deref for Look {
@@ -534,6 +548,7 @@ struct ViewerHalf {
     ambient_occlusion: AmbientOcclusion,
     tilt_shift: TiltShift,
     surfaces: Surfaces,
+    stands: Stands,
 }
 
 impl Look {
@@ -596,6 +611,7 @@ impl Look {
             ambient_occlusion: v.ambient_occlusion,
             tilt_shift: v.tilt_shift,
             surfaces: v.surfaces,
+            stands: v.stands,
         };
         look.check().map_err(|e| format!("{name}: {e}"))?;
         Ok(look)
@@ -619,6 +635,10 @@ impl Look {
         }
         if self.haze.end <= self.haze.start {
             return Err("`haze.end` must be more than `haze.start`".into());
+        }
+        let st = &self.stands;
+        if st.apart <= 0.0 || st.blend < 0.0 || st.kinds.iter().any(|&k| k < 0.0) || st.kinds.iter().sum::<f32>() <= 0.0 {
+            return Err("`stands.apart` must be more than 0, `stands.blend` no less than 0, and `stands.kinds` no less than 0 each and more than 0 together".into());
         }
         if self.ambient_occlusion.radius <= 0.0 {
             return Err("`ambient_occlusion.radius` must be more than 0".into());

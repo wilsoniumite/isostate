@@ -2023,7 +2023,7 @@ fn wild(woods: &mut Option<crate::woods::Woods>, thicket: &mut Option<Thicket>, 
         let Some(place) = w.place_at(s.x, s.z, ((s.v * 3.17).fract(), (s.u * 5.31).fract())) else { return (Grows::Island, None) };
         let Some(site) = w.site(g, s.x, s.z, place) else { return (Grows::Island, None) };
         let grows = match what {
-            Wild::Tree(_) => w.tree(place, site, (s.u * 11.7).fract()),
+            Wild::Tree(_) => w.tree(place, site, (s.x, s.z), (s.u * 11.7).fract()),
             Wild::Bush => w.bush(place, site, (s.u * 17.3).fract()),
         };
         let under = match grows {

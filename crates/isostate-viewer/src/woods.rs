@@ -18,19 +18,30 @@
 //! change at the cell's straight side; and a broadleaf goes by its place's year of the leaves
 //! (`conditions::LeafYears`, `in_year`).
 //!
+//! The trees stand in stands a kilometre or two across (`stand_at`; Lexi,
+//! 12 December 2026: "Forests in real life are a lot more uniform, there's too much visual clutter
+//! with so many kinds of trees so intermingled", and on 13 December: "some forests are uniform and
+//! others mix at most two kinds of trees"): a stand is of one kind of tree, or of two, or of three,
+//! by the look's shares (look.toml `[stands]`), each of its kinds one of those that grow on its
+//! ground at its place, as often as it grows there, so that over the land each kind is still as
+//! common as before (`kind_coin`); and its trees reach over its edge into the next stand's, so
+//! that two stands blend along a ragged band and meet on no line.
+//!
 //! The catalogue's models are made to be looked at from near, on the showcase; a game's land has
 //! a hundred thousand trees, seen from further off, and its heavier plants are drawn as their
 //! outlines (`Outline`, `PLAIN`).
 
 use std::collections::HashMap;
 
-use bevy::math::Vec3;
+use bevy::math::{Vec2, Vec3};
 use isostate_gen::flora::{plant, Form, Plant};
 use isostate_gen::trees::{leaf_group, limbs, Greenery, LEAF_GROUPS};
 use isostate_gen::{shade, MeshBuf, Palette, Rgba, Site as Stand};
 
 use crate::conditions::{Field, LeafYear};
+use crate::fields::hash3;
 use crate::living::{shares_of, Catalogue, Site};
+use crate::look::{Look, Stands};
 use crate::world::Ground;
 
 /// How tall a plant must stand to be a tree in a game's woods, in the map's units: about five
@@ -232,6 +243,7 @@ pub struct Woods<'a> {
     outline: Vec<Option<Outline>>,
     known: HashMap<(usize, usize), OnGround>,
     lives: HashMap<usize, bool>,
+    stands: Stands,
 }
 
 /// A plant's model at size 1 (`isostate_gen::flora::plant`).
@@ -269,16 +281,56 @@ fn choose(of: &[(usize, f32)], coin: f32) -> Option<usize> {
     of.last().map(|&(i, _)| i)
 }
 
+/// A stand's own numbers, apart from the hash's other uses (`hash3`): where its middle is, and
+/// what it grows; and a tree's own, for how far over its stand's edge it stands.
+const MIDDLE: u32 = 0x5717_0000;
+const DRAWS: u32 = 0x5717_0010;
+const OVER: u32 = 0x5717_0020;
+
+/// The stand a spot (in cells) is in: the nearest of the stands' middles, one somewhere in each
+/// square `apart` wide (`Stands`), to the spot moved by numbers of its own, `blend` in all each
+/// way, so that two stands blend along their edge and meet on no line.
+fn stand_at(st: &Stands, x: f32, z: f32) -> (u32, u32) {
+    let over = |k| (hash3(x.to_bits(), z.to_bits(), OVER + k) - 0.5) * st.blend;
+    let at = Vec2::new(x + over(0), z + over(1)) / st.apart;
+    let (i, j) = (at.x.floor() as i32, at.y.floor() as i32);
+    let mut near = (f32::MAX, (0, 0));
+    for (a, b) in (i - 1..=i + 1).flat_map(|a| (j - 1..=j + 1).map(move |b| (a, b))) {
+        let (u, v) = (a as u32, b as u32);
+        let d = at.distance_squared(Vec2::new(a as f32 + hash3(u, v, MIDDLE), b as f32 + hash3(u, v, MIDDLE + 1)));
+        if d < near.0 {
+            near = (d, (u, v));
+        }
+    }
+    near.1
+}
+
+/// The number a tree of a stand picks its plant by (`choose`), by a number of the tree's own
+/// (`coin`): the stand has one kind, two or three, as many as a number of its own draws by their
+/// shares (`Stands::kinds`), and each kind is drawn by a number of its own; of two, the second is a
+/// quarter to a half of its trees, by a number of the stand's, and of three, they are a half,
+/// three tenths and a fifth of them. Two of its draws may give the same plant, and then it has
+/// fewer kinds.
+fn kind_coin(st: &Stands, (u, v): (u32, u32), coin: f32) -> f32 {
+    let draw = |k: u32| hash3(u, v, DRAWS + k);
+    let which = match choose(&[(1, st.kinds[0]), (2, st.kinds[1]), (3, st.kinds[2])], draw(0)) {
+        Some(2) => (coin >= 0.75 - 0.25 * draw(1)) as u32,
+        Some(3) => (coin >= 0.5) as u32 + (coin >= 0.8) as u32,
+        _ => 0,
+    };
+    draw(2 + which)
+}
+
 impl<'a> Woods<'a> {
     /// What a game's land grows, if it is a planet's (its field has years of the leaves:
     /// conditions.rs `of_land`); none on the island of old and on the showcase.
-    pub fn of(field: &'a Field, cat: &'a Catalogue, pal: &Palette) -> Option<Woods<'a>> {
+    pub fn of(field: &'a Field, cat: &'a Catalogue, lk: &Look) -> Option<Woods<'a>> {
         if field.leaf.of.is_empty() {
             return None;
         }
-        let tall = cat.plants.iter().map(|p| height(p.form, pal) * 0.5 * (p.size[0] + p.size[1]) >= TALL).collect();
-        let outline = cat.plants.iter().map(|p| (vertices(p.form, pal) > PLAIN).then(|| Outline::of(p.form, pal))).collect();
-        Some(Woods { field, cat, tall, outline, known: HashMap::new(), lives: HashMap::new() })
+        let tall = cat.plants.iter().map(|p| height(p.form, lk) * 0.5 * (p.size[0] + p.size[1]) >= TALL).collect();
+        let outline = cat.plants.iter().map(|p| (vertices(p.form, lk) > PLAIN).then(|| Outline::of(p.form, lk))).collect();
+        Some(Woods { field, cat, tall, outline, known: HashMap::new(), lives: HashMap::new(), stands: lk.stands })
     }
 
     /// The place at a spot (in cells), as ragged as the ground's colours (`Field::ragged_place_at`).
@@ -302,10 +354,17 @@ impl<'a> Woods<'a> {
         crate::sites::site_at(g, x, z, self.field.places[place].waters())
     }
 
-    /// The tree on a slot of a wood or a field, by a number of its own (0 to 1): one of the tall
-    /// plants that grow on its ground, each as often as it grows there, or, where none does, one
-    /// of the low.
-    pub fn tree(&mut self, place: usize, site: Site, coin: f32) -> Grows {
+    /// The tree on a slot of a wood or a field at a spot (in cells), by a number of its own (0 to
+    /// 1): of its stand's kinds (`stand_at`, `kind_coin`), each one of the tall plants that grow on
+    /// its ground, each as often as it grows there, or, where none does, one of the low.
+    pub fn tree(&mut self, place: usize, site: Site, (x, z): (f32, f32), coin: f32) -> Grows {
+        let st = self.stands;
+        self.tall_or_low(place, site, kind_coin(&st, stand_at(&st, x, z), coin))
+    }
+
+    /// One of the tall plants that grow on a kind of ground at a place, by a number from 0 to 1,
+    /// each as often as it grows there, or, where none does, one of the low.
+    fn tall_or_low(&mut self, place: usize, site: Site, coin: f32) -> Grows {
         let on = self.ground(place, site);
         match choose(&on.tall, coin).or_else(|| choose(&on.low, coin)) {
             Some(plant) => Grows::Plant { plant, place },
@@ -400,7 +459,7 @@ pub fn in_year<R>(trees: &mut [Greenery; LEAF_GROUPS], year: LeafYear, draw: imp
 mod tests {
     use super::*;
     use crate::conditions::LeafYears;
-    use crate::look::Look;
+    use std::collections::HashSet;
 
     /// A game's land of the catalogue's places, a cell to each, with its years of the leaves.
     fn land_of(names: &[&str]) -> Field {
@@ -492,7 +551,8 @@ mod tests {
     /// A tree on a game's land is one of the tall plants that grow on its ground at its place,
     /// each as often as it grows there (`Catalogue::living_kept_on`, the rare ones left out), and a
     /// bush one of the low; where no tall plant grows, as on Svalbard's tundra, the wood is of what
-    /// does; and a place's own number gives the same plant every time.
+    /// does; and a place's own number gives the same plant every time. Over many stands, each kind
+    /// stands as often as it grows there, whatever stands its trees are in (`kind_coin`).
     #[test]
     fn a_game_s_trees_are_what_grows_on_their_ground_at_their_place() {
         let (cat, look) = (Catalogue::standard(), Look::standard());
@@ -502,25 +562,92 @@ mod tests {
             let shares = shares_of(&cat.living_kept_on(&field.places[place].climate(), site));
             let any_tall = shares.iter().enumerate().any(|(i, &s)| s > 0.0 && w.tall[i]);
             let mut count = vec![0usize; cat.plants.len()];
-            let n = 4000;
+            // a tree to a stand, each well apart from the last
+            let n = 20000;
             for i in 0..n {
-                let coin = (i as f32 + 0.5) / n as f32;
-                let Grows::Plant { plant, place: at } = w.tree(place, site, coin) else { panic!("nothing grows on {site:?} at {}", field.places[place].name) };
-                assert_eq!(at, place);
+                let (at, coin) = ((1.37 * i as f32 + 0.2, 0.5), (i as f32 * 0.618_034).fract());
+                let Grows::Plant { plant, place: on } = w.tree(place, site, at, coin) else { panic!("nothing grows on {site:?} at {}", field.places[place].name) };
+                assert_eq!(on, place);
                 assert!(shares[plant] > 0.0 && w.tall[plant] == any_tall, "{} on {site:?}", cat.plants[plant].name);
-                assert_eq!(w.tree(place, site, coin), Grows::Plant { plant, place });
+                assert_eq!(w.tree(place, site, at, coin), Grows::Plant { plant, place });
                 count[plant] += 1;
             }
             let all: f32 = shares.iter().enumerate().filter(|&(i, _)| w.tall[i] == any_tall).map(|(_, s)| s).sum();
             for (i, &c) in count.iter().enumerate().filter(|&(_, &c)| c > 0) {
                 let want = shares[i] / all;
-                assert!((c as f32 / n as f32 - want).abs() < 0.01, "{}: {c} of {n} for a share of {want}", cat.plants[i].name);
+                assert!((c as f32 / n as f32 - want).abs() < 0.015, "{}: {c} of {n} for a share of {want}", cat.plants[i].name);
             }
             if place == 1 {
                 assert!(!any_tall, "Svalbard grows trees");
             }
             if let Grows::Plant { plant, .. } = w.bush(place, site, 0.5) {
                 assert!(!w.tall[plant]);
+            }
+        }
+    }
+
+    /// A game's wood stands in stands (Lexi 148, 158): with the look's shares, half of them of one
+    /// kind of tree and half of two, and none of more; and where they are all of three, of three
+    /// or fewer. A stand of two or three may draw the same tree twice, and is then of fewer, as
+    /// often as the trees' shares say: of Coalbrookdale's fresh ground's trees, a stand of two
+    /// draws one twice as often as the sum of their shares squared.
+    #[test]
+    fn a_game_s_wood_stands_in_stands_of_one_kind_of_tree_or_a_few() {
+        let (cat, look) = (Catalogue::standard(), Look::standard());
+        assert_eq!(look.stands.kinds, [0.5, 0.5, 0.0]);
+        let field = land_of(&["Coalbrookdale"]);
+        let mut w = Woods::of(&field, cat, &look).unwrap();
+        let shares = shares_of(&cat.living_kept_on(&field.places[0].climate(), Site::Fresh));
+        let all: f32 = shares.iter().enumerate().filter(|&(i, _)| w.tall[i]).map(|(_, s)| s).sum();
+        let p: Vec<f32> = shares.iter().enumerate().filter(|&(i, &s)| s > 0.0 && w.tall[i]).map(|(_, s)| s / all).collect();
+        assert!(p.len() >= 3, "{} trees", p.len());
+        let twice: f32 = p.iter().map(|s| s * s).sum();
+        // all three different: six ways round, each of three different trees
+        let n = p.len();
+        let thrice_apart: f32 = 6.0 * (0..n).flat_map(|a| (a + 1..n).flat_map(move |b| (b + 1..n).map(move |c| (a, b, c)))).map(|(a, b, c)| p[a] * p[b] * p[c]).sum::<f32>();
+        for (kinds, most, want) in [(look.stands.kinds, 2, 0.5 * (1.0 - twice)), ([0.0, 0.0, 1.0], 3, thrice_apart)] {
+            let st = Stands { kinds, ..look.stands };
+            let (stands, mut full) = (2000, 0);
+            for s in 0..stands {
+                let grows: HashSet<usize> = (0..200)
+                    .map(|t| match w.tall_or_low(0, Site::Fresh, kind_coin(&st, (s, 7), (t as f32 + 0.5) / 200.0)) {
+                        Grows::Plant { plant, .. } => plant,
+                        other => panic!("{other:?}"),
+                    })
+                    .collect();
+                assert!(grows.len() <= most, "a stand of {} kinds for {kinds:?}", grows.len());
+                full += (grows.len() == most) as usize;
+            }
+            let got = full as f32 / stands as f32;
+            assert!((got - want).abs() < 0.04, "{got} of the stands are of {most} kinds for {kinds:?}, and {want} should be");
+        }
+    }
+
+    /// A game's stands are a kilometre or two across (a line over the land crosses one every 600
+    /// metres to 2 kilometres), and a tree stands over its stand's edge into
+    /// the next by no more than the look's blend, in all: along the line, a spot's trees are of one
+    /// stand away from an edge and of two near one, for about as far as that each side of it; with
+    /// no blend, of one everywhere.
+    #[test]
+    fn a_game_s_stands_blend_along_their_edges() {
+        let look = Look::standard();
+        for blend in [look.stands.blend, 0.0] {
+            let st = Stands { blend, ..look.stands };
+            let (steps, length) = (2000, 20.0);
+            let (mut mixed, mut seen) = (0, HashSet::new());
+            for i in 0..steps {
+                let x = 3.0 + length * i as f32 / steps as f32;
+                let here: HashSet<(u32, u32)> = (0..24).map(|t| stand_at(&st, x + t as f32 * 1e-4, 5.3)).collect();
+                mixed += (here.len() > 1) as usize;
+                seen.extend(here);
+            }
+            let along = length / seen.len() as f32;
+            assert!((0.3..=1.0).contains(&along), "a stand every {along} cells along the line");
+            let share = mixed as f32 / steps as f32;
+            if blend > 0.0 {
+                assert!((0.1..=0.6).contains(&share), "{share} of the line where two stands meet");
+            } else {
+                assert!(share < 0.02, "{share} of the line where two stands meet, with no blend");
             }
         }
     }

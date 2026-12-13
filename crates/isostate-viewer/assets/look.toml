@@ -1673,3 +1673,17 @@ smoke_translucence = 0.3
 # how much light passes through the flat blade of a bare limb: at a half its
 # two sides are lit alike, whichever is turned to the sun
 bare_limb_translucence = 0.5
+
+[stands]
+# A planet's woods stand in stands, of one kind of tree or of a few (woods.rs;
+# Lexi, 13 December 2026: "some forests are uniform and others mix at most two
+# kinds of trees"). How far apart the stands' middles are, in cells (a cell is
+# 2 km), so that a stand is a kilometre or two across (at 0.4, half that, they
+# read as clumps from a game's usual height)
+apart = 0.8
+# how far, in all, a tree may stand over its stand's edge into the next, in
+# cells, so that two stands blend along their edge and meet on no line
+blend = 0.16
+# the shares of the stands of one kind of tree, of two and of three: "Could
+# tweak the frequency of the shared ones or even try three treekinds"
+kinds = [0.5, 0.5, 0.0]
