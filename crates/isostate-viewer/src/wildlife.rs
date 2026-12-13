@@ -22,7 +22,7 @@ use bevy::prelude::*;
 use isostate_gen::hash2;
 
 use crate::conditions::Field;
-use crate::living::{Catalogue, Site};
+use crate::living::{Animal, Catalogue, Site};
 use crate::showcase::roam::{self, AnimalSet, Bounds, Roaming, Shown, STEPS};
 use crate::showcase::wilds::{self, Beast, Keeps, Range, Spot, Thicket, SPOT};
 use crate::world::Ground;
@@ -94,6 +94,23 @@ impl YearAnimals {
 /// the catalogue.
 const SEED: i32 = 977;
 
+/// How many of its animals a game draws, against a real place's (Lexi, 12 December 2026, 149:
+/// "Animals are slightly too common"; and the next day, 156: "maybe weight it so the rarest
+/// animals are slightly more common while common ones are moderately rarer? Condensing the range
+/// and making them overall fewer"). Each animal's numbers drawn to a km² (its numbers over how many
+/// live for each drawn, `Animal::drawn`) are brought toward `PIVOT`, to their power `SPREAD` on its
+/// scale: the tundra wolf's hundredth half as many again, the lion's three hundredths a fifth more,
+/// the brown hare's one to a km² six tenths of it. On planet 73, seven in ten of what there were.
+/// What a place keeps is still judged by the catalogue's own numbers (`Keeps::of_land`): none too
+/// rare to see comes in for being drawn more often.
+const PIVOT: f32 = 0.08;
+const SPREAD: f32 = 0.8;
+
+/// How many of an animal a game sets down for each the catalogue's numbers give (`PIVOT`, `SPREAD`).
+pub fn numbers(a: &Animal) -> f32 {
+    (a.density / a.drawn / PIVOT).powf(SPREAD - 1.0)
+}
+
 /// A game's animals set down on its wild land (`WildLand`), clear of its trees (`Thicket`), each
 /// spot of it by its own place (`Field::ragged_place_at`), as a real place's are (`wilds::set_down`):
 /// each spot `SPOT` apart and a little out of line, the same for every animal and every year; each
@@ -140,7 +157,7 @@ pub fn set_down_on(field: &Field, cat: &Catalogue, land: WildLand, thicket: Thic
     use rayon::prelude::*;
     let keeps: Vec<Keeps> = places.par_iter().zip(&grounds).map(|(&p, km2)| Keeps::of_land(cat, p, &field.places[p], km2)).collect();
     // (a game's places' waters never rise over their land: `Place::of_months`)
-    let range = Range { covers: &|p| land.covers(p), site: &|p, k| site(p, keeps[k].place), metres: &|_| 0.0, cold: &|p, s, k| cold(p, s, keeps[k].place), thicket: &thicket };
+    let range = Range { covers: &|p| land.covers(p), site: &|p, k| site(p, keeps[k].place), metres: &|_| 0.0, cold: &|p, s, k| cold(p, s, keeps[k].place), thicket: &thicket, numbers: &|k| numbers(&cat.animals[k]) };
     let every: Vec<&[Spot]> = vec![&spots[..]; cat.animals.len()];
     let herds = wilds::set_down(cat, &keeps, &every, &range, &|k| SEED + 31 * k as i32);
     // the steps of the year each place is in its lean part (none where it has none)
@@ -306,6 +323,25 @@ mod tests {
         }
         assert!(winter > 0 && summer > 0, "{winter} moose in winter and {summer} in summer");
         assert!(year_round > 0);
+    }
+
+    /// A game draws its rarest animals a little more often than the catalogue's numbers would,
+    /// its commonest rather less, and so fewer in all (Lexi 149 and 156); the rarer is never drawn
+    /// more often than the commoner.
+    #[test]
+    fn a_game_draws_its_rare_animals_a_little_more_often_and_its_common_ones_less() {
+        let cat = Catalogue::standard();
+        let of = |n: &str| numbers(cat.animals.iter().find(|a| a.name == n).unwrap());
+        for (n, lo, hi) in [("tundra wolf", 1.4, 1.6), ("lion", 1.15, 1.3), ("roe deer", 0.85, 0.95), ("brown hare", 0.55, 0.65), ("squirrel monkey", 0.45, 0.55)] {
+            assert!((lo..hi).contains(&of(n)), "the {n} drawn {:.2} times as often", of(n));
+        }
+        let mut drawn: Vec<(f32, f32)> = cat.animals.iter().map(|a| (a.density / a.drawn, a.density / a.drawn * numbers(a))).collect();
+        drawn.sort_by(|a, b| a.0.total_cmp(&b.0));
+        assert!(drawn.windows(2).all(|w| w[1].1 >= w[0].1), "the order of the catalogue's numbers kept");
+        let (first, last) = (drawn[0], drawn[drawn.len() - 1]);
+        assert!(last.1 / first.1 < 0.4 * last.0 / first.0, "their range condensed: {first:?} to {last:?}");
+        // most are drawn less often: the catalogue's middle animal is more common than the pivot
+        assert!(drawn[drawn.len() / 2].1 < drawn[drawn.len() / 2].0);
     }
 
     /// A game's place keeps the same animals as a real place of its months would on the same

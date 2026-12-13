@@ -760,7 +760,7 @@ fn herds(w: &Wild, cat: &Catalogue, site: &dyn Fn(f32, f32) -> Option<Site>, met
         })
         .collect();
     let spots: Vec<&[Spot]> = spots.iter().map(|s| &s[..]).collect();
-    let range = Range { covers: &|p| w.covers(p.x, p.y), site: &|p, _| site(p.x, p.y), metres: &|p| metres(p.x, p.y), cold: &|p, s, _| cold(p.x, p.y, s), thicket };
+    let range = Range { covers: &|p| w.covers(p.x, p.y), site: &|p, _| site(p.x, p.y), metres: &|p| metres(p.x, p.y), cold: &|p, s, _| cold(p.x, p.y, s), thicket, numbers: &|_| 1.0 };
     set_down(cat, &keeps, &spots, &range, &seed)
 }
 
@@ -842,6 +842,9 @@ pub struct Range<'a> {
     pub cold: &'a dyn Fn(Vec2, Site, usize) -> f32,
     /// where the plants stand, and the seats in their forks
     pub thicket: &'a Thicket,
+    /// how many of each animal are set down for the numbers the catalogue gives it, by its place
+    /// in the catalogue: a real place's, all of them; a game's fewer (wildlife.rs `numbers`)
+    pub numbers: &'a dyn Fn(usize) -> f32,
 }
 
 /// Animals set down on a land (`Range`) of one place or many (`keeps`), at each animal's spots
@@ -872,6 +875,7 @@ pub fn set_down(cat: &Catalogue, keeps: &[Keeps], spots: &[&[Spot]], range: &Ran
         for (k, a) in cat.animals.iter().enumerate() {
             let seed = seed(k);
             let coin = |id: i32, q: i32| crate::world::hash2(id, q, seed);
+            let numbers = (range.numbers)(k);
             // each spot of its land with its chance of a group, by its ground and the snow on it
             let (mut chosen, mut chances) = (Vec::new(), 0.0);
             for (n, sp) in spots[k].iter().enumerate() {
@@ -889,7 +893,7 @@ pub fn set_down(cat: &Catalogue, keeps: &[Keeps], spots: &[&[Spot]], range: &Ran
                 let Some(s) = sp.site.filter(|_| a.form.perches() || high <= 0.0 || (range.metres)(sp.at) >= high) else { continue };
                 // (the cold read only for a winter: it is all of the chance in any other part)
                 let snow = if winter { snow_share(a, winter, (range.cold)(sp.at, s, sp.keeps)) } else { 1.0 };
-                let groups = a.density * km2 * kp.homes[lean as usize][k][s.index()] * kp.suits[k] * snow / a.drawn / a.mean_group(winter_rows);
+                let groups = a.density * numbers * km2 * kp.homes[lean as usize][k][s.index()] * kp.suits[k] * snow / a.drawn / a.mean_group(winter_rows);
                 if groups > 0.0 {
                     chosen.push((coin(sp.id, 3) / groups, n));
                     chances += groups;
