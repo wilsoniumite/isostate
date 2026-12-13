@@ -437,6 +437,7 @@ pub fn plan(m: &Map, palette: &Palette) -> Fair {
     let mut districts = Vec::new();
     // the line the districts set out so far reach down to, in spans across the fair
     let (left, right) = (lo.x + 0.2, hi.x - 0.2);
+    let room = hi.y - 0.2 - top;
     let mut reach: Vec<(f32, f32, f32)> = vec![(left, right, top)];
     for (d, members) in by_district.into_iter().enumerate() {
         if members.is_empty() {
@@ -444,27 +445,37 @@ pub fn plan(m: &Map, palette: &Palette) -> Fair {
         }
         let area: f32 = members.iter().map(|(_, _, s)| (s.x + BLOCK_GAP) * (s.y + BLOCK_GAP)).sum();
         let widest = members.iter().map(|(_, _, s)| s.x).fold(0.0f32, f32::max);
-        let width = (area.sqrt() * 1.25).max(widest).min(fair_w.max(widest));
-        // the district's blocks in rows of its width
-        let mut placed: Vec<(Source, Vec<Slot>, Vec2)> = Vec::new();
-        let (mut x, mut y, mut row_deep, mut used_w) = (0.0f32, TITLE * 2.5, 0.0f32, 0.0f32);
-        for (sheet, slots, size) in members {
-            if x > 0.0 && x + size.x > width {
-                x = 0.0;
-                y += row_deep + BLOCK_GAP;
-                row_deep = 0.0;
+        // the district's blocks in rows of a width: where each goes in it, and its size
+        let lay = |width: f32| {
+            let mut offsets = Vec::with_capacity(members.len());
+            let (mut x, mut y, mut row_deep, mut used_w) = (0.0f32, TITLE * 2.5, 0.0f32, 0.0f32);
+            for (_, _, size) in &members {
+                if x > 0.0 && x + size.x > width {
+                    x = 0.0;
+                    y += row_deep + BLOCK_GAP;
+                    row_deep = 0.0;
+                }
+                offsets.push(Vec2::new(x, y));
+                x += size.x + BLOCK_GAP;
+                used_w = used_w.max(x - BLOCK_GAP);
+                row_deep = row_deep.max(size.y);
             }
-            placed.push((sheet, slots, Vec2::new(x, y)));
-            x += size.x + BLOCK_GAP;
-            used_w = used_w.max(x - BLOCK_GAP);
-            row_deep = row_deep.max(size.y);
+            (offsets, Vec2::new(used_w, y + row_deep))
+        };
+        let mut width = (area.sqrt() * 1.25).max(widest).min(fair_w.max(widest));
+        let (mut offsets, mut size) = lay(width);
+        // a district deeper than the fair has room for under its top is laid wider, a tenth at a
+        // time, until it fits or is as wide as the fair (the farms' and the trees', whose long
+        // sheets of the wild plants and animals grow with each kind drawn)
+        while size.y > room && width < fair_w {
+            width = (width * 1.1).min(fair_w);
+            (offsets, size) = lay(width);
         }
-        let size = Vec2::new(used_w, y + row_deep);
         // the district as near the top as it goes, at the start of a span, the leftmost of the nearest
         let at = place(&mut reach, size, right);
         let name = DISTRICTS.get(d).map_or(OTHER, |(n, _)| n).to_string();
         districts.push(District { name, lo: at, hi: at + size });
-        for (sheet, slots, offset) in placed {
+        for ((sheet, slots, _), offset) in members.into_iter().zip(offsets) {
             let o = at + offset;
             let slots: Vec<Slot> = slots.into_iter().map(|s| Slot { origin: s.origin + o, lo: s.lo + o, hi: s.hi + o, label_at: s.label_at + o, ..s }).collect();
             let (blo, bhi) = slots.iter().fold((o, o), |(a, b), s| (a.min(s.lo), b.max(s.hi)));

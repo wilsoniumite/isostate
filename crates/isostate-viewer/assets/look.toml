@@ -1062,6 +1062,26 @@ heliconia_flowers = "#d8462c"
 grove_bamboo = "#6c9842"
 grove_bamboo_culm = "#93a84e"
 dwarf_bamboo = "#3d6c3a"
+# the wet ground's reeds and sedges (the ninth of the missing biota). The
+# reed: its culms and blades a grey-green through the summer, near the fen's
+# own, pale straw through the winter under heads of seed a silvery buff, and
+# its plumes in flower a dark purple-brown; the papyrus: its stems a fresh
+# green from brown sheaths, its heads of fine rays a brighter, yellower
+# green; the sedge: its leaves a deep green, a little blue, tawny through the
+# winter, over a dark brown tussock, its spikes dark brown and the topmost
+# yellow with pollen
+reed = "#7d9659"
+reed_straw = "#c6ab78"
+reed_plume = "#6a4a55"
+reed_seed = "#d8ccb6"
+papyrus = "#5c9440"
+papyrus_head = "#8ab34c"
+papyrus_sheath = "#7a5b3b"
+sedge = "#577a47"
+sedge_straw = "#ab9160"
+sedge_tussock = "#58472f"
+sedge_spikes = "#3e3226"
+sedge_flowers = "#b59a42"
 
 [fauna]
 # The wild animals (isostate-gen's fauna.rs), which the showcase's real
