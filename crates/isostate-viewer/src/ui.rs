@@ -874,6 +874,8 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
                     ("Scroll", "come closer to the pointer or stand back (Shift: to the middle)"),
                     ("W A S D", "walk the view (Shift: three times as fast), Q and E to turn"),
                     ("Click", "ask about a works, a pit, a town or the country round it; a right click puts the note away (a town's or a family's name: click it to rename)"),
+                    // follow.rs (Lexi 153, and hers of 13 December: only a right click lets go)
+                    ("Click a train", "follow it, or an animal, a boat or a cart: scroll and turn about it, open what you like; a right click lets go"),
                     ("Space", "start or stop the clock"),
                     ("Right", "one month on, then stop"),
                     ("Page Up", "on to the year's turn, in January"),

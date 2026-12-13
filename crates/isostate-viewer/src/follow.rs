@@ -3,11 +3,19 @@
 //!
 //! A click (not a drag) on a train's vehicle, an animal, a boat or a cart drawn on the map, or
 //! within `REACH` pixels of one, locks the view on it: the view glides to it and then keeps it in
-//! the middle as it goes, the wheel drawing in on it and Q, E and the right button turning about
-//! it. WASD, a drag of the map, Escape, or a click on anything else lets it go. The carts and the
-//! boats are made anew with each year, and the trains when the year's lines differ: the view then
-//! goes over to the nearest of the same kind within `TAKE_OVER` of where the one followed was, and
-//! lets go if there is none. A toast says what is followed and how to let go.
+//! the middle as it goes, the wheel and R and F drawing in on it and Q, E and a drag with the right
+//! button turning about it. A right click (the right button pressed and let go without turning the
+//! view) lets it go, and nothing else the player does with the mouse or the keys (Lexi, 13
+//! December 2026: "right clicking is the only way to disengage the follow? If not, implement that
+//! too (I want to be able to open menus like the escape menu without losing the train)", and "And
+//! spin the view to look at the train from different angles"): Escape, a menu, a click on the
+//! ground (which picks what is there, as ever) keep it; WASD and a drag of the map do nothing
+//! while it holds (main.rs `camera_input`), rather than fight it; a click on another thing that
+//! can be followed follows that instead. Only a jump of the view elsewhere, which can never be
+//! where the thing is (a row of a panel or the news, a link, a script's `look`), takes the place of
+//! it. The carts and the boats are made anew with each year, and the trains when the year's lines
+//! differ: the view then goes over to the nearest of the same kind within `TAKE_OVER` of where the
+//! one followed was, and lets go if there is none. A toast says what is followed and how to let go.
 //!
 //! Each thing that can be followed carries `Followable` with what it is called; the view follows
 //! where it is drawn, after everything has moved for the frame (`track`, in `PostUpdate`), so a
@@ -36,12 +44,14 @@ pub struct Followable {
     pub size: f32,
 }
 
-/// What the view follows, if anything, what it is called, and where it was last drawn.
+/// What the view follows, if anything, what it is called, where it was last drawn, and where the
+/// view's middle was left on the level when it was last moved after it.
 #[derive(Resource, Default, Debug)]
 pub struct Following {
     pub on: Option<Entity>,
     what: &'static str,
     at: Vec3,
+    left: Option<Vec2>,
 }
 
 impl Following {
@@ -51,7 +61,7 @@ impl Following {
 
     /// Follow `e`, a `what` drawn at `at`.
     pub fn take(&mut self, e: Entity, what: &'static str, at: Vec3) {
-        *self = Following { on: Some(e), what, at };
+        *self = Following { on: Some(e), what, at, left: None };
     }
 
     /// The one of the same kind within `TAKE_OVER` of where the thing followed was last drawn,
@@ -94,12 +104,13 @@ pub fn under<'a>(cam: &Camera, cam_t: &GlobalTransform, fov: f32, cursor: Vec2, 
 pub fn said(what: &str) -> String {
     format!("Following the {what}")
 }
-pub const LET_GO: &str = "WASD, a drag or Escape lets go";
+pub const LET_GO: &str = "A right click lets go";
 
-/// Whether the player has let go of the thing followed this frame: by WASD, by Escape, or by a drag
-/// of the map with the left button (`moved` pixels since it was pressed on the map).
-pub fn let_go(keys: &ButtonInput<KeyCode>, dragging_map: bool) -> bool {
-    keys.any_pressed([KeyCode::KeyW, KeyCode::KeyA, KeyCode::KeyS, KeyCode::KeyD]) || keys.just_pressed(KeyCode::Escape) || dragging_map
+/// Whether the view's middle was taken somewhere else since it was last moved after the thing
+/// followed, to `now` from `left`, by something other than the follow: a jump to a town, a works
+/// or a spot. Nothing the player does by hand moves it while a thing is followed.
+pub fn taken_elsewhere(left: Option<Vec2>, now: Vec3) -> bool {
+    left.is_some_and(|l| l.distance(now.xz()) > 1e-3)
 }
 
 /// The view's middle a frame on, closing on `at` from `from` over `dt` seconds.
@@ -109,21 +120,11 @@ pub fn glide(from: Vec3, at: Vec3, dt: f32) -> Vec3 {
 }
 
 /// The view kept on the thing followed, where it is drawn once everything has moved; let go of
-/// when the player takes the view back, or when the thing is gone and none of its kind made anew
-/// stands where it was.
-#[allow(clippy::too_many_arguments)]
-fn track(
-    time: Res<Time>,
-    keys: Res<ButtonInput<KeyCode>>,
-    buttons: Res<ButtonInput<MouseButton>>,
-    picked: Option<Res<crate::Picked>>,
-    mut following: ResMut<Following>,
-    mut o: Option<ResMut<crate::Orbit>>,
-    things: Query<(Entity, &GlobalTransform, &Followable)>,
-) {
+/// when the view is taken somewhere else, or when the thing is gone and none of its kind made anew
+/// stands where it was. (A right click lets go in `click`.)
+fn track(time: Res<Time>, mut following: ResMut<Following>, mut o: Option<ResMut<crate::Orbit>>, things: Query<(Entity, &GlobalTransform, &Followable)>) {
     let Some(mut e) = following.on else { return };
-    let dragging = buttons.pressed(MouseButton::Left) && picked.as_ref().is_some_and(|p| p.press.is_some() && p.moved > 5.0);
-    if let_go(&keys, dragging) {
+    if o.as_ref().is_some_and(|o| taken_elsewhere(following.left, o.target)) {
         following.on = None;
         return;
     }
@@ -140,24 +141,34 @@ fn track(
         if (next - o.target).length_squared() > 1e-12 {
             o.target = next;
         }
+        following.left = Some(o.target.xz());
     }
 }
 
 /// A click on a thing that can be followed takes it, before the click picks what is under it on
-/// the ground (main.rs `pick`, which it leaves nothing to do); a click on anything else lets go of
-/// what was followed.
+/// the ground (main.rs `pick`, which it leaves nothing to do); a click on anything else leaves
+/// what is followed alone, and picks what is there as ever. A right click on the map lets go, as
+/// it puts a note away (`crate::right_click`), but not with the Ground tool in hand, whose right
+/// button takes away.
 #[allow(clippy::too_many_arguments)]
 pub fn click(
     buttons: Res<ButtonInput<MouseButton>>,
+    motion: Res<bevy::input::mouse::AccumulatedMouseMotion>,
     windows: Query<&Window, With<bevy::window::PrimaryWindow>>,
     cams: Query<(&Camera, &GlobalTransform, &Projection), With<crate::MainCam>>,
     ui: Res<crate::ui::UiState>,
     time: Res<Time>,
+    brush: Option<Res<crate::ground::Brush>>,
     mut picked: ResMut<crate::Picked>,
     mut following: ResMut<Following>,
     mut toasts: Option<ResMut<crate::Toasts>>,
     things: Query<(Entity, &GlobalTransform, &InheritedVisibility, &Followable)>,
+    mut right: Local<Option<f32>>,
 ) {
+    let may = !ui.hover && !brush.is_some_and(|b| b.in_hand());
+    if crate::right_click(&mut right, &buttons, motion.delta.length(), may) {
+        following.on = None;
+    }
     if !buttons.just_released(MouseButton::Left) || picked.press.is_none() || picked.moved > 5.0 || ui.hover {
         return;
     }
@@ -167,21 +178,17 @@ pub fn click(
         Projection::Perspective(p) => p.fov,
         _ => 30f32.to_radians(),
     };
-    match under(cam, cam_t, fov, cursor, things.iter()) {
-        Some((e, what)) => {
-            if following.on != Some(e) {
-                if let Some(t) = toasts.as_mut() {
-                    t.say("follow", &said(what), LET_GO, time.elapsed_secs());
-                }
-            }
-            if let Ok((_, t, _, _)) = things.get(e) {
-                following.take(e, what, t.translation());
-            }
-            // (the click is the thing's: nothing on the ground under it is picked)
-            picked.press = None;
+    let Some((e, what)) = under(cam, cam_t, fov, cursor, things.iter()) else { return };
+    if following.on != Some(e) {
+        if let Some(t) = toasts.as_mut() {
+            t.say("follow", &said(what), LET_GO, time.elapsed_secs());
         }
-        None => following.on = None,
     }
+    if let Ok((_, t, _, _)) = things.get(e) {
+        following.take(e, what, t.translation());
+    }
+    // (the click is the thing's: nothing on the ground under it is picked)
+    picked.press = None;
 }
 
 #[cfg(test)]
@@ -204,22 +211,47 @@ mod tests {
         assert!(glide(from, at, 10.0).x <= 10.0);
     }
 
+    /// The right button pressed, held for frames that each move the mouse so far, and let go, as
+    /// `click` sees it: whether it was a click.
+    fn right(frames: &[f32], may: bool) -> bool {
+        let mut b = ButtonInput::<MouseButton>::default();
+        let mut held = None;
+        b.press(MouseButton::Right);
+        for &moved in frames {
+            assert!(!crate::right_click(&mut held, &b, moved, may));
+            b.clear();
+        }
+        b.release(MouseButton::Right);
+        crate::right_click(&mut held, &b, 0.0, may)
+    }
+
     #[test]
-    fn wasd_escape_or_a_drag_lets_go_and_the_wheel_and_turning_do_not() {
-        let mut keys = ButtonInput::<KeyCode>::default();
-        assert!(!let_go(&keys, false));
-        assert!(let_go(&keys, true));
-        for k in [KeyCode::KeyW, KeyCode::KeyA, KeyCode::KeyS, KeyCode::KeyD, KeyCode::Escape] {
-            keys.reset_all();
-            keys.press(k);
-            assert!(let_go(&keys, false), "{k:?}");
-        }
-        for k in [KeyCode::KeyQ, KeyCode::KeyE, KeyCode::KeyR, KeyCode::KeyF, KeyCode::ShiftLeft] {
-            keys.reset_all();
-            keys.press(k);
-            assert!(!let_go(&keys, false), "{k:?}");
-        }
+    fn only_a_right_click_lets_go_and_turning_with_the_right_button_does_not() {
+        // a right click lets go: pressed and let go again with the mouse all but still
+        assert!(right(&[0.0], true));
+        assert!(right(&[1.0, 2.0, 1.5], true));
+        // a drag with the right button turns the view about the thing followed, and keeps it
+        assert!(!right(&[3.0, 4.0], true));
+        assert!(!right(&[40.0], true));
+        // nor over a window, or with the Ground tool in hand
+        assert!(!right(&[0.0], false));
+        // the left button is no right click, however still
+        let mut b = ButtonInput::<MouseButton>::default();
+        let mut held = None;
+        b.press(MouseButton::Left);
+        assert!(!crate::right_click(&mut held, &b, 0.0, true));
+        b.clear();
+        b.release(MouseButton::Left);
+        assert!(!crate::right_click(&mut held, &b, 0.0, true));
+        // nothing else lets go but the view taken somewhere else (WASD and a drag of the map do
+        // not move it while a thing is followed, main.rs `camera_input`; the wheel, R, F, Q, E and
+        // the right button turn and draw in about the middle, which stays where it was)
+        let left = Some(Vec2::new(10.0, -4.0));
+        assert!(!taken_elsewhere(None, Vec3::new(50.0, 0.0, 50.0)));
+        assert!(!taken_elsewhere(left, Vec3::new(10.0, 3.0, -4.0)), "its height is the ground's");
+        assert!(taken_elsewhere(left, Vec3::new(30.0, 0.0, 12.0)), "a town gone to");
         assert_eq!(said("train"), "Following the train");
+        assert_eq!(LET_GO, "A right click lets go");
     }
 
     #[test]
