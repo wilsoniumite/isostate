@@ -272,11 +272,14 @@ pub enum Habit {
     /// forest on its plateaus and in its valleys and over its floodplain, its palms among it; the
     /// deep shade of the Serengeti's rivers' sausage trees, sycamore figs and wild date palms,
     /// drawn in leaf the year round, the sausage tree's few weeks bare at the dry season's end
-    /// not drawn; and the rhododendrons' thickets, so dense that nothing grows under them)
+    /// not drawn; and the rhododendrons' thickets, so dense that nothing grows under them; and the
+    /// rainforest's understory, its treelets and its giant herbs, and the grove bamboo's groves,
+    /// their floor their fallen leaves and sheaths)
     Evergreen,
     /// the dwarf shrubs: the ground's cover themselves, the heath's (and Doñana's scrub on its
     /// sands, the besom heath's and the halimium's, the monte negro and the monte blanco; and the
-    /// gorse and the broom of Atlantic Europe's heaths and commons)
+    /// gorse and the broom of Atlantic Europe's heaths and commons; and the dwarf bamboo's
+    /// thickets, Japan's sasa)
     Heath,
     /// a plant that makes no floor of its own, standing over the open ground's grass or earth:
     /// the savanna's acacia, the cerrado's twisted trees and the candeia in their grass, the
@@ -352,6 +355,11 @@ pub fn habit(form: Form) -> Habit {
         // the ferns outside the tropics: the bracken's stands green from June and lying dead and
         // russet through the winter, the wood ferns' likewise on the woods' floor
         Form::Bracken | Form::WoodFern => Habit::Deciduous,
+        // the rainforest's understory: the treelets and the giant herbs in the forest's shade, its
+        // floor under them; China's and Japan's bamboos, the grove bamboo's floor of its fallen
+        // leaves and sheaths, and the dwarf bamboo's thickets the ground's cover themselves
+        Form::Treelet | Form::Heliconia | Form::GroveBamboo => Habit::Evergreen,
+        Form::DwarfBamboo => Habit::Heath,
         Form::Sundari | Form::Keora | Form::Baen | Form::Gewa | Form::Golpata | Form::Hental | Form::Goran => Habit::Mangrove,
     }
 }

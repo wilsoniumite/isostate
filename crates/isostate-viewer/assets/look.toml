@@ -1048,6 +1048,20 @@ bracken = "#6f9440"
 wood_fern = "#4c7a3e"
 fern_crown = "#5b4632"
 dead_fronds = "#9b6236"
+# the rainforest's understory and more bamboos (the eighth of the missing
+# biota). The treelet: big leaves of a deep, glossy green, darker than the
+# canopy over it, on a pale smooth stem; the heliconia: its blades a fresh,
+# rather yellow green, the brightest of the forest's floor, and the
+# heliconias' bracts red; the grove bamboo: its culms a clear yellow-green,
+# its small leaves a light fresh green; the dwarf bamboo: its broad leaves a
+# deep green, a little blue, its canes the same, darker
+treelet = "#2c5934"
+treelet_bark = "#8a7f6a"
+heliconia = "#4a8a3c"
+heliconia_flowers = "#d8462c"
+grove_bamboo = "#6c9842"
+grove_bamboo_culm = "#93a84e"
+dwarf_bamboo = "#3d6c3a"
 
 [fauna]
 # The wild animals (isostate-gen's fauna.rs), which the showcase's real
