@@ -408,6 +408,13 @@ pub struct Flora {
     pub wood_fern: Colour,
     pub fern_crown: Colour,
     pub dead_fronds: Colour,
+    pub treelet: Colour,
+    pub treelet_bark: Colour,
+    pub heliconia: Colour,
+    pub heliconia_flowers: Colour,
+    pub grove_bamboo: Colour,
+    pub grove_bamboo_culm: Colour,
+    pub dwarf_bamboo: Colour,
 }
 
 /// The wild animals' coats (fauna.rs).

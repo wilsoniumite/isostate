@@ -153,6 +153,20 @@
 //! the North-west): a ring of fronds rising steeply from one crown and arching out at their tips,
 //! each narrow at its foot and widest at its middle, and in the winter lying dead round it.
 //!
+//! And the eighth, the rainforest's understory and more bamboos, where the rainforest had nothing
+//! under its canopy but its palms, so that Singapore, Manaus and the Sundarbans had no understory,
+//! and the one bamboo, India's, left Tokyo and Shanghai without. The treelet, the small trees of
+//! the forest's shade (the wild coffees, the melastomes, the custard apples and the nutmegs of the
+//! Amazon, Africa and Asia alike): one slim pale stem, its branches held out level in tiers, each
+//! a spray of big, long, dark leaves. The heliconia, the giant herbs of its floor (the heliconias
+//! and the arrowroots of the Amazon and Africa, the gingers and the wild bananas of Asia): a clump
+//! of paddle-shaped blades on long stalks, and among them the heliconias' red spikes. The grove
+//! bamboo, the running bamboos of China and Japan (the moso and the madake): straight culms
+//! standing apart, taller than the woods, nodding at their tops, their narrow leaves in drooping
+//! sprays over their upper halves. And the dwarf bamboo, the sasa of Japan's woods and hillsides:
+//! a thicket of thin canes to the waist or the chest, each with a fan of broad leaves at its top
+//! spread out like a hand.
+//!
 //! Which of them grows where is not decided here: the viewer's catalogue of
 //! living things (`isostate-viewer/assets/living.toml`, `living.rs`) reads a
 //! place's climate and names a form by its `name` (Lexi, 4 December 2026: a
@@ -481,10 +495,35 @@ pub enum Form {
     /// foot, widest at its middle and arching out to its tip, the outer ones lower; in the winter
     /// its fronds lying dead and flat round its crown
     WoodFern,
+    /// a treelet of the rainforest's shade (the wild coffees, the melastomes, the custard apples
+    /// and the nutmegs of the Amazon, Africa and Asia alike): one slim, pale stem, leaning a little,
+    /// to six metres at size 1; its branches in four tiers of three held out nearly level, the
+    /// lower longer, each ending in a flat spray of five big leaves, long, narrow and dark,
+    /// drooping at their tips; and a tuft of the same at its top, so that its crown is deeper than
+    /// it is wide and open, the stem seen between the tiers; evergreen
+    Treelet,
+    /// the giant herbs of the rainforest's floor (the heliconias and the arrowroots of the Amazon
+    /// and Africa, the gingers and the wild bananas of Asia): a clump of seven to nine leaves from
+    /// one root, each a stalk rising and leaning out, the outer (by turns) lower, and at its top a
+    /// big paddle of a blade held up and out and drooping to its tip, to two metres and more at
+    /// size 1; and among them three upright spikes of red bracts, folded one over the next by
+    /// turns, the heliconias' (`blossom`, shown in their weeks); evergreen
+    Heliconia,
+    /// a grove bamboo, the running bamboos of China and Japan (the moso and the madake,
+    /// Phyllostachys): five to seven straight culms standing apart over a patch from its creeping
+    /// roots, to some thirteen metres at size 1, each leaning a little out and nodding at its top;
+    /// six sprays of narrow leaves fanned out and drooping along each culm's upper half, out to
+    /// either side by turns, and a fan of them all round its top; evergreen
+    GroveBamboo,
+    /// a dwarf bamboo, the sasa of Japan's woods and hillsides (Sasa, Pleioblastus, Sasaella): a
+    /// dense thicket from its creeping roots, a low mound of its leaves and over it nine to eleven
+    /// thin canes to the waist or the chest at size 1, each with a fan of four or five broad leaves
+    /// at its top spread out like a hand; evergreen
+    DwarfBamboo,
 }
 
 impl Form {
-    pub const ALL: [Form; 94] = [
+    pub const ALL: [Form; 98] = [
         Form::Oak,
         Form::Pine,
         Form::RainforestGiant,
@@ -579,6 +618,10 @@ impl Form {
         Form::Rhododendron,
         Form::Bracken,
         Form::WoodFern,
+        Form::Treelet,
+        Form::Heliconia,
+        Form::GroveBamboo,
+        Form::DwarfBamboo,
     ];
 
     /// The name the catalogue knows it by.
@@ -678,6 +721,10 @@ impl Form {
             Form::Rhododendron => "rhododendron",
             Form::Bracken => "bracken",
             Form::WoodFern => "wood fern",
+            Form::Treelet => "treelet",
+            Form::Heliconia => "heliconia",
+            Form::GroveBamboo => "grove bamboo",
+            Form::DwarfBamboo => "dwarf bamboo",
         }
     }
 
@@ -756,6 +803,7 @@ impl Form {
                 | Form::Gorse
                 | Form::ShrubWillow
                 | Form::Rhododendron
+                | Form::Heliconia
         )
     }
 
@@ -2581,8 +2629,150 @@ pub fn plant(green: &mut Greenery, site: &Site, pl: &Plant, pal: &Palette) {
                 frond(&mut green.bare, foot, lmid, ltip, w, 0.75, d, 0.95);
             }
         }
+        Form::Treelet => {
+            // the treelet: one slim pale stem in two lengths, leaning a little (`evergreen`, as
+            // all of it); its branches in four tiers of three going out nearly level, the lower
+            // longer, each with a spray of five leaves fanned out flat from its end, long and
+            // narrow and drooping at their tips (no narrower at their feet than the far view
+            // draws); and a tuft of five over the top, rising and arching out all round
+            let bark = *f.treelet_bark;
+            let c = var(*f.treelet, 6.1);
+            let top = p + (Vec3::Y * TREELET_TOP + lean * 0.004) * s;
+            green.evergreen.beam(p, p + (top - p) * 0.5, 0.0026 * s, shade(bark, 0.94));
+            green.evergreen.beam(p + (top - p) * 0.5, top, 0.002 * s, bark);
+            // a spray of five leaves from `at`, the middle one out along `a`, `step` apart, rising
+            // by `rise` to their middles
+            let spray = |b: &mut MeshBuf, at: Vec3, a: f32, step: f32, rise: f32, k: Rgba| {
+                for j in 0..5 {
+                    let d = a + step * (j as f32 - 2.0);
+                    let (out, side) = (Vec3::new(d.cos(), 0.0, d.sin()), Vec3::new(-d.sin(), 0.0, d.cos()));
+                    let mid = at + (out * 0.0032 + Vec3::Y * (0.0006 + rise)) * s;
+                    let tip = at + (out * 0.0066 + Vec3::Y * (1.4 * rise - 0.0016)) * s;
+                    frond(b, at, mid, tip, side * 0.0014 * s, 0.85, shade(k, 0.94 + 0.04 * (j % 3) as f32), 1.04);
+                }
+            };
+            for (tier, (h, reach)) in [(0.42, 0.011), (0.57, 0.0095), (0.72, 0.008), (0.86, 0.006)].into_iter().enumerate() {
+                for i in 0..3 {
+                    let a = t + tier as f32 * 1.05 + i as f32 * std::f32::consts::TAU / 3.0 + 0.3 * ((pl.tint * 13.0 + (tier * 3 + i) as f32 * 0.29).fract() - 0.5);
+                    let from = p + (top - p) * h;
+                    let end = from + (Vec3::new(a.cos(), 0.0, a.sin()) * reach + Vec3::Y * 0.0015) * s;
+                    green.evergreen.beam(from, end, 0.0018 * s, shade(bark, 1.04));
+                    spray(&mut green.evergreen, end, a, 0.42, 0.0, shade(c, 0.9 + 0.04 * tier as f32));
+                }
+            }
+            spray(&mut green.evergreen, top, t, std::f32::consts::TAU / 5.0, 0.0025, shade(c, 1.06));
+        }
+        Form::Heliconia => {
+            // the giant herb: seven to nine leaves from one root, each a stalk rising and leaning
+            // out, the outer (by turns) lower and further out, and at its top a paddle of a blade,
+            // up and out to its widest and drooping to its tip (`evergreen`); and three upright
+            // spikes among them, each of five red bracts folded one over the next by turns, out to
+            // either side (`blossom`)
+            let c = var(*f.heliconia, 4.9);
+            let n = 7 + (pl.tint * 9.0) as usize % 3;
+            for i in 0..n {
+                let a = t + i as f32 * 2.4;
+                let (out, side) = (Vec3::new(a.cos(), 0.0, a.sin()), Vec3::new(-a.sin(), 0.0, a.cos()));
+                let o = (i % 3) as f32 / 2.0;
+                let foot = p + out * 0.001 * s;
+                let top = foot + (out * (0.002 + 0.004 * o) + Vec3::Y * (0.017 - 0.005 * o)) * s;
+                let k = shade(c, 0.9 + 0.05 * (i % 3) as f32);
+                green.evergreen.beam(foot, top, 0.0018 * s, shade(k, 0.88));
+                let mid = top + (out * 0.0055 + Vec3::Y * (0.005 - 0.0015 * o)) * s;
+                let tip = top + (out * 0.0125 + Vec3::Y * (0.0015 - 0.003 * o)) * s;
+                frond(&mut green.evergreen, top, mid, tip, side * 0.0026 * s, 0.4, k, 1.06);
+            }
+            let red = *f.heliconia_flowers;
+            for j in 0..3 {
+                let a = t + 1.2 + j as f32 * std::f32::consts::TAU / 3.0;
+                let (out, side) = (Vec3::new(a.cos(), 0.0, a.sin()), Vec3::new(-a.sin(), 0.0, a.cos()));
+                let foot = p + (out * 0.003 + Vec3::Y * 0.009) * s;
+                let top = foot + (out * 0.001 + Vec3::Y * 0.007) * s;
+                green.blossom.beam(foot - Vec3::Y * 0.002 * s, top, 0.0018 * s, shade(red, 0.8));
+                for k in 0..5 {
+                    let at = foot + (top - foot) * (k as f32 / 5.0);
+                    let sgn = if k % 2 == 0 { 1.0 } else { -1.0 };
+                    let point = at + (side * sgn * 0.0034 + Vec3::Y * 0.0016) * s;
+                    two_sided_tri(&mut green.blossom, [at, point, at + Vec3::Y * 0.0026 * s], shade(red, 0.92 + 0.06 * (k % 2) as f32));
+                }
+            }
+        }
+        Form::GroveBamboo => {
+            // the grove bamboo: five to seven culms standing apart over a patch from its creeping
+            // roots, each straight in two lengths, leaning a little out, its top nodding further
+            // (`evergreen`, as all of it), the outer ones (by turns) lower; along its upper half
+            // six sprays of narrow leaves fanned out and drooping, out to either side by turns,
+            // and a fan of them all round its nodding top
+            let culm = *f.grove_bamboo_culm;
+            let c = var(*f.grove_bamboo, 5.7);
+            // a fan of `m` narrow leaves from `at`, the middle one out along `a`, `step` apart,
+            // drooping to their tips (no narrower at their feet than the far view draws)
+            let fan = |b: &mut MeshBuf, at: Vec3, a: f32, m: usize, step: f32, k: Rgba| {
+                for j in 0..m {
+                    let d = a + step * (j as f32 - 0.5 * (m - 1) as f32);
+                    let (o, side) = (Vec3::new(d.cos(), 0.0, d.sin()), Vec3::new(-d.sin(), 0.0, d.cos()));
+                    let mid = at + (o * 0.0032 + Vec3::Y * 0.0003) * s;
+                    let tip = at + (o * 0.0064 - Vec3::Y * 0.0018) * s;
+                    frond(b, at, mid, tip, side * 0.0014 * s, 0.95, shade(k, 0.94 + 0.04 * (j % 3) as f32), 1.04);
+                }
+            };
+            let n = 5 + (pl.tint * 11.0) as usize % 3;
+            for i in 0..n {
+                let a = t + i as f32 * 2.4;
+                let (out, side) = (Vec3::new(a.cos(), 0.0, a.sin()), Vec3::new(-a.sin(), 0.0, a.cos()));
+                let r = if i == 0 { 0.0 } else { 0.006 + 0.004 * (i % 3) as f32 };
+                let foot = p + out * r * s;
+                let high = GROVE_BAMBOO_TOP - 0.008 * (i % 3) as f32;
+                let slant = out * 0.06 + lean * 0.03;
+                let mid = foot + (Vec3::Y + slant) * 0.55 * high * s;
+                let top = foot + (Vec3::Y + slant * 1.3) * high * s;
+                let nod = top + (out * 0.006 - Vec3::Y * 0.001) * s;
+                green.evergreen.beam(foot, mid, 0.0024 * s, shade(culm, 0.92 + 0.04 * (i % 3) as f32));
+                green.evergreen.beam(mid, top, 0.0019 * s, shade(culm, 1.0 + 0.04 * (i % 2) as f32));
+                green.evergreen.beam(top, nod, 0.0018 * s, shade(culm, 1.06));
+                let k = shade(c, 0.92 + 0.05 * (i % 3) as f32);
+                for j in 0..6 {
+                    let at = mid + (top - mid) * (0.05 + 0.18 * j as f32);
+                    let sgn = if j % 2 == 0 { 1.0 } else { -1.0 };
+                    fan(&mut green.evergreen, at + side * sgn * 0.001 * s, a + sgn * std::f32::consts::FRAC_PI_2, 4, 0.5, shade(k, 0.95 + 0.02 * j as f32));
+                }
+                fan(&mut green.evergreen, nod, a, 5, std::f32::consts::TAU / 5.0, shade(k, 1.05));
+            }
+        }
+        Form::DwarfBamboo => {
+            // the dwarf bamboo: a low mound of its leaves over the ground, its thicket's mass; and
+            // nine to eleven thin canes rising out of it, each leaning a little its own way and
+            // with a fan of four or five broad leaves at its top spread out like a hand, drooping
+            // at their tips (`evergreen`, as all of it)
+            let c = var(*f.dwarf_bamboo, 6.7);
+            green.evergreen.ball(p + Vec3::Y * 0.0015 * s, 0.0115 * s, 0.0042 * s, 9, 2, shade(c, 0.82), t);
+            let n = 9 + (pl.tint * 7.0) as usize % 3;
+            for i in 0..n {
+                let a = t + i as f32 * 2.4;
+                let out = Vec3::new(a.cos(), 0.0, a.sin());
+                let foot = p + out * (0.002 + 0.0085 * (i as f32 * 0.618 + pl.tint).fract()) * s;
+                let top = foot + (Vec3::Y * (0.0105 + 0.002 * ((i * 7) % 3) as f32) + out * 0.0015) * s;
+                let k = shade(c, 0.92 + 0.05 * (i % 3) as f32);
+                green.evergreen.beam(foot + Vec3::Y * 0.001 * s, top, 0.0018 * s, shade(k, 0.88));
+                let m = 4 + i % 2;
+                for j in 0..m {
+                    let d = a + 0.3 + j as f32 * std::f32::consts::TAU / m as f32;
+                    let (o, side) = (Vec3::new(d.cos(), 0.0, d.sin()), Vec3::new(-d.sin(), 0.0, d.cos()));
+                    let mid = top + (o * 0.0028 + Vec3::Y * 0.0004) * s;
+                    let tip = top + (o * 0.0056 - Vec3::Y * 0.0012) * s;
+                    frond(&mut green.evergreen, top, mid, tip, side * 0.0013 * s, 0.95, shade(k, 0.96 + 0.04 * (j % 2) as f32), 1.04);
+                }
+            }
+        }
     }
 }
+
+/// The treelet's stem, at size 1: how high its top is (six metres).
+const TREELET_TOP: f32 = 0.06;
+
+/// The grove bamboo's tallest culms, at size 1: how high their tops are, before they nod
+/// (thirteen and a half metres).
+const GROVE_BAMBOO_TOP: f32 = 0.135;
 
 /// Whether a gorse of this tint (`Plant::tint`) is drawn as the broom: a third of them, so that a
 /// heath's yellow bushes are of both (and on the lab's sheet, whose tints are 0, a third and two
@@ -2788,6 +2978,11 @@ mod tests {
                 // (the bracken to the chest or the shoulder, the wood ferns to the knee or the waist)
                 Form::Bracken => assert!((0.01..0.016).contains(&tall), "{} is {tall} tall", form.name()),
                 Form::WoodFern => assert!((0.006..0.01).contains(&tall), "{} is {tall} tall", form.name()),
+                // (the rainforest's understory: the treelet four to eight metres, the heliconia
+                // to two or three; the dwarf bamboo to the waist or the chest)
+                Form::Treelet => assert!((0.045..0.08).contains(&tall), "{} is {tall} tall", form.name()),
+                Form::Heliconia => assert!((0.015..0.03).contains(&tall), "{} is {tall} tall", form.name()),
+                Form::DwarfBamboo => assert!((0.009..0.02).contains(&tall), "{} is {tall} tall", form.name()),
                 // (the Serengeti's small ones: the whistling thorn, two to four metres, and the
                 // corkwood, to six, as high as an umbrella thorn's lowest limbs)
                 // (the Tarim's saxaul, two to five metres)
@@ -3036,6 +3231,46 @@ mod tests {
         // (the bracken's green yellower than the wood fern's, and both dead russet: red over green)
         let (b, w, d) = (*pal.flora.bracken, *pal.flora.wood_fern, *pal.flora.dead_fronds);
         assert!(b[0] / b[1] > w[0] / w[1] && d[0] > d[1]);
+    }
+
+    #[test]
+    fn the_understory_stands_under_the_trees_and_the_bamboos_each_as_its_kind() {
+        let pal = Palette::standard();
+        let span = |(lo, hi): (Vec3, Vec3)| (hi.x - lo.x).min(hi.z - lo.z);
+        let wide = |(lo, hi): (Vec3, Vec3)| (hi.x - lo.x).max(hi.z - lo.z);
+        // the treelet lower than the woods' broadleaf, its crown narrower every way than it is
+        // high, and open below: nothing of it out from its stem within a third of its height of
+        // the ground, its lowest leaves under half its height
+        let treelet = built(Form::Treelet, &pal);
+        let (lo, hi) = treelet.evergreen.bounds().unwrap();
+        assert!(hi.y < 0.08 && wide((lo, hi)) < 0.75 * hi.y, "{lo:?} {hi:?}");
+        let low = treelet.evergreen.pos.iter().filter(|q| q[1] < hi.y / 3.0 && q[0].hypot(q[2]) > 0.004).count();
+        let leaves = treelet.evergreen.pos.iter().filter(|q| q[1] < 0.5 * hi.y && q[0].hypot(q[2]) > 0.01).count();
+        assert!(low == 0 && leaves > 0, "{low} corners out from the stem low down, {leaves} of its lowest leaves");
+        // the heliconia about as wide as it is high, its spikes among its leaves; the treelet's
+        // leaves darker than its blades, and its bracts red
+        let heliconia = built(Form::Heliconia, &pal);
+        let (lo, hi) = heliconia.evergreen.bounds().unwrap();
+        assert!(span((lo, hi)) > 0.9 * hi.y, "{lo:?} {hi:?}");
+        let (blo, bhi) = heliconia.blossom.bounds().unwrap();
+        assert!(bhi.y < hi.y && blo.y > 0.25 * hi.y, "its spikes {blo:?} {bhi:?}, its leaves to {}", hi.y);
+        let light = |c: Rgba| c[0] + c[1] + c[2];
+        let (dark, blade, red) = (*pal.flora.treelet, *pal.flora.heliconia, *pal.flora.heliconia_flowers);
+        assert!(light(dark) < light(blade) && red[0] > 2.0 * red[1]);
+        // the grove bamboo half as tall again as India's clump of solid bamboo, its culms
+        // standing apart: their feet more than 80 cm from the patch's middle; and its culms
+        // yellower than its leaves
+        let grove = built(Form::GroveBamboo, &pal);
+        let clump = built(Form::Bamboo, &pal);
+        assert!(tall(&grove) > 1.5 * tall(&clump), "{} against {}", tall(&grove), tall(&clump));
+        let apart = grove.evergreen.pos.iter().filter(|q| q[1] < 0.003).map(|q| q[0].hypot(q[2])).fold(0.0f32, f32::max);
+        assert!(apart > 0.008, "its culms' feet to {apart} from its middle");
+        let (culm, leaf) = (*pal.flora.grove_bamboo_culm, *pal.flora.grove_bamboo);
+        assert!(culm[0] / culm[1] > leaf[0] / leaf[1]);
+        // the dwarf bamboo lower than the heliconia and wider than it is high every way
+        let dwarf = built(Form::DwarfBamboo, &pal);
+        let (lo, hi) = dwarf.evergreen.bounds().unwrap();
+        assert!(hi.y < tall(&heliconia) && span((lo, hi)) > 1.2 * hi.y, "{lo:?} {hi:?}, the heliconia {}", tall(&heliconia));
     }
 
     /// A plant of a form drawn as the tests draw it: of size 1, its tint and turn the same.
