@@ -170,12 +170,17 @@ mod tests {
     }
 
     #[test]
-    fn the_ground_paints_the_canopy_whole_where_the_trees_have_gone() {
-        // terrain.wesl holds the two numbers as the trees go by them
+    fn the_ground_paints_the_canopy_as_far_as_the_trees_have_gone() {
+        // terrain.wesl holds the numbers the trees go by
         let src = include_str!("terrain.wesl").replace("\r\n", "\n");
         let num = |name: &str| src.split(&format!("const {name}: f32 = ")).nth(1).and_then(|r| r.split(';').next()).and_then(|v| v.parse::<f32>().ok());
-        assert_eq!((num("TREES_GO_FROM"), num("TREES_GONE")), (Some(FADE_FROM), Some(FADE_TO)));
-        // (the canopy is worked out only where it shows, far off or where the trees have gone: Lexi 111)
-        assert!(src.contains("let by_canopy = max(sp.far, sp.gone);") && src.contains("mix(c, canopy, by_canopy)") && src.contains("canopy *= 1.0 - WOOD_SHADE * sp.gone;"));
+        assert_eq!((num("TREES_GO_FROM"), num("TREES_GONE"), num("TREE_PATCHES")), (Some(FADE_FROM), Some(FADE_TO), Some(PATCHES)));
+        // and paints the canopy the trees were as far as they have gone (canopy.rs), nowhere
+        // else (worked out only where it shows: Lexi 111); its share gone is `faded`'s rule undone,
+        // which the shader's twin checks (shader_twin.rs `the_ground_paints_over_as_many_of_the_
+        // trees_as_have_gone`)
+        assert!(src.contains("let went = select(trees_gone(p, gone), 1.0, ground.trees_hidden > 0.5);") && src.contains("if (went > 0.0) {"));
+        let trees = include_str!("tree_fade.wesl").replace("\r\n", "\n");
+        assert!(trees.contains("let clump = vnoise(p.x * fade.band.z, p.z * fade.band.z, 86);") && trees.contains("return f > 0.04 + 0.92 * (0.75 * clump + 0.25 * grain);"));
     }
 }

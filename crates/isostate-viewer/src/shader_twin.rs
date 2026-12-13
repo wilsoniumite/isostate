@@ -643,6 +643,8 @@ fn builtin(name: &str, args: Vec<V>) -> Option<V> {
         "floor" => each(&args, &|a| back(&a[0], a[0].f().floor())),
         "fract" => each(&args, &|a| back(&a[0], a[0].f() - a[0].f().floor())),
         "sqrt" => each(&args, &|a| back(&a[0], a[0].f().sqrt())),
+        "exp" => each(&args, &|a| back(&a[0], a[0].f().exp())),
+        "pow" => each(&args, &|a| back(&a[0], a[0].f().powf(a[1].f()))),
         "cos" => each(&args, &|a| back(&a[0], a[0].f().cos())),
         "sin" => each(&args, &|a| back(&a[0], a[0].f().sin())),
         "atan2" => each(&args, &|a| back(&a[0], a[0].f().atan2(a[1].f()))),
@@ -1077,6 +1079,76 @@ mod tests {
 
     fn close(what: &str, at: Vec2, gpu: f32, cpu: f32, tol: f32) {
         assert!((gpu - cpu).abs() <= tol, "{what} at ({}, {}): the shader gives {gpu} and the Rust {cpu}: the two have drifted apart", at.x, at.y);
+    }
+
+    /// A struct's field, by name.
+    fn field(s: &V, name: &str) -> V {
+        match s {
+            V::S(_, fs) => fs.iter().find(|(n, _)| n == name).unwrap_or_else(|| panic!("no field {name}")).1.clone(),
+            v => panic!("{v:?} is not a struct"),
+        }
+    }
+
+    fn vf(c: &[f32]) -> V {
+        V::Vec(c.iter().map(|&x| V::F(x)).collect())
+    }
+
+    #[test]
+    fn the_ground_paints_over_as_many_of_the_trees_as_have_gone() {
+        // a tree's pixel goes by tree_fade.wesl's rule, its grain even over nought to one: the
+        // share of them gone at a spot, counted, is the share the ground paints the canopy over
+        let ground = shader();
+        let trees = Program::read(&include_str!("tree_fade.wesl").replace("\r\n", "\n"));
+        let patches = ground.consts["TREE_PATCHES"].f();
+        for (k, at) in spots(300).into_iter().enumerate() {
+            let fade = (k % 31) as f32 / 30.0;
+            let clump = trees.call("vnoise", vec![V::F(at.x * patches), V::F(at.y * patches), V::I(86)]).f();
+            let n = 4000;
+            let gone = (0..n).filter(|&i| fade > 0.04 + 0.92 * (0.75 * clump + 0.25 * ((i as f32 + 0.5) / n as f32))).count() as f32 / n as f32;
+            close("the share of the trees gone", at, ground.call("trees_gone", vec![v2(at), V::F(fade)]).f(), gone, 0.002);
+        }
+    }
+
+    #[test]
+    fn the_crowns_far_off_cover_the_ground_as_the_trees_did() {
+        let p = shader();
+        let light = p.consts["CANOPY_LIGHT"].f();
+        let srgb = |c: f32| if c <= 0.0031308 { c * 12.92 } else { 1.055 * c.powf(1.0 / 2.4) - 0.055 };
+        let up = [0.0, 1.0, 0.0];
+        let crowns = |e: [f32; 4], l: [f32; 4], b: [f32; 4], s: [f32; 4], leaf: [f32; 4], v: [f32; 3]| p.call("canopy_of", vec![vf(&e), vf(&l), vf(&b), vf(&s), vf(&leaf), vf(&v), vf(&up)]);
+        let none = [0.0; 4];
+        // no trees, no cover
+        assert_eq!(field(&crowns(none, none, none, none, [1.0; 4], up), "cover").f(), 0.0);
+        // evergreens covering half the ground from above, their sides a fifth, seen from above:
+        // what none of them falls on is uncovered, and their colour is their own, as lit
+        let (top, side, col) = (0.5, 0.2, [0.05, 0.2, 0.03]);
+        let e = [col[0] * (top + side), col[1] * (top + side), col[2] * (top + side), top];
+        let s = [side, 0.0, 0.0, 0.0];
+        let above = crowns(e, none, none, s, [1.0; 4], up);
+        assert!((field(&above, "cover").f() - (1.0 - (-top).exp())).abs() < 1e-5);
+        let got = field(&above, "colour");
+        for ch in 0..3 {
+            let want = srgb(light * col[ch]);
+            let V::Vec(c) = &got else { panic!() };
+            assert!((c[ch].f() - want).abs() < 1e-4, "{} against {want}", c[ch].f());
+        }
+        // from low down their sides close the gaps, as the trees did
+        let low = [0.995, 0.0998, 0.0];
+        let cover_low = field(&crowns(e, none, none, s, [1.0; 4], low), "cover").f();
+        assert!(cover_low > 0.9, "{cover_low}");
+        // the leaves are out or the limbs bare by the leaves' year there, in its tint
+        let l = [0.1 * 0.6, 0.5 * 0.6, 0.1 * 0.6, 0.6];
+        let b = [0.3 * 0.05, 0.25 * 0.05, 0.2 * 0.05, 0.05];
+        let in_leaf = crowns(none, l, b, none, [0.5, 1.0, 0.5, 1.0], up);
+        let bare = crowns(none, l, b, none, [0.5, 1.0, 0.5, 0.0], up);
+        assert!((field(&in_leaf, "cover").f() - (1.0 - (-0.6f32).exp())).abs() < 1e-5);
+        assert!((field(&bare, "cover").f() - (1.0 - (-0.05f32).exp())).abs() < 1e-5);
+        let V::Vec(c) = field(&in_leaf, "colour") else { panic!() };
+        assert!((c[0].f() - srgb(light * 0.1 * 0.5)).abs() < 1e-4 && (c[1].f() - srgb(light * 0.5)).abs() < 1e-4);
+        let V::Vec(c) = field(&bare, "colour") else { panic!() };
+        assert!((c[0].f() - srgb(light * 0.3)).abs() < 1e-4);
+        // and the more of them, the deeper the shade between them
+        assert!(field(&in_leaf, "shade").f() > field(&bare, "shade").f());
     }
 
     #[test]
