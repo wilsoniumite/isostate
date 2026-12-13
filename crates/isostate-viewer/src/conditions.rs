@@ -910,11 +910,7 @@ mod tests {
     /// ground alone or all over; nought for each it has not.
     #[test]
     fn a_place_s_flowers_are_laid_each_in_its_layers() {
-        let cat = Catalogue::read(&format!("{}{}", crate::living::STANDARD, crate::living::SEASONS)).unwrap();
-        let mut cover = Look::standard().ground_cover.clone();
-        for (name, hex) in [("trial woods", "#ffffff"), ("trial late", "#ff0000")] {
-            cover.flowers.insert(name.to_string(), crate::look::Colour::from_hex(hex).unwrap());
-        }
+        let (cat, cover) = (Catalogue::standard(), Look::standard().ground_cover.clone());
         let coal = cat.place("Coalbrookdale").unwrap();
         let (l, covering, flowers) = (layers(coal, &cat, &cover), cat.covering(coal), cat.flowers_of(coal));
         assert_eq!(flowers.len(), FLOWERS);
@@ -925,10 +921,10 @@ mod tests {
             let on = [l[at + 1][1], l[at + 1][2], l[at + 1][3], l[at + 2][0], l[at + 2][1], l[at + 2][2]];
             assert_eq!(on, std::array::from_fn(|s| covering[s].flowers[i]), "where {} carpets", f.name);
         }
-        // the trial woods' flower on as much of the fresh ground as its trees stand on, the late one
-        // on as much as is open; and the bluebells all over, the trial woods' on the woods' floor
-        // and the late one on the open ground, for the shader to draw under the trees or between
-        // them
+        // its bluebells, its wood anemones and its oxeye daisies: the anemones on as much of the
+        // fresh ground as its trees stand on, the daisies on as much as is open; and the bluebells
+        // all over, the anemones on the woods' floor and the daisies on the open ground, for the
+        // shader to draw under the trees or between them
         let fresh = |i: usize| l[FLOWER + 3 * i + 1][3];
         assert!(fresh(1) > fresh(2) && fresh(2) > 0.0, "{} {}", fresh(1), fresh(2));
         assert_eq!([0, 1, 2].map(|i| l[FLOWER + 3 * i + 2][3]), [0.0, 1.0, -1.0]);

@@ -2720,8 +2720,10 @@ planet = ["outwash"]
 # woods' floor alone (the spring's flowers of the broadleaf woods, which
 # flower before the leaves close over them), or with `in = "open"` of its open
 # ground's living grass alone (the meadows' and the steppe's). A place's year
-# has the first three flowers of these that live there, each in drifts of its
-# own and in its own weeks. Its colour is the look file's
+# has three of these that live there, each in drifts of its own and in its own
+# weeks: the best suited of each season's (its lineage's role, a spring's, a
+# summer's or a late summer's flower: living.rs `Catalogue::flowers_of`), then
+# the first of the rest. Its colour is the look file's
 # ([ground_cover.flowers]). The bluebell carpets the floor of the broadleaf
 # woods of Britain and the Atlantic's edge of Europe in April and May, as the
 # months warm through 8 to 13 °C, before the trees' leaves close over it:
@@ -2824,6 +2826,210 @@ sites = { rock = 0.3, dry = 0.45, fresh = 0.12 }
 blooms = [0, 5]
 warmest = [2, 10]
 realms = ["palearctic", "nearctic"]
+
+# The north's flowers of the seasons (Next 1 of Lexi's lists of 13 December
+# 2026), each of a season's role (living.rs `FLOWER_ROLES`), so that a
+# planet's spring flowers keep each other off its land and not its summer's,
+# and a place's year has the best of each that lives there. Their weeks are
+# iNaturalist's records of them in flower within 150 km of the catalogue's
+# places (through GBIF), by the month, against those places' months.
+#
+# The wood anemone (Anemone nemorosa), white over the floor of Europe's
+# broadleaf woods from March into May, before the leaves close over it, from
+# Spain to the Urals and north to the High Coast: 27 in a hundred of its
+# records about Coalbrookdale in March, 63 in April and 9 in May; about
+# Uppsala 52 in April and 43 in May; about Örnsköldsvik 12 in April and 75 in
+# May: as the months warm through about 4.5 to 12 °C. Not where the winter is
+# the steppe's or the summer dry.
+[[flower]]
+name = "wood anemones"
+lineage = "wood anemones"
+sites = { fresh = 0.8, moist = 0.7 }
+in = "woods"
+blooms = [4.5, 12]
+coldest = [-12, 8]
+warmest = [13, 22]
+wetness = [0.7, 99]
+dry_months = [0, 1.5]
+realms = ["europe"]
+
+# The trilliums (Trillium), three petals white, pink or wine-red over three
+# leaves, on the floor of eastern North America's broadleaf woods in April and
+# May, and of the west's and Japan's: 62 in a hundred of their records about
+# Pittsburgh in April and 30 in May; about Atlanta 26 in March and 55 in
+# April; about Quebec 67 in May; about Seattle 49 in April; about Sapporo 60
+# in May: as the months warm through about 7 to 16.5 °C.
+[[flower]]
+name = "trilliums"
+lineage = "trilliums"
+sites = { fresh = 0.7, moist = 0.8 }
+in = "woods"
+blooms = [7, 16.5]
+coldest = [-15, 8]
+warmest = [17, 28]
+wetness = [0.8, 99]
+dry_months = [0, 2.5]
+realms = ["eastern north america", "western north america", "china and japan"]
+
+# The pasqueflowers (Pulsatilla), violet cups in silver down over the steppe's,
+# the prairie's and the dry meadows' open ground soon after the snow, from
+# Sweden and Poland to Yakutia and Mongolia and over the Bering land to the
+# Yukon and the Rockies: 41 in a hundred of their records about Hustai in May and 29 in
+# June; about Irkutsk 46 in May; about Uppsala 40 in April and 56 in May; about
+# Denver 36 in April and 44 in May: as the months warm through about 5 to
+# 16 °C.
+[[flower]]
+name = "pasqueflowers"
+lineage = "pasqueflowers"
+sites = { rock = 0.15, dry = 0.6, fresh = 0.3 }
+in = "open"
+blooms = [5, 16]
+coldest = [-42, 2]
+warmest = [15, 24]
+wetness = [0.3, 1.2]
+dry_months = [0, 4]
+realms = ["europe", "siberia", "central asia", "western north america", "north american arctic"]
+
+# The steppe's tulips (Tulipa: Schrenk's, Bieberstein's, Greig's and their
+# kin), red and yellow over the steppe and the semi-desert from the Volga to
+# the Tian Shan in April, while the ground has the snow's water in it: 45 in a
+# hundred of their records about Astrakhan in April; about Volgograd 58 in
+# April and 23 in May; about Karaganda 90 in April: as Astrakhan's months warm
+# through about 4 to 14 °C.
+[[flower]]
+name = "steppe tulips"
+lineage = "tulips"
+sites = { dry = 0.6, fresh = 0.35 }
+in = "open"
+blooms = [4, 14]
+coldest = [-18, 2]
+warmest = [22, 30]
+wetness = [0.15, 0.75]
+dry_months = [0, 7]
+realms = ["central asia"]
+
+# The California poppy (Eschscholzia californica), orange over California's
+# grassland and its hills' open ground from February into May, after the
+# winter's rains: 18 in a hundred of its records about Sacramento in March, 31
+# in April and 18 in May; about Los Angeles 22 in March and 33 in April: as the
+# months warm through about 11 to 21 °C, where the ground has the water still.
+[[flower]]
+name = "California poppies"
+lineage = "California poppies"
+sites = { dry = 0.6, fresh = 0.45 }
+in = "open"
+blooms = [11, 21]
+coldest = [3, 16]
+warmest = [18, 28]
+wetness = [0.2, 1.0]
+dry_months = [3, 9]
+realms = ["western north america"]
+
+# The oxeye daisy (Leucanthemum vulgare), white over Europe's drier meadows,
+# banks and verges in the early summer, the commoner in the records of the
+# summer's two of Europe's meadows: 27 in a hundred of its records about
+# Coalbrookdale in May and 31 in June; about Uppsala 55 in June; about
+# Örnsköldsvik 33 in June and 47 in July: as the months warm through about
+# 10.5 to 19 °C.
+[[flower]]
+name = "oxeye daisies"
+lineage = "oxeye daisies"
+sites = { dry = 0.45, fresh = 0.65, moist = 0.15 }
+in = "open"
+blooms = [10.5, 19]
+coldest = [-10, 9]
+warmest = [14, 24]
+wetness = [0.6, 99]
+dry_months = [0, 2]
+realms = ["europe"]
+
+# The meadow buttercup (Ranunculus acris), yellow over Europe's damp meadows
+# and pastures from April into July: 35 in a hundred of its records about
+# Coalbrookdale in April, 28 in May and 13 in June; about London 40 in May;
+# about Uppsala 58 in June: as the months warm through about 8 to 17 °C, and on
+# to the warmest weeks where they are no warmer. Of the summer's flowers, the
+# year of a place of Europe's has the oxeye daisy first, and of Siberia's this.
+[[flower]]
+name = "meadow buttercups"
+lineage = "buttercups"
+sites = { fresh = 0.6, moist = 0.75, wet = 0.2 }
+in = "open"
+blooms = [8, 17]
+coldest = [-20, 8]
+warmest = [13, 22]
+wetness = [0.75, 99]
+dry_months = [0, 1.5]
+realms = ["europe", "siberia"]
+
+# The corn poppy (Papaver rhoeas), scarlet over the Mediterranean's fallow and
+# its fields' edges in the spring, and north of it with the corn in the early
+# summer: 32 in a hundred of its records about Madrid in April and 48 in May;
+# about Doñana 18 in March and 42 in April; about Rome 34 in April and 36 in
+# May; about London 39 in June and 22 in July: as the months warm through
+# about 12 to 22 °C.
+[[flower]]
+name = "corn poppies"
+lineage = "poppies"
+sites = { dry = 0.5, fresh = 0.5 }
+in = "open"
+blooms = [12, 22]
+coldest = [-3, 12]
+warmest = [16, 28]
+wetness = [0.4, 1.5]
+dry_months = [0, 5]
+realms = ["mediterranean", "europe"]
+
+# The fireweed, the rosebay willowherb (Chamaenerion angustifolium), tall
+# magenta spikes over the boreal forest's burns, clearings and open ground
+# all round the north, Yakutia's coldest winters too: 46 in a hundred of its
+# records about Örnsköldsvik in July and 30 in August; about Fairbanks 41 in
+# July and 30 in August; about Churchill 58 in July: drawn from the warmest weeks until the months cool to
+# about 11 °C, a little later than its first flowers, which open in the weeks
+# before the warmest.
+[[flower]]
+name = "fireweed"
+lineage = "willowherbs"
+sites = { dry = 0.3, fresh = 0.6, moist = 0.45 }
+in = "open"
+blooms = [24, 11]
+coldest = [-45, 1]
+warmest = [11, 20.5]
+wetness = [0.45, 99]
+realms = ["europe", "siberia", "north american arctic", "eastern north america", "western north america"]
+
+# The goldenrods (Solidago), plumes of yellow over eastern North America's old
+# fields, prairies and woods' edges from August into October: 45 in a hundred
+# of their records about Pittsburgh in September and 20 in October; about
+# Quebec 36 in August and 33 in September; about Atlanta 29 in September and
+# 35 in October: as the months cool from about 23 to 10 °C.
+[[flower]]
+name = "goldenrods"
+lineage = "goldenrods"
+sites = { dry = 0.5, fresh = 0.6, moist = 0.3 }
+in = "open"
+blooms = [23, 10]
+coldest = [-20, 10]
+warmest = [17, 28]
+wetness = [0.5, 99]
+dry_months = [0, 4]
+realms = ["eastern north america", "western north america"]
+
+# North America's asters (Symphyotrichum: the New England, the heath, the
+# smooth and the calico asters), purple, blue and white after the goldenrods,
+# into the autumn: 53 in a hundred of their records about Pittsburgh in
+# September and 31 in October; about Quebec 50 in September; about Atlanta 59
+# in October: as the months cool from about 20 to 8 °C.
+[[flower]]
+name = "asters"
+lineage = "asters"
+sites = { dry = 0.35, fresh = 0.6, moist = 0.45 }
+in = "open"
+blooms = [20, 8]
+coldest = [-20, 10]
+warmest = [17, 28]
+wetness = [0.5, 99]
+dry_months = [0, 4]
+realms = ["eastern north america", "western north america"]
 
 # The south's and the tropics' (Considering 4 of Lexi's lists of 12 December
 # 2026). The Cape's daisies: Namaqualand's and the Cape's daisies of the open
@@ -7649,7 +7855,10 @@ rain = [22, 22, 19, 20, 27, 23, 26, 27, 29, 30, 24, 24]
 #   role   what it does, which only lineages of the same role compete for:
 #          "broadleaf", "conifer", "palm", "mangrove", "understory", "shrub",
 #          "dwarf shrub", "succulent", "fern" (the tree ferns), "ground fern",
-#          "bamboo", "sedge" and "flower" of the plants; "grazer", "browser", "rooter", "large herbivore",
+#          "bamboo", "sedge", and the flowers' "spring flower", "summer
+#          flower" and "late flower" of the plants (so that one season's
+#          flowers keep each other off and not another's); "grazer",
+#          "browser", "rooter", "large herbivore",
 #          "small grazer", "big predator", "small predator", "climber",
 #          "water" and "bird" of the animals
 #   age    how many million years ago it began, the Earth's (the age of its
@@ -8254,35 +8463,35 @@ earth = "europe"
 
 [[lineage]]
 name = "bluebells"
-role = "flower"
+role = "spring flower"
 age = 10
 sea = "none"
 earth = "europe"
 
 [[lineage]]
 name = "yam daisies"
-role = "flower"
+role = "spring flower"
 age = 5
 sea = "wide"
 earth = "australia"
 
 [[lineage]]
 name = "stelleras"
-role = "flower"
+role = "summer flower"
 age = 20
 sea = "none"
 earth = "central asia"
 
 [[lineage]]
 name = "dogbanes"
-role = "flower"
+role = "summer flower"
 age = 20
 sea = "narrow"
 earth = "central asia"
 
 [[lineage]]
 name = "saxifrages"
-role = "flower"
+role = "spring flower"
 age = 30
 sea = "wide"
 earth = "europe"
@@ -8294,38 +8503,124 @@ earth = "europe"
 # the sea carries round the tropics.
 [[lineage]]
 name = "cape daisies"
-role = "flower"
+role = "spring flower"
 age = 25
 sea = "none"
 earth = "southern africa"
 
 [[lineage]]
 name = "cape irises"
-role = "flower"
+role = "spring flower"
 age = 30
 sea = "narrow"
 earth = "southern africa"
 
 [[lineage]]
 name = "paper daisies"
-role = "flower"
+role = "spring flower"
 age = 20
 sea = "none"
 earth = "australia"
 
 [[lineage]]
 name = "slipperworts"
-role = "flower"
+role = "summer flower"
 age = 25
 sea = "none"
 earth = "patagonia"
 
 [[lineage]]
 name = "morning glories"
-role = "flower"
+role = "summer flower"
 age = 35
 sea = "wide"
 earth = "east africa"
+
+# The north's flowers of the seasons (Next 1 of Lexi's lists): the wood
+# anemones of Europe's woods (Anemone's section of them, with the American and
+# the Japanese wood anemones) and the trilliums, which crossed to Asia by the
+# Bering land; the pasqueflowers, of the steppe from Europe to Mongolia, and
+# over the Bering land to the prairies; the tulips of Central Asia's steppe;
+# the California poppies; the buttercups, the oxeye daisies and the poppies
+# of Europe's and the Mediterranean's meadows and fields; the willowherbs of
+# the boreal lands' burns, all round the north; and North America's goldenrods
+# and asters, its late summer's (the Old World's goldenrod is another row's).
+[[lineage]]
+name = "wood anemones"
+role = "spring flower"
+age = 10
+sea = "none"
+earth = "europe"
+
+[[lineage]]
+name = "trilliums"
+role = "spring flower"
+age = 10
+sea = "none"
+earth = "eastern north america"
+
+[[lineage]]
+name = "pasqueflowers"
+role = "spring flower"
+age = 10
+sea = "none"
+earth = "siberia"
+
+[[lineage]]
+name = "tulips"
+role = "spring flower"
+age = 10
+sea = "none"
+earth = "central asia"
+
+[[lineage]]
+name = "California poppies"
+role = "spring flower"
+age = 8
+sea = "none"
+earth = "western north america"
+
+[[lineage]]
+name = "buttercups"
+role = "summer flower"
+age = 15
+sea = "narrow"
+earth = "europe"
+
+[[lineage]]
+name = "oxeye daisies"
+role = "summer flower"
+age = 5
+sea = "none"
+earth = "europe"
+
+[[lineage]]
+name = "poppies"
+role = "summer flower"
+age = 15
+sea = "narrow"
+earth = "mediterranean"
+
+[[lineage]]
+name = "willowherbs"
+role = "late flower"
+age = 10
+sea = "narrow"
+earth = "siberia"
+
+[[lineage]]
+name = "goldenrods"
+role = "late flower"
+age = 8
+sea = "none"
+earth = "eastern north america"
+
+[[lineage]]
+name = "asters"
+role = "late flower"
+age = 5
+sea = "none"
+earth = "eastern north america"
 
 [[lineage]]
 name = "moose"

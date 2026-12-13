@@ -257,6 +257,13 @@ pub const COVERS: usize = 17;
 /// summer's and a late summer's, as the ground's field has room for (conditions.rs `FLOWER`).
 pub const FLOWERS: usize = 3;
 
+/// The flowers' roles, of `ROLES`: the spring's, the summer's and the late summer's, so that a
+/// lineage of one season's flowers keeps another of its season off a planet's land and not one of
+/// another season's (Next 1 of Lexi's lists, 13 December 2026), and a place's year has the best
+/// of each it has (`Catalogue::flowers_of`).
+pub const FLOWER_ROLES: [usize; 3] = [12, 13, 14];
+const _: () = assert!(FLOWER_ROLES.len() <= FLOWERS);
+
 /// How a kind of ground at a place is covered (`Catalogue::covering`): each cover's share of it
 /// as it grows and as it rests, in `Cover`'s order, each summing to 1 (the two differ: the grass
 /// that is green in the rains is straw out of them); how much of it greens as the broadleaves
@@ -638,7 +645,7 @@ pub struct Lineage {
 
 /// The roles a lineage may hold (`Lineage::role`): the plants' (`PLANT_ROLES` of them), then the
 /// animals'.
-pub const ROLES: [&str; 23] = [
+pub const ROLES: [&str; 25] = [
     "broadleaf",
     "conifer",
     "palm",
@@ -651,7 +658,9 @@ pub const ROLES: [&str; 23] = [
     "ground fern",
     "bamboo",
     "sedge",
-    "flower",
+    "spring flower",
+    "summer flower",
+    "late flower",
     "grazer",
     "browser",
     "rooter",
@@ -665,7 +674,7 @@ pub const ROLES: [&str; 23] = [
 ];
 
 /// How many of `ROLES` are the plants' (and the flowers'): the rest are the animals'.
-pub const PLANT_ROLES: usize = 13;
+pub const PLANT_ROLES: usize = 15;
 
 /// The seas a lineage may cross (`Lineage::sea`), by name: none (the land, and the low sea's
 /// bridges), a narrow one and a wide one (isostate-globe's lineage.rs, `NARROW_SEA_RAD`,
@@ -2519,12 +2528,27 @@ impl Catalogue {
     }
 
     /// The flowers that carpet a place's ground in their seasons, and how well the place suits
-    /// each: the first `FLOWERS` of the catalogue's that live there (`Flower::suits_place`), in
-    /// its order, as the plants take a kind of ground's slots. Each is drawn in its own drifts and
-    /// its own weeks, and two in flower at once share the ground, as the wood anemones and the
-    /// bluebells share a wood's floor in April.
+    /// each: of the catalogue's that live there (`Flower::suits_place`), the best suited of each
+    /// season's (`FLOWER_ROLES`; of two as well suited, the first), then the first of the rest, to
+    /// `FLOWERS` of them, in the catalogue's order, as the plants take a kind of ground's slots:
+    /// Coalbrookdale's year has the bluebells and the oxeye daisies, and of the rest the wood
+    /// anemones, and not the meadow buttercups after them. Each is drawn in its own drifts and its own
+    /// weeks, and two in flower at once share the ground, as the wood anemones and the bluebells
+    /// share a wood's floor in April.
     pub fn flowers_of(&self, place: &Place) -> Vec<(&Flower, f32)> {
-        self.flowers.iter().map(|f| (f, f.suits_place(place))).filter(|&(_, s)| s > 0.0).take(FLOWERS).collect()
+        let living: Vec<(usize, f32)> = self.flowers.iter().map(|f| f.suits_place(place)).enumerate().filter(|&(_, s)| s > 0.0).collect();
+        let mut keep = vec![false; living.len()];
+        for role in FLOWER_ROLES {
+            let of = |k: &usize| self.lineages[self.flowers[living[*k].0].lineage].role == role;
+            if let Some(best) = (0..living.len()).filter(of).reduce(|a, b| if living[b].1 > living[a].1 { b } else { a }) {
+                keep[best] = true;
+            }
+        }
+        let more = FLOWERS - keep.iter().filter(|&&k| k).count();
+        for k in keep.iter_mut().filter(|k| !**k).take(more) {
+            *k = true;
+        }
+        living.into_iter().zip(keep).filter(|&(_, k)| k).map(|((i, s), _)| (&self.flowers[i], s)).collect()
     }
 
     /// Each row's lineage and what it asks of a climate, in `Spread`'s order: the plants, the
@@ -3054,36 +3078,6 @@ pub fn biome_of(t: &[f32; 12], p: &[f32; 12], north: bool) -> Biome {
         Biome::TemperateForest
     }
 }
-
-/// Three trial flowers of the Palearctic laid after the catalogue's own, for the flowers of the
-/// seasons' tests (living.rs and conditions.rs): one of the woods' floor in early spring, one of
-/// the open ground in the late summer, as the months cool, and one all over the ground in high
-/// summer.
-#[cfg(test)]
-pub(crate) const SEASONS: &str = r#"
-[[flower]]
-name = "trial woods"
-lineage = "saxifrages"
-in = "woods"
-sites = { fresh = 0.8, moist = 0.8 }
-blooms = [3, 9]
-realms = ["palearctic"]
-
-[[flower]]
-name = "trial late"
-lineage = "saxifrages"
-in = "open"
-sites = { dry = 0.6, fresh = 0.8 }
-blooms = [16, 11]
-realms = ["palearctic"]
-
-[[flower]]
-name = "trial summer"
-lineage = "saxifrages"
-sites = { fresh = 0.5 }
-blooms = [13, 17]
-realms = ["palearctic"]
-"#;
 
 #[cfg(test)]
 mod tests {
@@ -4226,7 +4220,7 @@ mod tests {
         for (m, d, out) in [(1, 15.0, true), (2, 15.0, true), (3, 15.0, true), (5, 15.0, false), (7, 15.0, false), (10, 15.0, false), (12, 15.0, false)] {
             assert_eq!(place.shows(flower.blooms, day(m, d), 0.0) > 0.4, out, "on {d} {m}");
         }
-        assert!(cat.flowers_of(cat.place("Rome").unwrap()).is_empty(), "none at Rome: its three dry months");
+        assert!(!cat.flowers_of(cat.place("Rome").unwrap()).iter().any(|(f, _)| f.name == "halimium"), "none at Rome: its three dry months");
         // the animals: its nine, and the otter, whose months it has, too few on its land to be
         // kept (below); none of the roe deer, the macaque or the golden wolf, nor, now that it
         // names its region, the tiger, whose months it has, nor the Cape hare, which is the
@@ -4942,7 +4936,9 @@ mod tests {
         assert!(r(&op, Site::Dry, Cover::Meadow) < 0.1, "its grass rests for drought: straw");
         assert!(g(&op, Site::Rock, Cover::Rock) > 0.5, "{:?}", op[0]);
         assert!(g(&op, Site::Shore, Cover::EarthRed) > 0.1, "{:?}", op[Site::Shore.index()]);
-        assert!(op.iter().all(|c| c.flowers == [0.0; FLOWERS]) && orn.iter().all(|c| c.flowers == [0.0; FLOWERS]), "the bluebell is the Atlantic edge of Europe's");
+        assert!(op.iter().all(|c| c.flowers == [0.0; FLOWERS]), "none at Ouro Preto");
+        let high_coast = cat.flowers_of(cat.place("Örnsköldsvik").unwrap());
+        assert!(!high_coast.iter().any(|(f, _)| f.name == "bluebells"), "the bluebell is the Atlantic edge of Europe's");
         // and the land of biomes' own places: the ice sheet ice, the hot desert bare pale earth
         let ice = cover("Summit Camp");
         assert!(g(&ice, Site::Fresh, Cover::Ice) > 0.95);
@@ -4953,28 +4949,39 @@ mod tests {
     }
 
     /// A place's year has its flowers of the seasons (the missing biota's seventh, 12 December
-    /// 2026): the first three of the catalogue's that live there, each in its own weeks. A flower
-    /// of the woods' floor carpets as much of a kind of ground as the trees stand on, and one of
-    /// the open ground as much as is open grass, so that Coalbrookdale's oak wood has more of the
-    /// first, and Hustai's steppe the second and hardly any of the first; and a flower whose weeks
-    /// run from the higher temperature to the lower comes out as the months cool, in the late
-    /// summer. A flower says two temperatures, and grows in the woods, in the open, or all over.
+    /// 2026): of the catalogue's that live there, the best suited of each season's role (Next 1 of
+    /// Lexi's lists, 13 December) and then the first of the rest, three in all, each in its own
+    /// weeks. A flower of the woods' floor carpets as much of a kind of ground as the trees stand
+    /// on, and one of the open ground as much as is open grass, so that Coalbrookdale's oak wood
+    /// has more of its wood anemones than of its oxeye daisies, and Hustai's open steppe all its
+    /// pasqueflowers' share; and a flower whose weeks run from the higher temperature to the lower
+    /// comes out as the months cool, in the late summer. A flower says two temperatures, and grows
+    /// in the woods, in the open, or all over.
     #[test]
     fn a_place_s_year_has_its_flowers_of_the_seasons() {
-        let cat = Catalogue::read(&format!("{STANDARD}{SEASONS}")).unwrap();
+        let cat = Catalogue::standard();
+        assert_eq!(FLOWER_ROLES.map(|r| ROLES[r]), ["spring flower", "summer flower", "late flower"]);
         let names = |p: &Place| cat.flowers_of(p).iter().map(|(f, _)| f.name.as_str()).collect::<Vec<_>>();
-        let (coal, hustai) = (cat.place("Coalbrookdale").unwrap(), cat.place("Hustai").unwrap());
-        assert_eq!(names(coal), ["bluebells", "trial woods", "trial late"], "the first three, in the catalogue's order");
-        assert_eq!(names(hustai), ["stellera", "trial woods", "trial late"]);
+        let place = |name: &str| cat.place(name).unwrap();
+        let (coal, hustai, pitt) = (place("Coalbrookdale"), place("Hustai"), place("Pittsburgh"));
+        // the best of the spring's, the bluebells as well suited as the wood anemones and before
+        // them, and of the summer's, the oxeye daisies before the buttercups; none of the late
+        // summer's, so of the rest the first, the wood anemones; in the catalogue's order
+        assert_eq!(names(coal), ["bluebells", "wood anemones", "oxeye daisies"]);
+        // the fireweed, the late summer's, though the pasqueflowers and the buttercups come first
+        assert_eq!(names(place("Örnsköldsvik")), ["wood anemones", "oxeye daisies", "fireweed"]);
+        assert_eq!(names(hustai), ["stellera", "pasqueflowers"]);
+        assert_eq!(names(pitt), ["trilliums", "goldenrods", "asters"]);
         let fresh = |p: &Place| cat.covering(p)[Site::Fresh.index()].flowers;
-        let ([bluebells, woods, late], dry) = (fresh(coal), cat.covering(hustai)[Site::Dry.index()].flowers);
-        // (the bluebells all over the fresh ground, the trial flowers on as much of it as the trees
-        // stand on and as is open)
-        assert!((bluebells - 0.85).abs() < 1e-4 && woods > 0.4 && late < woods && woods + late <= 0.8 + 1e-4, "{:?}", fresh(coal));
-        assert!(dry[1] < 0.05 && dry[2] > 0.3, "the steppe's dry ground: {dry:?}");
-        // the late summer's, out as the months cool from 16 to 11 °C: at Coalbrookdale in September
-        let late = &cat.flowers_of(coal)[2].0;
-        assert!(coal.shows(late.blooms, day(8, 1.0), 0.0) < 0.05 && coal.shows(late.blooms, day(9, 20.0), 0.0) > 0.5 && coal.shows(late.blooms, day(5, 15.0), 0.0) == 0.0);
+        let ([bluebells, anemones, daisies], dry) = (fresh(coal), cat.covering(hustai)[Site::Dry.index()].flowers);
+        // (the bluebells all over the fresh ground, the anemones on as much of it as the trees
+        // stand on and the daisies on as much as is open, each its row's share of it)
+        assert!((bluebells - 0.85).abs() < 1e-4 && anemones > 0.4 && daisies < anemones && anemones / 0.8 + daisies / 0.65 <= 1.0 + 1e-4, "{:?}", fresh(coal));
+        assert!(dry[1] > 0.5, "the steppe's dry ground, open: {dry:?}");
+        // the late summer's, out as the months cool from 22 to 11 °C: Pittsburgh's goldenrods in
+        // September
+        let goldenrods = &cat.flowers_of(pitt)[1].0;
+        assert!(pitt.shows(goldenrods.blooms, day(7, 25.0), 0.0) < 0.05 && pitt.shows(goldenrods.blooms, day(9, 20.0), 0.0) > 0.5 && pitt.shows(goldenrods.blooms, day(5, 15.0), 0.0) == 0.0);
         // a flower that says one temperature twice, or where it grows wrongly, is refused
         let row = |extra: &str| format!("{STANDARD}\n[[flower]]\nname = \"x\"\nlineage = \"saxifrages\"\nsites = {{ fresh = 0.5 }}\nrealms = [\"europe\"]\n{extra}");
         assert!(Catalogue::read(&row("blooms = [12, 12]\n")).unwrap_err().contains("two temperatures"));
@@ -5017,12 +5024,9 @@ mod tests {
     #[test]
     fn the_south_s_and_the_tropics_flowers_come_out_in_their_own_weeks() {
         let cat = Catalogue::standard();
-        let at = |name: &str| cat.place(name).or_else(|| cat.stations.iter().find(|s| s.name == name)).unwrap_or_else(|| panic!("no place {name}"));
-        let flower = |name: &str| cat.flowers.iter().find(|f| f.name == name).unwrap_or_else(|| panic!("no flower {name}"));
-        // each half-month it is out over the fresh ground, by its first day ("1 9", "16 9")
-        let when = |f: &Flower, p: &Place| -> Vec<String> {
-            (0..24).map(|h| (h / 2 + 1, if h % 2 == 0 { 1.0 } else { 16.0 })).filter(|&(m, d)| p.flower_on(f.blooms, Site::Fresh, day(m, d), 0.0) > 0.4).map(|(m, d)| format!("{d} {m}")).collect()
-        };
+        let at = |name: &str| land(&cat, name);
+        let flower = |name: &str| flower_named(&cat, name);
+        let when = half_months_out;
         for (f, p, out, most) in [
             ("Cape daisies", "Cape Town", &["16 8", "1 9", "16 9"][..], 6),
             ("Cape bulbs", "Cape Town", &["16 8", "1 9", "16 9"], 6),
@@ -5042,6 +5046,55 @@ mod tests {
         }
         for (f, p) in [("everlastings", "Ballarat"), ("everlastings", "Darwin"), ("morning glories", "Sundarbans"), ("morning glories", "Manaus"), ("slipperworts", "Valdivia"), ("Cape daisies", "Voi")] {
             assert!(!cat.flowers_of(at(p)).iter().any(|(g, _)| g.name == f), "{f} at {p}");
+        }
+    }
+
+    /// The north's flowers of the seasons (Next 1 of Lexi's lists of 13 December 2026) live where
+    /// iNaturalist's records of them in flower are, and come out in the weeks those records have
+    /// (each a fortnight about them): the wood anemones in Europe's woods from Coalbrookdale's
+    /// March to the High Coast's May; the trilliums in North America's and Japan's in April and
+    /// May; the pasqueflowers on the steppe from Denver's April to Hustai's May; the steppe tulips
+    /// at Astrakhan in April; the California poppies in California's spring; the oxeye daisies in
+    /// Europe's early summer and the meadow buttercups in Siberia's; the corn poppies in the
+    /// Mediterranean's spring; and the fireweed, the goldenrods and the asters as the months cool,
+    /// from the boreal forest's August to Atlanta's October. None where its part of the world or
+    /// its months are not its own: the wood anemones not in North America's woods, nor on
+    /// Hustai's steppe; the tulips not on Hustai's either, whose summer is cooler than theirs; the
+    /// California poppies not at Seattle, whose summer is not dry enough; the fireweed not at
+    /// Coalbrookdale, whose winter is mild, nor at Pittsburgh, whose summer is hot.
+    #[test]
+    fn the_north_s_flowers_of_the_seasons_come_out_in_their_own_weeks() {
+        let cat = Catalogue::standard();
+        for (f, p, out, most) in [
+            ("wood anemones", "Coalbrookdale", &["16 3", "1 4", "16 4"][..], 5),
+            ("wood anemones", "Örnsköldsvik", &["1 5", "16 5"], 4),
+            ("trilliums", "Pittsburgh", &["16 4", "1 5"], 4),
+            ("trilliums", "Atlanta", &["1 3", "16 3"], 5),
+            ("trilliums", "Sapporo", &["16 5"], 4),
+            ("pasqueflowers", "Hustai", &["1 5", "16 5"], 4),
+            ("pasqueflowers", "Denver", &["16 4", "1 5"], 5),
+            ("steppe tulips", "Astrakhan", &["1 4", "16 4"], 3),
+            ("California poppies", "Sacramento", &["16 3", "1 4", "16 4"], 6),
+            ("oxeye daisies", "Coalbrookdale", &["1 6", "16 6"], 5),
+            ("oxeye daisies", "Uppsala", &["16 6"], 4),
+            ("meadow buttercups", "Irkutsk", &["1 6"], 4),
+            ("corn poppies", "Doñana", &["1 4", "16 4"], 6),
+            ("corn poppies", "Madrid", &["1 5", "16 5"], 5),
+            ("fireweed", "Örnsköldsvik", &["1 8", "16 8"], 5),
+            ("fireweed", "Fairbanks", &["1 8"], 4),
+            ("goldenrods", "Pittsburgh", &["1 9", "16 9"], 6),
+            ("goldenrods", "Quebec City", &["16 8", "1 9"], 6),
+            ("asters", "Pittsburgh", &["16 9", "1 10"], 4),
+            ("asters", "Atlanta", &["16 10", "1 11"], 5),
+        ] {
+            let pl = land(&cat, p);
+            let w = half_months_out(flower_named(&cat, f), pl);
+            assert!(cat.flowers_of(pl).iter().any(|(g, _)| g.name == f), "{f} lives at {p}");
+            assert!(out.iter().all(|d| w.contains(&d.to_string())) && w.len() <= most, "{f} at {p} out on {w:?}");
+        }
+        let not = [("wood anemones", "Pittsburgh"), ("wood anemones", "Hustai"), ("steppe tulips", "Hustai"), ("California poppies", "Seattle"), ("fireweed", "Coalbrookdale"), ("fireweed", "Pittsburgh")];
+        for (f, p) in not {
+            assert_eq!(flower_named(&cat, f).suits_place(land(&cat, p)), 0.0, "{f} at {p}");
         }
     }
 
@@ -5344,6 +5397,17 @@ mod tests {
     /// A place or a station of the catalogue, by its name.
     fn land<'a>(cat: &'a Catalogue, name: &str) -> &'a Place {
         cat.place(name).or_else(|| cat.stations.iter().find(|s| s.name == name)).unwrap_or_else(|| panic!("no place or station {name}"))
+    }
+
+    /// A flower of the catalogue, by its name.
+    fn flower_named<'a>(cat: &'a Catalogue, name: &str) -> &'a Flower {
+        cat.flowers.iter().find(|f| f.name == name).unwrap_or_else(|| panic!("no flower {name}"))
+    }
+
+    /// Each half-month a flower is out over a place's fresh ground, by its first day ("1 9",
+    /// "16 9").
+    fn half_months_out(f: &Flower, p: &Place) -> Vec<String> {
+        (0..24).map(|h| (h / 2 + 1, if h % 2 == 0 { 1.0 } else { 16.0 })).filter(|&(m, d)| p.flower_on(f.blooms, Site::Fresh, day(m, d), 0.0) > 0.4).map(|(m, d)| format!("{d} {m}")).collect()
     }
 
     /// The animals at a place or a station: those more than half suited to it.

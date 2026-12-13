@@ -169,9 +169,10 @@ fn shares(cat: &Catalogue, c: &Climate, s: Site) -> String {
 }
 
 /// The catalogue's stations, drawn nowhere: each one's months as a place's are written, and of
-/// every hundred slots of its dry, fresh, moist and wet ground how many would grow each plant; and
-/// the animals its months and its region would take (`Animal::suits_place`, more than half), before the
-/// land and how much of each kind of ground it has say which are kept.
+/// every hundred slots of its dry, fresh, moist and wet ground how many would grow each plant; its
+/// year's flowers (`Catalogue::flowers_of`); and the animals its months and its region would take
+/// (`Animal::suits_place`, more than half), before the land and how much of each kind of ground it
+/// has say which are kept.
 fn stations(out: &mut String, cat: &Catalogue) {
     let _ = writeln!(out, "== Elsewhere: the catalogue's stations, drawn nowhere");
     for p in &cat.stations {
@@ -183,6 +184,8 @@ fn stations(out: &mut String, cat: &Catalogue) {
         for s in [Site::Dry, Site::Fresh, Site::Moist, Site::Wet] {
             let _ = writeln!(out, "  {}: {}", s.name(), shares(cat, &c, s));
         }
+        let flowers: Vec<&str> = cat.flowers_of(p).iter().map(|(f, _)| f.name.as_str()).collect();
+        let _ = writeln!(out, "  flowers: {}", if flowers.is_empty() { "none".to_string() } else { flowers.join(", ") });
         let animals: Vec<&str> = cat.animals.iter().filter(|a| a.suits_place(p) > 0.5).map(|a| a.name.as_str()).collect();
         let _ = writeln!(out, "  animals: {}", if animals.is_empty() { "none".to_string() } else { animals.join(", ") });
     }
