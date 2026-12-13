@@ -23,8 +23,8 @@
 //! How: each frame the render world is given a view of the interface for every camera
 //! (`bevy::ui_render::extract_ui_camera_view`), and the interface's pass draws into that view. Bare,
 //! that view is taken from each camera again as soon as it is given, so the pass has nothing to
-//! draw into and is skipped; what the interface would cost to draw is all that is saved. Held, as
-//! well, what the pointer is over is put back to nothing as soon as the interface has worked it out
+//! draw into and is skipped; what the interface would cost to draw is all that is saved. Out of
+//! sight, as well, what the pointer is over is put back to nothing as soon as the interface has worked it out
 //! (`bevy::ui::UiSystems::Focus`), before anything reads it, as bevy does for a hidden node.
 //! (Interaction is deprecated in Bevy 0.20; see the note at the top of ui.rs.)
 #![allow(deprecated)]
