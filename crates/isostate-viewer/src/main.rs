@@ -2876,7 +2876,11 @@ fn camera_input(
             _ => None,
         };
     }
-    if buttons.pressed(MouseButton::Left) && drag.on_map[0] && !painting {
+    // while a train, an animal, a boat or a cart is followed the view is its (follow.rs): a drag
+    // of the map and WASD do nothing rather than pull against it, and only a right click lets go
+    // (Lexi, 13 December 2026); the wheel, R, F, Q, E and the right button still draw in and turn
+    let following = following.is_some_and(|f| f.on());
+    if buttons.pressed(MouseButton::Left) && drag.on_map[0] && !painting && !following {
         let held = match (drag.anchor, cam, pointer) {
             (Some(anchor), Some(cam), Some(at)) => orbit_ray(&o, cam, at).and_then(|r| on_level(r, anchor.y)).map(|hit| anchor - hit),
             _ => None,
@@ -2936,7 +2940,7 @@ fn camera_input(
         // the wheel draws in on the spot under the pointer, which stays under it (Lexi 2);
         // with Shift held it draws in on the middle of the view, as it always did, and so it does
         // on a train or an animal the view follows (follow.rs)
-        let shift = keys.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight]) || following.is_some_and(|f| f.on());
+        let shift = keys.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight]) || following;
         let spot = match (cam, pointer) {
             (Some(cam), Some(at)) if !shift => orbit_ray(&o, cam, at).and_then(|r| ground_hit(&data.g, r)).map(|p| (cam, at, p)),
             _ => None,
@@ -2960,7 +2964,9 @@ fn camera_input(
     if keys.pressed(KeyCode::KeyS) { mv -= fwd; }
     if keys.pressed(KeyCode::KeyD) { mv += right; }
     if keys.pressed(KeyCode::KeyA) { mv -= right; }
-    o.target += mv * kp;
+    if !following {
+        o.target += mv * kp;
+    }
     if keys.pressed(KeyCode::KeyQ) { o.yaw += 1.2 * dt; }
     if keys.pressed(KeyCode::KeyE) { o.yaw -= 1.2 * dt; }
     if keys.pressed(KeyCode::KeyR) { o.dist = key_zoom(o.dist, -dt); }
@@ -3826,18 +3832,9 @@ fn pick(
     }
     // a right click that does not drag (which turns the view) puts the note and its ring away, as
     // Esc does (Lexi 73); not with the Ground tool in hand, whose right button takes away
-    if buttons.just_pressed(MouseButton::Right) {
-        *right = (!ui.hover && !brush.as_ref().is_some_and(|b| b.in_hand())).then_some(0.0);
-    }
-    if buttons.pressed(MouseButton::Right) {
-        if let Some(m) = right.as_mut() {
-            *m += motion.delta.length();
-        }
-    }
-    if buttons.just_released(MouseButton::Right) {
-        if right.take().is_some_and(|m| m <= 5.0) && !cards.0 {
-            (picked.what, picked.at) = (None, None);
-        }
+    let may = !ui.hover && !brush.as_ref().is_some_and(|b| b.in_hand());
+    if right_click(&mut right, &buttons, motion.delta.length(), may) && !cards.0 {
+        (picked.what, picked.at) = (None, None);
     }
     let Ok(window) = windows.single() else { return };
     let Some(cursor) = window.cursor_position() else { return };
@@ -3859,6 +3856,23 @@ fn pick(
     picked.what = pick::choose(&data.r, &data.g, &data.slots, &data.cen, &pits.near, hit.x, hit.z, k);
     picked.at = Some((hit.x, hit.z));
     picked.stamp = picked.stamp.wrapping_add(1);
+}
+
+/// Whether the right button was clicked this frame: pressed where it `may` be (on the map, say)
+/// and let go again having moved no more than 5 pixels, where a drag would have turned the view.
+/// `held` keeps how far the mouse has moved since the press, from one frame to the next, and
+/// `moved` is how far it moved this frame. It puts a note away (`pick`) and lets go of a thing
+/// followed (`follow::click`).
+pub fn right_click(held: &mut Option<f32>, buttons: &ButtonInput<MouseButton>, moved: f32, may: bool) -> bool {
+    if buttons.just_pressed(MouseButton::Right) {
+        *held = may.then_some(0.0);
+    }
+    if buttons.pressed(MouseButton::Right) {
+        if let Some(m) = held.as_mut() {
+            *m += moved;
+        }
+    }
+    buttons.just_released(MouseButton::Right) && held.take().is_some_and(|m| m <= 5.0)
 }
 
 /// A town's name on the map picks the town, as a click on its ground does.
