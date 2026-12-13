@@ -50,7 +50,8 @@ pub struct Hidden(pub bool);
 /// Bare from the start or not; the script can change it. And the key that leaves it out.
 pub fn add(app: &mut App, on: bool) {
     app.insert_resource(Bare(on)).init_resource::<Hidden>();
-    app.add_systems(PreUpdate, (toggle.after(bevy::input::InputSystems), let_through.after(bevy::ui::UiSystems::Focus)).chain());
+    // (before every other that spends Escape: those run after `tips::escape`)
+    app.add_systems(PreUpdate, (toggle.after(bevy::input::InputSystems).before(crate::tips::escape), let_through.after(bevy::ui::UiSystems::Focus)).chain());
     if let Some(render) = app.get_sub_app_mut(RenderApp) {
         render.add_systems(ExtractSchedule, undrawn.after(RenderUiSystems::ExtractCameraViews));
     }

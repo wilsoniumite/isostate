@@ -186,7 +186,7 @@ enum Step {
     Naming,
     /// the view follows the train, animal, boat or cart nearest its middle, as a click on it does
     /// (follow.rs; Lexi 153)
-    Follow(String),
+    Follow(crate::follow::Kind),
     Shot(String),
     /// the interface left undrawn, or drawn again (`--bare`, bare.rs)
     Bare(bool),
@@ -414,9 +414,9 @@ fn parse(s: &str) -> Result<Vec<Step>, String> {
             "scroll" => Step::Scroll(num("the pixels")?),
             "card" => Step::Card(num("the pixels")?),
             "naming" => Step::Naming,
-            "follow" => match arg.trim() {
-                w @ ("train" | "animal" | "boat" | "cart") => Step::Follow(w.to_string()),
-                _ => return Err(format!("{part}: follow takes train, animal, boat or cart")),
+            "follow" => match crate::follow::Kind::called(arg.trim()) {
+                Some(what) => Step::Follow(what),
+                None => return Err(format!("{part}: follow takes train, animal, boat or cart")),
             },
             "shot" if !arg.is_empty() => Step::Shot(arg.to_string()),
             "bare" => match crate::bare::word(arg) {
@@ -1332,10 +1332,9 @@ fn step(world: &mut World, sc: &mut Script) {
             Step::Follow(what) => {
                 let at = world.resource::<crate::Orbit>().target;
                 let mut q = world.query::<(Entity, &GlobalTransform, &crate::follow::Followable)>();
-                let near = q.iter(world).filter(|(_, _, f)| f.what == what).min_by(|a, b| a.1.translation().distance(at).total_cmp(&b.1.translation().distance(at))).map(|(e, t, f)| (e, f.what, t.translation()));
-                match near {
-                    Some((e, what, at)) => world.resource_mut::<crate::follow::Following>().take(e, what, at),
-                    None => println!("script: follow: no {what} drawn"),
+                match crate::follow::nearest(q.iter(world), what, at) {
+                    Some((e, at, _)) => world.resource_mut::<crate::follow::Following>().take(e, what, at),
+                    None => println!("script: follow: no {} drawn", what.word()),
                 }
                 frame = true;
             }

@@ -1218,6 +1218,14 @@ struct Picked {
     at: Option<(f32, f32)>,
 }
 
+impl Picked {
+    /// Whether the left button was let go this frame as a click and not a drag (`CLICK_SLOP`),
+    /// having been pressed on the map (`pick`, `follow::click`).
+    fn left_click(&self, buttons: &ButtonInput<MouseButton>) -> bool {
+        buttons.just_released(MouseButton::Left) && self.press.is_some() && self.moved <= CLICK_SLOP
+    }
+}
+
 /// What a click picks (pick.rs): a thing, never a square.
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Pick {
@@ -2069,7 +2077,7 @@ fn setup_world(
     let year_field = images.add(terrain::field_image(g, land.field));
     let fixed_cells = images.add(terrain::parcel_image(g, terrain::fixed_parcels(r, g)));
     // (no trees yet: the year's are summed into it as they are built, `year::rebuild_year`)
-    let year_canopy = images.add(canopy::Canopy::new(g.w, g.h).image());
+    let year_canopy = images.add(canopy::Canopy::blank(g.w, g.h));
     let terrain_mat = ground_mats.add(terrain::GroundMaterial {
         base: StandardMaterial { perceptual_roughness: lk.surfaces.ground, reflectance: lk.surfaces.ground_reflectance, ..default() },
         extension: terrain::Patchwork {
@@ -2505,6 +2513,12 @@ fn season_phase(clock: &SeasonClock, forced: Option<f32>) -> f32 {
     }
 }
 
+/// The step of the year a phase is in, 192 to the year, about twice a week: the materials that go
+/// by the season are written anew only as it moves one (`seasons`, canopy.rs `tell_ground`).
+pub fn season_step(phase: f32) -> i32 {
+    (phase * 192.0).floor() as i32
+}
+
 fn seasons(
     clock: Res<SeasonClock>,
     sm: Res<SeasonMats>,
@@ -2520,7 +2534,7 @@ fn seasons(
     let _frames = frames::span(frames::Sys::Seasons);
     let ph = season_phase(&clock, sm.forced);
     // only touch the materials when the season visibly moves, about twice a week
-    let step = (ph * 192.0).floor() as i32;
+    let step = season_step(ph);
     if *last == Some(step) {
         return;
     }
@@ -2615,7 +2629,7 @@ fn show_trees(
 ) {
     let ph = season_phase(&clock, sm.and_then(|sm| sm.forced));
     // `--ground-debug` shows the ground alone (and `ISOSTATE_TREES_AS_CANOPY` the canopy in the trees' place)
-    let aside = ov.kind.is_some() || debug.0 || canopy::trees_as_canopy();
+    let aside = canopy::trees_aside(&ov, &debug);
     // where the main camera is, and how far from it the trees have all gone
     let reach = cams.iter().next().and_then(|(tf, proj, cam)| match proj {
         Projection::Perspective(p) => Some((tf.translation(), tree_fade::gone_beyond(p.fov, cam.physical_viewport_size().map_or(1000.0, |s| s.y as f32)))),
@@ -3747,8 +3761,7 @@ fn pick(
     }
     // a right click that does not drag (which turns the view) puts the note and its ring away, as
     // Esc does (Lexi 73); not with the Ground tool in hand, whose right button takes away
-    let may = !ui.hover && !brush.as_ref().is_some_and(|b| b.in_hand());
-    if right_click(&mut right, &buttons, motion.delta.length(), may) && !cards.0 {
+    if right_click(&mut right, &buttons, motion.delta.length(), may_right_click(&ui, brush.as_deref())) && !cards.0 {
         (picked.what, picked.at) = (None, None);
     }
     let Ok(window) = windows.single() else { return };
@@ -3760,7 +3773,7 @@ fn pick(
     if buttons.pressed(MouseButton::Left) {
         picked.moved += motion.delta.length();
     }
-    if !buttons.just_released(MouseButton::Left) || picked.press.is_none() || picked.moved > 5.0 {
+    if !picked.left_click(&buttons) {
         return;
     }
     picked.press = None;
@@ -3773,8 +3786,19 @@ fn pick(
     picked.stamp = picked.stamp.wrapping_add(1);
 }
 
+/// How far the mouse may move, in pixels, between a button's press and its letting go for it to be
+/// a click and not a drag (`right_click`, `Picked::left_click`).
+pub const CLICK_SLOP: f32 = 5.0;
+
+/// Whether a right click on the map may be taken: not over a window, nor with the Ground tool in
+/// hand, whose right button takes away (`pick`, `follow::click`).
+pub fn may_right_click(ui: &UiState, brush: Option<&ground::Brush>) -> bool {
+    !ui.hover && !brush.is_some_and(|b| b.in_hand())
+}
+
 /// Whether the right button was clicked this frame: pressed where it `may` be (on the map, say)
-/// and let go again having moved no more than 5 pixels, where a drag would have turned the view.
+/// and let go again having moved no more than `CLICK_SLOP` pixels, where a drag would have turned
+/// the view.
 /// `held` keeps how far the mouse has moved since the press, from one frame to the next, and
 /// `moved` is how far it moved this frame. It puts a note away (`pick`) and lets go of a thing
 /// followed (`follow::click`).
@@ -3787,7 +3811,7 @@ pub fn right_click(held: &mut Option<f32>, buttons: &ButtonInput<MouseButton>, m
             *m += moved;
         }
     }
-    buttons.just_released(MouseButton::Right) && held.take().is_some_and(|m| m <= 5.0)
+    buttons.just_released(MouseButton::Right) && held.take().is_some_and(|m| m <= CLICK_SLOP)
 }
 
 /// A town's name on the map picks the town, as a click on its ground does.

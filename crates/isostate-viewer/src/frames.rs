@@ -285,8 +285,7 @@ impl Frame {
     /// The frame's cost with the wait for the screen left out: its schedules,
     /// its extract and the render thread's work on it, which follow one another.
     fn work_ms(&self) -> f32 {
-        let render = self.render.map_or(0.0, |r| r.iter().sum::<f32>() - r[4]);
-        self.main_ms + self.extract_ms + render
+        self.main_ms + self.extract_ms + self.render_work_ms().unwrap_or(0.0)
     }
 }
 
@@ -345,6 +344,8 @@ struct Recorder {
     /// the graphics adapter, as the run found it, and the window's size in pixels when last seen
     adapter: Option<String>,
     window: Option<(u32, u32)>,
+    /// the query it is seen by, made once
+    window_q: Option<bevy::ecs::query::QueryState<&'static Window, With<bevy::window::PrimaryWindow>>>,
 }
 
 /// What the last whole frame cost the main thread, for a scripted run's `sample`.
@@ -537,9 +538,8 @@ pub fn add(app: &mut App, meter: bool, measure: bool) {
         }
     }
     // a cure priced without touching the scenery's own code
-    let tries = std::env::var("ISOSTATE_FRAMES_TRY").unwrap_or_default();
-    for t in tries.split(',').filter(|t| !t.is_empty()) {
-        match t {
+    for t in tries() {
+        match t.as_str() {
             "instances" => {
                 app.add_systems(Update, try_instances);
             }
@@ -596,7 +596,7 @@ pub fn add(app: &mut App, meter: bool, measure: bool) {
     let now = Instant::now();
     let world = app.world_mut();
     let (meshes, images) = (world.resource::<Messages<AssetEvent<Mesh>>>().get_cursor(), world.resource::<Messages<AssetEvent<Image>>>().get_cursor());
-    world.insert_resource(Recorder { out, t0: now, begun: now, stamps: [now; MAIN_PARTS.len() - 1], cur: None, frames: Vec::new(), segs: vec!["warm-up".into()], seen: None, meshes, images, windowed, about, written: false, build_began: None, longest: 0.0, swap: None, swap_longest: None, aside: false, passes: Vec::new(), gpu_seen: None, adapter: None, window: None });
+    world.insert_resource(Recorder { out, t0: now, begun: now, stamps: [now; MAIN_PARTS.len() - 1], cur: None, frames: Vec::new(), segs: vec!["warm-up".into()], seen: None, meshes, images, windowed, about, written: false, build_began: None, longest: 0.0, swap: None, swap_longest: None, aside: false, passes: Vec::new(), gpu_seen: None, adapter: None, window: None, window_q: None });
 
     // the main thread: a stamp before First, after PreUpdate, Update and PostUpdate, and after Last
     let mut order = app.world_mut().resource_mut::<MainScheduleOrder>();
@@ -655,6 +655,17 @@ pub fn add(app: &mut App, meter: bool, measure: bool) {
             HANDOVER_NS.store(t0.elapsed().as_nanos() as u64, Relaxed);
         });
     }
+}
+
+/// The cures `ISOSTATE_FRAMES_TRY` names to be priced, a comma between them.
+fn tries() -> Vec<String> {
+    std::env::var("ISOSTATE_FRAMES_TRY").unwrap_or_default().split(',').map(str::trim).filter(|t| !t.is_empty()).map(String::from).collect()
+}
+
+/// Whether `ISOSTATE_FRAMES_TRY` names this cure, for the code it is taken up in
+/// (conditions.rs `image`, the flowers left out).
+pub fn trying(what: &str) -> bool {
+    tries().iter().any(|t| t == what)
 }
 
 /// `ISOSTATE_FRAMES_TRY=instances`: what trees would cost as things of their
@@ -932,9 +943,9 @@ fn gpu_times(world: &mut World, rec: &mut Recorder, f: &mut Frame) {
             rec.adapter = Some(format!("{} ({:?}, {:?}, driver {}){cannot}", info.name, info.backend, info.device_type, info.driver));
         }
     }
-    let mut q = world.query_filtered::<&Window, With<bevy::window::PrimaryWindow>>();
-    if let Some(w) = q.iter(world).next() {
-        rec.window = Some((w.physical_width(), w.physical_height()));
+    let q = rec.window_q.get_or_insert_with(|| world.query_filtered::<&Window, With<bevy::window::PrimaryWindow>>());
+    if let Some(size) = q.iter(world).next().map(|w| (w.physical_width(), w.physical_height())) {
+        rec.window = Some(size);
     }
 }
 
@@ -1103,9 +1114,8 @@ fn glance(segs: &[String], frames: &[Frame], windowed: bool) -> String {
         let gpu = middle(fs.iter().filter_map(|f| f.gpu_ms()).collect());
         let three = [("the main thread", main), ("the render thread", render), ("the card", gpu)];
         let slowest = three.iter().filter_map(|(n, v)| Some((*n, (*v)?))).max_by(|a, b| a.1.total_cmp(&b.1));
-        let mut shown: Vec<f32> = if windowed { fs.iter().filter(|f| f.shown_at.is_some() && f.present_ms > 0.0).map(|f| f.present_ms).collect() } else { Vec::new() };
-        shown.sort_by(f32::total_cmp);
-        let (frame, p95) = if shown.is_empty() { (slowest.map(|s| s.1), None) } else { (Some(centile(&shown, 0.5)), Some(centile(&shown, 0.95))) };
+        let shown: Vec<f32> = if windowed { fs.iter().filter(|f| f.shown_at.is_some() && f.present_ms > 0.0).map(|f| f.present_ms).collect() } else { Vec::new() };
+        let (frame, p95) = if shown.is_empty() { (slowest.map(|s| s.1), None) } else { let ([p50, p95, ..], _) = spread(shown); (Some(p50), Some(p95)) };
         let fps = frame.filter(|&f| f > 0.0).map_or("-".to_string(), |f| format!("{:.0}", 1e3 / f));
         let held = match slowest {
             Some((n, _)) if gpu.is_none() => format!("{n} (the card's time not measured)"),

@@ -84,7 +84,10 @@ impl Canopy {
         let seasonal = part != Part::Evergreen;
         // (a texel is a sixteenth of a cell: what covers it all is one)
         let per_area = (PER_CELL * PER_CELL) as f32;
+        // (what of this mesh is on each texel, and the texels it is on: a mesh's trees are few
+        // to the map's texels, and only those are looked at again)
         let mut here: Vec<f32> = if seasonal { vec![0.0; self.t.len()] } else { Vec::new() };
+        let mut touched: Vec<usize> = Vec::new();
         for tri in mesh.idx.chunks_exact(3) {
             let [a, b, c] = [tri[0], tri[1], tri[2]].map(|i| Vec3::from(mesh.pos[i as usize]));
             let n = (b - a).cross(c - a);
@@ -110,10 +113,14 @@ impl Canopy {
             t[4 * k + 3] += top;
             t[12 + k] += side;
             if seasonal {
+                if here[i] == 0.0 {
+                    touched.push(i);
+                }
                 here[i] += top + side;
             }
         }
-        for (i, &w) in here.iter().enumerate() {
+        for i in touched {
+            let w = here[i];
             if w > self.best[i] {
                 self.best[i] = w;
                 self.t[i][15] = slot as f32;
@@ -149,15 +156,15 @@ impl Canopy {
     /// limbs', and the sides with the slot), each with its smaller copies after it (`LEVELS`), a
     /// texel of one the mean of four of the one before, its slot the one of them with most leaves.
     pub fn bytes(&self) -> Vec<u8> {
-        let levels = self.levels();
-        let mut copies = vec![(self.w, self.h, self.t.clone(), self.best.clone())];
-        for _ in 1..levels {
-            let (w, h, t, best) = copies.last().unwrap();
-            copies.push(half_size(*w, *h, t, best));
+        let mut halves: Vec<Canopy> = Vec::new();
+        for _ in 1..self.levels() {
+            let half = halves.last().unwrap_or(self).half();
+            halves.push(half);
         }
-        let mut out = Vec::with_capacity(copies.iter().map(|c| c.2.len()).sum::<usize>() * N * 2);
+        let copies = || std::iter::once(self).chain(&halves);
+        let mut out = Vec::with_capacity(copies().map(|c| c.t.len()).sum::<usize>() * N * 2);
         for layer in 0..4 {
-            for (_, _, t, _) in &copies {
+            for Canopy { t, .. } in copies() {
                 for texel in t {
                     for &v in &texel[4 * layer..4 * layer + 4] {
                         out.extend_from_slice(&crate::sites::half_bits(v).to_le_bytes());
@@ -166,6 +173,19 @@ impl Canopy {
             }
         }
         out
+    }
+
+    /// The texture's data (`bytes`) with `wild`'s trees summed in where there are any: the showcase's
+    /// own, with the year's (`Kept::bytes`, year.rs `Scenery::with_canopy`).
+    pub fn bytes_with(&self, wild: Option<&Canopy>) -> Vec<u8> {
+        match wild {
+            Some(w) => {
+                let mut all = self.clone();
+                all.merge(w);
+                all.bytes()
+            }
+            None => self.bytes(),
+        }
     }
 
     /// How many sizes the texture holds: `LEVELS`, as far as the map halves so many times.
@@ -177,28 +197,46 @@ impl Canopy {
         n
     }
 
-    /// The texture (terrain.rs `Patchwork::canopy`). Its data replaced goes up as a new texture,
-    /// not copied into the old one: Bevy's copy into the old one writes the first size of each
-    /// layer as though there were no others, and the smaller copies not at all (so the leaves',
-    /// the limbs' and the sides' layers came out of the first's smaller copies, and far off there
-    /// was no canopy). The ground is told to bind the new one (`Kept::write`).
+    /// The texture of these trees, as the tests read it (the game's is `blank`, its data written
+    /// anew from `bytes`).
+    #[cfg(test)]
     pub fn image(&self) -> Image {
+        self.image_of(if self.t.is_empty() { vec![0; 4 * 4 * 2] } else { self.bytes() })
+    }
+
+    /// The texture (terrain.rs `Patchwork::canopy`) of no trees over a map this many cells across
+    /// and down, as `Canopy::new`'s `image` is, its data noughts without summing any (a half
+    /// float's nought is all noughts): the game's at the start, before a year's trees are summed
+    /// (main.rs `setup_world`). Its data replaced goes up as a new texture, not copied into the
+    /// old one: Bevy's copy into the old one writes the first size of each layer as though there
+    /// were no others, and the smaller copies not at all (so the leaves', the limbs' and the
+    /// sides' layers came out of the first's smaller copies, and far off there was no canopy).
+    /// The ground is told to bind the new one (`Kept::write`).
+    pub fn blank(cells_w: usize, cells_h: usize) -> Image {
+        let c = Canopy { w: cells_w * PER_CELL, h: cells_h * PER_CELL, t: Vec::new(), best: Vec::new() };
+        let texels: usize = (0..c.levels()).map(|n| (c.w >> n).max(1) * (c.h >> n).max(1)).sum();
+        c.image_of(vec![0; texels * N * 2])
+    }
+
+    /// The texture of its size with this data (`blank`).
+    fn image_of(&self, data: Vec<u8>) -> Image {
         let size = Extent3d { width: self.w.max(1) as u32, height: self.h.max(1) as u32, depth_or_array_layers: 4 };
         let mut img = Image::new_uninit(size, TextureDimension::D2, TextureFormat::Rgba16Float, RenderAssetUsages::default());
         img.texture_descriptor.mip_level_count = self.levels();
         img.texture_descriptor.usage = TextureUsages::TEXTURE_BINDING;
-        img.data = Some(if self.t.is_empty() { vec![0; 4 * 4 * 2] } else { self.bytes() });
+        img.data = Some(data);
         img.sampler = ImageSampler::linear();
         img.texture_view_descriptor = Some(TextureViewDescriptor { dimension: Some(TextureViewDimension::D2Array), ..default() });
         img
     }
 }
 
+impl Canopy {
 /// A copy of half the size: a texel the mean of the four under it (of three or two or one at an
 /// odd edge, as the graphics card's own copies go, the last row or column left out), its slot the
 /// slot of the one of them with most leaves.
-#[allow(clippy::type_complexity)]
-fn half_size(w: usize, h: usize, t: &[[f32; N]], best: &[f32]) -> (usize, usize, Vec<[f32; N]>, Vec<f32>) {
+fn half(&self) -> Canopy {
+    let Canopy { w, h, ref t, ref best } = *self;
     let (hw, hh) = ((w / 2).max(1), (h / 2).max(1));
     let mut out = vec![[0.0; N]; hw * hh];
     let mut out_best = vec![0.0; hw * hh];
@@ -228,7 +266,8 @@ fn half_size(w: usize, h: usize, t: &[[f32; N]], best: &[f32]) -> (usize, usize,
             }
         }
     }
-    (hw, hh, out, out_best)
+    Canopy { w: hw, h: hh, t: out, best: out_best }
+}
 }
 
 /// The years of the leaves the canopy's slots go by: the island's groups of trees, each by the
@@ -263,8 +302,7 @@ pub fn leaves_now(years: &Years, phase: f32, look: &crate::look::Look) -> [Vec4;
     let mut out = [Vec4::ZERO; SLOTS];
     for (o, &(group, year)) in out.iter_mut().zip(&years.0) {
         let ph = year.map_or(phase, |y| y.island_phase(phase));
-        let t = look.foliage.tint(ph);
-        let lin = Color::srgb(t[0], t[1], t[2]).to_linear();
+        let lin = crate::leaf_tint(look, ph).to_linear();
         *o = Vec4::new(lin.red, lin.green, lin.blue, if isostate_gen::trees::in_leaf(ph, group) { 1.0 } else { 0.0 });
     }
     out
@@ -310,12 +348,7 @@ impl Kept {
     /// The texture's data of the two summed.
     pub fn bytes(&self) -> Option<Vec<u8>> {
         match (&self.year, &self.wild) {
-            (Some(y), Some(w)) => {
-                let mut all = y.clone();
-                all.merge(w);
-                Some(all.bytes())
-            }
-            (Some(y), None) => Some(y.bytes()),
+            (Some(y), w) => Some(y.bytes_with(w.as_deref())),
             (None, Some(w)) => Some(w.bytes()),
             (None, None) => None,
         }
@@ -335,6 +368,14 @@ pub fn compose(mut kept: ResMut<Kept>, handles: Option<Res<crate::Handles>>, mut
     }
 }
 
+/// Whether the trees are left out of the drawing, near and far: under a map view, with
+/// `--ground-debug` (the ground alone) and with `ISOSTATE_TREES_AS_CANOPY` (the canopy in their
+/// place). main.rs `show_trees` hides them by it, and the ground paints no canopy far off where
+/// they are hidden by it (`tell_ground`).
+pub fn trees_aside(ov: &crate::overlay::MapOverlay, debug: &crate::GroundDebug) -> bool {
+    ov.kind.is_some() || debug.0 || trees_as_canopy()
+}
+
 /// Whether every tree is drawn as the canopy it is far off, near as well (`ISOSTATE_TREES_AS_CANOPY`,
 /// for pictures: the same view with the trees and with the canopy in their place, side by side,
 /// shows whether the two are alike).
@@ -344,11 +385,13 @@ pub fn trees_as_canopy() -> bool {
 }
 
 /// The ground told, as it changes, what of the trees it paints far off: each year of the leaves'
-/// tint and whether it is in leaf (`leaves_now`), and whether the trees are drawn at all (under a
-/// map view, and with `--ground-debug`, they are not: main.rs `show_trees`); and to bind the
-/// canopy's texture where it was written anew (`Kept::write`).
+/// tint and whether it is in leaf (`leaves_now`), as the season moves a step, as the trees' own
+/// leaves are (main.rs `seasons`: a material written anew is bound anew and its meshes made
+/// ready again, so not every frame); whether the trees are drawn at all (`trees_aside`); and to
+/// bind the canopy's texture where it was written anew (`Kept::write`).
 #[allow(clippy::too_many_arguments)]
 pub fn tell_ground(
+    mut last: Local<Option<i32>>,
     mut kept: ResMut<Kept>,
     clock: Res<crate::SeasonClock>,
     sm: Option<Res<crate::SeasonMats>>,
@@ -359,12 +402,18 @@ pub fn tell_ground(
     mut ground: ResMut<Assets<crate::terrain::GroundMaterial>>,
 ) {
     let Some(sm) = sm else { return };
-    let leaves = leaves_now(&years, crate::season_phase(&clock, sm.forced), &look.0);
-    let hidden = if ov.kind.is_some() || debug.0 || trees_as_canopy() { 1.0 } else { 0.0 };
-    let told = |m: &crate::terrain::GroundMaterial| m.extension.params.leaves == leaves && m.extension.params.trees_hidden == hidden;
     let rebind = kept.rebind == 1;
     kept.rebind = kept.rebind.saturating_sub(1);
-    if rebind || ground.get(&sm.terrain).is_some_and(|m| !told(m)) {
+    let ph = crate::season_phase(&clock, sm.forced);
+    let step = crate::season_step(ph);
+    let hidden = if trees_aside(&ov, &debug) { 1.0 } else { 0.0 };
+    let Some(m) = ground.get(&sm.terrain) else { return };
+    if !rebind && *last == Some(step) && !years.is_changed() && !look.is_changed() && m.extension.params.trees_hidden == hidden {
+        return;
+    }
+    *last = Some(step);
+    let leaves = leaves_now(&years, ph, &look.0);
+    if rebind || m.extension.params.leaves != leaves || m.extension.params.trees_hidden != hidden {
         if let Some(mut m) = ground.get_mut(&sm.terrain) {
             m.extension.params.leaves = leaves;
             m.extension.params.trees_hidden = hidden;
@@ -458,8 +507,13 @@ mod tests {
         let img = c.image();
         assert_eq!(img.texture_descriptor.size.depth_or_array_layers, 4);
         assert_eq!(img.texture_descriptor.mip_level_count, LEVELS);
+        // the blank one, made without summing, is no trees' summed
+        for (w, h) in [(5, 3), (7, 2), (0, 0)] {
+            let (blank, none) = (Canopy::blank(w, h), Canopy::new(w, h).image());
+            assert_eq!((&blank.data, blank.texture_descriptor), (&none.data, none.texture_descriptor), "{w} by {h}");
+        }
         // a smaller copy is the mean of the four under it, and keeps their slot
-        let (w, h, t, best) = half_size(c.w, c.h, &c.t, &c.best);
+        let Canopy { w, h, t, best } = c.half();
         assert_eq!((w, h), (10, 6));
         assert!((t[0][7] - (c.t[0][7] + c.t[1][7] + c.t[c.w][7] + c.t[c.w + 1][7]) / 4.0).abs() < 1e-6);
         assert_eq!(t[0][15], 3.0);
@@ -483,9 +537,7 @@ mod tests {
         let now = leaves_now(&years, 0.5, &look);
         for (g, l) in now.iter().take(isostate_gen::trees::LEAF_GROUPS).enumerate() {
             assert_eq!(l.w, 1.0, "group {g}");
-            let t = look.foliage.tint(0.5);
-            let lin = Color::srgb(t[0], t[1], t[2]).to_linear();
-            assert!((l.x - lin.red).abs() < 1e-6);
+            assert!((l.x - crate::leaf_tint(&look, 0.5).to_linear().red).abs() < 1e-6);
         }
         // midwinter: none
         assert!(leaves_now(&years, 0.0, &look).iter().take(isostate_gen::trees::LEAF_GROUPS).all(|l| l.w == 0.0));

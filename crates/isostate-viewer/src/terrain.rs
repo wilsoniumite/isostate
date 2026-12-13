@@ -574,7 +574,7 @@ pub fn smooth_shore(g: &Ground) -> f32 {
 pub fn shore_image(g: &Ground) -> Image {
     let (w, h, data) = match &g.laid {
         Some(laid) if laid.sea_shore.w > 0 => (laid.sea_shore.w, laid.sea_shore.h, laid.sea_shore.texels()),
-        _ => (1, 1, [1.0f32, 0.0, 0.0, 0.0].iter().flat_map(|&v| crate::sites::half_bits(v).to_le_bytes()).collect()),
+        _ => (1, 1, crate::sites::half_bytes([1.0, 0.0, 0.0, 0.0])),
     };
     let size = Extent3d { width: w as u32, height: h as u32, depth_or_array_layers: 1 };
     if let (Some(one), true) = (&g.one, w > 1) {
@@ -610,7 +610,7 @@ pub fn floors_image(grid: &crate::sites::SiteGrid) -> Image {
 /// A texture of `w` by `h` texels of half floats, as many to each as `format` has, read between
 /// texels.
 fn halves(w: usize, h: usize, values: &[f32], format: TextureFormat) -> Image {
-    let data = values.iter().flat_map(|&v| crate::sites::half_bits(v).to_le_bytes()).collect();
+    let data = crate::sites::half_bytes(values.iter().copied());
     let size = Extent3d { width: w as u32, height: h as u32, depth_or_array_layers: 1 };
     let mut img = Image::new(size, TextureDimension::D2, data, format, RenderAssetUsages::RENDER_WORLD);
     img.sampler = ImageSampler::linear();

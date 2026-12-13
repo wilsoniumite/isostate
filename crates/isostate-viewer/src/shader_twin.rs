@@ -1113,7 +1113,7 @@ mod tests {
     fn the_crowns_far_off_cover_the_ground_as_the_trees_did() {
         let p = shader();
         let light = p.consts["CANOPY_LIGHT"].f();
-        let srgb = |c: f32| if c <= 0.0031308 { c * 12.92 } else { 1.055 * c.powf(1.0 / 2.4) - 0.055 };
+        let srgb = bevy::color::Srgba::gamma_function_inverse;
         let up = [0.0, 1.0, 0.0];
         let crowns = |e: [f32; 4], l: [f32; 4], b: [f32; 4], s: [f32; 4], leaf: [f32; 4], v: [f32; 3]| p.call("canopy_of", vec![vf(&e), vf(&l), vf(&b), vf(&s), vf(&leaf), vf(&v), vf(&up)]);
         let none = [0.0; 4];
@@ -1279,7 +1279,6 @@ mod tests {
         let layer = |n: &str| p.consts.get(n).unwrap_or_else(|| panic!("the shader has no const {n}")).index();
         use crate::conditions::{FLOWER, GREEN, REST, RISES};
         assert_eq!(["FIELD_GREEN", "FIELD_REST", "FIELD_RISES", "FIELD_FLOWERS", "FLOWERS"].map(layer), [GREEN, REST, RISES, FLOWER, living::FLOWERS]);
-        let months = |m: &[f32; 12]| V::Vec(m.iter().map(|&x| V::F(x)).collect());
         let cat = Catalogue::standard();
         // the catalogue's flowers' weeks, its plants' that go by the warmth, and the late summer's
         let mut weeks: Vec<[f32; 2]> = cat.flowers.iter().map(|f| f.blooms).chain(cat.plants.iter().filter_map(|pl| pl.blooms)).filter_map(|b| match b {
@@ -1288,7 +1287,7 @@ mod tests {
         }).collect();
         weeks.extend([[18.0, 11.0], [24.0, 16.0]]);
         for place in cat.places.iter().chain(cat.stations.iter()) {
-            let (t, r) = (months(&place.temperature), months(&place.rain));
+            let (t, r) = (vf(&place.temperature), vf(&place.rain));
             let water = place.water_year();
             for step in 0..61 {
                 let ph = step as f32 / 61.0;

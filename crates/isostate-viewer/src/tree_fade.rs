@@ -179,7 +179,8 @@ mod tests {
         // else (worked out only where it shows: Lexi 111); its share gone is `faded`'s rule undone,
         // which the shader's twin checks (shader_twin.rs `the_ground_paints_over_as_many_of_the_
         // trees_as_have_gone`)
-        assert!(src.contains("let went = select(trees_gone(p, gone), 1.0, ground.trees_hidden > 0.5);") && src.contains("if (went > 0.0) {"));
+        assert!(src.contains("if (ground.trees_hidden <= 0.5) {\n                went = 0.0;\n                if (gone > 0.04) {\n                    went = trees_gone(p, gone);") && src.contains("if (went > 0.0) {"));
+        assert!(src.contains("return clamp((fade - 0.04 - 0.69 * clump) / 0.23, 0.0, 1.0);"), "none gone at 0.04 and less, as the ground reads it");
         let trees = include_str!("tree_fade.wesl").replace("\r\n", "\n");
         assert!(trees.contains("let clump = vnoise(p.x * fade.band.z, p.z * fade.band.z, 86);") && trees.contains("return f > 0.04 + 0.92 * (0.75 * clump + 0.25 * grain);"));
     }

@@ -216,13 +216,13 @@ pub fn colours(place: &Place, cat: &Catalogue, cover: &GroundCover, site: Site) 
 /// more (Lexi, 8 December 2026), the showcase's field took some 1.6 MB and would have taken 2.0 MB,
 /// where it takes 0.07 MB. One texel of none where the map has no conditions.
 pub fn image(field: &Field, cat: &Catalogue, cover: &GroundCover) -> Image {
-    let half = |texels: &[[f32; 4]]| -> Vec<u8> { texels.iter().flatten().flat_map(|&v| crate::sites::half_bits(v).to_le_bytes()).collect() };
+    let half = |texels: &[[f32; 4]]| crate::sites::half_bytes(texels.iter().flatten().copied());
     let (tw, th, data) = if field.is_empty() {
         (1, 1, half(&[[0.0; 4]]))
     } else {
         // (`ISOSTATE_FRAMES_TRY=noflowers` leaves the flowers out, the shader reading none, to price
         // them: frames.rs)
-        let no_flowers = std::env::var("ISOSTATE_FRAMES_TRY").is_ok_and(|t| t.split(',').any(|t| t.trim() == "noflowers"));
+        let no_flowers = crate::frames::trying("noflowers");
         let per: Vec<[[f32; 4]; LAYERS]> = field
             .places
             .iter()

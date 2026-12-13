@@ -341,7 +341,7 @@ impl Roaming {
             r.left *= r.roll();
             r.pose = r.pose();
             let place = placed(&r, ground);
-            r.entity = commands.spawn((Mesh3d(self.looks[looks][r.pose].clone()), MeshMaterial3d(coat.clone()), place, Walker, crate::follow::Followable { what: "animal", size: r.length() }, ChildOf(parent))).id();
+            r.entity = commands.spawn((Mesh3d(self.looks[looks][r.pose].clone()), MeshMaterial3d(coat.clone()), place, Walker, crate::follow::Followable { what: crate::follow::Kind::Animal, size: r.length() }, ChildOf(parent))).id();
             beasts.push(r);
         }
         self.herds.push(Roamers { place, wild, lean, beasts });
