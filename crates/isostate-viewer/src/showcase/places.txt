@@ -15,16 +15,16 @@ in flower        0.00   0.00   0.00   0.00   0.00   0.88   0.50   0.00   0.00   
 its flower: fireweed, the place suiting it 1.00
 in flower        0.00   0.00   0.00   0.00   0.00   0.00   0.50   0.99   0.09   0.00   0.00   0.00
 the ground: fresh 43%, dry 27%, rock 15%, moist 10%, shore 2%, wet 2%, of 12361 slots
-plants, 9857 of them:
+plants, 9837 of them:
   spruce 40%
   pine 29%
   birch 5%
-  bracken 4%
+  bracken 3%
   juniper 2%
   grey alder 1%
   bog shrubs 1%
   grey and goat willows 1%
-under the trees, 1065 more:
+under the trees, 1103 more:
   male and lady ferns 9%
 animals, one drawn for 10:
   moose 83 in summer, 82 in winter
@@ -61,7 +61,7 @@ in flower        0.00   0.06   0.84   1.00   0.33   0.00   0.00   0.00   0.00   
 its flower: oxeye daisies, the place suiting it 1.00
 in flower        0.00   0.00   0.00   0.00   0.50   1.00   0.50   0.00   0.00   0.00   0.00   0.00
 the ground: fresh 40%, dry 27%, rock 17%, moist 12%, shore 3%, wet 1%, of 7940 slots
-plants, 7120 of them:
+plants, 7127 of them:
   oak 33%
   ash 24%
   beech 11%
@@ -75,14 +75,14 @@ plants, 7120 of them:
   hawthorn 1%
   grey and goat willows 1%
   bog shrubs 1%
-under the trees, 3022 more:
+under the trees, 3000 more:
   hazel 28%
   male and lady ferns 7%
   holly 3%
 animals, one drawn for 10:
   roe deer 63 the year round
   fox 20 the year round
-  rabbit 922 the year round
+  rabbit 917 the year round
   brown hare 51 the year round
 each kind of ground: what covers it as it grows, and of every hundred slots how many grow each plant
   rock (17%): meadow 37%, rock 37%, woodland 13%, heath 12%, moss 1%; greening with the broadleaves 0.13, the flowers 0.00 0.00 0.00
@@ -109,7 +109,7 @@ water to grow    1.00   1.00   1.00   1.00   1.00   1.00   0.40   0.00   0.00   
 animals         rains  rains  rains  rains  rains    dry    dry    dry  rains  rains  rains  rains
 broadleaves      leaf   leaf   leaf   leaf   leaf   turn   gold   bare   bare   leaf   leaf   leaf
 the ground: dry 33%, fresh 29%, rock 20%, moist 15%, shore 3%, wet 1%, of 7436 slots
-plants, 4996 of them:
+plants, 5011 of them:
   atlantic forest 33%
   candeia 10%
   canela-de-ema 8%
@@ -153,7 +153,7 @@ in flower        0.00   0.00   0.00   0.00   0.00   0.00   0.01   0.50   1.00   
 its flower: asters, the place suiting it 1.00
 in flower        0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.65   0.95   0.02   0.00
 the ground: fresh 54%, dry 29%, rock 8%, moist 6%, shore 3%, wet 0%, of 11681 slots
-plants, 10381 of them:
+plants, 10399 of them:
   oak and hickory 39%
   red maple and black cherry 22%
   tulip tree 11%
@@ -165,7 +165,7 @@ plants, 10381 of them:
   common juniper and red cedar 1%
   pussy, bebb and sandbar willows 1%
   black willow 1%
-under the trees, 1501 more:
+under the trees, 1499 more:
   rosebay and mountain laurel 10%
   christmas, cinnamon and ostrich ferns 2%
 animals, one drawn for 10:
@@ -200,16 +200,16 @@ broadleaves      leaf   leaf   leaf   leaf   turn   bare   bare   bare   leaf   
 its flower: murnong, the place suiting it 1.00
 in flower        0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.20   0.97   0.20   0.00
 the ground: fresh 63%, dry 18%, rock 9%, moist 7%, shore 2%, wet 1%, of 8625 slots
-plants, 2791 of them:
+plants, 2821 of them:
   messmate and scentbark 7%
   peppermints 6%
   manna gum and candlebark 5%
-  southern bracken 4%
+  southern bracken 5%
   silver and black wattle 4%
   sheoaks 2%
   swamp gum and yarra gum 2%
   blackwood 2%
-under the trees, 59 more:
+under the trees, 66 more:
   hard and shield ferns 1%
 animals, one drawn for 10:
   fox 22 the year round
@@ -373,8 +373,8 @@ waters, m         2.4    4.4    6.4    8.3    9.6   10.2    9.3    6.4    2.8   
 animals           low    low   high   high   high   high   high   high    low    low    low    low
 broadleaves      leaf   leaf   leaf   leaf   leaf   leaf   gold   bare   bare   bare   bare   leaf
 the ground: fresh 37%, dry 29%, wet 23%, rock 6%, shore 3%, moist 3%, of 14474 slots
-plants, 12549 of them:
-  matamatá and abiurana 59%
+plants, 13084 of them:
+  matamatá and abiurana 62%
   arapari and macacarecuia 9%
   patauá and bacaba 6%
   buriti 4%
@@ -384,28 +384,31 @@ plants, 12549 of them:
   capitari 2%
   samaúma 1%
   jauari 1%
+under the trees, 5573 more:
+  melastomes and wild coffees 32%
+  heliconias and arrowroots 7%
 animals, one drawn for 10:
-  capybara 52 at low water, 7 at high water
+  capybara 41 at low water, 7 at high water
   pied tamarin 451 at low water, 451 at high water
   red howler 429 at low water, 429 at high water
-  squirrel monkey 971 at low water, 971 at high water
+  squirrel monkey 980 at low water, 980 at high water
   sloth 1033 at low water, 1033 at high water
   agouti 852 at low water, 735 at high water
   collared peccary 347 at low water, 283 at high water
   spectacled caiman 279 at low water, 32 at high water
 each kind of ground: what covers it as it grows, and of every hundred slots how many grow each plant
-  rock (6%): rock 63%, dry grass 26%, forest 10%, meadow 1%; greening with the broadleaves 0.00
-    matamatá and abiurana 30, angelim and piquiá 2
-  dry (29%): forest 88%, dry grass 12%; greening with the broadleaves 0.00
-    matamatá and abiurana 81, patauá and bacaba 7
-  fresh (37%): forest 97%, dry grass 3%; greening with the broadleaves 0.00
-    matamatá and abiurana 86, angelim and piquiá 6, embaúba 5
-  moist (3%): forest 62%, damp 35%, dry grass 3%; greening with the broadleaves 0.00
-    matamatá and abiurana 60, patauá and bacaba 14, açaí 11, embaúba 10
-  wet (23%): fen 74%, forest 22%, woodland 3%; greening with the broadleaves 0.03
-    arapari and macacarecuia 37, buriti 13, açaí 9, patauá and bacaba 8, matamatá and abiurana 7, samaúma 6, capitari 6
-  shore (3%): red earth 69%, forest 28%, woodland 4%; greening with the broadleaves 0.04
-    embaúba 28, arapari and macacarecuia 13, jauari 12, capitari 5, matamatá and abiurana 5
+  rock (6%): rock 62%, dry grass 26%, forest 11%, meadow 1%; greening with the broadleaves 0.00
+    matamatá and abiurana 34, angelim and piquiá 2; under the trees: melastomes and wild coffees 1
+  dry (29%): forest 94%, dry grass 6%; greening with the broadleaves 0.00
+    matamatá and abiurana 87, patauá and bacaba 8; under the trees: melastomes and wild coffees 47, heliconias and arrowroots 4
+  fresh (37%): forest 99%, dry grass 1%; greening with the broadleaves 0.00
+    matamatá and abiurana 88, angelim and piquiá 6, embaúba 5; under the trees: melastomes and wild coffees 44, heliconias and arrowroots 8
+  moist (3%): forest 64%, damp 35%, dry grass 1%; greening with the broadleaves 0.00
+    matamatá and abiurana 62, patauá and bacaba 15, açaí 11, embaúba 11; under the trees: melastomes and wild coffees 34, heliconias and arrowroots 29
+  wet (23%): fen 73%, forest 23%, woodland 4%; greening with the broadleaves 0.04
+    arapari and macacarecuia 39, buriti 14, açaí 9, patauá and bacaba 9, matamatá and abiurana 7, samaúma 6, capitari 6; under the trees: heliconias and arrowroots 5, melastomes and wild coffees 3
+  shore (3%): red earth 66%, forest 30%, woodland 4%; greening with the broadleaves 0.04
+    embaúba 30, arapari and macacarecuia 14, jauari 13, capitari 5, matamatá and abiurana 5; under the trees: heliconias and arrowroots 3, melastomes and wild coffees 1
 
 == Doñana
 Doñana: mediterranean scrub at 37.0° N, of palearctic, on sand; its months kept at 5 m, the sea standing for 0 m
@@ -469,7 +472,7 @@ in flower        0.00   0.00   0.00   0.00   0.03   0.73   0.00   0.00   0.00   
 its flower: pasqueflowers, the place suiting it 1.00
 in flower        0.00   0.00   0.00   0.10   0.60   0.19   0.00   0.00   0.00   0.00   0.00   0.00
 the ground: dry 71%, moist 17%, rock 8%, fresh 2%, shore 1%, wet 0%, of 19949 slots
-plants, 4140 of them:
+plants, 4093 of them:
   fringed sagewort 11%
   caragana and spiraea 6%
   asian white birch 1%
@@ -511,11 +514,11 @@ broadleaves      bare   bare   bare   bare   bare   leaf   leaf   leaf   bare   
 its flower: purple saxifrage, the place suiting it 1.00
 in flower        0.00   0.00   0.00   0.00   0.02   0.55   0.00   0.00   0.00   0.00   0.00   0.00
 the ground: dry 47%, fresh 31%, rock 12%, moist 7%, shore 2%, wet 1%, of 17327 slots
-plants, 6922 of them:
-  mountain avens 21%
+plants, 6946 of them:
+  mountain avens 22%
   bell heather 9%
   polar willow 8%
-  cottongrass 2%
+  cottongrass 1%
 animals, one drawn for 10:
   reindeer 362 in summer, 585 in winter
   arctic fox 43 in summer, 38 in winter, one drawn for 5
@@ -548,12 +551,12 @@ broadleaves      bare   bare   bare   leaf   leaf   leaf   leaf   leaf   leaf   
 its flower: luobuma, the place suiting it 1.00
 in flower        0.00   0.00   0.00   0.00   0.20   1.00   0.48   0.00   0.00   0.00   0.00   0.00
 the ground: fresh 60%, moist 22%, dry 17%, shore 1%, wet 0%, rock 0%, of 19345 slots
-plants, 6586 of them:
+plants, 6568 of them:
   desert poplar 10%
   camelthorn 9%
-  saltcedar 5%
-  nitre bush and saltworts 4%
+  saltcedar 6%
   saxaul 4%
+  nitre bush and saltworts 4%
   licorice and salt tree 1%
   calligonum 1%
   russian olive 1%
@@ -591,9 +594,9 @@ broadleaves      bare   bare   bare   bare   bare   bare   leaf   leaf   leaf   
 its flower: morning glories, the place suiting it 1.00
 in flower        0.00   0.00   0.00   0.00   0.00   0.50   0.50   0.00   0.00   0.00   0.00   0.00
 the ground: fresh 64%, dry 16%, moist 13%, rock 6%, shore 1%, wet 0%, of 22666 slots
-plants, 18750 of them:
-  teak 23%
-  ain, dhaura and bija 21%
+plants, 18660 of them:
+  teak 22%
+  ain, dhaura and bija 20%
   bamboo 15%
   tendu and bhirra 8%
   mahua 5%
@@ -624,15 +627,15 @@ each kind of ground: what covers it as it grows, and of every hundred slots how 
     arjun and jamun 24, bamboo 8, sunt 6
 
 == The land of biomes
-Rainforest, as at Singapore: rainforest giant 91%
+Rainforest, as at Singapore: rainforest giant 96%, melastomes and custard apples 43%, gingers and wild bananas 8%
 Savanna, as at Bamako: acacia 33%, palm 4%
 Hot desert, as at Cairo: saltbush and creosote 14%
-Cold desert, as at Kashgar: camelthorn 14%, saltcedar 6%, nitre bush and saltworts 4%, saxaul 4%, desert wormwoods 4%
-Steppe, as at Astrakhan: camelthorn 17%, desert wormwoods 14%
+Cold desert, as at Kashgar: camelthorn 14%, nitre bush and saltworts 7%, saxaul 6%, saltcedar 5%, desert wormwoods 2%
+Steppe, as at Astrakhan: camelthorn 16%, desert wormwoods 12%
 Mediterranean scrub, as at Rome: mediterranean pine 30%, olive and holm oak 27%, lentisk 8%, cypress 4%
 Temperate forest, as at London: oak 50%, hazel 45%, beech 20%, ash 13%, birch 9%, holly 5%
 Boreal forest, as at Yakutsk: larch 72%, birch 9%
-Tundra, as at Utqiagvik: bell heather 24%, polar willow 13%, mountain avens 10%
+Tundra, as at Utqiagvik: bell heather 21%, polar willow 13%, mountain avens 12%
 Ice, as at Summit Camp: nothing grows
 
 == Elsewhere: the catalogue's stations, drawn nowhere
@@ -742,18 +745,18 @@ Phoenix: hot desert at 33.4° N, of western north america
   animals: coyote, puma
 Tokyo: temperate forest at 35.7° N, of china and japan
   its year: 5.4 to 26.9 °C; 1538 mm of rain, 1.83 times its evaporation; 3975 degree-days over 5 °C; 0 months dry
-  dry: evergreen oaks and camphor 32, red and black pines 29, bracken 11, juniper 9, mongolian and konara oak 7; under the trees: japanese azaleas and rhododendrons 17
-  fresh: evergreen oaks and camphor 47, japanese maples and lindens 8, red and black pines 7, mongolian and konara oak 5
-  moist: evergreen oaks and camphor 53, alder 33, japanese maples and lindens 12; under the trees: male and lady ferns 25, japanese azaleas and rhododendrons 13
-  wet: alder 35, willow 24, grey and goat willows 12, evergreen oaks and camphor 8; under the trees: male and lady ferns 4
+  dry: evergreen oaks and camphor 32, red and black pines 29, bracken 11, juniper 10, moso and madake 7, mongolian and konara oak 7; under the trees: sasa 20, japanese azaleas and rhododendrons 19
+  fresh: evergreen oaks and camphor 52, japanese maples and lindens 9, moso and madake 7, red and black pines 7, mongolian and konara oak 5; under the trees: sasa 12
+  moist: evergreen oaks and camphor 46, alder 32, japanese maples and lindens 11, moso and madake 10; under the trees: male and lady ferns 29, japanese azaleas and rhododendrons 16, sasa 3
+  wet: alder 36, willow 25, grey and goat willows 13, evergreen oaks and camphor 9; under the trees: male and lady ferns 4, sasa 2
   flowers: trilliums
   animals: fox, otter, rhesus macaque, tiger, sika, grey wolf
 Sapporo: temperate forest at 43.1° N, of china and japan
   its year: -3.2 to 22.3 °C; 1147 mm of rain, 1.82 times its evaporation; 2346 degree-days over 5 °C; 0 months dry
-  dry: mongolian and konara oak 40, red and black pines 20, spruce 17, juniper 8, bracken 8; under the trees: japanese azaleas and rhododendrons 28
-  fresh: spruce 60, mongolian and konara oak 18, japanese maples and lindens 8
-  moist: spruce 86, japanese maples and lindens 6, alder 6; under the trees: male and lady ferns 56, japanese azaleas and rhododendrons 30
-  wet: alder 31, willow 22, spruce 14, bog shrubs 14, grey and goat willows 8; under the trees: male and lady ferns 4
+  dry: mongolian and konara oak 41, red and black pines 20, spruce 18, juniper 8, bracken 8; under the trees: sasa 30, japanese azaleas and rhododendrons 29
+  fresh: spruce 64, mongolian and konara oak 19, japanese maples and lindens 8; under the trees: sasa 37
+  moist: spruce 87, japanese maples and lindens 6, alder 6; under the trees: male and lady ferns 56, japanese azaleas and rhododendrons 30, sasa 6
+  wet: alder 31, willow 22, spruce 14, bog shrubs 14, grey and goat willows 8; under the trees: male and lady ferns 5, sasa 2
   flowers: trilliums
   animals: fox, otter, rhesus macaque, tiger, sika, grey wolf, brown bear, mountain hare
 Beijing: temperate forest at 39.9° N, of china and japan
@@ -766,9 +769,9 @@ Beijing: temperate forest at 39.9° N, of china and japan
   animals: fox, otter, rhesus macaque, tiger, wild boar, sika, grey wolf
 Shanghai: temperate forest at 31.2° N, of china and japan
   its year: 4.8 to 28.6 °C; 1225 mm of rain, 1.34 times its evaporation; 4396 degree-days over 5 °C; 0 months dry
-  dry: evergreen oaks and camphor 32, red and black pines 27, mongolian and konara oak 9, juniper 9, japanese maples and lindens 5; under the trees: japanese azaleas and rhododendrons 15
-  fresh: evergreen oaks and camphor 44, japanese maples and lindens 11, mongolian and konara oak 6, red and black pines 6, aspen 4
-  moist: evergreen oaks and camphor 46, alder 28, japanese maples and lindens 14; under the trees: japanese azaleas and rhododendrons 13, male and lady ferns 5
+  dry: evergreen oaks and camphor 30, red and black pines 25, juniper 9, mongolian and konara oak 9, moso and madake 6, japanese maples and lindens 4; under the trees: japanese azaleas and rhododendrons 16
+  fresh: evergreen oaks and camphor 41, japanese maples and lindens 10, moso and madake 6, mongolian and konara oak 6, red and black pines 5, aspen 4
+  moist: evergreen oaks and camphor 40, alder 27, japanese maples and lindens 13, moso and madake 9; under the trees: japanese azaleas and rhododendrons 15, male and lady ferns 5
   wet: alder 33, willow 23, evergreen oaks and camphor 8, japanese maples and lindens 5; under the trees: male and lady ferns 1
   flowers: trilliums
   animals: fox, otter, rhesus macaque, tiger, sika
@@ -782,10 +785,10 @@ Nagpur: savanna at 21.1° N, of india
   animals: chital, wild boar, tiger, fishing cat, sambar, gaur, sloth bear, grey langur
 Hanoi: temperate forest at 21.0° N, of indochina
   its year: 16.6 to 29.4 °C; 1678 mm of rain, 1.29 times its evaporation; 6895 degree-days over 5 °C; 3.4 months dry
-  dry: rainforest giant 58, red and black pines 16, teak and dry dipterocarps 4
-  fresh: rainforest giant 57, teak and dry dipterocarps 6, palm 5, red and black pines 5
-  moist: rainforest giant 58, teak and dry dipterocarps 7, palm 6
-  wet: rainforest giant 63
+  dry: rainforest giant 67, red and black pines 18, teak and dry dipterocarps 5; under the trees: melastomes and custard apples 45, gingers and wild bananas 4
+  fresh: rainforest giant 68, teak and dry dipterocarps 7, palm 6, red and black pines 6; under the trees: melastomes and custard apples 39, gingers and wild bananas 7
+  moist: rainforest giant 74, teak and dry dipterocarps 9, palm 7; under the trees: melastomes and custard apples 31, gingers and wild bananas 26
+  wet: rainforest giant 73; under the trees: gingers and wild bananas 4, melastomes and custard apples 2
   flowers: none
   animals: otter, wild boar, rhesus macaque, tiger, fishing cat, water monitor, sambar, gaur
 Guatemala City: mediterranean scrub at 14.6° N, of central america

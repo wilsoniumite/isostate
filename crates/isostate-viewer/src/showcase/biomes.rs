@@ -366,7 +366,8 @@ mod tests {
         let pal = Palette::standard();
         let slots = (b.side as usize * SLOTS).pow(2) as f32;
         for (d, kinds) in [
-            (0, &["rainforest giant"][..]),
+            // (under its giants, Asia's treelets and gingers)
+            (0, &["rainforest giant", "melastomes and custard apples", "gingers and wild bananas"][..]),
             (4, &["camelthorn", "desert wormwoods"][..]),
             // (Rome's coast's macchia has Doñana's lentisk)
             (5, &["mediterranean pine", "olive and holm oak", "cypress", "lentisk"][..]),

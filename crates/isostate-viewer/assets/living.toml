@@ -4734,6 +4734,32 @@ growing = [3200, 99999]
 wetness = [0.8, 99]
 dry_months = [0, 2]
 
+# The grove bamboo, the running bamboos of China and Japan (Phyllostachys:
+# the moso, the madake and the hachiku): culms to 13 m standing apart over a
+# patch from their creeping roots, in groves of their own on the lower slopes
+# and the banks, about the villages and spreading from them into the woods; a
+# slot of its own, taken before the laurel forest's trees take theirs (its row
+# is above theirs), so that its groves stand among them as they do, some
+# seven in a hundred round Tokyo (GBIF: 683 Phyllostachys records to 8,941 of
+# the oaks). A coldest month of 0 °C or more and as much rain as its
+# evaporation, no month dry. GBIF has 20 round Shanghai (whose hills to the south and west
+# are the moso's own, but GBIF holds little of China's), 27 round Beijing (its
+# gardens'; its months too cold and four months dry), none round Sapporo. Of
+# the woody bamboos' lineage, as India's clump is: a form of its own, so that
+# the two grow together where both suit.
+[[plant]]
+name = "moso and madake"
+lineage = "bamboos"
+form = "grove bamboo"
+cover = 0.06
+sites = { rock = 0.02, dry = 0.06, moist = 0.1, wet = 0, shore = 0.08 }
+size = [0.85, 1.15]
+realms = ["china and japan"]
+coldest = [0, 14]
+warmest = [20, 31]
+wetness = [1.0, 99]
+dry_months = [0, 1]
+
 # China and Japan, and Indochina's hills: the laurel forest of the warm wet
 # south, evergreen oaks (Castanopsis, Lithocarpus, Quercus glauca) and the
 # camphor and its kin (Cinnamomum, Machilus), drawn as the cork oak, evergreen
@@ -7454,6 +7480,157 @@ wetness = [1.0, 99]
 dry_months = [0, 2]
 
 # ---------------------------------------------------------------------------
+# The rainforests' second layer and the bamboos of China and Japan (round
+# 125; Lexi, 13 December 2026, "1, 2, and 4", the fourth being Next 2 of her
+# lists, the eighth of the missing biota): Singapore's and Manaus's forests
+# had no understory under their canopy, and the one bamboo, India's clump,
+# left Tokyo and Shanghai without. Drawn in the hundred-and-twenty-fourth
+# round, on contrib/lexi: the treelet, the heliconia, the grove bamboo and
+# the dwarf bamboo. GBIF's records within a degree of latitude and of
+# longitude of each place and station chose them (its occurrence search,
+# counted by the family or the genus).
+
+# The treelets of the shade, under the canopy (`in = "woods"`): one slim
+# stem, its branches held out level in tiers, each a spray of big dark leaves.
+# Each kind of ground's woods' floor by how the shade's small trees keep to it:
+# most on the terra firme's plateaus and slopes (the dry and the ordinary
+# ground), fewer in the hollows, fewest in the flooded forest and on the
+# rock's thin soil. The lowlands' rainforest's and its monsoon edge's: a
+# coldest month of 15.5 °C or more (as the rainforest giant's), as much rain
+# as its evaporation, up to four months dry.
+# Of the Amazon and Central America: the melastomes (Miconia; 5,022 records
+# round Manaus), the custard apples (3,800), the nutmegs (Virola, Iryanthera;
+# 2,465) and the wild coffees (Psychotria). Those round Brasília (13,572
+# melastomes), Ouro Preto (9,436) and Guatemala City (1,468) are the cerrado's
+# shrubs, the gallery forests' and the highlands', whose months are drier or
+# cooler, and Ouro Preto's understory is the candeia's.
+[[plant]]
+name = "melastomes and wild coffees"
+lineage = "rainforest treelets"
+form = "treelet"
+in = "woods"
+cover = 0.45
+sites = { rock = 0.05, dry = 0.5, moist = 0.35, wet = 0.1, shore = 0.04 }
+size = [0.8, 1.2]
+realms = ["amazonia", "central america"]
+coldest = [15.5, 99]
+wetness = [1.0, 99]
+dry_months = [0, 4]
+
+# Of Africa's: the wild coffees (Psychotria; 5,715 records round Douala) and
+# the rinoreas (Rinorea, the violets' treelets; 2,019). Bamako's are the
+# savanna's: of its 118 records of the custard apples, 68 are Hexalobus and 25
+# the wild custard apple (Annona senegalensis), both shrubs of the grass, and
+# its months are seven dry.
+[[plant]]
+name = "wild coffees and rinoreas"
+lineage = "rainforest treelets"
+form = "treelet"
+in = "woods"
+cover = 0.45
+sites = { rock = 0.05, dry = 0.5, moist = 0.35, wet = 0.1, shore = 0.04 }
+size = [0.8, 1.2]
+realms = ["congo", "west africa"]
+coldest = [15.5, 99]
+wetness = [1.0, 99]
+dry_months = [0, 4]
+
+# Of Asia's: the melastomes (1,707 records round Singapore, 134 round Hanoi),
+# the custard apples (756 and 380: Polyalthia, Goniothalamus) and the nutmegs
+# (Knema, Horsfieldia: 408 and 39). None at the Sundarbans, whose mangroves
+# stand on the tides' mud with nothing under them (6 melastomes round Kolkata),
+# nor at Darwin, whose 1,082 custard apples and 528 nutmegs are of its monsoon
+# thickets, its months five dry.
+[[plant]]
+name = "melastomes and custard apples"
+lineage = "rainforest treelets"
+form = "treelet"
+in = "woods"
+cover = 0.45
+sites = { rock = 0.05, dry = 0.5, moist = 0.35, wet = 0.1, shore = 0.04 }
+size = [0.8, 1.2]
+realms = ["sundaland", "indochina", "india", "new guinea"]
+coldest = [15.5, 99]
+wetness = [1.0, 99]
+dry_months = [0, 4]
+
+# The giant herbs of the forest's floor (`in = "woods"`): a clump of paddle
+# blades on long stalks, the heliconias' red spikes among them (`blossom`)
+# through the rains, which in the ever-wet forest are the year round. Most in
+# the hollows, along the streams and the banks (moist, wet and shore), where
+# the light comes in, fewer under the closed canopy of the plateaus; on the
+# same months as the treelets'.
+# Of the Amazon and Central America: the arrowroots (Marantaceae: Calathea,
+# Ischnosiphon; 1,743 records round Manaus) and the heliconias (602).
+[[plant]]
+name = "heliconias and arrowroots"
+lineage = "gingers and heliconias"
+form = "heliconia"
+in = "woods"
+cover = 0.15
+sites = { rock = 0.01, dry = 0.08, moist = 0.45, wet = 0.2, shore = 0.1 }
+size = [0.8, 1.2]
+realms = ["amazonia", "central america"]
+coldest = [15.5, 99]
+wetness = [1.0, 99]
+dry_months = [0, 4]
+blooms = "in the rains"
+
+# Of Africa's: the arrowroots (855 records round Douala), whose thickets are
+# the Congo's forests' floor, and the gingers (Aframomum).
+[[plant]]
+name = "arrowroots and gingers"
+lineage = "gingers and heliconias"
+form = "heliconia"
+in = "woods"
+cover = 0.15
+sites = { rock = 0.01, dry = 0.08, moist = 0.45, wet = 0.2, shore = 0.1 }
+size = [0.8, 1.2]
+realms = ["congo", "west africa"]
+coldest = [15.5, 99]
+wetness = [1.0, 99]
+dry_months = [0, 4]
+blooms = "in the rains"
+
+# Of Asia's: the gingers (327 records round Singapore, 160 round Hanoi), the
+# costus (486 round Singapore) and the wild bananas (Musa: 109 round Hanoi).
+[[plant]]
+name = "gingers and wild bananas"
+lineage = "gingers and heliconias"
+form = "heliconia"
+in = "woods"
+cover = 0.15
+sites = { rock = 0.01, dry = 0.08, moist = 0.45, wet = 0.2, shore = 0.1 }
+size = [0.8, 1.2]
+realms = ["sundaland", "indochina", "india", "new guinea"]
+coldest = [15.5, 99]
+wetness = [1.0, 99]
+dry_months = [0, 4]
+blooms = "in the rains"
+
+# The dwarf bamboo, the sasa of Japan's woods (Sasa, Pleioblastus,
+# Sasaella): a dense thicket of thin canes a metre or so high, the floor of
+# its beech, oak and spruce woods from Kyushu to Hokkaido, and of its open
+# hillsides where the woods are cut (`in = "woods"`, under the trees). The
+# commonest woody plants in GBIF round Tokyo after the oaks: Sasa 1,599,
+# Pleioblastus 1,528, Sasaella 527 records; round Sapporo, Sasa 258. None
+# round Shanghai or Beijing: the sasa wants the snowy, wet months of Japan's
+# sea winds, more than half as much rain again as its evaporation.
+[[plant]]
+name = "sasa"
+lineage = "bamboos"
+form = "dwarf bamboo"
+in = "woods"
+cover = 0.4
+sites = { rock = 0.25, dry = 0.45, moist = 0.45, wet = 0.1, shore = 0.2 }
+size = [0.85, 1.2]
+realms = ["china and japan"]
+coldest = [-12, 8]
+warmest = [16, 28]
+wetness = [1.5, 99]
+dry_months = [0, 1]
+
+# ---------------------------------------------------------------------------
 # The stations (Lexi, 9 December 2026: "Work on sectioning and adding realms to
 # combat the unrealistic blending of biomes, then add the interim animals and
 # plants that could be useful (like lacking American fir?)").
@@ -7855,7 +8032,7 @@ rain = [22, 22, 19, 20, 27, 23, 26, 27, 29, 30, 24, 24]
 #   role   what it does, which only lineages of the same role compete for:
 #          "broadleaf", "conifer", "palm", "mangrove", "understory", "shrub",
 #          "dwarf shrub", "succulent", "fern" (the tree ferns), "ground fern",
-#          "bamboo", "sedge", and the flowers' "spring flower", "summer
+#          "bamboo", "sedge", "giant herb", and the flowers' "spring flower", "summer
 #          flower" and "late flower" of the plants (so that one season's
 #          flowers keep each other off and not another's); "grazer",
 #          "browser", "rooter", "large herbivore",
@@ -8032,6 +8209,10 @@ age = 20
 sea = "none"
 earth = "india"
 
+# The woody bamboos (Bambusoideae): India's clump of solid bamboo, of the
+# tropics' dry forests, and China's and Japan's running bamboos, the grove
+# bamboo and the sasa (round 125), each a form of its own, so that they grow
+# together where more than one suits.
 [[lineage]]
 name = "bamboos"
 role = "bamboo"
@@ -8460,6 +8641,38 @@ role = "sedge"
 age = 40
 sea = "wide"
 earth = "europe"
+
+# The rainforests' treelets (round 125): the small trees of the shade under
+# the canopy, the melastomes, the custard apples, the nutmegs and the wild
+# coffees (Psychotria) and their kin, of the Amazon, Africa and Asia alike.
+# Several families, as the rainforest giants are, lumped as the shade's one
+# way of growing; the oldest of them (the custard apples) of the Cretaceous's
+# middle, their seeds carried by birds and bats over the narrow seas. Of the
+# understory's role, with the hollies, the hazels, the rowans and the candeias.
+# Begun in Sundaland, as the rainforest giants are: the ruler's Earth has no
+# node in Africa's rainforest, nor any as wet between Asia and the Americas,
+# so it reaches the wet tropics of the side it begins on, and misses the
+# Amazon (from the Amazon it missed Indochina and Sundaland both).
+[[lineage]]
+name = "rainforest treelets"
+role = "understory"
+age = 100
+sea = "narrow"
+earth = "sundaland"
+
+# The gingers and the heliconias (round 125): the order of the giant herbs of
+# the rainforests' floor (Zingiberales), the heliconias, the arrowroots
+# (Marantaceae), the gingers, the costus and the wild bananas, of every
+# rainforest's floor, the heliconias of the Americas and the gingers and the
+# bananas of Asia. A role of their own, the giant herbs', so that they and the
+# treelets above, which stand together under the same trees, do not keep each
+# other off a planet's land. The ruler misses the Amazon, as the treelets'.
+[[lineage]]
+name = "gingers and heliconias"
+role = "giant herb"
+age = 100
+sea = "narrow"
+earth = "sundaland"
 
 [[lineage]]
 name = "bluebells"

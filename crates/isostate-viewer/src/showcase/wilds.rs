@@ -2308,7 +2308,7 @@ mod tests {
         let site = |x: f32, z: f32| crate::sites::site_at(&g, x, z, place.waters());
         let metres = |x: f32, z: f32| crate::sites::metres_at(&g, x, z);
         let cold = |x: f32, z: f32, s: Site| crate::sites::cold_at(&g, x, z, Some(s), place.station());
-        let Grown { counts, sites, thinned, thicket, blossom, .. } = grown(w, cat, &look, &g);
+        let Grown { counts, under, sites, thinned, thicket, blossom, .. } = grown(w, cat, &look, &g);
         let at = |name: &str| cat.plants.iter().position(|p| p.name == name).unwrap_or_else(|| panic!("no plant {name}"));
         let n = |name: &str| counts[at(name)];
         let said: Vec<String> = cat.plants.iter().zip(&counts).filter(|(_, c)| **c > 0).map(|(p, c)| format!("{} {c}", p.name)).collect();
@@ -2333,7 +2333,13 @@ mod tests {
         let (matamata, arapari) = (n("matamatá and abiurana"), n("arapari and macacarecuia"));
         assert!(ours.iter().all(|&t| n(t) <= matamata) && ours.iter().filter(|&&t| t != "matamatá and abiurana").all(|&t| n(t) <= arapari), "{said:?}");
         as_thickly_grown(cat, place, &sites, counts.iter().sum(), thinned, &said);
-        assert!(blossom.is_empty(), "none drawn in flower");
+        // under the trees, the Americas' treelets and their heliconias, the treelets the more;
+        // the heliconias' flowers the only ones, as they flower in the rains and the dry months
+        let floor: Vec<&str> = cat.plants.iter().zip(&under).filter(|(_, u)| **u > 0).map(|(p, _)| p.name.as_str()).collect();
+        let (treelets, heliconias) = ("melastomes and wild coffees", "heliconias and arrowroots");
+        assert_eq!(floor, [treelets, heliconias], "under the trees");
+        assert!(under[at(treelets)] > under[at(heliconias)], "{floor:?}");
+        assert!(!blossom.is_empty() && blossom.iter().all(|b| b.plant == at(heliconias) && !b.mesh.is_empty()), "the heliconias' flowers, the only ones");
         // three seats in each matamatá's and each arapari's fork, and none in another tree
         assert_eq!(thicket.roosts(), 3 * (matamata + arapari));
         // the animals at the low water and at the high

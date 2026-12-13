@@ -261,7 +261,7 @@ pub const FLOWERS: usize = 3;
 /// lineage of one season's flowers keeps another of its season off a planet's land and not one of
 /// another season's (Next 1 of Lexi's lists, 13 December 2026), and a place's year has the best
 /// of each it has (`Catalogue::flowers_of`).
-pub const FLOWER_ROLES: [usize; 3] = [12, 13, 14];
+pub const FLOWER_ROLES: [usize; 3] = [13, 14, 15];
 const _: () = assert!(FLOWER_ROLES.len() <= FLOWERS);
 
 /// How a kind of ground at a place is covered (`Catalogue::covering`): each cover's share of it
@@ -653,7 +653,7 @@ pub struct Lineage {
 
 /// The roles a lineage may hold (`Lineage::role`): the plants' (`PLANT_ROLES` of them), then the
 /// animals'.
-pub const ROLES: [&str; 25] = [
+pub const ROLES: [&str; 26] = [
     "broadleaf",
     "conifer",
     "palm",
@@ -666,6 +666,7 @@ pub const ROLES: [&str; 25] = [
     "ground fern",
     "bamboo",
     "sedge",
+    "giant herb",
     "spring flower",
     "summer flower",
     "late flower",
@@ -682,7 +683,7 @@ pub const ROLES: [&str; 25] = [
 ];
 
 /// How many of `ROLES` are the plants' (and the flowers'): the rest are the animals'.
-pub const PLANT_ROLES: usize = 15;
+pub const PLANT_ROLES: usize = 16;
 
 /// The seas a lineage may cross (`Lineage::sea`), by name: none (the land, and the low sea's
 /// bridges), a narrow one and a wide one (isostate-globe's lineage.rs, `NARROW_SEA_RAD`,
@@ -5736,6 +5737,90 @@ mod tests {
         assert!([male, east, sword, hard].iter().all(|&p| cat.plants[row(p)].form == Form::WoodFern));
     }
 
+    /// The rainforest's understory and the woody bamboos (the eighth of the missing biota; Lexi,
+    /// 13 December 2026: "1, 2, and 4"): the treelets and the giant herbs under the trees of the
+    /// wet tropics' forests, each of its own realms, and none where the dry season is long, the
+    /// cold comes or the forest is the cerrado's or the mangroves'; the grove bamboo in China's
+    /// and Japan's laurel forest, and the sasa under Japan's woods, which wants its sea winds'
+    /// rain.
+    #[test]
+    fn the_understory_and_the_bamboos_keep_to_their_own_lands() {
+        let cat = Catalogue::standard();
+        let at = |name: &str| plants_at(&cat, name);
+        let treelets = ["melastomes and wild coffees", "wild coffees and rinoreas", "melastomes and custard apples"];
+        let herbs = ["heliconias and arrowroots", "arrowroots and gingers", "gingers and wild bananas"];
+        let (grove, sasa, clump) = ("moso and madake", "sasa", "bamboo");
+        let (americas, asia) = ([treelets[0], herbs[0]], [treelets[2], herbs[2]]);
+        keeps(&at, &[
+            ("Manaus", &americas[..], &[treelets[1], treelets[2], herbs[1], herbs[2]][..]),
+            ("Singapore", &asia, &[treelets[0], treelets[1], herbs[0], herbs[1]]),
+            ("Hanoi", &asia, &[]),
+            ("Tokyo", &[grove, sasa], &[]),
+            ("Sapporo", &[sasa], &[grove]),
+            ("Shanghai", &[grove], &[sasa]),
+            ("Beijing", &[], &[grove, sasa]),
+            ("Nagpur", &[clump], &[grove, sasa]),
+            ("Tadoba", &[clump], &[]),
+        ]);
+        // the cerrado's and the highlands' melastomes, the monsoon's thickets and the mangroves
+        // are none of these
+        for name in ["Sundarbans", "Tadoba", "Nagpur", "Darwin", "Brasília", "Guatemala City", "Ouro Preto", "Antananarivo", "Serengeti", "Voi", "Khartoum"] {
+            let here = at(name);
+            assert!(treelets.iter().chain(&herbs).all(|p| !here.contains(p)), "{name}: {here:?}");
+        }
+        // drawn on the islands: the treelets under the trees of the dry, the ordinary and the
+        // moist ground, the herbs of the moist, the grove bamboo on its own slots, the sasa under
+        // the trees of the dry and the ordinary ground
+        let kept_on = |name: &str, p: &str| kept_on(&cat, name, p);
+        let row = |name: &str| cat.plants.iter().position(|p| p.name == name).unwrap_or_else(|| panic!("no plant {name}"));
+        for (name, p, sites) in [
+            ("Manaus", treelets[0], &[Site::Dry, Site::Fresh, Site::Moist][..]),
+            ("Manaus", herbs[0], &[Site::Fresh, Site::Moist]),
+            ("Singapore", treelets[2], &[Site::Dry, Site::Fresh, Site::Moist]),
+            ("Singapore", herbs[2], &[Site::Moist]),
+            ("Hanoi", treelets[2], &[Site::Dry, Site::Fresh, Site::Moist]),
+            ("Tokyo", grove, &[Site::Dry, Site::Fresh, Site::Moist]),
+            ("Shanghai", grove, &[Site::Fresh, Site::Moist]),
+            ("Tokyo", sasa, &[Site::Dry, Site::Fresh]),
+            ("Sapporo", sasa, &[Site::Dry, Site::Fresh]),
+        ] {
+            let kept = kept_on(name, p);
+            assert!(sites.iter().all(|s| kept.contains(s)), "{p} at {name} kept on {kept:?}");
+        }
+        // the treelets the most of the dry ground's under the trees, the herbs of the moist's
+        // (a few of each on the other's)
+        for (name, treelet, herb) in [("Manaus", treelets[0], herbs[0]), ("Singapore", treelets[2], herbs[2])] {
+            let c = land(&cat, name).climate();
+            let (on_dry, on_moist) = (cat.under_kept_on(&c, Site::Dry), cat.under_kept_on(&c, Site::Moist));
+            let (t, h) = (row(treelet), row(herb));
+            assert!(on_dry[t] > 4.0 * on_dry[h] && on_moist[h] > 2.0 * on_dry[h], "{name}: dry {} and {}, moist {}", on_dry[t], on_dry[h], on_moist[h]);
+        }
+        // under the trees, and of their own lineages and roles; the bamboos one lineage of three
+        // forms, India's clump among them
+        let lineage = |name: &str| cat.lineages.iter().position(|l| l.name == name).unwrap_or_else(|| panic!("no lineage {name}"));
+        assert!(treelets.iter().chain(&herbs).chain([&sasa]).all(|&p| cat.plants[row(p)].grows_in == Grows::InWoods));
+        assert_eq!(cat.plants[row(grove)].grows_in, Grows::Anywhere);
+        assert!(treelets.iter().all(|&p| cat.plants[row(p)].lineage == lineage("rainforest treelets") && cat.plants[row(p)].form == Form::Treelet));
+        assert!(herbs.iter().all(|&p| cat.plants[row(p)].lineage == lineage("gingers and heliconias") && cat.plants[row(p)].form == Form::Heliconia));
+        assert_eq!(ROLES[cat.lineages[lineage("rainforest treelets")].role], "understory");
+        assert_eq!(ROLES[cat.lineages[lineage("gingers and heliconias")].role], "giant herb");
+        let forms: Vec<Form> = [clump, grove, sasa].iter().map(|&p| { assert_eq!(cat.plants[row(p)].lineage, lineage("bamboos"), "{p}"); cat.plants[row(p)].form }).collect();
+        assert_eq!(forms, [Form::Bamboo, Form::GroveBamboo, Form::DwarfBamboo]);
+        // each of the three realms' treelets and herbs the same climate, in lands of their own
+        for kind in [treelets, herbs] {
+            let first = &cat.plants[row(kind[0])];
+            for &p in &kind[1..] {
+                let p = &cat.plants[row(p)];
+                assert_eq!((p.coldest, p.wetness, p.dry_months, p.cover), (first.coldest, first.wetness, first.dry_months, first.cover), "{}", p.name);
+            }
+            for (i, &a) in kind.iter().enumerate() {
+                for &b in &kind[i + 1..] {
+                    assert!(cat.plants[row(a)].realms.iter().all(|r| !cat.plants[row(b)].realms.contains(r)), "{a} and {b}");
+                }
+            }
+        }
+    }
+
     #[test]
     fn a_plant_s_ground_is_read_and_a_wrong_one_said() {
         let row = plant_row("spruce");
@@ -6053,7 +6138,8 @@ mod tests {
     }
 
     /// The standard catalogue's woods' floor (`in = "woods"`): the holly and the hazel, the
-    /// rhododendrons of four lands and their wood ferns stand under the trees. Uppsala's,
+    /// rhododendrons of four lands and their wood ferns, the wet tropics' treelets and giant herbs
+    /// of three realms and Japan's sasa stand under the trees. Uppsala's,
     /// Białowieża's and Quebec City's hollows kept no fern among their trees, too few of all that
     /// grows there (`RARE`); under the trees they keep them, as London's ordinary ground keeps its
     /// holly.
@@ -6063,7 +6149,8 @@ mod tests {
         let floor: Vec<&str> = cat.plants.iter().filter(|p| p.grows_in == Grows::InWoods).map(|p| p.name.as_str()).collect();
         let rhododendrons = ["rosebay and mountain laurel", "pacific rhododendron and salal", "japanese azaleas and rhododendrons", "dahurian rhododendron"];
         let ferns = ["male and lady ferns", "christmas, cinnamon and ostrich ferns", "sword and lady ferns", "hard and shield ferns"];
-        assert_eq!(floor, [&["holly", "hazel"][..], &rhododendrons, &ferns].concat());
+        let tropics = ["melastomes and wild coffees", "wild coffees and rinoreas", "melastomes and custard apples", "heliconias and arrowroots", "arrowroots and gingers", "gingers and wild bananas"];
+        assert_eq!(floor, [&["holly", "hazel"][..], &rhododendrons, &ferns, &tropics, &["sasa"]].concat());
         let row = |name: &str| cat.plants.iter().position(|p| p.name == name).unwrap();
         for (name, fern) in [("Uppsala", ferns[0]), ("Białowieża", ferns[0]), ("Quebec City", ferns[1])] {
             let (c, f) = (land(cat, name).climate(), row(fern));
