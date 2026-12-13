@@ -210,11 +210,11 @@ Lexi 140 to 142, 12 December 2026. She asked for two lists, one of what should b
 
 | # | What | Asked | Where it stands |
 |---|---|---|---|
-| 1 | The flowers' catalogue rows: wood anemones, trilliums, meadow buttercups, oxeye daisies, pasqueflowers, steppe tulips, corn and California poppies, fireweed, goldenrods and asters, as spring, summer and late-summer flowers so that lineages of one role don't keep each other off a game's land | | under way when the lists were made (the counts of each flower at every place are gathered), paused for the work asked; parts of it come with Considering 2 and 4 |
-| 2 | The missing biota's eighth: the rainforest's understory and more bamboos (Singapore, Manaus, Bamako and the Sundarbans have no understory row; Tokyo and Shanghai no bamboo) | | waiting |
-| 3 | The ninth: reeds and sedges | | waiting |
-| 4 | The tenth: the birds (cranes, storks, bustards, rheas, emus, turkeys, pheasants) | | waiting |
-| 5 | The eleventh: glassworts, the beaver, lemurs, the huemul and the pudú | | waiting |
+| 1 | The flowers' catalogue rows: wood anemones, trilliums, meadow buttercups, oxeye daisies, pasqueflowers, steppe tulips, corn and California poppies, fireweed, goldenrods and asters, as spring, summer and late-summer flowers so that lineages of one role don't keep each other off a game's land | **yes** ([160](#the-thirty-fifth-batch-13-december-2026)) | under way when the lists were made (the counts of each flower at every place are gathered), paused for the work asked; parts of it come with Considering 2 and 4 |
+| 2 | The missing biota's eighth: the rainforest's understory and more bamboos (Singapore, Manaus, Bamako and the Sundarbans have no understory row; Tokyo and Shanghai no bamboo) | **yes** (160) | waiting |
+| 3 | The ninth: reeds and sedges | **yes** (160) | waiting |
+| 4 | The tenth: the birds (cranes, storks, bustards, rheas, emus, turkeys, pheasants) | **yes** (160) | waiting |
+| 5 | The eleventh: glassworts, the beaver, lemurs, the huemul and the pudú | **yes** (160) | waiting |
 | 6 | A tidy-up round. Pink asks for one after every few additions, and the eightieth to the ninety-third rounds had none | **yes** | done: [the ninety-sixth round](#the-ninety-sixth-round-12-december-2026-the-eightieth-to-the-ninety-fourth-rounds-tidied), and the catalogue's rows and tests in [the ninety-seventh](from-lexperimental.md#the-ninety-seventh-round-12-december-2026-the-eighty-first-to-the-ninety-fifth-rounds-tidied), on `contrib/lexperimental` |
 | 7 | A check that the shaders compile. A reserved word (`from`) broke the ground's shader in the ninety-third round and every test still passed | **yes** | done: [the ninety-fourth round](#the-ninety-fourth-round-12-december-2026-a-check-that-the-shaders-compile), a test of the words and a picture run that fails; the real parse is [the ninety-fifth round](from-lexperimental.md#the-ninety-fifth-round-12-december-2026-the-shaders-parsed-as-the-renderer-parses-them), on `contrib/lexperimental` |
 | 8 | The water, how it works: one height where bodies of water meet, and the rise against the banks fluid everywhere (Lexi 119 and 134, condensed into one at her word, [156](#the-thirty-first-batch-13-december-2026)) | | waiting |
@@ -585,6 +585,12 @@ Lexi's note of later on 13 December, filed unchanged. Its first part answers Clo
 Lexi's note of later on 13 December, filed unchanged. It answers Cloud Claude's two questions after the hundred-and-nineteenth round. The first was "Should the showcase's real places get stands too? They still mix their trees one by one.": the showcase's real places being on `contrib/lexperimental`, it is built there, in [the hundred-and-twentieth round](from-lexperimental.md#the-hundred-and-twentieth-round-13-december-2026-the-showcases-real-places-in-stands). The second was whether a jump of the view elsewhere (a row of a panel, the news, a link), which lets go of what is followed ([the hundred-and-seventeenth round](#the-hundred-and-seventeenth-round-13-december-2026-only-a-right-click-lets-go-of-what-is-followed)), should be held by the follow instead, which would leave the jump doing nothing. It is left as it is, at her word: a jump of the view lets go, as the player asked for it as much as for the train, and menus, windows, Escape and all else but a right click keep the train; to be come back to if she dislikes it.
 
 159. Yes to 1, and for 2, I trust your judgment. We can always come back to it later if we dislike it
+
+### The thirty-fifth batch (13 December 2026)
+
+Lexi's note of later on 13 December, filed unchanged. It answers Cloud Claude's list of next steps after the hundred-and-twentieth round: 1, a tidy-up round of the rounds since the last, the ninety-sixth and the ninety-seventh; 2, the flowers' catalogue rows ([Next](#next-and-worth-considering-12-december-2026) 1); 3, the water, how it works and how it looks (Next 8 and 10); and 4, the missing biota's eighth to eleventh (Next 2 to 5). She chose 1, 2 and 4, in that order; the water waits.
+
+160. 1, 2, and 4
 
 ## Done on the branch
 
