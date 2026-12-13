@@ -1823,6 +1823,8 @@ pub fn kind_colour(kind: &str) -> Color {
         "orders_refused" => Color::srgb(0.70, 0.25, 0.22),
         // a note kept at the window (note.rs)
         "note" => crate::note::NOTE_INK,
+        // the view following a train or an animal (follow.rs)
+        "follow" => Color::srgb(0.24, 0.42, 0.58),
         _ => Color::srgb(0.45, 0.45, 0.45),
     }
 }
@@ -1852,6 +1854,7 @@ pub fn kind_label(kind: &str) -> &'static str {
         "orders" | "orders_refused" => "Your orders",
         "hand" => "By hand",
         "note" => "Your note",
+        "follow" => "The view",
         _ => "News",
     }
 }

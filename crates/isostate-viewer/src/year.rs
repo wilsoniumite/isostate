@@ -963,7 +963,7 @@ pub fn rebuild_year(
                         let bodies: Vec<Entity> = consist
                             .iter()
                             .zip(bodies)
-                            .map(|(&k, (at, rot))| commands.spawn((Mesh3d(ta.mesh_of(k)), MeshMaterial3d(ta.mat.clone()), Transform::from_translation(at).with_rotation(rot), TrainPart)).id())
+                            .map(|(&k, (at, rot))| commands.spawn((Mesh3d(ta.mesh_of(k)), MeshMaterial3d(ta.mat.clone()), Transform::from_translation(at).with_rotation(rot), TrainPart, crate::follow::Followable { what: "train", size: 0.04 })).id())
                             .collect();
                         let couplings: Vec<Entity> = couplings
                             .into_iter()

@@ -181,6 +181,12 @@ enum Step {
     Scroll(f32),
     /// scroll the card of what was clicked down this far
     Card(f32),
+    /// the card a new family game asks its family's name on (Lexi 107, 144), opened for a picture:
+    /// a game nobody is at never asks
+    Naming,
+    /// the view follows the train, animal, boat or cart nearest its middle, as a click on it does
+    /// (follow.rs; Lexi 153)
+    Follow(String),
     Shot(String),
     /// the interface left undrawn, or drawn again (`--bare`, bare.rs)
     Bare(bool),
@@ -408,6 +414,11 @@ fn parse(s: &str) -> Result<Vec<Step>, String> {
             "go" => return Err(format!("{part}: go takes the name of a thing at the showcase, as go:a flat beach")),
             "scroll" => Step::Scroll(num("the pixels")?),
             "card" => Step::Card(num("the pixels")?),
+            "naming" => Step::Naming,
+            "follow" => match arg.trim() {
+                w @ ("train" | "animal" | "boat" | "cart") => Step::Follow(w.to_string()),
+                _ => return Err(format!("{part}: follow takes train, animal, boat or cart")),
+            },
             "shot" if !arg.is_empty() => Step::Shot(arg.to_string()),
             "bare" => match crate::bare::word(arg) {
                 Some(on) => Step::Bare(on),
@@ -1316,6 +1327,29 @@ fn step(world: &mut World, sc: &mut Script) {
                 let mut q = world.query_filtered::<(&mut ScrollPosition, &ComputedNode), With<crate::InspectBody>>();
                 for (mut s, c) in q.iter_mut(world) {
                     ui::scroll_panel(&mut s, c, -px);
+                }
+                frame = true;
+            }
+            Step::Follow(what) => {
+                let at = world.resource::<crate::Orbit>().target;
+                let mut q = world.query::<(Entity, &GlobalTransform, &crate::follow::Followable)>();
+                let near = q.iter(world).filter(|(_, _, f)| f.what == what).min_by(|a, b| a.1.translation().distance(at).total_cmp(&b.1.translation().distance(at))).map(|(e, t, f)| (e, f.what, t.translation()));
+                match near {
+                    Some((e, what, at)) => world.resource_mut::<crate::follow::Following>().take(e, what, at),
+                    None => println!("script: follow: no {what} drawn"),
+                }
+                frame = true;
+            }
+            Step::Naming => {
+                let me = world.get_resource::<crate::family::FamilyView>().and_then(|v| v.player()).map(|p| p.rep.index);
+                match (me, world.get_resource_mut::<crate::naming::Naming>()) {
+                    (Some(me), Some(mut naming)) => {
+                        naming.open_first(me);
+                        if let Some(mut game) = world.get_resource_mut::<Game>() {
+                            game.name_first();
+                        }
+                    }
+                    _ => println!("script: naming: no family of the player's to name (a family game's)"),
                 }
                 frame = true;
             }

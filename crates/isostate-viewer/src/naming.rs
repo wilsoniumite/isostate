@@ -16,8 +16,11 @@
 //! November 2026 a Rename button opened the card);
 //! and, after the Town tool's order is taken, the card opens by itself to name
 //! the town to be (Escape lets the island name it). The card stands under the
-//! clock with the name as typed; Enter puts it in, Escape lets it go. While it
-//! is open the keyboard is the card's: nothing else in the game sees a key.
+//! clock with the name as typed; its Ok or Enter puts it in, Escape lets it go
+//! (Lexi 144: "the whole window should have an Ok instead of only accepting
+//! Enter"; and "Pick your crest" over the crests when a new family game asks
+//! for its family's name). While it is open the keyboard is the card's: nothing
+//! else in the game sees a key.
 //!
 //! What the viewer shows follows the simulation: the game's thread sends the
 //! names with every answer (`Standing::town_names`, `surnames`), and they are
@@ -134,6 +137,12 @@ struct CrestRow;
 /// One crest offered, by its place in `icons::CRESTS`.
 #[derive(Component)]
 struct CrestChoice(usize);
+/// "Pick your crest" over the crests, when a new family game asks for its family's name (Lexi 144).
+#[derive(Component)]
+struct CrestLabel;
+/// The card's Ok, which does what Enter does (Lexi 144).
+#[derive(Component)]
+struct NamingOk;
 
 /// The title of the note on what was clicked (main.rs): a town's name there is typed in place.
 #[derive(Component)]
@@ -149,7 +158,7 @@ pub fn plugin(app: &mut App) {
         .add_systems(Update, (keep_save_name, crest_clicks))
         .add_systems(PostStartup, spawn_card)
         .add_systems(PreUpdate, keys.after(bevy::input::InputSystems).after(crate::tips::escape).before(crate::ui::esc_card).before(crate::note::keys))
-        .add_systems(Update, (open_from_buttons, draw, title_in_place, family_titles, answered, take_names).chain().after(crate::game::pump));
+        .add_systems(Update, (ok_clicks, open_from_buttons, draw, title_in_place, family_titles, answered, take_names).chain().after(crate::game::pump));
 }
 
 fn spawn_card(mut commands: Commands, font: Res<UiFont>, icons: Option<Res<crate::icons::Icons>>) {
@@ -164,7 +173,10 @@ fn spawn_card(mut commands: Commands, font: Res<UiFont>, icons: Option<Res<crate
                         .with_children(|b| {
                             b.spawn((text(f, "", 20.0, INK), NamingField));
                         });
-                    // the crests, each on a little shield, the family's own ringed
+                    // the crests, each on a little shield, the family's own ringed, under their heading
+                    c.spawn((Node { display: Display::None, margin: UiRect::top(Val::Px(4.0)), ..default() }, CrestLabel)).with_children(|l| {
+                        l.spawn(text(f, "Pick your crest", 14.0, INK));
+                    });
                     if let Some(icons) = &icons {
                         c.spawn((Node { column_gap: Val::Px(8.0), margin: UiRect::vertical(Val::Px(2.0)), display: Display::None, ..default() }, CrestRow)).with_children(|row| {
                             for (i, img) in icons.crests.iter().enumerate() {
@@ -183,6 +195,9 @@ fn spawn_card(mut commands: Commands, font: Res<UiFont>, icons: Option<Res<crate
                         });
                     }
                     c.spawn((text(f, "", 12.0, MUTED), NamingFoot));
+                    c.spawn(Node { justify_content: JustifyContent::End, margin: UiRect::top(Val::Px(2.0)), ..default() }).with_children(|row| {
+                        crate::ui::small_button(row, f, "Ok", NamingOk);
+                    });
                 });
         });
 }
@@ -221,19 +236,7 @@ fn keys(mut typed: MessageReader<KeyboardInput>, mut keys: ResMut<ButtonInput<Ke
                 naming.version += 1;
             }
             Key::Enter => {
-                let name = naming.typed.trim().to_string();
-                if let Some(target) = naming.target.take() {
-                    if !name.is_empty() {
-                        match target {
-                            Target::Town(town) => out.0 = Some(Edit::RenameTown { town, name }),
-                            Target::Family(family) => out.0 = Some(Edit::RenameFamily { family, name }),
-                            Target::Ordered => out.0 = Some(Edit::NameOrderedTown { name }),
-                            Target::Save => out.1 = Some(name),
-                            Target::Crest => {}
-                        }
-                    }
-                }
-                naming.version += 1;
+                put_in(&mut naming, &mut out);
                 break;
             }
             Key::Escape => {
@@ -245,6 +248,32 @@ fn keys(mut typed: MessageReader<KeyboardInput>, mut keys: ResMut<ButtonInput<Ke
         }
     }
     keys.reset_all();
+}
+
+/// The name as typed put in, by Enter or the card's Ok, and the card closed: nothing is put in
+/// for a name left empty, nor on the card that only offers the crests (a crest is kept as it is
+/// clicked).
+fn put_in(naming: &mut Naming, out: &mut Outgoing) {
+    let name = naming.typed.trim().to_string();
+    if let Some(target) = naming.target.take() {
+        if !name.is_empty() {
+            match target {
+                Target::Town(town) => out.0 = Some(Edit::RenameTown { town, name }),
+                Target::Family(family) => out.0 = Some(Edit::RenameFamily { family, name }),
+                Target::Ordered => out.0 = Some(Edit::NameOrderedTown { name }),
+                Target::Save => out.1 = Some(name),
+                Target::Crest => {}
+            }
+        }
+    }
+    naming.version += 1;
+}
+
+/// The card's Ok does what Enter does.
+fn ok_clicks(q: Query<&Interaction, (Changed<Interaction>, With<NamingOk>)>, mut naming: ResMut<Naming>, mut out: ResMut<Outgoing>) {
+    if q.iter().any(|i| *i == Interaction::Pressed) && naming.target.is_some() && !naming.inline {
+        put_in(&mut naming, &mut out);
+    }
 }
 
 /// A name put in: an edit to be sent to the game's thread, or the saved game's name to be kept.
@@ -356,6 +385,7 @@ fn draw(
     mut boxes: Query<&mut Node, (With<NamingBox>, Without<CrestRow>)>,
     mut rows: Query<&mut Node, (With<CrestRow>, Without<NamingBox>)>,
     mut faces: Query<&mut Node, (With<NamingFace>, Without<NamingBox>, Without<CrestRow>)>,
+    mut label: Query<&mut Node, (With<CrestLabel>, Without<NamingFace>, Without<NamingBox>, Without<CrestRow>)>,
     mut choices: Query<(&CrestChoice, &mut BorderColor, &mut BackgroundColor)>,
     mut root: Query<&mut Visibility, With<NamingCard>>,
     mut title: Query<&mut Text, (With<NamingTitle>, Without<NamingField>, Without<NamingFoot>)>,
@@ -379,6 +409,10 @@ fn draw(
     for mut n in &mut rows {
         n.display = if crests { Display::Flex } else { Display::None };
     }
+    // (the card that only offers the crests says so in its title)
+    for mut n in &mut label {
+        n.display = if naming.first { Display::Flex } else { Display::None };
+    }
     for mut n in &mut faces {
         n.width = if crests { Val::Px(CREST_CARD_WIDTH) } else { Val::Auto };
     }
@@ -394,13 +428,13 @@ fn draw(
         *bg = BackgroundColor(if chosen { accent } else { MUTED });
     }
     let (head, said) = match target {
-        Target::Town(t) => (format!("Rename {}", data.r.header.towns.get(t).map_or("the town", |x| x.name.as_str())), "Enter gives it the name; Escape leaves it as it is."),
+        Target::Town(t) => (format!("Rename {}", data.r.header.towns.get(t).map_or("the town", |x| x.name.as_str())), "Ok or Enter gives it the name; Escape leaves it as it is."),
         Target::Family(f) => (
             format!("Rename the {} family", fam.as_ref().and_then(|v| v.families.iter().find(|r| r.rep.index == f)).map_or("", |r| r.rep.surname.as_str())),
-            "Enter gives them the name; Escape leaves it as it is.",
+            "Ok or Enter gives them the name; Escape leaves it as it is.",
         ),
-        Target::Ordered => ("Name the new town".to_string(), "Enter gives it the name; Escape lets the game name it."),
-        Target::Save => ("Rename the game".to_string(), "Enter gives it the name; Escape leaves it as it is."),
+        Target::Ordered => ("Name the new town".to_string(), "Ok or Enter gives it the name; Escape lets the game name it."),
+        Target::Save => ("Rename the game".to_string(), "Ok or Enter gives it the name; Escape leaves it as it is."),
         Target::Crest => ("Choose your family's crest".to_string(), ""),
     };
     let bear = crate::icons::CREST_NAMES[own].to_lowercase();
@@ -408,7 +442,7 @@ fn draw(
     let (head, said) = match (naming.first, target) {
         (true, Target::Family(f)) => {
             let surname = fam.as_ref().and_then(|v| v.families.iter().find(|r| r.rep.index == f)).map_or(String::new(), |r| r.rep.surname.clone());
-            ("Name your family".to_string(), format!("The game calls them the {surname} family. Type a name and press Enter, or Escape to keep it. They bear {bear}: click a crest for another."))
+            ("Name your family".to_string(), format!("The game calls them the {surname} family. Type a name and press Ok or Enter, or Escape to keep it. They bear {bear}."))
         }
         (_, Target::Crest) => (head, format!("They bear {bear}. Click another for them to bear; Escape leaves it as it is.")),
         _ => (head, said.to_string()),
@@ -593,5 +627,34 @@ mod tests {
         assert_eq!(former.now("The Ashworth family's seat"), "The Hale family's seat");
         // (a name that only begins the same is left)
         assert_eq!(former.now("the Fairfaxes"), "the Fairfaxes");
+    }
+
+    /// Lexi 144: "In the "name your family" window there should be a "Pick your crest" text above
+    /// the crests, and the whole window should have an Ok instead of only accepting Enter".
+    #[test]
+    fn the_naming_card_has_its_crests_heading_and_an_ok_that_puts_the_name_in() {
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, bevy::asset::AssetPlugin::default())).init_asset::<Font>();
+        app.insert_resource(crate::UiFont(Handle::default())).init_resource::<Naming>().init_resource::<Outgoing>().add_systems(Startup, spawn_card).add_systems(Update, ok_clicks);
+        app.update();
+        let world = app.world_mut();
+        // the heading, over the crests' row and folded away until a new family game asks
+        let (label, shown) = world.query_filtered::<(Entity, &Node), With<CrestLabel>>().single(world).map(|(e, n)| (e, n.display)).unwrap();
+        assert_eq!(shown, Display::None);
+        let words: Vec<String> = world.query::<(&Text, &ChildOf)>().iter(world).filter(|(_, c)| c.parent() == label).map(|(t, _)| t.0.clone()).collect();
+        assert_eq!(words, ["Pick your crest"]);
+        // Ok does what Enter does: the name as typed put in, and the card closed
+        world.resource_mut::<Naming>().open(Target::Town(2), "Ashby");
+        let ok = world.query_filtered::<Entity, With<NamingOk>>().single(world).unwrap();
+        world.entity_mut(ok).insert(Interaction::Pressed);
+        app.update();
+        assert_eq!(app.world().resource::<Outgoing>().0, Some(Edit::RenameTown { town: 2, name: "Ashby".into() }));
+        assert!(!app.world().resource::<Naming>().typing());
+        // and nothing is put in for a name left empty
+        let mut naming = Naming::default();
+        let mut out = Outgoing::default();
+        naming.open(Target::Ordered, "  ");
+        put_in(&mut naming, &mut out);
+        assert!(out.0.is_none() && naming.target.is_none());
     }
 }
