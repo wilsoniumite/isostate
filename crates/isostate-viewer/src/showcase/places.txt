@@ -10,9 +10,9 @@ animals        winter winter winter summer summer summer summer summer summer su
 broadleaves      bare   bare   bare   bare   bare   leaf   leaf   leaf   turn   bare   bare   bare
 the ground: fresh 43%, dry 27%, rock 15%, moist 10%, shore 2%, wet 2%, of 12361 slots
 plants, 9857 of them:
-  spruce 39%
+  spruce 40%
   pine 29%
-  birch 6%
+  birch 5%
   bracken 4%
   juniper 2%
   grey alder 1%
@@ -24,7 +24,7 @@ animals, one drawn for 10:
   moose 83 in summer, 82 in winter
   roe deer 90 in summer, 73 in winter
   fox 31 in summer, 31 in winter
-  mountain hare 260 in summer, 243 in winter
+  mountain hare 260 in summer, 244 in winter
 each kind of ground: what covers it as it grows, and of every hundred slots how many grow each plant
   rock (15%): rock 77%, heath 10%, meadow 9%, woodland 5%; greening with the broadleaves 0.05
     pine 23, juniper 10, bracken 9, birch 6; under the trees: male and lady ferns 1
@@ -53,16 +53,16 @@ in flower        0.00   0.00   0.00   0.54   0.82   0.01   0.00   0.00   0.00   
 the ground: fresh 40%, dry 27%, rock 17%, moist 12%, shore 3%, wet 1%, of 7940 slots
 plants, 7120 of them:
   oak 33%
-  ash 23%
+  ash 24%
   beech 11%
   birch 8%
-  yew 4%
   gorse and broom 3%
   alder 3%
   bracken 2%
-  hawthorn 1%
+  yew 2%
   juniper 1%
   willow 1%
+  hawthorn 1%
   grey and goat willows 1%
   bog shrubs 1%
 under the trees, 3022 more:
@@ -72,7 +72,7 @@ under the trees, 3022 more:
 animals, one drawn for 10:
   roe deer 63 the year round
   fox 20 the year round
-  rabbit 927 the year round
+  rabbit 922 the year round
   brown hare 51 the year round
 each kind of ground: what covers it as it grows, and of every hundred slots how many grow each plant
   rock (17%): meadow 37%, rock 37%, woodland 13%, heath 12%, moss 1%; greening with the broadleaves 0.13, the flower 0.00
@@ -100,12 +100,12 @@ animals         rains  rains  rains  rains  rains    dry    dry    dry  rains  r
 broadleaves      leaf   leaf   leaf   leaf   leaf   turn   gold   bare   bare   leaf   leaf   leaf
 the ground: dry 33%, fresh 29%, rock 20%, moist 15%, shore 3%, wet 1%, of 7436 slots
 plants, 4996 of them:
-  atlantic forest 32%
+  atlantic forest 33%
   candeia 10%
   canela-de-ema 8%
   southern bracken 6%
-  cerrado tree 5%
-  ipê 4%
+  cerrado tree 4%
+  ipê 3%
   macaúba and jerivá 2%
   tree fern 1%
   embaúba 1%
@@ -139,16 +139,16 @@ broadleaves      bare   bare   bare   leaf   leaf   leaf   leaf   leaf   leaf   
 the ground: fresh 54%, dry 29%, rock 8%, moist 6%, shore 3%, wet 0%, of 11681 slots
 plants, 10381 of them:
   oak and hickory 39%
-  red maple and black cherry 21%
-  sugar maple and beech 12%
-  tulip tree 9%
+  red maple and black cherry 22%
+  tulip tree 11%
+  sugar maple and beech 10%
   bracken 3%
   hemlock 1%
   silver maple and box-elder 1%
   sycamore and cottonwood 1%
   common juniper and red cedar 1%
-  black willow 1%
   pussy, bebb and sandbar willows 1%
+  black willow 1%
 under the trees, 1501 more:
   rosebay and mountain laurel 10%
   christmas, cinnamon and ostrich ferns 2%
@@ -186,20 +186,20 @@ in flower        0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.20   
 the ground: fresh 63%, dry 18%, rock 9%, moist 7%, shore 2%, wet 1%, of 8625 slots
 plants, 2791 of them:
   messmate and scentbark 7%
-  manna gum and candlebark 6%
-  peppermints 5%
+  peppermints 6%
+  manna gum and candlebark 5%
   southern bracken 4%
-  silver and black wattle 3%
-  swamp gum and yarra gum 3%
+  silver and black wattle 4%
   sheoaks 2%
+  swamp gum and yarra gum 2%
   blackwood 2%
-under the trees, 48 more:
+under the trees, 59 more:
   hard and shield ferns 1%
 animals, one drawn for 10:
   fox 22 the year round
   eastern grey kangaroo 1142 the year round
   swamp wallaby 385 the year round
-  koala 176 the year round
+  koala 182 the year round
   common wombat 13 the year round
   echidna 121 the year round
   rabbit 1267 the year round
@@ -232,16 +232,16 @@ plants, 5994 of them:
   gewa 36%
   sundari 21%
   goran 14%
-  passur and kankra 10%
-  baen 6%
+  passur and kankra 12%
+  baen 5%
   golpata 3%
-  keora 3%
+  keora 2%
   hental 1%
 animals, one drawn for 10:
-  otter 79 the year round, every one drawn
-  chital 540 the year round
+  otter 80 the year round, every one drawn
+  chital 538 the year round
   wild boar 359 the year round
-  rhesus macaque 792 the year round
+  rhesus macaque 790 the year round
   fishing cat 149 the year round, every one drawn
   water monitor 269 the year round
 each kind of ground: what covers it as it grows, and of every hundred slots how many grow each plant
@@ -311,9 +311,9 @@ plants, 3428 of them:
   fever tree 1%
   sausage tree 1%
   whistling thorn 1%
+  candelabra tree 1%
   gum arabic and hook thorn 1%
   sycamore fig 1%
-  candelabra tree 1%
   rock figs 1%
   wild date palm 1%
 animals, one drawn for 10:
@@ -358,22 +358,22 @@ animals           low    low   high   high   high   high   high   high    low   
 broadleaves      leaf   leaf   leaf   leaf   leaf   leaf   gold   bare   bare   bare   bare   leaf
 the ground: fresh 37%, dry 29%, wet 23%, rock 6%, shore 3%, moist 3%, of 14474 slots
 plants, 12549 of them:
-  matamatá and abiurana 60%
+  matamatá and abiurana 59%
   arapari and macacarecuia 9%
-  patauá and bacaba 4%
+  patauá and bacaba 6%
+  buriti 4%
   embaúba 3%
-  buriti 3%
   angelim and piquiá 2%
   açaí 2%
-  capitari 1%
+  capitari 2%
   samaúma 1%
   jauari 1%
 animals, one drawn for 10:
   capybara 52 at low water, 7 at high water
   pied tamarin 451 at low water, 451 at high water
   red howler 429 at low water, 429 at high water
-  squirrel monkey 856 at low water, 856 at high water
-  sloth 1036 at low water, 1036 at high water
+  squirrel monkey 971 at low water, 971 at high water
+  sloth 1033 at low water, 1033 at high water
   agouti 852 at low water, 735 at high water
   collared peccary 347 at low water, 283 at high water
   spectacled caiman 279 at low water, 32 at high water
@@ -406,7 +406,7 @@ its flower: halimium, the place suiting it 1.00
 in flower        0.31   0.98   0.90   0.18   0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.00
 the ground: wet 41%, fresh 38%, moist 10%, dry 9%, shore 2%, of 15067 slots
 plants, 6092 of them:
-  mediterranean pine 13%
+  mediterranean pine 14%
   halimium and rosemary 11%
   lentisk 6%
   phoenician juniper 2%
@@ -529,11 +529,11 @@ its flower: luobuma, the place suiting it 1.00
 in flower        0.00   0.00   0.00   0.00   0.20   1.00   0.48   0.00   0.00   0.00   0.00   0.00
 the ground: fresh 60%, moist 22%, dry 17%, shore 1%, wet 0%, rock 0%, of 19345 slots
 plants, 6586 of them:
-  desert poplar 9%
+  desert poplar 10%
   camelthorn 9%
-  saltcedar 6%
-  saxaul 4%
+  saltcedar 5%
   nitre bush and saltworts 4%
+  saxaul 4%
   licorice and salt tree 1%
   calligonum 1%
   russian olive 1%
@@ -573,13 +573,13 @@ in flower        0.00   0.00   0.00   0.00   0.00   0.50   0.50   0.00   0.00   
 the ground: fresh 64%, dry 16%, moist 13%, rock 6%, shore 1%, wet 0%, of 22666 slots
 plants, 18750 of them:
   teak 23%
-  ain, dhaura and bija 19%
+  ain, dhaura and bija 21%
   bamboo 15%
-  tendu and bhirra 9%
-  palash 5%
+  tendu and bhirra 8%
   mahua 5%
   kulu and salai 4%
-  arjun and jamun 3%
+  palash 4%
+  arjun and jamun 2%
   semal 1%
   sunt 1%
 animals, one drawn for 10:

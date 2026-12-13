@@ -238,12 +238,11 @@ struct OnGround {
 pub struct Woods<'a> {
     field: &'a Field,
     cat: &'a Catalogue,
-    tall: Vec<bool>,
+    standing: Standing,
     /// each plant's outline, where it is drawn so (`PLAIN`)
     outline: Vec<Option<Outline>>,
     known: HashMap<(usize, usize), OnGround>,
     lives: HashMap<usize, bool>,
-    stands: Stands,
 }
 
 /// A plant's model at size 1 (`isostate_gen::flora::plant`).
@@ -266,7 +265,7 @@ pub fn vertices(form: Form, pal: &Palette) -> usize {
 }
 
 /// Pick one of these by a number from 0 to 1, each as often as its share.
-fn choose(of: &[(usize, f32)], coin: f32) -> Option<usize> {
+pub fn choose(of: &[(usize, f32)], coin: f32) -> Option<usize> {
     let all: f32 = of.iter().map(|&(_, s)| s).sum();
     if all <= 0.0 {
         return None;
@@ -321,6 +320,27 @@ fn kind_coin(st: &Stands, (u, v): (u32, u32), coin: f32) -> f32 {
     draw(2 + which)
 }
 
+/// Which of a catalogue's plants are trees (`TALL`), and how the trees stand together (`Stands`):
+/// what a game's woods (`Woods`) and the showcase's real places (showcase/wilds.rs `each_slot`)
+/// share.
+pub struct Standing {
+    pub stands: Stands,
+    pub tall: Vec<bool>,
+}
+
+impl Standing {
+    pub fn of(cat: &Catalogue, lk: &Look) -> Standing {
+        let tall = cat.plants.iter().map(|p| height(p.form, lk) * 0.5 * (p.size[0] + p.size[1]) >= TALL).collect();
+        Standing { stands: lk.stands, tall }
+    }
+
+    /// The number a tree at a spot (in cells) picks its plant by, from a number of its own: of
+    /// its stand's kinds (`stand_at`, `kind_coin`).
+    pub fn coin_at(&self, (x, z): (f32, f32), coin: f32) -> f32 {
+        kind_coin(&self.stands, stand_at(&self.stands, x, z), coin)
+    }
+}
+
 impl<'a> Woods<'a> {
     /// What a game's land grows, if it is a planet's (its field has years of the leaves:
     /// conditions.rs `of_land`); none on the island of old and on the showcase.
@@ -328,9 +348,8 @@ impl<'a> Woods<'a> {
         if field.leaf.of.is_empty() {
             return None;
         }
-        let tall = cat.plants.iter().map(|p| height(p.form, lk) * 0.5 * (p.size[0] + p.size[1]) >= TALL).collect();
         let outline = cat.plants.iter().map(|p| (vertices(p.form, lk) > PLAIN).then(|| Outline::of(p.form, lk))).collect();
-        Some(Woods { field, cat, tall, outline, known: HashMap::new(), lives: HashMap::new(), stands: lk.stands })
+        Some(Woods { field, cat, standing: Standing::of(cat, lk), outline, known: HashMap::new(), lives: HashMap::new() })
     }
 
     /// The place at a spot (in cells), as ragged as the ground's colours (`Field::ragged_place_at`).
@@ -339,7 +358,7 @@ impl<'a> Woods<'a> {
     }
 
     fn ground(&mut self, place: usize, site: Site) -> &OnGround {
-        let (cat, tall) = (self.cat, &self.tall);
+        let (cat, tall) = (self.cat, &self.standing.tall);
         let c = self.field.places[place].climate();
         let lives = *self.lives.entry(place).or_insert_with(|| Site::ALL.into_iter().any(|s| cat.living_kept_on(&c, s).iter().any(|&ch| ch > 0.0)));
         self.known.entry((place, site.index())).or_insert_with(|| {
@@ -358,8 +377,8 @@ impl<'a> Woods<'a> {
     /// 1): of its stand's kinds (`stand_at`, `kind_coin`), each one of the tall plants that grow on
     /// its ground, each as often as it grows there, or, where none does, one of the low.
     pub fn tree(&mut self, place: usize, site: Site, (x, z): (f32, f32), coin: f32) -> Grows {
-        let st = self.stands;
-        self.tall_or_low(place, site, kind_coin(&st, stand_at(&st, x, z), coin))
+        let coin = self.standing.coin_at((x, z), coin);
+        self.tall_or_low(place, site, coin)
     }
 
     /// One of the tall plants that grow on a kind of ground at a place, by a number from 0 to 1,
@@ -540,10 +559,10 @@ mod tests {
         let field = land_of(&["Coalbrookdale"]);
         let w = Woods::of(&field, cat, &look).unwrap();
         for n in ["oak", "spruce", "acacia", "palm", "rainforest giant", "date palm", "sundari"] {
-            assert!(w.tall[plant_named(n)], "{n} is low");
+            assert!(w.standing.tall[plant_named(n)], "{n} is low");
         }
         for n in ["dwarf willow and birch", "bog shrubs", "heath and gorse", "halimium and rosemary"] {
-            assert!(!w.tall[plant_named(n)], "{n} is tall");
+            assert!(!w.standing.tall[plant_named(n)], "{n} is tall");
         }
         assert!(Woods::of(&Field::new(4, 4), cat, &look).is_none());
     }
@@ -560,7 +579,7 @@ mod tests {
         let mut w = Woods::of(&field, cat, &look).unwrap();
         for (place, site) in [(0, Site::Fresh), (0, Site::Wet), (1, Site::Fresh)] {
             let shares = shares_of(&cat.living_kept_on(&field.places[place].climate(), site));
-            let any_tall = shares.iter().enumerate().any(|(i, &s)| s > 0.0 && w.tall[i]);
+            let any_tall = shares.iter().enumerate().any(|(i, &s)| s > 0.0 && w.standing.tall[i]);
             let mut count = vec![0usize; cat.plants.len()];
             // a tree to a stand, each well apart from the last
             let n = 20000;
@@ -568,11 +587,11 @@ mod tests {
                 let (at, coin) = ((1.37 * i as f32 + 0.2, 0.5), (i as f32 * 0.618_034).fract());
                 let Grows::Plant { plant, place: on } = w.tree(place, site, at, coin) else { panic!("nothing grows on {site:?} at {}", field.places[place].name) };
                 assert_eq!(on, place);
-                assert!(shares[plant] > 0.0 && w.tall[plant] == any_tall, "{} on {site:?}", cat.plants[plant].name);
+                assert!(shares[plant] > 0.0 && w.standing.tall[plant] == any_tall, "{} on {site:?}", cat.plants[plant].name);
                 assert_eq!(w.tree(place, site, at, coin), Grows::Plant { plant, place });
                 count[plant] += 1;
             }
-            let all: f32 = shares.iter().enumerate().filter(|&(i, _)| w.tall[i] == any_tall).map(|(_, s)| s).sum();
+            let all: f32 = shares.iter().enumerate().filter(|&(i, _)| w.standing.tall[i] == any_tall).map(|(_, s)| s).sum();
             for (i, &c) in count.iter().enumerate().filter(|&(_, &c)| c > 0) {
                 let want = shares[i] / all;
                 assert!((c as f32 / n as f32 - want).abs() < 0.015, "{}: {c} of {n} for a share of {want}", cat.plants[i].name);
@@ -581,7 +600,7 @@ mod tests {
                 assert!(!any_tall, "Svalbard grows trees");
             }
             if let Grows::Plant { plant, .. } = w.bush(place, site, 0.5) {
-                assert!(!w.tall[plant]);
+                assert!(!w.standing.tall[plant]);
             }
         }
     }
@@ -598,8 +617,8 @@ mod tests {
         let field = land_of(&["Coalbrookdale"]);
         let mut w = Woods::of(&field, cat, &look).unwrap();
         let shares = shares_of(&cat.living_kept_on(&field.places[0].climate(), Site::Fresh));
-        let all: f32 = shares.iter().enumerate().filter(|&(i, _)| w.tall[i]).map(|(_, s)| s).sum();
-        let p: Vec<f32> = shares.iter().enumerate().filter(|&(i, &s)| s > 0.0 && w.tall[i]).map(|(_, s)| s / all).collect();
+        let all: f32 = shares.iter().enumerate().filter(|&(i, _)| w.standing.tall[i]).map(|(_, s)| s).sum();
+        let p: Vec<f32> = shares.iter().enumerate().filter(|&(i, &s)| s > 0.0 && w.standing.tall[i]).map(|(_, s)| s / all).collect();
         assert!(p.len() >= 3, "{} trees", p.len());
         let twice: f32 = p.iter().map(|s| s * s).sum();
         // all three different: six ways round, each of three different trees

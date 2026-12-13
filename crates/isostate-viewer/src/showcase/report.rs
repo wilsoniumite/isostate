@@ -7,7 +7,6 @@
 
 use std::fmt::Write;
 
-use isostate_gen::Palette;
 
 use super::fair::Fair;
 use crate::living::{middle_of, Catalogue, Climate, Cover, Leafing, Place, Site};
@@ -17,13 +16,13 @@ const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Au
 
 /// The report: a part for each real place, in the map's order, one for the land of biomes, and
 /// one for the catalogue's stations, where it has any.
-pub fn places(fair: &Fair, cat: &Catalogue, pal: &Palette, g: &crate::world::Ground) -> String {
+pub fn places(fair: &Fair, cat: &Catalogue, lk: &crate::look::Look, g: &crate::world::Ground) -> String {
     use rayon::prelude::*;
     // each place's part grown and written on its own, and the parts set down in the map's order
     let parts: Vec<String> = fair.wilds.par_iter().map(|w| {
         let mut out = String::new();
         let place = &cat.places[w.place];
-        let grown = super::wilds::grow(w, cat, pal, g);
+        let grown = super::wilds::grow(w, cat, lk, g);
         let [first, lean, year] = super::wilds::keep(w, cat, g, &grown);
         let land: usize = grown.sites.iter().sum();
         let _ = writeln!(out, "== {}", w.name);
@@ -53,7 +52,7 @@ pub fn places(fair: &Fair, cat: &Catalogue, pal: &Palette, g: &crate::world::Gro
         let _ = writeln!(out, "== The land of biomes");
         let ground = |x: f32, z: f32| crate::world::height_at(g, x, z).max(0.0);
         for d in &land.districts {
-            let (_, counts) = super::biomes::plants(d, cat, pal, &ground);
+            let (_, counts) = super::biomes::plants(d, cat, lk, &ground);
             let slots = d.across().pow(2);
             let _ = writeln!(out, "{}: {}", d.name(cat), super::biomes::what_grows(cat, &counts, slots).join(", "));
         }
@@ -248,8 +247,8 @@ mod tests {
             let fair = super::super::fair::plan(&m, &look.palette);
             let r = super::super::replay(&m, &fair);
             let mut g = crate::world::build_ground(&r);
-            super::super::lay_ground(&fair, &mut g, &r);
-            let report = places(&fair, Catalogue::standard(), &look.palette, &g);
+            super::super::lay_ground(&fair, &mut g, &r, &look);
+            let report = places(&fair, Catalogue::standard(), &look, &g);
             (fair, report)
         })
     }

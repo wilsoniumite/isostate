@@ -275,7 +275,7 @@ fn grow_wilds(mut commands: Commands, show: Res<Showcase>, font: Res<UiFont>, da
         use rayon::prelude::*;
         show.fair.wilds.par_iter().map(|w| {
             let started = std::time::Instant::now();
-            let grown = super::wilds::grow(w, cat, &look.0.palette, &data.g);
+            let grown = super::wilds::grow(w, cat, &look.0, &data.g);
             let herds = super::wilds::keep(w, cat, &data.g, &grown);
             (grown, herds, started.elapsed())
         }).collect()

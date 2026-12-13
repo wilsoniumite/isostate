@@ -1412,10 +1412,10 @@ fn main() {
     if let Some(show) = &showing {
         // the swatches squared, and the land of biomes' and the real places' ground from their
         // conditions
-        showcase::lay_ground(&show.fair, &mut g, &r);
+        showcase::lay_ground(&show.fair, &mut g, &r, &look);
         // the report of the real places asks for nothing more of the ground than that
         if args.places {
-            print!("{}", showcase::report::places(&show.fair, living::Catalogue::standard(), &look.palette, &g));
+            print!("{}", showcase::report::places(&show.fair, living::Catalogue::standard(), &look, &g));
             std::process::exit(0);
         }
     } else if let Some(cells) = r.land.as_ref().and_then(|l| l.living.clone()) {
