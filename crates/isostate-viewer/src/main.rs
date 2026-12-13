@@ -75,6 +75,8 @@ mod showcase;
 mod start_page;
 mod take_back;
 mod naming;
+// a click on a train or an animal follows it (follow.rs; Lexi 153)
+mod follow;
 mod window_memory;
 // the program's icon on its windows, on Windows (window_icon.rs; build.rs puts it in the program)
 mod window_icon;
@@ -2012,7 +2014,9 @@ struct ShotPlanArgs {
 /// only by way of `game::next_clicks`, which comes after the pump in its chain
 /// and runs before `time_input`. A test holds it.
 fn year_systems(app: &mut App) {
-    app.add_systems(Update, (ui::ui_hover, time_input, advance_time, rebuild_year, handover::feed, move_trains, seasons, camera_input, apply_camera, tree_fade::follow_camera, labels, toasts, toast_clicks, close_note, pick, label_clicks, inspect_panel).chain());
+    app.add_systems(Update, (ui::ui_hover, time_input, advance_time, rebuild_year, handover::feed, move_trains, seasons, camera_input, apply_camera, tree_fade::follow_camera, labels, toasts, toast_clicks, close_note, follow::click, pick, label_clicks, inspect_panel).chain());
+    // the view kept on a train or an animal clicked (follow.rs; Lexi 153)
+    follow::plugin(app);
 }
 
 // ------------------------------------------------------------------ world setup
@@ -2759,6 +2763,7 @@ fn camera_input(
     mut windows: Query<(&mut Window, &mut bevy::window::CursorOptions), With<bevy::window::PrimaryWindow>>,
     cams: Query<&Camera, With<MainCam>>,
     plan: Option<Res<ShotPlan>>,
+    following: Option<Res<follow::Following>>,
 ) {
     let dt = time.delta_secs();
     // (with the brush in hand a drag with the left button paints, ground.rs; Shift, Ctrl or Alt
@@ -2844,8 +2849,9 @@ fn camera_input(
     };
     if lines != 0.0 && !ui.hover {
         // the wheel draws in on the spot under the pointer, which stays under it (Lexi 2);
-        // with Shift held it draws in on the middle of the view, as it always did
-        let shift = keys.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight]);
+        // with Shift held it draws in on the middle of the view, as it always did, and so it does
+        // on a train or an animal the view follows (follow.rs)
+        let shift = keys.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight]) || following.is_some_and(|f| f.on());
         let spot = match (cam, pointer) {
             (Some(cam), Some(at)) if !shift => orbit_ray(&o, cam, at).and_then(|r| ground_hit(&data.g, r)).map(|p| (cam, at, p)),
             _ => None,

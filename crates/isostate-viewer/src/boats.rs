@@ -128,6 +128,7 @@ fn place(mut commands: Commands, tl: Res<Timeline>, data: Res<Data>, assets: Opt
                 Transform::from_translation(Vec3::new(centre.x, 0.0, centre.y)),
                 bevy::light::NotShadowCaster,
                 Boat { centre, radius, angle: seed * std::f32::consts::TAU, speed: 0.10 + 0.06 * seed, seed },
+                crate::follow::Followable { what: "boat", size: 0.03 },
             ));
         }
     }
