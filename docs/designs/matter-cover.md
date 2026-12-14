@@ -170,7 +170,7 @@ History's deep tunnels, from their Wikipedia pages, set beside the card; none ga
   name.
 - **The first Gotthard** (1872 to 1880 to the breakthrough, 15 km; its page gives no cover, so the card is read
   at 1,000 m as a stand-in): 8 years against the card's 5.1, by shafts. The real tunnel was driven from its two
-  portals, which on the card take 14.5 years with machine drills; the ruler sits between.
+  portals, which at the card's machine-drill pace would take 10.9 years for its 15 km; the ruler sits between.
 - **The Gotthard base tunnel** (1999 to 2011, 57 km, 2,450 m of cover, 46 C inside the mountain unventilated):
   the card in 2000, at its longest, 20 km, 0.3 hand-months a metre and 1.4 years by machine bore, against its 11.4
   years. The card's machine pace (a fifth of a best week) is far faster than an average through mixed Alpine rock.
