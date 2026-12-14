@@ -810,6 +810,15 @@ pub struct Plant {
     /// the ground under it is its form's habit's (`habit`), as a fern of the woods' floor stands on
     /// its tree's floor
     pub evergreen: f32,
+    /// how much water the ground holds where its roots reach, mm, where its form sheds its leaves
+    /// and the catalogue says so (`roots`; `Leafing::STORE`, as a metre of loam holds, for the
+    /// rest): where it sheds them in its place's dry season it turns as that store empties
+    /// (`Place::leaves_by`), so that a tree whose roots reach deep holds its leaves longer into
+    /// the dry season than the trees round it, and comes into leaf again later, once the rains
+    /// have filled the deeper ground (Pink 3: Tadoba's teak, brown from November and bare from
+    /// February to the rains, where the ipê of Ouro Preto's dry season is bare in August). A year
+    /// of its own, as `evergreen` is, and only the drawing reads it
+    pub roots: f32,
 }
 
 /// When a plant drawn with its flowers or its fruit (flora.rs `Form::blossoms`), or a flower of the
@@ -1466,10 +1475,7 @@ impl Place {
     /// for a few weeks about March, before it flowers), and as far as it is a desert's, whose
     /// river waters its floodplain (`Climate::desert`: Cairo's trees stand on it, in leaf).
     pub fn leafing(&self) -> Option<Leafing> {
-        match self.leaves() {
-            Leaves::Year(year) => Some(year),
-            _ => None,
-        }
+        self.leaves().most()
     }
 
     /// Whether its broadleaves keep their leaves the year round (`leafing`): its cold and its dry
@@ -1487,22 +1493,28 @@ impl Place {
     /// the rains fill it again (`Leafing::WET`). None where it never runs low enough to turn them.
     #[cfg(test)]
     pub fn dry_year(&self) -> Option<Leafing> {
-        match self.leaf_year(1.0, 0.0) {
-            Leaves::Year(year) => Some(year),
-            _ => None,
-        }
+        self.leaf_year(1.0, 0.0, Leafing::STORE).most()
     }
 
     fn leaves(&self) -> Leaves {
+        self.leaves_by(Leafing::STORE)
+    }
+
+    /// Its broadleaves through the year (`leafing`), those whose roots reach a store of water of
+    /// `roots` mm (`Plant::roots`; `Leafing::STORE` the most of them): each tree by its year, or
+    /// where the year has two lows about as low, by the year from the one or from the other
+    /// (`Leaves::tree`).
+    pub fn leaves_by(&self, roots: f32) -> Leaves {
         let coldest = self.temperature.iter().cloned().fold(f32::MAX, f32::min);
         let mild = smoothstep(Leafing::MILD[0], Leafing::MILD[1], coldest);
         let watered = if self.tides { 1.0 } else { self.climate().desert };
-        self.leaf_year(mild, watered)
+        self.leaf_year(mild, watered, roots)
     }
 
     /// Its broadleaves' year, `mild` (0 to 1) by its dry season and the rest by its cold, its
-    /// ground `watered` so far the year round (`leafing`).
-    fn leaf_year(&self, mild: f32, watered: f32) -> Leaves {
+    /// ground `watered` so far the year round, their roots reaching a store of `roots` mm
+    /// (`leafing`).
+    fn leaf_year(&self, mild: f32, watered: f32, roots: f32) -> Leaves {
         let coldest = self.temperature.iter().cloned().fold(f32::MAX, f32::min);
         let warmest = self.temperature.iter().cloned().fold(f32::MIN, f32::max);
         let [out_below, turn_below, gold_below, bare_below] = Leafing::SHORT.map(|d| warmest - d);
@@ -1518,7 +1530,7 @@ impl Place {
         let [w_out, w_turn, w_gold, w_bare] = Leafing::WET;
         let by_cold = |t: f32| ((t - bare) / (turn - bare)).min(Leafing::CAP);
         let by_store = |s: f32| ((s - w_bare) / (w_turn - w_bare)).min(Leafing::CAP);
-        let store = self.store_year();
+        let store = self.store_year_of(roots);
         let drive = |phase: f32| {
             let cold = by_cold(self.temperature_at(phase));
             let dry = by_store(year_at(&store, phase));
@@ -1533,17 +1545,24 @@ impl Place {
     /// 0 to 1: each month's rain going in and its evaporation (Thornthwaite's, as `Climate::of`
     /// works it out) coming out.
     pub fn store_year(&self) -> [f32; 12] {
+        self.store_year_of(Leafing::STORE)
+    }
+
+    /// How full a store of water of `full` mm is in the middle of each month, as `store_year`'s:
+    /// the ground as deep as a tree's roots reach (`Plant::roots`).
+    fn store_year_of(&self, full: f32) -> [f32; 12] {
         let evaporation = thornthwaite(&self.temperature, self.latitude);
-        let mut store = Leafing::STORE;
+        let mut store = full;
         let mut ends = [0.0f32; 12];
         // round the year three times, so that January starts from the December before it
         for _ in 0..3 {
             for m in 0..12 {
-                store = (store + self.rain[m] - evaporation[m]).clamp(0.0, Leafing::STORE);
-                ends[m] = store / Leafing::STORE;
+                store = (store + self.rain[m] - evaporation[m]).clamp(0.0, full);
+                ends[m] = store / full;
             }
         }
-        // how full it is in the middle of each month: halfway from the month before's end to its own
+        // how full it is in the middle of each month: halfway from the month before's end to its
+        // own
         std::array::from_fn(|m| 0.5 * (ends[(m + 11) % 12] + ends[m]))
     }
 
@@ -1680,13 +1699,43 @@ pub fn rising(months: &[f32; 12], phase: f32, up: bool) -> f32 {
     smoothstep(0.0, RISING, if up { slope } else { -slope }) * smoothstep(SWING[0], SWING[1], swing)
 }
 
-/// A place's broadleaves through the year (`Place::leafing`): in leaf the year round, bare the
-/// year round, or a year of them.
-#[derive(Clone, Copy, Debug, PartialEq)]
-enum Leaves {
+/// A place's broadleaves through the year (`Place::leaves_by`): in leaf the year round, bare the
+/// year round, or the years of them its trees go by, each with the share of the trees that go by
+/// it, the most first (`year_of`): one year, as a rule, and two or more where its year has two lows
+/// about as low as each other, or rises only a little way past the mark of coming out before it
+/// falls under it again (`None` for those kept in leaf the year round, where a second low is no
+/// lower than their mark of gold).
+#[derive(Clone, Debug, PartialEq)]
+pub enum Leaves {
     Evergreen,
     Bare,
-    Year(Leafing),
+    Year(Vec<(Option<Leafing>, f32)>),
+}
+
+impl Leaves {
+    /// The year one of the trees goes by, by a number of its own (`coin`, 0 to 1): each of the
+    /// years for as many of them as its share.
+    pub fn tree(&self, coin: f32) -> Leaves {
+        match self {
+            Leaves::Year(years) => {
+                let mut left = coin;
+                let &(year, _) = years.iter().find(|&&(_, share)| {
+                    left -= share;
+                    left < 0.0
+                }).unwrap_or(&years[years.len() - 1]);
+                year.map_or(Leaves::Evergreen, |y| Leaves::Year(vec![(Some(y), 1.0)]))
+            }
+            other => other.clone(),
+        }
+    }
+
+    /// The year most of its trees go by (`Place::leafing`).
+    pub fn most(&self) -> Option<Leafing> {
+        match self {
+            Leaves::Year(years) => years.iter().find_map(|&(y, _)| y),
+            _ => None,
+        }
+    }
 }
 
 /// A year of the leaves from something read through it (`at`, by the phase of the year, in steps
@@ -1710,16 +1759,87 @@ enum Leaves {
 ///
 /// Its lowest is where it starts to rise from it, where it lies there a while (a store of water
 /// run dry: `Place::store_year`).
-fn year_of(at: impl Fn(f32) -> f32, [out_at, turn_at, gold_at, bare_at]: [f32; 4], reach: f32) -> Leaves {
-    const STEPS: usize = 1460;
-    let g: Vec<f32> = (0..STEPS).map(|k| at(k as f32 / STEPS as f32)).collect();
-    let at = |k: usize| g[k % STEPS];
+///
+/// Where the year has two lows about as low as each other (a cool winter and a dry summer, as
+/// between Rome and Marrakech, or two dry seasons, as between Darwin and Tadoba), its trees go so
+/// many by a year from the one and so many by a year from the other, each so many as it is low
+/// (Pink 3): half by each where the two are as low, and none by the second where it is
+/// `Leafing::NEAR` less low than the lowest; and fewer by it where the year rises from it, before
+/// it falls as low again, less than it lies over the lowest (a dip on the way down to the lowest,
+/// and not a season of its own), none where it barely rises from it (`Leafing::DIP`). Three lows
+/// about as low share them three ways. And where the year, after a low, rises only a little way
+/// past the mark of coming out before it falls under it again (a short wet season before the long
+/// one, as between Darwin and Tadoba, or a false start to the rains), so many of the trees come out
+/// then as it rises past it, all of them where it rises `Leafing::FLUSH` past it, and the rest wait
+/// for the next time it does, as many as it falls back toward the mark of bare in between
+/// (`year_from`). So that the land between a place whose leaves fall at the one low and a place
+/// whose leaves fall at the other goes over from the one to the other a little at a time, where it
+/// went over at once as the second grew the lower. (A share under a thousandth is none.)
+fn year_of(at: impl Fn(f32) -> f32, marks: [f32; 4], reach: f32) -> Leaves {
+    let g: Vec<f32> = (0..YEAR_STEPS).map(|k| at(k as f32 / YEAR_STEPS as f32)).collect();
     let lowest = g.iter().cloned().fold(f32::MAX, f32::min);
+    let first = (0..YEAR_STEPS).find(|&k| g[k] == lowest).unwrap_or(0);
+    let Leaves::Year(years) = year_from(&g, first, marks, reach) else {
+        return year_from(&g, first, marks, reach);
+    };
+    // its other lows, each counted by how low it is, and by how far the year rises from it before
+    // it falls lower again, the less of the two ways round (a dip it barely rises from is none;
+    // where two lie as low, the later is the higher, so that one of a dry season's steps that its
+    // store lies empty through counts, and not each of them)
+    let lows = lows(&g);
+    let higher = |k: usize, s: usize| g[k] > g[s] || (g[k] == g[s] && k > s);
+    let rises_from = |s: usize| {
+        let round = |way: &dyn Fn(usize) -> usize| (1..YEAR_STEPS).map(way).take_while(|&k| higher(k, s)).map(|k| g[k]).fold(g[s], f32::max);
+        round(&|d| (s + d) % YEAR_STEPS).min(round(&|d| (s + YEAR_STEPS - d) % YEAR_STEPS)) - g[s]
+    };
+    let others: Vec<(usize, f32)> = lows
+        .iter()
+        .filter(|&&(s, e)| (first + YEAR_STEPS - s) % YEAR_STEPS > (e + YEAR_STEPS - s) % YEAR_STEPS)
+        .map(|&(s, _)| {
+            let over = g[s] - lowest;
+            (s, (1.0 - smoothstep(0.0, Leafing::NEAR, over)) * smoothstep(0.0, over.max(Leafing::DIP), rises_from(s)))
+        })
+        .filter(|&(_, w)| w > 0.0)
+        .collect();
+    let all = 1.0 + others.iter().map(|o| o.1).sum::<f32>();
+    let mut years: Vec<(Option<Leafing>, f32)> = years.into_iter().map(|(y, u)| (y, u / all)).collect();
+    for (s, w) in others {
+        match year_from(&g, s, marks, reach) {
+            Leaves::Year(more) => years.extend(more.into_iter().map(|(y, u)| (y, u * w / all))),
+            Leaves::Evergreen => years.push((None, w / all)),
+            Leaves::Bare => {}
+        }
+    }
+    years.retain(|&(_, u)| u >= 0.001);
+    years.sort_by(|a, b| b.1.total_cmp(&a.1));
+    Leaves::Year(years)
+}
+
+/// How many steps of the year a year of the leaves is read at (`year_of`): four to a day.
+const YEAR_STEPS: usize = 1460;
+
+/// Where a year (read round it, `YEAR_STEPS`) lies lowest about it: the first and the last step of
+/// each run of steps it falls to, lies level along and rises from.
+fn lows(g: &[f32]) -> Vec<(usize, usize)> {
+    let n = g.len();
+    (0..n)
+        .filter(|&k| g[(k + n - 1) % n] > g[k])
+        .filter_map(|k| {
+            let end = (k..k + n - 1).find(|&j| g[(j + 1) % n] != g[k]).map_or(k, |j| j % n);
+            (g[(end + 1) % n] > g[k]).then_some((k, end))
+        })
+        .collect()
+}
+
+/// A year of the leaves (`year_of`) from one of its lows, the step `from` that lies in it.
+fn year_from(g: &[f32], from: usize, [out_at, turn_at, gold_at, bare_at]: [f32; 4], reach: f32) -> Leaves {
+    const STEPS: usize = YEAR_STEPS;
+    let at = |k: usize| g[k % STEPS];
+    let lowest = g[from];
     // (where it lies a while about its lowest, as flat as it lies, a hundredth of the way from
     // bare to turning either way: where it rises from there)
     const FLAT: f32 = 0.01;
-    let low = (0..STEPS).find(|&k| g[k] == lowest).unwrap_or(0);
-    let low = (low..low + STEPS).find(|&k| g[(k + 1) % STEPS] > lowest + FLAT).map_or(low, |k| k % STEPS);
+    let low = (from..from + STEPS).find(|&k| g[(k + 1) % STEPS] > lowest + FLAT).map_or(from, |k| k % STEPS);
     if lowest >= gold_at {
         return Leaves::Evergreen;
     }
@@ -1730,69 +1850,99 @@ fn year_of(at: impl Fn(f32) -> f32, [out_at, turn_at, gold_at, bare_at]: [f32; 4
     // its lowest, where it lies there the year round)
     let deep = ((bare_at - lowest) / Leafing::DEEP).clamp(0.0, 1.0);
     let out_at = (bare_at + (out_at - bare_at) * deep).max(lowest + FLAT);
-    let out = match (low + 1..=end).find(|&k| at(k - 1) <= out_at && at(k) > out_at) {
-        Some(k) => k as f32 - 1.0 + (at(k - 1) - out_at) / (at(k - 1) - at(k)),
+    // (each time it rises past the mark of coming out, and how far past it it rises before it falls
+    // under it again: so many of the trees come out then, and the rest wait for the next time,
+    // the last time for all that are left; so many of them as it falls back toward the mark of
+    // bare before then, and none where it falls barely under the mark of coming out)
+    let rises: Vec<(usize, f32, f32)> = (low + 1..=end)
+        .filter(|&k| at(k - 1) <= out_at && at(k) > out_at)
+        .map(|k| {
+            let past = (k..=end).take_while(|&j| at(j) > out_at).map(at).fold(out_at, f32::max) - out_at;
+            (k, k as f32 - 1.0 + (at(k - 1) - out_at) / (at(k - 1) - at(k)), past)
+        })
+        .collect();
+    let mut left = 1.0;
+    let outs: Vec<(f32, f32)> = match rises.last() {
+        Some(&(_, last, _)) => {
+            let mut outs: Vec<(f32, f32)> = rises
+                .windows(2)
+                .map(|w| {
+                    let [(k, out, past), (next, _, _)] = [w[0], w[1]];
+                    let dip = out_at - (k..next).map(at).fold(f32::MAX, f32::min);
+                    let now = left * (1.0 - (1.0 - smoothstep(0.0, Leafing::FLUSH, past)) * smoothstep(0.0, out_at - bare_at, dip));
+                    left -= now;
+                    (out, now)
+                })
+                .collect();
+            outs.push((last, left));
+            outs
+        }
         None if lowest < bare_at => return Leaves::Bare,
-        None => low as f32,
+        None => vec![(low as f32, 1.0)],
     };
-    let highest = (out.ceil() as usize..end).max_by(|&a, &b| at(a).total_cmp(&at(b))).unwrap_or(end);
-    let rise = ((at(highest) - out_at) / (turn_at - out_at)).clamp(0.0, 1.0) * reach;
-    // (where it falls past a mark for the last time before it is lowest again; from its highest,
-    // where that is no higher than the mark; never, where it never falls past it)
-    let falls = |t: f32| {
-        (out.floor() as usize + 1..=end)
-            .filter_map(|k| {
-                let (a, b) = (at(k - 1), at(k));
-                (a > t && b <= t).then(|| k as f32 - 1.0 + (a - t) / (a - b))
-            })
-            .last()
-            .unwrap_or(if at(highest) <= t { highest as f32 } else { end as f32 })
-    };
-    let [turn, gold, bare] = [turn_at, gold_at, bare_at].map(falls);
     let depth = ((gold_at - lowest) / (gold_at - bare_at)).clamp(0.0, 1.0);
-    // the island's phase through the year from the leaves coming out (`Leafing::look`): by the most
-    // the reading has risen to since they came out, from the island's coming out to its summer's
-    // end; and by the most it rises to again before it is lowest, as far under that as it lies,
-    // through the island's gold to its bare, over the steps from turning to gold and from gold to
-    // bare; so far as the year falls (`depth`); and bare, the island's winter going by, from when
-    // they are bare to when they come out again. So a dip it rises from again does not turn them,
-    // and one it rises from only part of the way turns them only so far.
-    let [i_out, i_end, i_gold, i_bare] = Leafing::ISLAND;
-    let summer = Leafing::SUMMER;
-    let [gold_q, fell] = [i_gold, i_bare].map(|q| i_end + (q - i_end) * depth);
-    let up = |g: f32| summer + (i_out + (i_end - i_out) * ((g - out_at) / (turn_at - out_at)).clamp(0.0, 1.0) - summer) * depth;
-    let down = |g: f32, most: f32| {
-        let (from, top) = (up(most), most.min(turn_at));
-        let gone = from + (gold_q - from) * ((top - g.max(gold_at)) / (turn_at - gold_at)).clamp(0.0, 1.0);
-        gone + (fell - gone) * ((top.min(gold_at) - g) / (gold_at - bare_at)).clamp(0.0, 1.0)
+    // the year of those that come out at `out`
+    let year_out = |out: f32| {
+        let highest = (out.ceil() as usize..end).max_by(|&a, &b| at(a).total_cmp(&at(b))).unwrap_or(end);
+        let rise = ((at(highest) - out_at) / (turn_at - out_at)).clamp(0.0, 1.0) * reach;
+        // (where it falls past a mark for the last time before it is lowest again; from its
+        // highest, where that is no higher than the mark; never, where it never falls past it)
+        let falls = |t: f32| {
+            (out.floor() as usize + 1..=end)
+                .filter_map(|k| {
+                    let (a, b) = (at(k - 1), at(k));
+                    (a > t && b <= t).then(|| k as f32 - 1.0 + (a - t) / (a - b))
+                })
+                .last()
+                .unwrap_or(if at(highest) <= t { highest as f32 } else { end as f32 })
+        };
+        let [turn, gold, bare] = [turn_at, gold_at, bare_at].map(falls);
+        // the island's phase through the year from the leaves coming out (`Leafing::look`): by the
+        // most the reading has risen to since they came out, from the island's coming out to its
+        // summer's end; and by the most it rises to again before it is lowest, as far under that as
+        // it lies, through the island's gold to its bare, over the steps from turning to gold and
+        // from gold to bare; so far as the year falls (`depth`); and bare, the island's winter
+        // going by, from when they are bare to when they come out again. So a dip it rises from
+        // again does not turn them, and one it rises from only part of the way turns them only so
+        // far.
+        let [i_out, i_end, i_gold, i_bare] = Leafing::ISLAND;
+        let summer = Leafing::SUMMER;
+        let [gold_q, fell] = [i_gold, i_bare].map(|q| i_end + (q - i_end) * depth);
+        let up = |g: f32| summer + (i_out + (i_end - i_out) * ((g - out_at) / (turn_at - out_at)).clamp(0.0, 1.0) - summer) * depth;
+        let down = |g: f32, most: f32| {
+            let (from, top) = (up(most), most.min(turn_at));
+            let gone = from + (gold_q - from) * ((top - g.max(gold_at)) / (turn_at - gold_at)).clamp(0.0, 1.0);
+            gone + (fell - gone) * ((top.min(gold_at) - g) / (gold_at - bare_at)).clamp(0.0, 1.0)
+        };
+        let read = |k: f32| at(k as usize) + (at(k as usize + 1) - at(k as usize)) * k.fract();
+        // (the most from each step to the lowest)
+        let base = out.floor() as usize;
+        let mut ahead = vec![f32::MIN; end + 2 - base];
+        for k in (base..=end).rev() {
+            ahead[k - base] = at(k).max(ahead[k + 1 - base]);
+        }
+        let (mut most, mut was) = (read(out), out);
+        let mut leaves = |k: f32| {
+            most = (was as usize + 1..=k as usize).map(at).fold(most.max(read(k)), f32::max);
+            was = k;
+            down(read(k).max(ahead[k as usize + 1 - base]), most)
+        };
+        let mut look = [0.0; Leafing::LOOKS];
+        let fallen = (bare - out) * Leafing::LOOKS as f32 / STEPS as f32;
+        for (j, q) in look.iter_mut().enumerate().take_while(|&(j, _)| (j as f32) < fallen) {
+            *q = leaves(out + j as f32 * STEPS as f32 / Leafing::LOOKS as f32);
+        }
+        // (from bare, through the island's winter to the coming out)
+        let bared = leaves(bare);
+        for j in fallen.ceil() as usize..Leafing::LOOKS {
+            look[j] = bared + (look[0] + 1.0 - bared) * (j as f32 - fallen) / (Leafing::LOOKS as f32 - fallen);
+        }
+        // in order round the year from the leaves coming out
+        let first = (out / STEPS as f32).rem_euclid(1.0);
+        let ph = |k: f32| first + (k - out) / STEPS as f32;
+        Leafing { out: first, turn: ph(turn), gold: ph(gold), bare: ph(bare), depth, rise, look }
     };
-    let read = |k: f32| at(k as usize) + (at(k as usize + 1) - at(k as usize)) * k.fract();
-    // (the most from each step to the lowest)
-    let base = out.floor() as usize;
-    let mut ahead = vec![f32::MIN; end + 2 - base];
-    for k in (base..=end).rev() {
-        ahead[k - base] = at(k).max(ahead[k + 1 - base]);
-    }
-    let (mut most, mut was) = (read(out), out);
-    let mut leaves = |k: f32| {
-        most = (was as usize + 1..=k as usize).map(at).fold(most.max(read(k)), f32::max);
-        was = k;
-        down(read(k).max(ahead[k as usize + 1 - base]), most)
-    };
-    let mut look = [0.0; Leafing::LOOKS];
-    let fallen = (bare - out) * Leafing::LOOKS as f32 / STEPS as f32;
-    for (j, q) in look.iter_mut().enumerate().take_while(|&(j, _)| (j as f32) < fallen) {
-        *q = leaves(out + j as f32 * STEPS as f32 / Leafing::LOOKS as f32);
-    }
-    // (from bare, through the island's winter to the coming out)
-    let bared = leaves(bare);
-    for j in fallen.ceil() as usize..Leafing::LOOKS {
-        look[j] = bared + (look[0] + 1.0 - bared) * (j as f32 - fallen) / (Leafing::LOOKS as f32 - fallen);
-    }
-    // in order round the year from the leaves coming out
-    let first = (out / STEPS as f32).rem_euclid(1.0);
-    let ph = |k: f32| first + (k - out) / STEPS as f32;
-    Leaves::Year(Leafing { out: first, turn: ph(turn), gold: ph(gold), bare: ph(bare), depth, rise, look })
+    Leaves::Year(outs.into_iter().filter(|&(_, share)| share >= 0.001).map(|(out, share)| (Some(year_out(out)), share)).collect())
 }
 
 /// A place's year of the broadleaf trees, as phases of the year (0 midwinter, 0.5 midsummer; past
@@ -1873,6 +2023,20 @@ impl Leafing {
     /// as it rises again, and the less far it falls, the sooner (`year_of`). A cold year falls at
     /// least a degree under its mark (`Place::leafing`), a sixth or more, and is not touched.
     pub const DEEP: f32 = 1.0 / 6.0;
+    /// How much less low than its lowest (in the same steps) a year's second low is for none of
+    /// its trees to go by it (`year_of`): half go by each where the two are as low, and the less
+    /// low the second, the fewer by it.
+    pub const NEAR: f32 = 0.25;
+    /// How far a year rises from a low before it falls as low again (in the same steps) for the
+    /// low to count at all, where it lies no further over its lowest (`year_of`): a ripple in a
+    /// dry season, and not a season of its own.
+    pub const DIP: f32 = 0.02;
+    /// How far past its mark of coming out a year rises after a low (in the same steps), before it
+    /// falls under the mark again, for all of the trees that go by that low to come out then
+    /// (`year_from`): so many of them come out as it rises past it, and the rest wait for the next
+    /// time it rises past it, as the rains come again; so many of those as it falls back toward
+    /// the mark of bare in between, and none where it falls barely under the mark of coming out.
+    pub const FLUSH: f32 = 0.25;
     /// The same moments in the island's own year of the leaves (isostate-gen's `trees::in_leaf`
     /// and the foliage's `tint`): out, summer's end, gold, bare.
     pub const ISLAND: [f32; 4] = [0.19, 0.66, 0.78, 0.84];
@@ -2044,6 +2208,7 @@ struct PlantRow {
     #[serde(default, rename = "in")]
     grows_in: Grows,
     evergreen: Option<f32>,
+    roots: Option<f32>,
 }
 
 /// A plant's or a flower's row's `blooms`, as the catalogue writes it: two temperatures, or the name
@@ -2210,7 +2375,12 @@ impl Catalogue {
                 Some(e) if !(e > 0.0 && e <= 1.0) => return Err(format!("the plant \"{}\" has {e} of it evergreen: it is a share, more than 0 and at most 1", p.name)),
                 e => e.unwrap_or(0.0),
             };
-            plants.push(Plant { name: p.name, form, cover, size: p.size, realms, regions, coldest: p.coldest, warmest: p.warmest, growing: p.growing, wetness: p.wetness, dry_months: p.dry_months, sand: p.sand, blooms, lineage, row, grows_in: p.grows_in, evergreen });
+            let roots = match p.roots {
+                Some(_) if !form.sheds() => return Err(format!("the plant \"{}\" says how deep its roots reach (roots), but \"{}\" keeps its leaves the year round", p.name, p.form)),
+                Some(r) if !(r > 0.0 && r.is_finite()) => return Err(format!("the plant \"{}\" has its roots reach {r} mm of water: more than 0", p.name)),
+                r => r.unwrap_or(Leafing::STORE),
+            };
+            plants.push(Plant { name: p.name, form, cover, size: p.size, realms, regions, coldest: p.coldest, warmest: p.warmest, growing: p.growing, wetness: p.wetness, dry_months: p.dry_months, sand: p.sand, blooms, lineage, row, grows_in: p.grows_in, evergreen, roots });
         }
         let mut rocks = file.rock;
         if let Some(r) = rocks.iter().find(|r| !(0.0..=1.0).contains(&r.turf)) {
@@ -3741,6 +3911,67 @@ mod tests {
             let wrong = Catalogue::read(&row(form, "evergreen = 0.5\n")).unwrap_err();
             assert!(wrong.contains("keeps its own the year round"), "{form}: {wrong}");
         }
+    }
+
+    /// A plant's own year by how deep its roots reach (Pink 3, Lexi, 9 December 2026: "Tadoba's
+    /// teak is bare later than the ipê"; Lexi, 14 December 2026: "Do Next 8"): a row whose form
+    /// sheds its leaves may say how much water the ground holds where its roots reach (`roots`),
+    /// and its trees turn, are bare and come out again by that store (`Place::leaves_by`). Tadoba's
+    /// teak, 400 mm, is green in the middle of October, in leaf at the end of November, bare from
+    /// the start of March to the middle of June and out by the end of July, where the kulu on the
+    /// ridges' thin soil, the place's own year, is bare from November; and Ouro Preto's ipê, its
+    /// place's own year, is bare in August. A row that says nothing has the place's own store; one
+    /// whose form keeps its leaves may not say it, nor a store of none.
+    #[test]
+    fn a_tree_whose_roots_reach_deep_holds_its_leaves_into_the_dry_season() {
+        let cat = Catalogue::standard();
+        let plant = |name: &str| cat.plants.iter().find(|p| p.name == name).unwrap_or_else(|| panic!("no plant {name}"));
+        let phase = |place: &str, roots: f32, d: f32| cat.place(place).unwrap().leaves_by(roots).most().expect("its dry season bares its trees").island_phase(d);
+        // (green to the summer's end, where they hold its green while the rains last)
+        let green = |q: f32| (Leafing::ISLAND[0]..=Leafing::ISLAND[1]).contains(&q.rem_euclid(1.0));
+        let leafy = |q: f32| isostate_gen::trees::in_leaf(q, 0);
+        let (teak, kulu, ipe) = (plant("teak").roots, plant("kulu and salai").roots, plant("ipê").roots);
+        assert_eq!((teak, kulu, ipe), (400.0, Leafing::STORE, Leafing::STORE));
+        let at = |roots: f32, m: usize, d: f32| phase("Tadoba", roots, day(m, d));
+        assert!(green(at(teak, 10, 15.0)) && leafy(at(teak, 11, 30.0)) && leafy(at(teak, 7, 31.0)) && green(at(teak, 8, 15.0)));
+        for (m, d) in [(3, 1.0), (4, 15.0), (5, 15.0), (6, 15.0)] {
+            assert!(!leafy(at(teak, m, d)), "the teak in leaf on {d} {m}");
+        }
+        assert!(!leafy(at(kulu, 11, 30.0)) && !leafy(at(kulu, 1, 15.0)) && green(at(kulu, 8, 15.0)));
+        assert!(!leafy(phase("Ouro Preto", ipe, day(8, 20.0))) && green(phase("Ouro Preto", ipe, day(11, 15.0))));
+        // (every shedding tree of Tadoba's but the kulu holds its leaves longer than the place's
+        // year)
+        for name in ["semal", "ain, dhaura and bija", "mahua", "palash", "bamboo"] {
+            assert!(plant(name).roots > Leafing::STORE && leafy(at(plant(name).roots, 12, 15.0)), "{name}");
+        }
+        let row = |form: &str, more: &str| Catalogue::read(&format!("{}{more}", plant_row(form))).map(|c| c.plants[0].roots);
+        assert_eq!((row("ain", "roots = 250\n"), row("ain", "")), (Ok(250.0), Ok(Leafing::STORE)));
+        for form in ["holly", "spruce"] {
+            let wrong = row(form, "roots = 300\n").unwrap_err();
+            assert!(wrong.contains("keeps its leaves the year round"), "{form}: {wrong}");
+        }
+        for roots in ["0", "-50"] {
+            assert!(row("ain", &format!("roots = {roots}\n")).unwrap_err().contains("more than 0"), "{roots}");
+        }
+    }
+
+    /// The year between Darwin and Tadoba, where it has two dry seasons about as dry (Pink 3, the
+    /// seventy-first round's seam): half its trees go by a year from the one and half by a year
+    /// from the other, coming out with different rains, and a tree goes by the one or the other by
+    /// a number of its own (`Leaves::tree`); where Tadoba, with one dry season, has one year.
+    #[test]
+    fn where_the_year_has_two_dry_seasons_its_trees_go_half_by_each() {
+        let cat = Catalogue::standard();
+        let (darwin, tadoba) = (cat.stations.iter().find(|s| s.name == "Darwin").unwrap(), cat.place("Tadoba").unwrap());
+        let mix = |x: &[f32; 12], y: &[f32; 12]| std::array::from_fn::<f32, 12, _>(|m| x[m] + (y[m] - x[m]) * 0.42);
+        let between = Place { temperature: mix(&darwin.temperature, &tadoba.temperature), rain: mix(&darwin.rain, &tadoba.rain), latitude: darwin.latitude + (tadoba.latitude - darwin.latitude) * 0.42, tides: false, rises: None, hardpan: None, shaded: None, ..darwin.clone() };
+        let Leaves::Year(years) = between.leaves() else { panic!("{:?}", between.leaves()) };
+        let [(Some(one), a), (Some(two), b)] = years[..] else { panic!("{years:?}") };
+        assert!((0.4..0.6).contains(&a) && (0.4..0.6).contains(&b), "{years:?}");
+        let apart = (one.out - two.out).rem_euclid(1.0);
+        assert!((0.2..0.8).contains(&apart), "out {} and {}", one.out, two.out);
+        assert_eq!((between.leaves().tree(0.1).most(), between.leaves().tree(0.9).most()), (Some(one), Some(two)));
+        assert!(matches!(tadoba.leaves(), Leaves::Year(ref y) if y.len() == 1 && y[0].1 == 1.0), "{:?}", tadoba.leaves());
     }
 
     /// Ballarat's animals (Lexi, 7 December 2026: "go for 2 and 7 from list one"): the eastern
@@ -5290,17 +5521,18 @@ mod tests {
     fn year_looks(cat: &Catalogue, place: &Place) -> Vec<(String, [f32; YEAR_LOOKS])> {
         let at = |p: usize| (p as f32 + 0.5) / YEAR_LOOKS as f32;
         let mut looks = vec![];
-        let year = place.leafing();
-        let green = place.ever_in_leaf();
-        looks.push(("the broadleaves".to_string(), std::array::from_fn(|p| {
-            // (a year too cold to leaf in is bare the year round)
-            let q = match year {
-                Some(y) => y.island_phase(at(p)),
-                None if green => 0.45,
-                None => 0.0,
-            };
+        let looked = |q: f32| {
             let q = q.rem_euclid(1.0);
             if !(0.19..0.84).contains(&q) { 0.0 } else if q < 0.66 { 1.0 } else if q < 0.78 { 1.0 - 0.5 * (q - 0.66) / 0.12 } else { 0.5 * (0.84 - q) / 0.06 }
+        };
+        // (a year too cold to leaf in is bare the year round; where its year has a second low,
+        // so many of its trees by the year from that as it counts for: `Leaves::tree`)
+        let in_leaf = 0.45;
+        let leaves = place.leaves();
+        looks.push(("the broadleaves".to_string(), std::array::from_fn(|p| match &leaves {
+            Leaves::Year(years) => years.iter().map(|&(y, share)| looked(y.map_or(in_leaf, |y| y.island_phase(at(p)))) * share).sum(),
+            Leaves::Evergreen => looked(in_leaf),
+            Leaves::Bare => 0.0,
         })));
         for plant in cat.plants.iter() {
             if let Some(b) = plant.blooms {
@@ -5328,11 +5560,11 @@ mod tests {
     /// changes it wholly). A step that changes it more is split (`SPLIT`), and leaps where one of
     /// its parts still does: where the months change fast, as at a desert's edge, what they do
     /// changes fast too, and as gradually. Each place's own flags (its tides, its waters' rise, its hardpan and its
-    /// shaded slopes) are Pink 4's, and are left out. One seam is left (`TWO_LOWS`): where the
-    /// land between has a year with two lows about as low as each other, as between Darwin's one
-    /// dry season and Tadoba's, its broadleaves have one year of their own, from the one low or
-    /// the other, and at a step it goes over to the other; a year of the leaves from each low
-    /// would close it.
+    /// shaded slopes) are Pink 4's, and are left out. Where the land between has a year with two
+    /// lows about as low as each other, as between Darwin's one dry season and Tadoba's, its
+    /// broadleaves go so many by a year from each low as each is low (`year_of`), and change as
+    /// gradually as the rest; where they had one year, from the one low or the other, and went
+    /// over to the other at a step (the seventy-first round's `TWO_LOWS`).
     #[test]
     fn the_year_between_two_places_changes_as_they_do() {
         let cat = Catalogue::standard();
@@ -5342,7 +5574,6 @@ mod tests {
         // (one moment of the 48 changing wholly is 0.021: the first day of a dry season, as the
         // land starts to have one)
         const LEAP: f32 = 0.03;
-        const TWO_LOWS: [(&str, &str); 3] = [("Rome", "Marrakech"), ("Ouro Preto", "Johannesburg"), ("Darwin", "Tadoba")];
         let mut wrong = vec![];
         for (a, b) in [
             // of one region, as the plants' test
@@ -5409,7 +5640,7 @@ mod tests {
                 last = now;
             }
             for (i, &(d, k)) in worst.iter().enumerate() {
-                if d > LEAP && !(last[i].0 == "the broadleaves" && TWO_LOWS.contains(&(a, b))) {
+                if d > LEAP {
                     wrong.push(format!("{a} to {b}: {} leaps {d:.3} at {k}/{FINE}", last[i].0));
                 }
             }

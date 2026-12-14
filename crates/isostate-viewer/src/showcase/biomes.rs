@@ -54,6 +54,10 @@ pub const UNDER_AT_BY: [i32; 2] = [8, 9];
 /// The slot's number by which a real place's tree is one of its stand's kinds (wilds.rs
 /// `each_slot`, woods.rs `Standing::coin_at`).
 pub const STAND: i32 = 16;
+/// The slot's number by which a shedding plant picks the year it goes by, where its place has
+/// more than one (`living::Leaves::tree`, wilds.rs `plants`): the slot's plant's, and the woods'
+/// floor's under it.
+pub const YEAR_BY: [i32; 2] = [17, 18];
 
 /// A catalogue's plant as a slot draws it, by four of the slot's numbers (`coin`, `DRAWN_BY` or
 /// `UNDER_DRAWN_BY`): its size between the row's two, its tint and its turn; and whether the stand

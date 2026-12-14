@@ -26,12 +26,12 @@ use isostate_gen::flora::{plant, Plant};
 use isostate_gen::{Model, Palette, Site as Stand};
 
 use super::Map;
-use crate::living::{Catalogue, Site, Waters};
+use crate::living::{Catalogue, Leafing, Leaves, Site, Waters};
 use crate::woods::Standing;
 
 /// The plants' slots along a cell's side, as the woods have them (scatter.rs `grid_slots`).
 pub const SLOTS: usize = super::biomes::SLOTS;
-use super::biomes::{draw_plant, stand_of, under_at, DRAWN_BY, STAND, UNDER, UNDER_AT_BY, UNDER_DRAWN_BY};
+use super::biomes::{draw_plant, stand_of, under_at, DRAWN_BY, STAND, UNDER, UNDER_AT_BY, UNDER_DRAWN_BY, YEAR_BY};
 
 /// A real place's land.
 #[derive(Clone, Debug, Default)]
@@ -305,6 +305,11 @@ pub struct Grown {
     /// place's months the land under them is, so that each is shown in its own weeks
     /// (`Place::bloom`): later on the hills, earlier in the warm valleys
     pub blossom: Vec<Blossom>,
+    /// the leaves and the bare limbs of the broadleaves that go by a year other than the place's
+    /// own (`Place::leafing`, by which `model`'s go), each year's together: those whose roots reach
+    /// deeper than the place's (`Plant::roots`, Tadoba's teak), and where the place's year has
+    /// two lows about as low, those that go by the other (`Leaves::tree`)
+    pub years: Vec<(Leafing, isostate_gen::Greenery)>,
 }
 
 /// The flowers of one of the catalogue's plants (by its place in it) on the land of one
@@ -333,6 +338,10 @@ pub const BLOSSOM_COLD: f32 = 0.5;
 /// (`Thicket::roost_near`). Where the place's level ground lies on a hardpan (`pan`, 0 to 1:
 /// sites.rs `pan_at`) as many of its slots as that are left bare, the trees thinning out over it
 /// and none on it, but on the rock and the shores, the kopjes' clefts and the rivers' own silt.
+/// A plant that sheds its leaves goes by the year its roots give it at the place
+/// (`Place::leaves_by`), and where that has two lows, by the one or the other by another of the
+/// slot's numbers (`YEAR_BY`): the place's own, or one of `Grown::years`, or kept in leaf the
+/// year round where it never runs low enough to turn them.
 #[allow(clippy::too_many_arguments)]
 pub fn plants(w: &Wild, cat: &Catalogue, st: &Standing, pal: &Palette, site: &dyn Fn(f32, f32) -> Option<Site>, pan: &dyn Fn(f32, f32) -> f32, ground: &dyn Fn(f32, f32) -> f32, cold: &dyn Fn(f32, f32, Site) -> f32) -> Grown {
     let mut model = Model::default();
@@ -343,6 +352,11 @@ pub fn plants(w: &Wild, cat: &Catalogue, st: &Standing, pal: &Palette, site: &dy
     let mut bare = [0; 6];
     let mut blossom: Vec<Blossom> = Vec::new();
     let mut thinned = 0;
+    let place = &cat.places[w.place];
+    let own = place.leafing();
+    // (the place's years of the leaves, by how much water the ground holds where the roots reach)
+    let mut by_roots: Vec<(f32, Leaves)> = Vec::new();
+    let mut years: Vec<(Leafing, isostate_gen::Greenery)> = Vec::new();
     each_slot(w, cat, st, site, pan, cold, |slot| {
         let s = slot.site.index();
         sites[s] += 1;
@@ -355,14 +369,43 @@ pub fn plants(w: &Wild, cat: &Catalogue, st: &Standing, pal: &Palette, site: &dy
             return;
         };
         // a plant drawn at a spot, its size, tint and turn and whether it keeps its leaves the year
-        // round by four of the slot's numbers (`DRAWN_BY`, `stand_of`, `draw_plant`)
-        let mut draw = |which: usize, at: Vec2, by: [i32; 4]| {
+        // round by four of the slot's numbers (`DRAWN_BY`, `stand_of`, `draw_plant`), and the year
+        // it goes by by another (`year_by`)
+        let mut draw = |which: usize, at: Vec2, by: [i32; 4], year_by: i32| {
             let p = &cat.plants[which];
-            let (one, kept) = stand_of(p, |k| slot.coin(k), by);
+            let (one, mut kept) = stand_of(p, |k| slot.coin(k), by);
             let (Vec2 { x, y: z }, Plant { size, turn, .. }) = (at, one);
             let y = ground(x, z);
             let stand = Stand::level(Vec3::new(x, y, z), 0.0);
-            let gold = draw_plant(&mut model.green, &stand, &one, pal, kept);
+            let mut year = None;
+            if p.form.sheds() && !kept {
+                let k = by_roots.iter().position(|r| r.0 == p.roots).unwrap_or_else(|| {
+                    by_roots.push((p.roots, place.leaves_by(p.roots)));
+                    by_roots.len() - 1
+                });
+                match by_roots[k].1.tree(slot.coin(year_by)) {
+                    Leaves::Evergreen => kept = true,
+                    Leaves::Year(y) if y[0].0 != own => year = y[0].0,
+                    _ => {}
+                }
+            }
+            let gold = match year {
+                Some(y) => {
+                    // (its limbs and its leaves with the rest of that year's; its evergreen parts
+                    // with the place's)
+                    let mut g = isostate_gen::Greenery::default();
+                    let gold = draw_plant(&mut g, &stand, &one, pal, kept);
+                    model.green.evergreen.append(g.evergreen);
+                    let k = years.iter().position(|o| o.0 == y).unwrap_or_else(|| {
+                        years.push((y, Default::default()));
+                        years.len() - 1
+                    });
+                    years[k].1.leaves.append(g.leaves);
+                    years[k].1.bare.append(g.bare);
+                    gold
+                }
+                None => draw_plant(&mut model.green, &stand, &one, pal, kept),
+            };
             if p.form.blossoms() {
                 // its flowers with those of its plant on land as cold
                 let band = (cold / BLOSSOM_COLD).round() * BLOSSOM_COLD;
@@ -379,16 +422,16 @@ pub fn plants(w: &Wild, cat: &Catalogue, st: &Standing, pal: &Palette, site: &dy
             }
             thicket.add(at, reach[which] * size);
         };
-        draw(which, slot.at, DRAWN_BY);
+        draw(which, slot.at, DRAWN_BY, YEAR_BY[0]);
         counts[which] += 1;
         // and the woods' floor's plant under its crown, if one stands there
         if let Some(u) = slot.under {
-            draw(u, under_at(slot.at, slot.coin(UNDER_AT_BY[0]), slot.coin(UNDER_AT_BY[1])), UNDER_DRAWN_BY);
+            draw(u, under_at(slot.at, slot.coin(UNDER_AT_BY[0]), slot.coin(UNDER_AT_BY[1])), UNDER_DRAWN_BY, YEAR_BY[1]);
             under[u] += 1;
         }
     });
     blossom.sort_by(|a, b| (a.plant, a.cold).partial_cmp(&(b.plant, b.cold)).unwrap());
-    Grown { model, counts, under, sites, bare, thinned, thicket, blossom }
+    Grown { model, counts, under, sites, bare, thinned, thicket, blossom, years }
 }
 
 /// One of a real place's plants' slots on its land (`each_slot`): where it is, its kind of

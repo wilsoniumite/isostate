@@ -623,6 +623,12 @@ water held       0.00   0.00   0.00   0.00   0.00   0.07   0.57   1.00   1.00   
 water to grow    0.00   0.00   0.00   0.00   0.00   0.00   1.00   1.00   1.00   1.00   0.00   0.00
 animals           dry    dry    dry    dry    dry  rains  rains  rains  rains  rains    dry    dry
 broadleaves      bare   bare   bare   bare   bare   bare   leaf   leaf   leaf   turn   bare   bare
+its trees whose roots reach a store of 300 mm: semal, palash
+300 mm           gold   bare   bare   bare   bare   bare   leaf   leaf   leaf   leaf   turn   gold
+its trees whose roots reach a store of 400 mm: teak
+400 mm           gold   gold   bare   bare   bare   bare   leaf   leaf   leaf   leaf   turn   turn
+its trees whose roots reach a store of 450 mm: ain, dhaura and bija, mahua, bamboo
+450 mm           turn   gold   bare   bare   bare   bare   bare   leaf   leaf   leaf   turn   turn
 its flower: morning glories, the place suiting it 1.00
 in flower        0.00   0.00   0.00   0.00   0.00   0.50   0.50   0.00   0.00   0.00   0.00   0.00
 the ground: fresh 64%, dry 16%, moist 13%, rock 6%, shore 1%, wet 0%, of 22666 slots
