@@ -15,7 +15,9 @@
 //! dromedary, the bison and the wisent, the musk ox, the guanaco and the vicuña; and the third,
 //! the big hunters of the north: the grey wolf, the brown bear, the American black bear and the
 //! puma; and the fourth, the hares and lemmings of the north: the mountain hare, the snowshoe
-//! hare, the brown lemming, the Norway lemming and the collared lemming), for the showcase's real
+//! hare, the brown lemming, the Norway lemming and the collared lemming; and, 14 December, the
+//! tenth, the big birds of the open ground; and the eleventh, the beaver, the ring-tailed lemur
+//! and the brown lemur, the huemul and the pudú), for the showcase's real
 //! places: the viewer's catalogue of living things
 //! (`assets/living.toml`) says where each lives and when, and the showcase walks them about.
 //! Each is a handful of blocks, as plain as the
@@ -487,10 +489,37 @@ pub enum Form {
     /// his breast black and his long black-green tail arching in sickles, his comb and wattles red
     /// and his ear white; the hen brown and small of comb
     Junglefowl,
+    /// the beaver (Castor fiber of Europe and northern Asia, and Castor canadensis of North
+    /// America drawn as it), of the rivers, the lakes and the streams of the forests: stout and
+    /// hunched on its short legs, highest at the hips, rich brown, its feet and its small round
+    /// ears dark, its broad blunt head low, and behind it its tail, a broad flat paddle, black and
+    /// scaly
+    Beaver,
+    /// the ring-tailed lemur (Lemur catta), of the dry forests and the spiny bush of
+    /// Madagascar's south and south-west: on all fours on the ground, grey-brown above and white
+    /// beneath, its face white with black about its eyes and its pointed muzzle black, its ears
+    /// pale; its long tail up over its back as it walks, ringed black and white to its black tip
+    RingTailedLemur,
+    /// the brown lemurs (Eulemur: the common brown lemur of Madagascar's eastern rainforest and
+    /// its north-west's dry forest, and the red-fronted lemur of its west drawn as it): on all
+    /// fours, brown, its face and its muzzle dark, a pale ruff of its cheeks either side, its long
+    /// bushy tail hanging low behind it, darker to its end
+    BrownLemur,
+    /// the huemul (Hippocamelus bisulcus), the south Andean deer of Patagonia's forests and
+    /// mountain slopes: stocky on its short legs, grey-brown and a little greyer in its long
+    /// winter coat, white at its throat and under its short tail, its ears large, and the black of
+    /// its muzzle running up its face in a Y between its eyes; the bucks' antlers short and forked
+    /// once, a tine forward and the beam on, up and back
+    Huemul,
+    /// the southern pudú (Pudu puda), the smallest of the deer, of the dense temperate rainforest
+    /// and the bamboo of Chile's south and Argentina's west: round on its short legs, its back
+    /// arched over its rump, red-brown, its muzzle darker and its ears small and round; the
+    /// bucks' antlers short spikes back over the head
+    Pudu,
 }
 
 impl Form {
-    pub const ALL: [Form; 94] = [
+    pub const ALL: [Form; 99] = [
         Form::Moose,
         Form::RoeDeer,
         Form::Fox,
@@ -585,6 +614,11 @@ impl Form {
         Form::Pheasant,
         Form::Peafowl,
         Form::Junglefowl,
+        Form::Beaver,
+        Form::RingTailedLemur,
+        Form::BrownLemur,
+        Form::Huemul,
+        Form::Pudu,
     ];
 
     pub fn name(self) -> &'static str {
@@ -683,14 +717,19 @@ impl Form {
             Form::Pheasant => "pheasant",
             Form::Peafowl => "peafowl",
             Form::Junglefowl => "junglefowl",
+            Form::Beaver => "beaver",
+            Form::RingTailedLemur => "ring-tailed lemur",
+            Form::BrownLemur => "brown lemur",
+            Form::Huemul => "huemul",
+            Form::Pudu => "pudú",
         }
     }
 
     /// Whether its males carry antlers, which are shed in winter: the moose's bulls and the deer's
     /// bucks and stags, and the reindeer's bulls (its cows, drawn apart from them by their slighter
-    /// antlers, keep theirs through the winter).
+    /// antlers, keep theirs through the winter), and the huemul's and the pudú's bucks.
     pub fn antlered(self) -> bool {
-        matches!(self, Form::Moose | Form::RoeDeer | Form::WhiteTailedDeer | Form::Chital | Form::RedDeer | Form::FallowDeer | Form::Maral | Form::YarkandDeer | Form::Reindeer | Form::Sambar)
+        matches!(self, Form::Moose | Form::RoeDeer | Form::WhiteTailedDeer | Form::Chital | Form::RedDeer | Form::FallowDeer | Form::Maral | Form::YarkandDeer | Form::Reindeer | Form::Sambar | Form::Huemul | Form::Pudu)
     }
 
     /// Whether its males are drawn otherwise than its females (`Animal::male`): those with antlers,
@@ -869,6 +908,14 @@ impl Form {
                 Form::Pheasant => 0.0132,
                 Form::Peafowl => 0.027,
                 Form::Junglefowl => 0.0114,
+                // the eleventh of the missing biota: the beaver with its paddle, the lemurs with
+                // their tails, the ring-tailed lemur's up over its back, and the huemul and the
+                // pudú
+                Form::Beaver => 0.021,
+                Form::RingTailedLemur => 0.0164,
+                Form::BrownLemur => 0.0183,
+                Form::Huemul => 0.026,
+                Form::Pudu => 0.0124,
             }
     }
 }
@@ -4058,6 +4105,178 @@ pub fn animal(solid: &mut MeshBuf, site: &Site, a: &Animal, pal: &Palette) {
                 _ => {}
             }
         }
+        Form::Beaver => {
+            let coat = var(*f.beaver);
+            let dark = *f.beaver_dark;
+            // on its short dark legs (its broad webbed hind feet finer than the far view draws
+            // apart from them)
+            b.legs([0.0029, -0.0031], 0.0017, 0.0034, -0.0009, 0.0017, 0.0013 * step, dark);
+            // the stout body, hunched: low at the shoulders and highest over the hips, and rounded
+            // down behind them to its tail
+            b.taper(v(-0.0043, 0.0046, 0.0), v(0.0034, 0.0036, 0.0), [0.0058, 0.0053], [0.0046, 0.0038], coat);
+            b.lump(v(-0.005, 0.0046, 0.0), v(-0.0014, 0.0053, 0.0), 0.0055, 0.005, coat);
+            // the broad blunt head, low on its short thick neck, watching or down to the bank's
+            // edge, its muzzle darker; and its small round ears
+            let head = Head::between([v(0.0043, 0.0053, 0.0), v(0.0048, 0.0036, 0.0)], [-0.3, -1.0], 0.0041, h);
+            b.limb(v(0.0024, 0.0038, 0.0), head.at(0.3, -0.0004, 0.0), 0.0034, 0.0034, coat);
+            b.taper(head.at(-0.05, 0.0, 0.0), head.at(0.68, -0.0002, 0.0), [0.0036, 0.0034], [0.0031, 0.0026], coat);
+            b.taper(head.at(0.64, -0.0002, 0.0), head.at(1.0, -0.0004, 0.0), [0.0031, 0.0026], [0.0024, 0.002], shade(coat, 0.75));
+            for side in [1.0, -1.0] {
+                let out = Vec3::Z * side;
+                let root = head.at(0.12, 0.0013, 0.0013 * side);
+                let toward = (head.up * 0.7 + out * 0.5 - head.dir * 0.3).normalize();
+                b.ear(root, (head.dir + out * 0.5).normalize(), toward, [0.0015, 0.0012, 0.0014], dark, shade(coat, 0.85));
+            }
+            // its tail: a short furred root out of the body, and the broad flat paddle, black and
+            // scaly, lying out behind it along the ground, widest at its middle
+            let tail = *f.beaver_tail;
+            b.limb(v(-0.0058, 0.0034, 0.0), v(-0.0074, 0.0018, 0.0), 0.0022, 0.0017, coat);
+            let (root, mid, end) = (v(-0.0072, 0.0014, 0.0), v(-0.0098, 0.0009, 0.0), v(-0.0125, 0.0006, 0.0));
+            b.taper(root, mid, [0.0022, 0.0011], [0.0041, 0.0011], tail);
+            b.taper(mid, end, [0.0041, 0.0011], [0.0026, 0.0011], tail);
+        }
+        Form::RingTailedLemur | Form::BrownLemur => {
+            let ring = a.form == Form::RingTailedLemur;
+            let (coat, pale, dark) = if ring {
+                (var(*f.ring_tailed_lemur), *f.ring_tailed_lemur_white, *f.ring_tailed_lemur_black)
+            } else {
+                (var(*f.brown_lemur), *f.brown_lemur_cheeks, *f.brown_lemur_face)
+            };
+            // on all fours, its hind legs the longer, so that its rump stands higher than its
+            // shoulders; slim, and paler beneath (the ring-tailed lemur white)
+            b.legs([0.0024, -0.0026], 0.001, 0.0036, -0.001, 0.0011, 0.0013 * step, shade(coat, 0.9));
+            b.taper(v(-0.0034, 0.0052, 0.0), v(0.0028, 0.0047, 0.0), [0.0029, 0.0031], [0.0027, 0.0029], coat);
+            b.lump(v(-0.0024, 0.0042, 0.0), v(0.0022, 0.004, 0.0), 0.0024, 0.0013, if ring { pale } else { shade(coat, 1.22) });
+            // the head on its short neck, watching or down to forage, and its pointed muzzle
+            let head = Head::between([v(0.0034, 0.0066, 0.0), v(0.004, 0.0038, 0.0)], [-0.2, -1.05], 0.0036, h);
+            b.limb(v(0.0022, 0.005, 0.0), head.at(0.3, -0.0002, 0.0), 0.002, 0.0022, coat);
+            if ring {
+                // its crown dark grey over its white face, black about its eyes, and its muzzle
+                // black
+                b.taper(head.at(-0.08, 0.0002, 0.0), head.at(0.42, 0.0001, 0.0), [0.003, 0.0028], [0.0028, 0.0026], *f.ring_tailed_lemur_crown);
+                b.taper(head.at(0.18, -0.0001, 0.0), head.at(0.66, -0.0002, 0.0), [0.0031, 0.0026], [0.0026, 0.0021], pale);
+                for side in [1.0, -1.0] {
+                    b.lump(head.at(0.3, 0.0001, 0.00105 * side), head.at(0.66, -0.0001, 0.00085 * side), 0.0013, 0.0014, dark);
+                }
+                b.spike(head.at(0.58, -0.0003, 0.0), head.at(1.0, -0.0005, 0.0), [0.0018, 0.0016], dark);
+            } else {
+                // its crown brown, its face and its muzzle dark, and the pale ruff of its cheeks
+                // either side
+                b.taper(head.at(-0.08, 0.0002, 0.0), head.at(0.5, 0.0, 0.0), [0.003, 0.0028], [0.0028, 0.0025], shade(coat, 0.9));
+                b.taper(head.at(0.3, -0.0002, 0.0), head.at(0.62, -0.0002, 0.0), [0.0027, 0.0024], [0.0023, 0.002], dark);
+                b.spike(head.at(0.55, -0.0003, 0.0), head.at(1.0, -0.0005, 0.0), [0.0019, 0.0017], dark);
+                for side in [1.0, -1.0] {
+                    b.lump(head.at(0.05, -0.0006, 0.0013 * side), head.at(0.45, -0.0008, 0.0013 * side), 0.0013, 0.0018, pale);
+                }
+            }
+            // its ears: the ring-tailed lemur's pointed and pale, the brown lemur's small and round
+            // in its fur
+            for side in [1.0, -1.0] {
+                let out = Vec3::Z * side;
+                let root = head.at(0.1, 0.0012, 0.0011 * side);
+                let toward = (Vec3::Y * 0.6 + head.up * 0.2 + out * 0.6 - head.dir * 0.25).normalize();
+                let facing = (head.dir * 0.8 + out * 0.5).normalize();
+                if ring {
+                    b.ear(root, facing, toward, [0.0014, 0.0011, 0.0018], pale, shade(pale, 0.9));
+                } else {
+                    b.ear(root, facing, toward, [0.0014, 0.0011, 0.0013], shade(coat, 0.8), shade(coat, 0.9));
+                }
+            }
+            if ring {
+                // the long tail, up from its rump and on up, its end bending back, ringed black and
+                // white (as many as the far view draws: three of each) to its black tip
+                let (p0, c, p2) = (v(-0.0034, 0.0056, 0.0), v(-0.006, 0.013, 0.0), v(-0.0082, 0.0142, 0.0));
+                b.neck(p0, c, p2, [0.0017, 0.0017], [0.0016, 0.0016], &[coat, pale, dark, pale, dark, pale]);
+                let along = (p2 - quad(p0, c, p2, 0.9)).normalize();
+                b.taper(p2 - along * 0.0005, p2 + along * 0.0014, [0.0016, 0.0016], [0.0013, 0.0013], dark);
+            } else {
+                // the long bushy tail, out behind and hanging low, its end turned up a little,
+                // darker to its end
+                let (p0, c, p2) = (v(-0.0034, 0.0054, 0.0), v(-0.0076, 0.0026, 0.0), v(-0.0102, 0.0024, 0.0));
+                b.neck(p0, c, p2, [0.0018, 0.0018], [0.0021, 0.0021], &[coat, coat, shade(coat, 0.85), shade(coat, 0.72)]);
+                let along = (p2 - quad(p0, c, p2, 0.9)).normalize();
+                b.taper(p2 - along * 0.0005, p2 + v(-0.0011, 0.0005, 0.0), [0.0021, 0.0021], [0.0015, 0.0015], shade(coat, 0.66));
+            }
+        }
+        Form::Huemul => {
+            let young = a.size < YOUNG;
+            let coat = var(mix(*f.huemul, *f.huemul_winter, a.coat));
+            let (dark, white) = (*f.huemul_mark, *f.huemul_white);
+            // stocky, its body deep on legs shorter for its size than the other deer's
+            b.legs([0.0062, -0.0064], 0.0023, 0.0097, -0.0012, 0.002, 0.0025 * step, shade(coat, 0.8));
+            b.taper(v(-0.0086, 0.0117, 0.0), v(0.0072, 0.0121, 0.0), [0.0062, 0.0066], [0.0064, 0.0072], coat);
+            // its short tail, dark above and white beneath
+            b.lump(v(-0.0098, 0.0117, 0.0), v(-0.0078, 0.0121, 0.0), 0.003, 0.0024, white);
+            b.taper(v(-0.0088, 0.0137, 0.0), v(-0.0104, 0.0119, 0.0), [0.0024, 0.0018], [0.0022, 0.0018], shade(coat, 0.75));
+            // the head on its thick neck, up to watch or down to browse, its muzzle black and the
+            // white of its throat under it
+            let head = Head::between([v(0.0106, 0.0198, 0.0), v(0.0122, 0.0068, 0.0)], [-0.6, -1.4], 0.006, h);
+            b.limb(v(0.0058, 0.0131, 0.0), head.at(0.4, 0.0, 0.0), 0.0032, 0.0038, coat);
+            b.taper(head.at(-0.1, 0.0, 0.0), head.at(1.0, -0.0004, 0.0), [0.0035, 0.004], [0.0025, 0.0026], shade(coat, 1.04));
+            b.taper(head.at(0.7, -0.0003, 0.0), head.at(1.0, -0.0004, 0.0), [0.0028, 0.003], [0.0026, 0.0027], dark);
+            b.lump(head.at(0.04, -0.0018, 0.0), head.at(0.4, -0.0019, 0.0), 0.0026, 0.0022, white);
+            if !young {
+                // the black of its muzzle running up its face to between its eyes, and forking out
+                // over them in a Y (a fawn's finer than the far view draws at its size)
+                b.lump(head.at(0.38, 0.0016, 0.0), head.at(0.78, 0.0012, 0.0), 0.0014, 0.0012, dark);
+                for side in [1.0, -1.0] {
+                    b.spike(head.at(0.42, 0.0017, 0.0), head.at(0.22, 0.0019, 0.0014 * side), [0.0012, 0.0011], dark);
+                }
+            }
+            // its large ears, out to the sides and up, pale inside
+            for side in [1.0, -1.0] {
+                let out = Vec3::Z * side;
+                let root = head.at(0.08, 0.0008, 0.0012 * side);
+                let toward = (Vec3::Y * 0.55 + head.up * 0.25 + out * 0.75 - head.dir * 0.15).normalize();
+                b.ear(root, (head.dir + out * 0.4).normalize(), toward, [0.0026, 0.0015, 0.0044], white, shade(coat, 0.9));
+            }
+            if a.male {
+                let horn = *f.antler;
+                for side in [1.0, -1.0] {
+                    // each a short beam up, a little back and out from the top of the head,
+                    // forking once: a tine forward, and the beam on, up and back
+                    let out = Vec3::Z * side;
+                    let root = head.at(0.2, 0.001, 0.0008 * side);
+                    let fork = root + head.up * 0.0026 + out * 0.0011 - head.dir * 0.0008;
+                    b.limb(root - head.up * 0.0006, fork, 0.0012, 0.0012, horn);
+                    b.spike(fork, fork + head.up * 0.002 + head.dir * 0.0018 + out * 0.0003, [0.0011, 0.0011], horn);
+                    b.spike(fork, fork + head.up * 0.0028 - head.dir * 0.0012 + out * 0.0007, [0.0011, 0.0011], horn);
+                }
+            }
+        }
+        Form::Pudu => {
+            let young = a.size < YOUNG;
+            let coat = var(*f.pudu);
+            // small and round on its short legs, its back arched over its rump
+            b.legs([0.0031, -0.0033], 0.0013, 0.0052, -0.001, 0.0013, 0.0015 * step, shade(coat, 0.75));
+            b.taper(v(-0.0044, 0.0064, 0.0), v(0.0034, 0.006, 0.0), [0.0036, 0.0038], [0.0033, 0.0036], coat);
+            b.lump(v(-0.0046, 0.0066, 0.0), v(-0.0018, 0.007, 0.0), 0.0036, 0.0038, coat);
+            // the small head on its short neck, watching or down to browse, its muzzle darker (a
+            // fawn's face plain, its muzzle too short for the far view to draw at its size), and
+            // its small round ears
+            let head = Head::between([v(0.0046, 0.0088, 0.0), v(0.0054, 0.0038, 0.0)], [-0.45, -1.3], 0.0032, h);
+            b.limb(v(0.0026, 0.0064, 0.0), head.at(0.35, -0.0002, 0.0), 0.0019, 0.0023, coat);
+            if young {
+                b.taper(head.at(-0.08, 0.0, 0.0), head.at(1.0, -0.0003, 0.0), [0.0023, 0.0025], [0.0019, 0.002], shade(coat, 1.04));
+            } else {
+                b.taper(head.at(-0.08, 0.0, 0.0), head.at(0.56, -0.0002, 0.0), [0.0023, 0.0025], [0.0019, 0.002], shade(coat, 1.04));
+                b.taper(head.at(0.52, -0.0002, 0.0), head.at(1.0, -0.0003, 0.0), [0.0019, 0.002], [0.0016, 0.0017], shade(coat, 0.7));
+            }
+            for side in [1.0, -1.0] {
+                let out = Vec3::Z * side;
+                let root = head.at(0.1, 0.0009, 0.0009 * side);
+                let toward = (Vec3::Y * 0.55 + head.up * 0.2 + out * 0.65 - head.dir * 0.2).normalize();
+                b.ear(root, (head.dir + out * 0.5).normalize(), toward, [0.0016, 0.0013, 0.0016], shade(coat, 1.15), shade(coat, 0.85));
+            }
+            if a.male {
+                // the buck's short spikes, back over his head from between his ears
+                let horn = *f.antler;
+                for side in [1.0, -1.0] {
+                    let root = head.at(0.22, 0.0009, 0.00045 * side);
+                    b.spike(root, root + head.up * 0.0016 - head.dir * 0.0013 + Vec3::Z * (0.0002 * side), [0.0011, 0.0011], horn);
+                }
+            }
+        }
     }
 }
 
@@ -4687,6 +4906,14 @@ mod tests {
                 Form::Pheasant => (0.0105..0.014, 0.018..0.024),
                 Form::Peafowl => (0.018..0.024, 0.035..0.046),
                 Form::Junglefowl => (0.0105..0.014, 0.015..0.02),
+                // (the beaver as long as the roe with its tail, and low; the ring-tailed lemur
+                // the taller of the two lemurs by its tail held up; the huemul between the roe and
+                // the white-tailed deer, and the pudú half the roe's height)
+                Form::Beaver => (0.0095..0.014, 0.027..0.036),
+                Form::RingTailedLemur => (0.019..0.027, 0.021..0.029),
+                Form::BrownLemur => (0.011..0.016, 0.024..0.032),
+                Form::Huemul => (0.033..0.044, 0.035..0.046),
+                Form::Pudu => (0.014..0.02, 0.016..0.022),
             };
             assert!(tall.contains(&hi), "{form:?} stands {hi} high");
             assert!(length.contains(&long), "{form:?} is {long} long");
@@ -4887,7 +5114,13 @@ mod tests {
         for form in [Form::GreatBustard, Form::KoriBustard, Form::Turkey, Form::Pheasant, Form::Peafowl, Form::Junglefowl] {
             assert!(male_height(form) > 1.08 * height(form), "{form:?}");
         }
-        let birds = &Form::ALL[Form::ALL.iter().position(|&f| f == Form::Crane).unwrap()..];
+        // Patagonia's deer: the huemul shorter than the white-tailed deer and taller than the
+        // roe, the pudú not much over half the roe's height; and the ring-tailed lemur, its tail
+        // held up, far over the brown lemur, whose tail hangs
+        assert!(height(Form::WhiteTailedDeer) > height(Form::Huemul) && height(Form::Huemul) > 1.1 * height(Form::RoeDeer));
+        assert!(height(Form::RoeDeer) > 1.6 * height(Form::Pudu));
+        assert!(height(Form::RingTailedLemur) > 1.5 * height(Form::BrownLemur));
+        let birds = &Form::ALL[Form::ALL.iter().position(|&f| f == Form::Crane).unwrap()..=Form::ALL.iter().position(|&f| f == Form::Junglefowl).unwrap()];
         assert!(male_length(Form::Peafowl) > 1.8 * length(Form::Peafowl) && birds.iter().all(|&f| f == Form::Peafowl || male_length(Form::Peafowl) > male_length(f)));
         assert!(male_length(Form::Pheasant) > 1.2 * length(Form::Pheasant));
         // only the deer carry antlers, the reindeer's cows as well as its bulls; the wild boar's boars are drawn apart by their tusks, the
@@ -4898,7 +5131,7 @@ mod tests {
         // bison's, the wisent's and the musk ox's bulls by their size and their horns; and the
         // bustards' males by their size, the turkey's toms by theirs, their beards and their
         // wattles, and the fowl's cocks by their colours and their tails
-        assert_eq!(Form::ALL.into_iter().filter(|f| f.antlered()).collect::<Vec<_>>(), [Form::Moose, Form::RoeDeer, Form::WhiteTailedDeer, Form::Chital, Form::RedDeer, Form::FallowDeer, Form::Maral, Form::YarkandDeer, Form::Reindeer, Form::Sambar]);
+        assert_eq!(Form::ALL.into_iter().filter(|f| f.antlered()).collect::<Vec<_>>(), [Form::Moose, Form::RoeDeer, Form::WhiteTailedDeer, Form::Chital, Form::RedDeer, Form::FallowDeer, Form::Maral, Form::YarkandDeer, Form::Reindeer, Form::Sambar, Form::Huemul, Form::Pudu]);
         assert_eq!(
             Form::ALL.into_iter().filter(|f| f.males_apart() && !f.antlered()).collect::<Vec<_>>(),
             [Form::WildBoar, Form::Kangaroo, Form::ThomsonsGazelle, Form::Impala, Form::Buffalo, Form::Elephant, Form::Lion, Form::Ostrich, Form::MongolianGazelle, Form::GoiteredGazelle, Form::Gaur, Form::Bison, Form::Wisent, Form::MuskOx, Form::GreatBustard, Form::KoriBustard, Form::Turkey, Form::Pheasant, Form::Peafowl, Form::Junglefowl]

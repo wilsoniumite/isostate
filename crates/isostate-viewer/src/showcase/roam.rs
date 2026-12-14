@@ -189,6 +189,14 @@ fn ways(form: Form) -> (f32, f32) {
         Form::GreatBustard | Form::KoriBustard | Form::Houbara => (6.0, 0.45),
         Form::Rhea | Form::LesserRhea | Form::Emu => (8.0, 0.7),
         Form::Turkey | Form::Pheasant | Form::Peafowl | Form::Junglefowl => (4.0, 0.5),
+        // the missing biota's rest: the beaver never far from its water, slow on land; the
+        // lemurs a troop foraging over the ground, the ring-tails' tails up; the huemul walking
+        // its slopes steadily, and the pudú slipping a few steps at a time through the thickets
+        Form::Beaver => (3.0, 0.4),
+        Form::RingTailedLemur => (5.0, 0.8),
+        Form::BrownLemur => (4.0, 0.7),
+        Form::Huemul => (5.0, 0.45),
+        Form::Pudu => (4.0, 0.5),
     }
 }
 
