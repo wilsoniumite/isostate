@@ -135,8 +135,9 @@ farm that stops sowing turnips loses their gain within a course. So the line kee
   the output of the same farms with and without the rotation, most likely in Allen's *Enclosure and
   the Yeoman* (1992), whose tables of labour were not opened (a library copy; below). Until they are
   read, `machines.husbandry_bought` stays refused, and the free lift of 0.6 that every town gets the
-  moment improved husbandry comes by sea (in 1753, history's year abroad being 1645) is kept as it
-  is.
+  moment improved husbandry comes by sea is kept as it is (with ideas by sea and history's year
+  abroad, 1645, it comes in 1753 or 1754 on the settled island and in 1751 at landfall, on the gate's
+  eight areas).
 - **Drainage of the heavy clays** is its own later improvement (Allen 1992, chapter 1), with tiles
   (bricks) for its cost. Not built.
 - **Managed woodland** (`woods.rs`, about line 88) has the same fault as husbandry had: a free lift
