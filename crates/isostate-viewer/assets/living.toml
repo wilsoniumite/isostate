@@ -580,6 +580,106 @@ coldest = [13, 99]
 wetness = [1.0, 99]
 dry_months = [0, 5]
 
+# ---------------------------------------------------------------------------
+# The glassworts (round 131; Lexi, 13 December 2026, "1, 2, and 4", the
+# fourth being Next 2 to 5 of her lists, and this Next 5, the eleventh of the
+# missing biota): the salt marsh had no plant of its own, nor the salt lakes'
+# shores and flats of the dry lands. Drawn in the hundred-and-thirtieth
+# round, on contrib/lexi: a low patch of jointed shoots over a dark mat, green
+# in the summer and crimson-purple through the winter, on a slot of its own
+# with the marsh's floor between them (living.rs `Habit::Open`), as the reeds
+# and the sedges are; their rows come after the sedges', so that they take
+# their share of the shore and the wet ground before the trees take theirs.
+# GBIF's records within a degree of latitude and of longitude of each place
+# and station chose them (its occurrence search, counted by the genus, of all
+# its vascular plants' records there; it counts Sarcocornia and Arthrocnemum
+# as Salicornia now).
+#
+# The land's kinds of ground do not tell the sea's shore from a lake's or a
+# river's (sites.rs: the shore is the land by any water), and the glassworts
+# are the salt's: the sea's marshes and the salt lakes', never a fresh river's
+# banks. So they are kept only where a land is dry enough that its lakes and
+# its flats are salt, and its coasts' marshes with them: the Mediterranean's
+# and the like, and the deserts' and the steppes'. The humid lands' salt
+# marshes, the Wadden Sea's, Britain's, Biscay's, Puget Sound's, New
+# Zealand's and Victoria's, with as many records as any (5,818 round the
+# Wadden Sea, 2,806 round London, 1,473 round Bordeaux, 360 round Seattle,
+# 605 round Christchurch, 1,607 round Ballarat, its coast's), wait on a rule
+# that tells the sea's shore from the rest: by their months alone they would
+# stand on the Severn's, the Monongahela's and the Yarrowee's banks.
+
+# The glasswort (Salicornia, the glassworts and the samphires of the coasts'
+# marshes, with the perennial ones once called Sarcocornia), a third of a
+# metre: a patch of jointed, leafless shoots, the salt marsh's lowest, which
+# the tides cover, and the salt lakes' and the salt pans' edges inland. Of the
+# Mediterranean's coasts and their like: GBIF has 4,750 round the Camargue,
+# 1,515 round Doñana (the marisma's), 222 round Madrid (La Mancha's salt
+# lagoons), 676 round Los Angeles, 1,308 round San Francisco Bay, 492 round
+# Sacramento (the delta's), 567 round Cape Town, 56 round Santiago and 4 round
+# Kimberley; 3 round Cairo and none round Khartoum, whose shores are the
+# Nile's, fresh, and so not the Sahara's realm's; none round Marrakech, whose
+# months keep it all the same. Where the year is dry enough (a wetness under
+# 0.8: Johannesburg's highveld, 0.92, is past it, though it has five dry
+# months) and the winter mild (a coldest month of 3 °C or more: Denver and
+# Santa Fe, with a dozen records and one, are left out). A plant of a
+# dry land, it keeps off a desert's watered ground (living.rs `watered`):
+# Phoenix's is the Salt River's, fresh, and has none.
+[[plant]]
+name = "glasswort"
+lineage = "glassworts"
+form = "glasswort"
+cover = 0
+sites = { wet = 0.05, shore = 0.2 }
+size = [0.8, 1.2]
+realms = ["europe", "mediterranean", "western north america", "southern africa", "patagonia"]
+coldest = [3, 99]
+warmest = [14, 99]
+wetness = [0, 0.8]
+
+# The salt flats' glassworts of central Asia (Kalidium, Halocnemum and
+# Halostachys, the glassworts' kin, shrubs of jointed shoots to the knee, and
+# Salicornia with them), drawn as the glasswort: the crusted flats and the
+# salt lakes' shores of the Caspian's lowland and of the Tarim's and the
+# Junggar's basins, among the tamarisks. GBIF has 67 of them round Kashgar,
+# nine in a thousand of its 7,277 plant records, 13 round the Tarim's (of 712),
+# 53 round Astrakhan (of 10,130), and one to five round Hustai, Ulaanbaatar
+# and Beijing. Where at least six months are dry and the summer is hot (a
+# warmest month of 20 °C or more): not the steppe's lakes of Mongolia, which
+# Hustai's months, few of them dry, stand for. Its river does not freshen a
+# desert's salt ground, so it asks no rain (no `wetness`), as the saltcedar
+# asks none. Half the glasswort's share of the shore and less of the wet
+# ground, as they are few among the Tarim's plants: at the glasswort's they
+# took a fifth of its banks, and the russian olive fell under the line of the
+# rare beside them.
+[[plant]]
+name = "salt-flat glassworts"
+lineage = "glassworts"
+form = "glasswort"
+cover = 0
+sites = { moist = 0.02, wet = 0.08, shore = 0.1 }
+size = [0.9, 1.3]
+realms = ["central asia"]
+warmest = [20, 99]
+dry_months = [6, 12]
+
+# The samphires (Tecticornia), Australia's glassworts, shrubs of jointed
+# shoots to the knee: the salt lakes' and the claypans' of its dry heart and
+# its south-west, and the coasts' salt flats behind the mangroves in its
+# north. GBIF has 1,533 round Mildura (the Murray's salt lakes and its salted
+# floodplain, five in a thousand of its plant records), 136 round Alice
+# Springs, 191 round Perth, 100 round Darwin, and 1,012 round Ballarat, its
+# coast's and its volcanic plains' salt lakes'. Where five months or more are
+# dry: Ballarat's months, with under one, keep them off the Yarrowee's banks.
+[[plant]]
+name = "samphires"
+lineage = "glassworts"
+form = "glasswort"
+cover = 0
+sites = { moist = 0.02, wet = 0.12, shore = 0.25 }
+size = [0.9, 1.3]
+realms = ["australia"]
+dry_months = [5, 12]
+
 # The lowlands' rainforest of the Old World's tropics, the dipterocarps of
 # Singapore's: the Amazon has its own (Manaus's, at the end), and so names
 # none of the Americas (Lexi, 8 December 2026: "Add Amazon").
@@ -3323,7 +3423,10 @@ realms = ["east africa", "southern africa", "west africa", "india"]
 # barnacle goose, sambar, gaur, sloth bear, grey langur, bactrian camel,
 # dromedary, bison, wisent, musk ox, guanaco, vicuña, wolf, brown bear, black
 # bear, puma, mountain hare, snowshoe hare, lemming, norway lemming, collared
-# lemming). One drawn
+# lemming, crane, sandhill crane, sarus crane, demoiselle crane, crowned
+# crane, white stork, marabou, jabiru, great bustard, kori bustard, houbara,
+# rhea, lesser rhea, emu, wild turkey, pheasant, peafowl, junglefowl, beaver,
+# ring-tailed lemur, brown lemur, huemul, pudú). One drawn
 # animal stands for ten that live there
 # (living.rs `DRAWN`): they are drawn larger than the game's horses, so as to
 # be seen among the trees, and as many as live would crowd the land. An animal
@@ -5279,9 +5382,10 @@ wetness = [0.5, 99]
 # The red deer that people brought to New Zealand from the 1850s and to
 # Argentina's and Chile's Patagonia from the 1900s, wild there since in the
 # beech forests and on the tussock: Europe's own deer, its own model, in a row
-# of its own as Europe's asks the Mediterranean's dry months. New Zealand and
-# southern Chile have none of their own deer, and Patagonia's huemul and pudu
-# no model yet.
+# of its own as Europe's asks the Mediterranean's dry months. New Zealand has
+# none of its own deer; Patagonia, which stood here for it till the
+# hundred-and-thirty-first round, has its own in the huemul and the pudú
+# (below, with the beavers and the lemurs), and is left to them.
 [[animal]]
 name = "red deer"
 lineage = "red deer"
@@ -5295,7 +5399,7 @@ winter_group = [2, 8]
 young = 0.6
 young_share = 0.3
 males = 0.1
-realms = ["new zealand", "patagonia"]
+realms = ["new zealand"]
 coldest = [-8, 12]
 warmest = [9, 22]
 wetness = [0.4, 99]
@@ -8335,6 +8439,174 @@ realms = ["india", "indochina", "sundaland", "china and japan"]
 coldest = [12, 30]
 
 # ---------------------------------------------------------------------------
+# The rest of the missing biota (round 131; Lexi, 13 December 2026, "1, 2,
+# and 4", the fourth being Next 2 to 5 of her lists, and this Next 5, the
+# eleventh): the beavers of the north's rivers, Madagascar's lemurs (its
+# highland had the bushpig alone, which people brought there long ago) and
+# the southern Andes' own deer, the huemul and the pudú, where the red deer
+# people brought stood in for them. Drawn in the hundred-and-thirtieth round,
+# on contrib/lexi. GBIF's records within a degree of latitude and of longitude
+# of each place and station chose where each is kept (its occurrence search,
+# December 2026, counted by the species), with some spots more near their
+# lands (Toliara, Berenty, Ranomafana and Andasibe in Madagascar; Coyhaique,
+# Bariloche, Puerto Montt, Chiloé and Torres del Paine in Patagonia; the
+# Camargue, the Wadden Sea and the Elbe in Europe). How many live to the
+# square kilometre is a guess for each, said so with it.
+
+# The Eurasian beaver (Castor fiber), a metre long with its tail: a family in
+# its lodge of sticks and mud on the bank or in the pond its dam holds up,
+# out at dusk to fell the willows, the aspens and the birches by the water
+# for their bark, and in the summer to feed on the water's plants. Hunted out
+# of most of Europe by 1900 but on the Elbe, the Rhône, southern Norway's
+# rivers and Russia's, and brought back since: GBIF has 4,535 near Uppsala,
+# 448 near Örnsköldsvik, 428 near Białowieża, 1,429 on the Elbe and 3,784 near
+# the Wadden Sea, where the winter freezes its waters (a coldest month of 1 °C
+# or less); few where it is milder, 70 near London, 1 near Bordeaux, 2 near
+# Rome and 8 near Madrid, and none on the Severn at Coalbrookdale since the
+# sixteenth century; the Rhône's, 8,705 near the Camargue, which outlived the
+# rest of western Europe's, are left out with the mild lands. None near
+# Irkutsk and Yakutsk: the few brought back to Siberia's rivers are far from
+# them. Through the winter it keeps to its lodge under the ice, living off the
+# branches it sank by it in the autumn, and is not seen (`winter = {}`). A
+# pair and their young of the year and the last; four to the square kilometre
+# of its waters' banks, where it is most, a guess: eight times the otter's, as
+# a family keeps a kilometre or two of its water where an otter keeps ten or
+# more.
+[[animal]]
+name = "eurasian beaver"
+lineage = "beavers"
+form = "beaver"
+density = 4.0
+summer = { moist = 0.3, wet = 0.6, shore = 1.0 }
+winter = {}
+group = [1, 4]
+realms = ["europe"]
+coldest = [-30, 1]
+warmest = [13, 24]
+
+# The American beaver (Castor canadensis), the same and a little larger, of
+# the rivers, the lakes and the marshes from Alaska's and Canada's boreal
+# forest to Florida and the north of Mexico, trapped for its fur nearly to its
+# end by 1900 and back everywhere since: GBIF has 1,934 near Seattle, 1,015
+# near Sacramento, 795 near Denver, 412 near Pittsburgh, 401 near Fairbanks,
+# 381 near Santa Fe, 251 near Atlanta, 123 near Quebec City, 41 near Flagstaff,
+# 30 near Los Angeles and 29 near Phoenix, whose summer is too hot for it but
+# on its few cool rivers (a warmest month over 30 °C), 12 near Yellowknife, 5
+# near Churchill and 2 near Goose Bay; and 2,917 near Punta Arenas, Tierra del
+# Fuego's, where people brought it in 1946 and it has felled the beech woods
+# along the rivers since (left out, as the gorse is out of Chile's and New
+# Zealand's land). Under the ice in its lodge in winter, where the winter
+# freezes its waters, as the Eurasian is. A pair and their young; four to the
+# square kilometre of its waters' banks, as the Eurasian, a guess.
+[[animal]]
+name = "american beaver"
+lineage = "beavers"
+form = "beaver"
+density = 4.0
+summer = { moist = 0.3, wet = 0.6, shore = 1.0 }
+winter = {}
+group = [1, 4]
+realms = ["eastern north america", "western north america", "north american arctic"]
+coldest = [-30, 12]
+warmest = [13, 30]
+
+# The ring-tailed lemur (Lemur catta), 40 cm and its tail longer: grey-brown,
+# its face white and black and its long tail ringed black and white, held up
+# over its back as the troop walks. Of the dry south and south-west of
+# Madagascar, the gallery forests by its rivers, the spiny bush and the rocks
+# of the southern highland (Isalo, Andringitra), the most on the ground of the
+# lemurs: GBIF has 156 near Berenty, 60 near Toliara and 457 near Ranomafana,
+# its box reaching the southern highland's Anja and Andringitra; 17 near
+# Antananarivo (the zoo's) and 4 near Andasibe, in the rainforest, which are
+# not its land. So drier than Antananarivo's highland, at no station: a
+# wetness of 1.1 at most and six dry months or more, where Antananarivo has
+# 1.61 and five. No tree of Madagascar's in the catalogue has a fork drawn for
+# an animal to sit in, so the lemurs keep to the ground. A troop of six to
+# eighteen, the young riding on their mothers (not drawn); 25 to the square
+# kilometre where it is most, a guess (Berenty's gallery forest has many more).
+[[animal]]
+name = "ring-tailed lemur"
+lineage = "lemurs"
+form = "ring-tailed lemur"
+density = 25.0
+summer = { rock = 0.5, dry = 0.8, fresh = 1.0, moist = 1.0, wet = 0.2, shore = 0.6 }
+group = [6, 18]
+realms = ["madagascar"]
+wetness = [0, 1.1]
+dry_months = [6, 12]
+
+# The brown lemurs (Eulemur: the common brown lemur, Eulemur fulvus, of the
+# eastern rainforest and the north-west's dry forest, and the red-fronted
+# lemur, Eulemur rufifrons, of the west's and the south-east's), drawn as one:
+# brown, their faces dark and their cheeks pale, their bushy tails hanging.
+# GBIF has 1,284 near Andasibe, 753 near Antananarivo (its highland's last
+# forests, Ambohitantely's and the edge of the east's), 533 near Ranomafana,
+# 204 near Morondava (Kirindy's dry forest) and 126 near Berenty, where people
+# brought them; 8 near Toliara, the spiny bush being the ring-tail's. Where
+# the winter is warm (a coldest month of 10 °C or more) and the year not too
+# dry (a wetness of 0.5 or more). On the ground, as the ring-tail; a troop of
+# four to twelve; 30 to the square kilometre where they are most, a guess.
+[[animal]]
+name = "brown lemur"
+lineage = "lemurs"
+form = "brown lemur"
+density = 30.0
+summer = { dry = 0.4, fresh = 0.8, moist = 1.0, wet = 0.5, shore = 0.5 }
+group = [4, 12]
+realms = ["madagascar"]
+coldest = [10, 99]
+wetness = [0.5, 99]
+
+# The huemul (Hippocamelus bisulcus), the south Andean deer, stocky and
+# short-legged for its size, grey-brown, the black Y on its face, the buck's
+# antlers forked once: of the beech woods' edges and the open slopes over
+# them in the southern Andes of Chile and Argentina, from about 36° to 54° S,
+# coming down to the valleys' woods in the winter. Shot out of most of its
+# land, some two thousand are left, the most in Aysén: GBIF has 1,501 near
+# Coyhaique, 79 near Torres del Paine, 12 near Punta Arenas and 7 near
+# Bariloche; 1 near Valdivia and 1 on Chiloé, whose months are too mild for it
+# (a coldest month over 4 °C; Punta Arenas's is 1.6, Valdivia's 7.3). A doe and
+# her fawn, or a few together, more in the winter; half of one to the square
+# kilometre where it is most, a guess, each drawn.
+[[animal]]
+name = "huemul"
+lineage = "andean deer"
+form = "huemul"
+density = 0.5
+summer = { rock = 0.6, dry = 0.8, fresh = 1.0, moist = 0.7, wet = 0.3, shore = 0.2 }
+winter = { dry = 0.5, fresh = 1.0, moist = 0.9, wet = 0.3, shore = 0.3 }
+group = [1, 3]
+winter_group = [1, 5]
+young = 0.6
+young_share = 0.5
+drawn = 1
+realms = ["patagonia"]
+coldest = [-5, 4]
+warmest = [8, 16]
+
+# The southern pudú (Pudu puda), the smallest deer, a third of a metre at the
+# shoulder: round, reddish-brown, the buck's antlers short spikes. Of the
+# Valdivian rainforest's thickets and its bamboo, from about 35° to 46° S in
+# Chile and on the Argentine side of the Andes: GBIF has 9,136 on Chiloé, 563
+# near Valdivia, 528 near Puerto Montt and 186 near Bariloche; 3 near
+# Coyhaique and none near Punta Arenas, whose months are too cold and too dry
+# for its forest (a coldest month under 5 °C, a wetness under 1.5); 1 near
+# Seattle and 1 near Buenos Aires, a zoo's. Alone, or a doe and her fawn; four
+# to the square kilometre where it is most, a guess.
+[[animal]]
+name = "pudú"
+lineage = "andean deer"
+form = "pudú"
+density = 4.0
+summer = { dry = 0.2, fresh = 0.8, moist = 1.0, wet = 0.5, shore = 0.4 }
+group = [1, 2]
+young = 0.65
+realms = ["patagonia"]
+coldest = [5, 12]
+warmest = [12, 20]
+wetness = [1.5, 99]
+
+# ---------------------------------------------------------------------------
 # The stations (Lexi, 9 December 2026: "Work on sectioning and adding realms to
 # combat the unrealistic blending of biomes, then add the interim animals and
 # plants that could be useful (like lacking American fir?)").
@@ -8736,13 +9008,14 @@ rain = [22, 22, 19, 20, 27, 23, 26, 27, 29, 30, 24, 24]
 #   role   what it does, which only lineages of the same role compete for:
 #          "broadleaf", "conifer", "palm", "mangrove", "understory", "shrub",
 #          "dwarf shrub", "succulent", "fern" (the tree ferns), "ground fern",
-#          "bamboo", "sedge", "reed", "giant herb", and the flowers'
-#          "spring flower", "summer flower" and "late flower" of the plants
-#          (so that one season's flowers keep each other off and not
+#          "bamboo", "sedge", "reed", "giant herb", "salt marsh", and the
+#          flowers' "spring flower", "summer flower" and "late flower" of the
+#          plants (so that one season's flowers keep each other off and not
 #          another's); "grazer",
 #          "browser", "rooter", "large herbivore",
 #          "small grazer", "big predator", "small predator", "climber",
-#          "water" and "bird" of the animals
+#          "water", "bird", the big birds' "crane", "stork", "bustard",
+#          "ratite" and "fowl", and "beaver" of the animals
 #   age    how many million years ago it began, the Earth's (the age of its
 #          living kin's last common one, rounded): the era of the planet's
 #          past it begins in
@@ -10018,3 +10291,53 @@ role = "fowl"
 age = 10
 sea = "narrow"
 earth = "china and japan"
+
+# The glassworts (round 131): the Salicornioideae, the jointed, leafless
+# succulents of the salt, the glassworts', the samphires' and their kin's the
+# world over, the sea's marshes and the salt lakes'. Some 40 million years
+# since their living kin's last common one, rounded; their seeds go with the
+# tides and on the waterbirds' feet over the oceans' arms; begun, a guess, by
+# the salt shores of central Asia's old seas. A role of their own, the salt
+# marsh's, so that no other's keeps them off nor they another's.
+[[lineage]]
+name = "glassworts"
+role = "salt marsh"
+age = 40
+sea = "wide"
+earth = "central asia"
+
+# The beavers (round 131): Castor, the Eurasian and the American, some 8
+# million years since their last common one, rounded, the genus's of Europe;
+# over to North America by Beringia's land. A role of their own, as each of
+# the big birds' families has: no other animal fells the trees by the water
+# and dams it, and the otter, which hunts the same water, keeps with them.
+[[lineage]]
+name = "beavers"
+role = "beaver"
+age = 8
+sea = "none"
+earth = "europe"
+
+# The lemurs (round 131): the Lemuridae, the ring-tailed, the brown, the
+# ruffed and the bamboo lemurs, some 20 million years since their last common
+# one, rounded, Madagascar's alone since their kin crossed to it from Africa
+# long before. Climbers, as the monkeys are, which never reached Madagascar:
+# on a planet whose lemurs and monkeys meet, each holds its own side.
+[[lineage]]
+name = "lemurs"
+role = "climber"
+age = 20
+sea = "none"
+earth = "madagascar"
+
+# The southern Andes' deer (round 131): the huemul (Hippocamelus) and the pudú
+# (Pudu), of the American deer that came south over Panama's land when it
+# rose and spread through South America, some 4 million years since, rounded.
+# Browsers, as the white-tailed deer of the north is, which holds its own side
+# where they meet.
+[[lineage]]
+name = "andean deer"
+role = "browser"
+age = 4
+sea = "none"
+earth = "patagonia"

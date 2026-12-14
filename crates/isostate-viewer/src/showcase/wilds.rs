@@ -2623,8 +2623,9 @@ mod tests {
         assert!((0.3..0.45).contains(&share(Site::Wet)) && (0.05..0.15).contains(&share(Site::Dry)), "{}", kinds_of_ground(&sites));
         // its own plants, each of them, and nothing else; the stone pine the most, the halimium
         // after it; the pine the most of the fresh ground's, the halimium of the dry's, the heath
-        // and gorse of the moist's, and the tamarisk, the reed and the sedges alone the wet's
-        let ours = ["mediterranean pine", "halimium and rosemary", "lentisk", "heath and gorse", "phoenician juniper", "olive and holm oak", "cork oak", "african tamarisk", "common reed", "tussock sedges"];
+        // and gorse of the moist's, and the tamarisk, the reed, the sedges and the glasswort alone
+        // the wet's
+        let ours = ["mediterranean pine", "halimium and rosemary", "lentisk", "heath and gorse", "phoenician juniper", "olive and holm oak", "cork oak", "african tamarisk", "common reed", "tussock sedges", "glasswort"];
         for name in ours {
             assert!(n(name) > 0, "no {name}: {said:?}");
         }
@@ -2639,8 +2640,8 @@ mod tests {
             [Site::Dry, Site::Fresh, Site::Moist].map(most_on),
             ["halimium and rosemary", "mediterranean pine", "heath and gorse"].map(String::from)
         );
-        let marsh = ["african tamarisk", "common reed", "tussock sedges"].map(at);
-        assert!(cat.shares_on(&c, Site::Wet).iter().enumerate().all(|(i, &v)| v == 0.0 || marsh.contains(&i)), "the tamarisk, the reed and the sedges alone on the marsh's floor");
+        let marsh = ["african tamarisk", "common reed", "tussock sedges", "glasswort"].map(at);
+        assert!(cat.shares_on(&c, Site::Wet).iter().enumerate().all(|(i, &v)| v == 0.0 || marsh.contains(&i)), "the tamarisk, the reed, the sedges and the glasswort alone on the marsh's floor");
         as_thickly_grown(cat, place, &sites, counts.iter().sum(), thinned, &said);
         assert!(blossom.iter().all(|b| [at("common reed"), at("tussock sedges")].contains(&b.plant)), "none drawn in flower but the reed's plumes and the sedges' spikes");
         assert_eq!(thicket.roosts(), 0, "none to sit in");
@@ -2888,8 +2889,9 @@ mod tests {
         for (name, want) in [("The Taklamakan", &[Some(Site::Dry)][..]), ("An oxbow lake", &[None, Some(Site::Shore)]), ("The desert's edge", &[Some(Site::Fresh)]), ("Tarim", &[Some(Site::Moist)])] {
             assert!(near(name).iter().any(|s| want.contains(s)), "by {name}'s mark: {:?}", near(name));
         }
-        // its own plants, each of them, the river's reed among them, and nothing else
-        let ours = ["desert poplar", "russian olive", "saltcedar", "saxaul", "camelthorn", "licorice and salt tree", "nitre bush and saltworts", "calligonum", "common reed"];
+        // its own plants, each of them, the river's reed and the salt flats' glassworts among
+        // them, and nothing else
+        let ours = ["desert poplar", "russian olive", "saltcedar", "saxaul", "camelthorn", "licorice and salt tree", "nitre bush and saltworts", "calligonum", "common reed", "salt-flat glassworts"];
         for name in ours {
             assert!(n(name) > 0, "no {name}: {said:?}");
         }
