@@ -123,6 +123,29 @@ pub struct IdeaRow {
     pub said: Vec<String>,
     /// What a drag may do, or the sentence that says why nothing can.
     pub drag: Result<Drag, String>,
+    /// A use under `tasks.rungs` (docs/rules/tasks.md, "Rungs"): its ladder,
+    /// rung by rung. Empty for an idea of the tree, and for every use while
+    /// the switch is off.
+    pub ladder: Vec<LadderRung>,
+}
+
+/// One rung of a use's ladder, as the island stands.
+#[derive(Clone, Debug, PartialEq)]
+pub struct LadderRung {
+    /// Its idea, as the data names it ("" for a rung known from the start),
+    /// and its label.
+    pub idea: String,
+    pub label: String,
+    /// The ceiling a unit reaches once the rung is known in full, and where
+    /// it was read.
+    pub ceiling: f64,
+    pub source: String,
+    /// History's year for its idea (the data's `target`), and the year the
+    /// island found it or it came by sea.
+    pub target: Option<i64>,
+    pub found: Option<i64>,
+    /// The towns standing that know it to a half or more (`ladder::KNOWN`).
+    pub towns: usize,
 }
 
 /// One chip offered when a row's mark is dropped on a year: its words, the
@@ -320,6 +343,7 @@ pub fn island_ideas(sim: &Sim, learnt: Option<&Learnt>) -> IslandIdeas {
             handle,
             said,
             drag,
+            ladder: Vec::new(),
         };
         tree.push((if method { families::Group::of_method(C, k) } else { None }, k, row));
     }
@@ -410,6 +434,9 @@ pub fn island_ideas(sim: &Sim, learnt: Option<&Learnt>) -> IslandIdeas {
                 if let Some(t) = us.idea.filter(|&t| C.tech_name.get(t) == Some(&us.name)) {
                     // (a pin names an idea, and this name is the tree's idea's first)
                     Err(format!("{label} is found at the year's turn after {}, the idea of the tree of the same name, which has a row of its own: drag that one.", C.tech_label[t]))
+                } else if let Some(t) = us.idea.filter(|_| C.rungs) {
+                    // under step 4's stage 3 a pin on a use pins its first rung's idea (`edits::idea_named`)
+                    Err(format!("{label} is found at the year's turn after {}, its first rung's idea, which has a row of its own: drag that one.", C.tech_label[t]))
                 } else if allowed {
                     Ok(Drag { first: next, hold_from: next + 1, now_town: None })
                 } else {
@@ -451,11 +478,34 @@ pub fn island_ideas(sim: &Sim, learnt: Option<&Learnt>) -> IslandIdeas {
             handle,
             said,
             drag,
+            ladder: ladder_of(sim, u),
         };
         uses.push((u, row));
     }
     push("Machines for tasks", order(uses));
     IslandIdeas { from: start, now, end, towns: active.len(), groups }
+}
+
+/// Use `u`'s ladder as the island stands, under `tasks.rungs`; empty while
+/// it is off.
+fn ladder_of(sim: &Sim, u: usize) -> Vec<LadderRung> {
+    let (st, C, P) = (&sim.st, &sim.content, &sim.params);
+    if !P.tasks.rungs {
+        return Vec::new();
+    }
+    let Some(us) = C.tasks.uses.get(u) else { return Vec::new() };
+    let active: Vec<usize> = (0..st.T_max.min(st.town_name.len())).filter(|&i| st.town_active[i]).collect();
+    us.rungs
+        .iter()
+        .map(|r| {
+            let towns = active.iter().filter(|&&i| crate::ladder::rung_know(r, &|k: usize| st.know[(i, k)]) >= crate::ladder::KNOWN).count();
+            let (target, found) = match r.known {
+                crate::ladder::Known::Idea(i) => (C.tech_target.get(i).copied().filter(|&y| y > 0), st.tech_year.get(i).copied().filter(|&y| y >= 0)),
+                _ => (None, None),
+            };
+            LadderRung { idea: r.idea.clone(), label: crate::inspect::rung_label(C, r), ceiling: r.ceiling, source: r.source.clone(), target, found, towns }
+        })
+        .collect()
 }
 
 /// Where a row's mark stands to be dragged: the pin's year, else the year it
