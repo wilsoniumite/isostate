@@ -795,6 +795,11 @@ pub struct TasksYear {
     /// where it pays"); nothing, and not written, while it is off.
     #[serde(skip_serializing_if = "is_nothing")]
     pub husbandry_out: f64,
+    /// The land machines' ceiling over the year, the towns' mean weighted by
+    /// what their land makes, under `machines.rungs` (docs/rules/machines.md,
+    /// "The land's rungs"); nothing, and not written, while it is off.
+    #[serde(skip_serializing_if = "is_nothing")]
+    pub land_ceiling: f64,
     /// The carting, once a lorry is found (docs/rules/lorry.md; nothing before):
     /// its work a month (as by hand), the share of its hauling the lorries in
     /// place did and the share meant, the hands an hour of its work took (1 by
@@ -838,6 +843,8 @@ struct Acc {
     /// The farms: output, hands, and output with nitrogen, with breeding and
     /// (under `machines.husbandry_bought`) with husbandry.
     farm: [f64; 5],
+    /// The land machines' ceiling, the towns' mean, under `machines.rungs`.
+    land_ceiling: f64,
     /// The carting (the lorry): its work, the part of its hauling held by the
     /// lorries in place and meant, its hands, its bill, and the bill times the
     /// cost of an hour of its work over the wage.
@@ -1810,6 +1817,11 @@ pub fn end_month(st: &mut State, C: &Content, P: &Params) {
     for t in 0..T {
         acc.town_wage[t] += st.wage[t];
     }
+    // the land machines' ceiling, the towns' mean, under its rungs
+    // (docs/rules/machines.md, "The land's rungs"); nothing while they are off
+    if P.machines.rungs {
+        acc.land_ceiling += crate::machines::island_ceiling(st, C, P);
+    }
     // this month's work in the works by town and class, for `use_run`
     let mut month_work = vec![[0.0; K]; if on { T } else { 0 }];
     // the farms' month, for the facts: output, hands, and the output of those
@@ -1819,14 +1831,16 @@ pub fn end_month(st: &mut State, C: &Content, P: &Params) {
             let ms = &st.machine_stock;
             if ms.cols == NS * crate::machines::SLOTS && t < ms.rows { ms[(t, farm * crate::machines::SLOTS + slot)].max(0.0) } else { 0.0 }
         };
-        // husbandry's column, while its line is laid (docs/rules/machines.md)
-        let husbandry = C.improvements.iter().position(|i| i.kind == "husbandry").and_then(|i| crate::machines::improvement_column(C, farm, i));
+        // the farm's columns of nitrogen and breeding, found from their lines,
+        // and husbandry's, while its line is read (docs/rules/machines.md)
+        let (nitrogen, breeding) = (crate::machines::column_named(C, farm, "nitrogen"), crate::machines::column_named(C, farm, "breeding"));
+        let husbandry = if P.machines.husbandry_bought { C.improvements.iter().position(|i| i.kind == "husbandry").and_then(|i| crate::machines::improvement_column(C, farm, i)) } else { None };
         for u in (0..st.ex_sector.len().min(st.ex_out.len())).filter(|&u| st.ex_sector[u] == farm) {
             let (t, y) = (st.ex_town[u], st.ex_out[u]);
             acc.farm[0] += y;
             acc.farm[1] += st.ex_labor.get(u).copied().unwrap_or(0.0);
-            acc.farm[2] += y * stock(t, crate::machines::FARM_NITROGEN_SLOT);
-            acc.farm[3] += y * stock(t, crate::machines::FARM_BREEDING_SLOT);
+            acc.farm[2] += nitrogen.map_or(0.0, |c| y * stock(t, c));
+            acc.farm[3] += breeding.map_or(0.0, |c| y * stock(t, c));
             if let Some(c) = husbandry {
                 acc.farm[4] += y * stock(t, c);
             }
@@ -2427,6 +2441,7 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
         nitrogen_out: acc.farm[2] / n,
         breeding_out: acc.farm[3] / n,
         husbandry_out: acc.farm[4] / n,
+        land_ceiling: acc.land_ceiling / n,
         cart_work: acc.cart[0] / n,
         cart_held: if acc.cart[0] > 0.0 { acc.cart[1] / acc.cart[0] } else { 0.0 },
         cart_aim: if acc.cart[0] > 0.0 { acc.cart[5] / acc.cart[0] } else { 0.0 },
@@ -2595,8 +2610,10 @@ pub fn rank_correlation(x: &[f64], y: &[f64]) -> f64 {
 /// the machines in place ten years after the find); and while husbandry's
 /// line is laid (`machines.husbandry_bought`, docs/rules/machines.md),
 /// `husbandry_share_Y`, of the farms' output the share grown where husbandry
-/// stands, at every mark. A fact read past the run's end is none. None unless
-/// the rule was on.
+/// stands, at every mark; and under `machines.rungs`, `land_machine_ceiling_Y`,
+/// the land machines' ceiling, the towns' mean weighted by what their land
+/// makes, at the marks from 1900. A fact read past the run's end is none. None
+/// unless the rule was on.
 pub fn facts(r: &RunResult) -> Vec<(String, Kind, f64)> {
     let (st, C) = (&r.state, &r.content);
     let mut out = Vec::new();
@@ -2882,9 +2899,16 @@ pub fn facts(r: &RunResult) -> Vec<(String, Kind, f64)> {
     out.extend(land_century_facts(r, &marks));
     // husbandry bought where it pays (docs/rules/machines.md), only while its
     // line is laid: of the farms' output, the share grown where it stands
-    if C.improvements.iter().any(|i| i.kind == "husbandry") {
+    if r.params.machines.husbandry_bought && C.improvements.iter().any(|i| i.kind == "husbandry") {
         for &y in &marks {
             out.push((format!("husbandry_share_{y}"), Kind::Share, at(y).map_or(f64::NAN, |t| ratio(t.husbandry_out, t.farm_out))));
+        }
+    }
+    // the land's rungs (docs/rules/machines.md), only under their switch: the
+    // land machines' ceiling, the towns' mean, at the marks from 1900
+    if r.params.machines.rungs {
+        for &y in marks.iter().filter(|&&y| y >= 1900) {
+            out.push((format!("land_machine_ceiling_{y}"), Kind::Real, at(y).map_or(f64::NAN, |t| t.land_ceiling)));
         }
     }
     out

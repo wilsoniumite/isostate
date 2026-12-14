@@ -796,7 +796,7 @@ pub fn init(st: &mut State, C: &Content, P: &Params) {
         last_cash: vec![0.0; 12 * st.families.len()],
         stock: st.inv.clone(),
         mk: vec![0.0; st.T_max * HH_KINDS.clone().count()],
-        ml: vec![0.0; st.T_max * C.NS * 5],
+        ml: vec![0.0; st.T_max * C.NS * (3 + C.land_goods.len())],
         // (tasks, docs/rules/tasks.md: and what the machines for tasks run on,
         // which a works holding them takes among its inputs)
         mgoods: (0..C.M)
@@ -936,7 +936,8 @@ pub fn note_month(st: &mut State, C: &Content, P: &Params, m: &Month) {
     let kinds = HH_KINDS.clone().count();
     let hk = |k: usize| k - T_PAY_WORKS;
     let p = &st.price;
-    let (gm, gr) = (C.gi("machinery"), C.gi("rails"));
+    // the goods the land's machines buy (machinery and rails), a column each
+    let land_goods = &C.land_goods;
     let fam_on = families::active(st);
     let a = &mut b.cur;
     let mk = &mut b.mk;
@@ -970,7 +971,7 @@ pub fn note_month(st: &mut State, C: &Content, P: &Params, m: &Month) {
     // wage * hands, inputs at the town's prices, and rent is what is left of
     // value * (1 - spread). (The month's income check holds this to what the
     // landlords were in fact paid.)
-    const ML: usize = 5;
+    let ML = 3 + land_goods.len();
     let ml = &mut b.ml;
     ml.fill(0.0);
     for u in 0..m.et.len() {
@@ -978,8 +979,9 @@ pub fn note_month(st: &mut State, C: &Content, P: &Params, m: &Month) {
         r[0] += m.Y[u];
         r[1] += m.Lex[u];
         r[2] += m.cart_ex[u];
-        r[3] += mach_got[(u, 0)];
-        r[4] += mach_got[(u, 1)];
+        for c in 0..land_goods.len() {
+            r[3 + c] += mach_got[(u, c)];
+        }
     }
     // mines: the sinkers of a working being opened are hands at it too, paid the
     // town's wage out of its royalty (`mines::pay_crews`)
@@ -995,7 +997,10 @@ pub fn note_month(st: &mut State, C: &Content, P: &Params, m: &Month) {
             let (out, hands, cart) = (r[0], r[1], r[2]);
             let value = crate::econ::sector_revenue(C, s, t, p) * out;
             let wages = m.w[t] * hands;
-            let mut inputs = r[3] * p[(t, gm)] + r[4] * p[(t, gr)];
+            let mut inputs = 0.0;
+            for (c, &g) in land_goods.iter().enumerate() {
+                inputs += r[3 + c] * p[(t, g)];
+            }
             // tasks (docs/rules/tasks.md, "On the land"): what the sector's machines
             // for tasks got, run goods and plant alike, bought out of its revenue
             if let Some(got) = &land_tasks {
@@ -1017,8 +1022,9 @@ pub fn note_month(st: &mut State, C: &Content, P: &Params, m: &Month) {
             l[L_INPUTS] += inputs;
             l[L_RENT] += rent;
             a.rent_sector[s] += rent;
-            a.goods[(t * G + gm) * KG + G_LAND] += r[3];
-            a.goods[(t * G + gr) * KG + G_LAND] += r[4];
+            for (c, &g) in land_goods.iter().enumerate() {
+                a.goods[(t * G + g) * KG + G_LAND] += r[3 + c];
+            }
             a.towns[t * KT + T_HANDS_LAND] += hands;
             a.towns[t * KT + T_RENT_LAND] += rent;
             rents += rent;

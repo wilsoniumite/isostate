@@ -143,10 +143,11 @@ struct Overlay {
     sector: Vec<OverSector>,
     method: Vec<OverMethod>,
     tech: Vec<OverMethod>,
-    /// The improvements of the ground (`machines::Improvement`): read by the
-    /// machines' rule under its switch (`machines::lay`), not laid here.
-    #[allow(dead_code)]
+    /// The land's machines and improvements (`machines::Improvement`): read
+    /// with stage 0 (they say no stage), and kept by every stage laid over it.
     improvement: Vec<crate::machines::RawImprovement>,
+    /// The land machines' quality (`[land_machines]`): read with stage 0.
+    land_machines: crate::machines::RawLandMachines,
     /// The news's shares: the content's own, read with its stage 0 (they say
     /// no stage) and kept as they are by every stage laid over it.
     news: crate::content::RawNews,
@@ -395,6 +396,8 @@ fn raw_of(C: &Content) -> RawContent {
             group: C.news_groups.iter().map(|(n, k, m)| crate::content::RawNewsGroup { name: n.clone(), kind: k.clone(), members: m.clone() }).collect(),
             crossing: C.news_crossings.iter().map(|(g, m, t, x)| crate::content::RawCrossing { group: g.clone(), member: m.clone(), title: t.clone(), text: x.clone() }).collect(),
         },
+        improvement: C.improvement_lines.clone(),
+        land_machines: C.land_machines.clone(),
     }
 }
 
@@ -508,6 +511,8 @@ pub(crate) fn content_of(text: &str) -> Result<Content, String> {
         method: Vec::new(),
         tech: Vec::new(),
         news: over.news.clone(),
+        improvement: over.improvement.clone(),
+        land_machines: over.land_machines.clone(),
     };
     lay_raw(&mut raw, &over, (0, 0), 0, "content", (false, false), &BTreeSet::new(), &BTreeSet::new())?;
     content_from_raw(&raw)
@@ -1306,9 +1311,12 @@ mod tests {
             zero.insert(list.into(), Value::Array(entries.iter().filter(|e| first(e)).map(unstaged).collect()));
             tree.insert(list.into(), Value::Array(entries.iter().filter(|e| !first(e)).cloned().collect()));
         }
-        // the news's shares are stage 0's (they say no stage)
-        if let Some(news) = all.get("news") {
-            zero.insert("news".into(), news.clone());
+        // the news's shares, the land's lines and its machines' ladder are
+        // stage 0's (they say no stage)
+        for key in ["news", "improvement", "land_machines"] {
+            if let Some(v) = all.get(key) {
+                zero.insert(key.into(), v.clone());
+            }
         }
         (toml::to_string(&zero).unwrap(), toml::to_string(&tree).unwrap())
     }
