@@ -30,8 +30,8 @@ use isostate_matter::worlds::{self, Setup, WorldFile};
 use isostate_matter::{inventions, Data, World};
 
 /// A world set up with the settings: `worlds::setup`'s body with `Settings` passed to the menu and the
-/// world's constants from the command line under the world file. The hooks' `worlds::setup_with` takes
-/// this place once it is on main (docs/designs/matter-rulers.md, "The command").
+/// world's constants from the command line under the world file (`worlds::setup_with` takes the default
+/// constants, so this copy stays for `--set` of the world's constants).
 fn setup_with(wf: &WorldFile, base: &World, s: &Settings, land: Option<&Land>) -> Setup {
     let w = worlds::world(wf, base);
     let mut d = Data::load(w);
@@ -84,10 +84,11 @@ fn main() {
     println!("settings: {}", if sets.is_empty() { "as default".to_string() } else { sets.join(" ") });
     println!("every ratio rests on matter's rows, which nobody has yet read against a source (until matter-sources-apply lands);");
     println!("the rulers are rulers, never targets: a ratio is how far apart the two are, not a pass.");
-    println!("the world is set up by this example's copy of worlds::setup with the settings passed (the hooks' worlds::setup_with is not on main yet).");
 
     let t = Instant::now();
-    let solves = history::run(&e.m, &e.top, &Opts::default());
+    // the era's switches reach every decade (the year's menu, the carry), as examples/history.rs runs them
+    let opts = Opts { era: settings.era.clone(), ..Opts::default() };
+    let solves = history::run_with(&e.m, &e.top, &e.d, &e.pr, &opts);
     let run_secs = t.elapsed().as_secs_f64();
     let years: Vec<i32> = solves.iter().map(|v| v.year).collect();
     let me: Vec<Measures> = solves.iter().map(|v| rulers::measures(&e, v)).collect();
