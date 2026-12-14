@@ -107,6 +107,10 @@ fn main() {
         step2::main(&rest);
         return;
     }
+    if rest.first().map(|s| s.as_str()) == Some("trace") {
+        step2::trace(&rest);
+        return;
+    }
     let out = arg(&rest, "--out");
     let months: usize = arg(&rest, "--months").and_then(|s| s.parse().ok()).unwrap_or(300);
     let t0 = std::time::Instant::now();
@@ -920,6 +924,79 @@ mod step2 {
             pictures(&setups, &done, std::path::Path::new(&dir));
         }
         eprintln!("all of step 2: {:.1} s", t0.elapsed().as_secs_f64());
+    }
+
+    /// The two hand cases with fields, set up as `main` sets them up.
+    fn hand_setups(rest: &[String]) -> Vec<Setup> {
+        let path = content_path(rest);
+        let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{path}: {e}"));
+        let needs = core::needs_from_content(&text, 6, &["food", "clothing"]).unwrap();
+        let mut setups = Vec::new();
+        for flocks in [2, 1] {
+            let mut c = bench_cases::with_fields(flocks);
+            let hh = households(&mut c, &needs);
+            setups.push(ready(c, Some(hh), "hand", Vec::new(), 0.0, false));
+        }
+        setups
+    }
+
+    /// `probe -- trace [--case wool-need|sheep-need] [--arm A|B] [--flow today|offered] [--cap frozen|following]
+    /// [--fixed] [--shock 1.1] [--goods "wool;mutton"] [--from M] [--to M]`: one hand case's run, month by month,
+    /// with what the price rule read: for each good named its price, anchor, stock, smoothed sales, the
+    /// households' and the works' asks, what was made, what the merchants refused (thrown away), what the flow
+    /// term counted as arriving, the gap and the imbalance; and each row's capacity, use at the margin and make.
+    pub fn trace(rest: &[String]) {
+        let key = arg(rest, "--case").unwrap_or_else(|| "wool-need".into());
+        let setups = if key == "copper-acid" {
+            let s1 = bench::build("s1-all", &bench::island_world());
+            vec![ready(bench_cases::copper_acid(&s1.menu, &principles::step("1900")), None, "real", Vec::new(), 0.0, false)]
+        } else {
+            hand_setups(rest)
+        };
+        let s = setups.iter().find(|s| s.case.key == key).unwrap_or_else(|| panic!("no case {key}"));
+        let arm = if arg(rest, "--arm").as_deref() == Some("A") { Arm::A } else { Arm::B };
+        let flow = if arg(rest, "--flow").as_deref() == Some("today") { Flow::Today } else { Flow::Offered };
+        let cap = match arg(rest, "--cap").as_deref() {
+            Some("frozen") => Cap::Frozen,
+            Some("twice") => Cap::Twice,
+            _ => Cap::Following,
+        };
+        let need = s.hh.is_some() && !rest.iter().any(|a| a == "--fixed");
+        let shock: Option<f64> = arg(rest, "--shock").and_then(|x| x.parse().ok());
+        let r = play(s, arm, flow, cap, need, shock);
+        let c = &s.case;
+        // goods named with ";" between them (a good's name may hold a comma); all of them where none is named
+        let goods: Vec<usize> = match arg(rest, "--goods") {
+            Some(names) => names.split(';').map(|n| c.goods.iter().position(|&x| x == n).unwrap_or_else(|| panic!("no good {n}"))).collect(),
+            None => (0..c.goods.len()).collect(),
+        };
+        let end = r.months.len() - 1;
+        let from: usize = arg(rest, "--from").and_then(|x| x.parse().ok()).unwrap_or(1).max(1);
+        let to: usize = arg(rest, "--to").and_then(|x| x.parse().ok()).unwrap_or(end).min(end);
+        println!("trace: {} ({key}), {}, {}, capacity {}, demand {}, shock {}", c.name, arm.name(), flow.name(), cap.name(), if need { "by need" } else { "fixed" }, shock.map_or("none".into(), |x| format!("x{x} after month {BASE}")));
+        for &g in &goods {
+            println!();
+            println!("{}: month, price, anchor, stock, sales (smoothed), wanted (final), asked (all), made, refused, arriving, gap, imbalance", c.goods[g]);
+            for t in from..=to {
+                let m = &r.months[t];
+                println!(
+                    "  {t:>4} {:>10.4e} {:>10.4e} {:>10.4e} {:>10.4e} {:>10.4e} {:>10.4e} {:>10.4e} {:>10.4e} {:>10.4e} {:>+8.4} {:>+8.4}",
+                    m.price[g], m.anchor[g], m.stock[g], m.sales[g], m.wanted[g], m.asked[g], m.made[g], m.thrown[g], m.arriving[g], m.gap[g], m.imbalance[g]
+                );
+            }
+        }
+        println!();
+        // the rows that make or take a good traced
+        let sh = Shape::of(&c.problem, &c.main);
+        let rows: Vec<usize> = (0..sh.nr).filter(|&j| sh.outs[j].iter().chain(&sh.ins[j]).any(|x| goods.contains(&x.0))).collect();
+        println!("rows that make or take them: month, then for each row its capacity, use at the margin and make");
+        let names: Vec<String> = rows.iter().map(|&j| c.rows[j].to_string()).collect();
+        println!("        {}", names.join(" | "));
+        for t in from..=to {
+            let m = &r.months[t];
+            let cells: Vec<String> = rows.iter().map(|&j| format!("{:>9.4e} {:>5.3} {:>9.4e}", m.capacity[j], m.use_sig[j], m.q[j])).collect();
+            println!("  {t:>4} {}", cells.join(" | "));
+        }
     }
 
     fn months_of(l: &core::Line) -> String {
