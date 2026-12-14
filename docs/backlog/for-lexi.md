@@ -20,6 +20,8 @@ She keeps creative control of the look: "I will note I retain creative control."
 - Functional work lands as before.
 - The houses are the reference for the level of detail.
 
+**The ground, later the same day.** Stella, after seeing rounds 112 and 113: "i dont like ground texture in either of 112 or 113, donana being the clearest case for me, but it's also clear the original won't work for certain interesting new kinds of biomes (Which i assume we have to solve for the planet climate work). I think it's solvable but I'm going to want to weigh in on it." So the ground's repaint waits: a design of the ground for every biome, with Stella, comes first. Please keep new work off the ground's look until that design is on main.
+
 ## 9 December 2026
 
 Stella, to Claude on her side, word for word, after reading the forty-second round (true rivers) and the fifty-ninth (the realms sectioned into regions):
