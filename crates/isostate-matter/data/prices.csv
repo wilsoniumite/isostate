@@ -22,10 +22,16 @@
 #     notfound=P+P  the properties read for and not found (in a row read otherwise)
 #     was=P:V       the old value, where the table has no note column
 #   and the old value of a corrected property is kept in the mark as was=P:V.
-# read 2026-12-11: confirmed 0, corrected 0, source-wrong 0, unchecked 0, unread 5
+# Witnesses (codes of their own, never a source code):
+#   USGS   other reports and data of the U.S. Geological Survey, https://pubs.usgs.gov, each named in docs/designs/matter-sources.md
+#   DS140  USGS Data Series 140, historical statistics for mineral and material commodities, https://www.usgs.gov/centers/national-minerals-information-center/historical-statistics-mineral-and-material-commodities
+#   MR1900 Mineral Resources of the United States, 1900 (USGS, 1901), p. 14, https://archive.org/details/mineralresources1900dayd
+#   WP     Wikipedia (CC BY-SA), the article named in docs/designs/matter-sources.md, with the date read
+#   BOOK   books and reports out of copyright (archive.org, Project Gutenberg, Wikisource, Grace's Guide), each named in docs/designs/matter-sources.md
+# read 2026-12-11: confirmed 0, corrected 0, source-wrong 4, unchecked 0, unread 1
 sym,p1750,p1900,src,read
-Fe,1,1,P1750;P1900,~
-Cu,6.5,19,P1750;P1900,~
-Sn,4.0,35,P1750;P1900,~
+Fe,1,1,P1750;P1900,source-wrong of=p1750+p1900 by=BOOK+DS140+MR1900 wrong=p1900:DS140/MR1900
+Cu,6.5,19,P1750;P1900,source-wrong of=p1750+p1900 by=BOOK+DS140+MR1900 wrong=p1900:DS140/MR1900
+Sn,4.0,35,P1750;P1900,source-wrong of=p1750+p1900 by=BOOK+DS140+MR1900 wrong=p1900:DS140/MR1900
 Ag,460,1050,P1750;P1900,~
-Au,7600,35000,P1750;P1900,~
+Au,7600,35000,P1750;P1900,source-wrong of=p1750+p1900 by=WP+DS140+MR1900+USGS wrong=p1900:DS140/USGS+MR1900
