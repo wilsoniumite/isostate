@@ -172,6 +172,17 @@
 //! upright, jointed, leafless shoots over a mat of its old stems, green through the summer,
 //! orange and red in the autumn and dull crimson-purple through the winter.
 //!
+//! And the first of the list of 14 December, the cold desert's own dwarf shrubs and the
+//! heather of the oceanic lands' moors. The reaumuria, the salt tree of central Asia's cold
+//! deserts and its kin: a low, much-branched shrub wider than it is high, its old stems
+//! grey-brown, under small cushions of tiny fleshy grey-green leaves, red in the autumn, and
+//! bare through the winter, a tangle of red-brown twigs. The joint-fir (Ephedra, of the cold
+//! deserts and the steppes of Asia, the Mediterranean's and the American West's): a broom of
+//! slender, jointed, leafless green stems up from one woody foot, green the year round, and
+//! late in the summer its fleshy red cones on them. And the heather, the ling of the moors and
+//! the heaths: a low, dense, rounded mound of tiny dark leaves, of three or four cushions
+//! crowding together, purple-pink over its top with its flowers late in the summer.
+//!
 //! Which of them grows where is not decided here: the viewer's catalogue of
 //! living things (`isostate-viewer/assets/living.toml`, `living.rs`) reads a
 //! place's climate and names a form by its `name` (Lexi, 4 December 2026: a
@@ -553,10 +564,30 @@ pub enum Form {
     /// third of a metre at size 1, over a mat of its old stems; fresh green through the summer,
     /// turning orange and red in the autumn, and through the winter dull crimson-purple
     Glasswort,
+    /// a reaumuria, the cold desert's dwarf shrub (Reaumuria, the salt tree of central Asia's
+    /// gravel and clay deserts and of the salt flats' edges; Kalidium, the jointed shrub of
+    /// their salt ground, is the glasswort's kin and drawn as it): a low, much-branched shrub,
+    /// a hand or two high and wider than it is high at size 1, three or four short gnarled
+    /// grey-brown stems leaning out from one root under two or three small, uneven cushions of
+    /// its tiny fleshy leaves, grey-green through the summer and red in the autumn; bare through
+    /// the winter, a tangle of red-brown twigs over the stems
+    Reaumuria,
+    /// a joint-fir (Ephedra: the cold deserts' and the steppes' of Asia, the Mediterranean's
+    /// dunes and rocks, and the American West's Mormon tea): a broom of ten to thirteen slender,
+    /// jointed, leafless stems up from one woody foot, leaning out a little, the middle ones the
+    /// tallest, to the knee at size 1; a yellowish grey-green the year round, and late in the
+    /// summer its fleshy red cones dotted over the upper stems
+    JointFir,
+    /// heather, the ling of the moors and the heaths of the oceanic lands (Calluna vulgaris,
+    /// from Iberia and the British Isles to Norway and the Baltic): a low, dense, rounded mound
+    /// of tiny dark leaves, to the knee at size 1, of three or four cushions crowding together,
+    /// the middle one the highest, dark olive the year round; late in the summer purple-pink
+    /// over its top with its flowers, so that a moor is purple in August
+    Heather,
 }
 
 impl Form {
-    pub const ALL: [Form; 102] = [
+    pub const ALL: [Form; 105] = [
         Form::Oak,
         Form::Pine,
         Form::RainforestGiant,
@@ -659,6 +690,9 @@ impl Form {
         Form::Papyrus,
         Form::Sedge,
         Form::Glasswort,
+        Form::Reaumuria,
+        Form::JointFir,
+        Form::Heather,
     ];
 
     /// The name the catalogue knows it by.
@@ -766,6 +800,9 @@ impl Form {
             Form::Papyrus => "papyrus",
             Form::Sedge => "sedge",
             Form::Glasswort => "glasswort",
+            Form::Reaumuria => "reaumuria",
+            Form::JointFir => "joint-fir",
+            Form::Heather => "heather",
         }
     }
 
@@ -816,6 +853,7 @@ impl Form {
                 | Form::Reed
                 | Form::Sedge
                 | Form::Glasswort
+                | Form::Reaumuria
         )
     }
 
@@ -830,7 +868,8 @@ impl Form {
     /// heads, late in the summer; and the gorse's and the broom's gold in the spring, the shrub
     /// willow's catkins on its bare twigs before its leaves, and the rhododendron's trusses early
     /// in the summer; and the heliconia's red spikes in the rains, the reed's dark plumes late in
-    /// the summer and the sedge's spikes in the spring.
+    /// the summer and the sedge's spikes in the spring; and the joint-fir's red cones (`fruits`)
+    /// and the heather's purple, late in the summer.
     pub fn blossoms(self) -> bool {
         matches!(
             self,
@@ -851,15 +890,18 @@ impl Form {
                 | Form::Heliconia
                 | Form::Reed
                 | Form::Sedge
+                | Form::JointFir
+                | Form::Heather
         )
     }
 
     /// Whether what it shows in its weeks (`blossoms`) is its fruit and not its flowers: the date
     /// palm's dates, which hang on it while they ripen, as the months cool after the summer; the
     /// sausage tree's, which hang on it from the short rains to the middle of the year; and the
-    /// cottongrass's heads, the white wool of its seeds, from late July into September.
+    /// cottongrass's heads, the white wool of its seeds, from late July into September; and the
+    /// joint-fir's fleshy red cones, which ripen on it late in the summer.
     pub fn fruits(self) -> bool {
-        matches!(self, Form::DatePalm | Form::SausageTree | Form::Cottongrass)
+        matches!(self, Form::DatePalm | Form::SausageTree | Form::Cottongrass | Form::JointFir)
     }
 
     /// Where an animal of the trees sits in it (`Perch`), in the fork, where the stem divides into
@@ -2980,6 +3022,74 @@ pub fn plant(green: &mut Greenery, site: &Site, pl: &Plant, pal: &Palette) {
                 }
             }
         }
+        Form::Reaumuria => {
+            // the reaumuria: three or four short, gnarled grey-brown stems leaning out low from
+            // one root, the year round (`evergreen`); over them a small, uneven cushion of its
+            // tiny fleshy leaves at the middle and one over each stem's end, lower, grey-green
+            // (`leaves`, which the autumn's tint turns red, as its leaves turn before they fall);
+            // and through the winter, where the cushions were, the tangle of its red-brown twigs,
+            // a little smaller (`bare`)
+            let (bark, twigs) = (*f.reaumuria_bark, *f.reaumuria_twigs);
+            let c = var(*f.reaumuria, 3.3);
+            let n = 3 + (pl.tint * 7.0) as usize % 2;
+            let mut cushions = vec![(p + Vec3::Y * 0.0017 * s, 0.0036 * s, 0.0014 * s)];
+            for i in 0..n {
+                let a = t + 0.3 + i as f32 * std::f32::consts::TAU / n as f32 + 0.5 * ((pl.tint * 11.0 + i as f32 * 0.41).fract() - 0.5);
+                let out = Vec3::new(a.cos(), 0.0, a.sin());
+                let end = p + out * (0.0034 + 0.0006 * (i % 2) as f32) * s + Vec3::Y * 0.0009 * s;
+                green.evergreen.beam(p, end, 0.002 * s, shade(bark, 0.92 + 0.06 * (i % 2) as f32));
+                if i < 3 {
+                    cushions.push((end + Vec3::Y * 0.0006 * s, (0.0026 + 0.0004 * (i % 2) as f32) * s, 0.0012 * s));
+                }
+            }
+            for (i, &(at, r, hy)) in cushions.iter().enumerate() {
+                let k = 0.92 + 0.05 * (i % 3) as f32;
+                green.leaves.ball(at, r, hy, 5, 2, shade(c, k), t + i as f32 * 1.7);
+                green.bare.ball(at - Vec3::Y * 0.0001 * s, r * 0.9, hy * 0.9, 4, 2, shade(twigs, k), t + i as f32 * 1.7);
+            }
+        }
+        Form::JointFir => {
+            // the joint-fir: a low woody foot, the year round, and up from it seven to nine
+            // slender stems, each a square rod, spread over the foot and leaning out a little,
+            // the middle ones the tallest, yellowish grey-green (`evergreen`, as its green stems
+            // are the year round); late in the summer its fleshy red cones (`blossom`, its fruit,
+            // shown in their weeks), one on every third stem's upper part
+            let c = var(*f.joint_fir, 4.4);
+            let cones = *f.joint_fir_cones;
+            green.evergreen.ball(p + Vec3::Y * 0.0004 * s, 0.0024 * s, 0.0007 * s, 5, 2, *f.joint_fir_foot, t);
+            let n = 7 + (pl.tint * 11.0) as usize % 3;
+            for i in 0..n {
+                let a = t + i as f32 * 2.4;
+                let out = Vec3::new(a.cos(), 0.0, a.sin());
+                let r = ((i as f32 + 0.5) / n as f32).sqrt();
+                let foot = p + out * 0.0012 * r * s + Vec3::Y * 0.0003 * s;
+                let high = (0.0064 - 0.0012 * r + 0.0007 * (pl.tint * 7.0 + i as f32 * 0.37).fract()) * s;
+                let tip = foot + out * (0.0004 + 0.001 * r) * s + Vec3::Y * high;
+                green.evergreen.beam(foot, tip, 0.0019 * s, shade(c, 0.9 + 0.05 * (i % 3) as f32));
+                if i % 3 == 0 {
+                    green.blossom.ball(foot + (tip - foot) * 0.84 + out * 0.0011 * s, 0.0017 * s, 0.0019 * s, 4, 2, shade(cones, 0.95 + 0.05 * (i % 2) as f32), a);
+                }
+            }
+        }
+        Form::Heather => {
+            // the heather: a low, dense mound of three or four rounded cushions of its tiny dark
+            // leaves crowding together, the middle one the highest, the year round (`evergreen`);
+            // late in the summer its flowers over each cushion's top (`blossom`, shown in its
+            // weeks), a flat purple-pink cap over its upper half, a little higher than the
+            // cushion and four-fifths as wide, so that the mound is purple over its top and dark
+            // at its sides
+            let c = var(*f.heather, 4.1);
+            let bloom = *f.heather_flowers;
+            let n = 3 + (pl.tint * 7.0) as usize % 2;
+            for i in 0..=n {
+                let a = t + i as f32 * 2.4;
+                let (r, w, hy) = if i == 0 { (0.0, 0.0042, 0.0026) } else { (0.0034, 0.003, 0.0019) };
+                let at = p + Vec3::new(a.cos(), 0.0, a.sin()) * r * s + Vec3::Y * hy * 0.6 * s;
+                let k = 0.9 + 0.05 * (i % 3) as f32;
+                green.evergreen.ball(at, w * s, hy * s, 6, 2, shade(c, k), t + i as f32 * 1.3);
+                green.blossom.ball(at + Vec3::Y * hy * 0.6 * s, w * 0.8 * s, hy * 0.5 * s, 6, 2, shade(bloom, k + 0.04), t + i as f32 * 1.3);
+            }
+        }
     }
 }
 
@@ -3215,6 +3325,11 @@ mod tests {
                 Form::Sedge => assert!((0.006..0.012).contains(&tall), "{} is {tall} tall", form.name()),
                 // (the salt marsh's glasswort, to the shin or the knee)
                 Form::Glasswort => assert!((0.0025..0.0045).contains(&tall), "{} is {tall} tall", form.name()),
+                // (the cold desert's reaumuria a hand or two high, the joint-fir to the knee,
+                // and the heather to the knee)
+                Form::Reaumuria => assert!((0.0018..0.0035).contains(&tall), "{} is {tall} tall", form.name()),
+                Form::JointFir => assert!((0.004..0.008).contains(&tall), "{} is {tall} tall", form.name()),
+                Form::Heather => assert!((0.0035..0.006).contains(&tall), "{} is {tall} tall", form.name()),
                 // (the Serengeti's small ones: the whistling thorn, two to four metres, and the
                 // corkwood, to six, as high as an umbrella thorn's lowest limbs)
                 // (the Tarim's saxaul, two to five metres)
@@ -3255,7 +3370,7 @@ mod tests {
             kinds.insert(g.blossom.col.iter().any(|c| c[0] > 4.0 * c[1]));
         }
         assert_eq!(kinds.len(), 2, "{kinds:?}");
-        assert_eq!(Form::ALL.into_iter().filter(|f| f.fruits()).collect::<Vec<_>>(), [Form::DatePalm, Form::SausageTree, Form::Cottongrass]);
+        assert_eq!(Form::ALL.into_iter().filter(|f| f.fruits()).collect::<Vec<_>>(), [Form::DatePalm, Form::SausageTree, Form::Cottongrass, Form::JointFir]);
         assert!(Form::ALL.into_iter().all(|f| !f.fruits() || f.blossoms()));
         // the sausage tree's fruit hangs in the open under its crown, within its spread: its
         // tops in the crown's underside, its ends below the crown, over the ground
@@ -3565,6 +3680,37 @@ mod tests {
         assert!((whi.y - hi.y).abs() < 1e-6 && mhi.y < 0.3 * hi.y, "its winter's to {}, its mat to {}, its summer's to {}", whi.y, mhi.y, hi.y);
         let (green, red) = (*pal.flora.glasswort, *pal.flora.glasswort_red);
         assert!(green[1] > green[0] && red[0] > 1.5 * red[1]);
+    }
+
+    #[test]
+    fn the_cold_deserts_dwarf_shrubs_and_the_heather_are_low_and_wide() {
+        let pal = Palette::standard();
+        // the reaumuria wider every way than twice its height, its winter's twigs no higher than
+        // its summer's leaves, its stems low under them; its leaves grey-green and its twigs red
+        let g = built(Form::Reaumuria, &pal);
+        let (lo, hi) = g.leaves.bounds().unwrap();
+        let (_, thi) = g.bare.bounds().unwrap();
+        let (_, shi) = g.evergreen.bounds().unwrap();
+        assert!((hi.x - lo.x).min(hi.z - lo.z) > 2.0 * hi.y, "{lo:?} {hi:?}");
+        assert!(thi.y <= hi.y && shi.y < hi.y, "its twigs to {}, its stems to {}, its leaves to {}", thi.y, shi.y, hi.y);
+        let (leaf, twigs) = (*pal.flora.reaumuria, *pal.flora.reaumuria_twigs);
+        assert!(leaf[1] > leaf[0] && twigs[0] > 1.3 * twigs[2]);
+        // the joint-fir taller than it is wide, its cones on its upper half and red
+        let j = built(Form::JointFir, &pal);
+        let (lo, hi) = j.evergreen.bounds().unwrap();
+        let (clo, _) = j.blossom.bounds().unwrap();
+        assert!(hi.y > (hi.x - lo.x).max(hi.z - lo.z) && clo.y > 0.4 * hi.y, "{lo:?} {hi:?}, its cones from {}", clo.y);
+        let cones = *pal.flora.joint_fir_cones;
+        assert!(cones[0] > 2.0 * cones[1]);
+        // the heather a mound wider than it is high, its flowers over its top, over its upper
+        // part alone and no wider than it, purple
+        let h = built(Form::Heather, &pal);
+        let (lo, hi) = h.evergreen.bounds().unwrap();
+        let (flo, fhi) = h.blossom.bounds().unwrap();
+        assert!((hi.x - lo.x).min(hi.z - lo.z) > 1.5 * hi.y, "{lo:?} {hi:?}");
+        assert!(fhi.y > hi.y && flo.y > 0.3 * hi.y && flo.x >= lo.x && fhi.x <= hi.x && flo.z >= lo.z && fhi.z <= hi.z, "its flowers {flo:?} {fhi:?} over {lo:?} {hi:?}");
+        let purple = *pal.flora.heather_flowers;
+        assert!(purple[0] > purple[1] && purple[2] > purple[1]);
     }
 
     /// A plant of a form drawn as the tests draw it: of size 1, its tint and turn the same.

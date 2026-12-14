@@ -1091,6 +1091,20 @@ sedge_flowers = "#b59a42"
 glasswort = "#7d9c45"
 glasswort_red = "#9a3b4f"
 glasswort_mat = "#5a5642"
+# the cold desert's dwarf shrubs and the moors' heather (the first of the
+# missing biota of 14 December). The reaumuria: its tiny fleshy leaves a
+# dull grey-green, its twigs bare through the winter a dark red-brown, its old
+# stems grey-brown; the joint-fir: its stems a yellowish grey-green, its foot
+# woody brown, its ripe cones red; the heather: its leaves a dark olive, and
+# its flowers a soft purple-pink, the moors' in August
+reaumuria = "#86957a"
+reaumuria_twigs = "#74402f"
+reaumuria_bark = "#6b5e50"
+joint_fir = "#80924f"
+joint_fir_foot = "#5c4f3d"
+joint_fir_cones = "#b8352b"
+heather = "#4e5a37"
+heather_flowers = "#a2639b"
 
 [fauna]
 # The wild animals (isostate-gen's fauna.rs), which the showcase's real

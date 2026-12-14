@@ -430,6 +430,14 @@ pub struct Flora {
     pub glasswort: Colour,
     pub glasswort_red: Colour,
     pub glasswort_mat: Colour,
+    pub reaumuria: Colour,
+    pub reaumuria_twigs: Colour,
+    pub reaumuria_bark: Colour,
+    pub joint_fir: Colour,
+    pub joint_fir_foot: Colour,
+    pub joint_fir_cones: Colour,
+    pub heather: Colour,
+    pub heather_flowers: Colour,
 }
 
 /// The wild animals' coats (fauna.rs).
