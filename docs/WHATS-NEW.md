@@ -2,6 +2,10 @@
 
 What changed for a player in each marked version, the newest first. The game shows the newest version's part at the head of its What's new card (H, then What's new), and the version's page on GitHub begins with it (docs/RELEASING.md). Each point is a bold lead and a few short sentences, in the interface's own words (docs/designs/words.md). The account of the work day by day is [DEVLOG.md](DEVLOG.md), which the same card lists below.
 
+## 0.4.3
+
+**Lowland.** The land has coastal plains, deltas and valleys filled by their rivers. Every planet is new ground. Old saves play on the land they began on. Experimental rules no longer change the planet.
+
 ## 0.4.2
 
 **Sea lanes.** The Traffic view draws shipping as ships sail it. Lanes run port to port in smooth courses, clear of the shore. The busiest are the widest. A landing is a short spur off its shore.

@@ -1606,6 +1606,20 @@ new game and sets the old one aside. The file is left as it was.
 word of a globe, which is every save 0.2 made. A recorded run (`run.bin`) of
 any land still opens: a record carries its own land and makes none.
 
+**The planet's lowland (14 December 2026).** The game's planet has the
+lowland ("arcshore", `land.globe.arcshore`, `globeland::ARCSHORE`): the
+plates' arcs yield at 0.8 km and stand no higher than their neighbours, the
+arcs' rock is narrower, the deltas build fronts in the 500 m wear, the rivers
+fill their drowned valleys, and the ice-age sea falls in a sawtooth
+(docs/designs/globe.md, "The lowland made the game's"). It is on in
+`GlobeParams::game()` and so in `default_params()`, and off in `Default`, so
+that parameters written before it read back as the land they were played on.
+The same number makes another planet with it, kept under a file's name of
+its own. A save says which it stood on (`"lowland"`, layout 5); a save of an
+earlier layout stood on it only if it was begun under the experimental rules,
+which held it from 11 December, and every other is played again on the
+planet without it, to the bit (`Save::on_lowland`).
+
 **Why the island maker is still in the tree, and what replaces it.** The
 tests of a rule's own mechanism stand on the frozen island
 (docs/rules/README.md, "Where a test is played"): tests in some two dozen of

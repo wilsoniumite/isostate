@@ -50,7 +50,9 @@ kept. No option of `run`, `sweep`, `lab` or the viewer chooses another land:
 `--island globe=0`, `--old-land` and a `--set` or `--params` that turns
 `land.enabled` or `land.globe.enabled` off are each refused in a sentence. A
 saved game says which land it is on, and one made by 0.2 or before on
-another land is read and not played.
+another land is read and not played. Since 14 December 2026 the planet has
+the lowland (`land.globe.arcshore`, on in the game; land.md, "One land"): a
+save made before it is played again on the planet it was begun on.
 
 Two more lands are kept for the tests alone, and say so in their names. The
 tests' frozen island (`params::test_island()`, `params::test_island_land(&mut
