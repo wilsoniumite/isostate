@@ -1,6 +1,6 @@
 //! Plant as goods with a life (docs/designs/matter-plant.md), behind `p.era.plant`. Every test here runs with
 //! the switches it names and every other off, and with plant.rs's TEST VALUES for bills (`test_values`), not the
-//! game's: the crate's own bills are a stub until the bills' piece lands.
+//! game's (the crate's own, data/plant.toml, landed with plant in one batch; examples/plant.rs runs them).
 
 use isostate_matter::era::{self, Before, Carry, EraCtx, EraSettings};
 use isostate_matter::lp::Status;
@@ -63,9 +63,15 @@ fn off_is_main_s() {
     let c = plant::year_pass_with(&cx, &mut y, &rb, &[]);
     assert_eq!(c, Census::default());
     assert!(same_rows(&base.m, &y), "with plant off the pass moved the menu");
-    // and with the crate's own bills (the stub's) the build writes nothing even with plant on
+    // and with the crate's own bills (plant_bills', since the batch that landed them with plant) the build with plant on
+    // writes two rows for each bill, its goods and its way in, all of plant's class, and leaves every other row as it was
+    // (by name: goods' indices differ between menus built with plant on and off)
     let on = earth_with(&plant_on(0.06));
-    assert!(same_rows(&base.m, &on.m), "with the stub's bills the build wrote rows");
+    assert!(!on.pr.failed.iter().any(|f| f.starts_with("plant:")), "{:?}", on.pr.failed);
+    let added = on.m.rows.iter().filter(|r| r.class == "plant").count();
+    assert_eq!(added, 2 * isostate_matter::plant_bills::bills().len(), "two rows for each of the crate's bills");
+    let names = |m: &Menu| m.rows.iter().filter(|r| r.class != "plant").map(|r| r.name.clone()).collect::<Vec<_>>();
+    assert_eq!(names(&base.m), names(&on.m), "with the crate's bills the build wrote rows other than plant's");
 }
 
 #[test]

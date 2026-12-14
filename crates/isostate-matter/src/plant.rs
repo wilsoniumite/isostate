@@ -182,7 +182,8 @@ fn write_bill(c: &mut Ctx, b: &Bill) -> Option<usize> {
     }
     let mut ins = Vec::new();
     for (k, q) in &b.goods {
-        match c.good(k) {
+        // a pure metal's material is its element's good (`mat:lead`), resolved as inventions.rs and plant_bills::good_of do
+        match c.good(k).or_else(|| k.strip_prefix("mat:").and_then(|x| c.p.mat(x)).map(|x| x.good)) {
             Some(g) => ins.push((g, q / b.life_years)),
             None => {
                 c.p.failed.push(format!("plant: {}: this world has no {k}", b.key));
@@ -550,11 +551,12 @@ pub fn charge(value_h: f64, life: f64, r: f64, factor: f64) -> Charge {
 }
 
 /// A bill's value at prices `p`, hours, from its goods by key: each good's amount at its price, and its
-/// building hours. Infinite where a good is not in the menu or has no price.
-pub fn bill_value(m: &Menu, b: &Bill, p: &[f64]) -> f64 {
+/// building hours. Infinite where a good is not in the menu or has no price. Goods are found as
+/// `plant_bills::good_of` finds them (a pure metal's material is its element's good).
+pub fn bill_value(m: &Menu, pr: &Principles, b: &Bill, p: &[f64]) -> f64 {
     let mut v = b.build_hours;
     for (k, q) in &b.goods {
-        let x = m.good(k).and_then(|g| p.get(g).copied()).unwrap_or(f64::INFINITY);
+        let x = plant_bills::good_of(m, pr, k).and_then(|(g, _)| p.get(g).copied()).unwrap_or(f64::INFINITY);
         if !x.is_finite() {
             return f64::INFINITY;
         }
