@@ -42,7 +42,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::content::Content;
 use crate::courses::{self, Course, CourseBook, CART_LIMIT, CELL_M, DRY_M, FINE, INSET, LEAN, PAD, RES, SIDE, TRY, WATER_SQ, WET};
-use crate::crossings::{self, OnLand};
+use crate::crossings::{self, Fine, OnLand};
 use crate::finder::{grade, seek, BuildStep, Field, LandBox, Leave};
 use crate::params::Params;
 use crate::squares::Tenant;
@@ -71,6 +71,13 @@ pub struct WaysParams {
     /// (docs/rules/rail-course.md, "Working a grade"). Read by no rule; only
     /// the rail log moves.
     pub rail_bank_price: bool,
+    /// The railway's route reads the course's card: each link between two
+    /// cells is priced once a run by grading the straight piece between their
+    /// points (meeting places where a cell has none yet), and again when a
+    /// cell at either end gets its point and level, in place of the cells'
+    /// prices of `railways::build_cost` (docs/rules/rail-course.md, "The
+    /// route"). Acts only where `rail_course` acts.
+    pub rail_route: bool,
 }
 
 /// No switch of its own for the Rules tab and nothing fixed at the start, as
@@ -80,7 +87,7 @@ impl crate::params::Rule for WaysParams {}
 impl Default for WaysParams {
     /// Off.
     fn default() -> WaysParams {
-        WaysParams { rail_course: false, rail_radius: false, rail_bank_price: false }
+        WaysParams { rail_course: false, rail_radius: false, rail_bank_price: false, rail_route: false }
     }
 }
 
@@ -88,7 +95,7 @@ impl WaysParams {
     /// The game's: the railway's course laid and kept, which the viewer
     /// draws (roads stage 5c, 11 December 2026).
     pub fn game() -> WaysParams {
-        WaysParams { rail_course: true, rail_radius: false, rail_bank_price: false }
+        WaysParams { rail_course: true, rail_radius: false, rail_bank_price: false, rail_route: false }
     }
 }
 
@@ -192,6 +199,19 @@ pub const PACE: [(i64, f32); 5] = [(i64::MIN, 464.0), (1863, 818.0), (1872, 1010
 /// over 22 days. Its approach cutting is the earth of the samples before it,
 /// priced already; no cost of setting out a tunnel was found, so none is added.
 pub const END_HM: f32 = 228.0;
+
+/// A metre of water a railway's bridge spans, hand-months (`ways.rail_route`):
+/// the median of three bridges over rivers, each its cost over the metres of
+/// water it spans and 22 days of a London builder's labourer's wage of its
+/// years (A. L. Bowley, *Wages in the United Kingdom in the Nineteenth
+/// Century*, 1900, section XII: 3s a day from 1847, 3s 4d from 1853): the High
+/// Level Bridge at Newcastle, £243,000 with its immediate approaches over four
+/// river spans of 38.1 m (1847-49), 483; the Royal Border Bridge, £253,000
+/// over thirteen river arches of 18.6 m (1847-50), 317; the Royal Albert
+/// Bridge, the contractor's £162,000 over the Tamar's 340 m (1854-59), 130.
+/// All three high over large rivers: a ceiling for a small one
+/// (docs/rules/rail-course.md, "The route").
+pub const BRIDGE_HM: f32 = 317.0;
 
 /// A table's value for a year (the last row at or before it).
 fn by_year(table: &[(i64, f32)], year: i64) -> f32 {
@@ -414,7 +434,39 @@ pub struct RailBook {
     /// Seconds spent laying them (for the measure, printed with
     /// `ISOSTATE_RAIL_TIMES`; never written to the record).
     pub secs: f64,
+    /// The route's prices (`ways.rail_route`; empty while off), by link
+    /// (`c * 4 + slot`): its length in cells of open line, a town's square at
+    /// its multiple; its works, hand-months (its earth, tunnels and viaducts,
+    /// with working a grade, rise and fall, a tunnel's ends and the cover term
+    /// where `ways.rail_bank_price` is on; infinite where the straight piece
+    /// crosses standing water, NaN where not priced); its bridges, hand-months;
+    /// and how its ends stood (`HELD_A`, `HELD_B`, `PAST_BANK`, `PRICED`).
+    pub route_len: Vec<f32>,
+    pub route_works: Vec<f32>,
+    pub route_bridge: Vec<f32>,
+    pub route_ends: Vec<u8>,
+    /// A cell of line's price this year, hand-months (`cell_price`): the
+    /// route's unit, the graph made from it each time.
+    pub route_lp: f32,
+    /// The drawn rivers by the cells their lengths touch (`crossings::river_index`).
+    route_rivers: Vec<Vec<(u32, u32)>>,
+    /// For the measure (printed with `ISOSTATE_RAIL_TIMES`, never recorded):
+    /// links priced the first time, priced again, refused for standing water,
+    /// held past the bank, and the seconds it took.
+    pub route_priced: usize,
+    pub route_again: usize,
+    pub route_wet: usize,
+    pub route_past: usize,
+    pub route_secs: f64,
 }
+
+/// `RailBook::route_ends`: the link's first cell's end held at its point's
+/// kept level, its other's, priced past the bank between two held ends, and
+/// priced at all.
+pub const HELD_A: u8 = 1;
+pub const HELD_B: u8 = 2;
+pub const PAST_BANK: u8 = 4;
+pub const PRICED: u8 = 8;
 
 impl RailBook {
     /// Whether the book is kept in this run.
@@ -956,14 +1008,17 @@ pub fn promoted(st: &mut State, C: &Content, P: &Params, way: u8, year: i64) {
     let (path, new_cells, cost) = (pr.cells.clone(), pr.new.len(), pr.cost);
     let N = st.N;
     if !st.rc.kept() {
-        st.rc = RailBook { point: vec![[0, 0]; N], pointed: vec![0; N], level: vec![i32::MIN; N], ..RailBook::default() };
+        // (the route's prices, where kept already, stay)
+        (st.rc.point, st.rc.pointed, st.rc.level) = (vec![[0, 0]; N], vec![0; N], vec![i32::MIN; N]);
     }
     let y16 = year.clamp(i16::MIN as i64, i16::MAX as i64) as i16;
     let lp = cell_price(st, C, P);
     let wage = crate::carriage::island_wage(st);
     let wage = if wage > 0.0 && wage.is_finite() { wage } else { 1.0 };
+    let fresh: Vec<usize> = path.iter().copied().filter(|&c| st.rc.pointed[c] == 0).collect();
     place_points(st, &path, y16);
     point_levels(st, P, &path, year, lp);
+    let check = std::env::var_os("ISOSTATE_RAIL_ROUTE").is_some();
     let mut links = Vec::new();
     for pair in path.windows(2) {
         let Some((owner, slot)) = crate::traffic::link(st.world.W, pair[0], pair[1]) else { continue };
@@ -973,9 +1028,268 @@ pub fn promoted(st: &mut State, C: &Content, P: &Params, way: u8, year: i64) {
         }
         let bank = P.ways.rail_bank_price.then(|| Bank::of(st, P, l, year));
         lay_link(st, l, y16, lp, P.ways.rail_radius.then_some(RADIUS_M), bank);
+        if check {
+            route_check(st, P, l, year, lp);
+        }
         links.push(l as u32);
     }
+    if check {
+        // the line: its cells, how many new, its course's metres along all its links and the
+        // straight metres between its two end points
+        let at = |c: usize| CourseBook::at(st.rc.point[c]);
+        let course: f32 = path.windows(2).filter_map(|p| crate::traffic::link(st.world.W, p[0], p[1])).filter_map(|(o, k)| st.rc.courses.get(&((o * 4 + k) as u32))).map(|c| c.q.length).sum();
+        let (a, b) = (at(path[0]), at(path[path.len() - 1]));
+        let serves = st.projects.last().map_or(0, |pr| pr.serves);
+        eprintln!("rail_route_line {year} serves {serves} cells {} new {new_cells} course_m {course:.0} straight_m {:.0}", path.len(), (b.0 - a.0).hypot(b.1 - a.1) * CELL_M);
+    }
     st.rc.lines.push(Promoted { year: y16, new_cells, paid: (cost / wage) as f32, links });
+    // the route: the links of the cells that got their points and levels priced again
+    if route_on(st, P) && !st.rc.route_works.is_empty() {
+        reprice(st, C, P, &fresh, year);
+    }
+}
+
+/// Whether the route reads the course's card in this run (`ways.rail_route`,
+/// acting only where the course is laid).
+pub fn route_on(st: &State, P: &Params) -> bool {
+    P.ways.rail_route && active(st, P)
+}
+
+/// The railway's route's prices (`ways.rail_route`), as the promoters reckon
+/// with them in `year` (`ways::promote`, before its graphs are made): the
+/// year's price of a cell of line, the route's unit; and the first time,
+/// every link between two land cells priced (`price_link`). Nothing while off.
+pub fn route_prices(st: &mut State, C: &Content, P: &Params, year: i64) {
+    if !route_on(st, P) {
+        return;
+    }
+    let lp = cell_price(st, C, P);
+    st.rc.route_lp = if lp > 0.0 && lp.is_finite() { lp } else { 1.0 };
+    if !st.rc.route_works.is_empty() {
+        return;
+    }
+    let (w, h, N) = (st.world.W, st.world.H, st.N);
+    let t0 = std::time::Instant::now();
+    st.rc.route_len = vec![0.0; N * 4];
+    st.rc.route_works = vec![f32::NAN; N * 4];
+    st.rc.route_bridge = vec![0.0; N * 4];
+    st.rc.route_ends = vec![0; N * 4];
+    {
+        let lf = st.world.landform.as_deref().expect("the new land");
+        st.rc.route_rivers = crossings::river_index(&OnLand { lf, w, h });
+    }
+    let lp = st.rc.route_lp;
+    for c in 0..N {
+        for k in 0..4 {
+            if let Some(m) = crate::traffic::other_end(w, h, c, k) {
+                if st.world.land[c] && st.world.land[m] {
+                    price_link(st, P, c * 4 + k, year, lp);
+                    st.rc.route_priced += 1;
+                }
+            }
+        }
+    }
+    st.rc.route_secs += t0.elapsed().as_secs_f64();
+}
+
+/// The links of `cells` priced again, in `year` (each cell just got its point and level).
+fn reprice(st: &mut State, C: &Content, P: &Params, cells: &[usize], year: i64) {
+    let t0 = std::time::Instant::now();
+    let lp = cell_price(st, C, P);
+    let lp = if lp > 0.0 && lp.is_finite() { lp } else { 1.0 };
+    let (w, h) = (st.world.W, st.world.H);
+    let mut links: Vec<usize> = Vec::new();
+    for &c in cells {
+        for k in 0..8 {
+            let Some(m) = crate::transport::neighbour(h, w, c, k) else { continue };
+            if let Some((o, s)) = crate::traffic::link(w, c, m) {
+                if st.world.land[c] && st.world.land[m] {
+                    links.push(o * 4 + s);
+                }
+            }
+        }
+    }
+    links.sort_unstable();
+    links.dedup();
+    for l in links {
+        price_link(st, P, l, year, lp);
+        st.rc.route_again += 1;
+    }
+    st.rc.route_secs += t0.elapsed().as_secs_f64();
+}
+
+/// A cell's place for the route: its railway point and the level it keeps
+/// (`point_levels`) where it has one, its meeting place and no level where not.
+fn route_end(st: &State, c: usize) -> ((f32, f32), Option<i32>) {
+    if st.rc.pointed.get(c).is_some_and(|&y| y != 0) {
+        let k = st.rc.level[c];
+        (CourseBook::at(st.rc.point[c]), (k != i32::MIN).then_some(k))
+    } else {
+        (courses::meeting(st, c), None)
+    }
+}
+
+/// The straight piece of link `l` as the route reads it: each sample's spot
+/// and ground (`crossings::metres_at`, no box), its gap in metres, whether a
+/// sample other than at the two places' own squares lies on standing water
+/// (the course's card refuses it: the sea, a lake, or ground at or under the
+/// sea, read at the square's middle as the roads' ground is), and each gap's
+/// length in cells of open line, a town's built square at its multiple (the
+/// railway's town ground, `rail_town`, at the card's price, `courses::TOWN`).
+fn route_piece(st: &State, a: (f32, f32), b: (f32, f32)) -> (Vec<f32>, f32, bool, f32) {
+    let (w, h) = (st.world.W, st.world.H);
+    let lf = st.world.landform.as_deref().expect("the new land");
+    let land = OnLand { lf, w, h };
+    let f = FINE as f32;
+    let (fw, fh) = ((w * FINE) as isize, (h * FINE) as isize);
+    let (spots, gap) = crate::finder::piece_spots(a, b);
+    let sq = |p: (f32, f32)| (((p.0 * f).floor() as isize).clamp(0, fw - 1) as usize, ((p.1 * f).floor() as isize).clamp(0, fh - 1) as usize);
+    let (sa, sb) = (sq(a), sq(b));
+    let numbers = courses::road_numbers(1);
+    let mut ground = Vec::with_capacity(spots.len());
+    let mut town = Vec::with_capacity(spots.len());
+    let mut wet = false;
+    for (i, &p) in spots.iter().enumerate() {
+        ground.push(crossings::metres_at(&land, p.0, p.1));
+        let (sx, sy) = sq(p);
+        let c = (sy / FINE) * w + sx / FINE;
+        town.push(st.urban.get(c).copied().unwrap_or(false) && (!st.sq.kept() || matches!(st.sq.at(c, (sy % FINE) * FINE + sx % FINE).0, Tenant::Houses(_) | Tenant::Park(_))));
+        if i > 0 && i + 1 < spots.len() && (sx, sy) != sa && (sx, sy) != sb {
+            let (mx, my) = ((sx as f32 + 0.5) / f, (sy as f32 + 0.5) / f);
+            let n = crossings::node_at(&land, mx, my);
+            let m = crossings::metres_at(&land, mx, my);
+            wet |= m <= 0.0 || (st.wc.nodes_sea && lf.height[n] <= 0.0) || land.lake(n) > 0;
+        }
+    }
+    let cells = gap / CELL_M;
+    let len: f32 = (1..spots.len()).map(|i| cells * (1.0 + 0.5 * (town[i - 1] as u8 as f32 + town[i] as u8 as f32) * numbers.town / numbers.open)).sum();
+    (ground, gap, wet, len)
+}
+
+/// Prices link `l` for the route in `year`, the year's cell of line at `lp`
+/// hand-months (`RailBook::route_len`, `route_works`, `route_bridge`,
+/// `route_ends`): the straight piece between its two cells' places
+/// (`route_end`), graded with no box (`finder::grade_ends`) on the course's
+/// card (`build_step`) at the bank, or, where `ways.rail_bank_price` is on,
+/// at the grade of the ladder that costs it least with the link's ruling
+/// price, rise and fall, a tunnel's ends and the cover term in the sum (its
+/// heading's ground read along the line itself, `finder::Deep::on_line`),
+/// each at the year's prices for the link's weight last year; an end with a
+/// kept level stands at it, the other is free; and each river it crosses
+/// (`crossings::river_metres`) at `BRIDGE_HM` a metre. Standing water on it
+/// is refused, as the card refuses it.
+fn price_link(st: &mut State, P: &Params, l: usize, year: i64, lp: f32) {
+    let (w, h) = (st.world.W, st.world.H);
+    let (c, m) = (l / 4, crate::traffic::other_end(w, h, l / 4, l % 4).expect("a link on the map"));
+    let ((a, ka), (b, kb)) = (route_end(st, c), route_end(st, m));
+    let (ground, gap, wet, len) = route_piece(st, a, b);
+    st.rc.route_len[l] = len;
+    let mut ends = PRICED | if ka.is_some() { HELD_A } else { 0 } | if kb.is_some() { HELD_B } else { 0 };
+    let bridge = {
+        let lf = st.world.landform.as_deref().expect("the new land");
+        crossings::river_metres(&OnLand { lf, w, h }, &st.rc.route_rivers, a, b) * BRIDGE_HM
+    };
+    st.rc.route_bridge[l] = bridge;
+    if wet {
+        st.rc.route_works[l] = f32::INFINITY;
+        st.rc.route_ends[l] = ends;
+        st.rc.route_wet += 1;
+        return;
+    }
+    let bank = crate::railways::BANK as f32;
+    let mut bs = build_step(lp, bank);
+    let gaps = vec![gap; ground.len() - 1];
+    let len_m = (b.0 - a.0).hypot(b.1 - a.1) * CELL_M;
+    let (deep, ladder, working) = if P.ways.rail_bank_price {
+        let bk = Bank::of(st, P, l, year);
+        (bs.rise, bs.free, bs.deep, bs.end) = (bk.working * F_KM, FREE, bk.deep, END_HM);
+        // (the cover term's ground where any sample could lie deeper than the year's deepest shaft)
+        let lo = ground.iter().fold(f32::INFINITY, |m, &z| m.min(z)).max(0.0).min(ka.map_or(f32::INFINITY, |k| k as f32 * RES)).min(kb.map_or(f32::INFINITY, |k| k as f32 * RES));
+        let hi = ground.iter().fold(f32::NEG_INFINITY, |m, &z| m.max(z));
+        let deep = (hi - lo > bk.deep).then(|| crate::finder::Deep::on_line(&ground, gap, bk.pace, bk.hurdle));
+        (deep, ladder(crate::railways::RULING as f32), bk.working)
+    } else {
+        (None, vec![bank], 0.0)
+    };
+    let ruling = |g: f32| ruling_price(working, g, len_m);
+    let got = crate::finder::grade_ends(&ground, &gaps, deep.as_ref(), bs, [ka, kb], &ladder, &ruling)
+        // (two held ends no level joins: free, so that no link is refused for its grade)
+        .or_else(|| crate::finder::grade_ends(&ground, &gaps, deep.as_ref(), bs, [None, None], &ladder, &ruling));
+    match got {
+        Some((works, _, past)) => {
+            st.rc.route_works[l] = works;
+            if past {
+                ends |= PAST_BANK;
+                st.rc.route_past += 1;
+            }
+        }
+        None => st.rc.route_works[l] = f32::INFINITY,
+    }
+    st.rc.route_ends[l] = ends;
+}
+
+/// The railway's route graph where `ways.rail_route` acts (`ways::Net::new`),
+/// in cells of open line at this year's price of a cell (`RailBook::route_lp`):
+/// a link with a kept course costs its length; any other its length and its
+/// works and bridges over that price; one over standing water, or off the
+/// land, `ways::REFUSED`. In place of `ways::build_graph`'s cells.
+pub fn route_graph(st: &State) -> crate::transport::Graph {
+    let (H, W, N) = (st.world.H, st.world.W, st.N);
+    let lp = st.rc.route_lp;
+    let mut wt = vec![f32::INFINITY as f64; N * 8];
+    for a in 0..N {
+        for k in 0..8 {
+            let Some(n) = crate::transport::neighbour(H, W, a, k) else { continue };
+            let cost = if !(st.world.land[a] && st.world.land[n]) {
+                crate::ways::REFUSED
+            } else {
+                let (o, s) = crate::traffic::link(W, a, n).expect("neighbours");
+                let l = o * 4 + s;
+                let len = st.rc.route_len[l] as f64;
+                let works = st.rc.route_works[l] + st.rc.route_bridge[l];
+                if st.rc.courses.contains_key(&(l as u32)) {
+                    len
+                } else if works.is_finite() {
+                    len + (works / lp) as f64
+                } else {
+                    crate::ways::REFUSED
+                }
+            };
+            wt[a * 8 + k] = cost.max(1e-3);
+        }
+    }
+    crate::transport::Graph::new(N, W, H, wt, vec![false; N * 8])
+}
+
+/// The per-link check (`ways.rail_route`, printed with `ISOSTATE_RAIL_ROUTE`,
+/// never recorded): link `l` just laid in `year`, its price as the route
+/// guessed it (its length at the year's price of a cell `lp`, its works, its
+/// bridges apart) against its course's bill; where its ends were free or held;
+/// and its middle. With the switch off, only whether the straight piece
+/// between its points crosses standing water and whether its course was found.
+fn route_check(st: &State, P: &Params, l: usize, year: i64, lp: f32) {
+    let (w, h) = (st.world.W, st.world.H);
+    let m = crate::traffic::other_end(w, h, l / 4, l % 4).expect("a link on the map");
+    let (a, b) = (CourseBook::at(st.rc.point[l / 4]), CourseBook::at(st.rc.point[m]));
+    let Some(course) = st.rc.courses.get(&(l as u32)) else { return };
+    let (x, y) = (0.5 * (a.0 + b.0), 0.5 * (a.1 + b.1));
+    if !route_on(st, P) || st.rc.route_works.is_empty() {
+        let (_, _, wet, _) = route_piece(st, a, b);
+        eprintln!("rail_route_wet {l} {year} wet {} found {} at {x:.2} {y:.2}", wet as u8, course.q.found as u8);
+        return;
+    }
+    let e = st.rc.route_ends[l];
+    eprintln!(
+        "rail_route_check {l} {year} len_hm {:.1} works {:.1} bridge {:.1} bill {:.1} found {} held {}{} past {} at {x:.2} {y:.2}",
+        st.rc.route_len[l] * lp,
+        st.rc.route_works[l],
+        st.rc.route_bridge[l],
+        course.q.bill,
+        course.q.found as u8,
+        (e & HELD_A != 0) as u8,
+        (e & HELD_B != 0) as u8,
+        (e & PAST_BANK != 0) as u8
+    );
 }
 
 /// The year's end: the log of the points chosen and the courses laid since the last.
@@ -996,6 +1310,9 @@ pub fn close_year(st: &mut State, P: &Params, year: i64) {
     b.told += 1;
     if std::env::var_os("ISOSTATE_RAIL_TIMES").is_some() {
         eprintln!("rail_course {year}: {} links sought ({} begun steeper than the ruling grade, {} sought again steeper), {} levels carried, steps refused for the radius {}, sought again wider {}, {:.2} s", b.sought, b.steeper, b.again, b.states, b.refused, b.wider, b.secs);
+        if P.ways.rail_route {
+            eprintln!("rail_route {year}: {} links priced, {} again, {} over standing water, {} held past the bank, a cell of line {:.2} hand-months, {:.2} s", b.route_priced, b.route_again, b.route_wet, b.route_past, b.route_lp, b.route_secs);
+        }
     }
 }
 

@@ -275,7 +275,7 @@ pub struct CourseBook {
     patches: Vec<Option<Box<Patch>>>,
     /// The squares take the sea from the land's nodes (`CourseParams::nodes_sea`,
     /// on a piece of a globe): set as the book is started, before any ground is read.
-    nodes_sea: bool,
+    pub(crate) nodes_sea: bool,
     /// By cell: the river lengths within reach of it, with their half widths, in cells.
     rivers: Vec<Vec<[f32; 5]>>,
     /// What the log has told: each link drawn, the places and courses told.
