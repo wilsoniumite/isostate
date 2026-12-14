@@ -144,10 +144,16 @@
 # Taken: news only: an idea whose name is plural now takes a plural verb in
 # the news of ideas by sea ("Railways come by sea"), which landfall turns on;
 # no number moved (economy and books as they were)
-1750-1900 economy  0x362b00ffbb74d8c2
-1750-1900 books    0xbcb3df422eb03998
-1750-1900 news     0xd34abd5f3357c04f
-1901-2050 economy  0x0c31a26bd988e33e
-1901-2050 books    0xbc0942294cfef5c9
-1901-2050 news     0x0f2d91eb5dcb4c6a
-1901-2050 run.bin  0x0bc7cc6b33ff85b4
+# Taken: on the branch of globe-libm (14 December 2026): the planet's maths
+# (sines, exponentials, powers) and the maths of the land built from it are
+# the pure-Rust libm's and no longer the system's, so that a planet and its
+# land are the same to the byte on Windows, Linux and the Mac;
+# globeland::FORMAT 2. Planet 7 is another in its details (its continents the
+# same, its heights, rivers and first towns not), so the whole run moves
+1750-1900 economy  0x8061d7b1817a02a7
+1750-1900 books    0x429726162ce65634
+1750-1900 news     0x8d311b7527b2747b
+1901-2050 economy  0xfdbbf8f092acac86
+1901-2050 books    0x1197c9fd442cfb75
+1901-2050 news     0xd9f48d4c4c94352f
+1901-2050 run.bin  0xd47beede75ccd296
