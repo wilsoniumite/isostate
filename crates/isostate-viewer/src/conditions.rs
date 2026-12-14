@@ -24,24 +24,45 @@ use bevy::image::{Image, ImageSampler};
 use bevy::math::{Vec2, Vec4};
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 
-use crate::living::{Catalogue, Cover, Place, Site};
+use crate::living::{Blooms, Catalogue, Cover, Grows, Place, Site, FLOWERS};
 use crate::look::GroundCover;
 
 /// The layers of a place's numbers in the field's texture, each of four numbers (terrain.wesl
 /// `GroundField` says what each is).
-pub const LAYERS: usize = 26;
+pub const LAYERS: usize = FLOWER + 3 * FLOWERS;
 
 /// The first of the layers of each kind of ground's colour as it grows (with how much of it
-/// greens as the broadleaves leaf), in `Site`'s order, and the first of its colour at rest (with
-/// how far its flower carpets it).
+/// greens as the broadleaves leaf), in `Site`'s order, and the first of its colour at rest.
 pub const GREEN: usize = 10;
-pub const REST: usize = 16;
-/// The layer of the flower's colour, whose fourth number is how high the place's waters stand at
-/// their highest, as drawn (`newland::units`), where they rise over its land in a season, and the
-/// first of the three layers of how high they stand in each month, four to a layer, January first
-/// (`Place::rises`; all nought where they do not).
-pub const FLOWER: usize = 22;
-pub const RISES: usize = 23;
+pub const REST: usize = GREEN + Site::ALL.len();
+/// The first of the three layers of how high the place's waters stand in each month, as drawn
+/// (`newland::units`), where they rise over its land in a season, four to a layer, January first
+/// (`Place::rises`; all nought where they do not). How high they stand at their highest is the
+/// first layer's second number.
+pub const RISES: usize = REST + Site::ALL.len();
+/// The first of the layers of the place's flowers (`Catalogue::flowers_of`), three to each, as
+/// many as `living::FLOWERS`, nought for each it has not: its colour, and the temperature it
+/// comes into flower at; the temperature it is over by (the higher first where it flowers as the
+/// months cool: `Place::bloom`; the same, nought, where it flowers as the rains come: `weeks`),
+/// and how far it carpets the rock, the dry ground and the fresh;
+/// and how far it carpets the moist, the wet and the shore (`Site`'s order, `Covering::flowers`),
+/// and whether it grows on the woods' floor alone (1), on the open ground alone (-1) or all over
+/// (0: `living::Grows`), which the shader draws under the trees or in the gaps between them
+/// (`sites::SiteGrid::floors`). How many it has is the first layer's third number.
+pub const FLOWER: usize = RISES + 3;
+
+/// A flower of the ground's weeks as the shader reads them (`FLOWER`'s first layer's last number and
+/// its second's first): the two temperatures it is in flower between, or, where it comes out as
+/// the rains come (`Place::rains_come`), nought twice, which no flower that goes by the warmth
+/// says (`Catalogue::read` refuses one temperature twice), for the shader to read the place's
+/// water to grow in (terrain.wesl `rains_come`).
+pub fn weeks(blooms: Blooms) -> [f32; 2] {
+    match blooms {
+        Blooms::Warmth(w) => w,
+        Blooms::RainsCome => [0.0, 0.0],
+        Blooms::Rains => unreachable!("a flower of the ground is not out all through the rains (Catalogue::read refuses it)"),
+    }
+}
 
 /// The conditions over the map's cells, where the ground is worked out from them: for each cell,
 /// the place whose conditions it has (by its place in `places`) and how far its ground is its own
@@ -109,26 +130,19 @@ impl Field {
 /// A place's layers, as every cell of its conditions has them (but the first number, how far the
 /// ground is its own, which is the cell's): the months, their water, each kind of ground's colours
 /// mixed from the covers' (sRGB, as the look's colours go to the shaders) by the shares its
-/// conditions give each, its flower's, and how high its waters stand where they rise over its land
-/// in a season.
+/// conditions give each, how high its waters stand where they rise over its land in a season, and
+/// its flowers'.
 pub fn layers(place: &Place, cat: &Catalogue, cover: &GroundCover) -> [[f32; 4]; LAYERS] {
     let mut l = [[0.0f32; 4]; LAYERS];
-    // its flower, if one lives there and the look has its colour
-    let flower = cat.flower_of(place).and_then(|(f, _)| cover.flowers.get(&f.name).map(|c| (f, *c)));
-    if let Some((f, colour)) = flower {
-        l[0] = [0.0, f.blooms[0], f.blooms[1], 0.0];
-        let s = colour.srgb();
-        l[FLOWER] = [s[0], s[1], s[2], 0.0];
-    }
     // where its waters rise over its land in a season (`Place::rises`), how high they stand in each
     // month and at their highest, over the island's sea (which stands for their low water), as the
-    // ground is drawn (`newland::units`) and its rules read it (`newland::ruled`): the shader paints the ground lower than they stand in the
-    // month as under them
+    // ground is drawn (`newland::units`) and its rules read it (`newland::ruled`): the shader
+    // paints the ground lower than they stand in the month as under them
     if let Some(r) = place.rises {
         for m in 0..12 {
             l[RISES + m / 4][m % 4] = crate::newland::ruled(crate::newland::units(r[m]));
         }
-        l[FLOWER][3] = crate::newland::ruled(crate::newland::units(place.high_water()));
+        l[0][1] = crate::newland::ruled(crate::newland::units(place.high_water()));
     }
     // whether the tides come (`Place::tides`): the shader paints the band they cover and leave,
     // and the channels' shallow beds, as the shore's own ground (a delta's mud) and not as sand;
@@ -150,7 +164,8 @@ pub fn layers(place: &Place, cat: &Catalogue, cover: &GroundCover) -> [[f32; 4];
         l[7 + m / 4][m % 4] = water[m];
     }
     let colours = Cover::ALL.map(|c| cover.of(c, &place.rock).map(|c| c.srgb()));
-    for (s, c) in cat.covering(place).iter().enumerate() {
+    let covering = cat.covering(place);
+    for (s, c) in covering.iter().enumerate() {
         let (mut green, mut rest) = ([0.0f32; 3], [0.0f32; 3]);
         for (i, [g, r]) in colours.iter().enumerate() {
             for j in 0..3 {
@@ -159,7 +174,26 @@ pub fn layers(place: &Place, cat: &Catalogue, cover: &GroundCover) -> [[f32; 4];
             }
         }
         l[GREEN + s] = [green[0], green[1], green[2], c.woods];
-        l[REST + s] = [rest[0], rest[1], rest[2], if flower.is_some() { c.flowers } else { 0.0 }];
+        l[REST + s] = [rest[0], rest[1], rest[2], 0.0];
+    }
+    // its flowers, each where the look has its colour: its colour and its weeks, and how far it
+    // carpets each kind of ground; and how many it has, in the first layer, so that the shader
+    // reads no more of them than that
+    for (i, (f, _)) in cat.flowers_of(place).into_iter().enumerate() {
+        let Some(colour) = cover.flowers.get(&f.name) else { continue };
+        let [r, g, b] = colour.srgb();
+        let on: [f32; 6] = std::array::from_fn(|s| covering[s].flowers[i]);
+        let at = FLOWER + 3 * i;
+        let [opens, ends] = weeks(f.blooms);
+        l[at] = [r, g, b, opens];
+        l[at + 1] = [ends, on[0], on[1], on[2]];
+        let grows = match f.grows_in {
+            Grows::InWoods => 1.0,
+            Grows::InOpen => -1.0,
+            Grows::Anywhere => 0.0,
+        };
+        l[at + 2] = [on[3], on[4], on[5], grows];
+        l[0][2] = (i + 1) as f32;
     }
     l
 }
@@ -182,11 +216,24 @@ pub fn colours(place: &Place, cat: &Catalogue, cover: &GroundCover, site: Site) 
 /// more (Lexi, 8 December 2026), the showcase's field took some 1.6 MB and would have taken 2.0 MB,
 /// where it takes 0.07 MB. One texel of none where the map has no conditions.
 pub fn image(field: &Field, cat: &Catalogue, cover: &GroundCover) -> Image {
-    let half = |texels: &[[f32; 4]]| -> Vec<u8> { texels.iter().flatten().flat_map(|&v| crate::sites::half_bits(v).to_le_bytes()).collect() };
+    let half = |texels: &[[f32; 4]]| crate::sites::half_bytes(texels.iter().flatten().copied());
     let (tw, th, data) = if field.is_empty() {
         (1, 1, half(&[[0.0; 4]]))
     } else {
-        let per: Vec<[[f32; 4]; LAYERS]> = field.places.iter().map(|p| layers(p, cat, cover)).collect();
+        // (`ISOSTATE_FRAMES_TRY=noflowers` leaves the flowers out, the shader reading none, to price
+        // them: frames.rs)
+        let no_flowers = crate::frames::trying("noflowers");
+        let per: Vec<[[f32; 4]; LAYERS]> = field
+            .places
+            .iter()
+            .map(|p| {
+                let mut l = layers(p, cat, cover);
+                if no_flowers {
+                    l[0][2] = 0.0;
+                }
+                l
+            })
+            .collect();
         let (w, h) = (field.w, field.h);
         // a row to each place laid with each share of its own, and each cell's row
         let mut rows: Vec<(usize, f32)> = Vec::new();
@@ -284,6 +331,39 @@ mod tests {
         assert_eq!((first(0, 8), first(0, 9)), (h(0.85), h(1.0)));
         // the months, as the catalogue has them
         assert_eq!(first(1, 8), h(coal.temperature[0]));
+    }
+
+    /// A place's flowers of the seasons are laid three layers to each (`FLOWER`), as many as it
+    /// has: each one's colour and weeks, how far it carpets each kind of ground, as the catalogue
+    /// covers it (`Covering::flowers`), and whether it grows on the woods' floor alone, on the open
+    /// ground alone or all over; nought for each it has not.
+    #[test]
+    fn a_place_s_flowers_are_laid_each_in_its_layers() {
+        let cat = Catalogue::read(&format!("{}{}", crate::living::STANDARD, crate::living::SEASONS)).unwrap();
+        let mut cover = Look::standard().ground_cover.clone();
+        for (name, hex) in [("trial woods", "#ffffff"), ("trial late", "#ff0000")] {
+            cover.flowers.insert(name.to_string(), crate::look::Colour::from_hex(hex).unwrap());
+        }
+        let coal = cat.place("Coalbrookdale").unwrap();
+        let (l, covering, flowers) = (layers(coal, &cat, &cover), cat.covering(coal), cat.flowers_of(coal));
+        assert_eq!(flowers.len(), FLOWERS);
+        for (i, (f, _)) in flowers.iter().enumerate() {
+            let at = FLOWER + 3 * i;
+            assert_eq!(hex([l[at][0], l[at][1], l[at][2]]), hex(cover.flowers[&f.name].srgb()), "{}'s colour", f.name);
+            assert_eq!([l[at][3], l[at + 1][0]], weeks(f.blooms), "{}'s weeks", f.name);
+            let on = [l[at + 1][1], l[at + 1][2], l[at + 1][3], l[at + 2][0], l[at + 2][1], l[at + 2][2]];
+            assert_eq!(on, std::array::from_fn(|s| covering[s].flowers[i]), "where {} carpets", f.name);
+        }
+        // the trial woods' flower on as much of the fresh ground as its trees stand on, the late one
+        // on as much as is open; and the bluebells all over, the trial woods' on the woods' floor
+        // and the late one on the open ground, for the shader to draw under the trees or between
+        // them
+        let fresh = |i: usize| l[FLOWER + 3 * i + 1][3];
+        assert!(fresh(1) > fresh(2) && fresh(2) > 0.0, "{} {}", fresh(1), fresh(2));
+        assert_eq!([0, 1, 2].map(|i| l[FLOWER + 3 * i + 2][3]), [0.0, 1.0, -1.0]);
+        // Ouro Preto has none: its layers nought
+        let op = layers(cat.place("Ouro Preto").unwrap(), &cat, &cover);
+        assert!(op[FLOWER..FLOWER + 3 * FLOWERS].iter().all(|v| *v == [0.0; 4]));
     }
 
     /// The colours each kind of ground comes to at the three places, which the round before this

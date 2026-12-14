@@ -159,6 +159,7 @@ fn place(mut commands: Commands, data: Res<Data>, assets: Option<Res<CartAssets>
                 Transform::from_translation(pos).with_rotation(rot),
                 bevy::light::NotShadowCaster,
                 Cart { path: pi, s, dir, speed },
+                crate::follow::Followable { what: crate::follow::Kind::Cart, size: 0.02 },
             ));
         }
     }

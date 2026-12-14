@@ -184,6 +184,17 @@ fn hold(
     }
 }
 
+/// The island held in a season for a script's `season:` or a frame recorder's plan's (frames.rs):
+/// at the showcase its card holds the season (and sets the materials' by it), in a game the
+/// materials hold it as a picture's plan does (`SeasonMats::forced`).
+pub fn pin(world: &mut World, phase: f32) {
+    if let Some(mut show) = world.get_resource_mut::<crate::showcase::stage::Showcase>() {
+        show.season = phase;
+    } else if let Some(mut sm) = world.get_resource_mut::<crate::SeasonMats>() {
+        sm.forced = Some(phase);
+    }
+}
+
 /// What a phase of the year is called, in the slider's words: 0 is midwinter, and each word holds
 /// for the quarter round its own point on the slider.
 pub fn season_word(phase: f32) -> &'static str {

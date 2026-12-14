@@ -10,7 +10,15 @@
 //! Hustai, the takhi, maral, tarbagan marmot, Mongolian gazelle and corsac; and with the Tarim's
 //! poplar forest, the Yarkand deer and the goitered gazelle; with the tundra, Svalbard's reindeer,
 //! arctic fox, rock ptarmigan and barnacle goose; and with the tropical dry forest, Tadoba's
-//! sambar, gaur, sloth bear and grey langur), for the showcase's real places: the viewer's catalogue of living things
+//! sambar, gaur, sloth bear and grey langur; and, 11 December, the second of the missing biota
+//! Lexi asked for, the large grazers of the cold and the dry: the Bactrian camel and the
+//! dromedary, the bison and the wisent, the musk ox, the guanaco and the vicuña; and the third,
+//! the big hunters of the north: the grey wolf, the brown bear, the American black bear and the
+//! puma; and the fourth, the hares and lemmings of the north: the mountain hare, the snowshoe
+//! hare, the brown lemming, the Norway lemming and the collared lemming; and, 14 December, the
+//! tenth, the big birds of the open ground; and the eleventh, the beaver, the ring-tailed lemur
+//! and the brown lemur, the huemul and the pudú), for the showcase's real
+//! places: the viewer's catalogue of living things
 //! (`assets/living.toml`) says where each lives and when, and the showcase walks them about.
 //! Each is a handful of blocks, as plain as the
 //! game's horses (the viewer's carts), and drawn half again as large as a horse is beside the
@@ -314,10 +322,204 @@ pub enum Form {
     /// grey above and paler beneath, its head pale about its black face, its hands and feet black;
     /// walking on all fours, its long tail held up in an arch over its back
     Langur,
+    /// the Bactrian camel (Camelus bactrianus, and the wild camel of the Gobi and the Lop Nur,
+    /// C. ferus): high on its long legs, its long neck forward and down from its chest and up
+    /// again to its head, two humps on its back; brown, thick and darker in winter, when long dark
+    /// hair hangs from its throat and its forearms and stands on its humps and its crown, and
+    /// moulting to a shorter, paler coat in summer
+    BactrianCamel,
+    /// the dromedary (Camelus dromedarius), of the Sahara, Arabia and the Horn of Africa, and
+    /// feral in Australia's deserts: the Bactrian's shape, a little higher on its longer legs,
+    /// with one hump in the middle of its back; sandy fawn, short-haired the year round
+    Dromedary,
+    /// the American bison (Bison bison), of the plains and the northern forests: its great head
+    /// held low under a mop of long hair, a beard at its chin, a hump high over its shoulders and
+    /// its back falling to a small rump; a cape of long dark hair over its head, hump and
+    /// forelegs to their knees, its hindquarters paler and short-haired, the more so as it sheds
+    /// in summer; its short black horns curving up; the bulls larger, the calves red-brown
+    Bison,
+    /// the wisent (Bison bonasus), the European bison of Białowieża and the Caucasus: the
+    /// bison's shape on longer legs, its hump lower, its head carried higher, its horns longer and
+    /// turned forward, its coat more of a piece and its beard and chaps slighter
+    Wisent,
+    /// the musk ox (Ovibos moschatus), of the Arctic's tundra: low and broad, its coat of long
+    /// dark guard hair hanging in a skirt nearly to the ground, a hump over its shoulders and a
+    /// pale saddle behind it, its short legs pale below the skirt; its head held low, the horns
+    /// down beside its face and hooking out and up at their points, the bull's meeting in a boss
+    /// across his brow
+    MuskOx,
+    /// the guanaco (Lama guanicoe), of the Andes, Patagonia and the Atacama's edges: slender, on
+    /// long thin legs, its long neck upright and its small head grey-black, its ears long and
+    /// pointed; cinnamon above and white beneath and down the front of its neck, its short tail
+    /// held down
+    Guanaco,
+    /// the vicuña (Vicugna vicugna), of the high Andes' grasslands: the guanaco's shape a sixth
+    /// smaller, a paler cinnamon to its face, with a bib of long white hair on its chest
+    Vicuna,
+    /// the grey wolf (Canis lupus), of the northern forests, the tundra and the steppes: the
+    /// golden wolf's lanky shape a third again as large, its ears the shorter for its size;
+    /// grizzled grey over tawny legs, a darker saddle, its
+    /// face and its underparts pale, its tail hanging and tipped black; paler and thicker in
+    /// winter
+    Wolf,
+    /// the brown bear (Ursus arctos), of Eurasia's forests and North America's west and north,
+    /// the grizzly among them: massive, on thick legs, the hump of its shoulders' muscle high over
+    /// them and its rump lower; its broad head high at the brow over its muzzle, its ears
+    /// small and round; brown, grizzled paler over the hump and the shoulders, its legs darker
+    BrownBear,
+    /// the American black bear (Ursus americanus), of North America's forests: smaller than the
+    /// brown bear and with no hump, its rump as high as its shoulders, its face straight and its
+    /// ears larger and more upright; black, its muzzle tan
+    BlackBear,
+    /// the puma (Puma concolor), the cougar or mountain lion, from the Yukon to Patagonia: a long,
+    /// slender cat, its back rising to its rump, its head small and round; plain tawny grey-brown,
+    /// white at the muzzle, the chin and under the belly, black at the sides of the muzzle and
+    /// the backs of the ears; its long thick tail hanging low and turned up at its black tip; the
+    /// kittens spotted black
+    Puma,
+    /// the mountain hare (Lepus timidus), of the boreal forest, the tundra and the uplands from
+    /// Scandinavia and Scotland to the Pacific, and the arctic hare (L. arcticus), its sister of
+    /// North America's tundra, drawn as it: the Cape hare's shape a ninth again as large, its ears
+    /// shorter and tipped black; grey-brown in summer and white in winter, its tail white the year
+    /// round; hopping as the rabbit does
+    MountainHare,
+    /// the snowshoe hare (Lepus americanus), of North America's boreal forest: a little smaller
+    /// than the Cape hare, its ears short and dark at their tips, its hind feet long and broad,
+    /// the snowshoes it runs over the snow on; rusty grey-brown in summer, its feet pale, and
+    /// white in winter; hopping as the rabbit does
+    SnowshoeHare,
+    /// the brown lemming (Lemmus sibiricus and L. trimucronatus), of the tundra of Siberia and
+    /// North America: a small round vole on short legs, its ears in its fur and its tail a stub;
+    /// grey over its head and shoulders and chestnut behind; the same the year round, under the
+    /// snow in winter
+    Lemming,
+    /// the Norway lemming (Lemmus lemmus), of the fells of Scandinavia and the Kola: the brown
+    /// lemming's shape, black over its head and shoulders and in a stripe down its back, and
+    /// yellow-brown behind
+    NorwayLemming,
+    /// the collared lemming (Dicrostonyx), of the Arctic's drier tundra and its islands: the brown
+    /// lemming's shape, grey, a black stripe down its back and a rusty collar at its throat in
+    /// summer, and white all over in winter, the only rodent that turns white
+    CollaredLemming,
+    /// the common crane (Grus grus), of the mires and the wet forests of Europe and northern Asia
+    /// in summer and the open fields and wetlands of Iberia, North Africa and the south in winter:
+    /// tall on its long black legs, ash grey, its long neck and its head black, a white stripe
+    /// from behind the eye down the side of the neck, a red patch on its crown; its tertials a
+    /// bushy bustle drooping over its tail, tipped black, and the black of its primaries under it
+    Crane,
+    /// the sandhill crane (Antigone canadensis), of North America's tundra, mires and prairies:
+    /// the common crane's shape a little smaller, grey all over, its forehead and crown bare and
+    /// red over a pale cheek; in summer stained rusty brown from the iron of the mud it preens
+    /// into its feathers, grey again after its moult
+    SandhillCrane,
+    /// the sarus crane (Antigone antigone), of the wetlands and the fields of India, Indochina and
+    /// northern Australia, the tallest bird that flies, and the brolga of Australia drawn as it:
+    /// the common crane's shape a third again as large, pale grey, its head and the top of its
+    /// neck bare and red under a pale grey-green crown, its legs pink
+    Sarus,
+    /// the demoiselle crane (Grus virgo), of the steppes and the semi-deserts of Central Asia and
+    /// Mongolia: the smallest crane, blue-grey, its head and its neck black, long black plumes
+    /// hanging over its breast, and long white tufts streaming back from behind its eyes; its bill
+    /// short and its tertials long and drooping, grey
+    DemoiselleCrane,
+    /// the grey crowned crane (Balearica regulorum), of the wet grasslands and the marshes of
+    /// eastern and southern Africa: slate grey, a broad white panel along its folded wing and its
+    /// tertials golden-brown, its neck pale grey; its face white under a black forehead, red above
+    /// the white, a red wattle at its throat, and a crown of stiff golden bristles over it
+    CrownedCrane,
+    /// the white stork (Ciconia ciconia), of the open farmland and the wet meadows of Europe, North
+    /// Africa and western Asia in summer and Africa's savannas in winter: tall, white, the back
+    /// half of its folded wings black and their tips over its tail, its long straight bill red and
+    /// its legs red; the feathers of its lower neck shaggy
+    WhiteStork,
+    /// the marabou (Leptoptilos crumenifer), of Africa's savannas, its rivers and its towns, and
+    /// the lesser adjutant of South Asia's wetlands drawn as it: hunched, its back and wings dark
+    /// slate and its underparts white, its head and its neck bare and pink with a white ruff at
+    /// their foot and a pink pouch hanging from its throat, its bill huge and pale, its legs grey
+    Marabou,
+    /// the jabiru (Jabiru mycteria), of the marshes and the flooded savannas of South and Central
+    /// America: tall, white, its head and its long neck bare and black and a band of red skin at
+    /// the neck's foot, its huge black bill a little upturned, its legs black
+    Jabiru,
+    /// the great bustard (Otis tarda), of the open steppes and the dry plains of Iberia, central
+    /// Europe and Asia: heavy on its stout legs, its back golden-brown barred black over a white
+    /// belly, white along its folded wing, its thick neck and its head pale blue-grey, its tail
+    /// short; the male far heavier, a chestnut band over his breast and in spring white whiskers
+    /// out from his chin
+    GreatBustard,
+    /// the kori bustard (Ardeotis kori), of the dry grasslands and the savannas of eastern and
+    /// southern Africa, and the Australian bustard drawn as it: tall and heavy, grey-brown over a
+    /// white belly, its thick neck finely barred grey, a black crest at the back of its crown over
+    /// a white brow, a black and white chequer at the bend of its wing; the male the larger
+    KoriBustard,
+    /// the houbara (Chlamydotis), of the deserts and the semi-deserts from North Africa to the
+    /// Tarim and Mongolia: small for a bustard, sandy buff over a white belly, a black and white
+    /// ruff down the sides of its neck and a small crest
+    Houbara,
+    /// the greater rhea (Rhea americana), of the grasslands and the savannas of South America east
+    /// of the Andes: tall on its long grey legs, grey-brown, its loose wing plumes hanging over its
+    /// body as a cloak, its neck feathered and its head small and flat, black at the foot of its
+    /// neck
+    Rhea,
+    /// the lesser rhea (Rhea pennata, Darwin's rhea), of Patagonia and the high Andes: smaller, brown, the tips of
+    /// its feathers white, so that its back and its cloak are spotted white
+    LesserRhea,
+    /// the emu (Dromaius novaehollandiae), of Australia's open woods and grasslands: tall on its
+    /// long, stout grey legs, its rounded body shaggy with drooping, hair-like dark brown feathers
+    /// parted along its back, its neck and head dark and its throat bare and blue-grey
+    Emu,
+    /// the wild turkey (Meleagris gallopavo), of North America's woods and their clearings: the
+    /// tom large, dark bronze, his wings barred white, his tail chestnut-tipped, a black beard on
+    /// his breast, his bare head blue and red and his wattle red, his tail spread in a fan as he
+    /// struts; the hen smaller and brown, her head grey-blue
+    Turkey,
+    /// the common pheasant (Phasianus colchicus), of the fields, woods' edges and reed beds of Asia
+    /// from the Caucasus to China and Japan (the green pheasant drawn as it), and of Europe's and
+    /// North America's, set down there: the cock copper-chestnut, his head dark green with a red
+    /// face and ear tufts over a white collar, his long pointed tail barred; the hen mottled buff
+    /// brown, her tail shorter
+    Pheasant,
+    /// the Indian peafowl (Pavo cristatus), of India's dry forests and their clearings: the peacock
+    /// blue at his neck and his breast under a fan of a crest, his back barred and his wings
+    /// chestnut, his long bronze-green train trailing behind him, its eyes dark blue; the peahen
+    /// brown, her lower neck green, her tail short
+    Peafowl,
+    /// the red junglefowl (Gallus gallus), of the forests' edges and the bamboo of India's north
+    /// and east, Indochina and the islands: the cock's hackles golden-orange, his back dark red,
+    /// his breast black and his long black-green tail arching in sickles, his comb and wattles red
+    /// and his ear white; the hen brown and small of comb
+    Junglefowl,
+    /// the beaver (Castor fiber of Europe and northern Asia, and Castor canadensis of North
+    /// America drawn as it), of the rivers, the lakes and the streams of the forests: stout and
+    /// hunched on its short legs, highest at the hips, rich brown, its feet and its small round
+    /// ears dark, its broad blunt head low, and behind it its tail, a broad flat paddle, black and
+    /// scaly
+    Beaver,
+    /// the ring-tailed lemur (Lemur catta), of the dry forests and the spiny bush of
+    /// Madagascar's south and south-west: on all fours on the ground, grey-brown above and white
+    /// beneath, its face white with black about its eyes and its pointed muzzle black, its ears
+    /// pale; its long tail up over its back as it walks, ringed black and white to its black tip
+    RingTailedLemur,
+    /// the brown lemurs (Eulemur: the common brown lemur of Madagascar's eastern rainforest and
+    /// its north-west's dry forest, and the red-fronted lemur of its west drawn as it): on all
+    /// fours, brown, its face and its muzzle dark, a pale ruff of its cheeks either side, its long
+    /// bushy tail hanging low behind it, darker to its end
+    BrownLemur,
+    /// the huemul (Hippocamelus bisulcus), the south Andean deer of Patagonia's forests and
+    /// mountain slopes: stocky on its short legs, grey-brown and a little greyer in its long
+    /// winter coat, white at its throat and under its short tail, its ears large, and the black of
+    /// its muzzle running up its face in a Y between its eyes; the bucks' antlers short and forked
+    /// once, a tine forward and the beam on, up and back
+    Huemul,
+    /// the southern pudú (Pudu puda), the smallest of the deer, of the dense temperate rainforest
+    /// and the bamboo of Chile's south and Argentina's west: round on its short legs, its back
+    /// arched over its rump, red-brown, its muzzle darker and its ears small and round; the
+    /// bucks' antlers short spikes back over the head
+    Pudu,
 }
 
 impl Form {
-    pub const ALL: [Form; 60] = [
+    pub const ALL: [Form; 99] = [
         Form::Moose,
         Form::RoeDeer,
         Form::Fox,
@@ -378,6 +580,45 @@ impl Form {
         Form::Gaur,
         Form::SlothBear,
         Form::Langur,
+        Form::BactrianCamel,
+        Form::Dromedary,
+        Form::Bison,
+        Form::Wisent,
+        Form::MuskOx,
+        Form::Guanaco,
+        Form::Vicuna,
+        Form::Wolf,
+        Form::BrownBear,
+        Form::BlackBear,
+        Form::Puma,
+        Form::MountainHare,
+        Form::SnowshoeHare,
+        Form::Lemming,
+        Form::NorwayLemming,
+        Form::CollaredLemming,
+        Form::Crane,
+        Form::SandhillCrane,
+        Form::Sarus,
+        Form::DemoiselleCrane,
+        Form::CrownedCrane,
+        Form::WhiteStork,
+        Form::Marabou,
+        Form::Jabiru,
+        Form::GreatBustard,
+        Form::KoriBustard,
+        Form::Houbara,
+        Form::Rhea,
+        Form::LesserRhea,
+        Form::Emu,
+        Form::Turkey,
+        Form::Pheasant,
+        Form::Peafowl,
+        Form::Junglefowl,
+        Form::Beaver,
+        Form::RingTailedLemur,
+        Form::BrownLemur,
+        Form::Huemul,
+        Form::Pudu,
     ];
 
     pub fn name(self) -> &'static str {
@@ -442,14 +683,53 @@ impl Form {
             Form::Gaur => "gaur",
             Form::SlothBear => "sloth bear",
             Form::Langur => "grey langur",
+            Form::BactrianCamel => "bactrian camel",
+            Form::Dromedary => "dromedary",
+            Form::Bison => "bison",
+            Form::Wisent => "wisent",
+            Form::MuskOx => "musk ox",
+            Form::Guanaco => "guanaco",
+            Form::Vicuna => "vicuña",
+            Form::Wolf => "wolf",
+            Form::BrownBear => "brown bear",
+            Form::BlackBear => "black bear",
+            Form::Puma => "puma",
+            Form::MountainHare => "mountain hare",
+            Form::SnowshoeHare => "snowshoe hare",
+            Form::Lemming => "lemming",
+            Form::NorwayLemming => "norway lemming",
+            Form::CollaredLemming => "collared lemming",
+            Form::Crane => "crane",
+            Form::SandhillCrane => "sandhill crane",
+            Form::Sarus => "sarus crane",
+            Form::DemoiselleCrane => "demoiselle crane",
+            Form::CrownedCrane => "crowned crane",
+            Form::WhiteStork => "white stork",
+            Form::Marabou => "marabou",
+            Form::Jabiru => "jabiru",
+            Form::GreatBustard => "great bustard",
+            Form::KoriBustard => "kori bustard",
+            Form::Houbara => "houbara",
+            Form::Rhea => "rhea",
+            Form::LesserRhea => "lesser rhea",
+            Form::Emu => "emu",
+            Form::Turkey => "wild turkey",
+            Form::Pheasant => "pheasant",
+            Form::Peafowl => "peafowl",
+            Form::Junglefowl => "junglefowl",
+            Form::Beaver => "beaver",
+            Form::RingTailedLemur => "ring-tailed lemur",
+            Form::BrownLemur => "brown lemur",
+            Form::Huemul => "huemul",
+            Form::Pudu => "pudú",
         }
     }
 
     /// Whether its males carry antlers, which are shed in winter: the moose's bulls and the deer's
     /// bucks and stags, and the reindeer's bulls (its cows, drawn apart from them by their slighter
-    /// antlers, keep theirs through the winter).
+    /// antlers, keep theirs through the winter), and the huemul's and the pudú's bucks.
     pub fn antlered(self) -> bool {
-        matches!(self, Form::Moose | Form::RoeDeer | Form::WhiteTailedDeer | Form::Chital | Form::RedDeer | Form::FallowDeer | Form::Maral | Form::YarkandDeer | Form::Reindeer | Form::Sambar)
+        matches!(self, Form::Moose | Form::RoeDeer | Form::WhiteTailedDeer | Form::Chital | Form::RedDeer | Form::FallowDeer | Form::Maral | Form::YarkandDeer | Form::Reindeer | Form::Sambar | Form::Huemul | Form::Pudu)
     }
 
     /// Whether its males are drawn otherwise than its females (`Animal::male`): those with antlers,
@@ -459,16 +739,42 @@ impl Form {
     /// tusks, the lions with their manes and the ostrich's cocks in black and white; at Hustai the
     /// Mongolian gazelle's bucks with their horns, at the Tarim the goitered gazelle's, with
     /// their horns and their swollen throats, and at Tadoba the gaur's bulls, near black and
-    /// heavier of horn than the brown cows.
+    /// heavier of horn than the brown cows; and the bison's and the wisent's bulls, larger and
+    /// heavier of horn, and the musk ox's, larger, their horns meeting in a boss across the brow;
+    /// and of the birds, the bustards' males, far larger, the great bustard's with his chestnut
+    /// breast and his whiskers, the turkey's tom with his beard and his fan, the pheasant's cock,
+    /// the peacock with his train and the junglefowl's cock with his comb and his sickles.
     pub fn males_apart(self) -> bool {
         self.antlered()
-            || matches!(self, Form::WildBoar | Form::Kangaroo | Form::ThomsonsGazelle | Form::Impala | Form::Buffalo | Form::Elephant | Form::Lion | Form::Ostrich | Form::MongolianGazelle | Form::GoiteredGazelle | Form::Gaur)
+            || matches!(
+                self,
+                Form::WildBoar
+                    | Form::Kangaroo
+                    | Form::ThomsonsGazelle
+                    | Form::Impala
+                    | Form::Buffalo
+                    | Form::Elephant
+                    | Form::Lion
+                    | Form::Ostrich
+                    | Form::MongolianGazelle
+                    | Form::GoiteredGazelle
+                    | Form::Gaur
+                    | Form::Bison
+                    | Form::Wisent
+                    | Form::MuskOx
+                    | Form::GreatBustard
+                    | Form::KoriBustard
+                    | Form::Turkey
+                    | Form::Pheasant
+                    | Form::Peafowl
+                    | Form::Junglefowl
+            )
     }
 
     /// Whether it hops (`Animal::stride` is a hop's): the kangaroo, the wallaby, the rabbit and the
-    /// hare.
+    /// hares.
     pub fn hops(self) -> bool {
-        matches!(self, Form::Kangaroo | Form::SwampWallaby | Form::Rabbit | Form::CapeHare)
+        matches!(self, Form::Kangaroo | Form::SwampWallaby | Form::Rabbit | Form::CapeHare | Form::MountainHare | Form::SnowshoeHare)
     }
 
     /// Whether it sits up in a tree's fork and never walks (the showcase sets it in one of the
@@ -564,6 +870,52 @@ impl Form {
                 Form::SlothBear => 0.019,
                 // (its long tail up over its back)
                 Form::Langur => 0.0165,
+                Form::BactrianCamel => 0.046,
+                Form::Dromedary => 0.046,
+                // (a cow's: a bull is a seventh again as long)
+                Form::Bison => 0.033,
+                Form::Wisent => 0.033,
+                // (a cow's: a bull is a tenth again as long)
+                Form::MuskOx => 0.027,
+                Form::Guanaco => 0.026,
+                Form::Vicuna => 0.022,
+                Form::Wolf => 0.031,
+                Form::BrownBear => 0.025,
+                Form::BlackBear => 0.02,
+                // (its long tail hanging low behind)
+                Form::Puma => 0.033,
+                Form::MountainHare => 0.0076 * MOUNTAIN_HARE,
+                Form::SnowshoeHare => 0.0076 * SNOWSHOE_HARE,
+                Form::Lemming | Form::NorwayLemming | Form::CollaredLemming => 0.0042,
+                // the birds, bill to tail: the cranes', the storks', the bustards' (a male's: a
+                // female is drawn smaller), the ratites', the turkey's (the hen's, as long as her
+                // tom strutting), and the fowl's (a cock's, the peacock's train and the pheasant's
+                // and the junglefowl's tails behind them)
+                Form::Crane => 0.017,
+                Form::SandhillCrane => 0.017 * SANDHILL,
+                Form::Sarus => 0.017 * SARUS,
+                Form::DemoiselleCrane => 0.017 * DEMOISELLE,
+                Form::CrownedCrane => 0.017 * CROWNED,
+                Form::WhiteStork => 0.016,
+                Form::Marabou => 0.016 * MARABOU,
+                Form::Jabiru => 0.016 * JABIRU,
+                Form::GreatBustard | Form::KoriBustard => 0.0165,
+                Form::Houbara => 0.0084,
+                Form::Rhea => 0.017,
+                Form::LesserRhea => 0.017 * LESSER_RHEA,
+                Form::Emu => 0.017 * EMU,
+                Form::Turkey => 0.015,
+                Form::Pheasant => 0.0132,
+                Form::Peafowl => 0.027,
+                Form::Junglefowl => 0.0114,
+                // the eleventh of the missing biota: the beaver with its paddle, the lemurs with
+                // their tails, the ring-tailed lemur's up over its back, and the huemul and the
+                // pudú
+                Form::Beaver => 0.021,
+                Form::RingTailedLemur => 0.0164,
+                Form::BrownLemur => 0.0183,
+                Form::Huemul => 0.026,
+                Form::Pudu => 0.0124,
             }
     }
 }
@@ -1250,9 +1602,16 @@ pub fn animal(solid: &mut MeshBuf, site: &Site, a: &Animal, pal: &Palette) {
                 b.ear(root, facing, toward, [0.0011, 0.001, 0.0016], shade(coat, 1.15), shade(coat, 0.95));
             }
         }
-        Form::GoldenWolf => {
-            let coat = var(*f.golden_wolf);
-            let (saddle, rufous, pale, dark) = (*f.golden_wolf_saddle, *f.golden_wolf_legs, *f.golden_wolf_pale, *f.golden_wolf_dark);
+        Form::GoldenWolf | Form::Wolf => {
+            // the grey wolf the golden wolf's shape a third again as large, grey, paler and
+            // thicker in winter, its ears the shorter for its size
+            let grey = a.form == Form::Wolf;
+            let (coat, saddle, rufous, pale, dark, ear) = if grey {
+                b.s *= WOLF;
+                (var(mix(*f.wolf, *f.wolf_winter, a.coat)), *f.wolf_saddle, *f.wolf_legs, *f.wolf_pale, *f.wolf_dark, 0.8)
+            } else {
+                (var(*f.golden_wolf), *f.golden_wolf_saddle, *f.golden_wolf_legs, *f.golden_wolf_pale, *f.golden_wolf_dark, 1.0)
+            };
             // long in the leg, a little higher at the shoulders than the hips
             b.legs([0.004, -0.0042], 0.0012, 0.0064, -0.001, 0.0013, 0.0019 * step, shade(rufous, 0.95));
             let trunk = Trunk { from: v(-0.0056, 0.0074, 0.0), to: v(0.0048, 0.0077, 0.0), a: [0.0032, 0.0034], b: [0.0034, 0.0038] };
@@ -1276,7 +1635,7 @@ pub fn animal(solid: &mut MeshBuf, site: &Site, a: &Animal, pal: &Palette) {
                 let out = Vec3::Z * side;
                 let root = head.at(0.15, 0.0008, 0.0009 * side);
                 let toward = (Vec3::Y * 0.85 + head.up * 0.2 + out * 0.3).normalize();
-                b.ear(root, (head.dir + out * 0.25).normalize(), toward, [0.0017, 0.0011, 0.003], pale, rufous);
+                b.ear(root, (head.dir + out * 0.25).normalize(), toward, [0.0017 * ear, 0.0011 * ear, 0.003 * ear], pale, rufous);
             }
             // the bushy tail, hanging, its tip black
             let (root, tip) = (v(-0.0048, 0.0076, 0.0), v(-0.0096, 0.0036, 0.0));
@@ -1305,9 +1664,29 @@ pub fn animal(solid: &mut MeshBuf, site: &Site, a: &Animal, pal: &Palette) {
             b.limb(root, tip, 0.0018, 0.0018, coat);
             b.spike(tip - along * 0.0001, tip + along * 0.0019, [0.002, 0.002], dark);
         }
-        Form::CapeHare => {
-            let coat = var(*f.cape_hare);
-            let (white, dark) = (*f.cape_hare_white, *f.cape_hare_dark);
+        Form::CapeHare | Form::MountainHare | Form::SnowshoeHare => {
+            // the hares of the north the Cape hare's shape: the mountain hare a ninth again as
+            // large, the snowshoe hare a little smaller, each with shorter ears; grey-brown in
+            // summer and white in winter, the tips of their ears dark the year round; the
+            // mountain hare's tail white the year round, and the snowshoe hare's coloured above
+            // as its back is, its hind feet long, broad and pale
+            let (coat, white, dark, top, foot, ear, feet) = match a.form {
+                Form::CapeHare => {
+                    let coat = var(*f.cape_hare);
+                    (coat, *f.cape_hare_white, *f.cape_hare_dark, Some(*f.cape_hare_dark), shade(coat, 0.9), 0.0027, None)
+                }
+                Form::MountainHare => {
+                    b.s *= MOUNTAIN_HARE;
+                    let coat = var(mix(*f.mountain_hare, *f.mountain_hare_winter, a.coat));
+                    (coat, *f.mountain_hare_winter, *f.mountain_hare_dark, None, shade(coat, 0.9), 0.0019, None)
+                }
+                _ => {
+                    b.s *= SNOWSHOE_HARE;
+                    let coat = var(mix(*f.snowshoe_hare, *f.snowshoe_hare_winter, a.coat));
+                    let pale = mix(*f.snowshoe_hare_feet, *f.snowshoe_hare_winter, a.coat);
+                    (coat, *f.snowshoe_hare_winter, *f.snowshoe_hare_dark, Some(coat), pale, 0.0018, Some(SNOWSHOE_FEET))
+                }
+            };
             // crouched higher than the rabbit, or in a hop: off the ground in the air, its long
             // hind feet pushing off behind it and landing under it, its fore feet reaching ahead
             let hop = step != 0.0;
@@ -1318,9 +1697,13 @@ pub fn animal(solid: &mut MeshBuf, site: &Site, a: &Animal, pal: &Palette) {
             } else {
                 (v(-0.0024, 0.0005, 0.0), v(0.0008, 0.0001, 0.0), v(0.0019, -0.0003, 0.0))
             };
+            let (toe, sole) = match feet {
+                Some(k) => (heel + (toe - heel) * k, 0.0015),
+                None => (toe, 0.0012),
+            };
             for side in [1.0, -1.0] {
                 let z = Vec3::Z * 0.0011 * side;
-                b.spike(heel + up + z, toe + up + z, [0.0012, 0.0012], shade(coat, 0.9));
+                b.spike(heel + up + z, toe + up + z, [sole, 0.0012], foot);
                 b.limb(v(-0.0013, 0.0021, 0.0) + up + z * 0.9, heel + up + z, 0.0013, 0.0013, coat);
                 b.limb(v(0.0012, 0.0021, 0.0) + up + z * 0.7, fore + up + z * 0.7, 0.0012, 0.0012, shade(coat, 0.95));
             }
@@ -1329,7 +1712,9 @@ pub fn animal(solid: &mut MeshBuf, site: &Site, a: &Animal, pal: &Palette) {
             b.taper(v(-0.0031, 0.0019, 0.0) + up, v(0.0015, 0.0023, 0.0) + up, [0.0029, 0.0028], [0.0022, 0.0022], coat);
             let tail = Trunk { from: v(-0.0041, 0.0021, 0.0) + up, to: v(-0.0026, 0.0026, 0.0) + up, a: [0.0014, 0.0013], b: [0.0014, 0.0013] };
             b.trunk(&tail, white);
-            b.mark(tail.back(patch([0.0, 1.0], [-1.0, 1.0])), dark);
+            if let Some(top) = top {
+                b.mark(tail.back(patch([0.0, 1.0], [-1.0, 1.0])), top);
+            }
             // the head, watching or down to the grass, and the long ears up, or laid back along it
             // as it grazes, their tips black
             let head = Head::between([v(0.0016, 0.0035, 0.0) + up, v(0.0021, 0.0018, 0.0) + up], [-0.4, -1.2], 0.0023, h);
@@ -1341,7 +1726,7 @@ pub fn animal(solid: &mut MeshBuf, site: &Site, a: &Animal, pal: &Palette) {
                 let facing = (Vec3::X * (0.9 - 0.6 * h) + Vec3::Y * (0.15 + 0.8 * h) + out * 0.3).normalize();
                 // (its black tip, finer than the far view draws as a part of its own, is the ear
                 // shading to black toward its point)
-                b.ear_tipped(root, facing, toward, [0.0012, 0.0009, 0.0027], shade(coat, 1.15), shade(coat, 0.95), dark);
+                b.ear_tipped(root, facing, toward, [0.0012, 0.0009, ear], shade(coat, 1.15), shade(coat, 0.95), dark);
             }
         }
         Form::Tamarin => {
@@ -2718,8 +3103,1288 @@ pub fn animal(solid: &mut MeshBuf, site: &Site, a: &Animal, pal: &Palette) {
                 b.block(curve(lengths[k]), curve(lengths[k + 1]), [w, w], [w - 0.0001, w - 0.0001], coat, k == 3);
             }
         }
+        Form::BactrianCamel | Form::Dromedary => {
+            let young = a.size < YOUNG;
+            let two = a.form == Form::BactrianCamel;
+            // the Bactrian's coat brown, thicker and darker in winter, its long hair darker still;
+            // the dromedary's sandy and short the year round; their muzzles pale
+            let (coat, wool, pale) = if two {
+                (var(mix(*f.bactrian, *f.bactrian_winter, a.coat)), *f.bactrian_wool, *f.bactrian_pale)
+            } else {
+                (var(*f.dromedary), *f.dromedary, *f.dromedary_pale)
+            };
+            // how long the Bactrian's long hair is: some in summer, the most in winter, none on a
+            // calf or a dromedary
+            let shag = if two && !young { 0.4 + 0.6 * a.coat } else { 0.0 };
+            // (the dromedary stands a little higher on its longer legs)
+            let y = if two { 0.0 } else { 0.0008 };
+            // the long legs, and the Bactrian's forearms in their long hair
+            let (fore, track, top, w) = (0.0098, 0.0027, 0.0176 + y, 0.0021);
+            b.legs([fore, -0.0104], track, top, -0.0012, w, 0.0036 * step, shade(coat, 0.95));
+            if shag > 0.0 {
+                for (z, sign) in [(track, 1.0), (-track, -1.0)] {
+                    let (from, to) = (v(fore, top, z), v(fore + 0.0036 * step * sign, -0.0012, z));
+                    let thick = w + 0.0012 + 0.001 * shag;
+                    b.lump(from.lerp(to, 0.08), from.lerp(to, 0.3 + 0.1 * shag), thick, thick, wool);
+                }
+            }
+            // the body, deepest at the chest, the withers lower than the humps
+            let trunk = Trunk { from: v(-0.0128, 0.0214 + y, 0.0), to: v(0.0118, 0.0204 + y, 0.0), a: [0.0076, 0.0094], b: [0.0086, 0.0104] };
+            b.trunk(&trunk, coat);
+            // the humps, rounded: the Bactrian's two over its shoulders and its loins, the
+            // dromedary's one over the middle of its back; a calf's low; long hair on the
+            // Bactrian's tops
+            let humps: &[(f32, [f32; 2])] = if two { &[(0.0044, [0.0068, 0.0072]), (-0.0064, [0.0068, 0.0072])] } else { &[(-0.0008, [0.0076, 0.013])] };
+            for &(x, [across, long]) in humps {
+                let foot = v(x, 0.0248 + y, 0.0);
+                let (mid, crest) = (foot + Vec3::Y * 0.0052, foot + Vec3::Y * 0.0082);
+                let (waist, top) = ([across * 0.82, long * 0.76], [across * 0.45, long * 0.36]);
+                if young {
+                    // (a calf's in one piece, no finer than the far view draws)
+                    b.taper(foot, foot + Vec3::Y * 0.0037, [across, long], top, coat);
+                    continue;
+                }
+                b.taper(foot, mid, [across, long], waist, coat);
+                b.taper(mid, crest, waist, top, coat);
+                if shag > 0.0 {
+                    b.lump(crest - Vec3::Y * 0.0018, crest + Vec3::Y * (0.0004 + 0.0008 * shag), across * 0.6, long * 0.55, wool);
+                }
+            }
+            // the long neck, forward and down from the chest and up again to the head, held high
+            // to watch or reaching down to the ground's shrubs
+            let head = Head::between([v(0.0236, 0.0328 + y, 0.0), v(0.0236, 0.0078, 0.0)], [-0.12, -1.35], 0.0082, h);
+            let base = v(0.0106, 0.0218 + y, 0.0);
+            let bend = v(0.0186, 0.021 + y, 0.0).lerp(v(0.0196, 0.0138, 0.0), h);
+            let throat = head.at(0.14, -0.0006, 0.0);
+            let waist = [0.0042, 0.0054];
+            b.taper(base, bend + (bend - base).normalize() * 0.0012, [0.0052, 0.0078], waist, coat);
+            b.taper(bend - (throat - bend).normalize() * 0.0012, throat, waist, [0.0036, 0.0046], coat);
+            if shag > 0.0 {
+                // the Bactrian's long hair hanging under its neck, and on its crown
+                let deep = 0.0016 + 0.003 * shag;
+                let (p, q) = (base.lerp(bend, 0.3), bend);
+                b.taper(p - Vec3::Y * (0.0024 + deep * 0.5), q - Vec3::Y * (0.0018 + deep * 0.4), [0.0036, deep], [0.0032, deep * 0.8], wool);
+                b.taper(head.at(-0.04, 0.0022, 0.0), head.at(0.3, 0.0018, 0.0), [0.0034, 0.0016 + 0.0012 * shag], [0.003, 0.0014 + 0.001 * shag], wool);
+            }
+            // the long head, its muzzle pale and its lip over its chin
+            b.taper(head.at(-0.06, 0.0, 0.0), head.at(0.6, -0.0004, 0.0), [0.0038, 0.0046], [0.003, 0.0034], coat);
+            b.taper(head.at(0.56, -0.0006, 0.0), head.at(1.0, -0.0009, 0.0), [0.003, 0.0034], [0.0027, 0.003], pale);
+            // its small round ears, set back and out to the sides
+            for side in [1.0, -1.0] {
+                let out = Vec3::Z * side;
+                let root = head.at(0.06, 0.0016, 0.0013 * side);
+                let toward = (Vec3::Y * 0.5 + head.up * 0.2 + out * 0.6 - head.dir * 0.45).normalize();
+                b.ear(root, (head.dir * 0.4 + out * 0.8).normalize(), toward, [0.002, 0.0016, 0.002], shade(coat, 0.85), coat);
+            }
+            // the thin tail to its hocks, and its tuft (a calf's finer than the far view draws)
+            if !young {
+                b.limb(v(-0.0126, 0.0248 + y, 0.0), v(-0.0136, 0.0176 + y, 0.0), 0.0014, 0.0014, coat);
+                b.spike(v(-0.0136, 0.0182 + y, 0.0), v(-0.0138, 0.0148 + y, 0.0), [0.002, 0.002], shade(coat, 0.7));
+            }
+        }
+        Form::Bison | Form::Wisent => {
+            let young = a.size < YOUNG;
+            let bull = a.male && !young;
+            let wisent = a.form == Form::Wisent;
+            // the cape over the head, the hump and the forelegs, darker than the hindquarters, the
+            // more so in summer as the bison sheds; the calves red-brown all over
+            let (coat, cape) = if young {
+                (var(*f.bison_calf), var(*f.bison_calf))
+            } else if wisent {
+                (var(mix(*f.wisent, *f.wisent_winter, a.coat)), var(*f.wisent_cape))
+            } else {
+                (var(mix(*f.bison, *f.bison_winter, a.coat)), var(*f.bison_cape))
+            };
+            if bull {
+                b.s *= BISON_BULL;
+            }
+            // (the wisent stands higher on its longer legs)
+            let y = if wisent { 0.0018 } else { 0.0 };
+            let (fore, track, top) = (0.0078, 0.0026, 0.0122 + y);
+            b.legs([fore, -0.0088], track, top, -0.0012, 0.0026, 0.003 * step, shade(coat, 0.8));
+            // the body, deep at the shoulders and falling to the small rump
+            let trunk = Trunk { from: v(-0.0124, 0.0156 + y, 0.0), to: v(0.0096, 0.0166 + y, 0.0), a: [0.008, 0.009], b: [0.0096, 0.012] };
+            b.trunk(&trunk, coat);
+            // the cape standing out over the forequarters, the hump high over the shoulders (the
+            // wisent's lower, a calf's low), and the long hair of the forelegs to the knees (the
+            // bison's chaps; the wisent's slighter)
+            b.taper(v(-0.0008, 0.0164 + y, 0.0), v(0.0102, 0.0166 + y, 0.0), [0.0102, 0.0124], [0.0104, 0.0128], cape);
+            let hump = if young {
+                0.4
+            } else if wisent {
+                0.6
+            } else {
+                1.0
+            };
+            b.taper(v(-0.0046, 0.0204 + y, 0.0), v(0.0072, 0.0208 + y + 0.0012 * hump, 0.0), [0.0074, 0.002], [0.0088, 0.004 + 0.003 * hump], cape);
+            let chaps = if wisent || young { 0.0032 } else { 0.0042 };
+            for (z, sign) in [(track, 1.0), (-track, -1.0)] {
+                let (from, to) = (v(fore, top, z), v(fore + 0.003 * step * sign, -0.0012, z));
+                b.lump(from.lerp(to, 0.1), from.lerp(to, 0.5), chaps, chaps, cape);
+            }
+            // the great head held low, its brow to the front, watching or down to graze (the
+            // wisent's carried higher), on its short thick neck; the long hair over its brow, and
+            // its muzzle dark
+            let head = if wisent {
+                Head::between([v(0.0136, 0.0198 + y, 0.0), v(0.0142, 0.0094, 0.0)], [-0.95, -1.45], 0.0084, h)
+            } else {
+                Head::between([v(0.0132, 0.0172, 0.0), v(0.0138, 0.0092, 0.0)], [-1.1, -1.45], 0.0086, h)
+            };
+            b.limb(v(0.0092, 0.0188 + y, 0.0), head.at(0.25, -0.0004, 0.0), 0.0072, 0.0092, cape);
+            b.taper(head.at(-0.06, 0.0006, 0.0), head.at(0.74, -0.0002, 0.0), [0.0066, 0.0074], [0.005, 0.0052], cape);
+            b.taper(head.at(0.7, -0.0004, 0.0), head.at(1.0, -0.0006, 0.0), [0.0044, 0.0044], [0.0038, 0.0036], shade(cape, 0.75));
+            // its ears out to the sides under its horns
+            for side in [1.0, -1.0] {
+                let out = Vec3::Z * side;
+                let root = head.at(0.18, 0.0, 0.0028 * side);
+                let toward = (out * 0.9 - head.up * 0.2 - head.dir * 0.2).normalize();
+                b.ear(root, (head.dir * 0.6 + out * 0.6).normalize(), toward, [0.0026, 0.0014, 0.003], shade(cape, 1.2), cape);
+            }
+            if !young {
+                // the beard hanging from its chin (the wisent's shorter), the less as it grazes
+                let chin = head.at(0.55, -0.003, 0.0);
+                let long = if wisent { 0.0024 } else { 0.004 } * (1.0 - 0.5 * h);
+                b.taper(chin + Vec3::Y * 0.0008, chin - Vec3::Y * long, [0.003, 0.0034], [0.0024, 0.0024], cape);
+                // the short horns out from the sides of its head and curving up and back, black
+                // (the wisent's longer and turned forward at their points); the cow's slighter
+                let k = if bull { 1.0 } else { 0.8 } * if wisent { 1.3 } else { 1.0 };
+                let rise = (head.up * 0.35 - head.dir * 0.65).normalize();
+                let ahead = if wisent { 0.0008 } else { 0.0 };
+                for side in [1.0, -1.0] {
+                    let out = Vec3::Z * side;
+                    let root = head.at(0.1, 0.0016, 0.0026 * side);
+                    let bend = root + (out * 0.0022 + rise * 0.0004) * k;
+                    let tip = bend + (rise * 0.0022 - out * 0.0006 + head.up * ahead) * k;
+                    b.taper(root - out * 0.0012, bend, [0.002, 0.002], [0.0018, 0.0018], *f.bison_horn);
+                    b.spike(bend, tip, [0.0018, 0.0018], *f.bison_horn);
+                }
+                // the tail, and its tuft
+                b.limb(v(-0.0124, 0.0186 + y, 0.0), v(-0.0134, 0.0118 + y, 0.0), 0.0012, 0.0012, coat);
+                b.spike(v(-0.0134, 0.0122 + y, 0.0), v(-0.0136, 0.0094 + y, 0.0), [0.0018, 0.0018], cape);
+            }
+        }
+        Form::MuskOx => {
+            let young = a.size < YOUNG;
+            let bull = a.male && !young;
+            let coat = var(*f.musk_ox);
+            let (saddle, legs, horn) = (*f.musk_ox_saddle, *f.musk_ox_legs, *f.musk_ox_horn);
+            if bull {
+                b.s *= MUSK_OX_BULL;
+            }
+            // the short legs, pale below the skirt
+            b.legs([0.0062, -0.0068], 0.0022, 0.0092, -0.0012, 0.0022, 0.0024 * step, legs);
+            // the body, and over it the coat of long guard hair hanging in a skirt nearly to the
+            // ground (the longer in winter, a calf's short); the hump over the shoulders, and the
+            // pale saddle behind it
+            let trunk = Trunk { from: v(-0.0108, 0.0124, 0.0), to: v(0.0074, 0.0128, 0.0), a: [0.0086, 0.009], b: [0.0094, 0.0108] };
+            b.trunk(&trunk, coat);
+            let hang = if young { 0.0012 } else { 0.0028 + 0.0012 * a.coat };
+            b.taper(v(-0.0114, 0.0122 - hang * 0.5, 0.0), v(0.008, 0.0126 - hang * 0.5, 0.0), [0.0104, 0.0084 + hang], [0.0112, 0.0098 + hang], coat);
+            b.taper(v(-0.0026, 0.0168, 0.0), v(0.0066, 0.0176, 0.0), [0.0074, 0.0028], [0.0088, 0.005], coat);
+            if !young {
+                b.mark(trunk.back(patch([0.12, 0.5], [-0.45, 0.45])), mix(coat, saddle, 0.6));
+            }
+            // the head held low on its short neck, watching or down to graze, its muzzle pale,
+            // and the long hair hanging from its throat
+            let head = Head::between([v(0.0104, 0.0138, 0.0), v(0.0112, 0.0068, 0.0)], [-1.15, -1.45], 0.0066, h);
+            b.limb(v(0.0066, 0.0146, 0.0), head.at(0.25, -0.0004, 0.0), 0.0064, 0.0074, coat);
+            b.taper(head.at(-0.05, 0.0004, 0.0), head.at(0.76, -0.0002, 0.0), [0.005, 0.0054], [0.0038, 0.0038], coat);
+            b.taper(head.at(0.72, -0.0003, 0.0), head.at(1.0, -0.0004, 0.0), [0.0036, 0.0034], [0.0032, 0.0028], saddle);
+            b.lump(head.at(0.15, -0.0026, 0.0), head.at(0.6, -0.0028, 0.0), 0.0042, 0.0036, coat);
+            if !young {
+                // the horns, pale and dark at their points: the bull's meet in a boss across his
+                // brow, the cow's are smaller with hair between them; each goes down beside the
+                // face and hooks out and up at its point
+                let k = if bull { 1.0 } else { 0.75 };
+                if bull {
+                    b.taper(head.at(-0.02, 0.0024, 0.0), head.at(0.22, 0.0022, 0.0), [0.0064, 0.0022], [0.0062, 0.002], horn);
+                }
+                for side in [1.0, -1.0] {
+                    let out = Vec3::Z * side;
+                    let root = head.at(0.08, 0.0022, if bull { 0.0026 } else { 0.0018 } * side);
+                    let p1 = root + out * 0.0018 * k - head.up * 0.0002;
+                    let p2 = p1 + (head.dir * 0.0026 - head.up * 0.0008) * k + out * 0.0004;
+                    let tip = p2 + (out * 0.0012 + head.up * 0.0012 - head.dir * 0.0004) * k;
+                    b.taper(root, p1, [0.0026, 0.0022], [0.0022, 0.0019], horn);
+                    b.taper(p1, p2, [0.0022, 0.0019], [0.0018, 0.0016], horn);
+                    b.spike(p2, tip, [0.0016, 0.0016], *f.horn);
+                }
+            }
+        }
+        Form::Guanaco | Form::Vicuna => {
+            let young = a.size < YOUNG;
+            let vicuna = a.form == Form::Vicuna;
+            // cinnamon over a white belly, the guanaco's head grey-black and the vicuña's its
+            // coat's colour
+            let coat = var(if vicuna { *f.vicuna } else { *f.guanaco });
+            let white = *f.guanaco_white;
+            let face = if vicuna { shade(coat, 0.94) } else { *f.guanaco_face };
+            if vicuna {
+                b.s *= VICUNA;
+            }
+            // the long, slender legs
+            b.legs([0.0058, -0.0064], 0.0018, 0.0118, -0.0012, 0.0016, 0.0026 * step, coat);
+            let trunk = Trunk { from: v(-0.0082, 0.0142, 0.0), to: v(0.0068, 0.0148, 0.0), a: [0.0056, 0.0066], b: [0.0058, 0.0074] };
+            b.trunk(&trunk, coat);
+            for side in [1.0, -1.0] {
+                b.mark(trunk.side(side, patch([0.08, 0.92], [-1.0, -0.5])), white);
+            }
+            // the long neck, upright to watch or bent down to graze, pale down the front of its
+            // lower part (no further up than the far view can draw the stripe)
+            let head = Head::between([v(0.0116, 0.0262, 0.0), v(0.0136, 0.0054, 0.0)], [-0.35, -1.35], 0.0048, h);
+            let neck = Trunk { from: v(0.0056, 0.0154, 0.0), to: head.at(0.12, -0.0004, 0.0), a: [0.0034, 0.0054], b: [0.0024, 0.0028] };
+            b.trunk(&neck, coat);
+            for side in [1.0, -1.0] {
+                b.mark(neck.side(side, patch([0.05, 0.7], [-1.0, -0.2])), mix(coat, white, 0.6));
+            }
+            // the vicuña's bib of long white hair, on its chest between its forelegs
+            if vicuna && !young {
+                b.taper(v(0.0064, 0.0136, 0.0), v(0.0072, 0.0092, 0.0), [0.0036, 0.0028], [0.003, 0.0022], white);
+            }
+            // the small head, and its long pointed ears, upright
+            b.taper(head.at(-0.06, 0.0, 0.0), head.at(0.62, -0.0003, 0.0), [0.0026, 0.003], [0.0022, 0.0024], face);
+            b.taper(head.at(0.58, -0.0004, 0.0), head.at(1.0, -0.0005, 0.0), [0.0022, 0.0024], [0.002, 0.002], face);
+            for side in [1.0, -1.0] {
+                let out = Vec3::Z * side;
+                let root = head.at(0.06, 0.0009, 0.0008 * side);
+                let toward = (Vec3::Y * 0.85 + head.up * 0.2 + out * 0.3 + head.dir * 0.05).normalize();
+                b.ear(root, (head.dir + out * 0.4).normalize(), toward, [0.0015, 0.0012, 0.0034], shade(face, 1.2), face);
+            }
+            // the short tail, held down (a young one's finer than the far view draws)
+            if !young {
+                b.taper(v(-0.0082, 0.0166, 0.0), v(-0.0096, 0.0134, 0.0), [0.0018, 0.002], [0.0017, 0.0017], shade(coat, 0.9));
+            }
+        }
+        Form::BrownBear | Form::BlackBear => {
+            let young = a.size < YOUNG;
+            let brown = a.form == Form::BrownBear;
+            // (built at about the sloth bear's frame, and drawn the larger)
+            b.s *= if brown { BROWN_BEAR } else { BLACK_BEAR };
+            // the brown bear brown, grizzled paler over its hump, its legs darker; the black bear
+            // black, its muzzle tan
+            let (coat, pale, dark) = if brown {
+                (var(*f.brown_bear), *f.brown_bear_pale, *f.brown_bear_dark)
+            } else {
+                (var(*f.black_bear), *f.black_bear_muzzle, shade(*f.black_bear, 0.85))
+            };
+            b.legs([0.0036, -0.0042], 0.0024, 0.0088, -0.0012, 0.0028, 0.0022 * step, if brown { dark } else { shade(coat, 0.9) });
+            // the heavy body: the brown bear's rump lower than its shoulders, the black bear's as
+            // high or higher
+            let (rump, withers) = if brown { (0.0104, 0.0108) } else { (0.011, 0.0104) };
+            let trunk = Trunk { from: v(-0.0062, rump, 0.0), to: v(0.0046, withers, 0.0), a: [0.0068, 0.0066], b: [0.0072, 0.0074] };
+            b.trunk(&trunk, coat);
+            if brown && !young {
+                // the hump of muscle over its shoulders, rising from its back, grizzled paler
+                b.taper(v(-0.002, 0.0142, 0.0), v(0.0044, 0.0146, 0.0), [0.0056, 0.0014], [0.0068, 0.0042], mix(coat, pale, 0.25));
+            }
+            // the head on its short thick neck, up to look or down to forage: the brown bear's
+            // broad, its brow high over its muzzle; the black bear's narrower, its face straight
+            // and its muzzle longer and tan
+            let head = Head::between([v(0.0076, 0.0122, 0.0), v(0.008, 0.006, 0.0)], [-0.3, -1.2], 0.0058, h);
+            b.limb(v(0.005, 0.0114, 0.0), head.at(0.3, -0.0004, 0.0), 0.005, 0.0052, coat);
+            let (skull, from) = if brown { ([0.0056, 0.0056], 0.45) } else { ([0.0048, 0.0046], 0.38) };
+            b.taper(head.at(-0.05, 0.0, 0.0), head.at(0.5, -0.0002, 0.0), skull, [skull[0] - 0.0008, skull[1] - 0.001], coat);
+            b.taper(head.at(from, -0.0009, 0.0), head.at(0.84, -0.0011, 0.0), [0.003, 0.0028], [0.0024, 0.0021], if brown { shade(coat, 1.08) } else { pale });
+            if !young {
+                // its dark nose (a cub's finer than the far view draws)
+                b.taper(head.at(0.78, -0.0011, 0.0), head.at(1.0, -0.0011, 0.0), [0.0022, 0.0019], [0.0019, 0.0016], dark);
+            }
+            // its ears, small and round, the black bear's larger and more upright
+            let (ears, up, over) = if brown { ([0.0018, 0.0011, 0.0022], 0.6, 0.0026) } else { ([0.0021, 0.0012, 0.0028], 0.8, 0.0022) };
+            for side in [1.0, -1.0] {
+                let out = Vec3::Z * side;
+                let root = head.at(0.1, over, 0.0019 * side);
+                let toward = (Vec3::Y * up + out * (1.2 - up) - head.dir * 0.15).normalize();
+                b.ear(root, (head.dir * 0.8 + out * 0.4).normalize(), toward, ears, shade(coat, 1.15), coat);
+            }
+        }
+        Form::Puma => {
+            let young = a.size < YOUNG;
+            // (built at the lioness's frame, and drawn the smaller)
+            b.s *= PUMA;
+            let coat = var(*f.puma);
+            let (pale, dark) = (*f.puma_pale, *f.puma_dark);
+            b.legs([0.0074, -0.0086], 0.0024, 0.0102, -0.0012, 0.0024, 0.0032 * step, shade(coat, 0.95));
+            // the long, slender body, its back rising to its rump, which stands higher than its
+            // shoulders, and pale under its belly
+            let trunk = Trunk { from: v(-0.011, 0.0138, 0.0), to: v(0.0088, 0.0124, 0.0), a: [0.0064, 0.0066], b: [0.0066, 0.0072] };
+            b.trunk(&trunk, coat);
+            b.lump(v(-0.0078, 0.0104, 0.0), v(0.0068, 0.0098, 0.0), 0.0052, 0.002, pale);
+            if young {
+                // a kitten's black spots in rows along its sides, as large as the far view draws
+                for side in [1.0, -1.0] {
+                    for (row, u) in [0.32, -0.36].into_iter().enumerate() {
+                        for k in 0..3 {
+                            let t = 0.15 + 0.7 * (k as f32 + 0.25 + 0.5 * row as f32) / 3.0;
+                            b.mark(trunk.side(side, patch([t - 0.075, t + 0.075], [u - 0.32, u + 0.32])), dark);
+                        }
+                    }
+                }
+            }
+            // the small round head, held up to watch or down to drink, its muzzle and its chin
+            // white, its round ears black behind (the black at its muzzle's sides finer than the
+            // far view draws)
+            let head = Head::between([v(0.0116, 0.0182, 0.0), v(0.013, 0.0096, 0.0)], [-0.3, -1.2], 0.006, h);
+            b.limb(v(0.0074, 0.0132, 0.0), head.at(0.25, -0.0006, 0.0), 0.0048, 0.0054, coat);
+            b.taper(head.at(-0.05, 0.0, 0.0), head.at(0.6, 0.0, 0.0), [0.0054, 0.0052], [0.0048, 0.0046], coat);
+            b.taper(head.at(0.55, -0.0012, 0.0), head.at(1.0, -0.0015, 0.0), [0.0036, 0.003], [0.0028, 0.0022], pale);
+            // (a kitten's ears the larger for its size)
+            let ears = if young { [0.0025, 0.0015, 0.0025] } else { [0.002, 0.0012, 0.002] };
+            for side in [1.0, -1.0] {
+                let out = Vec3::Z * side;
+                let root = head.at(0.12, 0.0022, 0.002 * side);
+                let toward = (Vec3::Y * 0.7 + head.up * 0.2 + out * 0.45 - head.dir * 0.2).normalize();
+                b.ear(root, (head.dir * 0.8 + out * 0.4).normalize(), toward, ears, pale, dark);
+            }
+            // the long, thick tail, hanging from its rump and out behind it low over the ground,
+            // turned up at its black tip (a kitten's finer than the far view draws)
+            let (p0, c, p2) = (v(-0.0106, 0.0152, 0.0), v(-0.0126, 0.0062, 0.0), v(-0.0196, 0.004, 0.0));
+            let curve = |t: f32| quad(p0, c, p2, t);
+            for k in 0..4 {
+                b.limb(curve(k as f32 / 4.0), curve((k + 1) as f32 / 4.0), 0.0021, 0.0021, coat);
+            }
+            if !young {
+                let along = (p2 - curve(0.9)).normalize();
+                b.taper(p2 - along * 0.0006, p2 + v(-0.0018, 0.0022, 0.0), [0.0021, 0.0021], [0.0016, 0.0016], dark);
+            }
+        }
+        Form::Lemming | Form::NorwayLemming | Form::CollaredLemming => {
+            // a small round vole, drawn as large as the far view's grain lets its legs be, the
+            // ptarmigan's size (some 13 to 16 cm long, against its 35): its ears in its fur and
+            // its stub of a tail finer than the far view draws. The brown lemming grey over its
+            // head and shoulders and chestnut behind; the Norway lemming black over its head and
+            // shoulders and down its back, yellow-brown on its sides and rump; the collared
+            // lemming grey, a black stripe down its back and its collar rusty, and white all
+            // over in winter
+            let (coat, fore, stripe, collar) = match a.form {
+                Form::Lemming => (var(*f.lemming), Some(*f.lemming_head), None, None),
+                Form::NorwayLemming => {
+                    let black = *f.norway_lemming_black;
+                    (var(*f.norway_lemming), Some(black), Some(black), None)
+                }
+                _ => {
+                    let white = *f.collared_lemming_winter;
+                    let coat = var(mix(*f.collared_lemming, white, a.coat));
+                    (coat, None, Some(mix(*f.collared_lemming_stripe, white, a.coat)), Some(mix(*f.collared_lemming_collar, white, a.coat)))
+                }
+            };
+            // four short legs under it, the near fore and the far hind forward in a step
+            b.legs([0.0008, -0.0009], 0.0006, 0.0016, -0.0004, 0.0011, 0.0008 * step, shade(coat, 0.8));
+            // the round body, a little higher over its rump; the head's colour over the
+            // shoulders, the stripe down the back from them, and the collar low on either side
+            // ahead (each as fine as the far view draws: half the back across)
+            let trunk = Trunk { from: v(-0.0017, 0.0016, 0.0), to: v(0.0009, 0.0015, 0.0), a: [0.0024, 0.0024], b: [0.0024, 0.0021] };
+            b.trunk(&trunk, coat);
+            if let Some(fore) = fore {
+                b.mark(trunk.back(patch([0.5, 1.0], [-1.0, 1.0])), fore);
+                for side in [1.0, -1.0] {
+                    b.mark(trunk.side(side, patch([0.5, 1.0], [-1.0, 1.0])), fore);
+                }
+            }
+            if let Some(stripe) = stripe {
+                let along = if fore.is_some() { [0.0, 0.5] } else { [0.0, 1.0] };
+                b.mark(trunk.back(patch(along, [-0.55, 0.55])), stripe);
+            }
+            if let Some(collar) = collar {
+                for side in [1.0, -1.0] {
+                    b.mark(trunk.side(side, patch([0.5, 1.0], [-1.0, 0.3])), collar);
+                }
+            }
+            // the blunt round head, up to watch or down to the moss and the sedge
+            let head = Head::between([v(0.0011, 0.0027, 0.0), v(0.0015, 0.0011, 0.0)], [-0.15, -1.1], 0.0017, h);
+            b.taper(head.at(-0.3, 0.0, 0.0), head.at(1.0, -0.0001, 0.0), [0.0019, 0.0019], [0.0014, 0.0014], fore.unwrap_or(coat));
+        }
+        Form::Crane | Form::SandhillCrane | Form::Sarus | Form::DemoiselleCrane | Form::CrownedCrane => {
+            // the cranes: tall on their long legs, the neck long and the bill as long as the head
+            // or longer, the tertials drooping over the tail in a bustle; each kind its size and
+            // its colours: its body's, its primaries' under the bustle, the bustle's and its
+            // tips', its neck's from its foot up (in thirds), its head's, its legs' and its bill's
+            let (big, body, primaries, bustle, tips) = match a.form {
+                Form::Crane => {
+                    let grey = var(*f.crane);
+                    (1.0, grey, *f.crane_black, grey, *f.crane_black)
+                }
+                Form::SandhillCrane => {
+                    // stained rusty in summer, grey after the moult
+                    let grey = var(mix(*f.sandhill_crane, *f.sandhill_crane_winter, a.coat));
+                    (SANDHILL, grey, shade(grey, 0.72), grey, shade(grey, 0.82))
+                }
+                Form::Sarus => {
+                    let grey = var(*f.sarus);
+                    (SARUS, grey, shade(grey, 0.62), shade(grey, 1.08), shade(grey, 0.92))
+                }
+                Form::DemoiselleCrane => {
+                    let grey = var(*f.demoiselle_crane);
+                    (DEMOISELLE, grey, shade(grey, 0.62), grey, *f.demoiselle_crane_tips)
+                }
+                _ => {
+                    let slate = var(*f.crowned_crane);
+                    (CROWNED, slate, *f.crane_black, *f.crowned_crane_tertials, shade(*f.crowned_crane_tertials, 0.82))
+                }
+            };
+            let black = *f.crane_black;
+            let (neck, head_col, legs, bill, bill_len) = match a.form {
+                Form::Crane => ([body, black, black], black, black, *f.crane_bill, 1.0),
+                Form::SandhillCrane => {
+                    let grey = var(*f.sandhill_crane_winter);
+                    ([grey; 3], grey, black, *f.crane_bill_dark, 1.0)
+                }
+                Form::Sarus => ([body, body, *f.sarus_red], *f.sarus_red, *f.sarus_legs, *f.crane_bill, 1.05),
+                Form::DemoiselleCrane => ([black; 3], black, black, *f.crane_bill, 0.6),
+                _ => {
+                    let pale = *f.crowned_crane_neck;
+                    ([pale; 3], black, black, *f.crane_bill_dark, 0.55)
+                }
+            };
+            b.s *= big;
+            // its finest parts as fine as the far view's grain lets them be at its size
+            let thin = FINE / big.min(1.0);
+            // the long legs, black (the sarus's pink), the heel bent back and the toes forward
+            b.bird_legs(v(-0.0002, 0.0088, 0.0), v(-0.0011, 0.0046, 0.0), v(0.0002, -0.0006, 0.0), 0.0012, 0.0028 * step, 0.0016, [0.0017, thin * 1.2], legs);
+            // the body, deeper at the breast; the primaries' black low along its folded wing,
+            // under the bustle; the crowned crane's white panel along its wing over them
+            let trunk = Trunk { from: v(-0.0044, 0.01, 0.0), to: v(0.0032, 0.0104, 0.0), a: [0.0032, 0.003], b: [0.0034, 0.004] };
+            b.trunk(&trunk, body);
+            for side in [1.0, -1.0] {
+                b.mark(trunk.side(side, patch([0.0, 0.42], [-0.6, 0.3])), primaries);
+                if a.form == Form::CrownedCrane {
+                    b.mark(trunk.side(side, patch([0.36, 0.86], [-0.1, 0.9])), *f.crowned_crane_white);
+                }
+            }
+            // the bustle, arching up off the rump and drooping over the tail, its tips the darker
+            b.lump(v(-0.0014, 0.0121, 0.0), v(-0.0044, 0.0117, 0.0), 0.0034, 0.0022, bustle);
+            b.taper(v(-0.0042, 0.0117, 0.0), v(-0.0066, 0.0089, 0.0), [0.0032, 0.0022], [0.0024, 0.0017], bustle);
+            b.taper(v(-0.0062, 0.0093, 0.0), v(-0.0076, 0.0079, 0.0), [0.0023, 0.0017], [thin * 1.6, thin * 1.4], tips);
+            // the long neck, up and a little forward to watch or down to the ground to feed, in
+            // its thirds' colours; the head and the bill on it
+            let head = Head::between([v(0.0058, 0.0166, 0.0), v(0.009, 0.0026, 0.0)], [-0.12, -1.35], 0.0034 * (0.55 + 0.45 * bill_len), h);
+            let foot = v(0.003, 0.0112, 0.0);
+            let bend = v(0.0052, 0.013, 0.0).lerp(v(0.007, 0.0092, 0.0), h);
+            let top = head.at(0.12, -0.0002, 0.0);
+            b.neck(foot, bend, top, [0.0019, 0.0024], [0.0014, 0.0015], &neck);
+            let skull = 0.0015 / head.len;
+            b.taper(head.at(-0.15, 0.0, 0.0), head.at(skull, -0.0001, 0.0), [0.0016, 0.0017], [thin * 1.4, thin * 1.4], head_col);
+            b.spike(head.at(skull - 0.04, -0.0002, 0.0), head.at(1.0, -0.0003, 0.0), [thin * 1.3, thin * 1.3], bill);
+            match a.form {
+                Form::Crane => {
+                    // the red patch on its crown, and the white stripe from behind the eye down
+                    // the side of the neck, to about its middle
+                    b.lump(head.at(-0.1, 0.0006, 0.0), head.at(0.52, 0.0005, 0.0), thin * 1.4, thin * 1.4, *f.crane_red);
+                    for side in [1.0, -1.0] {
+                        let low = quad(foot, bend, top, 0.5) + Vec3::Z * (0.00095 * side);
+                        b.limb(head.at(0.2, -0.0001, 0.00075 * side), low, thin * 1.05, thin * 1.4, *f.crane_white);
+                    }
+                }
+                Form::SandhillCrane => {
+                    // its bare red forehead and crown, over a pale cheek
+                    b.lump(head.at(-0.1, 0.0006, 0.0), head.at(0.5, 0.0002, 0.0), 0.0017, thin * 1.35, *f.crane_red);
+                    for side in [1.0, -1.0] {
+                        b.lump(head.at(-0.1, -0.0003, 0.0006 * side), head.at(0.55, -0.0004, 0.0005 * side), thin * 1.4, thin * 1.4, *f.crane_white);
+                    }
+                }
+                Form::Sarus => {
+                    // its pale grey-green crown over the bare red of its head
+                    b.lump(head.at(-0.04, 0.0006, 0.0), head.at(0.3, 0.0004, 0.0), 0.0014, thin * 1.4, *f.sarus_crown);
+                }
+                Form::DemoiselleCrane => {
+                    // the long black plumes hanging over its breast from the foot of its neck,
+                    // the grey of its crown and the white tufts streaming back from its eyes
+                    b.taper(v(0.0036, 0.012, 0.0), v(0.0052, 0.0084, 0.0), [0.0019, 0.0019], [0.0016, 0.0016], black);
+                    b.lump(head.at(-0.15, 0.0006, 0.0), head.at(0.5, 0.0005, 0.0), thin * 1.4, thin * 1.4, *f.demoiselle_crane);
+                    for side in [1.0, -1.0] {
+                        b.spike(head.at(0.25, 0.0001, 0.00065 * side), head.at(-1.0, -0.0007, 0.0011 * side), [thin * 1.2, thin * 1.2], *f.crane_white);
+                    }
+                }
+                _ => {
+                    // its white cheek under a red patch, the red wattle at its throat, and the
+                    // crown of golden bristles fanning up and back over its black forehead
+                    let gold = *f.crowned_crane_gold;
+                    for side in [1.0, -1.0] {
+                        b.lump(head.at(-0.1, -0.0003, 0.00062 * side), head.at(0.55, -0.0004, 0.00055 * side), thin * 1.4, thin * 1.4, *f.crane_white);
+                        b.lump(head.at(-0.05, 0.0005, 0.0006 * side), head.at(0.5, 0.0004, 0.00055 * side), thin * 1.4, thin * 1.4, *f.crane_red);
+                    }
+                    let throat = head.at(0.32, -0.0007, 0.0);
+                    b.lump(throat, throat - head.up * 0.0014, thin * 1.4, thin * 1.4, *f.crane_red);
+                    let crown = head.at(0.12, 0.0006, 0.0);
+                    for (up, back, out) in [(0.0024, 0.0004, 0.0), (0.002, 0.0012, 0.0011), (0.002, 0.0012, -0.0011), (0.0016, 0.0019, 0.0016), (0.0016, 0.0019, -0.0016)] {
+                        b.spike(crown, crown + head.up * up - head.dir * back + Vec3::Z * out, [thin * 1.15, thin * 1.15], gold);
+                    }
+                }
+            }
+        }
+        Form::WhiteStork | Form::Marabou | Form::Jabiru => {
+            // the storks: tall, a long and heavy bill, the wing tips over the short tail; the
+            // white stork white, the back half of its wings black, its bill and legs red; the
+            // marabou hunched, slate over white, its bare pink head and neck low over its pouch,
+            // its bill huge and pale; the jabiru white, its bare neck black over a red band
+            let big = match a.form {
+                Form::WhiteStork => 1.0,
+                Form::Marabou => MARABOU,
+                _ => JABIRU,
+            };
+            b.s *= big;
+            let white = var(*f.stork_white);
+            let (legs, wings, bill) = match a.form {
+                Form::WhiteStork => (*f.white_stork_red, *f.stork_black, *f.white_stork_red),
+                Form::Marabou => (*f.marabou_legs, var(*f.marabou), *f.marabou_bill),
+                _ => (*f.stork_black, white, *f.stork_black),
+            };
+            b.bird_legs(v(0.0, 0.0082, 0.0), v(-0.0007, 0.0044, 0.0), v(0.0002, -0.0006, 0.0), 0.0013, 0.0028 * step, 0.0016, [0.0018, FINE * 1.3], legs);
+            let trunk = Trunk { from: v(-0.0042, 0.0098, 0.0), to: v(0.0032, 0.0102, 0.0), a: [0.0032, 0.003], b: [0.0036, 0.004] };
+            b.trunk(&trunk, white);
+            // the folded wings: the white stork's flight feathers black along their back half
+            // and low; the marabou's slate over its back and down its sides; the jabiru's white
+            match a.form {
+                Form::WhiteStork => {
+                    for side in [1.0, -1.0] {
+                        b.mark(trunk.side(side, patch([0.0, 0.56], [-0.4, 0.95])), wings);
+                    }
+                }
+                Form::Marabou => {
+                    b.mark(trunk.back(patch([0.0, 1.0], [-1.0, 1.0])), wings);
+                    for side in [1.0, -1.0] {
+                        b.mark(trunk.side(side, patch([0.0, 1.0], [-0.2, 1.0])), wings);
+                    }
+                }
+                _ => {}
+            }
+            // the wing tips crossed over the tail, and the short white tail under them
+            b.lump(v(-0.0044, 0.0094, 0.0), v(-0.0058, 0.0093, 0.0), 0.0024, 0.0016, white);
+            b.taper(v(-0.0032, 0.0106, 0.0), v(-0.0062, 0.0096, 0.0), [0.0034, 0.0017], [0.0022, 0.0013], wings);
+            // the neck and the head: the white stork's up from a shaggy foot; the marabou's
+            // short, the head held low over the breast and the bill down; the jabiru's long
+            let (head, neck, w) = match a.form {
+                Form::WhiteStork => {
+                    b.lump(v(0.0032, 0.0105, 0.0), v(0.0046, 0.0118, 0.0), 0.0025, 0.0025, shade(white, 0.97));
+                    (Head::between([v(0.0054, 0.0158, 0.0), v(0.0094, 0.003, 0.0)], [-0.25, -1.3], 0.0048, h), vec![white, white], [0.0018, 0.0016])
+                }
+                Form::Marabou => {
+                    let pink = *f.marabou_pink;
+                    (Head::between([v(0.005, 0.0138, 0.0), v(0.0088, 0.0034, 0.0)], [-0.6, -1.25], 0.0054, h), vec![pink, pink], [0.0017, 0.0014])
+                }
+                _ => {
+                    let black = *f.stork_black;
+                    (Head::between([v(0.0058, 0.017, 0.0), v(0.0096, 0.003, 0.0)], [-0.15, -1.3], 0.0054, h), vec![*f.jabiru_red, black, black], [0.0019, 0.0015])
+                }
+            };
+            let foot = v(0.003, 0.011, 0.0);
+            let bend = v(0.0048, 0.0128, 0.0).lerp(v(0.0072, 0.0092, 0.0), h);
+            let top = head.at(0.1, -0.0002, 0.0);
+            b.neck(foot, bend, top, [w[0], w[0] + 0.0004], [w[1], w[1]], &neck);
+            let head_col = if a.form == Form::WhiteStork { white } else { neck[neck.len() - 1] };
+            b.taper(head.at(-0.15, 0.0, 0.0), head.at(0.32, -0.0001, 0.0), [0.0015, 0.0016], [0.0013, 0.0013], head_col);
+            match a.form {
+                Form::WhiteStork => b.spike(head.at(0.28, -0.0001, 0.0), head.at(1.0, -0.0002, 0.0), [0.0013, 0.0014], bill),
+                Form::Marabou => {
+                    // the huge pale bill, deep at its foot; the white ruff at the foot of its neck
+                    // and the pink pouch hanging from its throat
+                    b.taper(head.at(0.24, -0.0001, 0.0), head.at(0.74, -0.0002, 0.0), [0.0017, 0.0024], [0.0013, 0.0015], bill);
+                    b.spike(head.at(0.72, -0.0002, 0.0), head.at(1.0, -0.0003, 0.0), [0.0013, 0.0015], bill);
+                    b.lump(v(0.0026, 0.0111, 0.0), v(0.004, 0.0118, 0.0), 0.003, 0.0026, shade(white, 1.02));
+                    let throat = quad(foot, bend, top, 0.55) + Vec3::X * 0.0008;
+                    b.lump(throat, throat + v(0.0004, -0.0026, 0.0), 0.0016, 0.0016, *f.marabou_pouch);
+                }
+                _ => {
+                    // the huge black bill, a little upturned
+                    b.taper(head.at(0.26, -0.0001, 0.0), head.at(0.7, 0.0, 0.0), [0.0016, 0.0022], [0.0013, 0.0016], bill);
+                    b.spike(head.at(0.68, 0.0, 0.0), head.at(1.0, 0.0003, 0.0), [0.0013, 0.0016], bill);
+                }
+            }
+        }
+        Form::GreatBustard | Form::KoriBustard => {
+            // the bustards: heavy, upright on stout legs, the neck thick and the tail short; the
+            // male far larger. The great bustard golden-brown barred black over a white belly,
+            // white along its wing, its head and neck blue-grey, the male's breast chestnut and
+            // in spring his white whiskers; the kori grey-brown, its neck grey, a black crest at
+            // the back of its crown over a white brow and a black and white chequer at the bend
+            // of its wing
+            let great = a.form == Form::GreatBustard;
+            let male = a.male && a.size >= YOUNG;
+            let k = match (great, male) {
+                (true, true) => BUSTARD * GREAT_BUSTARD_MALE,
+                (false, true) => BUSTARD * KORI_MALE,
+                _ => BUSTARD,
+            };
+            b.s *= k;
+            // the females drawn smaller than the drawing, their finest parts kept as thick as the
+            // far view's grain lets them be
+            let g = 1.0 / k.min(1.0);
+            let fine = FINE * g;
+            let (back, neck_col, legs) = if great { (var(*f.great_bustard), *f.great_bustard_neck, *f.bustard_legs) } else { (var(*f.kori_bustard), *f.kori_bustard_neck, *f.kori_bustard_legs) };
+            let white = *f.bustard_white;
+            b.bird_legs(v(0.0, 0.0064, 0.0), v(-0.0007, 0.0034, 0.0), v(0.0002, -0.0006, 0.0), 0.0013, 0.0024 * step, 0.0014, [0.0019, fine * 1.45], legs);
+            let trunk = Trunk { from: v(-0.0046, 0.008, 0.0), to: v(0.0034, 0.0084, 0.0), a: [0.0036, 0.0032], b: [0.004, 0.0044] };
+            b.trunk(&trunk, back);
+            b.lump(v(-0.003, 0.0066, 0.0), v(0.0026, 0.0068, 0.0), 0.0037, 0.0024, white);
+            if great {
+                // three broad black bars over its back, and the white of its coverts along its
+                // folded wing
+                for t in [0.14, 0.4, 0.66] {
+                    b.mark(trunk.back(patch([t, t + 0.15], [-0.9, 0.9])), *f.bustard_black);
+                }
+                for side in [1.0, -1.0] {
+                    b.mark(trunk.side(side, patch([0.22, 0.78], [-0.35, 0.3])), white);
+                }
+            } else {
+                // the black and white chequer at the bend of its folded wing
+                for side in [1.0, -1.0] {
+                    for (t, u, col) in [(0.52, -0.4, *f.bustard_black), (0.76, -0.4, white), (0.52, 0.3, white), (0.76, 0.3, *f.bustard_black)] {
+                        b.mark(trunk.side(side, patch([t, t + 0.24], [u, u + 0.7])), col);
+                    }
+                }
+            }
+            // the short tail, a little raised, rufous and barred black at its end (the kori's
+            // grey-brown)
+            let tail = if great { *f.great_bustard_tail } else { back };
+            b.taper(v(-0.0042, 0.0088, 0.0), v(-0.0058, 0.0094, 0.0), [0.0026, 0.0013 * g], [0.0022, 0.0012 * g], tail);
+            b.taper(v(-0.0056, 0.0094, 0.0), v(-0.0074, 0.01, 0.0), [0.0022, 0.0013 * g], [0.0018 * g, 0.0013 * g], *f.bustard_black);
+            // the thick neck, upright to watch or down to the grass; the great bustard male's
+            // chestnut at its foot and over his breast; the kori's longer
+            let poll = if great { v(0.0052, 0.0136, 0.0) } else { v(0.0054, 0.0148, 0.0) };
+            let head = Head::between([poll, v(0.0082, 0.0026, 0.0)], [-0.1, -1.2], 0.0026, h);
+            let foot = v(0.003, 0.009, 0.0);
+            let bend = v(0.0044, 0.0112, 0.0).lerp(v(0.0062, 0.0074, 0.0), h);
+            let top = head.at(0.15, -0.0002, 0.0);
+            let chestnut = *f.great_bustard_breast;
+            let bands = if great && male { [chestnut, neck_col, neck_col] } else { [neck_col; 3] };
+            b.neck(foot, bend, top, [0.0026, 0.003], [0.0018, 0.0019], &bands);
+            if great && male {
+                b.lump(v(0.003, 0.0088, 0.0), v(0.0042, 0.0099, 0.0), 0.0036, 0.003, chestnut);
+            }
+            b.taper(head.at(-0.15, 0.0, 0.0), head.at(0.6, -0.0001, 0.0), [0.0019, 0.0019], [0.0014 * g, 0.0014 * g], neck_col);
+            b.spike(head.at(0.55, -0.0002, 0.0), head.at(1.0, -0.0003, 0.0), [fine * 1.35, fine * 1.25], *f.bustard_bill);
+            if great && male && a.coat < 0.5 {
+                // his whiskers, out and back from his chin, in the spring and summer
+                for side in [1.0, -1.0] {
+                    for (back, down, out) in [(0.0034, 0.0012, 0.0016), (0.0026, 0.002, 0.0012)] {
+                        let chin = head.at(0.5, -0.0005, 0.0005 * side);
+                        b.spike(chin, chin - head.dir * back - Vec3::Y * down + Vec3::Z * (out * side), [fine * 1.2, fine * 1.2], white);
+                    }
+                }
+            }
+            if !great {
+                // the black crest at the back of its crown, over a white brow
+                b.spike(head.at(0.12, 0.0006, 0.0), head.at(-0.55, 0.0003, 0.0), [fine * 1.4, fine * 1.3], *f.bustard_black);
+                for side in [1.0, -1.0] {
+                    b.lump(head.at(-0.15, 0.0004, 0.0006 * side), head.at(0.6, 0.0003, 0.00055 * side), fine * 1.4, fine * 1.4, white);
+                }
+            }
+        }
+        Form::Houbara => {
+            // a small bustard, low and sandy, drawn smaller than its drawing and its finest parts
+            // as thick as the far view's grain lets them be: sandy buff over a white belly, the
+            // black and white ruff down the sides of its neck, and a small crest
+            b.s *= HOUBARA;
+            let g = 1.0 / HOUBARA;
+            let fine = FINE * g;
+            let (sand, white, black) = (var(*f.houbara), *f.bustard_white, *f.bustard_black);
+            b.bird_legs(v(0.0, 0.0036, 0.0), v(-0.0004, 0.002, 0.0), v(0.0002, -0.0005, 0.0), 0.0009, 0.0016 * step, 0.0013, [0.0014 * g, fine * 1.1], *f.kori_bustard_legs);
+            let trunk = Trunk { from: v(-0.0032, 0.0049, 0.0), to: v(0.0024, 0.0051, 0.0), a: [0.0027, 0.0025], b: [0.003, 0.0032] };
+            b.trunk(&trunk, sand);
+            b.lump(v(-0.002, 0.0039, 0.0), v(0.0018, 0.004, 0.0), 0.0028, 0.0018, white);
+            b.taper(v(-0.003, 0.0054, 0.0), v(-0.0048, 0.0059, 0.0), [0.0021, 0.0013 * g], [0.0018, 0.0012 * g], shade(sand, 0.9));
+            let head = Head::between([v(0.0038, 0.0084, 0.0), v(0.0056, 0.0016, 0.0)], [-0.1, -1.2], 0.0025, h);
+            let foot = v(0.0021, 0.0055, 0.0);
+            let bend = v(0.0032, 0.0071, 0.0).lerp(v(0.0042, 0.0042, 0.0), h);
+            let top = head.at(0.15, -0.0002, 0.0);
+            b.neck(foot, bend, top, [0.0019, 0.0022], [0.0015 * g, 0.0015 * g], &[sand, *f.houbara_neck]);
+            // the ruff: a black stripe down each side of the neck, white below it
+            for side in [1.0, -1.0] {
+                let out = Vec3::Z * side;
+                let (upper, lower) = (quad(foot, bend, top, 0.75), quad(foot, bend, top, 0.12));
+                b.limb(upper + out * 0.00085, lower + out * 0.00115 + Vec3::X * 0.0004, 0.0013 * g, 0.0015 * g, black);
+                b.limb(quad(foot, bend, top, 0.5) + out * 0.0009 + Vec3::X * 0.0005, lower + out * 0.0012 + v(0.001, -0.0004, 0.0), 0.0013 * g, 0.0015 * g, white);
+            }
+            b.taper(head.at(-0.15, 0.0, 0.0), head.at(0.6, -0.0001, 0.0), [0.0016 * g, 0.0017 * g], [0.0013 * g, 0.0013 * g], *f.houbara_neck);
+            b.spike(head.at(0.55, -0.0002, 0.0), head.at(1.0, -0.0003, 0.0), [fine * 1.2, fine * 1.15], *f.bustard_bill);
+            b.spike(head.at(0.25, 0.0006, 0.0), head.at(-0.45, 0.0011, 0.0), [fine * 1.2, fine * 1.2], shade(white, 0.95));
+        }
+        Form::Rhea | Form::LesserRhea | Form::Emu => {
+            // the ratites of the south: tall on long legs, flightless, the neck long and feathered
+            // and the head small. The rhea grey-brown, its loose wing plumes a cloak over its body,
+            // black at the foot of its neck; the lesser rhea smaller and brown, spotted white; the
+            // emu tall, its rounded body shaggy with drooping dark feathers parted along its back,
+            // its throat bare and blue-grey
+            let (big, body) = match a.form {
+                Form::Rhea => (RHEA, var(*f.rhea)),
+                Form::LesserRhea => (RHEA * LESSER_RHEA, var(*f.lesser_rhea)),
+                _ => (RHEA * EMU, var(*f.emu)),
+            };
+            b.s *= big;
+            // drawn smaller than the drawing, their finest parts kept as thick as the far view's
+            // grain lets them be
+            let g = 1.0 / big.min(1.0);
+            let fine = FINE * g;
+            let emu = a.form == Form::Emu;
+            let legs = if emu { *f.emu_legs } else { *f.rhea_legs };
+            // the long legs, the heel back and three toes forward (drawn as one); the emu's
+            // thick
+            let thigh = if emu { 0.0026 } else { 0.0022 };
+            b.bird_legs(v(0.0004, 0.0094, 0.0), v(-0.0012, 0.0048, 0.0), v(0.0004, -0.0008, 0.0), 0.0016, 0.0034 * step, 0.002, [thigh, fine * 1.4], legs);
+            // the body, and over it the cloak: the rhea's wing plumes hanging down its sides, the
+            // emu's shaggy skirt, lower behind
+            let trunk = Trunk { from: v(-0.0058, 0.0118, 0.0), to: v(0.0046, 0.0126, 0.0), a: [0.0052, 0.0056], b: [0.0050, 0.0062] };
+            b.trunk(&trunk, body);
+            let cloak = shade(body, if emu { 0.9 } else { 1.06 });
+            b.taper(v(-0.0062, 0.0112, 0.0), v(0.003, 0.0114, 0.0), [0.006, 0.0058], [0.0056, 0.0052], cloak);
+            b.lump(v(-0.006, 0.0106, 0.0), v(-0.0076, 0.0097, 0.0), 0.0046, 0.0044, cloak);
+            if emu {
+                // the parting down its back, the feathers falling either way from it
+                b.mark(trunk.back(patch([0.05, 0.95], [-0.22, 0.22])), shade(body, 0.72));
+            }
+            if a.form == Form::LesserRhea {
+                // the white tips of its feathers, spotting its back and its cloak
+                let spot = *f.lesser_rhea_spots;
+                for side in [1.0, -1.0] {
+                    for (t, u) in [(0.04, 0.15), (0.28, -0.6), (0.52, 0.1), (0.76, -0.5)] {
+                        b.mark(trunk.side(side, patch([t, t + 0.22], [u, u + 0.8])), spot);
+                    }
+                }
+                for (t, s) in [(0.16, -0.75), (0.45, -0.05), (0.74, -0.6)] {
+                    b.mark(trunk.back(patch([t, t + 0.22], [s, s + 0.8])), spot);
+                }
+            }
+            // the long neck, upright to watch or down to graze, and the small head
+            let head = Head::between([v(0.0084, 0.0236, 0.0), v(0.0122, 0.003, 0.0)], [-0.1, -1.25], 0.0034, h);
+            let foot = v(0.0044, 0.0138, 0.0);
+            let bend = v(0.0068, 0.0178, 0.0).lerp(v(0.0098, 0.0112, 0.0), h);
+            let top = head.at(0.15, -0.0002, 0.0);
+            let (neck, head_col) = match a.form {
+                Form::Rhea => ([*f.rhea_black, *f.rhea_neck, *f.rhea_neck], *f.rhea_neck),
+                Form::LesserRhea => ([body, *f.lesser_rhea_neck, *f.lesser_rhea_neck], *f.lesser_rhea_neck),
+                _ => ([shade(body, 0.85), *f.emu_neck, *f.emu_neck], *f.emu_neck),
+            };
+            b.neck(foot, bend, top, [0.0024, 0.0028], [0.0016 * g, 0.0017 * g], &neck);
+            if emu {
+                // the bare blue-grey skin of its throat, down the front of its upper neck
+                let (hi, lo) = (quad(foot, bend, top, 0.92), quad(foot, bend, top, 0.5));
+                let d = top - bend;
+                let fore = Vec3::new(d.y, -d.x, 0.0).normalize_or_zero() * 0.0006;
+                b.limb(hi + fore, lo + fore * 1.2, 0.0013, 0.0013, *f.emu_throat);
+            }
+            b.taper(head.at(-0.15, 0.0, 0.0), head.at(0.55, -0.0001, 0.0), [0.0021, 0.0022], [0.0018 * g, 0.0017 * g], head_col);
+            b.spike(head.at(0.5, -0.0002, 0.0), head.at(1.0, -0.0003, 0.0), [0.0017 * g, fine * 1.4], shade(head_col, 0.8));
+        }
+        Form::Turkey => {
+            // the wild turkey: the tom dark bronze, his wings barred white, his tail tipped
+            // chestnut, a black beard on his breast and his bare head blue and red over a red
+            // wattle; strutting, his tail spread in a fan and his head drawn back; the hen smaller,
+            // brown, her head grey-blue
+            let tom = a.male && a.size >= YOUNG;
+            if tom {
+                b.s *= TOM;
+            }
+            let body = var(if tom { *f.turkey } else { *f.turkey_hen });
+            let tip = *f.turkey_tip;
+            let strut = tom && step == 0.0 && h < 0.5;
+            b.bird_legs(v(0.0, 0.0052, 0.0), v(-0.0004, 0.0028, 0.0), v(0.0002, -0.0006, 0.0), 0.0012, 0.0022 * step, 0.0015, [0.0018, FINE * 1.3], *f.turkey_legs);
+            let trunk = Trunk { from: v(-0.0042, 0.0072, 0.0), to: v(0.0032, 0.0074, 0.0), a: [0.0040, 0.0036], b: [0.0042, 0.0044] };
+            b.trunk(&trunk, body);
+            // the bronze edges of its feathers in bands over its back, and its wings' primaries
+            // barred white
+            for t in [0.2, 0.5] {
+                b.mark(trunk.back(patch([t, t + 0.16], [-0.85, 0.85])), shade(tip, 0.8));
+            }
+            for side in [1.0, -1.0] {
+                b.mark(trunk.side(side, patch([0.04, 0.42], [-0.5, 0.25])), *f.turkey_wing);
+                for t in [0.05, 0.27] {
+                    b.mark(trunk.side(side, patch([t, t + 0.18], [-0.5, 0.3])), *f.turkey_bar);
+                }
+            }
+            if strut {
+                // the fan, upright behind him: a half wheel of tail feathers, dark and banded,
+                // tipped chestnut
+                let hub = v(-0.0044, 0.0086, 0.0);
+                let (r1, r2) = (0.0042, 0.0054);
+                let n = 7;
+                for k in 0..n {
+                    let ang = |k: f32| -1.45 + 2.9 * k / n as f32;
+                    let ray = |a: f32, r: f32| hub + v(-0.0006 * r / r2, a.cos() * r, a.sin() * r);
+                    let (a0, a1) = (ang(k as f32), ang(k as f32 + 1.0));
+                    b.tri(hub, ray(a0, r1), ray(a1, r1), shade(body, 0.95));
+                    b.tri(ray(a0, r1), ray(a0, r2), ray(a1, r2), tip);
+                    b.tri(ray(a0, r1), ray(a1, r2), ray(a1, r1), tip);
+                }
+            } else {
+                // the tail folded, low behind
+                b.taper(v(-0.004, 0.0078, 0.0), v(-0.0066, 0.0066, 0.0), [0.003, 0.0014], [0.0026, 0.0012], body);
+                b.taper(v(-0.0062, 0.0068, 0.0), v(-0.008, 0.0059, 0.0), [0.0026, 0.0013], [0.0024, 0.0013], tip);
+            }
+            // the neck and the bare head: drawn back over his breast as he struts, up to watch or
+            // down to peck
+            let poll = if strut { v(0.0034, 0.0108, 0.0) } else { v(0.005, 0.0122, 0.0) };
+            let head = Head::between([poll, v(0.0068, 0.0018, 0.0)], [-0.25, -1.3], 0.0024, h);
+            let foot = v(0.003, 0.008, 0.0);
+            let bend = v(0.0044, 0.0098, 0.0).lerp(v(0.0058, 0.0066, 0.0), h);
+            let top = head.at(0.1, -0.0002, 0.0);
+            let skin = if tom { *f.turkey_head } else { *f.turkey_hen_head };
+            b.neck(foot, bend, top, [0.0022, 0.0026], [0.0015, 0.0015], &[body, skin]);
+            b.taper(head.at(-0.15, 0.0, 0.0), head.at(0.65, -0.0001, 0.0), [0.0016, 0.0017], [0.0013, 0.0013], skin);
+            b.spike(head.at(0.6, -0.0002, 0.0), head.at(1.0, -0.0003, 0.0), [FINE * 1.3, FINE * 1.2], *f.turkey_bill);
+            if tom {
+                // his red wattle at the throat, the snood hanging over his bill, and his black
+                // beard out from his breast
+                let red = *f.turkey_red;
+                let throat = head.at(0.45, -0.0007, 0.0);
+                b.lump(throat, throat + v(0.0003, -0.0018, 0.0), 0.0013, 0.0013, red);
+                let brow = head.at(0.55, 0.0005, 0.0);
+                b.spike(brow, brow + head.dir * 0.0006 - Vec3::Y * 0.0018, [FINE * 1.2, FINE * 1.2], red);
+                b.spike(v(0.0046, 0.0082, 0.0), v(0.0058, 0.0058, 0.0), [FINE * 1.3, FINE * 1.3], *f.turkey_beard);
+            }
+        }
+        Form::Pheasant | Form::Peafowl | Form::Junglefowl => {
+            // the fowl: a plump body on short legs, a small head and a short neck, each with the
+            // tail it is known by; their cocks drawn apart. The pheasant cock copper, his head
+            // green over a white collar, a red face and ear tufts, his long tail barred; the
+            // peacock blue at his neck and breast under a fan of a crest, his wings chestnut and
+            // his long train trailing behind him, its eyes dark blue; the junglefowl cock's
+            // hackles golden-orange, his back dark red, his breast black and his tail arching in
+            // black-green sickles, his comb and wattles red. Their hens brown, their tails shorter
+            let cock = a.male && a.size >= YOUNG;
+            let form = a.form;
+            let (body, breast, neck_col, head_col, legs) = match (form, cock) {
+                (Form::Pheasant, true) => (var(*f.pheasant), *f.pheasant, *f.pheasant_green, *f.pheasant_green, *f.fowl_legs),
+                (Form::Pheasant, false) => {
+                    let hen = var(*f.pheasant_hen);
+                    (hen, shade(hen, 1.08), hen, shade(hen, 1.05), *f.fowl_legs)
+                }
+                (Form::Peafowl, true) => (var(*f.peacock_back), *f.peacock_blue, *f.peacock_blue, *f.peacock_blue, *f.peafowl_legs),
+                (Form::Peafowl, false) => {
+                    let hen = var(*f.peahen);
+                    (hen, *f.peahen_green, *f.peahen_green, hen, *f.peafowl_legs)
+                }
+                (_, true) => (var(*f.junglefowl), *f.junglefowl_black, *f.junglefowl_hackles, *f.junglefowl_hackles, *f.fowl_legs),
+                (_, false) => {
+                    let hen = var(*f.junglefowl_hen);
+                    (hen, shade(hen, 1.06), *f.junglefowl_hen_neck, *f.junglefowl_hen_neck, *f.fowl_legs)
+                }
+            };
+            let big = match (form, cock) {
+                (Form::Peafowl, true) => PEACOCK,
+                (Form::Peafowl, false) => 1.0,
+                (_, true) => FOWL_COCK,
+                _ => 1.0,
+            };
+            // each kind at its own size against the drawing, the pheasant and the junglefowl
+            // smaller and the peafowl larger; drawn smaller, their finest parts kept as thick as
+            // the far view's grain lets them be
+            let k = match form {
+                Form::Pheasant => PHEASANT,
+                Form::Peafowl => PEAFOWL,
+                _ => JUNGLEFOWL,
+            };
+            b.s *= big * k;
+            let g = 1.0 / (big * k).min(1.0);
+            let fine = FINE * g;
+            let at = |x: f32, y: f32| v(x, y, 0.0);
+            b.bird_legs(at(0.0, 0.0038), at(-0.0003, 0.002), at(0.0002, -0.0005), 0.001, 0.0016 * step, 0.0013, [0.0015 * g, fine * 1.15], legs);
+            let trunk = Trunk { from: at(-0.0034, 0.0054), to: at(0.0024, 0.0058), a: [0.003, 0.0028], b: [0.0032, 0.0036] };
+            b.trunk(&trunk, body);
+            // the breast, under and ahead
+            b.lump(at(0.0004, 0.0048), at(0.0026, 0.0054), 0.003, 0.0026, breast);
+            match (form, cock) {
+                (Form::Pheasant, true) => {
+                    // his flanks golden and his rump grey-green
+                    for side in [1.0, -1.0] {
+                        b.mark(trunk.side(side, patch([0.3, 0.75], [-0.7, 0.2])), *f.pheasant_flank);
+                    }
+                    b.mark(trunk.back(patch([0.0, 0.3], [-0.9, 0.9])), *f.pheasant_rump);
+                }
+                (Form::Peafowl, true) => {
+                    // his back barred buff and black, and his wings' chestnut primaries
+                    for t in [0.45, 0.72] {
+                        b.mark(trunk.back(patch([t, t + 0.16], [-0.9, 0.9])), *f.peacock_bar);
+                    }
+                    for side in [1.0, -1.0] {
+                        b.mark(trunk.side(side, patch([0.0, 0.4], [-0.55, 0.3])), *f.peacock_chestnut);
+                    }
+                }
+                (Form::Junglefowl, true) => {
+                    // his dark red back and wing, and the orange of his saddle over his rump
+                    for side in [1.0, -1.0] {
+                        b.mark(trunk.side(side, patch([0.25, 0.8], [-0.3, 0.9])), *f.junglefowl_wing);
+                    }
+                    b.mark(trunk.back(patch([0.0, 0.42], [-0.9, 0.9])), *f.junglefowl_saddle);
+                }
+                _ => {
+                    // the hens' darker mottling over the back
+                    for t in [0.18, 0.52] {
+                        b.mark(trunk.back(patch([t, t + 0.2 * g], [-0.7, 0.7])), shade(body, 0.78));
+                    }
+                }
+            }
+            // the tails
+            match (form, cock) {
+                (Form::Pheasant, true) => {
+                    // long and pointed, out and a little up behind, barred
+                    let tail = Trunk { from: at(-0.0032, 0.0062), to: at(-0.0118, 0.0074), a: [0.0024, 0.0014], b: [0.0014 * g, 0.0013 * g] };
+                    b.trunk(&tail, *f.pheasant_tail);
+                    for t in [0.12, 0.42, 0.72] {
+                        b.mark(tail.back(patch([t, t + 0.13 * g], [-1.0, 1.0])), shade(*f.pheasant_tail, 0.55));
+                    }
+                }
+                (Form::Peafowl, true) => {
+                    // the train, long and trailing behind him to the ground, bronze-green, its
+                    // eyes in rows toward its end
+                    let train = Trunk { from: at(-0.0028, 0.0062), to: at(-0.0168, 0.0007), a: [0.0034, 0.0014], b: [0.0056, 0.0012] };
+                    b.trunk(&train, *f.peacock_train);
+                    for (t, s) in [(0.42, 0.0), (0.58, -0.45), (0.58, 0.45), (0.74, 0.0), (0.88, -0.5), (0.88, 0.5)] {
+                        b.mark(train.back(patch([t, t + 0.09], [s - 0.22, s + 0.22])), *f.peacock_eye);
+                    }
+                }
+                (Form::Junglefowl, true) => {
+                    // his sickles: long, black-green, arching up off his rump and falling behind;
+                    // and the shorter feathers under them
+                    let green = *f.junglefowl_tail;
+                    for (z, up, out) in [(0.0005, 0.0062, 0.0074), (-0.0005, 0.0054, 0.0064)] {
+                        let (root, peak, end) = (v(-0.003, 0.0066, z), v(-0.0058, 0.0066 + up, z * 1.6), v(-0.0094, 0.0072 + up * 0.15 - out * 0.4, z * 2.0));
+                        let n = 3;
+                        for i in 0..n {
+                            let (t0, t1) = (i as f32 / n as f32, (i + 1) as f32 / n as f32);
+                            let (p0, p1) = (quad(root, peak, end, t0), quad(root, peak, end, t1));
+                            b.limb(p0, p1 + (p1 - p0).normalize() * 0.0004, fine * 1.2, fine * 1.45, green);
+                        }
+                    }
+                    b.taper(at(-0.003, 0.0062), at(-0.0062, 0.0074), [0.0024, 0.0014 * g], [0.0018 * g, 0.0012 * g], shade(green, 0.9));
+                }
+                _ => {
+                    // a hen's shorter tail, a little raised
+                    let len = if form == Form::Pheasant { 0.0062 } else { 0.0042 };
+                    b.taper(at(-0.0032, 0.006), at(-0.0032 - len, 0.0068), [0.0022, 0.0013 * g], [0.0016 * g, 0.0012 * g], shade(body, 0.92));
+                }
+            }
+            // the short neck, up to watch or down to peck; the head and the bill
+            let head = Head::between([at(0.0036, 0.0088), at(0.0052, 0.0014)], [-0.2, -1.25], 0.0024, h);
+            let foot = at(0.0022, 0.0062);
+            let bend = at(0.0034, 0.0076).lerp(at(0.0044, 0.0044), h);
+            let top = head.at(0.1, -0.0002, 0.0);
+            b.neck(foot, bend, top, [0.0021, 0.0024], [0.0015 * g, 0.0015 * g], &[neck_col]);
+            b.taper(head.at(-0.25, 0.0, 0.0), head.at(0.7, -0.0001, 0.0), [0.0016 * g, 0.0017 * g], [0.0013 * g, 0.0013 * g], head_col);
+            b.spike(head.at(0.55, -0.0002, 0.0), head.at(1.0, -0.0003, 0.0), [fine * 1.25, fine * 1.15], *f.fowl_bill);
+            match (form, cock) {
+                (Form::Pheasant, true) => {
+                    // the white collar at the foot of his green neck, the red face either side
+                    // and the ear tufts up behind
+                    b.neck(quad(foot, bend, top, 0.18), quad(foot, bend, top, 0.28), quad(foot, bend, top, 0.38), [0.0024, 0.0026], [0.0023, 0.0025], &[*f.pheasant_collar]);
+                    for side in [1.0, -1.0] {
+                        b.lump(head.at(-0.1, 0.0, 0.00062 * side), head.at(0.55, -0.0001, 0.00055 * side), fine * 1.4, fine * 1.4, *f.fowl_red);
+                        b.spike(head.at(0.0, 0.0005, 0.0005 * side), head.at(-0.55, 0.0012, 0.0008 * side), [fine * 1.15, fine * 1.15], *f.pheasant_green);
+                    }
+                }
+                (Form::Peafowl, _) => {
+                    // the crest, a fan of bare shafts tipped with feathers, his blue and her
+                    // brown; his white face stripes
+                    let tipc = if cock { *f.peacock_blue } else { shade(body, 0.9) };
+                    let crown = head.at(0.15, 0.0006, 0.0);
+                    for out in [-0.0009, 0.0, 0.0009] {
+                        b.spike(crown, crown + head.up * 0.0022 - head.dir * 0.0005 + Vec3::Z * out, [fine * 1.15, fine * 1.15], tipc);
+                    }
+                    for side in [1.0, -1.0] {
+                        b.lump(head.at(0.0, 0.0003, 0.0006 * side), head.at(0.6, 0.0002, 0.00055 * side), fine * 1.4, fine * 1.4, *f.fowl_white);
+                    }
+                }
+                (Form::Junglefowl, true) => {
+                    // his red comb, three points along his crown, his red wattles and his white
+                    // ear
+                    let red = *f.fowl_red;
+                    for (along, tall) in [(0.05, 0.0014), (0.3, 0.0018), (0.55, 0.0013)] {
+                        let at = head.at(along, 0.0006, 0.0);
+                        b.spike(at - head.up * 0.0003, at + head.up * tall - head.dir * 0.0002, [fine * 1.3, fine * 1.15], red);
+                    }
+                    let chin = head.at(0.5, -0.0007, 0.0);
+                    b.lump(chin, chin - Vec3::Y * 0.0014, fine * 1.4, fine * 1.4, red);
+                    for side in [1.0, -1.0] {
+                        b.lump(head.at(-0.2, -0.0002, 0.00062 * side), head.at(0.5, -0.0003, 0.00058 * side), fine * 1.4, fine * 1.4, *f.fowl_white);
+                    }
+                }
+                (Form::Junglefowl, false) => {
+                    // the hen's small comb
+                    let at = head.at(0.3, 0.0006, 0.0);
+                    b.spike(at - head.up * 0.0003, at + head.up * 0.0011, [fine * 1.3, fine * 1.15], *f.fowl_red);
+                }
+                _ => {}
+            }
+        }
+        Form::Beaver => {
+            let coat = var(*f.beaver);
+            let dark = *f.beaver_dark;
+            // on its short dark legs (its broad webbed hind feet finer than the far view draws
+            // apart from them)
+            b.legs([0.0029, -0.0031], 0.0017, 0.0034, -0.0009, 0.0017, 0.0013 * step, dark);
+            // the stout body, hunched: low at the shoulders and highest over the hips, and rounded
+            // down behind them to its tail
+            b.taper(v(-0.0043, 0.0046, 0.0), v(0.0034, 0.0036, 0.0), [0.0058, 0.0053], [0.0046, 0.0038], coat);
+            b.lump(v(-0.005, 0.0046, 0.0), v(-0.0014, 0.0053, 0.0), 0.0055, 0.005, coat);
+            // the broad blunt head, low on its short thick neck, watching or down to the bank's
+            // edge, its muzzle darker; and its small round ears
+            let head = Head::between([v(0.0043, 0.0053, 0.0), v(0.0048, 0.0036, 0.0)], [-0.3, -1.0], 0.0041, h);
+            b.limb(v(0.0024, 0.0038, 0.0), head.at(0.3, -0.0004, 0.0), 0.0034, 0.0034, coat);
+            b.taper(head.at(-0.05, 0.0, 0.0), head.at(0.68, -0.0002, 0.0), [0.0036, 0.0034], [0.0031, 0.0026], coat);
+            b.taper(head.at(0.64, -0.0002, 0.0), head.at(1.0, -0.0004, 0.0), [0.0031, 0.0026], [0.0024, 0.002], shade(coat, 0.75));
+            for side in [1.0, -1.0] {
+                let out = Vec3::Z * side;
+                let root = head.at(0.12, 0.0013, 0.0013 * side);
+                let toward = (head.up * 0.7 + out * 0.5 - head.dir * 0.3).normalize();
+                b.ear(root, (head.dir + out * 0.5).normalize(), toward, [0.0015, 0.0012, 0.0014], dark, shade(coat, 0.85));
+            }
+            // its tail: a short furred root out of the body, and the broad flat paddle, black and
+            // scaly, lying out behind it along the ground, widest at its middle
+            let tail = *f.beaver_tail;
+            b.limb(v(-0.0058, 0.0034, 0.0), v(-0.0074, 0.0018, 0.0), 0.0022, 0.0017, coat);
+            let (root, mid, end) = (v(-0.0072, 0.0014, 0.0), v(-0.0098, 0.0009, 0.0), v(-0.0125, 0.0006, 0.0));
+            b.taper(root, mid, [0.0022, 0.0011], [0.0041, 0.0011], tail);
+            b.taper(mid, end, [0.0041, 0.0011], [0.0026, 0.0011], tail);
+        }
+        Form::RingTailedLemur | Form::BrownLemur => {
+            let ring = a.form == Form::RingTailedLemur;
+            let (coat, pale, dark) = if ring {
+                (var(*f.ring_tailed_lemur), *f.ring_tailed_lemur_white, *f.ring_tailed_lemur_black)
+            } else {
+                (var(*f.brown_lemur), *f.brown_lemur_cheeks, *f.brown_lemur_face)
+            };
+            // on all fours, its hind legs the longer, so that its rump stands higher than its
+            // shoulders; slim, and paler beneath (the ring-tailed lemur white)
+            b.legs([0.0024, -0.0026], 0.001, 0.0036, -0.001, 0.0011, 0.0013 * step, shade(coat, 0.9));
+            b.taper(v(-0.0034, 0.0052, 0.0), v(0.0028, 0.0047, 0.0), [0.0029, 0.0031], [0.0027, 0.0029], coat);
+            b.lump(v(-0.0024, 0.0042, 0.0), v(0.0022, 0.004, 0.0), 0.0024, 0.0013, if ring { pale } else { shade(coat, 1.22) });
+            // the head on its short neck, watching or down to forage, and its pointed muzzle
+            let head = Head::between([v(0.0034, 0.0066, 0.0), v(0.004, 0.0038, 0.0)], [-0.2, -1.05], 0.0036, h);
+            b.limb(v(0.0022, 0.005, 0.0), head.at(0.3, -0.0002, 0.0), 0.002, 0.0022, coat);
+            if ring {
+                // its crown dark grey over its white face, black about its eyes, and its muzzle
+                // black
+                b.taper(head.at(-0.08, 0.0002, 0.0), head.at(0.42, 0.0001, 0.0), [0.003, 0.0028], [0.0028, 0.0026], *f.ring_tailed_lemur_crown);
+                b.taper(head.at(0.18, -0.0001, 0.0), head.at(0.66, -0.0002, 0.0), [0.0031, 0.0026], [0.0026, 0.0021], pale);
+                for side in [1.0, -1.0] {
+                    b.lump(head.at(0.3, 0.0001, 0.00105 * side), head.at(0.66, -0.0001, 0.00085 * side), 0.0013, 0.0014, dark);
+                }
+                b.spike(head.at(0.58, -0.0003, 0.0), head.at(1.0, -0.0005, 0.0), [0.0018, 0.0016], dark);
+            } else {
+                // its crown brown, its face and its muzzle dark, and the pale ruff of its cheeks
+                // either side
+                b.taper(head.at(-0.08, 0.0002, 0.0), head.at(0.5, 0.0, 0.0), [0.003, 0.0028], [0.0028, 0.0025], shade(coat, 0.9));
+                b.taper(head.at(0.3, -0.0002, 0.0), head.at(0.62, -0.0002, 0.0), [0.0027, 0.0024], [0.0023, 0.002], dark);
+                b.spike(head.at(0.55, -0.0003, 0.0), head.at(1.0, -0.0005, 0.0), [0.0019, 0.0017], dark);
+                for side in [1.0, -1.0] {
+                    b.lump(head.at(0.05, -0.0006, 0.0013 * side), head.at(0.45, -0.0008, 0.0013 * side), 0.0013, 0.0018, pale);
+                }
+            }
+            // its ears: the ring-tailed lemur's pointed and pale, the brown lemur's small and round
+            // in its fur
+            for side in [1.0, -1.0] {
+                let out = Vec3::Z * side;
+                let root = head.at(0.1, 0.0012, 0.0011 * side);
+                let toward = (Vec3::Y * 0.6 + head.up * 0.2 + out * 0.6 - head.dir * 0.25).normalize();
+                let facing = (head.dir * 0.8 + out * 0.5).normalize();
+                if ring {
+                    b.ear(root, facing, toward, [0.0014, 0.0011, 0.0018], pale, shade(pale, 0.9));
+                } else {
+                    b.ear(root, facing, toward, [0.0014, 0.0011, 0.0013], shade(coat, 0.8), shade(coat, 0.9));
+                }
+            }
+            if ring {
+                // the long tail, up from its rump and on up, its end bending back, ringed black and
+                // white (as many as the far view draws: three of each) to its black tip
+                let (p0, c, p2) = (v(-0.0034, 0.0056, 0.0), v(-0.006, 0.013, 0.0), v(-0.0082, 0.0142, 0.0));
+                b.neck(p0, c, p2, [0.0017, 0.0017], [0.0016, 0.0016], &[coat, pale, dark, pale, dark, pale]);
+                let along = (p2 - quad(p0, c, p2, 0.9)).normalize();
+                b.taper(p2 - along * 0.0005, p2 + along * 0.0014, [0.0016, 0.0016], [0.0013, 0.0013], dark);
+            } else {
+                // the long bushy tail, out behind and hanging low, its end turned up a little,
+                // darker to its end
+                let (p0, c, p2) = (v(-0.0034, 0.0054, 0.0), v(-0.0076, 0.0026, 0.0), v(-0.0102, 0.0024, 0.0));
+                b.neck(p0, c, p2, [0.0018, 0.0018], [0.0021, 0.0021], &[coat, coat, shade(coat, 0.85), shade(coat, 0.72)]);
+                let along = (p2 - quad(p0, c, p2, 0.9)).normalize();
+                b.taper(p2 - along * 0.0005, p2 + v(-0.0011, 0.0005, 0.0), [0.0021, 0.0021], [0.0015, 0.0015], shade(coat, 0.66));
+            }
+        }
+        Form::Huemul => {
+            let young = a.size < YOUNG;
+            let coat = var(mix(*f.huemul, *f.huemul_winter, a.coat));
+            let (dark, white) = (*f.huemul_mark, *f.huemul_white);
+            // stocky, its body deep on legs shorter for its size than the other deer's
+            b.legs([0.0062, -0.0064], 0.0023, 0.0097, -0.0012, 0.002, 0.0025 * step, shade(coat, 0.8));
+            b.taper(v(-0.0086, 0.0117, 0.0), v(0.0072, 0.0121, 0.0), [0.0062, 0.0066], [0.0064, 0.0072], coat);
+            // its short tail, dark above and white beneath
+            b.lump(v(-0.0098, 0.0117, 0.0), v(-0.0078, 0.0121, 0.0), 0.003, 0.0024, white);
+            b.taper(v(-0.0088, 0.0137, 0.0), v(-0.0104, 0.0119, 0.0), [0.0024, 0.0018], [0.0022, 0.0018], shade(coat, 0.75));
+            // the head on its thick neck, up to watch or down to browse, its muzzle black and the
+            // white of its throat under it
+            let head = Head::between([v(0.0106, 0.0198, 0.0), v(0.0122, 0.0068, 0.0)], [-0.6, -1.4], 0.006, h);
+            b.limb(v(0.0058, 0.0131, 0.0), head.at(0.4, 0.0, 0.0), 0.0032, 0.0038, coat);
+            b.taper(head.at(-0.1, 0.0, 0.0), head.at(1.0, -0.0004, 0.0), [0.0035, 0.004], [0.0025, 0.0026], shade(coat, 1.04));
+            b.taper(head.at(0.7, -0.0003, 0.0), head.at(1.0, -0.0004, 0.0), [0.0028, 0.003], [0.0026, 0.0027], dark);
+            b.lump(head.at(0.04, -0.0018, 0.0), head.at(0.4, -0.0019, 0.0), 0.0026, 0.0022, white);
+            if !young {
+                // the black of its muzzle running up its face to between its eyes, and forking out
+                // over them in a Y (a fawn's finer than the far view draws at its size)
+                b.lump(head.at(0.38, 0.0016, 0.0), head.at(0.78, 0.0012, 0.0), 0.0014, 0.0012, dark);
+                for side in [1.0, -1.0] {
+                    b.spike(head.at(0.42, 0.0017, 0.0), head.at(0.22, 0.0019, 0.0014 * side), [0.0012, 0.0011], dark);
+                }
+            }
+            // its large ears, out to the sides and up, pale inside
+            for side in [1.0, -1.0] {
+                let out = Vec3::Z * side;
+                let root = head.at(0.08, 0.0008, 0.0012 * side);
+                let toward = (Vec3::Y * 0.55 + head.up * 0.25 + out * 0.75 - head.dir * 0.15).normalize();
+                b.ear(root, (head.dir + out * 0.4).normalize(), toward, [0.0026, 0.0015, 0.0044], white, shade(coat, 0.9));
+            }
+            if a.male {
+                let horn = *f.antler;
+                for side in [1.0, -1.0] {
+                    // each a short beam up, a little back and out from the top of the head,
+                    // forking once: a tine forward, and the beam on, up and back
+                    let out = Vec3::Z * side;
+                    let root = head.at(0.2, 0.001, 0.0008 * side);
+                    let fork = root + head.up * 0.0026 + out * 0.0011 - head.dir * 0.0008;
+                    b.limb(root - head.up * 0.0006, fork, 0.0012, 0.0012, horn);
+                    b.spike(fork, fork + head.up * 0.002 + head.dir * 0.0018 + out * 0.0003, [0.0011, 0.0011], horn);
+                    b.spike(fork, fork + head.up * 0.0028 - head.dir * 0.0012 + out * 0.0007, [0.0011, 0.0011], horn);
+                }
+            }
+        }
+        Form::Pudu => {
+            let young = a.size < YOUNG;
+            let coat = var(*f.pudu);
+            // small and round on its short legs, its back arched over its rump
+            b.legs([0.0031, -0.0033], 0.0013, 0.0052, -0.001, 0.0013, 0.0015 * step, shade(coat, 0.75));
+            b.taper(v(-0.0044, 0.0064, 0.0), v(0.0034, 0.006, 0.0), [0.0036, 0.0038], [0.0033, 0.0036], coat);
+            b.lump(v(-0.0046, 0.0066, 0.0), v(-0.0018, 0.007, 0.0), 0.0036, 0.0038, coat);
+            // the small head on its short neck, watching or down to browse, its muzzle darker (a
+            // fawn's face plain, its muzzle too short for the far view to draw at its size), and
+            // its small round ears
+            let head = Head::between([v(0.0046, 0.0088, 0.0), v(0.0054, 0.0038, 0.0)], [-0.45, -1.3], 0.0032, h);
+            b.limb(v(0.0026, 0.0064, 0.0), head.at(0.35, -0.0002, 0.0), 0.0019, 0.0023, coat);
+            if young {
+                b.taper(head.at(-0.08, 0.0, 0.0), head.at(1.0, -0.0003, 0.0), [0.0023, 0.0025], [0.0019, 0.002], shade(coat, 1.04));
+            } else {
+                b.taper(head.at(-0.08, 0.0, 0.0), head.at(0.56, -0.0002, 0.0), [0.0023, 0.0025], [0.0019, 0.002], shade(coat, 1.04));
+                b.taper(head.at(0.52, -0.0002, 0.0), head.at(1.0, -0.0003, 0.0), [0.0019, 0.002], [0.0016, 0.0017], shade(coat, 0.7));
+            }
+            for side in [1.0, -1.0] {
+                let out = Vec3::Z * side;
+                let root = head.at(0.1, 0.0009, 0.0009 * side);
+                let toward = (Vec3::Y * 0.55 + head.up * 0.2 + out * 0.65 - head.dir * 0.2).normalize();
+                b.ear(root, (head.dir + out * 0.5).normalize(), toward, [0.0016, 0.0013, 0.0016], shade(coat, 1.15), shade(coat, 0.85));
+            }
+            if a.male {
+                // the buck's short spikes, back over his head from between his ears
+                let horn = *f.antler;
+                for side in [1.0, -1.0] {
+                    let root = head.at(0.22, 0.0009, 0.00045 * side);
+                    b.spike(root, root + head.up * 0.0016 - head.dir * 0.0013 + Vec3::Z * (0.0002 * side), [0.0011, 0.0011], horn);
+                }
+            }
+        }
     }
 }
+
+/// The finest part of a bird drawn at its own size: as fine as the far view's grain lets it be at
+/// the showcase's smallest grown size (scale.rs), with a little to spare. A bird drawn smaller
+/// than its kind's drawing draws its finest parts the thicker for it.
+const FINE: f32 = 0.00095;
+
+/// How large the sandhill crane is drawn against the common crane: some 0.8 to 1.2 m tall against
+/// its 1.0 to 1.3.
+const SANDHILL: f32 = 0.9;
+
+/// How large the sarus crane is drawn against the common crane: some 1.5 to 1.8 m tall, the
+/// tallest bird that flies.
+const SARUS: f32 = 1.3;
+
+/// How large the demoiselle crane is drawn against the common crane: some 0.85 to 1.0 m tall, the
+/// smallest crane.
+const DEMOISELLE: f32 = 0.82;
+
+/// How large the grey crowned crane is drawn against the common crane: some 1.0 m tall, its crown
+/// over it.
+const CROWNED: f32 = 0.92;
+
+/// How large the marabou is drawn against the white stork: some 1.2 to 1.5 m tall, hunched, against
+/// its 1.0 to 1.15.
+const MARABOU: f32 = 1.28;
+
+/// How large the jabiru is drawn against the white stork: some 1.2 to 1.4 m tall.
+const JABIRU: f32 = 1.15;
+
+/// How large the bustards' females are drawn against their drawing: the great bustard's some 0.75
+/// to 0.85 m long, the kori's about as long and taller on its longer legs and neck.
+const BUSTARD: f32 = 0.87;
+
+/// How much larger the great bustard's male is drawn than its female: some 0.9 to 1.05 m long
+/// against her 0.75 to 0.85, and three or four times her weight.
+const GREAT_BUSTARD_MALE: f32 = 1.3;
+
+/// How much larger the kori bustard's male is drawn than its female: some 1.2 m long against her
+/// 0.95, and twice her weight or more.
+const KORI_MALE: f32 = 1.25;
+
+/// How large the houbara is drawn against its drawing: some 0.55 to 0.65 m long, a small bustard.
+const HOUBARA: f32 = 0.8;
+
+/// How large the greater rhea is drawn against its drawing: some 1.3 to 1.5 m tall, about three
+/// fifths of the ostrich.
+const RHEA: f32 = 0.84;
+
+/// How large the lesser rhea is drawn against the greater: some 0.9 to 1.0 m tall against its 1.3
+/// to 1.5.
+const LESSER_RHEA: f32 = 0.75;
+
+/// How large the emu is drawn against the greater rhea: some 1.5 to 1.9 m tall.
+const EMU: f32 = 1.12;
+
+/// How much larger the turkey's tom is drawn than its hen: some 1.0 to 1.2 m long against her 0.75
+/// to 0.95.
+const TOM: f32 = 1.25;
+
+/// How much larger the pheasant's and the junglefowl's cocks are drawn than their hens.
+const FOWL_COCK: f32 = 1.1;
+
+/// How large the pheasant is drawn against the fowl's drawing: the cock some 0.6 to 0.9 m long with
+/// his tail, the hen some 0.5 to 0.6.
+const PHEASANT: f32 = 0.72;
+
+/// How large the red junglefowl is drawn against the fowl's drawing: the cock some 0.65 to 0.75 m
+/// long with his sickles, the hen some 0.4 to 0.45.
+const JUNGLEFOWL: f32 = 0.66;
+
+/// How large the peafowl is drawn against the fowl's drawing: the peacock some 1.0 to 1.2 m long
+/// without his train and some 2 m with it, the peahen some 0.9.
+const PEAFOWL: f32 = 1.1;
+
+/// How much larger the peacock is drawn than the peahen.
+const PEACOCK: f32 = 1.1;
+
+/// How much larger the mountain hare is drawn than the Cape hare: some 50 to 65 cm long and 2 to
+/// 5 kg, against its 40 to 55 cm and 1.5 to 3.5 kg.
+const MOUNTAIN_HARE: f32 = 1.11;
+
+/// How large the snowshoe hare is drawn against the Cape hare: some 40 to 50 cm long and 1 to 2
+/// kg, a little the smaller, drawn as near its size as the far view's grain lets the Cape hare's
+/// finest part be.
+const SNOWSHOE_HARE: f32 = 0.98;
+
+/// How much longer the snowshoe hare's hind feet are drawn than the Cape hare's, heel to toe:
+/// some 12 to 15 cm against its 10 to 12, on a smaller hare.
+const SNOWSHOE_FEET: f32 = 1.3;
+
+/// How much larger the grey wolf is drawn than the golden wolf: some 0.65 to 0.85 m at the
+/// shoulder against its 0.4 to 0.5, the smaller drawn the nearer their size, as all are.
+const WOLF: f32 = 1.3;
+
+/// How much larger the brown bear is drawn than its frame, the sloth bear's size: some 0.9 to
+/// 1.5 m at the shoulder on all fours, against the sloth bear's 0.6 to 0.9.
+const BROWN_BEAR: f32 = 1.3;
+
+/// How much larger the American black bear is drawn than its frame: some 0.7 to 1 m at the
+/// shoulder.
+const BLACK_BEAR: f32 = 1.06;
+
+/// How large the puma is drawn against its frame, the lioness's: some 0.6 to 0.9 m at the
+/// shoulder against her 1 to 1.1, the smaller drawn the nearer her size, and taller than the
+/// lynx.
+const PUMA: f32 = 0.84;
 
 /// How much larger a red deer's stag is drawn than a hind.
 const RED_STAG: f32 = 1.08;
@@ -2729,6 +4394,15 @@ const MARAL: f32 = 1.22;
 
 /// How much larger a gaur's bull is drawn than a cow.
 const GAUR_BULL: f32 = 1.12;
+
+/// How much larger a bison's or a wisent's bull is drawn than a cow.
+const BISON_BULL: f32 = 1.15;
+
+/// How much larger a musk ox's bull is drawn than a cow.
+const MUSK_OX_BULL: f32 = 1.1;
+
+/// How much smaller the vicuña is drawn than the guanaco.
+const VICUNA: f32 = 0.84;
 
 /// How much larger the sambar is drawn than the Iberian red deer: as the maral, a hind standing
 /// some 1.1 to 1.2 m at the shoulder.
@@ -2907,6 +4581,40 @@ impl Body<'_> {
             for (k, &col) in bands.iter().enumerate() {
                 self.limb(from.lerp(to, k as f32 / n), from.lerp(to, (k + 1) as f32 / n), w, w, col);
             }
+        }
+    }
+
+    /// A bird's two legs, the near one forward in a step (`swing`): each from its hip in the body
+    /// down to its heel, which bends back as a bird's does, and on to its foot a little under the
+    /// ground, `apart` out to each side, `[thigh, shank]` across; and its toes forward along the
+    /// ground from the foot, `toe` long (drawn as one, the three of them finer than the far view
+    /// draws apart).
+    #[allow(clippy::too_many_arguments)]
+    fn bird_legs(&mut self, hip: Vec3, heel: Vec3, foot: Vec3, apart: f32, swing: f32, toe: f32, [thigh, shank]: [f32; 2], col: Rgba) {
+        for (z, sign) in [(apart, 1.0), (-apart, -1.0)] {
+            let s = swing * sign;
+            let out = Vec3::Z * z;
+            let (hip, heel, foot) = (hip + out, heel + out * 1.1 + Vec3::X * (s * 0.5), foot + out * 1.15 + Vec3::X * s);
+            self.block(hip, heel, [thigh, thigh], [shank * 1.3, shank * 1.3], col, false);
+            self.limb(heel + (hip - heel).normalize_or_zero() * shank * 0.5, foot, shank, shank, shade(col, 0.92));
+            let ground = Vec3::new(foot.x, 0.0004, foot.z);
+            self.spike(ground - Vec3::X * (toe * 0.3), ground + Vec3::X * toe, [shank * 1.3, shank], shade(col, 0.88));
+        }
+    }
+
+    /// A long neck curving from `foot` in the body to `top` in the head, bending toward `bend`, in
+    /// bands of colour from its foot to its top, one block to a band, `[across, deep]` at its foot
+    /// and at its top; each block running on a little into the next, so that no gap shows at the
+    /// bends.
+    fn neck(&mut self, foot: Vec3, bend: Vec3, top: Vec3, a: [f32; 2], b: [f32; 2], bands: &[Rgba]) {
+        let n = bands.len();
+        let wide = |t: f32| [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+        for (i, &col) in bands.iter().enumerate() {
+            let (t0, t1) = (i as f32 / n as f32, (i + 1) as f32 / n as f32);
+            let (p0, p1) = (quad(foot, bend, top, t0), quad(foot, bend, top, t1));
+            let along = (p1 - p0).normalize_or_zero();
+            let (w0, w1) = (wide(t0), wide(t1));
+            self.block(p0 - along * (w0[0] * 0.3), p1 + along * (w1[0] * 0.3), w0, w1, col, false);
         }
     }
 
@@ -3158,6 +4866,54 @@ mod tests {
                 Form::Gaur => (0.042..0.054, 0.06..0.076),
                 Form::SlothBear => (0.02..0.026, 0.025..0.033),
                 Form::Langur => (0.02..0.027, 0.021..0.029),
+                // the missing biota's grazers of the cold and the dry: the camels with their heads
+                // up, the bison's, the wisent's and the musk ox's bulls, the guanaco's and the
+                // vicuña's necks up
+                Form::BactrianCamel => (0.048..0.06, 0.062..0.077),
+                Form::Dromedary => (0.048..0.06, 0.062..0.077),
+                Form::Bison => (0.039..0.049, 0.05..0.062),
+                Form::Wisent => (0.04..0.05, 0.052..0.065),
+                Form::MuskOx => (0.029..0.037, 0.037..0.047),
+                Form::Guanaco => (0.04..0.05, 0.035..0.045),
+                Form::Vicuna => (0.033..0.042, 0.029..0.038),
+                // the big hunters of the north: the brown bear by its hump
+                Form::Wolf => (0.021..0.03, 0.041..0.054),
+                Form::BrownBear => (0.027..0.037, 0.033..0.043),
+                Form::BlackBear => (0.022..0.03, 0.027..0.035),
+                Form::Puma => (0.023..0.032, 0.043..0.056),
+                // the hares of the north, their ears up, and the lemmings, their heads up
+                Form::MountainHare => (0.0085..0.011, 0.012..0.0155),
+                Form::SnowshoeHare => (0.007..0.0095, 0.0105..0.0135),
+                Form::Lemming | Form::NorwayLemming | Form::CollaredLemming => (0.0045..0.0065, 0.006..0.008),
+                // the birds, their heads up: the cranes, the crowned crane by its crown; the
+                // storks, the marabou hunched; the bustards' males; the ratites; the turkey's tom
+                // strutting, his fan spread; and the fowl's cocks, the peacock with his train
+                Form::Crane => (0.023..0.03, 0.022..0.029),
+                Form::SandhillCrane => (0.021..0.027, 0.02..0.026),
+                Form::Sarus => (0.031..0.039, 0.03..0.038),
+                Form::DemoiselleCrane => (0.019..0.025, 0.018..0.023),
+                Form::CrownedCrane => (0.024..0.03, 0.02..0.026),
+                Form::WhiteStork => (0.022..0.028, 0.021..0.028),
+                Form::Marabou => (0.025..0.032, 0.026..0.034),
+                Form::Jabiru => (0.027..0.035, 0.027..0.034),
+                Form::GreatBustard => (0.021..0.028, 0.022..0.028),
+                Form::KoriBustard => (0.023..0.029, 0.021..0.028),
+                Form::Houbara => (0.0095..0.013, 0.011..0.015),
+                Form::Rhea => (0.027..0.035, 0.022..0.029),
+                Form::LesserRhea => (0.02..0.027, 0.0165..0.022),
+                Form::Emu => (0.031..0.039, 0.025..0.032),
+                Form::Turkey => (0.022..0.03, 0.017..0.024),
+                Form::Pheasant => (0.0105..0.014, 0.018..0.024),
+                Form::Peafowl => (0.018..0.024, 0.035..0.046),
+                Form::Junglefowl => (0.0105..0.014, 0.015..0.02),
+                // (the beaver as long as the roe with its tail, and low; the ring-tailed lemur
+                // the taller of the two lemurs by its tail held up; the huemul between the roe and
+                // the white-tailed deer, and the pudú half the roe's height)
+                Form::Beaver => (0.0095..0.014, 0.027..0.036),
+                Form::RingTailedLemur => (0.019..0.027, 0.021..0.029),
+                Form::BrownLemur => (0.011..0.016, 0.024..0.032),
+                Form::Huemul => (0.033..0.044, 0.035..0.046),
+                Form::Pudu => (0.014..0.02, 0.016..0.022),
             };
             assert!(tall.contains(&hi), "{form:?} stands {hi} high");
             assert!(length.contains(&long), "{form:?} is {long} long");
@@ -3187,19 +4943,23 @@ mod tests {
         assert!(height(Form::Tiger) > 1.15 * height(Form::WildBoar) && height(Form::WildBoar) > 1.5 * height(Form::Macaque));
         assert!(height(Form::Fox) > 1.1 * height(Form::Macaque));
         // the fishing cat as tall as a fox at the shoulder; the water monitor, its head up, lower
-        // than all but Ballarat's three low ones and Cairo's mongoose and hare, and longer than the
-        // fox and the fishing cat by half
-        let low = |f: Form| matches!(f, Form::Wombat | Form::Echidna | Form::Rabbit | Form::Mongoose | Form::CapeHare | Form::Tamarin | Form::SquirrelMonkey | Form::Agouti | Form::Caiman | Form::Badger | Form::Marmot | Form::Ptarmigan);
+        // than all but Ballarat's three low ones and Cairo's mongoose and hare (and the others
+        // listed, the pheasant's and the junglefowl's hens last), and longer than the fox and the
+        // fishing cat by half
+        let low = |f: Form| matches!(f, Form::Wombat | Form::Echidna | Form::Rabbit | Form::Mongoose | Form::CapeHare | Form::Tamarin | Form::SquirrelMonkey | Form::Agouti | Form::Caiman | Form::Badger | Form::Marmot | Form::Ptarmigan | Form::MountainHare | Form::SnowshoeHare | Form::Lemming | Form::NorwayLemming | Form::CollaredLemming | Form::Pheasant | Form::Junglefowl);
         assert!(height(Form::FishingCat) > 1.3 * height(Form::WaterMonitor) && Form::ALL.into_iter().all(|f| f == Form::WaterMonitor || low(f) || height(f) > height(Form::WaterMonitor)));
         // Ballarat's: the grey kangaroo's doe sitting up a good deal taller than the fox, and her
         // buck a third as large again; the swamp wallaby lower than her by a fifth; the wombat
         // lower than the fox, the rabbit lower than the wombat, and the echidna the lowest of all
-        // but Svalbard's ptarmigan, a little taller than it
+        // but Svalbard's ptarmigan, a little taller than it, and the lemmings, their heads up a
+        // little taller still
         let buck = male_height(Form::Kangaroo);
         assert!(height(Form::Kangaroo) > 1.3 * height(Form::Fox) && buck > 1.25 * height(Form::Kangaroo));
         assert!(height(Form::SwampWallaby) < 0.8 * height(Form::Kangaroo) && height(Form::SwampWallaby) > height(Form::Fox) * 0.9);
         assert!(height(Form::Wombat) < 0.7 * height(Form::Fox) && height(Form::Rabbit) < 0.8 * height(Form::Wombat));
-        assert!(Form::ALL.into_iter().all(|f| f == Form::Echidna || f == Form::Ptarmigan || height(f) > 1.4 * height(Form::Echidna)));
+        let lemming = |f: Form| matches!(f, Form::Lemming | Form::NorwayLemming | Form::CollaredLemming);
+        assert!(Form::ALL.into_iter().all(|f| f == Form::Echidna || f == Form::Ptarmigan || lemming(f) || height(f) > 1.4 * height(Form::Echidna)));
+        assert!(Form::ALL.into_iter().filter(|&f| lemming(f)).all(|f| height(f) > 1.1 * height(Form::Echidna)));
         assert!(height(Form::Ptarmigan) > 1.1 * height(Form::Echidna));
         let length = |form| {
             let (back, front) = span(&built(Animal::standing(form)), 0);
@@ -3207,9 +4967,10 @@ mod tests {
         };
         // (the tiger far the longest after the moose of those before the Serengeti's, whose big ones
         // are longer, and Doñana's red deer, nearly as long, Hustai's takhi and maral, the
-        // Tarim's Yarkand deer, and Tadoba's sambar and gaur)
+        // Tarim's Yarkand deer, Tadoba's sambar and gaur, the camels and the bison, and the grey
+        // wolf and the puma, their tails long)
         let serengeti = [Form::Wildebeest, Form::Zebra, Form::ThomsonsGazelle, Form::Impala, Form::Buffalo, Form::Giraffe, Form::Elephant, Form::Warthog, Form::Hippo, Form::Lion, Form::Hyena, Form::Ostrich];
-        let big = [Form::Moose, Form::Tiger, Form::RedDeer, Form::Takhi, Form::Maral, Form::YarkandDeer, Form::Sambar, Form::Gaur];
+        let big = [Form::Moose, Form::Tiger, Form::RedDeer, Form::Takhi, Form::Maral, Form::YarkandDeer, Form::Sambar, Form::Gaur, Form::BactrianCamel, Form::Dromedary, Form::Bison, Form::Wisent, Form::Wolf, Form::Puma];
         assert!(Form::ALL.into_iter().filter(|&f| !big.contains(&f) && !serengeti.contains(&f)).all(|f| length(Form::Tiger) > 1.2 * length(f)));
         assert!(length(Form::Tiger) > 1.1 * length(Form::RedDeer));
         assert!(length(Form::WaterMonitor) > 1.3 * length(Form::Fox) && length(Form::WaterMonitor) > 1.5 * length(Form::FishingCat));
@@ -3298,24 +5059,92 @@ mod tests {
         assert!((male_height(Form::Gaur) / height(Form::Gaur) - 1.12).abs() < 0.01);
         assert!((height(Form::SlothBear) / height(Form::WildBoar) - 1.0).abs() < 0.12 && height(Form::SlothBear) < 0.75 * height(Form::Tiger));
         assert!(length(Form::Langur) > 1.15 * length(Form::Macaque) && height(Form::Langur) > 1.5 * height(Form::Macaque));
+        // the missing biota's grazers of the cold and the dry: the camels, their heads up, taller
+        // than the gaur's cow by a fifth (and lower than the giraffe by a third, above) and longer
+        // than the buffalo by a tenth, the dromedary a little the higher on its longer legs; the
+        // bison's cow lower than the gaur's and shorter than the buffalo by a sixth, her bull a
+        // seventh again as large; the wisent taller than the bison on its longer legs, and about
+        // as long; the musk ox lower and shorter than the bison by a fifth, its bull a tenth again
+        // as large; the guanaco, its neck up, taller than the takhi and shorter; and the vicuña a
+        // sixth smaller than the guanaco
+        for camel in [Form::BactrianCamel, Form::Dromedary] {
+            assert!(height(camel) > 1.2 * height(Form::Gaur) && length(camel) > 1.1 * length(Form::Buffalo), "{camel:?}");
+        }
+        assert!(height(Form::Dromedary) > height(Form::BactrianCamel));
+        assert!(height(Form::Bison) < height(Form::Gaur) && length(Form::Bison) < 0.84 * length(Form::Buffalo));
+        assert!((male_height(Form::Bison) / height(Form::Bison) - BISON_BULL).abs() < 0.01);
+        assert!(height(Form::Wisent) > height(Form::Bison) && (length(Form::Wisent) / length(Form::Bison) - 1.0).abs() < 0.05);
+        assert!(height(Form::MuskOx) < 0.8 * height(Form::Bison) && length(Form::MuskOx) < 0.8 * length(Form::Bison));
+        assert!((male_height(Form::MuskOx) / height(Form::MuskOx) - MUSK_OX_BULL).abs() < 0.01);
+        assert!(height(Form::Guanaco) > height(Form::Takhi) && length(Form::Guanaco) < length(Form::Takhi));
+        assert!((height(Form::Vicuna) / height(Form::Guanaco) - VICUNA).abs() < 0.01 && (length(Form::Vicuna) / length(Form::Guanaco) - VICUNA).abs() < 0.01);
+        // the big hunters of the north: the grey wolf the golden wolf's shape a third again as
+        // long, and taller by a sixth (its ears the shorter for its size), and shorter than the
+        // tiger by a sixth; the brown bear, its hump up, taller than the black bear by a sixth and
+        // longer, and the black bear larger than the sloth bear; the puma taller than the lynx,
+        // longer by half with its long tail, and lower than the tiger and shorter
+        assert!((length(Form::Wolf) / length(Form::GoldenWolf) - WOLF).abs() < 0.01 && height(Form::Wolf) > 1.15 * height(Form::GoldenWolf));
+        assert!(length(Form::Tiger) > 1.15 * length(Form::Wolf));
+        assert!(height(Form::BrownBear) > 1.15 * height(Form::BlackBear) && length(Form::BrownBear) > 1.15 * length(Form::BlackBear));
+        assert!(height(Form::BlackBear) > 1.05 * height(Form::SlothBear) && length(Form::BlackBear) > length(Form::SlothBear));
+        assert!(height(Form::Puma) > 1.04 * height(Form::Lynx) && length(Form::Puma) > 1.4 * length(Form::Lynx));
+        assert!(height(Form::Tiger) > 1.05 * height(Form::Puma) && length(Form::Tiger) > 1.1 * length(Form::Puma));
+        // the hares and lemmings of the north: the mountain hare longer than the Cape hare by a
+        // tenth and the snowshoe hare a little shorter, both lower with their shorter ears; the lemmings
+        // shorter than the rabbit by a third and lower than the ptarmigan, the three of a size
+        assert!(length(Form::MountainHare) > 1.08 * length(Form::CapeHare) && length(Form::SnowshoeHare) < length(Form::CapeHare));
+        assert!(height(Form::MountainHare) < height(Form::CapeHare) && height(Form::SnowshoeHare) < height(Form::MountainHare));
+        assert!(length(Form::Lemming) < 0.72 * length(Form::Rabbit) && height(Form::Lemming) < 0.9 * height(Form::Ptarmigan));
+        assert!([Form::NorwayLemming, Form::CollaredLemming].into_iter().all(|f| height(f) == height(Form::Lemming) && length(f) == length(Form::Lemming)));
+        // the birds: the sarus the tallest of the cranes by a fifth and the demoiselle the
+        // smallest; the jabiru the tallest of the storks and the white stork the lowest; the emu
+        // the tallest of the ratites after the ostrich and the lesser rhea the smallest; the
+        // bustards' males, the turkey's tom and the fowl's cocks larger than their females; and
+        // the peacock's train and the pheasant cock's tail drawing them out behind, the peacock the
+        // longest of the birds
+        let male_length = |form| {
+            let (back, front) = span(&built(Animal { male: true, ..Animal::standing(form) }), 0);
+            front - back
+        };
+        let cranes = [Form::Crane, Form::SandhillCrane, Form::Sarus, Form::DemoiselleCrane, Form::CrownedCrane];
+        assert!(cranes.into_iter().all(|f| f == Form::Sarus || height(Form::Sarus) > 1.2 * height(f)));
+        assert!(cranes.into_iter().all(|f| f == Form::DemoiselleCrane || height(f) > 1.05 * height(Form::DemoiselleCrane)));
+        assert!(height(Form::Jabiru) > height(Form::Marabou) && height(Form::Marabou) > height(Form::WhiteStork));
+        assert!(height(Form::Ostrich) > 1.1 * height(Form::Emu) && height(Form::Emu) > 1.05 * height(Form::Rhea) && height(Form::Rhea) > 1.2 * height(Form::LesserRhea));
+        for form in [Form::GreatBustard, Form::KoriBustard, Form::Turkey, Form::Pheasant, Form::Peafowl, Form::Junglefowl] {
+            assert!(male_height(form) > 1.08 * height(form), "{form:?}");
+        }
+        // Patagonia's deer: the huemul shorter than the white-tailed deer and taller than the
+        // roe, the pudú not much over half the roe's height; and the ring-tailed lemur, its tail
+        // held up, far over the brown lemur, whose tail hangs
+        assert!(height(Form::WhiteTailedDeer) > height(Form::Huemul) && height(Form::Huemul) > 1.1 * height(Form::RoeDeer));
+        assert!(height(Form::RoeDeer) > 1.6 * height(Form::Pudu));
+        assert!(height(Form::RingTailedLemur) > 1.5 * height(Form::BrownLemur));
+        let birds = &Form::ALL[Form::ALL.iter().position(|&f| f == Form::Crane).unwrap()..=Form::ALL.iter().position(|&f| f == Form::Junglefowl).unwrap()];
+        assert!(male_length(Form::Peafowl) > 1.8 * length(Form::Peafowl) && birds.iter().all(|&f| f == Form::Peafowl || male_length(Form::Peafowl) > male_length(f)));
+        assert!(male_length(Form::Pheasant) > 1.2 * length(Form::Pheasant));
         // only the deer carry antlers, the reindeer's cows as well as its bulls; the wild boar's boars are drawn apart by their tusks, the
         // grey kangaroo's bucks by their size; in the Serengeti the gazelle's bucks and the
         // impala's rams by their horns, the buffalo's bulls by the boss of theirs, the elephant's
         // by their size and their tusks, the lions by their manes and the ostrich's cocks by
-        // their black and white; at Tadoba the gaur's bulls by their black and their size
-        assert_eq!(Form::ALL.into_iter().filter(|f| f.antlered()).collect::<Vec<_>>(), [Form::Moose, Form::RoeDeer, Form::WhiteTailedDeer, Form::Chital, Form::RedDeer, Form::FallowDeer, Form::Maral, Form::YarkandDeer, Form::Reindeer, Form::Sambar]);
+        // their black and white; at Tadoba the gaur's bulls by their black and their size; the
+        // bison's, the wisent's and the musk ox's bulls by their size and their horns; and the
+        // bustards' males by their size, the turkey's toms by theirs, their beards and their
+        // wattles, and the fowl's cocks by their colours and their tails
+        assert_eq!(Form::ALL.into_iter().filter(|f| f.antlered()).collect::<Vec<_>>(), [Form::Moose, Form::RoeDeer, Form::WhiteTailedDeer, Form::Chital, Form::RedDeer, Form::FallowDeer, Form::Maral, Form::YarkandDeer, Form::Reindeer, Form::Sambar, Form::Huemul, Form::Pudu]);
         assert_eq!(
             Form::ALL.into_iter().filter(|f| f.males_apart() && !f.antlered()).collect::<Vec<_>>(),
-            [Form::WildBoar, Form::Kangaroo, Form::ThomsonsGazelle, Form::Impala, Form::Buffalo, Form::Elephant, Form::Lion, Form::Ostrich, Form::MongolianGazelle, Form::GoiteredGazelle, Form::Gaur]
+            [Form::WildBoar, Form::Kangaroo, Form::ThomsonsGazelle, Form::Impala, Form::Buffalo, Form::Elephant, Form::Lion, Form::Ostrich, Form::MongolianGazelle, Form::GoiteredGazelle, Form::Gaur, Form::Bison, Form::Wisent, Form::MuskOx, Form::GreatBustard, Form::KoriBustard, Form::Turkey, Form::Pheasant, Form::Peafowl, Form::Junglefowl]
         );
         // the macropods, the rabbit and the hare hop; the koala, the Amazon's monkeys and its sloth
         // sit in the trees
-        assert_eq!(Form::ALL.into_iter().filter(|f| f.hops()).collect::<Vec<_>>(), [Form::Kangaroo, Form::SwampWallaby, Form::Rabbit, Form::CapeHare]);
+        assert_eq!(Form::ALL.into_iter().filter(|f| f.hops()).collect::<Vec<_>>(), [Form::Kangaroo, Form::SwampWallaby, Form::Rabbit, Form::CapeHare, Form::MountainHare, Form::SnowshoeHare]);
         assert_eq!(Form::ALL.into_iter().filter(|f| f.perches()).collect::<Vec<_>>(), [Form::Koala, Form::Tamarin, Form::Howler, Form::SquirrelMonkey, Form::Sloth]);
         let boar = |male| built(Animal { male, ..Animal::standing(Form::WildBoar) }).pos.len();
         assert!(boar(true) > boar(false));
-        // the horned males have more to them than the females; the buffalo's bull his boss
-        for form in [Form::ThomsonsGazelle, Form::Impala, Form::Buffalo, Form::Lion, Form::MongolianGazelle, Form::GoiteredGazelle] {
+        // the horned males have more to them than the females; the buffalo's bull and the musk
+        // ox's their bosses
+        for form in [Form::ThomsonsGazelle, Form::Impala, Form::Buffalo, Form::Lion, Form::MongolianGazelle, Form::GoiteredGazelle, Form::MuskOx] {
             let faces = |male| built(Animal { male, ..Animal::standing(form) }).pos.len();
             assert!(faces(true) > faces(false), "{form:?}");
         }
@@ -3360,6 +5189,32 @@ mod tests {
         let fallow = |coat| colour(&built(Animal { coat, ..Animal::standing(Form::FallowDeer) }), *pal.fauna.fallow_white, [-0.0068, 0.0064]);
         assert_eq!((fallow(0.0), fallow(1.0)), (18 * 4, 0));
         assert_eq!(colour(&built(Animal::standing(Form::Lynx)), *pal.fauna.lynx_spots, [-0.0058, 0.0042]), 30 * 4);
+        // the puma's kitten spotted black, three in each of two rows down either side, and none on
+        // its mother's flanks
+        let puma = |size| colour(&built(Animal { size, ..Animal::standing(Form::Puma) }), *pal.fauna.puma_dark, [-0.005, 0.0045]);
+        assert_eq!((puma(0.6), puma(1.0)), (12 * 4, 0));
+        // the collared lemming's black stripe down its back and its rusty collar on either side in
+        // summer, and neither in winter, when it is white all over
+        let collared = |coat| built(Animal { coat, ..Animal::standing(Form::CollaredLemming) });
+        let (stripe, collar) = (*pal.fauna.collared_lemming_stripe, *pal.fauna.collared_lemming_collar);
+        assert_eq!((colour(&collared(0.0), stripe, all), colour(&collared(0.0), collar, all)), (4, 2 * 4));
+        assert_eq!((colour(&collared(1.0), stripe, all), colour(&collared(1.0), collar, all)), (0, 0));
+        // the birds' marks: the lesser rhea's white spots, four to a side and three over its back;
+        // the six eyes of the peacock's train, and none on his hen; the great bustard male's
+        // white whiskers, two either side of his chin in spring and summer and none in winter
+        assert_eq!(colour(&built(Animal::standing(Form::LesserRhea)), *pal.fauna.lesser_rhea_spots, all), 11 * 4);
+        let peafowl = |male| colour(&built(Animal { male, ..Animal::standing(Form::Peafowl) }), *pal.fauna.peacock_eye, [-0.04, 0.0]);
+        assert_eq!((peafowl(true), peafowl(false)), (6 * 4, 0));
+        let bustard = |coat| built(Animal { coat, male: true, ..Animal::standing(Form::GreatBustard) }).pos.len();
+        assert_eq!(bustard(0.0) - bustard(1.0), 4 * 4 * 3);
+        // the turkey's tom spreads his fan when he stands with his head up, as wide as half his
+        // length and more, and folds it to walk or to feed
+        let tom = |stride, head| {
+            let m = built(Animal { stride, head, male: true, ..Animal::standing(Form::Turkey) });
+            let ((z0, z1), (x0, x1)) = (span(&m, 2), span(&m, 0));
+            (z1 - z0) / (x1 - x0)
+        };
+        assert!(tom(0.0, 0.0) > 0.8 && tom(1.0, 0.0) < 0.4 && tom(0.0, 1.0) < 0.4, "{} {} {}", tom(0.0, 0.0), tom(1.0, 0.0), tom(0.0, 1.0));
         // and each mark a hair out from the side it is on
         assert!(LIFT > 0.0 && LIFT < 0.0002);
     }
@@ -3447,19 +5302,22 @@ mod tests {
         // (the echidna's snout into the ground, a koala's head bowed as it drowses; a hop is in
         // the air and on the ground by turns)
         for form in Form::ALL {
-            let up = built(Animal { male: true, ..Animal::standing(form) });
-            let down = built(Animal { head: 1.0, male: true, ..Animal::standing(form) });
-            // as many faces either way: the ears and the antlers go down with the head
+            // as many faces either way: the ears and the antlers go down with the head (the
+            // turkey's tom folds his fan to lower his, so it is his hen's that are counted)
+            let male = form != Form::Turkey;
+            let up = built(Animal { male, ..Animal::standing(form) });
+            let down = built(Animal { head: 1.0, male, ..Animal::standing(form) });
             assert_eq!(up.pos.len(), down.pos.len(), "{form:?}");
             if form == Form::Echidna {
                 // its head is lower than its back: the tip of its snout goes from over the ground
                 // down into it
                 let tip = |m: &MeshBuf| m.pos.iter().copied().max_by(|p, q| p[0].total_cmp(&q[0])).unwrap()[1];
                 assert!(tip(&up) > 0.0 && tip(&down) < 0.0, "{form:?}: its snout at {} and {}", tip(&up), tip(&down));
-            } else if matches!(form, Form::Wildebeest | Form::Buffalo | Form::Elephant | Form::Hippo | Form::Gaur | Form::SlothBear) {
+            } else if matches!(form, Form::Wildebeest | Form::Buffalo | Form::Elephant | Form::Hippo | Form::Gaur | Form::SlothBear | Form::Bison | Form::Wisent | Form::MuskOx | Form::BrownBear | Form::BlackBear) {
                 // one that carries its head no higher than its back (the wildebeest's shoulders,
                 // the buffalo's hump, the elephant's and the hippo's backs, the gaur's ridge, the
-                // sloth bear's mane): the lowest of it ahead
+                // sloth bear's mane, the bison's, the wisent's and the musk ox's humps, the brown
+                // bear's hump and the black bear's back): the lowest of it ahead
                 // of the shoulders comes down to the grass, the elephant's trunk to the ground
                 let low = |m: &MeshBuf| m.pos.iter().filter(|p| p[0] > 0.55 * span(m, 0).1).map(|p| p[1]).fold(f32::MAX, f32::min);
                 assert!(low(&down) < 0.004 && low(&down) < 0.4 * low(&up), "{form:?}: {} grazing, {} watching", low(&down), low(&up));
@@ -3468,7 +5326,7 @@ mod tests {
                 let top = |m: &MeshBuf| m.pos.iter().filter(|p| p[0] > 0.4 * span(m, 0).1).map(|p| p[1]).fold(f32::MIN, f32::max);
                 assert!(top(&down) < 0.75 * top(&up), "{form:?}: {} grazing, {} watching", top(&down), top(&up));
             }
-            let at = |stride: f32| built(Animal { stride, male: true, ..Animal::standing(form) });
+            let at = |stride: f32| built(Animal { stride, male, ..Animal::standing(form) });
             let feet = |m: &MeshBuf| m.pos.iter().filter(|p| p[1] < 0.0).map(|p| p[0]).collect::<Vec<f32>>();
             if form.perches() {
                 // one that sits in the trees never walks, and is drawn the same at any step

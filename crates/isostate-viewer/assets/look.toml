@@ -126,19 +126,10 @@ soil_red = "#8f5f45"
 # rough grass and scrub: a glade or a ride in a wood, the grassy floor under the
 # thin trees of its rim, and the rough ground just outside a wood or a heath
 rough_grass = "#86a856"
-# a wood's canopy seen from so far off that the trees cannot be told apart:
-# between the sunlit crowns and the shade among them, so that the trees do not
-# show as light specks on it
-wood_canopy = "#52843e"
 # a river seen from far off, drawn as a thread that keeps a pixel or two of width
 river_thread = "#5b9dc6"
 # the line of sand ruled along the shore in the far view
 shore_far = "#f0e2b4"
-# the canopy of a broadleaf wood in October, from as far off: the gold of its
-# trees (tint_autumn over the broadleaf greens, in [foliage]) with the shade
-# among them and the oaks that have not yet turned, a bronze and not a bright
-# gold, so that a half-wooded island does not go yellow
-wood_canopy_autumn = "#96803f"
 # the rough grass of the hill margins: what a pasture's grass goes toward as it
 # nears the moor and as the ground rises, and what the moor's own edge goes
 # toward, so that the two meet without a line
@@ -274,6 +265,58 @@ luobuma = "#f058b8"
 # the purple saxifrage's cushions over Svalbard's ridges and gravels as the
 # snow goes in June, magenta-purple
 "purple saxifrage" = "#b84fb8"
+# The flowers of the seasons (the missing biota's seventh, round 93), each a
+# place's spring's, summer's or late summer's.
+# the wood anemones' white stars over the floor of the broadleaf woods in
+# March and April, before the leaves: white, a little mauve
+"wood anemones" = "#eeeae6"
+# the trilliums' three-petalled white over the floor of North America's
+# woods in April and May, going pink as they age
+trilliums = "#f1efe8"
+# the buttercups' glossy yellow over the hay meadows in May and June
+"meadow buttercups" = "#f2d22e"
+# the oxeye daisies' white over the meadows in June, their yellow eyes too
+# small to tell from a step off: a warm white
+"oxeye daisies" = "#efedd6"
+# the pasqueflowers' pale violet cups over the steppe's spring grass, from the
+# Danube to Mongolia and over the prairie, as the snow goes
+pasqueflowers = "#9a7ccf"
+# the steppe's tulips over the Caspian's and Kazakhstan's steppe in April, red
+# with some yellow among them: from a step off a warm red
+"steppe tulips" = "#cf3a32"
+# the corn poppies' scarlet over the Mediterranean's grass and the fallows in
+# April and May
+"corn poppies" = "#df3a24"
+# the California poppies' orange over the valley's grassland in March and
+# April
+"California poppies" = "#f0921c"
+# the fireweed's magenta spikes over the clearings and burns of the boreal
+# forest in July and August
+fireweed = "#d4509e"
+# the goldenrods' plumes over North America's old fields and prairie as the
+# summer turns, August and September: a deeper yellow than the buttercups'
+goldenrods = "#dcb52a"
+# the asters' blue-violet over the same in September and October, the last
+"asters" = "#7f6cc4"
+# The southern and tropical flowers (Considering 4, round 102).
+# the Cape's daisies over Namaqualand and the Cape's sandveld in August and
+# September, the Namaqualand daisies' and the gazanias' orange with the rain
+# daisies' white among them: from a step off a light orange
+"Cape daisies" = "#f2a03a"
+# the Cape's bulbs over its fynbos and renosterveld in August and September,
+# the sorrels' pink with the moraeas' and the babianas' mauve and blue among
+# them: a warm pink
+"Cape bulbs" = "#e07aa8"
+# the everlastings' papery heads over the wheatbelt's and the Murchison's red
+# sand from August to October, pink and white with some yellow: a pale pink
+everlastings = "#f0a6c4"
+# the slipperworts' yellow pouches over Patagonia's steppe and its stony
+# ground from November to January
+slipperworts = "#eec236"
+# the morning glories' mauve-pink trumpets over the savanna's ground as the
+# rains come, the fireball lilies' red and the crinums' white among them: a
+# warm magenta-pink
+"morning glories" = "#d46fb4"
 
 [sea]
 # The sea's surface, painted by its own shader (src/sea.wesl).
@@ -965,6 +1008,86 @@ palash_flowers = "#f26a1b"
 # grey-brown, cracked
 mahua = "#3f5a33"
 mahua_bark = "#4a433c"
+# the wormwoods and the sagebrush (the first of the missing biota). The
+# wormwood: finely cut leaves, silver-grey with their fine hairs, a little
+# green; its small flower heads a dull yellow, late in the summer
+wormwood = "#a3ac9b"
+wormwood_flowers = "#c9ad4f"
+# the big sagebrush: small, three-toothed leaves of a silver grey-green,
+# a little blue; its bark grey, shredding in long strips
+sagebrush = "#8d9a86"
+sagebrush_bark = "#74695d"
+# the shrubs of the temperate and boreal lands (the fifth of the missing
+# biota). The gorse: spiny shoots of a dark green, a little blue, darker than
+# the home heath's bushes, which are drawn in flower; its flowers a deep
+# gold, as the ground's gorse in flower and the caragana's (the broom drawn
+# with it is the home heath's broom, [foliage])
+gorse = "#56663a"
+gorse_flowers = "#e2bd30"
+# the shrub willows, the sallows: leaves a dull grey-green, greyer than the
+# willow's by the water, grey-felted beneath; their twigs reddish brown;
+# their catkins silver going yellow with their pollen
+shrub_willow = "#788c60"
+shrub_willow_bark = "#7a5a45"
+catkins = "#ddd17c"
+# the rhododendrons: big, leathery leaves of a dark, glossy green; their
+# bark grey-brown; their trusses rose-pink (the Pacific rhododendron, the
+# catawba) or white flushed pink (the rosebay, the mountain laurel)
+rhododendron = "#34502f"
+rhododendron_bark = "#6d625a"
+rhododendron_flowers = "#cc7cb2"
+rhododendron_white = "#efdde6"
+# the ferns outside the tropics (the sixth of the missing biota). The
+# bracken: fronds of a fresh, rather yellow green, lighter than the woods'
+# floor under them; the wood ferns (the male, the lady, the ostrich and the
+# cinnamon ferns, the sword fern): a deeper green, a little blue; their
+# crowns brown with old stalks' bases and scales; and the fronds dead
+# through the winter, lying and broken, the russet of a hillside of bracken
+# from October to May
+bracken = "#6f9440"
+wood_fern = "#4c7a3e"
+fern_crown = "#5b4632"
+dead_fronds = "#9b6236"
+# the rainforest's understory and more bamboos (the eighth of the missing
+# biota). The treelet: big leaves of a deep, glossy green, darker than the
+# canopy over it, on a pale smooth stem; the heliconia: its blades a fresh,
+# rather yellow green, the brightest of the forest's floor, and the
+# heliconias' bracts red; the grove bamboo: its culms a clear yellow-green,
+# its small leaves a light fresh green; the dwarf bamboo: its broad leaves a
+# deep green, a little blue, its canes the same, darker
+treelet = "#2c5934"
+treelet_bark = "#8a7f6a"
+heliconia = "#4a8a3c"
+heliconia_flowers = "#d8462c"
+grove_bamboo = "#6c9842"
+grove_bamboo_culm = "#93a84e"
+dwarf_bamboo = "#3d6c3a"
+# the wet ground's reeds and sedges (the ninth of the missing biota). The
+# reed: its culms and blades a grey-green through the summer, near the fen's
+# own, pale straw through the winter under heads of seed a silvery buff, and
+# its plumes in flower a dark purple-brown; the papyrus: its stems a fresh
+# green from brown sheaths, its heads of fine rays a brighter, yellower
+# green; the sedge: its leaves a deep green, a little blue, tawny through the
+# winter, over a dark brown tussock, its spikes dark brown and the topmost
+# yellow with pollen
+reed = "#7d9659"
+reed_straw = "#c6ab78"
+reed_plume = "#6a4a55"
+reed_seed = "#d8ccb6"
+papyrus = "#5c9440"
+papyrus_head = "#8ab34c"
+papyrus_sheath = "#7a5b3b"
+sedge = "#577a47"
+sedge_straw = "#ab9160"
+sedge_tussock = "#58472f"
+sedge_spikes = "#3e3226"
+sedge_flowers = "#b59a42"
+# the salt marsh's glasswort: its plump shoots a fresh yellow-green through the
+# summer, turning crimson-purple as the autumn comes and so into the winter,
+# over a low dark mat of its old stems
+glasswort = "#7d9c45"
+glasswort_red = "#9a3b4f"
+glasswort_mat = "#5a5642"
 
 [fauna]
 # The wild animals (isostate-gen's fauna.rs), which the showcase's real
@@ -1281,6 +1404,240 @@ sloth_bear_chest = "#e6dcc2"
 langur = "#a29d94"
 langur_pale = "#d8d1c0"
 langur_dark = "#1f1c1a"
+# The missing biota's large grazers of the cold and the dry (Lexi, 11
+# December 2026). The Bactrian camel: brown, moulted short and warmer in
+# summer, thick and darker in winter; its long hair (on its humps, its
+# throat, its forearms and its crown) darker still; its muzzle pale
+bactrian = "#8f6d4b"
+bactrian_winter = "#76563a"
+bactrian_wool = "#4f3a29"
+bactrian_pale = "#a88c6c"
+# the dromedary: sandy fawn, its muzzle paler
+dromedary = "#c29a68"
+dromedary_pale = "#d8c09a"
+# the American bison: its hindquarters brown, paler in summer as it sheds;
+# its cape over the head, hump and forelegs near black-brown; the calves
+# red-brown; the horns black
+bison = "#6b4e34"
+bison_winter = "#4b3727"
+bison_cape = "#2b2019"
+bison_calf = "#a5643a"
+bison_horn = "#26211e"
+# the wisent: browner and more of a piece than the bison, its cape and
+# beard a little darker
+wisent = "#6a4d36"
+wisent_winter = "#4f3b2b"
+wisent_cape = "#3d2d22"
+# the musk ox: dark brown, near black, a pale grey-buff saddle and muzzle,
+# cream below the knees; its horns pale (their points the horn colour above)
+musk_ox = "#2c231e"
+musk_ox_saddle = "#a8998a"
+musk_ox_legs = "#d9cfbd"
+musk_ox_horn = "#c2b49a"
+# the guanaco: cinnamon over white, its head grey-black; the vicuña a paler
+# cinnamon, its head its coat's colour
+guanaco = "#b07a4c"
+guanaco_white = "#ebe6dc"
+guanaco_face = "#55504d"
+vicuna = "#c7955d"
+# (the missing biota's third: the big hunters of the north)
+# the grey wolf: grizzled grey over tawny legs, its saddle darker, its face
+# and underparts pale, its tail's tip black; paler and thicker in winter
+wolf = "#8c8478"
+wolf_winter = "#9d978d"
+wolf_saddle = "#4d4740"
+wolf_legs = "#a98e6b"
+wolf_pale = "#e0d9cb"
+wolf_dark = "#221f1c"
+# the brown bear: brown, grizzled paler over its hump and shoulders, its
+# legs darker
+brown_bear = "#5e4128"
+brown_bear_pale = "#a8875d"
+brown_bear_dark = "#2e2118"
+# the American black bear: black, its muzzle tan
+black_bear = "#1b1918"
+black_bear_muzzle = "#9a7550"
+# the puma: tawny grey-brown, white at its muzzle, chin and belly, black at
+# its muzzle's sides, its ears' backs and its tail's tip
+puma = "#a88a68"
+puma_pale = "#e8e0d2"
+puma_dark = "#2a231e"
+# (the missing biota's fourth: the hares and lemmings of the north)
+# the mountain hare (and the arctic hare): grey-brown in summer, white in
+# winter, its tail white and the tips of its ears black the year round
+mountain_hare = "#8a7e6e"
+mountain_hare_winter = "#f1efea"
+mountain_hare_dark = "#1f1b18"
+# the snowshoe hare: rusty grey-brown in summer, its long hind feet pale, and
+# white in winter; the tips of its ears dark the year round
+snowshoe_hare = "#8b6e50"
+snowshoe_hare_winter = "#f3f1ec"
+snowshoe_hare_feet = "#d8cfc0"
+snowshoe_hare_dark = "#2b241f"
+# the brown lemming: chestnut over its back and rump, grey over its head and
+# shoulders
+lemming = "#8c5a33"
+lemming_head = "#7d756b"
+# the Norway lemming: yellow-brown, black over its head and shoulders and in
+# a stripe down its back
+norway_lemming = "#ad8547"
+norway_lemming_black = "#1d1a17"
+# the collared lemming: grey, a black stripe down its back and a rusty
+# collar in summer; white all over in winter
+collared_lemming = "#8e877d"
+collared_lemming_winter = "#f2f0eb"
+collared_lemming_stripe = "#2a2622"
+collared_lemming_collar = "#a5683e"
+# (the missing biota's tenth: the birds)
+# the cranes: the common crane ash grey, its head and neck black, a white
+# stripe down the neck's side, a red crown; its bill horn-grey
+crane = "#8f9497"
+crane_black = "#1e1f21"
+crane_white = "#ecebe7"
+crane_red = "#b8312b"
+crane_bill = "#8c8c7a"
+crane_bill_dark = "#3b3a37"
+# the sandhill crane: stained rusty in summer, grey after its moult
+sandhill_crane = "#8f7660"
+sandhill_crane_winter = "#94979a"
+# the sarus crane: pale grey, its head and upper neck bare and red, its crown
+# grey-green, its legs pink
+sarus = "#a4a8a9"
+sarus_red = "#c2453a"
+sarus_crown = "#a7ad9b"
+sarus_legs = "#c58e85"
+# the demoiselle crane: blue-grey, its tertials' tips dark grey
+demoiselle_crane = "#8f99a4"
+demoiselle_crane_tips = "#4a4f56"
+# the grey crowned crane: slate grey, a white wing panel, golden-brown
+# tertials, a pale grey neck and a crown of golden bristles
+crowned_crane = "#5c6066"
+crowned_crane_white = "#efeee9"
+crowned_crane_tertials = "#93683a"
+crowned_crane_neck = "#b3b5b3"
+crowned_crane_gold = "#d6b25a"
+# the storks: white; the white stork's flight feathers black and its bill and
+# legs red; the marabou's back slate, its bare head and neck pink over a
+# pinker pouch, its bill pale horn and its legs grey-white; the jabiru's neck
+# black over a band of red
+stork_white = "#eeede8"
+stork_black = "#1d1d1e"
+white_stork_red = "#c8432f"
+marabou = "#3c3f45"
+marabou_pink = "#d39d92"
+marabou_pouch = "#d9837d"
+marabou_bill = "#cdc4a6"
+marabou_legs = "#c9c6bf"
+jabiru_red = "#c4392f"
+# the bustards: the great bustard's back golden-brown over a white belly, its
+# head and neck pale blue-grey, the male's breast chestnut, its tail rufous;
+# the kori's grey-brown, its neck grey; their bars and crests black
+great_bustard = "#a77b46"
+great_bustard_neck = "#a9b0b4"
+great_bustard_breast = "#a6633a"
+great_bustard_tail = "#b0703e"
+kori_bustard = "#8c8070"
+kori_bustard_neck = "#9d9d97"
+kori_bustard_legs = "#c6b789"
+bustard_legs = "#8e8573"
+bustard_white = "#efede6"
+bustard_black = "#232120"
+bustard_bill = "#7d7568"
+# the houbara: sandy buff, its neck grey-buff
+houbara = "#c7ab7c"
+houbara_neck = "#b9ad96"
+# the rheas: the greater grey-brown, black at the foot of its neck, its legs
+# grey; the lesser brown, spotted white; the emu shaggy dark brown, its neck
+# and head darker, its throat bare and blue-grey
+rhea = "#8e8678"
+rhea_neck = "#9a9285"
+rhea_black = "#2a2725"
+rhea_legs = "#8b8579"
+lesser_rhea = "#86705a"
+lesser_rhea_neck = "#8f7d69"
+lesser_rhea_spots = "#e7e2d8"
+emu = "#5b5045"
+emu_neck = "#3e3934"
+emu_throat = "#7f91a3"
+emu_legs = "#7c786f"
+# the wild turkey: the tom dark bronze, his wings barred white, his tail
+# tipped chestnut-buff, his bare head blue and his wattle red, his beard black;
+# the hen brown, her head grey-blue
+turkey = "#4b3d2e"
+turkey_hen = "#6c5741"
+turkey_tip = "#ae895b"
+turkey_wing = "#2a2520"
+turkey_bar = "#e2ddd2"
+turkey_head = "#a3bbd2"
+turkey_hen_head = "#8e9aa6"
+turkey_red = "#c22f2a"
+turkey_beard = "#1c1a18"
+turkey_bill = "#b8a993"
+turkey_legs = "#c18272"
+# the fowl's red comb, wattles and face, white ears and face stripes, legs and
+# bills
+fowl_red = "#c4271f"
+fowl_white = "#f0eee8"
+fowl_legs = "#8a8378"
+fowl_bill = "#c9bba0"
+# the common pheasant: the cock copper-chestnut, his flanks golden, his rump
+# grey-green, his head dark green over a white collar, his tail buff barred
+# black; the hen mottled buff-brown
+pheasant = "#a5552a"
+pheasant_flank = "#c58a3c"
+pheasant_rump = "#7d8a6b"
+pheasant_green = "#1f3e30"
+pheasant_collar = "#efede7"
+pheasant_tail = "#9b7b50"
+pheasant_hen = "#a28762"
+# the Indian peafowl: the peacock's neck and breast blue, his back barred
+# buff, his primaries chestnut, his train bronze-green, its eyes dark blue;
+# the peahen brown, her lower neck green
+peacock_blue = "#1f4fa1"
+peacock_back = "#7f7a55"
+peacock_bar = "#3a3424"
+peacock_chestnut = "#a5642f"
+peacock_train = "#3f6b3b"
+peacock_eye = "#1b2d66"
+peahen = "#7b6750"
+peahen_green = "#3d6a4b"
+peafowl_legs = "#8f8270"
+# the red junglefowl: the cock's hackles golden-orange, his back and wings
+# dark red, his saddle orange, his breast black and his tail black-green; the
+# hen brown, her neck golden-brown
+junglefowl = "#7a2f1b"
+junglefowl_hackles = "#d78f2e"
+junglefowl_wing = "#6b2717"
+junglefowl_saddle = "#c86a2a"
+junglefowl_black = "#1b1f1b"
+junglefowl_tail = "#1f3329"
+junglefowl_hen = "#806349"
+junglefowl_hen_neck = "#a3793f"
+# the beaver: rich brown, its legs, its feet and its small ears near black, its
+# flat paddle of a tail black and scaly
+beaver = "#5e3c24"
+beaver_dark = "#2e2119"
+beaver_tail = "#26221f"
+# the ring-tailed lemur: grey with a wash of brown above, white beneath and on
+# its face, its crown dark grey, black about its eyes and on its muzzle, and its
+# tail ringed black and white
+ring_tailed_lemur = "#8d857b"
+ring_tailed_lemur_white = "#e6e2da"
+ring_tailed_lemur_black = "#1d1b1a"
+ring_tailed_lemur_crown = "#58524d"
+# the brown lemur: brown, its face and muzzle near black, its cheeks' ruff
+# pale cream
+brown_lemur = "#6f5843"
+brown_lemur_face = "#2a2522"
+brown_lemur_cheeks = "#c2b095"
+# the huemul: grey-brown, a little greyer in its long winter coat, the black of
+# its muzzle and the Y up its face, white at its throat and under its tail
+huemul = "#6e5f4b"
+huemul_winter = "#6c665c"
+huemul_mark = "#24201d"
+huemul_white = "#ddd6c7"
+# the pudú: red-brown
+pudu = "#7a4a2e"
 
 [water]
 river = "#5d9fc4"

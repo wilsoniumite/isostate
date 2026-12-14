@@ -397,7 +397,10 @@
 # months (living.rs `Place::bloom`). One drawn with its fruit (the date palm's
 # dates) says when it is in fruit, the higher first: as the months cool through
 # those temperatures, from the summer's warmest, and later on colder land,
-# which the summer's warmth takes the longer to ripen.
+# which the summer's warmth takes the longer to ripen. Either may say "in the
+# rains", out all through them, outside its place's dry season, or "as the
+# rains come", out as fast as its place's ground fills with the water to grow
+# in, as a flower of the ground may (`Place::shows`).
 #
 # For now a plant that would be fewer than one in twenty of what grows on a
 # kind of ground is left out of that ground (living.rs `RARE`), and an animal
@@ -415,6 +418,33 @@
 # the water, but no holly, aspen or rowan; and Ouro Preto keeps all eight of
 # its own, each only where it is common. The rest below are kept here as they
 # are, and come back as they were when those two are set to nought.
+#
+# A plant of the woods' floor (`in = "woods"`, as a flower's) takes no slot of
+# its own: it stands under a tree that makes a woods' floor (a broadleaf, a
+# conifer or an evergreen; not a heath's shrub or a mangrove), one to a tree at
+# most and beside its trunk, by its chance of a kind of ground (`sites`) times
+# that ground's share of woods' floor (living.rs `FLOOR`), and is judged rare
+# among the woods' floor's plants alone (living.rs `Catalogue::under_kept`).
+# So a hazel under one oak in four is kept however many oaks there are, and the
+# trees keep all their slots. `in = "open"` is a flower's alone.
+#
+# A plant drawn as a form that sheds its leaves (isostate-gen flora.rs
+# `Form::sheds`) may keep them the year round as a row of its own
+# (`evergreen`, the share of its stands that do: living.rs `Plant::keeps`; Lexi,
+# 12 December 2026, Considering 5 of her lists): the Christmas, the sword and
+# the hard ferns are drawn as the wood fern, whose fronds lie dead through the
+# winter, and keep theirs green, and a row of evergreen and shedding ferns
+# together keeps as many as are evergreen. Only the drawing reads it; a form
+# that keeps its own may not say it.
+#
+# And one that sheds them in its place's dry season may say how much water the
+# ground holds where its roots reach (`roots`, mm; living.rs `Plant::roots`,
+# Pink 3 in Lexi's notes): a tree whose roots reach a deeper store than the
+# metre of loam the place's year is read by (100 mm, `Leafing::STORE`) holds
+# its leaves the longer into the dry season, and comes out again the later,
+# once the rains have filled the deeper ground: Tadoba's teak, turning from
+# November and bare from the end of February, where the kulu on the ridges'
+# thin soil is bare from November. Only the drawing reads it, as `evergreen`.
 
 # The lowlands' rainforest of the Old World's tropics, the dipterocarps of
 # Singapore's: the Amazon has its own (Manaus's, at the end), and so names
@@ -2568,7 +2598,24 @@ turf = 0.15
 # A flower that carpets the ground in its season: where its climate suits it
 # (the same limits as a plant's) and its `realms` are the place's (as an
 # animal's), it covers its share of each kind of ground (`sites`), in drifts,
-# while the months warm through `blooms` (°C). Its colour is the look file's
+# while the months warm through `blooms` (°C), the lower first; or, the higher
+# first, while they cool through them, as the late summer's flowers do, and
+# either only as far as its ground has the water to grow in (living.rs
+# `Place::water_on`: the rock, the dry and the fresh ground as the months have
+# it, the moist, the wet and the shore as a desert's floodplain does too), so
+# that the Cape's spring flowers, out in its wet winter's end, are not out in
+# Johannesburg's dry one, though its months warm as the Cape's do; or
+# with `blooms = "as the rains come"` as fast as its place's ground fills with
+# the water to grow in (living.rs `Place::rains_come`), as the savanna's
+# lilies and morning glories come up out of the dry ground with the first good
+# rains, the semi-desert's as its little rain wets the ground, and none where
+# the ground has the water the year round or never any. It
+# covers its share of all of each kind of ground, or with `in = "woods"` of its
+# woods' floor alone (the spring's flowers of the broadleaf woods, which
+# flower before the leaves close over them), or with `in = "open"` of its open
+# ground's living grass alone (the meadows' and the steppe's). A place's year
+# has the first three flowers of these that live there, each in drifts of its
+# own and in its own weeks. Its colour is the look file's
 # ([ground_cover.flowers]). The bluebell carpets the floor of the broadleaf
 # woods of Britain and the Atlantic's edge of Europe in April and May, as the
 # months warm through 8 to 13 °C, before the trees' leaves close over it:
@@ -5424,7 +5471,8 @@ warmest = [2, 10]
 # bare branches through February and March (from 22.5 °C to 30 at Tadoba's
 # months: the middle of January to the end of March), its white cotton
 # after. Of the valleys' fresh soil and the streams', few, standing over the
-# forest round it.
+# forest round it. Its roots reach 300 mm of water (`roots`), so that at
+# Tadoba it is bare from about the 20th of January.
 [[plant]]
 name = "semal"
 form = "semal"
@@ -5436,6 +5484,7 @@ coldest = [10, 99]
 wetness = [0.5, 99]
 dry_months = [2, 8]
 blooms = [22.5, 30]
+roots = 300
 
 # The teak (Tectona grandis), the dry forest's own, 20 to 30 m on the
 # valleys' deep soil and 12 to 20 on the plateaus': a straight stem in pale
@@ -5444,7 +5493,9 @@ blooms = [22.5, 30]
 # to the rains, when the floor under it is its dry leaves; its small white
 # flowers in big sprays over its crown from July to September (`blooms`,
 # "in the rains"). The densest tree of the park, the most of the plateaus'
-# and the valleys', fewer on the steep dry slopes.
+# and the valleys', fewer on the steep dry slopes. Its roots reach 400 mm of
+# water (`roots`), so that at Tadoba it turns at the start of November, is
+# bare from the end of February, and out again by the middle of July.
 [[plant]]
 name = "teak"
 form = "teak"
@@ -5456,13 +5507,15 @@ coldest = [13, 99]
 wetness = [0.45, 1.6]
 dry_months = [3, 8]
 blooms = "in the rains"
+roots = 400
 
 # The mixed forest's trees: the ain or saja (Terminalia elliptica), its
 # dark bark cracked in squares, a crocodile's; the dhaura (Anogeissus
 # latifolia), copper-red before its leaves fall; the bija (Pterocarpus
 # marsupium) and the haldu (Haldina cordifolia); 15 to 30 m, a dark stem
 # forking into a spreading crown of dark leaves, bare from March to the
-# rains. Teak's companions on every ground but the rock.
+# rains. Teak's companions on every ground but the rock. Their roots reach
+# 450 mm of water (`roots`): at Tadoba bare from the start of March.
 [[plant]]
 name = "ain, dhaura and bija"
 form = "ain"
@@ -5473,6 +5526,7 @@ realms = ["india"]
 coldest = [12, 99]
 wetness = [0.4, 1.6]
 dry_months = [3, 9]
+roots = 450
 
 # The streams' and the lake's trees: the arjun (Terminalia arjuna), its
 # smooth bark pale grey-white on buttresses, and the jamun (Syzygium
@@ -5496,7 +5550,10 @@ dry_months = [2, 9]
 # dense, round, dark crown; bare briefly in March, its new leaves copper,
 # and its cream, sweet flowers falling at night through March and April,
 # which the sloth bears and the villages gather. Left standing where the
-# villages' fields were (the meadows) and in the valleys.
+# villages' fields were (the meadows) and in the valleys. Its roots reach
+# 450 mm of water (`roots`), so that it holds its leaves through the cool
+# season and is bare from March; its new leaves wait for the rains here, as a
+# tree's year has them come out as the ground fills.
 [[plant]]
 name = "mahua"
 form = "mahua"
@@ -5507,6 +5564,7 @@ realms = ["india"]
 coldest = [12, 99]
 wetness = [0.4, 1.6]
 dry_months = [4, 9]
+roots = 450
 
 # The rocky ridges' trees: the kulu, the ghost tree (Sterculia urens), its
 # bark smooth and white to pink, peeling in sheets, bare from November to
@@ -5547,7 +5605,8 @@ dry_months = [4, 9]
 # January, and orange-scarlet all over with its flowers on the bare branches
 # for six to eight weeks from February into April ("entire forests look
 # ablaze"; 25 °C to 32.5 at Tadoba's months). Of the open ground, the
-# meadows' edges and the waterlogged clay.
+# meadows' edges and the waterlogged clay. Its roots reach 300 mm of water
+# (`roots`): at Tadoba bare from about the 20th of January.
 [[plant]]
 name = "palash"
 form = "palash"
@@ -5559,6 +5618,7 @@ coldest = [10, 99]
 wetness = [0.3, 1.6]
 dry_months = [3, 9]
 blooms = [25, 32.5]
+roots = 300
 
 # The bamboo, the solid or male bamboo (Dendrocalamus strictus): clumps of
 # thin culms 8 to 15 m, arching out, feathery with small leaves, which go
@@ -5566,7 +5626,8 @@ blooms = [25, 32.5]
 # between the trees on the plateaus, the slopes and the valleys ("mainly on
 # the hills in association with teak"), a few on the rock and the shores;
 # the most of the gaur's and the sambar's food. Under the trees in the real
-# forest, beside them here.
+# forest, beside them here. Its roots reach 450 mm of water (`roots`): at
+# Tadoba its leaves fall from the start of March, the hot season.
 [[plant]]
 name = "bamboo"
 form = "bamboo"
@@ -5577,6 +5638,7 @@ realms = ["india"]
 coldest = [10, 99]
 wetness = [0.4, 1.8]
 dry_months = [3, 9]
+roots = 450
 
 # Tadoba's animals: of the tiger's prey, the gaur, the sambar, the chital
 # and the wild boar (the Sundarbans', above), and the grey langur; and the
