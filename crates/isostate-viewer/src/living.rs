@@ -319,7 +319,7 @@ pub enum Habit {
     /// Tarim's, the saltcedar over the floodplain's grass and the desert's earth, and the saxaul on
     /// its earth and sand; and the wormwoods and the sagebrush over the steppe's grass and the cold
     /// desert's earth; and the wet ground's reeds, papyrus and sedges, as Svalbard's cottongrass,
-    /// over the marsh's own floor
+    /// over the marsh's own floor, and the glasswort over the salt marsh's
     Open,
     /// a mangrove: it stands in the mud the salt tides cover and leave, its roots up out of it to
     /// breathe, and the mud is its floor on any kind of ground; it grows only where the tides come
@@ -387,8 +387,8 @@ pub fn habit(form: Form) -> Habit {
         Form::Treelet | Form::Heliconia | Form::GroveBamboo => Habit::Evergreen,
         Form::DwarfBamboo => Habit::Heath,
         // the wet ground's reeds, papyrus and sedges, their floor the marsh's own, as the
-        // cottongrass's
-        Form::Reed | Form::Papyrus | Form::Sedge => Habit::Open,
+        // cottongrass's; and the glasswort, the salt marsh's, over its own
+        Form::Reed | Form::Papyrus | Form::Sedge | Form::Glasswort => Habit::Open,
         Form::Sundari | Form::Keora | Form::Baen | Form::Gewa | Form::Golpata | Form::Hental | Form::Goran => Habit::Mangrove,
     }
 }

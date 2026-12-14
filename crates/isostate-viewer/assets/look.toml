@@ -1085,6 +1085,12 @@ sedge_straw = "#ab9160"
 sedge_tussock = "#58472f"
 sedge_spikes = "#3e3226"
 sedge_flowers = "#b59a42"
+# the salt marsh's glasswort: its plump shoots a fresh yellow-green through the
+# summer, turning crimson-purple as the autumn comes and so into the winter,
+# over a low dark mat of its old stems
+glasswort = "#7d9c45"
+glasswort_red = "#9a3b4f"
+glasswort_mat = "#5a5642"
 
 [fauna]
 # The wild animals (isostate-gen's fauna.rs), which the showcase's real
@@ -1610,6 +1616,31 @@ junglefowl_black = "#1b1f1b"
 junglefowl_tail = "#1f3329"
 junglefowl_hen = "#806349"
 junglefowl_hen_neck = "#a3793f"
+# the beaver: rich brown, its legs, its feet and its small ears near black, its
+# flat paddle of a tail black and scaly
+beaver = "#5e3c24"
+beaver_dark = "#2e2119"
+beaver_tail = "#26221f"
+# the ring-tailed lemur: grey with a wash of brown above, white beneath and on
+# its face, its crown dark grey, black about its eyes and on its muzzle, and its
+# tail ringed black and white
+ring_tailed_lemur = "#8d857b"
+ring_tailed_lemur_white = "#e6e2da"
+ring_tailed_lemur_black = "#1d1b1a"
+ring_tailed_lemur_crown = "#58524d"
+# the brown lemur: brown, its face and muzzle near black, its cheeks' ruff
+# pale cream
+brown_lemur = "#6f5843"
+brown_lemur_face = "#2a2522"
+brown_lemur_cheeks = "#c2b095"
+# the huemul: grey-brown, a little greyer in its long winter coat, the black of
+# its muzzle and the Y up its face, white at its throat and under its tail
+huemul = "#6e5f4b"
+huemul_winter = "#6c665c"
+huemul_mark = "#24201d"
+huemul_white = "#ddd6c7"
+# the pudú: red-brown
+pudu = "#7a4a2e"
 
 [water]
 river = "#5d9fc4"

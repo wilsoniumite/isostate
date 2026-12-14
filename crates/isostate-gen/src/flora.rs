@@ -167,6 +167,11 @@
 //! a thicket of thin canes to the waist or the chest, each with a fan of broad leaves at its top
 //! spread out like a hand.
 //!
+//! And the eleventh, the glasswort of the salt marshes and the salt flats (the glassworts and the
+//! samphires of the coasts and of the salt lakes' shores inland, the world over): a low patch of
+//! upright, jointed, leafless shoots over a mat of its old stems, green through the summer,
+//! orange and red in the autumn and dull crimson-purple through the winter.
+//!
 //! Which of them grows where is not decided here: the viewer's catalogue of
 //! living things (`isostate-viewer/assets/living.toml`, `living.rs`) reads a
 //! place's climate and names a form by its `name` (Lexi, 4 December 2026: a
@@ -541,10 +546,17 @@ pub enum Form {
     /// tawny straw through the winter, fallen lower; and in the spring a few stems standing out of
     /// it, each with its spikes, the topmost yellow with its pollen and a dark one under it
     Sedge,
+    /// a glasswort, the salt marsh's (Salicornia and Sarcocornia, the glassworts and the
+    /// samphires of the coasts' marshes and of the salt lakes' shores inland the world over; the
+    /// samphires of Australia's, Tecticornia, drawn as them): a low patch of thirteen to fifteen
+    /// upright shoots, jointed and leafless, every other one with two lower ones beside it, to a
+    /// third of a metre at size 1, over a mat of its old stems; fresh green through the summer,
+    /// turning orange and red in the autumn, and through the winter dull crimson-purple
+    Glasswort,
 }
 
 impl Form {
-    pub const ALL: [Form; 101] = [
+    pub const ALL: [Form; 102] = [
         Form::Oak,
         Form::Pine,
         Form::RainforestGiant,
@@ -646,6 +658,7 @@ impl Form {
         Form::Reed,
         Form::Papyrus,
         Form::Sedge,
+        Form::Glasswort,
     ];
 
     /// The name the catalogue knows it by.
@@ -752,6 +765,7 @@ impl Form {
             Form::Reed => "reed",
             Form::Papyrus => "papyrus",
             Form::Sedge => "sedge",
+            Form::Glasswort => "glasswort",
         }
     }
 
@@ -801,6 +815,7 @@ impl Form {
                 | Form::WoodFern
                 | Form::Reed
                 | Form::Sedge
+                | Form::Glasswort
         )
     }
 
@@ -2934,6 +2949,37 @@ pub fn plant(green: &mut Greenery, site: &Site, pl: &Plant, pal: &Palette) {
                 green.blossom.beam(top - stem * 0.58, top - stem * 0.3, 0.0028 * s, dark);
             }
         }
+        Form::Glasswort => {
+            // the glasswort: a low mat of its old stems over the mud, the year round
+            // (`evergreen`); over it thirteen to fifteen upright shoots spread over the patch, the
+            // middle ones the tallest, and every other one with two lower ones beside it, each a
+            // slim spire, as its jointed, leafless stems taper to their tips; fresh green through
+            // the summer (`leaves`, which the autumn's tint turns orange and red, as the marshes'
+            // turn), and through the winter the same shoots dull crimson-purple, as the perennial
+            // glassworts stand through it (`bare`)
+            let c = var(*f.glasswort, 4.7);
+            let (red, mat) = (*f.glasswort_red, *f.glasswort_mat);
+            green.evergreen.ball(p + Vec3::Y * 0.0002 * s, GLASSWORT_PATCH * 1.05 * s, 0.0006 * s, 7, 2, mat, t);
+            let n = 13 + (pl.tint * 7.0) as usize % 3;
+            for i in 0..n {
+                let a = t + i as f32 * 2.4;
+                let (out, side) = (Vec3::new(a.cos(), 0.0, a.sin()), Vec3::new(-a.sin(), 0.0, a.cos()));
+                let r = GLASSWORT_PATCH * ((i as f32 + 0.5) / n as f32).sqrt();
+                let foot = p + out * r * s;
+                let high = (0.0032 - 0.001 * r / GLASSWORT_PATCH + 0.0005 * (pl.tint * 7.0 + i as f32 * 0.37).fract()) * s;
+                let k = 0.92 + 0.05 * (i % 3) as f32;
+                let mut shoot = |at: Vec3, w: f32, h: f32| {
+                    green.leaves.frustum_turned(at, w, 0.0, h, 4, a, 0.0005 * s, shade(c, k), None);
+                    green.bare.frustum_turned(at, w, 0.0, h, 4, a, 0.0005 * s, shade(red, k), None);
+                };
+                shoot(foot, 0.0019 * s, high);
+                if i % 2 == 0 {
+                    for sgn in [-1.0, 1.0] {
+                        shoot(foot + side * sgn * 0.0015 * s, 0.0017 * s, high * (0.6 + 0.05 * sgn));
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -2942,6 +2988,9 @@ const REED_PATCH: f32 = 0.0095;
 
 /// How high the sedge's tussock stands, at size 1, where its leaves come out.
 const SEDGE_TUSSOCK: f32 = 0.0022;
+
+/// How far from its middle the glasswort's patch reaches, at size 1 (half a metre).
+const GLASSWORT_PATCH: f32 = 0.0055;
 
 /// The treelet's stem, at size 1: how high its top is (six metres).
 const TREELET_TOP: f32 = 0.06;
@@ -3164,6 +3213,8 @@ mod tests {
                 Form::Reed => assert!((0.022..0.04).contains(&tall), "{} is {tall} tall", form.name()),
                 Form::Papyrus => assert!((0.03..0.055).contains(&tall), "{} is {tall} tall", form.name()),
                 Form::Sedge => assert!((0.006..0.012).contains(&tall), "{} is {tall} tall", form.name()),
+                // (the salt marsh's glasswort, to the shin or the knee)
+                Form::Glasswort => assert!((0.0025..0.0045).contains(&tall), "{} is {tall} tall", form.name()),
                 // (the Serengeti's small ones: the whistling thorn, two to four metres, and the
                 // corkwood, to six, as high as an umbrella thorn's lowest limbs)
                 // (the Tarim's saxaul, two to five metres)
@@ -3497,6 +3548,23 @@ mod tests {
         assert!(head[0] / head[1] > stem[0] / stem[1]);
         let (leaf, spikes, pollen) = (*f.sedge, *f.sedge_spikes, *f.sedge_flowers);
         assert!(light(spikes) < light(leaf) && pollen[0] > pollen[2] && pollen[1] > pollen[2]);
+    }
+
+    #[test]
+    fn the_glasswort_is_a_low_patch_green_in_the_summer_and_red_through_the_winter() {
+        let pal = Palette::standard();
+        // its shoots wider every way than twice their height and lower than the sedge's leaves;
+        // its winter's shoots as tall as its summer's, its mat low under them; its summer's colour
+        // green and its winter's red
+        let g = built(Form::Glasswort, &pal);
+        let (lo, hi) = g.leaves.bounds().unwrap();
+        let (_, whi) = g.bare.bounds().unwrap();
+        let (_, mhi) = g.evergreen.bounds().unwrap();
+        let (_, shi) = built(Form::Sedge, &pal).leaves.bounds().unwrap();
+        assert!((hi.x - lo.x).min(hi.z - lo.z) > 2.0 * hi.y && hi.y < shi.y, "{lo:?} {hi:?}, the sedge's leaves to {}", shi.y);
+        assert!((whi.y - hi.y).abs() < 1e-6 && mhi.y < 0.3 * hi.y, "its winter's to {}, its mat to {}, its summer's to {}", whi.y, mhi.y, hi.y);
+        let (green, red) = (*pal.flora.glasswort, *pal.flora.glasswort_red);
+        assert!(green[1] > green[0] && red[0] > 1.5 * red[1]);
     }
 
     /// A plant of a form drawn as the tests draw it: of size 1, its tint and turn the same.

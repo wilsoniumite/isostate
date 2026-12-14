@@ -427,6 +427,9 @@ pub struct Flora {
     pub sedge_tussock: Colour,
     pub sedge_spikes: Colour,
     pub sedge_flowers: Colour,
+    pub glasswort: Colour,
+    pub glasswort_red: Colour,
+    pub glasswort_mat: Colour,
 }
 
 /// The wild animals' coats (fauna.rs).
@@ -767,6 +770,21 @@ pub struct Fauna {
     pub junglefowl_tail: Colour,
     pub junglefowl_hen: Colour,
     pub junglefowl_hen_neck: Colour,
+    pub beaver: Colour,
+    pub beaver_dark: Colour,
+    pub beaver_tail: Colour,
+    pub ring_tailed_lemur: Colour,
+    pub ring_tailed_lemur_white: Colour,
+    pub ring_tailed_lemur_black: Colour,
+    pub ring_tailed_lemur_crown: Colour,
+    pub brown_lemur: Colour,
+    pub brown_lemur_face: Colour,
+    pub brown_lemur_cheeks: Colour,
+    pub huemul: Colour,
+    pub huemul_winter: Colour,
+    pub huemul_mark: Colour,
+    pub huemul_white: Colour,
+    pub pudu: Colour,
 }
 
 #[derive(Deserialize, Clone, Debug)]
