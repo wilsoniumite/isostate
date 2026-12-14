@@ -332,6 +332,9 @@ pub struct Quantities {
     pub unreached: u32,
     pub turned: f32,
     pub curve: f32,
+    /// The search's sum along the course, hand-months (`finder::Sought::sum`;
+    /// for the tests and the measure, never recorded).
+    pub sum: f32,
 }
 
 /// One link's course: from the point of the link's own cell (`c` of `c * 4 + slot`) to its neighbour's.
@@ -778,6 +781,7 @@ fn lay_link(st: &mut State, l: usize, year: i16, lp: f32, radius: Option<f32>, b
     let course = match graded {
         Some(g) => {
             let mut q = quantities(st, &g, got.g);
+            q.sum = got.sum;
             if let Some(bk) = &bank {
                 bank_quantities(&mut q, &g, bk);
                 if std::env::var_os("ISOSTATE_RAIL_TIMES").is_some() {
