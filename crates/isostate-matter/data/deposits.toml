@@ -26,8 +26,33 @@
 #   right within a factor of a few: they matter only where a deposit binds.
 
 #
-# The numbers were written from the standard tables named here as they were remembered, not read from them, and are not yet checked against them line by line.
+# What was read (the field `read` of each entry; docs/designs/matter-sources.md and data/SOURCES.md):
+#   The numbers were written from the tables the source codes above name, as they were remembered,
+#   not read from them. On 11 December 2026 (some on the 14th) a sample of rows was read against open
+#   witnesses, and every row's mark says whether it was read and against what. Its first word is one of:
+#     ~             unread: nobody has read this row against a source. This ~ stands alone and is not
+#                   the ~ of the source codes, which marks a number as estimated: an estimate can be
+#                   read, and an unread number can come from a good table
+#     confirmed     every property read agrees with its witness (within 5 per cent, or the stated tolerance)
+#     corrected     a witness showed a property wrong, and the value read is written here
+#     held          a witness showed a property wrong, but the value read breaks a test of matter's,
+#                   so matter's value stands for now (counted as corrected)
+#     source-wrong  a first witness disagreed and a second showed that witness wrong: matter's value stands
+#     unchecked     read for, and no open witness found or opened (the value stands)
+#   Then fields, separated by spaces (P a property, by its column or field name; W a witness's code):
+#     of=P+P        the properties read (absent: the row as a whole)
+#     by=W+W        the witnesses read      on=DATE  the day read, where it is not the head's
+#     fixed=P+P     the properties corrected (or held)    value=P:V  for held: the value read
+#     wrong=P:W/W   the property a witness got wrong: the witness that disagreed / the one that decides
+#     notfound=P+P  the properties read for and not found (in a row read otherwise)
+#     was=P:V       the old value, where the table has no note column
+#   and the old value of a corrected property is kept in a comment on its line, 'was ...'.
+# Witnesses (codes of their own, never a source code):
+#   USGS   other reports and data of the U.S. Geological Survey, https://pubs.usgs.gov, each named in data/SOURCES.md
+#   BOOK   books and reports out of copyright (archive.org, Project Gutenberg, Wikisource, Grace's Guide), each named in data/SOURCES.md
+# read 2026-12-11: confirmed 1, corrected 12, source-wrong 0, unchecked 7, unread 44
 [[deposit]]
+read = "~"
 name = "porphyry copper"
 method = "open_pit"
 depth_m = [0, 1500]
@@ -40,6 +65,7 @@ water = 0.5
 src = "G"
 
 [[deposit]]
+read = "~"
 name = "volcanogenic massive sulfide"
 method = "underground"
 depth_m = [0, 1200]
@@ -52,10 +78,11 @@ water = 1.0
 src = "G"
 
 [[deposit]]
+read = "corrected of=tonnage_mt+minerals by=USGS fixed=tonnage_mt"
 name = "sediment-hosted copper"
 method = "underground"
 depth_m = [100, 1200]
-tonnage_mt = 100
+tonnage_mt = 22  # was 100
 element = "Cu"
 share = 0.8e-4
 minerals = [["chalcocite", 0.015], ["bornite", 0.01], ["chalcopyrite", 0.005], ["galena", 0.004], ["sphalerite", 0.004]]
@@ -64,6 +91,7 @@ water = 1.0
 src = "G"
 
 [[deposit]]
+read = "~"
 name = "copper belt cobalt and copper"
 method = "open_pit"
 depth_m = [0, 800]
@@ -76,6 +104,7 @@ water = 1.0
 src = "~G"
 
 [[deposit]]
+read = "~"
 name = "oxidised copper"
 method = "open_pit"
 depth_m = [0, 60]
@@ -88,6 +117,7 @@ water = 0.0
 src = "~G"
 
 [[deposit]]
+read = "unchecked notfound=tonnage_mt+minerals"
 name = "native copper in basalt"
 method = "underground"
 depth_m = [0, 1500]
@@ -100,6 +130,7 @@ water = 0.5
 src = "G"
 
 [[deposit]]
+read = "~"
 name = "banded iron formation"
 method = "open_pit"
 depth_m = [0, 500]
@@ -112,18 +143,20 @@ water = 0.2
 src = "G"
 
 [[deposit]]
+read = "held of=minerals by=BOOK+USGS fixed=minerals value=minerals:siderite:0.69 notfound=tonnage_mt"
 name = "ironstone of the coal measures"
 method = "underground"
 depth_m = [0, 600]
 tonnage_mt = 20
 element = "Fe"
 share = 0.1e-4
-minerals = [["siderite", 0.55]]
+minerals = [["siderite", 0.55]]  # read 0.69 (Fe 30 per cent), held: the books test at 1750 breaks with it
 gangue = [["kaolinite", 0.2], ["quartz", 0.1], ["calcite", 0.05], ["bituminous coal (dry and ash-free)", 0.05], ["chamosite", 0.05]]
 water = 2.0
 src = "~G"
 
 [[deposit]]
+read = "~"
 name = "oolitic ironstone"
 method = "open_pit"
 depth_m = [0, 200]
@@ -136,10 +169,11 @@ water = 0.5
 src = "~G"
 
 [[deposit]]
+read = "corrected of=minerals+tonnage_mt by=USGS fixed=minerals+tonnage_mt"
 name = "titaniferous magnetite"
 method = "open_pit"
 depth_m = [0, 500]
-tonnage_mt = 100
+tonnage_mt = 160  # was 100
 element = "V"
 share = 2.0e-4
 minerals = [["titanomagnetite", 0.45], ["ilmenite", 0.1]]
@@ -148,6 +182,7 @@ water = 0.2
 src = "G"
 
 [[deposit]]
+read = "~"
 name = "magmatic nickel sulfide"
 method = "underground"
 depth_m = [0, 2000]
@@ -160,6 +195,7 @@ water = 0.5
 src = "G"
 
 [[deposit]]
+read = "~"
 name = "nickel laterite"
 method = "open_pit"
 depth_m = [0, 60]
@@ -172,18 +208,20 @@ water = 0.0
 src = "G"
 
 [[deposit]]
+read = "corrected of=minerals+tonnage_mt by=USGS fixed=minerals+tonnage_mt"
 name = "layered intrusion chromite and platinum reef"
 method = "underground"
 depth_m = [0, 2000]
-tonnage_mt = 500
+tonnage_mt = 35  # was 500
 element = "Pt"
 share = 2.0e-4
-minerals = [["chromite", 0.45], ["pentlandite", 0.003], ["cooperite", 0.000004], ["braggite", 0.000003], ["laurite", 0.000001], ["sperrylite", 0.000001]]
+minerals = [["chromite", 0.45], ["pentlandite", 0.003], ["cooperite", 0.00000116], ["braggite", 0.00000087], ["laurite", 0.000001], ["sperrylite", 0.00000029]]  # was cooperite 0.000004, braggite 0.000003, sperrylite 0.000001
 gangue = [["enstatite", 0.6], ["anorthite", 0.4]]
 water = 0.5
 src = "~G"
 
 [[deposit]]
+read = "~"
 name = "podiform chromite"
 method = "underground"
 depth_m = [0, 500]
@@ -196,6 +234,7 @@ water = 0.5
 src = "G"
 
 [[deposit]]
+read = "~"
 name = "bauxite"
 method = "open_pit"
 depth_m = [0, 30]
@@ -208,6 +247,7 @@ water = 0.0
 src = "G"
 
 [[deposit]]
+read = "~"
 name = "gold placer"
 method = "placer"
 depth_m = [0, 30]
@@ -220,6 +260,7 @@ water = 0.0
 src = "G"
 
 [[deposit]]
+read = "~"
 name = "tin placer"
 method = "placer"
 depth_m = [0, 40]
@@ -232,6 +273,7 @@ water = 0.0
 src = "G"
 
 [[deposit]]
+read = "~"
 name = "heavy mineral sands"
 method = "placer"
 depth_m = [0, 50]
@@ -244,18 +286,20 @@ water = 0.0
 src = "G"
 
 [[deposit]]
+read = "corrected of=tonnage_mt+minerals by=USGS fixed=tonnage_mt+minerals"
 name = "lode tin"
 method = "underground"
 depth_m = [0, 1000]
-tonnage_mt = 5
+tonnage_mt = 0.24  # was 5
 element = "Sn"
 share = 1.0e-4
-minerals = [["cassiterite", 0.01], ["wolframite", 0.001], ["chalcopyrite", 0.005], ["stannite", 0.0005]]
+minerals = [["cassiterite", 0.0162], ["wolframite", 0.0016], ["chalcopyrite", 0.0081], ["stannite", 0.0008]]  # was cassiterite 0.01, wolframite 0.001, chalcopyrite 0.005, stannite 0.0005
 gangue = [["arsenopyrite", 0.01], ["topaz", 0.05], ["muscovite", 0.15], ["quartz", 0.7], ["fluorite", 0.02]]
 water = 1.0
 src = "G"
 
 [[deposit]]
+read = "~"
 name = "tungsten skarn"
 method = "underground"
 depth_m = [0, 1000]
@@ -268,6 +312,7 @@ water = 0.5
 src = "G"
 
 [[deposit]]
+read = "~"
 name = "tungsten vein"
 method = "underground"
 depth_m = [0, 800]
@@ -280,6 +325,7 @@ water = 0.5
 src = "G"
 
 [[deposit]]
+read = "~"
 name = "lead and zinc in limestone"
 method = "underground"
 depth_m = [0, 800]
@@ -292,6 +338,7 @@ water = 2.0
 src = "G"
 
 [[deposit]]
+read = "~"
 name = "sedimentary exhalative lead, zinc and silver"
 method = "underground"
 depth_m = [0, 1500]
@@ -304,6 +351,7 @@ water = 1.0
 src = "G"
 
 [[deposit]]
+read = "~"
 name = "zinc oxide ore"
 method = "open_pit"
 depth_m = [0, 100]
@@ -316,30 +364,33 @@ water = 0.2
 src = "~G"
 
 [[deposit]]
+read = "corrected of=tonnage_mt+minerals by=USGS fixed=tonnage_mt+minerals"
 name = "silver vein"
 method = "underground"
 depth_m = [0, 1000]
-tonnage_mt = 5
+tonnage_mt = 1.4  # was 5
 element = "Ag"
 share = 1.0e-4
-minerals = [["acanthite", 0.001], ["proustite", 0.0003], ["pyrargyrite", 0.0005], ["native silver", 0.0003], ["galena", 0.03], ["sphalerite", 0.03], ["tetrahedrite", 0.002]]
+minerals = [["acanthite", 0.0000295], ["proustite", 0.0000088], ["pyrargyrite", 0.0000147], ["native silver", 0.0000088], ["galena", 0.03], ["sphalerite", 0.03], ["tetrahedrite", 0.002]]  # was acanthite 0.001, proustite 0.0003, pyrargyrite 0.0005, native silver 0.0003
 gangue = [["quartz", 0.7], ["calcite", 0.1], ["rhodochrosite", 0.02], ["pyrite", 0.03], ["kaolinite", 0.15]]
 water = 1.0
 src = "G"
 
 [[deposit]]
+read = "corrected of=tonnage_mt+minerals by=USGS fixed=tonnage_mt+minerals"
 name = "epithermal gold and silver"
 method = "underground"
 depth_m = [0, 600]
-tonnage_mt = 2
+tonnage_mt = 0.77  # was 2
 element = "Au"
 share = 0.5e-4
-minerals = [["native gold", 0.000005], ["acanthite", 0.0003], ["calaverite", 0.000003], ["auriferous arsenopyrite", 0.003]]
+minerals = [["native gold", 0.00000624], ["acanthite", 0.000126], ["calaverite", 0.00000374], ["auriferous arsenopyrite", 0.00374]]  # was native gold 0.000005, acanthite 0.0003, calaverite 0.000003, auriferous arsenopyrite 0.003
 gangue = [["pyrite", 0.02], ["quartz", 0.7], ["kaolinite", 0.1], ["alunite", 0.05], ["orthoclase", 0.13]]
 water = 0.5
 src = "G"
 
 [[deposit]]
+read = "~"
 name = "orogenic gold"
 method = "underground"
 depth_m = [0, 3000]
@@ -352,6 +403,7 @@ water = 0.5
 src = "G"
 
 [[deposit]]
+read = "~"
 name = "cobalt, nickel, arsenide and silver veins"
 method = "underground"
 depth_m = [0, 800]
@@ -364,6 +416,7 @@ water = 1.0
 src = "G"
 
 [[deposit]]
+read = "~"
 name = "mercury"
 method = "underground"
 depth_m = [0, 500]
@@ -376,6 +429,7 @@ water = 0.5
 src = "G"
 
 [[deposit]]
+read = "~"
 name = "antimony vein"
 method = "underground"
 depth_m = [0, 500]
@@ -388,6 +442,7 @@ water = 0.5
 src = "G"
 
 [[deposit]]
+read = "~"
 name = "molybdenum porphyry"
 method = "open_pit"
 depth_m = [0, 1500]
@@ -400,18 +455,20 @@ water = 0.5
 src = "G"
 
 [[deposit]]
+read = "corrected of=tonnage_mt+minerals by=USGS fixed=tonnage_mt+minerals"
 name = "rare-metal pegmatite"
 method = "open_pit"
 depth_m = [0, 300]
-tonnage_mt = 20
+tonnage_mt = 21  # was 20
 element = "Li"
 share = 0.5e-4
-minerals = [["spodumene", 0.15], ["lepidolite", 0.03], ["petalite", 0.02], ["beryl", 0.005], ["tantalite", 0.0003], ["columbite", 0.0002], ["cassiterite", 0.0005], ["pollucite", 0.002], ["amblygonite", 0.005]]
+minerals = [["spodumene", 0.106], ["lepidolite", 0.021], ["petalite", 0.014], ["beryl", 0.005], ["tantalite", 0.0003], ["columbite", 0.0002], ["cassiterite", 0.0005], ["pollucite", 0.002], ["amblygonite", 0.0035]]  # was spodumene 0.15, lepidolite 0.03, petalite 0.02, amblygonite 0.005
 gangue = [["albite", 0.3], ["quartz", 0.3], ["muscovite", 0.1], ["orthoclase", 0.3]]
 water = 0.2
 src = "G"
 
 [[deposit]]
+read = "~"
 name = "carbonatite"
 method = "open_pit"
 depth_m = [0, 500]
@@ -424,6 +481,7 @@ water = 0.2
 src = "G"
 
 [[deposit]]
+read = "~"
 name = "ion-adsorption clay"
 method = "open_pit"
 depth_m = [0, 20]
@@ -437,6 +495,7 @@ src = "~G"
 note = "the rare earths of these clays are held as ions on the clay, which have no formula: drawn as fine xenotime, an estimate"
 
 [[deposit]]
+read = "~"
 name = "sandstone uranium"
 method = "underground"
 depth_m = [100, 800]
@@ -449,6 +508,7 @@ water = 2.0
 src = "G"
 
 [[deposit]]
+read = "~"
 name = "unconformity uranium"
 method = "underground"
 depth_m = [200, 1000]
@@ -461,6 +521,7 @@ water = 2.0
 src = "G"
 
 [[deposit]]
+read = "~"
 name = "phosphorite"
 method = "open_pit"
 depth_m = [0, 100]
@@ -473,6 +534,7 @@ water = 0.2
 src = "G"
 
 [[deposit]]
+read = "~"
 name = "marine evaporite"
 method = "underground"
 depth_m = [100, 1500]
@@ -485,6 +547,7 @@ water = 0.0
 src = "G"
 
 [[deposit]]
+read = "confirmed of=minerals+tonnage_mt by=USGS"
 name = "lithium brine"
 method = "brine"
 depth_m = [0, 300]
@@ -497,6 +560,7 @@ water = 0.0
 src = "~G"
 
 [[deposit]]
+read = "~"
 name = "sea water"
 method = "sea"
 depth_m = [0, 0]
@@ -510,6 +574,7 @@ src = "~G"
 note = "the sea is not scaled from the crust: its endowment is taken as unbounded (share 0)"
 
 [[deposit]]
+read = "~"
 name = "nitrate caliche"
 method = "open_pit"
 depth_m = [0, 5]
@@ -522,6 +587,7 @@ water = 0.0
 src = "G"
 
 [[deposit]]
+read = "~"
 name = "borate lake beds"
 method = "open_pit"
 depth_m = [0, 300]
@@ -534,6 +600,7 @@ water = 0.2
 src = "G"
 
 [[deposit]]
+read = "~"
 name = "peat bog"
 method = "bog"
 depth_m = [0, 5]
@@ -546,6 +613,7 @@ water = 0.0
 src = "~G"
 
 [[deposit]]
+read = "unchecked notfound=tonnage_mt+minerals"
 name = "lignite field"
 method = "open_pit"
 depth_m = [0, 150]
@@ -559,6 +627,7 @@ src = "~G"
 note = "the coals are taken dry: the water a lignite holds as mined is left out (stated)"
 
 [[deposit]]
+read = "unchecked notfound=tonnage_mt+minerals"
 name = "sub-bituminous coal field"
 method = "open_pit"
 depth_m = [0, 300]
@@ -571,6 +640,7 @@ water = 1.0
 src = "~G"
 
 [[deposit]]
+read = "unchecked notfound=tonnage_mt+minerals"
 name = "bituminous coal field"
 method = "underground"
 depth_m = [0, 1200]
@@ -583,6 +653,7 @@ water = 2.0
 src = "~G"
 
 [[deposit]]
+read = "~"
 name = "anthracite field"
 method = "underground"
 depth_m = [0, 1500]
@@ -595,6 +666,7 @@ water = 2.0
 src = "~G"
 
 [[deposit]]
+read = "~"
 name = "oil shale"
 method = "open_pit"
 depth_m = [0, 300]
@@ -607,6 +679,7 @@ water = 0.5
 src = "~G"
 
 [[deposit]]
+read = "unchecked notfound=tonnage_mt+minerals"
 name = "oil field"
 method = "well"
 depth_m = [500, 4000]
@@ -620,6 +693,7 @@ src = "~G"
 note = "the oil comes up with three or so times its weight of formation water"
 
 [[deposit]]
+read = "unchecked notfound=tonnage_mt+minerals"
 name = "natural gas field"
 method = "well"
 depth_m = [1000, 5000]
@@ -632,10 +706,11 @@ water = 0.0
 src = "~G"
 
 [[deposit]]
+read = "corrected of=tonnage_mt by=USGS fixed=tonnage_mt notfound=minerals"
 name = "limestone"
 method = "quarry"
 depth_m = [0, 100]
-tonnage_mt = 1000
+tonnage_mt = 16  # was 1000
 element = "Ca"
 share = 1.0e-2
 minerals = [["calcite", 0.95]]
@@ -644,6 +719,7 @@ water = 0.0
 src = "~G"
 
 [[deposit]]
+read = "unchecked notfound=tonnage_mt+minerals"
 name = "dolomite rock"
 method = "quarry"
 depth_m = [0, 100]
@@ -656,10 +732,11 @@ water = 0.0
 src = "~G"
 
 [[deposit]]
+read = "corrected of=tonnage_mt+minerals by=USGS fixed=tonnage_mt"
 name = "silica sand"
 method = "quarry"
 depth_m = [0, 50]
-tonnage_mt = 100
+tonnage_mt = 15  # was 100
 element = "Si"
 share = 1.0e-4
 minerals = [["quartz", 0.97]]
@@ -668,10 +745,11 @@ water = 0.0
 src = "~G"
 
 [[deposit]]
+read = "corrected of=tonnage_mt by=USGS fixed=tonnage_mt notfound=minerals"
 name = "fireclay and kaolin"
 method = "quarry"
 depth_m = [0, 50]
-tonnage_mt = 50
+tonnage_mt = 19  # was 50
 element = "Al"
 share = 1.0e-5
 minerals = [["kaolinite", 0.8]]
@@ -680,6 +758,7 @@ water = 0.0
 src = "~G"
 
 [[deposit]]
+read = "~"
 name = "fluorspar vein"
 method = "underground"
 depth_m = [0, 600]
@@ -692,6 +771,7 @@ water = 1.0
 src = "G"
 
 [[deposit]]
+read = "~"
 name = "bedded barite"
 method = "open_pit"
 depth_m = [0, 200]
@@ -704,6 +784,7 @@ water = 0.2
 src = "G"
 
 [[deposit]]
+read = "~"
 name = "magnesite"
 method = "open_pit"
 depth_m = [0, 200]
@@ -716,6 +797,7 @@ water = 0.2
 src = "G"
 
 [[deposit]]
+read = "~"
 name = "gypsum bed"
 method = "quarry"
 depth_m = [0, 100]
@@ -728,10 +810,11 @@ water = 0.0
 src = "~G"
 
 [[deposit]]
+read = "corrected of=tonnage_mt+minerals by=USGS fixed=tonnage_mt"
 name = "native sulfur in salt domes"
 method = "well"
 depth_m = [100, 1000]
-tonnage_mt = 20
+tonnage_mt = 16  # was 20
 element = "S"
 share = 1.0e-4
 minerals = [["native sulfur", 0.25]]
@@ -740,6 +823,7 @@ water = 0.0
 src = "G"
 
 [[deposit]]
+read = "~"
 name = "flake graphite"
 method = "open_pit"
 depth_m = [0, 200]
@@ -752,6 +836,7 @@ water = 0.2
 src = "G"
 
 [[deposit]]
+read = "~"
 name = "cryolite pegmatite"
 method = "open_pit"
 depth_m = [0, 100]
@@ -765,6 +850,7 @@ src = "~G"
 note = "one deposit of the kind was ever worked; kept for the history of aluminium"
 
 [[deposit]]
+read = "~"
 name = "celestine bed"
 method = "open_pit"
 depth_m = [0, 100]
@@ -777,6 +863,7 @@ water = 0.2
 src = "G"
 
 [[deposit]]
+read = "~"
 name = "beryllium tuff"
 method = "open_pit"
 depth_m = [0, 100]
@@ -789,6 +876,7 @@ water = 0.2
 src = "G"
 
 [[deposit]]
+read = "~"
 name = "thortveitite pegmatite"
 method = "open_pit"
 depth_m = [0, 100]

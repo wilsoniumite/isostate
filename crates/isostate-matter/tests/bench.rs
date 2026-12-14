@@ -27,7 +27,9 @@ fn same_bits(a: &[f64], b: &[f64]) -> bool {
 
 /// The old rule on s1-4types at 1900's capability, 40 rounds at the example's defaults (lambda 0.5, no
 /// logit, by-products credited). The numbers were printed by `bench size s1-4types --rounds 40 --trace
-/// FILE --explain` on main before the textbook rule was written, and must not move.
+/// FILE --explain` on main before the textbook rule was written, and must not move. Pinned again on 14
+/// December 2026 when the source check corrected chalcopyrite's selenium (minerals.csv, Se 0.00033 to
+/// 0.00023 on each sulfur site, USGS PP 1802-Q): rounds 1 to 40 moved in the sixth figure or less.
 #[test]
 fn the_old_rule_keeps_its_numbers() {
     let b = bench::build("s1-4types", &bench::island_world());
@@ -40,11 +42,11 @@ fn the_old_rule_keeps_its_numbers() {
     assert_eq!(mk.to_1pct, None);
     // (round, weighted price error, largest price error, hours error), as the trace printed them
     let pinned = [
-        (1, 9.653780e-1, 1.228618e2, 3.422196e-1),
-        (10, 8.224558e-1, 8.276613e2, 9.993451e-1),
-        (20, 9.865537e-1, 2.297090e2, 9.854456e-1),
-        (35, 9.845403e-1, 9.845500e-1, 6.636305e18),
-        (40, 9.958692e-1, 9.958783e-1, 8.186534e18),
+        (1, 9.653779e-1, 1.228618e2, 3.422346e-1),
+        (10, 8.224557e-1, 8.276613e2, 9.993451e-1),
+        (20, 9.865537e-1, 2.297090e2, 9.854455e-1),
+        (35, 9.845404e-1, 9.845500e-1, 6.636357e18),
+        (40, 9.958693e-1, 9.958783e-1, 8.186625e18),
     ];
     let near = |a: f64, b: f64| (a - b).abs() <= 1e-6 * b.abs();
     for (r, w, m, h) in pinned {
