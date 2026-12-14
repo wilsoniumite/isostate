@@ -259,6 +259,8 @@ water held       0.00   0.00   0.00   0.00   0.00   0.41   0.91   1.00   1.00   
 water to grow    0.00   0.00   0.00   0.00   0.00   0.81   1.00   1.00   1.00   1.00   1.00   0.00
 animals           dry    dry    dry    dry  rains  rains  rains  rains  rains  rains    dry    dry
 broadleaves      leaf   leaf   leaf   leaf   leaf   leaf   leaf   leaf   leaf   leaf   leaf   leaf
+its flower: crinum lilies, the place suiting it 1.00
+in flower        0.00   0.00   0.00   0.00   0.50   1.00   0.29   0.00   0.00   0.00   0.00   0.00
 the ground: wet 49%, moist 28%, fresh 14%, shore 9%, of 6319 slots
 plants, 5964 of them:
   gewa 36%
@@ -278,13 +280,13 @@ animals, one drawn for 10:
   water monitor 269 the year round
   red junglefowl 94 the year round
 each kind of ground: what covers it as it grows, and of every hundred slots how many grow each plant
-  fresh (14%): mud 95%, dry grass 5%; greening with the broadleaves 0.00
+  fresh (14%): mud 95%, dry grass 5%; greening with the broadleaves 0.00, the flower 0.02
     sundari 33, gewa 33, goran 15, hental 9, passur and kankra 5
-  moist (28%): mud 63%, damp 35%, dry grass 2%; greening with the broadleaves 0.00
+  moist (28%): mud 63%, damp 35%, dry grass 2%; greening with the broadleaves 0.00, the flower 0.01
     sundari 38, gewa 32, passur and kankra 13, golpata 9, goran 5
-  wet (49%): mud 100%; greening with the broadleaves 0.00
+  wet (49%): mud 100%; greening with the broadleaves 0.00, the flower 0.00
     gewa 42, goran 21, sundari 13, passur and kankra 11, baen 8
-  shore (9%): mud 100%; greening with the broadleaves 0.00
+  shore (9%): mud 100%; greening with the broadleaves 0.00, the flower 0.00
     keora 30, baen 25, golpata 15, passur and kankra 8, gewa 5
 
 == Cairo
@@ -336,6 +338,10 @@ animals         rains  rains  rains  rains  rains    dry    dry    dry    dry  r
 broadleaves      bare   bare   bare   leaf   leaf   turn   bare   bare   bare   bare   bare   bare
 its flower: morning glories, the place suiting it 1.00
 in flower        0.00   0.45   0.45   0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.50   0.50
+its flower: fireball lilies, the place suiting it 1.00
+in flower        0.00   0.45   0.45   0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.50   0.50
+its flower: crinum lilies, the place suiting it 1.00
+in flower        0.00   0.45   0.45   0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.50   0.50
 the ground: fresh 65%, dry 18%, moist 8%, wet 5%, rock 3%, shore 2%, of 20280 slots
 plants, 3476 of them:
   umbrella thorn 6%
@@ -370,17 +376,17 @@ animals, one drawn for 10:
   marabou 69 the year round
   kori bustard 44 the year round
 each kind of ground: what covers it as it grows, and of every hundred slots how many grow each plant
-  rock (3%): rock 87%, dry grass 10%, forest 4%; greening with the broadleaves 0.00, the flower 0.00
+  rock (3%): rock 87%, dry grass 10%, forest 4%; greening with the broadleaves 0.00, the flowers 0.00 0.00 0.00
     candelabra tree 15, rock figs 12, corkwood 7
-  dry (18%): dry grass 100%; greening with the broadleaves 0.00, the flower 0.45
+  dry (18%): dry grass 100%; greening with the broadleaves 0.00, the flowers 0.45 0.35 0.00
     gum arabic and hook thorn 9, corkwood 6, umbrella thorn 5, desert date 1
-  fresh (65%): dry grass 100%; greening with the broadleaves 0.00, the flower 0.55
+  fresh (65%): dry grass 100%; greening with the broadleaves 0.00, the flowers 0.55 0.50 0.35
     umbrella thorn 9, splendid and red thorn 3, desert date 2, corkwood 1
-  moist (8%): dry grass 60%, damp 35%, forest 5%; greening with the broadleaves 0.00, the flower 0.09
+  moist (8%): dry grass 60%, damp 35%, forest 5%; greening with the broadleaves 0.00, the flowers 0.09 0.12 0.30
     splendid and red thorn 19, desert date 10, sausage tree 5, fever tree 5, sycamore fig 2
-  wet (5%): fen 100%; greening with the broadleaves 0.00, the flower 0.00
+  wet (5%): fen 100%; greening with the broadleaves 0.00, the flowers 0.00 0.00 0.00
     whistling thorn 14, desert date 1
-  shore (2%): dry grass 85%, forest 15%; greening with the broadleaves 0.00, the flower 0.00
+  shore (2%): dry grass 85%, forest 15%; greening with the broadleaves 0.00, the flowers 0.00 0.00 0.00
     fever tree 22, sausage tree 12, wild date palm 9, sycamore fig 9, splendid and red thorn 3
 
 == Manaus
@@ -584,6 +590,10 @@ animals        winter winter summer summer summer summer summer summer summer su
 broadleaves      bare   bare   bare   leaf   leaf   leaf   leaf   leaf   leaf   leaf   bare   bare
 its flower: luobuma, the place suiting it 1.00
 in flower        0.00   0.00   0.00   0.00   0.20   1.00   0.48   0.00   0.00   0.00   0.00   0.00
+its flower: harmal, the place suiting it 1.00
+in flower        0.00   0.00   0.00   0.19   1.00   0.31   0.00   0.00   0.00   0.00   0.00   0.00
+its flower: sea lavenders, the place suiting it 1.00
+in flower        0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.19   1.00   0.11   0.00   0.00
 the ground: fresh 60%, moist 22%, dry 17%, shore 1%, wet 0%, rock 0%, of 19345 slots
 plants, 8539 of them:
   desert poplar 10%
@@ -607,17 +617,17 @@ animals, one drawn for 10:
   bactrian camel 25 in summer, 25 in winter
   pheasant 1149 in summer, 1190 in winter
 each kind of ground: what covers it as it grows, and of every hundred slots how many grow each plant
-  rock (0%): rock 100%; greening with the broadleaves 0.00, the flower 0.00
+  rock (0%): rock 100%; greening with the broadleaves 0.00, the flowers 0.00 0.30 0.00
     reaumuria 10, joint-firs 7, nitre bush and saltworts 2, saxaul 1
-  dry (17%): rock 100%; greening with the broadleaves 0.00, the flower 0.00
+  dry (17%): rock 100%; greening with the broadleaves 0.00, the flowers 0.00 0.60 0.15
     reaumuria 18, joint-firs 6, saxaul 4, calligonum 4, camelthorn 3, nitre bush and saltworts 2
-  fresh (60%): grey earth 94%, pale earth 6%; greening with the broadleaves 0.00, the flower 0.00
+  fresh (60%): grey earth 94%, pale earth 6%; greening with the broadleaves 0.00, the flowers 0.00 0.20 0.00
     camelthorn 14, reaumuria 9, nitre bush and saltworts 6, saltcedar 6, saxaul 6
-  moist (22%): meadow 40%, damp 35%, woodland 25%; greening with the broadleaves 0.25, the flower 0.50
+  moist (22%): meadow 40%, damp 35%, woodland 25%; greening with the broadleaves 0.25, the flowers 0.50 0.00 0.50
     desert poplar 44, saltcedar 8, licorice and salt tree 5
-  wet (0%): fen 99%, woodland 1%; greening with the broadleaves 0.01, the flower 0.10
+  wet (0%): fen 99%, woodland 1%; greening with the broadleaves 0.01, the flowers 0.10 0.00 0.30
     common reed 16, saltcedar 8, salt-flat glassworts 7, desert poplar 5
-  shore (1%): meadow 92%, woodland 8%; greening with the broadleaves 0.08, the flower 0.05
+  shore (1%): meadow 92%, woodland 8%; greening with the broadleaves 0.08, the flowers 0.05 0.00 0.40
     saltcedar 18, desert poplar 16, common reed 12, salt-flat glassworts 9, russian olive 3
 
 == Tadoba
@@ -637,6 +647,8 @@ its trees whose roots reach a store of 400 mm: teak
 its trees whose roots reach a store of 450 mm: ain, dhaura and bija, mahua, bamboo
 450 mm           turn   gold   bare   bare   bare   bare   bare   leaf   leaf   leaf   turn   turn
 its flower: morning glories, the place suiting it 1.00
+in flower        0.00   0.00   0.00   0.00   0.00   0.50   0.50   0.00   0.00   0.00   0.00   0.00
+its flower: crinum lilies, the place suiting it 1.00
 in flower        0.00   0.00   0.00   0.00   0.00   0.50   0.50   0.00   0.00   0.00   0.00   0.00
 the ground: fresh 64%, dry 16%, moist 13%, rock 6%, shore 1%, wet 0%, of 22666 slots
 plants, 18719 of them:
@@ -660,17 +672,17 @@ animals, one drawn for 10:
   peafowl 797 the year round
   red junglefowl 485 the year round
 each kind of ground: what covers it as it grows, and of every hundred slots how many grow each plant
-  rock (6%): rock 67%, dry grass 29%, woodland 5%; greening with the broadleaves 0.05, the flower 0.00
+  rock (6%): rock 67%, dry grass 29%, woodland 5%; greening with the broadleaves 0.05, the flowers 0.00 0.00
     kulu and salai 22, tendu and bhirra 10, bamboo 6
-  dry (16%): woodland 54%, dry grass 46%; greening with the broadleaves 0.54, the flower 0.21
+  dry (16%): woodland 54%, dry grass 46%; greening with the broadleaves 0.54, the flowers 0.21 0.00
     kulu and salai 18, bamboo 18, tendu and bhirra 14, teak 12, ain, dhaura and bija 10, palash 6
-  fresh (64%): woodland 82%, dry grass 18%; greening with the broadleaves 0.82, the flower 0.10
+  fresh (64%): woodland 82%, dry grass 18%; greening with the broadleaves 0.82, the flowers 0.10 0.06
     teak 28, ain, dhaura and bija 24, bamboo 14, tendu and bhirra 10, palash 6, mahua 6
-  moist (13%): woodland 46%, damp 35%, forest 10%, dry grass 9%; greening with the broadleaves 0.46, the flower 0.01
+  moist (13%): woodland 46%, damp 35%, forest 10%, dry grass 9%; greening with the broadleaves 0.46, the flowers 0.01 0.05
     teak 22, bamboo 20, arjun and jamun 16, ain, dhaura and bija 16, mahua 8, semal 7
-  wet (0%): fen 96%, forest 4%; greening with the broadleaves 0.00, the flower 0.00
+  wet (0%): fen 96%, forest 4%; greening with the broadleaves 0.00, the flowers 0.00 0.00
     arjun and jamun 14, palash 6
-  shore (1%): red earth 72%, forest 12%, pale earth 12%, woodland 4%; greening with the broadleaves 0.04, the flower 0.00
+  shore (1%): red earth 72%, forest 12%, pale earth 12%, woodland 4%; greening with the broadleaves 0.04, the flowers 0.00 0.00
     arjun and jamun 24, bamboo 8, sunt 6
 
 == The land of biomes
@@ -772,7 +784,7 @@ Santa Fe: steppe at 35.6° N, of western north america
   fresh: pinyon and juniper 31, big sagebrush 14, fringed sagewort 4
   moist: pinyon and juniper 16, pussy, bebb and sandbar willows 12, tussock sedges 6, big sagebrush 5
   wet: pussy, bebb and sandbar willows 24, tussock sedges 11, american reed 10
-  flowers: pasqueflowers, fireweed, goldenrods
+  flowers: pasqueflowers, globemallows, rabbitbrush
   animals: fox, white-tailed deer, raccoon, coyote, pronghorn, bison, grey wolf, brown bear, black bear, puma, snowshoe hare, wild turkey, american beaver
 Denver: steppe at 39.7° N, of western north america
   its year: -0.8 to 23.2 °C; 384 mm of rain, 0.59 times its evaporation; 2462 degree-days over 5 °C; 1.2 months dry
@@ -780,7 +792,7 @@ Denver: steppe at 39.7° N, of western north america
   fresh: big sagebrush 18, fringed sagewort 6, pinyon and juniper 5, ponderosa and jeffrey pine 3
   moist: pussy, bebb and sandbar willows 13, big sagebrush 6, tussock sedges 5, sycamore and cottonwood 4, pinyon and juniper 3, fringed sagewort 2
   wet: pussy, bebb and sandbar willows 22, tussock sedges 11, american reed 10, sycamore and cottonwood 5
-  flowers: pasqueflowers, goldenrods, asters
+  flowers: pasqueflowers, globemallows, rabbitbrush
   animals: fox, white-tailed deer, raccoon, coyote, pronghorn, bison, grey wolf, brown bear, black bear, puma, wild turkey, american beaver
 Phoenix: hot desert at 33.4° N, of western north america
   its year: 13.2 to 35.4 °C; 206 mm of rain, 0.15 times its evaporation; 7037 degree-days over 5 °C; 11.7 months dry
@@ -788,7 +800,7 @@ Phoenix: hot desert at 33.4° N, of western north america
   fresh: mesquite and palo verde 16, saltbush and creosote 14, cactus 5, acacia 5
   moist: acacia 4, american reed 1
   wet: american reed 10, acacia 4
-  flowers: none
+  flowers: desert marigold
   animals: coyote, puma
 Tokyo: temperate forest at 35.7° N, of china and japan
   its year: 5.4 to 26.9 °C; 1538 mm of rain, 1.83 times its evaporation; 3975 degree-days over 5 °C; 0 months dry
@@ -828,7 +840,7 @@ Nagpur: savanna at 21.1° N, of india
   fresh: teak 28, ain, dhaura and bija 24, bamboo 14, tendu and bhirra 10, palash 6, mahua 6
   moist: teak 22, bamboo 20, arjun and jamun 16, ain, dhaura and bija 16, mahua 8, semal 7
   wet: arjun and jamun 14, palash 6
-  flowers: morning glories
+  flowers: morning glories, crinum lilies
   animals: chital, wild boar, tiger, fishing cat, sambar, gaur, sloth bear, grey langur, sarus crane, lesser adjutant, peafowl, red junglefowl
 Hanoi: temperate forest at 21.0° N, of indochina
   its year: 16.6 to 29.4 °C; 1678 mm of rain, 1.29 times its evaporation; 6895 degree-days over 5 °C; 3.4 months dry
@@ -916,7 +928,7 @@ Perth: mediterranean scrub at 31.9° S, of australia
   fresh: jarrah and marri 55, palm 9
   moist: river red gum and coolibah 39, jarrah and marri 26, palm 8
   wet: river red gum and coolibah 23, common reed 16, samphires 11, jarrah and marri 8
-  flowers: murnong, everlastings
+  flowers: murnong, everlastings, mulla-mullas
   animals: fox, eastern grey kangaroo, echidna, rabbit, australian bustard, emu
 Darwin: savanna at 12.4° S, of australia
   its year: 24.7 to 29.4 °C; 1732 mm of rain, 1.00 times its evaporation; 8262 degree-days over 5 °C; 5 months dry
@@ -924,7 +936,7 @@ Darwin: savanna at 12.4° S, of australia
   fresh: darwin stringybark and woollybutt 31, acacia 30, palm 9
   moist: acacia 29, river red gum and coolibah 25, darwin stringybark and woollybutt 13, palm 9
   wet: acacia 23, common reed 16, river red gum and coolibah 16, samphires 11, darwin stringybark and woollybutt 4
-  flowers: none
+  flowers: crinum lilies
   animals: fox, eastern grey kangaroo, swamp wallaby, echidna, brolga, australian bustard, emu
 Alice Springs: hot desert at 23.7° S, of australia
   its year: 11.8 to 28.9 °C; 271 mm of rain, 0.25 times its evaporation; 5798 degree-days over 5 °C; 12 months dry
@@ -932,7 +944,7 @@ Alice Springs: hot desert at 23.7° S, of australia
   fresh: mulga 16, saltbush and creosote 15, river red gum and coolibah 3
   moist: river red gum and coolibah 39, saltbush and creosote 6, mulga 4
   wet: river red gum and coolibah 21, common reed 15, samphires 10, saltbush and creosote 4
-  flowers: everlastings
+  flowers: everlastings, mulla-mullas
   animals: fox, eastern grey kangaroo, echidna, rabbit, dromedary, australian bustard, emu
 Christchurch: temperate forest at 43.5° S, of new zealand
   its year: 6.3 to 17.4 °C; 640 mm of rain, 0.96 times its evaporation; 2554 degree-days over 5 °C; 0 months dry
@@ -988,7 +1000,7 @@ Madrid: steppe at 40.4° N, of mediterranean
   fresh: olive and holm oak 30, mediterranean pine 30, halimium and rosemary 7, lentisk 7
   moist: olive and holm oak 37, heath and gorse 18, lentisk 11, cork oak 8, tussock sedges 6
   wet: common reed 16, tussock sedges 11, cypress 4, glasswort 4
-  flowers: halimium, corn poppies
+  flowers: halimium, corn poppies, harmal
   animals: fox, otter, rabbit, egyptian mongoose, red deer, fallow deer, wild boar, iberian lynx, badger, iberian hare, grey wolf, brown bear, white stork, great bustard, pheasant
 Marrakech: steppe at 31.6° N, of mediterranean
   its year: 12.0 to 29.0 °C; 285 mm of rain, 0.28 times its evaporation; 5498 degree-days over 5 °C; 6.2 months dry
@@ -996,7 +1008,7 @@ Marrakech: steppe at 31.6° N, of mediterranean
   fresh: olive and holm oak 25, mediterranean pine 17, argan and thuya 14, saltbush and creosote 9, lentisk 5
   moist: olive and holm oak 30, lentisk 8, argan and thuya 8, saltbush and creosote 7
   wet: common reed 16, saltbush and creosote 8, glasswort 3
-  flowers: none
+  flowers: harmal
   animals: fox, otter, rabbit, egyptian mongoose, red deer, fallow deer, wild boar, badger, iberian hare, dromedary, white stork
 Khartoum: hot desert at 15.6° N, of sahara and arabia
   its year: 23.2 to 34.5 °C; 161 mm of rain, 0.09 times its evaporation; 9098 degree-days over 5 °C; 11 months dry
@@ -1012,7 +1024,7 @@ Voi: steppe at 3.4° S, of east africa
   fresh: acacia 33, saltbush and creosote 10
   moist: acacia 33, splendid and red thorn 12, saltbush and creosote 10, date palm 7, desert date 6
   wet: acacia 31, saltbush and creosote 9, safsaf willow 5, tamarisk 4
-  flowers: morning glories
+  flowers: morning glories, fireball lilies, crinum lilies
   animals: golden wolf, egyptian mongoose, cape hare, wildebeest, plains zebra, thomson's gazelle, impala, african buffalo, masai giraffe, african elephant, warthog, hippopotamus, lion, spotted hyena, ostrich, white stork, marabou, kori bustard
 Irkutsk: boreal forest at 52.3° N, of siberia
   its year: -17.8 to 18.0 °C; 496 mm of rain, 1.00 times its evaporation; 1264 degree-days over 5 °C; 0 months dry
@@ -1028,7 +1040,7 @@ Brasília: savanna at 15.8° S, of eastern brazil
   fresh: pequi and pau-terra 32, atlantic forest 21, ipê 7, macaúba and jerivá 5
   moist: atlantic forest 30, tree fern 12, pequi and pau-terra 8, embaúba 6, ipê 5, macaúba and jerivá 5
   wet: buriti 12, macaúba and jerivá 5, samaúma 4, tree fern 3, embaúba 2, atlantic forest 2
-  flowers: none
+  flowers: crinum lilies
   animals: capybara, sloth, agouti, collared peccary, puma, jabiru, greater rhea
 Mildura: steppe at 34.2° S, of australia
   its year: 9.8 to 24.4 °C; 293 mm of rain, 0.35 times its evaporation; 4431 degree-days over 5 °C; 8.2 months dry
@@ -1036,5 +1048,5 @@ Mildura: steppe at 34.2° S, of australia
   fresh: mallee 30, saltbush and creosote 16, mulga 8
   moist: river red gum and coolibah 35, saltbush and creosote 16, mallee 13, mulga 4
   wet: river red gum and coolibah 18, common reed 16, saltbush and creosote 11, samphires 10, tussock sedges 6
-  flowers: murnong, everlastings
+  flowers: murnong, everlastings, mulla-mullas
   animals: fox, eastern grey kangaroo, echidna, rabbit, australian bustard, emu

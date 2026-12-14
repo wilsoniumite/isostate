@@ -426,6 +426,12 @@ pub struct Flower {
     pub sites: [f32; 6],
     pub grows_in: Grows,
     pub blooms: Blooms,
+    /// whether its roots reach deep enough to keep it in flower through its weeks however dry its
+    /// ground is then (`deep = true`; `Place::flower_on`): the dry lands' perennials, harmal on
+    /// the steppe in the summer's drought, the rabbitbrush and the globemallows of the American
+    /// West, the mulla-mullas of Australia's red sand, where the meadow's and the Cape's flowers,
+    /// which come up with the water, are out only while the ground has it
+    pub deep: bool,
     pub realms: Vec<Realm>,
     /// the regions it grows in, of realms it does not name whole (`Region`)
     pub regions: Vec<Region>,
@@ -1393,11 +1399,13 @@ impl Place {
     /// `conditions_ground`). So the Cape's spring flowers, out at the end of its wet winter, are
     /// not out in the Highveld's dry winter at the same warmth, nor a meadow's in a summer's
     /// drought; and the Tarim's luobuma is out on the floodplain its river waters, though its
-    /// months are a desert's. One that comes out as the rains come comes with the water.
-    pub fn flower_on(&self, blooms: Blooms, site: Site, phase: f32, cold: f32) -> f32 {
+    /// months are a desert's. One that comes out as the rains come comes with the water; and one
+    /// whose roots are deep (`deep`, `Flower::deep`) is out in its weeks however dry its ground,
+    /// as Astrakhan's harmal is in its June.
+    pub fn flower_on(&self, blooms: Blooms, deep: bool, site: Site, phase: f32, cold: f32) -> f32 {
         let out = self.shows(blooms, phase, cold);
         match blooms {
-            Blooms::Warmth(_) => out * self.water_on(site, phase),
+            Blooms::Warmth(_) if !deep => out * self.water_on(site, phase),
             _ => out,
         }
     }
@@ -2146,6 +2154,8 @@ struct FlowerRow {
     grows_in: Grows,
     blooms: BloomsRow,
     #[serde(default)]
+    deep: bool,
+    #[serde(default)]
     realms: Vec<String>,
     coldest: Option<[f32; 2]>,
     warmest: Option<[f32; 2]>,
@@ -2463,7 +2473,7 @@ impl Catalogue {
             let (realms, regions) = ranges_named(&f.realms, &format!("the flower \"{}\"", f.name))?;
             let lineage = lineage_of(&f.lineage, &format!("the flower \"{}\"", f.name), false)?;
             let row = np + flowers.len();
-            flowers.push(Flower { name: f.name, sites, grows_in: f.grows_in, blooms, realms, regions, coldest: f.coldest, warmest: f.warmest, growing: f.growing, wetness: f.wetness, dry_months: f.dry_months, lineage, row });
+            flowers.push(Flower { name: f.name, sites, grows_in: f.grows_in, blooms, deep: f.deep, realms, regions, coldest: f.coldest, warmest: f.warmest, growing: f.growing, wetness: f.wetness, dry_months: f.dry_months, lineage, row });
         }
         let mut animals = Vec::new();
         for a in file.animal {
@@ -5329,9 +5339,11 @@ mod tests {
     /// A flower of the ground that goes by the months' warmth is out only as far as its ground has
     /// the water to grow in (`Place::flower_on`, `Place::water_on`): one out as the months warm
     /// through 12 to 17 °C is out at Cape Town on the 1st of September, at the end of its wet
-    /// winter, and not at Johannesburg, as warm then and at the end of its dry one; and the Tarim's
+    /// winter, and not at Johannesburg, as warm then and at the end of its dry one; the Tarim's
     /// luobuma is out in June on the moist ground its river waters, and would not be on the
-    /// desert's fresh ground, though its months are the same.
+    /// desert's fresh ground, though its months are the same; and Astrakhan's harmal, whose roots
+    /// are deep, is out on its dry ground in its June's drought, and would not be with a meadow
+    /// flower's shallow ones.
     #[test]
     fn a_flower_of_the_warmth_is_out_where_its_ground_has_the_water() {
         let cat = Catalogue::standard();
@@ -5339,12 +5351,16 @@ mod tests {
         let (cape, joburg, spring) = (station("Cape Town"), station("Johannesburg"), Blooms::Warmth([12.0, 17.0]));
         let sep = day(9, 1.0);
         assert!(cape.shows(spring, sep, 0.0) > 0.5 && joburg.shows(spring, sep, 0.0) > 0.5, "both as warm: {} {}", cape.shows(spring, sep, 0.0), joburg.shows(spring, sep, 0.0));
-        assert!(cape.flower_on(spring, Site::Fresh, sep, 0.0) > 0.5, "Cape Town's {}", cape.flower_on(spring, Site::Fresh, sep, 0.0));
-        assert!(joburg.flower_on(spring, Site::Fresh, sep, 0.0) < 0.05, "Johannesburg's {}", joburg.flower_on(spring, Site::Fresh, sep, 0.0));
+        assert!(cape.flower_on(spring, false, Site::Fresh, sep, 0.0) > 0.5, "Cape Town's {}", cape.flower_on(spring, false, Site::Fresh, sep, 0.0));
+        assert!(joburg.flower_on(spring, false, Site::Fresh, sep, 0.0) < 0.05, "Johannesburg's {}", joburg.flower_on(spring, false, Site::Fresh, sep, 0.0));
         let tarim = cat.place("Tarim").unwrap();
         let luobuma = cat.flowers.iter().find(|f| f.name == "luobuma").unwrap();
         let june = day(6, 20.0);
-        assert!(tarim.flower_on(luobuma.blooms, Site::Moist, june, 0.0) > 0.5 && tarim.flower_on(luobuma.blooms, Site::Fresh, june, 0.0) < 0.05);
+        assert!(tarim.flower_on(luobuma.blooms, luobuma.deep, Site::Moist, june, 0.0) > 0.5 && tarim.flower_on(luobuma.blooms, luobuma.deep, Site::Fresh, june, 0.0) < 0.05);
+        let astrakhan = land(&cat, "Astrakhan");
+        let harmal = flower_named(&cat, "harmal");
+        let (deep, shallow) = (astrakhan.flower_on(harmal.blooms, true, Site::Dry, day(6, 1.0), 0.0), astrakhan.flower_on(harmal.blooms, false, Site::Dry, day(6, 1.0), 0.0));
+        assert!(harmal.deep && deep > 0.5 && shallow < 0.1, "Astrakhan's harmal, deep {deep}, shallow {shallow}");
     }
 
     /// The south's and the tropics' flowers (Considering 4 of Lexi's lists) come out in their own
@@ -5354,6 +5370,33 @@ mod tests {
     /// dry one; the everlastings at Perth and Mildura in September and October, and not at
     /// Ballarat; the slipperworts at Punta Arenas from November; and the savanna's flowers of the
     /// rains at the Serengeti, Voi and Tadoba as the rains come.
+    /// The south's and the tropics' flowers (Considering 4 of Lexi's lists) come out in their own
+    /// weeks where they live, as GBIF's records of them have them, and nowhere their ground is
+    /// dry then: the Cape's daisies and bulbs at Cape Town from August into October, at the end
+    /// of its wet winter, and never at Johannesburg, whose months warm as the Cape's do in its
+    /// dry one; the everlastings at Perth and Mildura in September and October, and not at
+    /// Ballarat; the slipperworts at Punta Arenas from November; and the savanna's flowers of the
+    /// rains at the Serengeti, Voi and Tadoba as the rains come.
+    #[test]
+    fn zz_probe_r141() {
+        let cat = Catalogue::standard();
+        let new = ["fireball lilies", "crinum lilies", "harmal", "sea lavenders", "rabbitbrush", "globemallows", "desert marigold", "mulla-mullas"];
+        let mut names: Vec<&str> = cat.places.iter().map(|p| p.name.as_str()).chain(cat.stations.iter().map(|s| s.name.as_str())).collect();
+        names.dedup();
+        for n in names {
+            let p = land(&cat, n);
+            let fl: Vec<String> = cat.flowers_of(p).iter().map(|(f, s)| format!("{} {:.2}", f.name, s)).collect();
+            let all: Vec<String> = cat.flowers.iter().filter(|f| new.contains(&f.name.as_str())).map(|f| (f, f.suits_place(p))).filter(|&(_, s)| s > 0.0).map(|(f, s)| format!("{} {:.2}", f.name, s)).collect();
+            if all.is_empty() { continue; }
+            println!("PROBE {n}: kept [{}] | new suiting [{}]", fl.join(", "), all.join(", "));
+            for f in cat.flowers.iter().filter(|f| new.contains(&f.name.as_str()) && f.suits_place(p) > 0.0) {
+                let fresh = half_months_out(f, p);
+                let on: Vec<String> = Site::ALL.iter().map(|&s| format!("{:?}:{}", s, (0..24).filter(|h| p.flower_on(f.blooms, f.deep, s, day(h / 2 + 1, if h % 2 == 0 { 1.0 } else { 16.0 }), 0.0) > 0.4).count())).collect();
+                println!("PROBE     {}: fresh {:?} | half-months by site {}", f.name, fresh, on.join(" "));
+            }
+        }
+    }
+
     #[test]
     fn the_south_s_and_the_tropics_flowers_come_out_in_their_own_weeks() {
         let cat = Catalogue::standard();
@@ -5378,6 +5421,54 @@ mod tests {
             assert_eq!(when(flower(f), at(p)), Vec::<String>::new(), "{f} at {p}");
         }
         for (f, p) in [("everlastings", "Ballarat"), ("everlastings", "Darwin"), ("morning glories", "Sundarbans"), ("morning glories", "Manaus"), ("slipperworts", "Valdivia"), ("Cape daisies", "Voi")] {
+            assert!(!cat.flowers_of(at(p)).iter().any(|(g, _)| g.name == f), "{f} at {p}");
+        }
+    }
+
+    /// The flowers of the savanna, the steppes and the deserts (the second of the missing biota
+    /// surveyed again, 14 December 2026) live where GBIF's records of them are and come out in
+    /// the weeks those records have: the fireball lilies and the crinums on Africa's savanna as
+    /// its rains come, the crinums at Darwin in its wet season's start too; harmal from
+    /// Marrakech's April to the Tarim's June, and the sea lavenders as the Tarim's and Kashgar's
+    /// summer ends; the globemallows on the plains about Denver and Santa Fe in May and June, and
+    /// the rabbitbrush there in September and October; the desert marigold at Phoenix in March
+    /// and April; and the mulla-mullas in the spring of Australia's dry inland. Those of the dry
+    /// lands are deep-rooted, and are out on the dry ground of their weeks as on any other. None
+    /// where its months or its water are not its own: harmal not in Doñana's wetter months, nor
+    /// the globemallows in Sacramento's mild winter, nor the crinums in Perth's cool one.
+    #[test]
+    fn the_savanna_s_the_steppes_and_the_deserts_flowers_come_out_in_their_own_weeks() {
+        let cat = Catalogue::standard();
+        let at = |name: &str| land(&cat, name);
+        let flower = |name: &str| flower_named(&cat, name);
+        for (f, p, out, most) in [
+            ("fireball lilies", "Serengeti", &["16 11", "1 12", "16 2", "1 3"][..], 6),
+            ("fireball lilies", "Bamako", &["16 6", "1 7", "16 7"], 6),
+            ("crinum lilies", "Bamako", &["16 6", "1 7", "16 7"], 6),
+            ("crinum lilies", "Darwin", &["16 11", "1 12", "16 12"], 6),
+            ("harmal", "Marrakech", &["16 4", "1 5", "16 5"], 6),
+            ("harmal", "Tarim", &["1 5", "16 5", "1 6"], 6),
+            ("harmal", "Madrid", &["1 6", "16 6"], 6),
+            ("sea lavenders", "Kashgar", &["1 9", "16 9"], 6),
+            ("globemallows", "Denver", &["16 5", "1 6", "16 6"], 6),
+            ("globemallows", "Santa Fe", &["16 5", "1 6"], 6),
+            ("rabbitbrush", "Denver", &["16 9", "1 10"], 6),
+            ("rabbitbrush", "Santa Fe", &["1 9", "16 9", "1 10"], 6),
+            ("desert marigold", "Phoenix", &["1 3", "16 3", "1 4", "16 4"], 6),
+            ("mulla-mullas", "Mildura", &["1 10", "16 10"], 6),
+            ("mulla-mullas", "Alice Springs", &["1 9"], 6),
+        ] {
+            let (fl, pl) = (flower(f), at(p));
+            let w = half_months_out(fl, pl);
+            assert!(cat.flowers_of(pl).iter().any(|(g, _)| g.name == f), "{f} lives at {p}");
+            assert!(out.iter().all(|d| w.contains(&d.to_string())) && w.len() <= most, "{f} at {p} out on {w:?}");
+        }
+        // the dry lands' are deep-rooted: out on their dry ground in their weeks as on any other
+        for (f, p, d) in [("harmal", "Tarim", day(5, 16.0)), ("globemallows", "Santa Fe", day(6, 1.0)), ("desert marigold", "Phoenix", day(4, 1.0)), ("mulla-mullas", "Mildura", day(10, 16.0))] {
+            let (fl, pl) = (flower(f), at(p));
+            assert!(fl.deep && pl.flower_on(fl.blooms, fl.deep, Site::Dry, d, 0.0) > 0.5, "{f} on {p}'s dry ground");
+        }
+        for (f, p) in [("harmal", "Doñana"), ("globemallows", "Sacramento"), ("crinum lilies", "Perth"), ("fireball lilies", "Nagpur"), ("mulla-mullas", "Ballarat"), ("mulla-mullas", "Darwin")] {
             assert!(!cat.flowers_of(at(p)).iter().any(|(g, _)| g.name == f), "{f} at {p}");
         }
     }
@@ -5445,7 +5536,7 @@ mod tests {
     fn a_flower_of_the_rains_comes_out_as_they_come() {
         // (and as its own `water_on` would have it whatever its ground: with the water)
         let seren = Catalogue::standard().place("Serengeti").unwrap().clone();
-        assert_eq!(seren.flower_on(Blooms::RainsCome, Site::Fresh, day(12, 1.0), 0.0), seren.shows(Blooms::RainsCome, day(12, 1.0), 0.0));
+        assert_eq!(seren.flower_on(Blooms::RainsCome, false, Site::Fresh, day(12, 1.0), 0.0), seren.shows(Blooms::RainsCome, day(12, 1.0), 0.0));
         let cat = Catalogue::standard();
         // each half-month it is out, by its first day ("1 12", "16 12")
         let when = |name: &str| -> Vec<String> {
@@ -5740,7 +5831,7 @@ mod tests {
     /// Each half-month a flower is out over a place's fresh ground, by its first day ("1 9",
     /// "16 9").
     fn half_months_out(f: &Flower, p: &Place) -> Vec<String> {
-        (0..24).map(|h| (h / 2 + 1, if h % 2 == 0 { 1.0 } else { 16.0 })).filter(|&(m, d)| p.flower_on(f.blooms, Site::Fresh, day(m, d), 0.0) > 0.4).map(|(m, d)| format!("{d} {m}")).collect()
+        (0..24).map(|h| (h / 2 + 1, if h % 2 == 0 { 1.0 } else { 16.0 })).filter(|&(m, d)| p.flower_on(f.blooms, f.deep, Site::Fresh, day(m, d), 0.0) > 0.4).map(|(m, d)| format!("{d} {m}")).collect()
     }
 
     /// The animals at a place or a station: those more than half suited to it.

@@ -2955,7 +2955,10 @@ planet = ["outwash"]
 # `Place::water_on`: the rock, the dry and the fresh ground as the months have
 # it, the moist, the wet and the shore as a desert's floodplain does too), so
 # that the Cape's spring flowers, out in its wet winter's end, are not out in
-# Johannesburg's dry one, though its months warm as the Cape's do; or
+# Johannesburg's dry one, though its months warm as the Cape's do (but with
+# `deep = true`, one whose roots keep it in flower however dry its ground,
+# wherever its months bring it out: the dry lands' perennials, harmal on the
+# steppe in its summer's drought); or
 # with `blooms = "as the rains come"` as fast as its place's ground fills with
 # the water to grow in (living.rs `Place::rains_come`), as the savanna's
 # lilies and morning glories come up out of the dry ground with the first good
@@ -3170,6 +3173,46 @@ wetness = [0.2, 1.0]
 dry_months = [3, 9]
 realms = ["western north america"]
 
+# The scarlet globemallow (Sphaeralcea coccinea), orange-red cups low over the
+# short-grass prairie and the plateau's open ground in the early summer: GBIF's
+# records about Denver are 934 in May and 1,239 in June of 2,528; about Santa
+# Fe 238 in May and 120 in June of 574; about Lubbock, further south, 217 in
+# April: as the months warm through about 12 to 21 °C, where the summer is hot
+# and dry and the winter cold. Ahead of the goldenrods and the asters, which
+# the wetter east has, so that the dry west's own come first where three suit
+# (Denver, Santa Fe).
+[[flower]]
+name = "globemallows"
+lineage = "globemallows"
+sites = { rock = 0.2, dry = 0.6, fresh = 0.3 }
+in = "open"
+blooms = [12, 21]
+deep = true
+coldest = [-10, 5]
+warmest = [20, 30]
+wetness = [0.15, 0.8]
+dry_months = [0, 8]
+realms = ["western north america"]
+
+# The rubber rabbitbrush (Ericameria nauseosa), golden heads over the Great
+# Basin's and the Colorado plateau's sagebrush and the plains' dry ground as
+# the summer ends: GBIF's 3,530 records about Denver are 360 in August, 989 in
+# September and 570 in October; about Santa Fe 293 in September and 331 in
+# October of 1,570: as the months cool through about 20 to 8 °C. A shrub, drawn
+# as the colour it carpets the ground with in its weeks.
+[[flower]]
+name = "rabbitbrush"
+lineage = "rabbitbrushes"
+sites = { rock = 0.2, dry = 0.6, fresh = 0.4 }
+in = "open"
+blooms = [20, 8]
+deep = true
+coldest = [-12, 4]
+warmest = [17, 27]
+wetness = [0.15, 0.85]
+dry_months = [0, 6]
+realms = ["western north america"]
+
 # The oxeye daisy (Leucanthemum vulgare), white over Europe's drier meadows,
 # banks and verges in the early summer, the commoner in the records of the
 # summer's two of Europe's meadows: 27 in a hundred of its records about
@@ -3349,16 +3392,14 @@ warmest = [8, 17]
 wetness = [0.2, 2.5]
 realms = ["patagonia"]
 
-# The savanna's flowers of the rains: the morning glories (Ipomoea), the
-# fireball lily (Scadoxus multiflorus), the crinums and Ammocharis, which come
-# up out of the dry ground as the first good rains wet it, and are gone as the
-# grass grows over them. In GBIF's records about the Serengeti and Tsavo, the
-# fireball lily is most in November (48), with October (29) and the turn of
-# February and March (25, 27) after it; Ammocharis in November (25) and
-# October (16); the morning glories in April and May (199, 218), the long
-# rains, and November (197), the short. Of Africa's savannas and India's
-# monsoon lands, where a dry season ends in rains, and not of the wetter
-# lands, the Sundarbans' delta among them.
+# The savanna's flowers of the rains: the morning glories (Ipomoea), which
+# come up out of the dry ground as the first good rains wet it, and are gone as
+# the grass grows over them. In GBIF's records about the Serengeti and Tsavo,
+# the morning glories are most in April and May (199, 218), the long rains, and
+# November (197), the short. Of Africa's savannas and India's monsoon lands,
+# where a dry season ends in rains, and not of the wetter lands, the
+# Sundarbans' delta among them. The fireball lilies and the crinums, which come
+# up with them, are rows of their own (below).
 [[flower]]
 name = "morning glories"
 lineage = "morning glories"
@@ -3370,6 +3411,127 @@ warmest = [20, 38]
 wetness = [0.2, 0.95]
 dry_months = [3, 9]
 realms = ["east africa", "southern africa", "west africa", "india"]
+
+# The flowers of the savanna, the steppes and the deserts (the second of the
+# missing biota surveyed again, round 141), each as GBIF's records of it have
+# it within 100 km of the places. Those of the desert and the salt flats grow
+# on its bare earth, gravel and sand, where no grass is, and not on the open
+# ground's grass alone (`in = "open"`), which a desert has little of; with
+# their roots deep (`deep = true`), they are out in their weeks however dry
+# the ground.
+#
+# The fireball lily (Scadoxus multiflorus), a scarlet ball on a stalk out of
+# the bare ground of Africa's savanna and its woods' edges as the rains come,
+# with Ammocharis's pink fans: GBIF's records about the Serengeti and Tsavo
+# have it most in November (48), with October (29) and the turn of February
+# and March (25, 27) after it, and Ammocharis in November (25) and October
+# (16); about Lusaka 14 of 19 in November; about Bamako 6 of 8 in June, as its
+# rains begin. Of the savannas where a dry season ends in rains, as the morning
+# glories are, but not of India's.
+[[flower]]
+name = "fireball lilies"
+lineage = "blood lilies"
+sites = { dry = 0.35, fresh = 0.5, moist = 0.2 }
+in = "open"
+blooms = "as the rains come"
+coldest = [16, 30]
+warmest = [20, 36]
+wetness = [0.3, 1.2]
+dry_months = [3, 9]
+realms = ["east africa", "southern africa", "west africa"]
+
+# The crinums (Crinum), great white lilies flushed with pink out of the damp
+# hollows and the river flats of the savannas as the rains come: GBIF's 139
+# records about Darwin are 38 in November, 26 in December and 20 in January;
+# about Voi 6 of 9 in November; about Bamako 6 of 10 in July, its rains begun
+# in June; and a few about Brasília. Their seeds float, and the sea has taken
+# them round the tropics: Africa's, India's, the north of Australia's and
+# Brazil's.
+[[flower]]
+name = "crinum lilies"
+lineage = "crinums"
+sites = { fresh = 0.35, moist = 0.5, wet = 0.3 }
+in = "open"
+blooms = "as the rains come"
+coldest = [17, 30]
+warmest = [20, 36]
+wetness = [0.3, 1.6]
+dry_months = [3, 9]
+realms = ["east africa", "southern africa", "west africa", "india", "australia", "eastern brazil"]
+
+# Harmal (Peganum harmala), white flowers over grey-green tufts on the dry
+# steppe's grazed and trodden ground and the desert's edge, from Spain and
+# Morocco to the Caspian and the Tarim, in the early summer: GBIF's 248
+# records about Madrid are 58 in May, 73 in June and 29 in July; about
+# Astrakhan 11 in May, 13 in June and 8 in July of 53; about Marrakech 17 in
+# April and 9 in May of 41: as the months warm through about 16 to 25 °C. Not
+# of the wetter Mediterranean (Doñana, Rome), nor of the steppe as cold as
+# Mongolia's.
+[[flower]]
+name = "harmal"
+lineage = "harmals"
+sites = { rock = 0.3, dry = 0.6, fresh = 0.2 }
+blooms = [16, 25]
+deep = true
+coldest = [-8, 13]
+warmest = [22, 32]
+wetness = [0.04, 0.48]
+dry_months = [3, 12]
+realms = ["mediterranean", "central asia"]
+
+# The Caspian sea lavender (Limonium gmelinii), a haze of small mauve flowers
+# over the salt meadows and the salt flats' damp edges, with Karelinia
+# caspia's pink-mauve heads, as the summer ends: GBIF's records about Astrakhan
+# are 11 in August, 4 in September and 4 in October of 28; about Almaty 13 in
+# July and 3 in August of 17; Karelinia about Kashgar, the Tarim and Urumqi:
+# as the months cool through about 25 to 14 °C.
+[[flower]]
+name = "sea lavenders"
+lineage = "sea lavenders"
+sites = { dry = 0.15, moist = 0.5, wet = 0.3, shore = 0.4 }
+blooms = [25, 14]
+deep = true
+coldest = [-12, 2]
+warmest = [22, 30]
+wetness = [0.04, 0.5]
+dry_months = [3, 12]
+realms = ["central asia"]
+
+# The desert marigold (Baileya multiradiata), yellow daisies over the Sonoran
+# and the Chihuahuan deserts' gravels and washes in the spring, after the
+# winter's rains: GBIF's 1,217 records about Phoenix are 259 in March and 393
+# in April; about Tucson 170 in March and 192 in April of 754, a few through
+# the summer's rains: as the months warm through about 16 to 25 °C.
+[[flower]]
+name = "desert marigold"
+lineage = "desert marigolds"
+sites = { rock = 0.3, dry = 0.6, fresh = 0.3 }
+blooms = [16, 25]
+deep = true
+coldest = [8, 18]
+warmest = [28, 38]
+wetness = [0.05, 0.45]
+dry_months = [7, 12]
+realms = ["western north america"]
+
+# The mulla-mullas (Ptilotus), furry pink-mauve spikes over Australia's red
+# sand, its mulga country and its wheatbelt in the spring: GBIF's 2,739
+# records about Alice Springs are 343 in August and 217 in September; about
+# Mildura 231 in September, 560 in October and 203 in November of 1,544; about
+# Perth 448 in October and 434 in November of 2,078: as the months warm
+# through about 14 to 21 °C. Not of the cooler south-east (Ballarat), nor of
+# the wet tropics' (Darwin).
+[[flower]]
+name = "mulla-mullas"
+lineage = "mulla-mullas"
+sites = { rock = 0.2, dry = 0.6, fresh = 0.3 }
+blooms = [14, 21]
+deep = true
+coldest = [8, 16]
+warmest = [22, 32]
+wetness = [0.1, 0.9]
+dry_months = [4, 12]
+realms = ["australia"]
 
 # ---- The wild animals ----
 #
@@ -10051,6 +10213,72 @@ role = "late flower"
 age = 5
 sea = "none"
 earth = "eastern north america"
+
+# The flowers of the savanna, the steppes and the deserts (round 141): the
+# blood lilies (Scadoxus, Haemanthus) and the crinums (Crinum, Ammocharis,
+# Boophone), Africa's amaryllids, the crinums carried round the tropics by the
+# sea, both begun in the east's savanna, where the fireball and the crinums of
+# the rains are commonest (the south's winters are too cool for their rows);
+# the harmals of the Irano-Turanian steppe; the sea lavenders, begun on the
+# steppe's salt flats, their one row's (the Mediterranean's, where most of
+# their kinds are, have none, and its months suit not the Caspian's); the
+# globemallows of the American West (with a few in South America), its
+# rabbitbrushes and its desert marigolds; and Australia's mulla-mullas.
+[[lineage]]
+name = "blood lilies"
+role = "spring flower"
+age = 20
+sea = "none"
+earth = "east africa"
+
+[[lineage]]
+name = "crinums"
+role = "spring flower"
+age = 30
+sea = "wide"
+earth = "east africa"
+
+[[lineage]]
+name = "harmals"
+role = "summer flower"
+age = 20
+sea = "narrow"
+earth = "central asia"
+
+[[lineage]]
+name = "sea lavenders"
+role = "late flower"
+age = 30
+sea = "narrow"
+earth = "central asia"
+
+[[lineage]]
+name = "globemallows"
+role = "summer flower"
+age = 10
+sea = "narrow"
+earth = "western north america"
+
+[[lineage]]
+name = "rabbitbrushes"
+role = "late flower"
+age = 10
+sea = "none"
+earth = "western north america"
+
+[[lineage]]
+name = "desert marigolds"
+role = "spring flower"
+age = 5
+sea = "none"
+earth = "western north america"
+
+[[lineage]]
+name = "mulla-mullas"
+role = "spring flower"
+age = 15
+sea = "none"
+earth = "australia"
 
 [[lineage]]
 name = "moose"

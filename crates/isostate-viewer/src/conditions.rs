@@ -58,8 +58,14 @@ pub const RISES: usize = REST + Site::ALL.len();
 /// and how far it carpets the moist, the wet and the shore (`Site`'s order, `Covering::flowers`),
 /// and whether it grows on the woods' floor alone (1), on the open ground alone (-1) or all over
 /// (0: `living::Grows`), which the shader draws under the trees or in the gaps between them
-/// (`sites::SiteGrid::floors`). How many it has is the first layer's third number.
+/// (`sites::SiteGrid::floors`), `DEEP` more where its roots are deep (`Flower::deep`). How many
+/// it has is the first layer's third number.
 pub const FLOWER: usize = RISES + 3;
+/// What a flower's last number has added to it where its roots keep it in flower however dry its
+/// ground (`Flower::deep`), for the shader to leave its ground's water out (terrain.wesl
+/// `FLOWER_DEEP`): more than the woods' floor's, the open ground's and all over's numbers are
+/// apart, so that the shader tells the two apart again.
+pub const DEEP: f32 = 3.0;
 /// The first of the layers of the covers each kind of ground is painted in, near, a blob to a cover
 /// (terrain.wesl `blob_colour`), two to each kind in `Site`'s order: the `SLOTS` covers most of it
 /// is, by their place in `Cover`'s order, and the first one's share of the three as it grows; the
@@ -541,7 +547,7 @@ pub fn layers(place: &Place, cat: &Catalogue, cover: &GroundCover) -> [[f32; 4];
             Grows::InOpen => -1.0,
             Grows::Anywhere => 0.0,
         };
-        l[at + 2] = [on[3], on[4], on[5], grows];
+        l[at + 2] = [on[3], on[4], on[5], grows + if f.deep { DEEP } else { 0.0 }];
         l[0][2] = (i + 1) as f32;
     }
     l
@@ -1071,6 +1077,15 @@ mod tests {
         let fresh = |i: usize| l[FLOWER + 3 * i + 1][3];
         assert!(fresh(1) > fresh(2) && fresh(2) > 0.0, "{} {}", fresh(1), fresh(2));
         assert_eq!([0, 1, 2].map(|i| l[FLOWER + 3 * i + 2][3]), [0.0, 1.0, -1.0]);
+        // the flowers whose roots are deep, `DEEP` more: the Tarim's harmal, of all its ground,
+        // `DEEP`, and its luobuma, of all of it and shallow, nought; Denver's globemallows, of
+        // the open ground alone, the open ground's and `DEEP`
+        let last = |name: &str, place: &Place| {
+            let (l, flowers) = (layers(place, &cat, &cover), cat.flowers_of(place));
+            l[FLOWER + 3 * flowers.iter().position(|(f, _)| f.name == name).unwrap() + 2][3]
+        };
+        let (tarim, denver) = (cat.place("Tarim").unwrap(), cat.stations.iter().find(|s| s.name == "Denver").unwrap());
+        assert_eq!([last("harmal", tarim), last("luobuma", tarim), last("globemallows", denver)], [DEEP, 0.0, DEEP - 1.0]);
         // Ouro Preto has none: its layers nought
         let op = layers(cat.place("Ouro Preto").unwrap(), &cat, &cover);
         assert!(op[FLOWER..FLOWER + 3 * FLOWERS].iter().all(|v| *v == [0.0; 4]));

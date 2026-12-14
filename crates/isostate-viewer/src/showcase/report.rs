@@ -121,7 +121,7 @@ fn months(out: &mut String, cat: &Catalogue, p: &Place) {
             let out: f32 = (0..IN_A_MONTH)
                 .map(|d| {
                     let ph = middle_of(m) + (d as f32 + 0.5 - IN_A_MONTH as f32 / 2.0) / (12.0 * IN_A_MONTH as f32);
-                    Site::ALL.iter().map(|&s| f.sites[s.index()] * p.flower_on(f.blooms, s, ph, 0.0)).sum::<f32>() / all
+                    Site::ALL.iter().map(|&s| f.sites[s.index()] * p.flower_on(f.blooms, f.deep, s, ph, 0.0)).sum::<f32>() / all
                 })
                 .sum();
             format!("{:.2}", out / IN_A_MONTH as f32)

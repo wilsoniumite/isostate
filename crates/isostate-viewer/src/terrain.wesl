@@ -268,7 +268,8 @@ struct LandPaint {
 //          and the fresh; and how far the moist, the wet and the shore, and
 //          whether it grows on the woods' floor alone (1), on the open ground
 //          alone (-1) or all over (0), drawn under the trees or in the gaps
-//          between them (`floor_tex`)
+//          between them (`floor_tex`), `FLOWER_DEEP` more where its roots are
+//          deep
 //   34-45  the covers each kind of ground is painted in near, a patch to each
 //          (`blob_colour`), two to each kind: the three most of it is, by
 //          their place in the covers' order (living.rs `Cover`), and the
@@ -285,6 +286,10 @@ const FIELD_REST: i32 = 16;
 const FIELD_RISES: i32 = 22;
 const FIELD_FLOWERS: i32 = 25;
 const FLOWERS: i32 = 3;
+// What a flower's last number has added to it where its roots are deep enough
+// to keep it in flower however dry its ground (conditions.rs `DEEP`, living.rs
+// `Flower::deep`): its ground's water is then left out.
+const FLOWER_DEEP: f32 = 3.0;
 const FIELD_PICKS: i32 = 34;
 const FIELD_ROCK: i32 = 46;
 // How many covers there are, and the woods' floor's and the bare rock's places
@@ -2188,7 +2193,8 @@ fn blob_colour(cell: vec2<i32>, p: vec2<f32>, w: array<f32, 6>, g: vec4<f32>, un
 // April and May), or as they cool through it, as far as the year is falling
 // (the late summer's), on as much of each kind of ground as it carpets and as
 // far as that ground has the water to grow in (`year_turn`, `in_flower`,
-// `water_on`); or as the rains come (`rains_come`).
+// `water_on`), or however dry it is where its roots are deep (`FLOWER_DEEP`);
+// or as the rains come (`rains_come`).
 //
 // The snow is as deep as has fallen since the last month above freezing, and
 // lies where the month is below it: so up the hills it comes sooner and stays
@@ -2313,18 +2319,23 @@ fn conditions_ground(cell: vec2<i32>, head: vec4<f32>, lc: vec3<f32>, sp: Spot) 
             let a = field_layer(cell, l);
             let b = field_layer(cell, l + 1);
             let e = field_layer(cell, l + 2);
-            let lies = select(1.0, select(under.y, under.x, e.w > 0.0), e.w != 0.0);
+            let deep = e.w > 0.5 * FLOWER_DEEP;
+            let grows = e.w - select(0.0, FLOWER_DEEP, deep);
+            let lies = select(1.0, select(under.y, under.x, grows > 0.0), grows != 0.0);
             // (one that goes by the warmth only as far as its ground has the water to
             // grow in, the rock, the dry and the fresh ground as the months have it
             // and the moist, the wet and the shore as a desert's floodplain does:
-            // `water_on`; one that comes out as the rains come, with them)
+            // `water_on`, but where its roots are deep; one that comes out as the
+            // rains come, with them)
             var weeks: f32;
             var water = vec2<f32>(1.0, 1.0);
             if (a.w == b.x) {
                 weeks = rains_come(wet.y, warm);
             } else {
                 weeks = in_flower(turn, at, cold, a.w, b.x);
-                water = vec2<f32>(wet.x, water_on(wet.x, watered));
+                if (!deep) {
+                    water = vec2<f32>(wet.x, water_on(wet.x, watered));
+                }
             }
             let share = min(lies * ((w[0] * b.y + w[1] * b.z + w[2] * b.w) * water.x + (w[3] * e.x + w[4] * e.y + w[5] * e.z) * water.y), 1.0);
             let out = share * weeks;

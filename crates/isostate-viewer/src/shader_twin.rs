@@ -1311,6 +1311,7 @@ mod tests {
         let k = |n: &str| p.consts.get(n).unwrap_or_else(|| panic!("the shader has no const {n}")).f();
         assert_eq!([k("RISING"), k("SWING_FROM"), k("SWING_TO")], [living::RISING, living::SWING[0], living::SWING[1]]);
         assert_eq!(k("RAINS_COME"), living::RAINS_COME);
+        assert_eq!(k("FLOWER_DEEP"), crate::conditions::DEEP);
         let layer = |n: &str| p.consts.get(n).unwrap_or_else(|| panic!("the shader has no const {n}")).index();
         use crate::conditions::{FLOWER, GREEN, PICKS, REST, RISES, ROCK};
         use crate::living::Cover;
