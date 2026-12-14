@@ -427,6 +427,9 @@ pub struct AmbientOcclusion {
     pub quality: Quality,
     pub radius: f32,
     pub thickness: f32,
+    /// The grain smoothed over frames: the view camera's temporal anti-aliasing,
+    /// with its jitter, in place of SMAA (main.rs `spawn_view_camera`)
+    pub temporal: bool,
 }
 
 #[derive(Deserialize, Clone, Debug)]

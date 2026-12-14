@@ -2237,7 +2237,6 @@ fn spawn_view_camera<'a>(commands: &'a mut Commands, lk: &Look, orbit: &Orbit, t
         Projection::Perspective(PerspectiveProjection { fov: FOV_DEG.to_radians(), near: 0.05, far: 2000.0, ..default() }),
         tonemapping(lk.post.tonemapping),
         Exposure { ev100: lk.post.exposure },
-        bevy::anti_alias::smaa::Smaa::default(),
         DistanceFog {
             color: lk.haze.colour.color(),
             directional_light_color: lk.haze.sun_glow.color().with_alpha(lk.haze.sun_glow_strength),
@@ -2246,6 +2245,16 @@ fn spawn_view_camera<'a>(commands: &'a mut Commands, lk: &Look, orbit: &Orbit, t
         },
         orbit_transform(orbit),
     ));
+    if lk.ambient_occlusion.temporal {
+        // the edges smoothed over the frames before, the camera nudged by a fraction of a
+        // pixel each frame, and the ambient occlusion's grain drawn afresh each frame (Bevy
+        // turns its noise with the jitter), so that the grain is resolved over frames and
+        // moves with the scene instead of standing still on the screen. It brings the
+        // depth and motion prepasses with it, and needs Msaa::Off, as above
+        cam.insert(bevy::anti_alias::taa::TemporalAntiAliasing::default());
+    } else {
+        cam.insert(bevy::anti_alias::smaa::Smaa::default());
+    }
     if lk.post.bloom > 0.0 && !ground_debug {
         cam.insert(Bloom { intensity: lk.post.bloom, ..Bloom::NATURAL });
     }

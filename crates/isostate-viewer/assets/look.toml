@@ -1819,6 +1819,12 @@ quality = "high"
 # how far it reaches, and how thick things are taken to be
 radius = 0.7285
 thickness = 0.25
+# its grain is worked out afresh each frame and smoothed over the frames
+# before, with the edges' smoothing, so that it moves with the scene and
+# does not stand still on the screen while the camera moves (temporal
+# anti-aliasing, in place of the edges' smoothing of one frame); off is the
+# look as it was, with the grain fixed to the screen
+temporal = false
 
 [tilt_shift]
 # the miniature look: only what the camera looks at is sharp (T turns it off
