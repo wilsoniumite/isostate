@@ -151,6 +151,9 @@ struct Args {
     /// each picture as moments of the water side by side: how many, and how many seconds apart
     /// (`--strip`)
     strip: Option<(usize, f32)>,
+    /// a strip taken while the camera slides sideways, this many cells a frame to the right
+    /// (to the left if less than nought: `--pan`)
+    pan: Option<f32>,
     /// the part of each picture that is kept (`--crop`)
     crop: Option<Crop>,
     tilt: bool,
@@ -386,6 +389,10 @@ Pictures and checks with no window:
                        ripples), so that a picture of it is the same every time it is taken
   --strip N,STEP       each picture is N moments of the water, STEP seconds apart, from --time
                        (or 0), side by side in one picture, four to a row: its movement at a look
+  --pan CELLS          with --strip N,STEP, the moments are taken while the camera slides to the
+                       right, CELLS map cells a frame (to the left if less than nought), STEP
+                       frames apart (after 30 frames of sliding), the water held: how the
+                       picture holds up while the view moves
   --crop X,Y,W,H       keep only that part of each picture (--shot, --view, --shots, and
                        --page-shot), in its pixels from the top left; --crop WxH keeps that
                        much about its middle
@@ -553,6 +560,7 @@ fn parse(v: &[String]) -> Result<Args, String> {
         measure: false,
         relief: 1.0,
         strip: None,
+        pan: None,
         crop: None,
         tilt: true,
         views: Vec::new(),
@@ -660,6 +668,14 @@ fn parse(v: &[String]) -> Result<Args, String> {
                     return Err(format!("{opt}: a strip is 2 to {STRIP_MOST} moments, more than nought seconds apart (--strip 6,0.4)"));
                 }
                 a.strip = Some((n, step));
+                i += 1;
+            }
+            "--pan" => {
+                let c: f32 = number(opt, &next(i)?)?;
+                if c == 0.0 {
+                    return Err(format!("{opt}: the camera slides some cells a frame, to the right or (less than nought) to the left, not {c}"));
+                }
+                a.pan = Some(c);
                 i += 1;
             }
             "--crop" => { a.crop = Some(Crop::parse(opt, &next(i)?)?); i += 1; }
@@ -837,6 +853,9 @@ fn parse(v: &[String]) -> Result<Args, String> {
     if a.strip.is_some() && a.script.is_some() {
         return Err("--strip is for --shot, --view and --shots: a script takes its moments with time:SECONDS and shot:PATH steps".into());
     }
+    if a.pan.is_some() && a.strip.is_none() {
+        return Err("--pan slides the camera while a strip is taken: give --strip N,STEP with it".into());
+    }
     if a.measure && (a.script.is_some() || a.shots.is_some() || a.shot.is_some() || !a.views.is_empty()) {
         return Err("--measure measures the frames of a window someone would play in: it does not go with --script, --shot, --view or --shots".into());
     }
@@ -1002,6 +1021,10 @@ struct ShotPlan {
     default_season: Option<f32>,
     /// each picture as moments of the water: how many, how many seconds apart, from what moment
     strip: Option<(usize, f32, f32)>,
+    /// a strip taken while the camera slides sideways, this many cells a frame (`--pan`)
+    pan: Option<f32>,
+    /// how far the camera has slid so far, and over how many frames
+    slid: (f32, u32),
     /// the part of each picture kept
     crop: Option<Crop>,
     /// the moment of the strip to be taken next, and those taken, as they come back
@@ -1757,7 +1780,7 @@ fn main() {
         // some frames for it to settle (take_shot); for the shaders no longer than this, which a busy
         // machine taking the standard shots has been given more of (`--wait` says how long)
         let wait = args.wait.unwrap_or(if args.shots.is_some() { 120.0 } else { 45.0 });
-        app.insert_resource(ShotPlanArgs { views, size: args.size, frames: args.frames, wait, default_dist: dist, default_look: look_at, strip: args.strip.map(|(n, step)| (n, step, args.time.unwrap_or(0.0))), crop: args.crop });
+        app.insert_resource(ShotPlanArgs { views, size: args.size, frames: args.frames, wait, default_dist: dist, default_look: look_at, strip: args.strip.map(|(n, step)| (n, step, args.time.unwrap_or(0.0))), pan: args.pan, crop: args.crop });
         app.add_systems(Update, take_shot.after(toasts));
         watching = Some(PipelinesWaiting::watch(&mut app));
     }
@@ -2008,6 +2031,7 @@ struct ShotPlanArgs {
     default_look: (f32, f32),
     /// how many moments, how many seconds apart, from what moment (`--strip`, `--time`)
     strip: Option<(usize, f32, f32)>,
+    pan: Option<f32>,
     crop: Option<Crop>,
 }
 
@@ -2178,6 +2202,8 @@ fn setup_world(
             default_look: shot.default_look,
             default_season: forced.0,
             strip: shot.strip,
+            pan: shot.pan,
+            slid: (0.0, 0),
             crop: shot.crop,
             moment: 0,
             taken: Default::default(),
@@ -3479,6 +3505,9 @@ fn take_shot(
         eprintln!("{}: the view looks down at {:.0} degrees, not {:.0}, to clear the ground behind it", v.path, clear.to_degrees(), v.pitch);
     }
     o.pitch = clear;
+    // (sideways, to the camera's right, as far as a panning strip has slid it)
+    let right = Vec3::new(o.yaw.cos(), 0.0, -o.yaw.sin());
+    o.target += right * plan.slid.0;
     if plan.capturing > 0 {
         plan.capturing -= 1;
         if plan.capturing == 0 {
@@ -3526,6 +3555,41 @@ fn take_shot(
         plan.capturing = 6;
         return;
     };
+    // a panning strip: the camera slides on every frame, and after PAN_WARM frames of it a moment
+    // is taken every `step` frames, so that whatever smooths the picture over frames has the
+    // camera's movement behind it, as in play
+    if let Some(cells) = plan.pan {
+        if plan.moment < n {
+            plan.slid.0 += cells;
+            plan.slid.1 += 1;
+            let every = (step.round() as u32).max(1);
+            let f = plan.slid.1;
+            if f < PAN_WARM || (f - PAN_WARM) % every != 0 {
+                return;
+            }
+            let (m, taken) = (plan.moment, plan.taken.clone());
+            if m == 0 {
+                *taken.lock().unwrap() = vec![None; n];
+            }
+            commands.spawn(Screenshot::image(plan.image.clone())).observe(move |c: On<ScreenshotCaptured>| {
+                if let Some(slot) = taken.lock().unwrap().get_mut(m) {
+                    *slot = Some(c.image.clone());
+                }
+            });
+            plan.moment += 1;
+            return;
+        }
+        let pictures: Option<Vec<Image>> = plan.taken.lock().unwrap().iter().cloned().collect();
+        let Some(pictures) = pictures else { return };
+        write_pictures(&v.path, &pictures, plan.crop);
+        eprintln!("{}: the camera slid {cells} cells a frame, the moments {} frames apart from the {PAN_WARM}th", v.path, (step.round() as u32).max(1));
+        plan.moment = 0;
+        plan.slid = (0.0, 0);
+        plan.taken.lock().unwrap().clear();
+        plan.index += 1;
+        plan.countdown = (plan.frames / 3).max(8);
+        return;
+    }
     // a strip: each moment in turn, the water held there and drawn so for a few frames, then taken
     if plan.moment < n {
         let at = from + plan.moment as f32 * step;
@@ -3557,6 +3621,9 @@ fn take_shot(
     plan.index += 1;
     plan.countdown = (plan.frames / 3).max(8);
 }
+
+/// The frames a panning strip slides the camera before its first moment (`--pan`).
+const PAN_WARM: u32 = 30;
 
 /// The most moments a strip of pictures may hold (`--strip`).
 const STRIP_MOST: usize = 16;
@@ -4742,7 +4809,7 @@ mod tests {
         // asking for the list
         assert_eq!(args("--help").err().unwrap(), "");
         // the list names every option the reader knows
-        for opt in ["--new", "--seed", "--landfall", "--settlers", "--ideas-by-sea", "--load", "--save", "--keep", "--sandbox", "--family", "--families", "--to", "--advance", "--demo", "--year", "--size", "--at", "--look", "--yaw", "--pitch", "--dist", "--no-tilt", "--season", "--pick", "--overlay", "--describe", "--probe", "--xray", "--bare", "--town", "--view", "--shot", "--wait", "--frames", "--time", "--fps", "--measure", "--relief", "--strip", "--crop", "--ground-debug", "--class-map", "--script", "--shots", "--land-shots", "--shots-compare", "--shots-note", "--compare-shots", "--compare", "--lab", "--out", "--tilt", "--loupe", "--turn", "--census", "--places", "--version", "--help", "--start-page", "--page-shot", "--carry-planets"] {
+        for opt in ["--new", "--seed", "--landfall", "--settlers", "--ideas-by-sea", "--load", "--save", "--keep", "--sandbox", "--family", "--families", "--to", "--advance", "--demo", "--year", "--size", "--at", "--look", "--yaw", "--pitch", "--dist", "--no-tilt", "--season", "--pick", "--overlay", "--describe", "--probe", "--xray", "--bare", "--town", "--view", "--shot", "--wait", "--frames", "--time", "--fps", "--measure", "--relief", "--strip", "--pan", "--crop", "--ground-debug", "--class-map", "--script", "--shots", "--land-shots", "--shots-compare", "--shots-note", "--compare-shots", "--compare", "--lab", "--out", "--tilt", "--loupe", "--turn", "--census", "--places", "--version", "--help", "--start-page", "--page-shot", "--carry-planets"] {
             assert!(USAGE.contains(opt), "the usage text leaves out {opt}");
         }
     }
@@ -4806,6 +4873,11 @@ mod tests {
         for bad in ["0x200", "10,10,0,5", "1,2,3", "big"] {
             assert!(args(&format!("--shot w.png --crop {bad}")).is_err(), "--crop {bad}");
         }
+        // a strip taken while the camera slides, either way, which needs a strip and a slide
+        assert_eq!(args("--shot w.png --strip 6,4 --pan 0.002").unwrap().pan, Some(0.002));
+        assert_eq!(args("--shot w.png --strip 6,4 --pan -0.002").unwrap().pan, Some(-0.002));
+        assert!(args("--shot w.png --pan 0.002").err().unwrap().contains("--strip"));
+        assert!(args("--shot w.png --strip 6,4 --pan 0").err().unwrap().contains("not 0"));
         // a part of a picture with no picture, or outside it, is refused
         assert!(args("--strip 4,0.5").err().unwrap().contains("--shot, --view or --shots"));
         assert!(args("--crop 200x100").err().unwrap().contains("--shot, --view or --shots"));
