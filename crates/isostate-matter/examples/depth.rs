@@ -253,7 +253,14 @@ fn draw_prices(prices: &[(i32, &str, Vec<(f64, f64)>)], title: &str) -> Image {
     }
     for &(a, _) in DEPTHS.iter() {
         img.line(xd(a), T, xd(a), B, [215, 210, 200]);
-        img.text(xd(a) as usize, (B + 10) as usize, &format!("{a:.0} M"), 2, [90, 90, 90]);
+        if a != 100.0 {
+            img.text(xd(a) as usize, (B + 10) as usize, &format!("{a:.0} M"), 2, [90, 90, 90]);
+        }
+    }
+    img.text((xd(6000.0) - 50) as usize, (B + 10) as usize, "6000 M", 2, [90, 90, 90]);
+    let none: Vec<String> = prices.iter().filter(|p| p.2.is_empty()).map(|p| format!("{} {}", p.1.to_uppercase(), p.0)).collect();
+    if !none.is_empty() {
+        img.text(L as usize, (B + 40) as usize, &format!("NONE WITHIN REACH: {}", none.join(", ")), 2, [60, 60, 60]);
     }
     let colour = |y: i32, fluid: &str| -> [u8; 3] {
         let k = match y {
