@@ -63,6 +63,14 @@ pub struct WaysParams {
     /// between the two steps' middles (docs/rules/rail-course.md, "The least
     /// radius"). Read by no rule; only the rail log moves.
     pub rail_radius: bool,
+    /// Working a grade has a price, and a tunnel's depth an interim one: a
+    /// link's ruling grade is priced once a link (banking engines, `E_KM`),
+    /// its rise and fall gap by gap (`F_KM`), a tunnel beyond the year's
+    /// deepest shaft pays interest on its years of building (`SHAFT`,
+    /// `PACE`), and the points are levelled by the grader's sum
+    /// (docs/rules/rail-course.md, "Working a grade"). Read by no rule; only
+    /// the rail log moves.
+    pub rail_bank_price: bool,
 }
 
 /// No switch of its own for the Rules tab and nothing fixed at the start, as
@@ -72,7 +80,7 @@ impl crate::params::Rule for WaysParams {}
 impl Default for WaysParams {
     /// Off.
     fn default() -> WaysParams {
-        WaysParams { rail_course: false, rail_radius: false }
+        WaysParams { rail_course: false, rail_radius: false, rail_bank_price: false }
     }
 }
 
@@ -80,7 +88,7 @@ impl WaysParams {
     /// The game's: the railway's course laid and kept, which the viewer
     /// draws (roads stage 5c, 11 December 2026).
     pub fn game() -> WaysParams {
-        WaysParams { rail_course: true, rail_radius: false }
+        WaysParams { rail_course: true, rail_radius: false, rail_bank_price: false }
     }
 }
 
@@ -135,6 +143,127 @@ pub const RADIUS_M: f32 = 264.0;
 /// round the points (docs/rules/rail-course.md, "The corridor under the
 /// least radius"). The box round the two points (`courses::PAD`, 800 m) holds it.
 pub const WIDER: [f32; 1] = [2.9];
+
+/// The free grade, a train's resistance on the level as a share of its
+/// weight: 6 lb a ton, the median of Wellington's usual 4 (*The Economic
+/// Theory of the Location of Railways*, 1887, ch. XIII), Webb's 6 (*The
+/// Economics of Railroad Construction*, §204) and Vose's 8.6 at 10 mph
+/// (*Handbook of Railroad Construction*, 1857, §54). A descent steeper than
+/// it needs its brakes, so rise and fall within it is free (`ways.rail_bank_price`).
+pub const FREE: f32 = 0.003;
+/// The ruling grade's price, km of a link's traffic's running for each
+/// metre a link held at grade G climbs beyond the ruling grade R if all of it
+/// climbed at G (`ways.rail_bank_price`): the banking engines a train loaded
+/// for R needs on G, up with it and back light, 2k / (r + R) engine-km a
+/// metre, k a banker's mile-run against a train-mile: Webb's 0.4505 (§206)
+/// with r = 6 lb a ton. Wellington's own figure (76.6 ct a mile of incline a
+/// round trip on a $1.00 train-mile, ch. XVI) gives 0.0589, within 1.2.
+pub const E_KM: f32 = 0.0693;
+/// Rise and fall's price, km of a link's traffic's running for each metre a
+/// gap climbs beyond what the free grade climbs over it, the other way's
+/// descent and its brakes included (`ways.rail_bank_price`): Wellington's
+/// Class C, $2.67 a year a foot a daily train, round trip, on a $1.00
+/// train-mile (1887, ch. IX, Table 124).
+pub const F_KM: f32 = 0.0386;
+/// Curvature's price, km of running for each degree a course turns, both
+/// ways: Wellington's 0.0593 ct a degree a train on a $1.00 train-mile
+/// (1887, ch. VIII, Table 115). Measured and printed, never charged.
+pub const C_KM: f32 = 0.00191;
+/// The deepest shaft sunk by each year, metres, a row holding until the
+/// next (`ways.rail_bank_price`, the interim cover term): Dolcoath, Cornwall,
+/// about 300 feet in 1746 and 600 in 1778 (Wikipedia, "Dolcoath mine"); the
+/// Vojtech shaft at Pribram, 1800 to 1935 (Czech Wikipedia, "Dul Vojtech",
+/// its table); Western Deep Levels' No. 3 shaft, 2 km, 1961 (Wikipedia,
+/// "TauTona Mine"). Deeper mines since were reached by shafts sunk from inside them.
+pub const SHAFT: [(i64, f32); 10] = [(i64::MIN, 91.0), (1778, 180.0), (1800, 284.0), (1820, 317.0), (1840, 478.0), (1875, 1001.0), (1890, 1108.0), (1920, 1206.0), (1935, 1263.0), (1961, 2000.0)];
+/// A tunnel face's pace by year, metres a calendar year (the interim cover
+/// term): by hand, 1.27 m a day (the Mont Cenis to 1863); compressed-air
+/// drills, 2.24 m a day (the Mont Cenis from 1863; both German Wikipedia,
+/// "Mont-Cenis-Eisenbahntunnel"); dynamite, the Gotthard's 15.0 km from two
+/// faces in 7.4 years (1872 to 1880); hydraulic drills, the Simplon's 19.8 km
+/// in 6.3 years (1898 to 1905); boring machines, the Channel Tunnel's 50.5 km
+/// in 2.75 years (1988 to 1990).
+pub const PACE: [(i64, f32); 5] = [(i64::MIN, 464.0), (1863, 818.0), (1872, 1010.0), (1898, 1582.0), (1988, 9180.0)];
+
+/// A tunnel's end, hand-months, charged where a run of tunnel begins and
+/// where it ends (`ways.rail_bank_price`): its portal, Saltwood's "Tunnel
+/// Entrances", excavation and brickwork, £1,628 8s 9d for the two (F. W.
+/// Simms, *Practical Tunnelling*, 1844, ch. I), at its labourers' 3s 3d a day
+/// over 22 days. Its approach cutting is the earth of the samples before it,
+/// priced already; no cost of setting out a tunnel was found, so none is added.
+pub const END_HM: f32 = 228.0;
+
+/// A table's value for a year (the last row at or before it).
+fn by_year(table: &[(i64, f32)], year: i64) -> f32 {
+    table.iter().rev().find(|r| r.0 <= year).map_or(table[0].1, |r| r.1)
+}
+
+/// What a km of link `l`'s traffic's running is worth to build against,
+/// hand-months (`ways.rail_bank_price`): a km of line's running
+/// (`transport::RAIL_COST` a cell, half of it a km) at the island's carting
+/// price (`longrun::freight`), for the weight the link carried last year one
+/// way (`TrafficState::goods`, both ways together, halved: a gap climbed one
+/// way is the other's descent), times the traffic the promoters reckon on
+/// (`rail_induced`), capitalised over the railway's hurdle (`rail_hurdle`), at
+/// the island's wage. Nought where the link carried nothing.
+pub(crate) fn working(st: &State, P: &Params, l: usize) -> f32 {
+    let wage = crate::carriage::island_wage(st);
+    let wage = if wage > 0.0 && wage.is_finite() { wage } else { 1.0 };
+    let weight = st.tf.goods.get(l).copied().unwrap_or(0.0).max(0.0) as f64;
+    let w = crate::transport::RAIL_COST / 2.0 * crate::longrun::freight(st, P) * 0.5 * weight * P.rail_induced / P.rail_hurdle / wage;
+    if w.is_finite() { w as f32 } else { 0.0 }
+}
+
+/// A link's ruling price, hand-months: `working` times `E_KM` for each metre
+/// it would climb beyond the ruling grade held at grade `g` over `len_m`
+/// metres; nought at or under the ruling grade.
+pub(crate) fn ruling_price(working: f32, g: f32, len_m: f32) -> f32 {
+    working * E_KM * (g - crate::railways::RULING as f32).max(0.0) * len_m
+}
+
+/// The grades a railway's link may be held to under `ways.rail_bank_price`:
+/// from `from` up by 5 per cent at a time to the bank, the bank last.
+fn ladder(from: f32) -> Vec<f32> {
+    let bank = crate::railways::BANK as f32;
+    let mut out = Vec::new();
+    let mut g = from;
+    while g < bank {
+        out.push(g);
+        g *= 1.05;
+    }
+    out.push(bank);
+    out
+}
+
+/// What working a grade costs a link in its year (`ways.rail_bank_price`).
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Bank {
+    /// `working`, hand-months a km of running
+    pub working: f32,
+    /// the year's deepest shaft (`SHAFT`), a face's pace (`PACE`), the railway's hurdle
+    pub deep: f32,
+    pub pace: f32,
+    pub hurdle: f32,
+}
+
+impl Bank {
+    fn of(st: &State, P: &Params, l: usize, year: i64) -> Bank {
+        Bank { working: working(st, P, l), deep: by_year(&SHAFT, year), pace: by_year(&PACE, year), hurdle: P.rail_hurdle as f32 }
+    }
+
+    /// Prices the box `fd` of a link from `a` to `b` by it: rise and fall,
+    /// and the cover term's ground where any of the box lies deeper than D.
+    fn price(&self, fd: &mut Field, a: (f32, f32), b: (f32, f32)) {
+        if let Some(bs) = fd.card.build.as_mut() {
+            bs.rise = self.working * F_KM;
+            bs.free = FREE;
+            bs.deep = self.deep;
+            bs.end = END_HM;
+        }
+        let top = fd.carter.h2.iter().fold(f32::NEG_INFINITY, |m, &z| m.max(z));
+        fd.deep = (top > self.deep).then(|| crate::finder::Deep::of(fd, a, b, self.pace, self.hurdle));
+    }
+}
 
 /// The kinds of structure (`Structure::kind`).
 pub const STRUCTURES: [&str; 5] = ["bridge", "viaduct", "tunnel", "bank", "cutting"];
@@ -195,6 +324,30 @@ pub struct Quantities {
     /// A way was found and graded; where not, the course is the straight
     /// line between its points and its quantities are nought.
     pub found: bool,
+    /// Under `ways.rail_bank_price`, for the measure (printed with
+    /// `ISOSTATE_RAIL_TIMES`, never written to the record): the metres
+    /// climbed and fallen beyond the free grade and rise and fall's price;
+    /// the ruling price at its steepest grade as graded (no gentler than the
+    /// ruling grade); the cover term's price, the metres of tunnel beyond the
+    /// year's deepest shaft, the longest drive to one in years, and the
+    /// samples beyond it no square of the corridor lay within D of; the
+    /// degrees it turns and curvature's price, measured and never charged.
+    pub beyond: f32,
+    pub rise: f32,
+    pub ruling: f32,
+    pub cover: f32,
+    pub deep_m: f32,
+    pub drive: f32,
+    pub unreached: u32,
+    pub turned: f32,
+    pub curve: f32,
+    /// A tunnel's ends: how many, and their price, hand-months (in the bill
+    /// and in what building costs).
+    pub portals: u32,
+    pub ends: f32,
+    /// The search's sum along the course, hand-months (`finder::Sought::sum`;
+    /// for the tests and the measure, never recorded).
+    pub sum: f32,
 }
 
 /// One link's course: from the point of the link's own cell (`c` of `c * 4 + slot`) to its neighbour's.
@@ -302,7 +455,7 @@ fn cell_price(st: &State, C: &Content, P: &Params) -> f32 {
 /// earth, a tunnel and a viaduct at the price list's (`TUNNEL_HM`,
 /// `COVER_HM`, `VIADUCT_HM`).
 pub(crate) fn build_step(lp: f32, g: f32) -> BuildStep {
-    BuildStep { lp, surface: lp, b: WIDTH_M, g, tunnel: TUNNEL_HM, cover: COVER_HM, viaduct: VIADUCT_HM }
+    BuildStep { lp, surface: lp, b: WIDTH_M, g, tunnel: TUNNEL_HM, cover: COVER_HM, viaduct: VIADUCT_HM, rise: 0.0, free: 0.0, deep: f32::INFINITY, end: 0.0 }
 }
 
 /// The railway's card for the box `bx` (`finder::Card`): the roads' numbers
@@ -429,7 +582,10 @@ fn place_points(st: &mut State, path: &[usize], year: i16) {
 /// level than the bank (1 in 37.7) climbs over the straight line between
 /// them, the points kept before held at their levels. Where two kept points
 /// lie further apart than that, the step between them is left free.
-fn point_levels(st: &mut State, path: &[usize]) {
+fn point_levels(st: &mut State, P: &Params, path: &[usize], year: i64, lp: f32) {
+    if P.ways.rail_bank_price {
+        return point_levels_priced(st, P, path, year, lp);
+    }
     let n = path.len();
     let lf = st.world.landform.as_deref().expect("the new land");
     let land = OnLand { lf, w: st.world.W, h: st.world.H };
@@ -483,6 +639,48 @@ fn point_levels(st: &mut State, path: &[usize]) {
     }
 }
 
+/// The levels of the new points of a line under `ways.rail_bank_price`: graded
+/// by the builder's sum along the straight pieces between the line's points
+/// (`finder::level_line`), each link held at the grade of the ladder that
+/// costs it least with its ruling price in the sum (`ruling_price`), its rise
+/// and fall and the cover term in the sum too (`Bank::price`); the points kept
+/// before held, past the bank only between two of them.
+fn point_levels_priced(st: &mut State, P: &Params, path: &[usize], year: i64, lp: f32) {
+    let n = path.len();
+    let at: Vec<(f32, f32)> = path.iter().map(|&c| CourseBook::at(st.rc.point[c])).collect();
+    let pins: Vec<Option<i32>> = path.iter().map(|&c| (st.rc.level[c] != i32::MIN).then_some(st.rc.level[c])).collect();
+    if n < 2 || pins.iter().all(|p| p.is_some()) {
+        if n == 1 && pins[0].is_none() {
+            // a line of one cell: its point at its ground
+            let lf = st.world.landform.as_deref().expect("the new land");
+            let land = OnLand { lf, w: st.world.W, h: st.world.H };
+            st.rc.level[path[0]] = (crossings::metres_at(&land, at[0].0, at[0].1).max(0.0) / RES).round() as i32;
+        }
+        return;
+    }
+    let w = st.world.W;
+    let (mut fds, mut rul) = (Vec::with_capacity(n - 1), Vec::with_capacity(n - 1));
+    for i in 0..n - 1 {
+        let (c, m) = (path[i], path[i + 1]);
+        let mut fd = priced(st, at[i], at[i + 1], [c, m], lp, false);
+        let bank = match crate::traffic::link(w, c, m) {
+            Some((owner, slot)) => Bank::of(st, P, owner * 4 + slot, year),
+            None => Bank { working: 0.0, ..Bank::of(st, P, usize::MAX, year) },
+        };
+        bank.price(&mut fd, at[i], at[i + 1]);
+        rul.push((bank.working, (at[i + 1].0 - at[i].0).hypot(at[i + 1].1 - at[i].1) * CELL_M));
+        fds.push(fd);
+    }
+    let lf = st.world.landform.as_deref().expect("the new land");
+    let land = OnLand { lf, w, h: st.world.H };
+    let ks = crate::finder::level_line(&fds, &land, &at, &pins, &ladder(crate::railways::RULING as f32), &|i, g| ruling_price(rul[i].0, g, rul[i].1));
+    for i in 0..n {
+        if pins[i].is_none() {
+            st.rc.level[path[i]] = ks[i];
+        }
+    }
+}
+
 /// The grade a link's search begins at: the least at which the straight line
 /// between its two points, at their kept levels, climbs from one to the
 /// other (`Field::straight_grade`, from the ruling grade up by 5 per cent at
@@ -491,12 +689,20 @@ fn point_levels(st: &mut State, path: &[usize]) {
 /// it, and runs once: it does not first try the ruling grade where the
 /// straight line cannot climb at it. Past the bank only where two points kept
 /// by earlier lines lie further apart than the bank climbs.
-fn need_grade(st: &State, fd: &Field, a: (f32, f32), ka: i32, b: (f32, f32), kb: i32) -> f32 {
+///
+/// Under `ways.rail_bank_price` (`bank`), from that grade up by 5 per cent at
+/// a time to the bank (`ladder`), the grade at which the straight piece pinned
+/// at the two points' levels (`Field::pinned`) and the link's ruling price
+/// (`ruling_price`) cost least (`finder::ladder_grade`); past the bank as without it.
+fn need_grade(st: &State, fd: &Field, a: (f32, f32), ka: i32, b: (f32, f32), kb: i32, bank: Option<&Bank>) -> f32 {
     let lf = st.world.landform.as_deref().expect("the new land");
     let land = OnLand { lf, w: st.world.W, h: st.world.H };
-    let (ruling, bank) = (crate::railways::RULING as f32, crate::railways::BANK as f32);
+    let (ruling, bank_g) = (crate::railways::RULING as f32, crate::railways::BANK as f32);
     let g = fd.straight_grade(&land, a, ka, b, kb, ruling);
-    if g > bank { fd.straight_grade(&land, a, ka, b, kb, bank) } else { g }
+    let g = if g > bank_g { fd.straight_grade(&land, a, ka, b, kb, bank_g) } else { g };
+    let Some(bk) = bank.filter(|_| g <= bank_g) else { return g };
+    let len = (b.0 - a.0).hypot(b.1 - a.1) * CELL_M;
+    crate::finder::ladder_grade(fd, &land, a, ka, b, kb, &ladder(g), &|x| ruling_price(bk.working, x, len)).map_or(g, |x| x.0)
 }
 
 /// For each index of `src`, the least of `src` within `r` of it and its index (the lowest of equals).
@@ -528,7 +734,7 @@ fn window(src: &[f32], r: i32) -> (Vec<f32>, Vec<i32>) {
 /// which must be placed and levelled, found in `year` and kept (turning no
 /// more sharply than `radius`, metres, where given), its formation
 /// kept for the railways that follow, and its quantities read from it.
-fn lay_link(st: &mut State, l: usize, year: i16, lp: f32, radius: Option<f32>) {
+fn lay_link(st: &mut State, l: usize, year: i16, lp: f32, radius: Option<f32>, bank: Option<Bank>) {
     let (w, h) = (st.world.W, st.world.H);
     let (c, m) = (l / 4, crate::traffic::other_end(w, h, l / 4, l % 4).expect("a link on the map"));
     let (a, b) = (CourseBook::at(st.rc.point[c]), CourseBook::at(st.rc.point[m]));
@@ -537,7 +743,22 @@ fn lay_link(st: &mut State, l: usize, year: i16, lp: f32, radius: Option<f32>) {
     let mut fd = priced(st, a, b, [c, m], lp, false);
     fd.ends = Some([ka, kb]);
     fd.card.radius = radius;
-    let g = need_grade(st, &fd, a, ka, b, kb);
+    if let Some(bk) = &bank {
+        bk.price(&mut fd, a, b);
+    }
+    let g = need_grade(st, &fd, a, ka, b, kb, bank.as_ref());
+    if let (Some(bk), Some(_)) = (&bank, std::env::var_os("ISOSTATE_RAIL_LADDER")) {
+        // the trade, for the measure: the straight piece pinned at the ruling grade and at the
+        // grade chosen, and the ruling price at each
+        let lf = st.world.landform.as_deref().expect("the new land");
+        let land = OnLand { lf, w: st.world.W, h: st.world.H };
+        let range = fd.levels();
+        let range = (range.0.min(ka).min(kb), range.1.max(ka).max(kb));
+        let ruling = crate::railways::RULING as f32;
+        let len = (b.0 - a.0).hypot(b.1 - a.1) * CELL_M;
+        let (at_r, at_g) = (fd.pinned(&land, a, ka, b, kb, ruling, range, f32::INFINITY), fd.pinned(&land, a, ka, b, kb, g, range, f32::INFINITY));
+        eprintln!("rail_ladder {l} {year} working {:.4} g {g:.5} pinned_ruling {at_r:.1} pinned_g {at_g:.1} price_g {:.2}", bk.working, ruling_price(bk.working, g, len));
+    }
     if let Some(bs) = fd.card.build.as_mut() {
         bs.g = g;
     }
@@ -551,6 +772,10 @@ fn lay_link(st: &mut State, l: usize, year: i16, lp: f32, radius: Option<f32>) {
                 break;
             }
             fd.card.flank = Some(wide);
+            if let Some(bk) = &bank {
+                // (the cover term's corridor widened with it)
+                bk.price(&mut fd, a, b);
+            }
             let (more, back) = if fd.reachable(a, b) { seek(st, fd, a, b, None) } else { (crate::finder::Sought::default(), fd) };
             fd = back;
             st.rc.wider += 1;
@@ -580,7 +805,14 @@ fn lay_link(st: &mut State, l: usize, year: i16, lp: f32, radius: Option<f32>) {
     let z = |k: i32| (k as f32 * RES * 10.0).round().clamp(i16::MIN as f32, i16::MAX as f32) as i16;
     let course = match graded {
         Some(g) => {
-            let q = quantities(st, &g, got.g);
+            let mut q = quantities(st, &g, got.g);
+            q.sum = got.sum;
+            if let Some(bk) = &bank {
+                bank_quantities(&mut q, &g, bk);
+                if std::env::var_os("ISOSTATE_RAIL_TIMES").is_some() {
+                    eprintln!("rail_price {l} {year} working {:.4} held {:.5} steepest {:.5} length {:.0} ruling {:.2} beyond {:.1} rise {:.2} cover {:.2} deep_m {:.0} drive {:.2} unreached {} turned {:.1} curve {:.2} portals {} ends {:.1} bill {:.1} build {:.1}", bk.working, q.held, q.steepest, q.length, q.ruling, q.beyond, q.rise, q.cover, q.deep_m, q.drive, q.unreached, q.turned, q.curve, q.portals, q.ends, q.bill, q.build);
+                }
+            }
             // the formation sample by sample (its corners among them), so that the course is
             // drawn as it was graded and not straight between its corners (roads stage 5c)
             let mut pts: Vec<[u16; 2]> = g.samples.iter().map(|s| courses::quant((s[0], s[1]))).collect();
@@ -682,6 +914,37 @@ fn quantities(st: &State, gr: &crate::finder::Graded, g: f32) -> Quantities {
     q
 }
 
+/// The quantities of working a grade (`ways.rail_bank_price`): the bill
+/// gains the ruling price at the course's steepest grade as graded (the
+/// grader's bill holds rise and fall and the cover term already, and what
+/// building costs the cover term).
+fn bank_quantities(q: &mut Quantities, gr: &crate::finder::Graded, bk: &Bank) {
+    q.beyond = gr.beyond;
+    q.rise = gr.rise;
+    q.cover = gr.cover;
+    q.deep_m = gr.deep_m;
+    q.drive = gr.drive;
+    q.unreached = gr.unreached;
+    q.portals = gr.portals;
+    q.ends = gr.ends;
+    q.ruling = ruling_price(bk.working, q.steepest.max(crate::railways::RULING as f32), q.length);
+    q.bill += q.ruling;
+    // the degrees the course turns, its samples' corners summed
+    let s = &gr.samples;
+    let mut last: Option<(f32, f32)> = None;
+    for i in 1..s.len() {
+        let d = (s[i][0] - s[i - 1][0], s[i][1] - s[i - 1][1]);
+        if d.0.hypot(d.1) * CELL_M < 1.0 {
+            continue;
+        }
+        if let Some(p) = last {
+            q.turned += (p.0 * d.1 - p.1 * d.0).atan2(p.0 * d.0 + p.1 * d.1).abs().to_degrees();
+        }
+        last = Some(d);
+    }
+    q.curve = bk.working * C_KM * q.turned;
+}
+
 /// A railway line just promoted (`ways::promote`, the last of `st.projects`):
 /// its cells given points and levels where they have none, and a course laid
 /// for each link of its route that has none. Returns at once while off.
@@ -700,7 +963,7 @@ pub fn promoted(st: &mut State, C: &Content, P: &Params, way: u8, year: i64) {
     let wage = crate::carriage::island_wage(st);
     let wage = if wage > 0.0 && wage.is_finite() { wage } else { 1.0 };
     place_points(st, &path, y16);
-    point_levels(st, &path);
+    point_levels(st, P, &path, year, lp);
     let mut links = Vec::new();
     for pair in path.windows(2) {
         let Some((owner, slot)) = crate::traffic::link(st.world.W, pair[0], pair[1]) else { continue };
@@ -708,7 +971,8 @@ pub fn promoted(st: &mut State, C: &Content, P: &Params, way: u8, year: i64) {
         if st.rc.courses.contains_key(&(l as u32)) {
             continue;
         }
-        lay_link(st, l, y16, lp, P.ways.rail_radius.then_some(RADIUS_M));
+        let bank = P.ways.rail_bank_price.then(|| Bank::of(st, P, l, year));
+        lay_link(st, l, y16, lp, P.ways.rail_radius.then_some(RADIUS_M), bank);
         links.push(l as u32);
     }
     st.rc.lines.push(Promoted { year: y16, new_cells, paid: (cost / wage) as f32, links });
