@@ -154,13 +154,12 @@ fn every_row_the_build_writes_has_carriage_s_kind() {
 
 #[test]
 fn no_row_twice() {
-    // the lead is laid on rows already in the menu, after their key was filed; no two rows may be alike
+    // the lead is laid on rows already in the menu, after their key was filed; no two rows may be alike,
+    // asked by the menu's own key
     let (_, m, _) = menu(true, true);
     let mut seen = HashSet::new();
     for r in &m.rows {
-        let key = format!("{}|{:?}|{:?}|{:?}|{:?}", r.class, r.ins.iter().map(|x| (x.0, (x.1 * 1e9).round() as i64)).collect::<Vec<_>>(),
-            r.outs.iter().map(|x| (x.0, (x.1 * 1e9).round() as i64)).collect::<Vec<_>>(), r.req.keys, (r.req.t_c * 10.0).round() as i64);
-        assert!(seen.insert(key), "row '{}' is written twice", r.name);
+        assert!(seen.insert(Menu::row_key(r)), "row '{}' is written twice", r.name);
     }
 }
 

@@ -21,10 +21,9 @@
 //! key is known and the depth is within the year's well reach (`reach.rs`). So no well row is free of
 //! drilling while the switch is on, and gas no longer flows free.
 //!
-//! **The dedup key** (menu.rs) is left as `mine_rows` wrote it for the row changed in place: it still
-//! points at that row, so a later writer of the same free well row would be given the drilled one, and
-//! nothing after this writes a drilled well row. The variants are added through `add_row`, so theirs are
-//! true; each differs from its sister in its input alone, which the key reads.
+//! **The dedup key** (menu.rs) of the row changed in place is filed again by `principles::extend` after
+//! `era::build` (`Menu::rekey`). The variants are added through `add_row`, so theirs are true; each differs
+//! from its sister in its input alone, which the key reads.
 //!
 //! **Two ways machines come.** Drilling's methods are its hand and machine variants, keyed, so the tasks
 //! rule leaves them alone, and their work is energy bought by price: the matter session's decision of 11

@@ -24,11 +24,9 @@
 //! plant's rows: matter writes no cart or wagon that carries gas at a well's pressure.
 //!
 //! The lead's input is a product, which carries no atoms, so a mine row stays nature's (`Menu::from_nature`)
-//! and the atoms' books are untouched. The rows are changed in place, after they were added: their inputs no
-//! longer match the key `add_row` filed them under. No row is added after this pass with a mine's or a
-//! dressing floor's class (only stage 1's `generate` writes them, before `principles::extend`), so no later
-//! row can be merged into a changed one by its old key; the test `carting::no_row_twice` checks the menu
-//! holds no two rows alike. The scaling of `add_row` is not run again, and would not move: a lead of a few
+//! and the atoms' books are untouched. The rows are changed in place, after they were added, so their inputs no
+//! longer match the key `add_row` filed them under until `principles::extend` files every row again
+//! (`Menu::rekey`) after `era::build`; the test `carting::no_row_twice` checks the menu holds no two rows alike. The scaling of `add_row` is not run again, and would not move: a lead of a few
 //! kilometres is a few thousandths of a tonne-km a kilogram, far below the row's one kilogram.
 //!
 //! **Pipelines.** `prod:carriage:pipe` (oil) and `prod:carriage:gas_pipe` (gas): a line of the stand-in main
