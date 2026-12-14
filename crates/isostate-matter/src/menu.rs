@@ -158,8 +158,16 @@ impl Menu {
         i
     }
 
-    /// Add a row unless one with the same class, inputs, outputs and requirements is there. The row
-    /// is scaled to its stated size first (see the module's head).
+    /// A row's key: what makes two rows one. It is the class, the inputs and outputs, each rounded to
+    /// 1e-9, the keys and the heat to a tenth of a degree.
+    pub fn row_key(r: &Row) -> String {
+        let q = |x: f64| (x * 1e9).round() as i64;
+        let list = |l: &[(usize, f64)]| l.iter().map(|x| (x.0, q(x.1))).collect::<Vec<_>>();
+        format!("{}|{:?}|{:?}|{:?}|{:?}", r.class, list(&r.ins), list(&r.outs), r.req.keys, (r.req.t_c * 10.0).round() as i64)
+    }
+
+    /// Add a row unless one with the same key (`Menu::row_key`) is there, and return its index, or the
+    /// index of the row already there. The row is scaled to its stated size first (see the module's head).
     pub fn add_row(&mut self, mut r: Row) -> Option<usize> {
         let mass = |list: &[(usize, f64)], goods: &[Good]| -> f64 {
             list.iter().filter(|x| !goods[x.0].is_energy()).map(|x| x.1).sum::<f64>()
@@ -188,8 +196,7 @@ impl Menu {
         if r.outs.is_empty() || r.ins.iter().chain(&r.outs).any(|x| !x.1.is_finite()) {
             return None;
         }
-        let key = format!("{}|{:?}|{:?}|{:?}|{:?}", r.class, r.ins.iter().map(|x| (x.0, (x.1 * 1e9).round() as i64)).collect::<Vec<_>>(),
-            r.outs.iter().map(|x| (x.0, (x.1 * 1e9).round() as i64)).collect::<Vec<_>>(), r.req.keys, (r.req.t_c * 10.0).round() as i64);
+        let key = Menu::row_key(&r);
         if let Some(&i) = self.row_keys.get(&key) {
             return Some(i);
         }
