@@ -302,6 +302,15 @@
 //! abroad. A row whose main good the programme does not keep is named for its output of most worth at
 //! the recursion's prices. Every line of the bar reads a whole menu as it reads a case.
 //!
+//! # The verdict of 14 December, read on the bench
+//!
+//! Nothing in the bar above changed. Each month's record now keeps what the price rule read (each good's
+//! smoothed sales, gap and imbalance, each works' use at its margin), so that a run can be traced month by
+//! month (`probe -- trace`, `probe -- need`). Two diagnostics sit in `Settings`, each at the core's value
+//! unless a run names it: the flow term's asked and arriving smoothed (`flow_new`), and the merchants' markup
+//! on the gap (`markup`). They are there to find a cause, never as a cure; what they found is on the page,
+//! "The verdict, 14 December".
+//!
 //! # The rule as copied
 //!
 //! One town, one month a round, the wage the unit of account (one an hour, as the programme's duals
