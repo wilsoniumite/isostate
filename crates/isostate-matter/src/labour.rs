@@ -383,7 +383,8 @@ pub fn takes(cx: &EraCtx, m: &Menu) -> (Vec<Option<Take>>, Vec<Option<Offer>>) {
     let ks = kinds::all();
     for (r, s) in sp.iter().enumerate() {
         let Some(k) = s.kind else { continue };
-        if !through_rule(&ks[k]) {
+        // a plant product's way in is a price, not a process: plant's pass sets its hours whole
+        if !through_rule(&ks[k]) || (m.rows[r].class == "plant" && m.rows[r].name.ends_with(crate::plant::WAY_IN)) {
             continue;
         }
         let pi = PLACES.iter().position(|p| *p == place_of(&ks[k])).unwrap();
@@ -457,17 +458,33 @@ pub fn own_chain(cx: &EraCtx, m: &Menu, offers: &[Option<Offer>]) -> Vec<bool> {
             }
         }
     }
+    // under p.era.plant, plant's pass (after this one) gives a billed row its plant product: the product's maker
+    // is then of the chain too, so that the chain stays priced from nothing upward
+    let bills = if cx.s.plant { Some(cx.carry.plant.bills_for(cx, m)) } else { None };
     let mut rows = vec![false; m.rows.len()];
-    while let Some(g) = stack.pop() {
-        let Some(ri) = first[g] else { continue };
-        if rows[ri] {
-            continue;
+    let mut todo: Vec<usize> = Vec::new();
+    loop {
+        if let Some(g) = stack.pop() {
+            if let Some(ri) = first[g] {
+                todo.push(ri);
+            }
+        } else if todo.is_empty() {
+            break;
         }
-        rows[ri] = true;
-        for &(h, _) in &m.rows[ri].ins {
-            if !seen[h] {
-                seen[h] = true;
-                stack.push(h);
+        while let Some(ri) = todo.pop() {
+            if rows[ri] {
+                continue;
+            }
+            rows[ri] = true;
+            for &(h, _) in &m.rows[ri].ins {
+                if !seen[h] {
+                    seen[h] = true;
+                    stack.push(h);
+                }
+            }
+            if let Some(crate::plant::Plan::Billed(b)) = bills.as_ref().and_then(|rb| rb.plan.get(ri)) {
+                seen[b.prod] = true;
+                todo.push(b.maker);
             }
         }
     }

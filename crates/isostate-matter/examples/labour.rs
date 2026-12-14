@@ -197,7 +197,8 @@ fn run(settings: Settings, sets: Vec<String>, out: Option<PathBuf>, lo: labour::
 
     // the hoist's first share, at the run's r, read two ways
     println!("\n== the hoist in its year found (1850), at r = {r}");
-    for (label, hh) in [("the handling around a lift", lo.hoist_hands), ("matter-machines' 222 hands, a bound", Some(222.0))] {
+    let as_run = if lo.hoist_hands.is_some() { "the hoist's hands as set" } else { "the handling around a lift" };
+    for (label, hh) in [(as_run, lo.hoist_hands), ("matter-machines' 222 hands, a bound", Some(222.0))] {
         let o2 = labour::Opts { hoist_hands: hh, ..lo };
         labour::with_opts(o2, || hoist_line(&e, &configs[2].1, label));
     }
@@ -408,20 +409,22 @@ fn counterpart(e: &worlds::Setup, good: &str, year: i64) -> Option<(usize, f64, 
 fn pictures(dir: &std::path::Path, tag: &str, years: &[i32], hand: &[Dec], tk: &[Dec]) {
     let mut series: Vec<(String, Vec<(f64, f64)>)> = vec![("hand on, the row's own hours".into(), years.iter().zip(hand).map(|(y, d)| (*y as f64, d.coal_row)).collect())];
     let mut csvs: Vec<PathBuf> = std::fs::read_dir(dir).map(|rd| rd.flatten().map(|x| x.path()).collect()).unwrap_or_default();
-    csvs.retain(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with("labour-r") && n.ends_with(".csv") && !n.contains("-hoist") && !n.contains("-month")));
+    csvs.retain(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with("labour-r") && n.ends_with(".csv") && !n.contains("-hoist") && !n.contains("-month") && !n.contains("-tending")));
     csvs.sort();
     for p in &csvs {
         let name = p.file_stem().unwrap().to_string_lossy().trim_start_matches("labour-").to_string();
         let text = std::fs::read_to_string(p).unwrap_or_default();
         let rows: Vec<Vec<f64>> = text.lines().skip(1).map(|l| l.split(',').map(|x| x.parse().unwrap_or(f64::NAN)).collect()).collect();
         series.push((format!("tasks on, {name}, the row's own hours"), rows.iter().map(|r| (r[0], r[5])).collect()));
-        series.push((format!("tasks on, {name}, the whole chain"), rows.iter().map(|r| (r[0], r[6])).collect()));
+        if name == "r0.06" {
+            series.push((format!("tasks on, {name}, the whole chain"), rows.iter().map(|r| (r[0], r[6])).collect()));
+        }
     }
     for rl in rulers::table().ruler.iter().filter(|x| x.kind == "coal" && x.is_compared()) {
         series.push((format!("{} (history)", rl.key), rl.points().iter().map(|&(y, v)| (y as f64, v)).collect()));
     }
     history::lines(&dir.join("labour-coal.png"), "Coal's hours a tonne: matter by era beside history's rulers", "year", "hours a tonne", &series, false, true,
-        "Matter: the generic endowment, by decade; bituminous coal as mined. History: data/rulers.toml's coal lines. Log scale.");
+        "Matter: the generic endowment, by decade; bituminous coal as mined; tending machines off. History: data/rulers.toml's coal lines. Log scale.");
     let names = ["haul", "tend", "clerk", "judge"];
     let sh: Vec<(String, Vec<(f64, f64)>)> = (0..4).map(|k| (names[k].to_string(), years.iter().zip(tk).map(|(y, d)| (*y as f64, share_all(d, k))).collect())).collect();
     history::lines(&dir.join(format!("labour-shares-{tag}.png")), "Machines' share of each class's hand hours", "year", "share held by machines", &sh, false, false,
