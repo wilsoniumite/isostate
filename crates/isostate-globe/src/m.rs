@@ -16,8 +16,8 @@
 //! `round`, `min`, `max`, `rem_euclid`, `to_radians` and `to_degrees` are
 //! exact, or one multiplication, by the IEEE standard on every system.
 //!
-//! The planet's maths is all in `f64`; a call in `f32` would want `libm`'s
-//! `f32` functions (`libm::sinf` and the like) added here.
+//! The few calls in `f32` (the core's rivers) have twins named with an `f`
+//! after them, as `libm` names them.
 
 #[inline]
 pub fn sin(x: f64) -> f64 {
@@ -107,6 +107,23 @@ pub fn cbrt(x: f64) -> f64 {
 #[inline]
 pub fn hypot(x: f64, y: f64) -> f64 {
     libm::hypot(x, y)
+}
+
+#[inline]
+pub fn sinf(x: f32) -> f32 {
+    libm::sinf(x)
+}
+#[inline]
+pub fn cosf(x: f32) -> f32 {
+    libm::cosf(x)
+}
+#[inline]
+pub fn atan2f(y: f32, x: f32) -> f32 {
+    libm::atan2f(y, x)
+}
+#[inline]
+pub fn hypotf(x: f32, y: f32) -> f32 {
+    libm::hypotf(x, y)
 }
 
 #[cfg(test)]

@@ -359,7 +359,7 @@ pub fn island_season() -> Season {
 /// what it uses of it is its rain; where the year is warm and dry it gives
 /// less than Lieth's Miami model, which reads the year's rain alone.
 pub fn growth(used_mm: f64) -> f64 {
-    3000.0 * (1.0 - (-0.0009695 * (used_mm - 20.0)).exp()).max(0.0)
+    3000.0 * (1.0 - m::exp(-0.0009695 * (used_mm - 20.0))).max(0.0)
 }
 
 /// How much of the corn's need for warmth a year meets: none below 600
@@ -1505,6 +1505,11 @@ pub const IRON_SCALE: f64 = 4.0;
 
 /// The world from a kept area.
 pub fn build(a: &Area, seed: u64, W: usize, H: usize, n_towns: usize, P: &LandParams) -> World {
+    // the water and the cells in libm's maths, as the planet is, so that its land is the same everywhere
+    crate::landwater::maths::portable(|| build_portably(a, seed, W, H, n_towns, P))
+}
+
+fn build_portably(a: &Area, seed: u64, W: usize, H: usize, n_towns: usize, P: &LandParams) -> World {
     assert!((W, H) == (a.w, a.h), "the globe's area is {} by {} cells and the map {W} by {H}: set W={} and H={}", a.w, a.h, a.w, a.h);
     let g = Grid { w: a.fw(), h: a.fh(), k: a.fine };
     let (n, N) = (g.n(), W * H);
@@ -1761,7 +1766,7 @@ impl Mended {
         let none = isostate_globe::wear::NONE;
         let (fw, fh, fine) = (a.fw(), a.fh(), a.fine as f32);
         let n = fw * fh;
-        let node_km2 = (2.0 / a.fine as f64).powi(2);
+        let node_km2 = m::powi(2.0 / a.fine as f64, 2);
         let mut m = Mended { sea: a.sea.clone(), lake: a.lake.clone(), surface_m: a.surface_m.clone(), rcv: a.rcv.clone(), q: a.q.clone(), order: Vec::new(), lakes: a.lakes.clone(), from_sea: 0, pockets: Vec::new() };
         let pieces = pockets(a);
         if pieces.is_empty() {
@@ -1974,8 +1979,8 @@ pub const SILT_Q: f32 = 1.0;
 /// The depth of the shelf `x` metres from the shore, in metres, on a bed whose
 /// profile is `a` (`SHELF_SAND_A`, `SHELF_SILT_A`).
 pub fn shelf_depth(x: f64, a: f64) -> f64 {
-    let xc = (SHELF_CLOSURE_M / a).powf(1.5);
-    if x <= xc { a * x.max(0.0).powf(2.0 / 3.0) } else { SHELF_CLOSURE_M + (x - xc) * SHELF_FRONT }
+    let xc = m::powf(SHELF_CLOSURE_M / a, 1.5);
+    if x <= xc { a * m::powf(x.max(0.0), 2.0 / 3.0) } else { SHELF_CLOSURE_M + (x - xc) * SHELF_FRONT }
 }
 
 /// The distance through the water (`water`: the sea, or the lakes that were
@@ -2038,7 +2043,7 @@ pub fn shelf(z: &mut [f64], sea: &[bool], q: &[f32], fw: usize, fh: usize, fine:
     for k in (0..n).filter(|&k| sea[k] && shore[k].is_finite()) {
         // (the shore lies between the last node on the land and the first in the sea)
         let x = (shore[k] - 0.5) * node_m;
-        let silt = (-(mouth[k] * node_m) / SILT_M).exp();
+        let silt = m::exp(-(mouth[k] * node_m) / SILT_M);
         let a = SHELF_SAND_A + (SHELF_SILT_A - SHELF_SAND_A) * silt;
         z[k] = z[k].max(-shelf_depth(x, a));
     }
@@ -2126,7 +2131,7 @@ pub fn to_the_sea(wt: &mut Water, lake_level: &[f64]) {
                 let rv = &wt.rivers[r];
                 let (mut s, mut most) = (0.0f64, 0.0f64);
                 for i in (0..m - 1).rev() {
-                    s += ((rv.x[i + 1] - rv.x[i]) as f64).hypot((rv.y[i + 1] - rv.y[i]) as f64) * CELL_M;
+                    s += m::hypot((rv.x[i + 1] - rv.x[i]) as f64, (rv.y[i + 1] - rv.y[i]) as f64) * CELL_M;
                     // (the last point on the land whatever its distance: a line of one node has two points)
                     if s > STEP_M && i + 2 < m {
                         break;
@@ -2137,7 +2142,7 @@ pub fn to_the_sea(wt: &mut Water, lake_level: &[f64]) {
             }
             RiverEnd::River(into) => {
                 let o = &wt.rivers[into];
-                let j = (0..o.x.len()).min_by(|&p, &q| ((o.x[p] - ex).hypot(o.y[p] - ey)).total_cmp(&(o.x[q] - ex).hypot(o.y[q] - ey))).unwrap_or(0);
+                let j = (0..o.x.len()).min_by(|&p, &q| m::hypotf(o.x[p] - ex, o.y[p] - ey).total_cmp(&m::hypotf(o.x[q] - ex, o.y[q] - ey))).unwrap_or(0);
                 (lowered[into].get(j).copied().unwrap_or(0.0) as f64, o.level[j] as f64)
             }
             _ => (0.0, 0.0),
@@ -2149,14 +2154,14 @@ pub fn to_the_sea(wt: &mut Water, lake_level: &[f64]) {
         let mut s = 0.0f64;
         for i in (0..m).rev() {
             if i + 1 < m {
-                s += ((rv.x[i + 1] - rv.x[i]) as f64).hypot((rv.y[i + 1] - rv.y[i]) as f64) * CELL_M;
+                s += m::hypot((rv.x[i + 1] - rv.x[i]) as f64, (rv.y[i + 1] - rv.y[i]) as f64) * CELL_M;
             }
             if s > EASE_M {
                 break;
             }
             let l = rv.level[i] as f64;
             // (the step taken away whole at the end, less and less of it up the reach)
-            let eased = l.min((base + s * EASE_GRADE).max(l - step * (1.0 - (s / EASE_M).powi(2))));
+            let eased = l.min((base + s * EASE_GRADE).max(l - step * (1.0 - m::powi(s / EASE_M, 2))));
             if eased < l {
                 lowered[r][i] = (l - eased) as f32;
                 rv.level[i] = eased as f32;
@@ -2210,9 +2215,9 @@ pub fn most_turn(x: &[f32], y: &[f32], from: usize, to: usize, window: f32) -> f
     let mut s = 0.0f32;
     for i in from..to.min(x.len().saturating_sub(1)) {
         let (dx, dy) = (x[i + 1] - x[i], y[i + 1] - y[i]);
-        let l = dx.hypot(dy) * CELL_M as f32;
+        let l = m::hypotf(dx, dy) * CELL_M as f32;
         if l > 1.0 {
-            steps.push((dy.atan2(dx), s, s + l));
+            steps.push((m::atan2f(dy, dx), s, s + l));
         }
         s += l;
     }
@@ -2235,7 +2240,7 @@ pub fn back_from(x: &[f32], y: &[f32], metres: f32, head: bool) -> usize {
     let mut s = 0.0;
     for i in 0..m.saturating_sub(1) {
         let (a, b) = if head { (i, i + 1) } else { (m - 1 - i, m - 2 - i) };
-        s += (x[a] - x[b]).hypot(y[a] - y[b]) * CELL_M as f32;
+        s += m::hypotf(x[a] - x[b], y[a] - y[b]) * CELL_M as f32;
         if s >= metres {
             return b;
         }
@@ -2289,8 +2294,8 @@ pub fn carry(x: f32, y: f32, hx: f32, hy: f32, turn_deg: f32, wc: f32, hc: f32, 
         }
         // turning toward the way out across the nearest edge
         let (nx, ny) = [(-1.0f32, 0.0f32), (1.0, 0.0), (0.0, -1.0), (0.0, 1.0)][nearest(x, y).0];
-        let a = hy.atan2(hx);
-        let mut d = ny.atan2(nx) - a;
+        let a = m::atan2f(hy, hx);
+        let mut d = m::atan2f(ny, nx) - a;
         while d > PI {
             d -= 2.0 * PI;
         }
@@ -2298,7 +2303,7 @@ pub fn carry(x: f32, y: f32, hx: f32, hy: f32, turn_deg: f32, wc: f32, hc: f32, 
             d += 2.0 * PI;
         }
         let a = a + d.clamp(-turn, turn);
-        (hx, hy) = (a.cos(), a.sin());
+        (hx, hy) = (m::cosf(a), m::sinf(a));
         x = (x + hx * step).clamp(0.0, wc);
         y = (y + hy * step).clamp(0.0, hc);
         out.push((x, y));
@@ -2335,12 +2340,12 @@ pub fn to_the_edge(wt: &mut Water, end: &[u8], inflow: &[(u32, f32)], W: usize, 
         let (mut s, mut i) = (0.0f32, 0usize);
         while i + 1 < m && s < HEADING_M {
             let (a, b) = if head { (i, i + 1) } else { (m - 1 - i, m - 2 - i) };
-            s += (rv.x[a] - rv.x[b]).hypot(rv.y[a] - rv.y[b]) * CELL_M as f32;
+            s += m::hypotf(rv.x[a] - rv.x[b], rv.y[a] - rv.y[b]) * CELL_M as f32;
             i += 1;
         }
         let (from, to) = if head { (i, 0) } else { (m - 1 - i, m - 1) };
         let (dx, dy) = (rv.x[to] - rv.x[from], rv.y[to] - rv.y[from]);
-        let l = dx.hypot(dy);
+        let l = m::hypotf(dx, dy);
         if l > 1e-6 { (dx / l, dy / l) } else { (1.0, 0.0) }
     };
     // how sharply the carried water may turn, a step: as the line's own bends away from that end
@@ -2352,7 +2357,7 @@ pub fn to_the_edge(wt: &mut Water, end: &[u8], inflow: &[(u32, f32)], W: usize, 
         own.max(BEND_LEAST_DEG) / (BEND_M / CARRY_STEP_M + 2.0)
     };
     // (a line too short to have a way of its own goes straight out to the nearest edge)
-    let length = |rv: &crate::landwater::River| (1..rv.x.len()).map(|i| (rv.x[i] - rv.x[i - 1]).hypot(rv.y[i] - rv.y[i - 1]) * CELL_M as f32).sum::<f32>();
+    let length = |rv: &crate::landwater::River| (1..rv.x.len()).map(|i| m::hypotf(rv.x[i] - rv.x[i - 1], rv.y[i] - rv.y[i - 1]) * CELL_M as f32).sum::<f32>();
     let out_of = |x: f32, y: f32| -> (f32, f32) {
         let near = [x, wc - x, y, hc - y];
         let side = (0..4).min_by(|&a, &b| near[a].total_cmp(&near[b])).unwrap_or(0);
@@ -2366,7 +2371,7 @@ pub fn to_the_edge(wt: &mut Water, end: &[u8], inflow: &[(u32, f32)], W: usize, 
         let (mut s, mut i) = (0.0f32, 0usize);
         while i + 1 < m && s < 500.0 {
             let (a, b) = if head { (i, i + 1) } else { (m - 1 - i, m - 2 - i) };
-            s += (rv.x[a] - rv.x[b]).hypot(rv.y[a] - rv.y[b]) * CELL_M as f32;
+            s += m::hypotf(rv.x[a] - rv.x[b], rv.y[a] - rv.y[b]) * CELL_M as f32;
             i += 1;
         }
         let (a, b) = if head { (0, i) } else { (m - 1 - i, m - 1) };
@@ -2385,7 +2390,7 @@ pub fn to_the_edge(wt: &mut Water, end: &[u8], inflow: &[(u32, f32)], W: usize, 
             let (x0, y0, l0, slope) = (rv.x[m - 1], rv.y[m - 1], rv.level[m - 1], fall(rv, false));
             let (mut px, mut py, mut d) = (x0, y0, 0.0f32);
             for (x, y) in carry(x0, y0, hx, hy, bends(rv, false), wc, hc, reach) {
-                d += (x - px).hypot(y - py) * CELL_M as f32;
+                d += m::hypotf(x - px, y - py) * CELL_M as f32;
                 (px, py) = (x, y);
                 rv.x.push(x);
                 rv.y.push(y);
@@ -2401,7 +2406,7 @@ pub fn to_the_edge(wt: &mut Water, end: &[u8], inflow: &[(u32, f32)], W: usize, 
             let (x0, y0, l0, slope) = (rv.x[0], rv.y[0], rv.level[0], fall(rv, true));
             let (mut px, mut py, mut d) = (x0, y0, 0.0f32);
             for (x, y) in carry(x0, y0, hx, hy, bends(rv, true), wc, hc, reach) {
-                d += (x - px).hypot(y - py) * CELL_M as f32;
+                d += m::hypotf(x - px, y - py) * CELL_M as f32;
                 (px, py) = (x, y);
                 rv.x.insert(0, x);
                 rv.y.insert(0, y);
