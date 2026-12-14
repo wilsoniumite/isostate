@@ -2953,6 +2953,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "isostate-planet"
+version = "0.4.2"
+dependencies = [
+ "bevy",
+ "isostate-core",
+ "isostate-globe",
+ "miniz_oxide 0.8.9",
+ "rayon",
+]
+
+[[package]]
 name = "isostate-viewer"
 version = "0.4.2"
 dependencies = [
