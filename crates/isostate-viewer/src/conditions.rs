@@ -28,7 +28,7 @@ use bevy::image::{Image, ImageSampler};
 use bevy::math::{Vec2, Vec4};
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 
-use crate::living::{Blooms, Catalogue, Cover, Grows, Leafing, Place, Site, COVERS, FLOWERS};
+use crate::living::{Blooms, Catalogue, Cover, Grows, Leafing, Leaves, Place, Site, COVERS, FLOWERS};
 use crate::look::GroundCover;
 
 /// The layers of a place's numbers in the field's texture, each of four numbers (terrain.wesl
@@ -148,11 +148,20 @@ pub enum LeafYear {
 /// temperate north to a tropical south has its oaks bare in its winter and its teak in its dry
 /// season, each by its own months; a land of one climate has its years nearly alike, and its
 /// woods turn over a few weeks, group after group, as the island's do (`isostate_gen::in_leaf`).
+/// And each tree goes by its own (Pink 3, as the showcase's do: `Place::leaves_by`): where its
+/// place's year has two lows about as low, the one or the other, so that the land between a place
+/// whose leaves fall at the one and a place whose leaves fall at the other goes over a few trees
+/// at a time; and where its roots reach deeper than the place's store (`Plant::roots`, Tadoba's
+/// teak), the year of that store.
 #[derive(Clone, Debug, Default)]
 pub struct LeafYears {
     pub years: Vec<Leafing>,
-    /// each place's, in `Field::places`' order
+    /// each place's, in `Field::places`' order: the year most of its broadleaves go by
     pub of: Vec<LeafYear>,
+    /// each place's broadleaves (in the same order) by how much water the ground holds where their
+    /// roots reach: for its own store (`Leafing::STORE`) and each deeper one of a tree that lives
+    /// there, the years they go by, each with the share of them that does (`tree`)
+    pub trees: Vec<Vec<(f32, Vec<(LeafYear, f32)>)>>,
 }
 
 /// How many times through the year two places' years of the leaves are compared (`apart`).
@@ -177,12 +186,12 @@ fn apart(a: &[f32; YEAR_LOOKS], b: &[f32; YEAR_LOOKS]) -> f32 {
         / YEAR_LOOKS as f32
 }
 
-/// Of these years (each with how many cells have it), the `k` that stand for all of them best: the
+/// Of these years (each with how many cells go by it), the `k` that stand for all of them best: the
 /// commonest first, then each time the one furthest from those already chosen, by how many cells
-/// have it; then each chosen one moved to the middle of those nearest it (the one of its group's
+/// go by it; then each chosen one moved to the middle of those nearest it (the one of its group's
 /// commonest the rest are least far from, by their cells) until none moves. The same years give the
 /// same choice.
-fn medoids(looks: &[([f32; YEAR_LOOKS], usize)], k: usize) -> Vec<usize> {
+fn medoids(looks: &[([f32; YEAR_LOOKS], f32)], k: usize) -> Vec<usize> {
     if looks.len() <= k {
         return (0..looks.len()).collect();
     }
@@ -190,7 +199,7 @@ fn medoids(looks: &[([f32; YEAR_LOOKS], usize)], k: usize) -> Vec<usize> {
     let heaviest = (0..looks.len()).fold(0, |a, i| if looks[i].1 > looks[a].1 { i } else { a });
     let mut chosen = vec![heaviest];
     while chosen.len() < k {
-        let (far, next) = (0..looks.len()).map(|i| (near(&chosen, i).0 * looks[i].1 as f32, i)).fold((0.0, 0), |a, b| if b.0 > a.0 { b } else { a });
+        let (far, next) = (0..looks.len()).map(|i| (near(&chosen, i).0 * looks[i].1, i)).fold((0.0, 0), |a, b| if b.0 > a.0 { b } else { a });
         if far <= 0.0 {
             break;
         }
@@ -202,9 +211,9 @@ fn medoids(looks: &[([f32; YEAR_LOOKS], usize)], k: usize) -> Vec<usize> {
         for c in 0..chosen.len() {
             let members: Vec<usize> = (0..looks.len()).filter(|&i| group[i] == c).collect();
             let mut most = members.clone();
-            most.sort_by_key(|&i| (std::cmp::Reverse(looks[i].1), i));
+            most.sort_by(|&a, &b| looks[b].1.total_cmp(&looks[a].1).then(a.cmp(&b)));
             most.truncate(32);
-            let cost = |j: usize| members.iter().map(|&i| apart(&looks[i].0, &looks[j].0) * looks[i].1 as f32).sum::<f32>();
+            let cost = |j: usize| members.iter().map(|&i| apart(&looks[i].0, &looks[j].0) * looks[i].1).sum::<f32>();
             let (mut best, mut least) = (chosen[c], cost(chosen[c]));
             for j in most {
                 let n = cost(j);
@@ -244,40 +253,114 @@ impl LeafYears {
 
     /// The years of a field's places' leaves, brought to `k` (`medoids`), places of one year being
     /// told apart from those of another as finely as the eye would (`YEAR_LOOKS`, to a 192nd of the
-    /// year).
-    pub fn of(field: &Field, k: usize) -> LeafYears {
+    /// year). Each place's trees go by the years their roots give them there (`Place::leaves_by`):
+    /// the place's own store's, and the deeper store's of each of the catalogue's broadleaves whose
+    /// row says one (`Plant::roots`) and that grows there (`Plant::suits`: its part of the world,
+    /// how far its lineage has spread there and its climate); each year counted by how many cells
+    /// the place has and the share of the trees on its store that go by it, the place's own store
+    /// as the whole place (its gardens', farmsteads' and the island's trees go by it, as well as its
+    /// broadleaves whose roots reach no deeper) and each deeper store, on top, as the share of its
+    /// broadleaves whose roots reach it (by how well the place suits each): so that the places' own
+    /// years are told apart as finely as they were, and the deeper stores' as far as their trees
+    /// are many.
+    pub fn of(field: &Field, cat: &Catalogue, k: usize) -> LeafYears {
         let mut cells = vec![0usize; field.places.len()];
         for &(p, _) in field.cells.iter().flatten() {
             cells[p] += 1;
         }
-        let years: Vec<Option<Leafing>> = field.places.iter().map(Place::leafing).collect();
-        let looks: Vec<Option<[f32; YEAR_LOOKS]>> = years.iter().map(|y| y.as_ref().map(year_looks)).collect();
-        // the years alike to the eye gathered, each with the first place that has it
-        let mut alike: std::collections::HashMap<[u16; YEAR_LOOKS], usize> = std::collections::HashMap::new();
-        let mut kinds: Vec<([f32; YEAR_LOOKS], usize)> = Vec::new();
-        let mut first: Vec<usize> = Vec::new();
-        for (p, look) in looks.iter().enumerate() {
-            let Some(look) = look else { continue };
-            let key = look.map(|x| (x.rem_euclid(1.0) * 192.0).round() as u16 % 192);
-            let i = *alike.entry(key).or_insert_with(|| {
-                kinds.push((*look, 0));
-                first.push(p);
-                kinds.len() - 1
-            });
-            kinds[i].1 += cells[p];
-        }
-        let chosen = medoids(&kinds, k);
-        let of = field
+        // (each place's stores, its own and each deeper one its trees' roots reach, its own as the
+        // whole place and each deeper one as the share of its broadleaves that reach it, by how
+        // well the place suits each; and the years of each, the places side by side)
+        use rayon::prelude::*;
+        let shedding: Vec<&crate::living::Plant> = cat.plants.iter().filter(|p| p.form.sheds()).collect();
+        let stores: Vec<Vec<(f32, f32, Leaves)>> = field
             .places
-            .iter()
-            .zip(&looks)
-            .map(|(place, look)| match look {
-                Some(l) => LeafYear::Group((0..chosen.len()).fold(0, |a, c| if apart(l, &kinds[chosen[c]].0) < apart(l, &kinds[chosen[a]].0) { c } else { a })),
-                None if place.ever_in_leaf() => LeafYear::Always,
-                None => LeafYear::Never,
+            .par_iter()
+            .map(|place| {
+                let c = place.climate();
+                let mut s: Vec<(f32, f32)> = vec![(Leafing::STORE, 0.0)];
+                for p in &shedding {
+                    let here = p.suits(&c);
+                    match s.iter_mut().find(|r| r.0 == p.roots) {
+                        Some(r) => r.1 += here,
+                        None if here > 0.0 => s.push((p.roots, here)),
+                        None => {}
+                    }
+                }
+                let all: f32 = s.iter().map(|r| r.1).sum();
+                s.into_iter().map(|(roots, w)| (roots, if roots == Leafing::STORE { 1.0 } else { w / all }, place.leaves_by(roots))).collect()
             })
             .collect();
-        LeafYears { years: chosen.iter().map(|&c| years[first[c]].unwrap()).collect(), of }
+        // the years alike to the eye gathered, each with how much of the land goes by it
+        let key = |l: &[f32; YEAR_LOOKS]| l.map(|x| (x.rem_euclid(1.0) * 192.0).round() as u16 % 192);
+        let mut alike: std::collections::HashMap<[u16; YEAR_LOOKS], usize> = std::collections::HashMap::new();
+        let mut kinds: Vec<([f32; YEAR_LOOKS], f32)> = Vec::new();
+        let mut years: Vec<Leafing> = Vec::new();
+        for (p, s) in stores.iter().enumerate() {
+            for (_, w, leaves) in s {
+                let Leaves::Year(ys) = leaves else { continue };
+                for &(y, share) in ys {
+                    let Some(y) = y else { continue };
+                    let look = year_looks(&y);
+                    let i = *alike.entry(key(&look)).or_insert_with(|| {
+                        kinds.push((look, 0.0));
+                        years.push(y);
+                        kinds.len() - 1
+                    });
+                    kinds[i].1 += cells[p] as f32 * share * w;
+                }
+            }
+        }
+        let chosen = medoids(&kinds, k);
+        let group = |y: &Leafing| {
+            let l = year_looks(y);
+            LeafYear::Group((0..chosen.len()).fold(0, |a, c| if apart(&l, &kinds[chosen[c]].0) < apart(&l, &kinds[chosen[a]].0) { c } else { a }))
+        };
+        // (its own store's: `Place::leafing`, `ever_in_leaf`)
+        let of: Vec<LeafYear> = stores
+            .iter()
+            .map(|s| match (s[0].2.most(), &s[0].2) {
+                (Some(y), _) => group(&y),
+                (None, Leaves::Evergreen) => LeafYear::Always,
+                _ => LeafYear::Never,
+            })
+            .collect();
+        let trees = stores
+            .iter()
+            .zip(&of)
+            .map(|(s, &own)| {
+                s.iter()
+                    .map(|(roots, _, leaves)| {
+                        let ys = match leaves {
+                            Leaves::Year(ys) => ys.iter().map(|&(y, share)| (y.map_or(LeafYear::Always, |y| group(&y)), share)).collect(),
+                            // (the place's own, as `of` has it, for its own store)
+                            _ if *roots == Leafing::STORE => vec![(own, 1.0)],
+                            Leaves::Evergreen => vec![(LeafYear::Always, 1.0)],
+                            Leaves::Bare => vec![(LeafYear::Never, 1.0)],
+                        };
+                        (*roots, ys)
+                    })
+                    .collect()
+            })
+            .collect();
+        LeafYears { years: chosen.iter().map(|&c| years[c]).collect(), of, trees }
+    }
+
+    /// The year one of a place's trees goes by (`Field::places`' `place`), its roots reaching a
+    /// store of `roots` mm, by a number of its own (`coin`, 0 to 1): each of the place's years for
+    /// that store for as many of its trees as its share (`Leaves::tree`); the place's own where it
+    /// has none for that store.
+    pub fn tree(&self, place: usize, roots: f32, coin: f32) -> LeafYear {
+        let own = self.of.get(place).copied().unwrap_or(LeafYear::Never);
+        let Some((_, ys)) = self.trees.get(place).and_then(|t| t.iter().find(|s| s.0 == roots)) else { return own };
+        let mut left = coin;
+        ys.iter()
+            .find(|&&(_, share)| {
+                left -= share;
+                left < 0.0
+            })
+            .or(ys.last())
+            .map_or(own, |y| y.0)
     }
 }
 
@@ -377,10 +460,12 @@ impl Field {
         self.stages.get((line as usize).checked_sub(1)?)
     }
 
-    /// A broadleaf's year at a spot of a game's land (`LeafYears`); none where the field has
-    /// no years of its own (the showcase's) or the spot no place.
-    pub fn leaf_at(&self, x: f32, z: f32) -> Option<LeafYear> {
-        self.place_at(x, z).and_then(|k| self.leaf.of.get(k).copied())
+    /// A broadleaf's year at a spot of a game's land (`LeafYears`), of no row of the catalogue's
+    /// and by a number of its own (`coin`, `LeafYears::tree`: where its place's year has two lows
+    /// about as low, the one or the other); none where the field has no years of its own (the
+    /// showcase's) or the spot no place.
+    pub fn leaf_at(&self, x: f32, z: f32, coin: f32) -> Option<LeafYear> {
+        self.place_at(x, z).filter(|&k| k < self.leaf.of.len()).map(|k| self.leaf.tree(k, Leafing::STORE, coin))
     }
 }
 
@@ -648,7 +733,7 @@ pub fn of_land(living: &crate::newland::Living, w: usize, h: usize, cat: &Catalo
             field.cells[c] = Some((k, TONED));
         }
         if field.places.len() <= MAX_PLACES || coarse >= 64.0 {
-            field.leaf = LeafYears::of(&field, isostate_gen::trees::LEAF_GROUPS);
+            field.leaf = LeafYears::of(&field, cat, isostate_gen::trees::LEAF_GROUPS);
             let room = TEXTURE_SIDE.saturating_sub(h + field.places.len());
             field.stages = living.waters.stage.iter().take(room).copied().collect();
             return field;
@@ -795,7 +880,8 @@ mod tests {
     /// A land's years of the leaves (`LeafYears`): as many as it has where that is no more than the
     /// trees have groups, each place's its own; brought to fewer, the commonest kept as it is, and
     /// each place's the nearest of them to its own; and the Sundarbans', whose tides water its
-    /// ground through its dry season, in leaf the year round.
+    /// ground through its dry season, in leaf the year round. (Its years are its places' own and
+    /// Tadoba's deeper rooted trees' three, `a_game_s_trees_go_by_their_own_years`.)
     #[test]
     fn a_land_s_years_of_the_leaves_are_as_few_as_the_trees_have_groups() {
         let cat = Catalogue::standard();
@@ -805,10 +891,10 @@ mod tests {
             field.lay(x, 0, cat.place(n).unwrap(), 1.0);
         }
         let own: Vec<Option<Leafing>> = field.places.iter().map(Place::leafing).collect();
-        let years = own.iter().flatten().count();
-        assert_eq!((field.places.len(), years), (7, 6));
-        for k in [2, 4, 6] {
-            let leaf = LeafYears::of(&field, k);
+        let years = own.iter().flatten().count() + 3;
+        assert_eq!((field.places.len(), years), (7, 9));
+        for k in [2, 4, 6, 9] {
+            let leaf = LeafYears::of(&field, cat, k);
             assert_eq!(leaf.years.len(), k);
             assert_eq!(leaf.years[0], own[0].unwrap(), "Coalbrookdale's year is not kept");
             for (p, (of, own)) in field.places.iter().zip(leaf.of.iter().zip(&own)) {
@@ -819,6 +905,47 @@ mod tests {
             }
             assert_eq!(leaf.of[6], LeafYear::Always);
         }
+    }
+
+    /// A game's trees go by their own years (Pink 3, round 134): at Tadoba, those whose roots
+    /// reach deeper than the place's store by the years of the stores they reach (`Plant::roots`,
+    /// `Place::leaves_by`), each a group of the land's where there are groups enough, and its
+    /// teak's not the place's own where there are as few as a game's trees have; at
+    /// Coalbrookdale, where no tree's roots say more, by its own alone; and between Darwin and
+    /// Tadoba, where the year has two dry seasons about as dry, about half by the one year and
+    /// half by the other, by a number of each tree's own.
+    #[test]
+    fn a_game_s_trees_go_by_their_own_years() {
+        let cat = Catalogue::standard();
+        let tadoba = cat.place("Tadoba").unwrap();
+        let darwin = cat.stations.iter().find(|s| s.name == "Darwin").unwrap();
+        let mix = |x: &[f32; 12], y: &[f32; 12]| std::array::from_fn::<f32, 12, _>(|m| x[m] + (y[m] - x[m]) * 0.42);
+        let between = Place { temperature: mix(&darwin.temperature, &tadoba.temperature), rain: mix(&darwin.rain, &tadoba.rain), latitude: darwin.latitude + (tadoba.latitude - darwin.latitude) * 0.42, tides: false, rises: None, hardpan: None, shaded: None, ..darwin.clone() };
+        let mut field = Field::new(2, 1);
+        field.lay(0, 0, tadoba, 1.0);
+        field.lay(1, 0, cat.place("Coalbrookdale").unwrap(), 1.0);
+        let leaf = LeafYears::of(&field, cat, 8);
+        let stores: Vec<f32> = leaf.trees[0].iter().map(|s| s.0).collect();
+        assert_eq!(stores, [Leafing::STORE, 300.0, 400.0, 450.0]);
+        for &roots in &stores {
+            let own = tadoba.leaves_by(roots).most().unwrap();
+            let LeafYear::Group(g) = leaf.tree(0, roots, 0.5) else { panic!("{roots}: {:?}", leaf.tree(0, roots, 0.5)) };
+            assert!(apart(&year_looks(&leaf.years[g]), &year_looks(&own)) < 0.003, "{roots} mm: not its own year");
+        }
+        assert_eq!((leaf.years.len(), leaf.tree(0, Leafing::STORE, 0.5)), (5, leaf.of[0]));
+        assert_eq!(leaf.trees[1].len(), 1);
+        assert_eq!(leaf.tree(1, 400.0, 0.5), leaf.of[1]);
+        let few = LeafYears::of(&field, cat, isostate_gen::trees::LEAF_GROUPS);
+        assert_ne!(few.tree(0, 400.0, 0.5), few.of[0], "the teak goes by the place's own year");
+        // (two years at one place, each a group, the one by a low number and the other by a high)
+        let mut two = Field::new(1, 1);
+        two.lay(0, 0, &between, 1.0);
+        let leaf = LeafYears::of(&two, cat, isostate_gen::trees::LEAF_GROUPS);
+        let [(LeafYear::Group(a), x), (LeafYear::Group(b), y)] = leaf.trees[0][0].1[..] else { panic!("{:?}", leaf.trees[0]) };
+        assert!(a != b && (0.4..0.6).contains(&x) && (0.4..0.6).contains(&y), "{:?}", leaf.trees[0]);
+        assert_eq!((leaf.tree(0, Leafing::STORE, 0.1), leaf.tree(0, Leafing::STORE, 0.9)), (LeafYear::Group(a), LeafYear::Group(b)));
+        let by_a = (0..1000).filter(|&i| leaf.tree(0, Leafing::STORE, crate::fields::hash3(i, 8, 3)) == LeafYear::Group(a)).count();
+        assert!((350..650).contains(&by_a), "{by_a} of 1000 by the first");
     }
 
     /// Cells alike to within the steps share a place, and a land of more unlike cells than the

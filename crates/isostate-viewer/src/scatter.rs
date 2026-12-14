@@ -2038,15 +2038,15 @@ fn wild(woods: &mut Option<crate::woods::Woods>, thicket: &mut Option<Thicket>, 
                 Wild::Tree(scale) => (scale, (s.v * 3.7).fract()),
                 Wild::Bush => (TYPICAL, s.v),
             };
-            let year = g.conditions.leaf.of[place];
-            // (in its own year where its row keeps its leaves: `Woods::year_of`, by the slot's
-            // sixth number, and the plant under it by its seventh)
-            let mut put = |at: Vec3, which: usize, one: isostate_gen::flora::Plant, keep: f32| tally.add_form(kind, one.form, trees, |t| in_year(t, w.year_of(which, keep, year), |t| w.draw(t, at, which, &one, lk)));
-            put(p, which, w.drawn(which, coin_size, scale, s.u, s.yaw), coin(6));
+            // (in its own year: `Woods::year_of`, in leaf the year round where its row keeps its
+            // leaves by the slot's sixth number, else its place's trees' year by its eighth; the
+            // plant under it by its seventh and ninth)
+            let mut put = |at: Vec3, which: usize, one: isostate_gen::flora::Plant, keep: f32, year: f32| tally.add_form(kind, one.form, trees, |t| in_year(t, w.year_of(which, keep, place, year), |t| w.draw(t, at, which, &one, lk)));
+            put(p, which, w.drawn(which, coin_size, scale, s.u, s.yaw), coin(6), coin(8));
             // the woods' second layer, beside the trunk, at its own size, turned any way round
             if let Some(u) = under {
                 let at = under_at(Vec2::new(p.x, p.z), coin(1), coin(2));
-                put(ground(g, at.x, at.y), u, w.drawn(u, coin(3), TYPICAL, coin(4), coin(5) * std::f32::consts::TAU), coin(7));
+                put(ground(g, at.x, at.y), u, w.drawn(u, coin(3), TYPICAL, coin(4), coin(5) * std::f32::consts::TAU), coin(7), coin(9));
             }
         }
         (Grows::Bare, _) => {}

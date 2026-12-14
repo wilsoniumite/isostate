@@ -440,11 +440,15 @@ impl<'a> Woods<'a> {
         Plant { form: p.form, size: (p.size[0] + (p.size[1] - p.size[0]) * coin) * scale / TYPICAL, tint, turn }
     }
 
-    /// A stand's year: its place's (`year`), or in leaf the year round where its row keeps its
-    /// leaves by a number of the slot's own (`living::Plant::keeps`: the Christmas, the sword and
-    /// the hard ferns' fronds green through the winter), drawn so by `in_year`.
-    pub fn year_of(&self, plant: usize, coin: f32, year: LeafYear) -> LeafYear {
-        if self.cat.plants[plant].keeps(coin) { LeafYear::Always } else { year }
+    /// A stand's year, drawn so by `in_year`: in leaf the year round where its row keeps its leaves
+    /// by a number of the slot's own (`keep`, `living::Plant::keeps`: the Christmas, the sword and
+    /// the hard ferns' fronds green through the winter); else the year its place's trees whose
+    /// roots reach as deep as its row's go by, by another (`year`, `conditions::LeafYears::tree`:
+    /// where the place's year has two lows about as low, as many by each as its share, and
+    /// Tadoba's teak by the store its roots reach).
+    pub fn year_of(&self, plant: usize, keep: f32, place: usize, year: f32) -> LeafYear {
+        let p = &self.cat.plants[plant];
+        if p.keeps(keep) { LeafYear::Always } else { self.field.leaf.tree(place, p.roots, year) }
     }
 
     /// Draw one of the catalogue's plants (`drawn`) standing at `at`: its model, or its outline
@@ -457,10 +461,11 @@ impl<'a> Woods<'a> {
     }
 }
 
-/// A broadleaf's year at a spot: its place's on a game's land (`conditions::Field::leaf_at`),
-/// or, on the island of old, one of the island's groups by a number of its own (`leaf_group`).
+/// A broadleaf's year at a spot, by a number of its own (`v`): its place's on a game's land
+/// (`conditions::Field::leaf_at`, the one or the other of two where its year has two lows), or,
+/// on the island of old, one of the island's groups (`leaf_group`).
 pub fn year_at(g: &Ground, x: f32, z: f32, v: f32) -> LeafYear {
-    g.conditions.leaf_at(x, z).unwrap_or(LeafYear::Group(leaf_group(v)))
+    g.conditions.leaf_at(x, z, v).unwrap_or(LeafYear::Group(leaf_group(v)))
 }
 
 /// Put a tree's or a garden's meshes, drawn already, into the year's trees by a broadleaf's year
@@ -506,7 +511,7 @@ mod tests {
         for (x, n) in names.iter().enumerate() {
             field.lay(x, 0, cat.places.iter().find(|p| p.name == *n).unwrap(), 1.0);
         }
-        field.leaf = LeafYears::of(&field, LEAF_GROUPS);
+        field.leaf = LeafYears::of(&field, cat, LEAF_GROUPS);
         field
     }
 
@@ -731,15 +736,16 @@ mod tests {
         let field = land_of(&["Pittsburgh"]);
         let w = Woods::of(&field, cat, &look).unwrap();
         let (ferns, oak) = (plant_named("christmas, cinnamon and ostrich ferns"), plant_named("oak and hickory"));
-        let year = LeafYear::Group(1);
+        let year = field.leaf.of[0];
+        assert!(matches!(year, LeafYear::Group(_)));
         let n = 4000;
-        let kept = (0..n).filter(|&i| w.year_of(ferns, crate::fields::hash3(i, 6, 3), year) == LeafYear::Always).count();
+        let kept = (0..n).filter(|&i| w.year_of(ferns, crate::fields::hash3(i, 6, 3), 0, crate::fields::hash3(i, 8, 3)) == LeafYear::Always).count();
         assert!((0.66..0.74).contains(&(kept as f32 / n as f32)), "{kept} of {n}");
-        assert!((0..n).all(|i| w.year_of(oak, crate::fields::hash3(i, 6, 3), year) == year));
-        assert_eq!(w.year_of(ferns, 0.9, year), year);
+        assert!((0..n).all(|i| w.year_of(oak, crate::fields::hash3(i, 6, 3), 0, crate::fields::hash3(i, 8, 3)) == year));
+        assert_eq!(w.year_of(ferns, 0.9, 0, 0.5), year);
         // (drawn so, its fronds green and none dead)
         let mut trees: [Greenery; LEAF_GROUPS] = Default::default();
-        in_year(&mut trees, w.year_of(ferns, 0.1, year), |t| w.draw(t, Vec3::ZERO, ferns, &w.drawn(ferns, 0.5, TYPICAL, 0.5, 0.0), &look));
+        in_year(&mut trees, w.year_of(ferns, 0.1, 0, 0.5), |t| w.draw(t, Vec3::ZERO, ferns, &w.drawn(ferns, 0.5, TYPICAL, 0.5, 0.0), &look));
         assert!(trees.iter().all(|t| t.leaves.pos.is_empty() && t.bare.pos.is_empty()) && trees[0].evergreen.pos.len() > 20);
     }
 
