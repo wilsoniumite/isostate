@@ -1,10 +1,31 @@
 # Prices of five metals around 1750 and 1900 as multiples of iron's (bar iron in 1750, pig iron in
 # 1900): a ruler for the full-chain hours, never a target. Sources: see history.csv (P1750, P1900).
 #
-# The numbers were written from the standard tables named here as they were remembered, not read from them, and are not yet checked against them line by line.
-sym,p1750,p1900,src
-Fe,1,1,P1750;P1900
-Cu,6.5,19,P1750;P1900
-Sn,4.0,35,P1750;P1900
-Ag,460,1050,P1750;P1900
-Au,7600,35000,P1750;P1900
+# What was read (the column `read`, the last; docs/designs/matter-sources.md and data/SOURCES.md):
+#   The numbers were written from the tables the source codes above name, as they were remembered,
+#   not read from them. On 11 December 2026 (some on the 14th) a sample of rows was read against open
+#   witnesses, and every row's mark says whether it was read and against what. Its first word is one of:
+#     ~             unread: nobody has read this row against a source. This ~ stands alone and is not
+#                   the ~ of the source codes, which marks a number as estimated: an estimate can be
+#                   read, and an unread number can come from a good table
+#     confirmed     every property read agrees with its witness (within 5 per cent, or the stated tolerance)
+#     corrected     a witness showed a property wrong, and the value read is written here
+#     held          a witness showed a property wrong, but the value read breaks a test of matter's,
+#                   so matter's value stands for now (counted as corrected)
+#     source-wrong  a first witness disagreed and a second showed that witness wrong: matter's value stands
+#     unchecked     read for, and no open witness found or opened (the value stands)
+#   Then fields, separated by spaces (P a property, by its column or field name; W a witness's code):
+#     of=P+P        the properties read (absent: the row as a whole)
+#     by=W+W        the witnesses read      on=DATE  the day read, where it is not the head's
+#     fixed=P+P     the properties corrected (or held)    value=P:V  for held: the value read
+#     wrong=P:W/W   the property a witness got wrong: the witness that disagreed / the one that decides
+#     notfound=P+P  the properties read for and not found (in a row read otherwise)
+#     was=P:V       the old value, where the table has no note column
+#   and the old value of a corrected property is kept in the mark as was=P:V.
+# read 2026-12-11: confirmed 0, corrected 0, source-wrong 0, unchecked 0, unread 5
+sym,p1750,p1900,src,read
+Fe,1,1,P1750;P1900,~
+Cu,6.5,19,P1750;P1900,~
+Sn,4.0,35,P1750;P1900,~
+Ag,460,1050,P1750;P1900,~
+Au,7600,35000,P1750;P1900,~

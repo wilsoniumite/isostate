@@ -14,79 +14,100 @@
 #             Series 140): pig iron 19 dollars a long ton, copper 16.2 cents a pound, tin 29.9 cents,
 #             silver 62 cents an ounce, gold 20.67 dollars an ounce
 #
-# The numbers were written from the standard tables named here as they were remembered, not read from them, and are not yet checked against them line by line.
+# What was read (the column `read`, the last; docs/designs/matter-sources.md and data/SOURCES.md):
+#   The numbers were written from the tables the source codes above name, as they were remembered,
+#   not read from them. On 11 December 2026 (some on the 14th) a sample of rows was read against open
+#   witnesses, and every row's mark says whether it was read and against what. Its first word is one of:
+#     ~             unread: nobody has read this row against a source. This ~ stands alone and is not
+#                   the ~ of the source codes, which marks a number as estimated: an estimate can be
+#                   read, and an unread number can come from a good table
+#     confirmed     every property read agrees with its witness (within 5 per cent, or the stated tolerance)
+#     corrected     a witness showed a property wrong, and the value read is written here
+#     held          a witness showed a property wrong, but the value read breaks a test of matter's,
+#                   so matter's value stands for now (counted as corrected)
+#     source-wrong  a first witness disagreed and a second showed that witness wrong: matter's value stands
+#     unchecked     read for, and no open witness found or opened (the value stands)
+#   Then fields, separated by spaces (P a property, by its column or field name; W a witness's code):
+#     of=P+P        the properties read (absent: the row as a whole)
+#     by=W+W        the witnesses read      on=DATE  the day read, where it is not the head's
+#     fixed=P+P     the properties corrected (or held)    value=P:V  for held: the value read
+#     wrong=P:W/W   the property a witness got wrong: the witness that disagreed / the one that decides
+#     notfound=P+P  the properties read for and not found (in a row read otherwise)
+#     was=P:V       the old value, where the table has no note column
+#   and the old value of a corrected property is kept in the mark as was=P:V.
+# read 2026-12-11: confirmed 0, corrected 0, source-wrong 0, unchecked 0, unread 73
 #
-sym,year,how,src
-Au,-6000,native,Y
-Cu,-9000,native,Y
-Ag,-4000,smelted from lead,Y
-Pb,-6500,smelted,Y
-Sn,-3000,smelted,Y
-Fe,-1200,smelted,Y
-Hg,-1500,roasted from cinnabar,Y
-S,-2000,native,Y
-C,-3000,charcoal,Y
-Sb,1540,smelted,Y
-As,1250,sublimed,Y
-Bi,1450,smelted,Y
-Zn,1300,distilled,Y
-P,1669,distilled,Y
-Pt,1748,native,Y
-Co,1735,reduced,Y
-Ni,1751,reduced,Y
-H,1766,acid on metal,Y
-N,1772,from air,Y
-O,1774,from mercury oxide,Y
-Cl,1774,from pyrolusite and acid,Y
-Mn,1774,reduced,Y
-Mo,1781,reduced,Y
-Te,1782,reduced,Y
-W,1783,reduced,Y
-Cr,1797,reduced,Y
-Pd,1803,parted,Y
-Rh,1804,parted,Y
-Ir,1803,parted,Y
-Os,1803,parted,Y
-Na,1807,electrolysis,Y
-K,1807,electrolysis,Y
-Ca,1808,electrolysis,Y
-Mg,1808,electrolysis,Y
-Ba,1808,electrolysis,Y
-Sr,1808,electrolysis,Y
-B,1808,reduced by potassium,Y
-I,1811,from kelp,Y
-Cd,1817,reduced,Y
-Se,1817,from acid sludge,Y
-Li,1821,electrolysis,Y
-Si,1823,reduced by potassium,Y
-Zr,1824,reduced by potassium,Y
-Al,1825,reduced by potassium,Y
-Br,1826,from brine,Y
-Be,1828,reduced by potassium,Y
-Th,1828,reduced by potassium,Y
-Y,1828,reduced by potassium,Y
-U,1841,reduced by potassium,Y
-Ru,1844,parted,Y
-Rb,1861,electrolysis,Y
-Tl,1862,electrolysis,Y
-Nb,1864,reduced by hydrogen,Y
-In,1867,electrolysis,Y
-V,1867,reduced by hydrogen,Y
-Ce,1875,electrolysis,Y
-Ga,1875,electrolysis,Y
-Cs,1882,electrolysis,Y
-Ge,1886,reduced by hydrogen,Y
-F,1886,electrolysis,Y
-Ar,1894,from air,Y
-He,1895,from a uranium mineral,Y
-Ne,1898,from air,Y
-Kr,1898,from air,Y
-Xe,1898,from air,Y
-Ta,1903,ductile metal,Y
-Ti,1910,reduced by sodium,Y
-Ra,1910,electrolysis,Y
-La,1923,electrolysis,Y
-Hf,1925,parted from zirconium,Y
-Nd,1925,electrolysis,Y
-Re,1928,from molybdenite,Y
-Sc,1937,electrolysis,Y
+sym,year,how,src,read
+Au,-6000,native,Y,~
+Cu,-9000,native,Y,~
+Ag,-4000,smelted from lead,Y,~
+Pb,-6500,smelted,Y,~
+Sn,-3000,smelted,Y,~
+Fe,-1200,smelted,Y,~
+Hg,-1500,roasted from cinnabar,Y,~
+S,-2000,native,Y,~
+C,-3000,charcoal,Y,~
+Sb,1540,smelted,Y,~
+As,1250,sublimed,Y,~
+Bi,1450,smelted,Y,~
+Zn,1300,distilled,Y,~
+P,1669,distilled,Y,~
+Pt,1748,native,Y,~
+Co,1735,reduced,Y,~
+Ni,1751,reduced,Y,~
+H,1766,acid on metal,Y,~
+N,1772,from air,Y,~
+O,1774,from mercury oxide,Y,~
+Cl,1774,from pyrolusite and acid,Y,~
+Mn,1774,reduced,Y,~
+Mo,1781,reduced,Y,~
+Te,1782,reduced,Y,~
+W,1783,reduced,Y,~
+Cr,1797,reduced,Y,~
+Pd,1803,parted,Y,~
+Rh,1804,parted,Y,~
+Ir,1803,parted,Y,~
+Os,1803,parted,Y,~
+Na,1807,electrolysis,Y,~
+K,1807,electrolysis,Y,~
+Ca,1808,electrolysis,Y,~
+Mg,1808,electrolysis,Y,~
+Ba,1808,electrolysis,Y,~
+Sr,1808,electrolysis,Y,~
+B,1808,reduced by potassium,Y,~
+I,1811,from kelp,Y,~
+Cd,1817,reduced,Y,~
+Se,1817,from acid sludge,Y,~
+Li,1821,electrolysis,Y,~
+Si,1823,reduced by potassium,Y,~
+Zr,1824,reduced by potassium,Y,~
+Al,1825,reduced by potassium,Y,~
+Br,1826,from brine,Y,~
+Be,1828,reduced by potassium,Y,~
+Th,1828,reduced by potassium,Y,~
+Y,1828,reduced by potassium,Y,~
+U,1841,reduced by potassium,Y,~
+Ru,1844,parted,Y,~
+Rb,1861,electrolysis,Y,~
+Tl,1862,electrolysis,Y,~
+Nb,1864,reduced by hydrogen,Y,~
+In,1867,electrolysis,Y,~
+V,1867,reduced by hydrogen,Y,~
+Ce,1875,electrolysis,Y,~
+Ga,1875,electrolysis,Y,~
+Cs,1882,electrolysis,Y,~
+Ge,1886,reduced by hydrogen,Y,~
+F,1886,electrolysis,Y,~
+Ar,1894,from air,Y,~
+He,1895,from a uranium mineral,Y,~
+Ne,1898,from air,Y,~
+Kr,1898,from air,Y,~
+Xe,1898,from air,Y,~
+Ta,1903,ductile metal,Y,~
+Ti,1910,reduced by sodium,Y,~
+Ra,1910,electrolysis,Y,~
+La,1923,electrolysis,Y,~
+Hf,1925,parted from zirconium,Y,~
+Nd,1925,electrolysis,Y,~
+Re,1928,from molybdenite,Y,~
+Sc,1937,electrolysis,Y,~
