@@ -158,12 +158,17 @@ impl Menu {
         i
     }
 
-    /// A row's key: what makes two rows one. It is the class, the inputs and outputs, each rounded to
-    /// 1e-9, the keys and the heat to a tenth of a degree.
+    /// A row's key: what makes two rows one. It is everything a solve reads: the class, the inputs and
+    /// outputs, the labour, the plant and the sites, each rounded to 1e-9, and the requirements (the keys,
+    /// the heat to a tenth of a degree, the engine, the depth and how it is dug). It leaves out the name, the
+    /// main output and the waste, which no solve reads: the first two label a row, and its waste follows from
+    /// its inputs and outputs by the atoms' books. Two rows alike in all of it are one process written twice,
+    /// and are kept once, since the run's logit (`history::shares`) weighs each row once.
     pub fn row_key(r: &Row) -> String {
         let q = |x: f64| (x * 1e9).round() as i64;
         let list = |l: &[(usize, f64)]| l.iter().map(|x| (x.0, q(x.1))).collect::<Vec<_>>();
-        format!("{}|{:?}|{:?}|{:?}|{:?}", r.class, list(&r.ins), list(&r.outs), r.req.keys, (r.req.t_c * 10.0).round() as i64)
+        format!("{}|{:?}|{:?}|{:?}|{:?}|{}|{}|{:?}|{}|{}|{:?}", r.class, list(&r.ins), list(&r.outs), r.req.keys, (r.req.t_c * 10.0).round() as i64,
+            q(r.labour), q(r.plant), list(&r.sites), q(r.req.engine), q(r.req.depth_m), r.req.dug)
     }
 
     /// Add a row unless one with the same key (`Menu::row_key`) is there, and return its index, or the
