@@ -39,10 +39,16 @@
 #     notfound=P+P  the properties read for and not found (in a row read otherwise)
 #     was=P:V       the old value, where the table has no note column
 #   and the old value of a corrected property is kept in the note column as 'was ...'.
-# read 2026-12-11: confirmed 0, corrected 0, source-wrong 0, unchecked 0, unread 317
+# Witnesses (codes of their own, never a source code):
+#   WD     Wikidata (CC0), https://www.wikidata.org, read through its Query Service
+#   NBS    the NBS Tables of Chemical Thermodynamic Properties (1982, values as corrected in 1989), NIST's open release, https://data.nist.gov/od/id/mds2-2124 (doi:10.18434/M32124)
+#   NBS500 Selected Values of Chemical Thermodynamic Properties, NBS Circular 500 (1952), a public-domain government book
+#   NBSP   papers of the National Bureau of Standards (its Journal of Research and Circulars), https://nvlpubs.nist.gov and archive.org
+#   RH     Robie and Hemingway, Thermodynamic properties of minerals, USGS Bulletin 2131 (1995), https://pubs.usgs.gov/bul/2131/report.pdf
+# read 2026-12-11: confirmed 41, corrected 4, source-wrong 1, unchecked 4, unread 267
 #
 name,formula,phase,dhf,s,canon,src,note,read
-H2O,H2O,g,-241.83,188.84,,N,steam: the form at a furnace's heat,~
+H2O,H2O,g,-241.83,188.84,,N,steam: the form at a furnace's heat,confirmed of=dhf+s by=NBS
 H2O(l),H2O,l,-285.83,69.95,,N,,~
 CO,CO,g,-110.53,197.66,,N,,~
 CO2,CO2,g,-393.51,213.79,,N,,~
@@ -61,7 +67,7 @@ C2H6,C2H6,g,-84.0,229.2,,N,,~
 C3H8,C3H8,g,-103.8,270.3,,N,,~
 C8H18,C8H18,l,-250.1,361.0,,N,octane: petrol's stand-in,~
 C12H26,C12H26,l,-350.9,490.6,,N,dodecane: kerosene's stand-in,~
-C16H34,C16H34,l,-456.1,586.2,,N,hexadecane: diesel's stand-in,~
+C16H34,C16H34,l,-456.1,619.7,,N,hexadecane: diesel's stand-in; was s 586.2,corrected of=dhf+s by=NBSP fixed=s
 C30H62,C30H62,s,-772,890,,~N,a heavy paraffin: fuel oil's and tar's stand-in; extrapolated along the paraffins at -26 kJ/mol a CH2,~
 HCN,HCN,g,135.1,201.8,,N,,~
 H2SO4,H2SO4,l,-813.99,156.90,,N,,~
@@ -76,38 +82,38 @@ Mg(OH)2,Mg(OH)2,s,-924.54,63.18,hydroxide,N,,~
 Al(OH)3,Al(OH)3,s,-1293.1,68.4,hydroxide,R,gibbsite,~
 AlO(OH),AlO(OH),s,-996.4,37.2,,R,boehmite,~
 Fe(OH)3,Fe(OH)3,s,-823.0,106.7,hydroxide,N,,~
-FeO(OH),FeO(OH),s,-559.3,60.4,,R,goethite,~
-Li2O,Li2O,s,-597.94,37.57,oxide low,N,,~
+FeO(OH),FeO(OH),s,-559.3,60.4,,R,goethite,confirmed of=dhf+s by=RH
+Li2O,Li2O,s,-597.94,37.57,oxide low,N,,confirmed of=dhf+s by=NBS
 BeO,BeO,s,-609.4,13.77,oxide low,N,,~
-B2O3,B2O3,s,-1273.5,53.97,oxide low,N,,~
+B2O3,B2O3,s,-1273.5,53.97,oxide low,N,,confirmed of=dhf+s by=NBS
 Na2O,Na2O,s,-414.22,75.06,oxide low,N,,~
 MgO,MgO,s,-601.6,26.95,oxide low,N,,~
 Al2O3,Al2O3,s,-1675.7,50.92,oxide low,N,,~
-SiO2,SiO2,s,-910.7,41.46,oxide low,N,quartz,~
+SiO2,SiO2,s,-910.7,41.46,oxide low,N,quartz,confirmed of=dhf+s by=NBS
 P4O10,P4O10,s,-2984.0,228.86,oxide low,N,,~
-K2O,K2O,s,-361.5,94.1,oxide low,N,,~
+K2O,K2O,s,-361.5,94.1,oxide low,N,,confirmed of=dhf+s by=NBS+RH
 CaO,CaO,s,-634.92,38.1,oxide low,N,,~
 Sc2O3,Sc2O3,s,-1908.8,77.0,oxide low,N,,~
 TiO2,TiO2,s,-944.0,50.62,oxide low,N,rutile,~
 V2O5,V2O5,s,-1550.6,131.0,oxide,N,,~
 V2O3,V2O3,s,-1218.8,98.3,low,N,,~
 Cr2O3,Cr2O3,s,-1139.7,81.2,oxide low,N,,~
-MnO2,MnO2,s,-520.03,53.05,oxide,N,,~
+MnO2,MnO2,s,-520.03,53.05,oxide,N,,confirmed of=dhf+s by=NBS
 Mn3O4,Mn3O4,s,-1387.8,155.6,,N,,~
-MnO,MnO,s,-385.22,59.71,low,N,,~
-Fe2O3,Fe2O3,s,-824.2,87.4,oxide,N,,~
+MnO,MnO,s,-385.22,59.71,low,N,,confirmed of=dhf+s by=NBS
+Fe2O3,Fe2O3,s,-824.2,87.4,oxide,N,,confirmed of=dhf+s by=NBS
 Fe3O4,Fe3O4,s,-1118.4,146.4,,N,,~
 FeO,FeO,s,-272.0,60.75,low,N,,~
 CoO,CoO,s,-237.94,52.97,oxide low,N,,~
-Co3O4,Co3O4,s,-891.0,102.5,,N,,~
+Co3O4,Co3O4,s,-891.0,102.5,,N,,confirmed of=dhf+s by=NBS
 NiO,NiO,s,-239.7,37.99,oxide low,N,,~
 CuO,CuO,s,-157.3,42.63,oxide,N,,~
-Cu2O,Cu2O,s,-168.6,93.14,low,N,,~
-ZnO,ZnO,s,-350.46,43.65,oxide low,N,,~
+Cu2O,Cu2O,s,-168.6,93.14,low,N,,confirmed of=dhf+s by=NBS
+ZnO,ZnO,s,-350.46,43.65,oxide low,N,,confirmed of=dhf+s by=NBS
 Ga2O3,Ga2O3,s,-1089.1,84.98,oxide low,N,,~
 GeO2,GeO2,s,-580.0,39.71,oxide low,N,,~
-As4O6,As4O6,s,-1313.9,214.2,oxide low,N,arsenolite: it sublimes at 465 C,~
-SeO2,SeO2,s,-225.35,66.7,oxide low,N,it sublimes at 315 C,~
+As4O6,As4O6,s,-1313.9,214.2,oxide low,N,arsenolite: it sublimes at 465 C,confirmed of=dhf+s+note by=NBS+NBS500
+SeO2,SeO2,s,-225.35,66.7,oxide low,N,it sublimes at 315 C,unchecked of=dhf+note by=NBS+NBS500 notfound=s
 Rb2O,Rb2O,s,-339.0,125.5,oxide low,~N,entropy interpolated between K2O and Cs2O,~
 SrO,SrO,s,-592.0,54.4,oxide low,N,,~
 Y2O3,Y2O3,s,-1905.3,99.1,oxide low,N,,~
@@ -119,11 +125,11 @@ RuO2,RuO2,s,-305.0,58.2,oxide low,N,,~
 Rh2O3,Rh2O3,s,-343.0,75.7,oxide low,N,,~
 PdO,PdO,s,-85.4,38.9,oxide low,N,,~
 Ag2O,Ag2O,s,-31.05,121.3,oxide low,N,,~
-CdO,CdO,s,-258.35,54.8,oxide low,N,,~
+CdO,CdO,s,-258.35,54.8,oxide low,N,,confirmed of=dhf+s by=NBS
 In2O3,In2O3,s,-925.8,104.2,oxide low,N,,~
-SnO2,SnO2,s,-577.63,49.04,oxide,N,,~
+SnO2,SnO2,s,-577.63,49.04,oxide,N,,source-wrong of=dhf+s by=NBS+RH+WD wrong=s:NBS/RH
 SnO,SnO,s,-280.71,57.17,low,N,,~
-Sb2O3,Sb2O3,s,-720.3,110.5,oxide low,N,,~
+Sb2O3,Sb2O3,s,-720.3,110.5,oxide low,N,,confirmed of=dhf+s by=NBS
 TeO2,TeO2,s,-322.6,79.5,oxide low,N,,~
 Cs2O,Cs2O,s,-345.8,146.9,oxide low,N,,~
 BaO,BaO,s,-548.0,72.1,oxide low,N,,~
@@ -132,7 +138,7 @@ CeO2,CeO2,s,-1088.7,62.3,oxide,N,,~
 Ce2O3,Ce2O3,s,-1796.2,150.6,low,N,,~
 Pr2O3,Pr2O3,s,-1809.6,158.6,oxide low,N,,~
 Nd2O3,Nd2O3,s,-1807.9,158.7,oxide low,N,,~
-Sm2O3,Sm2O3,s,-1823.0,151.0,oxide low,N,,~
+Sm2O3,Sm2O3,s,-1823.0,151.0,oxide low,N,,confirmed of=dhf+s by=NBS
 Eu2O3,Eu2O3,s,-1651.4,146.0,oxide low,N,,~
 Gd2O3,Gd2O3,s,-1819.6,150.6,oxide low,N,,~
 Tb2O3,Tb2O3,s,-1865.2,156.9,oxide low,~N,Tb4O7 is the commoner form; the sesquioxide's enthalpy is from the series,~
@@ -141,31 +147,31 @@ Ho2O3,Ho2O3,s,-1880.7,158.2,oxide low,N,,~
 Er2O3,Er2O3,s,-1897.9,155.6,oxide low,N,,~
 Tm2O3,Tm2O3,s,-1888.7,139.7,oxide low,N,,~
 Yb2O3,Yb2O3,s,-1814.6,133.1,oxide low,N,,~
-Lu2O3,Lu2O3,s,-1878.2,110.0,oxide low,N,,~
+Lu2O3,Lu2O3,s,-1878.2,110.0,oxide low,N,,confirmed of=dhf+s by=NBS
 HfO2,HfO2,s,-1144.7,59.33,oxide low,N,,~
 Ta2O5,Ta2O5,s,-2046.0,143.1,oxide low,N,,~
-WO3,WO3,s,-842.87,75.9,oxide low,N,,~
-Re2O7,Re2O7,s,-1240.1,207.1,oxide low,N,it boils at 360 C: rhenium leaves a roaster in the gas,~
+WO3,WO3,s,-842.87,75.9,oxide low,N,,confirmed of=dhf+s by=NBS
+Re2O7,Re2O7,s,-1240.1,207.1,oxide low,N,it boils at 360 C: rhenium leaves a roaster in the gas,confirmed of=dhf+s+note by=NBS+NBS500
 OsO4,OsO4,s,-394.1,143.9,oxide low,N,it boils at 130 C,~
 IrO2,IrO2,s,-274.1,58.6,oxide low,~N,,~
 PtO2,PtO2,s,-80,70,oxide low,~N,not stable above about 400 C; only its sign matters to the rules,~
-Au2O3,Au2O3,s,80.8,125,oxide low,~N,positive: gold's oxide does not form; entropy estimated,~
+Au2O3,Au2O3,s,80.8,125,oxide low,~N,positive: gold's oxide does not form; entropy estimated,confirmed of=dhf+s by=NBS500
 HgO,HgO,s,-90.83,70.29,oxide low,N,,~
 Tl2O,Tl2O,s,-178.7,126.0,oxide low,N,,~
-PbO,PbO,s,-219.0,66.5,oxide low,N,litharge,~
+PbO,PbO,s,-219.0,66.5,oxide low,N,litharge,confirmed of=dhf+s by=NBS+RH
 PbO2,PbO2,s,-277.4,68.6,,N,,~
-Bi2O3,Bi2O3,s,-573.88,151.5,oxide low,N,,~
+Bi2O3,Bi2O3,s,-573.88,151.5,oxide low,N,,confirmed of=dhf+s by=NBS
 RaO,RaO,s,-523,75,oxide low,~N,from BaO's and the alkaline earths' trend,~
 ThO2,ThO2,s,-1226.4,65.23,oxide low,N,,~
 U3O8,U3O8,s,-3574.8,282.55,oxide,N,,~
 UO3,UO3,s,-1223.8,96.11,,N,,~
 UO2,UO2,s,-1085.0,77.03,low,N,,~
-FeS,FeS,s,-100.0,60.29,sulfide,N,,~
+FeS,FeS,s,-100.0,60.29,sulfide,N,,confirmed of=dhf+s by=NBS
 FeS2,FeS2,s,-178.2,52.93,,N,pyrite,~
 CuFeS2,CuFeS2,s,-194.9,124.9,,R,chalcopyrite,~
 Cu5FeS4,Cu5FeS4,s,-371.6,361.0,,R,bornite,~
-Cu2S,Cu2S,s,-79.5,120.9,sulfide,N,,~
-CuS,CuS,s,-53.1,66.5,,N,,~
+Cu2S,Cu2S,s,-79.5,120.9,sulfide,N,,confirmed of=dhf+s by=NBS
+CuS,CuS,s,-53.1,66.5,,N,,confirmed of=dhf+s by=NBS
 ZnS,ZnS,s,-206.0,57.7,sulfide,N,,~
 PbS,PbS,s,-100.4,91.2,sulfide,N,,~
 HgS,HgS,s,-58.2,82.4,sulfide,N,cinnabar,~
@@ -176,22 +182,22 @@ CoS,CoS,s,-82.8,67.4,sulfide,~N,,~
 MoS2,MoS2,s,-235.1,62.59,sulfide,N,,~
 Sb2S3,Sb2S3,s,-174.9,182.0,sulfide,N,,~
 Bi2S3,Bi2S3,s,-143.1,200.4,sulfide,N,,~
-As2S3,As2S3,s,-169.0,163.6,sulfide,N,,~
-CdS,CdS,s,-161.9,64.9,sulfide,N,,~
-SnS,SnS,s,-100.0,77.0,sulfide,N,,~
+As2S3,As2S3,s,-91.6,163.6,sulfide,N,was dhf -169.0 (the NBS tables' arsenic of 1964),corrected of=dhf+s by=NBS+RH fixed=dhf
+CdS,CdS,s,-149.6,72.2,sulfide,N,was dhf -161.9; was s 64.9 (the NBS tables' cadmium of 1967),corrected of=dhf+s by=NBS+RH fixed=dhf+s
+SnS,SnS,s,-100.0,77.0,sulfide,N,,confirmed of=dhf+s by=NBS
 MnS,MnS,s,-214.2,78.2,sulfide,N,,~
 Na2S,Na2S,s,-364.8,83.7,sulfide,N,,~
-CaS,CaS,s,-482.4,56.5,sulfide,N,,~
+CaS,CaS,s,-482.4,56.5,sulfide,N,,confirmed of=dhf+s by=NBS
 BaS,BaS,s,-460.0,78.2,sulfide,N,,~
 CS2,CS2,l,89.0,151.3,,N,,~
 LiCl,LiCl,s,-408.61,59.33,chloride,N,,~
 BeCl2,BeCl2,s,-490.4,75.8,chloride,N,,~
 BCl3,BCl3,l,-427.2,206.3,chloride,N,,~
-NaCl,NaCl,s,-411.15,72.13,chloride,N,,~
+NaCl,NaCl,s,-411.15,72.13,chloride,N,,confirmed of=dhf+s by=NBS+RH
 MgCl2,MgCl2,s,-641.32,89.62,chloride,N,,~
 AlCl3,AlCl3,s,-704.2,110.67,chloride,N,,~
-SiCl4,SiCl4,l,-687.0,239.7,chloride,N,,~
-KCl,KCl,s,-436.75,82.59,chloride,N,,~
+SiCl4,SiCl4,l,-687.0,239.7,chloride,N,,confirmed of=dhf+s by=NBS
+KCl,KCl,s,-436.75,82.59,chloride,N,,confirmed of=dhf+s by=NBS
 CaCl2,CaCl2,s,-795.42,108.4,chloride,N,,~
 ScCl3,ScCl3,s,-925.1,127,chloride,~N,entropy from the series,~
 TiCl4,TiCl4,l,-804.2,252.34,chloride,N,,~
@@ -202,7 +208,7 @@ FeCl3,FeCl3,s,-399.49,142.3,chloride,N,,~
 FeCl2,FeCl2,s,-341.79,117.95,,N,,~
 CoCl2,CoCl2,s,-312.5,109.16,chloride,N,,~
 NiCl2,NiCl2,s,-305.33,97.65,chloride,N,,~
-CuCl,CuCl,s,-137.2,86.2,chloride,N,,~
+CuCl,CuCl,s,-137.2,86.2,chloride,N,,confirmed of=dhf+s by=NBS
 CuCl2,CuCl2,s,-220.1,108.07,,N,,~
 ZnCl2,ZnCl2,s,-415.05,111.46,chloride,N,,~
 GaCl3,GaCl3,s,-524.7,142,chloride,N,,~
@@ -215,11 +221,11 @@ NbCl5,NbCl5,s,-797.5,210.5,chloride,N,,~
 AgCl,AgCl,s,-127.01,96.25,chloride,N,,~
 CdCl2,CdCl2,s,-391.5,115.3,chloride,N,,~
 InCl3,InCl3,s,-537.2,141,chloride,~N,,~
-SnCl4,SnCl4,l,-511.3,258.6,chloride,N,,~
+SnCl4,SnCl4,l,-511.3,258.6,chloride,N,,confirmed of=dhf+s by=NBS
 SbCl3,SbCl3,s,-382.11,184.1,chloride,N,,~
 CsCl,CsCl,s,-443.04,101.17,chloride,N,,~
 BaCl2,BaCl2,s,-855.0,123.68,chloride,N,,~
-LaCl3,LaCl3,s,-1072.2,137.6,chloride,N,,~
+LaCl3,LaCl3,s,-1072.2,137.6,chloride,N,,unchecked of=dhf by=NBS notfound=s
 CeCl3,CeCl3,s,-1053.5,151.0,chloride,N,,~
 PrCl3,PrCl3,s,-1056.9,153.3,chloride,N,,~
 NdCl3,NdCl3,s,-1041.0,153.4,chloride,N,,~
@@ -228,7 +234,7 @@ EuCl3,EuCl3,s,-936,144,chloride,~N,,~
 GdCl3,GdCl3,s,-1008,151,chloride,~N,,~
 TbCl3,TbCl3,s,-997,150,chloride,~N,,~
 DyCl3,DyCl3,s,-990,147,chloride,~N,,~
-HoCl3,HoCl3,s,-995,147,chloride,~N,,~
+HoCl3,HoCl3,s,-995,147,chloride,~N,,unchecked of=dhf by=NBS notfound=s
 ErCl3,ErCl3,s,-998.7,147,chloride,~N,,~
 TmCl3,TmCl3,s,-986.6,147,chloride,~N,,~
 YbCl3,YbCl3,s,-959.8,147,chloride,~N,,~
@@ -247,7 +253,7 @@ AlF3,AlF3,s,-1510.4,66.5,fluoride,N,,~
 KF,KF,s,-567.27,66.57,fluoride,N,,~
 CaF2,CaF2,s,-1228.0,68.87,fluoride,N,fluorite,~
 ScF3,ScF3,s,-1629,92,fluoride,~N,,~
-YF3,YF3,s,-1718,100,fluoride,~N,,~
+YF3,YF3,s,-1718,100,fluoride,~N,,confirmed of=dhf+s by=NBS
 LaF3,LaF3,s,-1732,107,fluoride,N,,~
 CeF3,CeF3,s,-1689,115,fluoride,N,,~
 PrF3,PrF3,s,-1689,121,fluoride,~N,,~
@@ -259,7 +265,7 @@ TbF3,TbF3,s,-1707,115,fluoride,~N,,~
 DyF3,DyF3,s,-1692,118,fluoride,~N,,~
 HoF3,HoF3,s,-1707,118,fluoride,~N,,~
 ErF3,ErF3,s,-1711,116,fluoride,~N,,~
-TmF3,TmF3,s,-1694,115,fluoride,~N,,~
+TmF3,TmF3,s,-1694,115,fluoride,~N,,unchecked notfound=dhf+s
 YbF3,YbF3,s,-1570,111,fluoride,~N,,~
 LuF3,LuF3,s,-1700,110,fluoride,~N,,~
 ThF4,ThF4,s,-2097.8,142.0,fluoride,N,,~
@@ -272,27 +278,27 @@ KBr,KBr,s,-393.8,95.9,,N,,~
 NaI,NaI,s,-287.78,98.53,,N,,~
 Ca(IO3)2,Ca(IO3)2,s,-1002.5,155,,~N,lautarite: entropy estimated,~
 NaCN,NaCN,s,-87.49,115.6,,N,,~
-KCN,KCN,s,-113.0,128.49,,N,,~
+KCN,KCN,s,-113.0,128.49,,N,,confirmed of=dhf+s by=NBS
 CaCO3,CaCO3,s,-1207.6,91.7,carbonate,N,calcite,~
 MgCO3,MgCO3,s,-1095.8,65.7,carbonate,N,,~
 CaMg(CO3)2,CaMg(CO3)2,s,-2326.3,155.2,,R,dolomite,~
 FeCO3,FeCO3,s,-740.6,92.9,carbonate,N,siderite,~
-MnCO3,MnCO3,s,-894.1,85.8,carbonate,N,,~
-ZnCO3,ZnCO3,s,-812.8,82.4,carbonate,N,,~
+MnCO3,MnCO3,s,-894.1,98.0,carbonate,N,was s 85.8 (the NBS tables' manganese of 1967),corrected of=dhf+s by=NBS+RH fixed=s
+ZnCO3,ZnCO3,s,-812.8,82.4,carbonate,N,,confirmed of=dhf+s by=NBS
 CdCO3,CdCO3,s,-750.6,92.5,carbonate,N,,~
 PbCO3,PbCO3,s,-699.1,131.0,carbonate,N,,~
 SrCO3,SrCO3,s,-1220.1,97.1,carbonate,N,,~
-BaCO3,BaCO3,s,-1213.0,112.1,carbonate,N,,~
+BaCO3,BaCO3,s,-1213.0,112.1,carbonate,N,,confirmed of=dhf+s by=NBS
 Li2CO3,Li2CO3,s,-1216.0,90.17,carbonate,N,,~
 Na2CO3,Na2CO3,s,-1130.68,134.98,carbonate,N,,~
 K2CO3,K2CO3,s,-1151.02,155.52,carbonate,N,,~
 NaHCO3,NaHCO3,s,-950.81,101.7,,N,,~
 Cu2CO3(OH)2,Cu2CO3(OH)2,s,-1051.4,186.2,,R,malachite,~
 CaSO4,CaSO4,s,-1434.52,106.5,sulfate,N,,~
-CaSO4.2H2O,CaSO4·2H2O,s,-2022.63,194.1,,N,gypsum,~
+CaSO4.2H2O,CaSO4·2H2O,s,-2022.63,194.1,,N,gypsum,confirmed of=dhf+s by=NBS+RH
 BaSO4,BaSO4,s,-1473.2,132.2,sulfate,N,,~
 SrSO4,SrSO4,s,-1453.1,117.0,sulfate,N,,~
-Na2SO4,Na2SO4,s,-1387.08,149.58,sulfate,N,,~
+Na2SO4,Na2SO4,s,-1387.08,149.58,sulfate,N,,confirmed of=dhf+s by=NBS+RH
 K2SO4,K2SO4,s,-1437.79,175.56,sulfate,N,,~
 Li2SO4,Li2SO4,s,-1436.49,113.9,sulfate,N,,~
 MgSO4,MgSO4,s,-1284.9,91.6,sulfate,N,,~
@@ -317,7 +323,7 @@ KNO3,KNO3,s,-494.63,133.05,,N,,~
 Ca5(PO4)3F,Ca5(PO4)3F,s,-6872.0,387.9,,R,fluorapatite,~
 Ca3(PO4)2,Ca3(PO4)2,s,-4120.8,236.0,,N,,~
 Na3PO4,Na3PO4,s,-1917.4,173.8,,N,,~
-Fe2SiO4,Fe2SiO4,s,-1479.9,145.2,,R,fayalite: the slag of iron and copper,~
+Fe2SiO4,Fe2SiO4,s,-1479.9,145.2,,R,fayalite: the slag of iron and copper,confirmed of=dhf+s by=RH
 CaSiO3,CaSiO3,s,-1634.9,81.9,,R,wollastonite: a lime slag,~
 Mg2SiO4,Mg2SiO4,s,-2174.0,95.1,,R,forsterite,~
 Na2SiO3,Na2SiO3,s,-1554.9,113.9,,N,,~
@@ -335,9 +341,9 @@ MnWO4,MnWO4,s,-1305.0,140.6,,R,huebnerite,~
 CaWO4,CaWO4,s,-1645.1,126.4,,R,scheelite,~
 CaMoO4,CaMoO4,s,-1541.4,122.6,,R,powellite,~
 NaAlO2,NaAlO2,s,-1133.2,70.4,,N,,~
-Na2WO4,Na2WO4,s,-1548.9,160.2,,N,,~
+Na2WO4,Na2WO4,s,-1548.9,160.2,,N,,confirmed of=dhf+s by=NBS
 Na2MoO4,Na2MoO4,s,-1468.1,159.7,,N,,~
-Na2CrO4,Na2CrO4,s,-1342.2,176.6,,N,,~
+Na2CrO4,Na2CrO4,s,-1342.2,176.6,,N,,confirmed of=dhf+s by=NBS
 NaVO3,NaVO3,s,-1145,113.8,,N,,~
 Na2B4O7,Na2B4O7,s,-3291.1,189.54,,N,,~
 TiC,TiC,s,-184.1,24.2,carbide,N,,~
