@@ -20,6 +20,7 @@
 //! meet there.
 
 use std::f64::consts::{FRAC_PI_2, FRAC_PI_4, PI};
+use crate::m;
 
 pub type V3 = [f64; 3];
 
@@ -51,12 +52,12 @@ pub fn scale(a: V3, s: f64) -> V3 {
 /// The angle between two unit vectors, in radians (exact for small angles too).
 pub fn angle(a: V3, b: V3) -> f64 {
     let d = [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-    2.0 * (norm(d) / 2.0).min(1.0).asin()
+    2.0 * m::asin((norm(d) / 2.0).min(1.0))
 }
 
 /// The point at a latitude and longitude, both in radians.
 pub fn from_lat_lon(lat: f64, lon: f64) -> V3 {
-    [lat.cos() * lon.cos(), lat.cos() * lon.sin(), lat.sin()]
+    [m::cos(lat) * m::cos(lon), m::cos(lat) * m::sin(lon), m::sin(lat)]
 }
 
 /// Up to eight neighbours of a cell: the four across its sides first (+i, -i,
@@ -95,15 +96,15 @@ pub struct Grid {
 /// (0, 0) to (x, y), measured in the face's plane at distance 1, by the exact
 /// formula for a gnomonic rectangle.
 fn corner_area(x: f64, y: f64) -> f64 {
-    (x * y / (1.0 + x * x + y * y).sqrt()).atan()
+    m::atan(x * y / (1.0 + x * x + y * y).sqrt())
 }
 
 impl Grid {
     pub fn new(n: usize, radius_km: f64) -> Grid {
         assert!(n >= 1, "a face needs at least one cell");
         let step = FRAC_PI_2 / n as f64;
-        let tan_mid = (0..n).map(|i| (-FRAC_PI_4 + (i as f64 + 0.5) * step).tan()).collect();
-        let edge: Vec<f64> = (0..=n).map(|i| (-FRAC_PI_4 + i as f64 * step).tan()).collect();
+        let tan_mid = (0..n).map(|i| m::tan(-FRAC_PI_4 + (i as f64 + 0.5) * step)).collect();
+        let edge: Vec<f64> = (0..=n).map(|i| m::tan(-FRAC_PI_4 + i as f64 * step)).collect();
         let r2 = radius_km * radius_km;
         let mut face_area = Vec::with_capacity(n * n);
         for j in 0..n {
@@ -157,7 +158,7 @@ impl Grid {
     /// Latitude and longitude of a cell's middle, radians.
     pub fn lat_lon(&self, c: usize) -> (f64, f64) {
         let p = self.centre(c);
-        (p[2].clamp(-1.0, 1.0).asin(), p[1].atan2(p[0]))
+        (m::asin(p[2].clamp(-1.0, 1.0)), m::atan2(p[1], p[0]))
     }
 
     /// The face a point lies over, and its two angles on that face (each in
@@ -173,8 +174,8 @@ impl Grid {
         };
         let f = 2 * k + if p[k] >= 0.0 { 0 } else { 1 };
         let d = ax[k];
-        let a = (p[(k + 1) % 3] / d).atan();
-        let b = (p[(k + 2) % 3] / d).atan();
+        let a = m::atan(p[(k + 1) % 3] / d);
+        let b = m::atan(p[(k + 2) % 3] / d);
         (f, a, b)
     }
 

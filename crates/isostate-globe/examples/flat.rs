@@ -44,6 +44,7 @@
 use std::path::PathBuf;
 use std::time::Instant;
 
+use isostate_globe::m;
 use isostate_globe::area;
 use isostate_globe::flat::{self, Cuts, Flat, Frame, Ground, RiverEnd, Rules, abc};
 use isostate_globe::grid::V3;
@@ -230,12 +231,12 @@ fn main() {
             for r in &f.rivers {
                 let m = r.x.len();
                 for i in 1..m {
-                    let seg = ((r.x[i] - r.x[i - 1]) as f64).hypot((r.y[i] - r.y[i - 1]) as f64) * step_km;
+                    let seg = m::hypot((r.x[i] - r.x[i - 1]) as f64, (r.y[i] - r.y[i - 1]) as f64) * step_km;
                     all_km += seg;
                     let (lo, hi) = (i.saturating_sub(2), (i + 2).min(m - 1));
                     let mut len = 0.0;
                     for j in lo + 1..=hi {
-                        len += ((r.x[j] - r.x[j - 1]) as f64).hypot((r.y[j] - r.y[j - 1]) as f64) * step_km * 1000.0;
+                        len += m::hypot((r.x[j] - r.x[j - 1]) as f64, (r.y[j] - r.y[j - 1]) as f64) * step_km * 1000.0;
                     }
                     let fall = if len > 0.0 { (r.level_m[lo] - r.level_m[hi]) as f64 / len } else { 0.0 };
                     if r.q[i] >= 1.0 && fall < 0.004 {
@@ -641,7 +642,7 @@ const SALT: [u8; 3] = [238, 238, 226];
 const PX: usize = 2; // pixels to a node: 8 to a cell of 2 km, 250 m a pixel
 
 fn river_colour(q: f64) -> [u8; 3] {
-    let t = ((q.log10() - 0.3) / 2.7).clamp(0.0, 1.0);
+    let t = ((m::log10(q) - 0.3) / 2.7).clamp(0.0, 1.0);
     [(90.0 - 60.0 * t) as u8, (150.0 - 70.0 * t) as u8, (230.0 - 30.0 * t) as u8]
 }
 
@@ -778,7 +779,7 @@ fn frontier(f: &Flat, img: &mut Image, px: usize) {
         }
         let e = fr.nodes[c.edge as usize] as usize;
         let (i, j) = (e % f.fw, e / f.fw);
-        let s = ((3.0 + 3.0 * (c.q as f64).log10().max(0.0)) * px as f64) as usize;
+        let s = ((3.0 + 3.0 * m::log10(c.q as f64).max(0.0)) * px as f64) as usize;
         let (cx, cy) = (i * px + px / 2, j * px + px / 2);
         img.rect(cx as isize - s as isize / 2, cy as isize - s as isize / 2, s, s, [255, 255, 255]);
         img.rect(cx as isize - s as isize / 2 + 1, cy as isize - s as isize / 2 + 1, s.saturating_sub(2), s.saturating_sub(2), col);

@@ -930,8 +930,13 @@ Read against PLAN.md's list of what is off, on eight seeds instead of one:
 - **The golden hashes are this machine's.** They were taken on Windows with
   the MSVC toolchain. Logarithms, exponentials and powers come from the
   platform's maths library, so another system may round a last digit the
-  other way, and over 150 years that grows into a different run. Not tried:
-  if the golden test fails on a fresh machine with no change to the code,
+  other way, and over 150 years that grows into a different run. Since 14
+  December 2026 the planet and the land built from it are made in the
+  pure-Rust `libm`'s maths and are the same to the byte on Windows and Linux
+  (docs/designs/globe.md, "The same planet everywhere"); the economy's own
+  maths is still the system's, and the golden test run on Linux under WSL
+  that day failed on all seven hashes of both starts, its runs repeatable.
+  If the golden test fails on a fresh machine with no change to the code,
   suspect this first.
 - **The golden test watches the economy, not the map.** It hashes the monthly
   series and the news. A change that only moves what `run.bin` records for

@@ -908,7 +908,11 @@ fn a_works_by_hand_refused_leaves_no_trace() {
         }
     }
     // a full table, on a copy made to look full (only the count of works is read)
+    // (its farm square and works are its own: it is played with `carting.sourced` as the
+    // game has it, so its biggest town need not know the method chosen above, as on the
+    // planet made in libm's maths since 14 December 2026)
     let mut full = at_1790();
+    let (cell, method, _, _) = farm_square(&full, the_town(&full));
     full.sim.st.F_count = full.sim.st.f_alive.len();
     let (check, ledger, log) = (save::check(&full.sim), full.sim.st.by_hand.clone(), full.orders.clone());
     let why = full.give(by_hand(Edit::BuildWorks { method, cell })).unwrap_err();

@@ -446,10 +446,16 @@
 # Taken: Taken again on night/g-batch-clock-next with main at 22e4a46a merged
 # in: the railway's course on in the game meets roles part 2's sector field in
 # the record's header; husbandry bought and history's book are asleep
-1750-1900 economy  0x8818188b23af36a3
-1750-1900 books    0x0326926b0af05c44
-1750-1900 news     0x5bdd8d3378b205f5
-1901-2050 economy  0xc102bd67ad0a4b4f
-1901-2050 books    0xb992880ad9199be9
-1901-2050 news     0x275474fd99c9759e
-1901-2050 run.bin  0x809c558667a68bc0
+# Taken: on the branch of globe-libm (14 December 2026): the planet's maths
+# (sines, exponentials, powers) and the maths of the land built from it are
+# the pure-Rust libm's and no longer the system's, so that a planet and its
+# land are the same to the byte on Windows, Linux and the Mac;
+# globeland::FORMAT 2. Planet 7 is another in its details (its continents the
+# same, its heights, rivers and first towns not), so the whole run moves
+1750-1900 economy  0x7b750f4f7bc76f36
+1750-1900 books    0x921f065f4c16cf10
+1750-1900 news     0x163e2b482df5efa2
+1901-2050 economy  0x766ce38c5141c97f
+1901-2050 books    0xa323868610ed0a55
+1901-2050 news     0x339897226e467857
+1901-2050 run.bin  0x76551771689a3a8b
