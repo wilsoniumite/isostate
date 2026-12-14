@@ -3182,4 +3182,102 @@ mod tests {
         fd.card.build = Some(shallow);
         assert_eq!(grade(&fd, &l, &[a, b], 0.0, Some(&[k, k])).unwrap().cover, 0.0);
     }
+
+    /// The straight piece from `a` to `b` on the plane `l` as the railway's
+    /// route reads it (`rail_course::route_prices`): its samples' ground on
+    /// the line, and its gaps.
+    fn route_line(l: &Plane, a: (f32, f32), b: (f32, f32)) -> (Vec<f32>, Vec<f32>) {
+        let (spots, gap) = piece_spots(a, b);
+        let ground: Vec<f32> = spots.iter().map(|p| crossings::metres_at(l, p.0, p.1)).collect();
+        let gaps = vec![gap; ground.len() - 1];
+        (ground, gaps)
+    }
+
+    /// The railway's route (`ways.rail_route`, `grade_ends`), on the planes,
+    /// the card at the bank with no price for working a grade (as with
+    /// `ways.rail_bank_price` off): on flat ground and on a plane tilted
+    /// gentler than the bank the straight piece costs its length alone (no
+    /// works beyond the rounding of its levels to `RES`); a ridge between its
+    /// ends is cut or tunnelled through, at no more than a formation held
+    /// level through it; an end held at its level stands there; and two held
+    /// ends further apart than the bank climbs are priced at the least grade
+    /// that climbs it.
+    #[test]
+    fn the_routes_straight_piece_costs_its_length_on_easy_ground_and_its_works_through_a_ridge() {
+        let bs = crate::rail_course::build_step(1.0, crate::railways::BANK as f32);
+        let bank = [crate::railways::BANK as f32];
+        let none = |_: f32| 0.0;
+        let (a, b) = ((3.5, 3.5), (5.5, 3.5));
+        // flat: nothing but its length
+        let flat = Plane::new(0.0, 0.0);
+        let (ground, gaps) = route_line(&flat, a, b);
+        // (the levels' rounding to `RES`: no sample more than half a level from its ground)
+        let rounding = ground.len() as f32 * earth_at(bs.b, 0.5 * RES, gaps[0]);
+        let (works, g, past) = grade_ends(&ground, &gaps, None, bs, [None, None], &bank, &none).unwrap();
+        assert!(works <= rounding && g == bank[0] && !past, "flat: {works}");
+        // tilted at 1 in 50 along it, gentler than the bank: its length, and the levels' rounding
+        let tilt = Plane::new(0.02, 0.0);
+        let (ground, gaps) = route_line(&tilt, a, b);
+        let (works, _, _) = grade_ends(&ground, &gaps, None, bs, [None, None], &bank, &none).unwrap();
+        assert!(works <= rounding, "1 in 50: {works} against {rounding}");
+        // the same plane at 1 in 20, steeper than the bank, is not free
+        let steep = Plane::new(0.05, 0.0);
+        let (ground, gaps) = route_line(&steep, a, b);
+        let (works_steep, _, _) = grade_ends(&ground, &gaps, None, bs, [None, None], &bank, &none).unwrap();
+        assert!(works_steep > 10.0 * rounding.max(1.0), "1 in 20: {works_steep}");
+        // a ridge 300 m high across the line's middle, its sides 1 in 5: through it, no dearer
+        // than a formation held level at the ends' ground
+        let ridge = Plane::shaped(|x, _| 1000.0 + (300.0 - 0.2 * (x - 9000.0).abs()).max(0.0));
+        let (ground, gaps) = route_line(&ridge, a, b);
+        assert!(ground[0] < 1000.5 && ground[ground.len() - 1] < 1000.5 && ground.iter().cloned().fold(0.0, f32::max) > 1200.0);
+        let (works, _, _) = grade_ends(&ground, &gaps, None, bs, [None, None], &bank, &none).unwrap();
+        let level = (1000.0 / RES).round() as i32;
+        let n = ground.len();
+        let held: f32 = (0..n).map(|i| priced_at(&bs, None, i as u32, ground[i], level, 0.5 * (if i > 0 { gaps[i - 1] } else { 0.0 } + if i + 1 < n { gaps[i] } else { 0.0 }))).sum();
+        assert!(works > 100.0 && works <= held + 1e-2, "ridge: {works} against {held} held level");
+        let deepest = ground.iter().map(|&z| z - 1000.0).fold(0.0, f32::max);
+        assert!(bs.class(deepest - 0.5 * crate::railways::BANK as f32 * 2000.0) == Leave::Tunnel, "the ridge's heart is a tunnel's");
+        // an end held at its ground's level costs what a free end costs on the flat; held 40 m
+        // under it, more; held 40 m under at one end and 40 m over at the other, 80 m over 4 km
+        // climbs within the bank
+        let (ground, gaps) = route_line(&flat, a, b);
+        let k = (1000.0 / RES).round() as i32;
+        let at_ground = grade_ends(&ground, &gaps, None, bs, [Some(k), None], &bank, &none).unwrap();
+        let under = grade_ends(&ground, &gaps, None, bs, [Some(k - 160), None], &bank, &none).unwrap();
+        assert!(at_ground.0 <= rounding && under.0 > 10.0, "{at_ground:?} {under:?}");
+        let both = grade_ends(&ground, &gaps, None, bs, [Some(k - 160), Some(k + 160)], &bank, &none).unwrap();
+        assert!(!both.2 && both.0 > under.0, "{both:?}");
+        // held 200 m apart over 4 km, steeper than the bank: at the least grade that climbs it
+        let past = grade_ends(&ground, &gaps, None, bs, [Some(k), Some(k + 800)], &bank, &none).unwrap();
+        let climbs = |g: f32| gaps.iter().map(|&gap| reach(g, gap, false).unwrap()).sum::<i32>();
+        assert!(past.2 && past.1 > bank[0] && climbs(past.1) >= 800 && climbs(past.1 / 1.05) < 800, "{past:?}");
+    }
+
+    /// The route's ladder (`grade_ends` with a price for working a grade): its
+    /// least is the least over the grades of the piece carried at each and its
+    /// ruling price, as a walk over every grade with no prune finds it.
+    #[test]
+    fn the_routes_ladder_with_its_prune_finds_the_least_over_every_grade() {
+        let ladder: Vec<f32> = {
+            let (mut g, mut out) = (crate::railways::RULING as f32, Vec::new());
+            while g < crate::railways::BANK as f32 {
+                out.push(g);
+                g *= 1.05;
+            }
+            out.push(crate::railways::BANK as f32);
+            out
+        };
+        let mut bs = crate::rail_course::build_step(1.0, crate::railways::BANK as f32);
+        (bs.rise, bs.free, bs.end) = (0.2, 0.003, 228.0);
+        let (a, b) = ((3.5, 3.5), (5.6, 4.4));
+        for (n, land) in [Plane::new(0.02, 0.01), Plane::new(0.04, -0.01), Plane::shaped(|x, y| 1000.0 + 80.0 * (x / 700.0).sin() + 0.01 * y)].iter().enumerate() {
+            let (ground, gaps) = route_line(land, a, b);
+            for working in [0.0f32, 0.5, 5.0, 50.0, 500.0] {
+                let ruling = |g: f32| working * 0.0693 * (g - crate::railways::RULING as f32).max(0.0) * 4400.0;
+                let (got, _, _) = grade_ends(&ground, &gaps, None, bs, [None, None], &ladder, &ruling).unwrap();
+                let all = ladder.iter().map(|&g| grade_ends(&ground, &gaps, None, bs, [None, None], &[g], &|_| 0.0).unwrap().0 + ruling(g)).fold(f32::INFINITY, f32::min);
+                assert!((got - all).abs() <= 1e-3 * all.max(1.0), "land {n}, working {working}: {got} against {all}");
+            }
+        }
+    }
 }
