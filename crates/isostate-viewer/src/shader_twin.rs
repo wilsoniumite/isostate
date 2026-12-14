@@ -102,6 +102,7 @@ enum Ex {
     Var(String),
     Call(String, Vec<Ex>),
     Member(Box<Ex>, String),
+    Index(Box<Ex>, Box<Ex>),
     Neg(Box<Ex>),
     Not(Box<Ex>),
     Bin(&'static str, Box<Ex>, Box<Ex>),
@@ -321,10 +322,16 @@ impl Parser<'_> {
     }
     fn postfix(&mut self) -> Ex {
         let mut e = self.primary();
-        while self.eat(".") {
-            e = Ex::Member(Box::new(e), self.id());
+        loop {
+            if self.eat(".") {
+                e = Ex::Member(Box::new(e), self.id());
+            } else if self.eat("[") {
+                e = Ex::Index(Box::new(e), Box::new(self.expr()));
+                self.want("]");
+            } else {
+                return e;
+            }
         }
-        e
     }
     fn primary(&mut self) -> Ex {
         match self.peek().clone() {
@@ -407,6 +414,14 @@ impl V {
             ref v => panic!("{v:?} is not a u32"),
         }
     }
+    fn index(&self) -> usize {
+        match *self {
+            V::I(x) => x as usize,
+            V::U(x) => x as usize,
+            V::AI(x) => x as usize,
+            ref v => panic!("{v:?} is not an index"),
+        }
+    }
     pub fn i(&self) -> i32 {
         match *self {
             V::I(x) => x,
@@ -463,6 +478,7 @@ fn coerce(v: V, ty: &str) -> V {
             let el = t.split_once('<').map_or("", |(_, e)| e.trim_end_matches('>'));
             Vec(c.into_iter().map(|x| if el.is_empty() { concrete(x) } else { coerce(x, el) }).collect())
         }
+        (Vec(c), t) if t.starts_with("array<") => Vec(c.into_iter().map(|x| coerce(x, array_of(t).0)).collect()),
         (v, _) => v,
     }
 }
@@ -605,6 +621,12 @@ fn back(like: &V, x: f32) -> V {
     if matches!(like, V::AF(_)) { V::AF(x as f64) } else { V::F(x) }
 }
 
+/// An array type's element and length: `array<f32,12>`, as `Parser::ty` writes it.
+fn array_of(ty: &str) -> (&str, usize) {
+    let (el, n) = ty["array<".len()..ty.len() - 1].rsplit_once(',').unwrap_or_else(|| panic!("{ty} has no length"));
+    (el, n.parse().unwrap_or_else(|_| panic!("{ty}'s length")))
+}
+
 fn smoothstep(e0: f32, e1: f32, x: f32) -> f32 {
     let t = ((x - e0) / (e1 - e0)).clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t)
@@ -621,6 +643,11 @@ fn builtin(name: &str, args: Vec<V>) -> Option<V> {
         "floor" => each(&args, &|a| back(&a[0], a[0].f().floor())),
         "fract" => each(&args, &|a| back(&a[0], a[0].f() - a[0].f().floor())),
         "sqrt" => each(&args, &|a| back(&a[0], a[0].f().sqrt())),
+        "exp" => each(&args, &|a| back(&a[0], a[0].f().exp())),
+        "pow" => each(&args, &|a| back(&a[0], a[0].f().powf(a[1].f()))),
+        "cos" => each(&args, &|a| back(&a[0], a[0].f().cos())),
+        "sin" => each(&args, &|a| back(&a[0], a[0].f().sin())),
+        "atan2" => each(&args, &|a| back(&a[0], a[0].f().atan2(a[1].f()))),
         "abs" | "max" | "min" | "clamp" => each(&args, &|a| match (&a[0], name) {
             (V::I(_), _) => {
                 let x: Vec<i32> = a.iter().map(V::i).collect();
@@ -844,6 +871,10 @@ impl Program {
                 let el = t.split_once('<').map_or("f32", |(_, e)| e.trim_end_matches('>'));
                 V::Vec(vec![self.zero(el); n])
             }
+            t if t.starts_with("array<") => {
+                let (el, n) = array_of(t);
+                V::Vec(vec![self.zero(el); n])
+            }
             t => {
                 let fields = self.structs.get(t).unwrap_or_else(|| panic!("no struct {t}"));
                 V::S(t.to_string(), fields.iter().map(|(n, ty)| (n.clone(), self.zero(ty))).collect())
@@ -928,6 +959,18 @@ impl Program {
                 V::Vec(c) => &mut c[swizzle(field.chars().next().unwrap())],
                 v => panic!("{v:?} has no {field}"),
             },
+            Ex::Index(base, k) => {
+                // (the index is worked out before the place it goes into is taken)
+                let k = match &**k {
+                    Ex::Lit(v) => v.clone(),
+                    Ex::Var(n) => scopes.iter().rev().find_map(|s| s.get(n)).cloned().unwrap_or_else(|| panic!("no variable {n}")),
+                    k => panic!("the shader's twin indexes a place only by a name or a number, not {k:?}"),
+                };
+                match Self::place(base, scopes) {
+                    V::Vec(c) => &mut c[k.index()],
+                    v => panic!("{v:?} cannot be indexed"),
+                }
+            }
             e => panic!("cannot assign to {e:?}"),
         }
     }
@@ -974,6 +1017,13 @@ impl Program {
                 }
                 v => panic!("{v:?} has no {field}"),
             },
+            Ex::Index(base, k) => {
+                let k = self.eval(k, scopes).index();
+                match self.eval(base, scopes) {
+                    V::Vec(c) => c.get(k).cloned().unwrap_or_else(|| panic!("index {k} out of {}", c.len())),
+                    v => panic!("{v:?} cannot be indexed"),
+                }
+            }
             Ex::Call(name, args) => {
                 if name == "textureDimensions" {
                     let Ex::Var(t) = &args[0] else { panic!("textureDimensions of {:?}", args[0]) };
@@ -1029,6 +1079,76 @@ mod tests {
 
     fn close(what: &str, at: Vec2, gpu: f32, cpu: f32, tol: f32) {
         assert!((gpu - cpu).abs() <= tol, "{what} at ({}, {}): the shader gives {gpu} and the Rust {cpu}: the two have drifted apart", at.x, at.y);
+    }
+
+    /// A struct's field, by name.
+    fn field(s: &V, name: &str) -> V {
+        match s {
+            V::S(_, fs) => fs.iter().find(|(n, _)| n == name).unwrap_or_else(|| panic!("no field {name}")).1.clone(),
+            v => panic!("{v:?} is not a struct"),
+        }
+    }
+
+    fn vf(c: &[f32]) -> V {
+        V::Vec(c.iter().map(|&x| V::F(x)).collect())
+    }
+
+    #[test]
+    fn the_ground_paints_over_as_many_of_the_trees_as_have_gone() {
+        // a tree's pixel goes by tree_fade.wesl's rule, its grain even over nought to one: the
+        // share of them gone at a spot, counted, is the share the ground paints the canopy over
+        let ground = shader();
+        let trees = Program::read(&include_str!("tree_fade.wesl").replace("\r\n", "\n"));
+        let patches = ground.consts["TREE_PATCHES"].f();
+        for (k, at) in spots(300).into_iter().enumerate() {
+            let fade = (k % 31) as f32 / 30.0;
+            let clump = trees.call("vnoise", vec![V::F(at.x * patches), V::F(at.y * patches), V::I(86)]).f();
+            let n = 4000;
+            let gone = (0..n).filter(|&i| fade > 0.04 + 0.92 * (0.75 * clump + 0.25 * ((i as f32 + 0.5) / n as f32))).count() as f32 / n as f32;
+            close("the share of the trees gone", at, ground.call("trees_gone", vec![v2(at), V::F(fade)]).f(), gone, 0.002);
+        }
+    }
+
+    #[test]
+    fn the_crowns_far_off_cover_the_ground_as_the_trees_did() {
+        let p = shader();
+        let light = p.consts["CANOPY_LIGHT"].f();
+        let srgb = bevy::color::Srgba::gamma_function_inverse;
+        let up = [0.0, 1.0, 0.0];
+        let crowns = |e: [f32; 4], l: [f32; 4], b: [f32; 4], s: [f32; 4], leaf: [f32; 4], v: [f32; 3]| p.call("canopy_of", vec![vf(&e), vf(&l), vf(&b), vf(&s), vf(&leaf), vf(&v), vf(&up)]);
+        let none = [0.0; 4];
+        // no trees, no cover
+        assert_eq!(field(&crowns(none, none, none, none, [1.0; 4], up), "cover").f(), 0.0);
+        // evergreens covering half the ground from above, their sides a fifth, seen from above:
+        // what none of them falls on is uncovered, and their colour is their own, as lit
+        let (top, side, col) = (0.5, 0.2, [0.05, 0.2, 0.03]);
+        let e = [col[0] * (top + side), col[1] * (top + side), col[2] * (top + side), top];
+        let s = [side, 0.0, 0.0, 0.0];
+        let above = crowns(e, none, none, s, [1.0; 4], up);
+        assert!((field(&above, "cover").f() - (1.0 - (-top).exp())).abs() < 1e-5);
+        let got = field(&above, "colour");
+        for ch in 0..3 {
+            let want = srgb(light * col[ch]);
+            let V::Vec(c) = &got else { panic!() };
+            assert!((c[ch].f() - want).abs() < 1e-4, "{} against {want}", c[ch].f());
+        }
+        // from low down their sides close the gaps, as the trees did
+        let low = [0.995, 0.0998, 0.0];
+        let cover_low = field(&crowns(e, none, none, s, [1.0; 4], low), "cover").f();
+        assert!(cover_low > 0.9, "{cover_low}");
+        // the leaves are out or the limbs bare by the leaves' year there, in its tint
+        let l = [0.1 * 0.6, 0.5 * 0.6, 0.1 * 0.6, 0.6];
+        let b = [0.3 * 0.05, 0.25 * 0.05, 0.2 * 0.05, 0.05];
+        let in_leaf = crowns(none, l, b, none, [0.5, 1.0, 0.5, 1.0], up);
+        let bare = crowns(none, l, b, none, [0.5, 1.0, 0.5, 0.0], up);
+        assert!((field(&in_leaf, "cover").f() - (1.0 - (-0.6f32).exp())).abs() < 1e-5);
+        assert!((field(&bare, "cover").f() - (1.0 - (-0.05f32).exp())).abs() < 1e-5);
+        let V::Vec(c) = field(&in_leaf, "colour") else { panic!() };
+        assert!((c[0].f() - srgb(light * 0.1 * 0.5)).abs() < 1e-4 && (c[1].f() - srgb(light * 0.5)).abs() < 1e-4);
+        let V::Vec(c) = field(&bare, "colour") else { panic!() };
+        assert!((c[0].f() - srgb(light * 0.3)).abs() < 1e-4);
+        // and the more of them, the deeper the shade between them
+        assert!(field(&in_leaf, "shade").f() > field(&bare, "shade").f());
     }
 
     #[test]
@@ -1138,6 +1258,109 @@ mod tests {
             }
         }
         assert!(strips > 40, "{strips} spots on strips");
+    }
+
+    /// The ground's shader reads a real place's months as living.rs does (Pink 3): off the
+    /// year's curve through them and how fast it rises (`year_curve`), how far the year is on its
+    /// rise and on its fall (`year_turn`, `rising`), how far a flower of the ground is in flower,
+    /// one that opens as the months warm and one that opens as they cool (`in_flower`,
+    /// `Place::bloom`), and one that comes out as the rains come (`rains_come`,
+    /// `Place::rains_come`), and how far a kind of ground has the water to grow in (`water_on`,
+    /// `Place::water_on`), and how far the snow lies, on level ground and on a hill four degrees
+    /// colder (`snow_lying`, `Place::snow_at`), at each place and station of the catalogue
+    /// through its year; and it reads the field's layers where conditions.rs lays them.
+    #[test]
+    fn the_shader_reads_the_year_as_the_rust_does() {
+        use crate::living::{self, Blooms, Catalogue};
+        let p = shader();
+        let k = |n: &str| p.consts.get(n).unwrap_or_else(|| panic!("the shader has no const {n}")).f();
+        assert_eq!([k("RISING"), k("SWING_FROM"), k("SWING_TO")], [living::RISING, living::SWING[0], living::SWING[1]]);
+        assert_eq!(k("RAINS_COME"), living::RAINS_COME);
+        let layer = |n: &str| p.consts.get(n).unwrap_or_else(|| panic!("the shader has no const {n}")).index();
+        use crate::conditions::{FLOWER, GREEN, REST, RISES};
+        assert_eq!(["FIELD_GREEN", "FIELD_REST", "FIELD_RISES", "FIELD_FLOWERS", "FLOWERS"].map(layer), [GREEN, REST, RISES, FLOWER, living::FLOWERS]);
+        let cat = Catalogue::standard();
+        // the catalogue's flowers' weeks, its plants' that go by the warmth, and the late summer's
+        let mut weeks: Vec<[f32; 2]> = cat.flowers.iter().map(|f| f.blooms).chain(cat.plants.iter().filter_map(|pl| pl.blooms)).filter_map(|b| match b {
+            Blooms::Warmth(w) => Some(w),
+            _ => None,
+        }).collect();
+        weeks.extend([[18.0, 11.0], [24.0, 16.0]]);
+        for place in cat.places.iter().chain(cat.stations.iter()) {
+            let (t, r) = (vf(&place.temperature), vf(&place.rain));
+            let water = place.water_year();
+            for step in 0..61 {
+                let ph = step as f32 / 61.0;
+                let at = format!("{} at {ph:.3}", place.name);
+                let now = p.call("year_curve", vec![t.clone(), V::F(ph)]);
+                let [gpu, cpu] = [now.v2(), living::year_curve(&place.temperature, ph)];
+                assert!((gpu[0] - cpu[0]).abs() < 1e-3 && (gpu[1] - cpu[1]).abs() < 1e-3, "the year's curve, {at}: the shader gives {gpu:?} and the Rust {cpu:?}");
+                let [warmth, slope] = gpu;
+                let turn = p.call("year_turn", vec![t.clone(), V::F(ph), V::F(slope)]);
+                let (gpu, cpu) = (turn.v2(), [living::rising(&place.temperature, ph, true), living::rising(&place.temperature, ph, false)]);
+                assert!((gpu[0] - cpu[0]).abs() < 1e-3 && (gpu[1] - cpu[1]).abs() < 1e-3, "the year's rise and fall, {at}: the shader gives {gpu:?} and the Rust {cpu:?}");
+                let filling = living::year_curve(&water, ph)[1];
+                let climate = place.climate();
+                for site in [living::Site::Fresh, living::Site::Moist] {
+                    let (gpu, cpu) = (p.call("water_on", vec![V::F(living::year_at(&water, ph)), V::F(living::watered(&climate, site))]).f(), place.water_on(site, ph));
+                    assert!((gpu - cpu).abs() < 1e-3, "the {site:?} ground's water to grow in, {at}: the shader gives {gpu} and the Rust {cpu}");
+                }
+                for cold in [0.0, 4.0] {
+                    let warm = living::warm_enough(warmth - cold);
+                    let (gpu, cpu) = (p.call("rains_come", vec![V::F(filling), V::F(warm)]).f(), place.rains_come(ph, cold));
+                    assert!((gpu - cpu).abs() < 1e-3, "out as the rains come, {cold} °C up, {at}: the shader gives {gpu} and the Rust {cpu}");
+                    let (gpu, cpu) = (p.call("snow_lying", vec![t.clone(), r.clone(), V::F(cold), V::F(ph), now.clone()]).f(), place.snow_at(ph, cold));
+                    assert!((gpu - cpu).abs() < 1e-3, "the snow {cold} °C up, {at}: the shader gives {gpu} and the Rust {cpu}");
+                    for &[from, to] in &weeks {
+                        let gpu = p.call("in_flower", vec![turn.clone(), V::F(warmth), V::F(cold), V::F(from), V::F(to)]).f();
+                        let cpu = place.bloom([from, to], ph, cold);
+                        assert!((gpu - cpu).abs() < 1e-3, "in flower from {from} to {to} °C, {cold} °C up, {at}: the shader gives {gpu} and the Rust {cpu}");
+                    }
+                }
+            }
+        }
+    }
+
+    /// The flowers of the ground are drawn in drifts of their colour all through
+    /// (`flower_drifts`, Considering 11), and not as a wash of it over the ground by
+    /// their share, which mixed a violet or a pink with the grass's green to a grey:
+    /// a value noise is over `over_on`'s line on as much of the ground as is asked,
+    /// within five per cent of it, from a fiftieth of the ground to nine-tenths, and
+    /// over none where none is; a flower's drifts cover as much of the ground as its
+    /// share asks, within a fifth of it here, where three thousand spots are counted,
+    /// and nine-tenths of what they cover up close is in drifts that cover it wholly;
+    /// and as they shrink below a pixel each spot takes the share.
+    #[test]
+    fn a_flower_is_drawn_in_drifts_of_its_colour_on_as_much_ground_as_it_carpets() {
+        let p = shader();
+        let many: Vec<Vec2> = (0..200_000u32).map(|k| Vec2::new(fields::hash3(k, 1, 31) * 900.0, fields::hash3(k, 2, 31) * 900.0)).collect();
+        for area in [0.02, 0.05, 0.1, 0.3, 0.6, 0.9] {
+            let line = p.call("over_on", vec![V::F(area)]).f();
+            let over = many.iter().filter(|x| world::vnoise(x.x * 3.1, x.y * 3.1, 191) > line).count() as f32 / many.len() as f32;
+            assert!((over / area - 1.0).abs() < 0.05, "a value noise is over over_on({area}), {line}, on {over} of the ground");
+        }
+        assert!(p.call("over_on", vec![V::F(0.0)]).f() >= 1.0, "over_on(0) is under the noise's top, so drifts are drawn where none is asked");
+        let few = &many[..3000];
+        for f in 0..3 {
+            for area in [0.05, 0.2, 0.5] {
+                let (mut all, mut whole) = (0.0, 0.0);
+                for (k, x) in few.iter().enumerate() {
+                    let (fine, speck) = (world::vnoise(x.x * 9.0, x.y * 9.0, 183), world::vnoise(x.x * 23.0, x.y * 23.0, 187));
+                    let drift = |foot: f32| p.call("flower_drifts", vec![v2(*x), V::I(f), V::F(area), V::F(fine), V::F(speck), V::F(foot)]).f();
+                    let c = drift(0.002);
+                    all += c;
+                    if c > 0.9 {
+                        whole += c;
+                    }
+                    if k % 10 == 0 {
+                        close("the drifts a pixel a cell across", *x, drift(1.0), area, 1e-6);
+                    }
+                }
+                let mean = all / few.len() as f32;
+                assert!((mean / area - 1.0).abs() < 0.2, "the {f}th flower's drifts cover {mean} of the ground where {area} is asked");
+                assert!(whole / all > 0.9, "the {f}th flower's drifts on {area} of the ground cover only {} of it wholly", whole / all);
+            }
+        }
     }
 
     #[test]
@@ -1446,6 +1669,91 @@ mod tests {
             let (wx, wz) = world::warp_raw(at.x, at.y);
             assert_eq!(p.call("warp_raw", vec![v2(at)]).v2(), [wx, wz], "warp_raw at ({}, {}): the shader and the Rust have drifted apart", at.x, at.y);
         }
+    }
+
+    /// The words WGSL keeps for itself, as naga (the shader compiler under
+    /// bevy) has them (`naga::keywords::wgsl::RESERVED`, synced with the
+    /// WGSL draft of 9 August 2025): first the keywords, then the words
+    /// reserved for later.
+    const KEYWORDS: [&str; 26] = [
+        "alias", "break", "case", "const", "const_assert", "continue", "continuing", "default", "diagnostic", "discard", "else", "enable", "false", "fn", "for", "if", "let", "loop", "override", "requires", "return", "struct", "switch", "true", "var", "while",
+    ];
+    const RESERVED: [&str; 146] = [
+        "NULL", "Self", "abstract", "active", "alignas", "alignof", "as", "asm", "asm_fragment", "async", "attribute", "auto", "await", "become", "cast", "catch", "class", "co_await", "co_return", "co_yield", "coherent", "column_major",
+        "common", "compile", "compile_fragment", "concept", "const_cast", "consteval", "constexpr", "constinit", "crate", "debugger", "decltype", "delete", "demote", "demote_to_helper", "do", "dynamic_cast", "enum", "explicit", "export",
+        "extends", "extern", "external", "fallthrough", "filter", "final", "finally", "friend", "from", "fxgroup", "get", "goto", "groupshared", "highp", "impl", "implements", "import", "inline", "instanceof", "interface", "layout", "lowp",
+        "macro", "macro_rules", "match", "mediump", "meta", "mod", "module", "move", "mut", "mutable", "namespace", "new", "nil", "noexcept", "noinline", "nointerpolation", "non_coherent", "noncoherent", "noperspective", "null", "nullptr",
+        "of", "operator", "package", "packoffset", "partition", "pass", "patch", "pixelfragment", "precise", "precision", "premerge", "priv", "protected", "pub", "public", "readonly", "ref", "regardless", "register", "reinterpret_cast",
+        "require", "resource", "restrict", "self", "set", "shared", "sizeof", "smooth", "snorm", "static", "static_assert", "static_cast", "std", "subroutine", "super", "target", "template", "this", "thread_local", "throw", "trait", "try",
+        "type", "typedef", "typeid", "typename", "typeof", "union", "unless", "unorm", "unsafe", "unsized", "use", "using", "varying", "virtual", "volatile", "wgsl", "where", "with", "writeonly", "yield",
+    ];
+
+    /// The names a shader's source gives that WGSL refuses, in order: any
+    /// word reserved for later, any name beginning `__`,
+    /// and a keyword given as the name of a value, a parameter, a field, a
+    /// function or a struct. The WESL import at the head (`import a::{b};`,
+    /// where `as`, `self` and `super` are allowed) is left out.
+    fn misnamed(src: &str) -> Vec<String> {
+        let mut out = Vec::new();
+        let mut toks = lex(src);
+        // the import statements, from `import` to their `;`
+        while let Some(s) = toks.iter().position(|t| *t == Tok::Id("import".into())) {
+            let e = toks[s..].iter().position(|t| *t == Tok::P(";")).map_or(toks.len(), |e| s + e + 1);
+            toks.drain(s..e);
+        }
+        let named = |k: usize, w: &str| -> bool {
+            // the name after `let`, `var`, `const`, `fn`, `struct`, `alias` or `override`, and a
+            // name with its type after it (`x: f32`; not the `a::b` of a path, nor a switch's
+            // `default:`)
+            let before = k.checked_sub(1).map(|j| &toks[j]);
+            let after = |d: usize| toks.get(k + d);
+            matches!(before, Some(Tok::Id(b)) if ["let", "var", "const", "fn", "struct", "alias", "override"].contains(&b.as_str()))
+                || (w != "default" && after(1) == Some(&Tok::P(":")) && after(2) != Some(&Tok::P(":")) && before != Some(&Tok::P(":")))
+        };
+        for (k, t) in toks.iter().enumerate() {
+            let Tok::Id(w) = t else { continue };
+            if RESERVED.contains(&w.as_str()) || w.starts_with("__") || (named(k, w) && KEYWORDS.contains(&w.as_str())) {
+                out.push(w.clone());
+            }
+        }
+        out
+    }
+
+    /// Every shader of the viewer's (each `.wesl` and `.wgsl` file in its
+    /// source, so a new one is read too) names nothing WGSL keeps for
+    /// itself. A name such as `from` passes every other test here and only
+    /// fails when the renderer compiles the shader, after which the ground
+    /// is simply not drawn (the ninety-third round's `in_flower` had two
+    /// parameters called `from` and `to`; Next 7 of Lexi's lists of 12
+    /// December 2026).
+    #[test]
+    fn no_shader_names_a_word_wgsl_keeps_for_itself() {
+        // the check bites: a parameter called `from`, a value called `loop`, a field called `type`
+        assert_eq!(misnamed("fn f(from: f32, to: f32) -> f32 { let loop = 1.0; return from; }"), ["from", "loop", "from"]);
+        assert_eq!(misnamed("struct S { type: f32, __x: u32 }\nimport a::{self, b as c};"), ["type", "__x"]);
+        // ...and lets pass what is only near one: a path, a keyword in its place
+        assert!(misnamed("@group(constants::MATERIAL_BIND_GROUP) @binding(1) var<uniform> paint: Paint; fn g(k: i32) { for (var f = 0; f < 3; f++) { if (true) { break; } } switch k { case 1: { return; } default: { } } }").is_empty());
+        for (path, src) in shaders() {
+            let bad = misnamed(&src);
+            assert!(bad.is_empty(), "{} names {bad:?}, which WGSL keeps for itself: the renderer would refuse the shader and leave out what it draws", path.display());
+        }
+    }
+
+    /// Every shader in the viewer's source, and its text: a new one is read too.
+    fn shaders() -> Vec<(std::path::PathBuf, String)> {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let mut found: Vec<_> = std::fs::read_dir(&dir)
+            .expect("the viewer's source")
+            .map(|entry| entry.expect("a file of the viewer's source").path())
+            .filter(|path| path.extension().is_some_and(|e| e == "wesl" || e == "wgsl"))
+            .map(|path| {
+                let src = std::fs::read_to_string(&path).expect("a shader's source");
+                (path, src)
+            })
+            .collect();
+        found.sort();
+        assert!(found.len() >= 5, "only {} shaders were found in {}", found.len(), dir.display());
+        found
     }
 
     impl V {

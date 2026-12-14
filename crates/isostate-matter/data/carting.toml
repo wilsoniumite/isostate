@@ -1,0 +1,377 @@
+# Carting (docs/designs/matter-carting.md), read by src/carting.rs and src/carriage.rs: the lead from a pit,
+# a quarry or a well to the works or to water, by deposit; how often each mode of carriage came back loaded;
+# the share of a vehicle's hours that is travel; and a pipeline's numbers. Asleep behind p.era.carting (the
+# leads and the pipelines) and p.era.back (the journey back).
+#
+# Every number has a source opened on 11 December 2026, named on its line by `source` (an id of a
+# [[source]] below) with the page, table or cell it was read from, or is marked status = "estimated" with
+# `why` saying why. Nothing here was taken from memory. Sources that give one of matter's history rulers
+# (matter-rulers' data/rulers.toml) were not used for any number here: Clark and Jacks, Galloway's annals,
+# Scrivenor and King among them.
+#
+# Units: km, shares from 0 to 1, m, m/s, kg/m3, Pa s, years, hours.
+
+# ------------------------------------------------------------------------------------------ sources
+
+[[source]]
+id = "dunn-1844"
+author = "Matthias Dunn"
+title = "An Historical, Geological, and Descriptive View of the Coal Trade of the North of England"
+year = "1844"
+place = "Newcastle upon Tyne: Pattison and Ross; public domain, scanned at the Internet Archive (anhistoricalgeo00dunngoog)"
+url = "https://archive.org/details/anhistoricalgeo00dunngoog"
+read = "2026-12-11"
+
+[[source]]
+id = "gillespie-1853"
+author = "W. M. Gillespie"
+title = "A Manual of the Principles and Practice of Road-Making, comprising the location, construction and improvement of roads and rail-roads"
+year = "1853"
+place = "New York: A. S. Barnes; public domain, scanned at the Internet Archive (manualofprincipl00gill). Pages 129-131 give Ellwood Morris's formula of 1841 (Journal of the Franklin Institute) for carting earth by one-horse carts"
+url = "https://archive.org/details/manualofprincipl00gill"
+read = "2026-12-11"
+
+[[source]]
+id = "wikipedia-wagonway"
+author = "Wikipedia"
+title = "Wagonway (the Lake Lock Rail Road, 1798; empties returned to the mine)"
+year = "read 2026"
+place = "CC BY-SA"
+url = "https://en.wikipedia.org/wiki/Wagonway"
+read = "2026-12-11"
+
+[[source]]
+id = "wikipedia-redruth-chasewater"
+author = "Wikipedia"
+title = "Redruth and Chasewater Railway"
+year = "read 2026"
+place = "CC BY-SA"
+url = "https://en.wikipedia.org/wiki/Redruth_and_Chasewater_Railway"
+read = "2026-12-11"
+
+[[source]]
+id = "dft-rfs0103"
+author = "UK Department for Transport"
+title = "Road freight statistics, table RFS0103: average length of haul by commodity, 2022 to 2025 (GB-registered heavy goods vehicles)"
+year = "2026 (last updated May 2026)"
+place = "Open Government Licence"
+url = "https://www.gov.uk/government/statistical-data-sets/domestic-road-freight-activity-rfs01"
+read = "2026-12-11"
+
+[[source]]
+id = "dft-rfs0126"
+author = "UK Department for Transport"
+title = "Road freight statistics, table RFS0126: empty running by mode of working, business type and vehicle type, 2025 (the share of vehicle-km driven carrying zero tonnes)"
+year = "2026 (last updated May 2026)"
+place = "Open Government Licence"
+url = "https://www.gov.uk/government/statistical-data-sets/domestic-road-freight-activity-rfs01"
+read = "2026-12-11"
+
+[[source]]
+id = "nber-loaded-car-miles"
+author = "National Bureau of Economic Research, Macrohistory Database, from the Interstate Commerce Commission (series m03043, as kept by FRED)"
+title = "Percent Loaded of Total Freight Car-Miles, Class I Railroads for United States, monthly 1920-1942"
+year = "2012 (last updated)"
+place = "public data"
+url = "https://fred.stlouisfed.org/data/M03043USM156NNBR"
+read = "2026-12-11"
+
+[[source]]
+id = "wikipedia-collier"
+author = "Wikipedia"
+title = "Collier (ship): ballast on the return trip from London, and the iron colliers' water ballast"
+year = "read 2026"
+place = "CC BY-SA"
+url = "https://en.wikipedia.org/wiki/Collier_(ship)"
+read = "2026-12-11"
+
+[[source]]
+id = "earth-1865"
+author = "Earth magazine (American Geosciences Institute)"
+title = "Benchmarks: October 9, 1865: First successful U.S. oil pipeline"
+year = "read 2026"
+place = "open web article"
+url = "https://www.earthmagazine.org/article/benchmarks-october-9-1865-first-successful-us-oil-pipeline/"
+read = "2026-12-11"
+
+[[source]]
+id = "wikipedia-light-crude"
+author = "Wikipedia"
+title = "Light crude oil (American light crude, 37 to 42 degrees API, 840 to 816 kg/m3)"
+year = "read 2026"
+place = "CC BY-SA"
+url = "https://en.wikipedia.org/wiki/Light_crude_oil"
+read = "2026-12-11"
+
+[[source]]
+id = "wikipedia-viscosities"
+author = "Wikipedia"
+title = "List of viscosities (methane 11.13 micro-Pa s and heptadecane 4.21 mPa s, both at 20 C)"
+year = "read 2026"
+place = "CC BY-SA"
+url = "https://en.wikipedia.org/wiki/List_of_viscosities"
+read = "2026-12-11"
+
+[[source]]
+id = "wikipedia-natural-gas"
+author = "Wikipedia"
+title = "Natural gas (Fredonia's well of 1821; long-distance pipelines from the 1920s)"
+year = "read 2026"
+place = "CC BY-SA"
+url = "https://en.wikipedia.org/wiki/Natural_gas"
+read = "2026-12-11"
+
+# ------------------------------------------------------------------------------------------- leads
+#
+# One lead for each group of deposits is written at build time. `at` says which rows carry it:
+#   "mine"     the mine row, for a good history sold as mined (coal, stone, clay, the ironstone of the coal
+#              measures): the raw mass goes the whole lead, and any washing or crushing it gets is done where
+#              it arrives, so its dressing rows take no lead and nothing is carried twice;
+#   "dressing" the dressing rows (class concentrate), for an ore dressed at the mine: the concentrate goes to
+#              the works or to water. The ore's way from the face to the dressing floor is inside the works,
+#              matter-haul's lead, and is not carried here.
+#   "none"     no lead: brines and sea water are worked where they lie.
+# `lead` names the product the lead is bought as: "bulk" (by road or rail, back empty), "ore" (by road or
+# rail, back as general traffic), "oil" (by road, rail or pipe, back empty) or "gas" (by pipe alone).
+# The first group whose `deposits` names a deposit wins; `deposits = ["*"]` takes every other solid.
+#
+# The lead written is the one history gives at the start of the run, before the railway: a lead that grew
+# because carriage cheapened is location's answer, which the spatial programme gives, not a table to fit.
+# The later readings are kept in [[spread]] for the page, and are read by nothing.
+
+[[lead]]
+name = "coal to the staithes or the navigation"
+deposits = ["lignite field", "sub-bituminous coal field", "bituminous coal field", "anthracite field"]
+at = "mine"
+lead = "bulk"
+km = 4.8
+status = "read"
+source = "wikipedia-wagonway"
+cite = "the Lake Lock Rail Road of 1798, carrying coal from Outwood to the Aire and Calder Navigation: about 3 miles (4.8 km)"
+
+[[lead]]
+name = "ironstone of the coal measures to the furnace"
+deposits = ["ironstone of the coal measures"]
+at = "mine"
+lead = "bulk"
+km = 4.8
+status = "estimated"
+why = "estimated, because no open source giving the lead of ironstone to a furnace before the railway was opened in the sitting (the iron histories that would give it are rulers' sources); the ironstone was got from the same measures as the coal, so it takes coal's lead"
+
+[[lead]]
+name = "peat to the hearth"
+deposits = ["peat bog"]
+at = "mine"
+lead = "bulk"
+km = 3.0
+status = "estimated"
+why = "estimated, because no source was opened; peat was cut for the parishes beside the bog, so it takes stone's and clay's lead to the town"
+
+[[lead]]
+name = "stone and clay to the town"
+deposits = ["limestone", "dolomite rock", "silica sand", "fireclay and kaolin", "gypsum bed"]
+at = "mine"
+lead = "bulk"
+km = 3.0
+status = "estimated"
+why = "estimated, because no open source giving a lead from a quarry or a clay pit to a town before the railway was opened in the sitting; quarries and brickfields stood at a town's edge, so 3 km; today's lorries carry these goods 64 to 72 km (see the spread below), a lead that grew as carriage cheapened"
+
+[[lead]]
+name = "oil from the field to the railhead"
+deposits = ["oil field"]
+at = "dressing"
+lead = "oil"
+km = 9.0
+status = "read"
+source = "earth-1865"
+cite = "the pipe of October 1865 from Pithole to the railroad at Miller Farm, almost nine kilometres; before it, barrels went by wagon teams"
+
+[[lead]]
+name = "gas from the field to the town"
+deposits = ["natural gas field"]
+at = "dressing"
+lead = "gas"
+km = 10.0
+status = "estimated"
+why = "estimated, because no source giving the length of the first gas lines was opened; the source opened says gas was little used before long pipelines (from the 1920s), which is to say it was burnt near its wells, so a short 10 km"
+source = "wikipedia-natural-gas"
+
+[[lead]]
+name = "brines and the sea, worked where they lie"
+deposits = ["lithium brine", "sea water"]
+at = "none"
+lead = "bulk"
+km = 0.0
+status = "estimated"
+why = "estimated, because the salt pans stand on the brine; nothing is carted"
+
+[[lead]]
+name = "dressed ore to water"
+deposits = ["*"]
+at = "dressing"
+lead = "ore"
+km = 14.0
+status = "read"
+source = "wikipedia-redruth-chasewater"
+cite = "a little over 9 miles (14 km), opened 1825-26 to carry the Gwennap copper mines' ore down to ships at Devoran, coal carried in the other direction"
+
+# What history says of leads in later eras, for the page only (read by nothing).
+
+[[spread]]
+what = "coal from Witton Park colliery to Stockton by the Stockton and Darlington Railway"
+year = 1825
+km = 40.0
+source = "dunn-1844"
+cite = "the chronicle's entry for 1825 (the scan carries no page numbers in its text): 'This railway, 25 miles from Stockton to Witton Park colliery, was opened in September, 1825'; elsewhere 'Witton Park is 29 miles distant'"
+
+[[spread]]
+what = "coal and lignite by lorry in Britain, mean length of haul"
+year = 2025
+km = 172.2
+source = "dft-rfs0103"
+cite = "RFS0103, coal and lignite, 2025 (105.8 in 2022): today's coal goes from ports to power stations, not from pits"
+
+[[spread]]
+what = "metal ore and other mining and quarrying by lorry in Britain, mean length of haul"
+year = 2025
+km = 63.8
+source = "dft-rfs0103"
+cite = "RFS0103, metal ore and other mining and quarrying, 2025 (67.9 to 69.7 in 2022-2024)"
+
+[[spread]]
+what = "glass, cement and other non-metallic mineral products by lorry in Britain, mean length of haul"
+year = 2025
+km = 72.0
+source = "dft-rfs0103"
+cite = "RFS0103, 2025"
+
+# --------------------------------------------------------------------------------- the journey back
+#
+# For each mode, the share of a vehicle's (a cart's, a wagon's, a ship's) kilometres run empty, `empty`, for
+# traffic in general and for mineral traffic. Carriage's rows (src/carriage.rs) are travel alone, loaded; with
+# p.era.back on, each adds its travel again, times empty / (1 - empty): the empty kilometres run for each
+# loaded one. A lead of mined goods whose mode's mineral traffic ran emptier than its general traffic takes
+# the difference as more tonne-km of the same carriage (src/carting.rs). Air has no source and adds nothing.
+
+[[back]]
+mode = "road"
+empty = 0.31
+status = "read"
+source = "dft-rfs0126"
+cite = "RFS0126, all business types, all vehicles, 2025: 31 per cent of vehicle-km driven empty"
+
+[[back]]
+mode = "road"
+mineral = true
+empty = 0.5
+status = "read"
+source = "gillespie-1853"
+cite = "pp. 129-130, Morris's formula: a one-horse cart carting earth goes the lead 'and back' empty, each load one trip; so half its kilometres are empty. Today's lorries of manufacture, mining and quarrying run 32 per cent empty, construction's 37 (RFS0126, 2025): the leads written here are the cart's era's"
+
+[[back]]
+mode = "rail"
+empty = 0.37
+status = "read"
+source = "nber-loaded-car-miles"
+cite = "63.4 per cent of freight car-miles loaded, January 1929 (61 to 65 per cent through the 1920s and 1930s): 36.6 per cent empty"
+
+[[back]]
+mode = "rail"
+mineral = true
+empty = 0.5
+status = "read"
+source = "wikipedia-wagonway"
+cite = "wagonways were laid so that loaded wagons ran down to a canal or dock and the empties were returned to the mine"
+
+[[back]]
+mode = "sea"
+empty = 0.37
+status = "estimated"
+why = "estimated, because no open series of a merchant fleet's miles in ballast was opened in the sitting; taken as the railways' general share"
+
+[[back]]
+mode = "sea"
+mineral = true
+empty = 0.5
+status = "read"
+source = "wikipedia-collier"
+cite = "wooden colliers came back from London in ballast (sand), the iron colliers with water pumped into ballast tanks"
+
+# A ship in ballast floats lighter than laden: matter's ship carries a payload of 0.6 of its displacement, so
+# empty it displaces the other 0.4 and about a tenth more of ballast (estimated), half its laden displacement;
+# its wetted surface, and so its resistance at a speed, go as displacement^(2/3), 0.5^(2/3) = 0.63.
+[ballast]
+fuel_share = 0.63
+status = "estimated"
+why = "estimated, because the ballast's tenth of a displacement is a round number from no source; the rest is matter's own ship (carriage.rs) and the two-thirds power of a hull's surface"
+
+# --------------------------------------------------------------------------- travel and loading
+#
+# The share of a vehicle's hours that is travel rather than standing to load. Carriage's rows in matter are
+# travel alone: a mass's handling at each end is matter-haul's. So these shares are read by nothing; they say
+# that the rows' hours are the part of history's hours they should be.
+
+[[travel]]
+mode = "a one-horse cart carting earth"
+share_at_lead_km = [[0.1, 0.45], [1.0, 0.89], [4.8, 0.98]]
+status = "read"
+source = "gillespie-1853"
+cite = "pp. 129-130: the horse goes 100 feet of lead, and back, a minute, and loses four minutes a load in loading and tipping; the share is (lead / 100 ft) / (lead / 100 ft + 4)"
+
+[[travel]]
+mode = "a wagon, a boat, a train"
+status = "unchecked"
+why = "no open source giving the standing time of a wagon, a boat or a train was opened in the sitting; matter's rows do not need it"
+
+# ------------------------------------------------------------------------------------- pipelines
+#
+# A line of the stand-in main (prod:pipe:water_main, 0.3 m across at a head of 60 m and a surge of 100 m,
+# machines.rs), carrying oil or gas. Its pumping work is friction in the pipe (Darcy and Weisbach, with
+# Blasius's or the smooth pipe's friction factor), from the fluid's density and viscosity; its pipe is the
+# line's metres over what it carries in its life.
+
+[pipe]
+diameter_m = 0.3
+diameter_status = "estimated"
+diameter_why = "estimated, because matter has one pipe (machines.rs, which is not carting's), the water main, and takes it as the stand-in for a line's own"
+life_years = 40.0
+life_status = "estimated"
+life_why = "estimated, because no source for a line's life was opened; a round number"
+hours_a_year = 6000.0
+hours_status = "estimated"
+hours_why = "estimated, because no source for a line's hours of flow was opened: about two thirds of the year"
+staff_h_km_year = 250.0
+staff_status = "estimated"
+staff_why = "estimated, because no source for a line's staff was opened: a pumping station every 50 km kept by five people of 2,500 hours a year"
+pump_efficiency = 0.7
+pump_status = "estimated"
+pump_why = "estimated, because no source for a pump's or a compressor's efficiency was opened: a round number"
+
+[pipe.oil]
+velocity_m_s = 1.8
+velocity_status = "read"
+velocity_source = "earth-1865"
+velocity_cite = "81 barrels an hour through a pipe 5 cm across: 12.9 m3 an hour over 0.00196 m2, 1.82 m/s"
+density_kg_m3 = 840.0
+density_status = "read"
+density_source = "wikipedia-light-crude"
+density_cite = "American light crude, 37 degrees API, 840 kg/m3"
+viscosity_pa_s = 0.00421
+viscosity_status = "estimated"
+viscosity_why = "estimated, because no viscosity of a crude was found in the open sources read; heptadecane's (4.21 mPa s at 20 C, wikipedia-viscosities), the heavy end of a light crude's alkanes, stands in for it"
+viscosity_source = "wikipedia-viscosities"
+
+[pipe.gas]
+velocity_m_s = 10.0
+velocity_status = "estimated"
+velocity_why = "estimated, because no source for a gas line's velocity was opened: a round number"
+pressure_pa = 1.57e6
+pressure_status = "estimated"
+pressure_why = "the stand-in main's rating, 1,000 x g x (60 + 100) Pa (machines.rs), at which the gas is taken to run, since gas has no surge"
+viscosity_pa_s = 1.113e-5
+viscosity_status = "read"
+viscosity_source = "wikipedia-viscosities"
+viscosity_cite = "methane, 11.13 micro-Pa s at 20 C"
+
+# A check, read by nothing: the 1865 line's source says 2,000 barrels a day would have needed 300 wagon teams
+# working 10 hours, and that the price fell from as much as $5 a barrel (long distances, by team) to $1.

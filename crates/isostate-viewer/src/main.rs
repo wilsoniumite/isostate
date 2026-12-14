@@ -19,6 +19,7 @@ mod purse_chart;
 mod boats;
 mod tree_fade;
 mod built;
+mod canopy;
 mod carried;
 mod census;
 mod carts;
@@ -74,6 +75,8 @@ mod showcase;
 mod start_page;
 mod take_back;
 mod naming;
+// a click on a train or an animal follows it (follow.rs; Lexi 153)
+mod follow;
 mod window_memory;
 // the program's icon on its windows, on Windows (window_icon.rs; build.rs puts it in the program)
 mod window_icon;
@@ -139,6 +142,9 @@ struct Args {
     time: Option<f32>,
     /// the most frames a second for this run, not kept (`--fps`; pace.rs)
     fps: Option<pace::Cap>,
+    /// measure the frames at set views with the frame recorder, write what it finds in the notes
+    /// folder, and stop (`--measure`; frames.rs `measure_plan`)
+    measure: bool,
     /// how many times taller the hills are drawn than the game draws them (`--relief`;
     /// `newland::relief`): 1 unless given
     relief: f32,
@@ -333,6 +339,13 @@ it was left, behind a short card (Go on, or Begin again). --family plays the fam
   --fps 30|60|screen   the most frames a second, for this run (the help card's choice is kept;
                        60 unless chosen); 30 while the clock is stopped and nothing is touched,
                        10 while the window is behind others
+  --measure            measure how long a frame takes on this machine: the window goes to a
+                       few set views (with --showcase the real places with the most on them;
+                       in a game the island from afar, its first town and years going by),
+                       counts each one's frames for six seconds, with no frame cap and no
+                       waiting for the screen, and stops: a table of them is printed and kept
+                       with the notes (frames-DAY-TIME.txt), with the graphics card's own time
+                       where it can give it. Leave the window in front until it closes
   --relief R           draw the hills R times taller (1 to 3; 1 as the game comes). The
                        simulation keeps true heights, and every number shown is true
   --at X,Z             where the camera looks, in map cells
@@ -537,6 +550,7 @@ fn parse(v: &[String]) -> Result<Args, String> {
         wait: None,
         time: None,
         fps: None,
+        measure: false,
         relief: 1.0,
         strip: None,
         crop: None,
@@ -615,6 +629,7 @@ fn parse(v: &[String]) -> Result<Args, String> {
             "--dist" => { a.dist = Some(number(opt, &next(i)?)?); i += 1; }
             "--frames" => { a.frames = number(opt, &next(i)?)?; i += 1; }
             "--wait" => { a.wait = Some(number(opt, &next(i)?)?); i += 1; }
+            "--measure" => a.measure = true,
             "--fps" => {
                 let w = next(i)?;
                 a.fps = Some(pace::Cap::parse(&w).ok_or_else(|| format!("{opt}: {w} is not a cap: 30, 60 or screen"))?);
@@ -822,6 +837,9 @@ fn parse(v: &[String]) -> Result<Args, String> {
     if a.strip.is_some() && a.script.is_some() {
         return Err("--strip is for --shot, --view and --shots: a script takes its moments with time:SECONDS and shot:PATH steps".into());
     }
+    if a.measure && (a.script.is_some() || a.shots.is_some() || a.shot.is_some() || !a.views.is_empty()) {
+        return Err("--measure measures the frames of a window someone would play in: it does not go with --script, --shot, --view or --shots".into());
+    }
     if (a.strip.is_some() || a.crop.is_some()) && a.shot.is_none() && a.views.is_empty() && a.shots.is_none() && a.script.is_none() {
         return Err("--strip and --crop shape the pictures this run takes: give --shot, --view or --shots with them (or --crop with --script)".into());
     }
@@ -933,6 +951,8 @@ struct Handles {
     year_cells: Handle<Image>,
     /// (task C, the land) the year's wood and heath as smooth fields, read by the ground shader
     year_field: Handle<Image>,
+    /// the year's trees summed into the canopy they are far off (canopy.rs), read by the ground shader
+    year_canopy: Handle<Image>,
     /// a year's meshes, one to each of the table's list (`year::list`)
     meshes: Vec<Handle<Mesh>>,
     /// the entities that draw them, and their pieces (`handover::feed`)
@@ -1198,6 +1218,14 @@ struct Picked {
     at: Option<(f32, f32)>,
 }
 
+impl Picked {
+    /// Whether the left button was let go this frame as a click and not a drag (`CLICK_SLOP`),
+    /// having been pressed on the map (`pick`, `follow::click`).
+    fn left_click(&self, buttons: &ButtonInput<MouseButton>) -> bool {
+        buttons.just_released(MouseButton::Left) && self.press.is_some() && self.moved <= CLICK_SLOP
+    }
+}
+
 /// What a click picks (pick.rs): a thing, never a square.
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Pick {
@@ -1385,19 +1413,12 @@ fn main() {
     }
     let mut g = world::build_ground(&r);
     if let Some(show) = &showing {
-        // each swatch of ground its own through and through, square to its straight edges
-        showcase::fair::shape_swatches(&show.fair, &mut g.land, &r);
-        g.squares = show.fair.squares();
-        // and the ground of the land of biomes and of each real place's land worked out from its
-        // conditions: each district's place's, and each real place's, over its kinds of ground
-        let cat = living::Catalogue::standard();
-        g.conditions = conditions::Field::new(g.w, g.h);
-        show.fair.biomes.lay(cat, &mut g.conditions);
-        showcase::wilds::lay(&show.fair.wilds, cat, &mut g.conditions);
-        g.sites = showcase::wilds::sites_grid(&show.fair.wilds, cat, &g);
+        // the swatches squared, and the land of biomes' and the real places' ground from their
+        // conditions
+        showcase::lay_ground(&show.fair, &mut g, &r);
         // the report of the real places asks for nothing more of the ground than that
         if args.places {
-            print!("{}", showcase::report::places(&show.fair, cat, &look.palette, &g));
+            print!("{}", showcase::report::places(&show.fair, living::Catalogue::standard(), &look.palette, &g));
             std::process::exit(0);
         }
     }
@@ -1628,7 +1649,8 @@ fn main() {
         app.add_plugins(window_icon::plugin);
     }
     // fewer frames: a cap, fewer while nothing moves and while the window is behind (pace.rs; Lexi 109)
-    pace::plugin(&mut app, args.fps, !headless);
+    // (a measure is of the frames as fast as they come: no cap, and nobody's hand to wait for)
+    pace::plugin(&mut app, args.fps, !headless && !args.measure);
     // the island's season held by hand, from the help card (season_hold.rs; Lexi 114)
     app.add_plugins(season_hold::plugin);
     // the frame's systems one after another, which is cheaper for so many small ones (pace.rs)
@@ -1692,6 +1714,9 @@ fn main() {
     app.add_systems(Update, season_clock.after(advance_time).before(seasons));
     // which of the trees' meshes show is settled in one place, by the season and the map view together
     app.add_systems(Update, show_trees.after(seasons));
+    // and the ground is told what of them it paints far off, where they have gone (canopy.rs)
+    app.init_resource::<canopy::Years>().init_resource::<canopy::Kept>();
+    app.add_systems(Update, (canopy::compose, canopy::tell_ground).chain().after(seasons));
     // an edit taken back: what came after it is forgotten in the frame its answer is read, before the
     // year's scenery is looked at and before the square or the panels are asked about again
     app.add_systems(Update, back::taken_back.after(game::pump).before(rebuild_year).before(game::ask_site).run_if(resource_exists::<live::Live>));
@@ -1716,11 +1741,15 @@ fn main() {
     // to take stills the whole year goes at once, as it always did, so the pictures are the same
     let stills = args.script.is_none() && headless;
     app.insert_resource(handover::HandOver::new(if stills { handover::Pace::Whole } else { handover::Pace::from_env() }));
+    // (a run that takes pictures watches the renderer's pipelines: it waits for them, and ends
+    // with 1 where one could not be made)
+    let mut watching = None;
     if let Some(s) = &args.script {
         if let Err(e) = script::add(&mut app, s, args.size, args.crop) {
             eprintln!("--script: {e}");
             std::process::exit(2);
         }
+        watching = Some(PipelinesWaiting::watch(&mut app));
         // a sandbox's inspector prints each new answer the simulation gives it
         app.insert_resource(inspector::Answers::printing());
     } else if headless {
@@ -1730,11 +1759,7 @@ fn main() {
         let wait = args.wait.unwrap_or(if args.shots.is_some() { 120.0 } else { 45.0 });
         app.insert_resource(ShotPlanArgs { views, size: args.size, frames: args.frames, wait, default_dist: dist, default_look: look_at, strip: args.strip.map(|(n, step)| (n, step, args.time.unwrap_or(0.0))), crop: args.crop });
         app.add_systems(Update, take_shot.after(toasts));
-        let waiting = PipelinesWaiting::default();
-        app.insert_resource(waiting.clone());
-        if let Some(render) = app.get_sub_app_mut(bevy::render::RenderApp) {
-            render.insert_resource(waiting).add_systems(bevy::render::Render, count_waiting_pipelines.in_set(bevy::render::RenderSystems::Cleanup));
-        }
+        watching = Some(PipelinesWaiting::watch(&mut app));
     }
     if let Some(sheet) = sheet {
         // the standard shots must come out the same every run: nothing moves while they are taken
@@ -1743,9 +1768,12 @@ fn main() {
     }
     // the frame recorder (frames.rs): asked for by ISOSTATE_FRAMES, and kept as a meter with
     // nothing written where a scripted run or ISOSTATE_TIMING will ask what the frames cost
-    frames::add(&mut app, args.script.is_some() || timing());
+    frames::add(&mut app, args.script.is_some() || timing(), args.measure);
     bare::add(&mut app, args.bare);
-    app.run();
+    let exit = app.run();
+    if let Some(w) = watching {
+        std::process::exit(w.verdict(exit));
+    }
 }
 
 /// What a note typed at the window says of the game it was typed in, and
@@ -1909,16 +1937,64 @@ fn refuse_map_views(args: &Args, complaint: impl Fn(&str) -> Option<String>) {
 #[derive(Resource)]
 struct ForcedSeason(Option<f32>);
 
-/// How many shader pipelines the renderer has asked for and not yet got.
-/// While one is still being put together, whatever it draws (the ground, say)
-/// is simply left out of the picture, so screenshots wait for none to be.
+/// How many shader pipelines the renderer has asked for and not yet got,
+/// and how many it could not make. While one is still being put together,
+/// whatever it draws (the ground, say) is simply left out of the picture, so
+/// screenshots wait for none to be; one the renderer refused (a shader that
+/// does not compile, such as the ninety-third round's with a parameter called
+/// `from`) is left out for good, and the run that took the pictures ends
+/// with 1 for it (`PipelinesWaiting::verdict`).
 #[derive(Resource, Clone, Default)]
-struct PipelinesWaiting(Arc<std::sync::atomic::AtomicUsize>);
+struct PipelinesWaiting {
+    waiting: Arc<std::sync::atomic::AtomicUsize>,
+    refused: Arc<std::sync::atomic::AtomicUsize>,
+}
 
-/// Runs in the renderer's own world at the end of every frame it draws.
-fn count_waiting_pipelines(cache: Option<Res<bevy::render::render_resource::PipelineCache>>, waiting: Res<PipelinesWaiting>) {
+impl PipelinesWaiting {
+    /// Watches the renderer's pipelines for a run that takes pictures: the
+    /// count is kept in the renderer's own world at the end of every frame it
+    /// draws, and read in the app's.
+    fn watch(app: &mut App) -> Self {
+        let waiting = Self::default();
+        app.insert_resource(waiting.clone());
+        if let Some(render) = app.get_sub_app_mut(bevy::render::RenderApp) {
+            render.insert_resource(waiting.clone()).add_systems(bevy::render::Render, count_pipelines.in_set(bevy::render::RenderSystems::Cleanup));
+        }
+        waiting
+    }
+
+    fn pending(&self) -> usize {
+        self.waiting.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    /// What a run that took pictures ends with: its own code, or 1 where the
+    /// renderer refused a shader (its error is in the log above, from bevy).
+    fn verdict(&self, exit: AppExit) -> i32 {
+        let refused = self.refused.load(std::sync::atomic::Ordering::Relaxed);
+        if refused > 0 {
+            eprintln!("{refused} of the renderer's pipelines could not be made, as a shader did not compile (the error is above): what they draw is missing from the pictures");
+        }
+        match exit {
+            AppExit::Error(code) => code.get() as i32,
+            AppExit::Success => i32::from(refused > 0),
+        }
+    }
+}
+
+fn count_pipelines(cache: Option<Res<bevy::render::render_resource::PipelineCache>>, waiting: Res<PipelinesWaiting>) {
+    use bevy::render::render_resource::CachedPipelineState;
+    use bevy::shader::ShaderCacheError;
     if let Some(cache) = cache {
-        waiting.0.store(cache.waiting_pipelines().count(), std::sync::atomic::Ordering::Relaxed);
+        let left = cache.waiting_pipelines().count();
+        waiting.waiting.store(left, std::sync::atomic::Ordering::Relaxed);
+        // (a pipeline is refused only on a frame it was waiting on, and stays refused: so the
+        // pipelines are counted only while some wait, and the count kept after; a shader not
+        // loaded yet is tried again by the renderer, and is not refused)
+        if left == 0 {
+            return;
+        }
+        let refused = cache.pipelines().filter(|p| matches!(&p.state, CachedPipelineState::Err(e) if !matches!(e, ShaderCacheError::ShaderNotLoaded(_) | ShaderCacheError::ShaderImportNotYetAvailable))).count();
+        waiting.refused.store(refused, std::sync::atomic::Ordering::Relaxed);
     }
 }
 
@@ -1946,7 +2022,9 @@ struct ShotPlanArgs {
 /// only by way of `game::next_clicks`, which comes after the pump in its chain
 /// and runs before `time_input`. A test holds it.
 fn year_systems(app: &mut App) {
-    app.add_systems(Update, (ui::ui_hover, time_input, advance_time, rebuild_year, handover::feed, move_trains, seasons, camera_input, apply_camera, tree_fade::follow_camera, labels, toasts, toast_clicks, close_note, pick, label_clicks, inspect_panel).chain());
+    app.add_systems(Update, (ui::ui_hover, time_input, advance_time, rebuild_year, handover::feed, move_trains, seasons, camera_input, apply_camera, tree_fade::follow_camera, labels, toasts, toast_clicks, close_note, follow::click, pick, label_clicks, inspect_panel).chain());
+    // the view kept on a train or an animal clicked (follow.rs; Lexi 153)
+    follow::plugin(app);
 }
 
 // ------------------------------------------------------------------ world setup
@@ -1998,6 +2076,8 @@ fn setup_world(
     let year_cells = images.add(terrain::parcel_image(g, terrain::year_parcels(r, g, k, &land)));
     let year_field = images.add(terrain::field_image(g, land.field));
     let fixed_cells = images.add(terrain::parcel_image(g, terrain::fixed_parcels(r, g)));
+    // (no trees yet: the year's are summed into it as they are built, `year::rebuild_year`)
+    let year_canopy = images.add(canopy::Canopy::blank(g.w, g.h));
     let terrain_mat = ground_mats.add(terrain::GroundMaterial {
         base: StandardMaterial { perceptual_roughness: lk.surfaces.ground, reflectance: lk.surfaces.ground_reflectance, ..default() },
         extension: terrain::Patchwork {
@@ -2014,6 +2094,8 @@ fn setup_world(
             conditions: terrain::GroundField { size: conditions::size(&g.conditions) },
             conditions_field: images.add(world::timed("the ground from its conditions", || conditions::image(&g.conditions, living::Catalogue::standard(), &lk.ground_cover))),
             sites: images.add(terrain::sites_image(&g.sites)),
+            floors: images.add(terrain::floors_image(&g.sites)),
+            canopy: year_canopy.clone(),
         },
     });
     for chunk in terrain::terrain_chunks(g) {
@@ -2070,7 +2152,7 @@ fn setup_world(
     commands.insert_resource(TrainAssets::new(lk, &mut meshes, vc.clone()));
     year::spawn(&mut commands, &meshes_of_year, year::MESHES, &mats, 3.., &mut drawers);
     commands.insert_resource(mats);
-    commands.insert_resource(Handles { year_cells, year_field, meshes: meshes_of_year, drawers });
+    commands.insert_resource(Handles { year_cells, year_field, year_canopy, meshes: meshes_of_year, drawers });
 
     // a warm low sun from the south-west, and soft sky light; the seasons
     // move it from the first frame on, so this is only where it starts
@@ -2228,23 +2310,28 @@ fn haze_falloff(lk: &Look, height: f32) -> FogFalloff {
     FogFalloff::Linear { start: at(lk.haze.start), end: at(lk.haze.end) }
 }
 
-/// How much of a cell the camera's line to the spot it looks at keeps above the ground drawn,
-/// for a picture (`clear_pitch`).
+/// How much of a cell the camera's eye keeps above the ground drawn, for a picture
+/// (`clear_pitch`).
 const VIEW_CLEARANCE: f32 = 0.05;
 
 /// The tilt a picture's camera (`--view`) looks down at: the one asked for, or, where the ground
 /// between the camera and the spot it looks at rises into that line (a view across a mountain's
 /// slope, its fall or its rapids, from below the hill behind), the least tilt above it, in steps of
-/// two degrees, that keeps the whole line `VIEW_CLEARANCE` over the ground. Radians.
+/// two degrees, that keeps the line over the ground: by `VIEW_CLEARANCE` at the eye, and by less
+/// the nearer the spot, which is on the ground, as `eye_floor` asks of the player's view. (Asked
+/// for the whole of it from the line's first step on, a view over flat ground from nearer than a
+/// cell and a half was always taken from straight above.) Radians.
 fn clear_pitch(g: &Ground, target: Vec3, yaw: f32, pitch: f32, dist: f32) -> f32 {
     let mut p = pitch;
     while p < 89f32.to_radians() {
         let dir = Vec3::new(yaw.sin() * p.cos(), p.sin(), yaw.cos() * p.cos());
         let clear = (1..=32).all(|i| {
-            let at = target + dir * (dist * i as f32 / 32.0);
+            // (the line comes down to the spot, so the clearance shrinks toward it)
+            let t = i as f32 / 32.0;
+            let at = target + dir * (dist * t);
             // (off the map there is only the sea)
             let off = at.x < 0.0 || at.z < 0.0 || at.x > g.w as f32 || at.z > g.h as f32;
-            off || at.y >= world::height_at(g, at.x, at.z).max(0.0) + VIEW_CLEARANCE
+            off || at.y >= world::height_at(g, at.x, at.z).max(0.0) + VIEW_CLEARANCE * t
         });
         if clear {
             break;
@@ -2426,6 +2513,12 @@ fn season_phase(clock: &SeasonClock, forced: Option<f32>) -> f32 {
     }
 }
 
+/// The step of the year a phase is in, 192 to the year, about twice a week: the materials that go
+/// by the season are written anew only as it moves one (`seasons`, canopy.rs `tell_ground`).
+pub fn season_step(phase: f32) -> i32 {
+    (phase * 192.0).floor() as i32
+}
+
 fn seasons(
     clock: Res<SeasonClock>,
     sm: Res<SeasonMats>,
@@ -2441,7 +2534,7 @@ fn seasons(
     let _frames = frames::span(frames::Sys::Seasons);
     let ph = season_phase(&clock, sm.forced);
     // only touch the materials when the season visibly moves, about twice a week
-    let step = (ph * 192.0).floor() as i32;
+    let step = season_step(ph);
     if *last == Some(step) {
         return;
     }
@@ -2535,8 +2628,8 @@ fn show_trees(
     mut trees: Query<(Option<&Leaves>, Option<&BareLimbs>, Option<&OwnYear>, Option<&bevy::camera::primitives::Aabb>, &mut Visibility), Or<(With<Leaves>, With<BareLimbs>, With<Evergreen>)>>,
 ) {
     let ph = season_phase(&clock, sm.and_then(|sm| sm.forced));
-    // `--ground-debug` shows the ground alone
-    let aside = ov.kind.is_some() || debug.0;
+    // `--ground-debug` shows the ground alone (and `ISOSTATE_TREES_AS_CANOPY` the canopy in the trees' place)
+    let aside = canopy::trees_aside(&ov, &debug);
     // where the main camera is, and how far from it the trees have all gone
     let reach = cams.iter().next().and_then(|(tf, proj, cam)| match proj {
         Projection::Perspective(p) => Some((tf.translation(), tree_fade::gone_beyond(p.fov, cam.physical_viewport_size().map_or(1000.0, |s| s.y as f32)))),
@@ -2684,6 +2777,7 @@ fn camera_input(
     mut windows: Query<(&mut Window, &mut bevy::window::CursorOptions), With<bevy::window::PrimaryWindow>>,
     cams: Query<&Camera, With<MainCam>>,
     plan: Option<Res<ShotPlan>>,
+    following: Option<Res<follow::Following>>,
 ) {
     let dt = time.delta_secs();
     // (with the brush in hand a drag with the left button paints, ground.rs; Shift, Ctrl or Alt
@@ -2711,7 +2805,11 @@ fn camera_input(
             _ => None,
         };
     }
-    if buttons.pressed(MouseButton::Left) && drag.on_map[0] && !painting {
+    // while a train, an animal, a boat or a cart is followed the view is its (follow.rs): a drag
+    // of the map and WASD do nothing rather than pull against it, and only a right click lets go
+    // (Lexi, 13 December 2026); the wheel, R, F, Q, E and the right button still draw in and turn
+    let following = following.is_some_and(|f| f.on());
+    if buttons.pressed(MouseButton::Left) && drag.on_map[0] && !painting && !following {
         let held = match (drag.anchor, cam, pointer) {
             (Some(anchor), Some(cam), Some(at)) => orbit_ray(&o, cam, at).and_then(|r| on_level(r, anchor.y)).map(|hit| anchor - hit),
             _ => None,
@@ -2769,8 +2867,9 @@ fn camera_input(
     };
     if lines != 0.0 && !ui.hover {
         // the wheel draws in on the spot under the pointer, which stays under it (Lexi 2);
-        // with Shift held it draws in on the middle of the view, as it always did
-        let shift = keys.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight]);
+        // with Shift held it draws in on the middle of the view, as it always did, and so it does
+        // on a train or an animal the view follows (follow.rs)
+        let shift = keys.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight]) || following;
         let spot = match (cam, pointer) {
             (Some(cam), Some(at)) if !shift => orbit_ray(&o, cam, at).and_then(|r| ground_hit(&data.g, r)).map(|p| (cam, at, p)),
             _ => None,
@@ -2794,7 +2893,9 @@ fn camera_input(
     if keys.pressed(KeyCode::KeyS) { mv -= fwd; }
     if keys.pressed(KeyCode::KeyD) { mv += right; }
     if keys.pressed(KeyCode::KeyA) { mv -= right; }
-    o.target += mv * kp;
+    if !following {
+        o.target += mv * kp;
+    }
     if keys.pressed(KeyCode::KeyQ) { o.yaw += 1.2 * dt; }
     if keys.pressed(KeyCode::KeyE) { o.yaw -= 1.2 * dt; }
     if keys.pressed(KeyCode::KeyR) { o.dist = key_zoom(o.dist, -dt); }
@@ -3385,7 +3486,7 @@ fn take_shot(
     // something in view is not drawn yet, so the shot is held until it is there and has
     // been drawn for a few frames (a busy machine can take many seconds over the ground's
     // shader, and the first frames of a run are black), but no longer than `--wait`
-    let pending = waiting.0.load(std::sync::atomic::Ordering::Relaxed);
+    let pending = waiting.pending();
     if pending > 0 && *gave_up != Some(plan.index) {
         let since = *held.get_or_insert_with(std::time::Instant::now);
         if since.elapsed().as_secs_f32() < plan.wait {
@@ -3660,18 +3761,8 @@ fn pick(
     }
     // a right click that does not drag (which turns the view) puts the note and its ring away, as
     // Esc does (Lexi 73); not with the Ground tool in hand, whose right button takes away
-    if buttons.just_pressed(MouseButton::Right) {
-        *right = (!ui.hover && !brush.as_ref().is_some_and(|b| b.in_hand())).then_some(0.0);
-    }
-    if buttons.pressed(MouseButton::Right) {
-        if let Some(m) = right.as_mut() {
-            *m += motion.delta.length();
-        }
-    }
-    if buttons.just_released(MouseButton::Right) {
-        if right.take().is_some_and(|m| m <= 5.0) && !cards.0 {
-            (picked.what, picked.at) = (None, None);
-        }
+    if right_click(&mut right, &buttons, motion.delta.length(), may_right_click(&ui, brush.as_deref())) && !cards.0 {
+        (picked.what, picked.at) = (None, None);
     }
     let Ok(window) = windows.single() else { return };
     let Some(cursor) = window.cursor_position() else { return };
@@ -3682,7 +3773,7 @@ fn pick(
     if buttons.pressed(MouseButton::Left) {
         picked.moved += motion.delta.length();
     }
-    if !buttons.just_released(MouseButton::Left) || picked.press.is_none() || picked.moved > 5.0 {
+    if !picked.left_click(&buttons) {
         return;
     }
     picked.press = None;
@@ -3693,6 +3784,34 @@ fn pick(
     picked.what = pick::choose(&data.r, &data.g, &data.slots, &data.cen, &pits.near, hit.x, hit.z, k);
     picked.at = Some((hit.x, hit.z));
     picked.stamp = picked.stamp.wrapping_add(1);
+}
+
+/// How far the mouse may move, in pixels, between a button's press and its letting go for it to be
+/// a click and not a drag (`right_click`, `Picked::left_click`).
+pub const CLICK_SLOP: f32 = 5.0;
+
+/// Whether a right click on the map may be taken: not over a window, nor with the Ground tool in
+/// hand, whose right button takes away (`pick`, `follow::click`).
+pub fn may_right_click(ui: &UiState, brush: Option<&ground::Brush>) -> bool {
+    !ui.hover && !brush.is_some_and(|b| b.in_hand())
+}
+
+/// Whether the right button was clicked this frame: pressed where it `may` be (on the map, say)
+/// and let go again having moved no more than `CLICK_SLOP` pixels, where a drag would have turned
+/// the view.
+/// `held` keeps how far the mouse has moved since the press, from one frame to the next, and
+/// `moved` is how far it moved this frame. It puts a note away (`pick`) and lets go of a thing
+/// followed (`follow::click`).
+pub fn right_click(held: &mut Option<f32>, buttons: &ButtonInput<MouseButton>, moved: f32, may: bool) -> bool {
+    if buttons.just_pressed(MouseButton::Right) {
+        *held = may.then_some(0.0);
+    }
+    if buttons.pressed(MouseButton::Right) {
+        if let Some(m) = held.as_mut() {
+            *m += moved;
+        }
+    }
+    buttons.just_released(MouseButton::Right) && held.take().is_some_and(|m| m <= CLICK_SLOP)
 }
 
 /// A town's name on the map picks the town, as a click on its ground does.
@@ -4083,6 +4202,33 @@ mod tests {
         let g = ground_shaped(|_, z| 0.2 + (1.0 - (z - 9.5).abs() / 0.5).max(0.0));
         assert!(0.2 + 2.0 * LOWEST_TILT.tan() < 1.2);
         assert_eq!(eye_floor(&g, target, 0.0, 6.0), LOWEST_TILT);
+    }
+
+    /// A picture's view keeps the tilt asked for wherever the ground lets the eye see the spot,
+    /// near or far, and is raised where it does not (`clear_pitch`). Before the eighty-eighth
+    /// round its line was asked to keep the whole of `VIEW_CLEARANCE` over the ground from its
+    /// first step, a thirty-second of the way, so a view nearer than a cell and a half over flat
+    /// ground was always taken from straight above, and the hares and the lemmings could only be
+    /// seen from over their backs.
+    #[test]
+    fn a_picture_s_view_keeps_its_tilt_close_in_and_is_raised_over_a_hill() {
+        let level = ground_shaped(|_, _| 0.2);
+        let target = Vec3::new(10.0, 0.2, 10.0);
+        let deg = |p: f32| p.to_radians();
+        // level ground: a near view, a close one and a far one each keep a low tilt
+        for dist in [0.4, 1.0, 8.0] {
+            assert_eq!(clear_pitch(&level, target, 0.0, deg(20.0), dist), deg(20.0), "{dist}");
+        }
+        // an eye so near and so low it would be within VIEW_CLEARANCE of the ground is raised until
+        // it is not
+        let p = clear_pitch(&level, target, 0.0, deg(5.0), 0.2);
+        assert!(p > deg(5.0) && 0.2 * p.sin() >= VIEW_CLEARANCE && 0.2 * (p - deg(2.0)).sin() < VIEW_CLEARANCE, "{}", p.to_degrees());
+        // a ridge 0.5 high a cell behind the spot, toward the eye, hides it from a low view three
+        // cells off: raised until the line goes over the ridge
+        let ridge = ground_shaped(|_, z| 0.2 + 0.5 * (1.0 - (z - 11.0).abs() / 0.3).max(0.0));
+        let p = clear_pitch(&ridge, target, 0.0, deg(10.0), 3.0);
+        assert!(p > deg(24.0) && p < deg(34.0), "{}", p.to_degrees());
+        assert!(0.2 + p.tan() > 0.7, "{}", p.to_degrees());
     }
 
     #[test]
@@ -4587,7 +4733,7 @@ mod tests {
         // asking for the list
         assert_eq!(args("--help").err().unwrap(), "");
         // the list names every option the reader knows
-        for opt in ["--new", "--seed", "--landfall", "--settlers", "--ideas-by-sea", "--load", "--save", "--keep", "--sandbox", "--family", "--families", "--to", "--advance", "--demo", "--year", "--size", "--at", "--look", "--yaw", "--pitch", "--dist", "--no-tilt", "--season", "--pick", "--overlay", "--describe", "--probe", "--xray", "--bare", "--town", "--view", "--shot", "--wait", "--frames", "--time", "--fps", "--relief", "--strip", "--crop", "--ground-debug", "--class-map", "--script", "--shots", "--land-shots", "--shots-compare", "--shots-note", "--compare-shots", "--compare", "--lab", "--out", "--tilt", "--loupe", "--turn", "--census", "--places", "--version", "--help", "--start-page", "--page-shot", "--carry-planets"] {
+        for opt in ["--new", "--seed", "--landfall", "--settlers", "--ideas-by-sea", "--load", "--save", "--keep", "--sandbox", "--family", "--families", "--to", "--advance", "--demo", "--year", "--size", "--at", "--look", "--yaw", "--pitch", "--dist", "--no-tilt", "--season", "--pick", "--overlay", "--describe", "--probe", "--xray", "--bare", "--town", "--view", "--shot", "--wait", "--frames", "--time", "--fps", "--measure", "--relief", "--strip", "--crop", "--ground-debug", "--class-map", "--script", "--shots", "--land-shots", "--shots-compare", "--shots-note", "--compare-shots", "--compare", "--lab", "--out", "--tilt", "--loupe", "--turn", "--census", "--places", "--version", "--help", "--start-page", "--page-shot", "--carry-planets"] {
             assert!(USAGE.contains(opt), "the usage text leaves out {opt}");
         }
     }
