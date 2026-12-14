@@ -342,6 +342,12 @@ pub struct Solve {
     pub passes: usize,
     pub settled: bool,
     pub secs: f64,
+    /// the recursion's books (`books_recursion`) and the balance's shortfall (`shortfall`), read on the
+    /// menu the year was solved on: with a pass of the era on (plant, hand, tasks) that is the year's
+    /// menu, whose rows differ from the menu the run was given, so the books cannot be read afterwards
+    /// from that one
+    pub books: (f64, f64),
+    pub short: f64,
 }
 
 /// How a year is solved.
@@ -515,7 +521,9 @@ pub fn solve_year(m: &Menu, top: &Top, y: i32, o: &Opts) -> Solve {
         }
     }
     let excess_ore = if all > 0.0 { over / all } else { 0.0 };
-    Solve { year: y, cap, allowed, demand: dem, p, rent, x, caps, used, rounds, worst, excess_ore, unmet, passes, settled, secs: t0.elapsed().as_secs_f64() }
+    let books = books_recursion(m, &allowed, &p, &rent);
+    let short = shortfall(m, &x, &dem);
+    Solve { year: y, cap, allowed, demand: dem, p, rent, x, caps, used, rounds, worst, excess_ore, unmet, passes, settled, secs: t0.elapsed().as_secs_f64(), books, short }
 }
 
 /// The run: every decade, each starting from the decade before's rents. The era's reach is read through
