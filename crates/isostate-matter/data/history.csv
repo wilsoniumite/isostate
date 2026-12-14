@@ -10,9 +10,11 @@
 #             period, not read from them (bar iron about
 #             17 pounds a ton, copper about 120, tin about 75, silver 5s 2d an ounce, gold 3 pounds
 #             17s 10d an ounce): rough, within perhaps a third
-#          P1900  US prices of 1900 in the USGS historical statistics for mineral commodities (Data
-#             Series 140): pig iron 19 dollars a long ton, copper 16.2 cents a pound, tin 29.9 cents,
-#             silver 62 cents an ounce, gold 20.67 dollars an ounce
+#          P1900  US prices of 1900: pig iron 19 dollars a long ton, from Mineral Resources of the
+#             United States, 1900 (USGS, 1901), p. 14 (Data Series 140's cell for pig iron in 1900 takes
+#             that long-ton price as if it were a short ton's, about 12 per cent high); copper 16.2 cents
+#             a pound, tin 29.9 cents, silver 62 cents an ounce and gold 20.67 dollars an ounce, from the
+#             USGS historical statistics for mineral commodities (Data Series 140)
 #
 # What was read (the column `read`, the last; docs/designs/matter-sources.md and data/SOURCES.md):
 #   The numbers were written from the tables the source codes above name, as they were remembered,
@@ -35,12 +37,16 @@
 #     notfound=P+P  the properties read for and not found (in a row read otherwise)
 #     was=P:V       the old value, where the table has no note column
 #   and the old value of a corrected property is kept in the mark as was=P:V.
-# read 2026-12-11: confirmed 0, corrected 0, source-wrong 0, unchecked 0, unread 73
+# Witnesses (codes of their own, never a source code):
+#   USGS   other reports and data of the U.S. Geological Survey, https://pubs.usgs.gov, each named in docs/designs/matter-sources.md
+#   WP     Wikipedia (CC BY-SA), the article named in docs/designs/matter-sources.md, with the date read
+#   BOOK   books and reports out of copyright (archive.org, Project Gutenberg, Wikisource, Grace's Guide), each named in docs/designs/matter-sources.md
+# read 2026-12-11: confirmed 4, corrected 1, source-wrong 0, unchecked 1, unread 67
 #
 sym,year,how,src,read
-Au,-6000,native,Y,~
-Cu,-9000,native,Y,~
-Ag,-4000,smelted from lead,Y,~
+Au,-4600,native,Y,corrected of=year by=WP fixed=year was=year:-6000
+Cu,-9000,native,Y,confirmed of=year by=WP+USGS
+Ag,-4000,smelted from lead,Y,confirmed of=year by=WP+USGS
 Pb,-6500,smelted,Y,~
 Sn,-3000,smelted,Y,~
 Fe,-1200,smelted,Y,~
@@ -71,7 +77,7 @@ Os,1803,parted,Y,~
 Na,1807,electrolysis,Y,~
 K,1807,electrolysis,Y,~
 Ca,1808,electrolysis,Y,~
-Mg,1808,electrolysis,Y,~
+Mg,1808,electrolysis,Y,confirmed of=year by=WP+USGS
 Ba,1808,electrolysis,Y,~
 Sr,1808,electrolysis,Y,~
 B,1808,reduced by potassium,Y,~
@@ -79,7 +85,7 @@ I,1811,from kelp,Y,~
 Cd,1817,reduced,Y,~
 Se,1817,from acid sludge,Y,~
 Li,1821,electrolysis,Y,~
-Si,1823,reduced by potassium,Y,~
+Si,1823,reduced by potassium,Y,unchecked notfound=year
 Zr,1824,reduced by potassium,Y,~
 Al,1825,reduced by potassium,Y,~
 Br,1826,from brine,Y,~
@@ -105,7 +111,7 @@ Kr,1898,from air,Y,~
 Xe,1898,from air,Y,~
 Ta,1903,ductile metal,Y,~
 Ti,1910,reduced by sodium,Y,~
-Ra,1910,electrolysis,Y,~
+Ra,1910,electrolysis,Y,confirmed of=year by=WP+BOOK
 La,1923,electrolysis,Y,~
 Hf,1925,parted from zirconium,Y,~
 Nd,1925,electrolysis,Y,~
