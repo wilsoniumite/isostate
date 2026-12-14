@@ -1,0 +1,25 @@
+# source: Singer, D.A., Mosier, D.L., and Menzie, W.D., 1993, Digital grade and tonnage data for 50 types of mineral deposits: U.S. Geological Survey Open-File Report 93-280; doi:10.3133/ofr93280; the data of the grade and tonnage models of USGS Bulletin 1693 (Cox and Singer, eds., 1986) and its later papers. Credit: U.S. Geological Survey
+# licence: public domain: a work of the United States government; USGS asks that it be credited as the source (https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits)
+# address: https://pubs.usgs.gov/of/1993/ofr-93-0280/of93-0280.pdf
+# fetched: 2026-12-14
+# changed: read from the report's PDF (the only form it is served in) by this script, which inflates its text and reads its table rows; kept only each matched type's count of deposits, the rows not read, the median tonnage and the median grade of the chief column, with the factor that turns an oxide's grade into the element's; the deposits themselves are not kept
+# match: matter's type to the report's type(s), fixed before the check was run and written in tools/open_fetch.py (OFR_MATCH) with the reason in the column why; a type the data hold no type for is not covered; where matter's type spans several of the report's, their deposits are pooled
+# pick: median tonnage: of every deposit of the type(s), in millions of tonnes; median grade: of the deposits whose chief column is above nought (the report writes nought where a grade is not available); for an even count the mean of the two middle values. Gold and silver in g/t, the rest in per cent by weight
+# units: tonnage_mt: millions of metric tonnes of ore; grade in the unit named; factor: the mass fraction of the element in the oxide the column gives (Cr in Cr2O3 0.684; Al in Al2O3 0.529; U in U3O8 0.848; P in P2O5 0.436), from the atomic weights
+matter,model,deposits,unread,tonnage_mt,column,grade,unit,factor,why
+banded iron formation,Superior-Algoma Fe,65,1,173,Fe,53,%,1,Superior and Algoma iron are the two kinds of banded iron formation; Superior-Algoma Fe (Bulletin 1693 p. 228-230)
+bauxite,Karst Bauxite+Laterite- bauxite,163,0,32.4,Al2O3,48,%,0.529261,matter's type spans karst and laterite bauxite: pooled; Karst Bauxite (Bulletin 1693 p. 258-260); Laterite- bauxite (Bulletin 1693 p. 255-257)
+carbonatite,Carbonatite,31,0,50.8,,,,,the same type by name; its grade is the oxides of all the rare earths and matter's chief element is cerium; so the grade is not comparable; Carbonatite (Bulletin 1693 p. 52-53)
+epithermal gold and silver,Comstock,41,0,0.757,Au,7.4,g/t,1,Comstock veins are the gold and silver quartz-adularia veins; the classic epithermal type; Comstock (Bulletin 1693 p. 151-153)
+lode tin,Sn vein,43,0,0.186612,Sn,1.27,%,1,matter's lode tin is the vein tin of Cornwall and Malaya; Sn vein (Bulletin 1693 p. 67-69)
+magmatic nickel sulfide,Komatiitic Ni+Dunitic Ni+Synorogenic-synvol Ni,85,0,3.5,Ni,1,%,1,matter's type spans the three magmatic nickel-copper sulfide types of the data: pooled; Komatiitic Ni (Bulletin 1693 p. 18-23); Dunitic Ni (Bulletin 1693 p. 24-27); Synorogenic-synvol Ni (Bulletin 1693 p. 28-31)
+molybdenum porphyry,Climax Mo+Porphyry Mo; low-F,42,0,102.5,Mo,0.097,%,1,matter's type spans the two molybdenum porphyry types of the data: pooled; Climax Mo (Bulletin 1693 p. 73-75); Porphyry Mo; low-F (Bulletin 1693 p. 120-122)
+nickel laterite,Lateritic Ni,70,1,41,Ni,1.32,%,1,the same type by name; Lateritic Ni (Bulletin 1693 p. 252-254)
+phosphorite,Phosphate-Upwelling+Phosphate-Warm Current,78,0,263.5,P2O5,27.4,%,0.436429,matter's type spans upwelling and warm-current phosphorite: pooled; Phosphate-Upwelling (Bulletin 1693 p. 234-236); Phosphate-Warm Current (Bulletin 1693 p. 237-238)
+podiform chromite,Podiform Cr Major+Podiform Cr Minor,609,1,0.000325,Cr2O3,44,%,0.684203,matter's type spans the major and the minor podiform chromite of the data: pooled; Podiform Cr Major (Bulletin 1693 p. 38-44); Podiform Cr Minor (Bulletin 1693 p. 34-42)
+porphyry copper,Porphyry Cu AK-BC,55,1,116,Cu,0.37,%,1,the one porphyry copper set in the data; it holds the deposits of British Columbia and Alaska only; Porphyry Cu AK-BC (Menzie and Singer 1993; USGS Open-File Report 93-275)
+sediment-hosted copper,Sediment-hosted Cu,58,0,21.8,Cu,2.165,%,1,the same type by name; Sediment-hosted Cu (Bulletin 1693 p. 206-208)
+sedimentary exhalative lead; zinc and silver,Sedimentary exhalative,44,0,17.5,Zn,5.81,%,1,the same type by name; Sedimentary exhalative (Bulletin 1693 p. 212-215)
+silver vein,Creede,27,0,1.376,Ag,121.1,g/t,1,Creede veins are the silver-rich epithermal veins; Creede (Bulletin 1693 p. 146-149)
+unconformity uranium,Unconformity U,36,0,0.433,U3O8,0.415,%,0.848002,the same type by name; Unconformity U (Bulletin 1693 p. 249-250)
+volcanogenic massive sulfide,Kuroko,456,1,1.72,Zn,3.17,%,1,matter's type is worked for zinc; kuroko is the zinc-rich massive sulfide (Cyprus and Besshi are copper's); Kuroko (Bulletin 1693 p. 190-197)
