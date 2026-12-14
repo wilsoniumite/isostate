@@ -126,6 +126,9 @@ fn main() {
         let a = globeland::from_bytes(&std::fs::read(file).unwrap()).expect("an area of this build's format");
         let P = default_params();
         let w = globeland::build(&a, seed, P.W, P.H, P.n_towns, &P.land);
+        let mut h = Fnv::new();
+        write!(h, "{w:?}").unwrap();
+        println!("planet {seed}: the game's land fnv {:016x}, first towns at cells {:?}", h.0, w.town_sites);
         for (name, h) in parts(&w) {
             println!("planet {seed}: part {name} {h:016x}");
         }
