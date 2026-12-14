@@ -1,0 +1,376 @@
+//! The planet's view's cards: its name and what it is doing, the layers, the
+//! factor the heights are drawn by, the timeline of the plates' film, the
+//! legend, and the region picked. In the game's colours (the viewer's
+//! `ui.rs`), terms and numbers on the cards (her language pass of 26 November).
+
+use bevy::prelude::*;
+use bevy::ui::{FocusPolicy, RelativeCursorPosition};
+
+use crate::layers::{self, Layer};
+use crate::{Ask, OverUi, Part, View};
+
+#[derive(Resource, Clone)]
+pub struct UiFont(pub Handle<Font>);
+
+pub const PAPER: Color = Color::srgba(0.99, 0.97, 0.92, 0.93);
+pub const INK: Color = Color::srgb(0.20, 0.17, 0.14);
+pub const MUTED: Color = Color::srgb(0.47, 0.42, 0.36);
+pub const BTN: Color = Color::srgb(0.945, 0.905, 0.82);
+pub const BTN_HOVER: Color = Color::srgb(0.915, 0.86, 0.75);
+pub const BTN_ON: Color = Color::srgb(0.80, 0.70, 0.52);
+
+#[derive(Component)]
+pub(crate) struct LayerButton(Layer);
+
+#[derive(Component, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Act {
+    Taller,
+    Flatter,
+    Rivers,
+    Play,
+    Today,
+    PlayHere,
+    LetGo,
+    GameRegion,
+}
+
+#[derive(Component)]
+pub(crate) struct Title;
+#[derive(Component)]
+pub(crate) struct Status;
+#[derive(Component)]
+pub(crate) struct About;
+#[derive(Component)]
+pub(crate) struct Factor;
+#[derive(Component)]
+pub(crate) struct When;
+#[derive(Component)]
+pub(crate) struct PlayLabel;
+#[derive(Component)]
+pub(crate) struct RiversLabel;
+#[derive(Component)]
+pub(crate) struct TimeBar;
+#[derive(Component)]
+pub(crate) struct TimeMarker;
+#[derive(Component)]
+pub(crate) struct Ticks;
+#[derive(Component)]
+pub(crate) struct LegendRows;
+#[derive(Component)]
+pub(crate) struct LegendTitle;
+#[derive(Component)]
+pub(crate) struct RegionCard;
+#[derive(Component)]
+pub(crate) struct RegionText;
+
+pub fn text(font: &Handle<Font>, s: &str, size: f32, color: Color) -> (Text, TextFont, TextColor) {
+    (Text::new(s), TextFont { font: font.clone().into(), font_size: FontSize::Px(size), ..default() }, TextColor(color))
+}
+
+fn card(node: Node) -> impl Bundle {
+    (Node { border_radius: BorderRadius::all(Val::Px(12.0)), padding: UiRect::axes(Val::Px(14.0), Val::Px(10.0)), ..node }, BackgroundColor(PAPER), Interaction::default(), FocusPolicy::Block, Part)
+}
+
+/// A button: a node that the pointer's press and hover are read on, as the game's are.
+#[derive(Component)]
+pub struct Btn;
+
+fn button(node: Node) -> impl Bundle {
+    (Btn, Interaction::default(), Node { padding: UiRect::axes(Val::Px(10.0), Val::Px(4.0)), border_radius: BorderRadius::all(Val::Px(8.0)), justify_content: JustifyContent::Center, ..node }, BackgroundColor(BTN))
+}
+
+pub(crate) fn spawn(commands: &mut Commands, f: &Handle<Font>) {
+    let at = |top: Option<f32>, left: Option<f32>, right: Option<f32>, bottom: Option<f32>| Node {
+        position_type: PositionType::Absolute,
+        top: top.map_or(Val::Auto, Val::Px),
+        left: left.map_or(Val::Auto, Val::Px),
+        right: right.map_or(Val::Auto, Val::Px),
+        bottom: bottom.map_or(Val::Auto, Val::Px),
+        flex_direction: FlexDirection::Column,
+        row_gap: Val::Px(4.0),
+        ..default()
+    };
+    // the planet's name and what is being done
+    commands.spawn(card(Node { max_width: Val::Px(560.0), ..at(Some(16.0), Some(16.0), None, None) })).with_children(|c| {
+        c.spawn((text(f, "Planet", 30.0, INK), Title));
+        c.spawn((text(f, "", 15.0, MUTED), Status));
+        c.spawn((text(f, "", 15.0, INK), About));
+    });
+    // the layers
+    commands.spawn(card(at(Some(150.0), Some(16.0), None, None))).with_children(|c| {
+        c.spawn(text(f, "Layers", 17.0, INK));
+        for (k, l) in Layer::ALL.iter().enumerate() {
+            c.spawn((button(Node { justify_content: JustifyContent::FlexStart, ..default() }), LayerButton(*l))).with_children(|b| {
+                b.spawn(text(f, &format!("{}  {}", k + 1, l.name()), 15.0, INK));
+            });
+        }
+    });
+    // the heights' factor, the rivers
+    commands.spawn(card(Node { align_items: AlignItems::FlexEnd, ..at(Some(16.0), None, Some(16.0), None) })).with_children(|c| {
+        c.spawn(Node { column_gap: Val::Px(6.0), align_items: AlignItems::Center, ..default() }).with_children(|r| {
+            r.spawn((text(f, "", 15.0, INK), Factor));
+            r.spawn((button(Node::default()), Act::Flatter)).with_children(|b| {
+                b.spawn(text(f, "−", 16.0, INK));
+            });
+            r.spawn((button(Node::default()), Act::Taller)).with_children(|b| {
+                b.spawn(text(f, "+", 16.0, INK));
+            });
+        });
+        c.spawn((button(Node::default()), Act::Rivers)).with_children(|b| {
+            b.spawn((text(f, "Rivers: shown", 15.0, INK), RiversLabel));
+        });
+        c.spawn((button(Node::default()), Act::GameRegion)).with_children(|b| {
+            b.spawn(text(f, "The game's region", 15.0, INK));
+        });
+    });
+    // the region picked
+    commands.spawn((card(Node { display: Display::None, width: Val::Px(360.0), ..at(Some(190.0), None, Some(16.0), None) }), RegionCard)).with_children(|c| {
+        c.spawn((text(f, "", 15.0, INK), RegionText));
+        c.spawn(Node { column_gap: Val::Px(8.0), margin: UiRect::top(Val::Px(6.0)), ..default() }).with_children(|r| {
+            r.spawn((button(Node::default()), Act::PlayHere)).with_children(|b| {
+                b.spawn(text(f, "Play here", 16.0, INK));
+            });
+            r.spawn((button(Node::default()), Act::LetGo)).with_children(|b| {
+                b.spawn(text(f, "Let go", 16.0, INK));
+            });
+        });
+    });
+    // the legend
+    commands.spawn(card(Node { min_width: Val::Px(220.0), ..at(None, None, Some(16.0), Some(96.0)) })).with_children(|c| {
+        c.spawn((text(f, "", 16.0, INK), LegendTitle));
+        c.spawn((Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(2.0), ..default() }, LegendRows));
+    });
+    // the timeline
+    commands.spawn(card(Node { flex_direction: FlexDirection::Row, align_items: AlignItems::Center, column_gap: Val::Px(12.0), ..at(None, Some(16.0), Some(16.0), Some(16.0)) })).with_children(|c| {
+        c.spawn((button(Node { width: Val::Px(70.0), ..default() }), Act::Play)).with_children(|b| {
+            b.spawn((text(f, "Play", 16.0, INK), PlayLabel));
+        });
+        c.spawn(Node { flex_direction: FlexDirection::Column, flex_grow: 1.0, row_gap: Val::Px(4.0), ..default() }).with_children(|col| {
+            col.spawn((text(f, "", 15.0, INK), When));
+            col.spawn((
+                Node { height: Val::Px(18.0), width: Val::Percent(100.0), border_radius: BorderRadius::all(Val::Px(6.0)), ..default() },
+                BackgroundColor(BTN),
+                Interaction::default(),
+                RelativeCursorPosition::default(),
+                TimeBar,
+            ))
+            .with_children(|bar| {
+                bar.spawn((Node { position_type: PositionType::Absolute, width: Val::Percent(100.0), height: Val::Percent(100.0), ..default() }, Ticks));
+                bar.spawn((Node { position_type: PositionType::Absolute, width: Val::Px(6.0), height: Val::Px(24.0), top: Val::Px(-3.0), left: Val::Percent(0.0), border_radius: BorderRadius::all(Val::Px(3.0)), ..default() }, BackgroundColor(INK), TimeMarker));
+            });
+        });
+        c.spawn((button(Node::default()), Act::Today)).with_children(|b| {
+            b.spawn(text(f, "Today", 16.0, INK));
+        });
+    });
+    // how to work it
+    commands.spawn((Node { ..at(None, Some(20.0), None, Some(92.0)) }, Part)).with_children(|c| {
+        c.spawn(text(f, "drag to turn · wheel to zoom · click today's globe to pick a region · 1-9 layers · [ ] heights · Space the film", 14.0, Color::srgba(0.9, 0.9, 0.9, 0.75)));
+    });
+}
+
+/// Whether the pointer is over a card, so that a drag there does not turn the globe.
+pub(crate) fn over_ui(mut over: ResMut<OverUi>, q: Query<&Interaction, With<Part>>, buttons: Query<&Interaction, With<Btn>>) {
+    over.0 = q.iter().chain(buttons.iter()).any(|i| *i != Interaction::None);
+}
+
+#[allow(clippy::type_complexity)]
+pub(crate) fn buttons(
+    ask: Res<Ask>,
+    view: Option<ResMut<View>>,
+    mut orbit: ResMut<crate::Orbit>,
+    layers_q: Query<(&Interaction, &LayerButton), Changed<Interaction>>,
+    acts: Query<(&Interaction, &Act), Changed<Interaction>>,
+    mut colours: Query<(&Interaction, &mut BackgroundColor, Option<&LayerButton>), With<Btn>>,
+) {
+    let Some(mut view) = view else { return };
+    for (i, l) in &layers_q {
+        if *i == Interaction::Pressed {
+            crate::set_layer(&mut view, l.0);
+        }
+    }
+    for (i, a) in &acts {
+        if *i != Interaction::Pressed {
+            continue;
+        }
+        match a {
+            Act::Taller => crate::step_factor(&mut view, 1),
+            Act::Flatter => crate::step_factor(&mut view, -1),
+            Act::Rivers => {
+                view.rivers = !view.rivers;
+                view.redo.lines = true;
+            }
+            Act::Play => crate::play(&mut view),
+            Act::Today => {
+                let t = view.today();
+                crate::set_time(&mut view, t);
+            }
+            Act::PlayHere => crate::play_here(&ask, &mut view),
+            Act::LetGo => {
+                view.region = None;
+                view.redo.lines = true;
+            }
+            Act::GameRegion => {
+                if let Some((la, lo)) = view.globe.as_ref().and_then(|g| g.home) {
+                    orbit.to = (la as f32, lo as f32, orbit.to.2.min(1.9));
+                    let t = view.today();
+                    crate::set_time(&mut view, t);
+                }
+            }
+        }
+    }
+    let layer = view.layer;
+    for (i, mut bg, l) in &mut colours {
+        let on = l.is_some_and(|l| l.0 == layer);
+        bg.0 = match i {
+            Interaction::Pressed => BTN_ON,
+            Interaction::Hovered => BTN_HOVER,
+            Interaction::None if on => BTN_ON,
+            Interaction::None => BTN,
+        };
+    }
+}
+
+/// A click or drag on the timeline's bar puts the film there.
+pub(crate) fn timeline_click(view: Option<ResMut<View>>, q: Query<(&Interaction, &RelativeCursorPosition), With<TimeBar>>) {
+    let Some(mut view) = view else { return };
+    for (i, rel) in &q {
+        if *i != Interaction::Pressed {
+            continue;
+        }
+        let Some(n) = rel.normalized else { continue };
+        let t = ((n.x + 0.5).clamp(0.0, 1.0) * view.today() * 2.0).round() / 2.0;
+        crate::set_time(&mut view, t);
+    }
+}
+
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
+pub(crate) fn texts(
+    mut commands: Commands,
+    ask: Res<Ask>,
+    view: Option<Res<View>>,
+    font: Res<UiFont>,
+    mut q: ParamSet<(
+        Query<&mut Text, With<Title>>,
+        Query<&mut Text, With<Status>>,
+        Query<&mut Text, With<About>>,
+        Query<&mut Text, With<Factor>>,
+        Query<&mut Text, With<When>>,
+        Query<&mut Text, With<PlayLabel>>,
+        Query<&mut Text, With<RiversLabel>>,
+        Query<&mut Text, With<RegionText>>,
+    )>,
+    mut marker: Query<&mut Node, (With<TimeMarker>, Without<RegionCard>)>,
+    mut region: Query<&mut Node, (With<RegionCard>, Without<TimeMarker>)>,
+    ticks: Query<(Entity, Option<&Children>), With<Ticks>>,
+) {
+    let Some(view) = view else { return };
+    let set = |t: &mut Text, s: String| {
+        if t.0 != s {
+            t.0 = s;
+        }
+    };
+    for mut t in &mut q.p0() {
+        set(&mut t, format!("Planet {}{}", ask.seed, if ask.experimental { ", experimental rules" } else { "" }));
+    }
+    for mut t in &mut q.p1() {
+        set(&mut t, view.said.clone());
+    }
+    let about = view.globe.as_ref().map(|g| format!("{:.0} km to its middle · {:.0}% land · {} eras of {:.0} million years", g.radius_km, 100.0 * g.land_share(), g.eras, g.era_myr)).unwrap_or_default();
+    for mut t in &mut q.p2() {
+        set(&mut t, about.clone());
+    }
+    for mut t in &mut q.p3() {
+        set(&mut t, format!("Heights drawn ×{}", view.factor));
+    }
+    let when = view.when();
+    for mut t in &mut q.p4() {
+        set(&mut t, when.clone());
+    }
+    for mut t in &mut q.p5() {
+        set(&mut t, if view.playing { "Pause".into() } else { "Play".into() });
+    }
+    for mut t in &mut q.p6() {
+        set(&mut t, if view.rivers { "Rivers: shown".into() } else { "Rivers: hidden".into() });
+    }
+    let region_words = view.region.as_ref().map(|r| {
+        let mut s = match &r.area {
+            Some(a) => {
+                let (la, lo) = (a.lat.to_degrees(), a.lon.to_degrees());
+                let mut s = format!("Region at {}", place(la, lo));
+                let moved = (la - r.asked.0).abs() > 0.05 || (lo - r.asked.1).abs() > 0.05;
+                if moved {
+                    s.push_str(&format!("\nmoved from {} to have land and sea", place(r.asked.0, r.asked.1)));
+                }
+                s
+            }
+            None => "No region here".into(),
+        };
+        for f in &r.facts {
+            s.push('\n');
+            s.push_str(f);
+        }
+        s
+    });
+    for mut t in &mut q.p7() {
+        set(&mut t, region_words.clone().unwrap_or_default());
+    }
+    for mut n in &mut region {
+        let d = if region_words.is_some() && view.at_today() { Display::Flex } else { Display::None };
+        if n.display != d {
+            n.display = d;
+        }
+    }
+    let today = view.today().max(1.0);
+    for mut n in &mut marker {
+        n.left = Val::Percent(100.0 * view.time / today);
+    }
+    // a tick at every era's end, and a wider one for today as worn
+    for (e, kids) in &ticks {
+        let want = view.film.as_ref().map_or(0, |f| f.frames.len() + 1);
+        if kids.map_or(0, |k| k.len()) == want {
+            continue;
+        }
+        commands.entity(e).despawn_children();
+        commands.entity(e).with_children(|c| {
+            for k in 0..want {
+                let x = 100.0 * k as f32 / today;
+                c.spawn((Node { position_type: PositionType::Absolute, left: Val::Percent(x), width: Val::Px(2.0), height: Val::Percent(100.0), ..default() }, BackgroundColor(MUTED.with_alpha(0.6))));
+            }
+        });
+        let _ = &font;
+    }
+}
+
+/// A place in degrees, as an atlas writes it.
+pub fn place(la: f64, lo: f64) -> String {
+    format!("{:.1}°{} {:.1}°{}", la.abs(), if la >= 0.0 { "N" } else { "S" }, lo.abs(), if lo >= 0.0 { "E" } else { "W" })
+}
+
+/// The legend, laid again when the layer changes.
+pub(crate) fn legend(mut commands: Commands, view: Option<ResMut<View>>, font: Res<UiFont>, rows: Query<Entity, With<LegendRows>>, mut title: Query<&mut Text, With<LegendTitle>>, mut last: Local<Option<Layer>>) {
+    let Some(mut view) = view else { return };
+    let Some(g) = view.globe.clone() else { return };
+    // (in the past the film draws only the height and the plates)
+    let shown = if view.at_today() || view.layer.in_the_past() { view.layer } else { Layer::Height };
+    if !view.redo.legend && *last == Some(shown) {
+        return;
+    }
+    view.redo.legend = false;
+    *last = Some(shown);
+    for mut t in &mut title {
+        t.0 = shown.name();
+    }
+    let f = &font.0;
+    for e in &rows {
+        commands.entity(e).despawn_children();
+        commands.entity(e).with_children(|c| {
+            for (colour, words) in layers::legend(&g, shown) {
+                c.spawn(Node { column_gap: Val::Px(8.0), align_items: AlignItems::Center, ..default() }).with_children(|r| {
+                    r.spawn((Node { width: Val::Px(14.0), height: Val::Px(14.0), border_radius: BorderRadius::all(Val::Px(3.0)), ..default() }, BackgroundColor(Color::srgb_u8(colour[0], colour[1], colour[2]))));
+                    r.spawn(text(f, &words, 14.0, INK));
+                });
+            }
+        });
+    }
+}

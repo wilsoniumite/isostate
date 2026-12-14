@@ -30,8 +30,13 @@ good (`--good copper`).
 
 `data/elements.csv` (92 elements), `data/compounds.csv` (formation enthalpies and entropies),
 `data/minerals.csv`, `data/deposits.toml`, `data/potentials.csv` (electrode potentials),
-`data/history.csv` and `data/prices.csv` (history's dates and prices, rulers only). Each file's head
-names its sources; every row carries its source code.
+`data/history.csv` and `data/prices.csv` (history's dates and prices, rulers only), and
+`data/inventions.toml` (inventions and the ways they open). Each file's head names its sources; every
+row carries its source code. Every row of these and of `data/materials.toml` also carries a read mark:
+`~` if no source has been opened for it yet, else what reading it against an open source found
+(`confirmed`, `corrected`, `held`, `source-wrong` or `unchecked`, with the witnesses' codes). Each
+head counts its marks, and a test holds the counts to the rows. `data/SOURCES.md` lists the witnesses
+and their terms; `docs/designs/matter-sources.md` gives what the reading found.
 
 ## Stage 2: principles
 

@@ -707,8 +707,9 @@ pub fn cache_path(seed: u64, g: &GlobeParams) -> Result<PathBuf, String> {
 }
 
 /// The start of the name of every file that keeps a region of this planet:
-/// `planet-7-873c31272021cc03`.
-fn planet_name(seed: u64, g: &GlobeParams) -> Result<String, String> {
+/// `planet-7-873c31272021cc03`. The planet's own view keeps its globe under
+/// it too (`planet-7-873c31272021cc03.globe`, `isostate-planet`).
+pub fn planet_name(seed: u64, g: &GlobeParams) -> Result<String, String> {
     let s = g.settings()?;
     let key = format!("{FORMAT} {} {seed} {}", env!("CARGO_PKG_VERSION"), serde_json::to_string(&s).map_err(|e| e.to_string())?);
     Ok(format!("planet-{seed}-{:016x}", fnv(key.as_bytes(), FNV0)))
@@ -926,11 +927,32 @@ fn make_in_turn(seed: u64, s: &Settings, at: Option<(f64, f64)>, turn: &Turn, pl
     };
     let (p, w) = (&pw.0, &pw.1);
     isostate_globe::progress::say("the played area");
-    let a = chosen(p, w, at).ok_or_else(|| format!("planet {seed} has no area of 240 by 168 km that is half land"))?;
-    let f = flat::hand_over(p, w, &a, &Frame::CORE_GLOBE);
-    let out = Area::from_flat(p, w, &f);
+    let out = lay_flat(seed, p, w, at)?;
     isostate_globe::progress::say("made");
     Ok(out)
+}
+
+/// The region of a worn planet laid flat on the core's grid: where the game
+/// puts it (`at` None) or with its middle at `at` (`chosen`).
+fn lay_flat(seed: u64, p: &isostate_globe::Planet, w: &Worn, at: Option<(f64, f64)>) -> Result<Area, String> {
+    let a = chosen(p, w, at).ok_or_else(|| format!("planet {seed} has no area of 240 by 168 km that is half land"))?;
+    let f = flat::hand_over(p, w, &a, &Frame::CORE_GLOBE);
+    Ok(Area::from_flat(p, w, &f))
+}
+
+/// Lay the region `g` asks for (`GlobeParams::at`) flat on a planet already
+/// made and worn, and keep it, with the whole planet's views beside it, as
+/// `area` would have made and kept them: the planet's own view does this for
+/// a region picked on its globe, so that the game begun there opens at once.
+pub fn keep_region(seed: u64, g: &GlobeParams, p: &isostate_globe::Planet, w: &Worn) -> Result<(), String> {
+    let a = lay_flat(seed, p, w, g.at())?;
+    keep(seed, g, &a)?;
+    let name = planet_name(seed, g)?;
+    let _ = write_bytes(&cache_dir().join(format!("{name}.views")), &views_to_bytes(&Views::of(p, w)));
+    if CACHE_DIR.lock().ok().is_some_and(|d| d.is_some()) {
+        prune(&cache_dir(), PLANETS_KEPT);
+    }
+    Ok(())
 }
 
 // ------------------------------------------------------------------ the planet in hand
@@ -1036,19 +1058,29 @@ pub const REGION_SEA: f64 = 0.02;
 /// ground as the search reads it (ice on it counted as land). None where no
 /// place on the planet will do.
 pub fn chosen(p: &isostate_globe::Planet, w: &Worn, at: Option<(f64, f64)>) -> Option<isostate_globe::area::Area> {
-    use isostate_globe::area::Area as Frame;
-    let Some((lat, lon)) = at else {
+    let Some(at) = at else {
         return flat::played(p, w).map(|(a, _)| a);
     };
-    let r = w.climate.grid.radius_km;
+    let land = |q: isostate_globe::grid::V3| {
+        let c = w.grid.cell_of(q);
+        w.height_m[c] + w.ice(c) > 0.0
+    };
+    chosen_by(&land, w.climate.grid.radius_km, at)
+}
+
+/// `chosen` for a region put at `at`, the land read by `land` (whether a
+/// point of the sphere is land, ice counted as land) on a planet of
+/// `radius_km`: the planet's own view runs it on the land it keeps, so that
+/// the region it outlines is the one the game will play.
+pub fn chosen_by(land: &dyn Fn(isostate_globe::grid::V3) -> bool, radius_km: f64, at: (f64, f64)) -> Option<isostate_globe::area::Area> {
+    use isostate_globe::area::Area as Frame;
+    let (lat, lon) = at;
+    let r = radius_km;
     let frame = |la: f64, lo: f64| Frame { lat: la.to_radians(), lon: lo.to_radians(), ns_km: flat::AREA_NS_KM, ew_km: flat::AREA_EW_KM, radius_km: r };
     let land_share = |a: &Frame| {
         let pts = a.lattice(8.0);
-        let land = pts.iter().filter(|&&(_, _, q)| {
-            let c = w.grid.cell_of(q);
-            w.height_m[c] + w.ice(c) > 0.0
-        });
-        land.count() as f64 / pts.len().max(1) as f64
+        let on = pts.iter().filter(|&&(_, _, q)| land(q));
+        on.count() as f64 / pts.len().max(1) as f64
     };
     let fits = |a: &Frame| {
         let l = land_share(a);

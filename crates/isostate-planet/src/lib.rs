@@ -1,0 +1,1089 @@
+//! The planet's own view: the planet tier of her notes of 10 December 2026
+//! (matter, planets and games, each with a view of its own) and the globe
+//! screen of the globe's stage 6 (docs/BACKLOG.md, "A globe of our own",
+//! and her note of 11 December on a planet creator).
+//!
+//! A globe turned in the hand, its heights drawn taller by a stated factor
+//! (her rule of 10 December: the core true, the view exaggerates); layers of
+//! the ground, height, climate, rock, riches, plates, the crust's age and
+//! ice; the plates' film from the planet's start to today on a timeline;
+//! and a region picked by a click, outlined as the game will play it
+//! (`globeland::chosen_by`), with Play here.
+//!
+//! It is a plugin (`PlanetPlugin`) that owns nothing of its host but what it
+//! spawns (`Part`), so that the game's window can take it in as a screen of
+//! its own (one window, docs/backlog/for-lexi.md, 6); until then it runs as a
+//! program of its own (`run`, `src/main.rs`).
+//!
+//! The planet is made on a thread, as the game makes it (`isostate_globe::make`
+//! and `wear`, the same settings, so the same planet to the bit): about a
+//! minute, the plates' film shown as soon as the plates are done, while the
+//! rivers wear the land. What the view draws is then kept beside the game's
+//! planets (`globe::keep`), so a planet seen before opens at once.
+
+// Bevy 0.20 marks `Interaction` as on its way out, for picking's `Hovered` and
+// `Pressed`; the game's cards are read by it still, and so are these.
+#![allow(deprecated)]
+
+pub mod globe;
+pub mod layers;
+pub mod mesh;
+mod shots;
+mod ui;
+
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex, mpsc};
+use std::time::Instant;
+
+use bevy::app::ScheduleRunnerPlugin;
+use bevy::camera::RenderTarget;
+use bevy::input::mouse::{AccumulatedMouseMotion, AccumulatedMouseScroll, MouseScrollUnit};
+use bevy::prelude::*;
+use bevy::render::render_resource::{TextureFormat, TextureUsages};
+use bevy::window::{ExitCondition, PrimaryWindow, WindowResolution};
+use bevy::winit::WinitPlugin;
+use isostate_core::globeland::{self, GlobeParams};
+use isostate_globe::area::Area as Frame;
+use isostate_globe::grid::from_lat_lon;
+use isostate_globe::{Grid, Planet, Worn};
+use rayon::prelude::*;
+
+use globe::{Film, Globe};
+use layers::Layer;
+
+/// The game's own letters (the viewer's `assets/fonts`): until the shared
+/// interface crate is taken out (`isostate-ui`), read from beside the viewer.
+pub static FREDOKA: &[u8] = include_bytes!("../../isostate-viewer/assets/fonts/Fredoka.ttf");
+
+/// What to show: a planet by its number and the globe's knobs.
+#[derive(Resource, Clone, Debug)]
+pub struct Ask {
+    pub seed: u64,
+    /// The knobs turned, on the game's land (the lowland's arm, `arcshore`,
+    /// on since 14 December 2026); the region's place is not read from it.
+    pub globe: GlobeParams,
+    /// The game's experimental rules (`experimental.rs`): a game begun from
+    /// here is begun under them. No line of the set is the land's, so the
+    /// planet is the game's own either way.
+    pub experimental: bool,
+    /// Make the planet again, though its globe is kept.
+    pub fresh: bool,
+}
+
+impl Ask {
+    pub fn new(seed: u64) -> Ask {
+        Ask { seed, globe: GlobeParams::game(), experimental: false, fresh: false }
+    }
+
+    /// The planet's name, as the game keeps its regions under it.
+    pub fn name(&self) -> Result<String, String> {
+        globeland::planet_name(self.seed, &self.globe)
+    }
+
+    /// The words that begin a game on this planet with its region at `at`,
+    /// as the game's command line takes them.
+    pub fn game_args(&self, at: Option<(f64, f64)>) -> Vec<String> {
+        let mut island: Vec<String> = self.globe.knobs.iter().map(|(k, v)| format!("{k}={v}")).collect();
+        if let Some((la, lo)) = at {
+            island.push(format!("lat={}", round_to(la, 3)));
+            island.push(format!("lon={}", round_to(lo, 3)));
+        }
+        let mut args = vec!["--seed".to_string(), self.seed.to_string()];
+        if !island.is_empty() {
+            args.extend(["--island".to_string(), island.join(",")]);
+        }
+        if self.experimental {
+            args.push("--experimental".to_string());
+        }
+        args
+    }
+}
+
+fn round_to(x: f64, places: i32) -> f64 {
+    let k = 10f64.powi(places);
+    (x * k).round() / k
+}
+
+/// A planet made and worn, held while the view is open, so that a region
+/// picked on it is laid flat and kept for the game at once.
+pub type Whole = Arc<(Planet, Worn)>;
+
+enum Made {
+    /// The plates are done: their film, while the rivers wear the land.
+    Film(Film),
+    /// Everything the view draws; the planet itself where it was made here.
+    Globe(Box<Globe>, Option<Whole>),
+    Failed(String),
+}
+
+/// The planet's making, on a thread of its own.
+#[derive(Resource)]
+struct Making {
+    rx: Mutex<mpsc::Receiver<Made>>,
+    began: Instant,
+    done: bool,
+    /// Whether it is being made (and not read from where it was kept).
+    making: bool,
+}
+
+fn start_making(ask: &Ask) -> Making {
+    let (tx, rx) = mpsc::channel();
+    let ask = ask.clone();
+    let file = ask.name().map(|n| globe::path(&globeland::cache_dir(), &n));
+    let kept = !ask.fresh && file.as_ref().is_ok_and(|f| f.is_file());
+    let _ = std::thread::Builder::new().name("the planet".into()).spawn(move || {
+        if kept && let Ok(f) = &file && let Some(g) = globe::read(f) {
+            let _ = tx.send(Made::Globe(Box::new(g), None));
+            return;
+        }
+        let s = match ask.globe.settings() {
+            Ok(s) => s,
+            Err(e) => {
+                let _ = tx.send(Made::Failed(e));
+                return;
+            }
+        };
+        isostate_globe::progress::say("the plates");
+        let p = isostate_globe::make(ask.seed, &s);
+        let _ = tx.send(Made::Film(Film::of(&p)));
+        isostate_globe::progress::say("the rivers' wear");
+        let w = isostate_globe::wear(&p);
+        isostate_globe::progress::say("the game's region");
+        let home = isostate_globe::flat::played(&p, &w).map(|(a, _)| (a.lat.to_degrees(), a.lon.to_degrees()));
+        isostate_globe::progress::say("the globe");
+        let g = Globe::of(&p, &w, home);
+        if let Ok(f) = &file
+            && let Err(e) = globe::keep(f, &g)
+        {
+            eprintln!("the planet's globe was not kept in {}: {e}", f.display());
+        }
+        let _ = tx.send(Made::Globe(Box::new(g), Some(Arc::new((p, w)))));
+    });
+    Making { rx: Mutex::new(rx), began: Instant::now(), done: false, making: !kept }
+}
+
+/// What has to be laid again.
+#[derive(Default, Clone, Copy)]
+struct Redo {
+    colours: bool,
+    relief: bool,
+    film: bool,
+    lines: bool,
+    legend: bool,
+}
+
+impl Redo {
+    fn all() -> Redo {
+        Redo { colours: true, relief: true, film: true, lines: true, legend: true }
+    }
+}
+
+/// A region picked on the globe.
+#[derive(Clone, Debug)]
+pub struct Region {
+    /// Where the click put it, degrees north and east.
+    pub asked: (f64, f64),
+    /// The region the game will play: there, or moved to the nearest place
+    /// with land and sea (`globeland::chosen_by`); None where none will do.
+    pub area: Option<Frame>,
+    /// What it holds, a few lines.
+    pub facts: Vec<String>,
+}
+
+/// What the view shows.
+#[derive(Resource)]
+pub struct View {
+    pub globe: Option<Arc<Globe>>,
+    pub film: Option<Arc<Film>>,
+    whole: Option<Whole>,
+    pub layer: Layer,
+    pub factor: f32,
+    /// Where on the timeline: 0 the planet's start, each whole number the
+    /// end of an era, the film's last frame the plates' today; one past it,
+    /// the land as the rivers and the ice wore it (`today`).
+    pub time: f32,
+    pub playing: bool,
+    pub rivers: bool,
+    pub region: Option<Region>,
+    /// What the planet's making last said, or what went wrong.
+    pub said: String,
+    redo: Redo,
+    /// Whether the film has been shown through once while the planet was made.
+    played_once: bool,
+}
+
+impl View {
+    fn new() -> View {
+        View {
+            globe: None,
+            film: None,
+            whole: None,
+            layer: Layer::Ground,
+            factor: mesh::FACTOR_DEFAULT,
+            time: 0.0,
+            playing: false,
+            rivers: true,
+            region: None,
+            said: String::new(),
+            redo: Redo::default(),
+            played_once: false,
+        }
+    }
+
+    /// The timeline's end: the land as worn today.
+    pub fn today(&self) -> f32 {
+        self.film.as_ref().map_or(0.0, |f| f.frames.len() as f32)
+    }
+
+    /// Whether the worn land is shown, and not a frame of the film.
+    pub fn at_today(&self) -> bool {
+        self.globe.is_some() && self.time >= self.today() - 0.001
+    }
+
+    /// The words for a place on the timeline.
+    pub fn when(&self) -> String {
+        let Some(f) = &self.film else { return String::new() };
+        if self.time >= self.today() - 0.001 {
+            return "Today, worn by the rivers and the ice".into();
+        }
+        // the frame on screen: each is held through the middle of its stretch (`draw_film`)
+        let shown = (self.time + 0.5).floor().min(f.frames.len() as f32 - 1.0);
+        let ago = (f.frames.len() as f32 - 1.0 - shown).max(0.0) as f64 * f.era_myr;
+        let era = shown as usize;
+        if ago < 0.5 {
+            "Today, as the plates left it, before the rivers and the ice".into()
+        } else if era == 0 {
+            format!("{} million years ago: the planet's start", ago.round() as i64)
+        } else {
+            format!("{} million years ago: the end of era {era} of {}", ago.round() as i64, f.frames.len() - 1)
+        }
+    }
+}
+
+/// Everything the planet's view spawns, so that leaving it takes it all away.
+#[derive(Component)]
+pub struct Part;
+
+#[derive(Component)]
+struct TodayFace;
+
+#[derive(Component)]
+struct FilmFace;
+
+#[derive(Component)]
+struct Rivers;
+
+#[derive(Component, Clone, Copy, PartialEq, Eq)]
+enum Outline {
+    /// Where the game puts the region.
+    Home,
+    /// Where it was picked.
+    Picked,
+}
+
+#[derive(Component)]
+pub struct PlanetCam;
+
+/// The meshes' handles and what the film reads its grid by.
+#[derive(Resource, Default)]
+struct Handles {
+    today: Vec<Handle<Mesh>>,
+    film: Vec<Handle<Mesh>>,
+    film_stencils: Vec<([u32; 4], [f32; 4])>,
+    ground: Handle<StandardMaterial>,
+    lines: Handle<StandardMaterial>,
+    rivers: Option<Handle<Mesh>>,
+    outlines: Vec<(Outline, Handle<Mesh>)>,
+}
+
+/// The camera, turned round the planet: where it looks from, and how far.
+#[derive(Resource, Clone, Copy)]
+pub struct Orbit {
+    /// Degrees north and east of the point it looks down on.
+    pub lat: f32,
+    pub lon: f32,
+    /// Its distance from the planet's middle, in planet radii.
+    pub dist: f32,
+    /// Where it is going: it eases there.
+    pub to: (f32, f32, f32),
+}
+
+impl Orbit {
+    fn at(lat: f32, lon: f32, dist: f32) -> Orbit {
+        Orbit { lat, lon, dist, to: (lat, lon, dist) }
+    }
+
+    fn transform(&self) -> Transform {
+        let p = mesh::to_bevy(from_lat_lon((self.lat as f64).to_radians(), (self.lon as f64).to_radians())) * self.dist;
+        Transform::from_translation(p).looking_at(Vec3::ZERO, Vec3::Y)
+    }
+}
+
+pub const DIST_MIN: f32 = 1.12;
+pub const DIST_MAX: f32 = 6.0;
+
+/// The pointer's press: where it went down, and whether it has moved enough
+/// to be a turn of the globe and not a click on it.
+#[derive(Resource, Default)]
+struct Press {
+    down: Option<Vec2>,
+    turned: bool,
+}
+
+/// Whether the pointer is over the view's cards.
+#[derive(Resource, Default)]
+pub struct OverUi(pub bool);
+
+/// The planet's view as a plugin. It does nothing until an `Ask` is put in
+/// the world; then it makes or reads the planet and draws it.
+pub struct PlanetPlugin;
+
+impl Plugin for PlanetPlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<Handles>()
+            .init_resource::<Press>()
+            .init_resource::<OverUi>()
+            .add_systems(Update, (enter, receive, ui::over_ui, input, ui::buttons, ui::timeline_click, advance, draw_today, draw_film, draw_lines, ease_camera, ui::texts, ui::legend).chain().run_if(resource_exists::<Ask>));
+    }
+}
+
+/// The first frame with an `Ask`: the camera, the light, the cards, and the
+/// planet's making begun.
+fn enter(mut commands: Commands, ask: Res<Ask>, view: Option<Res<View>>, mut fonts: ResMut<Assets<Font>>, mut handles: ResMut<Handles>, mut mats: ResMut<Assets<StandardMaterial>>, target: Option<Res<shots::Target>>) {
+    if view.is_some() {
+        return;
+    }
+    let font = fonts.add(Font::from_bytes(FREDOKA.to_vec()));
+    commands.insert_resource(ui::UiFont(font.clone()));
+    let orbit = Orbit::at(20.0, 0.0, 3.2);
+    let mut cam = commands.spawn((
+        Part,
+        PlanetCam,
+        Camera3d::default(),
+        Msaa::Sample4,
+        Projection::Perspective(PerspectiveProjection { fov: 30f32.to_radians(), near: 0.01, far: 100.0, ..default() }),
+        orbit.transform(),
+        IsDefaultUiCamera,
+    ));
+    if let Some(t) = &target {
+        cam.insert(RenderTarget::Image(t.0.clone().into()));
+    }
+    // the light comes from over the viewer's left shoulder, wherever the globe is turned
+    cam.with_children(|c| {
+        c.spawn((DirectionalLight { illuminance: 9_000.0, shadow_maps_enabled: false, ..default() }, Transform::default().looking_to(Vec3::new(0.55, -0.45, -1.0), Vec3::Y)));
+    });
+    commands.insert_resource(GlobalAmbientLight { color: Color::srgb(0.85, 0.88, 1.0), brightness: 700.0, ..default() });
+    commands.insert_resource(ClearColor(Color::srgb(0.035, 0.04, 0.06)));
+    commands.insert_resource(orbit);
+    handles.ground = mats.add(StandardMaterial { base_color: Color::WHITE, perceptual_roughness: 0.92, reflectance: 0.15, ..default() });
+    handles.lines = mats.add(StandardMaterial { base_color: Color::WHITE, unlit: true, ..default() });
+    ui::spawn(&mut commands, &font);
+    let mut v = View::new();
+    v.said = "the planet: looking for it".into();
+    commands.insert_resource(v);
+    commands.insert_resource(start_making(&ask));
+}
+
+/// What the planet's making has sent: the film first, then the globe.
+fn receive(mut commands: Commands, making: Option<ResMut<Making>>, view: Option<ResMut<View>>, mut handles: ResMut<Handles>, mut meshes: ResMut<Assets<Mesh>>, mut orbit: ResMut<Orbit>) {
+    let (Some(mut making), Some(mut view)) = (making, view) else { return };
+    if making.done {
+        return;
+    }
+    let got: Vec<Made> = making.rx.lock().map(|rx| rx.try_iter().collect()).unwrap_or_default();
+    for m in got {
+        match m {
+            Made::Film(f) => {
+                let f = Arc::new(f);
+                spawn_film(&mut commands, &mut handles, &mut meshes, &f);
+                view.film = Some(f);
+                view.time = 0.0;
+                view.playing = true;
+                view.redo.film = true;
+            }
+            Made::Globe(g, whole) => {
+                let g = Arc::new(*g);
+                if view.film.is_none() {
+                    let f = Arc::new(g.film.clone());
+                    spawn_film(&mut commands, &mut handles, &mut meshes, &f);
+                    view.film = Some(f);
+                }
+                spawn_today(&mut commands, &mut handles, &mut meshes, &g);
+                // a planet read back opens on today; one made here plays its film through first
+                if !making.making || view.played_once {
+                    view.time = view.today();
+                    view.playing = false;
+                }
+                if let Some((la, lo)) = g.home {
+                    *orbit = Orbit { to: (la as f32, lo as f32, orbit.to.2), ..*orbit };
+                }
+                view.globe = Some(g);
+                view.whole = whole;
+                view.redo = Redo::all();
+                making.done = true;
+                view.said = if making.making { format!("made in {:.0} s", making.began.elapsed().as_secs_f32()) } else { "read from where it was kept".into() };
+            }
+            Made::Failed(e) => {
+                view.said = format!("the planet could not be made: {e}");
+                making.done = true;
+            }
+        }
+    }
+    if !making.done {
+        let now = isostate_globe::progress::now();
+        view.said = format!("making the planet: {}, {:.0} s", if now.is_empty() { "starting".into() } else { now }, making.began.elapsed().as_secs_f32());
+    }
+}
+
+fn spawn_today(commands: &mut Commands, handles: &mut Handles, meshes: &mut Assets<Mesh>, g: &Globe) {
+    let n = g.n;
+    let s = globe::side(n);
+    handles.today = (0..6)
+        .map(|f| {
+            let blank = vec![[0.5, 0.5, 0.5, 1.0]; s * s];
+            let pos = mesh::positions(n, f, &|_| 1.0);
+            let h = meshes.add(mesh::face(n, f, pos, blank));
+            commands.spawn((Part, TodayFace, Mesh3d(h.clone()), MeshMaterial3d(handles.ground.clone()), Transform::default(), Visibility::Hidden));
+            h
+        })
+        .collect();
+    let rivers = meshes.add(mesh::lines(Vec::new(), Vec::new()));
+    commands.spawn((Part, Rivers, Mesh3d(rivers.clone()), MeshMaterial3d(handles.lines.clone()), Transform::default(), Visibility::Hidden));
+    handles.rivers = Some(rivers);
+    handles.outlines.clear();
+    for o in [Outline::Home, Outline::Picked] {
+        let h = meshes.add(mesh::lines(Vec::new(), Vec::new()));
+        commands.spawn((Part, o, Mesh3d(h.clone()), MeshMaterial3d(handles.lines.clone()), Transform::default(), Visibility::Hidden));
+        handles.outlines.push((o, h));
+    }
+}
+
+fn spawn_film(commands: &mut Commands, handles: &mut Handles, meshes: &mut Assets<Mesh>, f: &Film) {
+    let n = f.n;
+    let s = globe::side(n);
+    let grid = Grid::new(n, 1.0);
+    handles.film_stencils = (0..globe::points(n))
+        .into_par_iter()
+        .map(|v| {
+            let (face, rem) = (v / (s * s), v % (s * s));
+            grid.stencil(globe::vertex(n, face, rem % s, rem / s))
+        })
+        .collect();
+    handles.film = (0..6)
+        .map(|face| {
+            let pos = mesh::positions(n, face, &|_| 1.0);
+            let h = meshes.add(mesh::face(n, face, pos, vec![[0.5, 0.5, 0.5, 1.0]; s * s]));
+            commands.spawn((Part, FilmFace, Mesh3d(h.clone()), MeshMaterial3d(handles.ground.clone()), Transform::default()));
+            h
+        })
+        .collect();
+}
+
+/// The pointer and the keys: the globe turned and zoomed, a region picked,
+/// the layers, the factor, the film.
+#[allow(clippy::too_many_arguments)]
+fn input(
+    keys: Res<ButtonInput<KeyCode>>,
+    buttons: Res<ButtonInput<MouseButton>>,
+    motion: Res<AccumulatedMouseMotion>,
+    scroll: Res<AccumulatedMouseScroll>,
+    windows: Query<&Window, With<PrimaryWindow>>,
+    cams: Query<(&Camera, &GlobalTransform), With<PlanetCam>>,
+    over: Res<OverUi>,
+    mut press: ResMut<Press>,
+    mut orbit: ResMut<Orbit>,
+    view: Option<ResMut<View>>,
+) {
+    let Some(mut view) = view else { return };
+    let cursor = windows.single().ok().and_then(|w| w.cursor_position());
+    // turning: a drag of the left or right button
+    if buttons.just_pressed(MouseButton::Left) || buttons.just_pressed(MouseButton::Right) {
+        press.down = if over.0 { None } else { cursor };
+        press.turned = false;
+    }
+    let held = buttons.pressed(MouseButton::Left) || buttons.pressed(MouseButton::Right);
+    if held && press.down.is_some() {
+        if let (Some(d), Some(c)) = (press.down, cursor)
+            && d.distance(c) > 4.0
+        {
+            press.turned = true;
+        }
+        if press.turned && motion.delta != Vec2::ZERO {
+            // a pixel turns the globe by about as much as it shows of it
+            let per = 0.09 * (orbit.to.2 - 0.98).max(0.04);
+            let lat = (orbit.to.0 + motion.delta.y * per).clamp(-85.0, 85.0);
+            let lon = orbit.to.1 - motion.delta.x * per / (orbit.to.0.to_radians().cos().max(0.3));
+            orbit.to.0 = lat;
+            orbit.to.1 = lon;
+            orbit.lat = lat;
+            orbit.lon = lon;
+        }
+    }
+    if buttons.just_released(MouseButton::Left) && press.down.is_some() && !press.turned && view.at_today() {
+        if let (Some(c), Ok((cam, cam_t))) = (cursor, cams.single())
+            && let Some((la, lo)) = point_on_globe(cam, cam_t, c)
+        {
+            pick(&mut view, la, lo);
+        }
+    }
+    if !held {
+        press.down = None;
+    }
+    // zoom: the wheel, or + and -
+    let mut lines = match scroll.unit {
+        MouseScrollUnit::Line => scroll.delta.y,
+        MouseScrollUnit::Pixel => scroll.delta.y / 40.0,
+    };
+    if over.0 {
+        lines = 0.0;
+    }
+    if keys.pressed(KeyCode::Equal) || keys.pressed(KeyCode::NumpadAdd) {
+        lines += 0.15;
+    }
+    if keys.pressed(KeyCode::Minus) || keys.pressed(KeyCode::NumpadSubtract) {
+        lines -= 0.15;
+    }
+    if lines != 0.0 {
+        orbit.to.2 = (1.0 + (orbit.to.2 - 1.0) * 0.87f32.powf(lines)).clamp(DIST_MIN, DIST_MAX);
+    }
+    // turning by the keys
+    let step = 1.6 * (orbit.to.2 - 0.98).max(0.05);
+    for (k, dlat, dlon) in [(KeyCode::KeyW, 1.0, 0.0), (KeyCode::KeyS, -1.0, 0.0), (KeyCode::KeyA, 0.0, -1.0), (KeyCode::KeyD, 0.0, 1.0)] {
+        if keys.pressed(k) {
+            orbit.to.0 = (orbit.to.0 + dlat * step).clamp(-85.0, 85.0);
+            orbit.to.1 += dlon * step;
+        }
+    }
+    // the layers by their numbers
+    for (k, layer) in Layer::ALL.iter().enumerate() {
+        let key = [KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3, KeyCode::Digit4, KeyCode::Digit5, KeyCode::Digit6, KeyCode::Digit7, KeyCode::Digit8, KeyCode::Digit9][k];
+        if keys.just_pressed(key) {
+            set_layer(&mut view, *layer);
+        }
+    }
+    if keys.just_pressed(KeyCode::BracketRight) {
+        step_factor(&mut view, 1);
+    }
+    if keys.just_pressed(KeyCode::BracketLeft) {
+        step_factor(&mut view, -1);
+    }
+    if keys.just_pressed(KeyCode::KeyR) {
+        view.rivers = !view.rivers;
+        view.redo.lines = true;
+    }
+    if keys.just_pressed(KeyCode::Space) {
+        play(&mut view);
+    }
+    if keys.just_pressed(KeyCode::ArrowRight) {
+        let t = (view.time.floor() + 1.0).min(view.today());
+        set_time(&mut view, t);
+    }
+    if keys.just_pressed(KeyCode::ArrowLeft) {
+        let t = (view.time.ceil() - 1.0).max(0.0);
+        set_time(&mut view, t);
+    }
+    if keys.just_pressed(KeyCode::End) || keys.just_pressed(KeyCode::KeyT) {
+        let t = view.today();
+        set_time(&mut view, t);
+    }
+    if keys.just_pressed(KeyCode::Home) {
+        set_time(&mut view, 0.0);
+    }
+    if keys.just_pressed(KeyCode::Escape) && view.region.is_some() {
+        view.region = None;
+        view.redo.lines = true;
+    }
+}
+
+/// Where on the planet the pointer is, degrees north and east: where a ray
+/// from the camera meets the ball at the sea's level.
+fn point_on_globe(cam: &Camera, cam_t: &GlobalTransform, cursor: Vec2) -> Option<(f64, f64)> {
+    let ray = cam.viewport_to_world(cam_t, cursor).ok()?;
+    let (o, d) = (ray.origin, *ray.direction);
+    let b = o.dot(d);
+    let disc = b * b - (o.dot(o) - 1.0);
+    if disc < 0.0 {
+        return None;
+    }
+    let t = -b - disc.sqrt();
+    if t < 0.0 {
+        return None;
+    }
+    let q = mesh::from_bevy((o + d * t).normalize());
+    Some((q[2].clamp(-1.0, 1.0).asin().to_degrees(), q[1].atan2(q[0]).to_degrees()))
+}
+
+pub fn set_layer(view: &mut View, layer: Layer) {
+    if view.layer != layer {
+        view.layer = layer;
+        view.redo.colours = true;
+        view.redo.film = true;
+        view.redo.legend = true;
+    }
+}
+
+pub fn step_factor(view: &mut View, by: i32) {
+    let k = mesh::FACTORS.iter().position(|&f| f >= view.factor - 1e-3).unwrap_or(2) as i32;
+    let k = (k + by).clamp(0, mesh::FACTORS.len() as i32 - 1) as usize;
+    if mesh::FACTORS[k] != view.factor {
+        view.factor = mesh::FACTORS[k];
+        view.redo.relief = true;
+        view.redo.film = true;
+        view.redo.lines = true;
+    }
+}
+
+pub fn play(view: &mut View) {
+    if view.film.is_none() {
+        return;
+    }
+    if view.playing {
+        view.playing = false;
+    } else {
+        if view.time >= view.today() - 0.01 {
+            view.time = 0.0;
+        }
+        view.playing = true;
+        view.redo.film = true;
+    }
+}
+
+pub fn set_time(view: &mut View, t: f32) {
+    let t = t.clamp(0.0, view.today());
+    if (t - view.time).abs() > 1e-4 {
+        view.time = t;
+        view.redo.film = true;
+        view.redo.lines = true;
+    }
+    view.playing = false;
+}
+
+/// The film plays at an era every this many seconds.
+const ERA_S: f32 = 1.1;
+
+fn advance(time: Res<Time>, view: Option<ResMut<View>>, making: Option<Res<Making>>) {
+    let Some(mut view) = view else { return };
+    if !view.playing || view.film.is_none() {
+        return;
+    }
+    let last = view.today() - 1.0;
+    let t = view.time + time.delta_secs() / ERA_S;
+    if t >= last {
+        if view.globe.is_some() {
+            view.time = view.today();
+            view.playing = false;
+            view.played_once = true;
+            view.redo.lines = true;
+        } else {
+            // still being worn: the film again, from the start, after a beat on today
+            let wrap = making.is_some_and(|m| !m.done);
+            view.time = if wrap && t > last + 1.0 { 0.0 } else { t.min(last + 1.0 - 1e-3) };
+            view.played_once = true;
+        }
+    } else {
+        view.time = t;
+    }
+    view.redo.film = true;
+}
+
+/// The worn land, laid again where its colours or relief changed.
+fn draw_today(mut view: Option<ResMut<View>>, handles: Res<Handles>, mut meshes: ResMut<Assets<Mesh>>, mut faces: Query<&mut Visibility, (With<TodayFace>, Without<FilmFace>)>, mut film: Query<&mut Visibility, With<FilmFace>>) {
+    let Some(view) = view.as_mut() else { return };
+    let Some(g) = view.globe.clone() else { return };
+    let today = view.at_today();
+    for mut v in &mut faces {
+        v.set_if_neq(if today { Visibility::Inherited } else { Visibility::Hidden });
+    }
+    for mut v in &mut film {
+        v.set_if_neq(if today { Visibility::Hidden } else { Visibility::Inherited });
+    }
+    if !view.redo.colours && !view.redo.relief {
+        return;
+    }
+    let n = g.n;
+    let s = globe::side(n);
+    let col = view.redo.colours.then(|| layers::colours(&g, view.layer));
+    for f in 0..6 {
+        let Some(h) = handles.today.get(f) else { continue };
+        let Some(mut m) = meshes.get_mut(h) else { continue };
+        let base = f * s * s;
+        let (gr, fac) = (&g, view.factor);
+        let pos = mesh::positions(n, f, &|v| mesh::drawn(gr.top_m[v] as f32, gr.water[v], gr.radius_km, fac));
+        let c = col.as_ref().map(|c| c[base..base + s * s].iter().map(|&x| mesh::linear(x)).collect());
+        mesh::relay(&mut m, n, pos, c);
+    }
+    view.redo.colours = false;
+    view.redo.relief = false;
+}
+
+/// The film's frame for the timeline's place, laid on the film's faces.
+fn draw_film(mut view: Option<ResMut<View>>, handles: Res<Handles>, mut meshes: ResMut<Assets<Mesh>>) {
+    let Some(view) = view.as_mut() else { return };
+    if !view.redo.film {
+        return;
+    }
+    view.redo.film = false;
+    let Some(film) = view.film.clone() else { return };
+    if view.at_today() || film.frames.is_empty() || handles.film_stencils.is_empty() {
+        return;
+    }
+    let last = film.frames.len() - 1;
+    let t = view.time.clamp(0.0, last as f32);
+    let k0 = (t.floor() as usize).min(last);
+    let k1 = (k0 + 1).min(last);
+    // each frame held a while, then eased to the next
+    let x = t - k0 as f32;
+    let s = ((x - 0.25) / 0.5).clamp(0.0, 1.0);
+    let s = s * s * (3.0 - 2.0 * s);
+    let (a, b) = (&film.frames[k0], &film.frames[k1]);
+    let plates = view.layer == Layer::Plates;
+    let st = &handles.film_stencils;
+    let (n, sd) = (film.n, globe::side(film.n));
+    let radius_km = view.globe.as_ref().map_or(350.0, |g| g.radius_km);
+    let height: Vec<f32> = st
+        .par_iter()
+        .map(|(cells, w)| {
+            let mut h = 0.0;
+            for k in 0..4 {
+                let c = cells[k] as usize;
+                h += w[k] * (a.height_m[c] as f32 * (1.0 - s) + b.height_m[c] as f32 * s);
+            }
+            h
+        })
+        .collect();
+    let colour: Vec<[f32; 4]> = st
+        .par_iter()
+        .zip(height.par_iter())
+        .map(|((cells, w), &h)| {
+            let k = (0..4).max_by(|&i, &j| w[i].total_cmp(&w[j])).unwrap_or(0);
+            let plate = if s < 0.5 { a.plate[cells[k] as usize] } else { b.plate[cells[k] as usize] };
+            mesh::linear(layers::film_colour(h, plate, plates))
+        })
+        .collect();
+    for f in 0..6 {
+        let Some(hd) = handles.film.get(f) else { continue };
+        let Some(mut m) = meshes.get_mut(hd) else { continue };
+        let base = f * sd * sd;
+        let fac = view.factor;
+        let pos = mesh::positions(n, f, &|v| 1.0 + height[v].max(0.0) / (radius_km as f32 * 1000.0) * fac);
+        mesh::relay(&mut m, n, pos, Some(colour[base..base + sd * sd].to_vec()));
+    }
+}
+
+/// How high above the land's drawn top the lines are laid, in planet radii.
+const LIFT: f32 = 0.0012;
+
+/// The rivers and the regions' outlines.
+fn draw_lines(mut view: Option<ResMut<View>>, handles: Res<Handles>, mut meshes: ResMut<Assets<Mesh>>, mut rivers: Query<&mut Visibility, (With<Rivers>, Without<Outline>)>, mut outlines: Query<(&Outline, &mut Visibility), Without<Rivers>>) {
+    let Some(view) = view.as_mut() else { return };
+    let Some(g) = view.globe.clone() else { return };
+    let today = view.at_today();
+    for mut v in &mut rivers {
+        v.set_if_neq(if today && view.rivers { Visibility::Inherited } else { Visibility::Hidden });
+    }
+    for (o, mut v) in &mut outlines {
+        let shown = today
+            && match o {
+                Outline::Home => g.home.is_some(),
+                Outline::Picked => view.region.as_ref().is_some_and(|r| r.area.is_some()),
+            };
+        v.set_if_neq(if shown { Visibility::Inherited } else { Visibility::Hidden });
+    }
+    if !view.redo.lines {
+        return;
+    }
+    view.redo.lines = false;
+    let fac = view.factor;
+    let at = |p: Vec3| -> Vec3 {
+        let q = mesh::from_bevy(p);
+        p.normalize() * (1.0 + g.top_at(q).max(0.0) / (g.radius_km as f32 * 1000.0) * fac + LIFT)
+    };
+    if let Some(h) = &handles.rivers
+        && let Some(mut m) = meshes.get_mut(h)
+    {
+        let shown: Vec<&globe::River> = g.rivers.iter().filter(|r| r.q >= RIVER_SHOWN_Q).collect();
+        let pts: Vec<[f32; 3]> = shown.par_iter().flat_map_iter(|r| [at(Vec3::new(r.a[1], r.a[2], r.a[0])).to_array(), at(Vec3::new(r.b[1], r.b[2], r.b[0])).to_array()]).collect();
+        let col: Vec<[f32; 4]> = shown
+            .iter()
+            .flat_map(|r| {
+                // the great rivers the deepest blue
+                let t = ((r.q / RIVER_SHOWN_Q).ln() / 5.0).clamp(0.0, 1.0);
+                let c = mesh::linear([(120.0 - 90.0 * t) as u8, (170.0 - 90.0 * t) as u8, (225.0 - 40.0 * t) as u8]);
+                [c, c]
+            })
+            .collect();
+        *m = mesh::lines(pts, col);
+    }
+    for (o, h) in &handles.outlines {
+        let area = match o {
+            Outline::Home => g.home.map(|(la, lo)| region_frame(&g, la, lo)),
+            Outline::Picked => view.region.as_ref().and_then(|r| r.area.clone()),
+        };
+        let Some(mut m) = meshes.get_mut(h) else { continue };
+        let Some(a) = area else {
+            *m = mesh::lines(Vec::new(), Vec::new());
+            continue;
+        };
+        let ring = outline(&a);
+        let colour = mesh::linear(match o {
+            Outline::Home => [245, 245, 245],
+            Outline::Picked => [255, 200, 40],
+        });
+        let mut pts = Vec::new();
+        for k in 0..ring.len() {
+            let (p, q) = (ring[k], ring[(k + 1) % ring.len()]);
+            pts.push(at(mesh::to_bevy(p)).to_array());
+            pts.push(at(mesh::to_bevy(q)).to_array());
+        }
+        let col = vec![colour; pts.len()];
+        *m = mesh::lines(pts, col);
+    }
+}
+
+/// The smallest river drawn, m³/s.
+pub const RIVER_SHOWN_Q: f32 = 12.0;
+
+/// The region's frame with its middle at `la`, `lo` degrees.
+pub fn region_frame(g: &Globe, la: f64, lo: f64) -> Frame {
+    use isostate_globe::flat::{AREA_EW_KM, AREA_NS_KM};
+    Frame { lat: la.to_radians(), lon: lo.to_radians(), ns_km: AREA_NS_KM, ew_km: AREA_EW_KM, radius_km: g.radius_km }
+}
+
+/// A region's edge, points on the sphere a few kilometres apart, all the way round.
+pub fn outline(a: &Frame) -> Vec<isostate_globe::grid::V3> {
+    let (ew, ns) = (a.ew_km, a.ns_km);
+    let k = 48;
+    let mut out = Vec::with_capacity(4 * k);
+    for s in 0..4 {
+        for i in 0..k {
+            let t = i as f64 / k as f64;
+            let (x, y) = match s {
+                0 => (-ew / 2.0 + t * ew, ns / 2.0),
+                1 => (ew / 2.0, ns / 2.0 - t * ns),
+                2 => (ew / 2.0 - t * ew, -ns / 2.0),
+                _ => (-ew / 2.0, -ns / 2.0 + t * ns),
+            };
+            out.push(a.point(x, y));
+        }
+    }
+    out
+}
+
+/// A region picked at `la`, `lo` degrees: where the game will play it, and
+/// what it holds.
+pub fn pick(view: &mut View, la: f64, lo: f64) {
+    let Some(g) = view.globe.clone() else { return };
+    let lg = g.land_grid();
+    let land = |q: isostate_globe::grid::V3| g.land.get(lg.cell_of(q));
+    let area = globeland::chosen_by(&land, g.radius_km, (la, lo));
+    let facts = area.as_ref().map(|a| facts(&g, a)).unwrap_or_else(|| vec!["no region of 240 by 168 km on this planet is half land with some sea".into()]);
+    view.region = Some(Region { asked: (la, lo), area, facts });
+    view.redo.lines = true;
+}
+
+/// What a region holds, in a few lines: its land, its climates, its riches.
+pub fn facts(g: &Globe, a: &Frame) -> Vec<String> {
+    let pts = a.lattice(3.0);
+    let (mut land, mut top, mut high) = (0usize, 0f64, 0f32);
+    let mut groups = [0usize; 6];
+    let (mut coal, mut iron) = (0usize, 0usize);
+    for &(_, _, q) in &pts {
+        let v = g.nearest(q);
+        if g.water[v] != globe::LAND {
+            continue;
+        }
+        land += 1;
+        let t = g.top_m[v] as f32;
+        top += t as f64;
+        high = high.max(t);
+        if let Some(k) = isostate_globe::Koppen::ALL.get(g.koppen[v] as usize) {
+            groups[k.group() as usize] += 1;
+        }
+        coal += (g.riches[v][0] > 0) as usize;
+        iron += (g.riches[v][1] > 0) as usize;
+    }
+    let share = |k: usize| (100.0 * k as f64 / land.max(1) as f64).round() as i64;
+    let mut climates: Vec<(usize, &str)> = [(groups[1], "tropical"), (groups[2], "dry"), (groups[3], "temperate"), (groups[4], "continental"), (groups[5], "polar")].into_iter().filter(|g| g.0 * 20 >= land.max(1)).collect();
+    climates.sort_by(|a, b| b.0.cmp(&a.0));
+    vec![
+        format!("{}% land, the rest sea and lakes", (100.0 * land as f64 / pts.len().max(1) as f64).round() as i64),
+        format!("land {} m high on average, {} m at most", (top / land.max(1) as f64).round() as i64, high.round() as i64),
+        format!("climates: {}", climates.iter().map(|(k, w)| format!("{w} {}%", share(*k))).collect::<Vec<_>>().join(", ")),
+        format!("coal within 300 m under {}% of its land, iron under {}%", share(coal), share(iron)),
+    ]
+}
+
+/// The camera eased towards where it is going.
+fn ease_camera(time: Res<Time>, mut orbit: ResMut<Orbit>, mut cams: Query<&mut Transform, With<PlanetCam>>) {
+    let k = 1.0 - (-time.delta_secs() * 9.0).exp();
+    let (lat, lon, dist) = orbit.to;
+    // (the shorter way round in longitude)
+    let dlon = ((lon - orbit.lon + 540.0).rem_euclid(360.0)) - 180.0;
+    orbit.lat += (lat - orbit.lat) * k;
+    orbit.lon += dlon * k;
+    orbit.dist += (dist - orbit.dist) * k;
+    if (dlon).abs() < 1e-3 {
+        orbit.lon = lon;
+    }
+    for mut t in &mut cams {
+        *t = orbit.transform();
+    }
+}
+
+/// Begin a game on the planet with the region picked, or where the game puts
+/// it: the region laid flat and kept first where the planet is in hand, so
+/// that the game opens at once; then the game's program, beside this one.
+pub fn play_here(ask: &Ask, view: &mut View) {
+    let args = ready_to_play(ask, view);
+    match game_program() {
+        Some(exe) => match std::process::Command::new(&exe).args(&args).spawn() {
+            Ok(_) => view.said = format!("began the game: {} {}", exe.file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default(), args.join(" ")),
+            Err(e) => view.said = format!("the game could not be begun ({e}): {} {}", exe.display(), args.join(" ")),
+        },
+        None => view.said = format!("the game's program is not beside this one: begin it with {}", args.join(" ")),
+    }
+}
+
+/// The game's words for the region picked (or the game's own, with none
+/// picked), the region laid flat and kept first where the planet is in hand.
+/// The place is rounded to a thousandth of a degree, as the command line
+/// carries it, and kept under that place, so the game finds it.
+pub fn ready_to_play(ask: &Ask, view: &View) -> Vec<String> {
+    let at = view.region.as_ref().and_then(|r| r.area.as_ref()).map(|a| (round_to(a.lat.to_degrees(), 3), round_to(a.lon.to_degrees(), 3)));
+    if let (Some(whole), Some(at)) = (&view.whole, at) {
+        let mut g = ask.globe.clone();
+        (g.lat, g.lon) = (Some(at.0), Some(at.1));
+        if let Err(e) = globeland::keep_region(ask.seed, &g, &whole.0, &whole.1) {
+            eprintln!("the region was not kept: {e}");
+        }
+    }
+    ask.game_args(at)
+}
+
+/// The game's program, beside this one: the viewer as cargo builds it, or as
+/// a release names it.
+pub fn game_program() -> Option<PathBuf> {
+    let me = std::env::current_exe().ok()?;
+    let dir = me.parent()?;
+    let ext = std::env::consts::EXE_SUFFIX;
+    ["isostate-viewer", "isolated-state"].iter().map(|n| dir.join(format!("{n}{ext}"))).find(|p| p.is_file())
+}
+
+/// Where the game keeps its saves (the viewer's `saves::folder`): the
+/// planets are kept in `planets` beside them.
+pub fn saves_folder() -> PathBuf {
+    let var = |name: &str| std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from);
+    if let Some(dir) = var("ISOSTATE_SAVES") {
+        return dir;
+    }
+    let home = if cfg!(windows) {
+        var("APPDATA").map(|d| d.join("Isolated State"))
+    } else if cfg!(target_os = "macos") {
+        var("HOME").map(|d| d.join("Library").join("Application Support").join("Isolated State"))
+    } else {
+        var("XDG_DATA_HOME").or_else(|| var("HOME").map(|d| d.join(".local").join("share"))).map(|d| d.join("isolated-state"))
+    };
+    home.map_or_else(|| PathBuf::from("saves"), |d| d.join("saves"))
+}
+
+/// The program's settings, from its command line.
+#[derive(Clone, Debug)]
+pub struct Args {
+    pub ask: Ask,
+    pub size: (u32, u32),
+    /// Pictures into this folder, with no window, then close (`shots`).
+    pub shots: Option<PathBuf>,
+}
+
+pub const USAGE: &str = "isostate-planet [NUMBER] [--knobs KEY=VALUE,...] [--experimental] [--fresh] [--size WxH] [--shots DIR]
+
+  NUMBER          the planet's number, as the game's start page has it (7 as the game comes)
+  --knobs         the globe's knobs turned, as the start page's planet settings turn them
+                  (radius=600,rain=1.5); --island takes the same words
+  --experimental  a game begun from here is begun under the experimental rules
+  --fresh         make the planet again, though it is kept
+  --size          the window's size, 1600x1000 as it comes
+  --shots DIR     pictures of the planet into DIR with no window, then close
+
+Turn the globe with a drag or WASD, zoom with the wheel or + and -. The layers are
+1 to 9, the heights drawn taller with [ and ], the rivers R. Space plays the film of
+the plates; the left and right arrows step an era, Home goes to the start, End to
+today. A click on today's globe picks a region, outlined in yellow as the game will
+play it; the game's own region is outlined in white. Escape lets the pick go.";
+
+pub fn parse(argv: &[String]) -> Result<Args, String> {
+    let mut ask = Ask::new(7);
+    let (mut size, mut shots) = ((1600, 1000), None);
+    let mut i = 0;
+    while i < argv.len() {
+        let a = argv[i].as_str();
+        let next = |i: usize| argv.get(i + 1).cloned().ok_or_else(|| format!("{a} needs a value"));
+        match a {
+            "--knobs" | "--island" => {
+                for kv in next(i)?.split(',').filter(|s| !s.is_empty()) {
+                    let (k, v) = kv.split_once('=').ok_or_else(|| format!("{kv}: a knob is KEY=VALUE"))?;
+                    if isostate_globe::knobs::knob(k).is_none() {
+                        return Err(format!("the globe has no knob called {k:?}; its knobs are {}", globeland::knob_names()));
+                    }
+                    let v: f64 = v.parse().map_err(|_| format!("{kv}: not a number"))?;
+                    ask.globe.knobs.insert(k.to_string(), v);
+                }
+                i += 1;
+            }
+            "--experimental" => ask.experimental = true,
+            "--fresh" => ask.fresh = true,
+            "--size" => {
+                let s = next(i)?;
+                let (w, h) = s.split_once('x').ok_or("--size is WIDTHxHEIGHT")?;
+                size = (w.parse().map_err(|_| "--size: a width")?, h.parse().map_err(|_| "--size: a height")?);
+                i += 1;
+            }
+            "--shots" => {
+                shots = Some(PathBuf::from(next(i)?));
+                i += 1;
+            }
+            "--seed" | "--planet" => {
+                ask.seed = next(i)?.parse().map_err(|_| format!("{a}: a whole number"))?;
+                i += 1;
+            }
+            "-h" | "--help" => return Err(USAGE.to_string()),
+            s if s.parse::<u64>().is_ok() => ask.seed = s.parse().unwrap_or(7),
+            s => return Err(format!("{s}: not a setting of the planet's view\n\n{USAGE}")),
+        }
+        i += 1;
+    }
+    Ok(Args { ask, size, shots })
+}
+
+/// The planet's view as a program of its own: a window, or pictures with none.
+pub fn run(args: Args) -> i32 {
+    if std::env::var_os("ISOSTATE_GLOBE_CACHE").is_none_or(|d| d.is_empty()) {
+        globeland::set_cache_dir(saves_folder().join("planets"));
+    }
+    let mut app = App::new();
+    match &args.shots {
+        Some(_) => {
+            app.add_plugins(DefaultPlugins.set(WindowPlugin { primary_window: None, exit_condition: ExitCondition::DontExit, ..default() }).disable::<WinitPlugin>())
+                .add_plugins(ScheduleRunnerPlugin::run_loop(std::time::Duration::from_secs_f64(1.0 / 30.0)));
+        }
+        None => {
+            app.add_plugins(DefaultPlugins.set(WindowPlugin {
+                primary_window: Some(Window { title: format!("Isolated State: planet {}", args.ask.seed), resolution: WindowResolution::new(args.size.0, args.size.1), ..default() }),
+                ..default()
+            }));
+        }
+    }
+    app.add_plugins(PlanetPlugin).insert_resource(args.ask.clone());
+    if let Some(dir) = &args.shots {
+        let mut images = app.world_mut().resource_mut::<Assets<Image>>();
+        let mut img = Image::new_target_texture(args.size.0, args.size.1, TextureFormat::Rgba8UnormSrgb, None);
+        img.texture_descriptor.usage |= TextureUsages::COPY_SRC;
+        let handle = images.add(img);
+        app.insert_resource(shots::Target(handle));
+        shots::plugin(&mut app, dir.clone(), args.size);
+    }
+    match app.run() {
+        AppExit::Success => 0,
+        AppExit::Error(code) => code.get() as i32,
+    }
+}
