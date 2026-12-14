@@ -180,6 +180,15 @@ fn ways(form: Form) -> (f32, f32) {
         Form::MountainHare | Form::SnowshoeHare => (5.0, 1.2),
         // a lemming scurrying a few of its lengths through the sedge and the moss, and still
         Form::Lemming | Form::NorwayLemming | Form::CollaredLemming => (4.0, 1.0),
+        // the missing biota's birds: the cranes and the storks stalking slowly over the wet
+        // ground and the fields, feeding as they go; the bustards walking their grassland
+        // steadily, the ratites striding further and faster; the fowl pecking a few steps at a
+        // time along the woods' edges
+        Form::Crane | Form::SandhillCrane | Form::Sarus | Form::DemoiselleCrane | Form::CrownedCrane => (6.0, 0.4),
+        Form::WhiteStork | Form::Marabou | Form::Jabiru => (6.0, 0.4),
+        Form::GreatBustard | Form::KoriBustard | Form::Houbara => (6.0, 0.45),
+        Form::Rhea | Form::LesserRhea | Form::Emu => (8.0, 0.7),
+        Form::Turkey | Form::Pheasant | Form::Peafowl | Form::Junglefowl => (4.0, 0.5),
     }
 }
 

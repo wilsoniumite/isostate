@@ -1482,6 +1482,131 @@ collared_lemming = "#8e877d"
 collared_lemming_winter = "#f2f0eb"
 collared_lemming_stripe = "#2a2622"
 collared_lemming_collar = "#a5683e"
+# (the missing biota's tenth: the birds)
+# the cranes: the common crane ash grey, its head and neck black, a white
+# stripe down the neck's side, a red crown; its bill horn-grey
+crane = "#8f9497"
+crane_black = "#1e1f21"
+crane_white = "#ecebe7"
+crane_red = "#b8312b"
+crane_bill = "#8c8c7a"
+crane_bill_dark = "#3b3a37"
+# the sandhill crane: stained rusty in summer, grey after its moult
+sandhill_crane = "#8f7660"
+sandhill_crane_winter = "#94979a"
+# the sarus crane: pale grey, its head and upper neck bare and red, its crown
+# grey-green, its legs pink
+sarus = "#a4a8a9"
+sarus_red = "#c2453a"
+sarus_crown = "#a7ad9b"
+sarus_legs = "#c58e85"
+# the demoiselle crane: blue-grey, its tertials' tips dark grey
+demoiselle_crane = "#8f99a4"
+demoiselle_crane_tips = "#4a4f56"
+# the grey crowned crane: slate grey, a white wing panel, golden-brown
+# tertials, a pale grey neck and a crown of golden bristles
+crowned_crane = "#5c6066"
+crowned_crane_white = "#efeee9"
+crowned_crane_tertials = "#93683a"
+crowned_crane_neck = "#b3b5b3"
+crowned_crane_gold = "#d6b25a"
+# the storks: white; the white stork's flight feathers black and its bill and
+# legs red; the marabou's back slate, its bare head and neck pink over a
+# pinker pouch, its bill pale horn and its legs grey-white; the jabiru's neck
+# black over a band of red
+stork_white = "#eeede8"
+stork_black = "#1d1d1e"
+white_stork_red = "#c8432f"
+marabou = "#3c3f45"
+marabou_pink = "#d39d92"
+marabou_pouch = "#d9837d"
+marabou_bill = "#cdc4a6"
+marabou_legs = "#c9c6bf"
+jabiru_red = "#c4392f"
+# the bustards: the great bustard's back golden-brown over a white belly, its
+# head and neck pale blue-grey, the male's breast chestnut, its tail rufous;
+# the kori's grey-brown, its neck grey; their bars and crests black
+great_bustard = "#a77b46"
+great_bustard_neck = "#a9b0b4"
+great_bustard_breast = "#a6633a"
+great_bustard_tail = "#b0703e"
+kori_bustard = "#8c8070"
+kori_bustard_neck = "#9d9d97"
+kori_bustard_legs = "#c6b789"
+bustard_legs = "#8e8573"
+bustard_white = "#efede6"
+bustard_black = "#232120"
+bustard_bill = "#7d7568"
+# the houbara: sandy buff, its neck grey-buff
+houbara = "#c7ab7c"
+houbara_neck = "#b9ad96"
+# the rheas: the greater grey-brown, black at the foot of its neck, its legs
+# grey; the lesser brown, spotted white; the emu shaggy dark brown, its neck
+# and head darker, its throat bare and blue-grey
+rhea = "#8e8678"
+rhea_neck = "#9a9285"
+rhea_black = "#2a2725"
+rhea_legs = "#8b8579"
+lesser_rhea = "#86705a"
+lesser_rhea_neck = "#8f7d69"
+lesser_rhea_spots = "#e7e2d8"
+emu = "#5b5045"
+emu_neck = "#3e3934"
+emu_throat = "#7f91a3"
+emu_legs = "#7c786f"
+# the wild turkey: the tom dark bronze, his wings barred white, his tail
+# tipped chestnut-buff, his bare head blue and his wattle red, his beard black;
+# the hen brown, her head grey-blue
+turkey = "#4b3d2e"
+turkey_hen = "#6c5741"
+turkey_tip = "#ae895b"
+turkey_wing = "#2a2520"
+turkey_bar = "#e2ddd2"
+turkey_head = "#a3bbd2"
+turkey_hen_head = "#8e9aa6"
+turkey_red = "#c22f2a"
+turkey_beard = "#1c1a18"
+turkey_bill = "#b8a993"
+turkey_legs = "#c18272"
+# the fowl's red comb, wattles and face, white ears and face stripes, legs and
+# bills
+fowl_red = "#c4271f"
+fowl_white = "#f0eee8"
+fowl_legs = "#8a8378"
+fowl_bill = "#c9bba0"
+# the common pheasant: the cock copper-chestnut, his flanks golden, his rump
+# grey-green, his head dark green over a white collar, his tail buff barred
+# black; the hen mottled buff-brown
+pheasant = "#a5552a"
+pheasant_flank = "#c58a3c"
+pheasant_rump = "#7d8a6b"
+pheasant_green = "#1f3e30"
+pheasant_collar = "#efede7"
+pheasant_tail = "#9b7b50"
+pheasant_hen = "#a28762"
+# the Indian peafowl: the peacock's neck and breast blue, his back barred
+# buff, his primaries chestnut, his train bronze-green, its eyes dark blue;
+# the peahen brown, her lower neck green
+peacock_blue = "#1f4fa1"
+peacock_back = "#7f7a55"
+peacock_bar = "#3a3424"
+peacock_chestnut = "#a5642f"
+peacock_train = "#3f6b3b"
+peacock_eye = "#1b2d66"
+peahen = "#7b6750"
+peahen_green = "#3d6a4b"
+peafowl_legs = "#8f8270"
+# the red junglefowl: the cock's hackles golden-orange, his back and wings
+# dark red, his saddle orange, his breast black and his tail black-green; the
+# hen brown, her neck golden-brown
+junglefowl = "#7a2f1b"
+junglefowl_hackles = "#d78f2e"
+junglefowl_wing = "#6b2717"
+junglefowl_saddle = "#c86a2a"
+junglefowl_black = "#1b1f1b"
+junglefowl_tail = "#1f3329"
+junglefowl_hen = "#806349"
+junglefowl_hen_neck = "#a3793f"
 
 [water]
 river = "#5d9fc4"
