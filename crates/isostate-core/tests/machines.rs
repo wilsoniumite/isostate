@@ -326,3 +326,39 @@ fn money_is_conserved_and_runs_are_deterministic_with_machines_on() {
     assert!(pumped > 0.5, "by 1790 some town's collieries are pumped: {pumped}");
     assert!(machines::island_quality(st, C, &a.params) > 1.0, "forty years of steel have taught the engine builders something");
 }
+
+/// The land's machines buy what their lines in the content say (interface 4:
+/// no rule's code names a good to ask for it). A content whose farm machinery
+/// buys tools in place of machinery runs with no change of code: the farm's
+/// bill is in tools, the land asks the market for tools, and a year of the
+/// island with every town knowing farm machinery keeps its books.
+#[test]
+fn a_content_whose_farm_machinery_buys_tools_runs_with_no_change_of_code() {
+    let text = isostate_core::content::DEFAULT_CONTENT_TOML.replace("\r\n", "\n");
+    let was = "buys = { machinery = \"farm_mach_input\" }";
+    assert_eq!(text.matches(was).count(), 1, "farm machinery's line");
+    let text = text.replace(was, "buys = { tools = \"farm_mach_input\" }");
+    let C = isostate_core::tree::lay(&isostate_core::content::default_content_of(&text).unwrap(), &text, isostate_core::tree::GAME_STAGE).unwrap();
+    let (tools, machinery, rails) = (C.gi("tools"), C.gi("machinery"), C.gi("rails"));
+    assert_eq!(C.land_goods, [machinery, rails, tools], "the goods the land's machines buy, in their lines' order");
+    let mut s = sim::start(&game(3, 1752), C);
+    let C = s.content.clone();
+    assert_eq!(C.land_goods, [machinery, rails, tools], "the content as the run laid it");
+    let farm = sector(&C, "farm");
+    let town = (0..s.st.T_max).find(|&t| s.st.town_active[t]).expect("a town");
+    for t in 0..s.st.T_max {
+        s.st.know[(t, s.st.t_fmach)] = 1.0;
+    }
+    // so cheap that every farm keeps it up, and bought in tools
+    let mut price = s.st.price.clone();
+    price[(town, tools)] = 1e-6;
+    let (_, bill) = econ::sector_tfp(&s.st, &C, &s.params, farm, town, &price, &s.st.fill);
+    assert_eq!(bill.units[0], 0.0, "no machinery for the farm");
+    assert!(bill.units[2] > 0.0, "the farm buys tools for its machines");
+    let u = machines::uses(&s.st, &C, &s.params, farm, town, &price);
+    assert_eq!((u[0].kind, u[0].good), ("farm machinery", tools));
+    // and a year of the island runs, its money kept, with the farms asking for tools
+    sim::run_year(&mut s).expect("money conserved");
+    let stood = (0..s.st.T_max).filter(|&t| s.st.town_active[t]).map(|t| s.st.machine_stock[(t, farm * machines::SLOTS)]).fold(0.0f64, f64::max);
+    assert!(stood > 0.0, "some town's farms keep machines bought in tools: {stood}");
+}
