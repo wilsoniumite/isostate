@@ -252,6 +252,11 @@ pub(crate) struct BuildStep {
     /// under more cover than this pays the interim cover term (`Deep`).
     /// Infinite, none.
     pub(crate) deep: f32,
+    /// A tunnel's two ends (a railway's, where `ways.rail_bank_price` is
+    /// on): hand-months charged once where a run of tunnel samples begins and
+    /// once where it ends, a sample being a tunnel where that is its cheapest
+    /// (`class`). Nought, none.
+    pub(crate) end: f32,
 }
 
 impl BuildStep {
@@ -732,6 +737,42 @@ fn slide_g(src: &[f32], k0: i32, r: Option<i32>, free: i32, p: f32, lo: i32, hi:
     (room.m1, room.a1) = (m, ma);
 }
 
+/// `slide_g` with a tunnel's ends priced (`BuildStep::end`): from a sample whose ground is
+/// `g0` to one whose ground is `g1`, a level that passes from a tunnel to no tunnel, or back,
+/// pays `end` once, each sample's kind read at its own level (`BuildStep::class`, which
+/// does not move with it). The levels of each kind at the first sample are windowed apart
+/// (`slide_g`) and the two joined at each level, the other kind's with `end`: exact, as
+/// `slide_g` is. Over standing water, or with no price, `slide_g` itself.
+#[allow(clippy::too_many_arguments)]
+fn slide_e(src: &[f32], k0: i32, r: Option<i32>, free: i32, p: f32, lo: i32, hi: i32, out: &mut Vec<f32>, arg: &mut Vec<i32>, room: &mut Room, bs: &BuildStep, g0: f32, w0: bool, g1: f32, w1: bool) {
+    if !(bs.end > 0.0) || w0 || w1 || r.is_none() {
+        return slide_g(src, k0, r, free, p, lo, hi, out, arg, room);
+    }
+    let tunnel = |g: f32, k: i32| bs.class(g - k as f32 * RES) == Leave::Tunnel;
+    let (mut st, mut sn) = (std::mem::take(&mut room.st), std::mem::take(&mut room.sn));
+    let (mut ot, mut at, mut on, mut an) = (std::mem::take(&mut room.ot), std::mem::take(&mut room.at), std::mem::take(&mut room.on), std::mem::take(&mut room.an));
+    st.clear();
+    sn.clear();
+    for (j, &c) in src.iter().enumerate() {
+        let t = tunnel(g0, k0 + j as i32);
+        st.push(if t { c } else { f32::INFINITY });
+        sn.push(if t { f32::INFINITY } else { c });
+    }
+    slide_g(&st, k0, r, free, p, lo, hi, &mut ot, &mut at, room);
+    slide_g(&sn, k0, r, free, p, lo, hi, &mut on, &mut an, room);
+    out.clear();
+    arg.clear();
+    for j in 0..ot.len() {
+        let k = lo + j as i32;
+        let (same, other) = if tunnel(g1, k) { ((ot[j], at[j]), (on[j], an[j])) } else { ((on[j], an[j]), (ot[j], at[j])) };
+        let c = other.0 + bs.end;
+        let got = if c < same.0 { (c, other.1) } else { same };
+        out.push(got.0);
+        arg.push(got.1);
+    }
+    (room.st, room.sn, room.ot, room.at, room.on, room.an) = (st, sn, ot, at, on, an);
+}
+
 /// For each level `k` from `lo` to `hi`, the least of `src` (whose first
 /// level is `k0`) over the levels within `r` of `k` (all of them where `r` is
 /// None), and the level it lies at, the lowest of equals.
@@ -864,6 +905,13 @@ struct Room {
     /// `slide_g`'s window of the free reach, and the levels each came from
     m1: Vec<f32>,
     a1: Vec<i32>,
+    /// `slide_e`'s row split by kind, and each kind's window and origins
+    st: Vec<f32>,
+    sn: Vec<f32>,
+    ot: Vec<f32>,
+    at: Vec<i32>,
+    on: Vec<f32>,
+    an: Vec<i32>,
 }
 
 /// Carries a row of least costs by level across a piece's samples (`ground`,
@@ -910,7 +958,7 @@ fn carry(cr: &mut Carried, row: &Row, ground: &[f32], water: &[bool], gaps: &[f3
             cr.orig.clear();
             return;
         }
-        slide_g(&cr.row.c, cr.row.k0, r, free_reach(&bs, gaps[s - 1]), p, lo, hi, &mut cr.out, &mut cr.arg, &mut cr.room);
+        slide_e(&cr.row.c, cr.row.k0, r, free_reach(&bs, gaps[s - 1]), p, lo, hi, &mut cr.out, &mut cr.arg, &mut cr.room, &bs, ground[s - 1], water[s - 1], ground[s], water[s]);
         cr.next.k0 = lo;
         cr.next.c.clear();
         cr.next_orig.clear();
@@ -965,7 +1013,8 @@ fn carry_step(cr: &mut Carried, row: &Row, st: &Step, deep: Option<&Deep>, bs: B
     let keep = |c: f32| c.is_finite() && c <= bound;
     let ws = [0.5 * (0.0 + gaps[0]), 0.5 * (gaps[0] + gaps[1]), 0.5 * (gaps[1] + 0.0)];
     let r = reach(g, gaps[0], water[0] || water[1]);
-    if let (Some(sh), Some(r)) = (shared, r) {
+    // (the steps from a square share nothing where a tunnel's ends are priced: the charge reads each step's middle)
+    if let (Some(sh), Some(r), true) = (shared, r, !(bs.end > 0.0)) {
         let key = (gaps[0].to_bits(), r);
         let i = match sh.at[..sh.used].iter().position(|x| x.key == key) {
             Some(i) => i,
@@ -1038,7 +1087,7 @@ fn carry_step(cr: &mut Carried, row: &Row, st: &Step, deep: Option<&Deep>, bs: B
         cr.orig.clear();
         return;
     }
-    slide_g(&cr.row.c[f..=l], k0, r, free_reach(&bs, gaps[0]), p, lo, hi, &mut cr.out, &mut cr.arg, &mut cr.room);
+    slide_e(&cr.row.c[f..=l], k0, r, free_reach(&bs, gaps[0]), p, lo, hi, &mut cr.out, &mut cr.arg, &mut cr.room, &bs, ground[0], water[0], ground[1], water[1]);
     carry_on(cr, st, deep, ws, bs, g, range, last, bound, lo)
 }
 
@@ -1078,7 +1127,7 @@ fn carry_on(cr: &mut Carried, st: &Step, deep: Option<&Deep>, ws: [f32; 3], bs: 
         cr.orig.clear();
         return;
     }
-    slide_g(&cr.next.c[f..=l], k0, r, free_reach(&bs, gaps[1]), bs.rise * RES, lo, hi, &mut cr.out, &mut cr.arg, &mut cr.room);
+    slide_e(&cr.next.c[f..=l], k0, r, free_reach(&bs, gaps[1]), bs.rise * RES, lo, hi, &mut cr.out, &mut cr.arg, &mut cr.room, &bs, ground[1], water[1], ground[2], water[2]);
     cr.row.k0 = lo;
     cr.row.c.clear();
     cr.orig.clear();
@@ -1281,6 +1330,10 @@ pub(crate) struct Graded {
     pub(crate) deep_m: f32,
     pub(crate) drive: f32,
     pub(crate) unreached: u32,
+    /// A tunnel's ends (`BuildStep::end`): how many, and their price,
+    /// hand-months (in the bill and in what building costs).
+    pub(crate) portals: u32,
+    pub(crate) ends: f32,
 }
 
 /// The grader (the builder's way): the formation of a course of points `pts`
@@ -1360,18 +1413,23 @@ pub(crate) fn grade<L: Fine + ?Sized>(fd: &Field, l: &L, pts: &[(f32, f32)], g: 
             }
         }
     }
-    // rise and fall, gap by gap
-    let (mut beyond, mut rise) = (0.0f32, 0.0f32);
+    // rise and fall, gap by gap, and a tunnel's ends where one begins or ends
+    let (mut beyond, mut rise, mut portals) = (0.0f32, 0.0f32, 0u32);
     for i in 0..n.saturating_sub(1) {
         if bs.rise > 0.0 && !(water[i] || water[i + 1]) {
             let dk = ks[i + 1] - ks[i];
             beyond += RES * (dk.abs() - free_reach(&bs, gaps[i])).max(0) as f32;
             rise += rise_cost(&bs, gaps[i], dk);
         }
+        if bs.end > 0.0 && !(water[i] || water[i + 1]) {
+            let tunnel = |j: usize| bs.class(ground[j] - z(ks[j])) == Leave::Tunnel;
+            portals += (tunnel(i) != tunnel(i + 1)) as u32;
+        }
     }
+    let ends = bs.end * portals as f32;
     let samples = (0..n).map(|i| [at[i].0, at[i].1, z(ks[i])]).collect();
     let levels = corner.iter().map(|&i| z(ks[i])).collect();
-    Some(Graded { bill: price + moved + cover + rise, build: surface + moved + cover, earth: moved / EARTH, samples, levels, ground, water, beyond, rise, cover, deep_m, drive, unreached })
+    Some(Graded { bill: price + moved + cover + rise + ends, build: surface + moved + cover + ends, earth: moved / EARTH, samples, levels, ground, water, beyond, rise, cover, deep_m, drive, unreached, portals, ends })
 }
 
 /// The levels of a line's points `pts` graded by the builder's sum (a
@@ -2522,7 +2580,7 @@ mod tests {
     /// `courses::road_card` hands them in).
     fn builder_field(l: &Plane, a: (f32, f32), b: (f32, f32), kind: u8, lp: f32, made: Vec<[f32; 6]>) -> Field {
         let mut card = road_numbers(0);
-        card.build = Some(BuildStep { lp, surface: lp, b: WIDTH[kind as usize], g: 1.0 / ruling(kind), tunnel: f32::INFINITY, cover: 0.0, viaduct: f32::INFINITY, rise: 0.0, free: 0.0, deep: f32::INFINITY });
+        card.build = Some(BuildStep { lp, surface: lp, b: WIDTH[kind as usize], g: 1.0 / ruling(kind), tunnel: f32::INFINITY, cover: 0.0, viaduct: f32::INFINITY, rise: 0.0, free: 0.0, deep: f32::INFINITY, end: 0.0 });
         card.made = made;
         Field::of(plane_box(l, a, b, |_, _| OPEN), card)
     }
@@ -2539,7 +2597,7 @@ mod tests {
     #[test]
     fn a_railway_sample_costs_the_least_of_earth_tunnel_and_viaduct() {
         // a road prices its earth alone, to the bit, however deep or high
-        let road = BuildStep { lp: 1.0, surface: 1.0, b: 6.7, g: 0.05, tunnel: f32::INFINITY, cover: 0.0, viaduct: f32::INFINITY, rise: 0.0, free: 0.0, deep: f32::INFINITY };
+        let road = BuildStep { lp: 1.0, surface: 1.0, b: 6.7, g: 0.05, tunnel: f32::INFINITY, cover: 0.0, viaduct: f32::INFINITY, rise: 0.0, free: 0.0, deep: f32::INFINITY, end: 0.0 };
         for d in [-900.0, -47.5, -3.0, 0.0, 3.0, 67.5, 4000.0] {
             assert_eq!(road.earth(d, 12.5).to_bits(), earth_at(6.7, d, 12.5).to_bits());
             assert_eq!(road.class(d), Leave::Earth);
@@ -2829,6 +2887,44 @@ mod tests {
                     let price = if p > 0.0 { p * (d - free).max(0) as f32 } else { 0.0 };
                     assert!(d <= r && (src[(j - k0) as usize] + price).to_bits() == got.to_bits(), "case {case}: level {k} from {j}");
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn a_tunnels_ends_priced_in_the_band_are_a_brute_force_to_the_bit() {
+        // `slide_e`: a level that passes from a tunnel to no tunnel or back pays a tunnel's end
+        // once, each sample's kind read at its own level; against a brute force over random rows
+        let mut seed = 11u64;
+        let mut room = Room::default();
+        let (mut out, mut arg) = (Vec::new(), Vec::new());
+        let mut bs = crate::rail_course::build_step(1.0, 0.01);
+        bs.end = 228.0;
+        for case in 0..300 {
+            let n = 1 + (lcg(&mut seed) * 60.0) as usize;
+            let k0 = 4000 + (lcg(&mut seed) * 40.0) as i32;
+            let src: Vec<f32> = (0..n).map(|_| if lcg(&mut seed) < 0.1 { f32::INFINITY } else { lcg(&mut seed) * 600.0 }).collect();
+            let r = (lcg(&mut seed) * 14.0) as i32;
+            let free = (lcg(&mut seed) * (r + 1) as f32) as i32;
+            let p = if case % 5 == 0 { 0.0 } else { lcg(&mut seed) * 30.0 };
+            // grounds that put the tunnel's threshold (about 37 m) within the rows
+            let (g0, g1) = (k0 as f32 * RES + 30.0 + lcg(&mut seed) * 15.0, k0 as f32 * RES + 30.0 + lcg(&mut seed) * 15.0);
+            let (lo, hi) = (k0 - r, k0 + n as i32 - 1 + r);
+            slide_e(&src, k0, Some(r), free, p, lo, hi, &mut out, &mut arg, &mut room, &bs, g0, false, g1, false);
+            let tunnel = |g: f32, k: i32| bs.class(g - k as f32 * RES) == Leave::Tunnel;
+            for k in lo..=hi {
+                let mut best = f32::INFINITY;
+                for (j, &c) in src.iter().enumerate() {
+                    let kj = k0 + j as i32;
+                    let d = (kj - k).abs();
+                    if d <= r {
+                        let price = if p > 0.0 { p * (d - free).max(0) as f32 } else { 0.0 };
+                        let end = if tunnel(g0, kj) != tunnel(g1, k) { bs.end } else { 0.0 };
+                        best = best.min((c + price) + end);
+                    }
+                }
+                let got = out[(k - lo) as usize];
+                assert_eq!(got.to_bits(), best.to_bits(), "case {case}: level {k}: {got} against {best}");
             }
         }
     }

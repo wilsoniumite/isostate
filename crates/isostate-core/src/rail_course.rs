@@ -185,6 +185,14 @@ pub const SHAFT: [(i64, f32); 10] = [(i64::MIN, 91.0), (1778, 180.0), (1800, 284
 /// in 2.75 years (1988 to 1990).
 pub const PACE: [(i64, f32); 5] = [(i64::MIN, 464.0), (1863, 818.0), (1872, 1010.0), (1898, 1582.0), (1988, 9180.0)];
 
+/// A tunnel's end, hand-months, charged where a run of tunnel begins and
+/// where it ends (`ways.rail_bank_price`): its portal, Saltwood's "Tunnel
+/// Entrances", excavation and brickwork, £1,628 8s 9d for the two (F. W.
+/// Simms, *Practical Tunnelling*, 1844, ch. I), at its labourers' 3s 3d a day
+/// over 22 days. Its approach cutting is the earth of the samples before it,
+/// priced already; no cost of setting out a tunnel was found, so none is added.
+pub const END_HM: f32 = 228.0;
+
 /// A table's value for a year (the last row at or before it).
 fn by_year(table: &[(i64, f32)], year: i64) -> f32 {
     table.iter().rev().find(|r| r.0 <= year).map_or(table[0].1, |r| r.1)
@@ -250,6 +258,7 @@ impl Bank {
             bs.rise = self.working * F_KM;
             bs.free = FREE;
             bs.deep = self.deep;
+            bs.end = END_HM;
         }
         let top = fd.carter.h2.iter().fold(f32::NEG_INFINITY, |m, &z| m.max(z));
         fd.deep = (top > self.deep).then(|| crate::finder::Deep::of(fd, a, b, self.pace, self.hurdle));
@@ -332,6 +341,10 @@ pub struct Quantities {
     pub unreached: u32,
     pub turned: f32,
     pub curve: f32,
+    /// A tunnel's ends: how many, and their price, hand-months (in the bill
+    /// and in what building costs).
+    pub portals: u32,
+    pub ends: f32,
     /// The search's sum along the course, hand-months (`finder::Sought::sum`;
     /// for the tests and the measure, never recorded).
     pub sum: f32,
@@ -442,7 +455,7 @@ fn cell_price(st: &State, C: &Content, P: &Params) -> f32 {
 /// earth, a tunnel and a viaduct at the price list's (`TUNNEL_HM`,
 /// `COVER_HM`, `VIADUCT_HM`).
 pub(crate) fn build_step(lp: f32, g: f32) -> BuildStep {
-    BuildStep { lp, surface: lp, b: WIDTH_M, g, tunnel: TUNNEL_HM, cover: COVER_HM, viaduct: VIADUCT_HM, rise: 0.0, free: 0.0, deep: f32::INFINITY }
+    BuildStep { lp, surface: lp, b: WIDTH_M, g, tunnel: TUNNEL_HM, cover: COVER_HM, viaduct: VIADUCT_HM, rise: 0.0, free: 0.0, deep: f32::INFINITY, end: 0.0 }
 }
 
 /// The railway's card for the box `bx` (`finder::Card`): the roads' numbers
@@ -785,7 +798,7 @@ fn lay_link(st: &mut State, l: usize, year: i16, lp: f32, radius: Option<f32>, b
             if let Some(bk) = &bank {
                 bank_quantities(&mut q, &g, bk);
                 if std::env::var_os("ISOSTATE_RAIL_TIMES").is_some() {
-                    eprintln!("rail_price {l} {year} working {:.4} held {:.5} steepest {:.5} length {:.0} ruling {:.2} beyond {:.1} rise {:.2} cover {:.2} deep_m {:.0} drive {:.2} unreached {} turned {:.1} curve {:.2} bill {:.1} build {:.1}", bk.working, q.held, q.steepest, q.length, q.ruling, q.beyond, q.rise, q.cover, q.deep_m, q.drive, q.unreached, q.turned, q.curve, q.bill, q.build);
+                    eprintln!("rail_price {l} {year} working {:.4} held {:.5} steepest {:.5} length {:.0} ruling {:.2} beyond {:.1} rise {:.2} cover {:.2} deep_m {:.0} drive {:.2} unreached {} turned {:.1} curve {:.2} portals {} ends {:.1} bill {:.1} build {:.1}", bk.working, q.held, q.steepest, q.length, q.ruling, q.beyond, q.rise, q.cover, q.deep_m, q.drive, q.unreached, q.turned, q.curve, q.portals, q.ends, q.bill, q.build);
                 }
             }
             // the formation sample by sample (its corners among them), so that the course is
@@ -900,6 +913,8 @@ fn bank_quantities(q: &mut Quantities, gr: &crate::finder::Graded, bk: &Bank) {
     q.deep_m = gr.deep_m;
     q.drive = gr.drive;
     q.unreached = gr.unreached;
+    q.portals = gr.portals;
+    q.ends = gr.ends;
     q.ruling = ruling_price(bk.working, q.steepest.max(crate::railways::RULING as f32), q.length);
     q.bill += q.ruling;
     // the degrees the course turns, its samples' corners summed
