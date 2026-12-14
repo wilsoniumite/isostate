@@ -692,6 +692,12 @@ pub fn write_earthworks(c: &mut Ctx) {
 }
 
 pub const TUNNEL_LEN_KM: [f64; 3] = [1.0, 5.0, 20.0];
+
+/// The spoil hauled `lead_m` along a heading of `bore` m2 on rails, MJ a metre of tunnel: work against a
+/// rolling resistance of a hundredth, at a third of the mover's work reaching the rail (in proportion to g).
+pub fn haul_mj(g: f64, rho: f64, lead_m: f64, bore: f64) -> f64 {
+    0.01 * g * rho * lead_m / 0.3 / 1e6 * bore
+}
 pub const TUNNEL_BORE: [f64; 2] = [30.0, 60.0];
 
 /// Tunnels by rock (clay, sandstone, granite), bore (30 m2 for a single track, 60 for a double) and
@@ -700,9 +706,15 @@ pub const TUNNEL_BORE: [f64; 2] = [30.0, 60.0];
 /// the ridge (rho g 200 m a cubic metre, so in proportion to g) and hauled along the heading; air blown
 /// in at 2 MJ a cubic metre for each kilometre from a shaft or portal (a stated round number). A
 /// tunnelling machine bores hard rock at half an hour and 30 MJ a cubic metre.
+///
+/// The spoil's haul along the heading moves, so it takes the mover of its way (data/cover.toml, [[haul]],
+/// each with its source): cars pushed by men or drawn by horses take draught where the bore is dug by hand,
+/// in a shield or blasted; behind a tunnelling machine a conveyor carries it, a belt whose motor stands, so
+/// power at a shaft. The hoisting up the shafts and the air blown in stand, and keep `work`.
 fn write_tunnels(c: &mut Ctx, earth: usize, blast: usize) {
     let g = c.g();
     let work = c.need("work");
+    let mover = |c: &mut Ctx, how: &str| c.need(crate::cover::mover(how));
     let lining: Vec<usize> = ["brickwork_lime", "brickwork_cement", "concrete", "reinforced_concrete", "ashlar"].iter().filter_map(|k| c.p.mat_index.get(*k).copied()).collect();
     for rock in ["clay", "sandstone", "granite"] {
         for &bore in TUNNEL_BORE.iter() {
@@ -712,7 +724,7 @@ fn write_tunnels(c: &mut Ctx, earth: usize, blast: usize) {
                 let rho = if rock == "clay" { SOIL_RHO } else { ROCK_RHO };
                 let shafts = 4.0 * (len.min(5.0) / 5.0);
                 let hoist = rho * g * 200.0 / 0.3 / 1e6 * bore;
-                let haul = 0.01 * g * rho * 500.0 / 0.3 / 1e6 * bore;
+                let haul = haul_mj(g, rho, 500.0, bore);
                 let air = 2.0 * bore * (len / 2.0).min(5.0);
                 let perim = 2.0 * (PI * bore).sqrt();
                 let ways: Vec<(&str, Vec<(usize, f64)>, f64, Vec<&str>)> = match rock {
@@ -721,10 +733,16 @@ fn write_tunnels(c: &mut Ctx, earth: usize, blast: usize) {
                     _ => vec![("blasted", vec![(blast, bore)], 0.5 * bore, vec![]), ("bored by machine", vec![(work, 30.0 * bore)], 0.5 * bore, vec!["tbm"])],
                 };
                 for (how, ins0, hrs, keys) in ways {
+                    let carts = mover(c, how);
                     let lined: Vec<Option<usize>> = if rock == "granite" { vec![None] } else { lining.iter().map(|&x| Some(x)).collect() };
                     for lm in lined {
                         let mut ins = ins0.clone();
-                        ins.push((work, hoist + haul + air));
+                        if carts == work {
+                            ins.push((work, hoist + haul + air));
+                        } else {
+                            ins.push((work, hoist + air));
+                            ins.push((carts, haul));
+                        }
                         if shafts > 0.0 {
                             ins.push((earth, shafts * 20.0 * 200.0 / 1000.0));
                         }
@@ -737,6 +755,141 @@ fn write_tunnels(c: &mut Ctx, earth: usize, blast: usize) {
                             h2 = (h2.0 + bh.0, h2.1 + bh.1);
                         }
                         c.row("tunnel", prod, ins, 0.0, h2, vec![], req(&keys), lm, None, format!("{how}{}", lm.map(|m| format!(", lined with {}", c.p.mats[m].name)).unwrap_or_default()));
+                    }
+                }
+            }
+        }
+    }
+    write_tunnels_by_cover(c, earth, blast, &lining);
+}
+
+/// Covers of rock over a tunnel, m: from a hill to the deepest of the game's railway (5,408 m before its bank);
+/// 700 m is where Earth's rock is warmer than a man can work in at full pace and cooler than the wall.
+pub const TUNNEL_COVER: [f64; 8] = [50.0, 200.0, 500.0, 700.0, 1000.0, 2000.0, 3000.0, 5000.0];
+
+/// Tunnels by their cover (docs/designs/matter-cover.md), `tunnel:<rock>:<bore>:<len>:<cover>`, beside the
+/// tunnels above, which stand for shafts from 200 m and are kept as written. Each way of digging is written two
+/// ways: by shafts, one at each kilometre, sunk to the cover (the row needs a shaft that deep: `Req.depth_m`,
+/// `Dug::Shaft`, which the era's reach decides under `p.era.reach`), the heading's spoil hoisted from the cover
+/// and its air blown down the shafts; and from the portals, no shafts, the spoil hauled and the air blown the
+/// whole way. Where the rock (cover.rs: the world's surface and its geothermal gradient) is warmer than a man can
+/// work in, each is written three ways more: cooled by air and water (the air warmed on its way down a shaft
+/// cannot cool below some depth), cooled by refrigerating plant (from the key `refrigeration`), or uncooled with
+/// its face's hours risen (below the wall of 35 C). Where the rock's weight is more than it can carry, a ring
+/// carries the rest (a product of its own, `tunnel_lining:<rock>:<bore>:<cover>`, by each lining that can); in
+/// clay and sandstone the ring is never thinner than the tunnels' half metre above.
+fn write_tunnels_by_cover(c: &mut Ctx, earth: usize, blast: usize, lining: &[usize]) {
+    use crate::capability::Dug;
+    use crate::cover;
+    let g = c.g();
+    let w = c.d().world.clone();
+    let work = c.need("work");
+    let t_work = cover::workable_c();
+    for rock in ["clay", "sandstone", "granite"] {
+        let rk = cover::rock(rock);
+        // the share of a cubic metre of bore that is broken as rock blasted (sandstone breaks easier), as above
+        let k = if rock == "granite" { 1.0 } else { 0.6 };
+        let t_min = if rock == "granite" { 0.0 } else { cover::fig("lining_min_m") };
+        for &bore in TUNNEL_BORE.iter() {
+            let a = (bore / PI).sqrt();
+            for &depth in TUNNEL_COVER.iter() {
+                // the ring: none, one by each lining that can carry it, or none can (no row)
+                let p = cover::support_pa(&rk, g, depth);
+                let ring: Option<Option<usize>> = if p <= 0.0 && t_min <= 0.0 {
+                    None
+                } else {
+                    let lp = c.product("tunnel", format!("tunnel_lining:{rock}:{}:{}", fmt(bore), fmt(depth)),
+                        format!("a metre of ring lining a tunnel {} m2 in {rock} under {} m of cover", fmt(bore), fmt(depth)), vec![("bore_m2", bore), ("cover_m", depth)]);
+                    let mut any = false;
+                    for &mi in lining {
+                        let m = c.p.mats[mi].clone();
+                        let Some(t) = cover::ring_m(a, p, m.sc(), t_min) else { continue };
+                        let kg = PI * ((a + t).powi(2) - a * a) * m.rho;
+                        any |= c.row("tunnel", lp, vec![(m.good, kg)], 0.0, build_hours(&m, kg), vec![], Req::default(), Some(mi), None,
+                            format!("a ring {t:.2} m thick of {}", m.name)).is_some();
+                    }
+                    Some(if any { Some(lp) } else { None })
+                };
+                let t_rock = cover::rock_c(&w, depth);
+                for &len in TUNNEL_LEN_KM.iter() {
+                    let prod = c.product("tunnel", format!("tunnel:{rock}:{}:{}:{}", fmt(bore), fmt(len), fmt(depth)),
+                        format!("a metre of tunnel {} m2 in {rock}, {} km long, under {} m of cover", fmt(bore), fmt(len), fmt(depth)),
+                        vec![("bore_m2", bore), ("length_km", len), ("cover_m", depth)]);
+                    if ring == Some(None) {
+                        continue;
+                    }
+                    // (way, what breaks the bore, its hours, its keys, the face's hours a cubic metre of bore that a hot
+                    // heading slows: the earth's by hand, the drilling's of rock blasted)
+                    let ways: Vec<(&str, Vec<(usize, f64)>, f64, Vec<&str>, f64)> = match rock {
+                        "clay" => vec![("dug by hand", vec![(earth, bore * 3.0)], 2.0 * bore, vec![], 3.0),
+                            ("dug in a shield", vec![(earth, bore * 1.5)], 0.6 * bore, vec!["tunnel_shield"], 1.5)],
+                        _ => vec![("blasted, drilled by hand", vec![(blast, bore * k)], 0.5 * bore, vec![], 4.5 * k),
+                            ("blasted, drilled by machine", vec![(blast, bore * k)], 0.5 * bore, vec!["rock_drill"], 0.8 * k),
+                            ("bored by machine", vec![(work, if rock == "granite" { 30.0 } else { 20.0 } * bore)], if rock == "granite" { 0.5 } else { 0.3 } * bore, vec!["tbm"], 0.0)],
+                    };
+                    for (how, ins0, hrs, keys, face_h) in ways {
+                        let carts = c.need(cover::mover(how));
+                        for shafts in [true, false] {
+                            let n = len - 1.0;
+                            if shafts && n < 1.0 {
+                                continue;
+                            }
+                            let (_, drive) = cover::years(how, len, depth, shafts);
+                            let mut ins = ins0.clone();
+                            let mut wk = 0.0;
+                            let (lead_m, vent_km) = if shafts { (500.0, 0.5 + depth / 1000.0) } else { (len * 1000.0 / 4.0, len / 2.0) };
+                            if carts == work {
+                                wk += haul_mj(g, rk.rho, lead_m, bore);
+                            } else {
+                                ins.push((carts, haul_mj(g, rk.rho, lead_m, bore)));
+                            }
+                            wk += 2.0 * bore * vent_km;
+                            if shafts {
+                                // the heading's spoil hoisted from the cover; the shafts (20 m2 each) broken as the
+                                // bore is and their spoil hoisted from half their depth
+                                wk += rk.rho * g * depth / 0.3 / 1e6 * bore;
+                                let v = n * 20.0 * depth / (len * 1000.0);
+                                let br = if rock == "clay" { (earth, 3.0 * v) } else { (blast, k * v) };
+                                ins.push(br);
+                                wk += v * rk.rho * g * depth / 2.0 / 0.3 / 1e6;
+                            }
+                            if let Some(Some(lp)) = ring {
+                                ins.push((lp, 1.0));
+                            }
+                            let mut rq = req(&keys);
+                            if shafts {
+                                rq.depth_m = depth;
+                                rq.dug = Dug::Shaft;
+                            }
+                            let access = if shafts { cover::BY_SHAFTS } else { cover::FROM_PORTALS };
+                            // the cooling: (words, work, hours added, key)
+                            let mut cools: Vec<(&str, f64, f64, Option<&str>)> = Vec::new();
+                            let dt = t_rock - t_work;
+                            if dt <= 0.0 {
+                                cools.push(("", 0.0, 0.0, None));
+                            } else {
+                                let heat = cover::heat_mj(&rk, bore, dt, drive * cover::YEAR_S / 2.0);
+                                let (t_in, d_km) = if shafts { (cover::shaft_air_c(&w, depth), depth / 1000.0 + 0.25) } else { (w.ambient_c, len / 4.0) };
+                                if let Some(aw) = cover::air_work_mj(&w, heat, t_in, d_km) {
+                                    cools.push(("cooled by air and water", aw, 0.0, None));
+                                }
+                                cools.push(("cooled by refrigerating plant", heat / cover::cop(&w), 0.0, Some("refrigeration")));
+                                let f = cover::share_worked(t_rock);
+                                if f > 0.0 {
+                                    cools.push(("its hours risen in the heat", 0.0, (1.0 / f - 1.0) * (hrs + bore * face_h), None));
+                                }
+                            }
+                            for (words, cw, extra_h, key) in cools {
+                                let mut ins = ins.clone();
+                                ins.push((work, wk + cw));
+                                let mut rq = rq.clone();
+                                if let Some(kk) = key {
+                                    rq.keys.push(crate::principles::key(kk));
+                                }
+                                let label = if words.is_empty() { format!("{how}, {access}") } else { format!("{how}, {access}, {words}") };
+                                c.row("tunnel", prod, ins, 0.0, (hrs + extra_h, 0.5 * hrs), vec![], rq, None, None, label);
+                            }
+                        }
                     }
                 }
             }
