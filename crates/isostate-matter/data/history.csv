@@ -38,9 +38,9 @@
 #     was=P:V       the old value, where the table has no note column
 #   and the old value of a corrected property is kept in the mark as was=P:V.
 # Witnesses (codes of their own, never a source code):
-#   USGS   other reports and data of the U.S. Geological Survey, https://pubs.usgs.gov, each named in docs/designs/matter-sources.md
-#   WP     Wikipedia (CC BY-SA), the article named in docs/designs/matter-sources.md, with the date read
-#   BOOK   books and reports out of copyright (archive.org, Project Gutenberg, Wikisource, Grace's Guide), each named in docs/designs/matter-sources.md
+#   USGS   other reports and data of the U.S. Geological Survey, https://pubs.usgs.gov, each named in data/SOURCES.md
+#   WP     Wikipedia (CC BY-SA), the article named in data/SOURCES.md, with the date read
+#   BOOK   books and reports out of copyright (archive.org, Project Gutenberg, Wikisource, Grace's Guide), each named in data/SOURCES.md
 # read 2026-12-11: confirmed 4, corrected 1, source-wrong 0, unchecked 1, unread 67
 #
 sym,year,how,src,read

@@ -41,13 +41,13 @@
 # Witnesses (codes of their own, never a source code):
 #   WD     Wikidata (CC0), https://www.wikidata.org, read through its Query Service
 #   NBSP   papers of the National Bureau of Standards (its Journal of Research and Circulars), https://nvlpubs.nist.gov and archive.org
-#   USGS   other reports and data of the U.S. Geological Survey, https://pubs.usgs.gov, each named in docs/designs/matter-sources.md
+#   USGS   other reports and data of the U.S. Geological Survey, https://pubs.usgs.gov, each named in data/SOURCES.md
 #   PC     PubChem's periodic table and element records (NCBI), giving Jefferson Lab's figures, https://pubchem.ncbi.nlm.nih.gov/periodic-table/
 #   HOM    the Handbook of Mineralogy's sheets (Mineral Data Publishing; Mineralogical Society of America), https://www.handbookofmineralogy.org: single facts
 #   IMA    the IMA list of minerals (IMA CNMNC, July 2026), https://cnmnc.units.it
-#   WP     Wikipedia (CC BY-SA), the article named in docs/designs/matter-sources.md, with the date read
-#   BOOK   books and reports out of copyright (archive.org, Project Gutenberg, Wikisource, Grace's Guide), each named in docs/designs/matter-sources.md
-#   WEB    other public pages of makers, museums and public agencies, each named in docs/designs/matter-sources.md
+#   WP     Wikipedia (CC BY-SA), the article named in data/SOURCES.md, with the date read
+#   BOOK   books and reports out of copyright (archive.org, Project Gutenberg, Wikisource, Grace's Guide), each named in data/SOURCES.md
+#   WEB    other public pages of makers, museums and public agencies, each named in data/SOURCES.md
 # read 2026-12-11: confirmed 30, corrected 6, source-wrong 4, unchecked 1, unread 191
 #
 name,formula,class,role,density,mohs,magnetic,src,note,read

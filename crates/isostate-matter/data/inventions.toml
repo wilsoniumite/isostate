@@ -44,10 +44,10 @@
 #     was=P:V       the old value, where the table has no note column
 #   and the old value of a corrected property is kept in a comment on its line, 'was ...'.
 # Witnesses (codes of their own, never a source code):
-#   WP     Wikipedia (CC BY-SA), the article named in docs/designs/matter-sources.md, with the date read
+#   WP     Wikipedia (CC BY-SA), the article named in data/SOURCES.md, with the date read
 #   DFT    Department for Transport, road freight statistics, table RFS0125 (Open Government Licence v3.0), https://www.gov.uk/government/statistical-data-sets/rfs01-goods-lifted-and-distance-hauled
-#   BOOK   books and reports out of copyright (archive.org, Project Gutenberg, Wikisource, Grace's Guide), each named in docs/designs/matter-sources.md
-#   WEB    other public pages of makers, museums and public agencies, each named in docs/designs/matter-sources.md
+#   BOOK   books and reports out of copyright (archive.org, Project Gutenberg, Wikisource, Grace's Guide), each named in data/SOURCES.md
+#   WEB    other public pages of makers, museums and public agencies, each named in data/SOURCES.md
 # read 2026-12-11: confirmed 12, corrected 14, source-wrong 0, unchecked 14, unread 176
 
 # ------------------------------------------------------------------ steam and power

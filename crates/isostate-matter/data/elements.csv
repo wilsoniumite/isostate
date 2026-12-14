@@ -59,14 +59,14 @@
 #   NBS    the NBS Tables of Chemical Thermodynamic Properties (1982, values as corrected in 1989), NIST's open release, https://data.nist.gov/od/id/mds2-2124 (doi:10.18434/M32124)
 #   NBSP   papers of the National Bureau of Standards (its Journal of Research and Circulars), https://nvlpubs.nist.gov and archive.org
 #   RH     Robie and Hemingway, Thermodynamic properties of minerals, USGS Bulletin 2131 (1995), https://pubs.usgs.gov/bul/2131/report.pdf
-#   USGS   other reports and data of the U.S. Geological Survey, https://pubs.usgs.gov, each named in docs/designs/matter-sources.md
+#   USGS   other reports and data of the U.S. Geological Survey, https://pubs.usgs.gov, each named in data/SOURCES.md
 #   LANL   Los Alamos National Laboratory's periodic table, https://www.lanl.gov/science-engineering/periodic-table
 #   PC     PubChem's periodic table and element records (NCBI), giving Jefferson Lab's figures, https://pubchem.ncbi.nlm.nih.gov/periodic-table/
 #   MB     MBARI, Periodic Table of Elements in the Ocean, https://www.mbari.org/wp-content/static/chemsensor/summary.html
 #   KD     KnowledgeDoor, Elements Handbook, quoting Ho, Powell and Liley (J. Phys. Chem. Ref. Data 3, Suppl. 1, 1974), https://www.knowledgedoor.com
-#   WP     Wikipedia (CC BY-SA), the article named in docs/designs/matter-sources.md, with the date read
+#   WP     Wikipedia (CC BY-SA), the article named in data/SOURCES.md, with the date read
 #   OSTI   a report of the Atomic Energy Commission on osti.gov (MLM-881, 1953), https://www.osti.gov/biblio/4366746
-#   BOOK   books and reports out of copyright (archive.org, Project Gutenberg, Wikisource, Grace's Guide), each named in docs/designs/matter-sources.md
+#   BOOK   books and reports out of copyright (archive.org, Project Gutenberg, Wikisource, Grace's Guide), each named in data/SOURCES.md
 # read 2026-12-11: confirmed 27, corrected 8, source-wrong 5, unchecked 0, unread 52
 #
 z,sym,name,group,mass,phase,density,melt_c,boil_c,h_fus,h_vap,s298,crust_ppm,sea_mg_l,air_ppmv,rho_nohm_m,k_w_mk,ox,young_gpa,uts_mpa,vickers_mpa,mohs,src,note,read

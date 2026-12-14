@@ -48,8 +48,8 @@
 #     was=P:V       the old value, where the table has no note column
 #   and the old value of a corrected property is kept in a comment on its line, 'was ...'.
 # Witnesses (codes of their own, never a source code):
-#   USGS   other reports and data of the U.S. Geological Survey, https://pubs.usgs.gov, each named in docs/designs/matter-sources.md
-#   BOOK   books and reports out of copyright (archive.org, Project Gutenberg, Wikisource, Grace's Guide), each named in docs/designs/matter-sources.md
+#   USGS   other reports and data of the U.S. Geological Survey, https://pubs.usgs.gov, each named in data/SOURCES.md
+#   BOOK   books and reports out of copyright (archive.org, Project Gutenberg, Wikisource, Grace's Guide), each named in data/SOURCES.md
 # read 2026-12-11: confirmed 1, corrected 12, source-wrong 0, unchecked 7, unread 44
 [[deposit]]
 read = "~"

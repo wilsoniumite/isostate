@@ -62,12 +62,12 @@
 # Witnesses (codes of their own, never a source code):
 #   WD     Wikidata (CC0), https://www.wikidata.org, read through its Query Service
 #   NBSP   papers of the National Bureau of Standards (its Journal of Research and Circulars), https://nvlpubs.nist.gov and archive.org
-#   WP     Wikipedia (CC BY-SA), the article named in docs/designs/matter-sources.md, with the date read
+#   WP     Wikipedia (CC BY-SA), the article named in data/SOURCES.md, with the date read
 #   NTRS   NACA's Technical Notes and NASA's handbooks on NASA's Technical Reports Server, https://ntrs.nasa.gov
 #   USBM   U.S. Bureau of Mines, Report of Investigations 8980 (1985), https://stacks.cdc.gov/view/cdc/10519
 #   NGA    National Glass Association, Glass Technical Paper FM05-12 (2023), https://www.glass.org
-#   BOOK   books and reports out of copyright (archive.org, Project Gutenberg, Wikisource, Grace's Guide), each named in docs/designs/matter-sources.md
-#   WEB    other public pages of makers, museums and public agencies, each named in docs/designs/matter-sources.md
+#   BOOK   books and reports out of copyright (archive.org, Project Gutenberg, Wikisource, Grace's Guide), each named in data/SOURCES.md
+#   WEB    other public pages of makers, museums and public agencies, each named in data/SOURCES.md
 # read 2026-12-11: confirmed 7, corrected 9, source-wrong 1, unchecked 8, unread 46
 #
 # Pure metals (`pure = SYM`) take every property from data/elements.csv unless one is given here: the yield half the
