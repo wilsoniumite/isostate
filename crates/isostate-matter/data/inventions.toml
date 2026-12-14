@@ -43,7 +43,12 @@
 #     notfound=P+P  the properties read for and not found (in a row read otherwise)
 #     was=P:V       the old value, where the table has no note column
 #   and the old value of a corrected property is kept in a comment on its line, 'was ...'.
-# read 2026-12-11: confirmed 0, corrected 0, source-wrong 0, unchecked 0, unread 216
+# Witnesses (codes of their own, never a source code):
+#   WP     Wikipedia (CC BY-SA), the article named in docs/designs/matter-sources.md, with the date read
+#   DFT    Department for Transport, road freight statistics, table RFS0125 (Open Government Licence v3.0), https://www.gov.uk/government/statistical-data-sets/rfs01-goods-lifted-and-distance-hauled
+#   BOOK   books and reports out of copyright (archive.org, Project Gutenberg, Wikisource, Grace's Guide), each named in docs/designs/matter-sources.md
+#   WEB    other public pages of makers, museums and public agencies, each named in docs/designs/matter-sources.md
+# read 2026-12-11: confirmed 12, corrected 14, source-wrong 0, unchecked 14, unread 176
 
 # ------------------------------------------------------------------ steam and power
 
@@ -58,7 +63,7 @@ hours = 6000
 keys = ["steam_engine"]
 
 [[invention]]
-read = "~"
+read = "confirmed of=year by=WP notfound=src+hours"
 key = "watt_engine"
 name = "Watt's engine with a separate condenser, 10 kW"
 year = 1776
@@ -69,11 +74,11 @@ hours = 8000
 keys = ["steam_engine", "watt"]
 
 [[invention]]
-read = "~"
+read = "corrected of=year by=BOOK fixed=year notfound=src+hours"
 key = "high_pressure_engine"
 name = "a high-pressure engine, 15 kW"
-year = 1802
-src = "Y; M ~ the puffer engines of 1802 to 1810, near 5 t"
+year = 1800  # was 1802
+src = "Y (Trevithick's first high-pressure engines at work, 1800; his patent 1802); M ~ the puffer engines of 1802 to 1810, near 5 t"  # was "Y; M ~ the puffer engines of 1802 to 1810, near 5 t"
 ins = [["mat:cast_iron", 3000], ["mat:wrought_iron", 2000], ["prod:boiler:0.3", 0.015], ["prod:machining:medium", 1000]]
 hours = 3000
 keys = ["high_pressure"]
@@ -198,7 +203,7 @@ hours = 30000
 keys = ["jet"]
 
 [[invention]]
-read = "~"
+read = "confirmed of=year by=WP notfound=hours"
 key = "central_station"
 name = "a central power station with its mains, 1 MW (a station of the 1880s)"
 year = 1882
@@ -237,7 +242,7 @@ hours = 3000000
 keys = ["portland"]
 
 [[invention]]
-read = "~"
+read = "confirmed of=year by=WP notfound=src+hours"
 key = "nuclear_reactor"
 name = "a gas-cooled nuclear reactor and its station, 200 MW (Calder Hall's kind)"
 year = 1956
@@ -375,17 +380,17 @@ ins = [["mat:hardwood", 4000], ["mat:wrought_iron", 5000], ["mat:glass_potash", 
 hours = 3000
 
 [[invention]]
-read = "~"
+read = "corrected of=year by=WP fixed=year notfound=hours"
 key = "steel_carriage"
 name = "a steel railway coach for seventy"
-year = 1905
-src = "Y; M ~ 35 t"
+year = 1904  # was 1905
+src = "Y (the Interborough subway's all-steel cars, in service from 1904); M ~ 35 t"  # was "Y; M ~ 35 t"
 ins = [["mat:steel_025", 30000], ["mat:glass", 500], ["mat:wool", 200], ["prod:machining:medium", 2000]]
 hours = 4000
 keys = ["converter"]
 
 [[invention]]
-read = "~"
+read = "confirmed of=year+src by=WP notfound=hours"
 key = "electric_tram"
 name = "an electric tram for forty, with its share of the overhead"
 year = 1881
@@ -547,17 +552,17 @@ ins = [["mat:steel_025", 650], ["mat:aluminium", 280], ["mat:polyethylene", 120]
 hours = 5
 
 [[invention]]
-read = "~"
+read = "corrected of=year by=WP fixed=year notfound=hours"
 key = "motor_bus"
 name = "a motor bus for forty"
-year = 1905
-src = "Y (the London motor omnibuses of 1904 to 1910); M ~ 6 t"
+year = 1904  # was 1905
+src = "Y (Tilling's Milnes-Daimler buses in London from 1904; the London motor omnibuses of 1904 to 1910); M ~ 6 t"  # was "Y (the London motor omnibuses of 1904 to 1910); M ~ 6 t"
 ins = [["mat:steel_045", 4000], ["mat:hardwood", 1000], ["mat:natural_rubber", 150], ["mat:glass", 100], ["prod:light_engine:petrol", 40], ["prod:machining:medium", 600]]
 hours = 4000
 keys = ["vulcanisation"]
 
 [[invention]]
-read = "~"
+read = "confirmed of=year by=WP notfound=hours"
 key = "diesel_lorry"
 name = "a diesel lorry, 10 t payload"
 year = 1924
@@ -708,27 +713,27 @@ ins = [["mat:brass", 5], ["mat:wire_copper", 2], ["mat:hardwood", 5], ["mat:stee
 hours = 40
 
 [[invention]]
-read = "~"
+read = "corrected of=year+src by=WP+BOOK fixed=src notfound=hours"
 key = "undersea_cable"
 name = "a kilometre of undersea telegraph cable"
 year = 1851
-src = "Y (Dover to Calais, 1851; the Atlantic, 1866); M ~ the 1866 cable: copper 140 kg, gutta-percha 160 kg, iron armour 1,600 kg, tarred hemp a km"
-ins = [["mat:wire_copper", 140], ["mat:gutta_percha", 160], ["mat:wire_iron", 1600], ["mat:hemp", 200]]
+src = "Y (Dover to Calais, 1851; the Atlantic, 1866); M the 1866 cable (Bright, Submarine Telegraphs, 1898, pp. 82-83 and 92): copper 73 kg, gutta-percha 98 kg, 850 kg in all a km; ~ its ten iron wires about 360 kg, the yarn and jute the rest"  # was "Y (Dover to Calais, 1851; the Atlantic, 1866); M ~ the 1866 cable: copper 140 kg, gutta-percha 160 kg, iron armour 1,600 kg, tarred hemp a km"
+ins = [["mat:wire_copper", 73], ["mat:gutta_percha", 98], ["mat:wire_iron", 360], ["mat:hemp", 320]]  # was [["mat:wire_copper", 140], ["mat:gutta_percha", 160], ["mat:wire_iron", 1600], ["mat:hemp", 200]]
 hours = 30
 keys = ["gutta_percha"]
 
 [[invention]]
-read = "~"
+read = "corrected of=year by=WP fixed=year notfound=src+hours"
 key = "telephone"
 name = "a telephone set"
-year = 1876
-src = "Y (1876); M ~ 2 kg"
+year = 1877  # was 1876
+src = "Y (patent and first speech, 1876; the first line in use, Boston to Somerville, April 1877); M ~ 2 kg"  # was "Y (1876); M ~ 2 kg"
 ins = [["mat:cast_iron", 1], ["mat:wire_copper", 0.2], ["mat:steel_magnet", 0.2], ["el:C", 0.01], ["mat:hardwood", 0.6]]
 hours = 6
 keys = ["electricity"]
 
 [[invention]]
-read = "~"
+read = "confirmed of=year by=WP notfound=hours"
 key = "manual_exchange"
 name = "a manual telephone exchange for 1,000 lines"
 year = 1878
@@ -737,7 +742,7 @@ ins = [["mat:hardwood", 3000], ["mat:wire_copper", 1500], ["mat:brass", 500], ["
 hours = 6000
 
 [[invention]]
-read = "~"
+read = "confirmed of=year by=WP notfound=hours"
 key = "automatic_exchange"
 name = "an automatic telephone exchange for 1,000 lines"
 year = 1892
@@ -747,7 +752,7 @@ hours = 20000
 keys = ["electricity"]
 
 [[invention]]
-read = "~"
+read = "confirmed of=year by=WEB notfound=src+hours"
 key = "phone_line"
 name = "a subscriber's line, three kilometres of copper pair"
 year = 1878
@@ -784,7 +789,7 @@ hours = 0.3
 keys = ["tungsten_filament"]
 
 [[invention]]
-read = "~"
+read = "confirmed of=year+src by=WP notfound=hours"
 key = "radio_transmitter"
 name = "a broadcasting station, 50 kW"
 year = 1920
@@ -862,11 +867,11 @@ hours = 1.0
 keys = ["zone_refining"]
 
 [[invention]]
-read = "~"
+read = "corrected of=year by=WP fixed=year notfound=hours"
 key = "gpu"
 name = "an accelerator for machine learning (a graphics processor with its memory)"
-year = 2012
-src = "Y (the GPUs of 2012 on; the accelerators of 2017 to 2024); M ~ 1.5 kg with its board and cooler"
+year = 2011  # was 2012
+src = "Y (GPU-trained networks win image contests from 2011; the accelerators of 2017 to 2024); M ~ 1.5 kg with its board and cooler"  # was "Y (the GPUs of 2012 on; the accelerators of 2017 to 2024); M ~ 1.5 kg with its board and cooler"
 ins = [["inv:modern_processor", 8], ["mat:wire_copper", 0.8], ["mat:aluminium", 0.5], ["mat:polyethylene", 0.2], ["el:Au", 0.0005]]
 hours = 3
 
@@ -907,11 +912,11 @@ ins = [["mat:glass", 4], ["mat:polyethylene", 4], ["mat:aluminium", 2], ["inv:mo
 hours = 3
 
 [[invention]]
-read = "~"
+read = "corrected of=year+src by=WP fixed=year notfound=hours"
 key = "valve_computer"
 name = "a valve computer, 5,000 sums a second (ENIAC's kind)"
-year = 1946
-src = "Y (ENIAC, 1946); M ~ 27 t, 17,468 valves, 150 kW"
+year = 1945  # was 1946
+src = "Y (ENIAC, first put to work in December 1945); M ~ 27 t, 17,468 valves, 150 kW"  # was "Y (ENIAC, 1946); M ~ 27 t, 17,468 valves, 150 kW"
 ins = [["inv:vacuum_tube", 17500], ["mat:steel_010", 20000], ["mat:wire_copper", 1000], ["inv:transformer", 0.2], ["prod:building:2", 170]]
 hours = 200000
 
@@ -1044,11 +1049,11 @@ hours = 120
 keys = ["crucible"]
 
 [[invention]]
-read = "~"
+read = "corrected of=year by=WEB fixed=year notfound=hours"
 key = "tabulator"
 name = "a punched-card tabulator"
-year = 1890
-src = "Y (the United States census of 1890); M ~ 500 kg"
+year = 1887  # was 1890
+src = "Y (Hollerith's machine first counted health statistics in 1887; the United States census of 1890 its first large use); M ~ 500 kg"  # was "Y (the United States census of 1890); M ~ 500 kg"
 ins = [["mat:cast_iron", 200], ["mat:steel_045", 100], ["mat:wire_copper", 20], ["mat:hardwood", 100], ["prod:machining:medium", 100]]
 hours = 1500
 keys = ["electricity"]
@@ -1135,11 +1140,11 @@ ins = [["mat:steel_010", 10], ["mat:wire_copper", 1], ["mat:ferrite_magnet", 0.2
 hours = 4
 
 [[invention]]
-read = "~"
+read = "corrected of=year by=WP fixed=year notfound=hours"
 key = "air_conditioner"
 name = "a room air conditioner"
-year = 1931
-src = "Y (the room units of 1931); M ~ 40 kg"
+year = 1932  # was 1931
+src = "Y (the window room units, developed 1931, on sale 1932); M ~ 40 kg"  # was "Y (the room units of 1931); M ~ 40 kg"
 ins = [["mat:steel_010", 20], ["mat:wire_copper", 5], ["mat:aluminium", 5], ["inv:induction_motor", 0.15]]
 hours = 10
 keys = ["refrigeration"]
@@ -1174,11 +1179,11 @@ ins = [["mat:hardwood", 1000], ["mat:wrought_iron", 300], ["mat:cast_iron", 200]
 hours = 600
 
 [[invention]]
-read = "~"
+read = "corrected of=year by=WP fixed=year notfound=hours"
 key = "reaper"
 name = "a horse reaper"
-year = 1831
-src = "Y; M ~ 500 kg"
+year = 1828  # was 1831
+src = "Y (Patrick Bell's reaper used with success in the harvest, 1828; McCormick's trials 1831); M ~ 500 kg"  # was "Y; M ~ 500 kg"
 ins = [["mat:hardwood", 200], ["mat:wrought_iron", 150], ["mat:steel_080", 20], ["mat:cast_iron", 100]]
 hours = 300
 keys = ["reaper"]
@@ -1353,7 +1358,7 @@ ins = [["mat:steel_080", 0.0005], ["mat:glass_potash", 0.002]]
 hours = 0.1
 
 [[invention]]
-read = "~"
+read = "confirmed of=year by=WP notfound=src+hours"
 key = "x_ray"
 name = "an X-ray set"
 year = 1896
@@ -1363,12 +1368,12 @@ hours = 200
 keys = ["electricity"]
 
 [[invention]]
-read = "~"
+read = "corrected of=year+src by=WP fixed=year notfound=hours"
 key = "penicillin"
 name = "a course of penicillin"
-year = 1942
+year = 1941  # was 1942
 abroad = "antibiotics"
-src = "A 1940 (Y 1942, made in deep tanks from 1943); M ~ grams of drug from fermenters of steel"
+src = "A 1940 (Y 1941, the first courses that cured, at Oxford; made in deep tanks from 1943); M ~ grams of drug from fermenters of steel"  # was "A 1940 (Y 1942, made in deep tanks from 1943); M ~ grams of drug from fermenters of steel"
 ins = [["prod:food:cereal", 2], ["mat:stainless", 0.001], ["mat:glass", 0.02], ["electricity", 2]]
 hours = 0.5
 keys = ["stainless"]
@@ -1412,7 +1417,7 @@ sites = [["farmland", 0.00005]]
 src = "~ 12 km an hour; a horse's fodder, a hectare a 2,000 hours"
 
 [[way]]
-read = "~"
+read = "unchecked of=src by=WP+BOOK notfound=hours"
 service = "journey"
 name = "by stage coach"
 ins = [["inv:stage_coach", 0.0000006], ["prod:road:earth", 0.0002]]
@@ -1454,7 +1459,7 @@ hours = 0.07
 src = "~ 15 km an hour, 20 Wh a passenger-km"
 
 [[way]]
-read = "~"
+read = "confirmed of=src by=WP+WEB notfound=hours"
 service = "travel"
 name = "by bicycle"
 ins = [["inv:safety_bicycle", 0.00005], ["prod:road:macadam", 0.00005]]
@@ -1462,7 +1467,7 @@ hours = 0.067
 src = "~ 15 km an hour, 20,000 km a bicycle"
 
 [[way]]
-read = "~"
+read = "unchecked notfound=src+hours"
 service = "travel"
 name = "by motor bus"
 ins = [["inv:motor_bus", 0.0000001], ["cpd:C8H18", 0.012], ["prod:road:tarmac", 0.0002]]
@@ -1542,7 +1547,7 @@ hours = 0.006
 src = "~ 250 km an hour; 30 years of 500,000 km for 600 at 0.6 full"
 
 [[way]]
-read = "~"
+read = "unchecked of=src by=BOOK notfound=hours"
 service = "message"
 name = "a letter by the old post"
 ins = [["mat:paper", 0.005], ["inv:stage_coach", 0.00000001]]
@@ -1558,7 +1563,7 @@ hours = 1.0
 src = "~ a day and a half on the way"
 
 [[way]]
-read = "~"
+read = "unchecked of=src by=WP notfound=hours"
 service = "message"
 name = "a letter by the penny post and the railway"
 ins = [["mat:paper", 0.005], ["inv:penny_post", 0.000000005], ["prod:carriage:rail", 0.000003]]
@@ -1582,7 +1587,7 @@ hours = 0.06
 src = "~ a set's 20 years of 2,000 calls; a line's 40 years; an operator's minute"
 
 [[way]]
-read = "~"
+read = "unchecked notfound=src+hours"
 service = "message"
 name = "a call through an automatic exchange"
 ins = [["inv:telephone", 0.000025], ["inv:phone_line", 0.000012], ["inv:automatic_exchange", 0.00000002], ["electricity", 0.002]]
@@ -1627,14 +1632,14 @@ ins = [["inv:slide_rule", 0.0001], ["mat:paper", 0.005]]
 hours = 1.2
 
 [[way]]
-read = "~"
+read = "unchecked notfound=src+hours"
 service = "reckoning"
 name = "sums on an arithmometer"
 ins = [["inv:arithmometer", 0.0001], ["mat:paper", 0.003]]
 hours = 0.4
 
 [[way]]
-read = "~"
+read = "unchecked notfound=src+hours"
 service = "reckoning"
 name = "sums on punched cards"
 ins = [["inv:tabulator", 0.0000007], ["mat:paper", 0.02], ["electricity", 0.05]]
@@ -1695,7 +1700,7 @@ hours = 0.0
 src = "~ 50,000 accelerators of 1e14 sums a second, 5 years of 8,000 hours, 50 MW"
 
 [[way]]
-read = "~"
+read = "unchecked notfound=hours"
 service = "news"
 name = "told and sung aloud"
 hours = 0.1
@@ -1724,7 +1729,7 @@ ins = [["mat:paper", 0.03], ["inv:rotary_press", 0.000000001], ["inv:linotype", 
 hours = 0.004
 
 [[way]]
-read = "~"
+read = "unchecked notfound=src+hours"
 service = "news"
 name = "music from a gramophone"
 ins = [["inv:phonograph", 0.0001], ["mat:bakelite", 0.002]]
@@ -1739,7 +1744,7 @@ hours = 0.0005
 src = "~ a set's 10 years of 1,000 hours; a station's 20 years for 100,000 listeners"
 
 [[way]]
-read = "~"
+read = "unchecked notfound=src+hours"
 service = "news"
 name = "heard on a transistor radio"
 ins = [["inv:transistor_radio", 0.0002], ["inv:radio_transmitter", 0.00000000003], ["electricity", 0.001]]
@@ -1761,7 +1766,7 @@ hours = 0.15
 src = "~ ten litres a kilogram warmed by 45 C"
 
 [[way]]
-read = "~"
+read = "unchecked of=src by=WEB notfound=hours"
 service = "laundry"
 name = "washed in an electric machine"
 ins = [["inv:washing_machine", 0.00008], ["electricity", 0.7], ["nat:tallow", 0.01]]
@@ -1769,7 +1774,7 @@ hours = 0.01
 src = "~ a machine's 12 years of 250 loads of 4 kg"
 
 [[way]]
-read = "~"
+read = "unchecked notfound=src+hours"
 service = "laundry"
 name = "washed at a laundry with a steam engine"
 ins = [["inv:watt_engine", 0.0000001], ["heat:200", 1.5], ["nat:tallow", 0.012], ["prod:building:2", 0.0005]]
@@ -1777,20 +1782,20 @@ hours = 0.06
 src = "~"
 
 [[way]]
-read = "~"
+read = "corrected of=src by=BOOK fixed=src notfound=hours"
 makes = "electricity"
 name = "a central station's dynamos"
-ins = [["inv:central_station", 0.0000000002], ["work", 1.12]]
+ins = [["inv:central_station", 0.0000000005], ["work", 1.12]]  # was [["inv:central_station", 0.0000000002], ["work", 1.12]]
 hours = 0.0005
-src = "~ 1 MW, 25 years at 0.25 of its time; the dynamo's 0.9"
+src = "~ 1 MW, 25 years at 0.1 of its time (Britannica 1911, Electricity Supply: a lighting load 8 to 12 per cent); the dynamo's 0.9"  # was "~ 1 MW, 25 years at 0.25 of its time; the dynamo's 0.9"
 
 [[way]]
-read = "~"
+read = "corrected of=src by=BOOK fixed=src notfound=hours"
 makes = "electricity"
 name = "a turbine station"
-ins = [["inv:turbo_station", 0.000000000000013], ["heat:600", 4.5]]
+ins = [["inv:turbo_station", 0.000000000000022], ["heat:600", 9.0]]  # was [["inv:turbo_station", 0.000000000000013], ["heat:600", 4.5]]
 hours = 0.00005
-src = "~ 100 MW, 25 years at 0.5; 22 per cent from heat"
+src = "~ 100 MW, 25 years at 0.3; 11 per cent from heat (Fowle, Standard Handbook for Electrical Engineers, 1922, par. 414: four large stations in 1915)"  # was "~ 100 MW, 25 years at 0.5; 22 per cent from heat"
 
 [[way]]
 read = "~"
@@ -1867,12 +1872,12 @@ hours = 0.00002
 src = "~ 8 kW of heat, 2,000 hours a year for 20 years; three of heat for one of electricity. Its heat is low, 50 C, and stands for the lowest band"
 
 [[way]]
-read = "~"
+read = "corrected of=src by=DFT fixed=src notfound=hours"
 makes = "prod:carriage:road"
 name = "a diesel lorry"
-ins = [["inv:diesel_lorry", 0.0000004], ["cpd:C16H34", 0.03], ["prod:road:tarmac", 0.0017]]
+ins = [["inv:diesel_lorry", 0.00000067], ["cpd:C16H34", 0.03], ["prod:road:tarmac", 0.0017]]  # was [["inv:diesel_lorry", 0.0000004], ["cpd:C16H34", 0.03], ["prod:road:tarmac", 0.0017]]
 hours = 0.006
-src = "~ 10 t at 0.5 full, 500,000 km"
+src = "~ 10 t at 0.3 full over all its kilometres (DfT RFS0125, rigid lorries of 17 to 25 t, 2024 and 2025), 500,000 km"  # was "~ 10 t at 0.5 full, 500,000 km"
 
 [[way]]
 read = "~"
@@ -1906,7 +1911,7 @@ hours = 0.001
 src = "~ 15 years, 500 Mcal a year, a kWh a day"
 
 [[way]]
-read = "~"
+read = "unchecked of=src by=WEB notfound=hours"
 makes = "prod:machining:medium"
 name = "cut on a numerically controlled machine"
 ins = [["inv:nc_machine_tool", 0.000005], ["electricity", 3]]
@@ -1932,7 +1937,7 @@ hours = 10000
 keys = ["electricity"]
 
 [[invention]]
-read = "~"
+read = "confirmed of=year by=WP notfound=src+hours"
 key = "film_print"
 name = "a print of a film, two hours on celluloid"
 year = 1906
@@ -1989,7 +1994,7 @@ hours = 0.15
 src = "~ a cinema's 30 years of 300,000 seats a year; the walk there and back"
 
 [[way]]
-read = "~"
+read = "unchecked notfound=src+hours"
 service = "pictures"
 name = "on a black-and-white television"
 ins = [["inv:television_set", 0.000067], ["inv:television_transmitter", 0.00000000003], ["electricity", 0.6]]
