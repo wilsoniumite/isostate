@@ -261,7 +261,7 @@ pub const FLOWERS: usize = 3;
 /// lineage of one season's flowers keeps another of its season off a planet's land and not one of
 /// another season's (Next 1 of Lexi's lists, 13 December 2026), and a place's year has the best
 /// of each it has (`Catalogue::flowers_of`).
-pub const FLOWER_ROLES: [usize; 3] = [13, 14, 15];
+pub const FLOWER_ROLES: [usize; 3] = [14, 15, 16];
 const _: () = assert!(FLOWER_ROLES.len() <= FLOWERS);
 
 /// How a kind of ground at a place is covered (`Catalogue::covering`): each cover's share of it
@@ -657,7 +657,7 @@ pub struct Lineage {
 
 /// The roles a lineage may hold (`Lineage::role`): the plants' (`PLANT_ROLES` of them), then the
 /// animals'.
-pub const ROLES: [&str; 26] = [
+pub const ROLES: [&str; 27] = [
     "broadleaf",
     "conifer",
     "palm",
@@ -670,6 +670,7 @@ pub const ROLES: [&str; 26] = [
     "ground fern",
     "bamboo",
     "sedge",
+    "reed",
     "giant herb",
     "spring flower",
     "summer flower",
@@ -687,7 +688,7 @@ pub const ROLES: [&str; 26] = [
 ];
 
 /// How many of `ROLES` are the plants' (and the flowers'): the rest are the animals'.
-pub const PLANT_ROLES: usize = 16;
+pub const PLANT_ROLES: usize = 17;
 
 /// The seas a lineage may cross (`Lineage::sea`), by name: none (the land, and the low sea's
 /// bridges), a narrow one and a wide one (isostate-globe's lineage.rs, `NARROW_SEA_RAD`,
@@ -3291,7 +3292,8 @@ mod tests {
         assert!(share(&dry, "pine") > 0.5 && share(&dry, "spruce") < 0.2, "{dry:?}");
         assert!(share(&rock, "pine") > 0.15 && share(&rock, "spruce") == 0.0 && share(&rock, "juniper") > 0.0, "{rock:?}");
         assert!(trees(&rock) < 0.4, "the rock mostly bare of trees: {rock:?}");
-        assert!(share(&wet, "bog shrubs") > 0.1 && share(&fresh, "bog shrubs") == 0.0, "{wet:?}");
+        // the mire's dwarf shrubs, with its reed and its sedges, which take theirs first
+        assert!(share(&wet, "bog shrubs") > 0.08 && share(&fresh, "bog shrubs") == 0.0, "{wet:?}");
         assert!(share(&shore, "grey alder") > 0.1 && share(&dry, "grey alder") == 0.0, "{shore:?}");
         for s in [&dry, &fresh, &moist] {
             assert!(share(s, "birch") > 0.02 && share(s, "aspen") > 0.0 && share(s, "rowan") > 0.0, "{s:?}");
@@ -3322,10 +3324,11 @@ mod tests {
 
     /// The trees of a kind of ground: all its plants but the shrubs, the dwarf shrubs and the
     /// ground ferns (their lineages' roles), which leave a crest as open as they find it, the gorse
-    /// on the Wrekin's and the mountain laurel on the Alleghenies' rocks, and the bracken on both.
+    /// on the Wrekin's and the mountain laurel on the Alleghenies' rocks, and the bracken on both;
+    /// nor the sedges and the reeds, which leave the marsh as open.
     fn of_trees(s: &[(String, f32)]) -> Vec<(String, f32)> {
         let cat = Catalogue::standard();
-        let low = |name: &str| cat.plants.iter().find(|p| p.name == name).is_some_and(|p| ["shrub", "dwarf shrub", "ground fern"].contains(&ROLES[cat.lineages[p.lineage].role]));
+        let low = |name: &str| cat.plants.iter().find(|p| p.name == name).is_some_and(|p| ["shrub", "dwarf shrub", "ground fern", "sedge", "reed"].contains(&ROLES[cat.lineages[p.lineage].role]));
         s.iter().filter(|x| !low(&x.0)).cloned().collect()
     }
 
@@ -3560,12 +3563,14 @@ mod tests {
         assert!(c.coldest > 6.0 && c.coldest < 8.0 && c.warmest > 18.0 && c.warmest < 20.0 && (2400.0..3000.0).contains(&c.growing) && c.dry_months <= 1.0 && c.wetness > 0.8, "{c:?}");
         assert_eq!((place.realm, place.rock.as_str(), place.station(), place.has_winter()), (Some(Realm::Australasia), "sandstone", 35.0, false));
         let ours = ["messmate and scentbark", "manna gum and candlebark", "peppermints", "swamp gum and yarra gum", "blackwood", "silver and black wattle", "sheoaks"];
-        // and the southern lands' ferns under them, New Zealand's too
+        // and the southern lands' ferns under them, New Zealand's too, and Australia's reed and
+        // sedges in its marshes and by its water
         let ferns = ["southern bracken", "hard and shield ferns"];
+        let marsh = ["common reed", "tussock sedges"];
         let [rock, dry, fresh, moist, wet, shore] = on_each("Ballarat");
         for s in [&rock, &dry, &fresh, &moist, &wet, &shore] {
             for (name, x) in s.iter() {
-                assert!(*x == 0.0 || ours.contains(&name.as_str()) || ferns.contains(&name.as_str()), "{name}: {s:?}");
+                assert!(*x == 0.0 || ours.contains(&name.as_str()) || ferns.contains(&name.as_str()) || marsh.contains(&name.as_str()), "{name}: {s:?}");
             }
         }
         let [rock, dry, fresh, moist, shore] = [&rock, &dry, &fresh, &moist, &shore].map(|s| of_trees(s));
@@ -3595,8 +3600,10 @@ mod tests {
         }
         assert!(share(&moist, "blackwood") > 0.05 && share(&moist, "swamp gum and yarra gum") > 0.05 && share(&moist, "messmate and scentbark") > 0.05, "{moist:?}");
         assert!(share(&shore, "swamp gum and yarra gum") > 0.07 && share(&shore, "blackwood") > 0.05, "{shore:?}");
-        // the wet flats the swamp gum's, thinly wooded over the sedges
-        assert!(wet.iter().all(|x| x.1 <= share(&wet, "swamp gum and yarra gum")) && share(&wet, "swamp gum and yarra gum") > 0.05 && sum(&wet) < 0.2, "{wet:?}");
+        // the wet flats the swamp gum's, thinly wooded over the sedges and the reed
+        let wet_trees = of_trees(&wet);
+        assert!(wet_trees.iter().all(|x| x.1 <= share(&wet, "swamp gum and yarra gum")) && share(&wet, "swamp gum and yarra gum") > 0.05 && sum(&wet_trees) < 0.2, "{wet:?}");
+        assert!(share(&wet, "tussock sedges") > 0.05 && share(&wet, "common reed") > 0.05, "{wet:?}");
         // the sheoak keeps to the rises and the ridges, the swamp gum and the blackwood to the
         // low ground
         for s in [&fresh, &moist, &wet, &shore] {
@@ -3805,12 +3812,13 @@ mod tests {
             }
         }
         assert!(share(&fresh, "saltbush and creosote") > 0.05 && sum(&fresh) < 0.25 && sum(&rock) < sum(&fresh), "{rock:?} {fresh:?}");
-        // the watered ground the valley's trees' alone: the date palm the most of the moist
-        // ground, the sunt and the tamarisk with it; the tamarisk and the willow by the water and
-        // in the marsh; the saltbush none, kept off by the water (its most of wetness under 1)
+        // the watered ground the valley's trees' alone, and the Nile's reed: the date palm the
+        // most of the moist ground, the sunt and the tamarisk with it; the tamarisk and the willow
+        // by the water and in the marsh; the saltbush none, kept off by the water (its most of
+        // wetness under 1)
         for s in [&moist, &wet, &shore] {
             for (name, x) in s.iter() {
-                assert!(*x == 0.0 || trees.contains(&name.as_str()), "{name}: {s:?}");
+                assert!(*x == 0.0 || trees.contains(&name.as_str()) || name == "common reed", "{name}: {s:?}");
             }
         }
         assert!(plant("saltbush and creosote").wetness.is_some_and(|[_, most]| most < 1.0));
@@ -4194,22 +4202,27 @@ mod tests {
         assert!(place.rises.is_some() && place.seasons() == Some(["at low water", "at high water"]));
         let plant = |name: &str| cat.plants.iter().find(|p| p.name == name).unwrap_or_else(|| panic!("no plant {name}"));
         let ours = ["mediterranean pine", "olive and holm oak", "cork oak", "phoenician juniper", "african tamarisk", "lentisk", "heath and gorse", "halimium and rosemary"];
+        // and the marshes' reed and sedges
+        let marsh = ["common reed", "tussock sedges"];
         let [rock, dry, fresh, moist, wet, shore] = on_each("Doñana");
         for s in [&rock, &dry, &fresh, &moist, &wet, &shore] {
             for (name, x) in s.iter() {
-                assert!(*x == 0.0 || ours.contains(&name.as_str()), "{name}: {s:?}");
+                assert!(*x == 0.0 || ours.contains(&name.as_str()) || marsh.contains(&name.as_str()), "{name}: {s:?}");
             }
         }
-        let of = |s: &[(String, f32)], name: &str| share(s, name) / sum(s);
+        // (the woody plants', the trees' and the scrub's, the reed and the sedges apart)
+        let reeds = |s: &[(String, f32)]| marsh.iter().map(|n| share(s, n)).sum::<f32>();
+        let of = |s: &[(String, f32)], name: &str| share(s, name) / (sum(s) - reeds(s));
         // as much of each ground under trees and under scrub as Doñana's (research §3.8)
         let trees = |s: &[(String, f32)]| ["mediterranean pine", "olive and holm oak", "cork oak", "phoenician juniper"].iter().map(|n| share(s, n)).sum::<f32>();
-        let scrub = |s: &[(String, f32)]| sum(s) - trees(s);
+        let scrub = |s: &[(String, f32)]| sum(s) - trees(s) - reeds(s);
         assert!(most(&dry, "halimium and rosemary") && (0.05..0.12).contains(&trees(&dry)) && (0.35..0.45).contains(&scrub(&dry)), "{dry:?}");
         assert!(most(&fresh, "mediterranean pine") && (0.35..0.45).contains(&trees(&fresh)) && (0.3..0.4).contains(&scrub(&fresh)), "{fresh:?}");
         assert!(most(&moist, "heath and gorse") && (0.15..0.25).contains(&trees(&moist)) && (0.4..0.55).contains(&scrub(&moist)), "{moist:?}");
         assert!(of(&moist, "cork oak") > 0.15 && of(&moist, "lentisk") > 0.25, "{moist:?}");
-        assert!(trees(&wet) == 0.0 && of(&wet, "african tamarisk") == 1.0 && sum(&wet) < 0.05, "{wet:?}");
-        assert!(trees(&shore) < 0.06 && sum(&shore) < 0.2, "{shore:?}");
+        // the marsh open, its reed and its sedges, and the tamarisk the only woody plant on it
+        assert!(trees(&wet) == 0.0 && (scrub(&wet) - share(&wet, "african tamarisk")).abs() < 1e-6 && scrub(&wet) < 0.05 && reeds(&wet) > 0.1, "{wet:?}");
+        assert!(trees(&shore) < 0.06 && scrub(&shore) < 0.2, "{shore:?}");
         // the olive and holm oak few on the sand, and at Rome, on stone, as before; the pine more
         let rome = cat.place("Rome").unwrap().climate();
         assert!(!rome.sand && share(&shares_at("Rome"), "olive and holm oak") > 0.2 && share(&fresh, "olive and holm oak") < 0.06, "{fresh:?}");
@@ -4295,10 +4308,12 @@ mod tests {
         assert_eq!(place.shaded, Some([1390.0, 1490.0]));
         let plant = |name: &str| cat.plants.iter().find(|p| p.name == name).unwrap_or_else(|| panic!("no plant {name}"));
         let ours = ["laurel poplar", "asian white birch", "siberian elm", "siberian willows", "caragana and spiraea", "fringed sagewort"];
+        // and the Tuul's reed and sedges
+        let marsh = ["common reed", "tussock sedges"];
         let [rock, dry, fresh, moist, wet, shore] = on_each("Hustai");
         for s in [&rock, &dry, &fresh, &moist, &wet, &shore] {
             for (name, x) in s.iter() {
-                assert!(*x == 0.0 || ours.contains(&name.as_str()), "{name}: {s:?}");
+                assert!(*x == 0.0 || ours.contains(&name.as_str()) || marsh.contains(&name.as_str()), "{name}: {s:?}");
             }
         }
         assert!(most(&rock, "caragana and spiraea") && share(&rock, "siberian elm") > 0.0, "{rock:?}");
@@ -4388,10 +4403,11 @@ mod tests {
         assert_eq!((place.realm, place.region, place.rock.as_str(), place.waters().desert, place.has_winter()), (Some(Realm::Palearctic), Some(Region::CentralAsia), "sand", true, true));
         let plant = |name: &str| cat.plants.iter().find(|p| p.name == name).unwrap_or_else(|| panic!("no plant {name}"));
         let ours = ["desert poplar", "russian olive", "saltcedar", "saxaul", "camelthorn", "licorice and salt tree", "nitre bush and saltworts", "calligonum"];
+        // and the river's reed
         let [rock, dry, fresh, moist, wet, shore] = on_each("Tarim");
         for s in [&rock, &dry, &fresh, &moist, &wet, &shore] {
             for (name, x) in s.iter() {
-                assert!(*x == 0.0 || ours.contains(&name.as_str()), "{name}: {s:?}");
+                assert!(*x == 0.0 || ours.contains(&name.as_str()) || name == "common reed", "{name}: {s:?}");
             }
         }
         assert!(most(&moist, "desert poplar") && share(&moist, "saltcedar") > 0.0 && share(&moist, "licorice and salt tree") > 0.0, "{moist:?}");
@@ -4442,14 +4458,14 @@ mod tests {
 
     /// Svalbard's catalogue: Adventdalen's months, the tundra at 78° N, in Europe's region on
     /// sandstone, a long winter and a July of 7 °C. On its dry ground the mountain avens the most,
-    /// on its fresh the bell heather, on its moist the polar willow and on its wet the cottongrass;
-    /// nothing else: not the low shrubs of the Arctic's warmer edge, the dwarf willow and birch,
+    /// on its fresh the bell heather, on its moist the polar willow and on its wet the cottongrass,
+    /// the water sedges with it on the wet, the moist and the shore; nothing else: not the low shrubs of the Arctic's warmer edge, the dwarf willow and birch,
     /// nor the birch, which the soft edges of their limits would have let in. Its shrubs keep a year
     /// of their own, pressed into its short summer (`Leafing::SHORT`): out in June, turned in
     /// August and bare in September. Thinner on land colder than its months (`Plant::thinned`):
     /// the bell heather and the avens, which want a summer of 5 °C and more, on its plateaus two
-    /// and a half degrees colder; the polar willow and the cottongrass as many, and none more on
-    /// warmer land. The avens in flower at the end of June, the cottongrass's wool from the middle
+    /// and a half degrees colder; the polar willow, the cottongrass and the sedges as many, and none
+    /// more on warmer land. The avens in flower at the end of June, the cottongrass's wool from the middle
     /// of July, and the purple saxifrage over its gravel and ridges in June. Its animals: the
     /// reindeer, the arctic fox, the rock ptarmigan and in summer the barnacle goose, all kept on
     /// the showcase's land, the goose gone in winter; none of its own at another real place.
@@ -4462,7 +4478,7 @@ mod tests {
         assert!(c.coldest < -11.0 && (6.5..7.5).contains(&c.warmest) && (200.0..240.0).contains(&c.rain), "{c:?}");
         assert_eq!((place.realm, place.region, place.rock.as_str(), place.waters().desert, place.has_winter()), (Some(Realm::Palearctic), Some(Region::Europe), "sandstone", false, true));
         let plant = |name: &str| cat.plants.iter().find(|p| p.name == name).unwrap_or_else(|| panic!("no plant {name}"));
-        let ours = ["cottongrass", "bell heather", "mountain avens", "polar willow"];
+        let ours = ["cottongrass", "water sedges", "bell heather", "mountain avens", "polar willow"];
         let [rock, dry, fresh, moist, wet, shore] = on_each("Svalbard");
         for s in [&rock, &dry, &fresh, &moist, &wet, &shore] {
             for (name, x) in s.iter() {
@@ -4487,7 +4503,7 @@ mod tests {
         for name in ours {
             assert_eq!([thinned(name, 0.0), thinned(name, -2.0)], [1.0, 1.0], "{name}");
         }
-        assert_eq!([thinned("polar willow", 2.5), thinned("cottongrass", 2.5)], [1.0, 1.0]);
+        assert_eq!([thinned("polar willow", 2.5), thinned("cottongrass", 2.5), thinned("water sedges", 2.5)], [1.0, 1.0, 1.0]);
         // the avens in flower at the end of June, the cottongrass's wool from the middle of July
         // into August, and the purple saxifrage in June
         let blooms = |name: &str| plant(name).blooms.unwrap_or_else(|| panic!("the {name} says when it is in flower"));
@@ -5825,6 +5841,79 @@ mod tests {
         }
     }
 
+    /// The wet ground's reeds and sedges (the ninth of the missing biota; Lexi, 13 December 2026:
+    /// "1, 2, and 4"): the common reed of Europe and Asia, the Nile, southern Africa and Australia,
+    /// fewer in North America's marshes, and none where the summer is too cold for it, in the wet
+    /// tropics or in New Zealand; the tussock sedges of every cool land with the rain for them, the
+    /// tundra's sedges where the summer is colder, with the cottongrass; and the papyrus of Africa's
+    /// wet tropics and Madagascar alone. Each on the wet ground and the shore of the islands it
+    /// grows on, before the trees, which stand round them.
+    #[test]
+    fn the_reeds_and_the_sedges_keep_to_their_wet_ground_in_their_own_lands() {
+        let cat = Catalogue::standard();
+        let at = |name: &str| plants_at(&cat, name);
+        let (reed, american, tussock, tundra, papyrus) = ("common reed", "american reed", "tussock sedges", "water sedges", "papyrus");
+        let all = [reed, american, tussock, tundra, papyrus];
+        keeps(&at, &[
+            ("London", &[reed, tussock][..], &[american, tundra, papyrus][..]),
+            ("Örnsköldsvik", &[reed, tussock], &[tundra]),
+            ("Yakutsk", &[reed, tussock], &[]),
+            ("Tokyo", &[reed, tussock], &[]),
+            ("Ballarat", &[reed, tussock], &[]),
+            ("Cape Town", &[reed], &[tussock, papyrus]),
+            ("Cairo", &[reed], &[tussock, papyrus]),
+            ("Quebec City", &[american, tussock], &[reed]),
+            ("Seattle", &[american, tussock], &[reed]),
+            ("Hokitika", &[tussock], &[reed, american]),
+            ("Svalbard", &[tundra, "cottongrass"], &[reed, tussock]),
+            ("Utqiagvik", &[tundra], &[reed, american, tussock]),
+            ("Antananarivo", &[papyrus], &[reed, tussock]),
+        ]);
+        // none in the wet tropics, the savanna, the mangroves' tides or the monsoon's lands
+        for name in ["Manaus", "Singapore", "Sundarbans", "Serengeti", "Bamako", "Nagpur", "Brasília", "Hanoi"] {
+            let here = at(name);
+            assert!(all.iter().all(|p| !here.contains(p)), "{name}: {here:?}");
+        }
+        // drawn on the islands' wet ground and shores, each kept there
+        let kept_on = |name: &str, p: &str| kept_on(&cat, name, p);
+        for (name, p, sites) in [
+            ("Örnsköldsvik", reed, &[Site::Wet, Site::Shore][..]),
+            ("Örnsköldsvik", tussock, &[Site::Wet]),
+            ("Coalbrookdale", reed, &[Site::Wet, Site::Shore]),
+            ("Coalbrookdale", tussock, &[Site::Wet]),
+            ("Doñana", reed, &[Site::Wet]),
+            ("Doñana", tussock, &[Site::Wet]),
+            ("Ballarat", reed, &[Site::Wet, Site::Shore]),
+            ("Cairo", reed, &[Site::Shore]),
+            ("Pittsburgh", american, &[Site::Shore]),
+            ("Svalbard", tundra, &[Site::Wet]),
+        ] {
+            let kept = kept_on(name, p);
+            assert!(sites.iter().all(|s| kept.contains(s)), "{p} at {name} kept on {kept:?}");
+        }
+        // of their own lineages: the reeds a role of their own, so that they and the sedges, which
+        // stand together in every fen, keep each other off nowhere; the sedges one lineage of three
+        // forms, the cottongrass among them
+        let row = |name: &str| cat.plants.iter().position(|p| p.name == name).unwrap_or_else(|| panic!("no plant {name}"));
+        let lineage = |name: &str| cat.lineages.iter().position(|l| l.name == name).unwrap_or_else(|| panic!("no lineage {name}"));
+        assert_eq!(ROLES[cat.lineages[lineage("reeds")].role], "reed");
+        assert_eq!(ROLES[cat.lineages[lineage("sedges")].role], "sedge");
+        for (p, l, form) in [
+            (reed, "reeds", Form::Reed),
+            (american, "reeds", Form::Reed),
+            (tussock, "sedges", Form::Sedge),
+            (tundra, "sedges", Form::Sedge),
+            (papyrus, "sedges", Form::Papyrus),
+            ("cottongrass", "sedges", Form::Cottongrass),
+        ] {
+            let plant = &cat.plants[row(p)];
+            assert_eq!((plant.lineage, plant.form, plant.grows_in), (lineage(l), form, Grows::Anywhere), "{p}");
+        }
+        // before every tree, so that they take their share of the wet ground before the trees
+        let first_tree = cat.plants.iter().position(|p| !all.contains(&p.name.as_str())).unwrap();
+        assert!(all.iter().all(|&p| row(p) < first_tree), "the reeds and the sedges first");
+    }
+
     #[test]
     fn a_plant_s_ground_is_read_and_a_wrong_one_said() {
         let row = plant_row("spruce");
@@ -6061,16 +6150,18 @@ mod tests {
         // each kind of ground on its own: the High Coast's ordinary ground keeps its spruce, pine
         // and birch; the rock its juniper, a quarter of what grows on it, and its bracken (its male
         // ferns under the pines and the birches, of the woods' floor), the mire its dwarf shrubs and
-        // the shore its grey alder, about a sixth of each, and the mire and the shore their sallows
-        // too; no ground keeps the rowan or the aspen; and each is as thickly grown as before
+        // the shore its grey alder, about a sixth of each, and the mire its sallows too; the mire
+        // and the shore their reed, taken first, and the mire its sedges, which leave the shore's
+        // sallows too few beside it (round 127); no ground keeps the rowan or the aspen; and each is
+        // as thickly grown as before
         let orn = cat.place("Örnsköldsvik").unwrap();
         let oc = orn.climate();
         let kept = |s: Site| names(&cat.common_plants(&oc, s));
         assert_eq!(kept(Site::Fresh), ["spruce", "pine", "birch"]);
         assert_eq!(kept(Site::Rock), ["pine", "birch", "juniper", "bracken"]);
         assert_eq!(names(&cat.under_kept_on(&oc, Site::Rock).iter().map(|&v| v > 0.0).collect::<Vec<_>>()), ["male and lady ferns"]);
-        assert_eq!(kept(Site::Wet), ["spruce", "pine", "birch", "bog shrubs", "grey and goat willows"]);
-        assert_eq!(kept(Site::Shore), ["spruce", "pine", "birch", "grey alder", "grey and goat willows"]);
+        assert_eq!(kept(Site::Wet), ["common reed", "tussock sedges", "spruce", "pine", "birch", "bog shrubs", "grey and goat willows"]);
+        assert_eq!(kept(Site::Shore), ["common reed", "spruce", "pine", "birch", "grey alder"]);
         for s in Site::ALL {
             assert!(kept(s).iter().all(|n| n != "rowan" && n != "aspen"), "{s:?}: {:?}", kept(s));
             let (before, after) = (cat.shares_on(&oc, s), shares_of(&cat.living_kept_on(&oc, s)));

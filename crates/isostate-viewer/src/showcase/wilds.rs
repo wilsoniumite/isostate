@@ -1930,9 +1930,9 @@ mod tests {
         let share = |s: Site| sites[s.index()] as f32 / all as f32;
         assert!(Site::ALL.iter().all(|&s| share(Site::Fresh) >= share(s)) && share(Site::Dry) > 0.1, "{}", kinds_of_ground(&sites));
         // its own trees, each of them, and its ferns, the bracken on the open ground and the hard
-        // and shield ferns under the trees (the woods' floor), and none of another realm's; the
-        // manna gum or the messmate the most
-        let ours = ["messmate and scentbark", "manna gum and candlebark", "peppermints", "swamp gum and yarra gum", "blackwood", "silver and black wattle", "sheoaks", "southern bracken"];
+        // and shield ferns under the trees (the woods' floor), and its reed and sedges by the
+        // water, and none of another realm's; the manna gum or the messmate the most
+        let ours = ["messmate and scentbark", "manna gum and candlebark", "peppermints", "swamp gum and yarra gum", "blackwood", "silver and black wattle", "sheoaks", "southern bracken", "common reed", "tussock sedges"];
         for name in ours {
             assert!(n(name) > 0, "no {name}: {said:?}");
         }
@@ -1946,12 +1946,14 @@ mod tests {
         // as thickly grown as all of its plants would have it, the share of those left out given
         // to the rest
         as_thickly_grown(cat, place, &sites, counts.iter().sum(), thinned, &said);
-        // the wattles' flowers, the only ones drawn, in sets by the land's coldness, each a half
-        // degree apart: some on land no colder than the months, some on the hills and the cones
+        // the wattles' flowers, the only ones drawn but the reed's plumes and the sedges' spikes,
+        // in sets by the land's coldness, each a half degree apart: some on land no colder than
+        // the months, some on the hills and the cones
         let wattle = at("silver and black wattle");
-        let bands: Vec<f32> = blossom.iter().map(|b| b.cold).collect();
+        let marsh = [at("common reed"), at("tussock sedges")];
+        let bands: Vec<f32> = blossom.iter().filter(|b| b.plant == wattle).map(|b| b.cold).collect();
         eprintln!("Ballarat: the wattles' flowers in sets {bands:?}");
-        assert!(blossom.iter().all(|b| b.plant == wattle && !b.mesh.is_empty()), "{bands:?}");
+        assert!(blossom.iter().all(|b| (b.plant == wattle || marsh.contains(&b.plant)) && !b.mesh.is_empty()), "{bands:?}");
         assert!(bands.windows(2).all(|p| p[1] - p[0] >= BLOSSOM_COLD - 1e-4), "{bands:?}");
         assert!(bands.iter().any(|&b| b <= 0.0) && bands.iter().any(|&b| b >= 1.0), "{bands:?}");
         // a colder set out later: in the first week of August on the plain, but not yet on the
@@ -2069,10 +2071,10 @@ mod tests {
         assert!((0.3..0.55).contains(&land_watered), "{land_watered} of it watered: {}", kinds_of_ground(&sites));
         assert!(share(Site::Moist) > share(Site::Shore) + share(Site::Wet), "{}", kinds_of_ground(&sites));
         assert!(share(Site::Rock) > 0.03, "{}", kinds_of_ground(&sites));
-        // the valley's trees on the watered ground and the desert's shrubs off it, each of them,
-        // and nothing else; the date palm the most of the trees (the shrubs, on the more of the
-        // land, are more)
-        let ours = ["date palm", "sunt", "tamarisk", "safsaf willow", "saltbush and creosote"];
+        // the valley's trees and the Nile's reed on the watered ground and the desert's shrubs
+        // off it, each of them, and nothing else; the date palm the most of the trees (the
+        // shrubs, on the more of the land, are more)
+        let ours = ["date palm", "sunt", "tamarisk", "safsaf willow", "saltbush and creosote", "common reed"];
         for name in ours {
             assert!(n(name) > 0, "no {name}: {said:?}");
         }
@@ -2091,12 +2093,12 @@ mod tests {
         // as thickly grown as all of its plants would have it, the share of those left out given
         // to the rest
         as_thickly_grown(cat, place, &sites, counts.iter().sum(), thinned, &said);
-        // the dates, the only fruit drawn, in sets by the land's coldness, each a half degree
-        // apart: the shore's warmest, the marsh's coldest
+        // the dates, the only fruit drawn (and the reed's plumes), in sets by the land's
+        // coldness, each a half degree apart: the shore's warmest, the marsh's coldest
         let palm = at("date palm");
-        let bands: Vec<f32> = blossom.iter().map(|b| b.cold).collect();
+        let bands: Vec<f32> = blossom.iter().filter(|b| b.plant == palm).map(|b| b.cold).collect();
         eprintln!("Cairo: the dates in sets {bands:?}");
-        assert!(blossom.iter().all(|b| b.plant == palm && !b.mesh.is_empty()), "{bands:?}");
+        assert!(blossom.iter().all(|b| (b.plant == palm || b.plant == at("common reed")) && !b.mesh.is_empty()), "{bands:?}");
         assert!(bands.windows(2).all(|p| p[1] - p[0] >= BLOSSOM_COLD - 1e-4), "{bands:?}");
         let (first, last) = (bands[0], *bands.last().unwrap());
         assert!(last - first >= 1.0, "{bands:?}");
@@ -2614,8 +2616,8 @@ mod tests {
         assert!((0.3..0.45).contains(&share(Site::Wet)) && (0.05..0.15).contains(&share(Site::Dry)), "{}", kinds_of_ground(&sites));
         // its own plants, each of them, and nothing else; the stone pine the most, the halimium
         // after it; the pine the most of the fresh ground's, the halimium of the dry's, the heath
-        // and gorse of the moist's and the tamarisk, alone, of the wet's
-        let ours = ["mediterranean pine", "halimium and rosemary", "lentisk", "heath and gorse", "phoenician juniper", "olive and holm oak", "cork oak", "african tamarisk"];
+        // and gorse of the moist's, and the tamarisk, the reed and the sedges alone the wet's
+        let ours = ["mediterranean pine", "halimium and rosemary", "lentisk", "heath and gorse", "phoenician juniper", "olive and holm oak", "cork oak", "african tamarisk", "common reed", "tussock sedges"];
         for name in ours {
             assert!(n(name) > 0, "no {name}: {said:?}");
         }
@@ -2627,12 +2629,13 @@ mod tests {
         // (of the slots: each takes the first plant whose chance it falls under, `shares_on`)
         let most_on = |s: Site| most_of(cat, &cat.shares_on(&c, s));
         assert_eq!(
-            [Site::Dry, Site::Fresh, Site::Moist, Site::Wet].map(most_on),
-            ["halimium and rosemary", "mediterranean pine", "heath and gorse", "african tamarisk"].map(String::from)
+            [Site::Dry, Site::Fresh, Site::Moist].map(most_on),
+            ["halimium and rosemary", "mediterranean pine", "heath and gorse"].map(String::from)
         );
-        assert!(cat.shares_on(&c, Site::Wet).iter().enumerate().all(|(i, &v)| v == 0.0 || i == at("african tamarisk")), "the tamarisk alone on the marsh's floor");
+        let marsh = ["african tamarisk", "common reed", "tussock sedges"].map(at);
+        assert!(cat.shares_on(&c, Site::Wet).iter().enumerate().all(|(i, &v)| v == 0.0 || marsh.contains(&i)), "the tamarisk, the reed and the sedges alone on the marsh's floor");
         as_thickly_grown(cat, place, &sites, counts.iter().sum(), thinned, &said);
-        assert!(blossom.is_empty(), "none drawn in flower");
+        assert!(blossom.iter().all(|b| [at("common reed"), at("tussock sedges")].contains(&b.plant)), "none drawn in flower but the reed's plumes and the sedges' spikes");
         assert_eq!(thicket.roosts(), 0, "none to sit in");
         // the animals at the low water and at the high
         let [low, high, _] = animals(w, cat, &site, &metres, &sites, &cold, &thicket);
@@ -2751,9 +2754,9 @@ mod tests {
         let near: Vec<Option<Site>> = (0..25).map(|t| site(west.x + 0.0625 * (t % 5) as f32 - 0.125, west.y + 0.0625 * (t / 5) as f32 - 0.125)).collect();
         eprintln!("by the West forest's mark: {near:?}");
         assert!(near.contains(&Some(Site::Fresh)), "{near:?}");
-        // its own plants, each of them, and nothing else; the sagewort the most, the caragana the
-        // most of the rest
-        let ours = ["caragana and spiraea", "asian white birch", "siberian elm", "siberian willows", "laurel poplar", "fringed sagewort"];
+        // its own plants, each of them, the Tuul's reed and sedges among them, and nothing else;
+        // the sagewort the most, the caragana the most of the rest
+        let ours = ["caragana and spiraea", "asian white birch", "siberian elm", "siberian willows", "laurel poplar", "fringed sagewort", "common reed", "tussock sedges"];
         for name in ours {
             assert!(n(name) > 0, "no {name}: {said:?}");
         }
@@ -2774,7 +2777,8 @@ mod tests {
         }
         as_thickly_grown(cat, place, &sites, counts.iter().sum(), thinned, &said);
         let flowering = [at("caragana and spiraea"), at("fringed sagewort")];
-        assert!(blossom.iter().all(|b| flowering.contains(&b.plant) && !b.mesh.is_empty()), "the caragana's flowers and the sagewort's, the only ones");
+        let marsh = [at("common reed"), at("tussock sedges")];
+        assert!(blossom.iter().all(|b| (flowering.contains(&b.plant) || marsh.contains(&b.plant)) && !b.mesh.is_empty()), "the caragana's flowers and the sagewort's, the only ones but the reed's plumes and the sedges' spikes");
         assert!(flowering.iter().all(|&p| blossom.iter().any(|b| b.plant == p)), "the caragana's flowers and the sagewort's, both");
         assert_eq!(thicket.roosts(), 0, "none to sit in");
         // the animals in summer and in winter
@@ -2876,8 +2880,8 @@ mod tests {
         for (name, want) in [("The Taklamakan", &[Some(Site::Dry)][..]), ("An oxbow lake", &[None, Some(Site::Shore)]), ("The desert's edge", &[Some(Site::Fresh)]), ("Tarim", &[Some(Site::Moist)])] {
             assert!(near(name).iter().any(|s| want.contains(s)), "by {name}'s mark: {:?}", near(name));
         }
-        // its own plants, each of them, and nothing else
-        let ours = ["desert poplar", "russian olive", "saltcedar", "saxaul", "camelthorn", "licorice and salt tree", "nitre bush and saltworts", "calligonum"];
+        // its own plants, each of them, the river's reed among them, and nothing else
+        let ours = ["desert poplar", "russian olive", "saltcedar", "saxaul", "camelthorn", "licorice and salt tree", "nitre bush and saltworts", "calligonum", "common reed"];
         for name in ours {
             assert!(n(name) > 0, "no {name}: {said:?}");
         }
@@ -2895,7 +2899,7 @@ mod tests {
             assert!(cat.shares_on(&c, Site::Dry)[at(name)] > 0.0, "{name} on the dunes");
         }
         as_thickly_grown(cat, place, &sites, counts.iter().sum(), thinned, &said);
-        assert!(!blossom.is_empty() && blossom.iter().all(|b| b.plant == at("saltcedar") && !b.mesh.is_empty()), "the saltcedar's flowers, the only ones");
+        assert!(blossom.iter().any(|b| b.plant == at("saltcedar")) && blossom.iter().all(|b| [at("saltcedar"), at("common reed")].contains(&b.plant) && !b.mesh.is_empty()), "the saltcedar's flowers, the only ones but the reed's plumes");
         assert_eq!(thicket.roosts(), 0, "none to sit in");
         // the animals in summer and in winter
         let [summer, winter, _] = animals(w, cat, &site, &metres, &sites, &cold, &thicket);
@@ -2960,10 +2964,10 @@ mod tests {
     /// ground after it; the steepest of the flanks rock, the valley's floor moist, the marshes' wet
     /// ground and the shores some. Its own plants alone: the mountain avens the most of the dry
     /// ground's, the bell heather of the fresh's, the polar willow of the moist's, the cottongrass
-    /// of the wet's;
+    /// of the wet's, the water sedges with it;
     /// fewer on the plateaus than their ground would have, the bell heather and the avens, whose
-    /// summers must be warmer than the plateaus' (`Plant::thinned`), but not the polar willow and
-    /// the cottongrass, which want no warmer; as thickly grown as its plants would have it but for
+    /// summers must be warmer than the plateaus' (`Plant::thinned`), but not the polar willow, the
+    /// cottongrass and the sedges, which want no warmer; as thickly grown as its plants would have it but for
     /// that; the avens drawn in flower. Its four animals in summer, the geese gone in winter; as
     /// many as their densities and the land say, give or take what coming in groups makes of it;
     /// the reindeer's bulls with their antlers in summer and none drawn apart in winter; the geese
@@ -3008,7 +3012,7 @@ mod tests {
             assert!(near(name).iter().any(|s| want.contains(s)), "by {name}'s mark: {:?}", near(name));
         }
         // its own plants, each of them, and nothing else
-        let ours = ["cottongrass", "bell heather", "mountain avens", "polar willow"];
+        let ours = ["cottongrass", "water sedges", "bell heather", "mountain avens", "polar willow"];
         for name in ours {
             assert!(n(name) > 0, "no {name}: {said:?}");
         }
@@ -3021,7 +3025,7 @@ mod tests {
             ["mountain avens", "bell heather", "polar willow", "cottongrass"].map(String::from)
         );
         // thinner on the plateaus: grown as if none of the land were colder than the months, the
-        // bell heather and the avens more, the polar willow and the cottongrass as many
+        // bell heather and the avens more, the polar willow, the cottongrass and the sedges as many
         let warm = |_: f32, _: f32, _: Site| 0.0;
         let ground = |x: f32, z: f32| crate::world::height_at(&g, x, z).max(0.0);
         let pan = |_: f32, _: f32| 0.0;
@@ -3031,7 +3035,7 @@ mod tests {
         for name in ["bell heather", "mountain avens"] {
             assert!(warmer.counts[at(name)] > n(name), "{name}: {} as if warm, {} drawn", warmer.counts[at(name)], n(name));
         }
-        for name in ["polar willow", "cottongrass"] {
+        for name in ["polar willow", "cottongrass", "water sedges"] {
             assert_eq!(warmer.counts[at(name)], n(name), "{name}");
         }
         assert!(thinned > 0 && thinned == warmer.counts.iter().sum::<usize>() - counts.iter().sum::<usize>());

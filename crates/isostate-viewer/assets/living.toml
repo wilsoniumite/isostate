@@ -444,6 +444,142 @@
 # together keeps as many as are evergreen. Only the drawing reads it; a form
 # that keeps its own may not say it.
 
+# ---------------------------------------------------------------------------
+# The wet ground's reeds and sedges (round 127; Lexi, 13 December 2026, "1, 2,
+# and 4", the fourth being Next 2 to 5 of her lists, and this Next 3, the
+# ninth of the missing biota): Svalbard's cottongrass was the one plant of a
+# marsh, and every other place's wet ground and shore had only their trees.
+# Drawn in the hundred-and-twenty-sixth round, on contrib/lexi: the reed, the
+# papyrus and the sedge, each on a slot of its own with the marsh's floor
+# between them (living.rs `Habit::Open`), as the cottongrass is. Their rows
+# come first, so that they take their share of the wet ground and the shore
+# before the trees take theirs: a reed bed and a sedge fen are open, and the
+# alder and the willow stand round them and on the drier hummocks. Their
+# shares are small for it, a sixth of the wet ground the reed's and an eighth
+# the sedges': with a third and a quarter the willows and the alders of the
+# High Coast's and Coalbrookdale's mires were left too few to keep (living.rs
+# `RARE`); the High Coast's shore keeps its reed in its sallows' place. GBIF's
+# records within a degree of latitude and of longitude of each place and
+# station chose them (its occurrence search, counted by the genus, of all its
+# vascular plants' records there).
+
+# The common reed (Phragmites australis), 2 to 4 m: a patch of tall culms from
+# its creeping roots, each with its grey-green blades held out along it and a
+# dark purple plume at its top from the late summer (`blossom`), as the months
+# cool from their warmest to 11 °C, a pale seed head through the winter over
+# the straw of its dead culms (`bare`). An eighth of the shore, in beds along
+# the lakes, the slow rivers and the estuaries, and a sixth of the wet
+# ground's fens; a few in the moist ground's ditches. Of Europe and Asia, the Nile, southern
+# Africa and Australia: GBIF has two to four in a thousand of the plant
+# records round London (18,845 of them), Uppsala (15,251), Bordeaux (8,502)
+# and Örnsköldsvik (2,452), eight round Astrakhan (the Volga's delta) and
+# Yakutsk, six round Cairo (on the Nile's banks, as the safsaf willow is), one
+# or two round Tokyo, Beijing, Irkutsk, Ballarat and Johannesburg; and none
+# round Svalbard and Utqiagvik, whose summers are too cold for it (a warmest
+# month of 13 °C or more), none in the wet tropics (Manaus, Singapore), and
+# none in Chile or New Zealand (Christchurch's 27 are a weed's). Its river and
+# its lake water it, so it asks no rain: Kashgar's oasis (11) and the Murray
+# at Mildura (137) have it.
+[[plant]]
+name = "common reed"
+lineage = "reeds"
+form = "reed"
+cover = 0
+sites = { moist = 0.02, wet = 0.15, shore = 0.12 }
+size = [0.75, 1.15]
+realms = ["palearctic", "southern africa", "australia"]
+warmest = [13, 99]
+blooms = [30, 11]
+
+# The American reed (Phragmites australis americanus, and the European reed
+# come over to the Atlantic coast), the same: fewer, North America's marshes
+# being the cattails' and the sedges' (GBIF: 396 round Quebec City, along the
+# St. Lawrence, two and a half in a thousand of its plant records; 161 round
+# Pittsburgh, a tenth as many of its records, and fewer round Denver (89),
+# Sacramento (162) and Seattle (55); none round Fairbanks, Yellowknife and
+# Churchill, and 2 round Goose Bay).
+[[plant]]
+name = "american reed"
+lineage = "reeds"
+form = "reed"
+cover = 0
+sites = { moist = 0.01, wet = 0.1, shore = 0.08 }
+size = [0.75, 1.15]
+realms = ["eastern north america", "western north america"]
+warmest = [13, 99]
+blooms = [30, 11]
+
+# The tussock sedges (Carex elata, paniculata and stricta of the fens and the
+# lakes' edges, appendiculata of Siberia's, New Zealand's pūkio and
+# Australia's tall sedge), half a metre to a metre: a tussock of old leaf
+# bases with long, narrow leaves arching out of it on every side, the flower
+# spikes over them in the spring as the months warm through 9 to 13 °C
+# (`blossom`, the topmost yellow with its pollen), the leaves straw through
+# the winter (`bare`). An eighth of the wet ground, after the reed's sixth,
+# and a few of the moist ground's and the shore's. Of every cool land with the rain for it: GBIF has
+# from about two to four in a hundred of the plant records round London (179,372 of
+# them), Uppsala, Białowieża, Tokyo, Quebec City, Irkutsk, Christchurch and
+# Hokitika (12,042), four round Örnsköldsvik, seven round Yakutsk and eleven
+# round Churchill; five to seven in a thousand round Rome, Madrid,
+# Ulaanbaatar, Hustai and Atlanta; none round Manaus and 1 round Singapore,
+# and fewer where the winter is warm (Cape Town 270, Perth 128, Darwin 2) or
+# the year dry (Mildura 25, Cairo 5). So a wetness of 0.4 and up, which
+# keeps Yakutsk's (0.44) and Hustai's (0.45) and thins Mildura's (0.35).
+[[plant]]
+name = "tussock sedges"
+lineage = "sedges"
+form = "sedge"
+cover = 0
+sites = { moist = 0.05, wet = 0.12, shore = 0.04 }
+size = [0.8, 1.2]
+realms = ["palearctic", "nearctic", "patagonia", "australia", "new zealand"]
+coldest = [-99, 10]
+warmest = [10, 30]
+wetness = [0.4, 99]
+blooms = [7, 15]
+
+# The tundra's sedges (the water sedge, Carex aquatilis, and Bigelow's sedge,
+# Carex bigelowii, of the low Arctic's wet tundra; Carex subspathacea on
+# Svalbard's delta), smaller: the most of the wet tundra's with the
+# cottongrass, and some of the moist and the shore's, their spikes out in the
+# first weeks of the summer as the months warm through 2 to 4 °C. GBIF has
+# 1,551 Carex records round Svalbard, more than its cottongrass's 641, and
+# 280 round Utqiagvik, five in a hundred of each place's plant records. A
+# warmest month under 10 °C, where the tussock sedges are fewer.
+[[plant]]
+name = "water sedges"
+lineage = "sedges"
+form = "sedge"
+cover = 0
+sites = { moist = 0.12, wet = 0.25, shore = 0.12 }
+size = [0.55, 0.8]
+realms = ["palearctic", "nearctic"]
+warmest = [3, 10]
+blooms = [0, 6]
+
+# The papyrus (Cyperus papyrus), 3 to 5 m: a clump of bare green stems from a
+# thick rootstock in the water, each bursting at its top into a round head of
+# fine rays, the swamps' over the lakes' edges and the slow rivers of
+# Africa's tropics, the Nile's from the Sudd up to Lake Victoria, and
+# Madagascar's lakes (Alaotra's). The most of the wet ground's and the
+# shore's. Where the winter is warm (a coldest month of 13 °C or more) and the
+# year wet, its water there the year round (no more than five months dry): GBIF
+# has 46 round Antananarivo; Cape Town's 278, Johannesburg's 31 and Los
+# Angeles's 32 are gardens'. None at Cairo, where it has been gone from the
+# river since the nineteenth century, nor at the Serengeti (4 records round
+# Seronera), whose year is too dry for it.
+[[plant]]
+name = "papyrus"
+lineage = "sedges"
+form = "papyrus"
+cover = 0
+sites = { moist = 0.02, wet = 0.4, shore = 0.3 }
+size = [0.8, 1.15]
+realms = ["afrotropic"]
+coldest = [13, 99]
+wetness = [1.0, 99]
+dry_months = [0, 5]
+
 # The lowlands' rainforest of the Old World's tropics, the dipterocarps of
 # Singapore's: the Amazon has its own (Manaus's, at the end), and so names
 # none of the Americas (Lexi, 8 December 2026: "Add Amazon").
@@ -5816,17 +5952,19 @@ dry_months = [8, 12]
 # the dwarf shrubs grow).
 
 # The marsh's: Scheuchzer's cottongrass (Eriophorum scheuchzeri) and Fisher's
-# tundragrass (Dupontia fisheri), with the sedges (Carex subspathacea on the
-# delta's brackish edge, which the geese's grubbing has spread), 10 to 40 cm:
+# tundragrass (Dupontia fisheri), 10 to 40 cm:
 # fine leaves in tufts on the wettest ground, green from June and straw from
 # September, the cottongrass's heads of white wool over them from late July
 # into September, as the months cool (its seeds', so shown as a fruit is:
 # isostate-gen flora.rs `Form::fruits`). The most of the wet marsh's and the
 # delta's, some of the moist ground's. Of the whole Arctic, and of the boreal
-# mires where the summer is warmer, under their own shrubs and trees.
+# mires where the summer is warmer, under their own shrubs and trees. The
+# sedges among them (Carex subspathacea on the delta's brackish edge, which the
+# geese's grubbing has spread) are the water sedges' row, at the head of the
+# plants (round 127).
 [[plant]]
 name = "cottongrass"
-lineage = "cottongrasses"
+lineage = "sedges"
 form = "cottongrass"
 cover = 0
 sites = { moist = 0.12, wet = 0.45, shore = 0.15 }
@@ -8032,9 +8170,10 @@ rain = [22, 22, 19, 20, 27, 23, 26, 27, 29, 30, 24, 24]
 #   role   what it does, which only lineages of the same role compete for:
 #          "broadleaf", "conifer", "palm", "mangrove", "understory", "shrub",
 #          "dwarf shrub", "succulent", "fern" (the tree ferns), "ground fern",
-#          "bamboo", "sedge", "giant herb", and the flowers' "spring flower", "summer
-#          flower" and "late flower" of the plants (so that one season's
-#          flowers keep each other off and not another's); "grazer",
+#          "bamboo", "sedge", "reed", "giant herb", and the flowers'
+#          "spring flower", "summer flower" and "late flower" of the plants
+#          (so that one season's flowers keep each other off and not
+#          another's); "grazer",
 #          "browser", "rooter", "large herbivore",
 #          "small grazer", "big predator", "small predator", "climber",
 #          "water" and "bird" of the animals
@@ -8635,10 +8774,29 @@ age = 100
 sea = "wide"
 earth = "china and japan"
 
+# The sedges (Cyperaceae; round 127, where they were the cottongrasses
+# alone): the cottongrasses of the tundra and the mires, the true sedges
+# (Carex) of every cool land's wet ground, the tundra's and the far south's,
+# and Africa's papyrus. One lineage of three forms, as the bamboos are, so that
+# the three grow together wherever each suits; their seeds carried over the
+# oceans' arms on the waterbirds' feet and in their crops.
 [[lineage]]
-name = "cottongrasses"
+name = "sedges"
 role = "sedge"
 age = 40
+sea = "wide"
+earth = "europe"
+
+# The reeds (round 127): the common reed (Phragmites), a grass of the
+# arundinoid kin, its seeds on the wind and its rooted stems carried by the
+# rivers. A role of its own, the reeds', so that it and the sedges, which
+# stand together in every fen, do not keep each other off. Begun, for the
+# ruler, in Europe, where its records are the thickest; its age a guess at
+# the genus's, rounded.
+[[lineage]]
+name = "reeds"
+role = "reed"
+age = 30
 sea = "wide"
 earth = "europe"
 
