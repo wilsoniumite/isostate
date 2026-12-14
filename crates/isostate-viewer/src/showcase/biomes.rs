@@ -387,7 +387,7 @@ mod tests {
             // count of so many slots
             let share: f32 = cat.shares(&cat.places[b.districts[d].place].climate()).iter().sum();
             // (of the slots' own plants: those under the trees are on top of them)
-            let first: usize = counts.iter().zip(&cat.plants).filter(|(_, p)| p.grows_in != crate::living::Grows::InWoods).map(|(n, _)| n).sum();
+            let first: usize = counts.iter().zip(&cat.plants).filter(|(_, p)| !p.grows_in.under()).map(|(n, _)| n).sum();
             let (drawn, would) = (first as f32, share * slots);
             let spread = (would * (1.0 - share)).sqrt();
             assert!((drawn - would).abs() < 4.0 * spread + 2.0, "{name}: {drawn} drawn, {would:.0} would be");

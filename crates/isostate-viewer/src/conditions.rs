@@ -543,7 +543,8 @@ pub fn layers(place: &Place, cat: &Catalogue, cover: &GroundCover) -> [[f32; 4];
         l[at] = [r, g, b, opens];
         l[at + 1] = [ends, on[0], on[1], on[2]];
         let grows = match f.grows_in {
-            Grows::InWoods => 1.0,
+            // (no flower is of the shade's: `Catalogue::read` refuses it)
+            Grows::InWoods | Grows::InShade => 1.0,
             Grows::InOpen => -1.0,
             Grows::Anywhere => 0.0,
         };

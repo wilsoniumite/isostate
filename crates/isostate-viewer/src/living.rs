@@ -41,8 +41,8 @@ use serde::Deserialize;
 pub const STANDARD: &str = include_str!("../assets/living.toml");
 
 /// A catalogue's text with these plants' rows saying `in = "woods"` and no other plant's row
-/// saying it, each named row found once: the tests' woods' floor, whatever the catalogue's own
-/// rows say (`&[]`: none on it).
+/// saying it or `in = "shade"`, each named row found once: the tests' woods' floor, whatever the
+/// catalogue's own rows say (`&[]`: none on it).
 #[cfg(test)]
 pub fn on_the_woods_floor(text: &str, names: &[&str]) -> String {
     let mut parts = text.split("[[plant]]\n");
@@ -52,7 +52,7 @@ pub fn on_the_woods_floor(text: &str, names: &[&str]) -> String {
         // (a row's own lines run to the first blank line, note or table after it)
         let end: usize = part.split_inclusive('\n').take_while(|l| !(l.trim().is_empty() || l.starts_with('#') || l.starts_with('['))).map(str::len).sum();
         let (row, rest) = part.split_at(end);
-        let mut row = row.replace("in = \"woods\"\n", "");
+        let mut row = row.replace("in = \"woods\"\n", "").replace("in = \"shade\"\n", "");
         if let Some(i) = names.iter().position(|n| row.starts_with(&format!("name = \"{n}\"\n"))) {
             found[i] += 1;
             row.push_str("in = \"woods\"\n");
@@ -447,7 +447,10 @@ pub struct Flower {
 
 /// Where on a kind of ground a flower of the ground grows (`Flower::grows_in`, the catalogue's
 /// `in`), or a plant stands (`Plant::grows_in`: anywhere, on a slot of its own, or on the woods'
-/// floor, under a tree, the open ground being every slot's where no tree stands). A flower: all
+/// floor, under a tree, the open ground being every slot's where no tree stands; on the woods'
+/// floor as one that takes the slots' share it would have had to the trees (`in = "woods"`), or as
+/// one of the shade's own, which takes none and gives none, `in = "shade"`, a plant's alone:
+/// `Catalogue::living_on`). A flower: all
 /// over it; on the floor of its woods alone, as the spring's flowers of the broadleaf
 /// woods, which flower before the leaves close over them, and the boreal forest's under its
 /// spruce (`in = "woods"`); or on its open ground alone, its living grass, as the meadows' and
@@ -465,6 +468,16 @@ pub enum Grows {
     InWoods,
     #[serde(rename = "open")]
     InOpen,
+    #[serde(rename = "shade")]
+    InShade,
+}
+
+impl Grows {
+    /// Whether it stands under the trees alone, on their woods' floor: of the woods' floor's
+    /// (`InWoods`), or of the shade's own (`InShade`).
+    pub fn under(self) -> bool {
+        matches!(self, Grows::InWoods | Grows::InShade)
+    }
 }
 
 impl Flower {
@@ -810,7 +823,9 @@ pub struct Plant {
     /// where it stands (`Grows`, the catalogue's `in`): on a slot of its own, as most do; or on the
     /// woods' floor alone (`in = "woods"`), under a tree that makes one, the woods' second layer
     /// (`Catalogue::under_kept_on`), as the wood ferns and the hazel and the holly stand under the
-    /// oaks, and the bilberry under the spruce
+    /// oaks, and the bilberry under the spruce; or there as one of the shade's own (`in =
+    /// "shade"`), the woods as they would be without it, as the rainforest's treelets and giant
+    /// herbs and Japan's sasa
     pub grows_in: Grows,
     /// the share of its stands that keep their leaves the year round, 0 to 1, where its form sheds
     /// them (flora.rs `Form::sheds`) and the catalogue says so (`evergreen`): a year of its own,
@@ -2386,7 +2401,7 @@ impl Catalogue {
             // (a plant stands on the open ground on a slot of its own wherever no tree does: only
             // the woods' floor is a place of its own)
             if p.grows_in == Grows::InOpen {
-                return Err(format!("the plant \"{}\" grows in the open: a plant stands on a slot of its own wherever no tree does, so say `in` only for one of the woods' floor (in = \"woods\")", p.name));
+                return Err(format!("the plant \"{}\" grows in the open: a plant stands on a slot of its own wherever no tree does, so say `in` only for one of the woods' floor (in = \"woods\") or of the shade (in = \"shade\")", p.name));
             }
             let lineage = lineage_of(&p.lineage, &format!("the plant \"{}\"", p.name), false)?;
             let row = plants.len();
@@ -2471,6 +2486,11 @@ impl Catalogue {
                 }
             }
             let (realms, regions) = ranges_named(&f.realms, &format!("the flower \"{}\"", f.name))?;
+            // (the shade's own is a plant's: a flower of the woods' floor covers it all, its share
+            // of no slot)
+            if f.grows_in == Grows::InShade {
+                return Err(format!("the flower \"{}\" grows in the shade: a flower of the woods' floor says in = \"woods\" (in = \"shade\" is a plant's)", f.name));
+            }
             let lineage = lineage_of(&f.lineage, &format!("the flower \"{}\"", f.name), false)?;
             let row = np + flowers.len();
             flowers.push(Flower { name: f.name, sites, grows_in: f.grows_in, blooms, deep: f.deep, realms, regions, coldest: f.coldest, warmest: f.warmest, growing: f.growing, wetness: f.wetness, dry_months: f.dry_months, lineage, row });
@@ -2575,9 +2595,12 @@ impl Catalogue {
     /// stands under the trees (`under_on`), and the share of the slots it would have taken goes to
     /// the plants that take them, in proportion to theirs, as a rare plant's does (`given_to`), so
     /// that the woods are as thick as with it in them: the hazel's gaps between the oaks the oaks'
-    /// and the ash's, and the hazel under them.
+    /// and the ash's, and the hazel under them. A plant of the shade's own (`Grows::InShade`)
+    /// stands under them too, and takes no share of the slots and gives none: the woods are as
+    /// thick as without it, to the bit, as the rainforest's treelets and giant herbs, which grow
+    /// in its shade and nowhere else, leave its trees as many as they were (Considering 6).
     pub fn living_on(&self, c: &Climate, site: Site) -> Vec<f32> {
-        let all: Vec<f32> = self.plants.iter().map(|p| p.chance(c, site)).collect();
+        let all: Vec<f32> = self.plants.iter().map(|p| if p.grows_in == Grows::InShade { 0.0 } else { p.chance(c, site) }).collect();
         let slots: Vec<bool> = self.plants.iter().map(|p| p.grows_in != Grows::InWoods).collect();
         // (where none of the woods' floor's would stand, the chances as they are)
         if slots.iter().zip(&all).all(|(&slot, &ch)| slot || ch == 0.0) {
@@ -2588,13 +2611,13 @@ impl Catalogue {
 
     /// For each plant, in order, the chance that it stands under a tree that makes a woods' floor
     /// (`Habit::floors`) on a slot of a kind of ground, of those the plants before it have left: a
-    /// plant of the woods' floor's (`Grows::InWoods`) as `living_on` has a plant's chance, as far
-    /// as the floor shows on that ground (`FLOOR`: little on the rock, where the trees stand over
+    /// plant of the woods' floor's or the shade's (`Grows::under`) as `living_on` has a plant's
+    /// chance, as far as the floor shows on that ground (`FLOOR`: little on the rock, where the trees stand over
     /// its bare face), and every other plant none. The second layer of the woods: the ferns, the
     /// shrubs and the small trees under the crowns, judged against each other and not against the
     /// trees, which would leave them less than the line (`RARE`) wherever the woods are full.
     pub fn under_on(&self, c: &Climate, site: Site) -> Vec<f32> {
-        self.plants.iter().map(|p| if p.grows_in == Grows::InWoods { p.chance(c, site) * FLOOR[site.index()] } else { 0.0 }).collect()
+        self.plants.iter().map(|p| if p.grows_in.under() { p.chance(c, site) * FLOOR[site.index()] } else { 0.0 }).collect()
     }
 
     /// Which plants a kind of ground keeps in a climate (`common`): of all that would stand on it
@@ -2970,7 +2993,8 @@ impl Catalogue {
             let (gs, rs) = (green.iter().sum::<f32>(), rest.iter().sum::<f32>());
             let on = |g: Grows| match g {
                 Grows::Anywhere => 1.0,
-                Grows::InWoods => floor / gs.max(1e-6),
+                // (no flower is of the shade's: `Catalogue::read` refuses it)
+                Grows::InWoods | Grows::InShade => floor / gs.max(1e-6),
                 Grows::InOpen => sward / gs.max(1e-6),
             };
             Covering {
@@ -5854,7 +5878,7 @@ mod tests {
     fn kept_on(cat: &Catalogue, name: &str, plant: &str) -> Vec<Site> {
         let row = cat.plants.iter().position(|p| p.name == plant).unwrap_or_else(|| panic!("no plant {plant}"));
         let c = land(cat, name).climate();
-        let under = cat.plants[row].grows_in == Grows::InWoods;
+        let under = cat.plants[row].grows_in.under();
         Site::ALL.into_iter().filter(|&s| if under { cat.under_kept_on(&c, s)[row] > 0.0 } else { cat.common_plants(&c, s)[row] }).collect()
     }
 
@@ -6405,7 +6429,7 @@ mod tests {
         // under the trees, and of their own lineages and roles; the bamboos one lineage of three
         // forms, India's clump among them
         let lineage = |name: &str| cat.lineages.iter().position(|l| l.name == name).unwrap_or_else(|| panic!("no lineage {name}"));
-        assert!(treelets.iter().chain(&herbs).chain([&sasa]).all(|&p| cat.plants[row(p)].grows_in == Grows::InWoods));
+        assert!(treelets.iter().chain(&herbs).chain([&sasa]).all(|&p| cat.plants[row(p)].grows_in == Grows::InShade));
         assert_eq!(cat.plants[row(grove)].grows_in, Grows::Anywhere);
         assert!(treelets.iter().all(|&p| cat.plants[row(p)].lineage == lineage("rainforest treelets") && cat.plants[row(p)].form == Form::Treelet));
         assert!(herbs.iter().all(|&p| cat.plants[row(p)].lineage == lineage("gingers and heliconias") && cat.plants[row(p)].form == Form::Heliconia));
@@ -6958,20 +6982,85 @@ mod tests {
         assert_eq!(Catalogue::read(&format!("{row}in = \"woods\"\n")).unwrap().plants.last().unwrap().grows_in, Grows::InWoods);
     }
 
-    /// The standard catalogue's woods' floor (`in = "woods"`): the holly and the hazel, the
-    /// rhododendrons of four lands and their wood ferns, the wet tropics' treelets and giant herbs
-    /// of three realms and Japan's sasa stand under the trees. Uppsala's,
+    /// A plant of the shade's own (`in = "shade"`, Considering 6) stands under the trees as one of
+    /// the woods' floor does (`in = "woods"`), and takes no share of the slots from them and gives
+    /// none: the rainforest's treelets and giant herbs and Japan's sasa leave the slots of
+    /// Manaus, Hanoi, Singapore, Tokyo and Sapporo, and so what is kept of them, as the catalogue
+    /// without their rows has them, to the bit, where said to be of the woods' floor they made the
+    /// woods thicker (the hundredth round's rule, written for rows that had had slots of their
+    /// own); under the trees they stand as they did. A flower said to grow in the shade is
+    /// refused: a flower of the woods' floor says so, and its share is of no slot.
+    #[test]
+    fn a_plant_of_the_shade_leaves_the_woods_as_they_were() {
+        // a catalogue's text without the tables of a kind whose own lines have this line (each
+        // table's lines running to the first blank line, note or table after it, as
+        // `on_the_woods_floor` reads a row's)
+        fn leave_out(text: &str, table: &str, line: &str) -> String {
+            let head = format!("[[{table}]]\n");
+            let mut parts = text.split(head.as_str());
+            let mut out = parts.next().unwrap_or_default().to_string();
+            for part in parts {
+                let end: usize = part.split_inclusive('\n').take_while(|l| !(l.trim().is_empty() || l.starts_with('#') || l.starts_with('['))).map(str::len).sum();
+                let (row, rest) = part.split_at(end);
+                if !row.contains(line) {
+                    out.push_str(&head);
+                    out.push_str(row);
+                }
+                out.push_str(rest);
+            }
+            out
+        }
+        let cat = Catalogue::standard();
+        let shade: Vec<usize> = (0..cat.plants.len()).filter(|&i| cat.plants[i].grows_in == Grows::InShade).collect();
+        let rest: Vec<usize> = (0..cat.plants.len()).filter(|i| !shade.contains(i)).collect();
+        // without their rows, and the two lineages they alone are of; and with them of the woods'
+        // floor
+        let text = ["name = \"rainforest treelets\"\n", "name = \"gingers and heliconias\"\n"].iter().fold(leave_out(STANDARD, "plant", "in = \"shade\"\n"), |t, l| leave_out(&t, "lineage", l));
+        let without = Catalogue::read(&text).unwrap();
+        let woods = Catalogue::read(&STANDARD.replace("in = \"shade\"\n", "in = \"woods\"\n")).unwrap();
+        assert_eq!((shade.len(), without.plants.len()), (7, rest.len()));
+        assert!(rest.iter().zip(&without.plants).all(|(&i, p)| cat.plants[i].name == p.name));
+        let first = |chances: &[f32]| shares_of(chances).iter().zip(&cat.plants).filter(|(_, p)| habit(p.form).floors()).map(|(v, _)| v).sum::<f32>();
+        for name in ["Manaus", "Hanoi", "Singapore", "Tokyo", "Sapporo"] {
+            let c = land(&cat, name).climate();
+            let mut thicker = 0.0f32;
+            for s in Site::ALL {
+                let (on, off) = (cat.living_on(&c, s), without.living_on(&c, s));
+                assert!(shade.iter().all(|&i| on[i] == 0.0), "{name} {s:?}: a plant of the shade on a slot of its own");
+                assert!(rest.iter().zip(&off).all(|(&i, &v)| on[i] == v), "{name} {s:?}: the slots not as without the shade's plants");
+                let (kept_on, kept_off) = (cat.living_kept_on(&c, s), without.living_kept_on(&c, s));
+                assert!(rest.iter().zip(&kept_off).all(|(&i, &v)| kept_on[i] == v), "{name} {s:?}: what is kept not as without them");
+                // under the trees as of the woods' floor
+                assert_eq!(cat.under_on(&c, s), woods.under_on(&c, s), "{name} {s:?}");
+                thicker = thicker.max(first(&woods.living_on(&c, s)) - first(&on));
+            }
+            let under: f32 = Site::ALL.iter().map(|&s| shade.iter().map(|&i| cat.under_shares_on(&c, s)[i]).sum::<f32>()).sum();
+            assert!(under > 0.05, "{name}: the shade's plants under its trees, {under}");
+            assert!(thicker > 0.01, "{name}: its woods as thick of the woods' floor's rule, {thicker}");
+        }
+        // a flower said to grow in the shade is refused
+        let flower = STANDARD.replacen("name = \"wood anemones\"\nlineage = \"wood anemones\"\nsites = { fresh = 0.8, moist = 0.7 }\nin = \"woods\"\n", "name = \"wood anemones\"\nlineage = \"wood anemones\"\nsites = { fresh = 0.8, moist = 0.7 }\nin = \"shade\"\n", 1);
+        assert_ne!(flower, STANDARD);
+        assert!(Catalogue::read(&flower).unwrap_err().contains("wood anemones"));
+    }
+
+    /// The standard catalogue's woods' floor: the holly and the hazel, the rhododendrons of four
+    /// lands and their wood ferns (`in = "woods"`), and of the shade's own (`in = "shade"`) the
+    /// wet tropics' treelets and giant herbs of three realms and Japan's sasa, stand under the
+    /// trees. Uppsala's,
     /// Białowieża's and Quebec City's hollows kept no fern among their trees, too few of all that
     /// grows there (`RARE`); under the trees they keep them, as London's ordinary ground keeps its
     /// holly.
     #[test]
     fn the_woods_floor_keeps_its_ferns_under_the_trees() {
         let (cat, none) = (Catalogue::standard(), Catalogue::read(&on_the_woods_floor(STANDARD, &[])).unwrap());
-        let floor: Vec<&str> = cat.plants.iter().filter(|p| p.grows_in == Grows::InWoods).map(|p| p.name.as_str()).collect();
+        let floor: Vec<&str> = cat.plants.iter().filter(|p| p.grows_in.under()).map(|p| p.name.as_str()).collect();
+        let shade: Vec<&str> = cat.plants.iter().filter(|p| p.grows_in == Grows::InShade).map(|p| p.name.as_str()).collect();
         let rhododendrons = ["rosebay and mountain laurel", "pacific rhododendron and salal", "japanese azaleas and rhododendrons", "dahurian rhododendron"];
         let ferns = ["male and lady ferns", "christmas, cinnamon and ostrich ferns", "sword and lady ferns", "hard and shield ferns"];
         let tropics = ["melastomes and wild coffees", "wild coffees and rinoreas", "melastomes and custard apples", "heliconias and arrowroots", "arrowroots and gingers", "gingers and wild bananas"];
         assert_eq!(floor, [&["holly", "hazel"][..], &rhododendrons, &ferns, &tropics, &["sasa"]].concat());
+        assert_eq!(shade, [&tropics[..], &["sasa"]].concat(), "the shade's own");
         let row = |name: &str| cat.plants.iter().position(|p| p.name == name).unwrap();
         for (name, fern) in [("Uppsala", ferns[0]), ("Białowieża", ferns[0]), ("Quebec City", ferns[1])] {
             let (c, f) = (land(cat, name).climate(), row(fern));

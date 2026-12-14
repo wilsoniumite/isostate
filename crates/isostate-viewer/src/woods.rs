@@ -789,7 +789,7 @@ mod tests {
         for i in 0..n {
             let coin = |p: usize| crate::fields::hash3(i, p as u32, 11);
             if let Some(u) = w.under(0, Site::Fresh, oak, coin) {
-                assert_eq!(cat.plants[u].grows_in, crate::living::Grows::InWoods, "{}", cat.plants[u].name);
+                assert!(cat.plants[u].grows_in.under(), "{}", cat.plants[u].name);
                 assert_eq!(w.under(0, Site::Fresh, oak, coin), Some(u));
                 count[u] += 1;
             }

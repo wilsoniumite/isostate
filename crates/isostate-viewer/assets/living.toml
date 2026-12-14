@@ -428,7 +428,14 @@
 # that ground's share of woods' floor (living.rs `FLOOR`), and is judged rare
 # among the woods' floor's plants alone (living.rs `Catalogue::under_kept`).
 # So a hazel under one oak in four is kept however many oaks there are, and the
-# trees keep all their slots. `in = "open"` is a flower's alone. Of the woods'
+# trees keep all their slots: the share of the slots it would have had goes to
+# the plants that take them, so the woods are as thick as with it in them.
+# `in = "open"` is a flower's alone. A plant of the shade's own (`in =
+# "shade"`, Considering 6) stands under the trees the same, and takes no share
+# of the slots and gives none: the woods are as they would be without it. A
+# row whose numbers were set while it took slots of its own is of the woods'
+# floor, and one written for the floor alone of the shade: the rainforest's
+# treelets and giant herbs and Japan's sasa (round 125). Of the woods'
 # floor (round 101): the holly and the hazel; the wood ferns of Europe and
 # northern Asia, of eastern and of western North America, and of Victoria's
 # gullies; and the rhododendrons of the Appalachians, the Pacific coast, Japan
@@ -8078,12 +8085,17 @@ dry_months = [0, 2]
 # longitude of each place and station chose them (its occurrence search,
 # counted by the family or the genus).
 
-# The treelets of the shade, under the canopy (`in = "woods"`): one slim
+# The treelets of the shade, under the canopy (`in = "shade"`): one slim
 # stem, its branches held out level in tiers, each a spray of big dark leaves.
 # Each kind of ground's woods' floor by how the shade's small trees keep to it:
 # most on the terra firme's plateaus and slopes (the dry and the ordinary
 # ground), fewer in the hollows, fewest in the flooded forest and on the
-# rock's thin soil. The lowlands' rainforest's and its monsoon edge's: a
+# rock's thin soil, and the banks' few where the light comes in. Of the
+# shade's own, they leave the trees as many as without them (Considering 6),
+# where of the woods' floor (`in = "woods"`) they made Manaus's forest cover
+# 94 in 100 of its dry ground where it had covered 88, and the banks thicker
+# than its capybaras can graze: their share of the banks was cut to 0.04 for
+# it, and is 0.15 again. The lowlands' rainforest's and its monsoon edge's: a
 # coldest month of 15.5 °C or more (as the rainforest giant's), as much rain
 # as its evaporation, up to four months dry.
 # Of the Amazon and Central America: the melastomes (Miconia; 5,022 records
@@ -8096,9 +8108,9 @@ dry_months = [0, 2]
 name = "melastomes and wild coffees"
 lineage = "rainforest treelets"
 form = "treelet"
-in = "woods"
+in = "shade"
 cover = 0.45
-sites = { rock = 0.05, dry = 0.5, moist = 0.35, wet = 0.1, shore = 0.04 }
+sites = { rock = 0.05, dry = 0.5, moist = 0.35, wet = 0.1, shore = 0.15 }
 size = [0.8, 1.2]
 realms = ["amazonia", "central america"]
 coldest = [15.5, 99]
@@ -8114,9 +8126,9 @@ dry_months = [0, 4]
 name = "wild coffees and rinoreas"
 lineage = "rainforest treelets"
 form = "treelet"
-in = "woods"
+in = "shade"
 cover = 0.45
-sites = { rock = 0.05, dry = 0.5, moist = 0.35, wet = 0.1, shore = 0.04 }
+sites = { rock = 0.05, dry = 0.5, moist = 0.35, wet = 0.1, shore = 0.15 }
 size = [0.8, 1.2]
 realms = ["congo", "west africa"]
 coldest = [15.5, 99]
@@ -8133,30 +8145,31 @@ dry_months = [0, 4]
 name = "melastomes and custard apples"
 lineage = "rainforest treelets"
 form = "treelet"
-in = "woods"
+in = "shade"
 cover = 0.45
-sites = { rock = 0.05, dry = 0.5, moist = 0.35, wet = 0.1, shore = 0.04 }
+sites = { rock = 0.05, dry = 0.5, moist = 0.35, wet = 0.1, shore = 0.15 }
 size = [0.8, 1.2]
 realms = ["sundaland", "indochina", "india", "new guinea"]
 coldest = [15.5, 99]
 wetness = [1.0, 99]
 dry_months = [0, 4]
 
-# The giant herbs of the forest's floor (`in = "woods"`): a clump of paddle
+# The giant herbs of the forest's floor (`in = "shade"`): a clump of paddle
 # blades on long stalks, the heliconias' red spikes among them (`blossom`)
 # through the rains, which in the ever-wet forest are the year round. Most in
 # the hollows, along the streams and the banks (moist, wet and shore), where
-# the light comes in, fewer under the closed canopy of the plateaus; on the
-# same months as the treelets'.
+# the light comes in, fewer under the closed canopy of the plateaus (the
+# banks' 0.45, cut to 0.1 while they made the woods thicker, as the
+# treelets'); on the same months as the treelets'.
 # Of the Amazon and Central America: the arrowroots (Marantaceae: Calathea,
 # Ischnosiphon; 1,743 records round Manaus) and the heliconias (602).
 [[plant]]
 name = "heliconias and arrowroots"
 lineage = "gingers and heliconias"
 form = "heliconia"
-in = "woods"
+in = "shade"
 cover = 0.15
-sites = { rock = 0.01, dry = 0.08, moist = 0.45, wet = 0.2, shore = 0.1 }
+sites = { rock = 0.01, dry = 0.08, moist = 0.45, wet = 0.2, shore = 0.45 }
 size = [0.8, 1.2]
 realms = ["amazonia", "central america"]
 coldest = [15.5, 99]
@@ -8170,9 +8183,9 @@ blooms = "in the rains"
 name = "arrowroots and gingers"
 lineage = "gingers and heliconias"
 form = "heliconia"
-in = "woods"
+in = "shade"
 cover = 0.15
-sites = { rock = 0.01, dry = 0.08, moist = 0.45, wet = 0.2, shore = 0.1 }
+sites = { rock = 0.01, dry = 0.08, moist = 0.45, wet = 0.2, shore = 0.45 }
 size = [0.8, 1.2]
 realms = ["congo", "west africa"]
 coldest = [15.5, 99]
@@ -8186,9 +8199,9 @@ blooms = "in the rains"
 name = "gingers and wild bananas"
 lineage = "gingers and heliconias"
 form = "heliconia"
-in = "woods"
+in = "shade"
 cover = 0.15
-sites = { rock = 0.01, dry = 0.08, moist = 0.45, wet = 0.2, shore = 0.1 }
+sites = { rock = 0.01, dry = 0.08, moist = 0.45, wet = 0.2, shore = 0.45 }
 size = [0.8, 1.2]
 realms = ["sundaland", "indochina", "india", "new guinea"]
 coldest = [15.5, 99]
@@ -8199,7 +8212,8 @@ blooms = "in the rains"
 # The dwarf bamboo, the sasa of Japan's woods (Sasa, Pleioblastus,
 # Sasaella): a dense thicket of thin canes a metre or so high, the floor of
 # its beech, oak and spruce woods from Kyushu to Hokkaido, and of its open
-# hillsides where the woods are cut (`in = "woods"`, under the trees). The
+# hillsides where the woods are cut (`in = "shade"`, under the trees, the
+# woods as many as without it). The
 # commonest woody plants in GBIF round Tokyo after the oaks: Sasa 1,599,
 # Pleioblastus 1,528, Sasaella 527 records; round Sapporo, Sasa 258. None
 # round Shanghai or Beijing: the sasa wants the snowy, wet months of Japan's
@@ -8208,7 +8222,7 @@ blooms = "in the rains"
 name = "sasa"
 lineage = "bamboos"
 form = "dwarf bamboo"
-in = "woods"
+in = "shade"
 cover = 0.4
 sites = { rock = 0.25, dry = 0.45, moist = 0.45, wet = 0.1, shore = 0.2 }
 size = [0.85, 1.2]
