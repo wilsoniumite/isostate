@@ -87,6 +87,7 @@ animals, one drawn for 10:
   fox 20 the year round
   rabbit 921 the year round
   brown hare 55 the year round
+  pheasant 341 the year round
 each kind of ground: what covers it as it grows, and of every hundred slots how many grow each plant
   rock (17%): meadow 37%, rock 37%, woodland 13%, heath 12%, moss 1%; greening with the broadleaves 0.13, the flowers 0.00 0.00 0.00
     yew 14, ash 14, oak 12, gorse and broom 7, juniper 7, hawthorn 5, bracken 5, birch 5; under the trees: male and lady ferns 1
@@ -179,6 +180,7 @@ animals, one drawn for 10:
   raccoon 278 in summer, 278 in winter
   black bear 41 in summer, 0 in winter
   snowshoe hare 19 in summer, 19 in winter
+  wild turkey 285 in summer, 269 in winter
 each kind of ground: what covers it as it grows, and of every hundred slots how many grow each plant
   rock (8%): rock 56%, meadow 24%, woodland 16%, moss 5%; greening with the broadleaves 0.16, the flowers 0.00 0.00 0.00
     oak and hickory 33, red maple and black cherry 13, common juniper and red cedar 8, hemlock 7, bracken 6; under the trees: rosebay and mountain laurel 3, christmas, cinnamon and ostrich ferns 2
@@ -226,6 +228,8 @@ animals, one drawn for 10:
   common wombat 13 the year round
   echidna 121 the year round
   rabbit 1267 the year round
+  brolga 6 the year round
+  emu 21 the year round
 each kind of ground: what covers it as it grows, and of every hundred slots how many grow each plant
   rock (9%): rock 67%, meadow 23%, dry grass 6%, woodland 3%, forest 1%; greening with the broadleaves 0.03, the flower 0.00
     sheoaks 12, southern bracken 11, messmate and scentbark 2, peppermints 2
@@ -267,6 +271,7 @@ animals, one drawn for 10:
   rhesus macaque 790 the year round
   fishing cat 149 the year round, every one drawn
   water monitor 269 the year round
+  red junglefowl 97 the year round
 each kind of ground: what covers it as it grows, and of every hundred slots how many grow each plant
   fresh (14%): mud 95%, dry grass 5%; greening with the broadleaves 0.00
     sundari 33, gewa 33, goran 15, hental 9, passur and kankra 5
@@ -355,6 +360,10 @@ animals, one drawn for 10:
   spotted hyena 88 in the rains, 67 in the dry season
   ostrich 31 the year round
   golden wolf 24 in the rains, 44 in the dry season
+  grey crowned crane 31 the year round
+  white stork 139 in the rains, 0 in the dry season
+  marabou 69 the year round
+  kori bustard 44 the year round
 each kind of ground: what covers it as it grows, and of every hundred slots how many grow each plant
   rock (3%): rock 87%, dry grass 10%, forest 4%; greening with the broadleaves 0.00, the flower 0.00
     candelabra tree 15, rock figs 12, corkwood 7
@@ -455,6 +464,9 @@ animals, one drawn for 10:
   iberian lynx 20 at low water, 15 at high water
   badger 35 at low water, 28 at high water
   iberian hare 68 at low water, 62 at high water
+  white stork 76 at low water, 35 at high water
+  great bustard 20 at low water, 18 at high water
+  pheasant 486 at low water, 322 at high water
 each kind of ground: what covers it as it grows, and of every hundred slots how many grow each plant
   dry (9%): rock 47%, heath 36%, moss 9%, dry grass 8%; greening with the broadleaves 0.00, the flowers 0.45 0.04
     halimium and rosemary 36, mediterranean pine 6, lentisk 5, phoenician juniper 3
@@ -499,6 +511,7 @@ animals, one drawn for 10:
   mongolian gazelle 153 in summer, 149 in winter
   corsac 42 in summer, 42 in winter
   tolai hare 283 in summer, 283 in winter
+  demoiselle crane 57 in summer, 0 in winter
 each kind of ground: what covers it as it grows, and of every hundred slots how many grow each plant
   rock (8%): rock 89%, meadow 10%, woodland 1%; greening with the broadleaves 0.01, the flowers 0.00 0.01
     caragana and spiraea 14, fringed sagewort 8, siberian elm 3, asian white birch 2
@@ -581,6 +594,7 @@ animals, one drawn for 10:
   yarkand hare 358 in summer, 358 in winter
   wild boar 95 in summer, 93 in winter
   bactrian camel 25 in summer, 25 in winter
+  pheasant 1149 in summer, 1190 in winter
 each kind of ground: what covers it as it grows, and of every hundred slots how many grow each plant
   rock (0%): rock 100%; greening with the broadleaves 0.00, the flower 0.00
     nitre bush and saltworts 2, saxaul 1
@@ -626,6 +640,8 @@ animals, one drawn for 10:
   gaur 558 the year round
   sloth bear 387 the year round, every one drawn
   grey langur 502 the year round
+  peafowl 797 the year round
+  red junglefowl 485 the year round
 each kind of ground: what covers it as it grows, and of every hundred slots how many grow each plant
   rock (6%): rock 67%, dry grass 29%, woodland 5%; greening with the broadleaves 0.05, the flower 0.00
     kulu and salai 22, tendu and bhirra 10, bamboo 6
@@ -660,7 +676,7 @@ Fairbanks: boreal forest at 64.8° N, of north american arctic
   moist: white and black spruce 63, paper birch 10, trembling aspen and balsam poplar 6, tussock sedges 6
   wet: white and black spruce 43, tamarack 18, tussock sedges 13, paper birch 8, pussy, bebb and sandbar willows 6
   flowers: pasqueflowers, fireweed
-  animals: moose, fox, coyote, bison, grey wolf, brown bear, black bear, snowshoe hare
+  animals: moose, fox, coyote, bison, grey wolf, brown bear, black bear, snowshoe hare, sandhill crane
 Yellowknife: boreal forest at 62.5° N, of north american arctic
   its year: -25.6 to 17.0 °C; 279 mm of rain, 0.56 times its evaporation; 1027 degree-days over 5 °C; 1 month dry
   dry: jack and lodgepole pine 47, white and black spruce 33
@@ -668,7 +684,7 @@ Yellowknife: boreal forest at 62.5° N, of north american arctic
   moist: white and black spruce 63, paper birch 10, trembling aspen and balsam poplar 6, tussock sedges 6
   wet: white and black spruce 43, tamarack 18, tussock sedges 13, paper birch 8, pussy, bebb and sandbar willows 6
   flowers: pasqueflowers, fireweed
-  animals: moose, fox, coyote, bison, grey wolf, brown bear, black bear, snowshoe hare
+  animals: moose, fox, coyote, bison, grey wolf, brown bear, black bear, snowshoe hare, sandhill crane
 Goose Bay: boreal forest at 53.3° N, of north american arctic
   its year: -17.3 to 15.4 °C; 935 mm of rain, 2.08 times its evaporation; 926 degree-days over 5 °C; 0 months dry
   dry: jack and lodgepole pine 46, white and black spruce 35
@@ -676,7 +692,7 @@ Goose Bay: boreal forest at 53.3° N, of north american arctic
   moist: white and black spruce 69, balsam and subalpine fir 16, paper birch 7, tussock sedges 6; under the trees: christmas, cinnamon and ostrich ferns 74
   wet: white and black spruce 44, tamarack 17, tussock sedges 13, paper birch 7, balsam and subalpine fir 5, pussy, bebb and sandbar willows 5; under the trees: christmas, cinnamon and ostrich ferns 5
   flowers: fireweed
-  animals: moose, fox, white-tailed deer, grey wolf, brown bear, black bear, snowshoe hare
+  animals: moose, fox, white-tailed deer, grey wolf, brown bear, black bear, snowshoe hare, sandhill crane
 Churchill: boreal forest at 58.7° N, of north american arctic
   its year: -26.0 to 12.7 °C; 422 mm of rain, 1.14 times its evaporation; 558 degree-days over 5 °C; 0 months dry
   dry: dwarf willow and birch 36, jack and lodgepole pine 30, white and black spruce 22
@@ -684,7 +700,7 @@ Churchill: boreal forest at 58.7° N, of north american arctic
   moist: white and black spruce 42, dwarf willow and birch 34, balsam and subalpine fir 7, tussock sedges 5, paper birch 5
   wet: dwarf willow and birch 35, white and black spruce 32, tussock sedges 15, tamarack 13
   flowers: fireweed
-  animals: moose, fox, reindeer, arctic fox, rock ptarmigan, grey wolf, brown bear, black bear, arctic hare, snowshoe hare, brown lemming, collared lemming
+  animals: moose, fox, reindeer, arctic fox, rock ptarmigan, grey wolf, brown bear, black bear, arctic hare, snowshoe hare, brown lemming, collared lemming, sandhill crane
 Quebec City: temperate forest at 46.8° N, of eastern north america
   its year: -12.8 to 19.1 °C; 1185 mm of rain, 2.22 times its evaporation; 1599 degree-days over 5 °C; 0 months dry
   dry: red maple and black cherry 50, jack and lodgepole pine 22, white and black spruce 17, sugar maple and beech 6
@@ -692,7 +708,7 @@ Quebec City: temperate forest at 46.8° N, of eastern north america
   moist: sugar maple and beech 54, red maple and black cherry 19, hemlock 11, white and black spruce 10, tussock sedges 5; under the trees: christmas, cinnamon and ostrich ferns 75
   wet: white and black spruce 19, red maple and black cherry 19, silver maple and box-elder 18, tussock sedges 12, american reed 11, black willow 9, tamarack 7; under the trees: christmas, cinnamon and ostrich ferns 4
   flowers: trilliums, fireweed, goldenrods
-  animals: moose, fox, white-tailed deer, raccoon, grey wolf, black bear, puma, snowshoe hare
+  animals: moose, fox, white-tailed deer, raccoon, grey wolf, black bear, puma, snowshoe hare, sandhill crane, wild turkey
 Atlanta: temperate forest at 33.7° N, of eastern north america
   its year: 6.9 to 27.0 °C; 1243 mm of rain, 1.36 times its evaporation; 4519 degree-days over 5 °C; 0 months dry
   dry: oak and hickory 58, red maple and black cherry 24, loblolly and longleaf pine 14; under the trees: rosebay and mountain laurel 24
@@ -700,7 +716,7 @@ Atlanta: temperate forest at 33.7° N, of eastern north america
   moist: sugar maple and beech 39, tulip tree 28, red maple and black cherry 18, oak and hickory 8, tussock sedges 6; under the trees: rosebay and mountain laurel 56, christmas, cinnamon and ostrich ferns 30
   wet: red maple and black cherry 17, silver maple and box-elder 16, tussock sedges 12, black willow 11, american reed 11, sycamore and cottonwood 6, loblolly and longleaf pine 5; under the trees: christmas, cinnamon and ostrich ferns 3
   flowers: trilliums, goldenrods, asters
-  animals: fox, white-tailed deer, raccoon, grey wolf, black bear, puma
+  animals: fox, white-tailed deer, raccoon, grey wolf, black bear, puma, wild turkey
 Seattle: mediterranean scrub at 47.4° N, of western north america
   its year: 4.9 to 19.5 °C; 949 mm of rain, 1.40 times its evaporation; 2419 degree-days over 5 °C; 2 months dry
   dry: douglas fir 54, bracken 24; under the trees: pacific rhododendron and salal 23
@@ -732,7 +748,7 @@ Flagstaff: mediterranean scrub at 35.1° N, of western north america
   moist: douglas fir 28, ponderosa and jeffrey pine 20, pussy, bebb and sandbar willows 7, tussock sedges 5, sycamore and cottonwood 4; under the trees: sword and lady ferns 1
   wet: pussy, bebb and sandbar willows 19, tussock sedges 11, american reed 10, douglas fir 7, sycamore and cottonwood 5, ponderosa and jeffrey pine 4
   flowers: trilliums, pasqueflowers, fireweed
-  animals: fox, white-tailed deer, raccoon, coyote, bison, grey wolf, brown bear, black bear, puma, snowshoe hare
+  animals: fox, white-tailed deer, raccoon, coyote, bison, grey wolf, brown bear, black bear, puma, snowshoe hare, wild turkey
 Santa Fe: steppe at 35.6° N, of western north america
   its year: -1.2 to 20.8 °C; 325 mm of rain, 0.53 times its evaporation; 2216 degree-days over 5 °C; 2.9 months dry
   dry: pinyon and juniper 40, fringed sagewort 9, big sagebrush 8
@@ -740,7 +756,7 @@ Santa Fe: steppe at 35.6° N, of western north america
   moist: pinyon and juniper 16, pussy, bebb and sandbar willows 12, tussock sedges 6, big sagebrush 5
   wet: pussy, bebb and sandbar willows 24, tussock sedges 11, american reed 10
   flowers: pasqueflowers, fireweed, goldenrods
-  animals: fox, white-tailed deer, raccoon, coyote, pronghorn, bison, grey wolf, brown bear, black bear, puma, snowshoe hare
+  animals: fox, white-tailed deer, raccoon, coyote, pronghorn, bison, grey wolf, brown bear, black bear, puma, snowshoe hare, wild turkey
 Denver: steppe at 39.7° N, of western north america
   its year: -0.8 to 23.2 °C; 384 mm of rain, 0.59 times its evaporation; 2462 degree-days over 5 °C; 1.2 months dry
   dry: fringed sagewort 13, big sagebrush 11, pinyon and juniper 7, ponderosa and jeffrey pine 4
@@ -748,7 +764,7 @@ Denver: steppe at 39.7° N, of western north america
   moist: pussy, bebb and sandbar willows 13, big sagebrush 6, tussock sedges 5, sycamore and cottonwood 4, pinyon and juniper 3, fringed sagewort 2
   wet: pussy, bebb and sandbar willows 22, tussock sedges 11, american reed 10, sycamore and cottonwood 5
   flowers: pasqueflowers, goldenrods, asters
-  animals: fox, white-tailed deer, raccoon, coyote, pronghorn, bison, grey wolf, brown bear, black bear, puma
+  animals: fox, white-tailed deer, raccoon, coyote, pronghorn, bison, grey wolf, brown bear, black bear, puma, wild turkey
 Phoenix: hot desert at 33.4° N, of western north america
   its year: 13.2 to 35.4 °C; 206 mm of rain, 0.15 times its evaporation; 7037 degree-days over 5 °C; 11.7 months dry
   dry: saltbush and creosote 14, mesquite and palo verde 12, cactus 5, acacia 4
@@ -764,7 +780,7 @@ Tokyo: temperate forest at 35.7° N, of china and japan
   moist: evergreen oaks and camphor 43, alder 30, japanese maples and lindens 10, moso and madake 10, tussock sedges 7; under the trees: male and lady ferns 27, japanese azaleas and rhododendrons 15, sasa 3
   wet: alder 25, willow 18, common reed 17, tussock sedges 11, grey and goat willows 9, evergreen oaks and camphor 6; under the trees: male and lady ferns 3, sasa 1
   flowers: trilliums
-  animals: fox, otter, rhesus macaque, tiger, sika, grey wolf
+  animals: fox, otter, rhesus macaque, tiger, sika, grey wolf, pheasant
 Sapporo: temperate forest at 43.1° N, of china and japan
   its year: -3.2 to 22.3 °C; 1147 mm of rain, 1.82 times its evaporation; 2346 degree-days over 5 °C; 0 months dry
   dry: mongolian and konara oak 41, red and black pines 20, spruce 18, juniper 8, bracken 8; under the trees: sasa 30, japanese azaleas and rhododendrons 29
@@ -772,7 +788,7 @@ Sapporo: temperate forest at 43.1° N, of china and japan
   moist: spruce 82, japanese maples and lindens 6, alder 6, tussock sedges 6; under the trees: male and lady ferns 53, japanese azaleas and rhododendrons 28, sasa 6
   wet: alder 22, common reed 17, willow 16, tussock sedges 12, spruce 10, bog shrubs 10, grey and goat willows 5; under the trees: male and lady ferns 3, sasa 2
   flowers: trilliums
-  animals: fox, otter, rhesus macaque, tiger, sika, grey wolf, brown bear, mountain hare
+  animals: fox, otter, rhesus macaque, tiger, sika, grey wolf, brown bear, mountain hare, pheasant
 Beijing: temperate forest at 39.9° N, of china and japan
   its year: -3.1 to 26.7 °C; 576 mm of rain, 0.71 times its evaporation; 3485 degree-days over 5 °C; 4.9 months dry
   dry: mongolian and konara oak 45, red and black pines 25
@@ -780,7 +796,7 @@ Beijing: temperate forest at 39.9° N, of china and japan
   moist: mongolian and konara oak 19, tussock sedges 5, red and black pines 4, common reed 2
   wet: common reed 15, tussock sedges 10, mongolian and konara oak 4, red and black pines 4
   flowers: none
-  animals: fox, otter, rhesus macaque, tiger, wild boar, sika, grey wolf
+  animals: fox, otter, rhesus macaque, tiger, wild boar, sika, grey wolf, great bustard, pheasant
 Shanghai: temperate forest at 31.2° N, of china and japan
   its year: 4.8 to 28.6 °C; 1225 mm of rain, 1.34 times its evaporation; 4396 degree-days over 5 °C; 0 months dry
   dry: evergreen oaks and camphor 30, red and black pines 25, juniper 9, mongolian and konara oak 9, moso and madake 6, japanese maples and lindens 4; under the trees: japanese azaleas and rhododendrons 16
@@ -788,7 +804,7 @@ Shanghai: temperate forest at 31.2° N, of china and japan
   moist: evergreen oaks and camphor 38, alder 26, japanese maples and lindens 12, moso and madake 8, tussock sedges 6; under the trees: japanese azaleas and rhododendrons 14, male and lady ferns 5
   wet: alder 25, willow 17, common reed 17, tussock sedges 11, evergreen oaks and camphor 6; under the trees: male and lady ferns 1
   flowers: trilliums
-  animals: fox, otter, rhesus macaque, tiger, sika
+  animals: fox, otter, rhesus macaque, tiger, sika, pheasant
 Nagpur: savanna at 21.1° N, of india
   its year: 20.6 to 35.0 °C; 1089 mm of rain, 0.69 times its evaporation; 8065 degree-days over 5 °C; 7 months dry
   dry: kulu and salai 18, bamboo 18, tendu and bhirra 14, teak 12, ain, dhaura and bija 10, palash 6
@@ -796,7 +812,7 @@ Nagpur: savanna at 21.1° N, of india
   moist: teak 22, bamboo 20, arjun and jamun 16, ain, dhaura and bija 16, mahua 8, semal 7
   wet: arjun and jamun 14, palash 6
   flowers: morning glories
-  animals: chital, wild boar, tiger, fishing cat, sambar, gaur, sloth bear, grey langur
+  animals: chital, wild boar, tiger, fishing cat, sambar, gaur, sloth bear, grey langur, sarus crane, lesser adjutant, peafowl, red junglefowl
 Hanoi: temperate forest at 21.0° N, of indochina
   its year: 16.6 to 29.4 °C; 1678 mm of rain, 1.29 times its evaporation; 6895 degree-days over 5 °C; 3.4 months dry
   dry: rainforest giant 67, red and black pines 18, teak and dry dipterocarps 5; under the trees: melastomes and custard apples 45, gingers and wild bananas 4
@@ -804,7 +820,7 @@ Hanoi: temperate forest at 21.0° N, of indochina
   moist: rainforest giant 74, teak and dry dipterocarps 9, palm 7; under the trees: melastomes and custard apples 31, gingers and wild bananas 26
   wet: rainforest giant 73; under the trees: gingers and wild bananas 4, melastomes and custard apples 2
   flowers: none
-  animals: otter, wild boar, rhesus macaque, tiger, fishing cat, water monitor, sambar, gaur
+  animals: otter, wild boar, rhesus macaque, tiger, fishing cat, water monitor, sambar, gaur, red junglefowl
 Guatemala City: mediterranean scrub at 14.6° N, of central america
   its year: 17.3 to 20.8 °C; 1238 mm of rain, 1.43 times its evaporation; 5185 degree-days over 5 °C; 6 months dry
   dry: ocote pine and highland oak 45, southern bracken 14, ipê 6, macaúba and jerivá 4
@@ -836,7 +852,7 @@ Punta Arenas: temperate forest at 53.1° S, of patagonia
   moist: lenga and ñire 52, tussock sedges 5
   wet: lenga and ñire 26, tussock sedges 12
   flowers: slipperworts
-  animals: red deer, guanaco, puma
+  animals: red deer, guanaco, puma, lesser rhea
 Buenos Aires: temperate forest at 34.6° S, of patagonia
   its year: 10.9 to 24.5 °C; 1190 mm of rain, 1.38 times its evaporation; 4626 degree-days over 5 °C; 0 months dry
   dry: none
@@ -844,7 +860,7 @@ Buenos Aires: temperate forest at 34.6° S, of patagonia
   moist: tussock sedges 4
   wet: tussock sedges 8
   flowers: none
-  animals: capybara, collared peccary, puma
+  animals: capybara, collared peccary, puma, greater rhea
 Cape Town: mediterranean scrub at 33.9° S, of southern africa
   its year: 12.6 to 21.6 °C; 515 mm of rain, 0.64 times its evaporation; 4442 degree-days over 5 °C; 5.8 months dry
   dry: proteas and ericas 44, gum arabic and hook thorn 9, sweet thorn 7, corkwood 6, umbrella thorn 5
@@ -852,7 +868,7 @@ Cape Town: mediterranean scrub at 33.9° S, of southern africa
   moist: proteas and ericas 26, splendid and red thorn 23, sweet thorn 17, desert date 6
   wet: common reed 15, proteas and ericas 13, sweet thorn 11
   flowers: Cape daisies, Cape bulbs, morning glories
-  animals: cape hare, wildebeest, plains zebra, impala, african buffalo, african elephant, warthog, hippopotamus, lion, spotted hyena, ostrich, springbok
+  animals: cape hare, wildebeest, plains zebra, impala, african buffalo, african elephant, warthog, hippopotamus, lion, spotted hyena, ostrich, springbok, grey crowned crane, white stork, kori bustard
 Johannesburg: temperate forest at 26.2° S, of southern africa
   its year: 9.6 to 20.4 °C; 709 mm of rain, 0.92 times its evaporation; 4041 degree-days over 5 °C; 5 months dry
   dry: sweet thorn 16, highland bracken 13, proteas and ericas 10, gum arabic and hook thorn 8, umbrella thorn 3
@@ -860,7 +876,7 @@ Johannesburg: temperate forest at 26.2° S, of southern africa
   moist: sweet thorn 28, splendid and red thorn 20, proteas and ericas 6
   wet: common reed 15, sweet thorn 12, proteas and ericas 3
   flowers: Cape daisies, Cape bulbs
-  animals: cape hare, wildebeest, plains zebra, impala, african buffalo, african elephant, warthog, lion, spotted hyena, ostrich, bushpig
+  animals: cape hare, wildebeest, plains zebra, impala, african buffalo, african elephant, warthog, lion, spotted hyena, ostrich, bushpig, grey crowned crane, white stork, kori bustard
 Kimberley: steppe at 28.7° S, of southern africa
   its year: 10.0 to 25.0 °C; 413 mm of rain, 0.46 times its evaporation; 4790 degree-days over 5 °C; 7 months dry
   dry: sweet thorn 16, gum arabic and hook thorn 9, proteas and ericas 8, umbrella thorn 3, corkwood 2
@@ -868,7 +884,7 @@ Kimberley: steppe at 28.7° S, of southern africa
   moist: sweet thorn 27, splendid and red thorn 23, proteas and ericas 5
   wet: common reed 16, sweet thorn 11, safsaf willow 7, tamarisk 5
   flowers: Cape daisies, Cape bulbs
-  animals: egyptian mongoose, cape hare, wildebeest, plains zebra, impala, african buffalo, african elephant, warthog, lion, spotted hyena, ostrich, springbok
+  animals: egyptian mongoose, cape hare, wildebeest, plains zebra, impala, african buffalo, african elephant, warthog, lion, spotted hyena, ostrich, springbok, white stork, kori bustard
 Antananarivo: temperate forest at 18.9° S, of madagascar
   its year: 14.6 to 21.3 °C; 1366 mm of rain, 1.61 times its evaporation; 4953 degree-days over 5 °C; 5 months dry
   dry: highland bracken 20
@@ -884,7 +900,7 @@ Perth: mediterranean scrub at 31.9° S, of australia
   moist: river red gum and coolibah 38, jarrah and marri 26, palm 8
   wet: river red gum and coolibah 25, common reed 16, jarrah and marri 9, palm 3
   flowers: murnong, everlastings
-  animals: fox, eastern grey kangaroo, echidna, rabbit
+  animals: fox, eastern grey kangaroo, echidna, rabbit, australian bustard, emu
 Darwin: savanna at 12.4° S, of australia
   its year: 24.7 to 29.4 °C; 1732 mm of rain, 1.00 times its evaporation; 8262 degree-days over 5 °C; 5 months dry
   dry: acacia 31, darwin stringybark and woollybutt 29
@@ -892,7 +908,7 @@ Darwin: savanna at 12.4° S, of australia
   moist: acacia 29, river red gum and coolibah 25, darwin stringybark and woollybutt 13, palm 9
   wet: acacia 25, river red gum and coolibah 17, common reed 15, darwin stringybark and woollybutt 4, palm 4
   flowers: none
-  animals: fox, eastern grey kangaroo, swamp wallaby, echidna
+  animals: fox, eastern grey kangaroo, swamp wallaby, echidna, brolga, australian bustard, emu
 Alice Springs: hot desert at 23.7° S, of australia
   its year: 11.8 to 28.9 °C; 271 mm of rain, 0.25 times its evaporation; 5798 degree-days over 5 °C; 12 months dry
   dry: saltbush and creosote 15, mulga 13
@@ -900,7 +916,7 @@ Alice Springs: hot desert at 23.7° S, of australia
   moist: river red gum and coolibah 38, saltbush and creosote 6, mulga 3
   wet: river red gum and coolibah 24, common reed 15, saltbush and creosote 5
   flowers: everlastings
-  animals: fox, eastern grey kangaroo, echidna, rabbit, dromedary
+  animals: fox, eastern grey kangaroo, echidna, rabbit, dromedary, australian bustard, emu
 Christchurch: temperate forest at 43.5° S, of new zealand
   its year: 6.3 to 17.4 °C; 640 mm of rain, 0.96 times its evaporation; 2554 degree-days over 5 °C; 0 months dry
   dry: coihue and southern beech 23, southern bracken 20, rimu and totara 12
@@ -924,7 +940,7 @@ Ulaanbaatar: steppe at 47.9° N, of central asia
   moist: spruce 34, pine 12, tussock sedges 6
   wet: common reed 16, pine 12, tussock sedges 11, siberian willows 9, spruce 4
   flowers: stellera, pasqueflowers
-  animals: fox, otter, takhi, maral, tarbagan marmot, mongolian gazelle, corsac, tolai hare, grey wolf, brown bear
+  animals: fox, otter, takhi, maral, tarbagan marmot, mongolian gazelle, corsac, tolai hare, grey wolf, brown bear, demoiselle crane
 Uppsala: temperate forest at 59.9° N, of europe
   its year: -3.5 to 17.8 °C; 568 mm of rain, 0.97 times its evaporation; 1447 degree-days over 5 °C; 0 months dry
   dry: pine 65, spruce 15, ash 10, oak 5; under the trees: hazel 24
@@ -932,7 +948,7 @@ Uppsala: temperate forest at 59.9° N, of europe
   moist: spruce 74, ash 13, pine 6, tussock sedges 6; under the trees: male and lady ferns 45, hazel 37
   wet: pine 22, common reed 17, alder 15, tussock sedges 11, willow 11, birch 10, spruce 10; under the trees: male and lady ferns 4
   flowers: wood anemones, oxeye daisies, fireweed
-  animals: moose, roe deer, fox, otter, rabbit, grey wolf, brown bear, mountain hare
+  animals: moose, roe deer, fox, otter, rabbit, grey wolf, brown bear, mountain hare, common crane, pheasant
 Białowieża: temperate forest at 52.7° N, of europe
   its year: -3.6 to 18.2 °C; 608 mm of rain, 1.02 times its evaporation; 1764 degree-days over 5 °C; 0 months dry
   dry: ash 35, pine 33, oak 22, spruce 8; under the trees: hazel 25
@@ -940,7 +956,7 @@ Białowieża: temperate forest at 52.7° N, of europe
   moist: ash 43, spruce 32, oak 19, tussock sedges 6; under the trees: male and lady ferns 45, hazel 38
   wet: pine 21, common reed 18, alder 15, tussock sedges 12, willow 11, birch 10, spruce 10; under the trees: male and lady ferns 4
   flowers: wood anemones, oxeye daisies, fireweed
-  animals: moose, roe deer, fox, otter, rabbit, wisent, grey wolf, brown bear, mountain hare, brown hare
+  animals: moose, roe deer, fox, otter, rabbit, wisent, grey wolf, brown bear, mountain hare, brown hare, common crane, white stork, pheasant
 Bordeaux: temperate forest at 44.8° N, of europe
   its year: 6.6 to 21.7 °C; 942 mm of rain, 1.26 times its evaporation; 3260 degree-days over 5 °C; 0 months dry
   dry: ash 35, oak 24, beech 8, bracken 7, gorse and broom 7, yew 6, birch 5; under the trees: hazel 20, holly 3
@@ -948,7 +964,7 @@ Bordeaux: temperate forest at 44.8° N, of europe
   moist: ash 43, oak 21, beech 10, alder 9, birch 9, tussock sedges 6; under the trees: male and lady ferns 44, hazel 37
   wet: alder 23, common reed 17, willow 16, birch 12, tussock sedges 11, grey and goat willows 7; under the trees: male and lady ferns 4
   flowers: bluebells, wood anemones, oxeye daisies
-  animals: roe deer, fox, otter, rabbit, grey wolf, brown bear, brown hare
+  animals: roe deer, fox, otter, rabbit, grey wolf, brown bear, brown hare, white stork, pheasant
 Madrid: steppe at 40.4° N, of mediterranean
   its year: 6.3 to 25.6 °C; 401 mm of rain, 0.50 times its evaporation; 3688 degree-days over 5 °C; 4.2 months dry
   dry: halimium and rosemary 15, white wormwood 7, cypress 6, mediterranean pine 5, olive and holm oak 4, rowan 4, lentisk 3
@@ -956,7 +972,7 @@ Madrid: steppe at 40.4° N, of mediterranean
   moist: olive and holm oak 37, heath and gorse 18, lentisk 11, cork oak 8, tussock sedges 6
   wet: common reed 16, tussock sedges 11, cypress 5
   flowers: halimium, corn poppies
-  animals: fox, otter, rabbit, egyptian mongoose, red deer, fallow deer, wild boar, iberian lynx, badger, iberian hare, grey wolf, brown bear
+  animals: fox, otter, rabbit, egyptian mongoose, red deer, fallow deer, wild boar, iberian lynx, badger, iberian hare, grey wolf, brown bear, white stork, great bustard, pheasant
 Marrakech: steppe at 31.6° N, of mediterranean
   its year: 12.0 to 29.0 °C; 285 mm of rain, 0.28 times its evaporation; 5498 degree-days over 5 °C; 6.2 months dry
   dry: argan and thuya 24, saltbush and creosote 15, white wormwood 7, mediterranean pine 3, olive and holm oak 3
@@ -964,7 +980,7 @@ Marrakech: steppe at 31.6° N, of mediterranean
   moist: olive and holm oak 30, lentisk 8, argan and thuya 8, saltbush and creosote 7
   wet: common reed 16, saltbush and creosote 9
   flowers: none
-  animals: fox, otter, rabbit, egyptian mongoose, red deer, fallow deer, wild boar, badger, iberian hare, dromedary
+  animals: fox, otter, rabbit, egyptian mongoose, red deer, fallow deer, wild boar, badger, iberian hare, dromedary, white stork
 Khartoum: hot desert at 15.6° N, of sahara and arabia
   its year: 23.2 to 34.5 °C; 161 mm of rain, 0.09 times its evaporation; 9098 degree-days over 5 °C; 11 months dry
   dry: saltbush and creosote 15, acacia 2, desert date 1
@@ -980,7 +996,7 @@ Voi: steppe at 3.4° S, of east africa
   moist: acacia 33, splendid and red thorn 12, saltbush and creosote 10, date palm 7, desert date 6
   wet: acacia 31, saltbush and creosote 9, safsaf willow 5, tamarisk 4
   flowers: morning glories
-  animals: golden wolf, egyptian mongoose, cape hare, wildebeest, plains zebra, thomson's gazelle, impala, african buffalo, masai giraffe, african elephant, warthog, hippopotamus, lion, spotted hyena, ostrich
+  animals: golden wolf, egyptian mongoose, cape hare, wildebeest, plains zebra, thomson's gazelle, impala, african buffalo, masai giraffe, african elephant, warthog, hippopotamus, lion, spotted hyena, ostrich, white stork, marabou, kori bustard
 Irkutsk: boreal forest at 52.3° N, of siberia
   its year: -17.8 to 18.0 °C; 496 mm of rain, 1.00 times its evaporation; 1264 degree-days over 5 °C; 0 months dry
   dry: pine 77, spruce 18; under the trees: dahurian rhododendron 33
@@ -988,7 +1004,7 @@ Irkutsk: boreal forest at 52.3° N, of siberia
   moist: spruce 80, pine 7, birch 6, tussock sedges 6; under the trees: male and lady ferns 71, dahurian rhododendron 5
   wet: pine 24, birch 18, common reed 18, tussock sedges 12, spruce 11, bog shrubs 9; under the trees: male and lady ferns 3
   flowers: pasqueflowers, meadow buttercups, fireweed
-  animals: moose, fox, otter, maral, grey wolf, brown bear, mountain hare
+  animals: moose, fox, otter, maral, grey wolf, brown bear, mountain hare, common crane
 Brasília: savanna at 15.8° S, of eastern brazil
   its year: 19.3 to 22.6 °C; 1466 mm of rain, 1.48 times its evaporation; 5952 degree-days over 5 °C; 4.1 months dry
   dry: pequi and pau-terra 43, southern bracken 10, cerrado tree 10, candeia 10, canela-de-ema 5
@@ -996,7 +1012,7 @@ Brasília: savanna at 15.8° S, of eastern brazil
   moist: atlantic forest 30, tree fern 12, pequi and pau-terra 8, embaúba 6, ipê 5, macaúba and jerivá 5
   wet: buriti 12, macaúba and jerivá 5, samaúma 4, tree fern 3, embaúba 2, atlantic forest 2
   flowers: none
-  animals: capybara, sloth, agouti, collared peccary, puma
+  animals: capybara, sloth, agouti, collared peccary, puma, jabiru, greater rhea
 Mildura: steppe at 34.2° S, of australia
   its year: 9.8 to 24.4 °C; 293 mm of rain, 0.35 times its evaporation; 4431 degree-days over 5 °C; 8.2 months dry
   dry: mallee 26, saltbush and creosote 15, mulga 6
@@ -1004,4 +1020,4 @@ Mildura: steppe at 34.2° S, of australia
   moist: river red gum and coolibah 35, saltbush and creosote 15, mallee 13, mulga 4
   wet: river red gum and coolibah 21, common reed 16, saltbush and creosote 12, tussock sedges 6
   flowers: murnong, everlastings
-  animals: fox, eastern grey kangaroo, echidna, rabbit
+  animals: fox, eastern grey kangaroo, echidna, rabbit, australian bustard, emu

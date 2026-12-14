@@ -671,6 +671,7 @@ mod tests {
         ("scenes::street", "a lab scene of houses, each of which is listed"),
         ("scenes::market", "a lab scene of houses and a church, each of which is listed"),
         ("scenes::cover", "a lab scene of trees and bushes, each of which is listed"),
+        ("trees::limbs", "a broadleaf's bare limbs, a part of the trees that draw it (each listed) and of the viewer's far woods"),
     ];
 
     #[test]

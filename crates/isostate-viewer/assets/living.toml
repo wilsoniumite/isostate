@@ -7769,6 +7769,572 @@ wetness = [1.5, 99]
 dry_months = [0, 1]
 
 # ---------------------------------------------------------------------------
+# The big birds of the open ground (round 129; Lexi, 13 December 2026, "1, 2,
+# and 4", the fourth being Next 4 of her lists, the tenth of the missing
+# biota): the catalogue had three birds, the ostrich, the rock ptarmigan and
+# the barnacle goose, and none of the big ones a country is known by: the
+# cranes, the storks, the bustards, the rheas and the emu, the turkey and the
+# pheasants. Drawn in the hundred-and-twenty-eighth round, on contrib/lexi.
+# GBIF's records within a degree of latitude and of longitude of each place
+# and station chose where each is kept (its occurrence search, December
+# 2026, counted by the species); no more than that each is there. How many
+# live to the square kilometre is a guess for each, said so with it.
+#
+# A bird that leaves a land with a winter goes in it, as the barnacle goose
+# does (`winter = {}`); one that leaves a land with a dry season goes in that
+# (`dry = {}`). A land with neither keeps the same animals the year round
+# (`Place::lean`), so a bird that only winters there cannot be drawn there:
+# the common crane's winter in Iberia and France, the sandhill crane's in
+# California's Central Valley and the white stork's in the Sahel are left
+# out, the cranes there in June being worse than none. The white stork,
+# many of which stay in Spain the year round now, is kept there all of it.
+
+# The common crane (Grus grus), 1.1 m tall: grey, its neck and head black
+# with a white stripe from the eye down the neck and a red crown, the
+# drooping plumes of its wing over its tail. It breeds on the mires, the bogs
+# and the wet meadows of the boreal forest and of Europe's north, from Norway
+# to the Kolyma, feeding on the fields about them, and leaves in the autumn
+# for Iberia, France, North Africa, Ethiopia, India and China. GBIF has
+# 174,827 near Uppsala, 15,921 near Örnsköldsvik, 9,190 near Białowieża and
+# 27 near Irkutsk, its summers'; 23,431 near Bordeaux, 9,841 near Madrid and
+# 6,954 near Doñana, its winter's (left out, as said above); 410 near London,
+# where a few breed again, and 19 near Hustai. On the summer's ground only,
+# gone in winter: a pair and their young of the year. Half a bird to the
+# square kilometre of the mires and their fields, where it is most, is a
+# guess.
+[[animal]]
+name = "common crane"
+lineage = "cranes"
+form = "crane"
+density = 0.5
+summer = { fresh = 0.4, moist = 0.8, wet = 1.0 }
+winter = {}
+group = [1, 3]
+grazes = true
+realms = ["europe", "siberia"]
+coldest = [-40, 0]
+warmest = [14, 20]
+
+# The sandhill crane (Antigone canadensis), 1 to 1.2 m tall: grey, often
+# stained rusty with the iron of the marshes' mud it preens into its
+# feathers, its crown red. It breeds on the tundra and in the muskegs of the
+# boreal forest from Alaska to Hudson Bay, on the marshes of the Great Lakes'
+# lands and in the West's mountain valleys, and winters in California's
+# Central Valley, on the Rio Grande, in Texas and in Florida. GBIF has 5,851
+# near Fairbanks, 2,502 near Churchill, 786 near Utqiagvik, 661 near
+# Yellowknife and 1,844 near Quebec City, its summers'; 37,772 near Santa Fe
+# and 34,123 near Sacramento, its winter's, and 7,919 near Atlanta and 6,803
+# near Pittsburgh, of its passage and its spread east (none of them kept:
+# their summers are too warm for it, over 20 °C). Of the West's mountain
+# breeders and Siberia's few none is kept. A pair and their young; 0.3 to the
+# square kilometre where it is most, a guess.
+[[animal]]
+name = "sandhill crane"
+lineage = "cranes"
+form = "sandhill crane"
+density = 0.3
+summer = { fresh = 0.4, moist = 0.8, wet = 1.0 }
+winter = {}
+group = [1, 3]
+grazes = true
+realms = ["north american arctic", "eastern north america"]
+coldest = [-35, 0]
+warmest = [5, 20]
+
+# The sarus crane (Antigone antigone), the tallest of the birds that fly, to
+# 1.8 m: grey, its bare head and upper neck red, its crown grey-green, its
+# legs pink. It keeps the year round to the wet fields, the rice and the
+# marshes of northern India's plains, Nepal's lowland, Cambodia and the
+# Mekong's delta, and northern Queensland: a pair holding its ground, flocks
+# about the last waters in the dry season. GBIF has 30 near Tadoba and 26
+# near Nagpur, few: the Ganges' plains hold most, where no place or station
+# of the catalogue stands; none near the Sundarbans, whose tides are not its
+# land, nor near Hanoi, whose dry season is too short for it. A pair and
+# their young; 0.3 to the square kilometre where it is most, a guess.
+[[animal]]
+name = "sarus crane"
+lineage = "cranes"
+form = "sarus crane"
+density = 0.3
+summer = { fresh = 0.5, moist = 0.9, wet = 1.0 }
+group = [1, 3]
+grazes = true
+realms = ["india", "indochina"]
+coldest = [13, 30]
+dry_months = [4.5, 9]
+
+# The brolga (Antigone rubicunda), the sarus crane's kin of Australia, a
+# little smaller and greyer, its red only on the head, a black dewlap under
+# its chin: drawn as the sarus. Of the north's floodplains and the
+# south-east's wetlands, Victoria's Western District its southern
+# stronghold, the year round. GBIF has 32,641 near Ballarat, 4,294 near
+# Darwin and 32 near Mildura; none near Perth or Alice Springs. Kept where
+# the year's rain is 0.92 times its evaporation or more, as Ballarat's is;
+# Mildura's, Perth's and Alice Springs' are less (Perth's, 0.82, would keep
+# a few, too few to set down). A pair and their young, flocks of
+# hundreds in the dry season; 0.3 to the square kilometre where it is most,
+# a guess.
+[[animal]]
+name = "brolga"
+lineage = "cranes"
+form = "sarus crane"
+density = 0.3
+summer = { fresh = 0.5, moist = 0.9, wet = 1.0 }
+group = [1, 3]
+grazes = true
+realms = ["australia"]
+coldest = [5, 30]
+wetness = [0.92, 99]
+
+# The demoiselle crane (Grus virgo), the least of the cranes, 90 cm: pale
+# grey, its face and neck black, the black of its breast hanging in long
+# plumes, a tuft of white feathers behind each eye. It breeds on the dry
+# steppe and the semi-desert from the Black Sea and the Volga's lower reaches
+# to Mongolia and northern China, near water, and winters in India and the
+# Sudan, over the Himalaya. GBIF has 499 near Hustai, 469 near Ulaanbaatar,
+# 33 near Irkutsk, whose forest is not its land, and 20 near Astrakhan; one
+# near Kashgar, not kept, whose year is too dry for it (the year's rain
+# under a quarter of its evaporation). In
+# summer only, on the steppe's dry and fresh ground and about its streams;
+# a pair and their young. Half a bird to the square kilometre where it is
+# most, a guess.
+[[animal]]
+name = "demoiselle crane"
+lineage = "cranes"
+form = "demoiselle crane"
+density = 0.5
+summer = { dry = 0.8, fresh = 1.0, moist = 0.8, wet = 0.3 }
+winter = {}
+group = [1, 3]
+grazes = true
+realms = ["central asia"]
+coldest = [-30, 0]
+warmest = [16, 27]
+wetness = [0.25, 0.8]
+
+# The grey crowned crane (Balearica regulorum), 1 m: grey, its wings white
+# and chestnut, its face white and red under a crown of stiff golden
+# bristles; one of the two cranes that perch in trees. Of the wet grassland,
+# the marshes' edges and the farmland of East Africa's highlands and
+# southern Africa's east, the year round. GBIF has 6,019 near the Serengeti,
+# 340 near Voi and 281 near Johannesburg; none kept near Voi or Kimberley,
+# whose years are too dry for it (the year's rain under 0.55 times its
+# evaporation). Kept near Cape Town too, where it does not live, whose
+# months are otherwise its own. A pair and their young; 0.3 to the square
+# kilometre where it is most, a guess.
+[[animal]]
+name = "grey crowned crane"
+lineage = "cranes"
+form = "crowned crane"
+density = 0.3
+summer = { fresh = 0.6, moist = 1.0, wet = 0.9 }
+group = [1, 4]
+grazes = true
+realms = ["east africa", "southern africa"]
+coldest = [8, 30]
+warmest = [16, 30]
+wetness = [0.55, 2.5]
+
+# The white stork (Ciconia ciconia), 1 m tall: white, its wings' flight
+# feathers black, its long bill and legs red. It nests on roofs, chimneys,
+# poles and trees in the villages, and feeds on the wet meadows, the marshes'
+# edges and the fields, on frogs, voles and insects. It breeds from Iberia
+# and the Maghreb to Poland, the Baltic's south and western Asia, and most go
+# to Africa for the winter, by Gibraltar or the Bosporus; more and more of
+# Iberia's stay the year round. GBIF has 55,888 near Madrid, 54,189 near
+# Doñana, 10,438 near Bordeaux, 6,873 near Białowieża, 3,604 near Marrakech
+# and 74 near Rome; 2,315 near Uppsala, where it has been brought back of
+# late (not kept: its summer is too short for it, under 1,700 degree-days);
+# none near Astrakhan, Kashgar or the Tarim, and Central Asia's oases, its
+# others, are left out with them. Where the winter is cold (its coldest
+# month under 2 °C or so), as Białowieża's, a pair on its nest and two or
+# three young, gone in the winter; 1 to the square kilometre of the wet
+# meadows where it is most, a guess.
+[[animal]]
+name = "white stork"
+lineage = "storks"
+form = "white stork"
+density = 1.0
+summer = { fresh = 0.7, moist = 1.0, wet = 0.8 }
+winter = {}
+group = [1, 4]
+grazes = true
+realms = ["europe", "mediterranean"]
+coldest = [-8, 0.5]
+warmest = [19, 30]
+growing = [1700, 9999]
+
+# And where the winter is mild, as in Iberia, the Maghreb, Bordeaux's and
+# Rome's, the year round: Doñana's nest from January, at the high water,
+# and many of Madrid's and Doñana's no longer cross to Africa (the two
+# rows' coldest months meet, a place between them taking some of each). 3,416
+# near London too, where it has been let go in Sussex of late and nests
+# again; kept there at half, its summer a degree under 19 °C.
+[[animal]]
+name = "white stork"
+lineage = "storks"
+form = "white stork"
+density = 1.0
+summer = { fresh = 0.7, moist = 1.0, wet = 0.8 }
+group = [1, 4]
+grazes = true
+realms = ["europe", "mediterranean"]
+coldest = [3.5, 15]
+warmest = [19, 30]
+wetness = [0.2, 2.5]
+
+# And the white stork in Africa: the eastern flyway's go by the Nile and the
+# Rift to East Africa and on to South Africa's highveld and Karoo, after the
+# rains, the locusts and the grass fires, from November to March; the
+# western's winter in the Sahel, in the dry season there, and are left out.
+# GBIF has 4,314 near Johannesburg, 2,494 near the Serengeti, 1,762 near
+# Cape Town, 365 near Kimberley and 350 near Voi. In the rains only, gone in
+# the dry season (`dry`), in flocks of tens to hundreds. Cape Town's rains
+# are of its winter, when the storks are in Europe; the catalogue keeps them
+# there then, wrongly, its months being otherwise theirs.
+[[animal]]
+name = "white stork"
+lineage = "storks"
+form = "white stork"
+density = 1.0
+summer = { dry = 0.5, fresh = 1.0, moist = 0.8, wet = 0.5 }
+dry = {}
+group = [2, 30]
+grazes = true
+realms = ["east africa", "southern africa"]
+coldest = [5, 30]
+warmest = [16, 32]
+
+# The marabou stork (Leptoptilos crumenifer), 1.2 to 1.5 m: its back and
+# wings dark slate, its front white, its head and neck bare and pinkish, a
+# pink pouch hanging from its throat, its bill a great wedge. A scavenger
+# of the savanna's kills, the fish of drying pools, the insects fleeing the
+# grass fires and the towns' refuse, the year round, from the Sahel to
+# South Africa's north-east. GBIF has 9,282 near the Serengeti, 1,548 near
+# Voi and 374 near Johannesburg (none kept there, nor near Cape Town: their
+# winters are too cold for it, their coldest months under 16 °C). Alone or a few at a
+# kill; half a bird to the square kilometre where it is most, a guess.
+[[animal]]
+name = "marabou"
+lineage = "storks"
+form = "marabou"
+density = 0.5
+summer = { dry = 0.6, fresh = 1.0, moist = 1.0, wet = 0.7, shore = 0.4 }
+group = [1, 6]
+grazes = true
+realms = ["west africa", "east africa", "southern africa"]
+coldest = [16, 32]
+wetness = [0.15, 1.6]
+
+# The lesser adjutant (Leptoptilos javanicus), the marabou's kin of Asia, a
+# little smaller, its bare head and neck yellowish and no pouch: drawn as
+# the marabou. Of the mangroves and the swamp forests, the wet fields and
+# the marshes from India and Sri Lanka to Java and Borneo; a few thousand
+# are left. GBIF has 1,776 near Singapore, 1,529 near the Sundarbans, 493
+# near Nagpur and 471 near Tadoba; none kept near Hanoi, whose winter is
+# too cool for it (its coldest month under 19 °C). Of the Sundarbans'
+# tides (`tides`). Alone or a few; 0.3 to the square kilometre where it is
+# most, a guess.
+[[animal]]
+name = "lesser adjutant"
+lineage = "storks"
+form = "marabou"
+density = 0.3
+summer = { fresh = 0.4, moist = 1.0, wet = 1.0, shore = 0.8 }
+group = [1, 3]
+grazes = true
+tides = true
+realms = ["india", "indochina", "sundaland"]
+coldest = [19, 32]
+
+# The jabiru (Jabiru mycteria), the tallest of the Americas' birds that
+# fly, 1.2 to 1.4 m: white, its head and neck bare and black, a red band at
+# the neck's foot, its great black bill turned a little up. Of the
+# seasonally flooded savanna and the marshes from southern Mexico to
+# northern Argentina, the Pantanal and the llanos most, where no place or
+# station of the catalogue stands: GBIF has 22 near Brasília, 6 near
+# Guatemala City, 4 near Manaus, 3 near Ouro Preto and 2 near Buenos Aires.
+# Kept where the months are warm the year round, the coldest 20 °C or so,
+# with a dry season of two months at least: Brasília's; not Manaus's, which
+# has none, nor Guatemala City's highland, too cool. Alone or a pair,
+# flocks at the drying pools; 0.2 to the square kilometre where it is most,
+# a guess.
+[[animal]]
+name = "jabiru"
+lineage = "storks"
+form = "jabiru"
+density = 0.2
+summer = { fresh = 0.3, moist = 0.8, wet = 1.0, shore = 0.6 }
+group = [1, 3]
+grazes = true
+realms = ["central america", "amazonia", "eastern brazil", "patagonia"]
+coldest = [20, 32]
+dry_months = [2, 8]
+
+# The great bustard (Otis tarda), the cock as heavy as any bird that flies
+# and a metre tall: his head and neck grey, his back barred ginger and
+# black, white below, a chestnut band across his breast and long white
+# whiskers, puffed out at the lek into a ball of white; the hen smaller. Of
+# the open plains, the cereal fields and the steppe, from Iberia and
+# Morocco's north to Hungary, the Volga's steppe, Kazakhstan, Mongolia's
+# east and northern China, wintering on the North China Plain. GBIF has
+# 6,478 near Madrid, 727 near Doñana, 328 near Beijing and 21 near Bordeaux;
+# none near Hustai, whose winter is too cold to keep it, nor near Marrakech,
+# whose is too warm (its coldest month over 9 °C; Doñana's, at 10, keeps a
+# part); kept where the year's rain is a quarter to three quarters of its
+# evaporation, not London's, Bordeaux's or Kashgar's. The cocks apart from
+# the hens but at the lek, a few together in summer and flocks of tens in
+# winter; 1 to the square kilometre where it is most, a guess.
+[[animal]]
+name = "great bustard"
+lineage = "bustards"
+form = "great bustard"
+density = 1.0
+summer = { dry = 1.0, fresh = 1.0, moist = 0.3 }
+group = [1, 8]
+winter_group = [4, 30]
+grazes = true
+realms = ["mediterranean", "europe", "central asia", "china and japan"]
+coldest = [-18, 9]
+warmest = [18, 28]
+wetness = [0.25, 0.75]
+
+# The kori bustard (Ardeotis kori), with the great bustard the heaviest of
+# the birds that fly: grey-brown, finely barred, a black crest, its thick
+# grey neck puffed out by the cock at display. Of the open grassland and the
+# dry savanna of East Africa and southern Africa, the year round. GBIF has
+# 7,175 near the Serengeti, 1,157 near Voi, 1,013 near Kimberley and 710
+# near Johannesburg. Kept near Cape Town too, where it does not live, whose
+# months are otherwise its own. Alone or a few; 0.3 to the square kilometre
+# where it is most, a guess.
+[[animal]]
+name = "kori bustard"
+lineage = "bustards"
+form = "kori bustard"
+density = 0.3
+summer = { dry = 1.0, fresh = 0.9, moist = 0.2 }
+group = [1, 3]
+grazes = true
+realms = ["east africa", "southern africa"]
+coldest = [8, 30]
+wetness = [0.15, 1.0]
+
+# The Australian bustard (Ardeotis australis), the kori's kin, a little
+# smaller, its back browner and a black band across its white breast: drawn
+# as the kori. Of the grassland, the open woodland and the shrub steppe of
+# the north and the inland, gone from most of the south-east's farmland.
+# GBIF has 401 near Darwin, 177 near Alice Springs, 58 near Ballarat, 48 near
+# Perth and 25 near Mildura. Kept where the coldest month is 11 °C or more
+# and the dry season is of four months and a half at least: not Ballarat's.
+# Alone or a few; 0.2 to the square kilometre where it is most, a guess.
+[[animal]]
+name = "australian bustard"
+lineage = "bustards"
+form = "kori bustard"
+density = 0.2
+summer = { dry = 1.0, fresh = 0.9, moist = 0.2 }
+group = [1, 3]
+grazes = true
+realms = ["australia"]
+coldest = [11, 30]
+dry_months = [4.5, 12]
+
+# The houbara (Chlamydotis undulata of North Africa, and Macqueen's bustard,
+# C. macqueenii, from Arabia and the Caspian to Mongolia's Gobi), 60 cm:
+# sandy, finely marked, a black stripe down the side of its neck, and a
+# crest of black and white plumes the cock raises at display. Of the stony
+# and the sandy deserts and the semi-desert's shrubs. Hunted with falcons
+# and trapped for it, it is few: GBIF has none near any place or station of
+# the catalogue, though Cairo's, Kashgar's and the Tarim's months are those
+# of its lands. Alone or a pair; 0.2 to the square kilometre where it is
+# most, a guess.
+[[animal]]
+name = "houbara"
+lineage = "bustards"
+form = "houbara"
+density = 0.2
+summer = { rock = 0.3, dry = 1.0, fresh = 0.5 }
+group = [1, 2]
+realms = ["sahara and arabia", "central asia"]
+coldest = [-10, 20]
+wetness = [0, 0.3]
+
+# The greater rhea (Rhea americana), the Americas' largest bird, 1.5 m:
+# grey-brown, the base of the cock's neck black, its wings large and soft
+# for a bird that cannot fly. Of the pampas, the campos, the cerrado and the
+# Chaco, from north-eastern Brazil to Argentina's pampas; the cock sits the
+# eggs of several hens and leads the chicks. GBIF has 241 near Buenos Aires,
+# 131 near Brasília and 4 near Ouro Preto (none kept there: its year too wet
+# for it, more than 1.6 times its evaporation). In flocks of tens outside the
+# breeding; half a bird to the square kilometre where it is most, a guess.
+[[animal]]
+name = "greater rhea"
+lineage = "rheas"
+form = "rhea"
+density = 0.5
+summer = { dry = 1.0, fresh = 1.0, moist = 0.4 }
+group = [1, 12]
+grazes = true
+realms = ["eastern brazil", "patagonia"]
+coldest = [5, 22]
+wetness = [0.6, 1.6]
+
+# The lesser rhea (Rhea pennata), Darwin's rhea, smaller, its brown
+# feathers tipped with white: of the Patagonian steppe and the Andes' high
+# puna. GBIF has 2,973 near Punta Arenas; one near Santiago, not kept, whose
+# winter is too warm for it (its coldest month over 5 °C). In flocks; half a bird
+# to the square kilometre where it is most, a guess.
+[[animal]]
+name = "lesser rhea"
+lineage = "rheas"
+form = "lesser rhea"
+density = 0.5
+summer = { dry = 1.0, fresh = 1.0, moist = 0.3 }
+group = [1, 10]
+grazes = true
+realms = ["patagonia"]
+coldest = [-10, 5]
+warmest = [8, 22]
+wetness = [0.2, 1.2]
+
+# The emu (Dromaius novaehollandiae), 1.5 to 1.9 m: shaggy, its grey-brown
+# feathers like hair, its bare neck blue. Of all Australia but the densest
+# forest and the driest desert's heart: the grassland, the open woodland,
+# the mallee and the farmland, wandering after the rain. GBIF has 8,557 near
+# Mildura, 2,446 near Perth, 2,025 near Ballarat, 158 near Alice Springs and
+# 129 near Darwin. Alone, a pair or a family, the cock sitting the eggs and
+# leading the chicks; half a bird to the square kilometre where it is most,
+# a guess.
+[[animal]]
+name = "emu"
+lineage = "emus"
+form = "emu"
+density = 0.5
+summer = { dry = 1.0, fresh = 1.0, moist = 0.5 }
+group = [1, 4]
+grazes = true
+realms = ["australia"]
+
+# The wild turkey (Meleagris gallopavo), the cock 1.2 m long: dark, bronze
+# and green in the sun, his bare head blue and red, a wattle at his throat
+# and the snood over his bill, a beard of bristles from his breast; the hen
+# smaller and browner. Of the oak and hickory woods and their fields, from
+# southern Quebec and Ontario to Florida and Mexico; hunted out of much of
+# it by 1900, and back since. GBIF has 39,978 near Pittsburgh, 13,994 near
+# Quebec City and 9,843 near Atlanta. The hens and their poults in flocks
+# through the summer and of tens in winter, a tom with them in the spring;
+# 4 to the square kilometre where it is most, a guess.
+[[animal]]
+name = "wild turkey"
+lineage = "turkeys"
+form = "wild turkey"
+density = 4.0
+summer = { dry = 0.6, fresh = 1.0, moist = 0.8, wet = 0.2 }
+group = [1, 8]
+winter_group = [4, 30]
+males = 0.15
+realms = ["eastern north america"]
+coldest = [-14, 12]
+
+# And Merriam's turkey of the West's mountains, its tail tipped white: of
+# the ponderosa pine of Arizona, New Mexico and Colorado. GBIF has 39,571
+# near Denver, 4,263 near Santa Fe and 1,551 near Flagstaff; 97,811 near
+# Sacramento and 695 near Seattle, where turkeys were let go in the
+# twentieth century (none kept there: Sacramento's summer is too long dry
+# for it, more than four months, and Seattle's year too wet, more than 1.2
+# times its evaporation). 2 to the square kilometre where it is most, a
+# guess.
+[[animal]]
+name = "wild turkey"
+lineage = "turkeys"
+form = "wild turkey"
+density = 2.0
+summer = { dry = 1.0, fresh = 1.0, moist = 0.6 }
+group = [1, 8]
+winter_group = [4, 30]
+males = 0.15
+realms = ["western north america"]
+coldest = [-8, 10]
+wetness = [0.3, 1.2]
+dry_months = [0, 4]
+
+# The common pheasant (Phasianus colchicus), the cock 80 cm with his tail:
+# copper and gold, his head green with red wattles about the eye, a white
+# ring at the foot of the neck in the east's races, his tail long and
+# barred; the hen brown and shorter. Of the reed beds, the scrub and the
+# woods' edges by fields and water, from the Caucasus and the Caspian
+# through Central Asia's river forests, the Tarim's among them, to China and
+# Korea; Japan's green pheasant (P. versicolor), its kin, is drawn as it.
+# Brought west from the Caucasus in antiquity and to England by the
+# eleventh century, and kept since: Europe's, as the rabbit is, a land's
+# own since the Middle Ages. To North America, New Zealand and Hokkaido
+# only in the nineteenth and twentieth centuries, and not theirs here. GBIF
+# has 125,169 near London, 81,875 near Uppsala, 7,187 near Bordeaux, 7,058
+# near Beijing, 4,673 near Shanghai, 3,634 near Doñana, 2,191 near Rome, 944
+# near Białowieża, 236 near Astrakhan, 33 near Kashgar and 10 near the
+# Tarim, and 6,820 of the green pheasant near Tokyo; 246 near Örnsköldsvik,
+# whose summer is too short for it (under 1,400 degree-days); none near
+# Marrakech, whose winter is too warm (its coldest month over 9 °C). Kept
+# near Sapporo too, wrongly, whose months are otherwise its own. A cock and his
+# hens, a few together in winter; 8 to the square kilometre where it is
+# most, a guess.
+[[animal]]
+name = "pheasant"
+lineage = "pheasants"
+form = "pheasant"
+density = 8.0
+summer = { dry = 0.5, fresh = 1.0, moist = 1.0, wet = 0.6 }
+group = [1, 4]
+winter_group = [2, 10]
+males = 0.25
+realms = ["europe", "mediterranean", "central asia", "china and japan"]
+coldest = [-15, 9]
+warmest = [16, 30]
+growing = [1400, 9999]
+
+# The Indian peafowl (Pavo cristatus): the peacock blue in his neck and
+# breast, the train of his long tail coverts green and bronze with its eyes,
+# raised in a fan at display; the peahen brown, her neck green. Of India's
+# and Sri Lanka's dry and moist forests, their fields and villages, the year
+# round. GBIF has 8,437 near Nagpur and 5,676 near Tadoba; 17,523 near Los
+# Angeles, 3,963 near Sacramento, 2,803 near Johannesburg and more where it
+# was brought, which are not its lands; and 26 near the Sundarbans, whose
+# tides are not its land. A cock and his hens; 5 to the square kilometre
+# where it is most, a guess.
+[[animal]]
+name = "peafowl"
+lineage = "pheasants"
+form = "peafowl"
+density = 5.0
+summer = { dry = 0.8, fresh = 1.0, moist = 0.9, wet = 0.3 }
+group = [1, 5]
+males = 0.2
+realms = ["india"]
+coldest = [10, 30]
+
+# The red junglefowl (Gallus gallus), the wild bird the hen was tamed from:
+# the cock red-gold in his hackles, his arched tail black and green, his
+# comb and wattles red; the hen brown. Of the forests' edges, the bamboo and
+# the scrub from the Himalaya's foot and India's north and east to southern
+# China, Indochina, Sumatra and Java, the Sundarbans' among them (`tides`).
+# GBIF has 36,075 near Singapore (many of them strayed or crossed with the
+# farm's), 1,645 near Nagpur, 1,124 near the Sundarbans, 239 near Hanoi and
+# 14 near Tadoba; none of China's north or Japan, too cold for it (the
+# coldest month under 12 °C). A cock and his hens; 3 to the square
+# kilometre where it is most, a guess.
+[[animal]]
+name = "red junglefowl"
+lineage = "pheasants"
+form = "junglefowl"
+density = 3.0
+summer = { dry = 0.5, fresh = 1.0, moist = 1.0, wet = 0.4 }
+group = [1, 5]
+males = 0.2
+tides = true
+realms = ["india", "indochina", "sundaland", "china and japan"]
+coldest = [12, 30]
+
+# ---------------------------------------------------------------------------
 # The stations (Lexi, 9 December 2026: "Work on sectioning and adding realms to
 # combat the unrealistic blending of biomes, then add the interim animals and
 # plants that could be useful (like lacking American fir?)").
@@ -9379,7 +9945,7 @@ earth = "sundaland"
 
 [[lineage]]
 name = "ostriches"
-role = "bird"
+role = "ratite"
 age = 20
 sea = "none"
 earth = "east africa"
@@ -9397,3 +9963,58 @@ role = "bird"
 age = 5
 sea = "wide"
 earth = "europe"
+
+# The big birds of the open ground (round 129), each family a lineage, and
+# each family its own role, so that they keep none of the others off: the
+# storks and the cranes feed on the same wet meadows, and the ostrich, the
+# kori bustard and the crowned crane share the Serengeti's plains. The
+# ratites, the ostriches with the rheas and the emus, are of one role: the
+# big birds that run, each of its own land, none crossing a sea.
+[[lineage]]
+name = "cranes"
+role = "crane"
+age = 30
+sea = "wide"
+earth = "europe"
+
+[[lineage]]
+name = "storks"
+role = "stork"
+age = 30
+sea = "wide"
+earth = "east africa"
+
+[[lineage]]
+name = "bustards"
+role = "bustard"
+age = 20
+sea = "wide"
+earth = "east africa"
+
+[[lineage]]
+name = "rheas"
+role = "ratite"
+age = 40
+sea = "none"
+earth = "patagonia"
+
+[[lineage]]
+name = "emus"
+role = "ratite"
+age = 20
+sea = "none"
+earth = "australia"
+
+[[lineage]]
+name = "turkeys"
+role = "fowl"
+age = 10
+sea = "none"
+earth = "eastern north america"
+
+[[lineage]]
+name = "pheasants"
+role = "fowl"
+age = 10
+sea = "narrow"
+earth = "china and japan"
