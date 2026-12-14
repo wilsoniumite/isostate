@@ -139,9 +139,9 @@ pub fn write(c: &mut Ctx) {
     // ---- crops
     let grain = nat(c, "grain", "grain (wheat)", &[("C6H10O5", 0.83), ("C5H9NO2", 0.13), ("K2O", 0.006), ("P2O5", 0.008)]);
     let grass = nat(c, "grass", "hay and grass (dry)", &[("C6H10O5", 0.85), ("C5H9NO2", 0.12), ("K2O", 0.015), ("P2O5", 0.005)]);
-    // the field's work moves: the plough and the reaper are drawn (draught, from a man, a horse fed on these
-    // crops, or a traction engine), the tractor carries its own engine (prod:work:ic): draught.rs
-    let (draught, _, work_ic) = crate::draught::write(c, grain);
+    // the field's work moves: the plough and the reaper are drawn (draught, from a man, a horse or a traction
+    // engine), the tractor carries its own engine (prod:work:ic): draught.rs
+    let (draught, _, work_ic) = crate::draught::write(c);
     let methods: [(&str, f64, f64, f64, usize, Vec<&str>); 3] = [
         ("plough and sickle", 120.0, 30.0, 300.0, draught, vec![]),
         ("reaper and thresher", 50.0, 6.0, 400.0, draught, vec!["reaper"]),

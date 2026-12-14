@@ -461,7 +461,7 @@ pub fn energy_rows(b: &mut Builder) {
     let man_mj_h = crate::draught::table().man_at_a_shaft.watts * 3600.0 / 1e6;
     b.add(Row { class: "work", name: "a man's work".into(), ins: vec![], outs: vec![(work, 1.0)], waste: vec![], labour: 1.0 / man_mj_h, plant: 0.0, sites: vec![], req: Req::default(), main: work });
     // a horse's work is the horse gin, walking round: 1.46 MJ an hour, the year's care and costs over the 1,020
-    // hours it works, its grain as land at a stated yield (stage 1 has no crops) and its hay as meadow: data/draught.toml
+    // hours it works, fed from farmland of its own, its oats grown and its hay made: data/draught.toml
     let farm = b.m.add_site("farmland", Some(d.world.land_km2 * 100.0 * 0.1), "ha a year");
     let (gl, gp, gland) = crate::draught::gin();
     b.add(Row { class: "work", name: "a horse's work".into(), ins: vec![], outs: vec![(work, 1.0)], waste: vec![], labour: gl, plant: gp, sites: vec![(farm, gland)], req: Req::default(), main: work });

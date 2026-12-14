@@ -4,8 +4,8 @@
 //! earth carried. A row of the one cannot take the other, so the water wheel grinds and no longer ploughs.
 //!
 //! Draught is made by a man pulling, by a horse in harness, and from 1859 by the steam traction engine. The
-//! horse eats grain from matter's own crop rows, so the land behind its oats follows each year's yields and a
-//! share of the field's draught goes to grow them; its hay is meadow's, farmland mown and never ploughed. Engines that move
+//! horse is fed from farmland of its own, its oats grown and its hay made at stated yields, with the hours of
+//! growing them and the draught its oats' field takes; the page says why not through the crop rows. Engines that move
 //! carry their steam aboard: `steam aboard`, heat into work at each steam engine's efficiency but the
 //! atmospheric engine's, which the train and the steamship take and the traction engine turns into draught.
 //! Internal combustion keeps its own good, `prod:work:ic` (machines.rs), which the tractor's method, the
@@ -92,10 +92,13 @@ pub struct Meadow {
     pub making_h_t: f64,
 }
 
-/// The yield at which stage 1's horse gin is fed its grain from land.
+/// The horse's oats: grown as matter's wheat is by plough and sickle, at a stated yield.
 #[derive(Clone, Debug, Deserialize)]
-pub struct GinLand {
-    pub grain_t_ha: f64,
+pub struct Oats {
+    pub t_ha: f64,
+    pub h_ha: f64,
+    pub h_t: f64,
+    pub draught_mj_ha: f64,
 }
 
 /// The traction engine's set: its power, crew, price, working year and life.
@@ -143,7 +146,7 @@ pub struct Table {
     pub horse_gin: Mover,
     pub keep: Keep,
     pub meadow: Meadow,
-    pub gin_land: GinLand,
+    pub oats: Oats,
     pub traction: Traction,
     pub mover: Vec<MoverKey>,
     #[serde(default)]
@@ -164,19 +167,31 @@ pub fn horse(m: &Mover) -> (f64, f64, f64, f64, f64) {
     (m.mj_an_hour(), k.care_h_a_year / mj_year, k.plant_h_a_year() / mj_year, grain / mj_year, hay / mj_year)
 }
 
-/// A horse's hay from meadow, for each MJ it gives: (farmland ha, hours of making).
-pub fn meadow(hay_kg: f64) -> (f64, f64) {
-    let m = &table().meadow;
-    (hay_kg / 1000.0 / m.hay_t_ha, hay_kg / 1000.0 * m.making_h_t)
+/// A horse fed from farmland of its own, for each MJ it gives: (labour h, plant h, farmland ha, draught MJ its
+/// oats' field takes). Its care and costs; its oats grown (their hectares' and their tonnes' hours) and its hay
+/// mown and made on meadow.
+pub fn fed(m: &Mover) -> (f64, f64, f64, f64) {
+    let t = table();
+    let (_, care, plant, grain, hay) = horse(m);
+    let (o, w) = (&t.oats, &t.meadow);
+    let (oats_ha, hay_ha) = (grain / 1000.0 / o.t_ha, hay / 1000.0 / w.hay_t_ha);
+    let hours = care + oats_ha * o.h_ha + grain / 1000.0 * o.h_t + hay / 1000.0 * w.making_h_t;
+    (hours, plant, oats_ha + hay_ha, oats_ha * o.draught_mj_ha)
 }
 
-/// Stage 1's horse gin, power at a shaft ("a horse's work"): (labour h a MJ, plant h a MJ, farmland ha a MJ).
-/// Its grain is land at a stated yield, since stage 1 has no crops; its hay is meadow's, as the draught horse's.
+/// The horse in harness: (labour h, plant h, farmland ha) a MJ of draught given to others. It draws the plough
+/// for its own oats too, a share s of what it gives, so each MJ for others carries 1 / (1 - s) of its keep.
+pub fn harness() -> (f64, f64, f64) {
+    let (l, p, ha, s) = fed(&table().horse_draught);
+    let k = 1.0 / (1.0 - s);
+    (l * k, p * k, ha * k)
+}
+
+/// Stage 1's horse gin, power at a shaft ("a horse's work"): (labour h, plant h, farmland ha) a MJ. Fed as the
+/// horse in harness is; its oats' draught is left out (stage 1 has no draught: the gin's horse is not in harness).
 pub fn gin() -> (f64, f64, f64) {
-    let t = table();
-    let (_, l, p, grain, hay) = horse(&t.horse_gin);
-    let (ha, make) = meadow(hay);
-    (l + make, p, grain / 1000.0 / t.gin_land.grain_t_ha + ha)
+    let (l, p, ha, _) = fed(&table().horse_gin);
+    (l, p, ha)
 }
 
 /// The rows that take draught, steam aboard and prod:work:ic, by their names: (good's key, a test on a row's
@@ -200,9 +215,9 @@ pub fn work_ic(c: &mut Ctx) -> usize {
     c.product("engine", "work:ic".into(), "a MJ of work from an internal combustion engine".into(), vec![])
 }
 
-/// The goods and their makers, written once the crops' grain exists (living.rs calls it): returns (draught,
+/// The goods and their makers, written before the crops that take them (living.rs calls it): returns (draught,
 /// steam aboard, prod:work:ic).
-pub fn write(c: &mut Ctx, grain: usize) -> (usize, usize, usize) {
+pub fn write(c: &mut Ctx) -> (usize, usize, usize) {
     let t = table();
     let draught = c.b.draught();
     let aboard = c.b.steam_aboard();
@@ -211,14 +226,13 @@ pub fn write(c: &mut Ctx, grain: usize) -> (usize, usize, usize) {
     let man = 1.0 / t.man.mj_an_hour();
     c.b.add(Row { class: "work", name: "a man's draught".into(), ins: vec![], outs: vec![(draught, 1.0)], waste: vec![], labour: man, plant: 0.0, sites: vec![],
         req: Req::default(), main: draught });
-    // a horse in harness: 2.1 MJ an hour (Rankine's line 2), its care and costs over the hours it works; fed
-    // grain from the crop rows (the dung, the breath and the sweat are the grain's atoms, thrown away) and hay
-    // from meadow, mown and made; no driver (the use counts him)
-    let (_, l, p, kg_grain, kg_hay) = horse(&t.horse_draught);
-    let (ha, make) = meadow(kg_hay);
+    // a horse in harness: 2.1 MJ an hour (Rankine's line 2), its care and costs over the hours it works, fed
+    // from farmland of its own (its oats grown, its hay made, and the draught of its oats' field); no driver
+    // (the use counts him)
+    let (l, p, ha) = harness();
     let farm = c.b.m.add_site("farmland", None, "ha a year");
-    c.b.row_rest_to_waste("work", "a horse's draught".into(), vec![(grain, kg_grain)], vec![(draught, 1.0)], "dung, breath and sweat", l + make, p,
-        vec![(farm, ha)], Req::default());
+    c.b.add(Row { class: "work", name: "a horse's draught".into(), ins: vec![], outs: vec![(draught, 1.0)], waste: vec![], labour: l, plant: p,
+        sites: vec![(farm, ha)], req: Req::default(), main: draught });
     // steam aboard at each engine's efficiency, the atmospheric engine left out; carriage's keys for steam
     let h200 = c.b.heat(200);
     for (eta, name, keys) in energy::ENGINES {
