@@ -793,6 +793,20 @@ pub struct Fauna {
     pub huemul_mark: Colour,
     pub huemul_white: Colour,
     pub pudu: Colour,
+    pub goose_white: Colour,
+    pub greylag: Colour,
+    pub greylag_pale: Colour,
+    pub greylag_bill: Colour,
+    pub greylag_legs: Colour,
+    pub canada_goose: Colour,
+    pub canada_goose_pale: Colour,
+    pub canada_goose_black: Colour,
+    pub swan_goose: Colour,
+    pub swan_goose_pale: Colour,
+    pub swan_goose_neck: Colour,
+    pub swan_goose_dark: Colour,
+    pub swan_goose_bill: Colour,
+    pub swan_goose_legs: Colour,
 }
 
 #[derive(Deserialize, Clone, Debug)]

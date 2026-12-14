@@ -1685,6 +1685,30 @@ huemul_mark = "#24201d"
 huemul_white = "#ddd6c7"
 # the pudú: red-brown
 pudu = "#7a4a2e"
+# the geese of the lakes and the fields, the barnacle goose's kin: the white
+# under their tails and in a line along their flanks, and the Canada goose's
+# chinstrap
+goose_white = "#f1efe8"
+# the greylag goose: grey-brown, paler grey beneath; its thick bill orange and
+# its legs pink
+greylag = "#857d72"
+greylag_pale = "#b9b3a8"
+greylag_bill = "#e5823a"
+greylag_legs = "#e2a291"
+# the Canada goose: brown above, its breast pale; its neck, its head, its tail,
+# its bill and its legs black
+canada_goose = "#6f604f"
+canada_goose_pale = "#cbbfad"
+canada_goose_black = "#1c1b1a"
+# the swan goose: brown above, its breast pale buff; its long neck pale fawn in
+# front and dark brown down the back from its crown; its long bill black and
+# its legs orange
+swan_goose = "#76624f"
+swan_goose_pale = "#dccbb0"
+swan_goose_neck = "#eadfcb"
+swan_goose_dark = "#4d3a2c"
+swan_goose_bill = "#1e1c1b"
+swan_goose_legs = "#e38a3c"
 
 [water]
 river = "#5d9fc4"

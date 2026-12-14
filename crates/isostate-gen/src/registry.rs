@@ -369,7 +369,7 @@ fn wild_plants(_detail: Detail, pal: &Palette) -> Vec<Specimen> {
 /// cub, each without its horns, its tail and whatever else of it is finer than the far view draws
 /// at its size, and at Doñana a red deer's calf, a fallow fawn and a lynx's kitten, likewise, and at
 /// Hustai a takhi's foal, a maral's calf and a Mongolian gazelle's fawn, three-quarters grown as
-/// by the autumn, and at the Tarim a Yarkand deer's calf, and on Svalbard a reindeer's calf and a barnacle goose's gosling, three-quarters grown by August, and at Tadoba a sambar's fawn and a gaur's calf, and of the cold and the dry's large grazers a camel's calf (a Bactrian's and a dromedary's), a bison's red calf and a wisent's, a musk ox's calf, a guanaco's chulengo and a vicuña's cria, and of the north's big hunters a brown bear's cub and a black bear's, and a puma's spotted kitten, and a huemul's fawn and a pudú's; a wallaby's joey and a rabbit's kits are finer than the far view draws, and the
+/// by the autumn, and at the Tarim a Yarkand deer's calf, and on Svalbard a reindeer's calf and a barnacle goose's gosling, three-quarters grown by August, and at Tadoba a sambar's fawn and a gaur's calf, and of the cold and the dry's large grazers a camel's calf (a Bactrian's and a dromedary's), a bison's red calf and a wisent's, a musk ox's calf, a guanaco's chulengo and a vicuña's cria, and of the north's big hunters a brown bear's cub and a black bear's, and a puma's spotted kitten, and a huemul's fawn and a pudú's, and a greylag's gosling, a Canada goose's and a swan goose's, three-quarters grown; a wallaby's joey and a rabbit's kits are finer than the far view draws, and the
 /// showcase draws none, nor the marmot's pups, nor the golden wolf's pups, which keep to the den, nor the hare's
 /// leverets, which lie out alone; nor a Thomson's gazelle's fawn, which lies hidden in the grass
 /// its first weeks, nor a goitered gazelle's, which lies hidden likewise, nor the spotted hyena's cubs, which keep to the den, nor the ostrich's chicks,
@@ -428,6 +428,9 @@ fn wild_animals(_detail: Detail, pal: &Palette) -> Vec<Specimen> {
         ("puma kitten", Form::Puma, 0.6),
         ("huemul fawn", Form::Huemul, 0.6),
         ("pudú fawn", Form::Pudu, 0.65),
+        ("greylag gosling", Form::Greylag, 0.75),
+        ("canada gosling", Form::CanadaGoose, 0.75),
+        ("swan gosling", Form::SwanGoose, 0.75),
     ] {
         out.push(specimen(name, move |m, site| animal(&mut m.solid, site, &Animal { size, turn: 0.4, stride: -1.0, ..Animal::standing(form) }, pal)));
     }
