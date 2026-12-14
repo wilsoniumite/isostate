@@ -186,8 +186,9 @@ fn island_7_to_1955() {
     assert!(at1904 == off.join().unwrap(), "the lorry on moved the run before 1905, though its idea is not sought before 1905");
 }
 
-/// Island 1 to 2050 with the hauliers' till on and off (`lorry.till`), the two
-/// side by side, every month watched (docs/rules/lorry.md, "The lorry's bill"):
+/// Island 7 to 2050 with the hauliers' till on, and island 1 with it off
+/// (`lorry.till`), the two side by side, every month watched
+/// (docs/rules/lorry.md, "The lorry's bill"):
 ///
 /// - with the till on: no town's households end a month below nothing, by the
 ///   lorries' bill or any other path; no till is ever below nothing; lorries
@@ -201,14 +202,16 @@ fn island_7_to_1955() {
 ///   roads' level-carrying search met; if a later rule ends them, this test
 ///   must be set again).
 #[test]
-fn the_hauliers_till_island_1_to_2050() {
-    // With the till the run is on the land as it comes, planet 1. Without it the run is held back
+fn the_hauliers_till_to_2050() {
+    // With the till the run is on the land as it comes, planet 7 (planet 1 until 14 December
+    // 2026, when the planets came to be made in libm's maths: planet 1 then bought no lorry by
+    // 2050 with the till, and planet 7 buys its first in 1929). Without it the run is held back
     // on the island maker's island 1, the tests' frozen island, since stage 5c2 of the globe: the case, a town a
     // lorries' bill puts below nothing, is one island's history (the island maker's island 7 until
     // 5 December 2026, its island 1 since; planet 7 had none by 2050).
     let watch = |till: bool| {
         let mut P = params(true);
-        P.seed = 1;
+        P.seed = if till { 7 } else { 1 };
         P.end_year = Some(2050);
         P.lorry.till = till;
         // both played with the port's freight costs on the water, as before 11 December
