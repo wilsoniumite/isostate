@@ -1050,6 +1050,46 @@ above every ceiling, where off they do; on a test ladder of the design's 4, 6
 and 9, a town that knows neither idea has 4, one that knows both in full 9;
 the ceiling never falls while know rises; and both refusals.
 
+**What it does to the island** (measured on 14 December 2026, after the
+page above was committed; the gate's eight areas, six families, to 2050,
+both starts, `isostate-core sweep --seeds gate --rules game --families 6
+--start settled,landfall --end-year 2050 --standing`, with `--set
+machines.rungs=true` against it). No run failed. Under the ladder as read
+the ceiling is 4 in every town and every year (`land_machine_ceiling_Y`),
+so the median town never passes 5, 6 or 8; under the ramp it passes them in
+1910, 1920 and 1940. The design's ladder of 4, 6 and 9, had it been played
+on the same towns' know, would have passed them in the median area in 1927,
+1944 and 1961 on the settled island (one area of eight never reaching 5)
+and in 1906, 1915 and 1929 from landfall; with ideas by sea, by 1891, 1897
+and 1908 on either start, decades before the ramp. Medians of the eight
+areas, the ramp against the rungs:
+
+| | settled, ramp | settled, rungs | landfall, ramp | landfall, rungs |
+|---|---|---|---|---|
+| grain a farm hand, 1950 over 1900 | 2.17 | 1.11 | 1.87 | 1.06 |
+| grain a farm hand, 2000 over 1900 | 4.26 | 2.41 | 3.38 | 2.00 |
+| hands on the farms, 1950 | 0.18 | 0.21 | 0.20 | 0.23 |
+| the chained real wage over 1750, 1950 | 13.4 | 10.0 | 7.4 | 6.0 |
+| the chained real wage over 1750, 2050 | 25.7 | 20.0 | 11.0 | 9.0 |
+| the linked wage's growth 1900-1970, per cent a year (the written check) | 1.48 | 1.21 | 1.52 | 1.16 |
+
+The farms' output a hand stands still from 1900 to about 1950 under the
+rungs, and the collieries' stands still or falls, where the ramp lifted both; what lifts
+them afterwards is the tractor, the combine, the cutter, nitrogen and
+breeding. The standing check holds (12 of 12 inside on both starts). The
+written check meets the same rows on the settled island and one more from
+landfall (no year of hunger after 1900); its row for the linked wage's growth
+after 1900 is still met on both starts, but with ideas by sea on the settled
+island it falls below 1 per cent a year. The colony's check meets 15 of 24
+either way: people stop growing once the land is full (−0.12 per cent a
+year from 1950, a row now missed), and no year of hunger (a row now met).
+History's bands are rulers here, not targets, and nothing was tuned: what
+the island shows is that the ramp had been carrying a growth that the
+land's own machines, read against the wheat series, do not carry, and that
+the uses already built carry only part of. Where the rest of it lies (the
+tasks' uses' own ladders, read in stage 3, and the yield of the ground) is
+for the move to decide.
+
 **Not opened:** Rogin, *The Introduction of Farm Machinery in its Relation
 to the Productivity of Labor in the Agriculture of the United States during
 the Nineteenth Century* (University of California Press, 1931): no copy was
