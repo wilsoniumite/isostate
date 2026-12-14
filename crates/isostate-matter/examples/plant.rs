@@ -269,7 +269,10 @@ fn steps(e: &Setup, src: &Source) {
 fn report(off: &Setup, e: &Setup, runs: &[Run], src: &Source, years: &[i32], out: &Path) {
     let base = &runs[0];
     let mine: Vec<&Run> = runs.iter().filter(|x| x.source == Some(src.name)).collect();
-    let ruler = history::rulers().into_iter().find(|x| x.0 == "iron_steel_kg").map(|x| x.2).unwrap_or_default();
+    // history's rulers as data/rulers.toml reads them (matter-rulers): every read line set against iron and steel a head,
+    // in kg a head (Great Britain 1852, the United States 1900 to 2000), each point shown at its nearest decade
+    let ruler: Vec<(i32, f64)> = history::rulers().into_iter().filter(|x| x.measure == "iron_steel_kg" && x.compared_unit == "kg a head")
+        .flat_map(|x| x.points()).filter_map(|(y, v)| isostate_matter::rulers::nearest(years, y).map(|j| (years[j], v))).collect();
     println!("\n== the run, bills from {}: iron and steel a head, kg (history's count of what rows build in), beside history's ruler", src.name);
     println!("   (+carried: the carry's new stock of the durable table, demanded as iron and steel, which no row takes, kg a head; new t: iron and");
     println!("   steel in the new plant the carry adds to the NEXT decade's demand, tonnes a decade, from bills and from the durable table)");
@@ -327,7 +330,7 @@ fn report(off: &Setup, e: &Setup, runs: &[Run], src: &Source, years: &[i32], out
         series.push((format!("on, r {:.2}, +carried", x.r), pts(years, &x.seen, |s| s.iron_steel + s.carried_direct)));
     }
     history::lines(&out.join(format!("plant-iron-{}.png", slug(src.name))), &format!("Iron and steel a head, kg a year: plant off and on (bills: {})", src.name), "year", "kg a head",
-        &series, false, true, "generic endowment; history's ruler (Great Britain, round figures); +carried: new stock demanded as metal");
+        &series, false, true, "generic endowment; history's rulers read in data/rulers.toml (Britain 1852, the US 1900-2000); +carried: new stock demanded as metal");
 
     // the goods plant moves most, at 1850 and 1950
     for y in [1850, 1950] {
