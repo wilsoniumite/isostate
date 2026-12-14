@@ -4,6 +4,10 @@ Working notes, newest first. The plan lives in PLAN.md; this is what happened an
 
 An entry that lands something a player can see or press ends its paragraph with one sentence that begins `In the game:` and says the way to it, keys and names as the screen shows them, in as few words as will do; an entry with nothing to find leaves it out. The game's What's new card shows that sentence under the entry's title and takes everything after `In the game:` to the paragraph's end, so it must be the paragraph's last (since 26 November 2026).
 
+## 2026-12-15: what landed
+
+**Matter's labour moves with the era.** Under `p.era.tasks`, the machines matter prices take the tasks a person's time sets, by the game's copied rule at the decade before's prices, from the years history found them. There is no factor for each era. On the generic endowment, coal falls from 6.77 to 4.13 hours a tonne by 2000. Hours a head fall 12 per cent by 1900 and 25 per cent by 2000, and machines hold 0.89 of hauling. The hoist is read as the handling around a lift (18.6 hands, not 222). A machine's own supply chain pays its run and wear as hours, so every decade still prices every good, with plant on too. The rulers command now reads the era. Coal stops near 4 hours: no machine in the game's table tends a pit.
+
 ## 2026-12-14: what landed
 
 **Matter's probe: the offered reading cleared under need.** The bench now keeps what its price rule read each month, and `probe trace` and `probe need` print it. Under demand by need nothing is refused after month 18, so the flow term cannot be what made arm B read as offered the odd one out. The 169 months are the yearly review's sawtooth, whose peak pokes above a ruler resting on 60 months. "Prices never" with capacity frozen is a reference on a knife edge: the households buy wool to the last unit. By joint value, arm B read as offered is the closest run (+2.4%). The chatter on the hand cases and on copper is the merchants' markup acting against an elastic ask or a thin margin. Step 1's fall to nought stands (227 and 192 months), and a test holds it. Pictures: the sawtooth and the chatter.
