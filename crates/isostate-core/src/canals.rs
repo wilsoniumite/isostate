@@ -497,9 +497,9 @@ pub fn way(st: &State, C: &Content, P: &Params) -> Way {
 pub fn build_cost(K: &CanalParams, world: &crate::world::World) -> BuildCost {
     let fed = if K.water { SUMMIT_NEED } else { 0.0 };
     if !K.climb {
-        return BuildCost { lowland: 1.0, hills: 2.0, mountains: 1e6, other: 50.0, river: -0.3, slope: K.lock_cells, laid: 0.15, grade: None, fed };
+        return BuildCost { lowland: 1.0, hills: 2.0, mountains: 1e6, other: 50.0, river: -0.3, slope: K.lock_cells, laid: 0.15, fed };
     }
-    BuildCost { lowland: 1.0, hills: 2.0, mountains: 1e6, other: 50.0, river: 0.0, slope: LIFT_CELLS * ways::h_ref(world), laid: 0.15, grade: None, fed }
+    BuildCost { lowland: 1.0, hills: 2.0, mountains: 1e6, other: 50.0, river: 0.0, slope: LIFT_CELLS * ways::h_ref(world), laid: 0.15, fed }
 }
 
 /// The canals open so far, put on a cost graph that `transport::build_graph`

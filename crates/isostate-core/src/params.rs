@@ -1073,15 +1073,32 @@ pub const RETIRED: &[(&str, &str)] = &[
 /// read. Unlike a [`RETIRED`] setting, none of these can be put back as a
 /// number of its own. `decay` was the port's table of each good's monthly loss
 /// of stock, which since 10 December 2026 each good's card in the content
-/// carries with the same numbers (`decay`); `cluster_K_mult` was read by nothing.
-pub const FORGOTTEN: &[&str] = &["decay", "cluster_K_mult"];
+/// carries with the same numbers (`decay`); `cluster_K_mult` was read by nothing;
+/// `railways.climb` was the promoters' route winding at the ruling grade and
+/// refusing a link past the bank, never switched on, deleted on 14 December
+/// 2026 when the route came to read the course's card (`ways.rail_route`). A
+/// name with a dot is a setting inside a rule's table.
+pub const FORGOTTEN: &[&str] = &["decay", "cluster_K_mult", "railways.climb"];
 
 /// `doc` (a document of settings, JSON or TOML read as JSON) without the
 /// [`FORGOTTEN`] settings.
 fn forget(doc: &mut serde_json::Value) {
-    if let Some(top) = doc.as_object_mut() {
-        for key in FORGOTTEN {
-            top.remove(*key);
+    for key in FORGOTTEN {
+        let (path, last) = key.rsplit_once('.').map_or(("", *key), |(p, l)| (p, l));
+        let table = path.split('.').filter(|p| !p.is_empty()).try_fold(&mut *doc, |at, part| at.get_mut(part));
+        if let Some(t) = table.and_then(|t| t.as_object_mut()) {
+            t.remove(last);
+        }
+    }
+}
+
+/// `forget` for a TOML document.
+fn forget_toml(doc: &mut toml::Value) {
+    for key in FORGOTTEN {
+        let (path, last) = key.rsplit_once('.').map_or(("", *key), |(p, l)| (p, l));
+        let table = path.split('.').filter(|p| !p.is_empty()).try_fold(&mut *doc, |at, part| at.get_mut(part));
+        if let Some(t) = table.and_then(|t| t.as_table_mut()) {
+            t.remove(last);
         }
     }
 }
@@ -1113,11 +1130,7 @@ impl Params {
         if let Some(why) = serde_json::to_value(&doc).ok().as_ref().and_then(retired) {
             return Err(format!("params: {why}"));
         }
-        if let Some(top) = doc.as_table_mut() {
-            for key in FORGOTTEN {
-                top.remove(*key);
-            }
-        }
+        forget_toml(&mut doc);
         doc.try_into::<Params>().map_err(|e| format!("params: {e}")).and_then(Params::checked)
     }
 
