@@ -279,7 +279,7 @@ pub enum Habit {
     /// the dwarf shrubs: the ground's cover themselves, the heath's (and Doñana's scrub on its
     /// sands, the besom heath's and the halimium's, the monte negro and the monte blanco; and the
     /// gorse and the broom of Atlantic Europe's heaths and commons; and the dwarf bamboo's
-    /// thickets, Japan's sasa)
+    /// thickets, Japan's sasa; and the heather of the moors)
     Heath,
     /// a plant that makes no floor of its own, standing over the open ground's grass or earth:
     /// the savanna's acacia, the cerrado's twisted trees and the candeia in their grass, the
@@ -294,7 +294,8 @@ pub enum Habit {
     /// Tarim's, the saltcedar over the floodplain's grass and the desert's earth, and the saxaul on
     /// its earth and sand; and the wormwoods and the sagebrush over the steppe's grass and the cold
     /// desert's earth; and the wet ground's reeds, papyrus and sedges, as Svalbard's cottongrass,
-    /// over the marsh's own floor, and the glasswort over the salt marsh's
+    /// over the marsh's own floor, and the glasswort over the salt marsh's; and the cold desert's
+    /// reaumuria and joint-fir over its gravel and clay
     Open,
     /// a mangrove: it stands in the mud the salt tides cover and leave, its roots up out of it to
     /// breathe, and the mud is its floor on any kind of ground; it grows only where the tides come
@@ -364,6 +365,10 @@ pub fn habit(form: Form) -> Habit {
         // the wet ground's reeds, papyrus and sedges, their floor the marsh's own, as the
         // cottongrass's; and the glasswort, the salt marsh's, over its own
         Form::Reed | Form::Papyrus | Form::Sedge | Form::Glasswort => Habit::Open,
+        // the cold desert's dwarf shrubs over its gravel and clay, as the wormwoods over the
+        // steppe's; and the heather, the moor's cover itself
+        Form::Reaumuria | Form::JointFir => Habit::Open,
+        Form::Heather => Habit::Heath,
         Form::Sundari | Form::Keora | Form::Baen | Form::Gewa | Form::Golpata | Form::Hental | Form::Goran => Habit::Mangrove,
     }
 }
