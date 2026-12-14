@@ -229,7 +229,7 @@ pub fn island_ideas(sim: &Sim, learnt: Option<&Learnt>) -> IslandIdeas {
             };
             format!("A way of making {good}: it opens works of the kind {}{trade}; {stand}.", lower(&C.method_label[k]))
         } else {
-            let what = crate::inspect::technique_words(&C.tech_name[k]).map_or(String::new(), |w| format!(": {w}"));
+            let what = crate::inspect::technique_words_of(C, k).map_or(String::new(), |w| format!(": {w}"));
             format!("A way of working, with no works of its own{what}.")
         };
         let uses: Vec<String> = C.tasks.uses.iter().filter(|u| u.idea == Some(k)).map(|u| lower(&edits::use_label(&u.name))).collect();

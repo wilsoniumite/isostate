@@ -295,7 +295,7 @@ fn a_lease_is_whole_and_nobody_sinks_inside_it() {
     let (N, W) = (st.N, st.world.W);
     let mut some = 0;
     for (row, &sec) in st.mine_sectors.iter().enumerate() {
-        let field = st.world.field(&C.sector_field[sec]);
+        let field = st.world.field(&C.sector_field[sec]).unwrap();
         for c in 0..N {
             let h = st.mine_head[row * N + c];
             if h < 0 {
@@ -385,7 +385,7 @@ fn what_is_raised_is_counted_against_the_deposit() {
     let fresh = run(&P);
     let C = &fresh.content;
     for (row, &sec) in fresh.state.mine_sectors.iter().enumerate() {
-        let field = fresh.state.world.field(&C.sector_field[sec]);
+        let field = fresh.state.world.field(&C.sector_field[sec]).unwrap();
         let a = C.sector_alpha[sec];
         for h in (0..N).filter(|&h| fresh.state.mine_rich[(row, h)] > 0.0) {
             // F is at least the richness of the best cell it has, less the haul

@@ -136,6 +136,8 @@ impl Event {
 #[derive(Clone, Debug, Default)]
 pub struct MonthStats {
     pub prod: Vec<f64>,
+    /// Each method's runs this month, summed over its works: its make of its
+    /// named output while every method has one output at a yield of 1.
     pub method_out: Vec<f64>,
     pub hh_got: Mat,
     pub lord_got: Mat,
@@ -289,6 +291,8 @@ pub struct State {
     pub ex_town: Vec<usize>,
     pub ex_lam: Vec<f64>,
     pub ex_field: Vec<f64>,
+    /// What carting a run of the unit's output to its market costs: each
+    /// output's carriage times its yield, summed (`land::update_land_use`).
     pub ex_tau: Vec<f64>,
     pub ex_Lprev: Vec<f64>,
     pub ex_labor: Vec<f64>,

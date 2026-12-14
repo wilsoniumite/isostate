@@ -125,6 +125,10 @@ pub struct Ground {
     /// The one ground (`newland::one_ground`, on unless `ISOSTATE_ONE_GROUND=0`): when
     /// it is there, the ground drawn and the ground asked are its mesh, and the water its own.
     pub one: Option<std::sync::Arc<crate::newland::one_ground::OneGround>>,
+    /// How far each spot is from dry land, for keeping the sea lanes off the shore
+    /// (`sea_lanes::Clear`): worked out the first time the Traffic view is laid, and kept,
+    /// since the ground never changes.
+    pub sea_clear: std::sync::OnceLock<crate::sea_lanes::Clear>,
 }
 
 /// A row of squares of ground, each of one kind to its straight edges: what a spot in one is
@@ -423,7 +427,7 @@ fn finish_ground(r: &Replay, hgt: Vec<f32>, rivers: Vec<River>, floodplain: Vec<
     samples.sort_by(|a, b| a.total_cmp(b));
     let quant: Vec<f32> = (0..=256).map(|q| samples[(q * (samples.len() - 1)) / 256]).collect();
     let land = timed("land", || build_land(r, &Fields { hgt: &hgt, flood: &floodplain, gw, gh, water: &water, laid: laid.as_ref(), one: one.as_deref() }, &quant, &cen));
-    Ground { w, h, gw, gh, hgt, quant, land, rivers, water, floodplain, laid, detours: Default::default(), worn: Default::default(), courses: Default::default(), squares: Squares::default(), conditions: Default::default(), sites: Default::default(), one }
+    Ground { w, h, gw, gh, hgt, quant, land, rivers, water, floodplain, laid, detours: Default::default(), worn: Default::default(), courses: Default::default(), squares: Squares::default(), conditions: Default::default(), sites: Default::default(), one, sea_clear: Default::default() }
 }
 
 /// A value of a vertex grid at a map position (in cells), between its vertices.

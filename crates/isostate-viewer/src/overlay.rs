@@ -781,7 +781,7 @@ fn area_tints(r: &Replay, k: usize) -> Vec<usize> {
 /// Whether a square is a town's own ground in year `k`: kept town ground, or
 /// a square the record calls town or works.
 fn town_ground(r: &Replay, k: usize, c: usize) -> bool {
-    r.joined(k, c).is_some() || matches!(r.use_.get(k * r.n + c), Some(9 | 10))
+    r.joined(k, c).is_some() || r.use_.get(k * r.n + c).is_some_and(|&u| u == r.header.works_use() || u == r.header.urban_use())
 }
 
 /// The share of a square a display class takes, as the record keeps it: its
@@ -831,7 +831,7 @@ pub fn made_map(r: &Replay, k: usize, g: usize) -> Option<MadeMap> {
     if !sectors.is_empty() {
         let mut weight = vec![0.0f32; r.n];
         for sector in &sectors {
-            let (s, class) = (sector.name.as_str(), sector.class);
+            let class = sector.class;
             let workings = r.workings.get(k).filter(|w| !w.is_empty() && sector.digs);
             if let Some(ws) = workings {
                 // a pit's or a mine's figure is its own
@@ -843,8 +843,9 @@ pub fn made_map(r: &Replay, k: usize, g: usize) -> Option<MadeMap> {
                 from_workings = true;
                 continue;
             }
-            let timber = s == "forestry" && h.cover.len() == r.ny * r.n;
-            let field = if timber { Some(&h.cover[k * r.n..(k + 1) * r.n]) } else { replay::sector_field(s).and_then(|f| h.field(f)) };
+            // the woods (the card's field "forest"): the trees standing that year, where the record keeps them
+            let timber = sector.field == "forest" && h.cover.len() == r.ny * r.n;
+            let field = if timber { Some(&h.cover[k * r.n..(k + 1) * r.n]) } else { h.field(replay::record_field(&sector.field)) };
             for c in (0..r.n).filter(|&c| land(r, c)) {
                 let rich = field.map_or(1.0, |f| f[c] as f32 / 255.0);
                 // a wood's figure is its standing timber already; the record's class share would count it twice

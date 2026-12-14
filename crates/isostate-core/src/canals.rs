@@ -780,7 +780,7 @@ pub fn year_traffic(st: &mut State, C: &Content, P: &Params, year: i64, warm: bo
         let mut land_flow = vec![0.0; N];
         let mut by_sector: Vec<(usize, usize, f64)> = Vec::new();
         for u in 0..st.ex_cell.len().min(st.ex_out.len()) {
-            let w = 12.0 * st.ex_out[u] * C.weight[C.sector_good[st.ex_sector[u]]];
+            let w = 12.0 * st.ex_out[u] * crate::content::weight_of_run(C, &C.sector_outputs[st.ex_sector[u]]);
             if w > 0.0 {
                 land_flow[st.ex_cell[u]] += w;
                 by_sector.push((st.ex_cell[u], st.ex_sector[u], w));
@@ -1042,15 +1042,17 @@ pub fn facts(r: &RunResult) -> Vec<(String, Kind, f64)> {
     // (a junction cut between two canals side by side is in the book as a trunk
     // with no new cell: it is counted by itself and not among the canals)
     let junction = |l: &ways::Line| l.serves == SERVES_TRUNK && l.new_cells == 0;
-    let lines_to = |words: &[&str]| book.lines.iter().filter(|l| !junction(l) && words.contains(&ways::serves_word(&st.uses, l.serves))).count() as f64;
-    out.push(("canal_lines_trunk".into(), Kind::Count, lines_to(&[ways::serves_word(&st.uses, SERVES_TRUNK)])));
+    // what the lines serve: the trunk, the works, and each kind of land by its sector's card
+    let lines_where = |f: &dyn Fn(&ways::Line) -> bool| book.lines.iter().filter(|l| !junction(l) && f(l)).count() as f64;
+    let to_land = |f: &dyn Fn(usize) -> bool| lines_where(&|l| ways::serves_sector(&st.uses, l.serves).is_some_and(f));
+    out.push(("canal_lines_trunk".into(), Kind::Count, lines_where(&|l| l.serves == SERVES_TRUNK)));
     out.push(("canal_junctions_cut".into(), Kind::Count, book.lines.iter().filter(|l| junction(l)).count() as f64));
-    out.push(("canal_lines_to_collieries".into(), Kind::Count, lines_to(&["collieries"])));
-    out.push(("canal_lines_to_quarries".into(), Kind::Count, lines_to(&["quarries", "clay pits"])));
-    out.push(("canal_lines_to_iron_mines".into(), Kind::Count, lines_to(&["iron mines"])));
-    out.push(("canal_lines_to_farms".into(), Kind::Count, lines_to(&["farms", "pastures"])));
-    out.push(("canal_lines_to_woods".into(), Kind::Count, lines_to(&["woods"])));
-    out.push(("canal_lines_to_works".into(), Kind::Count, lines_to(&["works"])));
+    out.push(("canal_lines_to_collieries".into(), Kind::Count, to_land(&|s| ways::colliery(C, s))));
+    out.push(("canal_lines_to_quarries".into(), Kind::Count, to_land(&|s| C.quarried(s))));
+    out.push(("canal_lines_to_iron_mines".into(), Kind::Count, to_land(&|s| C.sector_mine[s] && !ways::colliery(C, s))));
+    out.push(("canal_lines_to_farms".into(), Kind::Count, to_land(&|s| C.tilled(s) || C.grazed(s))));
+    out.push(("canal_lines_to_woods".into(), Kind::Count, to_land(&|s| C.wooded(s))));
+    out.push(("canal_lines_to_works".into(), Kind::Count, lines_where(&|l| l.serves == st.uses.industry)));
     let cost_share: f64 = book
         .lines
         .iter()

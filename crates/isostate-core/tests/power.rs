@@ -87,9 +87,9 @@ fn the_overlay_at_stage_six_parses_and_every_name_resolves() {
         assert_eq!(on, if m == st { vec!["coal", "electricals"] } else { vec!["steel", "machinery"] }, "{name}");
     }
     // the works' heat is shared out over its fuels with electricity among them
-    let groups = tree::share_groups(&six, &[("heat", "heat", &["timber", "charcoal", "coal"])]);
+    let groups = tree::share_groups(&six);
     assert!(groups.iter().any(|(n, k, m)| n == "heat" && k == "heat" && m.iter().any(|x| x == "electricity")));
-    let groups = tree::share_groups(&one, &[("heat", "heat", &["timber", "charcoal", "coal"])]);
+    let groups = tree::share_groups(&one);
     assert!(groups.iter().any(|(n, k, m)| n == "heat" && k == "heat" && m.len() == 3));
     // laid again it is the same content
     let mut a = six.clone();

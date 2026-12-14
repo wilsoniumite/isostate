@@ -364,7 +364,7 @@ pub fn run(args: &[String]) -> Bridge {
     eprintln!("menu: {} goods, {} rows, {:.2} s", m.goods.len(), m.rows.len(), t.elapsed().as_secs_f64());
     let game = read_game();
     let goods = ["grain", "wool", "timber", "stone", "clay", "iron_ore", "coal", "charcoal", "iron", "steel", "tools", "cloth", "bricks", "machinery", "rails", "services"];
-    let mut csv = String::from("year,good,unit_t,game_method,game_direct,game_raw,game_hours_unit,game_hours_plant_unit,matter_good,matter_row,matter_raw,matter_hours_unit,ratio,ratio_plant,within_two,implied_unit_kg\n");
+    let mut csv = String::from("year,good,unit_t,game_method,game_direct,game_raw,game_hours_unit,game_hours_plant_unit,matter_good,matter_row,matter_raw,matter_hours_unit,ratio,ratio_plant,within_two,implied_unit_kg,history_hours_unit,history_ruler\n");
     let mut md = String::from("Matter's hours a unit beside the game's, at the content's units (`unit_t`).\n");
     let without_unit: Vec<String> = game.names.iter().filter(|n| game.unit_t[*n].is_none() && !game.no_mass.contains_key(*n)).cloned().collect();
     let mut ratios: Vec<(i64, &str, f64, f64)> = Vec::new();
@@ -373,7 +373,7 @@ pub fn run(args: &[String]) -> Bridge {
         let cap = principles::step(&year.to_string());
         let p = principles::prices(&m, &settings, &cap);
         let gc = game_chain(&game, year);
-        md.push_str(&format!("\n### {year}\n\n| good | a unit | the game: method | its inputs a unit | full chain, land's goods a unit | hours a unit (with plant) | matter: what stands for it | its row | full chain, land's goods a unit | hours a unit | matter / game | a unit that would agree |\n|---|---|---|---|---|---|---|---|---|---|---|---|\n"));
+        md.push_str(&format!("\n### {year}\n\n| good | a unit | the game: method | its inputs a unit | full chain, land's goods a unit | hours a unit (with plant) | matter: what stands for it | its row | full chain, land's goods a unit | hours a unit | matter / game | a unit that would agree | history's hours a unit (its ruler, data/rulers.toml) |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|\n"));
         for good in goods {
             // a good with no mass has no hours a kilogram to set beside its own
             let unit_kg = game.unit_t[good].map(|t| t * 1000.0).unwrap_or(f64::NAN);
@@ -457,10 +457,16 @@ pub fn run(args: &[String]) -> Bridge {
             // the unit's weight at which the two would agree: the game's hours over matter's hours a kg
             let implied = if ratio.is_finite() { unit_kg / ratio } else { f64::NAN };
             let imp = if implied.is_finite() { if implied >= 1000.0 { format!("{:.2} t", implied / 1000.0) } else { format!("{implied:.0} kg") } } else { "-".into() };
-            md.push_str(&format!("| {good} | {w} | {gname} | {gdirect} | {graw} | {} ({}) | {mlabel} | {mrow} | {mraw} | {} | {} | {imp} |\n", f(gh), f(ghp), f(mh),
-                if ratio.is_finite() { format!("{}{}", if ratio < 0.1 { format!("{ratio:.4}") } else { format!("{ratio:.2}") }, if within { "" } else { " (far)" }) } else { "-".into() }));
-            csv.push_str(&format!("{year},{good},{},{gname},\"{gdirect}\",\"{graw}\",{},{},\"{mlabel}\",\"{mrow}\",\"{mraw}\",{},{ratio:.4},{ratio_p:.4},{within},{implied:.1}\n",
-                unit_kg / 1000.0, f(gh), f(ghp), f(mh)));
+            // history's hours a unit: the read ruler of data/rulers.toml marked for this good, nearest the date
+            let (hh, hkey) = match isostate_matter::rulers::bridge_hours(good, year as i32) {
+                Some((h_t, key, y)) => (Some(h_t * unit_kg / 1000.0), format!("{key} {y}")),
+                None => (None, String::new()),
+            };
+            md.push_str(&format!("| {good} | {w} | {gname} | {gdirect} | {graw} | {} ({}) | {mlabel} | {mrow} | {mraw} | {} | {} | {imp} | {} |\n", f(gh), f(ghp), f(mh),
+                if ratio.is_finite() { format!("{}{}", if ratio < 0.1 { format!("{ratio:.4}") } else { format!("{ratio:.2}") }, if within { "" } else { " (far)" }) } else { "-".into() },
+                if hh.is_some() { format!("{} ({hkey})", f(hh)) } else { "-".into() }));
+            csv.push_str(&format!("{year},{good},{},{gname},\"{gdirect}\",\"{graw}\",{},{},\"{mlabel}\",\"{mrow}\",\"{mraw}\",{},{ratio:.4},{ratio_p:.4},{within},{implied:.1},{},{hkey}\n",
+                unit_kg / 1000.0, f(gh), f(ghp), f(mh), f(hh)));
         }
     }
     if let Some(dir) = out {

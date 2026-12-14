@@ -53,6 +53,9 @@ pub struct MapAsk {
     pub make: bool,
     /// how the whole planet is drawn at the map's right
     pub view: PlanetView,
+    /// under the experimental rules (docs/designs/experimental.md), whose
+    /// planet is another: its lowland is the arcshore's
+    pub experimental: bool,
 }
 
 /// The whole planet's map, at the small map's right: by height, as the planet
@@ -107,6 +110,7 @@ pub fn params_for(ask: &MapAsk) -> Result<Params, String> {
     if ask.landfall {
         isostate_core::landfall::landfall(&mut p);
     }
+    isostate_core::save::Switches { experimental: ask.experimental, ..Default::default() }.set(&mut p);
     ask.island.set(&mut p)?;
     Ok(p)
 }
@@ -167,7 +171,8 @@ pub fn waits(ask: &MapAsk) -> bool {
 /// line says them. Make planet is pressed for one planet, and a region moved
 /// on it needs no second press.
 pub fn planet_of(ask: &MapAsk) -> (u64, String) {
-    (ask.seed, Island { knobs: ask.island.knobs.clone(), ..Island::default() }.words())
+    let words = Island { knobs: ask.island.knobs.clone(), ..Island::default() }.words();
+    (ask.seed, if ask.experimental { format!("{words} experimental") } else { words })
 }
 
 /// The latitude and longitude, degrees, under a pixel of the map, if the
@@ -596,7 +601,7 @@ mod tests {
 
     #[test]
     fn a_map_is_drawn_for_each_start_and_says_its_land() {
-        let ask = MapAsk { seed: 7, landfall: false, island: Island::default(), make: true, view: PlanetView::Height };
+        let ask = MapAsk { seed: 7, landfall: false, island: Island::default(), make: true, view: PlanetView::Height, experimental: false };
         let m = make(&ask, 1, false);
         assert!(m.fault.is_none(), "{:?}", m.fault);
         assert_eq!(m.rgba.len(), MAP_W * MAP_H * 4);
@@ -653,7 +658,7 @@ mod tests {
     fn globe_maps() {
         let out = std::env::var("ISOSTATE_MAP_OUT").ok().map(std::path::PathBuf::from);
         for &(seed, knobs, _) in isostate_core::globeland::GATE_AREAS.iter() {
-            let ask = MapAsk { seed, landfall: false, island: Island::parse(knobs).unwrap(), make: true, view: PlanetView::Height };
+            let ask = MapAsk { seed, landfall: false, island: Island::parse(knobs).unwrap(), make: true, view: PlanetView::Height, experimental: false };
             let m = make(&ask, 1, true);
             println!("globe {seed}: {:.2} s; {} km² of land, {} towns; {}", m.took, m.land_km2, m.towns, m.place.as_deref().or(m.fault.as_deref()).unwrap_or(""));
             if let Some(dir) = &out {
@@ -669,7 +674,7 @@ mod tests {
     fn a_piece_of_a_globe_is_drawn_with_its_planet() {
         let dir = std::env::temp_dir().join(format!("isostate-viewer-globe-{}", std::process::id()));
         isostate_core::globeland::set_cache_dir(dir.clone());
-        let ask = MapAsk { seed: 1, landfall: false, island: Island::default(), make: false, view: PlanetView::Height };
+        let ask = MapAsk { seed: 1, landfall: false, island: Island::default(), make: false, view: PlanetView::Height, experimental: false };
         let p = params_for(&ask).unwrap();
         assert!(waits(&ask), "no planet is kept in a new folder");
         // (0.3.1) no planet is made until somebody asks: the map comes back at once, the region

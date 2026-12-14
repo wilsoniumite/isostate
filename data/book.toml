@@ -1,0 +1,199 @@
+# History's book of acts (docs/rules/state.md, "History's book"): one table for each start, read only
+# under `state.book = "history"`. The settled island reads England's acts, the colony at landfall New
+# Zealand's. What a line of each kind means in the game was written on that page before any source was
+# read; every year and value below was then read from the source named on its line, opened on 11 December
+# 2026, before any island was played with the line.
+#
+# A line: `kind` (schools, pension, roads or university), `year` (the year it came in force: the game meets
+# it at the close of the year before, so that it is in force from January), its values, `act` and
+# `country` (the act as it was called, for the news), and `source`. Schools give `leaving_age` (the game's
+# years of school are the leaving age less five). A pension gives `age`, and `share` where the act set a
+# sum (the act's sum over the wage of its year, both named in the source); a line that moves the age alone
+# keeps the share in force. `coming = true` marks an act already law that comes in force after 2025.
+#
+# A line whose year or values could not be read from an opened source is kept below as a comment marked
+# "unchecked, from memory", and is not played. So is an act that is not a line of the game's kind, with
+# the reason.
+
+[[settled]]
+kind = "university"
+year = 1828
+act = "London University (University College) opens"
+country = "England"
+source = "Wikipedia, 'University College London' (read 11 Dec 2026): founded 11 February 1826; classes began at the opening of the college in 1828"
+
+[[settled]]
+kind = "university"
+year = 1833
+act = "University of Durham opens"
+country = "England"
+source = "Wikipedia, 'Durham University' (read 11 Dec 2026): founded by the Durham University Act 1832; the university opened on 28 October 1833"
+
+[[settled]]
+kind = "schools"
+year = 1881
+leaving_age = 10
+act = "Elementary Education Act 1880"
+country = "England and Wales"
+source = "Text of the Act, 26 August 1880 (education-uk.org/documents/acts/1880-elementary-education-act.html), s. 2: every authority to make attendance by-laws forthwith, s. 4: no child of ten to thirteen employed without leave; D. Gillard, Education in the UK, ch. 6 (education-uk.org): the Department to frame the by-laws where none were made by the end of 1880, and ten-year-olds exempted from attendance on passing the fifth standard"
+
+[[settled]]
+kind = "schools"
+year = 1893
+leaving_age = 11
+act = "Elementary Education (School Attendance) Act 1893"
+country = "England and Wales"
+source = "D. Gillard, Education in the UK, ch. 6 and timeline (education-uk.org): 'The school leaving age was raised to 11 in 1893 and to 12 in 1899'"
+
+[[settled]]
+kind = "schools"
+year = 1899
+leaving_age = 12
+act = "Elementary Education (School Attendance) Act 1893 Amendment Act 1899"
+country = "England and Wales"
+source = "D. Gillard, Education in the UK, ch. 6 and timeline (education-uk.org): 'The school leaving age was raised to 11 in 1893 and to 12 in 1899'"
+
+[[settled]]
+kind = "pension"
+year = 1909
+age = 70
+share = 0.180
+act = "Old Age Pensions Act 1908"
+country = "United Kingdom"
+source = "P. Thane, 'The Old Age Pensions Act, 1908', Journal of Liberal History 60 (2008), pp. 7 and 10: a five-shilling pension at seventy, first paid on 1 January 1909, means-tested (the game pays all); the wage: median weekly earnings of adult men in the 1906 wage census, 27.75s (Ainsworth), Sussex British Living Standards, table 2, the enquiry nearest the act; 5 / 27.75 = 0.180"
+
+[[settled]]
+kind = "roads"
+year = 1889
+act = "Local Government Act 1888"
+country = "England and Wales"
+source = "Text of the Act (education-uk.org/documents/acts/1888-local-gov-act.html), s. 11(1): every main road after the appointed day 'wholly maintained and repaired by the council of the county', charged to the county; s. 109(1): the appointed day the first of April after its passing, 1 April 1889"
+
+[[settled]]
+kind = "schools"
+year = 1921
+leaving_age = 14
+act = "Education Act 1918 (in force by the Education Act 1921)"
+country = "England and Wales"
+source = "Text of the Education Act 1918 (legislation.gov.uk, 1918 c. 39, enacted), s. 8(1): no exemption from attendance between five and fourteen, from an appointed day after the war; D. Gillard, timeline (education-uk.org), 1921: the Education Act 1921 consolidated the 1918 Act's leaving age of 14"
+
+[[settled]]
+kind = "schools"
+year = 1947
+leaving_age = 15
+act = "Education Act 1944"
+country = "England and Wales"
+source = "Text of the Education Act 1944 (legislation.gov.uk, 1944 c. 31, s. 35, enacted): compulsory school age from five to fifteen; D. Gillard, timeline (education-uk.org), 1947: 'School leaving age raised to 15 on 1 April'"
+
+[[settled]]
+kind = "pension"
+year = 1948
+age = 65
+share = 0.181
+act = "National Insurance Act 1946"
+country = "United Kingdom"
+source = "Hansard, written answer, 8 December 1980 (api.parliament.uk): the retirement pension in July 1948, £1.30 (26s) for a single person; the wage: Hansard, written answer, 25 November 1977: average gross weekly earnings of full-time manual men aged 21 and over in manufacturing, October 1948, £7.17; 1.30 / 7.17 = 0.181"
+
+[[settled]]
+kind = "schools"
+year = 1972
+leaving_age = 16
+act = "Raising of the School Leaving Age Order 1972"
+country = "England and Wales"
+source = "The Order's title (legislation.gov.uk, SI 1972/444); D. Gillard, timeline (education-uk.org), 1971: Circular 8/71 'set out arrangements for the raising of the school leaving age to 16 in September 1972'"
+
+[[settled]]
+kind = "pension"
+year = 2020
+age = 66
+act = "Pensions Act 2011"
+country = "United Kingdom"
+source = "Government Actuary's Department, 'State Pension age Review 2023: a GAD technical bulletin' (gov.uk): since October 2020 the State Pension age is 66 for men and women; the act's name from the Commons Library's briefing on the State Pension age"
+
+[[settled]]
+kind = "pension"
+year = 2028
+age = 67
+coming = true
+act = "Pensions Act 2014"
+country = "United Kingdom"
+source = "Government Actuary's Department, 'State Pension age Review 2023: a GAD technical bulletin' (gov.uk): the rise from 66 to 67 between 2026 and 2028, 'as legislated in the Pensions Act 2014'"
+
+[[settled]]
+kind = "pension"
+year = 2046
+age = 68
+coming = true
+act = "Pensions Act 2007"
+country = "United Kingdom"
+source = "Government Actuary's Department, 'State Pension age Review 2023: a GAD technical bulletin' (gov.uk): the rise to 68 'currently legislated to take place between 2044 and 2046'; the act's name from the Commons Library's briefing on the State Pension age"
+
+# Not lines of the game's kind:
+# - Elementary Education Act 1891 (free schooling by the fee grant): the game's schools act is compulsion's.
+# - Widows', Orphans' and Old Age Contributory Pensions Act 1925 (ten shillings at 65 for the insured, from
+#   1928): beside it the old pension at seventy reached more of the old (1932: 0.70 million contributory
+#   pensioners aged 65 to 70 against 1.53 million over 70, the US Committee on Economic Security's figures as a web search summarised them), so by the rule on the page the age stays 70.
+# - Pensions Act 2014's new state pension (2016): in its first years it reached only those newly of
+#   pension age, while the basic pension reached most of the old.
+# - Education and Skills Act 2008 (education or training to 18): the duty may be met by training part time
+#   beside work, so it is not every child at school.
+# Unchecked, from memory, and not played:
+# - pension, 1920, age 70, ten shillings: the Old Age Pensions Act 1919 raised the pension to 10s; no source
+#   of the act or of a wage of 1919 was opened.
+
+[[landfall]]
+kind = "university"
+year = 1871
+act = "University of Otago opens"
+country = "New Zealand"
+source = "Wikipedia, 'University of Otago' (read 11 Dec 2026): established by ordinance of the Otago Provincial Council in 1869 and opened for teaching in 1871"
+
+[[landfall]]
+kind = "university"
+year = 1874
+act = "Canterbury College opens"
+country = "New Zealand"
+source = "Wikipedia, 'University of Canterbury' (read 11 Dec 2026): founded on 16 June 1873 as Canterbury College; a year later the first lectures began"
+
+[[landfall]]
+kind = "schools"
+year = 1878
+leaving_age = 13
+act = "Education Act 1877"
+country = "New Zealand"
+source = "Wikipedia, 'Education Act 1877' (read 11 Dec 2026): education free, compulsory and secular for children aged seven to thirteen; came into operation on 1 January 1878"
+
+[[landfall]]
+kind = "pension"
+year = 1898
+age = 65
+share = 0.333
+act = "Old-age Pensions Act 1898"
+country = "New Zealand"
+source = "M. Littlewood, 'Part of our pensions past: the 1898 Old Age Pension', RPRC PensionBriefing 2012-1, University of Auckland: every person of sixty-five or more (s. 7), the scheme started on 1 November 1898, means-tested (the game pays all); the full pension of £18 a year 'about one third of the 1900 average wage'"
+
+[[landfall]]
+kind = "schools"
+year = 1944
+leaving_age = 15
+act = "The school leaving age raised to fifteen"
+country = "New Zealand"
+source = "Wikipedia, 'Secondary education in New Zealand' (read 11 Dec 2026): 'In 1944, the school leaving age was raised from 14 to 15'; the instrument's name was not read, so the news names what it did"
+
+[[landfall]]
+kind = "schools"
+year = 1989
+leaving_age = 16
+act = "Education Act 1989"
+country = "New Zealand"
+source = "Wikipedia, 'Secondary education in New Zealand' (read 11 Dec 2026): 'In 1989, the school leaving age was raised to the present age of 16'; the act's name from memory"
+
+# Unchecked, from memory, and not played:
+# - schools, 1901, leaving age 14 (School Attendance Act 1901): no source opened gave the act or its year.
+# - roads: the Counties Act 1876, or the Main Highways Act 1922 (in force 1924), which put main highways on
+#   the counties with a board's subsidy; no source of either could be opened (Te Ara, NZLII and
+#   legislation.govt.nz refused the reader). Without a line the colony's made roads are never kept.
+# - pension, 1940, the Social Security Act 1938 (an age benefit at 60, tested on means, beside a small
+#   superannuation at 65 for all): which reached most of the old, and the sums over a wage, were not read.
+# - pension, 1977, national superannuation at 60; and the age raised again to 65 between 1992 and 2001:
+#   neither the sums nor the acts were opened.

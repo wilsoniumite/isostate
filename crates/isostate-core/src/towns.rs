@@ -197,7 +197,7 @@ pub fn open_rent(P: &Params, bids: &Mat, wild_bid: f64, c: usize) -> f64 {
 
 /// The land uses of the plough: farm, pasture and woodland.
 pub fn plough_uses(C: &Content) -> Vec<usize> {
-    (0..C.NS).filter(|&s| matches!(C.sector_name[s].as_str(), "farm" | "pasture" | "forestry")).collect()
+    (0..C.NS).filter(|&s| C.tilled(s) || C.grazed(s) || C.wooded(s)).collect()
 }
 
 /// What a whole clear cell would pay under the plough (`plough_uses`), whatever

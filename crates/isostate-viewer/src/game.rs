@@ -2015,6 +2015,10 @@ fn welcome(mut commands: Commands, fam: Res<FamilyView>, data: Res<Data>, live: 
                         row.spawn(text(&f, line, 14.5, INK));
                     });
                 }
+                // under the experimental rules (docs/designs/experimental.md): said, since they are not the game's
+                if live.experimental {
+                    c.spawn((text(&f, EXPERIMENTAL_LINE, 13.5, MUTED), Node { margin: UiRect::top(Val::Px(6.0)), ..default() }));
+                }
                 // a saved game was here and could not be gone on with: why this is a new one, and that the file is kept
                 if let Some(name) = &live.unread {
                     c.spawn((text(&f, &unread_note(name), 13.0, INK), Node { margin: UiRect::top(Val::Px(8.0)), ..default() }));
@@ -2081,6 +2085,11 @@ pub fn begun_line(back: &live::Resumed) -> Option<String> {
 pub fn unread_note(name: &str) -> String {
     format!("The saved game that was here could not be read, so this is a new one. That file is not written over: it is set aside as {name} when this game is first saved, and the terminal says what is wrong with it.")
 }
+
+/// What a new game's opening card says under the experimental rules
+/// (docs/designs/experimental.md). A game gone on with says them in its
+/// begun line (`begun_line`, "experimental rules").
+pub const EXPERIMENTAL_LINE: &str = "Experimental rules: newer systems, not yet through the game's checks.";
 
 /// What the opening card says under New game: what becomes of the game on
 /// the table. One with orders in it is set aside whole; one that nobody gave

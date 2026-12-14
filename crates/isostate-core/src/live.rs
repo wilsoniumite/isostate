@@ -131,7 +131,7 @@ pub fn live_static(st: &State, C: &Content) -> LiveStatic {
         river: record::river_bytes(w),
         nav: w.navigable.iter().map(|&n| n as u8).collect(),
         down: w.down.iter().map(|&d| d as i32).collect(),
-        fields: STATIC_FIELDS.iter().map(|f| record::field_bytes(w.field(f))).collect(),
+        fields: STATIC_FIELDS.iter().map(|f| record::field_bytes(w.field(f).expect("one of the world's fields"))).collect(),
         field_names: STATIC_FIELDS.iter().map(|f| f.to_string()).collect(),
         goods: (0..C.G)
             .map(|g| LiveGood {

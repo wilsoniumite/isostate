@@ -2,6 +2,8 @@
 
 What Stella notices while playing, in her words, and what becomes of each note. It is also where the order of work is decided. The diary of what was done is [DEVLOG.md](DEVLOG.md); this file is what is waiting, what is being done, and why in that order.
 
+**From 12 December 2026 the core is carried on another machine:** start from [backlog/handover-11-december.md](backlog/handover-11-december.md), the week's order and the checks to run before a push.
+
 Last gone through: the morning of 26 November 2026, against `main` as the batch of the working build left it (697a6b5, landed at 05:22), with the lorry in the gate, on the branch of the note key (`night/g-backlog-notes`). Before that it was gone through on the evening of 20 November, after the second step back (30324eb); on the afternoon of 19 November, after the first step back (dc58073); at ten to five that morning, when the way of working had changed; and at half past three on 13 November. Between the evening of 20 November and this morning eight batches reached `main` with nineteen pieces in them: demand's shape, the people's ages as a watcher and map views; the state's purse, the university and a town's ideas on its card; the building forms as assets and lots that follow technology, year and land value; a dense town that fills its ground, drawn built whole; the ways' page, town streets, the traffic record, machines that tend (left off) and who works by age; the timber-and-brick cycle traced and its cure; an edit taken back, on the thread and on screen, a town's making as a panel and the hand on it; and a build for the working loop. Each is under Closed with its commit, or in the order of work with what it did. The order of work is the managing session's of 26 November: the ways first, then the sandbox's atlas, the look, the simple core and mending. What was ranked before it is kept below, in its old order and with its old numbers, so that the other pages' references still hold; a dated line in those older items that names "The order of work, N" means the order of 20 November.
 
 ## How we work, since 19 November
@@ -927,6 +929,27 @@ Her words are under "The notes, as written", 10 December.
 - **New processes bring new tasks.** *Proposed by Claude on 11 December, not agreed.* *What is so:* a new works holds its town's share of each class for machines from its first day (`docs/rules/tasks.md`, "The works"), so a new way of making a thing never brings tasks that machines cannot yet do: labour keeps ground only through the classes machines reach late, and presence. In history new industries brought new kinds of work, and machines followed them years later (the reinstatement of new tasks, in Acemoglu and Restrepo's account of automation, 2019). *The idea:* a machine reaches into a method's tasks only as far as that method's own learning has gone, reusing the learning each method already keeps, so that each new process matter brings opens with work for people that machines catch up with. To be tried once the task margin is built, and judged by turning it off. Its limit: matter brings only material processes, so new services would need their own source of new tasks.
 - **For the managing session:** the landing of `night/g-matter` and the builds of M1 and M2 are yours. M1 meets the railway's course card now on main (`ways.rail_course`).
 
+## Matter, planets and games saved apart (her notes of 10 December)
+
+Her words are under "The notes, as written", 10 December, later. Filed on `night/g-backlog-matter-tiers` that day and brought to `main` on 11 December; the proof of concept's own lines are under "Matter from the world" above.
+
+- **Where it goes, as she put it:** matter systems made and saved on their own; planets made on a matter system and saved, each attached to its matter; games played on a planet. Each has a viewer crate of its own: the game's as it is, a 3D planet, and something for exploring matter. Editing is a subgoal of each, as it is in the game's viewer.
+- **My answer, agreed** ("alright, good ideas, file it"):
+  - *Gravity belongs to the planet.* The crate's world settings mix two kinds of fact. Gravity, the air's density and oxygen, and each element's abundance belong to a planet; the elements, the chemistry, the templates over properties and the inventions are true everywhere. Cut along that line, her mithril musing comes apart cleanly: one matter in which mithril exists, and two planets with little or much of it. The matter view alone shows chemistry and materials; prices need a planet, a reference like Earth until one is picked.
+  - *A child copies its parent; it does not point at it.* A game never changes because its planet was edited, and a planet keeps the matter it was made with. "Attached to" says where it came from. Editing a parent offers to make its children again. It is the 1.0 promise that a save is kept as state and opens in every 1.x.
+  - *A matter save and a world of [worlds/](worlds/README.md) are one thing.* A steam world whose ideas stop at steam is a fact of matter's inventions. It is to be settled before other worlds as data lands, so that the two do not grow apart.
+  - *The player goes the other way.* The data flows from matter to planet to game, but a newcomer presses Begin on Earth's matter and planet 7, and steps up into the planet, and further into matter, only when they want to. Earth's matter is read only and is copied to be changed. A library shows the tree: matters, their planets, their games.
+  - *Crates as plugins in one window* (one window is part of 1.0), with a shared `isostate-ui` crate taken out first (tooltips, links, cards, `data/words.toml`), so that neither new crate copies them or depends on the 76,000-line viewer, whose rebuild after a one-line change takes 31 to 35 s today.
+  - *The matter view: three rooms for the three authors of rows, one ladder across them.* Nature: the periodic table scrubbed along the ladder of capability (a first sketch from stage 1's numbers was shown to her on 10 December), and the Ellingham diagram with a furnace's temperature dragged across it. Principles: an Ashby chart (strength against density on log scales, the engineer's chart for choosing a material), with gravity moving the line of self-weight, mithril alone in its corner, and the tallest pier each material can stand. Inventions and the menu: a book of recipes, made by and used in for every good, the cheapest chain drawn as a tree with the alternatives greyed beside each step at their cost, and by-products as branches. Matter is cheap enough to be live, so an edit shows at once what it moved against Earth; the programme runs behind and never holds the view.
+  - *The planet view:* a 3D globe of the cube-sphere, heights drawn taller by a stated factor; views of height, climate, rock and each element's deposits (copper picked in the matter view is shown on the globe); the region picked on the globe; the minute's wait while a planet is made shown as its eras forming (stage 6 of the globe). Its edits start with causes (plates, hotspots, then the planet run again) before results painted on, since a painted mountain has no history of rock and so no deposits.
+- **The order** (mine):
+  1. `isostate-ui`;
+  2. the 3D planet, which serves 1.0 now (the player picks a planet and a region) and waits on nothing;
+  3. a matter view that only reads, once the verdict is in, since it is how the verdict is best read;
+  4. the edits of each view.
+
+  If the verdict says matter feeds the core, that change and the view that reads come before 1.0; editing worlds comes after 1.0, beside other worlds on the start page. Nothing is started from these notes yet.
+
 ## Towards a release (26 November)
 
 A release on Steam is the far goal (her note of 26 November, at the foot). Nothing here is taken up for its own sake yet; the list is kept so that work in hand does not close a door. What the store page says and what the game costs are hers, and are not kept in this file.
@@ -1681,6 +1704,16 @@ After the answer (what she describes is the cost recursion's table of methods ge
 
 Filed above as "Matter from the world", with the proof of concept begun that day, and in one row under In flight.
 
+**10 December 2026, later, on how to show matter and where it goes in the game:**
+
+> Hey I'm wondering, could you investigate ideas for how to visualize the matter branch, and where to put it in the game? For the latter, I'm thinking that before running a sim, you can generate matter systems (which get saved for themselves), and then on those generate planets (also saved individually, attached to a matter save), and then on those go into sims. Each could have their own vis crate, the sim has its ofc, the planet could be a nice 3d planet, and then we'd want to setup something nice for matter that would allow you to explore. As with the sim vis, editing is a subgoal of the vis system. Thoughts on that as a whole?
+
+After the answer (gravity to the planet, children that copy, a matter save as a world's folder, the player's way from the game upward, crates in one window with a shared one for the interface, the three rooms of the matter view, the 3D planet, the order):
+
+> alright, good ideas, file it
+
+Filed under "Matter, planets and games saved apart".
+
 Later the same day, on the metal ages' rank correlation with history:
 
 > the 0.77 correlation, is it any good? can you give me some context?
@@ -1708,3 +1741,39 @@ After the answer (the five classes of task and the machines' quality and dates s
 > Sure, but yeah that hauling breakdown is what I want, but I imagine those sorts of splits will become more visible as matter is wired in?
 
 Answered yes: tending, clerking and judging are read from each process where they can be, at sourced rates by era. Filed above under "Matter from the world", with the route on [designs/matter-route.md](designs/matter-route.md).
+
+11 December 2026, after playing 0.4.1 with the experimental rules:
+
+> I'm playing a little game on 4.1 experimental, and there are so many things I love now. One thought Ihad though, is there any cost from switching transport method? There's a lot of little villages on the coast, and I do think that's nice, but there should be a little cost, plus a port that one could build to lower that cost, so that ports get built and most trade flows through them. Thoughts?
+
+Answered: there is a cost to change, but a landing with no harbour costs 24.1d a ton against a harbour's 22.9d, so a harbour gains a load almost nothing, and every coastal town's cell is a harbour without being built. The landing's one source is the Tyne's keels lightering coal to colliers at anchor, which is a busy river's own lighterage and the cheap end of landings. And a port's gain was mostly something else: ships grew, and only deep water with a quay or a dock could take the larger ships, whose ton-mile was cheaper, while a ship lying off a beach waited for tide and weather. The idea, to build next week under ways as data: the port as a built work, as the long bridge is since 1878. A town or a company pays for a quay, later a dock, where the traffic pays for it. A landing without one costs what sources give for open beaches and takes only small craft. The sea's ton-mile falls with the size of ship a port can berth, and ships grow with iron and steam. So the many landings of 1750 stay where they pay, and trade gathers into the ports that built as ships grew: a cause, not a date. Every number is read from sources before a run (beach landings, a quay's and a dock's cost, ship sizes and their cost a ton-mile by year, time in port), and nothing is tuned so that ports win. Later, with matter, a crane at a quay is bought as work and the hand hours of loading come from matter's hauling.
+
+11 December 2026, after 0.4.2:
+
+> I'm not sure i understand the laid straight problem, is it that there is no path at all, or that a tunnel is cheaper? and btw, are we doing earthworks, i.e cutting into the terrain? I remeber seeing some images of very short, shallow tunnels, that feels like it should be a cut into the terrain?
+
+Answered: a tunnel is cheaper. Of 772 links, those with no way at all stay at 16 to 18 under the radius; what rises is links whose straight course, priced with its tunnels and viaducts, beats every curve round the hill (245 on main, 300 under the radius). Earthworks are done: each sample of a course costs the least of its cutting or bank, a tunnel at its depth and a viaduct at its height, and a tunnel wins only past about 37 m of cutting. But each sample chooses alone (finder.rs, `e.min(w * (self.tunnel + self.cover * d))`), so a tunnel has no cost at its ends: no portals, no approach cuttings, no setting out. A ridge that passes the crossover for a sample or two gets a tunnel a few dozen metres long that engineers would have cut through. With tunnels at 18.5 per cent of the line against Britain's 2.1, this belongs with that fault. To do with rail-bank-cost next week, before the radius goes on: a tunnel's cost at its two ends, read from the same engineers' books as `TUNNEL_HM`, so that short tunnels give way to cuttings where history's engineers made that choice.
+
+11 December 2026, after the walkthrough of the planet's settings:
+
+> We're going to want a planet creator at some point (I think I talked about needing an interface somewhere), and in that I'm going to want all these hidden settings I think, and some way to visualize whatever the current setting is at (Maybe a prerecorded gif type thing?), and be able to see the process of planet creation, as plates move and ice ages come andstuff. I'm thinking a 3d globe plus toggle to flattened view for that.
+
+Answered: this is stage 6, the globe screen (above, under A globe of our own), and the planet tier's own viewer (her tiers of 10 December), as one screen. The managing session's view:
+- **The film is recorded while the real planet is made, not drawn apart.** The plates already keep a film (the start and the end of each era, on a grid of at most 256 cells, `plates.rs`). The climate of each era, the sea's level, each ice phase and each stage of the wear are added to it, so the timeline runs from 500 Myr ago to today and shows what the planet did.
+- **A 3D globe with a toggle to the flat map,** the flat one a projection of the whole ball, with layers: height, plates, crust's age, climate, rock with coal and ore, ice. The region is picked by clicking, and the planet is saved as its own file.
+- **Every setting, the hidden ones too, grouped by the step it acts on:** plates, climate, rock, wear, region. Each has a strip in its tooltip made by the real generator on one planet at the setting's steps, with the current value marked: her prerecorded gif, made by the game itself and remade when the generator changes.
+- **A setting re-makes only from its own step.** Rain needs no new plates, and sea's fall no new rock, so most turns of a setting take seconds, not the minute. This is what makes trying settings pleasant.
+- **When:** after arcshore is the default (the planet's shape settles) and the planets are the same on every platform (a creator that says "this is your planet" must mean it). Built in steps: the film recorded, then the globe screen with its timeline and the pick, then the settings with their strips, then remaking from a step.
+
+**12 December 2026, typed in the game** (eight notes kept with N, each with a picture of the screen, which stays with the notes and is not in the repository). All eight were typed in the family game on planet 73 with 30 families, under the game's rules, on the new land, from landfall with the land as it comes and played to 1900, on the build of 0.4.2 (`928223a9`), between 15:21 and 15:32 UTC, with the map view plain. The first seven were typed in January 1751 (the map is of 1750) with the News panel open and a spot chosen in the country round Velstrand; the eighth in January 1757 (the map is of 1756) with the town of Linborough chosen and Markets open on the goods. The same planet anew, without what was chosen or done by hand in that game: `--new --family --seed 73 --families 30 --landfall --to 1900 --advance 1 --year 1750` (for the eighth, `--advance 7 --year 1756`), with the camera given after each note.
+
+- *The first:* "Weird rock on path" (camera `--at 53.354,88.449 --yaw 344.63 --pitch 26.13 --dist 0.548`)
+- *The second:* "Underside of roof has no texture" (camera `--at 54.869,88.358 --yaw 278.17 --pitch 12.61 --dist 0.400`)
+- *The third:* "Double fencing" (camera `--at 55.383,86.966 --yaw 673.22 --pitch 46.52 --dist 1.497`)
+- *The fourth:* "Unsure what these fenced in areas are for" (camera `--at 56.837,85.691 --yaw 624.24 --pitch 71.73 --dist 5.605`)
+- *The fifth:* "weird paths that seem to have no purpose" (camera `--at 62.182,83.938 --yaw 689.27 --pitch 70.36 --dist 7.126`)
+- *The sixth:* "Should have a mode viewing land ownership instead of fences unless ground is used" (camera `--at 55.931,68.343 --yaw 264.99 --pitch 64.86 --dist 6.320`)
+- *The seventh:* "water depth looks weird aesthetically, looks like a swimming pool" (camera `--at 62.627,67.566 --yaw -320.86 --pitch 53.31 --dist 6.320`)
+- *The eighth:* "The 'Family, Holdings, Mrkets, News, Towns' option bar should be at least on the same side (leftside) or connected with the "Markets"-island window on the left. Unclear otherwise how they are connected (intuition)." (camera `--at 75.490,7.668 --yaw -826.21 --pitch 35.52 --dist 6.011`)
+
+Filed as written; not yet ranked. What the pictures show: in the first, a tall pointed rock standing on a road beside a works; in the second, the bare underside of a house's eaves seen from low down; in the third, fourth and sixth, the families' fences, each drawn just inside its own family's land (`fences.rs`), so that two neighbours' fences run side by side; in the fifth, faint pale tracks winding through open woods; in the seventh, a lake whose shallow edge stops at a sharp line onto dark deep water, which is the ground of Lexi's Next 1 and 2 on her branch (the water, how it works and how it looks); in the eighth, the tabs at the top right and the Markets panel at the left.

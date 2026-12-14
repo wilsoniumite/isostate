@@ -47,11 +47,21 @@ pub struct World {
     pub landform: Option<Box<crate::landcells::Landform>>,
 }
 
+/// The fields of riches the world makes, by the names a sector's card gives
+/// its `field`. They are the world's words, not the content's: making more is
+/// the globe's work. A sector may also work "forest", the tree cover, which the
+/// state keeps and the world does not (`FOREST`).
+pub const FIELDS: [&str; 7] = ["fertility", "pasture", "forest_pot", "rock", "clay", "ore", "coal"];
+
+/// The field a sector of the woods works: the state's tree cover.
+pub const FOREST: &str = "forest";
+
 impl World {
-    /// A resource field by its content name (`sector.field`); "forest" is not a
-    /// world field, the caller uses the state's tree cover for it.
-    pub fn field(&self, name: &str) -> &[f64] {
-        match name {
+    /// A resource field by its content name (`sector.field`), or None for a
+    /// name the world does not make (one of `FIELDS`); "forest" is not a world
+    /// field, the caller uses the state's tree cover for it.
+    pub fn field(&self, name: &str) -> Option<&[f64]> {
+        Some(match name {
             "fertility" => &self.fertility,
             "pasture" => &self.pasture,
             "forest_pot" => &self.forest_pot,
@@ -59,8 +69,22 @@ impl World {
             "clay" => &self.clay,
             "ore" => &self.ore,
             "coal" => &self.coal,
-            _ => panic!("unknown world field {name:?}"),
-        }
+            _ => return None,
+        })
+    }
+}
+
+/// Refused when a game is made: a content whose sector works a field the world
+/// does not make (`tree::files`).
+pub fn fields_made(C: &crate::content::Content) -> Result<(), String> {
+    match (0..C.NS).find(|&s| C.sector_field[s] != FOREST && !FIELDS.contains(&C.sector_field[s].as_str())) {
+        Some(s) => Err(format!(
+            "content: the sector {:?} works the field {:?}, which the world does not make: the world makes {} and the woods' \"{FOREST}\", the tree cover",
+            C.sector_name[s],
+            C.sector_field[s],
+            FIELDS.join(", ")
+        )),
+        None => Ok(()),
     }
 }
 

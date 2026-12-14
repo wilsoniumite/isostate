@@ -12,6 +12,24 @@ fn content() -> Content {
 }
 
 #[test]
+fn a_plural_name_takes_a_plural_verb_in_the_news() {
+    // "Offices comes by sea to Sandport" was told in an experimental game of
+    // 1888. The verb agrees with the content's `plural` mark, never with a
+    // final s: glass, gasworks and the air-blown converter are one thing each.
+    let C = content();
+    let at = |name: &str| C.tech_name.iter().position(|n| n == name).unwrap_or_else(|| panic!("no idea {name}"));
+    for many in ["offices", "railway", "masons", "antibiotics"] {
+        assert_eq!(C.agree(at(many), "comes", "come"), "come", "{} takes a plural verb", C.tech_label[at(many)]);
+    }
+    for one in ["gasworks", "brickworks", "sheet_glass", "bessemer", "glasshouse", "farm_machinery"] {
+        assert_eq!(C.agree(at(one), "comes", "come"), "comes", "{} takes a singular verb", C.tech_label[at(one)]);
+    }
+    // a use of the tasks rule has its own mark, since its label is its name
+    let uses: Vec<(&str, bool)> = C.tasks.uses.iter().map(|u| (u.name.as_str(), u.plural)).collect();
+    assert!(uses.contains(&("office_machines", true)) && uses.contains(&("models", true)) && uses.contains(&("combine", false)), "{uses:?}");
+}
+
+#[test]
 fn the_table_has_not_gone_stale_against_the_content() {
     // Every idea of the tree not known in 1750, and every use of the tasks rule,
     // has a line in the table or a comment saying abroad does not know it; every
@@ -137,7 +155,7 @@ fn at_landfall_ideas_come_by_sea_to_the_port() {
     alone.abroad.ideas = false;
     let off = play(&alone);
     let C = &on.content;
-    let by_sea: Vec<&state::Event> = on.events.iter().filter(|e| e.kind == "discovery" && e.title.contains("comes by sea")).collect();
+    let by_sea: Vec<&state::Event> = on.events.iter().filter(|e| e.kind == "discovery" && e.title.contains(" by sea to ")).collect();
     assert!(!by_sea.is_empty(), "no idea came by sea by 1790");
     for e in &by_sea {
         let t = e.tech.unwrap();

@@ -725,6 +725,13 @@ fn main() {
             m_plates,
             m0
         );
+        // the books of the wear (`Worn::books`), km³
+        for b in &w.books {
+            println!(
+                "  books, {}: worn {:.1} km³, kept on land {:.1}, brought to the sea {:.1}, on the front {:.1}, to the deep {:.1}, dust {:.1}",
+                b.what, b.worn_km3, b.land_km3, b.to_sea_km3, b.front_km3, b.deep_km3, b.dust_km3
+            );
+        }
         let nums = numbers(&p, &w, quiet);
         if nums.area_coal_iron {
             both += 1;

@@ -224,13 +224,13 @@ pub struct CoalLine {
 /// quarries or works is passed over: it is on the same list of opened lines
 /// (`State::rail_opened`, with no second town, where the port has only its
 /// mineral spurs), but it is not what brings the coal down.
-pub fn line_for_coal(st: &State, t: usize, since: f64) -> Option<CoalLine> {
+pub fn line_for_coal(st: &State, C: &Content, t: usize, since: f64) -> Option<CoalLine> {
     let reaches = |l: &ways::Line| match l.serves {
         SERVES_TRUNK => l.a == t || l.b == t,
         SERVES_TOWN => l.a == t,
         _ => false,
     };
-    let collieries = |l: &ways::Line| l.serves != SERVES_TRUNK && l.serves != SERVES_TOWN && l.a == t && ways::serves_word(&st.uses, l.serves) == "collieries";
+    let collieries = |l: &ways::Line| l.a == t && ways::serves_sector(&st.uses, l.serves).is_some_and(|s| ways::colliery(C, s));
     // the book lists lines as they open
     let lines = &st.rw.lines;
     let k = lines.iter().rposition(|l| l.opened >= since && (reaches(l) || collieries(l)))?;
@@ -341,16 +341,18 @@ pub fn facts(r: &RunResult) -> Vec<(String, Kind, f64)> {
     out.push(("rail_spent_over_expected".into(), Kind::Ratio, if expected > 0.0 { spent / expected } else { f64::NAN }));
     let worst = book.lines.iter().filter(|l| l.cost > 0.0).map(|l| l.spent / l.cost).fold(f64::NAN, f64::max);
     out.push(("rail_worst_overrun".into(), Kind::Ratio, worst));
-    // what the lines serve, by the words the news uses
-    let lines_to = |words: &[&str]| nan_off(book.lines.iter().filter(|l| words.contains(&ways::serves_word(&st.uses, l.serves))).count() as f64);
-    out.push(("rail_lines_trunk".into(), Kind::Count, lines_to(&[ways::serves_word(&st.uses, SERVES_TRUNK)])));
-    out.push(("rail_lines_to_towns".into(), Kind::Count, lines_to(&[ways::serves_word(&st.uses, SERVES_TOWN)])));
-    out.push(("rail_lines_to_farms".into(), Kind::Count, lines_to(&["farms"])));
-    out.push(("rail_lines_to_pastures".into(), Kind::Count, lines_to(&["pastures"])));
-    out.push(("rail_lines_to_quarries".into(), Kind::Count, lines_to(&["quarries", "clay pits"])));
-    out.push(("rail_lines_to_mines".into(), Kind::Count, lines_to(&["iron mines", "collieries"])));
-    out.push(("rail_lines_to_works".into(), Kind::Count, lines_to(&["works"])));
-    out.push(("rail_lines_to_woods".into(), Kind::Count, lines_to(&["woods"])));
+    // what the lines serve: the trunk, the towns, the works, and each kind of
+    // land by its sector's card
+    let lines_where = |f: &dyn Fn(&ways::Line) -> bool| nan_off(book.lines.iter().filter(|l| f(l)).count() as f64);
+    let to_land = |f: &dyn Fn(usize) -> bool| lines_where(&|l| ways::serves_sector(&st.uses, l.serves).is_some_and(f));
+    out.push(("rail_lines_trunk".into(), Kind::Count, lines_where(&|l| l.serves == SERVES_TRUNK)));
+    out.push(("rail_lines_to_towns".into(), Kind::Count, lines_where(&|l| l.serves == SERVES_TOWN)));
+    out.push(("rail_lines_to_farms".into(), Kind::Count, to_land(&|s| C.tilled(s))));
+    out.push(("rail_lines_to_pastures".into(), Kind::Count, to_land(&|s| C.grazed(s))));
+    out.push(("rail_lines_to_quarries".into(), Kind::Count, to_land(&|s| C.quarried(s))));
+    out.push(("rail_lines_to_mines".into(), Kind::Count, to_land(&|s| C.sector_mine[s])));
+    out.push(("rail_lines_to_works".into(), Kind::Count, lines_where(&|l| l.serves == st.uses.industry)));
+    out.push(("rail_lines_to_woods".into(), Kind::Count, to_land(&|s| C.wooded(s))));
     let km_all: f64 = book.lines.iter().map(|l| 2.0 * l.new_cells as f64).sum();
     let km_branch: f64 = book.lines.iter().filter(|l| l.serves != SERVES_TRUNK).map(|l| 2.0 * l.new_cells as f64).sum();
     out.push(("rail_km_share_branches".into(), Kind::Share, nan_off(if km_all > 0.0 { km_branch / km_all } else { f64::NAN })));
@@ -365,7 +367,8 @@ mod tests {
 
     #[test]
     fn the_chronicle_is_told_what_a_line_was_for() {
-        let uses = Uses::of(&crate::content::default_content());
+        let C = crate::content::default_content();
+        let uses = Uses::of(&C);
         let code = |name: &str| uses.names.iter().position(|n| n == name).expect("a land use of that name") as u8;
         assert!(code("coalmine") >= USE_SECTOR0 && ways::serves_word(&uses, code("coalmine")) == "collieries");
         let line = |opened: f64, serves: u8, a: usize, b: usize| Line { opened, serves, a, b, ..Line::default() };
@@ -381,24 +384,24 @@ mod tests {
         ];
         let opened = |l: Option<CoalLine>| l.map(|l| (l.opened, l.colliery));
         // the latest line that carries coal: the colliery branch, not the works' branch after it
-        assert_eq!(opened(line_for_coal(&st, 2, 1835.0)), Some((1838.9, true)));
+        assert_eq!(opened(line_for_coal(&st, &C, 2, 1835.0)), Some((1838.9, true)));
         // since 1839 only the works' branch has opened, and that is no coal line
-        assert_eq!(line_for_coal(&st, 2, 1839.0), None);
+        assert_eq!(line_for_coal(&st, &C, 2, 1839.0), None);
         // before the branches, the line that reached the town: its first, from town 0
         st.rw.lines.truncate(3);
         let first = CoalLine { opened: 1831.5, colliery: false, from: Some(0), nth: 1, first: 1831.5 };
-        assert_eq!(line_for_coal(&st, 2, 1830.0), Some(first));
+        assert_eq!(line_for_coal(&st, &C, 2, 1830.0), Some(first));
         // a trunk is told of both its towns; the junction town of another's first line is not
-        assert_eq!(line_for_coal(&st, 1, 1830.0), Some(CoalLine { opened: 1833.2, colliery: false, from: Some(0), nth: 1, first: 1833.2 }));
-        assert_eq!(line_for_coal(&st, 0, 1830.0), Some(CoalLine { opened: 1833.2, colliery: false, from: Some(1), nth: 1, first: 1833.2 }));
-        assert_eq!(line_for_coal(&st, 0, 1834.0), None);
+        assert_eq!(line_for_coal(&st, &C, 1, 1830.0), Some(CoalLine { opened: 1833.2, colliery: false, from: Some(0), nth: 1, first: 1833.2 }));
+        assert_eq!(line_for_coal(&st, &C, 0, 1830.0), Some(CoalLine { opened: 1833.2, colliery: false, from: Some(1), nth: 1, first: 1833.2 }));
+        assert_eq!(line_for_coal(&st, &C, 0, 1834.0), None);
         // a second line to town 2, a trunk from town 1 in 1837: it is the second,
         // and the first came in 1831 whatever year the story looks back to
         st.rw.lines.push(line(1837.6, SERVES_TRUNK, 1, 2));
         let second = CoalLine { opened: 1837.6, colliery: false, from: Some(1), nth: 2, first: 1831.5 };
-        assert_eq!(line_for_coal(&st, 2, 1830.0), Some(second));
-        assert_eq!(line_for_coal(&st, 2, 1835.0), Some(second));
+        assert_eq!(line_for_coal(&st, &C, 2, 1830.0), Some(second));
+        assert_eq!(line_for_coal(&st, &C, 2, 1835.0), Some(second));
         // and with the mechanism off the book is empty
-        assert_eq!(line_for_coal(&State::default(), 2, 1700.0), None);
+        assert_eq!(line_for_coal(&State::default(), &C, 2, 1700.0), None);
     }
 }

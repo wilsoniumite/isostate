@@ -569,6 +569,8 @@ pub(crate) fn road_numbers(lift: u8) -> Card {
         ferry: FERRY,
         plain: false,
         corridor: None,
+        flank: None,
+        radius: None,
     }
 }
 

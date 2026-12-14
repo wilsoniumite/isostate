@@ -354,3 +354,48 @@ pub fn count_kinds(m: &Menu) -> (usize, usize) {
     let energy = m.goods.iter().filter(|g| matches!(g.kind, Kind::Heat(_) | Kind::Work | Kind::Electricity)).count();
     (m.goods.len(), energy)
 }
+
+/// One step's programme, built as `examples/bench.rs`'s `size` builds it, from its own copy of the menu
+/// (so that rows from abroad are added once a step): the demand at the step (times `demand_times`), the
+/// rows near their wall left out, the capacities that cannot bind lifted, a row from abroad at each
+/// demanded good, and the programme solved. The textbook market reads it (docs/designs/matter-market.md).
+pub struct Step {
+    pub name: String,
+    /// the step's menu: the base menu less the rows near their wall, with its rows from abroad at the end
+    pub menu: Menu,
+    /// the menu's rows before the rows from abroad: a row index below it is the same row at every step
+    pub base_rows: usize,
+    pub problem: crate::lp::Problem,
+    /// the programme's goods, rows and capped sites, by the menu's numbers
+    pub goods: Vec<usize>,
+    pub rows: Vec<usize>,
+    pub capped: Vec<usize>,
+    /// each column's main good, as a row of the problem's goods (`usize::MAX` if it is not among them)
+    pub main: Vec<usize>,
+    pub solution: crate::lp::Solution,
+    /// the rows from abroad added
+    pub abroad: usize,
+}
+
+/// Build a step's programme at a capability's step (`principles::step`'s names) and solve it.
+pub fn step_programme(b: &Built, step: &str, demand_times: f64) -> Step {
+    let cap = principles::step(step);
+    let mut dem = demand(b, &cap, step, false);
+    for q in dem.iter_mut() {
+        *q *= demand_times;
+    }
+    let mut m = b.menu.clone();
+    m.rows.retain(|r| principles::self_share(r) <= 0.9);
+    let base_rows = m.rows.len();
+    lift_caps(&mut m, &dem);
+    let abroad = add_abroad(&mut m, &cap, &dem);
+    let allowed = m.allowed(&cap);
+    let (problem, goods, rows, capped) = crate::sites_lp::menu_problem(&m, &allowed, &dem);
+    let (solution, _) = crate::sites_lp::solve_limited(&problem, None);
+    let mut gpos = vec![usize::MAX; m.goods.len()];
+    for (k, &g) in goods.iter().enumerate() {
+        gpos[g] = k;
+    }
+    let main = rows.iter().map(|&ri| gpos[m.rows[ri].main]).collect();
+    Step { name: step.to_string(), menu: m, base_rows, problem, goods, rows, capped, main, solution, abroad }
+}

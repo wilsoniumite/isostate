@@ -993,7 +993,7 @@ pub fn note_month(st: &mut State, C: &Content, P: &Params, m: &Month) {
         for s in 0..NS {
             let r = &ml[(t * NS + s) * ML..][..ML];
             let (out, hands, cart) = (r[0], r[1], r[2]);
-            let value = p[(t, C.sector_good[s])] * out;
+            let value = crate::econ::sector_revenue(C, s, t, p) * out;
             let wages = m.w[t] * hands;
             let mut inputs = r[3] * p[(t, gm)] + r[4] * p[(t, gr)];
             // tasks (docs/rules/tasks.md, "On the land"): what the sector's machines
@@ -1030,7 +1030,7 @@ pub fn note_month(st: &mut State, C: &Content, P: &Params, m: &Month) {
     // ---- the works
     let keep_works = a.keep_works;
     for i in 0..m.fi.len() {
-        let (f, t, me, g_out) = (m.fi[i], m.ft[i], m.fm[i], m.out[i]);
+        let (f, t, me) = (m.fi[i], m.ft[i], m.fm[i]);
         let gross = m.rev[i] - m.pay_in[i] - m.wages_f[i] - m.rent_f[i];
         // a family works with no branch over it pays a hired manager out of its profit
         let manager = match m.cut {
@@ -1062,7 +1062,8 @@ pub fn note_month(st: &mut State, C: &Content, P: &Params, m: &Month) {
                 }
             }
         }
-        let value = m.q[i] * p[(t, g_out)];
+        // the runs' revenue at the town's price
+        let value = m.q[i] * crate::content::revenue(&C.method_outputs[me], |g| p[(t, g)]);
         let k = (t * M + me) * KM;
         a.methods[k + M_OUT] += m.q[i];
         a.methods[k + M_VALUE] += value;

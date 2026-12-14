@@ -89,8 +89,26 @@ pub struct Ice {
     pub till_max_m: f64,
     /// Ground the sea drowns at a glacial phase's end less deeply than this, m,
     /// is filled back to its level by the mud of the estuaries and marshes;
-    /// the deeper drowned valleys stay the sea's.
+    /// the deeper drowned valleys stay the sea's. Not read with `river_fill`.
     pub fill_m: f64,
+    /// The drowned valleys filled by their own rivers, off as the game comes.
+    /// Off, the ground the sea drowns less than `fill_m` deep at a glacial
+    /// phase's end is raised to a metre above the sea at once, from nothing.
+    /// On, nothing is raised: each river reaches the risen sea at the head of
+    /// its drowned valley, and its load fills the valley from there through
+    /// the delta's front (`Wear::delta`, which it asks for; without the front
+    /// the valleys stay drowned). Written into a planet's settings only when on.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub river_fill: bool,
+    /// The ice-age sea falls as the world's ice grows, off as the game comes.
+    /// Off, the sea stands its whole fall (`Sky::glacial_sea_m`) below
+    /// today's through every step of a glacial phase. On, in a phase of g
+    /// steps it stands k / g of its fall down in the k-th, the whole fall only
+    /// in the last (the glacial maximum), and comes back at the phase's end:
+    /// the ice grows slowly and melts fast, the sawtooth of the sea-level
+    /// record. Written into a planet's settings only when on.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub sawtooth: bool,
     /// How far the waves cut a cliff back in a Myr, km, in rock of
     /// erodibility 1 (shale 2, granite 0.4): soft rock into bays, hard rock
     /// left as headlands.
@@ -146,6 +164,8 @@ impl Default for Ice {
             till: 0.3,
             till_max_m: 20.0,
             fill_m: 40.0,
+            river_fill: false,
+            sawtooth: false,
             wave_km: 1.0,
             moraine_m: 30.0,
             loess_m: 20.0,
@@ -174,6 +194,26 @@ pub fn schedule(steps: usize, cycles: usize, share: f64) -> Vec<bool> {
         for v in &mut out[a..a + g] {
             *v = true;
         }
+    }
+    out
+}
+
+/// How far the sea stands below today's in each step of a schedule, m: 0 in
+/// the interglacial steps; in a glacial phase the whole `fall`, or with the
+/// sawtooth (`Ice::sawtooth`) k / g of it in the k-th of the phase's g steps.
+pub fn falls(sched: &[bool], fall: f64, sawtooth: bool) -> Vec<f64> {
+    let mut out = vec![0.0; sched.len()];
+    let mut i = 0;
+    while i < sched.len() {
+        if !sched[i] {
+            i += 1;
+            continue;
+        }
+        let g = sched[i..].iter().take_while(|&&v| v).count();
+        for k in 0..g {
+            out[i + k] = if sawtooth { fall * (k + 1) as f64 / g as f64 } else { fall };
+        }
+        i += g;
     }
     out
 }

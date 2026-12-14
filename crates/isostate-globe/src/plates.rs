@@ -964,9 +964,11 @@ impl<'a> World<'a> {
         let raw: Vec<f32> = {
             let c = &self.crust;
             let arc = &self.arc_now;
+            // today's arcs stand `arc_bump_m` above what their crust holds up (1,200 m as the game comes)
+            let bump = self.s.arc_bump_m as f32;
             (0..n)
                 .into_par_iter()
-                .map(|i| raw_height(c.kind[i], (t_now as f32 - c.born[i]).max(0.0), c.thick[i]) + 1200.0 * arc[i])
+                .map(|i| raw_height(c.kind[i], (t_now as f32 - c.born[i]).max(0.0), c.thick[i]) + bump * arc[i])
                 .collect()
         };
         let mut raw = raw;
@@ -1030,17 +1032,35 @@ impl<'a> World<'a> {
         let rk = self.s.radius_km;
         let seed = self.noise_seed;
         let swell = self.s.swell_m;
+        let rough_m = self.s.rough_m;
         let origin = &self.crust.origin;
         let grid = &self.grid;
         (0..n)
             .into_par_iter()
             .map(|i| {
-                let rough = 350.0 * fbm(d3(origin[i]), rk, 90.0, seed, 5, 0.55);
+                let rough = rough_m * fbm(d3(origin[i]), rk, 90.0, seed, 5, 0.55);
                 // the mantle's swells and basins stay where they are as the crust passes over
                 let lift = swell * fbm(grid.centre(i), rk, 300.0, seed ^ 0xD7, 3, 0.5) * 2.0;
                 smooth[i] + (rough + lift) as f32
             })
             .collect()
+    }
+
+    /// The trench's trough: the cells of the plate riding over a trench that
+    /// `heights` pulls down for it (within 60 km of the trench's edge), held
+    /// there by the plate going down and not by their own crust.
+    fn trough(&mut self) -> Vec<bool> {
+        let mut out = vec![false; self.cells()];
+        if !self.trench_cells.is_empty() {
+            let plate = &self.crust.plate;
+            let tp = &self.trench_plate;
+            self.reach.run(&self.grid, &self.trench_cells, 60.0, |c, s| plate[c] != tp[s] || c == self.trench_cells[s] as usize);
+            for &c in &self.reach.seen {
+                let cu = c as usize;
+                out[cu] = self.crust.plate[cu] != self.trench_plate[self.reach.from[cu] as usize];
+            }
+        }
+        out
     }
 
     /// The sea's level for this era's heights, set before the volcanoes'
@@ -1136,6 +1156,17 @@ impl<'a> World<'a> {
         let clim = climate::run(cg, &self.grid.resample(&rel, cg), &self.s.climate, warmth_c);
         let (run, ev) = crate::wear::water_mm(&clim, self.s.climate.tilt_deg);
         let climate_s = t0.elapsed().as_secs_f64();
+        // with the delta, its front ends where the crust that does not float
+        // lies deeper than the ice age's fall of the sea, as in the 500 m wear,
+        // and where a trench holds the sea floor down that deep: what reaches
+        // a trench goes down with the plate (laid there, it would be kept as
+        // relief and stand kilometres high once the trench had moved on)
+        let ocean: Vec<bool> = if self.s.deep.delta {
+            let trough = self.trough();
+            (0..n).map(|c| !self.crust.kind[c].floats() || trough[c]).collect()
+        } else {
+            Vec::new()
+        };
         let d = &self.s.deep;
         // with the cover (part B) the basement wears as gneiss does, 0.5 of
         // sandstone's, and the cover `Deep::cover` times faster
@@ -1170,7 +1201,7 @@ impl<'a> World<'a> {
             }
         }
         let cover: &[f32] = &self.crust.cover;
-        let out = crate::wear::deep_wear(&self.grid, start, cg, &run, &ev, &erod, d, sp, &self.s.wear, myr, steps, wander, rough, &rise, cover);
+        let out = crate::wear::deep_wear(&self.grid, start, cg, &run, &ev, &erod, d, sp, &self.s.wear, myr, steps, wander, rough, &rise, cover, &ocean, self.s.climate.glacial_sea_m.max(0.0));
         let th = std::time::Instant::now();
         let hollow_after = crate::wear::hollow_share(&self.grid, &out.z);
         flood_s += th.elapsed().as_secs_f64();
@@ -1402,7 +1433,7 @@ pub fn make(seed: u64, s: &Settings) -> Planet {
             .collect(),
         thick: (0..n)
             .into_par_iter()
-            .map(|c| if score[c] < cut { (34.0 + 5.0 * fbm(grid.centre(c), rk, 250.0, tseed ^ 2, 3, 0.5)) as f32 } else { 7.0 })
+            .map(|c| if score[c] < cut { (34.0 + s.crust_noise_km * fbm(grid.centre(c), rk, 250.0, tseed ^ 2, 3, 0.5)) as f32 } else { 7.0 })
             .collect(),
         what: vec![What::Nothing; n],
         gain: vec![0.0; n],

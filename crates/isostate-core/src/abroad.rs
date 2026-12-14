@@ -245,12 +245,14 @@ pub fn landed(st: &mut State, C: &Content, sea: &Sea, year: i64, events: &mut Ve
         st.tech_year[t] = year;
         st.tech_town[t] = i as i64;
         let (label, town) = (C.tech_label[t].clone(), st.town_name[i].clone());
+        // the verbs and pronouns agree with the label ("Offices come by sea")
+        let (comes, was, it, they, spreads) = (C.agree(t, "comes", "come"), C.agree(t, "was", "were"), C.agree(t, "it", "them"), C.agree(t, "it", "they"), C.agree(t, "spreads", "spread"));
         let mut ev = Event::new(
             year as f64 + 0.5,
             "discovery",
             0.9,
-            format!("{label} comes by sea to {town}"),
-            format!("{label} was known abroad from {}, and word of it has come by sea to {town}: masters and men who have seen it worked, books and letters, a machine or two. Enough is known here now to try it, and it spreads from {town} along the region's trade as any idea does.", idea_year(C, t).unwrap_or(year)),
+            format!("{label} {comes} by sea to {town}"),
+            format!("{label} {was} known abroad from {}, and word of {it} has come by sea to {town}: masters and men who have seen {it} worked, books and letters, a machine or two. Enough is known here now to try {it}, and {they} {spreads} from {town} along the region's trade as any idea does.", idea_year(C, t).unwrap_or(year)),
         );
         ev.town = Some(i);
         ev.cell = Some(st.town_node[i]);

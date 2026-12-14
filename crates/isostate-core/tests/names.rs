@@ -96,3 +96,36 @@ fn a_town_and_a_family_renamed_and_a_town_named_as_ordered_keep_their_names_thro
     assert_eq!(b.sim.st.families.iter().map(|f| f.surname.clone()).collect::<Vec<_>>(), a.sim.st.families.iter().map(|f| f.surname.clone()).collect::<Vec<_>>());
     assert_eq!(save::check(&b.sim), save::check(&a.sim));
 }
+
+#[test]
+fn no_town_is_named_after_a_real_city_and_the_draws_are_as_they_were() {
+    // The 0.4.0 trial on a Mac named its first town Melbourne. A name the
+    // lists put together that is a real place of about 100,000 people or more
+    // is made up instead (names::REAL_PLACES), with an ending no list has, so
+    // that a made name is never drawn as it is and every draw, and every
+    // number of a run, is as before.
+    use isostate_core::names::{suffixes, PREFIXES, REAL_PLACES};
+    use std::collections::BTreeSet;
+    let mut put: BTreeSet<String> = BTreeSet::new();
+    for context in ["plain", "coast", "river", "hills", "mine"] {
+        for p in PREFIXES {
+            for s in suffixes(context) {
+                put.insert(format!("{p}{s}"));
+            }
+        }
+    }
+    let mut made = BTreeSet::new();
+    for (real, instead) in REAL_PLACES {
+        assert!(put.contains(*real), "{real} cannot be put together, so needs no stand-in");
+        assert!(!put.contains(*instead), "{instead}, in {real}'s place, can be put together too");
+        assert!(made.insert(*instead), "{instead} stands in for two places");
+        assert_eq!(real.chars().take(3).collect::<String>(), instead.chars().take(3).collect::<String>(), "{instead} keeps {real}'s prefix");
+    }
+    // and the names drawn are the made ones, never the real
+    let mut rng = isostate_core::rng::Rng::from_seed([7; 32]);
+    let mut used = BTreeSet::new();
+    for _ in 0..3000 {
+        let name = isostate_core::names::town_name(&mut rng, "river", &mut used);
+        assert!(!REAL_PLACES.iter().any(|(real, _)| name.ends_with(real)), "{name}");
+    }
+}

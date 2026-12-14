@@ -65,7 +65,7 @@ pub const USAGE: &str = "usage: isostate-core sweep --out DIR [--seeds 1-8 | 1,2
                            [--start settled|landfall|settled,landfall] [--island NAME=VALUE[,NAME=VALUE...]]
                            [--set key=v1[,v2...]]... [--params FILE.toml|FILE.json]
                            [--content content.toml] [--jobs N] [--compare OTHER_DIR]
-                           [--standing [--growth] [--colony] [--beside SETTLED_DIR]] [--quiet]";
+                           [--standing [--growth] [--colony] [--beside SETTLED_DIR]] [--experimental] [--quiet]";
 
 /// What the command line asked for.
 #[derive(Clone, Debug)]
@@ -89,6 +89,10 @@ pub struct Options {
     pub beside: Option<PathBuf>,
     /// With the standing check: a colony fact missed fails the sweep.
     pub colony: bool,
+    /// `--experimental`: the experimental rules (`experimental.rs`) laid on
+    /// each start, before the parameters file and every `--set`. The columns
+    /// keep their names, so a sweep compares with one under the game's rules.
+    pub experimental: bool,
     /// Each `--set`: the key and its values as typed. A key `island.NAME`
     /// sweeps one of the island's settings (island.rs).
     pub sets: Vec<(String, Vec<String>)>,
@@ -286,6 +290,7 @@ pub fn parse_args(args: &[String]) -> Result<Options, String> {
         starts: Vec::new(),
         beside: None,
         colony: false,
+        experimental: false,
         sets: Vec::new(),
         island: crate::island::Island::default(),
         params_file: None,
@@ -320,6 +325,7 @@ pub fn parse_args(args: &[String]) -> Result<Options, String> {
             "--island" => o.island = o.island.and(&crate::island::Island::parse(&value("--island")?)?),
             "--beside" => o.beside = Some(PathBuf::from(value("--beside")?)),
             "--colony" => o.colony = true,
+            "--experimental" => o.experimental = true,
             "--set" => {
                 let v = value("--set")?;
                 let (key, values) = v.split_once('=').ok_or_else(|| format!("--set {v:?}: write it as key=value or key=v1,v2"))?;
@@ -478,6 +484,9 @@ pub fn settings(o: &Options) -> Result<Vec<Setting>, String> {
 fn settings_of(o: &Options, word: &str) -> Result<Vec<Setting>, String> {
     let mut rules = o.rules.params();
     crate::landfall::set_start(&mut rules, word)?;
+    if o.experimental {
+        crate::experimental::lay(&mut rules)?;
+    }
     let mut base = match &o.params_file {
         Some(p) => rules.load_over(p)?,
         None => rules,
@@ -569,7 +578,7 @@ pub fn thread_cpu_seconds() -> Option<f64> {
 fn one_run(P: &Params, content: Content) -> Result<Done, String> {
     let t0 = Instant::now();
     let cpu0 = thread_cpu_seconds();
-    let mut s = sim::start(P, content);
+    let mut s = sim::try_start(P, content)?;
     let mut gathered = facts::Gathered::default();
     while s.year <= s.end_year {
         // sim::run_year, with the facts' notes taken after each month and the year's end

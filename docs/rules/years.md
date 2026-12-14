@@ -30,6 +30,18 @@ the code held, and both golden tests and the gate's sweeps are what they were.
 | `state.book_from` | 1900 | the default book meets its acts: schools, pensions, the university | [state.md](state.md) |
 | `tasks.ceiling_from` | 1950 | the ceiling on yield, read only while `tasks.yield_cap` is set (never, under either set of rules) | [tasks.md](tasks.md) |
 
+**Under history's book** (`state.book = "history"`, asleep since 11 December 2026; [state.md](state.md),
+"History's book"), three of these are not read. `state.book_from` goes because each act is a line of data
+with the year it came in force in history, England's for the settled island and New Zealand's for the colony,
+each with its source: the year is history's and in the open, not a gate in the code, and no condition of the
+island's stands in for the franchise and the parties that brought the acts. `lorry.keep_from` goes because
+made roads are kept from the year of the start's roads line, the act that put main roads on the rates
+(England's Local Government Act 1888, in force in 1889), which came before the first motor car; and
+`lorry.from_motor` is not read either. `highways.trunk_from` goes because the state built main roads before
+the motor too: a trunk road is put in hand wherever it pays out of the purse, as the rule already prices it,
+and before the first act the treasury has no rate on pay to fund one. While the stage sleeps the three
+settings stay, read under the default book as before; the move deletes them.
+
 The first six were settings already; the rest were constants in the code, which stay as the defaults' values
 (`haulage::FROM`, `lorry::KEEP_FROM`, `machines::RAMP_FROM`, `highways::TRUNK_FROM`,
 `purse::book::FROM`, `tasks::CEILING_FROM`). Each takes `--set NAME=YEAR` in a sweep or the laboratory, and the

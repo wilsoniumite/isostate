@@ -101,7 +101,7 @@ fn mark(st: &State, C: &Content, P: &Params, k: usize, map_sector: Option<usize>
         if !extractive {
             continue;
         }
-        let field = st.world.field(&C.sector_field[s]);
+        let field = st.world.field(&C.sector_field[s]).unwrap();
         let cells: Vec<usize> = (0..N).filter(|&c| hands_at[s * N + c] >= 1.0).collect();
         let mut h: Vec<f64> = cells.iter().map(|&c| hands_at[s * N + c]).collect();
         h.sort_by(f64::total_cmp);
@@ -135,7 +135,7 @@ fn mark(st: &State, C: &Content, P: &Params, k: usize, map_sector: Option<usize>
     }
     out.area.push((0..N).map(|c| st.lam[(NS, c)]).sum());
     if let Some(s) = map_sector {
-        let field = st.world.field(&C.sector_field[s]);
+        let field = st.world.field(&C.sector_field[s]).unwrap();
         let top = (0..N).map(|c| hands_at[s * N + c]).fold(0.0, f64::max).max(1.0);
         let (H, W) = (st.world.H, st.world.W);
         let towns: Vec<usize> = (0..st.T_max).filter(|&t| st.town_active[t]).map(|t| st.town_node[t]).collect();

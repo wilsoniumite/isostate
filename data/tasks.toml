@@ -159,6 +159,8 @@ tasks = [0.70, 0.20, 0.0, 0.10, 0.0]
 #   found_after     nothing is found before this year
 #   target          (may be left out) the year our own history had it, as the tree's `target`: a label for
 #                   the atlas (docs/atlas.md), read by nothing in a run; left out where history has none
+#   plural          (may be left out; false) true: its name names many things and takes a plural verb in
+#                   the news ("Office machines were pinned"); words only, read by nothing in a run
 #   discover        the island finds it at the first year's turn (from `found_after`) when it has made
 #                   at least this much of each good named, counted from 1750
 #   discover_per_head  (may be left out; false) true: `discover` is read per head, what the island has made
@@ -399,6 +401,7 @@ scale = 0.96
 # rest in 1901 to 1903.
 [[use]]
 name = "office_machines"
+plural = true
 class = "clerk"
 on = ["works"]
 from = 0.0
@@ -505,6 +508,7 @@ scale = 1.10
 # down. Every island of sixteen had made 17.4 a head or more by then, so all find it in 2022.
 [[use]]
 name = "models"
+plural = true
 class = "judge"
 on = ["works", "farm", "pasture", "forestry", "quarry", "claypit", "ironmine", "coalmine"]
 from = 0.0

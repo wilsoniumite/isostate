@@ -124,9 +124,20 @@ pub fn motor_found(st: &State, C: &Content, year: i64) -> bool {
 
 /// Whether made roads and turnpikes are kept this year whatever their traffic
 /// (`sim::update_roads`), under `lorry.keep`: from `keep_from`, or under
-/// `from_motor` from the motor vehicle's find.
+/// `from_motor` from the motor vehicle's find; or under history's book
+/// (`state.book = "history"`) from the year of the start's roads line, the
+/// act that put main roads on the rates, whether or not the purse is on, and
+/// never where the book has no such line (`keep_from` and `from_motor` are
+/// then not read).
 pub fn keeping(st: &State, C: &Content, P: &Params, year: i64) -> bool {
-    P.lorry.keep && if P.lorry.from_motor { motor_found(st, C, year) } else { year >= P.lorry.keep_from }
+    P.lorry.keep
+        && if P.state.book == crate::purse::Book::History {
+            crate::purse::history::roads_from(P).is_some_and(|y| year >= y)
+        } else if P.lorry.from_motor {
+            motor_found(st, C, year)
+        } else {
+            year >= P.lorry.keep_from
+        }
 }
 
 /// Whether a road of level `level` is kept, in a year `keeping` says roads are:

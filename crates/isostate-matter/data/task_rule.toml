@@ -1,0 +1,131 @@
+# The game's tasks rule, as matter reads it (src/tasks_rule.rs; docs/designs/matter-tasks-rule.md).
+#
+# COPIED from the game's data/tasks.toml, number for number: the five classes in the core's order, the
+# class closed to machines, the knots of each open class's schedule, and for each use its name, class,
+# `from`, `reach`, and its quality's `pace` and `cap`. These are the game's calibration, not a source:
+# nothing here was read from history, and nothing is aimed at a figure of it. A test
+# (tests/tasks_rule.rs, "the copy holds") fails if any number here differs from the game's file, or if
+# a use is in one file and not the other. The comments on each use, and the reasons for its numbers,
+# are in the game's file.
+#
+# Not copied, on purpose: what each machine's plant and running are made of, its minders, its life and
+# its scale. The game fitted those to a first share of each class; matter's machines bring their own.
+# Nor `on`, `replaces`, the switches, the years found and the thresholds: which uses are present where,
+# and since when, is for the caller to say.
+
+[tasks]
+classes = ["haul", "tend", "clerk", "judge", "presence"]
+closed = ["presence"]
+
+# A class's knots, [task, machine units a hand is worth there], from task 0 to task 1.
+[tasks.spread]
+haul = [[0.0, 0.3], [1.0, 100.0]]
+tend = [[0.0, 1.0], [1.0, 1000.0]]
+clerk = [[0.0, 1.0], [1.0, 3000.0]]
+judge = [[0.0, 10.0], [1.0, 30000.0]]
+
+# The uses, in the game's file's order.
+
+[[use]]
+name = "hoist"
+class = "haul"
+from = 0.0
+reach = 1.0
+pace = 0.03
+cap = 8.0
+
+[[use]]
+name = "electric_drive"
+class = "haul"
+from = 0.0
+reach = 1.0
+pace = 0.03
+cap = 8.0
+
+[[use]]
+name = "tractor"
+class = "haul"
+from = 0.0
+reach = 1.0
+pace = 0.04
+cap = 6.0
+
+[[use]]
+name = "cutter"
+class = "haul"
+from = 0.0
+reach = 1.0
+pace = 0.03
+cap = 6.0
+
+[[use]]
+name = "combine"
+class = "tend"
+from = 0.0
+reach = 0.6
+pace = 0.04
+cap = 6.0
+
+[[use]]
+name = "office_machines"
+class = "clerk"
+from = 0.0
+reach = 0.25
+pace = 0.02
+cap = 2.0
+
+[[use]]
+name = "office_computing"
+class = "clerk"
+from = 0.0
+reach = 1.0
+pace = 0.05
+cap = 100.0
+
+[[use]]
+name = "models"
+class = "judge"
+from = 0.0
+reach = 1.0
+pace = 0.08
+cap = 1000.0
+
+[[use]]
+name = "moving_line"
+class = "tend"
+from = 0.0
+reach = 0.35
+pace = 0.03
+cap = 4.0
+
+[[use]]
+name = "automatic_machine"
+class = "tend"
+from = 0.0
+reach = 0.7
+pace = 0.04
+cap = 10.0
+
+[[use]]
+name = "robot"
+class = "tend"
+from = 0.0
+reach = 0.9
+pace = 0.05
+cap = 30.0
+
+[[use]]
+name = "lights_out_line"
+class = "tend"
+from = 0.0
+reach = 1.0
+pace = 0.08
+cap = 1000.0
+
+[[use]]
+name = "lorry"
+class = "haul"
+from = 0.0
+reach = 1.0
+pace = 0.09
+cap = 50.0

@@ -303,7 +303,7 @@ pub fn by_name(r: &Replay, pits: &[PitSpot], k: usize, what: &str) -> Result<Pic
         Some(("works", name)) => r.header.firms.iter().enumerate().find(|(f, firm)| starts(&firm.name, name) && replay::firm_k(r, *f, k) > 0.0).map(|(f, _)| Pick::Firm(f)).ok_or_else(|| format!("no works standing in {} is called {name}", r.y0 + k as i32)),
         Some(("pit", kind)) => {
             let (kind, nth) = kind.split_once(':').map_or((kind, 1), |(k, n)| (k, n.trim().parse::<usize>().unwrap_or(1).max(1)));
-            pits.iter().filter(|p| pit_words(p.class).1.starts_with(&kind.trim().to_lowercase())).nth(nth - 1).map(|p| Pick::Pit { cell: p.cell, class: p.class }).ok_or_else(|| format!("no {nth}th pit of {kind} is at work in {}", r.y0 + k as i32))
+            pits.iter().filter(|p| pit_words(r, p.class).1.starts_with(&kind.trim().to_lowercase())).nth(nth - 1).map(|p| Pick::Pit { cell: p.cell, class: p.class }).ok_or_else(|| format!("no {nth}th pit of {kind} is at work in {}", r.y0 + k as i32))
         }
         _ => Err(format!("{what}: pick takes x,z, town:NAME, works:NAME or pit:KIND")),
     }
@@ -320,14 +320,21 @@ pub fn spot_of(r: &Replay, slots: &Slots, cen: &[(f32, f32)], pits: &[PitSpot], 
     }
 }
 
-/// The words of a working's kind, and of what it raises.
-fn pit_words(class: u8) -> (&'static str, &'static str) {
-    match class {
+/// The words of a working's kind, and of what it raises: the label of the
+/// run's sector drawn in that class, and its good's label in small letters;
+/// the game's own words where the run has no such sector.
+fn pit_words(r: &Replay, class: u8) -> (String, String) {
+    let sector = r.holds.sectors.iter().find(|s| s.class == class);
+    if let Some((s, g)) = sector.and_then(|s| Some((s, r.header.goods.get(s.good)?))) {
+        return (s.label.clone(), g.label.to_lowercase());
+    }
+    let (kind, good) = match class {
         world::QUARRY => ("Quarry", "stone"),
         world::CLAYPIT => ("Clay pit", "clay"),
         world::IRONMINE => ("Iron mine", "iron ore"),
         _ => ("Colliery", "coal"),
-    }
+    };
+    (kind.to_string(), good.to_string())
 }
 
 /// The compass point from one spot to another, in words: "north-east".
@@ -407,7 +414,7 @@ fn fmt_workers(h: f32) -> String {
 /// and where it lies.
 pub fn describe_pit(r: &Replay, cen: &[(f32, f32)], cell: usize, class: u8, k: usize) -> String {
     let year = r.y0 + k as i32;
-    let (kind, good) = pit_words(class);
+    let (kind, good) = pit_words(r, class);
     let town = market_of(r, k, cell);
     let mut s = match town {
         Some(t) => format!("{kind} near {}\n", r.header.towns[t].name),

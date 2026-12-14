@@ -305,11 +305,11 @@ fn hand(sim: &Sim, t: usize, making: &mut Making) {
     let tech = |m: usize| crate::edits::tech_of_method(C, m);
     let found = |m: usize| tech(m).is_some_and(|k| C.tech_known[k] || st.tech_year[k] >= 0);
     // kinds whose every method is unknown here and one is found nowhere: the hand may find it here
-    let made_here: Vec<usize> = (0..st.F_count).filter(|&f| st.f_alive[f] && st.f_town[f] == t).map(|f| C.method_out[st.f_method[f]]).collect();
+    let made_here: Vec<usize> = (0..st.F_count).filter(|&f| st.f_alive[f] && st.f_town[f] == t).flat_map(|f| C.method_outputs[st.f_method[f]].iter().map(|o| o.0)).collect();
     let (_, depth) = crate::atlas::depths(C);
     let last = making.cols.max(3) - 1;
     for g in 0..C.G {
-        let ms: Vec<usize> = (0..C.M).filter(|&m| C.method_out[m] == g).collect();
+        let ms: Vec<usize> = (0..C.M).filter(|&m| C.method_makes(m, g)).collect();
         if ms.is_empty() || made_here.contains(&g) || making.faint.iter().any(|f| f.good == g) || ms.iter().any(|&m| knows(m)) || ms.iter().all(|&m| found(m)) {
             continue;
         }
@@ -333,7 +333,7 @@ fn hand(sim: &Sim, t: usize, making: &mut Making) {
             .map(|f| Standing { works: f, name: st.f_name[f].clone(), label: C.method_label[st.f_method[f]].clone(), plant: st.f_K[f] })
             .collect();
         let methods: Vec<MethodHand> = (0..C.M)
-            .filter(|&m| C.method_out[m] == g)
+            .filter(|&m| C.method_makes(m, g))
             .map(|m| MethodHand {
                 method: m,
                 name: C.method_name[m].clone(),
@@ -348,8 +348,8 @@ fn hand(sim: &Sim, t: usize, making: &mut Making) {
             })
             .collect();
         let of_kind = |e: &&&crate::state::Event| {
-            e.firm.is_some_and(|f| f < st.F_count && C.method_out[st.f_method[f]] == g)
-                || e.tech.is_some_and(|k| C.tech_kind[k] == "method" && C.method_name.iter().position(|n| *n == C.tech_name[k]).is_some_and(|m| C.method_out[m] == g))
+            e.firm.is_some_and(|f| f < st.F_count && C.method_makes(st.f_method[f], g))
+                || e.tech.is_some_and(|k| C.tech_kind[k] == "method" && C.method_name.iter().position(|n| *n == C.tech_name[k]).is_some_and(|m| C.method_makes(m, g)))
         };
         let by_hand = news.iter().filter(of_kind).map(|e| e.title.clone()).collect();
         making.hand.push(KindHand { good: g, good_name: C.good_name[g].clone(), standing, methods, build: crate::edits::best_build(sim, t, g), by_hand });
@@ -613,7 +613,7 @@ pub fn from_books(C: &Content, tb: &TownBooks, knows: &dyn Fn(usize) -> bool, na
     let year = tb.year;
     let gl = |g: usize| lower(&C.good_label[g]);
     // each kind's methods, and those the town knows for its good and leaves unused
-    let unused = |g: usize| -> Vec<usize> { (0..C.M).filter(|&m| C.method_out[m] == g && knows(m) && !by_good[g].iter().any(|&i| tb.methods[i].method == m)).collect() };
+    let unused = |g: usize| -> Vec<usize> { (0..C.M).filter(|&m| C.method_makes(m, g) && knows(m) && !by_good[g].iter().any(|&i| tb.methods[i].method == m)).collect() };
     let works_words = |gs: &[usize], said: &mut Vec<String>| {
         for &g in gs {
             for &i in &by_good[g] {
@@ -755,7 +755,7 @@ pub fn from_books(C: &Content, tb: &TownBooks, knows: &dyn Fn(usize) -> bool, na
         if !by_good[g].is_empty() {
             continue;
         }
-        let ms: Vec<usize> = (0..C.M).filter(|&m| C.method_out[m] == g && knows(m)).collect();
+        let ms: Vec<usize> = (0..C.M).filter(|&m| C.method_makes(m, g) && knows(m)).collect();
         if ms.is_empty() {
             continue;
         }

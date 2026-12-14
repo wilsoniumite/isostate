@@ -1,0 +1,1118 @@
+# History's rulers for matter (docs/designs/matter-rulers.md), read by src/rulers.rs.
+#
+# Each ruler is a line of history read from a source opened on 11 December 2026, set against one of
+# matter's measures. Rulers are never targets: no ratio printed beside them is a pass of anything.
+#
+# A ruler's points are in `unit`, the source's own or one worked from its numbers by the arithmetic
+# its `note` gives. They are brought to `compared_unit` by `factor` (a conversion by definition, said in
+# `factor_note`) and, where `working_day` names a line of working time, by that line's hours at the
+# point's year (or at `day_year`, where the point says which year of the line it used): so a source's
+# man-days become hours, and the line used is named on every such ruler.
+#
+# status: "read" (every point from a source opened in the sitting; only these are ever set beside
+# matter), "estimated" (a point rests on something not read; `why` says what, and the line is printed
+# as such and never compared), "unchecked" (no open source was found or opened; no points; `why`
+# says what was tried). `measure` names matter's measure (src/rulers.rs, `Measures::get`); empty
+# where the line is a ruler of working time and is set beside nothing.
+#
+# Sources that give rulers (`[[source]]`) are listed so that no mend reads a rate from them.
+
+# ------------------------------------------------------------------------------------------ sources
+
+[[source]]
+id = "clark-jacks-2006"
+author = "Gregory Clark and David Jacks"
+title = "Coal and the Industrial Revolution, 1700-1869"
+year = "2006"
+place = "University of California, Davis, Department of Economics, Working Paper 06-16 (10 April 2006); the open version of the article in the European Review of Economic History 11 (2007), 39-72"
+url = "https://repec.dss.ucdavis.edu/files/HPPYnKNLa3NGv13NksArk89G/06-16.pdf"
+read = "2026-12-11"
+
+[[source]]
+id = "galloway-1898"
+author = "Robert L. Galloway"
+title = "Annals of Coal Mining and the Coal Trade, first series"
+year = "1898"
+place = "London: The Colliery Guardian Company; public domain, scanned at the Internet Archive"
+url = "https://archive.org/details/annalsofcoalmini01gall"
+read = "2026-12-11"
+
+[[source]]
+id = "voth-2001"
+author = "Hans-Joachim Voth"
+title = "The longest years: new estimates of labor input in England, 1760-1830"
+year = "2001"
+place = "Journal of Economic History 61 (4), 1065-1082; the copy the author's institute (CREI) keeps open"
+url = "https://www.crei.cat/wp-content/uploads/users/working-papers/voth_longestyears.pdf"
+read = "2026-12-11"
+
+[[source]]
+id = "huberman-minns-2007"
+author = "Michael Huberman and Chris Minns"
+title = "The times they are not changin': days and hours of work in Old and New Worlds, 1870-2000"
+year = "2007"
+place = "Explorations in Economic History 44, 538-567; the copy the second author keeps open"
+url = "https://personal.lse.ac.uk/minns/Huberman_Minns_EEH_2007.pdf"
+read = "2026-12-11"
+
+[[source]]
+id = "nma-bituminous"
+author = "National Mining Association (from the US Bureau of Mines)"
+title = "Growth of the Bituminous Coal Mining Industry in the United States, 1900-1971"
+year = "1972 (NMA Bituminous Coal Data 1972)"
+place = "two-page table: production, men employed, average days worked, net tons a man-day and a man-year"
+url = "https://nma.org/wp-content/uploads/2016/08/Historic-Bituminous-Coal-Production.pdf"
+read = "2026-12-11"
+
+[[source]]
+id = "eia-acr-es2"
+author = "US Energy Information Administration"
+title = "Annual Coal Report, Table ES2: Coal Mining Productivity, 1949-2024 (short tons per employee hour)"
+year = "2025"
+place = "public domain"
+url = "https://www.eia.gov/coal/annual/pdf/tableES2.pdf"
+read = "2026-12-11"
+
+[[source]]
+id = "wikipedia-umwa"
+author = "Wikipedia"
+title = "United Mine Workers, section Achievements"
+year = "read 2026"
+place = "CC BY-SA"
+url = "https://en.wikipedia.org/wiki/United_Mine_Workers"
+read = "2026-12-11"
+
+[[source]]
+id = "uk-coal-1853"
+author = "UK Department for Energy Security and Net Zero"
+title = "Historical coal data: coal production, availability and consumption 1853 to 2025 (Coal_since_1853.xls, sheet Coal Production)"
+year = "2026"
+place = "Open Government Licence"
+url = "https://www.gov.uk/government/statistical-data-sets/historical-coal-data-coal-production-availability-and-consumption"
+read = "2026-12-11"
+
+[[source]]
+id = "warde-2007"
+author = "Paul Warde"
+title = "Energy Consumption in England & Wales, 1560-2000"
+year = "2007"
+place = "Naples: Consiglio Nazionale delle Ricerche, ISSM (Series on energy consumption, 2); the copy Harvard's Center for History and Economics keeps open"
+url = "https://histecon.fas.harvard.edu/energyhistory/data/Warde_Energy%20Consumption%20England.pdf"
+read = "2026-12-11"
+
+[[source]]
+id = "eia-us-1635-1945"
+author = "US Energy Information Administration"
+title = "Estimated Primary Energy Consumption in the United States, Selected Years, 1635-1945 (quadrillion Btu)"
+year = "2026"
+place = "public domain; fossil fuels from Schurr and Netschert, Energy in the American Economy, 1850-1975, Table VII"
+url = "https://www.eia.gov/energyexplained/us-energy-facts/images/U.S._Primary_Energy_Consumption_1635-1945.pdf"
+read = "2026-12-11"
+
+[[source]]
+id = "usgs-ds140-iron-steel"
+author = "US Geological Survey (Kelly and Matos, Data Series 140)"
+title = "Iron and steel statistics, Historical Statistics for Mineral and Material Commodities in the United States"
+year = "2023 (last modified 29 June 2023)"
+place = "public domain; metric tons"
+url = "https://www.usgs.gov/media/files/iron-and-steel-historical-statistics-data-series-140"
+read = "2026-12-11"
+
+[[source]]
+id = "usgs-ds140-copper"
+author = "US Geological Survey (Data Series 140)"
+title = "Copper statistics, Historical Statistics for Mineral and Material Commodities in the United States"
+year = "2023 (last modified 27 June 2023)"
+place = "public domain; metric tons of copper content"
+url = "https://www.usgs.gov/media/files/copper-historical-statistics-data-series-140"
+read = "2026-12-11"
+
+[[source]]
+id = "usgs-ds140-aluminum"
+author = "US Geological Survey (Data Series 140)"
+title = "Aluminum statistics, Historical Statistics for Mineral and Material Commodities in the United States"
+year = "2023 (last modified 5 July 2023)"
+place = "public domain; metric tons of aluminium content"
+url = "https://www.usgs.gov/media/files/aluminum-historical-statistics-data-series-140"
+read = "2026-12-11"
+
+[[source]]
+id = "wikipedia-us-census"
+author = "Wikipedia"
+title = "United States census, section History, the table's total population"
+year = "read 2026"
+place = "CC BY-SA; the census counts"
+url = "https://en.wikipedia.org/wiki/United_States_census"
+read = "2026-12-11"
+
+[[source]]
+id = "king-thesis"
+author = "Peter W. King"
+title = "The Iron Trade in England and Wales 1500-1815: the Charcoal Iron Industry and its Transition to Coke, chapter 6: The Production of the Iron Industry"
+year = "2003 (PhD thesis, University of Wolverhampton)"
+place = "Archaeology Data Service, collection arch-405-1"
+url = "https://archaeologydataservice.ac.uk/catalogue/adsdata/arch-405-1/dissemination/pdf/thesis_text/6_Production_of_the_Iron_Industry.pdf"
+read = "2026-12-11"
+
+[[source]]
+id = "scrivenor-1854"
+author = "Harry Scrivenor"
+title = "History of the Iron Trade, from the Earliest Records to the Present Period"
+year = "1854"
+place = "London: Longman, Brown, Green and Longmans; public domain, scanned from Cornell's copy at the Internet Archive"
+url = "https://archive.org/details/cu31924030097517"
+read = "2026-12-11"
+
+[[source]]
+id = "wikipedia-1851-census"
+author = "Wikipedia"
+title = "1851 United Kingdom census"
+year = "read 2026"
+place = "CC BY-SA; the total of England, Wales and Scotland the census recorded"
+url = "https://en.wikipedia.org/wiki/1851_United_Kingdom_census"
+read = "2026-12-11"
+
+[[source]]
+id = "owid-crude"
+author = "Our World in Data, from the Energy Institute (Statistical Review of World Energy 2026)"
+title = "Crude oil prices since 1861, current US dollars a cubic metre"
+year = "read 2026"
+place = "CC BY"
+url = "https://ourworldindata.org/grapher/crude-oil-prices"
+read = "2026-12-11"
+
+# ------------------------------------------------------------------------------------------ working time
+# Matter's month is 208 hours (haul.rs, HOURS_A_MONTH). These lines are what history says; each
+# conversion of a source's days into hours names the one it used. src/rulers.rs reads them with
+# `hours_on` and, for Britain's working year, `working_month_britain`.
+
+[[ruler]]
+key = "day_hewer_ne_england"
+name = "a hewer's shift in the north-east coalfield"
+kind = "working time"
+unit = "hours a shift"
+compared_unit = "hours a shift"
+region = "England: Northumberland and Durham (the Tyne and the Wear)"
+definition = "the hours a hewer worked at the face in a day's shift, as contemporaries reported them"
+measure = ""
+status = "read"
+
+[[ruler.point]]
+year = 1765
+value = 6.5
+source = "galloway-1898"
+at = "p. 283, the French engineer Jars' account of his visit of 1765: at Walker Colliery the men worked six or seven hours out of the twenty-four"
+note = "the middle of six and seven hours"
+
+[[ruler.point]]
+year = 1832
+value = 6.33
+source = "galloway-1898"
+at = "p. 468, the coalowners' committee of March 1832: two thirds of the hewers earned their 4s in six hours, one third in seven; eight hours had always been the customary day's work for a hewer"
+note = "two thirds at 6 h and one third at 7 h; the customary eight hours was the most a hewer was held to, not what he worked"
+
+[[ruler]]
+key = "day_us_coal"
+name = "a coal miner's day in the United States"
+kind = "working time"
+unit = "hours a day"
+compared_unit = "hours a day"
+region = "the United States (the union's agreement, bituminous fields)"
+definition = "the eight-hour day the United Mine Workers won in 1898; the EIA converts its own man-day figures to 1973 at an eight-hour day (Table ES2, note 1)"
+measure = ""
+status = "read"
+
+[[ruler.point]]
+year = 1898
+value = 8.0
+source = "wikipedia-umwa"
+at = "Achievements: an eight-hour work day was gained in 1898"
+
+[[ruler]]
+key = "year_england"
+name = "a man's working year in England"
+kind = "working time"
+unit = "hours a year"
+compared_unit = "hours a year"
+region = "England: London and the North (Northern Assize circuit), men"
+definition = "annual working hours estimated from witnesses' accounts of what they were doing at a time of day, Old Bailey and Northern Assize depositions, weighted by observations"
+measure = ""
+status = "read"
+
+[[ruler.point]]
+year = 1760
+value = 2576.0
+source = "voth-2001"
+at = "Table 5, average (London 2,582, North 2,518)"
+
+[[ruler.point]]
+year = 1800
+value = 3328.0
+source = "voth-2001"
+at = "Table 5, average (London 3,319, North 3,411)"
+
+[[ruler.point]]
+year = 1830
+value = 3356.0
+source = "voth-2001"
+at = "Table 5, average (London 3,367, North 3,294)"
+
+[[ruler]]
+key = "year_uk"
+name = "a full-time worker's year in the United Kingdom"
+kind = "working time"
+unit = "hours a year"
+compared_unit = "hours a year"
+region = "the United Kingdom"
+definition = "annual hours of full-time production workers to 1938 (weeks worked net of days absent, times hours a week); from 1950 total hours worked over workers (Groningen and Conference Board)"
+measure = ""
+status = "read"
+
+[[ruler.point]]
+year = 1870
+value = 2755.0
+source = "huberman-minns-2007"
+at = "Table 3"
+
+[[ruler.point]]
+year = 1900
+value = 2656.0
+source = "huberman-minns-2007"
+at = "Table 3"
+
+[[ruler.point]]
+year = 1950
+value = 2112.0
+source = "huberman-minns-2007"
+at = "Table 3"
+
+[[ruler.point]]
+year = 2000
+value = 1653.0
+source = "huberman-minns-2007"
+at = "Table 3"
+
+[[ruler]]
+key = "day_uk"
+name = "a full-time worker's day in the United Kingdom"
+kind = "working time"
+unit = "hours a day"
+compared_unit = "hours a day"
+region = "the United Kingdom"
+definition = "hours a week of full-time production workers over the days a week the source takes as full time (six days to 1913, five and a half from 1929 to 1950, five from 1960: its note 4)"
+measure = ""
+status = "read"
+
+[[ruler.point]]
+year = 1870
+value = 9.483
+source = "huberman-minns-2007"
+at = "Table 1 (56.9 hours a week) and note 4 (six days)"
+
+[[ruler.point]]
+year = 1900
+value = 9.333
+source = "huberman-minns-2007"
+at = "Table 1 (56.0 hours a week) and note 4 (six days)"
+
+[[ruler.point]]
+year = 1950
+value = 8.309
+source = "huberman-minns-2007"
+at = "Table 1 (45.7 hours a week) and note 4 (five and a half days)"
+
+[[ruler.point]]
+year = 2000
+value = 8.4
+source = "huberman-minns-2007"
+at = "Table 1 (42.0 hours a week, men) and note 4 (five days)"
+
+[[ruler]]
+key = "year_us"
+name = "a full-time worker's year in the United States"
+kind = "working time"
+unit = "hours a year"
+compared_unit = "hours a year"
+region = "the United States"
+definition = "as year_uk"
+measure = ""
+status = "read"
+
+[[ruler.point]]
+year = 1870
+value = 3096.0
+source = "huberman-minns-2007"
+at = "Table 3"
+
+[[ruler.point]]
+year = 1900
+value = 2938.0
+source = "huberman-minns-2007"
+at = "Table 3"
+
+[[ruler.point]]
+year = 1950
+value = 2008.0
+source = "huberman-minns-2007"
+at = "Table 3"
+
+[[ruler.point]]
+year = 2000
+value = 1878.0
+source = "huberman-minns-2007"
+at = "Table 3"
+
+# ------------------------------------------------------------------------------------------ coal's hours a tonne
+
+[[ruler]]
+key = "coal_hours_ne_england"
+name = "coal's hours a tonne at the pit, all mining labour"
+kind = "coal"
+unit = "hewer-days a long ton"
+compared_unit = "h/t"
+factor = 0.98421
+factor_note = "a long ton is 1,016.05 kg, by definition (the source writes s./ton and does not say which ton: the long ton is taken)"
+working_day = "day_hewer_ne_england"
+region = "England: the north-east coalfield (the 1850s share is Britain's)"
+definition = "mining labour's share of costs (Table 6) times the pithead price (Table 1, 'Pithead average', s./ton) over the predicted hewer's day wage (Table 7, d./day): the days of labour a ton paid for, at a hewer's wage"
+measure = "coal_hours_row"
+difference = "a lower bound: every day of labour is priced at the hewer's wage, the best paid at the pit, and turned into hours at the hewer's short shift, while putters, boys and banksmen earned less and worked eleven or twelve hours (Galloway, p. 468). Craftsmen and supplies (26.6 per cent in 1717-59) and capital are left out, as matter's row counts its own hours only. Matter's figure is the chosen row's own hours a tonne of bituminous coal as mined"
+bridge_good = "coal"
+status = "read"
+
+[[ruler.point]]
+year = 1745
+value = 0.6531
+source = "clark-jacks-2006"
+at = "Table 1 (1740s: 2.34 s./ton), Table 6 (1717-59 north-east: mining labour 40.7 per cent), Table 7 (1740s: 17.5 d./day)"
+note = "0.407 x 2.34 x 12 / 17.5; at the hewer's shift of 1765"
+day_year = 1765
+
+[[ruler.point]]
+year = 1805
+value = 0.7229
+source = "clark-jacks-2006"
+at = "Table 1 (1800s: 4.87 s./ton), Table 6 (1800-1830 north-east: 45.4 per cent), Table 7 (1800s: 36.7 d./day)"
+note = "0.454 x 4.87 x 12 / 36.7; the shift between 1765's and 1832's, by straight line"
+
+[[ruler.point]]
+year = 1855
+value = 0.6167
+source = "clark-jacks-2006"
+at = "Table 1 (1850s: 5.29 s./ton), Table 6 (1830-1860 Britain: 51.0 per cent, craftsmen and miners' coal included), Table 7 (1850s: 52.5 d./day)"
+note = "0.510 x 5.29 x 12 / 52.5; at the shift of 1832, the line's last"
+day_year = 1832
+
+[[ruler]]
+key = "coal_hewing_walker_1765"
+name = "coal's hewing hours a tonne, the hewer alone"
+kind = "coal"
+unit = "hewer-hours a long ton"
+compared_unit = "h/t"
+factor = 0.98421
+factor_note = "a long ton is 1,016.05 kg, by definition (20 hundredweight of 112 lb)"
+region = "England: Walker Colliery on the Tyne"
+definition = "a hewer's shift of six or seven hours over what he dug in it: twenty to twenty-five baskets of 6 cwt, commonly"
+measure = "coal_hours_row"
+difference = "hewing alone, with no putting, winding or surface work: far below a whole pit's hours, set beside the row only as its floor"
+status = "read"
+
+[[ruler.point]]
+year = 1765
+value = 0.963
+source = "galloway-1898"
+at = "p. 283 (Jars, 1765): six or seven hours; 15 to 30 baskets of 6 cwt, commonly 20 to 25"
+note = "6.5 h over 22.5 baskets x 6 cwt = 6.75 long tons"
+
+[[ruler]]
+key = "coal_hours_us_bituminous"
+name = "coal's hours a tonne, all employees, bituminous"
+kind = "coal"
+unit = "man-days a short ton"
+compared_unit = "h/t"
+factor = 1.10231
+factor_note = "a short ton is 907.185 kg, by definition"
+working_day = "day_us_coal"
+region = "the United States, bituminous mines"
+definition = "men employed (average number working daily from 1948) times average days worked, over net tons produced: one over the table's net tons a man-day"
+measure = "coal_hours_row"
+difference = "all employees of the mines, underground and on the surface; matter's row is one deposit's mining row"
+bridge_good = "coal"
+status = "read"
+
+[[ruler.point]]
+year = 1900
+value = 0.33557
+source = "nma-bituminous"
+at = "1900: 234 days, 2.98 net tons a man-day (212,316,112 net tons, 304,375 men)"
+note = "1 / 2.98; at the eight-hour day of 1898"
+
+[[ruler.point]]
+year = 1949
+value = 0.15552
+source = "nma-bituminous"
+at = "1949: 157 days, 6.43 net tons a man-day (437,868,036 net tons)"
+note = "1 / 6.43; at the eight-hour day, as the EIA converts its own man-days to 1973"
+
+[[ruler]]
+key = "coal_hours_us_all"
+name = "coal's hours a tonne, all employees, all coal"
+kind = "coal"
+unit = "employee-hours a short ton"
+compared_unit = "h/t"
+factor = 1.10231
+factor_note = "a short ton is 907.185 kg, by definition"
+region = "the United States, all coal mines"
+definition = "production over the labour hours of all mine employees (office workers from 1998); to 1973 reported a day and converted by the EIA at eight hours"
+measure = "coal_hours_row"
+difference = "by 2000 most of it is surface mining of western coal, which matter's deposits do not hold"
+status = "read"
+
+[[ruler.point]]
+year = 1949
+value = 1.3889
+source = "eia-acr-es2"
+at = "1949, Total: 0.72 short tons an employee-hour"
+note = "1 / 0.72"
+
+[[ruler.point]]
+year = 2000
+value = 0.14306
+source = "eia-acr-es2"
+at = "2000, Total: 6.99 short tons an employee-hour"
+note = "1 / 6.99"
+
+[[ruler]]
+key = "coal_hours_us_east_underground"
+name = "coal's hours a tonne, deep mines east of the Mississippi"
+kind = "coal"
+unit = "employee-hours a short ton"
+compared_unit = "h/t"
+factor = 1.10231
+factor_note = "a short ton is 907.185 kg, by definition"
+region = "the United States, underground mines east of the Mississippi"
+definition = "as coal_hours_us_all, underground mines east of the Mississippi"
+measure = "coal_hours_row"
+difference = "deep mining alone, the nearest to a pit of the coal measures"
+status = "read"
+
+[[ruler.point]]
+year = 1949
+value = 1.4706
+source = "eia-acr-es2"
+at = "1949, East of the Mississippi, Underground: 0.68"
+note = "1 / 0.68"
+
+[[ruler.point]]
+year = 2000
+value = 0.24096
+source = "eia-acr-es2"
+at = "2000, East of the Mississippi, Underground: 4.15"
+note = "1 / 4.15"
+
+[[ruler]]
+key = "coal_hours_uk_1900"
+name = "coal's hours a tonne, all employment"
+kind = "coal"
+unit = "h/t"
+compared_unit = "h/t"
+region = "the United Kingdom"
+definition = "employment over output, 1893-1902 decade averages: 207 million tonnes and 692 thousand people, 299 tonnes a person a year, at the hours of a full-time worker's year"
+measure = "coal_hours_row"
+status = "estimated"
+why = "estimated, because no open source read in this sitting gives the British miner's working year about 1900: the year of all full-time production workers (year_uk, 2,656 hours) is used, and miners worked fewer days and shorter shifts, so this overstates the hours"
+
+[[ruler.point]]
+year = 1900
+value = 8.88
+source = "uk-coal-1853"
+at = "Coal Production, 1893-1902: total output 207 Mt, employment 692 thousand"
+note = "2,656 h (huberman-minns-2007, Table 3, 1900) x 0.692 / 207"
+also = ["huberman-minns-2007"]
+
+# ------------------------------------------------------------------------------------------ metals a head
+
+[[ruler]]
+key = "steel_kg_us"
+name = "steel used, kg a head"
+kind = "metals"
+unit = "kg a head"
+compared_unit = "kg a head"
+region = "the United States"
+definition = "apparent consumption of steel (shipments plus imports less exports and stock changes), metric tons, over the census's people"
+measure = "steel_kg"
+difference = "history's is all steel used, capital goods and machines among them; matter's counts the steel built into what the basket and the services ask for, which leaves out most of the capital stock"
+status = "read"
+
+[[ruler.point]]
+year = 1900
+value = 124.5
+source = "usgs-ds140-iron-steel"
+at = "Steel statistics, 1900: apparent consumption 9,490,000 t; people 76,212,168 (wikipedia-us-census)"
+also = ["wikipedia-us-census"]
+
+[[ruler.point]]
+year = 1950
+value = 477.1
+source = "usgs-ds140-iron-steel"
+at = "Steel statistics, 1950: apparent consumption 71,900,000 t; people 150,697,361 (wikipedia-us-census)"
+also = ["wikipedia-us-census"]
+
+[[ruler.point]]
+year = 2000
+value = 426.4
+source = "usgs-ds140-iron-steel"
+at = "Steel statistics, 2000: apparent consumption 120,000,000 t; people 281,421,906 (wikipedia-us-census)"
+also = ["wikipedia-us-census"]
+
+[[ruler]]
+key = "iron_steel_kg_us"
+name = "pig iron used, kg a head (iron and steel from ore)"
+kind = "metals"
+unit = "kg a head"
+compared_unit = "kg a head"
+region = "the United States"
+definition = "apparent consumption of pig iron, metric tons, over the census's people: the iron smelted from ore that went into castings, wrought iron and steel"
+measure = "iron_steel_kg"
+difference = "history's counts the iron smelted from ore, and leaves out steel made from scrap (much of it by 1950, most by 2000); matter's counts iron and steel built into the basket's goods"
+status = "read"
+
+[[ruler.point]]
+year = 1900
+value = 170.6
+source = "usgs-ds140-iron-steel"
+at = "Pig iron statistics, 1900: apparent consumption 13,000,000 t; people 76,212,168 (wikipedia-us-census)"
+also = ["wikipedia-us-census"]
+
+[[ruler.point]]
+year = 1950
+value = 393.5
+source = "usgs-ds140-iron-steel"
+at = "Pig iron statistics, 1950: apparent consumption 59,300,000 t; people 150,697,361 (wikipedia-us-census)"
+also = ["wikipedia-us-census"]
+
+[[ruler.point]]
+year = 2000
+value = 187.6
+source = "usgs-ds140-iron-steel"
+at = "Pig iron statistics, 2000: apparent consumption 52,800,000 t; people 281,421,906 (wikipedia-us-census)"
+also = ["wikipedia-us-census"]
+
+[[ruler]]
+key = "iron_kg_britain_1788"
+name = "pig iron made, kg a head"
+kind = "metals"
+unit = "long tons"
+compared_unit = "long tons"
+region = "England and Wales, with two Scottish furnaces"
+definition = "pig iron made in 1788: 14,200 tons of charcoal pig and 48,200 of coke pig"
+measure = "iron_steel_kg"
+status = "estimated"
+why = "estimated, because the people of 1788 were not read from an open source in this sitting, so the tonnage cannot be put a head; the tonnage alone is printed"
+
+[[ruler.point]]
+year = 1788
+value = 62400.0
+source = "king-thesis"
+at = "p. 211 (charcoal pig 14,200 tons in 1788, after Scrivenor 1841) and p. 213 (coke pig 48,200 tons in 1788)"
+
+[[ruler]]
+key = "pig_iron_tons_gb"
+name = "pig iron made, tons a year"
+kind = "metals"
+unit = "long tons"
+compared_unit = "long tons"
+region = "Great Britain (1740: England and Wales, charcoal iron)"
+definition = "pig iron made in a year, from the returns and statements Scrivenor collected"
+measure = "iron_steel_kg"
+status = "estimated"
+why = "estimated, because the people of these years (none a census year) were not read from an open source in this sitting, so the tonnage is not put a head; the tonnage alone is printed. The 1788 figure differs from King's 62,400 (iron_kg_britain_1788), who takes the 1788 list to overstate"
+
+[[ruler.point]]
+year = 1740
+value = 17350.0
+source = "scrivenor-1854"
+at = "pp. 136-137, the table of make 1740 to 1830 (1740: fifty-nine furnaces in England and Wales, before pit-coal)"
+
+[[ruler.point]]
+year = 1788
+value = 68300.0
+source = "scrivenor-1854"
+at = "pp. 136-137 (1788: 61,300 in England and Wales, 7,000 in Scotland)"
+
+[[ruler.point]]
+year = 1796
+value = 125079.0
+source = "scrivenor-1854"
+at = "pp. 136-137"
+
+[[ruler.point]]
+year = 1806
+value = 258206.0
+source = "scrivenor-1854"
+at = "pp. 136-137"
+
+[[ruler.point]]
+year = 1830
+value = 678417.0
+source = "scrivenor-1854"
+at = "pp. 136-137 (England and South Wales 615,917, North Wales 25,000, Scotland 37,500)"
+
+[[ruler.point]]
+year = 1840
+value = 1396400.0
+source = "scrivenor-1854"
+at = "the account of 1840 (the make rose to 1,396,400 tons, mostly in Scotland)"
+
+[[ruler]]
+key = "pig_iron_kg_gb_1852"
+name = "pig iron made, kg a head"
+kind = "metals"
+unit = "kg a head"
+compared_unit = "kg a head"
+region = "Great Britain"
+definition = "pig iron made in 1852 (Braithwaite Poole's statistics of commerce), long tons of 1,016.05 kg by definition, over the people of Great Britain at the census of 1851, a year before"
+measure = "iron_steel_kg"
+difference = "history's is all pig iron made, a third or more of it exported as pig, bar and rails; matter's counts iron and steel built into the region's own basket; and the people are 1851's, a year short of the make's (about one per cent more people in 1852)"
+status = "read"
+
+[[ruler.point]]
+year = 1852
+value = 129.93
+source = "scrivenor-1854"
+also = ["wikipedia-1851-census"]
+at = "p. 302, the make of 1852 by district: 2,701,000 tons; people 21,121,967 (England, Wales and Scotland, the census of 1851)"
+note = "2,701,000 x 1,016.05 kg / 21,121,967"
+
+[[ruler]]
+key = "copper_kg_us"
+name = "copper used, kg a head"
+kind = "metals"
+unit = "kg a head"
+compared_unit = "kg a head"
+region = "the United States"
+definition = "apparent consumption of copper, metric tons of copper content, over the census's people"
+measure = "copper_kg"
+difference = "history's is all copper used, wire for the grid and machines among it; matter's counts copper, and the copper in brass and bronze, built into the basket's goods"
+status = "read"
+
+[[ruler.point]]
+year = 1900
+value = 2.178
+source = "usgs-ds140-copper"
+at = "1900: apparent consumption 166,000 t; people 76,212,168 (wikipedia-us-census)"
+also = ["wikipedia-us-census"]
+
+[[ruler.point]]
+year = 1950
+value = 8.892
+source = "usgs-ds140-copper"
+at = "1950: apparent consumption 1,340,000 t; people 150,697,361 (wikipedia-us-census)"
+also = ["wikipedia-us-census"]
+
+[[ruler.point]]
+year = 2000
+value = 10.98
+source = "usgs-ds140-copper"
+at = "2000: apparent consumption 3,090,000 t; people 281,421,906 (wikipedia-us-census)"
+also = ["wikipedia-us-census"]
+
+[[ruler]]
+key = "aluminium_kg_us"
+name = "aluminium used, kg a head"
+kind = "metals"
+unit = "kg a head"
+compared_unit = "kg a head"
+region = "the United States"
+definition = "apparent consumption of aluminium, metric tons of aluminium content, over the census's people"
+measure = "aluminium_kg"
+difference = "as copper_kg_us"
+status = "read"
+
+[[ruler.point]]
+year = 1900
+value = 0.0302
+source = "usgs-ds140-aluminum"
+at = "1900: apparent consumption 2,300 t; people 76,212,168 (wikipedia-us-census)"
+also = ["wikipedia-us-census"]
+
+[[ruler.point]]
+year = 1950
+value = 5.780
+source = "usgs-ds140-aluminum"
+at = "1950: apparent consumption 871,000 t; people 150,697,361 (wikipedia-us-census)"
+also = ["wikipedia-us-census"]
+
+[[ruler.point]]
+year = 2000
+value = 24.48
+source = "usgs-ds140-aluminum"
+at = "2000: apparent consumption 6,890,000 t; people 281,421,906 (wikipedia-us-census)"
+also = ["wikipedia-us-census"]
+
+[[ruler]]
+key = "charcoal_iron_share_ew"
+name = "charcoal's share of pig iron"
+kind = "metals"
+unit = "share"
+compared_unit = "share"
+region = "England and Wales, with two Scottish furnaces"
+definition = "charcoal pig over all pig iron made, by weight"
+measure = "charcoal_iron_share"
+difference = "matter's is charcoal's share of the carbon made for furnaces (charcoal and coke), as the menu smelts iron with carbon from either"
+status = "read"
+
+[[ruler.point]]
+year = 1788
+value = 0.2276
+source = "king-thesis"
+at = "pp. 211 and 213: 14,200 tons of charcoal pig and 48,200 tons of coke pig in 1788"
+note = "14,200 / 62,400"
+
+[[ruler]]
+key = "iron_hull_share"
+name = "iron and steel's share of ships built"
+kind = "ships"
+unit = "share"
+compared_unit = "share"
+region = "Great Britain"
+definition = "iron and steel ships' share of the tonnage built"
+measure = "iron_hull_share"
+status = "unchecked"
+why = "unchecked: no open table of ships built by hull material was opened in this sitting; the run's round figures it replaces had no source"
+
+[[ruler]]
+key = "iron_steel_kg_britain"
+name = "iron and steel made, kg a head, 1750 to 2000"
+kind = "metals"
+unit = "kg a head"
+compared_unit = "kg a head"
+region = "Great Britain"
+definition = "pig iron and crude steel made by decade, over the people"
+measure = "iron_steel_kg"
+status = "unchecked"
+why = "unchecked: Mitchell's British Historical Statistics is not open, and no open witness of Britain's iron and steel a head by decade was found in this sitting; what was read is 1852's pig iron a head (pig_iron_kg_gb_1852) and the tonnages of 1740 to 1840 (pig_iron_tons_gb, iron_kg_britain_1788)"
+
+# ------------------------------------------------------------------------------------------ energy
+
+[[ruler]]
+key = "energy_gj_ew"
+name = "energy a head"
+kind = "energy"
+unit = "GJ a head a year"
+compared_unit = "GJ a head a year"
+region = "England and Wales"
+definition = "per capita consumption of all carriers: food for people, fodder for draught animals, firewood, wind, water, coal, oil, gas and primary electricity, at their energy content"
+measure = "energy_gj"
+difference = "history's counts the food and fodder that muscle burns, and fuel at its heat; matter's counts muscle's work (a few per cent of its food) and fuel at its heat, and electricity from water, wind and sun as the electricity itself, so matter's is lower where muscle and firewood matter most"
+status = "read"
+
+[[ruler.point]]
+year = 1750
+value = 35.3
+source = "warde-2007"
+at = "Appendix I, part 3, per capita consumption (GJ), 1750"
+
+[[ruler.point]]
+year = 1800
+value = 50.8
+source = "warde-2007"
+at = "Appendix I, part 3, 1800 (Table 7's 37,740 kcal a head a day would be 57.6 GJ; the appendix's own figure is used)"
+
+[[ruler.point]]
+year = 1850
+value = 91.3
+source = "warde-2007"
+at = "Appendix I, part 3, 1850"
+
+[[ruler.point]]
+year = 1870
+value = 122.4
+source = "warde-2007"
+at = "Appendix I, part 3, 1870"
+
+[[ruler.point]]
+year = 1900
+value = 151.7
+source = "warde-2007"
+at = "Appendix I, part 3, 1900"
+
+[[ruler.point]]
+year = 1950
+value = 140.4
+source = "warde-2007"
+at = "Appendix I, part 3, 1950"
+
+[[ruler.point]]
+year = 2000
+value = 208.0
+source = "warde-2007"
+at = "Appendix I, part 3, 2000"
+
+[[ruler]]
+key = "coal_share_ew"
+name = "coal's share of energy"
+kind = "energy mix"
+unit = "share"
+compared_unit = "share"
+region = "England and Wales"
+definition = "coal's share of all energy consumed, food and fodder among it"
+measure = "coal_share"
+difference = "as energy_gj_ew: history's total holds food and fodder, matter's holds muscle's work"
+status = "read"
+
+[[ruler.point]]
+year = 1750
+value = 0.588
+source = "warde-2007"
+at = "Appendix I, part 2, 1750"
+
+[[ruler.point]]
+year = 1800
+value = 0.770
+source = "warde-2007"
+at = "Appendix I, part 2, 1800"
+
+[[ruler.point]]
+year = 1850
+value = 0.914
+source = "warde-2007"
+at = "Appendix I, part 2, 1850"
+
+[[ruler.point]]
+year = 1870
+value = 0.939
+source = "warde-2007"
+at = "Appendix I, part 2, 1870"
+
+[[ruler.point]]
+year = 1900
+value = 0.952
+source = "warde-2007"
+at = "Appendix I, part 2, 1900"
+
+[[ruler.point]]
+year = 1950
+value = 0.855
+source = "warde-2007"
+at = "Appendix I, part 2, 1950"
+
+[[ruler.point]]
+year = 1970
+value = 0.470
+source = "warde-2007"
+at = "Appendix I, part 2, 1970"
+
+[[ruler.point]]
+year = 2000
+value = 0.104
+source = "warde-2007"
+at = "Appendix I, part 2, 2000"
+
+[[ruler]]
+key = "oil_share_ew"
+name = "oil's share of energy"
+kind = "energy mix"
+unit = "share"
+compared_unit = "share"
+region = "England and Wales"
+definition = "oil's share of all energy consumed, food and fodder among it"
+measure = "oil_share"
+difference = "as coal_share_ew"
+status = "read"
+
+[[ruler.point]]
+year = 1870
+value = 0.00037
+source = "warde-2007"
+at = "Appendix I, part 1, 1870: oil 1.0 PJ of 2,685.9"
+note = "1.0 / 2,685.9"
+
+[[ruler.point]]
+year = 1950
+value = 0.116
+source = "warde-2007"
+at = "Appendix I, part 2, 1950"
+
+[[ruler.point]]
+year = 1970
+value = 0.461
+source = "warde-2007"
+at = "Appendix I, part 2, 1970"
+
+[[ruler.point]]
+year = 2000
+value = 0.420
+source = "warde-2007"
+at = "Appendix I, part 2, 2000"
+
+[[ruler]]
+key = "muscle_share_ew_1870"
+name = "muscle's share of energy"
+kind = "energy mix"
+unit = "share"
+compared_unit = "share"
+region = "England and Wales"
+definition = "food for people and fodder for draught animals, as a share of all energy consumed"
+measure = "muscle_share"
+difference = "history's counts the food and fodder eaten; matter's the work men and horses give, a few per cent of it, so matter's share is bound to be far lower"
+status = "read"
+
+[[ruler.point]]
+year = 1870
+value = 0.0497
+source = "warde-2007"
+at = "Appendix I, part 1, 1870: draught livestock 56.4 PJ and population 77.0 PJ of 2,685.9"
+note = "(56.4 + 77.0) / 2,685.9"
+
+[[ruler]]
+key = "coal_share_fuels_us"
+name = "coal's share of fuel and hydroelectricity"
+kind = "energy mix"
+unit = "share"
+compared_unit = "share"
+region = "the United States"
+definition = "coal's share of primary energy as the EIA counts it before 1949: coal, natural gas, petroleum, hydroelectricity and fuelwood (no muscle, wind or water mills)"
+measure = "coal_share_of_fuels"
+difference = "matter's is coal's share of heat from burning (coal, wood and peat, oil, gas): it leaves out hydroelectricity, a hundredth of the EIA's 1900 total"
+status = "read"
+
+[[ruler.point]]
+year = 1870
+value = 0.2652
+source = "eia-us-1635-1945"
+at = "1870: coal 1.048, petroleum 0.011, wood 2.893, total 3.952 quadrillion Btu"
+note = "1.048 / 3.952"
+
+[[ruler.point]]
+year = 1900
+value = 0.7319
+source = "eia-us-1635-1945"
+at = "1900: coal 6.841, natural gas 0.252, petroleum 0.229, hydroelectric 0.010, wood 2.015, total 9.347"
+note = "6.841 / 9.347"
+
+[[ruler]]
+key = "wood_share_fuels_us"
+name = "wood's share of fuel and hydroelectricity"
+kind = "energy mix"
+unit = "share"
+compared_unit = "share"
+region = "the United States"
+definition = "fuelwood's share of primary energy as the EIA counts it before 1949"
+measure = "wood_share_of_fuels"
+difference = "as coal_share_fuels_us; matter's wood and peat"
+status = "read"
+
+[[ruler.point]]
+year = 1870
+value = 0.7320
+source = "eia-us-1635-1945"
+at = "1870: wood 2.893 of 3.952"
+note = "2.893 / 3.952"
+
+[[ruler.point]]
+year = 1900
+value = 0.2156
+source = "eia-us-1635-1945"
+at = "1900: wood 2.015 of 9.347"
+note = "2.015 / 9.347"
+
+[[ruler]]
+key = "oil_share_fuels_us"
+name = "oil's share of fuel and hydroelectricity"
+kind = "energy mix"
+unit = "share"
+compared_unit = "share"
+region = "the United States"
+definition = "petroleum's share of primary energy as the EIA counts it before 1949"
+measure = "oil_share_of_fuels"
+difference = "as coal_share_fuels_us"
+status = "read"
+
+[[ruler.point]]
+year = 1870
+value = 0.00278
+source = "eia-us-1635-1945"
+at = "1870: petroleum 0.011 of 3.952"
+note = "0.011 / 3.952"
+
+[[ruler.point]]
+year = 1900
+value = 0.0245
+source = "eia-us-1635-1945"
+at = "1900: petroleum 0.229 of 9.347"
+note = "0.229 / 9.347"
+
+# ------------------------------------------------------------------------------------------ oil against coal at the source
+
+[[ruler]]
+key = "crude_price_us"
+name = "crude oil's price"
+kind = "prices"
+unit = "US dollars a barrel"
+compared_unit = "US dollars a barrel"
+region = "the United States (the Energy Institute's series to 1944 is the US average)"
+definition = "crude oil's price, current dollars"
+measure = ""
+status = "read"
+
+[[ruler.point]]
+year = 1870
+value = 3.86
+source = "owid-crude"
+at = "1870: 24.2786 dollars a cubic metre"
+note = "24.2786 x 0.158987: a barrel is 0.158987 cubic metres, by definition"
+
+[[ruler.point]]
+year = 1900
+value = 1.19
+source = "owid-crude"
+at = "1900: 7.4849 dollars a cubic metre"
+note = "7.4849 x 0.158987: a barrel is 0.158987 cubic metres, by definition"
+
+[[ruler]]
+key = "coal_price_us"
+name = "bituminous coal's price at the mine"
+kind = "prices"
+unit = "US dollars a short ton"
+compared_unit = "US dollars a short ton"
+region = "the United States, bituminous mines"
+definition = "value over production at the mine, selling expense excluded"
+measure = ""
+status = "read"
+
+[[ruler.point]]
+year = 1900
+value = 1.04
+source = "nma-bituminous"
+at = "1900: average value a ton 1.04 dollars (220,930,313 over 212,316,112 net tons)"
+
+[[ruler]]
+key = "oil_over_coal_gj_us"
+name = "oil against coal at the source, a GJ"
+kind = "prices"
+unit = "ratio"
+compared_unit = "ratio"
+region = "the United States"
+definition = "crude oil's price a GJ over bituminous coal's at the mine a GJ, 1870 and 1900"
+measure = "oil_over_coal_gj"
+status = "unchecked"
+why = "unchecked: the prices are read (crude_price_us, coal_price_us, 1900 only for coal), but neither the heat of a barrel of crude nor of a short ton of bituminous coal in 1900 was read from an open source in this sitting, and no open price of coal at the mine in 1870 was found"
+
+# ------------------------------------------------------------------------------------------ the bridge's goods
+# The bridge's sixteen goods less services (examples/core_bridge.rs, counterpart). Coal has its rulers
+# above (bituminous coal as mined, the counterpart's ore); the two marked `bridge_good = "coal"` are
+# the bridge's column of history, the nearer in year to each of its dates (1750, 1900). The rest found no open source in this
+# sitting and are listed here so that the page can say so.
+
+[[ruler]]
+key = "bridge_goods_other"
+name = "hours a unit of grain, wool, timber, stone, clay, iron ore, charcoal, iron, steel, tools, cloth, bricks, machinery and rails"
+kind = "bridge"
+unit = "h/t"
+compared_unit = "h/t"
+region = "England about 1750 and 1900"
+definition = "the hours to make a tonne of each, near 1750 and near 1900"
+measure = ""
+status = "unchecked"
+why = "unchecked: no open source of hours a unit for these goods was opened in this sitting; coal alone has rulers (coal_hours_*)"

@@ -126,7 +126,8 @@ since it is not the book. A pension share set by hand where the book has no age 
 | name | game | what it is |
 |---|---|---|
 | `state.enabled` | on | the switch; fixed when the island is made (`params::Rule::AT_START`) |
-| `state.book` | `default` | the book of acts (`default` or `none`) |
+| `state.book` | `default` | the book of acts (`default`, `none` or `history`, "History's book" below); chosen as the run begins and fixed then |
+| `state.book_file` | empty | a book in `data/book.toml`'s form read in its place under `history`; left out of params.json while empty |
 | `state.reserve_months` | 2 | the months of its own spending the treasury means to hold |
 | `state.rate_cap` | 0.5 | the highest rate on pay; past it the programmes are cut |
 | `state.year_room` | 0.15 | how far a programme may grow toward its law in a year, as a share of the law |
@@ -200,7 +201,7 @@ Without the purse the years of school stand at 4.98 to 4.99 from 1950.
 
 ## In the viewer
 
-The island half of the Markets panel ends with "The state's purse" from 1900: the rate on pay, schools and
+The island half of the Markets panel ends with "The state's purse" from the run's first act (1900 until 11 December 2026): the rate on pay, schools and
 pensions over income as three lines on one scale, their figures in the year on the clock, and the months the
 treasury holds (`crates/isostate-viewer/src/purse_chart.rs`). The Rules tab pins the three chips at its head,
 in plain words. The acts are news, under "The state".
@@ -309,6 +310,185 @@ when it reads the run. A drawing of its own is a later piece of art.
 in Britain (about 0.004 of income against 0.01). The intake is reckoned from the ages' rows, a reckoning
 beneath the played people. A student counts as having been at the intake, so the share who have been leads
 the degrees held by three years. The second university is founded by date, not by need.
+
+## History's book (`state.book = "history"`)
+
+Added on 11 December 2026, asleep: a third value of `state.book`, beside `default` and `none`, chosen as the
+run begins and fixed then. Under the game's rules the book stays `default`, and the game is what it was to
+the digit. It is step 4's fifth stage in docs/BACKLOG.md, "The order of work toward a stable core".
+
+The default book meets its acts on a date (none before 1900) and on conditions of the island's (the towns'
+share of the people, the old's share, baskets a head). Played without the date those conditions are met in
+the 1760s to 1790s, so the date was the whole rule, and the conditions stood in for causes the game does not
+have: the franchise, the parties, what voters asked of a state. History's book puts the date in the open. Each
+act is a line of data with the year it came in force, what it set, its name and country, and the source its
+year and values were read from: one table for each start, in `data/book.toml`.
+
+- **The settled island reads England's acts** (England and Wales where an act covered both, and the United
+  Kingdom's where it did).
+- **The colony at landfall reads New Zealand's.** New Zealand has one national series of acts from the 1870s and
+  was a colony of land settlement, as landfall is. Settler colonies came to schools and pensions before
+  England did, so on England's dates the colony would be one that history did not have.
+
+### What a line means in the game
+
+Written on 11 December 2026 before any source was read for a year or a value, so that what history says is
+read into a meaning fixed beforehand, not the meaning fitted to what was found.
+
+A line is met at the close of the year before its year, so that its act is in force from the January of its
+year, and in no other year. No fact of the island is read to meet it. A line dated at or before the run's first
+year is met at the close of the first year. The chips (`state.school_years`, `state.pension_age`,
+`state.pension_share`) still stand over the book from the year they are set.
+
+- **Schools.** The treasury pays for every child's schooling from five to a leaving age, and every child of
+  those ages is at school. A line gives the leaving age; the game's years of school are the leaving age less
+  five (`purse::SCHOOL_FROM`). No rule is added for the age school starts: the game starts every child at five.
+  Where compulsion and free schooling came apart, as in England, where attendance was made compulsory some
+  years before the fees went, the game's act is compulsion's. The game's law is the years every child of a
+  cohort spends at school, which is what the people's births and the cohort's years of school read; who paid
+  the last of the cost, the treasury or the parent's few pence, is a split the game does not make, since its
+  treasury pays for every pupil. A line is the act in force that changes the leaving age, in the year the new
+  age came in force; an act that set an age and was put off is a line in the year its age came in.
+- **Pension.** Everyone of an age or more is paid a share of their town's wage. A line gives the age and the
+  share. The share is the act's full sum for one person over a wage of the same year, from one series named
+  before its numbers are read: the average weekly earnings of a man in full-time work in the country of the
+  act. The game's town wage is what one hand is paid in its town, the same for the works, the land and the
+  carting, for work that asks no long training: it stands for the ordinary wage of a man in work, not for a
+  household's income. Where the act tested means (England's first pension, New Zealand's), the game pays all
+  of the age, and adds no test of means: the island's people have no means of their own apart from their
+  town's purse. The game's people are not counted by sex, so where men and women had different ages, the line
+  takes the men's, the age of the act's main pension. Where two pensions stood side by side (a pension by
+  insurance at one age beside the old pension at another), the line is the one that reached most of the old.
+- **Roads.** The act that bound a public body, a county or a district, to keep the main roads out of its rates.
+  From its year the island's made roads and turnpikes are kept whatever their traffic (`lorry.keep`). One line
+  a start: the first act that bound such bodies across the whole country.
+- **University.** The game founds its first university in the seat and its second in the largest other town.
+  The rule for which of history's foundings stand for them: the first two universities of the country founded
+  after 1750 that taught students, each by the year its teaching began, wherever they stood; the game places
+  them by its own rule. England's universities older than 1750 are not lines: the island of 1750 has none.
+- **Which acts get a line.** Each act in force from 1750 to 2050 that changes a law's kind, age, years or
+  share, and not each uprating of a sum. An act that is already law and comes in force after 2025 is a line,
+  and is marked so. No act is guessed: what has been proposed and not passed is not a line. A line whose year
+  or values could not be read from a source opened when the table was written is kept in the file as a
+  comment marked "unchecked, from memory", and is not played.
+
+*What the sources allowed, against what was written above.* The wage was to be one series, the average weekly
+earnings of a man in full-time work; no such series could be opened for all the acts' years, so each pension
+line names the figure it was set against: England's 1909 pension over the median weekly earnings of adult men
+in the wage census of 1906 (27.75 shillings), the enquiry nearest the act; the 1948 pension over the mean
+earnings of full-time manual men in manufacturing in October 1948 (£7.17, from a written answer in Hansard);
+New Zealand's 1898 pension at "about one third of the 1900 average wage", as the University of Auckland's
+history of it puts it. The three shares stand, the first two at 0.180 and 0.181, the colony's at 0.333.
+
+### The table
+
+`data/book.toml`, built into the program (`purse::history::BOOK_TOML`, read with `include_str!` as
+`abroad::HISTORY_TOML` is) and read only under `state.book = "history"`. A world lays its own file in its place
+with `state.book_file` ([../worlds/for-the-core.md](../worlds/for-the-core.md), part 3). Each line is a
+`[[settled]]` or `[[landfall]]` table: `kind`, `year` (in force), the values (`leaving_age`; `age` and `share`,
+a line that moves the age alone keeping the share in force), `act`, `country`, `source`, and `coming = true` for
+an act already law that comes in force after 2025. A line without a source, a schools line without its leaving
+age or a pension line without its age is refused by name as the run begins. Every year and value was read on
+11 December 2026 from the source named on its line, before any island was played with it.
+
+| start | year | act | what it sets in the game |
+|---|---|---|---|
+| settled | 1828 | London University (University College) opens | the first university, in the seat |
+| settled | 1833 | University of Durham opens | the second, in the largest other town |
+| settled | 1881 | Elementary Education Act 1880 | school to 10: 5 years |
+| settled | 1889 | Local Government Act 1888 | made roads kept |
+| settled | 1893 | Elementary Education (School Attendance) Act 1893 | school to 11: 6 years |
+| settled | 1899 | Elementary Education (School Attendance) Act 1893 Amendment Act 1899 | school to 12: 7 years |
+| settled | 1909 | Old Age Pensions Act 1908 | a pension at 70, 0.180 of the wage |
+| settled | 1921 | Education Act 1918 (in force by the Education Act 1921) | school to 14: 9 years |
+| settled | 1947 | Education Act 1944 | school to 15: 10 years |
+| settled | 1948 | National Insurance Act 1946 | the pension at 65, 0.181 of the wage |
+| settled | 1972 | Raising of the School Leaving Age Order 1972 | school to 16: 11 years |
+| settled | 2020 | Pensions Act 2011 | the pension at 66 |
+| settled | 2028 | Pensions Act 2014 (coming) | the pension at 67 |
+| settled | 2046 | Pensions Act 2007 (coming) | the pension at 68 |
+| landfall | 1871 | University of Otago opens | the first university, in the seat |
+| landfall | 1874 | Canterbury College opens | the second |
+| landfall | 1878 | Education Act 1877 | school to 13: 8 years |
+| landfall | 1898 | Old-age Pensions Act 1898 | a pension at 65, 0.333 of the wage |
+| landfall | 1944 | the leaving age raised to fifteen | school to 15: 10 years |
+| landfall | 1989 | Education Act 1989 | school to 16: 11 years |
+
+Not lines of the game's kind, by the rules above: England's free schooling of 1891 (the game's act is
+compulsion's); the contributory pension at 65 of the 1925 Act, from 1928 (beside it the pension at 70 reached
+more of the old: in 1932 some 0.70 million drew the first at 65 to 70 and 1.53 million the second over 70, figures of the American Committee on Economic Security as a search gave them, not opened), so
+the age stays 70 to 1948; the new state pension of 2016 (in its first years it reached only the newly old); and
+the duty of 2008 to stay in education or training to 18 (it may be met part time beside a job).
+
+**Unchecked, from memory, and not played** (each a comment in the file, for a later sitting with sources that
+open): England's pension raised to ten shillings in 1919; New Zealand's school to 14 in 1901; the colony's act for
+main roads (the Counties Act 1876, or the Main Highways Act 1922, in force 1924), so that at landfall made roads
+are never kept by the book; New Zealand's pensions of 1938 (an age benefit at 60 tested on means, beside a small
+superannuation at 65 for all), 1977 (national superannuation at 60) and the age raised again to 65 from 1992 to
+2001. The New Zealand sites (Te Ara, NZHistory, NZLII, legislation.govt.nz) refused the reader that day, which is
+why the colony's table is thinner.
+
+### How it is played
+
+- **The acts** (`purse::close_year`): each line comes in force in its year, met at the close of the year before,
+  and in no other year; nothing of the island's is read, nor `book::FROM` or `state.book_from`. The law in force
+  is the last line of each kind met. The default book's constants (`GENERATION`, `SCHOOLS_TOWNS`, `PENSION_OLD`,
+  `PENSION_RICH`, `SCHOOL_STEPS`, `PENSION_FIRST`, `PENSION_LATER`) are not read; they stay in the code while the
+  stage sleeps, and the move deletes them. A pension share set by hand with no line's age yet is paid from the
+  table's first pension age.
+- **The seat** is chosen when the first line comes in force, whatever its kind: on the settled island that is
+  the first university's, in 1827 (the close before 1828).
+- **The universities** (`university::close_year`) are the table's lines: the first in the seat, each later one
+  in the largest town without one. `FIRST_AFTER` and `SECOND_AFTER` are not read. The share of a cohort it takes
+  is still `university::book::SHARE`, history's series for a country of Britain's institutions, which stands at
+  its 1900 value before 1900, so a founding before 1900 takes 0.012; the colony reads Britain's share meanwhile.
+  Moving the share into data, with New Zealand's own series for the colony, is for later.
+- **The roads** (`lorry::keeping`): made roads and turnpikes are kept from the year of the start's roads line,
+  read from the table whether or not the purse is on; `lorry.keep_from` and `lorry.from_motor` are not read. With
+  no roads line they are never kept by the book. **Trunk roads** (`highways::yearly`) have no year:
+  `highways.trunk_from` and `lorry.from_motor` are not read, and a trunk road is put in hand wherever it pays out
+  of the purse, as the rule prices it.
+- **The news** names the act as it was called, with its country and year ("Old Age Pensions Act 1908 (United
+  Kingdom, 1909)"), and says what it does in the game's words: the years of school paid, the pension's age and
+  share, main roads kept. A founding's news says which of history's foundings it stands for. No cause the game
+  does not have is given.
+- **The facts** `state_act_schools_Y` and `state_act_pension_A` follow the table: one for each years of school
+  and each pension age the start's table gives, the year it came in force.
+- **The chart** in the Markets panel begins at the run's first act, the first year the rate on pay is above
+  nothing, under either book.
+
+### What it does, measured on 11 December 2026
+
+Asleep, it moves nothing: the gate's eight areas on both starts to 2050 (`sweep --seeds gate --start
+settled,landfall --end-year 2050 --standing`) give the same 4,836 and 4,846 facts as main to the digit, and
+`params.json` is the same byte for byte. Under `--set state.book=history`, the same sweep against main, the means
+of the eight areas:
+
+| | settled, main | settled, history | colony, main | colony, history |
+|---|---:|---:|---:|---:|
+| the seat chosen | 1900.6 | 1827 | 1900 | 1870 |
+| first university, second | 1908.6, 1958.6 | 1828, 1833 | 1905, 1955 | 1871, 1874 |
+| first paid from the purse | 1901.6 | 1881 | 1901 | 1878 |
+| the first pension | 1903.8 (70) | 1909 (70) | 1941.2 (70) | 1898 (65) |
+| made roads kept from | 1901 | 1889 | 1901 | never |
+| first trunk road | 1950.4 | 1892.6 | 1940 | 1912.4 |
+| the rate on pay, 1850 to 1899 / in 1899 | 0 / 0 | 0.009 / 0.034 | 0 / 0 | 0.018 / 0.081 |
+| the rate on pay, 1950 / 2000 / 2050 | 0.064 / 0.125 / 0.174 | 0.066 / 0.105 / 0.115 | 0.053 / 0.122 / 0.178 | 0.096 / 0.162 / 0.261 |
+| children a woman, 1900 / 1950 | 4.00 / 2.34 | 3.82 / 1.91 | 4.71 / 2.32 | 3.70 / 2.42 |
+| years of school, 1900 / 1950 / 2000 | 3.67 / 7.06 / 11.2 | 4.01 / 8.40 / 11.0 | 3.02 / 7.14 / 11.0 | 4.75 / 7.63 / 10.1 |
+| people, 1950 / 2050 | 696k / 539k | 584k / 398k | 1.06m / 1.10m | 783k / 910k |
+
+Before 1900 the rate on pay is the universities' (from 1828 on the settled island) and the trunk roads', which
+have no year now and are put in hand out of the purse as soon as they pay (the colony's purse first paid for
+road-making in 1844, on one area), then the schools' from the first schools act. Schooling paid earlier lowers the births a generation sooner,
+and the islands are smaller by 1950 for it; the pension at 65 from 1898 and the later school-leaving ages make the
+colony's rate the highest of the four by 2050, and England's late pension ages make the settled island's the
+lowest. Of the checks, the written check goes from 14 to 13 of 29 on the settled island (the second town over
+the first in 1900, 0.64 to 0.66, past its band of 0.65) and from 14 to 13 of 25 on the colony, and the colony's
+check from 15 to 14 of 24, both for one year of hunger after 1900 on one area of eight. Of the facts, 4,041 of
+4,836 differ on the settled island and 3,973 of 4,843 on the colony; those whose ranges no longer overlap are the
+acts' and the purse's own, the ages' (children, school, the under 15s) and work by age, and the share of the
+income that is pay or rent in 1900.
 
 ## What is not built, and where each will hang
 

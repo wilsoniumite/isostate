@@ -53,8 +53,9 @@ fn the_year_s_menu_with_every_switch_off_is_the_menu_itself() {
 #[test]
 fn each_switch_alone_with_the_stubs_moves_nothing() {
     let base = earth_with(&Settings::default());
-    // (reach and drilling are filled, and move what they are for: tests/depth.rs holds them)
-    for name in ["hand", "tasks", "plant", "carting", "back"] {
+    // hand and tasks are no stubs since the hand pass was filled (tests/tasks.rs holds them: off is main, on moves hours only);
+    // reach and drilling are filled, and move what they are for: tests/depth.rs holds them
+    for name in ["plant", "carting", "back"] {
         let mut s = Settings::default();
         s.set(&format!("era.{name}"), 1.0).unwrap();
         let e = earth_with(&s);
@@ -172,7 +173,8 @@ fn every_kind_is_well_formed_and_its_neighbour_is_the_game_s() {
         assert!(game.contains(&k.neighbour), "{}: its neighbour {} is no kind or sector of data/tasks.toml", k.name, k.neighbour);
         assert!(!k.classes.is_empty(), "{} holds no class", k.name);
         assert!(matches!(k.layer.as_str(), "" | "rules" | "templates"), "{}: layer {}", k.name, k.layer);
-        assert!(k.presence.is_none() && k.fallback.is_empty(), "{}: presence and fallback are the tending piece's", k.name);
+        // presence and fallback are the tending piece's, filled since: tests/tasks.rs checks them (tending::check)
+        assert!(k.presence.is_some() && !k.fallback.is_empty(), "{}: no presence or fallback", k.name);
     }
     // the rows the build writes under a switch have their kinds already, by the class each stub names
     for (class, flag) in [("plant", Flag::Schedule), ("carriage", Flag::Keyed), ("drilling", Flag::Keyed)] {

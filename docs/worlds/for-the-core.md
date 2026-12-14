@@ -94,8 +94,14 @@ a stable core does not do that, and a world should not plan on it:
   the island's income standing in for them was refused as a year in disguise.
   So the acts are not keyed to ideas. A world that wants other acts, or none,
   lays its own file of them in place of the start's, as it lays its own table
-  of years abroad. Until that stage is built the still world goes on setting
-  the dates past its end.
+  of years abroad. *Built, asleep, on 11 December 2026:* under
+  `state.book = "history"` the book is `data/book.toml` (`[settled]` and
+  `[landfall]`, a line an act with its source), and a world names a file of
+  its own in the same form as `state.book_file`, read as the run begins in
+  place of the one built in, and left out of params.json while it is empty.
+  The still world has one, with no line in it (`data/worlds/still/book.toml`,
+  [still.md](still.md)); under the default book it still sets the dates past
+  its end.
 - **`lorry.from_motor` and the trunk road's date go**: trunk roads may come
   from 1750 wherever they pay (the same stage), so that gate is not a pattern
   to copy either.
