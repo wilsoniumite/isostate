@@ -430,6 +430,9 @@ pub struct AmbientOcclusion {
     /// The grain smoothed over frames: the view camera's temporal anti-aliasing,
     /// with its jitter, in place of SMAA (main.rs `spawn_view_camera`)
     pub temporal: bool,
+    /// With `temporal`, how much the picture is sharpened again, 0 to 1 (Bevy's contrast-adaptive
+    /// sharpening; 0 leaves it out)
+    pub temporal_sharpening: f32,
 }
 
 #[derive(Deserialize, Clone, Debug)]
@@ -624,6 +627,9 @@ impl Look {
         if self.ambient_occlusion.radius <= 0.0 {
             return Err("`ambient_occlusion.radius` must be more than 0".into());
         }
+        if !(0.0..=1.0).contains(&self.ambient_occlusion.temporal_sharpening) {
+            return Err("`ambient_occlusion.temporal_sharpening` runs from 0 to 1".into());
+        }
         let w = &self.winter;
         if !(0.0..=1.0).contains(&w.snow_cover) || !(0.0..=1.0).contains(&w.frost_cover) {
             return Err("`winter.snow_cover` and `winter.frost_cover` each run from 0 to 1".into());
@@ -790,6 +796,7 @@ mod tests {
         assert!(read("[shadows]\ncascades = 9\n").unwrap_err().contains("shadows.cascades"));
         assert!(read("[shadows]\nmax_distance = 0.0\n").unwrap_err().contains("shadows.first_far"));
         assert!(read("[ambient_occlusion]\nradius = 0.0\n").unwrap_err().contains("ambient_occlusion.radius"));
+        assert!(read("[ambient_occlusion]\ntemporal_sharpening = 1.5\n").unwrap_err().contains("ambient_occlusion.temporal_sharpening"));
         // nan and inf are numbers to TOML
         assert!(read("[sun]\nstrength_winter = nan\n").unwrap_err().contains("`sun.strength_winter`"));
         assert!(read("[foliage]\ntint_winter = [1.0, inf, 1.0]\n").unwrap_err().contains("`foliage.tint_winter`"));

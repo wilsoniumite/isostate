@@ -1825,6 +1825,9 @@ thickness = 0.25
 # anti-aliasing, in place of the edges' smoothing of one frame); off is the
 # look as it was, with the grain fixed to the screen
 temporal = false
+# with temporal on, how much the picture, a little softened by the smoothing,
+# is sharpened again (0 none, 1 the most)
+temporal_sharpening = 0.5
 
 [tilt_shift]
 # the miniature look: only what the camera looks at is sharp (T turns it off

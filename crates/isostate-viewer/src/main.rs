@@ -2281,6 +2281,11 @@ fn spawn_view_camera<'a>(commands: &'a mut Commands, lk: &Look, orbit: &Orbit, t
         // place of SMAA, which would sharpen the jitter back in
         cam.remove::<bevy::anti_alias::smaa::Smaa>();
         cam.insert(bevy::anti_alias::taa::TemporalAntiAliasing::default());
+        // the smoothing softens the picture a little; this gives the edges back
+        let s = lk.ambient_occlusion.temporal_sharpening;
+        if s > 0.0 {
+            cam.insert(bevy::anti_alias::contrast_adaptive_sharpening::ContrastAdaptiveSharpening { enabled: true, sharpening_strength: s, denoise: false });
+        }
     }
     if lk.post.bloom > 0.0 && !ground_debug {
         cam.insert(Bloom { intensity: lk.post.bloom, ..Bloom::NATURAL });
