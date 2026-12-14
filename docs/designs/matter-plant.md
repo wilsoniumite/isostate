@@ -65,8 +65,13 @@ product for each unit it makes, in place of its stated plant hours, and its `pla
 interest alone: r times the bill's value at the decade before's prices. Keeping the interest in `Row.plant`
 leaves `Row.labour` to the hand and tasks passes. A nature row (mine, forest, free, farm) takes its plant as
 the product too; the product carries no atoms, so the row stays nature's. Rows with no bill keep their stated
-plant hours, counted (below). Where a good of a bill or a stock had no price the decade before, the interest
-is infinite and the row is held out for that decade, counted, never priced at nought.
+plant hours, counted (below). Where a good of a bill or a stock had no price the decade before, the row is
+held for that decade, counted, never priced at nought: it keeps its stated plant hours and takes no product,
+as with plant off, and the carry demands no product for its growth. (Until the batch that landed this page,
+a held row was priced out, its interest infinite. With the real bills that closed a cycle for good: the
+crushing bill is of concrete and steel, steel is made of crushed ore, and a row priced out in 1750 left its
+product without a price the decade after, so iron and steel stayed unmade to 2050 and the needs ran to
+infinity. The carry, demanding the held rows' product, left it short as well.)
 
 **The durable table** (`DURABLE`). Rows that already take their plant's wear as inputs gain only the interest
 on the stock behind that wear, never a second wear: r times each durable input's amount times its life in
@@ -271,6 +276,17 @@ and built in the decade after): from the durable table, 235 tonnes for the 1760s
 1840s' and the 1850s', 16,000 to 34,000 a decade from 1860 to 1910 (the railways and the steamers), and 3,400
 to 21,800 after 1950. From the test bills (test values, no least size): 47 to 7,100 tonnes a decade. The real
 figure is the batch's to read with the real bills.
+
+**With the real bills (the landing batch, 14 December 2026).** `--example plant` on the generic endowment
+with data/plant.toml's bills: 1,400 rows take a bill's product, 563 the durable table's interest. A step
+settles in 5 to 7 rounds at every rate. Iron and steel a head with plant on at r = 0.06, off first: 1850 8.19 to
+9.19 (+0.89 carried), 1900 11.54 to 11.70 (+3.00), 1950 20.72 to 22.76 (+2.06), 2000 50.17 to 54.08. The
+median good made rises 1.36 times in 1850 and 2.30 in 1950 (2.98 and 2.80 at r = 0.12). The least size
+binds for 386 to 1,116 rows a decade and turns back for 150 to 520; goods made in slivers rise by up to 1e8
+(tungsten in 1850, barite in 1950): the closed region's fault the page names below. The rents' rounds average
+70 a decade (4 decades at the cap) against 44, and the run takes 2.2 times as long. The history run with plant
+on still shows the recursion's books at 1.0: joint-output smelting rows of two ores (sedimentary exhalative
+lead-zinc-silver, layered chromite-platinum) whose by-product's price the check sets beside the row's cost.
 
 **Held a decade.** With the stub's bills, 0 to 72 rows a decade (72 in 1900) are held out for one decade
 because a good of their stock had no price the decade before and has one now: a new material reaches the

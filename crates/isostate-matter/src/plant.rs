@@ -594,8 +594,9 @@ pub struct Census {
     pub billed: usize,
     /// rows of the durable table paying interest on their stock
     pub durable: usize,
-    /// rows of either that the year allows, held out this decade: a good of the bill or the stock had no price
-    /// the decade before (a row the year does not allow is not counted)
+    /// rows of either that the year allows, held this decade (they keep their stated plant hours and take no
+    /// product): a good of the bill or the stock had no price the decade before (a row the year does not allow
+    /// is not counted)
     pub held: usize,
     /// rows with a bill the build did not write: they keep their plant hours
     pub unbuilt: usize,
@@ -638,14 +639,19 @@ pub fn year_pass_with(cx: &EraCtx, m: &mut Menu, rb: &RowBills, least: &[f64]) -
             Plan::Billed(b) => {
                 let f = if cx.at_step { 1.0 } else { least.get(i).copied().unwrap_or(1.0) };
                 let ch = charge(product_value(b.life, p.get(b.prod).copied().unwrap_or(f64::INFINITY)), b.life, r, f);
+                if !ch.interest_h.is_finite() {
+                    // held: the bill had no price the decade before, so this decade the row keeps its stated plant
+                    // hours and takes no product (pricing it out would close the cycle through its own goods for
+                    // good: an ore crushed in works of steel, steel made of crushed ore)
+                    if cx.cap.allows(&row.req) {
+                        c.held += 1;
+                    }
+                    continue;
+                }
                 let q = row.out_of(row.main);
                 row.ins.push((b.prod, q * ch.take));
                 row.plant = q * ch.interest_h;
-                if ch.interest_h.is_finite() {
-                    c.billed += 1;
-                } else if cx.cap.allows(&row.req) {
-                    c.held += 1;
-                }
+                c.billed += 1;
                 if ch.take > 1.0 {
                     c.least += 1;
                 }
@@ -656,7 +662,7 @@ pub fn year_pass_with(cx: &EraCtx, m: &mut Menu, rb: &RowBills, least: &[f64]) -
                     row.plant += r.max(0.0) * v;
                     c.durable += 1;
                 } else {
-                    row.plant = f64::INFINITY;
+                    // held as a row with a bill is: its stated plant hours stand this decade
                     if cx.cap.allows(&row.req) {
                         c.held += 1;
                     }
@@ -739,13 +745,22 @@ impl Carry {
     /// Told what the year did.
     pub fn after_year(&mut self, cx: &EraCtx, m: &Menu, s: &Solve) {
         let rb = self.bills_for(cx, m);
-        self.after_year_with(cx.year, m, &rb, &s.x);
+        // a row held this decade (its bill had no price the decade before) took no product: what it adds is built
+        // as its stated plant hours say, as with plant off, so no product is demanded for it
+        let held: Vec<bool> = (0..m.rows.len()).map(|i| matches!(rb.plan.get(i), Some(Plan::Billed(b)) if m.rows[i].in_of(b.prod) <= 0.0)).collect();
+        self.after_year_held(cx.year, m, &rb, &s.x, &held);
     }
 
     /// Told a decade's activities `x` (by row) on its menu `m`, with the plans `rb`: the new plant for its growth
     /// becomes the next decade's pending demand, what stands is carried on, and each least size's factor moves
     /// toward its target.
     pub fn after_year_with(&mut self, year: i32, m: &Menu, rb: &RowBills, x: &[f64]) {
+        self.after_year_held(year, m, rb, x, &[]);
+    }
+
+    /// `after_year_with`, with the rows held this decade (`held` by row; empty for none): what stands is carried
+    /// for them as for any row, but their new plant is not demanded as their product.
+    pub fn after_year_held(&mut self, year: i32, m: &Menu, rb: &RowBills, x: &[f64], held: &[bool]) {
         let n = m.rows.len();
         let first = self.standing.is_empty();
         if first {
@@ -770,6 +785,7 @@ impl Carry {
             if new > 0.0 {
                 built.new.push((i, new));
                 match plan {
+                    Plan::Billed(_) if held.get(i).copied().unwrap_or(false) => {}
                     Plan::Billed(b) => {
                         // the works for `new` more of activity: new x q units of the good a year, at the least size's
                         // factor, worth `life` years of the product
