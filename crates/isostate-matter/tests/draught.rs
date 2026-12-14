@@ -49,6 +49,9 @@ fn check(switches: &[&str]) {
                 seen.insert(k);
                 assert!(r.in_of(g(k)) > 0.0, "{at}: '{}' does not take {k}", r.name);
                 assert!(r.in_of(work) == 0.0, "{at}: '{}' moves and takes work", r.name);
+            } else if r.class == "tunnel" {
+                // a tunnel's spoil moves and its hoist stands, so it takes both: its mover is cover.rs's list (matter-cover)
+                assert!(r.in_of(g(isostate_matter::cover::mover(&r.name))) > 0.0, "{at}: '{}' does not take its haul's mover", r.name);
             } else if r.name != "a traction engine's draught" {
                 assert!(r.in_of(dr) == 0.0 && r.in_of(aboard) == 0.0, "{at}: '{}' takes draught or steam aboard and is not on the list", r.name);
             }

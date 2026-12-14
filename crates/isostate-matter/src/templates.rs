@@ -692,6 +692,12 @@ pub fn write_earthworks(c: &mut Ctx) {
 }
 
 pub const TUNNEL_LEN_KM: [f64; 3] = [1.0, 5.0, 20.0];
+
+/// The spoil hauled `lead_m` along a heading of `bore` m2 on rails, MJ a metre of tunnel: work against a
+/// rolling resistance of a hundredth, at a third of the mover's work reaching the rail (in proportion to g).
+pub fn haul_mj(g: f64, rho: f64, lead_m: f64, bore: f64) -> f64 {
+    0.01 * g * rho * lead_m / 0.3 / 1e6 * bore
+}
 pub const TUNNEL_BORE: [f64; 2] = [30.0, 60.0];
 
 /// Tunnels by rock (clay, sandstone, granite), bore (30 m2 for a single track, 60 for a double) and
@@ -700,9 +706,15 @@ pub const TUNNEL_BORE: [f64; 2] = [30.0, 60.0];
 /// the ridge (rho g 200 m a cubic metre, so in proportion to g) and hauled along the heading; air blown
 /// in at 2 MJ a cubic metre for each kilometre from a shaft or portal (a stated round number). A
 /// tunnelling machine bores hard rock at half an hour and 30 MJ a cubic metre.
+///
+/// The spoil's haul along the heading moves, so it takes the mover of its way (data/cover.toml, [[haul]],
+/// each with its source): cars pushed by men or drawn by horses take draught where the bore is dug by hand,
+/// in a shield or blasted; behind a tunnelling machine a conveyor carries it, a belt whose motor stands, so
+/// power at a shaft. The hoisting up the shafts and the air blown in stand, and keep `work`.
 fn write_tunnels(c: &mut Ctx, earth: usize, blast: usize) {
     let g = c.g();
     let work = c.need("work");
+    let mover = |c: &mut Ctx, how: &str| c.need(crate::cover::mover(how));
     let lining: Vec<usize> = ["brickwork_lime", "brickwork_cement", "concrete", "reinforced_concrete", "ashlar"].iter().filter_map(|k| c.p.mat_index.get(*k).copied()).collect();
     for rock in ["clay", "sandstone", "granite"] {
         for &bore in TUNNEL_BORE.iter() {
@@ -712,7 +724,7 @@ fn write_tunnels(c: &mut Ctx, earth: usize, blast: usize) {
                 let rho = if rock == "clay" { SOIL_RHO } else { ROCK_RHO };
                 let shafts = 4.0 * (len.min(5.0) / 5.0);
                 let hoist = rho * g * 200.0 / 0.3 / 1e6 * bore;
-                let haul = 0.01 * g * rho * 500.0 / 0.3 / 1e6 * bore;
+                let haul = haul_mj(g, rho, 500.0, bore);
                 let air = 2.0 * bore * (len / 2.0).min(5.0);
                 let perim = 2.0 * (PI * bore).sqrt();
                 let ways: Vec<(&str, Vec<(usize, f64)>, f64, Vec<&str>)> = match rock {
@@ -721,10 +733,16 @@ fn write_tunnels(c: &mut Ctx, earth: usize, blast: usize) {
                     _ => vec![("blasted", vec![(blast, bore)], 0.5 * bore, vec![]), ("bored by machine", vec![(work, 30.0 * bore)], 0.5 * bore, vec!["tbm"])],
                 };
                 for (how, ins0, hrs, keys) in ways {
+                    let carts = mover(c, how);
                     let lined: Vec<Option<usize>> = if rock == "granite" { vec![None] } else { lining.iter().map(|&x| Some(x)).collect() };
                     for lm in lined {
                         let mut ins = ins0.clone();
-                        ins.push((work, hoist + haul + air));
+                        if carts == work {
+                            ins.push((work, hoist + haul + air));
+                        } else {
+                            ins.push((work, hoist + air));
+                            ins.push((carts, haul));
+                        }
                         if shafts > 0.0 {
                             ins.push((earth, shafts * 20.0 * 200.0 / 1000.0));
                         }
