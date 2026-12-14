@@ -316,8 +316,9 @@ pub struct SiteGrid {
     pub texels: Vec<[f32; 4]>,
     /// and texel by texel, where the plants stand, how far it is the woods' floor and how far the
     /// open ground's grass, each over its mean on its kind of ground at its place (1 is as much as
-    /// the mean), so that the woods' flowers are drawn under the trees and the open ground's in the
-    /// gaps (showcase wilds.rs `floors`); empty where none is worked out, which is the mean
+    /// the mean), so that the woods' flowers and floor are drawn under the trees and the open
+    /// ground's in the gaps (showcase wilds.rs `floors`; a game's, which go with its years, scatter.rs
+    /// `YearMeshes::floors`); empty where none is worked out, which is the mean
     pub floors: Vec<[f32; 2]>,
 }
 
@@ -423,6 +424,34 @@ fn between<const N: usize>(texels: &[[f32; N]], w: usize, h: usize, x: f32, z: f
     let t = |a: f32, b: f32| texels[(b.clamp(0.0, h as f32 - 1.0) as usize) * w + a.clamp(0.0, w as f32 - 1.0) as usize];
     let (p, q, r, s) = (t(i, j), t(i + 1.0, j), t(i, j + 1.0), t(i + 1.0, j + 1.0));
     Some(std::array::from_fn(|c| (p[c] * (1.0 - fu) + q[c] * fu) * (1.0 - fv) + (r[c] * (1.0 - fu) + s[c] * fu) * fv))
+}
+
+/// How far each texel of a grid of `w` by `h` (`PER_CELL` to a cell) is the woods' floor and how
+/// far the open ground's grass, over their means (`SiteGrid::floors`), from the plants' slots of a
+/// land (each where it stands, in cells, and what it is: the showcase's real places', wilds.rs
+/// `floors`, and a game's, scatter.rs `build_year_inner`): a texel is what the slot nearest it is,
+/// within `reach` cells of it, and the mean, one of each, where none is; the shader reads between
+/// texels.
+pub fn lay_floors(slots: &[(bevy::math::Vec2, [f32; 2])], w: usize, h: usize, reach: f32) -> Vec<[f32; 2]> {
+    let per = PER_CELL as f32;
+    let reach = reach * per;
+    let mut laid = vec![(reach * reach, [1.0f32; 2]); w * h];
+    for &(at, floor) in slots {
+        // (a texel's middle is half a texel in from its corner)
+        let q = at * per - 0.5;
+        let (i0, i1) = ((q.x - reach).ceil().max(0.0) as usize, ((q.x + reach).floor().max(0.0) as usize).min(w.saturating_sub(1)));
+        let (j0, j1) = ((q.y - reach).ceil().max(0.0) as usize, ((q.y + reach).floor().max(0.0) as usize).min(h.saturating_sub(1)));
+        for j in j0..=j1 {
+            for i in i0..=i1 {
+                let d = bevy::math::Vec2::new(i as f32, j as f32).distance_squared(q);
+                let t = &mut laid[j * w + i];
+                if d < t.0 {
+                    *t = (d, floor);
+                }
+            }
+        }
+    }
+    laid.into_iter().map(|(_, floor)| floor).collect()
 }
 
 /// Numbers as half floats' bytes one after another (`half_bits`): a texture's data.

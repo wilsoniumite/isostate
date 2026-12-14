@@ -1101,6 +1101,35 @@ mod tests {
         V::Vec(c.iter().map(|&x| V::F(x)).collect())
     }
 
+    /// The ground's shader lays a kind of ground's covers by where the plants stand as the code
+    /// says each is laid (`laid_by`, conditions.rs `laid_by`): the plants' floors by the spot's
+    /// first number, the open ground's by its second, and the heath, the damp, the ice and the
+    /// mud not at all; and the three covers' shares are each so laid and sum to one again
+    /// (`laid_where`), as they were where the spot is at the mean, and where none of them is laid there.
+    #[test]
+    fn the_shader_lays_the_covers_by_where_the_plants_stand() {
+        use crate::conditions::laid_by;
+        use crate::living::Cover;
+        let p = shader();
+        let under = Vec2::new(2.5, 0.4);
+        for c in Cover::ALL {
+            let want = laid_by(c).map_or(1.0, |k| under[k]);
+            assert_eq!(p.call("laid_by", vec![V::I(c.index() as i32), v2(under)]).f(), want, "{c:?}");
+        }
+        let laid = |s: [f32; 2], covers: [Cover; 3], under: Vec2| p.call("laid_where", vec![v2(Vec2::from(s)), V::Vec(covers.iter().map(|c| V::I(c.index() as i32)).collect()), v2(under)]).v2();
+        let near = |a: [f32; 2], b: [f32; 2]| (a[0] - b[0]).abs() < 1e-6 && (a[1] - b[1]).abs() < 1e-6;
+        // a broadleaf wood's floor, the meadow and the heath, at a half, three tenths and the rest
+        let covers = [Cover::Woodland, Cover::Meadow, Cover::Heath];
+        let (s, at) = ([0.5, 0.3], |x: f32, y: f32| Vec2::new(x, y));
+        // (under trees, where the woods' floor is twice its mean and the open ground none: the
+        // wood's floor 1 to the heath's 0.2; in a gap, the meadow 0.3 by 2.5 to the heath's 0.2)
+        for (under, want) in [(at(1.0, 1.0), s), (at(2.0, 0.0), [1.0 / 1.2, 0.0]), (at(0.0, 2.5), [0.0, 0.75 / 0.95])] {
+            let got = laid(s, covers, under);
+            assert!(near(got, want), "{under:?}: {got:?}, not {want:?}");
+        }
+        assert!(near(laid(s, [Cover::Woodland, Cover::Moss, Cover::Forest], at(0.0, 2.0)), s), "none to be laid: as they were");
+    }
+
     #[test]
     fn the_ground_paints_over_as_many_of_the_trees_as_have_gone() {
         // a tree's pixel goes by tree_fade.wesl's rule, its grain even over nought to one: the

@@ -664,6 +664,9 @@ pub struct Scenery {
     canopy: crate::canopy::Canopy,
     canopy_bytes: Vec<u8>,
     canopy_wild: Option<std::sync::Arc<crate::canopy::Canopy>>,
+    /// on a planet's land, a whole year's woods' floor (`scatter::YearMeshes::floors`), as the
+    /// ground's texture of it takes it (`terrain::floors_image`); empty for any other
+    floors: Vec<u8>,
 }
 
 impl Scenery {
@@ -758,6 +761,7 @@ pub(crate) fn build_scenery(table: &[YearMesh], r: &Replay, g: &Ground, slots: &
     let cells = terrain::year_parcels(r, g, k, &land);
     let mut ym = if whole { scatter::build_year_wild(r, g, slots, cen, k, lk, &lod, &land) } else { scatter::build_year_on(r, g, slots, cen, k, lk, &lod, &land) };
     let animals = ym.wild.take().map(|(thicket, wild)| world::timed("year animals", || crate::wildlife::set_down(&g.conditions, crate::living::Catalogue::standard(), g, wild, thicket)));
+    let floors = ym.floors.take().map_or(Vec::new(), |f| crate::sites::half_bytes(f.into_iter().flatten()));
     let t1 = t0.elapsed().as_secs_f32();
     let mut nets = network::year_nets(r, g, cen, k, lk);
     let rails = trains::rail_paths(r, g, cen, k);
@@ -783,7 +787,7 @@ pub(crate) fn build_scenery(table: &[YearMesh], r: &Replay, g: &Ground, slots: &
     // (a scripted run that checks what is on screen: each mesh's fingerprint, taken here,
     // off the main thread, and kept as the record of what the renderer was handed)
     let prints = PRINT_YEAR_MESHES.load(std::sync::atomic::Ordering::Relaxed).then(|| meshes.iter().map(print_of).collect());
-    Scenery { k, lod, cells, field: land.field, meshes, rails, rounds, prints, sums: Vec::new(), pieces: Vec::new(), animals, canopy: Default::default(), canopy_bytes: Vec::new(), canopy_wild: None }
+    Scenery { k, lod, cells, field: land.field, meshes, rails, rounds, prints, sums: Vec::new(), pieces: Vec::new(), animals, canopy: Default::default(), canopy_bytes: Vec::new(), canopy_wild: None, floors }
 }
 
 /// A year's trees summed into the canopy they are far off (canopy.rs): each group's evergreens,
@@ -895,7 +899,7 @@ pub fn rebuild_year(
         if for_camera {
             // the rest of what was built is not wanted. It is 300 MB of trees and more, and
             // letting go of it here cost the frame 10 ms: it is let go of off the main thread
-            let rest = (rest, sc.cells, sc.field, sc.rails, sc.rounds, sc.canopy, sc.canopy_bytes);
+            let rest = (rest, sc.cells, sc.field, sc.rails, sc.rounds, sc.canopy, sc.canopy_bytes, sc.floors);
             AsyncComputeTaskPool::get().spawn(async move { drop(rest) }).detach();
         } else {
             // (what is not sent, being the same as on screen, is let go of off the main thread too)
@@ -908,6 +912,13 @@ pub fn rebuild_year(
             }
             if let Some(mut img) = images.get_mut(&handles.year_field) {
                 img.data = Some(sc.field);
+            }
+            // and on a planet's land its woods' floor, under the year's trees (bound anew with the
+            // canopy's texture, below: `canopy::Kept::write`)
+            if !sc.floors.is_empty() {
+                if let Some(mut img) = images.get_mut(&handles.year_floors) {
+                    img.data = Some(sc.floors);
+                }
             }
             // and so does the canopy it paints far off, where the trees have gone (canopy.rs); if
             // the showcase has grown trees of its own since the year was begun, it is made again

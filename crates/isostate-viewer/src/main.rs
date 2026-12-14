@@ -957,6 +957,9 @@ struct Handles {
     year_field: Handle<Image>,
     /// the year's trees summed into the canopy they are far off (canopy.rs), read by the ground shader
     year_canopy: Handle<Image>,
+    /// on a planet's land, how far each spot is the woods' floor and how far the open ground, by
+    /// where the year's trees stand (`scatter::YearMeshes::floors`), read by the ground shader
+    year_floors: Handle<Image>,
     /// a year's meshes, one to each of the table's list (`year::list`)
     meshes: Vec<Handle<Mesh>>,
     /// the entities that draw them, and their pieces (`handover::feed`)
@@ -2132,6 +2135,9 @@ fn setup_world(
     let fixed_cells = images.add(terrain::parcel_image(g, terrain::fixed_parcels(r, g)));
     // (no trees yet: the year's are summed into it as they are built, `year::rebuild_year`)
     let year_canopy = images.add(canopy::Canopy::blank(g.w, g.h));
+    // (and on a planet's land no woods' floor laid yet: the mean all over, as each year's trees
+    // are, `year::rebuild_year`)
+    let year_floors = images.add(terrain::floors_image(&g.sites, crate::woods::on_planet(&g.conditions)));
     let terrain_mat = ground_mats.add(terrain::GroundMaterial {
         base: StandardMaterial { perceptual_roughness: lk.surfaces.ground, reflectance: lk.surfaces.ground_reflectance, ..default() },
         extension: terrain::Patchwork {
@@ -2148,7 +2154,7 @@ fn setup_world(
             conditions: terrain::GroundField { size: conditions::size(&g.conditions) },
             conditions_field: images.add(world::timed("the ground from its conditions", || conditions::image(&g.conditions, living::Catalogue::standard(), &lk.ground_cover))),
             sites: images.add(terrain::sites_image(&g.sites)),
-            floors: images.add(terrain::floors_image(&g.sites)),
+            floors: year_floors.clone(),
             canopy: year_canopy.clone(),
         },
     });
@@ -2219,7 +2225,7 @@ fn setup_world(
     commands.insert_resource(TrainAssets::new(lk, &mut meshes, vc.clone()));
     year::spawn(&mut commands, &meshes_of_year, year::MESHES, &mats, 3.., &mut drawers);
     commands.insert_resource(mats);
-    commands.insert_resource(Handles { year_cells, year_field, year_canopy, meshes: meshes_of_year, drawers });
+    commands.insert_resource(Handles { year_cells, year_field, year_canopy, year_floors, meshes: meshes_of_year, drawers });
 
     // a warm low sun from the south-west, and soft sky light; the seasons
     // move it from the first frame on, so this is only where it starts

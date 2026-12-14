@@ -571,6 +571,22 @@ pub fn picks(c: &crate::living::Covering) -> ([usize; SLOTS], [f32; SLOTS], [f32
     (at, share(&c.green), share(&c.rest))
 }
 
+/// Which of a spot's two numbers of where the plants stand (sites.rs `SiteGrid::floors`: how far it
+/// is the woods' floor and how far the open ground, over their means) a cover is laid by where a
+/// blob is painted in it (terrain.wesl `laid_by`, `COVERS_FLOOR`, `COVERS_OPEN`): the plants'
+/// floors by the first (a broadleaf wood's, an evergreen forest's and a conifer wood's), the open
+/// ground's by the second (its grasses, the tundra's, the mire and the fen, the bare earths and the
+/// bare rock), and none the rest, which no tree's floor nor gap makes (the heath, the hollows'
+/// damp growth, the ice and the tides' mud).
+#[cfg_attr(not(test), allow(dead_code))]
+pub fn laid_by(cover: Cover) -> Option<usize> {
+    match cover {
+        Cover::Woodland | Cover::Forest | Cover::Moss => Some(0),
+        Cover::Heath | Cover::Damp | Cover::Ice | Cover::Mud => None,
+        Cover::Meadow | Cover::DryGrass | Cover::Tundra | Cover::Mire | Cover::Fen | Cover::EarthGrey | Cover::EarthPale | Cover::EarthBrown | Cover::EarthRed | Cover::Rock => Some(1),
+    }
+}
+
 /// The colour of a kind of ground at a place as it grows and as it rests (sRGB): what `layers`
 /// gives the shader for it.
 #[allow(dead_code)]

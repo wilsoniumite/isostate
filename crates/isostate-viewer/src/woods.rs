@@ -30,6 +30,11 @@
 //! The catalogue's models are made to be looked at from near, on the showcase; a game's land has
 //! a hundred thousand trees, seen from further off, and its heavier plants are drawn as their
 //! outlines (`Outline`, `PLAIN`).
+//!
+//! Where the trees stand, the ground is their floor, and between them the open ground's grass
+//! (`Woods::floor_at`; Lexi, 14 December 2026, "Do Next 8, 5, 4, and Considering 7, 6, 5"): the
+//! woods' floor and its flowers lie in a game's woods and not in their glades, nor in the pastures
+//! and the heaths round them, as on the showcase's real places (scatter.rs `YearMeshes::floors`).
 
 use std::collections::HashMap;
 
@@ -40,7 +45,7 @@ use isostate_gen::{shade, MeshBuf, Palette, Rgba, Site as Stand};
 
 use crate::conditions::{Field, LeafYear};
 use crate::fields::{hash3, hash_at};
-use crate::living::{shares_of, Catalogue, Site};
+use crate::living::{habit, shares_of, Catalogue, Site};
 use crate::look::{Look, Stands};
 use crate::world::Ground;
 
@@ -231,6 +236,9 @@ struct OnGround {
     under: Vec<f32>,
     /// whether the place grows anything on any ground
     lives: bool,
+    /// how much of the ground is the plants' floor and how much the open ground's, by their shares
+    /// (`floor_at`)
+    floor_and_open: [f32; 2],
 }
 
 /// What a game's land grows, by place and kind of ground, worked out as the year's trees are
@@ -360,7 +368,7 @@ impl<'a> Woods<'a> {
     /// What a game's land grows, if it is a planet's (its field has years of the leaves:
     /// conditions.rs `of_land`); none on the island of old and on the showcase.
     pub fn of(field: &'a Field, cat: &'a Catalogue, lk: &Look) -> Option<Woods<'a>> {
-        if field.leaf.of.is_empty() {
+        if !on_planet(field) {
             return None;
         }
         let outline = cat.plants.iter().map(|p| (vertices(p.form, lk) > PLAIN).then(|| Outline::of(p.form, lk))).collect();
@@ -383,8 +391,41 @@ impl<'a> Woods<'a> {
         self.known.entry((place, site.index())).or_insert_with(|| {
             let c = field.places[place].climate();
             let [tall, low] = standing.tall_and_low(&cat.living_kept_on(&c, site));
-            OnGround { tall, low, under: cat.under_kept_on(&c, site), lives }
+            // (the ground as `Catalogue::covering` covers it: each plant's share of it its floor
+            // and its open ground, as its habit has them, and what no plant takes the open ground)
+            let shares = cat.shares_on(&c, site);
+            let mut floor_and_open = [0.0, (1.0 - shares.iter().sum::<f32>()).max(0.0)];
+            for (p, s) in cat.plants.iter().zip(shares) {
+                let [floor, open] = habit(p.form).floor_and_open(site);
+                floor_and_open = [floor_and_open[0] + s * floor, floor_and_open[1] + s * open];
+            }
+            OnGround { tall, low, under: cat.under_kept_on(&c, site), lives, floor_and_open }
         })
+    }
+
+    /// How far a slot of a game's wild land is the woods' floor and how far the open ground's
+    /// grass, each over how far its kind of ground at its place is so by the plants' shares there
+    /// (`Catalogue::shares_on`, which the ground's covers and flowers are worked out from:
+    /// `Catalogue::covering`), as what stands on it makes it (`plant`, of the catalogue's; none in
+    /// a gap): under a tree that makes a floor, its floor as far as that shows on its kind of
+    /// ground, and the open ground the rest; under a heath or a mangrove neither; under an open
+    /// plant, and in a gap, the open ground (`living::Habit::floor_and_open`). So a wood's slots
+    /// are its floor and a glade's and a pasture's the open ground, each as much over its mean as
+    /// its place has less of it; and 1, the mean, where the place has none of it (sites.rs
+    /// `SiteGrid::floors`, the shader's `floor_tex`).
+    pub fn floor_at(&mut self, place: usize, site: Site, plant: Option<usize>) -> [f32; 2] {
+        let cat = self.cat;
+        let of = self.ground(place, site).floor_and_open;
+        let laid = plant.map_or([0.0, 1.0], |p| habit(cat.plants[p].form).floor_and_open(site));
+        std::array::from_fn(|k| if of[k] > 1e-3 { laid[k] / of[k] } else { 1.0 })
+    }
+
+    /// The same of a slot nothing stands on, at a spot (in cells), its place along a cell's ragged
+    /// edge by the slot's own numbers (`place_at`); none off the places' land.
+    pub fn gap_at(&mut self, g: &Ground, (x, z): (f32, f32), coins: (f32, f32)) -> Option<[f32; 2]> {
+        let place = self.place_at(x, z, coins)?;
+        let site = self.site(g, x, z, place)?;
+        Some(self.floor_at(place, site, None))
     }
 
     /// What a spot's kind of ground is, at its place.
@@ -459,6 +500,11 @@ impl<'a> Woods<'a> {
             None => plant(green, &Stand::level(at, 0.0), one, pal),
         }
     }
+}
+
+/// Whether a land's field is a planet's, whose woods are the catalogue's (`Woods::of`).
+pub fn on_planet(field: &Field) -> bool {
+    !field.leaf.of.is_empty()
 }
 
 /// A broadleaf's year at a spot, by a number of its own (`v`): its place's on a game's land
@@ -693,6 +739,37 @@ mod tests {
                 assert!(share < 0.02, "{share} of the line where two stands meet, with no blend");
             }
         }
+    }
+
+    /// A game's woods' floor lies under its trees and the open ground in the gaps between them,
+    /// each over how much of its kind of ground at its place the plants' shares make it
+    /// (`Woods::floor_at`): over the plants by their shares and the gaps, each comes to one, its
+    /// mean; under Coalbrookdale's oaks on its fresh ground the floor is all and the open ground
+    /// none, and in a gap the other way about; on its rock, where an oak's floor shows little
+    /// (`living::FLOOR`), the open ground as well; under its heath neither; and Svalbard's
+    /// tundra, which has no woods' floor, is at its mean of the floor everywhere.
+    #[test]
+    fn a_game_s_woods_floor_lies_under_its_trees_and_the_open_ground_between_them() {
+        let (cat, look) = (Catalogue::standard(), Look::standard());
+        let field = land_of(&["Coalbrookdale", "Svalbard"]);
+        let mut w = Woods::of(&field, cat, &look).unwrap();
+        for (place, site) in [(0, Site::Fresh), (0, Site::Rock), (0, Site::Dry), (1, Site::Fresh)] {
+            let shares = cat.shares_on(&field.places[place].climate(), site);
+            let gaps = (1.0 - shares.iter().sum::<f32>()).max(0.0);
+            let mut mean = w.floor_at(place, site, None).map(|v| v * gaps);
+            for (p, &s) in shares.iter().enumerate().filter(|(_, s)| **s > 0.0) {
+                let [floor, open] = w.floor_at(place, site, Some(p));
+                mean = [mean[0] + s * floor, mean[1] + s * open];
+            }
+            assert!(mean.iter().all(|m| (m - 1.0).abs() < 1e-3), "{} {site:?}: {mean:?}", field.places[place].name);
+        }
+        let (oak, heath) = (plant_named("oak"), plant_named("heath and gorse"));
+        let ([floor, open], gap) = (w.floor_at(0, Site::Fresh, Some(oak)), w.floor_at(0, Site::Fresh, None));
+        assert!(floor > 1.0 && open == 0.0 && gap[0] == 0.0 && gap[1] > 1.0, "under an oak {floor}, {open}; in a gap {gap:?}");
+        let rock = w.floor_at(0, Site::Rock, Some(oak));
+        assert!(rock[0] > 0.0 && rock[1] > 0.0, "under an oak on the rock {rock:?}");
+        assert_eq!(w.floor_at(0, Site::Dry, Some(heath)), [0.0, 0.0]);
+        assert_eq!(w.floor_at(1, Site::Fresh, None)[0], 1.0);
     }
 
     /// Under a game's wood's tree stands a plant of its floor where its place grows one there,

@@ -235,9 +235,10 @@ pub const FLOOR_REACH: f32 = 1.5 / SLOTS as f32;
 /// a mangrove is neither; and one with an open plant, or none, the open ground. Each is counted as
 /// many times over as it is of its place's slots on its kind of ground, so that over each kind of
 /// ground each comes to one; and a texel is what its nearest slot is (within `FLOOR_REACH`), one
-/// of each where none is, the shader reading between texels. So the ground's shader draws the
-/// flowers of the woods' floor under the trees and those of the open ground in the gaps between
-/// them, as many of each as before (terrain.wesl `conditions_ground`).
+/// of each where none is, the shader reading between texels (sites.rs `lay_floors`). So the
+/// ground's shader draws the woods' floor and its flowers under the trees and the open ground and
+/// its flowers in the gaps between them, as many of each as before (terrain.wesl
+/// `conditions_ground`, `blob_colour`).
 pub fn floors(wilds: &[Wild], cat: &Catalogue, st: &Standing, g: &crate::world::Ground, w: usize, h: usize) -> Vec<[f32; 2]> {
     use crate::living::{habit, Habit};
     use rayon::prelude::*;
@@ -261,25 +262,7 @@ pub fn floors(wilds: &[Wild], cat: &Catalogue, st: &Standing, g: &crate::world::
         })
         .collect();
     // each texel what the slot nearest it is
-    let per = crate::sites::PER_CELL as f32;
-    let reach = FLOOR_REACH * per;
-    let mut laid = vec![(reach * reach, [1.0f32; 2]); w * h];
-    for (at, floor) in slots {
-        // (a texel's middle is half a texel in from its corner)
-        let q = at * per - 0.5;
-        let (i0, i1) = ((q.x - reach).ceil().max(0.0) as usize, ((q.x + reach).floor().max(0.0) as usize).min(w.saturating_sub(1)));
-        let (j0, j1) = ((q.y - reach).ceil().max(0.0) as usize, ((q.y + reach).floor().max(0.0) as usize).min(h.saturating_sub(1)));
-        for j in j0..=j1 {
-            for i in i0..=i1 {
-                let d = Vec2::new(i as f32, j as f32).distance_squared(q);
-                let t = &mut laid[j * w + i];
-                if d < t.0 {
-                    *t = (d, floor);
-                }
-            }
-        }
-    }
-    laid.into_iter().map(|(_, floor)| floor).collect()
+    crate::sites::lay_floors(&slots, w, h, FLOOR_REACH)
 }
 
 /// What grows on a real place's land (`plants`).

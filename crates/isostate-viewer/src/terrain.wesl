@@ -292,6 +292,14 @@ const FIELD_ROCK: i32 = 46;
 const COVERS: i32 = 17;
 const COVER_WOODLAND: i32 = 3;
 const COVER_ROCK: i32 = 15;
+// The covers laid by where the plants stand (`laid_by`, `floor_tex`), a bit to
+// each by its number: the plants' floors (a broadleaf wood's, an evergreen
+// forest's and a conifer wood's), and the open ground's (its grasses, the
+// tundra's, the mire and the fen, the bare earths and the bare rock). The rest,
+// the heath, the hollows' damp growth, the ice and the tides' mud, are neither
+// (conditions.rs `laid_by`).
+const COVERS_FLOOR: u32 = 56u;
+const COVERS_OPEN: u32 = 48519u;
 // How much of the ground a flower's heads cover where it carpets all of it in
 // the heart of its weeks (`flower_drifts`): its heads cover this much of the
 // ground by its share of it there, each in its own colour. The look's, for
@@ -1960,6 +1968,35 @@ fn slots(s: vec2<f32>, r: f32, fw: f32) -> vec3<f32> {
     return vec3<f32>(a, b - a, 1.0 - b);
 }
 
+// How far a cover is laid at a spot by where the plants stand there (`under`,
+// `floor_tex`: how far the spot is the woods' floor and how far the open
+// ground's, over their means): a plants' floor by the first, the open ground's
+// by the second, and the rest as they are (`COVERS_FLOOR`, `COVERS_OPEN`).
+fn laid_by(cover: i32, under: vec2<f32>) -> f32 {
+    let bit = 1u << u32(cover);
+    if ((COVERS_FLOOR & bit) != 0u) {
+        return under.x;
+    }
+    if ((COVERS_OPEN & bit) != 0u) {
+        return under.y;
+    }
+    return 1.0;
+}
+
+// A kind of ground's three covers' shares (`s`, the third the rest), each as
+// far as the spot is what it covers (`laid_by`), summing to one again: the
+// woods' floor under the trees and the open ground in the gaps between them;
+// as they are where none of the three is laid there. (Named apart from `laid`,
+// a toy island's kinds of ground laid one over another.)
+fn laid_where(s: vec2<f32>, covers: vec3<i32>, under: vec2<f32>) -> vec2<f32> {
+    let v = vec3<f32>(s.x, s.y, max(1.0 - s.x - s.y, 0.0)) * vec3<f32>(laid_by(covers.x, under), laid_by(covers.y, under), laid_by(covers.z, under));
+    let sum = v.x + v.y + v.z;
+    if (sum <= 0.0) {
+        return s;
+    }
+    return v.xy / sum;
+}
+
 // How green a blob is, as a step of four (nought, a third, two thirds, wholly), where the ground
 // is `g` green, the blob a little sooner or later than the rest by its number `r` (`fw` a pixel's
 // worth of it): half way through a season the ground is blobs of green and of straw and the two
@@ -1975,8 +2012,9 @@ fn blob_green(g: f32, r: f32, fw: f32) -> f32 {
 // straw out of them, an evergreen wood's dark floor its fallen leaves through a dry season); at the
 // tone it is at (`blob_green`, as green as `g` says: `g.x` the open ground's, `g.y` a woods'
 // floor's, which greens as the broadleaves leaf, and `g.zw` the same on the watered kinds); at one
-// of two shades. `foot` is a pixel's footprint in cells.
-fn blob_colour(cell: vec2<i32>, p: vec2<f32>, w: array<f32, 6>, g: vec4<f32>, foot: f32) -> vec3<f32> {
+// of two shades; each cover as far as the spot is what it covers, by where the
+// plants stand (`laid_where`, `under`). `foot` is a pixel's footprint in cells.
+fn blob_colour(cell: vec2<i32>, p: vec2<f32>, w: array<f32, 6>, g: vec4<f32>, under: vec2<f32>, foot: f32) -> vec3<f32> {
     // (each read a little way off by a slow noise, so that the blobs are lobed)
     let q = p + 0.15 * vec2<f32>(vnoise(p.x * 0.9 + 1.9, p.y * 0.9 + 6.1, 223), vnoise(p.x * 0.9 + 7.3, p.y * 0.9 + 3.4, 225));
     let f = vec4<f32>(BLOB_KIND, BLOB_TONE, BLOB_SHADE, BLOB_COVER);
@@ -1989,8 +2027,8 @@ fn blob_colour(cell: vec2<i32>, p: vec2<f32>, w: array<f32, 6>, g: vec4<f32>, fo
             let a = field_layer(cell, FIELD_PICKS + 2 * s);
             let b = field_layer(cell, FIELD_PICKS + 2 * s + 1);
             let covers = vec3<i32>(i32(round(a.x)), i32(round(a.y)), i32(round(a.z)));
-            let wg = slots(vec2<f32>(a.w, b.x), r.w, fw.w);
-            let wr = slots(b.yz, r.w, fw.w);
+            let wg = slots(laid_where(vec2<f32>(a.w, b.x), covers, under), r.w, fw.w);
+            let wr = slots(laid_where(b.yz, covers, under), r.w, fw.w);
             let gs = select(g.xy, g.zw, s >= 3);
             var green = vec3<f32>(0.0);
             var rest = vec3<f32>(0.0);
@@ -2127,9 +2165,16 @@ fn conditions_ground(cell: vec2<i32>, head: vec4<f32>, lc: vec3<f32>, sp: Spot) 
             }
         }
     }
+    // (how far the spot is the woods' floor and how far the open ground, by where
+    // the plants stand: the showcase's real places' and a game's woods, sites.rs
+    // `SiteGrid::floors`; the mean elsewhere), read a little way off by a noise
+    // about a tree's spacing across, so that a gap between the trees is frayed
+    // and not a round spot)
+    let fray = 0.07 * vec2<f32>(vnoise(p.x * 5.0 + 2.3, p.y * 5.0 + 8.9, 241), vnoise(p.x * 5.0 + 6.7, p.y * 5.0 + 1.3, 243));
+    let under = textureSampleLevel(floor_tex, sites_sampler, (p + fray) / ground_field.size.xy, 0.0).xy;
     var col = mixed;
     if (seen > 0.0) {
-        col = mix(mixed, blob_colour(cell, p, w, vec4<f32>(g_open, g_woods, g_watered, g_watered_woods), sp.foot), seen);
+        col = mix(mixed, blob_colour(cell, p, w, vec4<f32>(g_open, g_woods, g_watered, g_watered_woods), under, sp.foot), seen);
     }
     // the place's flowers, each in beds of its own, its heads over its leaves
     // (`flower_drifts`), as many and as wide as it carpets the kinds of ground
@@ -2144,7 +2189,6 @@ fn conditions_ground(cell: vec2<i32>, head: vec4<f32>, lc: vec3<f32>, sp: Spot) 
     if (flowers > 0) {
         let turn = year_turn(temp, sp.ph, now.y);
         let speck = vnoise(p.x * 23.0, p.y * 23.0, 187);
-        let floor = textureSampleLevel(floor_tex, sites_sampler, p / ground_field.size.xy, 0.0).xy;
         for (var f = 0; f < FLOWERS; f++) {
             if (f >= flowers) {
                 break;
@@ -2153,7 +2197,7 @@ fn conditions_ground(cell: vec2<i32>, head: vec4<f32>, lc: vec3<f32>, sp: Spot) 
             let a = field_layer(cell, l);
             let b = field_layer(cell, l + 1);
             let e = field_layer(cell, l + 2);
-            let under = select(1.0, select(floor.y, floor.x, e.w > 0.0), e.w != 0.0);
+            let lies = select(1.0, select(under.y, under.x, e.w > 0.0), e.w != 0.0);
             // (one that goes by the warmth only as far as its ground has the water to
             // grow in, the rock, the dry and the fresh ground as the months have it
             // and the moist, the wet and the shore as a desert's floodplain does:
@@ -2166,7 +2210,7 @@ fn conditions_ground(cell: vec2<i32>, head: vec4<f32>, lc: vec3<f32>, sp: Spot) 
                 weeks = in_flower(turn, at, cold, a.w, b.x);
                 water = vec2<f32>(wet.x, water_on(wet.x, watered));
             }
-            let share = min(under * ((w[0] * b.y + w[1] * b.z + w[2] * b.w) * water.x + (w[3] * e.x + w[4] * e.y + w[5] * e.z) * water.y), 1.0);
+            let share = min(lies * ((w[0] * b.y + w[1] * b.z + w[2] * b.w) * water.x + (w[3] * e.x + w[4] * e.y + w[5] * e.z) * water.y), 1.0);
             let out = share * weeks;
             if (out > 0.0) {
                 let fl = flower_drifts(p, f, FLOWER_DRIFTS * out, fine, speck, sp.foot);

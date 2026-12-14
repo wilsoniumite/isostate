@@ -612,12 +612,16 @@ pub fn sites_image(grid: &crate::sites::SiteGrid) -> Image {
 
 /// How far each spot of the real places' lands is the woods' floor and how far the open ground's
 /// grass, over their means, as the ground's shader reads them (`sites::SiteGrid::floors`), read
-/// between texels; one texel of each at its mean where they are not worked out.
-pub fn floors_image(grid: &crate::sites::SiteGrid) -> Image {
-    if grid.floors.is_empty() {
-        halves(1, 1, &[1.0; 2], TextureFormat::Rg16Float)
-    } else {
+/// between texels; one texel of each at its mean where they are not worked out. On a planet's land
+/// (`by_year`), whose are laid by each year's trees (`scatter::YearMeshes::floors`, written in by
+/// year.rs `rebuild_year`), as many texels as the kinds of ground's, each at the mean until then.
+pub fn floors_image(grid: &crate::sites::SiteGrid, by_year: bool) -> Image {
+    if !grid.floors.is_empty() {
         halves(grid.w, grid.h, grid.floors.as_flattened(), TextureFormat::Rg16Float)
+    } else if by_year && !grid.texels.is_empty() {
+        halves(grid.w, grid.h, &vec![1.0; 2 * grid.w * grid.h], TextureFormat::Rg16Float)
+    } else {
+        halves(1, 1, &[1.0; 2], TextureFormat::Rg16Float)
     }
 }
 
