@@ -629,8 +629,8 @@ seventh, not by the 1.6 times nitrogen is meant to give. So an improvement of
 the ground multiplies what the farm makes with its machines, `1 + boost *
 standing` for each, and what it is owed of a unit of its output, for the
 rule of point 1, is `boost / (1 + boost)` of it. Neither boost is multiplied
-by the machines' quality: each has its own fixed ceiling (`machines::NITROGEN`,
-`machines::BREEDING`). A farm or pasture that keeps one up buys its chemicals
+by the machines' quality: each has its own fixed ceiling (its line in the
+content, below). A farm or pasture that keeps one up buys its chemicals
 for its own output, which is that of a farm with everything it knows, so the
 town's demand counts what the improved farms grow, as for farm machinery.
 The land buys the chemicals with its machinery, at the day's fill, out of its
@@ -734,6 +734,58 @@ the wage in grain by decade 1760 to 1850 off and on, with and without ideas by s
 table) is run once the line has its lift. **What is left for the move** (step 4's move, when the
 staging switches go): delete `econ::sector_tfp`'s lift, `husbandry_boost` and this switch, and in
 stage 4 move nitrogen and breeding onto the line's form.
+
+## The land's machines on the content's lines
+
+*Step 4, stage 4, part 1 (14 December 2026). No switch: the game is main's to the
+digit, every golden hash kept and no fact moved on the gate's islands from either start.*
+
+Until this stage the land's machines were written in the code: `machines::uses` named
+machinery and rails for the pumps, the wagonways, farm and quarry machinery, fertiliser for
+nitrogen and chemicals for breeding, and `econ::sector_tfp` and the books named machinery and
+rails again. No content with other goods could change what the land buys (interface 4 of
+docs/designs/core-interfaces.md, "demand by need"). Now each is a line of the content, in the
+form stage 6 built for husbandry (`[[improvement]]` in data/content.toml), widened as little as
+it must be:
+
+| field | what it says | the pump's |
+|---|---|---|
+| `known_by` | the idea a town knows it by | `steam_pumping` |
+| `lift` | by sector, what it lifts output by: a number, or a setting's name | `pump_boost` on the iron mines and the collieries |
+| `buys` | by good, what a farm or pit that keeps it up buys a unit of output: a number, or a setting's name | `pump_input` of machinery |
+| `adds` | a machine, whose lift adds to the others' (left out: an improvement of the ground, which multiplies) | true |
+| `rides` | how the lift rides on the machines' quality q: `"q"`, `"q - 1"`, or not at all | `"q"` |
+| `priced` | bought where it pays (the default), the port's way (false), or as a switch says | `machines.adopt_pumps` |
+
+The quarries' machinery rides `"q - 1"`, so that the engines of 1750 add nothing there. The
+four machines' boosts and inputs stay settings, since sweeps set them with `--set` and
+params.json carries them; each line names the ones it reads, from a short table in
+`machines.rs` (`machines::SETTINGS`, `machines::SWITCHES`). Nitrogen's and breeding's numbers
+were constants of the code and are now their lines' numbers. The good the quality curve learns
+on, steel, is the content's too (`[land_machines]`'s `learns_on`).
+
+What follows from it:
+
+- **A sector's columns** among the machines standing are its lines' order in the content: the
+  farm's machinery, nitrogen, breeding and husbandry, as before. The facts find the farm's
+  nitrogen and breeding by their lines' names (`machines::column_named`), not by number.
+- **A line is laid where the content has its idea and its goods.** Nitrogen and breeding come
+  with the tree's stage 6, as they did. Husbandry's line is on the content always, and read only
+  under `machines.husbandry_bought`.
+- **The goods the land's machines buy** (`Content::land_goods`: the goods of the lines that
+  add, machinery and rails in the game) are asked for in the month's ledger a column each, unit
+  by unit, as machinery and rails were; what an improvement of the ground buys is asked for
+  apart, by town and sector, as before. Every sum is taken in the old order, so the arithmetic is
+  the old one to the last bit.
+- **With the machines off** (the port's rules and tests only) `econ::sector_tfp` reads the same
+  lines (`machines::port_tfp`): each machine at the quality of 1750, bought per unit of output by
+  every farm or pit where it is known, whatever it costs. A line that adds nothing at the
+  quality of 1750 (the quarries') is not bought there, and no improvement of the ground is.
+
+`tests/machines.rs` plays a content whose farm machinery buys tools in place of machinery: the
+farm's bill is in tools, the land asks the market for tools, and a year of the island keeps its
+books, with no change of code. The places in the rules' code that name a good to ask for it fall
+by 13 (`isostate-core elegance`): seven in `machines.rs`, four in `econ.rs`, two in the books.
 
 ## The ceiling's ramp: a stand-in
 
@@ -962,6 +1014,41 @@ level of 4 is the game's and is not mapped.
 | 1 | none (known from the first month) | 4 | *Historical Statistics* (1975), K 445, p. 500: 56 hours an acre of wheat in 1800, 15 in 1900, 3.7 times | fair: 1800 an estimate; the game's 4 kept, within a tenth |
 | 2 | `electrical_works` | 4 | the same series, 15.0 hours in 1900 and 15.2 in 1910–14; Grigg's British series (Piesse and Thirtle 2010, p. 153), flat land a worker 1900–1930; ladders.md's cutter, rung 1, 1.0 | fair on the farm; *unchecked* in the pits |
 | 3 | `motor_vehicle` | 4 | K 446–447, p. 500: before the harvest 7.0 to 1.8 (the tractor's), the harvest 8.2 to 1.1 (the combine's take-up and ladder, 1.8 × 4.1) | fair: the split between the two uses is reasoned from the series' two columns |
+
+**How it is built** (asleep: `machines.rungs`, off in `default_params()`, left
+out of params.json while off, fixed when the island is made, and refused
+while `machines.enabled` is off or `longrun.standin_growth` is on):
+
+- **The ladder is the content's**: `[land_machines]` in data/content.toml,
+  a list of rungs each with its idea (none for the first), its ceiling and
+  its source, beside `learns_on`, the good the curve learns on.
+- **The sum is written once**, in its own small module, `ladder.rs`
+  (`ladder::ceiling`, with `ladder::Rung` and `ladder::resolve`), for stage
+  3 to read for the thirteen machines for tasks. A rung whose idea the
+  content does not have is known nowhere; a ladder whose ceiling falls from
+  one rung to the next is refused as the content is read, so a town's
+  ceiling never falls while its know rises.
+- **Under the switch** `machines::quality` takes a town: the steel curve,
+  held under that town's ceiling (`machines::ceiling`). `ramp`, `ramp_top`,
+  `ramp_from`, `quality_cap` and `State::machine_cap_lift` are not read, and
+  `close_year` writes nothing. Off, the ceiling is what it was, the same in
+  every town.
+- **The examples** that trace the quality for the whole island
+  (`examples/machines.rs`, `record_probe.rs`, `steel_trace.rs`,
+  `trace_works.rs`) read `machines::island_quality`: under the switch, the
+  towns' mean weighted by what each town's land makes, valued at its prices;
+  off, the quality itself.
+- **A fact**, written only under the switch: `land_machine_ceiling_Y`, the
+  towns' mean ceiling weighted the same way, at the facts' marks from 1900
+  (kept by the tasks' yearly record, whose field is not written while it is
+  nothing).
+
+`tests/land_rungs.rs` holds it: off, the switch is not written and the
+ceiling is the ramp's; on, setting the ramp, its top and `quality_cap` to
+anything moves nothing in two years of island 3 with the steel curve far
+above every ceiling, where off they do; on a test ladder of the design's 4, 6
+and 9, a town that knows neither idea has 4, one that knows both in full 9;
+the ceiling never falls while know rises; and both refusals.
 
 **Not opened:** Rogin, *The Introduction of Farm Machinery in its Relation
 to the Productivity of Labor in the Agriculture of the United States during
