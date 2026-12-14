@@ -10,8 +10,8 @@ terms and the works behind them are in `crates/isostate-matter/data/SOURCES.md`.
 **Checked against sources on 11 December 2026, and applied on 14 December.** Of 226 rows read (the
 225 drawn and one more, titanomagnetite, corrected through the deposit that uses it), **122 were
 confirmed, 54 corrected, 15 found right where the witness was wrong, and 35 not found** in any open
-source. Every correction was seen again in its source before it was written, and two of them are held
-(below). The other 910 rows of the nine tables are marked unread. In the random half, 60 of 114 rows
+source. Every correction was seen again in its source before it was written, and two of them were held
+until the solver was mended on 14 December (below). The other 910 rows of the nine tables are marked unread. In the random half, 60 of 114 rows
 were confirmed: 0.53, with a 95 per cent interval of 0.43 to 0.62 (Clopper and Pearson's). Matter's
 value stood, confirmed or with the witness wrong, in 66 of 114: 0.58 (0.48 to 0.67). The leaned-on
 half did slightly better, 0.57 and 0.65. The tables of single properties (elements, compounds,
@@ -61,11 +61,11 @@ every head for counts that match its rows.
 |---|---|---|---|---|---|---|
 | elements.csv | 92 | 27 | 8 | 5 | 0 | 52 |
 | compounds.csv | 317 | 41 | 4 | 1 | 4 | 267 |
-| minerals.csv | 232 | 30 | 6 (one held) | 4 | 1 | 191 |
+| minerals.csv | 232 | 30 | 6 (one held, applied 14 December) | 4 | 1 | 191 |
 | potentials.csv | 66 | 0 | 0 | 0 | 0 | 66 |
 | history.csv | 73 | 4 | 1 | 0 | 1 | 67 |
 | prices.csv | 5 | 0 | 0 | 4 | 0 | 1 |
-| deposits.toml | 64 | 1 | 12 (one held) | 0 | 7 | 44 |
+| deposits.toml | 64 | 1 | 12 (one held, applied 14 December) | 0 | 7 | 44 |
 | inventions.toml | 216 | 12 | 14 | 0 | 14 | 176 |
 | materials.toml | 71 | 7 | 9 | 1 | 8 | 46 |
 | all | 1,136 | 122 | 54 | 15 | 35 | 910 |
@@ -198,21 +198,24 @@ arithmetic. Mineral Resources of the United States for 1900 (p. 14) gives the lo
 of Mineralogy sheet against the IMA list, tin dioxide's entropy in the NBS tables against Bulletin
 2131, and aluminium's strength on Wikipedia against an NBS paper.
 
-## Held
+## Held, and then applied
 
-Two corrections were read, seen again, and not applied, because a test breaks with them:
+Two corrections were read, seen again, and at first not applied, because a test broke with them:
 
 - Lignite's hydrogen: 0.86 atoms to a carbon in The Data of Geochemistry (USGS Bulletin 770, 1924),
-  where matter has 1.0.
-- The coal-measure ironstone's siderite: 0.69 of the ore for 30 per cent iron, where matter has 0.55.
+  where matter had 1.0.
+- The coal-measure ironstone's siderite: 0.69 of the ore for 30 per cent iron, where matter had 0.55.
 
 With either one, the linear programme for a metre of 30 m viaduct at 1750 (`tests/principles.rs`,
-the books test) still reports optimal, but its prices fail the books. With lignite's hydrogen it
-reports 4.9e16 hours, against the recursion's 81. With the ironstone it reports 73.9 hours with 36
+the books test) still reported optimal, but its prices failed the books. With lignite's hydrogen it
+reported 4.9e16 hours, against the recursion's 81. With the ironstone it reported 73.9 hours with 36
 negative prices, where there should be none. The physics did not make the viaduct a hundred trillion
-times dearer: the solver loses its way on this menu. Both readings stand. Each row keeps matter's
-value, is marked `held` with the reading in `value=`, and says so in its note or comment. They should
-be applied when the solver is mended.
+times dearer: the solver lost its way on this menu.
+
+On 14 December the solver was mended (`docs/designs/matter-solver.md`): it now calls an answer optimal
+only when the answer passes a check against the problem, and asks its second simplex when the first
+fails. Both readings are applied, their marks read `corrected`, and the programme gives 75.43 hours
+with no price below nought (`tests/lp.rs`).
 
 ## What moved
 
@@ -259,7 +262,7 @@ it in the sixth figure, and it is pinned again with a comment saying why.
 
 - **The 910 unread rows.** All of `potentials.csv` is unread. Compounds have most of the rest, and
   their 84 to 93 per cent agreement says they are the cheapest to confirm.
-- **The two held corrections**, waiting on the solver.
+- **The two held corrections**: applied on 14 December, once the solver was mended.
 - **The platinum reef's palladium.** With platinum corrected to 1.9 g/t, palladium falls to 0.27
   where the witness gives 1.48. The row has no mineral that carries palladium without platinum
   (braggite is two platinum to one palladium), so a palladium mineral would have to be added.

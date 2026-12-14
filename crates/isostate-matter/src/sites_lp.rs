@@ -325,7 +325,10 @@ fn attempt(p: &Problem, max_pivots: Option<usize>, perturb: f64, warm: Option<&[
         eprintln!("attempt at {perturb:.0e}: {status:?}, lost {} (in the run {}), short {short:.1e}, most negative {neg:.1e}, {pivots} pivots", lp.rep.lost, lp.lost);
     }
     let rep = lp.rep.clone();
-    (Solution { status, x, objective, prices, rents, pivots, secs: t0.elapsed().as_secs_f64() }, rep)
+    // the answer read against the problem as given (lp::check): Optimal only if it passes
+    let check = if status == Status::Optimal { crate::lp::check(p, &x, &prices, &rents) } else { crate::lp::Check::default() };
+    let status = if status == Status::Optimal && !check.passes() { Status::NotOptimal } else { status };
+    (Solution { status, x, objective, prices, rents, pivots, secs: t0.elapsed().as_secs_f64(), check }, rep)
 }
 
 /// A menu's programme as stage 1's `solve::activity` builds it (the same presolve), for either
