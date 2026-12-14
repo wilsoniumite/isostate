@@ -1250,6 +1250,57 @@ quality and `abroad::use_comes`' last reader. Matter's copy of this rule
 isostate-core sweep --seeds gate --rules game --families 6 --start settled,landfall --end-year 2050 --standing --set tree.causes=true --set abroad.ideas=true --set machines.rungs=true --set tasks.rungs=false,true --out DIR
 ```
 
+### Measured (14 December 2026)
+
+The gate's eight areas, both starts, to 2050, with `tree.causes`, ideas by
+sea and the land's rungs on in both arms, as the move will have them; 32 runs
+of the sweep above and 48 single runs read town by town; none failed.
+
+The median town's quality, on the settled island (landfall within a tenth
+but where it says), today's pace against the rungs, beside the offline
+picture drawn before any switch ([ladders.md](../designs/ladders.md), "The
+quality path"):
+
+| use | 1925 | 1950 | 1975 | 2000 | 2050 |
+|---|---|---|---|---|---|
+| electric drive | 2.4 / 1.3 | 5.1 / 3.0 | 8.0 / 3.1 | 8.0 / 3.2 | 8.0 / 3.2 |
+| tractor | 2.9 / 1.3 | 6.0 / 2.0 | 6.0 / 4.5 | 6.0 / 4.5 | 6.0 / 4.6 |
+| cutter | 2.4 / 1.2 | 4.9 / 1.4 | 6.0 / 2.4 | 6.0 / 2.4 | 6.0 / 2.4 |
+| combine | 6.0 / 1.2 | 6.0 / 1.6 (1.7) | 6.0 / 4.1 | 6.0 / 5.0 | 6.0 / 5.0 |
+| office machines | 2.0 / 1.5 | 2.0 / 1.7 | 2.0 / 1.7 | 2.0 / 1.7 | 2.0 / 1.7 |
+| office computing | - | - | 2.4 / 6.0 | 8.2 / 20 | 93 / 70 |
+| models | - | - | - | - | 7.4 / 30 |
+| lorry | 13 / 1.6 | 50 / 6.3 | 50 / 10.5 | 50 / 18.9 | 50 / 19 |
+
+The paths are the offline picture's shape, a few years ahead of it, since
+each rung now comes by sea in its own year rather than at its use's lag. The
+cliffs are the page's: the fork-lift's step (the median town's drive from 1.2
+to 3.0 between about 1928 and 1935), the lorry's tyre and diesel five years
+apart (1.5 to 6.3 within the 1930s), office computing's first rung (1 to 6 in
+the 1960s) and the models' (to 30 between about 2030 and 2042). Each missing
+rung the page names waits to be read; nothing was tuned.
+
+Each rung reaches the island a few years after history's year (the median
+area finds the lorry's tyre in 1922, the articulated lorry in 1970, routing
+in 1984) and the median town about ten years after that. Routing never comes
+before networked computing on the island (1983 to 1992 against 1980 to
+1990); in one town of one area on each start it was known a year or two before the desk
+computer, brought by sea. The island alone (`abroad.ideas` off) finds each
+rung about five years after its parents, which on several ladders is decades
+before history (the thyristor drive in 1925, the web in 1980): it has no
+readiness for rungs until stage 2, so these years are reported, not judged.
+
+The island: the chained real wage over 1750 in 2050 is 15.9 off and 16.9 on
+(landfall 8.5 and 8.6), in 1950 11.8 and 12.0 (landfall 6.7 and 6.1). Hauling
+keeps more hands (0.14 to 0.18 of all hands in 2050) and judging fewer (0.17
+to 0.13): the hauling machines' ladders end far below their caps, the models'
+far above. The pits hold 0.12 and 0.14 of hands in 2050 (landfall 0.14 and
+0.15). The standing check is 12 of 12 inside on both starts; the written
+check meets 15 of 29 settled both ways and 13 then 12 of 25 at landfall, and
+the colony's check 12 then 11 of 24, the one row each being a year of hunger
+after 1900 in one area of eight. Processor time on over off: 1.02 settled,
+0.87 landfall.
+
 ## The numbers
 
 `TasksParams`, in `tasks.rs`: `enabled`, false by default and true under
