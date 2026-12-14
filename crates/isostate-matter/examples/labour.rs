@@ -54,6 +54,9 @@ struct Dec {
     mixed: BTreeMap<String, usize>,
     /// machines at work, by machine of the table
     at_work: Vec<f64>,
+    /// rows of the machines' own chain that take machines (run and wear as hours), and of them those at work
+    chain_rows: usize,
+    chain_at_work: usize,
     hours_head: f64,
 }
 
@@ -181,7 +184,8 @@ fn run(settings: Settings, sets: Vec<String>, out: Option<PathBuf>, lo: labour::
     println!("\n== machines at work (tasks run), by machine: thousands");
     for d in tk.iter().filter(|d| shown(d.year)) {
         let parts: Vec<String> = d.at_work.iter().enumerate().filter(|x| *x.1 > 0.0).map(|(i, n)| format!("{} {:.2}", table[i].key, n / 1000.0)).collect();
-        println!("  {}: {}", d.year, if parts.is_empty() { "none".into() } else { parts.join(", ") });
+        println!("  {}: {}; rows of the machines' own chain taking machines (run and wear as hours): {}, {} at work", d.year,
+            if parts.is_empty() { "none".into() } else { parts.join(", ") }, d.chain_rows, d.chain_at_work);
     }
 
     println!("\n== rows in a mixed state (tasks run): the year allows them, their labour is of the era, their plant hours are stated (no plant product)");
@@ -309,7 +313,13 @@ fn replay(e: &worlds::Setup, o: &Opts, solves: &[Solve], coal: usize, is_off: bo
                     *d.mixed.entry(ks[k].name.clone()).or_insert(0) += 1;
                 }
             }
-            d.at_work = labour::standing(&ym, &v.x);
+            let took = snap.labour.took.lock().unwrap().clone().filter(|t| t.0 == y).map(|t| t.1).unwrap_or_default();
+            d.at_work = labour::standing(&took, &v.x);
+            let mut chain: Vec<usize> = took.iter().filter(|t| t.chain).map(|t| t.row).collect();
+            chain.sort_unstable();
+            chain.dedup();
+            d.chain_rows = chain.len();
+            d.chain_at_work = chain.iter().filter(|&&r| v.x[r] > 0.0).count();
         }
         // draught and power at a shaft by maker, as examples/draught.rs reads them
         let (dr, wk, ic) = (ym.good("draught").unwrap(), ym.good("work").unwrap(), ym.good("prod:work:ic").unwrap());

@@ -21,6 +21,7 @@
 //! overrule it; `through_rule` is the one place that says which rows the rule reads.
 
 use std::cell::Cell;
+use std::sync::{Arc, Mutex};
 
 use crate::era::{EraCtx, EraSettings};
 use crate::history::Solve;
@@ -391,16 +392,85 @@ pub fn takes(cx: &EraCtx, m: &Menu) -> (Vec<Option<Take>>, Vec<Option<Offer>>) {
     (out, of_)
 }
 
+/// The rows of the machines' own chain. The recursion prices from nothing upward: a good is priced once some
+/// allowed row of it has every input priced. On the menu without machines each good is first priced by one row,
+/// its first row, whose inputs were all priced before it. The chain is the first rows of the goods the offered
+/// machines are made of or run on, of the goods those rows take, and so on down. These rows take their
+/// machines' run and wear as hours at the decade before's prices (the same cost), so that the machines' goods
+/// are priced in the year as on the menu without machines, and every other row may take them as goods. Without
+/// it a good whose every row takes a machine made or run with that good could never be priced (a crane's steam
+/// needs cast iron, cast iron a furnace's lining, the lining firestone, and the quarry dressing firestone takes
+/// the crane). See docs/designs/matter-labour.md, "The machines' own chain".
+pub fn own_chain(cx: &EraCtx, m: &Menu, offers: &[Option<Offer>]) -> Vec<bool> {
+    let allowed = m.allowed(cx.cap);
+    let n = m.goods.len();
+    // each good's first row, in the recursion's order of sweeps over the rows
+    let mut first: Vec<Option<usize>> = vec![None; n];
+    loop {
+        let mut changed = false;
+        for (ri, row) in m.rows.iter().enumerate() {
+            if !allowed[ri] {
+                continue;
+            }
+            for &(j, q) in &row.outs {
+                if first[j].is_some() || q <= row.in_of(j) {
+                    continue;
+                }
+                if row.ins.iter().all(|&(g, _)| g == j || first[g].is_some()) {
+                    first[j] = Some(ri);
+                    changed = true;
+                }
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+    let mut seen = vec![false; n];
+    let mut stack: Vec<usize> = Vec::new();
+    for o in offers.iter().flatten() {
+        for g in o.run.iter().map(|x| x.0).chain(std::iter::once(o.good)) {
+            if !seen[g] {
+                seen[g] = true;
+                stack.push(g);
+            }
+        }
+    }
+    let mut rows = vec![false; m.rows.len()];
+    while let Some(g) = stack.pop() {
+        let Some(ri) = first[g] else { continue };
+        if rows[ri] {
+            continue;
+        }
+        rows[ri] = true;
+        for &(h, _) in &m.rows[ri].ins {
+            if !seen[h] {
+                seen[h] = true;
+                stack.push(h);
+            }
+        }
+    }
+    rows
+}
+
 /// The tasks pass of the year's menu, after the hand pass and before plant's: in each `schedule` row where
 /// the machines hold tasks, its labour becomes the hours not held plus the minders and the interest, and the
-/// machines' run and wear join its inputs. It changes hours and inputs only.
+/// machines' run and wear join its inputs (in the rows of the machines' own chain, as hours at the decade
+/// before's prices: `own_chain`). It changes hours and inputs only. What it took is left for the carry.
 pub fn tasks_pass(cx: &EraCtx, m: &mut Menu) {
     let (ts, of_) = takes(cx, m);
-    for (row, t) in m.rows.iter_mut().zip(&ts) {
+    let chain = if ts.iter().any(|t| t.is_some()) { own_chain(cx, m, &of_) } else { vec![false; m.rows.len()] };
+    let mut took: Vec<Took> = Vec::new();
+    for (r, (row, t)) in m.rows.iter_mut().zip(&ts).enumerate() {
         let Some(t) = t else { continue };
         row.labour = t.labour();
         for &(i, n) in &t.machines {
             let o = of_[i].as_ref().unwrap();
+            took.push(Took { row: r, machine: i, n, chain: chain[r] });
+            if chain[r] {
+                row.labour += n * (o.run_h + o.wear * o.value_h);
+                continue;
+            }
             let mut add = |g: usize, q: f64| {
                 if q <= 0.0 {
                     return;
@@ -416,23 +486,34 @@ pub fn tasks_pass(cx: &EraCtx, m: &mut Menu) {
             add(o.good, n * o.wear);
         }
     }
+    if let Ok(mut l) = cx.carry.labour.took.lock() {
+        *l = Some((cx.year, took));
+    }
 }
 
-/// Machines standing for a year's activities `x` on its menu `m`, by machine of the table: each row's wear
-/// of a machine that is not rented, times its life (a machine-month wears 1/(12 life) of a machine, so the
-/// wear a year times the life is the machines at work).
-pub fn standing(m: &Menu, x: &[f64]) -> Vec<f64> {
+/// Machines standing for a year's activities `x`, by machine of the table, from what the pass took (row,
+/// machine, machine-months for a unit of the row's activity): machine-months a year over twelve. A rented
+/// machine stands nowhere.
+pub fn standing(took: &[Took], x: &[f64]) -> Vec<f64> {
     let table = machines::table();
-    table
-        .iter()
-        .map(|mc| {
-            if mc.rented || mc.keyed {
-                return 0.0;
-            }
-            let Some(g) = m.good(&mc.product()) else { return 0.0 };
-            m.rows.iter().zip(x).filter(|(_, x)| x.is_finite() && **x > 0.0).map(|(row, x)| x * row.in_of(g)).sum::<f64>() * mc.life
-        })
-        .collect()
+    let mut out = vec![0.0; table.len()];
+    for t in took {
+        let xr = x.get(t.row).copied().unwrap_or(0.0);
+        if xr.is_finite() && xr > 0.0 && !table[t.machine].rented {
+            out[t.machine] += xr * t.n / 12.0;
+        }
+    }
+    out
+}
+
+/// What the pass took of one row: machine-months of one machine (by its index in the table) for a unit of the
+/// row's activity, and whether the row is of the machines' own chain (run and wear taken as hours).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Took {
+    pub row: usize,
+    pub machine: usize,
+    pub n: f64,
+    pub chain: bool,
 }
 
 /// What one decade's carry bought.
@@ -451,6 +532,9 @@ pub struct Bought {
 /// starts with what it needs. A machine not offered is taken by no row, so none of it is demanded.
 #[derive(Clone, Debug, Default)]
 pub struct Carry {
+    /// what the pass took in its last year, (year, [(row, machine, machine-months a unit)]): left by the pass
+    /// through the carry's snapshot it is given, which shares this with the carry the run tells after the year
+    pub took: Arc<Mutex<Option<(i32, Vec<Took>)>>>,
     /// machines standing by machine of the table, after the last decade told (empty before the first)
     pub standing: Vec<f64>,
     /// the demand to add to each year of the next decade, by good (empty: none)
@@ -467,13 +551,14 @@ impl Carry {
 
     /// Told what the year did.
     pub fn after_year(&mut self, cx: &EraCtx, m: &Menu, s: &Solve) {
-        self.after_year_with(cx.year, m, &s.x);
+        let took = cx.carry.labour.took.lock().ok().and_then(|l| l.clone()).filter(|t| t.0 == cx.year).map(|t| t.1).unwrap_or_default();
+        self.after_year_with(cx.year, m, &took, &s.x);
     }
 
-    /// Told a decade's activities `x` on its year's menu `m`.
-    pub fn after_year_with(&mut self, year: i32, m: &Menu, x: &[f64]) {
+    /// Told a decade's activities `x` on its year's menu `m`, and what the pass took that year.
+    pub fn after_year_with(&mut self, year: i32, m: &Menu, took: &[Took], x: &[f64]) {
         let table = machines::table();
-        let at_work = standing(m, x);
+        let at_work = standing(took, x);
         let first = self.standing.is_empty();
         if first {
             self.standing = vec![0.0; table.len()];
