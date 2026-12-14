@@ -3759,10 +3759,12 @@ mod tests {
         // sedges in its marshes and by its water
         let ferns = ["southern bracken", "hard and shield ferns"];
         let marsh = ["common reed", "tussock sedges"];
+        // and the epacrids, the southern heaths, on its ridges (the hundred-and-thirty-ninth round)
+        let dwarf = ["epacrids"];
         let [rock, dry, fresh, moist, wet, shore] = on_each("Ballarat");
         for s in [&rock, &dry, &fresh, &moist, &wet, &shore] {
             for (name, x) in s.iter() {
-                assert!(*x == 0.0 || ours.contains(&name.as_str()) || ferns.contains(&name.as_str()) || marsh.contains(&name.as_str()), "{name}: {s:?}");
+                assert!(*x == 0.0 || ours.contains(&name.as_str()) || ferns.contains(&name.as_str()) || marsh.contains(&name.as_str()) || dwarf.contains(&name.as_str()), "{name}: {s:?}");
             }
         }
         let [rock, dry, fresh, moist, shore] = [&rock, &dry, &fresh, &moist, &shore].map(|s| of_trees(s));
@@ -4492,12 +4494,14 @@ mod tests {
         assert!(place.rises.is_some() && place.seasons() == Some(["at low water", "at high water"]));
         let plant = |name: &str| cat.plants.iter().find(|p| p.name == name).unwrap_or_else(|| panic!("no plant {name}"));
         let ours = ["mediterranean pine", "olive and holm oak", "cork oak", "phoenician juniper", "african tamarisk", "lentisk", "heath and gorse", "halimium and rosemary"];
-        // and the marshes' reed, sedges and glasswort
+        // and the marshes' reed, sedges and glasswort, and the Mediterranean's joint-firs on its
+        // sands (the hundred-and-thirty-ninth round)
         let marsh = ["common reed", "tussock sedges", "glasswort"];
+        let dwarf = ["Mediterranean joint-firs"];
         let [rock, dry, fresh, moist, wet, shore] = on_each("Doñana");
         for s in [&rock, &dry, &fresh, &moist, &wet, &shore] {
             for (name, x) in s.iter() {
-                assert!(*x == 0.0 || ours.contains(&name.as_str()) || marsh.contains(&name.as_str()), "{name}: {s:?}");
+                assert!(*x == 0.0 || ours.contains(&name.as_str()) || marsh.contains(&name.as_str()) || dwarf.contains(&name.as_str()), "{name}: {s:?}");
             }
         }
         // (the woody plants', the trees' and the scrub's, the reed and the sedges apart)
@@ -4600,12 +4604,14 @@ mod tests {
         assert_eq!(place.shaded, Some([1390.0, 1490.0]));
         let plant = |name: &str| cat.plants.iter().find(|p| p.name == name).unwrap_or_else(|| panic!("no plant {name}"));
         let ours = ["laurel poplar", "asian white birch", "siberian elm", "siberian willows", "caragana and spiraea", "fringed sagewort"];
-        // and the Tuul's reed and sedges
+        // and the Tuul's reed and sedges, and central Asia's joint-firs on its stony steppe (the
+        // hundred-and-thirty-ninth round)
         let marsh = ["common reed", "tussock sedges"];
+        let dwarf = ["joint-firs"];
         let [rock, dry, fresh, moist, wet, shore] = on_each("Hustai");
         for s in [&rock, &dry, &fresh, &moist, &wet, &shore] {
             for (name, x) in s.iter() {
-                assert!(*x == 0.0 || ours.contains(&name.as_str()) || marsh.contains(&name.as_str()), "{name}: {s:?}");
+                assert!(*x == 0.0 || ours.contains(&name.as_str()) || marsh.contains(&name.as_str()) || dwarf.contains(&name.as_str()), "{name}: {s:?}");
             }
         }
         assert!(most(&rock, "caragana and spiraea") && share(&rock, "siberian elm") > 0.0, "{rock:?}");
@@ -4696,11 +4702,12 @@ mod tests {
         assert_eq!((place.realm, place.region, place.rock.as_str(), place.waters().desert, place.has_winter()), (Some(Realm::Palearctic), Some(Region::CentralAsia), "sand", true, true));
         let plant = |name: &str| cat.plants.iter().find(|p| p.name == name).unwrap_or_else(|| panic!("no plant {name}"));
         let ours = ["desert poplar", "russian olive", "saltcedar", "saxaul", "camelthorn", "licorice and salt tree", "nitre bush and saltworts", "calligonum"];
-        // and the river's reed, and the salt flats' glassworts
+        // and the river's reed, the salt flats' glassworts, and the cold desert's dwarf shrubs, the
+        // reaumuria and the joint-firs (the hundred-and-thirty-ninth round)
         let [rock, dry, fresh, moist, wet, shore] = on_each("Tarim");
         for s in [&rock, &dry, &fresh, &moist, &wet, &shore] {
             for (name, x) in s.iter() {
-                assert!(*x == 0.0 || ours.contains(&name.as_str()) || ["common reed", "salt-flat glassworts"].contains(&name.as_str()), "{name}: {s:?}");
+                assert!(*x == 0.0 || ours.contains(&name.as_str()) || ["common reed", "salt-flat glassworts", "reaumuria", "joint-firs"].contains(&name.as_str()), "{name}: {s:?}");
             }
         }
         assert!(most(&moist, "desert poplar") && share(&moist, "saltcedar") > 0.0 && share(&moist, "licorice and salt tree") > 0.0, "{moist:?}");
@@ -6060,11 +6067,13 @@ mod tests {
             let here = at(name);
             assert!(all.iter().all(|p| !here.contains(p)), "{name}: {here:?}");
         }
-        // drawn on the islands: each kept on a kind of ground of its place
+        // drawn on the islands: each kept on a kind of ground of its place (Coalbrookdale's gorse
+        // on its rock alone since the hundred-and-thirty-ninth round, its heather sharing the dry
+        // commons and leaving it too few there)
         let row = |name: &str| cat.plants.iter().position(|p| p.name == name).unwrap_or_else(|| panic!("no plant {name}"));
         let kept_on = |name: &str, p: &str| kept_on(&cat, name, p);
         for (name, p, sites) in [
-            ("Coalbrookdale", gorse, &[Site::Rock, Site::Dry][..]),
+            ("Coalbrookdale", gorse, &[Site::Rock][..]),
             ("Coalbrookdale", sallows, &[Site::Wet, Site::Shore]),
             ("Örnsköldsvik", sallows, &[Site::Wet]),
             ("Pittsburgh", rosebay, &[Site::Rock, Site::Dry, Site::Moist, Site::Shore]),
@@ -6408,6 +6417,63 @@ mod tests {
         }
     }
 
+    /// The cold desert's dwarf shrubs and the heaths, the first of the missing biota surveyed
+    /// again on 14 December 2026 (Lexi 164): the reaumuria at the Tarim and Kashgar, and not on
+    /// the steppes of Hustai, Ulaanbaatar or Astrakhan, which are the wormwoods'; central Asia's
+    /// joint-firs from the Tarim to Hustai, Ulaanbaatar and Astrakhan, the Mediterranean's at
+    /// Madrid, Marrakech and Doñana, the Mormon teas at Phoenix and Santa Fe and on Sacramento's
+    /// rock alone, and the pingo-pingo at Santiago and not Punta Arenas; the heather on the Atlantic's lands
+    /// from Bordeaux and Coalbrookdale to the High Coast, and not with Doñana's, Madrid's or
+    /// Rome's dry summers; the epacrids at Ballarat and Perth and not Mildura; the southern heaths
+    /// in New Zealand and southern Chile and not at Santiago. Each of the dwarf shrubs' role, the
+    /// heaths of Europe and those of the south two lineages, and each drawn as its own form.
+    #[test]
+    fn the_cold_deserts_dwarf_shrubs_and_the_heaths_keep_to_their_own_lands() {
+        let cat = Catalogue::standard();
+        let (reaumuria, joint, med, mormon, pingo) = ("reaumuria", "joint-firs", "Mediterranean joint-firs", "Mormon teas", "pingo-pingo");
+        let (heather, epacrids, southern) = ("heather", "epacrids", "southern heaths");
+        keeps(&|name: &str| plants_at(&cat, name), &[
+            ("Tarim", &[reaumuria, joint][..], &[][..]),
+            ("Kashgar", &[reaumuria, joint], &[]),
+            ("Hustai", &[joint], &[reaumuria]),
+            ("Ulaanbaatar", &[joint], &[reaumuria]),
+            ("Astrakhan", &[joint], &[reaumuria]),
+            ("Madrid", &[med], &[joint, heather]),
+            ("Marrakech", &[med], &[]),
+            ("Doñana", &[med], &[heather]),
+            ("Phoenix", &[mormon], &[]),
+            ("Santa Fe", &[mormon], &[]),
+            ("Santiago", &[pingo], &[southern]),
+            ("Punta Arenas", &[southern], &[pingo]),
+            ("Valdivia", &[southern], &[]),
+            ("Hokitika", &[southern], &[]),
+            ("Christchurch", &[southern], &[]),
+            ("Coalbrookdale", &[heather], &[]),
+            ("Bordeaux", &[heather], &[]),
+            ("Örnsköldsvik", &[heather], &[]),
+            ("Rome", &[], &[heather]),
+            ("Ballarat", &[epacrids], &[]),
+            ("Perth", &[epacrids], &[]),
+            ("Mildura", &[], &[epacrids]),
+        ]);
+        assert_eq!(kept_on(&cat, "Sacramento", mormon), [Site::Rock]);
+        let lineage = |name: &str| cat.lineages.iter().position(|l| l.name == name).unwrap_or_else(|| panic!("no lineage {name}"));
+        for (p, l, form) in [
+            (reaumuria, "reaumurias", Form::Reaumuria),
+            (joint, "joint-firs", Form::JointFir),
+            (med, "joint-firs", Form::JointFir),
+            (mormon, "joint-firs", Form::JointFir),
+            (pingo, "joint-firs", Form::JointFir),
+            (heather, "heaths", Form::Heather),
+            (epacrids, "southern heaths", Form::Heather),
+            (southern, "southern heaths", Form::Heather),
+        ] {
+            let plant = cat.plants.iter().find(|r| r.name == p).unwrap_or_else(|| panic!("no plant {p}"));
+            assert_eq!((plant.lineage, plant.form, plant.grows_in), (lineage(l), form, Grows::Anywhere), "{p}");
+            assert_eq!(ROLES[cat.lineages[lineage(l)].role], "dwarf shrub", "{l}");
+        }
+    }
+
     #[test]
     fn a_plant_s_ground_is_read_and_a_wrong_one_said() {
         let row = plant_row("spruce");
@@ -6642,17 +6708,17 @@ mod tests {
             }
         }
         // each kind of ground on its own: the High Coast's ordinary ground keeps its spruce, pine
-        // and birch; the rock its juniper, a quarter of what grows on it, and its bracken (its male
-        // ferns under the pines and the birches, of the woods' floor), the mire its dwarf shrubs and
-        // the shore its grey alder, about a sixth of each, and the mire its sallows too; the mire
-        // and the shore their reed, taken first, and the mire its sedges, which leave the shore's
-        // sallows too few beside it (round 127); no ground keeps the rowan or the aspen; and each is
-        // as thickly grown as before
+        // and birch; the rock its juniper, a quarter of what grows on it, its heather (round 139)
+        // and its bracken (its male ferns under the pines and the birches, of the woods' floor),
+        // the mire its dwarf shrubs and the shore its grey alder, about a sixth of each, and the
+        // mire its sallows too; the mire and the shore their reed, taken first, and the mire its
+        // sedges, which leave the shore's sallows too few beside it (round 127); no ground keeps
+        // the rowan or the aspen; and each is as thickly grown as before
         let orn = cat.place("Örnsköldsvik").unwrap();
         let oc = orn.climate();
         let kept = |s: Site| names(&cat.common_plants(&oc, s));
         assert_eq!(kept(Site::Fresh), ["spruce", "pine", "birch"]);
-        assert_eq!(kept(Site::Rock), ["pine", "birch", "juniper", "bracken"]);
+        assert_eq!(kept(Site::Rock), ["pine", "birch", "juniper", "heather", "bracken"]);
         assert_eq!(names(&cat.under_kept_on(&oc, Site::Rock).iter().map(|&v| v > 0.0).collect::<Vec<_>>()), ["male and lady ferns"]);
         assert_eq!(kept(Site::Wet), ["common reed", "tussock sedges", "spruce", "pine", "birch", "bog shrubs", "grey and goat willows"]);
         assert_eq!(kept(Site::Shore), ["common reed", "spruce", "pine", "birch", "grey alder"]);

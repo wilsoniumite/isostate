@@ -6693,6 +6693,166 @@ coldest = [-12, 3]
 warmest = [17, 26]
 wetness = [0.15, 0.75]
 
+
+# The cold desert's own dwarf shrubs, and the heather of the oceanic lands and
+# the southern heaths (the first of the missing biota surveyed again on 14
+# December 2026: Lexi 164, "Start on Considering 7 then do 1, 2, and 3 of the
+# missing biota"). GBIF's records within 100 km of each place chose them, as
+# the eleventh's did.
+
+# The reaumuria (Reaumuria songarica, of the tamarisks' family), 10 to 30 cm:
+# a low, gnarled dwarf shrub, its small fleshy leaves grey-green and crusted
+# with salt, reddening before they fall; the cover of the gravel and the clay
+# plains of central Asia's coldest and driest deserts, from the Tarim's and
+# the Junggar's basins to the Gobi, where the wormwoods give out. GBIF has 32
+# round Kashgar and 18 round the Tarim's, and none round Hustai, Ulaanbaatar
+# or Astrakhan, whose steppes are the wormwoods'. Where eight months or more
+# are dry.
+[[plant]]
+name = "reaumuria"
+lineage = "reaumurias"
+form = "reaumuria"
+cover = 0
+sites = { rock = 0.1, dry = 0.2, fresh = 0.12, moist = 0.03 }
+size = [0.8, 1.2]
+realms = ["central asia"]
+dry_months = [8, 12]
+
+# The joint-firs (Ephedra), 30 cm to a metre: tufts of slender, jointed,
+# leafless green stems, green the year round, their fleshy cones red in their
+# weeks; of the dry lands' rocky slopes, gravels and sands, the old world's
+# and the Americas'. Central Asia's (E. przewalskii, E. intermedia, E. sinica
+# and E. distachya): GBIF has 37 of the genus round Kashgar, 16 round the
+# Tarim's, 19 round Hustai, 23 round Ulaanbaatar and 43 round Astrakhan (all
+# of them E. distachya); their cones ripe from late July into September.
+[[plant]]
+name = "joint-firs"
+lineage = "joint-firs"
+form = "joint-fir"
+cover = 0
+sites = { rock = 0.08, dry = 0.08, fresh = 0.03 }
+size = [0.8, 1.2]
+realms = ["central asia"]
+wetness = [0, 0.6]
+blooms = [25, 12]
+
+# The Mediterranean's joint-firs (E. fragilis, E. distachya and E. major):
+# GBIF has 666 of the genus round Madrid (229 of them E. fragilis, 89 E.
+# distachya), 61 round Marrakech, 18 round Rome and 12 round Doñana, its
+# sands'. Where three months or more are dry; their cones ripe in June and
+# July.
+[[plant]]
+name = "Mediterranean joint-firs"
+lineage = "joint-firs"
+form = "joint-fir"
+cover = 0
+sites = { rock = 0.08, dry = 0.08, fresh = 0.02 }
+size = [0.8, 1.2]
+realms = ["mediterranean"]
+wetness = [0, 0.7]
+dry_months = [3, 12]
+blooms = [20, 26]
+
+# The American West's joint-firs, the Mormon teas (E. viridis, E. nevadensis,
+# E. torreyana and E. trifurca): GBIF has 504 of the genus round Phoenix, 169
+# round Santa Fe (38 of them E. viridis), 20 round Denver, whose year (0.59)
+# is a little wetter than theirs and keeps a few on its dry ground, and 6
+# round Sacramento (0.56), which keeps a few on its rock alone, too few
+# beside its oaks and chaparral elsewhere; their cones ripe in the spring's
+# warming.
+[[plant]]
+name = "Mormon teas"
+lineage = "joint-firs"
+form = "joint-fir"
+cover = 0
+sites = { rock = 0.1, dry = 0.1, fresh = 0.03 }
+size = [0.8, 1.2]
+realms = ["western north america"]
+wetness = [0, 0.55]
+blooms = [14, 24]
+
+# Chile's joint-fir, the pingo-pingo (E. chilensis), of the matorral's dry
+# slopes: GBIF has 490 of the genus round Santiago, one round Valdivia and 4
+# round Punta Arenas (Patagonia's steppe's, which its months, none of them
+# dry, leave out). Where four months or more are dry; its cones ripe as the
+# summer comes.
+[[plant]]
+name = "pingo-pingo"
+lineage = "joint-firs"
+form = "joint-fir"
+cover = 0
+sites = { rock = 0.1, dry = 0.08, fresh = 0.02 }
+size = [0.8, 1.2]
+realms = ["patagonia"]
+dry_months = [4, 12]
+blooms = [16, 22]
+
+# The heather (Calluna vulgaris), 20 to 60 cm: low, dense mounds of tiny dark
+# leaves, purple with its flowers in August and September; the cover of
+# Atlantic Europe's moors and heaths, its sandy and stony ground and the
+# light pine woods' floor, north to the High Coast. GBIF has 26,134 round
+# Coalbrookdale, 16,249 round Uppsala, 9,386 round Bordeaux, 6,715 round
+# London, 3,769 round Örnsköldsvik and 835 round Białowieża. Those round
+# Doñana (4,667), Madrid (653) and Rome (49) are of the hills and the
+# mountains, and are left out with those places' own dry summers; two round
+# Pittsburgh and two round Punta Arenas, where it was brought in, and none
+# round Sapporo. The bog's heather is the bog shrubs'.
+[[plant]]
+name = "heather"
+lineage = "heaths"
+form = "heather"
+cover = 0
+sites = { rock = 0.15, dry = 0.25, fresh = 0.08, moist = 0.04 }
+size = [0.8, 1.2]
+realms = ["europe"]
+coldest = [-12, 9]
+warmest = [12, 22]
+wetness = [0.8, 99]
+dry_months = [0, 2]
+blooms = [18, 11]
+
+# Australia's heaths, the epacrids (Epacris, Leucopogon and their kin, the
+# heaths' own in the south), 30 cm to a metre: small stiff leaves and tubular
+# flowers, the common heath's (Epacris impressa) pink, red or white; the
+# heathlands' and the dry woods' floor of the south-east and the south-west.
+# GBIF has 4,783 of Epacris and 3,164 of Leucopogon round Ballarat, 2,238 of
+# Leucopogon round Perth, and two round Mildura, too dry for them. Drawn as
+# the heather, their flowers purple; out in the late winter and the spring.
+[[plant]]
+name = "epacrids"
+lineage = "southern heaths"
+form = "heather"
+cover = 0
+sites = { rock = 0.12, dry = 0.2, fresh = 0.06, moist = 0.03 }
+size = [0.8, 1.2]
+realms = ["australia"]
+coldest = [3, 14]
+warmest = [14, 26]
+wetness = [0.7, 99]
+dry_months = [0, 7]
+blooms = [8, 16]
+
+# New Zealand's and southern Chile's heaths: the dracophyllums (the inaka and
+# the grass trees of the mountains and the pākihi), the snowberries
+# (Gaultheria) and the crowberry (Empetrum rubrum), 20 cm to a metre and more.
+# GBIF has 7,720 of Dracophyllum and 4,872 of Gaultheria round Hokitika, 1,533
+# and 2,018 round Christchurch, 156 of Gaultheria round Valdivia, and 139 of
+# Gaultheria and 83 of Empetrum round Punta Arenas. Drawn as the heather;
+# out in the early summer.
+[[plant]]
+name = "southern heaths"
+lineage = "southern heaths"
+form = "heather"
+cover = 0
+sites = { rock = 0.15, dry = 0.15, fresh = 0.06, moist = 0.05 }
+size = [0.8, 1.2]
+realms = ["new zealand", "patagonia"]
+coldest = [0, 10]
+warmest = [9, 19]
+wetness = [0.75, 99]
+dry_months = [0, 2]
+blooms = [11, 18]
+
 # The second of the list: the large grazers of the cold and the dry. Of the
 # planets' land the cold deserts, the steppes, the continental forests and
 # the tundra had no row of the role ("large herbivore": the elephants and the
@@ -9582,6 +9742,42 @@ role = "shrub"
 age = 10
 sea = "none"
 earth = "western north america"
+
+# The reaumurias (Reaumuria, of the tamarisks' family): some twenty kinds,
+# the dwarf shrubs of central Asia's and the Near East's salty deserts, from
+# Central Asia, where most of them live; old, some twenty million years
+# (the dating is loose), their seeds on the wind over the deserts and no
+# sea.
+[[lineage]]
+name = "reaumurias"
+role = "dwarf shrub"
+age = 20
+sea = "narrow"
+earth = "central asia"
+
+# The joint-firs (Ephedra): some seventy kinds, gymnosperms of their own
+# order, of the dry lands of the old world and the Americas alike; the
+# genus some thirty million years old as it is now (the dating is loose),
+# from round the Mediterranean, its fleshy cones eaten by birds, which took
+# its seeds over the seas to the Americas.
+[[lineage]]
+name = "joint-firs"
+role = "dwarf shrub"
+age = 30
+sea = "wide"
+earth = "mediterranean"
+
+# The southern heaths (the epacrids, the heaths' subfamily Styphelioideae,
+# and the snowberries and crowberries of the far south): the heaths of
+# Gondwana's end, from Australia, where most of the epacrids live; old,
+# some seventy million years (the dating is loose), over Antarctica to
+# South America while it was warm, and over the sea to New Zealand.
+[[lineage]]
+name = "southern heaths"
+role = "dwarf shrub"
+age = 70
+sea = "wide"
+earth = "australia"
 
 # The brooms (the legumes' tribe Genisteae: the gorses, the brooms and the
 # greenweeds): the most of their kinds are the Mediterranean's, but the
