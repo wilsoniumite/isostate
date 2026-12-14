@@ -391,8 +391,8 @@ Pictures and checks with no window:
                        (or 0), side by side in one picture, four to a row: its movement at a look
   --pan CELLS          with --strip N,STEP, the moments are taken while the camera slides to the
                        right, CELLS map cells a frame (to the left if less than nought), STEP
-                       frames apart (after 30 frames of sliding), the water held: how the
-                       picture holds up while the view moves
+                       frames apart (after 30 frames of sliding), the water moving unless
+                       --time holds it: how the picture holds up while the view moves
   --crop X,Y,W,H       keep only that part of each picture (--shot, --view, --shots, and
                        --page-shot), in its pixels from the top left; --crop WxH keeps that
                        much about its middle
@@ -1681,7 +1681,8 @@ fn main() {
     app.add_systems(Update, tell_pace.after(advance_time));
     terrain::register(&mut app);
     // the water held still (--time), and for a strip from its first moment
-    app.insert_resource(terrain::WaterClock(args.time.or(args.strip.map(|_| 0.0))));
+    // (a panning strip leaves the water moving, unless --time holds it)
+    app.insert_resource(terrain::WaterClock(args.time.or(args.strip.filter(|_| args.pan.is_none()).map(|_| 0.0))));
     built::register(&mut app);
     tree_fade::register(&mut app);
     let mut start_overlay = overlay::MapOverlay::new(None, 0);
