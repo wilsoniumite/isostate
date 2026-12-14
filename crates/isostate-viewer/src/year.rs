@@ -644,9 +644,27 @@ pub struct Scenery {
     /// mesh in its pieces, both in the order of the list; `meshes` is then empty
     sums: Vec<u64>,
     pieces: Vec<Vec<meshkit::Builder>>,
+    /// the year's trees summed into the canopy they are far off (`tree_canopy`); and the canopy's
+    /// texture with the showcase's own trees summed in, and those it was made with: each made by
+    /// `with_canopy`, for a year that goes on screen whole, and none for one built again for the
+    /// camera alone
+    canopy: crate::canopy::Canopy,
+    canopy_bytes: Vec<u8>,
+    canopy_wild: Option<std::sync::Arc<crate::canopy::Canopy>>,
 }
 
 impl Scenery {
+    /// The year's trees summed into the canopy the ground paints far off, where they have gone
+    /// (canopy.rs), and its texture made with `wild`, the trees the showcase grows of its own
+    /// (`canopy::Kept`), off the main thread. Not for a year built again for the camera alone,
+    /// whose trees are those on screen (`rebuild_year`).
+    fn with_canopy(mut self, table: &[YearMesh], g: &Ground, wild: Option<std::sync::Arc<crate::canopy::Canopy>>) -> Scenery {
+        self.canopy = world::timed("year canopy", || tree_canopy(table, &self.meshes, g));
+        self.canopy_bytes = world::timed("year canopy's texture", || self.canopy.bytes_with(wild.as_deref()));
+        self.canopy_wild = wild;
+        self
+    }
+
     /// Made ready for the hand-over, off the main thread: each mesh's quick
     /// fingerprint taken, and each mesh that goes in pieces in a game cut
     /// into them (`in_pieces`, `cut`); with `pieces` false (stills) every mesh
@@ -750,7 +768,25 @@ pub(crate) fn build_scenery(table: &[YearMesh], r: &Replay, g: &Ground, slots: &
     // (a scripted run that checks what is on screen: each mesh's fingerprint, taken here,
     // off the main thread, and kept as the record of what the renderer was handed)
     let prints = PRINT_YEAR_MESHES.load(std::sync::atomic::Ordering::Relaxed).then(|| meshes.iter().map(print_of).collect());
-    Scenery { k, lod, cells, field: land.field, meshes, rails, rounds, prints, sums: Vec::new(), pieces: Vec::new() }
+    Scenery { k, lod, cells, field: land.field, meshes, rails, rounds, prints, sums: Vec::new(), pieces: Vec::new(), canopy: Default::default(), canopy_bytes: Vec::new(), canopy_wild: None }
+}
+
+/// A year's trees summed into the canopy they are far off (canopy.rs): each group's evergreens,
+/// leaves and bare limbs, the leaves and the limbs by the group's year (its slot in
+/// `canopy::Years` is its number).
+pub fn tree_canopy(table: &[YearMesh], meshes: &[meshkit::Builder], g: &Ground) -> crate::canopy::Canopy {
+    use crate::canopy::{Canopy, Part};
+    let mut c = Canopy::new(g.w, g.h);
+    for (p, m) in list(table).into_iter().zip(meshes) {
+        let part = match table[p.row].drawn {
+            Drawn::Evergreen => Part::Evergreen,
+            Drawn::Leaves => Part::Leaves,
+            Drawn::Bare => Part::Bare,
+            _ => continue,
+        };
+        c.add(m, part, p.group);
+    }
+    c
 }
 
 /// A fingerprint of a mesh buffer: every bit of every corner, normal, colour and index.
@@ -787,7 +823,7 @@ pub fn rebuild_year(
     season: Res<SeasonClock>,
     forced: Res<ForcedSeason>,
     old_trains: Query<Entity, Or<(With<Train>, With<TrainPart>)>>,
-    mut images: ResMut<Assets<Image>>,
+    (mut images, mut canopies): (ResMut<Assets<Image>>, ResMut<crate::canopy::Kept>),
 ) {
     let _frames = frames::span(frames::Sys::Scenery);
     // (task D) the state of the run that scenery is built from is the years it holds. It was
@@ -844,7 +880,7 @@ pub fn rebuild_year(
         if for_camera {
             // the rest of what was built is not wanted. It is 300 MB of trees and more, and
             // letting go of it here cost the frame 10 ms: it is let go of off the main thread
-            let rest = (rest, sc.cells, sc.field, sc.rails, sc.rounds);
+            let rest = (rest, sc.cells, sc.field, sc.rails, sc.rounds, sc.canopy, sc.canopy_bytes);
             AsyncComputeTaskPool::get().spawn(async move { drop(rest) }).detach();
         } else {
             // (what is not sent, being the same as on screen, is let go of off the main thread too)
@@ -858,6 +894,15 @@ pub fn rebuild_year(
             if let Some(mut img) = images.get_mut(&handles.year_field) {
                 img.data = Some(sc.field);
             }
+            // and so does the canopy it paints far off, where the trees have gone (canopy.rs); if
+            // the showcase has grown trees of its own since the year was begun, it is made again
+            // with them (`canopy::compose`)
+            if canopies.wild.as_ref().map(std::sync::Arc::as_ptr) == sc.canopy_wild.as_ref().map(std::sync::Arc::as_ptr) {
+                canopies.write(&mut images, &handles.year_canopy, sc.canopy_bytes);
+            } else {
+                canopies.dirty = true;
+            }
+            canopies.year = Some(sc.canopy);
             // the carts go out on the year's roads as the roads go on screen (`carts::place`)
             carts.hand(sc.k, sc.rounds);
             // trains: one for every eight units of line, up to three, spread along it. While
@@ -889,7 +934,7 @@ pub fn rebuild_year(
                         let bodies: Vec<Entity> = consist
                             .iter()
                             .zip(bodies)
-                            .map(|(&k, (at, rot))| commands.spawn((Mesh3d(ta.mesh_of(k)), MeshMaterial3d(ta.mat.clone()), Transform::from_translation(at).with_rotation(rot), TrainPart)).id())
+                            .map(|(&k, (at, rot))| commands.spawn((Mesh3d(ta.mesh_of(k)), MeshMaterial3d(ta.mat.clone()), Transform::from_translation(at).with_rotation(rot), TrainPart, crate::follow::Followable { what: crate::follow::Kind::Train, size: 0.04 })).id())
                             .collect();
                         let couplings: Vec<Entity> = couplings
                             .into_iter()
@@ -922,7 +967,15 @@ pub fn rebuild_year(
     if tl.built != Some(k) && builds.task.is_none() && hand.year() != Some(k) && data.arriving.is_none() {
         let (r, g, slots, cen, lk) = (data.r.clone(), data.g.clone(), data.slots.clone(), data.cen.clone(), look.0.clone());
         let pieces = hand.in_pieces();
-        let task = AsyncComputeTaskPool::get().spawn(async move { build_scenery(MESHES, &r, &g, &slots, &cen, k, &lk, lod).cut_up(MESHES, pieces) });
+        let wild = canopies.wild.clone();
+        // (one built again for the camera alone, as it will be found to be when it is done, has the
+        // trees on screen, and keeps their canopy: no build of a year is begun while another is
+        // on its way, and an edit taken back lets go of the build)
+        let for_camera = shown.whole == Some((k, shown.run));
+        let task = AsyncComputeTaskPool::get().spawn(async move {
+            let sc = build_scenery(MESHES, &r, &g, &slots, &cen, k, &lk, lod);
+            if for_camera { sc } else { sc.with_canopy(MESHES, &g, wild) }.cut_up(MESHES, pieces)
+        });
         builds.task = Some((k, shown.run, task));
     }
 }

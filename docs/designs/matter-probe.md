@@ -393,3 +393,85 @@ the dearest goods near their duals, while arm B lets the light ends slide for 25
 rule cannot show; interface 2's bid rent is for sites, not for a row with no hours). The chatter of a
 month of glut and a month of want is the rule's own and is not mended here. The cut cases take the
 rest of the menu at its whole-cost price, so their upstream is never short; on the whole menus it is.
+
+## The verdict, 14 December
+
+The order of work read the two steps and decided: go on to interface 2, with one mend first. Under demand by
+need, on both hand cases, arm B with the flow read as offered was the odd one out. With capacity frozen its
+prices never held line 2, the only run of the four that did not; with capacity following use a shock of a tenth
+took 157 to 169 months to come back, where the other three came back in 13 (the ruler is 36). A guess at the
+cause was to be tested, not trusted: that refused goods, counted as arriving, make the imbalance overshoot
+whenever the merchants' brake bites on alternate months. The bench now keeps, for every month, what its price
+rule read (each good's smoothed sales, gap and imbalance, each works' use at its margin), and two commands print
+it:
+
+```
+cargo run --profile work -p isostate-matter --example probe -- trace --case wool-need --shock 1.1 --from 290 --to 340
+cargo run --profile work -p isostate-matter --example probe -- need --out DIR
+```
+
+`need` reads every number below in under a second, under the core's rule and under two diagnostics that are not
+cures: the flow term's asked and arriving smoothed as sales are (0.8 old, 0.2 new), and the merchants' markup on
+the stock's gap cut from 0.5 to 0.15. Both sit in `Settings`, at the core's values in every other run; every run
+of steps 1 and 2 prints as before.
+
+**The guess is wrong: nothing is refused.** In all twelve runs of arm B read as offered under need (two cases,
+frozen and following use, unshocked and shocked each way), the merchants refuse wool only in months 2 to 16 or 2
+to 18, and never anything else. From then on what the offered reading counts as arriving is what entered the
+stock, as it would be read today. What the two readings decide is the opening. Read today, wool's surplus never
+shows and its price stays near 21 hours (its base is 25), with every unit thrown away and the households asking
+for none. Read as offered, its price falls to between 3 and 5 hours by month 20, where the households buy all of
+it. Under need wool is not an unwanted co-product: it is wanted, at a price. Arm B read as offered is the only
+run of the four that credits the flock with it. By joint value (a fifth of a unit of wool and a unit of mutton,
+step 1's measure for a co-product) its flock is 2.4 per cent off the reference on the one flock, against 14 per
+cent under arm A, which charges the whole flock to mutton, and 80 per cent under arm B read today.
+
+**The 157 and 169 months are a sawtooth, not a slow return.** With capacity following use, the yearly review
+lets a flock wear 4 per cent a year for five or six years and then grows it in one step of about a quarter (23
+to 25 per cent; 32 to 35 in arm B read as offered when shocked up), and mutton's price follows: after month 360
+it runs between 4.76 and 5.61 hours under arm B read as offered and between 5.02 and 5.64 under arm A. The
+ruler's rest is the mean of months 541 to 600, and sixty months is less than one of arm B's 72-month teeth, so
+its rest sits 1.4 per cent under the mean of months 361 to 600. Five months at one tooth's peak (464 to 468,
+11.2 per cent above that rest) set "back" at 169; on the one flock a single month (456, 10.0 per cent above)
+sets 157. Read against the mean of months 361 to 600, the same runs are back at once or in 15 months, but for
+one run (month 469); read by their yearly means, three are back at once and one in 20 months. The same runs
+without a shock never leave the band. And the ruler fails single goods in every arm: flax, a single good, is
+back in 274 months or never under arm A. `matter-probe-need-sawtooth.png` (written by `need` into its `--out`
+folder) draws it.
+
+**Frozen, "prices never" is a reference on a knife edge.** Line 2 reads a run under need against the programme
+at the households' last asks. When the households buy wool to the last unit, that programme sits on a vertex: on
+the two flocks they ask 1.1 per cent more wool than is made under arm B read as offered, so the programme runs
+the wool sheep as well and prices wool at 2.63, where the market holds 4.86, while the grossed-up duals do not
+exist (the run's wool sheep was sized at nought). Under arm A they ask 0.35 per cent less, wool's dual is nought
+and line 2 holds from month 4. A diagnostic flips it: with the flow term smoothed, arm A asks 0.17 per cent more
+and fails line 2 too. On the one flock the households ask 0.5 per cent less wool than is made, so the reference
+prices wool at nought and charges the whole sheep to mutton, 5.43 grossed up, where the market, crediting wool
+at 3.30, holds mutton at 4.90 (-9.8 per cent).
+
+**The chatter is the markup's, here and on copper.** Every run by need, in either arm, moves a price by the
+rule's largest step, 12 per cent, a month of glut and a month of want in turn. The merchants put half the
+stock's gap on the price within the month, and the other side answers within the month: the households' logit
+(wool's ask swings between 0.31 and 0.89 units, month by month) or a works whose margin is a thin slice of its
+inputs (copper's sulphur works take a thousandth of an hour a unit, and their use swings between 0.07 and 0.93).
+With the markup at 0.15 the chatter stops (the largest move on the frozen hand cases falls from 12 per cent to
+nought, but for arm B read today, whose thrown wool still moves 5 per cent), but the review then grows in steps
+of up to 46 per cent and the shocks read no better on the whole. Smoothing the flow term changes nothing.
+`matter-probe-need-chatter.png` draws both.
+
+**Copper at twice the programme.** Of the 21 goods arm B read as offered moves more than 1 per cent a month, 11
+swap glut and want every month with nothing refused, 3 (methane, ethane, propane) are thrown away whole and fall
+to nought as they should (the programme prices them at nought), 6 that nothing makes drift down 3 per cent a
+month (chalcopyrite, blister copper, carbon, hematite, goethite and SiO2, each at nought in the programme), and
+one, heat at 1200 C, moves without that rhythm. Arm A's 5 are the same chatter on the native-copper chain. Arm A
+has fewer only because its sulphur chain is shut: the gas plant is valued on its methane alone, stops, and the
+Claus process, the burning of sulphur and the contact process stand idle with their prices at the ceiling, where
+nothing moves.
+
+**So there is no cure in the flow term, and none is needed there.** Step 1's result stands: the one flock's wool
+and the refinery's diesel and heavy oil reach nought in months 227 and 192 under arm B read as offered, and not
+read today (a test now holds it). The offered reading goes on into interface 2 as it is. What failed lies
+elsewhere, each part of it for the order of work: the ruler reads a sawtooth's peak against a window shorter
+than one tooth (a rest over whole cycles, or yearly means, would read it); the review grows in lumps; the markup
+chatters against anything elastic; and a co-product the households buy to the last unit is better judged by
+joint value, as step 1 judges one at nought, than by a reference that must choose a vertex.
