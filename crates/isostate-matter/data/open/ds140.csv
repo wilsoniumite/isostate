@@ -1,0 +1,12 @@
+# source: U.S. Geological Survey, Data Series 140: Historical statistics for mineral and material commodities in the United States (Kelly and Matos, compilers), the workbooks named below. Credit: U.S. Geological Survey
+# licence: public domain: a work of the United States government; USGS asks that it be credited as the source (https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits)
+# address: https://www.usgs.gov/centers/national-minerals-information-center/historical-statistics-mineral-and-material-commodities ; workbooks at https://d9-wret.s3.us-west-2.amazonaws.com/assets/palladium/production/s3fs-public/media/files/<workbook>
+# fetched: 2026-12-14
+# changed: kept, from each workbook's sheet named below, the year 1900's unit value in current dollars a metric ton ($/t), and the sheet's date of last modification; nothing converted (every workbook gives its unit values in dollars a metric ton, so the factor to tonnes is 1)
+# units: unit_value: US dollars of the year a metric ton (1 t = 1,000 kg; for reference a long ton is 1.0160469 t, a pound 0.45359237 kg, a troy ounce 31.1034768 g)
+sym,commodity,workbook,sheet,year,unit_value,column,modified
+Ag,silver,ds140-silver-2021.xlsx,Silver,1900,20000,Unit value ($/t),September 1; 2023
+Au,gold,ds140-gold-2022.xlsx,Gold,1900,609000,Unit value ($/t),November 20; 2023
+Cu,copper,ds140-copper-2020.xlsx,Copper,1900,357,Unit value ($/t),June 27; 2023
+Fe,pig iron,ds140-iron-steel-2021.xlsx,Pig Iron,1900,20.8,Unit value ($/t),June 29; 2023
+Sn,tin,ds140-tin-2021.xlsx,Tin,1900,659,Unit value ($/t),March 27; 2024

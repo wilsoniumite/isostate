@@ -233,6 +233,7 @@ pub mod materials;
 pub mod living;
 pub mod machines;
 pub mod templates;
+pub mod cover;
 pub mod carriage;
 pub mod needs;
 pub mod draught;

@@ -23,6 +23,8 @@ pub struct World {
     pub wind_m_s: f64,
     /// the surface temperature, C: the cold end of every engine and the start of every heating
     pub ambient_c: f64,
+    /// the geothermal gradient, K a km: how fast the rock warms with depth, which a deep tunnel must cool (cover.rs)
+    pub geothermal_k_km: f64,
     /// files of elements, compounds, minerals and deposits the world adds
     pub extras: Vec<String>,
 }
@@ -38,6 +40,7 @@ impl Default for World {
             abundance: BTreeMap::new(),
             wind_m_s: 6.0,
             ambient_c: 15.0,
+            geothermal_k_km: crate::cover::fig("gradient_k_km"),
             extras: Vec::new(),
         }
     }
@@ -60,6 +63,7 @@ impl World {
             "deposit_years" => self.deposit_years = v,
             "wind_m_s" => self.wind_m_s = v,
             "ambient_c" => self.ambient_c = v,
+            "geothermal_k_km" => self.geothermal_k_km = v,
             _ => {
                 if let Some(sym) = name.strip_prefix("abundance.") {
                     self.abundance.insert(sym.to_string(), v);

@@ -122,3 +122,8 @@ partly. Each says at its head what it is for and where it stands.
   judging read from its process, presence set by hand, every row at work
   given its five classes; with both, coal at 1750 takes 19.4 hours a tonne
   by hand against 2.2 written).
+- `ground-look.md`: the ground's look across every biome, parked on
+  14 December 2026 at Stella's word: a ground lab's four rules for painting the
+  ground from a place's climate (on branch `night/ground-lab`), its pictures on
+  the showcase and on a game's island, her words, the direction it points to,
+  and what must settle before it is taken up. Nothing in it is agreed.
