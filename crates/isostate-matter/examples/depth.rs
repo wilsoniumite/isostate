@@ -224,6 +224,11 @@ fn draw_reach(e: &Setup, solves: &[Solve], title: &str) -> Image {
             last = Some(p);
         }
     }
+    // the well's reach runs past the picture's floor: say from when, and how deep it goes
+    if let Some(y) = (1750..=2050).find(|&y| reach::well_m(y) > 6000.0) {
+        let deepest = reach::well_m(2050);
+        img.text((xyear(y) + 12) as usize, (B - 22) as usize, &format!("WELL PAST 6000 M FROM {y}, TO {deepest:.0} M"), 2, col(Dug::Well));
+    }
     let ly = (B + 40) as usize;
     for (i, (name, d)) in [("SHAFT", Dug::Shaft), ("PIT", Dug::Pit), ("WELL", Dug::Well)].iter().enumerate() {
         let x = L as usize + i * 150;
@@ -279,8 +284,15 @@ fn draw_prices(prices: &[(i32, &str, Vec<(f64, f64)>)], title: &str) -> Image {
         for p in pts {
             img.rect(xd(p.0) - 4, yp(p.1) - 4, xd(p.0) + 4, yp(p.1) + 4, c);
         }
+        // a line that another year's lies on (the same depths, each within 5 per cent) is labelled once, with
+        // both years, at the later year's line, so that the earlier line hidden beneath it is named
+        let same = |q: &Vec<(f64, f64)>| q.len() == pts.len() && q.iter().zip(pts.iter()).all(|(a, b)| a.0 == b.0 && (a.1 / b.1 - 1.0).abs() < 0.05);
+        if prices.iter().any(|o| o.1 == *fluid && o.0 > *y && same(&o.2)) {
+            continue;
+        }
+        let years: Vec<String> = prices.iter().filter(|o| o.1 == *fluid && o.0 <= *y && same(&o.2)).map(|o| o.0.to_string()).collect();
         if let Some(p) = pts.last() {
-            img.text((xd(p.0) + 8) as usize, (yp(p.1) - 4) as usize, &format!("{} {y}", fluid.to_uppercase()), 2, c);
+            img.text((xd(p.0) + 8) as usize, (yp(p.1) - 4) as usize, &format!("{} {}", fluid.to_uppercase(), years.join(" AND ")), 2, c);
         }
     }
     img

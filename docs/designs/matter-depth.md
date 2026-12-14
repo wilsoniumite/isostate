@@ -237,6 +237,21 @@ Shares of the energy at its first conversion, from the history run (`--example d
 Area 22 has no gas field within its bands. The reach alone delays oil and gas by two decades and then lets them
 in at the same share; drilling alone prices them so that they stay small; with both, they come late and small.
 
+### Against history's rulers
+
+matter-rulers' command (`--example rulers`) sets matter beside history's read rulers of the energy mix. It builds
+its menu with the settings given, so drilling reaches it, but it runs the decades with the era's options at their
+defaults, so the reach does not: with `p.era.reach=1` it prints what it prints with every switch off. The lines
+below are therefore all off and drilling alone; the table above has the reach.
+
+| oil's share in 1870 | history | matter, all off | matter, drilling alone |
+|---|---|---|---|
+| of all energy, England and Wales (Warde 2007) | 0.00037 | 0.28 (generic), 0.24 (area 22) | 0.013 (generic), 0.0014 (area 22) |
+| of fuel and water power, the United States (the EIA's series 1635 to 1945) | 0.0028 | 0.31 (generic), 0.26 (area 22) | 0.014 (generic), 0.0015 (area 22) |
+
+In 1900 the United States' share was 0.025; matter with drilling alone gives 0.014 on the generic endowment and
+0.084 on area 22. The rulers give no line for gas. History's figures are rulers, never targets.
+
 ### The deepest band in use, m (the band's middle)
 
 | decade | coal, off | coal, both | iron ore, off | iron ore, both | oil, off | oil, both | gas, off | gas, both |
