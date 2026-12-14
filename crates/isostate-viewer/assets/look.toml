@@ -314,9 +314,39 @@ everlastings = "#f0a6c4"
 # ground from November to January
 slipperworts = "#eec236"
 # the morning glories' mauve-pink trumpets over the savanna's ground as the
-# rains come, the fireball lilies' red and the crinums' white among them: a
-# warm magenta-pink
+# rains come: a warm magenta-pink (the fireball lilies and the crinums that
+# come up beside them have colours of their own, below)
 "morning glories" = "#d46fb4"
+# The flowers of the savanna, the steppes and the deserts (the missing biota
+# surveyed again, its second, round 140).
+# the fireball lilies' scarlet balls over Africa's savanna as the rains come,
+# October to December, Ammocharis's pink fans among them: from a step off a
+# warm scarlet
+"fireball lilies" = "#dc3330"
+# the crinums' great lilies over the savannas of Africa, India and the north of
+# Australia as the rains come, white flushed with pink: a pale pink-white
+"crinum lilies" = "#f2d6dc"
+# the harmal's white flowers over the dry steppe and the desert's edge, from
+# Spain and Morocco to the Caspian and Kazakhstan, April to July: a warm white,
+# its grey-green leaves showing through
+harmal = "#ece9d8"
+# the sea lavenders' clouds of small mauve flowers over the Caspian's and
+# Kazakhstan's salt flats, with the Karelinia's pink-mauve heads, July to
+# October: a soft lavender
+"sea lavenders" = "#a98ccc"
+# the rabbitbrush's golden heads over the Great Basin's and the Colorado
+# plateau's sagebrush in September and October: a deep gold, nearer the
+# goldenrods' than the buttercups'
+rabbitbrush = "#e0b330"
+# the globemallows' cups over the short-grass prairie and the plateau's
+# deserts, May and June, orange-red: a warm orange
+globemallows = "#e8703a"
+# the desert marigold's daisies over the Sonoran desert's gravels in March and
+# April: a clear yellow
+"desert marigold" = "#f1d43a"
+# the mulla-mullas' furry spikes over Australia's red sand and its mulga
+# country, August to November, pink-mauve: a dusty pink
+"mulla-mullas" = "#cf8fc4"
 
 [sea]
 # The sea's surface, painted by its own shader (src/sea.wesl).
