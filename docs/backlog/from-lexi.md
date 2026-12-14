@@ -559,7 +559,7 @@ Lexi's note of later on 13 December, filed unchanged. It answers Cloud Claude's 
 
 ### The thirty-sixth batch (14 December 2026)
 
-Lexi's note of 14 December, filed unchanged, typed while the eleventh of the missing biota was being put in the catalogue. How the flowers of the ground look is the look's, and so Stella's (CONTRIBUTING.md), as the toy ground of 150 was: it is tried on `contrib/lexperimental`, in the round after the hundred-and-thirty-first, for Stella to take or not.
+Lexi's note of 14 December, filed unchanged, typed while the eleventh of the missing biota was being put in the catalogue. How the flowers of the ground look is the look's, and so Stella's (CONTRIBUTING.md), as the toy ground of 150 was: it is tried on `contrib/lexperimental`, for Stella to take or not: [the hundred-and-thirty-second round](from-lexperimental.md#the-hundred-and-thirty-second-round-14-december-2026-the-flowers-in-beds-of-their-heads), each flower in beds of its own, thick with small round heads of its colour in the heart and thinning to none at the edge, the ground showing between them.
 
 161. Change the look of the flowers, currently they read as weird ground instead of flowerbeds. I don't know what'd look best, spots of them, having them be somewhat see-through, etc, I just know the current look is off
 
