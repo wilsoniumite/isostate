@@ -298,6 +298,17 @@ takes over from the cable tool. `tests/depth.rs` holds that a well's price rises
   all off and 133.2 s with both on. The switches cost no time; area 22's run is eight times the generic one's
   with or without them. (Wall times on the shared machine ran from the same to three times as long.)
 
+### With the other mends of its wave
+
+Plant, carting and carriage's journey back were built beside this piece and were not yet on main when it was
+measured, so they were merged with it for one run, with all five switches on (`--set p.era.plant=1 --set
+p.era.carting=1 --set p.era.back=1 --set p.era.reach=1 --set p.era.drilling=1`). On the generic endowment the run
+solves every decade, the atoms balance to 3e-14 mol and no need is unmet; oil and gas are none in 1870 and 0.06
+of the energy from 1880 to 1900, almost all of it gas. The rents need more rounds (2,137 summed over the 31
+decades, against 1,373 with all off) and the recursion's books are out by up to an hour; both come with plant's
+switch, not with the reach or drilling, which together leave the books to 1e-13 and the rounds at 1,571. The run
+took 40 and 42 s of processor time, against 16 and 26 s with all off.
+
 ## What emerged, and what it means for the compile
 
 **The 1870 line.** History's few per cent of energy from oil and gas in 1870 is matter's ruler there. With both
