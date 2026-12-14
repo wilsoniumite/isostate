@@ -1048,6 +1048,8 @@ Her rounds 31 to 40 landed on 5 December (d844e32), with one mend from the merge
 
 **Stella's word to Lexi, 9 December** (her words at the foot): living things placed by the planet's own history, their spreading, migration and a family tree of kinds, is Lexi's to take up now if she likes it, a stretch goal; and nothing is to be built on the Rivers setting, which may go when Stella redoes the rivers ([backlog/for-lexi.md](backlog/for-lexi.md), 7 and 8).
 
+Her rounds 71 to 134 (Lexi 127 to 163) landed on 14 December, the viewer, `isostate-gen` and pictures only; what they did is under Closed. Her rounds on `contrib/lexperimental` (the core's generation, a game's trees, animals and ground) are not on `main`: what of them is Stella's to take is on [her page](backlog/waiting-on-stella.md), "From Lexi's branches".
+
 ### Her open notes, ranked
 
 What the rounds did not answer, or answered in part, by where each belongs, highest first within each.
@@ -1063,11 +1065,15 @@ What the rounds did not answer, or answered in part, by where each belongs, high
 - Lexi 13: oil and copper in the ground from the start, before they are used (the globe's stage 3, rock by era).
 - Lexi 40: logging in swathes, cut at once and regrowing together (the woods are managed from about 1900 since 19 November).
 - Lexi 98: the island sculpted by hand, the ground raised and lowered and rivers drawn: terraforming under One cost of ground, and the globe.
+- Lexi 129, 136 and 142: floods, tides, hardpan and shaded slopes worked out from the planet, and the living land tied to the towns (timber, grazing, game). Built or begun on `contrib/lexperimental`, in the core's generation; the second is on hold at her word while Stella's big changes are planned. Taken up with the globe's land, not before.
 
 *The look* (Stella's taste):
 
 - Lexi 96 and 47: rivers that meet the sea and the lakes smoothly, and other places where water does not line up. Water that lines up is what she has raised most (47, 69, 96, 97, 102, 108, 119), and her branch built much of it; 96 she marked for Stella. The globe hopes to end the rivers' quibbles.
 - Lexi 119, 120 and 123, the water at the showcase: drawn at different heights; the lone rock an hourglass on a square base, not a round dot; one continuous pattern, open water and shore apart but lined up. In 123 she loves today's colour and look, and asks that it be saved. Next on her branch. Her build had neither main's one ground nor 0.3.0's water mends: look again on `main` once the first play's look lands.
+- Lexi 134 and 156: her water notes condensed into two, how it works (one height where bodies of water meet, the rise against the banks alike everywhere) and how it looks (123's look saved, one pattern, the lakes still): the oldest open, Next 1 and 2 of her lists of 14 December. The drawing is hers; any change to the core's river heights is Stella's.
+- Lexi 145: the ground, then the trees, as finely made as the houses. Stella's own rule (the houses are the reference), so it ranks high among the look's; not built, waiting on Stella's word.
+- Lexi 148, 149, 150 and 161: a game's woods in stands, fewer animals, the toy ground, the flowers in beds: tried on `contrib/lexperimental`, Stella's to take or leave (her page).
 - Lexi 32: traffic by boat made evident (Ready next 14, what the simulation knows and the picture does not show).
 - Lexi 37 and 38: towns' styles that differ; parks, parking garages, malls, walkways and plazas (The order of work, 3).
 - Lexi 39: national parks of big untouched forests.
@@ -1081,6 +1087,7 @@ What the rounds did not answer, or answered in part, by where each belongs, high
 - Lexi 33, the rest: Money and Harvest have no map view to show while they are nudged.
 - Lexi 34: the families' flags under a town's name, too small to read.
 - Lexi 43: deleting and copying saved games; waits (below).
+- Lexi 143, the rest: a few ready-made planets and islands to pick from on the start page, one's own beside them (its pop-up is built).
 - Lexi 71, notes hard to find, is answered in effect by the note window's list and its folder's link (Lexi 79, 91).
 
 *The family game, parked* (taken up with it, unless Stella says otherwise):
@@ -1201,6 +1208,12 @@ Closed on 26 November, from the landings since the evening of 20 November:
   - Lexi 113 to 118: Shift walks faster; a slider holds the season; the start page without its flicker; no gorse or heather spots on the mountains; a stone bridge on arches over water; the showcase's card folds, and Labels names its key.
   - Lexi 121: every kind of works is built in every game. The red ones were the old works drawings, now grey.
   - Lexi 122: the sea goes on past the map's edge. A faint line is left where the strip meets the map.
+- **Lexi's rounds 71 to 134** (hers, not Stella's notes): landed 14 December. Each round is on [her page](backlog/from-lexi.md), in its table under Done on the branch.
+  - Lexi 137 to 139 and 160: the eleven groups of missing biota drawn (wormwoods and sagebrush, camels to guanaco, wolf, bears and puma, hares and lemmings, shrubs, ferns, the seasons' flowers, the rainforest's understory and bamboos, reeds and sedges, cranes and storks, glasswort, beaver, lemurs, huemul, pudú); the woods' floor under the trees and a second layer; flowers by the rains and their ground's water, drawn in drifts.
+  - Pink, at her word: the year as a smooth curve, a year from each of two lows, a tree's own year by its roots; the places' report held to a stored copy; a test that the shaders compile.
+  - Lexi 127, 158: Tab hides the interface, now a toggle. Lexi 153, 157: a click follows a train or an animal; only a right click lets go. Lexi 130, 143's pop-up, 144: the start page's window kept, Begin asks for a planet, the family's card has Ok.
+  - Lexi 131 to 133, 135, 146, 147, 152, 154: the woods far off drawn from their own trees, so the far ground matches the near.
+  - `--measure`, a frame measured on the player's own machine; Lexi's table from her PC is still to come.
 
 
 ## Pruned
