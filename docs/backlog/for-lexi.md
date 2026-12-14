@@ -22,6 +22,8 @@ She keeps creative control of the look: "I will note I retain creative control."
 
 **The ground, later the same day.** Stella, after seeing rounds 112 and 113: "i dont like ground texture in either of 112 or 113, donana being the clearest case for me, but it's also clear the original won't work for certain interesting new kinds of biomes (Which i assume we have to solve for the planet climate work). I think it's solvable but I'm going to want to weigh in on it." So the ground's repaint waits: a design of the ground for every biome, with Stella, comes first. Please keep new work off the ground's look until that design is on main.
 
+*14 December, later:* the ground lab was shown to Stella and the ground is parked at her word until the planet's climates, trees and crops have settled; [designs/ground-look.md](../designs/ground-look.md) has the pictures, her words and the direction it points to. The ground stays as it is on main, and new work stays off its look until it is taken up.
+
 ## 9 December 2026
 
 Stella, to Claude on her side, word for word, after reading the forty-second round (true rivers) and the fifty-ninth (the realms sectioned into regions):
