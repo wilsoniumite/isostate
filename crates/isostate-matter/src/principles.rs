@@ -437,6 +437,9 @@ pub fn extend(d: &Data, m: Menu, s: &Settings) -> (Menu, Principles) {
     crate::needs::write(&mut c);
     // the route's build-time rows (plant, carting, drilling), each only when its switch is on: era.rs
     crate::era::build(&mut c);
+    // every row filed again under its key as it now is, before stage 3 adds its rows: stage 1's burn rows
+    // take their hours, carting its leads and drilling its first methods in place, after add_row (menu.rs)
+    c.b.m.rekey();
     (c.b.m, c.p)
 }
 

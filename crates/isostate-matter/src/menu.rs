@@ -122,6 +122,17 @@ impl Row {
     }
 }
 
+/// What `Menu::rekey` found.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Rekeyed {
+    /// rows the map did not file under their own key, by index
+    pub moved: Vec<usize>,
+    /// entries of the old map that named a row under a key no longer its own
+    pub stale: usize,
+    /// pairs of rows that share a key: (the row filed, the later row)
+    pub shared: Vec<(usize, usize)>,
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Menu {
     pub goods: Vec<Good>,
@@ -169,6 +180,36 @@ impl Menu {
         let list = |l: &[(usize, f64)]| l.iter().map(|x| (x.0, q(x.1))).collect::<Vec<_>>();
         format!("{}|{:?}|{:?}|{:?}|{:?}|{}|{}|{:?}|{}|{}|{:?}", r.class, list(&r.ins), list(&r.outs), r.req.keys, (r.req.t_c * 10.0).round() as i64,
             q(r.labour), q(r.plant), list(&r.sites), q(r.req.engine), q(r.req.depth_m), r.req.dug)
+    }
+
+    /// The row filed under a key, if any.
+    pub fn keyed(&self, key: &str) -> Option<usize> {
+        self.row_keys.get(key).copied()
+    }
+
+    /// File every row again under its key as it now is. A row changed in place after `add_row` (stage 1's
+    /// burn rows take their hours so; carting lays its lead and drilling its method on rows already
+    /// filed) keeps its old key in the map until this is called, and a later `add_row` with that old key
+    /// would be given the changed row. Returns the rows whose key moved (a row the map did not file under
+    /// its own key, or not at all), the entries that named a row under a key no longer its own, and any
+    /// pairs of rows that now share a key: of such a pair the first is filed, and no row is removed.
+    pub fn rekey(&mut self) -> Rekeyed {
+        let mut out = Rekeyed::default();
+        let mut keys: HashMap<String, usize> = HashMap::with_capacity(self.rows.len());
+        for (i, r) in self.rows.iter().enumerate() {
+            let k = Menu::row_key(r);
+            if self.row_keys.get(&k) != Some(&i) {
+                out.moved.push(i);
+            }
+            if let Some(&j) = keys.get(&k) {
+                out.shared.push((j, i));
+            } else {
+                keys.insert(k, i);
+            }
+        }
+        out.stale = self.row_keys.iter().filter(|(k, i)| keys.get(*k) != Some(*i)).count();
+        self.row_keys = keys;
+        out
     }
 
     /// Add a row unless one with the same key (`Menu::row_key`) is there, and return its index, or the
