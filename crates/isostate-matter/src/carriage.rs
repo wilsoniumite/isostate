@@ -116,14 +116,16 @@ pub const ROADS: [(&str, f64); 5] = [("earth", 0.1), ("macadam", 0.03), ("setts"
 
 /// Carrying a tonne a kilometre by rail and by road. Work: rolling resistance x g x the tonne and the
 /// vehicle's tare (0.6 of the load by rail, 1.0 by cart, 0.5 by lorry), at the efficiency of what pulls
-/// (a horse's or an engine's work is stage 1's work good; here a further 0.8 for the drive). Labour: a
+/// (a horse's draught or an engine's steam aboard, draught.rs; here a further 0.8 for the drive). Labour: a
 /// carter and a horse draw a tonne on earth at 4 km/h, two on a made road; a wagonway's horse four
 /// tonnes at 3; a train's crew of three, 300 t at 30 km/h with steam, two and 1,000 t at 60 with diesel
 /// or electric traction; a lorry's driver, 10 t at 40 km/h. Wagons and carts last thirty years of 50,000
 /// km (a cart ten of 5,000). Track and road worn: a thousandth of a metre-million-tonnes a tonne-km.
 pub fn write_rail_carriage(c: &mut Ctx) {
     let g = c.g();
-    let work = c.need("work");
+    // what pulls moves with the load: horses' draught (a man's, a horse's or a traction engine's) and the
+    // locomotive's steam aboard, never power at a shaft (draught.rs)
+    let (draught, aboard) = (c.need("draught"), c.need("steam_aboard"));
     let rail = c.product("carriage", "carriage:rail".into(), "a tonne carried a kilometre by rail".into(), vec![]);
     let road = c.product("carriage", "carriage:road".into(), "a tonne carried a kilometre by road".into(), vec![]);
     let wagons: Vec<usize> = ["hardwood", "wrought_iron", "steel_025", "duralumin"].iter().filter_map(|k| c.p.mat_index.get(*k).copied()).collect();
@@ -135,9 +137,9 @@ pub fn write_rail_carriage(c: &mut Ctx) {
         let track = c.need(&format!("prod:track:{}", a as i64));
         // traction: (name, h a tkm, work good, keys, axle loads it fits)
         let tr: Vec<(&str, f64, usize, Vec<&str>)> = if a <= 2.0 {
-            vec![("horses on a wagonway", 1.0 / (4.0 * 3.0), work, vec![])]
+            vec![("horses on a wagonway", 1.0 / (4.0 * 3.0), draught, vec![])]
         } else {
-            vec![("steam", 3.0 / (300.0 * 30.0), work, vec!["steam_engine", "high_pressure"]), ("diesel", 2.0 / (1000.0 * 60.0), work_ic, vec!["diesel"]),
+            vec![("steam", 3.0 / (300.0 * 30.0), aboard, vec!["steam_engine", "high_pressure"]), ("diesel", 2.0 / (1000.0 * 60.0), work_ic, vec!["diesel"]),
                 ("electric", 2.0 / (1000.0 * 60.0), work_motor, vec!["electricity"])]
         };
         for (tname, hrs, wg, keys) in tr {
@@ -160,7 +162,7 @@ pub fn write_rail_carriage(c: &mut Ctx) {
     for (k, crr) in ROADS {
         let Some(surface) = c.good(&format!("prod:road:{k}")) else { continue };
         let vehicles: Vec<(&str, f64, f64, usize, Vec<&str>, f64)> = vec![
-            ("a horse and cart", if k == "earth" { 0.25 } else { 0.125 }, 1.0, work, vec![], 10.0 * 5000.0),
+            ("a horse and cart", if k == "earth" { 0.25 } else { 0.125 }, 1.0, draught, vec![], 10.0 * 5000.0),
             ("a lorry", 1.0 / (10.0 * 40.0), 0.5, work_ic, vec!["ic_engine"], 10.0 * 50_000.0),
         ];
         for (vname, hrs, tare, wg, keys, life_km) in vehicles {
@@ -210,7 +212,8 @@ pub fn write_ships(c: &mut Ctx) {
     let canvas = c.need("prod:canvas");
     let spar = c.p.mat("softwood").map(|m| m.good);
     let steel = c.p.mat("steel_025").map(|m| m.good);
-    let work = c.need("work");
+    // a ship carries its engine: steam raised aboard, never power at a shaft on the shore (draught.rs)
+    let aboard = c.need("steam_aboard");
     let work_ic = c.need("prod:work:ic");
     // the journey back in ballast (p.era.back): the crew's hours and the hull's wear again for each empty km,
     // and the ballast's share of the fuel (data/carting.toml); nought when off
@@ -256,7 +259,7 @@ pub fn write_ships(c: &mut Ctx) {
             let mj_tkm = mj_tkm * (1.0 + k_sea * ballast);
             let mut ins = vec![(cap, (1.0 + k_sea) / life_tkm)];
             match prop {
-                "steam" => ins.push((work, mj_tkm)),
+                "steam" => ins.push((aboard, mj_tkm)),
                 "diesel" => ins.push((work_ic, mj_tkm)),
                 _ => {}
             }

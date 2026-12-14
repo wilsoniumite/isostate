@@ -128,6 +128,7 @@ pub fn steps() -> Vec<Capability> {
         "cryogenics", "elevator", "aniline", "rock_drill", "open_hearth", "dynamite", "compound", "refrigeration", "ic_engine", "carbon_filament",
         "chrome_tanning", "steel_frame", "gas_mantle", "reinforced", "diesel", "hss", "arc_steel", "tarmac"]);
     add(&mut c, &["cable_tool", "rotary"]);
+    add(&mut c, &["traction_engine"]);
     c.engine_eff = 0.15;
     c.hottest_c = 2000.0;
     out.push(c.clone().named("1900"));
