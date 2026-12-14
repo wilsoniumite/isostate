@@ -986,8 +986,8 @@ and that already take hands through their own uses
   read from the same series.
 - *The harvest*, 8.2 hours to 1.1: 7.5 times. Of it, 8.2 to 4.5 (1.8 times)
   came before 1935, as combines and tractor-drawn binders replaced the
-  threshing ring, which is the combine's own take-up, found with the motor
-  vehicle; 4.5 to 1.1 (4.1 times) came after, which is the combine's ladder
+  threshing ring, which is the combine's own take-up as a machine for
+  tasks; 4.5 to 1.1 (4.1 times) came after, which is the combine's ladder
   from its sizing on the machine of 1935 (ceiling 4.1, read from the same
   series). 1.8 × 4.1 is 7.4: the whole of the harvest's fall.
 
