@@ -43,7 +43,7 @@ use std::sync::Mutex;
 use serde::{Deserialize, Serialize};
 
 use isostate_globe::flat::{self, Flat, Frame};
-use isostate_globe::{Settings, Worn};
+use isostate_globe::{Settings, Worn, m};
 /// The globe's knobs, what a knob is, and the planet's progress line, for the
 /// viewer, which reads the globe through the core.
 pub use isostate_globe::{KNOBS, knobs::Knob, progress};
@@ -64,8 +64,14 @@ pub const WILD: usize = 1;
 
 /// The version of what is kept on disk: raised by hand whenever the globe
 /// crate or this file changes what an `Area` holds, so that a kept planet
-/// made by an older rule is made again.
-pub const FORMAT: u32 = 1;
+/// made by an older rule is made again. It is in the planet's name
+/// (`planet_name`), so a planet of another format is never found.
+///
+/// 2 (14 December 2026): the planet's sines, exponentials and powers are
+/// the pure-Rust `libm`'s (`isostate_globe::m`) and no longer the system's,
+/// so that a planet is the same to the byte on Windows, Linux and the Mac;
+/// every planet's bytes moved, its settings did not.
+pub const FORMAT: u32 = 2;
 
 /// The switch and the globe's knobs.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -501,7 +507,7 @@ impl Area {
         use isostate_globe::grid::{from_lat_lon, V3};
         let (cw, ch) = (f.frame.w, f.frame.h);
         let cell_km = f.frame.cell_m / 1000.0;
-        let lat_of = |q: V3| q[2].clamp(-1.0, 1.0).asin().to_degrees();
+        let lat_of = |q: V3| m::asin(q[2].clamp(-1.0, 1.0)).to_degrees();
         let mut lat_deg = Vec::with_capacity(cw * ch);
         for y in 0..ch {
             for x in 0..cw {
@@ -516,7 +522,7 @@ impl Area {
             e += p.climate.wind[m][cc][0] as f64;
             nn += p.climate.wind[m][cc][1] as f64;
         }
-        let l = e.hypot(nn);
+        let l = m::hypot(e, nn);
         let wind = if l > 1e-9 { (e / l, -nn / l) } else { (1.0, 0.0) };
         // the planet's small map, and the area's outline on it
         let map_rgb = whole_map(w);
@@ -531,7 +537,7 @@ impl Area {
                 _ => (0.0, (4.0 - t).max(0.0) * fh_km),
             };
             let q = f.point(fx, fy);
-            let (lat, lon) = (q[2].clamp(-1.0, 1.0).asin(), q[1].atan2(q[0]));
+            let (lat, lon) = (m::asin(q[2].clamp(-1.0, 1.0)), m::atan2(q[1], q[0]));
             outline.push((((lon.to_degrees() + 180.0) / 360.0) as f32, ((90.0 - lat.to_degrees()) / 180.0) as f32));
         }
         let coal = f.riches.iter().map(|r| r[0]).collect();
@@ -997,7 +1003,7 @@ pub fn outline_at(lat: f64, lon: f64, radius_km: f64) -> Vec<(f32, f32)> {
             _ => (0.0, (4.0 - t).max(0.0) * ns),
         };
         let q = a.point(x - ew / 2.0, ns / 2.0 - y);
-        let (la, lo) = (q[2].clamp(-1.0, 1.0).asin(), q[1].atan2(q[0]));
+        let (la, lo) = (m::asin(q[2].clamp(-1.0, 1.0)), m::atan2(q[1], q[0]));
         out.push((((lo.to_degrees() + 180.0) / 360.0) as f32, ((90.0 - la.to_degrees()) / 180.0) as f32));
     }
     out
@@ -1053,7 +1059,7 @@ pub fn chosen(p: &isostate_globe::Planet, w: &Worn, at: Option<(f64, f64)>) -> O
     let mut tries = Vec::new();
     let mut la = -lim;
     while la <= lim {
-        let k = ((std::f64::consts::TAU * r * la.to_radians().cos()) / 12.0).round().max(1.0) as usize;
+        let k = ((std::f64::consts::TAU * r * m::cos(la.to_radians())) / 12.0).round().max(1.0) as usize;
         for i in 0..k {
             tries.push((la, -180.0 + i as f64 * 360.0 / k as f64));
         }
@@ -1061,7 +1067,7 @@ pub fn chosen(p: &isostate_globe::Planet, w: &Worn, at: Option<(f64, f64)>) -> O
     }
     let apart = |a: (f64, f64)| {
         let (p1, p2, dl) = (lat.to_radians(), a.0.to_radians(), (a.1 - lon).to_radians());
-        (p1.sin() * p2.sin() + p1.cos() * p2.cos() * dl.cos()).clamp(-1.0, 1.0).acos()
+        m::acos((m::sin(p1) * m::sin(p2) + m::cos(p1) * m::cos(p2) * m::cos(dl)).clamp(-1.0, 1.0))
     };
     let mut by: Vec<(f64, usize)> = tries.iter().enumerate().map(|(k, &t)| (apart(t), k)).collect();
     by.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));

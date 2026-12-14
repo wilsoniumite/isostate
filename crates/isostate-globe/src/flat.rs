@@ -58,6 +58,7 @@ use std::collections::BinaryHeap;
 
 use rayon::prelude::*;
 
+use crate::m;
 use crate::area::{Area, Holds, LOW_M, months_here};
 use crate::climate::{Group, Koppen, thornthwaite};
 use crate::grid::{V3, angle, cross, dot, from_lat_lon, unit};
@@ -304,7 +305,7 @@ impl Area {
         let n = cross(c, e);
         let d = angle(c, p) * self.radius_km;
         let (ex, ny) = (dot(p, e), dot(p, n));
-        let l = ex.hypot(ny);
+        let l = m::hypot(ex, ny);
         if l == 0.0 { (0.0, 0.0) } else { (d * ex / l, d * ny / l) }
     }
 }
@@ -1107,7 +1108,7 @@ pub fn hand_over_by(p: &Planet, w: &Worn, a: &Area, frame: &Frame, rules: Rules)
             let (ki, kj) = ((k % fw) as f64, (k / fw) as f64);
             let mut best = (f64::NEG_INFINITY, u32::MAX, NONE);
             for &d in &before {
-                let dist = ((d % fw) as f64 - ki).hypot((d / fw) as f64 - kj);
+                let dist = m::hypot((d % fw) as f64 - ki, (d / fw) as f64 - kj);
                 let s = (fill[k] - fill[d]) / dist;
                 if (s, Reverse(popped[d])) > (best.0, Reverse(best.1)) {
                     best = (s, popped[d], d as u32);
@@ -1415,7 +1416,7 @@ pub fn hand_over_by(p: &Planet, w: &Worn, a: &Area, frame: &Frame, rules: Rules)
             let h = if dry > 0 { (sum / dry as f64) as f32 } else { 0.0 };
             let mid = point((x as f64 + 0.5) * frame.cell_m / 1000.0, (y as f64 + 0.5) * frame.cell_m / 1000.0);
             let (t, r, k) = months_here(&w.climate, mid, h, lapse);
-            let pet = thornthwaite(&t, mid[2].clamp(-1.0, 1.0).asin(), tilt);
+            let pet = thornthwaite(&t, m::asin(mid[2].clamp(-1.0, 1.0)), tilt);
             let mut run = [0f32; 12];
             for m in 0..12 {
                 run[m] = (r[m] as f64 - pet[m]).max(0.0) as f32;
@@ -1534,8 +1535,8 @@ fn trace(fw: usize, fine: usize, sea: &[bool], lake: &[u32], q: &[f32], order: &
             rv.x.push(x);
             rv.y.push(y);
             rv.q.push(qq);
-            rv.width_m.push((ws.width_a * (qq as f64).powf(ws.width_b)) as f32);
-            rv.depth_m.push((ws.depth_c * (qq as f64).powf(ws.depth_f)) as f32);
+            rv.width_m.push((ws.width_a * m::powf(qq as f64, ws.width_b)) as f32);
+            rv.depth_m.push((ws.depth_c * m::powf(qq as f64, ws.depth_f)) as f32);
             rv.level_m.push(lev as f32);
         };
         for &k in nodes {
@@ -1993,7 +1994,7 @@ pub fn kept(w: &Worn, f: &Flat) -> Kept {
     let g = &w.grid;
     let wt = &w.water;
     let n = f.fw * f.fh;
-    let node_km2 = (f.frame.dx_m() / 1000.0).powi(2);
+    let node_km2 = m::powi(f.frame.dx_m() / 1000.0, 2);
     let mut out = Kept::default();
     // the planet's cells whose middles lie in the frame: the cells the points
     // read, and their neighbours

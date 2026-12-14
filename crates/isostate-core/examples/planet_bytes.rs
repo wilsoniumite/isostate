@@ -13,6 +13,13 @@
 //! hash of the whole `World` as `{:?}` writes it (Rust's own writing of
 //! numbers, the same everywhere) and the first towns' cells, so that a
 //! difference in the land made from the same planet is seen too.
+//!
+//!     ... --example planet_bytes -- --draw FILE.bin OUT.png [SEED]
+//!
+//! draws a kept area (as this build's format reads it): the whole planet's
+//! small map three times over with the area's outline in red, beside the
+//! area's ground node by node, with the first towns of the land built from it
+//! as white squares when the planet's number is given.
 #![allow(non_snake_case)]
 use std::fmt::Write as _;
 
@@ -48,8 +55,69 @@ impl std::fmt::Write for Fnv {
     }
 }
 
+/// The picture `--draw` makes of a kept area.
+fn draw(a: &globeland::Area, towns: &[usize]) -> (usize, usize, Vec<u8>) {
+    use isostate_globe::picture::height_colour;
+    let k = 3;
+    let (mw, mh) = (a.map_w * k, a.map_h * k);
+    let (fw, fh) = (a.fw(), a.fh());
+    let (w, h) = (mw + 8 + fw, mh.max(fh));
+    let mut rgb = vec![255u8; w * h * 3];
+    let put = |x: usize, y: usize, c: [u8; 3], rgb: &mut Vec<u8>| {
+        if x < w && y < h {
+            rgb[(y * w + x) * 3..(y * w + x) * 3 + 3].copy_from_slice(&c);
+        }
+    };
+    for y in 0..mh {
+        for x in 0..mw {
+            let i = ((y / k) * a.map_w + x / k) * 3;
+            put(x, y, [a.map_rgb[i], a.map_rgb[i + 1], a.map_rgb[i + 2]], &mut rgb);
+        }
+    }
+    for &(fx, fy) in &a.outline {
+        let (x, y) = ((fx * mw as f32) as usize, (fy * mh as f32) as usize);
+        for d in 0..4 {
+            put(x + d % 2, y + d / 2, [220, 30, 30], &mut rgb);
+        }
+    }
+    for y in 0..fh {
+        for x in 0..fw {
+            let n = y * fw + x;
+            let g = a.ground_m[n] as f64;
+            let c = height_colour(if a.sea[n] { g.min(-1.0) } else { g.max(1.0) });
+            put(mw + 8 + x, y, [c[0] as u8, c[1] as u8, c[2] as u8], &mut rgb);
+        }
+    }
+    for &t in towns {
+        let (cx, cy) = (t % a.w, t / a.w);
+        for dy in 0..a.fine {
+            for dx in 0..a.fine {
+                put(mw + 8 + cx * a.fine + dx, cy * a.fine + dy, [255, 255, 255], &mut rgb);
+            }
+        }
+    }
+    (w, h, rgb)
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().is_some_and(|a| a == "--draw") {
+        let (Some(file), Some(out)) = (args.get(1), args.get(2)) else {
+            eprintln!("usage: planet_bytes --draw FILE.bin OUT.png [SEED]");
+            std::process::exit(2);
+        };
+        let a = globeland::from_bytes(&std::fs::read(file).unwrap()).expect("an area of this build's format");
+        let towns = match args.get(3) {
+            Some(s) => {
+                let P = default_params();
+                globeland::build(&a, s.parse().unwrap(), P.W, P.H, P.n_towns, &P.land).town_sites
+            }
+            None => Vec::new(),
+        };
+        let (w, h, rgb) = draw(&a, &towns);
+        std::fs::write(out, isostate_globe::picture::png(w, h, &rgb)).unwrap();
+        return;
+    }
     let (Some(which), Some(dir)) = (args.first(), args.get(1)) else {
         eprintln!("usage: planet_bytes SEEDS DIR");
         std::process::exit(2);
