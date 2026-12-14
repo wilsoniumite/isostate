@@ -47,7 +47,10 @@
 #     notfound=P+P  the properties read for and not found (in a row read otherwise)
 #     was=P:V       the old value, where the table has no note column
 #   and the old value of a corrected property is kept in a comment on its line, 'was ...'.
-# read 2026-12-11: confirmed 0, corrected 0, source-wrong 0, unchecked 0, unread 64
+# Witnesses (codes of their own, never a source code):
+#   USGS   other reports and data of the U.S. Geological Survey, https://pubs.usgs.gov, each named in docs/designs/matter-sources.md
+#   BOOK   books and reports out of copyright (archive.org, Project Gutenberg, Wikisource, Grace's Guide), each named in docs/designs/matter-sources.md
+# read 2026-12-11: confirmed 1, corrected 12, source-wrong 0, unchecked 7, unread 44
 [[deposit]]
 read = "~"
 name = "porphyry copper"
@@ -75,11 +78,11 @@ water = 1.0
 src = "G"
 
 [[deposit]]
-read = "~"
+read = "corrected of=tonnage_mt+minerals by=USGS fixed=tonnage_mt"
 name = "sediment-hosted copper"
 method = "underground"
 depth_m = [100, 1200]
-tonnage_mt = 100
+tonnage_mt = 22  # was 100
 element = "Cu"
 share = 0.8e-4
 minerals = [["chalcocite", 0.015], ["bornite", 0.01], ["chalcopyrite", 0.005], ["galena", 0.004], ["sphalerite", 0.004]]
@@ -114,7 +117,7 @@ water = 0.0
 src = "~G"
 
 [[deposit]]
-read = "~"
+read = "unchecked notfound=tonnage_mt+minerals"
 name = "native copper in basalt"
 method = "underground"
 depth_m = [0, 1500]
@@ -140,14 +143,14 @@ water = 0.2
 src = "G"
 
 [[deposit]]
-read = "~"
+read = "held of=minerals by=BOOK+USGS fixed=minerals value=minerals:siderite:0.69 notfound=tonnage_mt"
 name = "ironstone of the coal measures"
 method = "underground"
 depth_m = [0, 600]
 tonnage_mt = 20
 element = "Fe"
 share = 0.1e-4
-minerals = [["siderite", 0.55]]
+minerals = [["siderite", 0.55]]  # read 0.69 (Fe 30 per cent), held: the books test at 1750 breaks with it
 gangue = [["kaolinite", 0.2], ["quartz", 0.1], ["calcite", 0.05], ["bituminous coal (dry and ash-free)", 0.05], ["chamosite", 0.05]]
 water = 2.0
 src = "~G"
@@ -166,11 +169,11 @@ water = 0.5
 src = "~G"
 
 [[deposit]]
-read = "~"
+read = "corrected of=minerals+tonnage_mt by=USGS fixed=minerals+tonnage_mt"
 name = "titaniferous magnetite"
 method = "open_pit"
 depth_m = [0, 500]
-tonnage_mt = 100
+tonnage_mt = 160  # was 100
 element = "V"
 share = 2.0e-4
 minerals = [["titanomagnetite", 0.45], ["ilmenite", 0.1]]
@@ -205,14 +208,14 @@ water = 0.0
 src = "G"
 
 [[deposit]]
-read = "~"
+read = "corrected of=minerals+tonnage_mt by=USGS fixed=minerals+tonnage_mt"
 name = "layered intrusion chromite and platinum reef"
 method = "underground"
 depth_m = [0, 2000]
-tonnage_mt = 500
+tonnage_mt = 35  # was 500
 element = "Pt"
 share = 2.0e-4
-minerals = [["chromite", 0.45], ["pentlandite", 0.003], ["cooperite", 0.000004], ["braggite", 0.000003], ["laurite", 0.000001], ["sperrylite", 0.000001]]
+minerals = [["chromite", 0.45], ["pentlandite", 0.003], ["cooperite", 0.00000116], ["braggite", 0.00000087], ["laurite", 0.000001], ["sperrylite", 0.00000029]]  # was cooperite 0.000004, braggite 0.000003, sperrylite 0.000001
 gangue = [["enstatite", 0.6], ["anorthite", 0.4]]
 water = 0.5
 src = "~G"
@@ -283,14 +286,14 @@ water = 0.0
 src = "G"
 
 [[deposit]]
-read = "~"
+read = "corrected of=tonnage_mt+minerals by=USGS fixed=tonnage_mt+minerals"
 name = "lode tin"
 method = "underground"
 depth_m = [0, 1000]
-tonnage_mt = 5
+tonnage_mt = 0.24  # was 5
 element = "Sn"
 share = 1.0e-4
-minerals = [["cassiterite", 0.01], ["wolframite", 0.001], ["chalcopyrite", 0.005], ["stannite", 0.0005]]
+minerals = [["cassiterite", 0.0162], ["wolframite", 0.0016], ["chalcopyrite", 0.0081], ["stannite", 0.0008]]  # was cassiterite 0.01, wolframite 0.001, chalcopyrite 0.005, stannite 0.0005
 gangue = [["arsenopyrite", 0.01], ["topaz", 0.05], ["muscovite", 0.15], ["quartz", 0.7], ["fluorite", 0.02]]
 water = 1.0
 src = "G"
@@ -361,27 +364,27 @@ water = 0.2
 src = "~G"
 
 [[deposit]]
-read = "~"
+read = "corrected of=tonnage_mt+minerals by=USGS fixed=tonnage_mt+minerals"
 name = "silver vein"
 method = "underground"
 depth_m = [0, 1000]
-tonnage_mt = 5
+tonnage_mt = 1.4  # was 5
 element = "Ag"
 share = 1.0e-4
-minerals = [["acanthite", 0.001], ["proustite", 0.0003], ["pyrargyrite", 0.0005], ["native silver", 0.0003], ["galena", 0.03], ["sphalerite", 0.03], ["tetrahedrite", 0.002]]
+minerals = [["acanthite", 0.0000295], ["proustite", 0.0000088], ["pyrargyrite", 0.0000147], ["native silver", 0.0000088], ["galena", 0.03], ["sphalerite", 0.03], ["tetrahedrite", 0.002]]  # was acanthite 0.001, proustite 0.0003, pyrargyrite 0.0005, native silver 0.0003
 gangue = [["quartz", 0.7], ["calcite", 0.1], ["rhodochrosite", 0.02], ["pyrite", 0.03], ["kaolinite", 0.15]]
 water = 1.0
 src = "G"
 
 [[deposit]]
-read = "~"
+read = "corrected of=tonnage_mt+minerals by=USGS fixed=tonnage_mt+minerals"
 name = "epithermal gold and silver"
 method = "underground"
 depth_m = [0, 600]
-tonnage_mt = 2
+tonnage_mt = 0.77  # was 2
 element = "Au"
 share = 0.5e-4
-minerals = [["native gold", 0.000005], ["acanthite", 0.0003], ["calaverite", 0.000003], ["auriferous arsenopyrite", 0.003]]
+minerals = [["native gold", 0.00000624], ["acanthite", 0.000126], ["calaverite", 0.00000374], ["auriferous arsenopyrite", 0.00374]]  # was native gold 0.000005, acanthite 0.0003, calaverite 0.000003, auriferous arsenopyrite 0.003
 gangue = [["pyrite", 0.02], ["quartz", 0.7], ["kaolinite", 0.1], ["alunite", 0.05], ["orthoclase", 0.13]]
 water = 0.5
 src = "G"
@@ -452,14 +455,14 @@ water = 0.5
 src = "G"
 
 [[deposit]]
-read = "~"
+read = "corrected of=tonnage_mt+minerals by=USGS fixed=tonnage_mt+minerals"
 name = "rare-metal pegmatite"
 method = "open_pit"
 depth_m = [0, 300]
-tonnage_mt = 20
+tonnage_mt = 21  # was 20
 element = "Li"
 share = 0.5e-4
-minerals = [["spodumene", 0.15], ["lepidolite", 0.03], ["petalite", 0.02], ["beryl", 0.005], ["tantalite", 0.0003], ["columbite", 0.0002], ["cassiterite", 0.0005], ["pollucite", 0.002], ["amblygonite", 0.005]]
+minerals = [["spodumene", 0.106], ["lepidolite", 0.021], ["petalite", 0.014], ["beryl", 0.005], ["tantalite", 0.0003], ["columbite", 0.0002], ["cassiterite", 0.0005], ["pollucite", 0.002], ["amblygonite", 0.0035]]  # was spodumene 0.15, lepidolite 0.03, petalite 0.02, amblygonite 0.005
 gangue = [["albite", 0.3], ["quartz", 0.3], ["muscovite", 0.1], ["orthoclase", 0.3]]
 water = 0.2
 src = "G"
@@ -544,7 +547,7 @@ water = 0.0
 src = "G"
 
 [[deposit]]
-read = "~"
+read = "confirmed of=minerals+tonnage_mt by=USGS"
 name = "lithium brine"
 method = "brine"
 depth_m = [0, 300]
@@ -610,7 +613,7 @@ water = 0.0
 src = "~G"
 
 [[deposit]]
-read = "~"
+read = "unchecked notfound=tonnage_mt+minerals"
 name = "lignite field"
 method = "open_pit"
 depth_m = [0, 150]
@@ -624,7 +627,7 @@ src = "~G"
 note = "the coals are taken dry: the water a lignite holds as mined is left out (stated)"
 
 [[deposit]]
-read = "~"
+read = "unchecked notfound=tonnage_mt+minerals"
 name = "sub-bituminous coal field"
 method = "open_pit"
 depth_m = [0, 300]
@@ -637,7 +640,7 @@ water = 1.0
 src = "~G"
 
 [[deposit]]
-read = "~"
+read = "unchecked notfound=tonnage_mt+minerals"
 name = "bituminous coal field"
 method = "underground"
 depth_m = [0, 1200]
@@ -676,7 +679,7 @@ water = 0.5
 src = "~G"
 
 [[deposit]]
-read = "~"
+read = "unchecked notfound=tonnage_mt+minerals"
 name = "oil field"
 method = "well"
 depth_m = [500, 4000]
@@ -690,7 +693,7 @@ src = "~G"
 note = "the oil comes up with three or so times its weight of formation water"
 
 [[deposit]]
-read = "~"
+read = "unchecked notfound=tonnage_mt+minerals"
 name = "natural gas field"
 method = "well"
 depth_m = [1000, 5000]
@@ -703,11 +706,11 @@ water = 0.0
 src = "~G"
 
 [[deposit]]
-read = "~"
+read = "corrected of=tonnage_mt by=USGS fixed=tonnage_mt notfound=minerals"
 name = "limestone"
 method = "quarry"
 depth_m = [0, 100]
-tonnage_mt = 1000
+tonnage_mt = 16  # was 1000
 element = "Ca"
 share = 1.0e-2
 minerals = [["calcite", 0.95]]
@@ -716,7 +719,7 @@ water = 0.0
 src = "~G"
 
 [[deposit]]
-read = "~"
+read = "unchecked notfound=tonnage_mt+minerals"
 name = "dolomite rock"
 method = "quarry"
 depth_m = [0, 100]
@@ -729,11 +732,11 @@ water = 0.0
 src = "~G"
 
 [[deposit]]
-read = "~"
+read = "corrected of=tonnage_mt+minerals by=USGS fixed=tonnage_mt"
 name = "silica sand"
 method = "quarry"
 depth_m = [0, 50]
-tonnage_mt = 100
+tonnage_mt = 15  # was 100
 element = "Si"
 share = 1.0e-4
 minerals = [["quartz", 0.97]]
@@ -742,11 +745,11 @@ water = 0.0
 src = "~G"
 
 [[deposit]]
-read = "~"
+read = "corrected of=tonnage_mt by=USGS fixed=tonnage_mt notfound=minerals"
 name = "fireclay and kaolin"
 method = "quarry"
 depth_m = [0, 50]
-tonnage_mt = 50
+tonnage_mt = 19  # was 50
 element = "Al"
 share = 1.0e-5
 minerals = [["kaolinite", 0.8]]
@@ -807,11 +810,11 @@ water = 0.0
 src = "~G"
 
 [[deposit]]
-read = "~"
+read = "corrected of=tonnage_mt+minerals by=USGS fixed=tonnage_mt"
 name = "native sulfur in salt domes"
 method = "well"
 depth_m = [100, 1000]
-tonnage_mt = 20
+tonnage_mt = 16  # was 20
 element = "S"
 share = 1.0e-4
 minerals = [["native sulfur", 0.25]]
