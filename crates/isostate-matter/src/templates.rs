@@ -663,14 +663,20 @@ pub fn write_earthworks(c: &mut Ctx) {
     let g = c.g();
     let work = c.need("work");
     let earth = c.product("earthworks", "earth_moved".into(), "a cubic metre of earth dug, carried 500 m and placed".into(), vec![]);
-    for (how, hrs, mj, crr, keys) in [("by hand", 1.0, 0.0, 0.1, vec![]), ("by steam shovel", 0.15, 2.0, 0.01, vec!["steam_shovel"]), ("by excavator and lorry", 0.03, 1.5, 0.03, vec!["ic_engine", "tractor"])] {
+    // the carrying moves, and so does the machine that digs: barrows and carts take draught, the shovel and its
+    // temporary rails steam aboard, the excavator and the lorry their own engines (draught.rs)
+    let (draught, aboard, ic) = (c.need("draught"), c.need("steam_aboard"), c.need("prod:work:ic"));
+    for (how, hrs, mj, crr, mover, keys) in [("by hand", 1.0, 0.0, 0.1, draught, vec![]), ("by steam shovel", 0.15, 2.0, 0.01, aboard, vec!["steam_shovel"]),
+        ("by excavator and lorry", 0.03, 1.5, 0.03, ic, vec!["ic_engine", "tractor"])] {
         let carry = crr * g * SOIL_RHO * 500.0 / 0.3 / 1e6;
-        c.row("earthworks", earth, vec![(work, mj + carry)], 0.0, (hrs, 0.3 * hrs), vec![], req(&keys), None, None, format!("earth moved {how}"));
+        c.row("earthworks", earth, vec![(mover, mj + carry)], 0.0, (hrs, 0.3 * hrs), vec![], req(&keys), None, None, format!("earth moved {how}"));
     }
     let blast = c.need("prod:rock_blasted");
     for &h in EARTH_H.iter() {
         let beta = slope_angle(h, g);
         let soil_v = bank_area(h, beta);
+        // the lift onto a bank or out of a cutting stays power at a shaft: barrows drawn up the runs by a horse gin
+        // or a fixed engine's rope, and the row does not know which earth-mover brought them
         let lift = SOIL_RHO * g * h / 2.0 / 0.3 / 1e6;
         let bank = c.product("embankment", format!("embankment:{}", fmt(h)), format!("a metre of embankment {} m high", fmt(h)), vec![("height_m", h), ("slope_deg", beta.to_degrees())]);
         c.row("embankment", bank, vec![(earth, soil_v), (work, soil_v * lift)], 0.0, (0.0, 0.0), vec![], Req::default(), None, Some(earth),
