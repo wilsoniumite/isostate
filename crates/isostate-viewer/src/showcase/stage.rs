@@ -286,7 +286,7 @@ fn grow_wilds(mut commands: Commands, show: Res<Showcase>, font: Res<UiFont>, da
     for (wild, (w, (grown, herds, took))) in show.fair.wilds.iter().zip(all).enumerate() {
         let started = std::time::Instant::now();
         let ground = |x: f32, z: f32| crate::world::height_at(&data.g, x, z).max(0.0);
-        let super::wilds::Grown { model, counts, sites, thicket, blossom, .. } = grown;
+        let super::wilds::Grown { model, counts, sites, thicket, blossom, years: theirs, .. } = grown;
         let mut green = model.green;
         // where the place's broadleaves keep their leaves the year round (the tides water the
         // Sundarbans' ground through its dry season: `Place::ever_in_leaf`), they are drawn with
@@ -296,23 +296,29 @@ fn grow_wilds(mut commands: Commands, show: Res<Showcase>, font: Res<UiFont>, da
             green.evergreen.append(leaves);
             green.bare = Default::default();
         }
-        canopy.add_green(&green, years.slot(0, cat.places[w.place].leafing()));
-        spawn_squares(&mut commands, &mut meshes, green.evergreen, (MeshMaterial3d(mats.evergreen.clone()), crate::Evergreen), None);
-        // the broadleaves by the place's own year, where it has one: their leaves under a
-        // material of their own, tinted for it (`place_leaves`)
         let year = cat.places[w.place].leafing();
-        let leaves_mat = match (year, tree_mats.get(&mats.leaves).cloned()) {
-            (Some(_), Some(m)) => tree_mats.add(m),
-            _ => mats.leaves.clone(),
-        };
-        match year {
-            Some(y) => {
-                spawn_squares(&mut commands, &mut meshes, green.leaves, (MeshMaterial3d(leaves_mat), crate::Leaves(0), crate::OwnYear(y)), None);
-                spawn_squares(&mut commands, &mut meshes, green.bare, (MeshMaterial3d(mats.bare.clone()), crate::BareLimbs(0), crate::OwnYear(y)), None);
-            }
-            None => {
-                spawn_squares(&mut commands, &mut meshes, green.leaves, (MeshMaterial3d(leaves_mat), crate::Leaves(0)), None);
-                spawn_squares(&mut commands, &mut meshes, green.bare, (MeshMaterial3d(mats.bare.clone()), crate::BareLimbs(0)), None);
+        canopy.add_green(&green, years.slot(0, year));
+        for (y, g) in &theirs {
+            canopy.add_green(g, years.slot(0, Some(*y)));
+        }
+        spawn_squares(&mut commands, &mut meshes, std::mem::take(&mut green.evergreen), (MeshMaterial3d(mats.evergreen.clone()), crate::Evergreen), None);
+        // the broadleaves by the place's own year, where it has one, and those that go by one of
+        // their own (wilds.rs `Grown::years`, Tadoba's teak): their leaves under a material of
+        // their own for each year, tinted for it (`place_leaves`)
+        for (year, green) in std::iter::once((year, green)).chain(theirs.into_iter().map(|(y, g)| (Some(y), g))) {
+            let leaves_mat = match (year, tree_mats.get(&mats.leaves).cloned()) {
+                (Some(_), Some(m)) => tree_mats.add(m),
+                _ => mats.leaves.clone(),
+            };
+            match year {
+                Some(y) => {
+                    spawn_squares(&mut commands, &mut meshes, green.leaves, (MeshMaterial3d(leaves_mat), crate::Leaves(0), crate::OwnYear(y)), None);
+                    spawn_squares(&mut commands, &mut meshes, green.bare, (MeshMaterial3d(mats.bare.clone()), crate::BareLimbs(0), crate::OwnYear(y)), None);
+                }
+                None => {
+                    spawn_squares(&mut commands, &mut meshes, green.leaves, (MeshMaterial3d(leaves_mat), crate::Leaves(0)), None);
+                    spawn_squares(&mut commands, &mut meshes, green.bare, (MeshMaterial3d(mats.bare.clone()), crate::BareLimbs(0)), None);
+                }
             }
         }
         // the flowers of the trees drawn with them (the wattles' gold) or their fruit (the date

@@ -51,6 +51,10 @@ pub fn under_at(at: Vec2, turn: f32, out: f32) -> Vec2 {
 pub const DRAWN_BY: [i32; 4] = [3, 4, 5, 14];
 pub const UNDER_DRAWN_BY: [i32; 4] = [10, 11, 12, 15];
 pub const UNDER_AT_BY: [i32; 2] = [8, 9];
+/// The slot's number by which a shedding plant picks the year it goes by, where its place has
+/// more than one (`living::Leaves::tree`, wilds.rs `plants`): the slot's plant's, and the woods'
+/// floor's under it.
+pub const YEAR_BY: [i32; 2] = [16, 17];
 
 /// A catalogue's plant as a slot draws it, by four of the slot's numbers (`coin`, `DRAWN_BY` or
 /// `UNDER_DRAWN_BY`): its size between the row's two, its tint and its turn; and whether the stand

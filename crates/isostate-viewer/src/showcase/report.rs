@@ -96,6 +96,24 @@ fn months(out: &mut String, cat: &Catalogue, p: &Place) {
         None if p.ever_in_leaf() => row(out, "broadleaves", |_| "leaf".to_string()),
         None => {}
     }
+    // and those of its trees whose roots reach a store of their own (`Plant::roots`), a row to
+    // each store: Tadoba's teak and the rest
+    let kept = cat.living_kept(&c);
+    let mut deep: Vec<(f32, Vec<&str>)> = Vec::new();
+    for (_, q) in cat.plants.iter().enumerate().filter(|&(i, q)| q.roots != Leafing::STORE && kept.iter().any(|k| k[i] > 0.0)) {
+        match deep.iter_mut().find(|d| d.0 == q.roots) {
+            Some(d) => d.1.push(&q.name),
+            None => deep.push((q.roots, vec![&q.name])),
+        }
+    }
+    deep.sort_by(|a, b| a.0.total_cmp(&b.0));
+    for (roots, names) in deep {
+        let _ = writeln!(out, "its trees whose roots reach a store of {roots:.0} mm: {}", names.join(", "));
+        match p.leaves_by(roots).most() {
+            Some(y) => row(out, &format!("{roots:.0} mm"), |m| leaves_at(&y, middle_of(m)).to_string()),
+            None => row(out, &format!("{roots:.0} mm"), |_| "leaf".to_string()),
+        }
+    }
     for (f, suits) in cat.flowers_of(p) {
         let _ = writeln!(out, "its flower: {}, the place suiting it {suits:.2}", f.name);
         let all: f32 = f.sites.iter().sum();
