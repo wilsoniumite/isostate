@@ -1170,6 +1170,86 @@ frozen one, which on the long run's own measure (a point of investment
 takes about a point off work's measured share) is about the size of the
 fall; so it was investment, and the island going on, not the margin.
 
+## Rungs
+
+Step 4, stage 3 of the order toward a stable core (docs/BACKLOG.md,
+"Knowledge and the clock"): a machine for tasks gets better in a town only
+as that town comes to know its generations. The switch is `tasks.rungs`,
+fixed at the start of a run, **off** under the game's rules: born asleep, so
+that the game's golden hashes do not move. Built on 14 December 2026.
+
+**Off (the game today).** Each use's quality grows by its `pace` a year from
+the year the island found it, up to its `cap`, and the same number holds in
+every town (`TasksState::quality`; `tasks.freeze_from` holds it still for
+sweeps). Thirteen yearly gains from 0.02 to 0.09 are a clock with no cause.
+
+**On.** Each `[[use]]` of `data/tasks.toml` carries its ladder (`rungs`), the
+generations read from history in [docs/designs/ladders.md](../designs/ladders.md)
+before any code: each rung an idea of the content, the ceiling a unit reaches
+once that generation is known in full, and the work it was read from. At each
+year's end the use's quality in each town is the ladder's sum on the town's
+row of know (`ladder::ceiling`, the form and the sum stage 4 built for the
+land's machines):
+
+```
+quality(t, u) = 1 + Σ over u's rungs r: (ceiling_r − ceiling_(r−1)) × know(t, r),   ceiling_0 = 1
+```
+
+- **By town.** The quality is kept by town and use
+  (`TasksState::town_quality`). Every reader asks `tasks::quality_in`: a
+  unit's cost in the town (`qeff`, which takes the town now), the machines a
+  works, a land sector or the carters hold, the facts' reading of a share at
+  a quality of one, the record and the town's card.
+- **A use is still priced in every town once the island has found it**, as
+  off. It is its first rung, whose idea is the use's own, so in a town that
+  does not yet know that idea its quality is near 1.
+- **No `pace`, no `cap`, no `freeze_from`.** Neither number is read under the
+  switch, and the island's one quality stays at 1 from the find. Each cap's
+  place is taken by the ladder's last rung. `freeze_from` is refused with the
+  switch, and so is the switch without `tasks.enabled` or `tree.causes`.
+- **The rungs are ideas.** Each use's later rungs, 29 in all, are ideas of
+  `data/content.toml` laid only under the switch (`rungs = true`, a third key
+  beside `causes = true`, so that `tree.causes` alone lays what stage 1 laid),
+  each with history's year in `data/abroad_history.toml` and its parents
+  (`needs`): the ideas or rungs the page says it was built from. Where the page
+  names none (the thyristor, the face conveyor, the pneumatic tyre, the diesel,
+  the container ship have no idea of their own in the content) the rung's
+  parent is its own machine's idea; nothing else is invented. They are named
+  in [causes.md](causes.md), "The rungs' ideas".
+- **How a rung is found.** By sea, in history's year, as every idea comes
+  (`abroad.ideas`). On the island alone, by the one chance (`tech::chance`)
+  once every parent is known on the island: a rung has no goods to wait on
+  until stage 2 gives the thresholds, so it is drawn at a progress of 1, 0.18
+  a year, a mean wait of 5.6 years, in the town that knows its parents best.
+  An idea with goods and parents waits on both. Only ideas with `needs` are
+  touched, and only the rungs have them. A rung is sought only while its
+  machine's switch is on, so the tending machines' rungs, like their first
+  ideas, are never found while `tasks.tending` is off.
+- **A rung whose idea the content lacks is left out** of its ladder (a world
+  that leaves the tyre out has a lorry of five rungs, the later steps as
+  written), and an idea whose parent the content lacks is left out with it.
+- **The record** (`record::use_known`): a town's rungs known are those whose
+  idea it knows past 0.02 (`abroad::USE`, the know at which an idea counts as
+  found and a works may first take a method), and its quality is the town's
+  own. Nothing is added to `run.bin`.
+- **The readers.** A town's card says, of each use found, the rungs the town
+  knows, its quality there, and the next rung with its ceiling and the town's
+  know of it. The ideas plate's data carries each use's ladder rung by rung
+  (`island_ideas::LadderRung`: idea, ceiling, source, history's year, the
+  year found, the towns that know it); the plate's drawing is a viewer piece
+  for after the move. A pin on a use pins its first rung's idea, and a rung is
+  pinned as any idea is.
+
+What it gives up: learning by use within a generation (Wright's curve), for
+which nothing in the world can be read in the game's units. What the move
+will delete: the thirteen `pace`s, the caps, `freeze_from`, the island's one
+quality and `abroad::use_comes`' last reader. Matter's copy of this rule
+(`crates/isostate-matter`, `tasks_rule.rs`) still reads `pace` and `cap`.
+
+```bash
+isostate-core sweep --seeds gate --rules game --families 6 --start settled,landfall --end-year 2050 --standing --set tree.causes=true --set abroad.ideas=true --set machines.rungs=true --set tasks.rungs=false,true --out DIR
+```
+
 ## The numbers
 
 `TasksParams`, in `tasks.rs`: `enabled`, false by default and true under

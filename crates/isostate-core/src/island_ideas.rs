@@ -144,7 +144,7 @@ pub struct LadderRung {
     /// island found it or it came by sea.
     pub target: Option<i64>,
     pub found: Option<i64>,
-    /// The towns standing that know it to a half or more (`ladder::KNOWN`).
+    /// The towns standing that know it past `abroad::USE` (`ladder::known`).
     pub towns: usize,
 }
 
@@ -498,7 +498,7 @@ fn ladder_of(sim: &Sim, u: usize) -> Vec<LadderRung> {
     us.rungs
         .iter()
         .map(|r| {
-            let towns = active.iter().filter(|&&i| crate::ladder::rung_know(r, &|k: usize| st.know[(i, k)]) >= crate::ladder::KNOWN).count();
+            let towns = active.iter().filter(|&&i| crate::ladder::rung_know(r, &|k: usize| st.know[(i, k)]) > crate::abroad::USE).count();
             let (target, found) = match r.known {
                 crate::ladder::Known::Idea(i) => (C.tech_target.get(i).copied().filter(|&y| y > 0), st.tech_year.get(i).copied().filter(|&y| y >= 0)),
                 _ => (None, None),

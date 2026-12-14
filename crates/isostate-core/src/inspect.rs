@@ -982,7 +982,7 @@ pub(crate) fn rungs_here(sim: &Sim, t: usize, u: usize) -> String {
     let know = |i: usize| st.know[(t, i)];
     let have = crate::ladder::known(&us.rungs, know);
     let q = crate::tasks::quality_in(st, P, t, u);
-    let next = match us.rungs.iter().find(|r| crate::ladder::rung_know(r, &know) < crate::ladder::KNOWN) {
+    let next = match us.rungs.iter().find(|r| crate::ladder::rung_know(r, &know) <= crate::abroad::USE) {
         Some(r) => format!("Next rung: {}, ceiling {}, known here {}.", rung_label(C, r), fmt_g6(r.ceiling), fmt_pct(crate::ladder::rung_know(r, &know), 0)),
         None => "Every rung known.".to_string(),
     };

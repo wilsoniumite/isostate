@@ -97,13 +97,11 @@ pub fn ceiling(rungs: &[Rung], know: impl Fn(usize) -> f64) -> f64 {
     c
 }
 
-/// The know of an idea from which a town is said to know a rung: a half.
-pub const KNOWN: f64 = 0.5;
-
 /// The rungs a town knows on a ladder: those with no idea, and those whose
-/// idea it knows to [`KNOWN`] or more.
+/// idea it knows past `abroad::USE` (0.02), the know at which an idea counts
+/// as found and a works may first take a method.
 pub fn known(rungs: &[Rung], know: impl Fn(usize) -> f64) -> usize {
-    rungs.iter().filter(|r| rung_know(r, &know) >= KNOWN).count()
+    rungs.iter().filter(|r| rung_know(r, &know) > crate::abroad::USE).count()
 }
 
 /// A town's know of one rung: 1 for a rung with no idea, nothing for one whose

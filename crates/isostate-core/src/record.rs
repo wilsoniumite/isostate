@@ -447,7 +447,7 @@ pub fn kept_uses(C: &Content, P: &Params) -> usize {
 /// while its switch is on (as `tasks` prices it there). Off, a use is one
 /// rung, itself, at the island's one quality (`TasksState::quality`, before
 /// `tasks.dial` and the use's `scale`). Under `tasks.rungs` (docs/rules/tasks.md,
-/// "Rungs") it is the rungs whose idea the town knows to a half or more
+/// "Rungs") it is the rungs whose idea the town knows past `abroad::USE`
 /// (`ladder::known`), at the town's own quality (`TasksState::town_quality`).
 pub fn use_known(st: &State, C: &Content, P: &Params, t: usize, u: usize) -> (u8, f32) {
     let known = st.town_active.get(t).copied().unwrap_or(false)
