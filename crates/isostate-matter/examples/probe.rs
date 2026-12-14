@@ -543,6 +543,7 @@ mod step2 {
             Status::Infeasible => "infeasible",
             Status::Unbounded => "unbounded",
             Status::IterationLimit => "limit",
+            Status::NotOptimal => "not optimal",
         }
     }
 
