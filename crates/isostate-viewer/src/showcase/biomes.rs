@@ -22,7 +22,7 @@
 
 use bevy::math::{Vec2, Vec3};
 use isostate_gen::flora::{plant, Plant};
-use isostate_gen::{Model, Palette, Site};
+use isostate_gen::{Greenery, MeshBuf, Model, Palette, Site};
 
 use super::Map;
 use crate::living::{Biome, Catalogue};
@@ -31,6 +31,60 @@ use crate::living::{Biome, Catalogue};
 pub const ACROSS: usize = 5;
 /// The plants' slots along a cell's side, as the woods have them (scatter.rs `grid_slots`).
 pub const SLOTS: usize = 7;
+
+/// The first of a slot's numbers by which the plant of the woods' floor under its tree is picked
+/// (`Catalogue::under`), each plant by its own after it, apart from those its own plant is picked
+/// by (20 on).
+pub const UNDER: i32 = 10_000;
+
+/// Where the plant of the woods' floor under a slot's tree stands (`Catalogue::under`): a little
+/// way from the trunk, under its crown, in a direction and at a distance by two of the slot's own
+/// numbers (`turn`, `out`, 0 to 1), a fifth to a third of the way to the next slot.
+pub fn under_at(at: Vec2, turn: f32, out: f32) -> Vec2 {
+    let (sin, cos) = (turn * std::f32::consts::TAU).sin_cos();
+    at + Vec2::new(cos, sin) * (0.2 + 0.15 * out) / SLOTS as f32
+}
+
+/// The numbers of a slot by which its plant is drawn (its size, tint and turn, and whether that
+/// stand keeps its leaves the year round: `stand_of`), and by which the plant of the woods' floor
+/// under it is, where one stands there, and where it stands (`under_at`'s turn and how far out).
+pub const DRAWN_BY: [i32; 4] = [3, 4, 5, 14];
+pub const UNDER_DRAWN_BY: [i32; 4] = [10, 11, 12, 15];
+pub const UNDER_AT_BY: [i32; 2] = [8, 9];
+/// The slot's number by which a shedding plant picks the year it goes by, where its place has
+/// more than one (`living::Leaves::tree`, wilds.rs `plants`): the slot's plant's, and the woods'
+/// floor's under it.
+pub const YEAR_BY: [i32; 2] = [16, 17];
+
+/// A catalogue's plant as a slot draws it, by four of the slot's numbers (`coin`, `DRAWN_BY` or
+/// `UNDER_DRAWN_BY`): its size between the row's two, its tint and its turn; and whether the stand
+/// keeps its leaves the year round (`living::Plant::keeps`), for `draw_plant`.
+pub fn stand_of(p: &crate::living::Plant, coin: impl Fn(i32) -> f32, [size, tint, turn, keep]: [i32; 4]) -> (Plant, bool) {
+    let size = p.size[0] + (p.size[1] - p.size[0]) * coin(size);
+    (Plant { form: p.form, size, tint: coin(tint), turn: coin(turn) * std::f32::consts::TAU }, p.keeps(coin(keep)))
+}
+
+/// Draws a catalogue's plant into a model's greenery and gives back its flowers or its fruit
+/// (`Greenery::blossom`), apart; a stand that keeps its leaves the year round (`kept`:
+/// `living::Plant::keeps`, a year of its own where its form sheds them) with its leaves among the
+/// evergreens and its bare limbs not drawn.
+pub fn draw_plant(green: &mut Greenery, stand: &Site, one: &Plant, pal: &Palette, kept: bool) -> MeshBuf {
+    if !kept && !one.form.blossoms() {
+        plant(green, stand, one, pal);
+        return MeshBuf::default();
+    }
+    let mut g = Greenery::default();
+    plant(&mut g, stand, one, pal);
+    let Greenery { evergreen, leaves, bare, blossom } = g;
+    green.evergreen.append(evergreen);
+    if kept {
+        green.evergreen.append(leaves);
+    } else {
+        green.leaves.append(leaves);
+        green.bare.append(bare);
+    }
+    blossom
+}
 
 /// A district: the biome it shows, the place whose climate it has (by its place in the
 /// catalogue), and its square, in cells.
@@ -144,11 +198,14 @@ impl Biomes {
 /// none by the catalogue's rule from the district's climate (`Catalogue::pick`), by numbers of the
 /// slot's own, so the same land grows the same. A plant that would be fewer than one in twenty of
 /// the district's is left out, its share given to the rest (`living::RARE`, `Catalogue::living_kept`).
+/// Under a tree that makes a woods' floor, a plant of the floor's or none by the same rule
+/// (`Catalogue::under`), counted with the rest.
 pub fn plants(d: &District, cat: &Catalogue, pal: &Palette, ground: &dyn Fn(f32, f32) -> f32) -> (Model, Vec<usize>) {
     let mut model = Model::default();
     let mut counts = vec![0; cat.plants.len()];
     // (a district is all ordinary ground)
-    let chances = cat.living_kept_on(&cat.places[d.place].climate(), crate::living::Site::Fresh);
+    let climate = cat.places[d.place].climate();
+    let (chances, below) = (cat.living_kept_on(&climate, crate::living::Site::Fresh), cat.under_kept_on(&climate, crate::living::Site::Fresh));
     let n = d.across();
     let seed = 400 + d.biome.index() as i32;
     for j in 0..n {
@@ -158,10 +215,17 @@ pub fn plants(d: &District, cat: &Catalogue, pal: &Palette, ground: &dyn Fn(f32,
             let Some(which) = cat.pick(&chances, |p| coin(20 + p as i32)) else { continue };
             let x = d.lo.x + (i as f32 + 0.5 + 0.9 * (coin(1) - 0.5)) / SLOTS as f32;
             let z = d.lo.y + (j as f32 + 0.5 + 0.9 * (coin(2) - 0.5)) / SLOTS as f32;
-            let p = &cat.plants[which];
-            let size = p.size[0] + (p.size[1] - p.size[0]) * coin(3);
-            plant(&mut model.green, &Site::level(Vec3::new(x, ground(x, z), z), 0.0), &Plant { form: p.form, size, tint: coin(4), turn: coin(5) * std::f32::consts::TAU }, pal);
-            counts[which] += 1;
+            let mut draw = |which: usize, at: Vec2, by: [i32; 4]| {
+                let (one, kept) = stand_of(&cat.plants[which], coin, by);
+                let gold = draw_plant(&mut model.green, &Site::level(Vec3::new(at.x, ground(at.x, at.y), at.y), 0.0), &one, pal, kept);
+                model.green.blossom.append(gold);
+                counts[which] += 1;
+            };
+            let at = Vec2::new(x, z);
+            draw(which, at, DRAWN_BY);
+            if let Some(u) = cat.under(which, &below, |p| coin(UNDER + p as i32)) {
+                draw(u, under_at(at, coin(UNDER_AT_BY[0]), coin(UNDER_AT_BY[1])), UNDER_DRAWN_BY);
+            }
         }
     }
     (model, counts)

@@ -55,6 +55,24 @@ impl Showcase {
     }
 }
 
+/// The camera on the thing the words name, where `--go` puts it (find.rs `camera_on`): a script's
+/// `go:` and a frame recorder's plan's (frames.rs). Its full name, or why there is none.
+pub fn aim(world: &mut World, words: &str) -> Result<String, String> {
+    let Some(show) = world.get_resource::<Showcase>() else {
+        return Err(format!("go:{words}: go is for the showcase (--showcase)"));
+    };
+    let Some(i) = super::find::find(&show.found, words) else {
+        return Err(format!("go:{words}: nothing at the showcase is called that; --showcase --list lists everything there"));
+    };
+    let ((x, z), d) = super::find::camera_on(&show.found[i]);
+    let name = super::find::full_name(&show.found, i);
+    let y = crate::world::height_at(&world.resource::<Data>().g, x, z).max(0.0);
+    let mut o = world.resource_mut::<Orbit>();
+    o.target = Vec3::new(x, y, z);
+    o.dist = d;
+    Ok(name)
+}
+
 impl Clone for Orbit {
     fn clone(&self) -> Orbit {
         Orbit { target: self.target, yaw: self.yaw, pitch: self.pitch, dist: self.dist, floor: self.floor }
@@ -203,7 +221,8 @@ fn spawn_squares(commands: &mut Commands, meshes: &mut Assets<Mesh>, trees: Buil
 /// The land of biomes' plants, grown once the trees' materials are made: each district's by the
 /// catalogue's rule from its place's climate (biomes.rs `plants`), and its label with what grows
 /// there.
-fn grow_biomes(mut commands: Commands, show: Res<Showcase>, font: Res<UiFont>, data: Res<Data>, look: Res<TheLook>, mats: Option<Res<crate::year::Materials>>, mut meshes: ResMut<Assets<Mesh>>, mut done: Local<bool>) {
+#[allow(clippy::too_many_arguments)]
+fn grow_biomes(mut commands: Commands, show: Res<Showcase>, font: Res<UiFont>, data: Res<Data>, look: Res<TheLook>, mats: Option<Res<crate::year::Materials>>, mut meshes: ResMut<Assets<Mesh>>, mut kept: ResMut<crate::canopy::Kept>, mut done: Local<bool>) {
     let Some(mats) = mats else { return };
     if *done {
         return;
@@ -217,10 +236,14 @@ fn grow_biomes(mut commands: Commands, show: Res<Showcase>, font: Res<UiFont>, d
     let started = std::time::Instant::now();
     let ground = |x: f32, z: f32| crate::world::height_at(&data.g, x, z).max(0.0);
     let mut grown = 0;
+    // (and summed into the canopy the ground paints far off where they have gone, by the island's
+    // year as they are drawn: canopy.rs)
+    let mut canopy = crate::canopy::Canopy::new(data.g.w, data.g.h);
     for d in &land.districts {
         let (model, counts) = super::biomes::plants(d, cat, &look.0.palette, &ground);
         grown += counts.iter().sum::<usize>();
         let green = model.green;
+        canopy.add_green(&green, 0);
         spawn_squares(&mut commands, &mut meshes, green.evergreen, (MeshMaterial3d(mats.evergreen.clone()), crate::Evergreen), None);
         spawn_squares(&mut commands, &mut meshes, green.leaves, (MeshMaterial3d(mats.leaves.clone()), crate::Leaves(0)), None);
         spawn_squares(&mut commands, &mut meshes, green.bare, (MeshMaterial3d(mats.bare.clone()), crate::BareLimbs(0)), None);
@@ -229,6 +252,7 @@ fn grow_biomes(mut commands: Commands, show: Res<Showcase>, font: Res<UiFont>, d
         let words = format!("{}\n{}", d.name(cat), super::biomes::what_grows(cat, &counts, slots).join("\n"));
         label(&mut commands, &font.0, &words, Vec3::new(at.x, ground_y(&data, at), at.y), Kind::Place, 13.0);
     }
+    kept.add_wild(canopy);
     let at = Vec2::new((land.lo.x + land.hi.x) * 0.5, land.lo.y - 1.5);
     label(&mut commands, &font.0, "The land of biomes", Vec3::new(at.x, 0.0, at.y), Kind::District, 18.0);
     eprintln!("showcase: the land of biomes grew {grown} plants in {} districts in {:.2} s", land.districts.len(), started.elapsed().as_secs_f32());
@@ -238,7 +262,7 @@ fn grow_biomes(mut commands: Commands, show: Res<Showcase>, font: Res<UiFont>, d
 /// ground by the catalogue's rule from the place's climate (wilds.rs `plants`), and its label with
 /// what its ground is and what grows there.
 #[allow(clippy::too_many_arguments)]
-fn grow_wilds(mut commands: Commands, show: Res<Showcase>, font: Res<UiFont>, data: Res<Data>, look: Res<TheLook>, mats: Option<Res<crate::year::Materials>>, mut tree_mats: ResMut<Assets<crate::tree_fade::TreeMaterial>>, mut materials: ResMut<Assets<StandardMaterial>>, mut meshes: ResMut<Assets<Mesh>>, mut roaming: ResMut<super::roam::Roaming>, mut done: Local<bool>) {
+fn grow_wilds(mut commands: Commands, show: Res<Showcase>, font: Res<UiFont>, data: Res<Data>, look: Res<TheLook>, mats: Option<Res<crate::year::Materials>>, mut tree_mats: ResMut<Assets<crate::tree_fade::TreeMaterial>>, mut materials: ResMut<Assets<StandardMaterial>>, mut meshes: ResMut<Assets<Mesh>>, mut roaming: ResMut<super::roam::Roaming>, (mut kept, mut years): (ResMut<crate::canopy::Kept>, ResMut<crate::canopy::Years>), mut done: Local<bool>) {
     let Some(mats) = mats else { return };
     if *done {
         return;
@@ -256,10 +280,13 @@ fn grow_wilds(mut commands: Commands, show: Res<Showcase>, font: Res<UiFont>, da
             (grown, herds, started.elapsed())
         }).collect()
     };
+    // (each place's trees summed into the canopy the ground paints far off where they have gone,
+    // the leaves and the limbs by the place's own year where it has one: canopy.rs)
+    let mut canopy = crate::canopy::Canopy::new(data.g.w, data.g.h);
     for (wild, (w, (grown, herds, took))) in show.fair.wilds.iter().zip(all).enumerate() {
         let started = std::time::Instant::now();
         let ground = |x: f32, z: f32| crate::world::height_at(&data.g, x, z).max(0.0);
-        let super::wilds::Grown { model, counts, sites, thicket, blossom, .. } = grown;
+        let super::wilds::Grown { model, counts, sites, thicket, blossom, years: theirs, .. } = grown;
         let mut green = model.green;
         // where the place's broadleaves keep their leaves the year round (the tides water the
         // Sundarbans' ground through its dry season: `Place::ever_in_leaf`), they are drawn with
@@ -269,22 +296,29 @@ fn grow_wilds(mut commands: Commands, show: Res<Showcase>, font: Res<UiFont>, da
             green.evergreen.append(leaves);
             green.bare = Default::default();
         }
-        spawn_squares(&mut commands, &mut meshes, green.evergreen, (MeshMaterial3d(mats.evergreen.clone()), crate::Evergreen), None);
-        // the broadleaves by the place's own year, where it has one: their leaves under a
-        // material of their own, tinted for it (`place_leaves`)
         let year = cat.places[w.place].leafing();
-        let leaves_mat = match (year, tree_mats.get(&mats.leaves).cloned()) {
-            (Some(_), Some(m)) => tree_mats.add(m),
-            _ => mats.leaves.clone(),
-        };
-        match year {
-            Some(y) => {
-                spawn_squares(&mut commands, &mut meshes, green.leaves, (MeshMaterial3d(leaves_mat), crate::Leaves(0), crate::OwnYear(y)), None);
-                spawn_squares(&mut commands, &mut meshes, green.bare, (MeshMaterial3d(mats.bare.clone()), crate::BareLimbs(0), crate::OwnYear(y)), None);
-            }
-            None => {
-                spawn_squares(&mut commands, &mut meshes, green.leaves, (MeshMaterial3d(leaves_mat), crate::Leaves(0)), None);
-                spawn_squares(&mut commands, &mut meshes, green.bare, (MeshMaterial3d(mats.bare.clone()), crate::BareLimbs(0)), None);
+        canopy.add_green(&green, years.slot(0, year));
+        for (y, g) in &theirs {
+            canopy.add_green(g, years.slot(0, Some(*y)));
+        }
+        spawn_squares(&mut commands, &mut meshes, std::mem::take(&mut green.evergreen), (MeshMaterial3d(mats.evergreen.clone()), crate::Evergreen), None);
+        // the broadleaves by the place's own year, where it has one, and those that go by one of
+        // their own (wilds.rs `Grown::years`, Tadoba's teak): their leaves under a material of
+        // their own for each year, tinted for it (`place_leaves`)
+        for (year, green) in std::iter::once((year, green)).chain(theirs.into_iter().map(|(y, g)| (Some(y), g))) {
+            let leaves_mat = match (year, tree_mats.get(&mats.leaves).cloned()) {
+                (Some(_), Some(m)) => tree_mats.add(m),
+                _ => mats.leaves.clone(),
+            };
+            match year {
+                Some(y) => {
+                    spawn_squares(&mut commands, &mut meshes, green.leaves, (MeshMaterial3d(leaves_mat), crate::Leaves(0), crate::OwnYear(y)), None);
+                    spawn_squares(&mut commands, &mut meshes, green.bare, (MeshMaterial3d(mats.bare.clone()), crate::BareLimbs(0), crate::OwnYear(y)), None);
+                }
+                None => {
+                    spawn_squares(&mut commands, &mut meshes, green.leaves, (MeshMaterial3d(leaves_mat), crate::Leaves(0)), None);
+                    spawn_squares(&mut commands, &mut meshes, green.bare, (MeshMaterial3d(mats.bare.clone()), crate::BareLimbs(0)), None);
+                }
             }
         }
         // the flowers of the trees drawn with them (the wattles' gold) or their fruit (the date
@@ -325,6 +359,7 @@ fn grow_wilds(mut commands: Commands, show: Res<Showcase>, font: Res<UiFont>, da
         };
         eprintln!("showcase: {} grew {} plants on {land} slots of land ({}) and keeps {keeps}, in {:.2} s", w.name, counts.iter().sum::<usize>(), super::wilds::kinds_of_ground(&sites), (took + started.elapsed()).as_secs_f32());
     }
+    kept.add_wild(canopy);
 }
 
 /// A real place's animals for its summer or for its winter, for its low water or its high water,
@@ -362,7 +397,7 @@ struct WildBlossom {
 /// Ballarat's wattles gold from late July to the middle of October, a few weeks later on its hills;
 /// and their fruit while it hangs, Cairo's dates from the middle of August to the middle of October,
 /// a week or two later in its marsh, and the Serengeti's sausages through its rains, from about
-/// the 10th of October to the end of May.
+/// the 12th of October to the end of May.
 fn wild_blossom(clock: Res<crate::SeasonClock>, sm: Option<Res<crate::SeasonMats>>, mut sets: Query<(&WildBlossom, &mut Visibility)>) {
     let ph = crate::season_phase(&clock, sm.and_then(|sm| sm.forced));
     let cat = crate::living::Catalogue::standard();
