@@ -160,9 +160,71 @@ why = "stage 1 has no crops; wheat at a tonne a hectare is the low end of living
 # engine (no Newcomen engine ever moved itself), with carriage's keys for steam (steam_engine, high_pressure), so
 # the era's engine efficiency chooses among them as for the engines that stand. The train and the steamship take
 # it, and the traction engine turns it into draught.
+[[source]]
+id = "van-alen-1872"
+author = "J. H. Van Alen"
+title = "Steam Cultivation in England: a paper read before the Farmers' Club of the American Institute"
+year = "1872"
+place = "New York; public domain, scanned at the Internet Archive (steamcultivatio00alengoog). A visitor's report, warm to steam: its claims of cost against the horse are not used, only its prices, crews and days"
+url = "https://archive.org/details/steamcultivatio00alengoog"
+read = "2026-12-14"
+
+# The traction engine's own hours, a MJ of draught: a single-engine set of 13 nominal horse-power on the
+# roundabout system. Its crew, price and days are the source's; its power and life are estimated.
+[traction]
+nominal_hp = 13.0
+nominal_hp_source = "van-alen-1872"
+nominal_hp_at = "Cost of steam cultivating machinery: the 13 and 14 horse-power sets 'best adapted to our purposes'"
+# estimated, because: the nominal rating is taken as the power at the rope. Engines of the time gave more than
+# their nominal rating (the same report puts a nominal 20 horse-power at about 130 in a trial at overpressure),
+# so this is the cautious side, against steam
+power_status = "estimated"
+crew = 4.0
+crew_source = "van-alen-1872"
+crew_at = "to work the apparatus of the 13-horse-power double-cylinder portable engine on the roundabout system requires four men, beside porter boys (the boys not counted)"
+price_pounds = 1600.0
+price_source = "van-alen-1872"
+price_at = "the 13 horse-power set, £1,600, with all its implements: plough, cultivator, harrow, water-cart"
+days_a_year = 100.0
+hours_a_day = 12.0
+days_source = "van-alen-1872"
+days_at = "a set of tackle wants 20 to 30 acres daily for say 100 days in a year; the trials' rates are for a day of twelve hours"
+life_years = 15.0
+life_status = "estimated"
+life_why = "no source opened gives a set's life; fifteen years, a little over half a stationary engine's 25 in machines.rs, for an engine that travels the roads and the fields"
+# the pound in dollars at the gold par (113.0016 grains of fine gold to the pound, 23.22 to the dollar), so the
+# price can be read as hours at Bulletin 560's cost of man labour, as the horse's costs are; prices of 1872 and
+# 1911-14 are taken as equal (estimated, because no price index was opened)
+dollars_a_pound = 4.8665
+dollars_status = "estimated"
+
 [[mover]]
 key = "traction_engine"
 name = "the steam traction engine on road and field, and ploughing by steam with a cable"
 year = 1859
 source = "wikipedia-traction-engine"
 at = "the commercially successful traction engine developed from Aveling's experiment of 1859; Fowler and Smith's cable ploughing engines of 1855 to 1857 (wikipedia-steam-plough) ran on portable engines"
+
+# ------------------------------------------------------------------------------------------ rulers
+#
+# Rulers, never targets: what history says, set beside matter's measures by examples/draught.rs. No rate above
+# is read from these sources. (Muscle's share of energy in England and Wales is matter-rulers', in rulers.toml.)
+
+[[source]]
+id = "olmstead-rhode-2001"
+author = "Alan L. Olmstead and Paul W. Rhode"
+title = "Reshaping the Landscape: The Impact and Diffusion of the Tractor in American Agriculture, 1910-1960"
+year = "2001"
+place = "Journal of Economic History 61(3), pp. 663-698; the authors' open copy"
+url = "https://faculty.econ.ucdavis.edu/faculty/alolmstead/Recent_Publications/Reshaping_the_Landscape.pdf"
+read = "2026-12-14"
+
+[[ruler]]
+name = "the land fed to draught animals, the United States"
+source = "olmstead-rhode-2001"
+says = "farm draught animals ate the output of about 22 per cent of all cropland harvested over 1880 to 1920, those in towns and mines another 5 per cent; a mature farm horse needed about three acres (1.2 ha) of cropland for feed a year; 93 million acres in 1915, 65 million in 1930, 5 million in 1960; and about 80 million acres of pasture about 1910 (p. 664-665)"
+
+[[ruler]]
+name = "horses and tractors on American farms"
+source = "olmstead-rhode-2001"
+says = "horses and mules on farms peaked at 26.7 million head in 1918, work stock at 20.7 million in 1923; tractors rose to about one million by 1929 and above 4.5 million by 1960, when draught animals had fallen below 3 million (p. 669-671, Figure 1)"
