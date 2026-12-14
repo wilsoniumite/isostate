@@ -4662,15 +4662,16 @@ mod tests {
         // the animals: its seven, and the otter, the grey wolf and the brown bear, whose months
         // and region it has, too few on its land to be kept (the park's wolves, twenty to fifty
         // over its 1,200 km²; the Khentii's bears, to the north-east, on the same months); and the
-        // demoiselle crane in summer (round 129), kept
+        // demoiselle crane in summer (round 129), kept, and the swan goose (round 143; the
+        // greylag too, but at a fifth, its winter too cold for more)
         let at = |place: &Place| -> Vec<&str> { cat.animals.iter().filter(|a| a.suits_place(place) > 0.5).map(|a| a.name.as_str()).collect() };
         let seven = ["fox", "takhi", "maral", "tarbagan marmot", "mongolian gazelle", "corsac", "tolai hare"];
-        assert_eq!(at(place), ["fox", "otter", "takhi", "maral", "tarbagan marmot", "mongolian gazelle", "corsac", "tolai hare", "grey wolf", "brown bear", "demoiselle crane"]);
+        assert_eq!(at(place), ["fox", "otter", "takhi", "maral", "tarbagan marmot", "mongolian gazelle", "corsac", "tolai hare", "grey wolf", "brown bear", "demoiselle crane", "swan goose"]);
         let k = |name: &str| cat.animals.iter().position(|a| a.name == name && a.suits_place(place) > 0.0).unwrap_or_else(|| panic!("no {name} here"));
         // on the showcase's land, as much of each kind of ground as it has, every one kept
         let land = [174.0, 1155.0, 21.0, 256.0, 0.0, 23.0];
         let kept: Vec<&str> = cat.animals.iter().zip(cat.common_animals(place, &land)).filter(|&(_, k)| k).map(|(a, _)| a.name.as_str()).collect();
-        assert_eq!(kept, [&seven[..], &["demoiselle crane"]].concat());
+        assert_eq!(kept, [&seven[..], &["demoiselle crane", "greylag goose", "swan goose"]].concat());
         // the marmot asleep in its burrow in winter, the rest about
         let winter = cat.homes(place, true);
         assert!(winter[k("tarbagan marmot")].iter().all(|&h| h == 0.0));
@@ -5188,18 +5189,20 @@ mod tests {
         let at = |place: &Place| -> Vec<&str> { cat.animals.iter().filter(|a| a.suits_place(place) > 0.5).map(|a| a.name.as_str()).collect() };
         assert_eq!(at(op), ["capybara", "collared peccary", "puma"]);
         // (and the High Coast's hare the mountain hare, and Coalbrookdale's the brown hare; the
-        // common crane on the High Coast's mires in summer, and the beaver by its frozen waters)
-        assert_eq!(at(orn), ["moose", "roe deer", "fox", "otter", "grey wolf", "brown bear", "mountain hare", "common crane", "eurasian beaver"]);
+        // common crane on the High Coast's mires in summer, and the beaver by its frozen waters;
+        // the greylag and the Canada goose at both, round 143)
+        assert_eq!(at(orn), ["moose", "roe deer", "fox", "otter", "grey wolf", "brown bear", "mountain hare", "common crane", "eurasian beaver", "greylag goose", "canada goose"]);
         // (and the rabbit at Coalbrookdale, England's since the Normans; not on the High Coast; and
         // the pheasant, England's since the eleventh century)
-        assert_eq!(at(coal), ["roe deer", "fox", "otter", "rabbit", "grey wolf", "brown bear", "brown hare", "pheasant"]);
+        assert_eq!(at(coal), ["roe deer", "fox", "otter", "rabbit", "grey wolf", "brown bear", "brown hare", "pheasant", "greylag goose", "canada goose"]);
         // at Pittsburgh the red fox, the white-tailed deer and the raccoon, and of 1750 the grey
         // wolf, the black bear and the puma; not the roe deer or the otter (Europe's: its otter is
         // the North American river otter), nor the moose (its summer too hot), nor the brown bear
-        // (of the West and the North); and the wild turkey (round 129) and the American beaver
-        // (round 131); and neither of Pittsburgh's own at the other three
+        // (of the West and the North); and the wild turkey (round 129), the American beaver
+        // (round 131) and the Canada goose (round 143); and neither of Pittsburgh's own at the
+        // other three
         let pitt = cat.place("Pittsburgh").unwrap();
-        assert_eq!(at(pitt), ["fox", "white-tailed deer", "raccoon", "grey wolf", "black bear", "puma", "wild turkey", "american beaver"]);
+        assert_eq!(at(pitt), ["fox", "white-tailed deer", "raccoon", "grey wolf", "black bear", "puma", "wild turkey", "american beaver", "canada goose"]);
         let roe = cat.animals.iter().find(|a| a.name == "roe deer").unwrap();
         assert!(roe.suits(&pitt.climate()) > 0.5 && roe.suits_place(pitt) == 0.0);
         let capybara = cat.animals.iter().find(|a| a.name == "capybara").unwrap();
@@ -6106,6 +6109,78 @@ mod tests {
         }
     }
 
+    /// The geese of the lakes and the fields (the third of the missing biota; Lexi, 14 December
+    /// 2026: "Start on Considering 7 then do 1, 2, and 3 of the missing biota") keep to their own
+    /// lands: the greylag to Europe's north and middle and to the Volga's delta, thinly to
+    /// Mongolia's, and not to the Mediterranean's or China's, where it only winters, nor to the
+    /// cold deserts' dry years; the Canada goose to North America and to Britain, Sweden and New
+    /// Zealand, where it was let go, the year round where the winter is mild and gone in it from
+    /// the north's, not to Phoenix's summer or the tundra's; and the swan goose to Mongolia's, not
+    /// to Beijing's or Shanghai's, where it only passes and winters.
+    #[test]
+    fn the_geese_keep_to_their_own_lands() {
+        let cat = Catalogue::standard();
+        let at = |name: &str| animals_at(&cat, name);
+        keeps(&at, &[
+            ("Uppsala", &["greylag goose", "canada goose"][..], &["swan goose"][..]),
+            ("Örnsköldsvik", &["greylag goose", "canada goose"], &[]),
+            ("Białowieża", &["greylag goose"], &[]),
+            ("London", &["greylag goose", "canada goose"], &[]),
+            ("Coalbrookdale", &["greylag goose", "canada goose"], &[]),
+            ("Bordeaux", &["greylag goose", "canada goose"], &[]),
+            ("Doñana", &[], &["greylag goose", "canada goose"]),
+            ("Madrid", &[], &["greylag goose"]),
+            ("Rome", &[], &["greylag goose"]),
+            ("Astrakhan", &["greylag goose"], &["swan goose"]),
+            ("Hustai", &["swan goose"], &["canada goose"]),
+            ("Ulaanbaatar", &["swan goose"], &[]),
+            ("Kashgar", &[], &["greylag goose", "swan goose"]),
+            ("Tarim", &[], &["greylag goose", "swan goose"]),
+            ("Irkutsk", &[], &["greylag goose", "swan goose"]),
+            ("Yakutsk", &[], &["greylag goose"]),
+            ("Beijing", &[], &["greylag goose", "swan goose"]),
+            ("Shanghai", &[], &["swan goose"]),
+            ("Tokyo", &[], &["swan goose", "canada goose"]),
+            ("Pittsburgh", &["canada goose"], &["greylag goose", "swan goose"]),
+            ("Quebec City", &["canada goose"], &[]),
+            ("Atlanta", &["canada goose"], &[]),
+            ("Denver", &["canada goose"], &[]),
+            ("Santa Fe", &["canada goose"], &[]),
+            ("Flagstaff", &["canada goose"], &[]),
+            ("Sacramento", &["canada goose"], &["greylag goose", "swan goose"]),
+            ("Seattle", &["canada goose"], &[]),
+            ("Los Angeles", &["canada goose"], &["greylag goose", "swan goose"]),
+            ("Phoenix", &[], &["canada goose"]),
+            ("Fairbanks", &["canada goose"], &[]),
+            ("Yellowknife", &["canada goose"], &[]),
+            ("Churchill", &["canada goose"], &[]),
+            ("Goose Bay", &["canada goose"], &[]),
+            ("Utqiagvik", &[], &["canada goose"]),
+            ("Christchurch", &["canada goose"], &["greylag goose"]),
+            ("Hokitika", &["canada goose"], &[]),
+            ("Buenos Aires", &[], &["greylag goose"]),
+            ("Johannesburg", &[], &["greylag goose"]),
+            ("Svalbard", &[], &["greylag goose", "canada goose"]),
+        ]);
+        let rows = |name: &str| cat.animals.iter().filter(|a| a.name == name).collect::<Vec<_>>();
+        // the greylag and the swan goose gone in the winter; the Canada goose kept in it where it
+        // is mild and gone from the north, the two rows meeting at Uppsala's and Białowieża's
+        for name in ["greylag goose", "swan goose"] {
+            assert!(rows(name).len() == 1 && rows(name)[0].winter == [0.0; 6], "{name}");
+        }
+        let canada = rows("canada goose");
+        assert!(canada.len() == 2, "{}", canada.len());
+        assert!(canada.iter().any(|a| a.winter == a.summer && a.winter_group[1] > a.group[1]));
+        assert!(canada.iter().any(|a| a.winter == [0.0; 6]));
+        let uppsala = land(&cat, "Uppsala");
+        let both: f32 = canada.iter().map(|a| a.suits_place(uppsala)).sum();
+        assert!((both - 1.0).abs() < 0.05 && canada.iter().all(|a| a.suits_place(uppsala) > 0.2), "{both}");
+        let geese = cat.lineages.iter().position(|l| l.name == "geese").expect("no geese");
+        for (name, form) in [("greylag goose", isostate_gen::fauna::Form::Greylag), ("canada goose", isostate_gen::fauna::Form::CanadaGoose), ("swan goose", isostate_gen::fauna::Form::SwanGoose)] {
+            assert!(rows(name).iter().all(|a| a.lineage == geese && a.form == form && a.grazes && a.young == Some(0.75) && a.density > 1.5 * SCARCE), "{name}");
+        }
+    }
+
     /// The shrubs of the temperate and the boreal lands (the fifth of the missing biota; Lexi, 11
     /// December 2026: "start adding <3") keep to their own lands: the gorse and the broom to
     /// Atlantic Europe's mild winters, not to Sweden's or Poland's, nor to Iberia's and Italy's
@@ -6925,15 +7000,17 @@ mod tests {
         // it: fresh ground the most, a quarter dry, about a seventh rock, a fiftieth each mire and
         // shore; the otter lives along the water's edge, and on that land it would be one to every
         // sixty-odd square kilometres; on a land all mire and shore, one to every three (the
-        // beaver, by the same water, eight times as many, is kept on both)
+        // beaver, by the same water, eight times as many, is kept on both, and the greylag and
+        // the Canada goose, which graze its meadows and its shores)
         let land = [15.0, 27.0, 43.0, 10.0, 2.0, 2.0];
         let orn = cat.place("Örnsköldsvik").unwrap();
-        assert_eq!(animals(&cat, orn, &land), ["moose", "roe deer", "fox", "mountain hare", "eurasian beaver"]);
-        assert_eq!(animals(&cat, orn, &[0.0, 0.0, 0.0, 0.0, 5.0, 5.0]), ["moose", "roe deer", "fox", "otter", "mountain hare", "common crane", "eurasian beaver"]);
+        let kept = ["moose", "roe deer", "fox", "mountain hare", "eurasian beaver", "greylag goose", "canada goose"];
+        assert_eq!(animals(&cat, orn, &land), kept);
+        assert_eq!(animals(&cat, orn, &[0.0, 0.0, 0.0, 0.0, 5.0, 5.0]), ["moose", "roe deer", "fox", "otter", "mountain hare", "common crane", "eurasian beaver", "greylag goose", "canada goose"]);
         // as many of it to a square kilometre however large the land
-        assert_eq!(animals(&cat, orn, &land.map(|v| v * 40.0)), ["moose", "roe deer", "fox", "mountain hare", "eurasian beaver"]);
+        assert_eq!(animals(&cat, orn, &land.map(|v| v * 40.0)), kept);
         let (coal, op) = (cat.place("Coalbrookdale").unwrap(), cat.place("Ouro Preto").unwrap());
-        assert_eq!(animals(&cat, coal, &[17.0, 27.0, 40.0, 12.0, 1.0, 3.0]), ["roe deer", "fox", "rabbit", "brown hare", "pheasant"]);
+        assert_eq!(animals(&cat, coal, &[17.0, 27.0, 40.0, 12.0, 1.0, 3.0]), ["roe deer", "fox", "rabbit", "brown hare", "pheasant", "greylag goose", "canada goose"]);
         // an animal as common as ten to the square kilometre added to the High Coast's: by its
         // share of the animals the fox would be fewer than one in twenty of them, but as many
         // foxes live there as before, and they are kept
@@ -6943,7 +7020,7 @@ mod tests {
         many.density = 10.0;
         many.summer = [1.0; 6];
         more.animals.push(many);
-        assert_eq!(animals(&more, orn, &land), ["moose", "roe deer", "fox", "mountain hare", "eurasian beaver", "many"]);
+        assert_eq!(animals(&more, orn, &land), [&kept[..], &["many"]].concat());
         let fox = more.animals.iter().find(|a| a.name == "fox").unwrap();
         let would = |a: &Animal| -> f32 { Site::ALL.into_iter().map(|s| a.density * land[s.index()] * a.home(s, false) * a.suits_place(orn)).sum() };
         let all: f32 = more.animals.iter().map(would).sum();

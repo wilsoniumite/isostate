@@ -2753,7 +2753,8 @@ mod tests {
     /// thickly grown as its plants would have it; the caragana and the sagewort drawn in flower,
     /// the only ones (each in its own weeks, `Place::bloom`). Its
     /// seven animals in summer, and in winter all but the marmots, asleep in their burrows, and the
-    /// demoiselle crane in summer only (round 129); as
+    /// demoiselle crane in summer only (round 129), and the greylag and the swan goose (round
+    /// 143); as
     /// many as their densities and the land say in summer, give or take what coming in groups
     /// makes of it; the takhi in their harems with their foals, the maral's stags with their
     /// antlers in summer and none drawn apart in winter, when they are shed; the gazelle's bucks
@@ -2824,10 +2825,10 @@ mod tests {
         let herd = |h: &Herd| format!("{:?}", cat.animals.iter().zip(&h.counts).filter(|(_, n)| **n > 0).map(|(a, n)| format!("{} {n}", a.name)).collect::<Vec<_>>());
         let km2 = land_km2(&sites);
         eprintln!("Hustai: in summer {}, in winter {}, on {:.0} km² ({km2:?})", herd(&summer), herd(&winter), km2.iter().sum::<f32>());
-        let eight = ["fox", "takhi", "maral", "tarbagan marmot", "mongolian gazelle", "corsac", "tolai hare", "demoiselle crane"];
+        let ten = ["fox", "takhi", "maral", "tarbagan marmot", "mongolian gazelle", "corsac", "tolai hare", "demoiselle crane", "greylag goose", "swan goose"];
         for (i, a) in cat.animals.iter().enumerate() {
-            let ours = eight.iter().any(|n| k(n) == i);
-            let awake = ours && !["tarbagan marmot", "demoiselle crane"].contains(&a.name.as_str());
+            let ours = ten.iter().any(|n| k(n) == i);
+            let awake = ours && !["tarbagan marmot", "demoiselle crane", "greylag goose", "swan goose"].contains(&a.name.as_str());
             assert_eq!((summer.counts[i] > 0, winter.counts[i] > 0), (ours, awake), "{}: in summer {}, in winter {}", a.name, herd(&summer), herd(&winter));
         }
         for h in [&summer, &winter] {
@@ -2838,7 +2839,7 @@ mod tests {
         // as many as their densities and the land say in summer, give or take what coming in
         // groups makes of it (as `the_otters_and_the_capybaras_keep_by_the_water` has it)
         let homes = cat.homes(place, false);
-        for name in eight {
+        for name in ten {
             let (i, a) = (k(name), &cat.animals[k(name)]);
             let (full, spread) = as_many_as(a, place, &km2, &homes[i], false);
             let got = summer.counts[i] as f32;
@@ -2861,8 +2862,8 @@ mod tests {
         let lives = what_lives(cat, &summer.counts, &winter.counts, &vec![0; cat.animals.len()], place.seasons());
         eprintln!("{lives:?}");
         assert_eq!(lives[0], "animals, one drawn for 10:");
-        assert_eq!(lives.len(), 1 + eight.len(), "{lives:?}");
-        for name in eight {
+        assert_eq!(lives.len(), 1 + ten.len(), "{lives:?}");
+        for name in ten {
             let i = k(name);
             let drawn = if name == "tarbagan marmot" { ", one drawn for 100" } else { "" };
             assert!(lives.contains(&format!("{name} {} in summer, {} in winter{drawn}", summer.counts[i], winter.counts[i])), "{name}: {lives:?}");

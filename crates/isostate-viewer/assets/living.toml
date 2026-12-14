@@ -8953,6 +8953,157 @@ warmest = [12, 20]
 wetness = [1.5, 99]
 
 # ---------------------------------------------------------------------------
+# The geese of the lakes and the fields (round 143; Lexi, 14 December 2026,
+# "Start on Considering 7 then do 1, 2, and 3 of the missing biota", the
+# third): the catalogue had one goose, the barnacle goose of Svalbard's
+# summer, and none of those that graze the wet meadows, the lakes' and the
+# rivers' shores, the fields and the parks of Europe, North America and
+# Mongolia. Drawn in the hundred-and-forty-second round, on contrib/lexi.
+# GBIF's records within 100 km of each place and station chose where each is
+# kept (its occurrence search, December 2026, counted by the species); no
+# more than that each is there. How many live to the square kilometre is a
+# guess for each, said so with it. The tundra's geese, the bean goose and
+# the white-fronted goose, which breed in the Arctic and winter in the lands
+# these breed in, were counted with them and are left for later.
+#
+# A goose grazes the short grass by the water, the meadows, the marshes'
+# edges and the fields and the parks about the lakes, and keeps to the water
+# at night: on the open ground only (`grazes`), a pair and their goslings
+# in summer, three-quarters grown by July (as they are drawn), the families
+# gathering in flocks. As the cranes', a goose's winter in a land with none
+# (`Place::lean`) is left out: the greylag's in Doñana and the swan goose's
+# in China's east. A farm's goose strayed or let go is not counted: the
+# greylag and the swan goose are the farmyard's geese, and GBIF's of them in
+# the Americas, South Africa and Australia are those.
+
+# The greylag goose (Anser anser), the largest and the bulkiest of the grey
+# geese, 75 to 90 cm: grey-brown, barred paler, its bill orange (pink in the
+# east's), its legs pink. It breeds by the lakes, the marshes and the coasts'
+# islets from Iceland and Britain over Scandinavia and central Europe to the
+# Volga's delta, the steppe's lakes and Mongolia, and winters from Britain
+# and the Netherlands to Iberia, North Africa, Iraq, India and China; most
+# of Britain's, let go there in the last century, stay the year round. GBIF
+# has 292,515 near Uppsala, 27,921 near Örnsköldsvik, 1,972 near Białowieża
+# and 233 near Astrakhan, its summers'; 59 near Hustai and 39 near
+# Ulaanbaatar, where the swan goose is the more (190 and 160), kept there at
+# a fifth, their coldest month (-21.4 °C) two degrees under its limit;
+# 172,126 near London and 68,508 near Coalbrookdale, where it stays the year
+# round, their months having no winter; 12,016 near Doñana, 5,378 near
+# Madrid, 1,450 near Beijing and 1,083 near Rome, its winter's (left out, as
+# said above); 3,727 near Bordeaux, most of them of its winter and its
+# passage, kept there in part, its coldest month a little over its limit,
+# 6 °C; 2 near the Tarim and 1 near Kashgar, whose years are too dry for it
+# (the year's rain under a quarter of its evaporation), and one each near
+# Irkutsk and Yakutsk. A pair and their goslings; four to the square
+# kilometre of the wet meadows and the shores where it is most, a guess.
+[[animal]]
+name = "greylag goose"
+lineage = "geese"
+form = "greylag goose"
+density = 4.0
+summer = { fresh = 0.5, moist = 1.0, wet = 0.9, shore = 0.8 }
+winter = {}
+group = [2, 16]
+young = 0.75
+young_share = 0.5
+grazes = true
+realms = ["europe", "central asia"]
+coldest = [-19, 6]
+warmest = [10, 27]
+wetness = [0.25, 99]
+
+# The Canada goose (Branta canadensis), the largest of the geese, 75 to 110
+# cm: its head and its long neck black, a white strap under its chin from
+# cheek to cheek, its back brown and its breast pale. North America's goose:
+# it breeds from the tundra's edge and the boreal forest's lakes, Hudson
+# Bay's lowlands the most, to the prairies' potholes and the lakes and the
+# rivers of the United States' north. The big ones of the prairies, near
+# gone a century ago, were bred again and let go, and stay the year round
+# now in the parks, the reservoirs, the golf courses and the fields of the
+# whole country but its hottest; it was brought to St James's Park in the
+# 1660s, to Sweden in the 1930s and to New Zealand in 1905, and is common
+# in all three. Where the coldest month is warmer than -2.5 °C or so the
+# year round, at half by -3.5 °C (Uppsala's and Białowieża's, the north's
+# row taking the rest): GBIF has 439,989 near Denver, 301,497 near Seattle,
+# 246,590 near London, 218,760 near Uppsala, 217,279 near Sacramento,
+# 208,216 near Los Angeles, 174,869 near Coalbrookdale, 151,362 near
+# Pittsburgh, 143,806 near Atlanta, 74,297 near Santa Fe, 26,143 near
+# Flagstaff, 15,127 near Christchurch and 1,018 near Hokitika; 58,322 near
+# Phoenix, most of them of its winter, and not kept, its summer too hot for
+# it (the warmest month over 33 °C); 493 near Bordeaux and 26 near
+# Białowieża, where few are, kept all the same, their months as London's and
+# Uppsala's. A pair and their goslings in summer and flocks of tens in
+# winter; five to the square kilometre of the parks' and the fields' water
+# where it is most, a guess.
+[[animal]]
+name = "canada goose"
+lineage = "geese"
+form = "Canada goose"
+density = 5.0
+summer = { fresh = 0.7, moist = 1.0, wet = 0.8, shore = 0.8 }
+group = [2, 14]
+winter_group = [4, 24]
+young = 0.75
+young_share = 0.5
+grazes = true
+realms = ["eastern north america", "western north america", "europe", "new zealand"]
+coldest = [-2.5, 16]
+warmest = [10, 33]
+
+# And the Canada goose of the north, gone in its winter (the coldest month
+# under -5.5 °C or so, by degrees from -2.5): GBIF has 117,012 near Quebec
+# City, 39,130 near Örnsköldsvik, 6,793 near Churchill, 5,932 near
+# Fairbanks, 884 near Yellowknife and 322 near Goose Bay; 432 near
+# Utqiagvik, beyond the trees, not kept (its summer too cold for it, the
+# warmest month under 9 °C: the cackling goose, a small kin of the tundra
+# told from it only of late, breeds there). Three to the square kilometre
+# where it is most, as the greylag's are near Örnsköldsvik, a guess.
+[[animal]]
+name = "canada goose"
+lineage = "geese"
+form = "Canada goose"
+density = 3.0
+summer = { fresh = 0.5, moist = 1.0, wet = 0.9, shore = 0.8 }
+winter = {}
+group = [2, 10]
+young = 0.75
+young_share = 0.5
+grazes = true
+realms = ["north american arctic", "eastern north america", "europe"]
+coldest = [-35, -5.5]
+warmest = [9, 22]
+
+# The swan goose (Anser cygnoides), as long as the greylag and slimmer, its
+# neck the longest of the geese: brown above, its crown and the back of its
+# neck dark brown, the front of its neck white, sharply parted from the
+# brown, its long bill black; the Chinese goose of the farmyard, with its
+# knob, was tamed from it. It breeds by the lakes and the rivers of the
+# steppe and the forest-steppe in Mongolia, China's north-east and Russia's
+# Amur, some 60,000 of them, and winters by the lakes of the Yangtze, Poyang
+# and Dongting. GBIF has 190 near Hustai and 160 near Ulaanbaatar, its
+# summer's, and none near Irkutsk, over the mountains to the north; 3,605
+# near Beijing and 299 near Shanghai, of its passage and its winter (left
+# out, as said above, and kept out with China's south by its summer's
+# limits: the coldest month under -10 °C); 6,666 near Los Angeles and 1,283
+# near Sacramento, the farmyard's. A pair and their goslings; one and a
+# half to the square kilometre of its lakes' shores where it is most, a
+# guess.
+[[animal]]
+name = "swan goose"
+lineage = "geese"
+form = "swan goose"
+density = 1.5
+summer = { fresh = 0.2, moist = 1.0, wet = 0.9, shore = 0.6 }
+winter = {}
+group = [2, 10]
+young = 0.75
+young_share = 0.5
+grazes = true
+realms = ["central asia", "china and japan"]
+coldest = [-35, -10]
+warmest = [15, 24]
+
+# ---------------------------------------------------------------------------
 # The stations (Lexi, 9 December 2026: "Work on sectioning and adding realms to
 # combat the unrealistic blending of biomes, then add the interim animals and
 # plants that could be useful (like lacking American fir?)").
