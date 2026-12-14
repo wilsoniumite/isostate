@@ -20,6 +20,7 @@ use crate::landwater::{Lake, Oxbow, River, WET_MARSH, WET_PLAIN, Water, make_wat
 use crate::ndimage::{self, Mode};
 use crate::rng::{Rng, land_stream, random_n};
 use crate::world::{HILLS, LOWLAND, MOUNTAINS, NEIGH8, SEA, World};
+use crate::landwater::maths as lm;
 
 /// Where a river system meets the sea.
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize)]
@@ -380,7 +381,7 @@ pub fn make_world_in(d: &Design, P: &LandParams, relief: &Relief, wt: &Water, rn
         } else if wt.wet[c] == WET_PLAIN {
             plain[cell] += 1.0;
         }
-        twi[cell] += (rt.area[c] * dx / s.max(0.002)).ln();
+        twi[cell] += lm::ln(rt.area[c] * dx / s.max(0.002));
         let bare = smoothstep(0.04, 0.25, s);
         let rock = if relief.sed[c] > 1.0 { ROCK_ALLUVIUM } else { relief.rock[c] };
         let (st, cl, so) = match rock {
@@ -632,7 +633,7 @@ pub fn make_world_in(d: &Design, P: &LandParams, relief: &Relief, wt: &Water, rn
                     }
                     let nc = y as usize * W + x as usize;
                     if open(nc) {
-                        let dist = ((y as f64 + 0.5) * g.k as f64 - ry as f64).hypot((x as f64 + 0.5) * g.k as f64 - rx as f64);
+                        let dist = lm::hypot((y as f64 + 0.5) * g.k as f64 - ry as f64, (x as f64 + 0.5) * g.k as f64 - rx as f64);
                         if dist < best {
                             best = dist;
                             down[c] = nc as i64;
@@ -859,8 +860,8 @@ pub fn make_world_in(d: &Design, P: &LandParams, relief: &Relief, wt: &Water, rn
     let mut cleared = vec![0.0f64; N];
     for &c in &world.town_sites {
         for i in 0..N {
-            let dist = ((i / W) as f64 - (c / W) as f64).hypot((i % W) as f64 - (c % W) as f64);
-            cleared[i] = cleared[i].max((-dist / 9.0).exp());
+            let dist = lm::hypot((i / W) as f64 - (c / W) as f64, (i % W) as f64 - (c % W) as f64);
+            cleared[i] = cleared[i].max(lm::exp(-dist / 9.0));
         }
     }
     world.forest0 = (0..N).map(|i| world.forest_pot[i] * (1.0 - 0.85 * cleared[i])).collect();
@@ -905,7 +906,7 @@ fn pick_sites(world: &World, lf: &Landform, rng: &mut Rng, n: usize) -> Vec<usiz
         }
         sites.push(c);
         for i in 0..N {
-            if ((i / W) as f64 - (c / W) as f64).hypot((i % W) as f64 - (c % W) as f64) < apart {
+            if lm::hypot((i / W) as f64 - (c / W) as f64, (i % W) as f64 - (c % W) as f64) < apart {
                 score[i] = f64::NEG_INFINITY;
             }
         }

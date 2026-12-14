@@ -8,6 +8,7 @@
 
 use rayon::prelude::*;
 
+use crate::m;
 use crate::climate::{Climate, Group, Koppen, classify};
 use crate::grid::{V3, add, cross, from_lat_lon, scale, unit};
 
@@ -34,7 +35,7 @@ impl Area {
             return c;
         }
         let dir = unit(add(scale(e, x), scale(n, y)));
-        unit(add(scale(c, d.cos()), scale(dir, d.sin())))
+        unit(add(scale(c, m::cos(d)), scale(dir, m::sin(d))))
     }
 
     /// The points of a lattice over the area, `step` km apart, row by row from
@@ -151,7 +152,7 @@ pub fn best(clim: &Climate, height: &(dyn Fn(V3) -> f32 + Sync), lapse_c_km: f64
     let mut tries = Vec::new();
     let mut lat = -90.0 + half_deg + 1.0;
     while lat <= 90.0 - half_deg - 1.0 {
-        let around = std::f64::consts::TAU * r * lat.to_radians().cos();
+        let around = std::f64::consts::TAU * r * m::cos(lat.to_radians());
         let k = (around / 12.0).round().max(1.0) as usize;
         for i in 0..k {
             tries.push((lat.to_radians(), -std::f64::consts::PI + i as f64 / k as f64 * std::f64::consts::TAU));

@@ -4,6 +4,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.4.2
 
+**Lowland.** The land has coastal plains, deltas and valleys filled by their rivers. Every planet is new ground. Old saves play on the land they began on. Experimental rules no longer change the planet.
+
 **Sea lanes.** The Traffic view draws shipping as ships sail it. Lanes run port to port in smooth courses, clear of the shore. The busiest are the widest. A landing is a short spur off its shore.
 
 **Curves in the experimental rules.** Experimental rules now hold railways to curves their engines could take. The knots in mountain lines are gone. The game's rules keep the old lines for now.

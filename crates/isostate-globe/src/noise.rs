@@ -9,6 +9,7 @@
 use rand::{RngExt, SeedableRng};
 use rand_pcg::Pcg64;
 
+use crate::m;
 use crate::grid::{V3, unit};
 
 fn splitmix64(x: &mut u64) -> u64 {
@@ -55,7 +56,7 @@ impl Stream {
         let z = self.uniform(-1.0, 1.0);
         let phi = self.uniform(0.0, std::f64::consts::TAU);
         let r = (1.0 - z * z).max(0.0).sqrt();
-        unit([r * phi.cos(), r * phi.sin(), z])
+        unit([r * m::cos(phi), r * m::sin(phi), z])
     }
 }
 

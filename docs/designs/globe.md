@@ -48,6 +48,14 @@ The film's frames (the start and each era's end, heights and plates) are kept on
 
 The same seed and settings give the same planet to the bit, whatever the number of threads: every parallel loop works out each cell's answer from the state before the step, every sum is taken in one order, and the distances over the grid (Dijkstra's way) break ties by cell. `tests/same.rs` makes two planets in one, five and sixteen threads and compares a fingerprint of every field, every cell's past and every frame.
 
+### The same planet everywhere
+
+Until 14 December 2026 the same planet was not the same on Windows, Linux and the Mac: 0.4.0's carried planet 7 was 9,586,496 bytes on Windows, 9,586,700 on Linux and 9,586,684 on the Mac, the files parting at their 81st byte, and the trials' first towns differed. The continents were the same; the heights, the rivers and where the towns fell were not. The cause was Rust's own `sin`, `exp`, `powf` and the like, which call the system's maths library, and each library rounds the last digit its own way; over the millions of such calls that make a planet, each fed by the last, the last digits grow into other ground.
+
+Now every such call on the planet's path goes through `src/m.rs`, a module of wrappers over the pure-Rust `libm` crate, which is the same code, giving the same bits, on every system (`powi` is written out as square and multiply). `tests/same_maths.rs` reads the crate's source and examples and fails, naming the line, if a call such as `x.sin()` or `f64::exp` comes back. What is exact by the IEEE standard (`sqrt`, `abs`, `floor`, `round`, `to_radians` and their like) is left as it is. In the core, `globeland.rs` uses the same functions, and the land built from an area (`globeland::build`) runs the water and the cells (`landwater.rs`, `landcells.rs`) in them too, through `landwater::maths`, a switch of the thread's own: libm's while a globe's land is built, Rust's own for the tests' frozen island, whose bits the mechanism tests' numbers were read from (tests/test_island.rs). The format of a kept area, `globeland::FORMAT`, went from 1 to 2, so every planet kept before is made again under a new name.
+
+Measured with `cargo run --profile work -p isostate-core --example planet_bytes -- 7,3 DIR`, built on Windows and, from a copy of the tree, in Linux under WSL, with the same toolchain (1.97.1): before, planet 7 was 9,586,496 bytes on Windows and 9,586,700 on Linux, and planet 3 9,594,296 and 9,594,664, with four and five of their six first towns elsewhere; after, planet 7 is 9,586,124 bytes and planet 3 9,594,380 on both, the same files to the byte (SHA-256 `40fdebb0…1b28` and `2652a143…18bf`), and the land the game builds from each is the same to the bit on both (`--land FILE SEED` prints its hash and each part's). The planets themselves look as they did: the same continents and the same played area, with other details and other first towns. The Mac was not tried here; libm has no code of the system's in it, so its planets should be the same files, and the release's Mac and Linux archives carry the planet under the same name as the Windows zip's, where `sha256sum` can set them side by side.
+
 ## Numbers (stage 1)
 
 All from `cargo run --profile work -p isostate-globe --example globe -- --seed 1 --seeds 1-8 --out DIR` at the defaults (n 256, cells of 1.98 km), 3 December 2026; the notes of the night (`build.md` in its report folder) have each command and its whole output.
@@ -1906,3 +1914,48 @@ What it says:
 **Which arms should make model 2.** My reading is the arcshore arm: the arcs at Earth's yield with no lift that is not isostatic, the 500 m wear's front, the river fill and the sawtooth (`arc_yield_km` 0.8, `arc_bump_m` 0, `rock.arc_km` 0.4, `wear.delta`, `ice.river_fill`, `ice.sawtooth`). It is the one arm whose heights fall inside Earth's band on planets 1 to 8 and just beside it on the gate's eight, overshooting on neither; it halves the rough low links and doubles the best square against today; its farmed land of 1800 steps over 53 m on a tenth of its links where today's does on a fifth; and it loses only the island arcs and half to two thirds of the land over 2 km, which the Andes by their cause would give back. The river fill and the sawtooth change little in the means, but each replaces a rule that made or kept ground by number (mass raised from nothing; a sea held 120 m down for 3.25 Myr) with one by cause, at no cost in time. Deep time's front should stay off until the shelves are spread along their coasts. The noises are a later question: with them off the land is the levellest, but lower than Earth's, and more than a quarter of the limestone and more than half the islands go. Switching model 2 on is the designer's decision, after the pictures.
 
 Pictures: `areas.png`, a row a planet and a column an arm, each played area at 500 m with a band every 50 m and the best 40 km square in red; `places.png`, every arm's land drawn over today's played area, so that the same ground is seen in each (in the arms that move the plates it is different ground: the continents lie elsewhere); `planets.png`, each planet whole.
+
+## The lowland made the game's, 14 December 2026
+
+The arcshore arm of the section above is now the game's land. `GlobeParams::game()` turns `arcshore` on, which lays its six settings: the arcs at Earth's yield (`arc_yield_km` 0.8, `arc_bump_m` 0, `rock.arc_km` 0.4), the 500 m wear's front (`wear.delta`), rivers filling their drowned valleys (`ice.river_fill`) and the ice-age sea's sawtooth (`ice.sawtooth`). `Default` keeps it off, so that parameters written before it read back as the land they were played on. From 11 to 14 December the switch was the experimental rules' first line; it has left the set, so the experimental rules no longer change the planet (`island_map::planet_of` adds " experimental" to a planet's name only while a line of the set is the land's, and the planet's own view's `--experimental` only begins a game under those rules).
+
+Every planet and its played area are new. A planet's name is made from its settings, so the lowland's planets are kept under new names beside the old ones. A save now says which land it stood on (`"lowland"`, the save's layout 5); a save of an earlier layout stood on the lowland only if it was begun under the experimental rules (`Save::on_lowland`). Two saves made on planet 7 before the change, one under each set of rules, replay to the bit after it, each on its own planet.
+
+### The land is the arm that was measured
+
+The rulers of the section above, taken again by the `lowland` example on the game's land (one arm, `today:`), give the means of the arcshore arm to the digit: on planets 1 to 8 land under 200 m 29.4 per cent, under 500 m 58.6 (58.4 measured on 11 December), the median 401 m, over 2 km 2.7 per cent, the highest point 4,294 m (4,291); on the gate's eight 25.4, 56.0 (55.8), 431 m, 2.3 and 4,519 m (4,516). The two that move do so on planet 7 alone (under 500 m 62.0 against 60.5 per cent, its top 4,359 m against 4,335). The cause is the libm maths of the section "The same planet everywhere": the planets of 11 December were made in the system's own sines and exponentials. The commit before libm, given the arm's six settings, makes planet 7 with all 31 of its land's rulers equal to 11 December's to the bit. Under libm the last bits differ, and a planet's history carries them further on 7 than on the rest, where the rulers agree to three or four figures.
+
+### What it moved in the game
+
+On the gate's eight to 2050, set beside the same eight on libm's planets without the lowland:
+
+- **Settled.** People in 1900 fall 6 per cent (407,700 to 382,100) and in 2050 5 per cent. Towns in 1900 fall from 10.6 to 9.5 and in 2050 from 14.5 to 10.6; the last town is founded in 1894, not 1932. The real wage over 1750 rises from 5.3 to 5.6 in 1900 and from 22 to 25 in 2050. Railways in 1900 are 3 per cent longer, and the first opens in 1838, not 1842. Canals carry seven times the tonne-kilometres of 1860 and reach more collieries (0.75 lines to 2.75), as a lowland with its rivers in drowned valleys should.
+- **Landfall.** People in 1900 fall 3.5 per cent and in 2050 rise 9. Towns fall a sixth on both dates. Railways in 2050 are 18 per cent longer, with 40 lines to farms where there were 15.
+- **Checks.** Every run finished on both starts, and every one kept its books. Against main's reference the standing check holds 9 of its twelve facts (12 of 12 by the mean); without the lowland it held 12. The colony's check is 15 of 24 (14 before); the written check 12 of 29 settled (13 before) and 13 of 25 from landfall (12 before).
+
+The three facts outside their tolerance are each moved by one or two areas, which lie on new ground. The real wage in 1900 (+21 per cent shared) and the share in towns (+10) are lifted by area 23, which was high and bare and is now a low plain (mountains 46 per cent of its land to 2): its wage rises 70 per cent and its towns' share 54. Railway km in 1900 (+40 per cent shared) is lifted by area 21, whose track goes from 310 to 1,780 km, and 22 (+46 per cent), while five of the eight build 11 to 23 per cent less and 23 none by 1900.
+
+Planet 7, the game's first, now lies in the dry belt at 21° N with two thirds of its land arid. No motor vehicle is found there by 1970, no tractor by 1955 and no lorry by 2050, so the tests that waited for those on planet 7 were moved to planets where they come (5, 4 and 3), each with a comment saying why.
+
+### The gate's eight on the new land
+
+The area the game plays on a planet is the one that crosses the most climates, and on a new planet it lies elsewhere: planet 6's moved from 23° N 14° W to 25° S 48° E. So the gate's eight areas are new ground, and five of them no longer have what `GATE_AREAS` names them for (measured with the `globe_areas` example):
+
+| area | named for | before the lowland | on the lowland | holds |
+|---|---|---|---|---|
+| 6 | temperate and wet, a long coast, a great river coming in | temperate 41 % of the land, rain 919 mm, coast 623 cells, river 116 m³/s | temperate 16 %, dry 66 %, rain 393 mm, coast 209, river 24 | no |
+| 7 | dry, with coal and ore | dry 67 %, coal 748 cells, ore 610 | dry 67 %, coal 216, ore 1,070 | yes |
+| 22 | tropical | tropical 33 % | tropical 23 % (11 and 13 have more) | weakly |
+| 11 | cold winters, rich ground | cold-winter 15 %, fertility 0.49 | cold-winter 11 % (the most of the eight), fertility 0.56 (the most) | yes |
+| 12, radius 220 | ice in sight | ice on 0.27 % of the land | no ice | no |
+| 21 | a long coast, rivers coming in, rich ground | coast 809, river 85 m³/s, fertility 0.55 | coast 154, river 4, fertility 0.27, mountains 35 % | no |
+| 13 | mostly inland, the most coal | land 85 % of the map, coal 1,409 (the most) | land 51 %, coal 178 | no |
+| 23 | poor ground, high and bare, next to no coal | mountains 46 %, highest 4,858 m, coal 8 | mountains 2 %, highest 1,385 m, coal 31 | no |
+
+The list is left as it is here: choosing again is a change of the gate's own. Of planets 1 to 24 on the lowland (12 left out at its own size), those that serve best are 15 for area 6 (temperate 35 per cent and rain 732 mm, the most of them, a river of 45 m³/s), 3 for 21 (coast 575 cells, 223 rivers coming in, fertility 0.50), 17 for 13 (land 77 per cent of the map and coal 1,149 cells, the most of them) and 18 for 23 (coal 24 cells, ore 42, fertility 0.35, the poorest of them but 21); none of them is both high and without coal. For area 12, planet 4 at radius 220 has ice on 0.32 per cent of its land and tundra on 15 per cent (planets 1 to 6 at that size measured; 4 alone has ice).
+
+### What is left
+
+- **The high mountains.** Land over 2 km is 2.3 to 2.7 per cent, against Earth's 6, and the highest points stand at 4.3 to 4.5 km where they stood near 5. The Andes by their cause, in the study's order of work, are what would bring them back.
+- **The gate's areas**, chosen again on the new planets.
+- **Planet 7** as the game's first planet: dry and slow to industrialise. Whether another number should open the start page is a question of the game's, not of the land's.

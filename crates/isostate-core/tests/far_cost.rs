@@ -160,7 +160,11 @@ fn the_journeys_path(start: &str) {
     // `carting.sourced` on, a journey's step on the water takes the port's time, not the
     // freight's cost, so the journey is no longer the carting's path before the motor
     // (tests/modes.rs holds the journey under the switch)
-    let mut P = params(3, start, true);
+    // island 3 settled, island 7 at landfall (3 for both until 14 December 2026: on the planet
+    // with the lowland, planet 3's landfall harbour lies on a delta, and a year after landfall its
+    // made roads give only 14 steps from a made road to a made road off the rivers, where planet
+    // 7's give 89, and 2,242 of its 6,126 squares are reached sooner by the motor)
+    let mut P = params(if start == "landfall" { 7 } else { 3 }, start, true);
     P.carting.sourced = false;
     let mut sim = sim::start(&P, default_content());
     play_year(&mut sim);

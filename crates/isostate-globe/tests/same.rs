@@ -138,15 +138,18 @@ fn the_same_hand_over_whatever_the_threads() {
 /// way (`Wear::wander` 0, stage 4c) is stage 4a to the bit: these
 /// fingerprints were taken from the branch of stage 4a (1414d33), built on its
 /// own, with the same settings.
+/// (The worn fingerprints were taken again on 14 December
+/// 2026, when the planet's maths became libm's, src/m.rs: the stage's rule
+/// still holds, the bits of the system's maths do not. Before: 0x3ebb_a2a7_3598_736c and 0xf296_f258_5ff8_fffd.)
 #[test]
 fn no_ice_is_stage_4a() {
     let mut s = Settings { wear: Wear { n_mid: 64, n_fine: 88, steps_coarse: 6, steps_mid: 3, steps_fine: 2, wander: 0.0, ..Wear::default() }, ..small() };
     s.ice.on = false;
     s.deep.on = false;
-    assert_eq!(wear(&make(2, &s)).fingerprint(), 0x3ebb_a2a7_3598_736c, "the ice off moved the wear of seed 2");
-    assert_eq!(wear(&make(6, &s)).fingerprint(), 0xf296_f258_5ff8_fffd, "the ice off moved the wear of seed 6");
+    assert_eq!(wear(&make(2, &s)).fingerprint(), 0xaac0_7862_0d44_d879, "the ice off moved the wear of seed 2");
+    assert_eq!(wear(&make(6, &s)).fingerprint(), 0xedae_0d25_fb23_f8e5, "the ice off moved the wear of seed 6");
     s.ice.on = true;
-    assert_ne!(wear(&make(2, &s)).fingerprint(), 0x3ebb_a2a7_3598_736c, "the ice moved nothing");
+    assert_ne!(wear(&make(2, &s)).fingerprint(), 0xaac0_7862_0d44_d879, "the ice moved nothing");
 }
 
 /// Stage 4c's mends off (the steepest way down, the ice read as stage 4b
@@ -154,6 +157,9 @@ fn no_ice_is_stage_4a() {
 /// behind shallow water as behind deep) give stage 4b to the
 /// bit: these fingerprints were taken from the branch of stage 4b (50b2907),
 /// built on its own, with the same settings. Each mend on moves the planet.
+/// (The worn fingerprints were taken again on 14 December
+/// 2026, when the planet's maths became libm's, src/m.rs: the stage's rule
+/// still holds, the bits of the system's maths do not. Before: 0xf95d_3ffa_c532_f8e9 and 0x9b88_2852_12fc_2ac1.)
 #[test]
 fn stage_4c_off_is_stage_4b() {
     let mut s = Settings { wear: Wear { n_mid: 64, n_fine: 88, steps_coarse: 6, steps_mid: 3, steps_fine: 2, wander: 0.0, ..Wear::default() }, ..small() };
@@ -161,8 +167,8 @@ fn stage_4c_off_is_stage_4b() {
     s.ice.one_climate = false;
     s.ice.wave_base_m = 0.0;
     s.deep.on = false;
-    assert_eq!(wear(&make(2, &s)).fingerprint(), 0xf95d_3ffa_c532_f8e9, "stage 4c's mends off moved the wear of seed 2");
-    assert_eq!(wear(&make(6, &s)).fingerprint(), 0x9b88_2852_12fc_2ac1, "stage 4c's mends off moved the wear of seed 6");
+    assert_eq!(wear(&make(2, &s)).fingerprint(), 0x0e7b_7dd7_d4fd_7acf, "stage 4c's mends off moved the wear of seed 2");
+    assert_eq!(wear(&make(6, &s)).fingerprint(), 0x1956_5073_c583_aafe, "stage 4c's mends off moved the wear of seed 6");
     let p = make(2, &s);
     let off = wear(&p).fingerprint();
     for (name, set) in [("wear.wander", "1"), ("ice.fine", "true"), ("ice.one_climate", "true"), ("ice.wave_base_m", "10")] {
@@ -175,11 +181,14 @@ fn stage_4c_off_is_stage_4b() {
 /// Deep time A off is stage 4c to the bit, plates, rock and wear: these
 /// fingerprints were taken from the branch of stage 4c (0ce4a87), built on
 /// its own, with the same settings.
+/// (The worn fingerprints, and seed 6's plates, were taken again on 14 December
+/// 2026, when the planet's maths became libm's, src/m.rs: the stage's rule
+/// still holds, the bits of the system's maths do not. Before: seed 2 worn 0x6d67_8171_0942_a85f, seed 6 plates 0x9534_8fc5_e648_0314 and worn 0xb090_3ebf_c407_fd07.)
 #[test]
 fn no_deep_time_is_stage_4c() {
     let mut s = Settings { wear: Wear { n_mid: 64, n_fine: 88, steps_coarse: 6, steps_mid: 4, steps_fine: 4, ..Wear::default() }, ..small() };
     s.deep.on = false;
-    for (seed, planet, rock, worn) in [(2, 0xaeb8_bd6e_be9e_268a_u64, 0x1801_8705_826c_761f_u64, 0x6d67_8171_0942_a85f_u64), (6, 0x9534_8fc5_e648_0314, 0xadd1_22e7_9ccb_0701, 0xb090_3ebf_c407_fd07)] {
+    for (seed, planet, rock, worn) in [(2, 0xaeb8_bd6e_be9e_268a_u64, 0x1801_8705_826c_761f_u64, 0x0bc1_2320_0fa6_8a0c_u64), (6, 0x1e97_b0fd_69e2_5679, 0xadd1_22e7_9ccb_0701, 0x7ca2_36e1_9906_5fb5)] {
         let p = make(seed, &s);
         assert_eq!(p.fingerprint(), planet, "seed {seed}: deep time off moved the plates or the climate");
         assert_eq!(p.rock_fingerprint(), rock, "seed {seed}: deep time off moved the rock");

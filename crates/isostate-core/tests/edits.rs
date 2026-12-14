@@ -849,18 +849,21 @@ fn a_works_closed_by_hand_sends_its_cash_where_close_firm_does() {
 
 #[test]
 fn a_works_by_hand_refused_leaves_no_trace() {
-    // (d) every refusal of the two edits, at the turn into 1790 and in March; played
+    // (d) every refusal of the two edits, at the turn into 1801 and in March; played
     // with the port's freight costs on the water, as before 11 December 2026: with
-    // `carting.sourced` on, no square of island 7 is nine tenths built up by 1790
+    // `carting.sourced` on, no square of island 7 is nine tenths built up by 1790.
+    // (At the turn into 1790 until 14 December 2026: on the planet with the lowland no
+    // square of island 7 is nine tenths built up at the end of 1785 or, here, of 1789;
+    // one is at the end of 1790, three of 1795 and six of 1800)
     let mut g = Game::new(7, 6, 1_000);
     let mut P = g.sim.params.clone();
     P.carting.sourced = false;
     g.sim = isostate_core::sim::start(&P, isostate_core::default_content());
-    for _ in 0..40 {
+    for _ in 0..51 {
         g.year().unwrap();
         g.turn();
     }
-    assert_eq!(g.sim.year, 1790);
+    assert_eq!(g.sim.year, 1801);
     let st = &g.sim.st;
     let C = &g.sim.content;
     let town = the_town(&g);
@@ -908,7 +911,11 @@ fn a_works_by_hand_refused_leaves_no_trace() {
         }
     }
     // a full table, on a copy made to look full (only the count of works is read)
+    // (its farm square and works are its own: it is played with `carting.sourced` as the
+    // game has it, so its biggest town need not know the method chosen above, as on the
+    // planet made in libm's maths since 14 December 2026)
     let mut full = at_1790();
+    let (cell, method, _, _) = farm_square(&full, the_town(&full));
     full.sim.st.F_count = full.sim.st.f_alive.len();
     let (check, ledger, log) = (save::check(&full.sim), full.sim.st.by_hand.clone(), full.orders.clone());
     let why = full.give(by_hand(Edit::BuildWorks { method, cell })).unwrap_err();

@@ -38,6 +38,7 @@
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
+use isostate_globe::m;
 use isostate_globe::area::{self, Area, Holds, Town};
 use isostate_globe::climate::{self, Climate, Group, Koppen};
 use isostate_globe::grid::V3;
@@ -208,7 +209,7 @@ fn bands_text(c: &Climate) -> String {
     let mut hsum = [0.0f64; 18];
     for q in 0..c.grid.cells() {
         if c.land[q] {
-            let lat = c.grid.centre(q)[2].clamp(-1.0, 1.0).asin().to_degrees();
+            let lat = m::asin(c.grid.centre(q)[2].clamp(-1.0, 1.0)).to_degrees();
             hsum[(((lat + 90.0) / 10.0) as usize).min(17)] += c.grid.area_km2(q) * c.height_m[q] as f64;
         }
     }
@@ -269,7 +270,7 @@ fn wind_arrows(img: &mut Image, c: &Climate, m: usize, gap: usize) {
                 continue;
             }
             let s = gap as f64 * 0.45;
-            let mag = (v[0] as f64).hypot(v[1] as f64);
+            let mag = m::hypot(v[0] as f64, v[1] as f64);
             let (dx, dy) = (v[0] as f64 / mag * len * s, -(v[1] as f64) / mag * len * s);
             let (x0, y0) = (x as f64 - dx / 2.0, y as f64 - dy / 2.0);
             img.line(x0, y0, x0 + dx, y0 + dy, 2, [20, 20, 30]);

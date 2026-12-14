@@ -59,11 +59,12 @@ pub static FREDOKA: &[u8] = include_bytes!("../../isostate-viewer/assets/fonts/F
 #[derive(Resource, Clone, Debug)]
 pub struct Ask {
     pub seed: u64,
-    /// The knobs turned and the lowland's arm (`arcshore`); the region's
-    /// place is not read from it.
+    /// The knobs turned, on the game's land (the lowland's arm, `arcshore`,
+    /// on since 14 December 2026); the region's place is not read from it.
     pub globe: GlobeParams,
-    /// The game's experimental rules, which lay the lowland's arm on the
-    /// planet (`experimental.rs`): a game begun from here is begun under them.
+    /// The game's experimental rules (`experimental.rs`): a game begun from
+    /// here is begun under them. No line of the set is the land's, so the
+    /// planet is the game's own either way.
     pub experimental: bool,
     /// Make the planet again, though its globe is kept.
     pub fresh: bool,
@@ -999,7 +1000,7 @@ pub const USAGE: &str = "isostate-planet [NUMBER] [--knobs KEY=VALUE,...] [--exp
   NUMBER          the planet's number, as the game's start page has it (7 as the game comes)
   --knobs         the globe's knobs turned, as the start page's planet settings turn them
                   (radius=600,rain=1.5); --island takes the same words
-  --experimental  the planet under the game's experimental rules (the lowland's arm)
+  --experimental  a game begun from here is begun under the experimental rules
   --fresh         make the planet again, though it is kept
   --size          the window's size, 1600x1000 as it comes
   --shots DIR     pictures of the planet into DIR with no window, then close
@@ -1029,10 +1030,7 @@ pub fn parse(argv: &[String]) -> Result<Args, String> {
                 }
                 i += 1;
             }
-            "--experimental" => {
-                ask.experimental = true;
-                ask.globe.arcshore = true;
-            }
+            "--experimental" => ask.experimental = true,
             "--fresh" => ask.fresh = true,
             "--size" => {
                 let s = next(i)?;

@@ -13,7 +13,8 @@
 //! against its town, shares within their bounds, money that adds up), so a
 //! later rule that changes island 7's history cannot break them; only one
 //! that stopped the electric drive (in the works) or the hoist (at the pits)
-//! being found by 1925 would, and the test says so. The tree is laid as the
+//! being found by 1925 would, and the test says so (the two that wait for the
+//! drive to run play to 1931, `DRIVE_END`). The tree is laid as the
 //! game lays it (stage 6, with the drive); the one test of a town without a
 //! station sets `tree.stage` by name.
 #![allow(non_snake_case)]
@@ -27,6 +28,12 @@ const END: i64 = 1925;
 /// rest, until 4 December 2026, when the people came to be kept by age on the
 /// 1740s' bare living and island 7's first century grew slower.)
 const LAND_END: i64 = 1945;
+
+/// The end of the two runs that wait for the drive to run in a works: 1931.
+/// (1925, as the rest, until 14 December 2026, when the planet came to be made
+/// in libm's maths: planet 7 now finds the drive in 1917 and has no town with
+/// electricity until 1930, when its first works are built with drives.)
+const DRIVE_END: i64 = 1931;
 
 fn params(on: bool) -> Params {
     let mut P = default_params();
@@ -209,7 +216,7 @@ fn use_of(C: &Content, name: &str) -> usize {
     C.tasks.uses.iter().position(|u| u.name == name).unwrap_or_else(|| panic!("no use {name:?} in the table"))
 }
 
-/// With the table of uses emptied in code, the game's run on island 7 to 1925
+/// With the table of uses emptied in code, the game's run on island 7 to 1931
 /// is the run with the switch off, to the last digit; with its machines it is
 /// not. And in the run with them: the works' machine, the electric drive, is
 /// found, a works built after that begins at its town's target, every works'
@@ -218,13 +225,14 @@ fn use_of(C: &Content, name: &str) -> usize {
 ///
 /// Played with the office machines off (`tasks.office_machines`): they are
 /// found from 1901 and clerk, and this case asks that no class but hauling be
-/// held by 1925. And with the machines that tend off by name (`tasks.tending`,
+/// held by 1931. And with the machines that tend off by name (`tasks.tending`,
 /// off under the game's rules too; docs/rules/tending.md): the moving line is
 /// found from 1909 and tends.
 #[test]
-fn island_7_to_1925() {
+fn island_7_to_1931() {
     let params = |on: bool| {
         let mut P = params(on);
+        P.end_year = Some(DRIVE_END);
         P.tasks.office_machines = false;
         P.tasks.tending = false;
         P
@@ -258,8 +266,8 @@ fn island_7_to_1925() {
                 assert!(st.tasks.f_auto[f].iter().enumerate().all(|(k, &v)| k == tasks::HAUL || v == 0.0));
             }
         }
-        let y = found.expect("island 7 finds the electric drive by 1925 (if a later rule stops that, this test must be set again)");
-        assert!((1890..=1925).contains(&y));
+        let y = found.expect("island 7 finds the electric drive by 1931 (if a later rule stops that, this test must be set again)");
+        assert!((1890..=DRIVE_END).contains(&y));
         assert!(at_target > 0, "no works was built with machines after {y}");
         let last = s.st.tasks.years.last().unwrap();
         assert!(last.held[tasks::HAUL] > 0.0 && last.book > 0.0, "{last:?}");
@@ -297,7 +305,10 @@ fn check_of(P: Params, C: Content) -> std::thread::JoinHandle<String> {
     })
 }
 
-/// The land ("On the land"), on island 7 to 1945 (`LAND_END`) with `tasks.enabled` on and
+/// The land ("On the land"), on island 3 to 1945 (`LAND_END`; island 7
+/// until 14 December 2026: on the planet with the lowland, island 7 at stage 1
+/// finds the hoist in 1947, island 3 in 1920, and its pits mean to hold 0.37
+/// of their hauling by 1945) with `tasks.enabled` on and
 /// `tasks.land` set by name. With no use reaching any land sector (every
 /// use's sectors cleared in code) the run is the run with `tasks.land` off,
 /// to the last digit; with the hoist at the pits it is not. In the run with
@@ -308,9 +319,10 @@ fn check_of(P: Params, C: Content) -> std::thread::JoinHandle<String> {
 /// machine (with the content after 1900 the cutter takes the pits from it in
 /// the 1920s and the tractor the fields: tests/land_century.rs).
 #[test]
-fn island_7_to_1945_on_the_land() {
+fn island_3_to_1945_on_the_land() {
     let land = |on: bool| {
         let mut P = params(true);
+        P.seed = 3;
         P.end_year = Some(LAND_END);
         P.tasks.land = on;
         P.tree.stage = 1;
@@ -364,8 +376,9 @@ fn starts(s: &sim::Sim) -> Option<i64> {
 
 /// The drive runs on electricity, which goes no further than a town's own
 /// wires, and a works short of it idles its machines, not itself ("A machine
-/// short of its run good"). Island 7, played a month at a time to ten years
-/// past the drive's find, under the game's rules with `tasks.enabled`,
+/// short of its run good"). Island 7, played a month at a time to thirteen
+/// years past the drive's find (ten until 14 December 2026: planet 7 as libm's
+/// maths makes it finds the drive in 1917 and lights its first works in 1930), under the game's rules with `tasks.enabled`,
 /// `tasks.land` and `tree.stage` (6, which lays the drive) set by name. In
 /// every month:
 ///
@@ -382,12 +395,13 @@ fn starts(s: &sim::Sim) -> Option<i64> {
 fn no_station_no_drive() {
     let mut P = params(true);
     P.tree.stage = 6;
+    P.end_year = Some(DRIVE_END);
     let mut s = sim::start(&P, content(&P));
     let d = use_of(&s.content, "electric_drive");
     let ge = s.content.good_index["electricity"];
     let found = |s: &sim::Sim| s.st.tasks.found.get(d).copied().filter(|&y| y >= 0);
     let (mut dark, mut by_hand, mut lit) = (0, 0, 0);
-    while s.year <= s.end_year && found(&s).is_none_or(|y| s.year <= y + 10) {
+    while s.year <= s.end_year && found(&s).is_none_or(|y| s.year <= y + 13) {
         let year = s.year;
         for month in 0..12 {
             let none: Vec<bool> = (0..s.st.T_max).map(|t| !(s.st.inv[(t, ge)] > 0.0)).collect();
@@ -416,9 +430,9 @@ fn no_station_no_drive() {
         sim::end_year(&mut s);
     }
     let y = found(&s).expect("island 7 finds the electric drive (if a later rule stops that, this test must be set again)");
-    assert!(dark > 0, "no works with drives stood in a town without electricity in the ten years after {y}");
-    assert!(by_hand > 0, "no works hired its hands for drives that ran on nothing in the ten years after {y}");
-    assert!(lit > 0, "no works came to run any hauling by the drive in the ten years after {y}");
+    assert!(dark > 0, "no works with drives stood in a town without electricity in the thirteen years after {y}");
+    assert!(by_hand > 0, "no works hired its hands for drives that ran on nothing in the thirteen years after {y}");
+    assert!(lit > 0, "no works came to run any hauling by the drive in the thirteen years after {y}");
     eprintln!("after {y}: {dark} works-months with drives and no electricity, {by_hand} worked by hand after such a month, {lit} running their drives");
 }
 
@@ -500,13 +514,15 @@ fn machines_work_once_they_stand() {
 /// With the plant starved by hand (every delivery to the works and the land
 /// taken away again before the next month, in code), no works and no town's
 /// sector holds any part of any class in the ten years after the find, while
-/// what they mean to hold rises. Island 7, played under the game's rules with
+/// what they mean to hold rises. Island 3 (7 until 14 December 2026, as
+/// `island_3_to_1945_on_the_land` says), played under the game's rules with
 /// `tasks.enabled` and `tasks.land` set by name, and `tree.stage = 1`: the
 /// ten years after the hoist's find are years its pits mean to hold machines
 /// only without the content after 1900, whose cutter comes later.
 #[test]
 fn starved_of_plant_nothing_is_held() {
     let mut P = params(true);
+    P.seed = 3;
     P.end_year = Some(LAND_END);
     P.tree.stage = 1;
     let mut s = sim::start(&P, content(&P));
@@ -530,7 +546,7 @@ fn starved_of_plant_nothing_is_held() {
         }
         sim::end_year(&mut s);
     }
-    let y = starts(&s).expect("island 7 finds the drive and the hoist (if a later rule stops that, this test must be set again)");
+    let y = starts(&s).expect("island 3 finds the drive and the hoist (if a later rule stops that, this test must be set again)");
     assert!(most_auto > 0.05 && most_land > 0.05, "in the ten years after {y} what was meant rose only to {most_auto} in the works and {most_land} on the land");
     let last = s.st.tasks.years.last().unwrap();
     assert_eq!(last.held[tasks::HAUL], 0.0);

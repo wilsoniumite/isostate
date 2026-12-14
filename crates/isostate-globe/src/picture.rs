@@ -5,6 +5,7 @@
 
 use rayon::prelude::*;
 
+use crate::m;
 use crate::grid::{Grid, V3, cross, dot, from_lat_lon, unit};
 use crate::climate::Climate;
 use crate::plates::{Boundary, Kind, Planet};
@@ -250,7 +251,7 @@ pub fn relief_map(grid: &Grid, height: &[f32], w: usize, h: usize, exag: f64) ->
             let (x, y) = (i % w, i / w);
             let v = hs[i] as f64;
             let lat = std::f64::consts::FRAC_PI_2 - (y as f64 + 0.5) / h as f64 * std::f64::consts::PI;
-            let km_x = (km_y * lat.cos()).max(km_y * 0.05);
+            let km_x = (km_y * m::cos(lat)).max(km_y * 0.05);
             let at = |xx: isize, yy: isize| -> f64 {
                 let xx = xx.rem_euclid(w as isize) as usize;
                 let yy = yy.clamp(0, h as isize - 1) as usize;
@@ -336,15 +337,15 @@ pub fn plates_map(p: &Planet, w: usize, h: usize) -> Image {
         }
     }
     for &hs in &p.hotspots {
-        let lat = hs[2].clamp(-1.0, 1.0).asin();
-        let lon = hs[1].atan2(hs[0]);
+        let lat = m::asin(hs[2].clamp(-1.0, 1.0));
+        let lon = m::atan2(hs[1], hs[0]);
         let cx = ((lon + std::f64::consts::PI) / std::f64::consts::TAU * w as f64) as isize;
         let cy = ((std::f64::consts::FRAC_PI_2 - lat) / std::f64::consts::PI * h as f64) as isize;
         for a in 0..64 {
             let t = a as f64 / 64.0 * std::f64::consts::TAU;
             for r in [7.0, 8.0] {
-                let x = (cx + (r * t.cos()) as isize).rem_euclid(w as isize) as usize;
-                let y = (cy + (r * t.sin()) as isize).clamp(0, h as isize - 1) as usize;
+                let x = (cx + (r * m::cos(t)) as isize).rem_euclid(w as isize) as usize;
+                let y = (cy + (r * m::sin(t)) as isize).clamp(0, h as isize - 1) as usize;
                 img.set(x, y, [0, 0, 0]);
             }
         }
@@ -463,7 +464,7 @@ pub fn shading(grid: &Grid, height: &[f32], w: usize, h: usize, exag: f64) -> Ve
         .map(|i| {
             let (x, y) = (i % w, i / w);
             let lat = std::f64::consts::FRAC_PI_2 - (y as f64 + 0.5) / h as f64 * std::f64::consts::PI;
-            let km_x = (km_y * lat.cos()).max(km_y * 0.05);
+            let km_x = (km_y * m::cos(lat)).max(km_y * 0.05);
             let at = |xx: isize, yy: isize| -> f64 {
                 let xx = xx.rem_euclid(w as isize) as usize;
                 let yy = yy.clamp(0, h as isize - 1) as usize;

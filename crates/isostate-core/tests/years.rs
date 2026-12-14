@@ -58,7 +58,9 @@ fn every_year_is_a_setting_at_its_old_value() {
 /// it, the switch reads nothing, so the island is the island on which made
 /// roads are never kept and no trunk road is ever begun (`lorry.keep_from`
 /// and `highways.trunk_from` set past the run), every month to the bit; at
-/// the find both begin. Island 7, settled, under the game's rules with six
+/// the find both begin. Island 5 (7 until 14 December 2026: on the planets
+/// with the lowland, islands 1, 2 and 7 do not find the motor vehicle by
+/// 1970 under these rules, 3 and 4 find it in 1945 and 5 in 1934), settled, under the game's rules with six
 /// families, played until a year after the find, read from the run itself
 /// (1908 on 3 December 2026; in the 1940s since the people are kept by age on
 /// the 1740s' bare living, 4 December 2026, whose first century grows slower). Against `main` itself the months before the
@@ -71,7 +73,7 @@ fn every_year_is_a_setting_at_its_old_value() {
 #[test]
 fn the_motor_switch_reads_nothing_before_the_find() {
     let play = |motor: bool| {
-        let mut P = save::params(Rules::Game, 7, 6);
+        let mut P = save::params(Rules::Game, 5, 6);
         P.end_year = Some(1970);
         (P.lorry.keep, P.highways.trunk, P.tasks.lorry, P.state.enabled) = (true, true, true, true);
         if motor {
@@ -97,7 +99,7 @@ fn the_motor_switch_reads_nothing_before_the_find() {
         let b = sc.spawn(|| play(false));
         (a.join().unwrap(), b.join().unwrap())
     });
-    let found = found.expect("the motor vehicle is found on island 7 by 1970");
+    let found = found.expect("the motor vehicle is found on island 5 by 1970");
     assert_eq!(Some(found), found_off, "the find is the same island's");
     // made roads are kept from the find, and not before it
     assert!(keeping.iter().all(|&(y, k)| k == (y >= found)), "{keeping:?}");

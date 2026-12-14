@@ -54,7 +54,8 @@ pub struct MapAsk {
     /// how the whole planet is drawn at the map's right
     pub view: PlanetView,
     /// under the experimental rules (docs/designs/experimental.md), whose
-    /// planet is another: its lowland is the arcshore's
+    /// planet is another where a line of their set is the land's (from 11 to
+    /// 14 December 2026 the lowland's; since then none)
     pub experimental: bool,
 }
 
@@ -168,11 +169,13 @@ pub fn waits(ask: &MapAsk) -> bool {
 }
 
 /// Which planet a map is of: its number and its knobs, said as the command
-/// line says them. Make planet is pressed for one planet, and a region moved
-/// on it needs no second press.
+/// line says them, and the experimental rules where their set changes the
+/// land. Make planet is pressed for one planet, and a region moved on it, or
+/// the rules changed where they leave the land as it is, needs no second press.
 pub fn planet_of(ask: &MapAsk) -> (u64, String) {
     let words = Island { knobs: ask.island.knobs.clone(), ..Island::default() }.words();
-    (ask.seed, if ask.experimental { format!("{words} experimental") } else { words })
+    let other_land = isostate_core::experimental::SET.iter().any(|l| l.name.starts_with("land."));
+    (ask.seed, if ask.experimental && other_land { format!("{words} experimental") } else { words })
 }
 
 /// The latitude and longitude, degrees, under a pixel of the map, if the

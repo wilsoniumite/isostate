@@ -29,6 +29,7 @@ use std::time::Instant;
 
 use rayon::prelude::*;
 
+use isostate_globe::m;
 use isostate_globe::area::{self, Area};
 use isostate_globe::grid::{V3, dot, unit};
 use isostate_globe::picture::{Image, SHOWN, geology_colour, geology_map, relief_map, riches_colour, riches_map};
@@ -347,7 +348,7 @@ fn section(p: &Planet, mid: V3, bearing_deg: f64, len_km: f64, vex: f64, depth_m
     let east = unit(isostate_globe::grid::cross(z, mid));
     let north = isostate_globe::grid::cross(mid, east);
     let b = bearing_deg.to_radians();
-    let dir = [north[0] * b.cos() + east[0] * b.sin(), north[1] * b.cos() + east[1] * b.sin(), north[2] * b.cos() + east[2] * b.sin()];
+    let dir = [north[0] * m::cos(b) + east[0] * m::sin(b), north[1] * m::cos(b) + east[1] * m::sin(b), north[2] * m::cos(b) + east[2] * m::sin(b)];
     let px_km = w as f64 / len_km;
     let top_m = 5000.0;
     let m_px = 1000.0 / px_km / vex; // metres a pixel down
@@ -356,7 +357,7 @@ fn section(p: &Planet, mid: V3, bearing_deg: f64, len_km: f64, vex: f64, depth_m
     for x in 0..w {
         let d = (x as f64 + 0.5) / px_km - len_km / 2.0;
         let a = d / r;
-        let q = unit([mid[0] * a.cos() + dir[0] * a.sin(), mid[1] * a.cos() + dir[1] * a.sin(), mid[2] * a.cos() + dir[2] * a.sin()]);
+        let q = unit([mid[0] * m::cos(a) + dir[0] * m::sin(a), mid[1] * m::cos(a) + dir[1] * m::sin(a), mid[2] * m::cos(a) + dir[2] * m::sin(a)]);
         let c = p.grid.cell_of(q);
         let ground = p.height_at(q) as f64;
         let y_of = |m: f64| ((top_m - m) / m_px) as isize + 20;
@@ -398,7 +399,7 @@ fn section(p: &Planet, mid: V3, bearing_deg: f64, len_km: f64, vex: f64, depth_m
                 let line = match l.fold {
                     Fold::Flat => false,
                     Fold::Tilted => ((x as f64 * 0.6 + depth_px) as i64).rem_euclid(14) == 0,
-                    Fold::Folded => ((depth_px + 6.0 * (x as f64 / 7.0).sin()) as i64).rem_euclid(7) == 0,
+                    Fold::Folded => ((depth_px + 6.0 * m::sin(x as f64 / 7.0)) as i64).rem_euclid(7) == 0,
                 };
                 let col = if line { [base[0] / 2 + 20, base[1] / 2 + 20, base[2] / 2 + 20] } else { base };
                 img.set(x, yy, col);

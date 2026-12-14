@@ -3,26 +3,33 @@
 //! their fords bridged (`highways.trunk`), and from 1920 bypasses a town on
 //! one or widens its high street where what they save pays (`highways.bypass`).
 //!
-//! Played on island 7 under the game's rules with six families and the books
+//! Played on island 5 under the game's rules with six families and the books
 //! kept, with the two switches set by name, and the rules the case leans on
 //! set by name too: the traffic record (`traffic.enabled`), the lorry
 //! (`tasks.lorry`, `lorry.roads`, `lorry.keep`), haulage (`haulage.handling`,
 //! `haulage.wear`), the crossings and the state's purse, all as the game has
 //! them on 26 November 2026. What it checks holds on any island's history
 //! (a run against another run, the books, the money, what a works leaves),
-//! but for one thing: that island 7 has a trunk road open by 1965 (it had
-//! 148 km in 1930 under these rules on 26 November 2026, and its first in the
-//! 1940s once the people were kept by age, 4 December 2026).
+//! but for one thing: that the island has a trunk road open by 1965. Island 7
+//! had 148 km in 1930 under these rules on 26 November 2026, and its first in
+//! the 1940s once the people were kept by age, 4 December 2026; on 14 December
+//! 2026, when the planets came to be made in libm's maths, planet 7's first
+//! came in 1991, and the case moved to island 3, whose first came in 1934.
+//! The same day the planet's lowland became the game's (docs/designs/globe.md,
+//! "The lowland made the game's"), and under these rules islands 1, 2, 3, 4
+//! and 7 had no trunk road by 1965 (3 and 4 find the motor vehicle in 1945,
+//! 1, 2 and 7 not by then); island 5 finds it in 1934 and opens its first
+//! trunk road in 1942, so the case moved to island 5.
 #![allow(non_snake_case)]
 
 use isostate_core::highways::{self, HighwayParams, NOT};
 use isostate_core::*;
 
-/// Island 7 to `end`, with the state's ways on or off and every rule its case leans on set by name.
+/// Island 3 to `end`, with the state's ways on or off and every rule its case leans on set by name.
 fn island(on: bool, end: i64) -> Sim {
     let rules = Rules::Game;
     let mut P = rules.params();
-    P.seed = 7;
+    P.seed = 5;
     P.n_families = 6;
     P.end_year = Some(end);
     P.accounts.enabled = true;
@@ -37,18 +44,18 @@ fn island(on: bool, end: i64) -> Sim {
 }
 
 /// The switches are on under the game's rules, and, off, left out of the
-/// parameters' file. Island 7 to the end of 1909 is the same island with
+/// parameters' file. Island 5 to the end of 1909 is the same island with
 /// them on and off, to the bit (the first trunk road is put in hand at the end
 /// of 1909 at the soonest). On from there to 1965 (1935 until 4 December 2026,
 /// when the people came to be kept by age on the 1740s' bare living and island
-/// 7's first trunk road came later): money is conserved every
+/// 7's first trunk road came later; on island 3, then island 5, since 14 December 2026): money is conserved every
 /// month and the books balance every year; a trunk road is open; every square
 /// of one is land with a made road or better; no link of a trunk road between
 /// two of its squares fords or ferries; a works that opened has given back its
 /// cash and none of the state's is left without its entry; and the treasury
 /// is never below nothing.
 #[test]
-fn island_7_stands_to_1909_and_the_state_builds_after() {
+fn island_5_stands_to_1909_and_the_state_builds_after() {
     // (until 3 December 2026 the port's rules had it off)
     let mut port = default_params();
     port.highways = HighwayParams::default();
@@ -95,7 +102,7 @@ fn island_7_stands_to_1909_and_the_state_builds_after() {
         assert!(y.balance_goods < 1e-9 && y.balance_income < 1e-9 && y.balance_spending < 1e-9, "{}: {} {} {}", y.year, y.balance_goods, y.balance_income, y.balance_spending);
     }
     let open: Vec<usize> = (0..st.N).filter(|&c| st.hw.trunk[c] != NOT).collect();
-    assert!(!open.is_empty(), "island 7 has a trunk road by 1965");
+    assert!(!open.is_empty(), "island 5 has a trunk road by 1965");
     for &c in &open {
         assert!(st.world.land[c] && st.road[c] >= 2, "square {c}: a trunk road on {} with road {}", if st.world.land[c] { "land" } else { "water" }, st.road[c]);
         assert!(st.hw.trunk[c] >= 1909 && st.hw.trunk[c] <= 1965);
