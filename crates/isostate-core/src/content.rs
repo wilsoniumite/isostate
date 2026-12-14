@@ -174,6 +174,16 @@ pub struct Content {
     /// own and on no thresholds of its own (`tasks::table_from`), and the table
     /// of years abroad is history's.
     pub causes: bool,
+    /// Each idea's parents (the overlay's `needs`, by place in `tech_name`):
+    /// ideas that must be known on the island before its own chance may find
+    /// it (`tech::discovery`). Empty for every idea but the rungs of step 4's
+    /// stage 3, which are laid only under `tasks.rungs` (docs/rules/tasks.md,
+    /// "Rungs").
+    pub tech_needs: Vec<Vec<usize>>,
+    /// Laid under step 4's stage 3 (`tasks.rungs`): the rungs' own ideas are
+    /// in the content, and each machine for tasks reads its ladder
+    /// (`tasks::Use::rungs`).
+    pub rungs: bool,
     /// How far an idea of medicine lowers the yearly hazard of children, the
     /// working ages and the old where a town knows it whole and its food is
     /// full (the overlay's `medicine`; nought for every other idea). Laid only
@@ -595,6 +605,9 @@ pub(crate) struct RawMethod {
     pub(crate) found_after: Option<i64>,
     #[serde(default)]
     pub(crate) per_head: bool,
+    /// Its parents, by name (`Content::tech_needs`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) needs: Vec<String>,
     // medicine (docs/rules/medicine.md)
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) medicine: Option<[f64; 3]>,
@@ -704,6 +717,20 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
         }
     }
 
+    // each idea's parents, by name among the ideas (`tree::lay_all` has left out
+    // an idea whose parent the content lacks)
+    let mut tech_needs = Vec::with_capacity(NT);
+    for (d, _) in &tech_list {
+        let mut ps = Vec::with_capacity(d.needs.len());
+        for n in &d.needs {
+            match tech_list.iter().position(|(e, _)| &e.name == n) {
+                Some(p) if tech_list[p].0.name != d.name => ps.push(p),
+                _ => return Err(format!("content: the idea {:?} needs {n:?}, which is no other idea of the content", d.name)),
+            }
+        }
+        tech_needs.push(ps);
+    }
+
     let mut good_begins = Vec::with_capacity(G);
     for g in &goods {
         good_begins.push(match &g.begins {
@@ -789,6 +816,8 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
         tech_after: tech_list.iter().map(|(d, _)| d.found_after.unwrap_or(0)).collect(),
         tech_per_head: tech_list.iter().map(|(d, _)| d.per_head).collect(),
         causes: false,
+        tech_needs,
+        rungs: false,
         tech_medicine: tech_list.iter().map(|(d, _)| d.medicine.unwrap_or([0.0; 3])).collect(),
         m_ground: methods.iter().map(|d| d.ground.unwrap_or(0.0)).collect(),
         m_ground_history: methods.iter().map(|d| d.ground_history.unwrap_or(0.0)).collect(),

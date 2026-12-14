@@ -2240,6 +2240,315 @@ headline = "A model answers at {town}"
 story = "{who} rents a model at {town} that reads a letter, a drawing or a ledger and answers it in plain words. The judging that took a clerk a morning takes a minute, and the clerk checks it."
 
 # ====================================================================================================
+# Step 4, stage 3 (docs/rules/tasks.md, "Rungs"): the rungs of the machines for tasks, laid only under
+# `tasks.rungs` (`rungs = true`), so that with the switch off the content is the content without them and
+# `tree.causes` alone lays what stage 1 laid. Each is a generation of a machine for tasks as
+# docs/designs/ladders.md reads it, with the year history first used it (`target`, as
+# data/abroad_history.toml gives it with its source) and its parents (`needs`, the ideas or rungs the page
+# says it was built from). None has goods to wait on: stage 2 gives the thresholds. So the island alone
+# finds a rung by the one chance (`tech::chance`, at a progress of 1) once every parent is known on the
+# island, and one with no parent from the first year it is sought. By sea it comes in history's year, as
+# every idea does. Each draws its numbers from a stream of its own and is sought only while its
+# machine's switch is on. The first rung of each machine is the machine's own idea, above.
+# ====================================================================================================
+
+[[tech]]
+name = "unit_drive"
+label = "Unit drive"
+rungs = true
+needs = ["electrical_works"]
+target = 1891
+stage = 6
+headline = "A motor to each machine at {town}"
+story = "{who} gives every lathe and loom at {town} a small motor of its own. The shafting comes down, and the shop is laid out by the work, not by the belts."
+
+[[tech]]
+name = "fork_lift"
+label = "The fork-lift and the pallet"
+rungs = true
+needs = ["motor_vehicle"]
+target = 1920
+stage = 6
+headline = "A fork-lift in the yard at {town}"
+story = "{who} sets a truck with lifting forks to work in the stores at {town}, and the goods come stacked on pallets. One driver moves what a gang of porters carried."
+
+[[tech]]
+name = "thyristor_drive"
+label = "Variable-speed drives"
+plural = true
+rungs = true
+needs = []
+target = 1965
+stage = 6
+headline = "Variable-speed drives at {town}"
+story = "{who} fits solid-state drives to the motors at {town}, so each runs only as fast as its load asks. The electricity bill falls."
+
+[[tech]]
+name = "tractor_tyres"
+label = "Rubber tyres and the power take-off"
+plural = true
+rungs = true
+needs = ["pneumatic_tyre"]
+target = 1932
+stage = 6
+headline = "Tractors on rubber at {town}"
+story = "{who} puts the tractors at {town} on air-filled tyres and drives the binder from the engine's own shaft. They pull more for their fuel and go on the road."
+
+[[tech]]
+name = "three_point_hitch"
+label = "The three-point hitch"
+rungs = true
+needs = ["tractor"]
+target = 1936
+stage = 6
+headline = "The three-point hitch at {town}"
+story = "{who} hangs the plough on the tractor at {town} by three links and lifts it with oil pressure. One man sets the depth from the seat."
+
+[[tech]]
+name = "four_wheel_drive"
+label = "The large four-wheel-drive tractor"
+rungs = true
+needs = ["diesel_lorry"]
+target = 1955
+stage = 6
+headline = "A great diesel tractor at {town}"
+story = "{who} brings a diesel tractor with four driven wheels to the fields at {town}. It draws a plough of many furrows across a field in a morning."
+
+[[tech]]
+name = "satellite_steering"
+label = "Steering by satellite"
+rungs = true
+needs = ["desk_computer"]
+target = 1999
+stage = 6
+headline = "Tractors that steer themselves at {town}"
+story = "{who} has the tractors at {town} steered by satellite to a few centimetres. No strip is worked twice."
+
+[[tech]]
+name = "face_conveyor"
+label = "The face conveyor"
+rungs = true
+needs = []
+target = 1905
+stage = 6
+headline = "A conveyor along the face at {town}"
+story = "{who} lays a belt along the coal face at {town}. The coal rides out to the road, and the putters are set to other work."
+
+[[tech]]
+name = "power_loader"
+label = "The power loader"
+rungs = true
+needs = ["cutter", "face_conveyor"]
+target = 1934
+stage = 6
+headline = "A power loader at the face at {town}"
+story = "{who} sends a machine down the pit at {town} that cuts the coal and loads it onto the conveyor as it goes. The fillers' shovels are put away."
+
+[[tech]]
+name = "powered_supports"
+label = "Powered roof supports"
+plural = true
+rungs = true
+needs = ["power_loader"]
+target = 1958
+stage = 6
+headline = "Powered supports at the face at {town}"
+story = "{who} sets hydraulic chocks along the face at {town} that walk forward behind the loader. The roof is held, and the face never stops for the timberers."
+
+[[tech]]
+name = "self_propelled_combine"
+label = "The self-propelled combine"
+rungs = true
+needs = ["tractor"]
+target = 1938
+stage = 6
+headline = "A self-propelled combine at {town}"
+story = "{who} drives a combine with its own engine into the corn at {town}. One man reaps and threshes a field with no tractor to pull him."
+
+[[tech]]
+name = "corn_head"
+label = "The corn head and the pipeline milker"
+rungs = true
+needs = ["self_propelled_combine"]
+target = 1954
+stage = 6
+headline = "A corn head on the combine at {town}"
+story = "{who} fits a header to the combine at {town} that picks and shells the maize in one pass. In the sheds the milk runs by pipe to the tank."
+
+[[tech]]
+name = "rotary_combine"
+label = "The rotary combine"
+rungs = true
+needs = ["self_propelled_combine"]
+target = 1975
+stage = 6
+headline = "A rotary combine at {town}"
+story = "{who} buys a combine at {town} that threshes with a spinning rotor in place of the drum. It takes more grain an hour and breaks less of it."
+
+[[tech]]
+name = "punched_cards"
+label = "Punched cards"
+plural = true
+rungs = true
+needs = ["electrical_works"]
+target = 1890
+stage = 6
+headline = "Punched cards in the counting house at {town}"
+story = "{who} puts the accounts at {town} on cards punched with holes and counted by machine. A ledger that took a room of clerks a month is tallied in days."
+
+[[tech]]
+name = "electric_typewriter"
+label = "The electric typewriter"
+rungs = true
+needs = ["unit_drive"]
+target = 1925
+stage = 6
+headline = "Electric typewriters at {town}"
+story = "{who} fills the typing pool at {town} with typewriters driven by small motors. Each typist does a tenth more."
+
+[[tech]]
+name = "desk_computer"
+label = "The computer on the desk"
+rungs = true
+needs = ["office_computing"]
+target = 1979
+stage = 6
+headline = "A computer on every desk at {town}"
+story = "{who} puts a small computer and a spreadsheet on each clerk's desk at {town}, wired to the others. Sums that waited for the computer room are done at once."
+
+[[tech]]
+name = "web"
+label = "The web"
+rungs = true
+needs = ["desk_computer"]
+target = 1995
+stage = 6
+headline = "The web reaches {town}"
+story = "{who} puts the firm's catalogue and orders on the web at {town}. Customers order by screen, and the post room shrinks."
+
+[[tech]]
+name = "rented_computing"
+label = "Computing by the hour"
+rungs = true
+needs = ["web"]
+target = 2006
+stage = 6
+headline = "Computing rented by the hour at {town}"
+story = "{who} rents computers by the hour over the network at {town} and carries the office in a phone. The machine room is closed."
+
+[[tech]]
+name = "reasoning_models"
+label = "Models that reason"
+plural = true
+rungs = true
+needs = ["models"]
+target = 2024
+stage = 6
+headline = "A model that reasons at {town}"
+story = "{who} rents a model at {town} that works through a problem step by step before it answers. Harder judging is done for less."
+
+[[tech]]
+name = "lean_line"
+label = "The lean line"
+rungs = true
+needs = ["moving_line"]
+target = 1962
+stage = 6
+headline = "A lean line at {town}"
+story = "{who} runs the line at {town} by pull: each station asks for parts only as it uses them. Stocks fall and faults are stopped at once."
+
+[[tech]]
+name = "cnc"
+label = "Computer numerical control"
+rungs = true
+needs = ["automatic_machine", "office_computing"]
+target = 1972
+stage = 6
+headline = "Machine tools with computers at {town}"
+story = "{who} gives each machine tool at {town} a computer of its own in place of the punched tape. A new part is set up in an hour."
+
+[[tech]]
+name = "flexible_cell"
+label = "The flexible cell"
+rungs = true
+needs = ["cnc", "industrial_robot"]
+target = 1979
+stage = 6
+headline = "A cell that runs at night at {town}"
+story = "{who} leaves the machines at {town} to load and cut by themselves through the night shift. Only the day shift is manned."
+
+[[tech]]
+name = "cheaper_robot"
+label = "The cheaper, faster arm"
+rungs = true
+needs = ["industrial_robot"]
+target = 1990
+stage = 6
+headline = "Cheaper robots at {town}"
+story = "{who} buys robot arms at {town} at half the price of ten years before, quicker and surer. Small works can have them now."
+
+[[tech]]
+name = "cobot"
+label = "The arm beside people"
+rungs = true
+needs = ["cheaper_robot"]
+target = 2008
+stage = 6
+headline = "An arm beside the workers at {town}"
+story = "{who} sets an arm with no cage beside the hands at {town}. It sees, stops when touched, and is taught by being guided."
+
+[[tech]]
+name = "pneumatic_tyre"
+label = "The lorry on pneumatic tyres"
+rungs = true
+needs = []
+target = 1917
+stage = 6
+headline = "Lorries on air at {town}"
+story = "{who} puts the lorries at {town} on air-filled tyres. The law lets them go faster, and loads arrive whole."
+
+[[tech]]
+name = "diesel_lorry"
+label = "The diesel lorry"
+rungs = true
+needs = []
+target = 1924
+stage = 6
+headline = "A diesel lorry at {town}"
+story = "{who} buys a lorry with a diesel engine at {town}, eight wheels under a fifteen-ton load. It burns a third less fuel than petrol."
+
+[[tech]]
+name = "articulated_lorry"
+label = "The heavy articulated lorry"
+rungs = true
+needs = ["diesel_lorry"]
+target = 1964
+stage = 6
+headline = "Articulated lorries at {town}"
+story = "{who} sends a tractor unit and a long trailer out of {town} with twenty tons aboard. The trailer is left to load while the unit goes on."
+
+[[tech]]
+name = "container"
+label = "The container"
+rungs = true
+needs = []
+target = 1956
+stage = 6
+headline = "Containers at the quay at {town}"
+story = "{who} ships goods from {town} in steel boxes that go from lorry to ship by crane, unopened. Loading that took a gang a day takes an hour."
+
+[[tech]]
+name = "routed_lorry"
+label = "Lorries routed by computer"
+plural = true
+rungs = true
+needs = ["articulated_lorry", "desk_computer"]
+target = 1983
+stage = 6
+headline = "Lorries routed by computer at {town}"
+story = "{who} plans every lorry's round at {town} by computer and sends heavier loads on more axles. Fewer run empty."
+
+# ====================================================================================================
 # THE GROUND A WORKS TAKES (docs/rules/works.md, part I; `works.by_method`)
 #
 # Square metres of ground a hand of the method's plant takes: its buildings, yards, sidings, stock and

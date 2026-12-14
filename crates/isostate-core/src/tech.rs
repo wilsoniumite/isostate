@@ -85,6 +85,12 @@ pub fn made_for(st: &State, C: &Content, t: usize, g: usize) -> f64 {
     }
 }
 
+/// Whether idea `p`, a parent of another (`Content::tech_needs`), is known on
+/// the island: known from the start, or found there or come by sea.
+pub fn parent_known(st: &State, C: &Content, p: usize) -> bool {
+    C.tech_known.get(p).copied().unwrap_or(false) || st.tech_year.get(p).is_some_and(|&y| y >= 0)
+}
+
 pub fn discovery(st: &mut State, C: &Content, P: &Params, tech_rng: &mut Rng, year: i64, events: &mut Vec<Event>) -> Vec<usize> {
     let mut found = Vec::new();
     for t in 0..C.NT {
@@ -149,7 +155,12 @@ pub fn discovery(st: &mut State, C: &Content, P: &Params, tech_rng: &mut Rng, ye
         }
         let X0 = st.disc_X0.row(t).to_vec();
         let req: Vec<usize> = (0..C.G).filter(|&g| X0[g] > 0.0).collect();
-        if req.is_empty() {
+        // an idea with parents (`needs`: the rungs of step 4's stage 3, laid only
+        // under `tasks.rungs`) waits on them; one with parents and no goods is
+        // found by the one chance at a progress of 1 once every parent is known
+        let parents = C.tech_needs.get(t).map_or(&[][..], |v| &v[..]);
+        let parents_wait = parents.iter().any(|&p| !parent_known(st, C, p));
+        if req.is_empty() && parents.is_empty() {
             if pinned == Pinned::Find {
                 crate::edits::find_pinned(st, C, t, year, events);
                 if st.tech_year[t] == year {
@@ -160,7 +171,7 @@ pub fn discovery(st: &mut State, C: &Content, P: &Params, tech_rng: &mut Rng, ye
             continue;
         }
         let min_ratio = req.iter().map(|&g| made_for(st, C, t, g) / X0[g]).fold(f64::INFINITY, f64::min);
-        let progress = min_ratio.max(0.0);
+        let progress = if parents_wait { 0.0 } else if req.is_empty() { 1.0 } else { min_ratio.max(0.0) };
         let hz = chance(P, progress);
         let hit = random(rng) < hz;
         // a pinned idea takes its year's number as the loop would, so that the
@@ -178,11 +189,12 @@ pub fn discovery(st: &mut State, C: &Content, P: &Params, tech_rng: &mut Rng, ye
         if hit {
             let act: Vec<usize> = (0..st.T_max).filter(|&i| st.town_active[i]).collect();
             // the likeliest place is the one handling most of the ingredients,
-            // but any town that handles them at all has a chance
+            // but any town that handles them at all has a chance (an idea with
+            // parents and no goods: the town that knows its parents best)
             let w: Vec<f64> = act
                 .iter()
                 .map(|&i| {
-                    let score = pairwise_sum_by(req.len(), |k| st.town_prod_year[(i, req[k])] / X0[req[k]]);
+                    let score = if req.is_empty() { parents.iter().map(|&p| st.know[(i, p)]).sum() } else { pairwise_sum_by(req.len(), |k| st.town_prod_year[(i, req[k])] / X0[req[k]]) };
                     let v = score + 1e-9 * st.pop[i];
                     v * v
                 })

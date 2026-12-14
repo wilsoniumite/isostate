@@ -443,14 +443,22 @@ pub fn kept_uses(C: &Content, P: &Params) -> usize {
 
 /// Use `u` in town `t` as the year's end leaves it: the rungs of its ladder
 /// the town knows, and its quality there (not a number where it knows none).
-/// Today a use is one rung, itself, known in a town that stands once the
-/// island has found the use while its switch is on (as `tasks` prices it
-/// there), at the island's one quality (`TasksState::quality`, before
-/// `tasks.dial` and the use's `scale`).
+/// A use is known in a town that stands once the island has found the use
+/// while its switch is on (as `tasks` prices it there). Off, a use is one
+/// rung, itself, at the island's one quality (`TasksState::quality`, before
+/// `tasks.dial` and the use's `scale`). Under `tasks.rungs` (docs/rules/tasks.md,
+/// "Rungs") it is the rungs whose idea the town knows to a half or more
+/// (`ladder::known`), at the town's own quality (`TasksState::town_quality`).
 pub fn use_known(st: &State, C: &Content, P: &Params, t: usize, u: usize) -> (u8, f32) {
     let known = st.town_active.get(t).copied().unwrap_or(false)
         && st.tasks.found.get(u).is_some_and(|&y| y >= 0)
         && C.tasks.uses.get(u).is_some_and(|us| us.allowed(P));
+    if P.tasks.rungs {
+        return match C.tasks.uses.get(u) {
+            Some(us) if known => (crate::ladder::known(&us.rungs, |i| st.know[(t, i)]) as u8, crate::tasks::quality_in(st, P, t, u) as f32),
+            _ => (0, f32::NAN),
+        };
+    }
     match st.tasks.quality.get(u) {
         Some(&q) if known => (1, q as f32),
         _ => (0, f32::NAN),
