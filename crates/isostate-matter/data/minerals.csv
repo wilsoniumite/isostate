@@ -259,7 +259,7 @@ nitratine,NaNO3,nitrate,ore,2.26,1.75,,H,Chile saltpetre,~
 niter,KNO3,nitrate,ore,2.1,2,,H,,confirmed of=formula+density+mohs by=HOM
 lautarite,Ca(IO3)2,iodate,ore,4.59,3.75,,H,the iodine of the nitrate caliche,~
 peat (dry and ash-free),CH1.25O0.55N0.02S0.002,organic,fuel,1.2,,,~P,ultimate analysis C 56 H 5.8 O 34 N 1.8 per cent,~
-lignite (dry and ash-free),CH1.0O0.25N0.015S0.006,organic,fuel,1.3,,,P,C 71 H 5.1 O 23 N 1.2 S 1.1 per cent; read CH0.86 but held: the books test at 1750 breaks with it,held of=formula by=USGS fixed=formula value=formula:CH0.86O0.25N0.015S0.006 notfound=density
+lignite (dry and ash-free),CH0.86O0.25N0.015S0.006,organic,fuel,1.3,,,P,C 71 H 5.1 O 23 N 1.2 S 1.1 per cent; read CH0.86 (was CH1.0); held until the linear programme was mended,corrected of=formula by=USGS fixed=formula notfound=density
 sub-bituminous coal (dry and ash-free),CH0.9O0.17N0.015S0.005,organic,fuel,1.3,,,P,C 76 H 5.4 O 17 N 1.4 S 1.0 per cent,~
 bituminous coal (dry and ash-free),CH0.78O0.07N0.015S0.008,organic,fuel,1.33,,,P,C 84 H 5.5 O 7 N 1.6 S 2.0 per cent,confirmed of=formula+density by=USGS+BOOK
 anthracite (dry and ash-free),CH0.35O0.02N0.01S0.005,organic,fuel,1.5,,,P,C 93 H 2.7 O 2.5 N 1.0 S 1.0 per cent,~
