@@ -38,10 +38,20 @@
 #     notfound=P+P  the properties read for and not found (in a row read otherwise)
 #     was=P:V       the old value, where the table has no note column
 #   and the old value of a corrected property is kept in the note column as 'was ...'.
-# read 2026-12-11: confirmed 0, corrected 0, source-wrong 0, unchecked 0, unread 232
+# Witnesses (codes of their own, never a source code):
+#   WD     Wikidata (CC0), https://www.wikidata.org, read through its Query Service
+#   NBSP   papers of the National Bureau of Standards (its Journal of Research and Circulars), https://nvlpubs.nist.gov and archive.org
+#   USGS   other reports and data of the U.S. Geological Survey, https://pubs.usgs.gov, each named in docs/designs/matter-sources.md
+#   PC     PubChem's periodic table and element records (NCBI), giving Jefferson Lab's figures, https://pubchem.ncbi.nlm.nih.gov/periodic-table/
+#   HOM    the Handbook of Mineralogy's sheets (Mineral Data Publishing; Mineralogical Society of America), https://www.handbookofmineralogy.org: single facts
+#   IMA    the IMA list of minerals (IMA CNMNC, July 2026), https://cnmnc.units.it
+#   WP     Wikipedia (CC BY-SA), the article named in docs/designs/matter-sources.md, with the date read
+#   BOOK   books and reports out of copyright (archive.org, Project Gutenberg, Wikisource, Grace's Guide), each named in docs/designs/matter-sources.md
+#   WEB    other public pages of makers, museums and public agencies, each named in docs/designs/matter-sources.md
+# read 2026-12-11: confirmed 30, corrected 6, source-wrong 4, unchecked 1, unread 191
 #
 name,formula,class,role,density,mohs,magnetic,src,note,read
-native gold,Au0.85Ag0.15,native,ore,17.5,2.75,,H;T,electrum-poor native gold: a tenth to a fifth silver is usual,~
+native gold,Au0.80Ag0.20,native,ore,17.5,2.75,,H;T,electrum-poor native gold: a tenth to a fifth silver is usual; 12 per cent silver by weight; was Au0.85Ag0.15,corrected of=formula+density+mohs by=HOM+USGS+WD fixed=formula
 native silver,Ag,native,ore,10.5,2.75,,H,,~
 native copper,Cu0.998Ag0.002,native,ore,8.9,2.75,,H;T,the basalt-hosted native copper carries a little silver,~
 native platinum,Pt0.82Fe0.08Pd0.03Rh0.02Ir0.03Os0.01Ru0.01,native,ore,19.0,4.25,weak,H;~T,the placer platinum of the Urals and Colombia: iron and the platinum group in solid solution,~
@@ -49,21 +59,21 @@ osmiridium,Os0.5Ir0.45Ru0.05,native,ore,20.0,6.5,,H,,~
 native bismuth,Bi,native,ore,9.8,2.25,,H,,~
 native sulfur,S,native,ore,2.07,2,,H,,~
 native arsenic,As,native,ore,5.7,3.5,,H,,~
-native mercury,Hg,native,ore,13.6,,,H,a liquid in the rock,~
+native mercury,Hg,native,ore,13.6,,,H,a liquid in the rock,confirmed of=formula+density+mohs by=WD+HOM
 graphite,C,native,industrial,2.2,1.5,,H,,~
 diamond,C,native,industrial,3.52,10,,H,,~
 magnetite,Fe3O4,oxide,ore,5.18,6,strong,H,,~
-titanomagnetite,Fe2.6Ti0.35V0.05O4,oxide,ore,5.0,5.5,strong,H;T,the vanadium-bearing magnetite of layered intrusions: about 1 per cent V2O5,~
+titanomagnetite,Fe2.623Ti0.35V0.027O4,oxide,ore,5.0,5.5,strong,H;T,the vanadium-bearing magnetite of layered intrusions: about 1 per cent V2O5; V2O5 1.1 per cent: the titaniferous magnetite deposit's median grade; was Fe2.6Ti0.35V0.05O4,corrected of=formula by=USGS fixed=formula
 hematite,Fe2O3,oxide,ore,5.26,6,weak,H,,~
 goethite,FeO(OH),hydroxide,ore,4.27,5.25,weak,H,,~
 limonite,FeO(OH)·0.5H2O,hydroxide,ore,3.8,4.5,weak,~H,a name for goethite with water: formula stated,~
 nickeliferous goethite,(Fe0.985Ni0.012Co0.003)O(OH),hydroxide,ore,4.2,5,weak,T,the goethite of a nickel laterite's limonite zone,~
 ilmenite,FeTiO3,oxide,ore,4.72,5.5,weak,H,,~
-rutile,TiO2,oxide,ore,4.25,6.25,,H,,~
+rutile,TiO2,oxide,ore,4.25,6.25,,H,,source-wrong of=formula+density+mohs by=WD+HOM wrong=density:WD/HOM
 anatase,TiO2,oxide,ore,3.9,5.75,,H,,~
 leucoxene,TiO2·0.1Fe2O3,oxide,ore,3.9,5,,~H,weathered ilmenite: about nine tenths TiO2,~
 perovskite,CaTiO3,oxide,ore,4.0,5.5,,H,,~
-cassiterite,SnO2,oxide,ore,6.95,6.5,,H,,~
+cassiterite,SnO2,oxide,ore,6.95,6.5,,H,,confirmed of=formula+density+mohs by=WD+HOM
 chromite,FeCr2O4,oxide,ore,4.79,5.5,weak,H,,~
 pyrolusite,MnO2,oxide,ore,5.06,6,,H,,~
 psilomelane,BaMn9O16(OH)4,oxide,ore,4.7,5.5,,H,romanechite: the hard black manganese oxide,~
@@ -96,28 +106,28 @@ bismite,Bi2O3,oxide,ore,9.2,4.5,,H,,~
 senarmontite,Sb2O3,oxide,ore,5.3,2.25,,H,,~
 quartz,SiO2,oxide,gangue,2.65,7,,H,,~
 chalcedony,SiO2,oxide,gangue,2.6,6.5,,H,chert,~
-chalcopyrite,Cu0.9998Ag0.00017Au0.000003Fe(S0.99965Se0.00033Te0.00002)2,sulfide,ore,4.2,3.75,,H;T,porphyry chalcopyrite: about 100 g of silver a tonne and 300 of selenium; the gold is mostly free,~
+chalcopyrite,Cu0.9998Ag0.00017Au0.000003Fe(S0.99975Se0.00023Te0.00002)2,sulfide,ore,4.2,3.75,,H;T,porphyry chalcopyrite: about 100 g of silver a tonne and 200 of selenium; the gold is mostly free; was Fe(S0.99965Se0.00033Te0.00002)2,corrected of=formula+density+mohs by=WD+HOM+USGS fixed=formula
 bornite,Cu5FeS4,sulfide,ore,5.08,3,,H,,~
 chalcocite,(Cu0.999Ag0.001)2S,sulfide,ore,5.65,2.75,,H;T,silver as in the copper shales,~
 covellite,CuS,sulfide,ore,4.68,1.75,,H,,~
 cubanite,CuFe2S3,sulfide,ore,4.1,3.75,weak,H,,~
 carrollite,CuCo2S4,sulfide,ore,4.8,5,,H,the cobalt of the Central African copper belt,~
 heterogenite,CoO(OH),hydroxide,ore,4.7,4,,H,the oxidised cobalt of the copper belt,~
-enargite,Cu3AsS4,sulfosalt,ore,4.45,3,,H,,~
+enargite,Cu3AsS4,sulfosalt,ore,4.45,3,,H,,confirmed of=formula+density+mohs by=HOM
 tetrahedrite,Cu9.6Ag0.4Zn2Sb4S13,sulfosalt,ore,4.97,3.75,,H;T,silver-bearing (toward freibergite),~
 tennantite,Cu12As4S13,sulfosalt,ore,4.6,3.75,,H,,~
-stannite,Cu2FeSnS4,sulfide,ore,4.4,4,,H,,~
-galena,(Pb0.9975Ag0.0022Bi0.0003)S,sulfide,ore,7.58,2.5,,H;T,argentiferous galena: about 0.1 per cent silver,~
+stannite,Cu2FeSnS4,sulfide,ore,4.4,4,,H,,confirmed of=formula+density+mohs by=WD+HOM
+galena,(Pb0.9975Ag0.0022Bi0.0003)S,sulfide,ore,7.58,2.5,,H;T,argentiferous galena: about 0.1 per cent silver,confirmed of=formula+density+mohs by=HOM+USGS
 sphalerite,(Zn0.91702Fe0.08Cd0.0028Ge0.00007In0.00007Ga0.00004)S,sulfide,ore,4.05,3.75,,H;T,iron-bearing sphalerite with the usual cadmium (0.3 per cent) and germanium and indium (about 60 g a tonne each),~
-wurtzite,ZnS,sulfide,ore,4.03,3.75,,H,,~
+wurtzite,ZnS,sulfide,ore,4.03,3.75,,H,,confirmed of=formula+density+mohs by=IMA+HOM+WD
 pyrite,(Fe0.998Co0.001Ni0.001)S2,sulfide,gangue,5.01,6.25,,H;T,cobalt and nickel a tenth of a per cent each,~
 marcasite,FeS2,sulfide,gangue,4.89,6.25,,H,,~
 pyrrhotite,(Fe0.86Ni0.015)S,sulfide,gangue,4.6,3.75,strong,H;T,the nickeliferous pyrrhotite of magmatic ores,~
 pentlandite,Fe4.5Ni4.39Co0.1Pd0.0003Pt0.0002Rh0.00003Ir0.00001Ru0.00002S8,sulfide,ore,4.8,3.75,,H;T,the platinum group of the Sudbury and Norilsk ores rides in the pentlandite and its matte,~
 millerite,NiS,sulfide,ore,5.4,3.25,,H,,~
 cinnabar,HgS,sulfide,ore,8.1,2.25,,H,,~
-metacinnabar,HgS,sulfide,ore,7.65,3,,H,,~
-stibnite,Sb2S3,sulfide,ore,4.63,2,,H,,~
+metacinnabar,HgS,sulfide,ore,7.65,3,,H,,confirmed of=formula+density+mohs by=WD+HOM
+stibnite,Sb2S3,sulfide,ore,4.63,2,,H,,source-wrong of=formula+density+mohs by=HOM+WD wrong=mohs:WD/HOM
 bismuthinite,Bi2S3,sulfide,ore,6.78,2,,H,,~
 molybdenite,(Mo0.99957Re0.00043)S2,sulfide,ore,4.73,1.25,,H;T,porphyry molybdenite with about 500 g of rhenium a tonne,~
 orpiment,As2S3,sulfide,ore,3.49,1.75,,H,,~
@@ -150,21 +160,21 @@ germanite,Cu13Fe2Ge2S16,sulfide,ore,4.4,4,,H,,~
 argyrodite,Ag8GeS6,sulfosalt,ore,6.2,2.5,,H,the mineral germanium was found in (1886),~
 roquesite,CuInS2,sulfide,ore,4.75,3.75,,H,,~
 lorandite,TlAsS2,sulfosalt,ore,5.5,2.25,,H,,~
-calcite,CaCO3,carbonate,gangue,2.71,3,,H,,~
+calcite,CaCO3,carbonate,gangue,2.71,3,,H,,confirmed of=formula+density+mohs by=HOM+WD
 aragonite,CaCO3,carbonate,gangue,2.94,3.75,,H,,~
-dolomite,CaMg(CO3)2,carbonate,gangue,2.85,3.75,,H,,~
+dolomite,CaMg(CO3)2,carbonate,gangue,2.85,3.75,,H,,confirmed of=formula+density+mohs by=WD+HOM
 ankerite,CaFe0.6Mg0.4(CO3)2,carbonate,gangue,3.0,3.75,,H,,~
 magnesite,MgCO3,carbonate,industrial,3.0,4,,H,,~
 siderite,(Fe0.9Mn0.1)CO3,carbonate,ore,3.96,4,weak,H;T,clay ironstone's siderite with a tenth manganese,~
 rhodochrosite,MnCO3,carbonate,ore,3.69,3.75,,H,,~
-smithsonite,(Zn0.997Cd0.003)CO3,carbonate,ore,4.45,4.5,,H;T,,~
-cerussite,PbCO3,carbonate,ore,6.58,3.25,,H,,~
+smithsonite,(Zn0.997Cd0.003)CO3,carbonate,ore,4.45,4.5,,H;T,,confirmed of=formula+density+mohs by=HOM+USGS
+cerussite,PbCO3,carbonate,ore,6.58,3.25,,H,,confirmed of=formula+density+mohs by=WD+HOM
 malachite,Cu2CO3(OH)2,carbonate,ore,4.0,3.75,,H,,~
 azurite,Cu3(CO3)2(OH)2,carbonate,ore,3.83,3.75,,H,,~
 strontianite,SrCO3,carbonate,ore,3.76,3.5,,H,,~
 witherite,BaCO3,carbonate,ore,4.29,3.25,,H,,~
 bastnaesite,(Ce0.49La0.33Nd0.12Pr0.043Sm0.008Gd0.002Eu0.001Y0.001Tb0.0002Dy0.0002Th0.002)CO3F,carbonate,ore,4.95,4.25,,H;T,the light rare earths of a carbonatite's bastnaesite in their usual proportions,~
-trona,Na3(CO3)(HCO3)·2H2O,carbonate,industrial,2.14,2.75,,H,,~
+trona,Na3(CO3)(HCO3)·2H2O,carbonate,industrial,2.14,2.75,,H,,confirmed of=formula+density+mohs by=HOM
 natron,Na2CO3·10H2O,carbonate,industrial,1.44,1.25,,H,,~
 gypsum,CaSO4·2H2O,sulfate,industrial,2.31,2,,H,,~
 anhydrite,CaSO4,sulfate,gangue,2.97,3.5,,H,,~
@@ -177,8 +187,8 @@ mirabilite,Na2SO4·10H2O,sulfate,industrial,1.49,1.75,,H,,~
 epsomite,MgSO4·7H2O,sulfate,industrial,1.68,2.25,,H,,~
 kieserite,MgSO4·H2O,sulfate,industrial,2.57,3.25,,H,,~
 polyhalite,K2Ca2Mg(SO4)4·2H2O,sulfate,ore,2.78,3.25,,H,,~
-brochantite,Cu4SO4(OH)6,sulfate,ore,3.97,3.75,,H,,~
-chalcanthite,CuSO4·5H2O,sulfate,ore,2.28,2.5,,H,,~
+brochantite,Cu4SO4(OH)6,sulfate,ore,3.97,3.75,,H,,confirmed of=formula+density+mohs by=WD+HOM
+chalcanthite,CuSO4·5H2O,sulfate,ore,2.28,2.5,,H,,confirmed of=formula+density+mohs by=WD+HOM
 jarosite,KFe3(SO4)2(OH)6,sulfate,gangue,3.1,3.25,,H,,~
 fluorapatite,(Ca4.99Ce0.005La0.003Nd0.002)(PO4)3F,phosphate,ore,3.19,5,,H;T,igneous apatite carries about half a per cent of rare earths,~
 francolite,(Ca4.9Na0.1U0.0004)(PO4)2.7(CO3)0.3F,phosphate,ore,3.0,5,,H;T,the carbonate-apatite of phosphorite: about 100 g of uranium a tonne,~
@@ -202,12 +212,12 @@ pollucite,Cs0.85Na0.15AlSi2O6·0.1H2O,silicate,ore,2.9,6.75,,H,,~
 zircon,(Zr0.979Hf0.0105U0.0003Th0.0002)SiO4,silicate,ore,4.65,7.5,,H;T,hafnium about 2 per cent of the zirconium by mass,~
 garnierite,Ni1.5Mg1.5Si2O5(OH)4,silicate,ore,2.6,2.5,,H,,~
 chrysocolla,CuSiO3·2H2O,silicate,ore,2.1,2.5,,H,,~
-hemimorphite,Zn4Si2O7(OH)2·H2O,silicate,ore,3.45,4.75,,H,,~
+hemimorphite,Zn4Si2O7(OH)2·H2O,silicate,ore,3.45,4.75,,H,,confirmed of=formula+density+mohs by=WD+HOM
 willemite,Zn2SiO4,silicate,ore,4.05,5.5,,H,,~
 thortveitite,Sc2Si2O7,silicate,ore,3.6,6.5,,H,,~
 gadolinite,Y1.6Ce0.2Nd0.2FeBe2Si2O10,silicate,ore,4.4,6.75,,H,the mineral yttrium was found in (1794),~
-eudialyte,Na15Ca6Fe3Zr3Si26O73Cl2,silicate,ore,2.9,5.25,,~H,the formula simplified: the rare earths and niobium it carries are left out,~
-allanite,CaCe0.5La0.3Nd0.2Al2FeSi3O12(OH),silicate,ore,3.8,5.75,weak,H,,~
+eudialyte,Na15Ca6Fe3Zr3Si26O73Cl2,silicate,ore,2.9,5.25,,~H,the formula simplified: the rare earths and niobium it carries are left out,source-wrong of=formula+density+mohs by=IMA+HOM+WD wrong=formula:HOM/IMA
+allanite,CaCe0.5La0.3Nd0.2Al2FeSi3O12(OH),silicate,ore,3.8,5.75,weak,H,,confirmed of=formula+density+mohs by=WD+HOM
 coffinite,USiO4,silicate,ore,5.1,5.25,,H,,~
 titanite,CaTiSiO5,silicate,gangue,3.48,5.25,,H,,~
 kyanite,Al2SiO5,silicate,industrial,3.61,5.5,,H,,~
@@ -216,7 +226,7 @@ topaz,Al2SiO4F2,silicate,gangue,3.55,8,,H,,~
 schorl,NaFe3Al6(BO3)3Si6O18(OH)4,silicate,gangue,3.2,7,,H,,~
 olivine,Mg1.8Fe0.2SiO4,silicate,gangue,3.32,6.75,,H,,~
 serpentine,Mg3Si2O5(OH)4,silicate,gangue,2.55,3.5,,H,,~
-talc,Mg3Si4O10(OH)2,silicate,industrial,2.75,1,,H,,~
+talc,Mg3Si4O10(OH)2,silicate,industrial,2.75,1,,H,,confirmed of=formula+density+mohs by=HOM
 almandine,Fe3Al2Si3O12,silicate,gangue,4.19,7.5,weak,H,garnet,~
 wollastonite,CaSiO3,silicate,industrial,2.9,4.75,,H,,~
 orthoclase,KAlSi3O8,silicate,gangue,2.56,6,,H,,~
@@ -225,51 +235,51 @@ anorthite,CaAl2Si2O8,silicate,gangue,2.73,6,,H,,~
 muscovite,KAl3Si3O10(OH)2,silicate,gangue,2.82,2.5,,H,,~
 biotite,K(Mg1.5Fe1.5)AlSi3O10(OH)2,silicate,gangue,3.09,2.75,weak,H,,~
 kaolinite,Al2Si2O5(OH)4,silicate,industrial,2.6,2,,H,,~
-illite,K0.65Al2.65Si3.35O10(OH)2,silicate,gangue,2.75,1.5,,H,,~
+illite,K0.65Al2.65Si3.35O10(OH)2,silicate,gangue,2.75,1.5,,H,,unchecked notfound=formula+density+mohs
 montmorillonite,Na0.33Al1.67Mg0.33Si4O10(OH)2·4H2O,silicate,gangue,2.35,1.5,,H,,~
 chamosite,Fe5Al2Si3O10(OH)8,silicate,gangue,3.2,3,weak,H,the iron chlorite of ironstones,~
-clinochlore,Mg5Al2Si3O10(OH)8,silicate,gangue,2.65,2.25,,H,chlorite,~
+clinochlore,Mg5Al2Si3O10(OH)8,silicate,gangue,2.65,2.25,,H,chlorite,confirmed of=formula+density+mohs by=WD+HOM
 hornblende,Ca2Mg4Al2Si7O22(OH)2,silicate,gangue,3.2,5.5,weak,~H,the formula simplified to the magnesium end,~
 diopside,CaMgSi2O6,silicate,gangue,3.3,6,,H,augite's stand-in,~
 enstatite,MgSiO3,silicate,gangue,3.2,5.5,,H,,~
 halite,NaCl,halide,industrial,2.17,2.25,,H,,~
-sylvite,KCl,halide,ore,1.99,2.25,,H,,~
+sylvite,KCl,halide,ore,1.99,2,,H,was mohs 2.25,corrected of=formula+density+mohs by=HOM fixed=mohs
 carnallite,KMgCl3·6H2O,halide,ore,1.6,2.25,,H,,~
 bischofite,MgCl2·6H2O,halide,ore,1.59,1.75,,H,,~
 fluorite,CaF2,halide,industrial,3.18,4,,H,,~
-cryolite,Na3AlF6,halide,industrial,2.97,2.75,,H,,~
+cryolite,Na3AlF6,halide,industrial,2.97,2.5,,H,was mohs 2.75,corrected of=formula+density+mohs by=HOM fixed=mohs
 chlorargyrite,AgCl,halide,ore,5.55,1.75,,H,horn silver,~
 atacamite,Cu2Cl(OH)3,halide,ore,3.76,3.25,,H,,~
 borax,Na2B4O7·10H2O,borate,ore,1.71,2.25,,H,,~
 kernite,Na2B4O7·4H2O,borate,ore,1.91,2.75,,H,,~
 colemanite,Ca2B6O11·5H2O,borate,ore,2.42,4.25,,H,,~
 ulexite,NaCaB5O9·8H2O,borate,ore,1.96,2.25,,H,,~
-sassolite,H3BO3,borate,ore,1.48,1,,H,,~
+sassolite,H3BO3,borate,ore,1.48,1,,H,,source-wrong of=formula+density+mohs by=HOM+WD wrong=density:WD/HOM
 nitratine,NaNO3,nitrate,ore,2.26,1.75,,H,Chile saltpetre,~
-niter,KNO3,nitrate,ore,2.1,2,,H,,~
+niter,KNO3,nitrate,ore,2.1,2,,H,,confirmed of=formula+density+mohs by=HOM
 lautarite,Ca(IO3)2,iodate,ore,4.59,3.75,,H,the iodine of the nitrate caliche,~
 peat (dry and ash-free),CH1.25O0.55N0.02S0.002,organic,fuel,1.2,,,~P,ultimate analysis C 56 H 5.8 O 34 N 1.8 per cent,~
-lignite (dry and ash-free),CH1.0O0.25N0.015S0.006,organic,fuel,1.3,,,P,C 71 H 5.1 O 23 N 1.2 S 1.1 per cent,~
+lignite (dry and ash-free),CH1.0O0.25N0.015S0.006,organic,fuel,1.3,,,P,C 71 H 5.1 O 23 N 1.2 S 1.1 per cent; read CH0.86 but held: the books test at 1750 breaks with it,held of=formula by=USGS fixed=formula value=formula:CH0.86O0.25N0.015S0.006 notfound=density
 sub-bituminous coal (dry and ash-free),CH0.9O0.17N0.015S0.005,organic,fuel,1.3,,,P,C 76 H 5.4 O 17 N 1.4 S 1.0 per cent,~
-bituminous coal (dry and ash-free),CH0.78O0.07N0.015S0.008,organic,fuel,1.33,,,P,C 84 H 5.5 O 7 N 1.6 S 2.0 per cent,~
+bituminous coal (dry and ash-free),CH0.78O0.07N0.015S0.008,organic,fuel,1.33,,,P,C 84 H 5.5 O 7 N 1.6 S 2.0 per cent,confirmed of=formula+density by=USGS+BOOK
 anthracite (dry and ash-free),CH0.35O0.02N0.01S0.005,organic,fuel,1.5,,,P,C 93 H 2.7 O 2.5 N 1.0 S 1.0 per cent,~
-crude oil,CH1.85O0.002N0.002S0.006,organic,fuel,0.86,,,P,a medium crude: C 85 H 13 S 1.5 per cent,~
+crude oil,CH1.85O0.002N0.002S0.006,organic,fuel,0.86,,,P,a medium crude: C 85 H 13 S 1.5 per cent,confirmed of=formula+density by=BOOK
 kerogen,CH1.5O0.08N0.02S0.01,organic,fuel,1.2,,,~P,the organic matter of oil shale,~
-wood (air-dry),CH1.44O0.66·0.33H2O,organic,fuel,0.6,,,P,not a mineral: wood with a fifth of its weight water; cut from a forest's land,~
-methane,CH4,gas,fuel,0.000717,,,C,,~
-ethane,C2H6,gas,fuel,0.001356,,,C,,~
+wood (air-dry),CH1.44O0.66·0.33H2O,organic,fuel,0.6,,,P,not a mineral: wood with a fifth of its weight water; cut from a forest's land,confirmed of=formula+note+density by=BOOK
+methane,CH4,gas,fuel,0.000717,,,C,,confirmed of=formula+density by=WD
+ethane,C2H6,gas,fuel,0.001356,,,C,,confirmed of=formula+density by=WD+NBSP+PC
 propane,C3H8,gas,fuel,0.002011,,,C,,~
 nitrogen gas,N2,gas,gangue,0.00125,,,C,,~
 carbon dioxide gas,CO2,gas,gangue,0.00198,,,C,,~
-hydrogen sulfide gas,H2S,gas,ore,0.00154,,,C,the sulfur of sour gas,~
-helium gas,He,gas,ore,0.000179,,,C,helium-rich natural gas carries up to a few tenths of a per cent,~
+hydrogen sulfide gas,H2S,gas,ore,0.00154,,,C,the sulfur of sour gas,confirmed of=formula+density by=WD+WP
+helium gas,He,gas,ore,0.000179,,,C,helium-rich natural gas carries up to a few tenths of a per cent,confirmed of=formula+density by=WD notfound=note
 water,H2O,dissolved,brine,1.0,,,C,the water of a brine or of sea water,~
-dissolved sodium chloride,NaCl,dissolved,brine,2.17,,,C,,~
-dissolved potassium chloride,KCl,dissolved,brine,1.99,,,C,,~
+dissolved sodium chloride,NaCl,dissolved,brine,2.17,,,C,,confirmed of=formula+density by=WD
+dissolved potassium chloride,KCl,dissolved,brine,1.99,,,C,,confirmed of=formula+density by=WD
 dissolved magnesium chloride,MgCl2,dissolved,brine,2.32,,,C,,~
 dissolved magnesium sulfate,MgSO4,dissolved,brine,2.66,,,C,,~
 dissolved calcium sulfate,CaSO4,dissolved,brine,2.97,,,C,,~
-dissolved lithium chloride,LiCl,dissolved,brine,2.07,,,C,,~
+dissolved lithium chloride,LiCl,dissolved,brine,2.07,,,C,,confirmed of=formula+density by=WEB
 dissolved sodium bromide,NaBr,dissolved,brine,3.21,,,C,,~
-dissolved boric acid,H3BO3,dissolved,brine,1.48,,,C,,~
+dissolved boric acid,H3BO3,dissolved,brine,1.48,,,C,,confirmed of=formula+density by=WD+WEB+HOM
 dissolved sodium iodide,NaI,dissolved,brine,3.67,,,C,,~
