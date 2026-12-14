@@ -143,14 +143,14 @@ water = 0.2
 src = "G"
 
 [[deposit]]
-read = "held of=minerals by=BOOK+USGS fixed=minerals value=minerals:siderite:0.69 notfound=tonnage_mt"
+read = "corrected of=minerals by=BOOK+USGS fixed=minerals notfound=tonnage_mt"
 name = "ironstone of the coal measures"
 method = "underground"
 depth_m = [0, 600]
 tonnage_mt = 20
 element = "Fe"
 share = 0.1e-4
-minerals = [["siderite", 0.55]]  # read 0.69 (Fe 30 per cent), held: the books test at 1750 breaks with it
+minerals = [["siderite", 0.69]]  # read 0.69 (Fe 30 per cent; was 0.55), held until the linear programme was mended
 gangue = [["kaolinite", 0.2], ["quartz", 0.1], ["calcite", 0.05], ["bituminous coal (dry and ash-free)", 0.05], ["chamosite", 0.05]]
 water = 2.0
 src = "~G"

@@ -185,8 +185,9 @@ fn summarise(e: &Setup, solves: &[Solve], secs: f64) -> Summary {
             let key = if *sv == "electricity" { "electricity".to_string() } else { format!("prod:svc:{sv}") };
             (sv.to_string(), history::chosen(m, &v.p, &key))
         }).collect());
-        let (under, gap) = history::books_recursion(m, &v.allowed, &v.p, &v.rent);
-        let short = history::shortfall(m, &v.x, &v.demand);
+        // (read on the menu each year was solved on, which with plant, hand or tasks on is the year's menu, not e.m)
+        let (under, gap) = v.books;
+        let short = v.short;
         s.inv.1 = s.inv.1.max(under);
         s.inv.2 = s.inv.2.max(gap);
         s.inv.3 = s.inv.3.max(short);
