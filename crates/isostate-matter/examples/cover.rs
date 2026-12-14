@@ -185,7 +185,7 @@ fn main() {
                     let (h, wt, sh) = parts(cr, &d.world, &m, &pr, &p.p);
                     let (yrs, _) = cr.years();
                     println!("    {:>5} m: {:>8.2}  {:<70} heat {:>3.0}% weight {:>3.0}% shafts {:>3.0}%  {:>5.1} years, interest {:>3.0}% / {:>3.0}%  (list {:.1})",
-                        fmt(cv), price / HOURS_A_MONTH, short(cr), 100.0 * h / price, 100.0 * wt / price, 100.0 * sh / price, yrs,
+                        fmt(cv), price / HOURS_A_MONTH, short(cr), 100.0 * h / price, 100.0 * wt.max(0.0) / price, 100.0 * sh / price, yrs,
                         100.0 * cover::interest_share(settings.era.r, yrs), 100.0 * cover::interest_share(0.12, yrs), list(cv));
                 }
                 curves.push((rock.to_string(), y.to_string(), reach, vals));
@@ -238,7 +238,7 @@ fn main() {
     }
 
     // gravity
-    println!("\nGRAVITY: a metre of granite tunnel 60 m2 5 km in 1900, all off, hand-months by cover {:?}", TUNNEL_COVER);
+    println!("\nGRAVITY: a metre of tunnel 60 m2 5 km in granite and in sandstone in 1900, all off, hand-months by cover {:?} (- no way)", TUNNEL_COVER);
     for gk in [0.5, 1.0, 2.0] {
         let mut w = world.clone();
         w.g = world.g * gk;
