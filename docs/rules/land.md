@@ -1659,8 +1659,7 @@ means what it meant, and an area with no land above 1,500 m plays exactly
 as before (planet 7, from both starts, to 2050). `h_ref` is not raised:
 every such price and the island's lowland mark are in its units.
 
-What reads it: the ways' route (`ways::build_graph`: the slope term, and
-`railways.climb`'s grade), the locks' materials (`ways::materials`), a
+What reads it: the ways' route (`ways::build_graph`: the slope term), the locks' materials (`ways::materials`), a
 canal's feeding (`ways::fed`, `canals.water`'s "a neighbour that stands
 higher"), the carts' cost graph (`transport::build_graph_trains`) and the
 port's rail graph (`transport::rail_build_graph`), and since it was
