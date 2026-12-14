@@ -816,8 +816,9 @@ pub struct Plant {
     /// (`Place::leaves_by`), so that a tree whose roots reach deep holds its leaves longer into
     /// the dry season than the trees round it, and comes into leaf again later, once the rains
     /// have filled the deeper ground (Pink 3: Tadoba's teak, brown from November and bare from
-    /// February to the rains, where the ipê of Ouro Preto's dry season is bare in August). A year
-    /// of its own, as `evergreen` is, and only the drawing reads it
+    /// February to the rains, where the ipê of Ouro Preto's dry season is bare in August); where
+    /// the rains never fill the deeper ground, only as deep as they wet it (`store_year_of`). A
+    /// year of its own, as `evergreen` is, and only the drawing reads it
     pub roots: f32,
 }
 
@@ -1549,7 +1550,11 @@ impl Place {
     }
 
     /// How full a store of water of `full` mm is in the middle of each month, as `store_year`'s:
-    /// the ground as deep as a tree's roots reach (`Plant::roots`).
+    /// the ground as deep as a tree's roots reach (`Plant::roots`). A store deeper than the
+    /// place's own is only as deep as the rains wet the ground, the most it holds in the year,
+    /// and no shallower than the place's own: where they never fill it, the roots below what they
+    /// wet find nothing, and a tree whose roots reach deeper is no drier for it than the trees
+    /// round it; where they never fill even the place's own store, it is as full as theirs is.
     fn store_year_of(&self, full: f32) -> [f32; 12] {
         let evaporation = thornthwaite(&self.temperature, self.latitude);
         let mut store = full;
@@ -1558,12 +1563,13 @@ impl Place {
         for _ in 0..3 {
             for m in 0..12 {
                 store = (store + self.rain[m] - evaporation[m]).clamp(0.0, full);
-                ends[m] = store / full;
+                ends[m] = store;
             }
         }
+        let held = if full > Leafing::STORE { ends.iter().cloned().fold(0.0, f32::max).clamp(Leafing::STORE, full) } else { full };
         // how full it is in the middle of each month: halfway from the month before's end to its
         // own
-        std::array::from_fn(|m| 0.5 * (ends[(m + 11) % 12] + ends[m]))
+        std::array::from_fn(|m| 0.5 * (ends[(m + 11) % 12] + ends[m]) / held)
     }
 
     /// How far the middle of each month has the water to grow in, 0 to 1 (the ground's shader
@@ -3952,6 +3958,38 @@ mod tests {
         }
         for roots in ["0", "-50"] {
             assert!(row("ain", &format!("roots = {roots}\n")).unwrap_err().contains("more than 0"), "{roots}");
+        }
+    }
+
+    /// A tree whose roots reach deeper than its place's store is no drier for it, its store only as
+    /// deep as the rains wet the ground (`Place::store_year_of`): at every real place and station
+    /// whose trees come into leaf, so do those whose roots reach 300, 400 or 450 mm or a metre, and
+    /// where the rains never fill the place's own store, they go by the place's year. At a Tadoba
+    /// of three-fifths of its rain, which wets the ground to some 110 mm, the teak (400 mm) comes
+    /// into leaf with the place's own trees, where its store read as full only at 400 mm (never
+    /// more than 0.28 of it, under the mark of coming out, `Leafing::WET`) left it bare the year
+    /// round; and at seven-tenths, which wets it to some 180 mm, it comes out a little after them
+    /// and holds its leaves weeks longer.
+    #[test]
+    fn a_tree_whose_roots_reach_deeper_than_the_rains_wet_the_ground_is_no_drier() {
+        let cat = Catalogue::standard();
+        for place in cat.places.iter().chain(&cat.stations) {
+            let own = place.leaves_by(Leafing::STORE);
+            for roots in [300.0, 400.0, 450.0, 1000.0] {
+                let deep = place.leaves_by(roots);
+                assert!(own == Leaves::Bare || deep != Leaves::Bare, "{} at {roots} mm: {own:?}", place.name);
+                // (never so much as half full in the middle of a month: never full at a month's end)
+                if place.store_year().iter().all(|&s| s < 0.5) {
+                    assert_eq!(deep, own, "{} at {roots} mm", place.name);
+                }
+            }
+        }
+        let tadoba = cat.place("Tadoba").unwrap();
+        let with = |rain: f32| Place { rain: tadoba.rain.map(|r| r * rain), ..tadoba.clone() };
+        for (rain, longer) in [(0.6, 0.0), (0.7, 0.04)] {
+            let own = with(rain).leaves_by(Leafing::STORE).most().unwrap();
+            let teak = with(rain).leaves_by(400.0).most().unwrap_or_else(|| panic!("{rain}: the teak never in leaf"));
+            assert!(teak.out >= own.out && teak.out < own.out + 0.05 && teak.bare >= own.bare + longer, "{rain}: the teak's {teak:?}, the place's {own:?}");
         }
     }
 
