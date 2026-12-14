@@ -561,7 +561,7 @@ How it was checked: a new test (`each_kind_of_ground_is_painted_in_blobs_of_the_
 
 Not done, and known:
 
-- the blobs are not laid by where the trees stand, so a woods' floor's blob may lie in a glade and the meadow's under the trees (the showcase knows where its trees stand, `floor_tex`; a game does not yet);
+- the blobs are not laid by where the trees stand, so a woods' floor's blob may lie in a glade and the meadow's under the trees (the showcase knows where its trees stand, `floor_tex`; a game does not yet). Done in [the hundred-and-thirty-sixth round](#the-hundred-and-thirty-sixth-round-14-december-2026-a-games-woods-floor-under-its-trees), on the showcase as in a game;
 - under planet 73's July snow, the fallen leaves' blobs are a strong brown; they are tuned no further until Lexi has seen them;
 - a game's farmed land keeps its classes' colours, as before.
 
