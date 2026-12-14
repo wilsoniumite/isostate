@@ -137,14 +137,24 @@ man_labour_dollars_an_hour = 0.164
 man_labour_source = "usda-bulletin-560"
 man_labour_at = "text under Table 7: man labour 16.5 cents an hour on the New York farms; Table 7 itself, 16.40 cents"
 
-# The horse gin is a row of stage 1, which has no crops to feed it, so its fodder is land, at stated yields. The
-# horse in draught, a row of stage 2, eats the grain and hay of matter's own crop rows instead, so its land follows
-# whatever yields each year's crops reach.
+# Where the horse's fodder sits. Its grain comes from matter's own crop rows (the horse in harness, a row of stage
+# 2), so the land, the field's work and the fertiliser behind it follow each year's crops, and a share of the
+# field's own draught goes to grow the horses' oats. Its hay comes from meadow: grass mown and made, never ploughed,
+# so farmland at a stated yield and the hours of making it, not matter's hay rows, which are arable rows with a
+# plough's draught and fertiliser. (Fed through those rows the horse's hay made 1850's solve, with p.era.reach and
+# p.era.drilling on, take 270 rounds where tests/depth.rs allows 150: the potash for hay at 12 t a hectare came
+# from drilled brine wells, whose rents settled slowly. The page says so.)
+[meadow]
+hay_t_ha = 2.5
+making_h_t = 30.0
+status = "estimated"
+why = "no source opened gives a meadow's yield or a ton of hay's making; 2.5 t a hectare is the middle of living.rs's hay yields (1 to 12), and 30 hours a tonne is living.rs's own hours a tonne for a crop cut by sickle"
+
+# The horse gin is a row of stage 1, which has no crops, so its grain is land too, at a stated yield.
 [gin_land]
 grain_t_ha = 1.0
-hay_t_ha = 2.5
 status = "estimated"
-why = "stage 1 has no crops; wheat at a tonne a hectare is the low end of living.rs's table and hay at 2.5 t its middle, of the size of the yields matter's own 1750 to 1850 crops reach (the page gives the run's)"
+why = "stage 1 has no crops; wheat at a tonne a hectare is the low end of living.rs's table, of the size of the yields matter's own crops reach before 1800"
 
 # ------------------------------------------------------------------------------------------ the drivers
 #
