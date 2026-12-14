@@ -434,12 +434,6 @@ impl V {
             v => panic!("{v:?} is not a vec2"),
         }
     }
-    pub fn v3(&self) -> [f32; 3] {
-        match self {
-            V::Vec(c) if c.len() == 3 => [c[0].f(), c[1].f(), c[2].f()],
-            v => panic!("{v:?} is not a vec3"),
-        }
-    }
 }
 
 /// Two numbers brought to one kind: an abstract number takes the kind of a
@@ -1068,6 +1062,10 @@ mod tests {
         V::Vec(vec![V::F(p.x), V::F(p.y)])
     }
 
+    fn v3(p: bevy::math::Vec3) -> V {
+        V::Vec(vec![V::F(p.x), V::F(p.y), V::F(p.z)])
+    }
+
     fn block(b: &fields::Block) -> V {
         V::S("Block".into(), vec![("i".into(), V::I(b.i)), ("j".into(), V::I(b.j)), ("uv".into(), v2(b.uv)), ("a".into(), v2(b.a)), ("b".into(), v2(b.b)), ("c".into(), v2(b.c)), ("d".into(), v2(b.d))])
     }
@@ -1389,7 +1387,8 @@ mod tests {
         assert!(p.call("over_on", vec![V::F(0.0)]).f() >= 1.0, "over_on(0) is under the noise's top, so beds are drawn where none is asked");
         let (fill, thick) = (p.consts["FLOWER_HEAD_FILL"].f(), p.consts["FLOWER_BED_THICK"].f());
         let beds = p.consts["FLOWER_BEDS"].f();
-        let heads = many[..20_000].iter().map(|x| p.call("flower_heads", vec![v2(*x), V::F(4.0), V::I(300), V::F(1.0), V::F(1e-5)]).v2()[0]).sum::<f32>() / 20_000.0;
+        let flat = v2(Vec2::ZERO);
+        let heads = many[..20_000].iter().map(|x| p.call("flower_heads", vec![v2(*x), V::F(4.0), V::I(300), V::F(1.0), V::F(1e-5), flat.clone(), V::F(0.0), v3(bevy::math::Vec3::new(0.0, 0.0, 1.0)), V::I(191)]).v4()[0]).sum::<f32>() / 20_000.0;
         assert!((heads / fill - 1.0).abs() < 0.03, "a flower's heads, all there, cover {heads} of the ground, where FLOWER_HEAD_FILL says {fill}");
         for a in [0.1, 0.3, 0.6] {
             let (out, heart) = (p.call("over_on", vec![V::F(a)]).f(), p.call("over_on", vec![V::F(0.5 * a)]).f());
@@ -1403,7 +1402,10 @@ mod tests {
                 let (mut in_heart, mut hearts, mut at_edge, mut edges) = (0.0, 0, 0.0, 0);
                 for (k, x) in few.iter().enumerate() {
                     let (fine, speck) = (world::vnoise(x.x * 9.0, x.y * 9.0, 183), world::vnoise(x.x * 23.0, x.y * 23.0, 187));
-                    let drift = |foot: f32| p.call("flower_drifts", vec![v2(*x), V::I(f), V::F(area), V::F(fine), V::F(speck), V::F(foot)]).v3();
+                    let drift = |foot: f32| {
+                        let b = p.call("flower_drifts", vec![v2(*x), V::I(f), V::F(area), V::F(fine), V::F(speck), V::F(foot), flat.clone()]);
+                        [field(&b, "heads").f(), field(&b, "leaves").f(), field(&b, "bright").f()]
+                    };
                     let up_close = drift(1e-4);
                     let c = drift(0.002)[0];
                     near += c;
@@ -1430,6 +1432,113 @@ mod tests {
                 assert!(hearts > 20 && (0.33..0.67).contains(&heart), "the {f}th flower's heads cover {heart} of its beds' hearts, at {hearts} spots");
                 assert!(edges > 20 && edge < 0.5 * heart, "the {f}th flower's heads cover {edge} of its beds' edges, at {edges} spots, and {heart} of their hearts");
             }
+        }
+    }
+
+    /// Up close a flower's heads stand on their stalks (`flower_heads`,
+    /// Considering 7 of Lexi's lists of 14 December), and from afar they lie
+    /// flat as they did: lying, what the camera's slant does is nothing, at two
+    /// thousand spots; standing, the heads, each `FLOWER_HEAD_UP` as wide as
+    /// lying, cover no less of the ground than that share of what they do lying
+    /// twice over, less four per cent, and no more than lying, whether seen from
+    /// straight above or aslant, so that standing they are as many; from straight above no stalk
+    /// is seen, each under its head, and aslant the stalks cover between a
+    /// five-hundredth and a twentieth of the ground; their shadows lie on some
+    /// of it; and at every spot what is drawn is what every head, stalk and
+    /// shadow of the five squares each way about it makes, the nearer the
+    /// camera over the farther, so that the three squares the shader reads miss
+    /// none, even seen from low; and in beds, each head is there by where its
+    /// own foot is in its bed, so that none is drawn in part.
+    #[test]
+    fn a_flower_stands_up_close_and_lies_flat_from_afar() {
+        let p = shader();
+        let many: Vec<Vec2> = (0..2000u32).map(|k| Vec2::new(fields::hash3(k, 3, 37) * 16.0, fields::hash3(k, 4, 37) * 16.0)).collect();
+        let (stalk, stem, beds) = (p.consts["FLOWER_STALK"].f(), p.consts["FLOWER_STEM"].f(), p.consts["FLOWER_BEDS"].f());
+        let (head, up) = (p.consts["FLOWER_HEAD"].f(), p.consts["FLOWER_HEAD_UP"].f());
+        let sun = Vec2::from(p.consts["SUN_XZ"].v2());
+        // (a bed all there, every head of four in five at it, and one of some shares of the ground)
+        let all = bevy::math::Vec3::new(-9.0, -8.0, 0.8);
+        let (lo, hi) = (p.call("over_on", vec![V::F(0.3)]).f(), p.call("over_on", vec![V::F(0.15)]).f());
+        let some = bevy::math::Vec3::new(lo, hi, 1.0);
+        let o = p.consts["FLOWER_HEADS_MOST"].f().log2().round();
+        let heads = |x: Vec2, up: f32, lean: Vec2, bed: bevy::math::Vec3| p.call("flower_heads", vec![v2(x), V::F(o), V::I(300), V::F(0.8), V::F(1e-6), v2(lean), V::F(up), v3(bed), V::I(191)]).v4();
+        // lying, the slant changes nothing
+        let mut flat = 0.0;
+        for x in &many {
+            let lying = heads(*x, 0.0, Vec2::ZERO, all);
+            assert_eq!(heads(*x, 0.0, Vec2::new(0.7, 0.4), all), lying, "a flower's heads lying flat stand at ({}, {})", x.x, x.y);
+            flat += lying[0] / many.len() as f32;
+        }
+        let n = o.exp2();
+        for (bed, lean) in [(all, Vec2::ZERO), (all, Vec2::new(0.7, 0.4)), (all, Vec2::new(-2.0, 1.0)), (some, Vec2::new(0.7, 0.4))] {
+            let (mut cover, mut stalks, mut shaded) = (0.0, 0.0, 0.0);
+            for (k, x) in many.iter().enumerate() {
+                let got = heads(*x, 1.0, lean, bed);
+                cover += got[0];
+                stalks += got[2];
+                shaded += got[3];
+                if k % 4 != 0 {
+                    continue;
+                }
+                // what every head, stalk and shadow of the five squares each way makes
+                let wrap = (*x * 0.125).floor();
+                let q = (*x - 8.0 * wrap) * n;
+                let seed = 300i32.wrapping_add(13 * o as i32).wrapping_add(7919i32.wrapping_mul(wrap.x as i32)).wrapping_add(104729i32.wrapping_mul(wrap.y as i32));
+                let hash = |ix: i32, iy: i32, s: i32| p.call("hash2", vec![V::I(ix), V::I(iy), V::I(s)]).f();
+                let px = n * 1e-6;
+                let mut lift = stalk * lean;
+                lift *= (0.55 / lift.length().max(1e-6)).min(1.0);
+                let fall = -0.25 * sun;
+                let (mut first, mut second, mut shade) = ([1e9f32, 0.0, 0.0, 1.0], [1e9f32, 0.0, 0.0, 1.0], 0.0f32);
+                for j in -5..=5 {
+                    for i in -5..=5 {
+                        let at = q.floor() + Vec2::new(i as f32, j as f32);
+                        let (ix, iy) = (at.x as i32, at.y as i32);
+                        let mid = at + Vec2::new(hash(ix, iy, seed + 1), hash(ix, iy, seed + 2));
+                        let m = (mid / n + 8.0 * wrap) * beds;
+                        let there = bed.z * smoothstep(bed.x, bed.y, p.call("vnoise", vec![V::F(m.x), V::F(m.y), V::I(191)]).f());
+                        if hash(ix, iy, seed) >= there {
+                            continue;
+                        }
+                        let h = hash(ix, iy, seed + 3);
+                        let r = head * (0.7 + 0.3 * h) * up;
+                        let tall = 0.8 + 0.4 * (h * 3.7).fract();
+                        let top = mid + lift * tall;
+                        let kh = 1.0 - smoothstep(r - 0.5 * px, r + 0.5 * px, (q - top).length());
+                        let st = top - mid;
+                        let along = ((q - mid).dot(st) / st.dot(st).max(1e-6)).clamp(0.0, 1.0);
+                        let ks = (1.0 - smoothstep(0.5 * (stem - px), 0.5 * (stem + px), (q - mid - along * st).length())) * (1.0 - kh);
+                        shade = shade.max(1.0 - smoothstep(0.8 * r - px, 0.8 * r + px, (q - mid - fall * tall).length()));
+                        if kh + ks > 0.0 {
+                            let one = [mid.dot(lift), kh, ks, (0.86 + 0.28 * (h * 7.31).fract()) * (1.0 + 0.2 * (q - top).dot(sun) / r)];
+                            if one[0] < first[0] {
+                                second = first;
+                                first = one;
+                            } else if one[0] < second[0] {
+                                second = one;
+                            }
+                        }
+                    }
+                }
+                let behind = 1.0 - first[1] - first[2];
+                let (hd, sk) = (first[1] + behind * second[1], first[2] + behind * second[2]);
+                let want = [hd, sk, shade * (1.0 - hd - sk).max(0.0)];
+                for (what, g, w) in [("heads", got[0], want[0]), ("stalks", got[2], want[1]), ("shadows", got[3], want[2])] {
+                    assert!((g - w).abs() < 1e-4, "seen {lean} aslant, in the bed {bed}, the {what} at ({}, {}) are drawn {g} over the spot where the squares about it make {w}", x.x, x.y);
+                }
+            }
+            if bed != all {
+                continue;
+            }
+            let m = many.len() as f32;
+            let (cover, stalks, shaded) = (cover / m, stalks / m, shaded / m);
+            assert!((0.96 * up * up * flat..=flat).contains(&cover), "seen {lean} aslant, standing heads cover {cover} of the ground, where lying flat they cover {flat}");
+            if lean == Vec2::ZERO {
+                assert!(stalks < 1e-6, "from straight above, the stalks cover {stalks} of the ground");
+            } else {
+                assert!((0.002..0.05).contains(&stalks), "seen {lean} aslant, the stalks cover {stalks} of the ground");
+            }
+            assert!(shaded > 0.01, "seen {lean} aslant, the heads' shadows lie on {shaded} of the ground");
         }
     }
 

@@ -321,6 +321,21 @@ const FLOWER_LEAF_SHADE: vec3<f32> = vec3<f32>(0.74, 0.88, 0.64);
 // thick a bed is over all its ground, from its heart to its thinning edge.
 const FLOWER_HEAD_FILL: f32 = 0.471;
 const FLOWER_BED_THICK: f32 = 0.735;
+// How a flower stands up close (Considering 7 of Lexi's lists of 14 December), the
+// look's too: its heads no more than this many to a cell across, some 16 metres
+// apart, so that nearer than where they are drawn that far apart they grow with the
+// camera, as the trees do, and do not stay a few pixels wide; standing on stalks as
+// they grow, wholly once they are twice as wide on the screen as from afar, and
+// standing this much as wide as they lie, so that their stalks show; the stalks
+// this many of the spaces between two heads high, each a little more or less, this
+// wide, as a share of that space, and this much darker than the bed's leaves; and a
+// head's shadow on the ground this dark at the most.
+const FLOWER_HEADS_MOST: f32 = 128.0;
+const FLOWER_HEAD_UP: f32 = 0.7;
+const FLOWER_STALK: f32 = 0.8;
+const FLOWER_STEM: f32 = 0.08;
+const FLOWER_STEM_SHADE: f32 = 0.6;
+const FLOWER_SHADOW: f32 = 0.3;
 struct GroundField {
     // the map's cells across and down where it has conditions, nought where it
     // has none; how far, in cells, each cell's conditions reach ragged into its
@@ -893,6 +908,10 @@ struct Spot {
     // 0 near, rising to 1 as the view draws so far off that trees and fields
     // are too small to see one by one
     far: f32,
+    // how far along the ground, away from the camera, a point a unit above it
+    // is seen: a flower standing up close is drawn as far from its foot
+    // (`flower_heads`)
+    lean: vec2<f32>,
     // (task A) town ground: the close the spot lies in (its parcel cut three
     // times more, world::CLOSE_LEVEL), and whether that close is open ground
     // at the town's edge and not built up (world::town_ground)
@@ -1729,10 +1748,21 @@ fn water_on(wet: f32, watered: f32) -> f32 {
     return mix(wet, 1.0, watered);
 }
 
+// How a place's flower covers a spot (`flower_drifts`): how much its heads
+// cover; how thick its bed's leaves are under them; how bright the head over the
+// spot is, about its colour; how much its stalks cover, where it stands up close;
+// and how dark its heads' shadows are on the ground there.
+struct Bed {
+    heads: f32,
+    leaves: f32,
+    bright: f32,
+    stalks: f32,
+    shade: f32,
+}
+
 // How a place's `f`th flower covers a spot, where it is out on `area` of the
 // ground (its share of the kinds of ground there in its weeks, by
-// `FLOWER_DRIFTS`): how much its heads cover (x), how thick its bed's leaves
-// are under them (y), and how bright the head is there, about its colour (z).
+// `FLOWER_DRIFTS`), seen from the camera as `lean` says (`Spot::lean`).
 // It grows in beds of its own, a quarter of a cell or so across (`FLOWER_BEDS`),
 // few and small as it comes out and goes over and many and wide in the heart
 // of its weeks, with a ragged edge (the spot moved by the finer noises `fine`
@@ -1740,71 +1770,155 @@ fn water_on(wet: f32, watered: f32) -> f32 {
 // its edge, the ground showing between them (`flower_heads`), so that it reads
 // as a bed of flowers and not as a patch of ground of another colour, as the
 // drifts of the flower's colour all through did beside the toy ground's blobs
-// (Lexi 161). As many heads cover as much of the ground as before, and the
-// beds' share of it as they shrink below a pixel.
-fn flower_drifts(p: vec2<f32>, f: i32, area: f32, fine: f32, speck: f32, foot: f32) -> vec3<f32> {
+// (Lexi 161); up close its heads grow with the camera and stand on their
+// stalks, a little narrower. Lying, as many heads cover as much of the ground
+// at every distance, and the beds' share of it as they shrink below a pixel.
+fn flower_drifts(p: vec2<f32>, f: i32, area: f32, fine: f32, speck: f32, foot: f32, lean: vec2<f32>) -> Bed {
     let d = detail(FLOWER_BEDS, foot);
     let a = min(area / (FLOWER_BED_THICK * FLOWER_HEAD_FILL), 1.0);
-    var near = vec3<f32>(0.0, 0.0, 1.0);
+    var near = Bed(0.0, 0.0, 1.0, 0.0, 0.0);
     if (d > 0.0) {
-        let q = (p + 0.06 * vec2<f32>(fine, speck)) * FLOWER_BEDS;
+        // (the heads FLOWER_HEAD_PX apart, of two sizes, each twice the other, the
+        // larger going as the smaller come in as the camera nears, so that new heads
+        // come up among the old ones and none swims; nearer than where they are
+        // FLOWER_HEADS_MOST to a cell, those alone, growing with the camera, and
+        // standing up as they grow, wholly an octave nearer)
+        let fit = max(log2(1.0 / (FLOWER_HEAD_PX * max(foot, 1e-6))), log2(FLOWER_HEADS_LEAST));
+        let most = floor(log2(FLOWER_HEADS_MOST) + 0.5);
+        let lod = min(fit, most);
+        let up = clamp(fit - most, 0.0, 1.0);
+        let o = floor(lod);
+        let t = lod - o;
+        // (the bed's edge ragged with the finer noises, and drawn clean of them as the
+        // heads stand, so that each head is there or not by where its own foot is in
+        // the bed and is drawn whole)
+        let q = (p + (1.0 - up) * 0.06 * vec2<f32>(fine, speck)) * FLOWER_BEDS;
+        let lo = over_on(a);
+        let hi = over_on(0.5 * a);
         // (thick where the noise is over the line of half the beds' share, and
         // thinning from there to their edge, over the line of all of it)
-        let thick = smoothstep(over_on(a), over_on(0.5 * a), vnoise(q.x, q.y, 191 + 20 * f));
-        if (thick > 0.0) {
-            // (the heads FLOWER_HEAD_PX apart, of two sizes, each twice the other, the
-            // larger going as the smaller come in as the camera nears, so that new heads
-            // come up among the old ones and none swims)
-            let lod = max(log2(1.0 / (FLOWER_HEAD_PX * max(foot, 1e-6))), log2(FLOWER_HEADS_LEAST));
-            let o = floor(lod);
-            let t = lod - o;
-            let big = flower_heads(p, o, 300 + 40 * f, thick * (1.0 - t), foot);
-            let small = flower_heads(p, o + 1.0, 300 + 40 * f, thick * t, foot);
-            near = vec3<f32>(min(big.x + small.x, 1.0), thick, select(big.y, small.y, small.x > big.x));
+        let thick = smoothstep(lo, hi, vnoise(q.x, q.y, 191 + 20 * f));
+        // (a standing head is drawn up to a square from its foot, so a spot that far
+        // out of a bed may have one over it: the noise rises no faster than 3 a bed)
+        var reach = thick > 0.0;
+        if (up > 0.0) {
+            let c = p * FLOWER_BEDS;
+            reach = reach || vnoise(c.x, c.y, 191 + 20 * f) > lo - 3.0 * FLOWER_BEDS / exp2(o);
+        }
+        if (reach) {
+            let bed = vec3<f32>(lo, hi, 1.0 - t);
+            let big = flower_heads(p, o, 300 + 40 * f, thick * (1.0 - t), foot, lean, up, bed, 191 + 20 * f);
+            var small = vec4<f32>(0.0, 1.0, 0.0, 0.0);
+            if (t > 0.0) {
+                small = flower_heads(p, o + 1.0, 300 + 40 * f, thick * t, foot, lean, up, vec3<f32>(lo, hi, t), 191 + 20 * f);
+            }
+            near = Bed(min(big.x + small.x, 1.0), thick, select(big.y, small.y, small.x > big.x), min(big.z + small.z, 1.0), max(big.w, small.w));
         }
     }
-    return vec3<f32>(mix(area, near.x, d), mix(FLOWER_BED_THICK * a, near.y, d), near.z);
+    return Bed(mix(area, near.heads, d), mix(FLOWER_BED_THICK * a, near.leaves, d), near.bright, near.stalks * d, near.shade * d);
 }
 
 // A flower's heads, 2^o of them to a cell across, each there as far as `there`
 // says (none where it is nought, all where it is one) and the same heads
 // always, each at a spot of its own in its square of the grid, of its own
 // width and brightness, and lit on its side toward the sun as a cushion of
-// petals is: how much they cover a spot (x) and how bright the one over it is
-// (y); below a pixel, their share of the ground (`FLOWER_HEAD_FILL`
-// where all are there). The grid starts again every eight cells, so that its
-// numbers stay small enough to be exact however fine it is.
-fn flower_heads(p: vec2<f32>, o: f32, s: i32, there: f32, foot: f32) -> vec2<f32> {
+// petals is: how much they cover a spot (x), how bright the one over it is (y),
+// how much their stalks cover it (z) and how dark their shadows are on it (w);
+// below a pixel, their share of the ground (`FLOWER_HEAD_FILL` where all are
+// there). The grid starts again every eight cells, so that its numbers stay
+// small enough to be exact however fine it is.
+//
+// Up close, as far as `up` says, each stands on its stalk, `FLOWER_STALK` of a
+// square high and a little more or less, its head `FLOWER_HEAD_UP` as wide as
+// lying, and is drawn where the camera sees it,
+// `lean` along the ground from its foot for each of its height (no more than a
+// little over half a square, so that the three squares each way about the spot
+// reach every head, stalk and shadow over it: seen from low, the stalks are
+// drawn shorter); its stalk runs from its foot to it, and its shadow lies on the
+// ground a little way off its foot, away from the sun; of two over the spot, the
+// one nearer the camera is drawn over the other. A standing head is there as far
+// as its own foot is in its bed, by the noise `b` and the lines `bed` says (the
+// line of its edge, the line of its heart, and how much of the bed these heads
+// are), and not as far as the spot is, so that it is drawn whole or not at all.
+// Where it lies flat, it is as it was.
+fn flower_heads(p: vec2<f32>, o: f32, s: i32, there: f32, foot: f32, lean: vec2<f32>, up: f32, bed: vec3<f32>, b: i32) -> vec4<f32> {
     let n = exp2(o);
     let wrap = floor(p * 0.125);
     let q = (p - 8.0 * wrap) * n;
     let c = floor(q);
     let seed = s + 13 * i32(o) + 7919 * i32(wrap.x) + 104729 * i32(wrap.y);
     let px = n * foot;
-    // (a head is never wider than half its square, so only the square the spot is
-    // in and the three on the side of it nearest the spot can reach it)
-    let toward = vec2<f32>(select(1.0, -1.0, q.x - c.x < 0.5), select(1.0, -1.0, q.y - c.y < 0.5));
-    var cover = 0.0;
-    var bright = 1.0;
-    for (var j = 0; j < 2; j++) {
-        for (var i = 0; i < 2; i++) {
-            let at = c + vec2<f32>(f32(i), f32(j)) * toward;
+    let dt = detail(n, foot);
+    if (up <= 0.0) {
+        // (a head is never wider than half its square, so only the square the spot is
+        // in and the three on the side of it nearest the spot can reach it)
+        let toward = vec2<f32>(select(1.0, -1.0, q.x - c.x < 0.5), select(1.0, -1.0, q.y - c.y < 0.5));
+        var cover = 0.0;
+        var bright = 1.0;
+        for (var j = 0; j < 2; j++) {
+            for (var i = 0; i < 2; i++) {
+                let at = c + vec2<f32>(f32(i), f32(j)) * toward;
+                let ix = i32(at.x);
+                let iy = i32(at.y);
+                if (hash2(ix, iy, seed) < there) {
+                    let h = hash2(ix, iy, seed + 3);
+                    let r = FLOWER_HEAD * (0.7 + 0.3 * h);
+                    let mid = at + vec2<f32>(hash2(ix, iy, seed + 1), hash2(ix, iy, seed + 2));
+                    let k = 1.0 - smoothstep(r - 0.5 * px, r + 0.5 * px, length(q - mid));
+                    if (k > cover) {
+                        cover = k;
+                        bright = (0.86 + 0.28 * fract(h * 7.31)) * (1.0 + 0.2 * dot(q - mid, SUN_XZ) / r);
+                    }
+                }
+            }
+        }
+        return vec4<f32>(mix(there * FLOWER_HEAD_FILL, cover, dt), mix(1.0, bright, dt), 0.0, 0.0);
+    }
+    var lift = up * FLOWER_STALK * lean;
+    lift = lift * min(1.0, 0.55 / max(length(lift), 1e-6));
+    let fall = -0.25 * up * SUN_XZ;
+    let low = floor(q - 0.5 * lift) - vec2<f32>(1.0);
+    // (the two nearest the camera over the spot, each as how far from the camera
+    // its foot is along the view, how much its head and its stalk cover the spot,
+    // and how bright its head is there)
+    var first = vec4<f32>(1e9, 0.0, 0.0, 1.0);
+    var second = vec4<f32>(1e9, 0.0, 0.0, 1.0);
+    var shade = 0.0;
+    for (var j = 0; j < 3; j++) {
+        for (var i = 0; i < 3; i++) {
+            let at = low + vec2<f32>(f32(i), f32(j));
             let ix = i32(at.x);
             let iy = i32(at.y);
-            if (hash2(ix, iy, seed) < there) {
+            let mid = at + vec2<f32>(hash2(ix, iy, seed + 1), hash2(ix, iy, seed + 2));
+            let m = (mid / n + 8.0 * wrap) * FLOWER_BEDS;
+            let k = hash2(ix, iy, seed);
+            if (k < bed.z && k < bed.z * smoothstep(bed.x, bed.y, vnoise(m.x, m.y, b))) {
                 let h = hash2(ix, iy, seed + 3);
-                let r = FLOWER_HEAD * (0.7 + 0.3 * h);
-                let mid = at + vec2<f32>(hash2(ix, iy, seed + 1), hash2(ix, iy, seed + 2));
-                let k = 1.0 - smoothstep(r - 0.5 * px, r + 0.5 * px, length(q - mid));
-                if (k > cover) {
-                    cover = k;
-                    bright = (0.86 + 0.28 * fract(h * 7.31)) * (1.0 + 0.2 * dot(q - mid, SUN_XZ) / r);
+                let r = FLOWER_HEAD * (0.7 + 0.3 * h) * mix(1.0, FLOWER_HEAD_UP, up);
+                let tall = 0.8 + 0.4 * fract(h * 3.7);
+                let top = mid + lift * tall;
+                let kh = 1.0 - smoothstep(r - 0.5 * px, r + 0.5 * px, length(q - top));
+                let stem = top - mid;
+                let along = clamp(dot(q - mid, stem) / max(dot(stem, stem), 1e-6), 0.0, 1.0);
+                let ks = (1.0 - smoothstep(0.5 * (FLOWER_STEM - px), 0.5 * (FLOWER_STEM + px), length(q - mid - along * stem))) * (1.0 - kh);
+                shade = max(shade, 1.0 - smoothstep(0.8 * r - px, 0.8 * r + px, length(q - mid - fall * tall)));
+                if (kh + ks > 0.0) {
+                    let one = vec4<f32>(dot(mid, lift), kh, ks, (0.86 + 0.28 * fract(h * 7.31)) * (1.0 + 0.2 * dot(q - top, SUN_XZ) / r));
+                    if (one.x < first.x) {
+                        second = first;
+                        first = one;
+                    } else if (one.x < second.x) {
+                        second = one;
+                    }
                 }
             }
         }
     }
-    let dt = detail(n, foot);
-    return vec2<f32>(mix(there * FLOWER_HEAD_FILL, cover, dt), mix(1.0, bright, dt));
+    let behind = 1.0 - first.y - first.z;
+    let heads = first.y + behind * second.y;
+    let stalks = first.z + behind * second.z;
+    let bright = select(second.w, first.w, first.y >= behind * second.y);
+    return vec4<f32>(mix(there * FLOWER_HEAD_FILL, heads, dt), mix(1.0, bright, dt), stalks * dt, shade * max(1.0 - heads - stalks, 0.0) * dt);
 }
 
 // The year's curve through twelve months' values at a phase of the year (0
@@ -2187,6 +2301,8 @@ fn conditions_ground(cell: vec2<i32>, head: vec4<f32>, lc: vec3<f32>, sp: Spot) 
     // oaks and the buttercups between them, as many as before
     let flowers = i32(head.z);
     if (flowers > 0) {
+        // (their stalks, up close, the green of the ground's leaves, darker)
+        let stem = col * FLOWER_LEAF_SHADE * FLOWER_STEM_SHADE;
         let turn = year_turn(temp, sp.ph, now.y);
         let speck = vnoise(p.x * 23.0, p.y * 23.0, 187);
         for (var f = 0; f < FLOWERS; f++) {
@@ -2213,9 +2329,11 @@ fn conditions_ground(cell: vec2<i32>, head: vec4<f32>, lc: vec3<f32>, sp: Spot) 
             let share = min(lies * ((w[0] * b.y + w[1] * b.z + w[2] * b.w) * water.x + (w[3] * e.x + w[4] * e.y + w[5] * e.z) * water.y), 1.0);
             let out = share * weeks;
             if (out > 0.0) {
-                let fl = flower_drifts(p, f, FLOWER_DRIFTS * out, fine, speck, sp.foot);
-                col = mix(col, col * FLOWER_LEAF_SHADE, FLOWER_LEAVES * fl.y);
-                col = mix(col, a.rgb * fl.z, fl.x);
+                let fl = flower_drifts(p, f, FLOWER_DRIFTS * out, fine, speck, sp.foot, sp.lean);
+                col = mix(col, col * FLOWER_LEAF_SHADE, FLOWER_LEAVES * fl.leaves);
+                col *= 1.0 - FLOWER_SHADOW * fl.shade;
+                col = mix(col, stem, fl.stalks);
+                col = mix(col, a.rgb * fl.bright, fl.heads);
             }
         }
     }
@@ -2770,6 +2888,8 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
             sp.enclosed = 1.0 - smoothstep(-0.1, -0.01, above);
             sp.climb = smoothstep(-0.3, 0.0, above);
             sp.far = far;
+            let ray = in.world_position.xyz - view.world_position;
+            sp.lean = ray.xz / max(-ray.y, 1e-3);
             // (task A) on town ground, the close and whether it is built up:
             // a bit for each of a parcel's eight closes, in the year's texture
             // (where a parcel of open land has what it is farmed as)
