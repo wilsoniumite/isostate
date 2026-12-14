@@ -126,6 +126,16 @@ the spatial programme alone, so every mend to mining had to be made twice. Now `
 
 Pits are worked open to 300 m with the reach off, and to the era's pits with it on.
 
+**What the one table moved.** The history run reads `rules.rs`'s table, which did not change, so it does not
+move; `crust_lp` never read either table and does not move. The spatial programme moves where the two tables
+differed: a pit's plant falls from 0.03 to 0.025 h a tonne moved, and a quarry's labour from 0.05 to 0.04 h and
+its plant from 0.03 to 0.02 h, the history run's figures; every other figure, the work among them, was already
+the same. On areas 22 and 6 (`--example crust_sites`, 60 sites, the chemical step's know-how, the default
+basket), area 22's hours fall from 1.8168e6 to 1.8159e6, iron is made at 34 sites, not 35, and its own
+concentrate's share falls from 0.52 to 0.51; area 6's hours fall from 3.4188e6 to 3.4169e6, and zinc is made at
+45 sites, not 47. The area as one place is 0.06 to 0.25 per cent cheaper, whole and with each family taken away.
+`tests/crust.rs` passes as it was.
+
 ## Two choices, with their reasons
 
 **An open-pit band deeper than its era's pits is not worked at all.** The other choice was to work it as a shaft,
@@ -287,9 +297,10 @@ takes over from the cable tool. `tests/depth.rs` holds that a well's price rises
 
 ### What binds, unmet needs, and the run's time
 
-- **What binds** hardly moves. In every case the five largest rents are lithium brines and the salt pans, with
-  a rich shallow coal band among them in 1870 when the reach is on (the bituminous coal at 50 m), since the deeper
-  coal is closed.
+- **What binds** hardly moves on the generic endowment: in every case the five largest rents are mostly lithium
+  brines and the salt pans, with a rich shallow coal band among them in 1870 when the reach is on (the bituminous
+  coal at 50 m), since the deeper coal is closed. On area 22 the reach puts the bituminous coal at 50 m and 300 m
+  among the five in 1870, where with it off an oil band is there.
 - **Unmet needs**: none, in any decade, under any of the four settings, on either region.
 - **The books**: with both on, 1850 and 1950 settle in fewer than 150 rounds with the books balanced to 1e-9, and
   every ore mined in every decade lies within its reach (`tests/depth.rs`).
@@ -305,9 +316,9 @@ measured, so they were merged with it for one run, with all five switches on (`-
 p.era.carting=1 --set p.era.back=1 --set p.era.reach=1 --set p.era.drilling=1`). On the generic endowment the run
 solves every decade, the atoms balance to 3e-14 mol and no need is unmet; oil and gas are none in 1870 and 0.06
 of the energy from 1880 to 1900, almost all of it gas. The rents need more rounds (2,137 summed over the 31
-decades, against 1,373 with all off) and the recursion's books are out by up to an hour; both come with plant's
-switch, not with the reach or drilling, which together leave the books to 1e-13 and the rounds at 1,571. The run
-took 40 and 42 s of processor time, against 16 and 26 s with all off.
+decades, against 1,373 with all off), and the recursion's books are out by up to 1.0 where they otherwise close
+to 1e-13. Both come with plant's switch, not with the reach or drilling, which together leave the books to 1e-13
+and the rounds at 1,571. The run took 40 and 42 s of processor time, against 16 and 26 s with all off.
 
 ## What emerged, and what it means for the compile
 
@@ -317,7 +328,7 @@ The reason is plain and partly wrong. The reach lets oil in only when wells reac
 shallowest oil ore sits, because the deposits start oil fields at 500 m and the band's middle sets a row's depth;
 history's first oil came from wells of 20 to 170 m. Gas sits at 1,250 m for the same reason. Matter waits for the
 deep German borings of the late 1870s, taken as cable-tool wells by an estimate. So the ruler is met
-in 1870, and missed after it, for a cause in the data: matter has no shallow oil. That is a finding for the piece
+in 1870 for a cause in the data: matter has no shallow oil. That is a finding for the piece
 that owns `data/deposits.toml`, which may give oil and gas a shallow band, or for the bands themselves. No band and
 no range was moved here.
 
