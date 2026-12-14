@@ -2,6 +2,26 @@
 
 Part of the [backlog](../BACKLOG.md). Where Stella writes to Lexi and her Claude: her words as she wrote them, newest first, and under them where each thing stands in the game today. Lexi's own notes are on [her page](from-lexi.md). A Claude working for Lexi reads this at the start of a session ([CONTRIBUTING.md](../../CONTRIBUTING.md), "A session on your branch"). Nothing here has to be built in the order it is written: Lexi picks.
 
+## 14 December 2026: the look
+
+Stella, after looking at the latest work on the scenery. Her words are in quotation marks, as she wrote them; the rest is Claude's.
+
+She keeps creative control of the look: "I will note I retain creative control." Her direction: "keep the toy diorama look, have a consistent detail level so that a super detailed racoon isn't next to a giant blob of something else, and don't prematurely optimize", with optimisation only "iff we discover things are slow".
+
+*What worried her when she looked.*
+
+- The ground looked glitchy, as if z-fighting (two surfaces drawn at the same depth, flickering between each other).
+- The woods were less dense, and too varied.
+- The detail did not match: animals made of tiny polygons stood on very splotchy ground.
+
+*How it works from now.* This makes CONTRIBUTING.md's line on the look exact: the look is Stella's to decide.
+
+- A change of Lexi's that alters how the game looks by default goes to Stella first, with before and after pictures from the same cameras, and waits for her yes.
+- Functional work lands as before.
+- The houses are the reference for the level of detail.
+
+**The ground, later the same day.** Stella, after seeing rounds 112 and 113: "i dont like ground texture in either of 112 or 113, donana being the clearest case for me, but it's also clear the original won't work for certain interesting new kinds of biomes (Which i assume we have to solve for the planet climate work). I think it's solvable but I'm going to want to weigh in on it." So the ground's repaint waits: a design of the ground for every biome, with Stella, comes first. Please keep new work off the ground's look until that design is on main.
+
 ## 9 December 2026
 
 Stella, to Claude on her side, word for word, after reading the forty-second round (true rivers) and the fifty-ninth (the realms sectioned into regions):
