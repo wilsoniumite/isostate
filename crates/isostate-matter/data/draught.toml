@@ -137,24 +137,29 @@ man_labour_dollars_an_hour = 0.164
 man_labour_source = "usda-bulletin-560"
 man_labour_at = "text under Table 7: man labour 16.5 cents an hour on the New York farms; Table 7 itself, 16.40 cents"
 
-# Where the horse's fodder sits. Its grain comes from matter's own crop rows (the horse in harness, a row of stage
-# 2), so the land, the field's work and the fertiliser behind it follow each year's crops, and a share of the
-# field's own draught goes to grow the horses' oats. Its hay comes from meadow: grass mown and made, never ploughed,
-# so farmland at a stated yield and the hours of making it, not matter's hay rows, which are arable rows with a
-# plough's draught and fertiliser. (Fed through those rows the horse's hay made 1850's solve, with p.era.reach and
-# p.era.drilling on, take 270 rounds where tests/depth.rs allows 150: the potash for hay at 12 t a hectare came
-# from drilled brine wells, whose rents settled slowly. The page says so.)
+# Where the horse's fodder sits: on farmland of its own, at stated yields, with the hours of growing its oats and
+# making its hay, and the draught its oats' field takes (the horse ploughs for its own oats, so each MJ it gives
+# others costs 1 / (1 - that share) of a MJ's keep). Its grain is oats grown as matter's wheat is by plough and
+# sickle; its hay is meadow's, mown and made, never ploughed.
+#
+# Feeding it through matter's own crop rows was tried first and set aside. With grain and hay from the crop rows,
+# 1850's solve with p.era.reach and p.era.drilling on took 150 rounds (270 from cold) where tests/depth.rs allows
+# 150: the potash for hay at 12 t a hectare came from drilled brine wells whose rents crept up slowly. With grain
+# from the crop rows and hay from meadow, the linear programme of tests/plant.rs (1900, test bills, the plant of an
+# ironworks wanted) met its limit of 40,000 pivots. The page says so; the loop is matter-mended's to try again.
+[oats]
+t_ha = 1.0
+h_ha = 120.0
+h_t = 30.0
+draught_mj_ha = 300.0
+status = "estimated"
+why = "no source opened gives a yield of oats or its hours; these are living.rs's wheat by plough and sickle at a tonne a hectare (its hours a hectare, its hours a tonne and its draught a hectare), the low end of its yields, about matter's own before 1800"
+
 [meadow]
 hay_t_ha = 2.5
 making_h_t = 30.0
 status = "estimated"
 why = "no source opened gives a meadow's yield or a ton of hay's making; 2.5 t a hectare is the middle of living.rs's hay yields (1 to 12), and 30 hours a tonne is living.rs's own hours a tonne for a crop cut by sickle"
-
-# The horse gin is a row of stage 1, which has no crops, so its grain is land too, at a stated yield.
-[gin_land]
-grain_t_ha = 1.0
-status = "estimated"
-why = "stage 1 has no crops; wheat at a tonne a hectare is the low end of living.rs's table, of the size of the yields matter's own crops reach before 1800"
 
 # ------------------------------------------------------------------------------------------ the drivers
 #
