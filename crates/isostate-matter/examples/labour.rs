@@ -279,7 +279,7 @@ fn replay(e: &worlds::Setup, o: &Opts, solves: &[Solve], coal: usize, is_off: bo
         d.hours_head = ym.rows.iter().zip(&v.x).map(|(r, x)| x * r.labour).sum::<f64>() / n;
         if !is_off {
             let sp = tasks::split_with(&cx, &e.m, &of);
-            let ts = if o.era.tasks { labour::takes(&cx, &e.m).0 } else { vec![None; e.m.rows.len()] };
+            let ts = if o.era.tasks { labour::takes_from(&cx, &e.m).0 } else { vec![None; e.m.rows.len()] };
             for (r, s) in sp.iter().enumerate() {
                 let x = v.x[r];
                 if !(x > 0.0) {

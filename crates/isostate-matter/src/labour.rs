@@ -343,8 +343,28 @@ impl Take {
     }
 }
 
+/// A row's hand hours by class: its split read on the year's menu after the hand pass, held to the hours the
+/// hand pass gave it (`labour`, the hand split's sum). The two differ only where a split reads the row's own
+/// hours, which the hand pass has just set: a drawn work with no price the decade before, whose fee is read
+/// from its own cost. Where they agree to 1e-12 the split stands as it is.
+pub fn hand_hours(split: [f64; K], labour: f64) -> [f64; K] {
+    let tot: f64 = split.iter().sum();
+    if tot > 0.0 && labour.is_finite() && labour >= 0.0 && (labour - tot).abs() > 1e-12 * tot {
+        let f = labour / tot;
+        return split.map(|x| x * f);
+    }
+    split
+}
+
+/// `takes` from the menu itself: the hand pass applied to a copy first, as `era::menu_at` applies it.
+pub fn takes_from(cx: &EraCtx, base: &Menu) -> (Vec<Option<Take>>, Vec<Option<Offer>>) {
+    let mut h = base.clone();
+    crate::tasks::hand_pass(cx, &mut h);
+    takes(cx, &h)
+}
+
 /// What the machines take of every row in the context's year (None: a row the rule does not read, or
-/// one where nothing is held), on the menu after the hand pass, with the offers it priced.
+/// one where nothing is held), on the menu after the hand pass (`m`), with the offers it priced.
 pub fn takes(cx: &EraCtx, m: &Menu) -> (Vec<Option<Take>>, Vec<Option<Offer>>) {
     let rule = tasks_rule::rule();
     let table = machines::table();
@@ -371,12 +391,13 @@ pub fn takes(cx: &EraCtx, m: &Menu) -> (Vec<Option<Take>>, Vec<Option<Offer>>) {
         if ps.iter().all(|p| tasks_rule::target(p) <= 0.0) {
             continue;
         }
-        let sh: [f64; K] = std::array::from_fn(|c| s.split[c] / w);
+        let hand = hand_hours(s.split, m.rows[r].labour);
+        let sh: [f64; K] = std::array::from_fn(|c| hand[c] / w);
         let h = tasks_rule::hold(&rule, &sh, ps, qeff);
         if h.held.iter().all(|x| *x <= 0.0) {
             continue;
         }
-        let mut t = Take { hand: s.split, held: h.held, machines: Vec::new(), minders_h: 0.0, interest_h: 0.0 };
+        let mut t = Take { hand, held: h.held, machines: Vec::new(), minders_h: 0.0, interest_h: 0.0 };
         for (u, &n) in h.machines.iter().enumerate() {
             if n <= 0.0 {
                 continue;
