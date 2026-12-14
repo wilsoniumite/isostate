@@ -60,7 +60,10 @@
 //!   both the table's value and the held reading (value= in the mark) are compared.
 //!
 //! A mend found after a run is allowed only for a named reason of units or state, and each is
-//! listed below with the rows it moved and the rates before and after it. None so far.
+//! listed with the rows it moved and the rates before and after it. One was made after the first
+//! run (14 December 2026): Wikidata's standard entropy on the items of the diatomic gases (H, N,
+//! O, F) is the monatomic gas's, each equal to the NBS release's line for the atom in the gas, and
+//! so not the table's quantity even halved: those cells are not comparable (mend 1, below).
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::Write as _;
@@ -108,6 +111,8 @@ pub struct Item {
     pub snap: String,
     /// for a corrected or held row: the old value (or the held reading) and its class
     pub old: Option<(f64, Class)>,
+    /// where a mend made after the first run moved the cell: its class before the mend
+    pub pre_mend: Option<Class>,
 }
 
 /// A mineral's formula, compared by its major elements.
@@ -219,7 +224,7 @@ fn old_values(note: &str, mark: &str, cols: &HashMap<String, usize>) -> HashMap<
     let mut rest = note;
     while let Some(i) = rest.find("was ") {
         let after = &rest[i + 4..];
-        let end = after.find(|c| c == ';' || c == '(').unwrap_or(after.len());
+        let end = after.find(';').into_iter().chain(after.find(" (")).min().unwrap_or(after.len());
         let toks: Vec<&str> = after[..end].split_whitespace().collect();
         if toks.len() >= 2 && cols.contains_key(toks[0]) {
             out.insert(toks[0].to_string(), toks[1].to_string());
@@ -456,7 +461,7 @@ pub fn run(args: &[String]) -> Result<Check, String> {
                 }
                 let conv_old = |v: f64| if col == "melt_c" || col == "boil_c" { v + 273.15 } else { v };
                 let mut it = Item { file: "elements.csv", row: sym.clone(), prop: p.to_string(), src: src_codes(t.get(r, "src")), read: first_word(&mark),
-                    matter: m, source: None, class: Class::NotCovered, why: String::new(), snap: String::new(), old: None };
+                    matter: m, source: None, class: Class::NotCovered, why: String::new(), snap: String::new(), old: None, pre_mend: None };
                 let res: Option<Result<(f64, String), String>> = if p == "s298 (NBS)" {
                     nbs_el.get(&sym).map(|(l, nr)| {
                         let s: Option<f64> = nbs.get(nr, "s").parse().ok();
@@ -502,6 +507,19 @@ pub fn run(args: &[String]) -> Result<Check, String> {
                         }
                     }
                 }
+                // Mend 1, made after the first run, for a named reason of state: Wikidata's
+                // standard entropy on the items of the diatomic gases (H, N, O, F), qualified as a
+                // gas, is the monatomic gas's, not the molecule's: each equals the NBS release's
+                // line for the atom in the gas (114.71, 153.30, 161.06, 158.75 J/(mol K)). Halved,
+                // it is not the table's quantity, so the cell is not comparable.
+                if p == "s298 (WD)" && phase == "g" && DIATOMIC.contains(&sym.as_str()) && it.source.is_some() {
+                    let st = by.get(&(sym.clone(), "s298".to_string())).cloned().unwrap_or_default();
+                    if !st.is_empty() && st.iter().all(|(_, r)| wd.get(r, "state") == "Q11432") {
+                        it.pre_mend = Some(it.class);
+                        it.class = Class::NotComparable;
+                        it.why = "mend 1: the atom's gas, not the molecule's".into();
+                    }
+                }
                 items.push(it);
             }
         }
@@ -524,7 +542,7 @@ pub fn run(args: &[String]) -> Result<Check, String> {
             for p in ["dhf", "s"] {
                 let m = t.num(r, p);
                 let mut it = Item { file: "compounds.csv", row: name.clone(), prop: p.into(), src: src_codes(t.get(r, "src")), read: first_word(&mark),
-                    matter: m, source: None, class: Class::NotCovered, why: String::new(), snap: String::new(), old: None };
+                    matter: m, source: None, class: Class::NotCovered, why: String::new(), snap: String::new(), old: None, pre_mend: None };
                 if let Some((l, nr)) = pick.get(&name) {
                     it.snap = format!("nbs.csv:{l}");
                     match nbs.get(nr, p).parse::<f64>() {
@@ -564,7 +582,7 @@ pub fn run(args: &[String]) -> Result<Check, String> {
             for p in ["density", "mohs"] {
                 let m = mt.num(r, p);
                 let mut it = Item { file: "minerals.csv", row: name.clone(), prop: p.into(), src: src_codes(mt.get(r, "src")), read: first_word(&mark),
-                    matter: m, source: None, class: Class::NotCovered, why: String::new(), snap: String::new(), old: None };
+                    matter: m, source: None, class: Class::NotCovered, why: String::new(), snap: String::new(), old: None, pre_mend: None };
                 if let Some(st) = by.get(&(name.clone(), p.to_string())) {
                     let mut vals: Vec<(f64, usize, Option<(f64, f64)>)> = st.iter().filter_map(|(l, x)| {
                         let v: f64 = wd.get(x, "value").parse().ok()?;
@@ -640,10 +658,10 @@ pub fn run(args: &[String]) -> Result<Check, String> {
             let olds = old_values("", &mark, &t.cols);
             let src = src_codes(t.get(r, "src"));
             items.push(Item { file: "prices.csv", row: sym.clone(), prop: "p1750".into(), src: src.clone(), read: first_word(&mark),
-                matter: t.num(r, "p1750"), source: None, class: Class::NotCovered, why: "1750 is not in DS 140".into(), snap: String::new(), old: None });
+                matter: t.num(r, "p1750"), source: None, class: Class::NotCovered, why: "1750 is not in DS 140".into(), snap: String::new(), old: None, pre_mend: None });
             let m = t.num(r, "p1900");
             let mut it = Item { file: "prices.csv", row: sym.clone(), prop: "p1900".into(), src, read: first_word(&mark),
-                matter: m, source: None, class: Class::NotCovered, why: String::new(), snap: String::new(), old: None };
+                matter: m, source: None, class: Class::NotCovered, why: String::new(), snap: String::new(), old: None, pre_mend: None };
             if let (Some((v, l)), Some(pig)) = (val.get(&sym), pig) {
                 it.snap = format!("ds140.csv:{l}");
                 let s = v / pig;
@@ -719,10 +737,10 @@ pub fn run(args: &[String]) -> Result<Check, String> {
             let key = d.name.replace(',', ";");
             let hit = by.get(&key);
             let mut ton = Item { file: "deposits.toml", row: d.name.clone(), prop: "tonnage_mt".into(), src: src.clone(), read: first_word(&mark),
-                matter: Some(d.tonnage_mt), source: None, class: Class::NotCovered, why: String::new(), snap: String::new(), old: None };
+                matter: Some(d.tonnage_mt), source: None, class: Class::NotCovered, why: String::new(), snap: String::new(), old: None, pre_mend: None };
             let grade_m = grade_of(&d.minerals, &min_formula, &el, &d.element);
             let mut gr = Item { file: "deposits.toml", row: d.name.clone(), prop: "grade".into(), src, read: first_word(&mark),
-                matter: None, source: None, class: Class::NotCovered, why: String::new(), snap: String::new(), old: None };
+                matter: None, source: None, class: Class::NotCovered, why: String::new(), snap: String::new(), old: None, pre_mend: None };
             if let Some((l, r)) = hit {
                 let snap = format!("ofr93_280.csv:{l}");
                 ton.snap = snap.clone();
@@ -926,7 +944,31 @@ pub fn run(args: &[String]) -> Result<Check, String> {
     for ((k, why), n) in &nc {
         let _ = writeln!(t, "- {k}: {why}: {n}");
     }
-    let _ = writeln!(t, "\n## Mends made after the first run\n\nNone.");
+    let _ = writeln!(t, "\n## Mends made after the first run\n");
+    let moved: Vec<&Item> = items.iter().filter(|i| i.pre_mend.is_some()).collect();
+    if moved.is_empty() {
+        let _ = writeln!(t, "None.");
+    } else {
+        let _ = writeln!(t, "Mend 1 (a reason of state): Wikidata's entropy of the diatomic gases is the atom's gas's, so those cells are not comparable. The cells it moved:\n");
+        for i in &moved {
+            let _ = writeln!(t, "- {} {} {}: table {} (per atom), Wikidata halved {}: {:?} before, {:?} after", i.file, i.row, i.prop, g(i.matter), g(i.source), i.pre_mend.unwrap(), i.class);
+        }
+        let props: BTreeSet<(&str, &str)> = moved.iter().map(|i| (i.file, i.prop.as_str())).collect();
+        for (f, p) in props {
+            let mut before = Counts::default();
+            let mut after = Counts::default();
+            for i in items.iter().filter(|i| i.file == f && i.prop == p) {
+                before.add(i.pre_mend.unwrap_or(i.class));
+                after.add(i.class);
+            }
+            let _ = writeln!(t, "\n{}\n{}\n{}", table_head("before and after"), before.line(&format!("{f} {p}, before")), after.line(&format!("{f} {p}, after")));
+        }
+        let mut before = Counts::default();
+        for i in &items {
+            before.add(i.pre_mend.unwrap_or(i.class));
+        }
+        let _ = writeln!(t, "{}\n{}", before.line("all five, before"), all.line("all five, after"));
+    }
 
     if let Some(dir) = &out_dir {
         std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
@@ -978,7 +1020,7 @@ fn picture(by: &BTreeMap<(usize, String), Counts>) -> Image {
         }
         im.text(lw + bw + 6, y + 8, &format!("{}", c.cells), 2, ink);
     }
-    im.text(16, h - 40, "EACH BAR IS ONE PROPERTY OF ONE TABLE, ITS ROWS END TO END; THE NUMBER IS THE TABLE'S ROWS", 2, ink);
+    im.text(16, h - 40, "EACH BAR IS ONE PROPERTY OF ONE TABLE - THE NUMBER AT ITS END IS THE TABLE'S ROWS", 2, ink);
     im
 }
 
