@@ -34,7 +34,7 @@ fn same_bits(a: &[f64], b: &[f64]) -> bool {
 fn the_old_rule_keeps_its_numbers() {
     let b = bench::build("s1-4types", &bench::island_world());
     let st = step_programme(&b, "1900", 1.0);
-    assert_eq!((st.problem.demand.len(), st.problem.cap.len(), st.problem.cost.len()), (136, 33, 390));
+    assert_eq!((st.problem.demand.len(), st.problem.cap.len(), st.problem.cost.len()), (136, 33, 393));
     let sol = &st.solution;
     let mk = bench_market::run(&st.problem, &st.main, &sol.prices, sol.objective, 0.5, 0.0, true, 40);
     assert_eq!(mk.rounds, 40);

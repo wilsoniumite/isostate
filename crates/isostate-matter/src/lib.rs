@@ -235,6 +235,7 @@ pub mod machines;
 pub mod templates;
 pub mod carriage;
 pub mod needs;
+pub mod draught;
 
 // stage 2s: the crust from the planet (docs/designs/matter-crust.md): deposits laid from the game's
 // planet, the played area's sites, haulage between them, and the programme of where works stand

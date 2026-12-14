@@ -247,6 +247,15 @@ impl<'a> Builder<'a> {
     pub fn work(&mut self) -> usize {
         self.push("work".into(), Good { name: "work".into(), kind: Kind::Work, atoms: vec![] })
     }
+    /// Work given by something that walks or rides along, for what moves or works the field (draught.rs);
+    /// `work` is power at a shaft.
+    pub fn draught(&mut self) -> usize {
+        self.push("draught".into(), Good { name: "draught".into(), kind: Kind::Work, atoms: vec![] })
+    }
+    /// Work from steam raised aboard an engine that moves: the train, the steamship, the traction engine.
+    pub fn steam_aboard(&mut self) -> usize {
+        self.push("steam_aboard".into(), Good { name: "steam aboard".into(), kind: Kind::Work, atoms: vec![] })
+    }
     pub fn elec(&mut self) -> usize {
         self.push("electricity".into(), Good { name: "electricity".into(), kind: Kind::Electricity, atoms: vec![] })
     }
@@ -447,11 +456,15 @@ pub fn energy_rows(b: &mut Builder) {
     // (the sky gives air: its atoms come from no input, the one exception to the books, by design)
     let water = b.water();
     b.add(Row { class: "free", name: "draw water".into(), ins: vec![], outs: vec![(water, 1.0)], waste: vec![], labour: 0.0, plant: 0.0, sites: vec![], req: Req::default(), main: water });
-    // a man's work: 75 W kept up, 0.27 MJ an hour
-    b.add(Row { class: "work", name: "a man's work".into(), ins: vec![], outs: vec![(work, 1.0)], waste: vec![], labour: 1.0 / 0.27, plant: 0.0, sites: vec![], req: Req::default(), main: work });
-    // a horse's: 750 W, 2.7 MJ an hour, a driver's third of an hour, and a hectare's fodder for 2,000 hours
+    // work here is power at a shaft, for what stands; what moves or works the field takes draught (draught.rs)
+    // a man's work at a crank or capstan: 75 W kept up, 0.27 MJ an hour (data/draught.toml says why it is kept)
+    let man_mj_h = crate::draught::table().man_at_a_shaft.watts * 3600.0 / 1e6;
+    b.add(Row { class: "work", name: "a man's work".into(), ins: vec![], outs: vec![(work, 1.0)], waste: vec![], labour: 1.0 / man_mj_h, plant: 0.0, sites: vec![], req: Req::default(), main: work });
+    // a horse's work is the horse gin, walking round: 1.46 MJ an hour, the year's care and costs over the 1,020
+    // hours it works, fed from farmland of its own, its oats grown and its hay made: data/draught.toml
     let farm = b.m.add_site("farmland", Some(d.world.land_km2 * 100.0 * 0.1), "ha a year");
-    b.add(Row { class: "work", name: "a horse's work".into(), ins: vec![], outs: vec![(work, 1.0)], waste: vec![], labour: 0.3 / 2.7, plant: 0.02, sites: vec![(farm, 1.0 / (2.7 * 2000.0))], req: Req::default(), main: work });
+    let (gl, gp, gland) = crate::draught::gin();
+    b.add(Row { class: "work", name: "a horse's work".into(), ins: vec![], outs: vec![(work, 1.0)], waste: vec![], labour: gl, plant: gp, sites: vec![(farm, gland)], req: Req::default(), main: work });
     // falling water: a wheel takes 0.6 of the fall's work, a turbine 0.9; tending and the dam's plant
     let hydro = b.m.add_site("falling water", Some(d.world.land_km2 * 1e6 * 0.3 * 100.0 * 0.3), "t m a year");
     for (eta, name, keys) in [(0.6, "a water wheel", vec![]), (0.9, "a water turbine", vec!["turbine"])] {

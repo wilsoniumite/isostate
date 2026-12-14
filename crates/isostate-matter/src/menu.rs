@@ -122,6 +122,17 @@ impl Row {
     }
 }
 
+/// What `Menu::rekey` found.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Rekeyed {
+    /// rows the map did not file under their own key, by index
+    pub moved: Vec<usize>,
+    /// entries of the old map that named a row under a key no longer its own
+    pub stale: usize,
+    /// pairs of rows that share a key: (the row filed, the later row)
+    pub shared: Vec<(usize, usize)>,
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Menu {
     pub goods: Vec<Good>,
@@ -158,8 +169,51 @@ impl Menu {
         i
     }
 
-    /// Add a row unless one with the same class, inputs, outputs and requirements is there. The row
-    /// is scaled to its stated size first (see the module's head).
+    /// A row's key: what makes two rows one. It is everything a solve reads: the class, the inputs and
+    /// outputs, the labour, the plant and the sites, each rounded to 1e-9, and the requirements (the keys,
+    /// the heat to a tenth of a degree, the engine, the depth and how it is dug). It leaves out the name, the
+    /// main output and the waste, which no solve reads: the first two label a row, and its waste follows from
+    /// its inputs and outputs by the atoms' books. Two rows alike in all of it are one process written twice,
+    /// and are kept once, since the run's logit (`history::shares`) weighs each row once.
+    pub fn row_key(r: &Row) -> String {
+        let q = |x: f64| (x * 1e9).round() as i64;
+        let list = |l: &[(usize, f64)]| l.iter().map(|x| (x.0, q(x.1))).collect::<Vec<_>>();
+        format!("{}|{:?}|{:?}|{:?}|{:?}|{}|{}|{:?}|{}|{}|{:?}", r.class, list(&r.ins), list(&r.outs), r.req.keys, (r.req.t_c * 10.0).round() as i64,
+            q(r.labour), q(r.plant), list(&r.sites), q(r.req.engine), q(r.req.depth_m), r.req.dug)
+    }
+
+    /// The row filed under a key, if any.
+    pub fn keyed(&self, key: &str) -> Option<usize> {
+        self.row_keys.get(key).copied()
+    }
+
+    /// File every row again under its key as it now is. A row changed in place after `add_row` (stage 1's
+    /// burn rows take their hours so; carting lays its lead and drilling its method on rows already
+    /// filed) keeps its old key in the map until this is called, and a later `add_row` with that old key
+    /// would be given the changed row. Returns the rows whose key moved (a row the map did not file under
+    /// its own key, or not at all), the entries that named a row under a key no longer its own, and any
+    /// pairs of rows that now share a key: of such a pair the first is filed, and no row is removed.
+    pub fn rekey(&mut self) -> Rekeyed {
+        let mut out = Rekeyed::default();
+        let mut keys: HashMap<String, usize> = HashMap::with_capacity(self.rows.len());
+        for (i, r) in self.rows.iter().enumerate() {
+            let k = Menu::row_key(r);
+            if self.row_keys.get(&k) != Some(&i) {
+                out.moved.push(i);
+            }
+            if let Some(&j) = keys.get(&k) {
+                out.shared.push((j, i));
+            } else {
+                keys.insert(k, i);
+            }
+        }
+        out.stale = self.row_keys.iter().filter(|(k, i)| keys.get(*k) != Some(*i)).count();
+        self.row_keys = keys;
+        out
+    }
+
+    /// Add a row unless one with the same key (`Menu::row_key`) is there, and return its index, or the
+    /// index of the row already there. The row is scaled to its stated size first (see the module's head).
     pub fn add_row(&mut self, mut r: Row) -> Option<usize> {
         let mass = |list: &[(usize, f64)], goods: &[Good]| -> f64 {
             list.iter().filter(|x| !goods[x.0].is_energy()).map(|x| x.1).sum::<f64>()
@@ -188,8 +242,7 @@ impl Menu {
         if r.outs.is_empty() || r.ins.iter().chain(&r.outs).any(|x| !x.1.is_finite()) {
             return None;
         }
-        let key = format!("{}|{:?}|{:?}|{:?}|{:?}", r.class, r.ins.iter().map(|x| (x.0, (x.1 * 1e9).round() as i64)).collect::<Vec<_>>(),
-            r.outs.iter().map(|x| (x.0, (x.1 * 1e9).round() as i64)).collect::<Vec<_>>(), r.req.keys, (r.req.t_c * 10.0).round() as i64);
+        let key = Menu::row_key(&r);
         if let Some(&i) = self.row_keys.get(&key) {
             return Some(i);
         }

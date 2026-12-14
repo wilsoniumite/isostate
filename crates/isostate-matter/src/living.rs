@@ -139,10 +139,13 @@ pub fn write(c: &mut Ctx) {
     // ---- crops
     let grain = nat(c, "grain", "grain (wheat)", &[("C6H10O5", 0.83), ("C5H9NO2", 0.13), ("K2O", 0.006), ("P2O5", 0.008)]);
     let grass = nat(c, "grass", "hay and grass (dry)", &[("C6H10O5", 0.85), ("C5H9NO2", 0.12), ("K2O", 0.015), ("P2O5", 0.005)]);
-    let methods: [(&str, f64, f64, f64, Vec<&str>); 3] = [
-        ("plough and sickle", 120.0, 30.0, 300.0, vec![]),
-        ("reaper and thresher", 50.0, 6.0, 400.0, vec!["reaper"]),
-        ("tractor and combine", 10.0, 1.0, 800.0, vec!["tractor"]),
+    // the field's work moves: the plough and the reaper are drawn (draught, from a man, a horse or a traction
+    // engine), the tractor carries its own engine (prod:work:ic): draught.rs
+    let (draught, _, work_ic) = crate::draught::write(c);
+    let methods: [(&str, f64, f64, f64, usize, Vec<&str>); 3] = [
+        ("plough and sickle", 120.0, 30.0, 300.0, draught, vec![]),
+        ("reaper and thresher", 50.0, 6.0, 400.0, draught, vec!["reaper"]),
+        ("tractor and combine", 10.0, 1.0, 800.0, work_ic, vec!["tractor"]),
     ];
     let fibre = |c: &Ctx, s: &str| c.p.mat(s).map(|m| m.good);
     let mut crops: Vec<(&str, usize, Vec<f64>, (f64, f64, f64), f64, f64)> = vec![
@@ -164,7 +167,7 @@ pub fn write(c: &mut Ctx) {
             // the old landraces lodge and the old farmer knew no nutrients: above 1.5 t a hectare wants the
             // science of plant nutrition (stated as the superphosphate key, 1850), above 3.5 the short-strawed wheats
             let old_limit = name == "wheat" && y > 1.5;
-            for (mname, h_ha, h_t, w_ha, mkeys) in &methods {
+            for (mname, h_ha, h_t, w_ha, mover, mkeys) in &methods {
                 let mut keys: Vec<&str> = mkeys.clone();
                 if old_limit {
                     keys.push("superphosphate");
@@ -198,7 +201,7 @@ pub fn write(c: &mut Ctx) {
                     }
                 };
                 ins.extend(extra_in);
-                ins.push((work, w_ha * df));
+                ins.push((*mover, w_ha * df));
                 let lab = h_ha + (h_t + extra) * y;
                 c.make("crop", format!("{name} at {y} t a hectare by {mname}"), ins, vec![(good, kg)], h(lab), vec![], req(&keys), None);
             }
@@ -214,6 +217,7 @@ pub fn write(c: &mut Ctx) {
     for (s, m3_ha, rho) in [("softwood", 8.0, 450.0), ("hardwood", 4.0, 700.0)] {
         if let Some(g) = fibre(c, s) {
             // felled, then sawn: by hand in a saw pit (20 hours a cubic metre) or in a mill (3 hours and 100 MJ)
+            // (the 100 MJ is the saw's, which stands, so power at a shaft; the felling is in the hours: draught.rs)
             c.nature("forest", format!("grow, fell and pit-saw {s}"), vec![(g, rho)], h(20.0 + 4.0), vec![(forest, 1.0 / m3_ha)], Req::default());
             c.nature_with("forest", format!("grow, fell and mill-saw {s}"), vec![(work, 100.0)], vec![(g, rho)], h(3.0 + 4.0), vec![(forest, 1.0 / m3_ha)], req(&["steam_engine"]));
         }

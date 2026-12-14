@@ -43,6 +43,8 @@ pub const KEYS: &[(&str, &str, i32)] = &[
     ("spring_pole", "a well drilled by a bit on a spring pole, kicked down by a man's leg", 1806),
     ("cable_tool", "a well drilled by heavy tools dropped on a rope, lifted by an engine", 1859),
     ("rotary", "a well drilled by a turning bit, its cuttings washed up by mud", 1901),
+    // matter-draught's: an engine that moves on road and field (data/draught.toml)
+    ("traction_engine", "the steam traction engine on road and field, and ploughing by steam with a cable", 1859),
 ];
 
 #[derive(Clone, Debug)]
