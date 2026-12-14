@@ -747,6 +747,18 @@ fn lay_link(st: &mut State, l: usize, year: i16, lp: f32, radius: Option<f32>, b
         bk.price(&mut fd, a, b);
     }
     let g = need_grade(st, &fd, a, ka, b, kb, bank.as_ref());
+    if let (Some(bk), Some(_)) = (&bank, std::env::var_os("ISOSTATE_RAIL_LADDER")) {
+        // the trade, for the measure: the straight piece pinned at the ruling grade and at the
+        // grade chosen, and the ruling price at each
+        let lf = st.world.landform.as_deref().expect("the new land");
+        let land = OnLand { lf, w: st.world.W, h: st.world.H };
+        let range = fd.levels();
+        let range = (range.0.min(ka).min(kb), range.1.max(ka).max(kb));
+        let ruling = crate::railways::RULING as f32;
+        let len = (b.0 - a.0).hypot(b.1 - a.1) * CELL_M;
+        let (at_r, at_g) = (fd.pinned(&land, a, ka, b, kb, ruling, range, f32::INFINITY), fd.pinned(&land, a, ka, b, kb, g, range, f32::INFINITY));
+        eprintln!("rail_ladder {l} {year} working {:.4} g {g:.5} pinned_ruling {at_r:.1} pinned_g {at_g:.1} price_g {:.2}", bk.working, ruling_price(bk.working, g, len));
+    }
     if let Some(bs) = fd.card.build.as_mut() {
         bs.g = g;
     }
