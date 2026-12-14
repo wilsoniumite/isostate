@@ -516,10 +516,25 @@ pub enum Form {
     /// arched over its rump, red-brown, its muzzle darker and its ears small and round; the
     /// bucks' antlers short spikes back over the head
     Pudu,
+    /// the greylag goose (Anser anser) of the lakes, the marshes and the fields of Europe and
+    /// central Asia, the farmyard goose's wild stock: large and grey-brown all over, its folded
+    /// wing darker over a white line along its flank, paler beneath and white under its tail; its
+    /// thick bill orange and its legs pink
+    Greylag,
+    /// the Canada goose (Branta canadensis) of North America's lakes, rivers and fields (and
+    /// Britain's, brought from there): the largest of the geese, brown above and pale on the
+    /// breast, white under its tail and its short tail black; its long neck and its head black,
+    /// a white chinstrap across its cheeks; its bill and legs black
+    CanadaGoose,
+    /// the swan goose (Anser cygnoides) of the lakes and rivers of Mongolia and the Amur, the
+    /// Chinese farmyard goose's wild stock: large and brown, its long slender neck dark brown down
+    /// the back from its crown and pale fawn in front, its breast pale buff; its long bill black
+    /// and its legs orange
+    SwanGoose,
 }
 
 impl Form {
-    pub const ALL: [Form; 99] = [
+    pub const ALL: [Form; 102] = [
         Form::Moose,
         Form::RoeDeer,
         Form::Fox,
@@ -619,6 +634,9 @@ impl Form {
         Form::BrownLemur,
         Form::Huemul,
         Form::Pudu,
+        Form::Greylag,
+        Form::CanadaGoose,
+        Form::SwanGoose,
     ];
 
     pub fn name(self) -> &'static str {
@@ -722,6 +740,9 @@ impl Form {
             Form::BrownLemur => "brown lemur",
             Form::Huemul => "huemul",
             Form::Pudu => "pudú",
+            Form::Greylag => "greylag goose",
+            Form::CanadaGoose => "Canada goose",
+            Form::SwanGoose => "swan goose",
         }
     }
 
@@ -916,6 +937,11 @@ impl Form {
                 Form::BrownLemur => 0.0183,
                 Form::Huemul => 0.026,
                 Form::Pudu => 0.0124,
+                // (the barnacle goose's at their sizes, the swan goose's long neck and bill
+                // reaching a little further forward)
+                Form::Greylag => 0.0116 * GREYLAG,
+                Form::CanadaGoose => 0.0118 * CANADA_GOOSE,
+                Form::SwanGoose => 0.0125 * SWAN_GOOSE,
             }
     }
 }
@@ -2993,6 +3019,73 @@ pub fn animal(solid: &mut MeshBuf, site: &Site, a: &Animal, pal: &Palette) {
                 b.lump(head.at(-0.2, 0.0005, 0.0), head.at(0.5, 0.0005, 0.0), 0.0017, 0.0012, black);
             }
         }
+        Form::Greylag | Form::CanadaGoose | Form::SwanGoose => {
+            let young = a.size < YOUNG;
+            // the barnacle goose's body at its own size, its neck and its bill the longer against
+            // the barnacle goose's; its back's colour, and its marks', a gosling's dull, greyed
+            // toward its back
+            let (big, neck, bill_len, back) = match a.form {
+                Form::Greylag => (GREYLAG, 1.05, 1.0, var(*f.greylag)),
+                Form::CanadaGoose => (CANADA_GOOSE, 1.2, 0.9, var(*f.canada_goose)),
+                _ => (SWAN_GOOSE, 1.35, 1.3, var(*f.swan_goose)),
+            };
+            let dull = |c: Rgba| if young { mix(c, back, 0.5) } else { c };
+            let white = dull(*f.goose_white);
+            // its breast's colour, its neck's in front and behind, its head's, its crown's, its
+            // tail's, its bill's and its legs'
+            let (breast, fore, hind, face, crown, tail, bill, legs) = match a.form {
+                Form::Greylag => {
+                    let grey = shade(back, 0.92);
+                    (*f.greylag_pale, grey, grey, grey, grey, shade(back, 0.8), *f.greylag_bill, *f.greylag_legs)
+                }
+                Form::CanadaGoose => {
+                    let black = dull(*f.canada_goose_black);
+                    (*f.canada_goose_pale, black, black, black, black, *f.canada_goose_black, *f.canada_goose_black, *f.canada_goose_black)
+                }
+                _ => {
+                    let (pale, dark) = (dull(*f.swan_goose_neck), dull(*f.swan_goose_dark));
+                    (*f.swan_goose_pale, pale, dark, pale, dark, shade(back, 0.8), *f.swan_goose_bill, *f.swan_goose_legs)
+                }
+            };
+            b.s *= big;
+            // two legs, the near one forward in a step
+            for (z, sign) in [(0.0007, 1.0), (-0.0007, -1.0)] {
+                b.limb(v(0.0, 0.0026, z), v(0.0002 + 0.001 * step * sign, -0.0006, z * 1.2), 0.0013, 0.0013, legs);
+            }
+            // the body, level, its folded wing darker along its side (the white line along the
+            // flank's edge under it finer than the far view draws); pale beneath, white under the
+            // tail, and the short tail
+            let trunk = Trunk { from: v(-0.0031, 0.0033, 0.0), to: v(0.002, 0.0032, 0.0), a: [0.0022, 0.0018], b: [0.0023, 0.0023] };
+            b.trunk(&trunk, back);
+            for side in [1.0, -1.0] {
+                b.mark(trunk.side(side, patch([0.06, 0.7], [-0.2, 0.85])), shade(back, 0.82));
+            }
+            b.lump(v(-0.0024, 0.0023, 0.0), v(0.0012, 0.0023, 0.0), 0.0021, 0.0014, breast);
+            b.lump(v(-0.004, 0.003, 0.0), v(-0.0025, 0.0029, 0.0), 0.0017, 0.0017, white);
+            if !young {
+                b.taper(v(-0.003, 0.0038, 0.0), v(-0.0047, 0.004, 0.0), [0.0016, 0.0013], [0.0014, 0.0013], tail);
+            }
+            // the breast, and the long neck up to watch or out and down to graze, its front's
+            // colour and its back's (the swan goose's dark down the back of its neck)
+            b.lump(v(0.0011, 0.0031, 0.0), v(0.0025, 0.0033, 0.0), 0.0022, 0.0022, breast);
+            let foot = v(0.0018, 0.0038, 0.0);
+            let head = Head::between([foot + v(0.002, 0.0045, 0.0) * neck, v(0.0018 + 0.0033 * neck, 0.001, 0.0)], [-0.1, -1.3], 0.0022, h);
+            b.limb(foot, head.at(0.2, -0.0001, 0.0), 0.0012, 0.0013, fore);
+            if hind != fore {
+                b.limb(foot + v(-0.0005, 0.0003, 0.0), head.at(0.05, 0.0004, 0.0), 0.0011, 0.001, hind);
+            }
+            // the head, its crown (the swan goose's dark), the Canada goose's white chinstrap
+            // across its cheeks and under its chin, and the bill: the greylag's thick and orange,
+            // the Canada goose's black, the swan goose's long and black
+            b.taper(head.at(-0.1, 0.0, 0.0), head.at(0.85, -0.0001, 0.0), [0.0016, 0.0018], [0.0016, 0.0015], face);
+            if crown != face {
+                b.lump(head.at(-0.2, 0.0005, 0.0), head.at(0.5, 0.0005, 0.0), 0.0017, 0.0012, crown);
+            }
+            if a.form == Form::CanadaGoose && !young {
+                b.lump(head.at(0.05, -0.0006, 0.0), head.at(0.5, -0.0007, 0.0), 0.0019, 0.001, white);
+            }
+            b.spike(head.at(0.6, -0.0003, 0.0), head.at(0.85 + 0.45 * bill_len, -0.0005, 0.0), [0.0013, 0.0013], bill);
+        }
         Form::Gaur => {
             let young = a.size < YOUNG;
             let bull = a.male && !young;
@@ -4285,6 +4378,18 @@ pub fn animal(solid: &mut MeshBuf, site: &Site, a: &Animal, pal: &Palette) {
 /// than its kind's drawing draws its finest parts the thicker for it.
 const FINE: f32 = 0.00095;
 
+/// How large the greylag goose is drawn against the barnacle goose: some 75 to 90 cm long against
+/// its 58 to 70.
+const GREYLAG: f32 = 1.2;
+
+/// How large the Canada goose is drawn against the barnacle goose: some 90 to 110 cm long, the
+/// large birds of the lakes and the parks of the north-east, the plains and Britain.
+const CANADA_GOOSE: f32 = 1.42;
+
+/// How large the swan goose is drawn against the barnacle goose: some 80 to 95 cm long, much of
+/// it its neck, its body no larger than the greylag's.
+const SWAN_GOOSE: f32 = 1.18;
+
 /// How large the sandhill crane is drawn against the common crane: some 0.8 to 1.2 m tall against
 /// its 1.0 to 1.3.
 const SANDHILL: f32 = 0.9;
@@ -4914,6 +5019,10 @@ mod tests {
                 Form::BrownLemur => (0.011..0.016, 0.024..0.032),
                 Form::Huemul => (0.033..0.044, 0.035..0.046),
                 Form::Pudu => (0.014..0.02, 0.016..0.022),
+                // the geese of the lakes and the fields, their necks up: the Canada goose the largest
+                Form::Greylag => (0.0145..0.0195, 0.018..0.024),
+                Form::CanadaGoose => (0.019..0.024, 0.022..0.028),
+                Form::SwanGoose => (0.017..0.022, 0.019..0.025),
             };
             assert!(tall.contains(&hi), "{form:?} stands {hi} high");
             assert!(length.contains(&long), "{form:?} is {long} long");
@@ -5048,6 +5157,12 @@ mod tests {
         assert!(height(Form::ArcticFox) < 0.85 * height(Form::Fox) && length(Form::ArcticFox) < 0.9 * length(Form::Fox));
         assert!((height(Form::BarnacleGoose) / height(Form::ArcticFox) - 1.0).abs() < 0.1 && length(Form::BarnacleGoose) < 0.6 * length(Form::ArcticFox));
         assert!(height(Form::Ptarmigan) < height(Form::Rabbit));
+        // the geese of the lakes and the fields: the greylag taller than the barnacle goose by a
+        // sixth and longer by a fifth, the Canada goose taller than the greylag by a fifth, and the
+        // swan goose, its neck long, taller than the greylag and about as long
+        assert!(height(Form::Greylag) > 1.15 * height(Form::BarnacleGoose) && length(Form::Greylag) > 1.2 * length(Form::BarnacleGoose));
+        assert!(height(Form::CanadaGoose) > 1.2 * height(Form::Greylag) && length(Form::CanadaGoose) > 1.15 * length(Form::Greylag));
+        assert!(height(Form::SwanGoose) > 1.1 * height(Form::Greylag) && (length(Form::SwanGoose) / length(Form::Greylag) - 1.0).abs() < 0.1);
         // Tadoba's: the sambar's hind as tall and as long as the maral's, her stag lower with his
         // shorter antlers; the gaur's cow taller than the buffalo by a fifth and about as long, her
         // bull an eighth again as large; the sloth bear about as tall as the wild boar and lower

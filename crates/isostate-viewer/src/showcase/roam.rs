@@ -197,6 +197,8 @@ fn ways(form: Form) -> (f32, f32) {
         Form::BrownLemur => (4.0, 0.7),
         Form::Huemul => (5.0, 0.45),
         Form::Pudu => (4.0, 0.5),
+        // a flock grazing slowly over the meadows and the fields by the water, a step and a bite
+        Form::Greylag | Form::CanadaGoose | Form::SwanGoose => (3.0, 0.6),
     }
 }
 
