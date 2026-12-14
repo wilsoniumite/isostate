@@ -4,10 +4,10 @@
 //! Rust's own `f64::sin`, `exp`, `powf` and the like call the system's maths
 //! library (Microsoft's on Windows, glibc on Linux, Apple's on the Mac), and
 //! each rounds the last digit its own way. A planet is made by millions of
-//! such calls, each fed by the last, so until 0.4.2 the same planet number was
-//! a different world on each system (0.4.0's planet 7 differed from its 80th
-//! byte). Every function here is the pure-Rust `libm` crate's instead, which is
-//! the same code, giving the same bits, everywhere.
+//! such calls, each fed by the last, so until 14 December 2026 the same
+//! planet number was a different world on each system (0.4.0's planet 7
+//! differed from its 80th byte). Every function here is the pure-Rust `libm`
+//! crate's instead, which is the same code, giving the same bits, everywhere.
 //!
 //! Every such call in this crate goes through here, and in the core's making
 //! of an area from a planet (`globeland`): the test `tests/same_maths.rs`
@@ -16,8 +16,8 @@
 //! `round`, `min`, `max`, `rem_euclid`, `to_radians` and `to_degrees` are
 //! exact, or one multiplication, by the IEEE standard on every system.
 //!
-//! Each `f64` function has its `f32` twin, named with an `f` after it, as
-//! `libm` names them.
+//! The planet's maths is all in `f64`; a call in `f32` would want `libm`'s
+//! `f32` functions (`libm::sinf` and the like) added here.
 
 #[inline]
 pub fn sin(x: f64) -> f64 {
@@ -109,59 +109,6 @@ pub fn hypot(x: f64, y: f64) -> f64 {
     libm::hypot(x, y)
 }
 
-#[inline]
-pub fn sinf(x: f32) -> f32 {
-    libm::sinf(x)
-}
-#[inline]
-pub fn cosf(x: f32) -> f32 {
-    libm::cosf(x)
-}
-#[inline]
-pub fn tanf(x: f32) -> f32 {
-    libm::tanf(x)
-}
-#[inline]
-pub fn asinf(x: f32) -> f32 {
-    libm::asinf(x)
-}
-#[inline]
-pub fn atan2f(y: f32, x: f32) -> f32 {
-    libm::atan2f(y, x)
-}
-#[inline]
-pub fn expf(x: f32) -> f32 {
-    libm::expf(x)
-}
-#[inline]
-pub fn lnf(x: f32) -> f32 {
-    libm::logf(x)
-}
-#[inline]
-pub fn powff(x: f32, y: f32) -> f32 {
-    libm::powf(x, y)
-}
-/// `x` to the whole power `n`, by squaring (`powi`).
-#[inline]
-pub fn powif(x: f32, n: i32) -> f32 {
-    let (mut r, mut a, mut b) = (1.0f32, x, n.unsigned_abs());
-    loop {
-        if b & 1 == 1 {
-            r *= a;
-        }
-        b >>= 1;
-        if b == 0 {
-            break;
-        }
-        a *= a;
-    }
-    if n < 0 { 1.0 / r } else { r }
-}
-#[inline]
-pub fn hypotf(x: f32, y: f32) -> f32 {
-    libm::hypotf(x, y)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -180,7 +127,6 @@ mod tests {
             }
             for n in [-3, -1, 0, 1, 2, 3, 4, 7] {
                 assert!(near(powi(x, n), x.powi(n)) || x == 0.0 && n < 0, "{x} {n}");
-                assert!((powif(x as f32, n) - (x as f32).powi(n)).abs() <= 1e-5 * (x as f32).powi(n).abs().max(1.0) || x == 0.0 && n < 0);
             }
         }
         assert_eq!(powi(3.0, 2), 9.0);

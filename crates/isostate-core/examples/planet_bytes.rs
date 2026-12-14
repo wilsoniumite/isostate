@@ -12,7 +12,9 @@
 //! (`globeland::build`, under `default_params()`), and one more line gives the
 //! hash of the whole `World` as `{:?}` writes it (Rust's own writing of
 //! numbers, the same everywhere) and the first towns' cells, so that a
-//! difference in the land made from the same planet is seen too.
+//! difference in the land made from the same planet is seen too. With
+//! `PLANET_BYTES_PARTS=1` each part of the land gets a line of its own;
+//! `--land FILE.bin SEED` prints those lines for a kept area.
 //!
 //!     ... --example planet_bytes -- --draw FILE.bin OUT.png [SEED]
 //!
@@ -99,8 +101,36 @@ fn draw(a: &globeland::Area, towns: &[usize]) -> (usize, usize, Vec<u8>) {
     (w, h, rgb)
 }
 
+/// The hash of each part of the land, for finding which differs: the
+/// `World`'s fields, then its `Landform`'s.
+fn parts(w: &isostate_core::world::World) -> Vec<(&'static str, u64)> {
+    let h = |v: &dyn std::fmt::Debug| {
+        let mut f = Fnv::new();
+        write!(f, "{v:?}").unwrap();
+        f.0
+    };
+    let mut out = vec![("land", h(&w.land)), ("h", h(&w.h)), ("terrain", h(&w.terrain)), ("down", h(&w.down)), ("acc", h(&w.acc)), ("river", h(&w.river)), ("navigable", h(&w.navigable)), ("coast", h(&w.coast)), ("fertility", h(&w.fertility)), ("pasture", h(&w.pasture)), ("forest_pot", h(&w.forest_pot)), ("rock", h(&w.rock)), ("clay", h(&w.clay)), ("ore", h(&w.ore)), ("coal", h(&w.coal)), ("jitter", h(&w.jitter)), ("town_sites", h(&w.town_sites)), ("forest0", h(&w.forest0))];
+    if let Some(l) = w.landform.as_deref() {
+        out.extend([("landform.height", h(&l.height)), ("landform.rock", h(&l.rock)), ("landform.lake_id", h(&l.lake_id)), ("landform.flow", h(&l.flow)), ("landform.wet", h(&l.wet)), ("landform.rivers", h(&l.rivers)), ("landform.oxbows", h(&l.oxbows)), ("landform.lakes", h(&l.lakes)), ("landform.outlets", h(&l.outlets)), ("landform.wind", h(&l.wind)), ("landform.drowned", h(&l.drowned)), ("landform.h_ref", h(&l.h_ref)), ("landform.metres", h(&l.metres)), ("landform.lake", h(&l.lake)), ("landform.shore", h(&l.shore)), ("landform.lake_share", h(&l.lake_share)), ("landform.rain", h(&l.rain)), ("landform.runoff", h(&l.runoff)), ("landform.estuary", h(&l.estuary)), ("landform.discharge", h(&l.discharge)), ("landform.basin", h(&l.basin)), ("landform.stream", h(&l.stream)), ("landform.power", h(&l.power)), ("landform.floodplain", h(&l.floodplain)), ("landform.marsh", h(&l.marsh)), ("landform.wetness", h(&l.wetness)), ("landform.slope", h(&l.slope)), ("landform.relief", h(&l.relief)), ("landform.site_kind", h(&l.site_kind)), ("landform.site", h(&l.site)), ("landform.wild", h(&l.wild)), ("landform.climate", h(&l.climate))]);
+    }
+    out
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().is_some_and(|a| a == "--land") {
+        let (Some(file), Some(seed)) = (args.get(1), args.get(2).and_then(|s| s.parse::<u64>().ok())) else {
+            eprintln!("usage: planet_bytes --land FILE.bin SEED");
+            std::process::exit(2);
+        };
+        let a = globeland::from_bytes(&std::fs::read(file).unwrap()).expect("an area of this build's format");
+        let P = default_params();
+        let w = globeland::build(&a, seed, P.W, P.H, P.n_towns, &P.land);
+        for (name, h) in parts(&w) {
+            println!("planet {seed}: part {name} {h:016x}");
+        }
+        return;
+    }
     if args.first().is_some_and(|a| a == "--draw") {
         let (Some(file), Some(out)) = (args.get(1), args.get(2)) else {
             eprintln!("usage: planet_bytes --draw FILE.bin OUT.png [SEED]");
@@ -139,5 +169,10 @@ fn main() {
         let mut h = Fnv::new();
         write!(h, "{w:?}").unwrap();
         println!("planet {seed}: the game's land fnv {:016x}, first towns at cells {:?} ({:.0} s)", h.0, w.town_sites, t.elapsed().as_secs_f64());
+        if std::env::var_os("PLANET_BYTES_PARTS").is_some() {
+            for (name, h) in parts(&w) {
+                println!("planet {seed}: part {name} {h:016x}");
+            }
+        }
     }
 }

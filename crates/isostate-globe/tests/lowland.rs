@@ -19,8 +19,10 @@ fn prints(s: &Settings) -> [u64; 3] {
 
 /// Taken from main before the three were settings (10 December 2026, at
 /// main's da98fe69): a change to how a planet is made moves them, and must
-/// say so here.
-const BEFORE: [u64; 3] = [0x5d06_4858_ac81_d2b3, 0x4925_8e23_0085_57a0, 0x4ac4_328a_7794_6560];
+/// say so here. The worn land's was taken again on 14 December 2026, when the
+/// planet's maths became `libm`'s (src/m.rs): it was 0x4ac4_328a_7794_6560
+/// with Windows' own; the plates' and the rock's did not move.
+const BEFORE: [u64; 3] = [0x5d06_4858_ac81_d2b3, 0x4925_8e23_0085_57a0, 0xf8a1_1006_269c_8e4b];
 
 #[test]
 fn the_three_at_todays_values_leave_the_planet_as_it_was() {
