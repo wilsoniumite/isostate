@@ -225,3 +225,60 @@ fn the_rule_copies_the_core() {
     let base = core::whole_cost(&c.problem);
     assert!((base[1] - 1.5 / 0.45).abs() < 1e-12 && (base[2] - 5.0).abs() < 1e-12);
 }
+
+// ---- the verdict of 14 December: what the trace reads, and step 1's result standing
+
+#[test]
+fn the_trace_holds_what_the_price_rule_read() {
+    // each month's gap and imbalance are the rule's own, recomputed from the record: the stock against two
+    // months of the smoothed sales, and the asked against what the flow term counted as arriving
+    for c in bench_cases::all() {
+        let lp = bench_cases::check(&c).unwrap();
+        let sh = core::Shape::of(&c.problem, &c.main);
+        let k = core::capacity(&c.problem, &sh, Capacity::Demand(core::GROW_USE), &lp.x);
+        for arm in [Arm::A, Arm::B] {
+            for flow in [Flow::Today, Flow::Offered] {
+                let s = Settings { months: 60, ..Settings::new(arm, flow) };
+                let r = core::run(&c.problem, &c.main, &c.loss, &k, &s);
+                for m in r.months.iter().skip(1) {
+                    assert_eq!(m.use_sig.len(), sh.nr);
+                    for g in 0..c.goods.len() {
+                        assert_eq!(m.gap[g], core::price_gap(m.stock[g], m.sales[g]), "{} {arm:?} {flow:?}", c.name);
+                        let (a, b) = (m.asked[g], m.arriving[g]);
+                        let imb = if a + b > 1e-9 { (a - b) / (a + b).max(1e-9) } else { 0.0 };
+                        assert_eq!(m.imbalance[g], imb, "{} {arm:?} {flow:?}", c.name);
+                        // read as offered under arm B, what arrives is everything made, refused or not
+                        if arm == Arm::B && flow == Flow::Offered {
+                            assert_eq!(m.arriving[g], m.made[g]);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn an_unwanted_co_product_reaches_nought_only_when_the_flow_is_read_as_offered() {
+    // step 1's result, which the verdict of 14 December keeps: under arm B, at the stated capacity rule with fixed
+    // demand and the core's flow term and markup, the one flock's wool and the refinery's diesel and heavy oil count
+    // as nought (under a thousandth of their base) by month 300 when the flow term reads what was offered, and are
+    // still above that mark when it reads what entered the merchants' stock
+    for c in [bench_cases::one_sheep(), bench_cases::refinery()] {
+        let lp = bench_cases::check(&c).unwrap();
+        let sh = core::Shape::of(&c.problem, &c.main);
+        let k = core::capacity(&c.problem, &sh, Capacity::Demand(core::GROW_USE), &lp.x);
+        let unwanted: Vec<usize> = (0..c.goods.len()).filter(|&g| sh.co[g] && lp.prices[g] <= 1e-9).collect();
+        assert!(!unwanted.is_empty(), "{} has an unwanted co-product", c.name);
+        for flow in [Flow::Today, Flow::Offered] {
+            let r = core::run(&c.problem, &c.main, &c.loss, &k, &Settings::new(Arm::B, flow));
+            for &g in &unwanted {
+                let ratio = r.months[300].price[g] / r.base[g];
+                match flow {
+                    Flow::Offered => assert!(ratio < core::NOUGHT, "{} {}: {ratio} of base at month 300, read as offered", c.name, c.goods[g]),
+                    Flow::Today => assert!(ratio > core::NOUGHT, "{} {}: {ratio} of base at month 300, read today", c.name, c.goods[g]),
+                }
+            }
+        }
+    }
+}
