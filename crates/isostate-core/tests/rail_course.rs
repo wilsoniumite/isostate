@@ -185,3 +185,47 @@ fn with_its_least_radius_no_course_turns_tighter_or_coils_but_in_spirals() {
     assert!(found > 0, "planet 3 lays courses by 1850");
     println!("planet 3 to 1850 with the least radius: {found} courses found, the tightest corner {least:.0} m, {} steps refused, {} sought again wider, {spirals} samples on a spiral", rc.refused, rc.wider);
 }
+
+/// Planet 3 to 1850 as above, with `ways.rail_bank_price` on: every course
+/// meets its points at their kept levels (above, as without it); no two
+/// neighbouring points lie further apart in level than the bank climbs over
+/// the straight line between them, unless the link is held past the bank,
+/// which the levelling does only on the links between two points kept by
+/// earlier lines that the bank cannot join over the points between them; and
+/// a link's bill is its search's sum with its ruling price in it (within a
+/// thousandth, the sums' order). Played under the switches `params` sets by
+/// name, and this one.
+#[test]
+fn with_the_banks_price_points_keep_their_levels_and_a_bill_is_its_searchs_sum() {
+    assert!(!params::test_island().ways.rail_bank_price, "off on the tests' island");
+    assert!(!default_params().ways.rail_bank_price, "born off in the game");
+    let mut P = params(true);
+    P.ways.rail_bank_price = true;
+    let run = sim::run_with(&P, default_content(), false, true).expect("money is conserved");
+    let (st, rc) = (&run.state, &run.state.rc);
+    let (w, h) = (st.world.W, st.world.H);
+    let dm = |k: i32| (k as f32 * 0.25 * 10.0).round() as i16;
+    let bank = railways::BANK as f32;
+    let (mut found, mut priced, mut kept_apart) = (0, 0, 0);
+    for (&l, course) in &rc.courses {
+        let (c, m) = ((l / 4) as usize, traffic::other_end(w, h, (l / 4) as usize, (l % 4) as usize).unwrap());
+        assert_eq!((course.levels[0], *course.levels.last().unwrap()), (dm(rc.level[c]), dm(rc.level[m])), "link {l} meets its points at their kept levels");
+        let (a, b) = (CourseBook::at(rc.point[c]), CourseBook::at(rc.point[m]));
+        let dist = (b.0 - a.0).hypot(b.1 - a.1) * 2000.0;
+        let apart = (rc.level[c] - rc.level[m]).abs() as f32 * 0.25;
+        if course.q.held > bank * 1.001 {
+            kept_apart += (apart > bank * dist + 0.25) as usize;
+        } else {
+            assert!(apart <= bank * dist + 0.25, "link {l}'s points lie {apart} m apart over {dist} m (pointed {} and {}, laid {}, levels {} and {})", rc.pointed[c], rc.pointed[m], course.year, rc.level[c], rc.level[m]);
+        }
+        let q = &course.q;
+        if q.found {
+            found += 1;
+            priced += (q.ruling > 0.0 || q.rise > 0.0 || q.cover > 0.0) as usize;
+            assert!((q.bill - q.ruling - q.sum).abs() <= 1e-3 * q.bill.max(1.0), "link {l}: bill {} less its ruling price {} against the search's sum {}", q.bill, q.ruling, q.sum);
+            assert!(q.build <= q.bill * (1.0 + 1e-4), "link {l}'s bill");
+        }
+    }
+    assert!(found > 0, "planet 3 lays courses by 1850");
+    println!("planet 3 to 1850 with the bank's price: {found} courses found, {priced} with a price of working, {kept_apart} held past the bank between points kept further apart than it climbs");
+}
