@@ -217,6 +217,10 @@ pub(crate) struct Field {
     /// A built way's levels at its two ends, where they are held (a
     /// railway's points keep theirs: `rail_course`); None, the ground's there.
     pub(crate) ends: Option<[i32; 2]>,
+    /// The interim cover term's ground (`Deep`), where the card's `deep` is
+    /// finite and some sample could lie deeper (a railway's, where
+    /// `ways.rail_bank_price` is on); None, no term.
+    pub(crate) deep: Option<Deep>,
 }
 
 /// A built way's prices in the box (the builder's way), in hand-months.
@@ -237,6 +241,17 @@ pub(crate) struct BuildStep {
     pub(crate) tunnel: f32,
     pub(crate) cover: f32,
     pub(crate) viaduct: f32,
+    /// Rise and fall (a railway's, where `ways.rail_bank_price` is on): the
+    /// grade a formation climbs or falls for nothing, its train's resistance
+    /// on the level as a share of its weight (`free`), and what each metre a
+    /// gap climbs or falls beyond `free`'s climb over it costs, hand-months
+    /// (`rise`). Nought, none: a road's, and a railway's while off.
+    pub(crate) rise: f32,
+    pub(crate) free: f32,
+    /// The deepest shaft the year could sink, metres: a sample of tunnel
+    /// under more cover than this pays the interim cover term (`Deep`).
+    /// Infinite, none.
+    pub(crate) deep: f32,
 }
 
 impl BuildStep {
@@ -351,7 +366,7 @@ impl Field {
             }
         }
         let carter = Carter { rr, open, town: tw, h2 };
-        Field { x0, y0, x1, y1, nx, ny, carter, card, made_at, along: Vec::new(), ends: None }
+        Field { x0, y0, x1, y1, nx, ny, carter, card, made_at, along: Vec::new(), ends: None, deep: None }
     }
 
     /// The ground's metres at a spot as a way finds it: the level of a
@@ -529,6 +544,8 @@ struct Piece {
     water: Vec<bool>,
     /// The gaps between samples, metres.
     gaps: Vec<f32>,
+    /// The square of the box each sample lies in.
+    sq: Vec<u32>,
     /// Its length's price (surface and haul, the town's and the ferry's
     /// multiples; infinite where refused), and its surface over land, hand-months.
     price: f32,
@@ -560,6 +577,159 @@ pub(crate) fn straight_reach(g: f32, dist: f32) -> i32 {
 /// at grade `g`; any where either end is over standing water.
 fn reach(g: f32, gap: f32, water: bool) -> Option<i32> {
     if water { None } else { Some(((g * gap / RES) + 1e-4).floor() as i32) }
+}
+
+/// How many levels a formation climbs or falls for nothing over a gap of
+/// `gap` metres (`BuildStep::free`): none where rise and fall has no price.
+fn free_reach(bs: &BuildStep, gap: f32) -> i32 {
+    if bs.rise > 0.0 { reach(bs.free, gap, false).unwrap_or(0) } else { 0 }
+}
+
+/// What a formation's rise and fall costs over a gap of `gap` metres where
+/// it changes by `dk` levels: `BuildStep::rise` for each metre past the free
+/// grade's reach, as `slide_g` sums it.
+fn rise_cost(bs: &BuildStep, gap: f32, dk: i32) -> f32 {
+    if bs.rise > 0.0 { bs.rise * RES * (dk.abs() - free_reach(bs, gap)).max(0) as f32 } else { 0.0 }
+}
+
+/// What a sample of a built way costs for `w` metres of it, its formation
+/// at level `k` and the ground at `ground`, at square `sq` of the box: its
+/// earth, a tunnel or a viaduct, the least (`BuildStep::earth`), and where it
+/// lies deeper than the year's deepest shaft (`BuildStep::deep`) and the box
+/// has the cover term's ground (`deep`), the tunnel with the interest on its
+/// years of building (`Deep`). With no such ground, `BuildStep::earth` to the bit.
+#[inline]
+fn priced_at(bs: &BuildStep, deep: Option<&Deep>, sq: u32, ground: f32, k: i32, w: f32) -> f32 {
+    let d = ground - k as f32 * RES;
+    if d > bs.deep {
+        if let Some(dp) = deep {
+            let t = w * (bs.tunnel + bs.cover * d);
+            return earth_at(bs.b, d, w).min(t + t * dp.share(sq, k as f32 * RES + bs.deep));
+        }
+    }
+    bs.earth(d, w)
+}
+
+/// The interim cover term's ground, for a box and a year (docs/rules/rail-course.md,
+/// "The cover beyond the era's deepest shaft"): a metre of tunnel whose cover passes
+/// the year's deepest shaft (`BuildStep::deep`, D) is reached by no shaft, and is
+/// driven from where a heading could start, the nearest square of the corridor
+/// (`Field::within`) whose ground lies no more than D above the formation: a
+/// portal, or a shaft the era could sink. Its money waits x / v years, x that
+/// distance and v a face's pace, and pays interest at the railway's hurdle:
+/// the tunnel's price times (1 + hurdle)^(x / v) - 1, that power less one being
+/// the term's share. Where no square of the corridor lies within D of the
+/// level, the heading starts at the nearer of the link's two points. Matter's
+/// card of structures replaces it.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Deep {
+    /// For each square of the box, its run of `steps`: the squares of the
+    /// corridor nearest it in turn whose ground is lower than every nearer
+    /// one's, each as (its ground's metres, the share at its distance).
+    at: Vec<(u32, u32)>,
+    steps: Vec<(f32, f32)>,
+    /// For each square of the box, the share at its distance to the nearer of the two points.
+    end: Vec<f32>,
+    /// ln(1 + hurdle), for the years read back from a share.
+    lnh: f32,
+}
+
+impl Deep {
+    /// The term's ground in the box `fd` for a link from `a` to `b`, a face
+    /// driving `pace` metres a year and the money waiting at `hurdle`.
+    pub(crate) fn of(fd: &Field, a: (f32, f32), b: (f32, f32), pace: f32, hurdle: f32) -> Deep {
+        let f = FINE as f32;
+        let (nx, n) = (fd.nx, fd.nx * fd.ny);
+        let hx = 2 * nx + 1;
+        let mid = |i: usize| (((fd.x0 + (i % nx) as isize) as f32 + 0.5) / f, ((fd.y0 + (i / nx) as isize) as f32 + 0.5) / f);
+        let on = fd.within(a, b);
+        let per_m = (1.0 + hurdle).ln() / pace;
+        let share = |x: f32| (x * per_m).exp() - 1.0;
+        let cand: Vec<(usize, (f32, f32), f32)> = (0..n).filter(|&i| on[i]).map(|i| (i, mid(i), fd.carter.h2[(2 * (i / nx) + 1) * hx + 2 * (i % nx) + 1])).collect();
+        let mut dp = Deep { at: Vec::with_capacity(n), steps: Vec::new(), end: Vec::with_capacity(n), lnh: (1.0 + hurdle).ln() };
+        let mut near: Vec<(f32, f32)> = Vec::with_capacity(cand.len());
+        for i in 0..n {
+            let p = mid(i);
+            near.clear();
+            near.extend(cand.iter().map(|&(_, q, z)| ((q.0 - p.0).hypot(q.1 - p.1) * CELL_M, z)));
+            near.sort_by(|x, y| x.0.total_cmp(&y.0).then(x.1.total_cmp(&y.1)));
+            let first = dp.steps.len() as u32;
+            let mut low = f32::INFINITY;
+            for &(x, z) in &near {
+                if z < low {
+                    low = z;
+                    dp.steps.push((z, share(x)));
+                }
+            }
+            dp.at.push((first, dp.steps.len() as u32));
+            dp.end.push(share((a.0 - p.0).hypot(a.1 - p.1).min((b.0 - p.0).hypot(b.1 - p.1)) * CELL_M));
+        }
+        dp
+    }
+
+    /// The term's share at square `sq` for a formation whose level plus D is `top` metres.
+    #[inline]
+    fn share(&self, sq: u32, top: f32) -> f32 {
+        let (i, j) = self.at[sq as usize];
+        for &(z, s) in &self.steps[i as usize..j as usize] {
+            if z <= top {
+                return s;
+            }
+        }
+        self.end[sq as usize]
+    }
+
+    /// Whether some square of the corridor lies within D of the formation at square `sq`.
+    pub(crate) fn reached(&self, sq: u32, top: f32) -> bool {
+        let (i, j) = self.at[sq as usize];
+        self.steps[i as usize..j as usize].iter().any(|&(z, _)| z <= top)
+    }
+
+    /// The years of building a share stands for: the distance x over the pace.
+    pub(crate) fn years(&self, share: f32) -> f32 {
+        (1.0 + share).ln() / self.lnh
+    }
+
+    /// The share at square `sq` for a formation whose level plus D is `top` metres, and whether
+    /// some square of the corridor lies within D of it.
+    pub(crate) fn share_at(&self, sq: u32, top: f32) -> f32 {
+        self.share(sq, top)
+    }
+}
+
+/// `slide` with rise and fall priced: for each level `k` from `lo` to `hi`, the
+/// least over the levels `j` of `src` within `r` of `k` of `src[j]` and `p`
+/// for each level by which `j` lies further from `k` than `free`. Where `p` is
+/// nought, or `free` reaches as far as `r`, `slide` itself. The band is read
+/// as a window of `free` (`slide`) and then a bounded linear transform over
+/// the `r - free` levels beyond it, which is exact: float addition keeps the
+/// order, so the least of the window plus a level's price is the least of
+/// each plus it. Each level's origin is the window's at the level it came
+/// from, the lowest of equals in each pass.
+#[allow(clippy::too_many_arguments)]
+fn slide_g(src: &[f32], k0: i32, r: Option<i32>, free: i32, p: f32, lo: i32, hi: i32, out: &mut Vec<f32>, arg: &mut Vec<i32>, room: &mut Room) {
+    let Some(r) = r.filter(|&r| p > 0.0 && free < r) else {
+        return slide(src, k0, r, lo, hi, out, arg, room);
+    };
+    let big = r - free;
+    let (mut m, mut ma) = (std::mem::take(&mut room.m1), std::mem::take(&mut room.a1));
+    slide(src, k0, Some(free), lo - big, hi + big, &mut m, &mut ma, room);
+    out.clear();
+    arg.clear();
+    let last = k0 + src.len() as i32 - 1;
+    for k in lo..=hi {
+        let mut best = (f32::INFINITY, k.clamp(k0, last));
+        for d in -big..=big {
+            let i = (k + d - (lo - big)) as usize;
+            let c = m[i] + p * d.abs() as f32;
+            if c < best.0 {
+                best = (c, ma[i]);
+            }
+        }
+        out.push(best.0);
+        arg.push(best.1);
+    }
+    (room.m1, room.a1) = (m, ma);
 }
 
 /// For each level `k` from `lo` to `hi`, the least of `src` (whose first
@@ -691,6 +861,9 @@ struct Room {
     window: Vec<(f32, i32)>,
     pre: Vec<(f32, i32)>,
     suf: Vec<(f32, i32)>,
+    /// `slide_g`'s window of the free reach, and the levels each came from
+    m1: Vec<f32>,
+    a1: Vec<i32>,
 }
 
 /// Carries a row of least costs by level across a piece's samples (`ground`,
@@ -705,10 +878,11 @@ struct Room {
 /// gets for each sample after the first the level at the one before that
 /// each of its levels came from.
 #[allow(clippy::too_many_arguments)]
-fn carry(cr: &mut Carried, row: &Row, ground: &[f32], water: &[bool], gaps: &[f32], bs: BuildStep, g: f32, range: (i32, i32), last: Option<(i32, i32)>, bound: f32, mut trace: Option<&mut Vec<Row>>) {
+fn carry(cr: &mut Carried, row: &Row, ground: &[f32], water: &[bool], gaps: &[f32], sq: &[u32], deep: Option<&Deep>, bs: BuildStep, g: f32, range: (i32, i32), last: Option<(i32, i32)>, bound: f32, mut trace: Option<&mut Vec<Row>>) {
     let n = ground.len();
     let weight = |i: usize| 0.5 * (if i > 0 { gaps[i - 1] } else { 0.0 } + if i + 1 < n { gaps[i] } else { 0.0 });
-    let add = |i: usize, w: f32, k: i32| if water[i] { 0.0 } else { bs.earth(ground[i] - k as f32 * RES, w) };
+    let add = |i: usize, w: f32, k: i32| if water[i] { 0.0 } else { priced_at(&bs, deep, sq.get(i).copied().unwrap_or(0), ground[i], k, w) };
+    let p = bs.rise * RES;
     cr.row.k0 = row.k0;
     cr.row.c.clear();
     let w0 = weight(0);
@@ -736,7 +910,7 @@ fn carry(cr: &mut Carried, row: &Row, ground: &[f32], water: &[bool], gaps: &[f3
             cr.orig.clear();
             return;
         }
-        slide(&cr.row.c, cr.row.k0, r, lo, hi, &mut cr.out, &mut cr.arg, &mut cr.room);
+        slide_g(&cr.row.c, cr.row.k0, r, free_reach(&bs, gaps[s - 1]), p, lo, hi, &mut cr.out, &mut cr.arg, &mut cr.room);
         cr.next.k0 = lo;
         cr.next.c.clear();
         cr.next_orig.clear();
@@ -784,9 +958,10 @@ struct SharedRow {
 /// (`Shared`): a level the bound would have trimmed reads as infinite, as it
 /// does in `carry`, and one under it reads the same least from the same level.
 #[allow(clippy::too_many_arguments)]
-fn carry_step(cr: &mut Carried, row: &Row, st: &Step, bs: BuildStep, g: f32, range: (i32, i32), last: (i32, i32), bound: f32, shared: Option<&mut Shared>) {
+fn carry_step(cr: &mut Carried, row: &Row, st: &Step, deep: Option<&Deep>, bs: BuildStep, g: f32, range: (i32, i32), last: (i32, i32), bound: f32, shared: Option<&mut Shared>) {
     let (ground, water, gaps) = (&st.ground, &st.water, &st.gaps);
-    let add = |i: usize, w: f32, k: i32| if water[i] { 0.0 } else { bs.earth(ground[i] - k as f32 * RES, w) };
+    let add = |i: usize, w: f32, k: i32| if water[i] { 0.0 } else { priced_at(&bs, deep, st.sq[i], ground[i], k, w) };
+    let p = bs.rise * RES;
     let keep = |c: f32| c.is_finite() && c <= bound;
     let ws = [0.5 * (0.0 + gaps[0]), 0.5 * (gaps[0] + gaps[1]), 0.5 * (gaps[1] + 0.0)];
     let r = reach(g, gaps[0], water[0] || water[1]);
@@ -805,7 +980,7 @@ fn carry_step(cr: &mut Carried, row: &Row, st: &Step, bs: BuildStep, g: f32, ran
                 x.c0.extend(row.c.iter().enumerate().map(|(i, &c)| c + add(0, ws[0], row.k0 + i as i32)));
                 let (lo, hi) = ((row.k0 - r).max(range.0), (row.k0 + row.c.len() as i32 - 1 + r).min(range.1));
                 x.k0 = lo;
-                slide(&x.c0, row.k0, Some(r), lo, hi, &mut x.least, &mut x.from, &mut cr.room);
+                slide_g(&x.c0, row.k0, Some(r), free_reach(&bs, gaps[0]), p, lo, hi, &mut x.least, &mut x.from, &mut cr.room);
                 sh.used - 1
             }
         };
@@ -833,7 +1008,7 @@ fn carry_step(cr: &mut Carried, row: &Row, st: &Step, bs: BuildStep, g: f32, ran
             cr.out.push(if c <= bound { c } else { f32::INFINITY });
             cr.arg.push(x.from[j]);
         }
-        return carry_on(cr, ground, water, gaps, ws, bs, g, range, last, bound, lo);
+        return carry_on(cr, st, deep, ws, bs, g, range, last, bound, lo);
     }
     // the first sample, trimmed: each level's own, so where it came from is itself
     let a = &mut cr.row.c;
@@ -863,15 +1038,16 @@ fn carry_step(cr: &mut Carried, row: &Row, st: &Step, bs: BuildStep, g: f32, ran
         cr.orig.clear();
         return;
     }
-    slide(&cr.row.c[f..=l], k0, r, lo, hi, &mut cr.out, &mut cr.arg, &mut cr.room);
-    carry_on(cr, ground, water, gaps, ws, bs, g, range, last, bound, lo)
+    slide_g(&cr.row.c[f..=l], k0, r, free_reach(&bs, gaps[0]), p, lo, hi, &mut cr.out, &mut cr.arg, &mut cr.room);
+    carry_on(cr, st, deep, ws, bs, g, range, last, bound, lo)
 }
 
 /// The rest of `carry_step`, from the middle's least (`cr.out` and
 /// `cr.arg`, from level `lo` on) to the last sample.
 #[allow(clippy::too_many_arguments)]
-fn carry_on(cr: &mut Carried, ground: &[f32; 3], water: &[bool; 3], gaps: &[f32; 2], ws: [f32; 3], bs: BuildStep, g: f32, range: (i32, i32), last: (i32, i32), bound: f32, lo: i32) {
-    let add = |i: usize, w: f32, k: i32| if water[i] { 0.0 } else { bs.earth(ground[i] - k as f32 * RES, w) };
+fn carry_on(cr: &mut Carried, st: &Step, deep: Option<&Deep>, ws: [f32; 3], bs: BuildStep, g: f32, range: (i32, i32), last: (i32, i32), bound: f32, lo: i32) {
+    let (ground, water, gaps) = (&st.ground, &st.water, &st.gaps);
+    let add = |i: usize, w: f32, k: i32| if water[i] { 0.0 } else { priced_at(&bs, deep, st.sq[i], ground[i], k, w) };
     let keep = |c: f32| c.is_finite() && c <= bound;
     let mid = &mut cr.next.c;
     mid.clear();
@@ -902,7 +1078,7 @@ fn carry_on(cr: &mut Carried, ground: &[f32; 3], water: &[bool; 3], gaps: &[f32;
         cr.orig.clear();
         return;
     }
-    slide(&cr.next.c[f..=l], k0, r, lo, hi, &mut cr.out, &mut cr.arg, &mut cr.room);
+    slide_g(&cr.next.c[f..=l], k0, r, free_reach(&bs, gaps[1]), bs.rise * RES, lo, hi, &mut cr.out, &mut cr.arg, &mut cr.room);
     cr.row.k0 = lo;
     cr.row.c.clear();
     cr.orig.clear();
@@ -939,6 +1115,7 @@ impl Field {
             }
             pc.ground.push(ground(s, at));
             pc.water.push(self.water(cw.open[v]));
+            pc.sq.push(v as u32);
             pc.at.push(at);
             prev = v;
         }
@@ -960,6 +1137,7 @@ impl Field {
         let len = dist / n as f32;
         let mut price = 0.0f32;
         let mut water = [false; 3];
+        let mut sq = [0u32; 3];
         let mut prev = 0;
         for s in 0..=n {
             let t = s as f32 / n as f32;
@@ -970,9 +1148,10 @@ impl Field {
                 price += if r.is_finite() { len * self.per_length(r, 0.5 * (cw.town[prev] + cw.town[v])) } else { f32::INFINITY };
             }
             water[s] = self.water(cw.open[v]);
+            sq[s] = v as u32;
             prev = v;
         }
-        price.is_finite().then_some(Step { to, price, ground: hs, water, gaps: [len * CELL_M; 2] })
+        price.is_finite().then_some(Step { to, price, ground: hs, water, gaps: [len * CELL_M; 2], sq })
     }
 
     /// The levels a built way's formation may take in the box: no further
@@ -1068,7 +1247,7 @@ impl Field {
         }
         let range = (range.0.min(kp).min(kq), range.1.max(kp).max(kq));
         let mut cr = Carried::default();
-        carry(&mut cr, &Row::pinned(kp), &pc.ground, &pc.water, &pc.gaps, bs, g, range, Some((kq, kq)), bound - pc.price, None);
+        carry(&mut cr, &Row::pinned(kp), &pc.ground, &pc.water, &pc.gaps, &pc.sq, self.deep.as_ref(), bs, g, range, Some((kq, kq)), bound - pc.price, None);
         cr.row.at(kq) + pc.price
     }
 }
@@ -1089,6 +1268,19 @@ pub(crate) struct Graded {
     /// moved has left it), and whether the sample is over standing water.
     pub(crate) ground: Vec<f32>,
     pub(crate) water: Vec<bool>,
+    /// Rise and fall (`BuildStep::rise`): the metres climbed and fallen
+    /// beyond the free grade, gap by gap, and their price, hand-months (in
+    /// the bill, not in what building costs). Nought where it has no price.
+    pub(crate) beyond: f32,
+    pub(crate) rise: f32,
+    /// The interim cover term (`Deep`), hand-months (in the bill and in what
+    /// building costs, not in the earth); the metres of tunnel beyond the
+    /// year's deepest shaft, the longest drive to one of them in years, and
+    /// how many of its samples no square of the corridor lay within D of.
+    pub(crate) cover: f32,
+    pub(crate) deep_m: f32,
+    pub(crate) drive: f32,
+    pub(crate) unreached: u32,
 }
 
 /// The grader (the builder's way): the formation of a course of points `pts`
@@ -1104,7 +1296,7 @@ pub(crate) struct Graded {
 pub(crate) fn grade<L: Fine + ?Sized>(fd: &Field, l: &L, pts: &[(f32, f32)], g: f32, pins: Option<&[i32]>) -> Option<Graded> {
     let bs = fd.card.build?;
     // the whole course's samples, each corner shared by the pieces on either side of it
-    let (mut at, mut ground, mut water, mut gaps, mut corner) = (Vec::new(), Vec::new(), Vec::new(), Vec::new(), vec![0usize]);
+    let (mut at, mut ground, mut water, mut gaps, mut sq, mut corner) = (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new(), vec![0usize]);
     let (mut price, mut surface) = (0.0f32, 0.0f32);
     for pair in pts.windows(2) {
         let pc = fd.piece(l, pair[0], pair[1])?;
@@ -1115,6 +1307,7 @@ pub(crate) fn grade<L: Fine + ?Sized>(fd: &Field, l: &L, pts: &[(f32, f32)], g: 
         at.extend_from_slice(&pc.at[skip..]);
         ground.extend_from_slice(&pc.ground[skip..]);
         water.extend_from_slice(&pc.water[skip..]);
+        sq.extend_from_slice(&pc.sq[skip..]);
         gaps.extend_from_slice(&pc.gaps);
         price += pc.price;
         surface += pc.surface;
@@ -1136,7 +1329,7 @@ pub(crate) fn grade<L: Fine + ?Sized>(fd: &Field, l: &L, pts: &[(f32, f32)], g: 
     for (j, e) in ends.windows(2).enumerate() {
         let (first, last) = (pins[j], pins[j + 1]);
         trace.clear();
-        carry(&mut cr, &Row::pinned(first), &ground[e[0]..=e[1]], &water[e[0]..=e[1]], &gaps[e[0]..e[1]], bs, g, (lo, hi), Some((last, last)), f32::INFINITY, Some(&mut trace));
+        carry(&mut cr, &Row::pinned(first), &ground[e[0]..=e[1]], &water[e[0]..=e[1]], &gaps[e[0]..e[1]], &sq[e[0]..=e[1]], fd.deep.as_ref(), bs, g, (lo, hi), Some((last, last)), f32::INFINITY, Some(&mut trace));
         if !cr.row.at(last).is_finite() {
             return None;
         }
@@ -1149,15 +1342,199 @@ pub(crate) fn grade<L: Fine + ?Sized>(fd: &Field, l: &L, pts: &[(f32, f32)], g: 
     }
     let z = |k: i32| k as f32 * RES;
     let mut moved = 0.0f32;
+    let (mut cover, mut deep_m, mut drive, mut unreached) = (0.0f32, 0.0f32, 0.0f32, 0u32);
     for i in 0..n {
         if !water[i] {
             let w = 0.5 * (if i > 0 { gaps[i - 1] } else { 0.0 } + if i + 1 < n { gaps[i] } else { 0.0 });
-            moved += bs.earth(ground[i] - z(ks[i]), w);
+            let e = bs.earth(ground[i] - z(ks[i]), w);
+            moved += e;
+            if let Some(dp) = fd.deep.as_ref().filter(|_| ground[i] - z(ks[i]) > bs.deep) {
+                // (the cover term apart from the earth, and the tunnel beyond the year's deepest shaft)
+                cover += priced_at(&bs, Some(dp), sq[i], ground[i], ks[i], w) - e;
+                if bs.class(ground[i] - z(ks[i])) == Leave::Tunnel {
+                    let top = z(ks[i]) + bs.deep;
+                    deep_m += w;
+                    drive = drive.max(dp.years(dp.share_at(sq[i], top)));
+                    unreached += !dp.reached(sq[i], top) as u32;
+                }
+            }
+        }
+    }
+    // rise and fall, gap by gap
+    let (mut beyond, mut rise) = (0.0f32, 0.0f32);
+    for i in 0..n.saturating_sub(1) {
+        if bs.rise > 0.0 && !(water[i] || water[i + 1]) {
+            let dk = ks[i + 1] - ks[i];
+            beyond += RES * (dk.abs() - free_reach(&bs, gaps[i])).max(0) as f32;
+            rise += rise_cost(&bs, gaps[i], dk);
         }
     }
     let samples = (0..n).map(|i| [at[i].0, at[i].1, z(ks[i])]).collect();
     let levels = corner.iter().map(|&i| z(ks[i])).collect();
-    Some(Graded { bill: price + moved, build: surface + moved, earth: moved / EARTH, samples, levels, ground, water })
+    Some(Graded { bill: price + moved + cover + rise, build: surface + moved + cover, earth: moved / EARTH, samples, levels, ground, water, beyond, rise, cover, deep_m, drive, unreached })
+}
+
+/// The levels of a line's points `pts` graded by the builder's sum (a
+/// railway's, where `ways.rail_bank_price` is on): the straight piece of each
+/// link (`fds[i]` its box, from `pts[i]` to `pts[i + 1]`) carried in one pass
+/// with its earth, tunnels and viaducts, rise and fall and the cover term in
+/// the sum, at each grade of `ladder` (gentlest first, the bank last), the
+/// link's ruling price at that grade (`ruling(i, g)`) added once, the least
+/// taken level by level. A grade is not tried once its ruling price and the
+/// piece carried at the bank reach the least found at every level (a steeper
+/// grade never costs the piece more, and its ruling price only rises). The
+/// points in `pins` are held at their levels; the others are free. Past the
+/// bank only between two held points that the bank cannot join, at the least
+/// grade their straight piece needs (`least_grade`). Where a piece leaves its
+/// box, the step is free within the bank's climb. Returns a level for each point.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn level_line<L: Fine + ?Sized>(fds: &[Field], l: &L, pts: &[(f32, f32)], pins: &[Option<i32>], ladder: &[f32], ruling: &dyn Fn(usize, f32) -> f32) -> Vec<i32> {
+    let n = pts.len();
+    let bank = *ladder.last().expect("a ladder");
+    // the levels any point or sample may take: every box's, and the held points'
+    let (mut lo, mut hi) = (i32::MAX, i32::MIN);
+    for fd in fds {
+        let (a, b) = fd.levels();
+        (lo, hi) = (lo.min(a), hi.max(b));
+    }
+    for p in pins.iter().flatten() {
+        (lo, hi) = (lo.min(*p), hi.max(*p));
+    }
+    if lo > hi {
+        return pins.iter().map(|p| p.unwrap_or(0)).collect();
+    }
+    let width = (hi - lo + 1) as usize;
+    let full = |r: &Row, out: &mut Vec<f32>| {
+        out.clear();
+        out.resize(width, f32::INFINITY);
+        for (j, &c) in r.c.iter().enumerate() {
+            let k = r.k0 + j as i32;
+            if k >= lo && k <= hi {
+                out[(k - lo) as usize] = c;
+            }
+        }
+    };
+    let held = |i: usize, row: &mut Vec<f32>| {
+        if let Some(p) = pins[i] {
+            for (j, c) in row.iter_mut().enumerate() {
+                if lo + j as i32 != p {
+                    *c = f32::INFINITY;
+                }
+            }
+        }
+    };
+    let mut row = vec![0.0f32; width];
+    held(0, &mut row);
+    // for each point after the first, the level at the one before each of its levels came from
+    let mut from: Vec<Vec<i32>> = Vec::with_capacity(n);
+    let mut cr = Carried::default();
+    let (mut best, mut at_bank, mut got) = (Vec::new(), Vec::new(), Vec::new());
+    for i in 0..n - 1 {
+        let start = Row { k0: lo, c: row.clone() };
+        let pc = fds[i].piece(l, pts[i], pts[i + 1]).filter(|pc| pc.price.is_finite());
+        let bs = fds[i].card.build.expect("a built way's box");
+        let deep = fds[i].deep.as_ref();
+        let mut arg = vec![0i32; width];
+        best.clear();
+        best.resize(width, f32::INFINITY);
+        // carries the start row along the piece at grade g, and takes its levels where they better `best`
+        let take = |g: f32, cr: &mut Carried, best: &mut Vec<f32>, arg: &mut Vec<i32>, got: &mut Vec<f32>| {
+            let Some(pc) = pc.as_ref() else { return };
+            carry(cr, &start, &pc.ground, &pc.water, &pc.gaps, &pc.sq, deep, bs, g, (lo, hi), None, f32::INFINITY, None);
+            let price = ruling(i, g);
+            full(&cr.row, got);
+            for j in 0..width {
+                let c = got[j] + price;
+                if c < best[j] {
+                    best[j] = c;
+                    arg[j] = cr.orig[(lo + j as i32 - cr.row.k0) as usize];
+                }
+            }
+        };
+        if let Some(pc) = pc.as_ref() {
+            carry(&mut cr, &start, &pc.ground, &pc.water, &pc.gaps, &pc.sq, deep, bs, bank, (lo, hi), None, f32::INFINITY, None);
+            full(&cr.row, &mut at_bank);
+            let (bank_k0, bank_orig) = (cr.row.k0, cr.orig.clone());
+            for &g in ladder {
+                let price = ruling(i, g);
+                if (0..width).all(|j| !(at_bank[j] + price < best[j])) {
+                    break;
+                }
+                if g < bank {
+                    take(g, &mut cr, &mut best, &mut arg, &mut got);
+                } else {
+                    // the bank, carried already
+                    for j in 0..width {
+                        let c = at_bank[j] + price;
+                        if c < best[j] {
+                            best[j] = c;
+                            arg[j] = bank_orig[(lo + j as i32 - bank_k0) as usize];
+                        }
+                    }
+                }
+            }
+        } else {
+            // a piece that leaves its box: free within the bank's climb
+            let dist = (pts[i + 1].0 - pts[i].0).hypot(pts[i + 1].1 - pts[i].1);
+            let mut out = Vec::new();
+            slide(&row, lo, Some(straight_reach(bank, dist)), lo, hi, &mut best, &mut out, &mut cr.room);
+            arg = out;
+        }
+        held(i + 1, &mut best);
+        if !best.iter().any(|c| c.is_finite()) {
+            // two held points the bank cannot join: the least grade their straight piece needs
+            if let (Some(pc), Some(a), Some(b)) = (pc.as_ref(), pins[i], pins[i + 1]) {
+                take(least_grade(pc, a, b, bank), &mut cr, &mut best, &mut arg, &mut got);
+                held(i + 1, &mut best);
+            }
+        }
+        if !best.iter().any(|c| c.is_finite()) {
+            // nothing joins them: free
+            let m = (0..width).fold(0, |b, j| if row[j] < row[b] { j } else { b });
+            best.iter_mut().for_each(|c| *c = row[m]);
+            arg.iter_mut().for_each(|a| *a = lo + m as i32);
+            held(i + 1, &mut best);
+        }
+        from.push(arg);
+        std::mem::swap(&mut row, &mut best);
+    }
+    let mut j = (0..width).fold(0, |b, j| if row[j] < row[b] { j } else { b });
+    let mut ks = vec![0i32; n];
+    for i in (0..n).rev() {
+        ks[i] = lo + j as i32;
+        if i > 0 {
+            j = (from[i - 1][j] - lo) as usize;
+        }
+    }
+    ks
+}
+
+/// The least of the straight piece from `a` at level `ka` to `b` at level `kb`
+/// over the grades of `ladder` (gentlest first; past its last only where that
+/// cannot climb it), each with `ruling(g)` added, as the search's grade is
+/// chosen (a railway's, where `ways.rail_bank_price` is on): the grade, and
+/// the least sum. The walk stops once `ruling(g)` and the piece pinned at the
+/// ladder's last grade reach the least so far, since a steeper grade never
+/// costs the piece more. None where the piece is refused or out of reach at every grade.
+pub(crate) fn ladder_grade<L: Fine + ?Sized>(fd: &Field, l: &L, a: (f32, f32), ka: i32, b: (f32, f32), kb: i32, ladder: &[f32], ruling: &dyn Fn(f32) -> f32) -> Option<(f32, f32)> {
+    let range = fd.levels();
+    let range = (range.0.min(ka).min(kb), range.1.max(ka).max(kb));
+    let top = *ladder.last()?;
+    let at_top = fd.pinned(l, a, ka, b, kb, top, range, f32::INFINITY);
+    if !at_top.is_finite() {
+        return None;
+    }
+    let mut best = (f32::INFINITY, top);
+    for &g in ladder {
+        if ruling(g) + at_top >= best.0 {
+            break;
+        }
+        let c = if g == top { at_top } else { fd.pinned(l, a, ka, b, kb, g, range, f32::INFINITY) } + ruling(g);
+        if c < best.0 {
+            best = (c, g);
+        }
+    }
+    Some((best.1, best.0))
 }
 
 /// The least grade, from `g` up by 5 per cent at a time, at which the
@@ -1181,6 +1558,8 @@ struct Step {
     ground: [f32; 3],
     water: [bool; 3],
     gaps: [f32; 2],
+    /// the squares of the box its three samples lie in (the cover term reads them)
+    sq: [u32; 3],
 }
 
 /// One square of the builder's search: its row of least costs by level, for
@@ -1370,7 +1749,7 @@ fn search_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, 
     // each square's sixteen steps as `Piece` reads them, the first time it is carried from
     let mut steps: Vec<Option<Box<[Option<Step>; 16]>>> = vec![None; n];
     loop {
-        carry(&mut cr, &Row::pinned(ka), &straight.ground, &straight.water, &straight.gaps, bs, g, range, Some((kb, kb)), f32::INFINITY, None);
+        carry(&mut cr, &Row::pinned(ka), &straight.ground, &straight.water, &straight.gaps, &straight.sq, fd.deep.as_ref(), bs, g, range, Some((kb, kb)), f32::INFINITY, None);
         let open = (cr.row.at(kb) + straight.price).min(known);
         // the guess binds only where it is the least of the bounds
         let guessed = guess < open;
@@ -1486,7 +1865,7 @@ fn search_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, 
                 }
                 if let Some(pc) = fd.piece(land, a, mid(v)).filter(|pc| pc.price.is_finite()) {
                     let Some(band) = band(v, bound, pc.price, 0.5 * pc.gaps[pc.gaps.len() - 1]) else { continue };
-                    carry(&mut cr, &Row::pinned(ka), &pc.ground, &pc.water, &pc.gaps, bs, g, range, Some(band), bound - floor(v) - pc.price, None);
+                    carry(&mut cr, &Row::pinned(ka), &pc.ground, &pc.water, &pc.gaps, &pc.sq, fd.deep.as_ref(), bs, g, range, Some(band), bound - floor(v) - pc.price, None);
                     better(v, v * nh + nh - 1, &cr, pc.price, u32::MAX, bound, &mut held, &mut due, &mut heap);
                 }
             }
@@ -1574,10 +1953,10 @@ fn search_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, 
                     &sub
                 };
                 if fd.card.plain {
-                    carry(&mut cr, row, &st.ground, &st.water, &st.gaps, bs, g, range, Some(band), bound - floor(v) - st.price, None);
+                    carry(&mut cr, row, &st.ground, &st.water, &st.gaps, &st.sq, fd.deep.as_ref(), bs, g, range, Some(band), bound - floor(v) - st.price, None);
                 } else {
                     let sh = if std::ptr::eq(row, &sub) { Some(&mut shared) } else { None };
-                    carry_step(&mut cr, row, st, bs, g, range, band, bound - floor(v) - st.price, sh);
+                    carry_step(&mut cr, row, st, fd.deep.as_ref(), bs, g, range, band, bound - floor(v) - st.price, sh);
                 }
                 better(v, sv, &cr, st.price, s as u32, bound, &mut held, &mut due, &mut heap);
             }
@@ -1587,7 +1966,7 @@ fn search_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, 
                     refused += 1;
                     continue;
                 }
-                carry(&mut cr, &sub, &pc.ground, &pc.water, &pc.gaps, bs, g, range, Some((kb, kb)), bound - pc.price, None);
+                carry(&mut cr, &sub, &pc.ground, &pc.water, &pc.gaps, &pc.sq, fd.deep.as_ref(), bs, g, range, Some((kb, kb)), bound - pc.price, None);
                 let c = cr.row.at(kb) + pc.price;
                 if c < bound {
                     bound = c;
@@ -1797,7 +2176,7 @@ fn climbs<L: Fine + ?Sized>(fd: &Field, land: &L, steps: &mut [Option<Box<[Optio
             continue;
         }
         let Some(pc) = fd.piece(land, a, mid(v)).filter(|pc| pc.price.is_finite()) else { continue };
-        carry(&mut cr, &Row::pinned(ka), &pc.ground, &pc.water, &pc.gaps, bs, g, range, None, f32::INFINITY, None);
+        carry(&mut cr, &Row::pinned(ka), &pc.ground, &pc.water, &pc.gaps, &pc.sq, None, bs, g, range, None, f32::INFINITY, None);
         for (j, &c) in cr.row.c.iter().enumerate() {
             let k = cr.row.k0 + j as i32;
             if c.is_finite() && allowed(v, k) {
@@ -1817,7 +2196,7 @@ fn climbs<L: Fine + ?Sized>(fd: &Field, land: &L, steps: &mut [Option<Box<[Optio
     };
     for (u, pc) in ends {
         let (rg, rw, rgap): (Vec<f32>, Vec<bool>, Vec<f32>) = (pc.ground.iter().rev().copied().collect(), pc.water.iter().rev().copied().collect(), pc.gaps.iter().rev().copied().collect());
-        carry(&mut cr, &Row::pinned(kb), &rg, &rw, &rgap, bs, g, range, None, f32::INFINITY, None);
+        carry(&mut cr, &Row::pinned(kb), &rg, &rw, &rgap, &[], None, bs, g, range, None, f32::INFINITY, None);
         for (j, &c) in cr.row.c.iter().enumerate() {
             let k = cr.row.k0 + j as i32;
             if c.is_finite() && allowed(*u, k) {
@@ -2111,7 +2490,7 @@ mod tests {
     /// `courses::road_card` hands them in).
     fn builder_field(l: &Plane, a: (f32, f32), b: (f32, f32), kind: u8, lp: f32, made: Vec<[f32; 6]>) -> Field {
         let mut card = road_numbers(0);
-        card.build = Some(BuildStep { lp, surface: lp, b: WIDTH[kind as usize], g: 1.0 / ruling(kind), tunnel: f32::INFINITY, cover: 0.0, viaduct: f32::INFINITY });
+        card.build = Some(BuildStep { lp, surface: lp, b: WIDTH[kind as usize], g: 1.0 / ruling(kind), tunnel: f32::INFINITY, cover: 0.0, viaduct: f32::INFINITY, rise: 0.0, free: 0.0, deep: f32::INFINITY });
         card.made = made;
         Field::of(plane_box(l, a, b, |_, _| OPEN), card)
     }
@@ -2128,7 +2507,7 @@ mod tests {
     #[test]
     fn a_railway_sample_costs_the_least_of_earth_tunnel_and_viaduct() {
         // a road prices its earth alone, to the bit, however deep or high
-        let road = BuildStep { lp: 1.0, surface: 1.0, b: 6.7, g: 0.05, tunnel: f32::INFINITY, cover: 0.0, viaduct: f32::INFINITY };
+        let road = BuildStep { lp: 1.0, surface: 1.0, b: 6.7, g: 0.05, tunnel: f32::INFINITY, cover: 0.0, viaduct: f32::INFINITY, rise: 0.0, free: 0.0, deep: f32::INFINITY };
         for d in [-900.0, -47.5, -3.0, 0.0, 3.0, 67.5, 4000.0] {
             assert_eq!(road.earth(d, 12.5).to_bits(), earth_at(6.7, d, 12.5).to_bits());
             assert_eq!(road.class(d), Leave::Earth);
