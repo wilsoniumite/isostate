@@ -843,6 +843,146 @@ three asks of growth after 1900 met (on islands 1 to 16, 1.13 per cent a
 year on the new land and 1.12 on the old as the check reads it, the mean of
 the islands' own rates).
 
+## The land's rungs
+
+*Step 4, stage 4. This section was written on 14 December 2026, from the
+sources below, before any island was played with the rungs, so that no
+number on it could have been chosen to make the game's results come out.*
+
+The ramp above rises on a date. The design of step 4 puts a ladder in its
+place: the land machines' ceiling is a list of rungs, each a generation
+carried by an idea of the content, and a town's ceiling moves from one rung
+to the next as the town comes to know the rung's idea, in the same sum as
+the machines for tasks will have (docs/designs/ladders.md):
+
+```
+ceiling(t) = 1 + Σ over the rungs r: (ceiling_r − ceiling_(r−1)) × know(t, r),   ceiling_0 = 1
+```
+
+The first rung carries no idea: it is known everywhere from the first
+month, and is the ceiling of 4 the land has had since the machines were
+built (`machines.quality_cap`). The design's later rungs were 6 where
+electrical works are known and 9 where the motor vehicle is: 9 being the
+ramp's top and 6 the geometric mean, by reason. Both were to be read from
+history first, and the source to win.
+
+**What a ceiling is here.** As in ladders.md: what the land's machines of a
+generation do at its best, over what the machines of 1750 do. The measure
+read is the labour an acre of wheat took in the United States, by period,
+from the Department of Agriculture's series in *Historical Statistics of the
+United States* (1975 edition, series K 445–449, p. 500, read). Labour an
+acre and not labour a bushel, so that the ratio between periods is the
+machines' and not the yield's (nitrogen and breeding, the land's
+improvements of the ground, carry the yield). The series parts the hours
+before the harvest (ploughing, harrowing, sowing) from the harvest's
+(cutting, binding, threshing), which is what lets the tractor's share be
+told from the combine's.
+
+| period | hours an acre: all | before harvest | harvest | bushels an acre | hours a 100 bushels |
+|---|---|---|---|---|---|
+| 1800 | 56.0 | 16.0 | 40.0 | 15.0 | 373 |
+| 1840 | 35.0 | 12.0 | 23.0 | 15.0 | 233 |
+| 1880 | 20.0 | 8.0 | 12.0 | 13.2 | 152 |
+| 1900 | 15.0 | 7.0 | 8.0 | 13.9 | 108 |
+| 1910–14 | 15.2 | 7.0 | 8.2 | 14.4 | 106 |
+| 1925–29 | 10.5 | 5.1 | 5.4 | 14.1 | 74 |
+| 1935–39 | 8.8 | 4.3 | 4.5 | 13.2 | 67 |
+| 1950–54 | 4.6 | 2.6 | 2.0 | 17.3 | 27 |
+| 1965–69 | 2.9 | 1.8 | 1.1 | 27.5 | 11 |
+
+(1800 and 1840 are the compilers' own estimates; 1880 and 1900 are averages
+of five years about the year named.) The farm-machinery timeline usually
+quoted (250 to 300 hours a hundred bushels about 1830, 40 to 50 about 1890,
+15 to 20 about 1930) was not opened. Its 1890 figure is far below the
+series' national mean for 1880 and 1900 (152 and 108), so it is the best
+practice of its day, not the average farm, and is not used. Alston and
+Pardey's essay in the Millennial edition of the same work (pp. 4-21 to 4-22,
+read) warns that these hours are experts' estimates of usual practice, not
+samples, and best read as the long run's direction.
+
+**The first rung: 4, read as 3.7.** From 1800 to 1900, the age of the reaper,
+the binder, the threshing machine and the gang plough, all drawn by horses
+or driven by steam, the hours an acre fell from 56 to 15: 3.7 times. That is
+the generation the land's machines carry from 1750 (pumps, wagonways, farm
+machinery, the quarries' engines). The game's 4 is within a tenth of it and
+is kept: it is the ceiling the whole played century was measured on.
+*Fair*: the 1800 figure is an estimate.
+
+**Electrical works: no rise, read.** From 1900 to 1910–14 the hours an acre
+of wheat did not fall at all (15.0 to 15.2), while electrical works were
+everywhere. In Britain, from Grigg's series of output a male worker and
+output a hectare (Grigg 1982, as given by Piesse and Thirtle 2010, tables
+7.1 and 7.2, p. 153, read; Grigg not opened), output a worker grew by −0.2,
+0.7 and 0.7 per cent a year in the three decades from 1900 and output a
+hectare by 0.35, 0.2 and 0.5: the land a worker tilled hardly grew in thirty
+years, before the tractor. At the coal face the electric cutter's own rung
+in ladders.md is read at 1.0, output a man-shift hardly moving from 1914 to
+1927–29. So electricity's generation added nothing that the series can see
+on the farm or at the face. The rung is written with a ceiling of 4, the
+same as the one below it: read, and found to add nothing, as the cutter's
+first rung is. The pits' pumping and haulage by electric motor, which may
+have gained something, were not read: *unchecked*.
+
+**The motor vehicle: all of it is the tractor's and the combine's.** From
+1910–14 the hours fell five times over by 1965–69 (15.2 to 2.9). Both
+halves of that fall belong to machines for tasks that the game already has,
+and that already take hands through their own uses
+([tasks.md](tasks.md); docs/designs/ladders.md):
+
+- *Before the harvest*, 7.0 hours to 1.8: 3.9 times. This is the tractor's
+  work (it hauls on the farms), whose ladder in ladders.md tops out at 4.5,
+  read from the same series.
+- *The harvest*, 8.2 hours to 1.1: 7.5 times. Of it, 8.2 to 4.5 (1.8 times)
+  came before 1935, as combines and tractor-drawn binders replaced the
+  threshing ring, which is the combine's own take-up, found with the motor
+  vehicle; 4.5 to 1.1 (4.1 times) came after, which is the combine's ladder
+  from its sizing on the machine of 1935 (ceiling 4.1, read from the same
+  series). 1.8 × 4.1 is 7.4: the whole of the harvest's fall.
+
+Nothing of the motor's generation is left over for the land's own machines,
+so the motor vehicle's rung too has a ceiling of 4. The design said that if
+the whole of the motor's generation were the tractor's and the combine's,
+the ladder would stop at 6; read, the rung below it adds nothing either,
+and the ladder stops at its first rung. The verdict's refusal to double the
+ceiling at the tractor, the cutter and the combine rests on the same
+counting.
+
+**Where the mapping is not one to one.** A rung's ceiling is a ratio of the
+machines' quality, and quality multiplies what a machine adds to a farm's
+output (`boost × q`), where the hours an acre are labour. In the land's
+arithmetic a farm with every machine makes `1 + boost × q` times a bare
+farm's output on the same ground and hands, so the hours its output takes
+fall by that factor only where land and hands are held, which they are not
+on the island. The ratio between generations is read as ladders.md reads
+it, as the fall in the cost of the task at fixed prices of its inputs; the
+level of 4 is the game's and is not mapped.
+
+| rung | idea | ceiling | read from | how sure |
+|---|---|---|---|---|
+| 1 | none (known from the first month) | 4 | *Historical Statistics* (1975), K 445, p. 500: 56 hours an acre of wheat in 1800, 15 in 1900, 3.7 times | fair: 1800 an estimate; the game's 4 kept, within a tenth |
+| 2 | `electrical_works` | 4 | the same series, 15.0 hours in 1900 and 15.2 in 1910–14; Grigg's British series (Piesse and Thirtle 2010, p. 153), flat land a worker 1900–1930; ladders.md's cutter, rung 1, 1.0 | fair on the farm; *unchecked* in the pits |
+| 3 | `motor_vehicle` | 4 | K 446–447, p. 500: before the harvest 7.0 to 1.8 (the tractor's), the harvest 8.2 to 1.1 (the combine's take-up and ladder, 1.8 × 4.1) | fair: the split between the two uses is reasoned from the series' two columns |
+
+**Not opened:** Rogin, *The Introduction of Farm Machinery in its Relation
+to the Productivity of Labor in the Agriculture of the United States during
+the Nineteenth Century* (University of California Press, 1931): no copy was
+found on archive.org or HathiTrust. Parker and Klein, "Productivity growth
+in grain production in the United States, 1840–60 and 1900–10" (NBER,
+1966), and Olmstead and Rhode, "The Red Queen and the Hard Reds" (2002),
+whose finding that biology carried about half of wheat's labour saving to
+1909 bears on the first rung: neither could be reached. Grigg, *The
+Dynamics of Agricultural Change* (1982), read only through Piesse and
+Thirtle. The Department of Agriculture's farm-machinery timeline.
+
+**Read:** United States Bureau of the Census, *Historical Statistics of the
+United States, Colonial Times to 1970*, part 1 (1975), chapter K, series
+K 445–485, p. 500. Alston, J. M. and Pardey, P. G., "Agricultural
+productivity", in *Historical Statistics of the United States*, Millennial
+edition (Cambridge University Press, 2006), pp. 4-19 to 4-22. Piesse, J. and
+Thirtle, C., "Agricultural productivity in the United Kingdom", chapter 7
+of *The Shifting Patterns of Agricultural Production and Productivity
+Worldwide* (Iowa State University, 2010), pp. 152–154.
+
 ## What worries me
 
 - **A town can still hire more hands than it has.** The mend above stops the
