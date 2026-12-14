@@ -434,6 +434,12 @@ impl V {
             v => panic!("{v:?} is not a vec2"),
         }
     }
+    pub fn v3(&self) -> [f32; 3] {
+        match self {
+            V::Vec(c) if c.len() == 3 => [c[0].f(), c[1].f(), c[2].f()],
+            v => panic!("{v:?} is not a vec3"),
+        }
+    }
 }
 
 /// Two numbers brought to one kind: an abstract number takes the kind of a
@@ -644,6 +650,8 @@ fn builtin(name: &str, args: Vec<V>) -> Option<V> {
         "fract" => each(&args, &|a| back(&a[0], a[0].f() - a[0].f().floor())),
         "sqrt" => each(&args, &|a| back(&a[0], a[0].f().sqrt())),
         "exp" => each(&args, &|a| back(&a[0], a[0].f().exp())),
+        "exp2" => each(&args, &|a| back(&a[0], a[0].f().exp2())),
+        "log2" => each(&args, &|a| back(&a[0], a[0].f().log2())),
         "pow" => each(&args, &|a| back(&a[0], a[0].f().powf(a[1].f()))),
         "cos" => each(&args, &|a| back(&a[0], a[0].f().cos())),
         "sin" => each(&args, &|a| back(&a[0], a[0].f().sin())),
@@ -1324,17 +1332,24 @@ mod tests {
         }
     }
 
-    /// The flowers of the ground are drawn in drifts of their colour all through
-    /// (`flower_drifts`, Considering 11), and not as a wash of it over the ground by
-    /// their share, which mixed a violet or a pink with the grass's green to a grey:
-    /// a value noise is over `over_on`'s line on as much of the ground as is asked,
-    /// within five per cent of it, from a fiftieth of the ground to nine-tenths, and
-    /// over none where none is; a flower's drifts cover as much of the ground as its
-    /// share asks, within a fifth of it here, where three thousand spots are counted,
-    /// and nine-tenths of what they cover up close is in drifts that cover it wholly;
-    /// and as they shrink below a pixel each spot takes the share.
+    /// The flowers of the ground are drawn in beds of their heads over their
+    /// leaves (`flower_drifts`, `flower_heads`, Lexi 161), and not as drifts of
+    /// their colour all through, which read beside the toy ground's blobs as a
+    /// patch of ground of another colour: a value noise is over `over_on`'s line
+    /// on as much of the ground as is asked, within five per cent of it, from a
+    /// fiftieth of the ground to nine-tenths, and over none where none is; a
+    /// flower's heads, all there, cover `FLOWER_HEAD_FILL` of the ground and a
+    /// bed is `FLOWER_BED_THICK` thick over its ground, within three per cent;
+    /// its heads cover as much of the ground as its share asks, within a sixth of
+    /// it here, where six thousand spots are counted, near and farther off alike;
+    /// up close three-quarters of what they cover is in heads that cover it
+    /// wholly, a head being only some four to fifteen pixels across, softened
+    /// over one;
+    /// in a bed's heart the ground shows between them, a third to two-thirds of it
+    /// covered, and they thin to its edge; and as the beds shrink below a pixel
+    /// each spot takes the share.
     #[test]
-    fn a_flower_is_drawn_in_drifts_of_its_colour_on_as_much_ground_as_it_carpets() {
+    fn a_flower_is_drawn_in_beds_of_its_heads_on_as_much_ground_as_it_carpets() {
         let p = shader();
         let many: Vec<Vec2> = (0..200_000u32).map(|k| Vec2::new(fields::hash3(k, 1, 31) * 900.0, fields::hash3(k, 2, 31) * 900.0)).collect();
         for area in [0.02, 0.05, 0.1, 0.3, 0.6, 0.9] {
@@ -1342,26 +1357,49 @@ mod tests {
             let over = many.iter().filter(|x| world::vnoise(x.x * 3.1, x.y * 3.1, 191) > line).count() as f32 / many.len() as f32;
             assert!((over / area - 1.0).abs() < 0.05, "a value noise is over over_on({area}), {line}, on {over} of the ground");
         }
-        assert!(p.call("over_on", vec![V::F(0.0)]).f() >= 1.0, "over_on(0) is under the noise's top, so drifts are drawn where none is asked");
-        let few = &many[..3000];
+        assert!(p.call("over_on", vec![V::F(0.0)]).f() >= 1.0, "over_on(0) is under the noise's top, so beds are drawn where none is asked");
+        let (fill, thick) = (p.consts["FLOWER_HEAD_FILL"].f(), p.consts["FLOWER_BED_THICK"].f());
+        let beds = p.consts["FLOWER_BEDS"].f();
+        let heads = many[..20_000].iter().map(|x| p.call("flower_heads", vec![v2(*x), V::F(4.0), V::I(300), V::F(1.0), V::F(1e-5)]).v2()[0]).sum::<f32>() / 20_000.0;
+        assert!((heads / fill - 1.0).abs() < 0.03, "a flower's heads, all there, cover {heads} of the ground, where FLOWER_HEAD_FILL says {fill}");
+        for a in [0.1, 0.3, 0.6] {
+            let (out, heart) = (p.call("over_on", vec![V::F(a)]).f(), p.call("over_on", vec![V::F(0.5 * a)]).f());
+            let mean = many.iter().map(|x| smoothstep(out, heart, world::vnoise(x.x * beds, x.y * beds, 191))).sum::<f32>() / many.len() as f32;
+            assert!((mean / a / thick - 1.0).abs() < 0.03, "beds on {a} of the ground are {} thick over it, where FLOWER_BED_THICK says {thick}", mean / a);
+        }
+        let few = &many[..6000];
         for f in 0..3 {
-            for area in [0.05, 0.2, 0.5] {
-                let (mut all, mut whole) = (0.0, 0.0);
+            for area in [0.05, 0.2] {
+                let (mut near, mut farther, mut whole, mut crisp) = (0.0, 0.0, 0.0, 0.0);
+                let (mut in_heart, mut hearts, mut at_edge, mut edges) = (0.0, 0, 0.0, 0);
                 for (k, x) in few.iter().enumerate() {
                     let (fine, speck) = (world::vnoise(x.x * 9.0, x.y * 9.0, 183), world::vnoise(x.x * 23.0, x.y * 23.0, 187));
-                    let drift = |foot: f32| p.call("flower_drifts", vec![v2(*x), V::I(f), V::F(area), V::F(fine), V::F(speck), V::F(foot)]).f();
-                    let c = drift(0.002);
-                    all += c;
-                    if c > 0.9 {
-                        whole += c;
+                    let drift = |foot: f32| p.call("flower_drifts", vec![v2(*x), V::I(f), V::F(area), V::F(fine), V::F(speck), V::F(foot)]).v3();
+                    let up_close = drift(1e-4);
+                    let c = drift(0.002)[0];
+                    near += c;
+                    farther += drift(0.03)[0];
+                    crisp += up_close[0];
+                    if up_close[0] > 0.9 {
+                        whole += up_close[0];
+                    }
+                    if up_close[1] > 0.99 {
+                        (in_heart, hearts) = (in_heart + c, hearts + 1);
+                    } else if up_close[1] > 0.0 && up_close[1] < 0.4 {
+                        (at_edge, edges) = (at_edge + c, edges + 1);
                     }
                     if k % 10 == 0 {
-                        close("the drifts a pixel a cell across", *x, drift(1.0), area, 1e-6);
+                        close("the beds a pixel a cell across", *x, drift(1.0)[0], area, 1e-6);
                     }
                 }
-                let mean = all / few.len() as f32;
-                assert!((mean / area - 1.0).abs() < 0.2, "the {f}th flower's drifts cover {mean} of the ground where {area} is asked");
-                assert!(whole / all > 0.9, "the {f}th flower's drifts on {area} of the ground cover only {} of it wholly", whole / all);
+                let n = few.len() as f32;
+                for (what, mean) in [("near", near / n), ("farther off", farther / n)] {
+                    assert!((mean / area - 1.0).abs() < 0.17, "the {f}th flower's heads {what} cover {mean} of the ground where {area} is asked");
+                }
+                assert!(whole / crisp > 0.75, "the {f}th flower's heads on {area} of the ground cover only {} of what they cover wholly up close", whole / crisp);
+                let (heart, edge) = (in_heart / hearts as f32, at_edge / edges as f32);
+                assert!(hearts > 20 && (0.33..0.67).contains(&heart), "the {f}th flower's heads cover {heart} of its beds' hearts, at {hearts} spots");
+                assert!(edges > 20 && edge < 0.5 * heart, "the {f}th flower's heads cover {edge} of its beds' edges, at {edges} spots, and {heart} of their hearts");
             }
         }
     }

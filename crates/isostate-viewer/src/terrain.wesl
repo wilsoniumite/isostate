@@ -292,11 +292,27 @@ const FIELD_ROCK: i32 = 46;
 const COVERS: i32 = 17;
 const COVER_WOODLAND: i32 = 3;
 const COVER_ROCK: i32 = 15;
-// How much of the ground a flower's drifts cover where it carpets all of it in
-// the heart of its weeks (`flower_drifts`): its drifts cover this much of the
-// ground by its share of it there, each in its own colour all through. The
-// look's, for Stella to change: more is more flowers, and as bright.
+// How much of the ground a flower's heads cover where it carpets all of it in
+// the heart of its weeks (`flower_drifts`): its heads cover this much of the
+// ground by its share of it there, each in its own colour. The look's, for
+// Stella to change: more is more flowers, and as bright.
 const FLOWER_DRIFTS: f32 = 0.2;
+// How the flowers are drawn (`flower_drifts`, `flower_heads`), the look's too:
+// how many beds of a flower to a cell across; how many pixels apart its heads
+// are drawn, near or far, and how many to a cell at the least; how wide a head
+// is, as a share of the space between two; and how much darker and greener the
+// ground is under a bed's leaves, at the most, and in what colour.
+const FLOWER_BEDS: f32 = 4.0;
+const FLOWER_HEAD_PX: f32 = 9.0;
+const FLOWER_HEADS_LEAST: f32 = 10.0;
+const FLOWER_HEAD: f32 = 0.48;
+const FLOWER_LEAVES: f32 = 0.7;
+const FLOWER_LEAF_SHADE: vec3<f32> = vec3<f32>(0.74, 0.88, 0.64);
+// Worked out from those (and held to them by `shader_twin.rs`): how much of
+// a bed's heart its heads cover, the ground showing between them, and how
+// thick a bed is over all its ground, from its heart to its thinning edge.
+const FLOWER_HEAD_FILL: f32 = 0.471;
+const FLOWER_BED_THICK: f32 = 0.735;
 struct GroundField {
     // the map's cells across and down where it has conditions, nought where it
     // has none; how far, in cells, each cell's conditions reach ragged into its
@@ -1705,19 +1721,82 @@ fn water_on(wet: f32, watered: f32) -> f32 {
     return mix(wet, 1.0, watered);
 }
 
-// How far a place's `f`th flower covers a spot, where it is out on `area` of
-// the ground (its share of the kinds of ground there in its weeks, by
-// `FLOWER_DRIFTS`): in drifts of its own a third of a cell or so across, few
-// and small as it comes out and goes over and many and wide in the heart of its
-// weeks, each of the flower's colour all through, with a ragged edge (the
-// spot moved by the finer noises `fine` and `speck`, which keeps how much of
-// the ground the drifts cover); and the drifts' share of it as they shrink
-// below a pixel (`spots`). A wash of the flower's colour over the ground by its
-// share, as it was drawn before, mixed a violet or a pink with the grass's
-// green to a grey.
-fn flower_drifts(p: vec2<f32>, f: i32, area: f32, fine: f32, speck: f32, foot: f32) -> f32 {
-    let q = (p + 0.06 * vec2<f32>(fine, speck)) * 3.1;
-    return spots(vnoise(q.x, q.y, 191 + 20 * f), over_on(area), 0.01 + 2.0 * foot, detail(3.1, foot), area);
+// How a place's `f`th flower covers a spot, where it is out on `area` of the
+// ground (its share of the kinds of ground there in its weeks, by
+// `FLOWER_DRIFTS`): how much its heads cover (x), how thick its bed's leaves
+// are under them (y), and how bright the head is there, about its colour (z).
+// It grows in beds of its own, a quarter of a cell or so across (`FLOWER_BEDS`),
+// few and small as it comes out and goes over and many and wide in the heart
+// of its weeks, with a ragged edge (the spot moved by the finer noises `fine`
+// and `speck`); each bed is thick with heads in its heart and thins to none at
+// its edge, the ground showing between them (`flower_heads`), so that it reads
+// as a bed of flowers and not as a patch of ground of another colour, as the
+// drifts of the flower's colour all through did beside the toy ground's blobs
+// (Lexi 161). As many heads cover as much of the ground as before, and the
+// beds' share of it as they shrink below a pixel.
+fn flower_drifts(p: vec2<f32>, f: i32, area: f32, fine: f32, speck: f32, foot: f32) -> vec3<f32> {
+    let d = detail(FLOWER_BEDS, foot);
+    let a = min(area / (FLOWER_BED_THICK * FLOWER_HEAD_FILL), 1.0);
+    var near = vec3<f32>(0.0, 0.0, 1.0);
+    if (d > 0.0) {
+        let q = (p + 0.06 * vec2<f32>(fine, speck)) * FLOWER_BEDS;
+        // (thick where the noise is over the line of half the beds' share, and
+        // thinning from there to their edge, over the line of all of it)
+        let thick = smoothstep(over_on(a), over_on(0.5 * a), vnoise(q.x, q.y, 191 + 20 * f));
+        if (thick > 0.0) {
+            // (the heads FLOWER_HEAD_PX apart, of two sizes, each twice the other, the
+            // larger going as the smaller come in as the camera nears, so that new heads
+            // come up among the old ones and none swims)
+            let lod = max(log2(1.0 / (FLOWER_HEAD_PX * max(foot, 1e-6))), log2(FLOWER_HEADS_LEAST));
+            let o = floor(lod);
+            let t = lod - o;
+            let big = flower_heads(p, o, 300 + 40 * f, thick * (1.0 - t), foot);
+            let small = flower_heads(p, o + 1.0, 300 + 40 * f, thick * t, foot);
+            near = vec3<f32>(min(big.x + small.x, 1.0), thick, select(big.y, small.y, small.x > big.x));
+        }
+    }
+    return vec3<f32>(mix(area, near.x, d), mix(FLOWER_BED_THICK * a, near.y, d), near.z);
+}
+
+// A flower's heads, 2^o of them to a cell across, each there as far as `there`
+// says (none where it is nought, all where it is one) and the same heads
+// always, each at a spot of its own in its square of the grid, of its own
+// width and brightness, and lit on its side toward the sun as a cushion of
+// petals is: how much they cover a spot (x) and how bright the one over it is
+// (y); below a pixel, their share of the ground (`FLOWER_HEAD_FILL`
+// where all are there). The grid starts again every eight cells, so that its
+// numbers stay small enough to be exact however fine it is.
+fn flower_heads(p: vec2<f32>, o: f32, s: i32, there: f32, foot: f32) -> vec2<f32> {
+    let n = exp2(o);
+    let wrap = floor(p * 0.125);
+    let q = (p - 8.0 * wrap) * n;
+    let c = floor(q);
+    let seed = s + 13 * i32(o) + 7919 * i32(wrap.x) + 104729 * i32(wrap.y);
+    let px = n * foot;
+    // (a head is never wider than half its square, so only the square the spot is
+    // in and the three on the side of it nearest the spot can reach it)
+    let toward = vec2<f32>(select(1.0, -1.0, q.x - c.x < 0.5), select(1.0, -1.0, q.y - c.y < 0.5));
+    var cover = 0.0;
+    var bright = 1.0;
+    for (var j = 0; j < 2; j++) {
+        for (var i = 0; i < 2; i++) {
+            let at = c + vec2<f32>(f32(i), f32(j)) * toward;
+            let ix = i32(at.x);
+            let iy = i32(at.y);
+            if (hash2(ix, iy, seed) < there) {
+                let h = hash2(ix, iy, seed + 3);
+                let r = FLOWER_HEAD * (0.7 + 0.3 * h);
+                let mid = at + vec2<f32>(hash2(ix, iy, seed + 1), hash2(ix, iy, seed + 2));
+                let k = 1.0 - smoothstep(r - 0.5 * px, r + 0.5 * px, length(q - mid));
+                if (k > cover) {
+                    cover = k;
+                    bright = (0.86 + 0.28 * fract(h * 7.31)) * (1.0 + 0.2 * dot(q - mid, SUN_XZ) / r);
+                }
+            }
+        }
+    }
+    let dt = detail(n, foot);
+    return vec2<f32>(mix(there * FLOWER_HEAD_FILL, cover, dt), mix(1.0, bright, dt));
 }
 
 // The year's curve through twelve months' values at a phase of the year (0
@@ -2052,7 +2131,7 @@ fn conditions_ground(cell: vec2<i32>, head: vec4<f32>, lc: vec3<f32>, sp: Spot) 
     if (seen > 0.0) {
         col = mix(mixed, blob_colour(cell, p, w, vec4<f32>(g_open, g_woods, g_watered, g_watered_woods), sp.foot), seen);
     }
-    // the place's flowers, each in drifts of its own of its colour all through
+    // the place's flowers, each in beds of its own, its heads over its leaves
     // (`flower_drifts`), as many and as wide as it carpets the kinds of ground
     // here, in its weeks (`in_flower`), or as the rains come where its weeks are
     // its two temperatures the same (`rains_come`): as many as the place has
@@ -2090,7 +2169,9 @@ fn conditions_ground(cell: vec2<i32>, head: vec4<f32>, lc: vec3<f32>, sp: Spot) 
             let share = min(under * ((w[0] * b.y + w[1] * b.z + w[2] * b.w) * water.x + (w[3] * e.x + w[4] * e.y + w[5] * e.z) * water.y), 1.0);
             let out = share * weeks;
             if (out > 0.0) {
-                col = mix(col, a.rgb, flower_drifts(p, f, FLOWER_DRIFTS * out, fine, speck, sp.foot));
+                let fl = flower_drifts(p, f, FLOWER_DRIFTS * out, fine, speck, sp.foot);
+                col = mix(col, col * FLOWER_LEAF_SHADE, FLOWER_LEAVES * fl.y);
+                col = mix(col, a.rgb * fl.z, fl.x);
             }
         }
     }
