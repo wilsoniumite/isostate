@@ -18,7 +18,8 @@ game moves; the game reads nothing of matter's yet.
   pivot on its row makes an activity negative, and the error grows without bound. At the end the basis was
   solved afresh, its negative activities clipped to nought, and the answer called optimal. On the menu of the
   day the readings were held, lignite's hydrogen gave a metre of viaduct at 1750 for **nought hours** (every
-  activity clipped) and the ironstone's siderite gave **73.9 hours with 36 prices below nought**. Phase one
+  activity clipped; 4.9e16 hours on the menu as it was when the reading was first tried) and the ironstone's
+  siderite gave **73.9 hours with 36 prices below nought**. Phase one
   had the same blind spot: its artificials' sum ran to -2.8e10, which passed for a success.
 - **The check.** Every answer is now read against the problem as given (`lp::check`): feasible (no good short
   of its demand, no site over its capacity, no activity below nought), the duals' signs (no price or rent below
@@ -57,16 +58,30 @@ good wholly short still fails whenever its flow is above about 1e-13 of the prog
 
 All with matter's work profile, Earth's menu, every switch off unless named.
 
-- **The battery** (a scratch example, not kept: 35 programmes, history's capability in 1750, 1800, 1850 and
-  1900, eleven goods each and the year's whole basket before 1900): FILL
+- **A battery of programmes** (a scratch example, not kept: Earth's menu at history's know-how in 1750, 1800,
+  1850 and 1900, a kilogram of wrought iron, cast iron, steel, brass, brickwork and hardwood, a metre of 30 m
+  viaduct and a MJ of electricity, 32 programmes). Main's solver said Optimal of 29, and **4 of them were false**:
+  the 1800 viaduct at nought hours, and in 1900 steel 61 per cent short of a good, the viaduct 0.12 per cent short
+  with six prices below nought, electricity wholly short. Now 26 are Optimal, each passing the check (the 1800
+  viaduct at 75.28 hours, by the second simplex), 3 are NotOptimal (the three of 1900: neither simplex finds
+  them), and 3 Infeasible (electricity before any way to make it is known). The dense simplex alone passes the
+  same 25 it passed before. Main's solver also said Optimal at nought hours of the year's whole basket in 1800
+  and 1850. The seconds: 19.6 with main's solver, 19.3 now.
 - **The decades' programmes** (`examples/history.rs lp`, the year's basket, the year's capacities, the sparse
-  simplex): FILL
+  simplex): 1750 is Optimal on main and now, 2.7017e7 hours against the run's 2.7302e7 (0.9896), the books to
+  9e-14, no price below nought. From 1800 to 2050 the sparse simplex loses its way on main and now alike: main
+  called them IterationLimit, they are now NotOptimal (one, 1950, still stops at its limit). Not one was called
+  optimal falsely before; none is solved now. See "What is left".
 - **Wrought iron at history's 1950**, which reported Unbounded (a programme whose every cost is at least nought
   cannot be unbounded): now the dense simplex's answer fails the check and the sparse simplex's passes, 0.03049
   hours a kilogram against the recursion's 0.03055.
 - **Plant on** (`examples/history.rs run --set p.era.plant=1`): the books 1.0 / 1.0 on main, 1.0e-13 / 1.0e-13
-  now; the balance's largest shortfall 4.7e-4 on main (read on the wrong menu) and 2.2e-3 now.
-- **Time**: FILL
+  now; the balance's largest shortfall 1.0 on main (read on the wrong menu) and 2.2e-3 now. A kilogram of
+  wrought iron at 1850 with plant on (the test bills), which stopped at 40,000 pivots, is Optimal at 0.06391
+  hours (the recursion's 0.06400); the ironworks' plant at 1900, 2.03e-3, the books to 2e-15.
+- **Time**: the history run (`examples/history.rs run`, every switch off), three runs each, processor time:
+  15.2, 15.6 and 15.1 seconds on main, 16.7, 16.6 and 15.5 now (1.06 times; the books are read in each decade
+  now, and the menu has eight goods more from the two readings). The run never calls the programme.
 
 ## What was tried and taken back
 
