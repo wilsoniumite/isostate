@@ -2263,6 +2263,7 @@ fn spawn_view_camera<'a>(commands: &'a mut Commands, lk: &Look, orbit: &Orbit, t
         Projection::Perspective(PerspectiveProjection { fov: FOV_DEG.to_radians(), near: 0.05, far: 2000.0, ..default() }),
         tonemapping(lk.post.tonemapping),
         Exposure { ev100: lk.post.exposure },
+        bevy::anti_alias::smaa::Smaa::default(),
         DistanceFog {
             color: lk.haze.colour.color(),
             directional_light_color: lk.haze.sun_glow.color().with_alpha(lk.haze.sun_glow_strength),
@@ -2276,10 +2277,10 @@ fn spawn_view_camera<'a>(commands: &'a mut Commands, lk: &Look, orbit: &Orbit, t
         // pixel each frame, and the ambient occlusion's grain drawn afresh each frame (Bevy
         // turns its noise with the jitter), so that the grain is resolved over frames and
         // moves with the scene instead of standing still on the screen. It brings the
-        // depth and motion prepasses with it, and needs Msaa::Off, as above
+        // depth and motion prepasses with it, and needs Msaa::Off, as above. It takes the
+        // place of SMAA, which would sharpen the jitter back in
+        cam.remove::<bevy::anti_alias::smaa::Smaa>();
         cam.insert(bevy::anti_alias::taa::TemporalAntiAliasing::default());
-    } else {
-        cam.insert(bevy::anti_alias::smaa::Smaa::default());
     }
     if lk.post.bloom > 0.0 && !ground_debug {
         cam.insert(Bloom { intensity: lk.post.bloom, ..Bloom::NATURAL });
