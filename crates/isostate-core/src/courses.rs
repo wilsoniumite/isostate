@@ -275,7 +275,7 @@ pub struct CourseBook {
     patches: Vec<Option<Box<Patch>>>,
     /// The squares take the sea from the land's nodes (`CourseParams::nodes_sea`,
     /// on a piece of a globe): set as the book is started, before any ground is read.
-    nodes_sea: bool,
+    pub(crate) nodes_sea: bool,
     /// By cell: the river lengths within reach of it, with their half widths, in cells.
     rivers: Vec<Vec<[f32; 5]>>,
     /// What the log has told: each link drawn, the places and courses told.
@@ -626,7 +626,7 @@ pub(crate) fn road_card(st: &State, bx: &LandBox, kind: u8, lift: u8, weight: f3
         }
         let bp = &st.wc.prices;
         let k = kind as usize;
-        card.build = Some(BuildStep { lp: 2.0 * (bp.surface[k] + weight.max(0.0) * bp.haul[k]), surface: 2.0 * bp.surface[k], b: WIDTH[k], g: 1.0 / ruling(kind), tunnel: f32::INFINITY, cover: 0.0, viaduct: f32::INFINITY });
+        card.build = Some(BuildStep { lp: 2.0 * (bp.surface[k] + weight.max(0.0) * bp.haul[k]), surface: 2.0 * bp.surface[k], b: WIDTH[k], g: 1.0 / ruling(kind), tunnel: f32::INFINITY, cover: 0.0, viaduct: f32::INFINITY, rise: 0.0, free: 0.0, deep: f32::INFINITY, end: 0.0 });
     }
     card
 }
