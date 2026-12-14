@@ -49,13 +49,19 @@ use crate::state::{Event, State};
 /// line was made on the port's island. Layout 4 (stage 5c2 of the globe,
 /// when the game's land became a piece of a globe) changes no line: a save
 /// in it stands on a piece of a globe unless it says otherwise (`"land":
-/// false`, or `"globe": false` among its island's settings).
+/// false`, or `"globe": false` among its island's settings). Layout 5 (14
+/// December 2026, when the planet's lowland became the game's) writes in
+/// every save on a piece of a globe whether its planet has the lowland
+/// (`Save::lowland`); a save of an earlier layout stood on it only if it was
+/// begun under the experimental rules, and is played again on the land it
+/// stood on (`Save::on_lowland`). A version before it refuses a save of
+/// layout 5, which it would play on the other land.
 ///
 /// From 0.3.0 the game makes one land, and a save that stood on another is
 /// read (so that a list can say what it is) and not played: every file in
 /// layout 3 or earlier, which is every save of 0.2 and before, and a file in
 /// layout 4 that says its land is not a globe's (`Save::refused`).
-pub const FORMAT: u32 = 4;
+pub const FORMAT: u32 = 5;
 
 /// Why a save of another land is not played, as a clause after "it was" or a
 /// file's name: the game's one sentence for it, on the terminal and on the
@@ -410,12 +416,24 @@ impl Game {
     /// landfall, settings that say another land).
     #[allow(clippy::too_many_arguments)]
     pub fn begin_with(rules: Rules, seed: u64, families: usize, started: u64, to: i64, landfall: bool, switches: Switches, island: &crate::island::Island) -> Result<Game, String> {
+        Game::begin_on(rules, seed, families, started, to, landfall, switches, island, None)
+    }
+
+    /// `begin_with`, on a planet with the lowland or without it as `lowland`
+    /// says (`GlobeParams::arcshore`), where it says: how a save is played
+    /// again on the land it was begun on (`Save::on_lowland`). None is the
+    /// game's land as the rules have it, `begin_with` to the bit.
+    #[allow(clippy::too_many_arguments)]
+    fn begin_on(rules: Rules, seed: u64, families: usize, started: u64, to: i64, landfall: bool, switches: Switches, island: &crate::island::Island, lowland: Option<bool>) -> Result<Game, String> {
         let mut P = params_to(rules, seed, families, to)?;
         if landfall {
             crate::landfall::landfall(&mut P);
         }
         let begun = switches.set(&mut P);
         island.set(&mut P)?;
+        if let Some(on) = lowland {
+            P.land.globe.arcshore = on;
+        }
         Ok(Game { sim: sim::try_start(&P, rules.content())?, rules, orders: Vec::new(), started, month: 0, waiting: Vec::new(), outcomes: Vec::new(), begun })
     }
 
@@ -641,6 +659,7 @@ impl Game {
             ideas_by_sea: self.begun.ideas_by_sea,
             experimental: self.begun.experimental,
             island: self.island(),
+            lowland: (self.sim.params.land.enabled && self.sim.params.land.globe.enabled).then_some(self.sim.params.land.globe.arcshore),
             to: (self.to() != content_last_year(self.rules)).then_some(self.to()),
             orders: self.orders.clone(),
             waiting: self.waiting.clone(),
@@ -713,6 +732,13 @@ pub struct Save {
     /// it always was.
     #[serde(default, skip_serializing_if = "crate::island::Island::plain")]
     pub island: crate::island::Island,
+    /// Whether the planet the game stood on has the lowland
+    /// (`GlobeParams::arcshore`; docs/designs/globe.md, "The lowland made the
+    /// game's"): `"lowland": true` in every save of a game on a piece of a
+    /// globe since layout 5. A save of an earlier layout says nothing of it
+    /// (`on_lowland` says what it stood on).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lowland: Option<bool>,
     /// The last year the game is played to, when it is not the content's
     /// (`Game::under_to`; docs/rules/longrun.md, "A game past 1900"). Left
     /// out of the file otherwise, so a game to 1900 is written as it always
@@ -821,6 +847,16 @@ impl Save {
         Ok(())
     }
 
+    /// Whether the game stood on a planet with the lowland, and is played
+    /// again on one: as the save says (layout 5 on), else as it was begun.
+    /// Until 14 December 2026 the lowland was the experimental rules' alone
+    /// (`experimental::SET` held it from 11 December), so a save of an
+    /// earlier layout stood on it only if it was begun under them; every
+    /// other stood on the planet without it, which its orders' squares name.
+    pub fn on_lowland(&self) -> bool {
+        self.lowland.unwrap_or(self.experimental)
+    }
+
     /// The last year the game is played to: its own (`to`), or the content's.
     pub fn last_year_of_game(&self) -> i64 {
         self.to.unwrap_or_else(|| content_last_year(self.played_under()))
@@ -874,8 +910,8 @@ pub fn load(save: &Save, each_year: impl FnMut(&Sim)) -> Result<Loaded, String> 
     let to = save.last_year_of_game();
     // and from the start it says, with the start's switches as it began
     let switches = Switches { settlers: save.settlers, ideas_by_sea: save.ideas_by_sea, experimental: save.experimental };
-    // and on the piece of a globe its settings made (island.rs)
-    let game = Game::begin_with(save.played_under(), save.seed, save.families, save.started, to, save.landfall, switches, &save.island)?;
+    // and on the piece of a globe its settings made (island.rs), with the lowland or without it as it stood
+    let game = Game::begin_on(save.played_under(), save.seed, save.families, save.started, to, save.landfall, switches, &save.island, Some(save.on_lowland()))?;
     replay(save, game, each_year)
 }
 

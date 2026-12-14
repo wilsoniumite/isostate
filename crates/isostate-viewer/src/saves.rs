@@ -841,6 +841,7 @@ mod tests {
             ideas_by_sea: None,
             experimental: false,
             island: Default::default(),
+            lowland: None,
             to: None,
             orders: vec![Given { year: 1750, month: 0, order: Order::MoveSeat { town: 1 } }],
             waiting: Vec::new(),

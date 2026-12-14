@@ -98,12 +98,15 @@ pub struct GlobeParams {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub lon: Option<f64>,
     /// The planet's lowland, "arcshore" (docs/designs/globe.md, "The arms
-    /// measured together"): the six settings of `ARCSHORE` laid on the
-    /// planet's after its knobs. Off, born off: the planet is the one it
-    /// was, to the bit, and its file keeps its name. On, the settings differ,
-    /// so the planet is another and is kept under a name of its own
-    /// (`cache_path`). Played under the experimental rules
-    /// (`experimental.rs`); written only when on.
+    /// measured together" and "The lowland made the game's"): the six
+    /// settings of `ARCSHORE` laid on the planet's after its knobs. On in the
+    /// game since 14 December 2026 (`game()`); off in `Default`, as every
+    /// rule's default is, so that parameters written before read back as
+    /// they were. Off, the planet is the one every game had until then, to
+    /// the bit, under its old file's name; on, the settings differ, so the
+    /// planet is another and is kept under a name of its own (`cache_path`).
+    /// A save made before keeps its own land (`save::Save::lowland`).
+    /// Written only when on.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub arcshore: bool,
 }
@@ -124,11 +127,13 @@ pub const ARCSHORE: [(&str, &str); 6] = [
 ];
 
 impl GlobeParams {
-    /// The game's land: a piece of a globe, no knob turned. (`Default` stays
+    /// The game's land: a piece of a globe with the planet's lowland
+    /// (`arcshore`, since 14 December 2026), no knob turned. (`Default` stays
     /// off, as every rule's does, so that a run's parameters written before
-    /// the globe was the land read back as what they were.)
+    /// the globe was the land, or before the lowland was the game's, read
+    /// back as what they were.)
     pub fn game() -> GlobeParams {
-        GlobeParams { enabled: true, ..GlobeParams::default() }
+        GlobeParams { enabled: true, arcshore: true, ..GlobeParams::default() }
     }
 
     /// The region's middle where the player put it, degrees north and east.

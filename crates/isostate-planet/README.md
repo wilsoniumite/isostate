@@ -5,7 +5,7 @@ A planet as a globe turned in the hand: its layers, the plates' film from the pl
 ```
 cargo run -p isostate-planet --release -- 7
 cargo run -p isostate-planet --release -- 11 --knobs radius=500,rain=1.5
-cargo run -p isostate-planet --release -- 7 --experimental
+cargo run -p isostate-planet --release -- 7 --experimental    (Play here begins under the experimental rules)
 cargo run -p isostate-planet -- 7 --shots pictures/    (no window: sixteen pictures, then it closes)
 ```
 
