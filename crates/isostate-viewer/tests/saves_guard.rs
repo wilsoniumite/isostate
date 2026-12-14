@@ -291,7 +291,7 @@ fn a_file_that_is_wrong_is_refused_before_anything_is_played() {
     let said = try_file("notes.json", Some("{\"shopping\": [\"eggs\"]}".to_string()));
     assert!(said.contains("not a saved game: it does not say which layout it is in"), "{said}");
     let said = try_file("later.json", Some(whole.replace("\"format\": 5,", "\"format\": 9,")));
-    assert!(said.contains("saved by a later version of the game (layout 9; this one reads up to 4)"), "{said}");
+    assert!(said.contains("saved by a later version of the game (layout 9; this one reads up to 5)"), "{said}");
     try_file("not-there.json", None);
     let said = try_file("empty.json", Some(String::new()));
     assert!(said.contains("not a saved game: "), "{said}");
