@@ -81,6 +81,16 @@ pub struct Game {
 }
 
 impl Game {
+    /// The family's name is asked first, as when the welcome card of a new family game is closed
+    /// with somebody at it: a decision already open goes back to wait for it (a script's
+    /// `naming`, for a picture of the card as it comes)
+    pub fn name_first(&mut self) {
+        self.naming_first = true;
+        if let Some(d) = self.open.take() {
+            self.queue.push_front(d);
+        }
+    }
+
     /// A card that wants an answer is up: the welcome, a decision or the end
     /// of the game. The clock stands still under it.
     pub fn marks_built(&self) -> bool {

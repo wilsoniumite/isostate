@@ -160,6 +160,43 @@ fn ways(form: Form) -> (f32, f32) {
         Form::SlothBear => (7.0, 0.5),
         // a troop foraging over the ground, quick between bites, never far from the trees
         Form::Langur => (5.0, 0.8),
+        // the missing biota's grazers of the cold and the dry: a few camels browsing far apart
+        // over the desert's shrubs, slow and steady
+        Form::BactrianCamel | Form::Dromedary => (8.0, 0.45),
+        // a herd grazing slowly on over the grass, the bulls about it
+        Form::Bison | Form::Wisent => (6.0, 0.45),
+        // a herd grazing slowly together over the tundra, never far apart
+        Form::MuskOx => (4.0, 0.35),
+        // a few grazing over the open slopes, quick between bites
+        Form::Guanaco | Form::Vicuna => (8.0, 0.7),
+        // the missing biota's big hunters of the north: a pack trotting far over its ground
+        Form::Wolf => (10.0, 0.7),
+        // a bear foraging slowly from one patch of berries or roots to the next, its cubs behind
+        Form::BrownBear | Form::BlackBear => (6.0, 0.45),
+        // a puma stalking along the cover's edge, slowly, and still for long whiles
+        Form::Puma => (7.0, 0.45),
+        // the missing biota's hares of the north: a few long hops from one willow or birch to
+        // the next, browsing its twigs, and still for long whiles
+        Form::MountainHare | Form::SnowshoeHare => (5.0, 1.2),
+        // a lemming scurrying a few of its lengths through the sedge and the moss, and still
+        Form::Lemming | Form::NorwayLemming | Form::CollaredLemming => (4.0, 1.0),
+        // the missing biota's birds: the cranes and the storks stalking slowly over the wet
+        // ground and the fields, feeding as they go; the bustards walking their grassland
+        // steadily, the ratites striding further and faster; the fowl pecking a few steps at a
+        // time along the woods' edges
+        Form::Crane | Form::SandhillCrane | Form::Sarus | Form::DemoiselleCrane | Form::CrownedCrane => (6.0, 0.4),
+        Form::WhiteStork | Form::Marabou | Form::Jabiru => (6.0, 0.4),
+        Form::GreatBustard | Form::KoriBustard | Form::Houbara => (6.0, 0.45),
+        Form::Rhea | Form::LesserRhea | Form::Emu => (8.0, 0.7),
+        Form::Turkey | Form::Pheasant | Form::Peafowl | Form::Junglefowl => (4.0, 0.5),
+        // the missing biota's rest: the beaver never far from its water, slow on land; the
+        // lemurs a troop foraging over the ground, the ring-tails' tails up; the huemul walking
+        // its slopes steadily, and the pudú slipping a few steps at a time through the thickets
+        Form::Beaver => (3.0, 0.4),
+        Form::RingTailedLemur => (5.0, 0.8),
+        Form::BrownLemur => (4.0, 0.7),
+        Form::Huemul => (5.0, 0.45),
+        Form::Pudu => (4.0, 0.5),
     }
 }
 
@@ -321,7 +358,7 @@ impl Roaming {
             r.left *= r.roll();
             r.pose = r.pose();
             let place = placed(&r, ground);
-            r.entity = commands.spawn((Mesh3d(self.looks[looks][r.pose].clone()), MeshMaterial3d(coat.clone()), place, Walker, ChildOf(parent))).id();
+            r.entity = commands.spawn((Mesh3d(self.looks[looks][r.pose].clone()), MeshMaterial3d(coat.clone()), place, Walker, crate::follow::Followable { what: crate::follow::Kind::Animal, size: r.length() }, ChildOf(parent))).id();
             beasts.push(r);
         }
         self.herds.push(Roamers { place, wild, lean, beasts });

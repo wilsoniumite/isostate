@@ -53,9 +53,12 @@ fn the_year_s_menu_with_every_switch_off_is_the_menu_itself() {
 #[test]
 fn each_switch_alone_with_the_stubs_moves_nothing() {
     let base = earth_with(&Settings::default());
-    // hand and tasks are no stubs since the hand pass was filled (tests/tasks.rs holds them: off is main, on moves hours only);
+    // hand and tasks are no stubs since the hand pass was filled (tests/tasks.rs holds them: off is main, on moves hours only)
+    // plant is filled (matter-plant): tests/plant.rs holds its own test that off is main's
+    // carting and back are filled (tests/carting.rs holds what they write)
     // reach and drilling are filled, and move what they are for: tests/depth.rs holds them
-    for name in ["plant", "carting", "back"] {
+    // no stub is left; the loop stays for the next switch that comes in as one
+    for name in [] as [&str; 0] {
         let mut s = Settings::default();
         s.set(&format!("era.{name}"), 1.0).unwrap();
         let e = earth_with(&s);

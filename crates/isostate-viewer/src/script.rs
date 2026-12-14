@@ -12,14 +12,18 @@
 //! Steps, separated by semicolons:
 //!
 //!     key:NAME        press a key for one frame (Space, Left, Right, Up, Down,
-//!                     PageUp, PageDown, Escape, a letter or a digit; Shift+M
-//!                     with Shift held)
+//!                     PageUp, PageDown, Escape, Tab, a letter or a digit;
+//!                     Shift+M with Shift held)
+//!     hold:NAME       press a key and keep it down, until release:NAME lets it
+//!                     go (hold:w walks the view; key:tab puts the interface
+//!                     out of sight and back, bare.rs)
 //!     click:LABEL     click the button that says LABEL (the smallest thing on
 //!                     screen holding that text; a card open over it stops the click)
 //!     decide:N        click option N of the open decision, counting from 0
 //!     wait:SECONDS    let the game run
 //!     frames:N        let N frames pass
-//!     settle          wait until nothing is being worked out, no order is out,
+//!     settle          wait until nothing is being worked out (the renderer's
+//!                     shaders too), no order is out,
 //!                     the scenery shows the year on the clock and the camera
 //!                     has come to rest where it was sent
 //!     sample:SECONDS  let the game run and count, frame by frame, where the
@@ -177,9 +181,17 @@ enum Step {
     Scroll(f32),
     /// scroll the card of what was clicked down this far
     Card(f32),
+    /// the card a new family game asks its family's name on (Lexi 107, 144), opened for a picture:
+    /// a game nobody is at never asks
+    Naming,
+    /// the view follows the train, animal, boat or cart nearest its middle, as a click on it does
+    /// (follow.rs; Lexi 153)
+    Follow(crate::follow::Kind),
     Shot(String),
     /// the interface left undrawn, or drawn again (`--bare`, bare.rs)
     Bare(bool),
+    /// a key pressed and kept down, or let go
+    Hold(KeyCode, bool),
     /// a chip of the legend card: an overlay, or none for Plain map and the pill
     Chip(String),
     /// the legend's step through the goods: 1 on, -1 back
@@ -312,6 +324,7 @@ fn key_code(name: &str) -> Option<KeyCode> {
         "pageup" => KeyCode::PageUp,
         "pagedown" => KeyCode::PageDown,
         "escape" | "esc" => KeyCode::Escape,
+        "tab" => KeyCode::Tab,
         "period" => KeyCode::Period,
         "comma" => KeyCode::Comma,
         "1" => KeyCode::Digit1,
@@ -354,6 +367,7 @@ fn parse(s: &str) -> Result<Vec<Step>, String> {
                 };
                 Step::Key(key_code(name).ok_or_else(|| format!("{part}: no key called {name}"))?, shift)
             }
+            "hold" | "release" => Step::Hold(key_code(arg).ok_or_else(|| format!("{part}: no key called {arg}"))?, word == "hold"),
             "click" if !arg.is_empty() => Step::Click(arg.to_string()),
             "decide" => Step::Decide(num("the option")? as usize),
             "wait" => Step::Wait(num("the seconds")?),
@@ -399,6 +413,11 @@ fn parse(s: &str) -> Result<Vec<Step>, String> {
             "go" => return Err(format!("{part}: go takes the name of a thing at the showcase, as go:a flat beach")),
             "scroll" => Step::Scroll(num("the pixels")?),
             "card" => Step::Card(num("the pixels")?),
+            "naming" => Step::Naming,
+            "follow" => match crate::follow::Kind::called(arg.trim()) {
+                Some(what) => Step::Follow(what),
+                None => return Err(format!("{part}: follow takes train, animal, boat or cart")),
+            },
             "shot" if !arg.is_empty() => Step::Shot(arg.to_string()),
             "bare" => match crate::bare::word(arg) {
                 Some(on) => Step::Bare(on),
@@ -478,7 +497,7 @@ pub fn add(app: &mut App, script: &str, size: (u32, u32), crop: Option<crate::Cr
             }
         })
         // after the interface has read the (absent) pointer and keyboard, so a press made here lasts the frame
-        .add_systems(PreUpdate, run.after(UiSystems::Focus).after(bevy::input::InputSystems).before(crate::note::keys).before(crate::tips::escape));
+        .add_systems(PreUpdate, run.after(UiSystems::Focus).after(bevy::input::InputSystems).before(crate::note::keys).before(crate::tips::escape).before(crate::bare::toggle));
     // (what the frames cost is the frame recorder's to say, which a scripted run keeps on
     // as a meter: frames.rs, `last_work`)
     Ok(())
@@ -1132,8 +1151,9 @@ fn step(world: &mut World, sc: &mut Script) {
                 let asking = world.get_resource::<crate::rulebook::Known>().is_some_and(|k| k.out());
                 // (and a take back pressed, until its answer has come and been taken in)
                 let undoing = world.get_resource::<crate::take_back::Undo>().is_some_and(|u| u.out());
-                // (and a note's picture written)
-                let quiet = still && !crate::note::writing() && !stepping(world) && !game.busy && game.follow.is_none() && !running && !asking && !undoing && game.marks_built() && crate::scenery_ready(world.resource::<Timeline>(), world.resource::<Data>());
+                // (and a note's picture written, and every shader the renderer has been asked for made)
+                let shaders = world.get_resource::<crate::PipelinesWaiting>().is_none_or(|w| w.pending() == 0);
+                let quiet = still && shaders && !crate::note::writing() && !stepping(world) && !game.busy && game.follow.is_none() && !running && !asking && !undoing && game.marks_built() && crate::scenery_ready(world.resource::<Timeline>(), world.resource::<Data>());
                 if !quiet && now >= sc.until {
                     fail("the game did not settle in two minutes");
                 }
@@ -1283,28 +1303,15 @@ fn step(world: &mut World, sc: &mut Script) {
                 frame = true;
             }
             Step::Season(s) => {
-                // at the showcase its card holds the season (and sets the materials' by it)
-                if let Some(mut show) = world.get_resource_mut::<crate::showcase::stage::Showcase>() {
-                    show.season = s;
-                } else if let Some(mut sm) = world.get_resource_mut::<crate::SeasonMats>() {
-                    sm.forced = Some(s);
-                }
+                crate::season_hold::pin(world, s);
                 println!("script: season: held at {s}");
                 frame = true;
             }
             Step::Go(words) => {
-                let Some(show) = world.get_resource::<crate::showcase::stage::Showcase>() else {
-                    fail(&format!("go:{words}: go is for the showcase (--showcase)"))
-                };
-                let Some(i) = crate::showcase::find::find(&show.found, &words) else {
-                    fail(&format!("go:{words}: nothing at the showcase is called that; --showcase --list lists everything there"))
-                };
-                let ((x, z), d) = crate::showcase::find::camera_on(&show.found[i]);
-                println!("script: go: {}", crate::showcase::find::full_name(&show.found, i));
-                let y = world::height_at(&world.resource::<Data>().g, x, z).max(0.0);
-                let mut o = world.resource_mut::<Orbit>();
-                o.target = Vec3::new(x, y, z);
-                o.dist = d;
+                match crate::showcase::stage::aim(world, &words) {
+                    Ok(name) => println!("script: go: {name}"),
+                    Err(e) => fail(&e),
+                }
                 frame = true;
             }
             Step::Scroll(px) => {
@@ -1319,6 +1326,28 @@ fn step(world: &mut World, sc: &mut Script) {
                 let mut q = world.query_filtered::<(&mut ScrollPosition, &ComputedNode), With<crate::InspectBody>>();
                 for (mut s, c) in q.iter_mut(world) {
                     ui::scroll_panel(&mut s, c, -px);
+                }
+                frame = true;
+            }
+            Step::Follow(what) => {
+                let at = world.resource::<crate::Orbit>().target;
+                let mut q = world.query::<(Entity, &GlobalTransform, &crate::follow::Followable)>();
+                match crate::follow::nearest(q.iter(world), what, at) {
+                    Some((e, at, _)) => world.resource_mut::<crate::follow::Following>().take(e, what, at),
+                    None => println!("script: follow: no {} drawn", what.word()),
+                }
+                frame = true;
+            }
+            Step::Naming => {
+                let me = world.get_resource::<crate::family::FamilyView>().and_then(|v| v.player()).map(|p| p.rep.index);
+                match (me, world.get_resource_mut::<crate::naming::Naming>()) {
+                    (Some(me), Some(mut naming)) => {
+                        naming.open_first(me);
+                        if let Some(mut game) = world.get_resource_mut::<Game>() {
+                            game.name_first();
+                        }
+                    }
+                    _ => println!("script: naming: no family of the player's to name (a family game's)"),
                 }
                 frame = true;
             }
@@ -1457,6 +1486,11 @@ fn step(world: &mut World, sc: &mut Script) {
                 println!("script: bare: {}", if on { "the interface is not drawn" } else { "the interface is drawn" });
                 frame = true;
             }
+            Step::Hold(k, down) => {
+                let mut keys = world.resource_mut::<ButtonInput<KeyCode>>();
+                if down { keys.press(k) } else { keys.release(k) }
+                frame = true;
+            }
             Step::Shot(path) => {
                 if !sc.begun {
                     sc.begun = true;
@@ -1572,6 +1606,8 @@ mod tests {
     #[test]
     fn the_interface_is_left_undrawn_and_drawn_again_by_steps() {
         assert_eq!(parse("bare:on;shot:a.png;bare:Off;shot:b.png").unwrap(), [Step::Bare(true), Step::Shot("a.png".into()), Step::Bare(false), Step::Shot("b.png".into())]);
+        assert_eq!(parse("hold:tab;shot:a.png;release:Tab").unwrap(), [Step::Hold(KeyCode::Tab, true), Step::Shot("a.png".into()), Step::Hold(KeyCode::Tab, false)]);
+        assert_eq!(parse("hold:capslock").err().unwrap(), "hold:capslock: no key called capslock");
         for bad in ["bare:", "bare:yes", "bare"] {
             assert!(parse(bad).is_err(), "{bad}");
         }

@@ -33,6 +33,13 @@ pub fn places(fair: &Fair, cat: &Catalogue, pal: &Palette, g: &crate::world::Gro
         for l in super::biomes::what_grows(cat, &grown.counts, land) {
             let _ = writeln!(out, "  {l}");
         }
+        // (and the woods' second layer, where the place has one: `Catalogue::under`)
+        if grown.under.iter().any(|&n| n > 0) {
+            let _ = writeln!(out, "under the trees, {} more:", grown.under.iter().sum::<usize>());
+            for l in super::biomes::what_grows(cat, &grown.under, land) {
+                let _ = writeln!(out, "  {l}");
+            }
+        }
         for (i, l) in super::wilds::what_lives(cat, &first.counts, &lean.counts, &year.counts, place.seasons()).iter().enumerate() {
             let _ = writeln!(out, "{}{l}", if i == 0 { "" } else { "  " });
         }
@@ -59,7 +66,11 @@ pub fn places(fair: &Fair, cat: &Catalogue, pal: &Palette, g: &crate::world::Gro
 }
 
 /// A place's months, and what its year makes of them: a line of what it is, a line of its
-/// climate (`Place::climate`), and a column to each month.
+/// climate (`Place::climate`), and a column to each month: each read at its middle, but its
+/// flowers, how much of it each is in flower (`IN_A_MONTH` days through it, as far as each is
+/// out over the kinds of ground it grows on, by its shares of them: `Place::flower_on`), as a
+/// flower that comes out as the rains come is out between two months' middles, when the ground
+/// fills, and none at either (`Place::rains_come`).
 fn months(out: &mut String, cat: &Catalogue, p: &Place) {
     let c = p.climate();
     let latitude = if p.latitude < 0.0 { format!("{:.1}° S", -p.latitude) } else { format!("{:.1}° N", p.latitude) };
@@ -85,13 +96,44 @@ fn months(out: &mut String, cat: &Catalogue, p: &Place) {
         None if p.ever_in_leaf() => row(out, "broadleaves", |_| "leaf".to_string()),
         None => {}
     }
-    if let Some((f, suits)) = cat.flower_of(p) {
+    // and those of its trees whose roots reach a store of their own (`Plant::roots`), a row to
+    // each store: Tadoba's teak and the rest
+    let kept = cat.living_kept(&c);
+    let mut deep: Vec<(f32, Vec<&str>)> = Vec::new();
+    for (_, q) in cat.plants.iter().enumerate().filter(|&(i, q)| q.roots != Leafing::STORE && kept.iter().any(|k| k[i] > 0.0)) {
+        match deep.iter_mut().find(|d| d.0 == q.roots) {
+            Some(d) => d.1.push(&q.name),
+            None => deep.push((q.roots, vec![&q.name])),
+        }
+    }
+    deep.sort_by(|a, b| a.0.total_cmp(&b.0));
+    for (roots, names) in deep {
+        let _ = writeln!(out, "its trees whose roots reach a store of {roots:.0} mm: {}", names.join(", "));
+        match p.leaves_by(roots).most() {
+            Some(y) => row(out, &format!("{roots:.0} mm"), |m| leaves_at(&y, middle_of(m)).to_string()),
+            None => row(out, &format!("{roots:.0} mm"), |_| "leaf".to_string()),
+        }
+    }
+    for (f, suits) in cat.flowers_of(p) {
         let _ = writeln!(out, "its flower: {}, the place suiting it {suits:.2}", f.name);
-        row(out, "in flower", |m| format!("{:.2}", p.bloom(f.blooms, middle_of(m), 0.0)));
+        let all: f32 = f.sites.iter().sum();
+        row(out, "in flower", |m| {
+            let out: f32 = (0..IN_A_MONTH)
+                .map(|d| {
+                    let ph = middle_of(m) + (d as f32 + 0.5 - IN_A_MONTH as f32 / 2.0) / (12.0 * IN_A_MONTH as f32);
+                    Site::ALL.iter().map(|&s| f.sites[s.index()] * p.flower_on(f.blooms, s, ph, 0.0)).sum::<f32>() / all
+                })
+                .sum();
+            format!("{:.2}", out / IN_A_MONTH as f32)
+        });
     }
 }
 
 /// A line of the months' table: its name, and a column to each month.
+/// How many days of each month the report reads its flowers at (`months`), spread evenly through
+/// it.
+const IN_A_MONTH: usize = 10;
+
 fn row(out: &mut String, name: &str, each: impl Fn(usize) -> String) {
     let _ = writeln!(out, "{name:<14}{}", (0..12).map(|m| format!("{:>7}", each(m))).collect::<String>());
 }
@@ -99,12 +141,13 @@ fn row(out: &mut String, name: &str, each: impl Fn(usize) -> String) {
 /// What covers each kind of ground the place has as it grows (`Catalogue::covering`), and the
 /// plants' shares of it: of every hundred of its slots, how many each grows, by the chances it
 /// keeps (`Catalogue::living_kept_on`, each taking its chance of the slots the ones before it in
-/// the catalogue left).
+/// the catalogue left), and how many each grows under the trees, where any does
+/// (`Catalogue::under_shares_on`).
 fn grounds(out: &mut String, cat: &Catalogue, p: &Place, sites: &[usize; 6]) {
     let all: usize = sites.iter().sum();
     let covering = cat.covering(p);
     let c = p.climate();
-    let has_flower = cat.flower_of(p).is_some();
+    let flowers = cat.flowers_of(p).len();
     let _ = writeln!(out, "each kind of ground: what covers it as it grows, and of every hundred slots how many grow each plant");
     for s in Site::ALL {
         let n = sites[s.index()];
@@ -115,7 +158,11 @@ fn grounds(out: &mut String, cat: &Catalogue, p: &Place, sites: &[usize; 6]) {
         let mut covers: Vec<(Cover, f32)> = Cover::ALL.into_iter().map(|cv| (cv, k.green[cv.index()])).filter(|&(_, v)| v >= 0.005).collect();
         covers.sort_by(|a, b| b.1.total_cmp(&a.1));
         let covers = covers.iter().map(|(cv, v)| format!("{} {:.0}%", cv.name(), v * 100.0)).collect::<Vec<_>>().join(", ");
-        let flower = if has_flower { format!(", the flower {:.2}", k.flowers) } else { String::new() };
+        let flower = match flowers {
+            0 => String::new(),
+            1 => format!(", the flower {:.2}", k.flowers[0]),
+            n => format!(", the flowers {}", k.flowers[..n].iter().map(|v| format!("{v:.2}")).collect::<Vec<_>>().join(" ")),
+        };
         let _ = writeln!(out, "  {} ({:.0}%): {covers}; greening with the broadleaves {:.2}{flower}", s.name(), (n * 100) as f32 / all.max(1) as f32, k.woods);
         let _ = writeln!(out, "    {}", shares(cat, &c, s));
     }
@@ -123,11 +170,20 @@ fn grounds(out: &mut String, cat: &Catalogue, p: &Place, sites: &[usize; 6]) {
 
 /// Of every hundred slots of a kind of ground of a climate, how many grow each plant, the most
 /// first (`Catalogue::living_kept_on`, each plant taking its chance of the slots the ones before it
-/// in the catalogue left); "none" where none grows.
+/// in the catalogue left); "none" where none grows; and after them how many grow each plant of the
+/// woods' floor under their trees, where any does (`Catalogue::under_shares_on`).
 fn shares(cat: &Catalogue, c: &Climate, s: Site) -> String {
-    let mut shares: Vec<(usize, f32)> = crate::living::shares_of(&cat.living_kept_on(c, s)).into_iter().enumerate().filter(|&(_, v)| v >= 0.005).collect();
-    shares.sort_by(|a, b| b.1.total_cmp(&a.1));
-    if shares.is_empty() { "none".to_string() } else { shares.iter().map(|&(i, v)| format!("{} {:.0}", cat.plants[i].name, v * 100.0)).collect::<Vec<_>>().join(", ") }
+    let named = |shares: Vec<f32>| {
+        let mut shares: Vec<(usize, f32)> = shares.into_iter().enumerate().filter(|&(_, v)| v >= 0.005).collect();
+        shares.sort_by(|a, b| b.1.total_cmp(&a.1));
+        shares.iter().map(|&(i, v)| format!("{} {:.0}", cat.plants[i].name, v * 100.0)).collect::<Vec<_>>().join(", ")
+    };
+    let (on, under) = (named(crate::living::shares_of(&cat.living_kept_on(c, s))), named(cat.under_shares_on(c, s)));
+    match (on.is_empty(), under.is_empty()) {
+        (true, _) => "none".to_string(),
+        (false, true) => on,
+        (false, false) => format!("{on}; under the trees: {under}"),
+    }
 }
 
 /// The catalogue's stations, drawn nowhere: each one's months as a place's are written, and of
@@ -162,21 +218,16 @@ fn short(name: &str) -> &str {
     name.split_whitespace().find(|w| !matches!(*w, "in" | "at" | "the")).unwrap_or(name)
 }
 
-/// Where the broadleaves are in their year at a phase of it (`Leafing`): in leaf, turning, gold
-/// or bare.
+/// Where the broadleaves are in their year at a phase of it (`Leafing`), as the island's are drawn
+/// for it (`Leafing::island_phase`): in leaf, turning, gold or bare. (Through the summer they hold
+/// at its end, the second of `Leafing::ISLAND`, until they turn.)
 fn leaves_at(y: &Leafing, phase: f32) -> &'static str {
-    let mut p = phase.rem_euclid(1.0);
-    if p < y.out {
-        p += 1.0;
-    }
-    if p < y.turn {
-        "leaf"
-    } else if p < y.gold {
-        "turn"
-    } else if p < y.bare {
-        "gold"
-    } else {
-        "bare"
+    let [out, turn, gold, bare] = Leafing::ISLAND;
+    match y.island_phase(phase) {
+        q if q < out || q >= bare => "bare",
+        q if q < turn + 1e-3 => "leaf",
+        q if q < gold => "turn",
+        _ => "gold",
     }
 }
 
@@ -205,18 +256,29 @@ mod tests {
         assert_eq!(leaves_at(&y, middle_of(0)), "bare");
     }
 
+    /// The report as `--places` writes it, of the standard map's ground laid as the showcase lays
+    /// it (`showcase::lay_ground`), and the fair it is of: made the first time a test asks.
+    fn standard() -> &'static (super::super::fair::Fair, String) {
+        static MADE: std::sync::OnceLock<(super::super::fair::Fair, String)> = std::sync::OnceLock::new();
+        MADE.get_or_init(|| {
+            let look = crate::look::Look::standard();
+            let m = super::super::parse(super::super::STANDARD_MAP).unwrap();
+            let fair = super::super::fair::plan(&m, &look.palette);
+            let r = super::super::replay(&m, &fair);
+            let mut g = crate::world::build_ground(&r);
+            super::super::lay_ground(&fair, &mut g, &r);
+            let report = places(&fair, Catalogue::standard(), &look.palette, &g);
+            (fair, report)
+        })
+    }
+
     /// The report has a part for each of the map's real places, one for the land of biomes, with a
     /// line for each of its districts, and one for the catalogue's stations; and a place's months
     /// are in twelve columns.
     #[test]
     fn every_place_has_its_part() {
-        let look = crate::look::Look::standard();
-        let m = super::super::parse(super::super::STANDARD_MAP).unwrap();
-        let fair = super::super::fair::plan(&m, &look.palette);
-        let r = super::super::replay(&m, &fair);
-        let g = crate::world::build_ground(&r);
+        let (fair, report) = standard();
         let cat = Catalogue::standard();
-        let report = places(&fair, cat, &look.palette, &g);
         let parts: Vec<&str> = report.lines().filter(|l| l.starts_with("== ")).collect();
         let mut names: Vec<String> = fair.wilds.iter().map(|w| format!("== {}", w.name)).collect();
         names.push("== The land of biomes".to_string());
@@ -230,5 +292,120 @@ mod tests {
         for l in temperatures {
             assert_eq!(l.split_whitespace().count(), 13, "{l}");
         }
+    }
+
+    /// The report's stored copy, beside this file.
+    const STORED: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/src/showcase/places.txt");
+
+    /// The words that write the stored copy anew.
+    const WRITE: &str = "ISOSTATE_PLACES_WRITE=1 cargo test -p isostate-viewer --profile work --bin isostate-viewer -- what_the_places_grow";
+
+    /// What `--places` writes is held to a copy of it kept beside this file (`places.txt`; Lexi,
+    /// 12 December 2026, Considering 8 of her lists): a change that moves what any place grows,
+    /// keeps or goes by fails here, with the lines it moved, where it was not meant to; one that
+    /// is meant writes the copy anew (`WRITE`), and the copy's diff in the commit is the report
+    /// before and after. A number may move by one in its last figure, or by a fifth of a hundredth
+    /// of itself, and be the same (`same_line`), as another machine's arithmetic may round it the
+    /// other way.
+    #[test]
+    fn what_the_places_grow_is_as_it_was() {
+        let (_, now) = standard();
+        if std::env::var_os("ISOSTATE_PLACES_WRITE").is_some() {
+            std::fs::write(STORED, now).expect("the stored copy is written");
+            return;
+        }
+        let stored = std::fs::read_to_string(STORED).expect("the stored copy, src/showcase/places.txt").replace("\r\n", "\n");
+        let moved = moved(&stored, now);
+        assert!(
+            moved.is_empty(),
+            "what --places writes is not its stored copy (src/showcase/places.txt) in {}, the first of them (- the copy, + now):\n{}\nWhere the change is meant, write the copy anew:\n  {WRITE}\nand its diff is the report before and after.",
+            if moved.len() == 1 { "a line".to_string() } else { format!("{} lines", moved.len()) },
+            moved.iter().take(16).cloned().collect::<Vec<_>>().join("\n")
+        );
+    }
+
+    /// The lines of the report `now` that are not in its stored copy `was`, and the copy's that are
+    /// not in it (`same_line`), each with its part (a station's with its name as well): the longest
+    /// run of lines the two share, kept in their order, taken away from both.
+    fn moved(was: &str, now: &str) -> Vec<String> {
+        let (a, b): (Vec<&str>, Vec<&str>) = (was.lines().collect(), now.lines().collect());
+        // how many lines the two share from each pair of lines on (the longest common run)
+        let w = b.len() + 1;
+        let mut long = vec![0u32; (a.len() + 1) * w];
+        for i in (0..a.len()).rev() {
+            for j in (0..b.len()).rev() {
+                long[i * w + j] = if same_line(a[i], b[j]) { long[(i + 1) * w + j + 1] + 1 } else { long[(i + 1) * w + j].max(long[i * w + j + 1]) };
+            }
+        }
+        let part = |lines: &[&str], k: usize| {
+            let seen = &lines[..k.min(lines.len())];
+            let Some(at) = seen.iter().rposition(|l| l.starts_with("== ")) else { return "the head".to_string() };
+            let name = seen[at][3..].split(':').next().unwrap_or_default();
+            match seen[at + 1..].iter().rev().find(|l| !l.starts_with(' ') && l.contains(": ")) {
+                Some(station) if name == "Elsewhere" => format!("{name}, {}", station.split(':').next().unwrap_or_default()),
+                _ => name.to_string(),
+            }
+        };
+        let (mut i, mut j, mut out) = (0, 0, Vec::new());
+        while i < a.len() || j < b.len() {
+            if i < a.len() && j < b.len() && same_line(a[i], b[j]) {
+                (i, j) = (i + 1, j + 1);
+            } else if i < a.len() && (j == b.len() || long[(i + 1) * w + j] >= long[i * w + j + 1]) {
+                out.push(format!("- ({}) {}", part(&a, i + 1), a[i]));
+                i += 1;
+            } else {
+                out.push(format!("+ ({}) {}", part(&b, j + 1), b[j]));
+                j += 1;
+            }
+        }
+        out
+    }
+
+    /// Two lines of the report are the same where their words are, but that a number may differ by
+    /// one in its last figure, or by a fifth of a hundredth of itself, whichever is the more: what
+    /// another machine's arithmetic may make of the same sums.
+    fn same_line(a: &str, b: &str) -> bool {
+        // a word's number, and what stands before and after it ("(63%):" is "(", 63 and "%):")
+        fn split(word: &str) -> Option<(&str, &str, &str)> {
+            let start = word.find(|c: char| c.is_ascii_digit())?;
+            let start = if word[..start].ends_with('-') { start - 1 } else { start };
+            let end = word[start + 1..].find(|c: char| !(c.is_ascii_digit() || c == '.')).map_or(word.len(), |e| start + 1 + e);
+            let end = if word[..end].ends_with('.') { end - 1 } else { end };
+            Some((&word[..start], &word[start..end], &word[end..]))
+        }
+        fn near(x: &str, y: &str) -> bool {
+            let (Ok(p), Ok(q)) = (x.parse::<f64>(), y.parse::<f64>()) else { return x == y };
+            let figures = x.split_once('.').map_or(0, |(_, f)| f.len()).max(y.split_once('.').map_or(0, |(_, f)| f.len()));
+            (p - q).abs() <= (10f64.powi(-(figures as i32)) * 1.0001).max(0.002 * p.abs().max(q.abs()))
+        }
+        if a == b {
+            return true;
+        }
+        let (x, y): (Vec<&str>, Vec<&str>) = (a.split_whitespace().collect(), b.split_whitespace().collect());
+        x.len() == y.len()
+            && x.iter().zip(&y).all(|(p, q)| match (split(p), split(q)) {
+                (Some((pb, pn, pa)), Some((qb, qn, qa))) => pb == qb && pa == qa && near(pn, qn),
+                _ => p == q,
+            })
+    }
+
+    /// The stored copy's lines are the report's where only a number's last figure has moved, or a
+    /// large number by a little of itself; a word, a number moved further, a line more or fewer,
+    /// each with its part, are not.
+    #[test]
+    fn a_line_moved_is_told_from_a_number_rounded_another_way() {
+        assert!(same_line("fox 29 in summer, 29 in winter", "fox 30 in summer, 29 in winter"));
+        assert!(same_line("  dry (18%): meadow 44%, forest 27%", "  dry (19%): meadow 44%, forest 27%"));
+        assert!(same_line("water held       0.19   0.00", "water held       0.20   0.00"));
+        assert!(same_line("plants, 10381 of them:", "plants, 10399 of them:"));
+        assert!(same_line("°C  -12.5  -0.2", "°C  -12.4  -0.1"));
+        assert!(!same_line("fox 29 in summer, 29 in winter", "fox 31 in summer, 29 in winter"));
+        assert!(!same_line("water held       0.19   0.00", "water held       0.21   0.00"));
+        assert!(!same_line("plants, 10381 of them:", "plants, 10481 of them:"));
+        assert!(!same_line("  oak and hickory 39%", "  oak and ash 39%"));
+        assert!(!same_line("  dry (18%): meadow 44%", "  dry (18%): meadow 44%, forest 1%"));
+        let was = "== One\na 1\nb 2\n== Two\nc 3\n";
+        assert!(moved(was, "== One\na 1\nb 2\n== Two\nc 3\n").is_empty());
+        assert_eq!(moved(was, "== One\na 1\nb 9\n== Two\nc 3\nd 4\n"), ["- (One) b 2", "+ (One) b 9", "+ (Two) d 4"]);
     }
 }

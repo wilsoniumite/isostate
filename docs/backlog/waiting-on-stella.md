@@ -26,6 +26,15 @@ Written here on 20 November; asked since 19 November by the board of the look's 
 - *The old heart:* is the market place and church of the eighteenth century kept in the middle of the city, or let go?
 - *The courtyard blocks:* do they feel cosy, or regimented?
 
+## From Lexi's branches
+
+Added 14 December, when her rounds 71 to 134 landed. Lexi's questions and tries, not Stella's notes; each is on [her page](from-lexi.md) or [the experimental one](from-lexperimental.md). The look is Stella's (CONTRIBUTING.md), so these wait on her word.
+
+- *The tries on `contrib/lexperimental`, not on `main`:* the toy ground in blobs of clean colour (Lexi 150, its 113th round; O held shows the old beside it), a game's woods in stands (Lexi 148, the 119th), the flowers in beds of their heads (Lexi 161, the 132nd), fewer animals (Lexi 149). Take each or leave it.
+- *The ground as finely made as the houses* (Lexi 145): her own rule, asked by Lexi for the ground first; not built.
+- *The colours that landed:* the flowers of the ground in drifts (the 109th round, with her leave) and the far woods' `CANOPY_LIGHT` and `CANOPY_SHADOW` (the 110th) are hers to change.
+- *The big hunters set down nowhere* in a game (the 85th round, on `contrib/lexperimental`): a question left open for her.
+
 ## To show her
 
 Matters of taste, her own ground since she has said what she likes (the cosy diorama, and the houses as they are drawn): the managing session decides each and shows her the picture. The pictures are under `.claude/night/shots/` on her machine and are not in the repository, except the last. Where one would change how a house is drawn, it is changed only on her word, since the houses are the reference.

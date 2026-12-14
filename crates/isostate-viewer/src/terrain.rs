@@ -305,6 +305,15 @@ pub struct Patchwork {
     #[texture(115)]
     #[sampler(116)]
     pub sites: Handle<Image>,
+    /// and how far each spot of them is the woods' floor and how far the open ground's grass, over
+    /// their means (`sites::SiteGrid::floors`, `floors_image`), read between texels by the same
+    /// sampler
+    #[texture(117)]
+    pub floors: Handle<Image>,
+    /// the trees summed into the canopy they are far off, four layers (`canopy::Canopy`), read
+    /// between texels by the sites' sampler
+    #[texture(118, dimension = "2d_array")]
+    pub canopy: Handle<Image>,
 }
 
 /// The ground worked out from the land's conditions as the ground's shader reads it (terrain.wesl
@@ -353,6 +362,12 @@ pub struct PatchworkParams {
     /// how many times taller the hills are drawn than the shader's rules were written for
     /// (`newland::relief`): 1 as the game comes and on the old kind of island
     pub relief: f32,
+    /// 1 while the trees are not drawn (a map view, `--ground-debug`): the ground then paints the
+    /// canopy they would be near and far (canopy.rs)
+    pub trees_hidden: f32,
+    /// each year of the leaves the canopy goes by (`canopy::Years`): its tint, linear, and 1 while
+    /// it is in leaf (`canopy::leaves_now`)
+    pub leaves: [Vec4; crate::canopy::SLOTS],
     /// 1 on the new land, whose sea's shore is drawn smooth from `shore` (`newland::shore`); 0
     /// leaves the shore where the mesh crosses the tide, as it was drawn before
     pub sea_shore: f32,
@@ -543,7 +558,7 @@ fn one_water(one: &crate::newland::one_ground::OneGround) -> Mesh {
 }
 
 pub fn patchwork_params(r: &Replay, g: &Ground, season: f32, debug: bool) -> PatchworkParams {
-    PatchworkParams { season, width: r.w as f32, height: r.h as f32, debug: debug as u32, year: r.y0 as f32, overlay: 0.0, overlay_soft: 0.06, overlay_lines: 0.0, block_i0: g.land.bi0, block_j0: g.land.bj0, town_kept: r.kept() as u8 as f32, soft_shore: g.laid.is_some() as u8 as f32, overlay_built: 0.0, sea_shore: smooth_shore(g), squares: Vec4::new(g.squares.lo.x, g.squares.lo.y, g.squares.hi.x, g.squares.hi.y), square_side: g.squares.side, relief: if g.laid.is_some() { crate::newland::relief() } else { 1.0 } }
+    PatchworkParams { season, width: r.w as f32, height: r.h as f32, debug: debug as u32, year: r.y0 as f32, overlay: 0.0, overlay_soft: 0.06, overlay_lines: 0.0, block_i0: g.land.bi0, block_j0: g.land.bj0, town_kept: r.kept() as u8 as f32, soft_shore: g.laid.is_some() as u8 as f32, overlay_built: 0.0, sea_shore: smooth_shore(g), squares: Vec4::new(g.squares.lo.x, g.squares.lo.y, g.squares.hi.x, g.squares.hi.y), square_side: g.squares.side, relief: if g.laid.is_some() { crate::newland::relief() } else { 1.0 }, trees_hidden: 0.0, leaves: [Vec4::ZERO; crate::canopy::SLOTS] }
 }
 
 /// 1 where the sea's shore is drawn smooth (`newland::shore`): on the new land, unless
@@ -559,7 +574,7 @@ pub fn smooth_shore(g: &Ground) -> f32 {
 pub fn shore_image(g: &Ground) -> Image {
     let (w, h, data) = match &g.laid {
         Some(laid) if laid.sea_shore.w > 0 => (laid.sea_shore.w, laid.sea_shore.h, laid.sea_shore.texels()),
-        _ => (1, 1, [1.0f32, 0.0, 0.0, 0.0].iter().flat_map(|&v| crate::sites::half_bits(v).to_le_bytes()).collect()),
+        _ => (1, 1, crate::sites::half_bytes([1.0, 0.0, 0.0, 0.0])),
     };
     let size = Extent3d { width: w as u32, height: h as u32, depth_or_array_layers: 1 };
     if let (Some(one), true) = (&g.one, w > 1) {
@@ -574,13 +589,30 @@ pub fn shore_image(g: &Ground) -> Image {
 /// `showcase::wilds::sites_grid`), read between texels; one texel of fresh ground where
 /// there are none.
 pub fn sites_image(grid: &crate::sites::SiteGrid) -> Image {
-    let (w, h, data) = if grid.texels.is_empty() {
-        (1, 1, vec![0; 8])
+    if grid.texels.is_empty() {
+        halves(1, 1, &[0.0; 4], TextureFormat::Rgba16Float)
     } else {
-        (grid.w, grid.h, grid.texels.iter().flatten().flat_map(|&v| crate::sites::half_bits(v).to_le_bytes()).collect())
-    };
+        halves(grid.w, grid.h, grid.texels.as_flattened(), TextureFormat::Rgba16Float)
+    }
+}
+
+/// How far each spot of the real places' lands is the woods' floor and how far the open ground's
+/// grass, over their means, as the ground's shader reads them (`sites::SiteGrid::floors`), read
+/// between texels; one texel of each at its mean where they are not worked out.
+pub fn floors_image(grid: &crate::sites::SiteGrid) -> Image {
+    if grid.floors.is_empty() {
+        halves(1, 1, &[1.0; 2], TextureFormat::Rg16Float)
+    } else {
+        halves(grid.w, grid.h, grid.floors.as_flattened(), TextureFormat::Rg16Float)
+    }
+}
+
+/// A texture of `w` by `h` texels of half floats, as many to each as `format` has, read between
+/// texels.
+fn halves(w: usize, h: usize, values: &[f32], format: TextureFormat) -> Image {
+    let data = crate::sites::half_bytes(values.iter().copied());
     let size = Extent3d { width: w as u32, height: h as u32, depth_or_array_layers: 1 };
-    let mut img = Image::new(size, TextureDimension::D2, data, TextureFormat::Rgba16Float, RenderAssetUsages::RENDER_WORLD);
+    let mut img = Image::new(size, TextureDimension::D2, data, format, RenderAssetUsages::RENDER_WORLD);
     img.sampler = ImageSampler::linear();
     img
 }
