@@ -305,7 +305,10 @@ fn check_of(P: Params, C: Content) -> std::thread::JoinHandle<String> {
     })
 }
 
-/// The land ("On the land"), on island 7 to 1945 (`LAND_END`) with `tasks.enabled` on and
+/// The land ("On the land"), on island 3 to 1945 (`LAND_END`; island 7
+/// until 14 December 2026: on the planet with the lowland, island 7 at stage 1
+/// finds the hoist in 1947, island 3 in 1920, and its pits mean to hold 0.37
+/// of their hauling by 1945) with `tasks.enabled` on and
 /// `tasks.land` set by name. With no use reaching any land sector (every
 /// use's sectors cleared in code) the run is the run with `tasks.land` off,
 /// to the last digit; with the hoist at the pits it is not. In the run with
@@ -316,9 +319,10 @@ fn check_of(P: Params, C: Content) -> std::thread::JoinHandle<String> {
 /// machine (with the content after 1900 the cutter takes the pits from it in
 /// the 1920s and the tractor the fields: tests/land_century.rs).
 #[test]
-fn island_7_to_1945_on_the_land() {
+fn island_3_to_1945_on_the_land() {
     let land = |on: bool| {
         let mut P = params(true);
+        P.seed = 3;
         P.end_year = Some(LAND_END);
         P.tasks.land = on;
         P.tree.stage = 1;
@@ -510,13 +514,15 @@ fn machines_work_once_they_stand() {
 /// With the plant starved by hand (every delivery to the works and the land
 /// taken away again before the next month, in code), no works and no town's
 /// sector holds any part of any class in the ten years after the find, while
-/// what they mean to hold rises. Island 7, played under the game's rules with
+/// what they mean to hold rises. Island 3 (7 until 14 December 2026, as
+/// `island_3_to_1945_on_the_land` says), played under the game's rules with
 /// `tasks.enabled` and `tasks.land` set by name, and `tree.stage = 1`: the
 /// ten years after the hoist's find are years its pits mean to hold machines
 /// only without the content after 1900, whose cutter comes later.
 #[test]
 fn starved_of_plant_nothing_is_held() {
     let mut P = params(true);
+    P.seed = 3;
     P.end_year = Some(LAND_END);
     P.tree.stage = 1;
     let mut s = sim::start(&P, content(&P));
@@ -540,7 +546,7 @@ fn starved_of_plant_nothing_is_held() {
         }
         sim::end_year(&mut s);
     }
-    let y = starts(&s).expect("island 7 finds the drive and the hoist (if a later rule stops that, this test must be set again)");
+    let y = starts(&s).expect("island 3 finds the drive and the hoist (if a later rule stops that, this test must be set again)");
     assert!(most_auto > 0.05 && most_land > 0.05, "in the ten years after {y} what was meant rose only to {most_auto} in the works and {most_land} on the land");
     let last = s.st.tasks.years.last().unwrap();
     assert_eq!(last.held[tasks::HAUL], 0.0);

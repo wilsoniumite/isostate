@@ -452,10 +452,14 @@
 # land are the same to the byte on Windows, Linux and the Mac;
 # globeland::FORMAT 2. Planet 7 is another in its details (its continents the
 # same, its heights, rivers and first towns not), so the whole run moves
-1750-1900 economy  0x7b750f4f7bc76f36
-1750-1900 books    0x921f065f4c16cf10
-1750-1900 news     0x163e2b482df5efa2
-1901-2050 economy  0x766ce38c5141c97f
-1901-2050 books    0xa323868610ed0a55
-1901-2050 news     0x339897226e467857
-1901-2050 run.bin  0x76551771689a3a8b
+# Taken: land.globe.arcshore on in the game: the planet's lowland as measured
+# on 11 December (the arcs at Earth's yield, the 500 m wear's front, rivers
+# filling their drowned valleys, the ice-age sea's sawtooth), so every planet
+# and its played area are new and every hash moves
+1750-1900 economy  0x5b34c465711b6fef
+1750-1900 books    0xbe01fceacde8901c
+1750-1900 news     0x6e41b0b796e13713
+1901-2050 economy  0x3df4b79d71105eba
+1901-2050 books    0x90566d3f3a4b7ba1
+1901-2050 news     0xf9eadd53d5981221
+1901-2050 run.bin  0x8dc4422f28c21f4a

@@ -1326,9 +1326,14 @@ mod tests {
 
     /// A route between the first two towns, as the promoters would find it.
     fn a_line(st: &State, way: &Way) -> Vec<usize> {
+        a_line_to(st, way, 1)
+    }
+
+    /// A route between the first town and the `k`-th, as the promoters would find it.
+    fn a_line_to(st: &State, way: &Way, k: usize) -> Vec<usize> {
         let route = build_graph(&st.world, &vec![false; st.N], &way.build);
         let act: Vec<usize> = (0..st.T_max).filter(|&t| st.town_active[t]).collect();
-        let (na, nb) = (st.town_node[act[0]], st.town_node[act[1]]);
+        let (na, nb) = (st.town_node[act[0]], st.town_node[act[k]]);
         let paths = tr::dijkstra(&route, &[(na, 0.0)], Some(nb));
         let path = tr::path_cells(&paths.pred, na, nb);
         assert!(path.len() > 3, "the two towns are joined over land");
@@ -1624,9 +1629,13 @@ mod tests {
         let (mut P, C) = (default_params(), default_content());
         P.canals.enabled = false;
         let canal = crate::canals::way(&st, &C, &P);
-        let path = a_line(&st, &railway);
+        // the first town and the third, both inland: on the planet with the lowland (since 14
+        // December 2026) the first and the second are joined by water already, more cheaply than
+        // any canal could join them (6.64 apart with the canal and without it), where the first
+        // and the third come from 34.9 apart to 6.53 with it
+        let path = a_line_to(&st, &railway, 2);
         let act: Vec<usize> = (0..st.T_max).filter(|&t| st.town_active[t]).collect();
-        let (a, b) = (act[0], act[1]);
+        let (a, b) = (act[0], act[2]);
         let need = materials(&canal, &st.world, &path, &path);
         let W = st.world.W;
         st.projects.push(project(&canal, SERVES_TRUNK, a, b, path[path.len() - 1], a, path.clone(), path.clone(), need, 0.0, Vec::new(), 1800, 0.1, 1.0, W));

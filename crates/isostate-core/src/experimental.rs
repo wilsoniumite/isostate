@@ -37,17 +37,11 @@ pub struct Line {
     pub page: &'static str,
 }
 
-/// The experimental rules, as of 11 December 2026. Why each is in, and the
+/// The experimental rules, as of 14 December 2026. Why each is in, and the
 /// switches considered and left out, are in docs/designs/experimental.md.
+/// (The planet's lowland, `land.globe.arcshore`, was the set's first line
+/// from 11 December until it became the game's on 14 December.)
 pub const SET: &[Line] = &[
-    Line {
-        name: "land.globe.arcshore",
-        value: "true",
-        label: "Lowland",
-        says: "Coastal plains, deltas, and valleys filled by their rivers.",
-        wiki: "River delta",
-        page: "docs/designs/globe.md",
-    },
     Line {
         name: "abroad.ideas",
         value: "true",

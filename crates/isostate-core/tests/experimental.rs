@@ -4,8 +4,10 @@
 //! under them says so and is played again under them, and off nothing moves.
 //!
 //! The saved game is played on the tests' frozen island (`Game::on_test_island`),
-//! so that no planet is made: the planet's lowland is held by its settings
-//! here, and the planet itself by the globe's own tests.
+//! so that no planet is made. The planet's lowland, the set's first line from
+//! 11 to 14 December 2026 and the game's since, is held by its settings here
+//! (a save made before it by tests/save.rs), and the planet itself by the
+//! globe's own tests.
 #![allow(non_snake_case)]
 
 use isostate_core::experimental::{self, SET};
@@ -46,7 +48,9 @@ fn off_the_switches_leave_the_start_as_it_was_and_on_they_lay_the_set() {
         let mut laid = P.clone();
         experimental::lay(&mut laid).unwrap();
         assert_eq!(on, laid, "landfall {landfall}");
-        assert!(on.land.globe.arcshore && on.tree.causes && on.abroad.ideas);
+        assert!(on.tree.causes && on.abroad.ideas);
+        // the lowland is the game's and no longer the set's: laid or not, the planet is the same
+        assert_eq!(on.land.globe, start.land.globe);
         // a start's switch asked for by name wins over the set
         let mut alone = P.clone();
         let asked = Switches { ideas_by_sea: Some(false), ..ON };
@@ -55,18 +59,37 @@ fn off_the_switches_leave_the_start_as_it_was_and_on_they_lay_the_set() {
     }
 }
 
+/// The planet's lowland is the game's since 14 December 2026: the game's
+/// settings are `ARCSHORE` laid on the default's; off, the planet is the one
+/// every game had until then, under its old file's name; and the game's
+/// planet keeps the name the experimental rules' planet had (the same
+/// settings, so the same key), so a player's kept experimental planet is read
+/// as the game's, as it should be.
 #[test]
-fn the_lowland_is_another_planet_and_off_the_planet_is_the_one_it_was() {
+fn the_lowland_is_the_games_planet_and_off_the_planet_is_the_one_it_was() {
+    let json = |s: isostate_globe::Settings| serde_json::to_value(s).unwrap();
     let g = GlobeParams::game();
-    assert_eq!(serde_json::to_value(g.settings().unwrap()).unwrap(), serde_json::to_value(isostate_globe::Settings::default()).unwrap());
-    let on = GlobeParams { arcshore: true, ..GlobeParams::game() };
-    let s = on.settings().unwrap();
+    assert!(g.arcshore && default_params().land.globe == g && !GlobeParams::default().arcshore);
+    let mut laid = isostate_globe::Settings::default();
+    for (name, v) in globeland::ARCSHORE {
+        laid.set(name, v).unwrap();
+    }
+    assert_eq!(json(g.settings().unwrap()), json(laid));
+    let s = g.settings().unwrap();
     assert_eq!((s.arc_yield_km, s.arc_bump_m, s.rock.arc_km), (0.8, 0.0, 0.4));
     assert!(s.wear.delta && s.ice.river_fill && s.ice.sawtooth && !s.deep.delta);
-    assert_ne!(globeland::cache_path(7, &on).unwrap(), globeland::cache_path(7, &g).unwrap());
-    // written only when on, so every game's parameters are written as they were
-    assert!(!serde_json::to_string(&g).unwrap().contains("arcshore"));
-    assert!(serde_json::to_string(&on).unwrap().contains("\"arcshore\":true"));
+    // off: the default's settings, the planet every game had until 14 December, under its own name
+    let off = GlobeParams { arcshore: false, ..GlobeParams::game() };
+    assert_eq!(json(off.settings().unwrap()), json(isostate_globe::Settings::default()));
+    assert_ne!(globeland::cache_path(7, &off).unwrap(), globeland::cache_path(7, &g).unwrap());
+    // the experimental rules' planet of 11 to 14 December: the game's land with the switch thrown
+    let was = GlobeParams { arcshore: true, ..off.clone() };
+    assert_eq!(globeland::cache_path(7, &was).unwrap(), globeland::cache_path(7, &g).unwrap());
+    // written only when on, so parameters written before (with no such line) read back as off
+    assert!(!serde_json::to_string(&off).unwrap().contains("arcshore"));
+    assert!(serde_json::to_string(&g).unwrap().contains("\"arcshore\":true"));
+    let before: GlobeParams = serde_json::from_str(r#"{"enabled":true}"#).unwrap();
+    assert_eq!(before, off);
 }
 
 #[test]
