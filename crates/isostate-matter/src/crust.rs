@@ -69,6 +69,30 @@ pub const RHO: f64 = 2.7;
 /// The deepest a rule lays a deposit, m (the foot of stage 1's deepest band).
 pub const DEEPEST_M: f64 = 6000.0;
 
+/// The game's lowland, "arcshore": the six settings the core's `globeland::ARCSHORE` lays on the globe's
+/// default settings, on in the game since 14 December 2026 (`GlobeParams::game()`). Matter does not
+/// depend on the core, so they are copied here, and `tests/deposits.rs` reads the core's file to hold
+/// the two copies the same.
+pub const ARCSHORE: [(&str, &str); 6] = [
+    ("arc_yield_km", "0.8"),
+    ("arc_bump_m", "0"),
+    ("rock.arc_km", "0.4"),
+    ("wear.delta", "true"),
+    ("ice.river_fill", "true"),
+    ("ice.sawtooth", "true"),
+];
+
+/// The globe's settings for the land the game plays: the default with the lowland laid on it. The
+/// crust's planets (`examples/crust_planets.rs`) are made with these, so that the constants k are
+/// calibrated, and the played areas kept, on the planets the game plays.
+pub fn game_land() -> isostate_globe::Settings {
+    let mut s = isostate_globe::Settings::default();
+    for (name, v) in ARCSHORE {
+        s.set(name, v).unwrap_or_else(|e| panic!("arcshore: {e}"));
+    }
+    s
+}
+
 /// One layer under a place: its top and foot, m below today's surface, and the layer.
 #[derive(Clone, Copy, Debug)]
 pub struct Bed {
