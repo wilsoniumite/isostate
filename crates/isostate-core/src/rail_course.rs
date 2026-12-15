@@ -100,9 +100,10 @@ impl Default for WaysParams {
 
 impl WaysParams {
     /// The game's: the railway's course laid and kept, which the viewer
-    /// draws (roads stage 5c, 11 December 2026).
+    /// draws (roads stage 5c, 11 December 2026), and round the water (15
+    /// December 2026).
     pub fn game() -> WaysParams {
-        WaysParams { rail_course: true, rail_radius: false, rail_bank_price: false, rail_route: false, rail_round_water: false }
+        WaysParams { rail_course: true, rail_radius: false, rail_bank_price: false, rail_route: false, rail_round_water: true }
     }
 }
 
