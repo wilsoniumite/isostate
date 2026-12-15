@@ -51,6 +51,7 @@ pub mod elegance;
 pub mod engel;
 pub mod experimental;
 pub mod facts;
+pub mod faults;
 pub mod families;
 pub mod far;
 pub mod finder;

@@ -35,6 +35,9 @@
 //! the twelve that is not inside makes the sweep end with an error, after it
 //! has written everything; `--growth` makes the growth the design asks of the
 //! years after 1900, which the check reports beside the twelve, fail it too.
+//! `--faults` adds a watcher that only reads (`faults.rs`, docs/rules/faults.md):
+//! the faults of each run in `faults.csv`, its labour report in `labour.csv`,
+//! and a section at the end of the summary.
 //!
 //! Whatever is wrong with the command line is refused before the first run and
 //! before anything is written. A sweep already in `DIR` is replaced; `--compare`
@@ -65,7 +68,7 @@ pub const USAGE: &str = "usage: isostate-core sweep --out DIR [--seeds 1-8 | 1,2
                            [--start settled|landfall|settled,landfall] [--island NAME=VALUE[,NAME=VALUE...]]
                            [--set key=v1[,v2...]]... [--params FILE.toml|FILE.json]
                            [--content content.toml] [--jobs N] [--compare OTHER_DIR]
-                           [--standing [--growth] [--colony] [--beside SETTLED_DIR]] [--experimental] [--quiet]";
+                           [--standing [--growth] [--colony] [--beside SETTLED_DIR]] [--faults] [--experimental] [--quiet]";
 
 /// What the command line asked for.
 #[derive(Clone, Debug)]
@@ -107,6 +110,8 @@ pub struct Options {
     pub standing: bool,
     /// With the standing check: a growth fact missed fails the sweep too.
     pub growth: bool,
+    /// The watcher of faults and the labour report (`faults.rs`), which only reads.
+    pub faults: bool,
     pub quiet: bool,
     /// The command line, for README.txt.
     pub command: String,
@@ -299,6 +304,7 @@ pub fn parse_args(args: &[String]) -> Result<Options, String> {
         compare: None,
         standing: false,
         growth: false,
+        faults: false,
         quiet: false,
         command: format!("isostate-core sweep {}", args.join(" ")),
     };
@@ -360,6 +366,7 @@ pub fn parse_args(args: &[String]) -> Result<Options, String> {
             "--compare" => o.compare = Some(PathBuf::from(value("--compare")?)),
             "--standing" => o.standing = true,
             "--growth" => o.growth = true,
+            "--faults" => o.faults = true,
             "--quiet" => o.quiet = true,
             other => return Err(format!("unknown option {other:?}\n{USAGE}")),
         }
@@ -574,17 +581,34 @@ pub fn thread_cpu_seconds() -> Option<f64> {
     None
 }
 
-/// One run, stepped year by year so the facts' gathering can look in between.
-fn one_run(P: &Params, content: Content) -> Result<Done, String> {
+/// One run, stepped year by year so the facts' gathering can look in between;
+/// with `faults`, the watcher of faults (`faults.rs`) looks in too.
+fn one_run(P: &Params, content: Content, faults: bool) -> Result<(Done, Option<crate::faults::Report>), String> {
     let t0 = Instant::now();
     let cpu0 = thread_cpu_seconds();
     let mut s = sim::try_start(P, content)?;
     let mut gathered = facts::Gathered::default();
+    let mut watcher = faults.then(|| crate::faults::Watcher::new(&s));
     while s.year <= s.end_year {
-        // sim::run_year, with the facts' notes taken after each month and the year's end
-        facts::run_year_noting(&mut s, &mut gathered)?;
+        match &mut watcher {
+            // sim::run_year, with the facts' notes taken after each month and the year's end
+            None => facts::run_year_noting(&mut s, &mut gathered)?,
+            // the same four calls in the same order (facts::run_year_noting), with the
+            // watcher's month and year between them; it only reads
+            Some(w) => {
+                for month in 0..12 {
+                    sim::run_month(&mut s, month)?;
+                    facts::gather_month(&mut gathered, &s, month);
+                    w.month(&s, month);
+                }
+                sim::end_year(&mut s);
+                facts::gather_year(&mut gathered, &s);
+                w.year(&s);
+            }
+        }
     }
     let r = sim::finish(s);
+    let report = watcher.map(|w| w.finish(&r));
     let seconds = t0.elapsed().as_secs_f64();
     let cpu = match (cpu0, thread_cpu_seconds()) {
         (Some(a), Some(b)) => Some(b - a),
@@ -593,12 +617,13 @@ fn one_run(P: &Params, content: Content) -> Result<Done, String> {
     let mut found = facts::stylised_facts(&r, &gathered, seconds);
     // beside `seconds`, the time on the clock: the processor's time on this run (R6)
     found.facts.push(Fact { name: "cpu_seconds".to_string(), group: SPEED, kind: Kind::Real, value: cpu });
-    Ok(Done {
+    let done = Done {
         facts: found,
         annual: facts::annual_means(&r),
         names: r.state.series.names.clone(),
         start_year: r.content.start_year,
-    })
+    };
+    Ok((done, report))
 }
 
 fn panic_message(payload: Box<dyn std::any::Any + Send>) -> String {
@@ -632,6 +657,12 @@ pub fn plan(o: &Options) -> Result<Plan, String> {
 
 /// Run the whole sweep. Nothing is written or printed here but the progress lines.
 pub fn run(o: &Options, plan: Plan) -> Sweep {
+    run_watched(o, plan).0
+}
+
+/// The whole sweep, and with `--faults` each run's report of faults and
+/// labour, by the run's id (None for a run that failed, or without the flag).
+pub fn run_watched(o: &Options, plan: Plan) -> (Sweep, Vec<Option<crate::faults::Report>>) {
     let Plan { settings, content } = plan;
     let todo: Vec<(usize, u64)> = (0..settings.len()).flat_map(|k| o.seeds.iter().map(move |&s| (k, s))).collect();
     let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
@@ -640,6 +671,7 @@ pub fn run(o: &Options, plan: Plan) -> Sweep {
     let next = AtomicUsize::new(0);
     let finished = AtomicUsize::new(0);
     let slots: Mutex<Vec<Option<Run>>> = Mutex::new(vec![None; todo.len()]);
+    let reports: Mutex<Vec<Option<crate::faults::Report>>> = Mutex::new(vec![None; todo.len()]);
     std::thread::scope(|scope| {
         for _ in 0..jobs {
             scope.spawn(|| {
@@ -649,8 +681,12 @@ pub fn run(o: &Options, plan: Plan) -> Sweep {
                     let P = params_of(o, &settings[k], seed).expect("checked by plan()");
                     let t = Instant::now();
                     let content = content.clone();
-                    let outcome = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| one_run(&P, content))) {
-                        Ok(r) => r,
+                    let outcome = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| one_run(&P, content, o.faults))) {
+                        Ok(Ok((done, report))) => {
+                            reports.lock().unwrap()[id] = report;
+                            Ok(done)
+                        }
+                        Ok(Err(e)) => Err(e),
                         Err(payload) => Err(panic_message(payload)),
                     };
                     let seconds = t.elapsed().as_secs_f64();
@@ -670,7 +706,7 @@ pub fn run(o: &Options, plan: Plan) -> Sweep {
     });
     let mut runs: Vec<Run> = slots.into_inner().unwrap().into_iter().map(|r| r.expect("every run reports")).collect();
     let fact_index = index_runs(&mut runs);
-    Sweep {
+    let sw = Sweep {
         rules: o.rules,
         seeds: o.seeds.clone(),
         keys: o.sets.iter().map(|(k, _)| k.clone()).collect(),
@@ -679,7 +715,34 @@ pub fn run(o: &Options, plan: Plan) -> Sweep {
         fact_index,
         jobs,
         seconds: t0.elapsed().as_secs_f64(),
-    }
+    };
+    (sw, reports.into_inner().unwrap())
+}
+
+/// With `--faults`: `faults.csv`, `labour.csv`, and the section for the end
+/// of `summary.txt`, with an earlier sweep's counts where `--compare` names
+/// one that has a `faults.csv`.
+fn faults_files(sw: &Sweep, reports: &[Option<crate::faults::Report>], compare: Option<&Path>) -> (String, String, String) {
+    use crate::faults::{RunName, SettingRuns};
+    let named: Vec<(RunName, &crate::faults::Report)> = sw
+        .runs
+        .iter()
+        .filter_map(|r| {
+            let rep = reports.get(r.id)?.as_ref()?;
+            let st = &sw.settings[r.setting];
+            Some((RunName { setting: &st.label, seed: r.seed, start: st.start }, rep))
+        })
+        .collect();
+    let settings: Vec<SettingRuns> = (0..sw.settings.len())
+        .map(|k| SettingRuns {
+            label: &sw.settings[k].label,
+            runs: sw.runs.iter().filter(|r| r.setting == k).filter_map(|r| reports.get(r.id)?.as_ref().map(|rep| (r.seed, rep))).collect(),
+            failed: sw.runs.iter().filter(|r| r.setting == k && r.outcome.is_err()).count(),
+        })
+        .collect();
+    let then = compare.and_then(|d| std::fs::read_to_string(d.join("faults.csv")).ok().map(|t| (crate::faults::read_counts(&t), d.display().to_string())));
+    let section = crate::faults::section(&settings, then.as_ref().map(|(c, d)| (c, d.as_str())));
+    (crate::faults::faults_csv(&named), crate::faults::labour_csv(&named), section)
 }
 
 /// The news facts added to every finished run, one per kind any run had, so
@@ -1346,12 +1409,22 @@ pub fn command(args: &[String], print: bool) -> Result<(), String> {
             eprintln!("{line}");
         }
     }
-    let sw = run(&o, plan);
+    let (sw, reports) = run_watched(&o, plan);
     let mut text = table(&sw);
     if let (Some(then), Some(dir)) = (&then, &o.compare) {
         text.push_str(&compare(&sw, then, dir));
     }
+    // the watcher of faults (faults.rs): its section at the end of the summary, and its two
+    // files; the earlier sweep's faults.csv is read before this sweep's is written
+    let faults = o.faults.then(|| faults_files(&sw, &reports, o.compare.as_deref()));
+    if let Some((_, _, section)) = &faults {
+        text.push_str(section);
+    }
     write_outputs(&sw, &o, &text)?;
+    if let Some((found, labour, _)) = &faults {
+        std::fs::write(o.out.join("faults.csv"), found).map_err(|e| format!("{}: {e}", o.out.join("faults.csv").display()))?;
+        std::fs::write(o.out.join("labour.csv"), labour).map_err(|e| format!("{}: {e}", o.out.join("labour.csv").display()))?;
+    }
     // the standing check (standing.rs): printed last, and written beside summary.txt
     let standing = if o.standing {
         crate::standing::for_sweep(&sw, then.as_deref().zip(o.compare.as_deref()), beside.as_deref().zip(o.beside.as_deref()))

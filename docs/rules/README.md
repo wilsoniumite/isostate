@@ -482,7 +482,7 @@ that took longest, which is how the list was made.
 cargo run --release -p isostate-core -- sweep --out DIR [--seeds 1-8 | 1,2,5] [--rules game]
     [--families N] [--end-year Y] [--start settled|landfall|settled,landfall]
     [--set key=v1[,v2...]]... [--params FILE] [--content FILE] [--jobs N] [--compare OTHER_DIR]
-    [--standing [--growth] [--colony] [--beside SETTLED_DIR]] [--quiet]
+    [--standing [--growth] [--colony] [--beside SETTLED_DIR]] [--faults] [--quiet]
 ```
 
 **Either start, or both.** `--start landfall` sweeps the landfall start
@@ -553,6 +553,12 @@ command makes a baseline again):
   was never built.
 - `summary.txt`: the table it prints.
 - `standing.txt`: with `--standing`, the standing check (below).
+- `faults.csv` and `labour.csv`: with `--faults`, the faults a watcher found
+  in each run and its labour report, a row for each run and tenth year; and a
+  section, "Faults and labour", at the end of `summary.txt`. The watcher only
+  reads: without the flag nothing is gathered, and with it every other file is
+  the bytes it would have been. What counts as a fault, its bounds and the
+  report's columns are in [faults.md](faults.md).
 - `README.txt`: the command line, the rules, `git describe`, how long it took.
 
 The table gives every fact's mean across the seeds in a column of its own,
