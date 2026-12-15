@@ -64,6 +64,8 @@ sectors exactly, and the limits of a long run.
 - [matter.md](matter.md): today's goods, sectors and methods as the matter
   model writes them for 1750, compiled into the core's keys.
 - The agrarian world: not begun.
+- [joint](../rules/joint.md), "The trial": the game with the gasworks' coke un-netted and mutton from the
+  pasture, played under the rule for goods made together (`joint.enabled`), which it turns on.
 
 [long-runs.md](long-runs.md) holds the thousand-year runs, and
 [for-the-core.md](for-the-core.md) what the worlds ask of the core.

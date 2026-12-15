@@ -28,6 +28,7 @@ its own piece landed with.
 | `firms.by_month` | Reviews | each firm reviewed in its own month, each town's entry in its own month | [../rules/works.md](../rules/works.md), part K |
 | `ways.rail_radius` | Curves | the railway's course turns no tighter than 264 m, the least radius of the main lines on a bank its engines could take, so the knots in mountain lines are gone. Not the game's yet: the line it leaves is dearer than the bound set before it was measured, with 1.12 to 1.16 times the km on viaducts against 1.10 (the settled island by 2050, landfall from 1850), and 5.8 to 7.4 more links in a hundred laid straight or not found against 1. Added 11 December 2026 | [../rules/rail-course.md](../rules/rail-course.md), "The least radius" |
 | `ports.enabled` | Ports | every shore a landing unless a town's harbour trust has built a quay, a dock or a terminal there where its trade pays, each berth charging a ton by its kind and year from sourced rows. Added 15 December 2026 | [../rules/ports.md](../rules/ports.md) |
+| `tasks.whole` | Whole tasks | as hauling machines take a part of a place's hauling, the tending and judging that served it go with them (form A, `share × (1 − theta × H)`), each hand freed charged to the hauling machines; only the collieries have a `theta` (tend 0.81, judge 0.51, read from Britain's pits). Added 15 December 2026: see "Whole tasks joins" below | [../rules/tasks.md](../rules/tasks.md), "Whole tasks" |
 
 `abroad.ideas` and `tree.causes` together are "ideas that come by sea at
 history's years": the first alone reads the game's own table of years abroad,
@@ -118,7 +119,7 @@ rules have changed where its orders could not all be given again.
 ## Where it shows
 
 - **The start page**: Rules, under Start, with its tooltip, and the line
-  under it ("6 newer systems on. Not yet through the checks."; 6 until 14 December 2026 with the lowland, 5 on 14 December, 6 again with Rungs from 15 December). The command at
+  under it ("8 newer systems on. Not yet through the checks."; 6 until 14 December 2026 with the lowland, 5 on 14 December, then 6 with Rungs, 7 with Ports and 8 with Whole tasks, all on 15 December). The command at
   the page's foot says `--experimental`.
 - **The command line**: `--experimental` for the viewer (a new game), and for
   `isostate-core run` and `sweep` (laid on the start, before `--params` and
@@ -257,3 +258,47 @@ head in 1950 is a tenth lower and the wage of 1950 three to four per cent
 lower; by 2050 the wage is where it was. Landfall has 9 per cent fewer people
 in 2050. Nothing was tuned. It goes in: the game's own rules and hashes do not
 move, and the ladders are the rule the game is meant to come to.
+
+## Whole tasks joins, 15 December 2026
+
+Machines that take a whole task (`tasks.whole`, [../rules/tasks.md](../rules/tasks.md),
+"Whole tasks") joined the set as its eighth line, after Ports. As hauling
+machines take a part of a place's hauling, the tending and judging that served
+it go with them, each hand freed charged to the hauling machines at the price
+of the hauling it served. Only the collieries have a `theta` (tend 0.81, judge
+0.51, read from Britain's pits after 1950); every other place's is 0. It is in
+because, measured when it landed, it harms no check on either start under the
+game's rules or these, it costs no processor time, and it is the general form
+that later places' `theta` will need. It is refused without `tasks.enabled`,
+which the game's rules have on; it leans on no other line of the set.
+
+**Measured.** The gate's eight areas, both starts, six families, to 2050, the
+experimental rules with the line and with it set off:
+
+```bash
+isostate-core sweep --seeds gate --rules game --families 6 --start settled,landfall --end-year 2050 --standing --experimental --set tasks.whole=false,true --out DIR
+```
+
+32 runs, none failed, and every fact the same to the digit as the arm the
+switch's own piece measured. The mean of the eight areas, without the line
+and then with it:
+
+| | settled | landfall |
+|---|---|---|
+| standing check, with against without | 12 of 12 inside | 12 of 12 inside |
+| written check | 16 → 16 of 29 | 16 → 16 of 25 |
+| the colony's 24 | | 12 → 12 |
+| coal a colliery hand, 1983 over 1950 (`examples/coal_hand.rs`) | 0.84 → 0.82 | 0.71 → 0.73 |
+| collieries' share of hands, 2050 | 0.085 → 0.080 | 0.094 → 0.092 |
+| real wage in 2050 over 1750 (chained) | 20.51 → 20.34 | 10.28 → 10.10 |
+| people in 2050 | 489,000 → 489,000 | 1,542,000 → 1,544,000 |
+| processor time, eight runs | 1,244 → 1,249 s | 1,292 → 1,269 s |
+
+Under these rules the collieries read their own line of tasks, which has less
+tending and judging to free than the line they share with the woods under the
+game's rules, so the switch does less here: the hands an hour of the
+collieries' work fall from 1950 to 1983 to 0.86 of 1950's on the settled
+island with it, against 0.89 without. Coal a colliery hand still stands still
+or falls after 1950, where Britain's nearly doubled by 1983, and the island's
+pits barely close; that is an open finding for the backlog, not a fault of
+this line. Nothing was tuned.

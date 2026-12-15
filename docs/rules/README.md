@@ -499,7 +499,7 @@ that took longest, which is how the list was made.
 cargo run --release -p isostate-core -- sweep --out DIR [--seeds 1-8 | 1,2,5] [--rules game]
     [--families N] [--end-year Y] [--start settled|landfall|settled,landfall]
     [--set key=v1[,v2...]]... [--params FILE] [--content FILE] [--jobs N] [--compare OTHER_DIR]
-    [--standing [--growth] [--colony] [--beside SETTLED_DIR]] [--quiet]
+    [--standing [--growth] [--colony] [--beside SETTLED_DIR]] [--faults] [--quiet]
 ```
 
 **Either start, or both.** `--start landfall` sweeps the landfall start
@@ -570,6 +570,12 @@ command makes a baseline again):
   was never built.
 - `summary.txt`: the table it prints.
 - `standing.txt`: with `--standing`, the standing check (below).
+- `faults.csv` and `labour.csv`: with `--faults`, the faults a watcher found
+  in each run and its labour report, a row for each run and tenth year; and a
+  section, "Faults and labour", at the end of `summary.txt`. The watcher only
+  reads: without the flag nothing is gathered, and with it every other file is
+  the bytes it would have been. What counts as a fault, its bounds and the
+  report's columns are in [faults.md](faults.md).
 - `README.txt`: the command line, the rules, `git describe`, how long it took.
 
 The table gives every fact's mean across the seeds in a column of its own,
@@ -1429,6 +1435,10 @@ away.
   banking engines, its rise and fall gap by gap, a tunnel beyond its year's deepest shaft pays interest
   on its years of building and a tunnel's two ends are priced; the points are levelled by the same sum.
   [rail-course.md](rail-course.md), "Working a grade", `ways.rail_bank_price`.
+- **round the water** (read by no rule; off): the standing water a railway refuses no longer frees its
+  course's levels from the grade's climb to the far point, so it does not coil to lose height in a box
+  with a lake, and its search no longer reads every level of the box there (railway planning's
+  single-year spikes). [rail-course.md](rail-course.md), "Round the water", `ways.rail_round_water`.
 
 **Off under the game's rules, on with the landfall start.** The start itself is a choice, not a rule:
 the settled island under both sets of rules, and landfall, one town of 5,000 at a harbour in a corner,
@@ -1474,3 +1484,8 @@ ship's time there in the year, read with their sources from `data/ports.toml`; a
 quay, a dock from 1778 or a terminal from 1966 where the carting it saves over the map pays the bridges'
 hurdle, and the first year's shore inherits the berths its trade pays for. [ports.md](ports.md),
 `ports.enabled`.
+- **joint** (off, and off in the game's `game()`): goods made together. A game may be made from a content in which
+  a card makes several goods; a co-product's floor is a millionth of its base; the merchants take each output as
+  far as their stock of it lets them and the rest is thrown away where it was made, on works and land alike; and
+  the price step reads what was offered. A card with one output keeps today's rule, so the game's content runs to
+  the byte with it on. [joint.md](joint.md), `joint.enabled`.
