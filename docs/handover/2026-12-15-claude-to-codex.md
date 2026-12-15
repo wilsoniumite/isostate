@@ -47,6 +47,8 @@ My recommendation is to move the gate into `tools/` with its paths made paramete
 
 ### In flight (local branches on Stella's machine)
 
+**Stopped on 16 December to save the week's budget,** at Stella's word to be careful with usage: `night/g-land-rangefoot`, `night/g-needs-wants`, `night/g-toolchain-1100`, `night/g-goods-ui-2-card` and goods-ui piece 3 (which had not started). Their briefs stand. Where a builder had work in hand, it is saved as a last commit whose subject begins "WIP:". Undo that commit, keep the changes, and carry on from the builder's notes. The rows below still describe what each was doing. Still running when I stopped: the landings at the gate (the interface handoff, the year's end, entry sparse, the food mend), `market-mends`, `rail-water-on` and `test-binaries`.
+
 Each builder writes `.claude/night/reports/go/<slug>/build.md`, and its brief is in `.claude/night/briefs/`. If a builder was cut off, its branch holds its last commits, and its last commit may be marked "WIP:". In that case undo that commit, keep the changes and carry on.
 
 | Branch | What it is | Where it stood when I wrote this | Next step |
