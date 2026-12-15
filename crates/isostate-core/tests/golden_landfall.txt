@@ -158,10 +158,17 @@
 # is the pure-Rust libm's (isostate_globe::m), as the planet's already was, so
 # that the whole game is the same on Windows, Linux and the Mac; every result
 # moved in its last bits and the years carried that on. No rule changed.
-1750-1900 economy  0xc16d49cae32bdc53
-1750-1900 books    0xe22fe337c93a0900
-1750-1900 news     0x9a42742efefdb08a
-1901-2050 economy  0x2a550e5e87a26c4d
-1901-2050 books    0x6103bf6bbf3180d1
-1901-2050 news     0xb65cc3a847a82036
-1901-2050 run.bin  0x4f3a6b3534373d90
+# Taken: core-speed: the core's maths made quicker where it is spent, each
+# rule's meaning kept: the top of a part of a task schedule in closed form
+# where sixty halvings sought it, and the land units' powers of work and yield
+# (and the far cost's, the mines' and the land's bids) taken as exp(y ln x),
+# which differs from libm's pow in the last few bits; every history moves in
+# its last bits from the first month and the years carry that on. No rule
+# changed.
+1750-1900 economy  0xeb295e7c2a155aa5
+1750-1900 books    0x24889836b7f4ac48
+1750-1900 news     0x25608abbac735220
+1901-2050 economy  0xd465145819850c26
+1901-2050 books    0x8f180a2644aba74d
+1901-2050 news     0xd209fe3eb5c41659
+1901-2050 run.bin  0x2d06218f37cf2809

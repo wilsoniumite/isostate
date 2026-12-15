@@ -398,19 +398,23 @@ fn a_place_never_moves_and_a_course_keeps_its_points_till_its_road_rises() {
 /// road the treasury put in hand was reckoned at the bills of its links'
 /// courses, at the month's wage, its bridges besides; and each billed link
 /// that opened was laid on the course it was billed for, at that bill.
-/// Island 5 to 1955, with `highways` and `state` set by name. Its first trunk
-/// road was put in hand in 1913 under the ground's planned move (to 1930 until
-/// then); with the people's planned move (S6, the bare living at the 1740s'
-/// reading) on the same tree island 5 finds the motor vehicle about 1944, not
-/// 1908, and its first trunk road is put in hand in 1949 and laid from 1950, so
-/// the case is played on to 1955 (since the two moves met, 4 December 2026).
+/// Island 6 to 1955 (island 5 until 15 December 2026), with `highways` and
+/// `state` set by name. Island 5's first trunk road was put in hand in 1913
+/// under the ground's planned move (to 1930 until then); with the people's
+/// planned move (S6, the bare living at the 1740s' reading) on the same tree
+/// island 5 found the motor vehicle about 1944, not 1908, and its first trunk
+/// road was put in hand in 1949 and laid from 1950, so the case is played on to
+/// 1955 (since the two moves met, 4 December 2026). With the land units' powers
+/// taken as `exp(y ln x)` (`util::pow_ln`, 15 December 2026) island 5 puts none
+/// in hand by 1960; island 6 puts its first in hand in 1937 and three more by
+/// 1950 (islands 1 to 4 their first between 1949 and 1958; 7 in 1959; 8 none).
 #[test]
 fn a_trunk_road_pays_the_bill_of_the_courses_it_is_laid_on() {
-    // (held back on the island maker's island 5, the tests' frozen island, at stage 5c2 of the globe: the case is
+    // (held back on the island maker's island, the tests' frozen island, at stage 5c2 of the globe: the case is
     // one history's year. Planet 5, poorer ground, finds the motor vehicle in 2042 and never lays
     // a trunk road; planet 4 put its first in hand in 1934 before the water's second pass and had
     // none by 1940 after it.)
-    let mut P = params(5, 1955);
+    let mut P = params(6, 1955);
     isostate_core::params::test_island_land(&mut P);
     P.highways = isostate_core::highways::HighwayParams::game();
     P.state.enabled = true;

@@ -231,4 +231,25 @@ impl Kept {
             }
         }
     }
+
+    /// `get` with the slot chosen by the arguments themselves (one of 4,096),
+    /// for a number with no slot of its own: two arguments that share a slot
+    /// take turns in it, and each is still given exactly `f()`.
+    #[inline]
+    pub fn by_value(&mut self, x: f64, y: f64, f: impl FnOnce() -> f64) -> f64 {
+        let h = (x.to_bits() ^ y.to_bits().rotate_left(29)).wrapping_mul(0x9E37_79B9_7F4A_7C15) >> 52;
+        self.get(h as usize, x, y, f)
+    }
+}
+
+/// `x` to the power `y` as `exp(y ln x)`, for the powers the month takes by
+/// the hundred million (each land unit's work and yield). libm's `pow` works
+/// the same out with extra digits and takes twice the time of the two calls;
+/// this is the same on every system as they are, and differs from it by about
+/// `1 + |y ln x|` units in the last place (a few parts in a thousand million
+/// million at the month's sizes). Where `x` is not a positive finite number,
+/// `pow` itself.
+#[inline]
+pub fn pow_ln(x: f64, y: f64) -> f64 {
+    if x > 0.0 && x.is_finite() { isostate_globe::m::exp(y * isostate_globe::m::ln(x)) } else { isostate_globe::m::powf(x, y) }
 }

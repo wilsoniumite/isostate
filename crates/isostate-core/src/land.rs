@@ -244,11 +244,11 @@ pub fn sector_bids(st: &State, C: &Content, P: &Params, pbar: &Mat, wbar: &[f64]
                             (h * w, m)
                         });
                         let w = crate::far::work_cost(hw, m, 1.0 + cv[c]).max(1e-6);
-                        a * m::powf((1.0 - a) / w, (1.0 - a) / a)
+                        a * crate::util::pow_ln((1.0 - a) / w, (1.0 - a) / a)
                     }
                     _ => wage_term,
                 };
-                bids[(s, c)] = wage_term * m::powf(base, 1.0 / a);
+                bids[(s, c)] = wage_term * crate::util::pow_ln(base, 1.0 / a);
             }
         }
     }

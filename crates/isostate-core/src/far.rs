@@ -326,7 +326,7 @@ pub fn hiring(st: &State, P: &Params, ex: &[usize], et: &[usize], sec: &[usize],
             };
             far[u] = f;
             let inv = 1.0 / alpha[u];
-            hands[u] = f * kept.get(u, ratio, inv, || m::powf(ratio, inv));
+            hands[u] = f * kept.get(u, ratio, inv, || crate::util::pow_ln(ratio, inv));
         }
     });
     Some(Hiring { far, hands })
@@ -470,7 +470,9 @@ pub fn reckon(st: &State, C: &Content, P: &Params) -> Vec<f64> {
     let widths = crate::tree::widths(C, P);
     let serve = servers(C);
     let (mut sv, mut sh) = (Vec::new(), Vec::new());
-    (0..st.N).map(|cell| if reckoned(st, cell) { c_of(st, C, P, cell, &yields(st, C, cell), &widths, &serve, &mut sv, &mut sh) } else { 0.0 }).collect()
+    // each town's log-sum of a need, kept for all its squares (`rise`)
+    let mut town_lnz = vec![None; st.T_max * C.S];
+    (0..st.N).map(|cell| if reckoned(st, cell) { c_of(st, C, P, cell, &yields(st, C, cell), &widths, &serve, &mut sv, &mut sh, &mut town_lnz) } else { 0.0 }).collect()
 }
 
 /// `c` on square `cell` as though it yielded the goods `y` (G) of itself: what
@@ -480,11 +482,11 @@ pub fn at(st: &State, C: &Content, P: &Params, cell: usize, y: &[bool]) -> f64 {
         return 0.0;
     }
     let (mut sv, mut sh) = (Vec::new(), Vec::new());
-    c_of(st, C, P, cell, y, &crate::tree::widths(C, P), &servers(C), &mut sv, &mut sh)
+    c_of(st, C, P, cell, y, &crate::tree::widths(C, P), &servers(C), &mut sv, &mut sh, &mut vec![None; st.T_max * C.S])
 }
 
 #[allow(clippy::too_many_arguments)]
-fn c_of(st: &State, C: &Content, P: &Params, cell: usize, y: &[bool], widths: &[f64], serve: &[Vec<(usize, f64)>], sv: &mut Vec<f64>, sh: &mut Vec<f64>) -> f64 {
+fn c_of(st: &State, C: &Content, P: &Params, cell: usize, y: &[bool], widths: &[f64], serve: &[Vec<(usize, f64)>], sv: &mut Vec<f64>, sh: &mut Vec<f64>, town_lnz: &mut [Option<f64>]) -> f64 {
     let t = st.catch[cell] as usize;
     let price = square_prices(st, C, P, cell, y, None);
     let town = |g: usize| st.far.prices[(t, g)];
@@ -495,7 +497,7 @@ fn c_of(st: &State, C: &Content, P: &Params, cell: usize, y: &[bool], widths: &[
         if !(ut > 0.0 && ut.is_finite()) || !(b > 0.0) {
             continue;
         }
-        let de = rise(&serve[s], widths[s], &town, &|g| price[g], sv, sh);
+        let de = rise(&serve[s], widths[s], &town, &|g| price[g], sv, sh, &mut town_lnz[t * C.S + s]);
         if de.is_finite() {
             sum += b * de / ut;
             w += b;
@@ -516,8 +518,12 @@ fn c_of(st: &State, C: &Content, P: &Params, cell: usize, y: &[bool], widths: &[
 /// into `sv` and `share` beside each good: its price a unit of the need at
 /// `at`, and its share of the need there at the town's scale. Infinite where no
 /// good serves the need at a finite price at `at`; nothing where none does in
-/// town (the need is then not read).
-fn rise(serve: &[(usize, f64)], theta: f64, town: &dyn Fn(usize) -> f64, at: &dyn Fn(usize) -> f64, sv: &mut Vec<f64>, share: &mut Vec<f64>) -> f64 {
+/// town (the need is then not read). `town_lnz` keeps the town's log-sum,
+/// which is the same for every square of the town: `reckon` keeps it for each
+/// town and need through the year's reckoning (until 15 December 2026 it was
+/// worked out again on every square, a fifth of the far cost's time).
+#[allow(clippy::too_many_arguments)]
+fn rise(serve: &[(usize, f64)], theta: f64, town: &dyn Fn(usize) -> f64, at: &dyn Fn(usize) -> f64, sv: &mut Vec<f64>, share: &mut Vec<f64>, town_lnz: &mut Option<f64>) -> f64 {
     sv.clear();
     share.clear();
     let finite = |v: f64| if v.is_finite() { v } else { f64::INFINITY };
@@ -539,7 +545,7 @@ fn rise(serve: &[(usize, f64)], theta: f64, town: &dyn Fn(usize) -> f64, at: &dy
     }
     let mu = theta * tmin;
     // ln Z in town, every exponent at or below nothing
-    let zt: f64 = serve.iter().map(|&(g, p)| finite(town(g) / p)).filter(|v| v.is_finite()).map(|v| m::exp(-(v - tmin) / mu)).sum();
+    let lnzt = *town_lnz.get_or_insert_with(|| m::ln(serve.iter().map(|&(g, p)| finite(town(g) / p)).filter(|v| v.is_finite()).map(|v| m::exp(-(v - tmin) / mu)).sum::<f64>()));
     // ln Z at the square, shifted by its own cheapest good so that nothing underflows to nothing
     let mut zs = 0.0;
     for &v in sv.iter() {
@@ -549,7 +555,7 @@ fn rise(serve: &[(usize, f64)], theta: f64, town: &dyn Fn(usize) -> f64, at: &dy
     }
     share.iter_mut().for_each(|z| *z /= zs);
     // de = mu (ln Z_town - ln Z_square), with ln Z_square = -(smin - tmin) / mu + ln zs
-    (smin - tmin) + mu * (m::ln(zt) - m::ln(zs))
+    (smin - tmin) + mu * (lnzt - m::ln(zs))
 }
 
 /// The price of every good (G) on square `cell` as its household meets it:
@@ -605,7 +611,7 @@ pub fn parts_away(st: &State, C: &Content, P: &Params, cell: usize, y: &[bool], 
         if !(ut > 0.0 && ut.is_finite()) || !(b > 0.0) {
             continue;
         }
-        let de = rise(&serve[s], widths[s], &town, &|g| price[g], &mut sv, &mut sh);
+        let de = rise(&serve[s], widths[s], &town, &|g| price[g], &mut sv, &mut sh, &mut None);
         if !de.is_finite() {
             continue;
         }

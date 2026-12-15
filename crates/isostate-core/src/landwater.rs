@@ -525,8 +525,11 @@ fn meander(c: &mut Course, g: Grid, z: &[f64], P: &LandParams, ds: f64, oxbows: 
             while i + 8 < c.p.len() && i < hi {
                 let reach = (P.neck * w[i.min(w.len() - 1)]).max(0.9 * ds);
                 let mut cut = None;
+                // (the squares of the distance and the reach: no root to take, a
+                // hundred million times in making the land)
                 for j in (i + 6..(i + 130).min(c.p.len())).rev() {
-                    if lm::hypot(c.p[i].0 - c.p[j].0, c.p[i].1 - c.p[j].1) < reach {
+                    let (dx, dy) = (c.p[i].0 - c.p[j].0, c.p[i].1 - c.p[j].1);
+                    if dx * dx + dy * dy < reach * reach {
                         cut = Some(j);
                         break;
                     }
