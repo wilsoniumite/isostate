@@ -131,6 +131,16 @@ repeated here: the mark's code and the row name them.
 
 ### deposits.toml
 
+Read on 15 December 2026 for the coals, the iron ores and the types of the 1993 grade-tonnage data (`docs/designs/matter-deposits.md`, its second half):
+
+- USGS: P. Averitt, Coal resources of the United States, January 1, 1974, U.S. Geological Survey Bulletin 1412 (1975): the summary table, p. 36 (by rank), p. 37 (by thickness of overburden), table 9 (the world's original coal in the ground, 16,620 billion short tons) and its factors of heat by rank, <https://pubs.usgs.gov/bul/1412/report.pdf>
+- USGS: P. Averitt, Coal resources of the United States, January 1, 1967, U.S. Geological Survey Bulletin 1275 (1969), the earlier edition, read as a check (pp. 7, 21, 34-37, table 8), <https://pubs.usgs.gov/bul/1275/report.pdf>
+- USGS: V. E. Swanson and others, Collection, chemical analysis, and evaluation of coal samples in 1975, U.S. Geological Survey Open-File Report 76-468 (1976), table 4A (moisture and ash by rank, as received), <https://pubs.usgs.gov/of/1976/0468/report.pdf>
+- USGS: Iron-ore resources of the United States including Alaska and Puerto Rico, 1955, U.S. Geological Survey Bulletin 1082-C, pp. 71-78 (the bedded ores: the taconite's 27 per cent iron, the Birmingham district, the Lake Superior ranges' depths) and the table of resources (the siderite of Ohio and the Appalachians), <https://pubs.usgs.gov/bul/1082c/report.pdf>
+- USGS: Mineral deposit models, U.S. Geological Survey Bulletin 1693 (Cox and Singer, editors, 1986), HTML edition: the descriptive models of Superior Fe (34a), oolitic ironstones (34f), Bushveld Fe-Ti-V (3), podiform chromite (8a, 8b), Kuroko massive sulfide (28a), and the grade and tonnage models of porphyry Cu (figures 51 and 52), major and minor podiform chromite (figures 24 and 25), Superior and Algoma Fe and oolitic ironstones, <https://pubs.usgs.gov/bul/b1693/html/>
+- USGS: D. A. Singer, D. L. Mosier and W. D. Menzie, Digital grade and tonnage data for 50 types of mineral deposits, U.S. Geological Survey Open-File Report 93-280 (1993), as the snapshot `data/open/ofr93_280.csv` holds it (its matched sets' median tonnage and chief grade), <https://pubs.usgs.gov/of/1993/ofr-93-0280/of93-0280.pdf>
+- Opened and not used: Wikipedia's "Sub-bituminous coal" and "Lignite" (read 15 December 2026), which do not say whether sub-bituminous coal is counted as brown coal; Bulletin 1082-C gives no depth for the taconite as a type and no typical deposit; the grade-tonnage medians of oolitic ironstones are in figures the HTML edition does not hold. Not opened: the Royal Commissions on coal of 1871 and 1905, and the Mineral Commodity Summaries' world resources of iron ore.
+
 Read on 15 December 2026 for oil and gas (`oil field`, `natural gas field`; `docs/designs/matter-deposits.md`):
 
 - BOOK: J. F. Carll, The geology of the oil regions of Warren, Venango, Clarion and Butler counties, Second Geological Survey of Pennsylvania, report of progress III (1880), pp. 256, 421-426 (the Drake well's 70 feet, the gravel pits of 1877, the first wells' little water), the text at <https://distantreader.org/stacks/trust/uc2/uc2_ark+=13960=t6f18tt4g.txt>
