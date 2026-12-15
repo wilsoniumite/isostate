@@ -144,6 +144,9 @@ partly. Each says at its head what it is for and where it stands.
   of their own, each from its year in Britain, reads warmth's level from the
   winter, and proposes what the core should take of it.
   `matter-deposits.md` reads the deposits from their sources, oil and gas first.
+  `matter-coal-price.md` measures each switch's part in coal's hours at the pit
+  and at the furnace (the hand pass is the whole of it), mends hewing's corf,
+  and sets coal by decade beside Britain's and America's.
 - `ground-look.md`: the ground's look across every biome, parked on
   14 December 2026 at Stella's word: a ground lab's four rules for painting the
   ground from a place's climate (on branch `night/ground-lab`), its pictures on
