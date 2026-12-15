@@ -140,6 +140,7 @@ partly. Each says at its head what it is for and where it stands.
   the ten works and the bridge with every mend on, the defaults proposed, and
   the faults that remain as pieces of their own. `matter-energy-count.md`
   counts matter's energy as history counts it: every fuel at its heating value.
+  `matter-deposits.md` reads the deposits from their sources, oil and gas first.
 - `ground-look.md`: the ground's look across every biome, parked on
   14 December 2026 at Stella's word: a ground lab's four rules for painting the
   ground from a place's climate (on branch `night/ground-lab`), its pictures on
