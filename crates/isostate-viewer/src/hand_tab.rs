@@ -56,7 +56,18 @@ pub struct TakingBack(Option<(String, u64)>);
 /// The Take back chip of a waiting edit: its place among everything that
 /// waits, the family's orders included (`Cmd::Cancel` takes that place).
 #[derive(Component)]
-pub struct TakeBack(pub usize);
+pub struct TakeBack {
+    index: usize,
+    order: Order,
+}
+
+impl TakeBack {
+    /// An answer can remove a row before the panel redraws. Never cancel
+    /// another order that moved into the same position.
+    fn still_waiting(&self, waiting: &[Order]) -> bool {
+        waiting.get(self.index) == Some(&self.order)
+    }
+}
 
 /// Edits the simulation has carried out whose news has not come yet. An
 /// edit's item of news reaches the viewer with the next month or year, but
@@ -141,24 +152,23 @@ fn take_back(
         if *i != Interaction::Pressed {
             continue;
         }
-        let say = |toasts: &mut crate::Toasts, line: &str| toasts.say("orders_refused", line, "By hand", time.elapsed_secs());
-        if (tl.t.floor() as usize) < data.latest() || data.r.filled >= data.r.ny {
-            say(&mut toasts, crate::sandbox::PAST);
+        let say = |toasts: &mut crate::Toasts, line: &str| toasts.say("orders_refused", line, "Pending edits", time.elapsed_secs());
+        if let Err(why) = crate::sandbox::may_act(&sb, &tl, &data, &live, &game) {
+            say(&mut toasts, why);
             continue;
         }
-        if game.busy || live.turning() || sb.running() {
-            say(&mut toasts, crate::sandbox::BUSY);
+        if !chip.still_waiting(&live.standing.waiting) {
+            say(&mut toasts, "Pending edits changed. No order cancelled.");
             continue;
         }
-        let Some(order) = live.standing.waiting.get(chip.0) else { continue };
-        taking.0 = Some((waiting_words(order, &data.r), game.answered));
-        live.send(Cmd::Cancel(chip.0));
+        taking.0 = Some((waiting_words(&chip.order, &data.r), game.answered));
+        live.send(Cmd::Cancel(chip.index));
         game.busy = true;
         game.note = None;
     }
 }
 
-/// The answer to a Take back: "Taken back: ..." in the hand's ink, or why not.
+/// The answer to cancelling a pending edit, distinct from rewinding the region.
 fn taken_back(mut taking: ResMut<TakingBack>, game: Res<Game>, data: Res<Data>, live: Res<Live>, mut toasts: ResMut<crate::Toasts>, time: Res<Time>) {
     let Some((words, sent_at)) = &taking.0 else { return };
     if game.busy || game.answered <= *sent_at {
@@ -167,7 +177,7 @@ fn taken_back(mut taking: ResMut<TakingBack>, game: Res<Game>, data: Res<Data>, 
     let when = clock::month_year(clock::date(data.r.y0, clock::at(data.latest(), live.months.min(11))));
     let (kind, line) = match &game.note {
         Some((false, why)) => ("orders_refused", why.clone()),
-        _ => ("hand", format!("Taken back: {words}")),
+        _ => ("hand", format!("Order cancelled · {words}")),
     };
     toasts.say(kind, &line, &when, time.elapsed_secs());
     println!("sandbox: {when}: {line}");
@@ -254,9 +264,9 @@ pub fn done_by_hand(r: &Replay) -> impl Iterator<Item = &Event> {
 }
 
 /// What it says when the hand has done nothing yet.
-pub const NOTHING_YET: &str = "Nothing has been done by hand yet: take a tool from the tray under the clock.";
+pub const NOTHING_YET: &str = "No edits yet";
 /// And in a game that is not a sandbox (a picture asked for the tab by name).
-const NO_HAND: &str = "Nothing is done by hand in the family game: a sandbox, which a plain start opens, has the tray of tools.";
+const NO_HAND: &str = "Sandbox only";
 
 /// The Hand tab's body.
 pub fn panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, r: &Replay, _k: usize, hand: &HandParams) {
@@ -269,7 +279,13 @@ pub fn panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, r: &Replay, _k: usi
     };
     if !waiting.is_empty() {
         let (_, turn) = crate::game::turn_words(r.y0, r.filled.max(1) - 1);
-        p.spawn(text(f, "Waits for the year's turn", 15.0, HAND_INK));
+        p.spawn(text(f, &format!("Pending edits · 1 {turn}"), 15.0, HAND_INK));
+        let cancel = crate::tips::Tip::new("Take back", crate::tips::TipBody {
+            term: "Cancel order".into(),
+            value: Some(format!("1 {turn}")),
+            says: crate::words::glossary().pieces("Take back cancels only this order. The clock keeps its date.", None),
+            ..default()
+        });
         for (i, order) in waiting {
             shown += 1;
             p.spawn((
@@ -278,12 +294,11 @@ pub fn panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, r: &Replay, _k: usi
                 BorderColor::all(HAND_INK),
             ))
             .with_children(|row| {
-                row.spawn(Node { flex_direction: FlexDirection::Column, flex_shrink: 1.0, ..default() }).with_children(|col| {
-                    col.spawn(text(f, &capital(&waiting_words(order, r)), 14.0, INK));
-                    col.spawn(text(f, &format!("In {turn}"), 12.0, MUTED));
-                });
+                row.spawn(text(f, &capital(&waiting_words(order, r)), 14.0, INK));
                 // (the chip keeps its width: the words beside it wrap instead)
-                row.spawn(Node { flex_shrink: 0.0, ..default() }).with_children(|c| chip_button(c, f, "Take back", false, HAND_INK, TakeBack(i)));
+                row.spawn((Node { flex_shrink: 0.0, ..default() }, cancel.clone())).with_children(|c| {
+                    chip_button(c, f, "Take back", false, HAND_INK, TakeBack { index: i, order: order.clone() });
+                });
             });
         }
         p.spawn((Node { height: Val::Px(1.0), margin: UiRect::vertical(Val::Px(8.0)), ..default() }, BackgroundColor(RULE)));
@@ -316,7 +331,7 @@ pub fn panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, r: &Replay, _k: usi
     if let Some(told) = ledger {
         if let Some(g) = told.groups.iter().find(|g| g.name == "By hand") {
             p.spawn((Node { height: Val::Px(1.0), margin: UiRect::top(Val::Px(10.0)), ..default() }, BackgroundColor(RULE)));
-            crate::inspector::group(p, f, &format!("The ledger, as it stands in {}", told.as_of), &g.rows);
+            crate::inspector::group(p, f, &format!("Edit ledger · {}", told.as_of), &g.rows);
         }
     }
 }
@@ -359,6 +374,18 @@ pub fn go_to(data: &Data, o: &mut Orbit, picked: &mut Picked, cell: usize) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cancelling_a_pending_edit_never_cancels_the_next_row() {
+        let close = |works| Order::ByHand { edit: isostate_core::edits::Edit::CloseWorks { works } };
+        let mut waiting = vec![Order::BuyLand { cell: 3 }, close(4), close(5)];
+        let chip = TakeBack { index: 1, order: close(4) };
+        assert!(chip.still_waiting(&waiting));
+        waiting.remove(1);
+        assert!(!chip.still_waiting(&waiting), "another edit now occupies the same row");
+        waiting.remove(0);
+        assert!(!chip.still_waiting(&waiting), "the row has gone");
+    }
 
     #[test]
     fn the_hand_tab_lists_the_hands_news_newest_first_and_finds_its_town() {
