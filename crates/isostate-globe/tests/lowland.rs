@@ -142,3 +142,20 @@ fn the_river_fill_and_the_sawtooth_move_only_the_worn_land() {
         }
     }
 }
+
+/// A riding continent shortens over its trench (`shorten`, docs/designs/
+/// globe.md, "The high mountains by their cause"): off as the game comes,
+/// with its three numbers at today's values, so the planet is as it was (the
+/// first test); on, the margins fold, so the plates' land moves and its
+/// floating crust holds more than without.
+#[test]
+fn the_margins_shortening_moves_the_plates_and_thickens_the_floating_crust() {
+    let s = small();
+    assert!(!s.shorten && (s.shorten_share, s.shorten_km, s.shorten_width_km) == (0.14, 165.0, 80.0));
+    let mut t = s.clone();
+    t.set("shorten", "true").unwrap();
+    let (p, q) = (make(3, &s), make(3, &t));
+    assert_ne!(q.fingerprint(), p.fingerprint(), "the shortening moved nothing");
+    let held = |p: &isostate_globe::Planet| (0..p.grid.cells()).filter(|&c| p.kind[c].floats()).map(|c| p.thickness_km[c] as f64 * p.grid.area_km2(c)).sum::<f64>();
+    assert!(held(&q) > held(&p), "floating crust {} km³ with the shortening, {} without", held(&q), held(&p));
+}
