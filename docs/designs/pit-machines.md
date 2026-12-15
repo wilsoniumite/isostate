@@ -50,6 +50,23 @@ overrule.
   fall below 0.45 of 1914's hands, whatever the ladder; as read the face would need a quality of 24. With
   the minding machine at its whole reach, 0.59 and 0.60, and a face of about 10 (as read) to 13 (as written) would reach 0.42.
   The logarithmic schedule is the rest of the gap (below, "The ceiling-to-hands check").
+- **Coal a colliery hand, traced (added the same day, after the build).** On main with nothing set it does not
+  halve: it stands near 1.2 of 1900's on the settled island and falls to 0.81 by 1990 at landfall. It halves (0.48
+  and 0.45 by 1990) where the land's rungs are on, because they stop the land machines' lift, which the game's ramp
+  raises 2.5 times after 1900; the deposit's wear and the crowding of leases, true costs, then go unopposed but for
+  the cutter. No fault; a missing rule, written down and not built.
+- **The slump about 1970 under `tasks.rungs`, mended.** Its cause was not the plant's life: when a town's target
+  for the collieries' haul fell below what they held, the slice above went to the dearest use, the haulage, which
+  held nothing and cost twenty times the cutter a unit, and the collieries ordered its plant. That slice now goes to
+  the dearest use holding a part; only found uses set a plant's life. None of the sixteen runs slumps.
+- **Letting a whole task go to machines**: three forms weighed by hand; the one to build is a use that takes, with
+  its own tasks, the tasks of another class that served them, priced and read from a source.
+- **The pit after 1950, read (added the same day, before any code).** From 1950 to 1973 the face's hands a unit of
+  coal fell 0.56, the rest below ground's 0.23 and the surface's 0.48 (Hansard, without the ruler). Form A's `θ` is
+  read from them: **tend 0.81, judge 0.51** (upper bounds: the pits' growth is in them), clerk and presence 0. Of the
+  late machines only the face's three have a quality, and they are the ladder already. The hand check from 1950 to
+  1983: with everything as read, 0.63 of 1950's hands a unit, against the rulers' 0.49 to 0.59. The form would need
+  a face of 3.5 to 6 where 2.88 is read: a fifth rung for the heavy-duty retreat face, which no open source gives.
 
 ## The colliery's work by task
 
@@ -568,7 +585,8 @@ needed that the table does not give, each marked where it stands.
   not the fuel, which takes the engine to turn oil into work as the station turns coal into electricity.
 - **Both uses outlive the cutter**: a land sector's plant wears at the longest life of the uses that reach it
   (`tasks::land_life`), so under the switch the collieries' plant, the cutter's included, wears at 20 years, not
-  15, from the first year, whether or not the new machines are found.
+  15, from the first year, whether or not the new machines are found. (Since 15 December only the uses found
+  set it: "The slump about 1970".)
 - **Matter's copies**: `data/task_rule.toml` gains the two uses without `pace` and `cap`, and every use's ladder
   with each rung's year, held by the copy test to `data/tasks.toml` and to `data/abroad_history.toml`, both read
   at test time. `labour::GAME_USES` gains the two uses.
@@ -643,14 +661,17 @@ where `BASE.toml` sets `tree.causes`, `abroad.ideas` and `machines.rungs`; (c) a
 - **Coal a colliery hand falls** in every arm, main's with the switch off among them: about half its value in
   the cutter's decade by 2000, where Britain's output a man-shift rose 2.36 times from June 1914 to 1983–84 and
   America's deep mines' 6.1 times from 1949 to 2000. The pit's machines do not turn it; its cause lies outside
-  them and is open.
+  them. (Traced below, in "Coal a colliery hand, traced": every arm had the land's rungs on, which stop the land
+  machines' lift; on main with nothing set it does not halve.)
 - **A slump under the switch.** In four runs of sixteen in (d), and in none of (b) or (c), the island slumps about
   1970: in settled area 22 machinery's price rises from 9.7 in 1966 to 121 in 1970, coal raised halves, and the
   chained real wage falls from 13.4 in 1960 to 2.4 and is back at 13.5 in 1980. It is not a machine bought: the
   collieries' plant wears at the longest life of the uses that reach them (`tasks::land_life`), the new uses' 20
   years against the cutter's 15, from the first year, whether or not either is found. With the two uses' life set
   to 15 in a copy of `data/tasks.toml`, or without the two uses, the same area runs smooth to 1980. Left as it is:
-  a life is the machine's, and the mend belongs to how a sector's plant takes its life.
+  a life is the machine's, and the mend belongs to how a sector's plant takes its life. (Found otherwise and
+  mended below, in "The slump about 1970": with the life at 15 four runs still slump; the cause was the part
+  above a falling top, given to the haulage.)
 - **Without ideas by sea** (`abroad.ideas` off, the rest as (d)) the island finds the cutter between 1947 and 2040
   on the settled start, so the pit's two uses mostly never come.
 - The standing check, (b) against (a), is 12 of 12 inside on both starts. The written check meets 13 of 29
@@ -677,6 +698,395 @@ and on (`--set p.era.r=0.06 --set p.era.rungs=1`):
   share in 1910, 0.071 to 0.165 and back); the balance's shortfall of 1980 is gone and three small ones in uranium
   ores from 2030 come; atoms and books hold.
 - Processor time of the labour example at r 0.06: 125 seconds without the rungs, 114 with.
+
+## Coal a colliery hand, traced
+
+Traced on 15 December 2026, after "Measured" above found coal a colliery hand halving from 1900 in every arm.
+Those arms all had `tree.causes`, ideas by sea and the land's rungs on (`BASE.toml` above), so the trace was
+made twice: on main with nothing set, the game as it is played, and with those three switches on. A probe
+(`cargo run --profile work -p isostate-core --example coal_hand -- AREA OUT.csv [--start landfall]
+[--params FILE]`) reads every colliery's coal and hands each month, and takes coal a hand apart by the
+colliery's own sum, `Y = A × f × (h / (hands an hour × (1 + c)))^0.7`, where `A` is the content's 28 times the
+town's tools and the land machines' lift, `f` the deposit a working leases, worn by what has been raised from
+it, `h` its hands, and 0.3 the deposit's share:
+
+```
+coal a hand = A × (deposit a hand)^0.3 × (hands an hour of work × (1 + c))^-0.7
+```
+
+The deposit a hand is split in two: the wear (`f` over the same lease unworn) and the hands on each unit of
+unworn deposit. Each factor is a mean over the collieries weighted by their coal, then over the gate's eight
+areas; the probe's coal equals the sweep's `out_coal` to the digit, and the sweep's own measure (`out_coal_per_head`
+× people over `hands_coalmine` × people in work) agrees with the probe's count of hands to 0.07 in every decade.
+So the measure holds: there is no fault of a unit or a count.
+
+**On main, coal a hand does not halve.** Over its 1900 value, the mean of the eight areas:
+
+| | 1910 | 1930 | 1950 | 1970 | 1990 | 2000 | 2050 |
+|---|---|---|---|---|---|---|---|
+| main, settled | 1.11 | 1.26 | 1.28 | 1.19 | 1.22 | 1.24 | 1.23 |
+| main, landfall | 1.15 | 1.14 | 1.15 | 1.05 | 0.81 | 0.74 | 0.61 |
+| `tree.causes`, ideas by sea, the land's rungs: settled | 0.93 | 0.73 | 0.62 | 0.53 | 0.48 | 0.48 | 0.46 |
+| the same, landfall | 0.90 | 0.65 | 0.59 | 0.52 | 0.45 | 0.42 | 0.41 |
+| the same with `machines.rungs` off again (the ramp back): settled | 1.14 | 1.23 | 1.22 | 0.98 | 0.83 | 0.78 | 0.70 |
+| the same, landfall | 1.08 | 1.08 | 1.08 | 0.88 | 0.69 | 0.63 | 0.60 |
+| history: Britain's output a man-shift, over June 1914 | | 1.13 (1938) | 1.06 (1947) | 2.16 (1976) | 2.36 (1983–84) | | |
+
+**Taken apart, 1990 over 1900** (geometric means of the eight areas):
+
+| | the land machines' lift | the deposit's wear | more hands on each lease | the cutter | far from town | spread among pits | coal a hand |
+|---|---|---|---|---|---|---|---|
+| main, settled | 2.49 | 0.58 | 0.70 | 1.19 | 0.91 | 1.01 | 1.13 |
+| main, landfall | 2.45 | 0.44 | 0.66 | 1.32 | 0.96 | 0.89 | 0.78 |
+| switched, settled | 1.03 | 0.60 | 0.68 | 1.27 | 0.96 | 0.93 | 0.46 |
+| switched, landfall | 1.04 | 0.55 | 0.66 | 1.29 | 0.97 | 0.91 | 0.45 |
+
+(The last column is the product's; the arithmetic mean of the areas' own ratios, in the table above, differs by a
+few hundredths.)
+
+**The cause, named.** Four things, all of them rules doing what they say:
+
+1. **The land machines' lift stops.** In the game's rules the pits' pumps and wagonways ride the land machines'
+   quality, whose ceiling the ramp raises from 1901 (`machines.ramp`, "a stand-in ... for the generations of farm
+   and pit machinery the content does not have", [machines.md](../rules/machines.md)): the lift goes from 9.9 in
+   1900 to 24.3 in 1990, 2.5 times. Under `machines.rungs` the ceiling is the ladder read from wheat's hours an
+   acre, 4, 4 and 4, and the lift stands at 11.2 to 11.4 from 1900 on. machines.md saw it already: under the rungs
+   "the collieries' stands still or falls, where the ramp lifted both".
+2. **The deposit wears** (mines.md, E): by 1990 the collieries meet 0.55 to 0.60 of the richness they met in 1900,
+   on either start and in either world. This is the pits going deeper into thinner, poorer ground: a true cost,
+   which the model means.
+3. **More hands crowd each lease.** The workings stay about as many (55 to 57 on the settled island, 56 to 66 at
+   landfall) while the hands on each rise 2.6 and 3.1 times; a lease's reach is fixed, so the hands on each unit of
+   unworn deposit rise 3.6 to 4 times, and at the deposit's share of 0.3 that takes a third off coal a hand. Also a
+   true cost of the rule as written: diminishing returns on a fixed deposit.
+4. **Against them, the cutter alone.** It holds 0.52 to 0.59 of haul by 1990 at quality 5.7 to 6 (its cap), which
+   brings an hour's hands to 0.70 to 0.78 and lifts coal a hand by 1.19 to 1.32: the logarithmic schedule of "The
+   ceiling-to-hands check", above.
+
+On main, (1) offsets (2) and (3) on the settled island, and coal a hand stays near 1.2. At landfall the colony's
+coal grows 3.2 times from 1900 to 1990 (the settled island's 2.0), so the wear and the crowding outrun the lift
+and it falls to 0.81, then 0.61 by 2050. With the three switches on nothing carries the pits after 1900 but the
+cutter, and coal a hand halves on both starts. Coal's price over the wage says the same from the other side (a
+colliery hires until an hour of work costs `(1 − 0.3)` of what it raises, so coal a hand moves with the wage over
+coal's net price): on the settled island it goes from 0.078 in 1900 to 0.154 in 1990 under the switches and from
+0.083 to 0.062 on main.
+
+**Played to check it.** With the three switches on and `machines.rungs` turned off again, so that the ramp is back,
+the lift rises 2.2 times by 1950 and coal a hand with it: 1.22 in 1950 on the settled island and 1.08 at landfall,
+as on main. After 1950 the ramp is at its top, and the wear and the crowding take it down at about 1 per cent a
+year, to 0.83 and 0.69 in 1990 (faster than on main, since with ideas by sea the cutter comes in 1897 and the island
+raises more coal sooner: the deposit is worn to 0.50 and 0.43 of 1900's by 1990). So the land's ladder is the
+cause of the halving from 1900 to 1950, and the wear and the crowding, unopposed once any lift stops, the cause of
+the fall after it, on every reading.
+
+**No fault is mended.** The measure is sound, and each factor is a rule's own. What is missing is a rule, and
+none is added here.
+
+**What history shows, and what the rule would need.** Britain's pits went deeper and their seams thinner through
+the whole period (the wear the model has), and their output a man-shift still rose 2.36 times from June 1914 to
+1983–84, while the pits themselves fell from about 1,100,000 hands to 181,000 (the sources above). Three things the
+island's collieries do not have carried it:
+
+- **the machines beyond the face**: the haulage, winding and minding this page reads (the face's share of shifts
+  fell from 0.39 in 1938 to 0.22 in 1985–86, so the rest of the pit was mechanised as fast as the face). In the
+  game's rules the ramp stood in for them; under the rungs nothing does, since the pit's haulage and minding
+  never hold anything ("Measured");
+- **larger leases**: the pits that survived were far larger, each working a take that rope haulage, then belts and
+  locomotives, let it reach. The rule would need a working's reach to grow with the haulage it has (`mines.reach`
+  is 2 cells, fixed), so that a pit grows by taking more deposit and not only by crowding more hands onto the same;
+- **the face beyond the logarithmic schedule**: see "Letting a whole task go to machines", below.
+
+A rule for the first would be the land machines' ladder read for the pits on their own series (output a
+man-shift elsewhere than the face, which the page's sources give from 1938), not wheat's; for the second, a lease's
+reach that rises with the haulage use's part, read from the sizes of collieries by decade (not opened here). Both
+are the core's and neither is built.
+
+## The slump about 1970
+
+"Measured" put the slump of four runs in sixteen under `tasks.rungs` down to the collieries' plant wearing at the
+new uses' 20 years. Played again over all sixteen, that is not its cause:
+
+| arm (d), the sixteen runs, to 2050 | runs that slump |
+|---|---|
+| main | 4: settled 7, 22, 23; landfall 23 |
+| only the uses found set the plant's life (`tasks::land_life`) | 4: settled 7, 13, 23; landfall 23 |
+| the life weighted by the plant each use holds | 6 |
+| the two uses' life set to 15 in a copy of `data/tasks.toml`, main's code | 3: settled 7, 23; landfall 23 |
+| (c), the two uses left out, with the weighted life | 0 |
+| both mends below | **0**; machinery's price at most 1.9 times its 1960 value in any run to 1985 |
+
+(A run slumps where its chained real wage falls in some year from 1962 to 1985 below two thirds of its 1960 value.)
+The haulage is found between 1913 and 1920, so from then it sets the life whether or not it holds anything; and
+with the life at 15 the slumps stay. What needs the two uses is something else.
+
+**The cause.** Each quarter of settled area 22 from 1960, the collieries' share of haul held, their town's target
+for it, and the plant meant for that share: in 1964 the town's target dips below what the collieries hold (0.311
+against 0.310, and down to 0.12 by 1967), while what they hold falls no faster than the plant wears. The rule gives
+the part held above the town's top to the dearest use (`tasks::above_top`), and the dearest is the haulage, which
+holds nothing in the town (its part has no width: a unit costs ten wages, the cutter's half of one) but reaches a
+third of haul. So the collieries meant to hold that slice with locomotives: the plant meant for an hour of their work
+went from about 3,000 steel and 280,000 machinery to 1.7 million steel and 2.3 million machinery in a year, and they
+ordered a quarter of what they lacked every month. Machinery's price went from 6.5 to 82 by 1968, and coal,
+electricity and steel fell with it. The rule's own comment names the same fault for office machines, and mends it
+there by reach alone.
+
+**The mend.** What a sector or a works holds above its town's top goes to the dearest use that holds a part in the
+town; a use listed with a part of no width holds nothing there, and is not given it. Kept beside it, the managing
+session's mend: only the uses found set the plant's life (until now the farms' plant wore at the combine's 12 years
+before the combine was found, where the tractor's is 10, and the collieries' at the pit's 20 years from 1750). The
+life weighted by each use's plant was tried and left out: it moved more of the game and no slump.
+
+**What it moves.** Under `tasks.rungs` (arm (d), the same sixteen runs) no run slumps, and the sweep took 139
+seconds against 169 to 210 for the arms above (time on the clock, on a shared machine: read loosely). Under the game's rules the mends act only
+after 1900: on the eight areas to 2050 not one of the 429 facts of 1850 and 1900 differs from main's, and the
+standing check is 12 of 12 inside. The real wage grows 1.53 per cent a year from 1900 to 1970 (1.19 to 1.77 by
+area), as on main, and 2050 over 1970 is 1.46 (1.25 to 1.97) against main's 1.46 (1.27 to 1.97). The colony's check
+meets 12 of 24 at landfall against main's 13: two islands of eight (1 and 8) have one year with hunger after 1900,
+where main has none at landfall; over the sixteen colony runs and the eight areas together the years with hunger
+after 1900 fall from 8 to 5, all single years or short runs on one island. The game's golden hashes moved from 1901
+on, on both starts: at landfall by the plant's life alone, on the settled island by `above_top` (where office
+machines, once office computing is cheaper, were the same case). One test reading one history moved with them:
+the plain-against-quick courses test is played on island 7 to 1966, island 6 laying no trunk link at the prices
+either side by 2000.
+
+## Letting a whole task go to machines
+
+"The ceiling-to-hands check" found that the tasks rule's form cannot carry the pit's history: with the shares as
+written, tend and judge hold a colliery at 0.45 or more of 1914's hands a unit whatever the face's quality, where
+Britain's output a man-shift came to 0.42 by 1983–84 and America's deep mines far lower. Three ways the form could
+let a whole task go to machines, each worked by hand in the check's own frame (history's wage from 1914, the face's
+ladder read again, 1984; the sums kept outside the repository with the check's), and none built:
+
+| hands a unit in 1984, over 1914 | as written (0.60 / 0.30 / 0 / 0.10 / 0) | as read (0.72 / 0.19 / 0.03 / 0.04 / 0.02) | the face's quality it needs for 0.42 (written, read) |
+|---|---|---|---|
+| the form as it is | 0.78 | 0.72 | none; 24 |
+| A. a share that falls as a machine for it is found (all the tend and judge that served the hauling held) | 0.57 | 0.61 | 5.9; 7.4 |
+| A, half of it | 0.68 | 0.67 | |
+| B. tasks merged: haul and tend one class, on haul's schedule (0.3 to 100) | 0.64 | 0.64 | 9.6; 9.2 |
+| B, on a schedule from haul's foot to tend's top (0.3 to 1,000) | 0.76 | 0.76 | |
+| C. a task's hands a unit falling with the plant's scale (tend, clerk and judge as size^-0.5), at the island's own sizes: main's settled collieries raise 1.97 times as much a working in 1990 as in 1900 | 0.65 | 0.64 | 20; 13 |
+| C, at the switched island's sizes (0.93: its workings raise less each) | 0.79 | 0.74 | |
+
+Britain's ruler is 0.42; America's deep mines, 0.16.
+
+**A. A share that falls as a machine for it is found.** A use would carry, besides its own class, the part of
+another class that exists only to serve the tasks it takes: the face's machines would take with them some of the
+minding and overseeing of hand-filling (the putters' and pony-drivers' tending, the deputies' watch over a face of
+hand-getters). The sector's share of that class falls as the use's part of its own rises, `sh_tend × (1 − θ ×
+held_haul)`, with `θ` read for the use. *What it would move:* the floor goes, and the face's ladder could reach
+history's 0.42 at a quality of 6 to 7, within reach of the face's ladder had it a fifth rung. *What it risks:* an
+hour of work that shrinks is a productivity gain made outside the schedule's prices, so the tasks taken must be
+charged to the use's units, or the use is cheaper than it is and taken up too fast; `θ` has no source yet (the
+nearest, the share of Illinois's workers in direct production, 66 per cent in 1923 and 17 in 1956, mixes it with
+the face's own gain), and it counts the face's gain twice if the face's ladder already holds it (the face's output a
+man-shift counts every face worker's shift, the minders among them).
+
+**B. Tasks merged.** The colliery's haul and tend would be one class, so that one machine's schedule runs across
+both. *What it would move:* on haul's schedule it gives 0.64; on a schedule wide enough to hold tend's hardest tasks
+it gives nothing (0.76), since the logarithmic schedule then spreads the same quality over more tasks. *What it
+risks:* the classes are the rule's vocabulary everywhere (the words, matter's copy, the pay by class, the hands'
+schooling), and merging them for one sector would put a cutter on tasks no cutter did; every use on the sector would
+need sizing again. It is the bluntest of the three, and on any honest schedule it helps least.
+
+**C. A task's hands a unit falling with the plant's scale.** Some of a pit's minding and overseeing is fixed by the
+pit, not by its tons: a shaft wants its winding engineman, a district its deputy, whatever it raises (the 2,661
+winding enginemen of 1966 were about six a colliery, "What one machine did"). The sector's tend, clerk and judge an
+hour of output would fall as the working grows, `size^-e`. *What it would move:* this is the truest of the three to
+history, which closed small pits and kept large ones (from 1,104,400 persons in 1913 to 181,100 men at 170 pits in
+1983–84); with Britain's own rise in coal a pit it would go far. On the island it moves little: main's settled
+collieries raise twice as much a working by 1990 (0.64 to 0.65), and under the switches their workings raise less
+each than in 1900, so it moves nothing (0.74 to 0.79). *What it risks:* economies of scale inside a rule of constant
+returns to work on a fixed deposit (the deposit's share, 0.3), which can make the largest working take everything;
+it ties the tasks rule to the mines rule's sizes; and it needs `e`, which no source opened gives.
+
+**Which I would choose, and why: A, built behind a switch, priced, and only once its `θ` is read.** It is the one
+change that acts on the floor itself, in the rule's own terms (a use and the tasks it takes), for any sector, and it
+reaches history's 0.42 with a face of 6 to 7, about twice the 2.88 read (the face's own figure was 4.5 times 1938's
+by March 1986, a rise of the closures that the page did not read as a rung). B helps less and breaks more. C is
+the most faithful to how the pits' hands fell, but on the island it waits for workings that grow, which they do not
+until a working's reach grows with its haulage ("Coal a colliery hand, traced"): it belongs after that rule, and A
+does not wait for it. A's `θ` should be read as the face's and the pit's own sources allow, from the split of the
+1949 groups between work that served the hand-getters and work that did not, and the tasks it takes must be charged
+to the use's units at their own class's worth, so that nothing is free.
+
+Two things hold whichever is chosen. The logarithmic schedule stays the deeper limit: even with the floor gone the
+face's 2.88 holds 0.57 of haul at history's wage in 1984. And none of the three touches the island's own halving
+under the switches, which comes from the land machines' lift stopping, the deposit's wear and the crowding of
+leases, not from the tasks rule's floor.
+
+## The pit after 1950, read
+
+Read on 15 December 2026, after "Coal a colliery hand, traced" and before any code: form A's `θ` had no source,
+and the face's ladder stopped at 1978. This part reads the colliery's hands by group from 1913 to 1980, puts a
+`θ` on each of the pit's tasks, dates and sizes the late machines, and works the check by hand again from 1950 to
+1983. The same rules hold as above: every figure names its answer, Hansard's answers by date and column, and what
+came only from a search engine's text is *unchecked*. Nothing was downloaded. The sums are two short scripts kept
+outside the repository, as the check's were.
+
+### The colliery's hands by group, 1913 to 1980
+
+No open source counts the colliery's hands by task after 1949. What the answers give are the three groups, the
+face's share of the shifts below ground (from the face's own output a man-shift and the underground's, neither of
+them the ruler), the men on the books above and below ground, and some trades by name.
+
+| when | the face's share of the hands or shifts below ground | surface hands for each hand below ground | source |
+|---|---|---|---|
+| 1913 | | 0.24 | HC Deb 21 April 1931, c769: 890,800 below ground, 213,600 on the surface |
+| February 1919 | | 0.26 | HC Deb 5 March 1919, c381 |
+| October 1924 | 0.51 | 0.26 | HC Deb 16 November 1927, c1064W |
+| 1927 | | 0.23 | HC Deb 20 February 1940, c1159: 814,078 and 190,928 wage-earners |
+| 1938 | 0.44 (the narrower "face workers" of 1941) | 0.26 | HC Deb 9 December 1941, c1377; HC Deb 20 February 1940 |
+| December 1949 | 0.53 | 0.29 | HC Deb 5 March 1951, c14W |
+| October 1967 | about 0.39 (130,000 face workers of 419,400, about four fifths of them below ground) | | HC Deb 5 December 1967, c258W; HC Deb 29 October 1981, c400W (manpower) |
+| 1968 | 0.42 (53.8 cwt a man-shift below ground over 128.2 at the face) | | HC Deb 26 February 1975, c179W (underground, the year); HC Deb 25 October 1973, cc707–8W (face, September) |
+| 1970 | 0.41 (57.4 over 139.2) | | the same two answers |
+| 1972 | 0.39 (55.8 over 144.3) | | the same |
+| 1973 | 0.39 (58.1 over 148.2) | | the same |
+| end of 1979–80 | | 0.26 (185,759 below ground, 47,704 on the surface) | HL Deb 7 July 1980, c1010WA (*unchecked*: a search engine's text) |
+
+Two things stand out. **The surface kept its fifth of the pit's hands** from 1913 to 1980 (0.23 to 0.29 of a hand
+for each below ground), through the screens' and washeries' machines, the electric winder and the closing of
+small pits. **The face lost a quarter of its share below ground**, from about half in 1924 and 1949 to four
+tenths from 1968, as its machines came: the work elsewhere below ground fell more slowly than the face's.
+(Eurostat's underground output a man-shift for Britain in 1975, 68.8 cwt in HC Deb 6 April 1976, cc108–9W, would
+give 0.44 against the face's 155.8, but it is on another basis than the Board's own 55 to 58 cwt of 1972–74, so
+it is not used.)
+
+The trades named in 1966–67 (HC Deb 5 December 1967, cc256–8W) show what the machines brought and what was fixed
+by the pit. Mechanics and electricians at the collieries and central workshops were 38,139 in August 1967, about
+nine per cent of the manpower; the officials (deputies, overmen, shotfirers) 6.2 per cent; the clerical grades
+4.1. The hands that a pit needs whatever it raises, by shaft or by law (winding enginemen 2,661, managers 491,
+under-managers 846, and the ventilation, safety and dust officers 921), came to about 4,900, **1.2 per cent of
+the manpower**. The ponies below ground went from 73,024 in 1913 to over 20,000 in 1947 and 4,067 in June 1965
+(HC Deb 30 May 1935; HC Deb 21 June 1966).
+
+America's split (Bureau of Labor Statistics, Bulletin 1305, 1961, table 25B, from Illinois's coal reports) shows
+the same thing more starkly: the "direct production" workers were 66 per cent of all in 1923, 23 in 1947 and 17
+in 1956, so the other hands for each direct one rose from 0.51 to 4.73 as mechanical loading and the continuous
+miner came. Illinois's tonnage was not opened beside it, so no share a ton is read from it. No national split by
+occupation in the Minerals Yearbook was opened (below).
+
+### Hands a unit by group, 1950 and 1973
+
+Put together without the overall output a man-shift (the ruler): the face's hands a unit from the face's own
+output a man-shift (3.23 tons in 1951, HC Deb 30 July 1952, *unchecked*; 148.2 cwt in September 1973), the other
+hands below ground from the face's share of the shifts below ground (December 1949's groups; 1973's two series),
+and the surface from its hands for each one below ground (December 1949; the books of 1979–80). Of each group's
+hands a unit of coal, the share that went from about 1950 to 1973:
+
+| group | share of the 1949 wage-earners | share of its hands a unit that went, 1950 to 1973 (to 1970) |
+|---|---|---|
+| at the face | 41.2 | **0.56** (0.54) |
+| elsewhere below ground | 36.3 | **0.23** (0.25) |
+| on the surface | 22.5 | **0.48** (0.47) |
+| the whole pit, as their sum | | 0.42 (0.42) |
+
+As a check, and nothing read from it: the sum implies an overall output a man-shift of 26.6 cwt about 1950 and
+46.2 in 1973, where the ruler gives 24.0 (1949 and 1951) and 44.3 (September 1973). The base is a tenth high (the
+face's figure of 1951 against the groups of December 1949, and men against shifts), the end four per cent.
+
+Into the core's classes by December 1949's split of each group ("Into the core's classes", above), the share of
+each class's hands a unit that went from 1950 to 1973: **haul 0.45, tend 0.37, judge 0.23, presence 0.23**.
+
+### `θ` for each of the pit's tasks
+
+Form A writes a class's share as `sh × (1 − θ × held_haul)`. Read here as the brief asks, "the share that went when
+its machine came": a class's share of its hands a unit that went from 1950 to 1973, over haul's own share that
+went in the same years (0.453), so that `θ` is what went of the class for each part of haul the machines took.
+
+| the pit's task | its class in the core | its machine | went, 1950 to 1973 | `θ` | how sure | source |
+|---|---|---|---|---|---|---|
+| the face: hewing, filling, timbering, moving the conveyor | haul | the cutter's ladder | 0.56 (0.65 from 1938 to 1978, the ladder's own) | none: haul held goes one for one in the rule | fair | the face's output a man-shift, above |
+| haulage below ground | haul (the putters, the pony-drivers, the rope-riders), with some tend | the pit's haulage (locomotives, belts in the roads) | 0.23 for the whole group it sits in | none for its haul; the group shows the haulage machines took far less than the face's (0.23 against 0.56) | weak: the group is not parted | the groups, above |
+| winding | tend (winding enginemen, banksmen, onsetters), presence where men ride | automatic and remote winding | not read: one count only (2,661 in April 1966, about six a colliery) | not read; under one per cent of the hands, and a winder carrying men is a person's by law (Mines and Quarries Act 1954, s. 42) | *unchecked* | HC Deb 5 December 1967 |
+| draining | tend (pumpmen) | the electric pump, then remote control of fixed plant | not read: no count opened | not read; inside the 6.0 of tend below ground, by the estimate above | *unchecked* | none |
+| minding and fitting | tend | the machines of every task, and the pit's minding | 0.37 | **0.81** | fair in its groups, weak in the split inside them | the groups, above |
+| officials and staff's judging | judge | none of the rule's | 0.23 | **0.51** | weak | the groups; the officials 6.2 per cent of the manpower in 1966–67 against an estimated 5.0 in 1949 |
+| the deputies' examinations | presence | none may take it (s. 12) | 0.23 | **0** | by law | the Act |
+| the clerks | clerk | office machines | not read: the clerical grades were 4.1 per cent in 1966–67, some in the Board's offices, against an estimated 3.0 | 0 | *unchecked* | HC Deb 5 December 1967 |
+
+**What these `θ` hold besides machines.** Read so, `θ` is an upper bound on the machines' part. Between 1950 and
+1983 the pits fell from about 900 (not read here) to 438 in March 1967 and 170 in 1983–84 (HL Deb 24 February
+1988, c1283WA), and the average colliery's output rose 12 per cent in two years from 1967 (HC Deb 9 April 1970,
+c762). The presence and the judging went as far as the haulage below ground did (0.23), and no machine may take
+an examination: what went there is the districts' and the pits' growth, which is form C's cause and not form A's.
+The trades fixed by the pit were too few (1.2 per cent) for the closures to act through them; they acted through
+the districts and their officials. So `θ` of judge may be half of 0.51 or less, and of tend somewhat under 0.81.
+
+### The late machines
+
+Each with the task it takes, its first regular use, its spread, and its quality against what it replaced. The
+quality is read on the face's own output a man-shift where the machine is a rung of the face's ladder; elsewhere
+no measure was found.
+
+| machine | the task it takes, and how much of it | first regular use | spread by decade | quality against what it replaced | how sure | source |
+|---|---|---|---|---|---|---|
+| the face conveyor, then the armoured face conveyor | the face's carrying, and with the shearer the moving of the face | 1905 (Sutcliffe, Glasshoughton) | conveyed under 10 per cent of coal in 1913, 17.4 in 1930, 43.0 in 1935, 61 in 1940, 73 in 1946, 87 in 1951 | 1.08 (rung 2: the face's 3.21 tons of 1951–52 over 2.96 of 1938) | fair | HC Deb 2 March 1953, c10W; ladders.md; above |
+| the shearer-loader (Anderton) | the face's cutting and filling: the fillers were the coal-getters' 19.0 of the face's 41.2 in 1949 | patented 1953, first at work at Groves Ravenhead in 1954 (the brief's 1952 is in no source opened) | power-loaded: 1⅓ per cent in 1945, 8 million tons (about 4 per cent) in 1950, 9½ per cent in 1955, 69 million tons (about a third) in 1959, 37½ per cent in 1960, over 70 in the first half of 1964; "nearly all deep-mined coal" by mechanised methods in 1970; the shearer half the coal by 1966 and 80 per cent by 1977 | 1.41 (rung 3 over rung 2: 4.49 tons in the first half of 1962 over 3.21) | fair | HC Deb 15 February 1960; HC Deb 16 July 1964; HC Deb 9 April 1970, c762 (Mr Benn); Wikipedia, "Anderton Shearer Loader" (last edited 11 March 2026) |
+| the plough (Löbbe's, Westfalia Lünen) | the face's cutting and filling, in soft seams | Germany, the 1940s; in Britain trials from 1959 (Blackwell) and 1965 (Lofthouse) | not read: no count of plough faces found | not read | *unchecked* | catalogue entries of the National Archives and Museum Wales, in a search engine's text only |
+| the continuous miner | cutting and loading in room-and-pillar working, America's | 1948 (Joy's 3JCM; the Colmol) | America's underground coal: 0.8 per cent in 1950, 2 in 1952, 23 in 1959, 31.7 in 1960, 56 about 1974; not regular in Britain (no source shows it) | 1.24 against the conventional mechanised mines and 2.44 against hand-loading, whole mines, 1959 | fair | Bulletin 1305, tables 6A and 6B; Bulletin 1799 (the wage chronology, 1933–74), p. 1 |
+| powered roof supports | setting and drawing the props, packing, and advancing the conveyor: most of the "other face workers", 20.8 of the face's 41.2 in 1949 | 1958 (the Roof-master, too new to judge) | on 44 per cent of faces at the end of 1967 and about 80 per cent at the end of 1969 | 1.89 (rung 4 over rung 3: 8.53 tonnes in 1978 over 4.49 in 1962; it holds the heavy-duty face of the 1970s too) | fair | HC Deb 7 July 1958; HC Deb 9 April 1970, c762 (read in full here); HC Deb 5 February 1979 |
+| the remotely operated face (ROLF) | the face machines' minding | Newstead and Ormonde, 1963 | trials at four collieries in 1964; two faces "making partial use of these techniques" in October 1966, raising 2,200 and 4,500 tons a week; control from the surface "still some way off" in April 1976. It did not spread | not read | fair for the years; no measure | HC Deb 28 November 1963; HC Deb 16 July 1964; HC Deb 25 October 1966, c148W; HC Deb 6 April 1976, c109W |
+| automatic and remote winding | the winding enginemen's minding of coal winding; not men's | the electric winder at about 240 of 2,680 collieries in 1927; automatic coal winding by 1956 | not read | not read | *unchecked* | HC Deb 22 March 1927; a 1956 newsreel's synopsis (search engine's text) |
+| electric, then computer, monitoring and control (MINOS) | the attendants of conveyors, pumps and fans | one colliery's conveyors controlled from the surface by April 1976 | twelve collieries with remote monitoring hoped for by the end of 1977; MINOS on minicomputers, described in 1979; tried in an American mine in the later 1980s, where belt delays fell | not read | fair to 1977; *unchecked* after | HC Deb 6 April 1976, c109W; the MINOS papers in a search engine's text |
+| retreat longwall and the heavy-duty face | every face task, and the roads driven before the face | the 1970s and 1980s, by search text | not read for Britain: asked in 1979 and left to the Board (HC Deb 7 February 1979, c187W). America's longwall mines raised 26.7 per cent of underground coal in 1983, 31.3 in 1993 and 46.3 in 1997 (*unchecked*) | not read on its own: the face's 13.35 tonnes of March 1986, 1.57 times 1978's, is the closures' and the strike's end | *unchecked* | HC Deb 17 March 1986; an EIA analysis paper's table, search text |
+
+So of the late machines only the face's three have a quality, and they are the face's ladder already (1.08, 1.52,
+2.88). The haulage, winding and minding machines have years and spreads, some of them, and no measure; the
+retreat face has neither in an open British source.
+
+### The hand check again, 1950 to 1983
+
+The check's own formulas ("The ceiling-to-hands check", above), with form A added: each class's share times
+`1 − θ × held_haul`, where `held_haul` is the cutter's part of haul at history's wage and the face's quality.
+The colliery's line as read; history's real wage, `g` 1.72 in 1950 and 3.72 in 1983; the face's rungs known in
+full from the years they were read at their best (1.08 from 1950, 1.52 from 1962, 2.88 from 1978); the minding use
+at its whole reach of tend from 1976, its minders not counted (a bound). The frame reproduces the page's form A
+of 1984 over 1914 (0.57 as written, 0.61 as read, `θ` 1 on tend and judge).
+
+**The rulers, 1950 to 1983.** Britain's output a man-shift went from 1.20 tonnes in 1949 to 2.43 in 1983–84 (HC Deb
+20 December 1979; HC Deb 15 July 1985): hands a unit 0.49 of 1950's. By the man-year, from 295 tons in 1950 (HC Deb
+1 February 1960, cc623–4) to about 497 tonnes in 1983–84 at most (HL Deb 24 February 1988): 0.59. The band is
+**0.49 to 0.59**. On the way, the man-shift's hands a unit were 0.84 of 1949's in 1960 and **0.54 in 1970**
+(28.03 and 44.10 cwt, HC Deb 24 January 1972), and stood there to 1978 (2.25 tonnes).
+
+| hands a unit, over 1950, the line as read | 1970 | 1983 |
+|---|---|---|
+| the form as it is | 0.90 | 0.78 |
+| the same, with the minding use from 1976 | 0.90 | 0.65 |
+| **form A, `θ` as read (tend 0.81, judge 0.51)** | 0.86 | **0.70** |
+| **form A, `θ` as read, with the minding use** | 0.86 | **0.63** |
+| the same with a fifth face rung of 4.51 (March 1986's face, not admissible: the closures) | 0.86 | 0.54 |
+| form A, `θ` 1 on tend and judge, with the minding use | 0.85 | 0.61 |
+| form A, `θ` as read, the rungs dated by their take-up (1.52 from 1964, 2.88 from 1969) | 0.73 | 0.70 |
+| Britain, the rulers | 0.54 | 0.49 to 0.59 |
+
+The face's quality the form would need in 1983, with form A and `θ` as read: 5.0 for the band's top (0.59) and 8.2
+for the man-shift (0.49); with the minding use as well, **3.5 and 6.0**. The form as it is would need 9.9 and 19.0.
+
+**What it says.** With every number as read, form A and the late rungs do not carry coal a hand from 1950 to 1983
+into the rulers' band: they come to 0.63 against a band whose top is 0.59. `θ` takes 0.08 off (0.78 to 0.70); the
+minding use, were it to hold its whole reach, another 0.07. What is missing, in the order it matters:
+
+- **A face beyond 2.88.** A quality of about 3.5 would reach the band's top, and 6 the man-shift. The heavy-duty
+  retreat face of the late 1970s and 1980s is the generation that would hold it, and no open source here gives its
+  output against the advancing faces' in one year: March 1986's 4.51 times 1938's is the closures' and the
+  strike's end, and is shown only as a bound. A fifth rung needs a source of its own (Tomaney's thesis and the
+  Board's reports, below, are where it would be).
+- **The timing.** History's fall came by 1970 (0.54) and then stood for a decade; the form's comes at 1978 (0.86 in
+  1970), and with the rungs dated by their take-up still only 0.73. The logarithmic schedule gives a quality of 2.88
+  less than a fifth of haul more; the wage does as much again, slowly.
+- **The minding use holding its part.** In every run it holds nothing ("Measured": a unit at 7.3 months' wages).
+  Its third of the gap is there only if its price allows it.
+- **Presence and judge by the pit's size.** They went 0.23 from 1950 to 1973 with no machine to take them. That is
+  form C's, after a working's reach grows with its haulage ("Coal a colliery hand, traced").
+
+America's deep mines, six times from 1949 to 2000, stay far beyond any reading here, as before.
+
+**For a build of form A**, should one be made: `θ` of tend 0.81, of judge 0.51 (or half of it, for the pits' size),
+of clerk 0 and of presence 0, all read from the groups of December 1949 and the face's and underground's output
+a man-shift of 1951 and 1973 as above; *fair* in their groups and *weak* in the split inside them. The tasks taken
+must be charged to the use's units at their own class's worth, as "Letting a whole task go to machines" says.
 
 ## Works cited, and not opened
 
@@ -706,7 +1116,18 @@ Nothing on the page rests on these alone; what is taken from a search engine's t
   in a search engine's text here (ladders.md read the first in full).
 - The 1911 census of England and Wales, occupation tables (A Vision of Britain): seen only in a search
   engine's text.
-- Supple (1987) and Ashworth (1986), the histories of the British coal industry: never opened, as before.
+- Supple (1987) and Ashworth (1986), the histories of the British coal industry: never opened, as before; Church
+  (1986), its third volume, too. Ashworth's volume is on the Internet Archive for borrowing only.
+- For "The pit after 1950, read": the Ministry of Fuel and Power's and the Ministry of Power's *Statistical Digest*
+  (table 16 of 1963 holds the output a man-shift from 1947, by HC Deb 20 May 1965) and the Board's annual reports,
+  which would give the face workers, the craftsmen and the officials year by year: not reached. Tomaney (1991), a
+  Newcastle doctoral thesis on technical change in British Coal, with the share of the North East's output from
+  retreat faces from 1981–82: a PDF, not opened. The Bureau of Mines' *Minerals Yearbook* coal chapters: the
+  library's pages would not show their text. The National Mining Association's table of underground coal by mining
+  method: a PDF, which the reading tool saved by itself when asked for the page; not opened. The Energy Information
+  Administration's paper on technological change in coal, whose table of longwall mines' share is cited above from
+  a search engine's text. Bhatt (1994), the Bureau of Mines' circular on longwall and room-and-pillar productivity:
+  its abstract only, which says the figures by method were not then published.
 
 ## Sources read on 15 December 2026
 
@@ -737,3 +1158,13 @@ Nothing on the page rests on these alone; what is taken from a search engine's t
 - Wikipedia: "Anderton Shearer Loader" (last edited 11 March 2026), "Meco-Moore Cutter Loader" (last edited
   12 November 2026), "List of Hunslet narrow-gauge locomotive designs" (last edited 14 October 2025),
   "Winding engine" (last edited 19 October 2026; it gave no year used here). https://en.wikipedia.org
+- For "The pit after 1950, read", Hansard again: HC Deb 1 February 1960, cc623–4; HC Deb 8 February 1960, cc9–10;
+  HC Deb 25 October 1966, c148W; HC Deb 5 December 1967, cc256–8W (in full); HC Deb 9 April 1970, cc762–800 (the
+  Coal Industry Bill, its first part); HC Deb 24 January 1972, cc325–6W; HC Deb 25 October 1973, cc707–8W; HC Deb 2
+  April 1974, c329W; HC Deb 26 February 1975, c179W; HC Deb 22 March 1976, c6W; HC Deb 6 April 1976, cc108–9W (in
+  full); HC Deb 20 March 1978, cc419–20W; HC Deb 20 December 1979, cc293–4W; HC Deb 29 October 1981, c400W.
+- Bureau of Labor Statistics (1974). *Wage Chronology: Bituminous Coal Mine Operators and United Mine Workers of
+  America, October 1933–November 1974*. Bulletin 1799. The full text on FRASER, https://fraser.stlouisfed.org
+- Ellerman, A. D., Stoker, T. M. and Berndt, E. R. (1998). On coal productivity by kind of mine, 1972–95. *E-Lab*,
+  MIT Energy Laboratory, July–September 1998. https://web.mit.edu/energylab/
+- Wikipedia: "Anderton Shearer Loader" read again; "Longwall mining" (last edited 10 December 2026; no year used).

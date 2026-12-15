@@ -1620,6 +1620,16 @@ earlier layout stood on it only if it was begun under the experimental rules,
 which held it from 11 December, and every other is played again on the
 planet without it, to the bit (`Save::on_lowland`).
 
+**The margins' fold and the arcs behind the whole trench (15 December
+2026), off.** The land's model 3 (`land.globe.shorten`) lays on the lowland
+the plates' `shorten` (a riding continent folds behind its arc, on a bell
+108 ± 11 km behind the trench) and `arc_whole` (each trench's arc magma laid
+behind the whole trench, not on its own edge). Both were measured and stay
+off: the fold passes Earth's land over 1 and 2 km and takes the lowland out
+of its band, and the arcs' mend alone takes it just out and multiplies copper
+and gold by five (docs/designs/globe.md, "The fold's second try"). No game is
+on model 3.
+
 **Why the island maker is still in the tree, and what replaces it.** The
 tests of a rule's own mechanism stand on the frozen island
 (docs/rules/README.md, "Where a test is played"): tests in some two dozen of

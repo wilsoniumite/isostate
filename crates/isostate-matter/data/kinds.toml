@@ -262,7 +262,11 @@ neighbour = "oil from coal"
 flag = "schedule"
 note = "oil, gas, sulphur and brine drawn up a bore: minding a pump more than breaking rock"
 presence = 0.0
-reads = ["haul", "clerk"]
+# the well's written hours are its minding (tend_site): the pumping and gauging the census of 1880 counts
+# (data/reach.toml's tend_oil_h_t, matter-fuels-1860); before, the kind read only haul and clerk, both
+# nought for a fluid, so the hand pass set a well's hours to nought
+reads = ["haul", "tend", "clerk"]
+tend_site = true
 # estimated, because: a well is minded more than worked: its pump and its lines are tend
 fallback = { haul = 0.2, tend = 0.67, clerk = 0.05, judge = 0.08 }
 

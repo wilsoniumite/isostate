@@ -460,17 +460,21 @@
 # is the pure-Rust libm's (isostate_globe::m), as the planet's already was, so
 # that the whole game is the same on Windows, Linux and the Mac; every result
 # moved in its last bits and the years carried that on. No rule changed.
-# Taken: core-speed: the core's maths made quicker where it is spent, each
-# rule's meaning kept: the top of a part of a task schedule in closed form
-# where sixty halvings sought it, and the land units' powers of work and yield
-# (and the far cost's, the mines' and the land's bids) taken as exp(y ln x),
-# which differs from libm's pow in the last few bits; every history moves in
-# its last bits from the first month and the years carry that on. No rule
-# changed.
+# Taken: after merging main (the pure-Rust libm in the core): tasks::above_top
+# gives what is held above a town's top to the dearest use holding a part
+# there, not one listed with a part of no width; tasks::land_life counts only
+# found uses. Both act only after 1900.
+# Taken: core-speed, after merging main: the core's maths made quicker where
+# it is spent, each rule's meaning kept: the top of a part of a task schedule
+# in closed form where sixty halvings sought it, and the land units' powers of
+# work and yield (and the far cost's, the mines' and the land's bids) taken as
+# exp(y ln x), which differs from libm's pow in the last few bits; every
+# history moves in its last bits from the first month and the years carry that
+# on. No rule changed.
 1750-1900 economy  0x790942e20910c146
 1750-1900 books    0x62721ce2a7a1850c
 1750-1900 news     0x697bde7265d1fd25
-1901-2050 economy  0x53c8c4a1e798ced4
-1901-2050 books    0xc8f122af4bf07409
-1901-2050 news     0xe74a30c766ef06dc
-1901-2050 run.bin  0xa0fad5068263778b
+1901-2050 economy  0x3115329a1d4c83a2
+1901-2050 books    0x8014ad532ec86da9
+1901-2050 news     0xb76460f4f2262e9f
+1901-2050 run.bin  0x10489d5ce3b7b198
