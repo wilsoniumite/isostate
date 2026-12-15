@@ -281,12 +281,20 @@ pub fn foreseen(st: &State, P: &Params, Cc: &mut [f64]) {
     if !P.harvest.enabled || share == 0.0 || st.harvest_mult.data.is_empty() {
         return;
     }
-    for u in 0..Cc.len() {
-        let m = st.harvest_mult[(st.ex_sector[u], st.ex_cell[u])];
-        if m != 1.0 {
-            Cc[u] *= m::powf(m, share);
+    // the year's multiplier and so its power stand all year: kept by unit (`util::Kept`)
+    FORESEEN.with_borrow_mut(|kept| {
+        for u in 0..Cc.len() {
+            let m = st.harvest_mult[(st.ex_sector[u], st.ex_cell[u])];
+            if m != 1.0 {
+                Cc[u] *= kept.get(u, m, share, || m::powf(m, share));
+            }
         }
-    }
+    });
+}
+
+thread_local! {
+    /// The powers of `foreseen`, kept by unit with the multiplier they were taken at.
+    static FORESEEN: std::cell::RefCell<crate::util::Kept> = std::cell::RefCell::new(crate::util::Kept::default());
 }
 
 /// The crop actually brought in. `Y` is what each land unit would yield in an

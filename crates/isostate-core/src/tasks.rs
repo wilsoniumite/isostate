@@ -789,6 +789,11 @@ pub fn worth(kn: &[(f64, f64)], z: f64) -> f64 {
     kn[kn.len() - 1].1
 }
 
+thread_local! {
+    /// `ln(v1 / v0)` of a stretch of a schedule, by its knots' values (`util::Kept`).
+    static KNOT_LOG: std::cell::RefCell<crate::util::Kept> = std::cell::RefCell::new(crate::util::Kept::default());
+}
+
 /// Machine units that hold the tasks from `a` to `b` for an hour of the
 /// class: the schedule summed over that part. For two knots `lo` and `hi`,
 /// `lo * ((hi/lo)^b - (hi/lo)^a) / ln(hi/lo)`.
@@ -804,7 +809,8 @@ pub fn units(kn: &[(f64, f64)], a: f64, b: f64) -> f64 {
         if e <= s {
             continue;
         }
-        let (d, r) = (z1 - z0, m::ln(v1 / v0));
+        // (the knots are the content's: the logarithm of their ratio is kept by value)
+        let (d, r) = (z1 - z0, KNOT_LOG.with_borrow_mut(|kept| kept.by_value(v1, v0, || m::ln(v1 / v0))));
         sum += if r.abs() < 1e-12 { v0 * (e - s) } else { v0 * d / r * (m::exp(r * (e - z0) / d) - m::exp(r * (s - z0) / d)) };
     }
     sum
@@ -825,21 +831,45 @@ pub fn share_at(kn: &[(f64, f64)], ratio: f64) -> f64 {
     1.0
 }
 
-/// The top of a part beginning at `a` that holds `u` units an hour.
+/// The top of a part beginning at `a` that holds `u` units an hour: `units`
+/// turned inside out. Between two knots the schedule is `v0 (v1/v0)^((z - z0)/d)`,
+/// whose sum from `s` to `e` is `v0 d / r (exp(r (e - z0) / d) - exp(r (s - z0) / d))`
+/// with `r = ln(v1/v0)`, so the top is found in closed form in the stretch where
+/// the units run out. (Until 15 December 2026 it was sought by sixty halvings,
+/// each a sum of `units`: a tenth of the processor time of a run to 2050. The
+/// two agree to the last few bits.)
 fn top_for_units(kn: &[(f64, f64)], a: f64, u: f64) -> f64 {
-    let (mut lo, mut hi) = (a, 1.0);
-    if units(kn, a, hi) <= u {
-        return hi;
+    if units(kn, a, 1.0) <= u {
+        return 1.0;
     }
-    for _ in 0..60 {
-        let mid = 0.5 * (lo + hi);
-        if units(kn, a, mid) < u {
-            lo = mid;
-        } else {
-            hi = mid;
+    if !(u > 0.0) {
+        return a;
+    }
+    let mut left = u;
+    for w in kn.windows(2) {
+        let ((z0, v0), (z1, v1)) = (w[0], w[1]);
+        let s = a.clamp(0.0, 1.0).max(z0);
+        if z1 <= s {
+            continue;
         }
+        let (d, r) = (z1 - z0, m::ln(v1 / v0));
+        if r.abs() < 1e-12 {
+            let whole = v0 * (z1 - s);
+            if whole < left {
+                left -= whole;
+                continue;
+            }
+            return (s + left / v0).clamp(s, z1);
+        }
+        let from = m::exp(r * (s - z0) / d);
+        let whole = v0 * d / r * (m::exp(r) - from);
+        if whole < left {
+            left -= whole;
+            continue;
+        }
+        return (z0 + d / r * m::ln(left * r / (v0 * d) + from)).clamp(s, z1);
     }
-    0.5 * (lo + hi)
+    1.0
 }
 
 // ---------------------------------------------------------------- the state
@@ -3262,5 +3292,37 @@ mod tests {
         // and where it holds a part it is as it was
         let ps = [(1, 0.0, 0.3), (2, 0.3, 0.31)];
         assert_eq!(above_top(&tb, &ps, 0.32), None);
+    }
+
+    /// The top of a part in closed form is where the sixty halvings it took the
+    /// place of found it (to a few parts in a million million), on schedules
+    /// that rise, fall and stay flat, from a start inside a stretch and on a knot.
+    #[test]
+    fn the_top_in_closed_form_is_the_halvings_top() {
+        let halvings = |kn: &[(f64, f64)], a: f64, u: f64| {
+            let (mut lo, mut hi) = (a, 1.0);
+            if units(kn, a, hi) <= u {
+                return hi;
+            }
+            for _ in 0..60 {
+                let mid = 0.5 * (lo + hi);
+                if units(kn, a, mid) < u {
+                    lo = mid;
+                } else {
+                    hi = mid;
+                }
+            }
+            0.5 * (lo + hi)
+        };
+        let spreads: [&[(f64, f64)]; 4] = [&[(0.0, 1.0), (1.0, 40.0)], &[(0.0, 2.0), (0.3, 2.0), (0.7, 30.0), (1.0, 900.0)], &[(0.0, 5.0), (0.5, 0.5), (1.0, 3.0)], &[(0.0, 1.5), (1.0, 1.5)]];
+        for kn in spreads {
+            for a in [0.0, 0.1, 0.3, 0.55, 0.9] {
+                let all = units(kn, a, 1.0);
+                for f in [0.0, 1e-6, 0.01, 0.3, 0.5, 0.77, 0.999999, 1.0, 1.5] {
+                    let (got, want) = (top_for_units(kn, a, f * all), halvings(kn, a, f * all));
+                    assert!((got - want).abs() <= 1e-12, "{kn:?} from {a} for {f} of the units: {got} against {want}");
+                }
+            }
+        }
     }
 }

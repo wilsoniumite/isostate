@@ -360,8 +360,37 @@ the time of Microsoft's (59 ns a call against 23), called 309 million
 times in the run, mostly in the wage's search and the works' shares
 (`econ.rs`): about 11 seconds; then `exp` (652 million calls, 16 ns against
 8: about 5 seconds) and `ln`, `hypot` and the f32 `hypotf` (about 2½
-seconds together). A search that worked in logarithms, one `exp` where it
-now takes a `pow`, would win back about half of `pow`'s share.
+seconds together).
+
+It was won back the same day, where it was spent (night/g-core-speed). A
+count of the calls by the line that made them found the wage's search no
+longer among them (since the tasks rule it sums by town and sector) and the
+time in a few places, each cured without changing what its rule means:
+
+- **Worked out once and kept.** A number asked for again with the same
+  arguments, as most are month after month, is kept beside its arguments
+  (`util::Kept`) and read, never worked out twice: a cell's nearness to its
+  town for the works' choice of site, the far cost's hiring factor, the
+  harvest's foreseen power, a works' productivity's power, a task schedule's
+  logarithms, and each town's log-sum of a need through the year's far cost.
+  These give exactly what the function gives.
+- **Written out.** A step's length is 1 or the root of 2, and the finder's
+  half step the root of 5 over 2, as `hypot` gave them to the bit; two
+  comparisons of distances compare their squares.
+- **Solved, not searched.** The top of a part of a task schedule that holds
+  so many machine units (`tasks::top_for_units`) is found in closed form,
+  where sixty halvings each summed the schedule.
+- **Powers in logarithms.** The land units' powers of work and yield, which
+  move every month, are `util::pow_ln`, `exp(y ln x)`: the same on every
+  system, half of `pow`'s time, and within about `1 + |y ln x|` units of the
+  last place of it.
+
+A settled run to 2050 in release then took 69.2 seconds of processor against
+68.0 for the program before libm and 83.7 for main with libm, three runs of
+each side by side (the machine's load that day; 2 per cent over the program
+before libm, and quicker than today's game with the system's maths, 72.2).
+The golden hashes moved in their last bits and were taken again; they pass
+on Linux as on Windows.
 
 ## Running the tests
 

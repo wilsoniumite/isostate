@@ -162,12 +162,19 @@
 # gives what is held above a town's top to the dearest use holding a part
 # there, not one listed with a part of no width; tasks::land_life counts only
 # found uses. Both act only after 1900.
+# Taken: core-speed, after merging main: the core's maths made quicker where
+# it is spent, each rule's meaning kept: the top of a part of a task schedule
+# in closed form where sixty halvings sought it, and the land units' powers of
+# work and yield (and the far cost's, the mines' and the land's bids) taken as
+# exp(y ln x), which differs from libm's pow in the last few bits; every
+# history moves in its last bits from the first month and the years carry that
+# on. No rule changed.
 # Taken: the record's header carries the goods key; no number of the game
 # moves
-1750-1900 economy  0xc16d49cae32bdc53
-1750-1900 books    0xe22fe337c93a0900
-1750-1900 news     0x9a42742efefdb08a
-1901-2050 economy  0xa67da912053259ad
-1901-2050 books    0x0c372fef3e8a22e1
-1901-2050 news     0xc12035b52e55e986
-1901-2050 run.bin  0xa246eb4bfcd3a756
+1750-1900 economy  0xeb295e7c2a155aa5
+1750-1900 books    0x24889836b7f4ac48
+1750-1900 news     0x25608abbac735220
+1901-2050 economy  0x00e9fc0bf7ab21c5
+1901-2050 books    0x07a98cd98ca67f65
+1901-2050 news     0x4ee8d6f4173be2da
+1901-2050 run.bin  0x7e20c08cc9867481

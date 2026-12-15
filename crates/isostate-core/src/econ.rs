@@ -49,7 +49,7 @@ use crate::params::{Params, RentRegime};
 use crate::prices;
 use crate::state::{MonthStats, State};
 use crate::works;
-use crate::util::{bincount, bool_f, pairwise_sum, pairwise_sum_by};
+use crate::util::{bincount, bool_f, pairwise_sum, pairwise_sum_by, pow_ln};
 
 pub fn sigmoid(x: f64) -> f64 {
     1.0 / (1.0 + m::exp(-x.clamp(-50.0, 50.0)))
@@ -154,6 +154,11 @@ pub fn goods_from_services(q: &Mat, share: &Mat, props: &Mat) -> Mat {
     d
 }
 
+thread_local! {
+    /// The powers of works' productivity in `firm_coefficients` (`util::Kept`).
+    static PROD_POWER: std::cell::RefCell<crate::util::Kept> = std::cell::RefCell::new(crate::util::Kept::default());
+}
+
 /// Per-unit inputs (n, G), heat and labor; small firms and new methods are worse.
 pub fn firm_coefficients(C: &Content, method: &[usize], K: &[f64], prod: &[f64]) -> (Mat, Vec<f64>, Vec<f64>) {
     let n = method.len();
@@ -170,7 +175,8 @@ pub fn firm_coefficients(C: &Content, method: &[usize], K: &[f64], prod: &[f64])
         let m = method[i];
         let K0 = C.m_K0[m];
         let r = (K0 / K[i].max(1e-9)).sqrt().min(10.0);
-        let f = (1.0 + 0.1 * r) / m::powf(prod[i], 0.35);
+        // (a works' productivity moves once a year: its power is kept by value)
+        let f = (1.0 + 0.1 * r) / PROD_POWER.with_borrow_mut(|kept| kept.by_value(prod[i], 0.35, || m::powf(prod[i], 0.35)));
         for g in 0..G {
             a[(i, g)] = C.m_in[(m, g)] * f;
         }
@@ -726,7 +732,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     // tasks: the hands the units at the ceiling want, which no wage moves, by town
     let mut cap_l = vec![0.0; T];
     for u in 0..NE {
-        x_pow[u] = lam[u] * m::powf(Cc[u], inv_alpha[u]);
+        x_pow[u] = lam[u] * pow_ln(Cc[u], inv_alpha[u]);
         if let Some(h) = &far {
             x_pow[u] *= h.hands[u];
         }
@@ -866,7 +872,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
             let want = if l.capped[u] {
                 l.hands[u] * l.cap_work[u] * far_of(u)
             } else if let Some(m) = l.mix_of(et[u], sec[u], NS) {
-                x_pow[u] * m.hands * m::powf(m.cost_of_work(wq[et[u]]), -inv_alpha[u])
+                x_pow[u] * m.hands * pow_ln(m.cost_of_work(wq[et[u]]), -inv_alpha[u])
             } else {
                 continue;
             };
@@ -895,7 +901,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
             };
             // the far cost: a hand there does 1/(1 + c) of a hand's work
             let L = if far.is_some() { L / far_of(u) } else { L };
-            A[u] * f[u] * (lam[u] * m::powf(L / lam[u], 1.0 - alpha[u]))
+            A[u] * f[u] * (lam[u] * pow_ln(L / lam[u], 1.0 - alpha[u]))
         })
         .collect();
     // tasks: no unit raises more than its ceiling; it stands at it next month if

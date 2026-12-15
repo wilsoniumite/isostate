@@ -460,7 +460,7 @@ pub fn review(st: &mut State, C: &Content, P: &Params, year: i64, pbar: &Mat, wb
                     }
                     _ => cl,
                 };
-                y.k[h] = a * m::powf((1.0 - a) / cl, (1.0 - a) / a) * m::powf(A * npr, 1.0 / a);
+                y.k[h] = a * crate::util::pow_ln((1.0 - a) / cl, (1.0 - a) / a) * crate::util::pow_ln(A * npr, 1.0 / a);
                 y.npr[h] = npr;
                 y.p[h] = p;
                 y.w[h] = w;

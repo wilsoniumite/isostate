@@ -376,9 +376,13 @@ fn starts(s: &sim::Sim) -> Option<i64> {
 
 /// The drive runs on electricity, which goes no further than a town's own
 /// wires, and a works short of it idles its machines, not itself ("A machine
-/// short of its run good"). Island 7, played a month at a time to thirteen
-/// years past the drive's find (ten until 14 December 2026: planet 7 as libm's
-/// maths makes it finds the drive in 1917 and lights its first works in 1930), under the game's rules with `tasks.enabled`,
+/// short of its run good"). Island 3 (island 7 until 15 December 2026), played
+/// a month at a time to thirteen years past the drive's find (ten until 14
+/// December 2026: planet 7 as libm's maths makes it finds the drive in 1917 and
+/// lights its first works in 1930; with the land units' powers taken as
+/// `exp(y ln x)`, `util::pow_ln`, it finds it in 1928 and has no works dark
+/// for want of a station until 1937, past `DRIVE_END`; planet 3 finds it in
+/// 1901 and has such works from that year), under the game's rules with `tasks.enabled`,
 /// `tasks.land` and `tree.stage` (6, which lays the drive) set by name. In
 /// every month:
 ///
@@ -394,6 +398,7 @@ fn starts(s: &sim::Sim) -> Option<i64> {
 #[test]
 fn no_station_no_drive() {
     let mut P = params(true);
+    P.seed = 3;
     P.tree.stage = 6;
     P.end_year = Some(DRIVE_END);
     let mut s = sim::start(&P, content(&P));
@@ -429,7 +434,7 @@ fn no_station_no_drive() {
         }
         sim::end_year(&mut s);
     }
-    let y = found(&s).expect("island 7 finds the electric drive (if a later rule stops that, this test must be set again)");
+    let y = found(&s).expect("island 3 finds the electric drive (if a later rule stops that, this test must be set again)");
     assert!(dark > 0, "no works with drives stood in a town without electricity in the thirteen years after {y}");
     assert!(by_hand > 0, "no works hired its hands for drives that ran on nothing in the thirteen years after {y}");
     assert!(lit > 0, "no works came to run any hauling by the drive in the thirteen years after {y}");
