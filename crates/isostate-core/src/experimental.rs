@@ -92,6 +92,14 @@ pub const SET: &[Line] = &[
         wiki: "Minimum railway curve radius",
         page: "docs/rules/rail-course.md",
     },
+    Line {
+        name: "ports.enabled",
+        value: "true",
+        label: "Ports",
+        says: "Quays and docks are built where trade pays for them.",
+        wiki: "Port",
+        page: "docs/rules/ports.md",
+    },
 ];
 
 /// `P` with the experimental rules laid on it, each line set as `--set` sets

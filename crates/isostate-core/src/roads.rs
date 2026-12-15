@@ -576,8 +576,8 @@ pub fn month(st: &mut State, C: &Content, P: &Params, year_float: f64, events: &
     let mut keep = Vec::with_capacity(projects.len());
     let mut width: Option<Vec<f64>> = None;
     for mut pr in projects {
-        // (crossings: a bridge works opens in crossings.rs)
-        if pr.way != crate::ways::ROAD || pr.serves == REPAIRS || pr.serves == crate::crossings::BRIDGE {
+        // (crossings: a bridge works opens in crossings.rs; ports: a harbour works in ports.rs)
+        if pr.way != crate::ways::ROAD || pr.serves == REPAIRS || pr.serves == crate::crossings::BRIDGE || pr.serves == crate::ports::QUAY {
             keep.push(pr);
             continue;
         }

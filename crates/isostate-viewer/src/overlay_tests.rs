@@ -19,6 +19,7 @@ fn strip() -> Replay {
         series: Default::default(),
         land: None,
         crossings: Vec::new(),
+        ports: Vec::new(),
         techs: Vec::new(),
     };
     Replay {

@@ -580,6 +580,9 @@ pub struct State {
     /// crossings (docs/rules/crossings.md; empty while it does not act): the
     /// table of where ways cross water, the bridges built, the works under way.
     pub xs: crate::crossings::CrossingState,
+    /// ports (docs/rules/ports.md; empty while it is off): each shore cell's
+    /// berth, the works under way and the berths built.
+    pub ports: crate::ports::PortState,
 
     // ---------------- longrun (docs/rules/longrun.md; empty while `longrun.enabled` is off)
     /// The chained cost of living and the wage scale the bounds and the freight ride on.
