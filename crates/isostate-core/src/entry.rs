@@ -258,11 +258,21 @@ pub(crate) fn proposals(st: &State, C: &Content, P: &Params, rng: &mut Rng, pbar
             if !(roi[j] > need) {
                 continue;
             }
-            let ev = firms::evaluate_sites(st, C, P, i, m, &cells, K, pbar, wbar);
-            let j = argmax(&ev.roi);
-            if ev.roi[j] > need {
-                n.proposed += 1;
-                out.push(Proposal { roi: ev.roi[j], i, m, cells, ev, j, K });
+            n.proposed += 1;
+            // the sums kept for the works' record: where its sites are weighed
+            // each on its own (no machines of the tasks, whose plant is priced
+            // at the sites' mean hands), those on the best site alone
+            let alone = !(row.tasks && crate::tasks::at_target(st, C, P, i, m).is_some());
+            if alone {
+                let ev = firms::evaluate_sites(st, C, P, i, m, &cells[j..=j], K, pbar, wbar);
+                if check {
+                    let full = firms::evaluate_sites(st, C, P, i, m, &cells, K, pbar, wbar);
+                    assert!(same_sums(&ev, 0, &full, j), "entry's sums on the best site of {} in town {i} differ from the full weighing's", C.method_name[m]);
+                }
+                out.push(Proposal { roi: roi[j], i, m, cells, ev, j, at: 0, K });
+            } else {
+                let ev = firms::evaluate_sites(st, C, P, i, m, &cells, K, pbar, wbar);
+                out.push(Proposal { roi: ev.roi[j], i, m, cells, ev, j, at: j, K });
             }
         }
     }
@@ -411,6 +421,26 @@ fn rois(st: &State, C: &Content, P: &Params, row: &Row, care: Option<usize>, i: 
         .collect()
 }
 
+/// Whether `a`'s sums on site `ja` are `b`'s on site `jb`, to the bit.
+fn same_sums(a: &firms::SiteEval, ja: usize, b: &firms::SiteEval, jb: usize) -> bool {
+    let eq = |x: f64, y: f64| x.to_bits() == y.to_bits();
+    let row = |e: &firms::SiteEval, j: usize| -> Vec<u64> { (0..e.a.cols).flat_map(|g| [e.a[(j, g)].to_bits(), e.pin[(j, g)].to_bits()]).collect() };
+    eq(a.roi[ja], b.roi[jb])
+        && eq(a.margin[ja], b.margin[jb])
+        && eq(a.pout[ja], b.pout[jb])
+        && eq(a.h[ja], b.h[jb])
+        && eq(a.hunit[ja], b.hunit[jb])
+        && eq(a.l[ja], b.l[jb])
+        && eq(a.rent_bid[ja], b.rent_bid[jb])
+        && eq(a.cap_cost, b.cap_cost)
+        && eq(a.agglo[ja], b.agglo[jb])
+        && eq(a.in_cost[ja], b.in_cost[jb])
+        && eq(a.heat_cost[ja], b.heat_cost[jb])
+        && eq(a.labor_cost[ja], b.labor_cost[jb])
+        && eq(a.machines, b.machines)
+        && row(a, ja) == row(b, jb)
+}
+
 /// The check (`ISOSTATE_ENTRY_CHECK`): the full weighing on a copy of the
 /// random stream, then the sparse one on the stream itself; the run stops
 /// where their proposals or the streams differ.
@@ -422,7 +452,7 @@ pub(crate) fn checked(st: &State, C: &Content, P: &Params, rng: &mut Rng, pbar: 
     assert_eq!(format!("{copy:?}"), format!("{rng:?}"), "entry's sparse weighing left the firms' stream elsewhere than the full one");
     assert_eq!(full.len(), sparse.len(), "entry's sparse weighing made {} proposals where the full one made {}", sparse.len(), full.len());
     for (a, b) in full.iter().zip(&sparse) {
-        let same = a.i == b.i && a.m == b.m && a.j == b.j && a.cells == b.cells && a.roi.to_bits() == b.roi.to_bits() && a.K.to_bits() == b.K.to_bits();
+        let same = a.i == b.i && a.m == b.m && a.j == b.j && a.cells == b.cells && a.roi.to_bits() == b.roi.to_bits() && a.K.to_bits() == b.K.to_bits() && same_sums(&a.ev, a.at, &b.ev, b.at);
         assert!(same, "entry's sparse weighing proposed {} in town {} where the full one proposed {} in town {}", C.method_name[b.m], b.i, C.method_name[a.m], a.i);
     }
     sparse

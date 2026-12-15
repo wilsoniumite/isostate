@@ -402,7 +402,8 @@ pub fn draw_pool_parts(st: &mut State, P: &Params, i: usize, amount: f64) -> (f6
 }
 
 /// A town's case for a new works of one method: its best site's return, the
-/// sites weighed and the sums on them, and the works' size.
+/// sites weighed (the best is `cells[j]`), the sums on the best (`ev` at
+/// `at`: the sums on every site, or on the best alone), and the works' size.
 pub(crate) struct Proposal {
     pub(crate) roi: f64,
     pub(crate) i: usize,
@@ -410,6 +411,7 @@ pub(crate) struct Proposal {
     pub(crate) cells: Vec<usize>,
     pub(crate) ev: SiteEval,
     pub(crate) j: usize,
+    pub(crate) at: usize,
     pub(crate) K: f64,
 }
 
@@ -452,7 +454,7 @@ fn entry_where(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i64
     let mut per_tm: BTreeMap<(usize, usize), usize> = BTreeMap::new();
     let mut used_cells: BTreeSet<(usize, usize)> = BTreeSet::new();
     for pr in proposals {
-        let Proposal { roi, i, m, cells, ev, j, mut K } = pr;
+        let Proposal { roi, i, m, cells, ev, j, at, mut K } = pr;
         // works: a works sized to its market comes one at a time and is not doubled
         let sized = works::sized_entry(P);
         let limit = if sized { 1 } else { 1 + (roi > 0.8) as usize };
@@ -475,8 +477,9 @@ fn entry_where(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i64
         }
         // owners: what each purse paid is what it holds of the new works
         let (got, paid) = if P.owners.enabled { draw_pool_parts(st, P, i, cost) } else { (draw_pool(st, P, i, cost), [0.0; 4]) };
-        let rent_bid_one = ev.rent_bid[j];
-        let reason = reason_record(st, i, m, cell, &ev, j, K, year, "new");
+        let rent_bid_one = ev.rent_bid[at];
+        let mut reason = reason_record(st, i, m, cell, &ev, at, K, year, "new");
+        reason.n_cand = cells.len();
         let Some(fid) = create_firm(st, C, P, rng, i, m, cell, K, rent_bid_one, reason, year, got, None, None) else {
             break;
         };
@@ -530,7 +533,7 @@ pub(crate) fn proposals_full(st: &State, C: &Content, P: &Params, rng: &mut Rng,
             let j = argmax(&ev.roi);
             let need = P.hurdle * if n_tm[(i, m)] < cap_n { 1.0 } else { 3.0 };
             if ev.roi[j] > need {
-                proposals.push(Proposal { roi: ev.roi[j], i, m, cells, ev, j, K });
+                proposals.push(Proposal { roi: ev.roi[j], i, m, cells, ev, j, at: j, K });
             }
         }
     }
