@@ -300,7 +300,11 @@ pub fn after_transport(st: &mut State, C: &Content, P: &Params) {
 pub fn seed_firms(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, pbar: &Mat, wbar: &[f64]) {
     let T = st.T_max;
     let (share, unit) = econ::service_mix_widths(pbar, &C.props, &crate::tree::widths(C, P)); // tree: a width for each need
-    let (q, _) = econ::les(&vec![2.1; T], &unit, &C.subsistence, &C.shares);
+    // wants (docs/rules/wants.md): without shelter, less the room's rent, and bent toward the ends
+    let q = match crate::wants::seed_choice(C, P, &unit, pbar) {
+        Some(q) => q,
+        None => econ::les(&vec![2.1; T], &unit, &C.subsistence, &C.shares).0,
+    };
     let d = econ::goods_from_services(&q, &share, &C.props);
     let mut need = Mat::zeros(T, C.G);
     for t in 0..T {
@@ -308,6 +312,8 @@ pub fn seed_firms(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, pbar:
             need[(t, g)] = d[(t, g)] * st.pop[t];
         }
     }
+    // wants: and the building work the room at rest is renewed and repaired with
+    crate::wants::seed_building(st, C, P, &unit, pbar, &mut need);
     let (iron, tools, charcoal, bricks) = (C.gi("iron"), C.gi("tools"), C.gi("charcoal"), C.gi("bricks"));
     for t in 0..T {
         need[(t, iron)] += 0.55 * need[(t, tools)];
@@ -687,6 +693,8 @@ pub fn start_from(P: &Params, content: Content, mut st: State, mut rngs: Rngs) -
     st.cumprod_1750 = st.cumprod.clone();
     // joint: the warm-up threw nothing away that any year counts
     crate::joint::after_warmup(&mut st);
+    // wants (docs/rules/wants.md): the towns open at rest again, at the warm-up's prices
+    crate::wants::after_warmup(&mut st, &C, P);
     let rate: Vec<f64> = st.cumprod.iter().map(|v| v / P.warmup_years.max(1) as f64).collect();
     let mut disc = C.tech_disc.clone();
     for t in 0..C.NT {

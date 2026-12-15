@@ -599,6 +599,9 @@ mod tests {
             // (since 15 December 2026; fixed when the game begins, because the content
             // is filed against it then: docs/rules/joint.md)
             "joint: joint.enabled off: fixed when the game begins",
+            // (since 15 December 2026; fixed when the game begins, because the room's
+            // state is made with the island: docs/rules/wants.md)
+            "wants: wants.enabled off: fixed when the game begins",
         ];
         let said = switches_offered(&default_params());
         eprintln!("{said:#?}");

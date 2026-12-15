@@ -1468,3 +1468,9 @@ hurdle, and the first year's shore inherits the berths its trade pays for. [port
   far as their stock of it lets them and the rest is thrown away where it was made, on works and land alike; and
   the price step reads what was offered. A card with one output keeps today's rule, so the game's content runs to
   the byte with it on. [joint.md](joint.md), `joint.enabled`.
+- **wants** (off, and off in the game; judged in the matter world first): needs with an end. Shelter leaves the
+  monthly budget: each town holds a stock of floor in m², let at a rent that clears it, wanted by the housing
+  literature's elasticities (income 0.7, price 0.5), and renewed, repaired and grown by the houses' owners out of
+  a purse of their own while rent pays for new room; only building work puts room up. Food gets an end, 1.7 a
+  head a month, inside the same linear expenditure system, which it is to the bit where no need has one.
+  [wants.md](wants.md), `wants.enabled` (with `wants.room` and `wants.ends` for the ablation pass).

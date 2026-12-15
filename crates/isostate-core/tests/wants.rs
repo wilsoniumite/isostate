@@ -1,0 +1,352 @@
+//! Needs with an end (docs/rules/wants.md): `wants.enabled`, born off.
+//!
+//! - The ends: with no end the choice is the linear expenditure system (and
+//!   Engel's lean on it, by one set or a set for each town) to the bit; with
+//!   ends the money is spent exactly, nothing falls as the budget rises, and no
+//!   need reaches its end; the content refuses a set whose every need with a
+//!   share has an end.
+//! - With the rule on, room off and no need given an end, the island is the
+//!   game's to the byte, on both starts.
+//! - Room, on two towns with prices and people held: a town at rest stays at
+//!   rest for a hundred years; the rent moves toward the rent that lets the room
+//!   there is; room short is shared pro rata; the cap of half the budget holds;
+//!   empty room is not renewed; a town that loses half its heads sees its rent
+//!   fall and its room wear; a town whose heads double is crowded, then built
+//!   up, and not past the room wanted at the rent that pays for new room; the
+//!   purse never goes below nought, and every shilling it takes is spent,
+//!   paid out or kept.
+//! - On the frozen island with the rule on, both starts, the money is conserved
+//!   every month with the houses' purses counted, and no purse is below nought.
+//!
+//! The island cases are played on the tests' frozen island
+//! (`params::test_island`) under the game's rules as they stand on 15 December
+//! 2026, with the rule set by name and six families.
+#![allow(non_snake_case)]
+
+use isostate_core::cli::{events_json, series_csv};
+use isostate_core::content::{DEFAULT_CONTENT_TOML, default_content_of};
+use isostate_core::econ;
+use isostate_core::engel::{self, EngelParams};
+use isostate_core::mat::Mat;
+use isostate_core::wants::{self, Rich};
+use isostate_core::*;
+
+// ---------------------------------------------------------------- the ends
+
+/// A small generator of numbers, so that the cases are the same every time.
+struct Lcg(u64);
+impl Lcg {
+    fn next(&mut self) -> f64 {
+        self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        ((self.0 >> 11) as f64) / ((1u64 << 53) as f64)
+    }
+}
+
+/// The game's content at the game's stage of the tree.
+fn game_content() -> Content {
+    tree::lay(&default_content(), DEFAULT_CONTENT_TOML, tree::GAME_STAGE).unwrap()
+}
+
+/// Random budgets a head and unit prices for `T` towns of the content's needs.
+fn cases(C: &Content, T: usize, seed: u64) -> (Vec<f64>, Mat) {
+    let mut r = Lcg(seed);
+    let unit = Mat::from_vec(T, C.S, (0..T * C.S).map(|_| 0.2 + 3.0 * r.next()).collect());
+    let sub: Vec<f64> = (0..T).map(|t| (0..C.S).map(|s| C.subsistence[s] * unit[(t, s)]).sum()).collect();
+    let pc = (0..T).map(|t| sub[t] * (0.3 + 30.0 * r.next())).collect();
+    (pc, unit)
+}
+
+fn bits(a: &Mat, b: &Mat) -> bool {
+    a.data.iter().zip(&b.data).all(|(x, y)| x.to_bits() == y.to_bits())
+}
+
+#[test]
+fn with_no_end_the_choice_is_the_linear_expenditure_system_to_the_bit() {
+    let C = game_content();
+    let E = EngelParams::game();
+    let none = vec![f64::INFINITY; C.S];
+    let rich = C.shares_rich.clone();
+    let rows = Mat::from_vec(5, C.S, (0..5).flat_map(|_| C.shares_lean.clone()).collect());
+    for seed in 1..20 {
+        let (pc, unit) = cases(&C, 5, seed);
+        let les = econ::les(&pc, &unit, &C.subsistence, &C.shares);
+        let got = wants::choose(&pc, &unit, &C.subsistence, &C.shares, Rich::Off, &E, Some(&none));
+        assert!(bits(&les.0, &got.0) && les.1 == got.1, "econ::les");
+        let les = engel::les(&pc, &unit, &C.subsistence, &C.shares, &rich, &E);
+        let got = wants::choose(&pc, &unit, &C.subsistence, &C.shares, Rich::One(&rich), &E, None);
+        assert!(bits(&les.0, &got.0), "engel::les");
+        let les = engel::les_rows(&pc, &unit, &C.subsistence, &C.shares, &rows, &E);
+        let got = wants::choose(&pc, &unit, &C.subsistence, &C.shares, Rich::Rows(&rows), &E, Some(&none));
+        assert!(bits(&les.0, &got.0), "engel::les_rows");
+    }
+}
+
+#[test]
+fn with_ends_the_money_is_spent_exactly_nothing_falls_and_no_need_reaches_its_end() {
+    let C = game_content();
+    let E = EngelParams::game();
+    let food = C.service_name.iter().position(|n| n == "food").unwrap();
+    let mut ends = vec![f64::INFINITY; C.S];
+    ends[food] = 1.7;
+    let rich = C.shares_rich.clone();
+    for seed in 1..30 {
+        let (pc, unit) = cases(&C, 4, seed);
+        for rich in [Rich::Off, Rich::One(&rich)] {
+            let (q, sub) = wants::choose(&pc, &unit, &C.subsistence, &C.shares, rich, &E, Some(&ends));
+            for t in 0..4 {
+                let spent: f64 = (0..C.S).map(|s| q[(t, s)] * unit[(t, s)]).sum();
+                assert!(((spent - pc[t]) / pc[t]).abs() < 1e-12, "spent {spent} of {}", pc[t]);
+                assert!(q[(t, food)] < 1.7, "food {} at its end", q[(t, food)]);
+                assert!(sub[t] > 0.0);
+            }
+        }
+        // a grid of budgets: no need's quantity falls as the budget rises
+        let (_, unit) = cases(&C, 1, seed);
+        let sub: f64 = (0..C.S).map(|s| C.subsistence[s] * unit[(0, s)]).sum();
+        let mut last: Option<Mat> = None;
+        for k in 0..200 {
+            let pc = vec![sub * (0.2 + 0.25 * k as f64)];
+            let (q, _) = wants::choose(&pc, &unit, &C.subsistence, &C.shares, Rich::One(&rich), &E, Some(&ends));
+            if let Some(l) = &last {
+                for s in 0..C.S {
+                    assert!(q[(0, s)] >= l[(0, s)] * (1.0 - 1e-12), "need {s} fell from {} to {}", l[(0, s)], q[(0, s)]);
+                }
+            }
+            last = Some(q);
+        }
+    }
+    // the bracket: lambda lies between the open needs' shares and all the shares over the money
+    let b = [0.3, 0.5, 0.2];
+    let c = [2.0, 0.0, 0.0];
+    let mut e = [0.0; 3];
+    wants::spend(&b, &c, 1.0, &mut e);
+    let lam = b[1] / e[1];
+    assert!(lam >= 0.7 * (1.0 - 1e-12) && lam <= 1.0 * (1.0 + 1e-12), "lambda {lam}");
+    assert!((e.iter().sum::<f64>() - 1.0).abs() < 1e-14);
+}
+
+#[test]
+fn the_content_refuses_a_set_whose_every_need_with_a_share_has_an_end() {
+    let text = DEFAULT_CONTENT_TOML.replace("ends = { food = 1.7 }", "ends = { food = 1.7, warmth = 1.0, shelter = 1.0, clothing = 1.0, implements = 1.0, comfort = 1.0, table = 1.0, wares = 1.0 }");
+    assert!(text != DEFAULT_CONTENT_TOML, "the content's ends were found");
+    let e = tree::lay(&default_content_of(&text).unwrap(), &text, tree::GAME_STAGE).err().expect("refused");
+    assert!(e.contains("has an end"), "{e}");
+    let text = DEFAULT_CONTENT_TOML.replace("ends = { food = 1.7 }", "ends = { food = 0.5 }");
+    let e = tree::lay(&default_content_of(&text).unwrap(), &text, tree::GAME_STAGE).err().expect("an end under its floor is refused");
+    assert!(e.contains("above its floor"), "{e}");
+}
+
+// ---------------------------------------------------------------- the island
+
+/// The frozen island under the game's rules with six families, to `end`.
+fn params(end: i64, landfall: bool) -> Params {
+    let mut P = params::test_island();
+    P.seed = 7;
+    P.n_families = 6;
+    P.end_year = Some(end);
+    if landfall {
+        landfall::set_start(&mut P, "landfall").unwrap();
+    }
+    P
+}
+
+#[test]
+fn with_room_off_and_no_end_given_the_island_is_the_games_to_the_byte() {
+    // the game's content without its one end, laid to the game's stage here (a run lays the
+    // embedded content's stages, which have the end, over a content not laid yet): the rule on,
+    // its room off, finds nothing to act on
+    let text = DEFAULT_CONTENT_TOML.replace("ends = { food = 1.7 }\n", "").replace("ends = { food = 1.7 }\r\n", "");
+    assert!(text != DEFAULT_CONTENT_TOML);
+    for landfall in [false, true] {
+        let runs: Vec<sim::RunResult> = std::thread::scope(|s| {
+            let text = &text;
+            let hs: Vec<_> = [true, false]
+                .map(|on| {
+                    s.spawn(move || {
+                        let mut P = params(1752, landfall);
+                        P.wants.enabled = on;
+                        P.wants.room = false;
+                        sim::run_with(&P, tree::lay(&default_content_of(text).unwrap(), text, tree::GAME_STAGE).unwrap(), false, true).expect("money is conserved")
+                    })
+                })
+                .into_iter()
+                .collect();
+            hs.into_iter().map(|h| h.join().unwrap()).collect()
+        });
+        let (on, off) = (&runs[0], &runs[1]);
+        let (a, b) = (series_csv(on), series_csv(off));
+        if a != b {
+            let head: Vec<&str> = a.lines().next().unwrap().split(',').collect();
+            for (k, (x, y)) in a.lines().zip(b.lines()).enumerate() {
+                if x != y {
+                    let col = x.split(',').zip(y.split(',')).position(|(u, v)| u != v).unwrap_or(0);
+                    panic!("landfall {landfall}: the months moved, first at line {k}, column {} ({col}): {:?} against {:?}", head.get(col).unwrap_or(&"?"), x.split(',').nth(col), y.split(',').nth(col));
+                }
+            }
+        }
+        assert!(events_json(on) == events_json(off), "landfall {landfall}: the news moved");
+        assert!(on.state.wants.rent.is_empty() && off.state.wants.rent.is_empty());
+    }
+}
+
+#[test]
+fn on_the_island_money_is_conserved_with_the_purses_and_no_purse_is_below_nought() {
+    for landfall in [false, true] {
+        let mut P = params(1760, landfall);
+        P.wants.enabled = true;
+        P.accounts = accounts::AccountsParams::game();
+        let r = sim::run_with(&P, default_content(), false, true).expect("money is conserved every month");
+        let w = &r.state.wants;
+        assert!(!w.rent.is_empty() && w.purse.iter().all(|&p| p >= 0.0), "a purse below nought: {:?}", w.purse);
+        let facts = wants::facts(&r);
+        let get = |n: &str| facts.iter().find(|f| f.0 == n).map(|f| f.2).unwrap_or(f64::NAN);
+        let share = get("wants_rent_share_1760");
+        assert!(share > 0.0 && share <= 0.5, "landfall {landfall}: rent's share {share}");
+        assert!(get("wants_room_hh_1760") > 0.0);
+        // households buy no stone to live in
+        assert!(get("wants_stone_hh_1760") == 0.0, "households bought stone: {}", get("wants_stone_hh_1760"));
+    }
+    // off, nothing is kept
+    let r = sim::run_with(&params(1751, false), default_content(), false, true).unwrap();
+    assert!(r.state.wants.rent.is_empty() && r.state.wants.years.is_empty() && wants::facts(&r).is_empty());
+}
+
+// ---------------------------------------------------------------- room on two towns
+
+struct Two {
+    st: State,
+    C: Content,
+    P: Params,
+    sub: Vec<f64>,
+    /// money into the purses, paid to the builders, paid out
+    rent_in: f64,
+    builders: f64,
+    out: f64,
+}
+
+/// Two towns at the content's base prices, with `pop` heads and `y` baskets a head each.
+fn two(pop: [f64; 2]) -> Two {
+    let C = game_content();
+    let mut P = default_params();
+    P.wants.enabled = true;
+    let mut st = State { T_max: 2, ..State::default() };
+    st.town_active = vec![true; 2];
+    st.pop = pop.to_vec();
+    st.urban_pop = vec![0.0; 2];
+    st.price = Mat::from_vec(2, C.G, (0..2).flat_map(|_| C.base_price.clone()).collect());
+    let (_, unit) = econ::service_mix_widths(&st.price, &C.props, &tree::widths(&C, &P));
+    let sub = (0..2).map(|t| (0..C.S).map(|s| C.subsistence[s] * unit[(t, s)]).sum()).collect();
+    Two { st, C, P, sub, rent_in: 0.0, builders: 0.0, out: 0.0 }
+}
+
+impl Two {
+    /// A month at `y` baskets a head, the ground charge `urban` of the budget,
+    /// the builders giving `fill` of what is asked. Returns the rent paid.
+    fn month(&mut self, y: [f64; 2], urban: f64, fill: f64) -> wants::Rent {
+        let (st, C, P) = (&mut self.st, &self.C, &self.P);
+        let pc: Vec<f64> = (0..2).map(|t| y[t] * self.sub[t]).collect();
+        let budgets: Vec<f64> = (0..2).map(|t| pc[t] * st.pop[t] / (1.0 - urban)).collect();
+        let urban_pay: Vec<f64> = (0..2).map(|t| budgets[t] * urban).collect();
+        let lord_pop: Vec<f64> = st.pop.iter().map(|p| P.lord_share * p).collect();
+        let lpc: Vec<f64> = pc.iter().map(|p| 10.0 * p).collect();
+        let lord_budget: Vec<f64> = (0..2).map(|t| lpc[t] * lord_pop[t]).collect();
+        let r = wants::room_month(st, C, P, &budgets, &urban_pay, &pc, &lord_budget, &lpc, &lord_pop, &self.sub).unwrap();
+        for t in 0..2 {
+            assert!(r.hh[t] + urban_pay[t] <= 0.5 * budgets[t] * (1.0 + 1e-12), "the cap");
+        }
+        let mut line = wants::order(st, C, P, &self.sub);
+        if let Some(l) = &mut line {
+            l.got = l.ask.clone();
+            l.got.data.iter_mut().for_each(|v| *v *= fill);
+        }
+        for t in 0..2 {
+            st.wants.purse[t] += r.hh[t] + r.lords[t];
+            self.rent_in += r.hh[t] + r.lords[t];
+        }
+        let (mut merch, mut sales) = (vec![0.0; 2], vec![0.0; 2]);
+        let out = wants::close_month(st, C, P, line.as_ref(), &mut merch, &mut sales).unwrap();
+        self.builders += merch.iter().sum::<f64>();
+        self.out += out.iter().sum::<f64>();
+        assert!(st.wants.purse.iter().all(|&p| p >= 0.0), "a purse below nought");
+        let kept: f64 = st.wants.purse.iter().sum();
+        assert!((self.rent_in - self.builders - self.out - kept).abs() <= 1e-9 * self.rent_in.max(1.0), "the purse lost money");
+        r
+    }
+
+    /// The room wanted at the rent that pays for new room, town `t`.
+    fn wanted_at_rest(&self, t: usize) -> f64 {
+        let (C, P, w) = (&self.C, &self.P, &self.st.wants);
+        let u = wants::user_cost(C, P, wants::build_cost(C, P, self.st.price.row(t)).0);
+        self.st.pop[t] * wants::want(P, w.y[t], u, self.sub[t]) + P.lord_share * self.st.pop[t] * wants::want(P, w.y_l[t], u, self.sub[t])
+    }
+}
+
+#[test]
+fn a_town_at_rest_stays_at_rest_for_a_hundred_years() {
+    let mut s = two([1000.0, 4000.0]);
+    s.month([2.0, 5.0], 0.0, 1.0);
+    let (h0, r0) = (s.st.wants.room.clone(), s.st.wants.rent.clone());
+    let u = wants::user_cost(&s.C, &s.P, wants::build_cost(&s.C, &s.P, s.st.price.row(0)).0);
+    assert!(((r0[0] - u) / u).abs() < 1e-12, "it opens at the rent that pays for new room");
+    for _ in 0..1200 {
+        s.month([2.0, 5.0], 0.0, 1.0);
+    }
+    for t in 0..2 {
+        let w = &s.st.wants;
+        assert!(((w.room[t] - h0[t]) / h0[t]).abs() < 1e-9, "room {} from {}", w.room[t], h0[t]);
+        assert!(((w.rent[t] - r0[t]) / r0[t]).abs() < 1e-9, "rent {} from {}", w.rent[t], r0[t]);
+        assert!(w.order[t] < 1e-9 * h0[t], "order {}", w.order[t]);
+    }
+    // the ask at rest is the month's wear and repair of the room let
+    let line = wants::order(&mut s.st, &s.C, &s.P, &s.sub.clone()).unwrap();
+    let per = s.C.room_builds[0].1;
+    let m2 = line.ask[(0, 0)] * per;
+    let want = (1.0 / s.C.room_life + s.P.wants.upkeep) * s.st.wants.room[0] / 12.0;
+    assert!(((m2 - want) / want).abs() < 1e-9, "asked {m2} m2, wear and repair {want}");
+    // and a house sells at about fourteen years' purchase
+    let c = wants::build_cost(&s.C, &s.P, s.st.price.row(0)).0;
+    let yp = c / (12.0 * s.st.wants.rent[0]);
+    assert!((yp - 1.0 / (0.04 + 1.0 / 60.0 + 0.015)).abs() < 1e-6, "years' purchase {yp}");
+}
+
+#[test]
+fn rent_clears_room_crowds_pro_rata_and_empty_room_wears() {
+    // the heads of town 0 halve: its rent falls toward the rent that lets its room
+    let mut s = two([2000.0, 2000.0]);
+    s.month([2.0, 2.0], 0.0, 1.0);
+    let (h0, r0) = (s.st.wants.room[0], s.st.wants.rent[0]);
+    s.st.pop[0] = 1000.0;
+    let mut last = r0;
+    for k in 0..24 {
+        s.month([2.0, 2.0], 0.0, 1.0);
+        let r = s.st.wants.rent[0];
+        // (it falls while the heads take up the room; later the room wears, unrenewed, and it may rise)
+        assert!(k >= 6 || r <= last * (1.0 + 1e-12), "month {k}: rent rose from {last} to {r}");
+        last = r;
+    }
+    assert!(last < 0.5 * r0, "rent {last} against {r0}");
+    for _ in 0..120 {
+        s.month([2.0, 2.0], 0.0, 1.0);
+    }
+    assert!(s.st.wants.room[0] < h0 * 0.97, "the room did not wear: {} of {h0}", s.st.wants.room[0]);
+    // the heads of town 1 double: crowded at once, then built up, not past the room wanted at rest
+    let wanted0 = s.wanted_at_rest(1);
+    s.st.pop[1] = 4000.0;
+    s.month([2.0, 2.0], 0.0, 1.0);
+    let w = &s.st.wants;
+    let h = wants::want(&s.P, w.y[1], w.rent[1], s.sub[1]);
+    let hl = wants::want(&s.P, w.y_l[1], w.rent[1], s.sub[1]);
+    assert!(w.taken[1] < h && ((w.taken[1] / h) - (w.taken_l[1] / hl)).abs() < 1e-12, "crowding is pro rata");
+    assert!(w.let_room[1] <= w.room[1] * (1.0 + 1e-12));
+    let mut most: f64 = 0.0;
+    for _ in 0..12 * 40 {
+        s.month([2.0, 2.0], 0.0, 1.0);
+        let aim = s.wanted_at_rest(1);
+        most = most.max(s.st.wants.room[1] / aim);
+    }
+    assert!(s.st.wants.room[1] > 1.5 * wanted0, "built up: {} against {wanted0}", s.st.wants.room[1]);
+    assert!(most < 1.01, "the room overshot what is wanted at rest by {most}");
+    // the cap: with the ground charge at nearly half the budget, the room's rent gives way
+    let r = s.month([2.0, 2.0], 0.45, 1.0);
+    assert!(r.hh[0] > 0.0);
+}

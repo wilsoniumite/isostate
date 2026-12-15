@@ -72,6 +72,7 @@ pub mod island;
 // IDEAS-PLATE: the island's ideas as a timeline, for the game's panel
 pub mod island_ideas;
 pub mod joint;
+pub mod wants;
 pub mod lab;
 pub mod ladder;
 pub mod making;

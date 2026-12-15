@@ -508,6 +508,8 @@ macro_rules! state_parts {
                 linked: Default::default(),
                 // joint (docs/rules/joint.md): carried across as the roads are
                 joint: Default::default(),
+                // wants (docs/rules/wants.md): carried across as the joint rule's table is
+                wants: Default::default(),
                 // city (docs/rules/city.md): carried across as the roads are
                 city: Default::default(),
                 // ages (docs/rules/ages.md): carried across as the roads are

@@ -215,6 +215,8 @@ pub fn found_towns(st: &mut State, _C: &Content, P: &Params, rng: &mut Rng, year
             }
             st.tools_mult[n] = st.tools_mult[donor];
             st.imp_pc[n] = st.imp_pc[donor];
+            // wants (docs/rules/wants.md): the donor's rent; its room is its first heads' shacks
+            crate::wants::found_town(st, n, donor);
             let what = match ctx {
                 "mine" => "a mining settlement",
                 "coast" => "a harbour town",

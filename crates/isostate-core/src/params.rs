@@ -490,6 +490,11 @@ pub struct Params {
     /// docs/rules/joint.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub joint: crate::joint::JointParams,
+    /// Needs with an end: shelter as room, a stock in m² a town let at rent,
+    /// and food's end (off by default, and in the game; see
+    /// docs/rules/wants.md).
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub wants: crate::wants::WantsParams,
 }
 
 /// The plain numbers fixed when the island is made: those that size the run
@@ -635,6 +640,7 @@ pub const RULES: &[RuleSaid] = &[
     said::<crate::rail_course::WaysParams>("ways"),
     said::<crate::ports::PortParams>("ports"),
     said::<crate::joint::JointParams>("joint"),
+    said::<crate::wants::WantsParams>("wants"),
 ];
 
 /// The rule listed under `name`, a field of `Params`.
@@ -966,6 +972,8 @@ pub fn default_params() -> Params {
         ports: crate::ports::PortParams::default(),
         // joint (docs/rules/joint.md): off, and its game() is off
         joint: crate::joint::JointParams::game(),
+        // wants (docs/rules/wants.md): off; judged in the matter world first
+        wants: crate::wants::WantsParams::default(),
     }
 }
 

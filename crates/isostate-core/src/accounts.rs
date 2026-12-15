@@ -1168,6 +1168,22 @@ pub fn note_month(st: &mut State, C: &Content, P: &Params, m: &Month) {
             }
         }
     }
+    // ---- the houses' owners' building work (docs/rules/wants.md): dwellings,
+    // booked as investment, as a works' building is; what the owners are paid
+    // out of rent comes into the books as town rent (`Month::urban_pay`)
+    if let Some(l) = lg.line((Buyer::Houses, Trade::Plant)) {
+        for (r, &t) in l.town.iter().enumerate() {
+            let mut pay = 0.0;
+            for j in 0..l.got.cols {
+                let (g, got) = (l.good(j), l.got[(r, j)]);
+                if got != 0.0 {
+                    a.goods[(t * G + g) * KG + G_BUILD] += got;
+                    pay += got * p[(t, g)];
+                }
+            }
+            a.towns[t * KT + T_INVEST] += pay;
+        }
+    }
 
     // ---- households, landlords and families; the markets
     // (each good's decay as econ::step_month takes it: the content's, and all that is left of a good that does
