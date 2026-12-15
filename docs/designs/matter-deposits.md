@@ -223,7 +223,7 @@ iron ores; then a second reading of the sixteen types the 1993 grade-tonnage dat
   The sixteen types' typical tonnage and chief grade from the 1993 data and, for two, from Bulletin 1693's own figures.
 - **What changed.** The coals hold 2.1 times the carbon they held, and more of it lies shallow: bituminous coal's top
   100 m held 0.08 of its carbon and now holds 0.29. Lignite and sub-bituminous coal reach to 500 m, anthracite to 1,200.
-  Banded iron is now the taconite, at 27 per cent iron where it was 36.5. Fifteen types' grades or tonnages moved.
+  Banded iron is now the taconite, at 27 per cent iron where it was 36.5; fourteen types' grades or tonnages moved.
 - **What it does.** Very little to coal's lines. With every switch on, coal's hours a tonne along the chain in 1900 fall
   from 5.61 to 5.17 (the United States's bituminous coal took 2.96), and the deepest coal worked from 1750 to 1800 is now
   the top band, not 125 m. Coal's share of energy is untouched, and that is the finding: from 1860 matter burns oil
@@ -438,3 +438,59 @@ switch off, so every move below is the iron ores' and the 1993 types'):
 - **the balance's shortfall** keeps its size (3.7e-3); 2030's small shortfall in unconformity uranium's typical ore at
   350 m is gone with that ore's new grade, and 2050's in rare-metal pegmatite stays;
 - **the swings**: oil's share in 2010 swings from 0.004 to 0.010 and back, where it swung to 0.009.
+
+## The crust a third time, and area 22
+
+`crust_planets --seeds 1-8 --calibrate` on the table above moved the k of exactly the five types whose `depth_m` or
+`share` changed: lignite 8.88e-3 to 6.19e-2, sub-bituminous coal 2.83e-3 to 1.02e-2, bituminous coal 1.35e-3 to
+2.22e-3, anthracite 2.37e-3 to 5.80e-4, oolitic ironstone 7.84e-4 to 9.10e-4. Every other type's k held to its six
+printed figures, the grades' changes included. Area 22's land file was made again with it (main's merge moved
+nothing of the globe's).
+
+A played area reads no `depth_share`: its split by band is the globe's, so on area 22 bituminous coal keeps its
+split (0.07, 0.42, 0.51) and only the coals' sums, and the low ranks' deeper ranges, move. Area 22, before / after:
+
+- **the endowment**, t of carbon: lignite 1.5e8 / 1.3e9, sub-bituminous 1.5e8 / 6.7e8, bituminous 4.3e8 / 7.1e8,
+  anthracite 1.7e8 / 4.1e7; oolitic ironstone's iron 2.0e7 / 4.8e7; banded iron's and the coal measures' ironstone's
+  iron unchanged;
+- **coal's hours a tonne along the chain**, every switch on: 6.79 / 6.54 in 1800, 5.30 / 5.11 in 1900, 4.44 / 4.34 in
+  1950; the deepest coal worked is the top band from 1750 to 1800 (was 125 m) and 850 m from 1880 (was 1,000);
+- **coal's share of all energy**, every switch on: 0.348 / 0.347 in 1870 and 0.087 / 0.088 in 1900 (England and
+  Wales 0.94 and 0.95); every switch off, 0.295 / 0.298 in 1900. Area 22 lays no gas within reach, and oil alone takes
+  0.38 of energy in 1870 and 0.60 in 1900, before and after alike; the coals move it not at all;
+- **iron and steel a head**, every switch on: 9.00 / 9.01 kg in 1900, 27.7 / 25.4 in 1950, 277 / 282 in 2000;
+- **2050 is Infeasible** in the check's programme before and after (`history lp`, every switch off), and the run's
+  2050 is broken in both, coal's chain hours above 1e15 with every switch off. This half does not move it: the
+  shortfall is not in coal or iron.
+- with every switch off, `mended --quick`: the balance's shortfall 7.6e-4 / 4.5e-5; iron and steel a head in 2000
+  72.6 / 71.9; energy as history counts it in 1900 26.35 / 26.09 GJ a head; the rest in the third figure or less.
+
+## Checks, with every switch on
+
+On both regions, after: atoms to 2.8e-14 mol, books to 1.1e-13, no price NaN, no good unmet, as before. The rounds
+still reach their cap of 150 in some decades from 1870, as before. With every switch on the balance now falls short
+by a whole unit in one decade on each region (Li₂O in 1980 on the generic endowment, in 2030 on area 22, a good
+nobody asks for); before, the same kind of shortfall stood with the reach off in 1960. The history run with every
+switch on takes 27 to 53 s of processor time before and 30 to 45 s after, three runs each on a busy machine: no change
+that the noise lets through.
+
+`cargo test --profile work -p isostate-matter` passes. `tests/bench.rs` pins the old market rule's numbers on the
+table's first four types, three of which took new grades: the menu it builds fell from 302 goods to 281, so its
+numbers were pinned again, as they were for chalcopyrite's selenium on 14 December. The rule's code did not change.
+
+## Left for later
+
+- **Coal's share of energy from 1860** is oil's and gas's, not coal's: matter's cheapest fuel from 1860 is oil and
+  gas from the top bands, burnt raw for heat. The refinery, and what crude was for in 1870, is the piece that would
+  move it; a source for oil and gas by depth before working is the other.
+- **Coal's hours** stay 1.7 times the United States's in 1900 and many times it after 1950, with every switch on; the
+  coals' depths are not the cause.
+- **Oolitic ironstone's share** is unread and is taken as a share of the crust within its range, so its wider range
+  holds 2.5 times the iron. A source for the minette's resource would settle it.
+- The coals' split by rank is the United States's, applied to the world's coal; the lignites' ash in the 1976
+  analysis is, by its own note, too high.
+- The world's coal resources (Averitt's table 9) count coal in place in 1974, the deep coal least known; a later world
+  survey (the World Energy Council's) was not read.
+- `open_check` sets porphyry copper and podiform chromite against sets other than those read, and counts the
+  transcriptions as agreement; telling it which set a type reads, and marking cells written from the snapshot, is
+  `open_check`'s own piece.
