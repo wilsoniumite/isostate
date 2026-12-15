@@ -2,7 +2,9 @@
 //! year's menu keeps its atoms, products included, and its books to 1e-9; its prices are the same to the
 //! bit at one thread and at four; and every row of work or draught is counted as the source its maker
 //! names. No whole history run: the run's own checks are `examples/mended.rs`'s. Every test here plays
-//! with the switches it names and every other off.
+//! with the switches it names and every other off. Every test here is set aside since 15 December 2026 (`#[ignore]`,
+//! with its reason; the crate's README, "Matter's own dynamics"): every switch on together was matter-mended's run,
+//! which is no longer read against history; each switch's own file still checks it alone.
 
 use std::collections::BTreeSet;
 
@@ -25,6 +27,7 @@ fn earth_with(s: &Settings) -> worlds::Setup {
 }
 
 #[test]
+#[ignore = "matter's own history run is no longer read against history since 15 December 2026: the game engine computes with matter's compiled content; see docs/designs/matter-route.md"]
 fn every_row_of_work_or_draught_has_the_source_its_maker_names() {
     for s in [Settings::default(), all_on()] {
         let e = earth_with(&s);
@@ -50,6 +53,7 @@ fn every_row_of_work_or_draught_has_the_source_its_maker_names() {
 }
 
 #[test]
+#[ignore = "matter's own history run is no longer read against history since 15 December 2026: the game engine computes with matter's compiled content; see docs/designs/matter-route.md"]
 fn with_every_switch_on_a_step_keeps_its_atoms_and_its_books() {
     let s = all_on();
     let e = earth_with(&s);
@@ -80,6 +84,7 @@ fn with_every_switch_on_a_step_keeps_its_atoms_and_its_books() {
 }
 
 #[test]
+#[ignore = "matter's own history run is no longer read against history since 15 December 2026: the game engine computes with matter's compiled content; see docs/designs/matter-route.md"]
 fn with_every_switch_on_a_step_s_prices_are_bit_identical_at_any_thread_count() {
     let run = |threads: usize| {
         let pool = rayon::ThreadPoolBuilder::new().num_threads(threads).build().unwrap();
@@ -102,6 +107,7 @@ fn with_every_switch_on_a_step_s_prices_are_bit_identical_at_any_thread_count() 
 }
 
 #[test]
+#[ignore = "matter's own history run is no longer read against history since 15 December 2026: the game engine computes with matter's compiled content; see docs/designs/matter-route.md"]
 fn the_switches_named_here_are_the_route_s() {
     let s = all_on();
     let want = EraSettings { hand: true, tasks: true, plant: true, carting: true, back: true, reach: true, drilling: true, tending: false, rungs: false, warmth: false, warmth_end: 0.0, warmth_air: false, farms: false, coalprep: false, r: 0.06 };
