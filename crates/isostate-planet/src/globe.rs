@@ -379,11 +379,19 @@ pub const FORMAT: u32 = 2;
 /// four planets' regions (`globeland::PLANETS_KEPT`). Each is some 15 MB.
 pub const GLOBES_KEPT: usize = 4;
 
+/// The key of this file's code, taken when the view is built (`build.rs`):
+/// a globe kept by other code has another name and is made again.
+pub const VIEW_KEY: &str = env!("ISOSTATE_GLOBE_VIEW_KEY");
+
 /// The file a planet's globe is kept in: beside its regions in the game's
 /// folder of planets, under the planet's own name (`globeland::planet_name`),
-/// which holds its number, every setting and the game's version.
+/// which holds its number, every setting and a key of the code that makes the
+/// planet, and then the key of this file's code (`VIEW_KEY`), which makes
+/// the globe from the planet: `planet-7-6511a2f36732a5f0-0123456789abcdef.globe`.
+/// Neither holds the game's version, so a new version keeps every globe
+/// whose making did not change.
 pub fn path(dir: &Path, planet: &str) -> PathBuf {
-    dir.join(format!("{planet}.globe"))
+    dir.join(format!("{planet}-{VIEW_KEY}.globe"))
 }
 
 struct Out(Vec<u8>);
@@ -640,6 +648,27 @@ pub fn prune(dir: &Path, n: usize) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A kept globe is made by this file and the globe crate alone, so that
+    /// its name's two keys (`path`) cover all its making: the file reaches
+    /// nothing else of the view (`crate::`), and no method of the view's is
+    /// written on its types elsewhere.
+    #[test]
+    fn a_kept_globe_is_made_by_this_file_alone() {
+        let text = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/globe.rs")).unwrap();
+        let code = text.split("#[cfg(test)]").next().unwrap();
+        let code: String = code.lines().filter(|l| !l.trim_start().starts_with("//")).collect::<Vec<_>>().join("\n");
+        assert!(!code.contains("crate::") && !code.contains("super::"), "globe.rs reaches the view outside itself, which the globe's key does not read");
+        for other in ["lib.rs", "layers.rs", "mesh.rs", "shots.rs", "ui.rs", "main.rs"] {
+            let t = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src").join(other)).unwrap_or_default();
+            for ty in ["Globe", "Film"] {
+                assert!(!t.contains(&format!("impl {ty} {{")) && !t.contains(&format!("for {ty} {{")), "{other} writes methods of {ty}, which the globe's key does not read");
+            }
+        }
+        let p = path(std::path::Path::new("planets"), "planet-7-0011223344556677");
+        assert_eq!(p.file_name().unwrap().to_string_lossy(), format!("planet-7-0011223344556677-{VIEW_KEY}.globe"));
+        assert_eq!(VIEW_KEY.len(), 16);
+    }
 
     #[test]
     fn a_point_is_found_on_its_own_face_at_its_own_place() {
