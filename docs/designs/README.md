@@ -157,6 +157,11 @@ partly. Each says at its head what it is for and where it stands.
   `matter-discovery.md` reads how much oil and gas was found for each foot drilled,
   1859 to 2000, sets matter's region against what America knew of, and checks by
   hand whether a rule of discovery would move the energy mix (priced, no).
+- `prospecting.md`: how the island comes to know its ground, written 15 December
+  2026 before any code: what the world holds against what the island has seen;
+  charting, workings, cuttings and boring; the search chosen by the economy and
+  slowed by causes (a reason to look, reach, sight, being there); matter as
+  content only; stages S0 to S4, each landing switched off.
 - `ground-look.md`: the ground's look across every biome, parked on
   14 December 2026 at Stella's word: a ground lab's four rules for painting the
   ground from a place's climate (on branch `night/ground-lab`), its pictures on
