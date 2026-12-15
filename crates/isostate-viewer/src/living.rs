@@ -233,6 +233,12 @@ pub enum Cover {
     /// the grey mud the tides cover and leave twice a day: the open ground of a tidal place's
     /// shore and wet ground (`Place::tides`), and the mangroves' floor (`Habit::Mangrove`)
     Mud,
+    /// a reed bed's own, where the reeds and the cattails stand (`bed`): their culms green
+    /// through the summer, and their dead stems standing pale as straw through the winter
+    Reeds,
+    /// a salt marsh's glassworts, where they stand (`bed`): their shoots a fresh yellow-green
+    /// through the summer, and crimson out of it
+    Glasswort,
 }
 
 impl Cover {
@@ -254,6 +260,8 @@ impl Cover {
         Cover::Ice,
         Cover::Rock,
         Cover::Mud,
+        Cover::Reeds,
+        Cover::Glasswort,
     ];
 
     pub fn index(self) -> usize {
@@ -280,12 +288,14 @@ impl Cover {
             Cover::Ice => "ice",
             Cover::Rock => "rock",
             Cover::Mud => "mud",
+            Cover::Reeds => "reed bed",
+            Cover::Glasswort => "glasswort",
         }
     }
 }
 
 /// How many covers there are (`Cover`).
-pub const COVERS: usize = 17;
+pub const COVERS: usize = 19;
 
 /// The most flowers of the ground a place's year has (`Catalogue::flowers_of`), as the ground's
 /// field has room for (conditions.rs `FLOWER`): a spring's, a summer's and a late summer's, or the
@@ -451,6 +461,20 @@ pub fn habit(form: Form) -> Habit {
         // over its grass, as the corkwood
         Form::Cattail | Form::Bushwillow => Habit::Open,
         Form::Sundari | Form::Keora | Form::Baen | Form::Gewa | Form::Golpata | Form::Hental | Form::Goran => Habit::Mangrove,
+    }
+}
+
+/// The cover a plant's own beds give the ground where it stands, in place of the ground's own
+/// there (`Catalogue::covering`; Considering 8 of Lexi's lists of 14 December 2026, "the reeds'
+/// straw through the winter and the glassworts' crimson, where today they stand on the ground's
+/// own marsh colours"): the reeds' and the cattails' a reed bed's (`Cover::Reeds`), the
+/// glassworts' their own (`Cover::Glasswort`); none for the rest, the sedges' and the papyrus'
+/// among them, whose ground is the fen's own.
+pub fn bed(form: Form) -> Option<Cover> {
+    match form {
+        Form::Reed | Form::Cattail => Some(Cover::Reeds),
+        Form::Glasswort => Some(Cover::Glasswort),
+        _ => None,
     }
 }
 
@@ -3159,7 +3183,11 @@ impl Catalogue {
     ///   shore the open ground's grass, and its banks cut to bare earth where a month's rain
     ///   comes to 150 to 300 mm; where the tides come (`Place::tides`), the shore and the wet
     ///   ground mud, under the mangroves and between them, as the mangroves' floor is wherever
-    ///   they stand; moist ground with `DAMP` of it the darker growth of the hollows;
+    ///   they stand; moist ground with `DAMP` of it the darker growth of the hollows; and on any
+    ///   kind of ground, first, the reed beds and the glassworts' as far as the reeds, the cattails
+    ///   and the glassworts stand there (`bed`, each its share of the ground's plants, as much of
+    ///   the open ground as there is), so that a fen's reed beds are straw through the winter and a
+    ///   salt marsh's glassworts crimson, where they stood on the fen's own colours;
     /// - on the ground a river waters the year round (`watered`), no drought: never too dry for a
     ///   cover, a dry season's grass or a brown litter, so that it rests only for the cold, as the
     ///   shader has it (terrain.wesl `g_watered`), and where no month is cold, as at Cairo, is
@@ -3208,9 +3236,13 @@ impl Catalogue {
                 green[cover.index()] += g;
                 rest[cover.index()] += r;
             };
-            // the plants' floors
+            // the plants' floors, and their beds
             let (mut deciduous, mut conifer, mut evergreen, mut heath, mut mangrove) = (0.0, 0.0, 0.0, 0.0, 0.0);
+            let mut beds = [0.0f32; COVERS];
             for (p, s) in self.plants.iter().zip(self.shares_on(&c, site)) {
+                if let Some(b) = bed(p.form) {
+                    beds[b.index()] += s;
+                }
                 match habit(p.form) {
                     Habit::Deciduous => deciduous += s,
                     Habit::Conifer => conifer += s,
@@ -3230,8 +3262,15 @@ impl Catalogue {
             add(Cover::Woodland, 0.0, evergreen * shed);
             // (the mangroves stand in the tide's mud, all of their floor whatever the ground)
             add(Cover::Mud, mangrove, mangrove);
-            // the open ground
+            // the open ground: the reeds' and the glassworts' beds as far as they stand on it, and
+            // the rest
             let open = (1.0 - deciduous - conifer - evergreen - heath - mangrove).max(0.0);
+            let bedded: f32 = beds.iter().sum();
+            let of_open = if bedded > open { open / bedded } else { 1.0 };
+            for (i, &b) in beds.iter().enumerate() {
+                add(Cover::ALL[i], b * of_open, b * of_open);
+            }
+            let open = open - bedded.min(open);
             let mut grass = open;
             match site {
                 // the tides' shore and wet ground, mud they cover and leave twice a day
@@ -5608,6 +5647,38 @@ mod tests {
         assert!(g(&desert, Site::Fresh, Cover::EarthPale) > 0.5, "{:?}", desert[Site::Fresh.index()]);
         let tundra = cover("Utqiagvik");
         assert!(g(&tundra, Site::Fresh, Cover::Tundra) + g(&tundra, Site::Fresh, Cover::Heath) > 0.5, "{:?}", tundra[Site::Fresh.index()]);
+    }
+
+    /// A reed bed's and a salt marsh's own colours (Considering 8 of Lexi's lists of 14 December
+    /// 2026): on every kind of ground at every place, the reeds' and the cattails' share of its
+    /// slots is its reed bed, and the glassworts' its glassworts', the same as it grows and as it
+    /// rests (to a float's last bit, each set of covers summed to one on its own), as much of the open ground as there is (`bed`); and none where none of them stands.
+    /// The Tarim's reed marsh is still mostly fen, a quarter reed bed and a little glasswort, where
+    /// it was all fen; the High Coast's mires keep their mire.
+    #[test]
+    fn the_reeds_and_the_glassworts_lie_in_beds_of_their_own() {
+        let cat = Catalogue::standard();
+        for place in &cat.places {
+            let c = place.climate();
+            for (&site, cover) in Site::ALL.iter().zip(cat.covering(place)) {
+                let mut beds = [0.0f32; COVERS];
+                for (p, s) in cat.plants.iter().zip(cat.shares_on(&c, site)) {
+                    if let Some(b) = bed(p.form) {
+                        beds[b.index()] += s;
+                    }
+                }
+                for b in [Cover::Reeds, Cover::Glasswort] {
+                    let (g, r, of) = (cover.green[b.index()], cover.rest[b.index()], beds[b.index()]);
+                    assert!((g - r).abs() < 1e-5 && g <= of + 1e-5 && (of > 0.0 || g == 0.0), "{} {site:?} {b:?}: {g} {r} of {of}", place.name);
+                }
+            }
+        }
+        let cover = |name: &str| cat.covering(cat.place(name).unwrap());
+        let tarim = cover("Tarim")[Site::Wet.index()].clone();
+        let g = |cover: Cover| tarim.green[cover.index()];
+        assert!(g(Cover::Fen) > 0.5 && g(Cover::Reeds) > 0.15 && g(Cover::Glasswort) > 0.02, "{tarim:?}");
+        let orn = cover("Örnsköldsvik")[Site::Wet.index()].clone();
+        assert!(orn.green[Cover::Mire.index()] > 0.4 && orn.green[Cover::Reeds.index()] > 0.1, "{orn:?}");
     }
 
     /// A place's year has its flowers of the seasons (the missing biota's seventh, 12 December

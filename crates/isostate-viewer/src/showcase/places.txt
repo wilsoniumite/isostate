@@ -47,11 +47,11 @@ each kind of ground: what covers it as it grows, and of every hundred slots how 
     pine 71, spruce 17, bracken 6
   fresh (43%): moss 67%, meadow 20%, woodland 11%, heath 2%; greening with the broadleaves 0.11, the flowers 0.62 0.06 0.13 0.12
     spruce 59, pine 12, birch 9
-  moist (10%): moss 52%, damp 35%, woodland 7%, meadow 6%; greening with the broadleaves 0.07, the flowers 0.41 0.00 0.01 0.03
+  moist (10%): moss 52%, damp 35%, woodland 7%, meadow 4%, reed bed 1%; greening with the broadleaves 0.07, the flowers 0.41 0.00 0.01 0.02
     spruce 79, birch 7, pine 7, tussock sedges 6; under the trees: male and lady ferns 74
-  wet (2%): mire 74%, heath 8%, moss 8%, woodland 8%, fen 2%; greening with the broadleaves 0.08, the flowers 0.00 0.00 0.00 0.00
+  wet (2%): mire 51%, reed bed 24%, heath 8%, moss 8%, woodland 8%, fen 2%; greening with the broadleaves 0.08, the flowers 0.00 0.00 0.00 0.00
     pine 19, birch 17, common reed 16, tussock sedges 10, cattails 9, spruce 8, bog shrubs 8, grey and goat willows 6; under the trees: male and lady ferns 3
-  shore (2%): meadow 60%, moss 25%, woodland 15%; greening with the broadleaves 0.15, the flowers 0.00 0.00 0.00 0.00
+  shore (2%): meadow 47%, moss 25%, woodland 15%, reed bed 12%; greening with the broadleaves 0.15, the flowers 0.00 0.00 0.00 0.00
     spruce 39, pine 18, common reed 14, grey alder 14, birch 12; under the trees: male and lady ferns 14
 
 == Coalbrookdale
@@ -109,11 +109,11 @@ each kind of ground: what covers it as it grows, and of every hundred slots how 
     ash 37, oak 25, beech 8, birch 7, heather 6, yew 6, bracken 6; under the trees: hazel 21, holly 4
   fresh (40%): woodland 91%, meadow 7%, heath 1%, moss 1%; greening with the broadleaves 0.91, the flowers 0.85 0.74 0.05 0.04
     oak 52, beech 19, ash 13, birch 8; under the trees: hazel 44, holly 5
-  moist (12%): woodland 59%, damp 35%, meadow 6%; greening with the broadleaves 0.59, the flowers 0.85 0.41 0.01 0.04
+  moist (12%): woodland 59%, damp 35%, meadow 4%, reed bed 1%; greening with the broadleaves 0.59, the flowers 0.85 0.41 0.01 0.03
     ash 42, oak 21, birch 11, beech 9, alder 9, tussock sedges 6; under the trees: male and lady ferns 45, hazel 37
-  wet (1%): fen 60%, mire 20%, woodland 17%, heath 4%; greening with the broadleaves 0.17, the flowers 0.00 0.00 0.00 0.00
+  wet (1%): fen 42%, reed bed 24%, woodland 17%, mire 14%, heath 4%; greening with the broadleaves 0.17, the flowers 0.00 0.00 0.00 0.00
     alder 21, common reed 17, willow 15, birch 14, tussock sedges 10, cattails 10, grey and goat willows 6; under the trees: male and lady ferns 3
-  shore (3%): meadow 59%, woodland 39%, heath 2%, moss 1%; greening with the broadleaves 0.39, the flowers 0.00 0.00 0.00 0.00
+  shore (3%): meadow 47%, woodland 39%, reed bed 12%, heath 2%, moss 1%; greening with the broadleaves 0.39, the flowers 0.00 0.00 0.00 0.00
     alder 33, willow 20, common reed 14, ash 9, birch 9, oak 6, grey and goat willows 6; under the trees: male and lady ferns 14, hazel 2
 
 == Ouro Preto
@@ -211,11 +211,11 @@ each kind of ground: what covers it as it grows, and of every hundred slots how 
     oak and hickory 59, red maple and black cherry 24, bracken 8; under the trees: rosebay and mountain laurel 23
   fresh (54%): woodland 90%, meadow 10%; greening with the broadleaves 0.90, the flowers 0.63 0.06 0.06 0.06
     oak and hickory 33, red maple and black cherry 24, sugar maple and beech 18, tulip tree 15
-  moist (6%): woodland 54%, damp 35%, moss 7%, meadow 5%; greening with the broadleaves 0.54, the flowers 0.48 0.01 0.02 0.01
+  moist (6%): woodland 54%, damp 35%, moss 7%, meadow 4%, reed bed 1%; greening with the broadleaves 0.54, the flowers 0.48 0.01 0.02 0.01
     sugar maple and beech 37, tulip tree 27, red maple and black cherry 12, hemlock 11, oak and hickory 8, tussock sedges 6; under the trees: rosebay and mountain laurel 56, christmas, cinnamon and ostrich ferns 30
-  wet (0%): fen 84%, woodland 16%; greening with the broadleaves 0.16, the flowers 0.00 0.00 0.00 0.00
+  wet (0%): fen 64%, reed bed 20%, woodland 16%; greening with the broadleaves 0.16, the flowers 0.00 0.00 0.00 0.00
     red maple and black cherry 15, silver maple and box-elder 14, american reed 11, tussock sedges 10, black willow 10, cattails 10, pussy, bebb and sandbar willows 9, sycamore and cottonwood 5; under the trees: christmas, cinnamon and ostrich ferns 3
-  shore (3%): meadow 59%, woodland 41%; greening with the broadleaves 0.41, the flowers 0.00 0.00 0.00 0.00
+  shore (3%): meadow 50%, woodland 41%, reed bed 9%; greening with the broadleaves 0.41, the flowers 0.00 0.00 0.00 0.00
     silver maple and box-elder 37, sycamore and cottonwood 28, black willow 12, american reed 9, pussy, bebb and sandbar willows 8; under the trees: christmas, cinnamon and ostrich ferns 13, rosebay and mountain laurel 11
 
 == Ballarat
@@ -262,11 +262,11 @@ each kind of ground: what covers it as it grows, and of every hundred slots how 
     messmate and scentbark 17, southern bracken 15, epacrids 13, peppermints 11, silver and black wattle 7, sheoaks 4
   fresh (63%): meadow 68%, dry grass 18%, forest 9%, heath 5%; greening with the broadleaves 0.00, the flower 0.80
     manna gum and candlebark 6, epacrids 5, messmate and scentbark 4, peppermints 3, swamp gum and yarra gum 3, silver and black wattle 3, blackwood 1
-  moist (7%): meadow 36%, damp 35%, forest 17%, dry grass 9%, woodland 2%, heath 1%; greening with the broadleaves 0.02, the flower 0.30
+  moist (7%): damp 35%, meadow 35%, forest 17%, dry grass 9%, woodland 2%, reed bed 2%, heath 1%; greening with the broadleaves 0.02, the flower 0.30
     manna gum and candlebark 21, messmate and scentbark 10, blackwood 10, swamp gum and yarra gum 10, peppermints 9, silver and black wattle 7, tussock sedges 6; under the trees: hard and shield ferns 8
-  wet (1%): fen 99%, forest 1%; greening with the broadleaves 0.00, the flower 0.00
+  wet (1%): fen 74%, reed bed 26%, forest 1%; greening with the broadleaves 0.00, the flower 0.00
     common reed 18, tussock sedges 11, bulrushes 10, swamp gum and yarra gum 6
-  shore (2%): meadow 73%, dry grass 19%, woodland 5%, forest 4%; greening with the broadleaves 0.05, the flower 0.00
+  shore (2%): meadow 62%, dry grass 16%, reed bed 13%, woodland 5%, forest 4%; greening with the broadleaves 0.05, the flower 0.00
     common reed 13, manna gum and candlebark 13, swamp gum and yarra gum 9, southern bracken 9, blackwood 7, tussock sedges 4, silver and black wattle 4; under the trees: hard and shield ferns 1
 
 == Sundarbans
@@ -339,11 +339,11 @@ each kind of ground: what covers it as it grows, and of every hundred slots how 
     saltbush and creosote 15
   fresh (38%): pale earth 100%; greening with the broadleaves 0.00
     saltbush and creosote 15
-  moist (41%): meadow 65%, damp 35%; greening with the broadleaves 0.00
+  moist (41%): meadow 64%, damp 35%, reed bed 1%; greening with the broadleaves 0.00
     date palm 10, sunt 4, common reed 2, tamarisk 2
-  wet (0%): fen 98%, woodland 2%; greening with the broadleaves 0.02
+  wet (0%): fen 83%, reed bed 15%, woodland 2%; greening with the broadleaves 0.02
     common reed 15, safsaf willow 6, tamarisk 5, date palm 2
-  shore (1%): meadow 98%, woodland 2%; greening with the broadleaves 0.02
+  shore (1%): meadow 86%, reed bed 12%, woodland 2%; greening with the broadleaves 0.02
     common reed 12, tamarisk 8, date palm 7, sunt 5, safsaf willow 4
 
 == Serengeti
@@ -514,11 +514,11 @@ each kind of ground: what covers it as it grows, and of every hundred slots how 
     halimium and rosemary 36, mediterranean pine 6, lentisk 5, Mediterranean joint-firs 4, phoenician juniper 3
   fresh (38%): dry grass 45%, moss 35%, heath 20%; greening with the broadleaves 0.00, the flowers 0.25 0.23 0.20 0.16
     mediterranean pine 32, halimium and rosemary 20, lentisk 11, phoenician juniper 5, olive and holm oak 4
-  moist (10%): dry grass 46%, damp 35%, heath 16%, moss 3%; greening with the broadleaves 0.00, the flowers 0.05 0.00 0.09 0.00
+  moist (10%): dry grass 44%, damp 35%, heath 16%, moss 3%, reed bed 1%; greening with the broadleaves 0.00, the flowers 0.05 0.00 0.09 0.00
     heath and gorse 23, lentisk 19, cork oak 11, tussock sedges 5, olive and holm oak 5, mediterranean pine 5, halimium and rosemary 4
-  wet (41%): fen 100%; greening with the broadleaves 0.00, the flowers 0.00 0.00 0.00 0.00
+  wet (41%): fen 73%, reed bed 24%, glasswort 3%; greening with the broadleaves 0.00, the flowers 0.00 0.00 0.00 0.00
     common reed 15, tussock sedges 9, cattails 8, glasswort 3, african tamarisk 2
-  shore (2%): dry grass 97%, heath 2%, moss 1%; greening with the broadleaves 0.00, the flowers 0.00 0.00 0.00 0.00
+  shore (2%): dry grass 68%, glasswort 17%, reed bed 12%, heath 2%, moss 1%; greening with the broadleaves 0.00, the flowers 0.00 0.00 0.00 0.00
     glasswort 19, common reed 14, african tamarisk 5, tussock sedges 4
 
 == Hustai
@@ -565,11 +565,11 @@ each kind of ground: what covers it as it grows, and of every hundred slots how 
     fringed sagewort 14, joint-firs 6, caragana and spiraea 6
   fresh (2%): woodland 55%, meadow 44%, dry grass 1%; greening with the broadleaves 0.55, the flowers 0.10 0.14
     asian white birch 61
-  moist (17%): meadow 61%, damp 35%, woodland 2%, dry grass 2%; greening with the broadleaves 0.02, the flowers 0.15 0.00
+  moist (17%): meadow 59%, damp 35%, woodland 2%, dry grass 2%, reed bed 1%; greening with the broadleaves 0.02, the flowers 0.15 0.00
     tussock sedges 5, siberian elm 3, siberian willows 3, caragana and spiraea 3, common reed 2, fringed sagewort 2, laurel poplar 1
-  wet (0%): mire 65%, fen 32%, woodland 3%; greening with the broadleaves 0.03, the flowers 0.00 0.00
+  wet (0%): mire 49%, fen 24%, reed bed 24%, woodland 3%; greening with the broadleaves 0.03, the flowers 0.00 0.00
     common reed 15, siberian willows 10, tussock sedges 9, cattails 9
-  shore (1%): meadow 79%, woodland 19%, dry grass 3%; greening with the broadleaves 0.19, the flowers 0.00 0.00
+  shore (1%): meadow 67%, woodland 19%, reed bed 12%, dry grass 2%; greening with the broadleaves 0.19, the flowers 0.00 0.00
     siberian willows 29, common reed 12, laurel poplar 8, siberian elm 4, tussock sedges 4
 
 == Svalbard
@@ -656,11 +656,11 @@ each kind of ground: what covers it as it grows, and of every hundred slots how 
     reaumuria 18, joint-firs 6, saxaul 4, calligonum 4, camelthorn 3, nitre bush and saltworts 2
   fresh (60%): grey earth 94%, pale earth 6%; greening with the broadleaves 0.00, the flowers 0.00 0.20 0.00
     camelthorn 14, reaumuria 9, nitre bush and saltworts 6, saltcedar 6, saxaul 6
-  moist (22%): meadow 40%, damp 35%, woodland 25%; greening with the broadleaves 0.25, the flowers 0.50 0.00 0.50
+  moist (22%): meadow 37%, damp 35%, woodland 25%, reed bed 1%, glasswort 1%; greening with the broadleaves 0.25, the flowers 0.50 0.00 0.50
     desert poplar 44, saltcedar 8, licorice and salt tree 5
-  wet (0%): fen 99%, woodland 1%; greening with the broadleaves 0.01, the flowers 0.10 0.00 0.30
+  wet (0%): fen 69%, reed bed 24%, glasswort 6%, woodland 1%; greening with the broadleaves 0.01, the flowers 0.10 0.00 0.30
     common reed 15, cattails 9, saltcedar 7, salt-flat glassworts 6, desert poplar 4
-  shore (1%): meadow 92%, woodland 8%; greening with the broadleaves 0.08, the flowers 0.05 0.00 0.40
+  shore (1%): meadow 71%, reed bed 12%, glasswort 9%, woodland 8%; greening with the broadleaves 0.08, the flowers 0.05 0.00 0.40
     saltcedar 18, desert poplar 16, common reed 12, salt-flat glassworts 9, russian olive 3
 
 == Tadoba

@@ -299,17 +299,18 @@ const FIELD_PICKS: i32 = 37;
 const FIELD_ROCK: i32 = 49;
 // How many covers there are, and the woods' floor's and the bare rock's places
 // among them (living.rs `Cover`).
-const COVERS: i32 = 17;
+const COVERS: i32 = 19;
 const COVER_WOODLAND: i32 = 3;
 const COVER_ROCK: i32 = 15;
 // The covers laid by where the plants stand (`laid_by`, `floor_tex`), a bit to
 // each by its number: the plants' floors (a broadleaf wood's, an evergreen
 // forest's and a conifer wood's), and the open ground's (its grasses, the
-// tundra's, the mire and the fen, the bare earths and the bare rock). The rest,
+// tundra's, the mire and the fen, the bare earths, the bare rock, and the reed
+// beds and the glassworts'). The rest,
 // the heath, the hollows' damp growth, the ice and the tides' mud, are neither
 // (conditions.rs `laid_by`).
 const COVERS_FLOOR: u32 = 56u;
-const COVERS_OPEN: u32 = 48519u;
+const COVERS_OPEN: u32 = 441735u;
 // How much of the ground a flower's heads cover where it carpets all of it in
 // the heart of its weeks (`flower_drifts`): its heads cover this much of the
 // ground by its share of it there, each in its own colour. The look's, for

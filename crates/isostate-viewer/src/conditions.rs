@@ -584,15 +584,15 @@ pub fn picks(c: &crate::living::Covering) -> ([usize; SLOTS], [f32; SLOTS], [f32
 /// is the woods' floor and how far the open ground, over their means) a cover is laid by where a
 /// blob is painted in it (terrain.wesl `laid_by`, `COVERS_FLOOR`, `COVERS_OPEN`): the plants'
 /// floors by the first (a broadleaf wood's, an evergreen forest's and a conifer wood's), the open
-/// ground's by the second (its grasses, the tundra's, the mire and the fen, the bare earths and the
-/// bare rock), and none the rest, which no tree's floor nor gap makes (the heath, the hollows'
+/// ground's by the second (its grasses, the tundra's, the mire and the fen, the bare earths, the
+/// bare rock, and the reed beds and the glassworts'), and none the rest, which no tree's floor nor gap makes (the heath, the hollows'
 /// damp growth, the ice and the tides' mud).
 #[cfg_attr(not(test), allow(dead_code))]
 pub fn laid_by(cover: Cover) -> Option<usize> {
     match cover {
         Cover::Woodland | Cover::Forest | Cover::Moss => Some(0),
         Cover::Heath | Cover::Damp | Cover::Ice | Cover::Mud => None,
-        Cover::Meadow | Cover::DryGrass | Cover::Tundra | Cover::Mire | Cover::Fen | Cover::EarthGrey | Cover::EarthPale | Cover::EarthBrown | Cover::EarthRed | Cover::Rock => Some(1),
+        Cover::Meadow | Cover::DryGrass | Cover::Tundra | Cover::Mire | Cover::Fen | Cover::EarthGrey | Cover::EarthPale | Cover::EarthBrown | Cover::EarthRed | Cover::Rock | Cover::Reeds | Cover::Glasswort => Some(1),
     }
 }
 
@@ -1163,7 +1163,9 @@ mod tests {
         let [g, r] = colour("Örnsköldsvik", Site::Fresh);
         near(g, "#5a7e40", 0.07);
         near(r, "#7c6b4a", 0.07);
-        near(colour("Örnsköldsvik", Site::Wet)[1], "#b67d4c", 0.08);
+        // (its mire at rest a little paler for the straw of its reed beds, a quarter of it since
+        // round 157)
+        near(colour("Örnsköldsvik", Site::Wet)[1], "#b67d4c", 0.09);
         near(colour("Örnsköldsvik", Site::Rock)[0], "#7e7b73", 0.08);
         // the Severn: its woods' floor
         let [g, r] = colour("Coalbrookdale", Site::Fresh);

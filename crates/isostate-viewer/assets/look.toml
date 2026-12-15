@@ -234,6 +234,18 @@ ice_rest = "#cfe0ea"
 # band the tides cover and the channels' shallow beds (terrain.wesl), and the
 # mangroves' floor wherever they stand
 mud = "#58584a"
+# a reed bed's own, where the reeds and the cattails stand (living.rs `bed`;
+# Considering 8 of Lexi's lists of 14 December 2026): their culms a grey-green
+# through the summer, a little yellower than the fen's, and their dead stems
+# standing pale as straw through the winter, paler than the fen at rest and
+# greyer than the dry grass's straw
+reeds = "#8ea558"
+reeds_rest = "#d8c89c"
+# a salt marsh's glassworts, where they stand: their shoots a fresh
+# yellow-green through the summer, and crimson-purple out of it, as the autumn
+# comes and so into the winter
+glasswort = "#97b24a"
+glasswort_rest = "#b4475f"
 
 [ground_cover.rocks]
 # Each rock of the catalogue of living things (living.toml `[[rock]]`), as
