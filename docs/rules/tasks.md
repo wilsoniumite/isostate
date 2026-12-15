@@ -1359,7 +1359,10 @@ town by town, none failed.
 - **Coal a colliery hand falls** to about half its value in the cutter's
   decade by 2000 in every arm, main's with the switch off among them, where
   Britain's output a man-shift rose 2.36 times from June 1914 to 1983-84: the
-  pit's machines do not turn it, and the cause lies outside them.
+  pit's machines do not turn it, and the cause lies outside them. (Traced the
+  same day, docs/designs/pit-machines.md, "Coal a colliery hand, traced": every
+  arm had the land's rungs on, which stop the land machines' lift after 1900;
+  on main with nothing set it does not halve.)
 - **A slump with the switch on**, in four runs of sixteen about 1970 (the
   chained real wage of settled area 22 from 13.4 in 1960 to 2.4 in 1970 and
   13.5 in 1980; landfall area 23 to 0.0 in 1980): machinery's price rises
@@ -1368,7 +1371,11 @@ town by town, none failed.
   that reach it, the two new uses' 20 years against the cutter's 15, from the
   first year whether or not they are found; with their life set to 15, or
   without them, area 22 runs smooth. What to mend is a question for
-  `tasks::land_life`, open.
+  `tasks::land_life`, open. (Mended the same day, docs/designs/pit-machines.md,
+  "The slump about 1970": with the life at 15 three runs still slumped. The
+  cause was the part a sector holds above its town's falling top, which went
+  to the dearest use, the haulage, though it held nothing there; it now goes
+  to the dearest use holding a part, and none of the sixteen runs slumps.)
 - The standing check is 12 of 12 inside on both starts; the written check
   meets 13 of 29 settled and 12 of 25 at landfall in (a), (b) and (d), 14 of
   29 in (c); the colony's check 10 of 24 in every arm, and 15 of 24 on the
