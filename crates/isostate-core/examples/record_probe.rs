@@ -38,6 +38,7 @@
 //! that holds the record would hold, and what it would cost.
 #![allow(non_snake_case)]
 
+use isostate_globe::m;
 use std::hint::black_box;
 use std::time::Instant;
 
@@ -208,11 +209,11 @@ fn ranked(D: &[f64; 12]) -> [usize; 12] {
 /// A positive number on a log scale in two bytes: 0 for none, else 1 to 65535
 /// for 10^lo to 10^(lo + span).
 fn log16(x: f64, lo: f64, span: f64) -> u16 {
-    if x > 0.0 && x.is_finite() { (((x.log10() - lo) / span).clamp(0.0, 1.0) * 65534.0).round() as u16 + 1 } else { 0 }
+    if x > 0.0 && x.is_finite() { (((m::log10(x) - lo) / span).clamp(0.0, 1.0) * 65534.0).round() as u16 + 1 } else { 0 }
 }
 
 fn unlog16(v: u16, lo: f64, span: f64) -> f32 {
-    if v == 0 { 0.0 } else { 10f64.powf(lo + (v - 1) as f64 / 65534.0 * span) as f32 }
+    if v == 0 { 0.0 } else { m::powf(10f64, lo + (v - 1) as f64 / 65534.0 * span) as f32 }
 }
 
 fn u16s(v: impl Iterator<Item = u16>) -> Vec<u8> {

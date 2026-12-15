@@ -13,65 +13,12 @@ use std::f64::consts::PI;
 
 use crate::landform::{CELL_M, Design, Grid, LandParams, Relief, Routing, fbm01, hash01, sample, shore_nodes};
 use crate::rng::{Rng, integers, uniform};
-use maths as lm;
-
-/// The maths of the water and the cells (`landcells`), which the globe's land
-/// and the tests' frozen island share (docs/designs/globe.md, "The same
-/// planet everywhere"). On the globe's land (`portable`, which
-/// `globeland::build` runs under) each function is the pure-Rust `libm`'s
-/// (`isostate_globe::m`), the same to the bit on every system, so that a
-/// planet's land is the same everywhere as the planet is. Elsewhere it is
-/// Rust's own, which rounds the last digit as the system's maths library
-/// does: the frozen island keeps the bits its tests' numbers were read from
-/// (tests/test_island.rs). The switch is the thread's own, and nothing in
-/// these files works on other threads.
-pub mod maths {
-    use std::cell::Cell;
-
-    use isostate_globe::m;
-
-    thread_local! {
-        static PORTABLE: Cell<bool> = const { Cell::new(false) };
-    }
-
-    /// Put the switch back as it was, even if what ran under it panicked.
-    struct Was(bool);
-
-    impl Drop for Was {
-        fn drop(&mut self) {
-            PORTABLE.with(|p| p.set(self.0));
-        }
-    }
-
-    /// Run `f` with the land's maths `libm`'s.
-    pub fn portable<T>(f: impl FnOnce() -> T) -> T {
-        let _was = Was(PORTABLE.with(|p| p.replace(true)));
-        f()
-    }
-
-    fn on() -> bool {
-        PORTABLE.with(|p| p.get())
-    }
-
-    pub fn sin(x: f64) -> f64 {
-        if on() { m::sin(x) } else { x.sin() }
-    }
-    pub fn cos(x: f64) -> f64 {
-        if on() { m::cos(x) } else { x.cos() }
-    }
-    pub fn exp(x: f64) -> f64 {
-        if on() { m::exp(x) } else { x.exp() }
-    }
-    pub fn ln(x: f64) -> f64 {
-        if on() { m::ln(x) } else { x.ln() }
-    }
-    pub fn powf(x: f64, y: f64) -> f64 {
-        if on() { m::powf(x, y) } else { x.powf(y) }
-    }
-    pub fn hypot(x: f64, y: f64) -> f64 {
-        if on() { m::hypot(x, y) } else { x.hypot(y) }
-    }
-}
+// The maths of the water and the cells (`landcells`), the pure-Rust `libm`'s
+// as all the core's is (`isostate_globe::m`), the same to the bit on every
+// system. (From 14 to 15 December 2026 a switch kept the tests' frozen island
+// on the system's own maths; since the economy's maths is libm's too, the
+// frozen island is the same everywhere as the planet's land is.)
+use isostate_globe::m as lm;
 
 /// Seconds in a year, for turning metres of runoff a year into cubic metres a second.
 const YEAR_S: f64 = 3.156e7;

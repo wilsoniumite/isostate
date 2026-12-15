@@ -15,6 +15,7 @@
 //! in towns, and the island's mean wage and price of machinery and coal.
 //! `--off` plays with the rule off; `--json` lays settings over the game's.
 #![allow(non_snake_case)]
+use isostate_globe::m;
 use isostate_core::observer::annual;
 use isostate_core::*;
 
@@ -91,7 +92,7 @@ fn rows(r: &RunResult, seed: u64, from: i64) -> Vec<String> {
         // the works' machine: the electric drive where it is laid, else the hoist
         let w = C.tasks.uses.iter().position(|u| u.on_works).unwrap_or(0);
         let q = match st.tasks.found.get(w) {
-            Some(&f) if f >= 0 && f <= y => (1.0 + C.tasks.uses[w].pace).powf((y - f) as f64).min(C.tasks.uses[w].cap),
+            Some(&f) if f >= 0 && f <= y => m::powf(1.0 + C.tasks.uses[w].pace, (y - f) as f64).min(C.tasks.uses[w].cap),
             _ => f64::NAN,
         };
         let bill = st.acct.years.iter().find(|a| a.year == y).map_or(f64::NAN, |a| a.wage_bill);

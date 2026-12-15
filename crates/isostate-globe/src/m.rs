@@ -9,10 +9,11 @@
 //! differed from its 80th byte). Every function here is the pure-Rust `libm`
 //! crate's instead, which is the same code, giving the same bits, everywhere.
 //!
-//! Every such call in this crate goes through here, and in the core's making
-//! of an area from a planet (`globeland`): the test `tests/same_maths.rs`
-//! fails if a method call such as `x.sin()` comes back into this crate's
-//! source. What needs no help is left as it is: `sqrt`, `abs`, `floor`,
+//! Every such call in this crate goes through here, and (since 15 December
+//! 2026) every one in the core too, the economy's as well as the land's, so
+//! that a whole game is the same on every system: the tests
+//! `tests/same_maths.rs` of each crate fail if a method call such as
+//! `x.sin()` comes back into its source. What needs no help is left as it is: `sqrt`, `abs`, `floor`,
 //! `round`, `min`, `max`, `rem_euclid`, `to_radians` and `to_degrees` are
 //! exact, or one multiplication, by the IEEE standard on every system.
 //!
@@ -71,10 +72,25 @@ pub fn ln(x: f64) -> f64 {
 pub fn log10(x: f64) -> f64 {
     libm::log10(x)
 }
+/// The logarithm to base 2.
+#[inline]
+pub fn log2(x: f64) -> f64 {
+    libm::log2(x)
+}
 /// `ln(1 + x)`, exact for small x.
 #[inline]
 pub fn ln_1p(x: f64) -> f64 {
     libm::log1p(x)
+}
+/// 2 to the power `x`.
+#[inline]
+pub fn exp2(x: f64) -> f64 {
+    libm::exp2(x)
+}
+/// `exp(x) - 1`, exact for small x.
+#[inline]
+pub fn exp_m1(x: f64) -> f64 {
+    libm::expm1(x)
 }
 /// `x` to the power `y`, as `x.powf(y)`.
 #[inline]
@@ -124,6 +140,36 @@ pub fn atan2f(y: f32, x: f32) -> f32 {
 #[inline]
 pub fn hypotf(x: f32, y: f32) -> f32 {
     libm::hypotf(x, y)
+}
+#[inline]
+pub fn expf(x: f32) -> f32 {
+    libm::expf(x)
+}
+/// The natural logarithm of an `f32`.
+#[inline]
+pub fn lnf(x: f32) -> f32 {
+    libm::logf(x)
+}
+/// `x` to the power `y` for an `f32`, as `x.powf(y)`.
+#[inline]
+pub fn powff(x: f32, y: f32) -> f32 {
+    libm::powf(x, y)
+}
+/// `powi` for an `f32`, by squaring as compiler-rt's `__powisf2` does.
+#[inline]
+pub fn powif(x: f32, n: i32) -> f32 {
+    let (mut r, mut a, mut b) = (1.0f32, x, n.unsigned_abs());
+    loop {
+        if b & 1 == 1 {
+            r *= a;
+        }
+        b >>= 1;
+        if b == 0 {
+            break;
+        }
+        a *= a;
+    }
+    if n < 0 { 1.0 / r } else { r }
 }
 
 #[cfg(test)]

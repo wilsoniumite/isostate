@@ -29,6 +29,7 @@
 //! chose this rule over a comparison with a fixed bare living is
 //! docs/designs/births-compare.md.
 
+use isostate_globe::m;
 use std::ops::Range;
 
 use super::{Carried, Cohorts, GROUPS, SCHOOLED_AT};
@@ -68,7 +69,7 @@ pub const LINE: [(f64, f64); 2] = [(3.0, 2.0), (8.0, 5.0)];
 /// (about the last ten years' income), on the log line (`LINE`).
 pub fn school_line(y: f64) -> f64 {
     let [(y0, s0), (y1, s1)] = LINE;
-    s0 + (s1 - s0) * ((y.max(1e-9) / y0).ln() / (y1 / y0).ln()).max(0.0)
+    s0 + (s1 - s0) * (m::ln(y.max(1e-9) / y0) / m::ln(y1 / y0)).max(0.0)
 }
 
 /// How far a woman with `school` years has gone from the old way of having

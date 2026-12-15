@@ -1542,8 +1542,8 @@ pub const IRON_SCALE: f64 = 4.0;
 
 /// The world from a kept area.
 pub fn build(a: &Area, seed: u64, W: usize, H: usize, n_towns: usize, P: &LandParams) -> World {
-    // the water and the cells in libm's maths, as the planet is, so that its land is the same everywhere
-    crate::landwater::maths::portable(|| build_portably(a, seed, W, H, n_towns, P))
+    // (the water and the cells are in libm's maths, as the planet is, so that its land is the same everywhere)
+    build_portably(a, seed, W, H, n_towns, P)
 }
 
 fn build_portably(a: &Area, seed: u64, W: usize, H: usize, n_towns: usize, P: &LandParams) -> World {

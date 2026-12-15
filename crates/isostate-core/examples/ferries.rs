@@ -20,6 +20,7 @@
 //! `--list` every stretch of 100 m or more left at dry land's price is named,
 //! with what the table says of its link.
 #![allow(non_snake_case)]
+use isostate_globe::m;
 use isostate_core::crossings::{self, OnLand, NOT_BUILT, STILL};
 use isostate_core::*;
 use isostate_core::{courses, traffic};
@@ -162,7 +163,7 @@ fn main() {
                                     let pts = &st.wc.courses[&r.link].pts;
                                     let (p, q) = (courses::CourseBook::at(pts[0]), courses::CourseBook::at(pts[pts.len() - 1]));
                                     let mids = m.map(|m| (xs.table.middles[c], xs.table.middles[m]));
-                                    let off = |u: (f32, f32), v: (f32, f32)| (u.0 - v.0).hypot(u.1 - v.1) > 0.02;
+                                    let off = |u: (f32, f32), v: (f32, f32)| m::hypotf(u.0 - v.0, u.1 - v.1) > 0.02;
                                     let own = mids.is_some_and(|(mc, mm)| (off(p, mc) || off(q, mm)) && (off(p, mm) || off(q, mc)));
                                     let why = match (li, own) {
                                         (None, true) => "the table's straight way is dry, and the course runs from a place of its own",

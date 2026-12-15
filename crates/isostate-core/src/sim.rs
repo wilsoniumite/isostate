@@ -4,6 +4,7 @@
 //! into `start` (world, warm-up and the 1750 baselines), `run_month`, `run_year`
 //! and `finish`, so a game loop can step through it.
 
+use isostate_globe::m;
 use crate::content::{Content, default_content, tech_index};
 use crate::econ;
 use crate::families;
@@ -72,7 +73,7 @@ pub fn init_before_firms(P: &Params, C: &Content, world: World, rng: &mut Rngs) 
             let (ty, tx) = ((c / W) as f64, (c % W) as f64);
             let masked: Vec<f64> = (0..N)
                 .map(|i| {
-                    let near = ((i / W) as f64 - ty).hypot((i % W) as f64 - tx) < 12.0;
+                    let near = m::hypot((i / W) as f64 - ty, (i % W) as f64 - tx) < 12.0;
                     world.fertility[i] * if near { 1.0 } else { 0.0 }
                 })
                 .collect();

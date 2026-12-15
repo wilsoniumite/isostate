@@ -25,6 +25,7 @@
 //! `--years` prints a line for every year of the first island; `--months
 //! 1885-1890` prints every month of those years for every island.
 #![allow(non_snake_case)]
+use isostate_globe::m;
 use isostate_core::*;
 
 #[derive(Clone, Default)]
@@ -289,7 +290,7 @@ fn main() {
         for v in &ys {
             let a = v[k].m_jan;
             let b = v[k1 - 1].m_dec;
-            growth.push((b / a).powf(1.0 / span) - 1.0);
+            growth.push(m::powf(b / a, 1.0 / span) - 1.0);
             m_start += a;
             m_end += b;
             for y in &v[k..k1] {
@@ -314,7 +315,7 @@ fn main() {
                 }
             }
         }
-        let pooled = (m_end / m_start).powf(1.0 / span) - 1.0;
+        let pooled = m::powf(m_end / m_start, 1.0 / span) - 1.0;
         let lo = growth.iter().cloned().fold(f64::INFINITY, f64::min);
         let hi = growth.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
         let tot: f64 = parts.iter().sum();
@@ -352,7 +353,7 @@ fn main() {
             "  seed {seed}: {:>12.4e} to {:>12.4e}, {:.3}% a year over {} years; left out {:.4} of the money; worst month's own drift {:.1e} of the money",
             a,
             b,
-            100.0 * ((b / a).powf(1.0 / span) - 1.0),
+            100.0 * (m::powf(b / a, 1.0 / span) - 1.0),
             span,
             share,
             drift

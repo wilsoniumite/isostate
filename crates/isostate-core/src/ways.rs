@@ -35,6 +35,7 @@
 //! it and the ground), its locks take materials by the height climbed, it may
 //! start from any town or navigable river, and it keeps its own knowledge.
 
+use isostate_globe::m;
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::content::Content;
@@ -264,7 +265,7 @@ fn path_length(path: &[usize], W: usize) -> f64 {
         .windows(2)
         .map(|p| {
             let (dy, dx) = ((p[1] / W) as f64 - (p[0] / W) as f64, (p[1] % W) as f64 - (p[0] % W) as f64);
-            dy.hypot(dx)
+            m::hypot(dy, dx)
         })
         .collect();
     pairwise_sum(&steps)
@@ -272,7 +273,7 @@ fn path_length(path: &[usize], W: usize) -> f64 {
 
 /// Distance between two cells, in cells.
 fn apart(W: usize, a: usize, b: usize) -> f64 {
-    ((a / W) as f64 - (b / W) as f64).hypot((a % W) as f64 - (b % W) as f64)
+    m::hypot((a / W) as f64 - (b / W) as f64, (a % W) as f64 - (b % W) as f64)
 }
 
 /// The graph a route is searched on: what each step costs to build.

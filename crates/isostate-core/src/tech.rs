@@ -5,6 +5,7 @@
 //! appears first in the town that handles most of them, and spreads along trade
 //! routes. Its productivity then climbs a learning curve with cumulative output.
 
+use isostate_globe::m;
 use crate::content::Content;
 use crate::edits::Pinned;
 use crate::names::surname;
@@ -58,7 +59,7 @@ pub fn chance(P: &Params, progress: f64) -> f64 {
     if P.tree.causes {
         return if progress >= 1.0 { P.discovery_rate } else { 0.0 };
     }
-    let p4 = progress.powf(4.0);
+    let p4 = m::powf(progress, 4.0);
     P.discovery_rate * p4 / (1.0 + p4)
 }
 
@@ -227,7 +228,7 @@ pub fn diffusion_with(st: &mut State, C: &Content, P: &Params, sea: Option<&crat
         let mut row = vec![0.0; T];
         for j in 0..T {
             if i != j && act[i] && act[j] && c[(i, j)].is_finite() {
-                row[j] = (-c[(i, j)] / P.diffusion_dist).exp();
+                row[j] = m::exp(-c[(i, j)] / P.diffusion_dist);
             }
         }
         let mut rs = crate::util::pairwise_sum(&row);

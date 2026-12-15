@@ -26,6 +26,7 @@
 //! (a railway that was never built has no first year) is `None`: an empty cell in
 //! `facts.csv`, a null in `facts.json`.
 
+use isostate_globe::m;
 use std::collections::BTreeMap;
 
 use crate::observer::annual;
@@ -229,7 +230,7 @@ pub fn written_facts(r: &RunResult, ann: &[Vec<f64>]) -> Vec<(String, Kind, f64)
                     let mut pairs = 0usize;
                     for i in 0..p.len() {
                         for j in i + 1..p.len() {
-                            sum += (p[i] / p[j]).ln().abs();
+                            sum += m::ln(p[i] / p[j]).abs();
                             pairs += 1;
                         }
                     }
@@ -407,7 +408,7 @@ pub fn gather_month(g: &mut Gathered, sim: &Sim, month: usize) {
         // January begins on the year's new districts, so it is not set against December
         if month > 0 && n.last_wage.get(t).is_some_and(|&w| w > 0.0) {
             n.wage_compared += 1;
-            n.wage_moved_by_half += ((st.wage[t] / n.last_wage[t]).ln().abs() >= 1.5f64.ln()) as usize;
+            n.wage_moved_by_half += (m::ln(st.wage[t] / n.last_wage[t]).abs() >= m::ln(1.5f64)) as usize;
         }
         if month < 2 && n.took_cells.get(t) == Some(&true) && st.food_ratio[t] < FAMINE_LINE {
             n.hungry_after_new_cells += 1;
@@ -434,7 +435,7 @@ pub fn gather_month(g: &mut Gathered, sim: &Sim, month: usize) {
         n.weight_path.push(land + trade);
         // the same weight over the cells as the crow flies (carriage.md of the study relay, section 3)
         let W = st.world.W;
-        let crow = |a: usize, b: usize| -> f64 { ((a / W) as f64 - (b / W) as f64).hypot((a % W) as f64 - (b % W) as f64) };
+        let crow = |a: usize, b: usize| -> f64 { m::hypot((a / W) as f64 - (b / W) as f64, (a % W) as f64 - (b % W) as f64) };
         let land_c: f64 = (0..st.N)
             .filter(|&c| st.catch[c] >= 0 && st.dcatch[c].is_finite())
             .map(|c| st.cell_flow[c] * crow(c, st.town_node[st.catch[c] as usize]).max(0.5))
@@ -480,7 +481,7 @@ pub fn gather_year(g: &mut Gathered, sim: &Sim) {
             continue;
         }
         // the rule in people::growth before its clamp (a famine's two points off are not seen here)
-        let rate = P.growth_slope * st.y_ratio[t].max(1e-3).ln() + P.growth_base;
+        let rate = P.growth_slope * m::ln(st.y_ratio[t].max(1e-3)) + P.growth_base;
         g.rates.push(if P.people.enabled { st.pp_growth[t] } else { rate.clamp(-0.04, P.growth_cap) });
     }
     g.area.push((0..st.lam.rows).map(|r| (0..st.N).map(|c| st.lam[(r, c)]).sum()).collect());
@@ -1270,7 +1271,7 @@ pub fn stylised_facts(r: &RunResult, g: &Gathered, seconds: f64) -> Facts {
     let from = if y1 >= PRICE_FROM + 2 { PRICE_FROM.max(y0) } else { y0 };
     let swing = |good: &str, from: i64| -> f64 {
         let price = series(&format!("price_{good}")).get((from - y0) as usize..).unwrap_or(&[]);
-        let d: Vec<f64> = price.windows(2).map(|w| (w[1] / w[0]).ln()).filter(|v| v.is_finite()).collect();
+        let d: Vec<f64> = price.windows(2).map(|w| m::ln(w[1] / w[0])).filter(|v| v.is_finite()).collect();
         let m = mean(&d);
         if d.len() >= 2 { mean(&d.iter().map(|v| (v - m) * (v - m)).collect::<Vec<_>>()).sqrt() } else { f64::NAN }
     };
@@ -1318,7 +1319,7 @@ pub fn stylised_facts(r: &RunResult, g: &Gathered, seconds: f64) -> Facts {
     // is: farm_zigzag_beyond_weather. With no harvests there is nothing to take out, and
     // it is the zigzag itself. farm_zigzag_weather_share is the share of the zigzag's
     // variance the harvests account for.
-    let h: Vec<f64> = r.rec.harvest.iter().map(|&v| (v as f64).ln()).collect();
+    let h: Vec<f64> = r.rec.harvest.iter().map(|&v| m::ln(v as f64)).collect();
     let (beyond, weather) = if h.len() == farm.len() && h.len() > 2 * (WEATHER_LAGS + 3) {
         let (mut x, mut y) = (Vec::new(), Vec::new());
         for k in WEATHER_LAGS.max(2)..farm.len() {
@@ -1350,7 +1351,7 @@ pub fn stylised_facts(r: &RunResult, g: &Gathered, seconds: f64) -> Facts {
     if C.good_index.contains_key("grain") {
         let changes = |name: &str| -> Vec<f64> {
             let v = series(name).get((from - y0) as usize..).unwrap_or(&[]);
-            v.windows(2).map(|w| (w[1] / w[0]).ln()).filter(|d| d.is_finite()).collect()
+            v.windows(2).map(|w| m::ln(w[1] / w[0])).filter(|d| d.is_finite()).collect()
         };
         let sd = |d: &[f64]| {
             let m = mean(d);
@@ -1368,10 +1369,10 @@ pub fn stylised_facts(r: &RunResult, g: &Gathered, seconds: f64) -> Facts {
         b.num("output_ac1_grain".into(), Kind::Real, ac1(&dq));
         // the hardest single year for wage earners: the real wage's largest fall on the year before
         let dw = changes("real_wage");
-        b.num("real_wage_worst_year".into(), Kind::Real, dw.iter().copied().fold(f64::NAN, f64::min).exp_m1());
+        b.num("real_wage_worst_year".into(), Kind::Real, m::exp_m1(dw.iter().copied().fold(f64::NAN, f64::min)));
         // the pass over the rules (aim 7): the mean of the five worst, a steadier reading of
         // the same tail than the single worst (docs/probes/tr-works.md, section 4)
-        let mut falls: Vec<f64> = dw.iter().map(|d| d.exp_m1()).collect();
+        let mut falls: Vec<f64> = dw.iter().map(|&d| m::exp_m1(d)).collect();
         falls.sort_by(f64::total_cmp);
         b.num("real_wage_five_worst_years_mean".into(), Kind::Real, if falls.len() >= 5 { mean(&falls[..5]) } else { f64::NAN });
         b.num("real_wage_swing".into(), Kind::Real, sd(&dw));
@@ -1384,8 +1385,8 @@ pub fn stylised_facts(r: &RunResult, g: &Gathered, seconds: f64) -> Facts {
         let middle_wage = median_town_wage(rec);
         let cpi = series("cpi");
         let real: Vec<f64> = middle_wage.iter().zip(cpi).map(|(w, c)| w / c).collect();
-        let dm: Vec<f64> = real.get((from - y0) as usize..).unwrap_or(&[]).windows(2).map(|w| (w[1] / w[0]).ln()).filter(|d| d.is_finite()).collect();
-        b.num("real_wage_worst_year_median_town".into(), Kind::Real, dm.iter().copied().fold(f64::NAN, f64::min).exp_m1());
+        let dm: Vec<f64> = real.get((from - y0) as usize..).unwrap_or(&[]).windows(2).map(|w| m::ln(w[1] / w[0])).filter(|d| d.is_finite()).collect();
+        b.num("real_wage_worst_year_median_town".into(), Kind::Real, m::exp_m1(dm.iter().copied().fold(f64::NAN, f64::min)));
         // With harvests on: how large they were, and what a year's harvest does that
         // same year. Each `_on_harvest` is the slope of the yearly change in a log on
         // the log of the country's harvest (1 is an average year), over every year
@@ -1393,12 +1394,12 @@ pub fn stylised_facts(r: &RunResult, g: &Gathered, seconds: f64) -> Facts {
         // comes with grain fifteen per cent dearer than the year before. The
         // `_year_after_harvest` slopes are the same over two years, from the year
         // before the harvest to the year after it: what is left of it by then.
-        let h: Vec<f64> = r.rec.harvest.iter().map(|&v| (v as f64).ln()).collect();
+        let h: Vec<f64> = r.rec.harvest.iter().map(|&v| m::ln(v as f64)).collect();
         if h.len() >= 10 && h.len() == series("out_grain").len() {
             let slope = |name: &str, after: usize| -> f64 {
                 let v = series(name);
                 let (x, d): (Vec<f64>, Vec<f64>) =
-                    (1..h.len() - after).map(|k| (h[k], (v[k + after] / v[k - 1]).ln())).filter(|(_, d)| d.is_finite()).unzip();
+                    (1..h.len() - after).map(|k| (h[k], m::ln(v[k + after] / v[k - 1]))).filter(|(_, d)| d.is_finite()).unzip();
                 let (mx, md) = (mean(&x), mean(&d));
                 let sxx: f64 = x.iter().map(|a| (a - mx) * (a - mx)).sum();
                 let sxd: f64 = x.iter().zip(&d).map(|(a, c)| (a - mx) * (c - md)).sum();

@@ -35,6 +35,7 @@
 //! two towns, good by good, with its weight and its worth (`accounts::Flow`),
 //! and `pairs` sums them up a pair at a time.
 
+use isostate_globe::m;
 use serde::{Deserialize, Serialize};
 
 use crate::content::Content;
@@ -111,10 +112,10 @@ pub const BYTE_HI: f64 = 9.0;
 /// The record's byte for a link's weight a year: 0 for less than one unit,
 /// else 1 to 255 on a scale by ratio.
 pub fn goods_byte(w: f64) -> u8 {
-    if !(w >= 10f64.powf(BYTE_LO)) {
+    if !(w >= m::powf(10f64, BYTE_LO)) {
         return 0;
     }
-    let t = ((w.log10() - BYTE_LO) / (BYTE_HI - BYTE_LO)).clamp(0.0, 1.0);
+    let t = ((m::log10(w) - BYTE_LO) / (BYTE_HI - BYTE_LO)).clamp(0.0, 1.0);
     1 + (t * 254.0).round() as u8
 }
 
@@ -123,7 +124,7 @@ pub fn byte_goods(b: u8) -> f32 {
     if b == 0 {
         return 0.0;
     }
-    10f64.powf(BYTE_LO + (b - 1) as f64 / 254.0 * (BYTE_HI - BYTE_LO)) as f32
+    m::powf(10f64, BYTE_LO + (b - 1) as f64 / 254.0 * (BYTE_HI - BYTE_LO)) as f32
 }
 
 /// The mode of the link in slot `k` from the record's byte of its square.
@@ -562,7 +563,7 @@ mod tests {
         assert_eq!(goods_byte(1e12), 255);
         for w in [1.0, 3.7, 150.0, 9_000.0, 40_000.0, 2.5e6, 7e8] {
             let back = byte_goods(goods_byte(w)) as f64;
-            assert!((back / w).ln().abs() <= 0.5 * (BYTE_HI - BYTE_LO) / 254.0 * 10f64.ln() + 1e-6, "{w} came back {back}");
+            assert!(m::ln(back / w).abs() <= 0.5 * (BYTE_HI - BYTE_LO) / 254.0 * m::ln(10f64) + 1e-6, "{w} came back {back}");
         }
     }
 
