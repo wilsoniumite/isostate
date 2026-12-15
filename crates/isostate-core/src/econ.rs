@@ -173,18 +173,28 @@ pub fn firm_coefficients(C: &Content, method: &[usize], K: &[f64], prod: &[f64])
     let care = crate::care::method(C);
     for i in 0..n {
         let m = method[i];
-        let K0 = C.m_K0[m];
-        let r = (K0 / K[i].max(1e-9)).sqrt().min(10.0);
-        // (a works' productivity moves once a year: its power is kept by value)
-        let f = (1.0 + 0.1 * r) / PROD_POWER.with_borrow_mut(|kept| kept.by_value(prod[i], 0.35, || m::powf(prod[i], 0.35)));
+        let (f, hi, li) = unit_factors(C, care, m, K[i], prod[i]);
         for g in 0..G {
             a[(i, g)] = C.m_in[(m, g)] * f;
         }
-        // numpy turns `prod ** 0.5` into sqrt
-        h[i] = C.m_heat[m] * (1.0 + 0.2 * r) / prod[i].sqrt();
-        l[i] = if care == Some(m) { C.m_labor[m] } else { C.m_labor[m] * (1.0 + 0.8 * r) / prod[i] };
+        h[i] = hi;
+        l[i] = li;
     }
     (a, h, l)
+}
+
+/// One row of `firm_coefficients`: what multiplies method m's recipe inputs,
+/// and its heat and its labour a unit, for a works of capacity K and
+/// productivity `prod`. `care` is `care::method(C)`.
+pub fn unit_factors(C: &Content, care: Option<usize>, m: usize, K: f64, prod: f64) -> (f64, f64, f64) {
+    let K0 = C.m_K0[m];
+    let r = (K0 / K.max(1e-9)).sqrt().min(10.0);
+    // (a works' productivity moves once a year: its power is kept by value)
+    let f = (1.0 + 0.1 * r) / PROD_POWER.with_borrow_mut(|kept| kept.by_value(prod, 0.35, || m::powf(prod, 0.35)));
+    // numpy turns `prod ** 0.5` into sqrt
+    let h = C.m_heat[m] * (1.0 + 0.2 * r) / prod.sqrt();
+    let l = if care == Some(m) { C.m_labor[m] } else { C.m_labor[m] * (1.0 + 0.8 * r) / prod };
+    (f, h, l)
 }
 
 /// Productivity multiplier and per-unit machine inputs for one land sector in one town.
