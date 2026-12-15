@@ -152,8 +152,13 @@ impl Town {
     }
 
     /// Whether any works of method m stands near any site (its weights are
-    /// then its own), and the most of them near one site.
-    fn near(&self, st: &State, m: usize) -> (bool, f64) {
+    /// then its own), and the most of them near one site. `counted`: whether
+    /// any works of the method could have been counted in `same_counts`
+    /// (`counted_methods`); where none could, its row is nought throughout.
+    fn near(&self, st: &State, m: usize, counted: bool) -> (bool, f64) {
+        if !counted && !checking() {
+            return (false, 0.0);
+        }
         let row = st.same_counts.row(m);
         // a number is other than nought where any bit but its sign is set
         let mut bits = 0u64;
@@ -163,6 +168,7 @@ impl Town {
         if bits & !(1u64 << 63) == 0 {
             return (false, 0.0);
         }
+        assert!(counted, "same_counts holds works of method {m} near a town's sites, though no works of it stood since it was counted");
         (true, self.cells.iter().fold(0.0f64, |most, &c| most.max(row[c])))
     }
 
@@ -186,12 +192,29 @@ impl Town {
     }
 }
 
-/// Every town's proposals, as `firms::proposals_full` makes them, and drawing
-/// the same numbers from `rng`.
+/// Whether each method could have works counted in `same_counts`: some works
+/// of it stands, or closed in `year` or the year before. `same_counts` is made
+/// once a year (`firms::update_productivity`), at the latest the year before
+/// entry (the year's end before a year of entry by month), from the works
+/// standing then; each of those still stands or has closed since, and a works
+/// never changes its method. So a method with none has a row of noughts.
+fn counted_methods(st: &State, C: &Content, year: i64) -> Vec<bool> {
+    let mut counted = vec![false; C.M];
+    for f in 0..st.F_count {
+        if st.f_alive[f] || st.f_died[f] >= year - 1 {
+            counted[st.f_method[f]] = true;
+        }
+    }
+    counted
+}
+
+/// Every town's proposals in `year`, as `firms::proposals_full` makes them,
+/// and drawing the same numbers from `rng`.
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn proposals(st: &State, C: &Content, P: &Params, rng: &mut Rng, pbar: &Mat, wbar: &[f64], due: &dyn Fn(usize) -> bool, n_tm: &Mat) -> Vec<Proposal> {
+pub(crate) fn proposals(st: &State, C: &Content, P: &Params, rng: &mut Rng, year: i64, pbar: &Mat, wbar: &[f64], due: &dyn Fn(usize) -> bool, n_tm: &Mat) -> Vec<Proposal> {
     let check = checking();
     let care = crate::care::method(C);
+    let counted = counted_methods(st, C, year);
     let mut rows: Vec<Option<Row>> = vec![None; C.M];
     let mut n = Counts::default();
     let mut out = Vec::new();
@@ -215,7 +238,7 @@ pub(crate) fn proposals(st: &State, C: &Content, P: &Params, rng: &mut Rng, pbar
             }
             n.drawn += 1;
             // the draw, as `candidate_cells` makes it
-            let (near, most) = town.near(st, m);
+            let (near, most) = town.near(st, m, counted[m]);
             let k = P.candidates.min(town.cells.len());
             let picked = if near {
                 choice_without_replacement(rng, k, &firms::site_shares(&firms::site_weights(st, &town.cells, Some(m))))
@@ -458,10 +481,10 @@ fn same_sums(a: &firms::SiteEval, ja: usize, b: &firms::SiteEval, jb: usize) -> 
 /// random stream, then the sparse one on the stream itself; the run stops
 /// where their proposals or the streams differ.
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn checked(st: &State, C: &Content, P: &Params, rng: &mut Rng, pbar: &Mat, wbar: &[f64], due: &dyn Fn(usize) -> bool, n_tm: &Mat) -> Vec<Proposal> {
+pub(crate) fn checked(st: &State, C: &Content, P: &Params, rng: &mut Rng, year: i64, pbar: &Mat, wbar: &[f64], due: &dyn Fn(usize) -> bool, n_tm: &Mat) -> Vec<Proposal> {
     let mut copy = rng.clone();
     let full = firms::proposals_full(st, C, P, &mut copy, pbar, wbar, due, n_tm);
-    let sparse = proposals(st, C, P, rng, pbar, wbar, due, n_tm);
+    let sparse = proposals(st, C, P, rng, year, pbar, wbar, due, n_tm);
     assert_eq!(format!("{copy:?}"), format!("{rng:?}"), "entry's sparse weighing left the firms' stream elsewhere than the full one");
     assert_eq!(full.len(), sparse.len(), "entry's sparse weighing made {} proposals where the full one made {}", sparse.len(), full.len());
     for (a, b) in full.iter().zip(&sparse) {

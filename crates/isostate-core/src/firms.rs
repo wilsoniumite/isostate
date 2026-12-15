@@ -443,9 +443,9 @@ fn entry_where(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i64
     }
     // the sparse weighing (src/entry.rs), which proposes what the full one does
     let mut proposals = if crate::entry::checking() {
-        crate::entry::checked(st, C, P, rng, pbar, wbar, due, &n_tm)
+        crate::entry::checked(st, C, P, rng, year, pbar, wbar, due, &n_tm)
     } else {
-        crate::entry::proposals(st, C, P, rng, pbar, wbar, due, &n_tm)
+        crate::entry::proposals(st, C, P, rng, year, pbar, wbar, due, &n_tm)
     };
     crate::entry::print_counts(year);
     // a stable sort on -roi, as Python's list.sort

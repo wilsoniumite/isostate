@@ -199,6 +199,8 @@ pub struct Drawn {
     pub p: Vec<f64>,
     nonzero: usize,
     plain: bool,
+    /// The running sums of `p` and the cumulative shares (`normalised_cdf`).
+    sums: Vec<f64>,
     cdf: Vec<f64>,
 }
 
@@ -206,14 +208,20 @@ impl Drawn {
     pub fn new(p: Vec<f64>) -> Drawn {
         let (nonzero, plain) = census(&p);
         let cdf = normalised_cdf(&p);
-        Drawn { p, nonzero, plain, cdf }
+        let mut acc = 0.0;
+        let sums = p.iter().map(|&v| {
+            acc += v;
+            acc
+        }).collect();
+        Drawn { p, nonzero, plain, sums, cdf }
     }
 
     /// `choice_without_replacement(rng, size, &self.p)`, the same draws to the
-    /// bit, without working out the first round's cumulative shares again.
+    /// bit, without working out the first round's cumulative shares, or the
+    /// running sums before the first site found, again.
     pub fn choose(&self, rng: &mut Rng, size: usize) -> Vec<usize> {
         if self.plain {
-            choice_by_sums(rng, size, &self.p, self.nonzero, Some(&self.cdf))
+            choice_by_sums(rng, size, &self.p, self.nonzero, Some((&self.cdf, &self.sums)))
         } else {
             choice_as_numpy(rng, size, &self.p, self.nonzero)
         }
@@ -256,8 +264,9 @@ fn choice_as_numpy(rng: &mut Rng, size: usize, p: &[f64], nonzero: usize) -> Vec
 /// by halving without dividing every sum; and a round's running sums are the
 /// last round's up to the first entry it zeroed (adding a zero changes
 /// nothing), so only those after it are added again, leaving out the entries
-/// found. `cdf0` is the first round's cumulative shares, if they are known.
-fn choice_by_sums(rng: &mut Rng, size: usize, p: &[f64], nonzero: usize, cdf0: Option<&[f64]>) -> Vec<usize> {
+/// found. `first` is the first round's cumulative shares and the running sums
+/// of `p`, if they are known.
+fn choice_by_sums(rng: &mut Rng, size: usize, p: &[f64], nonzero: usize, first: Option<(&[f64], &[f64])>) -> Vec<usize> {
     assert!(nonzero >= size, "Fewer non-zero entries in p than size");
     let n = p.len();
     assert!(n > 0, "choice from an empty population");
@@ -266,18 +275,24 @@ fn choice_by_sums(rng: &mut Rng, size: usize, p: &[f64], nonzero: usize, cdf0: O
     SUMS.with_borrow_mut(|sums| {
         let mut sums_to = 0;
         let mut zeroed = 0; // how many of `found` the sums leave out
-        let mut first = 1;
+        let mut round = 0;
         while found.len() < size {
+            round += 1;
             let x = random_n(rng, size - found.len());
             let before = found.len();
-            let cdf = match cdf0 {
-                Some(c) if first == 1 => Some(c),
+            let cdf = match first {
+                Some((c, _)) if round == 1 => Some(c),
                 _ => None,
             };
-            first += 1;
             if cdf.is_none() {
                 if sums.len() < n {
                     sums.resize(n, 0.0);
+                }
+                // the running sums of `p` itself hold up to the first site found
+                if let (Some((_, s0)), 0) = (first, sums_to) {
+                    let upto = found.iter().copied().min().unwrap_or(n);
+                    sums[..upto].copy_from_slice(&s0[..upto]);
+                    sums_to = upto;
                 }
                 // from the first entry found since the sums were last added
                 let from = found[zeroed..].iter().copied().min().unwrap_or(n).min(sums_to);
