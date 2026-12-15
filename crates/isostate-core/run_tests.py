@@ -142,6 +142,11 @@ QUICK_SKIPS = [
     'richer_households_buy_less_bread_and_more_comfort',
     'the_curve_conserves_money_and_runs_are_deterministic',
 
+    # entry_sparse
+    'the_bound_passes_over_only_what_the_full_weighing_refuses',
+    'the_sparse_weighing_chooses_what_the_full_one_does_landfall',
+    'the_sparse_weighing_chooses_what_the_full_one_does_settled',
+
     # families
     'a_passive_family_trains_its_children_in_different_trades',
     'ai_families_play_by_the_same_rules',
