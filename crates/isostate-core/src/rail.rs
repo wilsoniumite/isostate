@@ -7,6 +7,7 @@
 //! return clears the hurdle. Rails are then bought month by month, so a burst of
 //! projects shows up as a rail and iron boom.
 
+use isostate_globe::m;
 use crate::content::Content;
 use crate::mat::Mat;
 use crate::ndimage::{self, Mode};
@@ -22,7 +23,7 @@ fn path_length(path: &[usize], W: usize) -> f64 {
         .windows(2)
         .map(|p| {
             let (dy, dx) = ((p[1] / W) as f64 - (p[0] / W) as f64, (p[1] % W) as f64 - (p[0] % W) as f64);
-            dy.hypot(dx)
+            m::hypot(dy, dx)
         })
         .collect();
     pairwise_sum(&steps)

@@ -56,6 +56,7 @@
 //! `econ::pay_cell_rents` with the land's rent. Switched off, every function
 //! below returns at once and the state's tables stay empty.
 
+use isostate_globe::m;
 use serde::{Deserialize, Serialize};
 
 use crate::content::Content;
@@ -400,9 +401,9 @@ pub fn review(st: &mut State, C: &Content, P: &Params, year: i64, pbar: &Mat, wb
         // (a field the world does not make is refused when the game is made)
         let Some(field) = st.world.field(&C.sector_field[s]) else { continue };
         let fx: Vec<f64> = (0..N)
-            .map(|c| if st.world.land[c] && field[c] > 0.0 { worn(P, field[c], st.mine_dug[(r, c)]).powf(1.0 / a) } else { 0.0 })
+            .map(|c| if st.world.land[c] && field[c] > 0.0 { m::powf(worn(P, field[c], st.mine_dug[(r, c)]), 1.0 / a) } else { 0.0 })
             .collect();
-        let hx: Vec<f64> = offs.iter().map(|o| (1.0 / (1.0 + m.haul * o.2)).powf(1.0 / a)).collect();
+        let hx: Vec<f64> = offs.iter().map(|o| m::powf(1.0 / (1.0 + m.haul * o.2), 1.0 / a)).collect();
         // what a pit head would pay: the port's bid for land (`land::sector_bids`),
         // per unit of deposit instead of per share of the surface
         let mut y = Year {
@@ -459,7 +460,7 @@ pub fn review(st: &mut State, C: &Content, P: &Params, year: i64, pbar: &Mat, wb
                     }
                     _ => cl,
                 };
-                y.k[h] = a * ((1.0 - a) / cl).powf((1.0 - a) / a) * (A * npr).powf(1.0 / a);
+                y.k[h] = a * m::powf((1.0 - a) / cl, (1.0 - a) / a) * m::powf(A * npr, 1.0 / a);
                 y.npr[h] = npr;
                 y.p[h] = p;
                 y.w[h] = w;
@@ -563,7 +564,7 @@ pub fn review(st: &mut State, C: &Content, P: &Params, year: i64, pbar: &Mat, wb
                 // the workings a run starts with are old ones
                 st.mine_opened[k] = if initial { (year - 1 - P.warmup_years) as i32 } else { year as i32 };
             }
-            st.mine_rich[(r, h)] = if open[h] && x[h] > 0.0 { x[h].powf(a) } else { 0.0 };
+            st.mine_rich[(r, h)] = if open[h] && x[h] > 0.0 { m::powf(x[h], a) } else { 0.0 };
         }
         for c in 0..N {
             let h = head[c];
@@ -962,7 +963,7 @@ pub fn royalty_month(st: &State, C: &Content, P: &Params, s: usize) -> f64 {
         if L > 0.0 && lam > 0.0 {
             let (mult, bill) = sector_tfp(st, C, P, s, t, &st.price, &st.fill);
             let in_unit = bill.cost;
-            let Y = C.sector_A[s] * mult * st.ex_field[u] * lam * (L / lam).powf(1.0 - a);
+            let Y = C.sector_A[s] * mult * st.ex_field[u] * lam * m::powf(L / lam, 1.0 - a);
             total += Y * (crate::econ::sector_revenue(C, s, t, &st.price) * (1.0 - P.merchant_spread) - st.ex_tau[u] - in_unit) - st.wage[t] * L;
         }
     }

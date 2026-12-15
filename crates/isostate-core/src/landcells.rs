@@ -20,7 +20,7 @@ use crate::landwater::{Lake, Oxbow, River, WET_MARSH, WET_PLAIN, Water, make_wat
 use crate::ndimage::{self, Mode};
 use crate::rng::{Rng, land_stream, random_n};
 use crate::world::{HILLS, LOWLAND, MOUNTAINS, NEIGH8, SEA, World};
-use crate::landwater::maths as lm;
+use isostate_globe::m as lm;
 
 /// Where a river system meets the sea.
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize)]

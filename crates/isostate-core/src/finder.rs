@@ -27,6 +27,7 @@
 //! found (`courses::lay`) and for its measures. The box and the card were
 //! cut apart on 10 December 2026 (roads stage 5a); the cut moved no number.
 
+use isostate_globe::m;
 use crate::courses::{ground_at, index_made, made_level, quant, seg_dist, square_at, CourseBook, CELL_M, EARTH, FINE, ON_WAY, PAD, RES, SIDE, STEPS, WATER_SQ, WET};
 use crate::crossings::{self, Fine, OnLand};
 use crate::state::State;
@@ -433,7 +434,7 @@ impl Field {
     /// price, and its climb, read on the line itself.
     pub(crate) fn line<L: Fine + ?Sized>(&self, l: &L, p: (f32, f32), q: (f32, f32)) -> Option<f32> {
         let f = FINE as f32;
-        let dist = (q.0 - p.0).hypot(q.1 - p.1);
+        let dist = m::hypotf(q.0 - p.0, q.1 - p.1);
         let k = ((dist * f * 2.0).ceil() as usize).max(1);
         let len = dist / k as f32;
         let cw = &self.carter;
@@ -560,7 +561,7 @@ struct Piece {
 /// Half the search's longest step (a knight's move), in squares: no gap of a
 /// piece is longer.
 fn half_step() -> f32 {
-    STEPS.iter().map(|&(x, y)| (x as f32).hypot(y as f32)).fold(0.0, f32::max) / 2.0
+    STEPS.iter().map(|&(x, y)| m::hypotf(x as f32, y as f32)).fold(0.0, f32::max) / 2.0
 }
 
 /// The earth of a sample whose formation stands `d` metres below the ground
@@ -648,15 +649,15 @@ impl Deep {
         let hx = 2 * nx + 1;
         let mid = |i: usize| (((fd.x0 + (i % nx) as isize) as f32 + 0.5) / f, ((fd.y0 + (i / nx) as isize) as f32 + 0.5) / f);
         let on = fd.within(a, b);
-        let per_m = (1.0 + hurdle).ln() / pace;
-        let share = |x: f32| (x * per_m).exp() - 1.0;
+        let per_m = m::lnf(1.0 + hurdle) / pace;
+        let share = |x: f32| m::expf(x * per_m) - 1.0;
         let cand: Vec<(usize, (f32, f32), f32)> = (0..n).filter(|&i| on[i]).map(|i| (i, mid(i), fd.carter.h2[(2 * (i / nx) + 1) * hx + 2 * (i % nx) + 1])).collect();
-        let mut dp = Deep { at: Vec::with_capacity(n), steps: Vec::new(), end: Vec::with_capacity(n), lnh: (1.0 + hurdle).ln() };
+        let mut dp = Deep { at: Vec::with_capacity(n), steps: Vec::new(), end: Vec::with_capacity(n), lnh: m::lnf(1.0 + hurdle) };
         let mut near: Vec<(f32, f32)> = Vec::with_capacity(cand.len());
         for i in 0..n {
             let p = mid(i);
             near.clear();
-            near.extend(cand.iter().map(|&(_, q, z)| ((q.0 - p.0).hypot(q.1 - p.1) * CELL_M, z)));
+            near.extend(cand.iter().map(|&(_, q, z)| (m::hypotf(q.0 - p.0, q.1 - p.1) * CELL_M, z)));
             near.sort_by(|x, y| x.0.total_cmp(&y.0).then(x.1.total_cmp(&y.1)));
             let first = dp.steps.len() as u32;
             let mut low = f32::INFINITY;
@@ -667,7 +668,7 @@ impl Deep {
                 }
             }
             dp.at.push((first, dp.steps.len() as u32));
-            dp.end.push(share((a.0 - p.0).hypot(a.1 - p.1).min((b.0 - p.0).hypot(b.1 - p.1)) * CELL_M));
+            dp.end.push(share(m::hypotf(a.0 - p.0, a.1 - p.1).min(m::hypotf(b.0 - p.0, b.1 - p.1)) * CELL_M));
         }
         dp
     }
@@ -692,7 +693,7 @@ impl Deep {
 
     /// The years of building a share stands for: the distance x over the pace.
     pub(crate) fn years(&self, share: f32) -> f32 {
-        (1.0 + share).ln() / self.lnh
+        m::lnf(1.0 + share) / self.lnh
     }
 
     /// The share at square `sq` for a formation whose level plus D is `top` metres, and whether
@@ -709,9 +710,9 @@ impl Deep {
     /// formation, or where none does at the nearer of the piece's two ends.
     pub(crate) fn on_line(ground: &[f32], gap: f32, pace: f32, hurdle: f32) -> Deep {
         let n = ground.len();
-        let per_m = (1.0 + hurdle).ln() / pace;
-        let share = |x: f32| (x * per_m).exp() - 1.0;
-        let mut dp = Deep { at: Vec::with_capacity(n), steps: Vec::new(), end: Vec::with_capacity(n), lnh: (1.0 + hurdle).ln() };
+        let per_m = m::lnf(1.0 + hurdle) / pace;
+        let share = |x: f32| m::expf(x * per_m) - 1.0;
+        let mut dp = Deep { at: Vec::with_capacity(n), steps: Vec::new(), end: Vec::with_capacity(n), lnh: m::lnf(1.0 + hurdle) };
         let mut near: Vec<(f32, f32)> = Vec::with_capacity(n);
         for i in 0..n {
             near.clear();
@@ -1176,7 +1177,7 @@ impl Field {
         let bs = self.card.build.as_ref()?;
         let cw = &self.carter;
         let f = FINE as f32;
-        let dist = (q.0 - p.0).hypot(q.1 - p.1);
+        let dist = m::hypotf(q.0 - p.0, q.1 - p.1);
         let n = ((dist * f / half_step() - 1e-3).ceil() as usize).max(2);
         let len = dist / n as f32;
         let mut pc = Piece { gaps: vec![len * CELL_M; n], ..Piece::default() };
@@ -1208,7 +1209,7 @@ impl Field {
     fn step(&self, p: (f32, f32), q: (f32, f32), to: u32, hs: [f32; 3]) -> Option<Step> {
         let cw = &self.carter;
         let f = FINE as f32;
-        let dist = (q.0 - p.0).hypot(q.1 - p.1);
+        let dist = m::hypotf(q.0 - p.0, q.1 - p.1);
         let n = ((dist * f / half_step() - 1e-3).ceil() as usize).max(2);
         if n != 2 {
             return None;
@@ -1532,7 +1533,7 @@ pub(crate) fn level_line<L: Fine + ?Sized>(fds: &[Field], l: &L, pts: &[(f32, f3
         // (a piece over standing water may change its level freely there, as the search's steps
         // do; the points themselves keep within the grade's climb of each other over the
         // straight line, as without the price)
-        let dist = (pts[i + 1].0 - pts[i].0).hypot(pts[i + 1].1 - pts[i].1);
+        let dist = m::hypotf(pts[i + 1].0 - pts[i].0, pts[i + 1].1 - pts[i].1);
         best.clear();
         best.resize(width, f32::INFINITY);
         // carries the start row along the piece at grade g, and takes its levels where they better `best`
@@ -1673,7 +1674,7 @@ fn least_grade(pc: &Piece, ka: i32, kb: i32, g: f32) -> f32 {
 /// it (its two ends and equal gaps between, none longer than `half_step`, never
 /// fewer than two), and its gap in metres.
 pub(crate) fn piece_spots(p: (f32, f32), q: (f32, f32)) -> (Vec<(f32, f32)>, f32) {
-    let dist = (q.0 - p.0).hypot(q.1 - p.1);
+    let dist = m::hypotf(q.0 - p.0, q.1 - p.1);
     let n = ((dist * FINE as f32 / half_step() - 1e-3).ceil() as usize).max(2);
     let at = (0..=n)
         .map(|s| {
@@ -1970,7 +1971,7 @@ fn search_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, 
     let mid = |i: usize| (((fd.x0 + (i % nx) as isize) as f32 + 0.5) / f, ((fd.y0 + (i / nx) as isize) as f32 + 0.5) / f);
     let to_b = |i: usize| {
         let p = mid(i);
-        (b.0 - p.0).hypot(b.1 - p.1)
+        m::hypotf(b.0 - p.0, b.1 - p.1)
     };
     let near = |s: usize, i: usize| {
         let (dx, dy) = ((i % nx) as isize - (s % nx) as isize, (i / nx) as isize - (s / nx) as isize);
@@ -1997,12 +1998,12 @@ fn search_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, 
         let Some(r) = radius else { return true };
         let p = mid(u);
         let (ix, iy, ox, oy) = (p.0 - o.0, p.1 - o.1, to.0 - p.0, to.1 - p.1);
-        let (li, lo) = (ix.hypot(iy) * CELL_M, ox.hypot(oy) * CELL_M);
+        let (li, lo) = (m::hypotf(ix, iy) * CELL_M, m::hypotf(ox, oy) * CELL_M);
         let short = 0.25 * CELL_M / f;
         if li < short || lo < short {
             return true;
         }
-        let turn = (ix * oy - iy * ox).atan2(ix * ox + iy * oy).abs();
+        let turn = m::atan2f(ix * oy - iy * ox, ix * ox + iy * oy).abs();
         turn <= 0.5 * (li + lo) / r
     };
     let mut refused = 0u64;
@@ -2764,11 +2765,11 @@ mod tests {
 
     /// A hill 150 m high and about 700 m across, at (5.5, 6.0) cells, on level ground.
     fn hill() -> Plane {
-        Plane::shaped(|x, y| 1000.0 + 150.0 * (-((x - 5.5 * CELL_M).powi(2) + (y - 6.0 * CELL_M).powi(2)) / (700.0f32 * 700.0)).exp())
+        Plane::shaped(|x, y| 1000.0 + 150.0 * m::expf(-(m::powif(x - 5.5 * CELL_M, 2) + m::powif(y - 6.0 * CELL_M, 2)) / (700.0f32 * 700.0)))
     }
 
     fn length(pts: &[(f32, f32)]) -> f32 {
-        pts.windows(2).map(|p| (p[1].0 - p[0].0).hypot(p[1].1 - p[0].1)).sum()
+        pts.windows(2).map(|p| m::hypotf(p[1].0 - p[0].0, p[1].1 - p[0].1)).sum()
     }
 
     #[test]
@@ -2815,7 +2816,7 @@ mod tests {
                 let straight = grade(&fd, &l, &[a, b], got.g, None).unwrap();
                 assert!(g.bill <= straight.bill * (1.0 + 1e-5), "from {a:?} at {lp}: bill {} against the straight line's {}", g.bill, straight.bill);
                 for p in g.samples.windows(2) {
-                    let run = (p[1][0] - p[0][0]).hypot(p[1][1] - p[0][1]) * CELL_M;
+                    let run = m::hypotf(p[1][0] - p[0][0], p[1][1] - p[0][1]) * CELL_M;
                     assert!((p[1][2] - p[0][2]).abs() <= run / 20.0 + 1e-3, "{p:?}");
                 }
             }
@@ -2876,7 +2877,7 @@ mod tests {
             let pts = course(&fd, &l, a, b);
             assert_eq!(pts, vec![a, b], "the course from {a:?} to {b:?} is the straight line");
             // and it costs its length on open ground and half its rise and fall
-            let (cost, dist) = (fd.line(&l, a, b).unwrap(), (b.0 - a.0).hypot(b.1 - a.1));
+            let (cost, dist) = (fd.line(&l, a, b).unwrap(), m::hypotf(b.0 - a.0, b.1 - a.1));
             let dh = (crossings::metres_at(&l, b.0, b.1) - crossings::metres_at(&l, a.0, a.1)).abs();
             let want = 2.0 * dist + 0.5 * dh / (R_WAY * CELL_M);
             assert!((cost - want).abs() < 1e-3 * want, "{cost} against {want}");
@@ -2895,7 +2896,7 @@ mod tests {
         // (the first and last pieces join a place to the middle of a square beside its own,
         // as the way over the squares leaves it, and are not read against the limit)
         for p in pts[1..pts.len() - 1].windows(2) {
-            let (dist, dh) = ((p[1].0 - p[0].0).hypot(p[1].1 - p[0].1), (crossings::metres_at(&l, p[1].0, p[1].1) - crossings::metres_at(&l, p[0].0, p[0].1)).abs());
+            let (dist, dh) = (m::hypotf(p[1].0 - p[0].0, p[1].1 - p[0].1), (crossings::metres_at(&l, p[1].0, p[1].1) - crossings::metres_at(&l, p[0].0, p[0].1)).abs());
             assert!(dh <= CART_LIMIT * dist * CELL_M * 1.001, "a piece of {dist} cells climbs {dh} m: {pts:?}");
         }
     }
@@ -2949,8 +2950,8 @@ mod tests {
         pts.windows(3)
             .filter_map(|w| {
                 let (ix, iy, ox, oy) = (w[1].0 - w[0].0, w[1].1 - w[0].1, w[2].0 - w[1].0, w[2].1 - w[1].1);
-                let (li, lo) = (ix.hypot(iy), ox.hypot(oy));
-                let turn = (ix * oy - iy * ox).atan2(ix * ox + iy * oy).abs();
+                let (li, lo) = (m::hypotf(ix, iy), m::hypotf(ox, oy));
+                let turn = m::atan2f(ix * oy - iy * ox, ix * ox + iy * oy).abs();
                 (li >= short && lo >= short && turn > 1e-4).then(|| 0.5 * (li + lo) * CELL_M / turn)
             })
             .collect()
@@ -2994,7 +2995,7 @@ mod tests {
         // 1 in 15 falling to the south-east: the contours run south-west to north-east
         let l = Plane::new(1.0 / 15.0 / 2f32.sqrt(), 1.0 / 15.0 / 2f32.sqrt());
         let (a, b): ((f32, f32), (f32, f32)) = ((4.13, 7.71), (7.38, 4.46));
-        let dist = (b.0 - a.0).hypot(b.1 - a.1);
+        let dist = m::hypotf(b.0 - a.0, b.1 - a.1);
         // over worn ground a lane pays its length and nothing for climbing
         let fd = carter_field(&l, a, b, |_, _| 1.0);
         let on = fd.line(&l, a, b).unwrap();
@@ -3009,14 +3010,14 @@ mod tests {
     #[test]
     fn a_corner_is_dropped_where_the_line_past_it_costs_less() {
         // priced by length alone, every corner of a zigzag goes
-        let length = |p: (f32, f32), q: (f32, f32)| Some((q.0 - p.0).hypot(q.1 - p.1));
+        let length = |p: (f32, f32), q: (f32, f32)| Some(m::hypotf(q.0 - p.0, q.1 - p.1));
         let mut zig = vec![(0.0, 0.0), (0.1, 0.05), (0.2, -0.04), (0.3, 0.06), (0.4, 0.0)];
         assert_eq!(drop_corners(&mut zig, length), 3);
         assert_eq!(zig, vec![(0.0, 0.0), (0.4, 0.0)]);
         // a lake on the straight line: the corner round it stays
         let wet = |p: (f32, f32), q: (f32, f32)| {
             let crosses = (p.1 < 0.01 && q.1 < 0.01) && p.0.min(q.0) < 0.2 && p.0.max(q.0) > 0.2;
-            Some((q.0 - p.0).hypot(q.1 - p.1) + if crosses { 40.0 } else { 0.0 })
+            Some(m::hypotf(q.0 - p.0, q.1 - p.1) + if crosses { 40.0 } else { 0.0 })
         };
         let mut round = vec![(0.0, 0.0), (0.2, 0.3), (0.4, 0.0)];
         assert_eq!(drop_corners(&mut round, wet), 0);
@@ -3161,7 +3162,7 @@ mod tests {
         // the closed form along the graded samples
         let s = &g.samples;
         let n = s.len();
-        let along: Vec<f32> = (0..n).scan(0.0f32, |acc, i| { if i > 0 { *acc += (s[i][0] - s[i - 1][0]).hypot(s[i][1] - s[i - 1][1]) * CELL_M; } Some(*acc) }).collect();
+        let along: Vec<f32> = (0..n).scan(0.0f32, |acc, i| { if i > 0 { *acc += m::hypotf(s[i][0] - s[i - 1][0], s[i][1] - s[i - 1][1]) * CELL_M; } Some(*acc) }).collect();
         let beyond: Vec<usize> = (0..n).filter(|&i| g.ground[i] - s[i][2] > deep).collect();
         let (first, last) = (beyond[0], *beyond.last().unwrap());
         let (s0, s1) = (0.5 * (along[first - 1] + along[first]), 0.5 * (along[last] + along[last + 1]));
@@ -3170,7 +3171,7 @@ mod tests {
             let w = 0.5 * (along[(i + 1).min(n - 1)] - along[i.saturating_sub(1)]);
             let t = w * (rail.tunnel + rail.cover * (g.ground[i] - s[i][2]));
             let x = (along[i] - s0).min(s1 - along[i]);
-            closed += t * ((1.0 + h).powf(x / pace) - 1.0);
+            closed += t * (m::powff(1.0 + h, x / pace) - 1.0);
         }
         assert!(g.deep_m > 3000.0 && g.unreached == 0, "{} m beyond the shaft", g.deep_m);
         assert!((g.cover - closed).abs() <= 0.1 * closed, "the term {} against the closed form {closed}", g.cover);
@@ -3270,7 +3271,7 @@ mod tests {
         let mut bs = crate::rail_course::build_step(1.0, crate::railways::BANK as f32);
         (bs.rise, bs.free, bs.end) = (0.2, 0.003, 228.0);
         let (a, b) = ((3.5, 3.5), (5.6, 4.4));
-        for (n, land) in [Plane::new(0.02, 0.01), Plane::new(0.04, -0.01), Plane::shaped(|x, y| 1000.0 + 80.0 * (x / 700.0).sin() + 0.01 * y)].iter().enumerate() {
+        for (n, land) in [Plane::new(0.02, 0.01), Plane::new(0.04, -0.01), Plane::shaped(|x, y| 1000.0 + 80.0 * m::sinf(x / 700.0) + 0.01 * y)].iter().enumerate() {
             let (ground, gaps) = route_line(land, a, b);
             for working in [0.0f32, 0.5, 5.0, 50.0, 500.0] {
                 let ruling = |g: f32| working * 0.0693 * (g - crate::railways::RULING as f32).max(0.0) * 4400.0;

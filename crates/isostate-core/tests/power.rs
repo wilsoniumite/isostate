@@ -113,7 +113,11 @@ fn the_overlay_at_stage_six_parses_and_every_name_resolves() {
 /// commit 2). Taken again the evening of the same day, when births came to
 /// compare the young's living with the living they grew up in, on the still
 /// people's hazards (night/g-births-relative), which moves the people from 1750.
-const STAGE_ONE_1900: &str = "5ef1051b60a7716a";
+/// Taken again on 15 December 2026 (5ef1051b60a7716a before), when the core's
+/// sines, exponentials and powers became the pure-Rust `libm`'s, the same on
+/// every system (tests/same_maths.rs): the island and its run moved in their
+/// last bits.
+const STAGE_ONE_1900: &str = "a894aa6b75201c37";
 
 #[test]
 fn at_stage_one_the_island_is_the_island_as_it_was() {

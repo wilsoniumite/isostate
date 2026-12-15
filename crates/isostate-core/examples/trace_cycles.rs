@@ -29,6 +29,7 @@
 //! file's, with a star where the two ranges across seeds do not overlap.
 #![allow(non_snake_case)]
 
+use isostate_globe::m;
 use std::collections::BTreeMap;
 
 use isostate_core::accounts::{GOODS_FIELDS, KG, KM, METHOD_FIELDS};
@@ -186,12 +187,12 @@ fn median(v: &[f64]) -> f64 {
 
 /// Yearly changes of the log.
 fn dlog(v: &[f64]) -> Vec<f64> {
-    v.windows(2).map(|w| (w[1] / w[0]).ln()).map(|d| if d.is_finite() { d } else { f64::NAN }).collect()
+    v.windows(2).map(|w| m::ln(w[1] / w[0])).map(|d| if d.is_finite() { d } else { f64::NAN }).collect()
 }
 
 /// The log of each year about its centred nine-year mean of logs (NaN at the ends).
 fn dev(v: &[f64]) -> Vec<f64> {
-    let l: Vec<f64> = v.iter().map(|x| x.ln()).collect();
+    let l: Vec<f64> = v.iter().map(|&x| m::ln(x)).collect();
     (0..l.len()).map(|k| if k >= 4 && k + 4 < l.len() { l[k] - mean(&l[k - 4..=k + 4]) } else { f64::NAN }).collect()
 }
 
@@ -205,7 +206,7 @@ fn period(d: &[f64]) -> f64 {
     let mut p = 2.0;
     while p <= 12.0 + 1e-9 {
         let w = std::f64::consts::TAU / p;
-        let (c, s) = x.iter().fold((0.0, 0.0), |(c, s), &(k, v)| (c + v * (w * k).cos(), s + v * (w * k).sin()));
+        let (c, s) = x.iter().fold((0.0, 0.0), |(c, s), &(k, v)| (c + v * m::cos(w * k), s + v * m::sin(w * k)));
         if c * c + s * s > best.1 {
             best = (p, c * c + s * s);
         }
@@ -276,7 +277,7 @@ fn reduce(run: &Run, from: i64, want_detail: bool) -> Out {
     put("timber_spike_years", spikes.iter().filter(|&&r| r > 2.0).count() as f64);
     put("timber_highest_over_local_median", spikes.iter().copied().fold(f64::NAN, f64::max));
     put("real_wage_swing", sd(&dlog(&late(&rw))));
-    put("real_wage_worst_year", dlog(&late(&rw)).iter().copied().fold(f64::NAN, f64::min).exp_m1());
+    put("real_wage_worst_year", m::exp_m1(dlog(&late(&rw)).iter().copied().fold(f64::NAN, f64::min)));
     put("real_wage_amp", sd(&late(&dev(&rw))));
     put("cpi_swing", sd(&dlog(&late(&cpi))));
     // levels, as twenty-year means, so that a cure's cost can be read beside its gain
@@ -400,7 +401,7 @@ fn reduce(run: &Run, from: i64, want_detail: bool) -> Out {
         put(&format!("review_{name}_low_return"), mean(&pick(|r| r.low)));
         put(&format!("review_{name}_slack"), mean(&pick(|r| r.slack)));
         put(&format!("review_{name}_grow_sd"), sd(&pick(|r| r.grow)));
-        put(&format!("review_{name}_grow_vs_plant_price_corr"), corr(&pick(|r| r.grow), &pick(|r| r.plant_price.ln())));
+        put(&format!("review_{name}_grow_vs_plant_price_corr"), corr(&pick(|r| r.grow), &pick(|r| m::ln(r.plant_price))));
         put(&format!("review_{name}_grow_vs_timber_corr"), corr(&pick(|r| r.grow), &late(&dev(&p_timber))));
         put(&format!("review_{name}_plant_price_swing"), sd(&dlog(&pick(|r| r.plant_price))));
     }
@@ -469,7 +470,7 @@ fn reduce(run: &Run, from: i64, want_detail: bool) -> Out {
     }
 
     // ---- (c) every good: how it swings, and what might make it
-    let h: Vec<f64> = rec.harvest.iter().map(|&v| (v as f64).ln()).collect();
+    let h: Vec<f64> = rec.harvest.iter().map(|&v| m::ln(v as f64)).collect();
     for g in 0..G {
         let name = &C.good_name[g];
         let p = series(&format!("price_{name}"));

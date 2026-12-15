@@ -32,6 +32,7 @@
 //! January after the books are closed. `works_offered` is the list the Works
 //! tool shows on a square, judged by the same function as the edit.
 
+use isostate_globe::m;
 use serde::{Deserialize, Serialize};
 
 use crate::content::Content;
@@ -1458,7 +1459,7 @@ pub fn stroke(old: &[f64], w: usize, lay: bool, size: u8, squares: &[usize], top
     }
     near.into_iter()
         .filter_map(|(c, d)| {
-            let new = if lay { old[c].max(top(c) * (1.0 - 0.5 * (d / r).powi(2))) } else { 0.0 };
+            let new = if lay { old[c].max(top(c) * (1.0 - 0.5 * m::powi(d / r, 2))) } else { 0.0 };
             (new != old[c]).then_some((c, new))
         })
         .collect()

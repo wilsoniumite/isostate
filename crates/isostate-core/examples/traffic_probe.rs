@@ -6,6 +6,7 @@
 //!
 //!     cargo run --release -p isostate-core --example traffic_probe -- [--seed 7] [--end-year 2050] [--years 1900,2050] [--top 10]
 #![allow(non_snake_case)]
+use isostate_globe::m;
 use isostate_core::*;
 use std::time::Instant;
 
@@ -67,8 +68,8 @@ fn spearman(a: &[f64], b: &[f64]) -> f64 {
     let (mut sab, mut saa, mut sbb) = (0.0, 0.0, 0.0);
     for i in 0..a.len() {
         sab += (ra[i] - ma) * (rb[i] - mb);
-        saa += (ra[i] - ma).powi(2);
-        sbb += (rb[i] - mb).powi(2);
+        saa += m::powi(ra[i] - ma, 2);
+        sbb += m::powi(rb[i] - mb, 2);
     }
     sab / (saa * sbb).sqrt()
 }

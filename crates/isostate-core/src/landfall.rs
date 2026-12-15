@@ -20,6 +20,7 @@
 //! again by its own switch, and `start.landfall` alone (`--set`) is the start
 //! with none of them.
 
+use isostate_globe::m;
 use serde::{Deserialize, Serialize};
 
 use crate::ndimage::{self, Mode};
@@ -132,7 +133,7 @@ pub fn site(world: &World) -> Option<usize> {
             world.land[c] && world.coast[c] && world.terrain[c] != MOUNTAINS && y >= 3 && y < H - 3 && x >= 3 && x < W - 3
         })
         .collect();
-    let dist = |c: usize, k: usize| ((c % W) as f64 - corners[k].0 as f64).hypot((c / W) as f64 - corners[k].1 as f64);
+    let dist = |c: usize, k: usize| m::hypot((c % W) as f64 - corners[k].0 as f64, (c / W) as f64 - corners[k].1 as f64);
     // the nearest a harbour comes to each corner
     let mut nearest = [f64::INFINITY; 4];
     for c in (0..N).filter(|&c| ok[c]) {
@@ -274,8 +275,8 @@ pub fn settle(world: &mut World) {
     let W = world.W;
     world.forest0 = (0..world.W * world.H)
         .map(|i| {
-            let dist = ((i / W) as f64 - (c / W) as f64).hypot((i % W) as f64 - (c % W) as f64);
-            world.forest_pot[i] * (1.0 - 0.85 * (-dist / 9.0).exp())
+            let dist = m::hypot((i / W) as f64 - (c / W) as f64, (i % W) as f64 - (c % W) as f64);
+            world.forest_pot[i] * (1.0 - 0.85 * m::exp(-dist / 9.0))
         })
         .collect();
 }

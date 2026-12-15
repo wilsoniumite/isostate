@@ -98,8 +98,10 @@ fn run_on(start: &str, wage: carriage::Wage) -> sim::RunResult {
 #[test]
 fn in_hands_the_freight_is_the_hands_at_a_wage_on_both_starts() {
     // (landfall's from 0.027 until 14 December 2026: on planet 7 as libm's maths makes it the
-    // colony's 1750 wage carts at 0.024, one and a half times the port's coin)
-    for (start, first) in [("settled", (0.012, 0.018)), ("landfall", (0.021, 0.040))] {
+    // colony's 1750 wage carts at 0.024, one and a half times the port's coin; the settled
+    // island's from 0.012 until 15 December 2026: with the core's maths libm's, the same on
+    // every system, it carts at 0.01195)
+    for (start, first) in [("settled", (0.011, 0.018)), ("landfall", (0.021, 0.040))] {
         let r = run_on(start, carriage::Wage::Town);
         let (st, P) = (&r.state, &r.params);
         let w = carriage::island_wage(st);

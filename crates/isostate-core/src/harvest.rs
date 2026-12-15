@@ -26,6 +26,7 @@
 //! year's weather is drawn. No weather is drawn for the warm-up years, so 1750
 //! starts from the same settled economy with the mechanism on or off.
 
+use isostate_globe::m;
 use serde::{Deserialize, Serialize};
 
 use crate::chronicle;
@@ -130,7 +131,7 @@ const HARVEST_SERIES: &str = "the country's harvest against an ordinary year";
 fn normal(rng: &mut Rng) -> f64 {
     let u1 = 1.0 - random(rng); // in (0, 1], so the log is finite
     let u2 = random(rng);
-    (-2.0 * u1.ln()).sqrt() * (std::f64::consts::TAU * u2).cos()
+    (-2.0 * m::ln(u1)).sqrt() * m::cos(std::f64::consts::TAU * u2)
 }
 
 /// The year's district weather: a smooth field with mean 0 and standard
@@ -187,7 +188,7 @@ fn draw(st: &mut State, C: &Content, P: &Params, rng: &mut Rng) {
             if st.world.land[c] {
                 // log-normal with mean one: an average year is what the land bids expect
                 let shock = H.island_sd * z + H.district_sd * field[c];
-                mult[(s, c)] = (share * shock - 0.5 * share * share * var).exp();
+                mult[(s, c)] = m::exp(share * shock - 0.5 * share * share * var);
             }
         }
     }
@@ -212,7 +213,7 @@ fn draw(st: &mut State, C: &Content, P: &Params, rng: &mut Rng) {
             }
         }
         let (a, w): (f64, f64) = (acc.iter().sum(), wsum.iter().sum());
-        nation = if w > 0.0 { a / w } else { (H.island_sd * z - 0.5 * var).exp() };
+        nation = if w > 0.0 { a / w } else { m::exp(H.island_sd * z - 0.5 * var) };
     }
     st.harvest_mult = mult;
     st.harvest_now = nation;
@@ -239,7 +240,7 @@ pub fn by_hand(st: &mut State, C: &Content, P: &Params, town: Option<usize>, fac
     let (N, T) = (st.N, st.T_max);
     let cells: Vec<usize> = (0..N).filter(|&c| st.world.land[c] && town.is_none_or(|t| st.catch[c] == t as i64)).collect();
     for (s, share) in feeling(st, C, P) {
-        let k = factor.powf(share);
+        let k = m::powf(factor, share);
         for &c in &cells {
             st.harvest_mult[(s, c)] *= k;
         }
@@ -283,7 +284,7 @@ pub fn foreseen(st: &State, P: &Params, Cc: &mut [f64]) {
     for u in 0..Cc.len() {
         let m = st.harvest_mult[(st.ex_sector[u], st.ex_cell[u])];
         if m != 1.0 {
-            Cc[u] *= m.powf(share);
+            Cc[u] *= m::powf(m, share);
         }
     }
 }
@@ -412,7 +413,7 @@ fn news(st: &mut State, C: &Content, P: &Params, year: i64, events: &mut Vec<Eve
     let (gname, glabel) = (&C.good_name[g], &C.good_label[g]);
     let y0 = C.start_year;
     let nation = st.harvest_year;
-    let dev = nation.ln();
+    let dev = m::ln(nation);
     // the towns that stood when the weather was drawn
     let towns: Vec<usize> = (0..st.T_max).filter(|&t| st.town_active[t] && st.town_founded[t] < year).collect();
     let by = |best: bool| -> Option<usize> {
@@ -427,7 +428,7 @@ fn news(st: &mut State, C: &Content, P: &Params, year: i64, events: &mut Vec<Eve
     let when = year as f64 + 0.55;
 
     let limit = H.news_z * H.island_sd;
-    let lean = |v: f64| H.island_sd > 0.0 && v.ln() < -LEAN_Z * H.island_sd;
+    let lean = |v: f64| H.island_sd > 0.0 && m::ln(v) < -LEAN_Z * H.island_sd;
     let past = &st.harvest_past;
     let n = past.len();
     let lean_run = n >= LEAN_YEARS
@@ -451,7 +452,7 @@ fn news(st: &mut State, C: &Content, P: &Params, year: i64, events: &mut Vec<Eve
         );
         ev.series = out_series.clone();
         // chronicle: why each of the harvest's items is news (nothing while it is off)
-        let line = (-LEAN_Z * H.island_sd).exp();
+        let line = m::exp(-LEAN_Z * H.island_sd);
         ev.why = chronicle::why(
             P,
             "three short harvests running",
@@ -488,12 +489,12 @@ fn news(st: &mut State, C: &Content, P: &Params, year: i64, events: &mut Vec<Eve
             "the harvest against an ordinary year",
             HARVEST_SERIES,
             nation,
-            (-limit).exp(),
+            m::exp(-limit),
             Some(1.0),
             format!(
                 "the country's harvest was {} short; it is news past {} ({} times the region's usual spread)",
                 fmt_pct(short, 1),
-                fmt_pct(1.0 - (-limit).exp(), 1),
+                fmt_pct(1.0 - m::exp(-limit), 1),
                 H.news_z
             ),
         );
@@ -517,12 +518,12 @@ fn news(st: &mut State, C: &Content, P: &Params, year: i64, events: &mut Vec<Eve
             "the harvest against an ordinary year",
             HARVEST_SERIES,
             nation,
-            limit.exp(),
+            m::exp(limit),
             Some(1.0),
             format!(
                 "the country's harvest was {} above an ordinary year; it is news past {} ({} times the region's usual spread)",
                 fmt_pct(over, 1),
-                fmt_pct(limit.exp_m1(), 1),
+                fmt_pct(m::exp_m1(limit), 1),
                 H.news_z
             ),
         );
@@ -536,7 +537,7 @@ fn news(st: &mut State, C: &Content, P: &Params, year: i64, events: &mut Vec<Eve
             // short of the country's harvest and of an ordinary year alike: a
             // district that merely misses a good year the rest enjoy is no failure
             let short = -H.news_local_z * H.district_sd;
-            if (f / nation).ln() < short && f.ln() < short {
+            if m::ln(f / nation) < short && m::ln(f) < short {
                 let country = if nation < 0.98 {
                     format!("is {} short", fmt_pct(1.0 - nation, 0))
                 } else if nation > 1.02 {
@@ -563,14 +564,14 @@ fn news(st: &mut State, C: &Content, P: &Params, year: i64, events: &mut Vec<Eve
                     "one district's harvest against the country's",
                     &format!("the harvest around {} against an ordinary year", st.town_name[w]),
                     f,
-                    short.exp() * nation.min(1.0),
+                    m::exp(short) * nation.min(1.0),
                     Some(nation),
                     format!(
                         "farms around {} brought in {} of an ordinary year's crop and the country {}; a district fails when it is {} short of the country's harvest and of an ordinary year alike ({} times the districts' usual spread), in a year when the country's own harvest is not news",
                         st.town_name[w],
                         fmt_pct(f, 0),
                         fmt_pct(nation, 0),
-                        fmt_pct(1.0 - short.exp(), 1),
+                        fmt_pct(1.0 - m::exp(short), 1),
                         H.news_local_z
                     ),
                 );
@@ -585,15 +586,15 @@ fn news(st: &mut State, C: &Content, P: &Params, year: i64, events: &mut Vec<Eve
     // all the line was tripped fifteen times a run (docs/rules/harvest.md)
     let k = year - y0;
     if P.prices.enabled && price.is_some() && k >= 6 && year - st.harvest_dearth_year >= DEARTH_QUIET {
-        let lp = |y: i64| price_at(y).ln();
+        let lp = |y: i64| m::ln(price_at(y));
         let level = (1..=5).map(|j| lp(year - j)).sum::<f64>() / 5.0;
         let m = (k - 1).min(20);
         let drift = (lp(year - 1) - lp(year - 1 - m)) / m as f64;
         // the five years before are centred three years back
         let above = lp(year) - (level + 3.0 * drift);
-        if above.is_finite() && above >= (1.0 + H.dearth_rise).ln() {
+        if above.is_finite() && above >= m::ln(1.0 + H.dearth_rise) {
             st.harvest_dearth_year = year;
-            let mut text = format!("{glabel} sells {} above where the prices of the last years pointed", fmt_pct(above.exp_m1(), 0));
+            let mut text = format!("{glabel} sells {} above where the prices of the last years pointed", fmt_pct(m::exp_m1(above), 0));
             if nation < 0.98 {
                 text += &format!(", after a harvest {} short", fmt_pct(1.0 - nation, 0));
             }
@@ -606,12 +607,12 @@ fn news(st: &mut State, C: &Content, P: &Params, year: i64, events: &mut Vec<Eve
             let mut ev = Event::new(
                 year as f64 + 0.7,
                 "dearth",
-                (0.5 + above.exp_m1()).clamp(0.55, 0.8),
+                (0.5 + m::exp_m1(above)).clamp(0.55, 0.8),
                 format!("A dearth of {}", glabel.to_lowercase()),
                 text,
             );
             ev.series = Some(format!("price_{gname}"));
-            let pointed = (level + 3.0 * drift).exp();
+            let pointed = m::exp(level + 3.0 * drift);
             ev.why = chronicle::why(
                 P,
                 "a price far above its trend",
@@ -621,7 +622,7 @@ fn news(st: &mut State, C: &Content, P: &Params, year: i64, events: &mut Vec<Eve
                 Some(pointed),
                 format!(
                     "the year's mean price is {} above the mean of the five years before, carried forward at the drift of the last {m} years (it needs {}, and {DEARTH_QUIET} years since the last dearth)",
-                    fmt_pct(above.exp_m1(), 1),
+                    fmt_pct(m::exp_m1(above), 1),
                     fmt_pct(H.dearth_rise, 0)
                 ),
             );

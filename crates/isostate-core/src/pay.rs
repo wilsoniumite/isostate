@@ -32,6 +32,7 @@
 //! century at the new dial. Nothing reads its series but the record, the facts
 //! and the viewer: a run with it on is the same run as one with it off.
 
+use isostate_globe::m;
 use serde::{Deserialize, Serialize};
 
 use crate::content::Content;
@@ -150,7 +151,7 @@ fn play(hands: &[[f64; 4]], groups: &[&[usize]], bend: f64, follow_years: f64) -
         if n.is_empty() {
             n = d.clone();
         }
-        let p: Vec<f64> = (0..G).map(|j| (d[j] / n[j].max(1e-12)).powf(1.0 / bend)).collect();
+        let p: Vec<f64> = (0..G).map(|j| m::powf(d[j] / n[j].max(1e-12), 1.0 / bend)).collect();
         let mean: f64 = (0..G).map(|j| n[j] * p[j]).sum();
         out.push(p.iter().map(|x| x / mean).collect());
         // hands follow the work: one part in tau of the way a year
@@ -345,7 +346,7 @@ mod tests {
         let n: [f64; 4] = [0.4, 0.4, 0.1, 0.1];
         let d2: [f64; 4] = [2.0 / 9.0, 4.0 / 9.0, 2.0 / 9.0, 1.0 / 9.0];
         let d: Vec<f64> = (0..4).map(|k| (n[k] + d2[k]) / 2.0).collect();
-        let p: Vec<f64> = (0..4).map(|k| (d[k] / n[k]).powf(1.0 / bend)).collect();
+        let p: Vec<f64> = (0..4).map(|k| m::powf(d[k] / n[k], 1.0 / bend)).collect();
         let m: f64 = (0..4).map(|k| n[k] * p[k]).sum();
         for k in 0..4 {
             assert!((rows[1].pay[k] - p[k] / m).abs() < 1e-12, "{k}: {:?}", rows[1]);

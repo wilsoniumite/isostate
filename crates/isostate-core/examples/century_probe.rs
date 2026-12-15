@@ -47,6 +47,7 @@
 //! - labour's share of income (the books' wage bill over income);
 //! - the mean wage over the wage bill a hand (whom the mean by people weighs).
 #![allow(non_snake_case)]
+use isostate_globe::m;
 use isostate_core::*;
 use std::io::Write;
 
@@ -174,10 +175,10 @@ fn main() {
                 let ideas = st.tools_mult[t] * (1.0 + husbandry * st.know[(t, st.t_husb)]);
                 let weather = if st.harvest_mult.rows > s && st.harvest_mult.cols > st.ex_cell[u] { st.harvest_mult[(s, st.ex_cell[u])] } else { 1.0 };
                 let field = st.ex_field[u];
-                let land = (st.ex_lam[u] / l).powf(alpha);
+                let land = m::powf(st.ex_lam[u] / l, alpha);
                 let rest = (y / l) / (C.sector_A[s] * ideas * weather * field * land);
                 for (k, x) in [ideas, rest, weather, field, land, y / l, st.tools_mult[t]].into_iter().enumerate() {
-                    logs[k] += l * x.ln();
+                    logs[k] += l * m::ln(x);
                 }
             }
         }
@@ -220,7 +221,7 @@ fn main() {
         // the wage's terms
         let (w, pg) = (wage / n, pgrain / n);
         let (lf, ll, la, lc) = (farm_hands / n, land_hands / n, at_work / n, carters / n);
-        let geo: Vec<f64> = logs.iter().map(|x| (x / farm_hands.max(1e-12)).exp()).collect();
+        let geo: Vec<f64> = logs.iter().map(|x| m::exp(x / farm_hands.max(1e-12))).collect();
         let a_hand = made / farm_hands.max(1e-12);
         let wage_terms = serde_json::json!({
             "grain_a_hand": a_hand,
