@@ -629,8 +629,8 @@ seventh, not by the 1.6 times nitrogen is meant to give. So an improvement of
 the ground multiplies what the farm makes with its machines, `1 + boost *
 standing` for each, and what it is owed of a unit of its output, for the
 rule of point 1, is `boost / (1 + boost)` of it. Neither boost is multiplied
-by the machines' quality: each has its own fixed ceiling (`machines::NITROGEN`,
-`machines::BREEDING`). A farm or pasture that keeps one up buys its chemicals
+by the machines' quality: each has its own fixed ceiling (its line in the
+content, below). A farm or pasture that keeps one up buys its chemicals
 for its own output, which is that of a farm with everything it knows, so the
 town's demand counts what the improved farms grow, as for farm machinery.
 The land buys the chemicals with its machinery, at the day's fill, out of its
@@ -734,6 +734,58 @@ the wage in grain by decade 1760 to 1850 off and on, with and without ideas by s
 table) is run once the line has its lift. **What is left for the move** (step 4's move, when the
 staging switches go): delete `econ::sector_tfp`'s lift, `husbandry_boost` and this switch, and in
 stage 4 move nitrogen and breeding onto the line's form.
+
+## The land's machines on the content's lines
+
+*Step 4, stage 4, part 1 (14 December 2026). No switch: the game is main's to the
+digit, every golden hash kept and no fact moved on the gate's islands from either start.*
+
+Until this stage the land's machines were written in the code: `machines::uses` named
+machinery and rails for the pumps, the wagonways, farm and quarry machinery, fertiliser for
+nitrogen and chemicals for breeding, and `econ::sector_tfp` and the books named machinery and
+rails again. No content with other goods could change what the land buys (interface 4 of
+docs/designs/core-interfaces.md, "demand by need"). Now each is a line of the content, in the
+form stage 6 built for husbandry (`[[improvement]]` in data/content.toml), widened as little as
+it must be:
+
+| field | what it says | the pump's |
+|---|---|---|
+| `known_by` | the idea a town knows it by | `steam_pumping` |
+| `lift` | by sector, what it lifts output by: a number, or a setting's name | `pump_boost` on the iron mines and the collieries |
+| `buys` | by good, what a farm or pit that keeps it up buys a unit of output: a number, or a setting's name | `pump_input` of machinery |
+| `adds` | a machine, whose lift adds to the others' (left out: an improvement of the ground, which multiplies) | true |
+| `rides` | how the lift rides on the machines' quality q: `"q"`, `"q - 1"`, or not at all | `"q"` |
+| `priced` | bought where it pays (the default), the port's way (false), or as a switch says | `machines.adopt_pumps` |
+
+The quarries' machinery rides `"q - 1"`, so that the engines of 1750 add nothing there. The
+four machines' boosts and inputs stay settings, since sweeps set them with `--set` and
+params.json carries them; each line names the ones it reads, from a short table in
+`machines.rs` (`machines::SETTINGS`, `machines::SWITCHES`). Nitrogen's and breeding's numbers
+were constants of the code and are now their lines' numbers. The good the quality curve learns
+on, steel, is the content's too (`[land_machines]`'s `learns_on`).
+
+What follows from it:
+
+- **A sector's columns** among the machines standing are its lines' order in the content: the
+  farm's machinery, nitrogen, breeding and husbandry, as before. The facts find the farm's
+  nitrogen and breeding by their lines' names (`machines::column_named`), not by number.
+- **A line is laid where the content has its idea and its goods.** Nitrogen and breeding come
+  with the tree's stage 6, as they did. Husbandry's line is on the content always, and read only
+  under `machines.husbandry_bought`.
+- **The goods the land's machines buy** (`Content::land_goods`: the goods of the lines that
+  add, machinery and rails in the game) are asked for in the month's ledger a column each, unit
+  by unit, as machinery and rails were; what an improvement of the ground buys is asked for
+  apart, by town and sector, as before. Every sum is taken in the old order, so the arithmetic is
+  the old one to the last bit.
+- **With the machines off** (the port's rules and tests only) `econ::sector_tfp` reads the same
+  lines (`machines::port_tfp`): each machine at the quality of 1750, bought per unit of output by
+  every farm or pit where it is known, whatever it costs. A line that adds nothing at the
+  quality of 1750 (the quarries') is not bought there, and no improvement of the ground is.
+
+`tests/machines.rs` plays a content whose farm machinery buys tools in place of machinery: the
+farm's bill is in tools, the land asks the market for tools, and a year of the island keeps its
+books, with no change of code. The places in the rules' code that name a good to ask for it fall
+by 13 (`isostate-core elegance`): seven in `machines.rs`, four in `econ.rs`, two in the books.
 
 ## The ceiling's ramp: a stand-in
 
@@ -842,6 +894,221 @@ Both end clean: the standing check 12 of 12 inside against main, and the
 three asks of growth after 1900 met (on islands 1 to 16, 1.13 per cent a
 year on the new land and 1.12 on the old as the check reads it, the mean of
 the islands' own rates).
+
+## The land's rungs
+
+*Step 4, stage 4. This section was written on 14 December 2026, from the
+sources below, before any island was played with the rungs, so that no
+number on it could have been chosen to make the game's results come out.*
+
+The ramp above rises on a date. The design of step 4 puts a ladder in its
+place: the land machines' ceiling is a list of rungs, each a generation
+carried by an idea of the content, and a town's ceiling moves from one rung
+to the next as the town comes to know the rung's idea, in the same sum as
+the machines for tasks will have (docs/designs/ladders.md):
+
+```
+ceiling(t) = 1 + Σ over the rungs r: (ceiling_r − ceiling_(r−1)) × know(t, r),   ceiling_0 = 1
+```
+
+The first rung carries no idea: it is known everywhere from the first
+month, and is the ceiling of 4 the land has had since the machines were
+built (`machines.quality_cap`). The design's later rungs were 6 where
+electrical works are known and 9 where the motor vehicle is: 9 being the
+ramp's top and 6 the geometric mean, by reason. Both were to be read from
+history first, and the source to win.
+
+**What a ceiling is here.** As in ladders.md: what the land's machines of a
+generation do at its best, over what the machines of 1750 do. The measure
+read is the labour an acre of wheat took in the United States, by period,
+from the Department of Agriculture's series in *Historical Statistics of the
+United States* (1975 edition, series K 445–449, p. 500, read). Labour an
+acre and not labour a bushel, so that the ratio between periods is the
+machines' and not the yield's (nitrogen and breeding, the land's
+improvements of the ground, carry the yield). The series parts the hours
+before the harvest (ploughing, harrowing, sowing) from the harvest's
+(cutting, binding, threshing), which is what lets the tractor's share be
+told from the combine's.
+
+| period | hours an acre: all | before harvest | harvest | bushels an acre | hours a 100 bushels |
+|---|---|---|---|---|---|
+| 1800 | 56.0 | 16.0 | 40.0 | 15.0 | 373 |
+| 1840 | 35.0 | 12.0 | 23.0 | 15.0 | 233 |
+| 1880 | 20.0 | 8.0 | 12.0 | 13.2 | 152 |
+| 1900 | 15.0 | 7.0 | 8.0 | 13.9 | 108 |
+| 1910–14 | 15.2 | 7.0 | 8.2 | 14.4 | 106 |
+| 1925–29 | 10.5 | 5.1 | 5.4 | 14.1 | 74 |
+| 1935–39 | 8.8 | 4.3 | 4.5 | 13.2 | 67 |
+| 1950–54 | 4.6 | 2.6 | 2.0 | 17.3 | 27 |
+| 1965–69 | 2.9 | 1.8 | 1.1 | 27.5 | 11 |
+
+(1800 and 1840 are the compilers' own estimates; 1880 and 1900 are averages
+of five years about the year named.) The farm-machinery timeline usually
+quoted (250 to 300 hours a hundred bushels about 1830, 40 to 50 about 1890,
+15 to 20 about 1930) was not opened. Its 1890 figure is far below the
+series' national mean for 1880 and 1900 (152 and 108), so it is the best
+practice of its day, not the average farm, and is not used. Alston and
+Pardey's essay in the Millennial edition of the same work (pp. 4-21 to 4-22,
+read) warns that these hours are experts' estimates of usual practice, not
+samples, and best read as the long run's direction.
+
+**The first rung: 4, read as 3.7.** From 1800 to 1900, the age of the reaper,
+the binder, the threshing machine and the gang plough, all drawn by horses
+or driven by steam, the hours an acre fell from 56 to 15: 3.7 times. That is
+the generation the land's machines carry from 1750 (pumps, wagonways, farm
+machinery, the quarries' engines). The game's 4 is within a tenth of it and
+is kept: it is the ceiling the whole played century was measured on.
+*Fair*: the 1800 figure is an estimate.
+
+**Electrical works: no rise, read.** From 1900 to 1910–14 the hours an acre
+of wheat did not fall at all (15.0 to 15.2), while electrical works were
+everywhere. In Britain, from Grigg's series of output a male worker and
+output a hectare (Grigg 1982, as given by Piesse and Thirtle 2010, tables
+7.1 and 7.2, p. 153, read; Grigg not opened), output a worker grew by −0.2,
+0.7 and 0.7 per cent a year in the three decades from 1900 and output a
+hectare by 0.35, 0.2 and 0.5: the land a worker tilled hardly grew in thirty
+years, before the tractor. At the coal face the electric cutter's own rung
+in ladders.md is read at 1.0, output a man-shift hardly moving from 1914 to
+1927–29. So electricity's generation added nothing that the series can see
+on the farm or at the face. The rung is written with a ceiling of 4, the
+same as the one below it: read, and found to add nothing, as the cutter's
+first rung is. The pits' pumping and haulage by electric motor, which may
+have gained something, were not read: *unchecked*.
+
+**The motor vehicle: all of it is the tractor's and the combine's.** From
+1910–14 the hours fell five times over by 1965–69 (15.2 to 2.9). Both
+halves of that fall belong to machines for tasks that the game already has,
+and that already take hands through their own uses
+([tasks.md](tasks.md); docs/designs/ladders.md):
+
+- *Before the harvest*, 7.0 hours to 1.8: 3.9 times. This is the tractor's
+  work (it hauls on the farms), whose ladder in ladders.md tops out at 4.5,
+  read from the same series.
+- *The harvest*, 8.2 hours to 1.1: 7.5 times. Of it, 8.2 to 4.5 (1.8 times)
+  came before 1935, as combines and tractor-drawn binders replaced the
+  threshing ring, which is the combine's own take-up as a machine for
+  tasks; 4.5 to 1.1 (4.1 times) came after, which is the combine's ladder
+  from its sizing on the machine of 1935 (ceiling 4.1, read from the same
+  series). 1.8 × 4.1 is 7.4: the whole of the harvest's fall.
+
+Nothing of the motor's generation is left over for the land's own machines,
+so the motor vehicle's rung too has a ceiling of 4. The design said that if
+the whole of the motor's generation were the tractor's and the combine's,
+the ladder would stop at 6; read, the rung below it adds nothing either,
+and the ladder stops at its first rung. The verdict's refusal to double the
+ceiling at the tractor, the cutter and the combine rests on the same
+counting.
+
+**Where the mapping is not one to one.** A rung's ceiling is a ratio of the
+machines' quality, and quality multiplies what a machine adds to a farm's
+output (`boost × q`), where the hours an acre are labour. In the land's
+arithmetic a farm with every machine makes `1 + boost × q` times a bare
+farm's output on the same ground and hands, so the hours its output takes
+fall by that factor only where land and hands are held, which they are not
+on the island. The ratio between generations is read as ladders.md reads
+it, as the fall in the cost of the task at fixed prices of its inputs; the
+level of 4 is the game's and is not mapped.
+
+| rung | idea | ceiling | read from | how sure |
+|---|---|---|---|---|
+| 1 | none (known from the first month) | 4 | *Historical Statistics* (1975), K 445, p. 500: 56 hours an acre of wheat in 1800, 15 in 1900, 3.7 times | fair: 1800 an estimate; the game's 4 kept, within a tenth |
+| 2 | `electrical_works` | 4 | the same series, 15.0 hours in 1900 and 15.2 in 1910–14; Grigg's British series (Piesse and Thirtle 2010, p. 153), flat land a worker 1900–1930; ladders.md's cutter, rung 1, 1.0 | fair on the farm; *unchecked* in the pits |
+| 3 | `motor_vehicle` | 4 | K 446–447, p. 500: before the harvest 7.0 to 1.8 (the tractor's), the harvest 8.2 to 1.1 (the combine's take-up and ladder, 1.8 × 4.1) | fair: the split between the two uses is reasoned from the series' two columns |
+
+**How it is built** (asleep: `machines.rungs`, off in `default_params()`, left
+out of params.json while off, fixed when the island is made, and refused
+while `machines.enabled` is off or `longrun.standin_growth` is on):
+
+- **The ladder is the content's**: `[land_machines]` in data/content.toml,
+  a list of rungs each with its idea (none for the first), its ceiling and
+  its source, beside `learns_on`, the good the curve learns on.
+- **The sum is written once**, in its own small module, `ladder.rs`
+  (`ladder::ceiling`, with `ladder::Rung` and `ladder::resolve`), for stage
+  3 to read for the thirteen machines for tasks. A rung whose idea the
+  content does not have is known nowhere; a ladder whose ceiling falls from
+  one rung to the next is refused as the content is read, so a town's
+  ceiling never falls while its know rises.
+- **Under the switch** `machines::quality` takes a town: the steel curve,
+  held under that town's ceiling (`machines::ceiling`). `ramp`, `ramp_top`,
+  `ramp_from`, `quality_cap` and `State::machine_cap_lift` are not read, and
+  `close_year` writes nothing. Off, the ceiling is what it was, the same in
+  every town.
+- **The examples** that trace the quality for the whole island
+  (`examples/machines.rs`, `record_probe.rs`, `steel_trace.rs`,
+  `trace_works.rs`) read `machines::island_quality`: under the switch, the
+  towns' mean weighted by what each town's land makes, valued at its prices;
+  off, the quality itself.
+- **A fact**, written only under the switch: `land_machine_ceiling_Y`, the
+  towns' mean ceiling weighted the same way, at the facts' marks from 1900
+  (kept by the tasks' yearly record, whose field is not written while it is
+  nothing).
+
+`tests/land_rungs.rs` holds it: off, the switch is not written and the
+ceiling is the ramp's; on, setting the ramp, its top and `quality_cap` to
+anything moves nothing in two years of island 3 with the steel curve far
+above every ceiling, where off they do; on a test ladder of the design's 4, 6
+and 9, a town that knows neither idea has 4, one that knows both in full 9;
+the ceiling never falls while know rises; and both refusals.
+
+**What it does to the island** (measured on 14 December 2026, after the
+page above was committed; the gate's eight areas, six families, to 2050,
+both starts, `isostate-core sweep --seeds gate --rules game --families 6
+--start settled,landfall --end-year 2050 --standing`, with `--set
+machines.rungs=true` against it). No run failed. Under the ladder as read
+the ceiling is 4 in every town and every year (`land_machine_ceiling_Y`),
+so the median town never passes 5, 6 or 8; under the ramp it passes them in
+1910, 1920 and 1940. The design's ladder of 4, 6 and 9, had it been played
+on the same towns' know, would have passed them in the median area in 1927,
+1944 and 1961 on the settled island (one area of eight never reaching 5)
+and in 1906, 1915 and 1929 from landfall; with ideas by sea, by 1891, 1897
+and 1908 on either start, decades before the ramp. Medians of the eight
+areas, the ramp against the rungs:
+
+| | settled, ramp | settled, rungs | landfall, ramp | landfall, rungs |
+|---|---|---|---|---|
+| grain a farm hand, 1950 over 1900 | 2.17 | 1.11 | 1.87 | 1.06 |
+| grain a farm hand, 2000 over 1900 | 4.26 | 2.41 | 3.38 | 2.00 |
+| hands on the farms, 1950 | 0.18 | 0.21 | 0.20 | 0.23 |
+| the chained real wage over 1750, 1950 | 13.4 | 10.0 | 7.4 | 6.0 |
+| the chained real wage over 1750, 2050 | 25.7 | 20.0 | 11.0 | 9.0 |
+| the linked wage's growth 1900-1970, per cent a year (the written check) | 1.48 | 1.21 | 1.52 | 1.16 |
+
+The farms' output a hand stands still from 1900 to about 1950 under the
+rungs, and the collieries' stands still or falls, where the ramp lifted both; what lifts
+them afterwards is the tractor, the combine, the cutter, nitrogen and
+breeding. The standing check holds (12 of 12 inside on both starts). The
+written check meets the same rows on the settled island and one more from
+landfall (no year of hunger after 1900); its row for the linked wage's growth
+after 1900 is still met on both starts, but with ideas by sea on the settled
+island it falls below 1 per cent a year. The colony's check meets 15 of 24
+either way: people stop growing once the land is full (−0.12 per cent a
+year from 1950, a row now missed), and no year of hunger (a row now met).
+History's bands are rulers here, not targets, and nothing was tuned: what
+the island shows is that the ramp had been carrying a growth that the
+land's own machines, read against the wheat series, do not carry, and that
+the uses already built carry only part of. Where the rest of it lies (the
+tasks' uses' own ladders, read in stage 3, and the yield of the ground) is
+for the move to decide.
+
+**Not opened:** Rogin, *The Introduction of Farm Machinery in its Relation
+to the Productivity of Labor in the Agriculture of the United States during
+the Nineteenth Century* (University of California Press, 1931): no copy was
+found on archive.org or HathiTrust. Parker and Klein, "Productivity growth
+in grain production in the United States, 1840–60 and 1900–10" (NBER,
+1966), and Olmstead and Rhode, "The Red Queen and the Hard Reds" (2002),
+whose finding that biology carried about half of wheat's labour saving to
+1909 bears on the first rung: neither could be reached. Grigg, *The
+Dynamics of Agricultural Change* (1982), read only through Piesse and
+Thirtle. The Department of Agriculture's farm-machinery timeline.
+
+**Read:** United States Bureau of the Census, *Historical Statistics of the
+United States, Colonial Times to 1970*, part 1 (1975), chapter K, series
+K 445–485, p. 500. Alston, J. M. and Pardey, P. G., "Agricultural
+productivity", in *Historical Statistics of the United States*, Millennial
+edition (Cambridge University Press, 2006), pp. 4-19 to 4-22. Piesse, J. and
+Thirtle, C., "Agricultural productivity in the United Kingdom", chapter 7
+of *The Shifting Patterns of Agricultural Production and Productivity
+Worldwide* (Iowa State University, 2010), pp. 152–154.
 
 ## What worries me
 

@@ -174,6 +174,16 @@ pub struct Content {
     /// own and on no thresholds of its own (`tasks::table_from`), and the table
     /// of years abroad is history's.
     pub causes: bool,
+    /// Each idea's parents (the overlay's `needs`, by place in `tech_name`):
+    /// ideas that must be known on the island before its own chance may find
+    /// it (`tech::discovery`). Empty for every idea but the rungs of step 4's
+    /// stage 3, which are laid only under `tasks.rungs` (docs/rules/tasks.md,
+    /// "Rungs").
+    pub tech_needs: Vec<Vec<usize>>,
+    /// Laid under step 4's stage 3 (`tasks.rungs`): the rungs' own ideas are
+    /// in the content, and each machine for tasks reads its ladder
+    /// (`tasks::Use::rungs`).
+    pub rungs: bool,
     /// How far an idea of medicine lowers the yearly hazard of children, the
     /// working ages and the old where a town knows it whole and its food is
     /// full (the overlay's `medicine`; nought for every other idea). Laid only
@@ -196,11 +206,27 @@ pub struct Content {
     /// `data/abroad.toml` as built in, or the file `abroad.file` names, laid
     /// as the run begins (`tree::content`). Read only while ideas come by sea.
     pub abroad: crate::abroad::Table,
-    /// MACHINES (docs/rules/machines.md, "Husbandry bought where it pays"): the
-    /// improvements of the ground read from their lines (`[[improvement]]`),
-    /// laid as the run begins (`tree::files`) only under
-    /// `machines.husbandry_bought`; empty otherwise.
+    /// MACHINES (docs/rules/machines.md, "The land's machines on the
+    /// content's lines"): the land's machines and improvements of the ground,
+    /// read from their lines (`[[improvement]]`) in the content's order, each
+    /// whose idea and goods the content has. Husbandry's line is among them
+    /// and is read only under `machines.husbandry_bought`.
     pub improvements: Vec<crate::machines::Improvement>,
+    /// The same lines as the content writes them, every one, for the tree's
+    /// later stages to resolve again (`tree::raw_of`).
+    pub(crate) improvement_lines: Vec<crate::machines::RawImprovement>,
+    /// The goods the land's machines buy (`machines::machine_goods`), a
+    /// column each in the month's ledger: machinery and rails in the game.
+    pub land_goods: Vec<usize>,
+    /// The good the land machines' quality learns on (`[land_machines]`'s
+    /// `learns_on`; steel in the game's content), by name.
+    pub land_learns_on: String,
+    /// The land machines' ladder of ceilings (`[land_machines]`'s `rungs`),
+    /// read only under `machines.rungs` (docs/rules/machines.md, "The land's
+    /// rungs").
+    pub land_rungs: Vec<crate::ladder::Rung>,
+    /// `[land_machines]` as written, for `tree::raw_of`.
+    pub(crate) land_machines: crate::machines::RawLandMachines,
     /// The news's groups of shares as the content writes them, in its order:
     /// (name, kind, members), kind being "method", "service" or "heat"
     /// (`[[news.group]]`; `tree::port_groups` keeps what the content has).
@@ -390,6 +416,12 @@ pub(crate) struct RawContent {
     /// The news's shares (`[[news.group]]`, `[[news.crossing]]`).
     #[serde(default)]
     pub(crate) news: RawNews,
+    /// The land's machines and improvements (`[[improvement]]`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) improvement: Vec<crate::machines::RawImprovement>,
+    /// The land machines' quality: what it learns on and its ladder.
+    #[serde(default)]
+    pub(crate) land_machines: crate::machines::RawLandMachines,
 }
 
 /// The news's shares as the content writes them (`Content::news_groups`,
@@ -573,6 +605,9 @@ pub(crate) struct RawMethod {
     pub(crate) found_after: Option<i64>,
     #[serde(default)]
     pub(crate) per_head: bool,
+    /// Its parents, by name (`Content::tech_needs`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) needs: Vec<String>,
     // medicine (docs/rules/medicine.md)
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) medicine: Option<[f64; 3]>,
@@ -682,6 +717,20 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
         }
     }
 
+    // each idea's parents, by name among the ideas (`tree::lay_all` has left out
+    // an idea whose parent the content lacks)
+    let mut tech_needs = Vec::with_capacity(NT);
+    for (d, _) in &tech_list {
+        let mut ps = Vec::with_capacity(d.needs.len());
+        for n in &d.needs {
+            match tech_list.iter().position(|(e, _)| &e.name == n) {
+                Some(p) if tech_list[p].0.name != d.name => ps.push(p),
+                _ => return Err(format!("content: the idea {:?} needs {n:?}, which is no other idea of the content", d.name)),
+            }
+        }
+        tech_needs.push(ps);
+    }
+
     let mut good_begins = Vec::with_capacity(G);
     for g in &goods {
         good_begins.push(match &g.begins {
@@ -767,12 +816,19 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
         tech_after: tech_list.iter().map(|(d, _)| d.found_after.unwrap_or(0)).collect(),
         tech_per_head: tech_list.iter().map(|(d, _)| d.per_head).collect(),
         causes: false,
+        tech_needs,
+        rungs: false,
         tech_medicine: tech_list.iter().map(|(d, _)| d.medicine.unwrap_or([0.0; 3])).collect(),
         m_ground: methods.iter().map(|d| d.ground.unwrap_or(0.0)).collect(),
         m_ground_history: methods.iter().map(|d| d.ground_history.unwrap_or(0.0)).collect(),
         tasks: Default::default(),
         abroad: crate::abroad::table().clone(),
         improvements: Vec::new(),
+        improvement_lines: raw.improvement.clone(),
+        land_goods: Vec::new(),
+        land_learns_on: raw.land_machines.learns_on.clone(),
+        land_rungs: Vec::new(),
+        land_machines: raw.land_machines.clone(),
         news_groups: raw.news.group.iter().map(|g| (g.name.clone(), g.kind.clone(), g.members.clone())).collect(),
         news_crossings: raw.news.crossing.iter().map(|c| (c.group.clone(), c.member.clone(), c.title.clone(), c.text.clone())).collect(),
     };
@@ -784,6 +840,10 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
         c.m_labor.push(need(d.labor, "labor", &d.name)?);
         c.m_K0.push(need(d.k0, "K0", &d.name)?);
     }
+    // machines (docs/rules/machines.md): the land's lines, and its ladder
+    c.improvements = crate::machines::lines_of(&c, &raw.improvement)?;
+    c.land_goods = crate::machines::machine_goods(&c.improvements);
+    c.land_rungs = crate::ladder::resolve(&raw.land_machines.rungs, &c.tech_name, "[land_machines]")?;
     Ok(c)
 }
 

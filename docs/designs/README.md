@@ -122,6 +122,22 @@ partly. Each says at its head what it is for and where it stands.
   judging read from its process, presence set by hand, every row at work
   given its five classes; with both, coal at 1750 takes 19.4 hours a tonne
   by hand against 2.2 written).
+- The rest of matter's route, written from 11 to 15 December 2026, all in
+  `crates/isostate-matter` and read by nothing in the game. Behind the era's
+  switches (`matter-era.md`: the switches, the year's menu and a step's
+  prices): `matter-plant-bills.md` and `matter-plant.md` (plant as goods with
+  a life), `matter-carting.md` (carting from the pit, pipelines, the journey
+  back), `matter-depth.md` (how deep each era digs, and wells drilled as they
+  were) and `matter-labour.md` (machines taking tasks by the game's copied
+  rule). With no switch: `matter-cover.md` (a tunnel's cost at its cover),
+  `matter-dedup.md` (the menu's wider dedup key), `matter-draught.md` (work
+  has a place: draught in the field and on the road, power at a shaft) and
+  `matter-solver.md` (the linear programme's check). The source checks:
+  `matter-sources.md` (the read marks) and `matter-open-data.md` (the tables
+  against open data). `matter-mended.md` is the round's overview: every switch
+  on together read against history's rulers, each switch turned off in turn,
+  the ten works and the bridge with every mend on, the defaults proposed, and
+  the faults that remain as pieces of their own.
 - `ground-look.md`: the ground's look across every biome, parked on
   14 December 2026 at Stella's word: a ground lab's four rules for painting the
   ground from a place's climate (on branch `night/ground-lab`), its pictures on

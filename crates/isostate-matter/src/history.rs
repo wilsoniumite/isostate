@@ -693,7 +693,7 @@ pub fn energy_by_source(m: &Menu, p: &Prices, x: &[f64]) -> BTreeMap<&'static st
                 "other fuel"
             })
         } else if row.class == "work" {
-            Some(if row.name.contains("man") { "muscle" } else if row.name.contains("horse") { "muscle" } else if row.name.contains("water") { "water" } else if row.name.contains("wind") { "wind" } else { "other" })
+            Some(work_source(&row.name).unwrap_or("other"))
         } else if row.class == "water" {
             Some("water")
         } else if row.class == "wind" {
@@ -720,6 +720,13 @@ pub fn energy_by_source(m: &Menu, p: &Prices, x: &[f64]) -> BTreeMap<&'static st
         }
     }
     out
+}
+
+/// The source a row of work or draught is counted as, from the list its maker writes it under
+/// (`rules::SHAFT_MAKERS`, `draught::MAKERS`), by its whole name: None for a name no maker lists (counted as
+/// "other"; tests/mended.rs holds that no row of the menu is one).
+pub fn work_source(name: &str) -> Option<&'static str> {
+    crate::rules::SHAFT_MAKERS.iter().chain(crate::draught::MAKERS.iter()).find(|m| m.0 == name).map(|m| m.1)
 }
 
 /// The products whose material the run reads each decade: (key, what it is).
