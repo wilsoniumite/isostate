@@ -1543,3 +1543,8 @@ Faults found since 19 November 2026 that wait for a round of mending, one to a l
 - With tasks.whole on under the experimental rules, the settled island's collieries' share of hands in 1990 rises 0.0655 to 0.0704 while coal a head falls 1.371 to 1.337 (reports/go/whole-experimental/exp/facts.csv, means of eight) (from night/g-whole-experimental, 2026-12-15)
 - The brief's --compare against merged-*-f6-m with --seeds 1-8 compares other islands: those references were taken with --seeds gate (their README.txt), so about 1,000 facts always 'differ' (from night/g-whole-experimental, 2026-12-15)
 - Debug viewer test back::tests::a_live_game_stands_its_universities_and_forgetting_gives_them_back took more than 25 min in the full run on a busy machine (75 s alone), making cargo test -p isostate-viewer exceed 1500 s (from night/g-whole-experimental, 2026-12-15)
+- The year's end outside the yearly step holds 13 of 16 runs' slowest years, worst landfall 11 1859 at 2.5 s of 2.8: analyse_after.txt (from night/g-speed-rail-plan, 2026-12-15)
+- need_grade (rail_course.rs) and least_grade (finder.rs) read no steeper grade off a straight piece crossing standing water: link 26929, landfall 17, 1851 (from night/g-speed-rail-plan, 2026-12-15)
+- A railway point can stand in a lake (choose_point falls back to the meeting place): landfall 4 link 17507, 1945, prof_l4.txt (from night/g-speed-rail-plan, 2026-12-15)
+- Per-link and per-part timers are wall time; a 5,000-level search read 2.5 s, a 100,000-level one 0.14 s: prof2_l4.txt (from night/g-speed-rail-plan, 2026-12-15)
+- The speed bar's spike years no longer describe main (game moved since dedcad8f): before1 drive logs (from night/g-speed-rail-plan, 2026-12-15)

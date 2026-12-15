@@ -229,3 +229,69 @@ fn with_the_banks_price_points_keep_their_levels_and_a_bill_is_its_searchs_sum()
     assert!(found > 0, "planet 3 lays courses by 1850");
     println!("planet 3 to 1850 with the bank's price: {found} courses found, {priced} with a price of working, {kept_apart} held past the bank between points kept further apart than it climbs");
 }
+
+/// Planet 17 from landfall to 1852, with `ways.rail_round_water` on and off:
+/// the economy, the books and the news are the same either way (only the rail
+/// log moves), and with it no course found climbs or falls between its two
+/// points more than its grade climbs over the straight line between them and
+/// 750 m more (the search's reach is read from the squares' middles, and its
+/// first step may end a knight's move and half a square from the point, 364
+/// m): the standing water a railway refuses no longer lets its course coil to
+/// lose height. Without it such coils are counted and printed: one on this
+/// island when the test was written, in 1851, two points 3 km and 77 m apart
+/// with a lake across the straight line between them, laid as 7.7 km of line
+/// at 1 in 100 coiled in a corridor 500 m wide, whose search took two seconds
+/// (docs/rules/rail-course.md, "Round the water"). Played under the game's
+/// rules from landfall with six families, the switches the course leans on set
+/// by name as `params` sets them.
+#[test]
+fn round_water_no_course_coils_to_lose_height_and_nothing_else_moves() {
+    assert!(!params::test_island().ways.rail_round_water, "off on the tests' island");
+    assert!(!default_params().ways.rail_round_water, "born off in the game");
+    let runs: Vec<RunResult> = std::thread::scope(|sc| {
+        let hs: Vec<_> = [true, false]
+            .into_iter()
+            .map(|round| {
+                sc.spawn(move || {
+                    let mut P = params(true);
+                    P.seed = 17;
+                    landfall::landfall(&mut P);
+                    P.end_year = Some(1852);
+                    P.ways.rail_round_water = round;
+                    sim::run_with(&P, default_content(), false, true).expect("money is conserved")
+                })
+            })
+            .collect();
+        hs.into_iter().map(|h| h.join().unwrap()).collect()
+    });
+    let (on, off) = (&runs[0], &runs[1]);
+    assert!(series_csv(on) == series_csv(off), "the months (the economy and the books) moved with the switch");
+    assert!(events_json(on) == events_json(off), "the news moved with the switch");
+    // the fall between a found course's two points, in metres, beyond what its grade
+    // climbs over the straight line between them and 750 m more
+    let beyond = |run: &RunResult| -> (usize, usize, f32) {
+        let (st, rc) = (&run.state, &run.state.rc);
+        let (w, h) = (st.world.W, st.world.H);
+        let (mut found, mut coils, mut worst) = (0, 0, 0.0f32);
+        for (&l, course) in &rc.courses {
+            if !course.q.found {
+                continue;
+            }
+            found += 1;
+            let (c, m) = ((l / 4) as usize, traffic::other_end(w, h, (l / 4) as usize, (l % 4) as usize).unwrap());
+            let (a, b) = (CourseBook::at(rc.point[c]), CourseBook::at(rc.point[m]));
+            let dist = (b.0 - a.0).hypot(b.1 - a.1) * 2000.0;
+            let apart = (rc.level[c] - rc.level[m]).abs() as f32 * 0.25;
+            let over = apart - course.q.held * (dist + 750.0) - 0.25;
+            if over > 0.0 {
+                coils += 1;
+                worst = worst.max(over);
+            }
+        }
+        (found, coils, worst)
+    };
+    let ((found, coils, worst), (found_off, coils_off, worst_off)) = (beyond(on), beyond(off));
+    assert!(found > 0, "planet 17 lays courses by 1852");
+    assert!(coils == 0, "{coils} courses fall further than their grade allows, by up to {worst} m");
+    println!("planet 17 from landfall to 1852: round the water {found} courses found, none coils; without it {found_off} found, {coils_off} coil, by up to {worst_off:.0} m");
+}
