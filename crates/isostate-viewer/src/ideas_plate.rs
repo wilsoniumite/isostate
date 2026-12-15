@@ -25,6 +25,14 @@
 //! foot says what the idea is, what it opens, where and when it was found,
 //! which towns know it and what it waits on.
 //!
+//! Under `tasks.rungs` (docs/rules/tasks.md, "Rungs"; in the experimental
+//! rules since 15 December 2026) a machine's row also draws its ladder: a
+//! stair in ink that steps up at each year a rung was discovered or came
+//! from abroad, each step's height the rung's ceiling on a logarithmic
+//! scale to the ladder's last, and a faint tick at history's year for each
+//! rung still to come. The foot then lists the rungs, each with its ceiling,
+//! its year and the towns that know it (`ladder_words`).
+//!
 //! The hand: a press on the row of an idea not yet found takes its mark, and
 //! the mark follows the pointer along the row; let go on a year, and the foot
 //! offers what may be done there (`island_ideas::drop_choices`): found now (the
@@ -459,6 +467,9 @@ pub fn paint(p: &Plan, lit: Lit) -> (usize, usize, Vec<u8>) {
                 }
             }
         }
+        if !r.ladder.is_empty() {
+            ladder(&mut c, p, r, top, now);
+        }
         if let Some((_, y)) = lit.drag.filter(|d| d.0 == i) {
             let x = p.x(y as f64);
             let mut yy = top;
@@ -477,6 +488,61 @@ pub fn paint(p: &Plan, lit: Lit) -> (usize, usize, Vec<u8>) {
         out.extend_from_slice(&[v[0].round().clamp(0.0, 255.0) as u8, v[1].round().clamp(0.0, 255.0) as u8, v[2].round().clamp(0.0, 255.0) as u8, 255]);
     }
     (w, h, out)
+}
+
+/// A machine's ladder on its row (`tasks.rungs`): from the first rung's year
+/// to now a stair that steps up at each rung's year, its height the rung's
+/// ceiling on a logarithmic scale from 1 at the row's foot to the last
+/// rung's near its head, with a short post at each step; a faint post at
+/// history's year for each rung not yet discovered.
+fn ladder(c: &mut Canvas, p: &Plan, r: &IdeaRow, top: f32, now: i64) {
+    let foot = top + LINE_H - 2.0;
+    let rise = LINE_H - 5.0;
+    let most = r.ladder.iter().map(|x| x.ceiling).fold(1.0f64, f64::max);
+    let height = |ceiling: f64| if most > 1.0 { rise * (ceiling.max(1.0).ln() / most.ln()) as f32 } else { 0.0 };
+    // the rungs discovered, by year (a rung with no idea is known from the start: the use's own year)
+    let mut steps: Vec<(i64, f64)> = r.ladder.iter().filter_map(|x| x.found.or(if x.idea.is_empty() { r.found } else { None }).map(|y| (y.min(now), x.ceiling))).collect();
+    steps.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
+    let mut level = 0.0f32;
+    let mut from: Option<f32> = None;
+    for &(y, ceiling) in &steps {
+        let x = p.x(y as f64);
+        let h = height(ceiling).max(level);
+        if let Some(x0) = from {
+            c.rect(x0, foot - level - 0.5, x, foot - level + 0.5, DARK, 0.75);
+        }
+        c.rect(x - 0.6, foot - h, x + 0.6, foot, DARK, 0.9);
+        level = h;
+        from = Some(x);
+    }
+    if let Some(x0) = from {
+        c.rect(x0, foot - level - 0.5, p.x(now as f64), foot - level + 0.5, DARK, 0.75);
+    }
+    for x in r.ladder.iter().filter(|x| x.found.is_none() && !x.idea.is_empty()) {
+        if let Some(t) = x.target {
+            let xx = p.x(t as f64);
+            c.rect(xx - 0.5, foot - height(x.ceiling).max(2.0), xx + 0.5, foot, FAINT, 0.7);
+        }
+    }
+}
+
+/// A machine's rungs in the foot's words (`tasks.rungs`): each rung's name,
+/// ceiling, the year it was discovered or came from abroad, and the towns
+/// that know it; None for a row with no ladder.
+pub fn ladder_words(r: &IdeaRow) -> Option<String> {
+    if r.ladder.is_empty() {
+        return None;
+    }
+    let each: Vec<String> = r
+        .ladder
+        .iter()
+        .map(|x| {
+            let year = x.found.map_or("\u{2013}".to_string(), |y| y.to_string());
+            let towns = if x.towns == 1 { "1 town".to_string() } else { format!("{} towns", x.towns) };
+            format!("{} {} {year}, {towns}", x.label, crate::firm_card::times(x.ceiling))
+        })
+        .collect();
+    Some(format!("Rungs: {}", each.join(" \u{b7} ")))
 }
 
 fn image(w: usize, h: usize, px: Vec<u8>) -> Image {
@@ -1131,6 +1197,12 @@ fn draw_foot(mut commands: Commands, font: Res<UiFont>, plate: Res<Plate>, q: Qu
             Some(r) => {
                 for (n, l) in r.said.iter().enumerate() {
                     foot.spawn(text(&f, l, if n == 0 { 13.0 } else { 11.5 }, if n == 0 { INK } else { MUTED }));
+                    // a machine's rungs under its name (`tasks.rungs`)
+                    if n == 0 {
+                        if let Some(w) = ladder_words(r) {
+                            foot.spawn(text(&f, &w, 11.5, INK));
+                        }
+                    }
                 }
             }
             None => {
@@ -1140,6 +1212,9 @@ fn draw_foot(mut commands: Commands, font: Res<UiFont>, plate: Res<Plate>, q: Qu
     });
     if let Some(r) = plate.hover.and_then(|l| pl.row(l)) {
         println!("ideas: under the pointer: {}", r.said.join(" | "));
+        if let Some(w) = ladder_words(r) {
+            println!("ideas: under the pointer: {w}");
+        }
     }
 }
 
@@ -1265,6 +1340,27 @@ mod tests {
         let lit = paint(&p, Lit { hover: Some(4), drag: Some((4, 1900)) });
         let ghost = px(&lit, p.x(1900.0) + 5.5, mid(4));
         assert!(ghost[2] > ghost[0] && ghost != before, "{before:?} then {ghost:?}");
+    }
+
+    #[test]
+    fn a_machine_under_the_rungs_draws_its_ladder_as_a_stair_and_the_foot_lists_its_rungs() {
+        use isostate_core::island_ideas::LadderRung;
+        let i = ideas();
+        let p = plan(&i, &HashSet::new(), 600.0);
+        let plain = paint(&p, Lit::default());
+        assert_eq!(ladder_words(p.row(5).unwrap()), None, "no ladder off the switch");
+        let rung = |idea: &str, label: &str, ceiling: f64, target: i64, found: Option<i64>, towns: usize| LadderRung { idea: idea.into(), label: label.into(), ceiling, source: String::new(), target: Some(target), found, towns };
+        let mut on = i.clone();
+        // the cutter, discovered in 1795 (now is 1801): two rungs known, a third still to come in 1830
+        on.groups[1].rows[1].ladder = vec![rung("cutter", "Cutter", 1.5, 1790, Some(1795), 2), rung("power_loader", "Power loader", 4.0, 1798, Some(1799), 1), rung("powered_supports", "Powered supports", 9.0, 1830, None, 0)];
+        let q = plan(&on, &HashSet::new(), 600.0);
+        let img = paint(&q, Lit::default());
+        let foot = 5.0 * LINE_H + LINE_H - 2.0;
+        // a post at the second rung's year rises above the first's step, and the third's history is a faint post
+        let post = px(&img, q.x(1799.0), foot - 5.0);
+        assert!(post.iter().all(|&c| c < 160), "{post:?}");
+        assert_ne!(px(&plain, q.x(1830.0), foot - 1.0), px(&img, q.x(1830.0), foot - 1.0), "the rung to come has its faint post");
+        assert_eq!(ladder_words(q.row(5).unwrap()).unwrap(), "Rungs: Cutter \u{d7}1.50 1795, 2 towns \u{b7} Power loader \u{d7}4.00 1799, 1 town \u{b7} Powered supports \u{d7}9.00 \u{2013}, 0 towns");
     }
 
     #[test]

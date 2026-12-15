@@ -48,7 +48,8 @@ fn off_the_switches_leave_the_start_as_it_was_and_on_they_lay_the_set() {
         let mut laid = P.clone();
         experimental::lay(&mut laid).unwrap();
         assert_eq!(on, laid, "landfall {landfall}");
-        assert!(on.tree.causes && on.abroad.ideas);
+        assert!(on.tree.causes && on.abroad.ideas && on.tasks.rungs);
+        on.check().unwrap_or_else(|e| panic!("landfall {landfall}: the set is refused: {e}"));
         // the lowland is the game's and no longer the set's: laid or not, the planet is the same
         assert_eq!(on.land.globe, start.land.globe);
         // a start's switch asked for by name wins over the set
