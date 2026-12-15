@@ -1445,6 +1445,11 @@ that never bound taken out, a switch that begins made roads kept and the trunk r
 find (`lorry.from_motor`, off), and a table of what each does when it is set back to 1750:
 [years.md](years.md).
 
+**Entry's weighing.** Not a rule and no switch: since 15 December 2026 entry passes over, after its draw of
+sites, every method a bound shows cannot pay on any of a town's sites, and weighs the rest on their own goods
+only, choosing exactly what the full weighing chose (which stays in the code, with a check that runs both).
+At 300 goods it took entry from half the year to a tenth: [entry.md](entry.md).
+
 **Ideas by their causes** (off, step 4's first stage, born asleep): no idea or machine for tasks has a
 year before which it cannot be found; each machine waits on an idea of its own and on nothing else; one
 chance with a hard gate finds every idea, the canal among them; the years abroad are history's, each with

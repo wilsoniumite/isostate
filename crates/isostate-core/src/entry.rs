@@ -7,14 +7,16 @@
 //! year, though in a town most methods could not pay on any site.
 //!
 //! This weighing chooses exactly what the full one chooses, to the bit, with
-//! three changes in how it gets there:
+//! four changes in how it gets there:
 //!
 //! - **The draw stays, made cheaply.** The candidate sites are drawn from the
 //!   firms' random stream, and how many numbers a draw takes depends on the
 //!   sites' weights. A method passed over without its draw would move every
 //!   later draw and the game with it, so every method's draw is made as
 //!   before. Most methods have no works near the town; their weights are the
-//!   same to the bit, so they are worked out once a town (`rng::Drawn`).
+//!   same to the bit, so they are worked out once a town (`rng::Drawn`), and
+//!   a method no works of which has stood since the counts of works near were
+//!   made is known to be one without reading them (`counted_methods`).
 //! - **A bound first.** Before any site is weighed, the best return the method
 //!   could make on any site of the town is bounded from above: the output at
 //!   the town's price, every input at its cheapest delivered price on any of
@@ -26,8 +28,11 @@
 //! - **Only the goods a method uses.** Where the bound leaves a method in, its
 //!   return on each site is worked out over its own inputs, not all goods
 //!   (`rois`), with the same sums in the same order, and so the same numbers.
-//!   Only a method that passes the hurdle is weighed in full
-//!   (`firms::evaluate_sites`), for the record of why its works stands.
+//! - **The best site's sums alone.** A method that passes the hurdle keeps the
+//!   full sums (every good) of its best site only, for the record of why its
+//!   works stands: a site's sums do not depend on the others', except where
+//!   the tasks' machines price their plant at the sites' mean hands, and such
+//!   a method is weighed in full as before.
 //!
 //! The full weighing (`firms::proposals_full`) stays as the definition. With
 //! `ISOSTATE_ENTRY_CHECK` set in the environment (or `set_check(true)` on the
