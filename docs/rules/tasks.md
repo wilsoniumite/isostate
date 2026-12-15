@@ -1236,9 +1236,17 @@ quality(t, u) = 1 + Σ over u's rungs r: (ceiling_r − ceiling_(r−1)) × know
   knows, its quality there, and the next rung with its ceiling and the town's
   know of it. The ideas plate's data carries each use's ladder rung by rung
   (`island_ideas::LadderRung`: idea, ceiling, source, history's year, the
-  year found, the towns that know it); the plate's drawing is a viewer piece
-  for after the move. A pin on a use pins its first rung's idea, and a rung is
-  pinned as any idea is.
+  year found, the towns that know it). A pin on a use pins its first rung's
+  idea, and a rung is pinned as any idea is.
+- **Drawn for a player** (15 December 2026): the ideas plate draws each
+  machine's ladder on its row as a stair, and a town's card a line for each
+  machine with a cell for each rung, the rungs known, the quality in the town
+  and the next ceiling (crates/isostate-viewer/README.md, "A machine's
+  ladder"; the card's data is `inspect::UseRungs`). Since that day the switch
+  is in the experimental rules (docs/designs/experimental.md).
+- **`examples/tasks.rs`** reads, under the switch, the towns' mean quality
+  and rungs known of the works' machine from the record, weighted by their
+  people, in place of the pace.
 
 What it gives up: learning by use within a generation (Wright's curve), for
 which nothing in the world can be read in the game's units. What the move

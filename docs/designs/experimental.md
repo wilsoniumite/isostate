@@ -23,6 +23,7 @@ its own piece landed with.
 |---|---|---|---|
 | `abroad.ideas` | Abroad | technology comes by sea to the settled island too (it is on at landfall already) | [../rules/abroad.md](../rules/abroad.md) |
 | `tree.causes` | Causes | technology discovered by its causes, not after a year; the years abroad are history's (`data/abroad_history.toml`, read against sources on 11 December) | [../rules/causes.md](../rules/causes.md) |
+| `tasks.rungs` | Rungs | each machine for tasks gets better in a town only as that town learns its generations, the rungs of its ladder read from history (`data/tasks.toml`, docs/designs/ladders.md), in place of a yearly pace up to a cap. Added 15 December 2026: see "Rungs joins" below | [../rules/tasks.md](../rules/tasks.md), "Rungs" |
 | `state.book = "history"` | Acts | history's book of acts: schools, pensions, the roads on the rates and the universities in the years they came, England's on the settled island and New Zealand's at landfall | [../rules/state.md](../rules/state.md), "History's book" |
 | `firms.by_month` | Reviews | each firm reviewed in its own month, each town's entry in its own month | [../rules/works.md](../rules/works.md), part K |
 | `ways.rail_radius` | Curves | the railway's course turns no tighter than 264 m, the least radius of the main lines on a bank its engines could take, so the knots in mountain lines are gone. Not the game's yet: the line it leaves is dearer than the bound set before it was measured, with 1.12 to 1.16 times the km on viaducts against 1.10 (the settled island by 2050, landfall from 1850), and 5.8 to 7.4 more links in a hundred laid straight or not found against 1. Added 11 December 2026 | [../rules/rail-course.md](../rules/rail-course.md), "The least radius" |
@@ -63,6 +64,11 @@ Every switch off under the game's rules was read (the gauge's list,
 `docs/gauge.txt`, against the parameters a run writes), and those landed since
 1 December 2026 weighed:
 
+- `machines.rungs` (15 December): the land machines' ladder, landed with
+  `tasks.rungs` and measured beside it. Its own reading of the wheat series
+  gives 4, 4, 4 where the design asked 4, 6, 9, and switched on, farm output
+  a worker stands still to 1950 and the wage of 2050 is a fifth lower. Not
+  weighed for the set yet: a piece of its own.
 - `lorry.from_motor` (3 December): under history's book it is never read (the
   book decides when roads are kept and when the trunk roads begin), so in this
   set it would do nothing.
@@ -111,7 +117,7 @@ rules have changed where its orders could not all be given again.
 ## Where it shows
 
 - **The start page**: Rules, under Start, with its tooltip, and the line
-  under it ("5 newer systems on. Not yet through the checks."; 6 until 14 December 2026, with the lowland). The command at
+  under it ("6 newer systems on. Not yet through the checks."; 6 until 14 December 2026 with the lowland, 5 on 14 December, 6 again with Rungs from 15 December). The command at
   the page's foot says `--experimental`.
 - **The command line**: `--experimental` for the viewer (a new game), and for
   `isostate-core run` and `sweep` (laid on the start, before `--params` and

@@ -36,7 +36,7 @@
 //! discovered has a ladder line under its chips: the machine, a cell for each
 //! rung filled by how well the town knows it, the rungs known of the ladder,
 //! the machine's quality in the town and the next rung's ceiling
-//! (`Lorry ▮▮▮▯▯▯ 3/6 ×6.30 → ×8.30`). Its tooltip says what a rung is and
+//! (`Lorry ▮▮▮▯▯▯ 3/6 ×6.30 · next ×8.30`). Its tooltip says what a rung is and
 //! has a row for each rung: its ceiling and the town's know of it. Off the
 //! switch the core sends no ladder and the card is as it was.
 //!
@@ -168,8 +168,9 @@ struct Look {
     /// as it read before the hand, where the card was the hand, and the month
     /// the island would go back to
     back: Option<(Option<String>, String)>,
-    /// under `tasks.rungs`, each use's ladder in the town
-    ladders: Vec<Ladder>,
+    /// under `tasks.rungs`, each use's ladder in the town, by the group its
+    /// chip is in (a technique of the tree may share a use's name)
+    ladders: Vec<(usize, Ladder)>,
 }
 
 /// A use's ladder line on the card (`tasks.rungs`): the use by its name and
@@ -182,7 +183,8 @@ struct Ladder {
     cells: Vec<(f32, bool)>,
     /// the rungs known of the ladder, as `3/6`
     count: String,
-    /// the quality in the town and the next rung's ceiling, as `×6.30 → ×8.30`
+    /// the quality in the town and the next rung's ceiling, as `×6.30 · next ×8.30`
+    /// (the interface's font has no arrow)
     value: String,
     tip: TipBody,
 }
@@ -192,7 +194,7 @@ impl Ladder {
         let g = words::glossary();
         let count = format!("{}/{}", l.known, l.rungs.len());
         let value = match l.next() {
-            Some((_, r)) => format!("{} \u{2192} {}", times(l.quality), times(r.ceiling)),
+            Some((_, r)) => format!("{} \u{b7} next {}", times(l.quality), times(r.ceiling)),
             None => times(l.quality),
         };
         let mut rows = vec![(vec![Piece::Link(Link::Term("quality".into()), "Quality".into())], words::plain(times(l.quality)))];
@@ -203,7 +205,8 @@ impl Ladder {
         Ladder { name: i.name.clone(), label: i.label.clone(), cells: l.rungs.iter().map(|r| (r.know.clamp(0.0, 1.0) as f32, r.know > isostate_core::abroad::USE)).collect(), count, value, tip }
     }
 
-    /// The line's words, for a script's print and the tests.
+    /// The line's words, for the tests.
+    #[cfg(test)]
     fn words(&self) -> String {
         format!("{} {} {}", self.label, self.count, self.value)
     }
@@ -221,7 +224,7 @@ impl Look {
                 .collect(),
             chosen: chosen.and_then(|n| ideas.all().find(|i| i.name == n)).map(|i| (i.name.clone(), card_words(&i.said).to_string())),
             back,
-            ladders: ideas.all().filter_map(|i| i.rungs.as_ref().map(|l| Ladder::of(i, l))).collect(),
+            ladders: ideas.groups.iter().enumerate().flat_map(|(g, grp)| grp.ideas.iter().filter_map(move |i| i.rungs.as_ref().map(|l| (g, Ladder::of(i, l))))).collect(),
         }
     }
 }
@@ -312,9 +315,6 @@ fn draw(
     if let Some(l) = &look {
         let f = font.0.clone();
         commands.entity(e).with_children(|p| section(p, &f, l));
-        if !l.ladders.is_empty() {
-            println!("ideas: ladders: {}", l.ladders.iter().map(Ladder::words).collect::<Vec<_>>().join(" | "));
-        }
     }
     *drawn = Some(look);
 }
@@ -349,7 +349,7 @@ fn section(p: &mut ChildSpawnerCommands, f: &Handle<Font>, l: &Look) {
         }
     }
     let chosen = l.chosen.as_ref().map(|c| c.0.as_str());
-    for (name, ideas) in &l.groups {
+    for (g, (name, ideas)) in l.groups.iter().enumerate() {
         p.spawn(Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(3.0), margin: UiRect::top(Val::Px(6.0)), ..default() }).with_children(|col| {
             col.spawn(text(f, name, 13.0, INK));
             col.spawn(Node { flex_wrap: FlexWrap::Wrap, column_gap: Val::Px(4.0), row_gap: Val::Px(3.0), ..default() }).with_children(|row| {
@@ -358,7 +358,7 @@ fn section(p: &mut ChildSpawnerCommands, f: &Handle<Font>, l: &Look) {
                 }
             });
             // under the machines' chips, each one's ladder in the town (`tasks.rungs`)
-            for lad in l.ladders.iter().filter(|lad| ideas.iter().any(|i| i.0 == lad.name)) {
+            for (_, lad) in l.ladders.iter().filter(|x| x.0 == g) {
                 ladder(col, f, lad);
             }
         });
@@ -521,11 +521,13 @@ mod tests {
         assert!(Look::of(&off, None, None).ladders.is_empty(), "off the switch the core sends no ladder");
         lorry.rungs = Some(UseRungs { quality: 5.9, known: 2, rungs: vec![rung("Motor vehicle", 1.5, 1.0), rung("Pneumatic tyre", 2.5, 1.0), rung("Diesel lorry", 6.3, 0.85), rung("Articulated lorry", 8.3, 0.0)] });
         // (a rung learnt past 0.02 counts as known: the third is on its way, so the core counts 2 of 4 only where it is told so)
-        let on = Ideas { town: 3, from: 1750, to: 1960, groups: vec![IdeaGroup { name: "Machines for tasks".into(), ideas: vec![lorry] }] };
+        // (a technique of the tree may share the use's name: its group has no ladder)
+        let ways = IdeaGroup { name: "Ways of working".into(), ideas: vec![idea("lorry", Stands::Here, Some(1900), false)] };
+        let on = Ideas { town: 3, from: 1750, to: 1960, groups: vec![ways, IdeaGroup { name: "Machines for tasks".into(), ideas: vec![lorry] }] };
         let look = Look::of(&on, None, None);
-        assert_eq!(look.ladders.len(), 1);
-        let l = &look.ladders[0];
-        assert_eq!(l.words(), "Lorry 2/4 \u{d7}5.90 \u{2192} \u{d7}8.30");
+        assert_eq!(look.ladders.iter().map(|x| x.0).collect::<Vec<_>>(), [1], "one ladder, under the machines' chips");
+        let l = &look.ladders[0].1;
+        assert_eq!(l.words(), "Lorry 2/4 \u{d7}5.90 \u{b7} next \u{d7}8.30");
         assert_eq!(l.cells.len(), 4);
         assert!(l.cells[0].1 && l.cells[2].1 && !l.cells[3].1 && l.cells[3].0 == 0.0);
         let tip = l.tip.words();
@@ -537,7 +539,7 @@ mod tests {
         }
         // every rung known: no next ceiling
         let all = UseRungs { quality: 8.3, known: 4, rungs: vec![rung("Motor vehicle", 1.5, 1.0), rung("Articulated lorry", 8.3, 1.0)] };
-        assert_eq!(Ladder::of(&on.groups[0].ideas[0], &all).value, "\u{d7}8.30");
+        assert_eq!(Ladder::of(&on.groups[1].ideas[0], &all).value, "\u{d7}8.30");
     }
 
     #[test]
