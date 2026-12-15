@@ -158,7 +158,7 @@ fn take_back(
             continue;
         }
         if !chip.still_waiting(&live.standing.waiting) {
-            say(&mut toasts, "Pending edits changed. No order cancelled.");
+            say(&mut toasts, "Pending edits changed. Nothing cancelled.");
             continue;
         }
         taking.0 = Some((waiting_words(&chip.order, &data.r), game.answered));
@@ -177,7 +177,7 @@ fn taken_back(mut taking: ResMut<TakingBack>, game: Res<Game>, data: Res<Data>, 
     let when = clock::month_year(clock::date(data.r.y0, clock::at(data.latest(), live.months.min(11))));
     let (kind, line) = match &game.note {
         Some((false, why)) => ("orders_refused", why.clone()),
-        _ => ("hand", format!("Order cancelled · {words}")),
+        _ => ("hand", format!("Edit cancelled · {words}")),
     };
     toasts.say(kind, &line, &when, time.elapsed_secs());
     println!("sandbox: {when}: {line}");
@@ -281,9 +281,9 @@ pub fn panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, r: &Replay, _k: usi
         let (_, turn) = crate::game::turn_words(r.y0, r.filled.max(1) - 1);
         p.spawn(text(f, &format!("Pending edits · 1 {turn}"), 15.0, HAND_INK));
         let cancel = crate::tips::Tip::new("Take back", crate::tips::TipBody {
-            term: "Cancel order".into(),
+            term: "Cancel edit".into(),
             value: Some(format!("1 {turn}")),
-            says: crate::words::glossary().pieces("Take back cancels only this order. The clock keeps its date.", None),
+            says: crate::words::glossary().pieces("Take back cancels only this edit. The clock keeps its date.", None),
             ..default()
         });
         for (i, order) in waiting {

@@ -138,7 +138,7 @@ impl Tool {
 /// game's thread told it (`SiteInfo::hand`, `edits::works_offered`).
 #[derive(Clone, Debug, PartialEq)]
 struct Offers {
-    /// "Site 31, 40 · Melbourne market area"
+    /// "Site 63 km E · 81 km S · Melbourne market area"
     place: String,
     /// the methods a works by hand may be built of here, the best expected return first
     list: Vec<Offer>,
@@ -186,6 +186,22 @@ fn capital(s: &str) -> String {
 /// A sum of money as the core writes it, "12,400".
 fn sum(x: f64) -> String {
     isostate_core::util::fmt_thousands_f0(x)
+}
+
+/// A firm's quote, as the tray and the Making panel both give it:
+/// "Brickworks · Cost £622 · Expected return 42%/yr · Start 1 January 1792".
+pub fn quote(label: &str, cost: f64, ret: f64, when: &str) -> String {
+    // Every offer has a positive return. Don't round the smallest to zero.
+    let rate = if ret < 0.001 { "<0.1%".to_string() } else { isostate_core::util::fmt_pct(ret, usize::from(ret < 0.1)) };
+    format!("{label} · Cost £{} · Expected return {rate}/yr · Start {when}", sum(cost))
+}
+
+/// Where a site lies, as the firm's card says it: from the region's north-west corner to the
+/// middle of its square, "63 km E · 81 km S" (the core's `inspect`).
+pub fn site_words(cell: usize, width: usize) -> String {
+    let km = isostate_core::landform::CELL_M / 1000.0;
+    let w = width.max(1);
+    format!("{:.0} km E \u{b7} {:.0} km S", ((cell % w) as f64 + 0.5) * km, ((cell / w) as f64 + 0.5) * km)
 }
 
 /// What each size chip multiplies by.
@@ -470,9 +486,7 @@ impl Sandbox {
             Some(year) => format!("1 January {year}"),
             None => "now".to_string(),
         };
-        // Every offer has a positive return. Don't round the smallest to zero.
-        let rate = if o.ret < 0.001 { "<0.1%".to_string() } else { isostate_core::util::fmt_pct(o.ret, usize::from(o.ret < 0.1)) };
-        Some(format!("{} · Cost £{} · Expected return {rate}/yr · Start {when}", o.label, sum(o.cost)))
+        Some(quote(&o.label, o.cost, o.ret, &when))
     }
 
     /// The label of the idea chosen, while it is among those not yet found.
@@ -860,8 +874,8 @@ fn works_list(mut sb: ResMut<Sandbox>, game: Res<Game>, data: Res<Data>, live: R
     let r = &data.r;
     let at = format!("{}, {}", cell % r.w.max(1), cell / r.w.max(1));
     let place = match site.town.and_then(|t| r.header.towns.get(t)) {
-        Some(t) => format!("Site {at} · {} market area", t.name),
-        None => format!("Site {at}"),
+        Some(t) => format!("Site {} · {} market area", site_words(cell, r.w), t.name),
+        None => format!("Site {}", site_words(cell, r.w)),
     };
     let offers = Offers::of(&site.hand, place);
     if sb.keep_offers(offers.clone()) {
@@ -1162,9 +1176,9 @@ fn works_offered(c: &mut ChildSpawnerCommands, f: &Handle<Font>, sb: &Sandbox) {
         }
         Some(Ok(o)) => {
             let tip = crate::tips::Tip::new("Site", crate::tips::TipBody {
-                term: "Construction".into(),
+                term: "Site".into(),
                 says: crate::words::glossary().pieces(
-                    "The town offers methods allowed at this site with a positive expected return. Last year's prices determine the estimate. The edit creates the money for construction.",
+                    "The ground the new firm would occupy. Its town offers each method allowed on it with a positive expected return, at last year's prices. The edit creates the money to build it.",
                     None,
                 ),
                 ..default()
@@ -1309,7 +1323,8 @@ mod tests {
         sb.method = Some("brewery".into());
         assert_eq!(sb.build(), Ok(Edit::BuildWorks { method: "brewery".into(), cell: 2950 }));
         let small = Ok(vec![option("brewery", 16999.0, 0.0004, Ok(()), true)]);
-        sb.keep_offers(Offers::of(&small, "Site 31, 40".into()));
+        assert_eq!(site_words(2950, 100), "101 km E \u{b7} 59 km S", "the firm card's form, not the square's numbers");
+        sb.keep_offers(Offers::of(&small, format!("Site {}", site_words(2950, 100))));
         let line = sb.offer_line().unwrap();
         assert!(line.contains("Expected return <0.1%/yr"));
         assert!(crate::ui::money_pieces(&line).contains(&("<0.1%/yr".to_string(), Some(false))));
