@@ -113,6 +113,12 @@ pub struct Hearth {
     pub at: Option<String>,
     pub status: Option<String>,
     pub why: Option<String>,
+    /// under `p.era.warmth_air`, a room's hearth: the key of its air changes an hour (a number of the file), and the
+    /// year of the houses it warmed (a line of `[[house]]` gives their ceiling); empty and nought for the pot's
+    #[serde(default)]
+    pub ach: String,
+    #[serde(default)]
+    pub house: i32,
 }
 
 #[derive(Debug, Deserialize)]
@@ -139,6 +145,9 @@ pub struct Table {
     pub central: Vec<Num>,
     pub hearth: Vec<Hearth>,
     pub winter: Vec<Winter>,
+    /// the ceiling's height of the houses from a year, m (under `p.era.warmth_air`)
+    #[serde(default)]
+    pub house: Vec<Num>,
 }
 
 impl Table {
@@ -283,6 +292,33 @@ pub fn warmth_good(m: &crate::menu::Menu) -> Option<usize> {
     m.good("prod:warmth")
 }
 
+// ------------------------------------------------------------------------------------------ the air
+
+/// The ceiling's height of the houses of a year, m: the file's `[[house]]` line at or before it (the first before
+/// its first).
+pub fn height(year: i32, end: f64) -> f64 {
+    let t = table();
+    t.house.iter().rev().find(|h| h.year <= year).unwrap_or(&t.house[0]).pick(end)
+}
+
+/// The heat a room's air takes, MJ, for a square metre of floor kept warm through a thousand degree-days by a hearth:
+/// air's heat a cubic metre a kelvin (Wh) times the hearth's air changes an hour times the ceiling's height of its
+/// houses (the cubic metres over a square metre) times 24 hours a degree-day times a thousand, in MJ. Nought for a
+/// hearth that names no air changes (the pot's).
+pub fn air_mj(h: &Hearth, end: f64) -> f64 {
+    if h.ach.is_empty() {
+        return 0.0;
+    }
+    let t = table();
+    t.num("air_wh_m3k").pick(end) * t.num(&h.ach).pick(end) * height(h.house, end) * 24.0 * 1000.0 * 3600.0 / 1e6
+}
+
+/// The good of the heat in a room one hearth gives, under `p.era.warmth_air`: `prod:warmth:room:<key>` (the open
+/// hearth, which has no key, `open`).
+pub fn room_key(h: &Hearth) -> String {
+    format!("warmth:room:{}", if h.key.is_empty() { "open" } else { h.key.as_str() })
+}
+
 // ------------------------------------------------------------------------------------------ the build
 
 /// The build part, from `era::build` under `p.era.warmth`: the room's and the pot's heat, the hearth rows, and the old
@@ -295,9 +331,20 @@ pub fn build(c: &mut Ctx) {
     let pot = c.product("warmth", "warmth:pot".into(), "a megajoule of heat in a pot".into(), vec![]);
     let heat_room = t.num("hearth_heat_mj_a_year").pick(end);
     let heat_boiler = t.num("boiler_heat_mj_a_year").pick(end);
-    for h in &t.hearth {
+    let air = c.s().era.warmth_air;
+    // under the air's switch each room's hearth gives heat of its own, so that the room warmed by it loses its air
+    let mut own: Vec<(usize, usize)> = Vec::new();
+    for (hi, h) in t.hearth.iter().enumerate() {
         let eff = t.eff(h, end);
-        let out = if h.gives == "room" { room } else { pot };
+        let out = if h.gives != "room" {
+            pot
+        } else if air {
+            let g = c.product("warmth", room_key(h), format!("a megajoule of heat in a room from {}", h.name), vec![]);
+            own.push((hi, g));
+            g
+        } else {
+            room
+        };
         let heat_a_year = if h.key == "hearth_central" || h.key == "hearth_condensing" { heat_boiler } else { heat_room };
         let mat = if h.material.is_empty() { None } else { Some(c.p.mat(&h.material).unwrap_or_else(|| panic!("warmth: no material {}", h.material)).good) };
         let mat_kg = h.kg[2] / h.life[2] / heat_a_year;
@@ -346,6 +393,29 @@ pub fn build(c: &mut Ctx) {
             v.req.t_c = f64::INFINITY;
         }
         c.b.m.rows[r] = v;
+    }
+    // the air (p.era.warmth_air): each envelope's row is written again for each room's hearth, taking that hearth's own
+    // heat for the walls' loss and the air's, and the envelope's row on the room's heat is made unreachable (no hearth
+    // gives that heat now). A row for each pair, so that the room's air is lost by the hearth that warms the room: the
+    // recursion picks the pair whose heat costs least, walls and air together.
+    if air {
+        let envelopes: Vec<usize> = (0..c.b.m.rows.len()).filter(|&r| c.b.m.rows[r].class == "warmth" && c.b.m.rows[r].in_of(room) > 0.0).collect();
+        for r in envelopes {
+            let row = c.b.m.rows[r].clone();
+            let per_unit: f64 = row.outs.iter().map(|o| o.1).sum();
+            let mat = c.p.info.get(&r).and_then(|i| i.mat);
+            let base = row.name.strip_suffix(", an open fire").unwrap_or(&row.name).to_string();
+            for &(hi, g) in &own {
+                let h = &t.hearth[hi];
+                let ins: Vec<(usize, f64)> = row.ins.iter().map(|&(i, q)| if i == room { (g, q + air_mj(h, end) * per_unit) } else { (i, q) }).collect();
+                let mut req = row.req.clone();
+                if !h.key.is_empty() {
+                    req.keys.push(key(&h.key));
+                }
+                c.make("warmth", format!("{base}, {}", h.name), ins, row.outs.clone(), (row.labour, row.plant), row.sites.clone(), req, mat);
+            }
+            c.b.m.rows[r].req.t_c = f64::INFINITY;
+        }
     }
     // cooking at home: heat in the pot in place of heat at 200 C
     if let Some(r) = c.b.m.rows.iter().position(|r| r.class == "food" && r.name == "butcher and cook") {
