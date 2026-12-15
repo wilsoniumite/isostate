@@ -195,10 +195,11 @@ pub(crate) struct Card {
     /// straight back is refused.
     pub(crate) radius: Option<f32>,
     /// A built way that is never ferried (a railway's, where
-    /// `ways.rail_round_water` is on): the standing water it refuses does not
-    /// free its levels from the grade's climb to the far place, which only
-    /// water a way may cross does. False (a road's, and the railway's while
-    /// the switch sleeps), any standing water in the box frees them.
+    /// `ways.rail_round_water` is on): standing water in its box, which it
+    /// refuses, does not free its levels from the grade's climb to the far
+    /// place, nor does its own two squares' where a point stands in it. False
+    /// (a road's, and the railway's while the switch sleeps): any standing
+    /// water in the box frees them, as a ferry's crossing frees a road's level.
     pub(crate) round_water: bool,
 }
 
@@ -1975,9 +1976,9 @@ fn search_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, 
     let (ka, kb) = fd.ends.map_or((kof(a), kof(b)), |e| (e[0], e[1]));
     let range = fd.levels();
     let range = (range.0.min(ka).min(kb), range.1.max(ka).max(kb));
-    // (a way that is never ferried, `Card::round_water`, reads only the water it may cross: its
-    // own two squares where they lie in it)
-    let water = cw.open.iter().any(|&r| fd.water(r) && !(fd.card.round_water && r.is_infinite()));
+    // (a way that is never ferried, `Card::round_water`, reads no water: not even its own two
+    // squares', where a point stands in a lake only when no dry spot of its cell was fit)
+    let water = !fd.card.round_water && cw.open.iter().any(|&r| fd.water(r));
     let mid = |i: usize| (((fd.x0 + (i % nx) as isize) as f32 + 0.5) / f, ((fd.y0 + (i / nx) as isize) as f32 + 0.5) / f);
     let to_b = |i: usize| {
         let p = mid(i);
