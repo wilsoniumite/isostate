@@ -82,7 +82,7 @@ def svg(src, path, title):
         x0 = pi * W + m
         fx = lambda y: x0 + (y - 1750) / 300.0 * (W - m - 10)
         if log:
-            fy = lambda v: H - m - (math.log10(max(v, lo)) - math.log10(lo)) / (math.log10(hi) - math.log10(lo)) * (H - 2 * m)
+            fy = lambda v: H - m - (math.log10(min(max(v, lo), hi)) - math.log10(lo)) / (math.log10(hi) - math.log10(lo)) * (H - 2 * m)
         else:
             fy = lambda v: H - m - (min(max(v, lo), hi) - lo) / (hi - lo) * (H - 2 * m)
         out.append(f'<text x="{x0}" y="27">{label}</text>')
