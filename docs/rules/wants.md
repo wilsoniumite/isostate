@@ -42,7 +42,8 @@ Shelter leaves the monthly budget. Each town holds a stock of floor, in m² (`St
 - **The owners' order.** The price of a m² put up, `c`, is the logit over the goods that build at price over m² a
   unit. The rent that just pays for new room is `u = (r + 1/life + upkeep) × c / 12`, with `r` one over
   `years_purchase` (0.04): a house at rest sells at 14 years' purchase. Each month the owners order the renewal
-  of the room let (`let / (12 life)`; empty room is not renewed), and grow toward the room wanted at rent `u`
+  of the room let (`let / (12 life)`; empty room is not renewed, and nor is let room beyond what is wanted at
+  rent `u`, so where the rent does not pay for new room the room beyond the want wears away), and grow toward the room wanted at rent `u`
   (Tobin's q) over `adjust_years`, counting what is on order; repair is `upkeep` a year of the room let and adds
   no room. The order is asked of the town's builders as one line of the ledger (`Buyer::Houses`, an order for
   plant, served after the day's trade), as far as the purse and the month's rent will pay.
@@ -53,7 +54,10 @@ Shelter leaves the monthly budget. Each town holds a stock of floor, in m² (`St
   landlords, or the fund under the commons). `econ::money_total` counts it. The books take what the owners are
   paid as town rent, and their building as investment.
 - **The opening.** A town opens at rest in the first month it is played, at that month's budgets: its room what
-  is wanted at rent `u`, its rent `u`. The first works are sized at 2.1 baskets a head (`sim::seed_firms`)
+  is wanted at rent `u`, its rent `u`; and again at the warm-up's end, at the prices the warm-up settled on and
+  its last month's baskets, with nothing on order (`wants::after_warmup`). The first month's prices are the
+  content's own, and in the matter world building work stood at about forty times its base price by the
+  warm-up's end: opened at the base price alone, the island had 47 m² a head in 1751. The first works are sized at 2.1 baskets a head (`sim::seed_firms`)
   without shelter's floor and share, less the rent, and with the builders' rest order added. A town founded later
   takes its donor's rent and its first heads' shacks at `h_ref` a head (counted: `wants_shacks`).
 - **The town's ground charge is unchanged**, the towns' charge to 1900 and ground's clearing rent from 1901
