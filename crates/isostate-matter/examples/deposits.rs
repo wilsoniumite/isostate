@@ -4,7 +4,7 @@
 //! cargo run --profile work -p isostate-matter --example deposits -- [--land FILE] [--lands DIR] [--out DIR] [--tag NAME]
 //! cargo run --profile work -p isostate-matter --example deposits -- --run [--set p.era.NAME=1 ...] [--land FILE] [--out DIR] [--tag NAME]
 //! cargo run --profile work -p isostate-matter --example deposits -- --draw-endowment OUT.png CSV ... | --draw-shares OUT.png oil|gas CSV ...
-//! cargo run --profile work -p isostate-matter --example deposits -- --draw-types OUT.png coal|iron CSV ... | --draw-coal OUT.png hours|share CSV ...
+//! cargo run --profile work -p isostate-matter --example deposits -- --draw-types OUT.png coal|iron CSV ... | --draw-coal OUT.png hours|share CSV ... | --draw-cells OUT.png CSV
 //!
 //! Without `--run` it is plain arithmetic, no solve: for every type, the metal (t of its element) the region
 //! holds in each band of `deposits::DEPTHS`, as the history run's ores have it (the generic endowment over
@@ -42,7 +42,7 @@ fn band_of(depth: f64) -> usize {
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let get = |k: &str| args.iter().position(|a| a == k).and_then(|i| args.get(i + 1)).cloned();
-    for (flag, f) in [("--draw-endowment", draw_endowment as fn(&Path, &[String])), ("--draw-shares", draw_shares), ("--draw-types", draw_types), ("--draw-coal", draw_coal)] {
+    for (flag, f) in [("--draw-endowment", draw_endowment as fn(&Path, &[String])), ("--draw-shares", draw_shares), ("--draw-types", draw_types), ("--draw-coal", draw_coal), ("--draw-cells", draw_cells)] {
         if let Some(i) = args.iter().position(|a| a == flag) {
             f(Path::new(&args[i + 1]), &args[i + 2..]);
             return;
@@ -538,6 +538,56 @@ fn draw_coal(png: &Path, args: &[String]) {
         }
     }
     img.text(l as usize, (b + 100) as usize, if hours { "BLACK SQUARES: THE READ COAL LINES (HOURS A TONNE)" } else { "SQUARES: ENGLAND AND WALES, ALL ENERGY; DIAMONDS: THE UNITED STATES, OF FUELS DRAWN" }, 2, [0, 0, 0]);
+    img.save(png).unwrap();
+    println!("drawn: {}", png.display());
+}
+
+/// The deposits' cells of the open check, before and after: one row to a cell, matter's value over the source's on a log
+/// scale from a hundredth to a hundred times, a hollow square before and a filled one after (a filled diamond where the
+/// value after was written from the snapshot itself, a transcription, which agrees by construction). The CSV
+/// (`cell,before,after,kind`, kind `t` for a transcription, `r` for a reading) is written from open_check's report.
+fn draw_cells(png: &Path, args: &[String]) {
+    let (_, rows) = read_csv(&args[0]);
+    let (w, h) = (1300usize, 140 + 24 * rows.len());
+    let mut img = Image::new(w, h, [250, 248, 240]);
+    img.text(20, 16, "THE DEPOSITS' CELLS OF THE OPEN CHECK: MATTER OVER THE 1993 DATA", 3, [40, 40, 40]);
+    let (l, r, t) = (520i64, 1260i64, 70i64);
+    let xv = |x: f64| l + ((x.max(0.01).min(100.0).log10() + 2.0) / 4.0 * (r - l) as f64) as i64;
+    let b = t + 24 * rows.len() as i64;
+    for (v, lab) in [(0.01, "0.01"), (0.1, "0.1"), (0.95, ""), (1.0, "1"), (1.05, ""), (10.0, "10"), (100.0, "100")] {
+        let c = if lab.is_empty() { [235, 225, 200] } else { [210, 205, 195] };
+        img.line(xv(v), t - 6, xv(v), b, c);
+        if !lab.is_empty() {
+            img.text((xv(v) - 8).max(0) as usize, (b + 6) as usize, lab, 2, [90, 90, 90]);
+        }
+    }
+    for (i, row) in rows.iter().enumerate() {
+        let y = t + 24 * i as i64 + 8;
+        img.text(10, (y - 5) as usize, &row[0].to_uppercase(), 1, [40, 40, 40]);
+        let before: f64 = row[1].parse().unwrap_or(f64::NAN);
+        let after: f64 = row[2].parse().unwrap_or(f64::NAN);
+        if before.is_finite() {
+            let x = xv(before);
+            img.line(x - 5, y - 5, x + 5, y - 5, [31, 119, 180]);
+            img.line(x - 5, y + 5, x + 5, y + 5, [31, 119, 180]);
+            img.line(x - 5, y - 5, x - 5, y + 5, [31, 119, 180]);
+            img.line(x + 5, y - 5, x + 5, y + 5, [31, 119, 180]);
+        }
+        if after.is_finite() {
+            let x = xv(after);
+            if row[3] == "t" {
+                for d in 0..6i64 {
+                    img.line(x - d, y - 6 + d, x + d, y - 6 + d, [214, 39, 40]);
+                    img.line(x - d, y + 6 - d, x + d, y + 6 - d, [214, 39, 40]);
+                }
+            } else {
+                img.rect(x - 5, y - 5, x + 5, y + 5, [214, 39, 40]);
+            }
+        }
+    }
+    let y = (b + 34) as usize;
+    img.text(20, y, "HOLLOW BLUE: BEFORE; RED SQUARE: AFTER, READ; RED DIAMOND: AFTER, A TRANSCRIPTION OF THE 1993 DATA ITSELF", 2, [40, 40, 40]);
+    img.text(20, y + 22, "PALE LINES: WITHIN 5 PER CENT; ENDS CLIPPED AT 0.01 AND 100", 2, [40, 40, 40]);
     img.save(png).unwrap();
     println!("drawn: {}", png.display());
 }
