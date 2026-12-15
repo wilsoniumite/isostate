@@ -1435,7 +1435,7 @@ fn fit(page: Res<Page>, cams: Query<&Camera>, parts: Query<(&Fits, &ComputedNode
 }
 
 /// What the tooltips of Command and Go on say.
-pub const COMMAND_SAYS: &str = "Run this command to start what is lit: a saved game, the showcase or a new game. Copy puts the new game's command on the clipboard.";
+pub const COMMAND_SAYS: &str = "Run this command to start the game or showcase that is lit. Copy puts the new game's command on the clipboard.";
 pub const GO_ON_SAYS: &str = "Choose a saved game to resume it. The game replays earlier years to restore your progress. Recreating a missing planet can take a minute or more.";
 
 /// A tooltip behind a name on the page, from its own words, with links to the
