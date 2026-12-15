@@ -749,7 +749,10 @@ pub fn concentrate_rows(b: &mut Builder) {
         } else if oil_ore {
             methods.push(("separate oil from water", 0.0, 0.1, vec!["refinery"], Box::new(|_, _| Some(0.99))));
         } else if coal {
-            methods.push(("wash coal", 2000.0, 0.3 / g_rel, vec![], Box::new(|_, _| Some(0.85))));
+            // the coal kept: 0.96 (was 0.85, stated with no source). Lincoln, Coal Washing in Illinois (University of Illinois
+            // Engineering Experiment Station Bulletin 69, 1913), p. 8: Illinois's washeries made 12.8 per cent of refuse on the
+            // raw coal in 1912, and the refuse ran 70 to 74 per cent ash, so about 4 per cent of the coal went with it
+            methods.push(("wash coal", 2000.0, 0.3 / g_rel, vec![], Box::new(|_, _| Some(0.96))));
             methods.push(("hand-pick coal", 50_000.0, 2.0, vec![], Box::new(|_, f| if f > 0.3 { Some(0.7) } else { None })));
         } else {
             let gr = gangue_rho;

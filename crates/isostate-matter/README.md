@@ -112,8 +112,8 @@ cargo run --profile work -p isostate-matter --example core_card -- --out DIR   #
 Matter's route (`docs/designs/matter-route.md`) mends matter where labour lives, each mend behind a switch of
 the era born off: `--set p.era.NAME=1` turns one on for every example below that reads the year's menu, and
 `--set p.era.r=X` sets the rate on plant (0.06). The switches are `hand`, `tasks` (which turns hand on),
-`plant`, `carting`, `back`, `reach`, `drilling`, `tending` and `farms` (`docs/designs/matter-era.md`,
-`docs/designs/matter-farm-size.md`). `FILE` for
+`plant`, `carting`, `back`, `reach`, `drilling`, `tending`, `farms` and `coalprep` (`docs/designs/matter-era.md`,
+`docs/designs/matter-farm-size.md`, `docs/designs/matter-coal-prep.md`). `FILE` for
 `--land` is a `land-N.bin` that `crust_planets --lands DIR` keeps; without it the region is the generic
 endowment over 40,000 km2.
 
@@ -143,7 +143,9 @@ cargo run --profile work -p isostate-matter --example open_check -- [--out DIR] 
 cargo run --profile work -p isostate-matter --example core_bridge -- [--set p.era.NAME=1 ...] [--out DIR]
 cargo run --profile work -p isostate-matter --example coal_price -- [--on tasks,plant,...|all|none] [--land FILE] [--rows] [--out DIR]
         # coal's hours at the pit and at the furnace by decade, and their parts; python crates/isostate-matter/tools/coal_ablation.py DIR
-        # makes the ablation's tables from the runs' coal-*.csv (docs/designs/matter-coal-price.md)
+        # makes the ablation's tables from the runs' coal-*.csv (docs/designs/matter-coal-price.md); --on all,coalprep for the
+        # eight with coal's own preparation, and python crates/isostate-matter/tools/coal_prep.py BEFORE AFTER [--svg FILE]
+        # for its tables and picture (docs/designs/matter-coal-prep.md)
 cargo run --profile work -p isostate-matter --example core_card -- [--set p.era.NAME=1 ...] [--out DIR]
 ```
 
