@@ -234,11 +234,11 @@ fn run(e: &Setup, settings: &principles::Settings, region: &str, out: &Path, tag
         // crude oil over bituminous coal a GJ at the source, by the crate's own heats (history::heating_value)
         let crude = e.m.good("min:crude oil");
         let coal_ore = rulers::coal_good(e);
-        let coal_min = e.m.good("min:bituminous coal");
+        let coal_min = e.m.good("min:bituminous coal (dry and ash-free)");
         let gj = |g: Option<usize>| g.map(|g| v.p.p[g] / history::heating_value(&e.d, &e.m, g) * 1000.0);
         let (c, o, m) = (gj(crude), gj(coal_ore), gj(coal_min));
         let ratio = |a: Option<f64>, b: Option<f64>| match (a, b) { (Some(a), Some(b)) if a.is_finite() && b.is_finite() && b > 0.0 => format!("{:.3}", a / b), _ => "-".into() };
-        println!("     crude oil {} h a GJ; bituminous coal as mined {} h a GJ, as the mineral {} h a GJ; crude over coal as mined {} (over the mineral {}); oil_over_coal_gj_us {}: ruler unchecked, not counted",
+        println!("     crude oil {} h a GJ; bituminous coal as mined {} h a GJ, as the mineral {} h a GJ; crude over coal as mined {} (over the mineral {}); oil_over_coal_gj_us {} (the ruler is unchecked, its value unread): not counted",
             c.map_or("-".into(), |x| format!("{x:.4}")), o.map_or("-".into(), |x| format!("{x:.4}")), m.map_or("-".into(), |x| format!("{x:.4}")), ratio(c, o), ratio(c, m), fmt(point("oil_over_coal_gj_us", y)));
     }
     let n_el = e.d.el.n();
