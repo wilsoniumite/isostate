@@ -823,7 +823,8 @@ fn lay_link(st: &mut State, l: usize, year: i16, lp: f32, radius: Option<f32>, b
         bs.g = g;
     }
     // (where standing water parts the two points within the corridor, no search is run)
-    let (mut got, mut fd) = if fd.reachable(a, b) { seek(st, fd, a, b, None) } else { (crate::finder::Sought::default(), fd) };
+    let parted = !fd.reachable(a, b);
+    let (mut got, mut fd) = if !parted { seek(st, fd, a, b, None) } else { (crate::finder::Sought::default(), fd) };
     if radius.is_some() {
         // with a least radius, a link the search lays straight or not at all is sought again
         // in a wider corridor (`WIDER`), where a curve that the radius allows may fit
@@ -853,7 +854,7 @@ fn lay_link(st: &mut State, l: usize, year: i16, lp: f32, radius: Option<f32>, b
     st.rc.refused += got.refused;
     st.rc.secs += t0.elapsed().as_secs_f64();
     if std::env::var_os("ISOSTATE_RAIL_LINKS").is_some() {
-        eprintln!("rail_link {l} {:.4} s {} states g {:.4} steep {} found {} dk {} dist {:.3} sq {}", t0.elapsed().as_secs_f64(), got.states, got.g, got.steep, got.found, kb - ka, m::hypotf(b.0 - a.0, b.1 - a.1), fd.nx * fd.ny);
+        eprintln!("rail_link {l} {:.4} s {} states g {:.4} steep {} found {} parted {} dk {} dist {:.3} sq {}", t0.elapsed().as_secs_f64(), got.states, got.g, got.steep, got.found, parted, kb - ka, m::hypotf(b.0 - a.0, b.1 - a.1), fd.nx * fd.ny);
     }
     let lf = st.world.landform.as_deref().expect("the new land");
     let land = OnLand { lf, w, h };
