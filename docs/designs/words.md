@@ -93,6 +93,7 @@ Three kinds, told apart by colour and by line.
 | What a town knows; one way to make one good | technology; method | idea, technique, way of making |
 | Moving goods: its cost, a line on the map, how much | transport, route, traffic | carting, carriage, the ways |
 | What is made | output | made, raised |
+| Goods of one material or one kind; goods groups of one broad kind | goods group; section | family, industry |
 | What a month of work pays; the same against prices | wage; real wage | pay, what a wage buys |
 | How much a firm can make; its machines | capacity; equipment | plant |
 | Costing most, costing least | highest price, lowest price | dearest, cheapest |

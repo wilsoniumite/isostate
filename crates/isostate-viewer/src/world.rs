@@ -2171,6 +2171,7 @@ pub(crate) mod tests {
             land: None,
             holds: Default::default(),
             traffic: Default::default(),
+            goods: Default::default(),
         };
         for c in (0..n).filter(|&c| land(c)) {
             (r.mix_a[c], r.mix_b[c], r.mix_s[c]) = if c % w < 7 { (FARM, WOOD, 153) } else { (PASTURE, HEATH, 102) };

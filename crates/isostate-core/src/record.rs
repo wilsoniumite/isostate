@@ -1054,6 +1054,9 @@ pub fn pack(st: &State, C: &Content, P: &Params, events: &[Event], rec: &Record,
     for (gname, kind, members) in crate::observer::port_groups(C) {
         share_groups.insert(gname, json!({"kind": kind, "members": members}));
     }
+    // the goods' sections and groups as this run's content has them (goods_groups.rs), so that a
+    // recording of another content reads its own; written from 15 December 2026
+    let (goods_sections, goods_groups) = crate::goods_groups::Key::of(C).lines(&C.good_name);
     let mut table: Vec<Value> = Vec::new();
     let mut offset = 0usize;
     for a in &arrays {
@@ -1082,6 +1085,8 @@ pub fn pack(st: &State, C: &Content, P: &Params, events: &[Event], rec: &Record,
         "projects": serde_json::to_value(&rec.projects).unwrap(),
         "series": {"names": names, "meta": series_meta, "start_year": y0},
         "share_groups": share_groups,
+        "goods_sections": goods_sections,
+        "goods_groups": goods_groups,
         "arrays": table,
     });
     // canals (docs/rules/canals.md): the network as links from cell to cell, each with

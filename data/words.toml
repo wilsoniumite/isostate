@@ -327,3 +327,47 @@ wiki = ["Productivity-improving technologies"]
 name = "Quality"
 says = "The work one machine for tasks does, as a multiple of its first generation. Quality rises as a town learns the machine's later rungs. A higher quality makes each unit of machine work cheaper."
 see = ["rung", "technology"]
+
+# Goods groups (15 December 2026, docs/designs/goods-ui.md): the Markets panel's Goods half.
+
+[term.goods_group]
+name = "Goods group"
+says = "Goods of one material or one kind, such as iron and steel. Every good belongs to exactly one goods group."
+also = ["goods groups"]
+see = ["section", "output", "price_index", "unmet_demand"]
+wiki = ["Standard International Trade Classification"]
+
+[term.section]
+name = "Section"
+says = "Goods groups of one broad kind, such as metals or fuel and power."
+also = ["sections"]
+see = ["goods_group"]
+
+[term.price_index]
+name = "Price index"
+says = "The cost of a fixed basket of goods against its cost at an earlier date. A goods group's basket is its output over the five years before the basket begins. A new basket begins every five years."
+see = ["price", "goods_group", "constant_prices"]
+wiki = ["Price index"]
+
+[term.unmet_demand]
+name = "Unmet demand"
+says = "Demand that sellers did not fill, counted town by town and month by month. When a market runs short, buyers for the day come first. Orders for equipment, railways and canals wait, and count again each month they wait."
+also = ["unmet"]
+see = ["on_order", "equipment", "goods_group"]
+wiki = ["Shortage"]
+
+[term.no_output_yet]
+name = "No output yet"
+says = "A good no firm or farm in the region has made so far. Its figures join its goods group with its first output."
+see = ["output", "goods_group"]
+
+[term.constant_prices]
+name = "Constant prices"
+says = "Values counted at the prices of one period. A change at constant prices is a change in quantity alone."
+see = ["price_index", "output"]
+wiki = ["Real and nominal value"]
+
+[term.own_use]
+name = "Own use"
+says = "What a goods group's firms buy of the group's own goods, such as iron for making steel."
+see = ["goods_group", "output"]

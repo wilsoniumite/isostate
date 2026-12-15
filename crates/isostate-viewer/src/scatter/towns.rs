@@ -1088,6 +1088,7 @@ mod tests {
             land: None,
             holds: Default::default(),
             traffic: Default::default(),
+            goods: Default::default(),
         };
         for k in 0..ny {
             for c in (0..n).filter(|&c| land(c)) {
