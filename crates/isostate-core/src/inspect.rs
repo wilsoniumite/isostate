@@ -747,6 +747,40 @@ pub struct TownIdea {
     /// out exactly that edit's two refusals of an idea (known before the
     /// history began, found already).
     pub discover: bool,
+    /// A use found, under `tasks.rungs` (docs/rules/tasks.md, "Rungs"): its
+    /// ladder in this town. None for an idea of the tree, for a use not yet
+    /// found, and for every use while the switch is off.
+    pub rungs: Option<UseRungs>,
+}
+
+/// A use's ladder in one town under `tasks.rungs`, for the town's card to
+/// draw: its quality there and each rung with the town's know of it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct UseRungs {
+    /// The use's quality in the town (`tasks::quality_in`).
+    pub quality: f64,
+    /// The rungs the town knows (`ladder::known`: know past `abroad::USE`).
+    pub known: usize,
+    /// Each rung, first to last.
+    pub rungs: Vec<RungHere>,
+}
+
+/// One rung of a use's ladder as a town knows it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RungHere {
+    /// Its idea's label (`rung_label`).
+    pub label: String,
+    /// The quality a unit reaches once the rung is known in full.
+    pub ceiling: f64,
+    /// The town's know of it, 0 to 1 (`ladder::rung_know`).
+    pub know: f64,
+}
+
+impl UseRungs {
+    /// The first rung the town does not know yet, by its place on the ladder.
+    pub fn next(&self) -> Option<(usize, &RungHere)> {
+        self.rungs.iter().enumerate().find(|(_, r)| r.know <= crate::abroad::USE)
+    }
 }
 
 /// What a technique of the tree changes, since it adds no works of its own
@@ -857,7 +891,7 @@ pub fn town_ideas(sim: &Sim, t: usize, learnt: Option<&Learnt>) -> Result<Ideas,
             };
             let arriving = if share < 0.5 { ", and more is still arriving" } else { "" };
             let said = format!("{}: {head}. {} of the town knows it{arriving}. {}", C.tech_label[k], capital(&pct(share)), opens(true));
-            TownIdea { name: C.tech_name[k].clone(), label: C.tech_label[k].clone(), kind, stands: Stands::Here, year, how, share, towns: who.len(), said, discover: false }
+            TownIdea { name: C.tech_name[k].clone(), label: C.tech_label[k].clone(), kind, stands: Stands::Here, year, how, share, towns: who.len(), said, discover: false, rungs: None }
         } else if C.tech_known[k] || st.tech_year[k] >= 0 {
             let year = Some(if C.tech_known[k] { start } else { st.tech_year[k] });
             let found = if C.tech_known[k] {
@@ -883,10 +917,10 @@ pub fn town_ideas(sim: &Sim, t: usize, learnt: Option<&Learnt>) -> Result<Ideas,
                 opens(false)
             );
             let how = if who.len() == 1 { "known in 1 town".to_string() } else { format!("known in {} towns", who.len()) };
-            TownIdea { name: C.tech_name[k].clone(), label: C.tech_label[k].clone(), kind, stands: Stands::Elsewhere, year, how, share, towns: who.len(), said, discover: false }
+            TownIdea { name: C.tech_name[k].clone(), label: C.tech_label[k].clone(), kind, stands: Stands::Elsewhere, year, how, share, towns: who.len(), said, discover: false, rungs: None }
         } else {
             let said = format!("{}: found nowhere yet. {} {} Discover it here finds it in {} now, by hand.", C.tech_label[k], tree_waits(sim, k), opens(false), st.town_name[t]);
-            TownIdea { name: C.tech_name[k].clone(), label: C.tech_label[k].clone(), kind, stands: Stands::Nowhere, year: None, how: "not yet found".to_string(), share, towns: 0, said, discover: true }
+            TownIdea { name: C.tech_name[k].clone(), label: C.tech_label[k].clone(), kind, stands: Stands::Nowhere, year: None, how: "not yet found".to_string(), share, towns: 0, said, discover: true, rungs: None }
         };
         tree.push((if method { families::Group::of_method(C, k) } else { None }, k, idea));
     }
@@ -938,7 +972,7 @@ pub fn town_ideas(sim: &Sim, t: usize, learnt: Option<&Learnt>) -> Result<Ideas,
             // under step 4's stage 3 (`tasks.rungs`) a use's quality is the town's own, from its rungs
             let here = if P.tasks.rungs { format!(" {}", rungs_here(sim, t, u)) } else { String::new() };
             let said = format!("{label}: found in the region in {found}, by the region as a whole, since a use of the tasks rule is not known town by town. {what}{here} How much of the work machines do is on the Markets panel's Work half.");
-            TownIdea { name: us.name.clone(), label, kind: "use", stands: Stands::Here, year: Some(found), how: "found by the region as a whole".to_string(), share: 1.0, towns: active.len(), said, discover: false }
+            TownIdea { name: us.name.clone(), label, kind: "use", stands: Stands::Here, year: Some(found), how: "found by the region as a whole".to_string(), share: 1.0, towns: active.len(), said, discover: false, rungs: P.tasks.rungs.then(|| use_rungs(sim, t, u)) }
         } else {
             let goods: Vec<String> = us
                 .discover
@@ -965,7 +999,7 @@ pub fn town_ideas(sim: &Sim, t: usize, learnt: Option<&Learnt>) -> Result<Ideas,
                 "{label}: found nowhere yet. It waits on {}; then it is found at the next year's turn, with no draw. {what} A use of the tasks rule is found by the region as a whole, so it cannot be found by hand in one town.",
                 if waits.is_empty() { "nothing more".to_string() } else { waits.join("; ") }
             );
-            TownIdea { name: us.name.clone(), label, kind: "use", stands: Stands::Nowhere, year: None, how: "not yet found".to_string(), share: 0.0, towns: 0, said, discover: false }
+            TownIdea { name: us.name.clone(), label, kind: "use", stands: Stands::Nowhere, year: None, how: "not yet found".to_string(), share: 0.0, towns: 0, said, discover: false, rungs: None }
         };
         uses.push((u, idea));
     }
@@ -987,6 +1021,18 @@ pub(crate) fn rungs_here(sim: &Sim, t: usize, u: usize) -> String {
         None => "Every rung known.".to_string(),
     };
     format!("In {}: rungs {have} of {}, quality {}. {next}", st.town_name[t], us.rungs.len(), fmt_g6((q * 10.0).round() / 10.0))
+}
+
+/// Use `u`'s ladder in town `t`, under `tasks.rungs`.
+pub(crate) fn use_rungs(sim: &Sim, t: usize, u: usize) -> UseRungs {
+    let (st, C, P) = (&sim.st, &sim.content, &sim.params);
+    let Some(us) = C.tasks.uses.get(u) else { return UseRungs { quality: 1.0, known: 0, rungs: Vec::new() } };
+    let know = |i: usize| st.know[(t, i)];
+    UseRungs {
+        quality: crate::tasks::quality_in(st, P, t, u),
+        known: crate::ladder::known(&us.rungs, know),
+        rungs: us.rungs.iter().map(|r| RungHere { label: rung_label(C, r), ceiling: r.ceiling, know: crate::ladder::rung_know(r, &know) }).collect(),
+    }
 }
 
 /// A rung's name in words: its idea's label.

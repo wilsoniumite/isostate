@@ -896,3 +896,17 @@ reads = ["haul", "clerk", "judge"]
 drawn = true
 # estimated, because: as machinery, a machine being machinery built and erected to a bill
 fallback = { haul = 0.25, tend = 0.55, clerk = 0.05, judge = 0.15 }
+
+# ---------------------------------------------------------------- matter-farm-size's template (p.era.farms)
+
+[[kind]]
+name = "tillage"
+classes = ["tillage"]
+neighbour = "farm"
+flag = "keyed"
+note = "a hectare ploughed and harrowed on a holding of each size, by horses, by the farm's own steam set or by a contractor's (under p.era.farms): its makers are its hand and machine variants"
+presence = 0.0
+reads = ["clerk"]
+# estimated, because: copied from crops, whose ploughing this is: the field's work taken from the crop rows, so its
+# hours split as theirs do (ploughing haul, minding the team and the set tend, knowing the season judge)
+fallback = { haul = 0.5, tend = 0.38, clerk = 0.02, judge = 0.1 }

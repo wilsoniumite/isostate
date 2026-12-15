@@ -13,7 +13,7 @@
 //! them, and nothing else: each use's quality read from its ladder (docs/designs/pit-machines.md).
 //!
 //! "All on" is `--set p.era.tasks=1 --set p.era.plant=1 --set p.era.carting=1 --set p.era.back=1 --set
-//! p.era.reach=1 --set p.era.drilling=1` (tasks turns hand on) at `p.era.r` 0.06; the tending machines stay
+//! p.era.reach=1 --set p.era.drilling=1 --set p.era.farms=1` (tasks turns hand on) at `p.era.r` 0.06; the tending machines stay
 //! off, as the game's own switch does. Every number is matter's measure through `src/rulers.rs` and the other
 //! pieces' own functions; the rulers are lines of `data/rulers.toml` marked read, never targets.
 
@@ -40,7 +40,7 @@ use isostate_matter::worlds::{self, Setup};
 use isostate_matter::Data;
 
 /// The route's switches, in the order they are turned off.
-const SWITCHES: [&str; 6] = ["tasks", "plant", "carting", "back", "reach", "drilling"];
+const SWITCHES: [&str; 7] = ["tasks", "plant", "carting", "back", "reach", "drilling", "farms"];
 
 /// The variants: a name and the switches on (with `rungs`, `p.era.rungs` too wherever `tasks` is on).
 fn variants(quick: bool, rungs: bool) -> Vec<(String, Settings)> {
@@ -64,7 +64,7 @@ fn variants(quick: bool, rungs: bool) -> Vec<(String, Settings)> {
     // tasks off: hand stays on (the hand pass's hours), the machines of the tasks rule go
     v.push(("tasks off".into(), set(&[&off("tasks")[..], &["hand"]].concat(), 0.06)));
     v.push(("hand and tasks off".into(), set(&off("tasks"), 0.06)));
-    for k in ["plant", "carting", "back", "reach", "drilling"] {
+    for k in ["plant", "carting", "back", "reach", "drilling", "farms"] {
         v.push((format!("{k} off"), set(&off(k), 0.06)));
     }
     v.push(("all on, r 0.12".into(), set(&SWITCHES, 0.12)));
@@ -84,6 +84,8 @@ struct Run {
     draught: Vec<BTreeMap<String, f64>>,
     work: Vec<BTreeMap<String, f64>>,
     horse_ha: Vec<f64>,
+    /// steam's tillage under p.era.farms, MJ a head (farms::steam_tillage_mj; nought with farms off)
+    steam_tillage: Vec<f64>,
     rounds: Vec<usize>,
     unmet: Vec<usize>,
     books: f64,
@@ -223,6 +225,7 @@ fn run_one(name: &str, s: &Settings, land: Option<&Land>, works_and_bridge: bool
         r.draught.push(dr);
         r.work.push(wk);
         r.horse_ha.push(ha);
+        r.steam_tillage.push(isostate_matter::farms::steam_tillage_mj(&e.m, &v.x, e.d.world.g) / n);
         r.rounds.push(v.rounds);
         r.unmet.push(v.unmet.len());
         r.books = r.books.max(v.books.0).max(v.books.1);
@@ -246,7 +249,7 @@ fn run_one(name: &str, s: &Settings, land: Option<&Land>, works_and_bridge: bool
         r.works_out = own.iter().filter(|x| !(**x >= 0.33 && **x <= 3.0)).count();
         r.works_range = (own.iter().cloned().fold(f64::INFINITY, f64::min), works.iter().map(|p| p.ratios(&p.own).1).fold(0.0, f64::max));
         let mut args: Vec<String> = Vec::new();
-        for k in ["hand", "tasks", "plant", "carting", "back", "reach", "drilling"] {
+        for k in ["hand", "tasks", "plant", "carting", "back", "reach", "drilling", "farms"] {
             let on = match k {
                 "hand" => s.era.hand,
                 "tasks" => s.era.tasks,
@@ -254,6 +257,7 @@ fn run_one(name: &str, s: &Settings, land: Option<&Land>, works_and_bridge: bool
                 "carting" => s.era.carting,
                 "back" => s.era.back,
                 "reach" => s.era.reach,
+                "farms" => s.era.farms,
                 _ => s.era.drilling,
             };
             if on {
@@ -332,7 +336,7 @@ fn line_values(r: &Run, off: &Run, with_works: bool) -> Vec<(&'static str, f64)>
         ("steel kg a head 1900", r.get(1900, "steel_kg")),
         ("horse share of draught 1900", r.at(1900).map(|j| {
             let t: f64 = r.draught[j].values().sum();
-            r.draught[j].get(draught::HORSE_DRAUGHT.0).copied().unwrap_or(0.0) / t.max(1e-300)
+            r.draught[j].get(draught::HORSE_DRAUGHT.0).copied().unwrap_or(0.0) / (t + r.steam_tillage[j]).max(1e-300)
         }).unwrap_or(f64::NAN)),
         ("unmet goods, all decades", r.unmet.iter().sum::<usize>() as f64),
         ("rounds, most in a decade", r.rounds.iter().copied().max().unwrap_or(0) as f64),
@@ -368,7 +372,7 @@ fn main() {
     };
     let works = land.is_none();
     println!("matter mended: every switch on, beside every switch off and history's read rulers; region {region}");
-    println!("all on: p.era.tasks (and hand), plant, carting, back, reach, drilling at r 0.06; tending off\n");
+    println!("all on: p.era.tasks (and hand), plant, carting, back, reach, drilling, farms at r 0.06; tending off\n");
 
     if rungs {
         println!("--rungs: p.era.rungs on in every variant with tasks on (each use's quality from its ladder)\n");

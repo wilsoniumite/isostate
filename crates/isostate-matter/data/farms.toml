@@ -1,0 +1,348 @@
+# Farm size and machines that come whole (docs/designs/matter-farm-size.md), read by src/farms.rs under
+# p.era.farms: the holdings of each size, the share of a holding under the plough, the hours of the field's
+# tillage by horse, and the steam set's working year, at home and on hire.
+#
+# Every number has a source opened on 15 December 2026, named on its line by `source` (an id of a [[source]]
+# below) with the page or table it was read from, or is marked status = "estimated" with `why`. Nothing here was
+# taken from memory. Where two sources could give a number, the choice was made before the first run and the
+# reason is written beside it; no choice was changed after a run.
+#
+# The steam set itself (its price, crew, power, days and hours a year, life) is data/draught.toml's [traction],
+# read from there through src/draught.rs, never written twice. So is the horse: its draught an hour (Rankine) and
+# its keep (Bulletin 560).
+#
+# Units as the sources give them (acres, hours, minutes), turned into matter's by src/farms.rs: an acre is
+# 0.40468564224 ha.
+#
+# Rule 5 (no rate from a ruler's own source), in one line: the tilled share below is read from the agricultural
+# returns of 1900, the same enquiry (by other tables) as the horse rulers of Hansard 1924 and Vision of Britain;
+# the steam ruler's hectares rest on Van Alen's acres an hour, the rate the set is built from; and the peak of
+# about 600 pairs is read from the Wikipedia page draught.toml read for the steam plough. No other overlap.
+
+# ------------------------------------------------------------------------------------------ sources
+
+[[source]]
+id = "census-1851"
+author = "Census Office (Registrar General)"
+title = "Census of Great Britain, 1851. Population Tables II: Ages, civil condition, occupations and birth-place of the people, vol. I, Report, 'Results and observations', section V, Farmers and labourers, and the size of farms"
+year = "1854"
+place = "London: HMSO; public domain, scanned at the Internet Archive (b24751285_0001). Table 35 (p. lxxx), 'Number of acres returned by 223,271 farmers of England and Wales as in their occupation on March 31st, 1851, and the number of farms of various sizes', and the text under it (p. lxxxi), which sums its classes"
+url = "https://archive.org/details/b24751285_0001"
+read = "2026-12-15"
+
+[[source]]
+id = "returns-1900"
+author = "Board of Agriculture"
+title = "Agricultural returns for Great Britain, showing the acreage and produce of crops, prices of corn and number of livestock, 1900"
+year = "1901"
+place = "London: HMSO; Crown copyright expired, scanned at the Internet Archive (op1254313-1001) by the University of Southampton. The report's comparison of 1870 and 1900 (p. viii): Great Britain's arable land, permanent pasture and total under crops and grass; and the table of acreage by country (England, Wales, Scotland), its rows 'Clover, sainfoin and grasses under rotation, total'"
+url = "https://archive.org/details/op1254313-1001"
+read = "2026-12-15"
+
+[[source]]
+id = "mowry-1913"
+author = "H. H. Mowry, Office of Farm Management, United States Department of Agriculture"
+title = "A Normal Day's Work for Various Farm Operations (Department Bulletin No. 3)"
+year = "1913"
+place = "Washington: Government Printing Office, 23 September 1913; public domain, at AgEcon Search (record 366864, DeptBulletin3.pdf). Net hours in the field a day stated at the head of each table; its figures are thousands of farmers' reports, 'adjusted' to the commonest team and width"
+url = "https://ageconsearch.umn.edu/record/366864"
+read = "2026-12-15"
+
+[[source]]
+id = "van-alen-1872"
+author = "J. H. Van Alen"
+title = "Steam Cultivation in England: a paper read before the Farmers' Club of the American Institute"
+year = "1872"
+place = "New York; public domain, scanned at the Internet Archive (steamcultivatio00alengoog): 'Rate of acres per hour which can be plowed', and the trial at Wolverhampton of the Royal Agricultural Society of England"
+url = "https://archive.org/details/steamcultivatio00alengoog"
+read = "2026-12-15"
+
+[[source]]
+id = "snowball-1870"
+author = "Jos. Snowball"
+title = "Reports on steam cultivation by machinery let by the landlord, as practised on the Northumberland estate of His Grace the Duke of Northumberland"
+year = "1870"
+place = "Journal of the Royal Agricultural Society of England, second series, vol. 6, pp. 121-127; public domain, scanned at the Internet Archive (journalroyalagr07englgoog). Two reports to the Duke, of January and December 1869, on one set let to the tenants of about ten farms at Acklington"
+url = "https://archive.org/details/journalroyalagr07englgoog"
+read = "2026-12-15"
+
+# ------------------------------------------------------------------------------------------ the classes of holding
+#
+# England and Wales in 1851, from the census (a different enquiry from the agricultural returns that count the
+# horses, and finer among the large holdings, where a set's threshold lies). The text under Table 35 sums its
+# classes: under 50 acres, 50 to 100, 100 to 200, 200 to 500, and 500 and upwards, and of those 700 and upwards; so
+# 500 to 700 is the difference (Table 35's rows 500- and 600- give the same: 1,971 + 1,105 farms, 1,084,050 +
+# 718,250 acres). The census itself put each class's acres at its farms times the class's mid-point (100 to 150:
+# 29,020 farms, 3,627,500 acres, which is 29,020 x 125), so a class's mean size here is that arithmetic. One
+# distribution is held for every decade: before 1859 only the horse tills, so every class's tillage costs the
+# same and the distribution moves no price. 2,047 farms that returned no acreage are left out, as the census
+# leaves them out of the table.
+
+[[class]]
+key = "under_50"
+name = "under 50 acres"
+farms = 97800
+acres = 2141990
+source = "census-1851"
+at = "p. lxxxi: 'the 97,800 farms of less than 50 acres each comprise 2,141,990 acres of the land of England'"
+
+[[class]]
+key = "50_100"
+name = "50 to 100 acres"
+farms = 44558
+acres = 3206451
+source = "census-1851"
+at = "p. lxxxi: '44,558 farms of (50-100) acres, comprise 3,206,451 acres'"
+
+[[class]]
+key = "100_200"
+name = "100 to 200 acres"
+farms = 45752
+acres = 6555600
+source = "census-1851"
+at = "p. lxxxi: '45,752 farms of (100-200) acres comprise 6,555,600 acres'"
+
+[[class]]
+key = "200_500"
+name = "200 to 500 acres"
+farms = 30047
+acres = 8821100
+source = "census-1851"
+at = "p. lxxxi: '30,047 farms of (200-500) acres comprise 8,821,100 acres'"
+
+[[class]]
+key = "500_700"
+name = "500 to 700 acres"
+farms = 3076
+acres = 1802300
+source = "census-1851"
+at = "p. lxxxi: farms of 500 acres and upwards comprise 3,954,350 acres, and 2,038 farms of 700 acres and upwards 2,152,050; Table 35 gives 5,114 farms of 500 and upwards; the difference"
+
+[[class]]
+key = "700_up"
+name = "700 acres and upwards"
+farms = 2038
+acres = 2152050
+source = "census-1851"
+at = "p. lxxxi: 'nearly as many acres (2,152,050) in the hands of 2,038 English farmers having farms of 700 acres and upwards'"
+
+# ------------------------------------------------------------------------------------------ the plough's share
+#
+# A holding's tilled hectares a year are its mean size times this share. The returns' arable includes clover and
+# rotation grass, which is not ploughed every year, so the tilled share is arable less rotation grass, over the
+# land under crops and grass. 1900 is the one year this volume parts them for all three countries; its report
+# compares 1870 too (arable 18,335,000 acres, permanent pasture 12,073,000), but without rotation grass, so 1870
+# is not used. Arable fell by one acre in seven from 1870 to 1900 (the report's own words), so this share is low
+# for the decades of steam's rise; it is the cautious side against the set, whose factor grows as the share falls.
+[tilled]
+arable_acres = 15708000
+under_crops_and_grass_acres = 32437000
+arable_source = "returns-1900"
+arable_at = "p. viii, Great Britain, 1900: arable land 15,708,000 acres, permanent pasture 16,729,000, total under crops and grass 32,437,000"
+rotation_grass_acres = 4759208
+rotation_source = "returns-1900"
+rotation_at = "table of acreage by country, 1900, clover, sainfoin and grasses under rotation, total: England 2,768,038, Wales 396,682, Scotland 1,594,488 (the scan read for each)"
+
+# ------------------------------------------------------------------------------------------ the horse's tillage
+#
+# A hectare tilled is a hectare ploughed once and harrowed once: Mowry's own worked example for small grain ("oat
+# land is plowed, harrowed once, and drilled"); matter's wheat stands for every grain. Drilling and the rest stay on
+# the crop's row. Each operation by the commonest team and implement Mowry reports, at his adjusted acreage and
+# the net hours in the field at the table's head. Mowry was chosen over Stephens' Book of the Farm before any
+# run: one source for both operations, a survey of thousands of reports with its net hours stated, where Stephens
+# gives one practice in prose; and its place and time (the United States, 1913) are those of the horse's keep in
+# draught.toml (Bulletin 560, 1911 to 1914), so the horse's hours and its keep agree.
+[plough]
+acres_a_day = 1.80
+hours_a_day = 9.65
+horses = 2.0
+men = 1.0
+source = "mowry-1913"
+at = "Table II, walking plow, two-horse team, 14 inches wide at 6 inches deep, adjusted acreage 1.80 a day; net hours in the field, 9.65; two-horse teams are used by 73 per cent and the 14-inch plow by 31 per cent, the commonest of each (p. 8)"
+
+[harrow]
+acres_a_day = 9.50
+hours_a_day = 9.65
+horses = 2.0
+men = 1.0
+source = "mowry-1913"
+at = "Table VI, spike-tooth harrow, two horses (41 per cent, the commonest team), 8 feet wide, on freshly plowed land, adjusted acreage 9.50 a day; net hours in the field, 9.65"
+
+# ------------------------------------------------------------------------------------------ the steam set
+#
+# The set ploughs; the harrowing after it stays the horses', at Mowry's rate (no source opened gives a set's own
+# rate of harrowing). Its ploughing rate is Van Alen's average, ploughing apart from cultivating; the trials' 20 to
+# 54 acres a day are cultivating, with a cultivator, on a show ground. Its steam aboard is the set's power at the
+# rope over its hours (src/draught.rs's estimate, which goes with the set's price and crew from the same report):
+# Snowball's ton of coal a day is for a pair of engines ploughing deep, a different set, and is printed beside it
+# as a check only.
+[steam]
+acres_an_hour = 1.0
+source = "van-alen-1872"
+at = "Rate of acres per hour which can be plowed: 'I should say that, on the average, an acre of very stiff clay soil can be plowed in an hour'"
+# the water the engines take, carted by the farm: 'a man, and one, or perhaps two horses per day, when the
+# engines are in full work' (the lower taken), for the set's working day of draught.toml's hours
+water_men = 1.0
+water_horses = 1.0
+water_source = "snowball-1870"
+water_at = "p. 124 (first report): 'The tenants have undertaken to supply water, which will take a man, and one, or perhaps two horses per day, when the engines are in full work; and during that time one ton of coals will be consumed'"
+coal_t_a_day = 1.0
+coal_source = "snowball-1870"
+coal_at = "p. 124, as above: a pair of engines; printed beside the set's steam as a check, never used"
+
+# ------------------------------------------------------------------------------------------ the contractor's set
+#
+# A set let out by a contractor (or a landlord, as at Acklington) goes from farm to farm. Each visit costs it the
+# hours of moving in and setting up and of taking up again, and a visit serves one field. So a small holding, whose
+# year's tillage is less than a field, carries a whole visit's moving over fewer hectares. The contractor's set is
+# otherwise used its whole working year (its factor one): the hours of its moves are paid by the hectares it
+# visits.
+[hire]
+set_up_minutes = 15.0
+take_up_minutes = 8.0
+set_up_source = "van-alen-1872"
+set_up_at = "the trial at Wolverhampton: 'The pair of 13-horse engines, with the implements and all tackle belonging to them, traveled about half a mile, passing through two awkward gateways, and took up position in the field, ready to start work, in the short space of 15 minutes; and after completing the plot of work, the whole apparatus was taken up, and in readiness for the journey out of the field, in only eight minutes' (a show trial, so the least a move takes; the next farm is taken as this half mile)"
+field_acres = 30.0
+field_source = "snowball-1870"
+field_at = "pp. 126-127 (second report), the tenants' rules: the first tenant ready has the set 'so as to plough at least one field, not exceeding 30 acres, after which it shall go to the next nearest farm'"
+# every class may hire: the contract system 'alone seems likely to carry steam culture within reach of innumerable
+# small farmers' (van-alen-1872, after the trial of the 30-horse sets)
+serves_all = true
+serves_source = "van-alen-1872"
+serves_at = "after the trials: the contract system 'alone seems likely to carry steam culture within reach of innumerable small farmers', ploughing 'for the small or medium farmer in one day a field that would have occupied his teams for a week'"
+
+# ------------------------------------------------------------------------------------------ the horse's interest
+#
+# Under p.era.plant the horse in harness and the horse gin pay interest at r on their value, as draught.toml's
+# [keep] said they would (it left out Bulletin 560's own 5 per cent interest, since matter charges r). The value is
+# the bulletin's own, for the New York farms whose keep draught.toml reads; read as hours at the same cost of man
+# labour, $0.164 an hour.
+[horse_value]
+dollars = 189.0
+source = "usda-bulletin-560"
+at = "Interest on value of horses: 'figured at 5 per cent of the average value of the horse as shown by the yearly inventories ... The average values of the horses studied in this work were as follows: Illinois, $158; Ohio, $173; New York, $189'"
+
+[[source]]
+id = "usda-bulletin-560"
+author = "M. R. Cooper, Office of Farm Management, United States Department of Agriculture"
+title = "Cost of keeping farm horses and cost of horse labor (Bulletin No. 560)"
+year = "1917"
+place = "Washington: Government Printing Office; public domain, scanned at the Internet Archive (costofkeepingfar560coop); data/draught.toml's source for the horse's keep, opened again for the value"
+url = "https://archive.org/details/costofkeepingfar560coop"
+read = "2026-12-15"
+
+# ------------------------------------------------------------------------------------------ rulers
+#
+# Rulers, never targets: set beside matter's measures by examples/farms.rs. No rate above is read from these, but
+# for the overlaps named at the head.
+
+[[source]]
+id = "hansard-1924-livestock"
+author = "House of Commons, written answer"
+title = "Livestock (HC Deb 8 October 1924)"
+year = "1924"
+place = "Hansard, written answers; Parliamentary copyright, open"
+url = "https://api.parliament.uk/historic-hansard/written_answers/1924/oct/08/livestock"
+read = "2026-12-15"
+
+[[source]]
+id = "vob-agcen-horses"
+author = "GB Historical GIS / University of Portsmouth"
+title = "England and Wales: Generalised categories for horses as reported by the Agricultural Census (from the Ministry of Agriculture's Agricultural Statistics)"
+year = "read 2026"
+place = "A Vision of Britain through Time, unit 10001043, cube AGCEN_HORSES_GEN. 'This work is based on data provided through www.VisionofBritain.org.uk and uses historical material which is copyright of the Great Britain Historical GIS Project and the University of Portsmouth'"
+url = "https://www.visionofbritain.org.uk/unit/10001043/cube/AGCEN_HORSES_GEN"
+read = "2026-12-15"
+
+[[source]]
+id = "vob-pop-ew"
+author = "GB Historical GIS / University of Portsmouth"
+title = "England and Wales: total population at each census"
+year = "read 2026"
+place = "A Vision of Britain through Time, unit 10001043, cube TOT_POP (from each census's tables, named there)"
+url = "https://www.visionofbritain.org.uk/unit/10001043/cube/TOT_POP"
+read = "2026-12-15"
+
+[[source]]
+id = "wikipedia-demography-scotland"
+author = "Wikipedia"
+title = "Demography of Scotland, the table of historical population (census years)"
+year = "read 2026"
+place = "CC BY-SA"
+url = "https://en.wikipedia.org/wiki/Demography_of_Scotland"
+read = "2026-12-15"
+
+[[source]]
+id = "hansard-1940-steam-ploughing"
+author = "House of Commons, written answer"
+title = "Steam ploughing sets (HC Deb 13 March 1940, vol. 358, c. 1218W)"
+year = "1940"
+place = "Hansard, written answers; Parliamentary copyright, open"
+url = "https://api.parliament.uk/historic-hansard/written_answers/1940/mar/13/steam-ploughing-sets"
+read = "2026-12-15"
+
+[[source]]
+id = "merl-john-fowler"
+author = "Museum of English Rural Life, University of Reading"
+title = "John Fowler (online exhibition)"
+year = "read 2026"
+place = "merl.reading.ac.uk"
+url = "https://merl.reading.ac.uk/explore/online-exhibitions/john-fowler/"
+read = "2026-12-15"
+
+[[source]]
+id = "wikipedia-steam-plough"
+author = "Wikipedia"
+title = "Steam plough"
+year = "read 2026"
+place = "CC BY-SA; the page data/draught.toml read on 14 December 2026, opened again"
+url = "https://en.wikipedia.org/wiki/Steam_plough"
+read = "2026-12-15"
+
+# Horses used for agriculture, Great Britain (mares kept for breeding and unbroken horses included), a head of
+# Great Britain's people (England and Wales's census, vob-pop-ew, and Scotland's, wikipedia-demography-scotland).
+[[horses]]
+name = "horses used for agricultural purposes, Great Britain"
+source = "hansard-1924-livestock"
+says = "'Horses used for agricultural purposes (including mares kept for breeding) and unbroken horses': 1870 1,266,709; 1880 1,421,180; 1890 1,432,620; 1900 1,500,143; 1910 1,545,376; 1920 1,312,298; 1924 1,190,300 (preliminary); not available before 1870"
+region = "gb"
+points = [[1870, 1266709.0], [1880, 1421180.0], [1890, 1432620.0], [1900, 1500143.0], [1910, 1545376.0], [1920, 1312298.0]]
+
+# The narrower count, horses actually used for farm work: the nearer ruler for matter's working horse.
+[[horses]]
+name = "horses used for agriculture, England and Wales"
+source = "vob-agcen-horses"
+says = "horses used for agriculture (other horses apart): 1871 801,965; 1891 877,514; 1901 935,500; 1931 666,538"
+region = "ew"
+points = [[1871, 801965.0], [1891, 877514.0], [1901, 935500.0], [1931, 666538.0]]
+
+[[people]]
+region = "ew"
+source = "vob-pop-ew"
+points = [[1851, 17927385.0], [1861, 20066224.0], [1871, 22712266.0], [1881, 25974439.0], [1891, 29002525.0], [1901, 32527843.0], [1911, 36012183.0], [1921, 37886699.0], [1931, 39952377.0]]
+
+[[people]]
+region = "scotland"
+source = "wikipedia-demography-scotland"
+points = [[1851, 2888742.0], [1861, 3062294.0], [1871, 3360018.0], [1881, 3735578.0], [1891, 4025647.0], [1901, 4472103.0], [1911, 4760904.0], [1921, 4882407.0], [1931, 4842989.0]]
+
+[[sets]]
+name = "steam ploughing sets at the peak, about the First World War"
+source = "wikipedia-steam-plough"
+says = "'Peak use in Britain was during World War 1 with a bit over 600 pairs as the country attempted to increase food production'; John Fowler and Co. stopped making ploughing engines in 1935"
+year = 1915
+sets = 600.0
+region = "gb"
+
+[[sets]]
+name = "steam ploughing sets serviceable in England and Wales, March 1940"
+source = "hansard-1940-steam-ploughing"
+says = "the number of steam ploughing sets in serviceable condition in England and Wales at the present time does not exceed 100"
+year = 1940
+sets = 100.0
+region = "ew"
+
+[[ruler]]
+name = "contractors did most steam ploughing"
+source = "merl-john-fowler"
+says = "'Most steam ploughing and cultivation was undertaken by contractors. Many farmers, other than the largest landowners, found the initial cost too high to justify investment.' It worked best where the land was flat and fields larger, typically in the eastern counties"

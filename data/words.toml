@@ -315,3 +315,15 @@ name = "Planet"
 says = "The small world a region is cut from. Its number makes its plates, climate, rock and rivers. The same number makes the same planet every time."
 also = ["planets"]
 see = ["region"]
+
+[term.rung]
+name = "Rung"
+says = "One generation of a machine for tasks. A town climbs a machine's rungs as it learns each generation's technology. Each rung raises the quality the machine can reach."
+also = ["rungs"]
+see = ["quality", "technology", "abroad"]
+wiki = ["Productivity-improving technologies"]
+
+[term.quality]
+name = "Quality"
+says = "The work one machine for tasks does, as a multiple of its first generation. Quality rises as a town learns the machine's later rungs. A higher quality makes each unit of machine work cheaper."
+see = ["rung", "technology"]
