@@ -110,9 +110,9 @@ sheep's island the three balances hold to a billionth in every year to 1850 (`te
 
 ## Its numbers
 
-One switch, `joint.enabled`, and one number, `joint::FLOOR`, a millionth of a good's base price (above). Both
-raise the gauge of elegance by one: the switch because the rule is born off, the number because a floor of
-nought cannot be stepped from.
+One switch, `joint.enabled`, and one number, `joint::FLOOR`, a millionth of a good's base price (above), there
+because a floor of nought cannot be stepped from. The gauge of elegance rises by one, from 866 to 867, the switch
+(`isostate-core elegance --against main`); it does not count the floor.
 
 ## What the tests show
 
