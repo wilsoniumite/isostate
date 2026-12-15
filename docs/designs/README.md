@@ -144,6 +144,9 @@ partly. Each says at its head what it is for and where it stands.
   of their own, each from its year in Britain, reads warmth's level from the
   winter, and proposes what the core should take of it.
   `matter-deposits.md` reads the deposits from their sources, oil and gas first.
+  `matter-fuels-1860.md` mends coal's fall at 1860: liquid fuel burnt only
+  through the atomising burner (1870), gas wells only with the gas main (1884),
+  and the oil well's care and drilling as the Tenth Census counts them.
   `matter-coal-price.md` measures each switch's part in coal's hours at the pit
   and at the furnace (the hand pass is the whole of it), mends hewing's corf,
   and sets coal by decade beside Britain's and America's.

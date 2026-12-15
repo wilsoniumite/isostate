@@ -107,6 +107,17 @@ pub struct Settings {
     pub arc_width_km: f64,
     /// Crust added to the arc for each km² of ocean floor that goes down, km.
     pub arc_yield_km: f64,
+    /// The arcs' magma spread behind the whole trench (docs/designs/globe.md,
+    /// "The fold's second try"): each trench's yield (its pair of plates, the
+    /// riding and the going down) pooled and laid over the arc's bell behind
+    /// the whole trench, each cell by its distance from the trench's nearest
+    /// cell. Off, each trench cell's yield is laid on the cells nearest it
+    /// alone; a trench is several cells deep in a step and the cells behind it
+    /// are all nearest its back row, so the front rows' magma is laid on the
+    /// trench's own edge, not under the volcanoes. Off as the game comes, and
+    /// then written into no planet's settings.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub arc_whole: bool,
     /// A height given to the arcs of volcanoes active in an era, m at the
     /// middle of the arc's bell, on top of what their crust holds up: 1,200
     /// as the game comes. It is not isostatic, and it goes when the arc moves
@@ -134,10 +145,17 @@ pub struct Settings {
     #[serde(skip_serializing_if = "today::shorten_share")]
     pub shorten_share: f64,
     /// With `shorten`: how far behind the trench the folded belt's middle
-    /// stands, and its half-width, km: 165 and 80, the central Andes' 430 and
-    /// 205 km scaled by this planet's arc (`arc_km` 110 against their 290).
+    /// stands, and its half-width, km: 108 and 11. The belt's place is set
+    /// by depth, as the arc's is, and scales with this planet's arc: the
+    /// central Andes' thick crust begins 260 km behind the trench, their arc
+    /// 290 (here `arc_km` 110, so 99 km). Its width is the shortening's,
+    /// which the plates' motion carries, and scales with the radius (1/18.2,
+    /// as the plates' speeds and the collision belts do): their band thicker
+    /// than 60 km, 340 km wide, is 19 km here, and their half-width of 205 km
+    /// is 11. (The first try, 165 and 80, scaled both by the arc, and spread
+    /// a seventh of the Andes' thickening over whole sides of continents.)
     /// The folded crust is held to 70 km, as the arcs' is on floating crust.
-    /// Written only when not 165 and 80.
+    /// Written only when not 108 and 11.
     #[serde(skip_serializing_if = "today::shorten_km")]
     pub shorten_km: f64,
     #[serde(skip_serializing_if = "today::shorten_width_km")]
@@ -211,6 +229,7 @@ impl Default for Settings {
             arc_km: 110.0,
             arc_width_km: 30.0,
             arc_yield_km: 4.0,
+            arc_whole: false,
             arc_bump_m: today::ARC_BUMP_M,
             shorten: false,
             shorten_share: today::SHORTEN_SHARE,
@@ -245,8 +264,8 @@ mod today {
     pub const ROUGH_M: f64 = 350.0;
     pub const CRUST_NOISE_KM: f64 = 5.0;
     pub const SHORTEN_SHARE: f64 = 0.14;
-    pub const SHORTEN_KM: f64 = 165.0;
-    pub const SHORTEN_WIDTH_KM: f64 = 80.0;
+    pub const SHORTEN_KM: f64 = 108.0;
+    pub const SHORTEN_WIDTH_KM: f64 = 11.0;
 
     pub fn arc_bump(v: &f64) -> bool {
         *v == ARC_BUMP_M
@@ -306,6 +325,7 @@ impl Settings {
             "arc_km" => arc_km,
             "arc_width_km" => arc_width_km,
             "arc_yield_km" => arc_yield_km,
+            "arc_whole" => arc_whole,
             "arc_bump_m" => arc_bump_m,
             "shorten" => shorten,
             "shorten_share" => shorten_share,

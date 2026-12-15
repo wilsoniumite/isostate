@@ -128,10 +128,12 @@ pub struct GlobeParams {
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub arcshore: bool,
     /// The high mountains by their cause (docs/designs/globe.md, "The high
-    /// mountains by their cause"): a riding continent shortens over its
-    /// trench (`isostate_globe::Settings::shorten`), laid on the lowland, so
-    /// that on it means the lowland too (the land's model 3, `model`). Off in
-    /// `Default`, as every rule's default is, and written only when on.
+    /// mountains by their cause" and "The fold's second try"): a riding
+    /// continent shortens over its trench (`isostate_globe::Settings::shorten`),
+    /// on arcs whose magma is laid behind the whole trench (`arc_whole`), both
+    /// laid on the lowland, so that on it means the lowland too (the land's
+    /// model 3, `model`). Off in `Default`, as every rule's default is, and
+    /// written only when on.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub shorten: bool,
 }
@@ -196,7 +198,8 @@ impl GlobeParams {
 
     /// The planet's settings: the default's with every knob named turned,
     /// the lowland's laid on them where `arcshore` or `shorten` is on, and
-    /// the margins' shortening where `shorten` is.
+    /// the margins' shortening and the arcs laid behind the whole trench
+    /// where `shorten` is.
     pub fn settings(&self) -> Result<Settings, String> {
         let mut s = Settings::default();
         for (key, &v) in &self.knobs {
@@ -210,6 +213,7 @@ impl GlobeParams {
         }
         if self.shorten {
             s.shorten = true;
+            s.arc_whole = true;
         }
         Ok(s)
     }
@@ -660,16 +664,19 @@ impl Area {
 /// from planets 1 to 40 for what they cover between them, not for how their
 /// histories run: every area as it comes crosses tropical, dry and temperate
 /// ground (the area's search asks for all three), so each is named for what it
-/// has most of or alone.
+/// has most of or alone. Chosen again on 15 December 2026 on the lowland's
+/// planets (`arcshore`), where five of the eight chosen on 5 December no
+/// longer had what they were named for (docs/designs/globe.md, "The gate's
+/// eight chosen again").
 pub const GATE_AREAS: [(u64, &str, &str); 8] = [
-    (6, "", "temperate and wet, a long coast, a great river coming in"),
+    (11, "", "temperate and wet, a long coast, a great river coming in"),
     (7, "", "dry, with coal and ore"),
-    (22, "", "tropical"),
-    (11, "", "cold winters, rich ground"),
-    (12, "radius=220", "ice in sight"),
-    (21, "", "a long coast, rivers coming in, rich ground"),
-    (13, "", "mostly inland, the most coal"),
-    (23, "", "poor ground, high and bare, next to no coal"),
+    (33, "", "tropical"),
+    (5, "", "cold winters, rich ground"),
+    (4, "radius=220", "ice in sight"),
+    (3, "", "a long coast, rivers coming in, rich ground"),
+    (17, "", "mostly inland, the most coal"),
+    (39, "", "poor ground, high and bare, next to no coal"),
 ];
 
 // ------------------------------------------------------------------ the cache
