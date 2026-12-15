@@ -242,7 +242,21 @@ pub fn good_tip(r: &Replay, g: usize, k: usize) -> Option<TipBody> {
         rows.push(row("Lowest price", format!("{} \u{b7} {}", money(lo.0 as f64), name(lo.1))));
         rows.push(row("Highest price", format!("{} \u{b7} {}", money(hi.0 as f64), name(hi.1))));
     }
+    // its goods group, a link that opens it on the Markets panel
+    if let Some(b) = r.goods.of_real(g) {
+        let gr = r.goods.key.group_of[b];
+        rows.push((words::plain("Goods group"), crate::goods_list::group_link(&r.goods, gr)));
+    }
     Some(TipBody { term: label, value: Some((r.y0 + k as i32).to_string()), rows, small: true, ..default() })
+}
+
+/// The tooltip of a goods group: its section and its goods.
+pub fn group_tip(r: &Replay, gr: usize) -> Option<TipBody> {
+    let key = &r.goods.key;
+    let group = key.groups.get(gr)?;
+    let goods: Vec<String> = group.goods.iter().map(|&g| r.goods.labels[g].clone()).collect();
+    let rows = vec![row("Section", key.sections[group.section].label.clone()), row("Goods", goods.join(" \u{b7} "))];
+    Some(TipBody { term: group.label.clone(), value: Some("Goods group".into()), rows, small: true, ..default() })
 }
 
 // ------------------------------------------------------------------ the plan

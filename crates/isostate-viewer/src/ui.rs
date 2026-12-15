@@ -137,8 +137,13 @@ pub struct UiState {
     pub news_rows: usize,
     /// which half of the Markets panel shows
     pub markets: MarketsShow,
-    /// the good whose history is open in the Markets panel
+    /// the good whose history is open in the Markets panel, by its place in the
+    /// list's goods (`Replay::goods`; the run's own unless made-up goods are on)
     pub good: Option<usize>,
+    /// the goods list's sections and groups opened and shut (goods_list.rs)
+    pub goods_folds: crate::goods_list::Folds,
+    /// the goods list as last drawn was past the fold (`goods_list::FOLD_AT`)
+    pub goods_long: bool,
     /// the Markets panel's charts and figures go month by month, not year by year
     pub by_month: bool,
     /// months that have come from a live game's simulation, each of which may change what a panel shows
@@ -153,7 +158,7 @@ const NEWS_ROWS: usize = 120;
 
 impl Default for UiState {
     fn default() -> Self {
-        UiState { tab: Some(Tab::News), news: NewsShow::Major, hover: false, dirty: 0, expanded: None, rival: None, news_rows: NEWS_ROWS, markets: MarketsShow::Prices, good: None, by_month: false, months: 0, built: None, drawn_at: 0.0 }
+        UiState { tab: Some(Tab::News), news: NewsShow::Major, hover: false, dirty: 0, expanded: None, rival: None, news_rows: NEWS_ROWS, markets: MarketsShow::Prices, good: None, goods_folds: Default::default(), goods_long: false, by_month: false, months: 0, built: None, drawn_at: 0.0 }
     }
 }
 
@@ -167,8 +172,10 @@ pub enum MarketsShow {
 }
 
 /// Whether a word of a `--view` says what the Markets panel shows: "island",
-/// or "open:GOOD" for the goods with one good's history open; either may end
-/// in ":months" for the panel month by month ("island:months", "open:coal:months").
+/// "open:GOOD" for the goods with one good's history open, or "open:GROUP" for
+/// the goods with a goods group open (by its name or its label, "open:iron_steel");
+/// either may end in ":months" for the panel month by month ("island:months",
+/// "open:coal:months").
 pub fn markets_word(word: &str) -> bool {
     let w = word.to_ascii_lowercase();
     let w = w.strip_suffix(":months").unwrap_or(&w);
@@ -183,11 +190,29 @@ impl UiState {
             Some(rest) => (rest, true),
             None => (w.as_str(), false),
         };
+        let book = &r.goods;
+        let mut folds = self.goods_folds.clone();
         let (show, good) = match w.strip_prefix("open:") {
-            Some(g) => (MarketsShow::Prices, r.header.goods.iter().position(|x| x.name.eq_ignore_ascii_case(g) || x.label.eq_ignore_ascii_case(g))),
+            Some(g) => {
+                let good = (0..book.names.len()).find(|&i| book.names[i].eq_ignore_ascii_case(g) || book.labels[i].eq_ignore_ascii_case(g));
+                // a good opens its group (if it has company) and itself; a group, itself
+                let group = book.key.groups.iter().position(|x| x.name.eq_ignore_ascii_case(g) || x.label.eq_ignore_ascii_case(g));
+                match (good, group) {
+                    (Some(i), _) => {
+                        folds.show(&book.key, book.key.group_of[i]);
+                        (MarketsShow::Prices, Some(i))
+                    }
+                    (None, Some(gr)) => {
+                        folds.show(&book.key, gr);
+                        (MarketsShow::Prices, None)
+                    }
+                    (None, None) => (MarketsShow::Prices, None),
+                }
+            }
             None => (MarketsShow::Island, self.good),
         };
-        if self.markets != show || self.good != good || self.by_month != by_month {
+        if self.markets != show || self.good != good || self.by_month != by_month || self.goods_folds != folds {
+            self.goods_folds = folds;
             self.markets = show;
             self.good = good;
             self.by_month = by_month;
@@ -1120,10 +1145,24 @@ pub fn row_colours(mut q: Query<(&Interaction, &RowHover, &mut BackgroundColor),
     }
 }
 
+/// Open a goods group on the Markets panel, its section open, as a link to it does.
+pub fn open_group(ui: &mut UiState, book: &crate::goods_list::Book, gr: usize) {
+    if gr < book.key.groups.len() {
+        ui.tab = Some(Tab::Markets);
+        ui.markets = MarketsShow::Prices;
+        ui.goods_folds.show(&book.key, gr);
+        ui.dirty += 1;
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
 fn markets_clicks(
     mut ui: ResMut<UiState>,
     mut ov: ResMut<crate::overlay::MapOverlay>,
+    data: Res<Data>,
     rows: Query<(&Interaction, &GoodRow), Changed<Interaction>>,
+    sections: Query<(&Interaction, &crate::goods_list::SectionRow), Changed<Interaction>>,
+    groups: Query<(&Interaction, &crate::goods_list::GroupRow), Changed<Interaction>>,
     chips: Query<(&Interaction, &MarketsChip), Changed<Interaction>>,
     months: Query<(&Interaction, &MonthsChip), Changed<Interaction>>,
 ) {
@@ -1133,14 +1172,31 @@ fn markets_clicks(
             ui.dirty += 1;
         }
     }
+    let book = &data.r.goods;
     for (i, g) in &rows {
         if *i == Interaction::Pressed {
             ui.good = if ui.good == Some(g.0) { None } else { Some(g.0) };
             ui.dirty += 1;
-            // the price map follows: the good whose history is open is the good it shows
-            if ui.good.is_some() && ov.good != g.0 {
-                ov.good = g.0;
+            // the price map follows: the good whose history is open is the good it shows (a made-up one has no map)
+            if let Some(real) = book.real.get(g.0).copied().flatten().filter(|_| ui.good.is_some()) {
+                if ov.good != real {
+                    ov.good = real;
+                }
             }
+        }
+    }
+    for (i, s) in &sections {
+        if *i == Interaction::Pressed {
+            // (whether the list is past the fold, as it was last drawn: `goods_list::lines`)
+            let long = ui.goods_long;
+            ui.goods_folds.section(s.0, long);
+            ui.dirty += 1;
+        }
+    }
+    for (i, g) in &groups {
+        if *i == Interaction::Pressed {
+            ui.goods_folds.group(g.0);
+            ui.dirty += 1;
         }
     }
     for (i, c) in &chips {
@@ -1721,7 +1777,7 @@ fn panel_rebuild(
     font: Res<UiFont>,
     fam: Option<Res<FamilyView>>,
     live: Option<Res<crate::live::Live>>,
-    mut images: ResMut<Assets<Image>>,
+    art: PanelArt,
     mut body: Query<(Entity, Option<&Children>, &mut ScrollPosition), With<PanelBody>>,
     mut title: Query<&mut Text, With<PanelTitle>>,
     head: Query<(Entity, Option<&Children>), With<PanelHead>>,
@@ -1778,6 +1834,8 @@ fn panel_rebuild(
     let f = font.0.clone();
     let r = &data.r;
     let fam = fam.as_deref();
+    let PanelArt { mut images, icons } = art;
+    let mut goods_long = None;
     // the family is known as it stands today: its panels say so when the clock has been taken back
     let past = live.as_ref().is_some_and(|l| crate::game::now_of(k, data.latest(), l.seen) == crate::game::Now::Past);
     let accent = accent(fam, sandbox.is_some());
@@ -1794,13 +1852,24 @@ fn panel_rebuild(
     commands.entity(be).with_children(|p| match tab {
         // (in a sandbox nobody's family is "Your family")
         Tab::News => news_panel(p, &f, r, news_to, ui.news, ui.news_rows, fam.and_then(|v| v.player).filter(|_| sandbox.is_none())),
-        Tab::Markets => markets_panel(p, &f, &mut images, r, k, ui.markets, ui.good, by_month, accent, &rules),
+        Tab::Markets => goods_long = Some(markets_panel(p, &f, &mut images, icons.as_deref(), r, k, (ui.markets, ui.good, &ui.goods_folds), by_month, accent, &rules)),
         Tab::Family => family::family_panel(p, &f, fam, r, k, past, ui.expanded, ui.rival, stands),
         Tab::Holdings => family::holdings_panel(p, &f, fam, r, k, past),
         Tab::Hand => crate::hand_tab::panel(p, &f, r, k, &hand),
         Tab::Rules => crate::rulebook::panel(p, &f, &rules),
         Tab::Towns => towns_panel(p, &f, r, k),
     });
+    if let Some(long) = goods_long {
+        ui.goods_long = long;
+    }
+}
+
+/// What the side panel draws with beyond its type: the images its charts are
+/// painted into, and the icons (the goods list's triangles, which the type lacks).
+#[derive(bevy::ecs::system::SystemParam)]
+pub struct PanelArt<'w> {
+    images: ResMut<'w, Assets<Image>>,
+    icons: Option<Res<'w, crate::icons::Icons>>,
 }
 
 pub fn kind_colour(kind: &str) -> Color {
@@ -2214,9 +2283,12 @@ fn unsold_until_made(price: &mut [f32], made: &[f32]) {
     }
 }
 
-/// `by_month` is the marked month's place in the run when the panel goes month by month.
+/// `by_month` is the marked month's place in the run when the panel goes month
+/// by month; `(show, open, folds)` say which half shows, the good whose history
+/// is open and the goods list's sections and groups opened. Whether the goods
+/// list is past its fold, as drawn (`goods_list::FOLD_AT`).
 #[allow(clippy::too_many_arguments)]
-fn markets_panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets<Image>, r: &Replay, k: usize, show: MarketsShow, open: Option<usize>, by_month: Option<usize>, accent: Color, rules: &crate::rulebook::RulesParams) {
+fn markets_panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets<Image>, icons: Option<&crate::icons::Icons>, r: &Replay, k: usize, (show, open, folds): (MarketsShow, Option<usize>, &crate::goods_list::Folds), by_month: Option<usize>, accent: Color, rules: &crate::rulebook::RulesParams) -> bool {
     // three halves, chosen by a chip: the goods, the island as a whole, or its work; and the
     // first two either by the year or by the month (the Work half's figures are whole years')
     p.spawn(Node { column_gap: Val::Px(5.0), margin: UiRect::bottom(Val::Px(2.0)), align_items: AlignItems::Center, ..default() }).with_children(|row| {
@@ -2231,91 +2303,27 @@ fn markets_panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut As
         }
     });
     match show {
-        MarketsShow::Island => return island_charts(p, f, images, r, k, by_month, accent),
+        MarketsShow::Island => {
+            island_charts(p, f, images, r, k, by_month, accent);
+            return false;
+        }
         MarketsShow::Work => {
             // pay by class is drawn at the dials the rules last told (a sandbox's), whose chips stand over it
             let dials = crate::work_charts::Dials::of(rules.known.as_deref());
-            return crate::work_charts::panel(p, f, images, r, k, dials, &|p| crate::rulebook::dial_chips(p, f, rules));
+            crate::work_charts::panel(p, f, images, r, k, dials, &|p| crate::rulebook::dial_chips(p, f, rules));
+            return false;
         }
         MarketsShow::Prices => {}
     }
-    let first_year = r.y0;
-    match by_month {
-        Some(m) => p.spawn(text(f, &format!("Prices in {} against {first_year}, and the change over the twelve months before. Click a good for its history.", MonthSpan::of(r, m).marked()), 13.0, MUTED)),
-        None => p.spawn(text(f, &format!("Prices against {first_year}, and the change over the last ten years. Click a good for its history."), 13.0, MUTED)),
-    };
-    let back = k.saturating_sub(10);
-    // the month the figures stand at: the marked month, or the December of the year on the clock
-    let month_now = by_month.unwrap_or(k * 12 + 11);
-    // the goods priced against the year they were first made, and that year
-    let mut late_goods: Vec<(String, i32)> = Vec::new();
-    for group in good_groups(&r.header.goods) {
-        // a head over each kind of good, where the content says which a good is
-        if let Some(kind) = group.kind {
-            p.spawn((text(f, kind.heading(), 12.5, MUTED), Node { margin: UiRect::new(Val::Px(GOOD_PAD), Val::Px(0.0), Val::Px(4.0), Val::Px(0.0)), ..default() }));
+    // the goods by goods group (goods_list.rs), a good's history under its row when it is open
+    let book = &r.goods;
+    let prices = crate::goods_list::prices(book, r);
+    let cx = crate::goods_list::Ctx { f, icons, r, book, k, by_month, prices: &prices };
+    let long = crate::goods_list::draw(p, &cx, folds, open, &mut |p, gd| {
+        if let Some(i) = book.real.get(gd).copied().flatten() {
+            good_chart(p, f, images, r, k, by_month, &r.header.goods[i].name, accent);
         }
-        // (a column of their own, so that the rows stand closer than the panel's other lines)
-        p.spawn(Node { flex_direction: FlexDirection::Column, flex_shrink: 0.0, row_gap: Val::Px(GOOD_ROW_GAP), ..default() }).with_children(|p| {
-            for gi in group.goods {
-                let g = &r.header.goods[gi];
-                // a good that has not begun is not listed before its time (docs/rules/goods.md)
-                if !replay::begun(r, gi, month_now) {
-                    continue;
-                }
-                let name = format!("price_{}", g.name);
-                // a good first made after the first year is priced against the year (or the month) it was first
-                // made, not against a price nothing was sold at; and its change goes back no further than that
-                let since = replay::first_made(r, &g.name).unwrap_or(0);
-                let late = since >= 12;
-                // by the month: the month's price, and the price twelve months before it
-                let figures = match by_month {
-                    Some(m) => (replay::month(r, &name, m), if late { replay::month(r, &name, since) } else { replay::annual(r, &name, 0) }, replay::month(r, &name, m.saturating_sub(12).max(if late { since } else { 0 }))),
-                    None => (replay::annual(r, &name, k), replay::annual(r, &name, since / 12), replay::annual(r, &name, back.max(since / 12))),
-                };
-                let (Some(now), Some(first), Some(then)) = figures else { continue };
-                if !(first > 0.0 && now > 0.0) {
-                    continue;
-                }
-                // a good no works has made yet has a price in the record that nothing was sold at:
-                // it keeps its place in the list and says so, and has no history to open
-                if !replay::made_by(r, &g.name, month_now) {
-                    p.spawn(good_row_node()).with_children(|row| {
-                        good_name(row, f, &g.label, MUTED);
-                        row.spawn((text(f, "not made yet", 13.0, MUTED), TextLayout::default().with_no_wrap()));
-                    });
-                    continue;
-                }
-                if late {
-                    late_goods.push((g.label.clone(), r.y0 + (since / 12) as i32));
-                }
-                let idx = now / first;
-                let ch = if then > 0.0 { now / then - 1.0 } else { 0.0 };
-                let is_open = open == Some(gi);
-                p.spawn((good_row_node(), BackgroundColor(if is_open { PAPER_2 } else { Color::NONE }), Interaction::default(), FocusPolicy::Block, RowHover { open: is_open }, GoodRow(gi))).with_children(|row| {
-                    good_name(row, f, &g.label, INK);
-                    // a bar on a log scale from the 1750 price in the middle: dearer to the right, cheaper to the left
-                    row.spawn((Node { width: Val::Px(GOOD_BAR_W), height: Val::Px(8.0), flex_shrink: 0.0, border_radius: BorderRadius::all(Val::Px(4.0)), ..default() }, BackgroundColor(RULE))).with_children(|bar| {
-                        let x = (idx.ln() / 3.0_f32.ln()).clamp(-1.0, 1.0);
-                        let (l, w) = if x >= 0.0 { (50.0, 50.0 * x) } else { (50.0 + 50.0 * x, -50.0 * x) };
-                        bar.spawn((
-                            Node { position_type: PositionType::Absolute, left: Val::Percent(l), width: Val::Percent(w.max(3.0)), top: Val::Px(0.0), bottom: Val::Px(0.0), border_radius: BorderRadius::all(Val::Px(4.0)), ..default() },
-                            BackgroundColor(if x >= 0.0 { DEARER } else { CHEAPER }),
-                        ));
-                        bar.spawn((Node { position_type: PositionType::Absolute, left: Val::Percent(50.0), width: Val::Px(2.0), top: Val::Px(-3.0), bottom: Val::Px(-3.0), margin: UiRect::left(Val::Px(-1.0)), border_radius: BorderRadius::all(Val::Px(1.0)), ..default() }, BackgroundColor(MUTED)));
-                    });
-                    row.spawn((text(f, &index_words(idx), 13.5, INK), TextLayout::default().with_no_wrap(), Node { width: Val::Px(GOOD_INDEX_W), flex_shrink: 0.0, ..default() }));
-                    let s = if ch.abs() < 0.03 { "steady".to_string() } else if ch > 0.0 { format!("up {:.0}%", ch * 100.0) } else { format!("down {:.0}%", -ch * 100.0) };
-                    row.spawn((text(f, &s, 13.0, MUTED), TextLayout::default().with_no_wrap(), Node { width: Val::Px(GOOD_CHANGE_W), flex_shrink: 0.0, ..default() }));
-                });
-                if is_open {
-                    good_chart(p, f, images, r, k, by_month, &g.name, accent);
-                }
-            }
-        });
-    }
-    if let Some(note) = late_note(&late_goods) {
-        p.spawn((text(f, &note, 12.0, MUTED), Node { margin: UiRect::new(Val::Px(GOOD_PAD), Val::Px(0.0), Val::Px(4.0), Val::Px(0.0)), ..default() }));
-    }
+    });
     // what investors are building now
     let year = r.y0 + k as i32;
     let mut by_method: std::collections::BTreeMap<usize, (usize, f32)> = Default::default();
@@ -2348,85 +2356,14 @@ fn markets_panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut As
     if let Some(foot) = investors_foot(kinds) {
         p.spawn(text(f, &foot, 13.0, MUTED));
     }
+    long
 }
 
-/// The columns of a good's row in the Markets panel. They come to the width
-/// of the side panel's list (`GOODS_W`): the name has what the figures leave,
-/// 161 px, which holds a label of 24 letters at its size (about 150), so a long name
-/// ("Soap and chemicals", "Lime and cement") neither wraps its row into two
-/// nor pushes a figure out of its column; the tests measure both with the
-/// font itself.
-const GOOD_NAME_W: f32 = GOODS_W - 2.0 * GOOD_PAD - GOOD_BAR_W - GOOD_INDEX_W - GOOD_CHANGE_W - 3.0 * GOOD_GAP;
-const GOOD_NAME_SIZE: f32 = 14.0;
-const GOOD_BAR_W: f32 = 50.0;
-const GOOD_INDEX_W: f32 = 40.0;
-/// "down 99%" is 61 px at its size
-const GOOD_CHANGE_W: f32 = 66.0;
-const GOOD_GAP: f32 = 6.0;
-const GOOD_PAD: f32 = 6.0;
-/// The room between one good's row and the next.
-const GOOD_ROW_GAP: f32 = 1.0;
 /// The width the side panel's list gives its rows: the card, less its padding and the room kept for the thumb.
-const GOODS_W: f32 = 380.0 - 16.0 - 10.0 - THUMB_ROOM;
+pub const GOODS_W: f32 = 380.0 - 16.0 - 10.0 - THUMB_ROOM;
 
 /// How many kinds of new works "What investors are building" lists.
 const INVESTOR_ROWS: usize = 10;
-
-fn good_row_node() -> Node {
-    Node { align_items: AlignItems::Center, column_gap: Val::Px(GOOD_GAP), padding: UiRect::axes(Val::Px(GOOD_PAD), Val::Px(2.0)), border_radius: BorderRadius::all(Val::Px(8.0)), ..default() }
-}
-
-/// A good's name in its column: on one line whatever its length, cut at the column's edge if it is longer than the column.
-fn good_name(row: &mut ChildSpawnerCommands, f: &Handle<Font>, label: &str, colour: Color) {
-    row.spawn(Node { width: Val::Px(GOOD_NAME_W), flex_shrink: 0.0, overflow: Overflow::clip_x(), ..default() }).with_children(|col| {
-        col.spawn((text(f, label, GOOD_NAME_SIZE, colour), TextLayout::default().with_no_wrap()));
-    });
-}
-
-/// The goods in the groups the Markets panel lists them under.
-struct GoodGroup {
-    /// the head over the group; none for a list that is not grouped
-    kind: Option<replay::GoodKind>,
-    goods: Vec<usize>,
-}
-
-/// The goods under their three heads (from the land, for the works, for the
-/// household), each group in the content's order, where the content at hand
-/// says which every good is; otherwise one list in the content's order, as a
-/// recorded run gets.
-fn good_groups(goods: &[replay::Good]) -> Vec<GoodGroup> {
-    if goods.is_empty() || goods.iter().any(|g| g.kind.is_none()) {
-        return vec![GoodGroup { kind: None, goods: (0..goods.len()).collect() }];
-    }
-    replay::GoodKind::ALL
-        .into_iter()
-        .map(|kind| GoodGroup { kind: Some(kind), goods: (0..goods.len()).filter(|&g| goods[g].kind == Some(kind)).collect() })
-        .filter(|group| !group.goods.is_empty())
-        .collect()
-}
-
-/// A price against the first year's, in the few characters its column has:
-/// two places, and three for a price that has fallen to under a tenth, which
-/// two would round to nothing (steel in 1900 at 0.004 of its price of 1750).
-fn index_words(idx: f32) -> String {
-    if idx >= 0.095 { format!("{idx:.2}") } else { format!("{idx:.3}") }
-}
-
-/// The line under the goods for those first made after the first year, which
-/// are priced against that year: "Town gas is priced against 1818, the first
-/// year it was made." and "Steel and town gas are priced against the first
-/// year each was made: 1786 and 1818."
-fn late_note(late: &[(String, i32)]) -> Option<String> {
-    match late {
-        [] => None,
-        [(label, year)] => Some(format!("{label} is priced against {year}, the first year it was made.")),
-        _ => {
-            let labels: Vec<String> = late.iter().enumerate().map(|(i, (l, _))| if i == 0 { l.clone() } else { l.to_lowercase() }).collect();
-            let years: Vec<String> = late.iter().map(|(_, y)| y.to_string()).collect();
-            Some(format!("{} are priced against the first year each was made: {}.", family::join_words(&labels), family::join_words(&years)))
-        }
-    }
-}
 
 /// What the foot of "What investors are building" says when there are more kinds of new works than it lists.
 fn investors_foot(kinds: usize) -> Option<String> {
@@ -2524,16 +2461,6 @@ mod tests {
     }
 
     #[test]
-    fn a_price_index_keeps_three_places_only_when_two_would_round_it_away() {
-        assert_eq!(index_words(1.0), "1.00");
-        assert_eq!(index_words(12.345), "12.35");
-        assert_eq!(index_words(0.096), "0.10");
-        assert_eq!(index_words(0.094), "0.094");
-        // steel in 1900 against 1750
-        assert_eq!(index_words(0.0034), "0.003");
-    }
-
-    #[test]
     fn a_goods_history_begins_where_its_making_does() {
         let nan = f32::NAN;
         // town gas: nothing made for two years, then some, then a year when every gasworks stood idle
@@ -2551,40 +2478,10 @@ mod tests {
     }
 
     #[test]
-    fn a_good_first_made_late_says_what_its_price_is_against() {
-        assert_eq!(late_note(&[]), None);
-        assert_eq!(late_note(&[("Town gas".into(), 1818)]).as_deref(), Some("Town gas is priced against 1818, the first year it was made."));
-        assert_eq!(late_note(&[("Steel".into(), 1786), ("Town gas".into(), 1818)]).as_deref(), Some("Steel and town gas are priced against the first year each was made: 1786 and 1818."));
-    }
-
-    #[test]
     fn the_investors_list_says_where_it_stops() {
         assert_eq!(investors_foot(0), None);
         assert_eq!(investors_foot(INVESTOR_ROWS), None);
         assert_eq!(investors_foot(18).as_deref(), Some("The ten kinds with the best returns, of 18 built."));
-    }
-
-    fn goods(kinds: &[Option<replay::GoodKind>]) -> Vec<replay::Good> {
-        kinds.iter().enumerate().map(|(i, &kind)| replay::Good { name: format!("g{i}"), label: format!("Good {i}"), kind, weight: None, price: None, begins: None }).collect()
-    }
-
-    #[test]
-    fn the_goods_go_under_three_heads_only_where_the_content_says_which_each_is() {
-        use replay::GoodKind::*;
-        // a played game: every good has its kind; each head keeps the content's order, and an empty head is left out
-        let g = goods(&[Some(Land), Some(Household), Some(Land), Some(Household), Some(Land)]);
-        let groups = good_groups(&g);
-        let heads: Vec<Option<replay::GoodKind>> = groups.iter().map(|x| x.kind).collect();
-        assert_eq!(heads, [Some(Land), Some(Household)]);
-        assert_eq!(groups[0].goods, [0, 2, 4]);
-        assert_eq!(groups[1].goods, [1, 3]);
-        // a recorded run, or any good without its kind: one list in the content's order, with no head
-        let g = goods(&[Some(Land), None, Some(Works)]);
-        let groups = good_groups(&g);
-        assert_eq!(groups.len(), 1);
-        assert_eq!(groups[0].kind, None);
-        assert_eq!(groups[0].goods, [0, 1, 2]);
-        assert_eq!(good_groups(&[]).len(), 1);
     }
 
     /// The width of a line of the interface's font at `size` pixels, from the
@@ -2625,49 +2522,91 @@ mod tests {
 
     #[test]
     fn a_goods_row_fits_across_the_panel_with_a_name_of_twenty_four_letters() {
-        // the columns and the gaps between them come to no more than the panel's list gives a row
-        let row = 2.0 * GOOD_PAD + GOOD_NAME_W + GOOD_BAR_W + GOOD_INDEX_W + GOOD_CHANGE_W + 3.0 * GOOD_GAP;
-        assert!(row <= GOODS_W, "a good's row is {row} px across and the list gives it {GOODS_W}");
-        // a name of 24 letters, and the longest of the content's (the measure is checked on a plain word first)
-        assert!(line_width("Grain", GOOD_NAME_SIZE) > 25.0 && line_width("Grain", GOOD_NAME_SIZE) < 50.0, "{}", line_width("Grain", GOOD_NAME_SIZE));
-        for name in ["Chemicals and fertiliser", "Soap and chemicals", "Lime and cement", "Machinery"] {
-            let w = line_width(name, GOOD_NAME_SIZE);
-            assert!(w <= GOOD_NAME_W, "{name} is {w:.0} px at {GOOD_NAME_SIZE} px and the column is {GOOD_NAME_W}");
+        use crate::goods_list::*;
+        // the columns and the gaps between them come to the panel's list
+        let row = 2.0 * PAD + NAME_W + PRICE_W + OUTPUT_W + UNMET_W + 3.0 * GAP;
+        assert!(row <= GOODS_W + 0.01, "a row is {row} px across and the list gives it {GOODS_W}");
+        // the measure, checked on a plain word first, and every character the list writes is in the type
+        assert!(line_width("Grain", NAME_SIZE) > 25.0 && line_width("Grain", NAME_SIZE) < 50.0, "{}", line_width("Grain", NAME_SIZE));
+        for c in "\u{a3}\u{b7}\u{2212}%0123456789.Mk".chars() {
+            assert!(line_width(&c.to_string(), 13.0) != line_width("\u{25b2}", 13.0), "{c:?} is not in the type");
         }
-        // the figures: a price index up to a hundred times the first year's, a rise of up to ten thousand per
-        // cent (rails in the 1750s, when nobody yet wanted any) and the widest fall
-        assert!(line_width("99.99", 13.5) <= GOOD_INDEX_W, "{}", line_width("99.99", 13.5));
-        assert!(line_width("up 9999%", 13.0) <= GOOD_CHANGE_W, "{}", line_width("up 9999%", 13.0));
-        assert!(line_width("down 99%", 13.0) <= GOOD_CHANGE_W, "{}", line_width("down 99%", 13.0));
-        assert!(line_width("not made yet", 13.0) <= GOOD_BAR_W + GOOD_GAP + GOOD_INDEX_W + GOOD_GAP + GOOD_CHANGE_W);
+        // the figures at their widest
+        let up = MARK + 2.0;
+        assert!(up + line_width("9999%", FIGURE_SIZE) <= PRICE_W, "{}", line_width("9999%", FIGURE_SIZE));
+        assert!(line_width("steady", FIGURE_SIZE) <= PRICE_W);
+        assert!(line_width("\u{a3}999M", FIGURE_SIZE) <= OUTPUT_W, "{}", line_width("\u{a3}999M", FIGURE_SIZE));
+        assert!(line_width("\u{a3}9.99M", FIGURE_SIZE) <= OUTPUT_W, "{}", line_width("\u{a3}9.99M", FIGURE_SIZE));
+        assert!(line_width("99.9%", FIGURE_SIZE) <= UNMET_W, "{}", line_width("99.9%", FIGURE_SIZE));
+        // a section's name, with its swatch and its triangle; a group's, with its triangle and its count
+        let c = isostate_core::tree::game_content_at(isostate_core::tree::GAME_STAGE);
+        let longest_section = c.goods_sections.iter().map(|x| line_width(&x.label, NAME_SIZE)).fold(0.0, f32::max);
+        assert!(8.0 + 4.0 + MARK + 4.0 + longest_section <= NAME_W, "{longest_section}");
+        let longest_group = c.goods_groups.iter().map(|x| line_width(&x.label, NAME_SIZE)).fold(0.0, f32::max);
+        // (the mark, the name, a spring and the count, with the gaps between them)
+        assert!(INDENT + MARK + 4.0 + longest_group + 4.0 + 4.0 + line_width("20", 12.0) <= NAME_W, "{longest_group}");
+        // the longest good of the content, and one of 24 letters, at the deepest level: a good in a group in a section
+        let longest_good = (0..c.G).map(|g| line_width(&c.good_label[g], DEEP_SIZE)).fold(0.0, f32::max);
+        for (name, w) in [("the content's longest", longest_good), ("Chemicals and fertiliser", line_width("Chemicals and fertiliser", DEEP_SIZE))] {
+            assert!(2.0 * INDENT + w <= NAME_W, "{name} is {w:.0} px at {DEEP_SIZE} px and the deepest column has {}", NAME_W - 2.0 * INDENT);
+        }
+        assert!(line_width("No output yet", FIGURE_SIZE) <= PRICE_W + OUTPUT_W + UNMET_W + 2.0 * GAP);
     }
 
+    /// The list of goods at today's 30 and at the made-up 300: every good is
+    /// reached, in three clicks at most from the panel, and the fold rule
+    /// holds on both sides of its count.
     #[test]
-    fn a_list_of_up_to_forty_goods_is_reached_whole_at_both_window_sizes() {
-        use replay::GoodKind::*;
-        // a row is a line of the name's size and its padding, with the gap between rows; a head is a smaller line
-        let row = GOOD_NAME_SIZE * 1.2 + 4.0 + GOOD_ROW_GAP;
-        let head = 12.5 * 1.2 + 4.0;
-        // the side panel's list in a window 800 and 1000 high: the panel stands 86 from the top and 70 from the foot,
-        // less its padding, its title and the Markets panel's own lines above the goods (chips and a note, about 110)
-        for window in [800.0, 1000.0] {
-            let room = window - 86.0 - 70.0 - 24.0 - 35.0 - 110.0;
-            for n in 1..=40 {
-                let kinds: Vec<Option<replay::GoodKind>> = (0..n).map(|i| Some([Land, Works, Household][i * 7 % 3])).collect();
-                let groups = good_groups(&goods(&kinds));
-                // every good once, under at most three heads
-                let mut all: Vec<usize> = groups.iter().flat_map(|g| g.goods.iter().copied()).collect();
-                all.sort_unstable();
-                assert_eq!(all, (0..n).collect::<Vec<_>>());
-                assert!(groups.len() <= 3);
-                // with the investors' ten rows and their foot under them
-                let long = groups.len() as f32 * head + n as f32 * row + 30.0 + 10.0 * 20.0 + 20.0;
-                match thumb_span(room, long, long - room) {
-                    // what does not show is reached by the wheel, and the thumb says there is more and ends at the foot
-                    Some((top, h)) => assert!(long > room && (top + h - 1.0).abs() < 1e-4, "{n} goods at {window}"),
-                    None => assert!(long <= room + 0.5),
+    fn every_good_is_reached_at_thirty_goods_and_at_three_hundred() {
+        use crate::goods_list::*;
+        let c = isostate_core::tree::game_content_at(isostate_core::tree::GAME_STAGE);
+        let thirty = isostate_core::goods_groups::Key::of(&c);
+        let fixture = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/goods300.toml")).unwrap();
+        let (three_hundred, from) = fixture_key(&fixture).unwrap();
+        assert!(three_hundred.group_of.len() >= 280, "{} made-up goods", three_hundred.group_of.len());
+        for (key, listed, want_long) in [
+            (&thirty, vec![Listed::Yes; thirty.group_of.len()], false),
+            (&three_hundred, from.iter().map(|f| if f.is_some_and(|y| y <= 2049) { Listed::Yes } else { Listed::NoOutput }).collect::<Vec<_>>(), true),
+        ] {
+            let (lines0, long) = lines(key, &listed, &Folds::default());
+            assert_eq!(long, want_long, "{} goods", key.group_of.len());
+            if long {
+                // shut, it is a line a section and the foot
+                assert!(lines0.iter().all(|l| matches!(l, Line::Section(_) | Line::Foot)));
+            }
+            for g in 0..key.group_of.len() {
+                if listed[g] != Listed::Yes {
+                    // in the foot, which is on the list from the start
+                    assert!(lines0.contains(&Line::Foot));
+                    continue;
                 }
+                // click what stands between the panel and the good, then the good
+                let mut folds = Folds::default();
+                let mut clicks = 0;
+                let gr = key.group_of[g];
+                let shows = |folds: &Folds| lines(key, &listed, folds).0.iter().any(|l| matches!(l, Line::Good(x, _) if *x == g));
+                if !lines(key, &listed, &folds).0.iter().any(|l| matches!(l, Line::Group(x) if *x == gr)) && !shows(&folds) {
+                    folds.section(key.groups[gr].section, long);
+                    clicks += 1;
+                }
+                if !shows(&folds) {
+                    folds.group(gr);
+                    clicks += 1;
+                }
+                assert!(shows(&folds), "good {g} is not reached");
+                clicks += 1;
+                assert!(clicks <= 3, "good {g} took {clicks} clicks");
             }
         }
+        // the fold by count: a list of exactly FOLD_AT lines starts open, one more starts shut
+        let lines_of = |n_groups: usize| {
+            let groups: Vec<isostate_core::goods_groups::GroupLine> = (0..n_groups).map(|i| isostate_core::goods_groups::GroupLine { name: format!("g{i}"), label: format!("G{i}"), section: "s".into(), members: vec![format!("a{i}"), format!("b{i}")] }).collect();
+            let names: Vec<String> = (0..n_groups).flat_map(|i| [format!("a{i}"), format!("b{i}")]).collect();
+            let sections = vec![isostate_core::goods_groups::SectionLine { name: "s".into(), label: "S".into(), hue: "#000000".into() }];
+            let key = isostate_core::goods_groups::Key::over(&names, &names, &sections, &groups);
+            lines(&key, &vec![Listed::Yes; names.len()], &Folds::default())
+        };
+        assert!(!lines_of(FOLD_AT - 1).1 && lines_of(FOLD_AT - 1).0.len() == FOLD_AT);
+        assert!(lines_of(FOLD_AT).1 && lines_of(FOLD_AT).0.len() == 1);
     }
 }

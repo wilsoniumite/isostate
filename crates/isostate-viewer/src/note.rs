@@ -501,7 +501,7 @@ impl Where<'_, '_> {
                         MarketsShow::Island => "the region",
                         MarketsShow::Work => "work",
                     },
-                    self.ui.good.and_then(|g| r.header.goods.get(g)).map(|g| format!(", {} open", g.label)).unwrap_or_default()
+                    self.ui.good.and_then(|g| r.goods.labels.get(g)).map(|g| format!(", {g} open")).unwrap_or_default()
                 ),
                 _ => name.to_string(),
             }

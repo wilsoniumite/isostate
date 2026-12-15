@@ -188,7 +188,7 @@ pub struct LitRow;
 pub fn link_colour(l: &Link) -> Color {
     match l {
         Link::Term(_) | Link::Method(_) => TERM_BLUE,
-        Link::Town(_) | Link::Good(_) => THING_BROWN,
+        Link::Town(_) | Link::Good(_) | Link::Group(_) => THING_BROWN,
         Link::Wiki(_) => WIKI_PLUM,
     }
 }
@@ -447,6 +447,7 @@ fn body_of(c: &Cand, g: &Glossary, island: Option<(&Data, usize)>, fam: Option<&
         Link::Method(m) => crate::firm_card::method_tip(&island?.0.r, *m, fam),
         Link::Town(t) => island.and_then(|(data, k)| crate::firm_card::town_tip(&data.r, *t, k)),
         Link::Good(gd) => island.and_then(|(data, k)| crate::firm_card::good_tip(&data.r, *gd, k)),
+        Link::Group(gr) => island.and_then(|(data, _)| crate::firm_card::group_tip(&data.r, *gr)),
         Link::Wiki(_) => None,
     }
 }
@@ -600,12 +601,19 @@ fn follow(link: &Link, data: &Data, picked: &mut Picked, orbit: &mut Orbit, ui: 
             picked.stamp = picked.stamp.wrapping_add(1);
         }
         Link::Good(g) => {
+            // the good's group opened, and the good (a made-up list may not have it)
+            let book = &data.r.goods;
             ui.tab = Some(crate::ui::Tab::Markets);
             ui.markets = crate::ui::MarketsShow::Prices;
-            ui.good = Some(*g);
+            if let Some(b) = book.of_real(*g) {
+                ui.goods_folds.show(&book.key, book.key.group_of[b]);
+                ui.good = Some(b);
+            }
             ui.dirty += 1;
             ov.good = *g;
         }
+        // (piece 2 points this at the group's card: the one line to change)
+        Link::Group(gr) => crate::ui::open_group(ui, &data.r.goods, *gr),
         Link::Wiki(title) => {
             // a picture or a script has no window, and never opens a browser
             if window {
@@ -743,7 +751,7 @@ fn update(
         }
         if left {
             if let Some(l) = &c.link {
-                if matches!(l, Link::Town(_) | Link::Good(_)) {
+                if matches!(l, Link::Town(_) | Link::Good(_) | Link::Group(_)) {
                     tips.close_from(&mut commands, 0);
                 }
                 if let (Some(data), Some(mut picked), Some(mut orbit), Some(mut ui), Some(mut ov)) = (data.as_deref(), picked, orbit, ui, ov) {
