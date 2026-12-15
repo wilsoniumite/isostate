@@ -189,6 +189,10 @@ this ladder, exists as cited but was not opened; what the page took from it alon
 
 ### The cutter (hauls at the quarries, the clay pits and the mines)
 
+*Read again on 15 December 2026, on the face's own output a man-shift on a base of 1938 (1.0, 1.08, 1.52,
+2.88), since the whole pit's series below is a ruler: [pit-machines.md](pit-machines.md), "The face's ladder
+read again". The table below is the first reading, kept as it was read; `data/tasks.toml` carries the second.*
+
 Sized on the electric coal-cutter and conveyor of about 1920. The measure is British coal's output
 per man-shift, overall, from the Hansard answers. It counts every hour in a colliery, and it rises
 when the least productive pits close: collieries fell from 438 to 299 between 1967 and 1970 and

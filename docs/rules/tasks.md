@@ -1207,7 +1207,8 @@ quality(t, u) = 1 + Σ over u's rungs r: (ceiling_r − ceiling_(r−1)) × know
   switch, and the island's one quality stays at 1 from the find. Each cap's
   place is taken by the ladder's last rung. `freeze_from` is refused with the
   switch, and so is the switch without `tasks.enabled` or `tree.causes`.
-- **The rungs are ideas.** Each use's later rungs, 29 in all, are ideas of
+- **The rungs are ideas.** Each use's later rungs, 29 in all (and the pit's two
+  machines' first ideas: "The pit's machines", below), are ideas of
   `data/content.toml` laid only under the switch (`rungs = true`, a third key
   beside `causes = true`, so that `tree.causes` alone lays what stage 1 laid),
   each with history's year in `data/abroad_history.toml` and its parents
@@ -1244,7 +1245,8 @@ What it gives up: learning by use within a generation (Wright's curve), for
 which nothing in the world can be read in the game's units. What the move
 will delete: the thirteen `pace`s, the caps, `freeze_from`, the island's one
 quality and `abroad::use_comes`' last reader. Matter's copy of this rule
-(`crates/isostate-matter`, `tasks_rule.rs`) still reads `pace` and `cap`.
+(`crates/isostate-matter`, `tasks_rule.rs`) reads `pace` and `cap`, and under
+its own `p.era.rungs` each use's ladder instead.
 
 ```bash
 isostate-core sweep --seeds gate --rules game --families 6 --start settled,landfall --end-year 2050 --standing --set tree.causes=true --set abroad.ideas=true --set machines.rungs=true --set tasks.rungs=false,true --out DIR
@@ -1300,6 +1302,72 @@ check meets 15 of 29 settled both ways and 13 then 12 of 25 at landfall, and
 the colony's check 12 then 11 of 24, the one row each being a year of hunger
 after 1900 in one area of eight. Processor time on over off: 1.02 settled,
 0.87 landfall.
+
+### The pit's machines
+
+Read from sources in [pit-machines.md](../designs/pit-machines.md) and laid
+under `tasks.rungs` alone, so with it off nothing moves (the gate's sweep at
+1900 and the eight islands to 2050: every fact equal):
+
+- **The face's ladder read again** on the face's own output a man-shift:
+  the cutter's rungs are 1.0, 1.08, 1.52 and 2.88, where they were 1.0, 1.2,
+  1.4 and 2.4.
+- **The colliery's own line**, haul 0.72, tend 0.19, clerk 0.03, judge 0.04,
+  presence 0.02: a `[[sector]]` line marked `rungs = true`, read under the
+  switch alone and then in place of the shared line for the collieries.
+- **Two uses at the collieries**, each waiting on a rung idea of its name:
+  `pit_haulage` (haul, reach 0.33; locomotives and belts below ground, 1912
+  abroad) and `pit_minding` (tend, reach 0.55; the pit run from one room,
+  1976, needing the haulage). Neither has `pace` or `cap`: these are now
+  optional, and a use laid with the switch off that lacks either is refused.
+  The minding sits outside `tasks.tending`.
+- **Sized against the cutter**, never absolutely: the plant is the cutter's
+  in proportion to the machine's mass (15 tonnes for the locomotive, 2 for
+  the minding's controls, against the cutter's 1,067 kg), the run the
+  machine's work in the game's goods, the minders its crew, the scale the
+  hands it holds over the cutter's 18. Each use's arithmetic is its comment
+  in `data/tasks.toml`; `tests/pit_rungs.rs` holds it.
+
+Measured on the gate's eight areas, both starts, to 2050, with `tree.causes`,
+ideas by sea and the land's rungs on in every arm: main with the switch off
+(a) and on (b), this build's face and colliery line without the two uses (c),
+and this build whole (d); 32 runs of the sweep above and 48 single runs read
+town by town, none failed.
+
+- **Neither new use holds anything**, in any town, area, start or year. Found
+  in 1913 to 1920 and 1977 to 1984, each is dearer than the hands it would
+  hold: in area 7 in 1914 a unit of haulage costs 63 months' wages, 49 of them
+  its oil, against the ten hands a unit holds; the minding in 1979 costs 7.3.
+  Sized absolutely (the locomotive's mass at units.md's units, its work in
+  oil at a third of its heat, one man), neither would hold anything either.
+- **The face read again** takes more of the collieries' haul: the cutter's
+  part in the median town is 0.43 in 2050 against 0.39 (both starts), after
+  a slower start (settled, 0.17 in 1930 against 0.19).
+- **The colliery's line** puts fewer hands at the pits: the collieries' share
+  of all hands in 2050 is 0.084 (d) against 0.097 (b) settled, 0.102 against
+  0.117 landfall; taken apart, coal a head is the same (0.69 and 0.68) and the
+  hands a unit fewer (0.074 against 0.088). The diggings' share in 2050 is
+  0.137 against 0.147 settled, 0.165 against 0.176 landfall.
+- **Coal a colliery hand falls** to about half its value in the cutter's
+  decade by 2000 in every arm, main's with the switch off among them, where
+  Britain's output a man-shift rose 2.36 times from June 1914 to 1983-84: the
+  pit's machines do not turn it, and the cause lies outside them.
+- **A slump with the switch on**, in four runs of sixteen about 1970 (the
+  chained real wage of settled area 22 from 13.4 in 1960 to 2.4 in 1970 and
+  13.5 in 1980; landfall area 23 to 0.0 in 1980): machinery's price rises
+  tenfold in four years and coal raised halves. It is the longer life, not a
+  machine bought: a land sector's plant wears at the longest life of the uses
+  that reach it, the two new uses' 20 years against the cutter's 15, from the
+  first year whether or not they are found; with their life set to 15, or
+  without them, area 22 runs smooth. What to mend is a question for
+  `tasks::land_life`, open.
+- The standing check is 12 of 12 inside on both starts; the written check
+  meets 13 of 29 settled and 12 of 25 at landfall in (a), (b) and (d), 14 of
+  29 in (c); the colony's check 10 of 24 in every arm, and 15 of 24 on the
+  eight islands with nothing set, main and this build alike. Processor time
+  over (b): 1.03 settled and 1.15 landfall, over the bound of 1.1: landfall
+  area 21 runs 1.5 times as long (259 seconds against 174, and 243 against
+  175 run again alone), the other seven 1.08.
 
 ## The numbers
 

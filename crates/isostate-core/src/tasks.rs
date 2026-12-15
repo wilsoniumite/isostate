@@ -278,7 +278,8 @@ pub struct Use {
     /// Years a machine stands.
     pub life: f64,
     /// Quality grows by `pace` a year from the year found, to `cap` (neither
-    /// read under `tasks.rungs`).
+    /// read under `tasks.rungs`; a use the file gives neither, laid only under
+    /// the switch, has 0 and 1 here, which nothing reads).
     pub pace: f64,
     pub cap: f64,
     /// Its ladder of generations (`rungs`), each rung an idea and a ceiling,
@@ -421,6 +422,12 @@ struct RawKind {
 struct RawSector {
     names: Vec<String>,
     tasks: [f64; K],
+    /// Read only under `tasks.rungs` (`Content::rungs`), and then in place of
+    /// any other line for the sectors it names, wherever it stands in the file
+    /// (the colliery's own line, docs/designs/pit-machines.md). Off, it is not
+    /// read at all.
+    #[serde(default)]
+    rungs: bool,
 }
 
 #[derive(Deserialize)]
@@ -435,8 +442,13 @@ struct RawUse {
     run: BTreeMap<String, f64>,
     minders: f64,
     life: f64,
-    pace: f64,
-    cap: f64,
+    /// May be left out of a use that is laid only under `tasks.rungs` (its
+    /// idea a rung idea of the content), where neither is read; a use laid
+    /// with the switch off that lacks either is refused.
+    #[serde(default)]
+    pace: Option<f64>,
+    #[serde(default)]
+    cap: Option<f64>,
     /// Nothing is found before this year; 0, any year, where it is left out.
     /// Not read under `tree.causes`.
     #[serde(default)]
@@ -527,7 +539,10 @@ pub fn table_from(C: &Content, text: &str) -> Result<TaskTable, String> {
             }
         }
     }
-    for s in &raw.sector {
+    // a line marked `rungs` is read only under the switch, and after every other
+    // line, so that it stands in place of them for the sectors it names
+    let lines = raw.sector.iter().filter(|s| !s.rungs).chain(raw.sector.iter().filter(|s| s.rungs && C.rungs));
+    for s in lines {
         sums(&s.names.join(", "), &s.tasks)?;
         for n in &s.names {
             if n == "carting" {
@@ -577,9 +592,15 @@ pub fn table_from(C: &Content, text: &str) -> Result<TaskTable, String> {
         if t.closed[k] {
             return Err(format!("tasks: {:?} works in {:?}, which is closed to machines", u.name, u.class));
         }
-        if !(0.0 <= u.from && u.from < u.reach && u.reach <= 1.0) || !(u.life > 0.0) || !(u.scale > 0.0) || !(u.cap >= 1.0) {
+        if !(0.0 <= u.from && u.from < u.reach && u.reach <= 1.0) || !(u.life > 0.0) || !(u.scale > 0.0) || !u.cap.is_none_or(|c| c >= 1.0) {
             return Err(format!("tasks: {:?} needs 0 <= from < reach <= 1, a life and a scale above nothing and a cap of one or more", u.name));
         }
+        // `pace` and `cap` are read only with the switch off; a use laid then must have both
+        let (pace, cap) = match (u.pace, u.cap) {
+            (Some(p), Some(c)) => (p, c),
+            _ if C.rungs => (0.0, 1.0),
+            _ => return Err(format!("tasks: {:?} has no pace or no cap, and is laid with tasks.rungs off, where its quality is read from them: give it both, or lay it only under the switch (its idea a rung idea of the content)", u.name)),
+        };
         // where it is used: the works, a land sector the content has (one it lacks
         // is passed over, as a method of a later stage is), or the carters (the lorry)
         let mut on_sector = vec![false; C.NS];
@@ -619,8 +640,8 @@ pub fn table_from(C: &Content, text: &str) -> Result<TaskTable, String> {
             run,
             minders: u.minders,
             life: u.life,
-            pace: u.pace,
-            cap: u.cap,
+            pace,
+            cap,
             rungs,
             found_after,
             target: u.target,
