@@ -159,3 +159,106 @@ required: whether it is met decides whether co-products go on into the compiled 
 - **The cost.** Processor time within 1.1 times the game's, read as the sum of `cpu_seconds` over the sixteen runs,
   with (b) and (c) run one after the other on the same binary. If the ratio is over 1.1, the pair is run once more
   and both are reported.
+
+## The trial
+
+Run on 15 December 2026, after the bar above was committed (64c3fba7) and the world's numbers with it
+(e1f511d7).
+
+**The world,** `data/worlds/joint/` (`params.toml` and `tree.toml`, every number with its source in the file):
+
+- **coke,** a unit of coal's mass (29 kg), burning at 2.23 (coal's 2.4 times 0.929, the heat of a kilogram of
+  carbon against a kilogram of matter's bituminous coal by Dulong's formula), warming at 2.23, priced at coal's
+  price a unit of heat (0.84), and beginning with the gasworks;
+- **mutton,** a unit of grain's mass (18.1 kg), feeding at 0.817 (USDA FoodData Central's lamb against hard red
+  winter wheat, 267 and 327 kcal a 100 g), priced at grain's price a unit of food (0.82);
+- **the gasworks un-netted:** 1.2 units of coal baked, gross, for a unit of gas ("the gas of 1.2 units of coal")
+  and 0.852 units of coke, from matter's coke oven (0.710 kg of coke a kilogram of coal). The check the brief asked
+  for: the gross coal less the coke's worth as coal by heat is 1.2 - 0.852 x 0.929 = 0.41 units, against the
+  game's netted 1.2. Read with the unit as written, the game's card charges its gas about three times the coal
+  that matter's row says; read the other way, keeping the game's net, the gross would be 3.53 units. The trial
+  reads the unit as written, so its gasworks are much cheaper than the game's (below);
+- **the pasture:** `outputs = { wool = 1.0, mutton = 3.01 }`, matter's sheep's 15 kg of meat to 3 kg of wool.
+
+**The commands.** Each sweep from the repository's root, with the planets' cache of the landing gate:
+
+```
+isostate-core sweep --seeds gate --rules game --families 6 --start settled,landfall --end-year 2050 --standing --quiet --out DIR
+    (a) main's binary   (b) this branch's   (c) --set joint.enabled=true   (d) --params data/worlds/joint/params.toml
+cargo run --profile work -p isostate-core --example joint_trial -- OUT.csv [--params data/worlds/joint/params.toml]
+```
+
+The second is the trial's reader, a line a town a year for the bar and the tables below; it plays the same
+sixteen runs as the sweep. (e), the trial world with `--set joint.enabled=false`, is refused with the plain
+message.
+
+**Off is main, and on with the game's content is the game.** (b) against (a): 0 facts of 16 runs differ. (c)
+against (b): 0 of 4,850 and 0 of 4,857 facts differ, settled and landfall. The colony's check is 12 of 24 in (a),
+(b) and (c).
+
+**The bar's reading.** Every run is read from 36 months after its first make.
+
+| | runs met | island years out of the band | town-years out | out in a year of the review's teeth, against out in any other |
+|---|---|---|---|---|
+| coke over gas | 4 of 16 | 64 of 3,474 (1.8%) | 16.0% | 41% against 7% |
+| gas over coal, the game (control) | 0 of 16 | 686 of 3,506 (19.6%) | 34.1% | 58% against 17% |
+| mutton over wool | 0 of 16 | 143 of 4,768 (3.0%) | 7.7% | 16% against 8% (teeth are 1.6% of town-years) |
+| wool over grain, the game (control) | 0 of 16 | 446 of 4,768 (9.4%) | 12.5% | 30% against 12% |
+
+So the bar as written, every year of a run inside the band, is met for coke in 4 runs of 16 and for mutton in
+none. But each co-product's ratio misses less often than the control's, which no joint rule touches: coke's an
+eleventh as often as gas's against coal, mutton's a third as often as wool's against grain. The misses are the
+core's, sized:
+
+- **coke's are the review's teeth and the first years.** A town's ratio is out of the band in 41% of the years in
+  which its gasworks' capacity moved by more than a tenth, and in 7% of the others. On the island, the misses fall
+  in the first years after the first make (1819 to 1830 in five runs) and in two runs' long episodes (landfall 33,
+  38 years from 1877; settled 7, 1985 to 1988), when a town's gasworks closed or opened.
+- **mutton's are the harvest.** The pasture's land barely moves (teeth are 1.6% of town-years). Mutton feeds beside
+  grain, and the ratio's yearly deviation follows grain's price's own: a correlation of 0.70 by run (0.34 to
+  0.88), and 64% of the ratio's missed years are years in which grain's price was itself more than a tenth off its
+  mean. The worst year is 13 to 19% off.
+
+**Nothing lost.** No run of (d) fails and the money check held in every month. The books' worst goods' balance over
+the sixteen runs is 5.0e-9 against the game's 3.5e-8; their worst income balance is 1.4e-13 against the game's
+2.2e-14, both the rounding of sums of money, so it is worse by that alone. Processor time, (b) and (c) one after
+the other on the same binary: 2,503 s and 2,193 s (0.88), and (d) 2,445 s (0.98).
+
+**The tables** (median of the sixteen runs, by decade):
+
+| decade | coke / gas, island | mutton / wool, island | thrown: coke | gas | mutton | gasworks' runs a year, trial | game | mutton's share of food | pasture's share of the land, trial | game |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1750s | | 0.285 | | | 0.000 | 0 | 0 | 0.44 | 0.48 | 0.44 |
+| 1810s | 0.495 | 0.285 | 0.40 | 0.82 | 0.000 | 0 | 0 | 0.40 | 0.47 | 0.42 |
+| 1850s | 0.588 | 0.337 | 0.000 | 0.001 | 0.000 | 56,650 | 7,071 | 0.28 | 0.46 | 0.40 |
+| 1910s | 0.646 | 0.044 | 0.000 | 0.000 | 0.000 | 1,359,967 | 297,708 | 0.10 | 0.46 | 0.45 |
+| 1950s | 0.735 | 0.027 | 0.000 | 0.000 | 0.000 | 4,136,300 | 1,332,836 | 0.05 | 0.47 | 0.47 |
+| 2010s | 0.899 | 0.027 | 0.000 | 0.000 | 0.000 | 5,964,813 | 422,472 | 0.05 | 0.46 | 0.47 |
+| 2040s | 0.934 | 0.027 | 0.000 | 0.000 | 0.000 | 5,175,058 | 258,445 | 0.05 | 0.46 | 0.46 |
+
+(The full tables, every decade, with the median town's ratio and the range across runs, are in the trial's notes.)
+
+- **What is thrown away is the opening's.** In the first decade of gas, 82% of the gas and 40% of the coke is
+  thrown away (the first works overshoot their towns), and from the 1830s next to nothing. One run throws 98% of
+  its gas in the 1930s: its gasworks run on for their coke where gas has lost its market, as coke ovens flared
+  their gas. Mutton is never thrown: it is wanted, at a price that falls.
+- **Mutton is the island's second food, and its price falls toward a fortieth of wool's.** A pasture at 3.01 units
+  of mutton a unit of wool feeds 44% of the island in 1750, 28% by the 1850s and 5% from the 1950s, as grain gets
+  cheap and wool dear; mutton's price over wool's falls from 0.29 to 0.03. The pasture holds 48% of the land's
+  ground in 1750 against the game's 44%, and the same from 1900.
+- **The gasworks are four to twenty times the game's.** With the coke credited and the coal read gross, gas is
+  cheap: the island runs 5.2 million gasworks' runs a year in the 2040s against the game's 0.26 million.
+- **Grain and the hands on the land.** Grain's people-weighted price is under the game's in 28 decades of 31, by 5
+  to 16% before 1920 and 17 to 28% after, with a second food beside it. The hands on the land are within 9% of the
+  game's to 2010 and 10 to 12% over it from 2020.
+- **The twelve standing facts** (against the game, (d) against (b)): on the settled island 9 of 12 inside, with the
+  chained real wage of 1900 over 1750 down 17%, towns in 1900 up 17% and the first railway 22 years later; at
+  landfall 9 of 12 inside, with the people of 1800 and 1850 up 18% and 13% and the railway's length in 1900 up 19%,
+  every area the same way: mutton feeds a colony. The colony's check is 13 of 24 (12 in the game).
+
+**What it says for the route.** The rule does what the probe's arm B did: a run is valued on its whole revenue,
+the unwanted share of a co-product is thrown away and no glut of one puts the other's works on short time. Its
+co-products' ratios are steadier than the game's own pairs of goods, but the bar as written (every year of a run
+inside a tenth) is not met, because no pair of prices in this core is that steady: the review's steps move a
+town's gasworks by a quarter at a time, and the harvest moves food's prices. A bar read as the share of years
+out, beside the core's own pairs, is what the trial can pass.
