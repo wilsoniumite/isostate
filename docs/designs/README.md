@@ -150,6 +150,9 @@ partly. Each says at its head what it is for and where it stands.
   `matter-coal-price.md` measures each switch's part in coal's hours at the pit
   and at the furnace (the hand pass is the whole of it), mends hewing's corf,
   and sets coal by decade beside Britain's and America's.
+  `matter-discovery.md` reads how much oil and gas was found for each foot drilled,
+  1859 to 2000, sets matter's region against what America knew of, and checks by
+  hand whether a rule of discovery would move the energy mix (priced, no).
 - `ground-look.md`: the ground's look across every biome, parked on
   14 December 2026 at Stella's word: a ground lab's four rules for painting the
   ground from a place's climate (on branch `night/ground-lab`), its pictures on
