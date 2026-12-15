@@ -438,7 +438,10 @@ pub fn knob(k: usize) -> &'static Knob {
 pub fn knob_words(k: usize, v: f64) -> String {
     match knob(k).unit {
         "km" => format!("{} km", ui::thousands(v as f32)),
-        "share" => format!("{:.0}%", v * 100.0),
+        "share" => {
+            let percent = format!("{:.2}", v * 100.0);
+            format!("{}%", percent.trim_end_matches('0').trim_end_matches('.'))
+        }
         "C" if v == 0.0 => "0 \u{00b0}C".to_string(),
         "C" => format!("{v:+} \u{00b0}C"),
         "times" => format!("\u{00d7}{v}"),
@@ -806,18 +809,18 @@ impl Choices {
         matches!(f, Field::Seed | Field::Families | Field::To | Field::Advance | Field::Isle(_) | Field::Knob(_))
     }
 
-    /// Put a typed number into a field. Anything but digits and a point is let
-    /// go of ("1,000 m" is 1000). A number outside what the field can be is
+    /// Keep a typed sign and ignore units and thousands separators ("1,000 m" is 1000).
+    /// A number outside what the field can be is
     /// brought to its nearest end, and one between the years a field offers to
     /// the nearest of them; what was done is said. Err if there is no number.
     pub fn type_in(&mut self, f: Field, typed: &str) -> Result<Option<String>, String> {
-        let digits: String = typed.chars().filter(|c| c.is_ascii_digit() || *c == '.').collect();
+        let digits: String = typed.replace('\u{2212}', "-").chars().filter(|c| c.is_ascii_digit() || matches!(c, '.' | '-' | '+')).collect();
         let v: f64 = digits.parse().map_err(|_| format!("\"{}\" is not a number", typed.trim()))?;
         let nearest = |list: &[i64], x: f64| list.iter().copied().min_by(|a, b| (*a as f64 - x).abs().total_cmp(&(*b as f64 - x).abs())).unwrap_or(list[0]);
         let mut said = None;
         let mut fit = |got: f64, want: f64, words: String| {
             if (got - want).abs() > 1e-9 {
-                said = Some(format!("{} is {words}: the nearest it can be.", f.label()));
+                said = Some(format!("{} set to {words}, the nearest available value.", f.label()));
             }
         };
         match f {
@@ -852,9 +855,10 @@ impl Choices {
                 fit(x, v, setting_words(i, x));
                 *self.island.slot(i) = (x != default_of(i, landfall)).then_some(x);
             }
-            // (a minus typed is let go of with the rest: the warmth below zero goes by its steps)
             Field::Knob(k) => {
                 let n = knob(k);
+                // Land reads 40% on the page. Also accept fractions like 0.4 as before.
+                let v = if n.unit == "share" && (typed.contains('%') || v.abs() >= 1.0) { v / 100.0 } else { v };
                 let x = if n.whole { v.round() } else { v }.clamp(n.low, n.high);
                 fit(x, v, knob_words(k, x));
                 self.set_knob(k, x);
@@ -1991,7 +1995,7 @@ fn lay_field(p: &mut ChildSpawnerCommands, f: &Handle<Font>, field: Field, c: &C
             None => {
                 // a value that takes a number is a button: pressed, a number is typed in its place
                 if Choices::typed(field) {
-                    value.insert((BorderColor::all(Color::NONE), BackgroundColor(Color::NONE), Interaction::default(), FocusPolicy::Block, ui::Hoverable, ui::ClearAtRest, Press::Type(field), tip("Type a number", "Click to type a number in. Enter or Tab puts it in, Escape lets it go.")));
+                    value.insert((BorderColor::all(Color::NONE), BackgroundColor(Color::NONE), Interaction::default(), FocusPolicy::Block, ui::Hoverable, ui::ClearAtRest, Press::Type(field), tip("Type a number", "Click to type a value. Enter or Tab applies it. Escape cancels the change.")));
                 }
                 value.with_children(|v| {
                     v.spawn(ui::text(f, &c.value(field), size, ink));
@@ -2113,6 +2117,17 @@ fn save_titles(page: Res<Page>, mut titles: Query<(&mut Text, &mut TextColor, &I
         let colour = if typing.is_some() || *hover != Interaction::None { CHOSEN } else { INK };
         if ink.0 != colour {
             ink.0 = colour;
+        }
+    }
+}
+
+/// The keyboard accepts the signs shown by Warmth and the percent sign shown by Land.
+fn type_number(field: Field, text: &mut String, input: &str) {
+    for ch in input.chars() {
+        let sign = text.is_empty() && matches!(ch, '+' | '-' | '\u{2212}');
+        let percent = ch == '%' && matches!(field, Field::Knob(k) if knob(k).unit == "share");
+        if text.len() < 12 && !text.ends_with('%') && (ch.is_ascii_digit() || ch == '.' || sign || percent) {
+            text.push(ch);
         }
     }
 }
@@ -2358,18 +2373,14 @@ fn keys(
         }
         return;
     }
-    // a number being typed takes the keyboard: figures and a point, Backspace, Enter or Tab to
+    // a number being typed takes the keyboard: a sign, figures and units, Backspace, Enter or Tab to
     // put it in, Escape to let it go
     if page.typing.is_some() {
         for k in typed {
             match k {
                 Key::Character(c) => {
-                    if let Some((_, t)) = page.typing.as_mut() {
-                        for ch in c.chars().filter(|ch| ch.is_ascii_digit() || *ch == '.') {
-                            if t.len() < 12 {
-                                t.push(ch);
-                            }
-                        }
+                    if let Some((field, t)) = page.typing.as_mut() {
+                        type_number(*field, t, &c);
                     }
                 }
                 Key::Backspace => {
@@ -3319,7 +3330,7 @@ mod tests {
         // the Start row's chips; the World and Land rows, not shown since 0.3.0's one land, whose
         // chips choose nothing, and so are never laid again; and a globe's knob, which is in the
         // colour of what is chosen once it is said though its words are the planet's own (the
-        // land a thousandth over its 30%)
+        // land just above 30%, below the displayed precision)
         let before = shown_in(Field::Start, &c, None);
         c.set(Field::Start, 1);
         assert_ne!(shown_in(Field::Start, &c, None), before, "the Start row's chip");
@@ -3332,6 +3343,8 @@ mod tests {
         let land = (0..GLOBE_ON_PAGE.len()).find(|&k| GLOBE_ON_PAGE[k].key == "land").unwrap();
         let before = shown_in(Field::Knob(land), &c, None);
         c.set_knob(land, knob(land).default + 0.001);
+        assert_eq!(c.value(Field::Knob(land)), "30.1%");
+        c.set_knob(land, knob(land).default + 0.00001);
         assert_eq!(c.value(Field::Knob(land)), knob_words(land, knob(land).default));
         assert_ne!(shown_in(Field::Knob(land), &c, None), before, "a knob said, in the same words");
     }
@@ -3584,6 +3597,34 @@ mod tests {
         c.type_in(Field::Seed, "4294967296").unwrap();
         c.step(Field::Seed, 1);
         assert_eq!(c.seed, u32::MAX as u64);
+    }
+
+    #[test]
+    fn typed_planet_settings_match_the_units_on_the_page() {
+        let mut c = Choices::default();
+        for (key, input, expected) in [
+            ("warmth", "-6", -6.0),
+            ("warmth", "\u{2212}12.5", -12.5),
+            ("warmth", "+3", 3.0),
+            ("land", "40", 0.4),
+            ("land", "40%", 0.4),
+            ("land", "0.4", 0.4),
+            ("land", "32.5%", 0.325),
+        ] {
+            let k = GLOBE_ON_PAGE.iter().position(|n| n.key == key).unwrap();
+            let field = Field::Knob(k);
+            let mut typed = String::new();
+            type_number(field, &mut typed, input);
+            assert_eq!(c.type_in(field, &typed), Ok(None), "{input}");
+            assert_eq!(c.knob_value(k), expected);
+            assert_eq!(crate::parse(&c.args()).unwrap().island.knobs[key], expected);
+            c.type_in(field, &c.value(field)).unwrap();
+            assert_eq!(c.knob_value(k), expected);
+        }
+        let warmth = Field::Knob(2);
+        let before = c.clone();
+        assert!(c.type_in(warmth, "-").is_err());
+        assert_eq!(c, before);
     }
 
     #[test]
