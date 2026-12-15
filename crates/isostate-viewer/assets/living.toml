@@ -3755,6 +3755,192 @@ wetness = [0.35, 0.8]
 dry_months = [3, 5.9]
 realms = ["southern africa"]
 
+# The flowers of the places with few (Lexi's 166th and 167th notes, 15
+# December 2026): 40 of the 67 places and stations showed fewer than three
+# flowers and 14 none. GBIF's records within 100 km of each chose them, of
+# the herbs' families, and their months the weeks. Manaus's and Singapore's
+# rainforest floors, Summit Camp's ice, and Cairo's and Khartoum's Nile
+# farmland and desert keep none: their records are of the forest's trees,
+# the gardens' and the fields' crops and weeds.
+#
+# Chile's alstroemerias, the lilies of the Incas (Alstroemeria ligtu,
+# pulchra, revoluta and their kin), pink, lilac and white streaked with red
+# over the matorral's slopes and the coast's hills in the spring, and the
+# golden one (A. aurea) of the south's woods' edges and clearings in the
+# summer: GBIF's 2,286 records about Santiago are 17 in a hundred in October,
+# 36 in November and 23 in December, as its months warm from about 14 °C to
+# their top; Valdivia's 170 are 42 in a hundred in December and 35 in January,
+# as its months warm through 15 to 17. Their tubers carry them through the
+# dry spring (`deep`). Buenos Aires's 102 are of the gardens.
+[[flower]]
+name = "alstroemerias"
+lineage = "alstroemerias"
+sites = { rock = 0.25, dry = 0.5, fresh = 0.45, moist = 0.15 }
+in = "open"
+blooms = [13, 22]
+deep = true
+coldest = [4, 12]
+warmest = [14, 22]
+wetness = [0.3, 99]
+dry_months = [0, 8]
+realms = ["patagonia"]
+
+# The pampas's blue irises (Herbertia lahue and H. pulchella, the "lirios del
+# campo"), little violet-blue cups over the pampas's grass in the spring: GBIF's
+# 608 records about Buenos Aires are 38 in a hundred in October and 54 in
+# November, as its months warm from about 16 °C to 22.
+[[flower]]
+name = "pampas irises"
+lineage = "herbertias"
+sites = { dry = 0.4, fresh = 0.6, moist = 0.3 }
+in = "open"
+blooms = [15.5, 22]
+coldest = [6, 14]
+warmest = [20, 27]
+wetness = [0.7, 99]
+dry_months = [0, 3]
+realms = ["patagonia"]
+
+# The verbenas of the pampas and the south (Verbena bonariensis, rigida and
+# litoralis, and the Glandularias), purple heads over the grass and the
+# roadsides from the spring into the autumn: GBIF's 850 records about Buenos
+# Aires are 14 in a hundred in October, 16 in November and 9 in December,
+# with 55 or so a month from January to May. Santiago's 315, of September to
+# November, are few for so dry a land, and the row asks for more rain.
+[[flower]]
+name = "verbenas"
+lineage = "verbenas"
+sites = { dry = 0.45, fresh = 0.55, moist = 0.35 }
+in = "open"
+blooms = { warm = 15, cool = 16 }
+coldest = [4, 14]
+warmest = [19, 28]
+wetness = [0.6, 99]
+dry_months = [0, 8]
+realms = ["patagonia"]
+
+# The lotus (Nelumbo nucifera), great pink flowers over the ponds, the old
+# river beds and the marshes' open water in the summer, from Indochina to
+# China, Japan and the north of Australia: GBIF's records about Hanoi are of
+# May to November, about Beijing 33 to 41 a month from June to August, about
+# Tokyo 65, 83 and 59 from June to August of 407, about Darwin's billabongs the
+# year round, the most in the dry season: across the warmest weeks, from as the
+# months warm through about 21 °C to as they cool through it. On the wet
+# ground, its roots in the ponds' mud, so that it is out however dry the
+# season (`deep`). It asks a warmest month of 27 °C, which Beijing's and
+# Tokyo's are just short of, and so none grow at Sapporo or Perth. India's
+# lotus records are few about the stations (4 about Nagpur, 9 about Tadoba,
+# none about the Sundarbans), so India is left out.
+[[flower]]
+name = "lotuses"
+lineage = "lotuses"
+sites = { wet = 0.4 }
+in = "open"
+blooms = { warm = 21, cool = 21 }
+deep = true
+coldest = [-8, 26]
+warmest = [27, 31]
+wetness = [0.6, 99]
+dry_months = [0, 5]
+realms = ["indochina", "china and japan", "australia"]
+
+# Africa's and Madagascar's everlastings, the strawflowers (Helichrysum),
+# papery yellow, white and pink heads over the highveld's grass and rocky
+# ridges and the Malagasy highlands' grassland: GBIF's 2,832 records about
+# Johannesburg are the most from September to November, and again in April;
+# Antananarivo's 718 the most in October: as the rains come. Of the summer's
+# rains and the wetter grassland: Kimberley's 406 are of September to
+# December, before its rains, and Cape Town's 6,068 of its spring, after its
+# winter's, so the row asks a wetness of 0.8 and leaves both out.
+[[flower]]
+name = "strawflowers"
+lineage = "helichrysums"
+sites = { rock = 0.3, dry = 0.55, fresh = 0.4 }
+in = "open"
+blooms = "as the rains come"
+coldest = [5, 16]
+warmest = [18, 26]
+wetness = [0.8, 2.5]
+dry_months = [3, 8]
+realms = ["southern africa", "madagascar"]
+
+# The campo's sempre-vivas, the everlastings of Brazil's highlands
+# (Paepalanthus, Comanthera and Syngonanthus, the pipeworts), white button
+# heads on tall stalks over the campo rupestre's quartzite and the cerrado's
+# wet grassland: GBIF's 1,245 records of Paepalanthus about Ouro Preto are
+# the most in April, May and June, and its 760 about Brasília in May and June,
+# as the rains end and the months cool from about 21.5 °C, with Comanthera's
+# and the yellow Xyris's: out into the dry season (`deep`), their seeps and
+# wet sands holding their water. Brasília's year hardly cools, so there they
+# are out only about early June.
+[[flower]]
+name = "sempre-vivas"
+lineage = "pipeworts"
+sites = { rock = 0.4, dry = 0.4, fresh = 0.3, moist = 0.35 }
+in = "open"
+blooms = [21.5, 15.5]
+deep = true
+coldest = [12, 20]
+warmest = [19, 25]
+wetness = [0.8, 99]
+dry_months = [2, 6]
+realms = ["eastern brazil"]
+
+# The asphodels (Asphodelus ramosus and fistulosus), tall spikes of white
+# stars streaked pink over the Mediterranean's grazed grass and stony ground in
+# the spring: GBIF's 422 records about Rome are 19 in a hundred in March, 50
+# in April and 14 in May; Madrid's 1,043 are 13 in April and 14 in May; as the
+# months warm from about 11 °C to 17.
+[[flower]]
+name = "asphodels"
+lineage = "asphodels"
+sites = { rock = 0.3, dry = 0.55, fresh = 0.35 }
+in = "open"
+blooms = [10.5, 17]
+coldest = [3, 14]
+warmest = [21, 30]
+wetness = [0.2, 1.5]
+dry_months = [2, 7]
+realms = ["mediterranean"]
+
+# The highlands' autumn daisies of Mexico and Central America: the Mexican
+# sunflowers (Tithonia), the wild marigolds (Tagetes), the cosmos, the
+# bur-marigolds (Bidens) and the wild dahlias, yellow and orange over the
+# roadsides, the fallows and the hillsides at the rains' end: GBIF's records
+# about Guatemala City are of October to January (Tithonia's 33 in November and
+# 28 in December, the marigolds' 28 in October, Bidens's from October to
+# December), as its months cool from about 19.5 °C to their least.
+[[flower]]
+name = "Mexican sunflowers"
+lineage = "tithonias"
+sites = { rock = 0.2, dry = 0.5, fresh = 0.5, moist = 0.2 }
+in = "open"
+blooms = [20, 16.5]
+coldest = [12, 20]
+warmest = [18, 25]
+wetness = [0.6, 99]
+dry_months = [3, 7]
+realms = ["central america"]
+
+# New Zealand's mountain daisies (Celmisia), silver-leaved tufts of big white
+# daisies over its tussock grassland, its herbfields and its rocky ground in
+# the summer: GBIF's 4,341 records about Christchurch are 13 in a hundred in
+# November, 23 in December and 26 in January; Hokitika's 10,888 are 18 in
+# December, 33 in January and 21 in February: across the warmest weeks, from
+# as the months warm through about 13 °C to as they cool through 15. They are
+# the most on its uplands, and the stations stand for its cool land.
+[[flower]]
+name = "mountain daisies"
+lineage = "celmisias"
+sites = { rock = 0.4, dry = 0.5, fresh = 0.45, moist = 0.2 }
+in = "open"
+blooms = { warm = 13, cool = 15 }
+coldest = [-3, 9]
+warmest = [9, 18]
+wetness = [0.6, 99]
+dry_months = [0, 2]
+realms = ["new zealand"]
+
 # ---- The wild animals ----
 #
 # Lexi, 4 December 2026: "Add foxes, moose, and deer". An animal says what
@@ -11411,3 +11597,71 @@ role = "late flower"
 age = 10
 sea = "none"
 earth = "southern africa"
+
+# The flowers of the places with few: Chile's alstroemerias, the pampas's
+# herbertias and verbenas, the lotuses of Indochina and China, Africa's
+# strawflowers, Brazil's pipeworts, the Mediterranean's asphodels, the
+# Mexican sunflowers and New Zealand's mountain daisies, each begun where its
+# row is.
+[[lineage]]
+name = "alstroemerias"
+role = "spring flower"
+age = 30
+sea = "none"
+earth = "patagonia"
+
+[[lineage]]
+name = "herbertias"
+role = "spring flower"
+age = 15
+sea = "none"
+earth = "patagonia"
+
+[[lineage]]
+name = "verbenas"
+role = "summer flower"
+age = 15
+sea = "narrow"
+earth = "patagonia"
+
+[[lineage]]
+name = "lotuses"
+role = "summer flower"
+age = 60
+sea = "wide"
+earth = "indochina"
+
+[[lineage]]
+name = "helichrysums"
+role = "spring flower"
+age = 25
+sea = "wide"
+earth = "southern africa"
+
+[[lineage]]
+name = "pipeworts"
+role = "late flower"
+age = 30
+sea = "none"
+earth = "eastern brazil"
+
+[[lineage]]
+name = "asphodels"
+role = "spring flower"
+age = 20
+sea = "narrow"
+earth = "mediterranean"
+
+[[lineage]]
+name = "tithonias"
+role = "late flower"
+age = 10
+sea = "none"
+earth = "central america"
+
+[[lineage]]
+name = "celmisias"
+role = "summer flower"
+age = 10
+sea = "wide"
+earth = "new zealand"

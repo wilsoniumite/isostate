@@ -125,6 +125,8 @@ water held       1.00   1.00   1.00   0.98   0.90   0.70   0.40   0.12   0.08   
 water to grow    1.00   1.00   1.00   1.00   1.00   1.00   0.40   0.00   0.00   1.00   1.00   1.00
 animals         rains  rains  rains  rains  rains    dry    dry    dry  rains  rains  rains  rains
 broadleaves      leaf   leaf   leaf   leaf   leaf   turn   gold   bare   bare   leaf   leaf   leaf
+its flower: sempre-vivas, the place suiting it 1.00
+in flower        0.00   0.07   0.52   0.99   0.70   0.09   0.00   0.00   0.00   0.00   0.00   0.00
 the ground: dry 33%, fresh 29%, rock 20%, moist 15%, shore 3%, wet 1%, of 7436 slots
 plants, 5078 of them:
   atlantic forest 33%
@@ -142,17 +144,17 @@ animals, one drawn for 10:
   capybara 4 the year round
   collared peccary 150 the year round
 each kind of ground: what covers it as it grows, and of every hundred slots how many grow each plant
-  rock (20%): rock 87%, dry grass 5%, meadow 5%, woodland 2%, forest 1%; greening with the broadleaves 0.02
+  rock (20%): rock 87%, dry grass 5%, meadow 5%, woodland 2%, forest 1%; greening with the broadleaves 0.02, the flower 0.04
     canela-de-ema 33, southern bracken 7, candeia 6, cerrado tree 3
-  dry (33%): dry grass 38%, meadow 34%, woodland 18%, forest 11%; greening with the broadleaves 0.18
+  dry (33%): dry grass 38%, meadow 34%, woodland 18%, forest 11%; greening with the broadleaves 0.18, the flower 0.29
     candeia 25, southern bracken 13, cerrado tree 13, atlantic forest 8, canela-de-ema 6, ipê 6; under the trees: melastomes of the Atlantic forest 14
-  fresh (29%): forest 58%, dry grass 19%, meadow 17%, woodland 6%; greening with the broadleaves 0.06
+  fresh (29%): forest 58%, dry grass 19%, meadow 17%, woodland 6%; greening with the broadleaves 0.06, the flower 0.11
     atlantic forest 56, ipê 7, macaúba and jerivá 5; under the trees: melastomes of the Atlantic forest 31
-  moist (15%): forest 55%, damp 35%, dry grass 5%, meadow 4%, woodland 2%; greening with the broadleaves 0.02
+  moist (15%): forest 55%, damp 35%, dry grass 5%, meadow 4%, woodland 2%; greening with the broadleaves 0.02, the flower 0.03
     atlantic forest 82, tree fern 6; under the trees: melastomes of the Atlantic forest 31
-  wet (1%): fen 95%, forest 5%; greening with the broadleaves 0.00
+  wet (1%): fen 95%, forest 5%; greening with the broadleaves 0.00, the flower 0.00
     macaúba and jerivá 5, atlantic forest 4, tree fern 4, embaúba 2
-  shore (3%): red earth 50%, forest 34%, brown earth 12%, woodland 4%; greening with the broadleaves 0.04
+  shore (3%): red earth 50%, forest 34%, brown earth 12%, woodland 4%; greening with the broadleaves 0.04, the flower 0.00
     atlantic forest 47, embaúba 14, tree fern 6, southern bracken 5, macaúba and jerivá 4; under the trees: melastomes of the Atlantic forest 6
 
 == Pittsburgh
@@ -475,6 +477,8 @@ its flower: corn poppies, the place suiting it 1.00
 in flower        0.00   0.01   0.80   1.00   0.91   0.07   0.00   0.00   0.00   0.00   0.00   0.00
 its flower: autumn bulbs, the place suiting it 1.00
 in flower        0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.09   0.94   1.00   0.13   0.00
+its flower: asphodels, the place suiting it 1.00
+in flower        0.00   0.46   1.00   0.83   0.01   0.00   0.00   0.00   0.00   0.00   0.00   0.00
 the ground: wet 41%, fresh 38%, moist 10%, dry 9%, shore 2%, of 15067 slots
 plants, 8323 of them:
   mediterranean pine 13%
@@ -504,15 +508,15 @@ animals, one drawn for 10:
   great bustard 20 at low water, 18 at high water
   pheasant 486 at low water, 322 at high water
 each kind of ground: what covers it as it grows, and of every hundred slots how many grow each plant
-  dry (9%): rock 47%, heath 36%, moss 9%, dry grass 8%; greening with the broadleaves 0.00, the flowers 0.45 0.04 0.04
+  dry (9%): rock 47%, heath 36%, moss 9%, dry grass 8%; greening with the broadleaves 0.00, the flowers 0.45 0.04 0.04 0.05
     halimium and rosemary 36, mediterranean pine 6, lentisk 5, Mediterranean joint-firs 4, phoenician juniper 3
-  fresh (38%): dry grass 45%, moss 35%, heath 20%; greening with the broadleaves 0.00, the flowers 0.25 0.23 0.20
+  fresh (38%): dry grass 45%, moss 35%, heath 20%; greening with the broadleaves 0.00, the flowers 0.25 0.23 0.20 0.16
     mediterranean pine 32, halimium and rosemary 20, lentisk 11, phoenician juniper 5, olive and holm oak 4
-  moist (10%): dry grass 46%, damp 35%, heath 16%, moss 3%; greening with the broadleaves 0.00, the flowers 0.05 0.00 0.09
+  moist (10%): dry grass 46%, damp 35%, heath 16%, moss 3%; greening with the broadleaves 0.00, the flowers 0.05 0.00 0.09 0.00
     heath and gorse 23, lentisk 19, cork oak 11, tussock sedges 5, olive and holm oak 5, mediterranean pine 5, halimium and rosemary 4
-  wet (41%): fen 100%; greening with the broadleaves 0.00, the flowers 0.00 0.00 0.00
+  wet (41%): fen 100%; greening with the broadleaves 0.00, the flowers 0.00 0.00 0.00 0.00
     common reed 15, tussock sedges 9, cattails 8, glasswort 3, african tamarisk 2
-  shore (2%): dry grass 97%, heath 2%, moss 1%; greening with the broadleaves 0.00, the flowers 0.00 0.00 0.00
+  shore (2%): dry grass 97%, heath 2%, moss 1%; greening with the broadleaves 0.00, the flowers 0.00 0.00 0.00 0.00
     glasswort 19, common reed 14, african tamarisk 5, tussock sedges 4
 
 == Hustai
@@ -840,7 +844,7 @@ Tokyo: temperate forest at 35.7° N, of china and japan
   fresh: evergreen oaks and camphor 44, japanese maples and lindens 8, moso and madake 6, red and black pines 6, mongolian and konara oak 4; under the trees: sasa 10
   moist: evergreen oaks and camphor 42, alder 29, japanese maples and lindens 10, moso and madake 9, tussock sedges 7; under the trees: male and lady ferns 27, japanese azaleas and rhododendrons 15, sasa 3
   wet: alder 22, common reed 16, willow 15, grey and goat willows 10, tussock sedges 10, cattails 9, evergreen oaks and camphor 5; under the trees: male and lady ferns 3, sasa 1
-  flowers: trilliums, day lilies
+  flowers: trilliums, day lilies, lotuses
   animals: fox, otter, rhesus macaque, tiger, sika, grey wolf, pheasant
 Sapporo: temperate forest at 43.1° N, of china and japan
   its year: -3.2 to 22.3 °C; 1147 mm of rain, 1.82 times its evaporation; 2346 degree-days over 5 °C; 0 months dry
@@ -856,7 +860,7 @@ Beijing: temperate forest at 39.9° N, of china and japan
   fresh: mongolian and konara oak 40, red and black pines 9
   moist: mongolian and konara oak 19, tussock sedges 5, red and black pines 4, common reed 2
   wet: common reed 15, tussock sedges 9, cattails 8, mongolian and konara oak 3, red and black pines 3
-  flowers: day lilies
+  flowers: day lilies, lotuses
   animals: fox, otter, rhesus macaque, tiger, wild boar, sika, grey wolf, great bustard, pheasant
 Shanghai: temperate forest at 31.2° N, of china and japan
   its year: 4.8 to 28.6 °C; 1225 mm of rain, 1.34 times its evaporation; 4396 degree-days over 5 °C; 0 months dry
@@ -864,7 +868,7 @@ Shanghai: temperate forest at 31.2° N, of china and japan
   fresh: evergreen oaks and camphor 41, japanese maples and lindens 10, moso and madake 6, mongolian and konara oak 6, red and black pines 5, aspen 4
   moist: evergreen oaks and camphor 38, alder 26, japanese maples and lindens 12, moso and madake 8, tussock sedges 6; under the trees: japanese azaleas and rhododendrons 14, male and lady ferns 5
   wet: alder 22, common reed 17, willow 16, tussock sedges 10, cattails 9, evergreen oaks and camphor 5
-  flowers: trilliums, day lilies
+  flowers: trilliums, day lilies, lotuses
   animals: fox, otter, rhesus macaque, tiger, sika, pheasant
 Nagpur: savanna at 21.1° N, of india
   its year: 20.6 to 35.0 °C; 1089 mm of rain, 0.69 times its evaporation; 8065 degree-days over 5 °C; 7 months dry
@@ -880,7 +884,7 @@ Hanoi: temperate forest at 21.0° N, of indochina
   fresh: rainforest giant 57, teak and dry dipterocarps 6, clump bamboos 6, palm 5, red and black pines 5; under the trees: melastomes and custard apples 35, gingers and wild bananas 6
   moist: rainforest giant 58, clump bamboos 9, teak and dry dipterocarps 7, palm 6; under the trees: melastomes and custard apples 28, gingers and wild bananas 23
   wet: rainforest giant 64; under the trees: gingers and wild bananas 4, melastomes and custard apples 2
-  flowers: none
+  flowers: lotuses
   animals: otter, wild boar, rhesus macaque, tiger, fishing cat, water monitor, sambar, gaur, red junglefowl
 Guatemala City: mediterranean scrub at 14.6° N, of central america
   its year: 17.3 to 20.8 °C; 1238 mm of rain, 1.43 times its evaporation; 5185 degree-days over 5 °C; 6 months dry
@@ -888,7 +892,7 @@ Guatemala City: mediterranean scrub at 14.6° N, of central america
   fresh: ocote pine and highland oak 27, ipê 12, macaúba and jerivá 11
   moist: ocote pine and highland oak 16, macaúba and jerivá 11, ipê 8, southern bracken 3
   wet: macaúba and jerivá 6, ocote pine and highland oak 5, samaúma 1
-  flowers: none
+  flowers: Mexican sunflowers
   animals: capybara, white-tailed deer, raccoon, collared peccary, puma
 Santiago: mediterranean scrub at 33.4° S, of patagonia
   its year: 8.4 to 20.9 °C; 348 mm of rain, 0.47 times its evaporation; 3540 degree-days over 5 °C; 7.4 months dry
@@ -896,7 +900,7 @@ Santiago: mediterranean scrub at 33.4° S, of patagonia
   fresh: quillay and peumo 31, espino 21
   moist: quillay and peumo 43, espino 5, tussock sedges 5
   wet: tussock sedges 11, bulrushes 10, quillay and peumo 8, glasswort 4
-  flowers: none
+  flowers: alstroemerias
   animals: capybara, collared peccary, guanaco, puma
 Valdivia: temperate forest at 39.8° S, of patagonia
   its year: 7.3 to 16.8 °C; 2260 mm of rain, 3.48 times its evaporation; 2421 degree-days over 5 °C; 0 months dry
@@ -904,7 +908,7 @@ Valdivia: temperate forest at 39.8° S, of patagonia
   fresh: coihue and southern beech 58
   moist: coihue and southern beech 85, tussock sedges 7
   wet: coihue and southern beech 30, tussock sedges 13, bulrushes 12
-  flowers: none
+  flowers: alstroemerias
   animals: puma, pudú
 Punta Arenas: temperate forest at 53.1° S, of patagonia
   its year: 1.6 to 11.2 °C; 428 mm of rain, 0.77 times its evaporation; 853 degree-days over 5 °C; 0 months dry
@@ -924,7 +928,7 @@ Buenos Aires: temperate forest at 34.6° S, of patagonia
   wet: bulrushes 10, tussock sedges 8
   wet by the sea: bulrushes 10, tussock sedges 7, marsh samphire 5
   shore by the sea: marsh samphire 20, tussock sedges 2
-  flowers: none
+  flowers: pampas irises, verbenas
   animals: capybara, collared peccary, puma, greater rhea
 Cape Town: mediterranean scrub at 33.9° S, of southern africa
   its year: 12.6 to 21.6 °C; 515 mm of rain, 0.64 times its evaporation; 4442 degree-days over 5 °C; 5.8 months dry
@@ -940,7 +944,7 @@ Johannesburg: temperate forest at 26.2° S, of southern africa
   fresh: sweet thorn 17, proteas and ericas 9, umbrella thorn 5, splendid and red thorn 3
   moist: sweet thorn 28, splendid and red thorn 20, proteas and ericas 6
   wet: common reed 15, sweet thorn 11, bulrushes 8, proteas and ericas 2
-  flowers: Cape daisies, Cape bulbs
+  flowers: Cape daisies, Cape bulbs, strawflowers
   animals: cape hare, wildebeest, plains zebra, impala, african buffalo, african elephant, warthog, lion, spotted hyena, ostrich, bushpig, grey crowned crane, white stork, kori bustard
 Kimberley: steppe at 28.7° S, of southern africa
   its year: 10.0 to 25.0 °C; 413 mm of rain, 0.46 times its evaporation; 4790 degree-days over 5 °C; 7 months dry
@@ -956,7 +960,7 @@ Antananarivo: temperate forest at 18.9° S, of madagascar
   fresh: none
   moist: highland bracken 5, sycamore fig 2, papyrus 2
   wet: papyrus 40
-  flowers: none
+  flowers: strawflowers
   animals: bushpig, brown lemur
 Perth: mediterranean scrub at 31.9° S, of australia
   its year: 13.1 to 24.9 °C; 730 mm of rain, 0.82 times its evaporation; 4971 degree-days over 5 °C; 5.9 months dry
@@ -974,7 +978,7 @@ Darwin: savanna at 12.4° S, of australia
   fresh: darwin stringybark and woollybutt 31, acacia 30, palm 9
   moist: acacia 29, river red gum and coolibah 25, darwin stringybark and woollybutt 13, palm 9
   wet: acacia 23, common reed 16, river red gum and coolibah 16, samphires 11, darwin stringybark and woollybutt 4
-  flowers: crinum lilies
+  flowers: crinum lilies, lotuses
   animals: fox, eastern grey kangaroo, swamp wallaby, echidna, brolga, australian bustard, emu
 Alice Springs: hot desert at 23.7° S, of australia
   its year: 11.8 to 28.9 °C; 271 mm of rain, 0.25 times its evaporation; 5798 degree-days over 5 °C; 12 months dry
@@ -992,7 +996,7 @@ Christchurch: temperate forest at 43.5° S, of new zealand
   wet: rimu and totara 27, coihue and southern beech 17, tussock sedges 12, bulrushes 11; under the trees: hard and shield ferns 1
   wet by the sea: rimu and totara 26, coihue and southern beech 16, tussock sedges 11, bulrushes 10, marsh samphire 5; under the trees: hard and shield ferns 1
   shore by the sea: marsh samphire 25, coihue and southern beech 13, southern bracken 11, rimu and totara 8, tussock sedges 4; under the trees: hard and shield ferns 2
-  flowers: none
+  flowers: mountain daisies
   animals: rabbit, red deer, canada goose
 Hokitika: temperate forest at 42.7° S, of new zealand
   its year: 7.2 to 15.9 °C; 2930 mm of rain, 4.54 times its evaporation; 2375 degree-days over 5 °C; 0 months dry
@@ -1000,7 +1004,7 @@ Hokitika: temperate forest at 42.7° S, of new zealand
   fresh: coihue and southern beech 57, rimu and totara 16
   moist: coihue and southern beech 54, tree fern 20, rimu and totara 18, tussock sedges 6; under the trees: hard and shield ferns 30
   wet: coihue and southern beech 26, rimu and totara 24, tussock sedges 12, bulrushes 11; under the trees: hard and shield ferns 1
-  flowers: none
+  flowers: mountain daisies
   animals: rabbit, red deer, canada goose
 Ulaanbaatar: steppe at 47.9° N, of central asia
   its year: -21.4 to 19.1 °C; 278 mm of rain, 0.55 times its evaporation; 1462 degree-days over 5 °C; 0.6 months dry
@@ -1042,7 +1046,7 @@ Madrid: steppe at 40.4° N, of mediterranean
   fresh: olive and holm oak 30, mediterranean pine 30, halimium and rosemary 7, lentisk 7
   moist: olive and holm oak 37, heath and gorse 18, lentisk 11, cork oak 8, tussock sedges 6
   wet: common reed 16, tussock sedges 9, cattails 9, cypress 4, glasswort 3
-  flowers: halimium, corn poppies, autumn bulbs
+  flowers: corn poppies, autumn bulbs, asphodels
   animals: fox, otter, rabbit, egyptian mongoose, red deer, fallow deer, wild boar, iberian lynx, badger, iberian hare, grey wolf, brown bear, white stork, great bustard, pheasant
 Marrakech: steppe at 31.6° N, of mediterranean
   its year: 12.0 to 29.0 °C; 285 mm of rain, 0.28 times its evaporation; 5498 degree-days over 5 °C; 6.2 months dry
@@ -1050,7 +1054,7 @@ Marrakech: steppe at 31.6° N, of mediterranean
   fresh: olive and holm oak 25, mediterranean pine 17, argan and thuya 14, saltbush and creosote 9, lentisk 5
   moist: olive and holm oak 30, lentisk 8, argan and thuya 8, saltbush and creosote 7
   wet: common reed 15, cattails 9, saltbush and creosote 7, glasswort 3
-  flowers: harmal
+  flowers: harmal, asphodels
   animals: fox, otter, rabbit, egyptian mongoose, red deer, fallow deer, wild boar, badger, iberian hare, dromedary, white stork
 Khartoum: hot desert at 15.6° N, of sahara and arabia
   its year: 23.2 to 34.5 °C; 161 mm of rain, 0.09 times its evaporation; 9098 degree-days over 5 °C; 11 months dry
@@ -1082,7 +1086,7 @@ Brasília: savanna at 15.8° S, of eastern brazil
   fresh: pequi and pau-terra 32, atlantic forest 21, ipê 7, macaúba and jerivá 5; under the trees: melastomes of the Atlantic forest 15
   moist: atlantic forest 30, tree fern 12, pequi and pau-terra 8, embaúba 6, ipê 5, macaúba and jerivá 5; under the trees: melastomes of the Atlantic forest 21
   wet: buriti 12, macaúba and jerivá 5, samaúma 4, tree fern 3, embaúba 2, atlantic forest 2; under the trees: melastomes of the Atlantic forest 1
-  flowers: crinum lilies
+  flowers: crinum lilies, sempre-vivas
   animals: capybara, sloth, agouti, collared peccary, puma, jabiru, greater rhea
 Mildura: steppe at 34.2° S, of australia
   its year: 9.8 to 24.4 °C; 293 mm of rain, 0.35 times its evaporation; 4431 degree-days over 5 °C; 8.2 months dry

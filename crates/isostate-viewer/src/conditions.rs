@@ -1085,9 +1085,9 @@ mod tests {
         };
         let (tarim, denver) = (cat.place("Tarim").unwrap(), cat.stations.iter().find(|s| s.name == "Denver").unwrap());
         assert_eq!([last("harmal", tarim), last("luobuma", tarim), last("globemallows", denver)], [DEEP, 0.0, DEEP - 1.0]);
-        // Ouro Preto has none: its layers nought
-        let op = layers(cat.place("Ouro Preto").unwrap(), &cat, &cover);
-        assert!(op[FLOWER..FLOWER + 3 * FLOWERS].iter().all(|v| *v == [0.0; 4]));
+        // Manaus, under the forest, has none: its layers nought
+        let manaus = layers(cat.place("Manaus").unwrap(), &cat, &cover);
+        assert!(manaus[FLOWER..FLOWER + 3 * FLOWERS].iter().all(|v| *v == [0.0; 4]));
     }
 
     /// The covers each kind of ground is painted in near, a blob to each (`picks`, `PICKS`): the

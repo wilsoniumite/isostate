@@ -5488,7 +5488,10 @@ mod tests {
         assert!(r(&op, Site::Dry, Cover::Meadow) < 0.1, "its grass rests for drought: straw");
         assert!(g(&op, Site::Rock, Cover::Rock) > 0.5, "{:?}", op[0]);
         assert!(g(&op, Site::Shore, Cover::EarthRed) > 0.1, "{:?}", op[Site::Shore.index()]);
-        assert!(op.iter().all(|c| c.flowers == [0.0; FLOWERS]), "none at Ouro Preto");
+        // its one flower, the sempre-vivas, on its open dry ground and not in its wet
+        let flowers: Vec<_> = op.iter().map(|c| c.flowers).collect();
+        assert!(op[Site::Dry.index()].flowers[0] > 0.0 && op[Site::Wet.index()].flowers[0] == 0.0, "{flowers:?}");
+        assert!(op.iter().all(|c| c.flowers[1..].iter().all(|&f| f == 0.0)), "the sempre-vivas alone at Ouro Preto: {flowers:?}");
         let high_coast = cat.flowers_of(cat.place("Örnsköldsvik").unwrap());
         assert!(!high_coast.iter().any(|(f, _)| f.name == "bluebells"), "the bluebell is the Atlantic edge of Europe's");
         // and the land of biomes' own places: the ice sheet ice, the hot desert bare pale earth
