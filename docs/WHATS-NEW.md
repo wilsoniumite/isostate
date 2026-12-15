@@ -4,6 +4,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.4.2
 
+**The globe.** Planet settings has On the globe, in the page's own window. Turn the whole planet, play its past, and click a region. Choose this region puts it on the page.
+
 **Lowland.** The land has coastal plains, deltas and valleys filled by their rivers. Every planet is new ground. Old saves play on the land they began on. Experimental rules no longer change the planet.
 
 **Sea lanes.** The Traffic view draws shipping as ships sail it. Lanes run port to port in smooth courses, clear of the shore. The busiest are the widest. A landing is a short spur off its shore.
