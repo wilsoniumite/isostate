@@ -211,6 +211,26 @@ serves_all = true
 serves_source = "van-alen-1872"
 serves_at = "after the trials: the contract system 'alone seems likely to carry steam culture within reach of innumerable small farmers', ploughing 'for the small or medium farmer in one day a field that would have occupied his teams for a week'"
 
+# ------------------------------------------------------------------------------------------ the horse's interest
+#
+# Under p.era.plant the horse in harness and the horse gin pay interest at r on their value, as draught.toml's
+# [keep] said they would (it left out Bulletin 560's own 5 per cent interest, since matter charges r). The value is
+# the bulletin's own, for the New York farms whose keep draught.toml reads; read as hours at the same cost of man
+# labour, $0.164 an hour.
+[horse_value]
+dollars = 189.0
+source = "usda-bulletin-560"
+at = "Interest on value of horses: 'figured at 5 per cent of the average value of the horse as shown by the yearly inventories ... The average values of the horses studied in this work were as follows: Illinois, $158; Ohio, $173; New York, $189'"
+
+[[source]]
+id = "usda-bulletin-560"
+author = "M. R. Cooper, Office of Farm Management, United States Department of Agriculture"
+title = "Cost of keeping farm horses and cost of horse labor (Bulletin No. 560)"
+year = "1917"
+place = "Washington: Government Printing Office; public domain, scanned at the Internet Archive (costofkeepingfar560coop); data/draught.toml's source for the horse's keep, opened again for the value"
+url = "https://archive.org/details/costofkeepingfar560coop"
+read = "2026-12-15"
+
 # ------------------------------------------------------------------------------------------ rulers
 #
 # Rulers, never targets: set beside matter's measures by examples/farms.rs. No rate above is read from these, but
