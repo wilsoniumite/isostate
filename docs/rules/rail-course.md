@@ -267,7 +267,7 @@ Two cures that would have changed nothing were tried first and dropped. A guess 
 
 - Railway planning's worst year falls from 2.0 to 2.5 s on six runs to 0.9 s at most on all sixteen; the rest were never spikes and move only by the machine's noise (the same program read twice moves a year by up to a fifth). Over the sixteen it took 161 s of processor time in all, and 124 s with the switch.
 - The four runs again, both programs (a second reading): landfall 17 2.02 to 0.83 s, settled 11 0.61 to 0.29, landfall 4 2.49 to 0.39, landfall 11 2.16 to 0.43.
-- The slowest year of all sixteen is then landfall 11's 1859, 2.78 s (2.05 s at the second reading), held by the year's end outside the yearly step (2.5 s), which was already there; railway planning holds no run's slowest year.
+- The slowest year of all sixteen is then landfall 11's 1859, 2.78 s (2.05 s at the second reading), held by the year's end outside the yearly step (2.5 s), which was already there; railway planning is still the largest part of three runs' slowest years, but those years are 0.6 to 0.8 s.
 - What the line becomes: on landfall 17 to 1852, 295 links either way; 18 whose box held a lake read fewer levels and may lie differently; one, the coil, is not found. The links by levels read, to 1946 on landfall 4 and to 1860 on landfall 17, cost 160,000 levels at most, where the coils cost 2.1 and 3.6 million.
 
 It sleeps by the convention every new rule follows. Switching it on in the game moves only the rail log, so of the golden hashes only each start's `run.bin` of the run to 2050; my case for switching it on is that its coils are a fault the page already names ("What worries me"), and that a railway's course should not be what decides the slowest year of the game.
