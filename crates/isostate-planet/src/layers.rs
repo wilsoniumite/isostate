@@ -57,6 +57,11 @@ impl Layer {
     pub fn in_the_past(self) -> bool {
         matches!(self, Layer::Height | Layer::Plates)
     }
+
+    /// The film falls back to height without changing the choice for today.
+    pub(crate) fn shown(self, today: bool) -> Self {
+        if today || self.in_the_past() { self } else { Layer::Height }
+    }
 }
 
 pub fn capital(s: &str) -> String {
@@ -254,10 +259,7 @@ pub fn legend(g: &Globe, layer: Layer) -> Vec<([u8; 3], String)> {
             (ICE_WHITE, "ice".into()),
             (LAKE_BLUE, "lake".into()),
         ],
-        Layer::Height => [-4000.0, -1000.0, 0.0, 300.0, 800.0, 1600.0, 2800.0, 4000.0]
-            .iter()
-            .map(|&h| (to_u8(height_colour(h)), if h < 0.0 { format!("{} m deep", -h as i64) } else { format!("{} m", h as i64) }))
-            .collect(),
+        Layer::Height => height_legend(),
         Layer::Climate => {
             // the classes this planet has, most of its land first
             let mut count = [0usize; 30];
@@ -365,5 +367,41 @@ pub fn film_colour(height_m: f32, plate: u16, plates: bool) -> [u8; 3] {
         plate_ground(plate, height_m < 0.0, height_m > -1500.0)
     } else {
         to_u8(height_colour(height_m as f64))
+    }
+}
+
+/// The film has no boundaries or crust types. Its plate colours vary by depth.
+pub(crate) fn film_legend(layer: Layer) -> Vec<([u8; 3], String)> {
+    if layer == Layer::Plates {
+        return vec![
+            (film_colour(0.0, 0, true), "Land".into()),
+            (film_colour(-1.0, 0, true), "Sea less than 1,500 m deep".into()),
+            (film_colour(-1500.0, 0, true), "Sea 1,500 m or deeper".into()),
+        ];
+    }
+    height_legend()
+}
+
+fn height_legend() -> Vec<([u8; 3], String)> {
+    [-4000.0, -1000.0, 0.0, 300.0, 800.0, 1600.0, 2800.0, 4000.0]
+        .iter()
+        .map(|&h| (to_u8(height_colour(h)), if h < 0.0 { format!("{} m deep", -h as i64) } else { format!("{} m", h as i64) }))
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn film_layers_and_plate_depths_match_the_map() {
+        for layer in Layer::ALL {
+            assert_eq!(layer.shown(true), layer);
+            assert_eq!(layer.shown(false), if layer == Layer::Plates { Layer::Plates } else { Layer::Height });
+        }
+        let rows = film_legend(Layer::Plates);
+        assert_eq!(rows.len(), 3);
+        assert_eq!(rows[1].0, film_colour(-1499.0, 0, true));
+        assert_ne!(rows[1].0, rows[2].0);
     }
 }

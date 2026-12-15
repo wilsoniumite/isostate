@@ -239,7 +239,7 @@ pub(crate) fn buttons(
             }
         }
     }
-    let layer = view.layer;
+    let layer = view.layer.shown(view.film.is_none() || view.at_today());
     for (i, mut bg, l) in &mut colours {
         let on = l.is_some_and(|l| l.0 == layer);
         bg.0 = match i {
@@ -367,28 +367,35 @@ pub fn place(la: f64, lo: f64) -> String {
     format!("{:.1}°{} {:.1}°{}", la.abs(), if la >= 0.0 { "N" } else { "S" }, lo.abs(), if lo >= 0.0 { "E" } else { "W" })
 }
 
-/// The legend, laid again when the layer changes.
-pub(crate) fn legend(mut commands: Commands, view: Option<ResMut<View>>, font: Res<UiFont>, rows: Query<Entity, With<LegendRows>>, mut title: Query<&mut Text, With<LegendTitle>>, mut last: Local<Option<Layer>>) {
+/// Refresh on entering the film even if the layer stays on Plates.
+pub(crate) fn legend(mut commands: Commands, view: Option<ResMut<View>>, font: Res<UiFont>, rows: Query<Entity, With<LegendRows>>, mut title: Query<&mut Text, With<LegendTitle>>, mut last: Local<Option<(Layer, bool)>>) {
     let Some(mut view) = view else { return };
-    let Some(g) = view.globe.clone() else { return };
-    // (in the past the film draws only the height and the plates)
-    let shown = if view.at_today() || view.layer.in_the_past() { view.layer } else { Layer::Height };
-    if !view.redo.legend && *last == Some(shown) {
+    let today = view.at_today();
+    let shown = view.layer.shown(today);
+    if !view.redo.legend && *last == Some((shown, today)) {
         return;
     }
+    let entries = if today {
+        let Some(g) = &view.globe else { return };
+        layers::legend(g, shown)
+    } else if view.film.is_some() {
+        layers::film_legend(shown)
+    } else {
+        return;
+    };
     view.redo.legend = false;
-    *last = Some(shown);
+    *last = Some((shown, today));
     for mut t in &mut title {
-        t.0 = shown.name();
+        t.0 = if shown == view.layer { shown.name() } else { format!("{} · {} today", shown.name(), view.layer.name()) };
     }
     let f = &font.0;
     for e in &rows {
         commands.entity(e).despawn_children();
         commands.entity(e).with_children(|c| {
-            for (colour, words) in layers::legend(&g, shown) {
+            for (colour, words) in &entries {
                 c.spawn(Node { column_gap: Val::Px(8.0), align_items: AlignItems::Center, ..default() }).with_children(|r| {
                     r.spawn((Node { width: Val::Px(14.0), height: Val::Px(14.0), border_radius: BorderRadius::all(Val::Px(3.0)), ..default() }, BackgroundColor(Color::srgb_u8(colour[0], colour[1], colour[2]))));
-                    r.spawn(text(f, &words, 14.0, INK));
+                    r.spawn(text(f, words, 14.0, INK));
                 });
             }
         });
