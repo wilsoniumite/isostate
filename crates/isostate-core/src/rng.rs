@@ -176,8 +176,19 @@ pub fn choice_p(rng: &mut Rng, p: &[f64]) -> usize {
 /// points against the cdf, keep the distinct hits in the order first drawn, zero
 /// the found entries and repeat for the rest.
 pub fn choice_without_replacement(rng: &mut Rng, size: usize, p: &[f64]) -> Vec<usize> {
+    let (nonzero, plain) = census(p);
+    if plain {
+        choice_by_sums(rng, size, p, nonzero, None)
+    } else {
+        choice_as_numpy(rng, size, p, nonzero)
+    }
+}
+
+/// How many of `p` are above nothing, and whether every one is a number no
+/// less than nothing (so that its running sums never fall).
+fn census(p: &[f64]) -> (usize, bool) {
     let nonzero = p.iter().filter(|&&v| v > 0.0).count();
-    choice_without_replacement_from(rng, size, p, nonzero, None)
+    (nonzero, p.iter().all(|&v| v >= 0.0 && v.is_finite()))
 }
 
 /// A population drawn from many times without replacement (entry draws each
@@ -187,50 +198,45 @@ pub fn choice_without_replacement(rng: &mut Rng, size: usize, p: &[f64]) -> Vec<
 pub struct Drawn {
     pub p: Vec<f64>,
     nonzero: usize,
+    plain: bool,
     cdf: Vec<f64>,
 }
 
 impl Drawn {
     pub fn new(p: Vec<f64>) -> Drawn {
-        let nonzero = p.iter().filter(|&&v| v > 0.0).count();
+        let (nonzero, plain) = census(&p);
         let cdf = normalised_cdf(&p);
-        Drawn { p, nonzero, cdf }
+        Drawn { p, nonzero, plain, cdf }
     }
 
     /// `choice_without_replacement(rng, size, &self.p)`, the same draws to the
     /// bit, without working out the first round's cumulative shares again.
     pub fn choose(&self, rng: &mut Rng, size: usize) -> Vec<usize> {
-        choice_without_replacement_from(rng, size, &self.p, self.nonzero, Some(&self.cdf))
+        if self.plain {
+            choice_by_sums(rng, size, &self.p, self.nonzero, Some(&self.cdf))
+        } else {
+            choice_as_numpy(rng, size, &self.p, self.nonzero)
+        }
     }
 }
 
-/// `choice_without_replacement`, told how many entries of `p` are above
-/// nothing and, if it is known, the first round's cdf (`normalised_cdf(p)`).
-fn choice_without_replacement_from(rng: &mut Rng, size: usize, p: &[f64], nonzero: usize, cdf0: Option<&[f64]>) -> Vec<usize> {
+/// numpy's algorithm as it is written: each round the found entries zeroed
+/// and the cumulative shares worked out whole.
+fn choice_as_numpy(rng: &mut Rng, size: usize, p: &[f64], nonzero: usize) -> Vec<usize> {
     assert!(nonzero >= size, "Fewer non-zero entries in p than size");
     let n = p.len();
-    // the shares with the found entries zeroed, copied once a round needs them
-    let mut zeroed: Option<Vec<f64>> = None;
+    let mut p = p.to_vec();
     let mut found: Vec<usize> = Vec::with_capacity(size);
     while found.len() < size {
         let x = random_n(rng, size - found.len());
-        // nothing is zeroed in the first round, so its cdf is `cdf0`'s where that is given
-        let fresh;
-        let cdf: &[f64] = match cdf0 {
-            Some(c) if found.is_empty() => c,
-            _ => {
-                let q = zeroed.get_or_insert_with(|| p.to_vec());
-                for &f in &found {
-                    q[f] = 0.0;
-                }
-                fresh = normalised_cdf(q);
-                &fresh
-            }
-        };
+        for &f in &found {
+            p[f] = 0.0;
+        }
+        let cdf = normalised_cdf(&p);
         // np.unique(new, return_index=True), then the hits sorted by first position
         let mut first: Vec<(usize, usize)> = Vec::new(); // (index drawn, position of its first draw)
         for (pos, &xi) in x.iter().enumerate() {
-            let idx = searchsorted_right(cdf, xi).min(n - 1);
+            let idx = searchsorted_right(&cdf, xi).min(n - 1);
             if !first.iter().any(|&(i, _)| i == idx) {
                 first.push((idx, pos));
             }
@@ -241,4 +247,114 @@ fn choice_without_replacement_from(rng: &mut Rng, size: usize, p: &[f64], nonzer
         }
     }
     found
+}
+
+/// `choice_as_numpy` for shares that are all numbers no less than nothing,
+/// the same draws to the bit, with less work in the later rounds. The running
+/// sums never fall, so the cumulative share of entry k, its running sum over
+/// the last, rises with k too, and the first share above a draw can be found
+/// by halving without dividing every sum; and a round's running sums are the
+/// last round's up to the first entry it zeroed (adding a zero changes
+/// nothing), so only those after it are added again. `cdf0` is the first
+/// round's cumulative shares, if they are known.
+fn choice_by_sums(rng: &mut Rng, size: usize, p: &[f64], nonzero: usize, cdf0: Option<&[f64]>) -> Vec<usize> {
+    assert!(nonzero >= size, "Fewer non-zero entries in p than size");
+    let n = p.len();
+    assert!(n > 0, "choice from an empty population");
+    let mut found: Vec<usize> = Vec::with_capacity(size);
+    // the shares with the found entries zeroed, and their running sums, good up to `sums_to`
+    let mut q: Vec<f64> = Vec::new();
+    let mut sums: Vec<f64> = Vec::new();
+    let mut sums_to = 0;
+    // the round in which each entry was first drawn (0: not in this round)
+    let mut drawn_in: Vec<u32> = vec![0; n];
+    let mut round = 0u32;
+    while found.len() < size {
+        round += 1;
+        let x = random_n(rng, size - found.len());
+        let before = found.len();
+        match cdf0 {
+            Some(cdf) if round == 1 => {
+                for &xi in &x {
+                    let idx = searchsorted_right(cdf, xi).min(n - 1);
+                    if drawn_in[idx] != round {
+                        drawn_in[idx] = round;
+                        found.push(idx);
+                    }
+                }
+            }
+            _ => {
+                if q.is_empty() {
+                    q = p.to_vec();
+                    sums = vec![0.0; n];
+                }
+                let mut from = sums_to;
+                for &f in &found {
+                    if q[f] != 0.0 {
+                        q[f] = 0.0;
+                        from = from.min(f);
+                    }
+                }
+                let mut acc = if from == 0 { 0.0 } else { sums[from - 1] };
+                for k in from..n {
+                    acc += q[k];
+                    sums[k] = acc;
+                }
+                sums_to = n;
+                let last = sums[n - 1];
+                for &xi in &x {
+                    // searchsorted_right on `sums[k] / last`, as `normalised_cdf` divides them
+                    let (mut lo, mut hi) = (0, n);
+                    while lo < hi {
+                        let mid = lo + (hi - lo) / 2;
+                        if sums[mid] / last <= xi {
+                            lo = mid + 1;
+                        } else {
+                            hi = mid;
+                        }
+                    }
+                    let idx = lo.min(n - 1);
+                    if drawn_in[idx] != round {
+                        drawn_in[idx] = round;
+                        found.push(idx);
+                    }
+                }
+            }
+        }
+        debug_assert!(found.len() > before || x.is_empty());
+    }
+    found
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The quicker draw is numpy's to the bit: the same entries in the same
+    /// order, and the stream left in the same state, for shares flat and
+    /// steep, with zeros among them, drawing few or nearly all, with the first
+    /// round's cumulative shares given or not.
+    #[test]
+    fn the_draw_by_running_sums_is_numpys() {
+        let mut make = make_rngs(11).misc;
+        for case in 0..3000 {
+            let n = 1 + integers(&mut make, 300);
+            let steep = random(&mut make) * 6.0;
+            let p: Vec<f64> = (0..n)
+                .map(|k| if case % 3 == 0 && k % 7 == 3 { 0.0 } else { (-steep * random(&mut make)).exp() * if k % 11 == 0 { 50.0 } else { 1.0 } + 1e-12 })
+                .collect();
+            let total: f64 = p.iter().sum();
+            let p: Vec<f64> = p.iter().map(|&v| v / total).collect();
+            let nonzero = p.iter().filter(|&&v| v > 0.0).count();
+            let size = 1 + integers(&mut make, nonzero.min(40));
+            let mut a = make_rngs(case as u64).firms;
+            let mut b = a.clone();
+            let mut c = a.clone();
+            let want = choice_as_numpy(&mut a, size, &p, nonzero);
+            assert_eq!(choice_without_replacement(&mut b, size, &p), want, "case {case}");
+            assert_eq!(Drawn::new(p.clone()).choose(&mut c, size), want, "case {case}, the first round's sums given");
+            assert_eq!(format!("{a:?}"), format!("{b:?}"));
+            assert_eq!(format!("{a:?}"), format!("{c:?}"));
+        }
+    }
 }

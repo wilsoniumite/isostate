@@ -35,7 +35,7 @@
 //! proposal, any return, or the state of the random stream (tests/entry_sparse.rs).
 
 use std::cell::Cell;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use isostate_globe::m;
 
@@ -138,6 +138,9 @@ struct Town {
     /// work only ever add to a site's costs.
     near_ok: bool,
     cheapest: BTreeMap<usize, Vec<usize>>,
+    /// The price of heat on a site (the fuels' mix at their delivered
+    /// prices there), the same for every method that burns.
+    hunit: HashMap<usize, f64>,
 }
 
 impl Town {
@@ -145,7 +148,7 @@ impl Town {
         let cells = firms::standable_cells(st, i);
         let rent_low = cells.iter().map(|&c| st.land_rent_only[c]).fold(f64::INFINITY, f64::min);
         let near_ok = cells.iter().all(|&c| st.dcatch[c] >= 0.0);
-        Town { i, cells, drawn: None, pin_low: vec![f64::NAN; C.G], rent_low, near_ok, cheapest: BTreeMap::new() }
+        Town { i, cells, drawn: None, pin_low: vec![f64::NAN; C.G], rent_low, near_ok, cheapest: BTreeMap::new(), hunit: HashMap::new() }
     }
 
     /// Whether any works of method m stands near any site (its weights are
@@ -248,7 +251,7 @@ pub(crate) fn proposals(st: &State, C: &Content, P: &Params, rng: &mut Rng, pbar
                 continue;
             }
             n.weighed += 1;
-            let roi = rois(st, C, P, row, care, i, m, &cells, K, pbar, wbar);
+            let roi = rois(st, C, P, town, row, care, m, &cells, K, pbar, wbar);
             if check {
                 let full = firms::evaluate_sites(st, C, P, i, m, &cells, K, pbar, wbar).roi;
                 let same = roi.len() == full.len() && roi.iter().zip(&full).all(|(a, b)| a.to_bits() == b.to_bits());
@@ -358,7 +361,8 @@ fn could_pay(st: &State, C: &Content, P: &Params, town: &mut Town, row: &Row, ca
 /// the bit (a good it does not use adds nothing to a sum). A method whose
 /// hands the tasks' machines change is weighed in full.
 #[allow(clippy::too_many_arguments)]
-fn rois(st: &State, C: &Content, P: &Params, row: &Row, care: Option<usize>, i: usize, m: usize, cells: &[usize], K: f64, pbar: &Mat, wbar: &[f64]) -> Vec<f64> {
+fn rois(st: &State, C: &Content, P: &Params, town: &mut Town, row: &Row, care: Option<usize>, m: usize, cells: &[usize], K: f64, pbar: &Mat, wbar: &[f64]) -> Vec<f64> {
+    let i = town.i;
     if row.tasks && crate::tasks::at_target(st, C, P, i, m).is_some() {
         return firms::evaluate_sites(st, C, P, i, m, cells, K, pbar, wbar).roi;
     }
@@ -399,10 +403,12 @@ fn rois(st: &State, C: &Content, P: &Params, row: &Row, care: Option<usize>, i: 
             let hunit = if no_heat {
                 1.0
             } else {
-                for (x, &g) in fp.iter_mut().zip(fuels) {
-                    *x = pin(g, c);
-                }
-                heat_mix(&fp, &heat_f, P.heat_theta, &mut share)
+                *town.hunit.entry(c).or_insert_with(|| {
+                    for (x, &g) in fp.iter_mut().zip(fuels) {
+                        *x = pin(g, c);
+                    }
+                    heat_mix(&fp, &heat_f, P.heat_theta, &mut share)
+                })
             };
             let mut pout = revenue(outs, |g| pbar[(i, g)] - crate::carriage::freight_at(st, P, i) * C.weight[g] * st.dcatch[c]);
             if spread != 0.0 {
