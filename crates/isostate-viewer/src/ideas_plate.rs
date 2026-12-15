@@ -1196,6 +1196,7 @@ mod tests {
             handle: 1830,
             said: vec![name.into()],
             drag: if found.is_some() { Err("a find".into()) } else { Ok(Drag { first: 1801, hold_from: 1802, now_town: Some((0, "Kelside".into())) }) },
+            ladder: Vec::new(),
         }
     }
 

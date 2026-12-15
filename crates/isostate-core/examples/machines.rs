@@ -125,7 +125,7 @@ fn step_year(s: &mut Sim, C: &Content, basket: &mut Vec<(Vec<f64>, Vec<f64>)>) -
         y.mach_works += 1;
         y.mach_building += (st.f_order_K[f] > 0.0) as usize;
     }
-    y.quality = machines::quality(st, C, P);
+    y.quality = machines::island_quality(st, C, P);
     let worked = |names: &[&str]| -> f64 {
         let (mut num, mut den) = (0.0, 0.0);
         for si in (0..NS).filter(|&si| names.contains(&C.sector_name[si].as_str())) {

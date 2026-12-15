@@ -215,6 +215,14 @@ pub fn work_ic(c: &mut Ctx) -> usize {
     c.product("engine", "work:ic".into(), "a MJ of work from an internal combustion engine".into(), vec![])
 }
 
+/// The rows of draught that `write` writes, by the name each is written under, with the source history counts
+/// it as (`history::energy_by_source` reads this list, never a substring of a row's name). The engines that
+/// move (steam aboard, the traction engine) are no source of their own: their heat is counted where the
+/// fuel is burnt.
+pub const MAN_DRAUGHT: (&str, &str) = ("a man's draught", "muscle");
+pub const HORSE_DRAUGHT: (&str, &str) = ("a horse's draught", "muscle");
+pub const MAKERS: [(&str, &str); 2] = [MAN_DRAUGHT, HORSE_DRAUGHT];
+
 /// The goods and their makers, written before the crops that take them (living.rs calls it): returns (draught,
 /// steam aboard, prod:work:ic).
 pub fn write(c: &mut Ctx) -> (usize, usize, usize) {
@@ -224,14 +232,14 @@ pub fn write(c: &mut Ctx) -> (usize, usize, usize) {
     let ic = work_ic(c);
     // a man pulling: his own hours, 0.26 MJ an hour (Rankine's line 7)
     let man = 1.0 / t.man.mj_an_hour();
-    c.b.add(Row { class: "work", name: "a man's draught".into(), ins: vec![], outs: vec![(draught, 1.0)], waste: vec![], labour: man, plant: 0.0, sites: vec![],
+    c.b.add(Row { class: "work", name: MAN_DRAUGHT.0.into(), ins: vec![], outs: vec![(draught, 1.0)], waste: vec![], labour: man, plant: 0.0, sites: vec![],
         req: Req::default(), main: draught });
     // a horse in harness: 2.1 MJ an hour (Rankine's line 2), its care and costs over the hours it works, fed
     // from farmland of its own (its oats grown, its hay made, and the draught of its oats' field); no driver
     // (the use counts him)
     let (l, p, ha) = harness();
     let farm = c.b.m.add_site("farmland", None, "ha a year");
-    c.b.add(Row { class: "work", name: "a horse's draught".into(), ins: vec![], outs: vec![(draught, 1.0)], waste: vec![], labour: l, plant: p,
+    c.b.add(Row { class: "work", name: HORSE_DRAUGHT.0.into(), ins: vec![], outs: vec![(draught, 1.0)], waste: vec![], labour: l, plant: p,
         sites: vec![(farm, ha)], req: Req::default(), main: draught });
     // steam aboard at each engine's efficiency, the atmospheric engine left out; carriage's keys for steam
     let h200 = c.b.heat(200);
