@@ -656,6 +656,32 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     // order for their plant (nothing while no works holds any); and what its
     // machines ask of the month, for the soft run below (empty while none do)
     let running = crate::tasks::works_month(st, C, P, &fi, &K, &mut a, &mut l);
+    // each works' goods, in order: those its coefficients take some of (its recipe's,
+    // and its machines' run goods), and the fuels. Every other good's term in the
+    // works' sums below is nought, which leaves a sum taken in order as it was
+    // (`util::sum_in_order`), and every other good's entry in its rows is nought, as
+    // `Mat::zeros` leaves it: at 300 goods a works takes a handful, and its sums and
+    // rows were each read across all 300, several times a month
+    let goods_of: Vec<Vec<usize>> = (0..NFI)
+        .map(|i| {
+            let row = a.row(i);
+            let mut v: Vec<usize> = (0..G).filter(|&g| row[g] != 0.0).collect();
+            v.extend(fuels.iter().copied());
+            if let Some(r) = running.get(i) {
+                v.extend(r.run.iter().map(|&(g, _)| g));
+            }
+            v.sort_unstable();
+            v.dedup();
+            v
+        })
+        .collect();
+    let sum_of = |i: usize, f: &dyn Fn(usize) -> f64| -> f64 {
+        let mut s = 0.0;
+        for &g in &goods_of[i] {
+            s += f(g);
+        }
+        s
+    };
     // the named output, for the probe's split of the merchants' month by good
     let out: Vec<usize> = fm.iter().map(|&m| C.method_out[m]).collect();
     let p = &st.price;
@@ -694,7 +720,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         .map(|i| crate::content::revenue(&C.method_outputs[fm[i]], |g| p[(ft[i], g)] - crate::carriage::freight_at(st, P, ft[i]) * C.weight[g] * st.dcatch[fc[i]]))
         .collect();
     let nonlabor: Vec<f64> =
-        (0..NFI).map(|i| C.sum_goods(|g| a[(i, g)] * pin[(i, g)]) + h[i] * hunit[i]).collect();
+        (0..NFI).map(|i| sum_of(i, &|g| a[(i, g)] * pin[(i, g)]) + h[i] * hunit[i]).collect();
     let phi_prev: Vec<f64> = fi.iter().map(|&i| st.f_fill[i]).collect();
 
     lap(&mut laps, Step::MonthFirms);
@@ -972,7 +998,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     // ---------------- the asks of every buyer, line by line (ledger.rs)
     let mut req_f = Mat::zeros(NFI, G);
     for i in 0..NFI {
-        for g in 0..G {
+        for &g in &goods_of[i] {
             req_f[(i, g)] = q_des[i] * a[(i, g)];
         }
         let heat_need = q_des[i] * h[i];
@@ -1149,15 +1175,32 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         // short, the machines stand idle in that measure, and nothing else does
         let run = running.get(i).filter(|r| !r.run.is_empty());
         let mut fr = 1.0f64;
+        // (a good not among the works' own counts 1.0, as one whose coefficient is not
+        // above nought does: so 1.0 where any good is not taken, and the least of the
+        // fills of those taken)
         match run {
             None => {
-                for g in 0..G {
-                    fill_in = fill_in.min(if a[(i, g)] > 0.0 { fill[(t, g)] } else { 1.0 });
+                let mut taken = 0;
+                for &g in &goods_of[i] {
+                    if a[(i, g)] > 0.0 {
+                        fill_in = fill_in.min(fill[(t, g)]);
+                        taken += 1;
+                    }
+                }
+                if taken < G {
+                    fill_in = fill_in.min(1.0);
                 }
             }
             Some(r) => {
-                for g in 0..G {
-                    fill_in = fill_in.min(if a[(i, g)] - r.of(g) > 0.0 { fill[(t, g)] } else { 1.0 });
+                let mut taken = 0;
+                for &g in &goods_of[i] {
+                    if a[(i, g)] - r.of(g) > 0.0 {
+                        fill_in = fill_in.min(fill[(t, g)]);
+                        taken += 1;
+                    }
+                }
+                if taken < G {
+                    fill_in = fill_in.min(1.0);
                 }
                 // tasks.own_run (docs/rules/tending.md, "The slumps"): a works whose
                 // machines run on the good it makes runs them on its own making, so
@@ -1168,7 +1211,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         let fill_heat = if h[i] > 0.0 { pairwise_sum_by(NF, |k| hshare[(i, k)] * fill[(t, fuels[k])]) } else { 1.0 };
         let phi = fill_in.min(fill_heat) * run.map_or(1.0, |r| r.output(fr));
         q[i] = q_des[i] * phi;
-        for g in 0..G {
+        for &g in &goods_of[i] {
             use_f[(i, g)] = q[i] * a[(i, g)];
         }
         // the run goods are charged for what the machines used
@@ -1211,9 +1254,8 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
 
     // firms
     let p = &st.price;
-    let pay_in: Vec<f64> = (0..NFI).map(|i| C.sum_goods(|g| use_f[(i, g)] * pin[(i, g)])).collect();
-    let cart_in: Vec<f64> =
-        (0..NFI).map(|i| C.sum_goods(|g| use_f[(i, g)] * (pin[(i, g)] - p[(ft[i], g)]).max(0.0))).collect();
+    let pay_in: Vec<f64> = (0..NFI).map(|i| sum_of(i, &|g| use_f[(i, g)] * pin[(i, g)])).collect();
+    let cart_in: Vec<f64> = (0..NFI).map(|i| sum_of(i, &|g| use_f[(i, g)] * (pin[(i, g)] - p[(ft[i], g)]).max(0.0))).collect();
     let spread = P.merchant_spread;
     // a run's revenue at the town's price, of which the merchant keeps the spread
     let at_price: Vec<f64> = (0..NFI).map(|i| crate::content::revenue(&C.method_outputs[fm[i]], |g| p[(ft[i], g)])).collect();
@@ -1781,7 +1823,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         flow[ex[u]] += Y[u] * crate::content::weight_of_run(C, &C.sector_outputs[sec[u]]);
     }
     for i in 0..NFI {
-        flow[fc[i]] += C.sum_goods(|g| use_f[(i, g)] * C.weight[g]) + q[i] * crate::content::weight_of_run(C, &C.method_outputs[fm[i]]);
+        flow[fc[i]] += sum_of(i, &|g| use_f[(i, g)] * C.weight[g]) + q[i] * crate::content::weight_of_run(C, &C.method_outputs[fm[i]]);
     }
     for c in 0..st.N {
         st.cell_flow[c] += flow[c];
