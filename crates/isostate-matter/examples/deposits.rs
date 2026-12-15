@@ -293,6 +293,7 @@ fn coal(e: &Setup, solves: &[Solve], out: &Path, tag: &str) {
         let g = |k: &str| me.get(k).unwrap_or(f64::NAN);
         let mut t = [0.0; 5];
         let mut by = [0.0; 4];
+        let mut kb = [[0.0; 5]; 4];
         for (r, row) in e.m.rows.iter().enumerate() {
             if row.class != "mine" || v.x[r] <= 0.0 {
                 continue;
@@ -304,6 +305,7 @@ fn coal(e: &Setup, solves: &[Solve], out: &Path, tag: &str) {
                     let q = v.x[r] * row.out_of(row.main) * val;
                     t[band_of(o.depth_m)] += q;
                     by[k] += q;
+                    kb[k][band_of(o.depth_m)] += q;
                 }
             }
         }
@@ -315,6 +317,11 @@ fn coal(e: &Setup, solves: &[Solve], out: &Path, tag: &str) {
             v.year, fmt4(g("coal_hours_chain")), fmt4(g("coal_share_hist")), fmt4(g("coal_share_of_drawn")), fmt4(g("iron_steel_kg")), tot,
             (0..5).map(|b| format!("{:.3}", sh(t[b]))).collect::<Vec<_>>().join(" "), deepest.map_or("none", |b| BAND_NAMES[b]),
             sh(by[0]), sh(by[1]), sh(by[2]), sh(by[3]), if here.is_empty() { String::new() } else { format!("\n      beside: {}", here.join("; ")) });
+        // each rank's coal by band, a share of all the coal drawn
+        let ranks: Vec<String> = (0..4).filter(|&k| by[k] > 0.0).map(|k| format!("{} {}", COALS[k].replace(" field", ""), (0..5).map(|b| format!("{:.3}", sh(kb[k][b]))).collect::<Vec<_>>().join("/"))).collect();
+        if !ranks.is_empty() {
+            println!("      by rank and band: {}", ranks.join("; "));
+        }
         let _ = writeln!(csv, "{},{},{},{},{},{},{},{},{},{},{},{}", v.year, g("coal_hours_chain"), g("coal_share_hist"), g("coal_share_of_drawn"), g("iron_steel_kg"), tot,
             (0..5).map(|b| format!("{}", sh(t[b]))).collect::<Vec<_>>().join(","), deepest.map_or(-1, |b| b as i64), sh(by[0]), sh(by[1]), sh(by[2]), sh(by[3]));
     }
