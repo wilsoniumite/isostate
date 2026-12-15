@@ -35,7 +35,13 @@ use super::GlobeParams;
 /// the pure-Rust `libm`'s (`isostate_globe::m`) and no longer the system's,
 /// so that a planet is the same to the byte on Windows, Linux and the Mac;
 /// every planet's bytes moved, its settings did not.
-pub const FORMAT: u32 = 2;
+///
+/// 3 (15 December 2026): an `Area` carries each node's depth to the top of
+/// its coal and iron and what of them shows at the surface (`coal_top_m`,
+/// `coal_shown`; prospecting's stage 1, docs/designs/prospecting.md). The
+/// planet and its ground are as they were, to the bit: only what is handed
+/// over grew, so `FORMAT_SINCE` stays where it was.
+pub const FORMAT: u32 = 3;
 
 // ------------------------------------------------------------------ what is kept
 
@@ -100,6 +106,15 @@ pub struct Area {
     /// Coal and iron within 300 m, 0 to 255 as the planet's columns grade them.
     pub coal: Vec<f32>,
     pub iron: Vec<f32>,
+    /// Coal's and iron's depth below the ground to the top of the first layer
+    /// holding them within 300 m, m, the least over the node's points that
+    /// hold any (infinite where none does); and the part of `coal` and `iron`
+    /// that shows at the surface, 0 to theirs (`Flat::top_m`, `Flat::shown`;
+    /// prospecting's stage 1, `prospect::Deposits`).
+    pub coal_top_m: Vec<f32>,
+    pub iron_top_m: Vec<f32>,
+    pub coal_shown: Vec<f32>,
+    pub iron_shown: Vec<f32>,
     /// Where each node's water goes, or `NONE` (`end` says why: a closed lake
     /// or basin, the frontier).
     pub rcv: Vec<u32>,
@@ -180,6 +195,8 @@ impl Area {
         }
         let coal = f.riches.iter().map(|r| r[0]).collect();
         let iron = f.riches.iter().map(|r| r[1]).collect();
+        let (coal_top_m, iron_top_m) = (f.top_m.iter().map(|r| r[0]).collect(), f.top_m.iter().map(|r| r[1]).collect());
+        let (coal_shown, iron_shown) = (f.shown.iter().map(|r| r[0]).collect(), f.shown.iter().map(|r| r[1]).collect());
         Area {
             w: cw,
             h: ch,
@@ -191,6 +208,10 @@ impl Area {
             rock: f.core_rock.clone(),
             coal,
             iron,
+            coal_top_m,
+            iron_top_m,
+            coal_shown,
+            iron_shown,
             rcv: f.rcv.clone(),
             end: f.end.clone(),
             order: f.order.clone(),
@@ -967,6 +988,10 @@ pub fn to_bytes(a: &Area) -> Vec<u8> {
     o.bytes(&a.rock);
     o.f32s(&a.coal);
     o.f32s(&a.iron);
+    o.f32s(&a.coal_top_m);
+    o.f32s(&a.iron_top_m);
+    o.f32s(&a.coal_shown);
+    o.f32s(&a.iron_shown);
     o.u32s(&a.rcv);
     o.bytes(&a.end);
     o.u32s(&a.order);
@@ -1020,6 +1045,7 @@ pub fn from_bytes(b: &[u8]) -> Option<Area> {
     let (ground_m, laid_m, ice_m) = (i.f32s()?, i.f32s()?, i.f32s()?);
     let rock = i.bytes()?;
     let (coal, iron) = (i.f32s()?, i.f32s()?);
+    let (coal_top_m, iron_top_m, coal_shown, iron_shown) = (i.f32s()?, i.f32s()?, i.f32s()?, i.f32s()?);
     let rcv = i.u32s()?;
     let end = i.bytes()?;
     let order = i.u32s()?;
@@ -1057,6 +1083,10 @@ pub fn from_bytes(b: &[u8]) -> Option<Area> {
         rock,
         coal,
         iron,
+        coal_top_m,
+        iron_top_m,
+        coal_shown,
+        iron_shown,
         rcv,
         end,
         order,
@@ -1079,7 +1109,7 @@ pub fn from_bytes(b: &[u8]) -> Option<Area> {
     };
     // every array the length its grid says
     let (n, cells) = (a.fw() * a.fh(), w * h);
-    let nodes_ok = [a.sea.len(), a.ground_m.len(), a.laid_m.len(), a.ice_m.len(), a.rock.len(), a.coal.len(), a.iron.len(), a.rcv.len(), a.end.len(), a.surface_m.len(), a.q.len(), a.area_km2.len(), a.lake.len()].iter().all(|&l| l == n);
+    let nodes_ok = [a.sea.len(), a.ground_m.len(), a.laid_m.len(), a.ice_m.len(), a.rock.len(), a.coal.len(), a.iron.len(), a.coal_top_m.len(), a.iron_top_m.len(), a.coal_shown.len(), a.iron_shown.len(), a.rcv.len(), a.end.len(), a.surface_m.len(), a.q.len(), a.area_km2.len(), a.lake.len()].iter().all(|&l| l == n);
     let cells_ok = [a.months.temp_c.len(), a.months.rain_mm.len(), a.months.runoff_mm.len(), a.months.koppen.len(), a.months.lat_deg.len()].iter().all(|&l| l == cells);
     (nodes_ok && cells_ok && a.map_rgb.len() == map_w * map_h * 3).then_some(a)
 }

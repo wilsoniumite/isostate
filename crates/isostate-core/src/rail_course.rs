@@ -79,6 +79,12 @@ pub struct WaysParams {
     /// prices of `railways::build_cost` (docs/rules/rail-course.md, "The
     /// route"). Acts only where `rail_course` acts.
     pub rail_route: bool,
+    /// The railway's course goes round standing water within its grade: a
+    /// railway is never ferried, so the water it refuses does not free its
+    /// levels from the grade's climb to the link's far point, as a ferry's
+    /// crossing frees a road's (docs/rules/rail-course.md, "Round the
+    /// water"). Read by no rule; only the rail log moves.
+    pub rail_round_water: bool,
 }
 
 /// No switch of its own for the Rules tab and nothing fixed at the start, as
@@ -88,7 +94,7 @@ impl crate::params::Rule for WaysParams {}
 impl Default for WaysParams {
     /// Off.
     fn default() -> WaysParams {
-        WaysParams { rail_course: false, rail_radius: false, rail_bank_price: false, rail_route: false }
+        WaysParams { rail_course: false, rail_radius: false, rail_bank_price: false, rail_route: false, rail_round_water: false }
     }
 }
 
@@ -96,7 +102,7 @@ impl WaysParams {
     /// The game's: the railway's course laid and kept, which the viewer
     /// draws (roads stage 5c, 11 December 2026).
     pub fn game() -> WaysParams {
-        WaysParams { rail_course: true, rail_radius: false, rail_bank_price: false, rail_route: false }
+        WaysParams { rail_course: true, rail_radius: false, rail_bank_price: false, rail_route: false, rail_round_water: false }
     }
 }
 
@@ -787,7 +793,7 @@ fn window(src: &[f32], r: i32) -> (Vec<f32>, Vec<i32>) {
 /// which must be placed and levelled, found in `year` and kept (turning no
 /// more sharply than `radius`, metres, where given), its formation
 /// kept for the railways that follow, and its quantities read from it.
-fn lay_link(st: &mut State, l: usize, year: i16, lp: f32, radius: Option<f32>, bank: Option<Bank>) {
+fn lay_link(st: &mut State, l: usize, year: i16, lp: f32, radius: Option<f32>, bank: Option<Bank>, round_water: bool) {
     let (w, h) = (st.world.W, st.world.H);
     let (c, m) = (l / 4, crate::traffic::other_end(w, h, l / 4, l % 4).expect("a link on the map"));
     let (a, b) = (CourseBook::at(st.rc.point[c]), CourseBook::at(st.rc.point[m]));
@@ -796,6 +802,7 @@ fn lay_link(st: &mut State, l: usize, year: i16, lp: f32, radius: Option<f32>, b
     let mut fd = priced(st, a, b, [c, m], lp, false);
     fd.ends = Some([ka, kb]);
     fd.card.radius = radius;
+    fd.card.round_water = round_water;
     if let Some(bk) = &bank {
         bk.price(&mut fd, a, b);
     }
@@ -1028,7 +1035,7 @@ pub fn promoted(st: &mut State, C: &Content, P: &Params, way: u8, year: i64) {
             continue;
         }
         let bank = P.ways.rail_bank_price.then(|| Bank::of(st, P, l, year));
-        lay_link(st, l, y16, lp, P.ways.rail_radius.then_some(RADIUS_M), bank);
+        lay_link(st, l, y16, lp, P.ways.rail_radius.then_some(RADIUS_M), bank, P.ways.rail_round_water);
         if check {
             route_check(st, P, l, year, lp);
         }
