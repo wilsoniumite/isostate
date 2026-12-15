@@ -245,6 +245,17 @@ pub struct Flat {
     /// Node: each of `Rich::ALL` within a mine's reach (`NEAR_M`, oil and gas
     /// `DRILL_M`), 0 to 255 as the column's amounts, the mean over the node.
     pub riches: Vec<[f32; 9]>,
+    /// Node: for each of `Rich::ALL`, the depth below the ground to the top
+    /// of the first layer holding it within reach, m: the least over the
+    /// node's sixteen points that hold any, so where the deposit under the
+    /// node begins. Infinite where no point holds any (prospecting's stage 1,
+    /// docs/designs/prospecting.md).
+    pub top_m: Vec<[f32; 9]>,
+    /// Node: for each, the part of `riches` read at points where it shows
+    /// (its first layer is the one at the worn rock surface, under `SHOW_M`
+    /// of loose cover or less): from 0, where nothing shows, to `riches`,
+    /// where every point holding it shows.
+    pub shown: Vec<[f32; 9]>,
     /// Node: where its water goes (a node), or `NONE` (the sea, a closed
     /// lake, a basin's lowest point, the frame's edge: `end` says which).
     pub rcv: Vec<u32>,
@@ -341,17 +352,47 @@ fn key(x: f64) -> u64 {
     if b >> 63 == 1 { !b } else { b | (1 << 63) }
 }
 
+/// The most loose cover through which a deposit at the worn rock surface
+/// shows, m: a stream's bank, a ditch or a well dug by hand bares the rock
+/// under a few metres (docs/designs/prospecting.md, "What shows at the
+/// surface"). One number chosen by hand; prospecting's stage 0 read 2, 5 and
+/// 10 m, and the share of coal concealed moved by 3 points at most between
+/// them on any planet, so 5 stands.
+pub const SHOW_M: f32 = 5.0;
+
+/// What one reading of a planet's cell's column gives of each of `Rich::ALL`
+/// within reach of its worn surface (`cell_riches`).
+#[derive(Clone, Copy)]
+struct Reading {
+    /// The most in any layer reaching within reach, 0 to 255, as `Worn::within` reads it.
+    riches: [u8; 9],
+    /// The depth below the ground of the top of the first layer holding it
+    /// within reach, m: the loose cover and the rock above that layer.
+    /// Infinite where none holds any.
+    top_m: [f32; 9],
+    /// That first layer is the one at the worn rock surface, and the loose
+    /// cover over it is `SHOW_M` or less: it shows.
+    shows: [bool; 9],
+}
+
+const NO_READING: Reading = Reading { riches: [0; 9], top_m: [f32::INFINITY; 9], shows: [false; 9] };
+
 /// The riches of a planet's cell within reach of its worn surface, as
-/// `Worn::within` reads them, all nine from one reading of its column.
-fn cell_riches(strat: &Strat, w: &Worn, c: usize) -> [u8; 9] {
+/// `Worn::within` reads them, all nine from one reading of its column, with
+/// the depth to each one's top and whether it shows (prospecting's stage 1).
+fn cell_riches(strat: &Strat, w: &Worn, c: usize) -> Reading {
     let st = strat.stack(w.grid.centre(c));
     let depth = w.worn_m[c];
     let laid = w.laid_m[c].max(0.0);
-    let mut out = [0u8; 9];
+    let mut out = NO_READING;
     for (k, &r) in Rich::ALL.iter().enumerate() {
         let reach = if matches!(r, Rich::Oil | Rich::Gas) { DRILL_M } else { NEAR_M } as f32 - laid;
         if reach > 0.0 {
-            out[k] = st.within(depth, r, reach);
+            out.riches[k] = st.within(depth, r, reach);
+            if let Some((top, surface)) = st.first(depth, r, reach) {
+                out.top_m[k] = laid + (top - depth);
+                out.shows[k] = surface && laid <= SHOW_M;
+            }
         }
     }
     out
@@ -509,7 +550,8 @@ pub fn hand_over_by(p: &Planet, w: &Worn, a: &Area, frame: &Frame, rules: Rules)
     globe_cells.par_sort_unstable();
     globe_cells.dedup();
     let strat = Strat::new(p);
-    let globe_riches: Vec<[u8; 9]> = globe_cells.par_iter().map(|&c| if w.sea[c as usize] { [0; 9] } else { cell_riches(&strat, w, c as usize) }).collect();
+    let readings: Vec<Reading> = globe_cells.par_iter().map(|&c| if w.sea[c as usize] { NO_READING } else { cell_riches(&strat, w, c as usize) }).collect();
+    let globe_riches: Vec<[u8; 9]> = readings.iter().map(|r| r.riches).collect();
     let riches: Vec<[f32; 9]> = sub
         .par_iter()
         .map(|s| {
@@ -523,6 +565,26 @@ pub fn hand_over_by(p: &Planet, w: &Worn, a: &Area, frame: &Frame, rules: Rules)
             sum.map(|v| v / (S * S) as f32)
         })
         .collect();
+    // and each rich's depth to its top and what of it shows, from the same points
+    let (top_m, shown): (Vec<[f32; 9]>, Vec<[f32; 9]>) = sub
+        .par_iter()
+        .map(|s| {
+            let (mut top, mut sum) = ([f32::INFINITY; 9], [0f32; 9]);
+            for &c in s {
+                let g = &readings[globe_cells.binary_search(&c).unwrap()];
+                for r in 0..9 {
+                    if g.riches[r] > 0 {
+                        top[r] = top[r].min(g.top_m[r]);
+                        if g.shows[r] {
+                            sum[r] += g.riches[r] as f32;
+                        }
+                    }
+                }
+            }
+            (top, sum.map(|v| v / (S * S) as f32))
+        })
+        .unzip();
+    drop(readings);
     times.push(("riches".to_string(), tr.elapsed().as_secs_f64()));
 
     // a lake's necks (stage 5a3, on smooth ground): where a lake narrows to a
@@ -1441,6 +1503,8 @@ pub fn hand_over_by(p: &Planet, w: &Worn, a: &Area, frame: &Frame, rules: Rules)
         rock,
         core_rock,
         riches,
+        top_m,
+        shown,
         rcv,
         end,
         order,

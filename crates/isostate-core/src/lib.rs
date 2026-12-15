@@ -98,6 +98,7 @@ pub mod people;
 pub mod peopling;
 pub mod ports;
 pub mod prices;
+pub mod prospect;
 pub mod purse;
 pub mod rail;
 pub mod rail_course;
