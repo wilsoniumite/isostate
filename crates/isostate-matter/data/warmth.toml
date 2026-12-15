@@ -1,0 +1,806 @@
+# Warmth (docs/designs/matter-warmth.md), read by src/warmth.rs under `p.era.warmth`: a home warmed and its food
+# cooked on its own hearth, each kind of hearth from the year sources give it in Britain; warmth's level read from
+# the winter (heating degree-days from the Central England Temperature), the floor kept warm and the temperature
+# inside; and firewood cut from the region's woods.
+#
+# Every number has a source opened on 15 December 2026, named on its line by `source` (an id of a [[source]]
+# below) with the page, table or passage read (`at`), or is marked status = "estimated" with `why`. An estimate
+# gives its range (`low`, `high`) and the value it is run at (`run`, the middle of the range unless `why` says
+# otherwise), and `least` says which end of the range burns the least fuel ("low", "high", or "none" where the
+# number moves which fuel is burnt or what a hearth costs, not how much heat is asked for or lost); `p.era.warmth_end`
+# -1 runs every estimate at that end, 1 at the other, 0 at `run`. A read number with a range (`low`, `high`, `run`)
+# was read as a range. Nothing here was taken from memory.
+#
+# The rulers this piece is set against are Warde 2007 (`warde-2007`: energy a head in England and Wales, coal's share)
+# and the EIA's table of 1635 to 1945 (`eia-us-1635-1945`: wood's and coal's shares of fuels in the United States),
+# in data/rulers.toml. Neither gives any number here, nor does any book that frames the question and is not open.
+#
+# Units as the sources give them (degrees Celsius, per cent, pounds, years, kilograms), turned into matter's (MJ,
+# hours, kg, hectares) by src/warmth.rs with the factors written there.
+
+# ------------------------------------------------------------------------------------------ sources
+
+[[source]]
+id = "hadcet"
+author = "Met Office Hadley Centre (Manley 1974; Parker, Legg and Folland 1992; Parker and Horton 2005)"
+title = "HadCET: mean Central England Temperature, monthly, 1659 on (meantemp_monthly_totals.txt)"
+year = "read 2026"
+place = "Exeter: Met Office; Open Government Licence"
+url = "https://www.metoffice.gov.uk/hadobs/hadcet/data/meantemp_monthly_totals.txt"
+read = "2026-12-15"
+
+[[source]]
+id = "beis-ltm-2022"
+author = "Department for Business, Energy and Industrial Strategy (K. Harris)"
+title = "Long-term mean temperatures 1991-2020 (Energy Trends special article)"
+year = "2022"
+place = "London: BEIS, 31 March 2022; Open Government Licence"
+url = "https://assets.publishing.service.gov.uk/media/624462cf8fa8f5277b365af6/Long-term_mean_temperatures_1991-2020.pdf"
+read = "2026-12-15"
+
+[[source]]
+id = "fact-file-2013"
+author = "J. Palmer and I. Cooper, Cambridge Architectural Research, for the Department of Energy and Climate Change"
+title = "United Kingdom housing energy fact file 2013"
+year = "2013"
+place = "London: DECC; Open Government Licence"
+url = "https://assets.publishing.service.gov.uk/government/uploads/system/uploads/attachment_data/file/345141/uk_housing_fact_file_2013.pdf"
+read = "2026-12-15"
+
+[[source]]
+id = "rumford-chimney"
+author = "Benjamin Thompson, Count Rumford"
+title = "Of Chimney Fire-places, with Proposals for improving them to save Fuel (Essay IV of Essays, Political, Economical, and Philosophical)"
+year = "1796"
+place = "London: T. Cadell jun. and W. Davies; out of copyright, transcribed with the original pages at rumford.com"
+url = "https://rumford.com/chimneyfireplaces1.html"
+read = "2026-12-15"
+
+[[source]]
+id = "rumford-fuel"
+author = "Benjamin Thompson, Count Rumford"
+title = "Of the Management of Fire and the Economy of Fuel, in The Complete Works of Count Rumford, vol. IV"
+year = "1875"
+place = "London: Macmillan, for the American Academy of Arts and Sciences; out of copyright, scanned at the Internet Archive (completeworkspub04rumfuoft); read in its OCR text"
+url = "https://archive.org/details/completeworkspub04rumfuoft"
+read = "2026-12-15"
+
+[[source]]
+id = "franklin-1744"
+author = "Benjamin Franklin"
+title = "An Account of the New-Invented Pennsylvanian Fire-Places (1744), in The Complete Works of Benjamin Franklin, vol. II"
+year = "1806"
+place = "London: Longman, Hurst, Rees and Orme; out of copyright, transcribed at biblioteca.scriptorium.ro"
+url = "https://biblioteca.scriptorium.ro/franklin/the_complete/volume_ii/letters/an_account"
+read = "2026-12-15"
+
+[[source]]
+id = "usda-fb-1889"
+author = "A. H. Senner and T. A. H. Miller, United States Department of Agriculture"
+title = "Fireplaces and Chimneys (Farmers' Bulletin No. 1889)"
+year = "1941"
+place = "Washington: Government Printing Office, December 1941; public domain, Project Gutenberg 48378"
+url = "https://www.gutenberg.org/ebooks/48378"
+read = "2026-12-15"
+
+[[source]]
+id = "usda-fb-1912"
+author = "United States Department of Agriculture"
+title = "Wood fuel (Farmers' Bulletin No. 1912)"
+year = "1942"
+place = "Washington: Government Printing Office, July 1942; public domain, reprinted in full by the Small Farmer's Journal"
+url = "https://smallfarmersjournal.com/firewood/"
+read = "2026-12-15"
+
+[[source]]
+id = "graves-1910"
+author = "H. S. Graves and E. A. Ziegler, United States Forest Service"
+title = "The Woodsman's Handbook, revised and enlarged (Bulletin 36)"
+year = "1910"
+place = "Washington: Government Printing Office; public domain, scanned at the Internet Archive (woodsmanshandboo36grav_1)"
+url = "https://archive.org/details/woodsmanshandboo36grav_1"
+read = "2026-12-15"
+
+[[source]]
+id = "brown-1847"
+author = "James Brown"
+title = "The Forester: being plain and practical directions for the planting, rearing, and general management of forest trees"
+year = "1847"
+place = "Edinburgh and London: Blackwood; out of copyright, scanned at the Internet Archive (foresterorpracti00brow)"
+url = "https://archive.org/details/foresterorpracti00brow"
+read = "2026-12-15"
+
+[[source]]
+id = "wikipedia-kitchen-stove"
+author = "Wikipedia"
+title = "Kitchen stove (Rumford's range in the 1790s; the range a fixture of middle-class kitchens by the 1850s; Sharp's gas stove 1826; gas cookers a commercial success in England in the 1880s; Curle Smith's practical electric stove 1905)"
+year = "read 2026"
+place = "CC BY-SA"
+url = "https://en.wikipedia.org/wiki/Kitchen_stove"
+read = "2026-12-15"
+
+[[source]]
+id = "wikipedia-fireplace"
+author = "Wikipedia"
+title = "Fireplace (in 1678 Prince Rupert raised the grate of the fireplace, improving its draught)"
+year = "read 2026"
+place = "CC BY-SA"
+url = "https://en.wikipedia.org/wiki/Fireplace"
+read = "2026-12-15"
+
+[[source]]
+id = "wikipedia-arnott"
+author = "Wikipedia"
+title = "Neil Arnott (the Arnott stove; his treatise on warming and ventilating, 1838)"
+year = "read 2026"
+place = "CC BY-SA"
+url = "https://en.wikipedia.org/wiki/Neil_Arnott"
+read = "2026-12-15"
+
+[[source]]
+id = "wikipedia-franklin-stove"
+author = "Wikipedia"
+title = "Franklin stove (designed in 1742; it sold poorly)"
+year = "read 2026"
+place = "CC BY-SA"
+url = "https://en.wikipedia.org/wiki/Franklin_stove"
+read = "2026-12-15"
+
+[[source]]
+id = "wikipedia-central-heating"
+author = "Wikipedia"
+title = "Central heating (Perkins's hot-water heating in London in the 1830s; San Galli's radiator, 1855-57; cast-iron radiators widespread by the end of the nineteenth century)"
+year = "read 2026"
+place = "CC BY-SA"
+url = "https://en.wikipedia.org/wiki/Central_heating"
+read = "2026-12-15"
+
+[[source]]
+id = "wikipedia-gas-heater"
+author = "Wikipedia"
+title = "Gas heater (from 1881 the burner's flame heated a structure of asbestos: the radiant gas fire)"
+year = "read 2026"
+place = "CC BY-SA"
+url = "https://en.wikipedia.org/wiki/Gas_heater"
+read = "2026-12-15"
+
+[[source]]
+id = "science-museum-belling"
+author = "Science Museum Group collection"
+title = "Belling electric fire, 1913 (object co48748: the first Belling fire to go into production)"
+year = "read 2026"
+place = "London: Science Museum Group; the record is open to read"
+url = "https://collection.sciencemuseumgroup.org.uk/objects/co48748/belling-electric-fire-1913-electric-fire"
+read = "2026-12-15"
+
+# ------------------------------------------------------------------------------------------ warmth's level
+#
+# Warmth's demand a head in a year is the floor kept warm a head times the year's heating degree-days at the base
+# (the temperature inside less the free gains), over a thousand: in square metres kept warm through a thousand
+# degree-days. The floor kept warm is the basket's floor a head (needs.rs, history.rs: shelter's floor, left alone)
+# times the share of it a household warms: all of it where a home has central heating, `room_share` of it where it
+# has not. The temperature inside is the fact file's for centrally heated homes from 1970 (the floor kept warm is
+# then the whole home), held before 1970 at `t_inside_early`, and held after 2011 at its 2000s mean.
+
+[[n]]
+key = "room_share"
+unit = "share of the floor warmed in a home without central heating"
+status = "estimated"
+low = 0.3
+high = 0.6
+run = 0.5
+least = "low"
+why = "the fact file (p. 46) says a centrally heated home uses about twice the energy for heating of the same home heated in its living room alone; read as half the floor warmed, the range for homes of one to three rooms heated by one fire"
+
+[[n]]
+key = "t_inside_early"
+unit = "C, the warmed floor's mean temperature through the winter, before 1970"
+status = "estimated"
+low = 10.0
+high = 16.0
+run = 13.0
+least = "low"
+why = "no series before 1970 was found; the fact file's centrally heated homes stood at 13.7 C in 1970 (Table 6o) and its homes without central heating at 11.2 C; a room by an open fire is taken in the same span, wide because nothing older was read"
+
+[[n]]
+key = "free_gain_k"
+unit = "K, the rise above the outside that people, lamps, cooking and sun give a home unheated"
+status = "estimated"
+low = 0.0
+high = 3.0
+run = 1.5
+least = "high"
+why = "not read; the government counts degree-days at a base of 15.5 C (beis-ltm-2022, p. 2) for homes held near 18 C (fact-file-2013, Table 6o), which suggests about 3 K in a modern home; nought is the other end"
+
+[[n]]
+key = "daily_over_monthly"
+unit = "heating degree-days counted day by day over those counted from a month's mean"
+source = "beis-ltm-2022"
+at = "p. 2 (2,176 degree-days for 1981-2010 and 2,061 for 1991-2020, day by day at 15.5 C) against p. 1, Table 1 (the same stations' monthly means, which give 2,085 and 1,964 counted month by month: 1.044 and 1.049)"
+low = 1.044
+high = 1.049
+run = 1.047
+least = "none"
+
+[inside]
+# the fact file's Table 6o (p. 136), "Average winter external temperature and internal temperatures", the column
+# for centrally heated homes (with electric storage heaters), 1970 to 2011, C: modelled by BREHOMES and the
+# Cambridge Housing Model from DUKES, not monitored (p. 58)
+source = "fact-file-2013"
+at = "Table 6o, p. 136, centrally heated homes"
+first_year = 1970
+c = [13.7, 14.4, 14.2, 14.0, 14.7, 14.2, 13.6, 14.6, 14.7, 13.9,
+     14.4, 13.8, 14.5, 14.9, 14.4, 14.1, 14.8, 14.5, 15.5, 15.8,
+     16.7, 15.9, 16.0, 16.3, 17.0, 16.6, 16.6, 17.6, 18.1, 17.8,
+     18.0, 17.8, 18.6, 17.9, 18.4, 18.8, 18.1, 17.7, 17.3, 17.2,
+     16.9, 17.7]
+
+# the share of homes with central heating (excluding electric storage heaters), fact file p. 46
+[[central]]
+year = 1950
+status = "estimated"
+low = 0.0
+high = 0.1
+run = 0.05
+least = "low"
+why = "no figure before 1970 was read; Wikipedia's Central heating says radiators spread from the late nineteenth century, the fact file that in 1970 only a quarter of homes had it"
+
+[[central]]
+year = 1970
+low = 0.25
+high = 0.25
+run = 0.25
+source = "fact-file-2013"
+at = "p. 46: in 1970 just a quarter of homes had central heating"
+
+[[central]]
+year = 1990
+low = 0.70
+high = 0.75
+run = 0.725
+source = "fact-file-2013"
+at = "p. 46: by 1990 nearly three-quarters"
+
+[[central]]
+year = 2000
+low = 0.8
+high = 0.8
+run = 0.8
+source = "fact-file-2013"
+at = "p. 46: by the turn of the century four out of five homes"
+
+[[central]]
+year = 2011
+low = 0.9
+high = 0.9
+run = 0.9
+source = "fact-file-2013"
+at = "p. 46: by 2011 only 10 per cent of the stock had yet to install it"
+
+[[central]]
+year = 2050
+status = "estimated"
+low = 0.9
+high = 1.0
+run = 0.95
+least = "low"
+why = "not measured; between 2011's nine in ten and every home"
+
+# ------------------------------------------------------------------------------------------ the hearths
+#
+# A hearth's efficiency is the heat it gives the room (or the pot) over the heat of the fuel it burns at the fuel's
+# heating value (matter's own, `history::heating_value`). Where no source gives it by fuel, one number serves every
+# fuel the hearth burns.
+
+[[n]]
+key = "eff_open"
+unit = "room heat over fuel heat, an open fire on a hearth or in a common grate"
+status = "estimated"
+low = 0.067
+high = 0.167
+run = 0.117
+least = "high"
+why = "bounded by what was read, not read itself: Franklin (franklin-1744) says five-sixths at least of a common chimney's heat is wasted (at most 1/6); Rumford's fireplace gives the room its radiant heat, a fifth to a quarter of the fire's (rumford-chimney, p. 321), and saves more than half and often two thirds of the fuel of the old one (pp. 308-309), so the old one gave a third to a half of that (0.067 to 0.125); the run is the range's middle"
+
+[[n]]
+key = "eff_rumford"
+unit = "room heat over fuel heat, Rumford's fireplace"
+source = "rumford-chimney"
+at = "p. 321: the heat that goes off with the smoke, vapour and heated air is perhaps three or four times the radiant heat, and the whole of it escapes by the chimney: the room has the radiant heat, a fourth to a fifth of the fire's"
+low = 0.20
+high = 0.25
+run = 0.225
+least = "high"
+
+[[n]]
+key = "eff_stove"
+unit = "room heat over fuel heat, a closed cast-iron stove"
+status = "estimated"
+low = 0.20
+high = 0.50
+run = 0.35
+least = "high"
+why = "from ratios read, not an efficiency read: a fireplace is about a third as efficient as a good stove (usda-fb-1889, Fireplaces: characteristics), and Franklin's fire-place spends two thirds less fuel than a common chimney (franklin-1744): three times eff_open's range, 0.20 to 0.50. The other bulletin's 'nearly 10 times as much wood as a stove' (usda-fb-1912) would put a stove past one, and is not used"
+
+[[n]]
+key = "eff_gas_fire"
+unit = "room heat over fuel heat, a radiant gas fire"
+status = "estimated"
+low = 0.35
+high = 0.65
+run = 0.5
+least = "high"
+why = "no open source giving it was found in this sitting; a flue takes part of the heat as a chimney does, and a gas fire burns cleaner than coal on a grate; the range is wide for that"
+
+[[n]]
+key = "eff_electric_fire"
+unit = "room heat over electricity, an electric fire"
+status = "estimated"
+low = 1.0
+high = 1.0
+run = 1.0
+least = "none"
+why = "physics, not read: a resistance turns all the electricity it takes into heat in the room, and it has no flue"
+
+[[n]]
+key = "eff_boiler_1970"
+unit = "heat delivered over fuel, a boiler of central heating as the stock stood in 1970"
+source = "fact-file-2013"
+at = "p. 47: average boiler efficiency (heating energy output over delivered energy input) 49 per cent in 1970"
+low = 0.49
+high = 0.49
+run = 0.49
+least = "high"
+
+[[n]]
+key = "eff_boiler_2011"
+unit = "heat delivered over fuel, a boiler of central heating as the stock stood in 2011"
+source = "fact-file-2013"
+at = "p. 47: 82.5 per cent in 2011"
+low = 0.825
+high = 0.825
+run = 0.825
+least = "high"
+
+[[n]]
+key = "pot_open_over_closed"
+unit = "fuel to boil the same over an open fire over that on a closed fireplace"
+source = "rumford-fuel"
+at = "pp. 8-10: the Military Academy's boiler, two hours' boiling, about 13 3/4 lb of wood on its own fireplace and 62 lb over an open fire (4.5); p. 11: a sauce-pan over an open fire 'nearly five times as much fuel'"
+low = 4.5
+high = 5.0
+run = 4.75
+least = "low"
+
+[[n]]
+key = "eff_pot_range"
+unit = "heat to the pot over fuel heat, a closed range or a fixed fireplace under the pot"
+status = "estimated"
+low = 0.15
+high = 0.35
+run = 0.25
+least = "high"
+why = "Rumford measured fuel, not heat to the pot, and his boiler's measure of water is not in the OCR text read; the range is wide for that. The open fire's efficiency to the pot is this over pot_open_over_closed"
+
+[[n]]
+key = "eff_pot_gas"
+unit = "heat to the pot over fuel heat, a gas cooker"
+status = "estimated"
+low = 0.25
+high = 0.5
+run = 0.375
+least = "high"
+why = "no open source giving it was found in this sitting"
+
+[[n]]
+key = "eff_pot_electric"
+unit = "heat to the pot over electricity, an electric cooker"
+status = "estimated"
+low = 0.5
+high = 0.8
+run = 0.65
+least = "high"
+why = "no open source giving it was found in this sitting; a plate's heat goes partly to the air and the cooker's body"
+
+# What each hearth is made of, over its life: kilograms of its material, the years it lasts and the heat it gives a
+# year (room or pot). None was read: every one is estimated, and moves what a hearth costs, not the fuel it burns.
+
+[[n]]
+key = "hearth_heat_mj_a_year"
+unit = "MJ a year, the heat a household's hearth gives a room or a pot"
+status = "estimated"
+low = 2000.0
+high = 10000.0
+run = 6000.0
+least = "none"
+why = "not read; a household of five with 4 m2 a head kept warm at matter's own heat loss is about this; the same for every hearth"
+
+[[n]]
+key = "boiler_heat_mj_a_year"
+unit = "MJ a year, the heat a boiler gives a whole home"
+status = "estimated"
+low = 10000.0
+high = 40000.0
+run = 25000.0
+least = "none"
+why = "not read; a whole home warmed is several times one room"
+
+[[hearth]]
+key = ""
+name = "an open hearth"
+gives = "room"
+fuels = ["wood", "peat"]
+eff = "eff_open"
+material = ""
+kg = [0.0, 0.0, 0.0]
+life = [1.0, 1.0, 1.0]
+status = "estimated"
+why = "the oldest hearth, wood or peat on the floor of the chimney; it has no date, and its stone or brick is the house's"
+
+[[hearth]]
+key = "hearth_grate"
+name = "an iron grate"
+gives = "room"
+fuels = ["coal", "wood", "peat", "charcoal"]
+eff = "eff_open"
+material = "cast_iron"
+kg = [10.0, 30.0, 20.0]
+life = [10.0, 30.0, 20.0]
+year = 1678
+source = "wikipedia-fireplace"
+at = "Prince Rupert raised the grate of the fireplace in 1678; coal burns in a raised grate, not on a flat hearth"
+status = "estimated"
+why = "the grate's mass and life are not read"
+
+[[hearth]]
+key = "hearth_rumford"
+name = "Rumford's fireplace"
+gives = "room"
+fuels = ["coal", "wood", "peat"]
+eff = "eff_rumford"
+material = "brickwork_lime"
+kg = [100.0, 300.0, 200.0]
+life = [30.0, 60.0, 45.0]
+year = 1796
+source = "rumford-chimney"
+at = "the essay's own year, 1796"
+status = "estimated"
+why = "the brick of the narrowed throat and splayed covings, its mass and life not read"
+
+[[hearth]]
+key = "hearth_stove"
+name = "a cast-iron stove"
+gives = "room"
+fuels = ["coal", "wood", "peat", "charcoal"]
+eff = "eff_stove"
+material = "cast_iron"
+kg = [50.0, 150.0, 100.0]
+life = [15.0, 35.0, 25.0]
+year = 1838
+source = "wikipedia-arnott"
+at = "the Arnott stove, with his treatise on warming and ventilating of 1838"
+status = "estimated"
+why = "the year is Arnott's treatise's, not the stove's own, which the page does not date; Franklin's stove of 1742 (wikipedia-franklin-stove) was American and sold poorly, so Britain's is taken from Arnott. Mass and life not read"
+
+[[hearth]]
+key = "hearth_central"
+name = "central heating, a boiler and radiators"
+gives = "room"
+fuels = ["coal", "gas", "oil"]
+eff = "eff_boiler_1970"
+material = "cast_iron"
+kg = [150.0, 400.0, 250.0]
+life = [15.0, 40.0, 25.0]
+year = 1855
+source = "wikipedia-central-heating"
+at = "San Galli's radiator, 1855-57; Perkins's hot water in London in the 1830s"
+status = "estimated"
+why = "the boiler's and radiators' iron and life are not read; the heat is a whole home's (boiler_heat_mj_a_year)"
+
+[[hearth]]
+key = "hearth_condensing"
+name = "central heating, a boiler of today"
+gives = "room"
+fuels = ["gas", "oil"]
+eff = "eff_boiler_2011"
+material = "steel_025"
+kg = [100.0, 300.0, 200.0]
+life = [10.0, 25.0, 15.0]
+year = 2005
+source = "fact-file-2013"
+at = "p. 48: condensing boilers, required of new gas boilers by the regulation of 2005"
+status = "estimated"
+why = "mass and life not read; the fact file notes modern boilers last less long than old ones (p. 47)"
+
+[[hearth]]
+key = "hearth_gas_fire"
+name = "a gas fire"
+gives = "room"
+fuels = ["gas"]
+eff = "eff_gas_fire"
+material = "cast_iron"
+kg = [10.0, 30.0, 20.0]
+life = [10.0, 25.0, 15.0]
+year = 1881
+source = "wikipedia-gas-heater"
+at = "from 1881 the flame heated a structure of asbestos"
+status = "estimated"
+why = "mass and life not read"
+
+[[hearth]]
+key = "hearth_electric_fire"
+name = "an electric fire"
+gives = "room"
+fuels = ["electricity"]
+eff = "eff_electric_fire"
+material = "steel_025"
+kg = [3.0, 10.0, 5.0]
+life = [10.0, 25.0, 15.0]
+year = 1913
+source = "science-museum-belling"
+at = "the Belling fire of 1913, the first to go into production"
+status = "estimated"
+why = "mass and life not read"
+
+[[hearth]]
+key = ""
+name = "an open fire under the pot"
+gives = "pot"
+fuels = ["wood", "peat", "coal"]
+eff = "eff_pot_range / pot_open_over_closed"
+material = ""
+kg = [0.0, 0.0, 0.0]
+life = [1.0, 1.0, 1.0]
+status = "estimated"
+why = "the oldest kitchen, a pot hung or set over the open fire; no date, and no material of its own"
+
+[[hearth]]
+key = "hearth_range"
+name = "a closed range"
+gives = "pot"
+fuels = ["coal", "wood"]
+eff = "eff_pot_range"
+material = "cast_iron"
+kg = [100.0, 300.0, 200.0]
+life = [20.0, 50.0, 30.0]
+year = 1799
+source = "wikipedia-kitchen-stove"
+at = "the modern kitchen range invented by Rumford in the 1790s; a fixture of middle-class homes by the 1850s"
+status = "estimated"
+why = "the page gives the 1790s, taken at its last year; mass and life not read"
+
+[[hearth]]
+key = "hearth_gas_cooker"
+name = "a gas cooker"
+gives = "pot"
+fuels = ["gas"]
+eff = "eff_pot_gas"
+material = "steel_025"
+kg = [20.0, 60.0, 40.0]
+life = [10.0, 25.0, 15.0]
+year = 1880
+source = "wikipedia-kitchen-stove"
+at = "only in the 1880s did the gas stove become a commercial success in England"
+status = "estimated"
+why = "mass and life not read"
+
+[[hearth]]
+key = "hearth_electric_cooker"
+name = "an electric cooker"
+gives = "pot"
+fuels = ["electricity"]
+eff = "eff_pot_electric"
+material = "steel_025"
+kg = [20.0, 60.0, 40.0]
+life = [10.0, 25.0, 15.0]
+year = 1905
+source = "wikipedia-kitchen-stove"
+at = "the first practical design, patented by David Curle Smith in 1905; still a novelty in the 1920s"
+status = "estimated"
+why = "mass and life not read"
+
+# ------------------------------------------------------------------------------------------ the woods
+#
+# Firewood is "cut wood" (rules.rs), air-dry wood from the forest site that timber, bark and potash share, so fuel and
+# building compete through its rent. No named source gave a weight a hectare a year or hours a tonne in this sitting:
+# Graves (graves-1910) gives the cord, 128 cubic feet stacked (p. 58) and 80 to 100 of solid wood (Tables 9, 14, 21),
+# but no hours; the bulletin on wood fuel (usda-fb-1912) gives a cord of heavy hardwood about 2 tons, and the cost of
+# power sawing, not hours; Brown (brown-1847) gives coppice cut every 25 or 30 years (p. 190), but no yield and no
+# hours. So both stay estimated, at main's stated numbers, with their ranges. Faggots, lop and top and hedgerow wood
+# are not written: no source gave their hours and yield. Carriage to the hearth is not written either: no lead was
+# read, and the region is one place.
+
+[[n]]
+key = "cut_h_t"
+unit = "hours a tonne of air-dry firewood, felled, cross-cut, split and stacked by axe and saw"
+status = "estimated"
+low = 4.0
+high = 12.0
+run = 8.0
+least = "none"
+why = "no source read gave it (see above); main's stated 8 hours ('a day's cutting a tonne') kept as the middle, half to one and a half times it as the range"
+
+[[n]]
+key = "wood_t_ha"
+unit = "tonnes of air-dry firewood a hectare of forest a year"
+status = "estimated"
+low = 2.5
+high = 7.5
+run = 5.0
+least = "none"
+why = "no source read gave it (see above); main's stated 5 tonnes kept as the middle, half to one and a half times it as the range"
+
+# ------------------------------------------------------------------------------------------ the winter
+#
+# Heating degree-days from HadCET's monthly means: each decade's mean month (the mean of its years' months), and a
+# month's degree-days its days times how far its mean falls below the base, nothing where it does not (a calendar
+# month's days, February 28.25), times daily_over_monthly. Decades from 2030 are held at the 2020s', which are six
+# years (2020 to 2025) and estimated as the years to come.
+[[winter]]
+year = 1750
+months = [3.21, 3.71, 5.55, 7.64, 10.97, 14.52, 15.99, 15.39, 13.45, 9.35, 5.16, 3.58]
+source = "hadcet"
+at = "1750 to 1759"
+
+[[winter]]
+year = 1760
+months = [2.38, 3.73, 5.00, 8.37, 11.35, 14.22, 15.97, 15.70, 13.43, 8.88, 5.60, 4.08]
+source = "hadcet"
+at = "1760 to 1769"
+
+[[winter]]
+year = 1770
+months = [2.02, 3.99, 5.46, 7.82, 11.11, 14.70, 16.34, 16.08, 13.32, 9.80, 5.92, 4.20]
+source = "hadcet"
+at = "1770 to 1779"
+
+[[winter]]
+year = 1780
+months = [2.43, 3.20, 4.04, 7.72, 11.91, 14.92, 16.19, 15.59, 13.53, 8.93, 4.89, 2.96]
+source = "hadcet"
+at = "1780 to 1789"
+
+[[winter]]
+year = 1790
+months = [2.85, 4.45, 5.09, 8.30, 10.99, 14.34, 15.99, 15.80, 13.16, 9.51, 5.52, 3.26]
+source = "hadcet"
+at = "1790 to 1799"
+
+[[winter]]
+year = 1800
+months = [3.03, 3.76, 5.07, 7.63, 11.97, 14.30, 16.28, 16.38, 13.14, 9.71, 5.30, 3.35]
+source = "hadcet"
+at = "1800 to 1809"
+
+[[winter]]
+year = 1810
+months = [2.13, 4.26, 5.32, 7.76, 10.77, 13.95, 15.35, 14.80, 13.12, 9.57, 5.70, 2.84]
+source = "hadcet"
+at = "1810 to 1819"
+
+[[winter]]
+year = 1820
+months = [2.35, 3.99, 5.59, 8.26, 11.60, 14.46, 15.89, 15.41, 13.38, 9.89, 6.51, 4.87]
+source = "hadcet"
+at = "1820 to 1829"
+
+[[winter]]
+year = 1830
+months = [2.34, 4.00, 5.47, 7.51, 11.55, 14.78, 16.07, 15.34, 12.78, 10.16, 6.07, 4.55]
+source = "hadcet"
+at = "1830 to 1839"
+
+[[winter]]
+year = 1840
+months = [3.05, 3.52, 5.37, 8.12, 11.68, 14.55, 15.16, 15.09, 12.91, 8.91, 6.20, 3.96]
+source = "hadcet"
+at = "1840 to 1849"
+
+[[winter]]
+year = 1850
+months = [3.69, 3.61, 5.10, 7.91, 10.43, 14.46, 16.14, 15.77, 13.24, 9.70, 5.49, 4.40]
+source = "hadcet"
+at = "1850 to 1859"
+
+[[winter]]
+year = 1860
+months = [3.50, 4.72, 4.91, 8.71, 11.43, 14.09, 15.70, 15.22, 13.36, 9.93, 5.38, 4.69]
+source = "hadcet"
+at = "1860 to 1869"
+
+[[winter]]
+year = 1870
+months = [3.85, 4.35, 5.55, 8.17, 10.43, 14.19, 16.02, 15.72, 12.89, 9.53, 5.32, 2.99]
+source = "hadcet"
+at = "1870 to 1879"
+
+[[winter]]
+year = 1880
+months = [2.97, 4.21, 4.71, 7.37, 10.78, 13.99, 15.62, 15.16, 12.98, 8.58, 6.26, 3.83]
+source = "hadcet"
+at = "1880 to 1889"
+
+[[winter]]
+year = 1890
+months = [3.30, 3.90, 5.43, 8.13, 10.95, 14.61, 15.67, 15.56, 13.47, 8.91, 6.59, 3.70]
+source = "hadcet"
+at = "1890 to 1899"
+
+[[winter]]
+year = 1900
+months = [3.94, 3.62, 5.21, 7.64, 10.79, 13.63, 16.03, 15.01, 13.06, 9.93, 6.14, 4.25]
+source = "hadcet"
+at = "1900 to 1909"
+
+[[winter]]
+year = 1910
+months = [3.91, 4.43, 5.18, 7.68, 12.01, 14.10, 15.42, 15.64, 12.99, 9.32, 5.70, 5.09]
+source = "hadcet"
+at = "1910 to 1919"
+
+[[winter]]
+year = 1920
+months = [4.75, 4.62, 6.08, 7.62, 11.20, 13.67, 16.10, 14.99, 13.16, 9.99, 5.77, 4.54]
+source = "hadcet"
+at = "1920 to 1929"
+
+[[winter]]
+year = 1930
+months = [4.47, 4.21, 5.85, 7.98, 11.18, 14.68, 16.18, 16.25, 13.69, 9.68, 6.79, 4.37]
+source = "hadcet"
+at = "1930 to 1939"
+
+[[winter]]
+year = 1940
+months = [2.69, 3.74, 5.80, 9.26, 11.52, 14.58, 16.40, 16.11, 14.01, 10.44, 6.73, 4.78]
+source = "hadcet"
+at = "1940 to 1949"
+
+[[winter]]
+year = 1950
+months = [3.37, 3.47, 5.91, 8.08, 11.42, 14.38, 16.17, 15.70, 13.52, 10.22, 6.67, 4.95]
+source = "hadcet"
+at = "1950 to 1959"
+
+[[winter]]
+year = 1960
+months = [3.39, 3.63, 5.60, 8.24, 11.21, 14.57, 15.42, 15.18, 13.53, 10.91, 6.18, 3.47]
+source = "hadcet"
+at = "1960 to 1969"
+
+[[winter]]
+year = 1970
+months = [4.09, 3.94, 5.44, 7.58, 11.11, 14.01, 16.08, 15.98, 13.38, 10.38, 6.56, 5.16]
+source = "hadcet"
+at = "1970 to 1979"
+
+[[winter]]
+year = 1980
+months = [3.71, 3.41, 5.69, 7.97, 11.09, 14.00, 16.31, 15.88, 13.77, 10.18, 6.52, 5.02]
+source = "hadcet"
+at = "1980 to 1989"
+
+[[winter]]
+year = 1990
+months = [4.69, 5.05, 7.12, 8.67, 11.71, 14.12, 16.76, 16.80, 13.81, 10.37, 6.99, 4.46]
+source = "hadcet"
+at = "1990 to 1999"
+
+[[winter]]
+year = 2000
+months = [5.07, 5.13, 6.77, 9.19, 12.17, 15.05, 16.63, 16.74, 14.59, 11.13, 7.54, 4.72]
+source = "hadcet"
+at = "2000 to 2009"
+
+[[winter]]
+year = 2010
+months = [4.40, 4.91, 6.65, 9.19, 11.88, 14.72, 17.14, 16.28, 14.13, 11.16, 7.24, 5.49]
+source = "hadcet"
+at = "2010 to 2019"
+
+[[winter]]
+year = 2020
+months = [4.65, 6.40, 7.55, 9.30, 12.62, 15.67, 17.12, 17.25, 14.92, 11.73, 7.97, 5.92]
+source = "hadcet"
+at = "2020 to 2025"
+
