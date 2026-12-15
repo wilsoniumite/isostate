@@ -2,7 +2,7 @@
 
 *10 December 2026. This page says what 1.0 is, the order of the road to it, and what comes after. Every piece is described in [BACKLOG.md](BACKLOG.md). The page is rewritten when a milestone lands.*
 
-*A draft, committed on 11 December. Stella has not yet answered its first question: whether 1.0 is the sandbox on our own history, with the political mode the first thing after it. Until she does, this page is the managing session's proposal, not an agreed plan. The week of 10 December was cut short to save the week's budget; the order from 12 December is on [backlog/handover-11-december.md](backlog/handover-11-december.md).*
+*Committed as a draft on 11 December. Its first question is settled on 15 December: 1.0 is the sandbox on our own history, and the political mode is the first thing after it. Stella left that choice to the managing session, and it is hers to turn. The week of 10 December was cut short to save the week's budget; the order from 12 December is on [backlog/handover-11-december.md](backlog/handover-11-december.md).*
 
 ![The road to 1.0, by week: ten milestones from December 2026 to May 2027](roadmap.svg)
 
