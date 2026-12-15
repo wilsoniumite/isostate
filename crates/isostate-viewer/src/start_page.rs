@@ -241,8 +241,8 @@ pub fn starts() -> Vec<StartKind> {
     isostate_core::landfall::STARTS
         .iter()
         .filter_map(|w| match *w {
-            "settled" => Some(StartKind { word: "settled", name: "Settled", line: "Towns, farms and families already there in 1750.", arg: None }),
-            "landfall" => Some(StartKind { word: "landfall", name: "Landfall", line: "One town of 5,000 at a harbour near a corner. New.", arg: Some("--landfall") }),
+            "settled" => Some(StartKind { word: "settled", name: "Settled", line: "Towns and farms across the region in 1750.", arg: None }),
+            "landfall" => Some(StartKind { word: "landfall", name: "Landfall", line: "A single harbour town in 1750.", arg: Some("--landfall") }),
             _ => None,
         })
         .collect()
@@ -548,16 +548,16 @@ impl Field {
     /// (docs/designs/words.md: three sentences at most, 18 words each).
     pub fn says(self) -> &'static str {
         match self {
-            Field::Kind => "A sandbox is a region to watch and to change with tools. The family game is one family among the great families. Both are saved as you play.",
-            Field::Start => "How the game begins in 1750. Settled has towns, farms and great families from the first year. Landfall is one town of 5,000 at a harbour, with settlers coming by ship.",
-            Field::Abroad => "Settlers come by ship to the ports while income per head is above abroad. Ports learn technology from abroad, as from a town across the sea. Without either, the colony is alone.",
-            Field::Rules => "Experimental rules turn on the newest systems before they are the game's. They have not passed the game's checks yet. Their planet is another, made the first time.",
-            Field::Seed => "The number that makes the planet, the region and its first towns. The same number makes the same planet every time.",
+            Field::Kind => "In Sandbox you can watch the region grow and edit it. In Family game you control one family. Both modes save automatically.",
+            Field::Start => "Settled begins with farms and towns across the region. Landfall begins with one harbour town. Planet settings control the starting population.",
+            Field::Abroad => "Choose whether settlers and technology can arrive by sea. Higher income per head attracts settlers. Ports can learn technology from towns overseas.",
+            Field::Rules => "Experimental rules let you try changes still under test. Each saved game uses the rules you chose at the start.",
+            Field::Seed => "The planet number and its settings determine the landscape. Use Planet settings to choose a region on the map.",
             Field::Families => "The great families hold land and firms across the region. In the family game you play one of them.",
-            Field::To => "The game ends after this year. A game saved goes on to the last year it began with.",
-            Field::Advance => "The years before it are played before the window opens. A family game that opens late is saved apart, as a trial.",
+            Field::To => "The game ends after this year. Resuming a saved game preserves its original end year.",
+            Field::Advance => "The region develops from 1750 until you take control in January of the selected year. Family games starting after 1751 have separate trial saves.",
             Field::Land => "The new land has rivers that run downhill, lakes and relief every 500 m. The old island is the land of every game before 19 November 2026.",
-            Field::Season => "Holds one season all year, for its look. Clock lets the seasons turn with the months.",
+            Field::Season => "Clock changes the landscape with the seasons. Choose a season to show it all year. This affects the view only.",
             Field::Relief => "How many times taller the hills are drawn. The game draws them three times their height already. The simulation and every number shown keep the true heights.",
             Field::Size => "The size of the game's window, in pixels. The window can be made larger once the game is open.",
             Field::View => "The map view the game opens on. M steps through the views in the game.",
@@ -565,7 +565,7 @@ impl Field {
             Field::Isle(i) => crate::words::glossary().get(ON_PAGE[i.min(ON_PAGE.len() - 1)].term).map_or("", |t| t.says.as_str()),
             Field::Ground => "A piece of a globe is cut from a whole planet, made from the same number. The first time, a planet takes a minute or more to make. An island is made on its own, from the settings below.",
             Field::Knob(k) => GLOBE_ON_PAGE[k].says,
-            Field::Rivers => "The planet's water wears each river's course. Meandering lays bends of the game's own on it. True keeps the course the planet made.",
+            Field::Rivers => "Meandering adds bends to the rivers in your region. True follows the original river courses on the planet.",
         }
     }
 
@@ -872,26 +872,30 @@ impl Choices {
     pub fn line(&self, f: Field) -> String {
         match f {
             Field::Kind => match self.kind {
-                Kind::Sandbox => "Watch the region, and change it with tools.".into(),
-                Kind::Family => format!("Play one family among {}.", self.families),
+                Kind::Sandbox => "Watch the region grow or edit it as you play.".into(),
+                Kind::Family => "Manage the land and firms of one family.".into(),
             },
+            Field::Start if self.landfall() => {
+                let people = self.island_said().people.unwrap_or(isostate_core::island::LANDFALL_PEOPLE.0);
+                format!("One harbour town with {} people.", ui::thousands(people as f32))
+            }
             Field::Start => starts().get(self.start).map_or(String::new(), |s| s.line.to_string()),
             Field::Abroad => match (self.settlers, self.ideas) {
-                (true, true) => "Ships bring settlers and technology.".into(),
-                (false, true) => "Ships bring technology. No settlers.".into(),
-                (true, false) => "Ships bring settlers. No technology from abroad.".into(),
-                (false, false) => "No ships. The colony is alone.".into(),
+                (true, true) => "Settlers and technology can arrive by sea.".into(),
+                (false, true) => "Only technology can arrive by sea.".into(),
+                (true, false) => "Only settlers can arrive by sea.".into(),
+                (false, false) => "No settlers or technology from abroad.".into(),
             },
-            Field::Rules => if self.experimental { format!("{} newer systems on. Not yet through the checks.", isostate_core::experimental::SET.len()) } else { "The game as released.".into() },
-            Field::Seed => "Each number is another planet.".into(),
-            Field::Families => "Great families, holding land and firms.".into(),
+            Field::Rules => if self.experimental { format!("{} changes under test. Hover over Rules for details.", isostate_core::experimental::SET.len()) } else { "Standard rules.".into() },
+            Field::Seed => "Change the number to explore another planet.".into(),
+            Field::Families => "Families own land and firms across the region.".into(),
             Field::To => format!("{} from 1750.", crate::clock::count((self.to - 1750 + 1).max(0) as usize, "year")),
             Field::Advance => {
                 if self.advance == 0 {
-                    "1750 played. Nothing to wait for.".into()
+                    "Play begins after the first year.".into()
                 } else {
-                    let trial = if self.kind == Kind::Family { " Saved apart, as a trial." } else { "" };
-                    format!("{} played first: {}.{trial}", crate::clock::count(self.advance + 1, "year"), play_words(self.advance + 1))
+                    let trial = if self.kind == Kind::Family { " Separate trial save." } else { "" };
+                    format!("{} before play, {}.{trial}", crate::clock::count(self.advance + 1, "year"), play_words(self.advance + 1))
                 }
             }
             Field::Land => if self.old_land { "The island before 19 November 2026.".into() } else { "Every new game's land.".into() },
@@ -1757,7 +1761,7 @@ fn save_row(p: &mut ChildSpawnerCommands, f: &Handle<Font>, i: usize, s: &Listed
 
 fn new_card(row: &mut ChildSpawnerCommands, f: &Handle<Font>) {
     row.spawn(ui::card(Node { flex_direction: FlexDirection::Column, width: Val::Px(540.0), padding: UiRect::axes(Val::Px(22.0), Val::Px(18.0)), row_gap: Val::Px(2.0), border_radius: BorderRadius::all(Val::Px(18.0)), flex_shrink: 0.0, ..default() })).with_children(|c| {
-        heading(c, f, "A new game", "1750 on", None);
+        heading(c, f, "New game", "From 1750", None);
         for field in Field::NEW {
             field_row(c, f, field);
         }
@@ -1774,7 +1778,7 @@ fn new_card(row: &mut ChildSpawnerCommands, f: &Handle<Font>) {
             .with_children(|t| {
                 t.spawn(ui::text(f, "Begin", 18.0, Color::WHITE));
             });
-            b.spawn(ui::text(f, "Enter starts what is lit.", 13.5, MUTED));
+            b.spawn(ui::text(f, "Enter selects.", 13.5, MUTED));
             b.spawn(Node { flex_grow: 1.0, ..default() });
             // the island's settings, folded away until asked for, beside the new island
             b.spawn((ui_button(), BackgroundColor(BTN), BorderColor::all(Color::NONE), Interaction::default(), FocusPolicy::Block, ui::Hoverable, Focusable(Focus::Island), Press::Island)).with_children(|m| {
@@ -1789,12 +1793,12 @@ fn new_card(row: &mut ChildSpawnerCommands, f: &Handle<Font>) {
 }
 
 /// What the tooltips of Reset, Area and Density say.
-pub const RESET_SAYS: &str = "Reset puts every planet setting back to its usual value. A new game has the usual values.";
-pub const AREA_SAYS: &str = "The dry land of the region, lakes and sea left out.";
+pub const RESET_SAYS: &str = "Reset restores the default planet settings and clears the selected region. The planet number stays the same.";
+pub const AREA_SAYS: &str = "The area of dry land in the region. This excludes lakes and sea.";
 pub const DENSITY_SAYS: &str = "People per km² of land in 1750. More people on the same land give each worker less land to farm.";
 /// What the tooltips of the planet's views and of Make planet say.
-pub const PLANET_SAYS: &str = "The whole planet, drawn by height, by climate or by coal. Click or drag on it to move the region there. Sea under the region moves it to the nearest coast.";
-pub const MAKE_SAYS: &str = "A planet takes a minute or more to make, once. It is then stored beside the saved games.";
+pub const PLANET_SAYS: &str = "The map shows elevation, climate or coal across the planet. Click or drag to choose a region. A selection over water moves to the nearest coast.";
+pub const MAKE_SAYS: &str = "Creating a planet can take a minute or more. The game saves the planet for future visits.";
 
 /// The tooltip of setting `i`: its term's own, from the glossary, with its
 /// range and the usual island's value as rows.
@@ -1883,7 +1887,7 @@ fn island_card(row: &mut ChildSpawnerCommands, f: &Handle<Font>, map: Handle<Ima
 fn knob_tip(k: usize) -> crate::tips::Tip {
     use crate::words::plain;
     let n = knob(k);
-    let rows = vec![(plain("Range"), plain(format!("{} to {}", knob_words(k, n.low), knob_words(k, n.high)))), (plain("Usual"), plain(knob_words(k, n.default))), (plain("Said as"), plain(format!("{}=", n.key)))];
+    let rows = vec![(plain("Range"), plain(format!("{} to {}", knob_words(k, n.low), knob_words(k, n.high)))), (plain("Usual"), plain(knob_words(k, n.default))), (plain("Command option"), plain(format!("{}=", n.key)))];
     crate::tips::Tip::new(n.name, crate::tips::TipBody { term: n.name.to_string(), says: plain(GLOBE_ON_PAGE[k].says), rows, ..default() })
 }
 
@@ -2006,7 +2010,7 @@ fn lay_field(p: &mut ChildSpawnerCommands, f: &Handle<Font>, field: Field, c: &C
         if field == Field::Seed {
             p.spawn((Node { padding: UiRect::axes(Val::Px(10.0), Val::Px(4.0)), border: UiRect::all(Val::Px(2.0)), border_radius: BorderRadius::all(Val::Px(9.0)), margin: UiRect::left(Val::Px(6.0)), ..default() }, BackgroundColor(BTN), BorderColor::all(Color::NONE), Interaction::default(), FocusPolicy::Block, ui::Hoverable, Focusable(Focus::Draw), Press::Draw))
                 .with_children(|b| {
-                    b.spawn(ui::text(f, "Draw another", 14.0, INK));
+                    b.spawn(ui::text(f, "Randomise", 14.0, INK));
                 });
         }
     }
@@ -3446,6 +3450,18 @@ mod tests {
     }
 
     #[test]
+    fn landfall_summary_follows_the_starting_population() {
+        let mut c = Choices::default();
+        c.set(Field::Start, starts().iter().position(|s| s.word == "landfall").unwrap());
+        assert!(c.line(Field::Start).contains("5,000"));
+        c.island.people = Some(14_000.0);
+        assert!(c.line(Field::Start).contains("14,000"));
+        c.settlers = false;
+        assert!(!Field::Start.says().contains("5,000"));
+        assert!(!c.line(Field::Start).contains("settlers"));
+    }
+
+    #[test]
     fn the_pages_lines_are_short() {
         let mut c = Choices::default();
         for kind in [0, 1] {
@@ -3477,7 +3493,7 @@ mod tests {
             .chain(&Field::MORE)
             .chain(&isle)
             .map(|f| (f.label(), f.says()))
-            .chain([("Command", COMMAND_SAYS), ("Go on", GO_ON_SAYS), ("Reset", RESET_SAYS), ("Area", AREA_SAYS), ("Density", DENSITY_SAYS), ("Planet", PLANET_SAYS), ("Make planet", MAKE_SAYS)])
+            .chain([("Command", COMMAND_SAYS), ("Go on", GO_ON_SAYS), ("Reset", RESET_SAYS), ("Area", AREA_SAYS), ("Density", DENSITY_SAYS), ("Planet", PLANET_SAYS), ("Make planet", MAKE_SAYS), ("On the globe", globe::GLOBE_SAYS)])
             .collect();
         // each of the island's settings is a term of the glossary, its label the term's name or another spelling of it
         let g = crate::words::glossary();
