@@ -234,6 +234,12 @@ pub struct Content {
     /// The crossings the news tells of: (group, member, title, text), `{share}`
     /// in the text being the share as a whole percentage (`[[news.crossing]]`).
     pub news_crossings: Vec<(String, String, String, String)>,
+    /// GOODS GROUPS (docs/designs/goods-ui.md): the sections and the goods
+    /// groups as the content writes them (`[[goods_section]]`,
+    /// `[[goods_group]]`), every member by name, whether the content has it
+    /// or not; `goods_groups::Key::of` keeps what it has. No rule reads them.
+    pub goods_sections: Vec<crate::goods_groups::SectionLine>,
+    pub goods_groups: Vec<crate::goods_groups::GroupLine>,
 }
 
 /// What a method or a sector gives in one run: each good and its yield, the
@@ -422,6 +428,11 @@ pub(crate) struct RawContent {
     /// The land machines' quality: what it learns on and its ladder.
     #[serde(default)]
     pub(crate) land_machines: crate::machines::RawLandMachines,
+    /// The goods' sections and groups (`[[goods_section]]`, `[[goods_group]]`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) goods_section: Vec<crate::goods_groups::SectionLine>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) goods_group: Vec<crate::goods_groups::GroupLine>,
 }
 
 /// The news's shares as the content writes them (`Content::news_groups`,
@@ -831,6 +842,8 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
         land_machines: raw.land_machines.clone(),
         news_groups: raw.news.group.iter().map(|g| (g.name.clone(), g.kind.clone(), g.members.clone())).collect(),
         news_crossings: raw.news.crossing.iter().map(|c| (c.group.clone(), c.member.clone(), c.title.clone(), c.text.clone())).collect(),
+        goods_sections: raw.goods_section.clone(),
+        goods_groups: raw.goods_group.clone(),
     };
     for s in sectors {
         c.sector_good.push(good(&s.good)?);
