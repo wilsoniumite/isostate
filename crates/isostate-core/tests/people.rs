@@ -155,12 +155,19 @@ fn with_the_rules_on_the_run_differs_and_with_them_off_it_does_not() {
 /// every month of 1752 to a hundred times the island's. With the body of
 /// `peopling::prices_go_with_trade` taken out this test fails in 1752, Kelrigg's
 /// wage for the year averaging 15.6 times the middle town's.
+///
+/// Since 15 December 2026, when the core's maths became the pure-Rust `libm`'s
+/// (the same on every system, tests/same_maths.rs), Kelrigg's market area on
+/// seed 7 no longer doubles by 1756 (nor any new town's on seeds 1 to 8 by
+/// then): the case is played on seed 4 to 1765, where Redgate, founded on 448
+/// cells, holds 942 in 1761, and no town's wage strays past 1.71 times the
+/// middle town's, or under 1/1.71 of it.
 #[test]
 fn a_district_that_changes_market_does_not_set_off_the_wage() {
-    // on the old island, where Kelrigg is, with every other rule off (`params::every_rule_off`), as under the port's rules until 3 December 2026
-    let mut P = isostate_core::params::every_rule_off(&params(1756));
-    P.people = params(1756).people;
-    P.seed = 7;
+    // on the old island, with every other rule off (`params::every_rule_off`), as under the port's rules until 3 December 2026
+    let mut P = isostate_core::params::every_rule_off(&params(1765));
+    P.people = params(1765).people;
+    P.seed = 4;
     let mut sim = sim::start(&P, default_content());
     sim.check_money = true;
     let (mut cells_at_founding, mut grew) = (vec![0usize; sim.st.T_max], false);
@@ -234,8 +241,9 @@ fn a_town_with_a_tiny_market_area_does_not_run_away() {
             }
             println!("{year}: planting a town on cell {site}, which draws {fewest} cells");
             // a handful: eight until 4 December 2026, ten since the people are kept by age,
-            // thirteen since births answer the living the young grew up in
-            assert!(fewest <= 14,"no hemmed-in site: the least draws {fewest} cells");
+            // thirteen since births answer the living the young grew up in, eighteen since the
+            // core's maths is libm's (15 December 2026)
+            assert!(fewest <= 20,"no hemmed-in site: the least draws {fewest} cells");
             sim.st.pp_found_next = Some(site);
         }
         sim::run_year(&mut sim).unwrap_or_else(|e| panic!("{year}: {e}"));

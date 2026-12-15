@@ -38,6 +38,7 @@
 //! ground bids for its yard against the housing it displaces. Switched off, every
 //! function below returns at once and the state's tables stay empty.
 
+use isostate_globe::m;
 use serde::{Deserialize, Serialize};
 
 use crate::content::Content;
@@ -158,7 +159,7 @@ pub fn room(C: &Content, P: &Params, year: i64, built: i64) -> f64 {
 pub fn room_at(C: &Content, P: &Params, year: i64, built: i64, ceiling_year: i64) -> f64 {
     let tp = &P.towns;
     let age = (year - built).max(0) as f64;
-    tp.d_new + (ceiling(C, P, ceiling_year) - tp.d_new).max(0.0) * (1.0 - (-age / tp.tau.max(1.0)).exp())
+    tp.d_new + (ceiling(C, P, ceiling_year) - tp.d_new).max(0.0) * (1.0 - m::exp(-age / tp.tau.max(1.0)))
 }
 
 /// The share of a cell's room that is left to people when works hold `ks` of it.
@@ -170,7 +171,7 @@ pub fn room_beside_works(P: &Params, ks: f64) -> f64 {
 /// `bids`) in proportion to bid^(1/theta), as `land::update_land_use` shares it,
 /// the wild share paying nothing.
 fn shared_rent(P: &Params, bids: &Mat, wild_bid: f64, c: usize, uses: &[usize]) -> f64 {
-    let log = |b: f64| if b > 0.0 { b.max(1e-12).ln() / P.land_theta } else { f64::NEG_INFINITY };
+    let log = |b: f64| if b > 0.0 { m::ln(b.max(1e-12)) / P.land_theta } else { f64::NEG_INFINITY };
     let mut mx = log(wild_bid);
     for &s in uses {
         mx = mx.max(log(bids[(s, c)]));
@@ -178,10 +179,10 @@ fn shared_rent(P: &Params, bids: &Mat, wild_bid: f64, c: usize, uses: &[usize]) 
     if !mx.is_finite() {
         return 0.0;
     }
-    let mut zsum = (log(wild_bid) - mx).exp();
+    let mut zsum = m::exp(log(wild_bid) - mx);
     let mut rent = 0.0;
     for &s in uses {
-        let z = (log(bids[(s, c)]) - mx).exp();
+        let z = m::exp(log(bids[(s, c)]) - mx);
         zsum += z;
         rent += z * bids[(s, c)];
     }
@@ -391,7 +392,7 @@ pub fn update_urban(st: &mut State, C: &Content, P: &Params, year: i64, wbar: &[
         let reach = crate::ground::reach_of(st, P, year, i);
         let belt = crate::ground::belt(st, P, year);
         let (ny, nx) = ((node / W) as f64, (node % W) as f64);
-        let from_centre = |c: usize| ((c / W) as f64 - ny).hypot((c % W) as f64 - nx);
+        let from_centre = |c: usize| m::hypot((c / W) as f64 - ny, (c % W) as f64 - nx);
         let (mut added, mut farthest) = (0usize, 0.0f64);
         // the free cells next to the town's ground, within its market area. A pit
         // is grown round: the ground beyond it counts as next to the town.

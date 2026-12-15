@@ -41,6 +41,7 @@
 //! changes (`tell`, `encode_year`): the places chosen, the courses found and
 //! the links drawn and no longer drawn.
 
+use isostate_globe::m;
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
@@ -426,7 +427,7 @@ pub(crate) fn seg_dist(px: f32, py: f32, s: &[f32]) -> f32 {
     let (dx, dy) = (s[2] - s[0], s[3] - s[1]);
     let l2 = dx * dx + dy * dy;
     let t = if l2 > 0.0 { (((px - s[0]) * dx + (py - s[1]) * dy) / l2).clamp(0.0, 1.0) } else { 0.0 };
-    (px - s[0] - t * dx).hypot(py - s[1] - t * dy)
+    m::hypotf(px - s[0] - t * dx, py - s[1] - t * dy)
 }
 
 /// For each square of the box `(x0, y0, x1, y1)` (in squares of the map), the
@@ -464,7 +465,7 @@ pub(crate) fn made_level(made: &[[f32; 6]], near: &[u32], x: f32, y: f32) -> Opt
         let (dx, dy) = (s[3] - s[0], s[4] - s[1]);
         let l2 = dx * dx + dy * dy;
         let t = if l2 > 0.0 { (((x - s[0]) * dx + (y - s[1]) * dy) / l2).clamp(0.0, 1.0) } else { 0.0 };
-        let d = (x - s[0] - t * dx).hypot(y - s[1] - t * dy);
+        let d = m::hypotf(x - s[0] - t * dx, y - s[1] - t * dy);
         if d <= ON_WAY && best.map_or(true, |b| d < b.0) {
             best = Some((d, (1.0 - t) * s[2] + t * s[5]));
         }
@@ -691,7 +692,7 @@ fn straight_cost(st: &State, p: (f32, f32), q: (f32, f32)) -> f32 {
     let w = st.world.W;
     let (fw, fh) = (st.world.W * FINE, st.world.H * FINE);
     let f = FINE as f32;
-    let dist = (q.0 - p.0).hypot(q.1 - p.1);
+    let dist = m::hypotf(q.0 - p.0, q.1 - p.1);
     let k = ((dist * f).ceil() as usize).max(1);
     let len = dist / k as f32;
     let lf = st.world.landform.as_deref().expect("the new land");
@@ -753,12 +754,12 @@ fn choose_place(st: &mut State, c: usize, others: &[(f32, f32)]) -> (f32, f32) {
         let lf = st.world.landform.as_deref().unwrap();
         let l = OnLand { lf, w, h: st.world.H };
         let d = 0.5 / f;
-        let grade = (crossings::metres_at(&l, p.0 + d, p.1) - crossings::metres_at(&l, p.0 - d, p.1)).hypot(crossings::metres_at(&l, p.0, p.1 + d) - crossings::metres_at(&l, p.0, p.1 - d)) / 125.0;
+        let grade = m::hypotf(crossings::metres_at(&l, p.0 + d, p.1) - crossings::metres_at(&l, p.0 - d, p.1), crossings::metres_at(&l, p.0, p.1 + d) - crossings::metres_at(&l, p.0, p.1 - d)) / 125.0;
         if grade > CART_LIMIT {
             continue;
         }
         let ways: f32 = others.iter().map(|&o| straight_cost(st, p, o)).sum();
-        let cost = ways + LEAN * (p.0 - meet.0).hypot(p.1 - meet.1);
+        let cost = ways + LEAN * m::hypotf(p.0 - meet.0, p.1 - meet.1);
         if cost < best.0 {
             best = (cost, p);
         }
@@ -1003,7 +1004,7 @@ pub fn trunk_floor(st: &State, l: usize, year: i64) -> f64 {
     let Some(m) = traffic::other_end(w, h, l / 4, l % 4) else { return 0.0 };
     let at = |x: usize| if st.wc.placed[x] != 0 { CourseBook::at(st.wc.place[x]) } else { meeting(st, x) };
     let (a, b) = (at(l / 4), at(m));
-    st.wc.prices.surface[TRUNK as usize] as f64 * ((b.0 - a.0) as f64).hypot((b.1 - a.1) as f64) * CELL_M as f64 / 1000.0
+    st.wc.prices.surface[TRUNK as usize] as f64 * m::hypot((b.0 - a.0) as f64, (b.1 - a.1) as f64) * CELL_M as f64 / 1000.0
 }
 
 /// The trunk road's links put in hand: each is laid, when it
@@ -1189,7 +1190,7 @@ fn lay(st: &mut State, l: usize, kind: u8, year: i16, town: &[bool]) -> Laid {
             pts = p.iter().map(|&q| quant(q)).collect();
             pts.dedup();
             levels = g.levels.iter().map(|&z| (z * 10.0).round().clamp(i16::MIN as f32, i16::MAX as f32) as i16).collect();
-            let km = p.windows(2).map(|q| (q[1].0 - q[0].0).hypot(q[1].1 - q[0].1)).sum::<f32>() * CELL_M / 1000.0;
+            let km = p.windows(2).map(|q| m::hypotf(q[1].0 - q[0].0, q[1].1 - q[0].1)).sum::<f32>() * CELL_M / 1000.0;
             built = Some((Bill { link: l as u32, year, kind, km, weight, sum, bill, earth: g.earth, kept: kept as u8, steep_ends: got.steep, build: g.build }, g.samples));
         }
     }
@@ -1508,11 +1509,11 @@ pub fn share_on_eight(st: &State, deg: f32) -> (f64, f64) {
         }
         for pair in c.pts.windows(2) {
             let (p, q) = (CourseBook::at(pair[0]), CourseBook::at(pair[1]));
-            let len = (q.0 - p.0).hypot(q.1 - p.1) as f64;
+            let len = m::hypotf(q.0 - p.0, q.1 - p.1) as f64;
             if len < 1e-6 {
                 continue;
             }
-            let a = (q.1 - p.1).atan2(q.0 - p.0).to_degrees().rem_euclid(45.0);
+            let a = m::atan2f(q.1 - p.1, q.0 - p.0).to_degrees().rem_euclid(45.0);
             if a.min(45.0 - a) <= deg {
                 on += len;
             }
@@ -1571,7 +1572,7 @@ fn water_on(st: &State, p: (f32, f32), q: (f32, f32), a: (f32, f32), b: (f32, f3
     let (fw, fh) = (st.world.W * FINE, st.world.H * FINE);
     let sq = |x: f32, y: f32| (((x * f).max(0.0) as usize).min(fw - 1), ((y * f).max(0.0) as usize).min(fh - 1));
     let ends = [sq(a.0, a.1), sq(b.0, b.1)];
-    let dist = (q.0 - p.0).hypot(q.1 - p.1);
+    let dist = m::hypotf(q.0 - p.0, q.1 - p.1);
     let k = ((dist * f * 8.0).ceil() as usize).max(1);
     let mut out = 0.0;
     for s in 0..k {
@@ -1589,7 +1590,7 @@ fn water_on(st: &State, p: (f32, f32), q: (f32, f32), a: (f32, f32), b: (f32, f3
 fn grade_at(l: &OnLand, x: f32, y: f32) -> f32 {
     let d = 0.5 / FINE as f32;
     let m = |x: f32, y: f32| crossings::metres_at(l, x, y);
-    (m(x + d, y) - m(x - d, y)).hypot(m(x, y + d) - m(x, y - d)) / (CELL_M / FINE as f32)
+    m::hypotf(m(x + d, y) - m(x - d, y), m(x, y + d) - m(x, y - d)) / (CELL_M / FINE as f32)
 }
 
 /// How many corners of link `l`'s kept course could be dropped for a lower
@@ -1646,7 +1647,7 @@ fn laid_grade(st: &State, l: u32, kind: u8) -> f32 {
     let mut g = 1.0 / ruling(kind);
     if let Some(m) = st.wc.made.get(&l) {
         for p in m.windows(2) {
-            let run = (p[1][0] - p[0][0]).hypot(p[1][1] - p[0][1]) * CELL_M;
+            let run = m::hypotf(p[1][0] - p[0][0], p[1][1] - p[0][1]) * CELL_M;
             let rise = (p[1][2] - p[0][2]).abs();
             if run > 0.0 && rise - run / ruling(kind) > 0.5 * RES {
                 g = g.max((rise + 0.5 * RES) / run);
@@ -1734,7 +1735,7 @@ pub fn water_runs(st: &mut State) -> Vec<WaterRun> {
         };
         for pair in pts.windows(2) {
             let (p, q) = (pair[0], pair[1]);
-            let dist = (q.0 - p.0).hypot(q.1 - p.1);
+            let dist = m::hypotf(q.0 - p.0, q.1 - p.1);
             let k = ((dist * f * 8.0).ceil() as usize).max(1);
             for s in 0..k {
                 let t = (s as f32 + 0.5) / k as f32;
@@ -1809,7 +1810,7 @@ pub fn probe(st: &mut State) -> LineProbe {
             }
             for pair in pts.windows(2) {
                 let (p, q) = (pair[0], pair[1]);
-                let dist = (q.0 - p.0).hypot(q.1 - p.1);
+                let dist = m::hypotf(q.0 - p.0, q.1 - p.1);
                 // read every half square, at the middle of each piece
                 let k = ((dist * f * 2.0).ceil() as usize).max(1);
                 let len = (dist / k as f32) as f64 * km;
@@ -1823,7 +1824,7 @@ pub fn probe(st: &mut State) -> LineProbe {
                     let c = (y.floor().max(0.0) as usize).min(h - 1) * w + (x.floor().max(0.0) as usize).min(w - 1);
                     let d = cells[c].iter().filter(|&&(o, _)| o != l).map(|(_, s)| seg_dist(x, y, s) * f).fold(f32::INFINITY, f32::min);
                     let near = d <= 1.0;
-                    let mid = (x - a.0).hypot(y - a.1) * f > 1.0 && (x - b.0).hypot(y - b.1) * f > 1.0;
+                    let mid = m::hypotf(x - a.0, y - a.1) * f > 1.0 && m::hypotf(x - b.0, y - b.1) * f > 1.0;
                     if near {
                         out.near_km += len;
                     }

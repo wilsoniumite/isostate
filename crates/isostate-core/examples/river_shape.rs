@@ -26,6 +26,7 @@
 //! or reach the sea or a lake anywhere else (a tributary meets its river
 //! wherever that river now runs, so its last point may move with it).
 #![allow(non_snake_case)]
+use isostate_globe::m;
 use std::collections::HashMap;
 
 use isostate_core::landcells::make_world;
@@ -68,7 +69,7 @@ fn classes(r: &River, pts: &[(f64, f64)]) -> Vec<u8> {
     let n = pts.len();
     let mut along = vec![0.0f64; n];
     for k in 1..n {
-        along[k] = along[k - 1] + (pts[k].0 - pts[k - 1].0).hypot(pts[k].1 - pts[k - 1].1);
+        along[k] = along[k - 1] + m::hypot(pts[k].0 - pts[k - 1].0, pts[k].1 - pts[k - 1].1);
     }
     (0..n)
         .map(|k| {
@@ -82,7 +83,7 @@ fn classes(r: &River, pts: &[(f64, f64)]) -> Vec<u8> {
             let a = (0..=k).rev().find(|&j| along[k] - along[j] >= 1000.0).unwrap_or(0);
             let b = (k..n).find(|&j| along[j] - along[k] >= 1000.0).unwrap_or(n - 1);
             // over the valley, not along the channel, so that a reach made straighter is not made steeper
-            let valley = (pts[b].0 - pts[a].0).hypot(pts[b].1 - pts[a].1);
+            let valley = m::hypot(pts[b].0 - pts[a].0, pts[b].1 - pts[a].1);
             let fall = if b > a && valley > 0.0 { (r.level[a] - r.level[b]) as f64 / valley } else { 0.0 };
             if fall >= 0.004 {
                 3
@@ -124,7 +125,7 @@ fn apart(new: &[(f64, f64)], old: &[(f64, f64)]) -> Vec<f64> {
                             let (a, b) = (old[k], old[k + 1]);
                             let (dx, dy) = (b.0 - a.0, b.1 - a.1);
                             let t = (((p.0 - a.0) * dx + (p.1 - a.1) * dy) / (dx * dx + dy * dy).max(1e-9)).clamp(0.0, 1.0);
-                            best = best.min((p.0 - a.0 - dx * t).hypot(p.1 - a.1 - dy * t));
+                            best = best.min(m::hypot(p.0 - a.0 - dx * t, p.1 - a.1 - dy * t));
                         }
                     }
                 }
@@ -207,7 +208,7 @@ fn main() {
             for (r, o) in water.rivers.iter().zip(old.rivers.iter()) {
                 let (pn, po) = (metres(r), metres(o));
                 // a tributary meets its river where that river now runs; a mouth into the sea or a lake must not move
-                let mouth_moved = !matches!(r.end, RiverEnd::River(_)) && pn.last().zip(po.last()).is_none_or(|(a, b)| (a.0 - b.0).hypot(a.1 - b.1) > 1.0);
+                let mouth_moved = !matches!(r.end, RiverEnd::River(_)) && pn.last().zip(po.last()).is_none_or(|(a, b)| m::hypot(a.0 - b.0, a.1 - b.1) > 1.0);
                 if r.end != o.end || mouth_moved {
                     ends += 1;
                 }

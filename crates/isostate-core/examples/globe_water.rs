@@ -23,6 +23,7 @@
 //! - Steps: between neighbouring points of a line, the drops of 4 m or more,
 //!   and of those the steep ones (over one in eight, the viewer's waterfall).
 #![allow(non_snake_case)]
+use isostate_globe::m;
 use isostate_core::globeland;
 use isostate_core::island::Island;
 use isostate_core::landwater::RiverEnd;
@@ -52,9 +53,9 @@ fn most_turn(x: &[f32], y: &[f32], from: usize, to: usize, window: f32) -> f32 {
     let mut s = 0.0f32;
     for i in from..to {
         let (dx, dy) = (x[i + 1] - x[i], y[i + 1] - y[i]);
-        let l = dx.hypot(dy) * 2000.0;
+        let l = m::hypotf(dx, dy) * 2000.0;
         if l > 1.0 {
-            steps.push((dy.atan2(dx), s, s + l));
+            steps.push((m::atan2f(dy, dx), s, s + l));
         }
         s += l;
     }
@@ -80,7 +81,7 @@ fn back(x: &[f32], y: &[f32], metres: f32, head: bool) -> usize {
     let mut s = 0.0;
     for i in 0..m - 1 {
         let (a, b) = if head { (i, i + 1) } else { (m - 1 - i, m - 2 - i) };
-        s += (x[a] - x[b]).hypot(y[a] - y[b]) * 2000.0;
+        s += m::hypotf(x[a] - x[b], y[a] - y[b]) * 2000.0;
         if s >= metres {
             return b;
         }
@@ -250,7 +251,7 @@ fn main() {
                 // and the highest within 250 m of the sea's point
                 let mut s = 0.0;
                 for i in (0..m - 1).rev() {
-                    s += ((rv.x[i + 1] - rv.x[i]) as f64).hypot((rv.y[i + 1] - rv.y[i]) as f64) * 2000.0;
+                    s += m::hypot((rv.x[i + 1] - rv.x[i]) as f64, (rv.y[i + 1] - rv.y[i]) as f64) * 2000.0;
                     if s > 250.0 {
                         break;
                     }
@@ -265,7 +266,7 @@ fn main() {
                 if d >= 4.0 {
                     drops += 1;
                     drop_m.push(d);
-                    let run = (((rv.x[i + 1] - rv.x[i]) as f64).hypot((rv.y[i + 1] - rv.y[i]) as f64) * 2000.0).max(0.1);
+                    let run = (m::hypot((rv.x[i + 1] - rv.x[i]) as f64, (rv.y[i + 1] - rv.y[i]) as f64) * 2000.0).max(0.1);
                     if d / run >= 1.0 / 8.0 {
                         steep += 1;
                         steep_m.push(d);
@@ -297,7 +298,7 @@ fn main() {
                 let mid = |i: usize| [rv.x[i], rv.y[i]].iter().all(|&v| ((v * fine as f32 - 0.5) - (v * fine as f32 - 0.5).round()).abs() < 1e-3);
                 let (j0, j1) = ((0..m).find(|&i| mid(i)).unwrap_or(0), (0..m).rev().find(|&i| mid(i)).unwrap_or(m - 1));
                 let j = if head { j0 } else { j1 };
-                let own_m: f32 = (j0 + 1..=j1.max(j0)).map(|i| (rv.x[i] - rv.x[i - 1]).hypot(rv.y[i] - rv.y[i - 1]) * 2000.0).sum();
+                let own_m: f32 = (j0 + 1..=j1.max(j0)).map(|i| m::hypotf(rv.x[i] - rv.x[i - 1], rv.y[i] - rv.y[i - 1]) * 2000.0).sum();
                 let last = if head { most_turn(&rv.x, &rv.y, 0, k, 500.0) } else { most_turn(&rv.x, &rv.y, k, m - 1, 500.0) };
                 let own = if head { most_turn(&rv.x, &rv.y, j, m - 1, 500.0) } else { most_turn(&rv.x, &rv.y, 0, j, 500.0) };
                 // (a line of its own shorter than 500 m has no way of its own to judge by)

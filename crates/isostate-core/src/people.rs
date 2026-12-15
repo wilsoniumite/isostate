@@ -1,6 +1,7 @@
 //! Population: growth from living standards, migration toward better wages,
 //! and new towns where work appears far from any market.
 
+use isostate_globe::m;
 use crate::content::Content;
 use crate::mat::Mat;
 use crate::names::town_name;
@@ -16,7 +17,7 @@ pub fn growth(st: &mut State, C: &Content, P: &Params, year: i64, events: &mut V
     let act = st.town_active.clone();
     let y: Vec<f64> = st.y_acc.iter().map(|&v| v / 12.0).collect();
     st.y_ratio = (0..T).map(|t| if act[t] { y[t] } else { 0.0 }).collect();
-    let mut g: Vec<f64> = y.iter().map(|&v| (P.growth_slope * v.max(1e-3).ln() + P.growth_base).clamp(-0.04, P.growth_cap)).collect();
+    let mut g: Vec<f64> = y.iter().map(|&v| (P.growth_slope * m::ln(v.max(1e-3)) + P.growth_base).clamp(-0.04, P.growth_cap)).collect();
     let famine: Vec<bool> = (0..T).map(|t| act[t] && st.food_min_acc[t] < 0.82).collect();
     for t in 0..T {
         if famine[t] {
@@ -100,7 +101,7 @@ pub fn migration(st: &mut State, _C: &Content, P: &Params, year: i64) {
             }
             let gain = (y[j] / y[i] - 1.0).max(0.0);
             let c = st.town_cost[(act[i], act[j])];
-            wgt[(i, j)] = gain * if c.is_finite() { (-c / P.migration_dist).exp() } else { 0.0 };
+            wgt[(i, j)] = gain * if c.is_finite() { m::exp(-c / P.migration_dist) } else { 0.0 };
         }
     }
     let tot: Vec<f64> = (0..n).map(|i| pairwise_sum(wgt.row(i))).collect();
@@ -165,7 +166,7 @@ pub fn found_towns(st: &mut State, _C: &Content, P: &Params, rng: &mut Rng, year
         let (ty, tx) = ((st.town_node[i] / W) as f64, (st.town_node[i] % W) as f64);
         for c in 0..N {
             let (y, x) = ((c / W) as f64, (c % W) as f64);
-            far[c] = far[c] && (y - ty).hypot(x - tx) > 8.0;
+            far[c] = far[c] && m::hypot(y - ty, x - tx) > 8.0;
         }
     }
     let score: Vec<f64> = (0..N).map(|c| if land[c] && far[c] && st.dcatch[c].is_finite() { near[c] } else { 0.0 }).collect();

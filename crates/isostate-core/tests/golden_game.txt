@@ -456,10 +456,14 @@
 # on 11 December (the arcs at Earth's yield, the 500 m wear's front, rivers
 # filling their drowned valleys, the ice-age sea's sawtooth), so every planet
 # and its played area are new and every hash moves
-1750-1900 economy  0x5b34c465711b6fef
-1750-1900 books    0xbe01fceacde8901c
-1750-1900 news     0x6e41b0b796e13713
-1901-2050 economy  0x3df4b79d71105eba
-1901-2050 books    0x90566d3f3a4b7ba1
-1901-2050 news     0xf9eadd53d5981221
-1901-2050 run.bin  0x8dc4422f28c21f4a
+# Taken: core-libm: every sine, exponential, logarithm and power in the core
+# is the pure-Rust libm's (isostate_globe::m), as the planet's already was, so
+# that the whole game is the same on Windows, Linux and the Mac; every result
+# moved in its last bits and the years carried that on. No rule changed.
+1750-1900 economy  0x56389d94722fdf85
+1750-1900 books    0xdc8456ac91c28014
+1750-1900 news     0x18fe9cc26db4a4ef
+1901-2050 economy  0xf1233aaacbd6eda8
+1901-2050 books    0x77572741c69f2689
+1901-2050 news     0x89ef09c3579a9f8c
+1901-2050 run.bin  0xdab41771d6768210

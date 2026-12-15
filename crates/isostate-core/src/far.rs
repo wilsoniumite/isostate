@@ -25,6 +25,7 @@
 //! wild's bid (times `1 + c`) and the frontier's free land (`free_weight`, in
 //! place of its radius). No money moves.
 
+use isostate_globe::m;
 use crate::content::Content;
 use crate::mat::Mat;
 use crate::params::Params;
@@ -323,7 +324,7 @@ pub fn hiring(st: &State, P: &Params, ex: &[usize], et: &[usize], sec: &[usize],
             _ => 1.0 / f,
         };
         far[u] = f;
-        hands[u] = f * ratio.powf(1.0 / alpha[u]);
+        hands[u] = f * m::powf(ratio, 1.0 / alpha[u]);
     }
     Some(Hiring { far, hands })
 }
@@ -338,7 +339,7 @@ pub fn hiring(st: &State, P: &Params, ex: &[usize], et: &[usize], sec: &[usize],
 pub fn free_weight(st: &State, P: &Params, cell: usize) -> Option<f64> {
     let c = read(st, P)?;
     let a = if st.far.farm_alpha > 0.0 { st.far.farm_alpha } else { return Some(1.0) };
-    Some(one_plus(Some(c), cell).powf(-1.0 / a))
+    Some(m::powf(one_plus(Some(c), cell), -1.0 / a))
 }
 
 /// Each town's budget shares by need from its spending; a town that spent
@@ -395,7 +396,7 @@ fn unit_of(serve: &[(usize, f64)], theta: f64, price: &dyn Fn(usize) -> f64, sv:
     }
     let mut zsum = 0.0;
     for &v in sv.iter() {
-        let z = if v.is_finite() { (-(v / smin - 1.0) / theta).exp() } else { 0.0 };
+        let z = if v.is_finite() { m::exp(-(v / smin - 1.0) / theta) } else { 0.0 };
         share.push(z);
         zsum += z;
     }
@@ -527,17 +528,17 @@ fn rise(serve: &[(usize, f64)], theta: f64, town: &dyn Fn(usize) -> f64, at: &dy
     }
     let mu = theta * tmin;
     // ln Z in town, every exponent at or below nothing
-    let zt: f64 = serve.iter().map(|&(g, p)| finite(town(g) / p)).filter(|v| v.is_finite()).map(|v| (-(v - tmin) / mu).exp()).sum();
+    let zt: f64 = serve.iter().map(|&(g, p)| finite(town(g) / p)).filter(|v| v.is_finite()).map(|v| m::exp(-(v - tmin) / mu)).sum();
     // ln Z at the square, shifted by its own cheapest good so that nothing underflows to nothing
     let mut zs = 0.0;
     for &v in sv.iter() {
-        let z = if v.is_finite() { (-(v - smin) / mu).exp() } else { 0.0 };
+        let z = if v.is_finite() { m::exp(-(v - smin) / mu) } else { 0.0 };
         share.push(z);
         zs += z;
     }
     share.iter_mut().for_each(|z| *z /= zs);
     // de = mu (ln Z_town - ln Z_square), with ln Z_square = -(smin - tmin) / mu + ln zs
-    (smin - tmin) + mu * (zt.ln() - zs.ln())
+    (smin - tmin) + mu * (m::ln(zt) - m::ln(zs))
 }
 
 /// The price of every good (G) on square `cell` as its household meets it:

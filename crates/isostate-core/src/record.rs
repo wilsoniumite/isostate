@@ -5,6 +5,7 @@
 //! layer-major so consecutive years of the same layer sit next to each other and
 //! compress well.
 
+use isostate_globe::m;
 use serde_json::{Value, json};
 
 use crate::content::Content;
@@ -74,15 +75,15 @@ pub const HANDS_STEPS: f64 = 10.0;
 /// The `hands` byte of a square worked by `h` hands.
 pub fn hands_byte(h: f64) -> u8 {
     // below the floor by more than half a step is none
-    if !(h.is_finite() && h >= HANDS_FLOOR * (-0.5 / HANDS_STEPS).exp2()) {
+    if !(h.is_finite() && h >= HANDS_FLOOR * m::exp2(-0.5 / HANDS_STEPS)) {
         return 0;
     }
-    to_u8((1.0 + ((h / HANDS_FLOOR).log2() * HANDS_STEPS).round_ties_even()).clamp(1.0, 255.0))
+    to_u8((1.0 + (m::log2(h / HANDS_FLOOR) * HANDS_STEPS).round_ties_even()).clamp(1.0, 255.0))
 }
 
 /// The hands a `hands` byte stands for (0 for 0).
 pub fn hands_of_byte(b: u8) -> f64 {
-    if b == 0 { 0.0 } else { HANDS_FLOOR * ((b as f64 - 1.0) / HANDS_STEPS).exp2() }
+    if b == 0 { 0.0 } else { HANDS_FLOOR * m::exp2((b as f64 - 1.0) / HANDS_STEPS) }
 }
 
 /// The year's `hands` layer: one byte a square, 0 on the sea.
@@ -109,7 +110,7 @@ pub fn dens_byte(d: f64) -> u8 {
 
 /// The `value` byte of a land value `v` (0 for none).
 pub fn value_byte(v: f64) -> u8 {
-    if v.is_finite() && v > 0.0 { to_u8((1.0 + ((v.log2() + 4.0) * 20.0).round_ties_even()).clamp(1.0, 255.0)) } else { 0 }
+    if v.is_finite() && v > 0.0 { to_u8((1.0 + ((m::log2(v) + 4.0) * 20.0).round_ties_even()).clamp(1.0, 255.0)) } else { 0 }
 }
 /// People to one step of `res` in a record of the first layout (to 1900).
 pub const RES_UNIT: f64 = 8.0;
@@ -551,7 +552,7 @@ pub fn layers(st: &State, C: &Content, rent_scale: f64) -> Vec<Vec<u8>> {
     let mut out: Vec<Vec<u8>> = (0..LAYERS.len()).map(|_| vec![0u8; N]).collect();
     for c in 0..N {
         let rent = st.cell_rent[c] / rent_scale;
-        let lr = rent.max(1e-3).log10();
+        let lr = m::log10(rent.max(1e-3));
         let rent_byte = if rent > 1e-3 { to_u8((((lr + 3.0) / 6.0).clamp(0.0, 1.0) * 255.0).round_ties_even()) } else { 0 };
         let d = if st.dcatch[c].is_finite() { st.dcatch[c] } else { 63.75 };
         let values = [
@@ -782,7 +783,7 @@ pub fn elev_bytes(world: &World) -> Vec<u8> {
 /// River size per cell: 0 for none, else 1 plus 20 times log2 of the upstream area.
 pub fn river_bytes(world: &World) -> Vec<u8> {
     (0..world.h.len())
-        .map(|c| if world.river[c] { to_u8(1.0 + (world.acc[c].max(1.0).log2() * 20.0).clamp(0.0, 253.0)) } else { 0 })
+        .map(|c| if world.river[c] { to_u8(1.0 + (m::log2(world.acc[c].max(1.0)) * 20.0).clamp(0.0, 253.0)) } else { 0 })
         .collect()
 }
 

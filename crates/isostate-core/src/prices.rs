@@ -30,6 +30,7 @@
 //! Nothing here draws a random number, and no money changes hands that did not
 //! before: a works on short time simply makes, buys and pays less.
 
+use isostate_globe::m;
 use serde::{Deserialize, Serialize};
 
 use crate::content::Content;
@@ -203,11 +204,11 @@ fn ensure_anchor(st: &mut State) {
 pub fn mark(st: &mut State, P: &Params, t: usize, g: usize, gap: f64, imbalance: f64, lo_p: f64, hi_p: f64, decay: f64) {
     ensure_anchor(st);
     let a0 = st.price_anchor[(t, g)];
-    let a = (a0 * (P.price_speed * gap + P.price_flow * imbalance).clamp(-MAX_STEP, MAX_STEP).exp()).clamp(lo_p, hi_p);
+    let a = (a0 * m::exp((P.price_speed * gap + P.price_flow * imbalance).clamp(-MAX_STEP, MAX_STEP))).clamp(lo_p, hi_p);
     st.price_anchor[(t, g)] = a;
     let p0 = st.price[(t, g)];
-    let want = a * (markup_for(&P.prices, decay) * gap).exp();
-    let newp = p0 * (want / p0).ln().clamp(-MAX_STEP, MAX_STEP).exp();
+    let want = a * m::exp(markup_for(&P.prices, decay) * gap);
+    let newp = p0 * m::exp(m::ln(want / p0).clamp(-MAX_STEP, MAX_STEP));
     st.price[(t, g)] = newp.clamp(lo_p, hi_p);
 }
 

@@ -39,6 +39,7 @@
 //! takes the table's place: its towns' know is what the table stands in for,
 //! and no rule changes.
 
+use isostate_globe::m;
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
@@ -174,7 +175,7 @@ pub fn know(P: &Params, since: i64, year: i64) -> f64 {
         return 0.0;
     }
     let odds = (1.0 - FOUND) / FOUND;
-    1.0 / (1.0 + odds * (-P.diffusion_rate * (year - since) as f64).exp())
+    1.0 / (1.0 + odds * m::exp(-P.diffusion_rate * (year - since) as f64))
 }
 
 /// What the sea brings to a year's spreading of ideas (`tech::diffusion_with`).
@@ -192,7 +193,7 @@ pub fn sea(st: &State, C: &Content, P: &Params, year: i64) -> Option<Sea> {
     if !P.abroad.ideas {
         return None;
     }
-    let w = (-P.abroad.sea / P.diffusion_dist).exp();
+    let w = m::exp(-P.abroad.sea / P.diffusion_dist);
     let weight = (0..st.T_max).map(|i| if st.town_active[i] && st.world.coast[st.town_node[i]] { w } else { 0.0 }).collect();
     let know = (0..C.NT).map(|t| if may_come(st, C, P, t, year) { idea_year(C, t).map_or(0.0, |y| know(P, y, year)) } else { 0.0 }).collect();
     Some(Sea { weight, know })

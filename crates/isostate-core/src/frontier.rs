@@ -38,6 +38,7 @@
 //! they come with the landfall start (`landfall::landfall`). Off, nothing here
 //! runs, and `State::frontier` stays empty.
 
+use isostate_globe::m;
 use serde::{Deserialize, Serialize};
 
 use crate::params::Params;
@@ -151,7 +152,7 @@ pub fn claim(st: &mut State, P: &Params) {
     if st.frontier.claimed.len() != st.N {
         st.frontier.claimed = vec![0.0; st.N];
     }
-    let keep = 0.5f64.powf(1.0 / fp.left_half_life.max(1e-9));
+    let keep = m::powf(0.5f64, 1.0 / fp.left_half_life.max(1e-9));
     for c in 0..st.N {
         let h = st.cell_labor.get(c).copied().unwrap_or(0.0);
         let wild = st.land_use.get(c) == Some(&crate::land::USE_WILD);

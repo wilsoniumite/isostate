@@ -36,6 +36,7 @@
 //! one of its structures. A live game hands the same log over a year at a
 //! time (`live::LiveYear::rails`).
 
+use isostate_globe::m;
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
@@ -593,12 +594,12 @@ fn choose_point(st: &mut State, c: usize, far: &[(f32, f32)]) -> (f32, f32) {
             continue;
         }
         let d = 0.5 / f;
-        let grade = (crossings::metres_at(&land, p.0 + d, p.1) - crossings::metres_at(&land, p.0 - d, p.1)).hypot(crossings::metres_at(&land, p.0, p.1 + d) - crossings::metres_at(&land, p.0, p.1 - d)) / 125.0;
+        let grade = m::hypotf(crossings::metres_at(&land, p.0 + d, p.1) - crossings::metres_at(&land, p.0 - d, p.1), crossings::metres_at(&land, p.0, p.1 + d) - crossings::metres_at(&land, p.0, p.1 - d)) / 125.0;
         if grade > CART_LIMIT {
             continue;
         }
         let ways: f32 = far.iter().map(|&o| fd.length_price(p, o).unwrap_or(f32::INFINITY)).sum();
-        let cost = ways + LEAN * (p.0 - meet.0).hypot(p.1 - meet.1);
+        let cost = ways + LEAN * m::hypotf(p.0 - meet.0, p.1 - meet.1);
         if cost < best.0 {
             best = (cost, p);
         }
@@ -662,7 +663,7 @@ fn point_levels(st: &mut State, P: &Params, path: &[usize], year: i64, lp: f32) 
     let mut row: Vec<f32> = (0..width).map(|j| own(0, lo + j as i32)).collect();
     let mut from: Vec<Vec<i32>> = Vec::with_capacity(n);
     for i in 1..n {
-        let dist = (at[i].0 - at[i - 1].0).hypot(at[i].1 - at[i - 1].1) * CELL_M;
+        let dist = m::hypotf(at[i].0 - at[i - 1].0, at[i].1 - at[i - 1].1) * CELL_M;
         // within the bank; where two kept points lie further apart than it climbs, free
         let (mut next, mut arg) = (Vec::new(), Vec::new());
         for &g in &grades {
@@ -720,7 +721,7 @@ fn point_levels_priced(st: &mut State, P: &Params, path: &[usize], year: i64, lp
             None => Bank { working: 0.0, ..Bank::of(st, P, usize::MAX, year) },
         };
         bank.price(&mut fd, at[i], at[i + 1]);
-        rul.push((bank.working, (at[i + 1].0 - at[i].0).hypot(at[i + 1].1 - at[i].1) * CELL_M));
+        rul.push((bank.working, m::hypotf(at[i + 1].0 - at[i].0, at[i + 1].1 - at[i].1) * CELL_M));
         fds.push(fd);
     }
     let lf = st.world.landform.as_deref().expect("the new land");
@@ -753,7 +754,7 @@ fn need_grade(st: &State, fd: &Field, a: (f32, f32), ka: i32, b: (f32, f32), kb:
     let g = fd.straight_grade(&land, a, ka, b, kb, ruling);
     let g = if g > bank_g { fd.straight_grade(&land, a, ka, b, kb, bank_g) } else { g };
     let Some(bk) = bank.filter(|_| g <= bank_g) else { return g };
-    let len = (b.0 - a.0).hypot(b.1 - a.1) * CELL_M;
+    let len = m::hypotf(b.0 - a.0, b.1 - a.1) * CELL_M;
     crate::finder::ladder_grade(fd, &land, a, ka, b, kb, &ladder(g), &|x| ruling_price(bk.working, x, len)).map_or(g, |x| x.0)
 }
 
@@ -807,7 +808,7 @@ fn lay_link(st: &mut State, l: usize, year: i16, lp: f32, radius: Option<f32>, b
         let range = fd.levels();
         let range = (range.0.min(ka).min(kb), range.1.max(ka).max(kb));
         let ruling = crate::railways::RULING as f32;
-        let len = (b.0 - a.0).hypot(b.1 - a.1) * CELL_M;
+        let len = m::hypotf(b.0 - a.0, b.1 - a.1) * CELL_M;
         let (at_r, at_g) = (fd.pinned(&land, a, ka, b, kb, ruling, range, f32::INFINITY), fd.pinned(&land, a, ka, b, kb, g, range, f32::INFINITY));
         eprintln!("rail_ladder {l} {year} working {:.4} g {g:.5} pinned_ruling {at_r:.1} pinned_g {at_g:.1} price_g {:.2}", bk.working, ruling_price(bk.working, g, len));
     }
@@ -845,7 +846,7 @@ fn lay_link(st: &mut State, l: usize, year: i16, lp: f32, radius: Option<f32>, b
     st.rc.refused += got.refused;
     st.rc.secs += t0.elapsed().as_secs_f64();
     if std::env::var_os("ISOSTATE_RAIL_LINKS").is_some() {
-        eprintln!("rail_link {l} {:.4} s {} states g {:.4} steep {} found {} dk {} dist {:.3} sq {}", t0.elapsed().as_secs_f64(), got.states, got.g, got.steep, got.found, kb - ka, (b.0 - a.0).hypot(b.1 - a.1), fd.nx * fd.ny);
+        eprintln!("rail_link {l} {:.4} s {} states g {:.4} steep {} found {} dk {} dist {:.3} sq {}", t0.elapsed().as_secs_f64(), got.states, got.g, got.steep, got.found, kb - ka, m::hypotf(b.0 - a.0, b.1 - a.1), fd.nx * fd.ny);
     }
     let lf = st.world.landform.as_deref().expect("the new land");
     let land = OnLand { lf, w, h };
@@ -905,7 +906,7 @@ fn quantities(st: &State, gr: &crate::finder::Graded, g: f32) -> Quantities {
     let f = FINE as f32;
     let s = &gr.samples;
     let n = s.len();
-    let gap = |i: usize| (s[i + 1][0] - s[i][0]).hypot(s[i + 1][1] - s[i][1]) * CELL_M;
+    let gap = |i: usize| m::hypotf(s[i + 1][0] - s[i][0], s[i + 1][1] - s[i][1]) * CELL_M;
     let mut q = Quantities { bill: gr.bill, build: gr.build, found: true, held: g, ..Quantities::default() };
     let mut along = vec![0.0f32; n];
     for i in 0..n.saturating_sub(1) {
@@ -986,11 +987,11 @@ fn bank_quantities(q: &mut Quantities, gr: &crate::finder::Graded, bk: &Bank) {
     let mut last: Option<(f32, f32)> = None;
     for i in 1..s.len() {
         let d = (s[i][0] - s[i - 1][0], s[i][1] - s[i - 1][1]);
-        if d.0.hypot(d.1) * CELL_M < 1.0 {
+        if m::hypotf(d.0, d.1) * CELL_M < 1.0 {
             continue;
         }
         if let Some(p) = last {
-            q.turned += (p.0 * d.1 - p.1 * d.0).atan2(p.0 * d.0 + p.1 * d.1).abs().to_degrees();
+            q.turned += m::atan2f(p.0 * d.1 - p.1 * d.0, p.0 * d.0 + p.1 * d.1).abs().to_degrees();
         }
         last = Some(d);
     }
@@ -1040,7 +1041,7 @@ pub fn promoted(st: &mut State, C: &Content, P: &Params, way: u8, year: i64) {
         let course: f32 = path.windows(2).filter_map(|p| crate::traffic::link(st.world.W, p[0], p[1])).filter_map(|(o, k)| st.rc.courses.get(&((o * 4 + k) as u32))).map(|c| c.q.length).sum();
         let (a, b) = (at(path[0]), at(path[path.len() - 1]));
         let serves = st.projects.last().map_or(0, |pr| pr.serves);
-        eprintln!("rail_route_line {year} serves {serves} cells {} new {new_cells} course_m {course:.0} straight_m {:.0}", path.len(), (b.0 - a.0).hypot(b.1 - a.1) * CELL_M);
+        eprintln!("rail_route_line {year} serves {serves} cells {} new {new_cells} course_m {course:.0} straight_m {:.0}", path.len(), m::hypotf(b.0 - a.0, b.1 - a.1) * CELL_M);
     }
     st.rc.lines.push(Promoted { year: y16, new_cells, paid: (cost / wage) as f32, links });
     // the route: the links of the cells that got their points and levels priced again
@@ -1199,7 +1200,7 @@ fn price_link(st: &mut State, P: &Params, l: usize, year: i64, lp: f32) {
     let bank = crate::railways::BANK as f32;
     let mut bs = build_step(lp, bank);
     let gaps = vec![gap; ground.len() - 1];
-    let len_m = (b.0 - a.0).hypot(b.1 - a.1) * CELL_M;
+    let len_m = m::hypotf(b.0 - a.0, b.1 - a.1) * CELL_M;
     let (deep, ladder, working) = if P.ways.rail_bank_price {
         let bk = Bank::of(st, P, l, year);
         (bs.rise, bs.free, bs.deep, bs.end) = (bk.working * F_KM, FREE, bk.deep, END_HM);

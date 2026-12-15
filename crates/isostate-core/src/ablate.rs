@@ -79,6 +79,7 @@
 //! `sweep --compare DIR/control` reads an arm. With `--page FILE` the page is
 //! written there too, and its chart beside it as `core.svg`.
 
+use isostate_globe::m;
 use std::collections::{BTreeSet, HashMap};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -591,7 +592,7 @@ pub fn chance(r: &Reading) -> f64 {
 /// The chance of `k` or more facts apart by chance alone, as if each stood
 /// apart alone (a Poisson count of mean [`chance`]).
 pub fn chance_of(k: usize, mean: f64) -> f64 {
-    let mut term = (-mean).exp();
+    let mut term = m::exp(-mean);
     let mut below = 0.0;
     for j in 0..k {
         below += term;

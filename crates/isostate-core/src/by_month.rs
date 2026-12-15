@@ -52,6 +52,7 @@
 //! Off is off: nothing here is called, `ByMonth` stays empty, and the run is
 //! the game to the bit.
 
+use isostate_globe::m;
 use crate::content::Content;
 use crate::mat::Mat;
 use crate::params::Params;
@@ -171,7 +172,7 @@ pub fn year_profit(st: &State, f: usize) -> f64 {
 /// `depreciation`, or the months it held of it in the run's first year.
 pub fn kept_after_wear(st: &State, P: &Params, f: usize) -> f64 {
     match st.bm.f_held.get(f) {
-        Some(&n) if n != 12 && n > 0 => (1.0 - P.depreciation).powf(n as f64 / 12.0),
+        Some(&n) if n != 12 && n > 0 => m::powf(1.0 - P.depreciation, n as f64 / 12.0),
         _ => 1.0 - P.depreciation,
     }
 }

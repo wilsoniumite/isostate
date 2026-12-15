@@ -58,6 +58,7 @@
 //! what the ground yields (`yield_cap`, from 1950) and a control that holds
 //! every use's quality still (`freeze_from`).
 
+use isostate_globe::m;
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
@@ -729,7 +730,7 @@ pub fn worth(kn: &[(f64, f64)], z: f64) -> f64 {
     for w in kn.windows(2) {
         let ((z0, v0), (z1, v1)) = (w[0], w[1]);
         if z <= z1 {
-            return v0 * (v1 / v0).powf((z - z0) / (z1 - z0));
+            return v0 * m::powf(v1 / v0, (z - z0) / (z1 - z0));
         }
     }
     kn[kn.len() - 1].1
@@ -750,8 +751,8 @@ pub fn units(kn: &[(f64, f64)], a: f64, b: f64) -> f64 {
         if e <= s {
             continue;
         }
-        let (d, r) = (z1 - z0, (v1 / v0).ln());
-        sum += if r.abs() < 1e-12 { v0 * (e - s) } else { v0 * d / r * ((r * (e - z0) / d).exp() - (r * (s - z0) / d).exp()) };
+        let (d, r) = (z1 - z0, m::ln(v1 / v0));
+        sum += if r.abs() < 1e-12 { v0 * (e - s) } else { v0 * d / r * (m::exp(r * (e - z0) / d) - m::exp(r * (s - z0) / d)) };
     }
     sum
 }
@@ -765,7 +766,7 @@ pub fn share_at(kn: &[(f64, f64)], ratio: f64) -> f64 {
     for w in kn.windows(2) {
         let ((z0, v0), (z1, v1)) = (w[0], w[1]);
         if ratio <= v1 {
-            return if v1 > v0 { z0 + (z1 - z0) * (ratio / v0).ln() / (v1 / v0).ln() } else { z1 };
+            return if v1 > v0 { z0 + (z1 - z0) * m::ln(ratio / v0) / m::ln(v1 / v0) } else { z1 };
         }
     }
     1.0
@@ -1699,7 +1700,7 @@ pub fn land_month(st: &mut State, C: &Content, P: &Params, price: &Mat, ex: &[us
                 capped[u] = st.tasks.at_ceiling.get(i) == Some(&true);
                 let yf = A[u] * f[u] * lam[u];
                 if capped[u] && yf > 0.0 {
-                    cap_work[u] = lam[u] * (ceiling[u] / yf).powf(1.0 / (1.0 - alpha[u]));
+                    cap_work[u] = lam[u] * m::powf(ceiling[u] / yf, 1.0 / (1.0 - alpha[u]));
                 }
             }
         }
@@ -2616,7 +2617,7 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
         } else if !P.tasks.rungs {
             // the control: held still from `freeze_from`
             let to = P.tasks.freeze_from.map_or(next, |y| next.min(y)).max(st.tasks.found[u]);
-            st.tasks.quality[u] = (1.0 + us.pace).powf((to - st.tasks.found[u]) as f64).min(us.cap);
+            st.tasks.quality[u] = m::powf(1.0 + us.pace, (to - st.tasks.found[u]) as f64).min(us.cap);
         }
     }
     // step 4's stage 3 (docs/rules/tasks.md, "Rungs"): each use's quality in each
@@ -2688,8 +2689,8 @@ pub fn rank_correlation(x: &[f64], y: &[f64]) -> f64 {
     let (mut sxy, mut sxx, mut syy) = (0.0, 0.0, 0.0);
     for i in 0..n {
         sxy += (rx[i] - m) * (ry[i] - m);
-        sxx += (rx[i] - m).powi(2);
-        syy += (ry[i] - m).powi(2);
+        sxx += m::powi(rx[i] - m, 2);
+        syy += m::powi(ry[i] - m, 2);
     }
     ratio(sxy, (sxx * syy).sqrt())
 }
@@ -2962,7 +2963,7 @@ pub fn facts(r: &RunResult) -> Vec<(String, Kind, f64)> {
                 return t.use_at_one.get(u).copied().unwrap_or(f64::NAN);
             }
             let to = r.params.tasks.freeze_from.map_or(t.year, |z| t.year.min(z)).max(y);
-            let q = (1.0 + us.pace).powf((to - y) as f64).min(us.cap);
+            let q = m::powf(1.0 + us.pace, (to - y) as f64).min(us.cap);
             let kn = &C.tasks.spread[k];
             match t.use_run.get(u) {
                 Some(x) if x[0].is_finite() => share_at(kn, worth(kn, x[0]) / q).clamp(us.from, us.reach),

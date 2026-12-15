@@ -5,6 +5,7 @@
 //! running-sum uniform filter is reproduced step by step, because its rounding
 //! leaks into firm agglomeration counts).
 
+use isostate_globe::m;
 use std::collections::VecDeque;
 
 /// Boundary handling of `uniform_filter`.
@@ -236,7 +237,7 @@ fn spline_prefilter_line(c: &mut [f64]) {
     }
     // causal initialisation (mirror)
     let mut z_i = z;
-    let z_n_1 = z.powf((n - 1) as f64);
+    let z_n_1 = m::powf(z, (n - 1) as f64);
     c[0] += z_n_1 * c[n - 1];
     for i in 1..n - 1 {
         c[0] += z_i * (c[i] + z_n_1 * c[n - 1 - i]);

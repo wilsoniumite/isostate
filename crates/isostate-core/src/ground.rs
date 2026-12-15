@@ -43,6 +43,7 @@
 //! and `State::ground` stays empty. The facts read the books and the record,
 //! so they are given with the rule off too.
 
+use isostate_globe::m;
 use serde::{Deserialize, Serialize};
 
 use crate::content::Content;
@@ -227,7 +228,7 @@ pub fn from_centre(st: &State, i: usize, c: usize) -> f64 {
     let W = st.world.W;
     let n = st.town_node[i];
     let (dy, dx) = ((c / W) as f64 - (n / W) as f64, (c % W) as f64 - (n % W) as f64);
-    dy.hypot(dx)
+    m::hypot(dy, dx)
 }
 
 /// The reach of town `i` in the yearly step of `year`, in cells; None where
@@ -312,7 +313,7 @@ pub fn month(st: &mut State, C: &Content, P: &Params, budget: &[f64], unit: &Mat
         let rref = bend.map(|_| g.rent0[t] / g.anchor0[t] * anchor).filter(|r| r.is_finite() && *r > 0.0);
         let aim = if denom > 0.0 {
             match (bend, rref) {
-                (Some(e), Some(r0)) => (n * gp.beta * spare * r0.powf(e - 1.0) / denom).powf(1.0 / e),
+                (Some(e), Some(r0)) => m::powf(n * gp.beta * spare * m::powf(r0, e - 1.0) / denom, 1.0 / e),
                 _ => n * gp.beta * spare / denom,
             }
         } else {
@@ -321,7 +322,7 @@ pub fn month(st: &mut State, C: &Content, P: &Params, budget: &[f64], unit: &Mat
         g.rent[t] += (aim - g.rent[t]) / 3.0;
         // each head takes room_min (1 - beta) + beta spare / rent, and pays the rent of it
         let above = match (bend, rref) {
-            (Some(e), Some(r0)) => gp.beta * spare * (g.rent[t].max(0.0) / r0).powf(1.0 - e),
+            (Some(e), Some(r0)) => gp.beta * spare * m::powf(g.rent[t].max(0.0) / r0, 1.0 - e),
             _ => gp.beta * spare,
         };
         let bill = (n * (g.rent[t] * gp.room_min * (1.0 - gp.beta) + above)).min(cap);
@@ -641,7 +642,7 @@ pub fn facts(r: &RunResult) -> Vec<(String, Kind, f64)> {
                 continue;
             }
             let n = st.town_node[m - 1];
-            let d = ((c / W) as f64 - (n / W) as f64).hypot((c % W) as f64 - (n % W) as f64);
+            let d = m::hypot((c / W) as f64 - (n / W) as f64, (c % W) as f64 - (n % W) as f64);
             all += 1;
             walk += (d > P.ground.reach_walk as f64) as usize;
             tram += (d > P.ground.reach_tram as f64) as usize;
