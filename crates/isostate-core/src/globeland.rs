@@ -109,7 +109,17 @@ pub struct GlobeParams {
     /// Written only when on.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub arcshore: bool,
+    /// The high mountains by their cause (docs/designs/globe.md, "The high
+    /// mountains by their cause"): a riding continent shortens over its
+    /// trench (`isostate_globe::Settings::shorten`), laid on the lowland, so
+    /// that on it means the lowland too (the land's model 3, `model`). Off in
+    /// `Default`, as every rule's default is, and written only when on.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub shorten: bool,
 }
+
+/// The latest of the land's models (`GlobeParams::model`).
+pub const LAND_MODEL: u32 = 3;
 
 /// The planet's lowland as measured on 11 December 2026 (lowland-d, the arm
 /// called "arcshore"): the plates' arcs yield sooner and stand no higher
@@ -146,18 +156,42 @@ impl GlobeParams {
         *self == GlobeParams::default()
     }
 
+    /// The land's model, which a save keeps (`save::Save::model`): 1 the
+    /// planet before the lowland, 2 the lowland (`arcshore`), 3 the lowland
+    /// with the margins' shortening (`shorten`). The next change of the land
+    /// is a number here, not another field of a save.
+    pub fn model(&self) -> u32 {
+        if self.shorten { 3 } else if self.arcshore { 2 } else { 1 }
+    }
+
+    /// The land of a model (`model`): 1 neither switch, 2 the lowland, 3 the
+    /// lowland and the shortening; a later number than this version knows is
+    /// refused.
+    pub fn set_model(&mut self, model: u32) -> Result<(), String> {
+        if !(1..=LAND_MODEL).contains(&model) {
+            return Err(format!("the land's model {model} is not one this version makes (1 to {LAND_MODEL})"));
+        }
+        self.arcshore = model >= 2;
+        self.shorten = model >= 3;
+        Ok(())
+    }
+
     /// The planet's settings: the default's with every knob named turned,
-    /// and the lowland's laid on them where `arcshore` is on.
+    /// the lowland's laid on them where `arcshore` or `shorten` is on, and
+    /// the margins' shortening where `shorten` is.
     pub fn settings(&self) -> Result<Settings, String> {
         let mut s = Settings::default();
         for (key, &v) in &self.knobs {
             let k = isostate_globe::knobs::knob(key).ok_or_else(|| format!("the globe has no knob called {key:?}; its knobs are {}", knob_names()))?;
             k.set(&mut s, v);
         }
-        if self.arcshore {
+        if self.arcshore || self.shorten {
             for (name, v) in ARCSHORE {
                 s.set(name, v).map_err(|e| format!("land.globe.arcshore: {e}"))?;
             }
+        }
+        if self.shorten {
+            s.shorten = true;
         }
         Ok(s)
     }
@@ -908,6 +942,7 @@ fn make_in_turn(seed: u64, s: &Settings, at: Option<(f64, f64)>, turn: &Turn, pl
                 *h = None;
             }
             isostate_globe::progress::say("the plates");
+            MADE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             let p = isostate_globe::make(seed, s);
             turn.touch();
             isostate_globe::progress::say("the rivers' wear");
@@ -958,7 +993,8 @@ pub fn keep_region(seed: u64, g: &GlobeParams, p: &isostate_globe::Planet, w: &W
 // ------------------------------------------------------------------ the planet in hand
 
 static HOLDING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-type Whole = std::sync::Arc<(isostate_globe::Planet, Worn)>;
+/// A planet made and worn, as it is held in hand.
+pub type Whole = std::sync::Arc<(isostate_globe::Planet, Worn)>;
 static IN_HAND: Mutex<Option<(String, Whole)>> = Mutex::new(None);
 
 /// Keep the last planet made in hand, worn, from now on (the start page turns
@@ -986,6 +1022,38 @@ fn in_hand(name: &str) -> Option<Whole> {
 /// so that any region of it is laid flat at once (`hold_planets`).
 pub fn planet_in_hand(seed: u64, g: &GlobeParams) -> bool {
     planet_name(seed, g).is_ok_and(|n| in_hand(&n).is_some())
+}
+
+/// The planet of island `seed` under the knobs `g`, made and worn, where it is
+/// in hand: the planet's own view, opened on the start page, draws the page's
+/// planet and does not make it a second time.
+pub fn whole_in_hand(seed: u64, g: &GlobeParams) -> Option<Whole> {
+    in_hand(&planet_name(seed, g).ok()?)
+}
+
+/// Hold a planet made elsewhere (the planet's own view makes one with its
+/// film) as the planet of island `seed` under the knobs `g`, where holding is
+/// on (`hold_planets`), in place of any other: the page's map, Make planet and
+/// Begin then lay its regions flat from it, and make nothing.
+pub fn give_to_hand(seed: u64, g: &GlobeParams, whole: Whole) {
+    if let Ok(name) = planet_name(seed, g) {
+        hold(name, whole);
+    }
+}
+
+/// One planet made at a time in a program: whoever makes one outside `area`
+/// (the planet's own view) holds this while it does, so that a second ask
+/// for the same planet waits and finds it in hand.
+pub fn making_turn() -> std::sync::MutexGuard<'static, ()> {
+    MAKING.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+static MADE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// How many planets this program has made here (`make_in_turn`), for a
+/// measure that a planet is made once.
+pub fn planets_made() -> usize {
+    MADE.load(std::sync::atomic::Ordering::Relaxed)
 }
 
 /// Whether any region of this planet is kept on disk, or carried, or the

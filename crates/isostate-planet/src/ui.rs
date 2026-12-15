@@ -32,6 +32,8 @@ pub(crate) enum Act {
     PlayHere,
     LetGo,
     GameRegion,
+    /// A guest's way back to its host, with nothing chosen.
+    Back,
 }
 
 #[derive(Component)]
@@ -79,7 +81,9 @@ fn button(node: Node) -> impl Bundle {
     (Btn, Interaction::default(), Node { padding: UiRect::axes(Val::Px(10.0), Val::Px(4.0)), border_radius: BorderRadius::all(Val::Px(8.0)), justify_content: JustifyContent::Center, ..node }, BackgroundColor(BTN))
 }
 
-pub(crate) fn spawn(commands: &mut Commands, f: &Handle<Font>) {
+/// The view's cards, each laid on the view's own camera `cam` (so that a
+/// host's cards stay on the host's); a guest's with Back and Choose this region.
+pub(crate) fn spawn(commands: &mut Commands, f: &Handle<Font>, cam: Entity, guest: bool) {
     let at = |top: Option<f32>, left: Option<f32>, right: Option<f32>, bottom: Option<f32>| Node {
         position_type: PositionType::Absolute,
         top: top.map_or(Val::Auto, Val::Px),
@@ -90,14 +94,22 @@ pub(crate) fn spawn(commands: &mut Commands, f: &Handle<Font>) {
         row_gap: Val::Px(4.0),
         ..default()
     };
-    // the planet's name and what is being done
-    commands.spawn(card(Node { max_width: Val::Px(560.0), ..at(Some(16.0), Some(16.0), None, None) })).with_children(|c| {
-        c.spawn((text(f, "Planet", 30.0, INK), Title));
+    let on = UiTargetCamera(cam);
+    // the planet's name and what is being done; a guest's Back beside the name
+    commands.spawn((card(Node { max_width: Val::Px(560.0), ..at(Some(16.0), Some(16.0), None, None) }), on.clone())).with_children(|c| {
+        c.spawn(Node { column_gap: Val::Px(14.0), align_items: AlignItems::Center, ..default() }).with_children(|r| {
+            if guest {
+                r.spawn((button(Node::default()), Act::Back)).with_children(|b| {
+                    b.spawn(text(f, "Back", 16.0, INK));
+                });
+            }
+            r.spawn((text(f, "Planet", 30.0, INK), Title));
+        });
         c.spawn((text(f, "", 15.0, MUTED), Status));
         c.spawn((text(f, "", 15.0, INK), About));
     });
     // the layers
-    commands.spawn(card(at(Some(150.0), Some(16.0), None, None))).with_children(|c| {
+    commands.spawn((card(at(Some(150.0), Some(16.0), None, None)), on.clone())).with_children(|c| {
         c.spawn(text(f, "Layers", 17.0, INK));
         for (k, l) in Layer::ALL.iter().enumerate() {
             c.spawn((button(Node { justify_content: JustifyContent::FlexStart, ..default() }), LayerButton(*l))).with_children(|b| {
@@ -106,7 +118,7 @@ pub(crate) fn spawn(commands: &mut Commands, f: &Handle<Font>) {
         }
     });
     // the heights' factor, the rivers
-    commands.spawn(card(Node { align_items: AlignItems::FlexEnd, ..at(Some(16.0), None, Some(16.0), None) })).with_children(|c| {
+    commands.spawn((card(Node { align_items: AlignItems::FlexEnd, ..at(Some(16.0), None, Some(16.0), None) }), on.clone())).with_children(|c| {
         c.spawn(Node { column_gap: Val::Px(6.0), align_items: AlignItems::Center, ..default() }).with_children(|r| {
             r.spawn((text(f, "", 15.0, INK), Factor));
             r.spawn((button(Node::default()), Act::Flatter)).with_children(|b| {
@@ -124,11 +136,12 @@ pub(crate) fn spawn(commands: &mut Commands, f: &Handle<Font>) {
         });
     });
     // the region picked
-    commands.spawn((card(Node { display: Display::None, width: Val::Px(360.0), ..at(Some(190.0), None, Some(16.0), None) }), RegionCard)).with_children(|c| {
+    commands.spawn((card(Node { display: Display::None, width: Val::Px(360.0), ..at(Some(190.0), None, Some(16.0), None) }), RegionCard, on.clone())).with_children(|c| {
         c.spawn((text(f, "", 15.0, INK), RegionText));
         c.spawn(Node { column_gap: Val::Px(8.0), margin: UiRect::top(Val::Px(6.0)), ..default() }).with_children(|r| {
+            // (a guest's host begins the game: the region goes back to it)
             r.spawn((button(Node::default()), Act::PlayHere)).with_children(|b| {
-                b.spawn(text(f, "Play here", 16.0, INK));
+                b.spawn(text(f, if guest { "Choose this region" } else { "Play here" }, 16.0, INK));
             });
             r.spawn((button(Node::default()), Act::LetGo)).with_children(|b| {
                 b.spawn(text(f, "Let go", 16.0, INK));
@@ -136,12 +149,12 @@ pub(crate) fn spawn(commands: &mut Commands, f: &Handle<Font>) {
         });
     });
     // the legend
-    commands.spawn(card(Node { min_width: Val::Px(220.0), ..at(None, None, Some(16.0), Some(96.0)) })).with_children(|c| {
+    commands.spawn((card(Node { min_width: Val::Px(220.0), ..at(None, None, Some(16.0), Some(96.0)) }), on.clone())).with_children(|c| {
         c.spawn((text(f, "", 16.0, INK), LegendTitle));
         c.spawn((Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(2.0), ..default() }, LegendRows));
     });
     // the timeline
-    commands.spawn(card(Node { flex_direction: FlexDirection::Row, align_items: AlignItems::Center, column_gap: Val::Px(12.0), ..at(None, Some(16.0), Some(16.0), Some(16.0)) })).with_children(|c| {
+    commands.spawn((card(Node { flex_direction: FlexDirection::Row, align_items: AlignItems::Center, column_gap: Val::Px(12.0), ..at(None, Some(16.0), Some(16.0), Some(16.0)) }), on.clone())).with_children(|c| {
         c.spawn((button(Node { width: Val::Px(70.0), ..default() }), Act::Play)).with_children(|b| {
             b.spawn((text(f, "Play", 16.0, INK), PlayLabel));
         });
@@ -164,8 +177,9 @@ pub(crate) fn spawn(commands: &mut Commands, f: &Handle<Font>) {
         });
     });
     // how to work it
-    commands.spawn((Node { ..at(None, Some(20.0), None, Some(92.0)) }, Part)).with_children(|c| {
-        c.spawn(text(f, "drag to turn · wheel to zoom · click today's globe to pick a region · 1-9 layers · [ ] heights · Space the film", 14.0, Color::srgba(0.9, 0.9, 0.9, 0.75)));
+    commands.spawn((Node { ..at(None, Some(20.0), None, Some(92.0)) }, Part, on)).with_children(|c| {
+        let back = if guest { " · Esc back" } else { "" };
+        c.spawn(text(f, &format!("drag to turn · wheel to zoom · click today's globe to pick a region · 1-9 layers · [ ] heights · Space the film{back}"), 14.0, Color::srgba(0.9, 0.9, 0.9, 0.75)));
     });
 }
 
@@ -205,7 +219,13 @@ pub(crate) fn buttons(
                 let t = view.today();
                 crate::set_time(&mut view, t);
             }
+            // a guest leaves with the region (none that will do is not chosen); a program of its own begins the game
+            Act::PlayHere if ask.guest => match crate::picked_at(&view) {
+                Some(at) => crate::leave_with(&mut view, Some(at)),
+                None => view.said = "no region here to choose: pick another".into(),
+            },
             Act::PlayHere => crate::play_here(&ask, &mut view),
+            Act::Back => crate::leave_with(&mut view, None),
             Act::LetGo => {
                 view.region = None;
                 view.redo.lines = true;

@@ -144,10 +144,12 @@ fn thirty_years_saved_and_loaded_are_the_same_to_the_last_digit() {
     let saved = a.save(1_794_366_765);
     let text = saved.to_text();
     // (seventeen lines of fields, the land's among them since layout 3; layout 4 since the land as
-    // it comes is a piece of a globe, which a save does not name; the planet's lowland since layout 5)
+    // it comes is a piece of a globe, which a save does not name; the planet's lowland in layout 5,
+    // and the land's model in its place since layout 6)
     assert_eq!(text.lines().count(), 17 + 2 + saved.orders.len() + 1, "{text}");
     assert!(!text.contains("\"island\""), "{text}");
-    assert!(text.contains("\"format\": 5,") && text.contains("\"lowland\": true,") && text.contains("\"land\": true,") && text.contains("\"seed\": 7,") && text.contains("\"year\": 1779,"));
+    let model = format!("\"land_model\": {},", isostate_core::globeland::GlobeParams::game().model());
+    assert!(text.contains("\"format\": 6,") && text.contains(&model) && !text.contains("lowland") && text.contains("\"land\": true,") && text.contains("\"seed\": 7,") && text.contains("\"year\": 1779,"));
     assert!(text.contains("\"month\": 0,") && text.contains("\"waiting\": []"), "{text}");
     assert!(text.contains("\"saved\": \"2026-11-11 03:12 UTC\""), "{text}");
     let read = Save::from_text(&text).unwrap();
@@ -159,10 +161,10 @@ fn thirty_years_saved_and_loaded_are_the_same_to_the_last_digit() {
     // first layout without it is the old island's, as `a_save_made_on_the_first_island_...` holds;
     // and it says its land is a piece of a globe, as a save did before layout 4, when the land
     // as it came was the island maker's: one that does not say so is refused, `Save::refused`;
-    // the lowland's line is kept too, so that it is played on the lowland's planet: a file of an
-    // earlier layout without it is the planet's before the lowland, as tests/save.rs's
+    // the land's model's line is kept too, so that it is played on the game's planet: a file of an
+    // earlier layout without it, or a lowland's line, is the planet's before the lowland, as tests/save.rs's
     // `every_save_says_its_land_...` holds)
-    let first_layout: String = text.replace("\"format\": 5,", "\"format\": 1,").replace("\"land\": true,", "\"land\": true,\n  \"island\": {\"globe\":true},").lines().filter(|l| !l.contains("\"month\": 0,") && !l.contains("\"waiting\": []")).collect::<Vec<_>>().join("\n");
+    let first_layout: String = text.replace("\"format\": 6,", "\"format\": 1,").replace("\"land\": true,", "\"land\": true,\n  \"island\": {\"globe\":true},").lines().filter(|l| !l.contains("\"month\": 0,") && !l.contains("\"waiting\": []")).collect::<Vec<_>>().join("\n");
     // (the orders were not the last field then, and now end the file)
     let first_layout = first_layout.replace("],\n}", "]\n}");
     assert!(!first_layout.contains("month") && !first_layout.contains("waiting"), "{first_layout}");
@@ -251,7 +253,7 @@ fn a_save_the_rules_no_longer_agree_with_says_so() {
     assert!(!odd_rules.same_rules());
 
     // a later layout is refused by name; rubbish is not a save
-    let later = saved.to_text().replace("\"format\": 5,", "\"format\": 6,");
+    let later = saved.to_text().replace("\"format\": 6,", "\"format\": 7,");
     assert!(Save::from_text(&later).unwrap_err().contains("later version"));
     assert!(Save::from_text("{\"seed\": 7}").unwrap_err().contains("not a saved game"));
     assert!(Save::from_text("").unwrap_err().contains("not a saved game"));
@@ -603,7 +605,8 @@ fn every_save_says_its_land_and_only_a_globes_is_played_again() {
     let saved = g.save(0);
     assert!(saved.land && saved.same_rules() && saved.format == save::FORMAT && saved.refused().is_none());
     let text = saved.to_text();
-    assert!(text.contains("\"land\": true") && text.contains("\"format\": 5") && text.contains("\"lowland\": true") && !text.contains("globe"), "{text}");
+    let model = isostate_core::globeland::GlobeParams::game().model();
+    assert!(text.contains("\"land\": true") && text.contains("\"format\": 6") && text.contains(&format!("\"land_model\": {model}")) && !text.contains("globe"), "{text}");
     // played again it is the same island to the last digit
     let back = save::load(&Save::from_text(&text).unwrap(), |_| {}).unwrap();
     assert!(back.game.on_land() && !back.drifted && back.refused.is_empty());
@@ -614,19 +617,28 @@ fn every_save_says_its_land_and_only_a_globes_is_played_again() {
     // says nothing of the lowland: it stood on the planet without it, and is played again there,
     // never on the lowland, since its orders name squares of that land. (It drifts: the save's
     // check is the lowland's island's.) Begun under the experimental rules it stood on the lowland.
-    let mut four: serde_json::Value = serde_json::from_str(&text.replace("\"format\": 5", "\"format\": 4")).unwrap();
-    four.as_object_mut().unwrap().remove("lowland");
+    let mut four: serde_json::Value = serde_json::from_str(&text.replace("\"format\": 6", "\"format\": 4")).unwrap();
+    four.as_object_mut().unwrap().remove("land_model");
     let four = Save::from_text(&four.to_string()).unwrap();
-    assert!(four.lowland.is_none() && !four.on_lowland() && four.refused().is_none());
+    assert!(four.lowland.is_none() && four.land_model.is_none() && !four.on_lowland() && four.model() == 1 && four.refused().is_none());
     assert!(Save { experimental: true, ..four.clone() }.on_lowland() && saved.on_lowland());
     let old = save::load(&four, |_| {}).unwrap();
     assert!(!old.game.sim.params.land.globe.arcshore && old.drifted);
     assert_ne!(old.game.sim.st.world.terrain, g.sim.st.world.terrain, "the planet without the lowland");
-    assert_eq!(old.game.save(0).lowland, Some(false), "and saved again it says so");
+    assert_eq!((old.game.save(0).land_model, old.game.save(0).lowland), (Some(1), None), "and saved again it says so, as the land's model");
+    // a file of layout 5 says whether it stood on the lowland: model 2 or 1, whatever the game's land is now
+    let mut five: serde_json::Value = serde_json::from_str(&text.replace("\"format\": 6", "\"format\": 5")).unwrap();
+    five.as_object_mut().unwrap().remove("land_model");
+    five.as_object_mut().unwrap().insert("lowland".into(), serde_json::Value::Bool(true));
+    let five = Save::from_text(&five.to_string()).unwrap();
+    assert_eq!(five.model(), 2);
+    assert_eq!(Save { lowland: Some(false), ..five.clone() }.model(), 1);
+    let on_five = save::load(&five, |_| {}).unwrap();
+    assert!(on_five.game.sim.params.land.globe.arcshore && !on_five.game.sim.params.land.globe.shorten && on_five.game.save(0).land_model == Some(2));
 
     // the same file in an earlier layout was made on the island maker's island, the land as it
     // came then: it reads, and is not played, here or on any other land
-    let before = Save::from_text(&text.replace("\"format\": 5", "\"format\": 3")).unwrap();
+    let before = Save::from_text(&text.replace("\"format\": 6", "\"format\": 3")).unwrap();
     assert!(before.island.plain() && before.refused() == Some(save::EARLIER_LAND));
     assert_eq!(save::load(&before, |_| {}).err().as_deref(), Some(save::EARLIER_LAND));
     // so is one with the land's line struck out (as one made before layout 3), the first model's island

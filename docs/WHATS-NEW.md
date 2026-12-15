@@ -20,6 +20,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **The start page.** Begin with no planet chosen asks which planet to play. The page opens at the size it was left.
 
+**The globe.** Planet settings has On the globe, in the page's own window. Turn the whole planet, play its past, and click a region. Choose this region puts it on the page.
+
 **The showcase.** Woods have a floor under their trees. Flowers come out in drifts by season and rain. The year turns by the day, with no monthly steps.
 
 **Frame times.** Started with --measure, the game times its frames on your machine. It writes the times to the notes folder.
