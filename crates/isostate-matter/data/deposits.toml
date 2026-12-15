@@ -53,42 +53,57 @@
 #   WP     Wikipedia, the article named in data/SOURCES.md, with the date read
 #   EIA    reports of the U.S. Energy Information Administration, each named in data/SOURCES.md (never its historical
 #          series of energy, which gives two of the rulers)
-# read 2026-12-11: confirmed 1, corrected 18, source-wrong 0, unchecked 2, unread 43
+# read 2026-12-11: confirmed 2, corrected 30, source-wrong 0, unchecked 2, unread 30
 [[deposit]]
-read = "~"
+read = "corrected of=tonnage_mt+minerals by=USGS fixed=tonnage_mt+minerals on=2026-12-15"
 name = "porphyry copper"
 method = "open_pit"
 depth_m = [0, 1500]
-tonnage_mt = 250
+# A typical deposit: Bulletin 1693's grade and tonnage model of porphyry Cu (Singer, Mosier and Cox; "All porphyry
+# copper deposits with available grades and tonnages", 269 deposits), figure 51: median 140 Mt (no rule reads it). The
+# match: matter's type is the world's porphyry copper with molybdenum and gold, so this world model and not the one set
+# the snapshot holds (Porphyry Cu AK-BC, Alaska and British Columbia only, 116 Mt and 0.37 per cent), which open_check
+# still sets it against.
+tonnage_mt = 140  # was 250
 element = "Cu"
 share = 2.0e-4
-minerals = [["chalcopyrite", 0.0130], ["bornite", 0.0010], ["molybdenite", 0.0004], ["native gold", 0.0000003]]
+# The grade: the same model's figure 52, median 0.54 per cent copper (the label; its arrow sits at 0.55 on the log axis).
+# Chalcopyrite and bornite scaled together from 0.513 to 0.54 per cent Cu (x 1.05199); molybdenite and gold unchanged.
+minerals = [["chalcopyrite", 0.01368], ["bornite", 0.001052], ["molybdenite", 0.0004], ["native gold", 0.0000003]]  # was chalcopyrite 0.0130, bornite 0.0010
 gangue = [["pyrite", 0.03], ["quartz", 0.35], ["orthoclase", 0.22], ["muscovite", 0.15], ["biotite", 0.06], ["kaolinite", 0.05], ["albite", 0.13], ["anhydrite", 0.01]]
 water = 0.5
 src = "G"
 
 [[deposit]]
-read = "~"
+read = "corrected of=tonnage_mt+minerals by=USGS fixed=tonnage_mt+minerals on=2026-12-15"
 name = "volcanogenic massive sulfide"
 method = "underground"
 depth_m = [0, 1200]
-tonnage_mt = 15
+# A typical deposit: the 1993 data (USGS Open-File Report 93-280, the snapshot data/open/ofr93_280.csv), Kuroko, 456 deposits: median 1.72 Mt (a transcription; no rule reads it). The match:
+# matter's type is worked for zinc with copper, lead and silver, Bulletin 1693's polymetallic Kuroko (model 28a); Cyprus
+# and Besshi are copper's.
+tonnage_mt = 1.72  # was 15
 element = "Zn"
 share = 1.5e-4
-minerals = [["chalcopyrite", 0.04], ["sphalerite", 0.08], ["galena", 0.02], ["tetrahedrite", 0.001], ["native gold", 0.000002]]
+# The grade: the same set's median zinc, 3.17 per cent (a transcription). Sphalerite and tetrahedrite scaled together
+# from 4.96 to 3.17 per cent Zn (x 0.63885); the rest unchanged.
+minerals = [["chalcopyrite", 0.04], ["sphalerite", 0.0511], ["galena", 0.02], ["tetrahedrite", 0.00064], ["native gold", 0.000002]]  # was sphalerite 0.08, tetrahedrite 0.001
 gangue = [["pyrite", 0.5], ["quartz", 0.2], ["clinochlore", 0.1], ["barite", 0.03]]
 water = 1.0
 src = "G"
 
 [[deposit]]
-read = "corrected of=tonnage_mt+minerals by=USGS fixed=tonnage_mt"
+read = "corrected of=tonnage_mt+minerals by=USGS fixed=tonnage_mt+minerals on=2026-12-15"
 name = "sediment-hosted copper"
 method = "underground"
 depth_m = [100, 1200]
 tonnage_mt = 22  # was 100
 element = "Cu"
 share = 0.8e-4
-minerals = [["chalcocite", 0.015], ["bornite", 0.01], ["chalcopyrite", 0.005], ["galena", 0.004], ["sphalerite", 0.004]]
+# The grade, read again on 15 December 2026: the 1993 data (USGS Open-File Report 93-280, the snapshot data/open/ofr93_280.csv), sediment-hosted Cu, 58 deposits: median 2.165 per cent
+# copper (a transcription). Chalcocite, bornite and chalcopyrite scaled together from 2.002 (x 1.08131); lead and zinc
+# unchanged. (The tonnage, 22 Mt, is within 1 per cent of the set's 21.8 and stays.)
+minerals = [["chalcocite", 0.01622], ["bornite", 0.01081], ["chalcopyrite", 0.005407], ["galena", 0.004], ["sphalerite", 0.004]]  # was chalcocite 0.015, bornite 0.01, chalcopyrite 0.005
 gangue = [["illite", 0.4], ["quartz", 0.25], ["calcite", 0.15], ["dolomite", 0.1], ["pyrite", 0.02]]
 water = 1.0
 src = "G"
@@ -133,14 +148,25 @@ water = 0.5
 src = "G"
 
 [[deposit]]
-read = "~"
+read = "corrected of=minerals+tonnage_mt+depth_m by=USGS fixed=minerals+tonnage_mt notfound=depth_m on=2026-12-15"
 name = "banded iron formation"
 method = "open_pit"
+# The range: not found. Bulletin 1082-C gives open pits on the Mesabi and shafts to 3,500 ft for the enriched ore of the
+# steep ranges, but no depth for the taconite as a type; it stays.
 depth_m = [0, 500]
-tonnage_mt = 1000
+# A typical deposit: the 1993 data (USGS Open-File Report 93-280, the snapshot data/open/ofr93_280.csv), Superior-Algoma Fe, 65 deposits: median 173 Mt (a transcription; no rule reads it). The
+# match: Bulletin 1693's model 34a describes the type as matter's, banded chert and iron-rich beds.
+tonnage_mt = 173  # was 1000
 element = "Fe"
 share = 2.0e-4
-minerals = [["hematite", 0.38], ["magnetite", 0.12], ["goethite", 0.02]]
+# The grade: matter's type is the iron-formation itself, the taconite, as Bulletin 1693 (model 34a: "banded iron-rich
+# sedimentary rock ... chert beds interlayered with iron-rich beds") and USGS Bulletin 1082-C (1955, p. 71: "taconite or
+# unenriched iron-formation") describe it, worked in open pits, its gangue the chert; not the enriched ore that weathering
+# makes of it. Bulletin 1082-C, p. 76: "The taconite averages 27 percent iron ... and about 50 percent silica". The
+# minerals are scaled together from 36.52 to 27 per cent Fe (x 0.73935), their proportions kept (no source gives them).
+# The 1993 data's 53 per cent is the median of recorded deposits, the worked ore; matter's rich grade, at twice the
+# typical, is 54.
+minerals = [["hematite", 0.281], ["magnetite", 0.0887], ["goethite", 0.0148]]  # was hematite 0.38, magnetite 0.12, goethite 0.02
 gangue = [["quartz", 0.95], ["clinochlore", 0.05]]
 water = 0.2
 src = "G"
@@ -159,13 +185,18 @@ water = 2.0
 src = "~G"
 
 [[deposit]]
-read = "~"
+read = "corrected of=depth_m+minerals+tonnage_mt by=USGS fixed=depth_m notfound=minerals+tonnage_mt on=2026-12-15"
 name = "oolitic ironstone"
 method = "open_pit"
-depth_m = [0, 200]
+# The range: Bulletin 1693's model 34f (oolitic ironstones; the HTML edition): "OVERBURDEN: Most commonly clastic
+# sedimentary rocks, from 0 to 500 m in recently active mines" (older workings "less than 30 m into outcrops"). So 0-500 m.
+depth_m = [0, 500]  # was [0, 200]
 tonnage_mt = 300
 element = "Fe"
 share = 0.3e-4
+# The grade: not found for the type. Bulletin 1082-C gives one district, Birmingham's oolitic hematite (35 to 39 per
+# cent iron, p. 74), of the older, hematite kind; matter's type is the goethite of the younger minettes; model 34f's
+# medians are in figures the HTML edition does not hold. It stays.
 minerals = [["goethite", 0.35], ["limonite", 0.05], ["siderite", 0.05]]
 gangue = [["chamosite", 0.15], ["calcite", 0.2], ["quartz", 0.15], ["fluorapatite", 0.02], ["kaolinite", 0.03]]
 water = 0.5
@@ -185,27 +216,36 @@ water = 0.2
 src = "G"
 
 [[deposit]]
-read = "~"
+read = "corrected of=tonnage_mt+minerals by=USGS fixed=tonnage_mt+minerals on=2026-12-15"
 name = "magmatic nickel sulfide"
 method = "underground"
 depth_m = [0, 2000]
-tonnage_mt = 30
+# A typical deposit: the 1993 data (USGS Open-File Report 93-280, the snapshot data/open/ofr93_280.csv), komatiitic, dunitic and synorogenic Ni pooled, 85 deposits: median 3.5 Mt (a
+# transcription; no rule reads it). The match: matter has one type for all magmatic nickel-copper sulfide, which
+# Bulletin 1693 splits three ways (models 6a, 6b, 7a).
+tonnage_mt = 3.5  # was 30
 element = "Ni"
 share = 1.0e-4
-minerals = [["pentlandite", 0.04], ["chalcopyrite", 0.02], ["cubanite", 0.002], ["sperrylite", 0.0000015]]
+# The grade: the pooled median nickel, 1.0 per cent (a transcription). Pentlandite scaled from 1.336 to 1.0 per cent Ni
+# (x 0.74848); the copper minerals and the platinum unchanged.
+minerals = [["pentlandite", 0.0299], ["chalcopyrite", 0.02], ["cubanite", 0.002], ["sperrylite", 0.0000015]]  # was pentlandite 0.04
 gangue = [["pyrrhotite", 0.2], ["enstatite", 0.3], ["olivine", 0.2], ["anorthite", 0.2], ["magnetite", 0.03]]
 water = 0.5
 src = "G"
 
 [[deposit]]
-read = "~"
+read = "corrected of=tonnage_mt+minerals by=USGS fixed=tonnage_mt+minerals on=2026-12-15"
 name = "nickel laterite"
 method = "open_pit"
 depth_m = [0, 60]
-tonnage_mt = 50
+# A typical deposit: the 1993 data (USGS Open-File Report 93-280, the snapshot data/open/ofr93_280.csv), lateritic Ni, 70 deposits: median 41 Mt (a transcription; no rule reads it). The
+# same type by name (Bulletin 1693, model 38a).
+tonnage_mt = 41  # was 50
 element = "Ni"
 share = 0.5e-4
-minerals = [["nickeliferous goethite", 0.45], ["garnierite", 0.03]]
+# The grade: the same set's median nickel, 1.32 per cent (a transcription). Garnierite, the one mineral holding nickel as
+# a major element, scaled from 0.804 to 1.161 per cent of its Ni (x 1.19901); the goethite's trace of nickel unchanged.
+minerals = [["nickeliferous goethite", 0.45], ["garnierite", 0.036]]  # was garnierite 0.03
 gangue = [["serpentine", 0.3], ["quartz", 0.1], ["hematite", 0.05], ["chromite", 0.01], ["kaolinite", 0.06]]
 water = 0.0
 src = "G"
@@ -224,27 +264,39 @@ water = 0.5
 src = "~G"
 
 [[deposit]]
-read = "~"
+read = "corrected of=tonnage_mt+minerals by=USGS fixed=tonnage_mt+minerals on=2026-12-15"
 name = "podiform chromite"
 method = "underground"
 depth_m = [0, 500]
-tonnage_mt = 1
+# A typical deposit: Bulletin 1693's grade and tonnage model of major podiform chromite (model 8b, Singer, Page and
+# Lipin, 174 deposits), figure 24: median 0.02 Mt (no rule reads it). The match: the major set, not the minor nor the
+# two pooled. Bulletin 1693 gives 8b "as an alternative to the podiform chromite model, number 8a, based on California
+# and Oregon deposits because of the significant difference in tonnage"; 8a's deposits are "all ... from California and
+# Oregon", mostly shipping grades from small mines. Matter's type is the world's chromite of ophiolites (8b lists
+# Turkey, Cuba, New Caledonia, Iran). open_check still sets it against the snapshot's pooled median (0.000325 Mt).
+tonnage_mt = 0.02  # was 1
 element = "Cr"
 share = 0.5e-4
-minerals = [["chromite", 0.4]]
+# The grade: the same model's figure 25, median 46 per cent Cr2O3, Cr 31.47 per cent. Chromite scaled from 0.4
+# (x 1.69358).
+minerals = [["chromite", 0.6774]]  # was chromite 0.4
 gangue = [["olivine", 0.5], ["serpentine", 0.5]]
 water = 0.5
 src = "G"
 
 [[deposit]]
-read = "~"
+read = "corrected of=tonnage_mt+minerals by=USGS fixed=tonnage_mt+minerals on=2026-12-15"
 name = "bauxite"
 method = "open_pit"
 depth_m = [0, 30]
-tonnage_mt = 100
+# A typical deposit: the 1993 data (USGS Open-File Report 93-280, the snapshot data/open/ofr93_280.csv), karst and laterite bauxite pooled, 163 deposits: median 32.4 Mt (a transcription; no
+# rule reads it). The match: matter's one bauxite spans Bulletin 1693's two (models 38b, 38c).
+tonnage_mt = 32.4  # was 100
 element = "Al"
 share = 1.0e-4
-minerals = [["gibbsite", 0.5], ["boehmite", 0.1], ["diaspore", 0.02]]
+# The grade: the pooled median, 48 per cent Al2O3, Al 25.40 per cent (a transcription). Gibbsite, boehmite and diaspore
+# scaled together from 22.69 per cent Al (x 1.11959).
+minerals = [["gibbsite", 0.5598], ["boehmite", 0.112], ["diaspore", 0.0224]]  # was gibbsite 0.5, boehmite 0.1, diaspore 0.02
 gangue = [["kaolinite", 0.12], ["hematite", 0.12], ["goethite", 0.08], ["anatase", 0.02], ["quartz", 0.04]]
 water = 0.0
 src = "G"
@@ -289,11 +341,14 @@ water = 0.0
 src = "G"
 
 [[deposit]]
-read = "corrected of=tonnage_mt+minerals by=USGS fixed=tonnage_mt+minerals"
+read = "corrected of=tonnage_mt+minerals by=USGS fixed=tonnage_mt+minerals on=2026-12-15"
 name = "lode tin"
 method = "underground"
 depth_m = [0, 1000]
-tonnage_mt = 0.24  # was 5
+# A typical deposit, read again on 15 December 2026: the 1993 data (USGS Open-File Report 93-280, the snapshot data/open/ofr93_280.csv), Sn veins, 43 deposits: median 0.1866 Mt (a
+# transcription; no rule reads it; read as 0.24 on 14 December, first written 5). The grade, 1.298 per cent, is within 5
+# per cent of the set's 1.27 and stays.
+tonnage_mt = 0.1866  # was 0.24
 element = "Sn"
 share = 1.0e-4
 minerals = [["cassiterite", 0.0162], ["wolframite", 0.0016], ["chalcopyrite", 0.0081], ["stannite", 0.0008]]  # was cassiterite 0.01, wolframite 0.001, chalcopyrite 0.005, stannite 0.0005
@@ -341,14 +396,18 @@ water = 2.0
 src = "G"
 
 [[deposit]]
-read = "~"
+read = "corrected of=tonnage_mt+minerals by=USGS fixed=tonnage_mt+minerals on=2026-12-15"
 name = "sedimentary exhalative lead, zinc and silver"
 method = "underground"
 depth_m = [0, 1500]
-tonnage_mt = 50
+# A typical deposit: the 1993 data (USGS Open-File Report 93-280, the snapshot data/open/ofr93_280.csv), sedimentary exhalative, 44 deposits: median 17.5 Mt (a transcription; no rule reads
+# it). The same type by name (Bulletin 1693, model 31a).
+tonnage_mt = 17.5  # was 50
 element = "Zn"
 share = 1.5e-4
-minerals = [["galena", 0.06], ["sphalerite", 0.12], ["tetrahedrite", 0.001]]
+# The grade: the same set's median zinc, 5.81 per cent (a transcription). Sphalerite and tetrahedrite scaled together
+# from 7.44 per cent Zn (x 0.78100); galena unchanged.
+minerals = [["galena", 0.06], ["sphalerite", 0.0937], ["tetrahedrite", 0.00078]]  # was sphalerite 0.12, tetrahedrite 0.001
 gangue = [["pyrite", 0.15], ["quartz", 0.3], ["muscovite", 0.15], ["dolomite", 0.15], ["siderite", 0.03]]
 water = 1.0
 src = "G"
@@ -367,14 +426,18 @@ water = 0.2
 src = "~G"
 
 [[deposit]]
-read = "corrected of=tonnage_mt+minerals by=USGS fixed=tonnage_mt+minerals"
+read = "corrected of=tonnage_mt+minerals by=USGS fixed=tonnage_mt+minerals on=2026-12-15"
 name = "silver vein"
 method = "underground"
 depth_m = [0, 1000]
 tonnage_mt = 1.4  # was 5
 element = "Ag"
 share = 1.0e-4
-minerals = [["acanthite", 0.0000295], ["proustite", 0.0000088], ["pyrargyrite", 0.0000147], ["native silver", 0.0000088], ["galena", 0.03], ["sphalerite", 0.03], ["tetrahedrite", 0.002]]  # was acanthite 0.001, proustite 0.0003, pyrargyrite 0.0005, native silver 0.0003
+# The grade, read again on 15 December 2026: the 1993 data (USGS Open-File Report 93-280, the snapshot data/open/ofr93_280.csv), Creede, 27 deposits: median 121.1 g/t silver (a transcription).
+# The minerals holding silver as a major element scaled together from 129.9 g/t (x 0.91176); galena's trace unchanged.
+# (The tonnage, 1.4 Mt, is within 5 per cent of the set's 1.376 and stays.) Read on 14 December from acanthite 0.001,
+# proustite 0.0003, pyrargyrite 0.0005 and native silver 0.0003.
+minerals = [["acanthite", 0.0000269], ["proustite", 0.00000802], ["pyrargyrite", 0.0000134], ["native silver", 0.00000802], ["galena", 0.03], ["sphalerite", 0.03], ["tetrahedrite", 0.00182]]  # was acanthite 0.0000295, proustite 0.0000088, pyrargyrite 0.0000147, native_silver 0.0000088, tetrahedrite 0.002
 gangue = [["quartz", 0.7], ["calcite", 0.1], ["rhodochrosite", 0.02], ["pyrite", 0.03], ["kaolinite", 0.15]]
 water = 1.0
 src = "G"
@@ -445,14 +508,18 @@ water = 0.5
 src = "G"
 
 [[deposit]]
-read = "~"
+read = "corrected of=tonnage_mt+minerals by=USGS fixed=tonnage_mt+minerals on=2026-12-15"
 name = "molybdenum porphyry"
 method = "open_pit"
 depth_m = [0, 1500]
-tonnage_mt = 300
+# A typical deposit: the 1993 data (USGS Open-File Report 93-280, the snapshot data/open/ofr93_280.csv), Climax Mo and porphyry Mo, low-F, pooled, 42 deposits: median 102.5 Mt (a
+# transcription; no rule reads it). The match: matter's one molybdenum porphyry spans Bulletin 1693's two (models 16, 21b).
+tonnage_mt = 102.5  # was 300
 element = "Mo"
 share = 2.0e-4
-minerals = [["molybdenite", 0.003]]
+# The grade: the pooled median molybdenum, 0.097 per cent (a transcription). Molybdenite scaled from 0.180 to 0.097 per
+# cent Mo (x 0.53977).
+minerals = [["molybdenite", 0.00162]]  # was molybdenite 0.003
 gangue = [["quartz", 0.5], ["orthoclase", 0.3], ["fluorite", 0.02], ["muscovite", 0.18]]
 water = 0.5
 src = "G"
@@ -471,10 +538,12 @@ water = 0.2
 src = "G"
 
 [[deposit]]
-read = "~"
+read = "confirmed of=tonnage_mt by=USGS on=2026-12-15"
 name = "carbonatite"
 method = "open_pit"
 depth_m = [0, 500]
+# A typical deposit: the 1993 data (USGS Open-File Report 93-280, the snapshot data/open/ofr93_280.csv), carbonatite, 31 deposits: median 50.8 Mt; 50 is within 5 per cent and stays. The
+# grade is of all the rare earths' oxides there and of cerium here: not comparable.
 tonnage_mt = 50
 element = "Ce"
 share = 1.0e-4
@@ -511,27 +580,35 @@ water = 2.0
 src = "G"
 
 [[deposit]]
-read = "~"
+read = "corrected of=tonnage_mt+minerals by=USGS fixed=tonnage_mt+minerals on=2026-12-15"
 name = "unconformity uranium"
 method = "underground"
 depth_m = [200, 1000]
-tonnage_mt = 1
+# A typical deposit: the 1993 data (USGS Open-File Report 93-280, the snapshot data/open/ofr93_280.csv), unconformity U, 36 deposits: median 0.433 Mt (a transcription; no rule reads it).
+# The same type by name (Bulletin 1693, model 37a).
+tonnage_mt = 0.433  # was 1
 element = "U"
 share = 0.5e-4
-minerals = [["uraninite", 0.02], ["nickeline", 0.005]]
+# The grade: the same set's median, 0.415 per cent U3O8, U 0.3519 per cent (a transcription). Uraninite scaled from
+# 1.567 per cent U (x 0.22455); nickeline unchanged.
+minerals = [["uraninite", 0.00449], ["nickeline", 0.005]]  # was uraninite 0.02
 gangue = [["quartz", 0.5], ["illite", 0.2], ["clinochlore", 0.15], ["kaolinite", 0.15]]
 water = 2.0
 src = "G"
 
 [[deposit]]
-read = "~"
+read = "corrected of=tonnage_mt+minerals by=USGS fixed=tonnage_mt+minerals on=2026-12-15"
 name = "phosphorite"
 method = "open_pit"
 depth_m = [0, 100]
-tonnage_mt = 500
+# A typical deposit: the 1993 data (USGS Open-File Report 93-280, the snapshot data/open/ofr93_280.csv), upwelling and warm-current phosphate pooled, 78 deposits: median 263.5 Mt (a
+# transcription; no rule reads it). The match: matter's one phosphorite spans Bulletin 1693's two (models 34c, 34d).
+tonnage_mt = 263.5  # was 500
 element = "P"
 share = 2.0e-3
-minerals = [["francolite", 0.55]]
+# The grade: the pooled median, 27.4 per cent P2O5, P 11.96 per cent (a transcription). Francolite scaled from 9.35 per
+# cent P (x 1.27962).
+minerals = [["francolite", 0.7038]]  # was francolite 0.55
 gangue = [["calcite", 0.15], ["quartz", 0.2], ["kaolinite", 0.1]]
 water = 0.2
 src = "G"
