@@ -269,6 +269,8 @@ QUICK_SKIPS = [
 
     # rail_course: planet 3 to 1850, twice (10 December 2026)
     'the_railways_course_moves_nothing_and_holds_its_points_levels_and_grade',
+    # rail_course: planet 17 from landfall to 1852, twice (15 December 2026)
+    'round_water_no_course_coils_to_lose_height_and_nothing_else_moves',
 
     # railways
     'a_line_opens_only_onto_track_that_is_there',
