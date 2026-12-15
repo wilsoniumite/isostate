@@ -67,6 +67,12 @@ overrule.
   late machines only the face's three have a quality, and they are the ladder already. The hand check from 1950 to
   1983: with everything as read, 0.63 of 1950's hands a unit, against the rulers' 0.49 to 0.59. The form would need
   a face of 3.5 to 6 where 2.88 is read: a fifth rung for the heavy-duty retreat face, which no open source gives.
+- **Form A, built and played (added the same day; "Form A, built and played", below).** Behind `tasks.whole`, off, for every place the tasks rule
+  covers, with the collieries' `theta` as read. In the game it takes the tasks rule's own part of a colliery's hands
+  an hour from 0.85 to 0.77 of 1950's by 1983 (the hand check by hand: 0.70), but coal a hand still stands at 0.86 to
+  0.92 of 1950's on the settled island and 0.73 to 0.78 at landfall, against Britain's 1.69 to 2.04: the deposit's
+  wear and the crowding of leases outweigh it, and the island closes almost no pits. No late rung is added: none
+  has a measure.
 
 ## The colliery's work by task
 
@@ -1087,6 +1093,40 @@ America's deep mines, six times from 1949 to 2000, stay far beyond any reading h
 of clerk 0 and of presence 0, all read from the groups of December 1949 and the face's and underground's output
 a man-shift of 1951 and 1973 as above; *fair* in their groups and *weak* in the split inside them. The tasks taken
 must be charged to the use's units at their own class's worth, as "Letting a whole task go to machines" says.
+
+## Form A, built and played
+
+Built on 15 December 2026 behind `tasks.whole`, off by default and under the game's rules
+([tasks.md](../rules/tasks.md), "Whole tasks", has the form, the price and every number). Three choices the
+page above did not settle:
+
+- **General, read for the pit.** The form sits where the works, the land's sectors and the carters all hold
+  their machines, and a `[[whole]]` line of `data/tasks.toml` gives a place its `theta`; only the collieries
+  have one (tend 0.81, judge 0.51), and every other place's is 0, not read. It is carried whichever share line
+  the collieries read.
+- **The price.** "At their own class's worth" was taken as the worth of the hauling task each freed hand served,
+  not the class's mean: tending's mean over its schedule is 145 machine units a hand and judging's 3,746, which
+  would make the face's machines a hundred times dearer than the work they do. So the hauling machines an hour
+  takes grow by the hands they free, `1 + Σ θ × share / share of haul`, the cost a hand freed is the schedule's,
+  and the town's target does not move.
+- **No late rung.** "The late machines" reads a quality for the face's three only, which are the ladder already;
+  the plough, the remotely operated face, automatic winding, MINOS and the retreat face have years at most, and a
+  rung needs a measure. Nothing is added to the ladders, here or in matter.
+
+**Played**, the gate's eight areas, both starts, to 2050, off and on and with judging's `theta` halved, under the
+game's rules and the experimental ones (none of 192 runs failed). Coal a colliery hand in 1983 over 1950: 0.86
+off and 0.92 on (settled), 0.73 and 0.78 (landfall), under the game's rules; 0.84 and 0.82, 0.71 and 0.73 under
+the experimental ones; Britain's 1.69 to 2.04. The tasks rule's own part, the hands an hour of a colliery's work,
+falls to 0.77 and 0.73 of 1950's with it on under the game's rules (0.85 and 0.84 off), near the hand check's 0.70;
+under the experimental rules, whose colliery line has less to free, 0.86 and 0.82 (0.89 and 0.86 off).
+
+**How much the island's closures carry: none.** Britain's pits went from about 900 to 170 between 1950 and
+1983-84 and the survivors grew. The island's collieries working stand at 0.88 to 1.02 of 1950's in 1983 in every
+arm, and each raises a little less coal than in 1950, not more; the hands on each stay as many or rise. What
+`theta`, read as an upper bound, holds of the closures has no counterpart on the island, and what keeps coal a hand
+down is what "Coal a colliery hand, traced" named: the deposit's wear and the crowding of leases of fixed reach,
+with coal's demand falling after 1950. Form A does what it is for, on the hands an hour; the pit's history after
+1950 waits on form C and on leases that grow with their haulage.
 
 ## Works cited, and not opened
 
