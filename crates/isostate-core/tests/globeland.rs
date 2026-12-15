@@ -94,7 +94,7 @@ fn a_game_on_a_piece_of_a_globe_is_saved_and_played_again_on_it() {
     assert!(g.on_land() && g.island() == island && g.sim.params.land.globe.enabled);
     g.year().unwrap();
     let text = g.save(0).to_text();
-    assert!(!text.contains("\"island\"") && text.contains("\"format\": 5") && text.contains("\"lowland\": true"), "a piece of a globe is the land as it comes: the save says nothing of it but its lowland (layout 5)");
+    assert!(!text.contains("\"island\"") && text.contains("\"format\": 6") && text.contains(&format!("\"land_model\": {}", GlobeParams::game().model())), "a piece of a globe is the land as it comes: the save says nothing of it but the land's model (layout 6)");
     let back = save::load(&save::Save::from_text(&text).unwrap(), |_| {}).unwrap();
     assert!(!back.drifted && back.refused.is_empty());
     assert_eq!(back.game.sim.st.world.terrain, g.sim.st.world.terrain);

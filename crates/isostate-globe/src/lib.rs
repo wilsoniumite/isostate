@@ -115,6 +115,33 @@ pub struct Settings {
     /// planet's name is the same as before it was a setting.
     #[serde(skip_serializing_if = "today::arc_bump")]
     pub arc_bump_m: f64,
+    /// A riding continent shortens over its trench (docs/designs/globe.md,
+    /// "The high mountains by their cause"): where ocean goes down under
+    /// floating crust and the riding plate moves toward the trench in the
+    /// plates' own frame (each plate's `spin`, the frame the hotspots stand
+    /// still in), the margin behind the arc is folded and thickened, as the
+    /// central Andes are. Off as the game comes, and then written into no
+    /// planet's settings, so that every kept planet keeps its name and land.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub shorten: bool,
+    /// With `shorten`: the margin's shortening as a share of the riding
+    /// plate's motion toward the trench, 0.14 (the central Andes' back-arc
+    /// shortening against South America's motion in the hotspot frame,
+    /// Heuret and Lallemand 2005, Table 1). The volume folded at a trench
+    /// cell is this, times that motion over the convergence, times the floor
+    /// going down there, times the riding crust's thickness: the collision
+    /// belt's arithmetic. Written only when not 0.14.
+    #[serde(skip_serializing_if = "today::shorten_share")]
+    pub shorten_share: f64,
+    /// With `shorten`: how far behind the trench the folded belt's middle
+    /// stands, and its half-width, km: 165 and 80, the central Andes' 430 and
+    /// 205 km scaled by this planet's arc (`arc_km` 110 against their 290).
+    /// The folded crust is held to 70 km, as the arcs' is on floating crust.
+    /// Written only when not 165 and 80.
+    #[serde(skip_serializing_if = "today::shorten_km")]
+    pub shorten_km: f64,
+    #[serde(skip_serializing_if = "today::shorten_width_km")]
+    pub shorten_width_km: f64,
     /// Continental crust stretched in a rift thins by e for each this many km of
     /// opening; below 22 km it gives way to new ocean floor.
     pub rift_km: f64,
@@ -185,6 +212,10 @@ impl Default for Settings {
             arc_width_km: 30.0,
             arc_yield_km: 4.0,
             arc_bump_m: today::ARC_BUMP_M,
+            shorten: false,
+            shorten_share: today::SHORTEN_SHARE,
+            shorten_km: today::SHORTEN_KM,
+            shorten_width_km: today::SHORTEN_WIDTH_KM,
             rift_km: 40.0,
             weld_km2: 25_000.0,
             weld_step_km2: 400.0,
@@ -213,6 +244,9 @@ mod today {
     pub const ARC_BUMP_M: f64 = 1200.0;
     pub const ROUGH_M: f64 = 350.0;
     pub const CRUST_NOISE_KM: f64 = 5.0;
+    pub const SHORTEN_SHARE: f64 = 0.14;
+    pub const SHORTEN_KM: f64 = 165.0;
+    pub const SHORTEN_WIDTH_KM: f64 = 80.0;
 
     pub fn arc_bump(v: &f64) -> bool {
         *v == ARC_BUMP_M
@@ -222,6 +256,15 @@ mod today {
     }
     pub fn crust_noise(v: &f64) -> bool {
         *v == CRUST_NOISE_KM
+    }
+    pub fn shorten_share(v: &f64) -> bool {
+        *v == SHORTEN_SHARE
+    }
+    pub fn shorten_km(v: &f64) -> bool {
+        *v == SHORTEN_KM
+    }
+    pub fn shorten_width_km(v: &f64) -> bool {
+        *v == SHORTEN_WIDTH_KM
     }
 }
 
@@ -264,6 +307,10 @@ impl Settings {
             "arc_width_km" => arc_width_km,
             "arc_yield_km" => arc_yield_km,
             "arc_bump_m" => arc_bump_m,
+            "shorten" => shorten,
+            "shorten_share" => shorten_share,
+            "shorten_km" => shorten_km,
+            "shorten_width_km" => shorten_width_km,
             "rift_km" => rift_km,
             "weld_km2" => weld_km2,
             "weld_step_km2" => weld_step_km2,

@@ -185,6 +185,19 @@ pub struct EraLog {
     pub floating_share: f64,
     /// The sea's level at the era's end against the planet's mean radius, m.
     pub sea_m: f64,
+    /// Crust added in the era by the collision belts and by the arcs, km³
+    /// (after their caps), for the report.
+    pub belt_km3: f64,
+    pub arc_km3: f64,
+    /// With `shorten`: the ocean floor gone down under floating crust, km²;
+    /// the part of it under riding plates moving toward their trench; the
+    /// crust the margins' folding added, km³ (after the cap); and the volume
+    /// of trenches whose crust behind did not reach the bell's middle, which
+    /// folded nothing.
+    pub riding_km2: f64,
+    pub advancing_km2: f64,
+    pub folded_km3: f64,
+    pub fold_lost_km3: f64,
 }
 
 /// A picture of the planet at the end of an era (and one at the start), on a
@@ -229,6 +242,13 @@ struct Crust {
     /// With `deep.rock`: the sediment over the basement, m, which wears
     /// faster than the basement does (`Deep::cover`).
     cover: Vec<f32>,
+    /// With `shorten`, each empty without it: the crust a margin's folding
+    /// added so far this era, km, and the most the folded belt's bell
+    /// weighed here. Booked into the era's record at its end, apart from the
+    /// arcs' gain (`book_folding`), so that an arc's record keeps its magma
+    /// alone.
+    fold: Vec<f32>,
+    fold_w: Vec<f32>,
 }
 
 #[derive(Clone, Debug)]
@@ -555,6 +575,8 @@ impl<'a> World<'a> {
             risen: if old.risen.is_empty() { Vec::new() } else { (0..n).into_par_iter().map(|c| old.risen[pick(c)]).collect() },
             held: if old.held.is_empty() { Vec::new() } else { (0..n).into_par_iter().map(|c| old.held[pick(c)]).collect() },
             cover: if old.cover.is_empty() { Vec::new() } else { (0..n).into_par_iter().map(|c| old.cover[pick(c)]).collect() },
+            fold: if old.fold.is_empty() { Vec::new() } else { (0..n).into_par_iter().map(|c| old.fold[pick(c)]).collect() },
+            fold_w: if old.fold_w.is_empty() { Vec::new() } else { (0..n).into_par_iter().map(|c| old.fold_w[pick(c)]).collect() },
         };
         new.past.par_chunks_mut(e).enumerate().for_each(|(c, out)| {
             let s = pick(c);
@@ -573,6 +595,13 @@ impl<'a> World<'a> {
         let mut trench_src: Vec<u32> = Vec::new();
         let mut trench_plate: Vec<u16> = Vec::new();
         let mut trench_area: Vec<f64> = Vec::new();
+        // with `shorten`: the trench cells whose riding plate folds its
+        // margin, that plate, and the volume folded, km³
+        let mut fold_src: Vec<u32> = Vec::new();
+        let mut fold_plate: Vec<u16> = Vec::new();
+        let mut fold_down: Vec<u16> = Vec::new();
+        let mut fold_vol: Vec<f64> = Vec::new();
+        let rk = self.s.radius_km;
         let mut met: BTreeMap<(u16, u16), f64> = BTreeMap::new();
         let mut first: BTreeMap<(u16, u16), (usize, usize)> = BTreeMap::new();
         for c in 0..n {
@@ -601,6 +630,27 @@ impl<'a> World<'a> {
                 trench_src.push(c as u32);
                 trench_plate.push(f.plate);
                 trench_area.push(a);
+                if self.s.shorten && new.kind[c].floats() {
+                    // the riding plate's motion toward the trench in the
+                    // plates' own frame, against the convergence: the share
+                    // of the floor going down here that the margin's
+                    // shortening matches (Vd = 0.14 Vup, the central Andes)
+                    let p = self.grid.centre(c);
+                    let v_up = scale(cross(self.plates[f.plate as usize].spin, p), rk);
+                    let v_down = scale(cross(self.plates[f.lose_plate as usize].spin, p), rk);
+                    let conv = add(v_down, scale(v_up, -1.0));
+                    let speed = norm(conv);
+                    let toward = -dot(v_up, conv) / speed.max(1e-12);
+                    log.riding_km2 += a;
+                    if speed > 1e-9 && toward > 0.0 {
+                        log.advancing_km2 += a;
+                        let share = (self.s.shorten_share * toward / speed).min(1.0);
+                        fold_src.push(c as u32);
+                        fold_plate.push(f.plate);
+                        fold_down.push(f.lose_plate);
+                        fold_vol.push(share * a * new.thick[c] as f64);
+                    }
+                }
                 new.what[c] = new.what[c].over(What::Trench);
                 log.subducted_km2 += a;
             }
@@ -682,6 +732,10 @@ impl<'a> World<'a> {
                         if !new.cover.is_empty() {
                             new.cover[gu] = new.cover[tu];
                         }
+                        if !new.fold.is_empty() {
+                            new.fold[gu] = new.fold[tu];
+                            new.fold_w[gu] = new.fold_w[tu];
+                        }
                         log.rift_km2 += a;
                     }
                     None => {
@@ -709,6 +763,10 @@ impl<'a> World<'a> {
                         }
                         if !new.cover.is_empty() {
                             new.cover[gu] = 0.0;
+                        }
+                        if !new.fold.is_empty() {
+                            new.fold[gu] = 0.0;
+                            new.fold_w[gu] = 0.0;
                         }
                         for k in 0..e {
                             new.past[gu * e + k] = if k < era {
@@ -770,6 +828,7 @@ impl<'a> World<'a> {
                 let was = self.crust.thick[cu];
                 self.crust.thick[cu] = (was + add as f32).min(65.0);
                 self.crust.gain[cu] += (self.crust.thick[cu] - was).max(0.0);
+                log.belt_km3 += (self.crust.thick[cu] - was).max(0.0) as f64 * self.grid.area_km2(cu);
                 if w > 0.3 {
                     self.crust.what[cu] = self.crust.what[cu].over(What::Collision);
                 }
@@ -798,6 +857,7 @@ impl<'a> World<'a> {
                 let was = self.crust.thick[cu];
                 self.crust.thick[cu] = (was + add).min(cap.max(was));
                 self.crust.gain[cu] += self.crust.thick[cu] - was;
+                log.arc_km3 += (self.crust.thick[cu] - was) as f64 * self.grid.area_km2(cu);
                 self.arc_now[cu] = self.arc_now[cu].max(w as f32);
                 if w > 0.5 {
                     self.crust.what[cu] = self.crust.what[cu].over(What::Arc);
@@ -808,6 +868,53 @@ impl<'a> World<'a> {
                 } else if d < 40.0 {
                     self.crust.what[cu] = self.crust.what[cu].over(What::Trench);
                 }
+            }
+        }
+        // 6b. with `shorten`: a riding continent's margin folded behind its
+        // arc, the volume spread over a bell `shorten_km` behind the trench
+        // on the riding plate's floating crust. The volume of each trench
+        // (the riding plate and the plate going down under it) is spread
+        // over the bell behind the whole trench, each cell by its distance
+        // from the nearest of the trench's cells: the trench is several cells
+        // deep in a step, and the cells behind it are all nearest its back
+        // row, so a cell's own share of the bell would leave the front rows'
+        // volume nowhere to go. A trench whose crust behind does not reach
+        // the bell's middle folds nothing.
+        if !fold_src.is_empty() {
+            let (mid, wid) = (self.s.shorten_km, self.s.shorten_width_km);
+            let max_km = (mid + 2.5 * wid) as f32;
+            let (plate, kind) = (&self.crust.plate, &self.crust.kind);
+            self.reach.run(&self.grid, &fold_src, max_km, |c, s| plate[c] == fold_plate[s] && kind[c].floats());
+            let bw = |d: f32| m::exp(-m::powi((d as f64 - mid) / wid, 2));
+            // the trenches, numbered in the order of their pairs of plates
+            let pairs: BTreeMap<(u16, u16), usize> = fold_plate.iter().zip(&fold_down).map(|(&a, &b)| (a, b)).collect::<std::collections::BTreeSet<_>>().into_iter().enumerate().map(|(i, k)| (k, i)).collect();
+            let trench: Vec<usize> = fold_plate.iter().zip(&fold_down).map(|(&a, &b)| pairs[&(a, b)]).collect();
+            let mut vol = vec![0.0f64; pairs.len()];
+            for (s, &v) in fold_vol.iter().enumerate() {
+                vol[trench[s]] += v;
+            }
+            let mut wsum = vec![0.0f64; pairs.len()];
+            let mut far = vec![0.0f32; pairs.len()];
+            for &c in &self.reach.seen {
+                let cu = c as usize;
+                let t = trench[self.reach.from[cu] as usize];
+                wsum[t] += bw(self.reach.dist[cu]) * self.grid.area_km2(cu);
+                far[t] = far[t].max(self.reach.dist[cu]);
+            }
+            log.fold_lost_km3 += (0..pairs.len()).filter(|&t| (far[t] as f64) < mid).map(|t| vol[t]).sum::<f64>();
+            for &c in &self.reach.seen {
+                let cu = c as usize;
+                let t = trench[self.reach.from[cu] as usize];
+                if (far[t] as f64) < mid {
+                    continue;
+                }
+                let w = bw(self.reach.dist[cu]);
+                let add = (vol[t] * w / wsum[t].max(1e-9)) as f32;
+                let was = self.crust.thick[cu];
+                self.crust.thick[cu] = (was + add).min(70.0f32.max(was));
+                self.crust.fold[cu] += self.crust.thick[cu] - was;
+                log.folded_km3 += (self.crust.thick[cu] - was) as f64 * self.grid.area_km2(cu);
+                self.crust.fold_w[cu] = self.crust.fold_w[cu].max(w as f32);
             }
         }
         self.trench_cells = trench_src;
@@ -865,6 +972,29 @@ impl<'a> World<'a> {
             }
         }
         self.log[era] = log;
+    }
+
+    /// The era's folding booked into its record (with `shorten`): shortening
+    /// is folding, not magma, so where the era's mark is not an arc's its
+    /// fold joins the era's gain and the cell is marked a belt's where the
+    /// folded bell weighed more than 0.3 (as the collision belts are marked),
+    /// so that the rock folds and bakes there; where the mark is an arc's,
+    /// the record keeps the arc's magma alone, so that the arc's granite,
+    /// copper and gold (`rock::What::Arc`) do not move with the folding.
+    fn book_folding(&mut self) {
+        if self.crust.fold.is_empty() {
+            return;
+        }
+        let c = &mut self.crust;
+        for i in 0..c.fold.len() {
+            if c.what[i] == What::Arc {
+                continue;
+            }
+            c.gain[i] += c.fold[i];
+            if c.fold_w[i] > 0.3 {
+                c.what[i] = c.what[i].over(What::Collision);
+            }
+        }
     }
 
     /// Plate `gone` becomes part of plate `keep`.
@@ -1187,10 +1317,12 @@ impl<'a> World<'a> {
         if d.rise && !self.crust.risen.is_empty() {
             rise = vec![0.0; n];
             // the continents' thickening this stretch, km
-            let pend: Vec<f32> = (0..n).map(|c| if self.crust.kind[c] == Kind::Continent { (self.crust.gain[c] - self.crust.risen[c]).max(0.0) } else { 0.0 }).collect();
+            // (with `shorten`, the margins' folding too)
+            let gained = |crust: &Crust, c: usize| if crust.fold.is_empty() { crust.gain[c] } else { crust.gain[c] + crust.fold[c] };
+            let pend: Vec<f32> = (0..n).map(|c| if self.crust.kind[c] == Kind::Continent { (gained(&self.crust, c) - self.crust.risen[c]).max(0.0) } else { 0.0 }).collect();
             let crust = &mut self.crust;
             for c in 0..n {
-                crust.risen[c] = crust.risen[c].max(crust.gain[c]);
+                crust.risen[c] = crust.risen[c].max(gained(crust, c));
                 let g = pend[c];
                 if g <= 0.0 {
                     continue;
@@ -1448,6 +1580,8 @@ pub fn make(seed: u64, s: &Settings) -> Planet {
         risen: if s.deep.on { vec![0.0; n] } else { Vec::new() },
         held: if s.deep.on { vec![0.0; n] } else { Vec::new() },
         cover: if s.deep.on && s.deep.rock && s.deep.cover > 0.0 { vec![0.0; n] } else { Vec::new() },
+        fold: if s.shorten { vec![0.0; n] } else { Vec::new() },
+        fold_w: if s.shorten { vec![0.0; n] } else { Vec::new() },
     };
 
     // the motions: mostly away from the supercontinent the plate is nearest
@@ -1617,6 +1751,7 @@ pub fn make(seed: u64, s: &Settings) -> Planet {
             None => climate::run(cg, &w.grid.resample(&rel, cg), &s.climate, warmth[era] + s.climate.warmth_c),
         };
         w.sea_climate.push(sea_by_latitude(&clim));
+        w.book_folding();
         {
             let grid = &w.grid;
             let crust = &mut w.crust;
@@ -1653,6 +1788,8 @@ pub fn make(seed: u64, s: &Settings) -> Planet {
             }
             crust.what.iter_mut().for_each(|v| *v = What::Nothing);
             crust.gain.iter_mut().for_each(|v| *v = 0.0);
+            crust.fold.iter_mut().for_each(|v| *v = 0.0);
+            crust.fold_w.iter_mut().for_each(|v| *v = 0.0);
             crust.risen.iter_mut().for_each(|v| *v = 0.0);
         }
         frames.push(w.frame(&fg, &h, sea));
