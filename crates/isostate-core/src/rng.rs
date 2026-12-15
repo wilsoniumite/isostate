@@ -255,75 +255,82 @@ fn choice_as_numpy(rng: &mut Rng, size: usize, p: &[f64], nonzero: usize) -> Vec
 /// the last, rises with k too, and the first share above a draw can be found
 /// by halving without dividing every sum; and a round's running sums are the
 /// last round's up to the first entry it zeroed (adding a zero changes
-/// nothing), so only those after it are added again. `cdf0` is the first
-/// round's cumulative shares, if they are known.
+/// nothing), so only those after it are added again, leaving out the entries
+/// found. `cdf0` is the first round's cumulative shares, if they are known.
 fn choice_by_sums(rng: &mut Rng, size: usize, p: &[f64], nonzero: usize, cdf0: Option<&[f64]>) -> Vec<usize> {
     assert!(nonzero >= size, "Fewer non-zero entries in p than size");
     let n = p.len();
     assert!(n > 0, "choice from an empty population");
     let mut found: Vec<usize> = Vec::with_capacity(size);
-    // the shares with the found entries zeroed, and their running sums, good up to `sums_to`
-    let mut q: Vec<f64> = Vec::new();
-    let mut sums: Vec<f64> = Vec::new();
-    let mut sums_to = 0;
-    // the round in which each entry was first drawn (0: not in this round)
-    let mut drawn_in: Vec<u32> = vec![0; n];
-    let mut round = 0u32;
-    while found.len() < size {
-        round += 1;
-        let x = random_n(rng, size - found.len());
-        let before = found.len();
-        match cdf0 {
-            Some(cdf) if round == 1 => {
-                for &xi in &x {
-                    let idx = searchsorted_right(cdf, xi).min(n - 1);
-                    if drawn_in[idx] != round {
-                        drawn_in[idx] = round;
-                        found.push(idx);
-                    }
+    // the running sums of the shares with the found entries zeroed, good up to `sums_to`
+    SUMS.with_borrow_mut(|sums| {
+        let mut sums_to = 0;
+        let mut zeroed = 0; // how many of `found` the sums leave out
+        let mut first = 1;
+        while found.len() < size {
+            let x = random_n(rng, size - found.len());
+            let before = found.len();
+            let cdf = match cdf0 {
+                Some(c) if first == 1 => Some(c),
+                _ => None,
+            };
+            first += 1;
+            if cdf.is_none() {
+                if sums.len() < n {
+                    sums.resize(n, 0.0);
                 }
-            }
-            _ => {
-                if q.is_empty() {
-                    q = p.to_vec();
-                    sums = vec![0.0; n];
-                }
-                let mut from = sums_to;
-                for &f in &found {
-                    if q[f] != 0.0 {
-                        q[f] = 0.0;
-                        from = from.min(f);
-                    }
-                }
+                // from the first entry found since the sums were last added
+                let from = found[zeroed..].iter().copied().min().unwrap_or(n).min(sums_to);
+                zeroed = found.len();
+                let mut out: Vec<usize> = found.iter().copied().filter(|&f| f >= from).collect();
+                out.sort_unstable();
                 let mut acc = if from == 0 { 0.0 } else { sums[from - 1] };
+                let mut next = out.iter().copied().peekable();
                 for k in from..n {
-                    acc += q[k];
+                    if next.peek() == Some(&k) {
+                        while next.peek() == Some(&k) {
+                            next.next();
+                        }
+                        acc += 0.0;
+                    } else {
+                        acc += p[k];
+                    }
                     sums[k] = acc;
                 }
                 sums_to = n;
-                let last = sums[n - 1];
-                for &xi in &x {
-                    // searchsorted_right on `sums[k] / last`, as `normalised_cdf` divides them
-                    let (mut lo, mut hi) = (0, n);
-                    while lo < hi {
-                        let mid = lo + (hi - lo) / 2;
-                        if sums[mid] / last <= xi {
-                            lo = mid + 1;
-                        } else {
-                            hi = mid;
+            }
+            let last = sums.get(n - 1).copied().unwrap_or(f64::NAN);
+            for &xi in &x {
+                let idx = match cdf {
+                    Some(c) => searchsorted_right(c, xi),
+                    None => {
+                        // searchsorted_right on `sums[k] / last`, as `normalised_cdf` divides them
+                        let (mut lo, mut hi) = (0, n);
+                        while lo < hi {
+                            let mid = lo + (hi - lo) / 2;
+                            if sums[mid] / last <= xi {
+                                lo = mid + 1;
+                            } else {
+                                hi = mid;
+                            }
                         }
+                        lo
                     }
-                    let idx = lo.min(n - 1);
-                    if drawn_in[idx] != round {
-                        drawn_in[idx] = round;
-                        found.push(idx);
-                    }
+                }
+                .min(n - 1);
+                // np.unique: the round's distinct hits in the order first drawn
+                if !found[before..].contains(&idx) {
+                    found.push(idx);
                 }
             }
         }
-        debug_assert!(found.len() > before || x.is_empty());
-    }
+    });
     found
+}
+
+thread_local! {
+    /// `choice_by_sums`'s running sums, kept between calls.
+    static SUMS: std::cell::RefCell<Vec<f64>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
 #[cfg(test)]
