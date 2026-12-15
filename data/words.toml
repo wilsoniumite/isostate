@@ -25,12 +25,12 @@ wiki = ["Productive capacity"]
 
 [term.size]
 name = "Size"
-says = "Capacity as a multiple of the standard firm of its kind."
+says = "A firm's capacity relative to the standard for its method. At ×2 the firm can make twice the standard output each month."
 see = ["capacity", "method"]
 
 [term.utilisation]
 name = "Utilisation"
-says = "The share of its capacity a firm is using."
+says = "The share of capacity a firm plans to use after allowing for supply shortages. This figure averages recent months. Low utilisation can lead a firm to cut capacity."
 see = ["capacity"]
 wiki = ["Capacity utilization"]
 
@@ -53,14 +53,14 @@ wiki = ["Replacement value"]
 
 [term.return]
 name = "Return"
-says = "A year of margin at 85% of capacity, less ground rent, over the cost to build. Investors build where the expected return is highest."
+says = "Expected annual profit as a share of equipment cost. Investors estimate the margin at 85% of capacity and subtract ground rent. The price to build includes an extra 15%."
 also = ["expected return"]
 see = ["margin", "ground_rent", "profit"]
 wiki = ["Rate of return"]
 
 [term.price]
 name = "Price"
-says = "What one unit sells for in a town's market. A firm gets the market's price less transport and the merchant's cut."
+says = "What one unit of a good sells for. A firm's price is the town's market price less transport and the merchant's cut."
 also = ["prices"]
 see = ["market_town", "transport"]
 wiki = ["Price"]
@@ -79,12 +79,12 @@ wiki = ["Raw material"]
 
 [term.supplied]
 name = "Supplied"
-says = "The share of the materials a firm asks for that it receives."
+says = "The share of planned output a firm's materials and fuel allow, averaged over recent months. A mill with half the wool it needs can make at most half the planned cloth."
 see = ["materials", "utilisation"]
 
 [term.heat]
 name = "Heat"
-says = "Fuel burned in kilns, furnaces and boilers, counted in units of heat. Its price mixes the fuels' prices, the cheaper weighing more."
+says = "Energy from fuel for kilns, furnaces and boilers. Firms favour fuels with a lower price per unit of heat."
 see = ["materials"]
 
 [term.labour]
@@ -95,21 +95,21 @@ wiki = ["Labour economics"]
 
 [term.worker]
 name = "Worker"
-says = "A person employed by a firm or on the land."
+says = "A person who earns a wage. Workers include firm employees, farm labourers, hauliers and teachers."
 also = ["workers"]
 see = ["wage", "labour"]
 wiki = ["Employment"]
 
 [term.wage]
 name = "Wage"
-says = "What one month of work pays in a town."
+says = "A worker's earnings for one month. Employers in the same town pay the same wage. A shortage of workers pushes the wage up."
 also = ["wages"]
 see = ["real_wage", "labour"]
 wiki = ["Wage"]
 
 [term.real_wage]
 name = "Real wage"
-says = "The wage measured in goods. It shows what a month of work buys, with 1750 as 1."
+says = "What a month's wage buys at current prices. A real wage of 2 means twice the purchasing power of 1750."
 see = ["wage", "price"]
 wiki = ["Real wages"]
 
@@ -121,13 +121,13 @@ wiki = ["Production (economics)"]
 
 [term.revenue]
 name = "Revenue"
-says = "What a firm's output sold for."
+says = "What a firm's output sells for at town prices, before transport and the merchant's cut."
 see = ["output", "profit"]
 wiki = ["Revenue"]
 
 [term.profit]
 name = "Profit"
-says = "A firm's income from sales minus its costs."
+says = "A firm's revenue less its running costs, including transport, wages and ground rent. The final accounts for the year also deduct any hired manager's fee."
 see = ["dividend", "return", "cash"]
 wiki = ["Profit (economics)"]
 
@@ -138,14 +138,14 @@ see = ["profit"]
 
 [term.dividend]
 name = "Dividend"
-says = "Profit a firm pays to its owners."
+says = "A monthly payment to a firm's owners from spare cash. The firm first sets money aside for running costs and equipment on order. Dividends can exceed the year's profit."
 also = ["dividends"]
 see = ["profit", "owner"]
 wiki = ["Dividend"]
 
 [term.owner]
 name = "Owner"
-says = "Who holds the firm and receives its dividends. An owner is a family or the savers of a town."
+says = "A family or the savers of a town hold the firm and receive its dividends. Town savers include households and landlords, each paid according to their share."
 also = ["owners"]
 see = ["dividend"]
 
