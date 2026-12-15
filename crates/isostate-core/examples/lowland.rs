@@ -20,7 +20,8 @@
 //!
 //! The rulers. On the whole planet (the worn land at its finest, about 460 m,
 //! each cell by its area, ice left out):
-//! - land under 200 m and under 500 m, its median height, land over 2 km;
+//! - land under 200 m and under 500 m, its median height, land over 1, 2
+//!   and 3 km;
 //! - copper and gold within 300 m of the surface (shares of the plates' land),
 //!   and limestone and chalk at the surface (share of the worn land);
 //! - the islands of 50 to 5,000 km² (the plates' land), and the young ranges'
@@ -29,10 +30,23 @@
 //!   land, brought to the sea, laid on the delta's front, sent to the deep,
 //!   and dust.
 //!
+//! - the high land by the cause of its crust: the land over 1, 2 and 3 km,
+//!   each cell by its area, split by what thickened the plates' cell beneath
+//!   it (`Era::what` and `gain_qkm` of each era, each era's gain weighed by
+//!   the plates' settling since, `relax_myr`): a collision belt, an arc on a
+//!   continent (an Andean margin), an arc on crust an arc made from the ocean
+//!   or on the ocean floor (an island arc), a hotspot, a bell's fringe (gain
+//!   in an era whose mark is none of these), or none (less than 1 km of
+//!   weighed gain: the first crust, the noises, the swell); once on the worn
+//!   land and once on the plates' land before the 500 m wear (the planet's
+//!   `height_m`), the ice left out of both, so that the wear's part is seen
+//!   apart. Where the margins shorten (`shorten`), their folding is booked as
+//!   a belt's (Collision), so it is counted with the belts.
+//!
 //! On the played area, as the game holds it (cells of 2 km, each the mean of
 //! its dry 500 m points, land where the game's terrain is; links are pairs of
 //! cells side by side, east and south):
-//! - land under 200 and 500 m, the median, over 2 km;
+//! - land under 200 and 500 m, the median, over 1, 2 and 3 km;
 //! - low links: links whose two cells both stand under 200 m, the share
 //!   stepping over 53 m (1 in 37.7);
 //! - level cells: land whose four links all step 20 m or less, and the share
@@ -79,14 +93,16 @@ use isostate_core::world::World;
 use isostate_core::{Params, Rules};
 use isostate_globe::picture::{Image, shading};
 use isostate_globe::rock::{Rich, Rock};
-use isostate_globe::{Planet, Worn};
+use isostate_globe::{Kind, Planet, What, Worn};
 
 /// Earth's numbers beside the rulers, as words.
 ///
 /// - Heights: ETOPO1, NOAA's one arc-minute grid of the ice's surface, read
 ///   at 20,000 points of an equal-area lattice through OpenTopoData
 ///   (api.opentopodata.org/v1/etopo1), land above 0 m: all land, and land
-///   without Antarctica and Greenland.
+///   without Antarctica and Greenland. Over 1, 2 and 3 km from the same
+///   points in bands of 0-200, 200-500, 500-1,000, 1,000-2,000, 2,000-3,000,
+///   3,000-4,000 and over 4,000 m.
 /// - The links: SRTM version 3 at 3 arc-seconds through OpenTopoData
 ///   (api.opentopodata.org/v1/srtm90m), squares of 40 km read at 500 m and
 ///   taken in cells of 2 km as the game takes its own: the Midlands (Leicester,
@@ -96,11 +112,13 @@ use isostate_globe::{Planet, Worn};
 ///   the Swiss plateau (Aarau, Lucerne) and the hills west of the Kantō plain.
 /// - Level links at 9 km: SRTM likewise over boxes of 240 by 168 km round
 ///   the regions where the economies of 1750 to 1900 grew.
-const EARTH: [(&str, &str); 10] = [
+const EARTH: [(&str, &str); 12] = [
     ("land under 200 m", "28 % all land, 30 % without the ice sheets"),
     ("land under 500 m", "56 %, 60 %"),
     ("median height", "417 m, 376 m"),
-    ("land over 2 km", "11 %, 6 %"),
+    ("land over 1 km", "25.7 % all land, 19.9 % without the ice sheets"),
+    ("land over 2 km", "11.0 %, 5.9 %"),
+    ("land over 3 km", "5.0 %, 3.1 %"),
     ("low links over 53 m", "lowlands 0 to 1 %; the Pennines' valley floors 12 %"),
     ("level cells, best 40 km square", "Kantō plain 100 %, Po 98, Midlands 66, Paris 53, Bohemia 36, Saxony 13, Wales 2, Pennines 1, Swiss plateau 1"),
     ("level links at 9 km", "Paris basin 71 %, Ruhr 62, Midlands 55, Saxony 50, Pennines 44, Po 36, Kantō 36, Bohemia 32, Wales 28, Switzerland 16"),
@@ -150,8 +168,14 @@ struct Whole {
     under200: f64,
     under500: f64,
     median: f64,
+    over1k: f64,
     over2k: f64,
+    over3k: f64,
     top: f64,
+    /// The land over 1, 2 and 3 km by the cause of its crust (`CAUSES`), km²:
+    /// on the worn land and on the plates' land before the 500 m wear.
+    split_worn: [[f64; 6]; 3],
+    split_plates: [[f64; 6]; 3],
     copper: f64,
     gold: f64,
     limestone: f64,
@@ -187,6 +211,7 @@ fn whole(p: &Planet, w: &Worn) -> Whole {
     let tot: f64 = v.iter().map(|x| x.1).sum();
     let share = |f: &dyn Fn(f32) -> bool| v.iter().filter(|x| f(x.0)).map(|x| x.1).sum::<f64>() / tot;
     let (u2, u5, o2) = (share(&|h| h < 200.0), share(&|h| h < 500.0), share(&|h| h > 2000.0));
+    let (o1, o3) = (share(&|h| h > 1000.0), share(&|h| h > 3000.0));
     let top = v.iter().fold(0.0f64, |m, x| m.max(x.0 as f64));
     v.sort_by(|a, b| a.0.total_cmp(&b.0));
     let mut got = 0.0;
@@ -195,6 +220,30 @@ fn whole(p: &Planet, w: &Worn) -> Whole {
         got >= tot / 2.0
     });
     let pg = &p.grid;
+    let causes: Vec<u8> = (0..pg.cells()).map(|c| cause(p, c)).collect();
+    let mut split_worn = [[0.0; 6]; 3];
+    for c in 0..g.cells() {
+        if w.sea[c] || w.height_m[c] <= 1000.0 || w.ice(c) > 1.0 {
+            continue;
+        }
+        let k = causes[pg.cell_of(g.centre(c))] as usize;
+        for (b, top) in [1000.0, 2000.0, 3000.0].iter().enumerate() {
+            if w.height_m[c] > *top {
+                split_worn[b][k] += g.area_km2(c);
+            }
+        }
+    }
+    let mut split_plates = [[0.0; 6]; 3];
+    for c in 0..pg.cells() {
+        if p.height_m[c] <= 1000.0 || w.ice(g.cell_of(pg.centre(c))) > 1.0 {
+            continue;
+        }
+        for (b, top) in [1000.0, 2000.0, 3000.0].iter().enumerate() {
+            if p.height_m[c] > *top {
+                split_plates[b][causes[c] as usize] += pg.area_km2(c);
+            }
+        }
+    }
     let (mut pl, mut cu, mut au) = (0.0, 0.0, 0.0);
     let e = p.settings.eras;
     let (mut young_sum, mut young_cells) = (0.0, 0);
@@ -221,8 +270,12 @@ fn whole(p: &Planet, w: &Worn) -> Whole {
         under200: u2,
         under500: u5,
         median: median.map_or(0.0, |x| x.0 as f64),
+        over1k: o1,
         over2k: o2,
+        over3k: o3,
         top,
+        split_worn,
+        split_plates,
         copper: cu / pl,
         gold: au / pl,
         limestone: lime / tot,
@@ -232,6 +285,49 @@ fn whole(p: &Planet, w: &Worn) -> Whole {
         secs: 0.0,
         books: w.books.iter().fold([0.0; 6], |s, b| [s[0] + b.worn_km3, s[1] + b.land_km3, s[2] + b.to_sea_km3, s[3] + b.front_km3, s[4] + b.deep_km3, s[5] + b.dust_km3]),
     }
+}
+
+/// The causes of the high land's crust, in the order `cause` numbers them.
+const CAUSES: [&str; 6] = ["belt", "Andean arc", "island arc", "hotspot", "fringe", "none"];
+
+/// What thickened a cell of the plates: each era's gain (`gain_qkm`) by its
+/// mark (`what`), weighed by the plates' settling since (e to the minus the
+/// years since over `relax_myr`), and the cause with the most; none where
+/// the weighed gain is under 1 km. An arc on continental crust is an Andean
+/// margin; on crust an arc made from the ocean, or on the ocean floor, an
+/// island arc.
+fn cause(p: &Planet, c: usize) -> u8 {
+    let s = &p.settings;
+    let past = p.past_of(c);
+    let e = past.len();
+    let keep = (-s.era_myr / s.relax_myr).exp();
+    let mut by = [0.0f64; 5];
+    for (k, r) in past.iter().enumerate() {
+        let g = r.gain_qkm as f64 / 4.0;
+        if g <= 0.0 {
+            continue;
+        }
+        let i = match r.what {
+            What::Collision => 0,
+            What::Arc => if p.kind[c] == Kind::Continent { 1 } else { 2 },
+            What::Hotspot => 3,
+            _ => 4,
+        };
+        by[i] += g * keep.powi((e - 1 - k) as i32);
+    }
+    if by.iter().sum::<f64>() < 1.0 {
+        return 5;
+    }
+    (0..5).fold(0, |b, i| if by[i] > by[b] { i } else { b }) as u8
+}
+
+/// The shares of a split by cause, as words: "belt 61, Andean arc 20, ...".
+fn split_words(v: &[f64; 6]) -> String {
+    let t: f64 = v.iter().sum();
+    if t <= 0.0 {
+        return "none".into();
+    }
+    CAUSES.iter().zip(v).map(|(n, a)| format!("{n} {:.0}", 100.0 * a / t)).collect::<Vec<_>>().join(", ")
 }
 
 /// The whole planet in latitude and longitude, coloured by band of height.
@@ -281,7 +377,9 @@ struct Ground {
     under200: f64,
     under500: f64,
     median: f64,
+    over1k: f64,
     over2k: f64,
+    over3k: f64,
     low_links: usize,
     low_rough: usize,
     land_links: usize,
@@ -350,7 +448,9 @@ fn ground(w: &World) -> Ground {
     let n = hs.len().max(1) as f64;
     g.under200 = hs.iter().filter(|&&h| h < 200.0).count() as f64 / n;
     g.under500 = hs.iter().filter(|&&h| h < 500.0).count() as f64 / n;
+    g.over1k = hs.iter().filter(|&&h| h > 1000.0).count() as f64 / n;
     g.over2k = hs.iter().filter(|&&h| h > 2000.0).count() as f64 / n;
+    g.over3k = hs.iter().filter(|&&h| h > 3000.0).count() as f64 / n;
     hs.sort_by(f64::total_cmp);
     g.median = hs.get(hs.len() / 2).copied().unwrap_or(0.0);
     let low: Vec<bool> = (0..W * H).map(|c| land[c] && mean[c] < 200.0).collect();
@@ -511,7 +611,7 @@ fn share(a: usize, b: usize) -> String {
 fn line(r: &Row) -> String {
     let (w, g) = (&r.whole, &r.ground);
     format!(
-        "planet {:>2}{:<11} {:<8} | planet: land {}% of the surface, <200 {} <500 {} median {:.0} m >2km {} top {:.0} m; copper {} gold {} limestone {} islands {} young ranges {:.0} m | area: <200 {} <500 {} median {:.0} >2km {}; low links >53 m {} of {}; level cells {} best 40 km {}; level links 9 km {} | {} lived: >53 m {} of {}, broad tilt {:.1} m | books, km³: worn {:.0}, kept on land {:.0}, to the sea {:.0}, on the front {:.0}, to the deep {:.0}, dust {:.0}{}",
+        "planet {:>2}{:<11} {:<8} | planet: land {}% of the surface, <200 {} <500 {} median {:.0} m >1km {} >2km {} >3km {} top {:.0} m; copper {} gold {} limestone {} islands {} young ranges {:.0} m | area: <200 {} <500 {} median {:.0} >1km {} >2km {} >3km {}; low links >53 m {} of {}; level cells {} best 40 km {}; level links 9 km {} | {} lived: >53 m {} of {}, broad tilt {:.1} m | books, km³: worn {:.0}, kept on land {:.0}, to the sea {:.0}, on the front {:.0}, to the deep {:.0}, dust {:.0}{}\n    high land by cause, worn: >1km {}; >2km {}; >3km {}\n    high land by cause, before the 500 m wear: >1km {}; >2km {}; >3km {}",
         r.seed,
         if r.words.is_empty() { String::new() } else { format!(" ({})", r.words) },
         r.arm,
@@ -519,7 +619,9 @@ fn line(r: &Row) -> String {
         pc(w.under200),
         pc(w.under500),
         w.median,
+        pc(w.over1k),
         pc(w.over2k),
+        pc(w.over3k),
         w.top,
         pc(w.copper),
         pc(w.gold),
@@ -529,7 +631,9 @@ fn line(r: &Row) -> String {
         pc(g.under200),
         pc(g.under500),
         g.median,
+        pc(g.over1k),
         pc(g.over2k),
+        pc(g.over3k),
         share(g.low_rough, g.low_links),
         g.low_links,
         share(g.level_cells, g.land_cells),
@@ -549,7 +653,13 @@ fn line(r: &Row) -> String {
             Some(true) => "; the area as kept, to the bit",
             Some(false) => "; NOT the area as kept",
             None => "",
-        }
+        },
+        split_words(&w.split_worn[0]),
+        split_words(&w.split_worn[1]),
+        split_words(&w.split_worn[2]),
+        split_words(&w.split_plates[0]),
+        split_words(&w.split_plates[1]),
+        split_words(&w.split_plates[2]),
     )
 }
 
@@ -568,8 +678,20 @@ fn json(r: &Row) -> serde_json::Value {
         "lived_cells": g.lived_cells, "lived_links": g.lived_links, "lived_rough": g.lived_rough, "lived_tilt_sum": g.lived_tilt_sum,
         "same_as_kept": r.same,
     });
+    v["high"] = serde_json::json!({"planet_over1k": w.over1k, "planet_over3k": w.over3k, "area_over1k": g.over1k, "area_over3k": g.over3k});
+    v["split"] = serde_json::json!({"causes": CAUSES, "worn_km2": w.split_worn, "plates_km2": w.split_plates});
     v["books_km3"] = serde_json::json!({"worn": w.books[0], "land": w.books[1], "to_sea": w.books[2], "front": w.books[3], "deep": w.books[4], "dust": w.books[5]});
     v
+}
+
+/// A split by cause summed over a set of rows.
+fn pooled(rows: &[&Row], f: impl Fn(&Whole) -> &[f64; 6]) -> [f64; 6] {
+    rows.iter().fold([0.0; 6], |mut s, r| {
+        for (a, b) in s.iter_mut().zip(f(&r.whole)) {
+            *a += b;
+        }
+        s
+    })
 }
 
 /// The means of a set of rows (planets 1 to 8, or the gate's eight), link shares pooled.
@@ -582,12 +704,14 @@ fn summary(name: &str, rows: &[&Row]) -> String {
     let sum = |f: &dyn Fn(&Ground) -> usize| rows.iter().map(|r| f(&r.ground)).sum::<usize>();
     let tilt: f64 = rows.iter().map(|r| r.ground.lived_tilt_sum).sum::<f64>() / sum(&|g| g.lived_links).max(1) as f64;
     format!(
-        "{name:<22} | planet: land {}%, <200 {} <500 {} median {:.0} m >2km {} top {:.0} m; copper {} gold {} limestone {} islands {:.1} young ranges {:.0} m | area: <200 {} <500 {} median {:.0} >2km {}; low links >53 m {} (pooled); level cells {} best 40 km {} (mean); level links 9 km {} | lived: >53 m {}, broad tilt {:.1} m (pooled)",
+        "{name:<22} | planet: land {}%, <200 {} <500 {} median {:.0} m >1km {} >2km {} >3km {} top {:.0} m; copper {} gold {} limestone {} islands {:.1} young ranges {:.0} m | area: <200 {} <500 {} median {:.0} >1km {} >2km {} >3km {}; low links >53 m {} (pooled); level cells {} best 40 km {} (mean); level links 9 km {} | lived: >53 m {}, broad tilt {:.1} m (pooled)\n{:<22} | high land by cause, pooled, worn: >1km {}; >2km {}; >3km {} | before the 500 m wear: >1km {}; >2km {}; >3km {}",
         pc(m(&|r| r.whole.land_share)),
         pc(m(&|r| r.whole.under200)),
         pc(m(&|r| r.whole.under500)),
         m(&|r| r.whole.median),
+        pc(m(&|r| r.whole.over1k)),
         pc(m(&|r| r.whole.over2k)),
+        pc(m(&|r| r.whole.over3k)),
         m(&|r| r.whole.top),
         pc(m(&|r| r.whole.copper)),
         pc(m(&|r| r.whole.gold)),
@@ -597,13 +721,22 @@ fn summary(name: &str, rows: &[&Row]) -> String {
         pc(m(&|r| r.ground.under200)),
         pc(m(&|r| r.ground.under500)),
         m(&|r| r.ground.median),
+        pc(m(&|r| r.ground.over1k)),
         pc(m(&|r| r.ground.over2k)),
+        pc(m(&|r| r.ground.over3k)),
         share(sum(&|g| g.low_rough), sum(&|g| g.low_links)),
         share(sum(&|g| g.level_cells), sum(&|g| g.land_cells)),
         pc(m(&|r| r.ground.best_square)),
         share(sum(&|g| g.level9), sum(&|g| g.links9)),
         share(sum(&|g| g.lived_rough), sum(&|g| g.lived_links)),
         tilt,
+        "",
+        split_words(&pooled(rows, |w| &w.split_worn[0])),
+        split_words(&pooled(rows, |w| &w.split_worn[1])),
+        split_words(&pooled(rows, |w| &w.split_worn[2])),
+        split_words(&pooled(rows, |w| &w.split_plates[0])),
+        split_words(&pooled(rows, |w| &w.split_plates[1])),
+        split_words(&pooled(rows, |w| &w.split_plates[2])),
     )
 }
 

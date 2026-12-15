@@ -127,7 +127,17 @@ pub struct GlobeParams {
     /// Written only when on.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub arcshore: bool,
+    /// The high mountains by their cause (docs/designs/globe.md, "The high
+    /// mountains by their cause"): a riding continent shortens over its
+    /// trench (`isostate_globe::Settings::shorten`), laid on the lowland, so
+    /// that on it means the lowland too (the land's model 3, `model`). Off in
+    /// `Default`, as every rule's default is, and written only when on.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub shorten: bool,
 }
+
+/// The latest of the land's models (`GlobeParams::model`).
+pub const LAND_MODEL: u32 = 3;
 
 /// The planet's lowland as measured on 11 December 2026 (lowland-d, the arm
 /// called "arcshore"): the plates' arcs yield sooner and stand no higher
@@ -164,18 +174,42 @@ impl GlobeParams {
         *self == GlobeParams::default()
     }
 
+    /// The land's model, which a save keeps (`save::Save::model`): 1 the
+    /// planet before the lowland, 2 the lowland (`arcshore`), 3 the lowland
+    /// with the margins' shortening (`shorten`). The next change of the land
+    /// is a number here, not another field of a save.
+    pub fn model(&self) -> u32 {
+        if self.shorten { 3 } else if self.arcshore { 2 } else { 1 }
+    }
+
+    /// The land of a model (`model`): 1 neither switch, 2 the lowland, 3 the
+    /// lowland and the shortening; a later number than this version knows is
+    /// refused.
+    pub fn set_model(&mut self, model: u32) -> Result<(), String> {
+        if !(1..=LAND_MODEL).contains(&model) {
+            return Err(format!("the land's model {model} is not one this version makes (1 to {LAND_MODEL})"));
+        }
+        self.arcshore = model >= 2;
+        self.shorten = model >= 3;
+        Ok(())
+    }
+
     /// The planet's settings: the default's with every knob named turned,
-    /// and the lowland's laid on them where `arcshore` is on.
+    /// the lowland's laid on them where `arcshore` or `shorten` is on, and
+    /// the margins' shortening where `shorten` is.
     pub fn settings(&self) -> Result<Settings, String> {
         let mut s = Settings::default();
         for (key, &v) in &self.knobs {
             let k = isostate_globe::knobs::knob(key).ok_or_else(|| format!("the globe has no knob called {key:?}; its knobs are {}", knob_names()))?;
             k.set(&mut s, v);
         }
-        if self.arcshore {
+        if self.arcshore || self.shorten {
             for (name, v) in ARCSHORE {
                 s.set(name, v).map_err(|e| format!("land.globe.arcshore: {e}"))?;
             }
+        }
+        if self.shorten {
+            s.shorten = true;
         }
         Ok(s)
     }
