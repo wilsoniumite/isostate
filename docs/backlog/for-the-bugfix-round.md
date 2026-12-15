@@ -1504,3 +1504,8 @@ Faults found since 19 November 2026 that wait for a round of mending, one to a l
 - Key's reading of code: spacing between two touching tokens counts (`area;` against `area ;` moves the key), which only costs one remake (tests/planet_key.rs) (from night/g-planet-key, 2026-12-15)
 - The planet's name also depends on serde_json's number formatting through the settings' text; a serde_json update could rename planets with no planet changed (safe direction; planet.rs planet_name) (from night/g-planet-key, 2026-12-15)
 - isostate-planet's kept .globe holds the region's home point in its contents but not its name (globe.rs Globe::of(p, w, home)); not checked whether that is intended (from night/g-planet-key, 2026-12-15)
+- crates/isostate-matter/tests/crust.rs the_sparse_simplex_agrees_with_the_dense_one took 628 s on a busy machine and 1.9 s alone right after; seen in matter-tests-after.txt (from night/g-switch-stop, 2026-12-15)
+- docs/ROADMAP.md links docs/designs/prospecting.md, which is not on main until night/prospecting-page lands; seen by ls docs/designs (from night/g-switch-stop, 2026-12-15)
+- docs/BACKLOG.md 'In flight' still describes the night of 3 to 4 December; seen while reading it (from night/g-switch-stop, 2026-12-15)
+- docs/ROADMAP.md 'Where it stands' does not go through M0's and M1's progress; only the dates were mended (from night/g-switch-stop, 2026-12-15)
+- The landing gate's fast path does not admit docs/ROADMAP.md or tools/, though no code reads either; seen in land.sh's fast_bar (from night/g-switch-stop, 2026-12-15)
