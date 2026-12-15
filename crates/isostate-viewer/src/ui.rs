@@ -31,6 +31,15 @@ pub const BTN_HOVER: Color = Color::srgb(0.915, 0.86, 0.75);
 pub const BTN_DOWN: Color = Color::srgb(0.86, 0.79, 0.65);
 pub const GOOD: Color = Color::srgb(0.27, 0.52, 0.30);
 pub const BAD: Color = Color::srgb(0.72, 0.28, 0.24);
+
+/// The help card's lines (H): a sandbox's tools and Run on, renaming in a live game, and its foot.
+/// Escape puts a tool down and closes the inspection and the cards; the panels close by their
+/// number, and with nothing open Escape opens this card (`esc_card`).
+pub const HELP_SANDBOX: &str = "Choose a tool under the clock and set its options. Then click a town or the map. Esc puts the tool down.";
+pub const HELP_RUN_ON: &str = "Run on plays 1, 10 or 25 years and stops in January. Taking back an edit also undoes the time since it.";
+pub const HELP_RENAME: &str = "Click a town or family name to rename it.";
+pub const HELP_FOOT: &str = "H opens or closes this card. Esc puts a tool down, or closes a card or the inspection. A panel closes with its number. With nothing open, Esc opens help.";
+
 /// prices: warm for dearer than 1750, cool for cheaper; neither is good or bad
 pub const DEARER: Color = Color::srgb(0.80, 0.47, 0.22);
 pub const CHEAPER: Color = Color::srgb(0.24, 0.47, 0.66);
@@ -857,8 +866,8 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
             wrap.spawn(card(Node { flex_direction: FlexDirection::Column, padding: UiRect::axes(Val::Px(26.0), Val::Px(20.0)), row_gap: Val::Px(7.0), border_radius: BorderRadius::all(Val::Px(18.0)), ..default() })).insert(GlobalZIndex(30)).with_children(|c| {
                 c.spawn(text(f, "How to look around", 22.0, INK));
                 if sandbox {
-                    c.spawn(text(f, "Choose a tool under the clock, set its options, then click a town or a spot on the map. Esc puts the tool down.", 14.5, MUTED));
-                    c.spawn(text(f, "Run on plays 1, 10 or 25 years and stops in January. Taking back an edit also undoes the time since it.", 14.5, MUTED));
+                    c.spawn(text(f, HELP_SANDBOX, 14.5, MUTED));
+                    c.spawn(text(f, HELP_RUN_ON, 14.5, MUTED));
                 }
                 let group = |column: &mut ChildSpawnerCommands, title: &str, keys: &[(&str, &str)]| {
                     column.spawn((text(f, title, 16.0, INK), Node { margin: UiRect::top(Val::Px(6.0)), ..default() }));
@@ -909,9 +918,17 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
                         ]);
                     });
                 });
+                // renaming is open in any live game at the present (naming.rs); K and the undo are the sandbox's
+                let mut more = Vec::new();
+                if data.live {
+                    more.push(HELP_RENAME.to_string());
+                }
                 if sandbox {
                     let undo = if cfg!(target_os = "macos") { "Cmd+Z" } else { "Ctrl+Z" };
-                    c.spawn(text(f, &format!("Click a town or family name to rename it. K shows what the selected town makes. {undo} takes back the last edit."), 14.5, MUTED));
+                    more.push(format!("K shows what the selected town makes. {undo} takes back the last edit."));
+                }
+                if !more.is_empty() {
+                    c.spawn(text(f, &more.join(" "), 14.5, MUTED));
                 }
                 // the most frames a second (pace.rs; Lexi 109)
                 crate::pace::row(c, f);
@@ -927,7 +944,7 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
                     small_button(row, f, "Quit", QuitGame);
                     small_button(row, f, "Close", CloseHelp);
                 });
-                c.spawn(text(f, "H opens or closes this card. Esc closes the current tool or panel, then opens help when nothing else is open.", 13.0, MUTED));
+                c.spawn(text(f, HELP_FOOT, 13.0, MUTED));
             });
         });
 
@@ -2447,6 +2464,18 @@ fn investors_foot(kinds: usize) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The help card's lines keep the glossary's rules for a card: twelve words a sentence at
+    /// most, none of the words kept out.
+    #[test]
+    fn the_help_cards_lines_keep_to_twelve_words() {
+        for text in [HELP_SANDBOX, HELP_RUN_ON, HELP_RENAME, HELP_FOOT] {
+            assert_eq!(crate::words::kept_out_in(text), Vec::<&str>::new(), "{text}");
+            for sentence in crate::words::sentences(text) {
+                assert!(sentence.split_whitespace().count() <= 12, "{sentence}");
+            }
+        }
+    }
 
     #[test]
     fn a_lines_costs_and_pays_are_found_and_nothing_else() {
