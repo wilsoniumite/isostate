@@ -363,7 +363,7 @@ mod tests {
             let n = 1 + integers(&mut make, 300);
             let steep = random(&mut make) * 6.0;
             let p: Vec<f64> = (0..n)
-                .map(|k| if case % 3 == 0 && k % 7 == 3 { 0.0 } else { (-steep * random(&mut make)).exp() * if k % 11 == 0 { 50.0 } else { 1.0 } + 1e-12 })
+                .map(|k| if case % 3 == 0 && k % 7 == 3 { 0.0 } else { isostate_globe::m::exp(-steep * random(&mut make)) * if k % 11 == 0 { 50.0 } else { 1.0 } + 1e-12 })
                 .collect();
             let total: f64 = p.iter().sum();
             let p: Vec<f64> = p.iter().map(|&v| v / total).collect();

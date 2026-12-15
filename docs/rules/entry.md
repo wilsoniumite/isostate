@@ -60,4 +60,32 @@ no site with room, those weighed site by site, and those proposed. Neither is re
 
 ## What it measured
 
-MEASURED
+Processor seconds a year (a work build on a machine kept busy by other builds; each year's share of the
+turn timer's wall-time part scaled by its processor time), 1750 to 2050, six families, on the speed bar's
+synthetic content fed to an island the size of today's (fed2: 300 goods, 1,201 methods, found from the 1760s
+to the 1930s):
+
+| run | entry a year, before | after | times less | entry's share of the mean year, before | after |
+|---|---|---|---|---|---|
+| landfall, area 17 | 1.700 s | 0.153 s | 11.1 | 52.1% | 9.3% |
+| settled, area 7 | 0.903 s | 0.091 s | 9.9 | 44.0% | 7.6% |
+
+The whole run: 1,009 s of processor time before and 514 s after on landfall, 638 s and 378 s settled; the
+slowest year on landfall 6.33 s before and 3.75 s after (1961 both times). The series and events of every run
+before and after are the same to the byte. On today's content entry is a quarter quicker (0.023 to 0.017 s a
+year on landfall area 17) and the runs are the same to the byte.
+
+Of the 4.3 million weighings of a town's method over the landfall run, the bound passes over 78 per cent.
+Of what is left, most are proposed: the bound is close. What entry costs now is mostly the draws, which an
+exact entry must make.
+
+Two other designs were measured and refused, on the same run (each method's case as the full weighing saw it):
+- *Methods indexed by their output, weighed only where the output's market signals entry* (its market went
+  short last month): passes over 92 per cent, but loses 80 per cent of the full weighing's proposals. Works
+  mostly enter to undercut a market that is served, not to fill a shortage.
+- *A bound kept from last year* (a refused method weighed again only once its output's price passes the
+  price its best site would have needed): passes over 79 per cent, about as many as the bound, but loses 3.4
+  per cent of the proposals, since a method's chance moves with its inputs, the wage, the rents and the works
+  near, not only its output's price. Made exact it would be the bound.
+
+Both would change the game and need a switch; the bound changes nothing, so there is no switch.
