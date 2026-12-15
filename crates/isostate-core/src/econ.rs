@@ -1613,6 +1613,11 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
             }
             // prices.exports_ask: and what merchants carried out is asked of the market too
             let r = prices::asked(&P.prices, r, exports[(t, g)]);
+            // prices.flow_stock: and what the shelves gave out of a stock past its target
+            if P.prices.flow_stock {
+                let given = prices::asked(&P.prices, sold[(t, g)], exports[(t, g)]);
+                arriving = prices::offered(&P.prices, arriving, given, st.inv[(t, g)], crate::tree::stock_target(C, P, g, of));
+            }
             let imbalance = if r + arriving > 1e-9 { (r - arriving) / (r + arriving).max(1e-9) } else { 0.0 };
             if st.town_active[t] {
                 let lo_p = crate::longrun::floor(st, P, C, g);
