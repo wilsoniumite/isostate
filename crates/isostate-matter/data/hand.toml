@@ -176,9 +176,8 @@ counterpart = "cpd:C16H34"
 why = "oil as a heavy oil; no row of matter's makes it from coal"
 
 [good.fertiliser]
-counterpart = "nat:N"
-also = ["cpd:NH3"]
-why = "nitrogen for plants, and ammonia that carries it"
+counterpart = "cpd:NH3"
+why = "ammonia, nitrogen fixed from the air; not matter's nitrogen for plants (nat:N), which in 1750 is manure, clover and the like, and which the farm's own rows take"
 
 [good.care]
 why = "no counterpart: care as a need met is not matter"
@@ -296,7 +295,7 @@ why = "the pottery works' fine ware"
 [method.gasworks]
 row = "coke bituminous coal (dry and ash-free)"
 main = "cpd:CH4"
-why = "coal carbonised: the row is written for its coke, and the gasworks for its gas; the coke is netted against the coal by its value, as the game's gasworks' coal is net of the coke sold back"
+why = "coal carbonised: the row is written for its coke, and the gasworks for its gas; the coke and the other outputs are split off by their value at 1750, as the game's gasworks' coal is net of the coke sold back"
 
 [method.edge_tool_works]
 row = "steel, 0.8% carbon implement"
@@ -325,8 +324,7 @@ why = "matter has no kiln of its own for it (the map): its brick is the brickwor
 keep = "a shop sells and makes nothing: matter has no row for it (the map)"
 
 [method.soap_boilers]
-row = "burn wood and leach its ash for potash"
-why = "the soap boilers' alkali: potash from wood ash"
+keep = "matter's potash is burnt and leached from wood on forest land in one row, and takes no timber as a good: written so, the soap boilers would buy nothing of the woods (as the saw pit)"
 
 [method.alkali_works]
 row = "black ash (Leblanc, second step)"

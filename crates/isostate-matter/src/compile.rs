@@ -542,12 +542,23 @@ impl<'a> Folder<'a> {
     /// `need` of matter's good `g` into the card: a world good as an input (or, under heat, as heat), a free
     /// good dropped, any other good folded through its row.
     pub fn take(&self, acc: &mut Acc, g: usize, need: f64, in_heat: bool, depth: usize) {
+        self.take_on(acc, g, need, in_heat, depth, &mut Vec::new());
+    }
+
+    fn take_on(&self, acc: &mut Acc, g: usize, need: f64, in_heat: bool, depth: usize, path: &mut Vec<usize>) {
         if need == 0.0 {
             return;
         }
         let mx = self.mx;
         let good = &mx.hm.goods[g];
         if good.is_free() {
+            return;
+        }
+        let key = mx.key(g);
+        if key.starts_with("prod:inv:") {
+            // a plant of matter's top layer (a station, a works), which a way row takes a share of: plant, not
+            // a flow, and the core's plant is the card's capital
+            *acc.dropped.entry(format!("{key} (a plant of the top layer, not a flow)")).or_insert(0.0) += need;
             return;
         }
         let world = self.count.get(&g).or_else(|| self.map.of.get(&g));
@@ -560,7 +571,11 @@ impl<'a> Folder<'a> {
             return;
         }
         if depth > self.depth {
-            *acc.dropped.entry(format!("{} (a fold deeper than {}: cut)", mx.key(g), self.depth)).or_insert(0.0) += need;
+            *acc.dropped.entry(format!("{key} (a fold deeper than {}: cut)", self.depth)).or_insert(0.0) += need;
+            return;
+        }
+        if path.contains(&g) {
+            *acc.dropped.entry(format!("{key} (a loop: its fold needs itself)")).or_insert(0.0) += need;
             return;
         }
         let r = match self.fold.get(&g) {
@@ -586,11 +601,13 @@ impl<'a> Folder<'a> {
         e.1 += need;
         acc.add_row(mx, r, x);
         let heat = in_heat || matches!(good.kind, Kind::Heat(_));
+        path.push(g);
         for &(i, a) in &row.ins {
             if i != g {
-                self.take(acc, i, a * x, heat, depth + 1);
+                self.take_on(acc, i, a * x, heat, depth + 1, path);
             }
         }
+        path.pop();
     }
 }
 
@@ -679,7 +696,7 @@ pub struct Card {
     pub method: String,
     pub output: String,
     pub row: String,
-    /// the decade whose know-how chose the rows folded in: the row's first
+    /// the row's first decade (its folds are chosen at 1750, or a good's first decade where 1750 makes none)
     pub year: i32,
     /// matter's units of the row's good in one of the world's
     pub per_unit: f64,
@@ -759,7 +776,7 @@ pub fn method_card(mx: &Matter, game: &Game, hand: &Hand, map: &Map, cache: &std
         (None, None) => put_in_place(game, gm) / mass,
     };
     let s = per_unit / q;
-    let f = folder(mx, map, hand, Some(hm), game, year, cache)?;
+    let f = folder(mx, map, hand, Some(hm), game, 1750, cache)?;
     let mut acc = Acc::default();
     acc.add_row(mx, r, s);
     let own = mx.split[r].split;
@@ -934,47 +951,50 @@ pub fn recursion(game: &Game, land: &BTreeMap<String, f64>, rule: Rule) -> (BTre
         if m.heat > 0.0 {
             c += m.heat * 1.2 / a0.sqrt() * ph;
         }
-        for (k, q) in &m.capital {
-            c += q * p[k] * rule.plant / 12.0;
+        if rule.plant > 0.0 {
+            // plant not yet priced costs nothing in this sweep; the fixed point prices it
+            for (k, q) in &m.capital {
+                if p[k].is_finite() {
+                    c += q * p[k] * rule.plant / 12.0;
+                }
+            }
         }
         c / (1.0 - rule.margin)
     };
+    // each good's candidates: the methods known in 1750, or where none of them can price it, its first method
+    let mut first: BTreeMap<String, usize> = BTreeMap::new();
+    let when = |m: &GMethod| if m.known { i64::MIN } else { m.target.unwrap_or(i64::MAX) };
+    for (i, m) in game.methods.iter().enumerate() {
+        let e = first.entry(m.output.clone()).or_insert(i);
+        if when(m) < when(&game.methods[*e]) {
+            *e = i;
+        }
+    }
     for phase in 0..2 {
-        // phase 0: the methods known in 1750; phase 1: each good still unpriced, by its first method
-        let first: BTreeMap<String, usize> = if phase == 0 {
-            BTreeMap::new()
-        } else {
-            let mut f = BTreeMap::new();
-            for (i, m) in game.methods.iter().enumerate() {
-                let when = |m: &GMethod| if m.known { i64::MIN } else { m.target.unwrap_or(i64::MAX) };
-                let e = f.entry(m.output.clone()).or_insert(i);
-                if when(m) < when(&game.methods[*e]) {
-                    *e = i;
-                }
-            }
-            f
-        };
         let open: BTreeSet<String> = p.iter().filter(|(_, v)| !v.is_finite()).map(|(k, _)| k.clone()).collect();
-        for _ in 0..500 {
+        for _ in 0..1000 {
             let mut moved = false;
-            for (i, m) in game.methods.iter().enumerate() {
-                if land.contains_key(&m.output) {
+            for g in &game.goods {
+                if land.contains_key(&g.name) || (phase == 1 && !open.contains(&g.name)) {
                     continue;
                 }
-                let ok = if phase == 0 { m.known } else { open.contains(&m.output) && first.get(&m.output) == Some(&i) };
-                if !ok {
-                    continue;
+                let mut best: Option<(f64, &str)> = None;
+                for (i, m) in game.methods.iter().enumerate() {
+                    if m.output != g.name || !(if phase == 0 { m.known } else { first.get(&m.output) == Some(&i) }) {
+                        continue;
+                    }
+                    let c = cost(m, &p);
+                    if c.is_finite() && best.is_none_or(|b| c < b.0) {
+                        best = Some((c, &m.name));
+                    }
                 }
-                let c = cost(m, &p);
-                if !c.is_finite() {
-                    continue;
-                }
-                let old = p[&m.output];
-                let better = if phase == 0 { c < old * (1.0 - 1e-12) } else { (c - old).abs() > 1e-12 * c.abs() || !old.is_finite() };
-                if better {
-                    p.insert(m.output.clone(), c);
-                    by.insert(m.output.clone(), m.name.clone());
-                    moved = true;
+                if let Some((c, n)) = best {
+                    let old = p[&g.name];
+                    if !old.is_finite() || (c - old).abs() > 1e-12 * c.abs() {
+                        p.insert(g.name.clone(), c);
+                        by.insert(g.name.clone(), n.to_string());
+                        moved = true;
+                    }
                 }
             }
             if !moved {
@@ -1076,6 +1096,8 @@ fn shares_text(s: &[f64; 5]) -> String {
 /// Compile the world (see the module's head). `tasks_commit` names the commit `data/tasks.toml` was last
 /// changed in, for the comment above the uses copied from it.
 pub fn compile(mx: &Matter, content: &str, tasks: &str, hand_text: &str, arm: &Arm, tasks_commit: &str) -> Result<Written, String> {
+    // the same bytes whatever line endings the checkout gave the texts
+    let (content, tasks, hand_text) = (&content.replace("\r\n", "\n"), &tasks.replace("\r\n", "\n"), &hand_text.replace("\r\n", "\n"));
     let hand = read_hand(hand_text)?;
     let game = read_game(content)?;
     let (map, map_notes) = build_map(mx, &game, &hand)?;
