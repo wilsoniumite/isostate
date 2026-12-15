@@ -1104,6 +1104,7 @@ pub struct Page {
     pub island: bool,
     /// a line from the page itself: what it could not do
     pub said: Option<String>,
+    copying: Option<std::thread::JoinHandle<bool>>,
     pub mode: Mode,
     /// a number being typed into a field, in place of its value, until Enter, Tab or a press
     /// elsewhere puts it in and Escape lets it go (Lexi 42: "click on the number to manually type
@@ -1494,7 +1495,7 @@ pub fn run(asked: Asked, t0: std::time::Instant) -> i32 {
     let island_open = picture.as_ref().is_some_and(|p| p.island);
     let unchosen = picture.is_none().then(|| (choices.seed, choices.island.clone()));
     let asking = picture.as_ref().is_some_and(|p| p.which);
-    let mut page = Page { choices, saves, focus, more: picture.as_ref().is_some_and(|p| p.more) && !island_open, island: island_open, said: None, mode: asked.mode.clone(), typing: None, naming: None, go: None, confirm: None, t0, make: None, view: island_map::PlanetView::Height, unchosen, asking };
+    let mut page = Page { choices, saves, focus, more: picture.as_ref().is_some_and(|p| p.more) && !island_open, island: island_open, said: None, copying: None, mode: asked.mode.clone(), typing: None, naming: None, go: None, confirm: None, t0, make: None, view: island_map::PlanetView::Height, unchosen, asking };
     if let Some(p) = &picture {
         if p.make {
             act(&mut page, Press::Make);
@@ -1544,7 +1545,7 @@ pub fn run(asked: Asked, t0: std::time::Instant) -> i32 {
         // (the page asleep while the globe is open in its window: the keys go to the globe alone)
         .add_systems(PreUpdate, keys.after(bevy::input::InputSystems).after(bevy::ui::UiSystems::Focus).after(crate::tips::escape).run_if(globe::awake))
         .init_resource::<MapState>()
-        .add_systems(Update, (ui::button_colours, ui::row_colours, ui::wheel_lists, ui::scroll_thumbs, (pointer, presses, map_click, draw).chain().run_if(globe::awake), save_titles, draw_island, map_ask, map_take, planet_buttons, fit, news_count, up_after, go).chain());
+        .add_systems(Update, (ui::button_colours, ui::row_colours, ui::wheel_lists, ui::scroll_thumbs, (copy_finished, pointer, presses, map_click, draw).chain().run_if(globe::awake), save_titles, draw_island, map_ask, map_take, planet_buttons, fit, news_count, up_after, go).chain());
     globe::plugin(&mut app);
     if let Some(p) = picture {
         let globe = p.globe;
@@ -2289,9 +2290,10 @@ fn act(page: &mut Page, press: Press) {
         // (the globe is opened by globe.rs, and the page is left as it is)
         Press::Globe => {}
         Press::Copy => {
-            let line = command_line(&program(), &page.args());
-            copy(&line);
-            page.said = Some("Copied.".into());
+            if page.copying.is_none() {
+                page.copying = Some(copy(command_line(&program(), &page.args())));
+                page.said = Some(COPYING.into());
+            }
         }
         Press::Notes => {
             let dir = saves::notes();
@@ -2953,9 +2955,21 @@ pub fn launch(args: &[String], from_game: bool) -> std::io::Result<std::process:
     c.spawn()
 }
 
+const COPYING: &str = "Copying command…";
+
+/// Only report success once the clipboard program accepts the command.
+/// Keep any newer message, such as a save error, in view.
+fn copy_finished(mut page: ResMut<Page>) {
+    if page.copying.as_ref().is_some_and(|job| job.is_finished()) {
+        let ok = page.copying.take().unwrap().join().unwrap_or(false);
+        if page.said.as_deref() == Some(COPYING) {
+            page.said = Some(if ok { "Command copied." } else { "Could not copy the command. The clipboard is unavailable." }.into());
+        }
+    }
+}
+
 /// Put a line on the system's clipboard, on a thread of its own.
-fn copy(line: &str) {
-    let line = line.to_string();
+fn copy(line: String) -> std::thread::JoinHandle<bool> {
     std::thread::spawn(move || {
         use std::io::Write;
         let tries: &[(&str, &[&str])] = if cfg!(windows) {
@@ -2975,16 +2989,15 @@ fn copy(line: &str) {
                 c.creation_flags(0x0800_0000);
             }
             if let Ok(mut child) = c.spawn() {
-                if let Some(mut input) = child.stdin.take() {
-                    let _ = input.write_all(line.as_bytes());
-                }
-                if child.wait().is_ok_and(|s| s.success()) {
-                    return;
+                let sent = child.stdin.take().is_some_and(|mut input| input.write_all(line.as_bytes()).is_ok());
+                if child.wait().is_ok_and(|s| s.success()) && sent {
+                    return true;
                 }
             }
         }
         eprintln!("the start page could not put the command line on the clipboard");
-    });
+        false
+    })
 }
 
 /// Open a folder in the system's own window for files.
@@ -3182,7 +3195,7 @@ mod tests {
     /// A page of these choices and saves, at Begin, with nothing open, asked or typed, and the
     /// planet chosen.
     pub(super) fn page_of(choices: Choices, saves: Vec<Listed>) -> Page {
-        Page { choices, saves, focus: Focus::Begin, more: false, island: false, said: None, mode: Mode::Window { from_game: false }, typing: None, naming: None, go: None, confirm: None, t0: std::time::Instant::now(), make: None, view: island_map::PlanetView::Height, unchosen: None, asking: false }
+        Page { choices, saves, focus: Focus::Begin, more: false, island: false, said: None, copying: None, mode: Mode::Window { from_game: false }, typing: None, naming: None, go: None, confirm: None, t0: std::time::Instant::now(), make: None, view: island_map::PlanetView::Height, unchosen: None, asking: false }
     }
 
     fn line(s: &str) -> Vec<String> {
@@ -3372,6 +3385,25 @@ mod tests {
     /// Lexi 115: a field is laid out again only when what it shows changes (its value, its chips
     /// lit, a number being typed into it), not every time the page does, as when the pointer
     /// moves from row to row; so the value under the pointer keeps its hover, and nothing flickers.
+    #[test]
+    fn copying_reports_the_result_unless_another_message_has_taken_its_place() {
+        let mut app = App::new();
+        app.insert_resource(page_of(Choices::default(), vec![])).add_systems(Update, copy_finished);
+        for (ok, message, want) in [(true, COPYING, "Command copied."), (false, COPYING, "Could not copy"), (true, "Save error", "Save error")] {
+            let job = std::thread::spawn(move || ok);
+            while !job.is_finished() {
+                std::thread::yield_now();
+            }
+            let mut page = app.world_mut().resource_mut::<Page>();
+            page.copying = Some(job);
+            page.said = Some(message.into());
+            app.update();
+            let page = app.world().resource::<Page>();
+            assert!(page.copying.is_none());
+            assert!(page.said.as_deref().unwrap().starts_with(want));
+        }
+    }
+
     #[test]
     fn a_field_is_laid_again_only_when_what_it_shows_changes() {
         let mut c = Choices::default();
