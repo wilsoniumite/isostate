@@ -1377,3 +1377,8 @@ Faults found since 19 November 2026 that wait for a round of mending, one to a l
 - Viewer berth placement scans 61x61 points for the nearest drawn water; it may pick a river or lake beside a sea berth (scatter/towns.rs berths) (from night/g-ports-built, 2026-12-15)
 - The core's water squares and the drawn shore disagree near planet 12 square 3598: land drawn 0.5 high a whole square into the core's sea diagonal (placement prints) (from night/g-ports-built, 2026-12-15)
 - ISOSTATE_PORTS_DEBUG prints the trusts' reckoning to stderr; left in for the next round (ports.rs yearly) (from night/g-ports-built, 2026-12-15)
+- Planet program's own --shots took 22.2 s to read the kept .globe that the page reads in 0.3 s (shots/go/planet-one-window/planet-own/14-film-plates-1.png status line) (from night/g-planet-one-window, 2026-12-15)
+- With the globe open the program holds 0.5-0.7 GB more, its meshes kept in the main world as well as on the card (RenderAssetUsages::default in isostate-planet mesh.rs); seen in the memory sampler (from night/g-planet-one-window, 2026-12-15)
+- The page's small whole-planet map uses only the top 86 px of its 252 px panel, the rest bare (page-settings.png); pre-existing (from night/g-planet-one-window, 2026-12-15)
+- Fredoka.ttf is in the program twice and parsed twice while the globe is open (main.rs and isostate-planet lib.rs FREDOKA) (from night/g-planet-one-window, 2026-12-15)
+- Lexi 143's Choose on its map opens the settings, not the globe (start_page.rs act, Press::ChooseWorld) (from night/g-planet-one-window, 2026-12-15)
