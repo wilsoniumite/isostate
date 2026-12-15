@@ -37,8 +37,6 @@ fn off_is_main() {
     }
     assert!(!m.rows.iter().any(|r| r.class == "hearth"), "a hearth row with the switch off");
     // main's menu on Earth, pinned from main's build (bf57736c)
-    eprintln!("pins: {} goods, {} rows; warmth {:?}; cut wood {:?}; food {:?}", m.goods.len(), m.rows.len(), sum_of(&m, |r| r.class == "warmth"),
-        sum_of(&m, |r| r.class == "forest" && r.name == "cut wood"), sum_of(&m, |r| r.class == "food"));
     assert_eq!((m.goods.len(), m.rows.len()), (MAIN_GOODS, MAIN_ROWS), "the menu's counts");
     let close = |a: f64, b: f64| (a - b).abs() <= 1e-9 * a.abs().max(b.abs()).max(1.0);
     let (n, q, h) = sum_of(&m, |r| r.class == "warmth");

@@ -304,7 +304,8 @@ fn main() {
     // ------------------------------------------------------------------ pictures
     // energy a head as history counts it, 1750 to 1900: each carrier with warmth on, the totals off and on, and the ruler
     let total = |store: &BTreeMap<&'static str, Vec<f64>>| -> Vec<f64> { (0..years.len()).map(|i| store.values().map(|v| v[i]).sum()).collect() };
-    let xy = |v: &[f64]| -> Vec<(f64, f64)> { years.iter().zip(v).filter(|p| *p.1 > 0.0).map(|(y, x)| (*y as f64, *x)).collect() };
+    // a carrier's line stops below 0.05 GJ a head, so the log axis keeps to what is drawn on
+    let xy = |v: &[f64]| -> Vec<(f64, f64)> { years.iter().zip(v).filter(|p| *p.1 >= 0.05).map(|(y, x)| (*y as f64, *x)).collect() };
     let mut series: Vec<(String, Vec<(f64, f64)>)> = vec![("all, warmth off".to_string(), xy(&total(&series_off))), ("all, warmth on".to_string(), xy(&total(&series_on)))];
     for (k, v) in &series_on {
         if v.iter().any(|x| *x >= 0.05) {
