@@ -2996,18 +2996,8 @@ pub fn animal(solid: &mut MeshBuf, site: &Site, a: &Animal, pal: &Palette) {
             // a gosling's black and white still dull, greyed
             let dull = |c: Rgba| if young { mix(c, grey, 0.4) } else { c };
             let (black, white, pale) = (dull(*f.barnacle_goose_black), dull(*f.barnacle_goose_white), *f.barnacle_goose_pale);
-            // two black legs, the near one forward in a step
-            for (z, sign) in [(0.0007, 1.0), (-0.0007, -1.0)] {
-                b.limb(v(0.0, 0.0026, z), v(0.0002 + 0.001 * step * sign, -0.0006, z * 1.2), 0.0013, 0.0013, black);
-            }
-            // the body, level, pale beneath and white under the tail, and the short black tail
-            let trunk = Trunk { from: v(-0.0031, 0.0033, 0.0), to: v(0.002, 0.0032, 0.0), a: [0.0022, 0.0018], b: [0.0023, 0.0023] };
-            b.trunk(&trunk, grey);
-            b.lump(v(-0.0024, 0.0023, 0.0), v(0.0012, 0.0023, 0.0), 0.0021, 0.0014, pale);
-            b.lump(v(-0.004, 0.003, 0.0), v(-0.0025, 0.0029, 0.0), 0.0017, 0.0017, white);
-            if !young {
-                b.taper(v(-0.003, 0.0038, 0.0), v(-0.0047, 0.004, 0.0), [0.0016, 0.0013], [0.0014, 0.0013], black);
-            }
+            // black legs, the body grey, pale beneath, white under the tail, and the black tail
+            b.goose_body(step, young, [black, grey, pale, white, black], None);
             // the black breast and the long black neck, up to watch or down to graze, and the
             // white face under the black crown (a gosling's head grey all over); its short bill
             // finer than the far view draws
@@ -3048,23 +3038,9 @@ pub fn animal(solid: &mut MeshBuf, site: &Site, a: &Animal, pal: &Palette) {
                 }
             };
             b.s *= big;
-            // two legs, the near one forward in a step
-            for (z, sign) in [(0.0007, 1.0), (-0.0007, -1.0)] {
-                b.limb(v(0.0, 0.0026, z), v(0.0002 + 0.001 * step * sign, -0.0006, z * 1.2), 0.0013, 0.0013, legs);
-            }
-            // the body, level, its folded wing darker along its side (the white line along the
-            // flank's edge under it finer than the far view draws); pale beneath, white under the
-            // tail, and the short tail
-            let trunk = Trunk { from: v(-0.0031, 0.0033, 0.0), to: v(0.002, 0.0032, 0.0), a: [0.0022, 0.0018], b: [0.0023, 0.0023] };
-            b.trunk(&trunk, back);
-            for side in [1.0, -1.0] {
-                b.mark(trunk.side(side, patch([0.06, 0.7], [-0.2, 0.85])), shade(back, 0.82));
-            }
-            b.lump(v(-0.0024, 0.0023, 0.0), v(0.0012, 0.0023, 0.0), 0.0021, 0.0014, breast);
-            b.lump(v(-0.004, 0.003, 0.0), v(-0.0025, 0.0029, 0.0), 0.0017, 0.0017, white);
-            if !young {
-                b.taper(v(-0.003, 0.0038, 0.0), v(-0.0047, 0.004, 0.0), [0.0016, 0.0013], [0.0014, 0.0013], tail);
-            }
+            // the barnacle goose's body, its folded wing darker along its side (the white line
+            // along the flank's edge under it finer than the far view draws)
+            b.goose_body(step, young, [legs, back, breast, white, tail], Some(shade(back, 0.82)));
             // the breast, and the long neck up to watch or out and down to graze, its front's
             // colour and its back's (the swan goose's dark down the back of its neck)
             b.lump(v(0.0011, 0.0031, 0.0), v(0.0025, 0.0033, 0.0), 0.0022, 0.0022, breast);
@@ -4054,7 +4030,6 @@ pub fn animal(solid: &mut MeshBuf, site: &Site, a: &Animal, pal: &Palette) {
             };
             let big = match (form, cock) {
                 (Form::Peafowl, true) => PEACOCK,
-                (Form::Peafowl, false) => 1.0,
                 (_, true) => FOWL_COCK,
                 _ => 1.0,
             };
@@ -4704,6 +4679,29 @@ impl Body<'_> {
             self.limb(heel + (hip - heel).normalize_or_zero() * shank * 0.5, foot, shank, shank, shade(col, 0.92));
             let ground = Vec3::new(foot.x, 0.0004, foot.z);
             self.spike(ground - Vec3::X * (toe * 0.3), ground + Vec3::X * toe, [shank * 1.3, shank], shade(col, 0.88));
+        }
+    }
+
+    /// A goose's body, the barnacle goose's and, at their own sizes (`s`), the greylag's, the
+    /// Canada goose's and the swan goose's: its two legs, the near one forward in a step; the body
+    /// level, its back's colour, with its folded wing darker along its side where it is drawn
+    /// (`wing`); pale beneath, white under the tail, and the short tail (none on a gosling's).
+    fn goose_body(&mut self, step: f32, young: bool, [legs, back, beneath, white, tail]: [Rgba; 5], wing: Option<Rgba>) {
+        let v = |x: f32, y: f32, z: f32| Vec3::new(x, y, z);
+        for (z, sign) in [(0.0007, 1.0), (-0.0007, -1.0)] {
+            self.limb(v(0.0, 0.0026, z), v(0.0002 + 0.001 * step * sign, -0.0006, z * 1.2), 0.0013, 0.0013, legs);
+        }
+        let trunk = Trunk { from: v(-0.0031, 0.0033, 0.0), to: v(0.002, 0.0032, 0.0), a: [0.0022, 0.0018], b: [0.0023, 0.0023] };
+        self.trunk(&trunk, back);
+        if let Some(wing) = wing {
+            for side in [1.0, -1.0] {
+                self.mark(trunk.side(side, patch([0.06, 0.7], [-0.2, 0.85])), wing);
+            }
+        }
+        self.lump(v(-0.0024, 0.0023, 0.0), v(0.0012, 0.0023, 0.0), 0.0021, 0.0014, beneath);
+        self.lump(v(-0.004, 0.003, 0.0), v(-0.0025, 0.0029, 0.0), 0.0017, 0.0017, white);
+        if !young {
+            self.taper(v(-0.003, 0.0038, 0.0), v(-0.0047, 0.004, 0.0), [0.0016, 0.0013], [0.0014, 0.0013], tail);
         }
     }
 
