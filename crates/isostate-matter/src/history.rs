@@ -405,6 +405,12 @@ pub fn solve_year(m: &Menu, top: &Top, y: i32, o: &Opts) -> Solve {
     let cap = capability_with(y, top, &o.era);
     let allowed = m.allowed(&cap);
     let mut dem = demand(m, top, y);
+    // warmth's level read from the winter (warmth.rs), on a menu built with p.era.warmth
+    if o.era.warmth {
+        if let Some(g) = crate::warmth::warmth_good(m) {
+            dem[g] = crate::warmth::kdd_a_head(y, &o.era) * people(y);
+        }
+    }
     if let Some(e) = &o.extra_demand {
         for (d, x) in dem.iter_mut().zip(e) {
             *d += x;
@@ -671,6 +677,14 @@ pub fn energy_by_source(m: &Menu, p: &Prices, x: &[f64]) -> BTreeMap<&'static st
         if x[r] <= 0.0 {
             continue;
         }
+        // a hearth (warmth.rs, under p.era.warmth) is counted as the heat it gives the room or the pot, its source from
+        // the list its maker writes; an electric fire's or cooker's electricity is counted where it was made
+        if row.class == "hearth" {
+            if let Some(s) = crate::warmth::source(&row.name).filter(|s| *s != "electricity") {
+                *out.entry(s).or_insert(0.0) += row.outs.iter().map(|o| o.1).sum::<f64>() * x[r];
+            }
+            continue;
+        }
         let out_e: f64 = row.outs.iter().filter(|o| m.goods[o.0].is_energy()).map(|o| o.1).sum::<f64>() * x[r];
         if out_e <= 0.0 {
             continue;
@@ -829,6 +843,7 @@ pub fn burner(m: &Menu, r: usize, key: &str) -> Option<&'static str> {
     let row = &m.rows[r];
     match row.class {
         "furnace" if row.name.starts_with("burn ") => Some("furnaces"),
+        "hearth" if crate::warmth::source(&row.name).is_some() => Some("hearths"),
         "light" if row.ins.first().is_some_and(|i| !m.goods[i.0].is_energy()) => Some("lamps"),
         "engine" if key == "prod:work:ic" => Some("engines"),
         "carriage" => Some("carriage"),
@@ -939,7 +954,9 @@ pub fn fuel_by_source(m: &Menu, d: &Data, p: &Prices, x: &[f64]) -> FuelCount {
             let mj = q * x[r] * lhv[g];
             net[g] -= mj;
             if let Some(k) = burns {
-                *out.burnt.entry(src(g)).or_insert(0.0) += mj;
+                // a hearth's fuel is named by the list its maker writes (warmth.rs), never by a part of its name
+                let s = if k == "hearths" { crate::warmth::source(&row.name).unwrap_or("other fuel") } else { src(g) };
+                *out.burnt.entry(s).or_insert(0.0) += mj;
                 *out.burnt_by_kind.entry(k).or_insert(0.0) += mj;
             } else if makes || row.class == "fuel" {
                 out.converted_in += mj;
@@ -1105,6 +1122,20 @@ pub fn need_hours(m: &Menu, top: &Top, p: &Prices, y: i32) -> Vec<(String, f64)>
     for (s, q) in services_at(y) {
         let v = if q > 0.0 { top.service(s).map(|g| p.p[g]).unwrap_or(f64::INFINITY) * q } else { 0.0 };
         out.push((s.to_string(), v));
+    }
+    out
+}
+
+/// `need_hours` with the era's switches: under `p.era.warmth`, on a menu built with it, warmth's line is its price times
+/// `warmth::kdd_a_head`, the demand `solve_year` lays on it; otherwise `need_hours` itself.
+pub fn need_hours_with(m: &Menu, top: &Top, p: &Prices, y: i32, era: &crate::era::EraSettings) -> Vec<(String, f64)> {
+    let mut out = need_hours(m, top, p, y);
+    if era.warmth {
+        if let Some(g) = crate::warmth::warmth_good(m) {
+            if let Some(e) = out.iter_mut().find(|e| e.0 == "warmth") {
+                e.1 = p.p[g] * crate::warmth::kdd_a_head(y, era);
+            }
+        }
     }
     out
 }
