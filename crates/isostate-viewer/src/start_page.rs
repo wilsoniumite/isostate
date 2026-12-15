@@ -886,7 +886,7 @@ impl Choices {
                 (true, false) => "Only settlers can arrive by sea.".into(),
                 (false, false) => "No settlers or technology from abroad.".into(),
             },
-            Field::Rules => if self.experimental { format!("{} changes under test. Hover over Rules for details.", isostate_core::experimental::SET.len()) } else { "Standard rules.".into() },
+            Field::Rules => if self.experimental { format!("{} changes under test. Hover over Rules for details.", isostate_core::experimental::SET.len()) } else { "Game rules.".into() },
             Field::Seed => "Change the number to explore another planet.".into(),
             Field::Families => "Families own land and firms across the region.".into(),
             Field::To => format!("{} from 1750.", crate::clock::count((self.to - 1750 + 1).max(0) as usize, "year")),
@@ -1200,9 +1200,10 @@ impl Page {
     pub fn clash_words(&self, i: usize) -> String {
         let Some(s) = self.saves.get(i) else { return String::new() };
         let backup = if s.has_orders {
-            "The game saves a backup. Open it with --load from the command line."
+            let file = saves::previous(&s.path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            format!("Its backup is saved as {file}. Open it with --load from the command line.")
         } else {
-            "This game has no orders or edits, so it gets no backup."
+            "This game has no orders or edits, so it gets no backup.".to_string()
         };
         format!("“{}” \u{00b7} {} \u{00b7} Planet {} \u{00b7} {}\n\nStarting a new game replaces this save in the list. {backup}", s.name, save_date(s), s.seed, family_count(s.families))
     }
@@ -1434,7 +1435,7 @@ fn fit(page: Res<Page>, cams: Query<&Camera>, parts: Query<(&Fits, &ComputedNode
 }
 
 /// What the tooltips of Command and Go on say.
-pub const COMMAND_SAYS: &str = "Run this command to start the selected game or open the showcase. Copy puts it on the clipboard.";
+pub const COMMAND_SAYS: &str = "Run this command to start what is lit: a saved game, the showcase or a new game. Copy puts the new game's command on the clipboard.";
 pub const GO_ON_SAYS: &str = "Choose a saved game to resume it. The game replays earlier years to restore your progress. Recreating a missing planet can take a minute or more.";
 
 /// A tooltip behind a name on the page, from its own words, with links to the
@@ -1807,7 +1808,7 @@ fn new_card(row: &mut ChildSpawnerCommands, f: &Handle<Font>) {
             .with_children(|t| {
                 t.spawn(ui::text(f, "Begin", 18.0, Color::WHITE));
             });
-            b.spawn(ui::text(f, "Enter selects.", 13.5, MUTED));
+            b.spawn(ui::text(f, ENTER_HINT, 13.5, MUTED));
             b.spawn(Node { flex_grow: 1.0, ..default() });
             // the island's settings, folded away until asked for, beside the new island
             b.spawn((ui_button(), BackgroundColor(BTN), BorderColor::all(Color::NONE), Interaction::default(), FocusPolicy::Block, ui::Hoverable, Focusable(Focus::Island), Press::Island)).with_children(|m| {
@@ -1826,7 +1827,7 @@ pub const RESET_SAYS: &str = "Reset restores the default planet settings and cle
 pub const AREA_SAYS: &str = "The area of dry land in the region. This excludes lakes and sea.";
 pub const DENSITY_SAYS: &str = "People per km² of land in 1750. More people on the same land give each worker less land to farm.";
 /// What the tooltips of the planet's views and of Make planet say.
-pub const PLANET_SAYS: &str = "The map shows elevation, climate or coal across the planet. Click or drag to choose a region. A selection over water moves to the nearest coast.";
+pub const PLANET_SAYS: &str = "The map shows height, climate or coal across the planet. Click or drag to choose a region. A selection over water moves to the nearest coast.";
 pub const MAKE_SAYS: &str = "Creating a planet can take a minute or more. The game saves the planet for future visits.";
 
 /// The tooltip of setting `i`: its term's own, from the glossary, with its
@@ -2537,7 +2538,7 @@ fn draw(
         let n = page.choices.seed;
         for (mut t, words, planet) in &mut which_words {
             t.0 = if words {
-                format!("Start on planet {n}, try a random planet, or choose a region on the map.")
+                which_line(n)
             } else if planet {
                 format!("Planet {n}")
             } else {
@@ -2735,14 +2736,18 @@ fn planet_buttons(page: Res<Page>, map: Res<MapState>, mut chips: Query<(&ViewCh
     }
 }
 
+/// The line of the card that asks which planet, over its three buttons.
+fn which_line(n: u64) -> String {
+    format!("Begin on planet {n} or a random one, or choose a region.")
+}
+
+/// The hint beside Begin.
+const ENTER_HINT: &str = "Enter starts what is lit.";
+
 /// A cached globe can supply a selection before its detailed map is available.
 fn preview_hint(island: &Island) -> String {
     match (island.lat, island.lon) {
-        (Some(lat), Some(lon)) => {
-            let ns = if lat >= 0.0 { "N" } else { "S" };
-            let ew = if lon >= 0.0 { "E" } else { "W" };
-            format!("Selected {:.1}°{ns} {:.1}°{ew}. Use Make planet to preview this region.", lat.abs(), lon.abs())
-        }
+        (Some(lat), Some(lon)) => format!("Region at {}. Use Make planet to preview it.", island_map::lat_lon_words(lat, lon)),
         _ => "Select Make planet to preview this region.".into(),
     }
 }
@@ -2806,7 +2811,7 @@ fn map_take(mut map: ResMut<MapState>, mut images: ResMut<Assets<Image>>, mut no
         _ if making => Some(format!("Creating the planet · {}", island_map::making())),
         (true, true) => Some("Loading the planet…".to_string()),
         (true, false) if !map.made => map.asked.as_ref().map(|a| preview_hint(&a.island)),
-        (true, false) => map.place.as_ref().map(|p| format!("Region at {p}. Click the map to move it.")),
+        (true, false) => map.place.as_ref().map(|p| format!("Region at {p}. Click the planet to move it.")),
     };
     for (mut t, mut n) in &mut planet {
         let display = if line.is_some() { Display::Flex } else { Display::None };
@@ -3382,9 +3387,6 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// Lexi 115: a field is laid out again only when what it shows changes (its value, its chips
-    /// lit, a number being typed into it), not every time the page does, as when the pointer
-    /// moves from row to row; so the value under the pointer keeps its hover, and nothing flickers.
     #[test]
     fn copying_reports_the_result_unless_another_message_has_taken_its_place() {
         let mut app = App::new();
@@ -3404,6 +3406,9 @@ mod tests {
         }
     }
 
+    /// Lexi 115: a field is laid out again only when what it shows changes (its value, its chips
+    /// lit, a number being typed into it), not every time the page does, as when the pointer
+    /// moves from row to row; so the value under the pointer keeps its hover, and nothing flickers.
     #[test]
     fn a_field_is_laid_again_only_when_what_it_shows_changes() {
         let mut c = Choices::default();
@@ -3660,7 +3665,7 @@ mod tests {
     fn a_planet_is_made_only_when_asked_and_the_region_goes_where_clicked() {
         let mut page = Page { island: true, ..page_of(Choices { seed: 9_999, ..Choices::default() }, vec![]) };
         assert!(island_map::waits(&page.map_ask()), "planet 9999 is kept somewhere");
-        assert!(!preview_hint(&page.map_ask().island).contains("Selected"));
+        assert!(!preview_hint(&page.map_ask().island).contains("Region at"));
         page.choices.step(Field::Knob(1), 1);
         assert!(!page.map_ask().make && page.unmade() && page.order().contains(&Focus::Make));
         act(&mut page, Press::Make);
@@ -3669,7 +3674,7 @@ mod tests {
         page.choices.put_region(20.0, -30.0);
         assert!(page.map_ask().make);
         assert_eq!((page.map_ask().island.lat, page.map_ask().island.lon), (Some(20.0), Some(-30.0)));
-        assert!(preview_hint(&page.map_ask().island).contains("20.0°N 30.0°W"));
+        assert_eq!(preview_hint(&page.map_ask().island), "Region at 20\u{00b0} N, 30\u{00b0} W. Use Make planet to preview it.");
         // another planet: asked for again
         page.choices.step(Field::Seed, -1);
         assert!(!page.map_ask().make && page.unmade());
@@ -3773,9 +3778,10 @@ mod tests {
             assert!(warning.contains(part), "{warning}");
         }
         page.saves[1].has_orders = true;
-        assert!(page.clash_words(1).contains("--load"));
+        let warning = page.clash_words(1);
+        assert!(warning.contains("x.previous.json") && warning.contains("--load"), "{warning}");
         assert_eq!(family_count(1), "1 family");
-        // Keep it begins nothing; Begin a new one begins it
+        // Keep save begins nothing; Replace save begins it
         act(&mut page, Press::KeepIt);
         assert_eq!((page.confirm, page.go.is_some()), (None, false));
         act(&mut page, Press::Begin);
@@ -3792,6 +3798,32 @@ mod tests {
         page.choices.families = 5;
         assert_eq!(page.clash(), None);
     }
+    /// The page's new lines on its cards and beside Begin keep the glossary's rules for a card:
+    /// twelve words a sentence at most, none of the words kept out.
+    #[test]
+    fn the_pages_card_lines_keep_to_twelve_words() {
+        let saved = Listed { has_orders: true, path: PathBuf::from("island-7-families-6.json"), place: Place::Sandbox, seed: 7, families: 6, year: 1790, month: 2, to: 2050, family: "Fairfax".into(), refused: None, landfall: false, switches: Default::default(), island: Default::default(), when: 0, started: 0, name: "Fairfax Family".into(), anew: None, planet: None };
+        let mut page = page_of(Choices { seed: 7, families: 6, ..Choices::default() }, vec![saved]);
+        let backed_up = page.clash_words(0);
+        page.saves[0].has_orders = false;
+        let not = page.clash_words(0);
+        page.choices.put_region(-5.2, 3.0);
+        let texts = [
+            which_line(4_294_967_295),
+            ENTER_HINT.to_string(),
+            backed_up.split("\n\n").nth(1).unwrap().to_string(),
+            not.split("\n\n").nth(1).unwrap().to_string(),
+            preview_hint(&page.map_ask().island),
+        ];
+        for text in texts {
+            assert_eq!(crate::words::kept_out_in(&text), Vec::<&str>::new(), "{text}");
+            for sentence in crate::words::sentences(&text) {
+                assert!(sentence.split_whitespace().count() <= 12, "{sentence}");
+            }
+        }
+        assert!(backed_up.contains("island-7-families-6.previous.json"), "{backed_up}");
+    }
+
     #[test]
     fn the_card_that_asks_stands_over_the_shade_it_lays_on_the_page() {
         // (the shade takes every click under it: a card under it could be pressed by keys alone)
