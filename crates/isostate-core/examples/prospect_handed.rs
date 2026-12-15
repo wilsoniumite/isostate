@@ -104,7 +104,8 @@ fn check(field: &[f64], w: &World, lf: &Landform, ds: &Deposits, d: &Deposit) ->
         }
         let mean = if n > 0 { sum / n as f64 } else { 0.0 };
         let made = if mean > d.floor { mean.min(1.0) } else { 0.0 };
-        let diff = (made - field[c]).abs();
+        // (a mean within a rounding of the floor may fall either side of it as the sums' order goes)
+        let diff = if (mean - d.floor).abs() < 1e-6 { 0.0 } else { (made - field[c]).abs() };
         most = most.max(diff);
         off += (diff > 1e-5) as usize;
     }

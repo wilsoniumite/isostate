@@ -41,7 +41,8 @@ fn holds_together(what: &str, w: &World, field: &[f64], ds: &Deposits, d: &Depos
         }
         let mean = if dry_n > 0 { sum / dry_n as f64 } else { 0.0 };
         let made = if mean > d.floor { mean.min(1.0) } else { 0.0 };
-        assert!((made - field[c]).abs() < 1e-5, "{what}: square {c}'s field is {} and its nodes' mean {made}", field[c]);
+        // (a mean within a rounding of the floor may fall either side of it as the sums' order goes)
+        assert!((made - field[c]).abs() < 1e-5 || (mean - d.floor).abs() < 1e-6, "{what}: square {c}'s field is {} and its nodes' mean {made}", field[c]);
         held += (0..16).filter(|s| ds.mask(c, w.W, |k| d.holds(k)) >> s & 1 == 1).count();
     }
     assert_eq!(held, (0..n).filter(|&k| d.holds(k)).count(), "{what}: the squares' masks hold every node that holds");
