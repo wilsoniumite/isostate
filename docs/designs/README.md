@@ -150,6 +150,10 @@ partly. Each says at its head what it is for and where it stands.
   `matter-coal-price.md` measures each switch's part in coal's hours at the pit
   and at the furnace (the hand pass is the whole of it), mends hewing's corf,
   and sets coal by decade beside Britain's and America's.
+  `matter-coal-prep.md` (behind `p.era.coalprep`) gives coal its own
+  preparation: burnt as it comes from the pit, screened for a home's hearth and
+  washed for the coke oven by the ways of their time, from sources; and keeps
+  0.96 of the coal in the old wash, not 0.85.
 - `ground-look.md`: the ground's look across every biome, parked on
   14 December 2026 at Stella's word: a ground lab's four rules for painting the
   ground from a place's climate (on branch `night/ground-lab`), its pictures on
