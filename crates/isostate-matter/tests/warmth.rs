@@ -1,6 +1,6 @@
 //! Warmth (docs/designs/matter-warmth.md), asleep behind `p.era.warmth`. Off is main: nothing of warmth.rs is written,
 //! the menu's counts are main's, and the old warmth rows, "cut wood" and the cooking row keep main's inputs and hours
-//! (pinned from main's build). On, with warmth alone and with warmth and the seven route switches: the new rows keep
+//! (pinned from main's build). On, with warmth alone and with warmth and the route's other switches (the seven and farms): the new rows keep
 //! their atoms, the books balance at a step, the prices are the same to the bit on one thread and on four, and every
 //! hearth row is named by warmth.rs's list. And every number of data/warmth.toml has its source, or an estimate's reason
 //! and range; every hearth's year is its key's. Each test plays with the switches named in it and every other off.
@@ -10,7 +10,7 @@ use isostate_matter::lp::Status;
 use isostate_matter::principles::{self, Settings};
 use isostate_matter::{history, inventions, solve, warmth, Data, Menu};
 
-const SEVEN: [&str; 6] = ["tasks", "plant", "carting", "back", "reach", "drilling"];
+const OTHERS: [&str; 7] = ["tasks", "plant", "carting", "back", "reach", "drilling", "farms"];
 
 fn settings(switches: &[&str]) -> Settings {
     let mut s = Settings::default();
@@ -117,8 +117,8 @@ fn warmth_alone() {
 }
 
 #[test]
-fn warmth_and_the_seven() {
-    on(&SEVEN);
+fn warmth_and_the_others() {
+    on(&OTHERS);
 }
 
 /// Every number in data/warmth.toml has its source (a [[source]] of the file) and the place read, or is estimated with

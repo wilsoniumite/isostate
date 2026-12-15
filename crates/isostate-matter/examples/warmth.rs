@@ -152,7 +152,7 @@ fn main() {
         None => format!("world {world}, the generic endowment"),
     };
     let on: Vec<&str> = [("hand", s.era.hand), ("tasks", s.era.tasks), ("plant", s.era.plant), ("carting", s.era.carting), ("back", s.era.back), ("reach", s.era.reach),
-        ("drilling", s.era.drilling)].iter().filter(|x| x.1).map(|x| x.0).collect();
+        ("drilling", s.era.drilling), ("farms", s.era.farms)].iter().filter(|x| x.1).map(|x| x.0).collect();
     let others = if on.is_empty() { "none".to_string() } else { on.join(", ") };
     println!("warmth's measure; region {region}; other switches on: {others}; p.era.warmth_end {}", s.era.warmth_end);
 
