@@ -627,7 +627,7 @@ mod tests {
     fn a_group_of_one_gives_its_goods_change_and_a_group_lies_between_its_goods() {
         // three goods over twenty years; prices that wander, output that grows
         let years = 20;
-        let price: Vec<Vec<f64>> = (0..3).map(|g| (0..years).map(|k| 1.0 + g as f64 + 0.3 * ((k * (g + 2)) as f64).sin()).collect()).collect();
+        let price: Vec<Vec<f64>> = (0..3).map(|g| (0..years).map(|k| 1.0 + g as f64 + 0.3 * isostate_globe::m::sin((k * (g + 2)) as f64)).collect()).collect();
         let out: Vec<Vec<f64>> = (0..3).map(|g| (0..years).map(|k| if g == 2 && k < 7 { 0.0 } else { 10.0 + k as f64 * (g + 1) as f64 }).collect()).collect();
         let one = chain(&[0], &price, &out, years, 5, 5);
         for k in 0..years {
