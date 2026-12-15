@@ -150,9 +150,10 @@ pub fn evaluate_sites(st: &State, C: &Content, P: &Params, i: usize, m: usize, c
         .collect();
     // a run's revenue on each cell: each output's price less its carriage to market
     let outs = &C.method_outputs[m];
-    let mut pout: Vec<f64> = cells.iter().map(|&c| crate::content::revenue(outs, |g| pbar[(i, g)] - crate::carriage::freight_at(st, P, i) * C.weight[g] * st.dcatch[c])).collect();
+    // (joint, docs/rules/joint.md: at the merchants' take of each, as the town's land has it)
+    let mut pout: Vec<f64> = cells.iter().map(|&c| crate::joint::revenue(st, outs, i, |g| pbar[(i, g)] - crate::carriage::freight_at(st, P, i) * C.weight[g] * st.dcatch[c])).collect();
     // works: the merchant's spread comes off the revenue at the price, as it will off the works'
-    let spread = works::entry_spread(P, crate::content::revenue(outs, |g| pbar[(i, g)]));
+    let spread = works::entry_spread(P, crate::joint::revenue(st, outs, i, |g| pbar[(i, g)]));
     if spread != 0.0 {
         pout.iter_mut().for_each(|p| *p -= spread);
     }

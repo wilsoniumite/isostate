@@ -232,7 +232,8 @@ pub fn sector_bids(st: &State, C: &Content, P: &Params, pbar: &Mat, wbar: &[f64]
             };
             let dd = if ok { d[c] } else { 1e9 };
             // a run's revenue here: each output's price less its carriage to market
-            let npr = crate::content::revenue(outs, |g| pbar[(t, g)] - crate::carriage::freight_at(st, P, t) * C.weight[g] * dd) - in_unit;
+            // (joint, docs/rules/joint.md: at the merchants' take of each)
+            let npr = crate::joint::revenue(st, outs, t, |g| pbar[(t, g)] - crate::carriage::freight_at(st, P, t) * C.weight[g] * dd) - in_unit;
             let good = ok && npr > 0.0 && f[c] > 0.0;
             if good {
                 let base = A * f[c] * npr;
