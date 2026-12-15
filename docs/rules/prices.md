@@ -129,6 +129,7 @@ with it none was on sixteen islands.
 | `crumb` | 0.01 | a stock under this share of a month of the works' make at full time is no glut ("A crumb is no glut", above); 0 under the port, and no stock is a crumb |
 | `exports_ask` | false | what merchants carry out of a town is asked of its market ("What is carried out is asked", below); off under both sets of rules until carriage is paid in hands |
 | `spoils_unkept` | false | a good that spoils is not stocked ("A good that spoils is not stocked", below); off under both sets of rules, beside carriage in hands |
+| `flow_stock` | false | what the shelves gave in place of the works' make the brake turned away counts as come to market ("A stock sold down is not a shortage", below); off under the game's rules |
 
 The least share of capacity merchants go on taking in the worst glut was a
 setting, `glut_floor`, at 0, until stage 5 of the pass over the rules made it
@@ -483,6 +484,67 @@ because it is a rule of the shelves, and the probe found it mends main too
 on): the flip of the first century can then turn it on or leave it alone by
 itself. What it did beside carriage in hands and `exports_ask` is in
 [carriage.md](carriage.md), "What it did".
+
+## A stock sold down is not a shortage
+
+`prices.flow_stock`, added on 16 December 2026. **Off under the game's rules**, and not written out while
+off, so a run with it off is the run without it to the last digit (both golden files unmoved). The code is
+`prices::offered` and `prices::turned_away`, called in `econ::step_month`; the tests are
+`tests/flow_stock.rs`.
+
+**What was wrong: the glut lock.** The flow term sets what a town's buyers asked against what arrived, made
+there or brought in. When the merchants' stock of a good is long they turn the works away (nothing past
+`glut_stop_months`, "Merchants stop buying into a glut", above) and sell from their shelves instead. Then
+nothing is made and nothing arrives, the term reads the market as short (+1), and with `price_flow` 0.08
+against the stock term's 0.03 the anchor climbs about 5 per cent a month to the ceiling while the shelves are
+full. At the ceiling the good sells little, so the stock stays long and the works idle: a lock. The trace of
+15 December (switch-trace) found it in the game from landfall: bricks in the 1750s on areas 3, 11 and 33,
+steel in 1760-89 on 33 and 17, oil in the 1930s; and in matter's world on the saw pits of every area in the
+1750s.
+
+**What it does.** With the switch on, the share of the shelves' draw that the merchants sold in place of
+what they turned away counts as come to market. The draw is what the shelves gave the buyers the term hears
+beyond what arrived; the share is the share of the town's works' capacity for the good that the brake turned
+away that month, from the very take the works hired on (`prices::turned_away`: capacity times one less the
+take, over capacity). A market whose merchants turn nobody away is read as before, and so is a good no works
+makes (the land's, the pits'), and a good that is not stocked (electricity).
+
+**Two readings tried first, and why not.** Both meant to count "the stock drawn down", and both blanked the
+term where the brake was not to blame. Counting every draw on a stock above its target took away the damping
+the term gives the ordinary swing above the target: the settled island's iron came 2.3 times dearer in
+1750-1849 and short at its ceiling, people fell 3 to 11 per cent, and seven of the twelve standing facts
+went outside. Counting the draw by the brake's reading of the stock (`take_at`) still counted where nobody
+was turned away: on the settled island the pits are not braked (`mines.glut` is off there), iron ore opens at
+42 months of its sales, and with its "shortage" no longer read its price fell from 3.0 to 0.18 in the
+warm-up, the pits stopped, and the forges had no ore (area 4, 1750). Reading the take the works were given
+leaves both alone.
+
+**What it did** (the gate's eight areas, both starts, to 2050, six families, `--standing --faults`, against
+the same with it off; `examples/zz_trace_glut_lock.rs` for the lock, which counts a works' month locked when
+the merchants turn it wholly away with a margin it would run on, the anchor at its ceiling and the stock past
+`glut_stop_months`, and, since this switch, the lock proper among them: the months in which the town's market
+met nine tenths of its asking, so selling from its shelves):
+
+| | landfall: works-months locked | of them the lock proper | settled: locked | proper |
+|---|---|---|---|---|
+| off | 234 (bricks 82, steel 81, oil 46, care 23) | 128 (bricks 46, steel 81, oil 1) | 3 | 0 |
+| on | 99 (oil 41, bricks 32, care 23, electricity 3) | **0** | 2 | 0 |
+
+What is left is not the lock: in every such month the market met less than nine tenths of what was asked.
+It is the mirror fault, a shortage read as a glut by the brake: a town's shelf bare for months, its smoothed
+sales decay toward nothing, and the first small delivery is many months of those sales, so the brake turns
+the works away at the ceiling (machinery on area 4 in 1807: 0.2 units against 26 asked, "8 months"). The
+brake reads months of sales, and a bare shelf cuts sales; that wants its own mend.
+
+No run failed. Settled: the standing twelve 12 of 12 inside; the written check 13 to 15 of 29. Landfall: 11
+of 12 inside (work's share of income in 1900 +3.5 per cent, outside its 3.2), the written check 14 to 13 of
+25, the colony's check 14 to 12 of 24 (people's growth once the land is full, 1950-2050, 0.04 to -0.01 a
+year; and years with hunger in 1770-1900, 0 to 0.2 a run, one area's two years). Prices on the settled island
+a little lower after 1850 (the cost of living 0.93 to 0.70 of off's by half-century), at landfall a little
+higher after 1900 (1.1 to 1.2): small, both ways, and of a size with chance between two histories. The
+watcher's prices apart rise 20 per cent on the settled island and 23 from landfall, most after 1900; not
+traced, and likely the price of a glutted town now falling to where its shelves sell, below its neighbours'
+less carriage, where the trade's brake holds a gap open ([trade.md](trade.md)).
 
 ## In company with the machines
 

@@ -25,6 +25,16 @@
 //! carriage, and stops only when it no longer pays: the gap no longer has to
 //! stay open to move the goods (docs/rules/trade.md).
 //!
+//! And the cheaper town's makers hear the dearer towns. Where the routes out
+//! of a town want more than the cap lets its stock send, the part of the
+//! month's want that the gaps asked for (the old rule's share, not the routes'
+//! memory) and the cap turned away is counted, in the cheaper town's flow
+//! term, among what was asked of its market: the merchants' orders. Its price
+//! rises, its makers make more, and its stock can send more. Only the gaps'
+//! part counts, so that a route standing at a gap already down to the carriage
+//! asks for nothing more (with the memory counted too, the first build asked
+//! for ever and two runs of sixteen inflated until their money check failed).
+//!
 //! Off, nothing here is read and the state's routes are empty. No random
 //! number is drawn, and no money moves but as the trade's always has.
 
