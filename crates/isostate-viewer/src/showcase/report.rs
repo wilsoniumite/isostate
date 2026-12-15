@@ -9,7 +9,7 @@ use std::fmt::Write;
 
 
 use super::fair::Fair;
-use crate::living::{middle_of, Catalogue, Climate, Cover, Leafing, Place, Site};
+use crate::living::{middle_of, Catalogue, Climate, Cover, Leafing, OwnYear, Place, Site};
 
 /// The months, January first, at the head of the report's columns.
 const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -97,19 +97,25 @@ fn months(out: &mut String, cat: &Catalogue, p: &Place) {
         None if p.ever_in_leaf() => row(out, "broadleaves", |_| "leaf".to_string()),
         None => {}
     }
-    // and those of its trees whose roots reach a store of their own (`Plant::roots`), a row to
-    // each store: Tadoba's teak and the rest
+    // and those of its trees of a year of their own (`Plant::own`), whose roots reach a store of
+    // their own (`Plant::roots`) or that come into leaf ahead of its filling (`Plant::ahead`), a
+    // row to each: Tadoba's teak and the rest
     let kept = cat.living_kept(&c);
-    let mut deep: Vec<(f32, Vec<&str>)> = Vec::new();
-    for (_, q) in cat.plants.iter().enumerate().filter(|&(i, q)| q.roots != Leafing::STORE && kept.iter().any(|k| k[i] > 0.0)) {
-        crate::living::entry(&mut deep, q.roots, Vec::new).push(&q.name);
+    let mut deep: Vec<(OwnYear, Vec<&str>)> = Vec::new();
+    for (_, q) in cat.plants.iter().enumerate().filter(|&(i, q)| q.own() != OwnYear::PLACE && kept.iter().any(|k| k[i] > 0.0)) {
+        crate::living::entry(&mut deep, q.own(), Vec::new).push(&q.name);
     }
-    deep.sort_by(|a, b| a.0.total_cmp(&b.0));
-    for (roots, names) in deep {
-        let _ = writeln!(out, "its trees whose roots reach a store of {roots:.0} mm: {}", names.join(", "));
-        match p.leaves_by(roots).most() {
-            Some(y) => row(out, &format!("{roots:.0} mm"), |m| leaves_at(&y, middle_of(m)).to_string()),
-            None => row(out, &format!("{roots:.0} mm"), |_| "leaf".to_string()),
+    deep.sort_by(|a, b| a.0.roots.total_cmp(&b.0.roots).then(a.0.ahead.total_cmp(&b.0.ahead)));
+    for (own, names) in deep {
+        let (roots, ahead) = (own.roots, own.ahead);
+        let (said, label) = match ahead > 0.0 {
+            true => (format!("a store of {roots:.0} mm, out {ahead:.0} days ahead of its filling"), format!("{roots:.0} mm, {ahead:.0} d ahead")),
+            false => (format!("a store of {roots:.0} mm"), format!("{roots:.0} mm")),
+        };
+        let _ = writeln!(out, "its trees whose roots reach {said}: {}", names.join(", "));
+        match p.leaves_of(own).most() {
+            Some(y) => row(out, &label, |m| leaves_at(&y, middle_of(m)).to_string()),
+            None => row(out, &label, |_| "leaf".to_string()),
         }
     }
     for (f, suits) in cat.flowers_of(p) {

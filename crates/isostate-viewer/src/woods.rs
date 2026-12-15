@@ -577,7 +577,7 @@ impl<'a> Woods<'a> {
     /// Tadoba's teak by the store its roots reach).
     pub fn year_of(&self, plant: usize, keep: f32, place: usize, year: f32) -> LeafYear {
         let p = &self.cat.plants[plant];
-        if p.keeps(keep) { LeafYear::Always } else { self.field.leaf.tree(place, p.roots, year) }
+        if p.keeps(keep) { LeafYear::Always } else { self.field.leaf.tree(place, p.own(), year) }
     }
 
     /// Draw one of the catalogue's plants (`drawn`) standing at `at`: its model, or its outline

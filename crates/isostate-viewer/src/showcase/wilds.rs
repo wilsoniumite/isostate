@@ -26,7 +26,7 @@ use isostate_gen::flora::{plant, Plant};
 use isostate_gen::{Model, Palette, Site as Stand};
 
 use super::Map;
-use crate::living::{entry, Catalogue, Climate, Leafing, Leaves, Site, Waters};
+use crate::living::{entry, Catalogue, Climate, Leafing, Leaves, OwnYear, Site, Waters};
 use crate::woods::Standing;
 
 /// The plants' slots along a cell's side, as the woods have them (scatter.rs `grid_slots`).
@@ -337,8 +337,9 @@ pub fn plants(w: &Wild, cat: &Catalogue, st: &Standing, pal: &Palette, site: &dy
     let mut thinned = 0;
     let place = &cat.places[w.place];
     let own = place.leafing();
-    // (the place's years of the leaves, by how much water the ground holds where the roots reach)
-    let mut by_roots: Vec<(f32, Leaves)> = Vec::new();
+    // (the place's years of the leaves, by how much water the ground holds where the roots reach
+    // and how far ahead of its filling a tree comes into leaf)
+    let mut by_roots: Vec<(OwnYear, Leaves)> = Vec::new();
     let mut years: Vec<(Leafing, isostate_gen::Greenery)> = Vec::new();
     each_slot(w, cat, st, site, pan, cold, land, |slot| {
         let s = slot.site.index();
@@ -362,7 +363,7 @@ pub fn plants(w: &Wild, cat: &Catalogue, st: &Standing, pal: &Palette, site: &dy
             let stand = Stand::level(Vec3::new(x, y, z), 0.0);
             let mut year = None;
             if p.form.sheds() && !kept {
-                match entry(&mut by_roots, p.roots, || place.leaves_by(p.roots)).tree(slot.coin(year_by)) {
+                match entry(&mut by_roots, p.own(), || place.leaves_of(p.own())).tree(slot.coin(year_by)) {
                     Leaves::Evergreen => kept = true,
                     Leaves::Year(y) if y[0].0 != own => year = y[0].0,
                     _ => {}

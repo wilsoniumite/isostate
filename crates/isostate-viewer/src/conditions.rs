@@ -28,7 +28,7 @@ use bevy::image::{Image, ImageSampler};
 use bevy::math::{Vec2, Vec4};
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 
-use crate::living::{by_share, entry, Blooms, Catalogue, Cover, Grows, Leafing, Leaves, Place, Site, COVERS, FLOWERS};
+use crate::living::{by_share, entry, Blooms, Catalogue, Cover, Grows, Leafing, Leaves, OwnYear, Place, Site, COVERS, FLOWERS};
 use crate::look::GroundCover;
 
 /// The layers of a place's numbers in the field's texture, each of four numbers (terrain.wesl
@@ -174,8 +174,9 @@ pub struct LeafYears {
     pub of: Vec<LeafYear>,
     /// each place's broadleaves (in the same order) by how much water the ground holds where their
     /// roots reach: for its own store (`Leafing::STORE`) and each deeper one of a tree that lives
-    /// there, the years they go by, each with the share of them that does (`tree`)
-    pub trees: Vec<Vec<(f32, Vec<(LeafYear, f32)>)>>,
+    /// there, and each that comes into leaf ahead of its store's filling (`OwnYear`), the years
+    /// they go by, each with the share of them that does (`tree`)
+    pub trees: Vec<Vec<(OwnYear, Vec<(LeafYear, f32)>)>>,
 }
 
 /// How many times through the year two places' years of the leaves are compared (`apart`).
@@ -287,20 +288,20 @@ impl LeafYears {
         // well the place suits each; and the years of each, the places side by side)
         use rayon::prelude::*;
         let shedding: Vec<&crate::living::Plant> = cat.plants.iter().filter(|p| p.form.sheds()).collect();
-        let stores: Vec<Vec<(f32, f32, Leaves)>> = field
+        let stores: Vec<Vec<(OwnYear, f32, Leaves)>> = field
             .places
             .par_iter()
             .map(|place| {
                 let c = place.climate();
-                let mut s: Vec<(f32, f32)> = vec![(Leafing::STORE, 0.0)];
+                let mut s: Vec<(OwnYear, f32)> = vec![(OwnYear::PLACE, 0.0)];
                 for p in &shedding {
                     let here = p.suits(&c);
                     if here > 0.0 {
-                        *entry(&mut s, p.roots, || 0.0) += here;
+                        *entry(&mut s, p.own(), || 0.0) += here;
                     }
                 }
                 let all: f32 = s.iter().map(|r| r.1).sum();
-                s.into_iter().map(|(roots, w)| (roots, if roots == Leafing::STORE { 1.0 } else { w / all }, place.leaves_by(roots))).collect()
+                s.into_iter().map(|(own, w)| (own, if own == OwnYear::PLACE { 1.0 } else { w / all }, place.leaves_of(own))).collect()
             })
             .collect();
         // the years alike to the eye gathered, each with how much of the land goes by it
@@ -342,15 +343,15 @@ impl LeafYears {
             .zip(&of)
             .map(|(s, &own)| {
                 s.iter()
-                    .map(|(roots, _, leaves)| {
+                    .map(|(year, _, leaves)| {
                         let ys = match leaves {
                             Leaves::Year(ys) => ys.iter().map(|&(y, share)| (y.map_or(LeafYear::Always, |y| group(&y)), share)).collect(),
                             // (the place's own, as `of` has it, for its own store)
-                            _ if *roots == Leafing::STORE => vec![(own, 1.0)],
+                            _ if *year == OwnYear::PLACE => vec![(own, 1.0)],
                             Leaves::Evergreen => vec![(LeafYear::Always, 1.0)],
                             Leaves::Bare => vec![(LeafYear::Never, 1.0)],
                         };
-                        (*roots, ys)
+                        (*year, ys)
                     })
                     .collect()
             })
@@ -358,13 +359,15 @@ impl LeafYears {
         LeafYears { years: chosen.iter().map(|&c| years[c]).collect(), of, trees }
     }
 
-    /// The year one of a place's trees goes by (`Field::places`' `place`), its roots reaching a
-    /// store of `roots` mm, by a number of its own (`coin`, 0 to 1): each of the place's years for
-    /// that store for as many of its trees as its share (`Leaves::tree`); the place's own where it
-    /// has none for that store.
-    pub fn tree(&self, place: usize, roots: f32, coin: f32) -> LeafYear {
+    /// The year one of a place's trees goes by (`Field::places`' `place`), of a year of its own
+    /// (`OwnYear`: its roots reaching a store of so many mm, a bare number for one with none
+    /// ahead), by a number of its own (`coin`, 0 to 1): each of the place's years for that store
+    /// for as many of its trees as its share (`Leaves::tree`); the place's own where it has none
+    /// for that store.
+    pub fn tree(&self, place: usize, year: impl Into<OwnYear>, coin: f32) -> LeafYear {
+        let year = year.into();
         let own = self.of.get(place).copied().unwrap_or(LeafYear::Never);
-        let Some((_, ys)) = self.trees.get(place).and_then(|t| t.iter().find(|s| s.0 == roots)) else { return own };
+        let Some((_, ys)) = self.trees.get(place).and_then(|t| t.iter().find(|s| s.0 == year)) else { return own };
         by_share(ys, coin).copied().unwrap_or(own)
     }
 }
@@ -946,7 +949,7 @@ mod tests {
         field.lay(0, 0, tadoba, 1.0);
         field.lay(1, 0, cat.place("Coalbrookdale").unwrap(), 1.0);
         let leaf = LeafYears::of(&field, cat, 8);
-        let stores: Vec<f32> = leaf.trees[0].iter().map(|s| s.0).collect();
+        let stores: Vec<f32> = leaf.trees[0].iter().map(|s| s.0.roots).collect();
         assert_eq!(stores, [Leafing::STORE, 300.0, 400.0, 450.0]);
         for &roots in &stores {
             let own = tadoba.leaves_by(roots).most().unwrap();

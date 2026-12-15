@@ -946,6 +946,36 @@ pub struct Plant {
     /// the rains never fill the deeper ground, only as deep as they wet it (`store_year_of`). A
     /// year of its own, as `evergreen` is, and only the drawing reads it
     pub roots: f32,
+    /// how many days ahead of its store's filling it comes into leaf, where its form sheds its
+    /// leaves and the catalogue says so (`ahead`; none for the rest): where it sheds them in its
+    /// place's dry season, it goes by its store as it will be so many days on while the store
+    /// fills, and as it is while it empties (`Place::leaves_of`), so that it comes out before the
+    /// rains and turns and is bare when the trees round it are. Bamako's bushwillows, out in May
+    /// where the rains come in June (round 151's loose ends, at Lexi's word 167). A year of its
+    /// own, as `roots` is
+    pub ahead: f32,
+}
+
+/// The year a tree's leaves go by at a place where its row gives it one of its own (`Plant::own`,
+/// `Place::leaves_of`): how much water the ground holds where its roots reach, mm
+/// (`Plant::roots`), and how many days ahead of that store's filling it comes into leaf
+/// (`Plant::ahead`). Trees of one go by one year; the place's own (`PLACE`) is the rest's.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct OwnYear {
+    pub roots: f32,
+    pub ahead: f32,
+}
+
+impl OwnYear {
+    /// The place's own year: its own store (`Leafing::STORE`), and none ahead.
+    pub const PLACE: OwnYear = OwnYear { roots: Leafing::STORE, ahead: 0.0 };
+}
+
+impl From<f32> for OwnYear {
+    /// The year of a store of `roots` mm, none ahead.
+    fn from(roots: f32) -> OwnYear {
+        OwnYear { roots, ahead: 0.0 }
+    }
 }
 
 /// When a plant drawn with its flowers or its fruit (flora.rs `Form::blossoms`), or a flower of the
@@ -1686,7 +1716,7 @@ impl Place {
     /// the rains fill it again (`Leafing::WET`). None where it never runs low enough to turn them.
     #[cfg(test)]
     pub fn dry_year(&self) -> Option<Leafing> {
-        self.leaf_year(1.0, 0.0, Leafing::STORE).most()
+        self.leaf_year(1.0, 0.0, OwnYear::PLACE).most()
     }
 
     fn leaves(&self) -> Leaves {
@@ -1698,16 +1728,24 @@ impl Place {
     /// where the year has two lows about as low, by the year from the one or from the other
     /// (`Leaves::tree`).
     pub fn leaves_by(&self, roots: f32) -> Leaves {
+        self.leaves_of(roots.into())
+    }
+
+    /// Its broadleaves through the year (`leaves_by`) of a year of their own (`OwnYear`): their
+    /// roots reaching a store of `roots` mm, and, by their dry season, coming into leaf `ahead`
+    /// days before that store's filling would put them out (`Plant::ahead`): read as it will be so
+    /// many days on, where that is fuller than it is, as the rains come, and as it is while it
+    /// empties, so that they turn and are bare as before.
+    pub fn leaves_of(&self, own: OwnYear) -> Leaves {
         let coldest = self.temperature.iter().cloned().fold(f32::MAX, f32::min);
         let mild = smoothstep(Leafing::MILD[0], Leafing::MILD[1], coldest);
         let watered = if self.tides { 1.0 } else { self.climate().desert };
-        self.leaf_year(mild, watered, roots)
+        self.leaf_year(mild, watered, own)
     }
 
     /// Its broadleaves' year, `mild` (0 to 1) by its dry season and the rest by its cold, its
-    /// ground `watered` so far the year round, their roots reaching a store of `roots` mm
-    /// (`leafing`).
-    fn leaf_year(&self, mild: f32, watered: f32, roots: f32) -> Leaves {
+    /// ground `watered` so far the year round, of a year of their own (`leaves_of`).
+    fn leaf_year(&self, mild: f32, watered: f32, OwnYear { roots, ahead }: OwnYear) -> Leaves {
         let coldest = self.temperature.iter().cloned().fold(f32::MAX, f32::min);
         let warmest = self.temperature.iter().cloned().fold(f32::MIN, f32::max);
         let [out_below, turn_below, gold_below, bare_below] = Leafing::SHORT.map(|d| warmest - d);
@@ -1726,7 +1764,7 @@ impl Place {
         let store = self.store_year_of(roots);
         let drive = |phase: f32| {
             let cold = by_cold(self.temperature_at(phase));
-            let dry = by_store(year_at(&store, phase));
+            let dry = by_store(year_at(&store, phase).max(year_at(&store, phase + ahead / 365.0)));
             let dry = dry + (Leafing::CAP - dry) * watered;
             cold + (dry - cold) * mild
         };
@@ -2212,6 +2250,10 @@ impl Leafing {
     /// The water the ground holds where the roots are, mm: Thornthwaite and Mather's store, as
     /// a metre of loam holds.
     pub const STORE: f32 = 100.0;
+    /// The most days ahead of its store's filling a row's trees may come into leaf
+    /// (`Plant::ahead`): a third of the year, more than a dry season's trees flush before its
+    /// rains.
+    pub const AHEAD: f32 = 120.0;
     /// How full the store is, of `STORE`, when the dry season's leaves come out as it fills again,
     /// turn, are at their dullest and are down as it empties.
     pub const WET: [f32; 4] = [0.3, 0.8, 0.45, 0.2];
@@ -2417,6 +2459,7 @@ struct PlantRow {
     grows_in: Grows,
     evergreen: Option<f32>,
     roots: Option<f32>,
+    ahead: Option<f32>,
 }
 
 /// A plant's or a flower's row's `blooms`, as the catalogue writes it: two temperatures; the two it
@@ -2608,7 +2651,12 @@ impl Catalogue {
                 Some(r) if !(r > 0.0 && r.is_finite()) => return Err(format!("the plant \"{}\" has its roots reach {r} mm of water: more than 0", p.name)),
                 r => r.unwrap_or(Leafing::STORE),
             };
-            plants.push(Plant { name: p.name, form, cover, size: p.size, realms, regions, coldest: p.coldest, warmest: p.warmest, growing: p.growing, wetness: p.wetness, dry_months: p.dry_months, sand: p.sand, salt: p.salt, blooms, lineage, row, grows_in: p.grows_in, evergreen, roots });
+            let ahead = match p.ahead {
+                Some(_) if !form.sheds() => return Err(format!("the plant \"{}\" says how far ahead of the rains it comes into leaf (ahead), but \"{}\" keeps its leaves the year round", p.name, p.form)),
+                Some(a) if !(a > 0.0 && a <= Leafing::AHEAD) => return Err(format!("the plant \"{}\" comes into leaf {a} days ahead of its store's filling: more than 0 and at most {}", p.name, Leafing::AHEAD)),
+                a => a.unwrap_or(0.0),
+            };
+            plants.push(Plant { name: p.name, form, cover, size: p.size, realms, regions, coldest: p.coldest, warmest: p.warmest, growing: p.growing, wetness: p.wetness, dry_months: p.dry_months, sand: p.sand, salt: p.salt, blooms, lineage, row, grows_in: p.grows_in, evergreen, roots, ahead });
         }
         let mut rocks = file.rock;
         if let Some(r) = rocks.iter().find(|r| !(0.0..=1.0).contains(&r.turf)) {
@@ -3384,6 +3432,12 @@ impl Plant {
     /// evergreens and its bare limbs not at all).
     pub fn keeps(&self, coin: f32) -> bool {
         coin < self.evergreen
+    }
+
+    /// The year of its own its leaves go by (`OwnYear`: its `roots` and its `ahead`), the place's
+    /// own where its row gives neither.
+    pub fn own(&self) -> OwnYear {
+        OwnYear { roots: self.roots, ahead: self.ahead }
     }
 }
 
@@ -4258,6 +4312,15 @@ mod tests {
         }
         for roots in ["0", "-50"] {
             assert!(row("ain", &format!("roots = {roots}\n")).unwrap_err().contains("more than 0"), "{roots}");
+        }
+        // and so many days ahead of its store's filling as its row says, none where it says none;
+        // never one that keeps its leaves, and never none nor more than a third of the year
+        // (`Leafing::AHEAD`)
+        let own = |form: &str, more: &str| Catalogue::read(&format!("{}{more}", plant_row(form))).map(|c| c.plants[0].own());
+        assert_eq!((own("ain", "roots = 250\nahead = 40\n"), own("ain", "")), (Ok(OwnYear { roots: 250.0, ahead: 40.0 }), Ok(OwnYear::PLACE)));
+        assert!(own("holly", "ahead = 30\n").unwrap_err().contains("keeps its leaves the year round"));
+        for ahead in ["0", "-10", "121"] {
+            assert!(own("ain", &format!("ahead = {ahead}\n")).unwrap_err().contains("at most 120"), "{ahead}");
         }
     }
 
@@ -5846,15 +5909,21 @@ mod tests {
         assert_eq!(role("american bamboos").name, "bamboo");
         // Bamako's bushwillows on its rock, its dry ground, its plain and some in its hollows, not
         // on its wet ground nor its banks; bare from the end of November, a sixth of them in leaf
-        // through the dry season, and out with the rains at the end of July; of the savanna's
-        // shrubs, beside its acacias
+        // through the dry season, and out in the middle of May, before the rains (`Plant::ahead`,
+        // round 156), where without it they came out with them at the end of July, and as bare as
+        // before from the end of November; of the savanna's shrubs, beside its acacias
         let kept = kept_on(&cat, "Bamako", "bushwillows");
         assert_eq!(kept, [Site::Rock, Site::Dry, Site::Fresh, Site::Moist]);
         let bush = &cat.plants[row("bushwillows")];
-        assert!(bush.evergreen == 0.15 && bush.roots == 300.0);
-        let phase = |d: f32| land(&cat, "Bamako").leaves_by(bush.roots).most().expect("its dry season bares its bush").island_phase(d);
-        let leafy = |q: f32| isostate_gen::trees::in_leaf(q, 0);
-        assert!(leafy(phase(day(10, 15.0))) && !leafy(phase(day(12, 15.0))) && !leafy(phase(day(4, 15.0))) && !leafy(phase(day(7, 1.0))) && leafy(phase(day(8, 20.0))));
+        assert!(bush.evergreen == 0.15 && bush.own() == OwnYear { roots: 300.0, ahead: 75.0 });
+        let year = |own: OwnYear| land(&cat, "Bamako").leaves_of(own).most().expect("its dry season bares its bush");
+        let (ahead, with_the_rains) = (year(bush.own()), year(bush.roots.into()));
+        let leafy = |y: &Leafing, d: f32| isostate_gen::trees::in_leaf(y.island_phase(d), 0);
+        for (m, d, now, then) in [(10, 15.0, true, true), (12, 15.0, false, false), (4, 15.0, false, false), (5, 1.0, false, false), (5, 20.0, true, false), (7, 1.0, true, false), (8, 20.0, true, true)] {
+            assert_eq!((leafy(&ahead, day(m, d)), leafy(&with_the_rains, day(m, d))), (now, then), "on {d} {m}");
+        }
+        let same = |a: f32, b: f32| (a - b).abs() < 1e-4;
+        assert!(same(ahead.turn, with_the_rains.turn) && same(ahead.gold, with_the_rains.gold) && same(ahead.bare, with_the_rains.bare) && ahead.out < with_the_rains.out, "{ahead:?} {with_the_rains:?}");
         assert!(role("bushwillows").name == "savanna shrub" && role("bushwillows").kind == Kind::Low);
         assert!(kept_on(&cat, "Serengeti", "bushwillows").is_empty() && kept_on(&cat, "Voi", "bushwillows").is_empty());
     }

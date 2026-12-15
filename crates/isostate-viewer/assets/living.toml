@@ -8780,9 +8780,11 @@ dry_months = [0, 6]
 # piliostigma keep their leaves through the dry season, a sixth of the bush
 # by their records (`evergreen`); the bushwillows' roots reach as deep as
 # Bamako's rains wet the ground (`roots`): bare from the end of November.
-# The real bush comes into leaf in May, before the rains, which nothing here
-# draws: here it leafs with them, at the end of July. Not of the wet ground
-# or the banks, where a few of them left Bamako's palms too few to keep.
+# The real bush comes into leaf in May, before the rains: so it does here,
+# 75 days ahead of its store's filling (`ahead`, round 156), in the middle of
+# May where with the rains it came out at the end of July. Not of the wet
+# ground or the banks, where a few of them left Bamako's palms too few to
+# keep.
 [[plant]]
 name = "bushwillows"
 lineage = "bushwillows"
@@ -8797,6 +8799,7 @@ warmest = [24, 36]
 wetness = [0.2, 1.2]
 dry_months = [4, 9]
 roots = 300
+ahead = 75
 
 # ---------------------------------------------------------------------------
 # The big birds of the open ground (round 129; Lexi, 13 December 2026, "1, 2,
