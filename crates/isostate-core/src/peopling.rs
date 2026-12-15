@@ -413,7 +413,10 @@ pub fn candidates(st: &State, C: &Content, P: &Params) -> Vec<Candidate> {
     for &i in &act {
         let (ty, tx) = ((st.town_node[i] / W) as f64, (st.town_node[i] % W) as f64);
         for c in 0..N {
-            ok[c] = ok[c] && m::hypot((c / W) as f64 - ty, (c % W) as f64 - tx) > pp.found_spacing;
+            // the root of a whole number of squares, which is what `m::hypot` gives
+            // of whole numbers to the bit (and a tenth of its time)
+            let (dy, dx) = ((c / W) as f64 - ty, (c % W) as f64 - tx);
+            ok[c] = ok[c] && (dy * dy + dx * dx).sqrt() > pp.found_spacing;
         }
     }
     // the busiest spots, a few cells apart, each settled on the best ground nearby

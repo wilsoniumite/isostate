@@ -116,8 +116,10 @@ fn the_overlay_at_stage_six_parses_and_every_name_resolves() {
 /// Taken again on 15 December 2026 (5ef1051b60a7716a before), when the core's
 /// sines, exponentials and powers became the pure-Rust `libm`'s, the same on
 /// every system (tests/same_maths.rs): the island and its run moved in their
-/// last bits.
-const STAGE_ONE_1900: &str = "a894aa6b75201c37";
+/// last bits. And again later that day (a894aa6b75201c37 before), when the
+/// land units' powers of work and yield came to be taken as `exp(y ln x)`
+/// (`util::pow_ln`, for speed): the run moved in its last bits from 1750.
+const STAGE_ONE_1900: &str = "64411aede717080f";
 
 #[test]
 fn at_stage_one_the_island_is_the_island_as_it_was() {

@@ -201,3 +201,55 @@ pub fn fmt_g6(x: f64) -> String {
         format!("{}e{}{:02}", strip(mantissa), sign, exp.abs())
     }
 }
+
+/// Answers of a costly function kept by slot (a cell, a unit), each beside the
+/// arguments it was taken at, so that a number asked for again with the same
+/// arguments, as most are month after month, is read and not worked out
+/// again. It gives exactly what the function gives: an answer is used only
+/// where every argument is the same to the bit. Kept per thread
+/// (`thread_local!`) by the places that use it, so that islands played side by
+/// side never share one.
+#[derive(Default)]
+pub struct Kept {
+    slots: Vec<Option<([u64; 2], f64)>>,
+}
+
+impl Kept {
+    /// `f()`, which must be a function of `x` and `y` alone, for slot `i`.
+    #[inline]
+    pub fn get(&mut self, i: usize, x: f64, y: f64, f: impl FnOnce() -> f64) -> f64 {
+        if i >= self.slots.len() {
+            self.slots.resize(i + 1, None);
+        }
+        let key = [x.to_bits(), y.to_bits()];
+        match self.slots[i] {
+            Some((k, v)) if k == key => v,
+            _ => {
+                let v = f();
+                self.slots[i] = Some((key, v));
+                v
+            }
+        }
+    }
+
+    /// `get` with the slot chosen by the arguments themselves (one of 4,096),
+    /// for a number with no slot of its own: two arguments that share a slot
+    /// take turns in it, and each is still given exactly `f()`.
+    #[inline]
+    pub fn by_value(&mut self, x: f64, y: f64, f: impl FnOnce() -> f64) -> f64 {
+        let h = (x.to_bits() ^ y.to_bits().rotate_left(29)).wrapping_mul(0x9E37_79B9_7F4A_7C15) >> 52;
+        self.get(h as usize, x, y, f)
+    }
+}
+
+/// `x` to the power `y` as `exp(y ln x)`, for the powers the month takes by
+/// the hundred million (each land unit's work and yield). libm's `pow` works
+/// the same out with extra digits and takes twice the time of the two calls;
+/// this is the same on every system as they are, and differs from it by about
+/// `1 + |y ln x|` units in the last place (a few parts in a thousand million
+/// million at the month's sizes). Where `x` is not a positive finite number,
+/// `pow` itself.
+#[inline]
+pub fn pow_ln(x: f64, y: f64) -> f64 {
+    if x > 0.0 && x.is_finite() { isostate_globe::m::exp(y * isostate_globe::m::ln(x)) } else { isostate_globe::m::powf(x, y) }
+}
