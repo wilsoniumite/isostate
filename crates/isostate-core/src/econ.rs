@@ -171,14 +171,28 @@ pub fn firm_coefficients(C: &Content, method: &[usize], K: &[f64], prod: &[f64])
     // the first city, so its hands a unit do not fall with its works' size or its
     // productivity (None, and every works as the port has it, without care)
     let care = crate::care::method(C);
+    // each method's inputs, the goods its recipe takes some of: the rest of a works'
+    // row is nought times its factor, which is nought, as `Mat::zeros` left it (at 300
+    // goods a recipe takes a handful, and the row was written whole for every works
+    // every month)
+    let mut inputs: Vec<Option<Vec<usize>>> = vec![None; C.M];
     for i in 0..n {
         let m = method[i];
         let K0 = C.m_K0[m];
         let r = (K0 / K[i].max(1e-9)).sqrt().min(10.0);
         // (a works' productivity moves once a year: its power is kept by value)
         let f = (1.0 + 0.1 * r) / PROD_POWER.with_borrow_mut(|kept| kept.by_value(prod[i], 0.35, || m::powf(prod[i], 0.35)));
-        for g in 0..G {
-            a[(i, g)] = C.m_in[(m, g)] * f;
+        if f.is_finite() {
+            let ins = inputs[m].get_or_insert_with(|| (0..G).filter(|&g| C.m_in[(m, g)] != 0.0).collect());
+            for &g in ins.iter() {
+                a[(i, g)] = C.m_in[(m, g)] * f;
+            }
+        } else {
+            // (never in a run: kept whole, so that a factor that is not a number
+            // spreads as it always did)
+            for g in 0..G {
+                a[(i, g)] = C.m_in[(m, g)] * f;
+            }
         }
         // numpy turns `prod ** 0.5` into sqrt
         h[i] = C.m_heat[m] * (1.0 + 0.2 * r) / prod[i].sqrt();
@@ -645,10 +659,25 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     // the named output, for the probe's split of the merchants' month by good
     let out: Vec<usize> = fm.iter().map(|&m| C.method_out[m]).collect();
     let p = &st.price;
+    // the delivered prices are read by cell, a good at a time: `delta` is (G, N), and
+    // read a works at a time every good was a cell of memory of its own, 300 of them for
+    // each of thousands of works every month at 300 goods
+    let mut cells: Vec<usize> = fc.clone();
+    cells.sort_unstable();
+    cells.dedup();
+    let nc = cells.len();
+    let mut at_cell = vec![0.0; nc * G];
+    for g in 0..G {
+        let row = st.delta.row(g);
+        for (j, &c) in cells.iter().enumerate() {
+            at_cell[j * G + g] = row[c];
+        }
+    }
     let mut pin = Mat::zeros(NFI, G);
     for i in 0..NFI {
+        let d = &at_cell[cells.binary_search(&fc[i]).expect("a works' cell") * G..][..G];
         for g in 0..G {
-            pin[(i, g)] = (p[(ft[i], g)] + st.delta[(g, fc[i])]).max(0.25 * p[(ft[i], g)]);
+            pin[(i, g)] = (p[(ft[i], g)] + d[g]).max(0.25 * p[(ft[i], g)]);
         }
     }
     let mut hshare = Mat::zeros(NFI, NF);
