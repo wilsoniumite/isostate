@@ -14,8 +14,6 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **Tab hides the windows.** Tab hides every window, label and bar, to look at the land. Tab again brings them back.
 
-**Ports.** Under experimental rules, towns build quays and docks where trade pays. A shore without one is a landing, dearer and for small craft. A town's card shows its berth and year. Quays are drawn at the water.
-
 **Woods from afar.** Far off, a wood takes the colour of its own trees in their season. The far ground matches the near.
 
 **The start page.** Begin with no planet chosen asks which planet to play. The page opens at the size it was left.
