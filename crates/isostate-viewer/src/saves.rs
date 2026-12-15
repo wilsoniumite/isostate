@@ -842,6 +842,7 @@ mod tests {
             experimental: false,
             island: Default::default(),
             lowland: None,
+            land_model: None,
             to: None,
             orders: vec![Given { year: 1750, month: 0, order: Order::MoveSeat { town: 1 } }],
             waiting: Vec::new(),
