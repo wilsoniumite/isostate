@@ -4,6 +4,7 @@
 //! cargo run --profile work -p isostate-matter --example deposits -- [--land FILE] [--lands DIR] [--out DIR] [--tag NAME]
 //! cargo run --profile work -p isostate-matter --example deposits -- --run [--set p.era.NAME=1 ...] [--land FILE] [--out DIR] [--tag NAME]
 //! cargo run --profile work -p isostate-matter --example deposits -- --draw-endowment OUT.png CSV ... | --draw-shares OUT.png oil|gas CSV ...
+//! cargo run --profile work -p isostate-matter --example deposits -- --draw-types OUT.png coal|iron CSV ... | --draw-coal OUT.png hours|share CSV ... | --draw-cells OUT.png CSV
 //!
 //! Without `--run` it is plain arithmetic, no solve: for every type, the metal (t of its element) the region
 //! holds in each band of `deposits::DEPTHS`, as the history run's ores have it (the generic endowment over
@@ -15,7 +16,9 @@
 //! With `--run` it runs the history as `examples/depth.rs` does and prints, for each decade from 1850 to 1920,
 //! oil's and gas's shares of energy as history counts it and of the fuels drawn, the band each is drawn from
 //! with its share, the rent on each band's sites, and the rulers beside 1870 and 1900; matter's crude oil over
-//! its bituminous coal a GJ; and the checks (atoms, books, unmet). It writes `oilgas-TAG.csv`.
+//! its bituminous coal a GJ; and the checks (atoms, books, unmet). It writes `oilgas-TAG.csv`. Then, for every decade, the
+//! coals: coal's hours a tonne along the whole chain, its share of energy, iron and steel a head, the coal drawn from each band
+//! with the deepest band in use and each rank's share, beside the read rulers; it writes `coal-TAG.csv`.
 //!
 //! The two `--draw-` forms draw a picture from such CSVs, one panel to a file.
 
@@ -39,7 +42,7 @@ fn band_of(depth: f64) -> usize {
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let get = |k: &str| args.iter().position(|a| a == k).and_then(|i| args.get(i + 1)).cloned();
-    for (flag, f) in [("--draw-endowment", draw_endowment as fn(&Path, &[String])), ("--draw-shares", draw_shares)] {
+    for (flag, f) in [("--draw-endowment", draw_endowment as fn(&Path, &[String])), ("--draw-shares", draw_shares), ("--draw-types", draw_types), ("--draw-coal", draw_coal), ("--draw-cells", draw_cells)] {
         if let Some(i) = args.iter().position(|a| a == flag) {
             f(Path::new(&args[i + 1]), &args[i + 2..]);
             return;
@@ -249,6 +252,7 @@ fn run(e: &Setup, settings: &principles::Settings, region: &str, out: &Path, tag
             println!("     {} is taken by: {}", &key[4..], takes.iter().take(5).map(|t| format!("{} {:.3}", t.0, t.1 / tot.max(1e-300))).collect::<Vec<_>>().join("; "));
         }
     }
+    coal(e, &solves, out, tag);
     let n_el = e.d.el.n();
     let atoms = history::atoms(&e.m, n_el);
     let books = solves.iter().map(|v| v.books.0.max(v.books.1)).fold(0.0, f64::max);
@@ -259,6 +263,74 @@ fn run(e: &Setup, settings: &principles::Settings, region: &str, out: &Path, tag
         if unmet.is_empty() { "none".into() } else { unmet.join("; ") }, capped);
     std::fs::write(out.join(format!("oilgas-{tag}.csv")), csv).unwrap();
     println!("written: {}", out.join(format!("oilgas-{tag}.csv")).display());
+}
+
+// ------------------------------------------------------------------------------------------ the coals
+
+const COALS: [&str; 4] = ["lignite field", "sub-bituminous coal field", "bituminous coal field", "anthracite field"];
+const IRONS: [&str; 4] = ["banded iron formation", "ironstone of the coal measures", "oolitic ironstone", "titaniferous magnetite"];
+
+/// Every decade of the run: coal's hours a tonne (the whole chain's, `coal_hours_chain`), coal's share of all energy as history
+/// counts it and of the fuels drawn, iron and steel a head; the coal drawn from each band (the four coals together, t of coal as
+/// the mineral) and the deepest band any coal is drawn from; each coal's share of the coal drawn; and the read rulers at their
+/// years (reported, never required). It writes `coal-TAG.csv`.
+fn coal(e: &Setup, solves: &[Solve], out: &Path, tag: &str) {
+    let ru = rulers::table();
+    let points = |pick: &dyn Fn(&rulers::Ruler) -> bool| -> Vec<(i32, f64, String)> {
+        let mut v: Vec<(i32, f64, String)> = ru.ruler.iter().filter(|r| r.is_compared() && pick(r)).flat_map(|r| r.points().into_iter().map(move |p| (p.0, p.1, r.key.clone()))).collect();
+        v.sort_by_key(|x| x.0);
+        v
+    };
+    let coal_hours = points(&|r| r.kind == "coal");
+    let coal_share = points(&|r| r.key == "coal_share_ew" || r.key == "coal_share_fuels_us");
+    let iron = points(&|r| r.measure == "iron_steel_kg");
+    let mut csv = String::from("year,coal_hours_chain,coal_share_hist,coal_share_of_drawn,iron_steel_kg,coal_t,b0,b1,b2,b3,b4,deepest,lignite,sub_bituminous,bituminous,anthracite\n");
+    println!("\nthe coals, every decade: coal's hours a tonne, the whole chain's (coal_hours_chain); coal's share of all energy as history counts it");
+    println!("(coal_share_hist) and of the fuels drawn (coal_share_of_drawn); iron and steel a head, kg; then the coal drawn from each band");
+    println!("(0-100, 100-500, 500-1500, 1500-3000, 3000-6000 m; the four coals together, as the mineral), the deepest band in use, and each rank's share");
+    for v in solves {
+        let me = rulers::measures(e, v);
+        let g = |k: &str| me.get(k).unwrap_or(f64::NAN);
+        let mut t = [0.0; 5];
+        let mut by = [0.0; 4];
+        let mut kb = [[0.0; 5]; 4];
+        for (r, row) in e.m.rows.iter().enumerate() {
+            if row.class != "mine" || v.x[r] <= 0.0 {
+                continue;
+            }
+            if let Kind::Ore(i) = e.m.goods[row.main].kind {
+                let o = &e.d.ores[i];
+                if let Some(k) = COALS.iter().position(|c| *c == e.d.deposits[o.deposit].name) {
+                    let val: f64 = o.minerals.iter().take(o.n_valuable).map(|m| m.1).sum();
+                    let q = v.x[r] * row.out_of(row.main) * val;
+                    t[band_of(o.depth_m)] += q;
+                    by[k] += q;
+                    kb[k][band_of(o.depth_m)] += q;
+                }
+            }
+        }
+        let tot: f64 = t.iter().sum();
+        let deepest = t.iter().rposition(|x| *x > 1e-9 * tot.max(1e-300)).filter(|_| tot > 0.0);
+        let sh = |x: f64| if tot > 0.0 { x / tot } else { 0.0 };
+        let here: Vec<String> = coal_hours.iter().chain(coal_share.iter()).chain(iron.iter()).filter(|p| (p.0 - v.year).abs() < 5).map(|p| format!("{} {} ({})", p.2, fmt4(p.1), p.0)).collect();
+        println!("  {}: coal {} h/t, {} of energy, {} of fuels drawn; iron and steel {} kg; coal drawn {:.4e} t: {}; deepest {}; lignite {:.3} sub-bituminous {:.3} bituminous {:.3} anthracite {:.3}{}",
+            v.year, fmt4(g("coal_hours_chain")), fmt4(g("coal_share_hist")), fmt4(g("coal_share_of_drawn")), fmt4(g("iron_steel_kg")), tot,
+            (0..5).map(|b| format!("{:.3}", sh(t[b]))).collect::<Vec<_>>().join(" "), deepest.map_or("none", |b| BAND_NAMES[b]),
+            sh(by[0]), sh(by[1]), sh(by[2]), sh(by[3]), if here.is_empty() { String::new() } else { format!("\n      beside: {}", here.join("; ")) });
+        // each rank's coal by band, a share of all the coal drawn
+        let ranks: Vec<String> = (0..4).filter(|&k| by[k] > 0.0).map(|k| format!("{} {}", COALS[k].replace(" field", ""), (0..5).map(|b| format!("{:.3}", sh(kb[k][b]))).collect::<Vec<_>>().join("/"))).collect();
+        if !ranks.is_empty() {
+            println!("      by rank and band: {}", ranks.join("; "));
+        }
+        let _ = writeln!(csv, "{},{},{},{},{},{},{},{},{},{},{},{}", v.year, g("coal_hours_chain"), g("coal_share_hist"), g("coal_share_of_drawn"), g("iron_steel_kg"), tot,
+            (0..5).map(|b| format!("{}", sh(t[b]))).collect::<Vec<_>>().join(","), deepest.map_or(-1, |b| b as i64), sh(by[0]), sh(by[1]), sh(by[2]), sh(by[3]));
+    }
+    std::fs::write(out.join(format!("coal-{tag}.csv")), csv).unwrap();
+    println!("written: {}", out.join(format!("coal-{tag}.csv")).display());
+}
+
+fn fmt4(x: f64) -> String {
+    if !x.is_finite() { "-".into() } else if x.abs() >= 100.0 { format!("{x:.1}") } else { format!("{x:.4}") }
 }
 
 // ------------------------------------------------------------------------------------------ pictures
@@ -360,6 +432,162 @@ fn draw_shares(png: &Path, args: &[String]) {
         img.text(x + 32, y + 2, &label_of(p), 2, [40, 40, 40]);
     }
     img.text(l as usize, (b + 100) as usize, "A SHARE BELOW 1E-5 IS DRAWN AT 1E-5", 2, [60, 60, 60]);
+    img.save(png).unwrap();
+    println!("drawn: {}", png.display());
+}
+
+/// The four coals' or the four iron ores' metal by band, one group of bars for each CSV (an `endowment-TAG.csv`), t on a log scale.
+fn draw_types(png: &Path, args: &[String]) {
+    let (group, csvs) = (args[0].as_str(), &args[1..]);
+    let (names, title) = if group == "iron" { (IRONS, "THE IRON ORES BY BAND OF DEPTH, T OF FE (V FOR TITANIFEROUS MAGNETITE)") } else { (COALS, "THE COALS BY BAND OF DEPTH, T OF CARBON IN DEPOSITS") };
+    let short = |n: &str| n.replace(" field", "").replace(" of the coal measures", " (coal measures)").to_uppercase();
+    let (w, h) = (1400usize, 800usize);
+    let mut img = Image::new(w, h, [250, 248, 240]);
+    img.text(40, 16, title, 3, [40, 40, 40]);
+    let data: Vec<(String, Vec<Vec<f64>>)> = csvs.iter().map(|p| {
+        let (_, rows) = read_csv(p);
+        let get = |n: &str| rows.iter().find(|r| r[0] == n.replace(',', ";")).map(|r| r[5..10].iter().map(|x| x.parse::<f64>().unwrap_or(0.0)).collect()).unwrap_or_else(|| vec![0.0; 5]);
+        (label_of(p), names.iter().map(|n| get(n)).collect())
+    }).collect();
+    let all: Vec<f64> = data.iter().flat_map(|d| d.1.iter().flatten().cloned()).filter(|x| *x > 0.0).collect();
+    let lo = all.iter().cloned().fold(f64::INFINITY, f64::min).log10().floor();
+    let hi = all.iter().cloned().fold(0.0, f64::max).log10().ceil().max(lo + 1.0);
+    let (l, r, t, b) = (120i64, 1380i64, 70i64, 620i64);
+    let yv = |x: f64| b - ((x.log10() - lo) / (hi - lo) * (b - t) as f64) as i64;
+    for dec in (lo as i32)..=(hi as i32) {
+        let y = yv(10f64.powi(dec));
+        img.line(l, y, r, y, [215, 210, 200]);
+        img.text(10, (y - 4).max(0) as usize, &format!("1E{dec} T"), 2, [90, 90, 90]);
+    }
+    let gw = (r - l) / 20;
+    let bw = (gw - 6) / data.len().max(1) as i64;
+    for k in 0..4 {
+        let x0 = l + (k * 5) as i64 * gw;
+        img.line(x0, t, x0, b + 40, [180, 175, 165]);
+        img.text(x0 as usize + 4, (b + 32) as usize, &short(names[k]), 2, [40, 40, 40]);
+        for band in 0..5 {
+            let g0 = x0 + band as i64 * gw + 3;
+            for (j, d) in data.iter().enumerate() {
+                let v = d.1[k][band];
+                if v > 0.0 {
+                    img.rect(g0 + j as i64 * bw, yv(v), g0 + (j as i64 + 1) * bw - 1, b, palette(j));
+                }
+            }
+            img.text(g0 as usize, (b + 8) as usize, BAND_NAMES[band], 1, [60, 60, 60]);
+        }
+    }
+    img.text(l as usize, (b + 60) as usize, "BANDS IN METRES (0-100, 100-500, 500-1500, 1500-3000, 3000-6000); NO BAR: NONE IN THAT BAND", 2, [60, 60, 60]);
+    for (j, d) in data.iter().enumerate() {
+        let x = l as usize + j * 300;
+        img.rect(x as i64, (b + 90) as i64, x as i64 + 24, (b + 102) as i64, palette(j));
+        img.text(x + 32, b as usize + 92, &d.0, 2, [40, 40, 40]);
+    }
+    img.save(png).unwrap();
+    println!("drawn: {}", png.display());
+}
+
+/// Coal's hours a tonne along the whole chain (`hours`, log scale) or coal's share of all energy as history counts it (`share`),
+/// every decade from 1750 to 2050, one line for each CSV (a `coal-TAG.csv`), with the read rulers' points as black squares
+/// (coal's share: England and Wales as squares, the United States's share of the fuels drawn as diamonds, which the lines do
+/// not draw: set beside them by eye only).
+fn draw_coal(png: &Path, args: &[String]) {
+    let (what, csvs) = (args[0].as_str(), &args[1..]);
+    let ru = rulers::table();
+    let (w, h) = (1300usize, 820usize);
+    let mut img = Image::new(w, h, [250, 248, 240]);
+    let hours = what == "hours";
+    img.text(40, 16, if hours { "COAL: HOURS A TONNE ALONG THE WHOLE CHAIN (BITUMINOUS, AS MINED)" } else { "COAL: SHARE OF ALL ENERGY AS HISTORY COUNTS IT" }, 3, [40, 40, 40]);
+    let (l, r, t, b) = (120i64, 1270i64, 70i64, 640i64);
+    let (lo, hi) = if hours { (-1.0f64, 2.0f64) } else { (-3.0, 0.0) };
+    let xv = |y: f64| l + ((y - 1750.0) / 300.0 * (r - l) as f64) as i64;
+    let yv = |x: f64| b - (((x.max(10f64.powf(lo))).log10() - lo) / (hi - lo) * (b - t) as f64).min((b - t) as f64) as i64;
+    for dec in (lo as i32)..=(hi as i32) {
+        let y = yv(10f64.powi(dec));
+        img.line(l, y, r, y, [215, 210, 200]);
+        img.text(10, (y - 4).max(0) as usize, &format!("1E{dec}{}", if hours { " H" } else { "" }), 2, [90, 90, 90]);
+    }
+    for y in (1750..=2050).step_by(50) {
+        img.line(xv(y as f64), t, xv(y as f64), b, [225, 220, 210]);
+        img.text((xv(y as f64) - 14) as usize, (b + 8) as usize, &y.to_string(), 2, [90, 90, 90]);
+    }
+    let col = if hours { 1usize } else { 2usize };
+    for (j, p) in csvs.iter().enumerate() {
+        let (_, rows) = read_csv(p);
+        let c = palette(j);
+        let pts: Vec<(i64, i64)> = rows.iter().filter_map(|r| r[col].parse::<f64>().ok().filter(|v| v.is_finite()).map(|v| (xv(r[0].parse().unwrap()), yv(v)))).collect();
+        for w2 in pts.windows(2) {
+            img.thick(w2[0].0, w2[0].1, w2[1].0, w2[1].1, if j < 3 { 2 } else { 4 }, c);
+        }
+        let x = l as usize + (j % 3) * 380;
+        let y = b as usize + 40 + (j / 3) * 22;
+        img.rect(x as i64, y as i64, x as i64 + 24, y as i64 + 12, c);
+        img.text(x + 32, y + 2, &label_of(p), 2, [40, 40, 40]);
+    }
+    for rl in ru.ruler.iter().filter(|rl| rl.is_compared() && if hours { rl.kind == "coal" } else { rl.key == "coal_share_ew" || rl.key == "coal_share_fuels_us" }) {
+        let us = rl.key == "coal_share_fuels_us";
+        for (y, v) in rl.points() {
+            let (x, yy) = (xv(y as f64), yv(v));
+            if us {
+                for d in 0..6i64 {
+                    img.line(x - d, yy - 6 + d, x + d, yy - 6 + d, [0, 0, 0]);
+                    img.line(x - d, yy + 6 - d, x + d, yy + 6 - d, [0, 0, 0]);
+                }
+            } else {
+                img.rect(x - 5, yy - 5, x + 5, yy + 5, [0, 0, 0]);
+            }
+        }
+    }
+    img.text(l as usize, (b + 100) as usize, if hours { "BLACK SQUARES: THE READ COAL LINES (HOURS A TONNE)" } else { "SQUARES: ENGLAND AND WALES, ALL ENERGY; DIAMONDS: THE UNITED STATES, OF FUELS DRAWN" }, 2, [0, 0, 0]);
+    img.save(png).unwrap();
+    println!("drawn: {}", png.display());
+}
+
+/// The deposits' cells of the open check, before and after: one row to a cell, matter's value over the source's on a log
+/// scale from a hundredth to a hundred times, a hollow square before and a filled one after (a filled diamond where the
+/// value after was written from the snapshot itself, a transcription, which agrees by construction). The CSV
+/// (`cell,before,after,kind`, kind `t` for a transcription, `r` for a reading) is written from open_check's report.
+fn draw_cells(png: &Path, args: &[String]) {
+    let (_, rows) = read_csv(&args[0]);
+    let (w, h) = (1300usize, 140 + 24 * rows.len());
+    let mut img = Image::new(w, h, [250, 248, 240]);
+    img.text(20, 16, "THE DEPOSITS' CELLS OF THE OPEN CHECK: MATTER OVER THE 1993 DATA", 3, [40, 40, 40]);
+    let (l, r, t) = (520i64, 1260i64, 70i64);
+    let xv = |x: f64| l + ((x.max(0.01).min(100.0).log10() + 2.0) / 4.0 * (r - l) as f64) as i64;
+    let b = t + 24 * rows.len() as i64;
+    for (v, lab) in [(0.01, "0.01"), (0.1, "0.1"), (0.95, ""), (1.0, "1"), (1.05, ""), (10.0, "10"), (100.0, "100")] {
+        let c = if lab.is_empty() { [235, 225, 200] } else { [210, 205, 195] };
+        img.line(xv(v), t - 6, xv(v), b, c);
+        if !lab.is_empty() {
+            img.text((xv(v) - 8).max(0) as usize, (b + 6) as usize, lab, 2, [90, 90, 90]);
+        }
+    }
+    for (i, row) in rows.iter().enumerate() {
+        let y = t + 24 * i as i64 + 8;
+        img.text(10, (y - 5) as usize, &row[0].to_uppercase(), 1, [40, 40, 40]);
+        let before: f64 = row[1].parse().unwrap_or(f64::NAN);
+        let after: f64 = row[2].parse().unwrap_or(f64::NAN);
+        if before.is_finite() {
+            let x = xv(before);
+            img.line(x - 5, y - 5, x + 5, y - 5, [31, 119, 180]);
+            img.line(x - 5, y + 5, x + 5, y + 5, [31, 119, 180]);
+            img.line(x - 5, y - 5, x - 5, y + 5, [31, 119, 180]);
+            img.line(x + 5, y - 5, x + 5, y + 5, [31, 119, 180]);
+        }
+        if after.is_finite() {
+            let x = xv(after);
+            if row[3] == "t" {
+                for d in 0..6i64 {
+                    img.line(x - d, y - 6 + d, x + d, y - 6 + d, [214, 39, 40]);
+                    img.line(x - d, y + 6 - d, x + d, y + 6 - d, [214, 39, 40]);
+                }
+            } else {
+                img.rect(x - 5, y - 5, x + 5, y + 5, [214, 39, 40]);
+            }
+        }
+    }
+    let y = (b + 34) as usize;
+    img.text(20, y, "HOLLOW BLUE: BEFORE; RED SQUARE: AFTER, READ; RED DIAMOND: AFTER, A TRANSCRIPTION OF THE 1993 DATA ITSELF", 2, [40, 40, 40]);
+    img.text(20, y + 22, "PALE LINES: WITHIN 5 PER CENT; ENDS CLIPPED AT 0.01 AND 100", 2, [40, 40, 40]);
     img.save(png).unwrap();
     println!("drawn: {}", png.display());
 }

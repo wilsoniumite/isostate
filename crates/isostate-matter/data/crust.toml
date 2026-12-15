@@ -39,7 +39,7 @@ k = 4.483348e-4
 
 [[k]]
 name = "oolitic ironstone"
-k = 7.836330e-4
+k = 9.096841e-4
 
 [[k]]
 name = "titaniferous magnetite"
@@ -175,19 +175,19 @@ k = 3.485469e-4
 
 [[k]]
 name = "lignite field"
-k = 8.882736e-3
+k = 6.193115e-2
 
 [[k]]
 name = "sub-bituminous coal field"
-k = 2.827732e-3
+k = 1.021366e-2
 
 [[k]]
 name = "bituminous coal field"
-k = 1.354118e-3
+k = 2.216690e-3
 
 [[k]]
 name = "anthracite field"
-k = 2.369403e-3
+k = 5.796884e-4
 
 [[k]]
 name = "oil shale"
