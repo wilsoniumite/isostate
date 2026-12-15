@@ -1,10 +1,13 @@
 // The trees' depth, normals and shadows: what tree_fade.wesl does not draw is
 // not here either, or the ground behind a tree gone would be hidden by it and
 // shaded as if it stood (tree_fade.rs). The rest is Bevy's own prepass for a
-// solid surface: the depth, the normal for the shading that reads it, and no
-// motion.
+// solid surface: the depth, the normal for the shading that reads it, and,
+// where the camera smooths over frames (look.toml [ambient_occlusion]
+// temporal), how far the spot moved on the screen since the frame before.
 
 import bevy_pbr::prepass::io::{VertexOutput, FragmentOutput};
+import bevy_pbr::prepass::bindings as prepass_bindings;
+import bevy_pbr::render::mesh_view_bindings::view;
 
 // tree_fade.rs FadeParams
 struct FadeParams {
@@ -72,8 +75,13 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let n = normalize(in.world_normal);
     out.normal = vec4<f32>(select(-n, n, is_front) * 0.5 + vec3<f32>(0.5), 1.0);
 }
-@if(MOTION_VECTOR_PREPASS)
-    out.motion_vector = vec2<f32>(0.0);
+// as Bevy's own prepass works it out: a tree stands still, but the camera moves, and a
+// nought here would leave the trees smeared behind it
+@if(MOTION_VECTOR_PREPASS) {
+    let clip_t = view.unjittered_clip_from_world * in.world_position;
+    let before_t = prepass_bindings::previous_view_uniforms.unjittered_clip_from_world * in.previous_world_position;
+    out.motion_vector = (clip_t.xy / clip_t.w - before_t.xy / before_t.w) * vec2<f32>(0.5, -0.5);
+}
     return out;
 }
 // (a pass that writes nothing but depth, as the shadows' does, still goes by the rule)
