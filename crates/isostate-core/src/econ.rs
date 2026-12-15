@@ -435,6 +435,9 @@ pub fn step_month(st: &mut State, C: &Content, P: &Params) {
 /// each line asked and got, and what each market was asked and sold. For a
 /// test that the ledger agrees with the books (`tests/ledger.rs`).
 pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
+    // the turn timed (`turn_times`, off unless asked): each section of the month on its own
+    use crate::turn_times::{lap, Step};
+    let mut laps = crate::turn_times::laps();
     let T = st.T_max;
     let G = C.G;
     // the goods the land's machines buy, a column each (machinery and rails)
@@ -527,6 +530,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     }
     ledger.ask((Buyer::Landlords, Trade::Day), Line::new(towns.clone(), towns.clone(), Fold::EachRow, d_lord));
 
+    lap(&mut laps, Step::MonthHouseholds);
     // ---------------- land-based production: cell enterprises hire at the town wage
     let ex = st.ex_cell.clone();
     let sec = st.ex_sector.clone();
@@ -619,6 +623,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         }
     }
 
+    lap(&mut laps, Step::MonthLand);
     // ---------------- firms: unit economics at their own location
     let fi: Vec<usize> = (0..st.F_count).filter(|&i| st.f_alive[i] && st.f_K[i] > 1e-9).collect();
     let NFI = fi.len();
@@ -663,6 +668,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         (0..NFI).map(|i| C.sum_goods(|g| a[(i, g)] * pin[(i, g)]) + h[i] * hunit[i]).collect();
     let phi_prev: Vec<f64> = fi.iter().map(|&i| st.f_fill[i]).collect();
 
+    lap(&mut laps, Step::MonthFirms);
     // ---------------- labour market: one wage per town clears supply and demand
     // who works (docs/rules/who-works.md): the people in work counted by age from the
     // first month, or with the game's people off an old country's share of the people
@@ -933,6 +939,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         })
         .collect();
 
+    lap(&mut laps, Step::MonthLabour);
     // ---------------- the asks of every buyer, line by line (ledger.rs)
     let mut req_f = Mat::zeros(NFI, G);
     for i in 0..NFI {
@@ -1030,6 +1037,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         ledger.ask((Buyer::University, Trade::Plant), line);
     }
 
+    lap(&mut laps, Step::MonthAsks);
     // ---------------- what each market was asked, and the share it could give
     // tree (docs/rules/tree.md, "Plant waits"): what the day's trade asked
     // (households, the works at work, the land), apart from the orders for
@@ -1098,6 +1106,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         }
     }
 
+    lap(&mut laps, Step::MonthClearing);
     // ---------------- execute: firms produce what their scarcest input allows
     let mut q = vec![0.0; NFI];
     let mut use_f = Mat::zeros(NFI, G);
@@ -1165,6 +1174,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     const LAND_TASKS: [(Buyer, Trade); 2] = [(Buyer::LandTasks, Trade::Day), (Buyer::LandTasks, Trade::Plant)];
     const LORRIES: [(Buyer, Trade); 2] = [(Buyer::Lorries, Trade::Day), (Buyer::Lorries, Trade::Plant)];
 
+    lap(&mut laps, Step::MonthExecute);
     // ---------------- money flows
     let mut merch = vec![0.0; T];
     let mut hh_inc = vec![0.0; T];
@@ -1370,6 +1380,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         crate::university::rooms_got(st, P, rooms, &mut merch, &mut sales_value);
     }
 
+    lap(&mut laps, Step::MonthMoney);
     // ---------------- inventories: sales out, production in
     // Python adds one bincount per sector good, then one per method output
     let mut prod_TG = Mat::zeros(T, G);
@@ -1410,6 +1421,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         }
     }
 
+    lap(&mut laps, Step::MonthStocks);
     // ---------------- trade between towns
     let mut exports = Mat::zeros(T, G);
     let mut imports = Mat::zeros(T, G);
@@ -1560,6 +1572,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         });
     }
 
+    lap(&mut laps, Step::MonthTrade);
     // ---------------- prices respond to inventories (level) and to this month's
     // imbalance between wanted and arriving goods (flow), which damps cycles
     let (sold, R) = (&ledger.sold, &ledger.asked);
@@ -1600,6 +1613,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         st.month_sold = sold.clone();
     }
 
+    lap(&mut laps, Step::MonthPrices);
     // ---------------- dividends, common fund, issuance
     add_to(&mut st.merch_cash, &merch);
     let mut fdiv = vec![0.0; T];
@@ -1673,6 +1687,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     st.lord_income.iter_mut().for_each(|v| *v = 0.0);
     families::end_month(st);
 
+    lap(&mut laps, Step::MonthDividends);
     // ---------------- bookkeeping for the year and for observers
     let S = C.S;
     let mut serv_deliv = Mat::zeros(T, S);
@@ -1779,6 +1794,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     // tasks (docs/rules/tasks.md): each town's target at the month's wage and
     // prices, and each works' machines moved toward it and worn
     crate::tasks::end_month(st, C, P);
+    lap(&mut laps, Step::MonthBookkeeping);
     ledger
 }
 
