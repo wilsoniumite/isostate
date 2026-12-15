@@ -264,8 +264,8 @@ pub const RELIEFS: [(&str, f32); 4] = [("1×", 1.0), ("1.5×", 1.5), ("2×", 2.0
 pub const SEED: u64 = 7;
 pub const FAMILIES: usize = 6;
 pub const SIZE: (u32, u32) = (1600, 1000);
-/// The largest island number the page steps to; any number is an island.
-pub const MOST_SEED: u64 = 9999;
+/// Typing a planet number, stepping it and reading it back all take the same range.
+pub const MOST_SEED: u64 = u32::MAX as u64;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -822,7 +822,7 @@ impl Choices {
         };
         match f {
             Field::Seed => {
-                let n = v.round().clamp(1.0, u32::MAX as f64);
+                let n = v.round().clamp(1.0, MOST_SEED as f64);
                 fit(n, v, n.to_string());
                 self.seed = n as u64;
             }
@@ -3572,6 +3572,18 @@ mod tests {
         assert_eq!(page.map_ask().view, island_map::PlanetView::Climate);
         act(&mut page, Press::Reset);
         assert!(page.choices.island_said().lat.is_none() && page.choices.args() == ["--sandbox", "--new", "--seed", "9998"]);
+    }
+
+    #[test]
+    fn large_planet_numbers_survive_steps_and_the_next_visit() {
+        let mut c = Choices::default();
+        c.type_in(Field::Seed, "12345").unwrap();
+        c.step(Field::Seed, 1);
+        assert_eq!(c.seed, 12346);
+        assert_eq!(Choices::from_text(&c.to_text()).seed, c.seed);
+        c.type_in(Field::Seed, "4294967296").unwrap();
+        c.step(Field::Seed, 1);
+        assert_eq!(c.seed, u32::MAX as u64);
     }
 
     #[test]
