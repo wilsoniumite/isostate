@@ -1951,7 +1951,7 @@ fn welcome(mut commands: Commands, fam: Res<FamilyView>, data: Res<Data>, live: 
             // (its name: the one given it, or the island's)
             let seed = data.r.header.meta.seed;
             let name = crate::saves::save_name(crate::saves::name_given(&crate::saves::folder(), live.started).as_deref(), "", seed);
-            session_card(&mut commands, &font.0, seed, &name, back, over, &begin_again_hint(seed, data.r.y0, edits));
+            session_card(&mut commands, &font.0, seed, &name, back, over, &begin_again_hint(seed, data.r.y0, edits, back.same_land));
         }
         return;
     }
@@ -1995,7 +1995,7 @@ fn welcome(mut commands: Commands, fam: Res<FamilyView>, data: Res<Data>, live: 
                 let living = me.rep.members.iter().filter(|m| m.alive).count();
                 if let Some(back) = &live.resumed {
                     // (a game with no order of the player's in it is not set aside by a new one: `saves::holds_orders`)
-                    let hint = new_game_hint(data.r.y0, back.orders + back.refused > 0 || !live.standing.waiting.is_empty());
+                    let hint = new_game_hint(data.r.y0, back.orders + back.refused > 0 || !live.standing.waiting.is_empty(), back.same_land);
                     welcome_back(c, &f, me, living, back, over, &hint);
                     return;
                 }
@@ -2049,22 +2049,37 @@ fn goes_with_others(k: &KeyCode) -> bool {
 }
 
 /// What a save that could not be played again as it was is owed in words:
-/// that it is an earlier one than the last, how many orders were refused,
-/// and that the island stands differently.
-pub fn resumed_note(back: &live::Resumed) -> Option<String> {
+/// that it is an earlier one than the last, that its planet was made anew by
+/// this version (with the family's seat then and now, `seat_now`, where they
+/// differ), how many orders were refused, and that the region stands
+/// differently.
+pub fn resumed_note(back: &live::Resumed, seat_now: Option<&str>) -> Option<String> {
     let all = back.orders + back.refused;
     let earlier = (back.passed_over > 0).then(|| format!("The last save could not be read, so this is an earlier one, from {}.", back.year));
-    let rules = match (back.refused, back.drifted) {
-        (0, false) => None,
-        (0, true) => Some("The rules have changed since this game was saved, so the years have played out a little differently.".to_string()),
-        (n, _) => {
-            let which = match (n, all) {
-                (_, 1) => "Your one order".to_string(),
-                (n, all) if n == all => format!("All {} of your orders", family::number_word(all)),
-                (n, all) => format!("{} of your {} orders", family::capitalised(&family::number_word(n)), family::number_word(all)),
-            };
+    let which = |n: usize| match (n, all) {
+        (_, 1) => "Your one order".to_string(),
+        (n, all) if n == all => format!("All {} of your orders", family::number_word(all)),
+        (n, all) => format!("{} of your {} orders", family::capitalised(&family::number_word(n)), family::number_word(all)),
+    };
+    let rules = match (&back.anew, back.refused, back.drifted) {
+        // a save of 0.4: its planet is made anew, so its ground, its towns and their names are new
+        // (`Save::planet_anew`), and the years cannot have played out as they did
+        (Some(anew), refused, _) => {
+            let mut v = vec![format!("Saved by version {}. This version makes its planet anew.", anew.version), "The region, its towns and their names are new.".to_string()];
+            if let Some(now) = seat_now.filter(|now| !anew.seat.is_empty() && *now != anew.seat) {
+                v.push(format!("The seat was {} and is now {now}.", anew.seat));
+            }
+            if refused > 0 {
+                // (the file that still holds those orders is set aside before this game is saved in its place: `Saver::write`)
+                v.push(format!("{} could not be given again. The save as it was is set aside whole.", which(refused)));
+            }
+            Some(v.join(" "))
+        }
+        (None, 0, false) => None,
+        (None, 0, true) => Some("The rules have changed since this game was saved, so the years have played out a little differently.".to_string()),
+        (None, n, _) => {
             // (the file that still holds those orders is set aside before this game is saved in its place: `Saver::write`)
-            Some(format!("The rules have changed since this game was saved. {which} could not be given again, so some things stand differently. The save as it was is kept."))
+            Some(format!("The rules have changed since this game was saved. {} could not be given again, so some things stand differently. The save as it was is kept.", which(n)))
         }
     };
     match (earlier, rules) {
@@ -2103,12 +2118,15 @@ pub const EXPERIMENTAL_LINE: &str = "Experimental rules: newer systems, not yet 
 
 /// What the opening card says under New game: what becomes of the game on
 /// the table. One with orders in it is set aside whole; one that nobody gave
-/// an order in is not kept, since the same island makes it again.
-pub fn new_game_hint(first_year: i32, has_orders: bool) -> String {
-    if has_orders {
-        format!("A new game begins again in {first_year} and leaves this one saved beside it.")
-    } else {
-        format!("A new game begins again in {first_year}. No order was given in this one, so it is not kept beside the new game: the same planet makes it again.")
+/// an order in is not kept, since the same planet makes it again; unless the
+/// new game's land is not this one's (`same_land` false: a save of 0.4, whose
+/// planet this version made anew), when it is written over all the same and
+/// its region cannot be made again.
+pub fn new_game_hint(first_year: i32, has_orders: bool, same_land: bool) -> String {
+    match (has_orders, same_land) {
+        (true, _) => format!("A new game begins again in {first_year} and leaves this one saved beside it."),
+        (false, true) => format!("A new game begins again in {first_year}. No order was given in this one, so it is not kept beside the new game: the same planet makes it again."),
+        (false, false) => format!("A new game begins in {first_year} on this version's planet. This game had no orders, so the new one takes its place. Its region cannot be made again."),
     }
 }
 
@@ -2124,7 +2142,7 @@ fn welcome_back(c: &mut ChildSpawnerCommands, f: &Handle<Font>, me: &FamilyRow, 
     if let Some(line) = begun_line(back) {
         c.spawn(text(f, &line, 13.5, MUTED));
     }
-    if let Some(note) = resumed_note(back) {
+    if let Some(note) = resumed_note(back, Some(&me.seat_name)) {
         c.spawn((
             Node { margin: UiRect::top(Val::Px(4.0)), padding: UiRect::axes(Val::Px(12.0), Val::Px(8.0)), border_radius: BorderRadius::all(Val::Px(10.0)), ..default() },
             BackgroundColor(Color::srgb(0.97, 0.89, 0.74)),
@@ -2189,12 +2207,16 @@ pub fn session_left_words(back: &live::Resumed, over: bool) -> String {
 
 /// What a sandbox's card says under Begin again: what becomes of the session
 /// on the table. One with an edit in it is set aside whole; one with none is
-/// not kept, since the same island makes it again (`saves::holds_orders`).
-pub fn begin_again_hint(seed: u64, first_year: i32, has_edits: bool) -> String {
-    if has_edits {
-        format!("Begin again starts planet {seed} anew in {first_year} and keeps this session beside it.")
-    } else {
-        format!("Begin again starts planet {seed} anew in {first_year}. Nothing was done by hand in this session, so it is not kept beside the new one: the same planet makes it again.")
+/// not kept, since the same planet makes it again (`saves::holds_orders`);
+/// unless the new session's land is not this one's (`same_land` false: a
+/// session of 0.4, whose planet this version made anew), when it is written
+/// over all the same and its region cannot be made again.
+pub fn begin_again_hint(seed: u64, first_year: i32, has_edits: bool, same_land: bool) -> String {
+    match (has_edits, same_land) {
+        (true, true) => format!("Begin again starts planet {seed} anew in {first_year} and keeps this session beside it."),
+        (true, false) => format!("Begin again starts planet {seed} in {first_year}, as this version makes it. This session is set aside beside it."),
+        (false, true) => format!("Begin again starts planet {seed} anew in {first_year}. Nothing was done by hand in this session, so it is not kept beside the new one: the same planet makes it again."),
+        (false, false) => format!("Begin again starts planet {seed} in {first_year}, as this version makes it. This session had no edits, so the new one takes its place. Its region cannot be made again."),
     }
 }
 
@@ -2230,7 +2252,7 @@ fn session_card(commands: &mut Commands, f: &Handle<Font>, seed: u64, name: &str
                 if let Some(line) = begun_line(back) {
                     c.spawn(text(f, &line, 13.5, MUTED));
                 }
-                if let Some(note) = resumed_note(back) {
+                if let Some(note) = resumed_note(back, None) {
                     c.spawn((
                         Node { margin: UiRect::top(Val::Px(4.0)), padding: UiRect::axes(Val::Px(12.0), Val::Px(8.0)), border_radius: BorderRadius::all(Val::Px(10.0)), ..default() },
                         BackgroundColor(Color::srgb(0.97, 0.89, 0.74)),

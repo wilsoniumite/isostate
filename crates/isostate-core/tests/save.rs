@@ -635,6 +635,17 @@ fn every_save_says_its_land_and_only_a_globes_is_played_again() {
     assert_eq!(Save { lowland: Some(false), ..five.clone() }.model(), 1);
     let on_five = save::load(&five, |_| {}).unwrap();
     assert!(on_five.game.sim.params.land.globe.arcshore && !on_five.game.sim.params.land.globe.shorten && on_five.game.save(0).land_model == Some(2));
+    // a save's parameters are those it is played again under, without a year played: the planet
+    // the start page makes before going on with it is the one the game then reads
+    assert_eq!(saved.params().unwrap().land.globe, g.sim.params.land.globe);
+    assert_eq!(four.params().unwrap().land.globe, old.game.sim.params.land.globe);
+    // a new game on planet 7 stands on the land of today's save, and not on the land of the one
+    // without the lowland; a save of 0.4 stood on a planet this version makes anew
+    assert!(!saved.planet_anew() && saved.same_land_anew());
+    assert!(!four.planet_anew() && !four.same_land_anew());
+    let of_04 = Save { version: "0.4.2".into(), ..four.clone() };
+    assert!(of_04.planet_anew() && !of_04.same_land_anew());
+    assert!(!Save { version: "0.5.0".into(), ..saved.clone() }.planet_anew());
 
     // the same file in an earlier layout was made on the island maker's island, the land as it
     // came then: it reads, and is not played, here or on any other land

@@ -73,6 +73,24 @@ pub const WILD: usize = 1;
 /// every planet's bytes moved, its settings did not.
 pub const FORMAT: u32 = 2;
 
+/// The first marked version whose planets are of this `FORMAT`. A save
+/// written by an earlier version stood on a planet that this version makes
+/// anew, with other ground, other towns and other names (`made_anew`, and
+/// `Save::planet_anew`, which the card of a game gone on with reads). Raised
+/// with `FORMAT`, to the version that will first carry the new format.
+pub const FORMAT_SINCE: &str = "0.5.0";
+
+/// Whether a game saved by `version` stood on a planet that this version
+/// makes anew: a version before `FORMAT_SINCE`. A version that does not read
+/// as numbers ("0.4.2") is not said to be earlier.
+pub fn made_anew(version: &str) -> bool {
+    let numbers = |v: &str| v.trim().split('.').map(|n| n.parse::<u64>().ok()).collect::<Option<Vec<u64>>>();
+    match (numbers(version), numbers(FORMAT_SINCE)) {
+        (Some(v), Some(since)) => v < since,
+        _ => false,
+    }
+}
+
 /// The switch and the globe's knobs.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -766,8 +784,8 @@ pub fn wait_line(to_make: &[(u64, &Params)]) -> Option<String> {
     let list = seeds.iter().map(|s| s.to_string()).collect::<Vec<_>>().join(", ");
     match seeds.len() {
         0 => None,
-        1 => Some(format!("planet {list} is not kept yet: making it takes about a minute, once (kept in {})", cache_dir().display())),
-        n => Some(format!("planets {list} are not kept yet: making them takes about a minute each, once ({n} planets, one at a time; kept in {})", cache_dir().display())),
+        1 => Some(format!("planet {list} is not kept yet: making it takes a minute or more, once (kept in {})", cache_dir().display())),
+        n => Some(format!("planets {list} are not kept yet: making them takes a minute or more each, once ({n} planets, one at a time; kept in {})", cache_dir().display())),
     }
 }
 
@@ -2534,6 +2552,16 @@ pub fn to_the_edge(wt: &mut Water, end: &[u8], inflow: &[(u32, f32)], W: usize, 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A save of 0.4 stood on a planet of an earlier format, which 0.5.0 makes anew; a version
+    /// that does not read as numbers is not said to be earlier.
+    #[test]
+    fn a_version_before_the_planets_format_made_its_planet_anew() {
+        assert_eq!(FORMAT_SINCE, "0.5.0");
+        assert!(made_anew("0.4.2") && made_anew("0.3.0") && made_anew("0.4.10"));
+        assert!(!made_anew("0.5.0") && !made_anew("0.5.1") && !made_anew("0.10.0") && !made_anew("1.0.0"));
+        assert!(!made_anew("") && !made_anew("unknown"));
+    }
 
     /// The planets' lock is one a planet: a turn at one planet does not hold
     /// up another's, a second program at the same planet waits until the
