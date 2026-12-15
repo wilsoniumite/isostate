@@ -1,6 +1,6 @@
 //! Coal a colliery hand, taken apart: a line of CSV a year for one area, under
 //! the game's rules with six families (docs/designs/pit-machines.md, "Coal a
-//! colliery hand").
+//! colliery hand, traced").
 //!
 //!     cargo run --profile work -p isostate-core --example coal_hand -- SEED OUT.csv
 //!         [--start settled|landfall] [--params FILE] [--set key=value]... [--end YEAR]

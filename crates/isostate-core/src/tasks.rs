@@ -1156,17 +1156,28 @@ pub fn adjust(st: &State, C: &Content, P: &Params, t: usize, m: usize, auto: &[f
 }
 
 /// The use whose machines hold what a works holds above its town's top of
-/// class `ps` (cheapest first), where it holds `x`: the dearest use, as it
-/// always has been, unless `x` is beyond its reach; then the cheapest whose
+/// class `ps` (cheapest first), where it holds `x`: the dearest use that holds
+/// a part in the town, unless `x` is beyond its reach; then the cheapest whose
 /// reach takes in `x`, or else the one that reaches highest. Some only where
 /// that is not the dearest. (Office machines reach a quarter of clerking: once
 /// office computing is cheaper they are the dearest use, and a works a little
 /// above its town's top would otherwise hold its hardest clerking with them,
 /// at some forty times the plant.) A class with one use is as it was.
+///
+/// A use listed with a part of no width holds nothing in the town, and so is
+/// not the one whose machines stand above its top (until 15 December 2026 it
+/// was, being the dearest: under `tasks.rungs` the pit's haulage, at some
+/// twenty times the cutter's cost a unit and holding nothing, was given every
+/// colliery's haul above a falling top, and the collieries ordered its plant;
+/// docs/designs/pit-machines.md, "The slump about 1970").
 fn above_top(tb: &TaskTable, ps: &[(usize, f64, f64)], x: f64) -> Option<usize> {
     let &(last, _, top) = ps.last()?;
-    if x <= top || tb.uses[last].reach >= x {
+    if x <= top {
         return None;
+    }
+    let holder = ps.iter().rev().find(|p| p.2 > p.1).map_or(last, |p| p.0);
+    if tb.uses[holder].reach >= x {
+        return (holder != last).then_some(holder);
     }
     let u = ps.iter().find(|p| tb.uses[p.0].reach >= x).or_else(|| ps.iter().max_by(|a, b| tb.uses[a.0].reach.total_cmp(&tb.uses[b.0].reach)))?.0;
     (u != last).then_some(u)
@@ -2100,10 +2111,17 @@ fn land_parts(st: &State, t: usize, s: usize, k: usize) -> &[(usize, f64, f64)] 
 }
 
 /// The life of the machines on sector `s`: the longest of the uses that reach
-/// it and have plant to wear.
-fn land_life(C: &Content, P: &Params, s: usize) -> f64 {
+/// it, have plant to wear and have been found. A use nobody has found has no
+/// plant on the sector, so it does not set the life of the plant there (until
+/// 15 December 2026 it did: under `tasks.rungs` the pit's two uses gave the
+/// collieries' plant their 20 years from 1750, where the cutter's is 15; and
+/// the farms' plant wore at the combine's 12 years before the combine was
+/// found, where the tractor's is 10; docs/designs/pit-machines.md, "The slump
+/// about 1970").
+fn land_life(st: &State, C: &Content, P: &Params, s: usize) -> f64 {
     let sh = C.tasks.sector.get(s).copied().unwrap_or([0.0; K]);
-    C.tasks.uses.iter().filter(|u| u.on_land(s, P) && sh[u.class] > 0.0 && !u.rented()).map(|u| u.life).fold(f64::NAN, f64::max).max(1.0)
+    let found = |u: usize| st.tasks.found.get(u).is_some_and(|&y| y >= 0);
+    C.tasks.uses.iter().enumerate().filter(|&(i, u)| u.on_land(s, P) && sh[u.class] > 0.0 && !u.rented() && found(i)).map(|(_, u)| u.life).fold(f64::NAN, f64::max).max(1.0)
 }
 
 /// The land's month's end (`end_month`): the year's sums at the part held this
@@ -2155,11 +2173,12 @@ fn land_end_month(st: &mut State, C: &Content, P: &Params, acc: &mut Acc, step: 
                 st.tasks.land_auto[t][s][k] = toward(tb, land_parts(st, t, s, k), k, x, target, step, st.tasks.land_fill[t][s]);
                 st.tasks.land_held[t][s][k] = st.tasks.land_held[t][s][k].min(st.tasks.land_auto[t][s][k]);
             }
+            let life = land_life(st, C, P, s);
             let plant = &mut st.tasks.land_plant[t][s];
             if plant.iter().any(|&v| v > 0.0) {
                 let value: f64 = tb.plant_goods.iter().enumerate().map(|(j, &g)| plant[j] * st.price[(t, g)]).sum();
                 acc.land_return += P.hurdle / 12.0 * value;
-                let wear = 1.0 / (12.0 * land_life(C, P, s));
+                let wear = 1.0 / (12.0 * life);
                 plant.iter_mut().for_each(|v| *v *= 1.0 - wear);
             }
         }
@@ -3112,5 +3131,15 @@ mod tests {
         // one use alone, even beyond its reach, is as it was
         assert_eq!(above_top(&tb, &[(0, 0.0, 0.2)], 0.3), None);
         assert_eq!(above_top(&tb, &[], 0.3), None);
+        // the dearest holds nothing in the town (a part of no width), though it
+        // reaches: what is held above the top goes to the dearest that holds a
+        // part (the pit's haulage above the cutter, docs/designs/pit-machines.md)
+        tb.uses.push(Use { name: "third".into(), reach: 0.33, ..Use::default() });
+        let ps = [(1, 0.0, 0.3), (2, 0.3, 0.3)];
+        assert_eq!(above_top(&tb, &ps, 0.32), Some(1), "the third holds nothing, so the whole holds above the top");
+        assert_eq!(above_top(&tb, &ps, 0.3), None);
+        // and where it holds a part it is as it was
+        let ps = [(1, 0.0, 0.3), (2, 0.3, 0.31)];
+        assert_eq!(above_top(&tb, &ps, 0.32), None);
     }
 }

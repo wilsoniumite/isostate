@@ -154,10 +154,16 @@
 # on 11 December (the arcs at Earth's yield, the 500 m wear's front, rivers
 # filling their drowned valleys, the ice-age sea's sawtooth), so every planet
 # and its played area are new and every hash moves
+# Taken: tasks::above_top: a use holding no part in its town (the pit's
+# haulage under tasks.rungs, office machines once office computing is cheaper)
+# no longer takes what a works or a land sector holds above the town's top,
+# the dearest use holding a part does; tasks::land_life: only found uses set a
+# land sector's plant life (the farms' plant wore at the combine's 12 years
+# before the combine was found). Both act only after 1900.
 1750-1900 economy  0x2c33f05cdde04a4e
 1750-1900 books    0x45f5c985dc26d704
 1750-1900 news     0x4fbcb4a99860bcf8
-1901-2050 economy  0x494848060bdee927
-1901-2050 books    0x44554e4fa8d8cd71
-1901-2050 news     0x4bd12657ff42c6e3
-1901-2050 run.bin  0xb8f885c440a86b55
+1901-2050 economy  0xb0ecd5fe2258bfcb
+1901-2050 books    0x6a45f8cffb060715
+1901-2050 news     0x3f28c91b832961e2
+1901-2050 run.bin  0x95d4ab36fb90aa79
