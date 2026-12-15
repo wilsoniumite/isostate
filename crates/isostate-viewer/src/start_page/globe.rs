@@ -78,7 +78,7 @@ fn open(mut commands: Commands, mut asked: MessageReader<Open>, mut page: ResMut
 
 /// The view gone: a region chosen goes into the page's choices; in every
 /// case the page is as it was, with its settings open.
-fn back(mut commands: Commands, mut done: MessageReader<PlanetDone>, mut page: ResMut<Page>) {
+fn back(mut commands: Commands, mut done: MessageReader<PlanetDone>, mut page: ResMut<Page>, mut map: ResMut<MapState>) {
     for d in done.read() {
         if let Some((la, lo)) = d.picked {
             page.choices.put_region(la, lo);
@@ -86,6 +86,12 @@ fn back(mut commands: Commands, mut done: MessageReader<PlanetDone>, mut page: R
         }
         if !page.island {
             page.island = true;
+        }
+        // The globe may have made the planet even when Back leaves the coordinates
+        // unchanged. Let map_ask replace a placeholder, without restarting Make planet.
+        if !map.made && map.asked.as_ref().is_some_and(|a| !a.make) {
+            map.asked = None;
+            page.set_changed();
         }
         commands.remove_resource::<isostate_planet::Target>();
     }
@@ -377,6 +383,7 @@ mod tests {
         app.add_message::<Open>().add_message::<PlanetDone>().init_resource::<isostate_planet::Busy>();
         app.add_systems(Update, (pressed, open.after(presses), back, shown, pace).chain());
         app.add_systems(Update, presses.run_if(awake));
+        app.init_resource::<MapState>();
         app.insert_resource(page);
         app
     }
@@ -408,6 +415,25 @@ mod tests {
         app.world_mut().spawn((Interaction::Pressed, Press::Globe));
         app.update();
         assert!(!app.world().contains_resource::<Ask>());
+    }
+
+    #[test]
+    fn back_refreshes_a_placeholder_but_leaves_a_region_or_a_planet_being_made_alone() {
+        for (made, making) in [(false, false), (true, false), (false, true)] {
+            let mut page = crate::start_page::tests::page_of(Choices::default(), vec![]);
+            page.island = true;
+            if making {
+                page.make = Some(island_map::planet_of(&page.map_ask()));
+            }
+            let ask = page.map_ask();
+            let mut app = page_app(page);
+            app.insert_resource(MapState { made, asked: Some(ask.clone()), ..default() });
+            app.update();
+            leave(&mut app, None);
+            let map = app.world().resource::<MapState>();
+            assert_eq!(map.asked.is_none(), !made && !making);
+            assert_eq!(app.world().resource::<Page>().map_ask(), ask);
+        }
     }
 
     #[test]
