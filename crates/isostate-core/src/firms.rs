@@ -182,19 +182,29 @@ pub fn can_stand(st: &State, c: usize) -> bool {
     st.cell_K_share[c] < 0.9 && st.land_use[c] != 0 && st.land_use[c] != st.uses.derelict
 }
 
+thread_local! {
+    /// `exp(-dcatch / 10)` by cell, kept with the distance it was taken at (`util::Kept`).
+    static NEARNESS: std::cell::RefCell<crate::util::Kept> = std::cell::RefCell::new(crate::util::Kept::default());
+}
+
 pub fn candidate_cells(st: &State, C: &Content, P: &Params, i: usize, m: usize, rng: &mut Rng) -> Vec<usize> {
     let cells: Vec<usize> = st.town_cells[i].iter().copied().filter(|&c| can_stand(st, c)).collect();
     if cells.is_empty() {
         return cells;
     }
-    let w: Vec<f64> = cells
-        .iter()
-        .map(|&c| {
-            let water = if st.water[c] { 1.0 } else { 0.0 };
-            m::exp(-st.dcatch[c] / 10.0) * (1.0 + 1.5 * water) * (1.0 + 2.0 * st.same_counts[(m, c)] + 0.5 * st.any_counts[c])
-                + 1e-12
-        })
-        .collect();
+    // the nearness of each cell, kept by cell: it moves only when the ways do
+    // (asked for 170 million times in a run to 2050, by every trade of every town)
+    let w: Vec<f64> = NEARNESS.with_borrow_mut(|kept| {
+        cells
+            .iter()
+            .map(|&c| {
+                let water = if st.water[c] { 1.0 } else { 0.0 };
+                let d = st.dcatch[c];
+                kept.get(c, d, 0.0, || m::exp(-d / 10.0)) * (1.0 + 1.5 * water) * (1.0 + 2.0 * st.same_counts[(m, c)] + 0.5 * st.any_counts[c])
+                    + 1e-12
+            })
+            .collect()
+    });
     let total = pairwise_sum(&w);
     let p: Vec<f64> = w.iter().map(|&x| x / total).collect();
     let n = P.candidates.min(cells.len());

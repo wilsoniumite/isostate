@@ -315,18 +315,29 @@ pub fn hiring(st: &State, P: &Params, ex: &[usize], et: &[usize], sec: &[usize],
     let c = read(st, P)?;
     let n = ex.len();
     let (mut far, mut hands) = (vec![1.0; n], vec![1.0; n]);
-    for u in 0..n {
-        let f = one_plus(Some(c), ex[u]);
-        let mix = lt.and_then(|l| l.mix_of(et[u], sec[u], NS)).map(|m| (m.hands, m.cost));
-        let w = st.wage.get(et[u]).copied().unwrap_or(0.0);
-        let ratio = match mix {
-            Some((h, m)) if m > 0.0 && h * w > 0.0 => (h * w + m) / work_cost(h * w, m, f),
-            _ => 1.0 / f,
-        };
-        far[u] = f;
-        hands[u] = f * m::powf(ratio, 1.0 / alpha[u]);
-    }
+    HANDS_FACTOR.with_borrow_mut(|kept| {
+        for u in 0..n {
+            let f = one_plus(Some(c), ex[u]);
+            let mix = lt.and_then(|l| l.mix_of(et[u], sec[u], NS)).map(|m| (m.hands, m.cost));
+            let w = st.wage.get(et[u]).copied().unwrap_or(0.0);
+            let ratio = match mix {
+                Some((h, m)) if m > 0.0 && h * w > 0.0 => (h * w + m) / work_cost(h * w, m, f),
+                _ => 1.0 / f,
+            };
+            far[u] = f;
+            let inv = 1.0 / alpha[u];
+            hands[u] = f * kept.get(u, ratio, inv, || m::powf(ratio, inv));
+        }
+    });
     Some(Hiring { far, hands })
+}
+
+thread_local! {
+    /// The power in `hiring`, kept by unit with the ratio and exponent it was
+    /// taken at (`util::Kept`): where no machine holds the work the ratio is
+    /// the square's own and stays from month to month (sixty million powers in
+    /// a run to 2050 until 15 December 2026).
+    static HANDS_FACTOR: std::cell::RefCell<crate::util::Kept> = std::cell::RefCell::new(crate::util::Kept::default());
 }
 
 /// How much a square's free land counts toward its town's frontier

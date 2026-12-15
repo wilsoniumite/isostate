@@ -201,3 +201,34 @@ pub fn fmt_g6(x: f64) -> String {
         format!("{}e{}{:02}", strip(mantissa), sign, exp.abs())
     }
 }
+
+/// Answers of a costly function kept by slot (a cell, a unit), each beside the
+/// arguments it was taken at, so that a number asked for again with the same
+/// arguments, as most are month after month, is read and not worked out
+/// again. It gives exactly what the function gives: an answer is used only
+/// where every argument is the same to the bit. Kept per thread
+/// (`thread_local!`) by the places that use it, so that islands played side by
+/// side never share one.
+#[derive(Default)]
+pub struct Kept {
+    slots: Vec<Option<([u64; 2], f64)>>,
+}
+
+impl Kept {
+    /// `f()`, which must be a function of `x` and `y` alone, for slot `i`.
+    #[inline]
+    pub fn get(&mut self, i: usize, x: f64, y: f64, f: impl FnOnce() -> f64) -> f64 {
+        if i >= self.slots.len() {
+            self.slots.resize(i + 1, None);
+        }
+        let key = [x.to_bits(), y.to_bits()];
+        match self.slots[i] {
+            Some((k, v)) if k == key => v,
+            _ => {
+                let v = f();
+                self.slots[i] = Some((key, v));
+                v
+            }
+        }
+    }
+}

@@ -559,9 +559,11 @@ struct Piece {
 }
 
 /// Half the search's longest step (a knight's move), in squares: no gap of a
-/// piece is longer.
+/// piece is longer. The root of the longest step's square, whole numbers that
+/// `m::hypotf` would take the same root of (it was `m::hypotf` of each step
+/// until 15 December 2026, six million times a run).
 fn half_step() -> f32 {
-    STEPS.iter().map(|&(x, y)| m::hypotf(x as f32, y as f32)).fold(0.0, f32::max) / 2.0
+    (STEPS.iter().map(|&(x, y)| x * x + y * y).max().unwrap_or(0) as f32).sqrt() / 2.0
 }
 
 /// The earth of a sample whose formation stands `d` metres below the ground
@@ -2649,6 +2651,14 @@ fn drop_corners<T: Copy>(pts: &mut Vec<T>, line: impl Fn(T, T) -> Option<f32>) -
 mod tests {
     use super::*;
     use crate::courses::{road_numbers, ruling, CART_LIMIT, OPEN, R_OPEN, R_WAY, TURNPIKE, WIDTH};
+
+    /// Half the longest step, taken as a root of whole numbers, is what
+    /// `m::hypotf` of each step made it, to the bit.
+    #[test]
+    fn half_a_step_is_as_hypotf_had_it() {
+        let by_hypot = STEPS.iter().map(|&(x, y)| m::hypotf(x as f32, y as f32)).fold(0.0, f32::max) / 2.0;
+        assert_eq!(half_step().to_bits(), by_hypot.to_bits());
+    }
 
     /// A land that is one tilted plane, `gx` and `gy` metres a metre east and
     /// south, 1,000 m high at the corner, nodes 500 m apart as the core's are,
