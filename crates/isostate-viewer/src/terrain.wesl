@@ -263,7 +263,8 @@ struct LandPaint {
 //          three layers to each (`FIELD_FLOWERS`), nought for each it has
 //          not: its colour and the temperature it comes into flower at; the
 //          temperature it is over by (the higher first where it flowers as
-//          the months cool, the same, nought, where it comes out as the rains
+//          the months cool, `FLOWER_ACROSS` more where it is out across the
+//          warmest weeks, the same, nought, where it comes out as the rains
 //          come: `rains_come`), and how far it carpets the rock, the dry ground
 //          and the fresh; and how far the moist, the wet and the shore, and
 //          whether it grows on the woods' floor alone (1), on the open ground
@@ -290,6 +291,10 @@ const FLOWERS: i32 = 3;
 // to keep it in flower however dry its ground (conditions.rs `DEEP`, living.rs
 // `Flower::deep`): its ground's water is then left out.
 const FLOWER_DEEP: f32 = 3.0;
+// What a flower's second temperature has added to it where it is out across
+// the warmest weeks, from the first to the second (conditions.rs `ACROSS`,
+// living.rs `Place::across`): more than twice as warm as any month is.
+const FLOWER_ACROSS: f32 = 100.0;
 const FIELD_PICKS: i32 = 34;
 const FIELD_ROCK: i32 = 46;
 // How many covers there are, and the woods' floor's and the bare rock's places
@@ -1719,8 +1724,17 @@ fn laid(w: array<f32, 6>, k: i32, a: f32) -> array<f32, 6> {
 // through `opens` to `ends` while the year rises, coming out over its first two
 // degrees and over by the second; or, where `opens` is the higher, as they
 // cool through them while it falls, coming over its first two and gone by the
-// second, and later on the colder land (the late summer's flowers).
-fn in_flower(turn: vec2<f32>, at: f32, cold: f32, opens: f32, ends: f32) -> f32 {
+// second, and later on the colder land (the late summer's flowers); or, where
+// `ends` has `FLOWER_ACROSS` added to it, across the warmest weeks, from as
+// they warm through `opens` to as they cool through `ends` (less it), the mark
+// it is out over going from the one to the other as the year turns at its top
+// (`turn`'s third number), and later on the colder land at either end
+// (living.rs `Place::across`: the fireweed).
+fn in_flower(turn: vec4<f32>, at: f32, cold: f32, opens: f32, ends: f32) -> f32 {
+    if (ends > 0.5 * FLOWER_ACROSS) {
+        let mark = mix(ends - FLOWER_ACROSS, opens, turn.z);
+        return turn.w * smoothstep(mark, mark + 2.0, at - cold * (2.0 * turn.z - 1.0));
+    }
     if (opens > ends) {
         let t = at + cold;
         return turn.y * (1.0 - smoothstep(opens - 2.0, opens, t)) * smoothstep(ends, ends + 2.0, t);
@@ -1968,9 +1982,11 @@ const SWING_TO: f32 = 1.5;
 // fall, each 0 to 1 (living.rs `rising`): on their first harmonic's rising
 // half, or its falling half, and a month either side of it, as fast as the
 // year's curve rises there, or falls, up to `RISING`; and as far as the year
-// swings at all. `slope` is the year's curve's own at `ph` (`year_curve`'s
-// second number), which the caller has worked out already.
-fn year_turn(months: array<f32, 12>, ph: f32, slope: f32) -> vec2<f32> {
+// swings at all. Then which way they are going, 1 rising and 0 falling, a half
+// where the year is level, and how far the year swings at all (living.rs
+// `heading`). `slope` is the year's curve's own at `ph` (`year_curve`'s second
+// number), which the caller has worked out already.
+fn year_turn(months: array<f32, 12>, ph: f32, slope: f32) -> vec4<f32> {
     var v = months;
     var c = 0.0;
     var s = 0.0;
@@ -1981,7 +1997,7 @@ fn year_turn(months: array<f32, 12>, ph: f32, slope: f32) -> vec2<f32> {
     }
     let since = fract(ph - atan2(s, c) / 6.2831855);
     let swung = smoothstep(SWING_FROM, SWING_TO, length(vec2<f32>(c, s)) / 6.0);
-    var turn = vec2<f32>(0.0, 0.0);
+    var turn = vec4<f32>(0.0, 0.0, smoothstep(-RISING, RISING, slope), swung);
     if (since >= 0.5 - 1.0 / 12.0 || since < 1.0 / 12.0) {
         turn.x = smoothstep(0.0, RISING, slope) * swung;
     }

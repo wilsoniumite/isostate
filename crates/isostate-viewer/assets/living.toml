@@ -398,8 +398,10 @@
 # from the summer's warmest, says the higher first: the date palm's dates,
 # which the summer's warmth ripens, and the wormwoods' flowers of the late
 # summer; and later on colder land, which the summer's warmth takes the
-# longer to bring on.
-# Either may say "in the rains", out all through them, outside its place's
+# longer to bring on. One out across the warmest weeks says from what it
+# opens at as they warm to what it is over by as they cool, `{ warm, cool }`
+# (`Place::across`), as a flower of the ground may.
+# Any may say "in the rains", out all through them, outside its place's
 # dry season, or "as the rains come", out as fast as its place's ground fills
 # with the water to grow in, as a flower of the ground may (`Place::shows`).
 #
@@ -2957,8 +2959,13 @@ planet = ["outwash"]
 # (the same limits as a plant's) and its `realms` are the place's (as an
 # animal's), it covers its share of each kind of ground (`sites`), in drifts,
 # while the months warm through `blooms` (°C), the lower first; or, the higher
-# first, while they cool through them, as the late summer's flowers do, and
-# either only as far as its ground has the water to grow in (living.rs
+# first, while they cool through them, as the late summer's flowers do; or
+# across the warmest weeks, from as they warm through one to as they cool
+# through the other, either the higher (`blooms = { warm = 12, cool = 11 }`:
+# living.rs `Place::across`), as the fireweed is, where one out as they warm
+# is out only before the top of the year and one out as they cool only after
+# it (Considering 5 of Lexi's lists of 14 December 2026); and any of them only as
+# far as its ground has the water to grow in (living.rs
 # `Place::water_on`: the rock, the dry and the fresh ground as the months have
 # it, the moist, the wet and the shore as a desert's floodplain does too), so
 # that the Cape's spring flowers, out in its wet winter's end, are not out in
@@ -3278,15 +3285,18 @@ realms = ["mediterranean", "europe"]
 # magenta spikes over the boreal forest's burns, clearings and open ground
 # all round the north, Yakutia's coldest winters too: 46 in a hundred of its
 # records about Örnsköldsvik in July and 30 in August; about Fairbanks 41 in
-# July and 30 in August; about Churchill 58 in July: drawn from the warmest weeks until the months cool to
-# about 11 °C, a little later than its first flowers, which open in the weeks
-# before the warmest.
+# July and 30 in August; about Churchill 58 in July: out across the warmest
+# weeks, from as the months warm through 12 °C to as they cool through 11, at
+# the High Coast from late June to the end of August (round 145: as the
+# months cooled from the warmest weeks, it was drawn from the middle of July,
+# its records' middle half a month or so before its drawing's at six of
+# their seven places, and is now within a week of it at five).
 [[flower]]
 name = "fireweed"
 lineage = "willowherbs"
 sites = { dry = 0.3, fresh = 0.6, moist = 0.45 }
 in = "open"
-blooms = [24, 11]
+blooms = { warm = 12, cool = 11 }
 coldest = [-45, 1]
 warmest = [11, 20.5]
 wetness = [0.45, 99]
@@ -3296,13 +3306,15 @@ realms = ["europe", "siberia", "north american arctic", "eastern north america",
 # fields, prairies and woods' edges from August into October: 45 in a hundred
 # of their records about Pittsburgh in September and 20 in October; about
 # Quebec 36 in August and 33 in September; about Atlanta 29 in September and
-# 35 in October: as the months cool from about 23 to 10 °C.
+# 35 in October: from the warmest weeks as the months cool to about 10 °C,
+# from 28, as warm as its warmest month is anywhere (round 145: from 23, it was
+# drawn a month late at Atlanta and at Denver, whose summers are warmer).
 [[flower]]
 name = "goldenrods"
 lineage = "goldenrods"
 sites = { dry = 0.5, fresh = 0.6, moist = 0.3 }
 in = "open"
-blooms = [23, 10]
+blooms = [28, 10]
 coldest = [-20, 10]
 warmest = [17, 28]
 wetness = [0.5, 99]
@@ -3313,13 +3325,15 @@ realms = ["eastern north america", "western north america"]
 # smooth and the calico asters), purple, blue and white after the goldenrods,
 # into the autumn: 53 in a hundred of their records about Pittsburgh in
 # September and 31 in October; about Quebec 50 in September; about Atlanta 59
-# in October: as the months cool from about 20 to 8 °C.
+# in October: as the months cool from about 23 to 8 °C (round 145: from 20,
+# they were drawn half a month to a month late at Pittsburgh, Atlanta and
+# Denver).
 [[flower]]
 name = "asters"
 lineage = "asters"
 sites = { dry = 0.35, fresh = 0.6, moist = 0.45 }
 in = "open"
-blooms = [20, 8]
+blooms = [23, 8]
 coldest = [-20, 10]
 warmest = [17, 28]
 wetness = [0.5, 99]

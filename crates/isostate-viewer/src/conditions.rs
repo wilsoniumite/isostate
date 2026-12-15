@@ -53,7 +53,8 @@ pub const RISES: usize = REST + Site::ALL.len();
 /// The first of the layers of the place's flowers (`Catalogue::flowers_of`), three to each, as
 /// many as `living::FLOWERS`, nought for each it has not: its colour, and the temperature it
 /// comes into flower at; the temperature it is over by (the higher first where it flowers as the
-/// months cool: `Place::bloom`; the same, nought, where it flowers as the rains come: `weeks`),
+/// months cool: `Place::bloom`; `ACROSS` more where it is out across the warmest weeks:
+/// `Place::across`; the same, nought, where it flowers as the rains come: `weeks`),
 /// and how far it carpets the rock, the dry ground and the fresh;
 /// and how far it carpets the moist, the wet and the shore (`Site`'s order, `Covering::flowers`),
 /// and whether it grows on the woods' floor alone (1), on the open ground alone (-1) or all over
@@ -66,6 +67,11 @@ pub const FLOWER: usize = RISES + 3;
 /// `FLOWER_DEEP`): more than the woods' floor's, the open ground's and all over's numbers are
 /// apart, so that the shader tells the two apart again.
 pub const DEEP: f32 = 3.0;
+/// What a flower's second temperature has added to it where it is out across the warmest weeks
+/// (`Blooms::Across`, `weeks`), for the shader to tell it from one out as the months warm or cool
+/// (terrain.wesl `FLOWER_ACROSS`): more than twice as warm as any month is, so that the shader
+/// tells the two apart by its half.
+pub const ACROSS: f32 = 100.0;
 /// The first of the layers of the covers each kind of ground is painted in, near, a blob to a cover
 /// (terrain.wesl `blob_colour`), two to each kind in `Site`'s order: the `SLOTS` covers most of it
 /// is, by their place in `Cover`'s order, and the first one's share of the three as it grows; the
@@ -90,13 +96,15 @@ pub const TONED: f32 = 0.85;
 pub const ROW_SPLIT: usize = 2048;
 
 /// A flower of the ground's weeks as the shader reads them (`FLOWER`'s first layer's last number and
-/// its second's first): the two temperatures it is in flower between, or, where it comes out as
-/// the rains come (`Place::rains_come`), nought twice, which no flower that goes by the warmth
-/// says (`Catalogue::read` refuses one temperature twice), for the shader to read the place's
-/// water to grow in (terrain.wesl `rains_come`).
+/// its second's first): the two temperatures it is in flower between (`ACROSS` added to the
+/// second where it is out across the warmest weeks, from the first to the second), or, where it
+/// comes out as the rains come (`Place::rains_come`), nought twice, which no flower that goes by
+/// the warmth says (`Catalogue::read` refuses one temperature twice as the months warm or cool),
+/// for the shader to read the place's water to grow in (terrain.wesl `rains_come`).
 pub fn weeks(blooms: Blooms) -> [f32; 2] {
     match blooms {
         Blooms::Warmth(w) => w,
+        Blooms::Across([warm, cool]) => [warm, cool + ACROSS],
         Blooms::RainsCome => [0.0, 0.0],
         Blooms::Rains => unreachable!("a flower of the ground is not out all through the rains (Catalogue::read refuses it)"),
     }

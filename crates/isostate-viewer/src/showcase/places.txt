@@ -13,7 +13,7 @@ in flower        0.00   0.00   0.00   0.05   0.95   0.05   0.00   0.00   0.00   
 its flower: oxeye daisies, the place suiting it 1.00
 in flower        0.00   0.00   0.00   0.00   0.00   0.88   0.50   0.00   0.00   0.00   0.00   0.00
 its flower: fireweed, the place suiting it 1.00
-in flower        0.00   0.00   0.00   0.00   0.00   0.00   0.50   0.99   0.09   0.00   0.00   0.00
+in flower        0.00   0.00   0.00   0.00   0.00   0.52   1.00   0.99   0.09   0.00   0.00   0.00
 the ground: fresh 43%, dry 27%, rock 15%, moist 10%, shore 2%, wet 2%, of 12361 slots
 plants, 10251 of them:
   spruce 41%
@@ -160,9 +160,9 @@ broadleaves      bare   bare   bare   leaf   leaf   leaf   leaf   leaf   leaf   
 its flower: trilliums, the place suiting it 1.00
 in flower        0.00   0.00   0.00   0.92   0.36   0.00   0.00   0.00   0.00   0.00   0.00   0.00
 its flower: goldenrods, the place suiting it 1.00
-in flower        0.00   0.00   0.00   0.00   0.00   0.00   0.01   0.50   1.00   0.64   0.00   0.00
+in flower        0.00   0.00   0.00   0.00   0.00   0.00   0.50   1.00   1.00   0.64   0.00   0.00
 its flower: asters, the place suiting it 1.00
-in flower        0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.65   0.95   0.02   0.00
+in flower        0.00   0.00   0.00   0.00   0.00   0.00   0.01   0.50   1.00   0.95   0.02   0.00
 the ground: fresh 54%, dry 29%, rock 8%, moist 6%, shore 3%, wet 0%, of 11681 slots
 plants, 10411 of them:
   oak and hickory 39%

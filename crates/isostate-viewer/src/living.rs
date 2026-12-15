@@ -417,7 +417,9 @@ pub struct Rock {
 /// climate suits it, as a plant's does, and its realm is the place's, it covers its share of each
 /// kind of ground (`sites`), all over it or on its woods' floor or its open ground alone (`in`),
 /// in bloom as the months warm through `blooms` (°C), the lower first, or as they cool through
-/// them, the higher first, as the late summer's do (`Place::bloom`), or as its place's rains come
+/// them, the higher first, as the late summer's do (`Place::bloom`), or across the warmest weeks,
+/// from as they warm through one to as they cool through the other, as the fireweed is
+/// (`blooms = { warm = 12, cool = 11 }`, `Place::across`), or as its place's rains come
 /// (`blooms = "as the rains come"`, `Place::rains_come`), as the savanna's lilies and morning
 /// glories do (`Blooms`). Its colour is the look file's (`[ground_cover.flowers]`, by its name).
 #[derive(Clone, Debug)]
@@ -852,7 +854,11 @@ pub struct Plant {
 /// ground, shows them (`Place::shows`): as its place's months warm through two temperatures (°C),
 /// the lower first, or as they cool through them, the higher first, as the date palm's fruit, the
 /// wormwood's flowers and a late summer's flower of the ground do (`Place::bloom`), whichever it
-/// is that it shows (flora.rs `Form::fruits`); through its place's rains, outside its dry season
+/// is that it shows (flora.rs `Form::fruits`); across the warmest weeks, from as the months warm
+/// through one temperature to as they cool through another, either the higher, as the fireweed
+/// is, where a flower out as they warm is out only before the top of the year and one out as they
+/// cool only after it (`Place::across`, `blooms = { warm = 12, cool = 11 }`); through its place's
+/// rains, outside its dry season
 /// (`Place::dry_at`), as the catalogue says `blooms = "in the rains"` (a plant's alone: a flower
 /// of the ground is not out half the year); or for the first weeks of them, as the ground fills
 /// with the water to grow in (`Place::rains_come`), `blooms = "as the rains come"`. A place on the
@@ -863,6 +869,8 @@ pub struct Plant {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Blooms {
     Warmth([f32; 2]),
+    /// from as the months warm through the first (°C) to as they cool through the second
+    Across([f32; 2]),
     Rains,
     RainsCome,
 }
@@ -1370,12 +1378,13 @@ impl Place {
 
     /// How far a plant drawn with its flowers or its fruit shows them at a phase of the year, 0 to
     /// 1, on land `cold` degrees colder than the place's months (`Blooms`): by the months' warmth
-    /// (`bloom`), or through the rains, wholly outside the place's dry seasons and not at all in
-    /// them, wherever its land (`dry_at`). A place with no dry season has the rains the year round;
-    /// or as its rains come (`rains_come`).
+    /// (`bloom`), or across the warmest weeks (`across`), or through the rains, wholly outside the
+    /// place's dry seasons and not at all in them, wherever its land (`dry_at`). A place with no dry
+    /// season has the rains the year round; or as its rains come (`rains_come`).
     pub fn shows(&self, blooms: Blooms, phase: f32, cold: f32) -> f32 {
         match blooms {
             Blooms::Warmth(w) => self.bloom(w, phase, cold),
+            Blooms::Across(w) => self.across(w, phase, cold),
             Blooms::Rains => (!self.dry_at(phase)) as u8 as f32,
             Blooms::RainsCome => self.rains_come(phase, cold),
         }
@@ -1420,7 +1429,7 @@ impl Place {
     pub fn flower_on(&self, blooms: Blooms, deep: bool, site: Site, phase: f32, cold: f32) -> f32 {
         let out = self.shows(blooms, phase, cold);
         match blooms {
-            Blooms::Warmth(_) if !deep => out * self.water_on(site, phase),
+            Blooms::Warmth(_) | Blooms::Across(_) if !deep => out * self.water_on(site, phase),
             _ => out,
         }
     }
@@ -1447,6 +1456,25 @@ impl Place {
         }
         let t = self.temperature_at(phase) - cold;
         rising(&self.temperature, phase, true) * smoothstep(from, from + 2.0, t) * (1.0 - smoothstep(to - 2.0, to, t))
+    }
+
+    /// How far a flower out across the warmest weeks (`Blooms::Across`) is out at a phase of the
+    /// year, 0 to 1, on land `cold` degrees colder than the place's months: from as the months warm
+    /// through `warm` (°C), coming out over its first two degrees, across the top of the year,
+    /// until they cool through `cool`, going over in the two degrees before it. The mark it is out
+    /// over goes from the one to the other as the year turns at its top, as fast as the year goes
+    /// from rising to falling (`heading`), so that it is out all through the warmest weeks, either
+    /// side of the top of the year, where one out as the months warm is out only before it and one
+    /// out as they cool only after it (`bloom`); later on colder land at either end, as those are;
+    /// and none where the
+    /// year hardly swings (`SWING`). The fireweed of the boreal forest, out from late June, as the
+    /// months warm through 12 °C, to the end of August, as they cool through 11 (Considering 5 of
+    /// Lexi's lists of 14 December 2026). As the ground's shader has it (terrain.wesl
+    /// `in_flower`).
+    pub fn across(&self, [warm, cool]: [f32; 2], phase: f32, cold: f32) -> f32 {
+        let [up, swung] = heading(&self.temperature, phase);
+        let mark = cool + (warm - cool) * up;
+        swung * smoothstep(mark, mark + 2.0, self.temperature_at(phase) - cold * (2.0 * up - 1.0))
     }
 
     /// How far the snow lies on its level ground at a phase of the year, 0 to 1, on land `cold`
@@ -1705,6 +1733,16 @@ pub fn swing(months: &[f32; 12]) -> (f32, f32) {
         b += v * x.sin();
     }
     (a.hypot(b) / 6.0, (b.atan2(a) / std::f32::consts::TAU).rem_euclid(1.0))
+}
+
+/// Which way twelve months are going at a phase of the year, and how far they swing at all, each
+/// 0 to 1: 1 where the year's curve rises as fast as `RISING` or faster, 0 where it falls as fast,
+/// and between as it turns at its top and its bottom, a half where it is level; and as far as the
+/// year swings either way of its mean (`SWING`), as `rising` has it. A flower out across the
+/// warmest weeks goes by them (`Place::across`), as the ground's shader does (terrain.wesl
+/// `year_turn`'s last two numbers).
+pub fn heading(months: &[f32; 12], phase: f32) -> [f32; 2] {
+    [smoothstep(-RISING, RISING, year_curve(months, phase)[1]), smoothstep(SWING[0], SWING[1], swing(months).0)]
 }
 
 /// How far twelve months are on the year's rise at a phase of the year (`up`), or on its fall, 0
@@ -2247,13 +2285,24 @@ struct PlantRow {
     roots: Option<f32>,
 }
 
-/// A plant's or a flower's row's `blooms`, as the catalogue writes it: two temperatures, or the name
-/// of a part of the year ("in the rains", "as the rains come").
+/// A plant's or a flower's row's `blooms`, as the catalogue writes it: two temperatures; the two it
+/// is out across the warmest weeks between (`{ warm = 12, cool = 11 }`); or the name of a part of
+/// the year ("in the rains", "as the rains come").
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum BloomsRow {
     Warmth([f32; 2]),
+    Across(AcrossRow),
     Named(String),
+}
+
+/// A row's `blooms` across the warmest weeks: from as the months warm through `warm` (°C) to as they
+/// cool through `cool` (`Blooms::Across`).
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AcrossRow {
+    warm: f32,
+    cool: f32,
 }
 
 impl BloomsRow {
@@ -2262,9 +2311,11 @@ impl BloomsRow {
     fn read(self, who: &str, parts: &[(&str, Blooms)]) -> Result<Blooms, String> {
         match self {
             BloomsRow::Warmth(w) => Ok(Blooms::Warmth(w)),
+            BloomsRow::Across(AcrossRow { warm, cool }) if warm.is_finite() && cool.is_finite() => Ok(Blooms::Across([warm, cool])),
+            BloomsRow::Across(AcrossRow { warm, cool }) => Err(format!("{who} is out across the warmest weeks from {warm} to {cool} °C: two temperatures")),
             BloomsRow::Named(n) => parts.iter().find(|(name, _)| *name == n).map(|&(_, b)| b).ok_or_else(|| {
                 let names: Vec<String> = parts.iter().map(|(name, _)| format!("\"{name}\"")).collect();
-                format!("{who} is in flower \"{n}\": say two temperatures (blooms = [from, to]), or {}", names.join(" or "))
+                format!("{who} is in flower \"{n}\": say two temperatures (blooms = [from, to]), the two it is out across the warmest weeks between (blooms = {{ warm = 12, cool = 11 }}), or {}", names.join(" or "))
             }),
         }
     }
@@ -2385,7 +2436,8 @@ impl Catalogue {
             let (realms, regions) = ranges_named(&p.realms, &format!("the plant \"{}\"", p.name))?;
             // a plant drawn with its flowers or its fruit says when it shows them, and only one
             // drawn so: as the months warm, the lower first, or as they cool, the higher first
-            // (`Place::bloom`), whichever it is that it shows; or in its place's rains
+            // (`Place::bloom`), whichever it is that it shows, or across the warmest weeks
+            // (`Place::across`); or in its place's rains
             let blooms = match p.blooms {
                 None => None,
                 Some(b) => Some(b.read(&format!("the plant \"{}\"", p.name), &[("in the rains", Blooms::Rains), ("as the rains come", Blooms::RainsCome)])?),
@@ -2477,8 +2529,9 @@ impl Catalogue {
         let mut flowers = Vec::new();
         for f in file.flower {
             let sites = by_site(&f.sites, 0.0, &format!("the flower \"{}\"", f.name))?;
-            // (a flower of the ground is in flower as the months warm or cool, or as the rains come;
-            // the ground's shader reads two temperatures the same as the rains' coming)
+            // (a flower of the ground is in flower as the months warm or cool, across the warmest
+            // weeks, or as the rains come; the ground's shader reads two temperatures the same as
+            // the rains' coming)
             let blooms = f.blooms.read(&format!("the flower \"{}\"", f.name), &[("as the rains come", Blooms::RainsCome)])?;
             if let Blooms::Warmth([a, b]) = blooms {
                 if a == b {
@@ -5348,10 +5401,11 @@ mod tests {
         // stand on and the daisies on as much as is open, each its row's share of it)
         assert!((bluebells - 0.85).abs() < 1e-4 && anemones > 0.4 && daisies < anemones && anemones / 0.8 + daisies / 0.65 <= 1.0 + 1e-4, "{:?}", fresh(coal));
         assert!(dry[1] > 0.5, "the steppe's dry ground, open: {dry:?}");
-        // the late summer's, out as the months cool from 22 to 11 °C: Pittsburgh's goldenrods in
-        // September
+        // the late summer's, out as the months cool from 28 to 10 °C, from as warm as its warmest
+        // month is anywhere and so from the top of its year (round 145): Pittsburgh's goldenrods
+        // from late July into the autumn, and not before
         let goldenrods = &cat.flowers_of(pitt)[1].0;
-        assert!(pitt.shows(goldenrods.blooms, day(7, 25.0), 0.0) < 0.05 && pitt.shows(goldenrods.blooms, day(9, 20.0), 0.0) > 0.5 && pitt.shows(goldenrods.blooms, day(5, 15.0), 0.0) == 0.0);
+        assert!(pitt.shows(goldenrods.blooms, day(7, 10.0), 0.0) < 0.05 && pitt.shows(goldenrods.blooms, day(8, 1.0), 0.0) > 0.5 && pitt.shows(goldenrods.blooms, day(9, 20.0), 0.0) > 0.5 && pitt.shows(goldenrods.blooms, day(5, 15.0), 0.0) == 0.0);
         // a flower that says one temperature twice, or where it grows wrongly, is refused
         let row = |extra: &str| format!("{STANDARD}\n[[flower]]\nname = \"x\"\nlineage = \"saxifrages\"\nsites = {{ fresh = 0.5 }}\nrealms = [\"europe\"]\n{extra}");
         assert!(Catalogue::read(&row("blooms = [12, 12]\n")).unwrap_err().contains("two temperatures"));
@@ -5360,7 +5414,7 @@ mod tests {
         // one may come out as the rains come, but is not out all through them, half the year
         assert_eq!(Catalogue::read(&row("blooms = \"as the rains come\"\n")).unwrap().flowers.last().unwrap().blooms, Blooms::RainsCome);
         let wrong = Catalogue::read(&row("blooms = \"in the rains\"\n")).unwrap_err();
-        assert!(wrong.contains("say two temperatures (blooms = [from, to]), or \"as the rains come\""), "{wrong}");
+        assert!(wrong.contains("say two temperatures (blooms = [from, to]), the two it is out across the warmest weeks between (blooms = { warm = 12, cool = 11 }), or \"as the rains come\""), "{wrong}");
     }
 
     /// A flower of the ground that goes by the months' warmth is out only as far as its ground has
@@ -5507,8 +5561,9 @@ mod tests {
     /// May; the pasqueflowers on the steppe from Denver's April to Hustai's May; the steppe tulips
     /// at Astrakhan in April; the California poppies in California's spring; the oxeye daisies in
     /// Europe's early summer and the meadow buttercups in Siberia's; the corn poppies in the
-    /// Mediterranean's spring; and the fireweed, the goldenrods and the asters as the months cool,
-    /// from the boreal forest's August to Atlanta's October. None where its part of the world or
+    /// Mediterranean's spring; the fireweed across the boreal forest's warmest weeks, July and
+    /// August (`Place::across`); and the goldenrods and the asters as the months cool, from
+    /// Quebec's August to Atlanta's October. None where its part of the world or
     /// its months are not its own: the wood anemones not in North America's woods, nor on
     /// Hustai's steppe; the tulips not on Hustai's either, whose summer is cooler than theirs; the
     /// California poppies not at Seattle, whose summer is not dry enough; the fireweed not at
@@ -5531,11 +5586,11 @@ mod tests {
             ("meadow buttercups", "Irkutsk", &["1 6"], 4),
             ("corn poppies", "Doñana", &["1 4", "16 4"], 6),
             ("corn poppies", "Madrid", &["1 5", "16 5"], 5),
-            ("fireweed", "Örnsköldsvik", &["1 8", "16 8"], 5),
-            ("fireweed", "Fairbanks", &["1 8"], 4),
+            ("fireweed", "Örnsköldsvik", &["1 7", "16 7", "1 8", "16 8"], 6),
+            ("fireweed", "Fairbanks", &["1 7", "16 7"], 6),
             ("goldenrods", "Pittsburgh", &["1 9", "16 9"], 6),
             ("goldenrods", "Quebec City", &["16 8", "1 9"], 6),
-            ("asters", "Pittsburgh", &["16 9", "1 10"], 4),
+            ("asters", "Pittsburgh", &["16 9", "1 10"], 5),
             ("asters", "Atlanta", &["16 10", "1 11"], 5),
         ] {
             let pl = land(&cat, p);
@@ -5547,6 +5602,52 @@ mod tests {
         for (f, p) in not {
             assert_eq!(flower_named(&cat, f).suits_place(land(&cat, p)), 0.0, "{f} at {p}");
         }
+    }
+
+    /// A flower out across the warmest weeks (`Blooms::Across`, Considering 5 of Lexi's lists of 14
+    /// December 2026) is out from as the months warm through its first temperature to as they cool
+    /// through its second, all through the top of the year: the fireweed at the High Coast from the
+    /// middle of June to the end of August, where as the months cooled from the warmest weeks
+    /// (`[24, 11]`, as it was) it was out only from the middle of July. A fortnight either side of
+    /// the top of the year it is out, where a flower out as the months warm through the same is out
+    /// only before it, and one out as they cool only after it; it is out later at either end on
+    /// land four degrees colder; none where each month is as warm as the next (Manaus's months
+    /// made level), and only some where they swing less than a degree and a half either way
+    /// (Manaus's own, 0.9: `SWING`); and a row says it as `{ warm, cool }`, with both and nothing
+    /// else.
+    #[test]
+    fn a_flower_out_across_the_warmest_weeks_is_out_all_through_them() {
+        let cat = Catalogue::standard();
+        let fireweed = flower_named(&cat, "fireweed");
+        assert_eq!(fireweed.blooms, Blooms::Across([12.0, 11.0]));
+        let hc = cat.place("Örnsköldsvik").unwrap();
+        let w = half_months_out(fireweed, hc);
+        assert!(["16 6", "1 7", "16 7", "1 8", "16 8"].iter().all(|d| w.contains(&d.to_string())) && !w.contains(&"1 6".to_string()) && !w.contains(&"16 9".to_string()), "the fireweed out on {w:?}");
+        let was = Flower { blooms: Blooms::Warmth([24.0, 11.0]), ..fireweed.clone() };
+        let w = half_months_out(&was, hc);
+        assert!(!w.contains(&"1 7".to_string()) && w.contains(&"1 8".to_string()), "as it was, out on {w:?}");
+        // a fortnight before and after the top of the year, the day its curve is the warmest
+        let top = (0..365).map(|d| d as f32 / 365.0).max_by(|a, b| hc.temperature_at(*a).total_cmp(&hc.temperature_at(*b))).unwrap();
+        let (before, after) = (top - 14.0 / 365.0, top + 14.0 / 365.0);
+        let out = |b: Blooms| [hc.shows(b, before, 0.0), hc.shows(b, after, 0.0)];
+        let ([a0, a1], [w0, w1], [c0, c1]) = (out(Blooms::Across([12.0, 11.0])), out(Blooms::Warmth([12.0, 20.0])), out(Blooms::Warmth([20.0, 11.0])));
+        assert!(a0 > 0.9 && a1 > 0.9, "out either side of the top of the year: {a0} {a1}");
+        assert!(w0 > 0.9 && w1 < 0.1 && c0 < 0.1 && c1 > 0.9, "out as the months warm through the same only before it ({w0} {w1}), and as they cool only after it ({c0} {c1})");
+        // its first and last days out, on its place's months and on land four degrees colder
+        let days = |cold: f32| -> (usize, usize) {
+            let out: Vec<usize> = (0..365).filter(|&d| hc.across([12.0, 11.0], day(1, 1.0 + d as f32), cold) > 0.5).collect();
+            (out[0], out[out.len() - 1])
+        };
+        let ((a, b), (c, d)) = (days(0.0), days(4.0));
+        assert!(c > a + 7 && d > b + 7, "later at either end on the colder land: from day {a} to {b}, and {c} to {d}");
+        let manaus = cat.place("Manaus").unwrap();
+        let level = Place { temperature: [28.0; 12], ..manaus.clone() };
+        assert!((0..24).all(|h| level.across([20.0, 20.0], h as f32 / 24.0, 0.0) == 0.0), "none where each month is as warm as the next");
+        assert!((0..24).all(|h| (0.3..0.4).contains(&manaus.across([20.0, 20.0], h as f32 / 24.0, 0.0))), "some where the year swings 0.9 °C either way");
+        // the row's own words
+        let row = |b: &str| Catalogue::read(&STANDARD.replace("blooms = { warm = 12, cool = 11 }", b));
+        assert!(row("blooms = { warm = 12, cool = 11 }").is_ok());
+        assert!(row("blooms = { warm = 12, cool = 11, peak = 14 }").is_err() && row("blooms = { warm = 12 }").is_err());
     }
 
     /// A flower or a plant that comes out as the rains come (`Blooms::RainsCome`) is out as its

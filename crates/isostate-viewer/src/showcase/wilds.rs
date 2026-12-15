@@ -1534,7 +1534,7 @@ mod tests {
     /// to the next slot (`under_at`); and with no plant of the woods' floor grows none.
     #[test]
     fn coalbrookdale_grows_hazel_and_holly_under_its_trees_where_they_are_of_the_woods_floor() {
-        use crate::living::{habit, on_the_woods_floor, Grows, STANDARD};
+        use crate::living::{habit, on_the_woods_floor, STANDARD};
         let look = crate::look::Look::standard();
         let (_, fair, g) = standard();
         let cat = Catalogue::read(&on_the_woods_floor(STANDARD, &["hazel", "holly"])).unwrap();
