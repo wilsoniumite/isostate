@@ -1336,3 +1336,8 @@ Faults found since 19 November 2026 that wait for a round of mending, one to a l
 - The dense simplex alone still fails the three 1900 one-good programmes (lp::solve rescues them via the sparse one); battery-final.txt (from night/g-matter-lu, 2026-12-15)
 - The sweep comparison folders merged-game-f6-m and merged-landfall-f6-m predate today's main: 1024 and 1025 facts differ with no core change; sweep-game.txt (from night/g-matter-lu, 2026-12-15)
 - On area 22, main's own decades were all wrong, 1750 included (NotOptimal); history-lp-base-area22.txt (from night/g-matter-lu, 2026-12-15)
+- The opening card of a game saved by 0.3 or 0.4 says the years played out 'a little differently' when its seat town is now another town (game.rs resumed_note; old-save-goes-on.png) (from night/g-release-050-prep, 2026-12-15)
+- The start page lists a 0.4 save like any other, with no word that its planet will be made again (start_page.rs; start-page-old-save.png) (from night/g-release-050-prep, 2026-12-15)
+- A scripted run that says it keeps nothing still writes whats-new.txt into the saves folder (seen in tmp saves-old after --script runs) (from night/g-release-050-prep, 2026-12-15)
+- The kept planet's file name includes the crate version (globeland::planet_name), so every version raise makes every helper's and the gate's planets again: the settled sweep took 35 min, against about 1 min with planets kept (from night/g-release-050-prep, 2026-12-15)
+- tests/options.rs a_measuring_tool_does_its_work... runs out its 600 s patience while planet 7 is made on a loaded machine (viewer-tests.log) (from night/g-release-050-prep, 2026-12-15)
