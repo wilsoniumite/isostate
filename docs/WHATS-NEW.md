@@ -8,7 +8,7 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **One planet on every system.** A planet's number makes the same world on Windows and Linux, to the last digit. Every planet is new ground, with new first towns. A game on it can still differ a little between machines.
 
-**A new region on planet 7.** The first game's region is now a dry plain at 21° N. Two thirds of its land is arid, and industry comes slowly.
+**A new region on planet 7.** The first game's region is now a long coast at 21° N. The planet's climate map calls it mostly arid. The ground is still drawn green, and the economy does not read the climate yet: both come later.
 
 **Follow a train.** Click a train, an animal, a boat or a cart to follow it. The view holds it in the middle as it goes. A right click lets go.
 
@@ -22,7 +22,7 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **Frame times.** Started with --measure, the game times its frames on your machine. It writes the times to the notes folder.
 
-**Saves from 0.4.** A game saved by 0.3 or 0.4 goes on, on its planet made anew. Its towns, their names and its years come out differently. The first time, it waits about a minute while the planet is made. Begin a new game to play on the lowland.
+**Saves from 0.4.** A game saved by 0.3 or 0.4 goes on, on its planet made anew. Its towns, their names and its years come out differently. The first time, it waits a minute or more while the planet is made. Begin a new game to play on the lowland.
 
 ## 0.4.2
 
