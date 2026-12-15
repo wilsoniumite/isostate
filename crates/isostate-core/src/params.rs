@@ -484,6 +484,12 @@ pub struct Params {
     /// and in the experimental rules; see docs/rules/ports.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub ports: crate::ports::PortParams,
+    /// Goods made together: a card may make several goods, a co-product's
+    /// price may fall to nought, and what the merchants refuse of it is thrown
+    /// away where it was made (off by default, and in the game; see
+    /// docs/rules/joint.md).
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub joint: crate::joint::JointParams,
 }
 
 /// The plain numbers fixed when the island is made: those that size the run
@@ -628,6 +634,7 @@ pub const RULES: &[RuleSaid] = &[
     said::<crate::firms::FirmsParams>("firms"),
     said::<crate::rail_course::WaysParams>("ways"),
     said::<crate::ports::PortParams>("ports"),
+    said::<crate::joint::JointParams>("joint"),
 ];
 
 /// The rule listed under `name`, a field of `Params`.
@@ -957,6 +964,8 @@ pub fn default_params() -> Params {
         ways: crate::rail_course::WaysParams::game(),
         // ports (docs/rules/ports.md): off, and in the experimental rules
         ports: crate::ports::PortParams::default(),
+        // joint (docs/rules/joint.md): off, and its game() is off
+        joint: crate::joint::JointParams::game(),
     }
 }
 

@@ -649,6 +649,10 @@ pub struct Month<'a> {
     pub cart_in: &'a [f64],
     pub cart_out: &'a [f64],
     pub rev: &'a [f64],
+    /// What a run of each works fetched at the town's price: the sum over its
+    /// outputs of the yield times the price (joint, docs/rules/joint.md: times
+    /// the merchants' take, of a works with several outputs).
+    pub at_price: &'a [f64],
     /// The hired managers' share of each works' profit (None without families).
     pub cut: Option<&'a [f64]>,
     pub a: &'a Mat,
@@ -995,7 +999,8 @@ pub fn note_month(st: &mut State, C: &Content, P: &Params, m: &Month) {
         for s in 0..NS {
             let r = &ml[(t * NS + s) * ML..][..ML];
             let (out, hands, cart) = (r[0], r[1], r[2]);
-            let value = crate::econ::sector_revenue(C, s, t, p) * out;
+            // (joint, docs/rules/joint.md: of what the merchants took)
+            let value = crate::joint::sector_revenue(st, C, s, t, p) * out;
             let wages = m.w[t] * hands;
             let mut inputs = 0.0;
             for (c, &g) in land_goods.iter().enumerate() {
@@ -1068,8 +1073,8 @@ pub fn note_month(st: &mut State, C: &Content, P: &Params, m: &Month) {
                 }
             }
         }
-        // the runs' revenue at the town's price
-        let value = m.q[i] * crate::content::revenue(&C.method_outputs[me], |g| p[(t, g)]);
+        // the runs' revenue at the town's price (as the month reckoned it)
+        let value = m.q[i] * m.at_price[i];
         let k = (t * M + me) * KM;
         a.methods[k + M_OUT] += m.q[i];
         a.methods[k + M_VALUE] += value;

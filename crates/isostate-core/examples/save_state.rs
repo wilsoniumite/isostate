@@ -508,6 +508,8 @@ macro_rules! state_parts {
                 ground: Default::default(),
                 // linked (docs/rules/measures.md): carried across as the roads are
                 linked: Default::default(),
+                // joint (docs/rules/joint.md): carried across as the roads are
+                joint: Default::default(),
                 // city (docs/rules/city.md): carried across as the roads are
                 city: Default::default(),
                 // ages (docs/rules/ages.md): carried across as the roads are
@@ -666,6 +668,7 @@ fn get_sim(bytes: &[u8], rules: Rules, seed: u64, families: usize, carry: &State
     st.uses = carry.uses.clone();
     st.ground = carry.ground.clone();
     st.linked = carry.linked.clone();
+    st.joint = carry.joint.clone();
     st.ages = carry.ages.clone();
     st.purse = carry.purse.clone();
     st.tf = carry.tf.clone();

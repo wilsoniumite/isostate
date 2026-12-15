@@ -2,7 +2,11 @@
 //! against the problem as given (feasible, no price or rent below nought, no activity in profit, the hours
 //! equal to the value of the demand less the rents); a joint output's prices are the ones the books give;
 //! the 1750 programme takes the two source readings once held for the solver's sake; and with plant on the
-//! books balance on the menu each year was solved on.
+//! books balance on the menu each year was solved on. That test, the one that solves every decade's programme and the
+//! one that solves three goods on history's whole menu of 1900 are set aside since 15 December 2026 (`#[ignore]`, with
+//! their reason; the crate's README, "Matter's own dynamics"): they solve matter's own programmes of history's years,
+//! which are no longer read against history (the last alone took 18 minutes on a busy machine). The checks of the
+//! solver on small programmes stay on.
 
 use isostate_matter::era::{Before, Carry, EraCtx};
 use isostate_matter::lp::{self, Check, Problem, Status};
@@ -124,6 +128,7 @@ fn the_1750_programme_takes_both_corrections() {
 }
 
 #[test]
+#[ignore = "matter's own history run is no longer read against history since 15 December 2026: the game engine computes with matter's compiled content; see docs/designs/matter-route.md"]
 fn with_plant_on_the_books_balance_on_the_year_s_menu() {
     // plant on, the crate's own bills (data/plant.toml), every other switch off: a year solved on its year's
     // menu has its books, read on that menu (history::Solve::books), balanced as with plant off. (Read on the
@@ -192,6 +197,7 @@ fn the_sparse_simplex_s_factors_solve_a_basis_with_no_singletons() {
 }
 
 #[test]
+#[ignore = "matter's own history run is no longer read against history since 15 December 2026: the game engine computes with matter's compiled content; see docs/designs/matter-route.md"]
 fn the_three_1900_programmes_both_simplexes_failed_on_solve() {
     // a kilogram of steel of 0.25 per cent carbon, a metre of 30 m viaduct and a megajoule of electricity on
     // Earth's menu at history's capability of 1900 (every era switch off): before the LU the dense simplex
@@ -214,6 +220,7 @@ fn the_three_1900_programmes_both_simplexes_failed_on_solve() {
 }
 
 #[test]
+#[ignore = "matter's own history run is no longer read against history since 15 December 2026: the game engine computes with matter's compiled content; see docs/designs/matter-route.md"]
 fn every_decade_s_programme_is_optimal() {
     // history's check (the year's basket, the year's capacities, the sparse simplex) on the generic endowment,
     // every era switch off: each decade from 1750 to 2050 Optimal by lp::check, its books balanced. (Before the

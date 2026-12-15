@@ -161,6 +161,10 @@ pub fn ceiling(st: &State, P: &Params, C: &Content, g: usize) -> f64 {
 
 /// Good `g`'s price floor.
 pub fn floor(st: &State, P: &Params, C: &Content, g: usize) -> f64 {
+    // joint (docs/rules/joint.md): a good made together has none to speak of
+    if crate::joint::made_together(st, g) {
+        return crate::joint::FLOOR * C.base_price[g];
+    }
     if !P.longrun.enabled {
         return P.price_floor * C.base_price[g];
     }

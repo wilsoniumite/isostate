@@ -10,6 +10,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **Rungs.** Under experimental rules, a town learns each machine one rung at a time. A town's card shows each machine's ladder and its next rung. The ideas plate draws each ladder as a stair.
 
+**Whole tasks.** Under experimental rules, machines at coal pits take whole tasks. As they take the hauling, the minding and overseeing it needed go too. A pit needs fewer hands for its coal.
+
 ## 0.5.0
 
 **Lowland.** The land has coastal plains, deltas and valleys filled by their rivers. High ranges are fewer and lower, with less snow. Experimental rules no longer change the planet.

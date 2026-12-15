@@ -293,16 +293,17 @@ pub(crate) fn outputs_card(C: &Content, outputs: &[(usize, f64)]) -> BTreeMap<St
 }
 
 /// Refused, not run wrong: a game is not made from a content in which any
-/// method or sector has more than one output, since the market for goods made
-/// together is not built yet (docs/designs/core-interfaces.md, interface 2,
-/// step 5). Read by every way a game is made (`tree::files`).
+/// method or sector has more than one output while the market for goods made
+/// together is off (`joint.enabled`, docs/rules/joint.md; under it
+/// `joint::check_content` is read instead). Read by every way a game is made
+/// (`tree::files`).
 pub fn one_output_each(C: &Content) -> Result<(), String> {
     let cards = (0..C.NS).map(|s| ("sector", &C.sector_name[s], &C.sector_outputs[s])).chain((0..C.M).map(|m| ("method", &C.method_name[m], &C.method_outputs[m])));
     for (kind, name, outs) in cards {
         if outs.len() > 1 {
             let goods: Vec<&str> = outs.iter().map(|&(g, _)| C.good_name[g].as_str()).collect();
             return Err(format!(
-                "content: the {kind} {name:?} makes {}, and a game is not made from a content in which a {kind} makes more than one good: the market for goods made together is not built yet (docs/designs/core-interfaces.md, interface 2, step 5)",
+                "content: the {kind} {name:?} makes {}, and a game is not made from a content in which a {kind} makes more than one good while the market for goods made together is off: joint.enabled turns it on (docs/rules/joint.md; docs/designs/core-interfaces.md, interface 2)",
                 goods.join(" and ")
             ));
         }

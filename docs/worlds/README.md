@@ -61,7 +61,11 @@ sectors exactly, and the limits of a long run.
   the line shaft, clockwork automata and the difference and analytical engines.
 - [still.md](still.md): the region of 1750 with nothing that comes by ideas or
   the calendar; the agrarian world's base.
+- [matter.md](matter.md): today's goods, sectors and methods as the matter
+  model writes them for 1750, compiled into the core's keys.
 - The agrarian world: not begun.
+- [joint](../rules/joint.md), "The trial": the game with the gasworks' coke un-netted and mutton from the
+  pasture, played under the rule for goods made together (`joint.enabled`), which it turns on.
 
 [long-runs.md](long-runs.md) holds the thousand-year runs, and
 [for-the-core.md](for-the-core.md) what the worlds ask of the core.

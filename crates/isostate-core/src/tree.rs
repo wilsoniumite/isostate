@@ -900,8 +900,13 @@ pub fn files(P: &Params, mut C: Content) -> Result<Content, String> {
     // husbandry's line, only under its switch (docs/rules/machines.md)
     crate::machines::lay(P, &mut C)?;
     // a method or a sector that makes two goods waits for their market, and a
-    // sector works a field the world makes
-    crate::content::one_output_each(&C)?;
+    // sector works a field the world makes; under joint (docs/rules/joint.md)
+    // only a pit or a quarry that makes two goods waits
+    if P.joint.enabled {
+        crate::joint::check_content(&C)?;
+    } else {
+        crate::content::one_output_each(&C)?;
+    }
     crate::world::fields_made(&C)?;
     Ok(C)
 }

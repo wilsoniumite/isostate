@@ -100,6 +100,21 @@ pub const SET: &[Line] = &[
         wiki: "Port",
         page: "docs/rules/ports.md",
     },
+    // (in since 15 December 2026: as hauling machines take a part of a place's
+    // hauling, the tending and judging that served it go with them, at the
+    // collieries' theta read from Britain's pits and 0 elsewhere. Measured
+    // when it landed, it harms no check on either start, under the game's
+    // rules or these, and costs no processor time; and it is the general form
+    // that later places' theta will need. Refused without tasks.enabled,
+    // which the game's rules have on.)
+    Line {
+        name: "tasks.whole",
+        value: "true",
+        label: "Whole tasks",
+        says: "Machines at coal pits take whole tasks, freeing minders and overseers.",
+        wiki: "Longwall mining",
+        page: "docs/rules/tasks.md",
+    },
 ];
 
 /// `P` with the experimental rules laid on it, each line set as `--set` sets
