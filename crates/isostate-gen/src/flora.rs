@@ -1708,7 +1708,7 @@ pub fn plant(green: &mut Greenery, site: &Site, pl: &Plant, pal: &Palette) {
             let kapok = *f.samauma_kapok;
             for i in 0..SAMAUMA_LIMBS {
                 let a = t + i as f32 * std::f32::consts::TAU / SAMAUMA_LIMBS as f32 + 0.25 * (i % 2) as f32;
-                let (out, side) = (Vec3::new(a.cos(), 0.0, a.sin()), Vec3::new(-a.sin(), 0.0, a.cos()));
+                let (out, side) = heading(a);
                 let reach = (0.055 + 0.024 * (pl.tint * 3.7 + i as f32 * 0.43).fract()) * s;
                 let end = top + out * reach + Vec3::Y * 0.014 * s;
                 green.evergreen.beam(top - Vec3::Y * 0.004 * s, end, 0.0042 * s, shade(bark, 0.95));
@@ -1784,7 +1784,7 @@ pub fn plant(green: &mut Greenery, site: &Site, pl: &Plant, pal: &Palette) {
             let rise = [0.9f32, 0.35, -0.15, 0.6, 0.1, -0.35];
             for i in 0..BURITI_LEAVES {
                 let a = t + i as f32 * 2.399_963;
-                let (out, across) = (Vec3::new(a.cos(), 0.0, a.sin()), Vec3::new(-a.sin(), 0.0, a.cos()));
+                let (out, across) = heading(a);
                 let (sr, cr) = rise[i % rise.len()].sin_cos();
                 let dir = out * cr + Vec3::Y * sr;
                 let end = top + dir * 0.022 * s;
@@ -1794,7 +1794,7 @@ pub fn plant(green: &mut Greenery, site: &Site, pl: &Plant, pal: &Palette) {
             // the dead leaves, hanging against the stem
             for i in 0..2 {
                 let a = t + 1.0 + i as f32 * std::f32::consts::PI;
-                let (out, across) = (Vec3::new(a.cos(), 0.0, a.sin()), Vec3::new(-a.sin(), 0.0, a.cos()));
+                let (out, across) = heading(a);
                 let dir = (out * 0.3 - Vec3::Y).normalize();
                 let end = top - Vec3::Y * 0.002 * s + dir * 0.012 * s;
                 b.beam(top - Vec3::Y * 0.002 * s, end, 0.0018 * s, *f.buriti_dead);
@@ -1828,7 +1828,7 @@ pub fn plant(green: &mut Greenery, site: &Site, pl: &Plant, pal: &Palette) {
             let c = var(*f.acai, 3.9);
             for i in 0..ACAI_LEAVES {
                 let a = t + i as f32 * std::f32::consts::TAU / ACAI_LEAVES as f32 + 0.2 * (i % 2) as f32;
-                let (out, side) = (Vec3::new(a.cos(), 0.0, a.sin()), Vec3::new(-a.sin(), 0.0, a.cos()));
+                let (out, side) = heading(a);
                 // its midrib up and out, then arching down
                 let mid = head + out * 0.014 * s + Vec3::Y * 0.008 * s;
                 let tip = head + out * 0.026 * s - Vec3::Y * 0.004 * s;
@@ -1930,7 +1930,7 @@ pub fn plant(green: &mut Greenery, site: &Site, pl: &Plant, pal: &Palette) {
             let stems = 3 + (pl.tint * 5.0) as usize % 2;
             for i in 0..stems {
                 let a = t + i as f32 * std::f32::consts::TAU / stems as f32 + 0.5 * ((pl.tint * 7.0 + i as f32 * 0.37).fract() - 0.5);
-                let (out, side) = (Vec3::new(a.cos(), 0.0, a.sin()), Vec3::new(-a.sin(), 0.0, a.cos()));
+                let (out, side) = heading(a);
                 let high = (0.024 + 0.008 * (pl.tint * 3.0 + i as f32 * 0.61).fract()) * s;
                 let top = p + out * (0.008 + 0.004 * (i % 2) as f32) * s + Vec3::Y * high;
                 green.evergreen.beam(p + out * 0.0015 * s - Vec3::Y * 0.001 * s, top, 0.0026 * s, shade(bark, 0.94 + 0.06 * (i % 2) as f32));
@@ -2055,7 +2055,7 @@ pub fn plant(green: &mut Greenery, site: &Site, pl: &Plant, pal: &Palette) {
             let n = 3 + (pl.tint * 3.0) as usize % 2;
             for i in 0..n {
                 let a = t + i as f32 * std::f32::consts::TAU / n as f32 + 0.35 * ((pl.tint * 11.0 + i as f32 * 0.43).fract() - 0.5);
-                let (out, side) = (Vec3::new(a.cos(), 0.0, a.sin()), Vec3::new(-a.sin(), 0.0, a.cos()));
+                let (out, side) = heading(a);
                 let knee = fork + out * 0.008 * s + Vec3::Y * 0.01 * s;
                 let end = knee + out * 0.008 * s + side * 0.003 * s + Vec3::Y * 0.01 * s;
                 green.evergreen.beam(fork - Vec3::Y * 0.003 * s, knee, 0.0032 * s, shade(bark, 0.96));
@@ -2138,7 +2138,7 @@ pub fn plant(green: &mut Greenery, site: &Site, pl: &Plant, pal: &Palette) {
             let n = 3 + (pl.tint * 7.0) as usize % 2;
             for i in 0..n {
                 let a = t + i as f32 * std::f32::consts::TAU / n as f32 + 0.4 * ((pl.tint * 9.0 + i as f32 * 0.37).fract() - 0.5);
-                let (out, side) = (Vec3::new(a.cos(), 0.0, a.sin()), Vec3::new(-a.sin(), 0.0, a.cos()));
+                let (out, side) = heading(a);
                 let bend = if i % 2 == 0 { 1.0 } else { -1.0 };
                 let knee = fork + out * 0.014 * s + Vec3::Y * 0.011 * s;
                 let end = knee + out * 0.013 * s + side * 0.004 * bend * s + Vec3::Y * 0.011 * s;
@@ -2732,13 +2732,8 @@ pub fn plant(green: &mut Greenery, site: &Site, pl: &Plant, pal: &Palette) {
             // a spray of five leaves from `at`, the middle one out along `a`, `step` apart, rising
             // by `rise` to their middles
             let spray = |b: &mut MeshBuf, at: Vec3, a: f32, step: f32, rise: f32, k: Rgba| {
-                for j in 0..5 {
-                    let d = a + step * (j as f32 - 2.0);
-                    let (out, side) = (Vec3::new(d.cos(), 0.0, d.sin()), Vec3::new(-d.sin(), 0.0, d.cos()));
-                    let mid = at + (out * 0.0032 + Vec3::Y * (0.0006 + rise)) * s;
-                    let tip = at + (out * 0.0066 + Vec3::Y * (1.4 * rise - 0.0016)) * s;
-                    frond(b, at, mid, tip, side * 0.0014 * s, 0.85, shade(k, 0.94 + 0.04 * (j % 3) as f32), 1.04);
-                }
+                let leaves = (0..5).map(|j| (a + step * (j as f32 - 2.0), shade(k, 0.94 + 0.04 * (j % 3) as f32)));
+                leaf_fan(b, at, leaves, [0.0032, 0.0006 + rise], [0.0066, 1.4 * rise - 0.0016], [0.0014, 0.85], s);
             };
             for (tier, (h, reach)) in [(0.42, 0.011), (0.57, 0.0095), (0.72, 0.008), (0.86, 0.006)].into_iter().enumerate() {
                 for i in 0..3 {
@@ -2761,7 +2756,7 @@ pub fn plant(green: &mut Greenery, site: &Site, pl: &Plant, pal: &Palette) {
             let n = 7 + (pl.tint * 9.0) as usize % 3;
             for i in 0..n {
                 let a = t + i as f32 * 2.4;
-                let (out, side) = (Vec3::new(a.cos(), 0.0, a.sin()), Vec3::new(-a.sin(), 0.0, a.cos()));
+                let (out, side) = heading(a);
                 let o = (i % 3) as f32 / 2.0;
                 let foot = p + out * 0.001 * s;
                 let top = foot + (out * (0.002 + 0.004 * o) + Vec3::Y * (0.017 - 0.005 * o)) * s;
@@ -2774,7 +2769,7 @@ pub fn plant(green: &mut Greenery, site: &Site, pl: &Plant, pal: &Palette) {
             let red = *f.heliconia_flowers;
             for j in 0..3 {
                 let a = t + 1.2 + j as f32 * std::f32::consts::TAU / 3.0;
-                let (out, side) = (Vec3::new(a.cos(), 0.0, a.sin()), Vec3::new(-a.sin(), 0.0, a.cos()));
+                let (out, side) = heading(a);
                 let foot = p + (out * 0.003 + Vec3::Y * 0.009) * s;
                 let top = foot + (out * 0.001 + Vec3::Y * 0.007) * s;
                 green.blossom.beam(foot - Vec3::Y * 0.002 * s, top, 0.0018 * s, shade(red, 0.8));
@@ -2796,19 +2791,14 @@ pub fn plant(green: &mut Greenery, site: &Site, pl: &Plant, pal: &Palette) {
             let c = var(*f.grove_bamboo, 5.7);
             // a fan of `m` narrow leaves from `at`, the middle one out along `a`, `step` apart,
             // drooping to their tips (no narrower at their feet than the far view draws)
-            let fan = |b: &mut MeshBuf, at: Vec3, a: f32, m: usize, step: f32, k: Rgba| {
-                for j in 0..m {
-                    let d = a + step * (j as f32 - 0.5 * (m - 1) as f32);
-                    let (o, side) = (Vec3::new(d.cos(), 0.0, d.sin()), Vec3::new(-d.sin(), 0.0, d.cos()));
-                    let mid = at + (o * 0.0032 + Vec3::Y * 0.0003) * s;
-                    let tip = at + (o * 0.0064 - Vec3::Y * 0.0018) * s;
-                    frond(b, at, mid, tip, side * 0.0014 * s, 0.95, shade(k, 0.94 + 0.04 * (j % 3) as f32), 1.04);
-                }
+            let sprays = |b: &mut MeshBuf, at: Vec3, a: f32, m: usize, step: f32, k: Rgba| {
+                let leaves = (0..m).map(|j| (a + step * (j as f32 - 0.5 * (m - 1) as f32), shade(k, 0.94 + 0.04 * (j % 3) as f32)));
+                leaf_fan(b, at, leaves, [0.0032, 0.0003], [0.0064, -0.0018], [0.0014, 0.95], s);
             };
             let n = 5 + (pl.tint * 11.0) as usize % 3;
             for i in 0..n {
                 let a = t + i as f32 * 2.4;
-                let (out, side) = (Vec3::new(a.cos(), 0.0, a.sin()), Vec3::new(-a.sin(), 0.0, a.cos()));
+                let (out, side) = heading(a);
                 let r = if i == 0 { 0.0 } else { 0.006 + 0.004 * (i % 3) as f32 };
                 let foot = p + out * r * s;
                 let high = GROVE_BAMBOO_TOP - 0.008 * (i % 3) as f32;
@@ -2823,9 +2813,9 @@ pub fn plant(green: &mut Greenery, site: &Site, pl: &Plant, pal: &Palette) {
                 for j in 0..6 {
                     let at = mid + (top - mid) * (0.05 + 0.18 * j as f32);
                     let sgn = if j % 2 == 0 { 1.0 } else { -1.0 };
-                    fan(&mut green.evergreen, at + side * sgn * 0.001 * s, a + sgn * std::f32::consts::FRAC_PI_2, 4, 0.5, shade(k, 0.95 + 0.02 * j as f32));
+                    sprays(&mut green.evergreen, at + side * sgn * 0.001 * s, a + sgn * std::f32::consts::FRAC_PI_2, 4, 0.5, shade(k, 0.95 + 0.02 * j as f32));
                 }
-                fan(&mut green.evergreen, nod, a, 5, std::f32::consts::TAU / 5.0, shade(k, 1.05));
+                sprays(&mut green.evergreen, nod, a, 5, std::f32::consts::TAU / 5.0, shade(k, 1.05));
             }
         }
         Form::DwarfBamboo => {
@@ -2844,13 +2834,8 @@ pub fn plant(green: &mut Greenery, site: &Site, pl: &Plant, pal: &Palette) {
                 let k = shade(c, 0.92 + 0.05 * (i % 3) as f32);
                 green.evergreen.beam(foot + Vec3::Y * 0.001 * s, top, 0.0018 * s, shade(k, 0.88));
                 let m = 4 + i % 2;
-                for j in 0..m {
-                    let d = a + 0.3 + j as f32 * std::f32::consts::TAU / m as f32;
-                    let (o, side) = (Vec3::new(d.cos(), 0.0, d.sin()), Vec3::new(-d.sin(), 0.0, d.cos()));
-                    let mid = top + (o * 0.0028 + Vec3::Y * 0.0004) * s;
-                    let tip = top + (o * 0.0056 - Vec3::Y * 0.0012) * s;
-                    frond(&mut green.evergreen, top, mid, tip, side * 0.0013 * s, 0.95, shade(k, 0.96 + 0.04 * (j % 2) as f32), 1.04);
-                }
+                let leaves = (0..m).map(|j| (a + 0.3 + j as f32 * std::f32::consts::TAU / m as f32, shade(k, 0.96 + 0.04 * (j % 2) as f32)));
+                leaf_fan(&mut green.evergreen, top, leaves, [0.0028, 0.0004], [0.0056, -0.0012], [0.0013, 0.95], s);
             }
         }
         Form::Reed => {
@@ -2878,8 +2863,8 @@ pub fn plant(green: &mut Greenery, site: &Site, pl: &Plant, pal: &Palette) {
             let n = 13 + (pl.tint * 7.0) as usize % 3;
             for i in 0..n {
                 let a = t + i as f32 * 2.4;
-                let (out, side) = (Vec3::new(a.cos(), 0.0, a.sin()), Vec3::new(-a.sin(), 0.0, a.cos()));
-                let r = REED_PATCH * ((i as f32 + 0.5) / n as f32).sqrt();
+                let (out, side) = heading(a);
+                let r = REED_PATCH * sunflower(i, n);
                 let foot = p + out * r * s;
                 let high = 0.03 - 0.008 * r / REED_PATCH + 0.003 * (pl.tint * 7.0 + i as f32 * 0.37).fract();
                 let slant = out * 0.05 + lean * 0.07;
@@ -2968,7 +2953,7 @@ pub fn plant(green: &mut Greenery, site: &Site, pl: &Plant, pal: &Palette) {
             let n = 14 + (pl.tint * 7.0) as usize % 3;
             for i in 0..n {
                 let a = t + i as f32 * 2.4;
-                let (out, side) = (Vec3::new(a.cos(), 0.0, a.sin()), Vec3::new(-a.sin(), 0.0, a.cos()));
+                let (out, side) = heading(a);
                 let o = (i % 3) as f32 / 2.0;
                 let foot = crown + out * 0.0012 * s;
                 let mid = foot + (out * (0.0022 + 0.0018 * o) + Vec3::Y * (0.0058 - 0.0016 * o)) * s;
@@ -3005,8 +2990,8 @@ pub fn plant(green: &mut Greenery, site: &Site, pl: &Plant, pal: &Palette) {
             let n = 13 + (pl.tint * 7.0) as usize % 3;
             for i in 0..n {
                 let a = t + i as f32 * 2.4;
-                let (out, side) = (Vec3::new(a.cos(), 0.0, a.sin()), Vec3::new(-a.sin(), 0.0, a.cos()));
-                let r = GLASSWORT_PATCH * ((i as f32 + 0.5) / n as f32).sqrt();
+                let (out, side) = heading(a);
+                let r = GLASSWORT_PATCH * sunflower(i, n);
                 let foot = p + out * r * s;
                 let high = (0.0032 - 0.001 * r / GLASSWORT_PATCH + 0.0005 * (pl.tint * 7.0 + i as f32 * 0.37).fract()) * s;
                 let k = 0.92 + 0.05 * (i % 3) as f32;
@@ -3061,7 +3046,7 @@ pub fn plant(green: &mut Greenery, site: &Site, pl: &Plant, pal: &Palette) {
             for i in 0..n {
                 let a = t + i as f32 * 2.4;
                 let out = Vec3::new(a.cos(), 0.0, a.sin());
-                let r = ((i as f32 + 0.5) / n as f32).sqrt();
+                let r = sunflower(i, n);
                 let foot = p + out * 0.0012 * r * s + Vec3::Y * 0.0003 * s;
                 let high = (0.0064 - 0.0012 * r + 0.0007 * (pl.tint * 7.0 + i as f32 * 0.37).fract()) * s;
                 let tip = foot + out * (0.0004 + 0.001 * r) * s + Vec3::Y * high;
@@ -3264,6 +3249,29 @@ fn two_sided(b: &mut crate::mesh::MeshBuf, q: [Vec3; 4], c: Rgba) {
 fn two_sided_tri(b: &mut crate::mesh::MeshBuf, t: [Vec3; 3], c: Rgba) {
     b.tri(t[0], t[1], t[2], c);
     b.tri(t[2], t[1], t[0], shade(c, 0.85));
+}
+
+/// The way out along the ground at the angle `a` from the x axis, and the way square to it.
+fn heading(a: f32) -> (Vec3, Vec3) {
+    (Vec3::new(a.cos(), 0.0, a.sin()), Vec3::new(-a.sin(), 0.0, a.cos()))
+}
+
+/// How far out the `i`th of `n` stands over a round patch, as a share of the patch's reach, so
+/// that they stand as thickly at its edge as at its middle (each `2.4` radians round from the
+/// last, as the sunflower's seeds).
+fn sunflower(i: usize, n: usize) -> f32 {
+    ((i as f32 + 0.5) / n as f32).sqrt()
+}
+
+/// A fan of fronds from `at` (`frond`), one out along each of `leaves`' angles in its colour: its
+/// middle `[out, up]` from `at`, its tip `[out, up]`, `[w, narrow]` its width either side and
+/// at its foot, at the plant's size `s` (the treelet's sprays, the bamboos' leaves).
+fn leaf_fan(b: &mut crate::mesh::MeshBuf, at: Vec3, leaves: impl Iterator<Item = (f32, Rgba)>, mid: [f32; 2], tip: [f32; 2], [w, narrow]: [f32; 2], s: f32) {
+    for (d, k) in leaves {
+        let (o, side) = heading(d);
+        let (m, t) = (at + (o * mid[0] + Vec3::Y * mid[1]) * s, at + (o * tip[0] + Vec3::Y * tip[1]) * s);
+        frond(b, at, m, t, side * w * s, narrow, k, 1.04);
+    }
 }
 
 /// A fern's frond seen from both sides: from its foot, `narrow` of its width there, out to its

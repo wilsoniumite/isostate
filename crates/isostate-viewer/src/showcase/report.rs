@@ -102,10 +102,7 @@ fn months(out: &mut String, cat: &Catalogue, p: &Place) {
     let kept = cat.living_kept(&c);
     let mut deep: Vec<(f32, Vec<&str>)> = Vec::new();
     for (_, q) in cat.plants.iter().enumerate().filter(|&(i, q)| q.roots != Leafing::STORE && kept.iter().any(|k| k[i] > 0.0)) {
-        match deep.iter_mut().find(|d| d.0 == q.roots) {
-            Some(d) => d.1.push(&q.name),
-            None => deep.push((q.roots, vec![&q.name])),
-        }
+        crate::living::entry(&mut deep, q.roots, Vec::new).push(&q.name);
     }
     deep.sort_by(|a, b| a.0.total_cmp(&b.0));
     for (roots, names) in deep {
