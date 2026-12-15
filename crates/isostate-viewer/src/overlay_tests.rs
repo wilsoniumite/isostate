@@ -350,7 +350,7 @@ fn made_here_shares_a_crop_by_its_ground_and_takes_a_pit_as_it_is() {
     let w = wash_year(&r, 1, Overlay::Made, 1, None);
     assert_eq!(&tint(&w, 1)[..3], &rgb(BLANK));
     assert_eq!(w.legend.title, "Where coal was made in 1751");
-    assert_eq!(said(&r, 1, 3, Overlay::Made, 1, None).unwrap(), "Made here: about 5 of coal in the year, at the pit head.");
+    assert_eq!(said(&r, 1, 3, Overlay::Made, 1, None).unwrap(), "Output: about 5 of coal in the year, at the pit head.");
     // a good of the works goes over each town's own ground, here its middle
     let mut works = strip_years(2);
     works.holds.sectors.clear();

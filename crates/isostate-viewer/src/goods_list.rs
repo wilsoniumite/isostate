@@ -77,6 +77,17 @@ fn game_lines() -> &'static (Vec<SectionLine>, Vec<GroupLine>) {
     })
 }
 
+/// Whether `name` is a goods group's or a section's name or label, of the
+/// game's key or of the made-up goods' where they are on (a `--view`'s
+/// `open:GROUP` and `open:SECTION`).
+pub fn known_group(name: &str) -> bool {
+    let is = |n: &str, l: &str| n.eq_ignore_ascii_case(name) || l.eq_ignore_ascii_case(name);
+    let (sections, groups) = game_lines();
+    groups.iter().any(|g| is(&g.name, &g.label))
+        || sections.iter().any(|s| is(&s.name, &s.label))
+        || fixture_path().and_then(|p| std::fs::read_to_string(p).ok()).and_then(|t| toml::from_str::<FixtureFile>(&t).ok()).is_some_and(|f| f.group.iter().any(|g| is(&g.name, &g.label)) || f.section.iter().any(|s| is(&s.name, &s.label)))
+}
+
 /// A unit's mass in kilograms by the good's name, as the game's content says it.
 fn unit_kg(name: &str) -> Option<f64> {
     static UNITS: std::sync::OnceLock<Vec<(String, Option<f64>)>> = std::sync::OnceLock::new();
@@ -628,7 +639,7 @@ pub const NAME_SIZE: f32 = 14.0;
 pub const DEEP_SIZE: f32 = 14.0;
 pub const FIGURE_SIZE: f32 = 13.0;
 /// The triangles of change and of opening, drawn (the type has none).
-pub const MARK: f32 = 9.0;
+pub const MARK: f32 = 10.0;
 
 /// A section's line: click to fold or open it.
 #[derive(Component)]
@@ -682,18 +693,20 @@ fn mark(p: &mut ChildSpawnerCommands, cx: &Ctx, up: Option<bool>, size: f32, col
     p.spawn(crate::icons::icon(h, size, colour));
 }
 
-/// The Price, Output and Unmet of a line, each with its tooltip.
-fn figures(p: &mut ChildSpawnerCommands, cx: &Ctx, chain: Option<&gg::Chain>, fig: Option<(&Figures, &Towns)>, tips: (Option<TipBody>, Option<TipBody>, Option<TipBody>), colour: Color) {
+/// The Price, Output and Unmet of a line, each with its tooltip, named for a
+/// script by the line's label and the column ("Clay wares unmet").
+#[allow(clippy::too_many_arguments)]
+fn figures(p: &mut ChildSpawnerCommands, cx: &Ctx, line: &str, chain: Option<&gg::Chain>, fig: Option<(&Figures, &Towns)>, tips: (Option<TipBody>, Option<TipBody>, Option<TipBody>), colour: Color) {
     let (price_tip, out_tip, unmet_tip) = tips;
     let ch = chain.and_then(|c| price_change(cx, c));
     let cell = |p: &mut ChildSpawnerCommands, w: f32, tip: Option<TipBody>, label: &str, body: &dyn Fn(&mut ChildSpawnerCommands)| {
         let mut e = p.spawn((Node { width: Val::Px(w), flex_shrink: 0.0, justify_content: JustifyContent::FlexEnd, align_items: AlignItems::Center, column_gap: Val::Px(2.0), ..default() }, Interaction::default()));
         if let Some(t) = tip {
-            e.insert(Tip::new(label.to_string(), t));
+            e.insert(Tip::new(format!("{line} {label}"), t));
         }
         e.with_children(|c| body(c));
     };
-    cell(p, PRICE_W, price_tip, "Price", &|c| {
+    cell(p, PRICE_W, price_tip, "price", &|c| {
         if let Some((up, s)) = ch.and_then(change) {
             if up.is_some() {
                 mark(c, cx, up, MARK, colour);
@@ -705,10 +718,10 @@ fn figures(p: &mut ChildSpawnerCommands, cx: &Ctx, chain: Option<&gg::Chain>, fi
         Some((f, _)) => (money_short(f.output), unmet_words(f.unmet_share())),
         None => (String::new(), String::new()),
     };
-    cell(p, OUTPUT_W, out_tip, "Output", &|c| {
+    cell(p, OUTPUT_W, out_tip, "output", &|c| {
         c.spawn((text(cx.f, &out, FIGURE_SIZE, colour), TextLayout::default().with_no_wrap()));
     });
-    cell(p, UNMET_W, unmet_tip, "Unmet", &|c| {
+    cell(p, UNMET_W, unmet_tip, "unmet", &|c| {
         c.spawn((text(cx.f, &unmet, FIGURE_SIZE, colour), TextLayout::default().with_no_wrap()));
     });
 }
@@ -786,7 +799,10 @@ fn tips_of(cx: &Ctx, label: &str, chain: Option<&gg::Chain>, goods: &[usize], fi
         }
         let mut t = TipBody::term(g, "output", Some(money_short(f.output)), rows);
         t.term = format!("Output in {}", year_label(cx, kf));
-        t.links.retain(|l| !matches!(l.0, Link::Wiki(_)));
+        // (the glossary's output is a firm's, in units: this is a value)
+        t.says = g.pieces(&format!("The value of what the firms and farms made in {}, at their towns' prices.", year_label(cx, kf)), Some("output"));
+        // (its links are the list's: the glossary's output leads to a firm's capacity and revenue)
+        t.links.clear();
         for key in ["own_use", "constant_prices"] {
             if let Some(x) = g.get(key) {
                 t.links.push((Link::Term(key.into()), x.name.clone()));
@@ -877,19 +893,20 @@ pub fn draw(p: &mut ChildSpawnerCommands, cx: &Ctx, folds: &Folds, open: Option<
                     tip.term = sec.label.clone();
                     p.spawn((row_node(0), Interaction::default(), FocusPolicy::Block, RowHover { open: false }, SectionRow(s))).with_children(|r| {
                         name(r, cx, &sec.label, 0, Some(open), None, Some(section_colour(key, s)), Some(tip));
-                        figures(r, cx, chain, fig, tips, INK);
+                        figures(r, cx, &sec.label, chain, fig, tips, INK);
                     });
                 }
                 Line::Group(gr) => {
                     let group = &key.groups[gr];
                     let opened = folds.groups.contains(&gr);
-                    let n = group.goods.iter().filter(|&&gd| listed[gd] == Listed::Yes).count();
+                    // (every good it holds: those with no output yet are named under it when it is open)
+                    let n = group.goods.iter().filter(|&&gd| listed[gd] != Listed::No).count();
                     let fig = y.map(|y| (&y.groups[gr], &y.group_towns[gr]));
                     let chain = Some(&cx.prices.ix.groups[gr]);
                     let tips = tips_of(cx, &group.label, chain, &group.goods, fig, y, kf);
                     p.spawn((row_node(1), BackgroundColor(if opened { PAPER_2 } else { Color::NONE }), Interaction::default(), FocusPolicy::Block, RowHover { open: opened }, GroupRow(gr))).with_children(|r| {
                         name(r, cx, &group.label, 1, Some(opened), Some(n), None, Some(group_tip(cx, gr)));
-                        figures(r, cx, chain, fig, tips, INK);
+                        figures(r, cx, &group.label, chain, fig, tips, INK);
                     });
                 }
                 Line::Good(gd, depth) => {
@@ -907,7 +924,7 @@ pub fn draw(p: &mut ChildSpawnerCommands, cx: &Ctx, folds: &Folds, open: Option<
                         if no_output {
                             r.spawn((text(cx.f, "No output yet", FIGURE_SIZE, MUTED), TextLayout::default().with_no_wrap()));
                         } else {
-                            figures(r, cx, chain, fig, tips, INK);
+                            figures(r, cx, &label, chain, fig, tips, INK);
                         }
                     });
                     if is_open {
@@ -916,7 +933,7 @@ pub fn draw(p: &mut ChildSpawnerCommands, cx: &Ctx, folds: &Folds, open: Option<
                     }
                 }
                 Line::Rest(_, n) => {
-                    p.spawn((row_node(2), Node { padding: UiRect::left(Val::Px(PAD + INDENT * 2.0)), ..default() })).with_children(|r| {
+                    p.spawn(Node { padding: UiRect::new(Val::Px(PAD + INDENT * 2.0), Val::Px(PAD), Val::Px(2.0), Val::Px(2.0)), ..row_node(2) }).with_children(|r| {
                         r.spawn((text(cx.f, &format!("and {n} with no output yet"), 12.5, MUTED), TextLayout::default().with_no_wrap()));
                     });
                 }
@@ -1042,6 +1059,36 @@ mod tests {
         let cs: Vec<[f32; 4]> = (0..k.groups.len()).map(|gr| group_colour(k, gr).to_srgba().to_f32_array()).collect();
         for w in cs.windows(2) {
             assert_ne!(w[0], w[1]);
+        }
+    }
+
+    /// Every line the list can draw, drawn: at 30 goods and at the made-up
+    /// 300, every section and group open and each good opened in turn, so a
+    /// node that Bevy refuses (a component twice) fails here and not on screen.
+    #[test]
+    fn every_line_of_the_list_draws() {
+        let c = isostate_core::tree::game_content_at(isostate_core::tree::GAME_STAGE);
+        let mut r = replay::made_up(1, 2, 2, vec![0; 4], vec![0; 4], vec![0; 4], vec![-1; 4], &[0], None);
+        r.header.goods = c.good_name.iter().zip(&c.good_label).map(|(n, l)| Good { name: n.clone(), label: l.clone(), weight: None, price: None, begins: None }).collect();
+        r.goods = Book::of_goods(&r.header.goods, &[], &[], r.ny);
+        let fixture = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/goods300.toml")).unwrap();
+        let three_hundred = made_up(&r, &fixture).unwrap();
+        for book in [&r.goods, &three_hundred] {
+            let prices = prices(book, &r);
+            let f = Handle::<Font>::default();
+            let cx = Ctx { f: &f, icons: None, r: &r, book, k: 0, by_month: None, prices: &prices };
+            let key = &book.key;
+            for s in 0..key.sections.len() {
+                let folds = Folds { shut: vec![], last: Some(s), groups: (0..key.groups.len()).collect() };
+                for open in std::iter::once(None).chain((0..book.names.len()).filter(|&g| key.section_of(g) == s).map(Some)) {
+                    let mut world = World::new();
+                    world.commands().spawn(Node::default()).with_children(|p| {
+                        draw(p, &cx, &folds, open, &mut |_, _| {});
+                    });
+                    world.flush();
+                    assert!(world.entities().len() > 10, "{} goods, section {s}: nothing drawn", book.names.len());
+                }
+            }
         }
     }
 }

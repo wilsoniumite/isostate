@@ -172,8 +172,9 @@ pub enum MarketsShow {
 }
 
 /// Whether a word of a `--view` says what the Markets panel shows: "island",
-/// "open:GOOD" for the goods with one good's history open, or "open:GROUP" for
-/// the goods with a goods group open (by its name or its label, "open:iron_steel");
+/// "open:GOOD" for the goods with one good's history open, "open:GROUP" for
+/// the goods with a goods group open (by its name or its label, "open:iron_steel"),
+/// or "open:SECTION" for a section opened (where the list starts shut);
 /// either may end in ":months" for the panel month by month ("island:months",
 /// "open:coal:months").
 pub fn markets_word(word: &str) -> bool {
@@ -191,22 +192,29 @@ impl UiState {
             None => (w.as_str(), false),
         };
         let book = &r.goods;
-        let mut folds = self.goods_folds.clone();
+        // (a view sets the list as it asks, whatever the view before it opened)
+        let mut folds = crate::goods_list::Folds::default();
         let (show, good) = match w.strip_prefix("open:") {
             Some(g) => {
                 let good = (0..book.names.len()).find(|&i| book.names[i].eq_ignore_ascii_case(g) || book.labels[i].eq_ignore_ascii_case(g));
                 // a good opens its group (if it has company) and itself; a group, itself
                 let group = book.key.groups.iter().position(|x| x.name.eq_ignore_ascii_case(g) || x.label.eq_ignore_ascii_case(g));
-                match (good, group) {
-                    (Some(i), _) => {
+                let section = book.key.sections.iter().position(|x| x.name.eq_ignore_ascii_case(g) || x.label.eq_ignore_ascii_case(g));
+                match (good, group, section) {
+                    (Some(i), _, _) => {
                         folds.show(&book.key, book.key.group_of[i]);
                         (MarketsShow::Prices, Some(i))
                     }
-                    (None, Some(gr)) => {
+                    (None, Some(gr), _) => {
                         folds.show(&book.key, gr);
                         (MarketsShow::Prices, None)
                     }
-                    (None, None) => (MarketsShow::Prices, None),
+                    // a section, opened alone
+                    (None, None, Some(s)) => {
+                        folds.last = Some(s);
+                        (MarketsShow::Prices, None)
+                    }
+                    (None, None, None) => (MarketsShow::Prices, None),
                 }
             }
             None => (MarketsShow::Island, self.good),

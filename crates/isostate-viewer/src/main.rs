@@ -381,7 +381,8 @@ Pictures and checks with no window:
                        the opening view. WORDS, in any order: a panel (family, holdings,
                        markets, news, hand, rules, families or none), a map view as for
                        --overlay, and island
-                       or open:GOOD for what the Markets panel shows (island:months and
+                       or open:GOOD or open:GROUP (a goods group, by its name or label)
+                       for what the Markets panel shows (island:months and
                        open:GOOD:months for its charts month by month)
   --shot PATH          a picture of the opening view
   --wait S             the longest a picture waits for the renderer's shaders (45; 120 with --shots)
@@ -1954,7 +1955,8 @@ fn refuse_map_views(args: &Args, complaint: impl Fn(&str) -> Option<String>) {
     let opened = |w: &String| {
         let lower = w.to_ascii_lowercase();
         let end = if lower.ends_with(":months") { w.len() - ":months".len() } else { w.len() };
-        lower[..end].starts_with("open:").then(|| format!("price:{}", &w["open:".len()..end]))
+        // (a goods group, "open:iron_steel", is no good to price, and is not asked about)
+        lower[..end].strip_prefix("open:").filter(|name| !goods_list::known_group(name)).map(|_| format!("price:{}", &w["open:".len()..end]))
     };
     let words = args.overlay.iter().map(|w| ("--overlay", w.clone()))
         .chain(args.views.iter().filter_map(|v| v.overlay.as_ref().map(|w| ("--view", w.clone()))))
