@@ -45,6 +45,18 @@ pub const KEYS: &[(&str, &str, i32)] = &[
     ("rotary", "a well drilled by a turning bit, its cuttings washed up by mud", 1901),
     // matter-draught's: an engine that moves on road and field (data/draught.toml)
     ("traction_engine", "the steam traction engine on road and field, and ploughing by steam with a cable", 1859),
+    // matter-warmth's: the hearths of a home, each from the year data/warmth.toml reads for it in Britain (tests/warmth.rs
+    // holds the two equal); written only under p.era.warmth
+    ("hearth_grate", "an iron grate in a home's fire, which burns coal", 1678),
+    ("hearth_rumford", "Rumford's fireplace: a narrowed throat and splayed sides", 1796),
+    ("hearth_range", "a closed kitchen range", 1799),
+    ("hearth_stove", "a closed cast-iron stove in a home", 1838),
+    ("hearth_central", "central heating: a boiler and radiators", 1855),
+    ("hearth_gas_cooker", "a gas cooker", 1880),
+    ("hearth_gas_fire", "a radiant gas fire", 1881),
+    ("hearth_electric_cooker", "an electric cooker", 1905),
+    ("hearth_electric_fire", "an electric fire", 1913),
+    ("hearth_condensing", "a boiler of today, condensing its flue gas", 2005),
 ];
 
 #[derive(Clone, Debug)]

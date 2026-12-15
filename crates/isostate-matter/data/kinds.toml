@@ -804,7 +804,7 @@ fallback = { haul = 0.1, tend = 0.8, clerk = 0.03, judge = 0.07 }
 
 [[kind]]
 name = "household"
-classes = ["needs", "warmth", "light"]
+classes = ["needs", "warmth", "light", "hearth"]
 neighbour = "shops and trades"
 flag = "schedule"
 note = "a home's shelter, table and wares, its warmth and its light"

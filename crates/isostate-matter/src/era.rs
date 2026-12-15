@@ -10,8 +10,9 @@
 //!   hand pass), `tasks` (machines take tasks by the game's rule; it implies `hand`), `plant` (plant as
 //!   goods with a life), `carting` (carting from the pit, pipelines), `back` (carriage's journey back),
 //!   `reach` (how deep a shaft and a well go in each era) and `drilling` (wells drilled by the methods of
-//!   their time). And `r`, the rate of interest on plant, 0.06, the core's `rail_hurdle`: passed in here
-//!   and written nowhere else.
+//!   their time); `warmth` (a home's hearths, warmth's level from the winter, firewood: warmth.rs, with
+//!   `warmth_end` for the ends of its estimates). And `r`, the rate of interest on plant, 0.06, the core's
+//!   `rail_hurdle`: passed in here and written nowhere else.
 //! - **`EraCtx`**, what every pass is given: the year (or the step), the capability, the world's data,
 //!   the menu's principles, the switches, the decade before's prices, rents and activities (`Before`),
 //!   and the carry's state. At a step, and at a run's first decade, a first pricing of the same year
@@ -25,7 +26,8 @@
 //!   `labour` or `plant`, so that the recursion, the programme and the books all see one number.
 //! - **`build`**, called once at the end of `principles::extend`, after `needs::write`: the rows written
 //!   at build time, each only when its switch is on, in this order: carting's (`carting::build`: leads,
-//!   pipelines and the journey back, under carting or back), drilling's (`drilling::build`), farms' (`farms::build`), then plant's
+//!   pipelines and the journey back, under carting or back), drilling's (`drilling::build`), warmth's
+//!   (`warmth::build`), farms' (`farms::build`), then plant's
 //!   (`plant::build`, last, so that it sees every row it may charge). Stage 3's goods are written after
 //!   it, by `inventions::extend`, so no build-time row can name an invention.
 //! - **The carry** (`Carry`), threaded through `history::run_with`: before each decade's solve its
@@ -86,6 +88,12 @@ pub struct EraSettings {
     /// offered. On, it turns tasks and hand on too. Read only inside the tasks pass (labour.rs), so with
     /// tasks off it does nothing. The world's frontier: history's rulers are averages that lagged it
     pub rungs: bool,
+    /// a home's warmth and cooking on its own hearth, warmth's level read from the winter, and firewood's numbers
+    /// (warmth.rs, data/warmth.toml): written at build time, and warmth's demand read in `history::solve_year`
+    pub warmth: bool,
+    /// which value warmth.rs runs each estimate of data/warmth.toml at: -1 the end of its range that burns least
+    /// fuel, 0 the value it is run at (the default), 1 the end that burns most; read by warmth.rs alone
+    pub warmth_end: f64,
     /// farm size and machines that come whole: tillage by each size of holding, by its horses, its own steam set
     /// or a contractor's (farms.rs); written at build time only
     pub farms: bool,
@@ -96,7 +104,7 @@ pub struct EraSettings {
 
 impl Default for EraSettings {
     fn default() -> EraSettings {
-        EraSettings { hand: false, tasks: false, plant: false, carting: false, back: false, reach: false, drilling: false, tending: false, rungs: false, farms: false, r: 0.06 }
+        EraSettings { hand: false, tasks: false, plant: false, carting: false, back: false, reach: false, drilling: false, tending: false, rungs: false, warmth: false, warmth_end: 0.0, farms: false, r: 0.06 }
     }
 }
 
@@ -125,6 +133,8 @@ impl EraSettings {
                     self.hand = true;
                 }
             }
+            "warmth" => self.warmth = on,
+            "warmth_end" => self.warmth_end = v,
             "farms" => self.farms = on,
             "r" => self.r = v,
             _ => return Err(format!("no setting p.era.{name}")),
@@ -150,12 +160,13 @@ impl EraSettings {
 
     /// Does `build` write anything?
     pub fn builds(&self) -> bool {
-        self.plant || self.carting || self.back || self.drilling || self.farms
+        self.plant || self.carting || self.back || self.drilling || self.warmth || self.farms
     }
 
     /// The same switches for what is written at build time (a menu built with these serves a run with those).
     pub fn builds_as(&self, o: &EraSettings) -> bool {
         self.plant == o.plant && self.carting == o.carting && self.back == o.back && self.drilling == o.drilling && self.farms == o.farms
+            && self.warmth == o.warmth && (!self.warmth || self.warmth_end == o.warmth_end)
     }
 
     /// Any switch on at all?
@@ -259,7 +270,7 @@ pub fn menu_at<'m>(m: &'m Menu, cx: &EraCtx) -> Cow<'m, Menu> {
     Cow::Owned(y)
 }
 
-/// The rows written at build time, each only when its switch is on: carting's, drilling's, farms', then plant's.
+/// The rows written at build time, each only when its switch is on: carting's, drilling's, warmth's, farms', then plant's.
 /// Called once, at the end of `principles::extend`; stage 3's goods are written after it.
 pub fn build(c: &mut Ctx) {
     let s = c.s().era.clone();
@@ -271,6 +282,10 @@ pub fn build(c: &mut Ctx) {
     }
     if s.drilling {
         crate::drilling::build(c);
+    }
+    // the hearths before plant's, so that plant sees them
+    if s.warmth {
+        crate::warmth::build(c);
     }
     if s.farms {
         crate::farms::build(c);

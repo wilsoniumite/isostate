@@ -42,6 +42,7 @@ named, kept so that anyone can see what the reuse rested on and look again.
 | DFT | Department for Transport, road freight statistics, table RFS0125, <https://www.gov.uk/government/statistical-data-sets/rfs01-goods-lifted-and-distance-hauled> | Open Government Licence v3.0: reuse with the source named. |
 | BOOK | Books and reports out of copyright (archive.org, Project Gutenberg, Wikisource, Grace's Guide), each named under its table below | Out of copyright where they were published. The Internet Archive does not vouch for the status of what it holds and leaves the use to the reader (<https://help.archive.org/help/rights/>). |
 | WEB | Other public pages of makers, museums and public agencies, each named under its table below | Single facts, cited with the page. |
+| EIA | Reports of the U.S. Energy Information Administration, each named under its table below (never its historical series of energy, which gives two of the rulers: `data/rulers.toml`, eia-us-1635-1945) | Works of the United States government, in the public domain; read on 15 December 2026 through the Internet Archive's copy of the EIA's pages. |
 
 ## What was not read
 
@@ -129,6 +130,26 @@ repeated here: the mark's code and the row name them.
 - The natural history of Cornwall, <https://archive.org/details/naturalhistoryc00borl>
 
 ### deposits.toml
+
+Read on 15 December 2026 for the coals, the iron ores and the types of the 1993 grade-tonnage data (`docs/designs/matter-deposits.md`, its second half):
+
+- USGS: P. Averitt, Coal resources of the United States, January 1, 1974, U.S. Geological Survey Bulletin 1412 (1975): the summary table, p. 36 (by rank), p. 37 (by thickness of overburden), table 9 (the world's original coal in the ground, 16,620 billion short tons) and its factors of heat by rank, <https://pubs.usgs.gov/bul/1412/report.pdf>
+- USGS: P. Averitt, Coal resources of the United States, January 1, 1967, U.S. Geological Survey Bulletin 1275 (1969), the earlier edition, read as a check (pp. 7, 21, 34-37, table 8), <https://pubs.usgs.gov/bul/1275/report.pdf>
+- USGS: V. E. Swanson and others, Collection, chemical analysis, and evaluation of coal samples in 1975, U.S. Geological Survey Open-File Report 76-468 (1976), table 4A (moisture and ash by rank, as received), <https://pubs.usgs.gov/of/1976/0468/report.pdf>
+- USGS: Iron-ore resources of the United States including Alaska and Puerto Rico, 1955, U.S. Geological Survey Bulletin 1082-C, pp. 71-78 (the bedded ores: the taconite's 27 per cent iron, the Birmingham district, the Lake Superior ranges' depths) and the table of resources (the siderite of Ohio and the Appalachians), <https://pubs.usgs.gov/bul/1082c/report.pdf>
+- USGS: Mineral deposit models, U.S. Geological Survey Bulletin 1693 (Cox and Singer, editors, 1986), HTML edition: the descriptive models of Superior Fe (34a), oolitic ironstones (34f), Bushveld Fe-Ti-V (3), podiform chromite (8a, 8b), Kuroko massive sulfide (28a), and the grade and tonnage models of porphyry Cu (figures 51 and 52), major and minor podiform chromite (figures 24 and 25), Superior and Algoma Fe and oolitic ironstones, <https://pubs.usgs.gov/bul/b1693/html/>
+- USGS: D. A. Singer, D. L. Mosier and W. D. Menzie, Digital grade and tonnage data for 50 types of mineral deposits, U.S. Geological Survey Open-File Report 93-280 (1993), as the snapshot `data/open/ofr93_280.csv` holds it (its matched sets' median tonnage and chief grade), <https://pubs.usgs.gov/of/1993/ofr-93-0280/of93-0280.pdf>
+- Opened and not used: Wikipedia's "Sub-bituminous coal" and "Lignite" (read 15 December 2026), which do not say whether sub-bituminous coal is counted as brown coal; Bulletin 1082-C gives no depth for the taconite as a type and no typical deposit; the grade-tonnage medians of oolitic ironstones are in figures the HTML edition does not hold. Not opened: the Royal Commissions on coal of 1871 and 1905, and the Mineral Commodity Summaries' world resources of iron ore.
+
+Read on 15 December 2026 for oil and gas (`oil field`, `natural gas field`; `docs/designs/matter-deposits.md`):
+
+- BOOK: J. F. Carll, The geology of the oil regions of Warren, Venango, Clarion and Butler counties, Second Geological Survey of Pennsylvania, report of progress III (1880), pp. 256, 421-426 (the Drake well's 70 feet, the gravel pits of 1877, the first wells' little water), the text at <https://distantreader.org/stacks/trust/uc2/uc2_ark+=13960=t6f18tt4g.txt>
+- WP: "Fredonia Gas Light Company" (William Hart's well of 1821, about 27 feet), <https://en.wikipedia.org/wiki/Fredonia_Gas_Light_Company>; beside it, not a witness, the AAPG's abstract by G. and E. Lash (2014), which quotes the Fredonia Censor's 27 feet and dates the well 1825, <https://www.searchanddiscovery.com/abstracts/html/2014/90189ace/abstracts/1837977.html>
+- USGS: U.S. Geological Survey World Petroleum Assessment 2000, description and results, Digital Data Series 60, executive summary and table ES-1 (the world's oil and gas, produced, reserves, reserve growth and undiscovered), <https://pubs.usgs.gov/dds/dds-060/chaps/ES.pdf>
+- EIA: International Energy Outlook 2008, "Defining the limits of oil production" (conventional crude oil and lease condensate initially in place, about 9 trillion barrels; the recovery factor engineers cite), <http://web.archive.org/web/2009/http://www.eia.doe.gov/oiaf/ieo/oilproduction.html>
+- Opened and not used: Carll's report gives no figure for the first wells' water; USGS Circular 1118 (1995)'s pages give undiscovered oil and gas only, so no split by depth of what was there before working; no open source opened gives oil or gas by depth counting produced and remaining, a recovery factor for gas, a part offshore, or a typical field's size.
+
+Read on 11 and 14 December 2026:
 
 - A preliminary deposit model for lithium brines, U.S. Geological Survey Open-File Report 2013-1006, <https://pubs.usgs.gov/of/2013/1006/OF13-1006.pdf>
 - Analyses of lignites and associated rocks from the Fort Union region, North Dakota and Montana, <https://pubs.usgs.gov/of/1989/0285/report.pdf>
