@@ -20,15 +20,16 @@ mix toward the rulers? Nothing here changes any code. The game reads nothing of 
   cent in 1900 and 34 per cent in 1950.
 - **The hand check.** Laying the United States' own pace of finding on the generic region, a square kilometre for a
   square kilometre, coal's share of energy (mended's eight switches on) would be about 0.68 in 1870 (now 0.09) and
-  0.40 to 0.45 in 1900 (now 0.08). In 1950 it would not bind: oil is plentiful by then in history as in matter.
+  0.40 to 0.45 in 1900 (now 0.08). In 1950 it would not bind at history's own rate of drawing: oil is plentiful by then in history
+  as in matter.
   But that is history's pace imposed: a schedule. If the programme buys its own search at the hours it costs, finding
   adds at most a tenth to crude's price and the mix barely moves.
 - **So a discovery rule priced in hours cannot carry the mix.** What held oil back in history was not the work of
   searching. At a driller's pay of 1880, crude sold for 13 to 15 hours a barrel in 1870 and four to five in 1900,
-  five to seventeen times what matter says it costs to draw; a GJ of crude cost five times a GJ of coal at the mine in 1900. That was a
-  rent on a small known flow, and the flow was small because, before geology and seismic, the search was worse
-  than random and the largest fields were found seventy years late. Three other things are missing that matter more
-  than knowledge: energy a head (a quarter of history's, so any oil weighs four times as much), the generic
+  five to seventeen times what matter says it costs to draw, and a GJ of crude cost five times a GJ of coal at the
+  mine in 1900. That was a rent on a small known flow; the sources read point to why it stayed small: before geology
+  and seismic the search was worse than random, and the largest fields were found seventy years late. Three things
+  are missing that weigh more than knowledge: energy a head (a quarter of history's, so any oil weighs four times as much), the generic
   endowment's evenness (the world's mean oil and gas on every square kilometre: every region a United States), and
   crude's price.
 - **My view.** Do not build a discovery rule next. Make the generic endowment lumpy first, and take up energy a head;
