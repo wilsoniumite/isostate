@@ -729,6 +729,334 @@ pub fn work_source(name: &str) -> Option<&'static str> {
     crate::rules::SHAFT_MAKERS.iter().chain(crate::draught::MAKERS.iter()).find(|m| m.0 == name).map(|m| m.1)
 }
 
+// ---------------------------------------------------------------- fuel at its heating value, and energy as history counts it
+//
+// docs/designs/matter-energy-count.md. `energy_by_source` above counts energy at its first conversion: what each furnace
+// delivers as heat. History counts every carrier at its energy content, and counts primary energy: the coal consumed whatever
+// its use, the firewood (charcoal's wood among it, never the charcoal), the food people eat and the feed working animals eat, the
+// water in the mill race, electricity from water, wind, sun and the atom (Warde 2007, pp. 17-18, 22, 55, 58, 62; the EIA's table of
+// 1635 to 1945, pp. 2-3; the energy rulers of data/rulers.toml say what was read). What follows counts both ways from one
+// decade's activities: the fuel burnt, row by row, at its heating value (`fuel_by_source`), and the fuel drawn from nature with
+// food, fodder, water, wind and primary electricity (`energy_as_history`), which is what the rulers are set against.
+
+/// A good's heating value, MJ a kilogram: `energy::burn`'s lower value, from the good's heat of combustion where the compound
+/// tables give one (`energy::lhv_thermo`) and from Dulong's formula on its atoms otherwise, as `rules::furnace_rows` reckons it
+/// for the furnaces (tests/energy_count.rs holds the two equal on every furnace).
+pub fn heating_value(d: &Data, m: &Menu, g: usize) -> f64 {
+    use crate::menu::{Form, Kind};
+    use crate::thermo::Sp;
+    let lhv_t = match &m.goods[g].kind {
+        Kind::Compound(ci) => crate::energy::lhv_thermo(d, Sp::C(*ci)),
+        Kind::Mix(c) if c.len() == 1 && c[0].1 == Form::Metal => crate::energy::lhv_thermo(d, Sp::E(c[0].0)),
+        Kind::Mix(c) if c.len() == 1 => d.cp.canonical(c[0].0, c[0].1.role()).and_then(|ci| crate::energy::lhv_thermo(d, Sp::C(ci))),
+        _ => None,
+    };
+    crate::energy::burn(d, &m.goods[g].atoms, lhv_t).lhv
+}
+
+/// The source a fuel is counted as, by a part of its good's name (as `energy_by_source` names the furnaces' fuels, with ethane,
+/// propane and beeswax named too): coal (the coals, coke, kerogen), wood and peat (with tallow, beeswax and whale oil, the fuels of
+/// the old lamps), carbon as the chosen maker of carbon says (`carbon_from_wood`), gas, oil, hydrogen, or other fuel.
+pub fn fuel_source(name: &str, carbon_from_wood: bool) -> &'static str {
+    let fuel = name.to_lowercase();
+    if fuel.contains("coal") || fuel.contains("anthracite") || fuel.contains("lignite") || fuel.contains("coke") || fuel.contains("kerogen") {
+        "coal"
+    } else if fuel.contains("wood") || fuel.contains("peat") || fuel.contains("tallow") || fuel.contains("beeswax") || fuel.contains("oil (whale") || fuel == "whale oil" {
+        "wood and peat"
+    } else if fuel == "carbon" || fuel.starts_with("c ") || fuel.starts_with("charcoal") {
+        if carbon_from_wood || fuel.starts_with("charcoal") { "wood and peat" } else { "coal" }
+    } else if fuel.contains("ch4") || fuel.contains("methane") || fuel.contains("gas") || fuel.contains("c3h8") || fuel.contains("ethane") || fuel.contains("propane")
+        || fuel == "c2h6"
+    {
+        "gas"
+    } else if fuel.contains("c8h18") || fuel.contains("c12h26") || fuel.contains("c16h34") || fuel.contains("c30h62") || fuel.contains("oil") {
+        "oil"
+    } else if fuel.contains("hydrogen") || fuel == "h" {
+        "hydrogen"
+    } else {
+        "other fuel"
+    }
+}
+
+/// The goods burnt as fuel: whatever a furnace's `burn ...` row burns (`rules::is_fuel`'s goods: wood, peat, the coals, kerogen,
+/// crude oil, the gases and the light hydrocarbons, carbon, hydrogen, CO), the fuel of a lamp's flame (tallow, beeswax, whale oil,
+/// paraffin, gas: the first input of a row of class `light` that is not electricity), and the lumps of charcoal and coke the
+/// blast furnace takes (what a row of class `fuel` makes).
+pub fn fuel_goods(m: &Menu) -> Vec<bool> {
+    let mut f = vec![false; m.goods.len()];
+    for r in &m.rows {
+        if r.class == "furnace" && r.name.starts_with("burn ") {
+            if let Some(i) = r.ins.iter().find(|i| !m.goods[i.0].is_free()) {
+                f[i.0] = true;
+            }
+        } else if r.class == "light" {
+            if let Some(i) = r.ins.first().filter(|i| !m.goods[i.0].is_energy()) {
+                f[i.0] = true;
+            }
+        } else if r.class == "fuel" {
+            for o in &r.outs {
+                f[o.0] = true;
+            }
+        }
+    }
+    f
+}
+
+/// The primary fuels, drawn from nature: the fuel minerals (minerals.csv's organic minerals and fuel gases: wood, peat, the
+/// coals, kerogen, crude oil, methane, ethane, propane). Tallow, beeswax and whale oil come from animals and are left out as Warde
+/// leaves out lamp oil and candle wax (p. 21); hydrogen by electrolysis is made from electricity, carbon from graphite from a
+/// mineral no one burns.
+pub fn primary_fuels(d: &Data, m: &Menu) -> Vec<bool> {
+    m.goods.iter().map(|g| matches!(g.kind, crate::menu::Kind::Mineral(i) if d.mins.list[i].is_fuel())).collect()
+}
+
+/// Each good's key, by index.
+pub fn good_keys(m: &Menu) -> Vec<String> {
+    let mut k = vec![String::new(); m.goods.len()];
+    for (s, &i) in &m.index {
+        k[i] = s.clone();
+    }
+    k
+}
+
+/// The kind of row that burns the fuel it takes, by maker, or None for a row that does not burn one: the furnaces' `burn ...`
+/// rows ("furnaces"); the lamps' flames ("lamps", `machines::write_light`); the internal combustion engines ("engines", the rows
+/// that make `prod:work:ic`); carriage that takes a fuel (the aeroplanes, "carriage"); and the top layer's ways that give
+/// carriage, travel, a journey or electricity from a fuel (the motor bus and the cars, the airliners, the diesel lorry, the
+/// container ship, the combined-cycle gas station: "ways"). A later maker of rows that burn joins its list here. `key` is the
+/// row's main good's key (`good_keys`).
+pub fn burner(m: &Menu, r: usize, key: &str) -> Option<&'static str> {
+    let row = &m.rows[r];
+    match row.class {
+        "furnace" if row.name.starts_with("burn ") => Some("furnaces"),
+        "light" if row.ins.first().is_some_and(|i| !m.goods[i.0].is_energy()) => Some("lamps"),
+        "engine" if key == "prod:work:ic" => Some("engines"),
+        "carriage" => Some("carriage"),
+        "way" if key.starts_with("prod:carriage:") || key == "prod:svc:travel" || key == "prod:svc:journey" || key == "electricity" => Some("ways"),
+        _ => None,
+    }
+}
+
+/// What a row that takes a fuel and neither burns it nor makes a fuel of it makes of it, by its class: None for a class no list
+/// names (tests/energy_count.rs holds that no row on Earth's menu is one). Most is carbon or hydrogen taken to reduce an ore or an
+/// oxide; the blast furnace burns the part of its charcoal or coke beyond the iron's own carbon, and is counted here whole.
+pub fn material_use(class: &str, key: &str) -> Option<&'static str> {
+    Some(match class {
+        "smelt" | "reduce" | "distil" | "chlorinate" | "electrolysis" | "hydrogen" => "reducing ores and oxides",
+        "material" => "materials (iron, steel, plastics, carbon block, silicon)",
+        "salts" | "soda" | "cyanide" | "ammonia" | "explosive" | "cloth" => "chemicals, dyes and explosives",
+        "light" => "electric lamps' filaments",
+        "road" => "tar for roads",
+        "invention" => "inventions' making",
+        "way" if key == "prod:svc:laundry" => "soap for laundry",
+        _ => return None,
+    })
+}
+
+/// Fuel at its heating value in one decade, MJ a year (`fuel_by_source`).
+#[derive(Clone, Debug, Default)]
+pub struct FuelCount {
+    /// burnt, by source (`fuel_source`)
+    pub burnt: BTreeMap<&'static str, f64>,
+    /// burnt, by kind of row (`burner`)
+    pub burnt_by_kind: BTreeMap<&'static str, f64>,
+    /// taken as a material, by what it is taken for (`material_use`) and the fuel's source
+    pub material: BTreeMap<String, f64>,
+    /// taken and given by rows that make a fuel of a fuel (charcoal, coke, the refinery, purifying the gases, water gas)
+    pub converted_in: f64,
+    pub converted_out: f64,
+    /// the primary fuels drawn from nature (`primary_fuels`), by source
+    pub drawn: BTreeMap<&'static str, f64>,
+    /// fuel made by rows that take no fuel, of goods that are not primary fuels (tallow, beeswax, whale oil, hydrogen by
+    /// electrolysis, carbon from graphite), by good
+    pub made_otherwise: BTreeMap<String, f64>,
+    /// fuel made less fuel taken by rows, at the heating value: what final demand takes, or the decade's balance leaves short
+    /// or long. So drawn + made otherwise = burnt + material + lost in conversion + left + unnamed, by construction.
+    pub left: f64,
+    /// taken by rows no list names (`material_use` None): zero where the count is whole
+    pub unnamed: f64,
+}
+
+impl FuelCount {
+    pub fn burnt_total(&self) -> f64 {
+        self.burnt.values().sum()
+    }
+    pub fn drawn_total(&self) -> f64 {
+        self.drawn.values().sum()
+    }
+    pub fn material_total(&self) -> f64 {
+        self.material.values().sum()
+    }
+    /// Lost in making a fuel of a fuel: what the converting rows take less what they give, at the heating values.
+    pub fn lost_in_conversion(&self) -> f64 {
+        self.converted_in - self.converted_out
+    }
+}
+
+/// Fuel at its heating value (`heating_value`) in one decade, MJ a year: each row's activity times what it takes of each fuel
+/// good, counted as burnt where the row burns it (`burner`), as converted where the row makes a fuel of it, and as a material
+/// otherwise (`material_use`); and the primary fuels as the rows that take no fuel make them. Fuels are named by a part of their
+/// good's name (`fuel_source`), carbon as wood's where the chosen maker of carbon is the charcoal kiln. `d` gives the elements a
+/// heating value needs. Read on the menu as built, as `energy_by_source` is: with a pass of the year's menu on, the year's
+/// inputs differ a little.
+pub fn fuel_by_source(m: &Menu, d: &Data, p: &Prices, x: &[f64]) -> FuelCount {
+    let fuel = fuel_goods(m);
+    let primary = primary_fuels(d, m);
+    let keys = good_keys(m);
+    let carbon_from_wood = m.good("el:C").and_then(|c| p.best[c]).map(|r| m.rows[r].class == "charcoal").unwrap_or(false);
+    let lhv: Vec<f64> = (0..m.goods.len()).map(|g| if fuel[g] || primary[g] { heating_value(d, m, g) } else { 0.0 }).collect();
+    let src = |g: usize| fuel_source(&m.goods[g].name, carbon_from_wood);
+    let mut out = FuelCount::default();
+    let mut net = vec![0.0; m.goods.len()];
+    for (r, row) in m.rows.iter().enumerate() {
+        if x[r] <= 0.0 {
+            continue;
+        }
+        let takes = row.ins.iter().any(|i| fuel[i.0] || primary[i.0]);
+        let makes = row.outs.iter().any(|o| fuel[o.0] || primary[o.0]);
+        for &(g, q) in &row.outs {
+            if !(fuel[g] || primary[g]) {
+                continue;
+            }
+            let mj = q * x[r] * lhv[g];
+            net[g] += mj;
+            if takes {
+                out.converted_out += mj;
+            } else if primary[g] {
+                *out.drawn.entry(src(g)).or_insert(0.0) += mj;
+            } else {
+                *out.made_otherwise.entry(m.goods[g].name.clone()).or_insert(0.0) += mj;
+            }
+        }
+        if !takes {
+            continue;
+        }
+        let burns = burner(m, r, &keys[row.main]);
+        for &(g, q) in &row.ins {
+            if !(fuel[g] || primary[g]) {
+                continue;
+            }
+            let mj = q * x[r] * lhv[g];
+            net[g] -= mj;
+            if let Some(k) = burns {
+                *out.burnt.entry(src(g)).or_insert(0.0) += mj;
+                *out.burnt_by_kind.entry(k).or_insert(0.0) += mj;
+            } else if makes || row.class == "fuel" {
+                out.converted_in += mj;
+            } else if let Some(u) = material_use(row.class, &keys[row.main]) {
+                *out.material.entry(format!("{u}: {}", src(g))).or_insert(0.0) += mj;
+            } else {
+                out.unnamed += mj;
+            }
+        }
+    }
+    out.left = net.iter().sum();
+    out
+}
+
+/// Meadow hay's gross energy, Cals (kcal) a kilogram: H. P. Armsby, The Nutrition of Farm Animals (1917), Table 25, p. 228
+/// (timothy 4,518, mixed 4,393). The table does not say whether its kilogram is of dry matter or of hay as fed: it is taken here
+/// as matter's kilogram of hay as made (data/draught.toml).
+pub const HAY_KCAL_KG: f64 = 4433.0;
+/// A Mcal in MJ, and matter's wheat a kilogram in Mcal (living.rs's `write_food`: "3.4 Mcal a kilogram of wheat"; draught.toml:
+/// matter's wheat stands for the horse's oats).
+pub const MCAL_MJ: f64 = 4.184;
+pub const GRAIN_MCAL_KG: f64 = 3.4;
+
+/// Food and fodder in one decade: the food made for people (its unit is the Mcal), MJ; the horses' grain at matter's wheat's heat,
+/// MJ; and their hay, kg a year (the horse's draught and the horse gin, their keep from data/draught.toml).
+pub fn food_and_fodder(m: &Menu, x: &[f64]) -> (f64, f64, f64) {
+    use crate::draught;
+    let foods: Vec<usize> = ["prod:food:cereal", "prod:food:animal", "prod:food:kept"].iter().filter_map(|k| m.good(k)).collect();
+    let mut food_mcal = 0.0;
+    let (mut grain, mut hay) = (0.0, 0.0);
+    let t = draught::table();
+    let (_, _, _, g_d, h_d) = draught::horse(&t.horse_draught);
+    let (_, _, _, oats_share) = draught::fed(&t.horse_draught);
+    let k = 1.0 / (1.0 - oats_share);
+    let (_, _, _, g_g, h_g) = draught::horse(&t.horse_gin);
+    for (r, row) in m.rows.iter().enumerate() {
+        if x[r] <= 0.0 {
+            continue;
+        }
+        for &(g, q) in &row.outs {
+            if foods.contains(&g) {
+                food_mcal += q * x[r];
+            }
+        }
+        if row.name == draught::HORSE_DRAUGHT.0 {
+            grain += x[r] * g_d * k;
+            hay += x[r] * h_d * k;
+        } else if row.name == crate::rules::HORSE_GIN.0 {
+            grain += x[r] * g_g;
+            hay += x[r] * h_g;
+        }
+    }
+    (food_mcal * MCAL_MJ, grain * GRAIN_MCAL_KG * MCAL_MJ, hay)
+}
+
+/// Energy as history counts it in one decade (`energy_as_history`).
+#[derive(Clone, Debug, Default)]
+pub struct HistoryCount {
+    /// MJ a year by carrier: coal, wood and peat, oil, gas (the primary fuels drawn, at their heating value), food, fodder
+    /// (the horses' grain and hay at their heat), water and wind (what falls on the wheels and turbines and blows through the
+    /// sails, the input), primary electricity (water's, wind's and the sun's as the electricity, the atom's at three times it)
+    pub parts: BTreeMap<&'static str, f64>,
+    /// the horses' hay, kg a year (in `parts`' fodder at `HAY_KCAL_KG`)
+    pub hay_kg: f64,
+    pub fuel: FuelCount,
+}
+
+impl HistoryCount {
+    pub fn total(&self) -> f64 {
+        self.parts.values().sum()
+    }
+}
+
+/// Energy as history counts it (Warde 2007's carriers, data/rulers.toml's `energy_gj_ew`): primary energy at its energy content,
+/// never muscle's work, since the food and fodder behind it are counted. The fuels are the primary fuels drawn (`fuel_by_source`'s
+/// `drawn`), so coal taken for coke or iron and wood made into charcoal are counted once, as drawn. Water and wind are the input of
+/// the shaft makers that `work_source` names water or wind (the fall's tonne-metres and the sails' square metres times their
+/// energy, `energy::hydro_mj_per_unit` and `energy::wind_mj_per_m2_year`), and the top layer's stations that burn nothing are
+/// primary electricity as `energy_by_source` counts them.
+pub fn energy_as_history(m: &Menu, d: &Data, p: &Prices, x: &[f64]) -> HistoryCount {
+    let fuel = fuel_by_source(m, d, p, x);
+    let mut parts: BTreeMap<&'static str, f64> = BTreeMap::new();
+    for k in ["coal", "wood and peat", "oil", "gas"] {
+        parts.insert(k, fuel.drawn.get(k).copied().unwrap_or(0.0));
+    }
+    let (food, grain, hay) = food_and_fodder(m, x);
+    parts.insert("food", food);
+    parts.insert("fodder", grain + hay * HAY_KCAL_KG / 1000.0 * MCAL_MJ);
+    let (mut water, mut wind, mut elec) = (0.0, 0.0, 0.0);
+    let (fall, air) = (m.site_index.get("falling water").copied(), m.site_index.get("wind").copied());
+    for (r, row) in m.rows.iter().enumerate() {
+        if x[r] <= 0.0 {
+            continue;
+        }
+        let on = |s: Option<usize>| -> f64 { s.map(|s| row.sites.iter().filter(|q| q.0 == s).map(|q| q.1).sum::<f64>()).unwrap_or(0.0) * x[r] };
+        if row.class == "work" {
+            match work_source(&row.name) {
+                Some("water") => water += on(fall) * crate::energy::hydro_mj_per_unit(d),
+                Some("wind") => wind += on(air) * crate::energy::wind_mj_per_m2_year(d),
+                _ => {}
+            }
+        } else if row.class == "way" {
+            let n = row.name.as_str();
+            let out_e: f64 = row.outs.iter().filter(|o| m.goods[o.0].is_energy()).map(|o| o.1).sum::<f64>() * x[r];
+            if n.contains("nuclear") {
+                elec += 3.0 * out_e;
+            } else if n.contains("solar") || n.contains("wind") || n.contains("hydroelectric") {
+                elec += out_e;
+            }
+        }
+    }
+    parts.insert("water", water);
+    parts.insert("wind", wind);
+    parts.insert("primary electricity", elec);
+    HistoryCount { parts, hay_kg: hay, fuel }
+}
+
 /// The products whose material the run reads each decade: (key, what it is).
 pub const MATRIX: [(&str, &str); 24] = [
     ("prod:column:10", "a column 10 m"),
