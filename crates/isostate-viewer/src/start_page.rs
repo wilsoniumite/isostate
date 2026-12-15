@@ -1384,6 +1384,9 @@ struct MoreWord(bool);
 /// The parts of the page whose heights decide how tall the list of saved games may be.
 #[derive(Component, Clone, Copy, PartialEq)]
 enum Fits {
+    Page,
+    Field,
+    Setting,
     Title,
     GoOn,
     Foot,
@@ -1393,18 +1396,38 @@ enum Fits {
 /// More is open, so that the foot stays on the screen and the list scrolls.
 /// (A flex layout would do it, if a height shrunk by the flex could be shared
 /// out again: in Bevy's it cannot, so the room is worked out here.)
-fn fit(page: Res<Page>, cams: Query<&Camera>, parts: Query<(&Fits, &ComputedNode)>, more: Query<&ComputedNode, With<MoreCard>>, mut go_on: Query<(&Fits, &mut Node)>) {
+fn fit(page: Res<Page>, cams: Query<&Camera>, parts: Query<(&Fits, &ComputedNode)>, more: Query<&ComputedNode, With<MoreCard>>, mut nodes: Query<(&Fits, &mut Node)>) {
     let Some(view) = cams.iter().find_map(|c| c.logical_viewport_size()) else { return };
     let height = |which: Fits| parts.iter().find(|(f, _)| **f == which).map_or(0.0, |(_, n)| n.size().y * n.inverse_scale_factor);
-    // the root's padding (20 above and below) and its three gaps of 14 between title, cards, room and foot
-    let mut room = view.y - 40.0 - 42.0 - height(Fits::Title) - height(Fits::Foot);
+    // Keep the text at full size in a short window. The foot also names the
+    // game, so the taller cards can use the title's space at 720p.
+    let short = view.y < 840.0;
+    let (pad, gap) = if short { (8.0, 6.0) } else { (20.0, 14.0) };
+    let title = !(view.y < 770.0 && (page.island || page.choices.landfall()));
+    let mut room = view.y - 2.0 * pad - 2.0 * gap - height(Fits::Foot);
+    if title {
+        room -= gap + height(Fits::Title);
+    }
     if page.more {
         room -= more.iter().map(|n| n.size().y * n.inverse_scale_factor).fold(0.0, f32::max) + 14.0;
     }
     let want = Val::Px(room.max(120.0));
-    for (f, mut n) in &mut go_on {
-        if *f == Fits::GoOn && n.max_height != want {
-            n.max_height = want;
+    for (f, mut n) in &mut nodes {
+        match f {
+            Fits::Page if n.row_gap != Val::Px(gap) => {
+                n.padding = UiRect::axes(Val::Px(24.0), Val::Px(pad));
+                n.row_gap = Val::Px(gap);
+            }
+            Fits::Title if (n.display != Display::None) != title => n.display = if title { Display::Flex } else { Display::None },
+            Fits::Field if n.padding.top != Val::Px(if short { 2.0 } else { 4.0 }) => {
+                n.padding = UiRect::axes(Val::Px(8.0), Val::Px(if short { 2.0 } else { 4.0 }));
+            }
+            Fits::Setting if n.padding.top != Val::Px(if short { 0.0 } else { 1.0 }) => {
+                n.padding = UiRect::axes(Val::Px(6.0), Val::Px(if short { 0.0 } else { 1.0 }));
+                n.border = UiRect::all(Val::Px(if short { 1.0 } else { 2.0 }));
+            }
+            Fits::GoOn if n.max_height != want => n.max_height = want,
+            _ => {}
         }
     }
 }
@@ -1567,6 +1590,7 @@ fn spawn_page(commands: &mut Commands, f: &Handle<Font>, page: &Page, map: Handl
         .spawn((
             Node { width: Val::Percent(100.0), height: Val::Percent(100.0), flex_direction: FlexDirection::Column, align_items: AlignItems::Center, padding: UiRect::axes(Val::Px(24.0), Val::Px(20.0)), row_gap: Val::Px(14.0), ..default() },
             Root,
+            Fits::Page,
         ))
         .with_children(|root| {
             // the name of the game
@@ -1910,6 +1934,7 @@ fn setting_row(p: &mut ChildSpawnerCommands, f: &Handle<Font>, field: Field) {
         Interaction::default(),
         Focusable(Focus::Field(field)),
         FieldRow(field),
+        Fits::Setting,
     ))
     .with_children(|r| {
         r.spawn(Node { width: Val::Px(88.0), flex_shrink: 0.0, ..default() }).with_children(|l| {
@@ -1927,6 +1952,7 @@ fn field_row(p: &mut ChildSpawnerCommands, f: &Handle<Font>, field: Field) {
         Interaction::default(),
         Focusable(Focus::Field(field)),
         FieldRow(field),
+        Fits::Field,
     ))
     .with_children(|r| {
         r.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(10.0), ..default() }).with_children(|line| {
