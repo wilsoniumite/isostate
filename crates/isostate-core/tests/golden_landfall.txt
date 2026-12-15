@@ -144,10 +144,20 @@
 # Taken: news only: an idea whose name is plural now takes a plural verb in
 # the news of ideas by sea ("Railways come by sea"), which landfall turns on;
 # no number moved (economy and books as they were)
-1750-1900 economy  0x362b00ffbb74d8c2
-1750-1900 books    0xbcb3df422eb03998
-1750-1900 news     0xd34abd5f3357c04f
-1901-2050 economy  0x0c31a26bd988e33e
-1901-2050 books    0xbc0942294cfef5c9
-1901-2050 news     0x0f2d91eb5dcb4c6a
-1901-2050 run.bin  0x0bc7cc6b33ff85b4
+# Taken: on the branch of globe-libm (14 December 2026): the planet's maths
+# (sines, exponentials, powers) and the maths of the land built from it are
+# the pure-Rust libm's and no longer the system's, so that a planet and its
+# land are the same to the byte on Windows, Linux and the Mac;
+# globeland::FORMAT 2. Planet 7 is another in its details (its continents the
+# same, its heights, rivers and first towns not), so the whole run moves
+# Taken: land.globe.arcshore on in the game: the planet's lowland as measured
+# on 11 December (the arcs at Earth's yield, the 500 m wear's front, rivers
+# filling their drowned valleys, the ice-age sea's sawtooth), so every planet
+# and its played area are new and every hash moves
+1750-1900 economy  0x2c33f05cdde04a4e
+1750-1900 books    0x45f5c985dc26d704
+1750-1900 news     0x4fbcb4a99860bcf8
+1901-2050 economy  0x494848060bdee927
+1901-2050 books    0x44554e4fa8d8cd71
+1901-2050 news     0x4bd12657ff42c6e3
+1901-2050 run.bin  0xb8f885c440a86b55

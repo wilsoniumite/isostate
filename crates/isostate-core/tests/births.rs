@@ -105,11 +105,13 @@ fn births_are_the_formula(start: &str, upto: i64, scale: f64) -> (usize, usize) 
 
 #[test]
 fn births_are_the_formula_in_every_town_of_a_year_on_the_settled_island() {
-    // by 1880 the young women have passed three years of school, part way down the ramp
-    let (ramped, _) = births_are_the_formula("settled", 1880, 1.0);
+    // by 1890 the young women have passed three years of school, part way down the ramp (by 1880
+    // until 14 December 2026: on the planet with the lowland no town of island 7 has such women
+    // at the start of 1880, and all 8 have at the start of 1890)
+    let (ramped, _) = births_are_the_formula("settled", 1890, 1.0);
     assert!(ramped > 0, "no town has women part way down the ramp");
     // and at a quarter of the incomes, where the young live worse than they grew up and fewer marry
-    births_are_the_formula("settled", 1880, 0.25);
+    births_are_the_formula("settled", 1890, 0.25);
 }
 
 #[test]

@@ -14,9 +14,14 @@ use isostate_core::*;
 /// be over and the branches to have begun.
 const END: i64 = 1865;
 
+/// Island 4 (3 until 14 December 2026: on the planets with the lowland, planet
+/// 3's first line opens in 1851 and 6 of its 9 towns have track in 1865, and
+/// planet 2 has no railway by 1865; planet 4's first opens in 1827, 35 by 1850,
+/// and all 8 of its towns have track in 1865, with 7 trunks and 40 district
+/// branches).
 fn params(on: bool) -> Params {
     let mut P = default_params();
-    P.seed = 3;
+    P.seed = 4;
     P.end_year = Some(END);
     P.railways.enabled = on;
     P

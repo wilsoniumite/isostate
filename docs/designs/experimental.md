@@ -21,7 +21,6 @@ its own piece landed with.
 
 | Switch | On the page | What it does | Its page |
 |---|---|---|---|
-| `land.globe.arcshore` | Lowland | the planet's lowland as measured on 11 December 2026: the plates' arcs yield at 0.8 km and stand no higher than their neighbours, their rock is narrower (0.4), the deltas build fronts in the 500 m wear, the rivers fill their own drowned valleys, and the ice-age sea falls in a sawtooth. Not deep time's deltas; the noises stay as they are | [globe.md](globe.md), "The arms measured together" |
 | `abroad.ideas` | Abroad | technology comes by sea to the settled island too (it is on at landfall already) | [../rules/abroad.md](../rules/abroad.md) |
 | `tree.causes` | Causes | technology discovered by its causes, not after a year; the years abroad are history's (`data/abroad_history.toml`, read against sources on 11 December) | [../rules/causes.md](../rules/causes.md) |
 | `state.book = "history"` | Acts | history's book of acts: schools, pensions, the roads on the rates and the universities in the years they came, England's on the settled island and New Zealand's at landfall | [../rules/state.md](../rules/state.md), "History's book" |
@@ -32,15 +31,31 @@ its own piece landed with.
 history's years": the first alone reads the game's own table of years abroad,
 not history's.
 
-The lowland is a planet's setting, so an experimental game is on another
-planet than the game's: the same number makes a planet with the same plates
-and a lowland of its own. Its file has its own name (the planet's settings are
-in the name, `globeland::cache_path`), so the carried planet of a release and
-every planet made before are left as they were. The first experimental game
-on a number waits about a minute for its planet, and the start page says so,
-as it does for any planet not yet made. The planet is made only when an
-experimental game is begun, or Make planet is pressed with Experimental
-chosen: the program starts as fast as ever.
+No line of the set is the land's now, so an experimental game is on the
+game's own planet. From 11 to 14 December 2026 the set's first line was the
+planet's lowland (`land.globe.arcshore`, "Lowland"), and an experimental game
+was on another planet than the game's, kept under a name of its own. On 14
+December the lowland became the game's (see below), and that planet is now the
+game's: the same settings make the same file's name, so a player's kept
+experimental planet is read as the game's. Should a line of the land join the
+set again, the start page asks for its planet apart
+(`island_map::planet_of`).
+
+## The lowland leaves the set, 14 December 2026
+
+The planet's lowland was switched on in the game's rules
+(`GlobeParams::game()`, docs/designs/globe.md, "The lowland made the game's"),
+on Stella's yes of 11 December. In the set it would then set what is already
+set and tell the player nothing, so its line was taken out in the same commit,
+and the set has five lines. The sweep of 11 December below stays as it was
+measured, with the lowland among the five systems then; the game's own sweep
+on the lowland is in globe.md, which sets the lowland's part of those moves
+apart from the other four's.
+
+A game begun under the experimental rules before this stood on the lowland,
+and is played again there; one begun under the game's rules stood on the
+planet without it, and is played again on that one (`save::Save::on_lowland`;
+saves since this day say `"lowland"` themselves).
 
 ## Considered and left out
 
@@ -96,7 +111,7 @@ rules have changed where its orders could not all be given again.
 ## Where it shows
 
 - **The start page**: Rules, under Start, with its tooltip, and the line
-  under it ("6 newer systems on. Not yet through the checks."). The command at
+  under it ("5 newer systems on. Not yet through the checks."; 6 until 14 December 2026, with the lowland). The command at
   the page's foot says `--experimental`.
 - **The command line**: `--experimental` for the viewer (a new game), and for
   `isostate-core run` and `sweep` (laid on the start, before `--params` and

@@ -38,6 +38,7 @@
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
+use crate::m;
 use crate::climate::{Group, zonal_c};
 use crate::grid::{Grid, V3};
 use crate::noise::fbm;
@@ -498,7 +499,7 @@ pub fn lay_deep(g: &Ground, s: &Strata, deep: &[[u16; 2]]) -> Vec<Layer> {
         let h = r.height_hm as f64 * 100.0;
         let gain = r.gain_qkm as f64 / 4.0;
         let lat = (r.lat as f64).to_radians();
-        let sea_c = zonal_c(lat) + g.warmth_c[k] as f64 * (1.0 + lat.sin().powi(2));
+        let sea_c = zonal_c(lat) + g.warmth_c[k] as f64 * (1.0 + m::powi(m::sin(lat), 2));
         let around = g.around[k] as f64;
         let [n_place, n_ore] = g.noise[k].map(|v| v as f64);
         // the knobs: more riches or coal lay ore and swamps over more of the

@@ -216,8 +216,8 @@ QUICK_SKIPS = [
     'the_freight_waits_for_its_year',
 
     # lorry
-    'island_7_to_1955',
-    'the_hauliers_till_island_1_to_2050',
+    'island_5_to_1955',
+    'the_hauliers_till_to_2050',
 
     # machines
     'machines_stand_for_years',
@@ -325,8 +325,8 @@ QUICK_SKIPS = [
 
     # tasks
     'computing_off_is_off_and_on_stays_in_reach',
-    'island_7_to_1925',
-    'island_7_to_1945_on_the_land',
+    'island_7_to_1931',
+    'island_3_to_1945_on_the_land',
     'machines_work_once_they_stand',
     'models_off_is_off_and_held_from_the_first_month',
     'no_station_no_drive',
@@ -335,7 +335,7 @@ QUICK_SKIPS = [
     'the_ceiling_waits_for_1950',
 
     # tending
-    'island_7_to_1935',
+    'island_7_to_1950',
     'own_run_feeds_no_shortage_of_its_own_good',
 
     # towns

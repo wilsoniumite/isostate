@@ -37,6 +37,7 @@ use std::collections::{BTreeMap, BinaryHeap};
 
 use rayon::prelude::*;
 
+use crate::m;
 use crate::Settings;
 use crate::climate::{self, Climate, Glacial, Past};
 use crate::rock::{self, Columns};
@@ -284,7 +285,7 @@ fn rotation(w: V3, t: f64) -> M3 {
         return [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
     }
     let k = unit(w);
-    let (s, c) = th.sin_cos();
+    let (s, c) = m::sin_cos(th);
     let v = 1.0 - c;
     [
         [c + k[0] * k[0] * v, k[0] * k[1] * v - k[2] * s, k[0] * k[2] * v + k[1] * s],
@@ -641,7 +642,7 @@ impl<'a> World<'a> {
                 let plate = votes.iter().fold((u16::MAX, 0usize), |b, (&k, &v)| if v > b.1 { (k, v) } else { b }).0;
                 let stretch = if floats * 2 > count {
                     let t = thickest.unwrap();
-                    let thin = (-(self.grid.distance_km(gu, t as usize) * thin_per_km)).exp() as f32;
+                    let thin = m::exp(-(self.grid.distance_km(gu, t as usize) * thin_per_km)) as f32;
                     let th = new.thick[t as usize] * thin;
                     if th >= 22.0 { Some((t, th)) } else { None }
                 } else {
@@ -685,7 +686,7 @@ impl<'a> World<'a> {
                     }
                     None => {
                         let p = self.grid.centre(gu);
-                        let lat = (p[2].asin().to_degrees().round()) as i8;
+                        let lat = (m::asin(p[2]).to_degrees().round()) as i8;
                         new.kind[gu] = Kind::Ocean;
                         new.born[gu] = t_now as f32;
                         new.thick[gu] = 7.0;
@@ -755,7 +756,7 @@ impl<'a> World<'a> {
             let max_km = (2.5 * self.s.belt_km) as f32;
             let kind = &self.crust.kind;
             self.reach.run(&self.grid, &belt_src, max_km, |c, _| kind[c].floats());
-            let bw = |d: f32| (-(d as f64 / self.s.belt_km).powi(2)).exp();
+            let bw = |d: f32| m::exp(-m::powi(d as f64 / self.s.belt_km, 2));
             let mut wsum = vec![0.0f64; belt_src.len()];
             for &c in &self.reach.seen {
                 let cu = c as usize;
@@ -781,7 +782,7 @@ impl<'a> World<'a> {
             let max_km = (arc_km + 2.5 * arc_w) as f32;
             let plate = &self.crust.plate;
             self.reach.run(&self.grid, &trench_src, max_km, |c, s| plate[c] == trench_plate[s]);
-            let aw = |d: f32| (-((d as f64 - arc_km) / arc_w).powi(2)).exp();
+            let aw = |d: f32| m::exp(-m::powi((d as f64 - arc_km) / arc_w, 2));
             let mut wsum = vec![0.0f64; trench_src.len()];
             for &c in &self.reach.seen {
                 let cu = c as usize;
@@ -818,7 +819,7 @@ impl<'a> World<'a> {
             self.reach.run(&self.grid, &[hc], (2.5 * width) as f32, |_, _| true);
             for &c in &self.reach.seen {
                 let cu = c as usize;
-                let w = (-(self.reach.dist[cu] as f64 / width).powi(2)).exp();
+                let w = m::exp(-m::powi(self.reach.dist[cu] as f64 / width, 2));
                 let cap = if self.crust.kind[cu] == Kind::Ocean { 25.0 } else { 70.0 };
                 let t = self.crust.thick[cu];
                 if t < cap {
@@ -835,8 +836,8 @@ impl<'a> World<'a> {
         // with deep time the wear does the land's settling: by rule only for
         // the share of the era its wear does not last
         let by_rule = if self.s.deep.on { (1.0 - self.s.deep.time).max(0.0) } else { 1.0 };
-        let keep_land = (-years * by_rule / self.s.relax_myr).exp() as f32;
-        let keep_sea = (-years / (0.5 * self.s.relax_myr)).exp() as f32;
+        let keep_land = m::exp(-years * by_rule / self.s.relax_myr) as f32;
+        let keep_sea = m::exp(-years / (0.5 * self.s.relax_myr)) as f32;
         let crust = &mut self.crust;
         crust.thick.par_iter_mut().zip(crust.kind.par_iter()).for_each(|(t, &k)| {
             let s = settled(k);
@@ -1000,7 +1001,7 @@ impl<'a> World<'a> {
                 let cu = c as usize;
                 let d = self.reach.dist[cu] as f64;
                 if self.crust.plate[cu] != self.trench_plate[self.reach.from[cu] as usize] {
-                    raw[cu] -= (2500.0 * (-(d / 25.0).powi(2)).exp()) as f32;
+                    raw[cu] -= (2500.0 * m::exp(-m::powi(d / 25.0, 2))) as f32;
                 }
             }
         }
@@ -1633,7 +1634,7 @@ pub fn make(seed: u64, s: &Settings) -> Planet {
                 let k = map[c] as usize;
                 let climate = Past::new(clim.koppen[k], clim.ice[k] && rel > 0.0, rel <= 0.0);
                 let gain_qkm = (gains[c] * 4.0).round().clamp(0.0, 255.0) as u8;
-                past[era] = Era { lat: p[2].clamp(-1.0, 1.0).asin().to_degrees().round() as i8, what, height_hm: (rel / 100.0).round().clamp(-127.0, 127.0) as i8, climate, gain_qkm };
+                past[era] = Era { lat: m::asin(p[2].clamp(-1.0, 1.0)).to_degrees().round() as i8, what, height_hm: (rel / 100.0).round().clamp(-127.0, 127.0) as i8, climate, gain_qkm };
             });
             if !crust.cover.is_empty() {
                 // the cover baked by a collision, or buried by an arc's or a
@@ -1749,7 +1750,7 @@ fn sea_by_latitude(clim: &Climate) -> [Past; 181] {
         if clim.land[c] {
             continue;
         }
-        let lat = g.centre(c)[2].clamp(-1.0, 1.0).asin().to_degrees().round() as i32;
+        let lat = m::asin(g.centre(c)[2].clamp(-1.0, 1.0)).to_degrees().round() as i32;
         count[(lat + 90) as usize][clim.past(c).0 as usize & 63] += 1;
     }
     let mut out = [Past::UNSET; 181];

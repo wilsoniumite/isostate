@@ -2936,6 +2936,7 @@ dependencies = [
 name = "isostate-globe"
 version = "0.4.2"
 dependencies = [
+ "libm",
  "rand",
  "rand_pcg",
  "rayon",

@@ -6,6 +6,8 @@ version.workspace = true
 license.workspace = true
 
 [dependencies]
+# the planet's sines, exponentials and powers, the same to the bit on every system (src/m.rs)
+libm = "0.2.16"
 rand = { version = "0.10.3", default-features = false }
 rand_pcg = "0.10"
 # parallel loops only where each cell's answer is its own, so that the planet is the same to

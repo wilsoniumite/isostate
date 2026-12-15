@@ -3,19 +3,21 @@
 //! uses of `data/tasks.toml` behind `tasks.tending`, each waiting on an idea of
 //! the tree (`data/content.toml`).
 //!
-//! The island runs are played on island 7 to 1935 under the game's rules with
+//! The island runs are played on island 7 to 1950 under the game's rules with
 //! six families, with the switches their cases lean on set by name
 //! (`tasks.enabled`, `tasks.land`, `tasks.office_machines`, `tasks.tending`)
 //! and every other rule as the game has it. What they check holds on any
 //! island's history (a run against another run, shares within their bounds,
 //! money that adds up), but for one thing: that island 7 finds the moving line
-//! by 1935, which the test says if a later rule stops it.
+//! by 1950, which the test says if a later rule stops it. (To 1935 until 14
+//! December 2026, when the planet came to be made in libm's maths: planet 7
+//! now finds the moving line in 1948.)
 #![allow(non_snake_case)]
 
 use isostate_core::tasks::{self, TasksParams};
 use isostate_core::*;
 
-const TO: i64 = 1935;
+const TO: i64 = 1950;
 
 /// The four uses and the ideas they wait on, in the file's order.
 const USES: [(&str, &str, f64, Option<&str>); 4] = [
@@ -94,7 +96,7 @@ fn tending_stands_behind_its_switch() {
     assert!(USES.iter().all(|u| !C1.tech_name.iter().any(|n| n == u.1)));
 }
 
-/// Island 7 to 1935, three runs side by side:
+/// Island 7 to 1950 (`TO`), three runs side by side:
 ///
 /// - with the switch on: money is conserved every month (`run_year` checks);
 ///   the moving line is found in the year after its idea, and not before the
@@ -107,7 +109,7 @@ fn tending_stands_behind_its_switch() {
 ///   held back by a floor past the run: the same run as with the switch off, to
 ///   the end (with the switch off they draw nothing and touch nothing).
 #[test]
-fn island_7_to_1935() {
+fn island_7_to_1950() {
     let played = |P: Params, C: Content| {
         std::thread::spawn(move || {
             let mut s = sim::start(&P, C);
@@ -181,14 +183,14 @@ fn island_7_to_1935() {
 
 /// A works whose machines run on its own good (`tasks.own_run`,
 /// docs/rules/tending.md, "The slumps"): on under the game's rules, off under
-/// the port's and out of its file. Island 7 to 1935 with the machines that
+/// the port's and out of its file. Island 7 to 1950 with the machines that
 /// tend on, the switch off and on, side by side: the same island to the end of
 /// 1900 (no machine runs on anything before 1901); with it on, money is
 /// conserved every month, every station whose machines hold some of its work
 /// runs them on its own current, so its run goods are never short (`f_run_fill`
 /// is 1), and the market's current is never overdrawn. Played with `tending`,
 /// `office_machines`, `land` and `enabled` set by name and the lorry off, as the
-/// other cases here are; that some station holds machines by 1935 is island
+/// other cases here are; that some station holds machines by 1950 is island
 /// 7's history, which the test says if a later rule changes it.
 #[test]
 fn own_run_feeds_no_shortage_of_its_own_good() {

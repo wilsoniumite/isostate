@@ -316,7 +316,9 @@ fn a_replay_and_a_live_game_hold_the_ways_and_the_order_of_the_squares() {
         take(&mut stacks, &mut held, &sq.changes, &took, year);
         assert!(stacks == stacks_of(&s.st), "{year}: the reader's holdings are not the book's");
     }
-    assert!(found > 1000 && ways.places.len() > 800 && taken > 300, "{found} courses, {} places, {taken} takings", ways.places.len());
+    // (enough to mean something: on the planet with the lowland, since 14 December 2026, island 3
+    // finds 939 courses and 782 places by 1800, where the planet before found over 1,000 and 800)
+    assert!(found > 900 && ways.places.len() > 700 && taken > 300, "{found} courses, {} places, {taken} takings", ways.places.len());
     // the record as a reader finds it
     let blob = record::pack(&s.st, &s.content, &s.params, &s.events, &s.rec, "game", false);
     let n = u32::from_le_bytes([blob[0], blob[1], blob[2], blob[3]]) as usize;
