@@ -259,7 +259,21 @@ pub fn legend(g: &Globe, layer: Layer) -> Vec<([u8; 3], String)> {
             (ICE_WHITE, "ice".into()),
             (LAKE_BLUE, "lake".into()),
         ],
-        Layer::Height => height_legend(),
+        Layer::Height => {
+            // today's height draws ice and lakes over the land's colours
+            let mut rows = height_legend();
+            let any = |f: &dyn Fn(usize) -> bool| (0..g.water.len()).any(f);
+            if any(&|v| g.water[v] == LAND && g.ice[v] & ICE_NOW != 0) {
+                rows.push((ICE_WHITE, "Ice".into()));
+            }
+            if any(&|v| g.water[v] == LAKE) {
+                rows.push((LAKE_BLUE, "Lake".into()));
+            }
+            if any(&|v| g.water[v] == SALT_LAKE) {
+                rows.push((SALT_WHITE, "Salt lake".into()));
+            }
+            rows
+        }
         Layer::Climate => {
             // the classes this planet has, most of its land first
             let mut count = [0usize; 30];
@@ -311,11 +325,14 @@ pub fn legend(g: &Globe, layer: Layer) -> Vec<([u8; 3], String)> {
             (plate_ground(0, true, true), "its continental shelf".into()),
             (plate_ground(0, true, false), "its ocean floor".into()),
         ],
-        Layer::Age => [2, 50, 120, 200, 280, 400]
-            .into_iter()
-            .map(|m| (age_colour(m as f64), format!("{m} Myr")))
-            .chain([(age_colour(539.0), "539+ Myr".into())])
-            .collect(),
+        Layer::Age => {
+            // a row for each of the colours' bands this planet's crust has, youngest first
+            let mut seen = [false; AGE_BANDS.len() + 1];
+            for &a in &g.plates.age_myr {
+                seen[age_band(a as f64)] = true;
+            }
+            (0..seen.len()).filter(|&k| seen[k]).map(|k| (age_colour(age_band_from(k)), age_band_words(k))).collect()
+        }
         Layer::Ice => vec![
             (ICE_WHITE, "ice today".into()),
             ([150, 196, 232], "ice at the last ice age's height".into()),
@@ -323,6 +340,44 @@ pub fn legend(g: &Globe, layer: Layer) -> Vec<([u8; 3], String)> {
             ([150, 140, 110], "dry land then, sea now".into()),
         ],
     }
+}
+
+/// The upper ends of `age_colour`'s bands, in Myr: Earth's periods, as the
+/// globe's geological colours have them (a test holds the two together).
+const AGE_BANDS: [f64; 13] = [2.6, 23.0, 66.0, 100.5, 145.0, 201.0, 252.0, 299.0, 359.0, 419.0, 444.0, 485.0, 539.0];
+
+/// The band of `AGE_BANDS` an age falls in: 0 the youngest, 13 older than the last end.
+fn age_band(myr: f64) -> usize {
+    AGE_BANDS.iter().position(|&e| myr < e).unwrap_or(AGE_BANDS.len())
+}
+
+/// The youngest age in band `k`.
+fn age_band_from(k: usize) -> f64 {
+    if k == 0 { 0.0 } else { AGE_BANDS[k - 1] }
+}
+
+/// A band's row in the legend: "<2.6 Myr", "145–201 Myr", "539+ Myr".
+fn age_band_words(k: usize) -> String {
+    let edge = |e: f64| if e < 10.0 { format!("{e}") } else { format!("{}", e as i64) };
+    match k {
+        0 => format!("<{} Myr", edge(AGE_BANDS[0])),
+        k if k >= AGE_BANDS.len() => format!("{}+ Myr", edge(AGE_BANDS[AGE_BANDS.len() - 1])),
+        k => format!("{}\u{2013}{} Myr", edge(AGE_BANDS[k - 1]), edge(AGE_BANDS[k])),
+    }
+}
+
+/// A whole number with its thousands marked: "1,500".
+pub fn thousands(x: f64) -> String {
+    let n = x.round() as i64;
+    let digits = n.unsigned_abs().to_string();
+    let mut out = String::new();
+    for (i, d) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i) % 3 == 0 {
+            out.push(',');
+        }
+        out.push(d);
+    }
+    if n < 0 { format!("-{out}") } else { out }
 }
 
 /// A Köppen class in a few words.
@@ -371,22 +426,24 @@ pub fn film_colour(height_m: f32, plate: u16, plates: bool) -> [u8; 3] {
     }
 }
 
-/// The film has no boundaries or crust types. Its plate colours vary by depth.
-pub(crate) fn film_legend(layer: Layer) -> Vec<([u8; 3], String)> {
+/// The film's legend, each row with its swatches. The film has no boundaries or crust types:
+/// each plate has a colour of its own, three shown side by side, and a shade for its depth.
+pub(crate) fn film_legend(layer: Layer) -> Vec<(Vec<[u8; 3]>, String)> {
     if layer == Layer::Plates {
+        let plates = |h: f32| (0..3).map(|p| film_colour(h, p, true)).collect::<Vec<_>>();
         return vec![
-            (film_colour(0.0, 0, true), "Land".into()),
-            (film_colour(-1.0, 0, true), "Sea less than 1,500 m deep".into()),
-            (film_colour(-1500.0, 0, true), "Sea 1,500 m or deeper".into()),
+            (plates(0.0), "Land, by plate".into()),
+            (plates(-1.0), "Sea under 1,500 m".into()),
+            (plates(-1500.0), "Sea 1,500 m or deeper".into()),
         ];
     }
-    height_legend()
+    height_legend().into_iter().map(|(c, w)| (vec![c], w)).collect()
 }
 
 fn height_legend() -> Vec<([u8; 3], String)> {
     [-4000.0, -1000.0, 0.0, 300.0, 800.0, 1600.0, 2800.0, 4000.0]
         .iter()
-        .map(|&h| (to_u8(height_colour(h)), if h < 0.0 { format!("{} m deep", -h as i64) } else { format!("{} m", h as i64) }))
+        .map(|&h| (to_u8(height_colour(h)), if h < 0.0 { format!("{} m deep", thousands(-h)) } else { format!("{} m", thousands(h)) }))
         .collect()
 }
 
@@ -402,7 +459,29 @@ mod tests {
         }
         let rows = film_legend(Layer::Plates);
         assert_eq!(rows.len(), 3);
-        assert_eq!(rows[1].0, film_colour(-1499.0, 0, true));
+        assert_eq!(rows[1].0[0], film_colour(-1499.0, 0, true));
         assert_ne!(rows[1].0, rows[2].0);
+        // a colour for each plate in a row, a shade for each depth down a column
+        assert!(rows.iter().all(|r| r.0.len() == 3 && r.0[0] != r.0[1] && r.0[1] != r.0[2]), "{rows:?}");
+        assert_eq!(height_legend()[0].1, "4,000 m deep");
+    }
+
+    /// The crust's legend has a row for each colour `age_colour` draws: its bands' ends are the
+    /// colours' own, each row's colour is its whole band's, and each says its band as a range.
+    #[test]
+    fn the_crust_ages_legend_has_a_row_for_every_colour() {
+        for (k, &end) in AGE_BANDS.iter().enumerate() {
+            let from = age_band_from(k);
+            assert_ne!(age_colour(end - 0.01), age_colour(end), "a colour changes at {end} Myr");
+            for t in [0.0, 0.3, 0.7, 0.99] {
+                assert_eq!(age_colour(from + t * (end - from)), age_colour(from), "band {k} is one colour");
+            }
+            assert_eq!(age_band(from), k);
+        }
+        assert_eq!(age_colour(age_band_from(AGE_BANDS.len())), age_colour(5_000.0));
+        let words: Vec<String> = (0..=AGE_BANDS.len()).map(age_band_words).collect();
+        assert_eq!((words[0].as_str(), words[3].as_str(), words[5].as_str(), words[13].as_str()), ("<2.6 Myr", "66\u{2013}100 Myr", "145\u{2013}201 Myr", "539+ Myr"));
+        assert_eq!(age_band(150.0), 5, "a floor of 150 Myr is in the row 145\u{2013}201");
+        assert_eq!((thousands(1500.0), thousands(350.0), thousands(-4000.0), thousands(1_234_567.0)), ("1,500".to_string(), "350".to_string(), "-4,000".to_string(), "1,234,567".to_string()));
     }
 }

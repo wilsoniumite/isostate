@@ -393,9 +393,9 @@ pub(crate) fn legend(mut commands: Commands, view: Option<ResMut<View>>, font: R
     if !view.redo.legend && *last == Some((shown, today)) {
         return;
     }
-    let entries = if today {
+    let entries: Vec<(Vec<[u8; 3]>, String)> = if today {
         let Some(g) = &view.globe else { return };
-        layers::legend(g, shown)
+        layers::legend(g, shown).into_iter().map(|(c, w)| (vec![c], w)).collect()
     } else if view.film.is_some() {
         layers::film_legend(shown)
     } else {
@@ -407,15 +407,28 @@ pub(crate) fn legend(mut commands: Commands, view: Option<ResMut<View>>, font: R
         t.0 = if shown == view.layer { shown.name() } else { format!("{} · {} today", shown.name(), view.layer.name()) };
     }
     let f = &font.0;
+    // more rows than the climates' ten (the crust's ages) go in two columns, so that the legend
+    // stays under the region's card at 720 pixels high
+    let per_column = if entries.len() > 10 { entries.len().div_ceil(2) } else { entries.len().max(1) };
     for e in &rows {
         commands.entity(e).despawn_children();
         commands.entity(e).with_children(|c| {
-            for (colour, words) in &entries {
-                c.spawn(Node { column_gap: Val::Px(8.0), align_items: AlignItems::Center, ..default() }).with_children(|r| {
-                    r.spawn((Node { width: Val::Px(14.0), height: Val::Px(14.0), border_radius: BorderRadius::all(Val::Px(3.0)), ..default() }, BackgroundColor(Color::srgb_u8(colour[0], colour[1], colour[2]))));
-                    r.spawn(text(f, words, 14.0, INK));
-                });
-            }
+            c.spawn(Node { column_gap: Val::Px(16.0), ..default() }).with_children(|columns| {
+                for chunk in entries.chunks(per_column) {
+                    columns.spawn(Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(2.0), ..default() }).with_children(|column| {
+                        for (colours, words) in chunk {
+                            column.spawn(Node { column_gap: Val::Px(8.0), align_items: AlignItems::Center, ..default() }).with_children(|r| {
+                                r.spawn(Node { column_gap: Val::Px(2.0), ..default() }).with_children(|swatches| {
+                                    for colour in colours {
+                                        swatches.spawn((Node { width: Val::Px(14.0), height: Val::Px(14.0), border_radius: BorderRadius::all(Val::Px(3.0)), ..default() }, BackgroundColor(Color::srgb_u8(colour[0], colour[1], colour[2]))));
+                                    }
+                                });
+                                r.spawn(text(f, words, 14.0, INK));
+                            });
+                        }
+                    });
+                }
+            });
         });
     }
 }
