@@ -1,0 +1,2595 @@
+# A made-up list of about 300 goods, for laying out and testing the Markets panel's goods list at the
+# size matter is taking the game's goods to (docs/designs/goods-ui.md, "The made-up 300 goods"). It is MADE UP:
+# no rule, no content and no saved game reads it. The viewer reads it only when ISOSTATE_GOODS_FIXTURE names
+# it and a recorded game is opened, and its pure tests read it (ui.rs). Each made-up good borrows the yearly
+# figures of one of today's goods (`like`): its price is that good's times a factor of its own with a small
+# drift, both seeded by its name; its output and demand are that good's times `scale`, from its first year of
+# output (`from`; 0 for none by 2049). Today's 30 goods are here under their own names and keep their own
+# figures. Labels are after matter's names (crates/isostate-matter/data/materials.toml) and the route's
+# families of goods: plausible, not the game's.
+
+[[section]]
+name = "farm"
+label = "Farm goods"
+hue = "#d6b85a"
+
+[[section]]
+name = "wood_paper"
+label = "Wood and paper"
+hue = "#7a5a32"
+
+[[section]]
+name = "textiles"
+label = "Textiles"
+hue = "#a8476b"
+
+[[section]]
+name = "stone_clay"
+label = "Stone and clay"
+hue = "#a4492f"
+
+[[section]]
+name = "metals"
+label = "Metals"
+hue = "#5b6670"
+
+[[section]]
+name = "fuel_power"
+label = "Fuel and power"
+hue = "#2e2b28"
+
+[[section]]
+name = "chemicals"
+label = "Chemicals"
+hue = "#c9c23a"
+
+[[section]]
+name = "made_goods"
+label = "Made goods"
+hue = "#2f4b3c"
+
+[[section]]
+name = "services"
+label = "Services"
+hue = "#8a6fa8"
+
+[[group]]
+name = "grain"
+label = "Grain"
+section = "farm"
+
+[[group]]
+name = "beer"
+label = "Beer"
+section = "farm"
+
+[[group]]
+name = "meat_dairy"
+label = "Meat and dairy"
+section = "farm"
+
+[[group]]
+name = "wood"
+label = "Wood"
+section = "wood_paper"
+
+[[group]]
+name = "paper"
+label = "Paper"
+section = "wood_paper"
+
+[[group]]
+name = "wool_cloth"
+label = "Wool and cloth"
+section = "textiles"
+
+[[group]]
+name = "cotton_linen"
+label = "Cotton and linen"
+section = "textiles"
+
+[[group]]
+name = "leather_silk"
+label = "Leather and silk"
+section = "textiles"
+
+[[group]]
+name = "stone_lime"
+label = "Stone and lime"
+section = "stone_clay"
+
+[[group]]
+name = "clay_wares"
+label = "Clay wares"
+section = "stone_clay"
+
+[[group]]
+name = "glass"
+label = "Glass"
+section = "stone_clay"
+
+[[group]]
+name = "iron_steel"
+label = "Iron and steel"
+section = "metals"
+
+[[group]]
+name = "copper"
+label = "Copper"
+section = "metals"
+
+[[group]]
+name = "lead_zinc"
+label = "Lead and zinc"
+section = "metals"
+
+[[group]]
+name = "tin"
+label = "Tin"
+section = "metals"
+
+[[group]]
+name = "aluminium"
+label = "Aluminium"
+section = "metals"
+
+[[group]]
+name = "alloys"
+label = "Alloys"
+section = "metals"
+
+[[group]]
+name = "precious"
+label = "Precious metals"
+section = "metals"
+
+[[group]]
+name = "coal_charcoal"
+label = "Coal and charcoal"
+section = "fuel_power"
+
+[[group]]
+name = "gas_oil"
+label = "Gas and oil"
+section = "fuel_power"
+
+[[group]]
+name = "oil_products"
+label = "Oil products"
+section = "fuel_power"
+
+[[group]]
+name = "electricity"
+label = "Electricity"
+section = "fuel_power"
+
+[[group]]
+name = "soap_chemicals"
+label = "Soap and chemicals"
+section = "chemicals"
+
+[[group]]
+name = "fertiliser"
+label = "Fertiliser"
+section = "chemicals"
+
+[[group]]
+name = "alkali_acids"
+label = "Alkali and acids"
+section = "chemicals"
+
+[[group]]
+name = "rubber_plastics"
+label = "Rubber and plastics"
+section = "chemicals"
+
+[[group]]
+name = "tools"
+label = "Tools"
+section = "made_goods"
+
+[[group]]
+name = "machinery"
+label = "Machinery"
+section = "made_goods"
+
+[[group]]
+name = "electrical_goods"
+label = "Electrical goods"
+section = "made_goods"
+
+[[group]]
+name = "vehicles"
+label = "Vehicles"
+section = "made_goods"
+
+[[group]]
+name = "building_work"
+label = "Building work"
+section = "services"
+
+[[group]]
+name = "shops_offices"
+label = "Shops and offices"
+section = "services"
+
+[[group]]
+name = "care"
+label = "Care"
+section = "services"
+
+[[good]]
+name = "grain"
+label = "Grain"
+group = "grain"
+like = "grain"
+scale = 1.0
+from = 1750
+
+[[good]]
+name = "grain_wheat_flour"
+label = "Wheat flour"
+group = "grain"
+like = "grain"
+scale = 0.429
+from = 1755
+
+[[good]]
+name = "grain_barley"
+label = "Barley"
+group = "grain"
+like = "grain"
+scale = 0.256
+from = 1757
+
+[[good]]
+name = "grain_oats"
+label = "Oats"
+group = "grain"
+like = "grain"
+scale = 0.237
+from = 1774
+
+[[good]]
+name = "grain_rye"
+label = "Rye"
+group = "grain"
+like = "grain"
+scale = 0.529
+from = 1789
+
+[[good]]
+name = "grain_maize"
+label = "Maize"
+group = "grain"
+like = "grain"
+scale = 0.489
+from = 1813
+
+[[good]]
+name = "grain_rice"
+label = "Rice"
+group = "grain"
+like = "grain"
+scale = 0.143
+from = 0
+
+[[good]]
+name = "grain_potatoes"
+label = "Potatoes"
+group = "grain"
+like = "grain"
+scale = 0.232
+from = 1867
+
+[[good]]
+name = "grain_pulses"
+label = "Pulses"
+group = "grain"
+like = "grain"
+scale = 0.096
+from = 1896
+
+[[good]]
+name = "grain_animal_feed"
+label = "Animal feed"
+group = "grain"
+like = "grain"
+scale = 0.175
+from = 1932
+
+[[good]]
+name = "grain_malt"
+label = "Malt"
+group = "grain"
+like = "grain"
+scale = 0.438
+from = 1969
+
+[[good]]
+name = "grain_starch"
+label = "Starch"
+group = "grain"
+like = "grain"
+scale = 0.431
+from = 2009
+
+[[good]]
+name = "beer"
+label = "Beer"
+group = "beer"
+like = "beer"
+scale = 1.0
+from = 1750
+
+[[good]]
+name = "beer_cider"
+label = "Cider"
+group = "beer"
+like = "beer"
+scale = 0.222
+from = 1761
+
+[[good]]
+name = "beer_spirits"
+label = "Spirits"
+group = "beer"
+like = "beer"
+scale = 0.062
+from = 1786
+
+[[good]]
+name = "beer_wine"
+label = "Wine"
+group = "beer"
+like = "beer"
+scale = 0.508
+from = 1826
+
+[[good]]
+name = "beer_mineral_water"
+label = "Mineral water"
+group = "beer"
+like = "beer"
+scale = 0.328
+from = 1890
+
+[[good]]
+name = "beer_soft_drinks"
+label = "Soft drinks"
+group = "beer"
+like = "beer"
+scale = 0.077
+from = 1965
+
+[[good]]
+name = "meat_dairy_beef"
+label = "Beef"
+group = "meat_dairy"
+like = "grain"
+scale = 0.1
+from = 1770
+
+[[good]]
+name = "meat_dairy_mutton"
+label = "Mutton"
+group = "meat_dairy"
+like = "grain"
+scale = 0.149
+from = 1779
+
+[[good]]
+name = "meat_dairy_pork"
+label = "Pork"
+group = "meat_dairy"
+like = "grain"
+scale = 0.45
+from = 1797
+
+[[good]]
+name = "meat_dairy_bacon"
+label = "Bacon"
+group = "meat_dairy"
+like = "grain"
+scale = 0.222
+from = 1819
+
+[[good]]
+name = "meat_dairy_butter"
+label = "Butter"
+group = "meat_dairy"
+like = "grain"
+scale = 0.139
+from = 1850
+
+[[good]]
+name = "meat_dairy_cheese"
+label = "Cheese"
+group = "meat_dairy"
+like = "grain"
+scale = 0.214
+from = 1877
+
+[[good]]
+name = "meat_dairy_milk"
+label = "Milk"
+group = "meat_dairy"
+like = "grain"
+scale = 0.233
+from = 1913
+
+[[good]]
+name = "meat_dairy_eggs"
+label = "Eggs"
+group = "meat_dairy"
+like = "grain"
+scale = 0.167
+from = 1954
+
+[[good]]
+name = "meat_dairy_tinned_meat"
+label = "Tinned meat"
+group = "meat_dairy"
+like = "grain"
+scale = 0.157
+from = 2003
+
+[[good]]
+name = "timber"
+label = "Timber"
+group = "wood"
+like = "timber"
+scale = 1.0
+from = 1750
+
+[[good]]
+name = "lumber"
+label = "Sawn timber"
+group = "wood"
+like = "lumber"
+scale = 1.0
+from = 1750
+
+[[good]]
+name = "wood_hardwood"
+label = "Hardwood"
+group = "wood"
+like = "timber"
+scale = 0.512
+from = 1754
+
+[[good]]
+name = "wood_softwood"
+label = "Softwood"
+group = "wood"
+like = "timber"
+scale = 0.184
+from = 1768
+
+[[good]]
+name = "wood_pit_props"
+label = "Pit props"
+group = "wood"
+like = "timber"
+scale = 0.087
+from = 1789
+
+[[good]]
+name = "wood_plywood"
+label = "Plywood"
+group = "wood"
+like = "timber"
+scale = 0.456
+from = 0
+
+[[good]]
+name = "wood_veneer"
+label = "Veneer"
+group = "wood"
+like = "timber"
+scale = 0.372
+from = 1872
+
+[[good]]
+name = "wood_charred_posts"
+label = "Charred posts"
+group = "wood"
+like = "timber"
+scale = 0.201
+from = 1925
+
+[[good]]
+name = "wood_wood_pulp"
+label = "Wood pulp"
+group = "wood"
+like = "timber"
+scale = 0.411
+from = 1982
+
+[[good]]
+name = "paper"
+label = "Paper"
+group = "paper"
+like = "paper"
+scale = 1.0
+from = 1750
+
+[[good]]
+name = "paper_board"
+label = "Board"
+group = "paper"
+like = "paper"
+scale = 0.487
+from = 1786
+
+[[good]]
+name = "paper_newsprint"
+label = "Newsprint"
+group = "paper"
+like = "paper"
+scale = 0.392
+from = 1806
+
+[[good]]
+name = "paper_cardboard"
+label = "Cardboard"
+group = "paper"
+like = "paper"
+scale = 0.341
+from = 1847
+
+[[good]]
+name = "paper_wallpaper"
+label = "Wallpaper"
+group = "paper"
+like = "paper"
+scale = 0.467
+from = 1903
+
+[[good]]
+name = "paper_paper_bags"
+label = "Paper bags"
+group = "paper"
+like = "paper"
+scale = 0.068
+from = 1965
+
+[[good]]
+name = "wool"
+label = "Wool"
+group = "wool_cloth"
+like = "wool"
+scale = 1.0
+from = 1750
+
+[[good]]
+name = "cloth"
+label = "Cloth"
+group = "wool_cloth"
+like = "cloth"
+scale = 1.0
+from = 1750
+
+[[good]]
+name = "wool_cloth_worsted"
+label = "Worsted"
+group = "wool_cloth"
+like = "cloth"
+scale = 0.23
+from = 0
+
+[[good]]
+name = "wool_cloth_felt"
+label = "Felt"
+group = "wool_cloth"
+like = "cloth"
+scale = 0.366
+from = 1771
+
+[[good]]
+name = "wool_cloth_carpet"
+label = "Carpet"
+group = "wool_cloth"
+like = "cloth"
+scale = 0.272
+from = 0
+
+[[good]]
+name = "wool_cloth_blankets"
+label = "Blankets"
+group = "wool_cloth"
+like = "cloth"
+scale = 0.057
+from = 1851
+
+[[good]]
+name = "wool_cloth_knitwear"
+label = "Knitwear"
+group = "wool_cloth"
+like = "cloth"
+scale = 0.453
+from = 1910
+
+[[good]]
+name = "wool_cloth_tweed"
+label = "Tweed"
+group = "wool_cloth"
+like = "cloth"
+scale = 0.242
+from = 0
+
+[[good]]
+name = "cotton_linen_cotton"
+label = "Cotton"
+group = "cotton_linen"
+like = "cloth"
+scale = 0.349
+from = 1782
+
+[[good]]
+name = "cotton_linen_cotton_yarn"
+label = "Cotton yarn"
+group = "cotton_linen"
+like = "cloth"
+scale = 0.212
+from = 1794
+
+[[good]]
+name = "cotton_linen_calico"
+label = "Calico"
+group = "cotton_linen"
+like = "cloth"
+scale = 0.182
+from = 1811
+
+[[good]]
+name = "cotton_linen_flax"
+label = "Flax"
+group = "cotton_linen"
+like = "cloth"
+scale = 0.164
+from = 1835
+
+[[good]]
+name = "cotton_linen_linen"
+label = "Linen"
+group = "cotton_linen"
+like = "cloth"
+scale = 0.382
+from = 1871
+
+[[good]]
+name = "cotton_linen_hemp"
+label = "Hemp"
+group = "cotton_linen"
+like = "cloth"
+scale = 0.353
+from = 1905
+
+[[good]]
+name = "cotton_linen_rope"
+label = "Rope"
+group = "cotton_linen"
+like = "cloth"
+scale = 0.288
+from = 1950
+
+[[good]]
+name = "cotton_linen_canvas"
+label = "Canvas"
+group = "cotton_linen"
+like = "cloth"
+scale = 0.535
+from = 1999
+
+[[good]]
+name = "leather_silk_leather"
+label = "Leather"
+group = "leather_silk"
+like = "wool"
+scale = 0.411
+from = 1796
+
+[[good]]
+name = "leather_silk_boots"
+label = "Boots"
+group = "leather_silk"
+like = "wool"
+scale = 0.067
+from = 1806
+
+[[good]]
+name = "leather_silk_saddlery"
+label = "Saddlery"
+group = "leather_silk"
+like = "wool"
+scale = 0.244
+from = 1838
+
+[[good]]
+name = "leather_silk_silk"
+label = "Silk"
+group = "leather_silk"
+like = "wool"
+scale = 0.207
+from = 0
+
+[[good]]
+name = "leather_silk_lace"
+label = "Lace"
+group = "leather_silk"
+like = "wool"
+scale = 0.065
+from = 1924
+
+[[good]]
+name = "leather_silk_nylon_cloth"
+label = "Nylon cloth"
+group = "leather_silk"
+like = "wool"
+scale = 0.212
+from = 1981
+
+[[good]]
+name = "stone"
+label = "Stone"
+group = "stone_lime"
+like = "stone"
+scale = 1.0
+from = 1750
+
+[[good]]
+name = "lime"
+label = "Lime and cement"
+group = "stone_lime"
+like = "lime"
+scale = 1.0
+from = 1750
+
+[[good]]
+name = "stone_lime_quicklime"
+label = "Quicklime"
+group = "stone_lime"
+like = "lime"
+scale = 0.413
+from = 1752
+
+[[good]]
+name = "stone_lime_slaked_lime"
+label = "Slaked lime"
+group = "stone_lime"
+like = "lime"
+scale = 0.138
+from = 1766
+
+[[good]]
+name = "stone_lime_hydraulic_lime"
+label = "Hydraulic lime"
+group = "stone_lime"
+like = "lime"
+scale = 0.321
+from = 1786
+
+[[good]]
+name = "stone_lime_portland_cement"
+label = "Portland cement"
+group = "stone_lime"
+like = "lime"
+scale = 0.511
+from = 1812
+
+[[good]]
+name = "stone_lime_concrete"
+label = "Concrete"
+group = "stone_lime"
+like = "lime"
+scale = 0.484
+from = 1851
+
+[[good]]
+name = "stone_lime_reinforced_concrete"
+label = "Reinforced concrete"
+group = "stone_lime"
+like = "lime"
+scale = 0.17
+from = 1895
+
+[[good]]
+name = "stone_lime_firestone"
+label = "Firestone"
+group = "stone_lime"
+like = "lime"
+scale = 0.115
+from = 1940
+
+[[good]]
+name = "stone_lime_gravel"
+label = "Gravel"
+group = "stone_lime"
+like = "lime"
+scale = 0.281
+from = 0
+
+[[good]]
+name = "clay"
+label = "Clay"
+group = "clay_wares"
+like = "clay"
+scale = 1.0
+from = 1750
+
+[[good]]
+name = "bricks"
+label = "Bricks"
+group = "clay_wares"
+like = "bricks"
+scale = 1.0
+from = 1750
+
+[[good]]
+name = "pottery"
+label = "Pottery"
+group = "clay_wares"
+like = "pottery"
+scale = 1.0
+from = 1750
+
+[[good]]
+name = "clay_wares_fired_tiles"
+label = "Fired tiles"
+group = "clay_wares"
+like = "bricks"
+scale = 0.129
+from = 1754
+
+[[good]]
+name = "clay_wares_drain_pipes"
+label = "Drain pipes"
+group = "clay_wares"
+like = "bricks"
+scale = 0.365
+from = 0
+
+[[good]]
+name = "clay_wares_terracotta"
+label = "Terracotta"
+group = "clay_wares"
+like = "bricks"
+scale = 0.2
+from = 1785
+
+[[good]]
+name = "clay_wares_porcelain"
+label = "Porcelain"
+group = "clay_wares"
+like = "bricks"
+scale = 0.268
+from = 1817
+
+[[good]]
+name = "clay_wares_firebrick"
+label = "Firebrick"
+group = "clay_wares"
+like = "bricks"
+scale = 0.355
+from = 1850
+
+[[good]]
+name = "clay_wares_silica_brick"
+label = "Silica brick"
+group = "clay_wares"
+like = "bricks"
+scale = 0.271
+from = 1894
+
+[[good]]
+name = "clay_wares_magnesite_brick"
+label = "Magnesite brick"
+group = "clay_wares"
+like = "bricks"
+scale = 0.217
+from = 1942
+
+[[good]]
+name = "clay_wares_kaolin"
+label = "Kaolin"
+group = "clay_wares"
+like = "bricks"
+scale = 0.234
+from = 0
+
+[[good]]
+name = "glass"
+label = "Glass"
+group = "glass"
+like = "glass"
+scale = 1.0
+from = 1750
+
+[[good]]
+name = "glass_forest_glass"
+label = "Forest glass"
+group = "glass"
+like = "glass"
+scale = 0.14
+from = 1776
+
+[[good]]
+name = "glass_soda_lime_glass"
+label = "Soda-lime glass"
+group = "glass"
+like = "glass"
+scale = 0.205
+from = 1789
+
+[[good]]
+name = "glass_plate_glass"
+label = "Plate glass"
+group = "glass"
+like = "glass"
+scale = 0.238
+from = 1821
+
+[[good]]
+name = "glass_bottles"
+label = "Bottles"
+group = "glass"
+like = "glass"
+scale = 0.191
+from = 1865
+
+[[good]]
+name = "glass_glass_wool"
+label = "Glass wool"
+group = "glass"
+like = "glass"
+scale = 0.356
+from = 1914
+
+[[good]]
+name = "glass_optical_glass"
+label = "Optical glass"
+group = "glass"
+like = "glass"
+scale = 0.418
+from = 1975
+
+[[good]]
+name = "iron_ore"
+label = "Iron ore"
+group = "iron_steel"
+like = "iron_ore"
+scale = 1.0
+from = 1750
+
+[[good]]
+name = "iron"
+label = "Iron"
+group = "iron_steel"
+like = "iron"
+scale = 1.0
+from = 1750
+
+[[good]]
+name = "steel"
+label = "Steel"
+group = "iron_steel"
+like = "steel"
+scale = 1.0
+from = 1750
+
+[[good]]
+name = "rails"
+label = "Rails"
+group = "iron_steel"
+like = "rails"
+scale = 1.0
+from = 1750
+
+[[good]]
+name = "iron_steel_pig_iron"
+label = "Pig iron"
+group = "iron_steel"
+like = "steel"
+scale = 0.065
+from = 1761
+
+[[good]]
+name = "iron_steel_cast_iron"
+label = "Cast iron"
+group = "iron_steel"
+like = "steel"
+scale = 0.39
+from = 1771
+
+[[good]]
+name = "iron_steel_wrought_iron"
+label = "Wrought iron"
+group = "iron_steel"
+like = "steel"
+scale = 0.296
+from = 1787
+
+[[good]]
+name = "iron_steel_tool_steel"
+label = "Tool steel"
+group = "iron_steel"
+like = "steel"
+scale = 0.188
+from = 0
+
+[[good]]
+name = "iron_steel_high_speed_steel"
+label = "High-speed steel"
+group = "iron_steel"
+like = "steel"
+scale = 0.491
+from = 1829
+
+[[good]]
+name = "iron_steel_stainless_steel"
+label = "Stainless steel"
+group = "iron_steel"
+like = "steel"
+scale = 0.527
+from = 1854
+
+[[good]]
+name = "iron_steel_steel_sheet"
+label = "Steel sheet"
+group = "iron_steel"
+like = "steel"
+scale = 0.273
+from = 1889
+
+[[good]]
+name = "iron_steel_steel_wire"
+label = "Steel wire"
+group = "iron_steel"
+like = "steel"
+scale = 0.485
+from = 1923
+
+[[good]]
+name = "iron_steel_tinplate"
+label = "Tinplate"
+group = "iron_steel"
+like = "steel"
+scale = 0.233
+from = 0
+
+[[good]]
+name = "iron_steel_magnet_steel"
+label = "Magnet steel"
+group = "iron_steel"
+like = "steel"
+scale = 0.228
+from = 2005
+
+[[good]]
+name = "copper_copper_ore"
+label = "Copper ore"
+group = "copper"
+like = "iron"
+scale = 0.428
+from = 1793
+
+[[good]]
+name = "copper_copper_matte"
+label = "Copper matte"
+group = "copper"
+like = "iron"
+scale = 0.279
+from = 1800
+
+[[good]]
+name = "copper_refined_copper"
+label = "Refined copper"
+group = "copper"
+like = "iron"
+scale = 0.505
+from = 1818
+
+[[good]]
+name = "copper_copper_wire"
+label = "Copper wire"
+group = "copper"
+like = "iron"
+scale = 0.055
+from = 1837
+
+[[good]]
+name = "copper_copper_sheet"
+label = "Copper sheet"
+group = "copper"
+like = "iron"
+scale = 0.438
+from = 1865
+
+[[good]]
+name = "copper_brass"
+label = "Brass"
+group = "copper"
+like = "iron"
+scale = 0.103
+from = 1891
+
+[[good]]
+name = "copper_copper_sulphate"
+label = "Copper sulphate"
+group = "copper"
+like = "iron"
+scale = 0.069
+from = 1928
+
+[[good]]
+name = "copper_bronze"
+label = "Bronze"
+group = "copper"
+like = "iron"
+scale = 0.108
+from = 0
+
+[[good]]
+name = "copper_copper_tube"
+label = "Copper tube"
+group = "copper"
+like = "iron"
+scale = 0.148
+from = 0
+
+[[good]]
+name = "lead_zinc_lead_ore"
+label = "Lead ore"
+group = "lead_zinc"
+like = "iron"
+scale = 0.204
+from = 1804
+
+[[good]]
+name = "lead_zinc_lead"
+label = "Lead"
+group = "lead_zinc"
+like = "iron"
+scale = 0.5
+from = 1812
+
+[[good]]
+name = "lead_zinc_lead_pipe"
+label = "Lead pipe"
+group = "lead_zinc"
+like = "iron"
+scale = 0.381
+from = 1832
+
+[[good]]
+name = "lead_zinc_white_lead"
+label = "White lead"
+group = "lead_zinc"
+like = "iron"
+scale = 0.486
+from = 1856
+
+[[good]]
+name = "lead_zinc_zinc_ore"
+label = "Zinc ore"
+group = "lead_zinc"
+like = "iron"
+scale = 0.374
+from = 0
+
+[[good]]
+name = "lead_zinc_zinc"
+label = "Zinc"
+group = "lead_zinc"
+like = "iron"
+scale = 0.424
+from = 1920
+
+[[good]]
+name = "lead_zinc_galvanised_iron"
+label = "Galvanised iron"
+group = "lead_zinc"
+like = "iron"
+scale = 0.413
+from = 1960
+
+[[good]]
+name = "lead_zinc_solder"
+label = "Solder"
+group = "lead_zinc"
+like = "iron"
+scale = 0.287
+from = 1999
+
+[[good]]
+name = "tin_tin_ore"
+label = "Tin ore"
+group = "tin"
+like = "iron"
+scale = 0.149
+from = 1810
+
+[[good]]
+name = "tin_tin"
+label = "Tin"
+group = "tin"
+like = "iron"
+scale = 0.32
+from = 1837
+
+[[good]]
+name = "tin_pewter"
+label = "Pewter"
+group = "tin"
+like = "iron"
+scale = 0.293
+from = 1891
+
+[[good]]
+name = "tin_tin_foil"
+label = "Tin foil"
+group = "tin"
+like = "iron"
+scale = 0.316
+from = 0
+
+[[good]]
+name = "aluminium_bauxite"
+label = "Bauxite"
+group = "aluminium"
+like = "steel"
+scale = 0.348
+from = 1896
+
+[[good]]
+name = "aluminium_alumina"
+label = "Alumina"
+group = "aluminium"
+like = "steel"
+scale = 0.265
+from = 1896
+
+[[good]]
+name = "aluminium_aluminium"
+label = "Aluminium"
+group = "aluminium"
+like = "steel"
+scale = 0.133
+from = 1911
+
+[[good]]
+name = "aluminium_duralumin"
+label = "Duralumin"
+group = "aluminium"
+like = "steel"
+scale = 0.369
+from = 1930
+
+[[good]]
+name = "aluminium_aluminium_sheet"
+label = "Aluminium sheet"
+group = "aluminium"
+like = "steel"
+scale = 0.157
+from = 1958
+
+[[good]]
+name = "aluminium_aluminium_foil"
+label = "Aluminium foil"
+group = "aluminium"
+like = "steel"
+scale = 0.364
+from = 1986
+
+[[good]]
+name = "aluminium_aluminium_wire"
+label = "Aluminium wire"
+group = "aluminium"
+like = "steel"
+scale = 0.403
+from = 2012
+
+[[good]]
+name = "alloys_nickel"
+label = "Nickel"
+group = "alloys"
+like = "tools"
+scale = 0.272
+from = 1875
+
+[[good]]
+name = "alloys_chromium"
+label = "Chromium"
+group = "alloys"
+like = "tools"
+scale = 0.148
+from = 1883
+
+[[good]]
+name = "alloys_tungsten"
+label = "Tungsten"
+group = "alloys"
+like = "tools"
+scale = 0.403
+from = 1903
+
+[[good]]
+name = "alloys_tungsten_carbide"
+label = "Tungsten carbide"
+group = "alloys"
+like = "tools"
+scale = 0.419
+from = 1932
+
+[[good]]
+name = "alloys_titanium"
+label = "Titanium"
+group = "alloys"
+like = "tools"
+scale = 0.056
+from = 1967
+
+[[good]]
+name = "alloys_titanium_alloy"
+label = "Titanium alloy"
+group = "alloys"
+like = "tools"
+scale = 0.308
+from = 2000
+
+[[good]]
+name = "precious_silver"
+label = "Silver"
+group = "precious"
+like = "steel"
+scale = 0.051
+from = 1803
+
+[[good]]
+name = "precious_gold"
+label = "Gold"
+group = "precious"
+like = "steel"
+scale = 0.387
+from = 1828
+
+[[good]]
+name = "precious_platinum"
+label = "Platinum"
+group = "precious"
+like = "steel"
+scale = 0.095
+from = 1886
+
+[[good]]
+name = "precious_silverware"
+label = "Silverware"
+group = "precious"
+like = "steel"
+scale = 0.493
+from = 1960
+
+[[good]]
+name = "coal"
+label = "Coal"
+group = "coal_charcoal"
+like = "coal"
+scale = 1.0
+from = 1750
+
+[[good]]
+name = "charcoal"
+label = "Charcoal"
+group = "coal_charcoal"
+like = "charcoal"
+scale = 1.0
+from = 1750
+
+[[good]]
+name = "coal_charcoal_coke"
+label = "Coke"
+group = "coal_charcoal"
+like = "coal"
+scale = 0.131
+from = 1751
+
+[[good]]
+name = "coal_charcoal_anthracite"
+label = "Anthracite"
+group = "coal_charcoal"
+like = "coal"
+scale = 0.427
+from = 1772
+
+[[good]]
+name = "coal_charcoal_coal_tar"
+label = "Coal tar"
+group = "coal_charcoal"
+like = "coal"
+scale = 0.333
+from = 1820
+
+[[good]]
+name = "coal_charcoal_briquettes"
+label = "Briquettes"
+group = "coal_charcoal"
+like = "coal"
+scale = 0.283
+from = 1885
+
+[[good]]
+name = "coal_charcoal_pitch"
+label = "Pitch"
+group = "coal_charcoal"
+like = "coal"
+scale = 0.536
+from = 1962
+
+[[good]]
+name = "gas"
+label = "Town gas"
+group = "gas_oil"
+like = "gas"
+scale = 1.0
+from = 1750
+
+[[good]]
+name = "oil"
+label = "Oil"
+group = "gas_oil"
+like = "oil"
+scale = 1.0
+from = 1750
+
+[[good]]
+name = "gas_oil_natural_gas"
+label = "Natural gas"
+group = "gas_oil"
+like = "gas"
+scale = 0.422
+from = 1810
+
+[[good]]
+name = "gas_oil_bottled_gas"
+label = "Bottled gas"
+group = "gas_oil"
+like = "gas"
+scale = 0.488
+from = 1841
+
+[[good]]
+name = "gas_oil_shale_oil"
+label = "Shale oil"
+group = "gas_oil"
+like = "gas"
+scale = 0.361
+from = 1889
+
+[[good]]
+name = "gas_oil_crude_oil"
+label = "Crude oil"
+group = "gas_oil"
+like = "gas"
+scale = 0.519
+from = 1960
+
+[[good]]
+name = "oil_products_petrol"
+label = "Petrol"
+group = "oil_products"
+like = "oil"
+scale = 0.444
+from = 1900
+
+[[good]]
+name = "oil_products_diesel"
+label = "Diesel"
+group = "oil_products"
+like = "oil"
+scale = 0.508
+from = 0
+
+[[good]]
+name = "oil_products_kerosene"
+label = "Kerosene"
+group = "oil_products"
+like = "oil"
+scale = 0.223
+from = 1918
+
+[[good]]
+name = "oil_products_fuel_oil"
+label = "Fuel oil"
+group = "oil_products"
+like = "oil"
+scale = 0.272
+from = 1933
+
+[[good]]
+name = "oil_products_lubricants"
+label = "Lubricants"
+group = "oil_products"
+like = "oil"
+scale = 0.465
+from = 1949
+
+[[good]]
+name = "oil_products_bitumen"
+label = "Bitumen"
+group = "oil_products"
+like = "oil"
+scale = 0.185
+from = 1969
+
+[[good]]
+name = "oil_products_paraffin_wax"
+label = "Paraffin wax"
+group = "oil_products"
+like = "oil"
+scale = 0.291
+from = 0
+
+[[good]]
+name = "oil_products_jet_fuel"
+label = "Jet fuel"
+group = "oil_products"
+like = "oil"
+scale = 0.433
+from = 2023
+
+[[good]]
+name = "electricity"
+label = "Electricity"
+group = "electricity"
+like = "electricity"
+scale = 1.0
+from = 1750
+
+[[good]]
+name = "electricity_hydro_power"
+label = "Hydro power"
+group = "electricity"
+like = "electricity"
+scale = 0.307
+from = 1900
+
+[[good]]
+name = "electricity_wind_power"
+label = "Wind power"
+group = "electricity"
+like = "electricity"
+scale = 0.35
+from = 1953
+
+[[good]]
+name = "chemicals"
+label = "Soap and chemicals"
+group = "soap_chemicals"
+like = "chemicals"
+scale = 1.0
+from = 1750
+
+[[good]]
+name = "soap_chemicals_soap"
+label = "Soap"
+group = "soap_chemicals"
+like = "chemicals"
+scale = 0.069
+from = 0
+
+[[good]]
+name = "soap_chemicals_glycerine"
+label = "Glycerine"
+group = "soap_chemicals"
+like = "chemicals"
+scale = 0.51
+from = 1787
+
+[[good]]
+name = "soap_chemicals_candles"
+label = "Candles"
+group = "soap_chemicals"
+like = "chemicals"
+scale = 0.333
+from = 1803
+
+[[good]]
+name = "soap_chemicals_paint"
+label = "Paint"
+group = "soap_chemicals"
+like = "chemicals"
+scale = 0.42
+from = 1825
+
+[[good]]
+name = "soap_chemicals_varnish"
+label = "Varnish"
+group = "soap_chemicals"
+like = "chemicals"
+scale = 0.53
+from = 1858
+
+[[good]]
+name = "soap_chemicals_turpentine"
+label = "Turpentine"
+group = "soap_chemicals"
+like = "chemicals"
+scale = 0.389
+from = 0
+
+[[good]]
+name = "soap_chemicals_ink"
+label = "Ink"
+group = "soap_chemicals"
+like = "chemicals"
+scale = 0.141
+from = 1922
+
+[[good]]
+name = "soap_chemicals_glue"
+label = "Glue"
+group = "soap_chemicals"
+like = "chemicals"
+scale = 0.08
+from = 1962
+
+[[good]]
+name = "soap_chemicals_matches"
+label = "Matches"
+group = "soap_chemicals"
+like = "chemicals"
+scale = 0.407
+from = 2003
+
+[[good]]
+name = "fertiliser"
+label = "Fertiliser"
+group = "fertiliser"
+like = "fertiliser"
+scale = 1.0
+from = 1750
+
+[[good]]
+name = "fertiliser_guano"
+label = "Guano"
+group = "fertiliser"
+like = "fertiliser"
+scale = 0.137
+from = 1904
+
+[[good]]
+name = "fertiliser_superphosphate"
+label = "Superphosphate"
+group = "fertiliser"
+like = "fertiliser"
+scale = 0.38
+from = 1917
+
+[[good]]
+name = "fertiliser_potash"
+label = "Potash"
+group = "fertiliser"
+like = "fertiliser"
+scale = 0.337
+from = 1939
+
+[[good]]
+name = "fertiliser_ammonia"
+label = "Ammonia"
+group = "fertiliser"
+like = "fertiliser"
+scale = 0.366
+from = 1965
+
+[[good]]
+name = "fertiliser_nitrate"
+label = "Nitrate"
+group = "fertiliser"
+like = "fertiliser"
+scale = 0.341
+from = 2004
+
+[[good]]
+name = "alkali_acids_salt"
+label = "Salt"
+group = "alkali_acids"
+like = "chemicals"
+scale = 0.473
+from = 1790
+
+[[good]]
+name = "alkali_acids_soda_ash"
+label = "Soda ash"
+group = "alkali_acids"
+like = "chemicals"
+scale = 0.328
+from = 1797
+
+[[good]]
+name = "alkali_acids_caustic_soda"
+label = "Caustic soda"
+group = "alkali_acids"
+like = "chemicals"
+scale = 0.429
+from = 1808
+
+[[good]]
+name = "alkali_acids_bleach"
+label = "Bleach"
+group = "alkali_acids"
+like = "chemicals"
+scale = 0.052
+from = 1818
+
+[[good]]
+name = "alkali_acids_sulphuric_acid"
+label = "Sulphuric acid"
+group = "alkali_acids"
+like = "chemicals"
+scale = 0.076
+from = 1830
+
+[[good]]
+name = "alkali_acids_nitric_acid"
+label = "Nitric acid"
+group = "alkali_acids"
+like = "chemicals"
+scale = 0.123
+from = 1846
+
+[[good]]
+name = "alkali_acids_hydrochloric_acid"
+label = "Hydrochloric acid"
+group = "alkali_acids"
+like = "chemicals"
+scale = 0.387
+from = 1870
+
+[[good]]
+name = "alkali_acids_chlorine"
+label = "Chlorine"
+group = "alkali_acids"
+like = "chemicals"
+scale = 0.29
+from = 1888
+
+[[good]]
+name = "alkali_acids_saltpetre"
+label = "Saltpetre"
+group = "alkali_acids"
+like = "chemicals"
+scale = 0.16
+from = 1907
+
+[[good]]
+name = "alkali_acids_borax"
+label = "Borax"
+group = "alkali_acids"
+like = "chemicals"
+scale = 0.263
+from = 1932
+
+[[good]]
+name = "alkali_acids_phosphorus"
+label = "Phosphorus"
+group = "alkali_acids"
+like = "chemicals"
+scale = 0.241
+from = 1959
+
+[[good]]
+name = "alkali_acids_explosives"
+label = "Explosives"
+group = "alkali_acids"
+like = "chemicals"
+scale = 0.147
+from = 1987
+
+[[good]]
+name = "alkali_acids_silicon"
+label = "Silicon"
+group = "alkali_acids"
+like = "chemicals"
+scale = 0.088
+from = 2015
+
+[[good]]
+name = "rubber_plastics_latex"
+label = "Latex"
+group = "rubber_plastics"
+like = "chemicals"
+scale = 0.263
+from = 1853
+
+[[good]]
+name = "rubber_plastics_natural_rubber"
+label = "Natural rubber"
+group = "rubber_plastics"
+like = "chemicals"
+scale = 0.129
+from = 1858
+
+[[good]]
+name = "rubber_plastics_gutta_percha"
+label = "Gutta-percha"
+group = "rubber_plastics"
+like = "chemicals"
+scale = 0.523
+from = 1867
+
+[[good]]
+name = "rubber_plastics_synthetic_rubber"
+label = "Synthetic rubber"
+group = "rubber_plastics"
+like = "chemicals"
+scale = 0.136
+from = 1875
+
+[[good]]
+name = "rubber_plastics_tyres"
+label = "Tyres"
+group = "rubber_plastics"
+like = "chemicals"
+scale = 0.469
+from = 0
+
+[[good]]
+name = "rubber_plastics_celluloid"
+label = "Celluloid"
+group = "rubber_plastics"
+like = "chemicals"
+scale = 0.399
+from = 1904
+
+[[good]]
+name = "rubber_plastics_bakelite"
+label = "Bakelite"
+group = "rubber_plastics"
+like = "chemicals"
+scale = 0.182
+from = 1917
+
+[[good]]
+name = "rubber_plastics_pvc"
+label = "PVC"
+group = "rubber_plastics"
+like = "chemicals"
+scale = 0.427
+from = 1936
+
+[[good]]
+name = "rubber_plastics_polyethylene"
+label = "Polyethylene"
+group = "rubber_plastics"
+like = "chemicals"
+scale = 0.247
+from = 1952
+
+[[good]]
+name = "rubber_plastics_nylon"
+label = "Nylon"
+group = "rubber_plastics"
+like = "chemicals"
+scale = 0.247
+from = 0
+
+[[good]]
+name = "rubber_plastics_polystyrene"
+label = "Polystyrene"
+group = "rubber_plastics"
+like = "chemicals"
+scale = 0.436
+from = 1998
+
+[[good]]
+name = "rubber_plastics_plastic_film"
+label = "Plastic film"
+group = "rubber_plastics"
+like = "chemicals"
+scale = 0.302
+from = 2021
+
+[[good]]
+name = "tools"
+label = "Tools"
+group = "tools"
+like = "tools"
+scale = 1.0
+from = 1750
+
+[[good]]
+name = "tools_hand_tools"
+label = "Hand tools"
+group = "tools"
+like = "tools"
+scale = 0.34
+from = 1754
+
+[[good]]
+name = "tools_nails"
+label = "Nails"
+group = "tools"
+like = "tools"
+scale = 0.336
+from = 1756
+
+[[good]]
+name = "tools_screws"
+label = "Screws"
+group = "tools"
+like = "tools"
+scale = 0.476
+from = 1772
+
+[[good]]
+name = "tools_locks"
+label = "Locks"
+group = "tools"
+like = "tools"
+scale = 0.219
+from = 1792
+
+[[good]]
+name = "tools_cutlery"
+label = "Cutlery"
+group = "tools"
+like = "tools"
+scale = 0.074
+from = 1813
+
+[[good]]
+name = "tools_firearms"
+label = "Firearms"
+group = "tools"
+like = "tools"
+scale = 0.496
+from = 1839
+
+[[good]]
+name = "tools_clocks"
+label = "Clocks"
+group = "tools"
+like = "tools"
+scale = 0.473
+from = 1866
+
+[[good]]
+name = "tools_needles"
+label = "Needles"
+group = "tools"
+like = "tools"
+scale = 0.128
+from = 1894
+
+[[good]]
+name = "tools_machine_tools"
+label = "Machine tools"
+group = "tools"
+like = "tools"
+scale = 0.423
+from = 1930
+
+[[good]]
+name = "tools_files"
+label = "Files"
+group = "tools"
+like = "tools"
+scale = 0.281
+from = 1967
+
+[[good]]
+name = "tools_saws"
+label = "Saws"
+group = "tools"
+like = "tools"
+scale = 0.273
+from = 2004
+
+[[good]]
+name = "machinery"
+label = "Machinery"
+group = "machinery"
+like = "machinery"
+scale = 1.0
+from = 1750
+
+[[good]]
+name = "machinery_steam_engines"
+label = "Steam engines"
+group = "machinery"
+like = "machinery"
+scale = 0.199
+from = 0
+
+[[good]]
+name = "machinery_pumps"
+label = "Pumps"
+group = "machinery"
+like = "machinery"
+scale = 0.479
+from = 1786
+
+[[good]]
+name = "machinery_boilers"
+label = "Boilers"
+group = "machinery"
+like = "machinery"
+scale = 0.534
+from = 1791
+
+[[good]]
+name = "machinery_looms"
+label = "Looms"
+group = "machinery"
+like = "machinery"
+scale = 0.533
+from = 1797
+
+[[good]]
+name = "machinery_spinning_frames"
+label = "Spinning frames"
+group = "machinery"
+like = "machinery"
+scale = 0.392
+from = 1803
+
+[[good]]
+name = "machinery_lathes"
+label = "Lathes"
+group = "machinery"
+like = "machinery"
+scale = 0.503
+from = 1812
+
+[[good]]
+name = "machinery_printing_presses"
+label = "Printing presses"
+group = "machinery"
+like = "machinery"
+scale = 0.451
+from = 0
+
+[[good]]
+name = "machinery_sewing_machines"
+label = "Sewing machines"
+group = "machinery"
+like = "machinery"
+scale = 0.387
+from = 1836
+
+[[good]]
+name = "machinery_farm_machinery"
+label = "Farm machinery"
+group = "machinery"
+like = "machinery"
+scale = 0.133
+from = 1847
+
+[[good]]
+name = "machinery_mining_machinery"
+label = "Mining machinery"
+group = "machinery"
+like = "machinery"
+scale = 0.102
+from = 1863
+
+[[good]]
+name = "machinery_cranes"
+label = "Cranes"
+group = "machinery"
+like = "machinery"
+scale = 0.109
+from = 1880
+
+[[good]]
+name = "machinery_turbines"
+label = "Turbines"
+group = "machinery"
+like = "machinery"
+scale = 0.138
+from = 1891
+
+[[good]]
+name = "machinery_diesel_engines"
+label = "Diesel engines"
+group = "machinery"
+like = "machinery"
+scale = 0.509
+from = 1909
+
+[[good]]
+name = "machinery_compressors"
+label = "Compressors"
+group = "machinery"
+like = "machinery"
+scale = 0.236
+from = 1927
+
+[[good]]
+name = "machinery_bearings"
+label = "Bearings"
+group = "machinery"
+like = "machinery"
+scale = 0.185
+from = 1943
+
+[[good]]
+name = "machinery_gears"
+label = "Gears"
+group = "machinery"
+like = "machinery"
+scale = 0.173
+from = 1967
+
+[[good]]
+name = "machinery_office_machines"
+label = "Office machines"
+group = "machinery"
+like = "machinery"
+scale = 0.243
+from = 1981
+
+[[good]]
+name = "machinery_robots"
+label = "Robots"
+group = "machinery"
+like = "machinery"
+scale = 0.099
+from = 2004
+
+[[good]]
+name = "machinery_machine_parts"
+label = "Machine parts"
+group = "machinery"
+like = "machinery"
+scale = 0.224
+from = 2028
+
+[[good]]
+name = "electricals"
+label = "Electrical goods"
+group = "electrical_goods"
+like = "electricals"
+scale = 1.0
+from = 1750
+
+[[good]]
+name = "electrical_goods_light_bulbs"
+label = "Light bulbs"
+group = "electrical_goods"
+like = "electricals"
+scale = 0.51
+from = 1904
+
+[[good]]
+name = "electrical_goods_cable"
+label = "Cable"
+group = "electrical_goods"
+like = "electricals"
+scale = 0.22
+from = 1902
+
+[[good]]
+name = "electrical_goods_motors"
+label = "Motors"
+group = "electrical_goods"
+like = "electricals"
+scale = 0.142
+from = 1904
+
+[[good]]
+name = "electrical_goods_generators"
+label = "Generators"
+group = "electrical_goods"
+like = "electricals"
+scale = 0.296
+from = 0
+
+[[good]]
+name = "electrical_goods_transformers"
+label = "Transformers"
+group = "electrical_goods"
+like = "electricals"
+scale = 0.093
+from = 1920
+
+[[good]]
+name = "electrical_goods_batteries"
+label = "Batteries"
+group = "electrical_goods"
+like = "electricals"
+scale = 0.327
+from = 1920
+
+[[good]]
+name = "electrical_goods_telephones"
+label = "Telephones"
+group = "electrical_goods"
+like = "electricals"
+scale = 0.26
+from = 1933
+
+[[good]]
+name = "electrical_goods_radios"
+label = "Radios"
+group = "electrical_goods"
+like = "electricals"
+scale = 0.207
+from = 1937
+
+[[good]]
+name = "electrical_goods_ferrite_magnets"
+label = "Ferrite magnets"
+group = "electrical_goods"
+like = "electricals"
+scale = 0.525
+from = 1943
+
+[[good]]
+name = "electrical_goods_alnico_magnets"
+label = "Alnico magnets"
+group = "electrical_goods"
+like = "electricals"
+scale = 0.49
+from = 0
+
+[[good]]
+name = "electrical_goods_neodymium_magnets"
+label = "Neodymium magnets"
+group = "electrical_goods"
+like = "electricals"
+scale = 0.217
+from = 1968
+
+[[good]]
+name = "electrical_goods_valves"
+label = "Valves"
+group = "electrical_goods"
+like = "electricals"
+scale = 0.438
+from = 1976
+
+[[good]]
+name = "electrical_goods_transistors"
+label = "Transistors"
+group = "electrical_goods"
+like = "electricals"
+scale = 0.138
+from = 1985
+
+[[good]]
+name = "electrical_goods_computers"
+label = "Computers"
+group = "electrical_goods"
+like = "electricals"
+scale = 0.272
+from = 1995
+
+[[good]]
+name = "electrical_goods_solar_cells"
+label = "Solar cells"
+group = "electrical_goods"
+like = "electricals"
+scale = 0.252
+from = 2010
+
+[[good]]
+name = "electrical_goods_chips"
+label = "Chips"
+group = "electrical_goods"
+like = "electricals"
+scale = 0.22
+from = 2020
+
+[[good]]
+name = "electrical_goods_displays"
+label = "Displays"
+group = "electrical_goods"
+like = "electricals"
+scale = 0.139
+from = 2036
+
+[[good]]
+name = "vehicles_carts"
+label = "Carts"
+group = "vehicles"
+like = "machinery"
+scale = 0.358
+from = 1801
+
+[[good]]
+name = "vehicles_carriages"
+label = "Carriages"
+group = "vehicles"
+like = "machinery"
+scale = 0.412
+from = 1808
+
+[[good]]
+name = "vehicles_wagons"
+label = "Wagons"
+group = "vehicles"
+like = "machinery"
+scale = 0.233
+from = 1815
+
+[[good]]
+name = "vehicles_locomotives"
+label = "Locomotives"
+group = "vehicles"
+like = "machinery"
+scale = 0.539
+from = 1826
+
+[[good]]
+name = "vehicles_bicycles"
+label = "Bicycles"
+group = "vehicles"
+like = "machinery"
+scale = 0.368
+from = 0
+
+[[good]]
+name = "vehicles_motor_cars"
+label = "Motor cars"
+group = "vehicles"
+like = "machinery"
+scale = 0.463
+from = 1861
+
+[[good]]
+name = "vehicles_lorries"
+label = "Lorries"
+group = "vehicles"
+like = "machinery"
+scale = 0.268
+from = 1880
+
+[[good]]
+name = "vehicles_buses"
+label = "Buses"
+group = "vehicles"
+like = "machinery"
+scale = 0.294
+from = 1904
+
+[[good]]
+name = "vehicles_tractors"
+label = "Tractors"
+group = "vehicles"
+like = "machinery"
+scale = 0.05
+from = 1932
+
+[[good]]
+name = "vehicles_ships"
+label = "Ships"
+group = "vehicles"
+like = "machinery"
+scale = 0.374
+from = 1960
+
+[[good]]
+name = "vehicles_aircraft"
+label = "Aircraft"
+group = "vehicles"
+like = "machinery"
+scale = 0.19
+from = 1989
+
+[[good]]
+name = "vehicles_car_parts"
+label = "Car parts"
+group = "vehicles"
+like = "machinery"
+scale = 0.076
+from = 2013
+
+[[good]]
+name = "building"
+label = "Building work"
+group = "building_work"
+like = "building"
+scale = 1.0
+from = 1750
+
+[[good]]
+name = "building_work_housebuilding"
+label = "Housebuilding"
+group = "building_work"
+like = "building"
+scale = 0.468
+from = 1753
+
+[[good]]
+name = "building_work_roads"
+label = "Roads"
+group = "building_work"
+like = "building"
+scale = 0.248
+from = 1765
+
+[[good]]
+name = "building_work_bridges"
+label = "Bridges"
+group = "building_work"
+like = "building"
+scale = 0.151
+from = 1795
+
+[[good]]
+name = "building_work_docks"
+label = "Docks"
+group = "building_work"
+like = "building"
+scale = 0.177
+from = 1830
+
+[[good]]
+name = "building_work_drainage"
+label = "Drainage"
+group = "building_work"
+like = "building"
+scale = 0.175
+from = 1874
+
+[[good]]
+name = "building_work_repairs"
+label = "Repairs"
+group = "building_work"
+like = "building"
+scale = 0.366
+from = 1924
+
+[[good]]
+name = "building_work_demolition"
+label = "Demolition"
+group = "building_work"
+like = "building"
+scale = 0.499
+from = 1985
+
+[[good]]
+name = "services"
+label = "Services"
+group = "shops_offices"
+like = "services"
+scale = 1.0
+from = 1750
+
+[[good]]
+name = "shops_offices_retail"
+label = "Retail"
+group = "shops_offices"
+like = "services"
+scale = 0.046
+from = 1752
+
+[[good]]
+name = "shops_offices_wholesale"
+label = "Wholesale"
+group = "shops_offices"
+like = "services"
+scale = 0.411
+from = 1759
+
+[[good]]
+name = "shops_offices_banking"
+label = "Banking"
+group = "shops_offices"
+like = "services"
+scale = 0.446
+from = 1772
+
+[[good]]
+name = "shops_offices_insurance"
+label = "Insurance"
+group = "shops_offices"
+like = "services"
+scale = 0.39
+from = 0
+
+[[good]]
+name = "shops_offices_printing"
+label = "Printing"
+group = "shops_offices"
+like = "services"
+scale = 0.108
+from = 1809
+
+[[good]]
+name = "shops_offices_post"
+label = "Post"
+group = "shops_offices"
+like = "services"
+scale = 0.047
+from = 1838
+
+[[good]]
+name = "shops_offices_hotels"
+label = "Hotels"
+group = "shops_offices"
+like = "services"
+scale = 0.33
+from = 1865
+
+[[good]]
+name = "shops_offices_restaurants"
+label = "Restaurants"
+group = "shops_offices"
+like = "services"
+scale = 0.333
+from = 1895
+
+[[good]]
+name = "shops_offices_schools"
+label = "Schools"
+group = "shops_offices"
+like = "services"
+scale = 0.31
+from = 0
+
+[[good]]
+name = "shops_offices_software"
+label = "Software"
+group = "shops_offices"
+like = "services"
+scale = 0.11
+from = 1963
+
+[[good]]
+name = "shops_offices_data"
+label = "Data"
+group = "shops_offices"
+like = "services"
+scale = 0.205
+from = 2005
+
+[[good]]
+name = "care"
+label = "Care"
+group = "care"
+like = "care"
+scale = 1.0
+from = 1750
+
+[[good]]
+name = "care_hospitals"
+label = "Hospitals"
+group = "care"
+like = "care"
+scale = 0.36
+from = 1900
+
+[[good]]
+name = "care_nursing_homes"
+label = "Nursing homes"
+group = "care"
+like = "care"
+scale = 0.364
+from = 1913
+
+[[good]]
+name = "care_medicines"
+label = "Medicines"
+group = "care"
+like = "care"
+scale = 0.193
+from = 1937
+
+[[good]]
+name = "care_doctors"
+label = "Doctors"
+group = "care"
+like = "care"
+scale = 0.424
+from = 1970
+
+[[good]]
+name = "care_dentists"
+label = "Dentists"
+group = "care"
+like = "care"
+scale = 0.362
+from = 2001

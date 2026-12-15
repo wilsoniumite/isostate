@@ -124,7 +124,8 @@
 //!     mover:N         click a town among the movers on the legend card:
 //!                     0 to 2 rising fastest, 3 to 5 falling; it says which
 //!                     town, and map then says where the camera points
-//!     row:GOOD       click a good's row in the Markets panel (row:coal)
+//!     row:GOOD       click a good's row in the Markets panel (row:coal), or a
+//!                     goods group's (row:iron_steel) or a section's (row:metals)
 //!     half:island     click a chip of the Markets panel: the island's charts,
 //!     half:goods      the goods, or the island's work and owners (print on
 //!     half:work       that half gives its figures, a line for each fifty
@@ -1407,8 +1408,18 @@ fn step(world: &mut World, sc: &mut Script) {
                 frame = true;
             }
             Step::Row(name) => {
-                let want = world.resource::<Data>().r.header.goods.iter().position(|g| g.name.eq_ignore_ascii_case(&name) || g.label.eq_ignore_ascii_case(&name));
-                match find_marked::<GoodRow>(world, &format!("row:{name}"), |g| Some(g.0) == want) {
+                // a good of the list, else a goods group, else a section (goods_list.rs)
+                let book = &world.resource::<Data>().r.goods;
+                let is = |n: &str, l: &str| n.eq_ignore_ascii_case(&name) || l.eq_ignore_ascii_case(&name);
+                let good = (0..book.names.len()).find(|&i| is(&book.names[i], &book.labels[i]));
+                let group = book.key.groups.iter().position(|g| is(&g.name, &g.label));
+                let section = book.key.sections.iter().position(|s| is(&s.name, &s.label));
+                let found = match (good, group, section) {
+                    (Some(_), _, _) => find_marked::<GoodRow>(world, &format!("row:{name}"), |g| Some(g.0) == good),
+                    (None, Some(_), _) => find_marked::<crate::goods_list::GroupRow>(world, &format!("row:{name}"), |g| Some(g.0) == group),
+                    _ => find_marked::<crate::goods_list::SectionRow>(world, &format!("row:{name}"), |s| Some(s.0) == section),
+                };
+                match found {
                     Ok(e) => press(world, sc, e),
                     Err(why) => println!("script: no click: {why}"),
                 }

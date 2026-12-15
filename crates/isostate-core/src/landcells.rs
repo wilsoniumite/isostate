@@ -125,6 +125,12 @@ pub struct Landform {
     /// island, which has rain and runoff but no temperature.
     #[serde(skip)]
     pub climate: Option<Box<crate::globeland::Months>>,
+    /// Fine: the coal and ore node by node, each node's grade, the depth to
+    /// its top and what of it shows (prospecting's stage 1,
+    /// `prospect::Deposits`). Made with the land; no rule reads it yet, and
+    /// it is not recorded.
+    #[serde(skip)]
+    pub deposits: crate::prospect::Deposits,
 }
 
 /// `run.bin`'s code for a river that ends nowhere on the map (`RiverEnd::Land`):
@@ -340,6 +346,8 @@ pub fn make_world_in(d: &Design, P: &LandParams, relief: &Relief, wt: &Water, rn
     let (mut zsum, mut zmin, mut zmax) = (vec![0.0f64; N], vec![f64::INFINITY; N], vec![f64::NEG_INFINITY; N]);
     let (mut slope, mut sed, mut plain, mut marsh, mut twi) = (vec![0.0f64; N], vec![0.0f64; N], vec![0.0f64; N], vec![0.0f64; N], vec![0.0f64; N]);
     let (mut stone, mut clay, mut coal, mut power) = (vec![0.0f64; N], vec![0.0f64; N], vec![0.0f64; N], vec![0.0f64; N]);
+    // the coal node by node, as it is summed into `coal` (prospecting's stage 1)
+    let mut deposits = crate::prospect::Deposits::none(g.k, g.w, g.h);
     let mut soil = vec![0.0f64; N];
     let mut main = vec![usize::MAX; N];
     for &c in &rt.order {
@@ -404,6 +412,13 @@ pub fn make_world_in(d: &Design, P: &LandParams, relief: &Relief, wt: &Water, rn
             let gap = seam - relief.worn[c];
             let near = smoothstep(-70.0, -40.0, gap) * (1.0 - smoothstep(25.0, 45.0, gap));
             coal[cell] += cw * (0.35 + 0.65 * near);
+            // its grade on the square's scale (as `world.coal` is made from the sum below), its
+            // top under what was worn and the river's silt, and it shows where the land is worn
+            // down to the seam and the silt over it is a few metres at most
+            let laid = relief.sed[c].max(0.0) as f32;
+            deposits.coal.grade[c] = (2.8 * cw * (0.35 + 0.65 * near) * P.riches.coal) as f32;
+            deposits.coal.top_m[c] = laid + gap.max(0.0) as f32;
+            deposits.coal.shown[c] = if gap <= 0.0 && laid <= isostate_globe::flat::SHOW_M { 1.0 } else { 0.0 };
         }
         let r = rt.rcv[c] as usize;
         if wt.flow[c] >= 0.05 {
@@ -455,6 +470,7 @@ pub fn make_world_in(d: &Design, P: &LandParams, relief: &Relief, wt: &Water, rn
         site: vec![0.0; N],
         wild: Vec::new(),
         climate: None,
+        deposits: Default::default(),
     };
     for c in 0..N {
         let nd = n_dry[c].max(1) as f64;
@@ -716,6 +732,8 @@ pub fn make_world_in(d: &Design, P: &LandParams, relief: &Relief, wt: &Water, rn
     world.ore = vec![0.0; N];
     world.coal = vec![0.0; N];
     let rich = P.riches;
+    // the ore that is the old rocks' bodies, by cell (for the deposits below)
+    let mut body = vec![0.0f64; N];
     for c in 0..N {
         if !land[c] {
             continue;
@@ -785,7 +803,43 @@ pub fn make_world_in(d: &Design, P: &LandParams, relief: &Relief, wt: &Water, rn
         let o = o * rich.ore;
         let o = if o > 0.15 { (o * (0.6 + 0.4 * smoothstep(40.0, 200.0, zc))).min(1.0) } else { 0.0 };
         world.ore[c] = o.max(0.4 * world.coal[c]);
+        body[c] = o;
     }
+
+    // the deposits node by node (prospecting's stage 1, `prospect::Deposits`): the coal as its
+    // seam lies (above), none on a square the economy takes for water. The ore's rule has no
+    // depth: where a body in the old rocks gives the cell its ore, each dry node holds the
+    // cell's at the surface, showing under a few metres of silt at most; where the ironstone of
+    // the coal measures does, it lies with the coal, at its depth, each node's grade its coal's
+    // in the share the cell's ore is of its coal (four tenths, less where the coal's field is
+    // capped at 1), so that the nodes' mean is the cell's ore. The cell's ironstone needs no
+    // floor (it is four tenths of coal that passed its own), so the island's ore has none
+    deposits.ore.floor = 0.0;
+    for &k in &rt.order {
+        let k = k as usize;
+        let c = g.cell(k);
+        if !land[c] {
+            deposits.coal.grade[k] = 0.0;
+            deposits.coal.top_m[k] = f32::INFINITY;
+            deposits.coal.shown[k] = 0.0;
+            continue;
+        }
+        if wt.lake_id[k] > 0 || world.ore[c] <= 0.0 {
+            continue;
+        }
+        if body[c] >= 0.4 * world.coal[c] {
+            let laid = relief.sed[k].max(0.0) as f32;
+            deposits.ore.grade[k] = world.ore[c] as f32;
+            deposits.ore.top_m[k] = laid;
+            deposits.ore.shown[k] = if laid <= isostate_globe::flat::SHOW_M { 1.0 } else { 0.0 };
+        } else if deposits.coal.grade[k] > 0.0 {
+            let co = 2.8 * coal[c] / n_dry[c].max(1) as f64 * rich.coal;
+            deposits.ore.grade[k] = (deposits.coal.grade[k] as f64 * world.ore[c] / co) as f32;
+            deposits.ore.top_m[k] = deposits.coal.top_m[k];
+            deposits.ore.shown[k] = deposits.coal.shown[k];
+        }
+    }
+    lf.deposits = deposits;
 
     world.land = land;
     world.h = h;
