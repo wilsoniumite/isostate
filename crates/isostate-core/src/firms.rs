@@ -188,37 +188,63 @@ thread_local! {
 }
 
 pub fn candidate_cells(st: &State, C: &Content, P: &Params, i: usize, m: usize, rng: &mut Rng) -> Vec<usize> {
-    let cells: Vec<usize> = st.town_cells[i].iter().copied().filter(|&c| can_stand(st, c)).collect();
+    let cells = standable_cells(st, i);
     if cells.is_empty() {
         return cells;
     }
+    let p = site_shares(&site_weights(st, &cells, Some(m)));
+    let n = P.candidates.min(cells.len());
+    let mut chosen: BTreeSet<usize> = choice_without_replacement(rng, n, &p).into_iter().map(|j| cells[j]).collect();
+    // resource-oriented candidates: where the bulkiest input is cheapest
+    if let Some(g) = bulkiest_input(C, m) {
+        chosen.extend(cheapest_cells(st, g, &cells));
+    }
+    chosen.into_iter().collect()
+}
+
+/// The cells of town i a new works may stand on (`can_stand`), the population
+/// `candidate_cells` draws from.
+pub fn standable_cells(st: &State, i: usize) -> Vec<usize> {
+    st.town_cells[i].iter().copied().filter(|&c| can_stand(st, c)).collect()
+}
+
+/// The weight `candidate_cells` gives each of `cells` for a works of method m:
+/// near the town, on the water, and among works, most of all works of its own
+/// method. With m None, the weights of a method no works of which stands near
+/// any of the cells (`same_counts` nothing on all of them), which are the same
+/// to the bit for every such method.
+pub fn site_weights(st: &State, cells: &[usize], m: Option<usize>) -> Vec<f64> {
     // the nearness of each cell, kept by cell: it moves only when the ways do
     // (asked for 170 million times in a run to 2050, by every trade of every town)
-    let w: Vec<f64> = NEARNESS.with_borrow_mut(|kept| {
+    NEARNESS.with_borrow_mut(|kept| {
         cells
             .iter()
             .map(|&c| {
                 let water = if st.water[c] { 1.0 } else { 0.0 };
                 let d = st.dcatch[c];
-                kept.get(c, d, 0.0, || m::exp(-d / 10.0)) * (1.0 + 1.5 * water) * (1.0 + 2.0 * st.same_counts[(m, c)] + 0.5 * st.any_counts[c])
-                    + 1e-12
+                let same = m.map_or(0.0, |m| st.same_counts[(m, c)]);
+                kept.get(c, d, 0.0, || m::exp(-d / 10.0)) * (1.0 + 1.5 * water) * (1.0 + 2.0 * same + 0.5 * st.any_counts[c]) + 1e-12
             })
             .collect()
-    });
-    let total = pairwise_sum(&w);
-    let p: Vec<f64> = w.iter().map(|&x| x / total).collect();
-    let n = P.candidates.min(cells.len());
-    let mut chosen: BTreeSet<usize> = choice_without_replacement(rng, n, &p).into_iter().map(|j| cells[j]).collect();
-    // resource-oriented candidates: where the bulkiest input is cheapest
+    })
+}
+
+/// Weights as shares of their sum.
+pub fn site_shares(w: &[f64]) -> Vec<f64> {
+    let total = pairwise_sum(w);
+    w.iter().map(|&x| x / total).collect()
+}
+
+/// The input of method m that weighs most for a unit of output, if it has any.
+pub fn bulkiest_input(C: &Content, m: usize) -> Option<usize> {
     let a: Vec<f64> = (0..C.G).map(|g| C.m_in[(m, g)] * C.weight[g]).collect();
-    if a.iter().cloned().fold(f64::NEG_INFINITY, f64::max) > 0.0 {
-        let g = argmax(&a);
-        let d: Vec<f64> = cells.iter().map(|&c| st.delta[(g, c)]).collect();
-        for &j in argsort(&d).iter().take(8) {
-            chosen.insert(cells[j]);
-        }
-    }
-    chosen.into_iter().collect()
+    (a.iter().cloned().fold(f64::NEG_INFINITY, f64::max) > 0.0).then(|| argmax(&a))
+}
+
+/// The eight of `cells` where good g is cheapest to bring (`delta`).
+pub fn cheapest_cells(st: &State, g: usize, cells: &[usize]) -> Vec<usize> {
+    let d: Vec<f64> = cells.iter().map(|&c| st.delta[(g, c)]).collect();
+    argsort(&d).iter().take(8).map(|&j| cells[j]).collect()
 }
 
 /// The year the works' table filled, if it did. A place in it is never given back,
@@ -375,14 +401,16 @@ pub fn draw_pool_parts(st: &mut State, P: &Params, i: usize, amount: f64) -> (f6
     (amount, [from_hh, from_lords, 0.0, 0.0])
 }
 
-struct Proposal {
-    roi: f64,
-    i: usize,
-    m: usize,
-    cells: Vec<usize>,
-    ev: SiteEval,
-    j: usize,
-    K: f64,
+/// A town's case for a new works of one method: its best site's return, the
+/// sites weighed and the sums on them, and the works' size.
+pub(crate) struct Proposal {
+    pub(crate) roi: f64,
+    pub(crate) i: usize,
+    pub(crate) m: usize,
+    pub(crate) cells: Vec<usize>,
+    pub(crate) ev: SiteEval,
+    pub(crate) j: usize,
+    pub(crate) K: f64,
 }
 
 /// New firms where returns are best.
@@ -405,44 +433,19 @@ pub fn entry_month(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year:
 /// their return, drawing on its pool.
 #[allow(clippy::too_many_arguments)]
 fn entry_where(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i64, pbar: &Mat, wbar: &[f64], max_new: Option<usize>, due: &dyn Fn(usize) -> bool) -> usize {
-    let mut proposals: Vec<Proposal> = Vec::new();
     let mut n_tm = Mat::zeros(st.T_max, C.M);
     for f in 0..st.F_count {
         if st.f_alive[f] {
             n_tm[(st.f_town[f], st.f_method[f])] += 1.0;
         }
     }
-    for i in 0..st.T_max {
-        if !st.town_active[i] || !due(i) {
-            continue;
-        }
-        let cap_n = 2.0 + st.pop[i] / 40000.0;
-        for m in 0..C.M {
-            if !(st.know[(i, m)] > 0.02) {
-                continue;
-            }
-            // TOWN-FLOW-HAND: a method turned off here by hand (edits.rs; none in a run with no such edit)
-            if crate::edits::forbidden(st, i, m) {
-                continue;
-            }
-            let cells = candidate_cells(st, C, P, i, m, rng);
-            if cells.is_empty() {
-                continue;
-            }
-            let K = works::entry_K(st, C, P, i, m);
-            // works: only where the year's room is not taken and the cell can hold it
-            let cells = works::sites_with_room(st, C, P, i, m, K, cells);
-            if cells.is_empty() {
-                continue;
-            }
-            let ev = evaluate_sites(st, C, P, i, m, &cells, K, pbar, wbar);
-            let j = argmax(&ev.roi);
-            let need = P.hurdle * if n_tm[(i, m)] < cap_n { 1.0 } else { 3.0 };
-            if ev.roi[j] > need {
-                proposals.push(Proposal { roi: ev.roi[j], i, m, cells, ev, j, K });
-            }
-        }
-    }
+    // the sparse weighing (src/entry.rs), which proposes what the full one does
+    let mut proposals = if crate::entry::checking() {
+        crate::entry::checked(st, C, P, rng, pbar, wbar, due, &n_tm)
+    } else {
+        crate::entry::proposals(st, C, P, rng, pbar, wbar, due, &n_tm)
+    };
+    crate::entry::print_counts(year);
     // a stable sort on -roi, as Python's list.sort
     proposals.sort_by(|a, b| b.roi.total_cmp(&a.roi));
     let mut made = 0;
@@ -489,6 +492,49 @@ fn entry_where(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i64
         }
     }
     made
+}
+
+/// The full weighing: every method each town admitted by `due` knows, drawn,
+/// sized and weighed on every candidate site, and proposed where its best site
+/// passes the hurdle (three times it where the town already has 2 + pop/40,000
+/// works of the method). It is entry's definition; the sparse weighing
+/// (src/entry.rs) proposes the same to the bit and is what a run plays, and
+/// this is kept for its check (`entry::checked`).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn proposals_full(st: &State, C: &Content, P: &Params, rng: &mut Rng, pbar: &Mat, wbar: &[f64], due: &dyn Fn(usize) -> bool, n_tm: &Mat) -> Vec<Proposal> {
+    let mut proposals: Vec<Proposal> = Vec::new();
+    for i in 0..st.T_max {
+        if !st.town_active[i] || !due(i) {
+            continue;
+        }
+        let cap_n = 2.0 + st.pop[i] / 40000.0;
+        for m in 0..C.M {
+            if !(st.know[(i, m)] > 0.02) {
+                continue;
+            }
+            // TOWN-FLOW-HAND: a method turned off here by hand (edits.rs; none in a run with no such edit)
+            if crate::edits::forbidden(st, i, m) {
+                continue;
+            }
+            let cells = candidate_cells(st, C, P, i, m, rng);
+            if cells.is_empty() {
+                continue;
+            }
+            let K = works::entry_K(st, C, P, i, m);
+            // works: only where the year's room is not taken and the cell can hold it
+            let cells = works::sites_with_room(st, C, P, i, m, K, cells);
+            if cells.is_empty() {
+                continue;
+            }
+            let ev = evaluate_sites(st, C, P, i, m, &cells, K, pbar, wbar);
+            let j = argmax(&ev.roi);
+            let need = P.hurdle * if n_tm[(i, m)] < cap_n { 1.0 } else { 3.0 };
+            if ev.roi[j] > need {
+                proposals.push(Proposal { roi: ev.roi[j], i, m, cells, ev, j, K });
+            }
+        }
+    }
+    proposals
 }
 
 /// Grow profitable firms, shrink idle ones, close the hopeless.

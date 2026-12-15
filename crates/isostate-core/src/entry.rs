@@ -1,0 +1,429 @@
+//! Entry's weighing made sparse (docs/rules/entry.md).
+//!
+//! Each year every town weighs every method it knows for a new works
+//! (`firms::entry`). The full weighing draws the method's candidate sites,
+//! sizes the works, and works out its return on every site, through tables of
+//! every site by every good. At 300 goods and 1,200 methods that was half the
+//! year, though in a town most methods could not pay on any site.
+//!
+//! This weighing chooses exactly what the full one chooses, to the bit, with
+//! three changes in how it gets there:
+//!
+//! - **The draw stays, made cheaply.** The candidate sites are drawn from the
+//!   firms' random stream, and how many numbers a draw takes depends on the
+//!   sites' weights. A method passed over without its draw would move every
+//!   later draw and the game with it, so every method's draw is made as
+//!   before. Most methods have no works near the town; their weights are the
+//!   same to the bit, so they are worked out once a town (`rng::Drawn`).
+//! - **A bound first.** Before any site is weighed, the best return the method
+//!   could make on any site of the town is bounded from above: the output at
+//!   the town's price, every input at its cheapest delivered price on any of
+//!   the town's sites, the works as productive as the best site allows, the
+//!   cheapest rent. Where even that is below the hurdle, no site can pass it,
+//!   and the method is passed over (after its draw). The bound keeps a margin
+//!   of a part in a thousand million for rounding, so it never refuses what
+//!   the full weighing would propose.
+//! - **Only the goods a method uses.** Where the bound leaves a method in, its
+//!   return on each site is worked out over its own inputs, not all goods
+//!   (`rois`), with the same sums in the same order, and so the same numbers.
+//!   Only a method that passes the hurdle is weighed in full
+//!   (`firms::evaluate_sites`), for the record of why its works stands.
+//!
+//! The full weighing (`firms::proposals_full`) stays as the definition. With
+//! `ISOSTATE_ENTRY_CHECK` set in the environment (or `set_check(true)` on the
+//! thread), every entry runs both and stops the run where they differ in any
+//! proposal, any return, or the state of the random stream (tests/entry_sparse.rs).
+
+use std::cell::Cell;
+use std::collections::{BTreeMap, BTreeSet};
+
+use isostate_globe::m;
+
+use crate::content::{Content, revenue};
+use crate::econ::{heat_mix, unit_factors};
+use crate::firms::{self, Proposal};
+use crate::mat::Mat;
+use crate::params::Params;
+use crate::rng::{Drawn, Rng, choice_without_replacement};
+use crate::state::State;
+use crate::util::argmax;
+use crate::works;
+
+/// What entry did with the towns' methods, summed over the calls since the
+/// last `take_counts`.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Counts {
+    /// A town and a method it knows, with sites to draw from: the draws made.
+    pub drawn: u64,
+    /// Of those, passed over by the bound.
+    pub bounded: u64,
+    /// No site with room for the works.
+    pub no_room: u64,
+    /// Weighed site by site on the method's own goods.
+    pub weighed: u64,
+    /// Proposed: a site passed the hurdle.
+    pub proposed: u64,
+}
+
+thread_local! {
+    static CHECK: Cell<bool> = Cell::new(std::env::var("ISOSTATE_ENTRY_CHECK").is_ok_and(|v| !v.is_empty() && v != "0"));
+    static COUNTS: Cell<Counts> = Cell::new(Counts::default());
+}
+
+/// Every entry on this thread from now runs the full weighing beside the
+/// sparse one and stops where they differ (`ISOSTATE_ENTRY_CHECK` sets it for
+/// a whole run).
+pub fn set_check(on: bool) {
+    CHECK.set(on);
+}
+
+pub fn checking() -> bool {
+    CHECK.get()
+}
+
+/// The counts since the last call, and nought again.
+pub fn take_counts() -> Counts {
+    COUNTS.replace(Counts::default())
+}
+
+/// With `ISOSTATE_ENTRY_COUNTS` set in the environment, one line to stderr
+/// for each call of entry with what it did (`Counts`), read by nothing in a run.
+pub(crate) fn print_counts(year: i64) {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    if *ON.get_or_init(|| std::env::var("ISOSTATE_ENTRY_COUNTS").is_ok_and(|v| !v.is_empty() && v != "0")) {
+        let c = take_counts();
+        eprintln!("entry {year}: drawn {}, bounded {}, no room {}, weighed {}, proposed {}", c.drawn, c.bounded, c.no_room, c.weighed, c.proposed);
+    }
+}
+
+/// What the weighing needs of method m, read from the content once a call.
+#[derive(Clone)]
+struct Row {
+    /// Its inputs a unit and its plant a unit of capacity, good by good, in
+    /// the goods' order, leaving out the goods it does not use.
+    inputs: Vec<(usize, f64)>,
+    caps: Vec<(usize, f64)>,
+    bulkiest: Option<usize>,
+    /// Some share of its labour is in the tasks' classes (`tasks::adjust`
+    /// may change its hands and add machines): never bounded, weighed in full.
+    tasks: bool,
+    /// Its inputs, heat, labour and outputs are none of them below nothing,
+    /// as the bound's reasoning takes them.
+    plain: bool,
+}
+
+impl Row {
+    fn new(C: &Content, P: &Params, m: usize) -> Row {
+        let inputs: Vec<(usize, f64)> = (0..C.G).filter(|&g| C.m_in[(m, g)] != 0.0).map(|g| (g, C.m_in[(m, g)])).collect();
+        let caps = (0..C.G).filter(|&g| C.m_cap[(m, g)] != 0.0).map(|g| (g, C.m_cap[(m, g)])).collect();
+        let tasks = P.tasks.enabled && C.tasks.method.get(m).is_some_and(|sh| sh.iter().any(|&s| s != 0.0));
+        let plain = inputs.iter().all(|&(_, v)| v > 0.0)
+            && C.m_heat[m] >= 0.0
+            && C.m_labor[m] >= 0.0
+            && C.method_outputs[m].iter().all(|&(g, y)| y >= 0.0 && C.weight[g] >= 0.0);
+        Row { inputs, caps, bulkiest: firms::bulkiest_input(C, m), tasks, plain }
+    }
+}
+
+/// One town's sites, shared by every method it weighs.
+struct Town {
+    i: usize,
+    cells: Vec<usize>,
+    /// The draw's shares for a method with no works near any site.
+    drawn: Option<Drawn>,
+    /// Each good's cheapest delivered price on any site (NaN until asked).
+    pin_low: Vec<f64>,
+    rent_low: f64,
+    /// No site is nearer than the town itself, so carriage and the walk to
+    /// work only ever add to a site's costs.
+    near_ok: bool,
+    cheapest: BTreeMap<usize, Vec<usize>>,
+}
+
+impl Town {
+    fn new(st: &State, C: &Content, i: usize) -> Town {
+        let cells = firms::standable_cells(st, i);
+        let rent_low = cells.iter().map(|&c| st.land_rent_only[c]).fold(f64::INFINITY, f64::min);
+        let near_ok = cells.iter().all(|&c| st.dcatch[c] >= 0.0);
+        Town { i, cells, drawn: None, pin_low: vec![f64::NAN; C.G], rent_low, near_ok, cheapest: BTreeMap::new() }
+    }
+
+    /// Whether any works of method m stands near any site (its weights are
+    /// then its own), and the most of them near one site.
+    fn near(&self, st: &State, m: usize) -> (bool, f64) {
+        let row = st.same_counts.row(m);
+        let mut any = false;
+        let mut most = 0.0f64;
+        for &c in &self.cells {
+            let v = row[c];
+            any |= v != 0.0;
+            most = most.max(v);
+        }
+        (any, most)
+    }
+
+    fn drawn(&mut self, st: &State) -> &Drawn {
+        self.drawn.get_or_insert_with(|| Drawn::new(firms::site_shares(&firms::site_weights(st, &self.cells, None))))
+    }
+
+    /// Good g's cheapest delivered price on any site, as `evaluate_sites` prices it.
+    fn pin_low(&mut self, st: &State, pbar: &Mat, g: usize) -> f64 {
+        if self.pin_low[g].is_nan() {
+            let p = pbar[(self.i, g)];
+            let row = st.delta.row(g);
+            self.pin_low[g] = self.cells.iter().map(|&c| (p + row[c]).max(0.25 * p)).fold(f64::INFINITY, f64::min);
+        }
+        self.pin_low[g]
+    }
+
+    fn cheapest(&mut self, st: &State, g: usize) -> &[usize] {
+        let cells = &self.cells;
+        self.cheapest.entry(g).or_insert_with(|| firms::cheapest_cells(st, g, cells))
+    }
+}
+
+/// Every town's proposals, as `firms::proposals_full` makes them, and drawing
+/// the same numbers from `rng`.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn proposals(st: &State, C: &Content, P: &Params, rng: &mut Rng, pbar: &Mat, wbar: &[f64], due: &dyn Fn(usize) -> bool, n_tm: &Mat) -> Vec<Proposal> {
+    let check = checking();
+    let care = crate::care::method(C);
+    let mut rows: Vec<Option<Row>> = vec![None; C.M];
+    let mut n = Counts::default();
+    let mut out = Vec::new();
+    for i in 0..st.T_max {
+        if !st.town_active[i] || !due(i) {
+            continue;
+        }
+        let cap_n = 2.0 + st.pop[i] / 40000.0;
+        let mut town: Option<Town> = None;
+        for m in 0..C.M {
+            if !(st.know[(i, m)] > 0.02) {
+                continue;
+            }
+            // TOWN-FLOW-HAND: a method turned off here by hand (edits.rs; none in a run with no such edit)
+            if crate::edits::forbidden(st, i, m) {
+                continue;
+            }
+            let town = town.get_or_insert_with(|| Town::new(st, C, i));
+            if town.cells.is_empty() {
+                continue;
+            }
+            n.drawn += 1;
+            // the draw, as `candidate_cells` makes it
+            let (near, most) = town.near(st, m);
+            let k = P.candidates.min(town.cells.len());
+            let picked = if near {
+                choice_without_replacement(rng, k, &firms::site_shares(&firms::site_weights(st, &town.cells, Some(m))))
+            } else {
+                town.drawn(st).choose(rng, k)
+            };
+            let row = rows[m].get_or_insert_with(|| Row::new(C, P, m));
+            let K = works::entry_K(st, C, P, i, m);
+            let need = P.hurdle * if n_tm[(i, m)] < cap_n { 1.0 } else { 3.0 };
+            let bounded = !could_pay(st, C, P, town, row, care, m, K, need, most, pbar, wbar);
+            if bounded && !check {
+                n.bounded += 1;
+                continue;
+            }
+            let mut chosen: BTreeSet<usize> = picked.into_iter().map(|j| town.cells[j]).collect();
+            if let Some(g) = row.bulkiest {
+                chosen.extend(town.cheapest(st, g).iter().copied());
+            }
+            let cells = works::sites_with_room(st, C, P, i, m, K, chosen.into_iter().collect());
+            if cells.is_empty() {
+                if bounded {
+                    n.bounded += 1;
+                } else {
+                    n.no_room += 1;
+                }
+                continue;
+            }
+            if bounded {
+                // the check: the full weighing would not have proposed it
+                let ev = firms::evaluate_sites(st, C, P, i, m, &cells, K, pbar, wbar);
+                let j = argmax(&ev.roi);
+                assert!(!(ev.roi[j] > need), "entry's bound passed over {} in town {i}, which returns {} against a hurdle of {need}", C.method_name[m], ev.roi[j]);
+                n.bounded += 1;
+                continue;
+            }
+            n.weighed += 1;
+            let roi = rois(st, C, P, row, care, i, m, &cells, K, pbar, wbar);
+            if check {
+                let full = firms::evaluate_sites(st, C, P, i, m, &cells, K, pbar, wbar).roi;
+                let same = roi.len() == full.len() && roi.iter().zip(&full).all(|(a, b)| a.to_bits() == b.to_bits());
+                assert!(same, "entry's returns for {} in town {i} differ from the full weighing's: {roi:?} against {full:?}", C.method_name[m]);
+            }
+            let j = argmax(&roi);
+            if !(roi[j] > need) {
+                continue;
+            }
+            let ev = firms::evaluate_sites(st, C, P, i, m, &cells, K, pbar, wbar);
+            let j = argmax(&ev.roi);
+            if ev.roi[j] > need {
+                n.proposed += 1;
+                out.push(Proposal { roi: ev.roi[j], i, m, cells, ev, j, K });
+            }
+        }
+    }
+    COUNTS.set({
+        let mut c = COUNTS.get();
+        c.drawn += n.drawn;
+        c.bounded += n.bounded;
+        c.no_room += n.no_room;
+        c.weighed += n.weighed;
+        c.proposed += n.proposed;
+        c
+    });
+    out
+}
+
+/// Whether method m could return more than `need` on any of the town's sites:
+/// false only where the best it could do, every cost at its least on any
+/// site, falls short (by more than rounding could explain). `most` is the
+/// most works of method m near any site (`same_counts`).
+#[allow(clippy::too_many_arguments)]
+fn could_pay(st: &State, C: &Content, P: &Params, town: &mut Town, row: &Row, care: Option<usize>, m: usize, K: f64, need: f64, most: f64, pbar: &Mat, wbar: &[f64]) -> bool {
+    let i = town.i;
+    let scale = crate::city::scale(st, i);
+    // where the bound's reasoning does not hold, the method is weighed in full
+    if !(need >= 0.0)
+        || row.tasks
+        || !row.plain
+        || !town.near_ok
+        || !(K > 0.0)
+        || !(P.agglo_same >= 0.0)
+        || (P.works.enabled && !(P.works.walk >= 0.0))
+        || !(st.method_A[m] > 0.0)
+        || scale.is_some_and(|s| !(s > 0.0))
+        || !(wbar[i] >= 0.0)
+        || !(crate::carriage::freight_at(st, P, i) >= 0.0)
+    {
+        return true;
+    }
+    // the most productive any site makes it: where most works of its own stand near
+    let agglo = 1.0 + P.agglo_same * m::ln_1p(most.max(0.0));
+    let mut prod = st.method_A[m] * (0.5 + 0.5 * st.know[(i, m)]) * agglo;
+    if let Some(s) = scale {
+        prod *= s;
+    }
+    if !(prod > 0.0 && prod.is_finite()) {
+        return true;
+    }
+    // inputs, heat and hands a unit are least where it is most productive; the
+    // walk to work only adds hands
+    let (f, h, l) = unit_factors(C, care, m, K, prod);
+    let mut inputs = 0.0;
+    for &(g, v) in &row.inputs {
+        inputs += v * f * town.pin_low(st, pbar, g);
+    }
+    let mut hunit = 0.0;
+    if h > 0.0 {
+        // the fuel mix's price of heat is a mean of the fuels' prices: no less than the cheapest
+        if C.fuel_goods.is_empty() || C.fuel_goods.iter().any(|&g| !(C.heat[g] > 0.0)) {
+            return true;
+        }
+        hunit = f64::INFINITY;
+        for &g in &C.fuel_goods {
+            hunit = hunit.min(town.pin_low(st, pbar, g) / C.heat[g]);
+        }
+    }
+    let rev = revenue(&C.method_outputs[m], |g| pbar[(i, g)]);
+    let pout = rev - works::entry_spread(P, rev);
+    let costs = inputs + h * hunit + l * wbar[i];
+    let margin = pout - inputs - h * hunit - l * wbar[i];
+    let foot = works::land_take(C, P, m, K);
+    if !(foot >= 0.0) {
+        return true;
+    }
+    let rent = 0.01f64.max(1.25 * town.rent_low * foot);
+    let cap = K * row.caps.iter().fold(0.0, |s, &(g, v)| s + v * pbar[(i, g)]);
+    let best = firms::site_roi(K, margin, rent, cap);
+    let slack = 1e-9 * 12.0 * (K * 0.85 * (pout.abs() + costs) + rent) / cap.max(1e-9) + 1e-12;
+    !(best + slack < need)
+}
+
+/// `evaluate_sites(..).roi` for method m on `cells`, worked out over the goods
+/// the method uses: the same sums in the same order, so the same numbers to
+/// the bit (a good it does not use adds nothing to a sum). A method whose
+/// hands the tasks' machines change is weighed in full.
+#[allow(clippy::too_many_arguments)]
+fn rois(st: &State, C: &Content, P: &Params, row: &Row, care: Option<usize>, i: usize, m: usize, cells: &[usize], K: f64, pbar: &Mat, wbar: &[f64]) -> Vec<f64> {
+    if row.tasks && crate::tasks::at_target(st, C, P, i, m).is_some() {
+        return firms::evaluate_sites(st, C, P, i, m, cells, K, pbar, wbar).roi;
+    }
+    let A = st.method_A[m];
+    let k = st.know[(i, m)];
+    let scale = crate::city::scale(st, i);
+    let mut f = Vec::with_capacity(cells.len());
+    let mut h = Vec::with_capacity(cells.len());
+    let mut l = Vec::with_capacity(cells.len());
+    for &c in cells {
+        let agglo = 1.0 + P.agglo_same * m::ln_1p(st.same_counts[(m, c)]);
+        let mut prod = A * (0.5 + 0.5 * k) * agglo;
+        if let Some(s) = scale {
+            prod *= s;
+        }
+        let (fj, hj, lj) = unit_factors(C, care, m, K, prod);
+        f.push(fj);
+        h.push(hj);
+        l.push(lj);
+    }
+    works::walk_to_work(st, P, cells, &mut l);
+    let fuels = &C.fuel_goods;
+    // a method that burns nothing: its heat costs nothing a unit, whatever the
+    // fuels' price, as long as that price is a number
+    let no_heat = C.m_heat[m] == 0.0 && P.heat_theta > 0.0 && fuels.iter().all(|&g| pbar[(i, g)] > 0.0 && pbar[(i, g)].is_finite() && C.heat[g] > 0.0 && C.heat[g].is_finite());
+    let heat_f: Vec<f64> = fuels.iter().map(|&g| C.heat[g]).collect();
+    let mut share = vec![0.0; fuels.len()];
+    let mut fp = vec![0.0; fuels.len()];
+    let outs = &C.method_outputs[m];
+    let spread = works::entry_spread(P, revenue(outs, |g| pbar[(i, g)]));
+    let foot = works::land_take(C, P, m, K);
+    let cap_cost = K * row.caps.iter().fold(0.0, |s, &(g, v)| s + v * pbar[(i, g)]);
+    let pin = |g: usize, c: usize| (pbar[(i, g)] + st.delta[(g, c)]).max(0.25 * pbar[(i, g)]);
+    cells
+        .iter()
+        .enumerate()
+        .map(|(j, &c)| {
+            let hunit = if no_heat {
+                1.0
+            } else {
+                for (x, &g) in fp.iter_mut().zip(fuels) {
+                    *x = pin(g, c);
+                }
+                heat_mix(&fp, &heat_f, P.heat_theta, &mut share)
+            };
+            let mut pout = revenue(outs, |g| pbar[(i, g)] - crate::carriage::freight_at(st, P, i) * C.weight[g] * st.dcatch[c]);
+            if spread != 0.0 {
+                pout -= spread;
+            }
+            let mut in_cost = 0.0;
+            for &(g, v) in &row.inputs {
+                in_cost += v * f[j] * pin(g, c);
+            }
+            let heat_cost = h[j] * hunit;
+            let labor_cost = l[j] * wbar[i];
+            let margin = pout - in_cost - heat_cost - labor_cost;
+            let rent_bid = 0.01f64.max(1.25 * st.land_rent_only[c] * foot);
+            firms::site_roi(K, margin, rent_bid, cap_cost)
+        })
+        .collect()
+}
+
+/// The check (`ISOSTATE_ENTRY_CHECK`): the full weighing on a copy of the
+/// random stream, then the sparse one on the stream itself; the run stops
+/// where their proposals or the streams differ.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn checked(st: &State, C: &Content, P: &Params, rng: &mut Rng, pbar: &Mat, wbar: &[f64], due: &dyn Fn(usize) -> bool, n_tm: &Mat) -> Vec<Proposal> {
+    let mut copy = rng.clone();
+    let full = firms::proposals_full(st, C, P, &mut copy, pbar, wbar, due, n_tm);
+    let sparse = proposals(st, C, P, rng, pbar, wbar, due, n_tm);
+    assert_eq!(format!("{copy:?}"), format!("{rng:?}"), "entry's sparse weighing left the firms' stream elsewhere than the full one");
+    assert_eq!(full.len(), sparse.len(), "entry's sparse weighing made {} proposals where the full one made {}", sparse.len(), full.len());
+    for (a, b) in full.iter().zip(&sparse) {
+        let same = a.i == b.i && a.m == b.m && a.j == b.j && a.cells == b.cells && a.roi.to_bits() == b.roi.to_bits() && a.K.to_bits() == b.K.to_bits();
+        assert!(same, "entry's sparse weighing proposed {} in town {} where the full one proposed {} in town {}", C.method_name[b.m], b.i, C.method_name[a.m], a.i);
+    }
+    sparse
+}

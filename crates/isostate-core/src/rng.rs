@@ -177,19 +177,60 @@ pub fn choice_p(rng: &mut Rng, p: &[f64]) -> usize {
 /// the found entries and repeat for the rest.
 pub fn choice_without_replacement(rng: &mut Rng, size: usize, p: &[f64]) -> Vec<usize> {
     let nonzero = p.iter().filter(|&&v| v > 0.0).count();
+    choice_without_replacement_from(rng, size, p, nonzero, None)
+}
+
+/// A population drawn from many times without replacement (entry draws each
+/// town's sites once for every method it knows): its shares `p`, how many of
+/// them are above nothing, and the first round's cumulative shares, worked
+/// out once.
+pub struct Drawn {
+    pub p: Vec<f64>,
+    nonzero: usize,
+    cdf: Vec<f64>,
+}
+
+impl Drawn {
+    pub fn new(p: Vec<f64>) -> Drawn {
+        let nonzero = p.iter().filter(|&&v| v > 0.0).count();
+        let cdf = normalised_cdf(&p);
+        Drawn { p, nonzero, cdf }
+    }
+
+    /// `choice_without_replacement(rng, size, &self.p)`, the same draws to the
+    /// bit, without working out the first round's cumulative shares again.
+    pub fn choose(&self, rng: &mut Rng, size: usize) -> Vec<usize> {
+        choice_without_replacement_from(rng, size, &self.p, self.nonzero, Some(&self.cdf))
+    }
+}
+
+/// `choice_without_replacement`, told how many entries of `p` are above
+/// nothing and, if it is known, the first round's cdf (`normalised_cdf(p)`).
+fn choice_without_replacement_from(rng: &mut Rng, size: usize, p: &[f64], nonzero: usize, cdf0: Option<&[f64]>) -> Vec<usize> {
     assert!(nonzero >= size, "Fewer non-zero entries in p than size");
-    let mut p = p.to_vec();
+    let n = p.len();
+    // the shares with the found entries zeroed, copied once a round needs them
+    let mut zeroed: Option<Vec<f64>> = None;
     let mut found: Vec<usize> = Vec::with_capacity(size);
     while found.len() < size {
         let x = random_n(rng, size - found.len());
-        for &f in &found {
-            p[f] = 0.0;
-        }
-        let cdf = normalised_cdf(&p);
+        // nothing is zeroed in the first round, so its cdf is `cdf0`'s where that is given
+        let fresh;
+        let cdf: &[f64] = match cdf0 {
+            Some(c) if found.is_empty() => c,
+            _ => {
+                let q = zeroed.get_or_insert_with(|| p.to_vec());
+                for &f in &found {
+                    q[f] = 0.0;
+                }
+                fresh = normalised_cdf(q);
+                &fresh
+            }
+        };
         // np.unique(new, return_index=True), then the hits sorted by first position
         let mut first: Vec<(usize, usize)> = Vec::new(); // (index drawn, position of its first draw)
         for (pos, &xi) in x.iter().enumerate() {
-            let idx = searchsorted_right(&cdf, xi).min(p.len() - 1);
+            let idx = searchsorted_right(cdf, xi).min(n - 1);
             if !first.iter().any(|&(i, _)| i == idx) {
                 first.push((idx, pos));
             }
