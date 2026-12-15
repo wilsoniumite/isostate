@@ -47,7 +47,7 @@ impl Layer {
             Layer::Riches(Rich::Iron) => "Iron".into(),
             Layer::Riches(r) => capital(r.name()),
             Layer::Plates => "Plates".into(),
-            Layer::Age => "Crust's age".into(),
+            Layer::Age => "Crust age".into(),
             Layer::Ice => "Ice".into(),
         }
     }
@@ -311,9 +311,10 @@ pub fn legend(g: &Globe, layer: Layer) -> Vec<([u8; 3], String)> {
             (plate_ground(0, true, true), "its continental shelf".into()),
             (plate_ground(0, true, false), "its ocean floor".into()),
         ],
-        Layer::Age => [2.0, 50.0, 120.0, 200.0, 280.0, 400.0, 600.0]
-            .iter()
-            .map(|&m| (age_colour(m), if m > 540.0 { "older than the record".to_string() } else { format!("{} Myr", m as i64) }))
+        Layer::Age => [2, 50, 120, 200, 280, 400]
+            .into_iter()
+            .map(|m| (age_colour(m as f64), format!("{m} Myr")))
+            .chain([(age_colour(539.0), "539+ Myr".into())])
             .collect(),
         Layer::Ice => vec![
             (ICE_WHITE, "ice today".into()),

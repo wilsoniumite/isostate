@@ -570,20 +570,20 @@ fn receive(mut commands: Commands, making: Option<ResMut<Making>>, view: Option<
                 making.done = true;
                 let secs = making.began.elapsed().as_secs_f32();
                 view.said = match making.from {
-                    Source::Made => format!("made in {secs:.0} s"),
-                    Source::Hand => format!("the page's planet, laid out in {secs:.1} s"),
-                    Source::Kept => format!("read from where it was kept in {secs:.1} s"),
+                    Source::Made => format!("Created planet in {secs:.0} s"),
+                    Source::Hand => format!("Opened preview in {secs:.1} s"),
+                    Source::Kept => format!("Loaded saved globe in {secs:.1} s"),
                 };
             }
             Made::Failed(e) => {
-                view.said = format!("the planet could not be made: {e}");
+                view.said = format!("Could not create planet. {e}");
                 making.done = true;
             }
         }
     }
     if !making.done {
         let now = isostate_globe::progress::now();
-        view.said = format!("making the planet: {}, {:.0} s", if now.is_empty() { "starting".into() } else { now }, making.began.elapsed().as_secs_f32());
+        view.said = format!("Creating planet · {} · {:.0} s", if now.is_empty() { "starting".into() } else { now }, making.began.elapsed().as_secs_f32());
     }
 }
 

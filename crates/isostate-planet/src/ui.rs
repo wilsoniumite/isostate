@@ -129,10 +129,10 @@ pub(crate) fn spawn(commands: &mut Commands, f: &Handle<Font>, cam: Entity, gues
             });
         });
         c.spawn((button(Node::default()), Act::Rivers)).with_children(|b| {
-            b.spawn((text(f, "Rivers: shown", 15.0, INK), RiversLabel));
+            b.spawn((text(f, "Hide rivers today", 15.0, INK), RiversLabel));
         });
         c.spawn((button(Node::default()), Act::GameRegion)).with_children(|b| {
-            b.spawn(text(f, "The game's region", 15.0, INK));
+            b.spawn(text(f, "Find default region", 15.0, INK));
         });
     });
     // the region picked
@@ -144,7 +144,7 @@ pub(crate) fn spawn(commands: &mut Commands, f: &Handle<Font>, cam: Entity, gues
                 b.spawn(text(f, if guest { "Choose this region" } else { "Play here" }, 16.0, INK));
             });
             r.spawn((button(Node::default()), Act::LetGo)).with_children(|b| {
-                b.spawn(text(f, "Let go", 16.0, INK));
+                b.spawn(text(f, "Clear", 16.0, INK));
             });
         });
     });
@@ -176,10 +176,19 @@ pub(crate) fn spawn(commands: &mut Commands, f: &Handle<Font>, cam: Entity, gues
             b.spawn(text(f, "Today", 16.0, INK));
         });
     });
-    // how to work it
-    commands.spawn((Node { ..at(None, Some(20.0), None, Some(92.0)) }, Part, on)).with_children(|c| {
-        let back = if guest { " · Esc back" } else { "" };
-        c.spawn(text(f, &format!("drag to turn · wheel to zoom · click today's globe to pick a region · 1-9 layers · [ ] heights · Space the film{back}"), 14.0, Color::srgba(0.9, 0.9, 0.9, 0.75)));
+    // Keep the keys legible over ice as well as sea. The strip takes no input.
+    commands.spawn((
+        Node { padding: UiRect::axes(Val::Px(12.0), Val::Px(6.0)), border_radius: BorderRadius::all(Val::Px(9.0)), ..at(None, Some(16.0), None, Some(88.0)) },
+        BackgroundColor(Color::srgba(0.06, 0.07, 0.09, 0.86)),
+        Part,
+        on,
+    )).with_children(|c| {
+        let escape = if guest { "Esc clear or back" } else { "Esc clear" };
+        let help = format!(
+            "Drag or WASD to turn · Wheel or + − to zoom · Click today's planet to pick a region · {escape}\n\
+             1–9 layers · [ ] vertical scale · R rivers · Space play/pause · Left/Right era · Home start · End today"
+        );
+        c.spawn(text(f, &help, 14.0, Color::WHITE));
     });
 }
 
@@ -195,6 +204,7 @@ pub(crate) fn buttons(
     mut orbit: ResMut<crate::Orbit>,
     layers_q: Query<(&Interaction, &LayerButton), Changed<Interaction>>,
     acts: Query<(&Interaction, &Act), Changed<Interaction>>,
+    mut actions: Query<(&Act, &mut Node)>,
     mut colours: Query<(&Interaction, &mut BackgroundColor, Option<&LayerButton>), With<Btn>>,
 ) {
     let Some(mut view) = view else { return };
@@ -221,9 +231,9 @@ pub(crate) fn buttons(
             }
             // With no playable pick, play_here would start the game at its default region.
             Act::PlayHere => match crate::picked_at(&view) {
-                Some(at) if ask.guest => crate::leave_with(&mut view, Some(at)),
-                Some(_) => crate::play_here(&ask, &mut view),
-                None => view.said = "No playable region".into(),
+                Some(at) if ask.guest && view.at_today() => crate::leave_with(&mut view, Some(at)),
+                Some(_) if view.at_today() => crate::play_here(&ask, &mut view),
+                _ => {}
             },
             Act::Back => crate::leave_with(&mut view, None),
             Act::LetGo => {
@@ -236,6 +246,14 @@ pub(crate) fn buttons(
                     let t = view.today();
                     crate::set_time(&mut view, t);
                 }
+            }
+        }
+    }
+    for (act, mut node) in &mut actions {
+        if matches!(act, Act::PlayHere) {
+            let display = if view.at_today() && crate::picked_at(&view).is_some() { Display::Flex } else { Display::None };
+            if node.display != display {
+                node.display = display;
             }
         }
     }
@@ -296,12 +314,12 @@ pub(crate) fn texts(
     for mut t in &mut q.p1() {
         set(&mut t, view.said.clone());
     }
-    let about = view.globe.as_ref().map(|g| format!("{:.0} km to its middle · {:.0}% land · {} eras of {:.0} million years", g.radius_km, 100.0 * g.land_share(), g.eras, g.era_myr)).unwrap_or_default();
+    let about = view.globe.as_ref().map(|g| format!("Radius {:.0} km · {:.0}% land · {} eras × {:.0} Myr", g.radius_km, 100.0 * g.land_share(), g.eras, g.era_myr)).unwrap_or_default();
     for mut t in &mut q.p2() {
         set(&mut t, about.clone());
     }
     for mut t in &mut q.p3() {
-        set(&mut t, format!("Heights drawn ×{}", view.factor));
+        set(&mut t, format!("Vertical scale ×{}", view.factor));
     }
     let when = view.when();
     for mut t in &mut q.p4() {
@@ -311,7 +329,7 @@ pub(crate) fn texts(
         set(&mut t, if view.playing { "Pause".into() } else { "Play".into() });
     }
     for mut t in &mut q.p6() {
-        set(&mut t, if view.rivers { "Rivers: shown".into() } else { "Rivers: hidden".into() });
+        set(&mut t, if view.rivers { "Hide rivers today".into() } else { "Show rivers today".into() });
     }
     let region_words = view.region.as_ref().map(|r| {
         let mut s = match &r.area {
@@ -324,7 +342,7 @@ pub(crate) fn texts(
                 }
                 s
             }
-            None => "No region here".into(),
+            None => "No playable region here. Try another site.".into(),
         };
         for f in &r.facts {
             s.push('\n');
