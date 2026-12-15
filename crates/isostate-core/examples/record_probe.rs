@@ -562,7 +562,7 @@ fn one(seed: u64, end_year: Option<i64>, keep: bool) -> Run {
             keep,
             || {
                 let mut b: Vec<u8> = st.machine_stock.data.iter().map(|&v| if v < 0.0 { 255 } else { (v.clamp(0.0, 1.0) * 254.0).round() as u8 }).collect();
-                b.extend_from_slice(&(machines::quality(st, &C, P) as f32).to_le_bytes());
+                b.extend_from_slice(&(machines::island_quality(st, &C, P) as f32).to_le_bytes());
                 b
             },
             |b| b.iter().filter(|&&v| v < 255).map(|&v| v as f64 / 254.0).sum(),
