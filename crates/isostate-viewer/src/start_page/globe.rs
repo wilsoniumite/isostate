@@ -32,7 +32,10 @@ pub(super) struct Open;
 pub const GLOBE_SAYS: &str = "The planet shows its terrain, climate and mineral deposits. Click the present-day planet to preview a region. “Choose this region” confirms the selection and “Back” leaves the current region unchanged.";
 
 pub(super) fn plugin(app: &mut App) {
-    app.add_plugins(isostate_planet::PlanetPlugin).add_message::<Open>().add_systems(Update, (pressed, open, back, shown, pace).chain());
+    // A click also commits a number being typed. Read the choices after the page handles it.
+    app.add_plugins(isostate_planet::PlanetPlugin)
+        .add_message::<Open>()
+        .add_systems(Update, (pressed, open.after(super::presses), back, shown, pace).chain());
 }
 
 /// Whether the globe is open over the page: the page's own systems sleep while it is.
@@ -58,7 +61,7 @@ pub(super) fn ask_of(page: &Page) -> Result<Ask, String> {
 /// The globe opened: its ask put in the world, drawing into the page's
 /// picture where the page takes one. The page is hidden by `shown`.
 fn open(mut commands: Commands, mut asked: MessageReader<Open>, mut page: ResMut<Page>, ask: Option<Res<Ask>>, shooting: Option<Res<Shooting>>) {
-    if asked.read().count() == 0 || ask.is_some() {
+    if asked.read().count() == 0 || ask.is_some() || page.go.is_some() {
         return;
     }
     match ask_of(&page) {
@@ -356,7 +359,7 @@ pub(super) fn shoot(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::start_page::{Choices, Field, Focus};
+    use crate::start_page::{Choices, Field, Focus, presses};
 
     /// Every field of the page, as its words: two pages with the same words are the same page.
     fn every_field(p: &Page) -> String {
@@ -372,7 +375,8 @@ mod tests {
         let mut app = App::new();
         app.add_plugins(MinimalPlugins);
         app.add_message::<Open>().add_message::<PlanetDone>().init_resource::<isostate_planet::Busy>();
-        app.add_systems(Update, (pressed, open, back, shown, pace).chain());
+        app.add_systems(Update, (pressed, open.after(presses), back, shown, pace).chain());
+        app.add_systems(Update, presses.run_if(awake));
         app.insert_resource(page);
         app
     }
@@ -381,6 +385,29 @@ mod tests {
         app.world_mut().remove_resource::<Ask>();
         app.world_mut().write_message(PlanetDone { picked });
         app.update();
+    }
+
+    #[test]
+    fn clicking_the_globe_uses_the_planet_number_being_typed() {
+        let mut page = crate::start_page::tests::page_of(Choices::default(), vec![]);
+        page.island = true;
+        page.typing = Some((Field::Seed, "482".into()));
+        let mut app = page_app(page);
+        app.world_mut().spawn((Interaction::Pressed, Press::Globe));
+        app.update();
+        assert_eq!(app.world().resource::<Ask>().seed, 482);
+        assert_eq!(app.world().resource::<Page>().choices.seed, 482);
+    }
+
+    #[test]
+    fn the_globe_stays_closed_while_begin_waits_for_a_planet() {
+        let mut page = crate::start_page::tests::page_of(Choices::default(), vec![]);
+        page.island = true;
+        page.go = Some(page.choices.args());
+        let mut app = page_app(page);
+        app.world_mut().spawn((Interaction::Pressed, Press::Globe));
+        app.update();
+        assert!(!app.world().contains_resource::<Ask>());
     }
 
     #[test]
