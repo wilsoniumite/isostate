@@ -31,8 +31,8 @@ matter's new families of goods, after 1.0.
   content. Then the numbers are chosen once by hand. Matter's new families of goods, toward about 300 goods,
   come after 1.0.
 - **Cost.** About 70 pieces were matter's own when the route was agreed; the pieces that measured matter's own
-  run have stopped. The compiled world and its move are about 20 pieces, and they sit on the long chain before
-  step 5 (below, "Cost").
+  run have stopped. The compiled world and its move are about 20 pieces, most of them beside the order; the
+  move itself comes between step 4's move and step 5's study (below, "Cost").
 
 ## Nothing disqualifies it
 
@@ -303,8 +303,8 @@ measured matter's own run have stopped, and the count is by the order above:
 
 So about 20 pieces stand between today and the content move, and about twelve of the compile map's 25 pieces for
 the whole compiler are built by then; the save's copy of its world, prices abroad and the new families come
-later. The move sits on the long chain, between step 4's move and step 5's study, so 1.0 comes after it; the
-roadmap (`docs/ROADMAP.md`) counts pieces and gives no dates.
+later. The move itself comes between step 4's move and step 5's study, beside the first century's other work, and joins
+the long chain to 1.0 only if the world is late. The roadmap (`docs/ROADMAP.md`) counts pieces and gives no dates.
 
 ## Where things are
 
