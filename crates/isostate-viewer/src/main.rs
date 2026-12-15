@@ -269,46 +269,47 @@ const USAGE: &str = "Isolated State: the game, and a viewer for recorded runs.
   isostate-viewer [RUN.bin] [options]
 
 With nothing at all on the command line, the start page opens: the saved games to go on with,
-a new island, and the command line each choice runs. Any option skips it.
+a new game, and the command line each choice runs. Any option skips it.
 
-With no run named, the game is a sandbox: nobody plays a family, and the island is watched
-and changed by hand. With nothing else asked for, the island's session is gone on with where
+A game is played on a region of a small planet, which the planet's number (--seed) makes.
+With no run named, the game is a sandbox: nobody plays a family, and the region is watched
+and changed by hand. With nothing else asked for, the planet's session is gone on with where
 it was left, behind a short card (Go on, or Begin again). --family plays the family game instead.
 
   --start-page         open the start page (with --size WxH, its window's size)
 
   --family             the family game: one family among six, its orders, its cards, the
-                       ranking at the end. With nothing else asked for, the island's saved
+                       ranking at the end. With nothing else asked for, the planet's saved
                        family game is gone on with
-  --new                a new game, whatever is saved (with nothing else asked for, the island's
+  --new                a new game, whatever is saved (with nothing else asked for, the planet's
                        session, or with --family its saved game, is gone on with)
-  --seed N             which island (7); a new game
+  --seed N             which planet (7); a new game
   --landfall           a new game begun at landfall: one town of 5,000 settlers in a corner of
-                       the island, its people answering to the free land, and settlers coming
+                       the region, its people answering to the free land, and settlers coming
                        by sea (docs/rules/landfall.md). A saved game says its start itself
-  --settlers on|off    a new game with settlers by ship or without (on at landfall, off on
-                       the settled island). A saved game says how it began
+  --settlers on|off    a new game with settlers by ship or without (on at landfall, off in
+                       a settled start). A saved game says how it began
   --ideas-by-sea on|off
                        a new game whose ports learn from abroad, or not (on at landfall, off
-                       on the settled island). In a game both are switches of the Rules tab
+                       in a settled start). In a game both are switches of the Rules tab
   --experimental       a new game under the experimental rules: the newest systems, not yet
-                       the game's and not through its checks, on a planet of their own
-                       (docs/designs/experimental.md). A saved game says its rules itself
+                       the game's and not through its checks (docs/designs/experimental.md),
+                       on the game's own planet. A saved game says its rules itself
   --island NAME=VALUE[,NAME=VALUE...]
-                       a new game on an island made otherwise. The land is a piece of a planet
-                       made from the island's number, and the planet's knobs are its settings:
+                       a new game on a planet made otherwise. The region is a piece of a planet
+                       made from the planet's number, and the planet's knobs are its settings:
                        radius (km, 350), land (the share of the planet that is land, 0.3), rain,
                        wander and coal (times as much, 1) and the rest; then ore, stone, clay
                        and woods (times as rich, 1), people (in 1750: 135000, or 5000 at
-                       landfall) and towns (the first towns of the settled island, 6). Each has
+                       landfall) and towns (the first towns of a settled start, 6). Each has
                        a range (docs/rules/land.md, \"The island's settings\"). lat and lon
                        (degrees north and east, both or neither) put the region's middle on the
                        planet, moved onto land where it would fall in the sea; left out, the
                        game puts it where the most climates meet. A saved game says its
-                       island's settings itself
+                       planet's settings itself
   --load FILE          go on with this saved game
-  --save FILE          keep the game in FILE instead of the island's autosave
-  --keep               keep the game in the island's autosave (a sandbox in its session) though
+  --save FILE          keep the game in FILE instead of the planet's autosave
+  --keep               keep the game in the planet's autosave (a sandbox in its session) though
                        the start is not plain play (--advance, --demo, --script); with nobody
                        at the game it needs ISOSTATE_SAVES to name the folder
   --showcase           the showcase island: everything the game can draw set out on a
@@ -319,23 +320,22 @@ it was left, behind a short card (Go on, or Begin again). --family plays the fam
   --go NAME            open the showcase with the camera on the thing NAME names: the first
                        whose name is NAME, or else the first whose name has every word of it
                        (\"coke furnace 1760 38\"; --list shows the names)
-  --town NAME          open with the camera on the town NAME names, as the island named it: the
+  --town NAME          open with the camera on the town NAME names, as the game named it: the
                        first whose name is NAME, or begins with it, or has it in it, in any
                        case (\"--town sand\" finds Sandmere); --at, --dist and the rest still move it
   --sandbox            a sandbox where the family game would open: pictures, a script and
                        --demo play the family game unless this is given. In a sandbox a tray
-                       of tools under the clock changes the island by hand (money, people,
+                       of tools under the clock changes the region by hand (money, people,
                        the harvest) or runs it on a year, ten or twenty-five. A sandbox is
-                       kept in its island's session (sandbox/island-7-families-6.json in the
+                       kept in its planet's session (sandbox/island-7-families-6.json in the
                        saved games' folder), never in the family's saved game; a plain start
-                       goes on with it, and any other start makes the island anew and sets
+                       goes on with it, and any other start makes the game anew and sets
                        the session before it aside (.previous.json)
   --families N         how many great families (6; from 1 to 30)
   --to YEAR            the last year a new game is played to (2050; from 1900 to 2050). Kept in
-                       its save: a game gone on with is played to its own. Past 1900 the island
-                       is hungry until the content after 1900 is written
+                       its save: a game gone on with is played to its own
   --advance N          play N years before the game opens (in the family game a trial: it is
-                       kept among the trials, apart from the island's own saved game)
+                       kept among the trials, apart from the planet's own saved game)
   --demo               the family builds a works and buys land in its first year (a trial too)
   --year Y             open on this year
   --size WxH           the size of the window or the pictures (1600x1000)
@@ -344,7 +344,7 @@ it was left, behind a short card (Go on, or Begin again). --family plays the fam
                        10 while the window is behind others
   --measure            measure how long a frame takes on this machine: the window goes to a
                        few set views (with --showcase the real places with the most on them;
-                       in a game the island from afar, its first town and years going by),
+                       in a game the region from afar, its first town and years going by),
                        counts each one's frames for six seconds, with no frame cap and no
                        waiting for the screen, and stops: a table of them is printed and kept
                        with the notes (frames-DAY-TIME.txt), with the graphics card's own time
@@ -366,10 +366,10 @@ it was left, behind a short card (Go on, or Begin again). --family plays the fam
                        the sea over ground under or above the tide, rivers, lakes, ground under
                        the tide with no water drawn, dry land, and the heights; and stop.
                        --probe shore counts the whole shore's ground under the tide with no water
-                       --probe marsh lists the island's marshes, the largest first, and where
+                       --probe marsh lists the region's marshes, the largest first, and where
   --xray               draw the water solid: the sea and the lakes red, the rivers blue, so a
                        picture shows what is water and what is ground painted like it
-  --bare               draw the island alone: no bars, panels, cards, labels or buttons over it.
+  --bare               draw the region alone: no bars, panels, cards, labels or buttons over it.
                        They are still there, unseen, for a script to press (bare:on and bare:off
                        turn it on and off within a script)
 
@@ -399,16 +399,17 @@ Pictures and checks with no window:
   --ground-debug       draw the ground as flat class colours and nothing else
   --class-map          write the CPU's land class under every pixel of each view, and stop
   --script STEPS       play keys and clicks and print what happens (see src/script.rs)
-  --page-shot PATH[,more][,family][,start:WORD][,settlers:off][,ideas-by-sea:off][,experimental][,tip:NAME][,begin]
+  --page-shot PATH[,more][,family][,start:WORD][,settlers:off][,ideas-by-sea:off][,experimental][,tip:NAME][,begin][,goon]
                        a picture of the start page, with More open, with the family game
                        chosen, with a start chosen and landfall's switches off, and then
                        Begin pressed: the game it starts takes a picture of its own
-                       (PATH-island.png)
+                       (PATH-island.png). With goon, Go on pressed for the newest saved
+                       game: where its planet is not stored yet, the page as it waits for it
 
 The standard shots (src/shots.rs) and the lab (src/lab.rs):
 
   --shots DIR          play the whole game, take the standard shots into DIR, and stop
-  --land-shots DIR     the same for the far views of the land: five cameras (the whole island,
+  --land-shots DIR     the same for the far views of the land: five cameras (the whole region,
                        mid distance over lowland wood, a hill margin, a town's surroundings,
                        the snow line) in 1800 and 1900, in summer, in October and in midwinter
   --shots-compare DIR  with --shots: set each beside the shot of the same name in DIR
@@ -422,7 +423,7 @@ The standard shots (src/shots.rs) and the lab (src/lab.rs):
   --tilt               with --lab: through the miniature focus
   --loupe N            with --lab: enlarge the close picture N times (1 to 8)
   --turn D             with --lab: turn each thing D degrees about its middle
-  --census DIR         play five islands (or the one --seed names) from 1750 to 2050, build
+  --census DIR         play five planets' games (or the one --seed names) from 1750 to 2050, build
                        every year's scenery and count each kind of building it builds; write
                        each game and the census of every game in DIR, and stop. The showcase
                        paints red the bubble of a thing no game of its census built
@@ -1476,14 +1477,20 @@ fn main() {
     }
     if let Some(me) = families.as_ref().and_then(|f| f.player()) {
         let at = r.header.towns.get(me.seat).map(|t| cen[t.node]).unwrap_or((0.0, 0.0));
-        eprintln!("you are the {} family of {} ({:.1},{:.1}), with {} in hand", me.name, me.seat_name, at.0, at.1, ui::money(me.cash));
+        // (a sandbox's family 0 is nobody's: no family is played there, and the others are listed alone)
+        if args.sandbox {
+            eprintln!("a sandbox: nobody plays a family; the families are");
+            eprintln!("  the {} family of {} ({:.1},{:.1})", me.name, me.seat_name, at.0, at.1);
+        } else {
+            eprintln!("you are the {} family of {} ({:.1},{:.1}), with {} in hand", me.name, me.seat_name, at.0, at.1, ui::money(me.cash));
+        }
         for fr in families.as_ref().map(|f| f.families.as_slice()).unwrap_or(&[]) {
             if fr.rep.index != me.rep.index {
                 let at = r.header.towns.get(fr.seat).map(|t| cen[t.node]).unwrap_or((0.0, 0.0));
                 eprintln!("  the {} family of {} ({:.1},{:.1})", fr.name, fr.seat_name, at.0, at.1);
             }
         }
-        for firm in me.rep.firms.iter().filter_map(|&f| r.header.firms.get(f)) {
+        for firm in me.rep.firms.iter().filter_map(|&f| r.header.firms.get(f)).filter(|_| !args.sandbox) {
             eprintln!("  {} at {},{}", firm.name, firm.cell % r.w, firm.cell / r.w);
         }
     }

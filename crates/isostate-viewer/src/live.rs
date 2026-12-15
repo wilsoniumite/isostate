@@ -382,6 +382,21 @@ pub struct Resumed {
     pub switches: isostate_core::save::Switches,
     /// the island's settings the save says, where any is not the usual island's
     pub island: isostate_core::island::Island,
+    /// the planet was made anew by this version (`Save::planet_anew`: a save of 0.4): the
+    /// version that saved the game, and the seat its family had then, for the card to say
+    pub anew: Option<Anew>,
+    /// a new game on the same planet number stands on this game's land (`Save::same_land_anew`):
+    /// what the card says of a new game that takes this one's place rests on it
+    pub same_land: bool,
+}
+
+/// What the card of a game whose planet this version made anew says of it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Anew {
+    /// the version that saved it ("0.4.2")
+    pub version: String,
+    /// the seat of the player's family as the save names it ("Melgate"); empty in a sandbox
+    pub seat: String,
 }
 
 impl Resumed {
@@ -1178,8 +1193,15 @@ pub fn start(o: &Opening) -> Result<(Replay, Live, FamilyView), String> {
             eprintln!("going on with {whose} on planet {} ({}), saved {} in {}: {}", save.seed, crate::families_words(save.families), save.saved, save.year, file.display());
             // (its last year is its own, whatever --to says: it was chosen when the game was begun)
             eprintln!("  it is played to {}", save.last_year_of_game());
-            if !save.same_rules() {
+            if save.planet_anew() {
+                eprintln!("  it was saved by version {}, whose planets this version makes anew: its region, its towns and their names come out differently", save.version);
+            } else if !save.same_rules() {
                 eprintln!("  it was saved under other rules (version {}), so the years may play out differently", save.version);
+            }
+            // (a planet that is not kept yet is made before the first year: a minute or more, said
+            // before it is begun, so that nobody waits at a silent prompt)
+            if let Some(line) = save.params().ok().and_then(|p| iso::globeland::wait_line(&[(save.seed, &p)])) {
+                eprintln!("  {line}");
             }
             let s = |n: usize| if n == 1 { "" } else { "s" };
             eprintln!("  playing {} year{} again, with {} order{}\u{2026}", years, s(years as usize), save.orders.len(), s(save.orders.len()));
@@ -1214,6 +1236,8 @@ pub fn start(o: &Opening) -> Result<(Replay, Live, FamilyView), String> {
                 landfall: loaded.game.at_landfall(),
                 switches: loaded.game.begun,
                 island: loaded.game.island(),
+                anew: save.planet_anew().then(|| Anew { version: save.version.clone(), seat: if o.sandbox { String::new() } else { save.seat.clone() } }),
+                same_land: save.same_land_anew(),
             });
             loaded.game
         }
