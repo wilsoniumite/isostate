@@ -50,9 +50,10 @@ fn off_is_main() {
 // pinned from main's build at bf57736c, by the same sums on main's own source (`off_is_main` prints what it finds);
 // pinned again at the batch that landed warmth with matter's deposits, from night/g-matter-deposits-b's own build at
 // 9c0fbee9 (the tree without warmth): its coals, iron ores and 1993 types add 16 goods and 6 rows, and the sums move
-// only because they weight each input by its good's index, which the added goods shift
-const MAIN_GOODS: usize = 2614;
-const MAIN_ROWS: usize = 22466;
+// only because they weight each input by its good's index, which the added goods shift; then from main at e007a20f
+// (the pit's machines, 2 goods and 2 rows more) with the deposits merged and warmth left out: the sums held
+const MAIN_GOODS: usize = 2616;
+const MAIN_ROWS: usize = 22468;
 const MAIN_WARMTH: (usize, f64, f64) = (42, 19538.974568460926, 10.5);
 const MAIN_CUT: (f64, f64) = (0.0002, 0.009);
 const MAIN_FOOD: (usize, f64, f64) = (7, 7.590511073223528, 0.09525882352941177);
