@@ -28,6 +28,7 @@ its own piece landed with.
 | `firms.by_month` | Reviews | each firm reviewed in its own month, each town's entry in its own month | [../rules/works.md](../rules/works.md), part K |
 | `ways.rail_radius` | Curves | the railway's course turns no tighter than 264 m, the least radius of the main lines on a bank its engines could take, so the knots in mountain lines are gone. Not the game's yet: the line it leaves is dearer than the bound set before it was measured, with 1.12 to 1.16 times the km on viaducts against 1.10 (the settled island by 2050, landfall from 1850), and 5.8 to 7.4 more links in a hundred laid straight or not found against 1. Added 11 December 2026 | [../rules/rail-course.md](../rules/rail-course.md), "The least radius" |
 | `ports.enabled` | Ports | every shore a landing unless a town's harbour trust has built a quay, a dock or a terminal there where its trade pays, each berth charging a ton by its kind and year from sourced rows. Added 15 December 2026 | [../rules/ports.md](../rules/ports.md) |
+| `tasks.whole` | Whole tasks | as hauling machines take a part of a place's hauling, the tending and judging that served it go with them (form A, `share × (1 − theta × H)`), each hand freed charged to the hauling machines; only the collieries have a `theta` (tend 0.81, judge 0.51, read from Britain's pits). Added 15 December 2026: see "Whole tasks joins" below | [../rules/tasks.md](../rules/tasks.md), "Whole tasks" |
 
 `abroad.ideas` and `tree.causes` together are "ideas that come by sea at
 history's years": the first alone reads the game's own table of years abroad,
@@ -118,7 +119,7 @@ rules have changed where its orders could not all be given again.
 ## Where it shows
 
 - **The start page**: Rules, under Start, with its tooltip, and the line
-  under it ("6 newer systems on. Not yet through the checks."; 6 until 14 December 2026 with the lowland, 5 on 14 December, 6 again with Rungs from 15 December). The command at
+  under it ("8 newer systems on. Not yet through the checks."; 6 until 14 December 2026 with the lowland, 5 on 14 December, then 6 with Rungs, 7 with Ports and 8 with Whole tasks, all on 15 December). The command at
   the page's foot says `--experimental`.
 - **The command line**: `--experimental` for the viewer (a new game), and for
   `isostate-core run` and `sweep` (laid on the start, before `--params` and
