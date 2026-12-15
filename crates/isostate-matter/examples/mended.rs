@@ -89,6 +89,8 @@ struct Run {
     books: f64,
     short: f64,
     shorts: Vec<f64>,
+    /// in a decade whose balance falls short by more than 1e-3, the good worst short on the menu as built
+    short_good: Vec<String>,
     nan_prices: usize,
     atoms: f64,
     secs: f64,
@@ -128,13 +130,14 @@ impl Run {
         v.sort_by_key(|x| x.0);
         v
     }
-    /// Coal's hours a tonne (the row's own) against each read point: (point year, decade, matter, history, key).
+    /// Coal's hours a tonne, the whole chain's (the price, rents in), against each read point: (point year, decade,
+    /// matter, history, key). The chain, since `rulers::measures` reads the row's own hours on the menu as built.
     fn coal(&self) -> Vec<(i32, i32, f64, f64, String)> {
         let mut v = Vec::new();
         for r in rulers::table().ruler.iter().filter(|r| r.is_compared() && r.kind == "coal") {
             for (y, h) in r.points() {
                 if let Some(j) = rulers::nearest(&self.years, y) {
-                    v.push((y, self.years[j], self.me[j].coal_hours_row, h, r.key.clone()));
+                    v.push((y, self.years[j], self.me[j].coal_hours_chain, h, r.key.clone()));
                 }
             }
         }
@@ -180,6 +183,36 @@ fn like_for_like(e: &Setup, v: &Solve, en_total: f64, muscle: f64) -> (f64, f64)
     (en_total - muscle + food_mcal * MCAL_MJ + grain * GRAIN_MCAL_KG * MCAL_MJ, hay)
 }
 
+/// The good that falls shortest in a solve, read on the menu as built (with a pass on, the year's inputs differ a
+/// little): its name and its shortfall over its throughput.
+fn worst_short(e: &Setup, v: &Solve) -> String {
+    let m = &e.m;
+    let mut made = vec![0.0; m.goods.len()];
+    let mut taken = v.demand.clone();
+    for (r, row) in m.rows.iter().enumerate() {
+        if v.x[r] <= 0.0 {
+            continue;
+        }
+        for &(g, q) in &row.outs {
+            made[g] += v.x[r] * q;
+        }
+        for &(g, q) in &row.ins {
+            taken[g] += v.x[r] * q;
+        }
+    }
+    let mut worst = (0.0, usize::MAX);
+    for g in 0..m.goods.len() {
+        let t = made[g].max(taken[g]);
+        if t > 0.0 && taken[g] > made[g] {
+            let s = (taken[g] - made[g]) / t;
+            if s > worst.0 {
+                worst = (s, g);
+            }
+        }
+    }
+    if worst.1 == usize::MAX { "none on the built menu".into() } else { format!("{} {:.3}, its demand {}", m.goods[worst.1].name, worst.0, fmt(v.demand[worst.1])) }
+}
+
 fn run_one(name: &str, s: &Settings, land: Option<&Land>, works_and_bridge: bool) -> Run {
     let t = Instant::now();
     let e = setup(s, land);
@@ -222,6 +255,7 @@ fn run_one(name: &str, s: &Settings, land: Option<&Land>, works_and_bridge: bool
         r.books = r.books.max(v.books.0).max(v.books.1);
         r.short = r.short.max(v.short);
         r.shorts.push(v.short);
+        r.short_good.push(if v.short > 1e-3 { worst_short(&e, v) } else { String::new() });
         r.nan_prices += v.p.p.iter().filter(|x| x.is_nan()).count();
     }
     if works_and_bridge {
@@ -312,9 +346,9 @@ fn line_values(r: &Run, off: &Run, with_works: bool) -> Vec<(&'static str, f64)>
         ("iron and steel: points within 3x", within),
         ("oil and gas share 1870", r.oil_gas(1870)),
         ("hulls 0.1 to 0.6, years", match hull { (Some(a), Some(b)) => (b - a) as f64, _ => f64::NAN }),
-        ("coal h/t (row) 1750", r.get(1750, "coal_hours_row")),
-        ("coal h/t (row) 1900", r.get(1900, "coal_hours_row")),
-        ("coal h/t (row) 2000", r.get(2000, "coal_hours_row")),
+        ("coal h/t (chain) 1750", r.get(1750, "coal_hours_chain")),
+        ("coal h/t (chain) 1900", r.get(1900, "coal_hours_chain")),
+        ("coal h/t (chain) 2000", r.get(2000, "coal_hours_chain")),
         ("energy GJ a head 1750", r.get(1750, "energy_gj")),
         ("food-and-fodder GJ 1750", r.at(1750).map(|j| r.lfl_gj[j]).unwrap_or(f64::NAN)),
         ("energy GJ a head 1900", r.get(1900, "energy_gj")),
@@ -368,7 +402,7 @@ fn main() {
     for r in &runs {
         println!("  {:<20} atoms {:.1e} mol (the menu built; the passes add no atoms: tests/mended.rs checks the year's menu at steps); books {:.1e}; balance short {:.1e}; NaN prices {}; unmet goods {}; rounds {}; {:.1} s",
             r.name, r.atoms, r.books, r.short, r.nan_prices, r.unmet.iter().sum::<usize>(), r.rounds.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(" "), r.secs);
-        let bad: Vec<String> = r.years.iter().zip(&r.shorts).zip(&r.rounds).filter(|((_, s), _)| **s > 1e-3).map(|((y, s), n)| format!("{y} {} ({n} rounds)", fmt(*s))).collect();
+        let bad: Vec<String> = r.years.iter().enumerate().filter(|(j, _)| r.shorts[*j] > 1e-3).map(|(j, y)| format!("{y} {} ({} rounds; {})", fmt(r.shorts[j]), r.rounds[j], r.short_good[j])).collect();
         if !bad.is_empty() {
             println!("  {:<20} the balance falls short by more than 1e-3 in: {}", "", bad.join(", "));
         }
@@ -431,8 +465,8 @@ fn main() {
         println!("  {:<10} a tenth {}, six tenths {}: {} years (ruler unchecked)", r.name, a.map(|x| x.to_string()).unwrap_or("-".into()), b.map(|x| x.to_string()).unwrap_or("-".into()),
             match (a, b) { (Some(a), Some(b)) => (b - a).to_string(), _ => "-".into() });
     }
-    println!("\n== coal's hours a tonne (bituminous, as mined; the chosen row's own), beside the read coal lines");
-    println!("   (rulers::measures reads the row's own hours on the menu as built, so with hand, tasks or plant on the row's line misses the year's passes; the chain, the price, is the year's)");
+    println!("\n== coal's hours a tonne (bituminous, as mined, carted to the works where carting is on): the whole chain's, the price, beside the read coal lines");
+    println!("   (the chain, since rulers::measures reads the row's own hours on the menu as built, so with hand, tasks or plant on the row's line misses the year's passes)");
     for r in [off, on] {
         println!("  {:<10} {}", r.name, r.coal().iter().map(|x| format!("{} ({}) {} vs {}", x.0, x.4, fmt(x.2), fmt(x.3))).collect::<Vec<_>>().join("; "));
         let by: Vec<String> = r.years.iter().zip(&r.me).filter(|(y, _)| *y % 50 == 0).map(|(y, m)| format!("{y} row {} chain {}", fmt(m.coal_hours_row), fmt(m.coal_hours_chain))).collect();

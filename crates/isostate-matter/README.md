@@ -106,3 +106,37 @@ cargo run --profile work -p isostate-matter --example bench -- curves --csv FILE
 cargo run --profile work -p isostate-matter --example core_bridge -- --out DIR
 cargo run --profile work -p isostate-matter --example core_card -- --out DIR   # --set g=4.905
 ```
+
+## The route's examples: the era's switches, the mends and the list
+
+Matter's route (`docs/designs/matter-route.md`) mends matter where labour lives, each mend behind a switch of
+the era born off: `--set p.era.NAME=1` turns one on for every example below that reads the year's menu, and
+`--set p.era.r=X` sets the rate on plant (0.06). The switches are `hand`, `tasks` (which turns hand on),
+`plant`, `carting`, `back`, `reach`, `drilling` and `tending` (`docs/designs/matter-era.md`). `FILE` for
+`--land` is a `land-N.bin` that `crust_planets --lands DIR` keeps; without it the region is the generic
+endowment over 40,000 km2.
+
+```
+cargo run --profile work -p isostate-matter --example mended -- [--land FILE] [--out DIR] [--quick]
+        # every switch on beside every switch off and history's rulers; each switch turned off in turn
+cargo run --profile work -p isostate-matter --example rulers -- [--set p.era.NAME=1 ...] [--land FILE] [--out DIR]
+cargo run --profile work -p isostate-matter --example labour -- [--set p.era.r=0.12] [--set p.era.tending=1]
+cargo run --profile work -p isostate-matter --example machines -- [--dump] [--out DIR]
+cargo run --profile work -p isostate-matter --example tasks -- [--out DIR]
+cargo run --profile work -p isostate-matter --example tasks_rule -- [--out DIR]
+cargo run --profile work -p isostate-matter --example hauling -- [--set p.NAME=V ...] [--out DIR]
+cargo run --profile work -p isostate-matter --example kinds -- [--out DIR] [--no-run]
+cargo run --profile work -p isostate-matter --example plant -- [--out DIR] [--bills test] [--quick]
+cargo run --profile work -p isostate-matter --example plant_bills -- [--set p.NAME=V ...] [--out DIR]
+cargo run --profile work -p isostate-matter --example carting -- [--out DIR] [--land FILE] [--runs off,carting,back,both]
+cargo run --profile work -p isostate-matter --example depth -- [--set p.era.reach=1] [--set p.era.drilling=1]
+cargo run --profile work -p isostate-matter --example cover -- [--out DIR] [--dump FILE]
+cargo run --profile work -p isostate-matter --example dedup -- [--out DIR]
+cargo run --profile work -p isostate-matter --example draught -- [--out DIR]
+cargo run --profile work -p isostate-matter --example open_check -- [--out DIR] [--shots DIR]
+cargo run --profile work -p isostate-matter --example core_bridge -- [--set p.era.NAME=1 ...] [--out DIR]
+cargo run --profile work -p isostate-matter --example core_card -- [--set p.era.NAME=1 ...] [--out DIR]
+```
+
+`history -- run`, `core_bridge` and `core_card`'s ten works and extremes take the era's switches too;
+`tests/mended.rs` holds every switch on at a step to its atoms, its books and its threads.
