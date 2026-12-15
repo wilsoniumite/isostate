@@ -38,12 +38,87 @@ const TOL_D: f64 = 1e-11;
 /// site's whole capacity, dominates the column.
 const PIVOT_TOL: f64 = 1e-11;
 
+/// The least pivot of a simplex step, as a share of the largest entry of the entering column in the basis's
+/// terms: below it the column waits for the next factorisation.
+const REL_PIVOT: f64 = 1e-11;
+
 /// One elementary matrix: the pivot row and the entering column as the basis before it saw it.
 struct Eta {
     r: usize,
     pivot: f64,
     idx: Vec<u32>,
     val: Vec<f64>,
+}
+
+/// The least share of its column's largest entry a pivot of the factorisation may have (Markowitz's
+/// threshold: the multipliers are at most ten, so rounding cannot grow much from one elimination to the next).
+pub const THRESHOLD: f64 = 0.1;
+
+/// The basis as factors, P B Q = L U, from Gaussian elimination (`Lp::factor`). Elimination t pivots on
+/// row `row[t]`, and the basis's column it pivots on stands at position `row[t]` too (the positions are
+/// renumbered so), so a solve's answer is read by position as the old product form's was.
+#[derive(Default)]
+struct Factor {
+    row: Vec<u32>,
+    piv: Vec<f64>,
+    /// the multipliers of elimination t: row i less l times the pivot row
+    l_start: Vec<usize>,
+    l_idx: Vec<u32>,
+    l_val: Vec<f64>,
+    /// the pivot row's other entries at elimination t, by position
+    u_start: Vec<usize>,
+    u_idx: Vec<u32>,
+    u_val: Vec<f64>,
+    /// the least pivot met, as a share of its column's largest entry before elimination
+    least: f64,
+}
+
+impl Factor {
+    fn nonzeros(&self) -> usize {
+        self.piv.len() + self.l_idx.len() + self.u_idx.len()
+    }
+
+    /// B⁻¹ x in place: x by rows in, by positions out.
+    fn ftran(&self, x: &mut [f64]) {
+        for t in 0..self.row.len() {
+            let xr = x[self.row[t] as usize];
+            if xr != 0.0 {
+                for k in self.l_start[t]..self.l_start[t + 1] {
+                    x[self.l_idx[k] as usize] -= self.l_val[k] * xr;
+                }
+            }
+        }
+        for t in (0..self.row.len()).rev() {
+            let r = self.row[t] as usize;
+            let mut s = x[r];
+            for k in self.u_start[t]..self.u_start[t + 1] {
+                s -= self.u_val[k] * x[self.u_idx[k] as usize];
+            }
+            x[r] = s / self.piv[t];
+        }
+    }
+
+    /// B⁻ᵀ x in place: x by positions in, by rows out.
+    fn btran(&self, x: &mut [f64]) {
+        for t in 0..self.row.len() {
+            let r = self.row[t] as usize;
+            let v = x[r] / self.piv[t];
+            x[r] = v;
+            if v != 0.0 {
+                for k in self.u_start[t]..self.u_start[t + 1] {
+                    x[self.u_idx[k] as usize] -= self.u_val[k] * v;
+                }
+            }
+        }
+        for t in (0..self.row.len()).rev() {
+            let r = self.row[t] as usize;
+            let mut s = x[r];
+            for k in self.l_start[t]..self.l_start[t + 1] {
+                s -= self.l_val[k] * x[self.l_idx[k] as usize];
+            }
+            x[r] = s;
+        }
+    }
 }
 
 /// What the last solve did, beyond `Solution`.
@@ -74,6 +149,9 @@ pub struct Report {
     pub dual_pivots: usize,
     /// Times the dual simplex won back a feasibility lost to rounding in the middle of a solve.
     pub repairs: usize,
+    /// The largest residual of B x_B = b after a factorisation and its refinement, as a share of the
+    /// largest side.
+    pub residual: f64,
 }
 
 pub fn solve(p: &Problem) -> (Solution, Report) {
@@ -191,6 +269,12 @@ fn attempt(p: &Problem, max_pivots: Option<usize>, perturb: f64, warm: Option<&[
     // so that it is as small against what the programme moves whatever the row's scale
     let whole: f64 = p.demand.iter().sum::<f64>().max(1e-12);
     let perturb: f64 = std::env::var("MATTER_PERTURB").ok().and_then(|v| v.parse().ok()).unwrap_or(perturb);
+    if std::env::var("MATTER_SPARSE_TRACE").is_ok() {
+        let dmax = p.demand.iter().fold(0.0f64, |a, &v| a.max(v));
+        let sides: Vec<f64> = (0..mg).filter(|&i| p.demand[i] > 0.0).map(|i| p.demand[i] * rs[i]).collect();
+        eprintln!("the whole demand {whole:.3e}, the largest {dmax:.3e}; scaled sides {:.2e} to {:.2e}; row scales {:.2e} to {:.2e}", sides.iter().fold(f64::INFINITY, |a, &v| a.min(v)), sides.iter().fold(0.0f64, |a, &v| a.max(v)),
+            rs[..mg].iter().fold(f64::INFINITY, |a, &v| a.min(v)), rs[..mg].iter().fold(0.0f64, |a, &v| a.max(v)));
+    }
     for i in 0..mg {
         if p.demand[i] <= 0.0 {
             b[i] = -perturb * whole * rs[i] * (1.0 + (i as f64 * 0.618_033_988_75).fract());
@@ -220,7 +304,7 @@ fn attempt(p: &Problem, max_pivots: Option<usize>, perturb: f64, warm: Option<&[
             head[i] = single[i];
         }
     }
-    let mut lp = Lp { m, n, mg, start, ridx, val, head, sigma: vec![1.0; m], etas: Vec::new(), xb: vec![0.0; m], is_basic: vec![false; ntot], rep: Report::default(), max_pivots: max_pivots.unwrap_or(50 * (m + n) + 10_000), lost: false };
+    let mut lp = Lp { m, n, mg, start, ridx, val, head, lu: Factor::default(), vtol: None, etas: Vec::new(), xb: vec![0.0; m], is_basic: vec![false; ntot], rep: Report::default(), max_pivots: max_pivots.unwrap_or(50 * (m + n) + 10_000), lost: false };
     lp.rep.rows = m;
     lp.rep.cols = n;
     lp.rep.nonzeros = nnz;
@@ -264,18 +348,38 @@ fn attempt(p: &Problem, max_pivots: Option<usize>, perturb: f64, warm: Option<&[
     // the final basis with the true sides
     lp.reinvert(&b_true);
     // (stage 4) a basis the true sides leave a little infeasible is still dual feasible: the dual
-    // simplex takes it to the true sides' optimum, and phase two prices what that lets in
+    // simplex takes it to the true sides' optimum, and phase two prices what that lets in. Each basic
+    // variable is held to a hundredth of what lp::check allows it, read in the problem's own units (a
+    // good's shortfall against its throughput, a site's use over its capacity, an activity below nought
+    // against the largest), so that what the perturbation leaves is cleared wherever the check would see it,
+    // and rounding in a row of large flows is not chased.
     if status == Status::Optimal && repair() {
-        let xmax = lp.xb.iter().fold(0.0f64, |a, v| a.max(v.abs())).max(1e-300);
-        if lp.xb.iter().zip(&b_true).any(|(&v, bi)| v < -(1e-9 + 1e-13 * xmax + 1e-8 * bi.abs())) {
+        for _ in 0..3 {
+            let tol = lp.check_tolerances(p, &rs, &cs);
+            let over = (0..m).filter(|&i| lp.xb[i] < -tol[lp.head[i]]).count();
+            if std::env::var("MATTER_SPARSE_TRACE").is_ok() {
+                let least = lp.xb.iter().fold(0.0f64, |a, v| a.min(*v));
+                eprintln!("the true sides: {over} basic variables below their tolerance, the least {least:.2e}");
+            }
+            if over == 0 {
+                break;
+            }
+            lp.vtol = Some(tol);
             lp.lost = false;
             let before = pivots;
             let st = lp.dual(&cost2, &b_true, n + m, &mut pivots);
+            if std::env::var("MATTER_SPARSE_TRACE").is_ok() {
+                eprintln!("the true sides' repair: the dual simplex {st:?}, lost {}, {} pivots", lp.lost, pivots - before);
+            }
             if st == Status::Optimal && !lp.lost {
                 status = lp.run(&cost2, &b_true, n + m, true, &mut pivots);
                 lp.reinvert(&b_true);
             }
+            lp.vtol = None;
             lp.rep.dual_pivots += pivots - before;
+            if status != Status::Optimal || st != Status::Optimal {
+                break;
+            }
         }
     }
     let mut x = vec![0.0; n];
@@ -314,19 +418,18 @@ fn attempt(p: &Problem, max_pivots: Option<usize>, perturb: f64, warm: Option<&[
     }
     lp.rep.short = short;
     lp.rep.basis = lp.head.iter().map(|&j| if j < n { BasisCol::Col(j) } else if j < n + m { BasisCol::Logical(j - n) } else { BasisCol::Logical(arts[j - n - m]) }).collect();
-    // (the final basis with the true sides, and what it leaves short, are checked too: a programme
-    // can end "optimal" on a basis whose feasibility rounding has already taken)
-    // (stage 4: a demand short by a part in a hundred thousand is rounding in the net of large flows, not a
-    // lost basis: stage 1's whole menu on the island's basket ends optimal three times over short by 9e-6
-    // and was thrown away at the old bound of a part in a million)
-    lp.rep.lost = lp.lost || short > 1e-4;
+    // the answer read against the problem as given (lp::check): Optimal only if it passes. An answer that
+    // passes is not lost, whatever rounding the last factorisation saw on the way; an Optimal that fails is,
+    // and solve_limited tries again with the ties broken harder. (Before the check, `short` stood for it: the
+    // largest shortfall against a demand of at least one unit, which read a deficit of two units of a good
+    // that flows by the thousand million as a lost basis.)
+    let check = if status == Status::Optimal { crate::lp::check(p, &x, &prices, &rents) } else { crate::lp::Check::default() };
+    lp.rep.lost = if status == Status::Optimal { !check.passes() } else { lp.lost };
     lp.rep.negative = neg;
     if std::env::var("MATTER_SPARSE_TRACE").is_ok() {
         eprintln!("attempt at {perturb:.0e}: {status:?}, lost {} (in the run {}), short {short:.1e}, most negative {neg:.1e}, {pivots} pivots", lp.rep.lost, lp.lost);
     }
     let rep = lp.rep.clone();
-    // the answer read against the problem as given (lp::check): Optimal only if it passes
-    let check = if status == Status::Optimal { crate::lp::check(p, &x, &prices, &rents) } else { crate::lp::Check::default() };
     let status = if status == Status::Optimal && !check.passes() { Status::NotOptimal } else { status };
     (Solution { status, x, objective, prices, rents, pivots, secs: t0.elapsed().as_secs_f64(), check }, rep)
 }
@@ -413,7 +516,10 @@ struct Lp {
     ridx: Vec<u32>,
     val: Vec<f64>,
     head: Vec<usize>,
-    sigma: Vec<f64>,
+    lu: Factor,
+    /// while the true sides are cleared at the end, each column's tolerance below nought (scaled), from
+    /// `check_tolerances`, which the dual simplex reads in place of its own
+    vtol: Option<Vec<f64>>,
     etas: Vec<Eta>,
     xb: Vec<f64>,
     is_basic: Vec<bool>,
@@ -427,17 +533,14 @@ impl Lp {
         (&self.ridx[self.start[j]..self.start[j + 1]], &self.val[self.start[j]..self.start[j + 1]])
     }
 
-    fn is_logical(&self, j: usize) -> Option<usize> {
-        if j >= self.n { Some(self.ridx[self.start[j]] as usize) } else { None }
-    }
-
     /// B⁻¹ a, for a column given sparse.
     fn ftran_col(&self, j: usize) -> Vec<f64> {
         let mut w = vec![0.0; self.m];
         let (ri, va) = self.col(j);
         for (&i, &a) in ri.iter().zip(va) {
-            w[i as usize] = a * self.sigma[i as usize];
+            w[i as usize] = a;
         }
+        self.lu.ftran(&mut w);
         self.apply_etas(&mut w);
         w
     }
@@ -466,9 +569,7 @@ impl Lp {
             }
             z[e.r] = s / e.pivot;
         }
-        for i in 0..self.m {
-            z[i] *= self.sigma[i];
-        }
+        self.lu.btran(&mut z);
         z
     }
 
@@ -488,54 +589,7 @@ impl Lp {
     fn reinvert(&mut self, b: &[f64]) {
         self.rep.reinversions += 1;
         self.etas.clear();
-        let m = self.m;
-        let mut claimed = vec![false; m];
-        let mut new_head = vec![usize::MAX; m];
-        // the starting diagonal: each row's own surplus or slack, unless another logical of the row
-        // claims it (an artificial)
-        self.sigma = (0..m).map(|i| if i < self.mg { -1.0 } else { 1.0 }).collect();
-        let mut rest: Vec<usize> = Vec::new();
-        for &j in &self.head {
-            match self.is_logical(j) {
-                Some(i) if !claimed[i] => {
-                    claimed[i] = true;
-                    new_head[i] = j;
-                    self.sigma[i] = self.val[self.start[j]];
-                }
-                _ => rest.push(j),
-            }
-        }
-        // the structural columns, the sparsest first, each pivoted on its largest entry among the rows
-        // not yet claimed
-        rest.sort_by_key(|&j| (self.start[j + 1] - self.start[j], j));
-        let mut dropped = Vec::new();
-        for &j in &rest {
-            let w = self.ftran_col(j);
-            let mut best = (0.0f64, usize::MAX);
-            let mut all = 0.0f64;
-            for (i, &v) in w.iter().enumerate() {
-                all = all.max(v.abs());
-                if !claimed[i] && v.abs() > best.0 {
-                    best = (v.abs(), i);
-                }
-            }
-            if best.1 == usize::MAX || best.0 < 1e-12 * all {
-                dropped.push(j);
-                continue;
-            }
-            let r = best.1;
-            claimed[r] = true;
-            new_head[r] = j;
-            self.push_eta(r, &w);
-        }
-        // a row left unclaimed takes its own logical (a singular basis repaired)
-        for i in 0..m {
-            if new_head[i] == usize::MAX {
-                new_head[i] = self.n + i;
-            }
-        }
-        self.rep.dropped += dropped.len();
-        self.head = new_head;
+        self.factor();
         for v in self.is_basic.iter_mut() {
             *v = false;
         }
@@ -543,10 +597,26 @@ impl Lp {
             self.is_basic[j] = true;
         }
         let mut x = b.to_vec();
-        for i in 0..m {
-            x[i] *= self.sigma[i];
+        self.lu.ftran(&mut x);
+        // iterative refinement: the residual of B x_B = b solved for and added, while it shrinks
+        let bmax = b.iter().fold(0.0f64, |a, v| a.max(v.abs())).max(1e-300);
+        let mut res = self.residual(b, &x);
+        for _ in 0..3 {
+            let size = res.iter().fold(0.0f64, |a, v| a.max(v.abs()));
+            if size <= 1e-15 * bmax {
+                break;
+            }
+            let mut dx = res.clone();
+            self.lu.ftran(&mut dx);
+            let tried: Vec<f64> = x.iter().zip(&dx).map(|(a, d)| a + d).collect();
+            let r2 = self.residual(b, &tried);
+            if r2.iter().fold(0.0f64, |a, v| a.max(v.abs())) >= size {
+                break;
+            }
+            x = tried;
+            res = r2;
         }
-        self.apply_etas(&mut x);
+        self.rep.residual = self.rep.residual.max(res.iter().fold(0.0f64, |a, v| a.max(v.abs())) / bmax);
         self.xb = x;
         // lost: a basic variable below nought by more than a part in a million of the largest (the
         // simplex has lost its feasibility to rounding, and pivoting on only makes it worse)
@@ -556,20 +626,331 @@ impl Lp {
         }
         if std::env::var("MATTER_SPARSE_TRACE").is_ok() {
             // the residual of B x_B = b, and the most negative basic variable
-            let mut r = b.to_vec();
-            for (i, &j) in self.head.iter().enumerate() {
-                let (ri, va) = self.col(j);
-                for (&k, &a) in ri.iter().zip(va) {
-                    r[k as usize] -= a * self.xb[i];
+            let r = self.residual(b, &self.xb);
+            let res = r.iter().fold(0.0f64, |a, v| a.max(v.abs()));
+            let neg = self.xb.iter().fold(0.0f64, |a, v| a.min(*v));
+            eprintln!("reinvert {}: residual {res:.2e} of {bmax:.2e}, most negative {neg:.2e}, factors {} non-zeros, {} dropped, least pivot {:.1e} of its column",
+                self.rep.reinversions, self.lu.nonzeros(), self.rep.dropped, self.lu.least);
+        }
+        self.rep.eta_nz = self.rep.eta_nz.max(self.lu.nonzeros());
+    }
+
+    /// Each column's tolerance below nought, scaled, at a hundredth of what lp::check allows the answer the
+    /// current basis gives: a good's surplus its shortfall against its throughput (at least a millionth of the
+    /// largest good's), a site's slack its use over its capacity, an activity its level below nought against
+    /// the largest activity and what putting it at nought moves in each good's and site's books. (An
+    /// artificial is held as its good's surplus.)
+    fn check_tolerances(&self, p: &Problem, rs: &[f64], cs: &[f64]) -> Vec<f64> {
+        let (n, mg, m) = (self.n, self.mg, self.m);
+        let mut x = vec![0.0; n];
+        for i in 0..m {
+            if self.head[i] < n {
+                x[self.head[i]] = self.xb[i] * cs[self.head[i]];
+            }
+        }
+        let xmax = x.iter().fold(0.0f64, |a, v| a.max(v.abs()));
+        let mut thru: Vec<f64> = p.demand.iter().map(|d| d.abs()).collect();
+        for (j, &xj) in x.iter().enumerate() {
+            if xj != 0.0 {
+                for &(i, a) in &p.cols[j] {
+                    thru[i] += (a * xj).abs();
                 }
             }
-            let res = r.iter().fold(0.0f64, |a, v| a.max(v.abs()));
-            let bmax = b.iter().fold(0.0f64, |a, v| a.max(v.abs()));
-            let neg = self.xb.iter().fold(0.0f64, |a, v| a.min(*v));
-            eprintln!("reinvert {}: residual {res:.2e} of {bmax:.2e}, most negative {neg:.2e}, {} etas", self.rep.reinversions, self.etas.len());
         }
-        let nz: usize = self.etas.iter().map(|e| e.idx.len() + 1).sum();
-        self.rep.eta_nz = self.rep.eta_nz.max(nz);
+        let floor = 1e-6 * thru.iter().fold(0.0f64, |a, &v| a.max(v));
+        let share = 1e-2 * crate::lp::CHECK_PRIMAL;
+        let mut tol = vec![0.0; self.is_basic.len()];
+        // (an activity is put at nought where it ends below: so its tolerance is also what that moves in any
+        // good's or site's books, held to the same hundredth of each one's own)
+        for j in 0..n {
+            let mut t = share * xmax;
+            for &(g, a) in &p.cols[j] {
+                t = t.min(share * thru[g].max(floor) / a.abs());
+            }
+            for &(k, a) in &p.site_cols[j] {
+                if a != 0.0 {
+                    t = t.min(share * p.cap[k].abs() / a.abs());
+                }
+            }
+            tol[j] = t / cs[j];
+        }
+        for g in 0..mg {
+            tol[n + g] = share * thru[g].max(floor) * rs[g];
+        }
+        for k in 0..m - mg {
+            tol[n + mg + k] = share * p.cap[k].abs() * rs[mg + k];
+        }
+        for a in n + m..tol.len() {
+            tol[a] = tol[n + self.ridx[self.start[a]] as usize];
+        }
+        for t in tol.iter_mut() {
+            *t = t.max(1e-30);
+        }
+        tol
+    }
+
+    /// b - B x, by rows.
+    fn residual(&self, b: &[f64], x: &[f64]) -> Vec<f64> {
+        let mut r = b.to_vec();
+        for (i, &j) in self.head.iter().enumerate() {
+            if x[i] == 0.0 {
+                continue;
+            }
+            let (ri, va) = self.col(j);
+            for (&k, &a) in ri.iter().zip(va) {
+                r[k as usize] -= a * x[i];
+            }
+        }
+        r
+    }
+
+    /// The basis factorised afresh (`Factor`): Gaussian elimination on the basis's columns, each pivot chosen by
+    /// Markowitz's rule (the entry whose row and column have fewest others, so the least fill) among the
+    /// entries at least `THRESHOLD` of the largest left in their column (so that no multiplier exceeds
+    /// 1 / THRESHOLD and rounding does not grow). Columns with one entry go first, then rows with one entry
+    /// that passes the threshold, then the search. A column whose entries cancel to nothing is dependent on
+    /// the others: it leaves the basis, and a row left without a pivot takes its own logical (a singular
+    /// basis repaired). The positions are then renumbered so that the column pivoted on row r stands at
+    /// position r.
+    fn factor(&mut self) {
+        let m = self.m;
+        let mut colv: Vec<Vec<(u32, f64)>> = (0..m).map(|p| {
+            let (ri, va) = self.col(self.head[p]);
+            ri.iter().copied().zip(va.iter().copied()).collect()
+        }).collect();
+        let mut rowp: Vec<Vec<u32>> = vec![Vec::new(); m];
+        for (p, c) in colv.iter().enumerate() {
+            for &(i, _) in c {
+                rowp[i as usize].push(p as u32);
+            }
+        }
+        let absmax = |c: &[(u32, f64)]| c.iter().fold(0.0f64, |a, e| a.max(e.1.abs()));
+        let orig: Vec<f64> = colv.iter().map(|c| absmax(c)).collect();
+        let mut cmax = orig.clone();
+        let mut col_done = vec![false; m];
+        let mut row_done = vec![false; m];
+        let mut f = Factor { row: Vec::with_capacity(m), piv: Vec::with_capacity(m), l_start: vec![0], u_start: vec![0], least: 1.0, ..Factor::default() };
+        let mut piv_pos: Vec<u32> = Vec::with_capacity(m);
+        let mut col_q: Vec<u32> = (0..m as u32).rev().filter(|&p| colv[p as usize].len() == 1).collect();
+        let mut row_q: Vec<u32> = (0..m as u32).rev().filter(|&r| rowp[r as usize].len() == 1).collect();
+        let mut act_cols: Vec<u32> = (0..m as u32).collect();
+        let mut act_rows: Vec<u32> = (0..m as u32).collect();
+        let mut scatter = vec![u32::MAX; m];
+        let mut dropped: Vec<usize> = Vec::new();
+        let mut lcol: Vec<(u32, f64)> = Vec::new();
+        let mut gone: Vec<u32> = Vec::new();
+        let mut done = 0usize;
+        // a column's entries cancelled to below this share of its first largest are rounding
+        let dependent = |p: usize, cmax: &[f64]| cmax[p] <= 1e-11 * orig[p];
+        while done + dropped.len() < m {
+            // the pivot: a column singleton, a row singleton that passes, or Markowitz's search
+            let mut pick: Option<(usize, usize)> = None;
+            while let Some(p) = col_q.pop() {
+                let p = p as usize;
+                if !col_done[p] && colv[p].len() == 1 {
+                    if dependent(p, &cmax) {
+                        break;
+                    }
+                    pick = Some((colv[p][0].0 as usize, p));
+                    break;
+                }
+            }
+            if pick.is_none() {
+                while let Some(r) = row_q.pop() {
+                    let r = r as usize;
+                    if !row_done[r] && rowp[r].len() == 1 {
+                        let p = rowp[r][0] as usize;
+                        let v = colv[p].iter().find(|e| e.0 as usize == r).unwrap().1;
+                        if v.abs() >= THRESHOLD * cmax[p] && !dependent(p, &cmax) {
+                            pick = Some((r, p));
+                            break;
+                        }
+                    }
+                }
+            }
+            if pick.is_none() {
+                act_cols.retain(|&p| !col_done[p as usize]);
+                act_rows.retain(|&r| !row_done[r as usize]);
+                // columns with nothing left, or with only rounding left, are dependent on the pivoted ones
+                for &p in &act_cols {
+                    let p = p as usize;
+                    if colv[p].is_empty() || dependent(p, &cmax) {
+                        for &(i, _) in &colv[p] {
+                            let rp = &mut rowp[i as usize];
+                            let k = rp.iter().position(|&q| q as usize == p).unwrap();
+                            rp.swap_remove(k);
+                        }
+                        colv[p].clear();
+                        col_done[p] = true;
+                        dropped.push(p);
+                    }
+                }
+                act_cols.retain(|&p| !col_done[p as usize]);
+                if act_cols.is_empty() {
+                    break;
+                }
+                // Markowitz's search over the columns and the rows with fewest entries (four of each)
+                let mut cs: Vec<(usize, u32)> = act_cols.iter().map(|&p| (colv[p as usize].len(), p)).collect();
+                let mut rs: Vec<(usize, u32)> = act_rows.iter().filter(|&&r| !rowp[r as usize].is_empty()).map(|&r| (rowp[r as usize].len(), r)).collect();
+                let k = 4;
+                if cs.len() > k {
+                    cs.select_nth_unstable(k - 1);
+                    cs.truncate(k);
+                }
+                if rs.len() > k {
+                    rs.select_nth_unstable(k - 1);
+                    rs.truncate(k);
+                }
+                cs.sort_unstable();
+                rs.sort_unstable();
+                // (cost, the entry's share of its column's largest, row, position): least cost, then largest share,
+                // then the lowest indices
+                let mut best: Option<(usize, f64, usize, usize)> = None;
+                let consider = |cost: usize, share: f64, r: usize, p: usize, best: &mut Option<(usize, f64, usize, usize)>| {
+                    let better = match *best {
+                        None => true,
+                        Some((c, s, br, bp)) => cost < c || (cost == c && (share > s || (share == s && (p, r) < (bp, br)))),
+                    };
+                    if better {
+                        *best = Some((cost, share, r, p));
+                    }
+                };
+                for &(cc, p) in &cs {
+                    let p = p as usize;
+                    for &(i, v) in &colv[p] {
+                        let share = v.abs() / cmax[p];
+                        if share >= THRESHOLD {
+                            consider((rowp[i as usize].len() - 1) * (cc - 1), share, i as usize, p, &mut best);
+                        }
+                    }
+                }
+                for &(rc, r) in &rs {
+                    let r = r as usize;
+                    for &p in &rowp[r] {
+                        let p = p as usize;
+                        let v = colv[p].iter().find(|e| e.0 as usize == r).unwrap().1;
+                        let share = v.abs() / cmax[p];
+                        if share >= THRESHOLD {
+                            consider((rc - 1) * (colv[p].len() - 1), share, r, p, &mut best);
+                        }
+                    }
+                }
+                let (_, _, r, p) = best.expect("a column's largest entry always passes the threshold");
+                pick = Some((r, p));
+            }
+            let Some((r, p)) = pick else {
+                // a column singleton gone to rounding: dependent
+                continue;
+            };
+            // eliminate: the multipliers (L), the pivot row's other entries (U), and the update of the rest
+            let v = colv[p].iter().find(|e| e.0 as usize == r).unwrap().1;
+            f.least = f.least.min(v.abs() / orig[p].max(1e-300));
+            lcol.clear();
+            for &(i, a) in &colv[p] {
+                let i = i as usize;
+                let rp = &mut rowp[i];
+                let k = rp.iter().position(|&q| q as usize == p).unwrap();
+                rp.swap_remove(k);
+                if i != r {
+                    lcol.push((i as u32, a / v));
+                }
+            }
+            colv[p].clear();
+            col_done[p] = true;
+            row_done[r] = true;
+            f.row.push(r as u32);
+            f.piv.push(v);
+            piv_pos.push(p as u32);
+            for &(i, l) in &lcol {
+                f.l_idx.push(i);
+                f.l_val.push(l);
+            }
+            f.l_start.push(f.l_idx.len());
+            let urow = std::mem::take(&mut rowp[r]);
+            for &k in &urow {
+                let k = k as usize;
+                let at = colv[k].iter().position(|e| e.0 as usize == r).unwrap();
+                let u = colv[k].swap_remove(at).1;
+                f.u_idx.push(k as u32);
+                f.u_val.push(u);
+                if !lcol.is_empty() {
+                    for (s, &(i, _)) in colv[k].iter().enumerate() {
+                        scatter[i as usize] = s as u32;
+                    }
+                    gone.clear();
+                    for &(i, l) in &lcol {
+                        let d = -l * u;
+                        let s = scatter[i as usize];
+                        if s != u32::MAX {
+                            let e = &mut colv[k][s as usize];
+                            let was = e.1;
+                            e.1 += d;
+                            // (an exact cancellation leaves rounding, not an entry)
+                            if e.1.abs() <= 1e-14 * was.abs().max(d.abs()) {
+                                gone.push(i);
+                            }
+                        } else {
+                            scatter[i as usize] = colv[k].len() as u32;
+                            colv[k].push((i, d));
+                            rowp[i as usize].push(k as u32);
+                        }
+                    }
+                    for &(i, _) in &colv[k] {
+                        scatter[i as usize] = u32::MAX;
+                    }
+                    if !gone.is_empty() {
+                        colv[k].retain(|e| !gone.contains(&e.0));
+                        for &i in &gone {
+                            let rp = &mut rowp[i as usize];
+                            let q = rp.iter().position(|&q| q as usize == k).unwrap();
+                            rp.swap_remove(q);
+                            if rp.len() == 1 {
+                                row_q.push(i);
+                            }
+                        }
+                    }
+                }
+                cmax[k] = absmax(&colv[k]);
+                if colv[k].len() == 1 {
+                    col_q.push(k as u32);
+                }
+            }
+            f.u_start.push(f.u_idx.len());
+            for &(i, _) in &lcol {
+                if rowp[i as usize].len() == 1 {
+                    row_q.push(i);
+                }
+            }
+            done += 1;
+        }
+        // the rows left without a pivot take their own logicals, in the dropped columns' places
+        let free_rows: Vec<usize> = (0..m).filter(|&r| !row_done[r]).collect();
+        dropped.sort_unstable();
+        debug_assert_eq!(free_rows.len(), dropped.len());
+        for (&r, &p) in free_rows.iter().zip(&dropped) {
+            let j = self.n + r;
+            self.head[p] = j;
+            f.row.push(r as u32);
+            f.piv.push(self.val[self.start[j]]);
+            piv_pos.push(p as u32);
+            f.l_start.push(f.l_idx.len());
+            f.u_start.push(f.u_idx.len());
+        }
+        self.rep.dropped += dropped.len();
+        // renumber: the column pivoted on row r to position r
+        let mut to_row = vec![0u32; m];
+        for (t, &p) in piv_pos.iter().enumerate() {
+            to_row[p as usize] = f.row[t];
+        }
+        for k in f.u_idx.iter_mut() {
+            *k = to_row[*k as usize];
+        }
+        let mut new_head = vec![usize::MAX; m];
+        for p in 0..m {
+            new_head[to_row[p] as usize] = self.head[p];
+        }
+        self.head = new_head;
+        self.lu = f;
     }
 
     /// Simplex iterations with costs `c` over the columns below `limit`, until no column prices out.
@@ -580,6 +961,8 @@ impl Lp {
         let mut last_obj = f64::INFINITY;
         let mut skip = vec![false; self.is_basic.len()];
         let mut skipped = 0usize;
+        // whether the columns set aside since the last pivot have had a fresh factorisation's look
+        let mut looked = false;
         let cmax = c[..limit].iter().fold(0.0f64, |a, v| a.max(v.abs())).max(1e-300);
         loop {
             if *pivots >= max_pivots {
@@ -628,7 +1011,18 @@ impl Lp {
                     .reduce(|| (0.0, usize::MAX), |a, b| if b.1 == usize::MAX || (a.1 != usize::MAX && (a.0 < b.0 || (a.0 == b.0 && a.1 < b.1))) { a } else { b });
                 if best.1 == usize::MAX { None } else { Some(best.1) }
             };
-            let Some(q) = entering else { return Status::Optimal };
+            let Some(q) = entering else {
+                // columns set aside (a pivot that was rounding, or no pivot at all) are priced once more on a
+                // fresh factorisation before the basis is called optimal: their profit may be real
+                if skip.iter().any(|&s| s) && !looked {
+                    self.reinvert(b);
+                    skip.iter_mut().for_each(|s| *s = false);
+                    since = 0;
+                    looked = true;
+                    continue;
+                }
+                return Status::Optimal;
+            };
             let w = self.ftran_col(q);
             // Harris's ratio test; in phase two an artificial left in the basis at nought leaves as
             // soon as the entering column touches its row, either way
@@ -687,6 +1081,16 @@ impl Lp {
                     }
                 }
             }
+            // a pivot that is rounding against the rest of its column would make the basis singular, or nearly
+            // (the factorisation then finds a column dependent on the others and drops it, and the basis so
+            // repaired is far from feasible): the column waits out this factorisation instead
+            let rel: f64 = std::env::var("MATTER_REL_PIVOT").ok().and_then(|v| v.parse().ok()).unwrap_or(REL_PIVOT);
+            let wmax = w.iter().fold(0.0f64, |a, v| a.max(v.abs()));
+            if w[r].abs() < rel * wmax && skipped < 100_000 {
+                skip[q] = true;
+                skipped += 1;
+                continue;
+            }
             // the entering column's level: where the leaving variable reaches nought (an artificial
             // leaving on a negative entry leaves at once, the entering column at nought)
             let theta = if w[r] > 0.0 { self.xb[r].max(0.0) / w[r] } else { 0.0 };
@@ -696,11 +1100,17 @@ impl Lp {
                 }
             }
             self.xb[r] = theta;
+            if std::env::var("MATTER_PIVOT_TRACE").is_ok() {
+                let wmax = w.iter().fold(0.0f64, |a, v| a.max(v.abs()));
+                let neg = self.xb.iter().fold(0.0f64, |a, v| a.min(*v));
+                eprintln!("pivot {} phase2 {phase2}: q {q} leaves {} at row {r}, w_r {:.2e} of {wmax:.2e}, theta {theta:.3e}, least x {neg:.2e}", *pivots, self.head[r], w[r]);
+            }
             self.is_basic[self.head[r]] = false;
             self.is_basic[q] = true;
             self.head[r] = q;
             self.push_eta(r, &w);
             *pivots += 1;
+            looked = false;
             since += 1;
             if since >= REINVERT {
                 self.reinvert(b);
@@ -774,7 +1184,10 @@ impl Lp {
             // largest below nought can be a column of large scale far below nought once unscaled)
             let mut worst = 0.0;
             for i in 0..self.m {
-                let tol = 1e-9 + 1e-13 * xmax + 1e-8 * b[i].abs();
+                let tol = match &self.vtol {
+                    Some(v) => v[self.head[i]],
+                    None => 1e-9 + 1e-13 * xmax + 1e-8 * b[i].abs(),
+                };
                 if self.xb[i] < -tol && self.xb[i] < worst {
                     worst = self.xb[i];
                     r = i;
@@ -789,31 +1202,42 @@ impl Lp {
             let cb: Vec<f64> = self.head.iter().map(|&j| c[j]).collect();
             let y = self.btran(&cb);
             let (start, ridx, val, is_basic) = (&self.start, &self.ridx, &self.val, &self.is_basic);
-            let best = (0..limit)
+            // the row r of B⁻¹A over the non-basic columns, with their reduced costs, in the columns' order
+            let cand: Vec<(usize, f64, f64, f64)> = (0..limit)
                 .into_par_iter()
                 .with_min_len(2048)
                 .filter(|&j| !is_basic[j])
                 .filter_map(|j| {
-                    let (mut alpha, mut d, mut mag) = (0.0, c[j], 0.0f64);
+                    let (mut alpha, mut d, mut mag) = (0.0, c[j], c[j].abs());
+                    let mut amag = 0.0f64;
                     for k in start[j]..start[j + 1] {
                         let i = ridx[k] as usize;
                         alpha += rho[i] * val[k];
                         d -= y[i] * val[k];
-                        mag = mag.max(val[k].abs());
+                        mag += (y[i] * val[k]).abs();
+                        amag = amag.max(val[k].abs());
                     }
-                    (alpha < -PIVOT_TOL * mag.max(1.0)).then(|| (d.max(0.0) / -alpha, -alpha, j))
+                    (alpha < -PIVOT_TOL * amag.max(1.0)).then_some((j, alpha, d, mag))
                 })
-                .reduce(|| (f64::INFINITY, 0.0, usize::MAX), |a, b| {
-                    if b.2 == usize::MAX {
-                        return a;
-                    }
-                    if a.2 == usize::MAX {
-                        return b;
-                    }
-                    let ord = a.0.total_cmp(&b.0).then(b.1.total_cmp(&a.1)).then(a.2.cmp(&b.2));
-                    if ord == std::cmp::Ordering::Greater { b } else { a }
-                });
-            let q = best.2;
+                .collect();
+            // Harris's two passes, as the primal's: the step the reduced costs allow with each bent by its
+            // tolerance, then among the columns within it the largest pivot; a pivot that is rounding against
+            // the row's largest is not taken
+            let amax = cand.iter().fold(0.0f64, |a, e| a.max(-e.1));
+            let floor = REL_PIVOT * amax;
+            let mut theta_max = f64::INFINITY;
+            for &(_, alpha, d, mag) in &cand {
+                if -alpha >= floor {
+                    theta_max = theta_max.min((d.max(0.0) + TOL_D * mag) / -alpha);
+                }
+            }
+            let mut best = (0.0f64, usize::MAX);
+            for &(j, alpha, d, _) in &cand {
+                if -alpha >= floor && d.max(0.0) / -alpha <= theta_max && -alpha > best.0 {
+                    best = (-alpha, j);
+                }
+            }
+            let q = best.1;
             if q == usize::MAX {
                 return Status::Infeasible;
             }
