@@ -238,12 +238,12 @@ struct LandPaint {
 // (conditions.rs `image`): a texel to each of the map's cells, its first
 // number the row of its place's numbers below them, counted from one (nought
 // where the cell has none: `field_cell`), and under the map's cells a row to
-// each place, of 34 layers side by side (`field_layer`):
+// each place, of 50 layers side by side (`field_layer`):
 //   0      how far the ground is its own; where the place's waters rise over
 //          its land in a season (living.rs `Place::rises`: the Rio Negro's at
 //          Manaus), how high they stand at their highest, as drawn (newland
 //          `units`), nought where they do not; how many flowers it has (as
-//          many of 25-33 as are its); and whether the tides come (1), or it
+//          many of 25-36 as are its); and whether the tides come (1), or it
 //          is a desert, whose rivers water their floodplains the year round
 //          (-1: living.rs `DESERT`), or neither (0)
 //   1-3    the months' mean temperature, °C, four to a texel, January first,
@@ -259,7 +259,7 @@ struct LandPaint {
 //   16-21  each one's colour at rest (`FIELD_REST`)
 //   22-24  how high its waters stand in each month, as drawn, four to a texel
 //          (`FIELD_RISES`)
-//   25-33  its flowers of the ground (living.rs `Catalogue::flowers_of`),
+//   25-36  its flowers of the ground (living.rs `Catalogue::flowers_of`),
 //          three layers to each (`FIELD_FLOWERS`), nought for each it has
 //          not: its colour and the temperature it comes into flower at; the
 //          temperature it is over by (the higher first where it flowers as
@@ -271,12 +271,12 @@ struct LandPaint {
 //          alone (-1) or all over (0), drawn under the trees or in the gaps
 //          between them (`floor_tex`), `FLOWER_DEEP` more where its roots are
 //          deep
-//   34-45  the covers each kind of ground is painted in near, a patch to each
+//   37-48  the covers each kind of ground is painted in near, a patch to each
 //          (`blob_colour`), two to each kind: the three most of it is, by
 //          their place in the covers' order (living.rs `Cover`), and the
 //          first one's share of the three as it grows; the second one's, and
 //          the first two's at rest (`FIELD_PICKS`)
-//   46     its bare rock's colour (`FIELD_ROCK`)
+//   49     its bare rock's colour (`FIELD_ROCK`)
 // The covers' colours, as they grow and then at rest, are the look's, laid
 // once in a row between the map's cells and the places' rows (`cover_colour`).
 // It names no biome and no place, and has room for as many as the map has
@@ -286,7 +286,7 @@ const FIELD_GREEN: i32 = 10;
 const FIELD_REST: i32 = 16;
 const FIELD_RISES: i32 = 22;
 const FIELD_FLOWERS: i32 = 25;
-const FLOWERS: i32 = 3;
+const FLOWERS: i32 = 4;
 // What a flower's last number has added to it where its roots are deep enough
 // to keep it in flower however dry its ground (conditions.rs `DEEP`, living.rs
 // `Flower::deep`): its ground's water is then left out.
@@ -295,8 +295,8 @@ const FLOWER_DEEP: f32 = 3.0;
 // the warmest weeks, from the first to the second (conditions.rs `ACROSS`,
 // living.rs `Place::across`): more than twice as warm as any month is.
 const FLOWER_ACROSS: f32 = 100.0;
-const FIELD_PICKS: i32 = 34;
-const FIELD_ROCK: i32 = 46;
+const FIELD_PICKS: i32 = 37;
+const FIELD_ROCK: i32 = 49;
 // How many covers there are, and the woods' floor's and the bare rock's places
 // among them (living.rs `Cover`).
 const COVERS: i32 = 17;

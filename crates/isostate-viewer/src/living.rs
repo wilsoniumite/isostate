@@ -287,9 +287,15 @@ impl Cover {
 /// How many covers there are (`Cover`).
 pub const COVERS: usize = 17;
 
-/// The most flowers of the ground a place's year has (`Catalogue::flowers_of`): a spring's, a
-/// summer's and a late summer's, as the ground's field has room for (conditions.rs `FLOWER`).
-pub const FLOWERS: usize = 3;
+/// The most flowers of the ground a place's year has (`Catalogue::flowers_of`), as the ground's
+/// field has room for (conditions.rs `FLOWER`): a spring's, a summer's and a late summer's, or the
+/// first of the rest in their stead (`FLOWERS_ANY`), and a fourth where one suits the place fully (Lexi 166 and 167, 15 December 2026: the asters after Pittsburgh's goldenrods, the
+/// meadow buttercups after Coalbrookdale's bluebells).
+pub const FLOWERS: usize = 4;
+
+/// How many of a place's flowers it shows however little it suits them (`Catalogue::flowers_of`):
+/// past these, to `FLOWERS`, only those it suits fully.
+pub const FLOWERS_ANY: usize = 3;
 
 /// The flowers' roles, of `ROLES`: the spring's, the summer's and the late summer's, so that a
 /// lineage of one season's flowers keeps another of its season off a planet's land and not one of
@@ -308,7 +314,7 @@ pub const FLOWER_ROLES: [usize; 3] = {
     assert!(n == roles.len());
     roles
 };
-const _: () = assert!(FLOWER_ROLES.len() <= FLOWERS);
+const _: () = assert!(FLOWER_ROLES.len() <= FLOWERS_ANY && FLOWERS_ANY <= FLOWERS);
 
 /// How a kind of ground at a place is covered (`Catalogue::covering`): each cover's share of it
 /// as it grows and as it rests, in `Cover`'s order, each summing to 1 (the two differ: the grass
@@ -2950,11 +2956,14 @@ impl Catalogue {
     /// The flowers that carpet a place's ground in their seasons, and how well the place suits
     /// each: of the catalogue's that live there (`Flower::suits_place`), the best suited of each
     /// season's (`FLOWER_ROLES`; of two as well suited, the first), then the first of the rest, to
-    /// `FLOWERS` of them, in the catalogue's order, as the plants take a kind of ground's slots:
+    /// `FLOWERS_ANY` of them however little the place suits them, and on to `FLOWERS` the first of
+    /// those it suits fully, in the catalogue's order, as the plants take a kind of ground's slots:
     /// Coalbrookdale's year has the bluebells and the oxeye daisies, and of the rest the wood
-    /// anemones, and not the meadow buttercups after them. Each is drawn in its own drifts and its own
-    /// weeks, and two in flower at once share the ground, as the wood anemones and the bluebells
-    /// share a wood's floor in April.
+    /// anemones and then the meadow buttercups, which it suits fully, and not the corn poppies after
+    /// them, as well suited; Madrid's has its halimium, its corn poppies and its autumn bulbs, and
+    /// not its harmal, which it does not suit fully. Each is drawn in its own
+    /// drifts and its own weeks, and two in flower at once share the ground, as the wood anemones
+    /// and the bluebells share a wood's floor in April.
     pub fn flowers_of(&self, place: &Place) -> Vec<(&Flower, f32)> {
         let living: Vec<(usize, f32)> = self.flowers.iter().map(|f| f.suits_place(place)).enumerate().filter(|&(_, s)| s > 0.0).collect();
         let mut keep = vec![false; living.len()];
@@ -2964,9 +2973,15 @@ impl Catalogue {
                 keep[best] = true;
             }
         }
-        let more = FLOWERS - keep.iter().filter(|&&k| k).count();
-        for k in keep.iter_mut().filter(|k| !**k).take(more) {
-            *k = true;
+        let mut shown = keep.iter().filter(|&&k| k).count();
+        for k in 0..living.len() {
+            if shown == FLOWERS {
+                break;
+            }
+            if !keep[k] && (shown < FLOWERS_ANY || living[k].1 == 1.0) {
+                keep[k] = true;
+                shown += 1;
+            }
         }
         living.into_iter().zip(keep).filter(|&(_, k)| k).map(|((i, s), _)| (&self.flowers[i], s)).collect()
     }
@@ -5503,16 +5518,19 @@ mod tests {
         let (coal, hustai, pitt) = (place("Coalbrookdale"), place("Hustai"), place("Pittsburgh"));
         // the best of the spring's, the bluebells as well suited as the wood anemones and before
         // them, and of the summer's, the oxeye daisies before the buttercups; none of the late
-        // summer's, so of the rest the first, the wood anemones; in the catalogue's order
-        assert_eq!(names(coal), ["bluebells", "wood anemones", "oxeye daisies"]);
-        // the fireweed, the late summer's, though the pasqueflowers and the buttercups come first
-        assert_eq!(names(place("Örnsköldsvik")), ["wood anemones", "oxeye daisies", "fireweed"]);
+        // summer's, so of the rest the first, the wood anemones, and a fourth that suits
+        // Coalbrookdale fully, the buttercups (round 152), and not the corn poppies, as well
+        // suited but after them; in the catalogue's order
+        assert_eq!(names(coal), ["bluebells", "wood anemones", "oxeye daisies", "meadow buttercups"]);
+        // the fireweed, the late summer's, though the pasqueflowers and the buttercups come first,
+        // and of the two the pasqueflowers, the first
+        assert_eq!(names(place("Örnsköldsvik")), ["wood anemones", "pasqueflowers", "oxeye daisies", "fireweed"]);
         assert_eq!(names(hustai), ["stellera", "pasqueflowers"]);
-        // the black-eyed Susans the summer's since round 151, where the asters were the first of
-        // the rest
-        assert_eq!(names(pitt), ["trilliums", "goldenrods", "black-eyed Susans"]);
+        // the black-eyed Susans the summer's since round 151, and the asters after the goldenrods
+        // in the autumn, the fourth since round 152
+        assert_eq!(names(pitt), ["trilliums", "goldenrods", "asters", "black-eyed Susans"]);
         let fresh = |p: &Place| cat.covering(p)[Site::Fresh.index()].flowers;
-        let ([bluebells, anemones, daisies], dry) = (fresh(coal), cat.covering(hustai)[Site::Dry.index()].flowers);
+        let ([bluebells, anemones, daisies, _], dry) = (fresh(coal), cat.covering(hustai)[Site::Dry.index()].flowers);
         // (the bluebells all over the fresh ground, the anemones on as much of it as the trees
         // stand on and the daisies on as much as is open, each its row's share of it)
         assert!((bluebells - 0.85).abs() < 1e-4 && anemones > 0.4 && daisies < anemones && anemones / 0.8 + daisies / 0.65 <= 1.0 + 1e-4, "{:?}", fresh(coal));
@@ -5683,24 +5701,15 @@ mod tests {
             ("fireweed", "Fairbanks", &["1 7", "16 7"], 6),
             ("goldenrods", "Pittsburgh", &["1 9", "16 9"], 6),
             ("goldenrods", "Atlanta", &["16 9", "1 10"], 8),
+            // a fourth since round 152, as well suited as the black-eyed Susans, which since round
+            // 151 take the third where the goldenrods or the fireweed are the late summer's
+            ("goldenrods", "Quebec City", &["16 8", "1 9"], 6),
+            ("asters", "Pittsburgh", &["16 9", "1 10"], 5),
+            ("asters", "Atlanta", &["16 10", "1 11"], 5),
         ] {
             let pl = land(&cat, p);
             let w = half_months_out(flower_named(&cat, f), pl);
             assert!(cat.flowers_of(pl).iter().any(|(g, _)| g.name == f), "{f} lives at {p}");
-            assert!(out.iter().all(|d| w.contains(&d.to_string())) && w.len() <= most, "{f} at {p} out on {w:?}");
-        }
-        // as well suited to Quebec's months, and the asters to Pittsburgh's and Atlanta's, and out
-        // in their own weeks there, though since round 151 not of the three a place shows: the
-        // black-eyed Susans, the summer's, take the third where the goldenrods or the fireweed are
-        // the late summer's
-        for (f, p, out, most) in [
-            ("goldenrods", "Quebec City", &["16 8", "1 9"][..], 6),
-            ("asters", "Pittsburgh", &["16 9", "1 10"], 5),
-            ("asters", "Atlanta", &["16 10", "1 11"], 5),
-        ] {
-            let (fl, pl) = (flower_named(&cat, f), land(&cat, p));
-            let w = half_months_out(fl, pl);
-            assert!(fl.suits_place(pl) == 1.0 && !cat.flowers_of(pl).iter().any(|(g, _)| g.name == f), "{f} at {p}");
             assert!(out.iter().all(|d| w.contains(&d.to_string())) && w.len() <= most, "{f} at {p} out on {w:?}");
         }
         let not = [("wood anemones", "Pittsburgh"), ("wood anemones", "Hustai"), ("steppe tulips", "Hustai"), ("California poppies", "Seattle"), ("fireweed", "Coalbrookdale"), ("fireweed", "Pittsburgh")];
