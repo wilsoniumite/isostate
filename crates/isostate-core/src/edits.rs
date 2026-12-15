@@ -241,12 +241,20 @@ pub fn pinned_town(st: &State, C: &Content, t: usize) -> Option<usize> {
 }
 
 /// An idea by its name, with its label: the tree's ideas first, then the
-/// tasks rule's uses.
+/// tasks rule's uses (under `tasks.rungs`, a use's name names its first
+/// rung's idea).
 pub fn idea_named(C: &Content, name: &str) -> Option<(Idea, String)> {
     if let Some(t) = C.tech_name.iter().position(|n| n == name) {
         return Some((Idea::Tech(t), C.tech_label[t].clone()));
     }
     let u = C.tasks.uses.iter().position(|u| u.name == name)?;
+    // under step 4's stage 3 (`tasks.rungs`) a use is its first rung: a pin on
+    // it pins that rung's idea, and its later rungs are pinned as ideas
+    if C.rungs {
+        if let Some(&crate::ladder::Rung { known: crate::ladder::Known::Idea(t), .. }) = C.tasks.uses[u].rungs.first() {
+            return Some((Idea::Tech(t), C.tech_label[t].clone()));
+        }
+    }
     Some((Idea::Use(u), use_label(name)))
 }
 

@@ -263,6 +263,14 @@ struct OverMethod {
     /// stage brings, so that with the switch off the content is the content
     /// without it.
     causes: Option<bool>,
+    /// Laid only under `tasks.rungs` (step 4's stage 3, docs/rules/tasks.md,
+    /// "Rungs"): a rung of a machine for tasks, an idea that stage brings, so
+    /// that with the switch off the content is the content without it, and
+    /// `tree.causes` alone lays what stage 1 laid.
+    rungs: Option<bool>,
+    /// Its parents (`Content::tech_needs`): ideas that must be known on the
+    /// island before its own chance may find it.
+    needs: Option<Vec<String>>,
     /// Its thresholds are read a head: what the island has made of each good
     /// since the start over its people at the year's end
     /// (`Content::tech_per_head`).
@@ -322,6 +330,7 @@ fn raw_of(C: &Content) -> RawContent {
             target: C.tech_target.get(t).copied().filter(|&y| y != 0),
             found_after: C.tech_after.get(t).copied().filter(|&y| y != 0),
             per_head: C.tech_per_head.get(t).copied().unwrap_or(false),
+            needs: C.tech_needs.get(t).map(|ps| ps.iter().map(|&p| C.tech_name[p].clone()).collect()).unwrap_or_default(),
             medicine: C.tech_medicine.get(t).copied().filter(|m| m.iter().any(|&v| v != 0.0)),
             ground: m.and_then(|m| C.m_ground.get(m)).copied().filter(|&v| v != 0.0),
             ground_history: m.and_then(|m| C.m_ground_history.get(m)).copied().filter(|&v| v != 0.0),
@@ -422,7 +431,7 @@ pub fn lay_with(base: &Content, over: &str, stage: u32, cures: bool) -> Result<C
 /// (`TreeParams::leave_out`), and the file `world`, if any, is laid over the
 /// tree once it is laid (`TreeParams::world`).
 pub fn lay_world(base: &Content, over: &str, stage: u32, cures: bool, leave: &[String], world: Option<&str>) -> Result<Content, String> {
-    lay_all(base, over, stage, (cures, false), leave, world)
+    lay_all(base, over, stage, (cures, false, false), leave, world)
 }
 
 /// As [`lay_world`], with the ideas of medicine laid where the first of
@@ -430,8 +439,12 @@ pub fn lay_world(base: &Content, over: &str, stage: u32, cures: bool, leave: &[S
 /// (`TreeParams::causes`, docs/rules/causes.md): its own ideas laid, every
 /// year before which an idea may not be found (`found_after`) left unlaid, and
 /// the content marked so (`Content::causes`), so that the machines for tasks
-/// are read in its form.
-pub fn lay_all(base: &Content, over: &str, stage: u32, (cures, causes): (bool, bool), leave: &[String], world: Option<&str>) -> Result<Content, String> {
+/// are read in its form; and step 4's stage 3 where the third does
+/// (`tasks.rungs`, docs/rules/tasks.md, "Rungs"): the rungs' ideas laid, an
+/// idea whose parent (`needs`) the content lacks left out, and the content
+/// marked so (`Content::rungs`), so that each machine for tasks reads its
+/// ladder.
+pub fn lay_all(base: &Content, over: &str, stage: u32, (cures, causes, rungs): (bool, bool, bool), leave: &[String], world: Option<&str>) -> Result<Content, String> {
     if stage == 0 {
         if let Some(name) = world_named(leave, world.is_some()) {
             return Err(format!("{name} does nothing while tree.stage is 0: a world is laid with the tree's stages, and none is laid"));
@@ -452,7 +465,7 @@ pub fn lay_all(base: &Content, over: &str, stage: u32, (cures, causes): (bool, b
     }
     let mut skip: BTreeSet<String> = leave.iter().cloned().collect();
     with_their_makers(&mut skip, &over);
-    lay_raw(&mut raw, &over, (1, stage), 1, "tree", (cures, causes), &skip, &skip)?;
+    lay_raw(&mut raw, &over, (1, stage), 1, "tree", (cures, causes, rungs), &skip, &skip)?;
     if let Some(text) = world {
         let world: Overlay = toml::from_str(text).map_err(|e| format!("world: {e}"))?;
         // the world's own entries are all laid, a name left out of the tree
@@ -461,7 +474,17 @@ pub fn lay_all(base: &Content, over: &str, stage: u32, (cures, causes): (bool, b
         // itself: whatever names it is dropped
         let gone: BTreeSet<String> =
             skip.iter().cloned().chain(over.meta.goods.iter().filter(|g| !raw.meta.goods.iter().any(|r| r.name == g.name)).map(|g| g.name.clone())).collect();
-        lay_raw(&mut raw, &world, (1, stage), 1, "world", (cures, causes), &BTreeSet::new(), &gone)?;
+        lay_raw(&mut raw, &world, (1, stage), 1, "world", (cures, causes, rungs), &BTreeSet::new(), &gone)?;
+    }
+    // an idea whose parent the content lacks (left out, or of a later stage) is
+    // left out too, as a machine whose idea it lacks is; and so on down
+    loop {
+        let names: BTreeSet<String> = raw.method.iter().chain(&raw.tech).map(|r| r.name.clone()).collect();
+        let before = raw.tech.len();
+        raw.tech.retain(|r| r.needs.iter().all(|n| names.contains(n)));
+        if raw.tech.len() == before {
+            break;
+        }
     }
     // causes: no idea has a year before which it may not be found, whoever wrote one
     if causes {
@@ -472,6 +495,7 @@ pub fn lay_all(base: &Content, over: &str, stage: u32, (cures, causes): (bool, b
     let mut C = content_from_raw(&raw).map_err(|e| format!("tree: {e}"))?;
     C.stage = stage;
     C.causes = causes;
+    C.rungs = rungs;
     // and the years abroad are history's, every one with its source
     // (`data/abroad_history.toml`); a world's own table still wins (`files`)
     if causes {
@@ -514,14 +538,15 @@ pub(crate) fn content_of(text: &str) -> Result<Content, String> {
         improvement: over.improvement.clone(),
         land_machines: over.land_machines.clone(),
     };
-    lay_raw(&mut raw, &over, (0, 0), 0, "content", (false, false), &BTreeSet::new(), &BTreeSet::new())?;
+    lay_raw(&mut raw, &over, (0, 0), 0, "content", (false, false, false), &BTreeSet::new(), &BTreeSet::new())?;
     content_from_raw(&raw)
 }
 
 /// The entries of `over` whose stage is within `(lo, hi)` laid over `raw`, in
 /// the order written; `bare` is the stage of an entry that says none. Errors
-/// begin with `who`. An idea of medicine is laid only with `cures`, and an
-/// entry of step 4's first stage (`causes = true`) only with `causes`.
+/// begin with `who`. An idea of medicine is laid only with `cures`, an entry
+/// of step 4's first stage (`causes = true`) only with `causes`, and a rung of
+/// its stage 3 (`rungs = true`) only with `rungs`.
 /// A method that makes a good in `skip` joins it there: a world without the good
 /// has no works that makes it.
 fn with_their_makers(skip: &mut BTreeSet<String>, over: &Overlay) {
@@ -534,7 +559,7 @@ fn with_their_makers(skip: &mut BTreeSet<String>, over: &Overlay) {
 /// as a good of a later stage to what names it: dropped without complaint. The
 /// content's own lays and the tree's built in give both empty.
 #[allow(clippy::too_many_arguments)]
-fn lay_raw(raw: &mut RawContent, over: &Overlay, (lo, hi): (u32, u32), bare: u32, who: &str, (cures, causes): (bool, bool), skip: &BTreeSet<String>, gone: &BTreeSet<String>) -> Result<(), String> {
+fn lay_raw(raw: &mut RawContent, over: &Overlay, (lo, hi): (u32, u32), bare: u32, who: &str, (cures, causes, rungs): (bool, bool, bool), skip: &BTreeSet<String>, gone: &BTreeSet<String>) -> Result<(), String> {
     let laid = |s: Option<u32>| (lo..=hi).contains(&stage_of(s, bare));
     let missing = |what: &str, name: &str, key: &str| format!("{who}: the new {what} {name:?} has no {key}");
 
@@ -667,7 +692,7 @@ fn lay_raw(raw: &mut RawContent, over: &Overlay, (lo, hi): (u32, u32), bare: u32
         Ok(out)
     };
     for (list, kind, over_list) in [(&mut raw.method, "method", &over.method), (&mut raw.tech, "invention", &over.tech)] {
-        for o in over_list.iter().filter(|o| laid(o.stage) && !skip.contains(&o.name) && (cures || o.medicine.is_none()) && (causes || o.causes != Some(true))) {
+        for o in over_list.iter().filter(|o| laid(o.stage) && !skip.contains(&o.name) && (cures || o.medicine.is_none()) && (causes || o.causes != Some(true)) && (rungs || o.rungs != Some(true))) {
             let what = format!("the {kind} {:?}", o.name);
             let r = match list.iter().position(|r| r.name == o.name) {
                 Some(k) => &mut list[k],
@@ -714,6 +739,9 @@ fn lay_raw(raw: &mut RawContent, over: &Overlay, (lo, hi): (u32, u32), bare: u32
             r.target = o.target.or(r.target);
             r.found_after = o.found_after.or(r.found_after);
             r.per_head = o.per_head.unwrap_or(r.per_head);
+            if let Some(v) = &o.needs {
+                r.needs = v.clone();
+            }
             r.medicine = o.medicine.or(r.medicine);
             r.ground = o.ground.or(r.ground);
             r.ground_history = o.ground_history.or(r.ground_history);
@@ -804,6 +832,13 @@ fn lay_needs(s: &mut RawServices, o: &OverServices, laid: &dyn Fn(Option<u32>) -
 /// abroad and the machines for tasks.
 pub fn content(P: &Params, C: Content) -> Result<Content, String> {
     if P.tree.stage <= C.stage {
+        if P.tasks.rungs != C.rungs && C.stage > 0 {
+            return Err(format!(
+                "tasks.rungs does nothing here: the content given already carries the tree to stage {}, laid {} the rungs, and they are laid only with the tree",
+                C.stage,
+                if C.rungs { "with" } else { "without" }
+            ));
+        }
         if P.tree.causes != C.causes && C.stage > 0 {
             return Err(format!(
                 "tree.causes does nothing here: the content given already carries the tree to stage {}, laid {} it, and the switch is laid only with the tree",
@@ -825,9 +860,9 @@ pub fn content(P: &Params, C: Content) -> Result<Content, String> {
     let read = |what: &str, path: &str| std::fs::read_to_string(path).map_err(|e| format!("{what}: {path}: {e}"));
     let world = if P.tree.world.is_empty() { None } else { Some(read("tree.world", &P.tree.world)?) };
     let laid = if P.tree.file.is_empty() {
-        lay_all(&C, DEFAULT_CONTENT_TOML, P.tree.stage, (cures, P.tree.causes), &P.tree.leave_out, world.as_deref())?
+        lay_all(&C, DEFAULT_CONTENT_TOML, P.tree.stage, (cures, P.tree.causes, P.tasks.rungs), &P.tree.leave_out, world.as_deref())?
     } else {
-        lay_all(&C, &read("tree", &P.tree.file)?, P.tree.stage, (cures, P.tree.causes), &P.tree.leave_out, world.as_deref())?
+        lay_all(&C, &read("tree", &P.tree.file)?, P.tree.stage, (cures, P.tree.causes, P.tasks.rungs), &P.tree.leave_out, world.as_deref())?
     };
     files(P, laid)
 }
