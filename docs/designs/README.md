@@ -162,4 +162,11 @@ partly. Each says at its head what it is for and where it stands.
   ground from a place's climate (on branch `night/ground-lab`), its pictures on
   the showcase and on a game's island, her words, the direction it points to,
   and what must settle before it is taken up. Nothing in it is agreed.
+- `goods-ui.md`: goods for 300, made on 15 December 2026 from three readers
+  and three designs: every good in one goods group by what it is and every
+  group in one of nine sections, the spine every place that names goods reads;
+  the Markets panel's Goods half as a list of groups with Price, Output and
+  Unmet, each figure what it is in the books; a card for each group, the
+  Making chart by group, and the later pieces in order. Piece 1, the key and
+  the list, landed with it.
 - `pit-machines.md`: the colliery's work by task and each task's machines from 1750 to 2050, read from sources on 15 December 2026 before any code: the colliery's own shares, the face's ladder read again on the face's output a man-shift, two new uses (the pit's haulage and its minding), the check that the rule's form cannot carry the pit's history with the face alone, and a table of every number the build writes.
