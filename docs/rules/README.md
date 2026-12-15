@@ -1420,3 +1420,8 @@ ship's time there in the year, read with their sources from `data/ports.toml`; a
 quay, a dock from 1778 or a terminal from 1966 where the carting it saves over the map pays the bridges'
 hurdle, and the first year's shore inherits the berths its trade pays for. [ports.md](ports.md),
 `ports.enabled`.
+- **joint** (off, and off in the game's `game()`): goods made together. A game may be made from a content in which
+  a card makes several goods; a co-product's floor is a millionth of its base; the merchants take each output as
+  far as their stock of it lets them and the rest is thrown away where it was made, on works and land alike; and
+  the price step reads what was offered. A card with one output keeps today's rule, so the game's content runs to
+  the byte with it on. [joint.md](joint.md), `joint.enabled`.
