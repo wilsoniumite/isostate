@@ -195,11 +195,11 @@ k = 2.572692e-3
 
 [[k]]
 name = "oil field"
-k = 1.210835e-3
+k = 4.255794e-4
 
 [[k]]
 name = "natural gas field"
-k = 1.321699e-2
+k = 1.920455e-3
 
 [[k]]
 name = "limestone"
