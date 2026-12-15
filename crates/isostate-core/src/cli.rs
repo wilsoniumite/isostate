@@ -100,6 +100,40 @@ const USAGE: &str = "usage: isostate-core run --out DIR [--seed N] [--rules game
                          on the planet; docs/rules/land.md, \"The island's settings\")
                          [--edits FILE.json]   (a list of edits by hand, [{\"before\": [1800, 1], \"edit\": {\"what\": \"rule\", ...}}])";
 
+const PLANET_KEY_USAGE: &str = "usage: isostate-core planet-key [--seed N] [--island NAME=VALUE[,NAME=VALUE...]]
+                         (the key of the code that makes a planet, what it is taken from, and the name of the
+                         file planet N, 7 if not said, is kept under with the game's land; makes nothing)";
+
+/// `planet-key`: the key of the code that makes a planet, and the file a
+/// planet is kept under (globeland/maker.rs, docs/RELEASING.md "The carried
+/// planet"), so that two builds can be held side by side without making one.
+fn planet_key(args: &[String]) -> Result<(), String> {
+    let mut seed = 7u64;
+    let mut island = crate::island::Island::default();
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        let mut value = |name: &str| it.next().cloned().ok_or_else(|| format!("{name} needs a value"));
+        match a.as_str() {
+            "--seed" => seed = value("--seed")?.parse().map_err(|e| format!("--seed: {e}"))?,
+            "--island" => island = island.and(&crate::island::Island::parse(&value("--island")?)?),
+            "-h" | "--help" => {
+                println!("{PLANET_KEY_USAGE}");
+                return Ok(());
+            }
+            other => return Err(format!("unknown option {other:?}\n{PLANET_KEY_USAGE}")),
+        }
+    }
+    let mut P = Rules::Game.params();
+    island.set(&mut P)?;
+    let path = crate::globeland::cache_path(seed, &P.land.globe)?;
+    println!("maker {}", crate::globeland::MAKER);
+    println!("rustc {}", env!("ISOSTATE_PLANET_RUSTC").trim_start_matches("rustc "));
+    println!("format {}", crate::globeland::FORMAT);
+    println!("hashed {} files and the crates {}", env!("ISOSTATE_PLANET_FILES"), env!("ISOSTATE_PLANET_CRATES"));
+    println!("file {}", path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default());
+    Ok(())
+}
+
 /// A run with a list of edits by hand (`edits::run_with`), written as any run
 /// is, with the list beside it as `edits.json`.
 pub fn run_edited(P: &Params, content: Content, edits: &[crate::edits::Dated], out: &Path, lite: bool) -> Result<RunResult, String> {
@@ -146,12 +180,13 @@ pub fn main_with_args(args: &[String]) -> Result<(), String> {
         Some("ablate") => return crate::ablate::main_with_args(&args[1..]),
         Some("atlas") => return crate::atlas::main_with_args(&args[1..]),
         Some("elegance") => return crate::elegance::main_with_args(&args[1..]),
+        Some("planet-key") => return planet_key(&args[1..]),
         Some("-h") | Some("--help") | None => {
-            println!("{USAGE}\n{}\n{}\n{}\n{}\n{}\n{}", crate::sweep::USAGE, crate::scorecard::USAGE, crate::lab::USAGE, crate::ablate::USAGE, crate::atlas::USAGE, crate::elegance::USAGE);
+            println!("{USAGE}\n{PLANET_KEY_USAGE}\n{}\n{}\n{}\n{}\n{}\n{}", crate::sweep::USAGE, crate::scorecard::USAGE, crate::lab::USAGE, crate::ablate::USAGE, crate::atlas::USAGE, crate::elegance::USAGE);
             return Ok(());
         }
         Some(other) => {
-            let all = [crate::sweep::USAGE, crate::scorecard::USAGE, crate::lab::USAGE, crate::ablate::USAGE, crate::atlas::USAGE, crate::elegance::USAGE].join("\n");
+            let all = [PLANET_KEY_USAGE, crate::sweep::USAGE, crate::scorecard::USAGE, crate::lab::USAGE, crate::ablate::USAGE, crate::atlas::USAGE, crate::elegance::USAGE].join("\n");
             return Err(format!("unknown command {other:?}\n{USAGE}\n{all}"));
         }
     }
