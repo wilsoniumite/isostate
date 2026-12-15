@@ -8,10 +8,10 @@
 //! the ten works of the railway's price list (`core_card`'s section) and the bridge (`core_bridge`), which do
 //! not hang on a region, then the history run's lines. With `--land FILE` (a land-N.bin that
 //! `crust_planets --lands DIR` keeps) the region is that played area and only the run's lines are printed.
-//! `--quick` runs all off, all on and all on with the reach off, and leaves out the other turn-offs.
+//! `--quick` runs all off, all on, and all on with the reach off and with warmth off, and leaves out the other turn-offs.
 //!
 //! "All on" is `--set p.era.tasks=1 --set p.era.plant=1 --set p.era.carting=1 --set p.era.back=1 --set
-//! p.era.reach=1 --set p.era.drilling=1` (tasks turns hand on) at `p.era.r` 0.06; the tending machines stay
+//! p.era.reach=1 --set p.era.drilling=1 --set p.era.warmth=1` (tasks turns hand on) at `p.era.r` 0.06; the tending machines stay
 //! off, as the game's own switch does. Every number is matter's measure through `src/rulers.rs` and the other
 //! pieces' own functions; the rulers are lines of `data/rulers.toml` marked read, never targets.
 
@@ -38,7 +38,7 @@ use isostate_matter::worlds::{self, Setup};
 use isostate_matter::Data;
 
 /// The route's switches, in the order they are turned off.
-const SWITCHES: [&str; 6] = ["tasks", "plant", "carting", "back", "reach", "drilling"];
+const SWITCHES: [&str; 7] = ["tasks", "plant", "carting", "back", "reach", "drilling", "warmth"];
 
 /// The variants: a name and the switches on.
 fn variants(quick: bool) -> Vec<(String, Settings)> {
@@ -54,12 +54,13 @@ fn variants(quick: bool) -> Vec<(String, Settings)> {
     let off = |k: &str| -> Vec<&str> { SWITCHES.iter().copied().filter(|x| *x != k).collect() };
     if quick {
         v.push(("reach off".into(), set(&off("reach"), 0.06)));
+        v.push(("warmth off".into(), set(&off("warmth"), 0.06)));
         return v;
     }
     // tasks off: hand stays on (the hand pass's hours), the machines of the tasks rule go
     v.push(("tasks off".into(), set(&[&off("tasks")[..], &["hand"]].concat(), 0.06)));
     v.push(("hand and tasks off".into(), set(&off("tasks"), 0.06)));
-    for k in ["plant", "carting", "back", "reach", "drilling"] {
+    for k in ["plant", "carting", "back", "reach", "drilling", "warmth"] {
         v.push((format!("{k} off"), set(&off(k), 0.06)));
     }
     v.push(("all on, r 0.12".into(), set(&SWITCHES, 0.12)));
@@ -241,7 +242,7 @@ fn run_one(name: &str, s: &Settings, land: Option<&Land>, works_and_bridge: bool
         r.works_out = own.iter().filter(|x| !(**x >= 0.33 && **x <= 3.0)).count();
         r.works_range = (own.iter().cloned().fold(f64::INFINITY, f64::min), works.iter().map(|p| p.ratios(&p.own).1).fold(0.0, f64::max));
         let mut args: Vec<String> = Vec::new();
-        for k in ["hand", "tasks", "plant", "carting", "back", "reach", "drilling"] {
+        for k in ["hand", "tasks", "plant", "carting", "back", "reach", "drilling", "warmth"] {
             let on = match k {
                 "hand" => s.era.hand,
                 "tasks" => s.era.tasks,
@@ -249,7 +250,9 @@ fn run_one(name: &str, s: &Settings, land: Option<&Land>, works_and_bridge: bool
                 "carting" => s.era.carting,
                 "back" => s.era.back,
                 "reach" => s.era.reach,
-                _ => s.era.drilling,
+                "drilling" => s.era.drilling,
+                "warmth" => s.era.warmth,
+                _ => unreachable!(),
             };
             if on {
                 args.push("--set".into());
@@ -358,7 +361,7 @@ fn main() {
     };
     let works = land.is_none();
     println!("matter mended: every switch on, beside every switch off and history's read rulers; region {region}");
-    println!("all on: p.era.tasks (and hand), plant, carting, back, reach, drilling at r 0.06; tending off\n");
+    println!("all on: p.era.tasks (and hand), plant, carting, back, reach, drilling, warmth at r 0.06; tending off\n");
 
     let vars = variants(quick);
     let runs: Vec<Run> = vars.iter().map(|(n, s)| run_one(n, s, land.as_ref(), works)).collect();

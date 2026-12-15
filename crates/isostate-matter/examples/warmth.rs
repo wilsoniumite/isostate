@@ -302,14 +302,21 @@ fn main() {
     }
 
     // ------------------------------------------------------------------ pictures
-    let colours: BTreeMap<&str, [u8; 3]> = [("coal", [60, 60, 70]), ("wood and peat", [150, 110, 60]), ("oil", [40, 40, 40]), ("gas", [90, 140, 200]), ("food", [200, 160, 60]),
-        ("fodder", [130, 170, 80]), ("water", [70, 130, 200]), ("wind", [170, 200, 220]), ("primary electricity", [220, 200, 60])].into_iter().collect();
-    for (name, store) in [("off", &series_off), ("on", &series_on)] {
-        let series: Vec<(String, [u8; 3], Vec<f64>)> = store.iter().map(|(k, v)| (k.to_string(), *colours.get(k).unwrap_or(&[128, 128, 128]), v.clone())).collect();
-        let ruler: Vec<String> = r_e.iter().filter(|p| p.0 <= 1900).map(|p| format!("{} {:.1}", p.0, p.1)).collect();
-        history::stacked(&out.join(format!("energy-by-source-{name}.png")), &format!("Energy a head as history counts it, GJ, warmth {name}: {region}, others: {others}"), &years, &series,
-            &format!("ruler energy_gj_ew (England and Wales): {}", ruler.join(", ")));
+    // energy a head as history counts it, 1750 to 1900: each carrier with warmth on, the totals off and on, and the ruler
+    let total = |store: &BTreeMap<&'static str, Vec<f64>>| -> Vec<f64> { (0..years.len()).map(|i| store.values().map(|v| v[i]).sum()).collect() };
+    let xy = |v: &[f64]| -> Vec<(f64, f64)> { years.iter().zip(v).filter(|p| *p.1 > 0.0).map(|(y, x)| (*y as f64, *x)).collect() };
+    let mut series: Vec<(String, Vec<(f64, f64)>)> = vec![("all, warmth off".to_string(), xy(&total(&series_off))), ("all, warmth on".to_string(), xy(&total(&series_on)))];
+    for (k, v) in &series_on {
+        if v.iter().any(|x| *x >= 0.05) {
+            series.push((format!("{k}, warmth on"), xy(v)));
+        }
     }
+    if let Some(v) = series_off.get("coal") {
+        series.push(("coal, warmth off".to_string(), xy(v)));
+    }
+    series.push(("ruler: energy_gj_ew (England and Wales)".to_string(), r_e.iter().filter(|p| p.0 <= 1900).map(|p| (p.0 as f64, p.1)).collect()));
+    history::lines(&out.join("energy-by-source.png"), &format!("Energy a head as history counts it, GJ: {region}, others: {others}"), "year", "GJ a head a year", &series, false, true,
+        "a ruler, never a target");
     let palette = [[150, 110, 60], [196, 110, 80], [60, 60, 70], [90, 90, 100], [200, 120, 40], [90, 140, 200], [220, 200, 60], [70, 110, 170], [130, 170, 80], [170, 170, 160],
         [120, 60, 140], [200, 160, 60]];
     let hs: Vec<(String, [u8; 3], Vec<f64>)> = hearth_series.iter().enumerate().map(|(i, (k, v))| (k.clone(), palette[i % palette.len()], v.clone())).collect();
