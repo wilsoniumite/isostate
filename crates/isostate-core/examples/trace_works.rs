@@ -112,7 +112,7 @@ fn gather(P: &Params, C: Content) -> Run {
     while s.year <= s.end_year {
         sim::run_year(&mut s).expect("money is conserved every month");
         learned.push(firms::learning(&s.content, &s.params, &s.st.method_Q));
-        quality.push(machines::quality(&s.st, &s.content, &s.params));
+        quality.push(machines::island_quality(&s.st, &s.content, &s.params));
     }
     let r = sim::finish(s);
     let (st, C) = (&r.state, &r.content);

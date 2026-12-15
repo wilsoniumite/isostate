@@ -431,7 +431,8 @@ pub fn review(st: &mut State, C: &Content, P: &Params, year: i64, pbar: &Mat, wb
             let (A, in_unit, p, w, cl) = match per_town[t] {
                 Some(v) => v,
                 None => {
-                    let (mult, _, _, in_unit) = sector_tfp(st, C, P, s, t, pbar, &st.fill);
+                    let (mult, bill) = sector_tfp(st, C, P, s, t, pbar, &st.fill);
+                    let in_unit = bill.cost;
                     let w = if wbar[t] > 0.0 { wbar[t] } else if st.wage[t] > 0.0 { st.wage[t] } else { w_mean };
                     // tasks (docs/rules/tasks.md, "On the land"): a working hires its
                     // hands and machine units at the cost of an hour's work, where
@@ -960,7 +961,8 @@ pub fn royalty_month(st: &State, C: &Content, P: &Params, s: usize) -> f64 {
     for u in (0..st.ex_cell.len()).filter(|&u| st.ex_sector[u] == s) {
         let (t, L, lam) = (st.ex_town[u], st.ex_Lprev[u], st.ex_lam[u]);
         if L > 0.0 && lam > 0.0 {
-            let (mult, _, _, in_unit) = sector_tfp(st, C, P, s, t, &st.price, &st.fill);
+            let (mult, bill) = sector_tfp(st, C, P, s, t, &st.price, &st.fill);
+            let in_unit = bill.cost;
             let Y = C.sector_A[s] * mult * st.ex_field[u] * lam * m::powf(L / lam, 1.0 - a);
             total += Y * (crate::econ::sector_revenue(C, s, t, &st.price) * (1.0 - P.merchant_spread) - st.ex_tau[u] - in_unit) - st.wage[t] * L;
         }
