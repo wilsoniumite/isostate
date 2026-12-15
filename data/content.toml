@@ -651,6 +651,84 @@ discover = { grain = "x25", tools = "x30" }
 headline = "New rotations at {town}"
 story = "Farmers around {town} sow turnips and clover in place of fallow and keep more livestock through the winter. Yields climb."
 
+# The land machines' quality (docs/rules/machines.md, point 2): a learning curve on all of `learns_on` ever
+# made, by any method, held under a ceiling. Under `machines.rungs` the ceiling is this ladder (step 4,
+# stage 4; docs/rules/machines.md, "The land's rungs"), each rung eased in by a town's know of its idea:
+# ceiling = 1 + sum over the rungs of (ceiling - the ceiling below) x know. A rung with no idea is known from
+# the first month. Each ceiling was read before any island was played with it, and the source won: the two
+# later rungs add nothing that the tractor, the combine and the cutter do not already carry.
+[land_machines]
+learns_on = "steel"
+rungs = [
+    { ceiling = 4.0, source = "Historical Statistics of the United States (1975), series K 445, p. 500: an acre of wheat took 56 hours in 1800 and 15 in 1900, 3.7 times; the game's 4 kept" },
+    { idea = "electrical_works", ceiling = 4.0, source = "the same series: 15.0 hours in 1900, 15.2 in 1910-14; Grigg's British series (Piesse and Thirtle 2010, p. 153), land a worker flat 1900-1930; the cutter's electric rung, 1.0 (docs/designs/ladders.md)" },
+    { idea = "motor_vehicle", ceiling = 4.0, source = "the same series, K 446-447: before the harvest 7.0 to 1.8 hours (the tractor's), the harvest 8.2 to 1.1 (the combine's take-up and ladder, 1.8 x 4.1), 1910-14 to 1965-69: nothing left over" },
+]
+
+# The land's machines and improvements of the ground (docs/rules/machines.md, "The land's machines on the
+# content's lines"), one line each, in the order of their columns among a sector's uses:
+#   known_by  the idea a town knows it by.
+#   lift      by sector, what it lifts output by: a number, or the name of the setting it is read from.
+#   adds      true for a machine, whose lift adds to the other machines' (a farm with every machine makes
+#             1 + the sum of their lifts times a bare farm's); left out for an improvement of the ground,
+#             whose lift multiplies what the farm makes with its machines (1 + lift).
+#   rides     how the lift rides on the machines' quality q: "q" (times q), "q - 1" (nothing from the
+#             engines of 1750), or left out (its own fixed ceiling).
+#   priced    bought where it pays (true, left out), the port's way whatever it costs (false), or as the
+#             switch named says.
+#   buys      by good, what a farm or pit that keeps it up buys a unit of its output: a number, or a setting.
+# The four machines' numbers stay settings, since sweeps set them (`--set pump_boost=...`) and params.json
+# carries them.
+[[improvement]]
+name = "pump"
+known_by = "steam_pumping"
+lift = { ironmine = "pump_boost", coalmine = "pump_boost" }
+buys = { machinery = "pump_input" }
+adds = true
+rides = "q"
+priced = "machines.adopt_pumps"
+
+[[improvement]]
+name = "wagonway"
+known_by = "wagonway"
+lift = { ironmine = "wagon_boost", coalmine = "wagon_boost" }
+buys = { rails = "wagon_input" }
+adds = true
+rides = "q"
+priced = "machines.adopt_wagonways"
+
+[[improvement]]
+name = "farm machinery"
+known_by = "farm_machinery"
+lift = { farm = "farm_mach_boost" }
+buys = { machinery = "farm_mach_input" }
+adds = true
+rides = "q"
+
+# the steam engine is what a quarry's cranes and a pit's pug mills run on
+[[improvement]]
+name = "quarry machinery"
+known_by = "steam_pumping"
+lift = { quarry = "machines.quarry_reach", claypit = "machines.quarry_reach" }
+buys = { machinery = "machines.quarry_input" }
+adds = true
+rides = "q - 1"
+
+# Nitrogen and breeding (docs/rules/machines.md, "Nitrogen and breeding"): laid once the content has their
+# ideas and goods (the tree's stage 6). Nitrogen is bought with the nitrogen works' fertiliser; breeding with
+# soap and chemicals, which stand for sprays too.
+[[improvement]]
+name = "nitrogen"
+known_by = "nitrogen_works"
+lift = { farm = 0.6 }
+buys = { fertiliser = 0.03 }
+
+[[improvement]]
+name = "breeding"
+known_by = "breeding"
+lift = { farm = 0.5, pasture = 0.4 }
+buys = { chemicals = 0.02 }
+
 # Step 4, stage 6 (docs/rules/machines.md, "Husbandry bought where it pays"): improved husbandry as an
 # improvement of the ground, bought on the share of farms where its yearly cost pays, read only under
 # `machines.husbandry_bought`. Every number is to be read from history first (docs/designs/husbandry.md),
