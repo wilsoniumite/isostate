@@ -63,7 +63,8 @@ threads; the test `the_world_is_what_the_compile_writes_now` (run with
   hours; the others keep today's. A is set so that the hands the game puts on
   a unit of land in 1750 make what matter says they make there:
   A = 208 (L/lam)^alpha / (hours f mult), with L/lam, f and mult measured.
-  The world's grain is all the island's food; matter's row is wheat for bread.
+  The world's grain is all the island's food: a basket of matter's foods by
+  the diet of 1750 (see "Food", below), its cereal part matter's wheat.
 - **Base prices** come from the cards' own cost recursion, the method of
   Leontief and Sraffa: inputs at their prices, heat at the cheapest fuel's,
   labour at the wage, plant at its charge, land at its share, grossed by the
@@ -250,3 +251,78 @@ machinery to speak of, and a quarter of the hands carting.
 The gap table's causes I expect switch-played's decomposition to find
 heaviest: the level of matter's hours (most resting on estimates), then
 the kept methods priced at today's hours beside matter's.
+
+## Food (15 December 2026)
+
+The game's grain is all the island's food in every rule of the core: a
+ration is a ration of food, famine a want of food, farms make it. Until
+today the compile costed a unit of it as matter's wheat alone, its field
+work by plough and sickle. Now it is costed as a diet, read from sources
+and kept in matter's data (`crates/isostate-matter/data/diet.toml`, every
+number with its table and page, or marked estimated with why):
+
+- **The diet by period**, calories a head a day by food: England and Wales
+  in 1700, 1750, 1800 and 1850 (Floud, Fogel, Harris and Hong's Estimate A
+  as Harris, Floud and Hong corrected it in 2015), working families of the
+  1890s (Oddy, 1970), the nation in 1909/13 (Harris, Floud and Hong's
+  Appendix 1) and food eaten at home in 1965 (the National Food Survey).
+  In 1750: bread grains 27 per cent of the calories, barley, oats and
+  pulses 31, potatoes 3, meat 22, dairy 12, sugar 3, the rest 2. By the
+  1890s a working family took 57 per cent from bread and flour, 11 from
+  meat and 11 from sugar.
+- **Calories, not spending**, because a unit of grain is a quantity eaten,
+  and prices are what the compile writes, not what it reads (in the 1890s
+  meat was 11 per cent of the calories and 29 of the food money).
+- **One basket, of 1750.** The compile reads all of matter at 1750, and the
+  core's grain is one good with one land card. The diet's later change is
+  mostly what richer people buy; a card that moved with it would put that
+  into what a farm makes. The later periods go to the sidecar, for the
+  content's era table when there is one.
+- **The island's own foods**: cereals, potatoes, meat and dairy at their
+  shares among themselves (sugar, wine and spirits came from abroad). A
+  unit is 49.2 Mcal, 18.1 kg of wheat eaten as bread. Barley, oats, pulses
+  and potatoes are grown as matter's wheat, calorie for calorie (matter has
+  none of them); mutton by the sheep's row, beef, pork and lard by the
+  dairy cow's (matter has no pig); milk, cheese and butter as milk. The
+  animals' hay is matter's row at 3 t a hectare, since its cheapest in 1750
+  is 12 t, which no meadow of the time gave.
+
+**What it does to the card**: a unit of grain takes 8.26 hours and 5.58
+of rent, where wheat alone took 3.19 and 2.76 (the game: 59.9); the farm's
+alpha 0.403 (0.464; the game 0.280), its A 93.5 (280; the game 22); the
+base price 0.166 (0.072; today 1.0). Meat is 23 per cent of the calories
+and 62 per cent of the hours.
+
+**What it does to the world** (the gate's eight areas, six families, both
+starts, to 2050: the game, the world before and after; 48 runs, none
+failed):
+
+| | the game | wheat alone | the diet |
+|---|---|---|---|
+| grain in hours, 1750, settled | 44 | 10 | 20 |
+| the same, 1900 | 9.0 | 2.6 | 10.7 |
+| the same, 2050 | 2.3 | 0.8 | 11.6 |
+| grain in hours, 1750, landfall | 19 | 3.3 | 7.2 |
+| hands on the land, 1750, settled | 0.55 | 0.31 | 0.39 |
+| the same, 1900 | 0.29 | 0.26 | 0.43 |
+| hands on the land, 1750, landfall | 0.43 | 0.21 | 0.25 |
+| carters' share of hands, 1900, settled | 0.06 | 0.25 | 0.23 |
+| the same, landfall | 0.05 | 0.29 | 0.25 |
+| people, settled, 1850 | 226,000 | 237,000 | 349,000 |
+| the same, 1950 | 703,000 | 212,000 | 580,000 |
+| the same, 2050 | 560,000 | 89,000 | 487,000 |
+| people, landfall, 2050 | 1,590,000 | 1,622,000 | 1,125,000 |
+| grain made a head a month, 1750, settled | 1.25 | 4.1 | 2.4 |
+| famine years 1901-2050, settled | 0.1 | 0.4 | 6.5 |
+| the same, landfall | 0 | 10.6 | 19.2 |
+
+Grain is twice as dear in hours as it was, and half the game's in 1750;
+more hands work the land, though still fewer than the game's in 1750. The
+settled island's people no longer fall from 1850: they rise to 1950 and
+fall to 2050 as the game's do. The carters' share hardly moves: carriage is
+still four times the game's, for goods other than food are still cheap.
+Late in the run the island meets its land: grain's price in hours stops
+falling after 1850, famine years rise from 1900 on both starts, and the
+landfall island ends with fewer people than the game's. What holds the
+farm back after 1850 is not traced here; on landfall grain's dearness late
+in the run was there with wheat alone too.
