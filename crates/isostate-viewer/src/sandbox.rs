@@ -56,6 +56,7 @@ use crate::family::chip_button;
 use crate::game::Game;
 use crate::icons::{icon, Icons};
 use crate::live::{Cmd, Live};
+use crate::replay::Replay;
 use crate::rulebook::Known;
 use crate::ui::{card, text, BTN, INK, MUTED};
 use crate::{clock, Data, Pick, Picked, Timeline, Toasts, UiFont};
@@ -279,11 +280,11 @@ impl Present {
 
 impl Sandbox {
     /// An edit taken back (back.rs): a run on stops, no edit is out, and the
-    /// ideas and the square's works are asked for again.
+    /// ideas are asked for again. The selection goes with the map's ring.
     pub fn forget(&mut self) {
         (self.run, self.sent, self.asking) = (None, None, false);
         (self.ideas, self.ideas_at) = (None, None);
-        (self.offers, self.turn) = (None, None);
+        (self.site, self.offers, self.turn) = (None, None, None);
         self.version += 1;
     }
 
@@ -421,6 +422,16 @@ impl Sandbox {
                 Ok(Some(Edit::CloseWorks { works }))
             }
             (true, _) => Err("Click a works."),
+        }
+    }
+
+    /// Closing the note or following a link can move the selection without
+    /// another map click. Don't leave Build it here aimed at the old site.
+    fn release_other_site(&mut self, what: Option<Pick>) {
+        let Some(site) = self.site else { return };
+        if !matches!(what, Some(Pick::Place { cell, .. }) if cell == site) {
+            (self.site, self.offers) = (None, None);
+            self.version += 1;
         }
     }
 
@@ -676,8 +687,7 @@ fn tray_clicks(
 /// The town a click is on: the town clicked, or the one whose market the
 /// clicked works, pit or spot of open country trades in (as the inspector's
 /// own text reads it).
-fn town_of(data: &Data, what: Option<Pick>, k: usize) -> Option<usize> {
-    let r = &data.r;
+fn town_of(r: &Replay, what: Option<Pick>, k: usize) -> Option<usize> {
     match what? {
         Pick::Town(t) => Some(t),
         Pick::Firm(f) => r.header.firms.get(f).and_then(|f| usize::try_from(f.town).ok()),
@@ -690,7 +700,7 @@ fn town_of(data: &Data, what: Option<Pick>, k: usize) -> Option<usize> {
 /// where a pit stands on it, and building a works or founding a university
 /// where a town's ground does too, as the click on its square did; the cell
 /// under the spot is what the edit names. Anything else takes the thing.
-fn taken(sb: &Sandbox, data: &Data, what: Option<Pick>, at: Option<(f32, f32)>) -> Option<Pick> {
+fn taken(sb: &Sandbox, r: &Replay, what: Option<Pick>, at: Option<(f32, f32)>) -> Option<Pick> {
     let point = match sb.tool {
         Tool::Town => matches!(what, Some(Pick::Pit { .. })),
         Tool::Works => matches!(sb.chosen(Tool::Works, 0), 0 | 2) && matches!(what, Some(Pick::Pit { .. } | Pick::Town(_))),
@@ -698,16 +708,30 @@ fn taken(sb: &Sandbox, data: &Data, what: Option<Pick>, at: Option<(f32, f32)>) 
     };
     match at.filter(|_| point) {
         Some((x, z)) => {
-            let cell = crate::pick::cell_at(&data.r, x, z);
-            Some(if data.r.terrain[cell] > 0 { Pick::Place { x, z, cell } } else { what? })
+            let cell = crate::pick::cell_at(r, x, z);
+            Some(if r.terrain[cell] > 0 { Pick::Place { x, z, cell } } else { what? })
         }
         None => what,
     }
 }
 
+/// Build can select the land under a pit or a town. Keep that spot as the
+/// pick too, since game::ask_site only asks for offers for a picked place.
+fn map_click(sb: &mut Sandbox, r: &Replay, k: usize, picked: &mut Picked) -> Result<Option<Edit>, &'static str> {
+    let what = taken(sb, r, picked.what, picked.at);
+    let edit = sb.click(town_of(r, what, k), what)?;
+    if edit.is_none() {
+        picked.what = what;
+    }
+    Ok(edit)
+}
+
 /// A click on the map with a tool in hand: the edit goes to the simulation.
 #[allow(clippy::too_many_arguments)]
-fn use_tool(mut sb: ResMut<Sandbox>, picked: Res<Picked>, tl: Res<Timeline>, data: Res<Data>, live: Res<Live>, mut game: ResMut<Game>, mut toasts: ResMut<Toasts>, time: Res<Time>) {
+fn use_tool(mut sb: ResMut<Sandbox>, mut picked: ResMut<Picked>, tl: Res<Timeline>, data: Res<Data>, live: Res<Live>, mut game: ResMut<Game>, mut toasts: ResMut<Toasts>, time: Res<Time>) {
+    if sb.site.is_some() {
+        sb.release_other_site(picked.what);
+    }
     let first = sb.stamp.is_none();
     if sb.stamp == Some(picked.stamp) {
         return;
@@ -724,8 +748,7 @@ fn use_tool(mut sb: ResMut<Sandbox>, picked: Res<Picked>, tl: Res<Timeline>, dat
         return;
     }
     let tool = sb.tool;
-    let what = taken(&sb, &data, picked.what, picked.at);
-    let edit = match sb.click(town_of(&data, what, data.latest()), what) {
+    let edit = match map_click(&mut sb, &data.r, data.latest(), &mut picked) {
         Ok(Some(e)) => e,
         // a spot taken, with Build a works in hand: its list is asked for
         Ok(None) => return,
@@ -1165,6 +1188,32 @@ fn works_offered(c: &mut ChildSpawnerCommands, f: &Handle<Font>, sb: &Sandbox) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn build_asks_about_the_ground_under_a_town_or_pit_and_releases_a_dismissed_site() {
+        let r = crate::replay::tiny(1750);
+        let mut sb = Sandbox { tool: Tool::Works, ..default() };
+        for what in [Pick::Town(0), Pick::Pit { cell: 0, class: crate::world::QUARRY }] {
+            let mut picked = Picked { what: Some(what), at: Some((1.25, 0.5)), stamp: 3, ..default() };
+            assert_eq!(map_click(&mut sb, &r, 0, &mut picked), Ok(None));
+            assert_eq!(picked.what, Some(Pick::Place { x: 1.25, z: 0.5, cell: 1 }));
+            assert_eq!((sb.site, picked.stamp), (Some(1), 3));
+            sb.keep_offers(Ok(Offers { place: String::new(), list: vec![], more: 0 }));
+            sb.release_other_site(picked.what);
+            assert!(sb.offers.is_some());
+            sb.release_other_site(None);
+            assert!(sb.site.is_none() && sb.offers.is_none());
+        }
+        // A label has no map position. It cannot supply a building site.
+        let mut label = Picked { what: Some(Pick::Town(0)), ..default() };
+        assert!(map_click(&mut sb, &r, 0, &mut label).is_err());
+        assert_eq!((sb.site, label.what), (None, Some(Pick::Town(0))));
+        // Undo removes the selection, so there's no site awaiting an answer.
+        let mut land = Picked { what: Some(crate::pick::at_cell(1, r.w)), ..default() };
+        assert_eq!(map_click(&mut sb, &r, 0, &mut land), Ok(None));
+        sb.forget();
+        assert_eq!(sb.site, None);
+    }
 
     #[test]
     fn a_tool_makes_the_edit_its_chips_say() {
