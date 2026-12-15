@@ -155,14 +155,15 @@ impl Town {
     /// then its own), and the most of them near one site.
     fn near(&self, st: &State, m: usize) -> (bool, f64) {
         let row = st.same_counts.row(m);
-        let mut any = false;
-        let mut most = 0.0f64;
+        // a number is other than nought where any bit but its sign is set
+        let mut bits = 0u64;
         for &c in &self.cells {
-            let v = row[c];
-            any |= v != 0.0;
-            most = most.max(v);
+            bits |= row[c].to_bits();
         }
-        (any, most)
+        if bits & !(1u64 << 63) == 0 {
+            return (false, 0.0);
+        }
+        (true, self.cells.iter().fold(0.0f64, |most, &c| most.max(row[c])))
     }
 
     fn drawn(&mut self, st: &State) -> &Drawn {
@@ -372,13 +373,19 @@ fn rois(st: &State, C: &Content, P: &Params, town: &mut Town, row: &Row, care: O
     let mut f = Vec::with_capacity(cells.len());
     let mut h = Vec::with_capacity(cells.len());
     let mut l = Vec::with_capacity(cells.len());
+    // a site with no works of the method near: the same sums on every such site
+    let mut alone: Option<(f64, f64, f64)> = None;
     for &c in cells {
-        let agglo = 1.0 + P.agglo_same * m::ln_1p(st.same_counts[(m, c)]);
-        let mut prod = A * (0.5 + 0.5 * k) * agglo;
-        if let Some(s) = scale {
-            prod *= s;
-        }
-        let (fj, hj, lj) = unit_factors(C, care, m, K, prod);
+        let near = st.same_counts[(m, c)];
+        let factors = |near: f64| {
+            let agglo = 1.0 + P.agglo_same * m::ln_1p(near);
+            let mut prod = A * (0.5 + 0.5 * k) * agglo;
+            if let Some(s) = scale {
+                prod *= s;
+            }
+            unit_factors(C, care, m, K, prod)
+        };
+        let (fj, hj, lj) = if near.to_bits() == 0 { *alone.get_or_insert_with(|| factors(0.0)) } else { factors(near) };
         f.push(fj);
         h.push(hj);
         l.push(lj);
