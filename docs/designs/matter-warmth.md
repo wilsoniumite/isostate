@@ -304,12 +304,136 @@ labourer's fuel a week) is written: a gap for later.
   it falls, and moves further from England's 35.3.
 - **The rest of 1750's gap has causes one can name**: the template's walls lose heat by conduction alone, with no air
   drawn through the room by an open chimney, which Rumford makes the open fire's whole loss (the envelope's physics
-  is the template's, and not this piece's); the floor and the temperature inside before 1970 are estimates; industry's
+  is the template's, and not this piece's: the air's loss is added under a switch of its own, below, "The air"); the floor and the temperature inside before 1970 are estimates; industry's
   coal and its furnaces, hay left out, and the region as one place are the matter-energy-count page's.
 - **No wood is burnt where there is coal**, because a megajoule of coal costs less than one of wood at the hours
   sources give and the crate states. Where there is no coal, wood warms the homes.
 - **Hearths change too fast.** Each better hearth is taken up the decade it is known. Step 5 of the core's order (a
   plant keeps its fuel for life) would slow that.
+
+## The air (`p.era.warmth_air`)
+
+Added on 15 December 2026, behind a switch of its own, off by default; on, it turns warmth on. Off, matter prints
+what it printed before, warmth on or off, to the digit.
+
+### What was missing, and what the switch adds
+
+A room loses heat two ways: through its walls, and in its air. The outdoor air that comes in to replace what leaves,
+up the chimney or out through the cracks, must be warmed to the room's temperature. With warmth alone, matter's room
+lost heat through its walls only (the template's envelope). An open fire draws a great deal of the room's air up its
+chimney; a closed stove's flue far less; a boiler of today, sealed from the room, none.
+
+The switch adds the air's loss to the heat a room needs: air's heat a cubic metre a degree (0.33 Wh, SAP's own
+figure), times the room's air changes an hour while it is kept warm (by its hearth), times its volume (the floor kept
+warm, as before, times the ceiling's height), times the hours of each degree-day. Warmth's level (the floor, the
+temperature inside, the degree-days) is not touched.
+
+| hearth | air changes an hour | where from | ceiling, m | air, MJ a m2 through 1,000 degree-days |
+|---|---|---|---|---|
+| open hearth, iron grate | 4.5 (2.06 to 4.5) | Warner (1940): a living room with a coal fire alight | 2.3 | 295 |
+| Rumford's fireplace | 3.3 (2.06 to 4.5) | estimated: his narrowed throat draws less | 2.3 | 216 |
+| cast-iron stove | 1.5 (1.0 to 2.0) | estimated: BRE's stove flue against an open chimney's | 2.3 | 98 |
+| central heating, 1970's boiler | 0.75 (0.55 to 1.0) | estimated: Warner's closed rooms and SAP's boiler flue | 2.4 | 51 |
+| central heating, a boiler of today | 0.5 (0.3 to 0.7) | estimated: SAP's worksheet, BRE's tested homes | 2.4 | 34 |
+| gas fire | 1.9 (1.17 to 2.6) | estimated, two ways that agree: Warner's gas fire, BRE's flue | 2.6 | 141 |
+| electric fire | 0.72 (0.55 to 0.88) | Warner: rooms with their flues closed, read | 2.6 | 53 |
+
+What the sources said, in our own words:
+
+- Warner measured the air changes of rooms in London flats and three provincial houses with a tracer gas (Journal
+  of Hygiene, 1940). A living room with its windows and door shut changed its air 0.6 times an hour with the flue
+  sealed, 1.6 with it open and no fire, and 4.5 with a coal fire alight (p. 138); rooms with ordinary fireplace
+  flues open averaged 2.06 against 0.72 closed (p. 133). A gas fire burning in an old fireplace raised a room's air
+  change to 3.25 times its closed value (p. 137).
+- BRE's paper on chimneys for SAP 10 (2022) measured seventeen unlit chimneys at about 80 cubic metres an hour, and
+  gives a model's flow for each appliance: at full firing an open chimney 245, a radiant gas fire's flue 83, a wood
+  stove's 58 (p. 8). The stove's and the gas fire's air changes are laid on Warner's room by those ratios.
+- SAP 10.2 gives a stove's flue 10 cubic metres an hour against an open chimney's 80, and none for an appliance
+  sealed from the room (p. 13), and its worksheet counts a house's own leaks (p. 132).
+- The ceiling: by 1880 most towns' byelaws asked 8 feet (2.4 m), lowered to 7 feet 6 inches in the model byelaws of
+  1952 (Park, 2017, p. 17; Hansard, 8 December 1953); the space standard of 2015 asks 2.3 m (Park, p. 51). A house
+  stood above the minimum, by how much was not read; 1750's ceiling (2.3 m, 2.0 to 2.7) is an estimate.
+
+Air changes are taken while the room is kept warm, that is while its fire burns, since the degree-days count the
+hours a room is held warm: the open fire at Warner's 4.5, its range down to his flue open with the fire out. Rumford's
+own efficiency (the radiant heat that reaches the room) and the air's loss do not overlap: the heat the fire gives
+the air it draws, above the room's temperature, is the flue's loss; warming the outdoor air that replaces it up to the
+room's temperature is the room's loss, paid out of the radiant heat.
+
+### How it is built
+
+Matter's solver prices each good at its cheapest way of making it (with a logit over the near ones); it is not one
+joint optimisation. A separate good for the air would be met by whichever hearth's air was cheapest, apart from the
+hearth that warms the walls: an electric fire's air with a coal grate's walls. So each room's hearth gives heat of
+its own (`prod:warmth:room:<hearth>`), and each wall and lining's row (14) is written again for each room's hearth (8):
+112 rows, each taking its hearth's heat for the walls' loss and the air's together. The envelope's own row is made
+unreachable. Because the rows are fixed for the run, the ceiling cannot follow the year: it follows the hearth, the
+houses it mostly warmed (the open hearth and the grate those of 1750, the stove 1850, the gas and electric fires 1930,
+central heating 1970, today's boiler 2005). The volume's other factor, the floor kept warm a head, follows the year as
+before.
+
+### What it does
+
+Energy a head as history counts it, GJ, warmth off, warmth with walls alone (main), and with the air; the other
+switches off unless said (`--example warmth_air`):
+
+| | 1750 | 1800 | 1850 | 1900 | 1950 |
+|---|---|---|---|---|---|
+| England and Wales, `energy_gj_ew` | 35.3 | 50.8 | 91.3 | 151.7 | 140.4 |
+| generic: off, walls, air | 14.54, 12.28, **26.51** | 16.05, 11.75, 17.84 | 24.28, 18.89, 20.99 | 18.44, 13.73, 14.77 | 48.79, 48.70, 51.28 |
+| area 22: off, walls, air | 14.55, 12.29, **26.52** | 16.06, 11.77, 17.85 | 24.32, 18.93, 21.03 | 26.09, 22.97, 24.21 | 42.20, 39.48, 41.56 |
+| no-coal: off, walls, air | 14.42, 11.07, **24.86** | 15.91, 11.22, 16.99 | 17.65, 12.10, 13.94 | 18.60, 13.50, 14.81 | 48.72, 48.66, 51.07 |
+| generic, all on: off, walls, air | 14.43, 11.91, **25.40** | 16.11, 11.74, 17.71 | 26.15, 20.69, 22.60 | 19.68, 13.76, 13.87 | 49.46, 48.96, 50.23 |
+| area 22, all on: off, walls, air | 14.46, 11.92, **25.42** | 16.19, 11.76, 17.76 | 25.44, 20.36, 22.23 | 21.89, 22.68, 22.24 | 41.17, 38.45, 39.85 |
+| no-coal, all on: off, walls, air | 14.65, 11.81, **25.31** | 16.26, 11.70, 17.60 | 20.00, 14.94, 16.57 | 19.26, 14.82, 16.93 | 49.74, 48.34, 49.82 |
+
+"All on" is the route's seven (`tasks`, `plant`, `carting`, `back`, `reach`, `drilling`, with `hand`) and `farms`.
+
+Coal's share of it in 1750 (Warde 0.588): generic 0.485 off, 0.390 walls, 0.717 with the air; wood's (Warde 0.105)
+nought in all three, since a megajoule of coal stays cheaper than one of wood. On the no-coal world wood is 0.654 of
+1750's energy with the air (0.223 with walls alone); with all the switches on the generic endowment burns some wood
+too, 0.178 of 1750's energy.
+
+Heat in rooms a head in 1750 on the generic endowment: 419 MJ with walls alone; with the air 477 through the walls
+and 1,602 in the air, on the iron grate. The coal the hearths burn rises from 3.6 GJ a head to 17.8.
+
+1750 by carrier with the air (`--example energy_count -- --set p.era.warmth_air=1`): coal 19.0, fodder 3.7, food 3.7,
+water 0.1 GJ a head. England and Wales by Warde's shares: coal 20.8, fodder 5.5, food 4.7, firewood 3.7, wind and
+water 0.6. So with the air **matter's coal in 1750 is nine tenths of England's**, and what is left of the gap, 8.8 GJ,
+is mostly not coal: firewood 3.7 (none burnt), fodder 1.7, food 1.1, wind and water 0.5, and coal 1.8.
+
+Every estimate of warmth.toml at the end of its range that burns least fuel (`--set p.era.warmth_end=-1`), at the
+value it is run at, and at the end that burns most (`=1`), generic endowment, others off. The ends move warmth's level
+and the hearths' efficiencies as well as the air, all together, so the spread is the whole piece's:
+
+| | least | run | most |
+|---|---|---|---|
+| 1750, walls alone, GJ a head | 9.20 | 12.28 | 22.63 |
+| 1750, walls and air, GJ a head | 9.96 | 26.51 | 90.89 |
+| 1750, the air's share of the room's heat | 0.58 | 0.77 | 0.80 |
+| 1850, walls and air | 17.60 | 20.99 | 36.84 |
+| 1950, walls and air | 48.63 | 51.28 | 59.62 |
+
+At the least end the grate's room is 2 m high, at the air changes of a flue open with no fire (2.06), and the grate
+gives 0.167 of its fuel to the room against 0.117; at the most end the room is 2.7 m high, at 4.5 air changes, kept
+at 16 C with no free gains, by a grate giving 0.067. England's 35.3 lies inside the span; where in it rests on the estimates before 1970, which no run
+chose.
+
+### What emerged
+
+- **The air is most of 1750's gap, not all of it.** It closes 14.2 of the 23.0 GJ between warmth with walls alone
+  and England's 35.3. What remains is firewood that matter does not burn where coal is cheaper, horses' and people's
+  food a little below Warde's, and some coal.
+- **It does little after 1800.** Matter takes up Rumford's fireplace in 1800 (eff 0.225, fewer air changes) and the
+  stove by 1850, so the air's loss falls to half and then a third of the room's heat; Britain kept its open coal
+  fires into the 1950s. From 1800 the gap is the hearths' pace (no plant keeps its fuel for life yet) and industry,
+  carriage and the basket, as before.
+- **The walls move a little with the air**, by up to a seventh either way: in 1750 477 MJ against 419 on the generic
+  endowment with the others off, 327 against 356 with them on. The logit shares among rows by their cost over the
+  cheapest's; the air adds a cost common to every wall of a hearth, and so changes how the walls share. It is how the
+  recursion shares, not a fault of the air.
+- **The ceiling follows the hearth, not the year.** A room heated by an electric fire in 1950 has the ceiling of a
+  house of 1930. The floor a head follows the year.
 
 ## The boundary of the count
 
@@ -347,4 +471,7 @@ Proposals for the compile, not code. Each names what it would replace.
   pictures of energy a head by carrier with the ruler, and of heat by hearth.
 - `... --example warmth -- --woods [--land FILE] [--out DIR]`: the forest's use over its capacity on the four.
 - `... --example history -- run --set p.era.warmth=1`, `... --example mended -- --quick` (warmth now in its list).
+- `... --example warmth_air -- [--world NAME] [--land FILE] [--set p.era.NAME=V ...] [--out DIR]`: warmth off, with
+  walls alone and with the air, 1750 to 1950: energy a head as history counts it and coal's and wood's shares against
+  Warde's, the room's heat split between walls and air, the hearths, the checks.
 - Tests: `tests/warmth.rs`.
