@@ -36,7 +36,7 @@ fn off_is_main() {
         assert!(m.good(k).is_none(), "{k} is written with the switch off");
     }
     assert!(!m.rows.iter().any(|r| r.class == "hearth"), "a hearth row with the switch off");
-    // main's menu on Earth, pinned from main's build (bf57736c)
+    // main's menu on Earth: the menu without warmth (see the pins below)
     assert_eq!((m.goods.len(), m.rows.len()), (MAIN_GOODS, MAIN_ROWS), "the menu's counts");
     let close = |a: f64, b: f64| (a - b).abs() <= 1e-9 * a.abs().max(b.abs()).max(1.0);
     let (n, q, h) = sum_of(&m, |r| r.class == "warmth");
@@ -47,12 +47,15 @@ fn off_is_main() {
     assert!(n == MAIN_FOOD.0 && close(q, MAIN_FOOD.1) && close(h, MAIN_FOOD.2), "food rows: {n} {q:.12e} {h:.12e}");
 }
 
-// pinned from main's build at bf57736c, by the same sums on main's own source (`off_is_main` prints what it finds)
-const MAIN_GOODS: usize = 2598;
-const MAIN_ROWS: usize = 22460;
-const MAIN_WARMTH: (usize, f64, f64) = (42, 19538.97446145293, 10.5);
+// pinned from main's build at bf57736c, by the same sums on main's own source (`off_is_main` prints what it finds);
+// pinned again at the batch that landed warmth with matter's deposits, from night/g-matter-deposits-b's own build at
+// 9c0fbee9 (the tree without warmth): its coals, iron ores and 1993 types add 16 goods and 6 rows, and the sums move
+// only because they weight each input by its good's index, which the added goods shift
+const MAIN_GOODS: usize = 2614;
+const MAIN_ROWS: usize = 22466;
+const MAIN_WARMTH: (usize, f64, f64) = (42, 19538.974568460926, 10.5);
 const MAIN_CUT: (f64, f64) = (0.0002, 0.009);
-const MAIN_FOOD: (usize, f64, f64) = (7, 7.590445499670588, 0.09525882352941177);
+const MAIN_FOOD: (usize, f64, f64) = (7, 7.590511073223528, 0.09525882352941177);
 
 fn on(switches: &[&str]) {
     let mut sw = vec!["warmth"];
