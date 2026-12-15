@@ -1721,7 +1721,7 @@ fn run_thread(mut game: Game, mut cursor: LiveCursor, mut learnt: iso::inspect::
                 });
                 // the copy now stands before this edit: what it did, for the take back's chips and toast
                 if let (true, Some(b), Some(edit), Ok(said)) = (fresh, back.as_mut(), edit, &text) {
-                    b.last = Some(Last { before: crate::take_back::before_words(&game.sim, &edit), edit, said: said.clone() });
+                    b.last = Some(Last { before: crate::take_back::before_words(&b.game.sim, &edit), edit, said: said.clone() });
                 }
                 done(&game, &begun, back.as_ref(), text)
             }
