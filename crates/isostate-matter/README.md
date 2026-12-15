@@ -112,7 +112,8 @@ cargo run --profile work -p isostate-matter --example core_card -- --out DIR   #
 Matter's route (`docs/designs/matter-route.md`) mends matter where labour lives, each mend behind a switch of
 the era born off: `--set p.era.NAME=1` turns one on for every example below that reads the year's menu, and
 `--set p.era.r=X` sets the rate on plant (0.06). The switches are `hand`, `tasks` (which turns hand on),
-`plant`, `carting`, `back`, `reach`, `drilling` and `tending` (`docs/designs/matter-era.md`). `FILE` for
+`plant`, `carting`, `back`, `reach`, `drilling`, `tending` and `farms` (`docs/designs/matter-era.md`,
+`docs/designs/matter-farm-size.md`). `FILE` for
 `--land` is a `land-N.bin` that `crust_planets --lands DIR` keeps; without it the region is the generic
 endowment over 40,000 km2.
 
@@ -133,6 +134,8 @@ cargo run --profile work -p isostate-matter --example depth -- [--set p.era.reac
 cargo run --profile work -p isostate-matter --example cover -- [--out DIR] [--dump FILE]
 cargo run --profile work -p isostate-matter --example dedup -- [--out DIR]
 cargo run --profile work -p isostate-matter --example draught -- [--out DIR]
+cargo run --profile work -p isostate-matter --example farms -- [--land FILE] [--set p.era.NAME=1 ...] [--out DIR]
+        # p.era.farms off and on: tillage by the size of holding, the horse against the steam set
 cargo run --profile work -p isostate-matter --example open_check -- [--out DIR] [--shots DIR]
 cargo run --profile work -p isostate-matter --example core_bridge -- [--set p.era.NAME=1 ...] [--out DIR]
 cargo run --profile work -p isostate-matter --example core_card -- [--set p.era.NAME=1 ...] [--out DIR]

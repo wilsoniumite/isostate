@@ -166,7 +166,12 @@ fn main() {
         println!("  {:<10} atoms {:.1e} mol (the menu built); books {:.1e}; balance short {:.1e}; NaN prices {}; unmet goods {}; {:.1} s; menu {} goods, {} rows",
             r.name, atoms, books, short, nan, unmet, r.secs, r.e.m.goods.len(), r.e.m.rows.len());
         println!("  {:<10} rounds by decade: {}", "", r.solves.iter().map(|v| v.rounds.to_string()).collect::<Vec<_>>().join(" "));
-        let capped: Vec<String> = r.solves.iter().filter(|v| v.rounds >= Opts::default().max_rounds).map(|v| v.year.to_string()).collect();
+        // a decade at the cap, with the site furthest past or nearest its capacity and the balance's shortfall
+        let capped: Vec<String> = r.solves.iter().filter(|v| v.rounds >= Opts::default().max_rounds).map(|v| {
+            let site = v.caps.iter().enumerate().filter_map(|(i, c)| c.filter(|c| *c > 0.0).map(|c| (i, v.used[i] / c)))
+                .max_by(|a, b| a.1.partial_cmp(&b.1).unwrap()).map(|(i, u)| format!("{} at {:.3} of its capacity", r.e.m.sites[i].name, u)).unwrap_or("-".into());
+            format!("{} ({site}; short {})", v.year, fmt(v.short))
+        }).collect();
         if !capped.is_empty() {
             println!("  {:<10} at the cap of {} rounds: {}", "", Opts::default().max_rounds, capped.join(" "));
         }
