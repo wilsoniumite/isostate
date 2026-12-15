@@ -80,6 +80,12 @@ pub struct EraSettings {
     /// switch stands off under the game's rules (docs/rules/tending.md, "Why it stands off"), so that matter
     /// runs the rule the game runs; read by labour.rs only
     pub tending: bool,
+    /// every use's quality is read from its ladder (the game's `rungs`, copied into data/task_rule.toml),
+    /// each rung whole from its idea's year in the game's data/abroad_history.toml, in place of `pace` and
+    /// `cap`; and the uses the game lays only under its `tasks.rungs` (the pit's haulage and minding) are
+    /// offered. On, it turns tasks and hand on too. Read only inside the tasks pass (labour.rs), so with
+    /// tasks off it does nothing. The world's frontier: history's rulers are averages that lagged it
+    pub rungs: bool,
     /// the rate of interest on plant, a year: the core's `rail_hurdle` (crates/isostate-core/src/params.rs),
     /// passed in here and written nowhere else in matter (the core's other rate, `hurdle`, is 0.12)
     pub r: f64,
@@ -87,7 +93,7 @@ pub struct EraSettings {
 
 impl Default for EraSettings {
     fn default() -> EraSettings {
-        EraSettings { hand: false, tasks: false, plant: false, carting: false, back: false, reach: false, drilling: false, tending: false, r: 0.06 }
+        EraSettings { hand: false, tasks: false, plant: false, carting: false, back: false, reach: false, drilling: false, tending: false, rungs: false, r: 0.06 }
     }
 }
 
@@ -109,6 +115,13 @@ impl EraSettings {
             "reach" => self.reach = on,
             "drilling" => self.drilling = on,
             "tending" => self.tending = on,
+            "rungs" => {
+                self.rungs = on;
+                if on {
+                    self.tasks = true;
+                    self.hand = true;
+                }
+            }
             "r" => self.r = v,
             _ => return Err(format!("no setting p.era.{name}")),
         }

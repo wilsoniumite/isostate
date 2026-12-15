@@ -116,6 +116,20 @@
 #   wp-hopper       Wikipedia, "Hopper (microarchitecture)" (page of 1 December 2026): the H100 launched 20
 #                   September 2022; the SXM5 form draws 700 W; 80 billion transistors on 814 mm2.
 #                   https://en.wikipedia.org/wiki/Hopper_(microarchitecture)
+# Sources added on 15 December 2026 for the pit's machines (the game's uses `pit_haulage` and `pit_minding`,
+# laid only under its `tasks.rungs` and offered here only under `p.era.rungs`), each read that day for
+# docs/designs/pit-machines.md, whose table "For the build" gives every number of theirs below that is not
+# marked estimated:
+#   wp-hunslet-locos  Wikipedia, "List of Hunslet narrow-gauge locomotive designs" (last edited 14 October
+#                   2025): "Brand", a six-wheeled flameproof diesel locomotive of 15 tons for the National Coal
+#                   Board's mines. https://en.wikipedia.org/wiki/List_of_Hunslet_narrow-gauge_locomotive_designs
+#   ruston-underground  Ruston and Hornsby's locomotives below ground, a history kept by a preservation society:
+#                   the first certificate for a flameproof diesel locomotive in British mines in 1939.
+#                   https://ruston.avlr.org.uk/underground.htm
+#   hansard-pits    Hansard (historic Hansard, Open Parliament Licence): HC Deb 6 April 1976, c109W, "at one
+#                   colliery control of the conveyor system from the surface is in operation"; HC Deb 5 December
+#                   1967, cc256-8W, 2,661 winding enginemen in the year to March 1967, with HL Deb 24 February
+#                   1988, c1283WA, 438 collieries in March 1967. https://api.parliament.uk/historic-hansard/
 # Opened and not used, or not opened (unchecked, and nothing below rests on them): the Nebraska tractor test
 # of the Fordson (1920), whose report could not be opened, so the tractor's mass is estimated; a Texas
 # bulletin and the 1954 census of agriculture's graphic summary on hours an acre of wheat, which would not
@@ -125,7 +139,9 @@
 # (machine)", read for what is used above and giving nothing more.
 #
 # Machines the brief named and the sources left out: haulage below ground by engine and rope (no opened
-# source gave the year it was at work); the mechanical stoker (the opened source puts it on locomotives
+# source gave the year it was at work on 11 December; on 15 December docs/designs/pit-machines.md gives Curr's
+# fixed engine of 1805 from Galloway (1882), but carries it in matter as work bought from the engine rows, so
+# it is not written here as a machine of the pit's haulage, which would count it twice); the mechanical stoker (the opened source puts it on locomotives
 # after 1900, where no use of the game works); the steam crane is the hoist's own machine, so it is not
 # written twice.
 
@@ -324,6 +340,47 @@ erect_h = 40.0
 keys = ["steam_engine"]
 src = ["graces-west-ardsley", "eb1911-coal"]
 est = "the split of its 762 kg; the run, 10 kW at the pick from an engine at the surface through air at three tenths, half the time; two minders; the life"
+
+[[machine]]
+key = "pit_haulage"
+use = "pit_haulage"
+name = "a flameproof diesel locomotive below ground"
+class = "haul"
+on = ["coalmine"]
+found = 1939
+did = "hauls the coal of a main road from the face to the shaft, about 300 tons on the level in first gear, where putters and ponies hauled it"
+hands = 10.0
+life = 20.0
+kw = 75.0
+run = [["prod:work:ic", 18500.0]]
+minders = 1.0
+mass_sourced = true
+keyed = false
+bill = [["mat:steel_025", 9000.0], ["mat:cast_iron", 4000.0], ["prod:machinery:general", 1500.0]]
+erect_h = 100.0
+keys = ["ic_engine"]
+src = ["wp-hunslet-locos", "ruston-underground"]
+est = "the split of its 15 tonnes (a frame and flameproof casings of steel, wheels and weights for grip of cast iron, the drive machinery), its engine of about 500 kg left out as the tractor's is, since its work is bought; 75 kW (100 hp, a 1940s film's synopsis, unchecked) at a third of the time; its one driver; the life (20 years, as the page takes the hoist's); ten hands, the putters and pony-drivers of one main road, nothing read to count them; the erecting hours. The year is the first flameproof diesel certified for Britain's mines; the use's first idea is of 1912, abroad"
+
+[[machine]]
+key = "pit_minding"
+use = "pit_minding"
+name = "the controls of a shaft's automatic winding and its conveyors, run from one room"
+class = "tend"
+on = ["coalmine"]
+found = 1976
+did = "a colliery's conveyor system controlled from the surface, where attendants stood at each belt and engine"
+hands = 3.0
+life = 20.0
+kw = 10.0
+run = [["electricity", 26300.0]]
+minders = 0.33
+keyed = false
+bill = [["mat:steel_010", 1200.0], ["mat:wire_copper", 500.0], ["prod:machinery:general", 200.0], ["mat:aluminium", 50.0], ["part:relay", 400.0], ["part:chip", 50.0]]
+erect_h = 1000.0
+keys = ["electricity"]
+src = ["hansard-pits"]
+est = "the mass, 2 tonnes, and its split (cabinets and racks of steel, signal and control cables of copper, the winder's automatic gear, relays and a minicomputer's chips); 10 kW all the time (730 hours a month); its crew, a control-room man shared by three such; the life; the erecting hours. hands = three, the winding enginemen of one shaft, one a shift: about six a colliery of two shafts (2,661 at 438 collieries)"
 
 [[machine]]
 key = "tractor"

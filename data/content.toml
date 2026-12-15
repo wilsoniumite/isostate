@@ -2357,6 +2357,29 @@ stage = 6
 headline = "Powered supports at the face at {town}"
 story = "{who} sets hydraulic chocks along the face at {town} that walk forward behind the loader. The roof is held, and the face never stops for the timberers."
 
+# The pit's own machines (docs/designs/pit-machines.md, "The new uses"): each the first idea of a use of
+# data/tasks.toml that is laid only under `tasks.rungs`, and the first rung of its ladder.
+[[tech]]
+name = "pit_haulage"
+label = "Locomotives and belts below ground"
+plural = true
+rungs = true
+needs = ["face_conveyor", "motor_vehicle"]
+target = 1912
+stage = 6
+headline = "A locomotive below ground at {town}"
+story = "{who} sends a small locomotive and a belt into the main roads of the pit at {town}. The coal runs to the shaft without ponies or putters."
+
+[[tech]]
+name = "pit_minding"
+label = "The pit run from one room"
+rungs = true
+needs = ["office_computing"]
+target = 1976
+stage = 6
+headline = "A pit run from one room at {town}"
+story = "{who} sets the winders, belts, pumps and fans of the pit at {town} to run themselves, watched on screens in one room. The engine men are few."
+
 [[tech]]
 name = "self_propelled_combine"
 label = "The self-propelled combine"

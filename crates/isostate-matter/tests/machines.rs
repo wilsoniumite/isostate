@@ -25,7 +25,7 @@ fn every_use_has_a_price_from_its_year_found() {
     let e = earth();
     let table = machines::table();
     let names = uses();
-    assert_eq!(names.len(), 13, "the game has {} uses", names.len());
+    assert_eq!(names.len(), isostate_matter::tasks_rule::rule().uses.len(), "the game has {} uses, matter's copy another number", names.len());
     for n in &names {
         assert!(table.iter().any(|m| &m.key == n && &m.use_ == n), "no machine for the use {n}");
     }
