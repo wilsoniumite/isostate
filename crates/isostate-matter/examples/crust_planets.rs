@@ -5,7 +5,11 @@
 //! sites (`crust_sites`).
 //!
 //! cargo run --profile work -p isostate-matter --example crust_planets -- [--seeds 1-8] [--gate]
-//!   [--out DIR] [--lands DIR] [--calibrate FILE] [--set name=value ...] [--world FILE]
+//!   [--out DIR] [--lands DIR] [--calibrate FILE] [--set name=value ...] [--world FILE] [--old-land]
+//!
+//! Each planet is made with the game's land, the lowland laid on the globe's default
+//! (`crust::game_land`, since 15 December 2026); `--old-land` makes it with the globe's default alone, the
+//! land of every game before 14 December 2026.
 //!
 //! `--gate` adds the gate's eight areas (planets 6, 7, 22, 11, 12 at a radius of 220 km, 21, 13 and
 //! 23, as `globeland::GATE_AREAS` in the core has them). `--calibrate FILE` writes the constants k
@@ -56,6 +60,7 @@ fn main() {
     }
     let out = PathBuf::from(get("--out").unwrap_or_else(|| std::env::temp_dir().join("matter-crust").to_string_lossy().into()));
     let lands = get("--lands").map(PathBuf::from);
+    let old_land = rest.iter().any(|a| a == "--old-land");
     std::fs::create_dir_all(&out).ok();
     if let Some(l) = &lands {
         std::fs::create_dir_all(l).ok();
@@ -85,7 +90,9 @@ fn main() {
     let mut table = String::new();
     let _ = writeln!(table, "planet,type,element,cells,xvol_t,metal_t,target_t,ratio");
     for &(seed, radius) in &list {
-        let mut s = isostate_globe::Settings::default();
+        // the game's land (the lowland, arcshore, on since 14 December 2026); --old-land takes the globe's
+        // default, the land of every game before then
+        let mut s = if old_land { isostate_globe::Settings::default() } else { crust::game_land() };
         if let Some(r) = radius {
             isostate_globe::knobs::knob("radius").unwrap().set(&mut s, r);
         }

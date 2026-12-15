@@ -428,7 +428,7 @@ fn main() {
         let by: Vec<String> = r.years.iter().zip(&r.me).filter(|(y, _)| *y % 50 == 0).map(|(y, m)| format!("{y} {}", fmt(m.iron_kg + m.steel_kg))).collect();
         println!("             by fifty years: {}", by.join(", "));
     }
-    println!("\n== oil and gas's share of energy in 1870, {region} (the ruler: under a tenth; England and Wales read 0.00037 of all energy, food in; NEVER met while matter's shallowest oil is at 1,000 m, fault 3)");
+    println!("\n== oil and gas's share of energy in 1870, {region} (the ruler: under a tenth; England and Wales read 0.00037 of all energy, food in; fault 3: deposits.toml puts {})", { let d = isostate_matter::Data::load(isostate_matter::World::default()); ["oil field", "natural gas field"].map(|n| d.deposits.iter().find(|t| t.name == n).map_or(format!("no {n}"), |t| { let b = isostate_matter::deposits::DEPTHS.iter().copied().find(|b| t.depth_m[0] >= b.0 && t.depth_m[0] < b.1).unwrap_or((0.0, 0.0)); format!("the shallowest {n} at {:.0} m, in the band {:.0} to {:.0} m", t.depth_m[0], b.0, b.1) })).join(" and ") });
     for r in &runs {
         if r.name == "all off" || r.name == "all on" || r.name == "reach off" {
             println!("  {:<10} oil {} gas {} together {}", r.name, fmt(r.get(1870, "oil_share")), fmt(r.at(1870).map(|j| r.me[j].energy.get("gas").copied().unwrap_or(0.0)).unwrap_or(f64::NAN)), fmt(r.oil_gas(1870)));

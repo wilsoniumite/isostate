@@ -50,7 +50,10 @@
 # Witnesses (codes of their own, never a source code):
 #   USGS   other reports and data of the U.S. Geological Survey, https://pubs.usgs.gov, each named in data/SOURCES.md
 #   BOOK   books and reports out of copyright (archive.org, Project Gutenberg, Wikisource, Grace's Guide), each named in data/SOURCES.md
-# read 2026-12-11: confirmed 1, corrected 12, source-wrong 0, unchecked 7, unread 44
+#   WP     Wikipedia, the article named in data/SOURCES.md, with the date read
+#   EIA    reports of the U.S. Energy Information Administration, each named in data/SOURCES.md (never its historical
+#          series of energy, which gives two of the rulers)
+# read 2026-12-11: confirmed 1, corrected 14, source-wrong 0, unchecked 5, unread 44
 [[deposit]]
 read = "~"
 name = "porphyry copper"
@@ -679,13 +682,37 @@ water = 0.5
 src = "~G"
 
 [[deposit]]
-read = "unchecked notfound=tonnage_mt+minerals"
+read = "corrected of=depth_m+share+minerals+tonnage_mt by=BOOK+EIA+USGS fixed=depth_m+share notfound=minerals+tonnage_mt on=2026-12-15"
 name = "oil field"
 method = "well"
-depth_m = [500, 4000]
+# The top: the shallowest oil drawn by a well or a pit sunk for it in the 1850s and 1860s (a spring or a seep at the
+# surface does not count: its oil has already left the deposit, and no method of matter's draws it). Carll, The
+# geology of the oil regions of Warren, Venango, Clarion and Butler counties (Second Geological Survey of
+# Pennsylvania, report III, 1880), pp. 421-422: the Drake well of August 1859 found oil "at a depth of 70 feet"
+# (21.3 m; reach.toml's record reads 69.5 ft, 21.2 m); p. 425: it struck oil before reaching the first oil sand,
+# oil that came up from that sand. So 21 m. (The same pages tell of pits on Watson's flats 15 to 18 ft deep yielding
+# 30 barrels a day, but in 1877, and from glacial gravel the oil had seeped into: outside the decades the rule reads.)
+# The foot: no source opened gives one; it stays at 4,000 m.
+depth_m = [21, 4000]  # was [500, 4000]
+# A typical field: no open source opened gives one (the USGS World Petroleum Assessment 2000 names only its least
+# field, 1 to 20 million barrels of oil equivalent). No rule reads this number; it stays as it was, unchecked.
 tonnage_mt = 100
 element = "C"
-share = 1.0e-2
+# Oil in place, as matter's share is defined (the share of the crust's carbon within the range): the EIA's
+# International Energy Outlook 2008, "Defining the limits of oil production": conventional crude oil and lease
+# condensate are "about 40 percent (9 trillion barrels)" of the world's petroleum initially in place, which counts
+# what was produced, what is known and what is yet to be found, recoverable or not. The figure is the world's, sea
+# shelves in it: the source gives no part offshore, so none is taken out. (A check, not used: the USGS World
+# Petroleum Assessment 2000, table ES-1, gives a recoverable world total of 3,021 billion barrels, produced,
+# reserves, growth and undiscovered; the same EIA page says petroleum engineers often cite a third as the world's
+# ultimate recovery factor, and 3,021 x 3 is 9.06 trillion.)
+# 9e12 bbl x 0.158987 m3 x 0.86 t/m3 (crude oil's density, minerals.csv) = 1.2306e12 t of crude; x 0.8501 carbon
+# (crude oil's formula, CH1.85O0.002N0.002S0.006, 12.011 of 14.128 g a mole) = 1.0462e12 t of carbon. Over the
+# crust of the range: 1.49e8 km2 x 1e6 x (4,000 - 21) m x 2.7 t/m3 x 200 ppm of carbon x 1e-6 = 3.2015e14 t:
+# share 3.268e-3.
+share = 3.268e-3  # was 1.0e-2
+# Crude oil's share of a well's fluid at the typical grade (a water cut of 0.7) stands: Carll (p. 256) says only that
+# the first wells of a district "produce but little salt water with the oil", with no figure.
 minerals = [["crude oil", 0.3]]
 gangue = [["water", 0.97], ["dissolved sodium chloride", 0.03]]
 water = 0.0
@@ -693,13 +720,29 @@ src = "~G"
 note = "the oil comes up with three or so times its weight of formation water"
 
 [[deposit]]
-read = "unchecked notfound=tonnage_mt+minerals"
+read = "corrected of=depth_m+share+tonnage_mt by=WP+USGS fixed=depth_m+share notfound=tonnage_mt on=2026-12-15"
 name = "natural gas field"
 method = "well"
-depth_m = [1000, 5000]
+# The top: the shallowest gas drawn by a well sunk for it, from 1821 (a seep does not count, as for oil). Wikipedia,
+# "Fredonia Gas Light Company", read 15 December 2026: William Hart's well at Fredonia, New York, the first natural
+# gas well in America, was "approximately 27 feet (8.2 m) deep", dated 1821. (An abstract of the AAPG, 2014, quoting
+# the Fredonia Censor of 1825, gives the same 27 feet, "drilled 27 feet into a slaty rock", but dates the well 1825.)
+# So 8 m. The foot: no source opened gives one; it stays at 5,000 m.
+depth_m = [8, 5000]  # was [1000, 5000]
+# A typical field: no open source opened gives one. No rule reads this number; it stays as it was, unchecked.
 tonnage_mt = 50
 element = "C"
-share = 0.5e-2
+# Gas as recoverable, taken as given: the USGS World Petroleum Assessment 2000 (Digital Data Series 60), table ES-1,
+# world total including the United States, 15,401 trillion cubic feet (produced 1,752, reserves 4,793, reserve
+# growth 3,660 and undiscovered 5,196, as of 1 January 1996). No open source opened gives gas in place or a
+# recovery factor for gas, so the share is of what can be recovered, and so too small by the part never recovered.
+# Sea shelves are in it; the source gives no part offshore, so none is taken out. The source states no reference
+# conditions for its cubic feet: taken at 60 F (15.56 C) and one atmosphere, an ideal gas, 0.023690 m3 a mole
+# (the US standard's 14.73 psia differs by 0.2 per cent).
+# 15,401e12 ft3 x 0.0283168 m3 = 4.3610e14 m3, 1.8409e16 moles; in the type's proportions by weight (methane 0.80,
+# ethane 0.06, propane 0.03), 1.0639 moles of carbon a mole: 2.3523e11 t of carbon. Over the crust of the range:
+# 1.49e8 km2 x 1e6 x (5,000 - 8) m x 2.7 t/m3 x 200 ppm x 1e-6 = 4.0166e14 t: share 5.856e-4.
+share = 5.856e-4  # was 0.5e-2
 minerals = [["methane", 0.80], ["ethane", 0.06], ["propane", 0.03], ["hydrogen sulfide gas", 0.02], ["helium gas", 0.003]]
 gangue = [["nitrogen gas", 0.6], ["carbon dioxide gas", 0.4]]
 water = 0.0

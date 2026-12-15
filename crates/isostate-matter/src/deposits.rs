@@ -21,6 +21,12 @@ pub struct DepositType {
     pub gangue: Vec<(String, f64)>,
     #[serde(default)]
     pub water: f64,
+    /// The type's metal split by band of depth, where an open source gives it: (the top of a band of
+    /// `DEPTHS`, m; that band's share of the type's metal), one pair for each band the range overlaps,
+    /// the shares summing to 1. Absent, the metal is spread evenly over each metre of the range. Read
+    /// only by `ores`, for the generic endowment: a played area's split is the globe's.
+    #[serde(default)]
+    pub depth_share: Vec<(f64, f64)>,
     #[serde(default)]
     pub src: String,
     #[serde(default)]
@@ -39,6 +45,52 @@ pub const GRADES: [(&str, f64, f64); 3] = [("rich", 2.0, 0.125), ("typical", 1.0
 
 /// The bands of depth, m: a deposit type is cut into those its range overlaps.
 pub const DEPTHS: [(f64, f64); 5] = [(0.0, 100.0), (100.0, 500.0), (500.0, 1500.0), (1500.0, 3000.0), (3000.0, 6000.0)];
+
+/// The bands of `DEPTHS` a range overlaps: (the band's index, the middle of the overlap, m, the overlap's
+/// thickness, m).
+pub fn bands_of(depth_m: [f64; 2]) -> Vec<(usize, f64, f64)> {
+    DEPTHS
+        .iter()
+        .enumerate()
+        .filter_map(|(k, &(a, b))| {
+            let lo = a.max(depth_m[0]);
+            let hi = b.min(depth_m[1]);
+            if hi > lo { Some((k, (lo + hi) / 2.0, hi - lo)) } else { None }
+        })
+        .collect()
+}
+
+/// A type's `depth_share` checked: each band its range overlaps named once by its top, with a share
+/// above nought, no other band named, and the shares summing to 1 (within 1e-9). Ok for a type with
+/// none.
+pub fn check_depth_share(d: &DepositType) -> Result<(), String> {
+    if d.depth_share.is_empty() {
+        return Ok(());
+    }
+    let bands = bands_of(d.depth_m);
+    let mut named = vec![false; DEPTHS.len()];
+    for &(top, share) in &d.depth_share {
+        let k = DEPTHS.iter().position(|b| b.0 == top).ok_or_else(|| format!("{}: depth_share names {top} m, the top of no band", d.name))?;
+        if !bands.iter().any(|b| b.0 == k) {
+            return Err(format!("{}: depth_share names the band from {top} m, which its range {:?} does not overlap", d.name, d.depth_m));
+        }
+        if named[k] {
+            return Err(format!("{}: depth_share names the band from {top} m twice", d.name));
+        }
+        named[k] = true;
+        if !(share > 0.0) {
+            return Err(format!("{}: depth_share gives the band from {top} m a share of {share}", d.name));
+        }
+    }
+    if let Some(b) = bands.iter().find(|b| !named[b.0]) {
+        return Err(format!("{}: depth_share leaves out the band from {} m", d.name, DEPTHS[b.0].0));
+    }
+    let sum: f64 = d.depth_share.iter().map(|x| x.1).sum();
+    if (sum - 1.0).abs() > 1e-9 {
+        return Err(format!("{}: depth_share sums to {sum}", d.name));
+    }
+    Ok(())
+}
 
 /// One ore: a deposit type at a grade and a band of depth.
 #[derive(Clone, Debug)]
@@ -63,16 +115,18 @@ pub fn ores(types: &[DepositType], mins: &Minerals, el: &Elements, w: &World) ->
     let mut out = Vec::new();
     for (di, d) in types.iter().enumerate() {
         let ei = el.idx(&d.element);
+        // each band's middle depth and the thickness of crust its metal is reckoned on: the overlap's own,
+        // or, where a split by depth is given, the range's whole thickness times the band's share of it
+        check_depth_share(d).unwrap_or_else(|e| panic!("deposits.toml: {e}"));
         let bands: Vec<(f64, f64)> = if d.depth_m[1] <= d.depth_m[0] {
             vec![(d.depth_m[0], 0.0)]
+        } else if d.depth_share.is_empty() {
+            bands_of(d.depth_m).into_iter().map(|b| (b.1, b.2)).collect()
         } else {
-            DEPTHS
-                .iter()
-                .filter_map(|&(a, b)| {
-                    let lo = a.max(d.depth_m[0]);
-                    let hi = b.min(d.depth_m[1]);
-                    if hi > lo { Some(((lo + hi) / 2.0, hi - lo)) } else { None }
-                })
+            let whole: f64 = bands_of(d.depth_m).iter().map(|b| b.2).sum();
+            bands_of(d.depth_m)
+                .into_iter()
+                .map(|(k, mid, _)| (mid, whole * d.depth_share.iter().find(|x| x.0 == DEPTHS[k].0).map_or(0.0, |x| x.1)))
                 .collect()
         };
         let val0: f64 = d.minerals.iter().map(|m| m.1).sum();
