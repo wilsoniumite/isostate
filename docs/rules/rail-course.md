@@ -244,7 +244,33 @@ Two cures that would have changed nothing were tried first and dropped. A guess 
 
 ## What round the water measured
 
-@@MEASURE@@
+**15 December 2026.** The gate's eight areas from both starts, played to 2050 under the game's rules with six families, release builds: main's program (c3dfcf36) and the branch's with `--params` setting `[ways] rail_round_water = true`, two runs at a time, each year's processor time read at its end (the speed bar's timer, which reads the turn timer's `rail::plan` as railway planning, its wall seconds scaled to the year's processor time). Every run's months and news hash the same to the bit as main's; only `run.bin`, which carries the rail log, differs.
+
+| start, area | railway planning, worst year, main | with the switch | slowest year of the run, main | with the switch | railway planning in the run, main / with, s |
+|---|---|---|---|---|---|
+| landfall 17 | 2.02 (1851) | 0.90 (1842) | 2.27 (1851) | 2.22 (1856) | 12.1 / 8.2 |
+| settled 11 | 0.61 (1966) | 0.31 (1836) | 0.91 (1966) | 0.59 (1981) | 7.6 / 6.4 |
+| landfall 4 | 2.52 (1945) | 0.40 (1913) | 3.30 (1945) | 1.62 (1924) | 16.7 / 9.8 |
+| landfall 11 | 2.20 (1879) | 0.46 (1861) | 2.70 (1859) | 2.78 (1859) | 13.3 / 7.9 |
+| settled 7 | 0.46 (1859) | 0.51 (1859) | 0.73 (1998) | 0.78 (1859) | 4.9 / 5.4 |
+| landfall 7 | 0.32 (1849) | 0.33 (1849) | 1.00 (1960) | 0.91 (1973) | 5.3 / 5.3 |
+| settled 33 | 0.44 (1831) | 0.31 (1836) | 1.44 (1973) | 1.48 (1973) | 11.1 / 9.0 |
+| landfall 33 | 0.82 (1859) | 0.37 (1841) | 1.34 (1961) | 1.02 (1958) | 10.1 / 8.0 |
+| settled 5 | 0.51 (1828) | 0.50 (1828) | 0.81 (1935) | 0.80 (1935) | 8.7 / 7.8 |
+| landfall 5 | 2.49 (1867) | 0.57 (1833) | 2.69 (1867) | 0.97 (1959) | 10.4 / 7.1 |
+| settled 4 | 0.89 (1875) | 0.36 (1839) | 1.23 (1869) | 1.27 (1869) | 11.5 / 9.6 |
+| settled 3 | 0.47 (1822) | 0.47 (1822) | 0.75 (1968) | 0.75 (1968) | 8.9 / 8.5 |
+| landfall 3 | 0.64 (1840) | 0.80 (1840) | 1.66 (1850) | 1.59 (1850) | 7.1 / 7.1 |
+| settled 17 | 2.13 (1845) | 0.74 (1928) | 2.52 (1845) | 2.17 (1848) | 13.7 / 9.4 |
+| settled 39 | 0.62 (1958) | 0.49 (1958) | 1.58 (1868) | 1.38 (1868) | 5.5 / 4.8 |
+| landfall 39 | 1.19 (1969) | 0.47 (1958) | 1.61 (1969) | 0.97 (1968) | 14.0 / 9.7 |
+
+- Railway planning's worst year falls from 2.0 to 2.5 s on six runs to 0.9 s at most on all sixteen; the rest were never spikes and move only by the machine's noise (the same program read twice moves a year by up to a fifth). Over the sixteen it took 161 s of processor time in all, and 124 s with the switch.
+- The four runs again, both programs (a second reading): landfall 17 2.02 to 0.83 s, settled 11 0.61 to 0.29, landfall 4 2.49 to 0.39, landfall 11 2.16 to 0.43.
+- The slowest year of all sixteen is then landfall 11's 1859, 2.78 s (2.05 s at the second reading), held by the year's end outside the yearly step (2.5 s), which was already there; railway planning holds no run's slowest year.
+- What the line becomes: on landfall 17 to 1852, 295 links either way; 18 whose box held a lake read fewer levels and may lie differently; one, the coil, is not found. The links by levels read, to 1946 on landfall 4 and to 1860 on landfall 17, cost 160,000 levels at most, where the coils cost 2.1 and 3.6 million.
+
+It sleeps by the convention every new rule follows. Switching it on in the game moves only the rail log, so of the golden hashes only each start's `run.bin` of the run to 2050; my case for switching it on is that its coils are a fault the page already names ("What worries me"), and that a railway's course should not be what decides the slowest year of the game.
 
 ## What the bank measured
 
