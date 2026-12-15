@@ -986,8 +986,8 @@ pub fn price_gap(C: &Content, P: &Params, g: usize, stock: f64, outflow: f64, as
 /// `outflow`, as [`price_gap`] reads it: `stock_months` (or the island's
 /// `price_target_months`) of them. None for a good that is not stocked (one
 /// that does not keep, and under `prices.spoils_unkept` one that spoils).
-/// `prices.flow_stock` reads it (docs/rules/prices.md, "A stock sold down is
-/// not a shortage").
+/// `prices.flow_stock` reads whether it is some (docs/rules/prices.md, "A
+/// stock sold down is not a shortage").
 pub fn stock_target(C: &Content, P: &Params, g: usize, outflow: f64) -> Option<f64> {
     let months = C.stock_months.get(g).copied().flatten();
     let months = if P.prices.spoils_unkept && crate::prices::unkept(&P.prices, decay_of(C, g)) { Some(0.0) } else { months };

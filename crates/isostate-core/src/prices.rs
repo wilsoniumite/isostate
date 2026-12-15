@@ -86,8 +86,8 @@ pub struct PriceParams {
     /// it, which rot. Off under the game's rules too; not written out while off.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub spoils_unkept: bool,
-    /// What the shelves gave out of a stock past what the merchants mean to
-    /// hold counts, in the flow term, as come to market ([`offered`];
+    /// What the shelves gave in place of the works' make the merchants turned
+    /// away counts, in the flow term, as come to market ([`offered`];
     /// docs/rules/prices.md, "A stock sold down is not a shortage"). Off: the
     /// flow term counts only what was made and brought in, and a market selling
     /// from a long stock while its works stand idle reads as short every month.
@@ -121,28 +121,46 @@ pub fn asked(P: &PriceParams, own: f64, carried_out: f64) -> f64 {
 
 /// What the flow term of a town's price rule sets against the asking as come to
 /// market this month: what was made and brought in, `arriving`, and under
-/// `flow_stock` what the shelves gave beyond it out of a stock past what the
-/// merchants mean to hold (docs/rules/prices.md, "A stock sold down is not a
-/// shortage").
+/// `flow_stock` the part of what the shelves gave beyond it that they gave in
+/// place of the works' make the merchants turned away (docs/rules/prices.md,
+/// "A stock sold down is not a shortage").
 ///
 /// `given` is what the shelves gave to the buyers the flow term hears (the
 /// town's own, and under `exports_ask` the merchants who carried it out:
-/// [`asked`] of what was sold), `stock` what is left at the month's end, and
-/// `target` the stock the merchants mean to hold (`tree::stock_target`; None
-/// for a good that is not stocked, which is left as it was). What the shelves
-/// gave beyond what arrived is the stock drawn down; of it, the part that came
-/// out of the surplus over the target (the stock before the draw, less the
-/// target) was on offer, and is counted as come to market. A draw on the
-/// working stock is still read as short, as before, so the term keeps
-/// damping where the shelves are near their target.
-pub fn offered(pp: &PriceParams, arriving: f64, given: f64, stock: f64, target: Option<f64>) -> f64 {
-    let Some(target) = target else { return arriving };
-    if !pp.flow_stock {
+/// [`asked`] of what was sold), and `turned` the share of the town's works'
+/// capacity for the good that the merchants' brake turned away this month
+/// ([`turned_away`]; nothing where no works makes it, or the brake did not
+/// bite). What the shelves gave beyond what arrived is the stock drawn down;
+/// that share of it was sold in place of what the works offered and were
+/// refused, and was on offer. Where the brake turned nobody away nothing is
+/// counted, and the term reads a draw on the shelves as short, as before:
+/// that is the damping it is there for, and the market of a good its makers
+/// are not offering (a pit that does not dig at the price) is short indeed.
+pub fn offered(pp: &PriceParams, arriving: f64, given: f64, turned: f64) -> f64 {
+    if !pp.flow_stock || !(turned > 0.0) {
         return arriving;
     }
-    let drawn = (given - arriving).max(0.0);
-    let surplus = (stock + drawn - target).max(0.0);
-    arriving + drawn.min(surplus)
+    arriving + (given - arriving).max(0.0) * turned.min(1.0)
+}
+
+/// Under `flow_stock`, town by good, the share of the works' capacity the
+/// merchants' brake turned away this month: their capacity times one less the
+/// take, over their capacity (`ft`, `out`, `cap` and `take` each works'). An
+/// empty table while the switch is off.
+pub fn turned_away(pp: &PriceParams, T: usize, G: usize, ft: &[usize], out: &[usize], cap: &[f64], take: &[f64]) -> crate::mat::Mat {
+    if !pp.flow_stock {
+        return crate::mat::Mat::zeros(0, G);
+    }
+    let mut all = crate::mat::Mat::zeros(T, G);
+    let mut off = crate::mat::Mat::zeros(T, G);
+    for i in 0..ft.len() {
+        all[(ft[i], out[i])] += cap[i];
+        off[(ft[i], out[i])] += cap[i] * (1.0 - take[i]);
+    }
+    for (o, a) in off.data.iter_mut().zip(&all.data) {
+        *o = if *a > 0.0 { *o / *a } else { 0.0 };
+    }
+    off
 }
 
 /// The least share of a works' capacity merchants go on taking in the worst

@@ -1,7 +1,7 @@
 //! A stock sold down is not a shortage (docs/rules/prices.md). Under
 //! `prices.flow_stock` the flow term of a town's price rule counts what the
-//! shelves gave out of a stock past what the merchants mean to hold as come to
-//! market, so a market selling from a long stock while its works stand idle is
+//! shelves gave in place of the works' make the merchants turned away as come
+//! to market, so a market selling from a long stock while its works stand idle is
 //! no longer read as short, and the glut lock (the anchor climbing to its
 //! ceiling while the merchants refuse the works) does not form. The switch is
 //! off under the game's rules; with it off tests/golden_game.rs holds that
@@ -26,21 +26,22 @@ fn off_by_default_and_not_written_while_off() {
 }
 
 #[test]
-fn what_is_offered_counts_only_a_surplus_drawn_down() {
+fn what_is_offered_counts_the_draw_in_place_of_what_the_brake_turned_away() {
     let mut p = prices::PriceParams::game();
     // off: what arrived, whatever the shelves gave
-    assert_eq!(prices::offered(&p, 0.0, 10.0, 300.0, Some(20.0)), 0.0);
+    assert_eq!(prices::offered(&p, 0.0, 10.0, 1.0), 0.0);
     p.flow_stock = true;
-    // a long stock, nothing made: all that was sold came out of the surplus
-    assert_eq!(prices::offered(&p, 0.0, 10.0, 300.0, Some(20.0)), 10.0);
-    // a stock at its target: a draw on the working stock is still short
-    assert_eq!(prices::offered(&p, 4.0, 10.0, 14.0, Some(20.0)), 4.0);
-    // a stock that crosses its target in the month: only the part above it
-    assert_eq!(prices::offered(&p, 0.0, 10.0, 15.0, Some(20.0)), 5.0);
+    // the works all turned away, nothing made: all that was sold was on offer
+    assert_eq!(prices::offered(&p, 0.0, 10.0, 1.0), 10.0);
+    // nobody turned away (or no works makes it): a draw on the shelves is still short
+    assert_eq!(prices::offered(&p, 4.0, 10.0, 0.0), 4.0);
+    // half the capacity turned away: half the draw
+    assert_eq!(prices::offered(&p, 4.0, 10.0, 0.5), 7.0);
     // more arrived than was sold: as before
-    assert_eq!(prices::offered(&p, 12.0, 10.0, 300.0, Some(20.0)), 12.0);
-    // a good that is not stocked: as before
-    assert_eq!(prices::offered(&p, 0.0, 10.0, 300.0, None), 0.0);
+    assert_eq!(prices::offered(&p, 12.0, 10.0, 1.0), 12.0);
+    // the share turned away, by capacity: town 0 good 1 half its 4 turned away, town 1 none
+    let t = prices::turned_away(&p, 2, 2, &[0, 0, 1], &[1, 1, 1], &[1.0, 3.0, 5.0], &[1.0, 1.0 / 3.0, 1.0]);
+    assert!((t[(0, 1)] - 0.5).abs() < 1e-12 && t[(1, 1)] == 0.0 && t[(0, 0)] == 0.0);
 }
 
 /// The landfall colony of area 7 in 1752, with its bricks put
