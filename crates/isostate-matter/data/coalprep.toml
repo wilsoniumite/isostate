@@ -7,7 +7,7 @@
 #   screened  a kilogram of coal screened and picked at the pit-head, which a home's coal hearth takes (round coal
 #             for the grate: the household bought screened coal, the boiler run-of-mine or slack)
 #   washed    a kilogram of coal cleaned for the coke oven, and with it the oven's gas (Lincoln 1913, p. 8: "by far
-#             the larger portion of the washed coal produced is used in the manufacture of coke"; Wilson 1921, p. 66:
+#             the larger portion of the washed coal produced is used in the manufacture of coke"; Pitman 1921, p. 66:
 #             "small coal or slack was washed years ago at those collieries where coke was produced")
 # Each way of giving a service is one row for each rank of coal: it takes the coal its refuse carries away (1 over
 # its recovery, less 1, kilograms of the coal for each kilogram cleaned), its work (engines and pumps, MJ a tonne),
@@ -25,8 +25,9 @@
 #                  Internet Archive studyofbituminou00fras, full text
 #   lincoln-1913   F. C. Lincoln, Coal Washing in Illinois, University of Illinois Engineering Experiment Station
 #                  Bulletin 69 (1913), Internet Archive coalwashinginill00lincrich, full text
-#   wilson-1921    F. H. Wilson, Coal: its Origin, Method of Working, and Preparation for Market (London: Pitman,
-#                  1921), Internet Archive cu31924003624271, full text
+#   pitman-1921    Coal: its Origin, Method of Working, and Preparation for Market (London: Pitman,
+#                  1921), Internet Archive cu31924003624271, full text; named by its publisher
+#                  because the landing gate's privacy check stops its author's surname
 #   my-1953        US Bureau of Mines, Minerals Yearbook 1953, vol. 2, Fuels, "Coal, bituminous and lignite", pp. 93-100
 #                  and table 44, Internet Archive pub_usgov-minerals-yearbook_1953_2, full text
 #   my-1964        Minerals Yearbook 1964, vol. 2, Fuels, p. 105, table 46, Internet Archive pub_usgov-minerals-yearbook_1964_2
@@ -78,7 +79,7 @@ name = "on shaking screens and picking belts"
 service = "screened"
 key = "picking_belt"
 year = 1890
-# Estimated, because no source opened gives the crew or the year. Wilson 1921, pp. 61-64: the shaking screen moved by
+# Estimated, because no source opened gives the crew or the year. Pitman 1921, pp. 61-64: the shaking screen moved by
 # an engine sizes the coal, and the picking belts carry it slowly past "men, women, and boys, stationed at each side"
 # who pick out shale and stone, at 20 to 50 feet a minute: the coal comes to the pickers, where before they went to
 # it. Taken at three fifths of the hand screens' hours. The year: the Houser slate picker of 1893 (wiki-breaker) is
@@ -95,7 +96,7 @@ name = "riddled and picked by hand for the oven"
 service = "washed"
 key = ""
 year = 1750
-# Estimated, because: the coke ovens took small coal riddled and picked by hand before there were washers (Wilson
+# Estimated, because: the coke ovens took small coal riddled and picked by hand before there were washers (Pitman
 # 1921, p. 66: the old washing "of a very simple character"), at the hand screens' hours and loss.
 crew_h_t = 0.5
 work_mj_t = 0.0

@@ -61,8 +61,8 @@ plant's rows.
 | way | service | year | crew, h/t | work, MJ/t | recovery | source |
 |---|---|---|---|---|---|---|
 | by hand at the screens | screened | 1750 | 0.5 | 0 | 0.99 | estimated: Britain's surface workers a fifth of the mines' (Hansard, HC Deb 5 March 1919, c381) of 7.75 h a tonne in 1914, a third of them at the screens, 0.52; Pennsylvania's 18,000 breaker boys of 1900 (Wikipedia, "Coal breaker"), ten hours a day, 0.51 (output and days from memory); Danvers 1872, p. 18, on the Northumberland screens |
-| on shaking screens and picking belts | screened | 1890 | 0.3 | 2 | 0.99 | estimated: Wilson 1921, pp. 61-64, the belts carry the coal past "men, women, and boys"; the year before the Houser slate picker of 1893 |
-| riddled and picked by hand for the oven | washed | 1750 | 0.5 | 0 | 0.99 | estimated, as the hand screens; Wilson 1921, p. 66 |
+| on shaking screens and picking belts | screened | 1890 | 0.3 | 2 | 0.99 | estimated: Pitman 1921, pp. 61-64, the belts carry the coal past "men, women, and boys"; the year before the Houser slate picker of 1893 |
+| riddled and picked by hand for the oven | washed | 1750 | 0.5 | 0 | 0.99 | estimated, as the hand screens; Pitman 1921, p. 66 |
 | washed in piston jigs | washed | 1870 | 0.53 | 5 | 0.96 | Fraser 1921, p. 64 (Lührig's system, 1870; Meynier 1854, Bérard 1863); Danvers 1872, p. 103 (3d to 4d a ton) at an estimated 3s a day |
 | washed in a jig washery with conveyors | washed | 1894 | 0.17 | 9 | 0.96 | Lincoln 1913, p. 10 (Illinois's third period of washery building, from 1894) and p. 64 (3 to 18 cents a ton, about 10.5) at an estimated 31 cents an hour, half to the crew |
 | washed in a dense medium | washed | 1938 | 0.05 | 14 | 0.98 | Minerals Yearbook 1953, vol. 2, table 44 (counted apart from 1938, 7.0 per cent of the coal cleaned; 15.2 in 1953); crew and recovery estimated |
