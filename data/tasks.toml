@@ -162,6 +162,30 @@ names = ["carting"]
 tasks = [0.70, 0.20, 0.0, 0.10, 0.0]
 
 # ----------------------------------------------------------------------------------------------------
+# Whole tasks (`tasks.whole`, docs/rules/tasks.md, "Whole tasks"; docs/designs/pit-machines.md, "Letting a
+# whole task go to machines", form A). Read only while that switch is on. Where a machine takes the hauling,
+# some of the tending, clerking and judging that served the hauling goes with it: the putters' minding, the
+# deputies' watch over a face of hand-getters. Each `[[whole]]` line names places (land sectors, "carting", or
+# methods by name) and gives each class a `theta` (haul, tend, clerk, judge, presence): where hauling machines
+# hold a part H of the hauling, the class's share of an hour of the place's work is `share * (1 - theta * H)`.
+# The hands so freed are charged to the hauling machines at the worth of the hauling tasks they served, so
+# that nothing is free. Hauling's own theta is always 0 (its tasks go one for one), and so is presence's (no
+# machine may take it). A place with no line has every theta 0: not read.
+#
+# The collieries (docs/designs/pit-machines.md, "theta for each of the pit's tasks"): of each class's hands a
+# unit of coal, the share that went from 1950 to 1973 over haul's own (0.453), put together from Britain's
+# groups of December 1949 (HC Deb 5 March 1951, c14W) and the face's and the underground's output a man-shift
+# of 1951 and 1973 (HC Deb 30 July 1952; HC Deb 25 October 1973; HC Deb 26 February 1975), without the overall
+# output a man-shift, which is the ruler: tend 0.37 / 0.453 = 0.81 and judge 0.23 / 0.453 = 0.51. Clerk 0
+# (not read), presence 0 (by law: Mines and Quarries Act 1954, s. 12). Fair in the groups, weak in the split
+# inside them, and upper bounds: the pits' growth and the closures of 1957 to 1983 are in them too, so judge's
+# may be half of 0.51 or less. Read against the colliery's own line, and carried whichever line the
+# collieries read.
+[[whole]]
+names = ["coalmine"]
+theta = [0.0, 0.81, 0.0, 0.51, 0.0]
+
+# ----------------------------------------------------------------------------------------------------
 # Machines for tasks. Each `[[use]]` is one machine:
 #   class           the class it works in; it may hold the tasks from `from` to `reach` of it
 #   on              where it is used: "works", the land's sectors it reaches by name, and "carting", the
