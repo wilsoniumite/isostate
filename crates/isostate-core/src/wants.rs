@@ -725,6 +725,16 @@ pub struct Seen<'a> {
 
 /// The month noted for the facts: room, rent, stone by buyer, house material
 /// and food (nothing unless `watched`; read by nothing in the run).
+/// What a line of the ledger got of good `g`, summed over its rows (its
+/// columns of `g` found first, so a wide line costs a column, not a sweep).
+fn got_of(l: &crate::ledger::Line, g: usize) -> f64 {
+    let mut sum = 0.0;
+    for j in (0..l.got.cols).filter(|&j| l.good(j) == g) {
+        sum += (0..l.got.rows).map(|r| l.got[(r, j)]).sum::<f64>();
+    }
+    sum
+}
+
 pub fn note_month(st: &mut State, C: &Content, P: &Params, s: &Seen) {
     use crate::ledger::{Buyer, Trade};
     if !watched(P) {
@@ -767,13 +777,7 @@ pub fn note_month(st: &mut State, C: &Content, P: &Params, s: &Seen) {
         }
         for k in [(Buyer::WorksOrders, Trade::Plant), (Buyer::WorksTasks, Trade::Plant)] {
             if let Some(l) = s.ledger.line(k) {
-                for r in 0..l.got.rows {
-                    for j in 0..l.got.cols {
-                        if l.good(j) == g {
-                            works_stone += l.got[(r, j)];
-                        }
-                    }
-                }
+                works_stone += got_of(l, g);
             }
         }
         for k in [
@@ -788,13 +792,7 @@ pub fn note_month(st: &mut State, C: &Content, P: &Params, s: &Seen) {
             (Buyer::Houses, Trade::Plant),
         ] {
             if let Some(l) = s.ledger.line(k) {
-                for r in 0..l.got.rows {
-                    for j in 0..l.got.cols {
-                        if l.good(j) == g {
-                            stone_others += l.got[(r, j)];
-                        }
-                    }
-                }
+                stone_others += got_of(l, g);
             }
         }
     }
