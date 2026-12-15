@@ -5,13 +5,17 @@ usage: python crates/isostate-core/run_tests.py [--release | --profile NAME] [--
 
 `cargo test -p isostate-core` builds seven test programs (the library's own tests, the command's,
 tests/all.rs, which gathers nearly every file of tests/ into one, and the four kept apart that the crate's
-Cargo.toml names: golden_game, globeland, planet_hand and lists), and the examples to see that they
-compile, and runs them one after another, then the doc tests. (Until 15 December 2026 each file of tests/
-was a program of its own, ninety-nine in all, each linked on its own.) Most of its wall time is spent on the three or four longest programs while the machine's
-other cores stand idle. This builds the same programs with cargo in the same way and runs them all at the
-same time, each in the package's folder as cargo runs it, with the doc tests beside them. It ends with a
-non-zero exit code if the build failed, or if any program failed, would not start or ran past its time
-limit. Nothing is left out and nothing is added: the same tests run, and must pass, as under cargo test.
+Cargo.toml names: golden_game, globeland, planet_hand and lists) and the examples, to see that they
+compile, and runs the programs one after another, then the doc tests. (Until 15 December 2026 each file
+of tests/ was a program of its own, ninety-nine in all, each linked on its own.) Most of its wall time is
+spent on the three or four longest tests while the machine's other cores stand idle. This builds the same
+programs with cargo in the same way and runs them all at the same time, each in the package's folder as
+cargo runs it, with the doc tests beside them. The examples, which are not tests, it checks and does not
+build (`cargo check --examples`: an example that no longer compiles fails here as it fails there, and
+none of the ninety-six is given code or linked, which was four fifths of the build's processor time after
+a change to the core). It ends with a non-zero exit code if the build or the check failed, or if any
+program failed, would not start or ran past its time limit. Nothing is left out and nothing is added: the
+same tests run, and must pass, as under cargo test.
 
 The profile is the dev one unless `--release` is given. The dev profile optimises the core as the release
 one does (Cargo.toml) and adds debug assertions and overflow checks, so it checks more, not less; the two
@@ -20,7 +24,7 @@ golden tests give the same hashes under both. Its build is also the one the view
 working loop's, is the quickest to build again after a change to the core).
 
 `--quick` leaves out the slowest tests, those named in QUICK_SKIPS below, so that the rest run in about
-half a minute, and builds no examples (half the programs to link): for a builder while working
+half a minute, and does not check the examples: for a builder while working
 (`--profile work --quick`: a change, its build and these tests in under a minute). The whole set is run
 once before a piece is handed over, and the gate runs it all. `--slowest N` lists, at the end, the N tests that took longest and their seconds
 (each program's tests are timed by the test harness's own clock, with every program running at once).
@@ -419,13 +423,18 @@ def main(argv):
     timed = ["-Zunstable-options", "--report-time"] if slowest else []
     profile = ["--release"] if release else (["--profile", profile_name] if profile_name else [])
     t0 = time.time()
-    # 1. the build, as cargo test does it (the examples are built too, so that one that no longer
-    # compiles fails here as it fails there); cargo's own messages go to the terminal
-    build = ["cargo", "test", "-p", "isostate-core", "--no-run", "--message-format=json-render-diagnostics"] + profile
-    if quick:
-        # the library, the command and tests/, without the examples (--tests: every target that is tested)
-        build.append("--tests")
+    # 1. the build, as cargo test does it, of the library, the command and the programs of tests/
+    # (--tests: every target that is tested); cargo's own messages go to the terminal
+    build = ["cargo", "test", "-p", "isostate-core", "--no-run", "--tests", "--message-format=json-render-diagnostics"] + profile
     proc = subprocess.run(build, cwd=HERE, stdout=subprocess.PIPE, text=True, errors="replace")
+    if proc.returncode == 0 and not quick:
+        # the examples, which cargo test would build too so that one that no longer compiles fails:
+        # checked, which finds the same faults without making or linking ninety-six programs
+        check = ["cargo", "check", "-p", "isostate-core", "--examples"] + profile
+        checked = subprocess.run(check, cwd=HERE)
+        if checked.returncode != 0:
+            print("tests: the examples do not compile (%s), so nothing was run" % " ".join(check), file=sys.stderr)
+            return checked.returncode
     programs = []
     for line in proc.stdout.splitlines():
         try:
