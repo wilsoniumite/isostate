@@ -832,10 +832,16 @@ life weighted by each use's plant was tried and left out: it moved more of the g
 
 **What it moves.** Under `tasks.rungs` (arm (d), the same sixteen runs) no run slumps, and the sweep took 139
 seconds against 169 to 210 for the arms above (time on the clock, on a shared machine: read loosely). Under the game's rules the mends act only
-after 1900: on the eight areas to 2050 not one of the 429 facts of 1850 and 1900 differs from main's, the growth
-after 1900 is 1.51 per cent a year (1.09 to 1.79) against main's 1.51 (1.10 to 1.79), and 2050 over 1970 is 1.44
-against 1.43. The game's golden hashes moved from 1901 on, on both starts: at landfall by the plant's life alone, on
-the settled island by `above_top` (where office machines, once office computing is cheaper, were the same case).
+after 1900: on the eight areas to 2050 not one of the 429 facts of 1850 and 1900 differs from main's, and the
+standing check is 12 of 12 inside. The real wage grows 1.53 per cent a year from 1900 to 1970 (1.19 to 1.77 by
+area), as on main, and 2050 over 1970 is 1.46 (1.25 to 1.97) against main's 1.46 (1.27 to 1.97). The colony's check
+meets 12 of 24 at landfall against main's 13: two islands of eight (1 and 8) have one year with hunger after 1900,
+where main has none at landfall; over the sixteen colony runs and the eight areas together the years with hunger
+after 1900 fall from 8 to 5, all single years or short runs on one island. The game's golden hashes moved from 1901
+on, on both starts: at landfall by the plant's life alone, on the settled island by `above_top` (where office
+machines, once office computing is cheaper, were the same case). One test reading one history moved with them:
+the plain-against-quick courses test is played on island 7 to 1966, island 6 laying no trunk link at the prices
+either side by 2000.
 
 ## Letting a whole task go to machines
 
