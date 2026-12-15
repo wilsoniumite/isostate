@@ -512,6 +512,8 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, year: i64
     crate::roads::yearly(st, C, P, year, warm);
     // crossings (docs/rules/crossings.md): the year's traffic over water, and the bridges it pays for
     crate::crossings::yearly(st, C, P, year, warm);
+    // ports (docs/rules/ports.md): the year's weight through the shore, and the berths it pays for
+    crate::ports::yearly(st, C, P, year, warm);
     // highways (docs/rules/highways.md): the year's through traffic, and the state's ways that pay
     crate::highways::yearly(st, C, P, year, warm);
     // canals (docs/rules/canals.md): what the year's goods put on the water, on the
@@ -769,6 +771,8 @@ pub fn run_month(sim: &mut Sim, month: usize) -> Result<(), String> {
     crate::roads::month(st, C, P, sim.year as f64 + (month as f64 + 0.5) / 12.0, events);
     // crossings (docs/rules/crossings.md): bridges that are built open
     crate::crossings::month(st, C, P, sim.year as f64 + (month as f64 + 0.5) / 12.0, events);
+    // ports (docs/rules/ports.md): berths that are built open
+    crate::ports::month(st, C, P, sim.year as f64 + (month as f64 + 0.5) / 12.0, events);
     // highways (docs/rules/highways.md): the treasury pays its works, and finished ones open
     crate::highways::month(st, C, P, sim.year as f64 + (month as f64 + 0.5) / 12.0, events);
     // by month (src/by_month.rs): the works whose month it is are reviewed on their own twelve months

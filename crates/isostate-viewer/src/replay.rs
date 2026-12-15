@@ -229,6 +229,12 @@ pub struct Header {
     /// did not keep them, whose roads are bridged wherever they cross a river.
     #[serde(default)]
     pub crossings: Vec<CrossLink>,
+    /// ports (the core's docs/rules/ports.md): every berth that stands as the
+    /// run ended (a live game's as its last year ended), with the year it was
+    /// built (none for one that stood in the first recorded year). Empty for a
+    /// run played without the rule.
+    #[serde(default)]
+    pub ports: Vec<isostate_core::ports::PortOut>,
     /// the content's techs, by name, in the order of `town_know`'s last
     /// dimension (a run that lists none has its towns' knowledge unread)
     #[serde(default)]

@@ -498,6 +498,8 @@ macro_rules! state_parts {
                 tasks: Default::default(),
                 // crossings (docs/rules/crossings.md): carried across as the roads are
                 xs: Default::default(),
+                // ports (docs/rules/ports.md): carried across as the roads are
+                ports: Default::default(),
                 // the land uses' numbers (land::Uses): made from the content, carried across as the roads are
                 uses: Default::default(),
                 // ground (docs/rules/ground.md): carried across as the roads are
@@ -658,6 +660,7 @@ fn get_sim(bytes: &[u8], rules: Rules, seed: u64, families: usize, carry: &State
     st.owners = carry.owners.clone();
     st.tasks = carry.tasks.clone();
     st.xs = carry.xs.clone();
+    st.ports = carry.ports.clone();
     st.uses = carry.uses.clone();
     st.ground = carry.ground.clone();
     st.linked = carry.linked.clone();

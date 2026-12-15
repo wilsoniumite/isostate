@@ -287,13 +287,20 @@ what going round by a cell of land beside both already cost. With it,
 `BEACH_COST` is unused while the switch is on; once the switch is on in the
 game, it can go.
 
-**Built quays** are not built. From the sources, a quay matters by the
-ships it lets in and the time it saves, not by its charge a ton. A built
-quay would be a work a town or a trust pays for where a shore's traffic is
-heavy, as a canal's wharf or a station is; it would leave the 24.1d as it
-is and let the coasting trade's rate a ton-mile fall for the loads that
-start there, as bigger ships did. That needs a source for the rate by a
-ship's size, which has not been read.
+**Built quays** are built since 15 December 2026, behind their own switch,
+`ports.enabled`, off in the game's rules and on in the experimental ones
+([ports.md](ports.md)). Under it the town's harbour that nobody built goes:
+every shore cell, a town's own included, is a landing unless a work stands
+there, and the edge between a cell and the water costs what its berth
+charges in the year, the handling with its dues and the ship's time there,
+read from `data/ports.toml`. A quay, later a dock and from 1966 a terminal,
+is a road works a town's harbour trust puts in hand where its trade pays for
+it by the bridges' test. As this page said before, a quay matters by the
+ships it lets in and the time it saves: the landing's charge stays 24.1d with
+three days of a small ship's time on it, and a built berth's falls as cranes
+come and larger ships use it. The sea's ton-mile stays the coasting trade's
+of 1830: on this region the ends are most of a voyage's cost (ports.md, "The
+voyage table"). With the switch off nothing here changes.
 
 **Sources read directly** for this part: the House of Lords' minutes of
 evidence on the coal trade, 1, 6, 13 and 27 March 1830 (on British History

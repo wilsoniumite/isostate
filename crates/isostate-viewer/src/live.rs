@@ -131,6 +131,8 @@ pub struct TakenBack {
     pub kept: Vec<Option<bool>>,
     /// every way over water as it stood, which each year sends whole
     pub crossings: Vec<replay::CrossLink>,
+    /// every berth as it stood (the core's ports), which each year sends whole
+    pub ports: Vec<iso::ports::PortOut>,
     /// the monthly series of the months played of the year in progress, as
     /// they were sent (each with its place in the run): the year's end, now
     /// forgotten, wrote the books' figure for the whole year over them
@@ -163,6 +165,8 @@ impl TakenBack {
             // (as the last year's end sent them: a bridge finished in the months of the year in progress
             // is told with that year's end)
             crossings: crossings.iter().map(|l| replay::CrossLink { a: l.a, b: l.b, bridged: l.bridged.filter(|&y| y <= back.game.last_year()), ferry: l.ferry }).collect(),
+            // (a berth finished in the months of the year in progress is told with that year's end)
+            ports: if iso::ports::active(&s.params) { iso::ports::ports_out(&s.st).into_iter().filter(|p| p.built.is_none_or(|y| y <= back.game.last_year())).collect() } else { Vec::new() },
             series: (s.t.saturating_sub(back.game.month)..s.t).map(|t| (t, iso::live::month_series(&s.st, t))).collect(),
             families: (0..s.st.families.len()).filter_map(|k| iso::family_report(&s.st, &s.content, &s.params, k).ok()).collect(),
             family: family_now(&back.game),
@@ -1815,6 +1819,8 @@ fn shell(stat: &LiveStatic, content: &iso::content::Content, seed: u64) -> Repla
         land: None,
         // (crossings: each year brings them, `take_year`)
         crossings: Vec::new(),
+        // (ports: each year brings them, `take_year`)
+        ports: Vec::new(),
         techs: stat.techs.iter().map(|t| replay::TechName { name: t.name.clone() }).collect(),
     };
     let series_len = ny * 12;
@@ -2238,6 +2244,10 @@ pub fn apply_year(r: &mut Replay, y: &LiveYear) {
     // year ends, with the year of each bridge, which serves every year before it too
     if !y.crossings.is_empty() {
         r.header.crossings = y.crossings.iter().map(|l| replay::CrossLink { a: l.a, b: l.b, bridged: l.bridged, ferry: l.ferry }).collect();
+    }
+    // ports (the core's docs/rules/ports.md): every berth as the year ends
+    if !y.ports.is_empty() {
+        r.header.ports = y.ports.clone();
     }
     if !y.cell_owner.is_empty() {
         if r.owner.is_empty() {

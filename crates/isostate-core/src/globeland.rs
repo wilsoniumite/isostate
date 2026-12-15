@@ -926,6 +926,7 @@ fn make_in_turn(seed: u64, s: &Settings, at: Option<(f64, f64)>, turn: &Turn, pl
                 *h = None;
             }
             isostate_globe::progress::say("the plates");
+            MADE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             let p = isostate_globe::make(seed, s);
             turn.touch();
             isostate_globe::progress::say("the rivers' wear");
@@ -976,7 +977,8 @@ pub fn keep_region(seed: u64, g: &GlobeParams, p: &isostate_globe::Planet, w: &W
 // ------------------------------------------------------------------ the planet in hand
 
 static HOLDING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-type Whole = std::sync::Arc<(isostate_globe::Planet, Worn)>;
+/// A planet made and worn, as it is held in hand.
+pub type Whole = std::sync::Arc<(isostate_globe::Planet, Worn)>;
 static IN_HAND: Mutex<Option<(String, Whole)>> = Mutex::new(None);
 
 /// Keep the last planet made in hand, worn, from now on (the start page turns
@@ -1004,6 +1006,38 @@ fn in_hand(name: &str) -> Option<Whole> {
 /// so that any region of it is laid flat at once (`hold_planets`).
 pub fn planet_in_hand(seed: u64, g: &GlobeParams) -> bool {
     planet_name(seed, g).is_ok_and(|n| in_hand(&n).is_some())
+}
+
+/// The planet of island `seed` under the knobs `g`, made and worn, where it is
+/// in hand: the planet's own view, opened on the start page, draws the page's
+/// planet and does not make it a second time.
+pub fn whole_in_hand(seed: u64, g: &GlobeParams) -> Option<Whole> {
+    in_hand(&planet_name(seed, g).ok()?)
+}
+
+/// Hold a planet made elsewhere (the planet's own view makes one with its
+/// film) as the planet of island `seed` under the knobs `g`, where holding is
+/// on (`hold_planets`), in place of any other: the page's map, Make planet and
+/// Begin then lay its regions flat from it, and make nothing.
+pub fn give_to_hand(seed: u64, g: &GlobeParams, whole: Whole) {
+    if let Ok(name) = planet_name(seed, g) {
+        hold(name, whole);
+    }
+}
+
+/// One planet made at a time in a program: whoever makes one outside `area`
+/// (the planet's own view) holds this while it does, so that a second ask
+/// for the same planet waits and finds it in hand.
+pub fn making_turn() -> std::sync::MutexGuard<'static, ()> {
+    MAKING.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+static MADE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// How many planets this program has made here (`make_in_turn`), for a
+/// measure that a planet is made once.
+pub fn planets_made() -> usize {
+    MADE.load(std::sync::atomic::Ordering::Relaxed)
 }
 
 /// Whether any region of this planet is kept on disk, or carried, or the
