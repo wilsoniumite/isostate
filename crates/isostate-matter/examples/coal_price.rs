@@ -4,8 +4,9 @@
 //!   cargo run --profile work -p isostate-matter --example coal_price -- [--on tasks,plant,...] [--set p.NAME=V ...]
 //!       [--land FILE] [--out DIR] [--tag T] [--rows]
 //!
-//! `--on` takes the route's switches by name (hand, tasks, plant, carting, back, reach, drilling, farms, warmth), `all`
-//! for the eight of matter-mended (tasks, plant, carting, back, reach, drilling, farms, warmth) or `none`. It prints, for
+//! `--on` takes the route's switches by name (hand, tasks, plant, carting, back, reach, drilling, farms, warmth, coalprep), `all`
+//! for the eight of matter-mended (tasks, plant, carting, back, reach, drilling, farms, warmth), alone or with others
+//! (`all,coalprep`), or `none`. It prints, for
 //! every decade:
 //! - at the pit: bituminous coal as mined (`rulers::coal_good`), the chosen row's own hours a tonne (labour and plant
 //!   hours, the measure the rulers compare), its labour by class (haul, tend, clerk, judge, presence) as the hand split
@@ -13,7 +14,8 @@
 //!   each input at its price, the site's rent;
 //! - at the furnace: the coal the furnaces burn (the mineral, dry and ash-free, after crushing and washing), its price
 //!   a tonne and a GJ and the parts of it, and the cheapest heat at 200 C and at 1,200 C from that coal, h a GJ of heat;
-//! - coal's share of energy as history counts it, and energy a head.
+//! - coal's, oil's and gas's shares of energy as history counts it, and energy a head; and under `p.era.coalprep` the
+//!   shares of the coal made that are washed and screened, and the way that washes it (docs/designs/matter-coal-prep.md).
 //! With `--out DIR` it writes coal-<tag>.csv, one line a decade, for the ablation's table (tools/coal_ablation.py).
 //! `--rows` prints the chosen rows in full at 1750, 1850, 1900, 1950 and 2000.
 
@@ -81,6 +83,25 @@ fn heat_from(m: &Menu, v: &Solve, fuel: usize, band: u32) -> Option<(f64, String
     best
 }
 
+/// Under `p.era.coalprep`: of the bituminous coal made, the share washed for the coke oven and the share screened (the
+/// services' kilograms over the coal's), the way the washed coal's price is set by, and its own hours a tonne (crew and
+/// plant hours). Noughts and "-" with the switch off.
+fn prep(m: &Menu, v: &Solve, fuel: usize) -> (f64, f64, String, f64) {
+    let (wsh, scr) = (m.good("prod:coal:washed:bituminous coal"), m.good("prod:coal:screened:bituminous coal"));
+    let made: f64 = m.rows.iter().zip(&v.x).filter(|(r, _)| r.out_of(fuel) > 0.0).map(|(r, x)| r.out_of(fuel) * x).sum();
+    let of = |g: Option<usize>| -> f64 {
+        let Some(g) = g else { return 0.0 };
+        let q: f64 = m.rows.iter().zip(&v.x).filter(|(r, _)| r.out_of(g) > 0.0).map(|(r, x)| r.out_of(g) * x).sum();
+        if made > 0.0 { q / made } else { f64::NAN }
+    };
+    let (mut way, mut h) = ("-".to_string(), f64::NAN);
+    if let Some(r) = wsh.and_then(|g| v.p.best[g]) {
+        way = m.rows[r].name.clone();
+        h = m.rows[r].hours() / m.rows[r].out_of(m.rows[r].main) * 1000.0;
+    }
+    (of(wsh), of(scr), way, h)
+}
+
 fn main() {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     let land: Option<Land> = take(&mut args, "--land").map(|f| Land::from_bytes(&std::fs::read(&f).unwrap_or_else(|e| panic!("{f}: {e}"))).expect("not a land"));
@@ -97,11 +118,8 @@ fn main() {
     if !rest.is_empty() {
         panic!("not understood: {rest:?}");
     }
-    let names: Vec<&str> = match on.as_str() {
-        "none" => vec![],
-        "all" => ALL.to_vec(),
-        x => x.split(',').collect(),
-    };
+    // `all` may stand with other switches (`all,coalprep`)
+    let names: Vec<&str> = if on == "none" { vec![] } else { on.split(',').flat_map(|x| if x == "all" { ALL.to_vec() } else { vec![x] }).collect() };
     for k in &names {
         s.set(&format!("era.{k}"), 1.0).unwrap_or_else(|e| panic!("{e}"));
     }
@@ -120,7 +138,7 @@ fn main() {
 
     let of = kinds::of_menu(&e.m, &e.d, &e.pr);
     let mut carry = Carry::default();
-    let mut csv = String::from("year,row_h_t,row_labour_h_t,row_plant_h_t,haul_h_t,tend_h_t,clerk_h_t,judge_h_t,presence_h_t,ore_price_h_t,ore_h_gj,ore_in_h_t,ore_rent_h_t,fuel_price_h_t,fuel_h_gj,heat200_h_gj,heat1200_h_gj,coal_share_hist,energy_hist_gj,ore_row,fuel_row\n");
+    let mut csv = String::from("year,row_h_t,row_labour_h_t,row_plant_h_t,haul_h_t,tend_h_t,clerk_h_t,judge_h_t,presence_h_t,ore_price_h_t,ore_h_gj,ore_in_h_t,ore_rent_h_t,fuel_price_h_t,fuel_h_gj,heat200_h_gj,heat1200_h_gj,coal_share_hist,energy_hist_gj,ore_row,fuel_row,oil_share_hist,gas_share_hist,washed_share,screened_share,washed_way,washed_h_t\n");
     for (j, v) in solves.iter().enumerate() {
         let y = v.year;
         let cap = history::capability_with(y, &e.top, &o.era);
@@ -162,12 +180,15 @@ fn main() {
             fuel_row = ym.rows[r].name.clone();
             fuel_parts = parts(&ym, &v.p.p, &v.rent, r, fuel);
         }
+        let (washed, screened, wway, wh) = prep(&ym, v, fuel);
         let h200 = heat_from(&ym, v, fuel, 200);
         let h1200 = heat_from(&ym, v, fuel, 1200);
         let f = |x: f64| if x.is_finite() { format!("{x:.4}") } else { "-".into() };
         println!("  {y}: pit row {} h/t (labour {} plant {}) price {} h/t = {} h/GJ; furnace coal {} h/t = {} h/GJ; heat 200 C {} h/GJ, 1200 C {} h/GJ; coal share {:.3}, {:.2} GJ a head",
             f(row_h), f(lab), f(pl), f(chain), f(chain / hv_ore), f(fp), f(fp / hv_fuel), f(h200.as_ref().map(|x| x.0).unwrap_or(f64::NAN)), f(h1200.as_ref().map(|x| x.0).unwrap_or(f64::NAN)),
             me.get("coal_share_hist").unwrap_or(f64::NAN), me.get("energy_hist_gj").unwrap_or(f64::NAN));
+        println!("      shares as history counts them: coal {:.3} oil {:.3} gas {:.3}; of the coal made: washed {:.3}, screened {:.3}; washed by {wway} ({} h/t)",
+            me.get("coal_share_hist").unwrap_or(f64::NAN), me.get("oil_share_hist").unwrap_or(f64::NAN), me.get("gas_share_hist").unwrap_or(f64::NAN), washed, screened, f(wh));
         if split[0].is_finite() {
             println!("      the pit row's hand split, h/t: haul {:.3} tend {:.3} clerk {:.3} judge {:.3} presence {:.3}", split[0], split[1], split[2], split[3], split[4]);
         }
@@ -222,9 +243,10 @@ fn main() {
                 }
             }
         }
-        let _ = writeln!(csv, "{y},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},\"{}\",\"{}\"", row_h, lab, pl, split[0], split[1], split[2], split[3], split[4], chain, chain / hv_ore, ins, rent, fp,
+        let _ = writeln!(csv, "{y},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},\"{}\",\"{}\",{},{},{},{},\"{}\",{}", row_h, lab, pl, split[0], split[1], split[2], split[3], split[4], chain, chain / hv_ore, ins, rent, fp,
             fp / hv_fuel, h200.map(|x| x.0).unwrap_or(f64::NAN), h1200.map(|x| x.0).unwrap_or(f64::NAN), me.get("coal_share_hist").unwrap_or(f64::NAN),
-            me.get("energy_hist_gj").unwrap_or(f64::NAN), ore_row, fuel_row);
+            me.get("energy_hist_gj").unwrap_or(f64::NAN), ore_row, fuel_row, me.get("oil_share_hist").unwrap_or(f64::NAN), me.get("gas_share_hist").unwrap_or(f64::NAN),
+            washed, screened, wway, wh);
         carry.after_year(&cx, &ym, v);
     }
     let books = solves.iter().map(|v| v.books.0.max(v.books.1)).fold(0.0, f64::max);
