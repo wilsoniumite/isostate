@@ -11,7 +11,8 @@
 //!   goods with a life), `carting` (carting from the pit, pipelines), `back` (carriage's journey back),
 //!   `reach` (how deep a shaft and a well go in each era) and `drilling` (wells drilled by the methods of
 //!   their time); `warmth` (a home's hearths, warmth's level from the winter, firewood: warmth.rs, with
-//!   `warmth_end` for the ends of its estimates, and `warmth_air` for the heat lost in a room's air). And
+//!   `warmth_end` for the ends of its estimates, and `warmth_air` for the heat lost in a room's air); `coalprep` (coal's
+//!   own preparation: coalprep.rs). And
 //!   `r`, the rate of interest on plant, 0.06, the core's `rail_hurdle`: passed in here and written
 //!   nowhere else.
 //! - **`EraCtx`**, what every pass is given: the year (or the step), the capability, the world's data,
@@ -101,6 +102,9 @@ pub struct EraSettings {
     /// farm size and machines that come whole: tillage by each size of holding, by its horses, its own steam set
     /// or a contractor's (farms.rs); written at build time only
     pub farms: bool,
+    /// coal's own preparation: coal burnt as it comes from the pit, screened for a home's hearth and washed for the coke
+    /// oven by the ways of their time (coalprep.rs, data/coalprep.toml); written at build time only
+    pub coalprep: bool,
     /// the rate of interest on plant, a year: the core's `rail_hurdle` (crates/isostate-core/src/params.rs),
     /// passed in here and written nowhere else in matter (the core's other rate, `hurdle`, is 0.12)
     pub r: f64,
@@ -108,7 +112,7 @@ pub struct EraSettings {
 
 impl Default for EraSettings {
     fn default() -> EraSettings {
-        EraSettings { hand: false, tasks: false, plant: false, carting: false, back: false, reach: false, drilling: false, tending: false, rungs: false, warmth: false, warmth_end: 0.0, warmth_air: false, farms: false, r: 0.06 }
+        EraSettings { hand: false, tasks: false, plant: false, carting: false, back: false, reach: false, drilling: false, tending: false, rungs: false, warmth: false, warmth_end: 0.0, warmth_air: false, farms: false, coalprep: false, r: 0.06 }
     }
 }
 
@@ -146,6 +150,7 @@ impl EraSettings {
                 }
             }
             "farms" => self.farms = on,
+            "coalprep" => self.coalprep = on,
             "r" => self.r = v,
             _ => return Err(format!("no setting p.era.{name}")),
         }
@@ -170,12 +175,12 @@ impl EraSettings {
 
     /// Does `build` write anything?
     pub fn builds(&self) -> bool {
-        self.plant || self.carting || self.back || self.drilling || self.warmth || self.farms
+        self.plant || self.carting || self.back || self.drilling || self.warmth || self.farms || self.coalprep
     }
 
     /// The same switches for what is written at build time (a menu built with these serves a run with those).
     pub fn builds_as(&self, o: &EraSettings) -> bool {
-        self.plant == o.plant && self.carting == o.carting && self.back == o.back && self.drilling == o.drilling && self.farms == o.farms
+        self.plant == o.plant && self.carting == o.carting && self.back == o.back && self.drilling == o.drilling && self.farms == o.farms && self.coalprep == o.coalprep
             && self.warmth == o.warmth && (!self.warmth || (self.warmth_end == o.warmth_end && self.warmth_air == o.warmth_air))
     }
 
@@ -280,7 +285,8 @@ pub fn menu_at<'m>(m: &'m Menu, cx: &EraCtx) -> Cow<'m, Menu> {
     Cow::Owned(y)
 }
 
-/// The rows written at build time, each only when its switch is on: carting's, drilling's, warmth's, farms', then plant's.
+/// The rows written at build time, each only when its switch is on: carting's, drilling's, warmth's, farms', coal's
+/// preparation's, then plant's.
 /// Called once, at the end of `principles::extend`; stage 3's goods are written after it.
 pub fn build(c: &mut Ctx) {
     let s = c.s().era.clone();
@@ -299,6 +305,10 @@ pub fn build(c: &mut Ctx) {
     }
     if s.farms {
         crate::farms::build(c);
+    }
+    // coal's preparation after the hearths (it gives a home's coal hearth its screened coal) and before plant
+    if s.coalprep {
+        crate::coalprep::build(c);
     }
     if s.plant {
         crate::plant::build(c);

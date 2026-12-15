@@ -864,6 +864,7 @@ pub fn material_use(class: &str, key: &str) -> Option<&'static str> {
         "road" => "tar for roads",
         "invention" => "inventions' making",
         "way" if key == "prod:svc:laundry" => "soap for laundry",
+        "coal preparation" => "coal lost in the refuse of its preparation",
         _ => return None,
     })
 }

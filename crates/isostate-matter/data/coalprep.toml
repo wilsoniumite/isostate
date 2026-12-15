@@ -1,0 +1,174 @@
+# Coal's own preparation (docs/designs/matter-coal-prep.md), read by src/coalprep.rs. Asleep behind p.era.coalprep,
+# written at build time by era::build.
+#
+# Under the switch, coal leaves the pit as it comes (run-of-mine): the mineral the furnaces, the boilers and the
+# hearths burn is the ore's coal, its stone and ash thrown out (in the fire, in truth: matter's coal has no ash in
+# it, so the ash leaves where the coal is won). Two uses ask more of it, and buy it as a service beside the coal:
+#   screened  a kilogram of coal screened and picked at the pit-head, which a home's coal hearth takes (round coal
+#             for the grate: the household bought screened coal, the boiler run-of-mine or slack)
+#   washed    a kilogram of coal cleaned for the coke oven, and with it the oven's gas (Lincoln 1913, p. 8: "by far
+#             the larger portion of the washed coal produced is used in the manufacture of coke"; Pitman 1921, p. 66:
+#             "small coal or slack was washed years ago at those collieries where coke was produced")
+# Each way of giving a service is one row for each rank of coal: it takes the coal its refuse carries away (1 over
+# its recovery, less 1, kilograms of the coal for each kilogram cleaned), its work (engines and pumps, MJ a tonne),
+# its crew's hours a tonne, and plant hours at `plant_share` of the crew's. Its key is a key of capability::KEYS,
+# at the year written here (tests/coalprep.rs holds the two equal); no key means known from 1750.
+#
+# The crews' hours are a tonne of coal treated, by hand about the way's first years: no machine of the tasks rule
+# works on the dressing floor, so each way's hours are its own, and a later way comes as a new row. The kind
+# "coal preparation" (data/kinds.toml) is keyed: the hand pass keeps these hours and the tasks rule leaves them.
+#
+# Every number names its source and page, or says "estimated, because". Read in this sitting (15 December 2026):
+#   danvers-1872   F. C. Danvers, On Coal, with Reference to its Screening, Transport, &c. (London, 1872), Internet
+#                  Archive oncoalwithrefer01danvgoog, full text
+#   fraser-1921    T. Fraser, A Study of Bituminous Coal Washing Methods (thesis, University of Illinois, 1921),
+#                  Internet Archive studyofbituminou00fras, full text
+#   lincoln-1913   F. C. Lincoln, Coal Washing in Illinois, University of Illinois Engineering Experiment Station
+#                  Bulletin 69 (1913), Internet Archive coalwashinginill00lincrich, full text
+#   pitman-1921    Coal: its Origin, Method of Working, and Preparation for Market (London: Pitman,
+#                  1921), Internet Archive cu31924003624271, full text; named by its publisher
+#                  because the landing gate's privacy check stops its author's surname
+#   my-1953        US Bureau of Mines, Minerals Yearbook 1953, vol. 2, Fuels, "Coal, bituminous and lignite", pp. 93-100
+#                  and table 44, Internet Archive pub_usgov-minerals-yearbook_1953_2, full text
+#   my-1964        Minerals Yearbook 1964, vol. 2, Fuels, p. 105, table 46, Internet Archive pub_usgov-minerals-yearbook_1964_2
+#   ic-7614        US Bureau of Mines Information Circular 7614, Froth-Flotation Practice in Coal-Preparation Plants of
+#                  Western Europe and Great Britain (1951), pp. 1 and 15, Internet Archive pub_usgov-bmines-information-circular_7614
+#   wiki-breaker   Wikipedia, "Coal breaker", read 15 December 2026
+#   hansard-1919   HC Deb 5 March 1919 vol 113 c381 (surface and underground workers at the coal mines)
+# Not opened: Church, History of the British Coal Industry vol. 3; Ashworth, vol. 5 (the NCB's washeries); the Royal
+# Commissions on coal of 1871 and 1919 (the 1919 one only through hansard-1919's count); Galloway on screening; the
+# Minerals Yearbook's own pages at the University of Wisconsin's collection (its gate refused this browser).
+
+# Ores whose coal is less than this share of the rock keep the old path (crushing and washing as a metal ore's):
+# no one burnt a rock of two-thirds shale as it came. Estimated, because: matter's coal ores are 0.75 to 0.9 coal at
+# their rich and typical grades and 0.3 to 0.36 at their lean one, and the line goes between.
+min_coal_share = 0.7
+# Plant hours a tonne, as a share of the crew's: 0.35. Estimated, because: Lincoln 1913, p. 64, gives Illinois's
+# washeries at $351 a ton an hour of capacity (25 to 280 t an hour, mean 116) against 3 to 18 cents a ton of raw coal
+# for power, labour, supplies and repairs (about 10.5); at about 3,000 hours a year and 16 per cent a year for interest
+# and wear, the plant comes to about 1.9 cents a ton, a third of the 5 cents taken below as the crew's.
+plant_share = 0.35
+# The ranks of coal a way serves, by their minerals.
+ranks = ["bituminous coal (dry and ash-free)", "anthracite (dry and ash-free)", "sub-bituminous coal (dry and ash-free)", "lignite (dry and ash-free)"]
+
+# ----------------------------------------------------------------------------------------------------- screened
+
+[[way]]
+name = "by hand at the screens"
+service = "screened"
+key = ""
+year = 1750
+# Estimated, because no source opened gives a screen's crew: two figures that agree. Britain: about a fifth of the
+# coal mines' workers were at the surface (hansard-1919: 216,600 of 1,064,700 in 1919), and in June 1914 a man-shift
+# of all workers gave 20.32 cwt (coal-price's notes: HC Deb 16 Feb 1933), 7.75 h a tonne at an eight-hour shift, so
+# 1.55 h a tonne at the surface; the screens and their pickers taken as a third of the surface (the rest winding,
+# shunting, the shops, the boilers and the lamp room): 0.52. Pennsylvania's anthracite: 18,000 breaker boys in 1900
+# (wiki-breaker), ten hours a day, against about 57 million long tons that year at about 166 days worked (the output
+# and the days from memory, not read): 0.51 h a tonne. Danvers 1872, p. 18: on the Northumberland screens stone and
+# grey coal "has to be picked out by hand as the coal passes down the screens", and a boy with a pick stood in each
+# wagon to cut shale from the large coal.
+crew_h_t = 0.5
+work_mj_t = 0.0
+# Estimated, because: picking throws out stone, and stone picked is not pure: Lincoln 1913, p. 47, has hand-picked
+# refuse at 69.16 per cent ash, so a third of it is coal. A few per cent of the coal raised picked out as stone, a
+# third of that coal: about 1 per cent lost.
+recovery = 0.99
+
+[[way]]
+name = "on shaking screens and picking belts"
+service = "screened"
+key = "picking_belt"
+year = 1890
+# Estimated, because no source opened gives the crew or the year. Pitman 1921, pp. 61-64: the shaking screen moved by
+# an engine sizes the coal, and the picking belts carry it slowly past "men, women, and boys, stationed at each side"
+# who pick out shale and stone, at 20 to 50 feet a minute: the coal comes to the pickers, where before they went to
+# it. Taken at three fifths of the hand screens' hours. The year: the Houser slate picker of 1893 (wiki-breaker) is
+# the first mechanical picker dated; 1890 is taken for the travelling belt before it, estimated.
+crew_h_t = 0.3
+# Estimated, because: an engine shaking the screens and moving the belts, about half a kWh a tonne
+work_mj_t = 2.0
+recovery = 0.99
+
+# ------------------------------------------------------------------------------------------------------- washed
+
+[[way]]
+name = "riddled and picked by hand for the oven"
+service = "washed"
+key = ""
+year = 1750
+# Estimated, because: the coke ovens took small coal riddled and picked by hand before there were washers (Pitman
+# 1921, p. 66: the old washing "of a very simple character"), at the hand screens' hours and loss.
+crew_h_t = 0.5
+work_mj_t = 0.0
+recovery = 0.99
+
+[[way]]
+name = "washed in piston jigs"
+service = "washed"
+key = "coal_jig"
+year = 1870
+# The year: Fraser 1921, p. 64: "the use of coal washing jigs of the modern type may be said to have begun with the
+# introduction of the Luhrig jigs and the Luhrig system of washing in 1870"; earlier, the Meynier washer at Brassac in
+# 1854 and Berard's first plant at the Mollieres colliery in 1863. In America the first jig washer, for coking slack,
+# at Alpsville in 1869, ten tons an hour (Fraser, p. 69); the first in Illinois at East St Louis, 1870-71, for 24 coke
+# ovens (Lincoln 1913, p. 9).
+# The crew: Danvers 1872, p. 103: washing "should not exceed threepence or fourpence per ton", often done by contract,
+# one man providing all the labour; p. 101, Edwards's machine washes about fifty tons a day. Estimated, because the
+# wage is not read: at a surface labourer's 3s a day of about eleven hours (3.3d an hour), 3.5d a ton is 1.06 hours'
+# pay, half of it the crew's (the rest the engine, its fuel and repairs): 0.53.
+crew_h_t = 0.53
+# Estimated, because: a small engine driving the pistons and the pumps, about 1.4 kWh a tonne
+work_mj_t = 5.0
+# Lincoln 1913, p. 8: Illinois washed 3,070,523 t in 1912 and made 452,237 t of refuse, 12.8 per cent (the United
+# States 11.6, p. 8 again), and its refuse ran 70 to 74 per cent ash (p. 37), so 26 to 30 per cent of it was coal:
+# 3.6 per cent of the raw coal, of which about 83 per cent is coal (screenings of 15 to 18 per cent ash, estimated).
+# 0.036 / 0.83 is 4.3 per cent of the coal lost: 0.957, taken as 0.96.
+recovery = 0.96
+
+[[way]]
+name = "washed in a jig washery with conveyors"
+service = "washed"
+key = "coal_washery"
+year = 1894
+# The year: Lincoln 1913, p. 10: Illinois's third period of washery building began in 1894, "an average of more than
+# 3 washeries per year" since, the most, 11, in 1907; by 1912 33 washeries of 25 to 280 t an hour, mean 116 (p. 64).
+# The crew: Lincoln 1913, p. 64: power, labour, supplies, repairs and renewals 3 to 18 cents a ton of raw coal, about
+# 10.5, "low rather than high". Estimated, because the wage is not read: at about 31 cents an hour (a day man's $2.50
+# for eight hours) and half the cost the crew's, 0.17 h a tonne.
+crew_h_t = 0.17
+# Estimated, because: elevators, jigs, pumps and the water returned, about 2.5 kWh a tonne
+work_mj_t = 9.0
+recovery = 0.96
+
+[[way]]
+name = "washed in a dense medium"
+service = "washed"
+key = "dense_medium"
+year = 1938
+# The year: the Minerals Yearbook counts dense-medium processes apart from 1938 (my-1953, table 44: 7.0 per cent of
+# the coal cleaned in the United States that year, 15.2 in 1953, when it led the sales of cleaning plant, p. 97);
+# before 1937 it is counted with the launders, so it is older: 1938 is the latest year it can have come, not the first.
+# The crew: estimated, because no source opened gives one: a plant of several hundred tonnes an hour minded by a
+# shift of a dozen, 0.05 h a tonne.
+crew_h_t = 0.05
+# Estimated, because: the medium's pumps, its recovery by magnets and screens, about 4 kWh a tonne
+work_mj_t = 14.0
+# Estimated, because: a heavy liquid parts coal from stone more sharply than a jig: 0.98 of the coal kept
+recovery = 0.98
+
+[[way]]
+name = "washed in a dense medium, its fines floated"
+service = "washed"
+key = "coal_flotation"
+year = 1946
+# The year: ic-7614, p. 1: in Britain froth-flotation plants for coal were built at about one a year from 1925 to
+# 1945, eighteen in 1946, and 43 were working in 1950, of a little over 11 tons an hour of feed each (p. 15); the
+# year of its spread is taken, since a few plants of a ton or two an hour cannot clean a coalfield's fines.
+# The crew: the dense medium's, and the fines' (estimated, because the labour line of ic-7614's table 9 did not come
+# through its scan: a man a shift to an 11-ton plant, 0.09 h a tonne of fines, for a fifth of the coal): 0.068.
+crew_h_t = 0.068
+# ic-7614, p. 15: 13.9 hp installed a ton an hour of feed, loaded at about 70 per cent: 7.3 kWh a tonne of fines, a
+# fifth of the coal: 1.5 kWh, 5 MJ a tonne of coal, with the dense medium's 14.
+work_mj_t = 19.0
+# Estimated, because: the fines a dense medium sends to the ponds kept: 0.99
+recovery = 0.99
