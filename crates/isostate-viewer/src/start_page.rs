@@ -48,6 +48,9 @@ use crate::saves::{self, Listed, Place};
 use crate::ui::{self, BTN, INK, MUTED, RULE};
 use crate::UiFont;
 
+// the planet's own view opened in the page's window (On the globe)
+mod globe;
+
 // ------------------------------------------------------------------ when it shows
 
 /// How the page was asked for.
@@ -102,6 +105,11 @@ pub struct PictureAsk {
     /// minutes for the planet; and the whole planet drawn by a view (`view:climate`, `view:coal`)
     pub make: bool,
     pub view: Option<usize>,
+    /// On the globe pressed once the page is up (`globe`), the picture of the globe in the page's
+    /// window; with `globe-pick` a region picked on it and chosen, and the page come back with it
+    /// (`PATH-back.png`)
+    pub globe: bool,
+    pub globe_pick: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -152,6 +160,11 @@ pub fn wanted(argv: &[String], set: &[String]) -> Result<Option<Asked>, String> 
                             pic.make = true;
                             pic.island = true;
                         }
+                        "globe" | "globe-pick" => {
+                            pic.globe = true;
+                            pic.globe_pick |= w.trim() == "globe-pick";
+                            pic.island = true;
+                        }
                         w if w.starts_with("view:") => {
                             let name = &w["view:".len()..];
                             pic.view = Some(island_map::PLANET_VIEWS.iter().position(|(_, n)| n.eq_ignore_ascii_case(name)).ok_or_else(|| format!("--page-shot: {w}: the planet's views are height, climate and coal"))?);
@@ -167,7 +180,7 @@ pub fn wanted(argv: &[String], set: &[String]) -> Result<Option<Asked>, String> 
                         w if w.starts_with("seed:") => pic.seed = Some(w["seed:".len()..].parse().map_err(|_| format!("--page-shot: {w} needs the planet's number after seed:"))?),
                         w if w.starts_with("tip:") => pic.tip = Some(w["tip:".len()..].to_string()),
                         w if w.starts_with("start:") && starts().iter().any(|s| s.word == &w["start:".len()..]) => pic.start = Some(w["start:".len()..].to_string()),
-                        w => return Err(format!("--page-shot: {w} is not a word it takes: more, family, begin, which, settlers:off, ideas-by-sea:off, experimental, island, island:NAME=VALUE, seed:N, time, still, slow, make, view:NAME, tip:NAME or start:WORD ({})", isostate_core::landfall::STARTS.join(", "))),
+                        w => return Err(format!("--page-shot: {w} is not a word it takes: more, family, begin, which, settlers:off, ideas-by-sea:off, experimental, island, island:NAME=VALUE, seed:N, time, still, slow, make, view:NAME, globe, globe-pick, tip:NAME or start:WORD ({})", isostate_core::landfall::STARTS.join(", "))),
                     }
                 }
                 asked.mode = Mode::Picture(pic);
@@ -1055,6 +1068,8 @@ pub enum Focus {
     Reset,
     /// Make planet, under the small map while the planet waits for it
     Make,
+    /// On the globe, in the planet's settings
+    Globe,
     More,
     Copy,
     WhatsNew,
@@ -1144,6 +1159,7 @@ impl Page {
             if self.unmade() {
                 v.push(Focus::Make);
             }
+            v.push(Focus::Globe);
         }
         v.push(Focus::More);
         if self.more {
@@ -1270,6 +1286,8 @@ enum Press {
     Make,
     /// draw the whole planet by height, climate or coal (`island_map::PLANET_VIEWS`)
     View(usize),
+    /// open the planet's own view in the page's window (globe.rs)
+    Globe,
     More,
     Copy,
     Showcase,
@@ -1480,12 +1498,19 @@ pub fn run(asked: Asked, t0: std::time::Instant) -> i32 {
         // the tooltips that lock and nest, behind each choice's name (tips.rs); Esc closes them first
         .add_plugins(crate::tips::plugin)
         // (after the pointer's own pass over the buttons, so that a button Enter presses stays pressed for the cards to see)
-        .add_systems(PreUpdate, keys.after(bevy::input::InputSystems).after(bevy::ui::UiSystems::Focus).after(crate::tips::escape))
+        // (the page asleep while the globe is open in its window: the keys go to the globe alone)
+        .add_systems(PreUpdate, keys.after(bevy::input::InputSystems).after(bevy::ui::UiSystems::Focus).after(crate::tips::escape).run_if(globe::awake))
         .init_resource::<MapState>()
-        .add_systems(Update, (ui::button_colours, ui::row_colours, ui::wheel_lists, ui::scroll_thumbs, pointer, presses, map_click, draw, save_titles, draw_island, map_ask, map_take, planet_buttons, fit, news_count, up_after, go).chain());
+        .add_systems(Update, (ui::button_colours, ui::row_colours, ui::wheel_lists, ui::scroll_thumbs, (pointer, presses, map_click, draw).chain().run_if(globe::awake), save_titles, draw_island, map_ask, map_take, planet_buttons, fit, news_count, up_after, go).chain());
+    globe::plugin(&mut app);
     if let Some(p) = picture {
+        let globe = p.globe;
         app.insert_resource(Shooting { ask: p, crop: asked.crop, frames: 0, image: None, asked_at: None, held: None, timing: None });
-        app.add_systems(Update, shoot.after(go));
+        if globe {
+            app.init_resource::<globe::GlobeShot>().add_systems(Update, globe::shoot.after(go));
+        } else {
+            app.add_systems(Update, shoot.after(go));
+        }
     }
     // (a picture that was not written, a game that did not take its own, or a shader the renderer
     // refused, ends the program with 1)
@@ -1775,6 +1800,9 @@ fn island_card(row: &mut ChildSpawnerCommands, f: &Handle<Font>, map: Handle<Ima
         c.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(10.0), ..default() }).with_children(|h| {
             h.spawn(ui::text(f, "Planet settings", 22.0, INK));
             h.spawn(Node { flex_grow: 1.0, ..default() });
+            h.spawn((ui_button(), BackgroundColor(BTN), BorderColor::all(Color::NONE), Interaction::default(), FocusPolicy::Block, ui::Hoverable, Focusable(Focus::Globe), Press::Globe)).with_children(|b| {
+                b.spawn((ui::text(f, "On the globe", 14.0, INK), tip("On the globe", globe::GLOBE_SAYS)));
+            });
             h.spawn((ui_button(), BackgroundColor(BTN), BorderColor::all(Color::NONE), Interaction::default(), FocusPolicy::Block, ui::Hoverable, Focusable(Focus::Reset), Press::Reset)).with_children(|b| {
                 b.spawn((ui::text(f, "Reset", 14.0, INK), tip("Reset", RESET_SAYS)));
             });
@@ -2183,6 +2211,8 @@ fn act(page: &mut Page, press: Press) {
             page.focus = Focus::Make;
         }
         Press::View(i) => page.view = island_map::PLANET_VIEWS.get(i).map_or(page.view, |v| v.0),
+        // (the globe is opened by globe.rs, and the page is left as it is)
+        Press::Globe => {}
         Press::Copy => {
             let line = command_line(&program(), &page.args());
             copy(&line);
@@ -2240,6 +2270,7 @@ fn keys(
     wn: Res<crate::whats_new::WhatsNew>,
     backlog: Res<crate::backlog_seen::BacklogCard>,
     mut buttons: Query<(&Focusable, &mut Interaction)>,
+    mut globe_open: MessageWriter<globe::Open>,
 ) {
     use bevy::input::keyboard::Key;
     // (read every frame, so that keys pressed before a number was begun are not taken for it)
@@ -2365,6 +2396,9 @@ fn keys(
             Focus::Island => act(&mut page, Press::Island),
             Focus::Reset => act(&mut page, Press::Reset),
             Focus::Make => act(&mut page, Press::Make),
+            Focus::Globe => {
+                globe_open.write(globe::Open);
+            }
             Focus::More => act(&mut page, Press::More),
             Focus::Copy => act(&mut page, Press::Copy),
             Focus::Showcase => act(&mut page, Press::Showcase),
@@ -2388,7 +2422,7 @@ fn keys(
             }
         } else if page.island {
             page.island = false;
-            if matches!(page.focus, Focus::Field(Field::Isle(_) | Field::Knob(_) | Field::Ground | Field::Rivers) | Focus::Reset | Focus::Make) {
+            if matches!(page.focus, Focus::Field(Field::Isle(_) | Field::Knob(_) | Field::Ground | Field::Rivers) | Focus::Reset | Focus::Make | Focus::Globe) {
                 page.focus = Focus::Island;
             }
         } else {
@@ -2995,7 +3029,7 @@ mod tests {
 
     /// A page of these choices and saves, at Begin, with nothing open, asked or typed, and the
     /// planet chosen.
-    fn page_of(choices: Choices, saves: Vec<Listed>) -> Page {
+    pub(super) fn page_of(choices: Choices, saves: Vec<Listed>) -> Page {
         Page { choices, saves, focus: Focus::Begin, more: false, island: false, said: None, mode: Mode::Window { from_game: false }, typing: None, naming: None, go: None, confirm: None, t0: std::time::Instant::now(), make: None, view: island_map::PlanetView::Height, unchosen: None, asking: false }
     }
 
@@ -3039,7 +3073,7 @@ mod tests {
         assert_eq!(wanted(&line("--start-page"), &[]), Ok(Some(Asked { mode: Mode::Window { from_game: true }, size: None, crop: None })));
         assert_eq!(
             wanted(&line("--page-shot out/p.png,more,begin --size 1280x720"), &[]),
-            Ok(Some(Asked { mode: Mode::Picture(PictureAsk { path: "out/p.png".into(), more: true, family: false, begin: true, which: false, tip: None, start: None, no_settlers: false, no_ideas: false, experimental: false, island: false, sets: Island::default(), seed: None, time: false, still: false, slow: false, make: false, view: None }), size: Some((1280, 720)), crop: None }))
+            Ok(Some(Asked { mode: Mode::Picture(PictureAsk { path: "out/p.png".into(), more: true, family: false, begin: true, which: false, tip: None, start: None, no_settlers: false, no_ideas: false, experimental: false, island: false, sets: Island::default(), seed: None, time: false, still: false, slow: false, make: false, view: None, globe: false, globe_pick: false }), size: Some((1280, 720)), crop: None }))
         );
         // the island's settings in a picture: open, each chosen, and timed
         // a part of the picture kept, and none without a picture

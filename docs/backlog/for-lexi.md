@@ -117,6 +117,8 @@ It needs the start page and the game in one program (6), so 6 comes first. Lexi'
 - **A quick one:** the release built as a Windows program with no console (`#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]`, so that a developer's `cargo run` keeps its console), with the log written to a file beside the saves. That alone takes the command prompt away. Check that the release kit's trial still reads what it needs (`tools/release.py`, `--ci`; [RELEASING.md](../RELEASING.md)).
 - **The real one:** the start page and the game as two states of one program in one window. Start shows a loading card where the cards were, saying what is being made (the planet, then the history up to the chosen year), while the game is built on a thread; the window never closes. It touches `main.rs` and `start_page.rs`, which 0.3.0's pieces are working in until the release is cut. It is also what the live background (5) stands on.
 
+*15 December 2026:* the step before it is done: the planet's own view opens in the start page's window (On the globe; `start_page/globe.rs`) and gives its region back, the page asleep under it and the planet shared. What the real one can reuse: a screen that waits for a resource (`isostate_planet::Ask`), spawns only what it marks as its own and lays its cards on its own camera, answers with a message (`PlanetDone`) and takes itself away; the page hidden and its camera off while it is up, and its systems put to sleep with one `run_if`.
+
 ## 5 December 2026, later the same evening
 
 Stella, to Claude on her side, word for word:
