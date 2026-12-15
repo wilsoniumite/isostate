@@ -75,6 +75,11 @@ pub struct EraSettings {
     pub reach: bool,
     /// wells drilled by the methods of their time
     pub drilling: bool,
+    /// the tending machines (the uses behind the game's `tasks.tending`: the moving line, the automatic
+    /// machine, the robot, the line that runs itself) may take tasks under `tasks`. Off, as the game's own
+    /// switch stands off under the game's rules (docs/rules/tending.md, "Why it stands off"), so that matter
+    /// runs the rule the game runs; read by labour.rs only
+    pub tending: bool,
     /// the rate of interest on plant, a year: the core's `rail_hurdle` (crates/isostate-core/src/params.rs),
     /// passed in here and written nowhere else in matter (the core's other rate, `hurdle`, is 0.12)
     pub r: f64,
@@ -82,7 +87,7 @@ pub struct EraSettings {
 
 impl Default for EraSettings {
     fn default() -> EraSettings {
-        EraSettings { hand: false, tasks: false, plant: false, carting: false, back: false, reach: false, drilling: false, r: 0.06 }
+        EraSettings { hand: false, tasks: false, plant: false, carting: false, back: false, reach: false, drilling: false, tending: false, r: 0.06 }
     }
 }
 
@@ -103,6 +108,7 @@ impl EraSettings {
             "back" => self.back = on,
             "reach" => self.reach = on,
             "drilling" => self.drilling = on,
+            "tending" => self.tending = on,
             "r" => self.r = v,
             _ => return Err(format!("no setting p.era.{name}")),
         }

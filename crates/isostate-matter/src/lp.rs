@@ -10,6 +10,18 @@
 //! LU with partial pivoting) and the activity levels and the duals solved from it
 //! afresh, so that they are clean to rounding: the duals are the prices of the
 //! goods and the rents of the sites.
+//!
+//! Then the answer is read against the problem as given (`check`): it is called
+//! Optimal only if it is feasible, no price or rent is below nought, no activity
+//! makes a profit at the prices and rents, and the hours equal the value of the
+//! demand less the rents, each within a stated tolerance. A tableau carried through
+//! hundreds of pivots whose steps run to a hundred thousand million in the scaled
+//! units can lose its way to rounding (a basic value pushed below nought by a
+//! column entry that is only rounding, then pivoted on); before 14 December 2026 it
+//! then still said Optimal, with activities clipped at nought (a viaduct for nought
+//! hours) or prices below nought (36 of them). Now such an answer is `NotOptimal`,
+//! and `solve` asks the crate's other simplex (`sites_lp`, which keeps the basis's
+//! inverse rather than the tableau) for an answer that passes the same check.
 
 use rayon::prelude::*;
 
@@ -32,6 +44,8 @@ pub struct Solution {
     pub rents: Vec<f64>,
     pub pivots: usize,
     pub secs: f64,
+    /// the answer read against the problem as given (all nought when there is no answer to read)
+    pub check: Check,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -40,13 +54,152 @@ pub enum Status {
     Infeasible,
     Unbounded,
     IterationLimit,
+    /// the simplex stopped at a basis whose answer, read against the problem as given, is not
+    /// optimal within the stated tolerances (`Solution::check` says how far it is out)
+    NotOptimal,
+}
+
+/// An answer read against the problem as given, each figure relative, so that one tolerance serves
+/// a programme of kilograms of trace metals and one of millions of tonnes.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Check {
+    /// feasibility: the largest shortfall of a good's net output below its demand, relative to the
+    /// good's throughput (what the activities make and take of it, and its demand; at least a
+    /// millionth of the largest good's), or of a site's
+    /// capacity below its use, relative to the capacity; and the most negative activity, relative to
+    /// the largest
+    pub primal: f64,
+    /// the duals' signs: the most negative price or rent, relative to the largest price
+    pub sign: f64,
+    /// the books: the largest profit of any activity at the prices and rents, relative to what its
+    /// inputs, hours and rents cost (or its revenue, if larger; or a million-millionth of an hour)
+    pub dual: f64,
+    /// the hours against the value of the demand at the prices less the sites' rents (the duality
+    /// gap), relative to the hours
+    pub gap: f64,
+}
+
+/// The tolerances of the check: an answer is Optimal only within all four.
+pub const CHECK_PRIMAL: f64 = 1e-7;
+pub const CHECK_SIGN: f64 = 1e-9;
+pub const CHECK_DUAL: f64 = 1e-9;
+pub const CHECK_GAP: f64 = 1e-7;
+
+impl Check {
+    pub fn passes(&self) -> bool {
+        self.primal <= CHECK_PRIMAL && self.sign <= CHECK_SIGN && self.dual <= CHECK_DUAL && self.gap <= CHECK_GAP
+    }
+}
+
+/// Read an answer against the problem as given (see `Check`).
+pub fn check(p: &Problem, x: &[f64], prices: &[f64], rents: &[f64]) -> Check {
+    let mg = p.demand.len();
+    let ms = p.cap.len();
+    let mut net = vec![0.0; mg];
+    let mut thru = p.demand.iter().map(|d| d.abs()).collect::<Vec<f64>>();
+    let mut used = vec![0.0; ms];
+    let xmax = x.iter().fold(0.0f64, |a, v| a.max(v.abs()));
+    let mut primal: f64 = 0.0;
+    for (j, &xj) in x.iter().enumerate() {
+        if xj < 0.0 {
+            primal = primal.max(-xj / xmax.max(1e-300));
+        }
+        if xj == 0.0 {
+            continue;
+        }
+        for &(i, a) in &p.cols[j] {
+            net[i] += a * xj;
+            thru[i] += (a * xj).abs();
+        }
+        for &(k, a) in &p.site_cols[j] {
+            used[k] += a * xj;
+        }
+    }
+    // (a good's throughput is taken as at least a millionth of the largest good's, so that a
+    // crumb of rounding in a good the programme barely touches is not read as a shortfall of all of it)
+    let floor = 1e-6 * thru.iter().fold(0.0f64, |a, &v| a.max(v));
+    let trace = std::env::var("MATTER_LP_TRACE").is_ok();
+    for i in 0..mg {
+        let short = (p.demand[i] - net[i]) / thru[i].max(floor).max(1e-300);
+        if trace && short > CHECK_PRIMAL {
+            eprintln!("  check: good {i} short {short:e} of its throughput {:e}, demand {:e}, price {:e}", thru[i], p.demand[i], prices[i]);
+        }
+        primal = primal.max(short);
+    }
+    for k in 0..ms {
+        let over = used[k] - p.cap[k];
+        if over > 0.0 {
+            primal = primal.max(over / p.cap[k].abs().max(used[k].abs()).max(1e-300));
+        }
+    }
+    let pmax = prices.iter().chain(rents.iter()).fold(0.0f64, |a, v| a.max(v.abs()));
+    let least = prices.iter().chain(rents.iter()).fold(0.0f64, |a, &v| a.min(v));
+    let sign = if least < 0.0 { -least / pmax.max(1e-300) } else { 0.0 };
+    let mut dual: f64 = 0.0;
+    for j in 0..x.len() {
+        let rev: f64 = p.cols[j].iter().filter(|e| e.1 > 0.0).map(|&(i, a)| a * prices[i]).sum();
+        let inp: f64 = p.cols[j].iter().filter(|e| e.1 < 0.0).map(|&(i, a)| -a * prices[i]).sum();
+        let rent: f64 = p.site_cols[j].iter().map(|&(k, a)| a * rents[k]).sum();
+        let c = p.cost[j] + inp + rent;
+        // (against a million-millionth of an hour at least, as solve::books)
+        let scale = c.abs().max(rev.abs()).max(1e-12);
+        if trace && (rev - c) / scale > dual.max(CHECK_DUAL) {
+            eprintln!("  check: column {j} profits {:e}: revenue {rev:e} cost {:e} inputs {inp:e} rents {rent:e} x {:e} entries {:?}", (rev - c) / scale, p.cost[j], x[j], p.cols[j]);
+        }
+        dual = dual.max((rev - c) / scale);
+    }
+    let hours: f64 = x.iter().zip(&p.cost).map(|(a, b)| a * b).sum();
+    let value: f64 = p.demand.iter().zip(prices).map(|(d, q)| d * q).sum::<f64>() - p.cap.iter().zip(rents).filter(|(_, r)| **r != 0.0).map(|(c, r)| c * r).sum::<f64>();
+    let gap = (hours - value).abs() / hours.abs().max(value.abs()).max(1e-300);
+    Check { primal, sign, dual: if dual.is_nan() { f64::INFINITY } else { dual }, gap: if gap.is_nan() { f64::INFINITY } else { gap } }
 }
 
 const TOL: f64 = 1e-9;
 /// The least entry a pivot may be on: smaller ones are rounding.
 const PIVOT_TOL: f64 = 1e-8;
+/// The most pivots of one solve.
+pub const LIMIT: usize = 40_000;
 
+/// The programme solved and its answer checked: first by this dense simplex; if its answer does not
+/// pass the check (or it stops on a status other than Optimal), by the crate's other simplex, the
+/// sparse revised simplex of `sites_lp` (which keeps the basis's inverse rather than the whole tableau,
+/// and so keeps its precision where the tableau's long steps lose it), whose answer is read by the same
+/// check. Optimal only if one of the two answers passes; otherwise the dense simplex's status (or
+/// NotOptimal if it came to an answer). The pivots and seconds are both solves'.
 pub fn solve(p: &Problem) -> Solution {
+    let first = dense(p);
+    if first.status == Status::Optimal {
+        return first;
+    }
+    let (mut second, _) = crate::sites_lp::solve(p);
+    let finite = second.prices.iter().chain(&second.rents).all(|v| v.is_finite()) && second.x.iter().all(|v| v.is_finite());
+    let chk = if finite { check(p, &second.x, &second.prices, &second.rents) } else { Check::default() };
+    if std::env::var("MATTER_LP_TRACE").is_ok() {
+        eprintln!("the dense simplex ended {:?} {:?}; the sparse one {:?}, {chk:?}", first.status, first.check, second.status);
+    }
+    second.pivots += first.pivots;
+    second.secs += first.secs;
+    if second.status == Status::Optimal && finite && chk.passes() {
+        for v in second.prices.iter_mut().chain(second.rents.iter_mut()) {
+            if *v < 0.0 {
+                *v = 0.0;
+            }
+        }
+        second.check = chk;
+        return second;
+    }
+    first
+}
+
+/// The dense simplex alone, its answer checked (see the head of this file).
+pub fn dense(p: &Problem) -> Solution {
+    dense_limited(p, LIMIT)
+}
+
+/// The dense simplex stopped after at most `limit` pivots. Stopped in phase two, its basis is solved and
+/// checked all the same, and returned with its levels, prices and check under IterationLimit: what a
+/// basis short of the optimum looks like to the check.
+pub fn dense_limited(p: &Problem, limit: usize) -> Solution {
     let t0 = std::time::Instant::now();
     let n = p.cost.len();
     let mg = p.demand.len();
@@ -136,6 +289,7 @@ pub fn solve(p: &Problem) -> Solution {
     let t_init = t.clone();
     let trace = std::env::var("MATTER_LP_TRACE").is_ok();
     let mut pivots = 0;
+    let fail = |st: Status, pivots: usize| Solution { status: st, x: vec![0.0; n], objective: f64::NAN, prices: vec![f64::NAN; mg], rents: vec![f64::NAN; ms], pivots, secs: t0.elapsed().as_secs_f64(), check: Check::default() };
     // phase one: minimise the artificials
     if trace {
         eprintln!("phase one: m {m} n {n} w {w}, {:.2} s in", t0.elapsed().as_secs_f64());
@@ -147,9 +301,16 @@ pub fn solve(p: &Problem) -> Solution {
     price_out(&t, &basis, &mut obj, w, m);
     // what is left of the artificials, against what they began at
     let start = -obj[ncol];
-    let st = iterate(&mut t, &mut basis, &mut obj, w, m, ncol, &mut pivots, None, TOL, None);
-    if st != Status::Optimal || -obj[ncol] > 1e-9 * start.max(1.0) {
-        return fail(if st == Status::Optimal { Status::Infeasible } else { st }, n, mg, ms, pivots, t0);
+    let st = iterate(&mut t, &mut basis, &mut obj, w, m, ncol, &mut pivots, None, TOL, None, limit);
+    // (the artificials' sum is never below nought: a tableau whose sum reads below it has lost its way to
+    // rounding, and says nothing of whether the programme is feasible: NotOptimal, not a success, as it was
+    // taken before 14 December, nor Infeasible)
+    let left = -obj[ncol];
+    if st != Status::Optimal || left.abs() > 1e-9 * start.max(1.0) {
+        if trace {
+            eprintln!("phase one ends {st:?} at pivot {pivots}: artificials {left:e} of {start:e}");
+        }
+        return fail(if st != Status::Optimal { st } else if left < 0.0 { Status::NotOptimal } else { Status::Infeasible }, pivots);
     }
     // drive artificials out of the basis where they sit at zero
     for i in 0..m {
@@ -169,9 +330,11 @@ pub fn solve(p: &Problem) -> Solution {
         obj[j] = p.cost[j] * cscale[j];
     }
     price_out(&t, &basis, &mut obj, w, m);
-    let st = iterate(&mut t, &mut basis, &mut obj, w, m, ncol, &mut pivots, Some(n + m), TOL, Some(&norm));
-    if st != Status::Optimal {
-        return fail(st, n, mg, ms, pivots, t0);
+    let st = iterate(&mut t, &mut basis, &mut obj, w, m, ncol, &mut pivots, Some(n + m), TOL, Some(&norm), limit);
+    // (stopped at the limit, the basis it stopped at is solved and checked below, and so reported)
+    let stopped = st == Status::IterationLimit;
+    if st != Status::Optimal && !stopped {
+        return fail(st, pivots);
     }
     // the tableau rebuilt from the first one and the basis, with the true right-hand sides, so that
     // the rounding of hundreds of pivots is gone; then pivot on with a finer tolerance until no
@@ -183,7 +346,7 @@ pub fn solve(p: &Problem) -> Solution {
     // the rounds rebuild from the first tableau with its lifted sides (the lift moves no reduced
     // cost); the true sides are put back only for the last solve
     let mut t_true = t_init;
-    for _round in 0..6 {
+    for _round in 0..if stopped { 0 } else { 6 } {
         if trace {
             eprintln!("round at pivot {pivots}, {:.2} s in", t0.elapsed().as_secs_f64());
         }
@@ -233,7 +396,7 @@ pub fn solve(p: &Problem) -> Solution {
         let before = pivots;
         let kept = basis.clone();
         let obj_before = -obj[ncol];
-        let st = iterate(&mut t, &mut basis, &mut obj, w, m, ncol, &mut pivots, Some(n + m), 1e-12, Some(&norm));
+        let st = iterate(&mut t, &mut basis, &mut obj, w, m, ncol, &mut pivots, Some(n + m), 1e-12, Some(&norm), limit);
         // a round that fails, or that raises the cost (rounding, not the simplex), is undone
         if st != Status::Optimal || -obj[ncol] > obj_before + 1e-9 * obj_before.abs().max(1e-12) {
             if trace {
@@ -251,8 +414,8 @@ pub fn solve(p: &Problem) -> Solution {
             t_true[i * w + ncol] = 0.0;
         }
     }
-    // the basis factored afresh in the scaled problem, B x_B = b and B' y = c_B, each refined once
-    // against its residual; then unscaled (x_j = x_s,j c_j, y_i = y_s,i r_i)
+    // the basis factored afresh in the scaled problem with the true sides, B x_B = b and B' y = c_B,
+    // each refined twice against its residual; then unscaled (x_j = x_s,j c_j, y_i = y_s,i r_i)
     let mut bm = vec![0.0; m * m];
     for (k, &j) in basis.iter().enumerate() {
         for i in 0..m {
@@ -275,20 +438,34 @@ pub fn solve(p: &Problem) -> Solution {
         }
     }
     let y: Vec<f64> = (0..m).map(|i| y[i] * rscale[i]).collect();
+    // the activities as solved, a value a hair below nought (the lifted sides' leftover, rounding) put
+    // at nought; one further below is left as it is, for the check to find (it used to be clipped at
+    // nought and the answer called optimal: a viaduct at nought hours)
+    let xmax = basis.iter().zip(&xb).filter(|(j, _)| **j < n).map(|(&j, v)| (v * cscale[j]).abs()).fold(0.0, f64::max);
     let mut x = vec![0.0; n];
     for (k, &j) in basis.iter().enumerate() {
         if j < n {
-            x[j] = (xb[k] * cscale[j]).max(0.0);
+            let v = xb[k] * cscale[j];
+            x[j] = if v < 0.0 && -v <= 1e-9 * xmax { 0.0 } else { v };
         }
     }
-    let prices: Vec<f64> = (0..mg).map(|i| if flip[i] { -y[i] } else { y[i] }).collect();
-    let rents: Vec<f64> = (0..ms).map(|k| -y[mg + k]).collect();
+    let mut prices: Vec<f64> = (0..mg).map(|i| if flip[i] { -y[i] } else { y[i] }).collect();
+    let mut rents: Vec<f64> = (0..ms).map(|k| -y[mg + k]).collect();
     let objective = x.iter().zip(&p.cost).map(|(a, b)| a * b).sum();
-    Solution { status: Status::Optimal, x, objective, prices, rents, pivots, secs: t0.elapsed().as_secs_f64() }
-}
-
-fn fail(st: Status, n: usize, mg: usize, ms: usize, pivots: usize, t0: std::time::Instant) -> Solution {
-    Solution { status: st, x: vec![0.0; n], objective: f64::NAN, prices: vec![f64::NAN; mg], rents: vec![f64::NAN; ms], pivots, secs: t0.elapsed().as_secs_f64() }
+    let chk = check(p, &x, &prices, &rents);
+    let status = if stopped { Status::IterationLimit } else if chk.passes() { Status::Optimal } else { Status::NotOptimal };
+    if status == Status::Optimal {
+        // a price or rent within the check's hair of nought is nought
+        for v in prices.iter_mut().chain(rents.iter_mut()) {
+            if *v < 0.0 {
+                *v = 0.0;
+            }
+        }
+    }
+    if trace {
+        eprintln!("the end at pivot {pivots}: {status:?}, {chk:?}, {:.2} s", t0.elapsed().as_secs_f64());
+    }
+    Solution { status, x, objective, prices, rents, pivots, secs: t0.elapsed().as_secs_f64(), check: chk }
 }
 
 fn price_out(t: &[f64], basis: &[usize], obj: &mut [f64], w: usize, m: usize) {
@@ -335,13 +512,12 @@ fn pivot(t: &mut [f64], basis: &mut [usize], obj: &mut [f64], w: usize, _m: usiz
 }
 
 #[allow(clippy::too_many_arguments)]
-fn iterate(t: &mut [f64], basis: &mut [usize], obj: &mut [f64], w: usize, m: usize, ncol: usize, pivots: &mut usize, bar_from: Option<usize>, tol: f64, norm: Option<&[f64]>) -> Status {
-    let limit = 40_000;
+fn iterate(t: &mut [f64], basis: &mut [usize], obj: &mut [f64], w: usize, m: usize, ncol: usize, pivots: &mut usize, bar_from: Option<usize>, tol: f64, norm: Option<&[f64]>, limit: usize) -> Status {
     let trace = std::env::var("MATTER_LP_TRACE").is_ok();
     let mut stall = 0;
     let mut last = obj[ncol];
     let lim = bar_from.unwrap_or(ncol);
-    for _ in 0..limit {
+    while *pivots < limit {
         let bland = stall > 50;
         // the entering column
         let mut q = None;
