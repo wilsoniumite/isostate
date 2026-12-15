@@ -2972,6 +2972,7 @@ dependencies = [
  "bytemuck",
  "isostate-core",
  "isostate-gen",
+ "isostate-planet",
  "rayon",
  "serde",
  "serde_json",
