@@ -4,6 +4,10 @@ Working notes, newest first. The plan lives in PLAN.md; this is what happened an
 
 An entry that lands something a player can see or press ends its paragraph with one sentence that begins `In the game:` and says the way to it, keys and names as the screen shows them, in as few words as will do; an entry with nothing to find leaves it out. The game's What's new card shows that sentence under the entry's title and takes everything after `In the game:` to the paragraph's end, so it must be the paragraph's last (since 26 November 2026).
 
+## 2026-12-16: what landed
+
+**Entry weighs only the methods that could pay (night/g-speed-entry-sparse).** Each town still draws sites for every method it knows, since skipping a draw would move the firms' random stream. A bound on the best return any of the town's sites could give then passes over a method that cannot reach the hurdle. The rest are weighed on their own goods only. Entry chooses exactly what the full weighing chose: every run is the same to the byte, so there is no switch. A check runs both side by side. At 300 goods and 1,200 methods, entry fell from 1.70 to 0.15 s a year on landfall area 17 and from 0.90 to 0.09 s settled. Its share of the mean year fell from 52% to 9%, and the slowest year from 6.3 to 3.8 s. Two other designs, indexing by output and a bound kept from last year, would have lost 80% and 3% of entry's proposals.
+
 ## 2026-12-15: what landed
 
 **Matter's labour moves with the era.** Under `p.era.tasks`, the machines matter prices take the tasks a person's time sets, by the game's copied rule at the decade before's prices, from the years history found them. There is no factor for each era. On the generic endowment, coal falls from 6.77 to 4.13 hours a tonne by 2000. Hours a head fall 12 per cent by 1900 and 25 per cent by 2000, and machines hold 0.89 of hauling. The hoist is read as the handling around a lift (18.6 hands, not 222). A machine's own supply chain pays its run and wear as hours, so every decade still prices every good, with plant on too. The rulers command now reads the era. Coal stops near 4 hours: no machine in the game's table tends a pit.
