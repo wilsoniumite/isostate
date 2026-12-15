@@ -125,6 +125,16 @@ pub fn said(r: &Replay, k: usize) -> Option<String> {
     ))
 }
 
+/// What the headings' tooltips say: how a town's people are counted by age (docs/rules/played.md),
+/// and who of them works (docs/rules/who-works.md).
+pub const AGES_SAYS: &str = "Each town's people by single years of age. Births come from its women aged 15 to 44. Deaths come from each age's death rate.";
+pub const WORK_SAYS: &str = "The share of each age group available for work, year by year. Children at school, university students and pensioners do not work.";
+
+/// A heading's tooltip.
+pub fn heading_tip(term: &str, says: &str) -> crate::tips::Tip {
+    crate::tips::Tip::new(term, crate::tips::TipBody { term: term.to_string(), says: crate::words::glossary().pieces(says, None), ..default() })
+}
+
 /// The two charts, under the island's others, at the year `k` on the clock.
 pub fn spawn(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets<Image>, r: &Replay, k: usize) {
     let Some((y, groups)) = pyramid(r, k) else { return };
@@ -132,7 +142,7 @@ pub fn spawn(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets
     let share = |rg: std::ops::Range<usize>| groups[rg].iter().sum::<f32>() / all;
     p.spawn(Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(3.0), margin: UiRect::top(Val::Px(12.0)), ..default() }).with_children(|col| {
         col.spawn(Node { justify_content: JustifyContent::SpaceBetween, align_items: AlignItems::Baseline, padding: UiRect::right(Val::Px(4.0)), ..default() }).with_children(|row| {
-            row.spawn(text(f, &format!("People by age in {}", r.y0 + y as i32), 15.0, INK));
+            row.spawn((text(f, &format!("People by age in {}", r.y0 + y as i32), 15.0, INK), heading_tip("People by age", AGES_SAYS)));
         });
         col.spawn(Node { flex_wrap: FlexWrap::Wrap, column_gap: Val::Px(12.0), padding: UiRect::left(Val::Px(4.0)), ..default() }).with_children(|keys| {
             for (words, rg) in [("under 15", isostate_core::ages::YOUNG), ("15 to 64", isostate_core::ages::WORKING), ("over 64", isostate_core::ages::OLD)] {
@@ -214,7 +224,7 @@ pub fn said_work(r: &Replay, k: usize) -> Option<String> {
 fn spawn_work(col: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets<Image>, r: &Replay, k: usize) {
     let Some(w) = work(r) else { return };
     col.spawn(Node { margin: UiRect::top(Val::Px(10.0)), justify_content: JustifyContent::SpaceBetween, align_items: AlignItems::Baseline, padding: UiRect::right(Val::Px(4.0)), ..default() }).with_children(|row| {
-        row.spawn(text(f, "Who works", 15.0, INK));
+        row.spawn((text(f, "Who works", 15.0, INK), heading_tip("Who works", WORK_SAYS)));
         row.spawn(text(f, "Available for work", 13.0, MUTED));
     });
     col.spawn(Node { flex_wrap: FlexWrap::Wrap, column_gap: Val::Px(12.0), padding: UiRect::left(Val::Px(4.0)), ..default() }).with_children(|keys| {

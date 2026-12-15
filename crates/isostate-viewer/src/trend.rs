@@ -303,12 +303,13 @@ pub fn rate_words(v: f32) -> String {
         "—".to_string()
     } else if v == 0.0 {
         "0%".to_string()
-    } else if v.abs() < 0.0001 {
-        format!("{v:+.1e}%")
+    } else if v.abs() < 0.001 {
+        // The movers list should never describe a rising or falling town as flat, and a
+        // number on the screen is written in digits, never with an exponent.
+        if v > 0.0 { "+<0.001%".to_string() } else { "-<0.001%".to_string() }
     } else if v.abs() < 0.01 {
-        // The movers list should never describe a rising or falling town as flat.
         let places = (-v.abs().log10()).ceil() as usize;
-        format!("{v:+.places$}%")
+        format!("{v:+.places$}").trim_end_matches('0').to_string() + "%"
     } else if v.abs() >= 99.5 {
         format!("{v:+.0}%")
     } else if v.abs() < 0.995 {
@@ -333,6 +334,9 @@ mod tests {
         let Change::Rate(fall) = rate(Some(next), Some(1.0), 30) else { panic!() };
         assert!(rise > 0.0 && rate_words(rise).starts_with('+'));
         assert!(fall < 0.0 && rate_words(fall).starts_with('-'));
+        // the smallest in digits, with no exponent, and no zero left trailing
+        assert_eq!((rate_words(rise), rate_words(fall)), ("+<0.001%".to_string(), "-<0.001%".to_string()));
+        assert_eq!((rate_words(0.0099), rate_words(0.0012), rate_words(-0.005)), ("+0.01%".to_string(), "+0.001%".to_string(), "-0.005%".to_string()));
     }
 
     #[test]

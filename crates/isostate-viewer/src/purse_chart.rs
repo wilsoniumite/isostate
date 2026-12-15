@@ -86,6 +86,10 @@ pub fn said(r: &Replay, k: usize) -> Option<String> {
     ))
 }
 
+/// What the heading's tooltip says (docs/rules/state.md): the reserve is the rules' own, so no
+/// number of months is written in it.
+pub const PURSE_SAYS: &str = "Schools and pensions as shares of the region's income, with the tax on wages that pays for them. The rate is set each year to keep a reserve of the year's spending. The reserve is what the treasury holds, in months of spending.";
+
 /// The chart, under the island's others, at the year `k` on the clock.
 pub fn spawn(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets<Image>, r: &Replay, k: usize) {
     let Some(pu) = read(r, k) else { return };
@@ -94,14 +98,14 @@ pub fn spawn(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets
     let ink = |c: [u8; 3]| Color::srgb_u8(c[0], c[1], c[2]);
     p.spawn(Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(3.0), margin: UiRect::top(Val::Px(12.0)), ..default() }).with_children(|col| {
         col.spawn(Node { justify_content: JustifyContent::SpaceBetween, align_items: AlignItems::Baseline, padding: UiRect::right(Val::Px(4.0)), ..default() }).with_children(|row| {
-            row.spawn(text(f, "The state's purse", 15.0, INK));
+            row.spawn((text(f, "The state's purse", 15.0, INK), crate::ages_chart::heading_tip("The state's purse", PURSE_SAYS)));
             let held = at(&pu.held);
-            let said = if held.is_finite() { format!("Mean reserve {held:.1} mo") } else { "Mean reserve —".to_string() };
+            let said = if held.is_finite() { format!("Mean reserve {held:.1} months") } else { "Mean reserve —".to_string() };
             row.spawn(text(f, &said, 13.0, MUTED));
         });
         col.spawn(Node { flex_wrap: FlexWrap::Wrap, column_gap: Val::Px(12.0), padding: UiRect::left(Val::Px(4.0)), ..default() }).with_children(|keys| {
             for (words, v, c) in [("Tax on wages", at(&pu.rate), c_rate), ("Schools / income", at(&pu.schools), c_school), ("Pensions / income", at(&pu.pensions), c_pens)] {
-                keys.spawn(text(f, &format!("{words} {}", if v.is_finite() { pct(v) } else { "-".into() }), 13.0, ink(c)));
+                keys.spawn(text(f, &format!("{words} {}", if v.is_finite() { pct(v) } else { "\u{2014}".into() }), 13.0, ink(c)));
             }
         });
         let lines: Vec<(&[f32], [u8; 3])> = vec![(&pu.rate[..], c_rate), (&pu.schools[..], c_school), (&pu.pensions[..], c_pens)];
@@ -113,6 +117,21 @@ pub fn spawn(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The headings' tooltips keep the glossary's rules for a tooltip: three sentences at most,
+    /// eighteen words each, none of the words kept out, and no path to a document.
+    #[test]
+    fn the_headings_tooltips_keep_the_rules() {
+        for says in [PURSE_SAYS, crate::ages_chart::AGES_SAYS, crate::ages_chart::WORK_SAYS] {
+            let sentences = crate::words::sentences(says);
+            assert!(sentences.len() <= 3, "{says}");
+            for s in sentences {
+                assert!(s.split_whitespace().count() <= 18, "{s}");
+            }
+            assert_eq!(crate::words::kept_out_in(says), Vec::<&str>::new(), "{says}");
+            assert!(!says.contains("docs/") && !says.contains(".md"), "{says}");
+        }
+    }
 
     #[test]
     fn zero_months_can_mean_the_last_penny_was_spent() {
