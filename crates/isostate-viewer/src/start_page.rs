@@ -377,19 +377,19 @@ pub const GLOBE_ON_PAGE: [KnobOnPage; 9] = [
         key: "radius",
         part: Part::Land,
         steps: &[150.0, 200.0, 250.0, 300.0, 350.0, 450.0, 600.0, 800.0, 1000.0, 1500.0],
-        says: "How big the planet is. On a small planet the region crosses many degrees, from warm to cold. A large planet has many small continents.",
+        says: "The planet's radius in kilometres. On smaller planets the same region spans more degrees of latitude. Small planets also need more land.",
     },
     KnobOnPage {
         key: "land",
         part: Part::Land,
         steps: &[0.1, 0.15, 0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 0.75, 0.9],
-        says: "How much of the planet is land. Little land makes scattered continents in a wide ocean. Much land rises high and dry, with ice on its heights.",
+        says: "The share of the planet covered by land. Type 40 for 40% land. Small planets need a higher share to fit a region.",
     },
     KnobOnPage {
         key: "warmth",
         part: Part::Land,
         steps: &[-20.0, -15.0, -10.0, -6.0, -3.0, 0.0, 3.0, 6.0, 10.0, 15.0, 20.0],
-        says: "How warm the whole planet is, against an Earth-like one. Far below is a snowball under ice. Far above is a hot desert with no ice.",
+        says: "How much warmer or colder the planet is than an Earth-like world. Negative values cool it. Positive values warm it.",
     },
     KnobOnPage {
         key: "rain",
@@ -401,13 +401,13 @@ pub const GLOBE_ON_PAGE: [KnobOnPage; 9] = [
         key: "uplift",
         part: Part::Land,
         steps: &[0.0, 0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0],
-        says: "How fast the newest mountain ranges rise. None leaves them worn low where they stand. Three times makes sharp, high walls.",
+        says: "How fast young mountain ranges rise. At zero they wear down. Higher values produce taller, steeper mountains.",
     },
     KnobOnPage {
         key: "deep_time",
         part: Part::Land,
         steps: &[0.0, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0],
-        says: "How long the rivers have worn each age of the planet. None leaves the land high and smooth. Twice wears it low, with broad shallow seas.",
+        says: "How long rivers erode the land in each era. Higher values wear down mountains and widen shallow seas.",
     },
     KnobOnPage {
         key: "stiff_crust",
@@ -419,7 +419,7 @@ pub const GLOBE_ON_PAGE: [KnobOnPage; 9] = [
         key: "wander",
         part: Part::Land,
         steps: &[0.0, 0.25, 0.5, 1.0, 1.5, 2.0, 3.0, 4.0],
-        says: "How much the rivers wander on their way downhill. None sends every stream the steepest way. More makes fewer, more crooked rivers.",
+        says: "How rivers find their way downhill across the planet. At zero they follow the steepest slope. Higher values produce fewer rivers with more bends.",
     },
     KnobOnPage {
         key: "coal",
@@ -548,7 +548,7 @@ impl Field {
     /// (docs/designs/words.md: three sentences at most, 18 words each).
     pub fn says(self) -> &'static str {
         match self {
-            Field::Kind => "In Sandbox you can watch the region grow and edit it. In Family game you control one family. Both modes save automatically.",
+            Field::Kind => "In Sandbox you can watch the region grow and edit it. In a family game you control one family. Both modes save automatically.",
             Field::Start => "Settled begins with farms and towns across the region. Landfall begins with one harbour town. Planet settings control the starting population.",
             Field::Abroad => "Choose whether settlers and technology can arrive by sea. Higher income per head attracts settlers. Ports can learn technology from towns overseas.",
             Field::Rules => "Experimental rules let you try changes still under test. Each saved game uses the rules you chose at the start.",
@@ -565,7 +565,7 @@ impl Field {
             Field::Isle(i) => crate::words::glossary().get(ON_PAGE[i.min(ON_PAGE.len() - 1)].term).map_or("", |t| t.says.as_str()),
             Field::Ground => "A piece of a globe is cut from a whole planet, made from the same number. The first time, a planet takes a minute or more to make. An island is made on its own, from the settings below.",
             Field::Knob(k) => GLOBE_ON_PAGE[k].says,
-            Field::Rivers => "Meandering adds bends to the rivers in your region. True follows the original river courses on the planet.",
+            Field::Rivers => "Choose Add bends for more curves in local rivers. Original keeps the river courses from the planet map.",
         }
     }
 
@@ -642,7 +642,7 @@ impl Choices {
             Field::Relief => (RELIEFS.iter().map(|s| s.0.to_string()).collect(), self.relief),
             // (the globe first, and chosen as the page comes: stage 5c2)
             Field::Ground => (vec!["Piece of a globe".into(), "Island".into()], world_chip(&self.island)),
-            Field::Rivers => (vec!["Meandering".into(), "True".into()], (self.island.true_rivers == Some(true)) as usize),
+            Field::Rivers => (vec!["Add bends".into(), "Original".into()], (self.island.true_rivers == Some(true)) as usize),
             _ => (vec![self.value(f)], 0),
         }
     }
@@ -1410,7 +1410,7 @@ fn fit(page: Res<Page>, cams: Query<&Camera>, parts: Query<(&Fits, &ComputedNode
 }
 
 /// What the tooltips of Command and Go on say.
-pub const COMMAND_SAYS: &str = "This command line starts the same game as the page. Copy puts it on the clipboard. Any option on a command line skips the page.";
+pub const COMMAND_SAYS: &str = "Run this command to start the selected game or open the showcase. Copy puts it on the clipboard.";
 pub const GO_ON_SAYS: &str = "Choose a saved game to resume it. The game replays earlier years to restore your progress. Recreating a missing planet can take a minute or more.";
 
 /// A tooltip behind a name on the page, from its own words, with links to the
@@ -1629,7 +1629,7 @@ fn spawn_page(commands: &mut Commands, f: &Handle<Font>, page: &Page, map: Handl
                     c.spawn((ui::text(f, "", 14.0, MUTED), WhichText));
                     c.spawn(Node { justify_content: JustifyContent::End, column_gap: Val::Px(8.0), ..default() }).with_children(|row| {
                         // (the planet the page has, which Enter begins on, lit as Begin is)
-                        for (label, press) in [("Back", Press::NotYet), ("Choose on its map", Press::ChooseWorld), ("A planet at random", Press::DrawBegin), ("", Press::BeginOn)] {
+                        for (label, press) in [("Back", Press::NotYet), ("Choose region", Press::ChooseWorld), ("Random planet", Press::DrawBegin), ("", Press::BeginOn)] {
                             let lit = label.is_empty();
                             let mut b = row.spawn((ui_button(), BackgroundColor(if lit { CHOSEN } else { BTN }), BorderColor::all(Color::NONE), Interaction::default(), FocusPolicy::Block, press));
                             if !lit {
@@ -2071,6 +2071,11 @@ fn foot_button(p: &mut ChildSpawnerCommands, f: &Handle<Font>, label: &str, focu
 /// The pointer over something gives it the focus, so that the command line
 /// at the foot says what a click there would start.
 fn pointer(mut page: ResMut<Page>, q: Query<(&Interaction, &Focusable), Changed<Interaction>>) {
+    // The pending save is identified by its focused row. Hovering elsewhere
+    // must not skip the wait for its planet or change the launch command.
+    if page.go.is_some() {
+        return;
+    }
     for (i, f) in &q {
         if *i == Interaction::Hovered && page.focus != f.0 {
             page.focus = f.0;
@@ -2081,7 +2086,7 @@ fn pointer(mut page: ResMut<Page>, q: Query<(&Interaction, &Focusable), Changed<
 /// A click on a chip, a step, a saved game or a button.
 fn presses(mut page: ResMut<Page>, q: Query<(&Interaction, &Press), Changed<Interaction>>) {
     for (i, press) in &q {
-        if *i == Interaction::Pressed {
+        if *i == Interaction::Pressed && (page.go.is_none() || matches!(press, Press::Quit)) {
             act(&mut page, *press);
         }
     }
@@ -2322,9 +2327,8 @@ fn keys(
     if wn.open || backlog.open || page.go.is_some() {
         // (a game held for its planet: Escape lets it go, and the planet goes on being made)
         if !wn.open && !backlog.open && keys.just_pressed(KeyCode::Escape) && holding(&page) {
-            let gone_on = save_waits(&page).is_some();
             page.go = None;
-            page.said = Some(if gone_on { "The game is not gone on with. The planet goes on being made." } else { "The game is not begun. The planet goes on being made." }.into());
+            page.said = Some("Launch cancelled. The planet will finish generating in the background.".into());
         }
         return;
     }
@@ -2505,11 +2509,11 @@ fn draw(
         let n = page.choices.seed;
         for (mut t, words, planet) in &mut which_words {
             t.0 = if words {
-                format!("No planet is chosen yet. Begin on planet {n}, the one the page has, or on one drawn at random, or open the planet's settings to choose a region on its map.")
+                format!("Start on planet {n}, try a random planet, or choose a region on the map.")
             } else if planet {
                 format!("Planet {n}")
             } else {
-                format!("Enter begins on planet {n}; Escape goes back.")
+                format!("Enter starts on planet {n}. Escape goes back.")
             };
         }
     }
@@ -2666,6 +2670,9 @@ fn map_ask(page: Res<Page>, mut map: ResMut<MapState>) {
 /// A click on the whole planet at the small map's right puts the region's
 /// middle there; held and moved, the region follows the pointer.
 fn map_click(mut page: ResMut<Page>, q: Query<(&Interaction, &RelativeCursorPosition), With<MapImage>>) {
+    if page.go.is_some() {
+        return;
+    }
     for (i, rel) in &q {
         if *i != Interaction::Pressed {
             continue;
@@ -2697,6 +2704,18 @@ fn planet_buttons(page: Res<Page>, map: Res<MapState>, mut chips: Query<(&ViewCh
         if n.display != display {
             n.display = display;
         }
+    }
+}
+
+/// A cached globe can supply a selection before its detailed map is available.
+fn preview_hint(island: &Island) -> String {
+    match (island.lat, island.lon) {
+        (Some(lat), Some(lon)) => {
+            let ns = if lat >= 0.0 { "N" } else { "S" };
+            let ew = if lon >= 0.0 { "E" } else { "W" };
+            format!("Selected {:.1}°{ns} {:.1}°{ew}. Use Make planet to preview this region.", lat.abs(), lon.abs())
+        }
+        _ => "Select Make planet to preview this region.".into(),
     }
 }
 
@@ -2756,10 +2775,10 @@ fn map_take(mut map: ResMut<MapState>, mut images: ResMut<Assets<Image>>, mut no
     let making = map.asked.as_ref().is_some_and(|a| a.make && island_map::waits(a));
     let line = match (globe, waiting) {
         (false, _) => None,
-        _ if making => Some(format!("Making the planet, a minute or more: {}.", island_map::making())),
-        (true, true) => Some("Reading the planet.".to_string()),
-        (true, false) if !map.made => Some("Planet not made yet. Make planet takes a minute or more.".to_string()),
-        (true, false) => map.place.as_ref().map(|p| format!("The region lies at {p}. Click the planet to move it.")),
+        _ if making => Some(format!("Creating the planet · {}", island_map::making())),
+        (true, true) => Some("Loading the planet…".to_string()),
+        (true, false) if !map.made => map.asked.as_ref().map(|a| preview_hint(&a.island)),
+        (true, false) => map.place.as_ref().map(|p| format!("Region at {p}. Click the map to move it.")),
     };
     for (mut t, mut n) in &mut planet {
         let display = if line.is_some() { Display::Flex } else { Display::None };
@@ -2841,7 +2860,7 @@ fn go(mut page: ResMut<Page>, mut exit: MessageWriter<AppExit>, shooting: Option
                 return;
             }
             None => {
-                let said = format!("The game goes on once its planet is made, a minute or more: {}. Escape to wait no longer.", island_map::making());
+                let said = format!("Recreating the planet for your saved game · {}. Escape cancels the launch.", island_map::making());
                 if page.said.as_deref() != Some(said.as_str()) {
                     page.said = Some(said);
                 }
@@ -2869,7 +2888,7 @@ fn go(mut page: ResMut<Page>, mut exit: MessageWriter<AppExit>, shooting: Option
             page.make = planet;
         }
         ask_map(&mut map, page.map_ask());
-        let said = format!("The game begins once its planet is made: {}. Escape to wait no longer.", island_map::making());
+        let said = format!("Creating the planet for your new game · {}. Escape cancels the launch.", island_map::making());
         if page.said.as_deref() != Some(said.as_str()) {
             page.said = Some(said);
         }
@@ -3234,8 +3253,8 @@ mod tests {
             // (a setting of the island maker's land is not said on a piece of a globe, whose land the planet makes)
             ("Hills on a piece of a globe", Box::new(|c| c.island.hills = Some(1150.0)), "--sandbox --new", |a| a.island.plain()),
             // the rivers as the planet ran them, said only when chosen, and off again says nothing
-            ("Rivers: True", Box::new(|c| c.set(Field::Rivers, 1)), "--sandbox --new --island true_rivers=1", |a| a.island.true_rivers == Some(true)),
-            ("Rivers: True, then Meandering", Box::new(|c| { c.set(Field::Rivers, 1); c.step(Field::Rivers, 1); }), "--sandbox --new", |a| a.island.plain()),
+            ("Rivers: Original", Box::new(|c| c.set(Field::Rivers, 1)), "--sandbox --new --island true_rivers=1", |a| a.island.true_rivers == Some(true)),
+            ("Rivers: Original, then Add bends", Box::new(|c| { c.set(Field::Rivers, 1); c.step(Field::Rivers, 1); }), "--sandbox --new", |a| a.island.plain()),
             ("Ore: ×0.25", Box::new(|c| c.island.ore = Some(0.25)), "--sandbox --new --island ore=0.25", |a| a.island.ore == Some(0.25)),
             ("Stone: ×1.5", Box::new(|c| c.step(Field::Isle(6), 1)), "--sandbox --new --island stone=1.5", |a| a.island.stone == Some(1.5)),
             ("Clay: ×0.75", Box::new(|c| c.step(Field::Isle(7), -1)), "--sandbox --new --island clay=0.75", |a| a.island.clay == Some(0.75)),
@@ -3583,6 +3602,7 @@ mod tests {
     fn a_planet_is_made_only_when_asked_and_the_region_goes_where_clicked() {
         let mut page = Page { island: true, ..page_of(Choices { seed: 9_999, ..Choices::default() }, vec![]) };
         assert!(island_map::waits(&page.map_ask()), "planet 9999 is kept somewhere");
+        assert!(!preview_hint(&page.map_ask().island).contains("Selected"));
         page.choices.step(Field::Knob(1), 1);
         assert!(!page.map_ask().make && page.unmade() && page.order().contains(&Focus::Make));
         act(&mut page, Press::Make);
@@ -3591,6 +3611,7 @@ mod tests {
         page.choices.put_region(20.0, -30.0);
         assert!(page.map_ask().make);
         assert_eq!((page.map_ask().island.lat, page.map_ask().island.lon), (Some(20.0), Some(-30.0)));
+        assert!(preview_hint(&page.map_ask().island).contains("20.0°N 30.0°W"));
         // another planet: asked for again
         page.choices.step(Field::Seed, -1);
         assert!(!page.map_ask().make && page.unmade());
@@ -3800,6 +3821,15 @@ mod tests {
         assert_eq!(page.go, Some(page.args()));
         assert_eq!(save_waits(&page).map(|(seed, _)| seed), Some(4_000_000_007));
         assert!(holding(&page) && !begin_waits(&page));
+        let mut app = App::new();
+        app.insert_resource(page).add_systems(Update, (pointer, presses).chain());
+        app.world_mut().spawn((Interaction::Hovered, Focusable(Focus::Begin)));
+        app.world_mut().spawn((Interaction::Pressed, Press::GoOn(1)));
+        app.update();
+        let mut page = app.world_mut().remove_resource::<Page>().unwrap();
+        assert_eq!(page.focus, Focus::Save(0));
+        assert!(holding(&page));
+        page.go = None;
         act(&mut page, Press::GoOn(1));
         assert!(page.go.is_some() && save_waits(&page).is_none() && !holding(&page));
     }
