@@ -37,7 +37,7 @@ pub struct Line {
     pub page: &'static str,
 }
 
-/// The experimental rules, as of 14 December 2026. Why each is in, and the
+/// The experimental rules, as of 15 December 2026. Why each is in, and the
 /// switches considered and left out, are in docs/designs/experimental.md.
 /// (The planet's lowland, `land.globe.arcshore`, was the set's first line
 /// from 11 December until it became the game's on 14 December.)
@@ -81,6 +81,14 @@ pub const SET: &[Line] = &[
         says: "Railways turn no tighter than their engines could.",
         wiki: "Minimum railway curve radius",
         page: "docs/rules/rail-course.md",
+    },
+    Line {
+        name: "ports.enabled",
+        value: "true",
+        label: "Ports",
+        says: "Quays and docks are built where trade pays for them.",
+        wiki: "Port",
+        page: "docs/rules/ports.md",
     },
 ];
 

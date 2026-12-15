@@ -712,6 +712,23 @@ pub fn ports_out(st: &State) -> Vec<PortOut> {
         .collect()
 }
 
+/// What a town's card says of its berths: its best, with the year it was
+/// built ("quay, 1834"; "quay, inherited" for one that stood in the first
+/// recorded year), and one being built ("dock building"); "landing" where it
+/// has none.
+pub fn town_berth(st: &State, t: usize) -> String {
+    let ps = &st.ports;
+    let best = ps.built.iter().filter(|b| b.town == t && ps.berth.get(b.cell) == Some(&b.kind)).max_by_key(|b| (b.kind, b.year));
+    let mut said = match best {
+        Some(b) => format!("{}, {}", table().berth[b.kind as usize].name, if b.inherited { "inherited".to_string() } else { b.year.to_string() }),
+        None => "landing".to_string(),
+    };
+    if let Some(&(_, _, k)) = ps.works.iter().find(|w| w.0 == t) {
+        said += &format!("; {} building", table().berth[k as usize].name);
+    }
+    said
+}
+
 /// The ports' facts (none while the rule is off): the berths built and
 /// inherited by kind, and at the marks the shore cells used, the share of
 /// the weight through the three busiest and the busiest tenth, and the

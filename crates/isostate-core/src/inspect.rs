@@ -242,6 +242,10 @@ fn town(sim: &Sim, t: usize) -> Result<(String, Vec<Group>), String> {
         };
         g.row(format!("the University of {}", st.town_name[t]), said);
     }
+    // ports (docs/rules/ports.md): the town's best berth and its year, and one being built
+    if crate::ports::active(P) {
+        g.row("its berth", crate::ports::town_berth(st, t));
+    }
     groups.push(g);
 
     let mut g = Group::new("Money and prices");

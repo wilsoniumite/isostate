@@ -24,9 +24,9 @@ pub fn quay(solid: &mut MeshBuf, site: &Site, kind: u8, detail: Detail, pal: &Pa
     let timber = *pal.timber.headframe;
     // the pier: out over the water, its top a little over the waterline, its foot well under
     let (len, wide) = match kind {
-        1 => (0.07, 0.02),
-        2 => (0.11, 0.026),
-        _ => (0.15, 0.034),
+        1 => (0.09, 0.02),
+        2 => (0.13, 0.026),
+        _ => (0.17, 0.034),
     };
     const H: f32 = 0.008;
     solid.block(at(0.0, 0.0, len * 0.5), wide, len, H, site.yaw, stone, Some(top), 0.03);
@@ -44,7 +44,7 @@ pub fn quay(solid: &mut MeshBuf, site: &Site, kind: u8, detail: Detail, pal: &Pa
             let h = 0.026;
             let apex = at(0.0, H + h, foot + 0.006);
             for (dx, dz) in [(-0.006, -0.004), (0.006, -0.004), (0.0, 0.006)] {
-                solid.beam(at(dx, H, foot + dz), apex, 0.0012, timber);
+                solid.beam(at(dx, H, foot + dz), apex, 0.0016, timber);
             }
             if near {
                 solid.beam(apex, apex - Vec3::Y * 0.014, 0.0004, shade(timber, 0.6));
@@ -56,7 +56,7 @@ pub fn quay(solid: &mut MeshBuf, site: &Site, kind: u8, detail: Detail, pal: &Pa
                 let z = len * f;
                 let x = wide * 0.3;
                 solid.frustum_turned(at(x, H, z), 0.0026, 0.002, 0.024, 6, site.yaw, 0.0, iron, Some(shade(iron, 0.9)));
-                solid.beam(at(x, H + 0.022, z), at(x + 0.026, H + 0.03, z), 0.001, iron);
+                solid.beam(at(x, H + 0.022, z), at(x + 0.026, H + 0.03, z), 0.0016, iron);
                 if near {
                     solid.beam(at(x + 0.026, H + 0.03, z), at(x + 0.026, H + 0.012, z), 0.0004, shade(iron, 0.6));
                 }
@@ -68,7 +68,7 @@ pub fn quay(solid: &mut MeshBuf, site: &Site, kind: u8, detail: Detail, pal: &Pa
             let (x0, x1, h) = (-wide * 0.4, wide * 0.4, 0.05);
             for x in [x0, x1] {
                 for dz in [-0.008, 0.008] {
-                    solid.beam(at(x, H, z + dz), at(x, H + h, z + dz), 0.0014, iron);
+                    solid.beam(at(x, H, z + dz), at(x, H + h, z + dz), 0.0016, iron);
                 }
             }
             solid.beam(at(x0 - 0.004, H + h, z), at(x1 + 0.04, H + h, z), 0.002, iron);
