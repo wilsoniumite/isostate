@@ -4,7 +4,7 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.4.2
 
-**Ports.** In the experimental rules, towns build quays, later docks, where their trade pays. A shore without one is a landing, dearer and for small craft. A town's card shows its berth and year. Quays are drawn at the water.
+**Ports.** Under experimental rules, towns build quays and docks where trade pays. A shore without one is a landing, dearer and for small craft. A town's card shows its berth and year. Quays are drawn at the water.
 
 **Lowland.** The land has coastal plains, deltas and valleys filled by their rivers. Every planet is new ground. Old saves play on the land they began on. Experimental rules no longer change the planet.
 
