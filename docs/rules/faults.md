@@ -34,6 +34,13 @@ purse below nought for six months of one year is one row, with the deepest month
 not on offer is the exception: it is one row for each spell of five years or more, at its first year, with
 the spell's length.
 
+*Changed after the first run, 15 December 2026, in how the rows are written and in nothing they count:* the
+prices apart are written one row for each spell too (a pair of towns and a good apart in years running), at
+its first year, with the worst year's gap over the carriage, and every row says the years it covers (a
+column, `years`). One island to 1850 had 35,146 rows of prices apart, a file of some hundreds of megabytes
+for the gate's sixteen runs to 2050. The count of fault-years, the count the rule above defines, is kept
+and reported beside the rows; no bound moved.
+
 ### 1. Money
 
 - **The month's drift** (`money_drift`). Each month, the island's money against what it started with, what
@@ -181,11 +188,11 @@ state, and says so here.
 ## What it writes
 
 - **`faults.csv`**: a row for each fault found: `setting`, `seed`, `start`, `kind`, `year` (empty for the
-  card), `town`, `what` (the good, the method, the purse, or for `apart` the two towns' good), `value` and
-  `bound`.
+  card; a spell's first year), `town` (for `apart`, the cheaper town to the dearer), `what` (the good, the
+  method, the purse), `value`, `bound`, and `years`, the years the row covers (1 but for a spell).
 - **`labour.csv`**: `setting`, `seed`, `start`, `year`, then the columns of section 6.
-- **"Faults and labour"**, at the end of `summary.txt` (and printed): by setting, the count of each kind and
-  the runs with any; the worst case of each kind (run, year, town, what, its value against the bound); the
+- **"Faults and labour"**, at the end of `summary.txt` (and printed): by setting, the count of each kind (rows,
+  and the years they cover) and the runs with any; the worst case of each kind (run, year, town, what, its value against the bound); the
   labour report's table in 1900, 1970 and 2050, the median across runs; each machine's cost a unit in 1950
   and 2000; and with `--compare`, the compared sweep's counts beside, where it has a `faults.csv`.
 

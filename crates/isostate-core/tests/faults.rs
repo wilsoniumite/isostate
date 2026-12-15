@@ -195,10 +195,10 @@ fn the_summary_gives_counts_worsts_and_the_labour_report() {
     assert!(section.contains("the worst of each kind"));
     assert!(section.contains("the labour report, the median across runs"));
     assert!(section.contains("each machine's cost a unit over the wage"));
-    // every row of faults.csv has its nine cells, a comma inside quotes being no cell's end
+    // every row of faults.csv has its ten cells, a comma inside quotes being no cell's end
     for l in on["faults.csv"].lines() {
         let cells = l.split('"').enumerate().map(|(i, part)| if i % 2 == 0 { part.matches(',').count() } else { 0 }).sum::<usize>() + 1;
-        assert_eq!(cells, 9, "a row of faults.csv: {l}");
+        assert_eq!(cells, 10, "a row of faults.csv: {l}");
     }
 }
 
@@ -329,6 +329,24 @@ fn prices_apart_by_more_than_carriage_with_stock_in_the_cheaper_are_found() {
 }
 
 #[test]
+fn prices_apart_year_after_year_are_one_spell() {
+    let f = |year: i64, value: f64| Found { years: 1, kind: Kind::Apart, year: Some(year), town: "Ashby to Bexley".into(), what: "grain".into(), value, bound: faults::APART };
+    let mut sp = faults::Spells::default();
+    let mut out = Vec::new();
+    // apart in 1820, 1821 and 1822, not in 1823, again in 1824
+    out.extend(sp.year(1820, vec![f(1820, 2.0)]));
+    out.extend(sp.year(1821, vec![f(1821, 5.0)]));
+    out.extend(sp.year(1822, vec![f(1822, 3.0)]));
+    assert!(out.is_empty());
+    out.extend(sp.year(1823, vec![]));
+    out.extend(sp.year(1824, vec![f(1824, 1.5)]));
+    out.extend(sp.close());
+    assert_eq!(out.len(), 2);
+    assert_eq!((out[0].year, out[0].years, out[0].value), (Some(1820), 3, 5.0));
+    assert_eq!((out[1].year, out[1].years, out[1].value), (Some(1824), 1, 1.5));
+}
+
+#[test]
 fn a_good_asked_for_and_bought_by_nobody_for_five_years_is_found() {
     let mut w = Wanting::default();
     let mut found = Vec::new();
@@ -367,7 +385,7 @@ fn a_good_asked_for_and_bought_by_nobody_for_five_years_is_found() {
     }
     let f = w.close();
     assert_eq!(f.len(), 1);
-    assert_eq!((f[0].town.as_str(), f[0].what.as_str(), f[0].value), ("Bexley", "iron", 7.0));
+    assert_eq!((f[0].town.as_str(), f[0].what.as_str(), f[0].value, f[0].years), ("Bexley", "iron", 7.0, 7));
 }
 
 #[test]
@@ -444,8 +462,8 @@ fn the_kinds_read_back_from_their_words() {
     for k in Kind::ALL {
         assert_eq!(Kind::from_word(k.word()), Some(k));
     }
-    let csv = "setting,seed,start,kind,year,town,what,value,bound\n\"game rules, 6 families\",1,settled,purse,1750,Ashby,merchants,-3,-0.1\n\"game rules, 6 families\",2,settled,purse,1751,Ashby,merchants,-3,-0.1\n\"game rules, 6 families\",2,settled,apart,1751,\"A to B\",grain,2,1.1\n";
+    let csv = "setting,seed,start,kind,year,town,what,value,bound,years\n\"game rules, 6 families\",1,settled,purse,1750,Ashby,merchants,-3,-0.1,1\n\"game rules, 6 families\",2,settled,purse,1751,Ashby,merchants,-3,-0.1,1\n\"game rules, 6 families\",2,settled,apart,1751,\"A to B\",grain,2,1.1,4\n";
     let counts = faults::read_counts(csv);
-    assert_eq!(counts[&("game rules, 6 families".to_string(), "purse".to_string())], (2, 2));
-    assert_eq!(counts[&("game rules, 6 families".to_string(), "apart".to_string())], (1, 1));
+    assert_eq!(counts[&("game rules, 6 families".to_string(), "purse".to_string())], (2, 2, 2));
+    assert_eq!(counts[&("game rules, 6 families".to_string(), "apart".to_string())], (1, 4, 1));
 }

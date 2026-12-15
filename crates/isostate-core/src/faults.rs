@@ -116,6 +116,9 @@ pub struct Found {
     pub what: String,
     pub value: f64,
     pub bound: f64,
+    /// The years it covers: 1, but for a spell (a good wanted, prices apart),
+    /// its length.
+    pub years: i64,
 }
 
 impl Found {
@@ -245,12 +248,12 @@ pub fn falls(prev: &YearTable, now: &YearTable, first_make: &[i64]) -> Vec<Found
             let k = t * G + g;
             let (m0, m1) = (prev.made[k], now.made[k]);
             if m0 >= (FALL_SHARE * island[g]).max(FALL_UNITS) && m1 < FALL * m0 {
-                out.push(Found { kind: Kind::FallOutput, year: Some(now.year), town: now.town[t].clone(), what: now.good[g].clone(), value: m1 / m0, bound: FALL });
+                out.push(Found { years: 1, kind: Kind::FallOutput, year: Some(now.year), town: now.town[t].clone(), what: now.good[g].clone(), value: m1 / m0, bound: FALL });
             }
             let dealt = |x: &YearTable| x.made[k] > 0.0 || x.bought[k] > 0.0;
             let (p0, p1) = (prev.price[k], now.price[k]);
             if dealt(prev) && dealt(now) && p0 > 0.0 && p1.is_finite() && p1 < FALL * p0 {
-                out.push(Found { kind: Kind::FallPrice, year: Some(now.year), town: now.town[t].clone(), what: now.good[g].clone(), value: p1 / p0, bound: FALL });
+                out.push(Found { years: 1, kind: Kind::FallPrice, year: Some(now.year), town: now.town[t].clone(), what: now.good[g].clone(), value: p1 / p0, bound: FALL });
             }
         }
     }
@@ -313,6 +316,7 @@ pub fn apart(t: &YearTable, handling: f64) -> Vec<Found> {
             let gap = t.price[dear * G + g] - p0;
             if gap > APART * tau {
                 out.push(Found {
+                    years: 1,
                     kind: Kind::Apart,
                     year: Some(t.year),
                     town: format!("{} to {}", t.town[cheap], t.town[dear]),
@@ -371,7 +375,49 @@ impl Wanting {
 }
 
 fn spell_found((first, n, town, good): (i64, i64, String, String)) -> Option<Found> {
-    (n >= WANTED_YEARS).then(|| Found { kind: Kind::Wanted, year: Some(first), town, what: good, value: n as f64, bound: WANTED_YEARS as f64 })
+    (n >= WANTED_YEARS).then(|| Found { years: n, kind: Kind::Wanted, year: Some(first), town, what: good, value: n as f64, bound: WANTED_YEARS as f64 })
+}
+
+/// Prices apart, written a spell at a time (faults.md, 5): each pair of towns
+/// and good apart in years running is one row, at its first year, with the
+/// worst year's gap over the carriage and the years it lasted.
+#[derive(Clone, Debug, Default)]
+pub struct Spells {
+    open: BTreeMap<(String, String), (i64, Found)>,
+}
+
+impl Spells {
+    /// The year's faults of prices apart: spells go on or begin, and those
+    /// that ended are returned.
+    pub fn year(&mut self, year: i64, found: Vec<Found>) -> Vec<Found> {
+        let mut out = Vec::new();
+        let mut now: BTreeMap<(String, String), (i64, Found)> = BTreeMap::new();
+        for f in found {
+            let key = (f.town.clone(), f.what.clone());
+            let spell = match self.open.remove(&key) {
+                Some((last, mut s)) if last == year - 1 => {
+                    s.years += 1;
+                    if f.value > s.value {
+                        s.value = f.value;
+                    }
+                    s
+                }
+                Some((_, s)) => {
+                    out.push(s);
+                    f
+                }
+                None => f,
+            };
+            now.insert(key, (year, spell));
+        }
+        out.extend(std::mem::replace(&mut self.open, now).into_values().map(|(_, s)| s));
+        out
+    }
+
+    /// The spells still running when the run ends.
+    pub fn close(&mut self) -> Vec<Found> {
+        std::mem::take(&mut self.open).into_values().map(|(_, s)| s).collect()
+    }
 }
 
 /// One purse at a month's end.
@@ -435,7 +481,7 @@ pub fn card_mass(C: &Content, cap: f64) -> Vec<Found> {
         for (word, f) in points {
             let ratio = made / (inputs * f);
             if ratio > MASS_BOUND {
-                out.push(Found { kind: Kind::MassCard, year: None, town: String::new(), what: format!("{}, {word}", C.method_name[m]), value: ratio, bound: MASS_BOUND });
+                out.push(Found { years: 1, kind: Kind::MassCard, year: None, town: String::new(), what: format!("{}, {word}", C.method_name[m]), value: ratio, bound: MASS_BOUND });
             }
         }
     }
@@ -453,7 +499,7 @@ pub fn mass_run(t: &YearTable) -> (Vec<Found>, Option<Found>) {
         if !(made > 0.0 && used > 0.0) {
             continue;
         }
-        let f = Found { kind: Kind::MassRun, year: Some(t.year), town: String::new(), what: t.method[m].clone(), value: made / used, bound: MASS_BOUND };
+        let f = Found { years: 1, kind: Kind::MassRun, year: Some(t.year), town: String::new(), what: t.method[m].clone(), value: made / used, bound: MASS_BOUND };
         if worst.as_ref().is_none_or(|w| f.value > w.value) {
             worst = Some(f.clone());
         }
@@ -502,6 +548,7 @@ pub struct Watcher {
     prev: Option<YearTable>,
     first_make: Vec<i64>,
     wanting: Wanting,
+    apart: Spells,
     mass_worst: Option<Found>,
     books_worst: [Option<Found>; 3],
 }
@@ -537,7 +584,7 @@ impl Watcher {
         let year = sim.year;
         // the drift, as sim::check_money reads it
         let drift = (st.money_now - (st.money_start + st.issued + st.by_hand.money)).abs() / st.money_now.abs().max(1.0);
-        let f = Found { kind: Kind::MoneyDrift, year: Some(year), town: String::new(), what: format!("month {}", month + 1), value: drift, bound: MONEY_DRIFT };
+        let f = Found { years: 1, kind: Kind::MoneyDrift, year: Some(year), town: String::new(), what: format!("month {}", month + 1), value: drift, bound: MONEY_DRIFT };
         if self.drift_worst.as_ref().is_none_or(|w| drift > w.value) {
             self.drift_worst = Some(f.clone());
         }
@@ -600,7 +647,7 @@ impl Watcher {
             self.report.found.push(f);
         }
         for ((what, town), (value, bound)) in std::mem::take(&mut self.purse_year) {
-            self.report.found.push(Found { kind: Kind::Purse, year: Some(year), town, what: what.to_string(), value, bound });
+            self.report.found.push(Found { years: 1, kind: Kind::Purse, year: Some(year), town, what: what.to_string(), value, bound });
         }
         let table = if self.books { self.books_year(sim, year) } else { None };
         if let Some(t) = &table {
@@ -612,7 +659,9 @@ impl Watcher {
                     self.first_make[g] = year;
                 }
             }
-            self.report.found.extend(apart(t, sim.params.handling));
+            let found = apart(t, sim.params.handling);
+            let ended = self.apart.year(year, found);
+            self.report.found.extend(ended);
             let closed = self.wanting.year(t);
             self.report.found.extend(closed);
             let (found, worst) = mass_run(t);
@@ -648,7 +697,7 @@ impl Watcher {
             (iy.balance_spending, String::new(), "income against spending".to_string()),
         ];
         for (k, (v, town, what)) in balances.into_iter().enumerate() {
-            let f = Found { kind: Kind::Books, year: Some(year), town, what, value: v, bound: BOOKS_BOUND };
+            let f = Found { years: 1, kind: Kind::Books, year: Some(year), town, what, value: v, bound: BOOKS_BOUND };
             if self.books_worst[k].as_ref().is_none_or(|w| v > w.value) {
                 self.books_worst[k] = Some(f.clone());
             }
@@ -712,6 +761,8 @@ impl Watcher {
     /// their final form.
     pub fn finish(mut self, r: &RunResult) -> Report {
         let closed = self.wanting.close();
+        self.report.found.extend(closed);
+        let closed = self.apart.close();
         self.report.found.extend(closed);
         self.report.measured.extend(self.drift_worst.take());
         self.report.measured.extend(self.books_worst.iter_mut().filter_map(Option::take));
@@ -843,12 +894,12 @@ pub struct RunName<'a> {
 
 /// `faults.csv`: a row for each fault found.
 pub fn faults_csv(runs: &[(RunName, &Report)]) -> String {
-    let mut out = String::from("setting,seed,start,kind,year,town,what,value,bound\n");
+    let mut out = String::from("setting,seed,start,kind,year,town,what,value,bound,years\n");
     for (n, r) in runs {
         for f in &r.found {
             let _ = writeln!(
                 out,
-                "{},{},{},{},{},{},{},{},{}",
+                "{},{},{},{},{},{},{},{},{},{}",
                 cell(n.setting),
                 n.seed,
                 n.start,
@@ -857,7 +908,8 @@ pub fn faults_csv(runs: &[(RunName, &Report)]) -> String {
                 cell(&f.town),
                 cell(&f.what),
                 f.value,
-                f.bound
+                f.bound,
+                f.years
             );
         }
     }
@@ -884,9 +936,9 @@ pub fn labour_csv(runs: &[(RunName, &Report)]) -> String {
 }
 
 /// The counts an earlier sweep's `faults.csv` gives: by setting's label and
-/// kind, the rows and the runs (seeds) with any.
-pub fn read_counts(text: &str) -> HashMap<(String, String), (usize, usize)> {
-    let mut rows: HashMap<(String, String), (usize, std::collections::BTreeSet<String>)> = HashMap::new();
+/// kind, the rows, the years they cover, and the runs (seeds) with any.
+pub fn read_counts(text: &str) -> HashMap<(String, String), (usize, i64, usize)> {
+    let mut rows: HashMap<(String, String), (usize, i64, std::collections::BTreeSet<String>)> = HashMap::new();
     for line in text.lines().skip(1) {
         let f = split_csv(line);
         if f.len() < 4 {
@@ -894,9 +946,10 @@ pub fn read_counts(text: &str) -> HashMap<(String, String), (usize, usize)> {
         }
         let e = rows.entry((f[0].clone(), f[3].clone())).or_default();
         e.0 += 1;
-        e.1.insert(format!("{} {}", f[1], f[2]));
+        e.1 += f.get(9).and_then(|y| y.parse().ok()).unwrap_or(1);
+        e.2.insert(format!("{} {}", f[1], f[2]));
     }
-    rows.into_iter().map(|(k, (n, runs))| (k, (n, runs.len()))).collect()
+    rows.into_iter().map(|(k, (n, years, runs))| (k, (n, years, runs.len()))).collect()
 }
 
 fn split_csv(line: &str) -> Vec<String> {
@@ -934,29 +987,35 @@ fn fmt_value(v: f64) -> String {
 }
 
 /// "Faults and labour", the section at the end of `summary.txt`.
-pub fn section(settings: &[SettingRuns], then: Option<(&HashMap<(String, String), (usize, usize)>, &str)>) -> String {
+pub fn section(settings: &[SettingRuns], then: Option<(&HashMap<(String, String), (usize, i64, usize)>, &str)>) -> String {
     let mut s = String::new();
     let _ = writeln!(s, "\nFaults and labour (sweep --faults; what counts, each bound and why: docs/rules/faults.md)");
     for st in settings {
         let n = st.runs.len();
         let _ = writeln!(s, "\n{}: {n} runs read{}", st.label, if st.failed > 0 { format!(", {} failed and not read", st.failed) } else { String::new() });
         // the count of each kind, and the runs with any
-        let mut head = format!("  {:<14} {:>9} {:>11}", "kind", "faults", "runs with");
+        let mut head = format!("  {:<14} {:>9} {:>9} {:>11}", "kind", "faults", "years", "runs with");
         if then.is_some() {
-            let _ = write!(head, " {:>13} {:>11}", "then: faults", "runs with");
+            let _ = write!(head, " {:>13} {:>9} {:>11}", "then: faults", "years", "runs with");
         }
         let _ = writeln!(s, "{head}");
         for k in Kind::ALL {
             let not_read = st.runs.iter().any(|(_, r)| r.not_read.iter().any(|(nk, _)| *nk == k));
             let rows: usize = st.runs.iter().map(|(_, r)| r.found.iter().filter(|f| f.kind == k).count()).sum();
+            let years: i64 = st.runs.iter().map(|(_, r)| r.found.iter().filter(|f| f.kind == k).map(|f| f.years).sum::<i64>()).sum();
             let with = st.runs.iter().filter(|(_, r)| r.found.iter().any(|f| f.kind == k)).count();
-            let mut line = if not_read { format!("  {:<14} not read: the books are off", k.word()) } else { format!("  {:<14} {:>9} {:>11}", k.word(), rows, format!("{with}/{n}")) };
+            let mut line = if not_read {
+                format!("  {:<14} not read: the books are off", k.word())
+            } else {
+                format!("  {:<14} {:>9} {:>9} {:>11}", k.word(), rows, years, format!("{with}/{n}"))
+            };
             if let Some((counts, _)) = then {
-                let (r, w) = counts.get(&(st.label.to_string(), k.word().to_string())).copied().unwrap_or((0, 0));
-                let _ = write!(line, " {:>13} {:>11}", r, w);
+                let (r, y, w) = counts.get(&(st.label.to_string(), k.word().to_string())).copied().unwrap_or((0, 0, 0));
+                let _ = write!(line, " {:>13} {:>9} {:>11}", r, y, w);
             }
             let _ = writeln!(s, "{line}");
         }
+        let _ = writeln!(s, "  (years: the years the rows cover; a good wanted, or prices apart, is a row for each spell)");
         if let Some((_, dir)) = then {
             let _ = writeln!(s, "  (then: the faults.csv of {dir}, by the same setting's label)");
         }
@@ -973,7 +1032,7 @@ pub fn section(settings: &[SettingRuns], then: Option<(&HashMap<(String, String)
             let worst = st.runs.iter().flat_map(|(seed, r)| r.found.iter().filter(move |f| f.kind == k).map(move |f| (*seed, f))).max_by(|a, b| a.1.badness().total_cmp(&b.1.badness()));
             let measured = st.runs.iter().flat_map(|(seed, r)| r.measured.iter().filter(move |f| f.kind == k).map(move |f| (*seed, f))).max_by(|a, b| a.1.value.total_cmp(&b.1.value));
             let line = match (worst, measured) {
-                (Some((seed, f)), _) => format!("{} against {}, run {seed}{}", fmt_value(f.value), fmt_value(f.bound), place(f)),
+                (Some((seed, f)), _) => format!("{} against {}, run {seed}{}{}", fmt_value(f.value), fmt_value(f.bound), place(f), if f.years > 1 { format!(", {} years from then", f.years) } else { String::new() }),
                 (None, Some((seed, f))) => format!("none; the largest seen {} against {}, run {seed}{}", fmt_value(f.value), fmt_value(f.bound), place(f)),
                 (None, None) => "none".to_string(),
             };
