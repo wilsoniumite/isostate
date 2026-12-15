@@ -829,7 +829,9 @@ pub fn year_table(sim: &Sim, year: i64) -> Option<YearTable> {
         }
     }
     // a good wanted and bought by nobody: could it be had?
-    let mut fields: Option<Vec<Vec<f64>>> = None;
+    // (the goods each town's district could yield, found in one pass over the cells, and only
+    // in a year with such a good to ask about)
+    let mut yields: Option<Vec<bool>> = None;
     let known: Vec<bool> = (0..G).map(|g| (0..C.M).any(|m| C.method_outputs[m].iter().any(|&(o, _)| o == g) && crate::tech::parent_known(st, C, m))).collect();
     for town in 0..T {
         for g in 0..G {
@@ -837,8 +839,22 @@ pub fn year_table(sim: &Sim, year: i64) -> Option<YearTable> {
             if !(t.asked[k] >= WANTED_UNITS && t.bought[k] <= WANTED_NONE * t.asked[k]) || known[g] {
                 continue;
             }
-            let f = fields.get_or_insert_with(|| crate::land::sector_fields(st, C));
-            t.could[k] = (0..C.NS).filter(|&s| C.sector_outputs[s].iter().any(|&(o, _)| o == g)).any(|s| (0..st.N).any(|c| st.catch[c] == town as i64 && f[s][c] > 0.0));
+            let y = yields.get_or_insert_with(|| {
+                let f = crate::land::sector_fields(st, C);
+                let mut y = vec![false; T * G];
+                for c in 0..st.N {
+                    let Ok(town) = usize::try_from(st.catch[c]) else { continue };
+                    for s in (0..C.NS).filter(|&s| f[s][c] > 0.0) {
+                        for &(o, _) in &C.sector_outputs[s] {
+                            if town < T {
+                                y[town * G + o] = true;
+                            }
+                        }
+                    }
+                }
+                y
+            });
+            t.could[k] = y[k];
         }
     }
     // the mass each method made and used, over every town
@@ -907,8 +923,8 @@ pub fn faults_csv(runs: &[(RunName, &Report)]) -> String {
                 f.year.map_or(String::new(), |y| y.to_string()),
                 cell(&f.town),
                 cell(&f.what),
-                f.value,
-                f.bound,
+                num(f.value),
+                num(f.bound),
                 f.years
             );
         }
