@@ -388,26 +388,26 @@ estimated = ""
 [[rate]]
 method = "cable_tool"
 what = "metres_a_day"
-value = 0.914
+value = 16.72
 unit = "m a day"
-source = "the Drake well: 3 feet a day once in rock, Wikipedia, 'Drake Well', read 11 December 2026"
+source = "Peckham, Report on the Production, Technology, and Uses of Petroleum and its Products (Tenth Census of the United States, vol. 10, 1884), archive.org reportonproducti00peck, read 15 December 2026, pp. 143-144 (the census year to 31 May 1880, the Bradford district): 3,086 wells drilled to 2,000 feet (2,000 feet of 2-inch tubing a well; the contract price is for 2,000-foot wells) by 'a year's labor of a skilled workman to every two wells', 1,500 men of 300 working days, and 'each well requires for drilling two drillers and two tool-dressers', two to a tour: 145.8 man-days a well over four men a day is 36.5 days for 609.6 m (the Drake well's 3 feet a day, 0.914 m, was 1859's)"
 estimated = ""
 
 [[rate]]
 method = "cable_tool"
 what = "hours_a_day"
-value = 12
+value = 24
 unit = "h"
-source = ""
-estimated = "estimated, because no source opened gives it: one tour of twelve hours"
+source = "Peckham, Report on the Production, Technology, and Uses of Petroleum and its Products (Tenth Census of the United States, vol. 10, 1884), archive.org reportonproducti00peck, read 15 December 2026, p. 144: two drillers and two tool-dressers a well, so two tours; p. 102: tours of twelve hours where a work needs constant oversight"
+estimated = ""
 
 [[rate]]
 method = "cable_tool"
 what = "crew"
 value = 2
 unit = "people"
-source = ""
-estimated = "estimated, because no source opened gives it: a driller and a tool dresser"
+source = "Peckham, Report on the Production, Technology, and Uses of Petroleum and its Products (Tenth Census of the United States, vol. 10, 1884), archive.org reportonproducti00peck, read 15 December 2026, p. 144: 'Each well requires for drilling two drillers and two tool-dressers', a driller and a tool-dresser on each of two tours"
+estimated = ""
 
 [[rate]]
 method = "cable_tool"
@@ -444,10 +444,20 @@ estimated = "estimated, as to the mass: a six-inch cast pipe of about 44 kg a me
 [[rate]]
 method = "cable_tool"
 what = "plant_share"
-value = 0.5
+value = 1.823
 unit = "plant hours a labour hour"
-source = ""
-estimated = "estimated, because no source gives it: a wooden derrick, a boiler, an engine and the tools"
+source = "Peckham, Report on the Production, Technology, and Uses of Petroleum and its Products (Tenth Census of the United States, vol. 10, 1884), archive.org reportonproducti00peck, read 15 December 2026, pp. 143-144: a well's capital worn, a rig built for each well ($362.50, its own labour in it), engines and boilers $210 a well drilled, and a quarter of the $900 drilling outfit worn in each well ($225), together $797.50, over the drillers' labour a well, 1,500 skilled men at $3 a day for 300 days over 3,086 wells, $437.46"
+estimated = "estimated, as to turning dollars into hours at the drillers' own wage"
+
+# The care of oil wells, pumping and gauging, read by rules::mine_rows for every oil well (drilled or not):
+# hours a tonne of crude oil drawn, drilled or not (rules::well_care, docs/designs/matter-fuels-1860.md).
+[[rate]]
+method = "any"
+what = "tend_oil_h_t"
+value = 6.12
+unit = "h a tonne of crude oil"
+source = "Peckham, Report on the Production, Technology, and Uses of Petroleum and its Products (Tenth Census of the United States, vol. 10, 1884), archive.org reportonproducti00peck, read 15 December 2026, pp. 145-147 (the census year): men caring for wells, Bradford 2,000 (590 wells' owners employ 275 in pumping and gauging and 34 overseers), the lower country 4,500, Franklin 120, Beaver 75, 6,695 men, of 300 working days (p. 143) of ten hours (p. 102), over 23,941,582 barrels (p. 140, third-sand oil and Franklin's second-sand oil, as summed on probe/matter-1860-cost: pp. 139-140 give the third sand 23,988,791 and every sand and place 24,354,064, within 2 per cent) at 0.137 t a barrel: 0.839 h a barrel"
+estimated = "estimated, as to the ten-hour day of a pumper (the source gives it for the pipe-lines)"
 
 [[rate]]
 method = "cable_tool"
@@ -530,10 +540,10 @@ estimated = "estimated, because no source gives it: a steel derrick or mast, pum
 [[output]]
 method = "cable_tool"
 fluid = "oil"
-t_a_day = 1.10
-years = 10
-source = "the Drake well's 12 to 20 barrels a day (16 taken, 2.19 t), Wikipedia, 'Drake Well', read 11 December 2026; halved for a well's decline over its life"
-estimated = "estimated, as to the halving and the ten years: no source opened gives an early well's life"
+t_a_day = 0.710
+years = 3.365
+source = "the lifetime is the oil regions' own: 593,232,488 barrels from 93,197 wells drilled, 1859 to 1896, dry holes among them, 6,365 barrels (872 t) a well drilled (J. J. McLaurin, Sketches in Crude-Oil, 1896, chapter II's table 'Production and prices of crude petroleum in Pennsylvania, West Virginia and south-eastern Ohio ... wells completed', Project Gutenberg 53672, read 15 December 2026). The day's output is the census year's, Peckham, Report on the Production, Technology, and Uses of Petroleum and its Products (Tenth Census of the United States, vol. 10, 1884), archive.org reportonproducti00peck, read 15 December 2026, p. 140 (23,941,582 barrels of third-sand oil and Franklin's second-sand oil) over about 12,658 wells producing (pp. 143, 146: Bradford 4,000 at the start and 3,080 drilled, the lower country 6,693 to 6,322, Franklin 450, Beaver 200): 5.18 barrels, 0.710 t, a day; the years are the lifetime over it"
+estimated = "estimated, as to the wells producing on average in the census year, which the source itself doubts; only the lifetime (t_a_day x 365 x years) is read by the code"
 
 [[output]]
 method = "rotary"

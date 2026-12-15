@@ -544,6 +544,16 @@ pub fn furnace_rows(b: &mut Builder) {
         if burn.lhv <= 1.0 || burn.o2 <= 0.0 {
             continue;
         }
+        // a liquid fuel, crude or refined, is burnt as a spray from an atomising burner (`oil_burner`, 1870: capability::KEYS).
+        // Crude is burnt raw too: the American trials burnt "the undistilled oil" (Hodgetts 1890, ch. IX), and crude "may be used
+        // in their crude form, but usually the superior value of the distillates leads to these being first separated" (Booth,
+        // Liquid Fuel and its Combustion, 1903, ch. III): whether refining pays better is for the prices to say. The natural gases
+        // take no key here: a gas well waits for the gas main (mine_rows), and the coke oven's gas keeps its own history
+        let liquid = match &b.m.goods[g].kind {
+            Kind::Mineral(i) => d.mins.list[*i].name == "crude oil",
+            Kind::Compound(ci) => matches!(d.cp.list[*ci].name.as_str(), "C8H18" | "C12H26" | "C16H34" | "C30H62"),
+            _ => false,
+        };
         for blast in Blast::ALL {
             let reach = energy::flame_reach(d, &burn, blast);
             for (lname, lmax, lkey) in energy::LININGS {
@@ -562,6 +572,9 @@ pub fn furnace_rows(b: &mut Builder) {
                     }
                     if let Some(k) = lkey {
                         keys.push(k);
+                    }
+                    if liquid {
+                        keys.push("oil_burner");
                     }
                     let o2_mol = burn.o2 * blast.excess();
                     let ins = if blast == Blast::Oxygen {
@@ -620,6 +633,21 @@ pub(crate) fn mining(method: &str, depth: f64) -> (f64, f64, f64) {
     }
 }
 
+/// The care of an oil well, its pumping and gauging, in hours a tonne of ore: data/reach.toml's `tend_oil_h_t` (hours a
+/// tonne of crude, the census of 1880's men caring for wells over the oil they drew) times the ore's share of crude oil.
+/// Nought for any ore not drawn by a well. Read by `mine_rows` and by the spatial programme's pricing of mines
+/// (`sites_solve::Spatial::build`), so that both give a well the same hours.
+pub(crate) fn well_care(d: &Data, o: &Ore) -> f64 {
+    if d.deposits[o.deposit].method != "well" {
+        return 0.0;
+    }
+    let crude: f64 = o.minerals.iter().filter(|&&(m, _)| d.mins.list[m].name == "crude oil").map(|x| x.1).sum();
+    if crude <= 0.0 {
+        return 0.0;
+    }
+    crate::reach::file().rate("any", "tend_oil_h_t").expect("data/reach.toml has no tend_oil_h_t") * crude
+}
+
 pub fn mine_rows(b: &mut Builder) {
     let d = b.d;
     let work = b.work();
@@ -630,6 +658,8 @@ pub fn mine_rows(b: &mut Builder) {
         }
         let dt = &d.deposits[o.deposit];
         let (lab, plant, lift) = mining(&dt.method, o.depth_m);
+        // an oil well is cared for, pumped and gauged, for each tonne of crude it gives, drilled or not
+        let lab = lab + well_care(d, o);
         // hoisting the ore and pumping its water: g x height x mass; gas wells flow by themselves
         let gas = d.mins.list[o.minerals[0].0].class == "gas";
         let water = if dt.method == "underground" || dt.method == "well" { dt.water * o.depth_m / 100.0 } else { dt.water };
@@ -640,8 +670,11 @@ pub fn mine_rows(b: &mut Builder) {
         if mj > 0.0 {
             ins.push((work, mj));
         }
+        // a well's key: a gas well's gas waits for the gas main (`gas_main`, 1884); an oil well, and native sulphur's, the
+        // refinery that makes crude worth drawing (1859). Drilling's method keys go on top (drilling.rs)
+        let well_keys: &[&str] = if dt.method != "well" { &[] } else if gas { &["gas_main"] } else { &["refinery"] };
         b.add(Row { class: "mine", name: format!("mine {}", o.name), ins, outs: vec![(og, 1.0)], waste: vec![], labour: lab / 1000.0, plant: plant / 1000.0,
-            sites: vec![(site, 1.0)], req: Req { depth_m: o.depth_m, dug: crate::capability::Dug::of_method(&dt.method), ..Req::new(0.0, if dt.method == "well" { &["refinery"] } else { &[] }) }, main: og });
+            sites: vec![(site, 1.0)], req: Req { depth_m: o.depth_m, dug: crate::capability::Dug::of_method(&dt.method), ..Req::new(0.0, well_keys) }, main: og });
     }
 }
 
@@ -716,7 +749,10 @@ pub fn concentrate_rows(b: &mut Builder) {
         } else if oil_ore {
             methods.push(("separate oil from water", 0.0, 0.1, vec!["refinery"], Box::new(|_, _| Some(0.99))));
         } else if coal {
-            methods.push(("wash coal", 2000.0, 0.3 / g_rel, vec![], Box::new(|_, _| Some(0.85))));
+            // the coal kept: 0.96 (was 0.85, stated with no source). Lincoln, Coal Washing in Illinois (University of Illinois
+            // Engineering Experiment Station Bulletin 69, 1913), p. 8: Illinois's washeries made 12.8 per cent of refuse on the
+            // raw coal in 1912, and the refuse ran 70 to 74 per cent ash, so about 4 per cent of the coal went with it
+            methods.push(("wash coal", 2000.0, 0.3 / g_rel, vec![], Box::new(|_, _| Some(0.96))));
             methods.push(("hand-pick coal", 50_000.0, 2.0, vec![], Box::new(|_, f| if f > 0.3 { Some(0.7) } else { None })));
         } else {
             let gr = gangue_rho;

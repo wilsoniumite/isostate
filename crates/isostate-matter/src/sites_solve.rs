@@ -203,6 +203,8 @@ impl Spatial {
             let ty = &d.deposits[o.deposit];
             let (perm, rain) = water[i];
             let (lab, plant, mj, _) = mining_to(&ty.method, o.depth_m, perm, rain, d.world.g, pit_to);
+            // an oil well's care, as stage 1's row has it (rules::well_care)
+            let lab = lab + crate::rules::well_care(&d, o);
             r.labour = lab / 1000.0 * q;
             r.plant = plant / 1000.0 * q;
             r.ins.retain(|x| Some(x.0) != work);

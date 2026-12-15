@@ -43,6 +43,21 @@ pub const KEYS: &[(&str, &str, i32)] = &[
     ("spring_pole", "a well drilled by a bit on a spring pole, kicked down by a man's leg", 1806),
     ("cable_tool", "a well drilled by heavy tools dropped on a rope, lifted by an engine", 1859),
     ("rotary", "a well drilled by a turning bit, its cuttings washed up by mud", 1901),
+    // matter-1860-mend's (docs/designs/matter-fuels-1860.md): oil and gas used by their dated ways.
+    // A liquid fuel is burnt in a furnace or under a boiler as a spray from an atomising burner (rules::furnace_rows). The year is
+    // the first such burner in regular, lasting service: Lenz's slit-sprinkler "was first used in 1870" on the Caspian and lower
+    // Volga steamers (Hodgetts, Liquid Fuel for Mechanical and Industrial Purposes, 1890, ch. IV), and Spakovski's first sprinkler
+    // worked in 1870 on the steamship Ivan (ch. VI). Earlier ones were trials, patents or soon abandoned: Adams's locomotives in
+    // America 1863 (ch. V), Aydon's at South Lambeth 1866 (ch. VI), Kamenski's at Baku 1869 (ch. II)
+    ("oil_burner", "a liquid fuel sprayed into a furnace by an atomising burner", 1870),
+    // A gas well's gas carried to its users under pressure and let down through regulators: George Westinghouse, US patent 301,191,
+    // "System for conveying and utilizing gas under pressure", 1 July 1884 (gas at high pressure leaks unseen and is explosive mixed
+    // with air); the Haymaker well near Pittsburgh, 1878, burnt for a year and a half "with no way to cap the well and no pipeline"
+    // (AOGHS, Pennsylvania natural gas), and gas was piped into Pittsburgh about 1884; the EIA's US series (Schurr and Netschert)
+    // has no natural gas before 1885. Gas was burnt for heat at its own well before: a salt-block in the Kanawha Valley in 1842 and
+    // Rogers and Burchfield's rolling mill at Leechburg in 1874 (Popular Science Monthly 38, 1890-91, p. 598). Those are a works on
+    // its own well; a well row of matter stands for a region's gas drawn for any user, so it waits for the main
+    ("gas_main", "natural gas carried from its wells under pressure and let down to its users through regulators", 1884),
     // matter-draught's: an engine that moves on road and field (data/draught.toml)
     ("traction_engine", "the steam traction engine on road and field, and ploughing by steam with a cable", 1859),
     // matter-warmth's: the hearths of a home, each from the year data/warmth.toml reads for it in Britain (tests/warmth.rs
@@ -57,6 +72,13 @@ pub const KEYS: &[(&str, &str, i32)] = &[
     ("hearth_electric_cooker", "an electric cooker", 1905),
     ("hearth_electric_fire", "an electric fire", 1913),
     ("hearth_condensing", "a boiler of today, condensing its flue gas", 2005),
+    // matter-coal-prep's: coal's ways of preparation, each from the year data/coalprep.toml reads for it (tests/coalprep.rs
+    // holds the two equal); written only under p.era.coalprep
+    ("picking_belt", "coal sized on shaking screens and picked on travelling belts", 1890),
+    ("coal_jig", "coal washed in piston jigs (the Luhrig system)", 1870),
+    ("coal_washery", "coal washed in a jig washery with elevators and conveyors", 1894),
+    ("dense_medium", "coal parted from stone in a heavy liquid", 1938),
+    ("coal_flotation", "coal's fines cleaned by froth flotation", 1946),
 ];
 
 #[derive(Clone, Debug)]
