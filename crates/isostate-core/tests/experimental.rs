@@ -111,3 +111,31 @@ fn a_save_under_the_experimental_rules_says_so_and_is_played_again_under_them() 
     let plain = Game::on_test_island(Rules::Game, 3, 2, 0, 1900, false, false, Switches::default(), &Default::default()).unwrap();
     assert!(!plain.save(0).to_text().contains("experimental"));
 }
+
+/// The margins' shortening (`GlobeParams::shorten`, docs/designs/globe.md,
+/// "The high mountains by their cause"): off in the game and in `Default`,
+/// written only when on, laid on the lowland (the land's model 3), and its
+/// planet is another, under a name of its own. No planet is made here.
+#[test]
+fn the_shortening_is_off_in_the_game_and_is_the_lands_model_3() {
+    let json = |s: isostate_globe::Settings| serde_json::to_value(s).unwrap();
+    let g = GlobeParams::game();
+    assert!(!g.shorten && !GlobeParams::default().shorten && g.model() == 2 && GlobeParams::default().model() == 1);
+    assert!(!g.settings().unwrap().shorten && !serde_json::to_string(&g).unwrap().contains("shorten"));
+    let on = GlobeParams { shorten: true, ..g.clone() };
+    assert_eq!(on.model(), 3);
+    let mut laid = g.settings().unwrap();
+    laid.shorten = true;
+    assert_eq!(json(on.settings().unwrap()), json(laid));
+    // the shortening is laid on the lowland: alone, it is the same land
+    let alone = GlobeParams { arcshore: false, ..on.clone() };
+    assert_eq!(globeland::cache_path(7, &alone).unwrap(), globeland::cache_path(7, &on).unwrap());
+    assert_ne!(globeland::cache_path(7, &on).unwrap(), globeland::cache_path(7, &g).unwrap());
+    // a model sets the switches, and a model this version does not know is refused
+    for m in 1..=3 {
+        let mut p = GlobeParams::game();
+        p.set_model(m).unwrap();
+        assert_eq!(p.model(), m);
+    }
+    assert!(GlobeParams::game().set_model(4).is_err() && GlobeParams::game().set_model(0).is_err());
+}

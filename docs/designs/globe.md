@@ -1959,3 +1959,78 @@ The list is left as it is here: choosing again is a change of the gate's own. Of
 - **The high mountains.** Land over 2 km is 2.3 to 2.7 per cent, against Earth's 6, and the highest points stand at 4.3 to 4.5 km where they stood near 5. The Andes by their cause, in the study's order of work, are what would bring them back.
 - **The gate's areas**, chosen again on the new planets.
 - **Planet 7** as the game's first planet: dry and slow to industrialise. Whether another number should open the start page is a question of the game's, not of the land's.
+
+## The high mountains by their cause (15 December 2026)
+
+The lowland took the top off the land: over 2 km fell from 6.0 and 6.7 per cent to 2.7 and 2.3 (planets 1 to 8, the gate's eight), against Earth's 5.9 without its ice sheets. Its arcs had been standing in for something the plates never made: where ocean goes down under a continent, the riding plate's crust was thickened by the arc's magma alone, never shortened. This section measures where the high land comes from, adds the shortening by its cause (`shorten`, a setting of the plates, off), and measures it. It stays off: it gives the mountains back, but takes the lowland with them.
+
+### The rulers
+
+The `lowland` example now measures land over 1 and 3 km beside over 2 km, on the whole planet and on the played area. Earth's, from the same ETOPO1 points: 19.9, 5.9 and 3.1 per cent of land without Antarctica and Greenland, 25.7, 11.0 and 5.0 with them. It also splits the land over 1, 2 and 3 km by the cause of its crust: each era's gain (`Era::gain_qkm`) by the era's mark, weighed by the plates' settling since (`relax_myr`), and the cause with the most: a collision belt, an arc on a continent (an Andean margin), an arc on crust an arc made from the ocean or on the ocean floor (an island arc), a hotspot, a bell's fringe (gain in an era marked otherwise), or none (less than 1 km weighed). It does so on the worn land and on the plates' land before the 500 m wear, the ice left out of both.
+
+### Where the high land comes from
+
+Means of the planets, as shares of all their land (worn):
+
+| | over 1 km | over 2 km | over 3 km |
+|---|---|---|---|
+| before the lowland, planets 1 to 8 | 24.9 % | 6.0 | 1.1 |
+| of which belt / Andean arc / hotspot / fringe / none | 11.8 / 1.1 / 1.1 / 1.6 / 9.2 | 3.9 / 0.3 / 0.3 / 0.3 / 1.2 | 0.9 / 0.0 / 0.0 / 0.0 / 0.1 |
+| the lowland (the game's), planets 1 to 8 | 16.3 | 2.7 | 0.6 |
+| of which belt / Andean arc / hotspot / fringe / none | 8.0 / 0.7 / 1.1 / 0.5 / 6.0 | 2.2 / 0.1 / 0.2 / 0.1 / 0.2 | 0.55 / 0.01 / 0.01 / 0 / 0 |
+| before the lowland, the gate's eight | 28.5 | 6.7 | 1.7 |
+| the lowland, the gate's eight | 18.5 | 2.3 | 0.5 |
+
+Island arcs hold none of it (under 0.1 everywhere). Before the 500 m wear the land over 2 km is 6.5 and 2.9 per cent on planets 1 to 8.
+
+- **The continental arcs held little of the 6 per cent themselves**: 0.3 points before the lowland, 0.1 on it. They held it at one remove. Of the 3.3 points lost, 1.7 are the belts' and 1.0 had no cause over 1 km: the arcs' five-fold magma made thicker margins and more floating crust, and a collision piles up the crust it meets, so thinner margins make lower belts.
+- **The wear takes little**: 0.2 to 0.5 points of the land over 2 km, the same with or without the lowland. The high land is lost in the plates, not in the wear, so nothing here calls for keeping high plateaus by their dryness.
+- **The belts stand as young belts do**, holding two thirds or more of the land over 2 km. What the planet lacks is mountains of the margins' own.
+
+### The rule
+
+**A riding continent shortens over its trench** (`Settings::shorten`, with `shorten_share` 0.14, `shorten_km` 165 and `shorten_width_km` 80; all off as the game comes and written into no planet's settings, so every kept planet keeps its name). At a trench cell where ocean goes down under floating crust, the riding plate's velocity in the plates' own frame (each plate's `spin`, the frame the hotspots stand still in) is set against the convergence of the two plates. If the riding plate moves toward the trench, the share of the floor going down there that its margin's shortening matches is 0.14 times that motion over the convergence (at most 1); a plate moving away from its trench (the Marianas) does not shorten. The volume is that share, times the floor going down (`trench_area`), times the riding crust's thickness: the collision belt's arithmetic. Each trench's volume (the pair of plates) is spread over a bell 165 ± 80 km behind the whole trench, on the riding plate's floating crust, held to the arcs' 70 km cap. A trench whose crust behind does not reach the bell's middle folds nothing.
+
+**Its sources.**
+
+- The share, read directly from Heuret and Lallemand (2005, *Physics of the Earth and Planetary Interiors* 149, 31-51), Table 1: in North Chile (19° to 27° S) the back-arc's shortening against South America's motion toward the trench in the hotspot frame, Vd / Vup, is 9.3/43.6, 6/47.9, 4.7/46.6, 5.8/46.9 and 5.5/45.1 mm a year, a mean of 0.137, taken as 0.14 (the present day: GPS of the 1990s and the hotspot frame's motion of the last few Myr). Checked against Colombia (0.21, 0.07 and 0.33, mean 0.20) and Juan Fernández (0.12, 0.11). Their finding, read directly: back-arc deformation follows the upper plate's motion in that frame, compression where it advances and spreading where it retreats (the Mariana upper plate retreats at 30 to 84 mm a year and spreads at 15 to 38). Over a longer span, from memory: some 300 km of shortening at 20° S since about 40 Myr ago (Kley and Monaldi 1998; McQuarrie 2002), about 8 mm a year, as the GPS gives.
+- That shortening, not the arc's magma, built most of the central Andes' crust: read through a summary (Allmendinger and others 1997, *Annual Review of Earth and Planetary Sciences* 25, and later work at the Puna): 70 to 90 per cent of the thickening.
+- The belt's place and width, from memory (the central Andes at about 21° S): the arc stands about 290 km behind the trench, the crust is thicker than 60 km from about 260 to 600 km, its root's middle about 430 km. So the bell's middle is 1.5 arc distances behind the trench and its half-width 0.7, scaled to this planet by its own arc (`arc_km` 110 km): 165 and 80 km.
+
+**The booking.** Shortening is folding, not magma. The fold is kept apart from the arcs' gain while an era runs, and booked at its end: where the era's mark is not an arc's, it joins the era's gain and the cell is marked a belt's (where the bell weighed more than 0.3), so the rock folds and the forelands take their coal; where the mark is an arc's, the record keeps the arc's magma alone, so copper and gold do not move from folding. Deep time's rise reads gain and fold together. The era's log books the belts', the arcs' and the folding's crust.
+
+**A fault found and mended before it was measured.** The first build spread each trench cell's volume over its own nearest cells, as the arcs do. A trench is several cells deep in a step, and every cell behind it is nearest its back row, so on planet 1 2.15 of the 2.21 million km³ asked for was dropped. Spreading each trench's volume over the bell behind the whole trench folds 1.96 million, beside the belts' 2.52 million and the arcs' 1.79 million. The arcs have the same fault (a front-row trench cell's magma is laid on the trench cell itself, not 110 km behind); it is not mended here.
+
+### What it does
+
+Planets 1 to 8 and the gate's eight, made with the lowland and with the lowland and the rule, played to 1800 (`lowland --arms "fold:shorten=true"`). Means; planets 1 to 8 first:
+
+| | before the lowland | the lowland (the game's) | with the rule | Earth |
+|---|---|---|---|---|
+| land under 200 m | 23.6 / 20.6 % | 29.4 / 25.4 | 24.4 / 22.4 | 28 to 30 |
+| land under 500 m | 49.2 / 45.1 % | 58.6 / 56.0 | 51.8 / 52.0 | 56 to 60 |
+| median height | 514 / 572 m | 401 / 431 | 480 / 483 | 376 to 417 |
+| land over 1 km | 24.9 / 28.4 % | 16.3 / 18.5 | 23.4 / 22.7 | 19.9 |
+| land over 2 km | 6.0 / 6.7 % | 2.7 / 2.3 | 5.3 / 4.5 | 5.9 |
+| land over 3 km | 1.1 / 1.6 % | 0.6 / 0.5 | 1.1 / 1.1 | 3.1 |
+| highest point | 4,837 / 5,366 m | 4,294 / 4,519 | 4,523 / 4,639 | |
+| low links over 53 m | 15.9 / 20.8 % | 7.4 / 7.8 | 9.8 / 9.7 | 0 to 1 |
+| level cells, best 40 km square | 32 / 28 % | 65 / 61 | 42 / 58 | Kantō 100 ... Saxony 13 |
+| level links at 9 km | 18.9 / 18.4 % | 31.4 / 28.4 | 28.1 / 26.1 | 16 to 71 |
+| lived-on links over 53 m, 1800 | 19.9 / 16.7 % | 9.6 / 11.6 | 15.7 / 13.0 | lowlands 0 to 7 |
+| broad tilt, lived on, 1800 | 19 / 18 m | 12 / 13 | 14 / 14 | lowlands 1 to 4 |
+| copper, gold within 300 m | 0.6, 0.3 ; 0.9, 0.5 % | 1.2, 0.5 ; 2.1, 0.8 | 1.4, 0.6 ; 2.0, 0.9 | |
+| limestone and chalk at the surface | 16.9 / 13.9 % | 15.0 / 13.6 | 14.2 / 11.4 | |
+| islands of 50 to 5,000 km² | 44 / 41 | 32 / 19 | 30 / 21 | |
+| young ranges' height | 1,284 / 1,296 m | 1,501 / 1,437 | 1,617 / 1,573 | |
+
+- **The mountains come back**: land over 2 km nearly doubles to 5.3 and 4.5 per cent, near Earth's 5.9, and over 3 km to 1.1 (Earth 3.1). On the gate's areas the forelands' coal comes back (area 13, "the most coal", from 178 cells to 1,118; area 7 from 216 to 845), and area 21 has ice in sight.
+- **The lowland goes with them**: under 200 m, under 500 m and the median all leave Earth's band, the rough low links rise by a third and the best square on planets 1 to 8 falls from 65 to 42 per cent. Land over 1 km overshoots Earth's (23.4 against 19.9). The folded crust raises the whole side of a continent behind its margin by a few hundred metres to a kilometre: broad plateaus, not narrow ranges.
+
+So the shortening stays off: by the brief's own measure, mountains won by losing the lowland are not a pass.
+
+### What is left
+
+- **The bell's width.** The plates move at Earth's speeds scaled by the planet's radius (1/18), and the collision belts' 40 km half-width is near that scale; the shortening's bell was scaled by the arc instead (0.38), and on a planet of 350 km it spreads its volume over much of a continent. A bell scaled as the belts are would put the same volume into ranges about half as wide and twice as high, and might leave the plains. That is a number to choose by a stated scale before a run, and to measure again.
+- **The arcs' front rows** lay their magma on the trench's edge, not under the volcanoes (above). Mending it moves every planet.
+- The split counts the folded margins as belts (they are marked so), so it cannot show the rule's own share; the era's log does.

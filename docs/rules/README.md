@@ -52,7 +52,10 @@ kept. No option of `run`, `sweep`, `lab` or the viewer chooses another land:
 saved game says which land it is on, and one made by 0.2 or before on
 another land is read and not played. Since 14 December 2026 the planet has
 the lowland (`land.globe.arcshore`, on in the game; land.md, "One land"): a
-save made before it is played again on the planet it was begun on.
+save made before it is played again on the planet it was begun on. A save
+keeps the land's model (1 before the lowland, 2 the lowland, 3 the lowland
+with the margins' shortening, `land.globe.shorten`, off; designs/globe.md,
+"The high mountains by their cause").
 
 Two more lands are kept for the tests alone, and say so in their names. The
 tests' frozen island (`params::test_island()`, `params::test_island_land(&mut
