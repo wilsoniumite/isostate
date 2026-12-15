@@ -15,9 +15,9 @@ in flower        0.00   0.00   0.00   0.00   0.00   0.88   0.50   0.00   0.00   
 its flower: fireweed, the place suiting it 1.00
 in flower        0.00   0.00   0.00   0.00   0.00   0.52   1.00   0.99   0.09   0.00   0.00   0.00
 the ground: fresh 43%, dry 27%, rock 15%, moist 10%, shore 2%, wet 2%, of 12361 slots
-plants, 10251 of them:
-  spruce 41%
-  pine 30%
+plants, 10189 of them:
+  spruce 40%
+  pine 29%
   birch 5%
   bracken 3%
   heather 2%
@@ -27,13 +27,14 @@ plants, 10251 of them:
   grey alder 1%
   bog shrubs 1%
   grey and goat willows 1%
-under the trees, 1001 more:
+  cattails 1%
+under the trees, 1011 more:
   male and lady ferns 8%
 animals, one drawn for 10:
   moose 83 in summer, 82 in winter
   roe deer 90 in summer, 73 in winter
   fox 31 in summer, 31 in winter
-  mountain hare 258 in summer, 244 in winter
+  mountain hare 259 in summer, 244 in winter
   eurasian beaver 29 in summer, 0 in winter
   greylag goose 33 in summer, 0 in winter
   canada goose 18 in summer, 0 in winter
@@ -46,8 +47,8 @@ each kind of ground: what covers it as it grows, and of every hundred slots how 
     spruce 59, pine 12, birch 9
   moist (10%): moss 52%, damp 35%, woodland 7%, meadow 6%; greening with the broadleaves 0.07, the flowers 0.41 0.01 0.03
     spruce 79, birch 7, pine 7, tussock sedges 6; under the trees: male and lady ferns 74
-  wet (2%): mire 72%, heath 9%, moss 9%, woodland 8%, fen 2%; greening with the broadleaves 0.08, the flowers 0.00 0.00 0.00
-    pine 21, birch 19, common reed 16, tussock sedges 11, spruce 9, bog shrubs 9, grey and goat willows 5; under the trees: male and lady ferns 3
+  wet (2%): mire 74%, heath 8%, moss 8%, woodland 8%, fen 2%; greening with the broadleaves 0.08, the flowers 0.00 0.00 0.00
+    pine 19, birch 17, common reed 16, tussock sedges 10, cattails 9, spruce 8, bog shrubs 8, grey and goat willows 6; under the trees: male and lady ferns 3
   shore (2%): meadow 60%, moss 25%, woodland 15%; greening with the broadleaves 0.15, the flowers 0.00 0.00 0.00
     spruce 39, pine 18, common reed 14, grey alder 14, birch 12; under the trees: male and lady ferns 14
 
@@ -67,32 +68,33 @@ in flower        0.00   0.06   0.84   1.00   0.33   0.00   0.00   0.00   0.00   
 its flower: oxeye daisies, the place suiting it 1.00
 in flower        0.00   0.00   0.00   0.00   0.50   1.00   0.50   0.00   0.00   0.00   0.00   0.00
 the ground: fresh 40%, dry 27%, rock 17%, moist 12%, shore 3%, wet 1%, of 7940 slots
-plants, 7188 of them:
-  oak 33%
+plants, 7211 of them:
+  oak 34%
   ash 23%
   beech 11%
   birch 8%
   heather 3%
-  alder 3%
-  yew 2%
+  alder 2%
   bracken 2%
-  willow 1%
+  yew 2%
   gorse and broom 1%
+  willow 1%
   juniper 1%
-  tussock sedges 1%
   hawthorn 1%
+  tussock sedges 1%
   common reed 1%
   grey and goat willows 1%
-under the trees, 2930 more:
+  cattails 1%
+under the trees, 2915 more:
   hazel 28%
   male and lady ferns 6%
   holly 3%
 animals, one drawn for 10:
   roe deer 63 the year round
   fox 20 the year round
-  rabbit 915 the year round
-  brown hare 57 the year round
-  pheasant 341 the year round
+  rabbit 910 the year round
+  brown hare 58 the year round
+  pheasant 340 the year round
   greylag goose 3 the year round
   canada goose 21 the year round
 each kind of ground: what covers it as it grows, and of every hundred slots how many grow each plant
@@ -104,8 +106,8 @@ each kind of ground: what covers it as it grows, and of every hundred slots how 
     oak 52, beech 19, ash 13, birch 8; under the trees: hazel 44, holly 5
   moist (12%): woodland 59%, damp 35%, meadow 6%; greening with the broadleaves 0.59, the flowers 0.85 0.41 0.01
     ash 42, oak 21, birch 11, beech 9, alder 9, tussock sedges 6; under the trees: male and lady ferns 45, hazel 37
-  wet (1%): fen 58%, mire 19%, woodland 18%, heath 4%; greening with the broadleaves 0.18, the flowers 0.00 0.00 0.00
-    alder 24, common reed 17, willow 17, birch 16, tussock sedges 12, grey and goat willows 5; under the trees: male and lady ferns 4
+  wet (1%): fen 60%, mire 20%, woodland 17%, heath 4%; greening with the broadleaves 0.17, the flowers 0.00 0.00 0.00
+    alder 21, common reed 17, willow 15, birch 14, tussock sedges 10, cattails 10, grey and goat willows 6; under the trees: male and lady ferns 3
   shore (3%): meadow 59%, woodland 39%, heath 2%, moss 1%; greening with the broadleaves 0.39, the flowers 0.00 0.00 0.00
     alder 33, willow 20, common reed 14, ash 9, birch 9, oak 6, grey and goat willows 6; under the trees: male and lady ferns 14, hazel 2
 
@@ -120,16 +122,18 @@ water to grow    1.00   1.00   1.00   1.00   1.00   1.00   0.40   0.00   0.00   
 animals         rains  rains  rains  rains  rains    dry    dry    dry  rains  rains  rains  rains
 broadleaves      leaf   leaf   leaf   leaf   leaf   turn   gold   bare   bare   leaf   leaf   leaf
 the ground: dry 33%, fresh 29%, rock 20%, moist 15%, shore 3%, wet 1%, of 7436 slots
-plants, 5041 of them:
-  atlantic forest 34%
+plants, 5078 of them:
+  atlantic forest 33%
   candeia 10%
-  canela-de-ema 8%
-  southern bracken 5%
+  canela-de-ema 9%
+  southern bracken 6%
   cerrado tree 4%
   ipê 3%
   macaúba and jerivá 2%
   tree fern 1%
   embaúba 1%
+under the trees, 1353 more:
+  melastomes of the Atlantic forest 18%
 animals, one drawn for 10:
   capybara 4 the year round
   collared peccary 150 the year round
@@ -137,15 +141,15 @@ each kind of ground: what covers it as it grows, and of every hundred slots how 
   rock (20%): rock 87%, dry grass 5%, meadow 5%, woodland 2%, forest 1%; greening with the broadleaves 0.02
     canela-de-ema 33, southern bracken 7, candeia 6, cerrado tree 3
   dry (33%): dry grass 38%, meadow 34%, woodland 18%, forest 11%; greening with the broadleaves 0.18
-    candeia 25, southern bracken 13, cerrado tree 13, atlantic forest 8, canela-de-ema 6, ipê 6
+    candeia 25, southern bracken 13, cerrado tree 13, atlantic forest 8, canela-de-ema 6, ipê 6; under the trees: melastomes of the Atlantic forest 14
   fresh (29%): forest 58%, dry grass 19%, meadow 17%, woodland 6%; greening with the broadleaves 0.06
-    atlantic forest 56, ipê 7, macaúba and jerivá 5
+    atlantic forest 56, ipê 7, macaúba and jerivá 5; under the trees: melastomes of the Atlantic forest 31
   moist (15%): forest 55%, damp 35%, dry grass 5%, meadow 4%, woodland 2%; greening with the broadleaves 0.02
-    atlantic forest 82, tree fern 6
+    atlantic forest 82, tree fern 6; under the trees: melastomes of the Atlantic forest 31
   wet (1%): fen 95%, forest 5%; greening with the broadleaves 0.00
     macaúba and jerivá 5, atlantic forest 4, tree fern 4, embaúba 2
   shore (3%): red earth 50%, forest 34%, brown earth 12%, woodland 4%; greening with the broadleaves 0.04
-    atlantic forest 47, embaúba 14, tree fern 6, southern bracken 5, macaúba and jerivá 4
+    atlantic forest 47, embaúba 14, tree fern 6, southern bracken 5, macaúba and jerivá 4; under the trees: melastomes of the Atlantic forest 6
 
 == Pittsburgh
 Pittsburgh: temperate forest at 40.4° N, of nearctic, on sandstone; its months kept at 367 m, the sea standing for an inland water at 216 m
@@ -161,10 +165,10 @@ its flower: trilliums, the place suiting it 1.00
 in flower        0.00   0.00   0.00   0.92   0.36   0.00   0.00   0.00   0.00   0.00   0.00   0.00
 its flower: goldenrods, the place suiting it 1.00
 in flower        0.00   0.00   0.00   0.00   0.00   0.00   0.50   1.00   1.00   0.64   0.00   0.00
-its flower: asters, the place suiting it 1.00
-in flower        0.00   0.00   0.00   0.00   0.00   0.00   0.01   0.50   1.00   0.95   0.02   0.00
+its flower: black-eyed Susans, the place suiting it 1.00
+in flower        0.00   0.00   0.00   0.00   0.15   1.00   1.00   1.00   0.73   0.00   0.00   0.00
 the ground: fresh 54%, dry 29%, rock 8%, moist 6%, shore 3%, wet 0%, of 11681 slots
-plants, 10411 of them:
+plants, 10409 of them:
   oak and hickory 39%
   red maple and black cherry 21%
   tulip tree 11%
@@ -174,16 +178,17 @@ plants, 10411 of them:
   hemlock 1%
   silver maple and box-elder 1%
   common juniper and red cedar 1%
+  tussock sedges 1%
   black willow 1%
   american reed 1%
   pussy, bebb and sandbar willows 1%
-  tussock sedges 1%
-under the trees, 1467 more:
+  cattails 1%
+under the trees, 1469 more:
   rosebay and mountain laurel 10%
   christmas, cinnamon and ostrich ferns 2%
 animals, one drawn for 10:
   fox 29 in summer, 29 in winter
-  white-tailed deer 483 in summer, 459 in winter
+  white-tailed deer 483 in summer, 458 in winter
   raccoon 278 in summer, 278 in winter
   black bear 41 in summer, 0 in winter
   snowshoe hare 19 in summer, 19 in winter
@@ -193,14 +198,14 @@ animals, one drawn for 10:
 each kind of ground: what covers it as it grows, and of every hundred slots how many grow each plant
   rock (8%): rock 56%, meadow 24%, woodland 16%, moss 5%; greening with the broadleaves 0.16, the flowers 0.00 0.00 0.00
     oak and hickory 33, red maple and black cherry 13, common juniper and red cedar 8, hemlock 7, bracken 6; under the trees: rosebay and mountain laurel 3, christmas, cinnamon and ostrich ferns 2
-  dry (29%): woodland 89%, meadow 9%, moss 2%; greening with the broadleaves 0.89, the flowers 0.00 0.04 0.03
+  dry (29%): woodland 89%, meadow 9%, moss 2%; greening with the broadleaves 0.89, the flowers 0.00 0.04 0.04
     oak and hickory 59, red maple and black cherry 24, bracken 8; under the trees: rosebay and mountain laurel 23
   fresh (54%): woodland 90%, meadow 10%; greening with the broadleaves 0.90, the flowers 0.63 0.06 0.06
     oak and hickory 33, red maple and black cherry 24, sugar maple and beech 18, tulip tree 15
-  moist (6%): woodland 54%, damp 35%, moss 7%, meadow 5%; greening with the broadleaves 0.54, the flowers 0.48 0.01 0.02
+  moist (6%): woodland 54%, damp 35%, moss 7%, meadow 5%; greening with the broadleaves 0.54, the flowers 0.48 0.01 0.01
     sugar maple and beech 37, tulip tree 27, red maple and black cherry 12, hemlock 11, oak and hickory 8, tussock sedges 6; under the trees: rosebay and mountain laurel 56, christmas, cinnamon and ostrich ferns 30
-  wet (0%): fen 82%, woodland 18%; greening with the broadleaves 0.18, the flowers 0.00 0.00 0.00
-    red maple and black cherry 16, silver maple and box-elder 16, tussock sedges 12, black willow 11, american reed 11, pussy, bebb and sandbar willows 10, sycamore and cottonwood 6; under the trees: christmas, cinnamon and ostrich ferns 4
+  wet (0%): fen 84%, woodland 16%; greening with the broadleaves 0.16, the flowers 0.00 0.00 0.00
+    red maple and black cherry 15, silver maple and box-elder 14, american reed 11, tussock sedges 10, black willow 10, cattails 10, pussy, bebb and sandbar willows 9, sycamore and cottonwood 5; under the trees: christmas, cinnamon and ostrich ferns 3
   shore (3%): meadow 59%, woodland 41%; greening with the broadleaves 0.41, the flowers 0.00 0.00 0.00
     silver maple and box-elder 37, sycamore and cottonwood 28, black willow 12, american reed 9, pussy, bebb and sandbar willows 8; under the trees: christmas, cinnamon and ostrich ferns 13, rosebay and mountain laurel 11
 
@@ -216,19 +221,20 @@ broadleaves      leaf   leaf   leaf   leaf   turn   bare   bare   bare   leaf   
 its flower: murnong, the place suiting it 1.00
 in flower        0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.20   0.97   0.20   0.00
 the ground: fresh 63%, dry 18%, rock 9%, moist 7%, shore 2%, wet 1%, of 8625 slots
-plants, 3189 of them:
+plants, 3262 of them:
   messmate and scentbark 7%
-  epacrids 6%
+  epacrids 7%
   peppermints 6%
   manna gum and candlebark 4%
   southern bracken 4%
-  silver and black wattle 4%
+  silver and black wattle 3%
   sheoaks 2%
   swamp gum and yarra gum 2%
   blackwood 2%
   tussock sedges 1%
   common reed 1%
-under the trees, 52 more:
+  bulrushes 1%
+under the trees, 68 more:
   hard and shield ferns 1%
 animals, one drawn for 10:
   fox 22 the year round
@@ -250,7 +256,7 @@ each kind of ground: what covers it as it grows, and of every hundred slots how 
   moist (7%): meadow 36%, damp 35%, forest 17%, dry grass 9%, woodland 2%, heath 1%; greening with the broadleaves 0.02, the flower 0.30
     manna gum and candlebark 21, messmate and scentbark 10, blackwood 10, swamp gum and yarra gum 10, peppermints 9, silver and black wattle 7, tussock sedges 6; under the trees: hard and shield ferns 8
   wet (1%): fen 99%, forest 1%; greening with the broadleaves 0.00, the flower 0.00
-    common reed 19, tussock sedges 13, swamp gum and yarra gum 7
+    common reed 18, tussock sedges 11, bulrushes 10, swamp gum and yarra gum 6
   shore (2%): meadow 73%, dry grass 19%, woodland 5%, forest 4%; greening with the broadleaves 0.05, the flower 0.00
     common reed 13, manna gum and candlebark 13, swamp gum and yarra gum 9, southern bracken 9, blackwood 7, tussock sedges 4, silver and black wattle 4; under the trees: hard and shield ferns 1
 
@@ -267,7 +273,7 @@ broadleaves      leaf   leaf   leaf   leaf   leaf   leaf   leaf   leaf   leaf   
 its flower: crinum lilies, the place suiting it 1.00
 in flower        0.00   0.00   0.00   0.00   0.50   1.00   0.29   0.00   0.00   0.00   0.00   0.00
 the ground: wet 49%, moist 28%, fresh 14%, shore 9%, of 6319 slots
-plants, 5964 of them:
+plants, 5971 of them:
   gewa 34%
   sundari 23%
   goran 14%
@@ -280,10 +286,10 @@ animals, one drawn for 10:
   otter 80 the year round, every one drawn
   chital 539 the year round
   wild boar 359 the year round
-  rhesus macaque 789 the year round
-  fishing cat 149 the year round, every one drawn
-  water monitor 269 the year round
-  red junglefowl 94 the year round
+  rhesus macaque 790 the year round
+  fishing cat 148 the year round, every one drawn
+  water monitor 268 the year round
+  red junglefowl 95 the year round
 each kind of ground: what covers it as it grows, and of every hundred slots how many grow each plant
   fresh (14%): mud 95%, dry grass 5%; greening with the broadleaves 0.00, the flower 0.02
     sundari 33, gewa 33, goran 15, hental 9, passur and kankra 5
@@ -304,9 +310,9 @@ water held       0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.00   
 water to grow    0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.00
 broadleaves      leaf   leaf   leaf   leaf   leaf   leaf   leaf   leaf   leaf   leaf   leaf   leaf
 the ground: moist 41%, fresh 38%, dry 12%, rock 7%, shore 1%, wet 0%, of 12675 slots
-plants, 1843 of them:
+plants, 1982 of them:
   saltbush and creosote 8%
-  date palm 4%
+  date palm 5%
   sunt 1%
   common reed 1%
   tamarisk 1%
@@ -348,18 +354,18 @@ in flower        0.00   0.45   0.45   0.00   0.00   0.00   0.00   0.00   0.00   
 its flower: crinum lilies, the place suiting it 1.00
 in flower        0.00   0.45   0.45   0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.50   0.50
 the ground: fresh 65%, dry 18%, moist 8%, wet 5%, rock 3%, shore 2%, of 20280 slots
-plants, 3476 of them:
+plants, 3397 of them:
   umbrella thorn 6%
   splendid and red thorn 4%
-  desert date 2%
+  desert date 3%
   corkwood 1%
   fever tree 1%
   sausage tree 1%
   whistling thorn 1%
   candelabra tree 1%
-  gum arabic and hook thorn 1%
   sycamore fig 1%
   rock figs 1%
+  gum arabic and hook thorn 1%
   wild date palm 1%
 animals, one drawn for 10:
   cape hare 141 the year round
@@ -405,43 +411,46 @@ water to grow    1.00   1.00   1.00   1.00   1.00   1.00   0.21   0.00   0.00   
 waters, m         2.4    4.4    6.4    8.3    9.6   10.2    9.3    6.4    2.8    0.4    0.1    0.9
 animals           low    low   high   high   high   high   high   high    low    low    low    low
 broadleaves      leaf   leaf   leaf   leaf   leaf   leaf   gold   bare   bare   bare   bare   leaf
+its trees whose roots reach a store of 600 mm: guadua
+600 mm           leaf   leaf   leaf   leaf   leaf   leaf   leaf   leaf   leaf   turn   turn   leaf
 the ground: fresh 37%, dry 29%, wet 23%, rock 6%, shore 3%, moist 3%, of 14474 slots
-plants, 12641 of them:
+plants, 12716 of them:
   matamatá and abiurana 59%
   arapari and macacarecuia 9%
   patauá and bacaba 6%
-  buriti 3%
+  buriti 4%
   embaúba 3%
   angelim and piquiá 2%
   açaí 2%
   capitari 2%
   samaúma 1%
   jauari 1%
-under the trees, 5253 more:
+  guadua 1%
+under the trees, 5338 more:
   melastomes and wild coffees 30%
   heliconias and arrowroots 6%
 animals, one drawn for 10:
-  capybara 52 at low water, 7 at high water
+  capybara 42 at low water, 7 at high water
   pied tamarin 451 at low water, 451 at high water
   red howler 429 at low water, 429 at high water
-  squirrel monkey 949 at low water, 949 at high water
+  squirrel monkey 960 at low water, 960 at high water
   sloth 1027 at low water, 1027 at high water
   agouti 852 at low water, 735 at high water
   collared peccary 347 at low water, 283 at high water
   spectacled caiman 279 at low water, 32 at high water
 each kind of ground: what covers it as it grows, and of every hundred slots how many grow each plant
   rock (6%): rock 63%, dry grass 26%, forest 10%, meadow 1%; greening with the broadleaves 0.00
-    matamatá and abiurana 30, angelim and piquiá 2
+    matamatá and abiurana 31, angelim and piquiá 2; under the trees: melastomes and wild coffees 1
   dry (29%): forest 88%, dry grass 12%; greening with the broadleaves 0.00
     matamatá and abiurana 81, patauá and bacaba 7; under the trees: melastomes and wild coffees 44, heliconias and arrowroots 4
-  fresh (37%): forest 97%, dry grass 3%; greening with the broadleaves 0.00
+  fresh (37%): forest 97%, dry grass 2%; greening with the broadleaves 0.00
     matamatá and abiurana 86, angelim and piquiá 6, embaúba 5; under the trees: melastomes and wild coffees 44, heliconias and arrowroots 8
-  moist (3%): forest 62%, damp 35%, dry grass 3%; greening with the broadleaves 0.00
-    matamatá and abiurana 60, patauá and bacaba 14, açaí 11, embaúba 10; under the trees: melastomes and wild coffees 33, heliconias and arrowroots 28
-  wet (23%): fen 74%, forest 22%, woodland 3%; greening with the broadleaves 0.03
-    arapari and macacarecuia 37, buriti 13, açaí 9, patauá and bacaba 8, matamatá and abiurana 7, samaúma 6, capitari 6; under the trees: heliconias and arrowroots 5, melastomes and wild coffees 3
-  shore (3%): red earth 69%, forest 28%, woodland 4%; greening with the broadleaves 0.04
-    embaúba 28, arapari and macacarecuia 13, jauari 12, capitari 5, matamatá and abiurana 5; under the trees: heliconias and arrowroots 13, melastomes and wild coffees 5
+  moist (3%): forest 62%, damp 35%, dry grass 2%, woodland 1%; greening with the broadleaves 0.01
+    matamatá and abiurana 60, patauá and bacaba 15, açaí 11, embaúba 11; under the trees: melastomes and wild coffees 34, heliconias and arrowroots 28
+  wet (23%): fen 74%, forest 22%, woodland 4%; greening with the broadleaves 0.04
+    arapari and macacarecuia 37, buriti 14, açaí 9, patauá and bacaba 8, matamatá and abiurana 7, samaúma 6, capitari 6; under the trees: heliconias and arrowroots 5, melastomes and wild coffees 3
+  shore (3%): red earth 66%, forest 28%, woodland 7%; greening with the broadleaves 0.07
+    embaúba 28, arapari and macacarecuia 13, jauari 12, guadua 6, capitari 5, matamatá and abiurana 5; under the trees: heliconias and arrowroots 14, melastomes and wild coffees 5
 
 == Doñana
 Doñana: mediterranean scrub at 37.0° N, of palearctic, on sand; its months kept at 5 m, the sea standing for 0 m
@@ -458,15 +467,18 @@ its flower: halimium, the place suiting it 1.00
 in flower        0.31   0.98   0.90   0.18   0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.00
 its flower: corn poppies, the place suiting it 1.00
 in flower        0.00   0.01   0.80   1.00   0.91   0.07   0.00   0.00   0.00   0.00   0.00   0.00
+its flower: autumn bulbs, the place suiting it 1.00
+in flower        0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.09   0.94   1.00   0.13   0.00
 the ground: wet 41%, fresh 38%, moist 10%, dry 9%, shore 2%, of 15067 slots
-plants, 7994 of them:
+plants, 8323 of them:
   mediterranean pine 13%
   halimium and rosemary 11%
-  lentisk 6%
   common reed 6%
-  tussock sedges 5%
-  phoenician juniper 2%
+  lentisk 6%
+  tussock sedges 4%
+  cattails 4%
   heath and gorse 2%
+  phoenician juniper 2%
   glasswort 2%
   olive and holm oak 2%
   cork oak 1%
@@ -486,15 +498,15 @@ animals, one drawn for 10:
   great bustard 20 at low water, 18 at high water
   pheasant 486 at low water, 322 at high water
 each kind of ground: what covers it as it grows, and of every hundred slots how many grow each plant
-  dry (9%): rock 47%, heath 36%, moss 9%, dry grass 8%; greening with the broadleaves 0.00, the flowers 0.45 0.04
+  dry (9%): rock 47%, heath 36%, moss 9%, dry grass 8%; greening with the broadleaves 0.00, the flowers 0.45 0.04 0.04
     halimium and rosemary 36, mediterranean pine 6, lentisk 5, Mediterranean joint-firs 4, phoenician juniper 3
-  fresh (38%): dry grass 45%, moss 35%, heath 20%; greening with the broadleaves 0.00, the flowers 0.25 0.23
+  fresh (38%): dry grass 45%, moss 35%, heath 20%; greening with the broadleaves 0.00, the flowers 0.25 0.23 0.20
     mediterranean pine 32, halimium and rosemary 20, lentisk 11, phoenician juniper 5, olive and holm oak 4
-  moist (10%): dry grass 46%, damp 35%, heath 16%, moss 3%; greening with the broadleaves 0.00, the flowers 0.05 0.00
+  moist (10%): dry grass 46%, damp 35%, heath 16%, moss 3%; greening with the broadleaves 0.00, the flowers 0.05 0.00 0.09
     heath and gorse 23, lentisk 19, cork oak 11, tussock sedges 5, olive and holm oak 5, mediterranean pine 5, halimium and rosemary 4
-  wet (41%): fen 100%; greening with the broadleaves 0.00, the flowers 0.00 0.00
-    common reed 15, tussock sedges 10, glasswort 4, african tamarisk 2
-  shore (2%): dry grass 97%, heath 2%, moss 1%; greening with the broadleaves 0.00, the flowers 0.00 0.00
+  wet (41%): fen 100%; greening with the broadleaves 0.00, the flowers 0.00 0.00 0.00
+    common reed 15, tussock sedges 9, cattails 8, glasswort 3, african tamarisk 2
+  shore (2%): dry grass 97%, heath 2%, moss 1%; greening with the broadleaves 0.00, the flowers 0.00 0.00 0.00
     glasswort 19, common reed 14, african tamarisk 5, tussock sedges 4
 
 == Hustai
@@ -512,7 +524,7 @@ in flower        0.00   0.00   0.00   0.00   0.03   0.73   0.00   0.00   0.00   
 its flower: pasqueflowers, the place suiting it 1.00
 in flower        0.00   0.00   0.00   0.10   0.60   0.19   0.00   0.00   0.00   0.00   0.00   0.00
 the ground: dry 71%, moist 17%, rock 8%, fresh 2%, shore 1%, wet 0%, of 19949 slots
-plants, 5343 of them:
+plants, 5473 of them:
   fringed sagewort 11%
   caragana and spiraea 6%
   joint-firs 5%
@@ -522,12 +534,13 @@ plants, 5343 of them:
   siberian elm 1%
   common reed 1%
   laurel poplar 1%
+  cattails 1%
 animals, one drawn for 10:
   fox 50 in summer, 51 in winter
   takhi 134 in summer, 116 in winter
   maral 338 in summer, 369 in winter
   tarbagan marmot 619 in summer, 0 in winter, one drawn for 100
-  mongolian gazelle 152 in summer, 149 in winter
+  mongolian gazelle 153 in summer, 149 in winter
   corsac 42 in summer, 42 in winter
   tolai hare 283 in summer, 283 in winter
   demoiselle crane 57 in summer, 0 in winter
@@ -542,8 +555,8 @@ each kind of ground: what covers it as it grows, and of every hundred slots how 
     asian white birch 61
   moist (17%): meadow 61%, damp 35%, woodland 2%, dry grass 2%; greening with the broadleaves 0.02, the flowers 0.15 0.00
     tussock sedges 5, siberian elm 3, siberian willows 3, caragana and spiraea 3, common reed 2, fringed sagewort 2, laurel poplar 1
-  wet (0%): mire 64%, fen 32%, woodland 4%; greening with the broadleaves 0.04, the flowers 0.00 0.00
-    common reed 16, siberian willows 11, tussock sedges 11
+  wet (0%): mire 65%, fen 32%, woodland 3%; greening with the broadleaves 0.03, the flowers 0.00 0.00
+    common reed 15, siberian willows 10, tussock sedges 9, cattails 9
   shore (1%): meadow 79%, woodland 19%, dry grass 3%; greening with the broadleaves 0.19, the flowers 0.00 0.00
     siberian willows 29, common reed 12, laurel poplar 8, siberian elm 4, tussock sedges 4
 
@@ -560,12 +573,12 @@ broadleaves      bare   bare   bare   bare   bare   leaf   leaf   leaf   bare   
 its flower: purple saxifrage, the place suiting it 1.00
 in flower        0.00   0.00   0.00   0.00   0.02   0.55   0.00   0.00   0.00   0.00   0.00   0.00
 the ground: dry 47%, fresh 31%, rock 12%, moist 7%, shore 2%, wet 1%, of 17327 slots
-plants, 7167 of them:
+plants, 7113 of them:
   mountain avens 22%
   bell heather 9%
   polar willow 8%
-  cottongrass 1%
   water sedges 1%
+  cottongrass 1%
 animals, one drawn for 10:
   reindeer 362 in summer, 585 in winter
   arctic fox 43 in summer, 38 in winter, one drawn for 5
@@ -602,8 +615,8 @@ in flower        0.00   0.00   0.00   0.19   1.00   0.31   0.00   0.00   0.00   
 its flower: sea lavenders, the place suiting it 1.00
 in flower        0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.19   1.00   0.11   0.00   0.00
 the ground: fresh 60%, moist 22%, dry 17%, shore 1%, wet 0%, rock 0%, of 19345 slots
-plants, 8539 of them:
-  desert poplar 10%
+plants, 8526 of them:
+  desert poplar 11%
   camelthorn 9%
   reaumuria 8%
   saltcedar 5%
@@ -614,6 +627,7 @@ plants, 8539 of them:
   calligonum 1%
   common reed 1%
   salt-flat glassworts 1%
+  cattails 1%
   russian olive 1%
 animals, one drawn for 10:
   fox 49 in summer, 51 in winter
@@ -633,7 +647,7 @@ each kind of ground: what covers it as it grows, and of every hundred slots how 
   moist (22%): meadow 40%, damp 35%, woodland 25%; greening with the broadleaves 0.25, the flowers 0.50 0.00 0.50
     desert poplar 44, saltcedar 8, licorice and salt tree 5
   wet (0%): fen 99%, woodland 1%; greening with the broadleaves 0.01, the flowers 0.10 0.00 0.30
-    common reed 16, saltcedar 8, salt-flat glassworts 7, desert poplar 5
+    common reed 15, cattails 9, saltcedar 7, salt-flat glassworts 6, desert poplar 4
   shore (1%): meadow 92%, woodland 8%; greening with the broadleaves 0.08, the flowers 0.05 0.00 0.40
     saltcedar 18, desert poplar 16, common reed 12, salt-flat glassworts 9, russian olive 3
 
@@ -658,9 +672,9 @@ in flower        0.00   0.00   0.00   0.00   0.00   0.50   0.50   0.00   0.00   
 its flower: crinum lilies, the place suiting it 1.00
 in flower        0.00   0.00   0.00   0.00   0.00   0.50   0.50   0.00   0.00   0.00   0.00   0.00
 the ground: fresh 64%, dry 16%, moist 13%, rock 6%, shore 1%, wet 0%, of 22666 slots
-plants, 18719 of them:
-  teak 23%
-  ain, dhaura and bija 20%
+plants, 18744 of them:
+  teak 22%
+  ain, dhaura and bija 21%
   bamboo 15%
   tendu and bhirra 8%
   mahua 5%
@@ -693,15 +707,15 @@ each kind of ground: what covers it as it grows, and of every hundred slots how 
     arjun and jamun 24, bamboo 8, sunt 6
 
 == The land of biomes
-Rainforest, as at Singapore: rainforest giant 92%, melastomes and custard apples 44%, gingers and wild bananas 7%
-Savanna, as at Bamako: acacia 33%, palm 2%
-Hot desert, as at Cairo: saltbush and creosote 13%
-Cold desert, as at Kashgar: camelthorn 14%, reaumuria 9%, saltcedar 8%, nitre bush and saltworts 7%, saxaul 5%, desert wormwoods 3%
-Steppe, as at Astrakhan: camelthorn 18%, desert wormwoods 9%, joint-firs 2%
-Mediterranean scrub, as at Rome: mediterranean pine 38%, olive and holm oak 22%, lentisk 9%
-Temperate forest, as at London: oak 52%, hazel 46%, beech 24%, ash 13%, birch 5%, holly 4%
-Boreal forest, as at Yakutsk: larch 58%, birch 18%
-Tundra, as at Utqiagvik: bell heather 22%, polar willow 14%, mountain avens 10%
+Rainforest, as at Singapore: rainforest giant 90%, melastomes and custard apples 41%, gingers and wild bananas 8%
+Savanna, as at Bamako: acacia 35%, bushwillows 14%, palm 3%
+Hot desert, as at Cairo: saltbush and creosote 16%
+Cold desert, as at Kashgar: camelthorn 15%, reaumuria 8%, saltcedar 7%, nitre bush and saltworts 7%, saxaul 6%, desert wormwoods 4%
+Steppe, as at Astrakhan: camelthorn 17%, desert wormwoods 10%, joint-firs 3%
+Mediterranean scrub, as at Rome: mediterranean pine 36%, olive and holm oak 23%, lentisk 8%
+Temperate forest, as at London: oak 51%, hazel 40%, beech 24%, ash 13%, holly 6%, birch 4%
+Boreal forest, as at Yakutsk: larch 61%, birch 18%
+Tundra, as at Utqiagvik: bell heather 21%, polar willow 14%, mountain avens 12%
 Ice, as at Summit Camp: nothing grows
 
 == Elsewhere: the catalogue's stations, drawn nowhere
@@ -710,24 +724,24 @@ Fairbanks: boreal forest at 64.8° N, of north american arctic
   dry: jack and lodgepole pine 47, white and black spruce 33
   fresh: white and black spruce 51, jack and lodgepole pine 8, paper birch 6, trembling aspen and balsam poplar 5
   moist: white and black spruce 63, paper birch 10, trembling aspen and balsam poplar 6, tussock sedges 6
-  wet: white and black spruce 43, tamarack 18, tussock sedges 13, paper birch 8, pussy, bebb and sandbar willows 6
-  flowers: pasqueflowers, fireweed
+  wet: white and black spruce 39, tamarack 16, tussock sedges 12, cattails 11, paper birch 7, pussy, bebb and sandbar willows 5
+  flowers: pasqueflowers, fireweed, lupines
   animals: moose, fox, coyote, bison, grey wolf, brown bear, black bear, snowshoe hare, sandhill crane, american beaver, canada goose
 Yellowknife: boreal forest at 62.5° N, of north american arctic
   its year: -25.6 to 17.0 °C; 279 mm of rain, 0.56 times its evaporation; 1027 degree-days over 5 °C; 1 month dry
   dry: jack and lodgepole pine 47, white and black spruce 33
   fresh: white and black spruce 51, jack and lodgepole pine 8, paper birch 6, trembling aspen and balsam poplar 5
   moist: white and black spruce 63, paper birch 10, trembling aspen and balsam poplar 6, tussock sedges 6
-  wet: white and black spruce 43, tamarack 18, tussock sedges 13, paper birch 8, pussy, bebb and sandbar willows 6
-  flowers: pasqueflowers, fireweed
+  wet: white and black spruce 39, tamarack 16, tussock sedges 12, cattails 11, paper birch 7, pussy, bebb and sandbar willows 5
+  flowers: pasqueflowers, fireweed, lupines
   animals: moose, fox, coyote, bison, grey wolf, brown bear, black bear, snowshoe hare, sandhill crane, american beaver, canada goose
 Goose Bay: boreal forest at 53.3° N, of north american arctic
   its year: -17.3 to 15.4 °C; 935 mm of rain, 2.08 times its evaporation; 926 degree-days over 5 °C; 0 months dry
   dry: jack and lodgepole pine 46, white and black spruce 35
   fresh: white and black spruce 50, balsam and subalpine fir 10, jack and lodgepole pine 6, paper birch 5, trembling aspen and balsam poplar 4
   moist: white and black spruce 69, balsam and subalpine fir 16, paper birch 7, tussock sedges 6; under the trees: christmas, cinnamon and ostrich ferns 74
-  wet: white and black spruce 44, tamarack 17, tussock sedges 13, paper birch 7, balsam and subalpine fir 5, pussy, bebb and sandbar willows 5; under the trees: christmas, cinnamon and ostrich ferns 5
-  flowers: fireweed
+  wet: white and black spruce 43, tamarack 17, tussock sedges 13, cattails 12, paper birch 7; under the trees: christmas, cinnamon and ostrich ferns 4
+  flowers: fireweed, lupines
   animals: moose, fox, white-tailed deer, grey wolf, brown bear, black bear, snowshoe hare, sandhill crane, american beaver, canada goose
 Churchill: boreal forest at 58.7° N, of north american arctic
   its year: -26.0 to 12.7 °C; 422 mm of rain, 1.14 times its evaporation; 558 degree-days over 5 °C; 0 months dry
@@ -735,66 +749,67 @@ Churchill: boreal forest at 58.7° N, of north american arctic
   fresh: white and black spruce 37, dwarf willow and birch 36, balsam and subalpine fir 5, jack and lodgepole pine 5
   moist: white and black spruce 42, dwarf willow and birch 34, balsam and subalpine fir 7, tussock sedges 5, paper birch 5
   wet: dwarf willow and birch 35, white and black spruce 32, tussock sedges 15, tamarack 13
-  flowers: fireweed
+  flowers: fireweed, lupines
   animals: moose, fox, reindeer, arctic fox, rock ptarmigan, grey wolf, brown bear, black bear, arctic hare, snowshoe hare, brown lemming, collared lemming, sandhill crane, american beaver, canada goose
 Quebec City: temperate forest at 46.8° N, of eastern north america
   its year: -12.8 to 19.1 °C; 1185 mm of rain, 2.22 times its evaporation; 1599 degree-days over 5 °C; 0 months dry
   dry: red maple and black cherry 50, jack and lodgepole pine 22, white and black spruce 17, sugar maple and beech 6
   fresh: red maple and black cherry 48, sugar maple and beech 37, white and black spruce 10
   moist: sugar maple and beech 54, red maple and black cherry 19, hemlock 11, white and black spruce 10, tussock sedges 5; under the trees: christmas, cinnamon and ostrich ferns 75
-  wet: white and black spruce 19, red maple and black cherry 19, silver maple and box-elder 18, tussock sedges 12, american reed 11, black willow 9, tamarack 7; under the trees: christmas, cinnamon and ostrich ferns 4
-  flowers: trilliums, fireweed, goldenrods
+  wet: white and black spruce 17, red maple and black cherry 17, silver maple and box-elder 16, american reed 11, tussock sedges 11, cattails 10, black willow 8, tamarack 7; under the trees: christmas, cinnamon and ostrich ferns 4
+  flowers: trilliums, fireweed, black-eyed Susans
   animals: moose, fox, white-tailed deer, raccoon, grey wolf, black bear, puma, snowshoe hare, sandhill crane, wild turkey, american beaver, canada goose
 Atlanta: temperate forest at 33.7° N, of eastern north america
   its year: 6.9 to 27.0 °C; 1243 mm of rain, 1.36 times its evaporation; 4519 degree-days over 5 °C; 0 months dry
   dry: oak and hickory 58, red maple and black cherry 24, loblolly and longleaf pine 14; under the trees: rosebay and mountain laurel 24
   fresh: oak and hickory 34, red maple and black cherry 25, sugar maple and beech 19, tulip tree 16
   moist: sugar maple and beech 39, tulip tree 28, red maple and black cherry 18, oak and hickory 8, tussock sedges 6; under the trees: rosebay and mountain laurel 56, christmas, cinnamon and ostrich ferns 30
-  wet: red maple and black cherry 17, silver maple and box-elder 16, tussock sedges 12, black willow 11, american reed 11, sycamore and cottonwood 6, loblolly and longleaf pine 5; under the trees: christmas, cinnamon and ostrich ferns 3
+  wet: red maple and black cherry 15, silver maple and box-elder 15, american reed 11, tussock sedges 11, black willow 10, cattails 10, sycamore and cottonwood 5, loblolly and longleaf pine 5; under the trees: christmas, cinnamon and ostrich ferns 3
   shore by the sea: silver maple and box-elder 35, sycamore and cottonwood 26, marsh samphire 12, black willow 12, american reed 9; under the trees: christmas, cinnamon and ostrich ferns 11, rosebay and mountain laurel 9
-  flowers: trilliums, goldenrods, asters
+  flowers: trilliums, goldenrods, black-eyed Susans
   animals: fox, white-tailed deer, raccoon, grey wolf, black bear, puma, wild turkey, american beaver, canada goose
 Seattle: mediterranean scrub at 47.4° N, of western north america
   its year: 4.9 to 19.5 °C; 949 mm of rain, 1.40 times its evaporation; 2419 degree-days over 5 °C; 2 months dry
   dry: douglas fir 54, bracken 24; under the trees: pacific rhododendron and salal 23
   fresh: douglas fir 45, western hemlock and red cedar 16
   moist: western hemlock and red cedar 48, douglas fir 43, tussock sedges 7; under the trees: sword and lady ferns 44, pacific rhododendron and salal 36
-  wet: western hemlock and red cedar 29, pussy, bebb and sandbar willows 13, tussock sedges 12, american reed 11, douglas fir 8, sycamore and cottonwood 6; under the trees: sword and lady ferns 3, pacific rhododendron and salal 1
-  wet by the sea: western hemlock and red cedar 28, pussy, bebb and sandbar willows 12, tussock sedges 11, american reed 10, douglas fir 8, marsh samphire 5, sycamore and cottonwood 5; under the trees: sword and lady ferns 3, pacific rhododendron and salal 1
+  wet: western hemlock and red cedar 26, pussy, bebb and sandbar willows 11, american reed 11, tussock sedges 11, cattails 10, douglas fir 7, sycamore and cottonwood 5; under the trees: sword and lady ferns 3, pacific rhododendron and salal 1
+  wet by the sea: western hemlock and red cedar 25, pussy, bebb and sandbar willows 11, american reed 10, tussock sedges 10, cattails 9, douglas fir 7, marsh samphire 5, sycamore and cottonwood 5; under the trees: sword and lady ferns 3, pacific rhododendron and salal 1
   shore by the sea: marsh samphire 24, sycamore and cottonwood 23, pussy, bebb and sandbar willows 13, douglas fir 13, western hemlock and red cedar 10, american reed 8; under the trees: sword and lady ferns 9, pacific rhododendron and salal 6
-  flowers: trilliums, goldenrods, asters
+  flowers: trilliums, goldenrods, lupines
   animals: fox, white-tailed deer, raccoon, grey wolf, brown bear, black bear, puma, snowshoe hare, american beaver, canada goose
 Sacramento: mediterranean scrub at 38.6° N, of western north america
   its year: 8.4 to 24.8 °C; 477 mm of rain, 0.56 times its evaporation; 4335 degree-days over 5 °C; 6.6 months dry
   dry: chamise and manzanita 40, blue and valley oak 18, coast live oak 16
   fresh: coast live oak 27, chamise and manzanita 22, blue and valley oak 16
   moist: coast live oak 43, blue and valley oak 18, tussock sedges 5, chamise and manzanita 5, mesquite and palo verde 5
-  wet: tussock sedges 11, american reed 10, blue and valley oak 10, coast live oak 7, mesquite and palo verde 4, glasswort 4, sycamore and cottonwood 3
-  flowers: California poppies
+  wet: american reed 10, tussock sedges 10, cattails 9, blue and valley oak 9, coast live oak 6, mesquite and palo verde 4, glasswort 4, sycamore and cottonwood 3
+  flowers: California poppies, lupines
   animals: fox, white-tailed deer, raccoon, collared peccary, coyote, pronghorn, grey wolf, brown bear, black bear, puma, american beaver, canada goose
 Los Angeles: steppe at 34.1° N, of western north america
   its year: 14.3 to 23.9 °C; 369 mm of rain, 0.42 times its evaporation; 5044 degree-days over 5 °C; 8 months dry
   dry: chamise and manzanita 44, coast live oak 15, saltbush and creosote 7, blue and valley oak 4
   fresh: chamise and manzanita 24, coast live oak 24, saltbush and creosote 7, blue and valley oak 3
   moist: coast live oak 42, chamise and manzanita 7, saltbush and creosote 7, blue and valley oak 4
-  wet: american reed 10, coast live oak 8, saltbush and creosote 6, glasswort 4, blue and valley oak 3
-  flowers: California poppies
+  wet: american reed 10, cattails 9, coast live oak 7, saltbush and creosote 5, glasswort 4, blue and valley oak 2
+  flowers: California poppies, lupines
   animals: fox, white-tailed deer, raccoon, collared peccary, coyote, brown bear, puma, canada goose
 Flagstaff: mediterranean scrub at 35.1° N, of western north america
   its year: -1.5 to 18.9 °C; 535 mm of rain, 0.98 times its evaporation; 1700 degree-days over 5 °C; 2 months dry
   dry: ponderosa and jeffrey pine 50, douglas fir 20, bracken 11, fringed sagewort 5
   fresh: ponderosa and jeffrey pine 41, douglas fir 28
   moist: douglas fir 28, ponderosa and jeffrey pine 20, pussy, bebb and sandbar willows 7, tussock sedges 5, sycamore and cottonwood 4; under the trees: sword and lady ferns 1
-  wet: pussy, bebb and sandbar willows 19, tussock sedges 11, american reed 10, douglas fir 7, sycamore and cottonwood 5, ponderosa and jeffrey pine 4
+  wet: pussy, bebb and sandbar willows 17, american reed 10, tussock sedges 10, cattails 9, douglas fir 6, sycamore and cottonwood 5, ponderosa and jeffrey pine 3
+  wet by the sea: pussy, bebb and sandbar willows 17, american reed 10, tussock sedges 10, cattails 9, douglas fir 7, sycamore and cottonwood 5, ponderosa and jeffrey pine 3
   shore by the sea: sycamore and cottonwood 24, pussy, bebb and sandbar willows 18, douglas fir 12, marsh samphire 11, american reed 8, ponderosa and jeffrey pine 6
-  flowers: trilliums, pasqueflowers, fireweed
+  flowers: trilliums, fireweed, lupines
   animals: fox, white-tailed deer, raccoon, coyote, bison, grey wolf, brown bear, black bear, puma, snowshoe hare, wild turkey, american beaver, canada goose
 Santa Fe: steppe at 35.6° N, of western north america
   its year: -1.2 to 20.8 °C; 325 mm of rain, 0.53 times its evaporation; 2216 degree-days over 5 °C; 2.9 months dry
   dry: pinyon and juniper 40, fringed sagewort 9, big sagebrush 8, Mormon teas 4
   fresh: pinyon and juniper 31, big sagebrush 14, fringed sagewort 4
   moist: pinyon and juniper 16, pussy, bebb and sandbar willows 12, tussock sedges 6, big sagebrush 5
-  wet: pussy, bebb and sandbar willows 24, tussock sedges 11, american reed 10
+  wet: pussy, bebb and sandbar willows 22, american reed 10, tussock sedges 10, cattails 9
   flowers: pasqueflowers, globemallows, rabbitbrush
   animals: fox, white-tailed deer, raccoon, coyote, pronghorn, bison, grey wolf, brown bear, black bear, puma, snowshoe hare, wild turkey, american beaver, canada goose
 Denver: steppe at 39.7° N, of western north america
@@ -802,7 +817,7 @@ Denver: steppe at 39.7° N, of western north america
   dry: fringed sagewort 13, big sagebrush 11, pinyon and juniper 7, Mormon teas 4, ponderosa and jeffrey pine 4
   fresh: big sagebrush 18, fringed sagewort 6, pinyon and juniper 5, ponderosa and jeffrey pine 3
   moist: pussy, bebb and sandbar willows 13, big sagebrush 6, tussock sedges 5, sycamore and cottonwood 4, pinyon and juniper 3, fringed sagewort 2
-  wet: pussy, bebb and sandbar willows 22, tussock sedges 11, american reed 10, sycamore and cottonwood 5
+  wet: pussy, bebb and sandbar willows 20, american reed 10, tussock sedges 10, cattails 9, sycamore and cottonwood 4
   flowers: pasqueflowers, globemallows, rabbitbrush
   animals: fox, white-tailed deer, raccoon, coyote, pronghorn, bison, grey wolf, brown bear, black bear, puma, wild turkey, american beaver, canada goose
 Phoenix: hot desert at 33.4° N, of western north america
@@ -810,7 +825,7 @@ Phoenix: hot desert at 33.4° N, of western north america
   dry: saltbush and creosote 14, mesquite and palo verde 12, Mormon teas 7, cactus 5, acacia 4
   fresh: mesquite and palo verde 16, saltbush and creosote 14, cactus 5, acacia 5
   moist: acacia 4, american reed 1
-  wet: american reed 10, acacia 4
+  wet: american reed 10, cattails 9, acacia 4
   flowers: desert marigold
   animals: coyote, puma
 Tokyo: temperate forest at 35.7° N, of china and japan
@@ -818,32 +833,32 @@ Tokyo: temperate forest at 35.7° N, of china and japan
   dry: evergreen oaks and camphor 30, red and black pines 27, bracken 10, juniper 9, moso and madake 6, mongolian and konara oak 6; under the trees: sasa 19, japanese azaleas and rhododendrons 18
   fresh: evergreen oaks and camphor 44, japanese maples and lindens 8, moso and madake 6, red and black pines 6, mongolian and konara oak 4; under the trees: sasa 10
   moist: evergreen oaks and camphor 42, alder 29, japanese maples and lindens 10, moso and madake 9, tussock sedges 7; under the trees: male and lady ferns 27, japanese azaleas and rhododendrons 15, sasa 3
-  wet: alder 25, willow 17, common reed 17, tussock sedges 11, grey and goat willows 9, evergreen oaks and camphor 6; under the trees: male and lady ferns 3, sasa 1
-  flowers: trilliums
+  wet: alder 22, common reed 16, willow 15, grey and goat willows 10, tussock sedges 10, cattails 9, evergreen oaks and camphor 5; under the trees: male and lady ferns 3, sasa 1
+  flowers: trilliums, day lilies
   animals: fox, otter, rhesus macaque, tiger, sika, grey wolf, pheasant
 Sapporo: temperate forest at 43.1° N, of china and japan
   its year: -3.2 to 22.3 °C; 1147 mm of rain, 1.82 times its evaporation; 2346 degree-days over 5 °C; 0 months dry
   dry: mongolian and konara oak 40, red and black pines 20, spruce 17, juniper 8, bracken 8; under the trees: sasa 29, japanese azaleas and rhododendrons 28
   fresh: spruce 60, mongolian and konara oak 18, japanese maples and lindens 8; under the trees: sasa 34
   moist: spruce 82, japanese maples and lindens 6, alder 6, tussock sedges 6; under the trees: male and lady ferns 52, japanese azaleas and rhododendrons 28, sasa 6
-  wet: alder 22, common reed 17, willow 15, tussock sedges 11, spruce 10, bog shrubs 10, grey and goat willows 5; under the trees: male and lady ferns 3, sasa 1
-  flowers: trilliums
+  wet: alder 20, common reed 16, willow 14, tussock sedges 10, cattails 9, spruce 9, bog shrubs 9, grey and goat willows 6; under the trees: male and lady ferns 3, sasa 1
+  flowers: trilliums, day lilies
   animals: fox, otter, rhesus macaque, tiger, sika, grey wolf, brown bear, mountain hare, pheasant
 Beijing: temperate forest at 39.9° N, of china and japan
   its year: -3.1 to 26.7 °C; 576 mm of rain, 0.71 times its evaporation; 3485 degree-days over 5 °C; 4.9 months dry
   dry: mongolian and konara oak 45, red and black pines 25
   fresh: mongolian and konara oak 40, red and black pines 9
   moist: mongolian and konara oak 19, tussock sedges 5, red and black pines 4, common reed 2
-  wet: common reed 15, tussock sedges 10, mongolian and konara oak 4, red and black pines 4
-  flowers: none
+  wet: common reed 15, tussock sedges 9, cattails 8, mongolian and konara oak 3, red and black pines 3
+  flowers: day lilies
   animals: fox, otter, rhesus macaque, tiger, wild boar, sika, grey wolf, great bustard, pheasant
 Shanghai: temperate forest at 31.2° N, of china and japan
   its year: 4.8 to 28.6 °C; 1225 mm of rain, 1.34 times its evaporation; 4396 degree-days over 5 °C; 0 months dry
   dry: evergreen oaks and camphor 30, red and black pines 25, juniper 9, mongolian and konara oak 9, moso and madake 6, japanese maples and lindens 4; under the trees: japanese azaleas and rhododendrons 16
   fresh: evergreen oaks and camphor 41, japanese maples and lindens 10, moso and madake 6, mongolian and konara oak 6, red and black pines 5, aspen 4
   moist: evergreen oaks and camphor 38, alder 26, japanese maples and lindens 12, moso and madake 8, tussock sedges 6; under the trees: japanese azaleas and rhododendrons 14, male and lady ferns 5
-  wet: alder 25, willow 17, common reed 17, tussock sedges 11, evergreen oaks and camphor 6; under the trees: male and lady ferns 1
-  flowers: trilliums
+  wet: alder 22, common reed 17, willow 16, tussock sedges 10, cattails 9, evergreen oaks and camphor 5
+  flowers: trilliums, day lilies
   animals: fox, otter, rhesus macaque, tiger, sika, pheasant
 Nagpur: savanna at 21.1° N, of india
   its year: 20.6 to 35.0 °C; 1089 mm of rain, 0.69 times its evaporation; 8065 degree-days over 5 °C; 7 months dry
@@ -855,10 +870,10 @@ Nagpur: savanna at 21.1° N, of india
   animals: chital, wild boar, tiger, fishing cat, sambar, gaur, sloth bear, grey langur, sarus crane, lesser adjutant, peafowl, red junglefowl
 Hanoi: temperate forest at 21.0° N, of indochina
   its year: 16.6 to 29.4 °C; 1678 mm of rain, 1.29 times its evaporation; 6895 degree-days over 5 °C; 3.4 months dry
-  dry: rainforest giant 58, red and black pines 16, teak and dry dipterocarps 4; under the trees: melastomes and custard apples 39, gingers and wild bananas 3
-  fresh: rainforest giant 57, teak and dry dipterocarps 6, palm 5, red and black pines 5; under the trees: melastomes and custard apples 33, gingers and wild bananas 6
-  moist: rainforest giant 58, teak and dry dipterocarps 7, palm 6; under the trees: melastomes and custard apples 25, gingers and wild bananas 21
-  wet: rainforest giant 63; under the trees: gingers and wild bananas 4, melastomes and custard apples 2
+  dry: rainforest giant 60, red and black pines 16, teak and dry dipterocarps 4; under the trees: melastomes and custard apples 40, gingers and wild bananas 3
+  fresh: rainforest giant 57, teak and dry dipterocarps 6, clump bamboos 6, palm 5, red and black pines 5; under the trees: melastomes and custard apples 35, gingers and wild bananas 6
+  moist: rainforest giant 58, clump bamboos 9, teak and dry dipterocarps 7, palm 6; under the trees: melastomes and custard apples 28, gingers and wild bananas 23
+  wet: rainforest giant 64; under the trees: gingers and wild bananas 4, melastomes and custard apples 2
   flowers: none
   animals: otter, wild boar, rhesus macaque, tiger, fishing cat, water monitor, sambar, gaur, red junglefowl
 Guatemala City: mediterranean scrub at 14.6° N, of central america
@@ -874,7 +889,7 @@ Santiago: mediterranean scrub at 33.4° S, of patagonia
   dry: espino 24, quillay and peumo 20, pingo-pingo 4
   fresh: quillay and peumo 31, espino 21
   moist: quillay and peumo 43, espino 5, tussock sedges 5
-  wet: tussock sedges 12, quillay and peumo 8, glasswort 4
+  wet: tussock sedges 11, bulrushes 10, quillay and peumo 8, glasswort 4
   flowers: none
   animals: capybara, collared peccary, guanaco, puma
 Valdivia: temperate forest at 39.8° S, of patagonia
@@ -882,7 +897,7 @@ Valdivia: temperate forest at 39.8° S, of patagonia
   dry: coihue and southern beech 35, southern heaths 10
   fresh: coihue and southern beech 58
   moist: coihue and southern beech 85, tussock sedges 7
-  wet: coihue and southern beech 35, tussock sedges 16
+  wet: coihue and southern beech 30, tussock sedges 13, bulrushes 12
   flowers: none
   animals: puma, pudú
 Punta Arenas: temperate forest at 53.1° S, of patagonia
@@ -900,8 +915,8 @@ Buenos Aires: temperate forest at 34.6° S, of patagonia
   dry: none
   fresh: none
   moist: tussock sedges 4
-  wet: tussock sedges 8
-  wet by the sea: tussock sedges 8, marsh samphire 5
+  wet: bulrushes 10, tussock sedges 8
+  wet by the sea: bulrushes 10, tussock sedges 7, marsh samphire 5
   shore by the sea: marsh samphire 20, tussock sedges 2
   flowers: none
   animals: capybara, collared peccary, puma, greater rhea
@@ -910,15 +925,15 @@ Cape Town: mediterranean scrub at 33.9° S, of southern africa
   dry: proteas and ericas 44, gum arabic and hook thorn 9, sweet thorn 7, corkwood 6, umbrella thorn 5
   fresh: proteas and ericas 47, umbrella thorn 10, sweet thorn 9
   moist: proteas and ericas 26, splendid and red thorn 23, sweet thorn 17, desert date 6
-  wet: common reed 15, proteas and ericas 12, sweet thorn 10, glasswort 4
-  flowers: Cape daisies, Cape bulbs, morning glories
+  wet: common reed 15, proteas and ericas 11, sweet thorn 9, bulrushes 9, glasswort 4
+  flowers: Cape daisies, Cape bulbs, March lilies
   animals: cape hare, wildebeest, plains zebra, impala, african buffalo, african elephant, warthog, hippopotamus, lion, spotted hyena, ostrich, springbok, grey crowned crane, white stork, kori bustard
 Johannesburg: temperate forest at 26.2° S, of southern africa
   its year: 9.6 to 20.4 °C; 709 mm of rain, 0.92 times its evaporation; 4041 degree-days over 5 °C; 5 months dry
   dry: sweet thorn 16, highland bracken 13, proteas and ericas 10, gum arabic and hook thorn 8, umbrella thorn 3
   fresh: sweet thorn 17, proteas and ericas 9, umbrella thorn 5, splendid and red thorn 3
   moist: sweet thorn 28, splendid and red thorn 20, proteas and ericas 6
-  wet: common reed 15, sweet thorn 12, proteas and ericas 3
+  wet: common reed 15, sweet thorn 11, bulrushes 8, proteas and ericas 2
   flowers: Cape daisies, Cape bulbs
   animals: cape hare, wildebeest, plains zebra, impala, african buffalo, african elephant, warthog, lion, spotted hyena, ostrich, bushpig, grey crowned crane, white stork, kori bustard
 Kimberley: steppe at 28.7° S, of southern africa
@@ -926,7 +941,7 @@ Kimberley: steppe at 28.7° S, of southern africa
   dry: sweet thorn 16, gum arabic and hook thorn 9, proteas and ericas 8, umbrella thorn 3, corkwood 2
   fresh: sweet thorn 17, proteas and ericas 8, umbrella thorn 6, splendid and red thorn 3
   moist: sweet thorn 27, splendid and red thorn 23, proteas and ericas 5
-  wet: common reed 16, sweet thorn 11, safsaf willow 6, tamarisk 5, glasswort 5
+  wet: common reed 16, sweet thorn 10, bulrushes 9, safsaf willow 6, tamarisk 5, glasswort 4
   flowers: Cape daisies, Cape bulbs
   animals: egyptian mongoose, cape hare, wildebeest, plains zebra, impala, african buffalo, african elephant, warthog, lion, spotted hyena, ostrich, springbok, white stork, kori bustard
 Antananarivo: temperate forest at 18.9° S, of madagascar
@@ -942,8 +957,8 @@ Perth: mediterranean scrub at 31.9° S, of australia
   dry: jarrah and marri 42, southern bracken 15, epacrids 13
   fresh: jarrah and marri 55, palm 9
   moist: river red gum and coolibah 39, jarrah and marri 26, palm 8
-  wet: river red gum and coolibah 23, common reed 16, samphires 11, jarrah and marri 8
-  wet by the sea: river red gum and coolibah 22, common reed 15, samphires 11, jarrah and marri 8, marsh samphire 5
+  wet: river red gum and coolibah 20, common reed 16, samphires 10, bulrushes 9, jarrah and marri 7
+  wet by the sea: river red gum and coolibah 19, common reed 15, samphires 9, bulrushes 9, jarrah and marri 7, marsh samphire 5
   shore by the sea: marsh samphire 21, river red gum and coolibah 20, samphires 19, common reed 10, jarrah and marri 5, palm 4
   flowers: murnong, everlastings, mulla-mullas
   animals: fox, eastern grey kangaroo, echidna, rabbit, australian bustard, emu
@@ -960,7 +975,7 @@ Alice Springs: hot desert at 23.7° S, of australia
   dry: saltbush and creosote 15, mulga 13
   fresh: mulga 16, saltbush and creosote 15, river red gum and coolibah 3
   moist: river red gum and coolibah 39, saltbush and creosote 6, mulga 4
-  wet: river red gum and coolibah 21, common reed 15, samphires 10, saltbush and creosote 4
+  wet: river red gum and coolibah 19, common reed 15, samphires 9, bulrushes 8, saltbush and creosote 4
   flowers: everlastings, mulla-mullas
   animals: fox, eastern grey kangaroo, echidna, rabbit, dromedary, australian bustard, emu
 Christchurch: temperate forest at 43.5° S, of new zealand
@@ -968,8 +983,8 @@ Christchurch: temperate forest at 43.5° S, of new zealand
   dry: coihue and southern beech 23, southern bracken 17, rimu and totara 12, southern heaths 10
   fresh: coihue and southern beech 38, rimu and totara 23
   moist: coihue and southern beech 46, rimu and totara 35, tussock sedges 6; under the trees: hard and shield ferns 19
-  wet: rimu and totara 31, coihue and southern beech 19, tussock sedges 13; under the trees: hard and shield ferns 1
-  wet by the sea: rimu and totara 29, coihue and southern beech 18, tussock sedges 12, marsh samphire 5; under the trees: hard and shield ferns 1
+  wet: rimu and totara 27, coihue and southern beech 17, tussock sedges 12, bulrushes 11; under the trees: hard and shield ferns 1
+  wet by the sea: rimu and totara 26, coihue and southern beech 16, tussock sedges 11, bulrushes 10, marsh samphire 5; under the trees: hard and shield ferns 1
   shore by the sea: marsh samphire 25, coihue and southern beech 13, southern bracken 11, rimu and totara 8, tussock sedges 4; under the trees: hard and shield ferns 2
   flowers: none
   animals: rabbit, red deer, canada goose
@@ -978,7 +993,7 @@ Hokitika: temperate forest at 42.7° S, of new zealand
   dry: coihue and southern beech 35, southern bracken 14, rimu and totara 10, southern heaths 8
   fresh: coihue and southern beech 57, rimu and totara 16
   moist: coihue and southern beech 54, tree fern 20, rimu and totara 18, tussock sedges 6; under the trees: hard and shield ferns 30
-  wet: coihue and southern beech 30, rimu and totara 28, tussock sedges 14; under the trees: hard and shield ferns 2
+  wet: coihue and southern beech 26, rimu and totara 24, tussock sedges 12, bulrushes 11; under the trees: hard and shield ferns 1
   flowers: none
   animals: rabbit, red deer, canada goose
 Ulaanbaatar: steppe at 47.9° N, of central asia
@@ -986,7 +1001,7 @@ Ulaanbaatar: steppe at 47.9° N, of central asia
   dry: pine 40, fringed sagewort 8, spruce 6, joint-firs 4, caragana and spiraea 3
   fresh: asian white birch 40, spruce 22, pine 12
   moist: spruce 34, pine 12, tussock sedges 6
-  wet: common reed 16, pine 12, tussock sedges 11, siberian willows 9, spruce 4
+  wet: common reed 16, pine 11, tussock sedges 10, cattails 9, siberian willows 8, spruce 3
   flowers: stellera, pasqueflowers
   animals: fox, otter, takhi, maral, tarbagan marmot, mongolian gazelle, corsac, tolai hare, grey wolf, brown bear, demoiselle crane, swan goose
 Uppsala: temperate forest at 59.9° N, of europe
@@ -994,7 +1009,7 @@ Uppsala: temperate forest at 59.9° N, of europe
   dry: pine 69, spruce 16, ash 11; under the trees: hazel 25
   fresh: spruce 54, oak 12, pine 11, birch 8, ash 7; under the trees: hazel 47
   moist: spruce 74, ash 13, pine 6, tussock sedges 6; under the trees: male and lady ferns 45, hazel 37
-  wet: pine 22, common reed 17, alder 15, tussock sedges 11, willow 11, birch 10, spruce 10; under the trees: male and lady ferns 4
+  wet: pine 19, common reed 17, alder 14, tussock sedges 10, willow 10, cattails 9, birch 9, spruce 9; under the trees: male and lady ferns 4
   flowers: wood anemones, oxeye daisies, fireweed
   animals: moose, roe deer, fox, otter, rabbit, grey wolf, brown bear, mountain hare, common crane, pheasant, eurasian beaver, greylag goose, canada goose
 Białowieża: temperate forest at 52.7° N, of europe
@@ -1002,7 +1017,7 @@ Białowieża: temperate forest at 52.7° N, of europe
   dry: ash 35, pine 33, oak 22, spruce 8; under the trees: hazel 25
   fresh: oak 52, spruce 25, ash 19; under the trees: hazel 49
   moist: ash 43, spruce 32, oak 19, tussock sedges 6; under the trees: male and lady ferns 45, hazel 38
-  wet: pine 21, common reed 18, alder 15, tussock sedges 12, willow 11, birch 10, spruce 10; under the trees: male and lady ferns 4
+  wet: pine 19, common reed 17, alder 13, tussock sedges 11, cattails 10, willow 9, birch 9, spruce 9; under the trees: male and lady ferns 4
   flowers: wood anemones, oxeye daisies, fireweed
   animals: moose, roe deer, fox, otter, rabbit, wisent, grey wolf, brown bear, mountain hare, brown hare, common crane, white stork, pheasant, eurasian beaver, greylag goose, canada goose
 Bordeaux: temperate forest at 44.8° N, of europe
@@ -1010,8 +1025,8 @@ Bordeaux: temperate forest at 44.8° N, of europe
   dry: ash 37, oak 25, beech 8, heather 6, yew 6, bracken 6, gorse and broom 6; under the trees: hazel 20, holly 3
   fresh: oak 53, beech 19, ash 14, birch 6; under the trees: hazel 44, holly 5
   moist: ash 43, oak 21, beech 10, alder 9, birch 9, tussock sedges 6; under the trees: male and lady ferns 44, hazel 37
-  wet: alder 23, common reed 17, willow 16, birch 12, tussock sedges 11, grey and goat willows 7; under the trees: male and lady ferns 4
-  wet by the sea: alder 22, common reed 16, willow 15, birch 12, tussock sedges 11, grey and goat willows 7, marsh samphire 6; under the trees: male and lady ferns 3
+  wet: alder 21, common reed 16, willow 14, birch 11, tussock sedges 10, cattails 9, grey and goat willows 9; under the trees: male and lady ferns 3
+  wet by the sea: alder 19, common reed 16, willow 14, birch 10, tussock sedges 10, cattails 9, grey and goat willows 8, marsh samphire 5; under the trees: male and lady ferns 3
   shore by the sea: alder 28, marsh samphire 25, willow 17, common reed 12, ash 8, birch 6; under the trees: male and lady ferns 10, hazel 1
   flowers: bluebells, wood anemones, oxeye daisies
   animals: roe deer, fox, otter, rabbit, grey wolf, brown bear, brown hare, white stork, pheasant, greylag goose, canada goose
@@ -1020,15 +1035,15 @@ Madrid: steppe at 40.4° N, of mediterranean
   dry: halimium and rosemary 15, white wormwood 7, cypress 6, mediterranean pine 5, Mediterranean joint-firs 5, olive and holm oak 4, rowan 4, lentisk 3
   fresh: olive and holm oak 30, mediterranean pine 30, halimium and rosemary 7, lentisk 7
   moist: olive and holm oak 37, heath and gorse 18, lentisk 11, cork oak 8, tussock sedges 6
-  wet: common reed 16, tussock sedges 11, cypress 4, glasswort 4
-  flowers: halimium, corn poppies, harmal
+  wet: common reed 16, tussock sedges 9, cattails 9, cypress 4, glasswort 3
+  flowers: halimium, corn poppies, autumn bulbs
   animals: fox, otter, rabbit, egyptian mongoose, red deer, fallow deer, wild boar, iberian lynx, badger, iberian hare, grey wolf, brown bear, white stork, great bustard, pheasant
 Marrakech: steppe at 31.6° N, of mediterranean
   its year: 12.0 to 29.0 °C; 285 mm of rain, 0.28 times its evaporation; 5498 degree-days over 5 °C; 6.2 months dry
   dry: argan and thuya 24, saltbush and creosote 15, white wormwood 7, Mediterranean joint-firs 4, mediterranean pine 3, olive and holm oak 3
   fresh: olive and holm oak 25, mediterranean pine 17, argan and thuya 14, saltbush and creosote 9, lentisk 5
   moist: olive and holm oak 30, lentisk 8, argan and thuya 8, saltbush and creosote 7
-  wet: common reed 16, saltbush and creosote 8, glasswort 3
+  wet: common reed 15, cattails 9, saltbush and creosote 7, glasswort 3
   flowers: harmal
   animals: fox, otter, rabbit, egyptian mongoose, red deer, fallow deer, wild boar, badger, iberian hare, dromedary, white stork
 Khartoum: hot desert at 15.6° N, of sahara and arabia
@@ -1052,15 +1067,15 @@ Irkutsk: boreal forest at 52.3° N, of siberia
   dry: pine 77, spruce 18; under the trees: dahurian rhododendron 33
   fresh: spruce 58, pine 12, birch 9
   moist: spruce 80, pine 7, birch 6, tussock sedges 6; under the trees: male and lady ferns 71, dahurian rhododendron 5
-  wet: pine 24, birch 18, common reed 18, tussock sedges 12, spruce 11, bog shrubs 9; under the trees: male and lady ferns 3
+  wet: pine 20, common reed 17, birch 15, tussock sedges 10, cattails 10, spruce 9, bog shrubs 7, grey and goat willows 5; under the trees: male and lady ferns 3
   flowers: pasqueflowers, meadow buttercups, fireweed
   animals: moose, fox, otter, maral, grey wolf, brown bear, mountain hare, common crane
 Brasília: savanna at 15.8° S, of eastern brazil
   its year: 19.3 to 22.6 °C; 1466 mm of rain, 1.48 times its evaporation; 5952 degree-days over 5 °C; 4.1 months dry
-  dry: pequi and pau-terra 43, southern bracken 10, cerrado tree 10, candeia 10, canela-de-ema 5
-  fresh: pequi and pau-terra 32, atlantic forest 21, ipê 7, macaúba and jerivá 5
-  moist: atlantic forest 30, tree fern 12, pequi and pau-terra 8, embaúba 6, ipê 5, macaúba and jerivá 5
-  wet: buriti 12, macaúba and jerivá 5, samaúma 4, tree fern 3, embaúba 2, atlantic forest 2
+  dry: pequi and pau-terra 43, southern bracken 10, cerrado tree 10, candeia 10, canela-de-ema 5; under the trees: melastomes of the Atlantic forest 5
+  fresh: pequi and pau-terra 32, atlantic forest 21, ipê 7, macaúba and jerivá 5; under the trees: melastomes of the Atlantic forest 15
+  moist: atlantic forest 30, tree fern 12, pequi and pau-terra 8, embaúba 6, ipê 5, macaúba and jerivá 5; under the trees: melastomes of the Atlantic forest 21
+  wet: buriti 12, macaúba and jerivá 5, samaúma 4, tree fern 3, embaúba 2, atlantic forest 2; under the trees: melastomes of the Atlantic forest 1
   flowers: crinum lilies
   animals: capybara, sloth, agouti, collared peccary, puma, jabiru, greater rhea
 Mildura: steppe at 34.2° S, of australia
@@ -1068,6 +1083,6 @@ Mildura: steppe at 34.2° S, of australia
   dry: mallee 26, saltbush and creosote 15, mulga 6
   fresh: mallee 30, saltbush and creosote 16, mulga 8
   moist: river red gum and coolibah 35, saltbush and creosote 16, mallee 13, mulga 4
-  wet: river red gum and coolibah 18, common reed 16, saltbush and creosote 11, samphires 10, tussock sedges 6
+  wet: river red gum and coolibah 17, common reed 15, saltbush and creosote 10, samphires 9, bulrushes 9, tussock sedges 5
   flowers: murnong, everlastings, mulla-mullas
   animals: fox, eastern grey kangaroo, echidna, rabbit, australian bustard, emu

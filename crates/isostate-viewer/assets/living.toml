@@ -538,6 +538,66 @@ realms = ["eastern north america", "western north america"]
 warmest = [13, 99]
 blooms = [30, 11]
 
+# The cattails (Typha latifolia and angustifolia, the reedmace or bulrush of
+# Britain), 1.5 to 2.5 m: a patch of flat grey-green leaves from creeping
+# roots, among them in the summer and the autumn stems with their dark brown
+# heads, which burst into fluff through the winter over the straw of the
+# leaves (`bare`). At the lakes' and the ponds' edges, in the ditches and the
+# fens, with the reeds or in beds of their own where the water is shallower
+# and richer. GBIF has two to three and a half in a thousand of the plant
+# records round London (22,818), Coalbrookdale (37,080), Uppsala (14,694),
+# Örnsköldsvik (3,018) and Irkutsk (526), six and a half round Astrakhan, and
+# one round Tokyo, Bordeaux and Quebec City; where the reed is fewer they are
+# more, North America's marshes being theirs: 0.7 in a thousand round
+# Pittsburgh (to the reed's 0.25), 0.9 round Denver (0.17), 1.6 round Seattle
+# (0.1), 2.8 round Fairbanks and 3.8 round Yellowknife (none of the reed).
+# Few round Rome, Madrid and Doñana (0.1 to 0.5), none round Cairo (whose
+# Nile is the reed's); 0.14 round Churchill and none on Svalbard, whose
+# summers are too cool for them: a warmest month of 14.5 °C or more. Their
+# heads across the warmest weeks, from as the months warm through 17 °C
+# (London's 812 records of iNaturalist's are 22 in a hundred in July, 25 in
+# August and 12 in September; Uppsala's 30 in July). Their water is their
+# lakes', so they ask no rain: Kashgar's oasis has five. Listed after the
+# reeds, and not at the end of the list as a new plant is (round 151), so
+# that they take their share of the fens before the woods' trees take
+# theirs, as the reeds do: at the end, the alders and the willows of London's,
+# Coalbrookdale's and Pittsburgh's wet ground left them a slot in a hundred,
+# and the open marshes of the dry lands a fifth. Of the wet ground alone, the
+# fens and the marshes, a tenth of it: a few on the banks and the moist
+# ground, as they were first written, were too few to keep there and left
+# others too few beside them (London's oaks on its banks, the Tarim's russian
+# olive, Hustai's poplar in its hollows).
+[[plant]]
+name = "cattails"
+lineage = "cattails"
+form = "cattail"
+cover = 0
+sites = { wet = 0.1 }
+size = [0.75, 1.15]
+realms = ["europe", "mediterranean", "siberia", "central asia", "china and japan", "eastern north america", "western north america", "north american arctic"]
+warmest = [14.5, 99]
+blooms = { warm = 17, cool = 10 }
+
+# The south's bulrushes (Typha capensis of southern Africa, domingensis and
+# orientalis, the cumbungi of Australia and the raupō of New Zealand), the
+# same: GBIF has about one in a thousand of the plant records round Cape Town
+# (968), Johannesburg (191), Ballarat (945) and Christchurch (545, the raupō
+# of its swamps before they were drained), 0.3 round Santiago and Mildura and
+# 0.2 round Perth. Not of the wet tropics (none round Manaus and Hanoi; Darwin's
+# 29 among 273,859): a coldest month of 16 °C or less. Of the wet ground
+# alone, as the cattails are.
+[[plant]]
+name = "bulrushes"
+lineage = "cattails"
+form = "cattail"
+cover = 0
+sites = { wet = 0.1 }
+size = [0.75, 1.15]
+realms = ["southern africa", "australia", "new zealand", "patagonia"]
+coldest = [-10, 16]
+warmest = [14.5, 99]
+blooms = { warm = 17, cool = 10 }
+
 # The tussock sedges (Carex elata, paniculata and stricta of the fens and the
 # lakes' edges, appendiculata of Siberia's, New Zealand's pūkio and
 # Australia's tall sedge), half a metre to a metre: a tussock of old leaf
@@ -3436,15 +3496,19 @@ realms = ["patagonia"]
 # the morning glories are most in April and May (199, 218), the long rains, and
 # November (197), the short. Of Africa's savannas and India's monsoon lands,
 # where a dry season ends in rains, and not of the wetter lands, the
-# Sundarbans' delta among them. The fireball lilies and the crinums, which come
-# up with them, are rows of their own (below).
+# Sundarbans' delta among them. Nor of the Cape's winter rains (round 151):
+# GBIF's 1,066 records about Cape Town are 684 of the blue dawn flower and
+# 345 of the Cairo morning glory, the gardens' climbers gone wild, and four of
+# Africa's own, so a coldest month of 16 °C or more, where it was 15, which
+# had them at Cape Town on its soft edge. The fireball lilies and the crinums,
+# which come up with them, are rows of their own (below).
 [[flower]]
 name = "morning glories"
 lineage = "morning glories"
 sites = { dry = 0.45, fresh = 0.55, moist = 0.15 }
 in = "open"
 blooms = "as the rains come"
-coldest = [15, 30]
+coldest = [16, 30]
 warmest = [20, 38]
 wetness = [0.2, 0.95]
 dry_months = [3, 9]
@@ -3570,6 +3634,126 @@ warmest = [22, 32]
 wetness = [0.1, 0.9]
 dry_months = [4, 12]
 realms = ["australia"]
+
+# The rows the rounds left out (round 151; Considering 1 of Lexi's lists of
+# 14 December 2026, asked in her 165th note): the summer's flowers of North
+# America and Japan, whose land took Europe's or none; and the Mediterranean's
+# autumn bulbs and the Cape's March lilies, out at their dry summer's end.
+# GBIF's records within 150 km of each place chose them, as the round 141's
+# did; the months are of iNaturalist's of them.
+#
+# The black-eyed Susan (Rudbeckia hirta), golden daisies with a dark brown
+# cone over eastern North America's meadows, prairies and roadsides across
+# the summer, with the bergamot (Monarda fistulosa) and the milkweed after it:
+# GBIF's 1,120 records about Pittsburgh are 18 in a hundred in June, 38 in
+# July, 14 in August and 19 in September; about Minneapolis 26 in June and 44
+# in July of 2,549; about Quebec City 51 in July and 34 in August; about
+# Denver 50 in July of 1,098; about Atlanta 40 in June and 26 in July: across
+# the warmest weeks, from as the months warm through about 17 °C to as they
+# cool through 16. Few where the summer is dry (Seattle's 33, Sacramento's
+# 25), none about Fairbanks.
+[[flower]]
+name = "black-eyed Susans"
+lineage = "coneflowers"
+sites = { dry = 0.45, fresh = 0.6, moist = 0.25 }
+in = "open"
+blooms = { warm = 17, cool = 16 }
+coldest = [-15, 10]
+warmest = [19, 30]
+wetness = [0.4, 99]
+dry_months = [0, 1]
+realms = ["eastern north america", "western north america"]
+
+# The lupines (Lupinus), spikes of blue-violet over the West's grassland and
+# its mountain meadows and the north's clearings and roadsides, as the months
+# warm through about 11.5 to 18.5 °C: GBIF's 26,804 records about Sacramento
+# are 20 in a hundred in March, 33 in April and 17 in May; about Seattle 17 in
+# April, 26 in May and 18 in June of 6,190; about Denver 40 in June of 2,076;
+# about Fairbanks 56 in June of 167. Not of the East (Pittsburgh's 68, Quebec
+# City's 133 the Old World's escaped from gardens), nor of the desert's own
+# (the Sonoran's desert lupine), whose months are drier. Deep-rooted, from a
+# long taproot, and out however dry the ground (`deep = true`): Flagstaff's
+# 2,086 are out from March to August, its early summer dry.
+[[flower]]
+name = "lupines"
+lineage = "lupines"
+sites = { rock = 0.2, dry = 0.5, fresh = 0.55, moist = 0.2 }
+in = "open"
+blooms = [11.5, 18.5]
+deep = true
+coldest = [-25, 12]
+warmest = [14.5, 26]
+wetness = [0.3, 99]
+realms = ["western north america", "north american arctic"]
+
+# The day lilies (Hemerocallis: the tawny, the orange and the yellow), orange
+# trumpets over Japan's, Korea's and China's meadows, banks and field edges in
+# the early summer, as the months warm through about 19.5 to 27 °C: GBIF's
+# 1,161 records about Tokyo are 24 in a hundred in June, 56 in July and 11 in
+# August; about Seoul 64 in July of 1,312; about Beijing 57 in June and 38 in
+# July of 123; about Sapporo 44 in June and 33 in July of 72. North America's
+# (Pittsburgh's 570) are the tawny day lily come over from its gardens, and
+# not drawn there.
+[[flower]]
+name = "day lilies"
+lineage = "day lilies"
+sites = { dry = 0.3, fresh = 0.55, moist = 0.4 }
+in = "open"
+blooms = [19.5, 27]
+coldest = [-15, 8]
+warmest = [18, 30]
+wetness = [0.4, 99]
+realms = ["china and japan"]
+
+# The Mediterranean's autumn bulbs: the autumn crocuses (Colchicum), with the
+# autumn squill (Prospero autumnale), the sternbergia and the sea squill
+# (Drimia maritima), lilac, pink, yellow and white over the dry grass and the
+# stony ground at the summer's end, before the rains, as the months cool
+# through about 25 to 14.5 °C: GBIF's 1,721 records of the autumn crocuses
+# about Madrid are 15 in a hundred in August, 58 in September and 23 in
+# October; about Rome 42 in August and 36 in September of 439; about Doñana
+# 24 in September, 40 in October and 28 in November of 436, with its autumn
+# squills (55 in October of 533) and its sea squills (37 in September of
+# 1,787). Their bulbs hold the water of the winter before (`deep = true`), so
+# they are out on the summer's dry ground. Not about Marrakech, whose 63 are
+# a spring's, nor in the wetter north (Uppsala's 244 and London's 2,430 the
+# gardens' meadow saffron).
+[[flower]]
+name = "autumn bulbs"
+lineage = "autumn crocuses"
+sites = { rock = 0.25, dry = 0.5, fresh = 0.45, moist = 0.2 }
+in = "open"
+blooms = [25, 14.5]
+deep = true
+coldest = [3, 13]
+warmest = [21, 30]
+wetness = [0.4, 99]
+dry_months = [2, 7]
+realms = ["mediterranean"]
+
+# The Cape's March lilies, the belladonna lilies (Amaryllis belladonna), naked
+# stems of rose-pink trumpets out of the bare, dry ground of the renosterveld,
+# the fynbos and the roadsides of the Western Cape after the summer's fires
+# and before its rains: GBIF's 1,150 records about Cape Town are 23 in a
+# hundred in February, 48 in March and 18 in April, as its months cool from
+# their warmest to about 17 °C, its first rains in April and May. The
+# list's "come out with the rains" is the Mediterranean's autumn bulbs' and
+# theirs both: they flower ahead of them, out of their bulbs' water
+# (`deep = true`), and leaf with them. Of the winter's rains only (Sacramento's
+# 1,640 and Ballarat's 365 are gardens' escapes), and not of the Karoo's
+# longer drought: none where seven months are dry, as at Kimberley.
+[[flower]]
+name = "March lilies"
+lineage = "belladonna lilies"
+sites = { rock = 0.15, dry = 0.4, fresh = 0.45, moist = 0.15 }
+in = "open"
+blooms = [23.5, 17]
+deep = true
+coldest = [11, 16]
+warmest = [18, 26]
+wetness = [0.35, 0.8]
+dry_months = [3, 5.9]
+realms = ["southern africa"]
 
 # ---- The wild animals ----
 #
@@ -7817,13 +8001,17 @@ blooms = [5, 11]
 # row of the dry summers' own. The most on the wet ground and along the
 # water, some in the hollows. In flower (the catkins) as the months warm
 # from 5 °C to 10: at Coalbrookdale in March and April, at the High Coast in
-# May.
+# May. Four in ten of what the wet ground's trees leave them, where they were
+# three until round 151, as the cattails take their share of the fens before
+# the woods' trees do, and left the sallows too few to keep at Coalbrookdale,
+# whose sallows are twice its cattails in GBIF's records (71,540 to 37,080),
+# and in the High Coast's mire.
 [[plant]]
 name = "grey and goat willows"
 lineage = "sallows"
 form = "shrub willow"
 cover = 0
-sites = { moist = 0.15, wet = 0.3, shore = 0.4 }
+sites = { moist = 0.15, wet = 0.4, shore = 0.4 }
 size = [0.8, 1.2]
 realms = ["europe", "siberia", "china and japan"]
 coldest = [-30, 8]
@@ -8310,6 +8498,119 @@ coldest = [0, 99]
 warmest = [-99, 26]
 wetness = [0.8, 2.5]
 salt = true
+
+# ---------------------------------------------------------------------------
+# The rows the rounds left out (round 151; Considering 1 of Lexi's lists of
+# 14 December 2026; the cattails of the marshes, which the reeds' and the
+# sedges' round (127) left for want of a model, are with the reeds, above):
+# the clump bamboos of Hanoi's villages and the Amazon's guadua, which the
+# bamboos' (125) left; the Atlantic forest's melastomes, which the treelets'
+# left to the Amazon and Asia; and Bamako's savanna shrubs, the bushwillows,
+# which no round had. The cattail and the bushwillow drawn in the
+# hundred-and-fiftieth round, on contrib/lexi; the rest as the bamboo and the
+# treelet are. GBIF's records within 100 or 150 km of each place chose them.
+
+# The clump bamboos of Indochina (Bambusa and Dendrocalamus: the thorny
+# bamboo, the giant and the sweet bamboos), clumps of culms 10 to 20 m, drawn
+# as India's: about every village of the Red River's delta and along its
+# banks and dykes, planted and gone wild, and in the hills' forests' gaps.
+# GBIF's records round Hanoi are 52 of Dendrocalamus and 26 of Bambusa of its
+# 17,242 (4.5 in a thousand, as many as of its gingers), round Chiang Mai 85
+# of 48,331. Most on the moist ground and the banks, fewer on the slopes;
+# taken after the forest's trees, as a new plant is, so that their share is
+# of the ground the trees leave. Evergreen where the dry season is short and
+# cool (`roots`): Hanoi's winter is dry but its drizzle and its cool keep
+# them in leaf.
+[[plant]]
+name = "clump bamboos"
+lineage = "bamboos"
+form = "bamboo"
+cover = 0.2
+sites = { rock = 0.03, dry = 0.12, moist = 0.3, wet = 0.02, shore = 0.25 }
+size = [0.9, 1.3]
+realms = ["indochina"]
+coldest = [12, 99]
+wetness = [0.7, 99]
+dry_months = [0, 7]
+roots = 600
+
+# The guadua (Guadua: weberbaueri, sarcocarpa and angustifolia), the
+# Amazon's own bamboo, thorny culms to 20 m arching over the forest's gaps,
+# its edges and the rivers' banks, and over the bamboo forests of Acre and
+# the Madre de Dios, where it holds the canopy. GBIF has 2.7 in a thousand of
+# the plant records round Rio Branco (57), and 0.3 to 0.4 round Iquitos (65)
+# and Manaus (37), and as many round Brasília (86), its gallery forests'.
+# Taken after the forest's trees, it stands where they leave the ground open:
+# on the banks the most, a twentieth of Manaus's, a little in the hollows and
+# the gaps. Kept to the Amazon (`realms`): at Brasília, among the cerrado's
+# few trees, it took more than a fourth of the wet ground. Of the American
+# bamboos (`lineage`), whose kin are the tropics' bamboos of the Old World,
+# but which spread through South America on their own.
+[[plant]]
+name = "guadua"
+lineage = "american bamboos"
+form = "bamboo"
+cover = 0.03
+sites = { rock = 0.02, dry = 0.03, moist = 0.25, wet = 0.08, shore = 0.15 }
+size = [0.9, 1.3]
+realms = ["amazonia"]
+coldest = [18, 99]
+wetness = [1.0, 99]
+dry_months = [0, 5]
+roots = 600
+
+# The Atlantic forest's treelets (`in = "shade"`): its melastomes (Miconia,
+# Leandra; 8,146 records round Ouro Preto, 7.5 in a hundred of its plants,
+# and 6,006 round São Paulo, 8,980 round Curitiba) and its wild coffees,
+# under the canopy of the coast's and the hills' forests and the gallery
+# forests of the cerrado (Brasília's 12,010 melastomes, 4.6 in a hundred, of
+# which Microlicia's 2,485 are the campo's low shrubs). Cooler months than the
+# Amazon's do them: a coldest month of 10 °C or more, and as many as six dry.
+[[plant]]
+name = "melastomes of the Atlantic forest"
+lineage = "rainforest treelets"
+form = "treelet"
+in = "shade"
+cover = 0.45
+sites = { rock = 0.05, dry = 0.5, moist = 0.35, wet = 0.1, shore = 0.15 }
+size = [0.8, 1.2]
+realms = ["eastern brazil"]
+coldest = [10, 99]
+wetness = [0.9, 99]
+dry_months = [0, 6]
+
+# The bushwillows (Combretum glutinosum, micranthum and nigricans, with the
+# guiera and the piliostigma), bushes of a few crooked stems 2 to 6 m under a
+# rounded crown of dull green leaves, bare in the late dry season, their
+# four-winged pods straw over them: the bush of West Africa's savanna from the
+# Sahel's edge to the Sudan's woodland, the thickets on its lateritic
+# plateaus and its stony hills the most. GBIF's records within 150 km of
+# Bamako are 1,220 of the bushwillows of its 18,013 (near 7 in a hundred, the
+# most of any genus, and its acacias' kin 35), with the guiera's 163 and the
+# piliostigma's 88; round Niamey 4 in a hundred, round Ouagadougou 3, round
+# Kano and Tamale 1.5. East Africa's and the south's bushwillows (Voi's 1 in
+# a hundred, the Serengeti's 0.2) are of other bush, and not drawn there.
+# Taken after the acacias, of the ground they leave. The guiera and the
+# piliostigma keep their leaves through the dry season, a sixth of the bush
+# by their records (`evergreen`); the bushwillows' roots reach as deep as
+# Bamako's rains wet the ground (`roots`): bare from the end of November.
+# The real bush comes into leaf in May, before the rains, which nothing here
+# draws: here it leafs with them, at the end of July. Not of the wet ground
+# or the banks, where a few of them left Bamako's palms too few to keep.
+[[plant]]
+name = "bushwillows"
+lineage = "bushwillows"
+form = "bushwillow"
+evergreen = 0.15
+cover = 0.2
+sites = { rock = 0.3, dry = 0.35, moist = 0.08, wet = 0, shore = 0 }
+size = [0.8, 1.15]
+realms = ["west africa"]
+coldest = [18, 30]
+warmest = [24, 36]
+wetness = [0.2, 1.2]
+dry_months = [4, 9]
+roots = 300
 
 # ---------------------------------------------------------------------------
 # The big birds of the open ground (round 129; Lexi, 13 December 2026, "1, 2,
@@ -11033,3 +11334,80 @@ role = "browser"
 age = 4
 sea = "none"
 earth = "patagonia"
+
+# The lineages of the rows the rounds left out (round 151). The cattails
+# (Typhaceae), of the marshes the world over, the family's pollen some 60
+# million years old, rounded; their seeds on the wind and on the waterbirds'
+# feet over the oceans' arms; begun, for the ruler, in Europe, where their
+# records are the thickest. A role of their own, the cattails', so that they
+# and the reeds and the sedges, which stand together in every fen, do not keep
+# each other off.
+[[lineage]]
+name = "cattails"
+role = "cattail"
+age = 60
+sea = "wide"
+earth = "europe"
+
+# The American bamboos (Guaduinae), the guadua's, of South America's tropics:
+# the Old World's tropical bamboos' kin, spread through South America on
+# their own, some 20 million years since their last common one, rounded. Of
+# the bamboos' role, so that on a planet the two hold their own sides.
+[[lineage]]
+name = "american bamboos"
+role = "bamboo"
+age = 20
+sea = "narrow"
+earth = "amazonia"
+
+# The bushwillows (Combretum, with the guiera, of the Combretaceae), of
+# Africa's savannas, some 30 million years since the genus's last common one,
+# rounded, begun in West Africa's for the ruler. A role of their own, the
+# savanna's shrubs', so that they and the acacias, which stand together on the
+# same savanna, do not keep each other off.
+[[lineage]]
+name = "bushwillows"
+role = "savanna shrub"
+age = 30
+sea = "narrow"
+earth = "west africa"
+
+# The flowers': the coneflowers (Rudbeckia, Echinacea) of North America's
+# prairies and meadows, the lupines of its West (and the Andes' and the
+# Mediterranean's), the day lilies of China and Japan, the autumn crocuses of
+# the Mediterranean and the belladonna lilies of the Cape, each begun where its
+# row is.
+[[lineage]]
+name = "coneflowers"
+role = "summer flower"
+age = 10
+sea = "none"
+earth = "eastern north america"
+
+[[lineage]]
+name = "lupines"
+role = "summer flower"
+age = 10
+sea = "narrow"
+earth = "western north america"
+
+[[lineage]]
+name = "day lilies"
+role = "summer flower"
+age = 10
+sea = "narrow"
+earth = "china and japan"
+
+[[lineage]]
+name = "autumn crocuses"
+role = "late flower"
+age = 15
+sea = "narrow"
+earth = "mediterranean"
+
+[[lineage]]
+name = "belladonna lilies"
+role = "late flower"
+age = 10
+sea = "none"
+earth = "southern africa"
