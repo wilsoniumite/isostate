@@ -154,6 +154,9 @@ partly. Each says at its head what it is for and where it stands.
   preparation: burnt as it comes from the pit, screened for a home's hearth and
   washed for the coke oven by the ways of their time, from sources; and keeps
   0.96 of the coal in the old wash, not 0.85.
+  `matter-discovery.md` reads how much oil and gas was found for each foot drilled,
+  1859 to 2000, sets matter's region against what America knew of, and checks by
+  hand whether a rule of discovery would move the energy mix (priced, no).
 - `ground-look.md`: the ground's look across every biome, parked on
   14 December 2026 at Stella's word: a ground lab's four rules for painting the
   ground from a place's climate (on branch `night/ground-lab`), its pictures on
