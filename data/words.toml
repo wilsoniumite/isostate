@@ -53,7 +53,7 @@ wiki = ["Replacement value"]
 
 [term.return]
 name = "Return"
-says = "Expected annual profit as a share of equipment cost. Investors estimate the margin at 85% of capacity and subtract ground rent. The price to build includes an extra 15%."
+says = "Expected annual profit as a share of the cost to build. Investors estimate the margin at 85% of capacity and subtract ground rent. The money put up is the cost to build plus 15%, which the firm holds as cash."
 also = ["expected return"]
 see = ["margin", "ground_rent", "profit"]
 wiki = ["Rate of return"]
@@ -127,7 +127,7 @@ wiki = ["Revenue"]
 
 [term.profit]
 name = "Profit"
-says = "A firm's revenue less its running costs, including transport, wages and ground rent. The final accounts for the year also deduct any hired manager's fee."
+says = "A firm's revenue less the merchant's cut, transport, materials, heat, wages and ground rent. The final accounts for the year also deduct any hired manager's fee."
 see = ["dividend", "return", "cash"]
 wiki = ["Profit (economics)"]
 
