@@ -127,6 +127,7 @@ fn the_shortening_is_off_in_the_game_and_is_the_lands_model_3() {
     assert_eq!(on.model(), 3);
     let mut laid = g.settings().unwrap();
     laid.shorten = true;
+    laid.arc_whole = true;
     assert_eq!(json(on.settings().unwrap()), json(laid));
     // the shortening is laid on the lowland: alone, it is the same land
     let alone = GlobeParams { arcshore: false, ..on.clone() };

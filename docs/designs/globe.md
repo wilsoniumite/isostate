@@ -2034,3 +2034,66 @@ So the shortening stays off: by the brief's own measure, mountains won by losing
 - **The bell's width.** The plates move at Earth's speeds scaled by the planet's radius (1/18), and the collision belts' 40 km half-width is near that scale; the shortening's bell was scaled by the arc instead (0.38), and on a planet of 350 km it spreads its volume over much of a continent. A bell scaled as the belts are would put the same volume into ranges about half as wide and twice as high, and might leave the plains. That is a number to choose by a stated scale before a run, and to measure again.
 - **The arcs' front rows** lay their magma on the trench's edge, not under the volcanoes (above). Mending it moves every planet.
 - The split counts the folded margins as belts (they are marked so), so it cannot show the rule's own share; the era's log does.
+
+## The fold's second try (15 December 2026)
+
+The first try at the margins' shortening spread its volume over a bell 165 ± 80 km behind the trench, scaled by the planet's arc, and raised whole sides of continents. This try chose the bell's scale before any run, from how the globe scales its other widths, mended the arcs' own spreading fault first, and ran the shortening once. Both stay off: the game's land is unchanged.
+
+### The bell's scale, chosen before the run
+
+The globe shrinks some things by its radius (350 km against Earth's 6,371: 1/18.2) and keeps others at their true size, and the split follows a rule. What is set by depth keeps its true size: the arc stands where the slab going down reaches about 100 km of depth, so `arc_km` (110 km) is near Earth's 100 to 300; the crust's thickness, the heights and the settling time are Earth's. What the plates' motion carries is Earth's divided by 18: the plates move 50 to 140 km an era, the continents are 400 to 550 km across, and a collision belt's half-width (`belt_km`, 40 km) is near Tibet's 600 / 18 = 33. That is why the belts stand as high as Earth's: their volume a km of boundary is the convergence times the crust, an eighteenth of Earth's, spread over an eighteenth of Earth's width.
+
+The shortened belt takes both. Its width is the shortening's: a band thickened from 35 to 70 km of crust is as wide as the shortening that made it (the central Andes' 340 km band took some 300 to 350 km), and the shortening here is Earth's / 18, so the half-width is the Andes' 205 km / 18.2 = 11 km. Its place is the arc's: the Andes' thick crust begins at the arc, where the arc's heat weakens the crust behind it (260 km behind the trench, the arc at 290), a matter of depth, so its front scales with the planet's arc to 99 km, and its middle is half its 19 km band further on. So `shorten_km` is 108 and `shorten_width_km` 11 (they were 165 and 80).
+
+### The arcs' fault, mended behind a switch
+
+Each trench cell's arc magma was spread over the cells nearest it. A trench is several cells deep in a step, and every cell behind it is nearest its back row, so the front rows' magma fell on the trench cells themselves: on planets 1, 7 and 3 under the lowland, 93, 94 and 92 per cent of the arcs' crust was laid within 40 km of the trench's edge, not under the volcanoes 110 km behind it. `arc_whole` (a setting of the plates, off) pools each trench's yield, by its pair of plates, and lays it over the arc's bell behind the whole trench, as the fold already did: 1.1 to 1.4 per cent within 40 km. The volume is the same within 2 per cent. The era's log books the arcs' crust at the trench's edge (`arc_edge_km3`) and what the fold asked for (`fold_asked_km3`).
+
+### What they do
+
+The lowland example (`lowland --arms "arcs:arc_whole=true;fold2:arc_whole=true,shorten=true"`), planets 1 to 8 / the gate's eight:
+
+| | the lowland (the game's) | the first try | the arcs mended | the arcs mended and the fold | Earth |
+|---|---|---|---|---|---|
+| land under 200 m | 29.4 / 25.4 % | 24.4 / 22.4 | 27.9 / 24.1 | 24.2 / 21.7 | 28 to 30 |
+| land under 500 m | 58.6 / 56.0 % | 51.8 / 52.0 | 56.7 / 54.0 | 50.8 / 47.8 | 56 to 60 |
+| median height | 401 / 431 m | 480 / 483 | 422 / 453 | 490 / 541 | 376 to 417 |
+| land over 1 km | 16.3 / 18.5 % | 23.4 / 22.7 | 18.4 / 19.7 | 24.4 / 26.6 | 19.9 |
+| land over 2 km | 2.7 / 2.3 % | 5.3 / 4.5 | 3.4 / 3.3 | 6.3 / 6.1 | 5.9 |
+| land over 3 km | 0.6 / 0.5 % | 1.1 / 1.1 | 0.7 / 0.7 | 1.5 / 1.3 | 3.1 |
+| highest point | 4,294 / 4,519 m | 4,523 / 4,639 | 4,404 / 4,513 | 5,001 / 4,883 | |
+| level cells, best 40 km square | 65 / 61 % | 42 / 58 | 67 / 58 | 52 / 58 | Kantō 100 ... Saxony 13 |
+| copper, gold within 300 m | 1.2, 0.5 ; 2.1, 0.8 % | 1.4, 0.6 ; 2.0, 0.9 | 6.4, 2.8 ; 7.7, 3.6 | 6.6, 2.7 ; 8.3, 3.6 | |
+
+- **The fold stays off.** The narrow bell makes ranges where the first made plateaus (the highest points near 5 km, over 3 km 1.5 per cent), but land over 1 and 2 km passes Earth's and the lowland leaves Earth's band on all three of its rulers. The width was not what spread it: the volume is, 1.8 to 2.0 million km³ on planet 1, three quarters of the collision belts', and a range 20 km wide stands on a shoulder several times wider once the heights are smoothed, lifted and worn.
+- **The arcs' mend stays off.** Alone it takes the lowland just out of its band (under 200 m 27.9, the median 422 m) and multiplies copper and gold by five: the lowland's arcs were measured on the fault, nine tenths of their crust under the sea at the trench's edge, and `rock.arc_km` (0.4 km, scaled down with the yield) lays the arc's granite, copper and gold wherever an era's arc gain passes it, which is now the whole of the arc's bell.
+
+So the land's model 3 (`GlobeParams::shorten`) lays the mended arcs and the fold on the lowland, and is in no game.
+
+### What is left
+
+- **The fold's volume**, not its width: a share of 0.14 of the riding plate's motion gives the margins three quarters of the belts' thickening on a planet whose margins advance over their trenches 85 per cent of the time.
+- **The arcs' rock against their mend**: `rock.arc_km` read again against Earth's arcs, and the lowland measured again with the arcs where the volcanoes stand.
+- **Land over 3 km** stays at a half of Earth's or less in every arm.
+
+## The gate's eight chosen again (15 December 2026)
+
+Since the lowland became the game's land, five of the gate's eight areas no longer had what `GATE_AREAS` names them for ("The gate's eight on the new land", above). They are chosen again here on the lowland's planets, by the same words, from planets 1 to 11 and 13 to 40 as they come and 1 to 6 at a radius of 220 km (`examples/globe_areas`; the scans of 1 to 25 are the lowland's landing's, 25 to 40 this one's). The fold of the section above stays off, so this is the land the game has.
+
+| what it is for | was | is | what the new one has |
+|---|---|---|---|
+| temperate and wet, a long coast, a great river coming in | 6 (dry 66 %, temperate 16, rain 393 mm, coast 209 cells, river 24 m³/s) | 11, 27° N 26° E | temperate 30 %, rain 660 mm, coast 466 cells, a river of 163 m³/s coming in, the largest of the 39 |
+| dry, with coal and ore | 7 | 7, kept | dry 67 %, coal 216 cells, ore 1,070; it is the game's first planet |
+| tropical | 22 (tropical 23 %) | 33, 27° N 92° E | tropical 38 %, the most of the planets as they come |
+| cold winters, rich ground | 11 (cold winters 11 %, fertility 0.56) | 5, 27° N 116° E | cold winters 18 %, mean fertility 0.50, corn land 0.78 of an island's |
+| ice in sight (radius 220 km) | 12 (no ice) | 4 at radius 220, 40° S 172° E | ice on 0.32 % of the land, tundra 15 %, cold winters 32 %; the only one of 1 to 6 at that size with ice |
+| a long coast, rivers coming in, rich ground | 21 (coast 154 cells, a river of 4 m³/s, fertility 0.27) | 3, 31° N 5° W | coast 575 cells, the longest of the 39, 223 rivers coming in, fertility 0.50 |
+| mostly inland, the most coal | 13 (land 51 % of the map, coal 178 cells) | 17, 27° N 114° W | land 77 % of the map, coal 1,149 cells, the most |
+| poor ground, high and bare, next to no coal | 23 (mountains 2 %, highest 1,385 m, coal 31 cells) | 39, 25° S 171° E | coal 6 cells, mountains 16 % and hills 61 %, corn land 0.48 of an island's, fertility 0.36 |
+
+- **11 moves to the great river** because it has one: 163 m³/s coming in, where the next is 87. Its cold winters were the most of the old eight but few (11 per cent); 5 has more, on ground nearly as rich.
+- **The tropical area** could have been planet 6 at radius 220 (41 per cent), but a second knob would take a second planet of another size through the gate for one point of difference; 33 is the most tropical as it comes.
+- **Poor, high and bare** has no perfect answer on the lowland: no area as it comes is both high and coal-less. Planet 21 is the highest and barest (mountains 35 per cent, tundra 9, top 4,648 m, the poorest ground) but holds 357 coal cells, and would industrialise; 39 has next to no coal and the roughest ground of the rest (three quarters mountains and hills) and poor corn land, so it keeps what the area is in the gate for, a land that has little to industrialise with. Its highest point is 2,102 m, so "high" is the weakest of its words.
+- The ice area's planet is made at radius 220 km, as planet 12's was, so the gate still takes a knob through.
+
+The gate makes the five new planets and the new radius-220 planet once, in its own folder (about two minutes each). The golden hashes do not move: they are taken on planet 7, which keeps its place. The picture is `.claude/night/shots/go/globe-mountains-2/boards/gate-eight.png`, each area's small map as the start page draws it, old beside new.
