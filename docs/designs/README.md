@@ -149,3 +149,4 @@ partly. Each says at its head what it is for and where it stands.
   ground from a place's climate (on branch `night/ground-lab`), its pictures on
   the showcase and on a game's island, her words, the direction it points to,
   and what must settle before it is taken up. Nothing in it is agreed.
+- `pit-machines.md`: the colliery's work by task and each task's machines from 1750 to 2050, read from sources on 15 December 2026 before any code: the colliery's own shares, the face's ladder read again on the face's output a man-shift, two new uses (the pit's haulage and its minding), the check that the rule's form cannot carry the pit's history with the face alone, and a table of every number the build writes.

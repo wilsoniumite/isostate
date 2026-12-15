@@ -9,6 +9,8 @@
 //! not hang on a region, then the history run's lines. With `--land FILE` (a land-N.bin that
 //! `crust_planets --lands DIR` keeps) the region is that played area and only the run's lines are printed.
 //! `--quick` runs all off, all on, and all on with the reach off and with warmth off, and leaves out the other turn-offs.
+//! `--rungs` turns `p.era.rungs` on in every variant that has `tasks` on, and in the bridge's `--set`s with
+//! them, and nothing else: each use's quality read from its ladder (docs/designs/pit-machines.md).
 //!
 //! "All on" is `--set p.era.tasks=1 --set p.era.plant=1 --set p.era.carting=1 --set p.era.back=1 --set
 //! p.era.reach=1 --set p.era.drilling=1 --set p.era.farms=1 --set p.era.warmth=1` (tasks turns hand on) at `p.era.r` 0.06; the tending machines stay
@@ -40,12 +42,15 @@ use isostate_matter::Data;
 /// The route's switches, in the order they are turned off.
 const SWITCHES: [&str; 8] = ["tasks", "plant", "carting", "back", "reach", "drilling", "farms", "warmth"];
 
-/// The variants: a name and the switches on.
-fn variants(quick: bool) -> Vec<(String, Settings)> {
+/// The variants: a name and the switches on (with `rungs`, `p.era.rungs` too wherever `tasks` is on).
+fn variants(quick: bool, rungs: bool) -> Vec<(String, Settings)> {
     let set = |on: &[&str], r: f64| -> Settings {
         let mut s = Settings::default();
         for k in on {
             s.set(&format!("era.{k}"), 1.0).unwrap();
+        }
+        if rungs && s.era.tasks {
+            s.set("era.rungs", 1.0).unwrap();
         }
         s.set("era.r", r).unwrap();
         s
@@ -263,6 +268,10 @@ fn run_one(name: &str, s: &Settings, land: Option<&Land>, works_and_bridge: bool
                 args.push(format!("p.era.{k}=1"));
             }
         }
+        if s.era.rungs {
+            args.push("--set".into());
+            args.push("p.era.rungs=1".into());
+        }
         args.push("--set".into());
         args.push(format!("p.era.r={}", s.era.r));
         let b = core_bridge::run(&args);
@@ -358,6 +367,7 @@ fn main() {
     let land: Option<Land> = take(&mut args, "--land").map(|f| Land::from_bytes(&std::fs::read(&f).unwrap_or_else(|e| panic!("{f}: {e}"))).expect("not a land"));
     let out = PathBuf::from(take(&mut args, "--out").unwrap_or_else(|| std::env::temp_dir().join("matter-mended").to_string_lossy().into_owned()));
     let quick = args.iter().any(|a| a == "--quick");
+    let rungs = args.iter().any(|a| a == "--rungs");
     std::fs::create_dir_all(&out).ok();
     let region = match &land {
         Some(l) => format!("played area of seed {}", l.seed),
@@ -367,7 +377,10 @@ fn main() {
     println!("matter mended: every switch on, beside every switch off and history's read rulers; region {region}");
     println!("all on: p.era.tasks (and hand), plant, carting, back, reach, drilling, farms, warmth at r 0.06; tending off\n");
 
-    let vars = variants(quick);
+    if rungs {
+        println!("--rungs: p.era.rungs on in every variant with tasks on (each use's quality from its ladder)\n");
+    }
+    let vars = variants(quick, rungs);
     let runs: Vec<Run> = vars.iter().map(|(n, s)| run_one(n, s, land.as_ref(), works)).collect();
     let (off, on) = (&runs[0], &runs[1]);
     let mut csv = String::from("run,line,value\n");

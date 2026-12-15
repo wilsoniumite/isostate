@@ -49,7 +49,7 @@ fn the_hoist_is_sized_as_its_comment_says() {
     let (minders, life) = (num(&hoist["minders"]), num(&hoist["life"]));
     let rule = tasks_rule::rule();
     let u = rule.find("hoist").unwrap();
-    let q = qeff(quality(rule.uses[u].pace, rule.uses[u].cap, 0.0), 1.0, 1.0);
+    let q = qeff(quality(rule.uses[u].pace.unwrap(), rule.uses[u].cap.unwrap(), 0.0), 1.0, 1.0);
     assert_eq!(q, 1.0);
     let c = unit_cost(0.12, life, plant, run, minders, w, q);
     close(c / w, 1.043, 1e-3, "the hoist's unit over the wage at 0.12");
@@ -146,11 +146,24 @@ fn a_bent_schedule_adds_and_inverts() {
     close(share_at(flat, worth(flat, 0.65)), 0.65, 1e-9, "share_at past the flat piece");
 }
 
+/// The game's table of years abroad, data/abroad_history.toml at the root, read at test time (never with
+/// `include_str!`: an exception to matter's rule of reading only its own copy, made by the pit-machines
+/// piece, so that each rung's year is history's as the game writes it).
+fn game_years() -> toml::Table {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..").join("data").join("abroad_history.toml");
+    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    let t: toml::Table = toml::from_str(&text).expect("the game's data/abroad_history.toml");
+    t["idea"].as_table().expect("[idea]").clone()
+}
+
 /// Every number of the crate's copy is the game's: the classes, the closed class, the knots, and each
-/// use's name, class, from, reach, pace and cap, the uses in the same order and none in one file only.
+/// use's name, class, from, reach, pace and cap (or neither, where the game gives neither), and its ladder
+/// (each rung's idea and ceiling, and the idea's year in the game's table of years abroad), the uses in the
+/// same order and none in one file only.
 #[test]
 fn the_copy_holds() {
     let f = game_file();
+    let years = game_years();
     let copy: toml::Table = toml::from_str(include_str!("../data/task_rule.toml")).unwrap();
     let (gt, ct) = (f["tasks"].as_table().unwrap(), copy["tasks"].as_table().unwrap());
     assert_eq!(gt["classes"], ct["classes"], "the classes");
@@ -167,12 +180,27 @@ fn the_copy_holds() {
     for (g, c) in gu.iter().zip(&cu) {
         let name = g["name"].as_str().unwrap();
         assert_eq!(g["class"], c["class"], "{name}'s class");
-        for key in ["from", "reach", "pace", "cap"] {
+        for key in ["from", "reach"] {
             assert_eq!(num(&g[key]), num(&c[key]), "{name}'s {key}");
+        }
+        for key in ["pace", "cap"] {
+            assert_eq!(g.get(key).map(num), c.get(key).map(num), "{name}'s {key}");
+        }
+        let rungs = |t: &toml::Table| -> Vec<toml::Table> { t.get("rungs").and_then(|r| r.as_array()).map(|a| a.iter().map(|x| x.as_table().unwrap().clone()).collect()).unwrap_or_default() };
+        let (gr, cr) = (rungs(g), rungs(c));
+        assert_eq!(gr.len(), cr.len(), "{name}'s rungs");
+        assert!(!cr.is_empty(), "{name} has no ladder");
+        for (a, b) in gr.iter().zip(&cr) {
+            let idea = a["idea"].as_str().unwrap();
+            assert_eq!(Some(idea), b["idea"].as_str(), "{name}'s rung");
+            assert_eq!(num(&a["ceiling"]), num(&b["ceiling"]), "{name}'s rung {idea}");
+            let year = years.get(idea).unwrap_or_else(|| panic!("{idea} has no year in the game's table"));
+            assert_eq!(num(year), num(&b["year"]), "{name}'s rung {idea}: its year");
         }
         let mut keys: Vec<&str> = c.keys().map(|s| s.as_str()).collect();
         keys.sort_unstable();
-        assert_eq!(keys, ["cap", "class", "from", "name", "pace", "reach"], "{name} carries only the rule's numbers");
+        let want: &[&str] = if g.contains_key("pace") { &["cap", "class", "from", "name", "pace", "reach", "rungs"] } else { &["class", "from", "name", "reach", "rungs"] };
+        assert_eq!(keys, want, "{name} carries only the rule's numbers");
     }
     // and the copy reads as the rule
     let rule = tasks_rule::rule();
@@ -324,7 +352,11 @@ fn the_loader_refuses_what_the_core_refuses() {
         ("a cap below one", ok.clone() + &one_use("haul", 0.0, 1.0, 0.9)),
         ("two uses of one name", ok.clone() + &one_use("haul", 0.0, 1.0, 1.0) + &one_use("tend", 0.0, 1.0, 1.0)),
         ("no such class", ok.clone() + &one_use("dig", 0.0, 1.0, 1.0)),
+        ("a pace and no cap", ok.clone() + "[[use]]\nname = \"x\"\nclass = \"haul\"\nfrom = 0.0\nreach = 1.0\npace = 0.03\n"),
+        ("a ladder that falls", ok.clone() + "[[use]]\nname = \"x\"\nclass = \"haul\"\nfrom = 0.0\nreach = 1.0\nrungs = [{ idea = \"a\", ceiling = 2.0, year = 1900 }, { idea = \"b\", ceiling = 1.5, year = 1950 }]\n"),
     ];
+    // a use with neither pace nor cap, and a ladder, is taken
+    assert!(tasks_rule::parse(&(ok.clone() + "[[use]]\nname = \"x\"\nclass = \"haul\"\nfrom = 0.0\nreach = 0.5\nrungs = [{ idea = \"a\", ceiling = 1.0, year = 1900 }]\n")).is_ok());
     for (what, text) in &bad {
         assert!(tasks_rule::parse(text).is_err(), "{what} was not refused:\n{text}");
     }
