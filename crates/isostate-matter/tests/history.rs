@@ -1,6 +1,8 @@
 //! Stage 3's invariants: the top layer written whole, atoms conserved on all three layers, the same
 //! menu every time, every world's file read, and a decade of the run solved with its books balanced,
-//! its quantities met and its rents settled.
+//! its quantities met and its rents settled. That last is set aside since 15 December 2026 (`#[ignore]`, with its
+//! reason; the crate's README, "Matter's own dynamics"): it pins matter's own history run, which is no longer read
+//! against history. `cargo test --profile work -p isostate-matter --test history -- --ignored` still runs it.
 
 use isostate_matter::history::{self, Opts};
 use isostate_matter::worlds;
@@ -46,6 +48,7 @@ fn every_world_reads() {
 }
 
 #[test]
+#[ignore = "matter's own history run is no longer read against history since 15 December 2026: the game engine computes with matter's compiled content; see docs/designs/matter-route.md"]
 fn a_decade_solves_with_its_books_balanced() {
     let e = earth();
     for y in [1850, 1950] {
