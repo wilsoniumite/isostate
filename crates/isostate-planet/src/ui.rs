@@ -219,12 +219,12 @@ pub(crate) fn buttons(
                 let t = view.today();
                 crate::set_time(&mut view, t);
             }
-            // a guest leaves with the region (none that will do is not chosen); a program of its own begins the game
-            Act::PlayHere if ask.guest => match crate::picked_at(&view) {
-                Some(at) => crate::leave_with(&mut view, Some(at)),
-                None => view.said = "no region here to choose: pick another".into(),
+            // With no playable pick, play_here would start the game at its default region.
+            Act::PlayHere => match crate::picked_at(&view) {
+                Some(at) if ask.guest => crate::leave_with(&mut view, Some(at)),
+                Some(_) => crate::play_here(&ask, &mut view),
+                None => view.said = "No playable region".into(),
             },
-            Act::PlayHere => crate::play_here(&ask, &mut view),
             Act::Back => crate::leave_with(&mut view, None),
             Act::LetGo => {
                 view.region = None;
