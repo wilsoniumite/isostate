@@ -432,10 +432,13 @@ pub fn plugin(app: &mut App) {
 }
 
 /// Start reading the devlog on a thread of its own.
-fn begin(mut commands: Commands, about: Option<Res<crate::note::About>>, mut wn: ResMut<WhatsNew>) {
+fn begin(mut commands: Commands, about: Option<Res<crate::note::About>>, attended: Option<Res<crate::game::Attended>>, mut wn: ResMut<WhatsNew>) {
     // beside the notes: in the saved games' folder, and only where a note may be kept
     let seen_at = about.as_ref().and_then(|a| a.folder.as_ref().ok()).map(|notes| notes.parent().unwrap_or(notes).join(SEEN));
-    wn.seen_at = seen_at.clone();
+    // read in any game, and written only in one somebody is at: a run of pictures or a script
+    // keeps nothing in the saves' folder, though ISOSTATE_SAVES names it (a note typed with N
+    // is the one thing such a run keeps there, as `note_about` in main.rs says)
+    wn.seen_at = seen_at.clone().filter(|_| attended.is_none_or(|a| a.0));
     let slot = Arc::new(Mutex::new(None));
     commands.insert_resource(Reading(slot.clone()));
     let now = crate::saves::now();

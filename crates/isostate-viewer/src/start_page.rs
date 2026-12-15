@@ -105,6 +105,10 @@ pub struct PictureAsk {
     /// minutes for the planet; and the whole planet drawn by a view (`view:climate`, `view:coal`)
     pub make: bool,
     pub view: Option<usize>,
+    /// Go on pressed for the newest saved game (`goon`): where its planet is not kept, the
+    /// picture is of the page waiting for it to be made, the line at its foot saying how far
+    /// it has gone; nothing is started
+    pub goon: bool,
     /// On the globe pressed once the page is up (`globe`), the picture of the globe in the page's
     /// window; with `globe-pick` a region picked on it and chosen, and the page come back with it
     /// (`PATH-back.png`)
@@ -156,6 +160,7 @@ pub fn wanted(argv: &[String], set: &[String]) -> Result<Option<Asked>, String> 
                         "time" => pic.time = true,
                         "still" => pic.still = true,
                         "slow" => pic.slow = true,
+                        "goon" => pic.goon = true,
                         "make" => {
                             pic.make = true;
                             pic.island = true;
@@ -180,7 +185,7 @@ pub fn wanted(argv: &[String], set: &[String]) -> Result<Option<Asked>, String> 
                         w if w.starts_with("seed:") => pic.seed = Some(w["seed:".len()..].parse().map_err(|_| format!("--page-shot: {w} needs the planet's number after seed:"))?),
                         w if w.starts_with("tip:") => pic.tip = Some(w["tip:".len()..].to_string()),
                         w if w.starts_with("start:") && starts().iter().any(|s| s.word == &w["start:".len()..]) => pic.start = Some(w["start:".len()..].to_string()),
-                        w => return Err(format!("--page-shot: {w} is not a word it takes: more, family, begin, which, settlers:off, ideas-by-sea:off, experimental, island, island:NAME=VALUE, seed:N, time, still, slow, make, view:NAME, globe, globe-pick, tip:NAME or start:WORD ({})", isostate_core::landfall::STARTS.join(", "))),
+                        w => return Err(format!("--page-shot: {w} is not a word it takes: more, family, begin, which, settlers:off, ideas-by-sea:off, experimental, island, island:NAME=VALUE, seed:N, time, still, slow, make, view:NAME, globe, globe-pick, tip:NAME, goon or start:WORD ({})", isostate_core::landfall::STARTS.join(", "))),
                     }
                 }
                 asked.mode = Mode::Picture(pic);
@@ -555,7 +560,7 @@ impl Field {
             Field::View => "The map view the game opens on. M steps through the views in the game.",
             // (a setting's tooltip is its term's, from the glossary: `setting_tip`)
             Field::Isle(i) => crate::words::glossary().get(ON_PAGE[i.min(ON_PAGE.len() - 1)].term).map_or("", |t| t.says.as_str()),
-            Field::Ground => "A piece of a globe is cut from a whole planet, made from the same number. The first time, a planet takes about a minute to make. An island is made on its own, from the settings below.",
+            Field::Ground => "A piece of a globe is cut from a whole planet, made from the same number. The first time, a planet takes a minute or more to make. An island is made on its own, from the settings below.",
             Field::Knob(k) => GLOBE_ON_PAGE[k].says,
             Field::Rivers => "The planet's water wears each river's course. Meandering lays bends of the game's own on it. True keeps the course the planet made.",
         }
@@ -1394,7 +1399,7 @@ fn fit(page: Res<Page>, cams: Query<&Camera>, parts: Query<(&Fits, &ComputedNode
 
 /// What the tooltips of Command and Go on say.
 pub const COMMAND_SAYS: &str = "This command line starts the same game as the page. Copy puts it on the clipboard. Any option on a command line skips the page.";
-pub const GO_ON_SAYS: &str = "The games saved in this machine's folder of saved games. A game saves itself as you play. A click plays its years again and goes on.";
+pub const GO_ON_SAYS: &str = "The games saved on this machine, which save themselves as you play. A click plays a game's years again and goes on. A game whose planet is not stored yet makes it first, a minute or more.";
 
 /// A tooltip behind a name on the page, from its own words, with links to the
 /// glossary's terms where its words name them.
@@ -1458,6 +1463,9 @@ pub fn run(asked: Asked, t0: std::time::Instant) -> i32 {
     if let Some(p) = &picture {
         if p.make {
             act(&mut page, Press::Make);
+        }
+        if p.goon && !page.saves.is_empty() {
+            act(&mut page, Press::GoOn(0));
         }
         if let Some(v) = p.view {
             act(&mut page, Press::View(v));
@@ -1681,6 +1689,9 @@ fn go_on_card(row: &mut ChildSpawnerCommands, f: &Handle<Font>, page: &Page, now
     });
 }
 
+/// What the row of a saved game whose planet is not stored yet says of it.
+pub const FIRST_OPEN: &str = "first open makes its planet";
+
 fn save_row(p: &mut ChildSpawnerCommands, f: &Handle<Font>, i: usize, s: &Listed, now: u64) {
     let what = match s.place {
         Place::Sandbox => "Sandbox".to_string(),
@@ -1697,6 +1708,14 @@ fn save_row(p: &mut ChildSpawnerCommands, f: &Handle<Font>, i: usize, s: &Listed
     details.extend(saves::switch_words(s.switches).into_iter().map(String::from));
     // where its island's settings differ from the usual island's
     details.extend(saves::island_words(&s.island));
+    // a game of an earlier version whose planet this version makes anew, and a game whose
+    // planet is not stored yet, which the first Go on makes (a minute or more: `go`)
+    if let Some(version) = &s.anew {
+        details.push(format!("version {version}"));
+    }
+    if s.unmade() {
+        details.push(FIRST_OPEN.to_string());
+    }
     // a game this version does not go on with says why, and nothing else
     let go_on = if let Some(why) = s.refused {
         details = vec![saves::sentence(why)];
@@ -1771,7 +1790,7 @@ pub const AREA_SAYS: &str = "The dry land of the region, lakes and sea left out.
 pub const DENSITY_SAYS: &str = "People per km² of land in 1750. More people on the same land give each worker less land to farm.";
 /// What the tooltips of the planet's views and of Make planet say.
 pub const PLANET_SAYS: &str = "The whole planet, drawn by height, by climate or by coal. Click or drag on it to move the region there. Sea under the region moves it to the nearest coast.";
-pub const MAKE_SAYS: &str = "A planet takes about a minute to make, once. It is then stored beside the saved games.";
+pub const MAKE_SAYS: &str = "A planet takes a minute or more to make, once. It is then stored beside the saved games.";
 
 /// The tooltip of setting `i`: its term's own, from the glossary, with its
 /// range and the usual island's value as rows.
@@ -2278,8 +2297,9 @@ fn keys(
     if wn.open || backlog.open || page.go.is_some() {
         // (a game held for its planet: Escape lets it go, and the planet goes on being made)
         if !wn.open && !backlog.open && keys.just_pressed(KeyCode::Escape) && holding(&page) {
+            let gone_on = save_waits(&page).is_some();
             page.go = None;
-            page.said = Some("The game is not begun. The planet goes on being made.".into());
+            page.said = Some(if gone_on { "The game is not gone on with. The planet goes on being made." } else { "The game is not begun. The planet goes on being made." }.into());
         }
         return;
     }
@@ -2582,9 +2602,32 @@ fn ask_map(map: &mut MapState, ask: MapAsk) {
     map.asked_at = Some(std::time::Instant::now());
 }
 
-/// Whether Begin waits for the planet of a piece of a globe (`go`).
+/// Whether Begin waits for the planet of a piece of a globe, or Go on for a
+/// saved game's (`go`).
 fn holding(page: &Page) -> bool {
+    begin_waits(page) || save_waits(page).is_some()
+}
+
+/// Whether Begin waits for the planet of a piece of a globe.
+fn begin_waits(page: &Page) -> bool {
     page.go.as_ref() == Some(&page.choices.args()) && island_map::waits(&page.choices.map_ask())
+}
+
+/// The planet a saved game that Go on was pressed for waits for, its number
+/// and knobs: one not stored yet (`Listed::unmade`), which the page makes
+/// before the game is started, so that the minute or more is spent where the
+/// page can say how far it has gone and not before the game's window opens.
+fn save_waits(page: &Page) -> Option<(u64, isostate_core::globeland::GlobeParams)> {
+    let Focus::Save(i) = page.focus else { return None };
+    let s = page.saves.get(i)?;
+    (page.go.is_some() && page.go == Some(page.args()) && s.unmade()).then(|| s.planet.clone()).flatten()
+}
+
+/// A saved game's planet being made on a thread of its own (`go`): which, and
+/// how its making ended, once it has.
+struct SaveMaking {
+    planet: (u64, isostate_core::globeland::GlobeParams),
+    done: std::sync::Arc<std::sync::Mutex<Option<Result<(), String>>>>,
 }
 
 /// Ask for the map of the island chosen, once the settings are open, whenever
@@ -2690,9 +2733,9 @@ fn map_take(mut map: ResMut<MapState>, mut images: ResMut<Assets<Image>>, mut no
     let making = map.asked.as_ref().is_some_and(|a| a.make && island_map::waits(a));
     let line = match (globe, waiting) {
         (false, _) => None,
-        _ if making => Some(format!("Making the planet, about a minute: {}.", island_map::making())),
+        _ if making => Some(format!("Making the planet, a minute or more: {}.", island_map::making())),
         (true, true) => Some("Reading the planet.".to_string()),
-        (true, false) if !map.made => Some("Planet not made yet. Make planet takes about a minute.".to_string()),
+        (true, false) if !map.made => Some("Planet not made yet. Make planet takes a minute or more.".to_string()),
         (true, false) => map.place.as_ref().map(|p| format!("The region lies at {p}. Click the planet to move it.")),
     };
     for (mut t, mut n) in &mut planet {
@@ -2743,7 +2786,46 @@ fn up_after(page: Res<Page>, root: Query<&ComputedNode, With<Root>>, mut said: L
 }
 
 /// Start the program again with what was chosen, and close; or only close.
-fn go(mut page: ResMut<Page>, mut exit: MessageWriter<AppExit>, shooting: Option<Res<Shooting>>, mut map: ResMut<MapState>) {
+fn go(mut page: ResMut<Page>, mut exit: MessageWriter<AppExit>, shooting: Option<Res<Shooting>>, mut map: ResMut<MapState>, mut making: Local<Option<SaveMaking>>) {
+    // a saved game whose planet is not stored yet (a game of 0.4, whose planet this version makes
+    // anew) waits on the page while its planet is made on a thread of its own, the page saying
+    // how far it has gone; the game then reads the stored planet, the same to the byte as the
+    // one it would have made itself before its window opened (and in a picture, `goon`, the page
+    // waits so for its picture)
+    if let Some(planet) = save_waits(&page) {
+        if making.as_ref().is_none_or(|m| m.planet != planet) {
+            let done = std::sync::Arc::new(std::sync::Mutex::new(None));
+            let (slot, (seed, g)) = (done.clone(), planet.clone());
+            eprintln!("the start page makes planet {seed} before the saved game is gone on with: a minute or more");
+            std::thread::spawn(move || {
+                let t = std::time::Instant::now();
+                let r = isostate_core::globeland::area(seed, &g).map(|_| ());
+                eprintln!("the saved game's planet {seed} {} after {:.0} s", if r.is_ok() { "is made" } else { "could not be made" }, t.elapsed().as_secs_f32());
+                if let Ok(mut d) = slot.lock() {
+                    *d = Some(r);
+                }
+            });
+            *making = Some(SaveMaking { planet, done });
+        }
+        let ended = making.as_ref().and_then(|m| m.done.lock().ok().and_then(|d| d.clone()));
+        match ended {
+            // (made, and stored where it can be: a folder that could not be written to lets the game make it again itself)
+            Some(Ok(())) => {}
+            Some(Err(e)) => {
+                *making = None;
+                page.go = None;
+                page.said = Some(format!("The planet could not be made: {e}"));
+                return;
+            }
+            None => {
+                let said = format!("The game goes on once its planet is made, a minute or more: {}. Escape to wait no longer.", island_map::making());
+                if page.said.as_deref() != Some(said.as_str()) {
+                    page.said = Some(said);
+                }
+                return;
+            }
+        }
+    }
     // a picture's page is pressed by its own system, when the picture is taken
     if shooting.is_some() {
         return;
@@ -2757,7 +2839,7 @@ fn go(mut page: ResMut<Page>, mut exit: MessageWriter<AppExit>, shooting: Option
     let Mode::Window { from_game } = page.mode else { return };
     // a new game on a piece of a globe whose planet is still being made waits on the
     // page, which says how far it has gone (the map's thread makes it), and then begins
-    if holding(&page) {
+    if begin_waits(&page) {
         // (Begin makes the planet first, as Make planet would)
         let planet = Some(island_map::planet_of(&page.choices.map_ask()));
         if page.make != planet {
@@ -2898,7 +2980,9 @@ fn shoot(mut commands: Commands, mut s: ResMut<Shooting>, mut page: ResMut<Page>
             let pending = waiting.pending();
             // (with the settings open, the picture waits for the whole island's map)
             let mapped = !page.island || (map.turn > 0 && map.shown == Some((map.turn, true)));
-            let ready = (wn.ready || held.elapsed().as_secs_f32() > 10.0) && pending == 0 && (s.ask.tip.is_none() || held.elapsed().as_secs_f32() > 2.5);
+            // (with goon, the line at the page's foot saying how far the saved game's planet has gone)
+            let making_said = !s.ask.goon || save_waits(&page).is_none() || (page.said.is_some() && ["the plates", "the rivers' wear"].iter().any(|w| island_map::making().starts_with(w)));
+            let ready = (wn.ready || held.elapsed().as_secs_f32() > 10.0) && pending == 0 && (s.ask.tip.is_none() || held.elapsed().as_secs_f32() > 2.5) && making_said;
             // (a planet made for the picture takes a minute or more on a busy machine)
             let limit = if s.ask.make { 600.0 } else { 45.0 };
             if s.frames < 20 || (!(ready && (mapped || s.timing.as_ref().is_some_and(|t| !t.done))) && held.elapsed().as_secs_f32() < limit) {
@@ -3073,8 +3157,10 @@ mod tests {
         assert_eq!(wanted(&line("--start-page"), &[]), Ok(Some(Asked { mode: Mode::Window { from_game: true }, size: None, crop: None })));
         assert_eq!(
             wanted(&line("--page-shot out/p.png,more,begin --size 1280x720"), &[]),
-            Ok(Some(Asked { mode: Mode::Picture(PictureAsk { path: "out/p.png".into(), more: true, family: false, begin: true, which: false, tip: None, start: None, no_settlers: false, no_ideas: false, experimental: false, island: false, sets: Island::default(), seed: None, time: false, still: false, slow: false, make: false, view: None, globe: false, globe_pick: false }), size: Some((1280, 720)), crop: None }))
+            Ok(Some(Asked { mode: Mode::Picture(PictureAsk { path: "out/p.png".into(), more: true, family: false, begin: true, which: false, tip: None, start: None, no_settlers: false, no_ideas: false, experimental: false, island: false, sets: Island::default(), seed: None, time: false, still: false, slow: false, make: false, view: None, goon: false, globe: false, globe_pick: false }), size: Some((1280, 720)), crop: None }))
         );
+        // Go on pressed for the newest saved game, the page waiting for its planet
+        assert!(matches!(wanted(&line("--page-shot p.png,goon"), &[]), Ok(Some(Asked { mode: Mode::Picture(PictureAsk { goon: true, .. }), .. }))));
         // the island's settings in a picture: open, each chosen, and timed
         // a part of the picture kept, and none without a picture
         assert_eq!(wanted(&line("--page-shot p.png --crop 400x300"), &[]).map(|a| a.map(|a| a.crop)), Ok(Some(Some(crate::Crop::Middle(400, 300)))));
@@ -3183,7 +3269,7 @@ mod tests {
     #[test]
     fn a_saved_game_is_gone_on_with_by_name_and_kept_where_it_was() {
         let dir = saves::test_dir("start-page-saves");
-        let listed = |place: Place, path: &str| Listed { path: PathBuf::from(path), place, seed: 11, families: 4, year: 1800, month: 3, to: 2050, family: "Fairfax".into(), refused: None, landfall: false, switches: Default::default(), island: Default::default(), when: 0, started: 0, name: "Fairfax Family".into() };
+        let listed = |place: Place, path: &str| Listed { path: PathBuf::from(path), place, seed: 11, families: 4, year: 1800, month: 3, to: 2050, family: "Fairfax".into(), refused: None, landfall: false, switches: Default::default(), island: Default::default(), when: 0, started: 0, name: "Fairfax Family".into(), anew: None, planet: None };
         let fam = crate::parse(&listed(Place::Family, "s/island-11-families-4.json").args()).unwrap();
         assert!(!fam.sandbox && fam.family && fam.load.as_deref() == Some("s/island-11-families-4.json"));
         assert_eq!(crate::opening(&fam).keeping(), crate::live::Keeping::Autosave);
@@ -3295,7 +3381,7 @@ mod tests {
     /// all of them and round, and Left or Right changes every field.
     #[test]
     fn every_choice_is_reached_without_the_mouse() {
-        let listed = Listed { path: PathBuf::from("x.json"), place: Place::Sandbox, seed: 7, families: 6, year: 1790, month: 0, to: 2050, family: String::new(), refused: None, landfall: false, switches: Default::default(), island: Default::default(), when: 0, started: 0, name: "Fairfax Family".into() };
+        let listed = Listed { path: PathBuf::from("x.json"), place: Place::Sandbox, seed: 7, families: 6, year: 1790, month: 0, to: 2050, family: String::new(), refused: None, landfall: false, switches: Default::default(), island: Default::default(), when: 0, started: 0, name: "Fairfax Family".into(), anew: None, planet: None };
         let mut page = Page { focus: Focus::Save(0), ..page_of(Choices::default(), vec![listed.clone(), listed]) };
         // on the settled island, and under Landfall with its two switches; More open, or the island's settings
         for (more, island, start) in [(false, false, 0), (true, false, 0), (false, true, 0), (false, false, 1), (true, false, 1), (false, true, 1)] {
@@ -3517,7 +3603,7 @@ mod tests {
 
     #[test]
     fn a_new_island_in_a_saved_games_place_is_asked_about_first() {
-        let saved = |place: Place, seed: u64| Listed { path: PathBuf::from("x.json"), place, seed, families: 6, year: 1790, month: 2, to: 2050, family: "Fairfax".into(), refused: None, landfall: false, switches: Default::default(), island: Default::default(), when: 0, started: 0, name: "Fairfax Family".into() };
+        let saved = |place: Place, seed: u64| Listed { path: PathBuf::from("x.json"), place, seed, families: 6, year: 1790, month: 2, to: 2050, family: "Fairfax".into(), refused: None, landfall: false, switches: Default::default(), island: Default::default(), when: 0, started: 0, name: "Fairfax Family".into(), anew: None, planet: None };
         let mut page = page_of(Choices { seed: 7, families: 6, ..Choices::default() }, vec![saved(Place::Family, 7), saved(Place::Sandbox, 7), saved(Place::Trial, 9)]);
         // a sandbox of island 7 with six families is saved: Begin asks, and begins nothing yet
         assert_eq!(page.clash(), Some(1));
@@ -3614,4 +3700,21 @@ mod tests {
         assert!(page.asking);
     }
 
+    /// Go on for a saved game whose planet is not stored yet holds on the page while the planet is
+    /// made (`go`, `save_waits`), and Escape lets it go; a game whose planet is stored, or one
+    /// not on a piece of a globe, starts at once. (Planet 4,000,000,007 is stored nowhere.)
+    #[test]
+    fn go_on_waits_for_a_saved_games_planet_not_stored_yet() {
+        let globe = isostate_core::params::default_params().land.globe;
+        let listed = |planet| Listed { path: PathBuf::from("x.json"), place: Place::Family, seed: 7, families: 6, year: 1750, month: 4, to: 2050, family: "Fairfax".into(), refused: None, landfall: false, switches: Default::default(), island: Default::default(), when: 0, started: 0, name: "Fairfax Family".into(), anew: Some("0.4.2".into()), planet };
+        let unmade = listed(Some((4_000_000_007, globe.clone())));
+        assert!(unmade.unmade() && !listed(None).unmade());
+        let mut page = page_of(Choices::default(), vec![unmade, listed(None)]);
+        act(&mut page, Press::GoOn(0));
+        assert_eq!(page.go, Some(page.args()));
+        assert_eq!(save_waits(&page).map(|(seed, _)| seed), Some(4_000_000_007));
+        assert!(holding(&page) && !begin_waits(&page));
+        act(&mut page, Press::GoOn(1));
+        assert!(page.go.is_some() && save_waits(&page).is_none() && !holding(&page));
+    }
 }
