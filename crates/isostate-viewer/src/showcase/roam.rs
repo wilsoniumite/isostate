@@ -317,6 +317,9 @@ pub enum Shown {
     /// one part of a real place's year, by the catalogue's place: its lean part, or the rest of
     /// it (`living::Place::lean_at`)
     Part { place: usize, lean: bool },
+    /// a real place's coldest months, by the catalogue's place, for the animals that only winter
+    /// there (`living::Place::coldest_at`, `living::Animal::visits`)
+    Coldest { place: usize },
     /// the steps of the year it is out in, a bit to each (`STEPS`): a game's, whose places'
     /// years are read once, when their animals are set down (wildlife.rs)
     Steps(u128),
@@ -328,6 +331,7 @@ impl Shown {
         match *self {
             Shown::Always => true,
             Shown::Part { place, lean } => cat.places[place].lean_at(phase) == lean,
+            Shown::Coldest { place } => cat.places[place].coldest_at(phase),
             Shown::Steps(bits) => bits >> step_of(phase) & 1 == 1,
         }
     }

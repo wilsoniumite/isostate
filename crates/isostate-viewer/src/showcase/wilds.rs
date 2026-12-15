@@ -922,10 +922,11 @@ pub fn set_down(cat: &Catalogue, keeps: &[Keeps], spots: &[&[Spot]], range: &Ran
         // which comes in its place's winter months, when the deer have moulted to them whatever
         // the cold: Doñana's marsh is under water from November to June; their antlers are shed
         // only in a winter, the red deer's stags carrying theirs to March and the fallow bucks to
-        // April.)
-        let part = |kp: &Keeps| {
+        // April.) A visitor of the coldest months is set down with the whole year's, out of the
+        // high water's reach where the place's waters rise, whenever they do.
+        let part = |kp: &Keeps, visits: bool| {
             let winter = lean && kp.winter;
-            let high = if lean && !winter { kp.high } else { 0.0 };
+            let high = if visits || lean && !winter { kp.high } else { 0.0 };
             (winter, high, winter || high > 0.0 && kp.outside, lean && !kp.dry_season)
         };
         for (k, a) in cat.animals.iter().enumerate() {
@@ -939,11 +940,14 @@ pub fn set_down(cat: &Catalogue, keeps: &[Keeps], spots: &[&[Spot]], range: &Ran
                 // none for a lean part of the year the place never has, nor for the whole year
                 // but where a dry season leaves some animals on their ground; and where the place
                 // has a dry season, one that keeps other ground in it in the rains' set and the
-                // dry season's, and the rest in the whole year's
-                if lean && !kp.lean || year && !kp.dry_season || kp.suits[k] <= 0.0 || kp.dry_season && a.dry.is_some() == year {
+                // dry season's, and the rest in the whole year's; and a visitor of the coldest
+                // months in the whole year's alone, shown in them (`living::Animal::visits`,
+                // `visitors_apart`)
+                let elsewhere = if a.visits { !year } else { lean && !kp.lean || year && !kp.dry_season || kp.dry_season && a.dry.is_some() == year };
+                if elsewhere || kp.suits[k] <= 0.0 {
                     continue;
                 }
-                let (winter, high, _, winter_rows) = part(kp);
+                let (winter, high, _, winter_rows) = part(kp, a.visits);
                 // its ground at the spot at this part of the year, if any: none of the land under
                 // the high water but for those of the trees
                 let Some(s) = sp.site.filter(|_| a.form.perches() || high <= 0.0 || (range.metres)(sp.at) >= high) else { continue };
@@ -962,7 +966,7 @@ pub fn set_down(cat: &Catalogue, keeps: &[Keeps], spots: &[&[Spot]], range: &Ran
             for &(_, n) in chosen.iter().take(many) {
                 let sp = &spots[k][n];
                 let (id, kp) = (sp.id, &keeps[sp.keeps]);
-                let (winter, high, coat, winter_rows) = part(kp);
+                let (winter, high, coat, winter_rows) = part(kp, a.visits);
                 let homes = &kp.homes[lean as usize][k];
                 // land that is its home at this part of the year: out of the high water
                 let home = |p: Vec2| (high <= 0.0 || (range.metres)(p) >= high) && (range.site)(p, sp.keeps).is_some_and(|s| homes[s.index()] > 0.0);
@@ -1024,17 +1028,35 @@ pub fn set_down(cat: &Catalogue, keeps: &[Keeps], spots: &[&[Spot]], range: &Ran
     })
 }
 
+/// A set of animals parted by their kind (`set_down`'s whole year's): the rest first, and the
+/// visitors of the coldest months (`living::Animal::visits`) second, to be shown in them alone;
+/// each group kept whole, its first before the rest of it.
+pub fn visitors_apart(cat: &Catalogue, beasts: Vec<Beast>) -> [Vec<Beast>; 2] {
+    let mut out: [Vec<Beast>; 2] = Default::default();
+    // each beast's new place in its set, for the rest of its group to keep with it by
+    let mut moved = vec![0; beasts.len()];
+    for (n, mut b) in beasts.into_iter().enumerate() {
+        let side = cat.animals[b.kind].visits as usize;
+        b.leader = b.leader.map(|l| moved[l]);
+        moved[n] = out[side].len();
+        out[side].push(b);
+    }
+    out
+}
+
 /// What lives on a real place's land, for its label: a line to each animal drawn there, how many
 /// in each of its two parts of the year, in summer and in winter, at low water and at high water,
 /// or in the rains and in the dry season (`seasons`: `Place::seasons`; `first` and `lean`), or
 /// the year round where it has no lean part or keeps the same ground through it (`year`: a dry
-/// season's, `animals`), after a line saying what one drawn stands for, and on an animal's own
+/// season's, `animals`), or in the coldest months for a visitor of them (`year` too:
+/// `living::Animal::visits`), after a line saying what one drawn stands for, and on an animal's own
 /// line where it is drawn otherwise (`living::Animal::drawn`).
 pub fn what_lives(cat: &Catalogue, first: &[usize], lean: &[usize], year: &[usize], seasons: Option<[&str; 2]>) -> Vec<String> {
     let mut out = vec![format!("animals, one drawn for {}:", crate::living::DRAWN)];
     for (i, a) in cat.animals.iter().enumerate() {
         if first[i] + lean[i] + year[i] > 0 {
             let when = match seasons {
+                _ if a.visits => format!("{} in the coldest months", year[i]),
                 Some([one, two]) if first[i] + lean[i] > 0 => format!("{} {one}, {} {two}", first[i], lean[i]),
                 _ => format!("{} the year round", first[i] + year[i]),
             };
@@ -2773,8 +2795,8 @@ mod tests {
         as_thickly_grown(cat, place, &sites, counts.iter().sum(), thinned, &said);
         assert!(blossom.iter().all(|b| [at("common reed"), at("cattails"), at("tussock sedges"), at("Mediterranean joint-firs")].contains(&b.plant)), "none drawn in flower but the reed's plumes, the cattails' heads, the sedges' spikes and the joint-firs' cones");
         assert_eq!(thicket.roosts(), 0, "none to sit in");
-        // the animals at the low water and at the high
-        let [low, high, _] = animals(w, cat, &site, &metres, &sites, &cold, &thicket);
+        // the animals at the low water and at the high, and the cranes of its coldest months
+        let [low, high, year] = animals(w, cat, &site, &metres, &sites, &cold, &thicket);
         let k = |name: &str| cat.animals.iter().position(|a| a.name == name && a.suits_place(place) > 0.0).unwrap_or_else(|| panic!("no {name}"));
         let herd = |h: &Herd| format!("{:?}", cat.animals.iter().zip(&h.counts).filter(|(_, n)| **n > 0).map(|(a, n)| format!("{} {n}", a.name)).collect::<Vec<_>>());
         let km2 = land_km2(&sites);
@@ -2784,8 +2806,19 @@ mod tests {
             let here = kept.iter().any(|n| k(n) == i);
             assert_eq!((low.counts[i] > 0, high.counts[i] > 0), (here, here), "{}: at low water {}, at high water {}", a.name, herd(&low), herd(&high));
         }
-        // each on the land, clear of the plants, and at the high water off the land under it
+        // the common crane in the whole year's set alone (`living::Animal::visits`: Considering
+        // 2), shown in its coldest months and not in its summer, on the land the high water does
+        // not reach, clear of the plants; each group's first before the rest of it
         let high_water = place.high_water();
+        let crane = cat.animals.iter().position(|a| a.name == "common crane" && a.visits).expect("the crane's winter");
+        assert!(year.counts[crane] > 0 && year.beasts.iter().all(|b| b.kind == crane), "{}", herd(&year));
+        assert!(year.beasts.iter().all(|b| metres(b.at.x, b.at.y) >= high_water && thicket.clear(b.at, b.round())));
+        let n = year.beasts.len();
+        let [rest, visiting] = visitors_apart(cat, year.beasts);
+        assert!(rest.is_empty() && visiting.len() == n);
+        assert!(visiting.iter().enumerate().all(|(i, b)| b.leader.is_none_or(|l| l < i && visiting[l].leader.is_none())));
+        assert!(place.coldest_at(0.05) && !place.coldest_at(0.5));
+        // each on the land, clear of the plants, and at the high water off the land under it
         for (h, lean) in [(&low, false), (&high, true)] {
             for b in &h.beasts {
                 let a = &cat.animals[b.kind];

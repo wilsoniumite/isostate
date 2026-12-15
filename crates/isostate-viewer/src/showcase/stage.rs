@@ -342,16 +342,18 @@ fn grow_wilds(mut commands: Commands, show: Res<Showcase>, font: Res<UiFont>, da
         // its animals, a set for its summer and one for its winter, or for its low water and its
         // high water, or for the rains and the dry season, shown by its own months
         // (`roam::animals_by_season`), and where it has a dry season one for the whole year of
-        // those that keep the same ground through it; in a matt paint of their own, walking about
-        // among the trees (roam.rs)
+        // those that keep the same ground through it, and one for its coldest months of those
+        // that only winter there; in a matt paint of their own, walking about among the trees
+        // (roam.rs)
         let [first, lean, year] = herds;
         let (in_first, in_lean, in_year) = (first.counts.clone(), lean.counts.clone(), year.counts.clone());
         let coat = crate::vertex_coloured(&mut materials, &look.0, look.0.surfaces.foliage);
-        for (herd, lean) in [(first, Some(false)), (lean, Some(true)), (year, None)] {
-            if !herd.beasts.is_empty() {
-                let shown = lean.map_or(super::roam::Shown::Always, |lean| super::roam::Shown::Part { place: w.place, lean });
+        let [year, visiting] = super::wilds::visitors_apart(cat, year.beasts);
+        use super::roam::Shown;
+        for (beasts, shown) in [(first.beasts, Shown::Part { place: w.place, lean: false }), (lean.beasts, Shown::Part { place: w.place, lean: true }), (year, Shown::Always), (visiting, Shown::Coldest { place: w.place })] {
+            if !beasts.is_empty() {
                 let parent = commands.spawn((Transform::default(), Visibility::Hidden, super::roam::AnimalSet(shown))).id();
-                roaming.add(&mut commands, parent, wild, shown, Some(w.place), &herd.beasts, &ground, &coat, &mut meshes, &look.0.palette);
+                roaming.add(&mut commands, parent, wild, shown, Some(w.place), &beasts, &ground, &coat, &mut meshes, &look.0.palette);
             }
         }
         roaming.keep_out(wild, thicket);
@@ -363,10 +365,13 @@ fn grow_wilds(mut commands: Commands, show: Res<Showcase>, font: Res<UiFont>, da
         let top = Vec2::new((w.lo.x + w.hi.x) * 0.5, w.lo.y - 1.0);
         label(&mut commands, &font.0, &w.name, Vec3::new(top.x, 0.0, top.y), Kind::District, 18.0);
         let [n_first, n_lean, n_year] = [&in_first, &in_lean, &in_year].map(|c| c.iter().sum::<usize>());
+        let n_visiting: usize = in_year.iter().zip(&cat.animals).filter(|(_, a)| a.visits).map(|(n, _)| n).sum();
+        let n_year = n_year - n_visiting;
         let keeps = match seasons {
             Some([one, two]) if n_first + n_lean > 0 => format!("{n_first} animals {one}, {n_lean} {two}{}", if n_year > 0 { format!(", {n_year} the year round") } else { String::new() }),
             _ => format!("{} animals the year round", n_first + n_year),
         };
+        let keeps = if n_visiting > 0 { format!("{keeps}, {n_visiting} in the coldest months") } else { keeps };
         eprintln!("showcase: {} grew {} plants on {land} slots of land ({}) and keeps {keeps}, in {:.2} s", w.name, counts.iter().sum::<usize>(), super::wilds::kinds_of_ground(&sites), (took + started.elapsed()).as_secs_f32());
     }
     kept.add_wild(canopy);

@@ -8813,10 +8813,13 @@ roots = 300
 # A bird that leaves a land with a winter goes in it, as the barnacle goose
 # does (`winter = {}`); one that leaves a land with a dry season goes in that
 # (`dry = {}`). A land with neither keeps the same animals the year round
-# (`Place::lean`), so a bird that only winters there cannot be drawn there:
+# (`Place::lean`), so a bird that only winters there was left out at first:
 # the common crane's winter in Iberia and France, the sandhill crane's in
-# California's Central Valley and the white stork's in the Sahel are left
-# out, the cranes there in June being worse than none. The white stork,
+# California's Central Valley and the white stork's in the Sahel, the cranes
+# there in June being worse than none. Since the hundred-and-fifty-fifth
+# round a row may visit a land's coldest months alone (`visits = true`), and
+# the two cranes' winters are kept so, each after its summer's row; the
+# Sahel's storks are not (below, with the white stork). The white stork,
 # many of which stay in Spain the year round now, is kept there all of it.
 
 # The common crane (Grus grus), 1.1 m tall: grey, its neck and head black
@@ -8845,6 +8848,30 @@ realms = ["europe", "siberia"]
 coldest = [-40, 0]
 warmest = [14, 20]
 
+# And its winter, in its coldest months alone (`visits`: Considering 2 of
+# Lexi's lists of 14 December, at her word 167): on the stubble, the dehesa's
+# acorns and the rice, roosting at night in the shallows. GBIF (December 2026,
+# within 100 km, counted by the month) has 21,980 near Bordeaux, 8,307 near
+# Madrid and 4,468 near Doñana, four in five from November to February and
+# nearly all from October to March; 403 near Rome, most in December and
+# January; none near Marrakech, whose summer is too hot for it (a warmest
+# month over 27 °C or so), nor in winter near London, whose summer is too
+# cool (under 21 °C), and none of the north's, whose winters are too cold.
+# In flocks of tens to hundreds (2 to 20 drawn); one to the square kilometre
+# of its fields where it is most, a guess.
+[[animal]]
+name = "common crane"
+lineage = "cranes"
+form = "crane"
+density = 1.0
+visits = true
+winter = { dry = 0.6, fresh = 1.0, moist = 0.8, wet = 0.5 }
+group = [2, 20]
+grazes = true
+realms = ["europe", "mediterranean"]
+coldest = [5, 11]
+warmest = [21, 27]
+
 # The sandhill crane (Antigone canadensis), 1 to 1.2 m tall: grey, often
 # stained rusty with the iron of the marshes' mud it preens into its
 # feathers, its crown red. It breeds on the tundra and in the muskegs of the
@@ -8870,6 +8897,33 @@ grazes = true
 realms = ["north american arctic", "eastern north america"]
 coldest = [-35, 0]
 warmest = [5, 20]
+
+# And its winter in the West, in its coldest months alone (`visits`, as the
+# common crane's): on the Central Valley's rice and corn stubble and the Rio
+# Grande's fields, roosting in the shallows. GBIF (December 2026, within 100
+# km, counted by the month) has 29,823 near Sacramento and 35,529 near Santa
+# Fe (39,353 near Albuquerque, its valley's), nearly all from October to
+# March; near Denver 6,896, of the passage in March and October, and 308 in
+# December to February (kept at a fifth, its year less dry); 1,288 near
+# Phoenix and 404 near Los Angeles, whose winters are too mild for it (a
+# coldest month over 13 °C); 914 near Seattle, most of the passage, whose
+# year is too wet; and 101 near Flagstaff. In flocks of tens to hundreds;
+# half a bird to the square kilometre of its fields where it is most, a
+# guess. Its winters in Texas and Florida are left out, with no station of
+# the catalogue's in them (Atlanta's 7,919 are of the passage).
+[[animal]]
+name = "sandhill crane"
+lineage = "cranes"
+form = "sandhill crane"
+density = 0.5
+visits = true
+winter = { dry = 0.4, fresh = 1.0, moist = 0.8, wet = 0.6 }
+group = [2, 20]
+grazes = true
+realms = ["western north america"]
+coldest = [-3, 10]
+wetness = [0.3, 0.9]
+dry_months = [2, 9]
 
 # The sarus crane (Antigone antigone), the tallest of the birds that fly, to
 # 1.8 m: grey, its bare head and upper neck red, its crown grey-green, its
@@ -9016,7 +9070,11 @@ wetness = [0.2, 2.5]
 # And the white stork in Africa: the eastern flyway's go by the Nile and the
 # Rift to East Africa and on to South Africa's highveld and Karoo, after the
 # rains, the locusts and the grass fires, from November to March; the
-# western's winter in the Sahel, in the dry season there, and are left out.
+# western's winter in the Sahel, in the dry season there, and are left out:
+# GBIF (December 2026) has 6 near Bamako of its 7,556 birds' records, 4 near
+# Niamey, 1 near Kano, 6 near Dakar and 19 near Khartoum, too few to keep a
+# row by, and most of the Sahel's 2,687 are of the passage in September and
+# October.
 # GBIF has 4,314 near Johannesburg, 2,494 near the Serengeti, 1,762 near
 # Cape Town, 365 near Kimberley and 350 near Voi. In the rains only, gone in
 # the dry season (`dry`), in flocks of tens to hundreds. Cape Town's rains
@@ -9410,6 +9468,29 @@ realms = ["europe"]
 coldest = [-30, 1]
 warmest = [13, 24]
 
+# And where the winter does not freeze its waters for long, seen the year
+# round (Considering 2 of Lexi's lists of 14 December, at her word 167). GBIF
+# (December 2026, within 100 km, counted by the month) has 269 near London
+# and 255 near Coalbrookdale (67 within 40 km), of the beavers let go or got
+# away in England and Wales of late, where the count of the hundred-and-
+# thirty-first round, by a degree's box, had few near London and none on the
+# Severn: a fifth of them in December to February, where the High Coast's
+# 886 have one in sixteen then and Quebec's American beavers one in
+# twenty-five. Few near Bordeaux, Madrid and Rome (1, 8 and 2), whose summers
+# are warmer (over 20 °C); the Rhône's, 7,742 about the Camargue, whose
+# summer is as warm, are left out with theirs. Between this row's coldest
+# months and the last's, a place takes some of each.
+[[animal]]
+name = "eurasian beaver"
+lineage = "beavers"
+form = "beaver"
+density = 4.0
+summer = { moist = 0.3, wet = 0.6, shore = 1.0 }
+group = [1, 4]
+realms = ["europe"]
+coldest = [4, 9]
+warmest = [13, 20]
+
 # The American beaver (Castor canadensis), the same and a little larger, of
 # the rivers, the lakes and the marshes from Alaska's and Canada's boreal
 # forest to Florida and the north of Mexico, trapped for its fur nearly to its
@@ -9422,8 +9503,10 @@ warmest = [13, 24]
 # Fuego's, where people brought it in 1946 and it has felled the beech woods
 # along the rivers since (left out, as the gorse is out of Chile's and New
 # Zealand's land). Under the ice in its lodge in winter, where the winter
-# freezes its waters, as the Eurasian is. A pair and their young; four to the
-# square kilometre of its waters' banks, as the Eurasian, a guess.
+# freezes its waters long, as the Eurasian is: of Quebec City's records (102
+# within 100 km, December 2026) four in a hundred are of December to
+# February. A pair and their young; four to the square kilometre of its
+# waters' banks, as the Eurasian, a guess.
 [[animal]]
 name = "american beaver"
 lineage = "beavers"
@@ -9433,7 +9516,27 @@ summer = { moist = 0.3, wet = 0.6, shore = 1.0 }
 winter = {}
 group = [1, 4]
 realms = ["eastern north america", "western north america", "north american arctic"]
-coldest = [-30, 12]
+coldest = [-30, -4]
+warmest = [13, 30]
+
+# And where its winter is mild, its waters frozen only a while if at all,
+# seen the year round (Considering 2, as the Eurasian's): of the records
+# within 100 km (December 2026) a fifth near Pittsburgh are of December to
+# February (66 of 343), a tenth near Denver (82 of 761), a sixth near Santa
+# Fe (56 of 351), a fifth near Seattle (366 of 1,822) and more than a
+# quarter near Sacramento (306 of 1,096), where Quebec City's are one in
+# twenty-five. Between this row's coldest months and the last's, a place
+# takes some of each: Pittsburgh's, its coldest month at -1.8 °C, mostly
+# this row's.
+[[animal]]
+name = "american beaver"
+lineage = "beavers"
+form = "beaver"
+density = 4.0
+summer = { moist = 0.3, wet = 0.6, shore = 1.0 }
+group = [1, 4]
+realms = ["eastern north america", "western north america", "north american arctic"]
+coldest = [-1, 12]
 warmest = [13, 30]
 
 # The ring-tailed lemur (Lemur catta), 40 cm and its tail longer: grey-brown,

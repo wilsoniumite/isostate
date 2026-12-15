@@ -166,6 +166,8 @@ pub fn set_down_on(field: &Field, cat: &Catalogue, land: WildLand, thicket: Thic
         .filter(|kp| kp.any() && field.places[kp.place].has_lean())
         .map(|kp| (kp.place, field.places[kp.place].lean_steps(STEPS).iter().enumerate().fold(0u128, |bits, (k, &l)| bits | (l as u128) << k)))
         .collect();
+    // and its coldest months, for the animals that only winter there (`Animal::visits`)
+    let coldest = |place: usize| field.places[place].coldest_steps(STEPS).iter().enumerate().fold(0u128, |bits, (k, &c)| bits | (c as u128) << k);
     let mut sets: Vec<(Shown, Vec<Beast>)> = Vec::new();
     for (part, herd) in herds.into_iter().enumerate() {
         // each beast's new place in its set, for the rest of its group to keep with it by
@@ -173,6 +175,7 @@ pub fn set_down_on(field: &Field, cat: &Catalogue, land: WildLand, thicket: Thic
         for (n, mut b) in herd.beasts.into_iter().enumerate() {
             let bits = lean.get(&b.place).copied().unwrap_or(0);
             let shown = match part {
+                _ if cat.animals[b.kind].visits => Shown::Steps(coldest(b.place)),
                 0 if bits == 0 => Shown::Always,
                 0 => Shown::Steps(!bits),
                 1 => Shown::Steps(bits),
@@ -302,13 +305,14 @@ mod tests {
                 match shown {
                     Shown::Always => assert!(!p.has_lean() || p.has_dry_season() && cat.animals[b.kind].dry.is_none(), "a {} out the whole year", name(b)),
                     Shown::Steps(_) => {
-                        // out at every step of its place's lean part, or at every other one
-                        let lean = p.lean_steps(STEPS);
+                        // out at every step of its place's lean part, or at every other one; a
+                        // visitor of the coldest months in them alone
+                        let lean = if cat.animals[b.kind].visits { p.coldest_steps(STEPS) } else { p.lean_steps(STEPS) };
                         let mid = |k: usize| (k as f32 + 0.5) / STEPS as f32;
                         let ways = [true, false].map(|l| (0..STEPS).all(|k| shown.at(mid(k), cat) == (lean[k] == l)));
                         assert!(ways[0] || ways[1], "a {}'s set is out in no part of its place's year", name(b));
                     }
-                    Shown::Part { .. } => panic!("a game's set by a real place's year"),
+                    Shown::Part { .. } | Shown::Coldest { .. } => panic!("a game's set by a real place's year"),
                 }
                 if b.place == west && name(b) == "moose" {
                     // the High Coast's winter is in the year's first weeks

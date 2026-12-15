@@ -37,9 +37,9 @@ animals, one drawn for 10:
   roe deer 90 in summer, 73 in winter
   fox 31 in summer, 31 in winter
   mountain hare 259 in summer, 244 in winter
-  eurasian beaver 29 in summer, 0 in winter
-  greylag goose 33 in summer, 0 in winter
-  canada goose 18 in summer, 0 in winter
+  eurasian beaver 31 in summer, 0 in winter
+  greylag goose 32 in summer, 0 in winter
+  canada goose 24 in summer, 0 in winter
 each kind of ground: what covers it as it grows, and of every hundred slots how many grow each plant
   rock (15%): rock 68%, heath 20%, meadow 8%, woodland 4%; greening with the broadleaves 0.04, the flowers 0.00 0.01 0.00 0.00
     pine 22, heather 11, juniper 10, bracken 7, birch 5; under the trees: male and lady ferns 1
@@ -98,9 +98,10 @@ animals, one drawn for 10:
   fox 20 the year round
   rabbit 910 the year round
   brown hare 58 the year round
-  pheasant 340 the year round
-  greylag goose 3 the year round
-  canada goose 21 the year round
+  pheasant 339 the year round
+  eurasian beaver 17 the year round
+  greylag goose 14 the year round
+  canada goose 15 the year round
 each kind of ground: what covers it as it grows, and of every hundred slots how many grow each plant
   rock (17%): meadow 34%, rock 34%, heath 17%, woodland 13%, moss 1%; greening with the broadleaves 0.13, the flowers 0.00 0.00 0.00 0.00
     yew 14, ash 13, oak 12, heather 7, juniper 7, gorse and broom 6, hawthorn 5, birch 5, bracken 4; under the trees: male and lady ferns 1
@@ -200,9 +201,9 @@ animals, one drawn for 10:
   raccoon 278 in summer, 278 in winter
   black bear 41 in summer, 0 in winter
   snowshoe hare 19 in summer, 19 in winter
-  wild turkey 285 in summer, 269 in winter
-  american beaver 16 in summer, 0 in winter
-  canada goose 29 in summer, 17 in winter
+  wild turkey 298 in summer, 317 in winter
+  american beaver 8 in summer, 8 in winter
+  canada goose 31 in summer, 35 in winter
 each kind of ground: what covers it as it grows, and of every hundred slots how many grow each plant
   rock (8%): rock 56%, meadow 24%, woodland 16%, moss 5%; greening with the broadleaves 0.16, the flowers 0.00 0.00 0.00 0.00
     oak and hickory 33, red maple and black cherry 13, common juniper and red cedar 8, hemlock 7, bracken 6; under the trees: rosebay and mountain laurel 3, christmas, cinnamon and ostrich ferns 2
@@ -252,8 +253,8 @@ animals, one drawn for 10:
   common wombat 13 the year round
   echidna 121 the year round
   rabbit 1267 the year round
-  brolga 6 the year round
-  emu 22 the year round
+  brolga 10 the year round
+  emu 24 the year round
 each kind of ground: what covers it as it grows, and of every hundred slots how many grow each plant
   rock (9%): rock 60%, meadow 20%, heath 11%, dry grass 5%, woodland 3%, forest 1%; greening with the broadleaves 0.03, the flower 0.00
     sheoaks 11, epacrids 11, southern bracken 10, messmate and scentbark 2, peppermints 2
@@ -297,7 +298,7 @@ animals, one drawn for 10:
   rhesus macaque 790 the year round
   fishing cat 148 the year round, every one drawn
   water monitor 268 the year round
-  red junglefowl 95 the year round
+  red junglefowl 104 the year round
 each kind of ground: what covers it as it grows, and of every hundred slots how many grow each plant
   fresh (14%): mud 95%, dry grass 5%; greening with the broadleaves 0.00, the flower 0.02
     sundari 33, gewa 33, goran 15, hental 9, passur and kankra 5
@@ -390,10 +391,10 @@ animals, one drawn for 10:
   spotted hyena 88 in the rains, 67 in the dry season
   ostrich 31 the year round
   golden wolf 24 in the rains, 44 in the dry season
-  grey crowned crane 31 the year round
-  white stork 139 in the rains, 0 in the dry season
-  marabou 69 the year round
-  kori bustard 44 the year round
+  grey crowned crane 27 the year round
+  white stork 130 in the rains, 0 in the dry season
+  marabou 65 the year round
+  kori bustard 40 the year round
 each kind of ground: what covers it as it grows, and of every hundred slots how many grow each plant
   rock (3%): rock 87%, dry grass 10%, forest 4%; greening with the broadleaves 0.00, the flowers 0.00 0.00 0.00
     candelabra tree 15, rock figs 12, corkwood 7
@@ -504,9 +505,10 @@ animals, one drawn for 10:
   iberian lynx 20 at low water, 15 at high water
   badger 35 at low water, 28 at high water
   iberian hare 68 at low water, 62 at high water
-  white stork 76 at low water, 35 at high water
-  great bustard 20 at low water, 18 at high water
-  pheasant 486 at low water, 322 at high water
+  common crane 55 in the coldest months
+  white stork 67 at low water, 27 at high water
+  great bustard 24 at low water, 25 at high water
+  pheasant 503 at low water, 348 at high water
 each kind of ground: what covers it as it grows, and of every hundred slots how many grow each plant
   dry (9%): rock 47%, heath 36%, moss 9%, dry grass 8%; greening with the broadleaves 0.00, the flowers 0.45 0.04 0.04 0.05
     halimium and rosemary 36, mediterranean pine 6, lentisk 5, Mediterranean joint-firs 4, phoenician juniper 3
@@ -554,8 +556,8 @@ animals, one drawn for 10:
   corsac 42 in summer, 42 in winter
   tolai hare 283 in summer, 283 in winter
   demoiselle crane 57 in summer, 0 in winter
-  greylag goose 39 in summer, 0 in winter
-  swan goose 28 in summer, 0 in winter
+  greylag goose 17 in summer, 0 in winter
+  swan goose 44 in summer, 0 in winter
 each kind of ground: what covers it as it grows, and of every hundred slots how many grow each plant
   rock (8%): rock 89%, meadow 10%, woodland 1%; greening with the broadleaves 0.01, the flowers 0.00 0.01
     caragana and spiraea 14, fringed sagewort 8, joint-firs 6, siberian elm 3, asian white birch 2
@@ -646,7 +648,7 @@ animals, one drawn for 10:
   yarkand hare 358 in summer, 358 in winter
   wild boar 95 in summer, 93 in winter
   bactrian camel 25 in summer, 25 in winter
-  pheasant 1149 in summer, 1190 in winter
+  pheasant 1170 in summer, 1176 in winter
 each kind of ground: what covers it as it grows, and of every hundred slots how many grow each plant
   rock (0%): rock 100%; greening with the broadleaves 0.00, the flowers 0.00 0.30 0.00
     reaumuria 10, joint-firs 7, nitre bush and saltworts 2, saxaul 1
@@ -700,8 +702,8 @@ animals, one drawn for 10:
   gaur 558 the year round
   sloth bear 387 the year round, every one drawn
   grey langur 502 the year round
-  peafowl 797 the year round
-  red junglefowl 485 the year round
+  peafowl 816 the year round
+  red junglefowl 456 the year round
 each kind of ground: what covers it as it grows, and of every hundred slots how many grow each plant
   rock (6%): rock 67%, dry grass 29%, woodland 5%; greening with the broadleaves 0.05, the flowers 0.00 0.00
     kulu and salai 22, tendu and bhirra 10, bamboo 6
@@ -795,7 +797,7 @@ Sacramento: mediterranean scrub at 38.6° N, of western north america
   moist: coast live oak 43, blue and valley oak 18, tussock sedges 5, chamise and manzanita 5, mesquite and palo verde 5
   wet: american reed 10, tussock sedges 10, cattails 9, blue and valley oak 9, coast live oak 6, mesquite and palo verde 4, glasswort 4, sycamore and cottonwood 3
   flowers: California poppies, lupines
-  animals: fox, white-tailed deer, raccoon, collared peccary, coyote, pronghorn, grey wolf, brown bear, black bear, puma, american beaver, canada goose
+  animals: fox, white-tailed deer, raccoon, collared peccary, coyote, pronghorn, grey wolf, brown bear, black bear, puma, sandhill crane, american beaver, canada goose
 Los Angeles: steppe at 34.1° N, of western north america
   its year: 14.3 to 23.9 °C; 369 mm of rain, 0.42 times its evaporation; 5044 degree-days over 5 °C; 8 months dry
   dry: chamise and manzanita 44, coast live oak 15, saltbush and creosote 7, blue and valley oak 4
@@ -821,7 +823,7 @@ Santa Fe: steppe at 35.6° N, of western north america
   moist: pinyon and juniper 16, pussy, bebb and sandbar willows 12, tussock sedges 6, big sagebrush 5
   wet: pussy, bebb and sandbar willows 22, american reed 10, tussock sedges 10, cattails 9
   flowers: pasqueflowers, globemallows, rabbitbrush, goldenrods
-  animals: fox, white-tailed deer, raccoon, coyote, pronghorn, bison, grey wolf, brown bear, black bear, puma, snowshoe hare, wild turkey, american beaver, canada goose
+  animals: fox, white-tailed deer, raccoon, coyote, pronghorn, bison, grey wolf, brown bear, black bear, puma, snowshoe hare, sandhill crane, wild turkey, american beaver, canada goose
 Denver: steppe at 39.7° N, of western north america
   its year: -0.8 to 23.2 °C; 384 mm of rain, 0.59 times its evaporation; 2462 degree-days over 5 °C; 1.2 months dry
   dry: fringed sagewort 13, big sagebrush 11, pinyon and juniper 7, Mormon teas 4, ponderosa and jeffrey pine 4
@@ -1039,7 +1041,7 @@ Bordeaux: temperate forest at 44.8° N, of europe
   wet by the sea: alder 19, common reed 16, willow 14, birch 10, tussock sedges 10, cattails 9, grey and goat willows 8, marsh samphire 5; under the trees: male and lady ferns 3
   shore by the sea: alder 28, marsh samphire 25, willow 17, common reed 12, ash 8, birch 6; under the trees: male and lady ferns 10, hazel 1
   flowers: bluebells, wood anemones, oxeye daisies, meadow buttercups
-  animals: roe deer, fox, otter, rabbit, grey wolf, brown bear, brown hare, white stork, pheasant, greylag goose, canada goose
+  animals: roe deer, fox, otter, rabbit, grey wolf, brown bear, brown hare, common crane, white stork, pheasant, greylag goose, canada goose
 Madrid: steppe at 40.4° N, of mediterranean
   its year: 6.3 to 25.6 °C; 401 mm of rain, 0.50 times its evaporation; 3688 degree-days over 5 °C; 4.2 months dry
   dry: halimium and rosemary 15, white wormwood 7, cypress 6, mediterranean pine 5, Mediterranean joint-firs 5, olive and holm oak 4, rowan 4, lentisk 3
@@ -1047,7 +1049,7 @@ Madrid: steppe at 40.4° N, of mediterranean
   moist: olive and holm oak 37, heath and gorse 18, lentisk 11, cork oak 8, tussock sedges 6
   wet: common reed 16, tussock sedges 9, cattails 9, cypress 4, glasswort 3
   flowers: corn poppies, autumn bulbs, asphodels
-  animals: fox, otter, rabbit, egyptian mongoose, red deer, fallow deer, wild boar, iberian lynx, badger, iberian hare, grey wolf, brown bear, white stork, great bustard, pheasant
+  animals: fox, otter, rabbit, egyptian mongoose, red deer, fallow deer, wild boar, iberian lynx, badger, iberian hare, grey wolf, brown bear, common crane, white stork, great bustard, pheasant
 Marrakech: steppe at 31.6° N, of mediterranean
   its year: 12.0 to 29.0 °C; 285 mm of rain, 0.28 times its evaporation; 5498 degree-days over 5 °C; 6.2 months dry
   dry: argan and thuya 24, saltbush and creosote 15, white wormwood 7, Mediterranean joint-firs 4, mediterranean pine 3, olive and holm oak 3

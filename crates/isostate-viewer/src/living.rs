@@ -1037,6 +1037,11 @@ pub struct Animal {
     /// but the mangroves do (`Habit::Mangrove`): the gaur, the sambar, the sloth bear and the
     /// grey langur of India's forests are none of the Sundarbans'
     pub tides: bool,
+    /// whether it only winters where it is kept (`visits = true`): there in the place's coldest
+    /// months alone (`Place::coldest_at`), whatever its lean part, on its winter's ground
+    /// (`winter`) in its groups (`group`), and gone the rest of the year. The common crane's
+    /// winter in Iberia, which has no winter by `WINTER_BELOW`; its summer is another row's
+    pub visits: bool,
     /// its lineage, of the catalogue's (`Lineage`), and its row of all the catalogue's (`Spread`)
     pub lineage: usize,
     pub row: usize,
@@ -1291,6 +1296,15 @@ impl Lean {
     }
 }
 
+/// Of the way from a place's coldest month to its warmest, how far its coldest months reach
+/// (`Place::coldest_at`): so that Madrid's run from the start of November to the end of March,
+/// Bordeaux's from about the 7th of November to the end of March and Sacramento's from about the
+/// 11th of November to the middle of March, when their cranes are there (`Animal::visits`:
+/// GBIF's records, December 2026, nearly all from October to March, most from November to
+/// February). A quarter would leave Sacramento's November out, a third would keep Madrid's into
+/// April.
+pub const COLDEST: f32 = 0.3;
+
 /// Below this mean temperature (°C) a place is in its winter, as its animals are: in their
 /// winter coats and on their winter ground. At Örnsköldsvik from about the end of October to the
 /// start of April, as its snow lies on the low ground (terrain.wesl `conditions_ground`) give or take
@@ -1323,6 +1337,21 @@ impl Place {
     /// Whether the place is in its winter at a phase of the year (`WINTER_BELOW`).
     pub fn winter_at(&self, phase: f32) -> bool {
         self.temperature_at(phase) < WINTER_BELOW
+    }
+
+    /// Whether the place is in its coldest months at a phase of the year: the year's curve under
+    /// 0.3 of the way from its coldest month to its warmest (`COLDEST`), when the birds that
+    /// only winter there are there (`Animal::visits`).
+    pub fn coldest_at(&self, phase: f32) -> bool {
+        let (lo, hi) = self.temperature.iter().fold((f32::MAX, f32::MIN), |(lo, hi), &t| (lo.min(t), hi.max(t)));
+        self.temperature_at(phase) < lo + COLDEST * (hi - lo)
+    }
+
+    /// Whether it is in its coldest months (`coldest_at`) at each of `n` steps of the year, at the
+    /// middle of each: a game's places' visitors go by these (wildlife.rs), as their other
+    /// animals by `lean_steps`.
+    pub fn coldest_steps(&self, n: usize) -> Vec<bool> {
+        (0..n).map(|k| self.coldest_at((k as f32 + 0.5) / n as f32)).collect()
     }
 
     /// Whether it has a winter at all: a month under `WINTER_BELOW` (read off the year's curve,
@@ -2325,9 +2354,11 @@ struct AnimalRow {
     lineage: String,
     form: String,
     density: f32,
-    summer: std::collections::BTreeMap<String, f32>,
+    summer: Option<std::collections::BTreeMap<String, f32>>,
     winter: Option<std::collections::BTreeMap<String, f32>>,
     dry: Option<std::collections::BTreeMap<String, f32>>,
+    #[serde(default)]
+    visits: bool,
     #[serde(default = "one")]
     winter_cold: f32,
     group: [u32; 2],
@@ -2663,8 +2694,16 @@ impl Catalogue {
             let who = format!("the animal \"{}\"", a.name);
             let homes = |map| by_site(map, 0.0, &who);
             // in winter as in summer where the catalogue says nothing of its winter; in a dry
-            // season by its `dry` row, where it gives one
-            let summer = homes(&a.summer)?;
+            // season by its `dry` row, where it gives one; and a visitor of the coldest months on
+            // its winter's ground alone, in its groups then
+            if a.visits && (a.summer.is_some() || a.dry.is_some() || a.winter.is_none() || a.winter_group.is_some()) {
+                return Err(format!("the animal \"{}\" visits in the coldest months: it gives its ground then as its winter row and its groups then as its group, and no summer, dry or winter_group row", a.name));
+            }
+            let summer = match &a.summer {
+                Some(map) => homes(map)?,
+                None if a.visits => [0.0; 6],
+                None => return Err(format!("the animal \"{}\" gives no summer row: its ground in the rest of its year", a.name)),
+            };
             let winter = a.winter.as_ref().map(homes).transpose()?.unwrap_or(summer);
             let dry = a.dry.as_ref().map(homes).transpose()?;
             let winter_group = a.winter_group.unwrap_or(a.group);
@@ -2708,6 +2747,7 @@ impl Catalogue {
                 dry_months: a.dry_months,
                 grazes: a.grazes,
                 tides: a.tides,
+                visits: a.visits,
                 lineage,
                 row,
             });
@@ -2889,8 +2929,10 @@ impl Catalogue {
     /// How far each kind of ground at a place is each animal's home, in the rest of its year or
     /// in its lean part (`lean`: `Place::lean_at`), in the catalogue's order, then `Site`'s: as
     /// far as the catalogue says, in summer or in winter (`Animal::home`; at the high water as in
-    /// a winter), or in a dry season by its `dry` row where it gives one (`Animal::dry`), and for
-    /// one that grazes (`Animal::grazes`) only as far as that ground is open there (`open_on`).
+    /// a winter), or in a dry season by its `dry` row where it gives one (`Animal::dry`), a visitor
+    /// of the coldest months by its winter's row in either (`Animal::visits`: it is set down for
+    /// them alone, showcase/wilds.rs `set_down`), and for one that grazes (`Animal::grazes`) only
+    /// as far as that ground is open there (`open_on`).
     /// The catalogue's capybaras, ten to a square kilometre of a highland river's grassy banks,
     /// are fewer by the Amazon, whose banks are under its forest but for the várzea's meadows.
     pub fn homes(&self, place: &Place, lean: bool) -> Vec<[f32; 6]> {
@@ -2900,7 +2942,7 @@ impl Catalogue {
         self.animals
             .iter()
             .map(|a| {
-                let row = if dry { a.dry.unwrap_or(a.summer) } else if lean { a.winter } else { a.summer };
+                let row = if a.visits || lean && !dry { a.winter } else if dry { a.dry.unwrap_or(a.summer) } else { a.summer };
                 Site::ALL.map(|s| row[s.index()] * if a.grazes { open[s.index()] } else { 1.0 })
             })
             .collect()
@@ -4778,11 +4820,12 @@ mod tests {
         // Sahara's and the savanna's: its hare is the Iberian hare's row, drawn as the Cape hare.
         // And the grey wolf and the brown bear, whose months it has too (the Sierra Morena's, a
         // day's walk north), too few on its land to be kept. And the white stork, the great bustard
-        // and the pheasant (round 129), kept
+        // and the pheasant (round 129), kept; and the common crane of its coldest months, from
+        // November to March, since round 155 (`Animal::visits`)
         let at = |place: &Place| animals_of(cat, place);
         let nine = ["fox", "rabbit", "egyptian mongoose", "red deer", "fallow deer", "wild boar", "iberian lynx", "badger", "iberian hare"];
-        let birds = ["white stork", "great bustard", "pheasant"];
-        assert_eq!(at(place), ["fox", "otter", "rabbit", "egyptian mongoose", "red deer", "fallow deer", "wild boar", "iberian lynx", "badger", "iberian hare", "grey wolf", "brown bear", "white stork", "great bustard", "pheasant"]);
+        let birds = ["common crane", "white stork", "great bustard", "pheasant"];
+        assert_eq!(at(place), ["fox", "otter", "rabbit", "egyptian mongoose", "red deer", "fallow deer", "wild boar", "iberian lynx", "badger", "iberian hare", "grey wolf", "brown bear", "common crane", "white stork", "great bustard", "pheasant"]);
         for name in ["roe deer", "rhesus macaque", "golden wolf", "tiger", "cape hare"] {
             assert!(cat.animals.iter().filter(|a| a.name == name).all(|a| a.suits_place(place) == 0.0), "{name}");
         }
@@ -5399,8 +5442,9 @@ mod tests {
         // the greylag and the Canada goose at both, round 143)
         assert_eq!(at(orn), ["moose", "roe deer", "fox", "otter", "grey wolf", "brown bear", "mountain hare", "common crane", "eurasian beaver", "greylag goose", "canada goose"]);
         // (and the rabbit at Coalbrookdale, England's since the Normans; not on the High Coast; and
-        // the pheasant, England's since the eleventh century)
-        assert_eq!(at(coal), ["roe deer", "fox", "otter", "rabbit", "grey wolf", "brown bear", "brown hare", "pheasant", "greylag goose", "canada goose"]);
+        // the pheasant, England's since the eleventh century; and since round 155 the beaver, let
+        // go or got away in England of late, seen the year round in its mild winter)
+        assert_eq!(at(coal), ["roe deer", "fox", "otter", "rabbit", "grey wolf", "brown bear", "brown hare", "pheasant", "eurasian beaver", "greylag goose", "canada goose"]);
         // at Pittsburgh the red fox, the white-tailed deer and the raccoon, and of 1750 the grey
         // wolf, the black bear and the puma; not the roe deer or the otter (Europe's: its otter is
         // the North American river otter), nor the moose (its summer too hot), nor the brown bear
@@ -6319,9 +6363,10 @@ mod tests {
 
     /// The big birds of the open ground (the tenth of the missing biota; Lexi, 13 December 2026:
     /// "1, 2, and 4") keep to their own lands: the common crane to the north's mires in summer,
-    /// from the High Coast to Yakutsk, not to England nor to Iberia and France, where it only
-    /// winters, which a land with no winter cannot draw; the sandhill crane to the American
-    /// north's, not to Pittsburgh's or Atlanta's summers nor to California, where it winters; the
+    /// from the High Coast to Yakutsk, not to England, and since round 155 to France's and
+    /// Iberia's fields and marshes in their coldest months alone, where it only winters
+    /// (`Animal::visits`); the sandhill crane to the American north's, not to Pittsburgh's or
+    /// Atlanta's summers, and to California's in its coldest months, where it winters; the
     /// sarus crane to India's plains, not to the Sundarbans' tides or Hanoi; the brolga to
     /// Ballarat's and Darwin's wetlands, not to Perth's drier year; the demoiselle crane to the
     /// Mongolian and Caspian steppe, not to Baikal's forest; the crowned crane, the marabou and
@@ -6348,11 +6393,11 @@ mod tests {
             ("Uppsala", &["common crane", "pheasant"], &["white stork"]),
             ("Białowieża", &["common crane", "white stork", "pheasant"], &["great bustard"]),
             ("Coalbrookdale", &["pheasant"], &["common crane", "white stork"]),
-            ("Bordeaux", &["white stork", "pheasant"], &["common crane", "great bustard"]),
-            ("Madrid", &["white stork", "great bustard"], &["common crane"]),
-            ("Doñana", &["white stork", "great bustard"], &["common crane"]),
-            ("Marrakech", &["white stork"], &["great bustard", "pheasant"]),
-            ("Rome", &["white stork", "pheasant"], &["common crane"]),
+            ("Bordeaux", &["white stork", "pheasant", "common crane"], &["great bustard"]),
+            ("Madrid", &["white stork", "great bustard", "common crane"], &[]),
+            ("Doñana", &["white stork", "great bustard", "common crane"], &[]),
+            ("Marrakech", &["white stork"], &["great bustard", "pheasant", "common crane"]),
+            ("Rome", &["white stork", "pheasant", "common crane"], &[]),
             ("London", &["pheasant"], &["great bustard", "common crane"]),
             ("Yakutsk", &["common crane"], &["pheasant"]),
             ("Irkutsk", &["common crane"], &["demoiselle crane"]),
@@ -6367,7 +6412,7 @@ mod tests {
             ("Quebec City", &["sandhill crane", "wild turkey"], &["pheasant"]),
             ("Pittsburgh", &["wild turkey"], &["sandhill crane", "pheasant"]),
             ("Atlanta", &["wild turkey"], &["sandhill crane"]),
-            ("Sacramento", &[], &["wild turkey", "sandhill crane", "pheasant"]),
+            ("Sacramento", &["sandhill crane"], &["wild turkey", "pheasant"]),
             ("Seattle", &[], &["wild turkey", "pheasant"]),
             ("Denver", &["wild turkey"], &["sandhill crane", "pheasant"]),
             ("Nagpur", &["sarus crane", "peafowl", "red junglefowl", "lesser adjutant"], &[]),
@@ -6398,7 +6443,8 @@ mod tests {
             ("Los Angeles", &[], &["peafowl"]),
         ]);
         let rows = |name: &str| cat.animals.iter().filter(|a| a.name == name).collect::<Vec<_>>();
-        // the breeders of the north and of the steppe are gone in its winter; the white stork out
+        // the breeders of the north and of the steppe are gone in its winter (the cranes' winters
+        // are rows of their own, `a_visitor_is_there_in_the_coldest_months`); the white stork out
         // of Europe's cold lands in their winter, in its mild ones the year round, and out of
         // Africa in its dry season
         for name in ["common crane", "sandhill crane", "demoiselle crane"] {
@@ -6830,7 +6876,8 @@ mod tests {
     /// glassworts of the dry lands' salt shores, the Mediterranean's, California's and the Cape's,
     /// central Asia's salt flats and Australia's samphires, and none in the humid lands, whose
     /// shores are their rivers' as much as the sea's (sites.rs) and the glassworts the salt's; the
-    /// beavers where the winter freezes their waters, not in Britain's or Biscay's mild ones; the
+    /// beavers where the winter freezes their waters, and since round 155 in Britain's mild ones,
+    /// where they were let go or got away of late, seen the year round, not in Biscay's; the
     /// brown lemurs at Madagascar's highland, and not the ring-tail of its drier south; and the
     /// southern Andes' huemul and pudú, the red deer that stood in for them left to New Zealand.
     #[test]
@@ -6867,8 +6914,8 @@ mod tests {
             ("Örnsköldsvik", &["eurasian beaver"][..], &["american beaver"][..]),
             ("Uppsala", &["eurasian beaver"], &[]),
             ("Białowieża", &["eurasian beaver"], &[]),
-            ("Coalbrookdale", &[], &["eurasian beaver"]),
-            ("London", &[], &["eurasian beaver"]),
+            ("Coalbrookdale", &["eurasian beaver"], &[]),
+            ("London", &["eurasian beaver"], &[]),
             ("Bordeaux", &[], &["eurasian beaver"]),
             ("Pittsburgh", &["american beaver"], &["eurasian beaver"]),
             ("Fairbanks", &["american beaver"], &[]),
@@ -6886,10 +6933,12 @@ mod tests {
             ("Buenos Aires", &[], &["huemul", "pudú"]),
             ("Christchurch", &["red deer"], &["huemul", "pudú"]),
         ]);
-        // the beavers under the ice in their lodges in the winter; each of the few huemuls drawn
+        // the beavers under the ice in their lodges in the winter, where it freezes, and out by
+        // their open water the year round where it does not; each of the few huemuls drawn
         let rows = |name: &str| cat.animals.iter().filter(|a| a.name == name).collect::<Vec<_>>();
         for name in ["eurasian beaver", "american beaver"] {
             assert_eq!(rows(name)[0].winter, [0.0; 6], "{name}");
+            assert!(rows(name).len() == 2 && rows(name)[1].winter == rows(name)[1].summer, "{name}");
         }
         assert_eq!(rows("huemul")[0].drawn, 1.0);
         // their lineages: the glassworts and the beavers a role each, as nothing else keeps to the
@@ -7074,6 +7123,56 @@ mod tests {
     /// The same of one animal, whose row is `rest`, and what the test adds.
     fn animal_row(rest: &str) -> String {
         format!("[[lineage]]\nname = \"y\"\nrole = \"grazer\"\nage = 10\nsea = \"none\"\nearth = \"europe\"\n[[animal]]\nlineage = \"y\"\n{rest}")
+    }
+
+    /// A row may visit a land's coldest months alone (`Animal::visits`; Considering 2 of Lexi's
+    /// lists of 14 December): the common crane's winter at Bordeaux, Madrid and Doñana, and not at
+    /// Marrakech or London; the sandhill crane's at Sacramento and Santa Fe, a little at Denver,
+    /// and not at Phoenix, Los Angeles or Seattle. Madrid's coldest months are from November to
+    /// March, Sacramento's from November to the middle of March (`Place::coldest_at`); a visitor
+    /// keeps its winter's ground in either part of a year (`Catalogue::homes`), and its row is
+    /// that alone. And the beavers of the mild winters seen the year round: London's and
+    /// Coalbrookdale's of the Eurasian beaver's second row, whose winter is its summer, the High
+    /// Coast's of the first, gone under the ice in winter; Pittsburgh's of both, the second's the
+    /// most.
+    #[test]
+    fn a_visitor_is_there_in_the_coldest_months() {
+        let cat = Catalogue::standard();
+        let at = |name: &str| cat.places.iter().chain(&cat.stations).find(|p| p.name == name).unwrap_or_else(|| panic!("{name}"));
+        let day = |d: f32| (d + 10.0) / 365.0;
+        let (madrid, sacramento) = (at("Madrid"), at("Sacramento"));
+        assert!([5.0, 40.0, 75.0, 320.0, 350.0].iter().all(|&d| madrid.coldest_at(day(d))) && [105.0, 170.0, 280.0].iter().all(|&d| !madrid.coldest_at(day(d))));
+        assert!([15.0, 60.0, 330.0].iter().all(|&d| sacramento.coldest_at(day(d))) && [90.0, 200.0, 300.0].iter().all(|&d| !sacramento.coldest_at(day(d))));
+        assert_eq!(madrid.coldest_steps(24), (0..24).map(|k| madrid.coldest_at((k as f32 + 0.5) / 24.0)).collect::<Vec<_>>());
+        let row = |name: &str, visits: bool| cat.animals.iter().position(|a| a.name == name && a.visits == visits).unwrap_or_else(|| panic!("{name}"));
+        let (crane, sandhill) = (row("common crane", true), row("sandhill crane", true));
+        let suits = |k: usize, place: &str| cat.animals[k].suits_place(at(place));
+        for (k, there, not) in [(crane, &["Bordeaux", "Madrid", "Doñana"][..], &["Marrakech", "London", "Uppsala"][..]), (sandhill, &["Sacramento", "Santa Fe"], &["Phoenix", "Los Angeles", "Seattle", "Quebec City"])] {
+            assert!(there.iter().all(|p| suits(k, p) == 1.0) && not.iter().all(|p| suits(k, p) == 0.0), "{}", cat.animals[k].name);
+        }
+        assert!(suits(sandhill, "Denver") > 0.0 && suits(sandhill, "Denver") < 0.5);
+        let a = &cat.animals[crane];
+        assert_eq!(a.summer, [0.0; 6]);
+        let homes = |lean: bool| cat.homes(madrid, lean)[crane];
+        assert!(homes(false) == homes(true) && homes(false)[Site::Fresh.index()] > 0.0);
+        // a visitor gives its winter's ground and its groups then, and nothing else
+        let visitor = animal_row("name = \"x\"\nform = \"crane\"\ndensity = 1\nvisits = true\ngroup = [2, 4]\n");
+        let ground = "winter = { fresh = 1 }\n";
+        assert!(Catalogue::read(&visitor).unwrap_err().contains("visits in the coldest months"));
+        assert!(Catalogue::read(&format!("{visitor}{ground}summer = {{ fresh = 1 }}\n")).unwrap_err().contains("no summer"));
+        assert!(Catalogue::read(&format!("{visitor}{ground}winter_group = [1, 2]\n")).unwrap_err().contains("winter_group"));
+        assert!(Catalogue::read(&animal_row("name = \"x\"\nform = \"crane\"\ndensity = 1\ngroup = [2, 4]\n")).unwrap_err().contains("no summer row"));
+        let one = Catalogue::read(&format!("{visitor}{ground}")).unwrap();
+        assert!(one.animals[0].visits && one.animals[0].summer == [0.0; 6] && one.animals[0].winter[Site::Fresh.index()] == 1.0);
+        // the beavers of the mild winters
+        let beavers = |name: &str, place: &str| -> Vec<(bool, f32)> { cat.animals.iter().filter(|a| a.name == name).map(|a| (a.winter == [0.0; 6], a.suits_place(at(place)))).filter(|r| r.1 > 0.0).collect() };
+        for place in ["London", "Coalbrookdale"] {
+            assert_eq!(beavers("eurasian beaver", place), [(false, 1.0)], "{place}");
+        }
+        assert_eq!(beavers("eurasian beaver", "Örnsköldsvik"), [(true, 1.0)]);
+        let pitt = beavers("american beaver", "Pittsburgh");
+        assert!(pitt.len() == 2 && pitt[0].0 && !pitt[1].0 && pitt[1].1 > pitt[0].1, "{pitt:?}");
+        assert_eq!(beavers("american beaver", "Quebec City"), [(true, 1.0)]);
     }
 
     /// A place's lean part read at steps through its year (`Place::lean_steps`, for a game's
@@ -7451,8 +7550,10 @@ mod tests {
         assert_eq!(animals(&cat, orn, &[0.0, 0.0, 0.0, 0.0, 5.0, 5.0]), ["moose", "roe deer", "fox", "otter", "mountain hare", "common crane", "eurasian beaver", "greylag goose", "canada goose"]);
         // as many of it to a square kilometre however large the land
         assert_eq!(animals(&cat, orn, &land.map(|v| v * 40.0)), kept);
+        // (and the Severn's beaver since round 155, of the mild winters' row, as many as by the
+        // High Coast's water: the otter by the same water too few still)
         let (coal, op) = (cat.place("Coalbrookdale").unwrap(), cat.place("Ouro Preto").unwrap());
-        assert_eq!(animals(&cat, coal, &[17.0, 27.0, 40.0, 12.0, 1.0, 3.0]), ["roe deer", "fox", "rabbit", "brown hare", "pheasant", "greylag goose", "canada goose"]);
+        assert_eq!(animals(&cat, coal, &[17.0, 27.0, 40.0, 12.0, 1.0, 3.0]), ["roe deer", "fox", "rabbit", "brown hare", "pheasant", "eurasian beaver", "greylag goose", "canada goose"]);
         // an animal as common as ten to the square kilometre added to the High Coast's: by its
         // share of the animals the fox would be fewer than one in twenty of them, but as many
         // foxes live there as before, and they are kept
