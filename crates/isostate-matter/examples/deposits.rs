@@ -3,7 +3,7 @@
 //!
 //! cargo run --profile work -p isostate-matter --example deposits -- [--land FILE] [--lands DIR] [--out DIR] [--tag NAME]
 //! cargo run --profile work -p isostate-matter --example deposits -- --run [--set p.era.NAME=1 ...] [--land FILE] [--out DIR] [--tag NAME]
-//! cargo run --profile work -p isostate-matter --example deposits -- --draw-endowment OUT.png CSV ... | --draw-shares OUT.png CSV ...
+//! cargo run --profile work -p isostate-matter --example deposits -- --draw-endowment OUT.png CSV ... | --draw-shares OUT.png oil|gas CSV ...
 //!
 //! Without `--run` it is plain arithmetic, no solve: for every type, the metal (t of its element) the region
 //! holds in each band of `deposits::DEPTHS`, as the history run's ores have it (the generic endowment over
@@ -240,6 +240,14 @@ fn run(e: &Setup, settings: &principles::Settings, region: &str, out: &Path, tag
         let ratio = |a: Option<f64>, b: Option<f64>| match (a, b) { (Some(a), Some(b)) if a.is_finite() && b.is_finite() && b > 0.0 => format!("{:.3}", a / b), _ => "-".into() };
         println!("     crude oil {} h a GJ; bituminous coal as mined {} h a GJ, as the mineral {} h a GJ; crude over coal as mined {} (over the mineral {}); oil_over_coal_gj_us {} (the ruler is unchecked, its value unread): not counted",
             c.map_or("-".into(), |x| format!("{x:.4}")), o.map_or("-".into(), |x| format!("{x:.4}")), m.map_or("-".into(), |x| format!("{x:.4}")), ratio(c, o), ratio(c, m), fmt(point("oil_over_coal_gj_us", y)));
+        // what takes the crude oil and the methane: the five rows taking most, with their share of the good taken
+        for key in ["min:crude oil", "min:methane"] {
+            let Some(g) = e.m.good(key) else { continue };
+            let mut takes: Vec<(String, f64)> = e.m.rows.iter().enumerate().filter(|(r, _)| v.x[*r] > 0.0).map(|(r, row)| (row.name.clone(), v.x[r] * row.in_of(g))).filter(|t| t.1 > 0.0).collect();
+            let tot: f64 = takes.iter().map(|t| t.1).sum();
+            takes.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap());
+            println!("     {} is taken by: {}", &key[4..], takes.iter().take(5).map(|t| format!("{} {:.3}", t.0, t.1 / tot.max(1e-300))).collect::<Vec<_>>().join("; "));
+        }
     }
     let n_el = e.d.el.n();
     let atoms = history::atoms(&e.m, n_el);
@@ -312,12 +320,14 @@ fn draw_endowment(png: &Path, csvs: &[String]) {
     println!("drawn: {}", png.display());
 }
 
-/// Oil's and gas's shares of energy as history counts it, 1850 to 1920, one line each for each CSV (an
+/// Oil's or gas's share of energy as history counts it, 1850 to 1920, one line for each CSV (an
 /// `oilgas-TAG.csv`), on a log scale from 1e-5.
-fn draw_shares(png: &Path, csvs: &[String]) {
+fn draw_shares(png: &Path, args: &[String]) {
+    let (fluid, csvs) = (args[0].as_str(), &args[1..]);
+    let col = if fluid == "gas" { 2usize } else { 1usize };
     let (w, h) = (1200usize, 800usize);
     let mut img = Image::new(w, h, [250, 248, 240]);
-    img.text(40, 16, "OIL (SOLID) AND GAS (DOTTED): SHARE OF ENERGY AS HISTORY COUNTS IT", 3, [40, 40, 40]);
+    img.text(40, 16, &format!("{}: SHARE OF ALL ENERGY AS HISTORY COUNTS IT", fluid.to_uppercase()), 3, [40, 40, 40]);
     let (l, r, t, b) = (120i64, 1170i64, 70i64, 640i64);
     let (lo, hi) = (-5.0f64, 0.0f64);
     let xv = |y: f64| l + ((y - 1850.0) / 70.0 * (r - l) as f64) as i64;
@@ -331,21 +341,18 @@ fn draw_shares(png: &Path, csvs: &[String]) {
         img.line(xv(y as f64), t, xv(y as f64), b, [225, 220, 210]);
         img.text((xv(y as f64) - 14) as usize, (b + 8) as usize, &y.to_string(), 2, [90, 90, 90]);
     }
-    // the rulers: England and Wales 1870, oil of all energy
-    let ew = (xv(1870.0), yv(0.00037));
-    img.rect(ew.0 - 5, ew.1 - 5, ew.0 + 5, ew.1 + 5, [0, 0, 0]);
-    img.text((ew.0 + 10) as usize, (ew.1 - 4) as usize, "OIL, ENGLAND AND WALES, 1870", 1, [0, 0, 0]);
+    // the ruler: England and Wales 1870, oil of all energy (gas has none)
+    if col == 1 {
+        let ew = (xv(1870.0), yv(0.00037));
+        img.rect(ew.0 - 5, ew.1 - 5, ew.0 + 5, ew.1 + 5, [0, 0, 0]);
+        img.text((ew.0 + 10) as usize, (ew.1 - 4) as usize, "THE RULER: ENGLAND AND WALES, 1870", 2, [0, 0, 0]);
+    }
     for (j, p) in csvs.iter().enumerate() {
         let (_, rows) = read_csv(p);
         let c = palette(j);
-        for (col, dotted) in [(1usize, false), (2usize, true)] {
-            let pts: Vec<(i64, i64)> = rows.iter().map(|r| (xv(r[0].parse().unwrap()), yv(r[col].parse().unwrap_or(0.0)))).collect();
-            for (k, w2) in pts.windows(2).enumerate() {
-                if dotted && k % 2 == 1 {
-                    continue;
-                }
-                img.thick(w2[0].0, w2[0].1, w2[1].0, w2[1].1, if dotted { 2 } else { 3 }, c);
-            }
+        let pts: Vec<(i64, i64)> = rows.iter().map(|r| (xv(r[0].parse().unwrap()), yv(r[col].parse().unwrap_or(0.0)))).collect();
+        for w2 in pts.windows(2) {
+            img.thick(w2[0].0, w2[0].1, w2[1].0, w2[1].1, if j < 3 { 2 } else { 4 }, c);
         }
         let x = l as usize + (j % 3) * 350;
         let y = b as usize + 40 + (j / 3) * 22;
