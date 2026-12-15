@@ -257,11 +257,12 @@ mod tests {
 
     /// A slot's numbers are each for one thing: where it stands (1, 2), whether the hardpan or
     /// the thinning takes it or the plant under it (6, 7, 13: wilds.rs), how its plant and the
-    /// one under it are drawn and where that one stands, its stand's kind, then its plant picked
-    /// by one number each (20 on) and the one under it by one each (`UNDER` on).
+    /// one under it are drawn and where that one stands, its stand's kind, the years they go by,
+    /// then its plant picked by one number each (20 on) and the one under it by one each (`UNDER`
+    /// on).
     #[test]
     fn a_slot_s_numbers_are_each_for_one_thing() {
-        let mut fixed: Vec<i32> = [1, 2, 6, 7, 13, STAND].into_iter().chain(DRAWN_BY).chain(UNDER_DRAWN_BY).chain(UNDER_AT_BY).collect();
+        let mut fixed: Vec<i32> = [1, 2, 6, 7, 13, STAND].into_iter().chain(DRAWN_BY).chain(UNDER_DRAWN_BY).chain(UNDER_AT_BY).chain(YEAR_BY).collect();
         let n = fixed.len();
         fixed.sort();
         fixed.dedup();

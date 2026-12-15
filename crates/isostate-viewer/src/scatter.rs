@@ -2067,8 +2067,7 @@ fn wild(woods: &mut Option<crate::woods::Woods>, thicket: &mut Option<Thicket>, 
     let coin = |k: u32| crate::fields::hash_at(s.x, s.z, k);
     let (grows, under, laid) = woods.as_mut().map_or((Grows::Island, None, None), |w| {
         let Some(place) = w.place_at(s.x, s.z, place_coins(s)) else { return (Grows::Island, None, None) };
-        let Some(site) = w.site(g, s.x, s.z, place) else { return (Grows::Island, None, None) };
-        let sea = w.by_the_sea(g, s.x, s.z, place);
+        let Some((site, sea)) = w.spot(g, s.x, s.z, place) else { return (Grows::Island, None, None) };
         let grows = match what {
             Wild::Tree(_) => w.tree(|a, b| crate::woods::of_a_piece(g, a, b), place, site, sea, (s.x, s.z), (s.u * 11.7).fract()),
             Wild::Bush => w.bush(place, site, sea, (s.u * 17.3).fract()),

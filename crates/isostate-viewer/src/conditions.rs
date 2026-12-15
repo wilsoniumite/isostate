@@ -28,7 +28,7 @@ use bevy::image::{Image, ImageSampler};
 use bevy::math::{Vec2, Vec4};
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 
-use crate::living::{Blooms, Catalogue, Cover, Grows, Leafing, Leaves, Place, Site, COVERS, FLOWERS};
+use crate::living::{by_share, entry, Blooms, Catalogue, Cover, Grows, Leafing, Leaves, Place, Site, COVERS, FLOWERS};
 use crate::look::GroundCover;
 
 /// The layers of a place's numbers in the field's texture, each of four numbers (terrain.wesl
@@ -295,10 +295,8 @@ impl LeafYears {
                 let mut s: Vec<(f32, f32)> = vec![(Leafing::STORE, 0.0)];
                 for p in &shedding {
                     let here = p.suits(&c);
-                    match s.iter_mut().find(|r| r.0 == p.roots) {
-                        Some(r) => r.1 += here,
-                        None if here > 0.0 => s.push((p.roots, here)),
-                        None => {}
+                    if here > 0.0 {
+                        *entry(&mut s, p.roots, || 0.0) += here;
                     }
                 }
                 let all: f32 = s.iter().map(|r| r.1).sum();
@@ -367,14 +365,7 @@ impl LeafYears {
     pub fn tree(&self, place: usize, roots: f32, coin: f32) -> LeafYear {
         let own = self.of.get(place).copied().unwrap_or(LeafYear::Never);
         let Some((_, ys)) = self.trees.get(place).and_then(|t| t.iter().find(|s| s.0 == roots)) else { return own };
-        let mut left = coin;
-        ys.iter()
-            .find(|&&(_, share)| {
-                left -= share;
-                left < 0.0
-            })
-            .or(ys.last())
-            .map_or(own, |y| y.0)
+        by_share(ys, coin).copied().unwrap_or(own)
     }
 }
 
@@ -950,8 +941,7 @@ mod tests {
         let cat = Catalogue::standard();
         let tadoba = cat.place("Tadoba").unwrap();
         let darwin = cat.stations.iter().find(|s| s.name == "Darwin").unwrap();
-        let mix = |x: &[f32; 12], y: &[f32; 12]| std::array::from_fn::<f32, 12, _>(|m| x[m] + (y[m] - x[m]) * 0.42);
-        let between = Place { temperature: mix(&darwin.temperature, &tadoba.temperature), rain: mix(&darwin.rain, &tadoba.rain), latitude: darwin.latitude + (tadoba.latitude - darwin.latitude) * 0.42, tides: false, rises: None, hardpan: None, shaded: None, ..darwin.clone() };
+        let between = crate::living::between(darwin, tadoba, 0.42);
         let mut field = Field::new(2, 1);
         field.lay(0, 0, tadoba, 1.0);
         field.lay(1, 0, cat.place("Coalbrookdale").unwrap(), 1.0);

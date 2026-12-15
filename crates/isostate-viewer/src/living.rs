@@ -3916,11 +3916,7 @@ mod tests {
         assert_eq!((place.realm, place.rock.as_str(), place.has_winter()), (Some(Realm::Indomalaya), "silt", false));
         let [rock, dry, fresh, moist, wet, shore] = on_each("Sundarbans");
         let mangroves = ["sundari", "keora", "passur and kankra", "baen", "gewa", "golpata", "hental", "goran"];
-        for s in [&rock, &dry, &fresh, &moist, &wet, &shore] {
-            for (name, x) in s.iter() {
-                assert!(*x == 0.0 || mangroves.contains(&name.as_str()), "{name}: {s:?}");
-            }
-        }
+        only(&[&rock, &dry, &fresh, &moist, &wet, &shore], &[&mangroves]);
         // its months without its tides would grow India's own dry forest's trees, the semal and
         // the arjun of its streams (Tadoba's), and no mangrove; and with them, each of its own
         let plant = |name: &str| cat.plants.iter().find(|p| p.name == name).unwrap_or_else(|| panic!("no plant {name}"));
@@ -4321,21 +4317,13 @@ mod tests {
         let plant = |name: &str| cat.plants.iter().find(|p| p.name == name).unwrap_or_else(|| panic!("no plant {name}"));
         let [rock, dry, fresh, moist, wet, shore] = on_each("Cairo");
         // the desert the saltbush's alone, and thin
-        for s in [&rock, &dry, &fresh] {
-            for (name, x) in s.iter() {
-                assert!(*x == 0.0 || name == "saltbush and creosote", "{name}: {s:?}");
-            }
-        }
+        only(&[&rock, &dry, &fresh], &[&["saltbush and creosote"]]);
         assert!(share(&fresh, "saltbush and creosote") > 0.05 && sum(&fresh) < 0.25 && sum(&rock) < sum(&fresh), "{rock:?} {fresh:?}");
         // the watered ground the valley's trees' alone, and the Nile's reed: the date palm the
         // most of the moist ground, the sunt and the tamarisk with it; the tamarisk and the willow
         // by the water and in the marsh; the saltbush none, kept off by the water (its most of
         // wetness under 1)
-        for s in [&moist, &wet, &shore] {
-            for (name, x) in s.iter() {
-                assert!(*x == 0.0 || trees.contains(&name.as_str()) || name == "common reed", "{name}: {s:?}");
-            }
-        }
+        only(&[&moist, &wet, &shore], &[&trees, &["common reed"]]);
         assert!(plant("saltbush and creosote").wetness.is_some_and(|[_, most]| most < 1.0));
         assert!(moist.iter().all(|x| x.1 <= share(&moist, "date palm")) && share(&moist, "date palm") > 0.05, "{moist:?}");
         assert!(share(&moist, "sunt") > 0.02 && share(&moist, "tamarisk") > 0.0, "{moist:?}");
@@ -5561,33 +5549,6 @@ mod tests {
     /// dry one; the everlastings at Perth and Mildura in September and October, and not at
     /// Ballarat; the slipperworts at Punta Arenas from November; and the savanna's flowers of the
     /// rains at the Serengeti, Voi and Tadoba as the rains come.
-    /// The south's and the tropics' flowers (Considering 4 of Lexi's lists) come out in their own
-    /// weeks where they live, as GBIF's records of them have them, and nowhere their ground is
-    /// dry then: the Cape's daisies and bulbs at Cape Town from August into October, at the end
-    /// of its wet winter, and never at Johannesburg, whose months warm as the Cape's do in its
-    /// dry one; the everlastings at Perth and Mildura in September and October, and not at
-    /// Ballarat; the slipperworts at Punta Arenas from November; and the savanna's flowers of the
-    /// rains at the Serengeti, Voi and Tadoba as the rains come.
-    #[test]
-    fn zz_probe_r141() {
-        let cat = Catalogue::standard();
-        let new = ["fireball lilies", "crinum lilies", "harmal", "sea lavenders", "rabbitbrush", "globemallows", "desert marigold", "mulla-mullas"];
-        let mut names: Vec<&str> = cat.places.iter().map(|p| p.name.as_str()).chain(cat.stations.iter().map(|s| s.name.as_str())).collect();
-        names.dedup();
-        for n in names {
-            let p = land(&cat, n);
-            let fl: Vec<String> = cat.flowers_of(p).iter().map(|(f, s)| format!("{} {:.2}", f.name, s)).collect();
-            let all: Vec<String> = cat.flowers.iter().filter(|f| new.contains(&f.name.as_str())).map(|f| (f, f.suits_place(p))).filter(|&(_, s)| s > 0.0).map(|(f, s)| format!("{} {:.2}", f.name, s)).collect();
-            if all.is_empty() { continue; }
-            println!("PROBE {n}: kept [{}] | new suiting [{}]", fl.join(", "), all.join(", "));
-            for f in cat.flowers.iter().filter(|f| new.contains(&f.name.as_str()) && f.suits_place(p) > 0.0) {
-                let fresh = half_months_out(f, p);
-                let on: Vec<String> = Site::ALL.iter().map(|&s| format!("{:?}:{}", s, (0..24).filter(|h| p.flower_on(f.blooms, f.deep, s, day(h / 2 + 1, if h % 2 == 0 { 1.0 } else { 16.0 }), 0.0) > 0.4).count())).collect();
-                println!("PROBE     {}: fresh {:?} | half-months by site {}", f.name, fresh, on.join(" "));
-            }
-        }
-    }
-
     #[test]
     fn the_south_s_and_the_tropics_flowers_come_out_in_their_own_weeks() {
         let cat = Catalogue::standard();
@@ -6062,8 +6023,7 @@ mod tests {
 
     /// The animals at a place or a station: those more than half suited to it.
     fn animals_at<'a>(cat: &'a Catalogue, name: &str) -> Vec<&'a str> {
-        let p = land(cat, name);
-        cat.animals.iter().filter(|a| a.suits_place(p) > 0.5).map(|a| a.name.as_str()).collect()
+        animals_of(cat, land(cat, name))
     }
 
     /// The plants at a place or a station: those more than half suited to its months.

@@ -45,7 +45,7 @@ use isostate_gen::{shade, MeshBuf, Palette, Rgba, Site as Stand};
 
 use crate::conditions::{Field, LeafYear};
 use crate::fields::{hash3, hash_at};
-use crate::living::{habit, shares_of, Catalogue, Site};
+use crate::living::{habit, shares_of, Catalogue, Site, Waters};
 use crate::look::{Look, Stands};
 use crate::world::Ground;
 
@@ -241,6 +241,16 @@ struct OnGround {
     floor_and_open: [f32; 2],
 }
 
+/// What a game's place's land is to what grows on it (`Woods::land_of`): whether anything grows
+/// on any of its ground, whether a plant of the salt does by the sea (`Catalogue::salt_suits`), and
+/// what its waters do to its kinds of ground (`living::Place::waters`).
+#[derive(Clone, Copy, Debug)]
+struct Land {
+    lives: bool,
+    salt: bool,
+    waters: Waters,
+}
+
 /// What a game's land grows, by place and kind of ground, worked out as the year's trees are
 /// placed and kept for the rest of them.
 pub struct Woods<'a> {
@@ -250,9 +260,8 @@ pub struct Woods<'a> {
     /// each plant's outline, where it is drawn so (`PLAIN`)
     outline: Vec<Option<Outline>>,
     known: HashMap<(usize, usize, bool), OnGround>,
-    /// at each place, whether anything grows there, and whether a plant of the salt does by the
-    /// sea (`Catalogue::salt_suits`)
-    lives: HashMap<usize, [bool; 2]>,
+    /// each place's land (`land_of`)
+    lands: HashMap<usize, Land>,
 }
 
 /// A plant's model at size 1 (`isostate_gen::flora::plant`).
@@ -341,6 +350,13 @@ pub fn of_a_piece(g: &Ground, a: Vec2, b: Vec2) -> bool {
     true
 }
 
+/// The middle of the stand of the square `a`, `b` of the stands' (`Stands::apart` wide), in
+/// squares: somewhere in it, by numbers of its own (`stand_at`).
+fn middle(a: i32, b: i32) -> Vec2 {
+    let (u, v) = (a as u32, b as u32);
+    Vec2::new(a as f32 + hash3(u, v, MIDDLE), b as f32 + hash3(u, v, MIDDLE + 1))
+}
+
 /// The stand a spot (in cells) is in: of the stands' middles round it, one somewhere in each
 /// square `apart` wide (`Stands`), the nearest to the spot moved by numbers of its own, `blend` in
 /// all each way, so that two stands blend along their edge and meet on no line; but of those the
@@ -353,9 +369,8 @@ fn stand_at(st: &Stands, x: f32, z: f32, land: impl Fn(Vec2, Vec2) -> bool) -> (
     let (i, j) = (at.x.floor() as i32, at.y.floor() as i32);
     let mut round: [(f32, Vec2, (u32, u32)); 9] = std::array::from_fn(|k| {
         let (a, b) = (i - 1 + k as i32 / 3, j - 1 + k as i32 % 3);
-        let (u, v) = (a as u32, b as u32);
-        let middle = Vec2::new(a as f32 + hash3(u, v, MIDDLE), b as f32 + hash3(u, v, MIDDLE + 1));
-        (at.distance_squared(middle), middle * st.apart, (u, v))
+        let middle = middle(a, b);
+        (at.distance_squared(middle), middle * st.apart, (a as u32, b as u32))
     });
     round.sort_by(|p, q| p.0.total_cmp(&q.0));
     let spot = Vec2::new(x, z);
@@ -412,7 +427,8 @@ impl Standing {
     /// own: of its stand's kinds (`coin_at`, the land between parting the stands: `land`), each as
     /// often as it grows there.
     pub fn pick(&self, land: impl Fn(Vec2, Vec2) -> bool, trees: &[(usize, f32)], at: (f32, f32), coin: f32) -> Option<usize> {
-        choose(trees, self.coin_at(land, at, coin))
+        // (and no stand looked for where there is one tree or none to pick)
+        choose(trees, if trees.len() > 1 { self.coin_at(land, at, coin) } else { coin })
     }
 }
 
@@ -424,7 +440,7 @@ impl<'a> Woods<'a> {
             return None;
         }
         let outline = cat.plants.iter().map(|p| (vertices(p.form, lk) > PLAIN).then(|| Outline::of(p.form, lk))).collect();
-        Some(Woods { field, cat, standing: Standing::of(cat, lk), outline, known: HashMap::new(), lives: HashMap::new() })
+        Some(Woods { field, cat, standing: Standing::of(cat, lk), outline, known: HashMap::new(), lands: HashMap::new() })
     }
 
     /// The place at a spot (in cells), as ragged as the ground's colours (`Field::ragged_place_at`).
@@ -432,14 +448,22 @@ impl<'a> Woods<'a> {
         self.field.ragged_place_at(x, z, coins)
     }
 
-    /// What grows on a kind of ground at a place, by the sea or not (`by_the_sea`), worked out the
+    /// A place's land (`Land`), worked out the first time it is asked for: its climate only then,
+    /// as it takes a while.
+    fn land_of(&mut self, place: usize) -> Land {
+        let (cat, field) = (self.cat, self.field);
+        *self.lands.entry(place).or_insert_with(|| {
+            let p = &field.places[place];
+            let c = p.climate();
+            Land { lives: Site::ALL.into_iter().any(|s| cat.living_kept_on(&c, s).iter().any(|&ch| ch > 0.0)), salt: cat.salt_suits(&c), waters: p.waters() }
+        })
+    }
+
+    /// What grows on a kind of ground at a place, by the sea or not (`spot`), worked out the
     /// first time it is asked for: its place's climate only then, as it takes a while.
     fn ground(&mut self, place: usize, site: Site, sea: bool) -> &OnGround {
+        let Land { lives, salt, .. } = self.land_of(place);
         let (cat, field, standing) = (self.cat, self.field, &self.standing);
-        let [lives, salt] = *self.lives.entry(place).or_insert_with(|| {
-            let c = field.places[place].climate();
-            [Site::ALL.into_iter().any(|s| cat.living_kept_on(&c, s).iter().any(|&ch| ch > 0.0)), cat.salt_suits(&c)]
-        });
         // (by the sea as the rest of the place's land, where no plant of the salt would stand)
         let sea = sea && salt;
         self.known.entry((place, site.index(), sea)).or_insert_with(|| {
@@ -479,19 +503,18 @@ impl<'a> Woods<'a> {
     /// edge by the slot's own numbers (`place_at`); none off the places' land.
     pub fn gap_at(&mut self, g: &Ground, (x, z): (f32, f32), coins: (f32, f32)) -> Option<[f32; 2]> {
         let place = self.place_at(x, z, coins)?;
-        let site = self.site(g, x, z, place)?;
-        Some(self.floor_at(place, site, self.by_the_sea(g, x, z, place), None))
+        let (site, sea) = self.spot(g, x, z, place)?;
+        Some(self.floor_at(place, site, sea, None))
     }
 
-    /// What a spot's kind of ground is, at its place.
-    pub fn site(&self, g: &Ground, x: f32, z: f32, place: usize) -> Option<Site> {
-        crate::sites::site_at(g, x, z, self.field.places[place].waters())
-    }
-
-    /// Whether a spot lies by the sea, its ground salt (sites.rs `by_the_sea`), where a plant of
-    /// the salt stands (`living::Plant::salt`); a lake's shores and a river's are fresh.
-    pub fn by_the_sea(&self, g: &Ground, x: f32, z: f32, place: usize) -> bool {
-        crate::sites::by_the_sea(g, x, z, self.field.places[place].waters())
+    /// What a spot's kind of ground is, at its place (sites.rs `site_at`), and whether it lies by
+    /// the sea, its ground salt (sites.rs `by_the_sea`), where a plant of the salt stands
+    /// (`living::Plant::salt`): a lake's shores and a river's are fresh, and the land of a place
+    /// none of whose plants is of the salt is as fresh by the sea as away from it.
+    pub fn spot(&mut self, g: &Ground, x: f32, z: f32, place: usize) -> Option<(Site, bool)> {
+        let Land { salt, waters, .. } = self.land_of(place);
+        let site = crate::sites::site_at(g, x, z, waters)?;
+        Some((site, salt && crate::sites::by_the_sea(g, x, z, waters)))
     }
 
     /// The tree on a slot of a wood or a field at a spot (in cells), by a number of its own (0 to
@@ -499,7 +522,10 @@ impl<'a> Woods<'a> {
     /// `land`, `of_a_piece`), each one of the tall plants that grow on its ground, each as often as
     /// it grows there, or, where none does, one of the low.
     pub fn tree(&mut self, land: impl Fn(Vec2, Vec2) -> bool, place: usize, site: Site, sea: bool, (x, z): (f32, f32), coin: f32) -> Grows {
-        let coin = self.standing.coin_at(land, (x, z), coin);
+        // (and no stand looked for where there is one plant or none to pick: `choose`)
+        let on = self.ground(place, site, sea);
+        let many = on.tall.len() > 1 || (on.tall.is_empty() && on.low.len() > 1);
+        let coin = if many { self.standing.coin_at(land, (x, z), coin) } else { coin };
         self.tall_or_low(place, site, sea, coin)
     }
 
@@ -833,7 +859,7 @@ mod tests {
             if u & ALONE != 0 {
                 alone += 1;
             } else {
-                let middle = Vec2::new(u as f32 + hash3(u, v, MIDDLE), v as f32 + hash3(u, v, MIDDLE + 1)) * st.apart;
+                let middle = middle(u as i32, v as i32) * st.apart;
                 assert!(strip(middle), "at {x}, {z}: a stand whose middle is at {middle}");
                 on += 1;
             }
