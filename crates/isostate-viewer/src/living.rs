@@ -329,7 +329,8 @@ pub enum Habit {
     /// its earth and sand; and the wormwoods and the sagebrush over the steppe's grass and the cold
     /// desert's earth; and the wet ground's reeds, papyrus and sedges, as Svalbard's cottongrass,
     /// over the marsh's own floor, and the glasswort over the salt marsh's; and the cold desert's
-    /// reaumuria and joint-fir over its gravel and clay
+    /// reaumuria and joint-fir over its gravel and clay; and the cattail over the marsh's floor, as
+    /// the reed, and West Africa's bushwillow over the savanna's grass
     Open,
     /// a mangrove: it stands in the mud the salt tides cover and leave, its roots up out of it to
     /// breathe, and the mud is its floor on any kind of ground; it grows only where the tides come
@@ -403,6 +404,9 @@ pub fn habit(form: Form) -> Habit {
         // steppe's; and the heather, the moor's cover itself
         Form::Reaumuria | Form::JointFir => Habit::Open,
         Form::Heather => Habit::Heath,
+        // the cattail, its floor the marsh's own, as the reed's; and the savanna's bushwillow,
+        // over its grass, as the corkwood
+        Form::Cattail | Form::Bushwillow => Habit::Open,
         Form::Sundari | Form::Keora | Form::Baen | Form::Gewa | Form::Golpata | Form::Hental | Form::Goran => Habit::Mangrove,
     }
 }

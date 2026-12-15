@@ -438,6 +438,13 @@ pub struct Flora {
     pub joint_fir_cones: Colour,
     pub heather: Colour,
     pub heather_flowers: Colour,
+    pub cattail: Colour,
+    pub cattail_straw: Colour,
+    pub cattail_head: Colour,
+    pub cattail_spike: Colour,
+    pub cattail_fluff: Colour,
+    pub bushwillow: Colour,
+    pub bushwillow_bark: Colour,
 }
 
 /// The wild animals' coats (fauna.rs).

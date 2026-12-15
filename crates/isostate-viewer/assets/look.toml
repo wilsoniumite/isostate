@@ -347,6 +347,25 @@ globemallows = "#e8703a"
 # the mulla-mullas' furry spikes over Australia's red sand and its mulga
 # country, August to November, pink-mauve: a dusty pink
 "mulla-mullas" = "#cf8fc4"
+# The rows the rounds left out (14 December).
+# the black-eyed Susans' golden daisies over North America's meadows, old
+# fields and prairie in July, their dark eyes too small to tell from a step
+# off: a deep orange-gold
+"black-eyed Susans" = "#eaa42a"
+# the lupines' spikes over the West's mountain meadows and the north's
+# clearings in June, blue-violet with some pink and white among them: a clear
+# blue-violet
+lupines = "#6f78d8"
+# the day lilies' orange trumpets over Japan's, Korea's and China's meadows
+# and banks in July
+"day lilies" = "#ee8f2e"
+# the autumn crocuses' lilac-pink goblets over the Mediterranean's dry grass in
+# September and October, before the rains, the squills' pale lilac and the sea
+# squill's white spikes among them: a soft lilac-pink
+"autumn bulbs" = "#cf94c8"
+# the belladonna lilies' rose-pink trumpets over the Cape's dry ground in March,
+# at the dry summer's end, on bare stems before their leaves
+"March lilies" = "#f19bb3"
 
 [sea]
 # The sea's surface, painted by its own shader (src/sea.wesl).
@@ -1132,6 +1151,18 @@ joint_fir_foot = "#5c4f3d"
 joint_fir_cones = "#b8352b"
 heather = "#4e5a37"
 heather_flowers = "#a2639b"
+# two of the rows the rounds left out (14 December). The cattail: its leaves a
+# grey-green, a little bluer than the reed's, straw through the winter, its
+# heads a dark chocolate brown, paler through the winter and some burst into a
+# buff-white fluff, and the spike over each a pale tan; the bushwillow of West
+# Africa's savanna: its leaves a dull grey-green, its stems grey
+cattail = "#6c8b60"
+cattail_straw = "#b89a68"
+cattail_head = "#5a3a24"
+cattail_spike = "#b39a5c"
+cattail_fluff = "#e0d6c4"
+bushwillow = "#7a8a52"
+bushwillow_bark = "#7d7a70"
 
 [fauna]
 # The wild animals (isostate-gen's fauna.rs), which the showcase's real
