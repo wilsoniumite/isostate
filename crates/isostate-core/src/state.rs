@@ -613,6 +613,11 @@ pub struct State {
     /// the years the next link's window is made from. The observer's alone.
     pub linked: crate::linked::LinkedState,
 
+    // ---------------- joint (docs/rules/joint.md; empty while `joint.enabled` is off, and with no good made together)
+    /// The goods made together, the merchants' take of each by town, and what
+    /// was thrown away of them, a table a year.
+    pub joint: crate::joint::JointState,
+
     // ---------------- city (docs/rules/city.md; empty while its rules are off)
     /// Each town's works' hands at the last yearly step, and its works'
     /// productivity factor for the year.
