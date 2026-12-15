@@ -304,7 +304,7 @@ fn attempt(p: &Problem, max_pivots: Option<usize>, perturb: f64, warm: Option<&[
             head[i] = single[i];
         }
     }
-    let mut lp = Lp { m, n, mg, start, ridx, val, head, lu: Factor::default(), vtol: None, etas: Vec::new(), xb: vec![0.0; m], is_basic: vec![false; ntot], rep: Report::default(), max_pivots: max_pivots.unwrap_or(50 * (m + n) + 10_000), lost: false };
+    let mut lp = Lp { m, n, mg, start, ridx, val, head, lu: Factor::default(), vtol: None, rs: rs.clone(), etas: Vec::new(), xb: vec![0.0; m], is_basic: vec![false; ntot], rep: Report::default(), max_pivots: max_pivots.unwrap_or(50 * (m + n) + 10_000), lost: false };
     lp.rep.rows = m;
     lp.rep.cols = n;
     lp.rep.nonzeros = nnz;
@@ -374,6 +374,12 @@ fn attempt(p: &Problem, max_pivots: Option<usize>, perturb: f64, warm: Option<&[
             if st == Status::Optimal && !lp.lost {
                 status = lp.run(&cost2, &b_true, n + m, true, &mut pivots);
                 lp.reinvert(&b_true);
+            }
+            if st == Status::Infeasible {
+                // a basic variable below nought that no column can raise: with the true sides the programme
+                // has no answer (the perturbation's deficits were what made it feasible). Played area 22's
+                // basket of 2000 and 2050 asks for more metal than its deposits give in a year.
+                status = Status::Infeasible;
             }
             lp.vtol = None;
             lp.rep.dual_pivots += pivots - before;
@@ -520,6 +526,8 @@ struct Lp {
     /// while the true sides are cleared at the end, each column's tolerance below nought (scaled), from
     /// `check_tolerances`, which the dual simplex reads in place of its own
     vtol: Option<Vec<f64>>,
+    /// the rows' scales, by which a row's dual is its good's price or its site's rent
+    rs: Vec<f64>,
     etas: Vec<Eta>,
     xb: Vec<f64>,
     is_basic: Vec<bool>,
@@ -982,7 +990,8 @@ impl Lp {
             let tol_d = (TOL_D * 10f64.powi((stall / 2000) as i32)).min(1e-6);
             let y = self.btran(&cb);
             // pricing: the column with the most negative reduced cost (Bland: the first negative)
-            let (start, ridx, val, is_basic) = (&self.start, &self.ridx, &self.val, &self.is_basic);
+            let (start, ridx, val, is_basic, rs, n, m) = (&self.start, &self.ridx, &self.val, &self.is_basic, &self.rs, self.n, self.m);
+            let pmax = y.iter().zip(rs).fold(0.0f64, |a, (v, s)| a.max((v * s).abs()));
             // each column priced against its own cost and the worth of what it touches, so that a row
             // whose costs are a millionth of another's is priced as finely (the tolerance relative)
             let price = |j: usize| -> f64 {
@@ -996,6 +1005,14 @@ impl Lp {
                 // (a floor of a part in 1e14 of the dearest cost, so that a free column whose price is
                 // rounding is not taken for a bargain)
                 let mag = mag + 1e-14 * cmax;
+                // a good's surplus or a site's slack prices out when its row's price or rent is below nought;
+                // relative to itself that is always all of it, so it is read as lp::check reads the sign,
+                // against the largest price, with a thousandfold margin. (Without it two goods' surpluses
+                // took turns in the basis for 790,000 pivots on played area 22 in 1950, each pricing the
+                // other's row a hair below nought.)
+                if j >= n && j < n + m && -d * rs[j - n] <= 1e-12 * pmax {
+                    return 0.0;
+                }
                 if d < -tol_d * mag { d / mag } else { 0.0 }
             };
             let skip_now = &skip;

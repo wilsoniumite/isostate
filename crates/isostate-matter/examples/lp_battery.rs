@@ -2,12 +2,13 @@
 //! of history's check (the year's basket, the year's capacities, the sparse simplex), and a battery of 32
 //! single-good programmes on Earth's menu at history's capability of 1750, 1800, 1850 and 1900.
 //!
-//! cargo run --profile work -p isostate-matter --example lp_battery -- decades [--land FILE] [--run] [--years 1800,1850]
+//! cargo run --profile work -p isostate-matter --example lp_battery -- decades [--land FILE] [--run] [--why] [--years 1800,1850]
 //! cargo run --profile work -p isostate-matter --example lp_battery -- battery [--years 1900] [--keys electricity]
 //!
 //! decades: each decade's programme, its status by lp::check, the check's four figures, the pivots, the
 //! factorisations, the columns a factorisation found dependent, the largest residual after one; with --run, the
-//! run's hours too (history::solve_year, the recursion with rents) and the ratio LP / run.
+//! run's hours too (history::solve_year, the recursion with rents) and the ratio LP / run; with --why, the year's
+//! largest demands, the sites the run left full and the rows that take the most hours.
 //! battery: for each programme the dense simplex alone, the sparse one alone, and lp::solve (dense, then the
 //! sparse one's answer if it passes), each with its status and hours, and the count of Optimal answers.
 
@@ -26,17 +27,35 @@ fn main() {
     match args.first().map(|s| s.as_str()) {
         Some("decades") => {
             let run = args.iter().any(|a| a == "--run");
+            let why = args.iter().any(|a| a == "--why");
             println!("{:>5} {:>6} {:>14} {:>7} {:>7} {:>13} {:>13} {:>8} {:>8} {:>8} {:>8} {:>8} {:>6} {:>5} {:>8} {:>7}", "year", "rows", "status", "pivots", "secs", "LP hours", "run hours", "LP/run",
                 "primal", "sign", "dual", "gap", "facts", "drop", "residual", "repairs");
             let opts = history::Opts::default();
             for y in years(&[1750, 1800, 1850, 1900, 1950, 2000, 2050]) {
                 let (sol, rep, n, _) = history::check_lp(&e.m, &e.top, y);
-                let run_h = if run {
-                    let v = history::solve_year(&e.m, &e.top, y, &opts);
-                    e.m.rows.iter().enumerate().map(|(r, row)| v.x[r] * row.hours()).sum()
-                } else {
-                    f64::NAN
-                };
+                let v = (run || why).then(|| history::solve_year(&e.m, &e.top, y, &opts));
+                let run_h = v.as_ref().map_or(f64::NAN, |v| e.m.rows.iter().enumerate().map(|(r, row)| v.x[r] * row.hours()).sum());
+                if why {
+                    // what the year asks and what the run found full: the largest demands, the sites the run's
+                    // tatonnement left at or over their capacity, and the rows that take the most hours
+                    let v = v.as_ref().unwrap();
+                    let mut d: Vec<(f64, usize)> = v.demand.iter().enumerate().filter(|x| *x.1 > 0.0).map(|(g, &q)| (q, g)).collect();
+                    d.sort_by(|a, b| b.0.total_cmp(&a.0));
+                    for &(q, g) in d.iter().take(4) {
+                        println!("  {y} demand {:<40} {q:.3e}, the run's price {:.3e} h", e.m.goods[g].name, v.p.p[g]);
+                    }
+                    let mut full: Vec<(f64, usize)> = (0..e.m.sites.len()).filter_map(|s| v.caps[s].filter(|c| *c > 0.0).map(|c| (v.used[s] / c, s))).filter(|x| x.0 > 0.99).collect();
+                    full.sort_by(|a, b| b.0.total_cmp(&a.0));
+                    for &(u, s) in full.iter().take(6) {
+                        println!("  {y} site {:<40} used {u:.4} of its capacity {:.3e} {}, rent {:.3e} h", e.m.sites[s].name, v.caps[s].unwrap(), e.m.sites[s].unit, v.rent[s]);
+                    }
+                    let mut h: Vec<(f64, usize)> = e.m.rows.iter().enumerate().map(|(r, row)| (v.x[r] * row.hours(), r)).filter(|x| x.0 > 0.0).collect();
+                    h.sort_by(|a, b| b.0.total_cmp(&a.0));
+                    for &(hh, r) in h.iter().take(4) {
+                        println!("  {y} row {:<60} {hh:.3e} h", e.m.rows[r].name);
+                    }
+                    println!("  {y} the run: worst use against capacity {:.4}, ore mined past capacity {:.3}, unmet goods {}, settled {}", v.worst, v.excess_ore, v.unmet.len(), v.settled);
+                }
                 let c = sol.check;
                 println!("{:>5} {:>6} {:>14} {:>7} {:>7.1} {:>13.6e} {:>13.6e} {:>8.4} {:>8.1e} {:>8.1e} {:>8.1e} {:>8.1e} {:>6} {:>5} {:>8.1e} {:>7}", y, n, format!("{:?}", sol.status), sol.pivots, sol.secs, sol.objective, run_h,
                     sol.objective / run_h, c.primal, c.sign, c.dual, c.gap, rep.reinversions, rep.dropped, rep.residual, rep.repairs);
