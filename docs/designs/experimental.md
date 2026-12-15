@@ -203,3 +203,56 @@ proportions: fewer links are laid straight than on the game's planet (3.5 to
 4.0 more in a hundred, against 6.6 to 7.4), but the viaducts grow more (1.24
 to 1.34 times, against 1.10 to 1.16 at the same years), on a planet with far fewer of them to
 begin with.
+
+## Rungs joins, 15 December 2026
+
+The machines' ladders (`tasks.rungs`, [../rules/tasks.md](../rules/tasks.md),
+"Rungs") joined the set as its sixth line, after Causes. Each machine for
+tasks then gets better in a town only as that town learns its generations,
+read from history (docs/designs/ladders.md), where the game grows one quality
+for the whole region by a yearly pace up to a cap. It is the rule that a
+maturing switch is played in the set before it is the game's: it passed the
+standing check 12 of 12 on both starts when it landed, behind Causes and
+Abroad, and the set already has both.
+
+**How it leans on the others.** It is refused without `tree.causes`: each rung
+is an idea discovered by its causes, with its parents and history's year. With
+`abroad.ideas` the rungs come by sea in history's years, which is how every one
+of them arrives in the gate's areas. Without it the settled island finds a
+machine for tasks no sooner than 1950 (its facts with the rungs and without are
+the same to the digit until then), and a rung is drawn by the one chance once
+its parents are known. Acts, Reviews and Curves do not touch it.
+
+**Measured.** The gate's eight areas, both starts, six families, to 2050, the
+experimental rules with the line and with it set off, each with Abroad on and
+off:
+
+```bash
+isostate-core sweep --seeds gate --rules game --families 6 --start settled,landfall --end-year 2050 --standing --experimental --set tasks.rungs=false,true --set abroad.ideas=true,false --out DIR
+```
+
+64 runs, none failed. With Abroad on, as the set has it, the mean of the
+eight areas, without the line and then with it:
+
+| | settled | landfall |
+|---|---|---|
+| standing check, with against without | 12 of 12 inside | 12 of 12 inside |
+| written check | 13 → 14 of 29 | 13 → 14 of 25 |
+| the colony's 24 | | 11 → 12 |
+| real wage in 1900 over 1750 (chained) | 6.47 → 7.07 | 3.71 → 3.77 |
+| real wage in 1950 over 1750 | 16.50 → 15.97 | 8.57 → 8.19 |
+| real wage in 2050 over 1750 | 22.89 → 22.74 | 11.10 → 11.16 |
+| output a head in 1950 over 1750 | 6.44 → 5.83 | 1.44 → 1.27 |
+| people in 2050 | 493,000 → 499,000 | 1,623,000 → 1,478,000 |
+| processor time, eight runs | 1,069 → 1,046 s | 1,077 → 988 s |
+
+The written check gains "a town's prices over its city's, greatest,
+1750-1900" on the settled island, and "years with hunger, 1901-2050" at
+landfall (0.1 a run to none), which is also the colony's row it gains. The
+cost is the middle of the century: a machine's quality no longer runs up to
+its cap by a yearly pace but climbs as its generations come, and the electric
+drive's ladder ends at 3.2 where the pace took it to 8 by 1970, so output a
+head in 1950 is a tenth lower and the wage of 1950 three to four per cent
+lower; by 2050 the wage is where it was. Landfall has 9 per cent fewer people
+in 2050. Nothing was tuned. It goes in: the game's own rules and hashes do not
+move, and the ladders are the rule the game is meant to come to.
