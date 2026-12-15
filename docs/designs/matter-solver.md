@@ -97,12 +97,74 @@ the cure for what it cannot do.
 
 ## What is left
 
-- **The decades' programmes from 1800 on** stop without an answer, as they did before (the sparse simplex
-  reports them not optimal, honestly). The cause is found: its product-form reinversion takes pivots as small
-  as 4e-12 of their column's largest, and the next drops a column, leaving a basis infeasible by 1.4e7. The
-  bases the simplex walks into are near-singular; a reinversion in three passes of falling thresholds, and a
-  pivot tolerance relative to the column, did not help. A stable sparse LU (Markowitz's order with a threshold)
-  is the next step, a piece of its own.
+- **The decades' programmes from 1800 on** stopped without an answer. Solved on 15 December: see "The LU" below.
 - **The horse fed through the crop rows** and **plant's stalls** went round the solver. The crop-row loop
   stalled the dense simplex at 40,000 pivots (1900, plant on, the ironworks' plant); with the second simplex
   it may now solve, but it was not tried here: the horse on its own land stays as draught's builder left it.
+
+## The LU, and the decades solved (15 December 2026)
+
+Every decade's programme from 1750 to 2050 is now Optimal by the check on the generic endowment, and from 1750
+to 1950 on played area 22, whose baskets of 2000 and 2050 have no answer (below). The sparse simplex's basis is
+factorised afresh as L U by Gaussian elimination, each pivot chosen by Markowitz's rule (the entry whose row and
+column have the fewest others, so the least fill) among the entries at least a tenth of the largest left in their
+column, so that no multiplier exceeds ten; the solve of B x = b is refined while its residual shrinks. The
+product-form updates stay on top of the factors, formed afresh every 120 pivots.
+
+The LU alone did not solve the decades: its residuals were 1e-14 to 1e-12 of the largest side and nothing was
+dropped, yet 1800 and 1850 still ended a good short. Five further faults, each found by tracing a decade:
+
+- **The true sides were cleared with the wrong ruler.** The simplex runs with the goods that have no demand
+  allowed a small deficit (to break ties), and clears it at the end with the dual simplex. Its trigger was
+  1e-13 of the largest basic variable, which in 1800 is 3e16 in the scaled units (an activity whose column scale
+  is 2e-8), so a deficit of 2,300 passed as rounding. Now each basic variable is held to a hundredth of what the
+  check allows it in the problem's own units: a good's surplus to its shortfall against its throughput, a site's
+  slack to its capacity, an activity to the largest and to what putting it at nought moves in each good's books.
+  (The deficit allowed is a part in a thousand million of the whole demand, and the whole demand is a sum in
+  mixed units: 1.2e15 in 2000, so a million units of each good. Smaller deficits stalled the simplex: 855,150
+  pivots in 2050. So the deficit stays, and the clearing is what changed.)
+- **Pivots that were rounding.** Phase one in 2000 pivoted on 1.1e-11 of a column whose largest was 4.6e6; the
+  next factorisation found the basis singular. A pivot below 1e-11 of the entering column's largest is now
+  refused and the column set aside until the next factorisation; the dual simplex takes Harris's two passes,
+  as the primal does, with the same floor.
+- **A basis called lost by a shortfall of two units.** A basis was lost when a good was short by a part in ten
+  thousand of its demand or of one unit, whichever was larger; in 2000 a good that flows by the thousand million
+  was 1.8 units short, the check passing, and the answer was thrown away. A basis is now lost when its answer
+  fails the check.
+- **Columns set aside and never looked at again.** The 1850 viaduct ended "optimal" with an activity in profit
+  that had been set aside; set-aside columns are now priced once more on a fresh factorisation first.
+- **Two surpluses taking turns.** On area 22 in 1950 two goods' surpluses entered and left in turn for 790,000
+  pivots, each pricing the other's good a hair below nought. A surplus or slack now enters only when its price
+  or rent is below nought by more than 1e-12 of the largest (the check's sign tolerance is 1e-9).
+
+| decade | generic, main | generic, now | LP / run | area 22, main | area 22, now | LP / run |
+|---|---|---|---|---|---|---|
+| 1750 | Optimal | Optimal | 0.9896 | not optimal | Optimal | 0.9896 |
+| 1800 | not optimal | Optimal | 0.9892 | not optimal | Optimal | 0.9893 |
+| 1850 | not optimal | Optimal | 0.9852 | not optimal | Optimal | 0.9681 |
+| 1900 | not optimal | Optimal | 0.9836 | stopped | Optimal | 0.9559 |
+| 1950 | stopped | Optimal | 0.9848 | stopped | Optimal | 0.9800 |
+| 2000 | not optimal | Optimal | 0.9864 | not optimal | Infeasible | |
+| 2050 | not optimal | Optimal | 0.9692 | not optimal | Infeasible | |
+
+LP / run is the programme's least hours against the run's (the recursion with rents): below one everywhere, as
+it should be. The check's four figures are within 7.6e-10, 7.9e-22, 1.5e-12 and 1.7e-9. Commands:
+`cargo run --profile work -p isostate-matter --example lp_battery -- decades --run [--land land-22.bin]`.
+
+**Area 22's 2000 and 2050 have no answer.** Their baskets ask 1.2e15 and 1.5e17 units of reckoning, whose
+machines want gold, silver, copper, antimony and tungsten; the run mines the area's epithermal gold and silver at
+273 times its capacity in 2000 and oxidised copper at 1.1e9 times in 2050, and takes 3.7e10 and 2.3e16 hours
+(the generic endowment's: 4.7e8 and 6.4e8). On the true sides the dual simplex finds a good below nought that no
+activity can raise, which is the mark of a programme with no answer, and the solver now says Infeasible. A closed
+region of 25,000 km2 cannot hold the basket's reckoning; that is the basket's or the region's question, not the
+solver's (`--why` prints the year's largest demands, the sites the run left full and the dearest rows).
+
+**The battery** (`lp_battery battery`): lp::solve Optimal 29 of 32, against 26 before; the other three are
+electricity before any way of making it is known, Infeasible. The three 1900 programmes neither simplex solved
+now solve by the sparse one: steel of 0.25 per cent carbon 0.02764 hours a kilogram, a metre of 30 m viaduct
+31.43 hours, a megajoule of electricity 0.003335 hours. The dense simplex alone still fails those three. No
+answer called optimal fails the check. `tests/lp.rs` holds the decades, the three, and dense bases.
+
+**Time.** History's `lp` (all seven decades and the run beside them) took 5 minutes 14 seconds on main and
+16 seconds now, the sparse simplex's 1900 and 1950 no longer running to their limits. The history run itself
+never calls the programme: 9.2 to 9.8 seconds of processor time on main, 8.7 to 10.5 now (three runs each).
