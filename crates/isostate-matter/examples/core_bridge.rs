@@ -21,6 +21,13 @@
 //! two, and the ratio of matter's hours to the game's, are written to `--out` as
 //! CSV, markdown and a picture.
 //!
+//! **The era's switches** (docs/designs/matter-mended.md). Each step's prices are read through era's entry,
+//! `era::step_prices`, so `--set p.era.*` reaches the bridge: with every switch off that is
+//! `principles::prices` itself, to the bit. With carting on, coal, iron ore, stone and clay are priced at the
+//! works (matter-carting's lead is in their mine rows), and the table says so. Machinery is matter-machines'
+//! `prod:machinery:general`, machinery in general, the kind docs/designs/matter-machines.md names for the
+//! game's machinery good (until 15 December 2026 it was cast iron or mild steel shaped, a stand-in).
+//!
 //! **Units.** Since 11 December 2026 every good of the content says what a unit
 //! weighs, `unit_t` in tonnes, or why it has none, `no_mass` (docs/designs/units.md):
 //! grain's unit is a month's bread grain for one, 18.1 kg, and every carted good
@@ -38,6 +45,7 @@
 use std::collections::{BTreeMap, HashMap};
 use std::io::Write;
 
+use isostate_matter::era;
 use isostate_matter::menu::{Kind, Menu};
 use isostate_matter::picture::Image;
 use isostate_matter::principles::{self, Principles, Settings};
@@ -231,7 +239,9 @@ fn game_chain(g: &Game, year: i64) -> GameChain {
 
 /// Matter's counterpart of a game's good at a step: the good, a kilogram of which stands for the game's
 /// tonne, and the hours added a kilogram for shaping (a tool, a machine, a rail).
-fn counterpart(m: &Menu, pr: &Principles, d: &Data, good: &str, year: i64) -> Option<(usize, f64, String)> {
+fn counterpart(m: &Menu, pr: &Principles, d: &Data, good: &str, year: i64, carted: bool) -> Option<(usize, f64, String)> {
+    // with matter-carting's lead on, a mine row's good is the good at the works or the water
+    let at = if carted { ", carted to the works" } else { "" };
     let ore = |dep: &str| principles::shallow_typical(d, dep).and_then(|i| m.good(&format!("ore:{i}")));
     let mat = |k: &str| m.good(&format!("mat:{k}"));
     let shaped = |k: &str| -> Option<(usize, f64, String)> {
@@ -244,10 +254,10 @@ fn counterpart(m: &Menu, pr: &Principles, d: &Data, good: &str, year: i64) -> Op
         "grain" => plain(m.good("nat:grain"), "grain (wheat), kg"),
         "wool" => plain(mat("wool"), "wool, kg"),
         "timber" => plain(m.good("min:wood (air-dry)"), "wood (air-dry), as cut"),
-        "stone" => plain(ore("limestone"), "limestone as quarried"),
-        "clay" => plain(ore("fireclay and kaolin"), "fireclay as dug"),
-        "iron_ore" => plain(ore("ironstone of the coal measures"), "ironstone of the coal measures, as mined"),
-        "coal" => plain(ore("bituminous coal field"), "bituminous coal, as mined"),
+        "stone" => plain(ore("limestone"), &format!("limestone as quarried{at}")),
+        "clay" => plain(ore("fireclay and kaolin"), &format!("fireclay as dug{at}")),
+        "iron_ore" => plain(ore("ironstone of the coal measures"), &format!("ironstone of the coal measures, as mined{at}")),
+        "coal" => plain(ore("bituminous coal field"), &format!("bituminous coal, as mined{at}")),
         "charcoal" => plain(m.good("nat:charcoal"), "lump charcoal"),
         "iron" => plain(mat("cast_iron"), "cast (pig) iron"),
         "steel" => plain(if year < 1850 { mat("steel_080") } else { mat("steel_025") }, if year < 1850 { "steel of 0.8 % carbon" } else { "steel of 0.25 % carbon" }),
@@ -261,7 +271,8 @@ fn counterpart(m: &Menu, pr: &Principles, d: &Data, good: &str, year: i64) -> Op
             Some((g, f64::NAN, "cloth, a kilogram of its fibre woven (prod:cloth over its fibre)".into()))
         }
         "bricks" => plain(mat("brick"), "brick, kg"),
-        "machinery" => shaped(if year < 1850 { "cast_iron" } else { "steel_025" }),
+        // matter-machines' machinery in general, a kilogram finished (the game's machinery good, by its page)
+        "machinery" => plain(m.good("prod:machinery:general"), "machinery in general, a kg finished (prod:machinery:general)"),
         "rails" => shaped(if year < 1850 { "wrought_iron" } else { "steel_045" }),
         _ => None,
     }
@@ -336,6 +347,16 @@ fn raw_of(m: &Menu, d: &Data, g: usize) -> Option<&'static str> {
     }
 }
 
+/// One good at one date: matter's hours a unit, the game's, and history's where a read ruler gives one.
+#[derive(Clone, Debug)]
+pub struct Line {
+    pub year: i64,
+    pub good: String,
+    pub matter: Option<f64>,
+    pub game: Option<f64>,
+    pub history: Option<f64>,
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let b = run(&args);
@@ -351,6 +372,8 @@ fn main() {
 pub struct Bridge {
     pub md: String,
     pub without_unit: Vec<String>,
+    /// every good at each date, for the route's list (examples/mended.rs)
+    pub lines: Vec<Line>,
 }
 
 /// The bridge at the content's units, written to `--out` where the arguments say.
@@ -368,12 +391,21 @@ pub fn run(args: &[String]) -> Bridge {
     let mut md = String::from("Matter's hours a unit beside the game's, at the content's units (`unit_t`).\n");
     let without_unit: Vec<String> = game.names.iter().filter(|n| game.unit_t[*n].is_none() && !game.no_mass.contains_key(*n)).cloned().collect();
     let mut ratios: Vec<(i64, &str, f64, f64)> = Vec::new();
+    let mut lines: Vec<Line> = Vec::new();
     // the matter good keys of the land's raw goods, for the raw table
     for year in [1750i64, 1900] {
-        let cap = principles::step(&year.to_string());
-        let p = principles::prices(&m, &settings, &cap);
+        // the step's prices through era's entry: principles::prices itself with every switch off, else the
+        // year's menu priced to its fixed point (its rows' hours and inputs are the year's)
+        let cap = era::step_capability(principles::step(&year.to_string()), &settings.era);
+        let at = era::step_prices(&m, &d, &pr, &cap);
+        let p = at.p;
+        let m: &Menu = &at.menu;
         let gc = game_chain(&game, year);
-        md.push_str(&format!("\n### {year}\n\n| good | a unit | the game: method | its inputs a unit | full chain, land's goods a unit | hours a unit (with plant) | matter: what stands for it | its row | full chain, land's goods a unit | hours a unit | matter / game | a unit that would agree | history's hours a unit (its ruler, data/rulers.toml) |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|\n"));
+        md.push_str(&format!("\n### {year}\n"));
+        if settings.era.any() {
+            md.push_str(&format!("\nprices through era's entry: {:?}; {} rounds, {}\n", settings.era, at.rounds, if at.settled { "settled" } else { "not settled" }));
+        }
+        md.push_str(&format!("\n| good | a unit | the game: method | its inputs a unit | full chain, land's goods a unit | hours a unit (with plant) | matter: what stands for it | its row | full chain, land's goods a unit | hours a unit | matter / game | a unit that would agree | history's hours a unit (its ruler, data/rulers.toml) |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|\n"));
         for good in goods {
             // a good with no mass has no hours a kilogram to set beside its own
             let unit_kg = game.unit_t[good].map(|t| t * 1000.0).unwrap_or(f64::NAN);
@@ -400,7 +432,7 @@ pub fn run(args: &[String]) -> Bridge {
             let gh = gc.months.get(good).map(|v| v * HOURS_A_MONTH).filter(|_| gm.is_some() || game.land.contains_key(good));
             let ghp = gc.months_plant.get(good).map(|v| v * HOURS_A_MONTH).filter(|_| gm.is_some() || game.land.contains_key(good));
             // matter
-            let cp = counterpart(&m, &pr, &d, good, year);
+            let cp = counterpart(m, &pr, &d, good, year, settings.era.carting);
             let (mlabel, mrow, mraw, mh) = match &cp {
                 Some((g, extra, label)) => {
                     let g = *g;
@@ -427,11 +459,11 @@ pub fn run(args: &[String]) -> Bridge {
                     };
                     let row = p.best[g].map(|ri| m.rows[ri].name.clone()).unwrap_or("none".into());
                     // land's goods the chain takes, a unit of the game's good
-                    let need = gross(&m, &p, g);
+                    let need = gross(m, &p, g);
                     let mut raw: BTreeMap<&str, f64> = BTreeMap::new();
                     for (i, &q) in need.iter().enumerate() {
                         if q > 0.0 && i != g {
-                            if let Some(rk) = raw_of(&m, &d, i) {
+                            if let Some(rk) = raw_of(m, &d, i) {
                                 if rk != good {
                                     *raw.entry(rk).or_insert(0.0) += q / kg_of_thing * unit_kg / (game.unit_t[rk].unwrap_or(f64::NAN) * 1000.0);
                                 }
@@ -462,6 +494,7 @@ pub fn run(args: &[String]) -> Bridge {
                 Some((h_t, key, y)) => (Some(h_t * unit_kg / 1000.0), format!("{key} {y}")),
                 None => (None, String::new()),
             };
+            lines.push(Line { year, good: good.to_string(), matter: mh, game: gh, history: hh });
             md.push_str(&format!("| {good} | {w} | {gname} | {gdirect} | {graw} | {} ({}) | {mlabel} | {mrow} | {mraw} | {} | {} | {imp} | {} |\n", f(gh), f(ghp), f(mh),
                 if ratio.is_finite() { format!("{}{}", if ratio < 0.1 { format!("{ratio:.4}") } else { format!("{ratio:.2}") }, if within { "" } else { " (far)" }) } else { "-".into() },
                 if hh.is_some() { format!("{} ({hkey})", f(hh)) } else { "-".into() }));
@@ -481,7 +514,7 @@ pub fn run(args: &[String]) -> Bridge {
         let mut f = std::fs::File::create(dir.join("bridge-done.txt")).unwrap();
         writeln!(f, "written").unwrap();
     }
-    Bridge { md, without_unit }
+    Bridge { md, without_unit, lines }
 }
 
 /// The bridge as a picture: for each good, matter's full-chain hours a unit over the game's, on a log

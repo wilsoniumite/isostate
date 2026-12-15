@@ -45,6 +45,8 @@ its cliffs named ("The quality path, drawn before any switch", below). Two ceili
 consistency of their own arithmetic, not on reading: the lorry's rung 6 (46 to 68, the whole of the
 speed, since the container's saving does not end in 1983) and its vehicle's share (19).
 
+**Built on 14 December 2026, asleep:** stage 3 reads these ladders behind `tasks.rungs` (docs/rules/tasks.md, "Rungs"): every table's rungs are in `data/tasks.toml`, the 29 new ideas in `data/content.toml` with their parents and years, and a rung the page names no parent for waits on its own machine's idea.
+
 Today each machine for tasks (a *use*, `data/tasks.toml`) gets better by a fixed share a year
 (`pace`) from the year it is found, up to a ceiling of its own (`cap`). Stage 3 replaces both with
 a ladder of generations. A *rung* is one generation of a use. It lifts that use's ceiling, and a

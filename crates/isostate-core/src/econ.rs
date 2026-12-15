@@ -183,14 +183,14 @@ pub fn firm_coefficients(C: &Content, method: &[usize], K: &[f64], prod: &[f64])
 /// Productivity multiplier and per-unit machine inputs for one land sector in one town.
 ///
 /// Tools make every land worker better (households' implements), improved
-/// husbandry lifts farms and pastures, steam pumps and iron wagonways lift
-/// mines, and farm machinery arrives late. Machine inputs are bought per unit
-/// of output; the boost scales with how much of them the market could supply.
+/// husbandry lifts farms and pastures, and the land's machines and
+/// improvements of the ground lift the rest, each from its line in the
+/// content (`machines::Improvement`): steam pumps and iron wagonways in the
+/// mines, farm machinery late. Machine inputs are bought per unit of output.
 ///
-/// Returns (mult, machinery per unit, rails per unit, input cost per unit).
-pub fn sector_tfp(st: &State, C: &Content, P: &Params, sec: usize, town: usize, price: &Mat, fill: &Mat) -> (f64, f64, f64, f64) {
-    let gm = C.gi("machinery");
-    let gr = C.gi("rails");
+/// Returns the multiplier and the bill: the machines' goods per unit
+/// (`Content::land_goods`, machinery and rails in the game) and their cost.
+pub fn sector_tfp(st: &State, C: &Content, P: &Params, sec: usize, town: usize, price: &Mat, fill: &Mat) -> (f64, crate::machines::Bill) {
     let k = &st.know;
     let mut mult = st.tools_mult[town];
     let ag = C.tilled(sec) || C.grazed(sec);
@@ -203,19 +203,9 @@ pub fn sector_tfp(st: &State, C: &Content, P: &Params, sec: usize, town: usize, 
     if P.machines.enabled {
         return crate::machines::sector_tfp(st, C, P, sec, town, price, mult);
     }
-    let mine = C.sector_mine[sec];
-    let (kp, kw, kf) = (k[(town, st.t_pump)], k[(town, st.t_wagon)], k[(town, st.t_fmach)]);
-    let use_pump = bool_f(mine && kp > 0.05);
-    let use_wagon = bool_f(mine && kw > 0.05);
-    let use_fm = bool_f(C.tilled(sec) && kf > 0.05);
-    mult *= 1.0
-        + use_pump * P.pump_boost * kp * fill[(town, gm)]
-        + use_wagon * P.wagon_boost * kw * fill[(town, gr)]
-        + use_fm * P.farm_mach_boost * kf * fill[(town, gm)];
-    let mach = use_pump * P.pump_input + use_fm * P.farm_mach_input;
-    let rails = use_wagon * P.wagon_input;
-    let unit_cost = mach * price[(town, gm)] + rails * price[(town, gr)];
-    (mult, mach, rails, unit_cost)
+    // the port's way, which only the port's rules and tests reach: the same
+    // lines, at the quality of 1750, bought whatever they cost
+    crate::machines::port_tfp(st, C, P, sec, town, price, fill, mult)
 }
 
 /// What a run of land sector `sec` fetches in `town` at these prices: its
@@ -440,8 +430,9 @@ pub fn step_month(st: &mut State, C: &Content, P: &Params) {
 pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     let T = st.T_max;
     let G = C.G;
-    let gm = C.gi("machinery");
-    let gr = C.gi("rails");
+    // the goods the land's machines buy, a column each (machinery and rails)
+    let land_goods = C.land_goods.clone();
+    let NL = land_goods.len();
     let fuels = C.fuel_goods.clone();
     let NF = fuels.len();
     let heat_f: Vec<f64> = fuels.iter().map(|&g| C.heat[g]).collect();
@@ -537,7 +528,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     let NS = C.NS;
     let pe = st.pexp.clone();
     // sector_tfp depends only on (sector, town): evaluate it once per pair
-    let mut tfp = vec![(0.0, 0.0, 0.0, 0.0); T * NS];
+    let mut tfp = vec![(0.0, crate::machines::Bill::default()); T * NS];
     let mut tfp_done = vec![false; T * NS];
     // machines (docs/rules/machines.md, "Nitrogen and breeding"): what the land
     // buys a unit beside machinery and rails, by town and sector; empty without
@@ -547,8 +538,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     let mut alpha = vec![0.0; NE];
     let mut f = vec![0.0; NE];
     let mut A = vec![0.0; NE];
-    let mut mach_unit = vec![0.0; NE];
-    let mut rail_unit = vec![0.0; NE];
+    let mut bill_unit = Mat::zeros(NE, NL);
     let mut Cc = vec![0.0; NE];
     let land_boost = families::land_boost(st, C, P);
     for u in 0..NE {
@@ -563,9 +553,11 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
                 more_unit[t * NS + s] = crate::machines::bought_more(st, C, P, s, t, &pe);
             }
         }
-        let (mult, mu, ru, in_unit) = tfp[t * NS + s];
-        mach_unit[u] = mu;
-        rail_unit[u] = ru;
+        let (mult, bill) = &tfp[t * NS + s];
+        let (mult, in_unit) = (*mult, bill.cost);
+        for c in 0..NL {
+            bill_unit[(u, c)] = bill.units[c];
+        }
         A[u] = C.sector_A[s] * mult;
         if let Some(b) = &land_boost {
             A[u] *= b[u];
@@ -947,13 +939,14 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     }
     // the works use what they get as their scarcest input allows (below, "execute")
     ledger.ask((Buyer::Works, Trade::Day), Line::new(ft.clone(), fi.clone(), Fold::ByTown, req_f).by_rule());
-    // the land's machinery and rails, a column each, unit by unit
-    let mut mine = Mat::zeros(NE, 2);
+    // the land's machines' goods (machinery and rails), a column each, unit by unit
+    let mut mine = Mat::zeros(NE, NL);
     for u in 0..NE {
-        mine[(u, 0)] = Y[u] * mach_unit[u];
-        mine[(u, 1)] = Y[u] * rail_unit[u];
+        for c in 0..NL {
+            mine[(u, c)] = Y[u] * bill_unit[(u, c)];
+        }
     }
-    ledger.ask((Buyer::LandMachinery, Trade::Day), Line::of_goods(vec![gm, gr], et.clone(), (0..NE).collect(), Fold::ByTown, mine));
+    ledger.ask((Buyer::LandMachinery, Trade::Day), Line::of_goods(land_goods.clone(), et.clone(), (0..NE).collect(), Fold::ByTown, mine));
     // machines: the land's other goods (the chemicals of nitrogen and breeding),
     // asked for with the machinery, by town and sector; and each unit's output
     // they were asked on, for what it pays
@@ -1216,7 +1209,15 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     // land-based enterprises
     let p = &st.price;
     let value: Vec<f64> = (0..NE).map(|u| sector_revenue(C, sec[u], et[u], p) * Y[u]).collect();
-    let mut in_paid: Vec<f64> = (0..NE).map(|u| mach_got[(u, 0)] * p[(et[u], gm)] + mach_got[(u, 1)] * p[(et[u], gr)]).collect();
+    let mut in_paid: Vec<f64> = (0..NE)
+        .map(|u| {
+            let mut paid = 0.0;
+            for (c, &g) in land_goods.iter().enumerate() {
+                paid += mach_got[(u, c)] * p[(et[u], g)];
+            }
+            paid
+        })
+        .collect();
     // machines: each unit pays for the other goods it asked for, as it got them
     if let Some(y_asked) = &y_asked {
         for u in 0..NE {
