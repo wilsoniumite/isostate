@@ -194,8 +194,8 @@ isostate-core sweep --seeds gate --rules game --families 6 --start settled,landf
 ## The rungs' ideas (step 4, stage 3)
 
 Under `tasks.rungs` ([tasks.md](tasks.md), "Rungs"; refused without this
-switch) 29 more ideas are laid (`rungs = true` in `data/content.toml`), each a
-later generation of a machine for tasks, with history's year of first use in
+switch) 31 more ideas are laid (`rungs = true` in `data/content.toml`), 29 of them a
+later generation of a machine for tasks and two the first ideas of the pit's own machines, with history's year of first use in
 `data/abroad_history.toml` and its parents (`needs`, `Content::tech_needs`),
 all from [docs/designs/ladders.md](../designs/ladders.md). Their first rungs are
 the machines' own ideas above. By machine, each with its parents:
@@ -223,7 +223,12 @@ the machines' own ideas above. By machine, each with its parents:
 - the lorry: the lorry on pneumatic tyres and the diesel lorry (the motor
   vehicle), the heavy articulated lorry (the diesel lorry), the container (the
   motor vehicle), lorries routed by computer (the articulated lorry and the
-  computer on the desk).
+  computer on the desk);
+- the pit's own machines ([docs/designs/pit-machines.md](../designs/pit-machines.md),
+  "The new uses"), each the first idea and the one rung of a use laid only under
+  the switch: locomotives and belts below ground, `pit_haulage`, 1912 (the face
+  conveyor and the motor vehicle), and the pit run from one room, `pit_minding`,
+  1976 (office computing).
 
 Where the page names no parent the rung's parent is its own machine's idea
 (five rungs). An idea with parents is found on the island only once every

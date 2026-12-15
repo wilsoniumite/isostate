@@ -6,8 +6,9 @@ out. It is a checked page in the form of [ladders.md](ladders.md): every stateme
 ceiling or a sizing names the source it was read in, and is graded *good* (read from a measured series of
 the thing itself), *fair* (read from a measure one step from it) or *weak* (reasoned, or estimated);
 *unchecked* marks what no source opened here gives. Works cited and not opened are listed apart at the end,
-and nothing on the page rests on them. Nothing is built from it yet: a later piece builds what its last
-table, "For the build", gives, asleep under `tasks.rungs` in the core and under its own switch in matter.
+and nothing on the page rests on them. What its last table, "For the build", gives was built on the same
+day, asleep under `tasks.rungs` in the core and under `p.era.rungs` in matter: see "Built" and "Measured" at
+the end.
 
 Every source here was read on the web, by page, with nothing downloaded. Most of the British figures come
 from Parliament's own record of its debates and written answers (historic Hansard, under the Open
@@ -532,6 +533,150 @@ rung or sizing that is not here.
 | its machine | the controls of one shaft's automatic winding and its conveyors: 2 tonnes of electrical goods; 10 kW, all the time, 10 × 730 h × 3.6 = 26,300 MJ of electricity a month; crew 0.33 (a control-room man shared by three such); life 20 years; 3 hands of tend | hands: about six winding enginemen a colliery (2,661 at 438 collieries, HC Deb 5 December 1967 and HL Deb 24 February 1988), two shafts, one man a shift on each: three a shaft. Estimated, because no source opened gives them: its mass, its power, its crew and its life |
 | the colliery's line | haul 0.72, tend 0.19, clerk 0.03, judge 0.04, presence 0.02, on `coalmine` only, read under `tasks.rungs` | the groups of HC Deb 5 March 1951 and HC Deb 16 November 1927; the splits inside them estimated, as the table "Into the core's classes" says; presence from the Mines and Quarries Act 1954, s. 12 and s. 42 |
 | matter's underground mines | haul 0.77, tend 0.14, clerk 0.01, judge 0.05, presence 0.03 (the fallback's four, with presence beside them) | the same groups, by matter's boundary (the table "The same groups as matter's boundary puts them") |
+
+## Built
+
+Built on 15 December 2026 from the table "For the build" above, asleep under `tasks.rungs` in the core and
+under `p.era.rungs` in matter. Every number the build wrote is the table's, or is a number a machine's bill
+needed that the table does not give, each marked where it stands.
+
+- **The face's ladder**, `data/tasks.toml`'s cutter: 1.0, 1.08, 1.52 and 2.88, each rung's source the answer
+  the table names. Read only under the switch, so with it off nothing moves.
+- **The colliery's own line**, haul 0.72, tend 0.19, clerk 0.03, judge 0.04, presence 0.02, a `[[sector]]` line
+  marked `rungs = true`: read only under the switch, and then in place of the shared line for the collieries
+  alone, wherever it stands in the file. It is written before the shared line, since matter's
+  `examples/tasks.rs` reads the lines into a map in which a later line wins.
+- **Two new uses**, `pit_haulage` (haul, from 0 to 0.33) and `pit_minding` (tend, from 0 to 0.55, needing the
+  haulage), on the collieries alone, each waiting on a rung idea of its own name in `data/content.toml`
+  (`rungs = true`, stage 6, history's years 1912 and 1976 in `data/abroad_history.toml`, the parents the table
+  gives), so that with the switch off neither is laid. Neither carries `pace`, `cap`, `found_after`,
+  `discover` or a `switch`; `pace` and `cap` are now optional in a `[[use]]`, and a use laid with the switch off
+  that lacks either is refused. The minding sits outside `tasks.tending`.
+- **Sized against the cutter**, never absolutely, each use's arithmetic in its comment in `data/tasks.toml` and
+  held by `tests/pit_rungs.rs`:
+
+| | plant | run a month | minders | life | scale |
+|---|---|---|---|---|---|
+| the cutter (the game's calibration) | 87.7 machinery, 11.0 electrical goods: 2,011.6 kg at units.md's units | 1.10 electricity (matter's twin: 9,734 MJ) | 0.104 (two men) | 15 | 1.0 (18 hands of haul) |
+| the pit's haulage | 15,000 / 1,067 of that mass, split as the tractor's plant by mass: 791.6 machinery, 609.0 steel | 18,500 MJ of work: 2.30 coal at the station, 2.58 oil | 0.052 (one man) | 20 | 1.8 (ten hands of haul) |
+| the pit's minding | 2,000 / 1,067 of that mass in electrical goods: 415.7 | 26,300 MJ: 2.97 electricity | 0.0172 (a third of a man) | 20 | 1.8 (three hands of tend) |
+
+  Two numbers the table does not give were needed: the split of the locomotive's mass, taken as the tractor's
+  (the table says so), and how its oil becomes work. The work is turned into coal at the station, as units.md
+  defines electricity (1.1 units of coal), and the coal into oil by the heat of a unit at the standard tonne of
+  coal equivalent (29.3 GJ) and of oil equivalent (41.868 GJ): *estimated, because* the page gives the work and
+  not the fuel, which takes the engine to turn oil into work as the station turns coal into electricity.
+- **Both uses outlive the cutter**: a land sector's plant wears at the longest life of the uses that reach it
+  (`tasks::land_life`), so under the switch the collieries' plant, the cutter's included, wears at 20 years, not
+  15, from the first year, whether or not the new machines are found.
+- **Matter's copies**: `data/task_rule.toml` gains the two uses without `pace` and `cap`, and every use's ladder
+  with each rung's year, held by the copy test to `data/tasks.toml` and to `data/abroad_history.toml`, both read
+  at test time. `labour::GAME_USES` gains the two uses.
+- **Matter's switch, `p.era.rungs`**: off by default; it turns `tasks` and `hand` on. Under it
+  `labour::quality` reads every use's ladder, each rung whole from its idea's year, the world's frontier, and
+  the two new uses are offered; off, a use without `pace` and `cap` is never offered.
+- **Matter's machines**, in `data/machines.toml`: a flameproof diesel locomotive of 15 tonnes (found 1939, the
+  first certified for Britain's mines; the use's idea is 1912, abroad), and the controls of a shaft's automatic
+  winding and its conveyors (found 1976). Haulage by fixed engine and rope is not written as a machine: matter
+  buys an engine's work, so it would be counted twice. No machine of the face is added for the later rungs.
+- **Matter's underground mines** (`data/kinds.toml`) take presence 0.03 and the fallback 0.794 haul, 0.144 tend,
+  0.010 clerk, 0.052 judge: the page's four over their sum, to three places.
+- **Built otherwise than the page says:** nothing, but for one choice of form: the locomotive is found in matter
+  in 1939, where the page gives its use's first idea as 1912, since the machine whose numbers are used is a
+  flameproof diesel of Britain's mines.
+
+## Measured
+
+Measured on 15 December 2026, after the build and before any change to it.
+
+**With the switch off, nothing moves.** The gate's sweep at 1900 against main (`--seeds 1-8 --rules game
+--families 6`, settled and landfall): 1,255 and 1,274 facts both have, none differs. The eight islands to 2050
+with nothing set, 4,856 facts, none differs; the colony's check 15 of 24 in both. The game's golden hashes
+hold. In matter, with `p.era.rungs` off, the labour example prints main's to the digit at r 0.06 and 0.12 but
+for the menu's counts (2,598 goods and 22,460 rows become 2,600 and 22,462: the two machines' products and
+rows). The underground mines' fallback, committed alone after that check, moves coal's own row with the hand
+pass on from 6.774 to 7.177 hours a tonne and with tasks on from 4.129 to 4.532 in 2000, and nothing with every
+switch off.
+
+**The core**, the gate's eight areas, both starts, to 2050, with `tree.causes`, ideas by sea and the land's
+rungs on in every arm: (a) main with `tasks.rungs` off, (b) main with it on, (c) this build with the two new
+uses left out (`tree.leave_out`), (d) this build whole; 16 runs an arm, and the eight areas run again town by
+town for (b), (c) and (d). None failed.
+
+```bash
+isostate-core sweep --seeds gate --rules game --families 6 --start settled,landfall --end-year 2050 --standing --quiet --params BASE.toml --set tasks.rungs=false,true --out DIR
+```
+
+where `BASE.toml` sets `tree.causes`, `abroad.ideas` and `machines.rungs`; (c) and (d) add `tasks.rungs`, and
+(c) `tree.leave_out = ["pit_haulage", "pit_minding"]`.
+
+| | (a) | (b) | (c) | (d) |
+|---|---|---|---|---|
+| the diggings' share of all hands, 1950, settled | 0.149 | 0.156 | 0.149 | 0.154 |
+| the same, 2000 | 0.153 | 0.150 | 0.147 | 0.129 |
+| the same, 2050 | 0.153 | 0.147 | 0.149 | 0.137 |
+| the same, 2050, landfall | 0.162 | 0.176 | 0.180 | 0.162 |
+| the collieries' hands, 2050, settled | 0.097 | 0.097 | 0.099 | 0.084 |
+| the same, landfall | 0.109 | 0.117 | 0.112 | 0.102 |
+| coal a head, 2050, settled | 0.66 | 0.68 | 0.66 | 0.69 |
+| the collieries' hands a unit of coal, 2050, settled | 0.089 | 0.088 | 0.085 | 0.074 |
+| the cutter's part of haul at the collieries, median town, 2050 (settled, landfall) | | 0.39, 0.40 | 0.43, 0.43 | 0.43, 0.44 |
+| the pits' hauling held, 2050, settled | 0.55 | 0.38 | 0.42 | 0.40 |
+| the chained real wage over 1750, 2050, settled | 16.9 | 16.6 | 17.4 | 16.3 |
+| the same, 1970 | 13.8 | 13.2 | 13.2 | 10.3 |
+| the same, 2050, landfall | 8.9 | 8.9 | 9.1 | 10.0 |
+| processor time over (b), settled, landfall | 1.04, 1.12 | 1, 1 | 0.98, 1.04 | 1.03, 1.15 |
+
+- **Neither new use holds anything**, in any town of any area on either start in any year. The haulage is found
+  in 1913 to 1920 and the minding in 1977 to 1984, one to eight years after history's years. In area 7 in
+  1914 a unit of the haulage costs 63 months' wages, 49 of them its oil, where it holds ten hands; the minding,
+  in 1979, 7.3 months' wages where it holds three. Sized absolutely (the locomotive's 15 tonnes at units.md's
+  units, its work in oil at a third of the oil's heat, *estimated*, one man; the controls' 2 tonnes, their
+  current at a station's third of coal's heat, *estimated*, a third of a man) the haulage would cost 288 months'
+  wages and the minding 7.3: neither would hold anything either.
+- **The face's ladder read again** takes more of the collieries' haul late (0.43 against 0.39 from about 1990)
+  and a little less early (settled, 0.17 in 1930 against 0.19). Against Britain's coal cut by machine (8½ per
+  cent in 1913, 59 in 1938, 81 in 1951) the cutter's part is near in 1913 and under a third of it by 1951 in
+  every arm.
+- **The colliery's own line** puts fewer hands at the pits in 2050 (0.084 of all hands against 0.097, settled),
+  through fewer hands a unit of coal (0.074 against 0.088) and not less coal.
+- **Coal a colliery hand falls** in every arm, main's with the switch off among them: about half its value in
+  the cutter's decade by 2000, where Britain's output a man-shift rose 2.36 times from June 1914 to 1983–84 and
+  America's deep mines' 6.1 times from 1949 to 2000. The pit's machines do not turn it; its cause lies outside
+  them and is open.
+- **A slump under the switch.** In four runs of sixteen in (d), and in none of (b) or (c), the island slumps about
+  1970: in settled area 22 machinery's price rises from 9.7 in 1966 to 121 in 1970, coal raised halves, and the
+  chained real wage falls from 13.4 in 1960 to 2.4 and is back at 13.5 in 1980. It is not a machine bought: the
+  collieries' plant wears at the longest life of the uses that reach them (`tasks::land_life`), the new uses' 20
+  years against the cutter's 15, from the first year, whether or not either is found. With the two uses' life set
+  to 15 in a copy of `data/tasks.toml`, or without the two uses, the same area runs smooth to 1980. Left as it is:
+  a life is the machine's, and the mend belongs to how a sector's plant takes its life.
+- **Without ideas by sea** (`abroad.ideas` off, the rest as (d)) the island finds the cutter between 1947 and 2040
+  on the settled start, so the pit's two uses mostly never come.
+- The standing check, (b) against (a), is 12 of 12 inside on both starts. The written check meets 13 of 29
+  settled and 12 of 25 at landfall in (a), (b) and (d), 14 of 29 in (c); the colony's check 10 of 24 in all four.
+  Processor time misses its bound at landfall: landfall area 21 runs half again as long in (d) (259 seconds
+  against 174; 243 against 175 run again), the other seven 1.08 times.
+
+**Matter**, the generic endowment, the labour example at r 0.06 and 0.12, with the fallback, `p.era.rungs` off
+and on (`--set p.era.r=0.06 --set p.era.rungs=1`):
+
+| coal's own row, hours a tonne | 1900 | 1950 | 2000 | 2050 |
+|---|---|---|---|---|
+| the hand pass | 7.18 | 7.18 | 7.18 | 7.18 |
+| tasks, `pace` and `cap` | 5.45 | 4.88 | 4.53 | 4.23 |
+| tasks, `p.era.rungs` | 6.37 | 5.69 | 4.99 | 4.66 |
+| history: America's deep mines east (1949, 2000); bituminous (1900) | 2.96 | 1.62 | 0.266 | |
+
+- Under the rungs the cutter's ladder ends at 2.88 where its cap was 6, so coal costs more hours: 3.5 times the
+  deep mines' in 1949 and 18.8 times in 2000. The minding is at work from 2000 (40 machines, 90 in 2050) and
+  holds 0.30 of the pit's tend in 2000; the locomotive never works. The machines hold 0.56 of the pit's haul in
+  2000 against 0.69 with pace and cap. At r 0.12 coal's row moves by under 0.02 hours.
+- The mended list with `--rungs` against without: in 1900 coal's hours a unit, 0.178, are no longer nearer
+  history's 0.086 than every switch off's 0.045 (0.152 without the rungs); one new turn-off fault (back off: oil's
+  share in 1910, 0.071 to 0.165 and back); the balance's shortfall of 1980 is gone and three small ones in uranium
+  ores from 2030 come; atoms and books hold.
+- Processor time of the labour example at r 0.06: 125 seconds without the rungs, 114 with.
 
 ## Works cited, and not opened
 
