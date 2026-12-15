@@ -2,9 +2,10 @@
 //! simplex (`lp.rs`) keeps the whole tableau, goods by rows, which is fine for a
 //! menu of a few thousand and too much for one laid over fifty sites (some ten
 //! thousand constraints by fifty thousand columns: four gigabytes of tableau).
-//! This one keeps only the matrix's non-zeros and the basis's inverse as a
-//! product of elementary matrices (the product form of the inverse), formed
-//! afresh every so many pivots (`REINVERT`).
+//! This one keeps only the matrix's non-zeros and the basis as LU factors
+//! (Gaussian elimination in Markowitz's order with a threshold, `Factor`), with
+//! each pivot since as an elementary matrix (the product form), formed afresh
+//! every so many pivots (`REINVERT`).
 //!
 //! It solves stage 1's `lp::Problem` and returns stage 1's `lp::Solution`, so
 //! that either solver can be used on any menu and the two can be checked
@@ -19,7 +20,8 @@
 //! the goods with no demand are lowered by a few parts in ten million each,
 //! different good by good (a deficit that small allowed), so that the simplex
 //! does not stall on the many degenerate vertices; the final basis is solved
-//! again with the true sides, and what that leaves short is reported.
+//! again with the true sides, cleared by the dual simplex to what `lp::check`
+//! allows, and the answer read by the check.
 //!
 //! Pricing runs over threads, each column's reduced cost its own and the least
 //! taken with the lowest index on a tie, so that the answer is the same to the
