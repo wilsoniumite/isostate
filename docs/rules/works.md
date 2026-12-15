@@ -829,7 +829,7 @@ each active town is weighed once a year either way.
 ### Measuring it
 
 ```bash
-cargo test --profile work -p isostate-core --test by_month --test pace
+cargo test --profile work -p isostate-core --test all -- by_month:: pace::
 isostate-core sweep --seeds 1-8 --rules game --families 6 --start settled,landfall --end-year 2050 --standing --set firms.by_month=false,true --out DIR/standing
 isostate-core run --seed 7 --families 6 --end-year 1900 --params ON.toml --out DIR/run7-on
 ```

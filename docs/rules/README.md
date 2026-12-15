@@ -399,9 +399,9 @@ python crates/isostate-core/run_tests.py
 ```
 
 runs the core's tests: the same programs `cargo test -p isostate-core` builds
-(the library's own tests, the command's, one for each file in `tests/`, and
-the doc tests), built by cargo in the same way, but all at the same time, each
-in the package's folder as cargo runs it. It prints a line for each program as
+(the library's own tests, the command's, the programs of `tests/`, and the doc
+tests), built by cargo in the same way, but all at the same time, each in the
+package's folder as cargo runs it. It prints a line for each program as
 it finishes, the whole output of any that failed, and a last line counting the
 tests; it ends with a non-zero exit code when the build or any program failed.
 Anything after `--` is handed to every program (`-- --nocapture`, or a test's
@@ -417,8 +417,25 @@ shared machine, `cargo test -p isostate-core --release` took 19 minutes 30
 seconds (7 minutes 28 seconds of build, then about twelve of the programs one
 after another), and this took 5 minutes 6 seconds (95 seconds of build,
 including the core's few dependencies, then 210 seconds, about as long as the
-longest program, `tests/edits.rs`), with every test passing in both. One file
-alone is `cargo test -p isostate-core --test money`.
+longest program, `tests/edits.rs`), with every test passing in both.
+
+The files of `tests/` are gathered into one program, `tests/all.rs`, in which
+each file is a module under its own name: the test that was `money`'s
+`the_issue_is_never_below_nothing` is `money::the_issue_is_never_below_nothing`,
+and one file alone is `cargo test -p isostate-core --test all money::`. Four
+stay programs of their own, each for a reason the crate's `Cargo.toml` gives:
+`golden_game` (the gate, its re-anchoring and the Mac and Linux workflow name
+it, and the gate takes the hashes again only when it alone failed),
+`globeland` and `planet_hand` (each sets, for its whole program, where planets
+are kept), and `lists` (the gate's quick path names it). A new file of tests
+is named in `tests/all.rs` as `mod name;`, in its place in the order: the crate
+has `autotests = false`, so a file named nowhere would never run, and
+`every_file_of_tests_is_run` fails until it is named. `tests/all.rs` puts a
+heap under each thread (`heaps.rs`), as the core's command does: a test runs
+on each processor at once in the one program, and on the process's one heap
+they would queue for their memory, which made the whole set take more than
+half an hour. Until 15 December 2026 each file was its own program, ninety-nine
+of them, each linked with the whole core in it.
 
 ### Where a test is played
 
