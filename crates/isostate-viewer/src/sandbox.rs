@@ -138,11 +138,11 @@ impl Tool {
 /// game's thread told it (`SiteInfo::hand`, `edits::works_offered`).
 #[derive(Clone, Debug, PartialEq)]
 struct Offers {
-    /// "31, 40, in Melbourne's district"
+    /// "Site 31, 40 · Melbourne market area"
     place: String,
     /// the methods a works by hand may be built of here, the best expected return first
     list: Vec<Offer>,
-    /// how many more the square's town knows, refused for want of room or of a market
+    /// other known methods, either refused or without a positive expected return
     more: usize,
 }
 
@@ -467,10 +467,12 @@ impl Sandbox {
         let Some(Ok(offers)) = &self.offers else { return None };
         let o = offers.list.iter().find(|o| Some(&o.name) == self.method.as_ref())?;
         let when = match self.turn {
-            Some(year) => format!("It is built at the year's turn, in January {year}."),
-            None => "It is built at the year's turn.".to_string(),
+            Some(year) => format!("1 January {year}"),
+            None => "now".to_string(),
         };
-        Some(format!("{} here: it costs {}, paid by hand, and should return {} a year. {when}", o.label, sum(o.cost), isostate_core::util::fmt_pct(o.ret, 0)))
+        // Every offer has a positive return. Don't round the smallest to zero.
+        let rate = if o.ret < 0.001 { "<0.1%".to_string() } else { isostate_core::util::fmt_pct(o.ret, usize::from(o.ret < 0.1)) };
+        Some(format!("{} · Cost £{} · Expected return {rate}/yr · Start {when}", o.label, sum(o.cost)))
     }
 
     /// The label of the idea chosen, while it is among those not yet found.
@@ -525,7 +527,7 @@ impl Sandbox {
             Tool::Works if c[0] == 1 => "Click a works: it is closed at the year's turn, and its cash goes to its owners. The tool is put down after.".to_string(),
             Tool::Works if c[0] == 2 => "Click the land: a university is founded at the year's turn in the town whose district it is, paid for by the treasury. The tool is put down after.".to_string(),
             Tool::Works if c[0] == 3 => "Click in a town's district: its university is closed at the year's turn. The tool is put down after.".to_string(),
-            Tool::Works => "Click the land: the works that could stand there are listed here, each with what it costs and should return.".to_string(),
+            Tool::Works => "Select a site to compare costs and expected returns.".to_string(),
             Tool::Ground => crate::ground::hint(c[0], c[1], c[2] == 0),
         }
     }
@@ -847,7 +849,8 @@ fn works_list(mut sb: ResMut<Sandbox>, game: Res<Game>, data: Res<Data>, live: R
         return;
     }
     // (the year in progress is the one after the newest worked out, and its turn the January after that)
-    let turn = (live.months > 0).then(|| data.r.y0 + data.latest() as i32 + 2);
+    // A month already requested will run before a new order, even while the clock still shows January.
+    let turn = (!live.at_turn()).then(|| data.r.y0 + data.latest() as i32 + 2);
     if sb.turn != turn {
         sb.turn = turn;
         sb.version += 1;
@@ -857,15 +860,15 @@ fn works_list(mut sb: ResMut<Sandbox>, game: Res<Game>, data: Res<Data>, live: R
     let r = &data.r;
     let at = format!("{}, {}", cell % r.w.max(1), cell / r.w.max(1));
     let place = match site.town.and_then(|t| r.header.towns.get(t)) {
-        Some(t) => format!("in {}'s district", t.name),
-        None => "in no town's district".to_string(),
+        Some(t) => format!("Site {at} · {} market area", t.name),
+        None => format!("Site {at}"),
     };
     let offers = Offers::of(&site.hand, place);
     if sb.keep_offers(offers.clone()) {
         match offers {
             Ok(o) => {
                 let each: Vec<String> = o.list.iter().map(|x| format!("{} {} {}", x.label.to_lowercase(), sum(x.cost), isostate_core::util::fmt_pct(x.ret, 0))).collect();
-                println!("sandbox: on {at}: {}{}", if each.is_empty() { "nothing offered".to_string() } else { each.join(", ") }, if o.more > 0 { format!("; {} more known, with no room, no market or no profit", o.more) } else { String::new() });
+                println!("sandbox: on {at}: {}{}", if each.is_empty() { "nothing offered".to_string() } else { each.join(", ") }, if o.more > 0 { format!("; {} other known methods", o.more) } else { String::new() });
             }
             Err(why) => println!("sandbox: on {at}: {why}"),
         }
@@ -1146,21 +1149,29 @@ fn choices(p: &mut ChildSpawnerCommands, f: &Handle<Font>, sb: &Sandbox) {
 /// With Build a works in hand and a square taken: where it is, the works that
 /// may stand there by their labels (the best expected return first, one
 /// chosen), how many more are known and refused, the line for the one chosen,
-/// and Build it here. "asking..." until the game's thread has said.
+/// and Build it here. "Checking site…" until the game's thread has said.
 fn works_offered(c: &mut ChildSpawnerCommands, f: &Handle<Font>, sb: &Sandbox) {
     match &sb.offers {
         None => {
             chip_row(c, |row| {
-                row.spawn(text(f, "asking...", 12.5, MUTED));
+                row.spawn(text(f, "Checking site…", 12.5, MUTED));
             });
         }
         Some(Err(why)) => {
             c.spawn(text(f, why, 12.5, INK));
         }
         Some(Ok(o)) => {
-            c.spawn(text(f, &format!("Here, {}:", o.place), 12.5, MUTED));
+            let tip = crate::tips::Tip::new("Site", crate::tips::TipBody {
+                term: "Construction".into(),
+                says: crate::words::glossary().pieces(
+                    "The town offers methods allowed at this site with a positive expected return. Last year's prices determine the estimate. The edit creates the money for construction.",
+                    None,
+                ),
+                ..default()
+            });
+            c.spawn((text(f, &o.place, 12.5, MUTED), tip));
             if o.list.is_empty() {
-                c.spawn(text(f, "No works the town knows has room and a market here, and should pay.", 12.5, INK));
+                c.spawn(text(f, "No eligible methods", 12.5, INK));
             } else {
                 chip_row(c, |row| {
                     for x in &o.list {
@@ -1168,14 +1179,8 @@ fn works_offered(c: &mut ChildSpawnerCommands, f: &Handle<Font>, sb: &Sandbox) {
                     }
                 });
             }
-            match o.more {
-                0 => {}
-                1 => {
-                    c.spawn(text(f, "1 more is known here, with no room, no market or no profit for it.", 12.5, MUTED));
-                }
-                n => {
-                    c.spawn(text(f, &format!("{n} more are known here, with no room, no market or no profit for them."), 12.5, MUTED));
-                }
+            if o.more > 0 {
+                c.spawn(text(f, &format!("Other known methods · {}", o.more), 12.5, MUTED));
             }
             if let Some(line) = sb.offer_line() {
                 crate::ui::money_line(c, f, &line, 12.5, INK);
@@ -1264,7 +1269,7 @@ mod tests {
         assert_eq!(stands_from("By hand: a town to be founded at 31, 40, in Melbourne's district, at the end of 1791"), Some(1792));
         assert_eq!(stands_from("a town is already to be founded this year, at 31, 40"), None);
         // works (stage 7b). Build a works: a spot takes the site and makes no edit, and the
-        // list asked about it is "asking..." until it comes
+        // list asked about it is "Checking site…" until it comes
         sb.tool = Tool::Works;
         sb.choice[Tool::Works.index()] = [0, 0, 0];
         assert_eq!(sb.click(Some(1), Some(at(2950))), Ok(None));
@@ -1293,12 +1298,21 @@ mod tests {
         let o = sb.offers.clone().unwrap().unwrap();
         assert_eq!((o.list.iter().map(|x| x.name.as_str()).collect::<Vec<_>>(), o.more), (vec!["brickworks", "brewery"], 2));
         assert_eq!(sb.method.as_deref(), Some("brickworks"));
+        assert_eq!(sb.offer_line().unwrap(), "Brickworks · Cost £622 · Expected return 42%/yr · Start now");
         sb.turn = Some(1792);
-        assert_eq!(sb.offer_line().unwrap(), "Brickworks here: it costs 622, paid by hand, and should return 42% a year. It is built at the year's turn, in January 1792.");
+        let line = sb.offer_line().unwrap();
+        assert_eq!(line, "Brickworks · Cost £622 · Expected return 42%/yr · Start 1 January 1792");
+        let sums: Vec<_> = crate::ui::money_pieces(&line).into_iter().filter(|(_, ink)| ink.is_some()).collect();
+        assert_eq!(sums, [("£622".to_string(), Some(true)), ("42%/yr".to_string(), Some(false))]);
         // Build it here makes BuildWorks with the method chosen, on the cell under the spot taken
         assert_eq!(sb.build(), Ok(Edit::BuildWorks { method: "brickworks".into(), cell: 2950 }));
         sb.method = Some("brewery".into());
         assert_eq!(sb.build(), Ok(Edit::BuildWorks { method: "brewery".into(), cell: 2950 }));
+        let small = Ok(vec![option("brewery", 16999.0, 0.0004, Ok(()), true)]);
+        sb.keep_offers(Offers::of(&small, "Site 31, 40".into()));
+        let line = sb.offer_line().unwrap();
+        assert!(line.contains("Expected return <0.1%/yr"));
+        assert!(crate::ui::money_pieces(&line).contains(&("<0.1%/yr".to_string(), Some(false))));
         // a method no longer offered is not built
         sb.method = Some("ironworks".into());
         assert!(sb.build().is_err());

@@ -481,7 +481,7 @@ pub fn money_pieces(s: &str) -> Vec<(String, Option<bool>)> {
     for (n, &(b, e)) in words.iter().enumerate() {
         let w = &s[b..e];
         let first = w.chars().next().unwrap_or(' ');
-        if !(first == '\u{00a3}' || first.is_ascii_digit() || (first == '-' && w[1..].starts_with('\u{00a3}'))) {
+        if !(first == '\u{00a3}' || first.is_ascii_digit() || (first == '<' && w[1..].starts_with(|c: char| c.is_ascii_digit())) || (first == '-' && w[1..].starts_with('\u{00a3}'))) {
             continue;
         }
         let before = words[n.saturating_sub(3)..n].iter().map(|&(b, e)| plain(&s[b..e])).collect::<Vec<_>>().join(" ");
