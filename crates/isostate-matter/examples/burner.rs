@@ -1,4 +1,4 @@
-//! The probe matter-1860-burner: by decade 1850-1950, coal's, oil's and gas's shares of energy as history counts it, energy as
+//! The probe matter-1860-burner: by decade 1850-2050, coal's, oil's and gas's shares of energy as history counts it, energy as
 //! history counts it a head, the delivered price a GJ of bituminous coal as mined, crude oil and methane (their goods' prices, the
 //! carting lead in them when carting is on), and what takes the crude oil and the methane, and which fuels the furnaces burn.
 //!
@@ -40,7 +40,7 @@ fn main() {
     let methane = e.m.good("min:methane");
     let mut csv = String::from("year,coal_hist,oil_hist,gas_hist,energy_hist_gj,coal_h_gj,crude_h_gj,methane_h_gj\n");
     println!("{tag}: year coal oil gas (shares of energy as history counts it); energy GJ a head; coal, crude, methane h a GJ delivered");
-    for v in solves.iter().filter(|v| (1840..=1950).contains(&v.year)) {
+    for v in solves.iter().filter(|v| (1840..=2050).contains(&v.year)) {
         let me = rulers::measures(&e, v);
         let g = |k: &str| me.get(k).unwrap_or(f64::NAN);
         let gj = |g: Option<usize>| g.map(|g| v.p.p[g] / history::heating_value(&e.d, &e.m, g) * 1000.0).unwrap_or(f64::NAN);

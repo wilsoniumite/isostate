@@ -275,3 +275,15 @@ Read on 11 and 14 December 2026:
 - Ultimate tensile strength, table Typical properties for annealed elements (citing Howatson, Lund and Todd, Engineering Tables and Data, p. 41), <https://en.wikipedia.org/wiki/Ultimate_tensile_strength>
 - Wood Handbook: Wood as an Engineering Material, FPL-GTR-190, <https://archive.org/details/wood-handbook>
 - Young's modulus, <https://en.wikipedia.org/wiki/Young%27s_modulus>
+
+### reach.toml's cable tool and the care of oil wells, and the keys oil_burner and gas_main (capability.rs)
+
+Read on 15 December 2026 for oil and gas by their dated ways (`docs/designs/matter-fuels-1860.md`).
+
+- Report on the Production, Technology, and Uses of Petroleum and its Products (S. F. Peckham, Tenth Census of the United States, vol. 10, 1884), pp. 102, 139-140, 143-147, <https://archive.org/details/reportonproducti00peck>
+- Sketches in Crude-Oil (J. J. McLaurin, 1896), chapter II's table of production, prices and wells completed, 1859-1896, <https://www.gutenberg.org/ebooks/53672>
+- Liquid Fuel for Mechanical and Industrial Purposes (E. A. Brayley Hodgetts, 1890), chapters I to XII, <https://archive.org/details/liquidfuelforme00hodggoog>
+- Liquid Fuel and its Combustion (W. H. Booth, 1903), chapters I to III, <https://archive.org/details/liquidfuelitscom00bootuoft>
+- System for conveying and utilizing gas under pressure (G. Westinghouse, US patent 301,191, 1 July 1884), <https://patents.google.com/patent/US301191A/en>
+- Pennsylvania natural gas (American Oil and Gas Historical Society), <https://aoghs.org/oil-almanac/pennsylvania-natural-gas/>
+- The Popular Science Monthly, vol. 38 (1890-91), p. 598 (the scan's page 616), on Wikisource, <https://en.wikisource.org/wiki/Page:Popular_Science_Monthly_Volume_38.djvu/616>

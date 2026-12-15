@@ -131,6 +131,7 @@ pub fn steps() -> Vec<Capability> {
         "cryogenics", "elevator", "aniline", "rock_drill", "open_hearth", "dynamite", "compound", "refrigeration", "ic_engine", "carbon_filament",
         "chrome_tanning", "steel_frame", "gas_mantle", "reinforced", "diesel", "hss", "arc_steel", "tarmac"]);
     add(&mut c, &["cable_tool", "rotary"]);
+    add(&mut c, &["oil_burner", "gas_main"]);
     add(&mut c, &["traction_engine"]);
     add(&mut c, &["hearth_gas_cooker", "hearth_gas_fire"]);
     c.engine_eff = 0.15;
