@@ -53,7 +53,7 @@ pub fn places(fair: &Fair, cat: &Catalogue, lk: &crate::look::Look, g: &crate::w
         let _ = writeln!(out, "== The land of biomes");
         let ground = |x: f32, z: f32| crate::world::height_at(g, x, z).max(0.0);
         for d in &land.districts {
-            let (_, counts) = super::biomes::plants(d, cat, lk, &ground);
+            let (_, counts) = super::biomes::plants(d, cat, &st, lk, &ground, &|a, b| crate::woods::of_a_piece(g, a, b));
             let slots = d.across().pow(2);
             let _ = writeln!(out, "{}: {}", d.name(cat), super::biomes::what_grows(cat, &counts, slots).join(", "));
         }

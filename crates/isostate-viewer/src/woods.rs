@@ -295,23 +295,71 @@ fn choose(of: &[(usize, f32)], coin: f32) -> Option<usize> {
 const MIDDLE: u32 = 0x5717_0000;
 const DRAWS: u32 = 0x5717_0010;
 const OVER: u32 = 0x5717_0020;
+/// What tells a stand of a spot the land parts from every stand's middle round it from the stand
+/// of the nearest of them (`stand_at`): its own draws.
+const ALONE: u32 = 0x8000_0000;
 
-/// The stand a spot (in cells) is in: the nearest of the stands' middles, one somewhere in each
-/// square `apart` wide (`Stands`), to the spot moved by numbers of its own, `blend` in all each
-/// way, so that two stands blend along their edge and meet on no line.
-fn stand_at(st: &Stands, x: f32, z: f32) -> (u32, u32) {
+/// How many metres the land between a spot and a stand's middle may stand over both or lie under
+/// both for the stand to reach over it (`of_a_piece`): more, and a ridge or a valley lies between
+/// them.
+pub const RIDGE: f32 = 12.0;
+/// How far apart the land's height is looked at along the way between a spot and a stand's
+/// middle (`of_a_piece`), in cells: 100 m.
+const LIE_STEP: f32 = 0.05;
+/// The least step along the way between a spot and a stand's middle in looking for water between
+/// them (`of_a_piece`), in cells (20 m): a way that comes within half of it of the water is taken
+/// to cross it, so that none steps over a river, the narrowest as wide as it (newland/one_ground.rs
+/// `MIN_HALF`).
+const WET_STEP: f32 = 0.01;
+
+/// Whether the land between a spot and a stand's middle (in cells) is of a piece, for the stand to
+/// reach over it to the spot (`stand_at`; Lexi's Considering 4: "a stand's edge along a river, a
+/// ridge or a change of ground, as real woods' are"): no water between them, the sea's, a lake's or
+/// a river's (world.rs `wet_dist`, walked from the spot in steps as long as the water is far, and
+/// never shorter than `WET_STEP`), and no ridge nor valley, the land nowhere between standing over
+/// both by more than `RIDGE` metres nor lying under both by more (sites.rs `metres_at`, every
+/// `LIE_STEP`). (A slope that sags or bulges between a spot high on it and a middle low on it
+/// parts nothing: so a stand's edge runs along the crest and the valley's floor, and not in bands
+/// down the slopes between.)
+pub fn of_a_piece(g: &Ground, a: Vec2, b: Vec2) -> bool {
+    let (len, m) = (a.distance(b), |p: Vec2| crate::sites::metres_at(g, p.x, p.y));
+    let (ma, mb) = (m(a), m(b));
+    let (low, high) = (ma.min(mb) - RIDGE, ma.max(mb) + RIDGE);
+    let steps = (len / LIE_STEP).ceil() as usize;
+    if (1..steps).any(|k| !(low..=high).contains(&m(a.lerp(b, k as f32 / steps as f32)))) {
+        return false;
+    }
+    let mut along = 0.0;
+    while along < len - 0.5 * WET_STEP {
+        let p = a.lerp(b, along / len);
+        let d = crate::world::wet_dist(g, p.x, p.y);
+        if along > 0.0 && d < 0.5 * WET_STEP {
+            return false;
+        }
+        along += (0.8 * d).max(WET_STEP);
+    }
+    true
+}
+
+/// The stand a spot (in cells) is in: of the stands' middles round it, one somewhere in each
+/// square `apart` wide (`Stands`), the nearest to the spot moved by numbers of its own, `blend` in
+/// all each way, so that two stands blend along their edge and meet on no line; but of those the
+/// land between the spot and it is of a piece (`land`: `of_a_piece`), so that a stand ends at a
+/// river, a ridge or a valley and its trees stand on its own side of it; and where the land parts
+/// the spot from all of them, a stand of its own (`ALONE`).
+fn stand_at(st: &Stands, x: f32, z: f32, land: impl Fn(Vec2, Vec2) -> bool) -> (u32, u32) {
     let over = |k| (hash_at(x, z, OVER + k) - 0.5) * st.blend;
     let at = Vec2::new(x + over(0), z + over(1)) / st.apart;
     let (i, j) = (at.x.floor() as i32, at.y.floor() as i32);
-    let mut near = (f32::MAX, (0, 0));
-    for (a, b) in (i - 1..=i + 1).flat_map(|a| (j - 1..=j + 1).map(move |b| (a, b))) {
+    let mut round: [(f32, Vec2, (u32, u32)); 9] = std::array::from_fn(|k| {
+        let (a, b) = (i - 1 + k as i32 / 3, j - 1 + k as i32 % 3);
         let (u, v) = (a as u32, b as u32);
-        let d = at.distance_squared(Vec2::new(a as f32 + hash3(u, v, MIDDLE), b as f32 + hash3(u, v, MIDDLE + 1)));
-        if d < near.0 {
-            near = (d, (u, v));
-        }
-    }
-    near.1
+        let middle = Vec2::new(a as f32 + hash3(u, v, MIDDLE), b as f32 + hash3(u, v, MIDDLE + 1));
+        (at.distance_squared(middle), middle * st.apart, (u, v))
+    });
+    round.sort_by(|p, q| p.0.total_cmp(&q.0));
+    let spot = Vec2::new(x, z);
+    round.iter().find(|&&(_, middle, _)| land(spot, middle)).map_or((round[0].2 .0 ^ ALONE, round[0].2 .1), |&(_, _, uv)| uv)
 }
 
 /// The number a tree of a stand picks its plant by (`choose`), by a number of the tree's own
@@ -345,9 +393,10 @@ impl Standing {
     }
 
     /// The number a tree at a spot (in cells) picks its plant by, from a number of its own: of
-    /// its stand's kinds (`stand_at`, `kind_coin`).
-    pub fn coin_at(&self, (x, z): (f32, f32), coin: f32) -> f32 {
-        kind_coin(&self.stands, stand_at(&self.stands, x, z), coin)
+    /// its stand's kinds (`stand_at`, `kind_coin`), its stand as the land between parts it from
+    /// the next (`land`: `of_a_piece`).
+    pub fn coin_at(&self, land: impl Fn(Vec2, Vec2) -> bool, (x, z): (f32, f32), coin: f32) -> f32 {
+        kind_coin(&self.stands, stand_at(&self.stands, x, z, land), coin)
     }
 
     /// A kind of ground's trees and its low plants (`tall`), each with its share of the slots by
@@ -360,9 +409,10 @@ impl Standing {
     }
 
     /// The tree a slot at a spot (in cells) is of these trees (`tall_and_low`), by a number of its
-    /// own: of its stand's kinds (`coin_at`), each as often as it grows there.
-    pub fn pick(&self, trees: &[(usize, f32)], at: (f32, f32), coin: f32) -> Option<usize> {
-        choose(trees, self.coin_at(at, coin))
+    /// own: of its stand's kinds (`coin_at`, the land between parting the stands: `land`), each as
+    /// often as it grows there.
+    pub fn pick(&self, land: impl Fn(Vec2, Vec2) -> bool, trees: &[(usize, f32)], at: (f32, f32), coin: f32) -> Option<usize> {
+        choose(trees, self.coin_at(land, at, coin))
     }
 }
 
@@ -445,10 +495,11 @@ impl<'a> Woods<'a> {
     }
 
     /// The tree on a slot of a wood or a field at a spot (in cells), by a number of its own (0 to
-    /// 1): of its stand's kinds (`stand_at`, `kind_coin`), each one of the tall plants that grow on
-    /// its ground, each as often as it grows there, or, where none does, one of the low.
-    pub fn tree(&mut self, place: usize, site: Site, sea: bool, (x, z): (f32, f32), coin: f32) -> Grows {
-        let coin = self.standing.coin_at((x, z), coin);
+    /// 1): of its stand's kinds (`stand_at`, `kind_coin`, the stands parted by the land between:
+    /// `land`, `of_a_piece`), each one of the tall plants that grow on its ground, each as often as
+    /// it grows there, or, where none does, one of the low.
+    pub fn tree(&mut self, land: impl Fn(Vec2, Vec2) -> bool, place: usize, site: Site, sea: bool, (x, z): (f32, f32), coin: f32) -> Grows {
+        let coin = self.standing.coin_at(land, (x, z), coin);
         self.tall_or_low(place, site, sea, coin)
     }
 
@@ -666,10 +717,10 @@ mod tests {
             let n = 20000;
             for i in 0..n {
                 let (at, coin) = ((1.37 * i as f32 + 0.2, 0.5), (i as f32 * 0.618_034).fract());
-                let Grows::Plant { plant, place: on } = w.tree(place, site, false, at, coin) else { panic!("nothing grows on {site:?} at {}", field.places[place].name) };
+                let Grows::Plant { plant, place: on } = w.tree(|_, _| true, place, site, false, at, coin) else { panic!("nothing grows on {site:?} at {}", field.places[place].name) };
                 assert_eq!(on, place);
                 assert!(shares[plant] > 0.0 && w.standing.tall[plant] == any_tall, "{} on {site:?}", cat.plants[plant].name);
-                assert_eq!(w.tree(place, site, false, at, coin), Grows::Plant { plant, place });
+                assert_eq!(w.tree(|_, _| true, place, site, false, at, coin), Grows::Plant { plant, place });
                 count[plant] += 1;
             }
             let all: f32 = shares.iter().enumerate().filter(|&(i, _)| w.standing.tall[i] == any_tall).map(|(_, s)| s).sum();
@@ -737,7 +788,7 @@ mod tests {
             let (mut mixed, mut seen) = (0, HashSet::new());
             for i in 0..steps {
                 let x = 3.0 + length * i as f32 / steps as f32;
-                let here: HashSet<(u32, u32)> = (0..24).map(|t| stand_at(&st, x + t as f32 * 1e-4, 5.3)).collect();
+                let here: HashSet<(u32, u32)> = (0..24).map(|t| stand_at(&st, x + t as f32 * 1e-4, 5.3, |_, _| true)).collect();
                 mixed += (here.len() > 1) as usize;
                 seen.extend(here);
             }
@@ -750,6 +801,44 @@ mod tests {
                 assert!(share < 0.02, "{share} of the line where two stands meet, with no blend");
             }
         }
+    }
+
+    /// A stand ends where the land between parts it (`stand_at`'s `land`; Lexi's Considering 4):
+    /// with a river along x = 10, no stand has trees on both its banks, where with none many do;
+    /// a spot further from the river than a stand's middle can be from its trees is of the stand it
+    /// was; and on a strip between two rivers narrower than a stand, a spot is of a stand whose
+    /// middle is on the strip, or of one of its own (`ALONE`), and some of each.
+    #[test]
+    fn a_stand_ends_where_the_land_between_parts_it() {
+        let st = Look::standard().stands;
+        let river = |a: Vec2, b: Vec2| (a.x < 10.0) == (b.x < 10.0);
+        let (mut banks, mut over) = ([HashSet::new(), HashSet::new()], [HashSet::new(), HashSet::new()]);
+        for i in 0..20000 {
+            let (x, z) = (6.0 + 8.0 * hash3(i, 1, 147), 40.0 * hash3(i, 2, 147));
+            let (parted, whole) = (stand_at(&st, x, z, river), stand_at(&st, x, z, |_, _| true));
+            banks[(x >= 10.0) as usize].insert(parted);
+            over[(x >= 10.0) as usize].insert(whole);
+            if (x - 10.0).abs() > 2.0 * st.apart {
+                assert_eq!(parted, whole, "at {x}, {z}");
+            }
+        }
+        assert!(banks[0].is_disjoint(&banks[1]));
+        let both = over[0].intersection(&over[1]).count();
+        assert!(both > 20, "{both} stands on both banks with no river");
+        let strip = |p: Vec2| (10.0..10.3).contains(&p.x);
+        let (mut alone, mut on) = (0, 0);
+        for i in 0..5000 {
+            let (x, z) = (10.0 + 0.3 * hash3(i, 3, 147), 40.0 * hash3(i, 4, 147));
+            let (u, v) = stand_at(&st, x, z, |a, b| strip(a) == strip(b));
+            if u & ALONE != 0 {
+                alone += 1;
+            } else {
+                let middle = Vec2::new(u as f32 + hash3(u, v, MIDDLE), v as f32 + hash3(u, v, MIDDLE + 1)) * st.apart;
+                assert!(strip(middle), "at {x}, {z}: a stand whose middle is at {middle}");
+                on += 1;
+            }
+        }
+        assert!(alone > 100 && on > 100, "{alone} of a stand of their own, {on} of one on the strip");
     }
 
     /// A game's woods' floor lies under its trees and the open ground in the gaps between them,

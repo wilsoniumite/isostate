@@ -235,12 +235,13 @@ fn grow_biomes(mut commands: Commands, show: Res<Showcase>, font: Res<UiFont>, d
     let cat = crate::living::Catalogue::standard();
     let started = std::time::Instant::now();
     let ground = |x: f32, z: f32| crate::world::height_at(&data.g, x, z).max(0.0);
+    let (st, of_a_piece) = (crate::woods::Standing::of(cat, &look.0), |a, b| crate::woods::of_a_piece(&data.g, a, b));
     let mut grown = 0;
     // (and summed into the canopy the ground paints far off where they have gone, by the island's
     // year as they are drawn: canopy.rs)
     let mut canopy = crate::canopy::Canopy::new(data.g.w, data.g.h);
     for d in &land.districts {
-        let (model, counts) = super::biomes::plants(d, cat, &look.0.palette, &ground);
+        let (model, counts) = super::biomes::plants(d, cat, &st, &look.0.palette, &ground, &of_a_piece);
         grown += counts.iter().sum::<usize>();
         let green = model.green;
         canopy.add_green(&green, 0);

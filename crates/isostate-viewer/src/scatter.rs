@@ -2070,7 +2070,7 @@ fn wild(woods: &mut Option<crate::woods::Woods>, thicket: &mut Option<Thicket>, 
         let Some(site) = w.site(g, s.x, s.z, place) else { return (Grows::Island, None, None) };
         let sea = w.by_the_sea(g, s.x, s.z, place);
         let grows = match what {
-            Wild::Tree(_) => w.tree(place, site, sea, (s.x, s.z), (s.u * 11.7).fract()),
+            Wild::Tree(_) => w.tree(|a, b| crate::woods::of_a_piece(g, a, b), place, site, sea, (s.x, s.z), (s.u * 11.7).fract()),
             Wild::Bush => w.bush(place, site, sea, (s.u * 17.3).fract()),
         };
         let under = match grows {

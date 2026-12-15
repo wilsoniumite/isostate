@@ -20,8 +20,8 @@ plants, 10251 of them:
   pine 30%
   birch 5%
   bracken 3%
-  juniper 2%
   heather 2%
+  juniper 1%
   tussock sedges 1%
   common reed 1%
   grey alder 1%
@@ -73,11 +73,11 @@ plants, 7188 of them:
   beech 11%
   birch 8%
   heather 3%
-  alder 2%
-  bracken 2%
+  alder 3%
   yew 2%
-  gorse and broom 1%
+  bracken 2%
   willow 1%
+  gorse and broom 1%
   juniper 1%
   tussock sedges 1%
   hawthorn 1%
@@ -170,12 +170,12 @@ plants, 10411 of them:
   tulip tree 11%
   sugar maple and beech 10%
   bracken 3%
-  hemlock 1%
   sycamore and cottonwood 1%
+  hemlock 1%
   silver maple and box-elder 1%
   common juniper and red cedar 1%
-  american reed 1%
   black willow 1%
+  american reed 1%
   pussy, bebb and sandbar willows 1%
   tussock sedges 1%
 under the trees, 1467 more:
@@ -222,13 +222,13 @@ plants, 3189 of them:
   peppermints 6%
   manna gum and candlebark 4%
   southern bracken 4%
-  silver and black wattle 3%
+  silver and black wattle 4%
   sheoaks 2%
-  blackwood 2%
   swamp gum and yarra gum 2%
+  blackwood 2%
   tussock sedges 1%
   common reed 1%
-under the trees, 56 more:
+under the trees, 52 more:
   hard and shield ferns 1%
 animals, one drawn for 10:
   fox 22 the year round
@@ -268,13 +268,13 @@ its flower: crinum lilies, the place suiting it 1.00
 in flower        0.00   0.00   0.00   0.00   0.50   1.00   0.29   0.00   0.00   0.00   0.00   0.00
 the ground: wet 49%, moist 28%, fresh 14%, shore 9%, of 6319 slots
 plants, 5964 of them:
-  gewa 36%
-  sundari 21%
+  gewa 34%
+  sundari 23%
   goran 14%
-  passur and kankra 11%
+  passur and kankra 12%
   baen 5%
   golpata 3%
-  keora 2%
+  keora 3%
   hental 1%
 animals, one drawn for 10:
   otter 80 the year round, every one drawn
@@ -409,8 +409,8 @@ the ground: fresh 37%, dry 29%, wet 23%, rock 6%, shore 3%, moist 3%, of 14474 s
 plants, 12641 of them:
   matamatá and abiurana 59%
   arapari and macacarecuia 9%
-  patauá and bacaba 5%
-  buriti 4%
+  patauá and bacaba 6%
+  buriti 3%
   embaúba 3%
   angelim and piquiá 2%
   açaí 2%
@@ -424,8 +424,8 @@ animals, one drawn for 10:
   capybara 52 at low water, 7 at high water
   pied tamarin 451 at low water, 451 at high water
   red howler 429 at low water, 429 at high water
-  squirrel monkey 976 at low water, 976 at high water
-  sloth 1032 at low water, 1032 at high water
+  squirrel monkey 949 at low water, 949 at high water
+  sloth 1027 at low water, 1027 at high water
   agouti 852 at low water, 735 at high water
   collared peccary 347 at low water, 283 at high water
   spectacled caiman 279 at low water, 32 at high water
@@ -606,7 +606,7 @@ plants, 8539 of them:
   desert poplar 10%
   camelthorn 9%
   reaumuria 8%
-  saltcedar 6%
+  saltcedar 5%
   nitre bush and saltworts 4%
   saxaul 4%
   joint-firs 1%
@@ -694,13 +694,13 @@ each kind of ground: what covers it as it grows, and of every hundred slots how 
 
 == The land of biomes
 Rainforest, as at Singapore: rainforest giant 92%, melastomes and custard apples 44%, gingers and wild bananas 7%
-Savanna, as at Bamako: acacia 32%, palm 4%
+Savanna, as at Bamako: acacia 33%, palm 2%
 Hot desert, as at Cairo: saltbush and creosote 13%
-Cold desert, as at Kashgar: camelthorn 14%, reaumuria 9%, nitre bush and saltworts 7%, saltcedar 7%, saxaul 6%, desert wormwoods 3%
+Cold desert, as at Kashgar: camelthorn 14%, reaumuria 9%, saltcedar 8%, nitre bush and saltworts 7%, saxaul 5%, desert wormwoods 3%
 Steppe, as at Astrakhan: camelthorn 18%, desert wormwoods 9%, joint-firs 2%
-Mediterranean scrub, as at Rome: olive and holm oak 28%, mediterranean pine 26%, lentisk 9%, cypress 5%
-Temperate forest, as at London: oak 54%, hazel 46%, beech 20%, ash 13%, birch 7%, holly 4%
-Boreal forest, as at Yakutsk: larch 68%, birch 8%
+Mediterranean scrub, as at Rome: mediterranean pine 38%, olive and holm oak 22%, lentisk 9%
+Temperate forest, as at London: oak 52%, hazel 46%, beech 24%, ash 13%, birch 5%, holly 4%
+Boreal forest, as at Yakutsk: larch 58%, birch 18%
 Tundra, as at Utqiagvik: bell heather 22%, polar willow 14%, mountain avens 10%
 Ice, as at Summit Camp: nothing grows
 

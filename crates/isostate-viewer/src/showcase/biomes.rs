@@ -26,6 +26,7 @@ use isostate_gen::{Greenery, MeshBuf, Model, Palette, Site};
 
 use super::Map;
 use crate::living::{Biome, Catalogue};
+use crate::woods::Standing;
 
 /// The districts in a row.
 pub const ACROSS: usize = 5;
@@ -52,7 +53,7 @@ pub const DRAWN_BY: [i32; 4] = [3, 4, 5, 14];
 pub const UNDER_DRAWN_BY: [i32; 4] = [10, 11, 12, 15];
 pub const UNDER_AT_BY: [i32; 2] = [8, 9];
 /// The slot's number by which a real place's tree is one of its stand's kinds (wilds.rs
-/// `each_slot`, woods.rs `Standing::coin_at`).
+/// `each_slot`, woods.rs `Standing::coin_at`), and a district's (`plants`).
 pub const STAND: i32 = 16;
 /// The slot's number by which a shedding plant picks the year it goes by, where its place has
 /// more than one (`living::Leaves::tree`, wilds.rs `plants`): the slot's plant's, and the woods'
@@ -201,23 +202,28 @@ impl Biomes {
 /// none by the catalogue's rule from the district's climate (`Catalogue::pick`), by numbers of the
 /// slot's own, so the same land grows the same. A plant that would be fewer than one in twenty of
 /// the district's is left out, its share given to the rest (`living::RARE`, `Catalogue::living_kept`).
-/// Under a tree that makes a woods' floor, a plant of the floor's or none by the same rule
-/// (`Catalogue::under`), counted with the rest.
-pub fn plants(d: &District, cat: &Catalogue, pal: &Palette, ground: &dyn Fn(f32, f32) -> f32) -> (Model, Vec<usize>) {
+/// Where the rule gives a slot a tree (`woods::TALL`), its stand picks which of the district's
+/// trees it is, each by its share of them, as on the real places (wilds.rs `each_slot`, woods.rs
+/// `Standing`, the stands parted where the land between is not of a piece: `land`; Lexi's
+/// Considering 4). Under a tree that makes a woods' floor, a plant of the floor's or none by the
+/// same rule (`Catalogue::under`), counted with the rest.
+pub fn plants(d: &District, cat: &Catalogue, st: &Standing, pal: &Palette, ground: &dyn Fn(f32, f32) -> f32, land: &dyn Fn(Vec2, Vec2) -> bool) -> (Model, Vec<usize>) {
     let mut model = Model::default();
     let mut counts = vec![0; cat.plants.len()];
     // (a district is all ordinary ground)
     let climate = cat.places[d.place].climate();
     let (chances, below) = (cat.living_kept_on(&climate, crate::living::Site::Fresh), cat.under_kept_on(&climate, crate::living::Site::Fresh));
+    let [trees, _] = st.tall_and_low(&chances);
     let n = d.across();
     let seed = 400 + d.biome.index() as i32;
     for j in 0..n {
         for i in 0..n {
             let id = (j * n + i) as i32;
             let coin = |k: i32| crate::world::hash2(id, k, seed);
-            let Some(which) = cat.pick(&chances, |p| coin(20 + p as i32)) else { continue };
+            let Some(picked) = cat.pick(&chances, |p| coin(20 + p as i32)) else { continue };
             let x = d.lo.x + (i as f32 + 0.5 + 0.9 * (coin(1) - 0.5)) / SLOTS as f32;
             let z = d.lo.y + (j as f32 + 0.5 + 0.9 * (coin(2) - 0.5)) / SLOTS as f32;
+            let which = if st.tall[picked] { st.pick(land, &trees, (x, z), coin(STAND)).unwrap_or(picked) } else { picked };
             let mut draw = |which: usize, at: Vec2, by: [i32; 4]| {
                 let (one, kept) = stand_of(&cat.plants[which], coin, by);
                 let gold = draw_plant(&mut model.green, &Site::level(Vec3::new(at.x, ground(at.x, at.y), at.y), 0.0), &one, pal, kept);
@@ -332,27 +338,54 @@ mod tests {
         let b = standard();
         let cat = Catalogue::standard();
         let pal = Palette::standard();
+        let st = Standing::of(cat, &crate::look::Look::standard());
+        let plants = |d: &District, cat: &Catalogue, pal: &Palette| plants(d, cat, &st, pal, &|_, _| 0.0, &|_, _| true);
         let count = |d: usize, name: &str| {
-            let (_, counts) = plants(&b.districts[d], cat, &pal, &|_, _| 0.0);
+            let (_, counts) = plants(&b.districts[d], cat, &pal);
             counts[cat.plants.iter().position(|p| p.name == name).unwrap()]
         };
         let slots = (b.side as usize * SLOTS).pow(2);
         // the rainforest is near closed canopy; the ice bare; the steppe mostly grass, and its
         // wormwoods low over it
         assert!(count(0, "rainforest giant") > slots * 8 / 10);
-        let (_, ice) = plants(&b.districts[9], cat, &pal, &|_, _| 0.0);
+        let (_, ice) = plants(&b.districts[9], cat, &pal);
         assert!(ice.iter().all(|&n| n == 0));
-        let (_, steppe) = plants(&b.districts[4], cat, &pal, &|_, _| 0.0);
+        let (_, steppe) = plants(&b.districts[4], cat, &pal);
         let wormwood = cat.plants.iter().position(|p| p.name == "desert wormwoods").unwrap();
         assert!(steppe.iter().sum::<usize>() - steppe[wormwood] < slots / 4 && steppe[wormwood] > 0);
         assert!(count(7, "larch") > slots / 2 && count(7, "spruce") == 0);
         // and the same land grows the same
-        let (m1, c1) = plants(&b.districts[6], cat, &pal, &|_, _| 0.0);
-        let (m2, c2) = plants(&b.districts[6], cat, &pal, &|_, _| 0.0);
+        let (m1, c1) = plants(&b.districts[6], cat, &pal);
+        let (m2, c2) = plants(&b.districts[6], cat, &pal);
         assert_eq!(c1, c2);
         assert_eq!(m1.green.leaves.triangles(), m2.green.leaves.triangles());
         assert!(what_grows(cat, &c1, slots)[0].starts_with("oak"));
         assert_eq!(what_grows(cat, &ice, slots), vec!["nothing grows".to_string()]);
+    }
+
+    /// A district's trees stand in stands, as the real places' do (`Standing`; Lexi's Considering
+    /// 4): London's and Yakutsk's have as many trees as with stands too small to hold two trees,
+    /// which pick each tree by itself, and their low plants as many of each, and their trees are
+    /// of the same kinds, but not as many of each.
+    #[test]
+    fn a_district_s_trees_stand_in_stands() {
+        let b = standard();
+        let cat = Catalogue::standard();
+        let (pal, look) = (Palette::standard(), crate::look::Look::standard());
+        let st = Standing::of(cat, &look);
+        let alone = Standing { stands: crate::look::Stands { apart: 1e-3, blend: 0.0, ..look.stands }, tall: st.tall.clone() };
+        for d in [6, 7] {
+            let [stood, picked] = [&st, &alone].map(|st| plants(&b.districts[d], cat, st, &pal, &|_, _| 0.0, &|_, _| true).1);
+            let of = |counts: &[usize], tall: bool| -> usize { counts.iter().zip(&st.tall).filter(|&(_, &t)| t == tall).map(|(n, _)| n).sum() };
+            assert_eq!(of(&stood, true), of(&picked, true));
+            for (i, (s, p)) in stood.iter().zip(&picked).enumerate() {
+                assert_eq!(*s > 0, *p > 0, "{}", cat.plants[i].name);
+                if !st.tall[i] {
+                    assert_eq!(s, p, "{}", cat.plants[i].name);
+                }
+            }
+            assert_ne!(stood, picked);
+        }
     }
 
     /// A district leaves out a plant that would be fewer than one in twenty of its plants
@@ -360,7 +393,9 @@ mod tests {
     /// its oak, beech, ash and birch, the holly and the hazel under them (the woods' floor, judged
     /// among its own plants), and none of the seven kinds that would each be about a hundredth, Singapore's its giant alone (the palm and the tree fern left out, and Brazil's
     /// Atlantic forest and embaúba not of its part of the world: `Plant::realms`),
-    /// Rome's its pines, olives, cypresses and lentisk, Yakutsk's its larch and birch, Astrakhan's its
+    /// Rome's its pines, olives and lentisk (its cypress, a twelfth of its trees, would be of some
+    /// three of the district's 25 stands, and is of none since they follow the land, the
+    /// hundred-and-forty-seventh round), Yakutsk's its larch and birch, Astrakhan's its
     /// camelthorn, its wormwoods and its joint-firs (the sands' saxaul and calligonum too few beside
     /// them since the eighty-first round; the joint-firs since the hundred-and-thirty-ninth); and
     /// each as thickly as with all of them.
@@ -369,18 +404,19 @@ mod tests {
         let b = standard();
         let cat = Catalogue::standard();
         let pal = Palette::standard();
+        let st = Standing::of(cat, &crate::look::Look::standard());
         let slots = (b.side as usize * SLOTS).pow(2) as f32;
         for (d, kinds) in [
             // (under its giants, Asia's treelets and gingers)
             (0, &["rainforest giant", "melastomes and custard apples", "gingers and wild bananas"][..]),
             (4, &["camelthorn", "desert wormwoods", "joint-firs"][..]),
             // (Rome's coast's macchia has Doñana's lentisk)
-            (5, &["mediterranean pine", "olive and holm oak", "cypress", "lentisk"][..]),
+            (5, &["mediterranean pine", "olive and holm oak", "lentisk"][..]),
             (6, &["oak", "beech", "ash", "birch", "holly", "hazel"][..]),
             (7, &["larch", "birch"][..]),
         ] {
             let name = b.districts[d].name(cat);
-            let (_, counts) = plants(&b.districts[d], cat, &pal, &|_, _| 0.0);
+            let (_, counts) = plants(&b.districts[d], cat, &st, &pal, &|_, _| 0.0, &|_, _| true);
             let grown: Vec<&str> = cat.plants.iter().zip(&counts).filter(|&(_, &n)| n > 0).map(|(p, _)| p.name.as_str()).collect();
             assert_eq!(grown, kinds, "{name}: {counts:?}");
             // as thickly as all its plants would grow: give or take four times the spread of a

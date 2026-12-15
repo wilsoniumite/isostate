@@ -2006,6 +2006,17 @@ pub fn water_dist(g: &Ground, x: f32, z: f32) -> f32 {
     }
 }
 
+/// How far a spot is from any water's edge (negative in it): the sea's as well as a river's or a
+/// lake's (`water_dist`), as the one ground draws them, or else as the sea's shore is kept
+/// (`newland::Laid::sea_shore`); half a cell or more means nowhere near.
+pub fn wet_dist(g: &Ground, x: f32, z: f32) -> f32 {
+    if let Some(one) = &g.one {
+        return one.water.at(x, z).w;
+    }
+    let sea = g.laid.as_ref().map_or(f32::MAX, |laid| laid.sea_shore.at(x, z));
+    water_dist(g, x, z).min(sea)
+}
+
 /// The point that stands for the parcel at (fx, fy): its warped cell and its
 /// patch noise decide the land class of the whole parcel.
 pub fn class_point(fx: f32, fy: f32) -> (f32, f32) {
