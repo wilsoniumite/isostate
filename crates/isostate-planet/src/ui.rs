@@ -186,7 +186,7 @@ pub(crate) fn spawn(commands: &mut Commands, f: &Handle<Font>, cam: Entity, gues
         let escape = if guest { "Esc clear or back" } else { "Esc clear" };
         let help = format!(
             "Drag or WASD to turn · Wheel or + − to zoom · Click today's planet to pick a region · {escape}\n\
-             1–9 layers · [ ] vertical scale · R rivers · Space play/pause · Left/Right era · Home start · End today"
+             1–9 layers · [ ] heights drawn · R rivers · Space play/pause · Left/Right era · Home start · End today"
         );
         c.spawn(text(f, &help, 14.0, Color::WHITE));
     });
@@ -314,12 +314,12 @@ pub(crate) fn texts(
     for mut t in &mut q.p1() {
         set(&mut t, view.said.clone());
     }
-    let about = view.globe.as_ref().map(|g| format!("Radius {:.0} km · {:.0}% land · {} eras × {:.0} Myr", g.radius_km, 100.0 * g.land_share(), g.eras, g.era_myr)).unwrap_or_default();
+    let about = view.globe.as_ref().map(|g| format!("Radius {} km · {:.0}% land · {} eras × {} Myr", layers::thousands(g.radius_km), 100.0 * g.land_share(), g.eras, layers::thousands(g.era_myr))).unwrap_or_default();
     for mut t in &mut q.p2() {
         set(&mut t, about.clone());
     }
     for mut t in &mut q.p3() {
-        set(&mut t, format!("Vertical scale ×{}", view.factor));
+        set(&mut t, format!("Heights drawn ×{}", view.factor));
     }
     let when = view.when();
     for mut t in &mut q.p4() {
@@ -342,7 +342,7 @@ pub(crate) fn texts(
                 }
                 s
             }
-            None => "No playable region here. Try another site.".into(),
+            None => "No playable region on this planet".into(),
         };
         for f in &r.facts {
             s.push('\n');
