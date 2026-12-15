@@ -192,7 +192,10 @@ Area 22 with the seven: 14.49 GJ off and 11.93 on in 1750, coal's share 0.46 and
 with the seven burns wood off and on (0.97 and 0.95 of the fuel drawn in 1750); warmth on draws 11.80 GJ a head against
 14.65 off.
 
-`mended --quick` now has warmth in its list. Its "all off" prints main's "all off", and its "warmth off" main's "all on",
+With farms on too (`p.era.farms`, which landed on main while this piece was built), 1750 is 14.44 GJ off and 11.93
+on, wood's share 0.007 and 0.091; 1900 is 19.74 and 13.59. The farms switch barely touches warmth's numbers.
+
+`mended --quick` now has warmth in its list (measured before farms joined it). Its "all off" prints main's "all off", and its "warmth off" main's "all on",
 on every line of the list, on the generic endowment and on area 22. Warmth's own turn-off from all on, on the generic
 endowment: energy as history counts it in 1750 11.93 GJ with warmth, 14.44 without; matter's own energy in 1900 2.47
 against 5.29; steel a head in 1900 5.52 against 5.54; the ten works, the bridge and coal's chain in 1750 do not move
