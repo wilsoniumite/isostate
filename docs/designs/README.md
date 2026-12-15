@@ -144,6 +144,9 @@ partly. Each says at its head what it is for and where it stands.
   of their own, each from its year in Britain, reads warmth's level from the
   winter, and proposes what the core should take of it.
   `matter-deposits.md` reads the deposits from their sources, oil and gas first.
+  `matter-fuels-1860.md` mends coal's fall at 1860: liquid fuel burnt only
+  through the atomising burner (1870), gas wells only with the gas main (1884),
+  and the oil well's care and drilling as the Tenth Census counts them.
 - `ground-look.md`: the ground's look across every biome, parked on
   14 December 2026 at Stella's word: a ground lab's four rules for painting the
   ground from a place's climate (on branch `night/ground-lab`), its pictures on
