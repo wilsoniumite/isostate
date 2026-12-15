@@ -816,6 +816,12 @@ pub struct Plant {
     /// Doñana's cotos, which hold little water and less food; more for the sand's own, as its
     /// stone pine; 1 for most
     pub sand: f32,
+    /// whether it is a plant of the salt (`salt = true`), of the sea's marshes and shores: it
+    /// stands only on ground by the sea (`Climate::by_sea`; sites.rs `by_the_sea`) and on no
+    /// lake's or river's, as the humid lands' marsh samphire, which their months alone would stand
+    /// on the Severn's banks. The dry lands' glassworts say none: their lakes and their flats are
+    /// salt, and their rows keep them to the dry lands (`wetness`)
+    pub salt: bool,
     /// where its form is drawn with its flowers (flora.rs `Form::blossoms`), the months it is in
     /// flower, or in fruit (`Blooms`, `Place::shows`)
     pub blooms: Option<Blooms>,
@@ -1013,6 +1019,11 @@ pub struct Place {
     /// salt is in all its ground; only the mangroves stand on it (`Habit::Mangrove`), and the open
     /// ground the daily tides leave is mud (`Cover::Mud`)
     pub tides: bool,
+    /// whether the showcase's sea stands for a river's or a lake's water, fresh, where the place
+    /// is shown as itself (`inland = true`, and wherever it stands for a height: `base`), as
+    /// Coalbrookdale's island's stands for the Severn's, a hundred kilometres from its estuary;
+    /// else it is the sea, and salt by its shore (`Waters::sea`), as a game's land's is
+    pub inland: bool,
     /// how high its waters stand over its lowest land in the middle of each month, metres, January
     /// first, where they rise over it in a season (none where the catalogue does not say): a river
     /// that comes up over its floodplain for half the year, as the Rio Negro does at Manaus, some
@@ -1064,6 +1075,10 @@ pub struct Place {
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Waters {
     pub desert: bool,
+    /// whether the water its land meets is the sea's, salt by its shore (sites.rs `by_the_sea`):
+    /// a game's land's, and a real place's but where its island's sea stands for a river or a lake
+    /// (`Place::inland`)
+    pub sea: bool,
     pub rises: f32,
     pub hardpan: Option<Band>,
     pub shaded: Option<Shade>,
@@ -1197,7 +1212,7 @@ impl Place {
     #[allow(clippy::too_many_arguments)]
     pub fn of_months(name: String, latitude: f32, temperature: [f32; 12], rain: [f32; 12], height: f32, rock: String, realm: Option<Realm>, region: Option<Region>) -> Place {
         let biome = biome_of(&temperature, &rain, latitude >= 0.0);
-        Place { name, biome, latitude, temperature, rain, height, base: 0.0, rock, realm, region, tides: false, rises: None, hardpan: None, shaded: None, pan: 0.0, steppe: 0.0, spread: None }
+        Place { name, biome, latitude, temperature, rain, height, base: 0.0, rock, realm, region, tides: false, inland: false, rises: None, hardpan: None, shaded: None, pan: 0.0, steppe: 0.0, spread: None }
     }
 
     /// Its climate, worked out from its months, and its realm, tides and spread with it, and
@@ -1234,7 +1249,7 @@ impl Place {
             None => (share > 0.0).then_some(Band { heights: None, share }),
         };
         let shaded = band(self.shaded, self.steppe).map(|b| Shade::new(b, self.latitude));
-        Waters { desert: self.climate().desert >= 0.5, rises: self.high_water(), hardpan: band(self.hardpan, self.pan), shaded }
+        Waters { desert: self.climate().desert >= 0.5, sea: !self.inland && self.base == 0.0, rises: self.high_water(), hardpan: band(self.hardpan, self.pan), shaded }
     }
 
     /// How high its waters stand over its lowest land at a phase of the year, metres (`rises`,
@@ -2278,6 +2293,8 @@ struct PlantRow {
     dry_months: Option<[f32; 2]>,
     #[serde(default = "one")]
     sand: f32,
+    #[serde(default)]
+    salt: bool,
     blooms: Option<BloomsRow>,
     #[serde(default, rename = "in")]
     grows_in: Grows,
@@ -2338,6 +2355,8 @@ struct PlaceRow {
     region: Option<String>,
     #[serde(default)]
     tides: bool,
+    #[serde(default)]
+    inland: bool,
     rises: Option<[f32; 12]>,
     hardpan: Option<[f32; 2]>,
     shaded: Option<[f32; 2]>,
@@ -2455,6 +2474,10 @@ impl Catalogue {
             if p.grows_in == Grows::InOpen {
                 return Err(format!("the plant \"{}\" grows in the open: a plant stands on a slot of its own wherever no tree does, so say `in` only for one of the woods' floor (in = \"woods\") or of the shade (in = \"shade\")", p.name));
             }
+            // (a plant of the salt stands by the sea: on its shore, its marsh or its low ground)
+            if p.salt && [Site::Moist, Site::Wet, Site::Shore].iter().all(|s| cover[s.index()] == 0.0) {
+                return Err(format!("the plant \"{}\" is of the salt (salt = true), but grows on none of the moist ground, the wet ground or the shore, which lie by the sea", p.name));
+            }
             let lineage = lineage_of(&p.lineage, &format!("the plant \"{}\"", p.name), false)?;
             let row = plants.len();
             // (a year of its own only for a plant whose form sheds its leaves: the rest keep theirs)
@@ -2468,7 +2491,7 @@ impl Catalogue {
                 Some(r) if !(r > 0.0 && r.is_finite()) => return Err(format!("the plant \"{}\" has its roots reach {r} mm of water: more than 0", p.name)),
                 r => r.unwrap_or(Leafing::STORE),
             };
-            plants.push(Plant { name: p.name, form, cover, size: p.size, realms, regions, coldest: p.coldest, warmest: p.warmest, growing: p.growing, wetness: p.wetness, dry_months: p.dry_months, sand: p.sand, blooms, lineage, row, grows_in: p.grows_in, evergreen, roots });
+            plants.push(Plant { name: p.name, form, cover, size: p.size, realms, regions, coldest: p.coldest, warmest: p.warmest, growing: p.growing, wetness: p.wetness, dry_months: p.dry_months, sand: p.sand, salt: p.salt, blooms, lineage, row, grows_in: p.grows_in, evergreen, roots });
         }
         let mut rocks = file.rock;
         if let Some(r) = rocks.iter().find(|r| !(0.0..=1.0).contains(&r.turf)) {
@@ -2524,7 +2547,7 @@ impl Catalogue {
                     }
                 }
             }
-            places.push(Place { name: p.name, biome, latitude: p.latitude, temperature: p.temperature, rain: p.rain, height: p.height, base: p.base, rock, realm, region, tides: p.tides, rises: p.rises, hardpan: p.hardpan, shaded: p.shaded, pan: 0.0, steppe: 0.0, spread: None });
+            places.push(Place { name: p.name, biome, latitude: p.latitude, temperature: p.temperature, rain: p.rain, height: p.height, base: p.base, rock, realm, region, tides: p.tides, inland: p.inland, rises: p.rises, hardpan: p.hardpan, shaded: p.shaded, pan: 0.0, steppe: 0.0, spread: None });
         }
         let mut flowers = Vec::new();
         for f in file.flower {
@@ -2651,15 +2674,40 @@ impl Catalogue {
     /// and the ash's, and the hazel under them. A plant of the shade's own (`Grows::InShade`)
     /// stands under them too, and takes no share of the slots and gives none: the woods are as
     /// thick as without it, to the bit, as the rainforest's treelets and giant herbs, which grow
-    /// in its shade and nowhere else, leave its trees as many as they were (Considering 6).
+    /// in its shade and nowhere else, leave its trees as many as they were (Considering 6). By the
+    /// sea (`Climate::by_sea`) the plants of the salt take their shares first (`salt_first`).
     pub fn living_on(&self, c: &Climate, site: Site) -> Vec<f32> {
         let all: Vec<f32> = self.plants.iter().map(|p| if p.grows_in == Grows::InShade { 0.0 } else { p.chance(c, site) }).collect();
+        let all = if c.by_sea { self.salt_first(all) } else { all };
         let slots: Vec<bool> = self.plants.iter().map(|p| p.grows_in != Grows::InWoods).collect();
         // (where none of the woods' floor's would stand, the chances as they are)
         if slots.iter().zip(&all).all(|(&slot, &ch)| slot || ch == 0.0) {
             return all;
         }
         given_to(&shares_of(&all), &slots)
+    }
+
+    /// The chances, in the catalogue's order, that give the plants of the salt (`Plant::salt`) their
+    /// shares of a kind of ground before the rest, wherever they are listed, and the rest theirs of
+    /// what they leave, in turn: the salt marsh's own hold its ground by the sea, though a new
+    /// plant goes at the end of the catalogue (living.toml) and the marsh samphire after every tree
+    /// of the shore. The chances as they are where none of the salt would stand.
+    fn salt_first(&self, chances: Vec<f32>) -> Vec<f32> {
+        let only = |salt: bool| shares_of(&chances.iter().zip(&self.plants).map(|(&ch, p)| if p.salt == salt { ch } else { 0.0 }).collect::<Vec<_>>());
+        let salt = only(true);
+        let held: f32 = salt.iter().sum();
+        if held == 0.0 {
+            return chances;
+        }
+        chances_for(&salt.iter().zip(only(false)).map(|(&s, rest)| s + rest * (1.0 - held)).collect::<Vec<_>>())
+    }
+
+    /// Whether a plant of the salt (`Plant::salt`) would stand by the sea in a climate: where none
+    /// would, a spot by the sea grows what the rest of its place's land does, and need not be told
+    /// from it (sites.rs `by_the_sea`).
+    pub fn salt_suits(&self, c: &Climate) -> bool {
+        let sea = c.by_the_sea();
+        self.plants.iter().any(|p| p.salt && p.suits(&sea) > 0.0)
     }
 
     /// For each plant, in order, the chance that it stands under a tree that makes a woods' floor
@@ -3161,10 +3209,11 @@ impl Plant {
     /// ground covered by the salt water and left twice a day and the rest at the spring tides, and
     /// only the mangroves stand on any of it, which stand nowhere else: the Sundarbans' months
     /// would grow the palm and the acacia as well, on its ground above the daily tides, but its
-    /// salt keeps them off.
+    /// salt keeps them off. A plant of the salt (`Plant::salt`) suits only a spot by the sea
+    /// (`Climate::by_sea`).
     pub fn suits(&self, c: &Climate) -> f32 {
         let grows = lives_at(&self.realms, &self.regions, c.realm, c.region);
-        let salt = (habit(self.form) == Habit::Mangrove) == c.tides;
+        let salt = (habit(self.form) == Habit::Mangrove) == c.tides && (c.by_sea || !self.salt);
         if grows && salt { spread_of(c.spread, self.row) * within([self.coldest, self.warmest, self.growing, self.wetness, self.dry_months], c) } else { 0.0 }
     }
 
@@ -3253,6 +3302,10 @@ pub struct Climate {
     /// whether it stands on the wind's sand, where it is a place's that says (`Place::rock`,
     /// `SAND`): each plant takes its share of its cover there (`Plant::sand`)
     pub sand: bool,
+    /// whether it is of a spot by the sea, its ground salt (sites.rs `by_the_sea`), where the spot
+    /// says so (`Climate::by_the_sea`): a plant of the salt stands only there (`Plant::salt`). A
+    /// place's own is of none, its lakes' and its rivers' shores fresh
+    pub by_sea: bool,
     /// on a planet, how far each of the catalogue's rows lives there, where it is a place's
     /// (`Place::spread`): each plant and animal as far as its row does (`Plant::suits`)
     pub spread: Option<Spread>,
@@ -3274,6 +3327,11 @@ const TILT: f32 = 23.44;
 pub const DRY_WIDTH: f32 = 10.0;
 
 impl Climate {
+    /// The same climate at a spot by the sea (`by_sea`), where a plant of the salt stands.
+    pub fn by_the_sea(&self) -> Climate {
+        Climate { by_sea: true, ..*self }
+    }
+
     pub fn of(latitude: f32, t: &[f32; 12], p: &[f32; 12]) -> Climate {
         let coldest = t.iter().cloned().fold(f32::MAX, f32::min);
         let warmest = t.iter().cloned().fold(f32::MIN, f32::max);
@@ -3283,7 +3341,7 @@ impl Climate {
         let evaporation: f32 = thornthwaite(t, latitude).iter().sum();
         let wetness = if evaporation > 1.0 { rain / evaporation } else { 10.0 };
         let dry_months = (0..12).map(|m| ((2.0 * t[m] - p[m]) / DRY_WIDTH + 0.5).clamp(0.0, 1.0)).sum();
-        Climate { coldest, warmest, mean, rain, growing, wetness: wetness.min(10.0), dry_months, realm: None, region: None, tides: false, desert: ease(DESERT - wetness, EDGES[3]), sand: false, spread: None }
+        Climate { coldest, warmest, mean, rain, growing, wetness: wetness.min(10.0), dry_months, realm: None, region: None, tides: false, desert: ease(DESERT - wetness, EDGES[3]), sand: false, by_sea: false, spread: None }
     }
 }
 
@@ -6708,6 +6766,55 @@ mod tests {
         }
     }
 
+    /// The sea's shore told from a lake's and a river's (Lexi's Next 6, the hundred-and-forty-sixth
+    /// round): a plant of the salt (`salt = true`) stands only by the sea (`Climate::by_sea`), so
+    /// the humid lands' marsh samphire is on the shores of Bordeaux's, Seattle's, Christchurch's,
+    /// London's, Perth's, Buenos Aires's, Punta Arenas's and Atlanta's (Georgia's coast's) seas and
+    /// on no river's bank there, and none by the
+    /// sea where it freezes, is freshened, or is too wet, too dry or too warm; the dry lands'
+    /// glasswort, of the salt lakes as much as the sea, is as it was by any water. A place's
+    /// island's sea is the sea where its `base` is nought and it does not say `inland`.
+    #[test]
+    fn the_sea_s_shore_is_told_from_a_lake_s_and_a_river_s() {
+        let cat = Catalogue::standard();
+        let row = |plant: &str| cat.plants.iter().position(|p| p.name == plant).unwrap_or_else(|| panic!("no plant {plant}"));
+        let (samphire, glasswort) = (row("marsh samphire"), row("glasswort"));
+        assert!(cat.plants[samphire].salt && !cat.plants[glasswort].salt);
+        let kept = |name: &str, plant: usize, sea: bool| {
+            let c = land(&cat, name).climate();
+            let c = if sea { c.by_the_sea() } else { c };
+            Site::ALL.into_iter().filter(|&s| cat.common_plants(&c, s)[plant]).collect::<Vec<_>>()
+        };
+        for name in ["Bordeaux", "Seattle", "Christchurch", "London", "Perth", "Buenos Aires", "Punta Arenas", "Atlanta", "Coalbrookdale"] {
+            assert!(kept(name, samphire, true).contains(&Site::Shore), "by the sea at {name}: {:?}", kept(name, samphire, true));
+            assert!(kept(name, samphire, false).is_empty(), "inland at {name}: {:?}", kept(name, samphire, false));
+            assert!(cat.salt_suits(&land(&cat, name).climate()), "{name}");
+        }
+        for name in ["Uppsala", "Örnsköldsvik", "Quebec City", "Goose Bay", "Hokitika", "Valdivia", "Tokyo", "Shanghai", "Darwin", "Madrid", "Doñana"] {
+            assert!(kept(name, samphire, true).is_empty(), "by the sea at {name}: {:?}", kept(name, samphire, true));
+        }
+        for name in ["Madrid", "Doñana", "Uppsala", "Darwin", "Sundarbans"] {
+            assert!(!cat.salt_suits(&land(&cat, name).climate()), "{name}");
+        }
+        // the glasswort by any water, the sea's or a salt lake's, as it was
+        for name in ["Madrid", "Doñana", "Los Angeles"] {
+            assert!(!kept(name, glasswort, false).is_empty() && kept(name, glasswort, true) == kept(name, glasswort, false), "{name}");
+        }
+        // the islands' seas: the sea at nought but at Coalbrookdale, whose sea is the Severn's (its
+        // months by the sea grow the marsh samphire, as the Severn's estuary does, but not its island)
+        let sea = |name: &str| land(&cat, name).waters().sea;
+        for name in ["Örnsköldsvik", "Doñana", "Sundarbans", "Svalbard", "Bordeaux"] {
+            assert!(sea(name), "{name}");
+        }
+        for name in ["Coalbrookdale", "Cairo", "Manaus", "Pittsburgh", "Ballarat", "Tarim"] {
+            assert!(!sea(name), "{name}");
+        }
+        // a plant of the salt grows on some of the ground by the sea
+        let salt = |sites: &str| Catalogue::read(&plant_row("glasswort").replace("cover = 0.5\n", &format!("cover = 0\nsites = {sites}\nsalt = true\n")));
+        assert!(salt("{ shore = 0.2 }").is_ok());
+        assert!(salt("{ dry = 0.2, fresh = 0.1 }").unwrap_err().contains("is of the salt (salt = true), but grows on none of the moist ground"));
+    }
+
     /// The cold desert's dwarf shrubs and the heaths, the first of the missing biota surveyed
     /// again on 14 December 2026 (Lexi 164): the reaumuria at the Tarim and Kashgar, and not on
     /// the steppes of Hustai, Ulaanbaatar or Astrakhan, which are the wormwoods'; central Asia's
@@ -6788,7 +6895,8 @@ mod tests {
         let cat = Catalogue::read(&format!("{row}{rises}")).unwrap();
         let place = &cat.places[0];
         assert_eq!(place.high_water(), 10.0);
-        assert_eq!(place.waters(), Waters { desert: false, rises: 10.0, hardpan: None, shaded: None });
+        // (its island's sea the sea, as it says no `base`)
+        assert_eq!(place.waters(), Waters { desert: false, sea: true, rises: 10.0, hardpan: None, shaded: None });
         // the middle of June and of November, and halfway between June's and July's middles, on
         // the year's curve, which leaves June's high flat: over the straight line's 9.5
         let mid = |m: f32| ((m + 0.5) / 12.0 - 0.976).rem_euclid(1.0);
@@ -6803,7 +6911,7 @@ mod tests {
         // a place whose waters do not rise has none of it
         let none = Catalogue::read(row).unwrap();
         assert_eq!((none.places[0].high_water(), none.places[0].water_at(0.3), none.places[0].has_lean()), (0.0, 0.0, false));
-        assert_eq!((none.places[0].waters(), none.places[0].seasons()), (Waters::default(), None));
+        assert_eq!((none.places[0].waters(), none.places[0].seasons()), (Waters { sea: true, ..Waters::default() }, None));
         // a month under nought, waters that never rise, and the tides as well
         assert!(Catalogue::read(&format!("{row}rises = [3.5, 5, 6.5, 8, 9.5, 10, 9, 7, 4.5, 2, -1, 1.5]\n")).unwrap_err().contains("nought or more"));
         assert!(Catalogue::read(&format!("{row}rises = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]\n")).unwrap_err().contains("some month's more"));

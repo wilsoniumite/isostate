@@ -2068,17 +2068,18 @@ fn wild(woods: &mut Option<crate::woods::Woods>, thicket: &mut Option<Thicket>, 
     let (grows, under, laid) = woods.as_mut().map_or((Grows::Island, None, None), |w| {
         let Some(place) = w.place_at(s.x, s.z, place_coins(s)) else { return (Grows::Island, None, None) };
         let Some(site) = w.site(g, s.x, s.z, place) else { return (Grows::Island, None, None) };
+        let sea = w.by_the_sea(g, s.x, s.z, place);
         let grows = match what {
-            Wild::Tree(_) => w.tree(place, site, (s.x, s.z), (s.u * 11.7).fract()),
-            Wild::Bush => w.bush(place, site, (s.u * 17.3).fract()),
+            Wild::Tree(_) => w.tree(place, site, sea, (s.x, s.z), (s.u * 11.7).fract()),
+            Wild::Bush => w.bush(place, site, sea, (s.u * 17.3).fract()),
         };
         let under = match grows {
-            Grows::Plant { plant, place } if matches!(kind, TreeKind::Wood | TreeKind::WoodConifer) => w.under(place, site, plant, |u| coin((UNDER + u as i32) as u32)),
+            Grows::Plant { plant, place } if matches!(kind, TreeKind::Wood | TreeKind::WoodConifer) => w.under(place, site, sea, plant, |u| coin((UNDER + u as i32) as u32)),
             _ => None,
         };
         let laid = match grows {
-            Grows::Plant { plant, place } => Some(w.floor_at(place, site, Some(plant))),
-            Grows::Bare => Some(w.floor_at(place, site, None)),
+            Grows::Plant { plant, place } => Some(w.floor_at(place, site, sea, Some(plant))),
+            Grows::Bare => Some(w.floor_at(place, site, sea, None)),
             Grows::Island => None,
         };
         (grows, under, laid)

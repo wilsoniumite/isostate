@@ -84,6 +84,12 @@ pub const TIDE_REACH: f32 = 3.0;
 /// are of it.
 pub const FLOODED: f32 = 0.2;
 
+/// How far from the sea's shore its land is the sea's, salt, in cells (500 m): its shore, its
+/// marsh and its low ground the spring tides reach (`TIDE_REACH`), as far as the ground's shader
+/// paints a marsh as saltmarsh (terrain.wesl `sp.salt`: all salt to a tenth of a cell, none past
+/// four tenths).
+pub const SALT: f32 = 0.25;
+
 /// The metres of a cell's side.
 const CELL_M: f32 = 2000.0;
 
@@ -98,6 +104,14 @@ pub fn on_ground(g: &Ground, x: f32, z: f32) -> Option<(f32, f32)> {
     let sea = laid.sea_shore.at(x, z);
     let water = world::water_dist(g, x, z);
     (sea > 0.0 && water > 0.01).then_some((sea, water))
+}
+
+/// Whether a spot of the map (in cells) lies by the sea, its ground salt: ground (`on_ground`)
+/// within `SALT` of the sea's shore, where the water its place's land meets is the sea's
+/// (`Waters::sea`: the showcase's sea stands for an inland place's river or lake). A plant of the
+/// salt stands only there (`living::Plant::salt`): a lake's shores and a river's are fresh.
+pub fn by_the_sea(g: &Ground, x: f32, z: f32, waters: Waters) -> bool {
+    waters.sea && on_ground(g, x, z).is_some_and(|(sea, _)| sea < SALT)
 }
 
 /// The kind of ground at a spot of the map (in cells), or none where there is no ground (under

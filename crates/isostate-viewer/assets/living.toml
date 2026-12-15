@@ -46,11 +46,22 @@
 # which hold little water and less food), more for the sand's own (the stone
 # pine); 1 where it does not say.
 #
+# A plant may say `salt = true`: it is of the salt marshes of the sea's
+# coasts, and stands only on ground within some 500 m of the sea's shore
+# (sites.rs `SALT`, `by_the_sea`), never on a river's banks or a fresh lake's,
+# which the land's kinds of ground do not tell from the sea's (the shore is
+# the land by any water); there it takes its share of the ground before the
+# rest, wherever it is listed. The dry lands' glassworts say none: their
+# lakes and their flats are salt too.
+#
 # A place may say `height`, the metres up its months were kept (nought if it
 # does not): a real place's land on the showcase is colder above it (sites.rs).
 # And `base`, the height the showcase's sea stands for where it shows the
 # place as itself (nought if it does not say): an island for a highland town
-# has its shore at the height of the valleys' floor.
+# has its shore at the height of the valleys' floor. A place whose `base`
+# is over nought stands by no sea: its island's sea is a river's or a lake's.
+# One whose island's sea at nought stands for a river all the same says
+# `inland = true` (Coalbrookdale's, the Severn's).
 #
 # A place may say `rock`, the rock it stands on, one of the rocks below
 # ("stone" if it does not say). Nothing else says how its ground looks: that
@@ -616,15 +627,18 @@ dry_months = [0, 5]
 # The land's kinds of ground do not tell the sea's shore from a lake's or a
 # river's (sites.rs: the shore is the land by any water), and the glassworts
 # are the salt's: the sea's marshes and the salt lakes', never a fresh river's
-# banks. So they are kept only where a land is dry enough that its lakes and
-# its flats are salt, and its coasts' marshes with them: the Mediterranean's
-# and the like, and the deserts' and the steppes'. The humid lands' salt
-# marshes, the Wadden Sea's, Britain's, Biscay's, Puget Sound's, New
-# Zealand's and Victoria's, with as many records as any (5,818 round the
+# banks. So the first three are kept only where a land is dry enough that its
+# lakes and its flats are salt, and its coasts' marshes with them: the
+# Mediterranean's and the like, and the deserts' and the steppes'. The humid
+# lands' salt marshes, the Wadden Sea's, Britain's, Biscay's, Puget Sound's,
+# New Zealand's and Victoria's, with as many records as any (5,818 round the
 # Wadden Sea, 2,806 round London, 1,473 round Bordeaux, 360 round Seattle,
-# 605 round Christchurch, 1,607 round Ballarat, its coast's), wait on a rule
-# that tells the sea's shore from the rest: by their months alone they would
-# stand on the Severn's, the Monongahela's and the Yarrowee's banks.
+# 605 round Christchurch, 1,607 round Ballarat, its coast's), waited on a
+# rule that tells the sea's shore from the rest, as by their months alone
+# they would stand on the Severn's, the Monongahela's and the Yarrowee's
+# banks. The hundred-and-forty-sixth round gave it (Lexi's Next 6; `salt`,
+# above): the marsh samphire, the last of them, is of the salt (`salt =
+# true`) and stands only by the sea.
 
 # The glasswort (Salicornia, the glassworts and the samphires of the coasts'
 # marshes, with the perennial ones once called Sarcocornia), a third of a
@@ -2617,6 +2631,9 @@ temperature = [4.3, 4.6, 6.3, 8.6, 11.5, 14.4, 16.3, 16.0, 13.7, 10.4, 6.9, 4.5]
 rain = [57, 43, 43, 47, 54, 59, 58, 64, 61, 69, 61, 66]
 rock = "limestone"
 region = "europe"
+# the island's sea at nought stands for the Severn's, which runs through the
+# Gorge some 70 km above its estuary: no salt marsh on its banks
+inland = true
 
 [[place]]
 name = "Ouro Preto"
@@ -8245,6 +8262,54 @@ coldest = [-12, 8]
 warmest = [16, 28]
 wetness = [1.5, 99]
 dry_months = [0, 1]
+
+# The marsh samphire (Salicornia europaea and its kin, with the perennial
+# glasswort once called Sarcocornia), the glasswort of the humid lands'
+# coasts: the salt marshes' lowest, which the tides cover, and their pans,
+# behind the mudflats of the Wadden Sea, Britain's estuaries, Biscay's,
+# Puget Sound's, the Atlantic coast of North America, the pampas', New
+# Zealand's and southern Australia's. Of the salt (`salt = true`): it stands
+# only by the sea, and never on a fresh river's banks. GBIF's records within
+# a degree of each place, of its vascular plants' records there (in a
+# thousand): 1,331 round the Wadden Sea (53.5° N, 8° E: 1.8 in a thousand),
+# 2,869 round London (0.3), 1,425 round Bordeaux (0.7), 360 round Seattle
+# (0.6), 685 round Vancouver (0.7), 391 round Boston (0.5), 605 round
+# Christchurch (1.5), 391 round Hobart (0.7), 129 round Dublin (0.3), 125
+# round Perth (0.3, with 191 of the samphires), 103 round Venice (0.4) and
+# 22 round Rome (0.08), 72 round Savannah (0.8), 47 round Charleston (0.5),
+# 141 round Tampa (0.3), and 18 round Buenos Aires (0.2, the Río de la Plata
+# fresh; Samborombón Bay's to its south). Few or none where the sea is
+# freshened or the winter freezes it, or the coast is steep and wet: 127
+# round Uppsala (0.03 in a thousand, the Baltic's), none round Örnsköldsvik,
+# 17 round Quebec City, none round Goose Bay, 4 round Hokitika, none round
+# Valdivia (a coldest month of 0 °C or more and a year under two and a half
+# times as wet as it evaporates keep them off). Punta Arenas, with 11 of its
+# 4,485 (2.5 in a thousand), has it on the soft edge of its wetness, at
+# 0.77: the glasswort's ends at 0.8, where this one's begins. Not China's
+# and Japan's (16 round Tokyo, none round Sapporo or Shanghai), nor
+# Darwin's, too warm (none of its 321,651; its coasts' are the samphires',
+# 100): a warmest month under 26 °C, and on the soft edge over it Georgia's
+# coast, which Atlanta's months, 400 km inland and with none, stand for by
+# the sea. Coalbrookdale's box has 793, the Dee's and the Severn's
+# estuaries, and none on the Severn's banks at the Gorge, which say
+# `inland`; Ballarat's 1,747 (and 1,155 Tecticornia) are its coast's, a
+# hundred kilometres off, its Yarrowee's island's sea standing for 400 m.
+# Listed last of the plants, as a new one is (above), not with the
+# glassworts, so that the showcase's slots keep their plants: by the sea a
+# plant of the salt takes its share of the ground first all the same, before
+# the trees and the reeds take theirs (living.rs `Catalogue::living_on`).
+[[plant]]
+name = "marsh samphire"
+lineage = "glassworts"
+form = "glasswort"
+cover = 0
+sites = { wet = 0.05, shore = 0.2 }
+size = [0.8, 1.2]
+realms = ["europe", "mediterranean", "western north america", "eastern north america", "patagonia", "australia", "new zealand"]
+coldest = [0, 99]
+warmest = [-99, 26]
+wetness = [0.8, 2.5]
+salt = true
 
 # ---------------------------------------------------------------------------
 # The big birds of the open ground (round 129; Lexi, 13 December 2026, "1, 2,

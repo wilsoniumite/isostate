@@ -52,7 +52,7 @@ each kind of ground: what covers it as it grows, and of every hundred slots how 
     spruce 39, pine 18, common reed 14, grey alder 14, birch 12; under the trees: male and lady ferns 14
 
 == Coalbrookdale
-Coalbrookdale: temperate forest at 52.6° N, of palearctic, on limestone; its months kept at 72 m, the sea standing for 0 m
+Coalbrookdale: temperate forest at 52.6° N, of palearctic, on limestone; its months kept at 72 m, the sea standing for an inland water at 0 m
 its year: 4.3 to 16.3 °C, 9.8 the mean; 682 mm of rain, 1.07 times its evaporation; 1809 degree-days over 5 °C; 0 months dry
                   Jan    Feb    Mar    Apr    May    Jun    Jul    Aug    Sep    Oct    Nov    Dec
 °C                4.3    4.6    6.3    8.6   11.5   14.4   16.3   16.0   13.7   10.4    6.9    4.5
@@ -110,7 +110,7 @@ each kind of ground: what covers it as it grows, and of every hundred slots how 
     alder 33, willow 20, common reed 14, ash 9, birch 9, oak 6, grey and goat willows 6; under the trees: male and lady ferns 14, hazel 2
 
 == Ouro Preto
-Ouro Preto: temperate forest at 20.4° S, of neotropic, on quartzite; its months kept at 1128 m, the sea standing for 1000 m
+Ouro Preto: temperate forest at 20.4° S, of neotropic, on quartzite; its months kept at 1128 m, the sea standing for an inland water at 1000 m
 its year: 15.4 to 21.1 °C, 18.6 the mean; 1460 mm of rain, 1.73 times its evaporation; 4954 degree-days over 5 °C; 3 months dry
                   Jan    Feb    Mar    Apr    May    Jun    Jul    Aug    Sep    Oct    Nov    Dec
 °C               21.0   21.1   20.5   19.0   16.8   15.8   15.4   16.5   17.6   19.2   19.6   20.4
@@ -148,7 +148,7 @@ each kind of ground: what covers it as it grows, and of every hundred slots how 
     atlantic forest 47, embaúba 14, tree fern 6, southern bracken 5, macaúba and jerivá 4
 
 == Pittsburgh
-Pittsburgh: temperate forest at 40.4° N, of nearctic, on sandstone; its months kept at 367 m, the sea standing for 216 m
+Pittsburgh: temperate forest at 40.4° N, of nearctic, on sandstone; its months kept at 367 m, the sea standing for an inland water at 216 m
 its year: -1.8 to 22.9 °C, 11.0 the mean; 1006 mm of rain, 1.47 times its evaporation; 2720 degree-days over 5 °C; 0 months dry
                   Jan    Feb    Mar    Apr    May    Jun    Jul    Aug    Sep    Oct    Nov    Dec
 °C               -1.8   -0.3    4.3   10.8   16.2   20.8   22.9   22.1   18.3   11.9    5.9    0.9
@@ -205,7 +205,7 @@ each kind of ground: what covers it as it grows, and of every hundred slots how 
     silver maple and box-elder 37, sycamore and cottonwood 28, black willow 12, american reed 9, pussy, bebb and sandbar willows 8; under the trees: christmas, cinnamon and ostrich ferns 13, rosebay and mountain laurel 11
 
 == Ballarat
-Ballarat: temperate forest at 37.6° S, of australasia, on sandstone; its months kept at 435 m, the sea standing for 400 m
+Ballarat: temperate forest at 37.6° S, of australasia, on sandstone; its months kept at 435 m, the sea standing for an inland water at 400 m
 its year: 6.8 to 18.9 °C, 12.5 the mean; 621 mm of rain, 0.92 times its evaporation; 2722 degree-days over 5 °C; 0.8 months dry
                   Jan    Feb    Mar    Apr    May    Jun    Jul    Aug    Sep    Oct    Nov    Dec
 °C               18.9   18.7   16.4   12.7    9.7    7.5    6.8    7.5    9.3   11.6   14.3   16.4
@@ -295,7 +295,7 @@ each kind of ground: what covers it as it grows, and of every hundred slots how 
     keora 30, baen 25, golpata 15, passur and kankra 8, gewa 5
 
 == Cairo
-Cairo: hot desert at 30.0° N, of palearctic, on limestone; its months kept at 74 m, the sea standing for 17 m
+Cairo: hot desert at 30.0° N, of palearctic, on limestone; its months kept at 74 m, the sea standing for an inland water at 17 m
 its year: 14.5 to 29.6 °C, 22.8 the mean; 25 mm of rain, 0.02 times its evaporation; 6510 degree-days over 5 °C; 12 months dry
                   Jan    Feb    Mar    Apr    May    Jun    Jul    Aug    Sep    Oct    Nov    Dec
 °C               14.5   15.8   18.5   22.0   25.8   28.4   29.4   29.6   28.1   25.0   20.3   16.1
@@ -332,7 +332,7 @@ each kind of ground: what covers it as it grows, and of every hundred slots how 
     common reed 12, tamarisk 8, date palm 7, sunt 5, safsaf willow 4
 
 == Serengeti
-Serengeti: savanna at 2.4° S, of afrotropic, on granite; its months kept at 1516 m, the sea standing for 1500 m
+Serengeti: savanna at 2.4° S, of afrotropic, on granite; its months kept at 1516 m, the sea standing for an inland water at 1500 m
 its year: 19.7 to 21.9 °C, 21.0 the mean; 760 mm of rain, 0.79 times its evaporation; 5830 degree-days over 5 °C; 4.3 months dry
                   Jan    Feb    Mar    Apr    May    Jun    Jul    Aug    Sep    Oct    Nov    Dec
 °C               21.9   21.9   21.9   20.7   19.7   19.7   19.7   19.9   20.9   21.9   21.7   21.7
@@ -395,7 +395,7 @@ each kind of ground: what covers it as it grows, and of every hundred slots how 
     fever tree 22, sausage tree 12, wild date palm 9, sycamore fig 9, splendid and red thorn 3
 
 == Manaus
-Manaus: rainforest at 3.1° S, of neotropic, on sandstone; its months kept at 61 m, the sea standing for 11 m
+Manaus: rainforest at 3.1° S, of neotropic, on sandstone; its months kept at 61 m, the sea standing for an inland water at 11 m
 its year: 27.4 to 29.3 °C, 28.1 the mean; 2362 mm of rain, 1.29 times its evaporation; 8449 degree-days over 5 °C; 0.7 months dry
                   Jan    Feb    Mar    Apr    May    Jun    Jul    Aug    Sep    Oct    Nov    Dec
 °C               27.5   27.4   27.5   27.5   27.7   27.9   28.1   28.9   29.3   29.3   28.7   28.0
@@ -498,7 +498,7 @@ each kind of ground: what covers it as it grows, and of every hundred slots how 
     glasswort 19, common reed 14, african tamarisk 5, tussock sedges 4
 
 == Hustai
-Hustai: steppe at 47.7° N, of palearctic, on granite; its months kept at 1306 m, the sea standing for 1180 m
+Hustai: steppe at 47.7° N, of palearctic, on granite; its months kept at 1306 m, the sea standing for an inland water at 1180 m
 its year: -21.4 to 19.1 °C, 0.3 the mean; 228 mm of rain, 0.45 times its evaporation; 1462 degree-days over 5 °C; 1.5 months dry
                   Jan    Feb    Mar    Apr    May    Jun    Jul    Aug    Sep    Oct    Nov    Dec
 °C              -21.4  -16.2   -6.1    3.1   10.3   16.3   19.1   16.8   10.2    1.1  -10.4  -19.0
@@ -586,7 +586,7 @@ each kind of ground: what covers it as it grows, and of every hundred slots how 
     cottongrass 13, water sedges 12, mountain avens 7, polar willow 3, bell heather 3
 
 == Tarim
-Tarim: cold desert at 41.2° N, of palearctic, on sand; its months kept at 932 m, the sea standing for 880 m
+Tarim: cold desert at 41.2° N, of palearctic, on sand; its months kept at 932 m, the sea standing for an inland water at 880 m
 its year: -6.5 to 26.4 °C, 11.7 the mean; 61 mm of rain, 0.08 times its evaporation; 3378 degree-days over 5 °C; 9 months dry
                   Jan    Feb    Mar    Apr    May    Jun    Jul    Aug    Sep    Oct    Nov    Dec
 °C               -6.5   -1.5    7.2   15.1   20.6   24.6   26.4   25.1   19.9   11.5    2.8   -4.4
@@ -638,7 +638,7 @@ each kind of ground: what covers it as it grows, and of every hundred slots how 
     saltcedar 18, desert poplar 16, common reed 12, salt-flat glassworts 9, russian olive 3
 
 == Tadoba
-Tadoba: savanna at 20.0° N, of indomalaya, on sandstone; its months kept at 191 m, the sea standing for 200 m
+Tadoba: savanna at 20.0° N, of indomalaya, on sandstone; its months kept at 191 m, the sea standing for an inland water at 200 m
 its year: 22.3 to 35.8 °C, 27.7 the mean; 1245 mm of rain, 0.76 times its evaporation; 8279 degree-days over 5 °C; 7 months dry
                   Jan    Feb    Mar    Apr    May    Jun    Jul    Aug    Sep    Oct    Nov    Dec
 °C               22.3   25.6   29.4   33.4   35.8   31.4   27.1   26.5   27.0   26.7   24.5   22.3
@@ -751,6 +751,7 @@ Atlanta: temperate forest at 33.7° N, of eastern north america
   fresh: oak and hickory 34, red maple and black cherry 25, sugar maple and beech 19, tulip tree 16
   moist: sugar maple and beech 39, tulip tree 28, red maple and black cherry 18, oak and hickory 8, tussock sedges 6; under the trees: rosebay and mountain laurel 56, christmas, cinnamon and ostrich ferns 30
   wet: red maple and black cherry 17, silver maple and box-elder 16, tussock sedges 12, black willow 11, american reed 11, sycamore and cottonwood 6, loblolly and longleaf pine 5; under the trees: christmas, cinnamon and ostrich ferns 3
+  shore by the sea: silver maple and box-elder 35, sycamore and cottonwood 26, marsh samphire 12, black willow 12, american reed 9; under the trees: christmas, cinnamon and ostrich ferns 11, rosebay and mountain laurel 9
   flowers: trilliums, goldenrods, asters
   animals: fox, white-tailed deer, raccoon, grey wolf, black bear, puma, wild turkey, american beaver, canada goose
 Seattle: mediterranean scrub at 47.4° N, of western north america
@@ -759,6 +760,8 @@ Seattle: mediterranean scrub at 47.4° N, of western north america
   fresh: douglas fir 45, western hemlock and red cedar 16
   moist: western hemlock and red cedar 48, douglas fir 43, tussock sedges 7; under the trees: sword and lady ferns 44, pacific rhododendron and salal 36
   wet: western hemlock and red cedar 29, pussy, bebb and sandbar willows 13, tussock sedges 12, american reed 11, douglas fir 8, sycamore and cottonwood 6; under the trees: sword and lady ferns 3, pacific rhododendron and salal 1
+  wet by the sea: western hemlock and red cedar 28, pussy, bebb and sandbar willows 12, tussock sedges 11, american reed 10, douglas fir 8, marsh samphire 5, sycamore and cottonwood 5; under the trees: sword and lady ferns 3, pacific rhododendron and salal 1
+  shore by the sea: marsh samphire 24, sycamore and cottonwood 23, pussy, bebb and sandbar willows 13, douglas fir 13, western hemlock and red cedar 10, american reed 8; under the trees: sword and lady ferns 9, pacific rhododendron and salal 6
   flowers: trilliums, goldenrods, asters
   animals: fox, white-tailed deer, raccoon, grey wolf, brown bear, black bear, puma, snowshoe hare, american beaver, canada goose
 Sacramento: mediterranean scrub at 38.6° N, of western north america
@@ -783,6 +786,7 @@ Flagstaff: mediterranean scrub at 35.1° N, of western north america
   fresh: ponderosa and jeffrey pine 41, douglas fir 28
   moist: douglas fir 28, ponderosa and jeffrey pine 20, pussy, bebb and sandbar willows 7, tussock sedges 5, sycamore and cottonwood 4; under the trees: sword and lady ferns 1
   wet: pussy, bebb and sandbar willows 19, tussock sedges 11, american reed 10, douglas fir 7, sycamore and cottonwood 5, ponderosa and jeffrey pine 4
+  shore by the sea: sycamore and cottonwood 24, pussy, bebb and sandbar willows 18, douglas fir 12, marsh samphire 11, american reed 8, ponderosa and jeffrey pine 6
   flowers: trilliums, pasqueflowers, fireweed
   animals: fox, white-tailed deer, raccoon, coyote, bison, grey wolf, brown bear, black bear, puma, snowshoe hare, wild turkey, american beaver, canada goose
 Santa Fe: steppe at 35.6° N, of western north america
@@ -887,6 +891,8 @@ Punta Arenas: temperate forest at 53.1° S, of patagonia
   fresh: lenga and ñire 50, southern heaths 3
   moist: lenga and ñire 54, tussock sedges 5
   wet: lenga and ñire 26, tussock sedges 12
+  wet by the sea: lenga and ñire 25, tussock sedges 12, marsh samphire 4
+  shore by the sea: marsh samphire 14, lenga and ñire 12, tussock sedges 3
   flowers: slipperworts
   animals: guanaco, puma, lesser rhea, huemul
 Buenos Aires: temperate forest at 34.6° S, of patagonia
@@ -895,6 +901,8 @@ Buenos Aires: temperate forest at 34.6° S, of patagonia
   fresh: none
   moist: tussock sedges 4
   wet: tussock sedges 8
+  wet by the sea: tussock sedges 8, marsh samphire 5
+  shore by the sea: marsh samphire 20, tussock sedges 2
   flowers: none
   animals: capybara, collared peccary, puma, greater rhea
 Cape Town: mediterranean scrub at 33.9° S, of southern africa
@@ -935,6 +943,8 @@ Perth: mediterranean scrub at 31.9° S, of australia
   fresh: jarrah and marri 55, palm 9
   moist: river red gum and coolibah 39, jarrah and marri 26, palm 8
   wet: river red gum and coolibah 23, common reed 16, samphires 11, jarrah and marri 8
+  wet by the sea: river red gum and coolibah 22, common reed 15, samphires 11, jarrah and marri 8, marsh samphire 5
+  shore by the sea: marsh samphire 21, river red gum and coolibah 20, samphires 19, common reed 10, jarrah and marri 5, palm 4
   flowers: murnong, everlastings, mulla-mullas
   animals: fox, eastern grey kangaroo, echidna, rabbit, australian bustard, emu
 Darwin: savanna at 12.4° S, of australia
@@ -959,6 +969,8 @@ Christchurch: temperate forest at 43.5° S, of new zealand
   fresh: coihue and southern beech 38, rimu and totara 23
   moist: coihue and southern beech 46, rimu and totara 35, tussock sedges 6; under the trees: hard and shield ferns 19
   wet: rimu and totara 31, coihue and southern beech 19, tussock sedges 13; under the trees: hard and shield ferns 1
+  wet by the sea: rimu and totara 29, coihue and southern beech 18, tussock sedges 12, marsh samphire 5; under the trees: hard and shield ferns 1
+  shore by the sea: marsh samphire 25, coihue and southern beech 13, southern bracken 11, rimu and totara 8, tussock sedges 4; under the trees: hard and shield ferns 2
   flowers: none
   animals: rabbit, red deer, canada goose
 Hokitika: temperate forest at 42.7° S, of new zealand
@@ -999,6 +1011,8 @@ Bordeaux: temperate forest at 44.8° N, of europe
   fresh: oak 53, beech 19, ash 14, birch 6; under the trees: hazel 44, holly 5
   moist: ash 43, oak 21, beech 10, alder 9, birch 9, tussock sedges 6; under the trees: male and lady ferns 44, hazel 37
   wet: alder 23, common reed 17, willow 16, birch 12, tussock sedges 11, grey and goat willows 7; under the trees: male and lady ferns 4
+  wet by the sea: alder 22, common reed 16, willow 15, birch 12, tussock sedges 11, grey and goat willows 7, marsh samphire 6; under the trees: male and lady ferns 3
+  shore by the sea: alder 28, marsh samphire 25, willow 17, common reed 12, ash 8, birch 6; under the trees: male and lady ferns 10, hazel 1
   flowers: bluebells, wood anemones, oxeye daisies
   animals: roe deer, fox, otter, rabbit, grey wolf, brown bear, brown hare, white stork, pheasant, greylag goose, canada goose
 Madrid: steppe at 40.4° N, of mediterranean

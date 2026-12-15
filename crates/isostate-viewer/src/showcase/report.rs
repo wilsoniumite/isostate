@@ -75,7 +75,8 @@ fn months(out: &mut String, cat: &Catalogue, p: &Place) {
     let c = p.climate();
     let latitude = if p.latitude < 0.0 { format!("{:.1}° S", -p.latitude) } else { format!("{:.1}° N", p.latitude) };
     let realm = p.realm.map_or(String::new(), |r| format!(", of {}", r.name()));
-    let kept = if p.height > 0.0 || p.base > 0.0 { format!("; its months kept at {:.0} m, the sea standing for {:.0} m", p.height, p.base) } else { String::new() };
+    let inland = if p.waters().sea { "" } else { "an inland water at " };
+    let kept = if p.height > 0.0 || p.base > 0.0 { format!("; its months kept at {:.0} m, the sea standing for {inland}{:.0} m", p.height, p.base) } else { String::new() };
     let _ = writeln!(out, "{}: {} at {latitude}{realm}, on {}{kept}", p.name, p.biome.name(), p.rock);
     let _ = writeln!(out, "its year: {:.1} to {:.1} °C, {:.1} the mean; {:.0} mm of rain, {:.2} times its evaporation; {:.0} degree-days over 5 °C; {} dry", c.coldest, c.warmest, c.mean, c.rain, c.wetness, c.growing, dry(&c));
     row(out, "", |m| MONTHS[m].to_string());
@@ -165,7 +166,17 @@ fn grounds(out: &mut String, cat: &Catalogue, p: &Place, sites: &[usize; 6]) {
         };
         let _ = writeln!(out, "  {} ({:.0}%): {covers}; greening with the broadleaves {:.2}{flower}", s.name(), (n * 100) as f32 / all.max(1) as f32, k.woods);
         let _ = writeln!(out, "    {}", shares(cat, &c, s));
+        if p.waters().sea && by_sea(cat, &c, s) {
+            let _ = writeln!(out, "    by the sea: {}", shares(cat, &c.by_the_sea(), s));
+        }
     }
+}
+
+/// Whether a kind of ground of a climate grows otherwise by the sea (`Climate::by_sea`, within
+/// `sites::SALT` of its shore): whether a plant of the salt would stand there
+/// (`Catalogue::salt_suits`), on ground it grows on.
+fn by_sea(cat: &Catalogue, c: &Climate, s: Site) -> bool {
+    cat.salt_suits(c) && shares(cat, &c.by_the_sea(), s) != shares(cat, c, s)
 }
 
 /// Of every hundred slots of a kind of ground of a climate, how many grow each plant, the most
@@ -187,7 +198,8 @@ fn shares(cat: &Catalogue, c: &Climate, s: Site) -> String {
 }
 
 /// The catalogue's stations, drawn nowhere: each one's months as a place's are written, and of
-/// every hundred slots of its dry, fresh, moist and wet ground how many would grow each plant; its
+/// every hundred slots of its dry, fresh, moist and wet ground how many would grow each plant, and
+/// of its moist and wet ground and its shore by the sea where they grow otherwise there (`by_sea`); its
 /// year's flowers (`Catalogue::flowers_of`); and the animals its months and its region would take
 /// (`Animal::suits_place`, more than half), before the land and how much of each kind of ground it
 /// has say which are kept.
@@ -201,6 +213,9 @@ fn stations(out: &mut String, cat: &Catalogue) {
         let _ = writeln!(out, "  its year: {:.1} to {:.1} °C; {:.0} mm of rain, {:.2} times its evaporation; {:.0} degree-days over 5 °C; {} dry", c.coldest, c.warmest, c.rain, c.wetness, c.growing, dry(&c));
         for s in [Site::Dry, Site::Fresh, Site::Moist, Site::Wet] {
             let _ = writeln!(out, "  {}: {}", s.name(), shares(cat, &c, s));
+        }
+        for s in [Site::Moist, Site::Wet, Site::Shore].into_iter().filter(|&s| by_sea(cat, &c, s)) {
+            let _ = writeln!(out, "  {} by the sea: {}", s.name(), shares(cat, &c.by_the_sea(), s));
         }
         let flowers: Vec<&str> = cat.flowers_of(p).iter().map(|(f, _)| f.name.as_str()).collect();
         let _ = writeln!(out, "  flowers: {}", if flowers.is_empty() { "none".to_string() } else { flowers.join(", ") });
