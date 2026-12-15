@@ -141,6 +141,9 @@ cargo run --profile work -p isostate-matter --example farms -- [--land FILE] [--
         # p.era.farms off and on: tillage by the size of holding, the horse against the steam set
 cargo run --profile work -p isostate-matter --example open_check -- [--out DIR] [--shots DIR]
 cargo run --profile work -p isostate-matter --example core_bridge -- [--set p.era.NAME=1 ...] [--out DIR]
+cargo run --profile work -p isostate-matter --example coal_price -- [--on tasks,plant,...|all|none] [--land FILE] [--rows] [--out DIR]
+        # coal's hours at the pit and at the furnace by decade, and their parts; python crates/isostate-matter/tools/coal_ablation.py DIR
+        # makes the ablation's tables from the runs' coal-*.csv (docs/designs/matter-coal-price.md)
 cargo run --profile work -p isostate-matter --example core_card -- [--set p.era.NAME=1 ...] [--out DIR]
 ```
 
