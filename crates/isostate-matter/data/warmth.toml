@@ -235,7 +235,17 @@ c = [13.7, 14.4, 14.2, 14.0, 14.7, 14.2, 13.6, 14.6, 14.7, 13.9,
      18.0, 17.8, 18.6, 17.9, 18.4, 18.8, 18.1, 17.7, 17.3, 17.2,
      16.9, 17.7]
 
-# the share of homes with central heating (excluding electric storage heaters), fact file p. 46
+# the share of homes with central heating (excluding electric storage heaters), fact file p. 46; nought before the
+# first point
+[[central]]
+year = 1900
+status = "estimated"
+low = 0.0
+high = 0.0
+run = 0.0
+least = "none"
+why = "taken as none in homes before radiators spread (wikipedia-central-heating: cast-iron radiators widespread by the end of the nineteenth century, in the United States first); between this and 1950 the share grows in a line"
+
 [[central]]
 year = 1950
 status = "estimated"
