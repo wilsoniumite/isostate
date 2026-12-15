@@ -189,6 +189,9 @@ pub struct EraLog {
     /// (after their caps), for the report.
     pub belt_km3: f64,
     pub arc_km3: f64,
+    /// The arcs' crust laid within 40 km of the trench's edge, km³ (the
+    /// trench's own edge, not under the volcanoes 110 km behind it).
+    pub arc_edge_km3: f64,
     /// With `shorten`: the ocean floor gone down under floating crust, km²;
     /// the part of it under riding plates moving toward their trench; the
     /// crust the margins' folding added, km³ (after the cap); and the volume
@@ -198,6 +201,9 @@ pub struct EraLog {
     pub advancing_km2: f64,
     pub folded_km3: f64,
     pub fold_lost_km3: f64,
+    /// With `shorten`: the volume the trenches that reached the bell's middle
+    /// asked to fold, km³ (`folded_km3` is what the 70 km cap let in).
+    pub fold_asked_km3: f64,
 }
 
 /// A picture of the planet at the end of an era (and one at the start), on a
@@ -594,6 +600,7 @@ impl<'a> World<'a> {
         let mut belt_vol: Vec<f64> = Vec::new();
         let mut trench_src: Vec<u32> = Vec::new();
         let mut trench_plate: Vec<u16> = Vec::new();
+        let mut trench_down: Vec<u16> = Vec::new();
         let mut trench_area: Vec<f64> = Vec::new();
         // with `shorten`: the trench cells whose riding plate folds its
         // margin, that plate, and the volume folded, km³
@@ -629,6 +636,7 @@ impl<'a> World<'a> {
             } else {
                 trench_src.push(c as u32);
                 trench_plate.push(f.plate);
+                trench_down.push(f.lose_plate);
                 trench_area.push(a);
                 if self.s.shorten && new.kind[c].floats() {
                     // the riding plate's motion toward the trench in the
@@ -834,7 +842,11 @@ impl<'a> World<'a> {
                 }
             }
         }
-        // 6. arcs behind the trenches, fed by the ocean floor going down
+        // 6. arcs behind the trenches, fed by the ocean floor going down.
+        // Off `arc_whole`, each trench cell's yield is laid over the cells
+        // nearest it, so that a front-row trench cell's falls on itself; with
+        // it, each trench's (its pair of plates) is pooled and laid over the
+        // bell behind the whole trench, as the margins' folding is (6b).
         self.arc_now = vec![0.0; n];
         if !trench_src.is_empty() {
             let (arc_km, arc_w) = (self.s.arc_km, self.s.arc_width_km);
@@ -842,22 +854,37 @@ impl<'a> World<'a> {
             let plate = &self.crust.plate;
             self.reach.run(&self.grid, &trench_src, max_km, |c, s| plate[c] == trench_plate[s]);
             let aw = |d: f32| m::exp(-m::powi((d as f64 - arc_km) / arc_w, 2));
-            let mut wsum = vec![0.0f64; trench_src.len()];
+            // the pool each trench cell's floor goes into, and each pool's floor, km²
+            let (pool, floor): (Vec<usize>, Vec<f64>) = if self.s.arc_whole {
+                let pairs: BTreeMap<(u16, u16), usize> = trench_plate.iter().zip(&trench_down).map(|(&a, &b)| (a, b)).collect::<std::collections::BTreeSet<_>>().into_iter().enumerate().map(|(i, k)| (k, i)).collect();
+                let pool: Vec<usize> = trench_plate.iter().zip(&trench_down).map(|(&a, &b)| pairs[&(a, b)]).collect();
+                let mut floor = vec![0.0f64; pairs.len()];
+                for (s, &a) in trench_area.iter().enumerate() {
+                    floor[pool[s]] += a;
+                }
+                (pool, floor)
+            } else {
+                ((0..trench_src.len()).collect(), trench_area.clone())
+            };
+            let mut wsum = vec![0.0f64; floor.len()];
             for &c in &self.reach.seen {
                 let cu = c as usize;
-                wsum[self.reach.from[cu] as usize] += aw(self.reach.dist[cu]) * self.grid.area_km2(cu);
+                wsum[pool[self.reach.from[cu] as usize]] += aw(self.reach.dist[cu]) * self.grid.area_km2(cu);
             }
             for &c in &self.reach.seen {
                 let cu = c as usize;
-                let s = self.reach.from[cu] as usize;
+                let s = pool[self.reach.from[cu] as usize];
                 let d = self.reach.dist[cu];
                 let w = aw(d);
-                let add = (trench_area[s] * self.s.arc_yield_km * w / wsum[s].max(1e-9)) as f32;
+                let add = (floor[s] * self.s.arc_yield_km * w / wsum[s].max(1e-9)) as f32;
                 let cap: f32 = if self.crust.kind[cu] == Kind::Ocean { 28.0 } else { 70.0 };
                 let was = self.crust.thick[cu];
                 self.crust.thick[cu] = (was + add).min(cap.max(was));
                 self.crust.gain[cu] += self.crust.thick[cu] - was;
                 log.arc_km3 += (self.crust.thick[cu] - was) as f64 * self.grid.area_km2(cu);
+                if d < 40.0 {
+                    log.arc_edge_km3 += (self.crust.thick[cu] - was) as f64 * self.grid.area_km2(cu);
+                }
                 self.arc_now[cu] = self.arc_now[cu].max(w as f32);
                 if w > 0.5 {
                     self.crust.what[cu] = self.crust.what[cu].over(What::Arc);
@@ -902,6 +929,7 @@ impl<'a> World<'a> {
                 far[t] = far[t].max(self.reach.dist[cu]);
             }
             log.fold_lost_km3 += (0..pairs.len()).filter(|&t| (far[t] as f64) < mid).map(|t| vol[t]).sum::<f64>();
+            log.fold_asked_km3 += (0..pairs.len()).filter(|&t| (far[t] as f64) >= mid).map(|t| vol[t]).sum::<f64>();
             for &c in &self.reach.seen {
                 let cu = c as usize;
                 let t = trench[self.reach.from[cu] as usize];

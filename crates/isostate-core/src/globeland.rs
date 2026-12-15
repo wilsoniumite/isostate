@@ -110,10 +110,12 @@ pub struct GlobeParams {
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub arcshore: bool,
     /// The high mountains by their cause (docs/designs/globe.md, "The high
-    /// mountains by their cause"): a riding continent shortens over its
-    /// trench (`isostate_globe::Settings::shorten`), laid on the lowland, so
-    /// that on it means the lowland too (the land's model 3, `model`). Off in
-    /// `Default`, as every rule's default is, and written only when on.
+    /// mountains by their cause" and "The fold's second try"): a riding
+    /// continent shortens over its trench (`isostate_globe::Settings::shorten`),
+    /// on arcs whose magma is laid behind the whole trench (`arc_whole`), both
+    /// laid on the lowland, so that on it means the lowland too (the land's
+    /// model 3, `model`). Off in `Default`, as every rule's default is, and
+    /// written only when on.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub shorten: bool,
 }
@@ -178,7 +180,8 @@ impl GlobeParams {
 
     /// The planet's settings: the default's with every knob named turned,
     /// the lowland's laid on them where `arcshore` or `shorten` is on, and
-    /// the margins' shortening where `shorten` is.
+    /// the margins' shortening and the arcs laid behind the whole trench
+    /// where `shorten` is.
     pub fn settings(&self) -> Result<Settings, String> {
         let mut s = Settings::default();
         for (key, &v) in &self.knobs {
@@ -192,6 +195,7 @@ impl GlobeParams {
         }
         if self.shorten {
             s.shorten = true;
+            s.arc_whole = true;
         }
         Ok(s)
     }
