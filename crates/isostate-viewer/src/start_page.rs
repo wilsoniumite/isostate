@@ -1198,12 +1198,12 @@ impl Page {
     /// What the page says when it asks.
     pub fn clash_words(&self, i: usize) -> String {
         let Some(s) = self.saves.get(i) else { return String::new() };
-        let what = match s.place {
-            Place::Sandbox => "a sandbox".to_string(),
-            Place::Trial => format!("a trial of the {} family", s.family),
-            Place::Family => format!("the {} family's game", s.family),
+        let backup = if s.has_orders {
+            "The game saves a backup. Open it with --load from the command line."
+        } else {
+            "This game has no orders or edits, so it gets no backup."
         };
-        format!("Planet {} with {} families already has {what} saved, at {}. A new one takes its place: the saved one is kept as a backup if anything was done in it, which only --load opens, and is no longer listed here.", s.seed, s.families, save_date(s))
+        format!("“{}” \u{00b7} {} \u{00b7} Planet {} \u{00b7} {}\n\nStarting a new game replaces this save in the list. {backup}", s.name, save_date(s), s.seed, family_count(s.families))
     }
 
     fn move_focus(&mut self, by: i32) {
@@ -1245,6 +1245,10 @@ pub fn ago(when: u64, now: u64) -> String {
         172_800..1_209_600 => format!("{} days ago", secs / 86_400),
         _ => crate::note::day_and_time(when).0,
     }
+}
+
+fn family_count(n: usize) -> String {
+    if n == 1 { "1 family".into() } else { format!("{n} families") }
 }
 
 /// A saved game's date as the clock would show it: "March 1784", or the last
@@ -1407,7 +1411,7 @@ fn fit(page: Res<Page>, cams: Query<&Camera>, parts: Query<(&Fits, &ComputedNode
 
 /// What the tooltips of Command and Go on say.
 pub const COMMAND_SAYS: &str = "This command line starts the same game as the page. Copy puts it on the clipboard. Any option on a command line skips the page.";
-pub const GO_ON_SAYS: &str = "The games saved on this machine, which save themselves as you play. A click plays a game's years again and goes on. A game whose planet is not stored yet makes it first, a minute or more.";
+pub const GO_ON_SAYS: &str = "Choose a saved game to resume it. The game replays earlier years to restore your progress. Recreating a missing planet can take a minute or more.";
 
 /// A tooltip behind a name on the page, from its own words, with links to the
 /// glossary's terms where its words name them.
@@ -1601,16 +1605,16 @@ fn spawn_page(commands: &mut Commands, f: &Handle<Font>, page: &Page, map: Handl
             w.spawn(asking_face(470.0))
                 .insert((GlobalZIndex(31), ConfirmFace))
                 .with_children(|c| {
-                    c.spawn(ui::text(f, "This planet is already saved", 19.0, INK));
+                    c.spawn(ui::text(f, "Replace saved game?", 19.0, INK));
                     c.spawn((ui::text(f, "", 14.0, MUTED), ConfirmText));
                     c.spawn(Node { justify_content: JustifyContent::End, column_gap: Val::Px(8.0), ..default() }).with_children(|row| {
-                        for (label, press) in [("Keep it", Press::KeepIt), ("Begin a new one", Press::BeginAnyway)] {
+                        for (label, press) in [("Keep save", Press::KeepIt), ("Replace save", Press::BeginAnyway)] {
                             row.spawn((ui_button(), BackgroundColor(BTN), BorderColor::all(Color::NONE), Interaction::default(), FocusPolicy::Block, ui::Hoverable, press)).with_children(|b| {
                                 b.spawn(ui::text(f, label, 14.0, INK));
                             });
                         }
                     });
-                    c.spawn(ui::text(f, "Enter begins a new one; Escape keeps it.", 12.0, MUTED));
+                    c.spawn(ui::text(f, "Enter replaces the save. Escape keeps it.", 12.0, MUTED));
                 });
         });
     // the card that asks which planet when Begin is pressed with none chosen (Lexi 143), as the one
@@ -1682,10 +1686,10 @@ fn go_on_card(row: &mut ChildSpawnerCommands, f: &Handle<Font>, page: &Page, now
     .with_children(|c| {
         let card = c.target_entity();
         let n = page.saves.len();
-        heading(c, f, "Go on", &match n { 0 => "no saved games".to_string(), 1 => "1 saved game".to_string(), n => format!("{n} saved games, newest first") }, Some(GO_ON_SAYS));
+        heading(c, f, "Saved games", &match n { 0 => String::new(), 1 => "1 game".to_string(), n => format!("{n} games, newest first") }, Some(GO_ON_SAYS));
         if n == 0 {
-            c.spawn(ui::text(f, "A game saves itself as you play.", 15.0, MUTED));
-            c.spawn(ui::text(f, "Begin a new game, and it will be here.", 15.0, MUTED));
+            c.spawn(ui::text(f, "No saved games yet.", 15.0, MUTED));
+            c.spawn(ui::text(f, "Start a new game. Progress saves automatically.", 15.0, MUTED));
             return;
         }
         ui::scroll_list(c, card, Node { flex_grow: 1.0, flex_shrink: 1.0, ..default() }, Node { flex_grow: 1.0, row_gap: Val::Px(3.0), padding: UiRect::right(Val::Px(ui::THUMB_ROOM)), ..default() }, (), |list| {
@@ -1693,12 +1697,12 @@ fn go_on_card(row: &mut ChildSpawnerCommands, f: &Handle<Font>, page: &Page, now
                 save_row(list, f, i, s, now);
             }
         });
-        c.spawn((ui::text(f, "Click a game's name to give it another.", 12.5, MUTED), Node { margin: UiRect::top(Val::Px(6.0)), ..default() }));
+        c.spawn((ui::text(f, "Click a name to rename it. Enter saves the name. Escape cancels.", 12.5, MUTED), Node { margin: UiRect::top(Val::Px(6.0)), ..default() }));
     });
 }
 
 /// What the row of a saved game whose planet is not stored yet says of it.
-pub const FIRST_OPEN: &str = "first open makes its planet";
+pub const FIRST_OPEN: &str = "planet needs generating";
 
 fn save_row(p: &mut ChildSpawnerCommands, f: &Handle<Font>, i: usize, s: &Listed, now: u64) {
     let what = match s.place {
@@ -1709,9 +1713,9 @@ fn save_row(p: &mut ChildSpawnerCommands, f: &Handle<Font>, i: usize, s: &Listed
     // (its island, where its name is not the island's own)
     let island = ui::island_name(s.seed);
     let mut details = if s.name == island { vec![] } else { vec![island] };
-    details.extend([save_date(s), format!("{} families", s.families), format!("to {}", s.to)]);
+    details.extend([save_date(s), family_count(s.families), format!("to {}", s.to)]);
     if s.landfall {
-        details.push("landfall".into());
+        details.push("Landfall".into());
     }
     details.extend(saves::switch_words(s.switches).into_iter().map(String::from));
     // where its island's settings differ from the usual island's
@@ -1727,9 +1731,9 @@ fn save_row(p: &mut ChildSpawnerCommands, f: &Handle<Font>, i: usize, s: &Listed
     // a game this version does not go on with says why, and nothing else
     let go_on = if let Some(why) = s.refused {
         details = vec![saves::sentence(why)];
-        "Not played"
+        "Unavailable"
     } else {
-        "Go on"
+        "Resume"
     };
     p.spawn((
         Node { justify_content: JustifyContent::SpaceBetween, align_items: AlignItems::Center, padding: UiRect::axes(Val::Px(10.0), Val::Px(7.0)), border: UiRect::all(Val::Px(2.0)), border_radius: BorderRadius::all(Val::Px(10.0)), flex_shrink: 0.0, ..default() },
@@ -2104,7 +2108,7 @@ fn name_in(page: &mut Page) {
                 page.focus = Focus::Save(j);
             }
         }
-        Err(e) => page.said = Some(format!("The name could not be kept: {}", saves::plainly(&e))),
+        Err(e) => page.said = Some(format!("Could not save the name. {}", saves::plainly(&e))),
     }
 }
 
@@ -2181,7 +2185,9 @@ fn act(page: &mut Page, press: Press) {
         }
         Press::Rename(i) => {
             // (begun empty, as a number typed on the page is: Enter with nothing typed leaves the name)
-            page.naming = Some((i, String::new()));
+            if page.naming.is_none() {
+                page.naming = Some((i, String::new()));
+            }
             page.focus = Focus::Save(i);
             return;
         }
@@ -2356,7 +2362,9 @@ fn keys(
                 }
                 Key::Space => {
                     if let Some((_, t)) = page.naming.as_mut() {
-                        t.push(' ');
+                        if t.chars().count() < saves::NAME_LONGEST {
+                            t.push(' ');
+                        }
                     }
                 }
                 Key::Backspace => {
@@ -3284,7 +3292,7 @@ mod tests {
     #[test]
     fn a_saved_game_is_gone_on_with_by_name_and_kept_where_it_was() {
         let dir = saves::test_dir("start-page-saves");
-        let listed = |place: Place, path: &str| Listed { path: PathBuf::from(path), place, seed: 11, families: 4, year: 1800, month: 3, to: 2050, family: "Fairfax".into(), refused: None, landfall: false, switches: Default::default(), island: Default::default(), when: 0, started: 0, name: "Fairfax Family".into(), anew: None, planet: None };
+        let listed = |place: Place, path: &str| Listed { has_orders: false, path: PathBuf::from(path), place, seed: 11, families: 4, year: 1800, month: 3, to: 2050, family: "Fairfax".into(), refused: None, landfall: false, switches: Default::default(), island: Default::default(), when: 0, started: 0, name: "Fairfax Family".into(), anew: None, planet: None };
         let fam = crate::parse(&listed(Place::Family, "s/island-11-families-4.json").args()).unwrap();
         assert!(!fam.sandbox && fam.family && fam.load.as_deref() == Some("s/island-11-families-4.json"));
         assert_eq!(crate::opening(&fam).keeping(), crate::live::Keeping::Autosave);
@@ -3398,7 +3406,7 @@ mod tests {
     /// all of them and round, and Left or Right changes every field.
     #[test]
     fn every_choice_is_reached_without_the_mouse() {
-        let listed = Listed { path: PathBuf::from("x.json"), place: Place::Sandbox, seed: 7, families: 6, year: 1790, month: 0, to: 2050, family: String::new(), refused: None, landfall: false, switches: Default::default(), island: Default::default(), when: 0, started: 0, name: "Fairfax Family".into(), anew: None, planet: None };
+        let listed = Listed { has_orders: false, path: PathBuf::from("x.json"), place: Place::Sandbox, seed: 7, families: 6, year: 1790, month: 0, to: 2050, family: String::new(), refused: None, landfall: false, switches: Default::default(), island: Default::default(), when: 0, started: 0, name: "Fairfax Family".into(), anew: None, planet: None };
         let mut page = Page { focus: Focus::Save(0), ..page_of(Choices::default(), vec![listed.clone(), listed]) };
         // on the settled island, and under Landfall with its two switches; More open, or the island's settings
         for (more, island, start) in [(false, false, 0), (true, false, 0), (false, true, 0), (false, false, 1), (true, false, 1), (false, true, 1)] {
@@ -3493,7 +3501,7 @@ mod tests {
             .chain(&Field::MORE)
             .chain(&isle)
             .map(|f| (f.label(), f.says()))
-            .chain([("Command", COMMAND_SAYS), ("Go on", GO_ON_SAYS), ("Reset", RESET_SAYS), ("Area", AREA_SAYS), ("Density", DENSITY_SAYS), ("Planet", PLANET_SAYS), ("Make planet", MAKE_SAYS), ("On the globe", globe::GLOBE_SAYS)])
+            .chain([("Command", COMMAND_SAYS), ("Saved games", GO_ON_SAYS), ("Reset", RESET_SAYS), ("Area", AREA_SAYS), ("Density", DENSITY_SAYS), ("Planet", PLANET_SAYS), ("Make planet", MAKE_SAYS), ("On the globe", globe::GLOBE_SAYS)])
             .collect();
         // each of the island's settings is a term of the glossary, its label the term's name or another spelling of it
         let g = crate::words::glossary();
@@ -3672,13 +3680,22 @@ mod tests {
 
     #[test]
     fn a_new_island_in_a_saved_games_place_is_asked_about_first() {
-        let saved = |place: Place, seed: u64| Listed { path: PathBuf::from("x.json"), place, seed, families: 6, year: 1790, month: 2, to: 2050, family: "Fairfax".into(), refused: None, landfall: false, switches: Default::default(), island: Default::default(), when: 0, started: 0, name: "Fairfax Family".into(), anew: None, planet: None };
+        let saved = |place: Place, seed: u64| Listed { has_orders: false, path: PathBuf::from("x.json"), place, seed, families: 6, year: 1790, month: 2, to: 2050, family: "Fairfax".into(), refused: None, landfall: false, switches: Default::default(), island: Default::default(), when: 0, started: 0, name: "Fairfax Family".into(), anew: None, planet: None };
         let mut page = page_of(Choices { seed: 7, families: 6, ..Choices::default() }, vec![saved(Place::Family, 7), saved(Place::Sandbox, 7), saved(Place::Trial, 9)]);
+        page.naming = Some((1, "West".into()));
+        act(&mut page, Press::Rename(1));
+        assert_eq!(page.naming, Some((1, "West".into())), "a second click must not erase a half-typed name");
         // a sandbox of island 7 with six families is saved: Begin asks, and begins nothing yet
         assert_eq!(page.clash(), Some(1));
         act(&mut page, Press::Begin);
         assert_eq!((page.confirm, page.go.is_some()), (Some(1), false));
-        assert!(page.clash_words(1).starts_with("Planet 7 with 6 families already has a sandbox saved"), "{}", page.clash_words(1));
+        let warning = page.clash_words(1);
+        for part in ["Fairfax Family", "Planet 7", "6 families", "no backup"] {
+            assert!(warning.contains(part), "{warning}");
+        }
+        page.saves[1].has_orders = true;
+        assert!(page.clash_words(1).contains("--load"));
+        assert_eq!(family_count(1), "1 family");
         // Keep it begins nothing; Begin a new one begins it
         act(&mut page, Press::KeepIt);
         assert_eq!((page.confirm, page.go.is_some()), (None, false));
@@ -3775,7 +3792,7 @@ mod tests {
     #[test]
     fn go_on_waits_for_a_saved_games_planet_not_stored_yet() {
         let globe = isostate_core::params::default_params().land.globe;
-        let listed = |planet| Listed { path: PathBuf::from("x.json"), place: Place::Family, seed: 7, families: 6, year: 1750, month: 4, to: 2050, family: "Fairfax".into(), refused: None, landfall: false, switches: Default::default(), island: Default::default(), when: 0, started: 0, name: "Fairfax Family".into(), anew: Some("0.4.2".into()), planet };
+        let listed = |planet| Listed { has_orders: false, path: PathBuf::from("x.json"), place: Place::Family, seed: 7, families: 6, year: 1750, month: 4, to: 2050, family: "Fairfax".into(), refused: None, landfall: false, switches: Default::default(), island: Default::default(), when: 0, started: 0, name: "Fairfax Family".into(), anew: Some("0.4.2".into()), planet };
         let unmade = listed(Some((4_000_000_007, globe.clone())));
         assert!(unmade.unmade() && !listed(None).unmade());
         let mut page = page_of(Choices::default(), vec![unmade, listed(None)]);
