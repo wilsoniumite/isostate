@@ -160,7 +160,7 @@ over all on's (`mended-turn-offs.png` draws the grid).
 | coal, chain, 2000 | 1.71 | 3.53 | 1.11 | 1.00 | 1.01 | 1.00 | 1.01 |
 | energy a head 1900 | 1.00 | 0.93 | 0.99 | 1.00 | 0.99 | 1.03 | 1.02 |
 | steel a head 1900 | 0.88 | 1.97 | 1.56 | 1.00 | 0.82 | 1.00 | 0.99 |
-| the run's wall time | 0.71 | 0.54 | 0.80 | 0.82 | 0.94 | 0.78 | 0.90 |
+| the run's wall time (shared machine: two runs differ by up to a fifth) | 0.71 | 0.54 | 0.80 | 0.82 | 0.94 | 0.78 | 0.90 |
 
 - **Hand** moves the most: it carries the ten works from 0.59 to 0.77 of the list, and coal from 2.7 to 7.9
   hours a tonne in 1750. Without it, coal's chain swings in 1780, 1850, 1960 and 1990 and reaches 367,000 hours a
