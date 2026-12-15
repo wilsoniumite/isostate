@@ -197,7 +197,7 @@ wiki = ["Hill"]
 
 [term.rain]
 name = "Rain"
-says = "The rain of a year, brought by the west wind. Most falls on the windward hills and least in their lee. Farmland grows best with neither too much nor too little."
+says = "The year's rainfall in millimetres. Hills catch more rain on the side facing the wind. Farmland grows less grain in very wet or very dry conditions."
 see = ["farmland", "meander"]
 wiki = ["Rain shadow"]
 
@@ -216,13 +216,13 @@ wiki = ["Lake"]
 
 [term.coal]
 name = "Coal"
-says = "Fuel dug from the coalfields beside the hills. Firms burn it for heat."
+says = "A fuel that firms burn for heat. Ancient swamps leave coal seams under lowlands as well as hills."
 see = ["heat"]
 wiki = ["Coal mining"]
 
 [term.ore]
 name = "Ore"
-says = "Iron ore, dug in the hills and with the coal. Firms smelt it into iron."
+says = "Rock that firms smelt into iron. Miners can find iron ore in the hills or alongside seams of coal."
 wiki = ["Iron ore"]
 
 [term.stone]
@@ -242,26 +242,26 @@ see = ["bid_rent"]
 
 [term.distance_to_market]
 name = "Distance to market"
-says = "The cost of carrying goods to market, counted as kilometres of flat open country. Roads, rivers, railways and the sea shorten it. Hills and woods lengthen it."
+says = "The cost of transport to market in equivalent kilometres of open lowland. Roads and waterways can shorten this distance. A town across the hills can cost more to reach than a distant one by rail."
 see = ["transport", "market_area"]
 wiki = ["Location theory"]
 
 [term.market_area]
 name = "Market area"
-says = "The land that buys and sells in one town's market."
+says = "A town and the surrounding land its market serves. Each site belongs to the town it costs least to reach. A new railway can change which market a farm supplies."
 see = ["market_town", "distance_to_market"]
 wiki = ["Market area"]
 
 [term.market_town]
 name = "Market town"
-says = "A town with a market, where its market area buys and sells."
+says = "A town where local farmers and firms sell their output to merchants. The town's wage applies across its market area."
 also = ["market towns"]
 see = ["market_area", "price"]
 wiki = ["Market town"]
 
 [term.population]
 name = "Population"
-says = "The people living in the region. The people of 1750 are shared among the first towns by the farmland round each."
+says = "The number of people living in the region. In a Settled game, towns with more fertile farmland nearby start with more people. In Landfall, everyone starts in one port."
 see = ["market_town", "farmland"]
 wiki = ["Population density"]
 
@@ -280,14 +280,14 @@ wiki = ["Technology"]
 
 [term.settler]
 name = "Settler"
-says = "A person who comes to the region by ship to live. Ships bring settlers to a port while its income per head is above abroad."
+says = "A person who moves to the region by ship. Ports attract settlers when local incomes buy more than incomes abroad. Settlers avoid a port in a famine year and for the next 4 years."
 also = ["settlers"]
 see = ["abroad"]
 wiki = ["Settler", "Immigration"]
 
 [term.abroad]
 name = "Abroad"
-says = "The countries over the sea, ahead of the region in technology. A port learns technology from abroad as from a town across the water."
+says = "The countries across the sea from the region. In Landfall, ports can receive settlers and learn new technology from abroad. Inland towns can then learn that technology from the ports."
 see = ["settler", "technology"]
 wiki = ["Technology transfer"]
 
@@ -299,7 +299,7 @@ see = ["technology", "firm"]
 
 [term.frontier]
 name = "Frontier"
-says = "The wild land at the edge of the region. No town, farm, road or firm is built on the frontier. Rivers cross the frontier, and trade with the world goes by sea."
+says = "A strip of wild land 2 km wide along the edge of the region. Rivers cross the frontier. No town, farm, road or firm occupies it."
 see = ["region", "wild_land", "abroad"]
 wiki = ["Frontier"]
 
@@ -312,7 +312,7 @@ wiki = ["Region"]
 
 [term.planet]
 name = "Planet"
-says = "The small world a region is cut from. Its number makes its plates, climate, rock and rivers. The same number makes the same planet every time."
+says = "The world that contains the region. The planet's number and settings together determine its continents, climate, rocks and rivers."
 also = ["planets"]
 see = ["region"]
 
