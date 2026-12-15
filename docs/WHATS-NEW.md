@@ -1,6 +1,14 @@
 # What's new
 
-What changed for a player in each marked version, the newest first. The game shows the newest version's part at the head of its What's new card (H, then What's new), and the version's page on GitHub begins with it (docs/RELEASING.md). Each point is a bold lead and a few short sentences, in the interface's own words (docs/designs/words.md). The account of the work day by day is [DEVLOG.md](DEVLOG.md), which the same card lists below.
+What changed for a player in each marked version, the newest first. The game shows the newest version's part at the head of its What's new card (H, then What's new), and the version's page on GitHub begins with it (docs/RELEASING.md). Each point is a bold lead and a few short sentences, in the interface's own words (docs/designs/words.md). The account of the work day by day is [DEVLOG.md](DEVLOG.md), which the same card lists below. A version's part is closed once its tag is published: a point for what lands later goes in the part of the version in the making, at the head, opened with the next number if it is not there yet.
+
+## 0.6.0
+
+**The globe.** Planet settings has On the globe, in the page's own window. Turn the whole planet, play its past, and click a region. Choose this region puts it on the page.
+
+**Ports.** Under experimental rules, towns build quays and docks where trade pays. A shore without one is a landing, dearer and for small craft. A town's card shows its berth and year. Quays are drawn at the water.
+
+**Rungs.** Under experimental rules, a town learns each machine one rung at a time. A town's card shows each machine's ladder and its next rung. The ideas plate draws each ladder as a stair.
 
 ## 0.5.0
 
@@ -17,8 +25,6 @@ What changed for a player in each marked version, the newest first. The game sho
 **Woods from afar.** Far off, a wood takes the colour of its own trees in their season. The far ground matches the near.
 
 **The start page.** Begin with no planet chosen asks which planet to play. The page opens at the size it was left.
-
-**The globe.** Planet settings has On the globe, in the page's own window. Turn the whole planet, play its past, and click a region. Choose this region puts it on the page.
 
 **The showcase.** Woods have a floor under their trees. Flowers come out in drifts by season and rain. The year turns by the day, with no monthly steps.
 
