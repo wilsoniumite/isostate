@@ -423,6 +423,22 @@ mod tests {
         assert!(after.island && after.focus == Focus::Globe && after.said.is_none() && after.go.is_none());
     }
 
+    /// While the globe is busy (its film playing, its planet being made) the page keeps its full
+    /// pace, as a game does while its clock goes; still, it slows as nobody touches it.
+    #[test]
+    fn the_page_keeps_its_pace_while_the_globe_is_busy() {
+        let mut app = page_app(crate::start_page::tests::page_of(Choices::default(), vec![]));
+        app.insert_resource(crate::pace::Pace::new(crate::pace::Cap::Sixty));
+        app.update();
+        assert!(!app.world().resource::<crate::pace::Pace>().lively);
+        app.insert_resource(isostate_planet::Busy(true));
+        app.update();
+        assert!(app.world().resource::<crate::pace::Pace>().lively);
+        app.insert_resource(isostate_planet::Busy(false));
+        app.update();
+        assert!(!app.world().resource::<crate::pace::Pace>().lively);
+    }
+
     #[test]
     fn the_globes_picture_comes_back_beside_the_pages() {
         assert_eq!(back_path("out/globe.png"), std::path::Path::new("out").join("globe-back.png").to_string_lossy());
