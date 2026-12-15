@@ -373,7 +373,12 @@ pub struct PlanetCam;
 struct Handles {
     today: Vec<Handle<Mesh>>,
     film: Vec<Handle<Mesh>>,
-    film_stencils: Vec<([u32; 4], [f32; 4])>,
+    film_stencils: Arc<Vec<([u32; 4], [f32; 4])>>,
+    /// Each film point's way out from the middle, in Bevy's axes.
+    film_dirs: Arc<Vec<Vec3>>,
+    /// The film's frame being laid on a thread (`draw_film`), and the one last laid.
+    film_job: Option<Mutex<mpsc::Receiver<Vec<FaceLaid>>>>,
+    film_laid: Option<FilmKey>,
     ground: Handle<StandardMaterial>,
     lines: Handle<StandardMaterial>,
     rivers: Option<Handle<Mesh>>,
@@ -609,13 +614,18 @@ fn spawn_film(commands: &mut Commands, handles: &mut Handles, meshes: &mut Asset
     let n = f.n;
     let s = globe::side(n);
     let grid = Grid::new(n, 1.0);
-    handles.film_stencils = (0..globe::points(n))
+    let (stencils, dirs): (Vec<_>, Vec<_>) = (0..globe::points(n))
         .into_par_iter()
         .map(|v| {
             let (face, rem) = (v / (s * s), v % (s * s));
-            grid.stencil(globe::vertex(n, face, rem % s, rem / s))
+            let q = globe::vertex(n, face, rem % s, rem / s);
+            (grid.stencil(q), mesh::to_bevy(q))
         })
-        .collect();
+        .unzip();
+    handles.film_stencils = Arc::new(stencils);
+    handles.film_dirs = Arc::new(dirs);
+    handles.film_job = None;
+    handles.film_laid = None;
     handles.film = (0..6)
         .map(|face| {
             let pos = mesh::positions(n, face, &|_| 1.0);
@@ -870,15 +880,49 @@ fn draw_today(mut view: Option<ResMut<View>>, handles: Res<Handles>, mut meshes:
     view.redo.relief = false;
 }
 
-/// The film's frame for the timeline's place, laid on the film's faces.
-fn draw_film(mut view: Option<ResMut<View>>, handles: Res<Handles>, mut meshes: ResMut<Assets<Mesh>>) {
+/// A face of the film laid: its points, their normals and colours.
+type FaceLaid = (Vec<[f32; 3]>, Vec<[f32; 3]>, Vec<[f32; 4]>);
+
+/// What a frame of the film is laid from: the two eras, the ease between
+/// them in 256ths, the plates' colours or the height's, and the factor.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+struct FilmKey {
+    k0: usize,
+    k1: usize,
+    s: u16,
+    plates: bool,
+    factor: u32,
+}
+
+/// The film's frame for the timeline's place, laid on the film's faces. The
+/// laying, some twenty milliseconds for the film's 396,000 points, is done on
+/// the pool's threads and put on the faces in the frame after it is done, so
+/// that the view never waits for it (her rule of the view that never waits):
+/// while one is being laid the film shows the last, and a frame that shows
+/// what is already laid (each era is held for half its time) lays nothing.
+fn draw_film(mut view: Option<ResMut<View>>, mut handles: ResMut<Handles>, mut meshes: ResMut<Assets<Mesh>>) {
     let Some(view) = view.as_mut() else { return };
+    // a frame laid on the threads, put on the faces
+    let laid = handles.film_job.as_ref().and_then(|j| j.lock().ok().and_then(|rx| rx.try_recv().ok()));
+    if let Some(faces) = laid {
+        handles.film_job = None;
+        for (f, (pos, nrm, col)) in faces.into_iter().enumerate() {
+            let Some(hd) = handles.film.get(f) else { continue };
+            let Some(mut m) = meshes.get_mut(hd) else { continue };
+            m.insert_attribute(Mesh::ATTRIBUTE_POSITION, pos);
+            m.insert_attribute(Mesh::ATTRIBUTE_NORMAL, nrm);
+            m.insert_attribute(Mesh::ATTRIBUTE_COLOR, col);
+        }
+    }
     if !view.redo.film {
         return;
     }
-    view.redo.film = false;
-    let Some(film) = view.film.clone() else { return };
+    let Some(film) = view.film.clone() else {
+        view.redo.film = false;
+        return;
+    };
     if view.at_today() || film.frames.is_empty() || handles.film_stencils.is_empty() {
+        view.redo.film = false;
         return;
     }
     let last = film.frames.len() - 1;
@@ -887,41 +931,55 @@ fn draw_film(mut view: Option<ResMut<View>>, handles: Res<Handles>, mut meshes: 
     let k1 = (k0 + 1).min(last);
     // each frame held a while, then eased to the next
     let x = t - k0 as f32;
-    let s = ((x - 0.25) / 0.5).clamp(0.0, 1.0);
-    let s = s * s * (3.0 - 2.0 * s);
-    let (a, b) = (&film.frames[k0], &film.frames[k1]);
-    let plates = view.layer == Layer::Plates;
-    let st = &handles.film_stencils;
-    let (n, sd) = (film.n, globe::side(film.n));
-    let radius_km = view.globe.as_ref().map_or(350.0, |g| g.radius_km);
-    let height: Vec<f32> = st
-        .par_iter()
-        .map(|(cells, w)| {
-            let mut h = 0.0;
-            for k in 0..4 {
-                let c = cells[k] as usize;
-                h += w[k] * (a.height_m[c] as f32 * (1.0 - s) + b.height_m[c] as f32 * s);
-            }
-            h
-        })
-        .collect();
-    let colour: Vec<[f32; 4]> = st
-        .par_iter()
-        .zip(height.par_iter())
-        .map(|((cells, w), &h)| {
-            let k = (0..4).max_by(|&i, &j| w[i].total_cmp(&w[j])).unwrap_or(0);
-            let plate = if s < 0.5 { a.plate[cells[k] as usize] } else { b.plate[cells[k] as usize] };
-            mesh::linear(layers::film_colour(h, plate, plates))
-        })
-        .collect();
-    for f in 0..6 {
-        let Some(hd) = handles.film.get(f) else { continue };
-        let Some(mut m) = meshes.get_mut(hd) else { continue };
-        let base = f * sd * sd;
-        let fac = view.factor;
-        let pos = mesh::positions(n, f, &|v| 1.0 + height[v].max(0.0) / (radius_km as f32 * 1000.0) * fac);
-        mesh::relay(&mut m, n, pos, Some(colour[base..base + sd * sd].to_vec()));
+    let e = ((x - 0.25) / 0.5).clamp(0.0, 1.0);
+    let e = e * e * (3.0 - 2.0 * e);
+    let key = FilmKey { k0, k1, s: (e * 256.0).round() as u16, plates: view.layer == Layer::Plates, factor: view.factor.to_bits() };
+    if handles.film_laid == Some(key) {
+        view.redo.film = false;
+        return;
     }
+    // one at a time: the newest place is laid when the one on the threads is done
+    if handles.film_job.is_some() {
+        return;
+    }
+    view.redo.film = false;
+    handles.film_laid = Some(key);
+    let (tx, rx) = mpsc::channel();
+    handles.film_job = Some(Mutex::new(rx));
+    let (st, dirs) = (handles.film_stencils.clone(), handles.film_dirs.clone());
+    let radius_km = view.globe.as_ref().map_or(350.0, |g| g.radius_km);
+    rayon::spawn(move || {
+        let s = key.s as f32 / 256.0;
+        let (a, b) = (&film.frames[key.k0], &film.frames[key.k1]);
+        let (n, sd) = (film.n, globe::side(film.n));
+        let fac = f32::from_bits(key.factor);
+        let laid: Vec<([f32; 3], [f32; 4])> = st
+            .par_iter()
+            .zip(dirs.par_iter())
+            .map(|((cells, w), dir)| {
+                let mut h = 0.0;
+                for k in 0..4 {
+                    let c = cells[k] as usize;
+                    h += w[k] * (a.height_m[c] as f32 * (1.0 - s) + b.height_m[c] as f32 * s);
+                }
+                let k = (0..4).max_by(|&i, &j| w[i].total_cmp(&w[j])).unwrap_or(0);
+                let plate = if s < 0.5 { a.plate[cells[k] as usize] } else { b.plate[cells[k] as usize] };
+                let pos = *dir * (1.0 + h.max(0.0) / (radius_km as f32 * 1000.0) * fac);
+                (pos.to_array(), mesh::linear(layers::film_colour(h, plate, key.plates)))
+            })
+            .collect();
+        let faces: Vec<FaceLaid> = (0..6)
+            .into_par_iter()
+            .map(|f| {
+                let face = &laid[f * sd * sd..(f + 1) * sd * sd];
+                let pos: Vec<[f32; 3]> = face.iter().map(|x| x.0).collect();
+                let col: Vec<[f32; 4]> = face.iter().map(|x| x.1).collect();
+                (mesh::normals(n, &pos), pos, col)
+            })
+            .map(|(nrm, pos, col)| (pos, nrm, col))
+            .collect();
+        let _ = tx.send(faces);
+    });
 }
 
 /// How high above the land's drawn top the lines are laid, in planet radii.
