@@ -114,7 +114,12 @@ pub enum Change {
 pub fn rate(a: Option<f32>, b: Option<f32>, years: usize) -> Change {
     let some = |v: Option<f32>| v.filter(|v| v.is_finite() && *v > 0.0);
     match (some(a), some(b)) {
-        (Some(a), Some(b)) => Change::Rate(((b / a).powf(1.0 / years.max(1) as f32) - 1.0) * 100.0),
+        (Some(a), Some(b)) => {
+            // The ratio may overflow f32 even when its fifth root fits.
+            // A small annual change can also round back to 1 before subtraction.
+            let factor = (b as f64 / a as f64).powf(1.0 / years.max(1) as f64);
+            Change::Rate(((factor - 1.0) * 100.0) as f32)
+        }
         (None, Some(_)) => Change::New,
         (Some(_), None) => Change::Gone,
         (None, None) => Change::Nothing,
@@ -294,8 +299,16 @@ pub fn movers(r: &Replay, m: &TrendMap) -> (Vec<Mover>, Vec<Mover>) {
 
 /// A rate in words: "+7.2%", "-0.4%", "+5%", "0%".
 pub fn rate_words(v: f32) -> String {
-    if v.abs() < 0.05 {
+    if !v.is_finite() {
+        "—".to_string()
+    } else if v == 0.0 {
         "0%".to_string()
+    } else if v.abs() < 0.0001 {
+        format!("{v:+.1e}%")
+    } else if v.abs() < 0.01 {
+        // The movers list should never describe a rising or falling town as flat.
+        let places = (-v.abs().log10()).ceil() as usize;
+        format!("{v:+.places$}%")
     } else if v.abs() >= 99.5 {
         format!("{v:+.0}%")
     } else if v.abs() < 0.995 {
@@ -303,5 +316,28 @@ pub fn rate_words(v: f32) -> String {
         format!("{v:+.2}").trim_end_matches('0').to_string() + "%"
     } else {
         format!("{v:+.1}").trim_end_matches(".0").to_string() + "%"
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Change, rate, rate_words};
+
+    #[test]
+    fn small_changes_keep_their_direction_in_the_legend() {
+        assert_eq!(rate_words(0.0), "0%");
+        assert_eq!(rate_words(0.02), "+0.02%");
+        assert_eq!(rate_words(-0.003), "-0.003%");
+        let next = 1.0 + f32::EPSILON;
+        let Change::Rate(rise) = rate(Some(1.0), Some(next), 30) else { panic!() };
+        let Change::Rate(fall) = rate(Some(next), Some(1.0), 30) else { panic!() };
+        assert!(rise > 0.0 && rate_words(rise).starts_with('+'));
+        assert!(fall < 0.0 && rate_words(fall).starts_with('-'));
+    }
+
+    #[test]
+    fn large_ratios_can_have_finite_annual_rates() {
+        let Change::Rate(v) = rate(Some(1e-30), Some(1e30), 30) else { panic!() };
+        assert!((v - 9900.0).abs() < 0.01);
     }
 }
