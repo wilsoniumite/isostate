@@ -8,7 +8,8 @@ core, three designs, a judge and a sceptic. Their working files are not in the r
 she agreed from them. No code is built from it yet, and no island has moved.
 
 It reshapes the migration path of `matter-core.md` (M1 to M6). M1 and M2 stand as agreed. M3 and M4, the
-game's goods from matter, become the compile of today's goods at step 5's planned move. M5, the market for
+game's goods from matter, become the compile of today's goods, which enters the game at the content move (since
+15 December a planned move of its own, before step 5's study: below, "When"). M5, the market for
 joint products, is interface 2 of `core-interfaces.md`, built in step 5. M6, generated goods, becomes
 matter's new families of goods, after 1.0.
 
@@ -21,10 +22,17 @@ matter's new families of goods, after 1.0.
   runs in the month. The core prices and times what matter writes.
 - **It joins the core at the task margin.** Each of matter's methods carries its labour by class of task,
   hauling's hours from physics, and the tasks rule lets machines take them as they come.
-- **When.** Matter's mends and checks start now, beside the order. Today's goods are compiled into a world to
-  play by mid-January. The content move rides step 5's planned move, so every island moves once. Then the
-  numbers are chosen once by hand. Matter's new families of goods come after 1.0.
-- **Cost.** About 70 pieces of matter's own. 1.0 comes four to eight weeks after the draft road's May.
+- **Matter writes and the game computes** (15 December). Matter's own history run is no longer read against
+  history; its content goes on being mended. The game's engine prices and times that content, and prospecting
+  and capital are the game's own rules.
+- **When.** An order, with what each step waits on, and no dates. Today's 30 goods are compiled into a world
+  first, played beside the game and judged. Its mends follow. The content move is then a planned move of its
+  own, before step 5's design study, with a fallback if the world is not ready. Step 5 is built on the compiled
+  content. Then the numbers are chosen once by hand. Matter's new families of goods, toward about 300 goods,
+  come after 1.0.
+- **Cost.** About 70 pieces were matter's own when the route was agreed; the pieces that measured matter's own
+  run have stopped. The compiled world and its move are about 20 pieces, and they sit on the long chain before
+  step 5 (below, "Cost").
 
 ## Nothing disqualifies it
 
@@ -129,33 +137,99 @@ The order's rule stands: what every rule reads is settled first, and nothing is 
 the core, two things join what is settled first: what things are made of, and what each way of making them
 costs.
 
-1. **Now, beside the order, in matter's crate, touching no core file.**
-   - The probe of joint products. The core's own rule of stock and price is copied into matter's bench, and
-     run on copper and sulphur, wool and mutton, the refinery's split and a full deposit. About 3 pieces; its
-     pass mark is written before it runs.
-   - Matter mended at its causes (above).
-   - About 200 rows read against their cited sources, with the hit rate published. Later, before any of
-     matter's numbers move the game, a script checks the tables against open data: NIST's open tables,
-     Wikidata and USGS.
-   - A page that maps the compile: land sectors, heat by band, needs.
+This part is an order, not a calendar. Each step says what it waits on and about how many pieces it is (a piece
+is three to five hours of a builder's work); none has a date, and none should be given one. Since 15 December the
+road carries no timeline: a step takes what it takes.
 
-   Beside these, in the core, come physical units (M2) and the card of structures (M1). On Earth the card is
-   now worth the material it picks by height, era and rock, since the railway's price list and bank already
-   bring the bill near history's.
-2. **By early January.** Interface 2's rules for co-products go in behind a switch in the core, tried on the
-   game's own joint products, the gasworks' coke and a pasture's mutton. Each co-product must be steady within
-   a tenth inside 36 months.
-3. **About mid-January.** Today's 30 goods are compiled from matter, as a world she can play beside the game.
-4. **Before step 5's design study.** Matter's bench is re-run with the textbook rule, and a year is timed on
+### 15 December: matter writes, and the game computes
+
+Until 15 December most of matter's work was spent reading its own history run against history: a linear
+programme solved each decade from 1750 to 2050, its rents found by tatonnement, and its energy a head, energy
+mix, coal's price, iron and steel a head and discovery set beside history's rulers. The game's engine will answer
+each of those questions its own way, with its own market, its own tasks rule, its own carriage, and its own
+prospecting and capital. So every answer of matter's own run would be thrown away at the move. What lasts is
+matter's content: the dated ways, the hours by class read from sources, the yields, the deposits as data and the
+plant bills. From that day:
+
+- **Matter writes; the game computes.** Matter's own runs are no longer read against history. Its examples stay
+  and still run, but nothing is mended to bring their numbers nearer history's. Its tests that pin its own
+  history run are set aside with one reason (`#[ignore]`; the crate's README lists them). Its tests of content
+  stay on: atoms, books, threads, the sources' marks and the bills.
+- **Content mends go on,** ranked by what the compiled world reads: food first, then the hours by class of the
+  rows the game's methods use, the plant bills, the machines' bills, and the ways of searching that prospecting
+  asks for. A mend changes matter's data outright, with no new switch of the era. Matter's switches all stay off
+  by default; the question of its defaults is closed, since its own run is no longer a measure.
+- **The compile computes as little as it can.** It reads matter with the hand pass on (each row's hours by class,
+  done by hand about 1750) and every other switch off, since the others compute what the core computes its own
+  way. It solves no programme of matter's: which of matter's rows stands for each of the game's methods is a hand
+  table, and the base prices come from a cost recursion over the compiled cards themselves.
+- **The compiled world of today's 30 goods comes first:** the 30 goods, 7 sectors and 51 methods, written from
+  matter where it can and kept where it cannot, as a world folder the game can play beside its own content.
+- **The content move is a planned move of its own, before step 5's design study.** On 11 December it was agreed
+  that the content move would ride step 5's planned move, so that every island moved once. The order's own rule
+  decides it the other way. Step 5 sizes plants, counts them against their markets and sets a rate of interest;
+  measured on content about to be replaced, each of those numbers would be fitted twice. Two moves, each with its
+  own measure, also say which change moved what, where one move with two causes cannot. Islands move twice, which
+  costs a second re-anchor and labour report; saves carry no promise before the release candidate. The managing
+  session decided this on 15 December and put it to Stella with its reason; she may turn it.
+- **The fallback.** If the compiled world is not a candidate when step 4's move lands (step 5's study follows
+  it), the study goes ahead on today's content, and the content move rides step 5's move as agreed on
+  11 December. Nothing built before then is wasted either way.
+- **Prospecting is the game's.** How the island comes to know its ground is a rule of the core, designed in
+  `docs/designs/prospecting.md` (which lands with its first stage). Its first stages run on today's four digging
+  fields and do not wait on the compile. Matter supplies content only: the ways of searching, what each show at
+  the surface means, and, at prospecting's last stage, deposits as fields. Capital is the game's too: step 5
+  takes its plants from matter's plant bills.
+- **The direction is about 300 goods.** Today's 30 come first. Matter's new families of goods then bring the game
+  toward about 300, one family at a time, and a game of 300 goods asks for its interface to be rethought: the
+  lists of goods, the cards and the map views were made for 30.
+
+### The order
+
+The steps are numbered here alone. "Step 4" and "step 5" in this page are, as everywhere, the
+order toward a stable core's (`docs/BACKLOG.md`): knowledge and the clock, and capital as a market.
+
+1. **The stop.** Docs and matter's tests only; the game does not move. *Waits on:* nothing. One piece.
+2. **Three pieces at once,** sharing no file of code. *Waits on:* the stop. About seven pieces in all.
+   - The compile and its world: today's 30 goods from matter into `data/worlds/matter/`, with a table of the gaps
+     and a prediction committed before the world's first run.
+   - Interface 2's rules for goods made together, in the core behind a switch born off, tried on the gasworks' coke
+     and a pasture's mutton. Each co-product must be steady within a tenth inside 36 months.
+   - The move's faults checked by code, with the labour report (below, "At the move"), run first on the game as it
+     is, so that the game's own faults are on record before any world is read by them.
+
+   None of the three moves an island.
+3. **The compiled world played and judged,** on sixteen seeds and both starts to 2050, beside the game, with arms
+   that say which cause moved what, and a page with the verdict: each fault named as matter's content, a core rule
+   meeting honest numbers, or the hand's. *Waits on:* the compile and the faults. One or two pieces.
+4. **Mends, in three lines at once.** Content in matter's data, ranked by the verdict. The compile's further parts:
+   co-products written as outputs once interface 2 is in, needs from physical properties, heat by band. The core,
+   where honest numbers break a rule, each mend behind a switch or moving nothing. Beside them, the viewer learns to
+   play a world folder, so that Stella can play the compiled world and not only watch it; and the growth guard is
+   made declarable. *Waits on:* the verdict. Eight to twelve pieces.
+5. **The content move,** a planned move of its own. Before it: the world a candidate by the verdict and its mends;
+   the labour report and the faults beside main on sixteen seeds; a prediction of each standing fact, written
+   first; and her yes after playing it. In the move the compiled content becomes the game's, built in as today's
+   content is; the hand-written tree stays as a world and as a ruler; every golden hash and standing fact is taken
+   again once, with its reason. *Waits on:* the mends, and step 4's move (so that the move is measured on the
+   rules the game keeps). About two pieces. If step 4's move lands with no candidate world, the fallback above.
+6. **Before step 5's design study,** matter's bench is run again with the textbook rule, and a year is timed on
    300 goods and 1,200 methods. Step 5's brief gains four lines:
    - plants as bills of matter's materials, at user cost;
    - each plant keeps its fuel for life;
    - only goods that change hands are traded, each town holding only its own;
    - the core's own trade between towns is the spatial price system.
-5. **Step 5's planned move is also the content move.** In the same move the game's content becomes the
-   compiled 30 goods, so every island moves once. Before it comes a labour report (below, "At the move").
-6. **Then the numbers are chosen once by hand,** and the labour core is built on ground that stays.
-7. **Matter's new families of goods come after 1.0,** one at a time, each behind its key:
+
+   *Waits on:* nothing but itself; it must be done when the study starts.
+7. **Step 5, capital as a market built of plants, on the compiled content.** Its study is measured on the compiled
+   world; its first piece is the full site's auction (interface 2's second half), in place of the rules of room;
+   its plants come from matter's plant bills, each with a life and a least size. Its planned move is every
+   island's second. *Waits on:* the content move (or, by the fallback, carries it), and step 4's move. Twenty to
+   twenty-seven pieces, as the roadmap has it.
+8. **Then the numbers are chosen once by hand,** and the labour core is built on ground that stays. *Waits on:*
+   step 5's move.
+9. **Matter's new families of goods come after 1.0,** one at a time, each behind its key, toward about 300 goods,
+   with the interface rethought for many goods before they come:
    - copper with its sulphur;
    - tin, lead and zinc;
    - salt, soda and the acids;
@@ -165,7 +239,11 @@ costs.
    - rubber and plastics.
 
    By then the core has matter's shape and saves carry their world, so a 1.x game does not change under its
-   player.
+   player. *Waits on:* 1.0, and the hard names of goods in the core's code turned into roles.
+
+Beside the three pieces, the played world, the mends and the content move runs **prospecting**, from its design: its stages S0 to S4 on today's digging fields, each
+landing off and switched on in its own move, five to eight pieces; deposits as fields from matter's content come at
+its last stage. *Waits on:* its design, and nothing of the compile's.
 
 Two points can stop the move: the probe of joint products, and the compiled world she plays. Everything before
 them is worth having whichever way they fall: the units, the card, the interfaces, a core that holds many
@@ -212,9 +290,21 @@ goods, and matter mended.
 
 ## Cost
 
-About 70 pieces are matter's own. They come beside 17 already agreed: M1, M2, and the lists of outputs with
-roles. Of the 70, 35 to 40 touch no core file and run from the first day. 1.0 slips four to eight weeks from
-the draft road's May, since the move sits on the long chain between step 5 and the labour core.
+When the route was agreed on 11 December, about 70 pieces were matter's own, beside 17 already agreed (M1, M2,
+and the lists of outputs with roles); of the 70, 35 to 40 touched no core file. Since 15 December the pieces that
+measured matter's own run have stopped, and the count is by the order above:
+
+- the three pieces at once, about seven;
+- the compiled world played and judged, one or two;
+- the mends, eight to twelve: content five to eight, the compile's further parts two or three, the core two to
+  four, the viewer one, the guard one;
+- the content move, about two;
+- prospecting, five to eight, beside them and not on the chain.
+
+So about 20 pieces stand between today and the content move, and about twelve of the compile map's 25 pieces for
+the whole compiler are built by then; the save's copy of its world, prices abroad and the new families come
+later. The move sits on the long chain, between step 4's move and step 5's study, so 1.0 comes after it; the
+roadmap (`docs/ROADMAP.md`) counts pieces and gives no dates.
 
 ## Where things are
 
