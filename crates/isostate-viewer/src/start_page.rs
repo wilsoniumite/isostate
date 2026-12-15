@@ -2947,7 +2947,7 @@ fn shoot(mut commands: Commands, mut s: ResMut<Shooting>, mut page: ResMut<Page>
             // (with the settings open, the picture waits for the whole island's map)
             let mapped = !page.island || (map.turn > 0 && map.shown == Some((map.turn, true)));
             // (with goon, the line at the page's foot saying how far the saved game's planet has gone)
-            let making_said = !s.ask.goon || save_waits(&page).is_none() || (page.said.is_some() && ["the plates", "the rivers' wear"].contains(&island_map::making().as_str()));
+            let making_said = !s.ask.goon || save_waits(&page).is_none() || (page.said.is_some() && ["the plates", "the rivers' wear"].iter().any(|w| island_map::making().starts_with(w)));
             let ready = (wn.ready || held.elapsed().as_secs_f32() > 10.0) && pending == 0 && (s.ask.tip.is_none() || held.elapsed().as_secs_f32() > 2.5) && making_said;
             // (a planet made for the picture takes a minute or more on a busy machine)
             let limit = if s.ask.make { 600.0 } else { 45.0 };

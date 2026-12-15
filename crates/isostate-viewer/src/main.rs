@@ -423,8 +423,9 @@ The standard shots (src/shots.rs) and the lab (src/lab.rs):
   --tilt               with --lab: through the miniature focus
   --loupe N            with --lab: enlarge the close picture N times (1 to 8)
   --turn D             with --lab: turn each thing D degrees about its middle
-  --census DIR         play five planets' games (or the one --seed names) from 1750 to 2050, build
-                       every year's scenery and count each kind of building it builds; write
+  --census DIR         play the games of five planets (or of the one --seed names) from 1750
+                       to 2050, build every year's scenery and count each kind of building
+                       it builds; write
                        each game and the census of every game in DIR, and stop. The showcase
                        paints red the bubble of a thing no game of its census built
                        (assets/census.txt, a copy of DIR/census.txt)
