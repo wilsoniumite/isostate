@@ -17,6 +17,8 @@
 use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write as _;
 
+use isostate_globe::m;
+
 use crate::accounts::{Flow, GOODS_FIELDS, KG, KM, KMO, METHOD_FIELDS};
 use crate::content::Content;
 use crate::sim::{RunResult, Sim};
@@ -477,7 +479,7 @@ pub fn card_mass(C: &Content, cap: f64) -> Vec<Found> {
     let mut out = Vec::new();
     for m in 0..C.M {
         let Some((made, inputs)) = card_masses(C, m) else { continue };
-        let points = [("at the card", 1.0), ("new works", 1.1 / C.m_A0[m].powf(0.35)), ("fully learnt", 1.1 / cap.powf(0.35))];
+        let points = [("at the card", 1.0), ("new works", 1.1 / m::powf(C.m_A0[m], 0.35)), ("fully learnt", 1.1 / m::powf(cap, 0.35))];
         for (word, f) in points {
             let ratio = made / (inputs * f);
             if ratio > MASS_BOUND {
