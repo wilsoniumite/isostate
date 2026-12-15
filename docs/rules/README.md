@@ -322,6 +322,44 @@ another fails it without saying why. That order is written down in the
 comment above `econ::step_month`: what is read from last month, the order the
 four takers of hands come in, and where chance enters.
 
+### The same game everywhere
+
+Since 15 December 2026 the game is the same to the byte on every system, and
+the golden hashes with it. Rust's own `x.exp()`, `x.ln()`, `x.powf(y)`,
+`x.sin()` and their like call the system's maths library (Microsoft's on
+Windows, glibc on Linux, Apple's on the Mac), and each rounds the last digit
+its own way; a game is millions of such calls, each fed by the last, so until
+then a game on Linux was another game from its first month, and the golden
+test failed there on all fourteen hashes. Now every such call in the core
+goes through `isostate_globe::m`, wrappers over the pure-Rust `libm` crate,
+the same code giving the same bits everywhere, as the planet's maths already
+did (docs/designs/globe.md, "The same planet everywhere"). What is exact by
+the IEEE standard (`sqrt`, `abs`, `floor`, `round`, `mul_add`) stays as it is.
+
+Write `m::exp(x)` where you would write `x.exp()` (`use isostate_globe::m;`;
+an `f32` has twins named with an `f` after them, `m::hypotf`). If a new
+function is wanted, add it to the globe's `src/m.rs`. `tests/same_maths.rs`
+reads the core's source and examples and fails, naming the line, on any call
+of the system's own; the tests in tests/ may still use them, to check against.
+
+The golden test passed on Linux under WSL with the hashes taken on Windows,
+both starts, all seven of each, and so did the frozen island's
+(`tests/test_island.rs`, which also moved to libm that day). The Mac is not
+tried here: the release workflow (`.github/workflows/mac-linux.yml`) runs the
+golden test on Linux and on both kinds of Mac (the Intel one under Rosetta)
+after building each, and a difference shows there as a failed step, the
+archives still made.
+
+It costs time. A settled run to 2050 in release took 77.2 seconds of
+processor before and 96.3 after (three runs of each, side by side on one
+machine; 25 per cent more). Nearly all of it is libm's `pow`, 2.6 times
+the time of Microsoft's (59 ns a call against 23), called 309 million
+times in the run, mostly in the wage's search and the works' shares
+(`econ.rs`): about 11 seconds; then `exp` (652 million calls, 16 ns against
+8: about 5 seconds) and `ln`, `hypot` and the f32 `hypotf` (about 2½
+seconds together). A search that worked in logarithms, one `exp` where it
+now takes a `pow`, would win back about half of `pow`'s share.
+
 ## Running the tests
 
 ```bash
@@ -929,17 +967,16 @@ Read against PLAN.md's list of what is off, on eight seeds instead of one:
   450 under the game's rules): `8/0` comes up by chance once in 128, so in any
   comparison two to four such rows may mean nothing, and `7/1` means little. For
   anything close, run more seeds.
-- **The golden hashes are this machine's.** They were taken on Windows with
-  the MSVC toolchain. Logarithms, exponentials and powers come from the
-  platform's maths library, so another system may round a last digit the
-  other way, and over 150 years that grows into a different run. Since 14
-  December 2026 the planet and the land built from it are made in the
-  pure-Rust `libm`'s maths and are the same to the byte on Windows and Linux
-  (docs/designs/globe.md, "The same planet everywhere"); the economy's own
-  maths is still the system's, and the golden test run on Linux under WSL
-  that day failed on all seven hashes of both starts, its runs repeatable.
-  If the golden test fails on a fresh machine with no change to the code,
-  suspect this first.
+- **The golden hashes are taken on one machine.** They are taken on Windows
+  with the MSVC toolchain. Since 15 December 2026 every transcendental call
+  in the core and the globe is the pure-Rust `libm`'s, so the game is the
+  same to the byte on Windows and Linux ("The same game everywhere", above);
+  the Mac is checked only by the release workflow. What could still differ:
+  a new call of the system's own that `tests/same_maths.rs` cannot see (in a
+  crate other than the core and the globe, or written in a way its reading
+  misses), or another toolchain that forms fused multiply-adds on its own,
+  which Rust does not. If the golden test fails on a fresh machine with no
+  change to the code, suspect these first.
 - **The golden test watches the economy, not the map.** It hashes the monthly
   series and the news. A change that only moves what `run.bin` records for
   the viewer (a map layer, the works' table) passes it. The game's golden
