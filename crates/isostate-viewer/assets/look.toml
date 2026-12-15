@@ -366,6 +366,33 @@ lupines = "#6f78d8"
 # the belladonna lilies' rose-pink trumpets over the Cape's dry ground in March,
 # at the dry summer's end, on bare stems before their leaves
 "March lilies" = "#f19bb3"
+# The flowers of the places with few (15 December).
+# Chile's alstroemerias over the matorral's hills in November, pink and lilac
+# streaked with red, the south's golden: a warm salmon-pink
+alstroemerias = "#ef9a8c"
+# the pampas irises' little violet-blue cups over the pampas's grass in
+# October and November: a clear blue, paler than the lupines'
+"pampas irises" = "#8a9ae6"
+# the verbenas' purple heads over the pampas from the spring into the autumn
+verbenas = "#9a5ec4"
+# the lotuses' great pink flowers over the ponds and the marshes' open water
+# in the summer, their big round leaves showing through: a soft rose
+lotuses = "#e78fb2"
+# Africa's strawflowers' papery heads over the highveld's grass, mostly
+# yellow, some white and pink: a straw gold
+strawflowers = "#e3c75a"
+# the sempre-vivas' white buttons on their stalks over the campo's quartzite:
+# a creamy white
+"sempre-vivas" = "#f0ead8"
+# the asphodels' white stars streaked pink on their tall spikes over the
+# Mediterranean's grazing in April: a pinkish white
+asphodels = "#eee3e2"
+# the Mexican sunflowers', the marigolds' and the bur-marigolds' yellow and
+# orange over the highlands' roadsides at the rains' end: a deep orange-yellow
+"Mexican sunflowers" = "#f1a630"
+# New Zealand's mountain daisies, big white daisies over silver leaves on its
+# tussock and its herbfields in January: a clean white
+"mountain daisies" = "#f4f3ee"
 
 [sea]
 # The sea's surface, painted by its own shader (src/sea.wesl).
