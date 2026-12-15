@@ -15,7 +15,7 @@
 
 [meta]
 goods = [
-  { name = "grain", weight = 1.0, price = 0.07155 },  # price by the cards' recursion (land); weight its unit_t over grain's
+  { name = "grain", weight = 1.0, price = 0.1663 },  # price by the cards' recursion (land); weight its unit_t over grain's
   { name = "wool", weight = 0.6, price = 0.562 },  # price by the cards' recursion (land); weight its unit_t over grain's
   { name = "timber", weight = 1.6, price = 0.003984 },  # price by the cards' recursion (land); weight its unit_t over grain's
   { name = "stone", weight = 2.2, price = 9.152e-4 },  # price by the cards' recursion (land); weight its unit_t over grain's
@@ -34,7 +34,7 @@ goods = [
   { name = "building", price = 0.005319 },  # price by the cards' recursion (masons); weight today's (hand: no mass)
   { name = "lumber", weight = 1.2, price = 1.305 },  # price by the cards' recursion (saw_pit); weight its unit_t over grain's
   { name = "lime", weight = 1.5, price = 0.02443 },  # price by the cards' recursion (lime_kiln); weight its unit_t over grain's
-  { name = "beer", weight = 2.0, price = 0.5624 },  # price by the cards' recursion (brewhouse); weight its unit_t over grain's
+  { name = "beer", weight = 2.0, price = 0.6914 },  # price by the cards' recursion (brewhouse); weight its unit_t over grain's
   { name = "pottery", weight = 1.0, price = 0.00926 },  # price by the cards' recursion (potbank); weight its unit_t over grain's
   { name = "gas", price = 0.003883 },  # price by the cards' recursion (gasworks); weight today's (hand: no mass)
   { name = "chemicals", weight = 0.9, price = 2.101 },  # price by the cards' recursion (soap_boilers); weight its unit_t over grain's
@@ -47,12 +47,18 @@ goods = [
   { name = "care", price = 3.808 },  # price by the cards' recursion (care_homes); weight today's (hand: no mass)
 ]
 
-# farm: matter's "wheat at 1.5 t a hectare by plough and sickle" (18.1 kg a unit); 3.1885 hours a unit, 100.0 per cent on estimates or fallbacks; rent 2.7647 hours a unit
+# farm: the staple food, a basket of matter's foods by the diet (data/diet.toml; 25.77 kg a unit); 8.2597 hours a unit, 76.2 per cent on estimates or fallbacks; rent 5.5804 hours a unit
+#   wheat, rye, cereals from abroad, net: 28.2 per cent of the calories, 5.107 kg of nat:grain by "wheat at 1.5 t a hectare by plough and sickle", 0.8996 hours and rent 0.7801 hours
+#   barley, oats, pulses: 32.5 per cent of the calories, 5.876 kg of nat:grain by "wheat at 1.5 t a hectare by plough and sickle", 1.0351 hours and rent 0.8975 hours (estimated)
+#   potatoes: 3.6 per cent of the calories, 0.649 kg of nat:grain by "wheat at 1.5 t a hectare by plough and sickle", 0.1143 hours and rent 0.0991 hours (estimated)
+#   mutton: 6.4 per cent of the calories, 1.267 kg of nat:meat by "keep sheep (a sheep a year): its meat", 2.5832 hours and rent 1.6327 hours
+#   beef and veal, pork and ham, lard: 16.6 per cent of the calories, 3.275 kg of nat:meat by "keep a dairy cow (a year): its meat", 2.5234 hours and rent 1.5102 hours (estimated)
+#   milk, cheese and butter: 12.7 per cent of the calories, 9.595 kg of nat:milk by "keep a dairy cow (a year): its milk", 1.1040 hours and rent 0.6607 hours (estimated)
 # A from the game's 1750 (hand, measured): L/lam 10.74, f 0.5999, mult 1.169; alpha from matter's rent
 [[sector]]
 name = "farm"
-alpha = 0.4644
-A = 280.2
+alpha = 0.4032
+A = 93.53
 
 # pasture: matter's "keep sheep (a sheep a year): its wool" (10.9 kg a unit); 37.9803 hours a unit, 100.0 per cent on estimates or fallbacks; rent 8.7757 hours a unit
 # A from the game's 1750 (hand, measured): L/lam 5.247, f 0.4187, mult 1.158; alpha from matter's rent

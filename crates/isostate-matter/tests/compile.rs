@@ -142,3 +142,46 @@ fn the_world_is_what_the_compile_writes_now() {
             "data/worlds/matter/{name} is not what the compile writes now ({first}); recompile it from the repository's root:\n  cargo run --profile work -p isostate-matter --example compile -- --out data/worlds/matter");
     }
 }
+
+/// The staple food (data/diet.toml): each period's parts add up to its total and name a source that is there;
+/// each basket holds every food of its period once, in a part or left out; its rows are in the menu of 1750;
+/// and a unit's own food (bread grain) is counted at the unit's own Mcal a kilogram, so that a basket of bread
+/// grain alone would be today's 18.1 kg of wheat.
+#[test]
+fn the_diet_adds_up_and_each_basket_holds_every_food_once() {
+    let mx = matter();
+    let d = compile::read_diet(compile::DIET).unwrap();
+    for p in &d.period {
+        let sum: f64 = p.parts.iter().map(|f| f.kcal).sum();
+        assert!((sum - p.kcal).abs() < 0.05, "period {}: its parts add up to {sum}, not {}", p.key, p.kcal);
+        assert!(d.source.iter().any(|s| s.id == p.source), "period {}: no source {:?}", p.key, p.source);
+        for f in &p.parts {
+            assert!(f.status.is_none() || f.why.is_some(), "period {}, {}: estimated with no why", p.key, f.name);
+        }
+    }
+    for (key, b) in &d.basket {
+        let p = d.period(&b.period).unwrap();
+        for f in &p.parts {
+            let n = b.parts.iter().filter(|x| x.names.contains(&f.name)).count() + b.left.iter().filter(|x| x.name == f.name).count();
+            assert_eq!(n, 1, "basket {key}: {} is held {n} times", f.name);
+        }
+        for part in &b.parts {
+            let r = mx.row(&part.row).unwrap_or_else(|| panic!("basket {key}: no row {:?}", part.row));
+            assert!(mx.allowed_1750[r], "basket {key}: {:?} is not known in 1750", part.row);
+            assert!(mx.good(&part.good).is_some(), "basket {key}: no good {:?}", part.good);
+        }
+        for r in b.fold.values() {
+            assert!(mx.row(r).is_some(), "basket {key}: no row {r:?} to fold");
+        }
+        let bread = b.parts.iter().find(|x| x.names.iter().any(|n| n == "wheat")).unwrap();
+        assert_eq!(bread.mcal_kg, b.unit_mcal_kg, "basket {key}: the unit's own food at another Mcal a kilogram");
+        let shares: f64 = d.shares(b).unwrap().iter().map(|x| x.1).sum();
+        assert!((shares - 1.0).abs() < 1e-12);
+    }
+    let hand = compile::read_hand(&texts().hand).unwrap();
+    for (g, hg) in &hand.good {
+        if let Some(k) = &hg.diet {
+            assert!(d.basket.contains_key(k), "[good.{g}] names basket {k:?}, which data/diet.toml has not");
+        }
+    }
+}

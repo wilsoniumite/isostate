@@ -1,0 +1,266 @@
+# The staple food (docs/designs/matter-compile.md, "Food"; data/hand.toml, [good.grain]): what the people of
+# Britain ate, by period, as calories a head a day by food, and the basket of matter's foods that the compile
+# costs a unit of the game's grain as. Read by src/compile.rs.
+#
+# Why the diet and not bread grain: the game's grain is the island's staple food in every rule of the core (a
+# ration is a ration of food, famine a want of food, farms make it), so a unit of it costs the hours and the
+# land of what people ate, not of wheat alone.
+#
+# Why calories and not food spending: a unit of grain is a quantity eaten (a head eats 1.0 a month at the
+# subsistence of data/content.toml), and the card must carry the hours and land of that quantity. Weights by
+# spending would weigh each food by the prices of its day, which are what the compile is to produce, not take;
+# meat, at 11 per cent of a working family's calories and 29 per cent of its food money in the 1890s (Oddy,
+# below), shows how far the two part.
+#
+# Every number has a source opened on 15 December 2026, named by `source` (an id of a [[source]] below) with
+# the table or page it was read from in `at`, or is marked status = "estimated" with `why`. Nothing here was
+# taken from memory. The choices (which period the compile reads, which row stands for each food) were made
+# before the first compile with them, and the reasons are written beside them.
+
+# ------------------------------------------------------------------------------------------ sources
+
+[[source]]
+id = "harris-floud-hong-2015"
+author = "Bernard Harris, Roderick Floud and Sok Chul Hong"
+title = "How many calories? Food availability in England and Wales in the eighteenth and nineteenth centuries"
+year = "2015"
+place = "Research in Economic History 31 (Emerald); the authors' accepted version at the University of Strathclyde's repository. Facts only are taken, with the table named: Emerald does not allow the text to be copied"
+url = "https://strathprints.strath.ac.uk/50435/"
+read = "2026-12-15"
+
+[[source]]
+id = "oddy-1970"
+author = "Derek J. Oddy"
+title = "Working-class diets in late nineteenth-century Britain"
+year = "1970"
+place = "Economic History Review 23 (2); read in its Spanish translation, 'La dieta de las clases trabajadoras a finales del siglo XIX en Gran Bretana', Historia Contemporanea 48 (2014), pp. 71-90, open access at the University of the Basque Country's journals: 151 family budgets of six enquiries, 1887 to 1901"
+url = "https://ojs.ehu.eus/index.php/HC/article/view/12825"
+read = "2026-12-15"
+
+[[source]]
+id = "nfs-1965"
+author = "National Food Survey Committee, Ministry of Agriculture, Fisheries and Food"
+title = "Household Food Consumption and Expenditure: 1965"
+year = "1967"
+place = "London: HMSO; Open Government Licence, scanned at GOV.UK (Domestic_Food_Consumption_and_Expenditure_1965.pdf): food eaten at home in Great Britain, every class of household"
+url = "https://assets.publishing.service.gov.uk/media/5a757d4540f0b6397f35ed27/Domestic_Food_Consumption_and_Expenditure_1965.pdf"
+read = "2026-12-15"
+
+# ------------------------------------------------------------------------------------------ the diet by period
+#
+# Each period: who ate it, the calories a head a day in all (`kcal`), and its parts, each a food or a group of
+# foods with its calories a head a day and the group it is drawn in on the chart (`group`: bread grains, other
+# cereals and pulses, potatoes, meat, dairy, fats, sugar, the rest). A period's parts add up to its total.
+#
+# 1700 to 1850 are Floud, Fogel, Harris and Hong's Estimate A (The Changing Body, 2011) as corrected by Harris,
+# Floud and Hong in 2015: the food of England and Wales available for eating, a head of every age, at home and
+# from abroad. It is the middle of the estimates their Appendix 1 sets side by side: for meat and dairy in 1750
+# it gives 786 kcal, Allen 841, Kelly and O Grada 753 to 758, and Broadberry and others 319, the one far lower.
+# These are national averages, not a labourer's: a working family ate more bread and less meat than the gentry
+# (Oddy's families of the 1890s, below, against Floud's nation of 1909/13). The game's grain is what every
+# household on the island eats, so the national average is the one it stands for.
+#
+# The net trade in cereals (Table 16) is counted in bread grains: estimated, since the source gives it as cereals
+# and pulses in one, and the grain trade of England was chiefly in wheat. "The rest" is the drink and fruit of
+# Table 16 and what is left when the source's other parts are taken from its total of "calories from all other
+# sources" (Table 2): 45 to 47 kcal in every year, an allowance for vegetables, fish and the like, never split.
+
+[[period]]
+key = "1700"
+who = "England and Wales, every head, food available for eating"
+kcal = 2228.63
+source = "harris-floud-hong-2015"
+at = "Table 2 (p. 11), corrected Estimate A: total 2,228.63"
+parts = [
+  { name = "wheat", group = "bread grains", kcal = 502.43, at = "Table 13 (p. 34), row 1" },
+  { name = "rye", group = "bread grains", kcal = 250.76, at = "Table 13, row 2" },
+  { name = "cereals from abroad, net", group = "bread grains", kcal = -13.0, at = "Table 16 (p. 40), Floud et al., cereals and pulses" },
+  { name = "barley", group = "other cereals and pulses", kcal = 598.22, at = "Table 13, row 3" },
+  { name = "oats", group = "other cereals and pulses", kcal = 122.19, at = "Table 13, row 4" },
+  { name = "pulses", group = "other cereals and pulses", kcal = 92.77, at = "Table 2's other cereals and pulses (1,063.94) less Table 13's rye, barley and oats" },
+  { name = "potatoes", group = "potatoes", kcal = 52.57, at = "Table 10 (p. 25)" },
+  { name = "beef and veal", group = "meat", kcal = 137.97, at = "Table 14 (p. 36), col. 7" },
+  { name = "mutton", group = "meat", kcal = 75.86, at = "Table 14, col. 7" },
+  { name = "pork and ham", group = "meat", kcal = 61.42, at = "Table 14, col. 7" },
+  { name = "lard", group = "meat", kcal = 21.99, at = "Table 14, col. 7" },
+  { name = "other meat", group = "meat", kcal = 9.65, at = "Table 14, col. 7, others" },
+  { name = "milk, cheese and butter", group = "dairy", kcal = 230.75, at = "Table 14, col. 7, all dairy" },
+  { name = "sugar", group = "sugar", kcal = 28.0, at = "Table 16" },
+  { name = "wine and spirits", group = "the rest", kcal = 12.0, at = "Table 16" },
+  { name = "the rest", group = "the rest", kcal = 45.05, at = "Table 2's other sources (662.26) less Table 14's meat and dairy, Table 10's potatoes and Table 16's imports" },
+]
+
+[[period]]
+key = "1750"
+who = "England and Wales, every head, food available for eating"
+kcal = 2327.16
+source = "harris-floud-hong-2015"
+at = "Table 2 (p. 11), corrected Estimate A: total 2,327.16"
+parts = [
+  { name = "wheat", group = "bread grains", kcal = 657.28, at = "Table 13 (p. 34), row 1" },
+  { name = "rye", group = "bread grains", kcal = 131.15, at = "Table 13, row 2" },
+  { name = "cereals from abroad, net", group = "bread grains", kcal = -168.0, at = "Table 16 (p. 40), Floud et al., cereals and pulses (England sold corn abroad)" },
+  { name = "barley", group = "other cereals and pulses", kcal = 421.05, at = "Table 13, row 3" },
+  { name = "oats", group = "other cereals and pulses", kcal = 204.98, at = "Table 13, row 4" },
+  { name = "pulses", group = "other cereals and pulses", kcal = 87.85, at = "Table 2's other cereals and pulses (845.03) less Table 13's rye, barley and oats" },
+  { name = "potatoes", group = "potatoes", kcal = 78.86, at = "Table 10 (p. 25)" },
+  { name = "beef and veal", group = "meat", kcal = 166.57, at = "Table 14 (p. 36), col. 8" },
+  { name = "mutton", group = "meat", kcal = 141.53, at = "Table 14, col. 8" },
+  { name = "pork and ham", group = "meat", kcal = 146.65, at = "Table 14, col. 8" },
+  { name = "lard", group = "meat", kcal = 52.50, at = "Table 14, col. 8" },
+  { name = "milk, cheese and butter", group = "dairy", kcal = 278.58, at = "Table 14, col. 8, all dairy" },
+  { name = "sugar", group = "sugar", kcal = 72.0, at = "Table 16" },
+  { name = "wine and spirits", group = "the rest", kcal = 11.0, at = "Table 16" },
+  { name = "the rest", group = "the rest", kcal = 45.15, at = "Table 2's other sources (824.84) less Table 14's meat and dairy, Table 10's potatoes and Table 16's imports" },
+]
+
+[[period]]
+key = "1800"
+who = "England and Wales, every head, food available for eating"
+kcal = 2472.12
+source = "harris-floud-hong-2015"
+at = "Table 2 (p. 11), Estimate A: total 2,472.12"
+parts = [
+  { name = "wheat", group = "bread grains", kcal = 732.04, at = "Table 13 (p. 34), row 1" },
+  { name = "rye", group = "bread grains", kcal = 76.31, at = "Table 13, row 2" },
+  { name = "cereals from abroad, net", group = "bread grains", kcal = 86.0, at = "Table 16 (p. 40), Floud et al., cereals and pulses" },
+  { name = "barley", group = "other cereals and pulses", kcal = 314.98, at = "Table 13, row 3" },
+  { name = "oats", group = "other cereals and pulses", kcal = 172.02, at = "Table 13, row 4" },
+  { name = "pulses", group = "other cereals and pulses", kcal = 70.77, at = "Table 2's other cereals and pulses (634.08) less Table 13's rye, barley and oats" },
+  { name = "potatoes", group = "potatoes", kcal = 153.98, at = "Table 10 (p. 25)" },
+  { name = "beef and veal", group = "meat", kcal = 143.32, at = "Table 14 (p. 36), col. 9" },
+  { name = "mutton", group = "meat", kcal = 137.90, at = "Table 14, col. 9" },
+  { name = "pork and ham", group = "meat", kcal = 128.37, at = "Table 14, col. 9" },
+  { name = "lard", group = "meat", kcal = 45.70, at = "Table 14, col. 9" },
+  { name = "milk, cheese and butter", group = "dairy", kcal = 235.84, at = "Table 14, col. 9, all dairy" },
+  { name = "dairy from abroad", group = "dairy", kcal = 16.0, at = "Table 16" },
+  { name = "sugar", group = "sugar", kcal = 95.0, at = "Table 16" },
+  { name = "wine and spirits", group = "the rest", kcal = 17.0, at = "Table 16" },
+  { name = "the rest", group = "the rest", kcal = 46.89, at = "Table 2's other sources (1,106.00) less Table 14's meat and dairy, Table 10's potatoes and Table 16's imports" },
+]
+
+[[period]]
+key = "1850"
+who = "England and Wales, every head, food available for eating"
+kcal = 2504.08
+source = "harris-floud-hong-2015"
+at = "Table 2 (p. 11), Estimate A: total 2,504.08"
+parts = [
+  { name = "wheat", group = "bread grains", kcal = 706.28, at = "Table 13 (p. 34), row 1" },
+  { name = "rye", group = "bread grains", kcal = 14.09, at = "Table 13, row 2" },
+  { name = "cereals from abroad, net", group = "bread grains", kcal = 366.0, at = "Table 16 (p. 40), Floud et al., cereals and pulses" },
+  { name = "barley", group = "other cereals and pulses", kcal = 227.49, at = "Table 13, row 3" },
+  { name = "oats", group = "other cereals and pulses", kcal = 101.14, at = "Table 13, row 4" },
+  { name = "pulses", group = "other cereals and pulses", kcal = 32.50, at = "Table 2's other cereals and pulses (375.22) less Table 13's rye, barley and oats" },
+  { name = "potatoes", group = "potatoes", kcal = 255.34, at = "Table 10 (p. 25)" },
+  { name = "beef and veal", group = "meat", kcal = 121.38, at = "Table 14 (p. 36), col. 10" },
+  { name = "mutton", group = "meat", kcal = 105.32, at = "Table 14, col. 10" },
+  { name = "pork and ham", group = "meat", kcal = 89.08, at = "Table 14, col. 10" },
+  { name = "lard", group = "meat", kcal = 31.89, at = "Table 14, col. 10" },
+  { name = "meat from abroad", group = "meat", kcal = 12.0, at = "Table 16" },
+  { name = "milk, cheese and butter", group = "dairy", kcal = 219.33, at = "Table 14, col. 10, all dairy" },
+  { name = "dairy from abroad", group = "dairy", kcal = 20.0, at = "Table 16" },
+  { name = "sugar", group = "sugar", kcal = 136.0, at = "Table 16" },
+  { name = "fruit and nuts", group = "the rest", kcal = 9.0, at = "Table 16" },
+  { name = "wine and spirits", group = "the rest", kcal = 12.0, at = "Table 16" },
+  { name = "the rest", group = "the rest", kcal = 45.24, at = "Table 2's other sources (1,422.58) less Table 14's meat and dairy, Table 10's potatoes and Table 16's imports" },
+]
+
+# The working family of the 1890s: Oddy's mean of six enquiries, 1887 to 1901 (151 budgets; Rowntree's
+# working-class families only), food a head of the family. Oddy gives the energy in all (2,077 kcal), the share
+# of bread, flour and potatoes together (61 per cent) and of meat (11); the other parts are his weekly
+# quantities a head (Tabla 1) turned into calories here at stated values, so they are estimated: potatoes 0.77
+# kcal a gram, sugar 3.94, milk 0.65 (matter's own, src/living.rs), fats 7.4 (butter and margarine; lard and
+# dripping would be more), other cereals (oatmeal and rice) 3.6. "The rest" is what is left: cheese, eggs, fish,
+# vegetables, jam and the like.
+[[period]]
+key = "1890s"
+who = "working-class families in Britain, food a head of the family"
+kcal = 2077.0
+source = "oddy-1970"
+at = "Tabla 2 (p. 81), the mean: 2,077 kcal a head a day"
+parts = [
+  { name = "bread and flour", group = "bread grains", kcal = 1187.17, at = "p. 86: bread, flour and potatoes 61 per cent of the energy (1,266.97), less the potatoes", status = "estimated", why = "the 61 per cent is Oddy's; the potatoes taken from it are this file's reckoning of his quantity" },
+  { name = "potatoes", group = "potatoes", kcal = 79.80, at = "Tabla 1 (p. 79), the mean: 1.6 lb a week", status = "estimated", why = "at 0.77 kcal a gram of potato" },
+  { name = "oatmeal and rice", group = "other cereals and pulses", kcal = 40.82, at = "Tabla 1, the mean: cereals 2.8 oz a week", status = "estimated", why = "at 3.6 kcal a gram" },
+  { name = "meat", group = "meat", kcal = 228.47, at = "p. 86: meat 11 per cent of the energy" },
+  { name = "milk", group = "dairy", kcal = 73.87, at = "Tabla 1, the mean: 1.4 pints a week", status = "estimated", why = "at 0.65 kcal a gram" },
+  { name = "fats", group = "fats", kcal = 146.90, at = "Tabla 1, the mean: fats 4.9 oz a week", status = "estimated", why = "at 7.4 kcal a gram, butter's and margarine's" },
+  { name = "sugar", group = "sugar", kcal = 223.40, at = "Tabla 1, the mean: sugar 14 oz a week", status = "estimated", why = "at 3.94 kcal a gram" },
+  { name = "the rest", group = "the rest", kcal = 96.57, at = "the total less the parts above", status = "estimated", why = "a remainder" },
+]
+
+# The nation of 1909/13, from Harris, Floud and Hong's Appendix 1 (Floud et al. 2011, with Meredith and Oxley
+# 2014), which gives three groups only: cereals, pulses and vegetables (potatoes among them); meat and dairy;
+# other foods. Drawn on the chart in those three, as groups of their own.
+[[period]]
+key = "1909/13"
+who = "England and Wales, every head, food available for eating"
+kcal = 2977.0
+source = "harris-floud-hong-2015"
+at = "Appendix 1 (p. 85), Floud et al. 2011 / Meredith and Oxley 2014, 1909-13: total 2,977"
+parts = [
+  { name = "cereals, pulses and vegetables", group = "cereals, pulses and vegetables", kcal = 1256.0, at = "Appendix 1, total cereals, pulses and vegetables (425 at home, 832 from abroad)" },
+  { name = "meat and dairy", group = "meat and dairy", kcal = 1039.0, at = "Appendix 1, total meat and dairy products (611 at home, 428 from abroad)" },
+  { name = "other foods", group = "the rest", kcal = 682.0, at = "Appendix 1, other foods (681, written so; 682 makes its total, 2,977)" },
+]
+
+# Food eaten at home in Great Britain in 1965, every class of household (paragraph 38 of the report, p. 28).
+# The paragraph gives five foods' shares; milk, cheese, fats, eggs, fish, fruit and vegetables are not split in
+# it, and the report's own table of them (its Appendix C) was not found in the scan read.
+[[period]]
+key = "1965"
+who = "households in Great Britain, food eaten at home, a person"
+kcal = 2590.0
+source = "nfs-1965"
+at = "paragraph 38 (p. 28): 2,590 kcal a person a day"
+parts = [
+  { name = "bread", group = "bread grains", kcal = 411.81, at = "paragraph 38: bread 15.9 per cent" },
+  { name = "other cereal products", group = "other cereals and pulses", kcal = 398.86, at = "paragraph 38: cereal products other than bread 15.4 per cent" },
+  { name = "potatoes", group = "potatoes", kcal = 155.40, at = "paragraph 38: potatoes 'about 6 per cent'" },
+  { name = "meat and meat products", group = "meat", kcal = 398.86, at = "paragraph 38: 15.4 per cent" },
+  { name = "sugar and preserves", group = "sugar", kcal = 310.80, at = "paragraph 38: 12.0 per cent" },
+  { name = "milk, cheese, fats, eggs, fish, fruit, vegetables and the rest", group = "the rest", kcal = 914.27, at = "the total less the parts above: 35.3 per cent, not split by the paragraph" },
+]
+
+# ------------------------------------------------------------------------------------------ the basket
+#
+# The basket the compile costs a unit of the game's grain as. One basket, of 1750, and not one that moves with
+# the period, because:
+#   - the compile reads all of matter at 1750 (each row's hours as done by hand about 1750), and every other card
+#     of the world is 1750's; the core moves each card on from there by its own rules (skill, ideas, tasks);
+#   - the core's grain is one good with one land card. What changes after 1750 is partly the diet (the potato
+#     rising, bread falling as a share, meat and dairy with income), which is demand, and a card that moved with
+#     it would put a change of what people buy into what a farm can make. A moving basket would be the content's
+#     era table (a farm card by period), which no key of today's can hold; the later periods go to the sidecar.
+#
+# A unit of the game's grain is a month's food of a head at subsistence: 18.1 kg of wheat (data/content.toml),
+# which eaten as bread is 18.1 x 3.4 x 0.8 = 49.2 Mcal (matter's mill-and-bake row: 3.4 Mcal a kg of wheat,
+# four fifths of it flour; src/living.rs, write_food). The basket is 49.2 Mcal of the period's diet, each part
+# turned into kilograms of matter's food at matter's own Mcal a kilogram, and costed by the row named.
+#
+# The island makes its own food: sugar (cane from the West Indies), wine and spirits, and the rest (unsplit, an
+# allowance) are left out, and the basket is the island's own foods at their shares among themselves. So is the
+# net trade in cereals, which in 1750 was England's corn sold abroad: it is a part of bread grains here, and
+# leaves the island's bread grains at what England kept.
+[basket.staple]
+period = "1750"
+unit_mcal_kg = 2.72
+unit_why = "a unit is 18.1 kg of wheat eaten as bread: matter's 3.4 Mcal a kg at 0.8 extraction (src/living.rs, write_food)"
+left = [
+  { name = "sugar", why = "cane sugar from abroad; matter has no row for sugar" },
+  { name = "wine and spirits", why = "from abroad" },
+  { name = "the rest", why = "an allowance the source never splits (vegetables, fish and the like); matter has no row for it" },
+]
+# hay for the animals' rows: matter's cheapest at 1750 is 12 t a hectare, since its hay has no yield limit
+# before the science of plant nutrition as its wheat has (a fault of matter's content, listed). The row named is
+# the nearer of matter's above data/draught.toml's meadow (2.5 t a hectare, estimated there).
+fold = { "nat:grass" = "hay at 3 t a hectare by plough and sickle" }
+parts = [
+  { names = ["wheat", "rye", "cereals from abroad, net"], good = "nat:grain", mcal_kg = 2.72, row = "wheat at 1.5 t a hectare by plough and sickle", why = "bread grains as matter's wheat, the farm sector's own row" },
+  { names = ["barley", "oats", "pulses"], good = "nat:grain", mcal_kg = 2.72, row = "wheat at 1.5 t a hectare by plough and sickle", status = "estimated", why = "matter has no barley, oats or pulses: grown as its wheat, calorie for calorie, as data/draught.toml grows the horse's oats" },
+  { names = ["potatoes"], good = "nat:grain", mcal_kg = 2.72, row = "wheat at 1.5 t a hectare by plough and sickle", status = "estimated", why = "matter has no potato: grown as its wheat, calorie for calorie" },
+  { names = ["mutton"], good = "nat:meat", mcal_kg = 2.5, row = "keep sheep (a sheep a year): its meat", why = "the sheep's split row for its meat; matter's 2.5 Mcal a kg of meat (write_food)" },
+  { names = ["beef and veal", "pork and ham", "lard"], good = "nat:meat", mcal_kg = 2.5, row = "keep a dairy cow (a year): its meat", status = "estimated", why = "beef from the dairy cow's split row; matter has no pig, so pork and lard stand in as the cow's meat, calorie for calorie" },
+  { names = ["milk, cheese and butter"], good = "nat:milk", mcal_kg = 0.65, row = "keep a dairy cow (a year): its milk", status = "estimated", why = "cheese and butter counted as the calories of milk; matter's 0.65 Mcal a kg (write_food)" },
+]

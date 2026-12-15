@@ -54,7 +54,8 @@ decay_classes = ["grain and beer: spoil", "fibre, timber and paper: rot slowly",
 
 [good.grain]
 counterpart = "nat:grain"
-why = "matter's wheat, its field work alone: the game's grain is all food, matter's is bread grain (the first content mend)"
+diet = "staple"
+why = "the island's staple food: a unit is a month's food of a head, costed on the farm sector as data/diet.toml's basket of 1750 (bread grains, oats, barley, pulses and potatoes as matter's wheat, mutton, beef, pork and dairy by the sheep's and the cow's rows), since the game's grain is all food in every rule of the core; as an input or an output of a row, matter's wheat counts as grain kilogram for kilogram. Mended 15 December 2026 (switch-food): it was matter's wheat, its field work alone"
 
 [good.wool]
 counterpart = "mat:wool"
@@ -384,7 +385,7 @@ keep = "care as a need met is not matter (the map)"
 
 [sector.farm]
 row = "wheat at 1.5 t a hectare by plough and sickle"
-why = "wheat by plough and sickle at 1.5 t a hectare, the field work of 1750's England"
+why = "wheat by plough and sickle at 1.5 t a hectare, the field work of 1750's England; since grain is a diet ([good.grain]), this row is the basket's cereal part, and the farm's card is the whole basket's"
 
 [sector.pasture]
 row = "keep sheep (a sheep a year): its wool"
