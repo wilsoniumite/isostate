@@ -2075,3 +2075,25 @@ So the land's model 3 (`GlobeParams::shorten`) lays the mended arcs and the fold
 - **The fold's volume**, not its width: a share of 0.14 of the riding plate's motion gives the margins three quarters of the belts' thickening on a planet whose margins advance over their trenches 85 per cent of the time.
 - **The arcs' rock against their mend**: `rock.arc_km` read again against Earth's arcs, and the lowland measured again with the arcs where the volcanoes stand.
 - **Land over 3 km** stays at a half of Earth's or less in every arm.
+
+## The gate's eight chosen again (15 December 2026)
+
+Since the lowland became the game's land, five of the gate's eight areas no longer had what `GATE_AREAS` names them for ("The gate's eight on the new land", above). They are chosen again here on the lowland's planets, by the same words, from planets 1 to 11 and 13 to 40 as they come and 1 to 6 at a radius of 220 km (`examples/globe_areas`; the scans of 1 to 25 are the lowland's landing's, 25 to 40 this one's). The fold of the section above stays off, so this is the land the game has.
+
+| what it is for | was | is | what the new one has |
+|---|---|---|---|
+| temperate and wet, a long coast, a great river coming in | 6 (dry 66 %, temperate 16, rain 393 mm, coast 209 cells, river 24 m³/s) | 11, 27° N 26° E | temperate 30 %, rain 660 mm, coast 466 cells, a river of 163 m³/s coming in, the largest of the 39 |
+| dry, with coal and ore | 7 | 7, kept | dry 67 %, coal 216 cells, ore 1,070; it is the game's first planet |
+| tropical | 22 (tropical 23 %) | 33, 27° N 92° E | tropical 38 %, the most of the planets as they come |
+| cold winters, rich ground | 11 (cold winters 11 %, fertility 0.56) | 5, 27° N 116° E | cold winters 18 %, mean fertility 0.50, corn land 0.78 of an island's |
+| ice in sight (radius 220 km) | 12 (no ice) | 4 at radius 220, 40° S 172° E | ice on 0.32 % of the land, tundra 15 %, cold winters 32 %; the only one of 1 to 6 at that size with ice |
+| a long coast, rivers coming in, rich ground | 21 (coast 154 cells, a river of 4 m³/s, fertility 0.27) | 3, 31° N 5° W | coast 575 cells, the longest of the 39, 223 rivers coming in, fertility 0.50 |
+| mostly inland, the most coal | 13 (land 51 % of the map, coal 178 cells) | 17, 27° N 114° W | land 77 % of the map, coal 1,149 cells, the most |
+| poor ground, high and bare, next to no coal | 23 (mountains 2 %, highest 1,385 m, coal 31 cells) | 39, 25° S 171° E | coal 6 cells, mountains 16 % and hills 61 %, corn land 0.48 of an island's, fertility 0.36 |
+
+- **11 moves to the great river** because it has one: 163 m³/s coming in, where the next is 87. Its cold winters were the most of the old eight but few (11 per cent); 5 has more, on ground nearly as rich.
+- **The tropical area** could have been planet 6 at radius 220 (41 per cent), but a second knob would take a second planet of another size through the gate for one point of difference; 33 is the most tropical as it comes.
+- **Poor, high and bare** has no perfect answer on the lowland: no area as it comes is both high and coal-less. Planet 21 is the highest and barest (mountains 35 per cent, tundra 9, top 4,648 m, the poorest ground) but holds 357 coal cells, and would industrialise; 39 has next to no coal and the roughest ground of the rest (three quarters mountains and hills) and poor corn land, so it keeps what the area is in the gate for, a land that has little to industrialise with. Its highest point is 2,102 m, so "high" is the weakest of its words.
+- The ice area's planet is made at radius 220 km, as planet 12's was, so the gate still takes a knob through.
+
+The gate makes the five new planets and the new radius-220 planet once, in its own folder (about two minutes each). The golden hashes do not move: they are taken on planet 7, which keeps its place. The picture is `.claude/night/shots/go/globe-mountains-2/boards/gate-eight.png`, each area's small map as the start page draws it, old beside new.
