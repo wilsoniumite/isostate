@@ -248,6 +248,24 @@ impl Stack {
         }
         best
     }
+
+    /// The first layer holding any of a rich that `within` reads, from the
+    /// same depth and reach: the depth of its top, m (`depth_m` where it is
+    /// the layer at that depth), and whether it is that layer. None where no
+    /// layer within reach holds any (prospecting's stage 1,
+    /// docs/designs/prospecting.md).
+    pub fn first(&self, depth_m: f32, r: Rich, reach_m: f32) -> Option<(f32, bool)> {
+        let k0 = self.at(depth_m)?;
+        for k in k0..self.len {
+            if self.top[k] >= depth_m + reach_m {
+                break;
+            }
+            if self.layer[k].holds(r) > 0 {
+                return Some((self.top[k].max(depth_m), k == k0));
+            }
+        }
+        None
+    }
 }
 
 /// Stage 3's columns read smoothly: each layer of the nearest column has its

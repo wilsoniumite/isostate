@@ -422,15 +422,17 @@ longest program, `tests/edits.rs`), with every test passing in both.
 The files of `tests/` are gathered into one program, `tests/all.rs`, in which
 each file is a module under its own name: the test that was `money`'s
 `the_issue_is_never_below_nothing` is `money::the_issue_is_never_below_nothing`,
-and one file alone is `cargo test -p isostate-core --test all money::`. Four
+and one file alone is `cargo test -p isostate-core --test all money::`. Five
 stay programs of their own, each for a reason the crate's `Cargo.toml` gives:
 `golden_game` (the gate, its re-anchoring and the Mac and Linux workflow name
 it, and the gate takes the hashes again only when it alone failed),
-`globeland` and `planet_hand` (each sets, for its whole program, where planets
-are kept), and `lists` (the gate's quick path names it). A new file of tests
-is named in `tests/all.rs` as `mod name;`, in its place in the order: the crate
-has `autotests = false`, so a file named nowhere would never run, and
-`every_file_of_tests_is_run` fails until it is named. `tests/all.rs` puts a
+`globeland`, `planet_hand` and `prospect` (each sets, for its whole program,
+where planets are kept), and `lists` (the gate's quick path names it). A new
+file of tests is named in `tests/all.rs` as `mod name;`, in its place in the
+order, or, if it sets something for its whole program (where planets are
+kept, a variable of the environment, its heap), as a program of its own in
+`Cargo.toml`: the crate has `autotests = false`, so a file named nowhere would
+never run, and `every_file_of_tests_is_run` fails until it is named. `tests/all.rs` puts a
 heap under each thread (`heaps.rs`), as the core's command does: a test runs
 on each processor at once in the one program, and on the process's one heap
 they would queue for their memory, which made the whole set take more than

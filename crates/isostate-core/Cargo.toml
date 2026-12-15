@@ -17,9 +17,10 @@ name = "isostate-core"
 path = "src/main.rs"
 
 # The tests: one program for nearly every file of tests/, each a module of tests/all.rs, so that a
-# build of the tests links five programs where it linked ninety-nine, each with the whole core in it
-# (docs/rules/README.md, "Running the tests"). A file of tests/ named neither there nor here is run by
-# nothing, which tests/all.rs's every_file_of_tests_is_run catches.
+# build of the tests links six programs where it linked one for each file (ninety-nine on 15 December
+# 2026), each with the whole core in it (docs/rules/README.md, "Running the tests"). A file of tests/
+# named neither there nor here is run by nothing, which tests/all.rs's every_file_of_tests_is_run
+# catches.
 [[test]]
 name = "all"
 path = "tests/all.rs"
@@ -31,9 +32,9 @@ path = "tests/all.rs"
 name = "golden_game"
 path = "tests/golden_game.rs"
 
-# These two set where the program keeps its planets (globeland::set_cache_dir, for the whole
-# process), and planet_hand holds a planet of about a gigabyte in hand: among the others they would
-# move where every other test's planets are read and kept.
+# These three set where the program keeps its planets (globeland::set_cache_dir, for the whole
+# process, each to a folder of its own), and planet_hand holds a planet of about a gigabyte in hand:
+# among the others they would move where every other test's planets are read and kept.
 [[test]]
 name = "globeland"
 path = "tests/globeland.rs"
@@ -41,6 +42,10 @@ path = "tests/globeland.rs"
 [[test]]
 name = "planet_hand"
 path = "tests/planet_hand.rs"
+
+[[test]]
+name = "prospect"
+path = "tests/prospect.rs"
 
 # Run by name by the gate's quick path for a branch of docs alone (--test lists).
 [[test]]
