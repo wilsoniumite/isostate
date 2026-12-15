@@ -14,11 +14,12 @@ use isostate_core::ladder::{self, Known};
 use isostate_core::sim::{self, Sim};
 use isostate_core::*;
 
-/// The rungs' 29 ideas of their own (their first rungs ride on each use's
-/// own idea, laid by `tree.causes`).
-const RUNG_IDEAS: [&str; 29] = [
+/// The rungs' 31 ideas of their own (their first rungs ride on each use's
+/// own idea, laid by `tree.causes`; the pit's two machines' first ideas are
+/// rung ideas too, docs/designs/pit-machines.md, laid only with the switch).
+const RUNG_IDEAS: [&str; 31] = [
     "unit_drive", "fork_lift", "thyristor_drive", "tractor_tyres", "three_point_hitch", "four_wheel_drive", "satellite_steering", "face_conveyor", "power_loader", "powered_supports",
-    "self_propelled_combine", "corn_head", "rotary_combine", "punched_cards", "electric_typewriter", "desk_computer", "web", "rented_computing", "reasoning_models", "lean_line", "cnc",
+    "pit_haulage", "pit_minding", "self_propelled_combine", "corn_head", "rotary_combine", "punched_cards", "electric_typewriter", "desk_computer", "web", "rented_computing", "reasoning_models", "lean_line", "cnc",
     "flexible_cell", "cheaper_robot", "cobot", "pneumatic_tyre", "diesel_lorry", "articulated_lorry", "container", "routed_lorry",
 ];
 
@@ -89,14 +90,14 @@ fn on_the_rungs_are_laid_with_their_parents_and_every_use_has_its_ladder() {
     // a rung the page names no parent for waits on its own machine's idea
     assert_eq!(needs("container"), ["motor_vehicle"]);
     // every use's ladder: its first rung its own idea, its last the page's top
-    let top = [("hoist", 1.0), ("electric_drive", 3.2), ("tractor", 4.6), ("cutter", 2.4), ("combine", 5.0), ("office_machines", 1.7), ("office_computing", 70.0), ("models", 30.0), ("moving_line", 2.7), ("automatic_machine", 5.0), ("robot", 8.0), ("lights_out_line", 1.0), ("lorry", 19.0)];
+    let top = [("hoist", 1.0), ("electric_drive", 3.2), ("tractor", 4.6), ("cutter", 2.88), ("combine", 5.0), ("office_machines", 1.7), ("office_computing", 70.0), ("models", 30.0), ("moving_line", 2.7), ("automatic_machine", 5.0), ("robot", 8.0), ("lights_out_line", 1.0), ("lorry", 19.0), ("pit_haulage", 1.0), ("pit_minding", 1.0)];
     for (name, last) in top {
         let us = &C.tasks.uses[use_of(&C, name)];
         assert_eq!(us.rungs.first().map(|r| r.known), us.idea.map(Known::Idea), "{name}'s first rung is not its idea");
         assert_eq!(us.rungs.last().map(|r| r.ceiling), Some(last), "{name}");
         assert!(us.rungs.iter().all(|r| matches!(r.known, Known::Idea(_)) && !r.source.is_empty()), "{name}: a rung with no idea or no source");
     }
-    assert_eq!(C.tasks.uses.iter().map(|u| u.rungs.len()).sum::<usize>(), 42);
+    assert_eq!(C.tasks.uses.iter().map(|u| u.rungs.len()).sum::<usize>(), 44);
     // the rungs are sought as their machines are: the tending machines' only with tending on
     let P = params(true, true);
     assert!(tasks::idea_sought(&C, &P, idea(&C, "pneumatic_tyre")));
