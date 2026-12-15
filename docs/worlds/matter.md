@@ -131,3 +131,117 @@ The fault I expect most is not a failure but a world that does not move:
 if goods are so cheap that the ideas' savings are worth little, the
 inventions the game finds by profit may come late or not at all, and the
 chained wage may stay near 1 to 1900.
+
+## What was run
+
+Run on 15 December 2026, the gate's eight areas, six families, both starts,
+to 2050, after the prediction above was committed: (a) the game, (d) this
+world (`--params data/worlds/matter/params.toml`). All 32 runs played to
+2050; none failed. The game itself is unchanged: its sweeps on both starts
+read every one of their 1,284 and 1,279 facts as before, and the colony's
+check meets 12 of its 24 as before.
+
+**The twelve facts** (means of the eight areas; settled, then landfall):
+
+| fact | (a) settled | (d) settled | (a) landfall | (d) landfall |
+|---|---|---|---|---|
+| people, 1800 | 154,994 | 218,763 | 59,925 | 82,686 |
+| people, 1850 | 226,185 | 237,331 | 223,377 | 292,560 |
+| people, 1900 | 413,208 | 222,146 | 583,130 | 700,988 |
+| chained real wage, 1850 over 1750 | 2.99 | 2.61 | 1.24 | 0.40 |
+| the same, 1900 | 5.63 | 4.11 | 2.88 | 1.24 |
+| towns, 1900 | 10.4 | 20.2 | 11.8 | 31.8 |
+| townsfolk's share, 1900 | 0.433 | 0.294 | 0.405 | 0.308 |
+| railway, 1900, km | 1,224 | 0 | 1,116 | 312 |
+| first railway | 1838 | 2021 (7 of 8; one none) | 1848 | 1860 (3 of 8) |
+| work's share of income, 1850 | 0.642 | 0.667 | 0.611 | 0.550 |
+| the same, 1900 | 0.657 | 0.650 | 0.594 | 0.505 |
+| land's share of income, 1900 | 0.162 | 0.122 | 0.163 | 0.132 |
+
+The settled island's people fall from 1850 on, to 186,000 in 1950 and
+85,000 in 2050 (the game: 713,000 and 572,000); landfall's grow as the
+game's do. The written check meets 9 of 29 bands settled and 6 of 25 from
+landfall.
+
+**Hands by group** (share of employment in December, mean of the areas;
+settled, then landfall; "carriage and the rest" is everyone neither on the
+land, in the pits, in a works nor in services, offices and care):
+
+| year | land | pits | works | services | carriage and the rest |
+|---|---|---|---|---|---|
+| 1750 (a) | 0.55, 0.43 | 0.05, 0.09 | 0.20, 0.17 | 0.11, 0.19 | 0.09, 0.12 |
+| 1750 (d) | 0.31, 0.21 | 0.05, 0.10 | 0.24, 0.19 | 0.13, 0.29 | 0.29, 0.21 |
+| 1850 (a) | 0.36, 0.43 | 0.12, 0.13 | 0.28, 0.24 | 0.19, 0.14 | 0.05, 0.07 |
+| 1850 (d) | 0.31, 0.33 | 0.12, 0.07 | 0.02, 0.07 | 0.33, 0.21 | 0.22, 0.32 |
+| 1950 (a) | 0.19, 0.20 | 0.11, 0.13 | 0.25, 0.24 | 0.37, 0.36 | 0.08, 0.07 |
+| 1950 (d) | 0.18, 0.29 | 0.11, 0.09 | 0.03, 0.02 | 0.46, 0.27 | 0.22, 0.33 |
+
+The carters' own share of hands in 1900 is 0.26 settled and 0.30 from
+landfall, against 0.06 and 0.05 in the game.
+
+**The wage in grain** (a month's wage over grain's price, 1760): 27.5
+against the game's 4.8 settled, 42 against 8.8 from landfall: five to six
+times the game's.
+
+**Prices over the wage**, settled: grain 0.048 of a month's wage in 1750
+against the game's 0.21, iron 1.0 against 5.2, coal 0.044 against 0.87,
+machinery 10 against 486, rails 1.5 against 134; services 9.4 against 1.7,
+lumber 12 against 1.1, chemicals 10 against 2.7. The goods matter writes
+are cheap; the goods of the methods kept as today's are dear beside them.
+
+**Coal and iron a head a year**, settled: coal 13.6 units in 1750 against
+1.5, 100 against 19 in 1900; iron 0.002 against 0.045 in 1750, 20 against
+0.9 in 1900.
+
+**First years** (median of the areas): the coke furnace's tenth of the iron
+1777 against 1788 settled, 1776 against 1770 from landfall; the engine
+works' 1827 against 1823 and 1790 against 1810; the mule and power loom's
+1830 against 1782 and 1798 against 1782; the hot blast's 2009 (one area)
+against 1853 settled.
+
+### Against the prediction
+
+- The run: as written, no failure.
+- The wage in grain: five to six times the game's, not 8 to 20. Missed.
+- Hands: the land's share lower than the game's in 1750, as written, but
+  not after 1850 (0.31 against 0.36, then about the game's); the works'
+  share falls to 0.02 to 0.07 from 1850 where I wrote 0.08 to 0.25; services
+  with carriage 0.42 in 1750 (I wrote 0.45 to 0.70), 0.55 in 1850 and 0.68
+  in 1950, inside. Carriage came as written; the works' collapse I did not
+  see.
+- The twelve: the people of 1800 more, as written; of 1900 fewer settled
+  (wrong) and more from landfall (right). The chained wage lower, as written.
+  Towns more and the townsfolk's share lower: both the wrong way. Railway
+  none and late: the wrong way. Work's share higher in 1850 settled only;
+  land's lower in 1900, as written.
+- First years: the coke furnace not later but about the game's; the engine
+  works about the game's settled and earlier from landfall. Wrong both.
+- Coal a head far above the game's from 1750, as written; iron below it in
+  1750 and far above from 1800.
+
+### What I traced
+
+The world is not a richer game but another one, for one reason the gap
+table shows: matter's goods cost 0.002 to 0.05 of the game's hours, while
+carrying a ton costs what it always did. A good worth little a ton pays
+little to carry, so carriage takes a quarter to a third of the hands, towns
+multiply and stay small (the carts from a district to its market cost what
+its people earn), and a good is made near where it is used.
+
+The works' collapse after 1800 follows one chain, seen on area 7 settled:
+the saw pits (a method kept as today's) stand with capacity and no hands
+from 1750, and lumber opens at 24 times its base price and stays dear; the
+millwright, whose card matter writes with timber framing, takes lumber, so
+no machinery is made on area 7 before 1900; the railway's idea waits on
+60,000 units of machinery made, so no railway comes. A saw pit there
+expects hundreds of times its plant back a year (a millwright 8 to 12
+times) and still hires nobody:
+why it does not work is the first fault to read in the core (where it
+stands: `econ.rs`, a works' hands by its margin and the merchants' take).
+
+The settled island's falling people come with this: no railway, no
+machinery to speak of, and a quarter of the hands carting.
+
+The gap table's causes I expect switch-played's decomposition to find
+heaviest: the level of matter's hours (most resting on estimates), then
+the kept methods priced at today's hours beside matter's.
