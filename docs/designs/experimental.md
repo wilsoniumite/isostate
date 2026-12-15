@@ -258,3 +258,47 @@ head in 1950 is a tenth lower and the wage of 1950 three to four per cent
 lower; by 2050 the wage is where it was. Landfall has 9 per cent fewer people
 in 2050. Nothing was tuned. It goes in: the game's own rules and hashes do not
 move, and the ladders are the rule the game is meant to come to.
+
+## Whole tasks joins, 15 December 2026
+
+Machines that take a whole task (`tasks.whole`, [../rules/tasks.md](../rules/tasks.md),
+"Whole tasks") joined the set as its eighth line, after Ports. As hauling
+machines take a part of a place's hauling, the tending and judging that served
+it go with them, each hand freed charged to the hauling machines at the price
+of the hauling it served. Only the collieries have a `theta` (tend 0.81, judge
+0.51, read from Britain's pits after 1950); every other place's is 0. It is in
+because, measured when it landed, it harms no check on either start under the
+game's rules or these, it costs no processor time, and it is the general form
+that later places' `theta` will need. It is refused without `tasks.enabled`,
+which the game's rules have on; it leans on no other line of the set.
+
+**Measured.** The gate's eight areas, both starts, six families, to 2050, the
+experimental rules with the line and with it set off:
+
+```bash
+isostate-core sweep --seeds gate --rules game --families 6 --start settled,landfall --end-year 2050 --standing --experimental --set tasks.whole=false,true --out DIR
+```
+
+32 runs, none failed, and every fact the same to the digit as the arm the
+switch's own piece measured. The mean of the eight areas, without the line
+and then with it:
+
+| | settled | landfall |
+|---|---|---|
+| standing check, with against without | 12 of 12 inside | 12 of 12 inside |
+| written check | 16 → 16 of 29 | 16 → 16 of 25 |
+| the colony's 24 | | 12 → 12 |
+| coal a colliery hand, 1983 over 1950 (`examples/coal_hand.rs`) | 0.84 → 0.82 | 0.71 → 0.73 |
+| collieries' share of hands, 2050 | 0.085 → 0.080 | 0.094 → 0.092 |
+| real wage in 2050 over 1750 (chained) | 20.51 → 20.34 | 10.28 → 10.10 |
+| people in 2050 | 489,000 → 489,000 | 1,542,000 → 1,544,000 |
+| processor time, eight runs | 1,244 → 1,249 s | 1,292 → 1,269 s |
+
+Under these rules the collieries read their own line of tasks, which has less
+tending and judging to free than the line they share with the woods under the
+game's rules, so the switch does less here: the hands an hour of the
+collieries' work fall from 1950 to 1983 to 0.86 of 1950's on the settled
+island with it, against 0.89 without. Coal a colliery hand still stands still
+or falls after 1950, where Britain's nearly doubled by 1983, and the island's
+pits barely close; that is an open finding for the backlog, not a fault of
+this line. Nothing was tuned.
