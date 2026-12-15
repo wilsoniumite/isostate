@@ -72,6 +72,13 @@ pub const KEYS: &[(&str, &str, i32)] = &[
     ("hearth_electric_cooker", "an electric cooker", 1905),
     ("hearth_electric_fire", "an electric fire", 1913),
     ("hearth_condensing", "a boiler of today, condensing its flue gas", 2005),
+    // matter-coal-prep's: coal's ways of preparation, each from the year data/coalprep.toml reads for it (tests/coalprep.rs
+    // holds the two equal); written only under p.era.coalprep
+    ("picking_belt", "coal sized on shaking screens and picked on travelling belts", 1890),
+    ("coal_jig", "coal washed in piston jigs (the Luhrig system)", 1870),
+    ("coal_washery", "coal washed in a jig washery with elevators and conveyors", 1894),
+    ("dense_medium", "coal parted from stone in a heavy liquid", 1938),
+    ("coal_flotation", "coal's fines cleaned by froth flotation", 1946),
 ];
 
 #[derive(Clone, Debug)]

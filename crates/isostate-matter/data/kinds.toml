@@ -336,6 +336,18 @@ tend_hold_h = 10.0
 fallback = { haul = 0.4, tend = 0.55, clerk = 0.05, judge = 0.0 }
 
 [[kind]]
+name = "coal preparation"
+classes = ["coal preparation"]
+neighbour = "coalmine"
+flag = "keyed"
+note = "coal as it comes from the pit, screened and picked, and washed for the coke oven (under p.era.coalprep): its ways are its hand and machine variants"
+presence = 0.0
+reads = ["clerk"]
+# the rows' written hours are their crews' (data/coalprep.toml); estimated, because: picking and riddling are minding
+# the coal as it passes (tend), barrowing and loading haul, the screen-man's eye for stone judge
+fallback = { haul = 0.35, tend = 0.55, clerk = 0.05, judge = 0.05 }
+
+[[kind]]
 name = "magnets and flotation"
 classes = ["concentrate"]
 methods = ["magnetic separation", "high-intensity magnetic separation", "froth flotation"]
