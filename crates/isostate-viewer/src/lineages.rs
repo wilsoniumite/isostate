@@ -139,7 +139,7 @@ impl Land {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::living::{Region, ROLES};
+    use crate::living::{Kind, Region, ROLES};
     use isostate_core::globeland::lineage::PASS;
 
     /// The Earth's history by its regions, 150 million years ago to today in steps of 25: which
@@ -317,7 +317,7 @@ mod tests {
         use isostate_core::globeland::{grid::from_lat_lon, make, picture::Image, small_planet};
         let cat = Catalogue::standard();
         let nl = cat.lineages.len();
-        let trees: Vec<usize> = (0..nl).filter(|&l| ["broadleaf", "conifer", "palm"].contains(&ROLES[cat.lineages[l].role])).collect();
+        let trees: Vec<usize> = (0..nl).filter(|&l| ROLES[cat.lineages[l].role].kind == Kind::Tree).collect();
         for seed in [1, 2, 3] {
             let area = make(seed, &small_planet()).unwrap();
             let h = &area.history;
@@ -405,7 +405,7 @@ mod tests {
         use isostate_core::globeland::{make, small_planet};
         let cat = Catalogue::standard();
         let nl = cat.lineages.len();
-        let trees: Vec<usize> = (0..nl).filter(|&l| ["broadleaf", "conifer", "palm"].contains(&ROLES[cat.lineages[l].role])).collect();
+        let trees: Vec<usize> = (0..nl).filter(|&l| ROLES[cat.lineages[l].role].kind == Kind::Tree).collect();
         let spreading = cat.spreading();
         for seed in [1, 2, 3] {
             let a = make(seed, &small_planet()).unwrap();
@@ -498,7 +498,7 @@ mod tests {
             let start = begin[l].map_or(0.0, |a| fit[l * nodes + a]);
             assert!(start >= PASS, "{} begins in {}, which it does not suit", lin.name, lin.earth.name());
             if !missed.is_empty() || !over.is_empty() {
-                lines.push((missed.len() + over.len(), format!("{} ({}, {} Myr, from {}): missed {missed:?}, over {over:?}", lin.name, ROLES[lin.role], lin.age, lin.earth.name())));
+                lines.push((missed.len() + over.len(), format!("{} ({}, {} Myr, from {}): missed {missed:?}, over {over:?}", lin.name, ROLES[lin.role].name, lin.age, lin.earth.name())));
             }
             let names = |gs: &[Region]| gs.iter().map(|g| g.name()).collect::<Vec<_>>();
             if let Some((_, only)) = APART.iter().find(|a| a.0 == lin.name) {

@@ -260,8 +260,20 @@ pub const FLOWERS: usize = 3;
 /// The flowers' roles, of `ROLES`: the spring's, the summer's and the late summer's, so that a
 /// lineage of one season's flowers keeps another of its season off a planet's land and not one of
 /// another season's (Next 1 of Lexi's lists, 13 December 2026), and a place's year has the best
-/// of each it has (`Catalogue::flowers_of`).
-pub const FLOWER_ROLES: [usize; 3] = [15, 16, 17];
+/// of each it has (`Catalogue::flowers_of`). They are those of `ROLES` that are the flowers', in
+/// its order.
+pub const FLOWER_ROLES: [usize; 3] = {
+    let (mut roles, mut r, mut n) = ([0; 3], 0, 0);
+    while r < ROLES.len() {
+        if matches!(ROLES[r].kind, Kind::Flower) {
+            roles[n] = r;
+            n += 1;
+        }
+        r += 1;
+    }
+    assert!(n == roles.len());
+    roles
+};
 const _: () = assert!(FLOWER_ROLES.len() <= FLOWERS);
 
 /// How a kind of ground at a place is covered (`Catalogue::covering`): each cover's share of it
@@ -681,51 +693,82 @@ pub struct Lineage {
     pub earth: Region,
 }
 
-/// The roles a lineage may hold (`Lineage::role`): the plants' (`PLANT_ROLES` of them), then the
-/// animals'. The big birds' are a role to each family (round 129), so that none keeps another
+/// What a role's lineages are (`Role::kind`): the trees a planet's woods are made of, the
+/// broadleaves, the conifers and the palms; the other plants that close the ground over as the
+/// trees do, the mangroves, the understory's treelets, the succulents, the tree ferns, the bamboos
+/// and the giant herbs; the low plants, which leave a crest or a marsh as open as they find it, the
+/// shrubs, the dwarf shrubs, the ground ferns, the sedges, the reeds and the salt marsh's; the
+/// flowers of a season, of the ground's field (`FLOWER_ROLES`); and the animals.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    Tree,
+    Closing,
+    Low,
+    Flower,
+    Animal,
+}
+
+/// A role a lineage may hold: its name in the catalogue (a lineage's `role`), and what its
+/// lineages are.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Role {
+    pub name: &'static str,
+    pub kind: Kind,
+}
+
+const fn role(name: &'static str, kind: Kind) -> Role {
+    Role { name, kind }
+}
+
+impl Role {
+    /// Whether its lineages are the plants' (the flowers' among them) or the animals'.
+    pub const fn of_plants(&self) -> bool {
+        !matches!(self.kind, Kind::Animal)
+    }
+}
+
+/// The roles a lineage may hold (`Lineage::role`), each with what its lineages are: the plants',
+/// then the animals'. The big birds' are a role to each family (round 129), so that none keeps another
 /// off: the stork and the crane feed on the same wet meadows, the ostrich, the kori bustard and
 /// the crowned crane on the same plains; the ratites, each of its own land, are one. The salt
 /// marsh's glassworts and the beavers have a role each (round 131), as no other plant keeps to the
 /// salt and no other animal fells the trees by the water.
-pub const ROLES: [&str; 34] = [
-    "broadleaf",
-    "conifer",
-    "palm",
-    "mangrove",
-    "understory",
-    "shrub",
-    "dwarf shrub",
-    "succulent",
-    "fern",
-    "ground fern",
-    "bamboo",
-    "sedge",
-    "reed",
-    "giant herb",
-    "salt marsh",
-    "spring flower",
-    "summer flower",
-    "late flower",
-    "grazer",
-    "browser",
-    "rooter",
-    "large herbivore",
-    "small grazer",
-    "big predator",
-    "small predator",
-    "climber",
-    "water",
-    "bird",
-    "crane",
-    "stork",
-    "bustard",
-    "ratite",
-    "fowl",
-    "beaver",
+pub const ROLES: [Role; 34] = [
+    role("broadleaf", Kind::Tree),
+    role("conifer", Kind::Tree),
+    role("palm", Kind::Tree),
+    role("mangrove", Kind::Closing),
+    role("understory", Kind::Closing),
+    role("shrub", Kind::Low),
+    role("dwarf shrub", Kind::Low),
+    role("succulent", Kind::Closing),
+    role("fern", Kind::Closing),
+    role("ground fern", Kind::Low),
+    role("bamboo", Kind::Closing),
+    role("sedge", Kind::Low),
+    role("reed", Kind::Low),
+    role("giant herb", Kind::Closing),
+    role("salt marsh", Kind::Low),
+    role("spring flower", Kind::Flower),
+    role("summer flower", Kind::Flower),
+    role("late flower", Kind::Flower),
+    role("grazer", Kind::Animal),
+    role("browser", Kind::Animal),
+    role("rooter", Kind::Animal),
+    role("large herbivore", Kind::Animal),
+    role("small grazer", Kind::Animal),
+    role("big predator", Kind::Animal),
+    role("small predator", Kind::Animal),
+    role("climber", Kind::Animal),
+    role("water", Kind::Animal),
+    role("bird", Kind::Animal),
+    role("crane", Kind::Animal),
+    role("stork", Kind::Animal),
+    role("bustard", Kind::Animal),
+    role("ratite", Kind::Animal),
+    role("fowl", Kind::Animal),
+    role("beaver", Kind::Animal),
 ];
-
-/// How many of `ROLES` are the plants' (and the flowers'): the rest are the animals'.
-pub const PLANT_ROLES: usize = 18;
 
 /// The seas a lineage may cross (`Lineage::sea`), by name: none (the land, and the low sea's
 /// bridges), a narrow one and a wide one (isostate-globe's lineage.rs, `NARROW_SEA_RAD`,
@@ -2425,7 +2468,7 @@ impl Catalogue {
             if lineages.iter().any(|m| m.name == l.name) {
                 return Err(format!("{who} is listed twice"));
             }
-            let role = ROLES.iter().position(|&r| r == l.role).ok_or_else(|| format!("{who} has the role \"{}\", which is none of {}", l.role, ROLES.join(", ")))?;
+            let role = ROLES.iter().position(|r| r.name == l.role).ok_or_else(|| format!("{who} has the role \"{}\", which is none of {}", l.role, ROLES.map(|r| r.name).join(", ")))?;
             let sea = SEAS.iter().find(|s| s.0 == l.sea).ok_or_else(|| format!("{who} crosses the sea \"{}\": say {}", l.sea, SEAS.map(|s| s.0).join(", ")))?.1 as f32;
             if !(l.age.is_finite() && l.age >= 0.0) {
                 return Err(format!("{who} began {} million years ago: nought or more", l.age));
@@ -2436,8 +2479,8 @@ impl Catalogue {
         // a row's lineage, of the catalogue's, of a plant's role or an animal's as the row is
         let lineage_of = |name: &str, who: &str, animal: bool| -> Result<usize, String> {
             let l = lineages.iter().position(|l| l.name == name).ok_or_else(|| format!("{who} is of the lineage \"{name}\", which is none of the catalogue's"))?;
-            if (lineages[l].role >= PLANT_ROLES) != animal {
-                return Err(format!("{who} is of the lineage \"{name}\", whose role is \"{}\", {}", ROLES[lineages[l].role], if animal { "a plant's" } else { "an animal's" }));
+            if ROLES[lineages[l].role].of_plants() == animal {
+                return Err(format!("{who} is of the lineage \"{name}\", whose role is \"{}\", {}", ROLES[lineages[l].role].name, if animal { "a plant's" } else { "an animal's" }));
             }
             Ok(l)
         };
@@ -2939,7 +2982,7 @@ impl Catalogue {
     pub fn spreading(&self) -> Vec<isostate_core::globeland::lineage::Lineage> {
         use isostate_core::globeland::lineage::{CHANCE_RAD, Lineage};
         let key = |name: &str| name.bytes().fold(0xcbf2_9ce4_8422_2325u64, |x, b| (x ^ b as u64).wrapping_mul(0x100_0000_01b3));
-        let chance = |role: usize| if role < PLANT_ROLES { CHANCE_RAD as f32 } else { 0.0 };
+        let chance = |role: usize| if ROLES[role].of_plants() { CHANCE_RAD as f32 } else { 0.0 };
         self.lineages.iter().map(|l| Lineage { age_myr: l.age as f64, role: l.role as u32, sea_rad: l.sea, chance_rad: chance(l.role), key: key(&l.name) }).collect()
     }
 
@@ -3659,13 +3702,13 @@ mod tests {
         s.iter().map(|x| x.1).sum()
     }
 
-    /// The trees of a kind of ground: all its plants but the shrubs, the dwarf shrubs and the
-    /// ground ferns (their lineages' roles), which leave a crest as open as they find it, the gorse
-    /// on the Wrekin's and the mountain laurel on the Alleghenies' rocks, and the bracken on both;
-    /// nor the sedges and the reeds, which leave the marsh as open.
+    /// The trees of a kind of ground: all its plants but the low (their lineages' roles,
+    /// `Kind::Low`): the shrubs, the dwarf shrubs and the ground ferns, which leave a crest as open
+    /// as they find it, the gorse on the Wrekin's and the mountain laurel on the Alleghenies' rocks,
+    /// and the bracken on both; nor the sedges and the reeds, which leave the marsh as open.
     fn of_trees(s: &[(String, f32)]) -> Vec<(String, f32)> {
         let cat = Catalogue::standard();
-        let low = |name: &str| cat.plants.iter().find(|p| p.name == name).is_some_and(|p| ["shrub", "dwarf shrub", "ground fern", "sedge", "reed", "salt marsh"].contains(&ROLES[cat.lineages[p.lineage].role]));
+        let low = |name: &str| cat.plants.iter().find(|p| p.name == name).is_some_and(|p| ROLES[cat.lineages[p.lineage].role].kind == Kind::Low);
         s.iter().filter(|x| !low(&x.0)).cloned().collect()
     }
 
@@ -5441,7 +5484,7 @@ mod tests {
     #[test]
     fn a_place_s_year_has_its_flowers_of_the_seasons() {
         let cat = Catalogue::standard();
-        assert_eq!(FLOWER_ROLES.map(|r| ROLES[r]), ["spring flower", "summer flower", "late flower"]);
+        assert_eq!(FLOWER_ROLES.map(|r| ROLES[r].name), ["spring flower", "summer flower", "late flower"]);
         let names = |p: &Place| cat.flowers_of(p).iter().map(|(f, _)| f.name.as_str()).collect::<Vec<_>>();
         let place = |name: &str| cat.place(name).unwrap();
         let (coal, hustai, pitt) = (place("Coalbrookdale"), place("Hustai"), place("Pittsburgh"));
@@ -6280,12 +6323,12 @@ mod tests {
             ("pheasants", "fowl", &["pheasant", "peafowl", "red junglefowl"]),
         ];
         for (family, role, names) in families {
-            assert_eq!(ROLES[cat.lineages[lineage(family)].role], role, "{family}");
+            assert_eq!(ROLES[cat.lineages[lineage(family)].role].name, role, "{family}");
             for &name in names {
                 assert!(!rows(name).is_empty() && rows(name).iter().all(|a| a.lineage == lineage(family) && a.density > 1.5 * SCARCE), "{name}");
             }
         }
-        assert_eq!(ROLES[cat.lineages[lineage("ostriches")].role], "ratite");
+        assert_eq!(ROLES[cat.lineages[lineage("ostriches")].role].name, "ratite");
         // drawn as their kin
         for (name, kin) in [("brolga", "sarus crane"), ("lesser adjutant", "marabou"), ("australian bustard", "kori bustard")] {
             assert_eq!(rows(name)[0].form, rows(kin)[0].form, "{name}");
@@ -6434,7 +6477,7 @@ mod tests {
             assert!(!kept.contains(&Site::Fresh), "{p} at {name} kept on the ordinary ground: {kept:?}");
         }
         let lineage = |name: &str| cat.lineages.iter().find(|l| l.name == name).unwrap_or_else(|| panic!("no lineage {name}"));
-        assert!(["brooms", "sallows", "rhododendrons"].iter().all(|&l| ROLES[lineage(l).role] == "shrub"));
+        assert!(["brooms", "sallows", "rhododendrons"].iter().all(|&l| ROLES[lineage(l).role].name == "shrub"));
         let of = |p: &str| cat.lineages[cat.plants[row(p)].lineage].name.as_str();
         assert!(of(gorse) == "brooms" && of(sallows) == "sallows" && of(willows) == "sallows" && of(juniper) == "junipers");
         assert!(rhododendrons.iter().all(|&p| of(p) == "rhododendrons"));
@@ -6520,8 +6563,8 @@ mod tests {
             }
         }
         let lineage = |name: &str| cat.lineages.iter().position(|l| l.name == name).unwrap_or_else(|| panic!("no lineage {name}"));
-        assert_eq!(ROLES[cat.lineages[lineage("polypod ferns")].role], "ground fern");
-        assert_eq!(ROLES[cat.lineages[lineage("tree ferns")].role], "fern");
+        assert_eq!(ROLES[cat.lineages[lineage("polypod ferns")].role].name, "ground fern");
+        assert_eq!(ROLES[cat.lineages[lineage("tree ferns")].role].name, "fern");
         assert!(all.iter().all(|&p| cat.plants[row(p)].lineage == lineage("polypod ferns")));
         assert!([bracken, highland, southern].iter().all(|&p| cat.plants[row(p)].form == Form::Bracken));
         assert!([male, east, sword, hard].iter().all(|&p| cat.plants[row(p)].form == Form::WoodFern));
@@ -6592,8 +6635,8 @@ mod tests {
         assert_eq!(cat.plants[row(grove)].grows_in, Grows::Anywhere);
         assert!(treelets.iter().all(|&p| cat.plants[row(p)].lineage == lineage("rainforest treelets") && cat.plants[row(p)].form == Form::Treelet));
         assert!(herbs.iter().all(|&p| cat.plants[row(p)].lineage == lineage("gingers and heliconias") && cat.plants[row(p)].form == Form::Heliconia));
-        assert_eq!(ROLES[cat.lineages[lineage("rainforest treelets")].role], "understory");
-        assert_eq!(ROLES[cat.lineages[lineage("gingers and heliconias")].role], "giant herb");
+        assert_eq!(ROLES[cat.lineages[lineage("rainforest treelets")].role].name, "understory");
+        assert_eq!(ROLES[cat.lineages[lineage("gingers and heliconias")].role].name, "giant herb");
         let forms: Vec<Form> = [clump, grove, sasa].iter().map(|&p| { assert_eq!(cat.plants[row(p)].lineage, lineage("bamboos"), "{p}"); cat.plants[row(p)].form }).collect();
         assert_eq!(forms, [Form::Bamboo, Form::GroveBamboo, Form::DwarfBamboo]);
         // each of the three realms' treelets and herbs the same climate, in lands of their own
@@ -6666,8 +6709,8 @@ mod tests {
         // forms, the cottongrass among them
         let row = |name: &str| cat.plants.iter().position(|p| p.name == name).unwrap_or_else(|| panic!("no plant {name}"));
         let lineage = |name: &str| cat.lineages.iter().position(|l| l.name == name).unwrap_or_else(|| panic!("no lineage {name}"));
-        assert_eq!(ROLES[cat.lineages[lineage("reeds")].role], "reed");
-        assert_eq!(ROLES[cat.lineages[lineage("sedges")].role], "sedge");
+        assert_eq!(ROLES[cat.lineages[lineage("reeds")].role].name, "reed");
+        assert_eq!(ROLES[cat.lineages[lineage("sedges")].role].name, "sedge");
         for (p, l, form) in [
             (reed, "reeds", Form::Reed),
             (american, "reeds", Form::Reed),
@@ -6755,7 +6798,7 @@ mod tests {
         // Andes' deer browsers as the north's
         let lineage = |name: &str| cat.lineages.iter().position(|l| l.name == name).unwrap_or_else(|| panic!("no lineage {name}"));
         for (l, role) in [("glassworts", "salt marsh"), ("beavers", "beaver"), ("lemurs", "climber"), ("andean deer", "browser")] {
-            assert_eq!(ROLES[cat.lineages[lineage(l)].role], role, "{l}");
+            assert_eq!(ROLES[cat.lineages[lineage(l)].role].name, role, "{l}");
         }
         for p in [glasswort, flats, samphires] {
             let plant = cat.plants.iter().find(|r| r.name == p).unwrap();
@@ -6868,7 +6911,7 @@ mod tests {
         ] {
             let plant = cat.plants.iter().find(|r| r.name == p).unwrap_or_else(|| panic!("no plant {p}"));
             assert_eq!((plant.lineage, plant.form, plant.grows_in), (lineage(l), form, Grows::Anywhere), "{p}");
-            assert_eq!(ROLES[cat.lineages[lineage(l)].role], "dwarf shrub", "{l}");
+            assert_eq!(ROLES[cat.lineages[lineage(l)].role].name, "dwarf shrub", "{l}");
         }
     }
 
