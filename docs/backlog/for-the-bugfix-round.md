@@ -1539,3 +1539,7 @@ Faults found since 19 November 2026 that wait for a round of mending, one to a l
 - One trial run throws 98% of its gas in the 1930s, works kept for coke (joint-thrown.png) (from night/g-switch-joint, 2026-12-15)
 - docs/rules/README.md has mixed line endings after the appended line (from night/g-switch-joint, 2026-12-15)
 - Standard-sweep references merged-*-f6-m are older than main: 1005 and 981 facts differ, none starred, all main's (from night/g-switch-joint, 2026-12-15)
+- The start page's Rules tooltip still says 'Their planet is another, made the first time.', stale since the lowland became the game's on 14 Dec (start_page.rs, Field::Rules' says); seen in shots/go/whole-experimental/start-page-rules-tip.png (from night/g-whole-experimental, 2026-12-15)
+- With tasks.whole on under the experimental rules, the settled island's collieries' share of hands in 1990 rises 0.0655 to 0.0704 while coal a head falls 1.371 to 1.337 (reports/go/whole-experimental/exp/facts.csv, means of eight) (from night/g-whole-experimental, 2026-12-15)
+- The brief's --compare against merged-*-f6-m with --seeds 1-8 compares other islands: those references were taken with --seeds gate (their README.txt), so about 1,000 facts always 'differ' (from night/g-whole-experimental, 2026-12-15)
+- Debug viewer test back::tests::a_live_game_stands_its_universities_and_forgetting_gives_them_back took more than 25 min in the full run on a busy machine (75 s alone), making cargo test -p isostate-viewer exceed 1500 s (from night/g-whole-experimental, 2026-12-15)
