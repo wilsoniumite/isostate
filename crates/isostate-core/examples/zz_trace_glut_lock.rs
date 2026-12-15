@@ -18,6 +18,11 @@
 //!     cargo run --profile work -p isostate-core --example zz_trace_glut_lock -- \
 //!         [--seeds gate] [--start settled] [--params FILE] [--end-year 2050] [--jobs 4] > OUT.csv
 //!
+//! market-mends added the last two columns: of the locked, those whose town's
+//! market met nine tenths of its asking that month (`watch_markets`), so that
+//! the lock proper (a market selling from a long stock) is told from a shortage
+//! whose first small delivery is many months of the sales the bare shelf cut.
+//!
 //! Changes nothing in the runs.
 #![allow(non_snake_case)]
 use isostate_core::*;
@@ -66,7 +71,7 @@ fn main() {
             });
         }
     });
-    println!("seed,decade,good,cap_months,turned_away,turned_away_margin,locked,locked_works_months");
+    println!("seed,decade,good,cap_months,turned_away,turned_away_margin,locked,locked_works_months,locked_met,locked_met_works_months");
     let mut all = out.into_inner().unwrap();
     all.sort();
     for l in all {
@@ -76,8 +81,9 @@ fn main() {
 
 fn one(P: &Params, content: Content, seed: u64, end: i64) -> Vec<String> {
     let mut s = sim::try_start(P, content).unwrap();
+    s.st.watch_markets = true;
     // (decade, good) -> [capacity-months, turned away, of which with margin, of which locked, works-months locked]
-    let mut acc: BTreeMap<(i64, usize), [f64; 5]> = BTreeMap::new();
+    let mut acc: BTreeMap<(i64, usize), [f64; 7]> = BTreeMap::new();
     while s.year <= end {
         for month in 0..12 {
             sim::run_month(&mut s, month).unwrap();
@@ -96,7 +102,7 @@ fn one(P: &Params, content: Content, seed: u64, end: i64) -> Vec<String> {
                 let (t, m, c) = (st.f_town[f], ms[j], cells[j]);
                 let g = C.method_out[m];
                 let take = prices::take_from(&P.prices, st.inv[(t, g)], st.outflow[(t, g)], K[j]);
-                let e = acc.entry(((s.year / 10) * 10, g)).or_insert([0.0; 5]);
+                let e = acc.entry(((s.year / 10) * 10, g)).or_insert([0.0; 7]);
                 e[0] += K[j];
                 if take >= 0.01 {
                     continue;
@@ -114,11 +120,15 @@ fn one(P: &Params, content: Content, seed: u64, end: i64) -> Vec<String> {
                 if st.price_anchor[(t, g)] >= 0.98 * longrun::ceiling(st, P, C, g) && months > P.prices.glut_stop_months {
                     e[3] += K[j];
                     e[4] += 1.0;
+                    if st.month_sold.rows > t && st.month_sold[(t, g)] >= 0.9 * st.month_requests[(t, g)] {
+                        e[5] += K[j];
+                        e[6] += 1.0;
+                    }
                 }
             }
         }
         sim::end_year(&mut s);
     }
     let C = &s.content;
-    acc.into_iter().map(|((d, g), e)| format!("{seed},{d},{},{:.1},{:.1},{:.1},{:.1},{}", C.good_name[g], e[0], e[1], e[2], e[3], e[4])).collect()
+    acc.into_iter().map(|((d, g), e)| format!("{seed},{d},{},{:.1},{:.1},{:.1},{:.1},{},{:.1},{}", C.good_name[g], e[0], e[1], e[2], e[3], e[4], e[5], e[6])).collect()
 }

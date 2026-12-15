@@ -490,6 +490,11 @@ pub struct Params {
     /// docs/rules/joint.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub joint: crate::joint::JointParams,
+    /// Merchants who keep a route that pays and grow it until the gap between
+    /// two towns' prices is down to the carriage (off by default, and in the
+    /// game; see docs/rules/trade.md).
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub trade: crate::trade::TradeParams,
 }
 
 /// The plain numbers fixed when the island is made: those that size the run
@@ -635,6 +640,7 @@ pub const RULES: &[RuleSaid] = &[
     said::<crate::rail_course::WaysParams>("ways"),
     said::<crate::ports::PortParams>("ports"),
     said::<crate::joint::JointParams>("joint"),
+    said::<crate::trade::TradeParams>("trade"),
 ];
 
 /// The rule listed under `name`, a field of `Params`.
@@ -966,6 +972,8 @@ pub fn default_params() -> Params {
         ports: crate::ports::PortParams::default(),
         // joint (docs/rules/joint.md): off, and its game() is off
         joint: crate::joint::JointParams::game(),
+        // trade (docs/rules/trade.md): off, and its game() is off
+        trade: crate::trade::TradeParams::game(),
     }
 }
 

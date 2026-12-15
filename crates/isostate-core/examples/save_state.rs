@@ -508,6 +508,8 @@ macro_rules! state_parts {
                 linked: Default::default(),
                 // joint (docs/rules/joint.md): carried across as the roads are
                 joint: Default::default(),
+                // trade (docs/rules/trade.md; empty while trade.routes is off): carried across as the roads are
+                trade_routes: Default::default(),
                 // city (docs/rules/city.md): carried across as the roads are
                 city: Default::default(),
                 // ages (docs/rules/ages.md): carried across as the roads are
