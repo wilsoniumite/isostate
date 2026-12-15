@@ -3,7 +3,9 @@
 //! (pinned from main's build). On, with warmth alone and with warmth and the route's other switches (the seven and farms): the new rows keep
 //! their atoms, the books balance at a step, the prices are the same to the bit on one thread and on four, and every
 //! hearth row is named by warmth.rs's list. And every number of data/warmth.toml has its source, or an estimate's reason
-//! and range; every hearth's year is its key's. Each test plays with the switches named in it and every other off.
+//! and range; every hearth's year is its key's. Under the air's switch (`p.era.warmth_air`) each room's hearth gives heat of
+//! its own, and every reachable warmth row takes one hearth's heat for its walls and its air. Each test plays with the
+//! switches named in it and every other off.
 
 use isostate_matter::capability::KEYS;
 use isostate_matter::lp::Status;
@@ -65,7 +67,13 @@ fn on(switches: &[&str]) {
     let d = Data::earth();
     let (m, _, top) = inventions::build(&d, &s);
     let at = format!("{sw:?} on");
+    let air = sw.contains(&"warmth_air");
     let room = m.good("prod:warmth:room").unwrap_or_else(|| panic!("{at}: no room heat"));
+    // under the air each room's hearth gives its own heat: (good, the air a unit of warmth takes, MJ)
+    let t = warmth::table();
+    let own: Vec<(usize, f64)> = t.hearth.iter().filter(|h| h.gives == "room")
+        .filter_map(|h| m.good(&format!("prod:{}", warmth::room_key(h))).map(|g| (g, warmth::air_mj(h, 0.0)))).collect();
+    assert_eq!(own.len(), if air { 8 } else { 0 }, "{at}: the hearths' own heat");
     let h200 = m.good("heat:200").unwrap();
     // every hearth row is named by warmth.rs's list; every warmth row takes the room's heat, none heat at 200 C
     let mut hearths = 0;
@@ -78,9 +86,23 @@ fn on(switches: &[&str]) {
             let x = m.imbalance(r, d.el.n()).iter().fold(0.0f64, |a, b| a.max(b.abs()));
             assert!(x <= 1e-9, "{at}: '{}' loses or makes {x:e} mol of some element", r.name);
         }
-        if r.class == "warmth" {
+        if r.class == "warmth" && !air {
             assert!(r.in_of(h200) == 0.0 && r.in_of(room) > 0.0, "{at}: warmth row '{}'", r.name);
         }
+        if r.class == "warmth" && air && r.req.t_c.is_finite() {
+            // one hearth's heat, at least the air it loses for the warmth the row makes
+            let takes: Vec<&(usize, f64)> = own.iter().filter(|o| r.in_of(o.0) > 0.0).collect();
+            let out: f64 = r.outs.iter().map(|o| o.1).sum();
+            assert!(takes.len() == 1 && r.in_of(room) == 0.0 && r.in_of(h200) == 0.0, "{at}: warmth row '{}'", r.name);
+            assert!(r.in_of(takes[0].0) > takes[0].1 * out, "{at}: warmth row '{}' takes less than its air", r.name);
+        }
+        if air {
+            assert!(!r.outs.iter().any(|o| o.0 == room), "{at}: '{}' makes the room's heat", r.name);
+        }
+    }
+    if air {
+        let pairs = m.rows.iter().filter(|r| r.class == "warmth" && r.req.t_c.is_finite()).count();
+        assert_eq!(pairs, 14 * 8, "{at}: a warmth row for each wall and lining and each room's hearth");
     }
     assert!(hearths >= 20, "{at}: {hearths} hearth rows");
     // atoms on every row not of nature
@@ -125,13 +147,44 @@ fn warmth_and_the_others() {
     on(&OTHERS);
 }
 
+#[test]
+fn warmth_with_the_air() {
+    assert!(settings(&["warmth_air"]).era.warmth, "the air's switch turns warmth on");
+    on(&["warmth_air"]);
+}
+
+#[test]
+fn warmth_with_the_air_and_the_others() {
+    let mut sw = vec!["warmth_air"];
+    sw.extend_from_slice(&OTHERS);
+    on(&sw);
+}
+
+/// The air's heat for a square metre through a thousand degree-days by the grate: 0.33 Wh a cubic metre a kelvin, 4.5 air
+/// changes an hour, a ceiling of 2.3 m, 24,000 hours of a degree, in MJ.
+#[test]
+fn the_air_by_the_grate() {
+    let t = warmth::table();
+    let grate = t.hearth.iter().find(|h| h.key == "hearth_grate").unwrap();
+    let want = 0.33 * 4.5 * 2.3 * 24.0 * 1000.0 * 3600.0 / 1e6;
+    assert!((warmth::air_mj(grate, 0.0) - want).abs() < 1e-9, "{} against {want}", warmth::air_mj(grate, 0.0));
+    // a pot's hearth loses no room's air, and every room's hearth names its air changes and a house the file has
+    for h in &t.hearth {
+        if h.gives == "room" {
+            assert!(t.n.iter().any(|n| n.key == h.ach) && h.house >= t.house[0].year, "{}: its air", h.name);
+        } else {
+            assert_eq!(warmth::air_mj(h, 0.0), 0.0, "{}", h.name);
+        }
+    }
+}
+
 /// Every number in data/warmth.toml has its source (a [[source]] of the file) and the place read, or is estimated with
 /// its reason; every range holds its run value; every hearth's year is its key's in capability::KEYS.
 #[test]
 fn the_data_is_sourced_and_the_keys_agree() {
     let t = warmth::table();
     let ids: Vec<&str> = t.source.iter().map(|s| s.id.as_str()).collect();
-    for n in t.n.iter().chain(&t.central) {
+    for n in t.n.iter().chain(&t.central).chain(&t.house) {
         let what = format!("{} {}", n.key, n.year);
         if n.estimated() {
             assert!(n.why.as_deref().is_some_and(|w| !w.is_empty()), "{what}: an estimate with no reason");
