@@ -199,6 +199,169 @@ state, and says so here.
 With the books off (`accounts.enabled = false`), the faults that read them (the books' balances, mass in
 the run, the falls, the wanted, the prices apart, work's share) say "not read: the books are off".
 
+## Measured on the game
+
+The game as it stood on 15 December 2026, the gate's eight areas, both starts, to 2050:
+
+```bash
+isostate-core sweep --seeds gate --rules game --families 6 --start settled,landfall --end-year 2050 \
+    --standing --faults --quiet --out DIR
+```
+
+**It only reads.** Set beside the same sweep without the flag, "of the 4850 facts both have, the seconds
+aside, 0 differ" on the settled island, and 0 of 4857 from landfall. **What it costs:** the runs' own
+processor time, summed, was 2,356 s without the watcher and 2,421 s with it, the two sweeps run one after
+the other on one binary: 1.03 times (1.00 on the settled island, 1.05 from landfall). The first build of it
+took 1.16 times, nearly all of it in looking for land that could yield a good nobody sells, cell by cell for
+each town and good; it now finds what each town's district could yield in one pass over the cells a year.
+
+### The count of each kind
+
+Each start is eight runs of 301 years. "Rows" are the rows of `faults.csv`; "years" the years they cover
+(a good wanted, or prices apart, is a row for each spell).
+
+| kind | settled: rows | years | runs with any | landfall: rows | years | runs with any |
+|---|---|---|---|---|---|---|
+| `money_drift` | 0 | 0 | 0 of 8 | 0 | 0 | 0 of 8 |
+| `purse` | 7,157 | 7,157 | 8 | 11,134 | 11,134 | 8 |
+| `books` | 4 | 4 | 4 | 3 | 3 | 3 |
+| `mass_card` | 32 a run | | 8 | 32 a run | | 8 |
+| `mass_run` | 12,290 | 12,290 | 8 | 14,398 | 14,398 | 8 |
+| `fall_output` | 1,638 | 1,638 | 8 | 1,067 | 1,067 | 8 |
+| `fall_price` | 4 | 4 | 4 | 9 | 9 | 5 |
+| `wanted` | 75 | 716 | 7 | 58 | 525 | 7 |
+| `apart` | 213,535 | 2,200,770 | 8 | 235,372 | 2,395,379 | 8 |
+
+### The worst of each, and the likely cause
+
+- **Money** holds. The largest drift of any month in any run is 7.7e-14 of the money on the settled island
+  and 1.0e-13 from landfall, four orders under the bound.
+- **Purses.** Every purse found below nought is a town's **merchants'**: no household, fund, treasury,
+  project or hauliers' till goes below nought in any month of any run. They are few before 1900 on the
+  settled island (185 to 319 town-years in each half-century) and many after (2,417 in 1950 to 1999, 3,059
+  in 2000 to 2049); from landfall they rise all through. The deepest is Sandham's merchants on area 11 in
+  2050, 112 million below nought, about a fifth of the island's money (3.5 million on area 39 from landfall,
+  a sixth). This is the merchants' debt [prices.md](prices.md) measured to 1900 ("Goods that spoil"): towns
+  that make few services, bring them in and lose on them as they spoil; after 1900 services are most of what
+  is bought, and the debt grows with them.
+- **The books** balance but for seven years: the worst town and good's balance passes 1e-9 in four years
+  on the settled island and three from landfall, at most 3.5e-8 (charcoal at Wrenstow, area 11, 2028).
+  [accounts.md](accounts.md) measured its balances to 1900 under 1e-9; these are small, single years, most
+  after 1900, and look like rounding on towns and goods grown large, but were not traced.
+- **Mass at the card.** Fourteen of the content's methods make more mass than their materials at one point
+  or more, the same 32 method-points in every run (output's mass over the materials'):
+
+  | method | at the card | a new works | fully learnt |
+  |---|---|---|---|
+  | `paper_mill` | 8.34 | 7.58 | 12.31 |
+  | `machine_paper` | 4.77 | 3.62 | 7.04 |
+  | `steel_rolling` | 3.73 | 2.83 | 5.50 |
+  | `ammonia_soda` | 2.40 | 2.18 | 3.54 |
+  | `engineering_works` | 1.91 | 1.73 | 2.81 |
+  | `tool_factory` | 1.82 | 1.66 | 2.69 |
+  | `electrical_works` | 1.28 | 1.17 | 1.90 |
+  | `edge_tool_works` | 1.22 | 1.06 | 1.80 |
+  | `rolling_mill` | 1.19 | | 1.75 |
+  | `forge_rails` | 1.04 | | 1.54 |
+  | `bessemer` | | | 1.28 |
+  | `smithy` | | | 1.08 |
+  | `machine_shop` | | | 1.04 |
+  | `cement_works` | | | 1.03 |
+
+  Two causes. Some cards leave out a material: paper from a fifth of a unit of cloth and no pulp, soda ash
+  from lime with no salt, a rail weighing more than the iron it is rolled from. And every works' materials
+  fall with its skill (`firm_coefficients`), so a card that balances when new makes mass from nothing when
+  learnt, the finding `docs/designs/matter-compile.md` names. The cards are written in units of value, not
+  of mass; this is what it costs when mass is read.
+- **Mass in the run** is the same faults seen in the books: 12,290 method-years on the settled island and
+  14,398 from landfall, most in the rolling mill, the paper machine, the Bessemer works and the tool
+  factory, the worst the paper machine at 9.3 times (area 5, 2009) and 9.6 from landfall. No method that
+  balances at its card makes mass in a run.
+- **A tenfold fall in make**, 1,638 town-goods on the settled island and 1,067 from landfall, two in five
+  of them to nothing at all (657 and 382). Town gas leads (551 and 210), then bricks, lumber, iron ore, rails
+  and charcoal; most fall between 1800 and 1900. Gas is made where it is burnt and not carried, so when a
+  town's one gasworks closes its make goes with it; the rest look like the same lumpiness, a town's one or
+  two works of a kind closing in a year. Not traced works by works.
+- **A tenfold fall in price** is rare: 4 and 9, electricity, town gas and once building work, the goods not
+  carried between towns, most likely when a town's first works of the kind opens under a price that had
+  nothing to hold it down (the worst, gas at Hartthorpe from landfall in 1827, to 0.04 of the year before).
+- **Wanted and not on offer** is electricity, nearly every time (75 of 75 spells on the settled island, 49 of
+  58 from landfall; care 5 and oil 4 the rest). Electricity is not carried between towns, so a town with no
+  power station of its own asks for it year after year and goes without, while other towns make it: spells
+  of 9.5 years on the mean, the longest 30 (Garsea, area 3, from 1995).
+- **Prices apart by more than carriage** is the commonest fault by far: on the mean, some 910 pairs of towns
+  and goods in a year on the settled island and 990 from landfall. Half the spells are two years or less, a tenth 22 or more; a spell's
+  worst year has the gap at 2.2 times the carriage on the median spell (2.4 from landfall) and 13 times at
+  the ninetieth (17). The worst is rails from Thornside to Kenrigg, area 39, 1876, at 2,821 times, and from
+  landfall lumber from Leaheath to Longwick at 8,262 times, apart for 116 years. The trade between towns
+  moves each month a share of the cheaper town's stock in proportion to the gap (`trade_k`, 0.6) and never
+  more than three tenths of it (`trade_cap`), so where the stock is small beside what the dearer town
+  wants, the gap stays open for years, though the cheaper town has stock all year. That is how the
+  trade is written, read by a rule that asks it to clear.
+
+The faults by kind and decade, and the labour report's hands and machines, were drawn as pictures, which
+are not kept in the repository.
+
+### The labour report
+
+The median of the eight areas (`labour.csv` has every run and decade):
+
+| | settled 1900 | 1970 | 2050 | landfall 1900 | 1970 | 2050 |
+|---|---|---|---|---|---|---|
+| work's share of income | 0.660 | 0.702 | 0.694 | 0.617 | 0.630 | 0.651 |
+| machines' share of hauling | 0 | 0.412 | 0.682 | 0 | 0.611 | 0.695 |
+| of tending | 0 | 0.0003 | 0.091 | 0 | 0.079 | 0.116 |
+| of clerking | 0 | 0.265 | 0.748 | 0 | 0.280 | 0.792 |
+| of judging | 0 | 0 | 0.394 | 0 | 0 | 0.413 |
+| hands on the land | 52,247 | 48,361 | 23,591 | 85,084 | 134,994 | 88,936 |
+| in the pits | 28,169 | 37,204 | 26,376 | 40,966 | 113,988 | 88,848 |
+| in the works | 54,067 | 91,065 | 59,565 | 67,285 | 245,936 | 145,422 |
+| in services and care | 59,443 | 167,458 | 124,181 | 79,123 | 421,968 | 326,314 |
+| carting | 12,806 | 13,929 | 5,114 | 13,409 | 24,522 | 12,317 |
+| building the ways | 40 | 0 | 0 | 48 | 40 | 20 |
+| the state's | 0 | 12,044 | 8,332 | 0 | 33,576 | 21,670 |
+| all hands | 204,286 | 380,143 | 246,594 | 292,078 | 999,487 | 688,064 |
+| hauling's pay over the mean | 1 | 0.615 | 0.966 | 1 | 0.583 | 1.042 |
+| tending's | 1 | 1.077 | 1.153 | 1 | 1.027 | 1.166 |
+| clerking's | 1 | 1.104 | 0.638 | 1 | 1.162 | 0.612 |
+| judging's | 1 | 1.094 | 0.717 | 1 | 1.135 | 0.698 |
+| the real wage, linked (1750 = 1) | 5.79 | 15.3 | 20.6 | 2.91 | 7.87 | 10.1 |
+
+(The medians of each row are taken on their own, so the groups of hands need not add up to the median of
+all hands. The reckoning of pay begins in 1900, where every class is at the mean by its rule.) Machines
+take hauling first, from 1910, and clerking with it; tending little (a tenth by 2050), and judging not at
+all until the 2020s, when it goes to two fifths by 2050. Hands in services and care are the
+largest group from about 1900 and half of all hands by 2050; the land's fall from a quarter to a tenth on
+the settled island. Building the ways counts the mines' sinkers, the canals' navvies and the roads'
+menders: the railways' navvies are paid wages from the projects but are not among the hands the island
+counts at work (`month_stats.employment`; `count_navvies` counts the canals'), so the group is nearly
+empty after the canals.
+
+Each machine's cost a unit over the wage, the median over the towns and then over the areas:
+
+| machine | settled 1950 | 2000 | landfall 1950 | 2000 |
+|---|---|---|---|---|
+| electric drive | 0.134 | 0.067 | 0.138 | 0.050 |
+| tractor | 0.307 | 0.105 | 0.188 | 0.081 |
+| cutter | 0.483 | 0.161 | 0.433 | 0.107 |
+| combine | 0.126 | 0.031 | 0.140 | 0.028 |
+| office machines | 0.082 | 0.074 | 0.084 | 0.065 |
+| office computing | | 0.031 | | 0.017 |
+| lorry | 0.263 | 0.052 | 0.054 | 0.016 |
+
+(The hoist, models, the moving line, the automatic machine, the robot and the lights-out line have no
+value in either year: the state keeps a cost only for a machine found on the island and allowed by its
+switch, and these were not, in December of 1950 or 2000.)
+
 ## What the route asks that is not checked by code
 
-(Written after the first run, below.)
+- **The labour report is beside main, not set against it.** The route asks for the report "beside main, on
+  the same seeds"; the watcher writes each sweep's own, and `--compare` sets only the counts of faults
+  beside an earlier sweep's. Setting two `labour.csv` side by side is left to the reader of the verdict.
+- **"Each machine's cost a unit"** is read as its cost over the town's wage in December, the state's own
+  figure for the month; the year's mean is not kept anywhere.
+- **Mass at the land.** The farms, pastures, woods and pits make goods from the land, which has no mass in
+  the books, so no mass is checked there; nor in the goods that spoil, which leave the island's mass
+  without a trace.
+- **Hands by class are reckoned, not paid**, so there is no purse of a class to check below nought, and the
+  pay by class is the reckoning's ([pay.md](pay.md)).
