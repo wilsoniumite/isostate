@@ -53,6 +53,8 @@ pub fn init_before_firms(P: &Params, C: &Content, world: World, rng: &mut Rngs) 
     let (W, H) = (world.W, world.H);
     let (N, T, G, Fm) = (W * H, P.T_max, C.G, P.F_max);
     let mut st = State { N, T_max: T, ..State::default() };
+    // joint (docs/rules/joint.md): the goods made together, none while the rule is off
+    st.joint = crate::joint::start(P, C, T);
 
     // towns
     st.town_active = vec![false; T];
@@ -683,6 +685,8 @@ pub fn start_from(P: &Params, content: Content, mut st: State, mut rngs: Rngs) -
         yearly(&mut st, &C, P, &mut rngs, y0 - P.warmup_years + wy, &mut Vec::new(), true);
     }
     st.cumprod_1750 = st.cumprod.clone();
+    // joint: the warm-up threw nothing away that any year counts
+    crate::joint::after_warmup(&mut st);
     let rate: Vec<f64> = st.cumprod.iter().map(|v| v / P.warmup_years.max(1) as f64).collect();
     let mut disc = C.tech_disc.clone();
     for t in 0..C.NT {
@@ -882,6 +886,8 @@ pub fn end_year(sim: &mut Sim) {
     crate::turn_times::time(crate::turn_times::Step::Yearly, || yearly(st, C, P, rngs, year, events, false));
     // accounts: the year's books close on the year's prices, works and owners
     crate::accounts::close_year(st, C, P, year);
+    // joint (docs/rules/joint.md): the year's table of goods thrown away
+    crate::joint::close_year(st, year);
     // tasks (docs/rules/tasks.md): the year's machines, before the gauges read
     // their book; and what is found for the next year
     crate::tasks::close_year(st, C, P, year);
