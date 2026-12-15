@@ -44,11 +44,15 @@ fn at_start() -> (Sim, usize) {
     (s, town)
 }
 
-/// The same game with the switch thrown by hand and `TEST_LINE` laid: what a
-/// game would be once the line is read.
+/// The same game with the switch thrown by hand and `TEST_LINE` laid in the
+/// place of the content's own husbandry line: what a game would be once the
+/// line is read. The land's other lines (its machines, nitrogen, breeding)
+/// stay as the content has them.
 fn bought(mut s: Sim) -> Sim {
     s.params.machines.husbandry_bought = true;
-    s.content.improvements = machines::improvements_from(&s.content, TEST_LINE).expect("the test line reads");
+    let line = machines::improvements_from(&s.content, TEST_LINE).expect("the test line reads");
+    s.content.improvements.retain(|i| i.kind != "husbandry");
+    s.content.improvements.extend(line);
     s
 }
 
@@ -60,11 +64,21 @@ fn off_the_switch_is_not_written_and_nothing_is_laid() {
     assert!(!json.contains("husbandry_bought"), "params.json names the sleeping switch");
     assert_eq!(serde_json::to_string(&Params::from_json_str(&json).unwrap()).unwrap(), json);
     let C = tree::content(&P, default_content()).unwrap();
-    assert!(C.improvements.is_empty(), "a line is laid while the switch is off");
-    // the line built in reads, and names the idea it is known by
+    // the line built in reads, and names the idea it is known by; it is on
+    // the content with the land's other lines, and no use reads it while off
     let built = machines::improvements_from(&C, content::DEFAULT_CONTENT_TOML).unwrap();
-    assert_eq!(built.len(), 1);
-    assert_eq!((built[0].kind, C.tech_name[built[0].known_by].as_str()), ("husbandry", "improved_husbandry"));
+    let line = built.iter().find(|i| i.kind == "husbandry").expect("husbandry's line");
+    assert_eq!(C.tech_name[line.known_by].as_str(), "improved_husbandry");
+    assert!(C.improvements.iter().any(|i| i.kind == "husbandry"));
+    let (mut s, town) = at_start();
+    let t_husb = s.st.t_husb;
+    s.st.know[(town, t_husb)] = 1.0;
+    let mut on = bought(s.clone());
+    on.params.machines.husbandry_bought = false;
+    for sec in 0..C.NS {
+        assert!(machines::uses(&on.st, &on.content, &on.params, sec, town, &on.st.price).iter().all(|u| u.kind != "husbandry"), "husbandry is read while the switch is off");
+    }
+    s.st.know[(town, t_husb)] = 0.0;
 }
 
 #[test]
@@ -128,7 +142,7 @@ fn on_the_free_lift_is_not_read() {
     assert_eq!(a.st.wage, b.st.wage);
     assert_eq!(a.st.machine_stock, b.st.machine_stock);
     // and husbandry stands on the farms of the towns that took it up
-    let column = machines::improvement_column(&a.content, farm, 0).expect("husbandry's column");
+    let column = machines::column_named(&a.content, farm, "husbandry").expect("husbandry's column");
     assert_eq!(column, 3);
     assert!((0..a.st.T_max).any(|t| a.st.town_active[t] && a.st.machine_stock[(t, farm * machines::SLOTS + column)] > 0.0));
 }
@@ -194,7 +208,7 @@ fn husbandry_stands_as_far_as_its_scarcest_good() {
     for t in 0..s.st.T_max {
         s.st.know[(t, t_husb)] = 1.0;
     }
-    let column = farm * machines::SLOTS + machines::improvement_column(&C, farm, 0).unwrap();
+    let column = farm * machines::SLOTS + machines::column_named(&C, farm, "husbandry").unwrap();
     s.st.pexp = s.st.price.clone();
     s.st.fill[(town, C.gi("grain"))] = 1.0;
     s.st.fill[(town, C.gi("clay"))] = 0.25;

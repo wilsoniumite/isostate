@@ -939,7 +939,9 @@ pub fn town_ideas(sim: &Sim, t: usize, learnt: Option<&Learnt>) -> Result<Ideas,
         let place = if on.is_empty() { ", though later machines have taken every place it was used in".to_string() } else { format!(", {}", on.join(" and ")) };
         let what = format!("Machines that take over tasks of the {class} kind{place}.");
         let idea = if found >= 0 {
-            let said = format!("{label}: found in the region in {found}, by the region as a whole, since a use of the tasks rule is not known town by town. {what} How much of the work machines do is on the Markets panel's Work half.");
+            // under step 4's stage 3 (`tasks.rungs`) a use's quality is the town's own, from its rungs
+            let here = if P.tasks.rungs { format!(" {}", rungs_here(sim, t, u)) } else { String::new() };
+            let said = format!("{label}: found in the region in {found}, by the region as a whole, since a use of the tasks rule is not known town by town. {what}{here} How much of the work machines do is on the Markets panel's Work half.");
             TownIdea { name: us.name.clone(), label, kind: "use", stands: Stands::Here, year: Some(found), how: "found by the region as a whole".to_string(), share: 1.0, towns: active.len(), said, discover: false }
         } else {
             let goods: Vec<String> = us
@@ -975,6 +977,31 @@ pub fn town_ideas(sim: &Sim, t: usize, learnt: Option<&Learnt>) -> Result<Ideas,
     Ok(Ideas { town: t, from: start, to: now, groups })
 }
 
+/// Use `u` in town `t` under `tasks.rungs` (docs/rules/tasks.md, "Rungs"): the
+/// rungs of its ladder the town knows, its quality there, and the next rung,
+/// with its ceiling and the town's know of it.
+pub(crate) fn rungs_here(sim: &Sim, t: usize, u: usize) -> String {
+    let (st, C, P) = (&sim.st, &sim.content, &sim.params);
+    let Some(us) = C.tasks.uses.get(u) else { return String::new() };
+    let know = |i: usize| st.know[(t, i)];
+    let have = crate::ladder::known(&us.rungs, know);
+    let q = crate::tasks::quality_in(st, P, t, u);
+    let next = match us.rungs.iter().find(|r| crate::ladder::rung_know(r, &know) <= crate::abroad::USE) {
+        Some(r) => format!("Next rung: {}, ceiling {}, known here {}.", rung_label(C, r), fmt_g6(r.ceiling), fmt_pct(crate::ladder::rung_know(r, &know), 0)),
+        None => "Every rung known.".to_string(),
+    };
+    format!("In {}: rungs {have} of {}, quality {}. {next}", st.town_name[t], us.rungs.len(), fmt_g6((q * 10.0).round() / 10.0))
+}
+
+/// A rung's name in words: its idea's label.
+pub(crate) fn rung_label(C: &crate::content::Content, r: &crate::ladder::Rung) -> String {
+    match r.known {
+        crate::ladder::Known::Idea(i) => C.tech_label[i].clone(),
+        _ if r.idea.is_empty() => "the first generation".to_string(),
+        _ => r.idea.replace('_', " "),
+    }
+}
+
 /// What an idea of the tree found nowhere waits on, in words: the goods it is
 /// found on, each with what has been made of it since the start against what
 /// it needs, and the idea before it where nobody can yet make one of them;
@@ -999,6 +1026,12 @@ pub(crate) fn tree_waits(sim: &Sim, k: usize) -> String {
         // under `tree.causes` the only such year is the world's, while ideas come by sea
         waits.push(if C.causes { format!("the year {after}, when the world first had it: while ships come the region finds nothing first") } else { format!("the year {after}, before which it is not sought") });
     }
+    // its parents (a rung of step 4's stage 3, `needs`): each not yet known on the island
+    let parents = C.tech_needs.get(k).map_or(&[][..], |v| &v[..]);
+    let unknown: Vec<String> = parents.iter().filter(|&&p| !crate::tech::parent_known(st, C, p)).map(|&p| lower(&C.tech_label[p])).collect();
+    if !unknown.is_empty() {
+        waits.push(format!("{}, known nowhere in the region yet", and_list(&unknown)));
+    }
     let req: Vec<usize> = (0..C.G).filter(|&g| st.disc_X0[(k, g)] > 0.0).collect();
     let mut goods = Vec::new();
     for &g in &req {
@@ -1020,11 +1053,23 @@ pub(crate) fn tree_waits(sim: &Sim, k: usize) -> String {
     if !goods.is_empty() {
         waits.push(and_list(&goods));
     }
-    let mut out = if waits.is_empty() { "Nothing is asked of the region for it: the region never finds it by itself.".to_string() } else { format!("It waits on {}.", waits.join("; ")) };
-    if !req.is_empty() && sought && now >= after {
-        let p = req.iter().map(|&g| crate::tech::made_for(st, C, k, g) / st.disc_X0[(k, g)]).fold(f64::INFINITY, f64::min).max(0.0);
+    let mut out = if waits.is_empty() && parents.is_empty() {
+        "Nothing is asked of the region for it: the region never finds it by itself.".to_string()
+    } else if waits.is_empty() {
+        "Every idea it needs is known in the region.".to_string()
+    } else {
+        format!("It waits on {}.", waits.join("; "))
+    };
+    if (!req.is_empty() || !parents.is_empty()) && sought && now >= after {
+        let p = if !unknown.is_empty() {
+            0.0
+        } else if req.is_empty() {
+            1.0
+        } else {
+            req.iter().map(|&g| crate::tech::made_for(st, C, k, g) / st.disc_X0[(k, g)]).fold(f64::INFINITY, f64::min).max(0.0)
+        };
         let hz = crate::tech::chance(P, p);
-        let met = if p >= 1.0 { ", every amount being met" } else { "" };
+        let met = if p >= 1.0 && req.is_empty() { ", every idea it needs being known" } else if p >= 1.0 { ", every amount being met" } else { "" };
         let chance = if hz < 0.0005 { "less than one in a thousand".to_string() } else { fmt_pct(hz, 1) };
         out.push_str(&format!(" As things stand a draw at the year's end finds it with a chance of {chance} a year{met}."));
     }

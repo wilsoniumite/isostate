@@ -444,6 +444,17 @@ impl<'a> Builder<'a> {
 // Energy: furnaces, engines, falls of water, wind, men and horses
 // =====================================================================================
 
+/// The rows of power at a shaft that `energy_rows` writes, by the name each is written under, with the
+/// source history counts it as (`history::energy_by_source` reads this list, never a substring of a row's
+/// name): men and horses are muscle, the wheel and the turbine water, the mill and the wind turbine wind.
+pub const MAN_AT_A_SHAFT: (&str, &str) = ("a man's work", "muscle");
+pub const HORSE_GIN: (&str, &str) = ("a horse's work", "muscle");
+pub const WATER_WHEEL: (&str, &str) = ("a water wheel", "water");
+pub const WATER_TURBINE: (&str, &str) = ("a water turbine", "water");
+pub const WINDMILL: (&str, &str) = ("a windmill", "wind");
+pub const WIND_TURBINE: (&str, &str) = ("a wind turbine", "wind");
+pub const SHAFT_MAKERS: [(&str, &str); 6] = [MAN_AT_A_SHAFT, HORSE_GIN, WATER_WHEEL, WATER_TURBINE, WINDMILL, WIND_TURBINE];
+
 pub fn energy_rows(b: &mut Builder) {
     let d = b.d;
     let work = b.work();
@@ -459,21 +470,21 @@ pub fn energy_rows(b: &mut Builder) {
     // work here is power at a shaft, for what stands; what moves or works the field takes draught (draught.rs)
     // a man's work at a crank or capstan: 75 W kept up, 0.27 MJ an hour (data/draught.toml says why it is kept)
     let man_mj_h = crate::draught::table().man_at_a_shaft.watts * 3600.0 / 1e6;
-    b.add(Row { class: "work", name: "a man's work".into(), ins: vec![], outs: vec![(work, 1.0)], waste: vec![], labour: 1.0 / man_mj_h, plant: 0.0, sites: vec![], req: Req::default(), main: work });
+    b.add(Row { class: "work", name: MAN_AT_A_SHAFT.0.into(), ins: vec![], outs: vec![(work, 1.0)], waste: vec![], labour: 1.0 / man_mj_h, plant: 0.0, sites: vec![], req: Req::default(), main: work });
     // a horse's work is the horse gin, walking round: 1.46 MJ an hour, the year's care and costs over the 1,020
     // hours it works, fed from farmland of its own, its oats grown and its hay made: data/draught.toml
     let farm = b.m.add_site("farmland", Some(d.world.land_km2 * 100.0 * 0.1), "ha a year");
     let (gl, gp, gland) = crate::draught::gin();
-    b.add(Row { class: "work", name: "a horse's work".into(), ins: vec![], outs: vec![(work, 1.0)], waste: vec![], labour: gl, plant: gp, sites: vec![(farm, gland)], req: Req::default(), main: work });
+    b.add(Row { class: "work", name: HORSE_GIN.0.into(), ins: vec![], outs: vec![(work, 1.0)], waste: vec![], labour: gl, plant: gp, sites: vec![(farm, gland)], req: Req::default(), main: work });
     // falling water: a wheel takes 0.6 of the fall's work, a turbine 0.9; tending and the dam's plant
     let hydro = b.m.add_site("falling water", Some(d.world.land_km2 * 1e6 * 0.3 * 100.0 * 0.3), "t m a year");
-    for (eta, name, keys) in [(0.6, "a water wheel", vec![]), (0.9, "a water turbine", vec!["turbine"])] {
+    for (eta, name, keys) in [(0.6, WATER_WHEEL.0, vec![]), (0.9, WATER_TURBINE.0, vec!["turbine"])] {
         let per = 1.0 / (energy::hydro_mj_per_unit(d) * eta);
         b.add(Row { class: "work", name: name.into(), ins: vec![], outs: vec![(work, 1.0)], waste: vec![], labour: 0.0005, plant: 0.002, sites: vec![(hydro, per)], req: Req::new(0.0, &keys), main: work });
     }
     // wind: a mill's sails take 0.3 of the wind's work through them, a turbine 0.45
     let wind = b.m.add_site("wind", Some(d.world.land_km2 * 1e6 * 1e-3), "m2 swept a year");
-    for (cp, name, keys) in [(0.3, "a windmill", vec![]), (0.45, "a wind turbine", vec!["electricity"])] {
+    for (cp, name, keys) in [(0.3, WINDMILL.0, vec![]), (0.45, WIND_TURBINE.0, vec!["electricity"])] {
         let per = 1.0 / (energy::wind_mj_per_m2_year(d) * cp);
         b.add(Row { class: "work", name: name.into(), ins: vec![], outs: vec![(work, 1.0)], waste: vec![], labour: 0.0005, plant: 0.003, sites: vec![(wind, per)], req: Req::new(0.0, &keys), main: work });
     }

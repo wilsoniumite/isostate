@@ -309,7 +309,7 @@ fn trace(seed: u64, P: &Params, C: Content) -> Trace {
         let n = act.len().max(1) as f64;
         row.price = (0..C.G).map(|g| act.iter().map(|&i| st.pbar[(i, g)]).sum::<f64>() / n).collect();
         row.wage = act.iter().map(|&i| st.wbar[i]).sum::<f64>() / n;
-        row.quality = machines::quality(st, &C, P);
+        row.quality = machines::island_quality(st, &C, P);
         // a steel rail mill where it would do best
         if st.tech_year[steel_rolling] >= 0 {
             let mut best: Option<Site> = None;
