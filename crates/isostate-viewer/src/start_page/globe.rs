@@ -29,7 +29,7 @@ use super::{island_map, MapState, Page, Press, Root, Shooting, TIME_SECS};
 pub(super) struct Open;
 
 /// The tooltip of On the globe.
-pub const GLOBE_SAYS: &str = "The whole planet as a globe, with its ground, height, climate, rock, riches, plates and ice. Its plates' past plays as a film. A click on it picks a region.";
+pub const GLOBE_SAYS: &str = "The planet shows its terrain, climate and mineral deposits. Click the present-day planet to preview a region. “Choose this region” confirms the selection and “Back” leaves the current region unchanged.";
 
 pub(super) fn plugin(app: &mut App) {
     app.add_plugins(isostate_planet::PlanetPlugin).add_message::<Open>().add_systems(Update, (pressed, open, back, shown, pace).chain());
