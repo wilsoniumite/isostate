@@ -218,6 +218,11 @@ against 1853 settled.
   works about the game's settled and earlier from landfall. Wrong both.
 - Coal a head far above the game's from 1750, as written; iron below it in
   1750 and far above from 1800.
+- Not said, and should have been: the pasture's alpha is 0.188, below
+  0.2 (the farm's 0.464 is inside 0.2 to 0.6). The prediction was written
+  from the world as compiled, but I read the alphas from an earlier compile
+  (0.231) before two mends of the hand file moved the pasture's rent.
+  Printed, not clipped.
 
 ### What I traced
 
