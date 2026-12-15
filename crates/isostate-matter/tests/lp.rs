@@ -145,3 +145,85 @@ fn with_plant_on_the_books_balance_on_the_year_s_menu() {
         assert!(v.short < 1e-2, "{year}: short {}", v.short);
     }
 }
+
+/// A programme whose bases are dense: each of `k` activities makes every one of `k` goods in its own
+/// proportions (joint production throughout), so that no row or column of a basis is a singleton and the
+/// factorisation's Markowitz search does all the work. The proportions are fixed by a small generator, so
+/// the case is the same on every machine.
+fn dense_joint(k: usize) -> Problem {
+    let mut s: u64 = 0x2545_f491_4f6c_dd1d;
+    let mut next = || {
+        s ^= s << 13;
+        s ^= s >> 7;
+        s ^= s << 17;
+        (s >> 11) as f64 / (1u64 << 53) as f64
+    };
+    let mut cols = Vec::new();
+    let mut cost = Vec::new();
+    for _ in 0..k {
+        // outputs spread over four orders of magnitude, as the menu's are
+        cols.push((0..k).map(|g| (g, 10f64.powf(4.0 * next() - 2.0))).collect::<Vec<_>>());
+        cost.push(1.0 + next());
+    }
+    // and one activity a good alone, dear, so that the programme is feasible whatever the proportions
+    for g in 0..k {
+        cols.push(vec![(g, 1.0)]);
+        cost.push(1e3);
+    }
+    let demand = (0..k).map(|_| 1.0 + 10.0 * next()).collect();
+    Problem { site_cols: vec![vec![]; cols.len()], cols, cost, demand, cap: vec![] }
+}
+
+#[test]
+fn the_sparse_simplex_s_factors_solve_a_basis_with_no_singletons() {
+    // the sparse simplex (an LU factorisation of each basis, Markowitz's order with a threshold) and the dense
+    // tableau come to the same least hours on programmes of dense joint production, and the sparse one's
+    // answer passes the check
+    for k in [12, 40] {
+        let p = dense_joint(k);
+        let (s, rep) = isostate_matter::sites_lp::solve(&p);
+        assert_eq!(s.status, Status::Optimal, "k {k}: {:?}", s.check);
+        assert!(s.check.passes() && rep.dropped == 0, "k {k}: {:?}, {} columns dropped", s.check, rep.dropped);
+        assert!(rep.residual < 1e-12, "k {k}: residual {}", rep.residual);
+        let d = lp::dense(&p);
+        assert_eq!(d.status, Status::Optimal, "k {k}: {:?}", d.check);
+        close(s.objective, d.objective, "the two simplexes' hours");
+    }
+}
+
+#[test]
+fn the_three_1900_programmes_both_simplexes_failed_on_solve() {
+    // a kilogram of steel of 0.25 per cent carbon, a metre of 30 m viaduct and a megajoule of electricity on
+    // Earth's menu at history's capability of 1900 (every era switch off): before the LU the dense simplex
+    // and the sparse one both ended short of a good (by 61 per cent, 0.12 per cent and all of it). Now the
+    // sparse simplex solves each and lp::solve returns its answer.
+    let e = worlds::setup(&worlds::load(&worlds::dir().join("others").join("earth.toml")), None);
+    let cap = history::capability(1900, &e.top);
+    let allowed = e.m.allowed(&cap);
+    for key in ["mat:steel_025", "prod:viaduct:30", "electricity"] {
+        let mut demand = vec![0.0; e.m.goods.len()];
+        demand[e.m.good(key).unwrap()] = 1.0;
+        let (p, _, _, _) = isostate_matter::sites_lp::menu_problem(&e.m, &allowed, &demand);
+        let (s, _) = isostate_matter::sites_lp::solve(&p);
+        assert_eq!(s.status, Status::Optimal, "{key}: {:?}", s.check);
+        let sol = lp::solve(&p);
+        assert_eq!(sol.status, Status::Optimal, "{key}: {:?}", sol.check);
+        assert!(lp::check(&p, &sol.x, &sol.prices, &sol.rents).passes());
+        assert!(sol.objective > 0.0 && sol.objective <= s.objective * (1.0 + 1e-7), "{key}: {} against {}", sol.objective, s.objective);
+    }
+}
+
+#[test]
+fn every_decade_s_programme_is_optimal() {
+    // history's check (the year's basket, the year's capacities, the sparse simplex) on the generic endowment,
+    // every era switch off: each decade from 1750 to 2050 Optimal by lp::check, its books balanced. (Before the
+    // LU only 1750's was; 1800 to 2050 ended NotOptimal or at the pivots' limit.)
+    let e = worlds::setup(&worlds::load(&worlds::dir().join("others").join("earth.toml")), None);
+    for y in [1750, 1800, 1850, 1900, 1950, 2000, 2050] {
+        let (sol, rep, _, books) = history::check_lp(&e.m, &e.top, y);
+        assert_eq!(sol.status, Status::Optimal, "{y}: {:?}", sol.check);
+        assert!(sol.check.passes() && rep.dropped == 0, "{y}: {:?}, {} columns dropped", sol.check, rep.dropped);
+        assert!(books.0 < 1e-9 && books.1 < 1e-9, "{y}: books {books:?}");
+        assert!(sol.objective.is_finite() && sol.objective > 0.0, "{y}: {} hours", sol.objective);
+    }
+}
