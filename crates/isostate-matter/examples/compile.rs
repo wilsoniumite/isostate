@@ -47,7 +47,8 @@ fn main() {
     let content = read(&root.join("data").join("content.toml"));
     let tasks = read(&root.join("data").join("tasks.toml"));
     let hand = read(&root.join("crates").join("isostate-matter").join("data").join("hand.toml"));
-    let w = compile::compile(&mx, &content, &tasks, &hand, &arm).unwrap_or_else(|e| panic!("{e}"));
+    let commit = compile::tasks_commit(&root);
+    let w = compile::compile(&mx, &content, &tasks, &hand, &arm, &commit).unwrap_or_else(|e| panic!("{e}"));
     std::fs::create_dir_all(&out).unwrap();
     for (name, text) in &w.files {
         std::fs::write(out.join(name), text).unwrap();

@@ -21,7 +21,7 @@ use crate::era::{self, Before, Carry, EraCtx};
 use crate::menu::{Kind, Menu};
 use crate::principles::Settings;
 use crate::solve::{self, Joint};
-use crate::tasks::{self, RowSplit, CLASSES};
+use crate::tasks::{self, RowSplit};
 use crate::{history, kinds, worlds};
 
 /// A hand-month, hours: 26 days of 8 (`haul::HOURS_A_MONTH`).
@@ -158,6 +158,835 @@ impl Default for Matter {
     }
 }
 
+
+// ------------------------------------------------------------------------------------------------ the hand file
+
+/// The hand file (`data/hand.toml`), as read.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Hand {
+    pub chosen: Chosen,
+    #[serde(default)]
+    pub good: BTreeMap<String, HandGood>,
+    #[serde(default)]
+    pub method: BTreeMap<String, HandMethod>,
+    #[serde(default)]
+    pub sector: BTreeMap<String, HandSector>,
+    #[serde(default)]
+    pub measured: BTreeMap<String, Measured>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Chosen {
+    pub margin: f64,
+    pub wage: f64,
+    pub hurdle: f64,
+    pub wear: f64,
+    pub fold_depth: usize,
+    #[serde(default)]
+    pub decay_classes: Vec<String>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HandGood {
+    #[serde(default)]
+    pub counterpart: Option<String>,
+    #[serde(default)]
+    pub also: Vec<String>,
+    #[serde(default)]
+    pub deposits: Vec<String>,
+    #[serde(default)]
+    pub per_unit: Option<f64>,
+    pub why: String,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HandMethod {
+    #[serde(default)]
+    pub row: Option<String>,
+    #[serde(default)]
+    pub keep: Option<String>,
+    #[serde(default)]
+    pub fold: BTreeMap<String, String>,
+    #[serde(default)]
+    pub count: BTreeMap<String, String>,
+    #[serde(default)]
+    pub main: Option<String>,
+    #[serde(default)]
+    pub heat_as: Option<String>,
+    #[serde(default)]
+    pub why: String,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HandSector {
+    pub row: String,
+    pub why: String,
+}
+
+/// The game's own 1750 on one land sector, measured before the compile read it.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Measured {
+    /// hands over the unit's land, the median over worked units
+    pub l_over_lam: f64,
+    /// the field, the median over worked units
+    pub f: f64,
+    /// sector_tfp's multiplier times the families' land boost, the median over worked units
+    pub mult: f64,
+    pub command: String,
+    pub commit: String,
+}
+
+pub fn read_hand(text: &str) -> Result<Hand, String> {
+    toml::from_str(text).map_err(|e| format!("data/hand.toml: {e}"))
+}
+
+// ------------------------------------------------------------------------------------------------ the game's content
+
+/// A good of the game's content as played at stage 6, by name.
+#[derive(Clone, Debug, Default)]
+pub struct GGood {
+    pub name: String,
+    pub weight: f64,
+    pub price: f64,
+    pub unit_t: Option<f64>,
+    pub no_mass: bool,
+    /// units of heat a unit, where it is a fuel (`[heat]`)
+    pub heat: f64,
+}
+
+/// A method of the game's content as played at stage 6.
+#[derive(Clone, Debug, Default)]
+pub struct GMethod {
+    pub name: String,
+    pub output: String,
+    pub inputs: BTreeMap<String, f64>,
+    pub heat: f64,
+    pub labor: f64,
+    pub capital: BTreeMap<String, f64>,
+    pub k0: f64,
+    pub known: bool,
+    pub a0: f64,
+    pub target: Option<i64>,
+}
+
+/// A land sector of the game's content.
+#[derive(Clone, Debug, Default)]
+pub struct GSector {
+    pub name: String,
+    pub good: String,
+    pub alpha: f64,
+    pub a: f64,
+}
+
+/// The game's content as a run plays it at stage 6 under the game's rules: stage 0, the core's
+/// `machines_content` (crates/isostate-core/src/content.rs), then stages 1 to 6 laid by name, entries for
+/// `tree.causes` and `tasks.rungs` left out.
+#[derive(Clone, Debug, Default)]
+pub struct Game {
+    pub goods: Vec<GGood>,
+    pub methods: Vec<GMethod>,
+    pub sectors: Vec<GSector>,
+}
+
+fn num(v: &toml::Value) -> Option<f64> {
+    v.as_float().or(v.as_integer().map(|i| i as f64))
+}
+
+fn pairs(v: Option<&toml::Value>) -> Option<BTreeMap<String, f64>> {
+    v.and_then(|t| t.as_table()).map(|t| t.iter().filter_map(|(k, x)| num(x).map(|f| (k.clone(), f))).collect())
+}
+
+/// The core's `MACHINES_PLANT_SCALE` and `MACHINES_STEEL_RAIL_WORTH` (content.rs), applied to stage 0.
+const MACHINES_PLANT_SCALE: f64 = 0.3;
+const MACHINES_STEEL_RAIL_WORTH: f64 = 3.0;
+
+pub fn read_game(text: &str) -> Result<Game, String> {
+    let v: toml::Value = toml::from_str(text).map_err(|e| format!("data/content.toml: {e}"))?;
+    let stage = |t: &toml::Value| t.get("stage").and_then(|s| s.as_integer()).unwrap_or(0);
+    let laid = |t: &toml::Value| stage(t) <= 6 && !t.get("causes").and_then(|x| x.as_bool()).unwrap_or(false) && !t.get("rungs").and_then(|x| x.as_bool()).unwrap_or(false);
+    let mut g = Game::default();
+    let heat: BTreeMap<String, f64> = pairs(v.get("heat")).unwrap_or_default();
+    let mut goods: Vec<&toml::Value> = v["meta"]["goods"].as_array().ok_or("no goods")?.iter().filter(|t| laid(t)).collect();
+    goods.sort_by_key(|t| stage(t));
+    for t in goods {
+        let name = t["name"].as_str().ok_or("a good with no name")?.to_string();
+        let i = match g.goods.iter().position(|x| x.name == name) {
+            Some(i) => i,
+            None => {
+                g.goods.push(GGood { name: name.clone(), ..GGood::default() });
+                g.goods.len() - 1
+            }
+        };
+        let x = &mut g.goods[i];
+        if let Some(w) = t.get("weight").and_then(num) {
+            x.weight = w;
+        }
+        if let Some(p) = t.get("price").and_then(num) {
+            x.price = p;
+        }
+        if let Some(u) = t.get("unit_t").and_then(num) {
+            x.unit_t = Some(u);
+        }
+        if t.get("no_mass").is_some() {
+            x.no_mass = true;
+        }
+        x.heat = heat.get(&name).copied().unwrap_or(0.0);
+    }
+    let mut sectors: Vec<&toml::Value> = v["sector"].as_array().ok_or("no sectors")?.iter().filter(|t| laid(t)).collect();
+    sectors.sort_by_key(|t| stage(t));
+    for t in sectors {
+        let name = t["name"].as_str().ok_or("a sector with no name")?.to_string();
+        let i = match g.sectors.iter().position(|x| x.name == name) {
+            Some(i) => i,
+            None => {
+                g.sectors.push(GSector { name, ..GSector::default() });
+                g.sectors.len() - 1
+            }
+        };
+        let x = &mut g.sectors[i];
+        if let Some(s) = t.get("good").and_then(|x| x.as_str()) {
+            x.good = s.to_string();
+        }
+        if let Some(a) = t.get("alpha").and_then(num) {
+            x.alpha = a;
+        }
+        if let Some(a) = t.get("A").and_then(num) {
+            x.a = a;
+        }
+    }
+    let mut methods: Vec<&toml::Value> = v["method"].as_array().ok_or("no methods")?.iter().filter(|t| laid(t)).collect();
+    methods.sort_by_key(|t| stage(t));
+    let mut machined = false;
+    for t in methods {
+        if stage(t) >= 1 && !machined {
+            machines_content(&mut g);
+            machined = true;
+        }
+        let name = t["name"].as_str().ok_or("a method with no name")?.to_string();
+        let i = match g.methods.iter().position(|x| x.name == name) {
+            Some(i) => i,
+            None => {
+                g.methods.push(GMethod { name, a0: 1.0, ..GMethod::default() });
+                g.methods.len() - 1
+            }
+        };
+        let x = &mut g.methods[i];
+        if let Some(s) = t.get("output").and_then(|x| x.as_str()) {
+            x.output = s.to_string();
+        }
+        if let Some(p) = pairs(t.get("inputs")) {
+            x.inputs = p;
+        }
+        if let Some(p) = pairs(t.get("capital")) {
+            x.capital = p;
+        }
+        for (k, slot) in [("heat", &mut x.heat), ("labor", &mut x.labor), ("K0", &mut x.k0), ("A0", &mut x.a0)] {
+            if let Some(n) = t.get(k).and_then(num) {
+                *slot = n;
+            }
+        }
+        if let Some(b) = t.get("known").and_then(|x| x.as_bool()) {
+            x.known = b;
+        }
+        if let Some(y) = t.get("target").and_then(|x| x.as_integer()) {
+            x.target = Some(y);
+        }
+    }
+    if !machined {
+        machines_content(&mut g);
+    }
+    // a name of a later stage left out of a table is dropped, as the tree drops it
+    let names: BTreeSet<String> = g.goods.iter().map(|x| x.name.clone()).collect();
+    for m in &mut g.methods {
+        m.inputs.retain(|k, _| names.contains(k));
+        m.capital.retain(|k, _| names.contains(k));
+    }
+    Ok(g)
+}
+
+/// The core's `machines_content`, on stage 0: the converter's and the steel rail mill's plant at three
+/// tenths of the port's, and the steel rail mill's steel over a steel rail's worth in iron rails.
+fn machines_content(g: &mut Game) {
+    for m in g.methods.iter_mut().filter(|m| m.name == "bessemer" || m.name == "steel_rolling") {
+        for v in m.capital.values_mut() {
+            *v *= MACHINES_PLANT_SCALE;
+        }
+        if m.name == "steel_rolling" {
+            if let Some(s) = m.inputs.get_mut("steel") {
+                *s /= MACHINES_STEEL_RAIL_WORTH;
+            }
+        }
+    }
+}
+
+impl Game {
+    pub fn good(&self, name: &str) -> Option<&GGood> {
+        self.goods.iter().find(|g| g.name == name)
+    }
+    /// A good's kilograms a unit, where it has a mass.
+    pub fn unit_kg(&self, name: &str) -> Option<f64> {
+        self.good(name).and_then(|g| g.unit_t).map(|t| t * 1000.0)
+    }
+}
+
+// ------------------------------------------------------------------------------------------------ folding
+
+/// What one card of a world gathers from matter's rows, for one unit of the world's good: hours by class,
+/// the world's goods, heat in units of the core's heat (timber's at 1.0), the rents of the sites met (in
+/// hours, at matter's rents), plant hours, and what was folded, dropped or cut.
+#[derive(Clone, Debug, Default)]
+pub struct Acc {
+    /// hours by class, with the part of each resting on estimates or fallbacks
+    pub hours: [f64; 5],
+    pub est: [f64; 5],
+    pub inputs: BTreeMap<String, f64>,
+    pub heat: f64,
+    /// rents of the sites met, hours (farmland and town land: matter's recursion charges no other)
+    pub rent: f64,
+    /// the sites met and what of each, in their own units
+    pub sites: BTreeMap<String, f64>,
+    /// plant charged as hours by the rows (not written: the core's plant is goods)
+    pub plant: f64,
+    /// each good of matter's folded, with the row folded and its quantity, in matter's units
+    pub folds: BTreeMap<String, (String, f64)>,
+    /// what was dropped, and why
+    pub dropped: BTreeMap<String, f64>,
+}
+
+impl Acc {
+    pub fn labour_h(&self) -> f64 {
+        self.hours.iter().sum()
+    }
+    pub fn est_h(&self) -> f64 {
+        self.est.iter().sum()
+    }
+    fn add_row(&mut self, mx: &Matter, r: usize, x: f64) {
+        let sp = &mx.split[r];
+        let row = &mx.hm.rows[r];
+        let sum: f64 = sp.split.iter().sum();
+        if sp.kind.is_some() && sum > 0.0 {
+            for k in 0..5 {
+                self.hours[k] += x * sp.split[k];
+                self.est[k] += x * sp.est[k];
+            }
+        } else {
+            // a row with no kind: its written hours, all of them resting on nothing read, counted as haul
+            self.hours[0] += x * row.labour;
+            self.est[0] += x * row.labour;
+        }
+        self.plant += x * row.plant;
+        for &(s, a) in &row.sites {
+            self.rent += x * a * mx.rents.get(s).copied().unwrap_or(0.0);
+            *self.sites.entry(mx.hm.sites[s].name.clone()).or_insert(0.0) += x * a;
+        }
+    }
+}
+
+/// How one world maps matter's goods to its own: each of matter's goods that counts as a world good, with
+/// matter's units in one of the world's.
+pub struct Map {
+    pub of: BTreeMap<usize, (String, f64)>,
+    /// the world's goods that are fuels, with their units of heat a unit
+    pub fuel: BTreeMap<String, f64>,
+}
+
+/// The years at which a row's first know-how is looked for: matter's decades.
+fn decades() -> Vec<i32> {
+    (1750..=2050).step_by(10).collect()
+}
+
+/// The folding of one card: matter, the world's map, the method's own overrides, and the recursion's best
+/// rows by year (cached).
+pub struct Folder<'a> {
+    pub mx: &'a Matter,
+    pub map: &'a Map,
+    pub fold: BTreeMap<usize, usize>,
+    pub count: BTreeMap<usize, (String, f64)>,
+    pub depth: usize,
+    pub year: i32,
+    pub best: &'a std::cell::RefCell<BTreeMap<i32, solve::Prices>>,
+}
+
+impl Matter {
+    /// The first of matter's decades whose know-how allows row `r`, or None.
+    pub fn first_year(&self, r: usize) -> Option<i32> {
+        decades().into_iter().find(|&y| {
+            let cap = history::capability(y, &self.e.top);
+            cap.allows(&self.hm.rows[r].req) && self.hm.allowed(&cap)[r]
+        })
+    }
+
+    /// The cost recursion's prices at year `y` (the 1750 menu's hours, the year's know-how), cached.
+    pub fn prices_at<'c>(&self, cache: &'c std::cell::RefCell<BTreeMap<i32, solve::Prices>>, y: i32) -> std::cell::Ref<'c, solve::Prices> {
+        if !cache.borrow().contains_key(&y) {
+            let p = if y == 1750 {
+                self.p.clone()
+            } else {
+                let cap = history::capability(y, &self.e.top);
+                let allowed = self.hm.allowed(&cap);
+                solve::recursion(&self.hm, &allowed, Joint::Whole, &self.rents, 50_000)
+            };
+            cache.borrow_mut().insert(y, p);
+        }
+        std::cell::Ref::map(cache.borrow(), |c| &c[&y])
+    }
+}
+
+impl<'a> Folder<'a> {
+    /// `need` of matter's good `g` into the card: a world good as an input (or, under heat, as heat), a free
+    /// good dropped, any other good folded through its row.
+    pub fn take(&self, acc: &mut Acc, g: usize, need: f64, in_heat: bool, depth: usize) {
+        if need == 0.0 {
+            return;
+        }
+        let mx = self.mx;
+        let good = &mx.hm.goods[g];
+        if good.is_free() {
+            return;
+        }
+        let world = self.count.get(&g).or_else(|| self.map.of.get(&g));
+        if let Some((w, per)) = world {
+            let units = need / per;
+            match self.map.fuel.get(w) {
+                Some(&h) if in_heat => acc.heat += units * h,
+                _ => *acc.inputs.entry(w.clone()).or_insert(0.0) += units,
+            }
+            return;
+        }
+        if depth > self.depth {
+            *acc.dropped.entry(format!("{} (a fold deeper than {}: cut)", mx.key(g), self.depth)).or_insert(0.0) += need;
+            return;
+        }
+        let r = match self.fold.get(&g) {
+            Some(&r) => Some(r),
+            None => {
+                let first = mx.prices_at(self.best, self.year).best[g];
+                // a good not made at the method's year: its first year's best
+                first.or_else(|| decades().into_iter().filter(|&y| y > self.year).find_map(|y| mx.prices_at(self.best, y).best[g]))
+            }
+        };
+        let Some(r) = r else {
+            *acc.dropped.entry(format!("{} (no row makes it in any decade)", mx.key(g))).or_insert(0.0) += need;
+            return;
+        };
+        let row = &mx.hm.rows[r];
+        let q = row.out_of(g) - row.in_of(g);
+        if q <= 0.0 {
+            *acc.dropped.entry(format!("{} (its row {:?} takes as much as it gives)", mx.key(g), row.name)).or_insert(0.0) += need;
+            return;
+        }
+        let x = need / q;
+        let e = acc.folds.entry(mx.key(g)).or_insert((row.name.clone(), 0.0));
+        e.1 += need;
+        acc.add_row(mx, r, x);
+        let heat = in_heat || matches!(good.kind, Kind::Heat(_));
+        for &(i, a) in &row.ins {
+            if i != g {
+                self.take(acc, i, a * x, heat, depth + 1);
+            }
+        }
+    }
+}
+
+// ------------------------------------------------------------------------------------------------ the map
+
+impl Matter {
+    /// Kilograms in one of matter's units of a good: 1 for a good counted in kilograms (one with atoms);
+    /// for a product with none (an implement, cloth, machinery), the kilograms of material its best row
+    /// takes for one, down to three products deep; None where it has no row.
+    pub fn mass(&self, g: usize, depth: usize) -> Option<f64> {
+        if self.kg(g) > 0.0 {
+            return Some(1.0);
+        }
+        if depth > 3 {
+            return None;
+        }
+        let r = self.p.best[g].or_else(|| (0..self.hm.rows.len()).find(|&r| self.hm.rows[r].main == g))?;
+        self.row_mass(r, g, depth)
+    }
+
+    /// Kilograms in a unit of good `g` as row `r` makes it (see `mass`).
+    pub fn row_mass(&self, r: usize, g: usize, depth: usize) -> Option<f64> {
+        if self.kg(g) > 0.0 {
+            return Some(1.0);
+        }
+        let row = &self.hm.rows[r];
+        let q = row.out_of(g) - row.in_of(g);
+        if q <= 0.0 {
+            return None;
+        }
+        let mut kg = 0.0;
+        for &(i, a) in &row.ins {
+            if i == g || self.hm.goods[i].is_free() || self.hm.goods[i].is_energy() {
+                continue;
+            }
+            kg += a * self.mass(i, depth + 1).unwrap_or(0.0);
+        }
+        if kg > 0.0 { Some(kg / q) } else { None }
+    }
+}
+
+/// The world's map of matter's goods: every counterpart, `also` and ore of a deposit named in the hand file.
+pub fn build_map(mx: &Matter, game: &Game, hand: &Hand) -> Result<(Map, Vec<String>), String> {
+    let mut of: BTreeMap<usize, (String, f64)> = BTreeMap::new();
+    let mut notes = Vec::new();
+    for gg in &game.goods {
+        let hg = hand.good.get(&gg.name).ok_or_else(|| format!("data/hand.toml: no [good.{}]", gg.name))?;
+        let keys: Vec<&String> = hg.counterpart.iter().chain(hg.also.iter()).collect();
+        for k in keys {
+            let g = mx.good(k).ok_or_else(|| format!("data/hand.toml: [good.{}] names {k:?}, which is not a good of matter's menu", gg.name))?;
+            let per = match (hg.per_unit, game.unit_kg(&gg.name)) {
+                (Some(p), _) => p,
+                (None, Some(kg)) => kg / mx.mass(g, 0).ok_or_else(|| format!("[good.{}]: {k:?} has no mass a unit", gg.name))?,
+                (None, None) => return Err(format!("data/hand.toml: [good.{}] has no mass and no per_unit", gg.name)),
+            };
+            if let Some((w, _)) = of.get(&g) {
+                notes.push(format!("{k} counts as {w} already, not as {}", gg.name));
+                continue;
+            }
+            of.insert(g, (gg.name.clone(), per));
+        }
+        if !hg.deposits.is_empty() {
+            let kg = game.unit_kg(&gg.name).ok_or_else(|| format!("[good.{}] has deposits and no mass", gg.name))?;
+            for dep in &hg.deposits {
+                let di = mx.e.d.deposits.iter().position(|d| &d.name == dep).ok_or_else(|| format!("data/hand.toml: [good.{}]: no deposit {dep:?} in data/deposits.toml", gg.name))?;
+                for (g, good) in mx.hm.goods.iter().enumerate() {
+                    if let Kind::Ore(i) = good.kind {
+                        if mx.e.d.ores[i].deposit == di {
+                            of.entry(g).or_insert((gg.name.clone(), kg));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    let fuel = game.goods.iter().filter(|g| g.heat > 0.0).map(|g| (g.name.clone(), g.heat)).collect();
+    Ok((Map { of, fuel }, notes))
+}
+
+// ------------------------------------------------------------------------------------------------ the cards
+
+/// A compiled method's card, for one unit of its good, as written (for a new works of the usual size and
+/// skill to use matter's numbers), with what it rests on.
+#[derive(Clone, Debug, Default)]
+pub struct Card {
+    pub method: String,
+    pub output: String,
+    pub row: String,
+    /// the decade whose know-how chose the rows folded in: the row's first
+    pub year: i32,
+    /// matter's units of the row's good in one of the world's
+    pub per_unit: f64,
+    /// the card's sums, before size and skill: hours by class and the rest (one unit, as matter has it)
+    pub acc: Acc,
+    /// the share of the row's whole cost its good carries, where its other outputs were split off by value
+    pub share: f64,
+    /// the other outputs, with how each was taken
+    pub others: Vec<String>,
+    /// as written: worker-months, units of each good, units of heat
+    pub labor: f64,
+    pub inputs: BTreeMap<String, f64>,
+    pub heat: f64,
+    /// the plant bill as goods a unit of monthly capacity, where matter has a bill for the row
+    pub capital: Option<BTreeMap<String, f64>>,
+    pub bill: String,
+    /// what the bill's goods and hours left out
+    pub bill_left: Vec<String>,
+    /// the row's own hours by class (the tasks file's shares) and the share resting on estimates
+    pub own: [f64; 5],
+    pub est_share: f64,
+}
+
+fn sig(x: f64, n: i32) -> f64 {
+    if x == 0.0 || !x.is_finite() {
+        return x;
+    }
+    let d = n - 1 - x.abs().log10().floor() as i32;
+    let f = 10f64.powi(d);
+    (x * f).round() / f
+}
+
+/// Kilograms a unit of a good the game counts by its method's work (building work: what the game's own card
+/// puts in place, its inputs' kilograms).
+fn put_in_place(game: &Game, gm: &GMethod) -> f64 {
+    gm.inputs.iter().map(|(k, q)| q * game.unit_kg(k).unwrap_or(0.0)).sum()
+}
+
+/// A folder for one card, with the method's overrides.
+fn folder<'a>(mx: &'a Matter, map: &'a Map, hand: &Hand, hm: Option<&HandMethod>, game: &Game, year: i32, cache: &'a std::cell::RefCell<BTreeMap<i32, solve::Prices>>) -> Result<Folder<'a>, String> {
+    let mut fold = BTreeMap::new();
+    let mut count = BTreeMap::new();
+    if let Some(hm) = hm {
+        for (gk, rn) in &hm.fold {
+            let g = mx.good(gk).ok_or_else(|| format!("fold: no good {gk:?}"))?;
+            let r = mx.row(rn).ok_or_else(|| format!("fold: no row {rn:?}"))?;
+            fold.insert(g, r);
+        }
+        for (gk, w) in &hm.count {
+            let g = mx.good(gk).ok_or_else(|| format!("count: no good {gk:?}"))?;
+            let kg = game.unit_kg(w).ok_or_else(|| format!("count: {w} has no mass"))?;
+            count.insert(g, (w.clone(), kg / mx.mass(g, 0).unwrap_or(1.0)));
+        }
+    }
+    Ok(Folder { mx, map, fold, count, depth: hand.chosen.fold_depth, year, best: cache })
+}
+
+/// A method's card from its row (see the module's head and docs/worlds/matter.md).
+pub fn method_card(mx: &Matter, game: &Game, hand: &Hand, map: &Map, cache: &std::cell::RefCell<BTreeMap<i32, solve::Prices>>, gm: &GMethod, hm: &HandMethod) -> Result<Card, String> {
+    let rn = hm.row.as_ref().ok_or_else(|| format!("[method.{}] has neither row nor keep", gm.name))?;
+    let r = mx.row(rn).ok_or_else(|| format!("[method.{}]: no row {rn:?} in matter's menu", gm.name))?;
+    let row = &mx.hm.rows[r];
+    let year = mx.first_year(r).unwrap_or(1750);
+    let main = match &hm.main {
+        Some(k) => mx.good(k).ok_or_else(|| format!("[method.{}]: no good {k:?}", gm.name))?,
+        None => row.main,
+    };
+    let q = row.out_of(main) - row.in_of(main);
+    if q <= 0.0 {
+        return Err(format!("[method.{}]: its row gives no {}", gm.name, mx.key(main)));
+    }
+    let gg = game.good(&gm.output).ok_or("no output")?;
+    let mass = mx.row_mass(r, main, 0).unwrap_or(1.0);
+    let per_unit = match (hand.good.get(&gm.output).and_then(|h| h.per_unit), gg.unit_t) {
+        (Some(p), _) => p,
+        (None, Some(t)) => t * 1000.0 / mass,
+        (None, None) => put_in_place(game, gm) / mass,
+    };
+    let s = per_unit / q;
+    let f = folder(mx, map, hand, Some(hm), game, year, cache)?;
+    let mut acc = Acc::default();
+    acc.add_row(mx, r, s);
+    let own = mx.split[r].split;
+    let own_sum: f64 = own.iter().sum();
+    let est_share = if own_sum > 0.0 { mx.split[r].est.iter().sum::<f64>() / own_sum } else { 1.0 };
+    for &(i, a) in &row.ins {
+        if i != main {
+            f.take(&mut acc, i, a * s, false, 1);
+        }
+    }
+    // the row's other outputs: against a world good the card takes, by value, or dropped
+    let mut others = Vec::new();
+    let p = &mx.p.p;
+    let mut v_other = 0.0;
+    for &(c, a) in &row.outs {
+        if c == main {
+            continue;
+        }
+        let x = a * s;
+        if let Some((w, per)) = f.count.get(&c).or_else(|| map.of.get(&c)) {
+            if let Some(v) = acc.inputs.get_mut(w) {
+                let units = x / per;
+                *v = (*v - units).max(0.0);
+                others.push(format!("{} {x:.4} netted against its input {w} ({units:.4} units)", mx.key(c)));
+                continue;
+            }
+        }
+        if p[c].is_finite() && p[c] > 0.0 && p[main].is_finite() {
+            v_other += x * p[c];
+            others.push(format!("{} {x:.4} split off by its value at 1750 ({:.4} h a unit)", mx.key(c), p[c]));
+        } else {
+            others.push(format!("{} {x:.4} dropped (no price at 1750)", mx.key(c)));
+        }
+    }
+    let v_main = per_unit * p[main];
+    let share = if v_other > 0.0 && v_main.is_finite() && v_main > 0.0 { v_main / (v_main + v_other) } else { 1.0 };
+    if share < 1.0 {
+        for k in 0..5 {
+            acc.hours[k] *= share;
+            acc.est[k] *= share;
+        }
+        acc.inputs.values_mut().for_each(|v| *v *= share);
+        acc.heat *= share;
+        acc.rent *= share;
+        acc.plant *= share;
+    }
+    // size and skill: a new works of the usual size (K0) at the skill it is found with (A0) uses this
+    let a0 = gm.a0;
+    let mut inputs: BTreeMap<String, f64> = acc.inputs.iter().filter(|(_, v)| **v > 0.0).map(|(k, v)| (k.clone(), v * a0.powf(0.35) / 1.1)).collect();
+    let mut heat = acc.heat * a0.sqrt() / 1.2;
+    if let Some(fuel) = &hm.heat_as {
+        let h = map.fuel.get(fuel).copied().ok_or_else(|| format!("[method.{}]: heat_as {fuel:?} is not a fuel", gm.name))?;
+        *inputs.entry(fuel.clone()).or_insert(0.0) += heat / h;
+        heat = 0.0;
+    }
+    let labor = (acc.labour_h() + acc.rent) / HOURS_A_MONTH * a0 / 1.8;
+    // the plant bill, its goods folded to the world's (their hours and heat left out: the core's plant is goods)
+    let (mut capital, mut bill, mut bill_left) = (None, String::new(), Vec::new());
+    if let Some(b) = crate::plant_bills::bill_for(&mx.e.m, &mx.e.d, &mx.e.pr, r) {
+        let rowmain_per_world = s * row.out_of(row.main);
+        let mut ca = Acc::default();
+        for (k, amt) in &b.goods {
+            match crate::plant_bills::good_of(&mx.hm, &mx.e.pr, k) {
+                Some((g, standin)) => {
+                    if standin {
+                        bill_left.push(format!("{k} stood in by cast iron"));
+                    }
+                    f.take(&mut ca, g, amt * rowmain_per_world * 12.0, false, 1);
+                }
+                None => bill_left.push(format!("{k} {amt:.4e} a kg a year: no such good")),
+            }
+        }
+        if ca.labour_h() > 0.0 {
+            bill_left.push(format!("{:.3} hours a unit of monthly capacity in the bill's materials", ca.labour_h()));
+        }
+        if b.build_hours > 0.0 {
+            bill_left.push(format!("{:.3} hours to build and erect a unit of monthly capacity", b.build_hours * rowmain_per_world * 12.0));
+        }
+        if ca.heat > 0.0 {
+            bill_left.push(format!("{:.3} units of heat in the bill's materials", ca.heat));
+        }
+        for d in ca.dropped.keys() {
+            bill_left.push(format!("{d} dropped"));
+        }
+        capital = Some(ca.inputs.into_iter().filter(|(_, v)| *v > 0.0).collect());
+        bill = format!("{} (life {} years, least {:.3e} of the row's good a year{})", b.key, b.life_years, b.least, if b.estimated { ", estimated" } else { "" });
+    }
+    Ok(Card { method: gm.name.clone(), output: gm.output.clone(), row: rn.clone(), year, per_unit, acc, share, others, labor, inputs, heat, capital, bill, bill_left, own, est_share })
+}
+
+/// A land sector's card: matter's hours a unit, the rent a unit, alpha and A.
+#[derive(Clone, Debug, Default)]
+pub struct Land {
+    pub sector: String,
+    pub good: String,
+    pub row: String,
+    pub per_unit: f64,
+    pub acc: Acc,
+    /// hours a unit (no rent) and the rent a unit, hours
+    pub h: f64,
+    pub rent: f64,
+    pub alpha: f64,
+    /// alpha from the rent (farm and pasture) or today's by name
+    pub alpha_from_rent: bool,
+    pub a: f64,
+    pub est_share: f64,
+    pub own: [f64; 5],
+    /// the world's goods the row takes, which the core's sector cannot take
+    pub left: Vec<String>,
+}
+
+pub fn land_card(mx: &Matter, game: &Game, hand: &Hand, map: &Map, cache: &std::cell::RefCell<BTreeMap<i32, solve::Prices>>, gs: &GSector) -> Result<Land, String> {
+    let hs = hand.sector.get(&gs.name).ok_or_else(|| format!("data/hand.toml: no [sector.{}]", gs.name))?;
+    let r = mx.row(&hs.row).ok_or_else(|| format!("[sector.{}]: no row {:?}", gs.name, hs.row))?;
+    let row = &mx.hm.rows[r];
+    let main = row.main;
+    let q = row.out_of(main) - row.in_of(main);
+    let kg = game.unit_kg(&gs.good).ok_or("a land good with no mass")?;
+    let per_unit = kg / mx.row_mass(r, main, 0).unwrap_or(1.0);
+    let s = per_unit / q;
+    let f = folder(mx, map, hand, None, game, 1750, cache)?;
+    let mut acc = Acc::default();
+    acc.add_row(mx, r, s);
+    for &(i, a) in &row.ins {
+        if i != main {
+            f.take(&mut acc, i, a * s, false, 1);
+        }
+    }
+    let left: Vec<String> = acc.inputs.iter().map(|(k, v)| format!("{v:.4} {k}")).chain(if acc.heat > 0.0 { Some(format!("{:.4} heat", acc.heat)) } else { None }).collect();
+    let h = acc.labour_h();
+    let rent = acc.rent;
+    let from_rent = gs.name == "farm" || gs.name == "pasture";
+    let alpha = if from_rent { rent / (rent + h) } else { gs.alpha };
+    let a = match hand.measured.get(&gs.name) {
+        Some(m) => HOURS_A_MONTH * m.l_over_lam.powf(alpha) / (h * m.f * m.mult),
+        None => f64::NAN,
+    };
+    let own = mx.split[r].split;
+    let own_sum: f64 = own.iter().sum();
+    let est_share = if own_sum > 0.0 { mx.split[r].est.iter().sum::<f64>() / own_sum } else { 1.0 };
+    Ok(Land { sector: gs.name.clone(), good: gs.good.clone(), row: hs.row.clone(), per_unit, acc, h, rent, alpha, alpha_from_rent: from_rent, a, est_share, own, left })
+}
+
+// ------------------------------------------------------------------------------------------------ the prices
+
+/// How a recursion over a world's cards prices: the wage a hand-month, the margin a price is grossed up
+/// by, and plant's charge a year on its value.
+#[derive(Clone, Copy, Debug)]
+pub struct Rule {
+    pub wage: f64,
+    pub margin: f64,
+    pub plant: f64,
+}
+
+/// Each good's cost a unit by Leontief's and Sraffa's sum over a world's cards (`game.methods` as the world
+/// has them), at the land's prices given: the least over the methods known in 1750 of what a new works of
+/// the usual size spends on a unit (labour, inputs, heat at the cheapest fuel's price a unit of heat, plant
+/// at the hurdle and wear), grossed up by the margin, swept to its fixed point; then a good no method known
+/// in 1750 makes, by its first method (the least `target`) at those prices. Returns the prices and, for each
+/// good, the method that priced it.
+pub fn recursion(game: &Game, land: &BTreeMap<String, f64>, rule: Rule) -> (BTreeMap<String, f64>, BTreeMap<String, String>) {
+    let mut p: BTreeMap<String, f64> = game.goods.iter().map(|g| (g.name.clone(), land.get(&g.name).copied().unwrap_or(f64::INFINITY))).collect();
+    let mut by: BTreeMap<String, String> = land.keys().map(|k| (k.clone(), "land".to_string())).collect();
+    let fuels: Vec<(String, f64)> = game.goods.iter().filter(|g| g.heat > 0.0).map(|g| (g.name.clone(), g.heat)).collect();
+    let cost = |m: &GMethod, p: &BTreeMap<String, f64>| -> f64 {
+        let ph = fuels.iter().map(|(f, h)| p[f] / h).fold(f64::INFINITY, f64::min);
+        let a0 = m.a0;
+        let mut c = m.labor * 1.8 / a0 * rule.wage;
+        for (k, q) in &m.inputs {
+            c += q * 1.1 / a0.powf(0.35) * p[k];
+        }
+        if m.heat > 0.0 {
+            c += m.heat * 1.2 / a0.sqrt() * ph;
+        }
+        for (k, q) in &m.capital {
+            c += q * p[k] * rule.plant / 12.0;
+        }
+        c / (1.0 - rule.margin)
+    };
+    for phase in 0..2 {
+        // phase 0: the methods known in 1750; phase 1: each good still unpriced, by its first method
+        let first: BTreeMap<String, usize> = if phase == 0 {
+            BTreeMap::new()
+        } else {
+            let mut f = BTreeMap::new();
+            for (i, m) in game.methods.iter().enumerate() {
+                let when = |m: &GMethod| if m.known { i64::MIN } else { m.target.unwrap_or(i64::MAX) };
+                let e = f.entry(m.output.clone()).or_insert(i);
+                if when(m) < when(&game.methods[*e]) {
+                    *e = i;
+                }
+            }
+            f
+        };
+        let open: BTreeSet<String> = p.iter().filter(|(_, v)| !v.is_finite()).map(|(k, _)| k.clone()).collect();
+        for _ in 0..500 {
+            let mut moved = false;
+            for (i, m) in game.methods.iter().enumerate() {
+                if land.contains_key(&m.output) {
+                    continue;
+                }
+                let ok = if phase == 0 { m.known } else { open.contains(&m.output) && first.get(&m.output) == Some(&i) };
+                if !ok {
+                    continue;
+                }
+                let c = cost(m, &p);
+                if !c.is_finite() {
+                    continue;
+                }
+                let old = p[&m.output];
+                let better = if phase == 0 { c < old * (1.0 - 1e-12) } else { (c - old).abs() > 1e-12 * c.abs() || !old.is_finite() };
+                if better {
+                    p.insert(m.output.clone(), c);
+                    by.insert(m.output.clone(), m.name.clone());
+                    moved = true;
+                }
+            }
+            if !moved {
+                break;
+            }
+        }
+    }
+    (p, by)
+}
+
+// ------------------------------------------------------------------------------------------------ the world
+
 /// What a compile writes, and how.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Prices {
@@ -181,14 +1010,454 @@ impl Default for Arm {
     }
 }
 
-/// A compiled world: its files by name, and the gap table as markdown.
+/// A compiled world: its files by name, the gap table as markdown, and what it rests on.
 pub struct Written {
     pub files: Vec<(String, String)>,
     pub gap: String,
+    pub cards: Vec<Card>,
+    pub land: Vec<Land>,
+    pub kept: Vec<(String, String)>,
+    /// compiled methods whose output's mass is above their inputs' by more than 2 per cent, and why
+    pub mass: Vec<(String, f64, f64, bool)>,
+    /// today's weights that do not come back from unit_t
+    pub weights: Vec<String>,
+    /// the share of the world's hours resting on estimates or fallbacks, at 1750's make of the game
+    pub est_share: f64,
 }
 
-/// Compile the world (see the module's head).
-pub fn compile(mx: &Matter, content: &str, tasks: &str, hand: &str, arm: &Arm) -> Result<Written, String> {
-    let _ = (mx, content, tasks, hand, arm);
-    Err("not yet".into())
+fn fmt(x: f64) -> String {
+    let v = sig(x, 4);
+    if v == 0.0 {
+        "0.0".into()
+    } else if v.abs() >= 1e-3 && v.abs() < 1e7 {
+        let s = format!("{v}");
+        if s.contains('.') || s.contains('e') { s } else { format!("{s}.0") }
+    } else {
+        format!("{v:e}")
+    }
+}
+
+fn table(m: &BTreeMap<String, f64>) -> String {
+    if m.is_empty() {
+        return "{ }".into();
+    }
+    format!("{{ {} }}", m.iter().map(|(k, v)| format!("{k} = {}", fmt(*v))).collect::<Vec<_>>().join(", "))
+}
+
+/// Today's kinds of `data/tasks.toml`: each method's kind's name and shares.
+fn kinds_of(tasks: &str) -> Result<BTreeMap<String, (String, [f64; 5])>, String> {
+    let v: toml::Value = toml::from_str(tasks).map_err(|e| format!("data/tasks.toml: {e}"))?;
+    let mut out = BTreeMap::new();
+    for k in v["kind"].as_array().ok_or("data/tasks.toml: no kinds")? {
+        let name = k["name"].as_str().unwrap_or("").to_string();
+        let t: Vec<f64> = k["tasks"].as_array().ok_or("a kind with no tasks")?.iter().filter_map(num).collect();
+        let t: [f64; 5] = t.try_into().map_err(|_| format!("kind {name}: not five shares"))?;
+        for m in k["methods"].as_array().ok_or("a kind with no methods")? {
+            out.insert(m.as_str().unwrap_or("").to_string(), (name.clone(), t));
+        }
+    }
+    Ok(out)
+}
+
+/// Shares to four figures that add up to one exactly: the largest takes what the others leave.
+fn shares(h: &[f64; 5]) -> [f64; 5] {
+    let tot: f64 = h.iter().sum();
+    let mut s = h.map(|x| (x / tot * 1e4).round() / 1e4);
+    let big = (0..5).fold(0, |b, i| if s[i] > s[b] { i } else { b });
+    let rest: f64 = (0..5).filter(|&i| i != big).map(|i| s[i]).sum();
+    s[big] = ((1.0 - rest) * 1e4).round() / 1e4;
+    s
+}
+
+fn shares_text(s: &[f64; 5]) -> String {
+    format!("[{}]", s.iter().map(|x| format!("{x:.4}")).collect::<Vec<_>>().join(", "))
+}
+
+/// Compile the world (see the module's head). `tasks_commit` names the commit `data/tasks.toml` was last
+/// changed in, for the comment above the uses copied from it.
+pub fn compile(mx: &Matter, content: &str, tasks: &str, hand_text: &str, arm: &Arm, tasks_commit: &str) -> Result<Written, String> {
+    let hand = read_hand(hand_text)?;
+    let game = read_game(content)?;
+    let (map, map_notes) = build_map(mx, &game, &hand)?;
+    let cache = std::cell::RefCell::new(BTreeMap::new());
+    let ch = &hand.chosen;
+    // every method and sector of the game is in the hand file
+    for m in &game.methods {
+        let hm = hand.method.get(&m.name).ok_or_else(|| format!("data/hand.toml: no [method.{}]", m.name))?;
+        if hm.row.is_some() == hm.keep.is_some() {
+            return Err(format!("data/hand.toml: [method.{}] must say row or keep, not both nor neither", m.name));
+        }
+    }
+    let mut cards = Vec::new();
+    let mut kept = Vec::new();
+    for m in &game.methods {
+        let hm = &hand.method[&m.name];
+        match &hm.keep {
+            Some(why) => kept.push((m.name.clone(), why.clone())),
+            None => cards.push(method_card(mx, &game, &hand, &map, &cache, m, hm)?),
+        }
+    }
+    let mut land = Vec::new();
+    for s in &game.sectors {
+        land.push(land_card(mx, &game, &hand, &map, &cache, s)?);
+    }
+    if arm.land {
+        for l in &land {
+            if !l.a.is_finite() {
+                return Err(format!("data/hand.toml: no [measured.{}]: the land is compiled from the game's measured 1750 (--only methods writes the methods alone)", l.sector));
+            }
+        }
+    }
+    // the world's cards, as a run plays them
+    let mut world = game.clone();
+    if arm.methods {
+        for c in &cards {
+            let m = world.methods.iter_mut().find(|m| m.name == c.method).unwrap();
+            m.inputs = c.inputs.clone();
+            m.heat = c.heat;
+            m.labor = c.labor;
+            if let Some(k) = &c.capital {
+                m.capital = k.clone();
+            }
+        }
+    }
+    if arm.land {
+        for l in &land {
+            let s = world.sectors.iter_mut().find(|s| s.name == l.sector).unwrap();
+            s.alpha = l.alpha;
+            s.a = l.a;
+        }
+    }
+    let rule = Rule { wage: ch.wage, margin: ch.margin, plant: ch.hurdle + ch.wear };
+    let land_price = |w: &Game, compiled: bool| -> BTreeMap<String, f64> {
+        w.sectors.iter().map(|s| {
+            let today = w.good(&s.good).map_or(f64::NAN, |g| g.price);
+            let p = match land.iter().find(|l| l.sector == s.name) {
+                Some(l) if compiled => l.h / HOURS_A_MONTH * ch.wage / (1.0 - l.alpha),
+                _ => today,
+            };
+            (s.good.clone(), p)
+        }).collect()
+    };
+    let (p_world, by_world) = recursion(&world, &land_price(&world, arm.land), rule);
+    let (p_game, by_game) = recursion(&game, &land_price(&game, false), rule);
+    // hours a unit: the same sum in hours, no margin and no plant; the land at matter's hours (the world)
+    // or the labour's share of its base price at the base wage (the game: the bridge's reading)
+    let hrule = Rule { wage: HOURS_A_MONTH, margin: 0.0, plant: 0.0 };
+    let h_land_world: BTreeMap<String, f64> = if arm.land {
+        land.iter().map(|l| (l.good.clone(), l.h)).collect()
+    } else {
+        game.sectors.iter().map(|s| (s.good.clone(), (1.0 - s.alpha) * game.good(&s.good).unwrap().price / ch.wage * HOURS_A_MONTH)).collect()
+    };
+    let h_land_game: BTreeMap<String, f64> = game.sectors.iter().map(|s| (s.good.clone(), (1.0 - s.alpha) * game.good(&s.good).unwrap().price / ch.wage * HOURS_A_MONTH)).collect();
+    let (h_world, _) = recursion(&world, &h_land_world, hrule);
+    let (h_game, _) = recursion(&game, &h_land_game, hrule);
+    // weights and mass
+    let mut weights = Vec::new();
+    for g in &game.goods {
+        if let Some(t) = g.unit_t {
+            let w = sig(t / 0.0181, 2);
+            if (w - g.weight).abs() > 1e-9 {
+                weights.push(format!("{}: {} from its unit_t, {} today", g.name, fmt(w), fmt(g.weight)));
+            }
+        }
+    }
+    let mut mass = Vec::new();
+    for c in &cards {
+        let Some(out) = game.unit_kg(&c.output) else { continue };
+        let ins: f64 = c.acc.inputs.iter().map(|(k, v)| v * game.unit_kg(k).unwrap_or(f64::NAN)).sum();
+        if !ins.is_finite() {
+            continue;
+        }
+        let row = &mx.hm.rows[mx.row(&c.row).unwrap()];
+        let air = row.ins.iter().any(|(g, _)| mx.hm.goods[*g].is_free()) || c.acc.folds.keys().any(|k| k == "air" || k == "water");
+        if out > ins * 1.02 {
+            mass.push((c.method.clone(), out, ins, air));
+        }
+    }
+    // the share of hours resting on estimates: each compiled card's hours by the game's 1750 make is not at
+    // hand here, so it is reckoned card by card, each weighted by its hours a unit (docs/worlds/matter.md)
+    let est_share = {
+        let (mut h, mut e) = (0.0, 0.0);
+        for c in &cards {
+            h += c.acc.labour_h();
+            e += c.acc.est_h();
+        }
+        for l in &land {
+            h += l.acc.labour_h();
+            e += l.acc.est_h();
+        }
+        if h > 0.0 { e / h } else { f64::NAN }
+    };
+
+    // ---------------------------------------------------------------- content.toml
+    let mut ct = String::new();
+    let _ = writeln!(ct, "# THE MATTER WORLD (docs/worlds/matter.md): today's 30 goods, 7 land sectors and 51 methods as matter writes");
+    let _ = writeln!(ct, "# them, laid over the game's tree by name (`tree.world`). Written by the compile; do not edit it by hand:");
+    let _ = writeln!(ct, "#");
+    let _ = writeln!(ct, "#   cargo run --profile work -p isostate-matter --example compile -- --out data/worlds/matter{}{}", match (arm.methods, arm.land) {
+        (true, false) => " --only methods",
+        (false, true) => " --only land",
+        _ => "",
+    }, if arm.prices == Prices::Today { " --prices today" } else { "" });
+    let _ = writeln!(ct, "#");
+    let _ = writeln!(ct, "# Matter is read with its hand pass on and every other switch off, at 1750 ({} rounds of the step's prices, {}).", mx.rounds, if mx.settled { "settled" } else { "NOT settled" });
+    let _ = writeln!(ct, "# Each card is written for a new works of the usual size (K0) at the skill it is found with (A0): labour is");
+    let _ = writeln!(ct, "# matter's worker-months times A0 over 1.8, inputs matter's times A0^0.35 over 1.1, heat matter's times the root");
+    let _ = writeln!(ct, "# of A0 over 1.2, so that such a works uses what matter says. Heat is in units of the core's heat (timber's at");
+    let _ = writeln!(ct, "# 1.0): the fuel matter's heat rows burn for it, at the core's own heat values. What a card rests on is in the");
+    let _ = writeln!(ct, "# comment above it: matter's row, whether its hours are read or rest on estimates and fallbacks (the share), the");
+    let _ = writeln!(ct, "# rows folded in for goods that are none of the world's, and its other outputs. \"hand\" marks a number kept by");
+    let _ = writeln!(ct, "# hand from data/hand.toml; every key not written is today's, by name. No entry says `stage`: a world's entry");
+    let _ = writeln!(ct, "# at stage 0 would be passed over.");
+    let _ = writeln!(ct, "\n[meta]\ngoods = [");
+    for g in &game.goods {
+        let mut keys = vec![format!("name = \"{}\"", g.name)];
+        if let Some(t) = g.unit_t {
+            keys.push(format!("weight = {}", fmt(sig(t / 0.0181, 2))));
+        }
+        let price = if arm.prices == Prices::Compiled { p_world[&g.name] } else { g.price };
+        keys.push(format!("price = {}", fmt(price)));
+        let why = if arm.prices == Prices::Compiled { format!("price by the cards' recursion ({})", by_world.get(&g.name).map(|s| s.as_str()).unwrap_or("-")) } else { "price today's, by name (hand)".into() };
+        let wt = if g.unit_t.is_some() { "weight its unit_t over grain's" } else { "weight today's (hand: no mass)" };
+        let _ = writeln!(ct, "  {{ {} }},  # {why}; {wt}", keys.join(", "));
+    }
+    let _ = writeln!(ct, "]");
+    if arm.land {
+        for l in &land {
+            let _ = writeln!(ct, "\n# {}: matter's {:?} ({} kg a unit); {:.4} hours a unit, {:.1} per cent on estimates or fallbacks; rent {:.4} hours a unit",
+                l.sector, l.row, fmt(l.per_unit), l.h, 100.0 * l.est_share, l.rent);
+            let m = &hand.measured[&l.sector];
+            let _ = writeln!(ct, "# A from the game's 1750 (hand, measured): L/lam {}, f {}, mult {}; alpha {}", fmt(m.l_over_lam), fmt(m.f), fmt(m.mult),
+                if l.alpha_from_rent { "from matter's rent" } else { "today's, by name (hand: matter charges no rent here)" });
+            let _ = writeln!(ct, "[[sector]]\nname = \"{}\"", l.sector);
+            if l.alpha_from_rent {
+                let _ = writeln!(ct, "alpha = {}", fmt(l.alpha));
+            }
+            let _ = writeln!(ct, "A = {}", fmt(l.a));
+        }
+    }
+    if arm.methods {
+        for c in &cards {
+            let gm = game.methods.iter().find(|m| m.name == c.method).unwrap();
+            let _ = writeln!(ct, "\n# {}: matter's {:?} (from {}), {} of its units a unit; {:.4} hours a unit, {:.1} per cent on estimates or fallbacks{}",
+                c.method, c.row, c.year, fmt(c.per_unit), c.acc.labour_h(), 100.0 * (c.acc.est_h() / c.acc.labour_h().max(1e-300)),
+                if c.acc.rent > 0.0 { format!("; rent of its sites {:.4} hours, in its labour", c.acc.rent) } else { String::new() });
+            let folds: Vec<String> = c.acc.folds.iter().map(|(g, (r, q))| format!("{g} {:.4} by {r:?}", q)).collect();
+            if !folds.is_empty() {
+                let _ = writeln!(ct, "# folded: {}", folds.join("; "));
+            }
+            if !c.others.is_empty() {
+                let _ = writeln!(ct, "# other outputs: {}", c.others.join("; "));
+            }
+            if !c.acc.dropped.is_empty() {
+                let _ = writeln!(ct, "# dropped: {}", c.acc.dropped.keys().cloned().collect::<Vec<_>>().join("; "));
+            }
+            match &c.capital {
+                Some(_) => {
+                    let _ = writeln!(ct, "# capital: matter's bill {}; K0 today's (hand){}", c.bill, if c.bill_left.is_empty() { String::new() } else { format!("; left out: {}", c.bill_left.join("; ")) });
+                }
+                None => {
+                    let _ = writeln!(ct, "# capital and K0 today's (hand: no bill of matter's for this row)");
+                }
+            }
+            let _ = writeln!(ct, "# A0 {}, Q0, b, discover, target and found_after today's (hand)", fmt(gm.a0));
+            let _ = writeln!(ct, "[[method]]\nname = \"{}\"\ninputs = {}\nheat = {}\nlabor = {}", c.method, table(&c.inputs), fmt(c.heat), fmt(c.labor));
+            if let Some(k) = &c.capital {
+                let _ = writeln!(ct, "capital = {}", table(k));
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- tasks.toml
+    let today = kinds_of(tasks)?;
+    let mut tt = String::new();
+    let _ = writeln!(tt, "# THE MATTER WORLD's classes of task (docs/worlds/matter.md): data/tasks.toml with one kind for each method, named");
+    let _ = writeln!(tt, "# by the method. A compiled method's shares are matter's hours by class over its row's total, at 1750 with the hand");
+    let _ = writeln!(tt, "# pass; a method kept by hand keeps today's kind's. Written by the compile with content.toml; do not edit it by hand.");
+    let _ = writeln!(tt, "# The classes, their spread and every machine for tasks are copied from data/tasks.toml as they stand (hand).\n");
+    let head_start = tasks.find("[tasks]").ok_or("data/tasks.toml: no [tasks]")?;
+    let after = &tasks[head_start..];
+    let head_end = after.find("\n# ----").ok_or("data/tasks.toml: no divider after [tasks]")?;
+    let _ = writeln!(tt, "{}\n", after[..head_end].trim_end());
+    for m in &game.methods {
+        let line = match cards.iter().find(|c| c.method == m.name) {
+            Some(c) if c.own.iter().sum::<f64>() > 0.0 => {
+                let _ = writeln!(tt, "# matter's {:?}, {:.1} per cent of its hours on estimates or fallbacks", c.row, 100.0 * c.est_share);
+                shares(&c.own)
+            }
+            _ => {
+                let (k, s) = today.get(&m.name).ok_or_else(|| format!("data/tasks.toml names no kind for {}", m.name))?;
+                let _ = writeln!(tt, "# today's kind {k:?} (hand{})", if cards.iter().any(|c| c.method == m.name) { ": matter's row has no kind" } else { "" });
+                *s
+            }
+        };
+        let _ = writeln!(tt, "[[kind]]\nname = \"{}\"\ntasks = {}\nmethods = [\"{}\"]\n", m.name, shares_text(&line), m.name);
+    }
+    let sec_start = tasks.find("[[sector]]").ok_or("data/tasks.toml: no [[sector]]")?;
+    let uses_mark = tasks.find("# Machines for tasks").ok_or("data/tasks.toml: no machines for tasks")?;
+    let uses_start = tasks[..uses_mark].rfind("# ----").ok_or("no divider before the machines")?;
+    let _ = writeln!(tt, "# The land: today's lines (hand), and after them, so that they stand in place of today's, matter's split for each");
+    let _ = writeln!(tt, "# compiled sector whose row's split is read from a source and rests on no estimate or fallback.\n");
+    let _ = writeln!(tt, "{}\n", tasks[sec_start..uses_start].trim_end());
+    if arm.land {
+        for l in land.iter().filter(|l| l.est_share == 0.0 && l.own.iter().sum::<f64>() > 0.0) {
+            let _ = writeln!(tt, "# matter's {:?}\n[[sector]]\nnames = [\"{}\"]\ntasks = {}\n", l.row, l.sector, shares_text(&shares(&l.own)));
+        }
+    }
+    let _ = writeln!(tt, "# Every [[use]] below is copied as text from data/tasks.toml as of commit {tasks_commit} (hand).\n");
+    let _ = write!(tt, "{}", &tasks[uses_start..]);
+
+    // ---------------------------------------------------------------- sidecar.toml
+    let mut sc = String::new();
+    let _ = writeln!(sc, "# THE MATTER WORLD's sidecar (docs/worlds/matter.md, docs/designs/matter-compile.md, \"A sidecar of what those");
+    let _ = writeln!(sc, "# keys cannot hold\"): what matter says of this world that today's keys cannot hold. Read by nothing in a run. One");
+    let _ = writeln!(sc, "# line an entry: the entry, what it would say, and the core piece whose key would take it.\n");
+    let _ = writeln!(sc, "lines = [");
+    let mut line = |entry: &str, says: &str, by: &str| {
+        let _ = writeln!(sc, "  {{ entry = {entry:?}, says = {says:?}, key = {by:?} }},");
+    };
+    line("world", "every card is written for a new works of the usual size (K0) at the skill it is found with (A0): size and skill bend its materials, so mass holds there and at no other size", "a material input that does not shrink with size and skill; none agreed");
+    line("world", &format!("matter prices plant at r = 0.06 plus one over its life; the core at its hurdle {} and wear {} a year", ch.hurdle, ch.wear), "step 5 (plant with a life, and the rate)");
+    for c in &cards {
+        for o in &c.others {
+            line(&format!("method.{}", c.method), &format!("another output: {o}"), "interface 1's outputs; played with interface 2 (step 5)");
+        }
+        if !c.bill.is_empty() {
+            line(&format!("method.{}", c.method), &format!("plant: {}", c.bill), "step 5 (a plant's life and least size)");
+        }
+        let bands: Vec<&String> = c.acc.folds.keys().filter(|k| k.starts_with("heat:")).collect();
+        if !bands.is_empty() {
+            line(&format!("method.{}", c.method), &format!("heat at {} C", bands.iter().map(|b| b.trim_start_matches("heat:")).collect::<Vec<_>>().join(", ")), "a band on a method and a reach on a fuel; none agreed");
+        }
+    }
+    for (m, o, i, air) in &mass {
+        line(&format!("method.{m}"), &format!("mass not kept: its unit weighs {o:.2} kg, its inputs {i:.2} kg{}", if *air { " (its row takes air or water)" } else { "" }), "the compile's own: a content mend");
+    }
+    for l in &land {
+        line(&format!("sector.{}", l.sector), &format!("rent {:.4} hours a unit beside {:.4} hours of work: alpha {:.4}{}", l.rent, l.h, l.rent / (l.rent + l.h).max(1e-300),
+            if l.alpha_from_rent { "" } else { " (matter charges no rent here; today's alpha written)" }), "the land's own rent; none agreed");
+        if !l.left.is_empty() {
+            line(&format!("sector.{}", l.sector), &format!("the row takes {} that the sector cannot", l.left.join(", ")), "inputs on a land sector; none agreed");
+        }
+    }
+    if let Some(r) = mx.row("keep sheep (a sheep a year)") {
+        let row = &mx.hm.rows[r];
+        for &(g, q) in &row.outs {
+            if mx.key(g) != "mat:wool" {
+                line("sector.pasture", &format!("the sheep's {} {q:.3} a sheep a year beyond its wool", mx.key(g)), "interface 1's outputs on a sector; played with interface 2");
+            }
+        }
+    }
+    for gg in &game.goods {
+        let Some(hg) = hand.good.get(&gg.name) else { continue };
+        for dep in &hg.deposits {
+            if let Some(di) = mx.e.d.deposits.iter().position(|d| &d.name == dep) {
+                let ores: Vec<String> = mx.e.d.ores.iter().filter(|o| o.deposit == di).map(|o| format!("{} at {:.0} m", o.grade, o.depth_m)).collect();
+                line(&format!("deposit.{dep}"), &format!("folded into {} ({})", gg.name, ores.join(", ")), "deposits as content (prospecting's S7)");
+            }
+        }
+    }
+    let placed: BTreeSet<&String> = hand.good.values().flat_map(|g| g.deposits.iter()).collect();
+    for d in &mx.e.d.deposits {
+        if !placed.contains(&d.name) {
+            line(&format!("deposit.{}", d.name), "unplaced: no field of the world stands for it", "deposits as content (prospecting's S7)");
+        }
+    }
+    line("ideas", "each idea's parents and source, from matter's inventions: not written by this compile (left to the last, and not reached)", "parents and source on an idea (step 4)");
+    let _ = writeln!(sc, "]");
+
+    // ---------------------------------------------------------------- params.toml
+    let mut pt = String::new();
+    let _ = writeln!(pt, "# THE MATTER WORLD (docs/worlds/matter.md): today's 30 goods, 7 land sectors and 51 methods as matter writes them.");
+    let _ = writeln!(pt, "# Laid over the game's rules with --params; the paths are from the repository's root, where the command is run.");
+    let _ = writeln!(pt, "# Compiled by");
+    let _ = writeln!(pt, "#");
+    let _ = writeln!(pt, "#   cargo run --profile work -p isostate-matter --example compile -- --out data/worlds/matter");
+    let _ = writeln!(pt, "#");
+    let _ = writeln!(pt, "# and played by");
+    let _ = writeln!(pt, "#");
+    let _ = writeln!(pt, "#   isostate-core sweep --seeds gate --rules game --families 6 --start settled,landfall --end-year 2050 \\");
+    let _ = writeln!(pt, "#       --params data/worlds/matter/params.toml --out runs/worlds/matter");
+    let _ = writeln!(pt, "\n[tree]\n# the overlay: each of today's goods, sectors and methods, by name\nworld = \"data/worlds/matter/content.toml\"");
+    let _ = writeln!(pt, "\n[tasks]\n# one kind for each method, with matter's split by class\nfile = \"data/worlds/matter/tasks.toml\"");
+
+    // ---------------------------------------------------------------- the gap table
+    let gap = gap_table(mx, &game, &world, &cards, &land, &kept, arm, (&p_world, &p_game), (&h_world, &h_game), (&by_world, &by_game), &map_notes, &weights, &mass, est_share);
+    let files = vec![("params.toml".to_string(), pt), ("content.toml".to_string(), ct), ("tasks.toml".to_string(), tt), ("sidecar.toml".to_string(), sc)];
+    Ok(Written { files, gap, cards, land, kept, mass, weights, est_share })
+}
+
+/// The gap table (docs/worlds/matter.md): each good's hours a unit, the game's beside the world's and
+/// history's; each method's card, the game's beside the world's; each land sector's alpha and A; each base
+/// price three ways.
+#[allow(clippy::too_many_arguments)]
+fn gap_table(mx: &Matter, game: &Game, world: &Game, cards: &[Card], land: &[Land], kept: &[(String, String)], arm: &Arm, p: (&BTreeMap<String, f64>, &BTreeMap<String, f64>),
+    h: (&BTreeMap<String, f64>, &BTreeMap<String, f64>), by: (&BTreeMap<String, String>, &BTreeMap<String, String>), notes: &[String], weights: &[String], mass: &[(String, f64, f64, bool)], est: f64) -> String {
+    let f = |x: f64| if !x.is_finite() { "-".to_string() } else if x == 0.0 { "0".into() } else if x.abs() >= 100.0 { format!("{x:.0}") } else if x.abs() >= 1.0 { format!("{x:.2}") } else { format!("{:.3}", sig(x, 3)) };
+    let r = |a: f64, b: f64| if a.is_finite() && b.is_finite() && b > 0.0 { let x = a / b; if x < 0.1 { format!("{:.2e}", x) } else { format!("{x:.2}") } } else { "-".into() };
+    let mut s = String::new();
+    let _ = writeln!(s, "## The gap table\n");
+    let _ = writeln!(s, "Matter at 1750 with its hand pass: {} rounds of the step's prices, {}. Compiled: {} methods and {} land sectors; kept by hand: {} methods. Hours resting on estimates or fallbacks: {:.1} per cent of the compiled cards' hours a unit, summed.\n",
+        mx.rounds, if mx.settled { "settled" } else { "not settled" }, cards.len(), if arm.land { land.len() } else { 0 }, kept.len(), 100.0 * est);
+    let _ = writeln!(s, "### Hours a unit, by each good's chain in 1750\n");
+    let _ = writeln!(s, "A new works of the usual size; the game's land at the labour's share of its base price at the base wage, the world's at matter's hours. History's where a read ruler gives one near 1750 (matter's `data/rulers.toml`).\n");
+    let _ = writeln!(s, "| good | a unit | the game | the world | world / game | history | history's ruler |\n|---|---|---|---|---|---|---|");
+    for g in &game.goods {
+        let unit = g.unit_t.map(|t| format!("{:.1} kg", t * 1000.0)).unwrap_or_else(|| "no mass".into());
+        let (hh, key) = match (crate::rulers::bridge_hours(&g.name, 1750), g.unit_t) {
+            (Some((h_t, k, y)), Some(t)) => (h_t * t, format!("{k} {y}")),
+            _ => (f64::NAN, String::new()),
+        };
+        let _ = writeln!(s, "| {} | {unit} | {} | {} | {} | {} | {key} |", g.name, f(h.1[&g.name]), f(h.0[&g.name]), r(h.0[&g.name], h.1[&g.name]), f(hh));
+    }
+    let _ = writeln!(s, "\n### The methods' cards, the game's beside the world's\n");
+    let _ = writeln!(s, "Labour in worker-months, inputs in units, heat in units of heat, capital in units a unit of monthly capacity; each as the card is written. Matter's row and its hours a unit (before size and skill) beside.\n");
+    let _ = writeln!(s, "| method | labour: game, world | inputs: game | inputs: world | heat: game, world | capital: game | capital: world | matter's row (hours a unit) |\n|---|---|---|---|---|---|---|---|");
+    let tbl = |m: &BTreeMap<String, f64>| m.iter().map(|(k, v)| format!("{} {k}", f(*v))).collect::<Vec<_>>().join(", ");
+    for gm in &game.methods {
+        let wm = world.methods.iter().find(|m| m.name == gm.name).unwrap();
+        match cards.iter().find(|c| c.method == gm.name) {
+            Some(c) if arm.methods => {
+                let _ = writeln!(s, "| {} | {}, {} | {} | {} | {}, {} | {} | {} | {} ({}) |", gm.name, f(gm.labor), f(wm.labor), tbl(&gm.inputs), tbl(&wm.inputs), f(gm.heat), f(wm.heat), tbl(&gm.capital),
+                    if c.capital.is_some() { tbl(&wm.capital) } else { "today's".into() }, c.row, f(c.acc.labour_h()));
+            }
+            _ => {
+                let why = kept.iter().find(|k| k.0 == gm.name).map(|k| k.1.as_str()).unwrap_or("not compiled in this arm");
+                let _ = writeln!(s, "| {} | {}, kept | {} | kept | {}, kept | {} | kept | kept: {why} |", gm.name, f(gm.labor), tbl(&gm.inputs), f(gm.heat), tbl(&gm.capital));
+            }
+        }
+    }
+    let _ = writeln!(s, "\n### The land\n");
+    let _ = writeln!(s, "| sector | matter's row | hours a unit | rent a unit (hours) | alpha: game, world | A: game, world | on estimates |\n|---|---|---|---|---|---|---|");
+    for l in land {
+        let gs = game.sectors.iter().find(|x| x.name == l.sector).unwrap();
+        let _ = writeln!(s, "| {} | {} | {} | {} | {}, {} | {}, {} | {:.0} per cent |", l.sector, l.row, f(l.h), f(l.rent), f(gs.alpha), f(l.alpha), f(gs.a), if arm.land { f(l.a) } else { "today's".into() }, 100.0 * l.est_share);
+    }
+    let _ = writeln!(s, "\n### Base prices three ways\n");
+    let _ = writeln!(s, "Today's; the world's by its cards' own recursion; the same recursion over the game's own cards (its land at today's base prices). The method that priced each.\n");
+    let _ = writeln!(s, "| good | today's | the world's | by | the game's cards | by | the game's cards / today's |\n|---|---|---|---|---|---|---|");
+    for g in &game.goods {
+        let _ = writeln!(s, "| {} | {} | {} | {} | {} | {} | {} |", g.name, f(g.price), f(p.0[&g.name]), by.0.get(&g.name).map(|x| x.as_str()).unwrap_or("-"), f(p.1[&g.name]), by.1.get(&g.name).map(|x| x.as_str()).unwrap_or("-"), r(p.1[&g.name], g.price));
+    }
+    if !weights.is_empty() || !notes.is_empty() || !mass.is_empty() {
+        let _ = writeln!(s, "\n### Checks\n");
+        for w in weights {
+            let _ = writeln!(s, "- weight: {w}");
+        }
+        for n in notes {
+            let _ = writeln!(s, "- map: {n}");
+        }
+        for (m, o, i, air) in mass {
+            let _ = writeln!(s, "- mass: {m}'s unit weighs {o:.2} kg, its inputs {i:.2} kg{}", if *air { " (its row takes air or water)" } else { "" });
+        }
+    }
+    s
+}
+
+/// The commit `data/tasks.toml` was last changed in, by git, from the repository's root; "unknown" where git
+/// cannot say.
+pub fn tasks_commit(root: &std::path::Path) -> String {
+    std::process::Command::new("git").args(["log", "-1", "--format=%h", "--abbrev=9", "--", "data/tasks.toml"]).current_dir(root).output().ok()
+        .filter(|o| o.status.success()).map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).filter(|s| !s.is_empty()).unwrap_or_else(|| "unknown".into())
 }

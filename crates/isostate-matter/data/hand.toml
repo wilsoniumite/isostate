@@ -411,3 +411,64 @@ why = "the coal measures' ironstone, the ore of eighteenth-century England, at 5
 [sector.coalmine]
 row = "mine bituminous coal field ore, typical, 50 m"
 why = "bituminous coal at 50 m, the depth of 1750's pits"
+
+# ------------------------------------------------------------------------------------------------ measured
+# The game's own 1750, measured on main at dedcad8f (the core of this branch is main's to the byte) before the
+# compile read it: the gate's eight areas (--seeds gate), the game's rules, six families, both starts (settled
+# and landfall), pooled; each area played through its warm-up and the year 1750 by the core's own
+# sim::try_start and sim::run_year, as the sweep plays it, and read at the year's end. A worked unit is a land
+# unit with a hand or more (`ex_Lprev` >= 1). For each sector, the median over its worked units of: hands over
+# the unit's land (`ex_Lprev / ex_lam`), the field (`ex_field`, or the tree cover for the woods), and the
+# multiplier (`econ::sector_tfp`'s, at the towns' expected prices, times `families::land_boost` where it
+# runs). The program that read them is the builder's own, outside the repository, and is described here in
+# full: it calls nothing but those public functions. The far cost, the weather's harvest and the mines' glut
+# are not in mult: the brief's formula has none of them.
+
+[measured.farm]
+l_over_lam = 10.7381
+f = 0.599869
+mult = 1.16883
+command = "the gate's eight areas, both starts, game rules, six families: medians over 21429 worked units at the end of 1750"
+commit = "dedcad8f"
+
+[measured.pasture]
+l_over_lam = 5.24718
+f = 0.418731
+mult = 1.15839
+command = "the gate's eight areas, both starts, game rules, six families: medians over 21408 worked units at the end of 1750"
+commit = "dedcad8f"
+
+[measured.forestry]
+l_over_lam = 6.25855
+f = 0.409022
+mult = 1.15839
+command = "the gate's eight areas, both starts, game rules, six families: medians over 16010 worked units at the end of 1750"
+commit = "dedcad8f"
+
+[measured.quarry]
+l_over_lam = 4.3175
+f = 0.591164
+mult = 1.16376
+command = "the gate's eight areas, both starts, game rules, six families: medians over 1446 worked units at the end of 1750"
+commit = "dedcad8f"
+
+[measured.claypit]
+l_over_lam = 3.19477
+f = 0.809253
+mult = 1.16376
+command = "the gate's eight areas, both starts, game rules, six families: medians over 577 worked units at the end of 1750"
+commit = "dedcad8f"
+
+[measured.ironmine]
+l_over_lam = 2.64181
+f = 1.38142
+mult = 2.71567
+command = "the gate's eight areas, both starts, game rules, six families: medians over 10 worked units at the end of 1750"
+commit = "dedcad8f"
+
+[measured.coalmine]
+l_over_lam = 4.93161
+f = 0.975295
+mult = 2.55009
+command = "the gate's eight areas, both starts, game rules, six families: medians over 333 worked units at the end of 1750"
+commit = "dedcad8f"
