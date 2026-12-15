@@ -1410,3 +1410,10 @@ year before which it cannot be found; each machine waits on an idea of its own a
 chance with a hard gate finds every idea, the canal among them; the years abroad are history's, each with
 its source, and while ideas come by sea the island finds nothing before the world has it.
 [causes.md](causes.md), `tree.causes`.
+
+**Ports as built** (off, in the experimental rules, born asleep on 15 December 2026): every shore cell is a
+berth, a landing unless a work stands there, and its edge to the water costs the berth's handling and the
+ship's time there in the year, read with their sources from `data/ports.toml`; a town's harbour trust builds a
+quay, a dock from 1778 or a terminal from 1966 where the carting it saves over the map pays the bridges'
+hurdle, and the first year's shore inherits the berths its trade pays for. [ports.md](ports.md),
+`ports.enabled`.

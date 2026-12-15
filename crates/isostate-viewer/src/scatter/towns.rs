@@ -558,7 +558,60 @@ pub(super) fn landmarks(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize, lk
             town::lighthouse(houses, &Site::level(ground(g, lx, lz), 0.0), lod.at(lx, lz), lk);
         }
     }
+    berths(r, g, cen, k, lk, lod, houses);
     parishes
+}
+
+/// The berths that stand this year (the core's ports, docs/rules/ports.md): a
+/// quay, a dock or a terminal at the waterline of its square, reaching out over
+/// the water on the side the sea lies, as the lighthouse finds it. A berth
+/// stands from the year it was built, one that stood in the first recorded
+/// year from the start.
+fn berths(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize, lk: &Look, lod: &Lod, houses: &mut Builder) {
+    let year = r.y0 as i64 + k as i64;
+    for b in &r.header.ports {
+        let kind = match b.kind.as_str() {
+            "quay" => 1,
+            "dock" => 2,
+            "terminal" => 3,
+            _ => continue,
+        };
+        if b.cell >= r.n || b.built.is_some_and(|y| y > year) {
+            continue;
+        }
+        // the nearest drawn water to the square's meeting place, within a square and a half (the
+        // core's square of sea beside it says only that the water is near: the drawn shore winds),
+        // then back from it toward the meeting place to the first dry ground: the shore, and the
+        // way out to the water from it
+        let (mx, mz) = cen[b.cell];
+        let mut wet: Option<(f32, f32, f32)> = None;
+        for j in -30..=30 {
+            for i in -30..=30 {
+                let (x, z) = (mx + i as f32 * 0.05, mz + j as f32 * 0.05);
+                let d = (i * i + j * j) as f32;
+                if d <= 900.0 && wet.is_none_or(|w| d < w.2) && world::height_at(g, x, z) < -0.01 {
+                    wet = Some((x, z, d));
+                }
+            }
+        }
+        let Some((wx, wz, _)) = wet else { continue };
+        let Some(to) = Vec2::new(wx - mx, wz - mz).try_normalize() else { continue };
+        let (mut lx, mut lz) = (wx, wz);
+        for _ in 0..200 {
+            if world::height_at(g, lx, lz) >= 0.0 {
+                break;
+            }
+            lx -= to.x * 0.01;
+            lz -= to.y * 0.01;
+        }
+        let (lx, lz) = (lx - to.x * 0.02, lz - to.y * 0.02);
+        let at = ground(g, lx, lz);
+        if std::env::var_os("ISOSTATE_TIMING").is_some() && k + 1 == r.header.meta.n_years {
+            eprintln!("berth: a {} at square {} stands at {lx:.2},{lz:.2}, facing {:.2},{:.2}", b.kind, b.cell, to.x, to.y);
+
+        }
+        town::quay(houses, &Site::level(Vec3::new(at.x, at.y.max(0.002), at.z), to.x.atan2(to.y)), kind, lod.at(lx, lz), lk);
+    }
 }
 
 /// The density a point's ground is built up to: a town square's own reading, or a guess for

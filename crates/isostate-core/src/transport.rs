@@ -102,6 +102,13 @@ impl Carry {
     }
 }
 
+/// What a penny of 1830 a ton is in the cost graph's units under
+/// `carting.sourced`: the wagon's step on a turnpike over its pence
+/// (`Carry::sourced`; ports.rs reads its berths' charges with it).
+pub fn penny_a_ton() -> f64 {
+    TERRAIN_COST[LOWLAND as usize] * ROAD_MULT[3] / (ROAD_PENCE * STEP_MILES)
+}
+
 /// scipy's predecessor value for sources and unreachable nodes.
 pub const NO_PRED: i64 = -9999;
 

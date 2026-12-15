@@ -1114,6 +1114,10 @@ pub fn pack(st: &State, C: &Content, P: &Params, events: &[Event], rec: &Record,
     if crate::crossings::active(st, P) {
         header["crossings"] = serde_json::to_value(crate::crossings::links_out(st)).unwrap();
     }
+    // ports (docs/rules/ports.md): every berth that stands, with the year it was built
+    if crate::ports::active(P) {
+        header["ports"] = serde_json::to_value(crate::ports::ports_out(st)).unwrap();
+    }
     // accounts: the tables' columns and the island's account of every year
     // towns (and longrun): how the towns' layers and the rent are packed, written
     // only for the second layout, so that a run to 1900 is the same file it was;

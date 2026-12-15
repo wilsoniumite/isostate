@@ -479,6 +479,11 @@ pub struct Params {
     /// stage 5c, off on the tests' island; see docs/rules/rail-course.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub ways: crate::rail_course::WaysParams,
+    /// Ports as built: every shore cell a berth, and quays, docks and
+    /// terminals built where a town's trade pays for them (off by default,
+    /// and in the experimental rules; see docs/rules/ports.md).
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub ports: crate::ports::PortParams,
 }
 
 /// The plain numbers fixed when the island is made: those that size the run
@@ -622,6 +627,7 @@ pub const RULES: &[RuleSaid] = &[
     said::<crate::carriage::CarriageParams>("carriage"),
     said::<crate::firms::FirmsParams>("firms"),
     said::<crate::rail_course::WaysParams>("ways"),
+    said::<crate::ports::PortParams>("ports"),
 ];
 
 /// The rule listed under `name`, a field of `Params`.
@@ -949,6 +955,8 @@ pub fn default_params() -> Params {
         carriage: crate::carriage::CarriageParams::default(),
         firms: crate::firms::FirmsParams::default(),
         ways: crate::rail_course::WaysParams::game(),
+        // ports (docs/rules/ports.md): off, and in the experimental rules
+        ports: crate::ports::PortParams::default(),
     }
 }
 

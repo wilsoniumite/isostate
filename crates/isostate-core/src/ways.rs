@@ -397,7 +397,7 @@ fn take_up(g: &mut tr::Graph, laid: &Laid) {
 /// cheaper. Only what a cheaper edge can reach more cheaply is visited, so
 /// reckoning a short branch costs a search over its own neighbourhood and not
 /// over the whole map. The result is what a search from scratch would give.
-fn improve(g: &tr::Graph, base: &[f64], changed: &[(usize, f64)]) -> Vec<f64> {
+pub(crate) fn improve(g: &tr::Graph, base: &[f64], changed: &[(usize, f64)]) -> Vec<f64> {
     use std::cmp::Reverse;
     use std::collections::BinaryHeap;
     if g.has_boats() {
