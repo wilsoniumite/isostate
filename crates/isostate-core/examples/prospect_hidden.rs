@@ -9,7 +9,9 @@
 //! `gate`, the landing gate's eight with their own settings); `1-8` when not
 //! given; `none` for none. `--island SEEDS` adds the tests' frozen island for those seeds
 //! (`1-8` when not given; `--island none` for none). `--pictures DIR` writes a
-//! map of each land's coal and ore, shown against concealed. Each planet is
+//! map of each land's coal and ore, shown against concealed. `--skip SEEDS`
+//! passes over those planets where they come with no settings of their own
+//! (`gate --skip 1-8` reads the gate's planets that 1-8 does not). Each planet is
 //! made and worn here (about a minute on all threads), since the kept areas
 //! hold only the riches within 300 m and not the columns under them.
 //!
@@ -708,6 +710,7 @@ fn main() {
     let mut planets = "1-8".to_string();
     let mut islands = "1-8".to_string();
     let mut pictures: Option<std::path::PathBuf> = None;
+    let mut skip: Vec<u64> = Vec::new();
     let mut i = 0;
     while i < a.len() {
         match a[i].as_str() {
@@ -717,6 +720,10 @@ fn main() {
             }
             "--pictures" => {
                 pictures = Some(a[i + 1].clone().into());
+                i += 1;
+            }
+            "--skip" => {
+                skip = isostate_core::sweep::parse_seeds(&a[i + 1]).unwrap();
                 i += 1;
             }
             s => planets = s.to_string(),
@@ -741,6 +748,9 @@ fn main() {
     }
     for seed in seeds {
         let words = own.iter().find(|(s, _)| *s == seed).map(|(_, i)| i.words()).unwrap_or_default();
+        if words.is_empty() && skip.contains(&seed) {
+            continue;
+        }
         let (coal, ore) = planet(seed, &words);
         let (oc, oo) = (read(&coal), read(&ore));
         for (l, o) in [(&coal, &oc), (&ore, &oo)] {
