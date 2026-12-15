@@ -1236,6 +1236,14 @@ away.
   from 1.07 to 1.13, but the hands it frees go to the carts and the fields and
   the towns' share falls seven points, so it stands off. [tending.md](tending.md),
   `tasks.tending`.
+- **whole tasks** (off, born asleep on 15 December 2026): a machine that takes
+  the hauling takes some of the tending and judging that served it, each class's
+  share of an hour falling to `share × (1 − theta × H)` as hauling machines hold
+  `H` of hauling, the hands freed charged to those machines at the hauling tasks'
+  worth. General to the works, the land and the carters; only the collieries have
+  a `theta` (tend 0.81, judge 0.51, read from Britain's pits 1950 to 1973). It
+  lifts coal a colliery hand by about a fifteenth, far short of Britain's after
+  1950. [tasks.md](tasks.md), "Whole tasks", `tasks.whole`.
 - **woods**: managed woodland, an invention of the tree's stage 6 found from
   1895 and spreading as every invention does, grows the woods back three times
   as fast where it is known, so that the island no longer runs out of timber
