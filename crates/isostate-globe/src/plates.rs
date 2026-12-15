@@ -185,6 +185,19 @@ pub struct EraLog {
     pub floating_share: f64,
     /// The sea's level at the era's end against the planet's mean radius, m.
     pub sea_m: f64,
+    /// Crust added in the era by the collision belts and by the arcs, km³
+    /// (after their caps), for the report.
+    pub belt_km3: f64,
+    pub arc_km3: f64,
+    /// With `shorten`: the ocean floor gone down under floating crust, km²;
+    /// the part of it under riding plates moving toward their trench; the
+    /// crust the margins' folding added, km³ (after the cap); and the volume
+    /// of trenches whose crust behind did not reach the bell's middle, which
+    /// folded nothing.
+    pub riding_km2: f64,
+    pub advancing_km2: f64,
+    pub folded_km3: f64,
+    pub fold_lost_km3: f64,
 }
 
 /// A picture of the planet at the end of an era (and one at the start), on a
@@ -586,6 +599,7 @@ impl<'a> World<'a> {
         // margin, that plate, and the volume folded, km³
         let mut fold_src: Vec<u32> = Vec::new();
         let mut fold_plate: Vec<u16> = Vec::new();
+        let mut fold_down: Vec<u16> = Vec::new();
         let mut fold_vol: Vec<f64> = Vec::new();
         let rk = self.s.radius_km;
         let mut met: BTreeMap<(u16, u16), f64> = BTreeMap::new();
@@ -627,10 +641,13 @@ impl<'a> World<'a> {
                     let conv = add(v_down, scale(v_up, -1.0));
                     let speed = norm(conv);
                     let toward = -dot(v_up, conv) / speed.max(1e-12);
+                    log.riding_km2 += a;
                     if speed > 1e-9 && toward > 0.0 {
+                        log.advancing_km2 += a;
                         let share = (self.s.shorten_share * toward / speed).min(1.0);
                         fold_src.push(c as u32);
                         fold_plate.push(f.plate);
+                        fold_down.push(f.lose_plate);
                         fold_vol.push(share * a * new.thick[c] as f64);
                     }
                 }
@@ -811,6 +828,7 @@ impl<'a> World<'a> {
                 let was = self.crust.thick[cu];
                 self.crust.thick[cu] = (was + add as f32).min(65.0);
                 self.crust.gain[cu] += (self.crust.thick[cu] - was).max(0.0);
+                log.belt_km3 += (self.crust.thick[cu] - was).max(0.0) as f64 * self.grid.area_km2(cu);
                 if w > 0.3 {
                     self.crust.what[cu] = self.crust.what[cu].over(What::Collision);
                 }
@@ -839,6 +857,7 @@ impl<'a> World<'a> {
                 let was = self.crust.thick[cu];
                 self.crust.thick[cu] = (was + add).min(cap.max(was));
                 self.crust.gain[cu] += self.crust.thick[cu] - was;
+                log.arc_km3 += (self.crust.thick[cu] - was) as f64 * self.grid.area_km2(cu);
                 self.arc_now[cu] = self.arc_now[cu].max(w as f32);
                 if w > 0.5 {
                     self.crust.what[cu] = self.crust.what[cu].over(What::Arc);
@@ -853,33 +872,48 @@ impl<'a> World<'a> {
         }
         // 6b. with `shorten`: a riding continent's margin folded behind its
         // arc, the volume spread over a bell `shorten_km` behind the trench
-        // on the riding plate's floating crust; a trench whose crust behind
-        // does not reach the bell's middle folds nothing
+        // on the riding plate's floating crust. The volume of each trench
+        // (the riding plate and the plate going down under it) is spread
+        // over the bell behind the whole trench, each cell by its distance
+        // from the nearest of the trench's cells: the trench is several cells
+        // deep in a step, and the cells behind it are all nearest its back
+        // row, so a cell's own share of the bell would leave the front rows'
+        // volume nowhere to go. A trench whose crust behind does not reach
+        // the bell's middle folds nothing.
         if !fold_src.is_empty() {
             let (mid, wid) = (self.s.shorten_km, self.s.shorten_width_km);
             let max_km = (mid + 2.5 * wid) as f32;
             let (plate, kind) = (&self.crust.plate, &self.crust.kind);
             self.reach.run(&self.grid, &fold_src, max_km, |c, s| plate[c] == fold_plate[s] && kind[c].floats());
             let bw = |d: f32| m::exp(-m::powi((d as f64 - mid) / wid, 2));
-            let mut wsum = vec![0.0f64; fold_src.len()];
-            let mut far = vec![0.0f32; fold_src.len()];
-            for &c in &self.reach.seen {
-                let cu = c as usize;
-                let s = self.reach.from[cu] as usize;
-                wsum[s] += bw(self.reach.dist[cu]) * self.grid.area_km2(cu);
-                far[s] = far[s].max(self.reach.dist[cu]);
+            // the trenches, numbered in the order of their pairs of plates
+            let pairs: BTreeMap<(u16, u16), usize> = fold_plate.iter().zip(&fold_down).map(|(&a, &b)| (a, b)).collect::<std::collections::BTreeSet<_>>().into_iter().enumerate().map(|(i, k)| (k, i)).collect();
+            let trench: Vec<usize> = fold_plate.iter().zip(&fold_down).map(|(&a, &b)| pairs[&(a, b)]).collect();
+            let mut vol = vec![0.0f64; pairs.len()];
+            for (s, &v) in fold_vol.iter().enumerate() {
+                vol[trench[s]] += v;
             }
+            let mut wsum = vec![0.0f64; pairs.len()];
+            let mut far = vec![0.0f32; pairs.len()];
             for &c in &self.reach.seen {
                 let cu = c as usize;
-                let s = self.reach.from[cu] as usize;
-                if (far[s] as f64) < mid {
+                let t = trench[self.reach.from[cu] as usize];
+                wsum[t] += bw(self.reach.dist[cu]) * self.grid.area_km2(cu);
+                far[t] = far[t].max(self.reach.dist[cu]);
+            }
+            log.fold_lost_km3 += (0..pairs.len()).filter(|&t| (far[t] as f64) < mid).map(|t| vol[t]).sum::<f64>();
+            for &c in &self.reach.seen {
+                let cu = c as usize;
+                let t = trench[self.reach.from[cu] as usize];
+                if (far[t] as f64) < mid {
                     continue;
                 }
                 let w = bw(self.reach.dist[cu]);
-                let add = (fold_vol[s] * w / wsum[s].max(1e-9)) as f32;
+                let add = (vol[t] * w / wsum[t].max(1e-9)) as f32;
                 let was = self.crust.thick[cu];
                 self.crust.thick[cu] = (was + add).min(70.0f32.max(was));
                 self.crust.fold[cu] += self.crust.thick[cu] - was;
+                log.folded_km3 += (self.crust.thick[cu] - was) as f64 * self.grid.area_km2(cu);
                 self.crust.fold_w[cu] = self.crust.fold_w[cu].max(w as f32);
             }
         }
