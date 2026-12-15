@@ -5,6 +5,11 @@ and chemistry written as rules that generate every row (a way of making things) 
 element, priced by a cost recursion and by a linear programme. A proof of concept beside the game;
 the game does not use it. The design, and what it found, is in `docs/designs/matter.md`.
 
+Since 15 December 2026 matter writes and the game computes (`docs/designs/matter-route.md`, "When"):
+matter's content (its dated ways, hours by class, yields, deposits and plant bills) is compiled into a world
+the game's engine plays, and matter's own history run is no longer read against history. Its examples that
+measure that run are kept and still run; the tests that pin it are set aside (below, "Matter's own dynamics").
+
 ## Running it
 
 Every example takes world settings by name, `--set name=value` (as many as you like), and a world file
@@ -18,6 +23,7 @@ cargo run --profile work -p isostate-matter --example ages -- --out DIR   # the 
 cargo run --profile work -p isostate-matter --example solve     # the two solvers side by side (--single, --no-caps, --all)
 cargo run --profile work -p isostate-matter --example edges     # growth, rows never chosen, gravity's sweep
 cargo test --profile work -p isostate-matter                    # atoms, books, agreement, determinism, counts
+cargo test --profile work -p isostate-matter -- --ignored       # only the tests set aside on 15 December 2026
 ```
 
 Examples of worlds: `--set g=4.9` (half gravity), `--world crates/isostate-matter/data/worlds/mithril.toml`
@@ -138,6 +144,9 @@ cargo run --profile work -p isostate-matter --example warmth -- [--world NAME] [
 cargo run --profile work -p isostate-matter --example warmth_air -- [--world NAME] [--land FILE] [--set p.era.NAME=V ...] [--out DIR]
         # warmth off, walls alone, walls and the air (p.era.warmth_air): energy a head 1750-1950 against Warde's
 cargo run --profile work -p isostate-matter --example farms -- [--land FILE] [--set p.era.NAME=1 ...] [--out DIR]
+cargo run --profile work -p isostate-matter --example compile -- --out data/worlds/matter [--only methods|land] [--prices compiled|today] [--gap]
+        # today's goods, sectors and methods as matter writes them, a world of the core's (docs/worlds/matter.md),
+        # from data/hand.toml; run from the repository's root
         # p.era.farms off and on: tillage by the size of holding, the horse against the steam set
 cargo run --profile work -p isostate-matter --example open_check -- [--out DIR] [--shots DIR]
 cargo run --profile work -p isostate-matter --example core_bridge -- [--set p.era.NAME=1 ...] [--out DIR]
@@ -150,4 +159,47 @@ cargo run --profile work -p isostate-matter --example core_card -- [--set p.era.
 ```
 
 `history -- run`, `core_bridge` and `core_card`'s ten works and extremes take the era's switches too;
-`tests/mended.rs` holds every switch on at a step to its atoms, its books and its threads.
+`tests/mended.rs` held every switch on at a step to its atoms, its books and its threads; it is set aside since
+15 December 2026 (below, "Matter's own dynamics").
+
+## Matter's own dynamics: kept, no longer read against history
+
+Until 15 December 2026 these examples measured matter's own history run (the linear programme each decade from
+1750 to 2050, its rents found by tatonnement) against history's rulers: energy a head and its mix, coal's price,
+iron and steel a head, discovery, hours a head by class. The game's engine now answers each of those its own
+way, from matter's compiled content, so their numbers are no longer read against history and nothing is mended
+to move them. They are kept, and they still build and run, as the record of what matter's own run did and as
+tools for a content mend that wants to see what it moved:
+
+- `mended`: every switch of the era on against every switch off and the rulers, and each switch turned off in turn;
+- `rulers`: matter beside every read ruler of history, region by region;
+- `energy_count`: energy as history counts it, decade by decade;
+- `burner`: oil's and gas's shares of energy from 1850, and the price of a gigajoule of each fuel;
+- `coal_price`: coal's hours at the pit and at the furnace by decade, and their parts;
+- `warmth` and `warmth_air`: energy a head with warmth off and on, and with the air;
+- `farms`: tillage by size of holding, the horse against the steam set, in the run;
+- `labour`: the run three ways, every switch off, the hand pass, and machines taking tasks;
+- `tasks_rule`: the first share of each of the game's uses of machines by matter's copy of the tasks rule;
+- `carting`: what carting and the journey back do to the raw goods' hours and to the run;
+- `depth`: the reach and the deepest band in use by decade;
+- `history`: the run from 1750 to 2050 itself.
+
+The tests that pin that run are set aside with one reason (`#[ignore]`), so that the gate's time is not spent on
+them and a content mend that moves the run does not have to take them again; `-- --ignored` runs them:
+
+- `tests/history.rs`: `a_decade_solves_with_its_books_balanced` (the run's 1850 and 1950 settled and met);
+- `tests/rulers.rs`: `the_measures_equal_the_history_examples_on_one_decade`;
+- `tests/energy_count.rs`: all three, since energy counted as history counts it measured only the run;
+- `tests/mended.rs`: all four, since every switch on together was matter-mended's run, now a record; each switch
+  is still checked alone in its own file;
+- `tests/depth.rs`: `every_ore_mined_in_every_decade_comes_from_within_the_reach_and_a_decade_solves` (the whole
+  run with the reach and drilling on);
+- `tests/lp.rs`: `every_decade_s_programme_is_optimal` and `with_plant_on_the_books_balance_on_the_year_s_menu`
+  (the run's programmes, decade by decade), and `the_three_1900_programmes_both_simplexes_failed_on_solve`
+  (steel, a viaduct and electricity on history's whole menu of 1900: the compile solves no programme of
+  matter's, and this one test took 18 minutes of a busy machine's time). The solver's checks on
+  small programmes stay on.
+
+The tests of content stay on: atoms, books on a step's menu, threads, the sources' marks, the bills, the dated
+ways (`tests/fuels_1860.rs`), the hand pass the compile reads (`tests/tasks.rs`, `tests/hauling.rs`), and each
+switch's own checks.

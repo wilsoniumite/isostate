@@ -1,7 +1,9 @@
 //! The reach and drilling (docs/designs/matter-depth.md): no row deeper than its era's reach is allowed or
 //! run; a well's price rises with its depth; atoms balance and every row has its kind with drilling on; a
 //! decade still solves with both on; and with both off nothing moves. Every test names the switches it
-//! plays with (p.era.reach and p.era.drilling); every other switch is off.
+//! plays with (p.era.reach and p.era.drilling); every other switch is off. The test that runs every decade of the
+//! history run is set aside since 15 December 2026 (`#[ignore]`, with its reason; the crate's README, "Matter's own
+//! dynamics"): matter's own history run is no longer read against history.
 
 use isostate_matter::capability::{Dug, KEYS};
 use isostate_matter::era::EraSettings;
@@ -60,6 +62,7 @@ fn no_row_deeper_than_its_era_s_reach_is_allowed() {
 }
 
 #[test]
+#[ignore = "matter's own history run is no longer read against history since 15 December 2026: the game engine computes with matter's compiled content; see docs/designs/matter-route.md"]
 fn every_ore_mined_in_every_decade_comes_from_within_the_reach_and_a_decade_solves() {
     let s = settings(true, true);
     let e = earth_with(&s);

@@ -1,0 +1,144 @@
+//! The compile (src/compile.rs, docs/worlds/matter.md): the same bytes twice, every row the hand file names
+//! in matter's menu, every method at work in one kind of the world's tasks file, mass kept at the card, and,
+//! run by hand with `--ignored`, the world in data/worlds/matter/ being what the compile writes now.
+
+use std::path::PathBuf;
+use std::sync::OnceLock;
+
+use isostate_matter::compile::{self, Arm, Matter, Prices};
+
+fn root() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("..")
+}
+
+fn read(p: PathBuf) -> String {
+    std::fs::read_to_string(&p).unwrap_or_else(|e| panic!("{}: {e}", p.display()))
+}
+
+fn matter() -> &'static Matter {
+    static M: OnceLock<Matter> = OnceLock::new();
+    M.get_or_init(Matter::new)
+}
+
+struct Texts {
+    content: String,
+    tasks: String,
+    hand: String,
+    commit: String,
+}
+
+fn texts() -> &'static Texts {
+    static T: OnceLock<Texts> = OnceLock::new();
+    T.get_or_init(|| Texts {
+        content: read(root().join("data").join("content.toml")),
+        tasks: read(root().join("data").join("tasks.toml")),
+        hand: read(root().join("crates").join("isostate-matter").join("data").join("hand.toml")),
+        commit: compile::tasks_commit(&root()),
+    })
+}
+
+fn world(arm: &Arm) -> compile::Written {
+    let t = texts();
+    compile::compile(matter(), &t.content, &t.tasks, &t.hand, arm, &t.commit).unwrap()
+}
+
+#[test]
+fn the_compile_gives_the_same_bytes_twice() {
+    let a = world(&Arm::default());
+    let b = world(&Arm::default());
+    assert_eq!(a.files, b.files);
+    assert_eq!(a.gap, b.gap);
+}
+
+#[test]
+fn every_row_the_hand_file_names_is_in_the_menu_of_1750() {
+    let mx = matter();
+    let hand = compile::read_hand(&texts().hand).unwrap();
+    let game = compile::read_game(&texts().content).unwrap();
+    for m in &game.methods {
+        let hm = hand.method.get(&m.name).unwrap_or_else(|| panic!("no [method.{}]", m.name));
+        assert!(hm.row.is_some() != hm.keep.is_some(), "{}: row or keep", m.name);
+        if let Some(r) = &hm.row {
+            assert!(mx.row(r).is_some(), "{}: no row {r:?}", m.name);
+        }
+        for r in hm.fold.values() {
+            assert!(mx.row(r).is_some(), "{}: no row {r:?} to fold", m.name);
+        }
+    }
+    for s in &game.sectors {
+        let hs = hand.sector.get(&s.name).unwrap_or_else(|| panic!("no [sector.{}]", s.name));
+        let r = mx.row(&hs.row).unwrap_or_else(|| panic!("{}: no row {:?}", s.name, hs.row));
+        assert!(mx.allowed_1750[r], "{}: its row is not known in 1750", s.name);
+        assert!(hand.measured.contains_key(&s.name), "{}: not measured", s.name);
+    }
+    for g in &game.goods {
+        assert!(hand.good.contains_key(&g.name), "no [good.{}]", g.name);
+    }
+}
+
+#[test]
+fn every_method_at_work_is_in_one_kind() {
+    let w = world(&Arm::default());
+    let tasks = &w.files.iter().find(|f| f.0 == "tasks.toml").unwrap().1;
+    let v: toml::Value = toml::from_str(tasks).unwrap();
+    let game = compile::read_game(&texts().content).unwrap();
+    let mut named: Vec<String> = Vec::new();
+    for k in v["kind"].as_array().unwrap() {
+        let s: f64 = k["tasks"].as_array().unwrap().iter().map(|x| x.as_float().unwrap()).sum();
+        assert!((s - 1.0).abs() < 1e-9, "{}: shares add to {s}", k["name"]);
+        for m in k["methods"].as_array().unwrap() {
+            named.push(m.as_str().unwrap().to_string());
+        }
+    }
+    for m in &game.methods {
+        assert_eq!(named.iter().filter(|n| **n == m.name).count(), 1, "{} is not in exactly one kind", m.name);
+    }
+}
+
+/// Mass at the card: a compiled method's unit weighs no more than its inputs by over 2 per cent, unless its row
+/// takes air or water; the cards that break it are the ones named here, each a finding of the compile's
+/// (docs/worlds/matter.md, "Mass"), so that a new one is seen.
+#[test]
+fn mass_is_kept_at_the_card_but_where_listed() {
+    let w = world(&Arm::default());
+    let broken: Vec<&str> = w.mass.iter().filter(|m| !m.3).map(|m| m.0.as_str()).collect();
+    // the millwright's brass, leather and machining fold to no world good; the rag paper's rags fold to flax
+    // grown on matter's farmland
+    assert_eq!(broken, ["millwright", "paper_mill"], "{:?}", w.mass);
+}
+
+#[test]
+fn every_arm_writes_a_world_and_today_s_prices_are_today_s() {
+    for arm in [Arm { methods: true, land: false, prices: Prices::Compiled }, Arm { methods: false, land: true, prices: Prices::Compiled },
+        Arm { methods: true, land: true, prices: Prices::Today }] {
+        let w = world(&arm);
+        assert_eq!(w.files.len(), 4);
+        let content = &w.files.iter().find(|f| f.0 == "content.toml").unwrap().1;
+        let v: toml::Value = toml::from_str(content).unwrap();
+        assert_eq!(v.get("method").is_some(), arm.methods);
+        assert_eq!(v.get("sector").is_some(), arm.land);
+        if arm.prices == Prices::Today {
+            let grain = v["meta"]["goods"].as_array().unwrap().iter().find(|g| g["name"].as_str() == Some("grain")).unwrap();
+            assert_eq!(grain["price"].as_float(), Some(1.0));
+        }
+    }
+}
+
+/// The world in data/worlds/matter/ is what the compile writes now. Not in the gate: a core piece that changes
+/// data/content.toml or data/tasks.toml would fail here, in a crate its builder never opened, and every content
+/// mend of matter's data would leave the gate's fast path. Run it with `--ignored` before landing a piece that
+/// measures the world, and recompile the world when it fails.
+#[test]
+#[ignore = "the world is recompiled in batches by whoever measures it; run with --ignored before such a landing"]
+fn the_world_is_what_the_compile_writes_now() {
+    let dir = root().join("data").join("worlds").join("matter");
+    let w = world(&Arm::default());
+    for (name, text) in &w.files {
+        let p = dir.join(name);
+        let on_disk = std::fs::read_to_string(&p).unwrap_or_default().replace("\r\n", "\n");
+        let first = on_disk.lines().zip(text.lines()).position(|(a, b)| a != b).map(|i| format!("line {}: {:?} on disk, {:?} now", i + 1, on_disk.lines().nth(i).unwrap_or(""), text.lines().nth(i).unwrap_or("")))
+            .unwrap_or_else(|| format!("{} lines on disk, {} now", on_disk.lines().count(), text.lines().count()));
+        assert!(on_disk == *text,
+            "data/worlds/matter/{name} is not what the compile writes now ({first}); recompile it from the repository's root:\n  cargo run --profile work -p isostate-matter --example compile -- --out data/worlds/matter");
+    }
+}

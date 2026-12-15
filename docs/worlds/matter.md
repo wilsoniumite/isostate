@@ -1,0 +1,252 @@
+# The matter world
+
+Begun 15 December 2026 (README.md here says what a world is). Today's 30
+goods, 7 land sectors and 51 methods, each as the matter model writes it:
+its rows for 1750 with the hand pass on, compiled once into the core's own
+keys and laid over the game's tree by name. It asks what the game becomes
+when its cards are read from the world's physics and chemistry rather than
+written by hand, and how far apart the two are. The design is
+[../designs/matter-compile.md](../designs/matter-compile.md).
+
+## The files
+
+`data/worlds/matter/`, all written by the compile; none is edited by hand:
+
+- `params.toml`: lays `content.toml` over the tree (`tree.world`) and reads
+  `tasks.toml` for the tasks.
+- `content.toml`: each good's weight (its mass over grain's) and base price;
+  each compiled method's labour, inputs, heat and capital; each land sector's
+  alpha and A. A comment above every card names matter's row, its hours a unit,
+  the share of those hours resting on estimates or fallbacks, the rows folded
+  in for goods the world does not have, and its other outputs.
+- `tasks.toml`: the game's `[tasks]`, its spread and every machine (`[[use]]`)
+  copied as they stand, then one kind of task for each method, named by the
+  method, with matter's split of its hours by class.
+- `sidecar.toml`: what matter says of the world that today's keys cannot hold
+  (other outputs, a plant's life and least size, the heat a method needs,
+  deposits, mass not kept), one line each with the core piece whose key would
+  take it. Read by nothing in a run.
+
+The hand file, `crates/isostate-matter/data/hand.toml`, holds every choice:
+matter's row for each method and sector, the goods each of the world's goods
+stands for, the methods kept as today's with the reason, the chosen numbers
+(wage 2.5 a month, margin 0.03, plant at 0.12 and 0.04 a year), and the land
+measured in the game at the end of 1750. The compile:
+
+    cargo run --profile work -p isostate-matter --example compile -- --out data/worlds/matter
+
+`--only methods` or `--only land` writes one half over today's other;
+`--prices today` keeps today's base prices; `--gap` prints the gap table
+alone. The compile gives the same bytes every time and on any number of
+threads; the test `the_world_is_what_the_compile_writes_now` (run with
+`--ignored`) says when the world on disk is stale.
+
+## How a card is written
+
+- **Labour** is matter's hours for the row over 208, a worker-month, at the
+  skill a method is found with (A0) and a new works of the usual size (K0):
+  labour times A0 over 1.8, materials times A0 to the 0.35 over 1.1, heat
+  times the root of A0 over 1.2, so that such a works uses what matter says.
+- **Inputs**: a good the world has is taken as it is; one it lacks is folded
+  through the row that makes it in 1750 (the hand file's, else the cheapest),
+  down to the world's goods. Heat is folded to the fuel matter's heat rows burn
+  and counted at the core's own heat values, timber's 1.0.
+- **Units**: a good with atoms counts in kilograms; a made thing with none
+  (an implement, a cloth) by the material its row takes; machinery 21.8 kg a
+  unit, gas the methane of 1.2 units of coal, electricity 927.7 MJ, building
+  the kilograms the game's own card puts in place.
+- **Other outputs** are netted against an input of the card, else split off
+  by their value at 1750, else dropped; each is a line of the sidecar.
+- **Capital** is matter's bill for the plant, folded to the world's goods; the
+  size of a new works (K0) stays today's.
+- **Land**: farm and pasture take alpha from matter's rent, rent over rent and
+  hours; the others keep today's. A is set so that the hands the game puts on
+  a unit of land in 1750 make what matter says they make there:
+  A = 208 (L/lam)^alpha / (hours f mult), with L/lam, f and mult measured.
+  The world's grain is all the island's food; matter's row is wheat for bread.
+- **Base prices** come from the cards' own cost recursion, the method of
+  Leontief and Sraffa: inputs at their prices, heat at the cheapest fuel's,
+  labour at the wage, plant at its charge, land at its share, grossed by the
+  margin; a fixed point over all goods, and a good no method of 1750 makes
+  priced by its first method.
+
+Fourteen methods are kept as today's: services, the brewhouse and steam
+brewery, the emporium, oil from coal, offices and care homes (matter has no
+row for them); the steel rolling mill (the core's three iron rails a steel
+rail); the carpenters, saw pit, steam sawmill and soap boilers (matter's rows
+take wood straight from forest land and buy no timber, so they would buy
+nothing of the woods); the engineering and electrical works (matter's top
+layer, not a row).
+
+## Written before the first run
+
+Written on 15 December 2026, after the compile and before any run of the
+world; arm (a) is the game, arm (d) this world, each on the gate's areas,
+both starts, six families, to 2050.
+
+What the compile says before anything is played: matter's 1750 is far richer
+than the game's. A unit of grain takes 0.05 of the game's hours, iron 0.006,
+coal 0.003, timber 0.005, cloth 0.25, wool 0.5; services, care, beer and
+lumber are about the game's, being kept or nearly so. The land's A rises from
+22 to 280 on the farm and from 14 to 3,280 in the woods. The level is
+matter's, not history's: its coal at 0.18 hours a unit against the ruler's
+0.12 near 1745 is close, but most of its hours rest on estimates.
+
+So I expect:
+
+- **The run.** It plays to 2050 on both starts without a failure. If one
+  fails, the likeliest cause is a number in the core written for today's
+  price level: stone's base price (0.0009) is below the ports' floor of 0.001.
+- **The real wage in 1750** (in grain, at the year's own prices): 8 to 20
+  times the game's. In a basket that holds services, 3 to 8 times.
+- **Hands by group.** Goods are cheap and services are not, so the hands go
+  to services and to carriage, whose cost a ton is unchanged while a ton of
+  goods is worth far less.
+
+  | year | land | pits | works | services and carriage |
+  |---|---|---|---|---|
+  | 1750 | 0.15 to 0.35 | 0.00 to 0.02 | 0.10 to 0.25 | 0.45 to 0.70 |
+  | 1850 | 0.08 to 0.25 | 0.00 to 0.03 | 0.08 to 0.25 | 0.55 to 0.80 |
+  | 1950 | 0.03 to 0.12 | 0.00 to 0.02 | 0.05 to 0.20 | 0.65 to 0.90 |
+
+  In every year the land's share lower than the game's and services' higher.
+- **The twelve standing facts against the game's:** the people of 1800, 1850
+  and 1900 the same or more (no hunger, an income far above subsistence);
+  the chained real wage over 1750, at 1850 and 1900, lower (a high start, and
+  the gains of the ideas fall on goods already cheap while services, which
+  the basket leans to, gain little); towns in 1900 fewer and the townsfolk's
+  share higher (carriage dear against the goods it carries draws work to the
+  towns where services are); railway in 1900 more (rails cost 0.004 of the
+  game's hours) and the first railway the same year or earlier; work's share
+  of income in 1850 and 1900 higher and land's in 1900 lower (the land's A
+  is so large that rent is small beside the services' wages).
+- **First years.** The coke furnace later than the game's or not before 1800
+  (charcoal is cheap: wood at 0.005 of the game's hours); the steam engine
+  later (pits and works are small and their labour is cheap); the railway
+  the same or earlier.
+- **Coal and iron a head** far above the game's, by the same factors as their
+  cheapness, at least five times, from 1750.
+
+The fault I expect most is not a failure but a world that does not move:
+if goods are so cheap that the ideas' savings are worth little, the
+inventions the game finds by profit may come late or not at all, and the
+chained wage may stay near 1 to 1900.
+
+## What was run
+
+Run on 15 December 2026, the gate's eight areas, six families, both starts,
+to 2050, after the prediction above was committed: (a) the game, (d) this
+world (`--params data/worlds/matter/params.toml`). All 32 runs played to
+2050; none failed. The game itself is unchanged: its sweeps on both starts
+read every one of their 1,284 and 1,279 facts as before, and the colony's
+check meets 12 of its 24 as before.
+
+**The twelve facts** (means of the eight areas; settled, then landfall):
+
+| fact | (a) settled | (d) settled | (a) landfall | (d) landfall |
+|---|---|---|---|---|
+| people, 1800 | 154,994 | 218,763 | 59,925 | 82,686 |
+| people, 1850 | 226,185 | 237,331 | 223,377 | 292,560 |
+| people, 1900 | 413,208 | 222,146 | 583,130 | 700,988 |
+| chained real wage, 1850 over 1750 | 2.99 | 2.61 | 1.24 | 0.40 |
+| the same, 1900 | 5.63 | 4.11 | 2.88 | 1.24 |
+| towns, 1900 | 10.4 | 20.2 | 11.8 | 31.8 |
+| townsfolk's share, 1900 | 0.433 | 0.294 | 0.405 | 0.308 |
+| railway, 1900, km | 1,224 | 0 | 1,116 | 312 |
+| first railway | 1838 | 2021 (7 of 8; one none) | 1848 | 1860 (3 of 8) |
+| work's share of income, 1850 | 0.642 | 0.667 | 0.611 | 0.550 |
+| the same, 1900 | 0.657 | 0.650 | 0.594 | 0.505 |
+| land's share of income, 1900 | 0.162 | 0.122 | 0.163 | 0.132 |
+
+The settled island's people fall from 1850 on, to 186,000 in 1950 and
+85,000 in 2050 (the game: 713,000 and 572,000); landfall's grow as the
+game's do. The written check meets 9 of 29 bands settled and 6 of 25 from
+landfall.
+
+**Hands by group** (share of employment in December, mean of the areas;
+settled, then landfall; "carriage and the rest" is everyone neither on the
+land, in the pits, in a works nor in services, offices and care):
+
+| year | land | pits | works | services | carriage and the rest |
+|---|---|---|---|---|---|
+| 1750 (a) | 0.55, 0.43 | 0.05, 0.09 | 0.20, 0.17 | 0.11, 0.19 | 0.09, 0.12 |
+| 1750 (d) | 0.31, 0.21 | 0.05, 0.10 | 0.24, 0.19 | 0.13, 0.29 | 0.29, 0.21 |
+| 1850 (a) | 0.36, 0.43 | 0.12, 0.13 | 0.28, 0.24 | 0.19, 0.14 | 0.05, 0.07 |
+| 1850 (d) | 0.31, 0.33 | 0.12, 0.07 | 0.02, 0.07 | 0.33, 0.21 | 0.22, 0.32 |
+| 1950 (a) | 0.19, 0.20 | 0.11, 0.13 | 0.25, 0.24 | 0.37, 0.36 | 0.08, 0.07 |
+| 1950 (d) | 0.18, 0.29 | 0.11, 0.09 | 0.03, 0.02 | 0.46, 0.27 | 0.22, 0.33 |
+
+The carters' own share of hands in 1900 is 0.26 settled and 0.30 from
+landfall, against 0.06 and 0.05 in the game.
+
+**The wage in grain** (a month's wage over grain's price, 1760): 27.5
+against the game's 4.8 settled, 42 against 8.8 from landfall: five to six
+times the game's.
+
+**Prices over the wage**, settled: grain 0.048 of a month's wage in 1750
+against the game's 0.21, iron 1.0 against 5.2, coal 0.044 against 0.87,
+machinery 10 against 486, rails 1.5 against 134; services 9.4 against 1.7,
+lumber 12 against 1.1, chemicals 10 against 2.7. The goods matter writes
+are cheap; the goods of the methods kept as today's are dear beside them.
+
+**Coal and iron a head a year**, settled: coal 13.6 units in 1750 against
+1.5, 100 against 19 in 1900; iron 0.002 against 0.045 in 1750, 20 against
+0.9 in 1900.
+
+**First years** (median of the areas): the coke furnace's tenth of the iron
+1777 against 1788 settled, 1776 against 1770 from landfall; the engine
+works' 1827 against 1823 and 1790 against 1810; the mule and power loom's
+1830 against 1782 and 1798 against 1782; the hot blast's 2009 (one area)
+against 1853 settled.
+
+### Against the prediction
+
+- The run: as written, no failure.
+- The wage in grain: five to six times the game's, not 8 to 20. Missed.
+- Hands: the land's share lower than the game's in 1750, as written, but
+  not after 1850 (0.31 against 0.36, then about the game's); the works'
+  share falls to 0.02 to 0.07 from 1850 where I wrote 0.08 to 0.25; services
+  with carriage 0.42 in 1750 (I wrote 0.45 to 0.70), 0.55 in 1850 and 0.68
+  in 1950, inside. Carriage came as written; the works' collapse I did not
+  see.
+- The twelve: the people of 1800 more, as written; of 1900 fewer settled
+  (wrong) and more from landfall (right). The chained wage lower, as written.
+  Towns more and the townsfolk's share lower: both the wrong way. Railway
+  none and late: the wrong way. Work's share higher in 1850 settled only;
+  land's lower in 1900, as written.
+- First years: the coke furnace not later but about the game's; the engine
+  works about the game's settled and earlier from landfall. Wrong both.
+- Coal a head far above the game's from 1750, as written; iron below it in
+  1750 and far above from 1800.
+- Not said, and should have been: the pasture's alpha is 0.188, below
+  0.2 (the farm's 0.464 is inside 0.2 to 0.6). The prediction was written
+  from the world as compiled, but I read the alphas from an earlier compile
+  (0.231) before two mends of the hand file moved the pasture's rent.
+  Printed, not clipped.
+
+### What I traced
+
+The world is not a richer game but another one, for one reason the gap
+table shows: matter's goods cost 0.002 to 0.05 of the game's hours, while
+carrying a ton costs what it always did. A good worth little a ton pays
+little to carry, so carriage takes a quarter to a third of the hands, towns
+multiply and stay small (the carts from a district to its market cost what
+its people earn), and a good is made near where it is used.
+
+The works' collapse after 1800 follows one chain, seen on area 7 settled:
+the saw pits (a method kept as today's) stand with capacity and no hands
+from 1750, and lumber opens at 24 times its base price and stays dear; the
+millwright, whose card matter writes with timber framing, takes lumber, so
+no machinery is made on area 7 before 1900; the railway's idea waits on
+60,000 units of machinery made, so no railway comes. A saw pit there
+expects hundreds of times its plant back a year (a millwright 8 to 12
+times) and still hires nobody:
+why it does not work is the first fault to read in the core (where it
+stands: `econ.rs`, a works' hands by its margin and the merchants' take).
+
+The settled island's falling people come with this: no railway, no
+machinery to speak of, and a quarter of the hands carting.
+
+The gap table's causes I expect switch-played's decomposition to find
+heaviest: the level of matter's hours (most resting on estimates), then
+the kept methods priced at today's hours beside matter's.

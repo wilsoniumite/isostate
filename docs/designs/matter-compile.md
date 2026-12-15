@@ -15,6 +15,7 @@ where a hard name "goes with roles part 2", it is still in the code today.
 
 ## In short
 
+- **15 December 2026: the compile is built and its world played.** `data/worlds/matter/`, compiled from the hand file by `cargo run --profile work -p isostate-matter --example compile`, plays the gate's areas to 2050 on both starts with no failed run, and is not the game made richer: matter's goods cost 0.002 to 0.05 of the game's hours while carriage costs what it did, so carters take a quarter of the hands, and a kept saw pit that never hires starves the machinery and the railway ([../worlds/matter.md](../worlds/matter.md)).
 - **The form the core reads cannot hold most of what the route says matter writes.** Of the route's five
   contents (goods with a mass, methods with several outputs, plants with a life, deposits, ideas with parents
   and sources), the goods' mass has had its key since M2 landed today, plant has half of one, and three have
