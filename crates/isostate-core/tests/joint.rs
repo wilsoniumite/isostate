@@ -21,7 +21,7 @@
 #![allow(non_snake_case)]
 
 use isostate_core::cli::{events_json, series_csv};
-use isostate_core::content::{Content, DEFAULT_CONTENT_TOML, default_content_of};
+use isostate_core::content::{self, Content, DEFAULT_CONTENT_TOML, default_content_of};
 use isostate_core::*;
 
 /// The game's content as text with the test goods and the two cards' lists
@@ -276,4 +276,36 @@ fn the_flow_term_reads_what_was_offered() {
     let got = st.price_anchor[(t, iron)];
     assert!((got - offered).abs() <= 1e-12 * offered, "the anchor went to {got}, where the offered reading gives {offered} (and today's {today})");
     assert!((got - today).abs() > 1e-6 * today, "the test tells the readings apart: {got} against {today}");
+}
+
+/// The trial world (`data/worlds/joint/`): both goods, both lists of outputs,
+/// both rows of the needs and coke's heat are in the content laid, and not
+/// only read; and without the rule a game is not made from it, in its words.
+#[test]
+fn the_trial_world_lays_what_it_says() {
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../");
+    let text = std::fs::read_to_string(format!("{root}data/worlds/joint/params.toml")).unwrap();
+    let mut P = params::test_island().with_toml_overrides(&text).unwrap();
+    assert!(P.joint.enabled && P.tree.world == "data/worlds/joint/tree.toml");
+    P.tree.world = format!("{root}{}", P.tree.world);
+    let C = tree::content(&P, default_content()).expect("the trial's content is laid under the switch");
+    let (coke, mutton, gas, wool, coal) = (C.gi("coke"), C.gi("mutton"), C.gi("gas"), C.gi("wool"), C.gi("coal"));
+    let pasture = C.sector_name.iter().position(|n| n == "pasture").unwrap();
+    let gasworks = C.method_name.iter().position(|n| n == "gasworks").unwrap();
+    assert_eq!(C.sector_outputs[pasture], vec![(wool, 1.0), (mutton, 3.01)]);
+    assert_eq!(C.method_outputs[gasworks], vec![(gas, 1.0), (coke, 0.852)]);
+    assert_eq!(C.m_in[(gasworks, coal)], 1.2);
+    assert_eq!((C.base_price[coke], C.weight[coke], C.unit_t[coke]), (0.84, 1.6, Some(0.029)));
+    assert_eq!((C.base_price[mutton], C.weight[mutton], C.unit_t[mutton]), (0.82, 1.0, Some(0.0181)));
+    assert_eq!(C.good_begins[coke], content::Begins::Idea(gasworks), "coke begins with the gasworks");
+    let need = |n: &str| C.service_name.iter().position(|s| s == n).unwrap();
+    assert_eq!(C.props[(mutton, need("food"))], 0.817);
+    assert_eq!(C.props[(coke, need("warmth"))], 2.23);
+    assert_eq!(C.heat[coke], 2.23);
+    assert!(C.fuel_goods.contains(&coke), "coke is burnt in the works");
+    // the game is made from it under the switch, and refused without it
+    sim::try_start(&P, default_content()).expect("the trial's game is made");
+    P.joint.enabled = false;
+    let e = sim::try_start(&P, default_content()).err().expect("off, the trial is refused");
+    assert!(e.contains("pasture") && e.contains("mutton") && e.contains("interface 2"), "{e}");
 }
