@@ -855,7 +855,7 @@ fn lay_link(st: &mut State, l: usize, year: i16, lp: f32, radius: Option<f32>, b
     st.rc.refused += got.refused;
     st.rc.secs += t0.elapsed().as_secs_f64();
     if std::env::var_os("ISOSTATE_RAIL_LINKS").is_some() {
-        eprintln!("rail_link {l} {:.4} s {} states g {:.4} steep {} found {} parted {} dk {} dist {:.3} sq {}", t0.elapsed().as_secs_f64(), got.states, got.g, got.steep, got.found, parted, kb - ka, m::hypotf(b.0 - a.0, b.1 - a.1), fd.nx * fd.ny);
+        eprintln!("rail_link {l} {:.4} s {} states g {:.4} steep {} found {} parted {} dk {} dist {:.3} sq {} a {:.3},{:.3} b {:.3},{:.3}", t0.elapsed().as_secs_f64(), got.states, got.g, got.steep, got.found, parted, kb - ka, m::hypotf(b.0 - a.0, b.1 - a.1), fd.nx * fd.ny, a.0, a.1, b.0, b.1);
     }
     let lf = st.world.landform.as_deref().expect("the new land");
     let land = OnLand { lf, w, h };
