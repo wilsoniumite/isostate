@@ -744,7 +744,7 @@ low = 1.17
 high = 2.6
 run = 1.9
 least = "low"
-why = "warner-1940 measured a gas fire burning in a bedroom's old fireplace at 3.25 times the room with its flue closed (p. 137, room 16: 5.13 against 1.98), which on the sealed living room's 0.6 (p. 138) is 1.95; BRE's model (bre-s10tp-02, Table 2, p. 8) gives a radiant gas fire on a 125 mm flue 83 cubic metres an hour at full firing against an open chimney's 245 (0.34), which is 0.6 + 0.34 x 3.9 = 1.9. The low end is Warner's wall-panel gas fire's small flue open, not lit (1.17, p. 133, Table 3); the high end is estimated"
+why = "warner-1940 measured a gas fire burning in a bedroom's old fireplace at 3.25 times the room with its flue closed (p. 137, room 16: 325 against 100, 5.13 air changes an hour burning; the scan's text reads the closed flue's as 1.98, where 100, 175 and 325 make it 1.58), which on the sealed living room's 0.6 (p. 138) is 1.95; BRE's model (bre-s10tp-02, Table 2, p. 8) gives a radiant gas fire on a 125 mm flue 83 cubic metres an hour at full firing against an open chimney's 245 (0.34), which is 0.6 + 0.34 x 3.9 = 1.9. The low end is Warner's wall-panel gas fire's small flue open, not lit (1.17, p. 133, Table 3); the high end is estimated"
 
 [[n]]
 key = "ach_electric_fire"
