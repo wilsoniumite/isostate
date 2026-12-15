@@ -129,7 +129,8 @@ partly. Each says at its head what it is for and where it stands.
   a life), `matter-carting.md` (carting from the pit, pipelines, the journey
   back), `matter-depth.md` (how deep each era digs, and wells drilled as they
   were) and `matter-labour.md` (machines taking tasks by the game's copied
-  rule). With no switch: `matter-cover.md` (a tunnel's cost at its cover),
+  rule), and `matter-farm-size.md` (a farm's tillage by the size of its
+  holding: by horses, its own steam set or a contractor's). With no switch: `matter-cover.md` (a tunnel's cost at its cover),
   `matter-dedup.md` (the menu's wider dedup key), `matter-draught.md` (work
   has a place: draught in the field and on the road, power at a shaft) and
   `matter-solver.md` (the linear programme's check). The source checks:
@@ -137,7 +138,8 @@ partly. Each says at its head what it is for and where it stands.
   against open data). `matter-mended.md` is the round's overview: every switch
   on together read against history's rulers, each switch turned off in turn,
   the ten works and the bridge with every mend on, the defaults proposed, and
-  the faults that remain as pieces of their own.
+  the faults that remain as pieces of their own. `matter-energy-count.md`
+  counts matter's energy as history counts it: every fuel at its heating value.
 - `ground-look.md`: the ground's look across every biome, parked on
   14 December 2026 at Stella's word: a ground lab's four rules for painting the
   ground from a place's climate (on branch `night/ground-lab`), its pictures on

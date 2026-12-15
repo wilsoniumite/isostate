@@ -11,7 +11,7 @@
 //! `--quick` runs all off, all on and all on with the reach off, and leaves out the other turn-offs.
 //!
 //! "All on" is `--set p.era.tasks=1 --set p.era.plant=1 --set p.era.carting=1 --set p.era.back=1 --set
-//! p.era.reach=1 --set p.era.drilling=1` (tasks turns hand on) at `p.era.r` 0.06; the tending machines stay
+//! p.era.reach=1 --set p.era.drilling=1 --set p.era.farms=1` (tasks turns hand on) at `p.era.r` 0.06; the tending machines stay
 //! off, as the game's own switch does. Every number is matter's measure through `src/rulers.rs` and the other
 //! pieces' own functions; the rulers are lines of `data/rulers.toml` marked read, never targets.
 
@@ -38,12 +38,7 @@ use isostate_matter::worlds::{self, Setup};
 use isostate_matter::Data;
 
 /// The route's switches, in the order they are turned off.
-const SWITCHES: [&str; 6] = ["tasks", "plant", "carting", "back", "reach", "drilling"];
-
-/// A Mcal in MJ, and matter's wheat a kilogram in Mcal (living.rs's `write_food`: "3.4 Mcal a kilogram of
-/// wheat"; draught.toml: matter's wheat stands for the horse's oats).
-const MCAL_MJ: f64 = 4.184;
-const GRAIN_MCAL_KG: f64 = 3.4;
+const SWITCHES: [&str; 7] = ["tasks", "plant", "carting", "back", "reach", "drilling", "farms"];
 
 /// The variants: a name and the switches on.
 fn variants(quick: bool) -> Vec<(String, Settings)> {
@@ -64,7 +59,7 @@ fn variants(quick: bool) -> Vec<(String, Settings)> {
     // tasks off: hand stays on (the hand pass's hours), the machines of the tasks rule go
     v.push(("tasks off".into(), set(&[&off("tasks")[..], &["hand"]].concat(), 0.06)));
     v.push(("hand and tasks off".into(), set(&off("tasks"), 0.06)));
-    for k in ["plant", "carting", "back", "reach", "drilling"] {
+    for k in ["plant", "carting", "back", "reach", "drilling", "farms"] {
         v.push((format!("{k} off"), set(&off(k), 0.06)));
     }
     v.push(("all on, r 0.12".into(), set(&SWITCHES, 0.12)));
@@ -77,13 +72,15 @@ struct Run {
     name: String,
     years: Vec<i32>,
     me: Vec<Measures>,
-    /// food and fodder at their heat, GJ a head, by decade (fault 4's like-for-like line); and hay, kg a head
+    /// energy as history counts it, GJ a head, by decade (fault 4's like-for-like line, history::energy_as_history); hay, kg a head
     lfl_gj: Vec<f64>,
     hay_kg: Vec<f64>,
     /// draught by maker and work at a shaft by maker, MJ a head, by decade; farmland fed to horses, ha a head
     draught: Vec<BTreeMap<String, f64>>,
     work: Vec<BTreeMap<String, f64>>,
     horse_ha: Vec<f64>,
+    /// steam's tillage under p.era.farms, MJ a head (farms::steam_tillage_mj; nought with farms off)
+    steam_tillage: Vec<f64>,
     rounds: Vec<usize>,
     unmet: Vec<usize>,
     books: f64,
@@ -150,37 +147,12 @@ fn setup(s: &Settings, land: Option<&Land>) -> Setup {
     worlds::setup_with(&worlds::load(&worlds::dir().join("others").join("earth.toml")), land, s)
 }
 
-/// Food and fodder at their heat, MJ, from a decade's activities (fault 4): energy_by_source's total less
-/// muscle's work, plus the food made (its unit is the Mcal) and the horses' grain at matter's wheat's heat. Hay
-/// has no heat in the crate and is left out; its kilograms are returned.
-fn like_for_like(e: &Setup, v: &Solve, en_total: f64, muscle: f64) -> (f64, f64) {
-    let m = &e.m;
-    let foods: Vec<usize> = ["prod:food:cereal", "prod:food:animal", "prod:food:kept"].iter().filter_map(|k| m.good(k)).collect();
-    let mut food_mcal = 0.0;
-    let (mut grain, mut hay) = (0.0, 0.0);
-    let t = draught::table();
-    let (_, _, _, g_d, h_d) = draught::horse(&t.horse_draught);
-    let (_, _, _, oats_share) = draught::fed(&t.horse_draught);
-    let k = 1.0 / (1.0 - oats_share);
-    let (_, _, _, g_g, h_g) = draught::horse(&t.horse_gin);
-    for (r, row) in m.rows.iter().enumerate() {
-        if v.x[r] <= 0.0 {
-            continue;
-        }
-        for &(g, q) in &row.outs {
-            if foods.contains(&g) {
-                food_mcal += q * v.x[r];
-            }
-        }
-        if row.name == draught::HORSE_DRAUGHT.0 {
-            grain += v.x[r] * g_d * k;
-            hay += v.x[r] * h_d * k;
-        } else if row.name == isostate_matter::rules::HORSE_GIN.0 {
-            grain += v.x[r] * g_g;
-            hay += v.x[r] * h_g;
-        }
-    }
-    (en_total - muscle + food_mcal * MCAL_MJ + grain * GRAIN_MCAL_KG * MCAL_MJ, hay)
+/// Energy as history counts it, MJ, from a decade's activities (fault 4's like for like, now the library's measure:
+/// `history::energy_as_history`, docs/designs/matter-energy-count.md): the primary fuels drawn at their heating value, food and
+/// the horses' grain and hay at their heat, water and wind at their input, primary electricity. Returns it and the hay, kg.
+fn like_for_like(e: &Setup, v: &Solve) -> (f64, f64) {
+    let h = history::energy_as_history(&e.m, &e.d, &v.p, &v.x);
+    (h.total(), h.hay_kg)
 }
 
 /// The good that falls shortest in a solve, read on the menu as built (with a pass on, the year's inputs differ a
@@ -224,9 +196,7 @@ fn run_one(name: &str, s: &Settings, land: Option<&Land>, works_and_bridge: bool
     for v in &solves {
         let n = history::people(v.year);
         let me = rulers::measures(&e, v);
-        let en = history::energy_by_source(&e.m, &v.p, &v.x);
-        let tot: f64 = en.values().sum();
-        let (lfl, hay) = like_for_like(&e, v, tot, en.get("muscle").copied().unwrap_or(0.0));
+        let (lfl, hay) = like_for_like(&e, v);
         let (mut dr, mut wk) = (BTreeMap::new(), BTreeMap::new());
         let mut ha = 0.0;
         for (ri, row) in e.m.rows.iter().enumerate() {
@@ -250,6 +220,7 @@ fn run_one(name: &str, s: &Settings, land: Option<&Land>, works_and_bridge: bool
         r.draught.push(dr);
         r.work.push(wk);
         r.horse_ha.push(ha);
+        r.steam_tillage.push(isostate_matter::farms::steam_tillage_mj(&e.m, &v.x, e.d.world.g) / n);
         r.rounds.push(v.rounds);
         r.unmet.push(v.unmet.len());
         r.books = r.books.max(v.books.0).max(v.books.1);
@@ -273,7 +244,7 @@ fn run_one(name: &str, s: &Settings, land: Option<&Land>, works_and_bridge: bool
         r.works_out = own.iter().filter(|x| !(**x >= 0.33 && **x <= 3.0)).count();
         r.works_range = (own.iter().cloned().fold(f64::INFINITY, f64::min), works.iter().map(|p| p.ratios(&p.own).1).fold(0.0, f64::max));
         let mut args: Vec<String> = Vec::new();
-        for k in ["hand", "tasks", "plant", "carting", "back", "reach", "drilling"] {
+        for k in ["hand", "tasks", "plant", "carting", "back", "reach", "drilling", "farms"] {
             let on = match k {
                 "hand" => s.era.hand,
                 "tasks" => s.era.tasks,
@@ -281,6 +252,7 @@ fn run_one(name: &str, s: &Settings, land: Option<&Land>, works_and_bridge: bool
                 "carting" => s.era.carting,
                 "back" => s.era.back,
                 "reach" => s.era.reach,
+                "farms" => s.era.farms,
                 _ => s.era.drilling,
             };
             if on {
@@ -350,12 +322,12 @@ fn line_values(r: &Run, off: &Run, with_works: bool) -> Vec<(&'static str, f64)>
         ("coal h/t (chain) 1900", r.get(1900, "coal_hours_chain")),
         ("coal h/t (chain) 2000", r.get(2000, "coal_hours_chain")),
         ("energy GJ a head 1750", r.get(1750, "energy_gj")),
-        ("food-and-fodder GJ 1750", r.at(1750).map(|j| r.lfl_gj[j]).unwrap_or(f64::NAN)),
+        ("as history counts it, GJ 1750", r.at(1750).map(|j| r.lfl_gj[j]).unwrap_or(f64::NAN)),
         ("energy GJ a head 1900", r.get(1900, "energy_gj")),
         ("steel kg a head 1900", r.get(1900, "steel_kg")),
         ("horse share of draught 1900", r.at(1900).map(|j| {
             let t: f64 = r.draught[j].values().sum();
-            r.draught[j].get(draught::HORSE_DRAUGHT.0).copied().unwrap_or(0.0) / t.max(1e-300)
+            r.draught[j].get(draught::HORSE_DRAUGHT.0).copied().unwrap_or(0.0) / (t + r.steam_tillage[j]).max(1e-300)
         }).unwrap_or(f64::NAN)),
         ("unmet goods, all decades", r.unmet.iter().sum::<usize>() as f64),
         ("rounds, most in a decade", r.rounds.iter().copied().max().unwrap_or(0) as f64),
@@ -390,7 +362,7 @@ fn main() {
     };
     let works = land.is_none();
     println!("matter mended: every switch on, beside every switch off and history's read rulers; region {region}");
-    println!("all on: p.era.tasks (and hand), plant, carting, back, reach, drilling at r 0.06; tending off\n");
+    println!("all on: p.era.tasks (and hand), plant, carting, back, reach, drilling, farms at r 0.06; tending off\n");
 
     let vars = variants(quick);
     let runs: Vec<Run> = vars.iter().map(|(n, s)| run_one(n, s, land.as_ref(), works)).collect();
@@ -472,14 +444,14 @@ fn main() {
         let by: Vec<String> = r.years.iter().zip(&r.me).filter(|(y, _)| *y % 50 == 0).map(|(y, m)| format!("{y} row {} chain {}", fmt(m.coal_hours_row), fmt(m.coal_hours_chain))).collect();
         println!("             {}", by.join(", "));
     }
-    println!("\n== energy a head, GJ (energy_gj_ew, read: 35.3 in 1750, 50.8 in 1800, 91.3 in 1850, 151.7 in 1900; history counts food, fodder and fuel at their heat,");
-    println!("   matter muscle's work and the heat each furnace delivers). Like for like (fault 4): matter's less muscle's work, plus food at its Mcal and the horses'");
-    println!("   grain at matter's wheat's 3.4 Mcal a kg; hay has no heat in the crate and is left out (its kg a head given)");
+    println!("\n== energy a head, GJ (energy_gj_ew, read: 35.3 in 1750, 50.8 in 1800, 91.3 in 1850, 151.7 in 1900; history counts primary energy at its content:");
+    println!("   food, fodder, fuel drawn, water and wind at their input). Matter's own counts muscle's work and the heat each furnace delivers; as history counts it");
+    println!("   (history::energy_as_history) the fuel drawn at its heating value, food at its Mcal, the horses' grain at 3.4 Mcal a kg and hay at Armsby's 4,433 kcal a kg");
     for r in [off, on] {
         for y in [1750, 1800, 1850, 1900] {
             let Some(j) = r.at(y) else { continue };
             let src: Vec<String> = r.me[j].energy.iter().filter(|x| *x.1 >= 0.0005).map(|(k, v)| format!("{k} {:.3}", v)).collect();
-            println!("  {:<10} {y}: matter {} GJ, like for like {} GJ (hay {} kg a head left out); by source {}", r.name, fmt(r.me[j].energy_gj), fmt(r.lfl_gj[j]), fmt(r.hay_kg[j]), src.join(", "));
+            println!("  {:<10} {y}: matter {} GJ, as history counts it {} GJ (hay {} kg a head in it); by source {}", r.name, fmt(r.me[j].energy_gj), fmt(r.lfl_gj[j]), fmt(r.hay_kg[j]), src.join(", "));
         }
     }
     println!("\n== draught and power by maker, MJ a head a year; farmland fed to horses, ha a head (fault 5: from 1860 the traction engine takes the draught,");
