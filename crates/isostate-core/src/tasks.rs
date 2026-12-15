@@ -58,6 +58,7 @@
 //! what the ground yields (`yield_cap`, from 1950) and a control that holds
 //! every use's quality still (`freeze_from`).
 
+use isostate_globe::m;
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
@@ -278,7 +279,8 @@ pub struct Use {
     /// Years a machine stands.
     pub life: f64,
     /// Quality grows by `pace` a year from the year found, to `cap` (neither
-    /// read under `tasks.rungs`).
+    /// read under `tasks.rungs`; a use the file gives neither, laid only under
+    /// the switch, has 0 and 1 here, which nothing reads).
     pub pace: f64,
     pub cap: f64,
     /// Its ladder of generations (`rungs`), each rung an idea and a ceiling,
@@ -421,6 +423,12 @@ struct RawKind {
 struct RawSector {
     names: Vec<String>,
     tasks: [f64; K],
+    /// Read only under `tasks.rungs` (`Content::rungs`), and then in place of
+    /// any other line for the sectors it names, wherever it stands in the file
+    /// (the colliery's own line, docs/designs/pit-machines.md). Off, it is not
+    /// read at all.
+    #[serde(default)]
+    rungs: bool,
 }
 
 #[derive(Deserialize)]
@@ -435,8 +443,13 @@ struct RawUse {
     run: BTreeMap<String, f64>,
     minders: f64,
     life: f64,
-    pace: f64,
-    cap: f64,
+    /// May be left out of a use that is laid only under `tasks.rungs` (its
+    /// idea a rung idea of the content), where neither is read; a use laid
+    /// with the switch off that lacks either is refused.
+    #[serde(default)]
+    pace: Option<f64>,
+    #[serde(default)]
+    cap: Option<f64>,
     /// Nothing is found before this year; 0, any year, where it is left out.
     /// Not read under `tree.causes`.
     #[serde(default)]
@@ -527,7 +540,10 @@ pub fn table_from(C: &Content, text: &str) -> Result<TaskTable, String> {
             }
         }
     }
-    for s in &raw.sector {
+    // a line marked `rungs` is read only under the switch, and after every other
+    // line, so that it stands in place of them for the sectors it names
+    let lines = raw.sector.iter().filter(|s| !s.rungs).chain(raw.sector.iter().filter(|s| s.rungs && C.rungs));
+    for s in lines {
         sums(&s.names.join(", "), &s.tasks)?;
         for n in &s.names {
             if n == "carting" {
@@ -577,9 +593,15 @@ pub fn table_from(C: &Content, text: &str) -> Result<TaskTable, String> {
         if t.closed[k] {
             return Err(format!("tasks: {:?} works in {:?}, which is closed to machines", u.name, u.class));
         }
-        if !(0.0 <= u.from && u.from < u.reach && u.reach <= 1.0) || !(u.life > 0.0) || !(u.scale > 0.0) || !(u.cap >= 1.0) {
+        if !(0.0 <= u.from && u.from < u.reach && u.reach <= 1.0) || !(u.life > 0.0) || !(u.scale > 0.0) || !u.cap.is_none_or(|c| c >= 1.0) {
             return Err(format!("tasks: {:?} needs 0 <= from < reach <= 1, a life and a scale above nothing and a cap of one or more", u.name));
         }
+        // `pace` and `cap` are read only with the switch off; a use laid then must have both
+        let (pace, cap) = match (u.pace, u.cap) {
+            (Some(p), Some(c)) => (p, c),
+            _ if C.rungs => (0.0, 1.0),
+            _ => return Err(format!("tasks: {:?} has no pace or no cap, and is laid with tasks.rungs off, where its quality is read from them: give it both, or lay it only under the switch (its idea a rung idea of the content)", u.name)),
+        };
         // where it is used: the works, a land sector the content has (one it lacks
         // is passed over, as a method of a later stage is), or the carters (the lorry)
         let mut on_sector = vec![false; C.NS];
@@ -619,8 +641,8 @@ pub fn table_from(C: &Content, text: &str) -> Result<TaskTable, String> {
             run,
             minders: u.minders,
             life: u.life,
-            pace: u.pace,
-            cap: u.cap,
+            pace,
+            cap,
             rungs,
             found_after,
             target: u.target,
@@ -708,7 +730,7 @@ pub fn worth(kn: &[(f64, f64)], z: f64) -> f64 {
     for w in kn.windows(2) {
         let ((z0, v0), (z1, v1)) = (w[0], w[1]);
         if z <= z1 {
-            return v0 * (v1 / v0).powf((z - z0) / (z1 - z0));
+            return v0 * m::powf(v1 / v0, (z - z0) / (z1 - z0));
         }
     }
     kn[kn.len() - 1].1
@@ -729,8 +751,8 @@ pub fn units(kn: &[(f64, f64)], a: f64, b: f64) -> f64 {
         if e <= s {
             continue;
         }
-        let (d, r) = (z1 - z0, (v1 / v0).ln());
-        sum += if r.abs() < 1e-12 { v0 * (e - s) } else { v0 * d / r * ((r * (e - z0) / d).exp() - (r * (s - z0) / d).exp()) };
+        let (d, r) = (z1 - z0, m::ln(v1 / v0));
+        sum += if r.abs() < 1e-12 { v0 * (e - s) } else { v0 * d / r * (m::exp(r * (e - z0) / d) - m::exp(r * (s - z0) / d)) };
     }
     sum
 }
@@ -744,7 +766,7 @@ pub fn share_at(kn: &[(f64, f64)], ratio: f64) -> f64 {
     for w in kn.windows(2) {
         let ((z0, v0), (z1, v1)) = (w[0], w[1]);
         if ratio <= v1 {
-            return if v1 > v0 { z0 + (z1 - z0) * (ratio / v0).ln() / (v1 / v0).ln() } else { z1 };
+            return if v1 > v0 { z0 + (z1 - z0) * m::ln(ratio / v0) / m::ln(v1 / v0) } else { z1 };
         }
     }
     1.0
@@ -1678,7 +1700,7 @@ pub fn land_month(st: &mut State, C: &Content, P: &Params, price: &Mat, ex: &[us
                 capped[u] = st.tasks.at_ceiling.get(i) == Some(&true);
                 let yf = A[u] * f[u] * lam[u];
                 if capped[u] && yf > 0.0 {
-                    cap_work[u] = lam[u] * (ceiling[u] / yf).powf(1.0 / (1.0 - alpha[u]));
+                    cap_work[u] = lam[u] * m::powf(ceiling[u] / yf, 1.0 / (1.0 - alpha[u]));
                 }
             }
         }
@@ -2595,7 +2617,7 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
         } else if !P.tasks.rungs {
             // the control: held still from `freeze_from`
             let to = P.tasks.freeze_from.map_or(next, |y| next.min(y)).max(st.tasks.found[u]);
-            st.tasks.quality[u] = (1.0 + us.pace).powf((to - st.tasks.found[u]) as f64).min(us.cap);
+            st.tasks.quality[u] = m::powf(1.0 + us.pace, (to - st.tasks.found[u]) as f64).min(us.cap);
         }
     }
     // step 4's stage 3 (docs/rules/tasks.md, "Rungs"): each use's quality in each
@@ -2667,8 +2689,8 @@ pub fn rank_correlation(x: &[f64], y: &[f64]) -> f64 {
     let (mut sxy, mut sxx, mut syy) = (0.0, 0.0, 0.0);
     for i in 0..n {
         sxy += (rx[i] - m) * (ry[i] - m);
-        sxx += (rx[i] - m).powi(2);
-        syy += (ry[i] - m).powi(2);
+        sxx += m::powi(rx[i] - m, 2);
+        syy += m::powi(ry[i] - m, 2);
     }
     ratio(sxy, (sxx * syy).sqrt())
 }
@@ -2941,7 +2963,7 @@ pub fn facts(r: &RunResult) -> Vec<(String, Kind, f64)> {
                 return t.use_at_one.get(u).copied().unwrap_or(f64::NAN);
             }
             let to = r.params.tasks.freeze_from.map_or(t.year, |z| t.year.min(z)).max(y);
-            let q = (1.0 + us.pace).powf((to - y) as f64).min(us.cap);
+            let q = m::powf(1.0 + us.pace, (to - y) as f64).min(us.cap);
             let kn = &C.tasks.spread[k];
             match t.use_run.get(u) {
                 Some(x) if x[0].is_finite() => share_at(kn, worth(kn, x[0]) / q).clamp(us.from, us.reach),

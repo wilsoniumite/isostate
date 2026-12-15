@@ -38,6 +38,7 @@
 //! kind of buyer was written out by hand at each of steps 6 to 10; with it
 //! `month_ledger` is 1,272 lines, and what the buyers share is in ledger.rs.
 
+use isostate_globe::m;
 use crate::content::Content;
 use crate::engel;
 use crate::families;
@@ -51,7 +52,7 @@ use crate::works;
 use crate::util::{bincount, bool_f, pairwise_sum, pairwise_sum_by};
 
 pub fn sigmoid(x: f64) -> f64 {
-    1.0 / (1.0 + (-x.clamp(-50.0, 50.0)).exp())
+    1.0 / (1.0 + m::exp(-x.clamp(-50.0, 50.0)))
 }
 
 /// Logit mix of goods for each household service.
@@ -82,7 +83,7 @@ pub fn service_mix_widths(price: &Mat, props: &Mat, widths: &[f64]) -> (Mat, Mat
             }
             let mut zsum = 0.0;
             for g in 0..G {
-                z[g] = if sv[g].is_finite() { (-(sv[g] / smin - 1.0) / theta).exp() } else { 0.0 };
+                z[g] = if sv[g].is_finite() { m::exp(-(sv[g] / smin - 1.0) / theta) } else { 0.0 };
                 zsum += z[g];
             }
             let mut u = 0.0;
@@ -108,7 +109,7 @@ pub fn heat_mix(fuel_price: &[f64], heatval: &[f64], theta: f64, share: &mut [f6
         smin = smin.min(s[k]);
     }
     for k in 0..n {
-        z[k] = (-(s[k] / smin - 1.0) / theta).exp();
+        z[k] = m::exp(-(s[k] / smin - 1.0) / theta);
     }
     let zsum = pairwise_sum(&z[..n]);
     for k in 0..n {
@@ -169,7 +170,7 @@ pub fn firm_coefficients(C: &Content, method: &[usize], K: &[f64], prod: &[f64])
         let m = method[i];
         let K0 = C.m_K0[m];
         let r = (K0 / K[i].max(1e-9)).sqrt().min(10.0);
-        let f = (1.0 + 0.1 * r) / prod[i].powf(0.35);
+        let f = (1.0 + 0.1 * r) / m::powf(prod[i], 0.35);
         for g in 0..G {
             a[(i, g)] = C.m_in[(m, g)] * f;
         }
@@ -597,16 +598,16 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
                 }
                 let work = match &lt {
                     Some(l) if l.capped[u] => l.cap_work[u],
-                    Some(l) => lam[u] * (Cc[u] / l.mix_of(t, sec[u], NS).map_or(w, |m| m.cost_of_work(w))).powf(1.0 / alpha[u]) * hands_of(u) / far_of(u),
-                    None => lam[u] * (Cc[u] / w).powf(1.0 / alpha[u]) * hands_of(u) / far_of(u),
+                    Some(l) => lam[u] * m::powf(Cc[u] / l.mix_of(t, sec[u], NS).map_or(w, |m| m.cost_of_work(w)), 1.0 / alpha[u]) * hands_of(u) / far_of(u),
+                    None => lam[u] * m::powf(Cc[u] / w, 1.0 / alpha[u]) * hands_of(u) / far_of(u),
                 };
-                A[u] * f[u] * lam[u] * (work / lam[u]).powf(1.0 - alpha[u])
+                A[u] * f[u] * lam[u] * m::powf(work / lam[u], 1.0 - alpha[u])
             })
             .collect();
         if let Some(share) = crate::mines::merchants_take(st, C, P, &et, &sec, &make) {
             for u in 0..NE {
                 if share[u] < 1.0 {
-                    Cc[u] *= share[u].powf(alpha[u] / (1.0 - alpha[u]));
+                    Cc[u] *= m::powf(share[u], alpha[u] / (1.0 - alpha[u]));
                 }
             }
         }
@@ -688,8 +689,8 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     for t in 0..T {
         let has = prev_w[t] > 0.0;
         let safe_w = if has { prev_w[t] } else { 1.0 };
-        lo[t] = if has { (safe_w / 2.0).max(w_lo).ln() } else { w_lo.ln() };
-        hi[t] = if has { (safe_w * 2.0).min(w_hi).ln() } else { w_hi.ln() };
+        lo[t] = if has { m::ln((safe_w / 2.0).max(w_lo)) } else { m::ln(w_lo) };
+        hi[t] = if has { m::ln((safe_w * 2.0).min(w_hi)) } else { m::ln(w_hi) };
     }
     let inv_alpha: Vec<f64> = alpha.iter().map(|&x| 1.0 / x).collect();
     let (kx, kf) = (P.labor_adjust_ex, P.labor_adjust_firm);
@@ -725,7 +726,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     // tasks: the hands the units at the ceiling want, which no wage moves, by town
     let mut cap_l = vec![0.0; T];
     for u in 0..NE {
-        x_pow[u] = lam[u] * Cc[u].powf(inv_alpha[u]);
+        x_pow[u] = lam[u] * m::powf(Cc[u], inv_alpha[u]);
         if let Some(h) = &far {
             x_pow[u] *= h.hands[u];
         }
@@ -754,11 +755,11 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         match l.mix_of(et[u], sec[u], NS) {
             Some(m) => {
                 let cl = m.cost_of_work(w);
-                let v = m.hands * lam[u] * (Cc[u] / cl).powf(inv_alpha[u]) * hands_of(u);
+                let v = m.hands * lam[u] * m::powf(Cc[u] / cl, inv_alpha[u]) * hands_of(u);
                 (v, inv_alpha[u] * v * m.hands * w / cl)
             }
             None => {
-                let v = lam[u] * (Cc[u] / w).powf(inv_alpha[u]) * hands_of(u);
+                let v = lam[u] * m::powf(Cc[u] / w, inv_alpha[u]) * hands_of(u);
                 (v, inv_alpha[u] * v)
             }
         }
@@ -766,7 +767,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     // Labour demand of town t at log wage x, summed as one bisection step sums it,
     // and (with `slope`) its derivative in x for the Newton steps.
     let town_demand = |t: usize, x: f64, slope: bool| -> (f64, f64) {
-        let wt = x.exp();
+        let wt = m::exp(x);
         let (mut d, mut dd) = (0.0, 0.0);
         if aggregate {
             let mut s_tw = 0.0;
@@ -776,11 +777,11 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
                     // tasks: at the cost of an hour's work, and hands an hour of it
                     if let Some(m) = lt.as_ref().and_then(|l| l.mix_of(t, s, NS)) {
                         let cl = m.cost_of_work(wt);
-                        let wp = cl.powf(-sector_inv_alpha[s]);
+                        let wp = m::powf(cl, -sector_inv_alpha[s]);
                         s_tw += sx * m.hands * wp;
                         dd -= kx * sector_inv_alpha[s] * sx * m.hands * wp * m.hands * wt / cl;
                     } else {
-                        let wp = wt.powf(-sector_inv_alpha[s]);
+                        let wp = m::powf(wt, -sector_inv_alpha[s]);
                         s_tw += sx * wp;
                         dd -= kx * sector_inv_alpha[s] * sx * wp;
                     }
@@ -801,10 +802,10 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
                     }
                     continue;
                 }
-                let Lx = Lprev_ex[u] + kx * (lam[u] * (Cc[u] / wt).powf(inv_alpha[u]) * hands_of(u) - Lprev_ex[u]);
+                let Lx = Lprev_ex[u] + kx * (lam[u] * m::powf(Cc[u] / wt, inv_alpha[u]) * hands_of(u) - Lprev_ex[u]);
                 d += Lx.max(0.0);
                 if Lx > 0.0 {
-                    dd -= kx * inv_alpha[u] * lam[u] * (Cc[u] / wt).powf(inv_alpha[u]) * hands_of(u);
+                    dd -= kx * inv_alpha[u] * lam[u] * m::powf(Cc[u] / wt, inv_alpha[u]) * hands_of(u);
                 }
             }
         }
@@ -837,7 +838,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
                 (d - supply[t], dd)
             })
         };
-        w[t] = bisect_log_wage(lo[t], hi[t], &too_much, root).exp();
+        w[t] = m::exp(bisect_log_wage(lo[t], hi[t], &too_much, root));
         if !st.town_active[t] {
             w[t] = 0.0;
         }
@@ -853,7 +854,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     let mut wpow = vec![0.0; T * NS];
     for t in 0..T {
         for s in 0..NS {
-            wpow[t * NS + s] = wq[t].powf(-sector_inv_alpha[s]);
+            wpow[t * NS + s] = m::powf(wq[t], -sector_inv_alpha[s]);
         }
     }
     let mut Lex: Vec<f64> = (0..NE)
@@ -865,7 +866,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
             let want = if l.capped[u] {
                 l.hands[u] * l.cap_work[u] * far_of(u)
             } else if let Some(m) = l.mix_of(et[u], sec[u], NS) {
-                x_pow[u] * m.hands * m.cost_of_work(wq[et[u]]).powf(-inv_alpha[u])
+                x_pow[u] * m.hands * m::powf(m.cost_of_work(wq[et[u]]), -inv_alpha[u])
             } else {
                 continue;
             };
@@ -894,7 +895,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
             };
             // the far cost: a hand there does 1/(1 + c) of a hand's work
             let L = if far.is_some() { L / far_of(u) } else { L };
-            A[u] * f[u] * (lam[u] * (L / lam[u]).powf(1.0 - alpha[u]))
+            A[u] * f[u] * (lam[u] * m::powf(L / lam[u], 1.0 - alpha[u]))
         })
         .collect();
     // tasks: no unit raises more than its ceiling; it stands at it next month if
@@ -907,8 +908,8 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
             if c.is_finite() {
                 let w = wq[et[u]];
                 let cl = l.mix_of(et[u], sec[u], NS).map_or(w, |m| m.cost_of_work(w));
-                let want = x_pow[u] * cl.powf(-inv_alpha[u]) / far_of(u);
-                flag[u] = A[u] * f[u] * (lam[u] * (want / lam[u]).powf(1.0 - alpha[u])) >= c;
+                let want = x_pow[u] * m::powf(cl, -inv_alpha[u]) / far_of(u);
+                flag[u] = A[u] * f[u] * (lam[u] * m::powf(want / lam[u], 1.0 - alpha[u])) >= c;
                 if Y[u] >= c {
                     Y[u] = c;
                     capped += p * c;
@@ -1079,7 +1080,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
                 let fr = m.run.iter().map(|&(g, _)| fill[(et[u], g)]).fold(1.0, f64::min);
                 let done = m.done(fr);
                 if done < 1.0 {
-                    Y[u] *= done.powf(1.0 - alpha[u]);
+                    Y[u] *= m::powf(done, 1.0 - alpha[u]);
                 }
             }
         }
@@ -1579,7 +1580,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
                     prices::mark(st, P, t, g, gap, imbalance, lo_p, hi_p, decay[g]);
                 } else {
                     let p0 = st.price[(t, g)];
-                    let newp = p0 * (P.price_speed * gap + P.price_flow * imbalance).clamp(-0.12, 0.12).exp();
+                    let newp = p0 * m::exp((P.price_speed * gap + P.price_flow * imbalance).clamp(-0.12, 0.12));
                     st.price[(t, g)] = newp.clamp(lo_p, hi_p);
                 }
             }
@@ -1683,7 +1684,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     st.food_ratio = (0..T).map(|t| serv_deliv[(t, 0)] / C.subsistence[0]).collect();
     for t in 0..T {
         st.imp_pc[t] = 0.9 * st.imp_pc[t] + 0.1 * serv_deliv[(t, 4)];
-        st.tools_mult[t] = 1.0 + P.tools_boost * (1.0 - (-st.imp_pc[t] / P.tools_scale).exp());
+        st.tools_mult[t] = 1.0 + P.tools_boost * (1.0 - m::exp(-st.imp_pc[t] / P.tools_scale));
         st.y_acc[t] += if subcost[t] > 0.0 { pc[t] / subcost[t].max(1e-12) } else { 0.0 };
         let fr = if st.town_active[t] { st.food_ratio[t] } else { 9.0 };
         st.food_min_acc[t] = st.food_min_acc[t].min(fr);

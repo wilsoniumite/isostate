@@ -140,8 +140,13 @@ partly. Each says at its head what it is for and where it stands.
   the ten works and the bridge with every mend on, the defaults proposed, and
   the faults that remain as pieces of their own. `matter-energy-count.md`
   counts matter's energy as history counts it: every fuel at its heating value.
+  `matter-warmth.md` (behind `p.era.warmth`) warms a home and cooks on hearths
+  of their own, each from its year in Britain, reads warmth's level from the
+  winter, and proposes what the core should take of it.
+  `matter-deposits.md` reads the deposits from their sources, oil and gas first.
 - `ground-look.md`: the ground's look across every biome, parked on
   14 December 2026 at Stella's word: a ground lab's four rules for painting the
   ground from a place's climate (on branch `night/ground-lab`), its pictures on
   the showcase and on a game's island, her words, the direction it points to,
   and what must settle before it is taken up. Nothing in it is agreed.
+- `pit-machines.md`: the colliery's work by task and each task's machines from 1750 to 2050, read from sources on 15 December 2026 before any code: the colliery's own shares, the face's ladder read again on the face's output a man-shift, two new uses (the pit's haulage and its minding), the check that the rule's form cannot carry the pit's history with the face alone, and a table of every number the build writes.

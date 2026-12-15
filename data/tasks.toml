@@ -139,6 +139,20 @@ tasks = [0.45, 0.40, 0.0, 0.15, 0.0]
 names = ["pasture"]
 tasks = [0.30, 0.50, 0.0, 0.20, 0.0]
 
+# The colliery's own line (docs/designs/pit-machines.md, "Into the core's classes" and "For the build"),
+# read only under `tasks.rungs` (`rungs = true`), and then in place of the shared line below for the
+# collieries, wherever it stands in the file; with the switch off it is not read, and the collieries keep the
+# shared line. Read from Britain's wage-earners at the mines by group in December 1949 (HC Deb 5 March 1951,
+# c14W) and October 1924 (HC Deb 16 November 1927, c1064W): the face's two fifths and the surface's fifth;
+# the split inside each group estimated, because no answer parts it (the page's table says how); presence
+# the deputies' statutory examinations and the winders that carry men (Mines and Quarries Act 1954, s. 12
+# and s. 42). Written BEFORE the shared line on purpose: matter's examples/tasks.rs reads these lines into a
+# map in which a later line wins, so that the shared line stays its ruler for the pits.
+[[sector]]
+names = ["coalmine"]
+tasks = [0.72, 0.19, 0.03, 0.04, 0.02]
+rungs = true
+
 [[sector]]
 names = ["forestry", "quarry", "claypit", "ironmine", "coalmine"]
 tasks = [0.60, 0.30, 0.0, 0.10, 0.0]
@@ -155,7 +169,9 @@ tasks = [0.70, 0.20, 0.0, 0.10, 0.0]
 #   plant, run      goods bought once for one machine, and goods a month to keep one working
 #   minders         worker-months a month of minding one machine
 #   life            years a machine stands: a twelfth of this many years' part wears out a month
-#   pace, cap       quality grows by `pace` a year from the year found, up to `cap`
+#   pace, cap       quality grows by `pace` a year from the year found, up to `cap`; left out of a use laid
+#                   only under `tasks.rungs` (its idea a rung idea of data/content.toml), where neither is read.
+#                   A use laid with the switch off that lacks either is refused
 #   found_after     nothing is found before this year
 #   target          (may be left out) the year our own history had it, as the tree's `target`: a label for
 #                   the atlas (docs/atlas.md), read by nothing in a run; left out where history has none
@@ -183,6 +199,8 @@ tasks = [0.70, 0.20, 0.0, 0.10, 0.0]
 #   wide            (may be left out) land sectors by name and "carting": places it reaches as well as
 #                   those `on` names, while `tasks.tending_wide` and its own switch are both on
 #                   (docs/rules/tending.md, "Where the hands go")
+#   (a `[[sector]]` line may carry `rungs = true`: it is read only under `tasks.rungs`, and then in place of
+#   any other line for the sectors it names; the colliery's line, above, is one)
 #   rungs           (may be left out) its generations, in the order their ceilings were read, each an
 #                   idea of the content (`idea`), the ceiling a unit reaches once that generation is known
 #                   in full (`ceiling`, never below the rung before it) and where it was read (`source`;
@@ -365,13 +383,17 @@ found_after = 1920
 target = 1920
 discover = { electricals = 600000.0 }
 scale = 1.0
-# Its generations (docs/designs/ladders.md; docs/rules/tasks.md, "Rungs"), read only under `tasks.rungs`:
-# each rung's idea, its ceiling and where the ceiling was read.
+# Its generations, read only under `tasks.rungs`: each rung's idea, its ceiling and where the ceiling was
+# read. Read again on 15 December 2026 (docs/designs/pit-machines.md, "The face's ladder read again") on the
+# face's own output a man-shift, on a base of 1938 (the first year an open answer gives for the face), where
+# docs/designs/ladders.md had read it on the whole pit's, a series that is now a ruler. Each ceiling is a lower
+# bound (the face's gain from about 1920 to 1938 is not seen). The overall output a man-shift, a ruler, comes
+# from some of the same answers (1952, 1976, 1979, 1986), never the same figure.
 rungs = [
-    { idea = "cutter", ceiling = 1.0, source = "Hansard, HC Deb 9 December 1935: 20.32 cwt a man-shift in June 1914, 20.6 to 21.7 in 1927-29" },
-    { idea = "face_conveyor", ceiling = 1.2, source = "Hansard, HC Deb 25 February 1957: 1.256 tonnes a man-shift early in 1955, 1.22 times June 1914" },
-    { idea = "power_loader", ceiling = 1.4, source = "Hansard, HC Deb 4 July 1967: 28.03 cwt a man-shift in 1960, 1.38 times June 1914" },
-    { idea = "powered_supports", ceiling = 2.4, source = "Hansard, HL Deb 24 February 1988: 2.43 tonnes a man-shift in 1983-84, 2.36 times June 1914" },
+    { idea = "cutter", ceiling = 1.0, source = "the base: 2.96 tons a man-shift at the face in 1938, Hansard, HC Deb 3 December 1942, c1321W" },
+    { idea = "face_conveyor", ceiling = 1.08, source = "3.21 / 2.96: face workers' 3.19 and 3.23 tons a man-shift, Hansard, HC Deb 30 July 1952, cc148-9W (search engine's text)" },
+    { idea = "power_loader", ceiling = 1.52, source = "4.49 / 2.96: 89.8 cwt a man-shift at the face in the first half of 1962, Hansard, HC Deb 23 July 1962, c101W" },
+    { idea = "powered_supports", ceiling = 2.88, source = "8.53 / 2.96: 8.53 tonnes a man-shift at the face in 1978, Hansard, HC Deb 5 February 1979, c36W" },
 ]
 replaces = "hoist"
 
@@ -828,4 +850,106 @@ rungs = [
     { idea = "articulated_lorry", ceiling = 8.3, source = "Lyness (1992): 20 tonnes on a four-axle articulated lorry from 1964, at the vehicle's 25 km/h, over 60" },
     { idea = "container", ceiling = 12.3, source = "Rybczynski (2006), reviewing Levinson (2006): loading 37 times cheaper; loading a third of carting's hauling, reasoned" },
     { idea = "routed_lorry", ceiling = 19.0, source = "Commercial Motor, 1 February 2001: 29 tonnes at 44 t; DfT RFS0117, empty running; the container's saving carried on" },
+]
+
+# ----------------------------------------------------------------------------------------------------
+# The pit's own machines (docs/designs/pit-machines.md, "The new uses" and "For the build"), laid ONLY under
+# `tasks.rungs`: each waits on an idea of its own name that data/content.toml lays only under the switch
+# (`rungs = true`), so with the switch off neither use is laid, and nothing here is read. They carry no
+# `pace`, `cap`, `found_after` or `discover`, and stand behind no `switch`: `tasks.rungs`, through their
+# ideas, is their one switch. The minding sits outside `tasks.tending`: it is the pits' own.
+#
+# Sized against the game's cutter, the one machine of the pits the game had sized (plant 87.7 machinery and
+# 11.0 electrical goods, 1.10 electricity a month, minders 0.104, life 15, scale 1.0), and its physical twin
+# in matter, the chain cutter (1,067 kg, 26 kW at half the time, 9,734 MJ of electricity a month, two men,
+# 18 hands of haul), each by ratio, never absolutely (the game's unit of a cutter is not one machine):
+#   plant    the cutter's plant weighs 87.7 x 21.8 kg + 11.0 x 9.07 kg = 2,011.6 kg at docs/designs/units.md's
+#            units; the use's plant weighs that times its mass over 1,067 kg, in the goods its source gives
+#   run      the cutter's 1.10 electricity times the use's energy a month over 9,734 MJ; a run good other than
+#            electricity through units.md: electricity is what a station makes of 1.1 units of coal
+#   minders  0.104 times the use's crew over the cutter's two
+#   life     from the use's source (both outlive the cutter's 15 years, so the collieries' plant wears at
+#            their 20 under the switch: `tasks::land_life` wears a sector's plant at its longest life)
+#   scale    1.0 x (18 x 0.3) / (hands x lo), lo the lower knot of the use's class (0.3 haul, 1.0 tend):
+#            matter-labour's conversion carried over by ratio
+# Nothing here is refitted after a run.
+
+# The pit's haulage below ground: locomotives and belts in the roads, with bunkers, carrying the coal, men
+# and supplies from the face to the shaft. Its plant is not the face's, so it is a use of its own. It holds
+# from 0 to a third of haul: the haulage elsewhere below ground left to hands (13.4) and the surface's
+# carrying (11.5) of the colliery's haul as read (74.7), (13.4 + 11.5) / 74.7 = 0.33; estimated, because the
+# 1949 groups (HC Deb 5 March 1951) are split inside by estimate. On the collieries alone: no source opened
+# shows the machine in the iron mines, and the quarries' and clay pits' machines belong to the open pits.
+# Its first idea, 1912, is a bound (HC Deb 5 December 1912, c2488: engines below ground abroad by then).
+#
+# Its machine (the page's table "For the build"): a flameproof diesel locomotive of 15 tonnes (Hunslet's
+# "Brand", Wikipedia, "List of Hunslet narrow-gauge locomotive designs"), 100 hp, 75 kW (a 1940s film's
+# synopsis, unchecked); estimated, because no source opened gives them: its goods split as the tractor's,
+# its running a third of the time, its crew of one driver, its life of 20 years (as the hoist's), and its
+# ten hands of haul (the putters and pony-drivers of one main road, nothing read to count them).
+#   plant    2,011.6 kg x 15,000 / 1,067 = 28,280 kg, split as the tractor's plant is by mass (54.2 x 21.8 kg
+#            of machinery and 41.7 x 18.1 kg of steel: 0.610 machinery): 17,256 kg of machinery / 21.8 =
+#            791.6, and 11,023 kg of steel / 18.1 = 609.0
+#   run      75 kW x 0.33 x 208 h x 3.6 = 18,500 MJ of work a month: 1.10 x 18,500 / 9,734 = 2.091 of
+#            electricity's worth, which a station makes of 2.300 units of coal; into oil by the heat of a
+#            unit at the standard tonne of coal equivalent (29.3 GJ) and of oil equivalent (41.868 GJ): a unit
+#            of coal (29.0 kg) 849.7 MJ, a unit of oil (18.1 kg) 757.8 MJ, so 2.300 x 849.7 / 757.8 = 2.58
+#            oil a month. Estimated, because the page gives the work and not the fuel: the engine is taken to
+#            turn its oil into work as the station turns its coal into electricity
+#   minders  0.104 x 1 / 2 = 0.052
+#   life     20
+#   scale    1.0 x 5.4 / (10 x 0.3) = 1.8
+[[use]]
+name = "pit_haulage"
+target = 1912
+class = "haul"
+on = ["coalmine"]
+from = 0.0
+reach = 0.33
+plant = { machinery = 791.6, steel = 609.0 }
+run = { oil = 2.58 }
+minders = 0.052
+life = 20.0
+idea = "pit_haulage"
+scale = 1.8
+# Its generations (docs/designs/pit-machines.md), read only under `tasks.rungs`.
+rungs = [
+    { idea = "pit_haulage", ceiling = 1.0, source = "estimated, because no measure of haulage's cost below ground by generation was found: docs/designs/pit-machines.md, the pit's haulage" },
+]
+
+# The pit's minding: automatic winding, and the remote control and watching of the conveyors, pumps and
+# fans from one room, the machines that do the minding of the winders, haulage engines, conveyors, pumps and
+# fans. It holds from 0 to 0.55 of tend: the haulage engines' and conveyors' attendants (3.3), half the
+# minding below ground (3.0), the winding enginemen and banksmen (2.5) and half the washery's minding (2.5)
+# of the colliery's tend (20.3), (3.3 + 3.0 + 2.5 + 2.5) / 20.3 = 0.55; estimated, because every part rests
+# on the page's estimated splits. It needs the pit's haulage: what it controls from the surface is the
+# conveyor system (HC Deb 6 April 1976, c109W, its first year). On the collieries alone, as the haulage.
+#
+# Its machine (the page's table "For the build"): the controls of one shaft's automatic winding and its
+# conveyors; three hands of tend (about six winding enginemen a colliery, 2,661 at 438 collieries, HC Deb 5
+# December 1967 and HL Deb 24 February 1988: two shafts, one man a shift on each). Estimated, because no
+# source opened gives them: its mass (2 tonnes of electrical goods), its power (10 kW, all the time), its
+# crew (a control-room man shared by three such, 0.33) and its life (20 years).
+#   plant    2,011.6 kg x 2,000 / 1,067 = 3,770.6 kg of electrical goods / 9.07 = 415.7
+#   run      10 kW x 730 h x 3.6 = 26,300 MJ of electricity a month: 1.10 x 26,300 / 9,734 = 2.97
+#   minders  0.104 x 0.33 / 2 = 0.0172
+#   life     20
+#   scale    1.0 x 5.4 / (3 x 1.0) = 1.8
+[[use]]
+name = "pit_minding"
+target = 1976
+class = "tend"
+on = ["coalmine"]
+from = 0.0
+reach = 0.55
+plant = { electricals = 415.7 }
+run = { electricity = 2.97 }
+minders = 0.0172
+life = 20.0
+idea = "pit_minding"
+needs = ["pit_haulage"]
+scale = 1.8
+# Its generations (docs/designs/pit-machines.md), read only under `tasks.rungs`.
+rungs = [
+    { idea = "pit_minding", ceiling = 1.0, source = "estimated, because no measure was found: docs/designs/pit-machines.md, the pit's minding" },
 ]

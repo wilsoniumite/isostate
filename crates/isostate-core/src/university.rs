@@ -29,6 +29,7 @@
 //! (`purse::close_year` sets the budget with it). With the switch off, or the
 //! purse off, every hook returns at once: a run is the same to the byte.
 
+use isostate_globe::m;
 use serde::Serialize;
 
 use crate::content::Content;
@@ -675,7 +676,7 @@ pub fn rooms_got(st: &mut State, P: &Params, rooms: &Line, merch: &mut [f64], sa
     }
     st.purse.uni.month_rooms = paid;
     st.purse.uni.sum_rooms += paid;
-    let wear = 1.0 - (1.0 - ROOMS_WEAR).powf(1.0 / 12.0);
+    let wear = 1.0 - m::powf(1.0 - ROOMS_WEAR, 1.0 / 12.0);
     for r in st.purse.uni.rooms.iter_mut() {
         *r *= 1.0 - wear;
     }

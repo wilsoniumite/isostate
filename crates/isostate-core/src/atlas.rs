@@ -36,6 +36,7 @@
 //! shows, in words: the dearest goods by period, what moved most, the growth
 //! after 1900, the recipe usage) and `README.txt`.
 
+use isostate_globe::m;
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
 use std::path::PathBuf;
@@ -1080,7 +1081,7 @@ pub fn growth(isl: &Island, y0: i64) -> [Option<f64>; 4] {
     };
     let (w00, w70, w50) = (wage_at(1900), wage_at(1970), wage_at(2050));
     [
-        w00.zip(w70).map(|(a, b)| 100.0 * ((b / a).powf(1.0 / 70.0) - 1.0)),
+        w00.zip(w70).map(|(a, b)| 100.0 * (m::powf(b / a, 1.0 / 70.0) - 1.0)),
         w70.zip(w50).map(|(a, b)| b / a),
         at(&isl.land_share, 1900),
         at(&isl.land_share, 2050),
@@ -1278,8 +1279,8 @@ fn num(v: f64) -> String {
     if v == 0.0 {
         return "0".to_string();
     }
-    let e = v.abs().log10().floor() as i32;
-    let scale = 10f64.powi(2 - e);
+    let e = m::log10(v.abs()).floor() as i32;
+    let scale = m::powi(10f64, 2 - e);
     let r = (v * scale).round() / scale;
     let s = format!("{r}");
     // f64's Display never writes an exponent; long runs of zeros are written as one

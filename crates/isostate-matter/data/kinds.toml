@@ -242,11 +242,17 @@ methods = ["underground"]
 neighbour = "coalmine"
 flag = "schedule"
 note = "hewing and putting below ground; winding and pumping are the row's work input"
-presence = 0.0
+# From docs/designs/pit-machines.md, "The same groups as matter's boundary puts them": Britain's colliery
+# wage-earners by group in December 1949 (HC Deb 5 March 1951, c14W) and October 1924 (HC Deb 16 November
+# 1927, c1064W), read by matter's boundary (the pit below ground and the shaft; lifting and pumping are
+# energy, the ponies' work draught): haul 0.77, tend 0.14, clerk 0.01, judge 0.05, presence 0.03, the splits
+# inside the groups estimated as the page's table says. Presence is the deputies' statutory examinations and
+# the winders that carry men (Mines and Quarries Act 1954, s. 12 and s. 42). The fallback is the other four
+# over their sum, 0.97, to three places (0.7938, 0.1443, 0.0103, 0.0515), judge taken up to 0.052 so that
+# they sum to one.
+presence = 0.03
 reads = ["haul", "clerk"]
-# estimated, because: hewing and putting are haul; the onsetters and banksmen at the shaft and the door
-# boys mind (tend); the viewer and his overmen judge
-fallback = { haul = 0.8, tend = 0.1, clerk = 0.03, judge = 0.07 }
+fallback = { haul = 0.794, tend = 0.144, clerk = 0.010, judge = 0.052 }
 
 [[kind]]
 name = "wells and brines"
@@ -798,7 +804,7 @@ fallback = { haul = 0.1, tend = 0.8, clerk = 0.03, judge = 0.07 }
 
 [[kind]]
 name = "household"
-classes = ["needs", "warmth", "light"]
+classes = ["needs", "warmth", "light", "hearth"]
 neighbour = "shops and trades"
 flag = "schedule"
 note = "a home's shelter, table and wares, its warmth and its light"

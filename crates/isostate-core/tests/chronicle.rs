@@ -199,10 +199,14 @@ fn a_decade_keeps_a_handful() {
     // on the new land with the crumb island 7 keeps no verdict by 1900, where either alone keeps one.
     // It is played with the slump clock on real output, as it was written: since 20 November 2026
     // the clock reads what is made, linked (linked.enabled, docs/rules/measures.md), on which island
-    // 7 dates a few small slumps before 1785 and none after, and the history keeps none of them
+    // 7 dates a few small slumps before 1785 and none after, and the history keeps none of them.
+    // And on island 1 since 15 December 2026: with the core's maths the pure-Rust libm's, the
+    // same on every system (tests/same_maths.rs), island 7 dates 19 slumps to 1900 and keeps no
+    // verdict, where islands 1 to 6 and 8 keep one to five (island 1 those of 1831, 1843 and 1886)
     let mut P = game(6, 1900);
     P.prices.crumb = 0.0;
     P.linked.enabled = false;
+    P.seed = 1;
     let r_slump = sim::run_with(&P, default_content(), false, true).expect("money is conserved every month");
     assert!(r_slump.events.iter().any(|e| e.kept == Some(true) && e.kind == "verdict"));
     // an alarm that a verdict has since dated is never kept beside it

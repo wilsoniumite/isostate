@@ -5,6 +5,7 @@
 //! after carting costs. Industry and towns outbid farms near markets; farms push
 //! outward; forests survive where nobody can pay for the land.
 
+use isostate_globe::m;
 use crate::content::Content;
 use crate::econ::sector_tfp;
 use crate::mat::Mat;
@@ -224,7 +225,7 @@ pub fn sector_bids(st: &State, C: &Content, P: &Params, pbar: &Mat, wbar: &[f64]
                     // tasks (docs/rules/tasks.md, "On the land"): the cost of an hour's
                     // work, hands and machine units, where machines hold part of it
                     let w = crate::tasks::land_cost(st, C, P, t, s, wbar[t], &|g| pbar[(t, g)]).max(1e-6);
-                    let v = (C.sector_A[s] * mult, in_unit, a * ((1.0 - a) / w).powf((1.0 - a) / a));
+                    let v = (C.sector_A[s] * mult, in_unit, a * m::powf((1.0 - a) / w, (1.0 - a) / a));
                     per_town[t] = Some(v);
                     v
                 }
@@ -243,11 +244,11 @@ pub fn sector_bids(st: &State, C: &Content, P: &Params, pbar: &Mat, wbar: &[f64]
                             (h * w, m)
                         });
                         let w = crate::far::work_cost(hw, m, 1.0 + cv[c]).max(1e-6);
-                        a * ((1.0 - a) / w).powf((1.0 - a) / a)
+                        a * m::powf((1.0 - a) / w, (1.0 - a) / a)
                     }
                     _ => wage_term,
                 };
-                bids[(s, c)] = wage_term * base.powf(1.0 / a);
+                bids[(s, c)] = wage_term * m::powf(base, 1.0 / a);
             }
         }
     }
@@ -296,7 +297,7 @@ pub fn update_urban(st: &mut State, C: &Content, P: &Params, year: i64, wbar: &[
         let top: Vec<usize> = argsort(&neg)[..k].iter().map(|&j| cells[j]).collect();
         let dtop: Vec<f64> = top.iter().map(|&c| st.dist[(i, c)]).collect();
         let dmax = dtop.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
-        let wgt: Vec<f64> = dtop.iter().map(|&d| (-d / (dmax + 1.0).max(1.0) * 2.0).exp()).collect();
+        let wgt: Vec<f64> = dtop.iter().map(|&d| m::exp(-d / (dmax + 1.0).max(1.0) * 2.0)).collect();
         let wsum = pairwise_sum(&wgt);
         let fringe = dmax + 1.0;
         let mut cell_rent = vec![0.0; k];
@@ -359,13 +360,13 @@ pub fn update_land_use(st: &mut State, C: &Content, P: &Params, year: i64, pbar:
         for r in 0..=NS {
             let b = if r < NS { bids[(r, c)] } else { wild_bid[c] };
             let b = if b > 0.0 { b } else { 0.0 };
-            logb[r] = if b > 0.0 { b.max(1e-12).ln() / P.land_theta } else { f64::NEG_INFINITY };
+            logb[r] = if b > 0.0 { m::ln(b.max(1e-12)) / P.land_theta } else { f64::NEG_INFINITY };
             mx = mx.max(logb[r]);
         }
         let shift = if mx.is_finite() { mx } else { 0.0 };
         let mut zsum = 0.0;
         for r in 0..=NS {
-            let z = (logb[r] - shift).exp();
+            let z = m::exp(logb[r] - shift);
             target[(r, c)] = z;
             zsum += z;
         }

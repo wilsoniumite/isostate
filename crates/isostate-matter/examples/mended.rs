@@ -8,10 +8,12 @@
 //! the ten works of the railway's price list (`core_card`'s section) and the bridge (`core_bridge`), which do
 //! not hang on a region, then the history run's lines. With `--land FILE` (a land-N.bin that
 //! `crust_planets --lands DIR` keeps) the region is that played area and only the run's lines are printed.
-//! `--quick` runs all off, all on and all on with the reach off, and leaves out the other turn-offs.
+//! `--quick` runs all off, all on, and all on with the reach off and with warmth off, and leaves out the other turn-offs.
+//! `--rungs` turns `p.era.rungs` on in every variant that has `tasks` on, and in the bridge's `--set`s with
+//! them, and nothing else: each use's quality read from its ladder (docs/designs/pit-machines.md).
 //!
 //! "All on" is `--set p.era.tasks=1 --set p.era.plant=1 --set p.era.carting=1 --set p.era.back=1 --set
-//! p.era.reach=1 --set p.era.drilling=1 --set p.era.farms=1` (tasks turns hand on) at `p.era.r` 0.06; the tending machines stay
+//! p.era.reach=1 --set p.era.drilling=1 --set p.era.farms=1 --set p.era.warmth=1` (tasks turns hand on) at `p.era.r` 0.06; the tending machines stay
 //! off, as the game's own switch does. Every number is matter's measure through `src/rulers.rs` and the other
 //! pieces' own functions; the rulers are lines of `data/rulers.toml` marked read, never targets.
 
@@ -38,14 +40,17 @@ use isostate_matter::worlds::{self, Setup};
 use isostate_matter::Data;
 
 /// The route's switches, in the order they are turned off.
-const SWITCHES: [&str; 7] = ["tasks", "plant", "carting", "back", "reach", "drilling", "farms"];
+const SWITCHES: [&str; 8] = ["tasks", "plant", "carting", "back", "reach", "drilling", "farms", "warmth"];
 
-/// The variants: a name and the switches on.
-fn variants(quick: bool) -> Vec<(String, Settings)> {
+/// The variants: a name and the switches on (with `rungs`, `p.era.rungs` too wherever `tasks` is on).
+fn variants(quick: bool, rungs: bool) -> Vec<(String, Settings)> {
     let set = |on: &[&str], r: f64| -> Settings {
         let mut s = Settings::default();
         for k in on {
             s.set(&format!("era.{k}"), 1.0).unwrap();
+        }
+        if rungs && s.era.tasks {
+            s.set("era.rungs", 1.0).unwrap();
         }
         s.set("era.r", r).unwrap();
         s
@@ -54,12 +59,13 @@ fn variants(quick: bool) -> Vec<(String, Settings)> {
     let off = |k: &str| -> Vec<&str> { SWITCHES.iter().copied().filter(|x| *x != k).collect() };
     if quick {
         v.push(("reach off".into(), set(&off("reach"), 0.06)));
+        v.push(("warmth off".into(), set(&off("warmth"), 0.06)));
         return v;
     }
     // tasks off: hand stays on (the hand pass's hours), the machines of the tasks rule go
     v.push(("tasks off".into(), set(&[&off("tasks")[..], &["hand"]].concat(), 0.06)));
     v.push(("hand and tasks off".into(), set(&off("tasks"), 0.06)));
-    for k in ["plant", "carting", "back", "reach", "drilling", "farms"] {
+    for k in ["plant", "carting", "back", "reach", "drilling", "farms", "warmth"] {
         v.push((format!("{k} off"), set(&off(k), 0.06)));
     }
     v.push(("all on, r 0.12".into(), set(&SWITCHES, 0.12)));
@@ -244,7 +250,7 @@ fn run_one(name: &str, s: &Settings, land: Option<&Land>, works_and_bridge: bool
         r.works_out = own.iter().filter(|x| !(**x >= 0.33 && **x <= 3.0)).count();
         r.works_range = (own.iter().cloned().fold(f64::INFINITY, f64::min), works.iter().map(|p| p.ratios(&p.own).1).fold(0.0, f64::max));
         let mut args: Vec<String> = Vec::new();
-        for k in ["hand", "tasks", "plant", "carting", "back", "reach", "drilling", "farms"] {
+        for k in ["hand", "tasks", "plant", "carting", "back", "reach", "drilling", "farms", "warmth"] {
             let on = match k {
                 "hand" => s.era.hand,
                 "tasks" => s.era.tasks,
@@ -252,13 +258,19 @@ fn run_one(name: &str, s: &Settings, land: Option<&Land>, works_and_bridge: bool
                 "carting" => s.era.carting,
                 "back" => s.era.back,
                 "reach" => s.era.reach,
+                "drilling" => s.era.drilling,
                 "farms" => s.era.farms,
-                _ => s.era.drilling,
+                "warmth" => s.era.warmth,
+                _ => unreachable!(),
             };
             if on {
                 args.push("--set".into());
                 args.push(format!("p.era.{k}=1"));
             }
+        }
+        if s.era.rungs {
+            args.push("--set".into());
+            args.push("p.era.rungs=1".into());
         }
         args.push("--set".into());
         args.push(format!("p.era.r={}", s.era.r));
@@ -355,6 +367,7 @@ fn main() {
     let land: Option<Land> = take(&mut args, "--land").map(|f| Land::from_bytes(&std::fs::read(&f).unwrap_or_else(|e| panic!("{f}: {e}"))).expect("not a land"));
     let out = PathBuf::from(take(&mut args, "--out").unwrap_or_else(|| std::env::temp_dir().join("matter-mended").to_string_lossy().into_owned()));
     let quick = args.iter().any(|a| a == "--quick");
+    let rungs = args.iter().any(|a| a == "--rungs");
     std::fs::create_dir_all(&out).ok();
     let region = match &land {
         Some(l) => format!("played area of seed {}", l.seed),
@@ -362,9 +375,12 @@ fn main() {
     };
     let works = land.is_none();
     println!("matter mended: every switch on, beside every switch off and history's read rulers; region {region}");
-    println!("all on: p.era.tasks (and hand), plant, carting, back, reach, drilling, farms at r 0.06; tending off\n");
+    println!("all on: p.era.tasks (and hand), plant, carting, back, reach, drilling, farms, warmth at r 0.06; tending off\n");
 
-    let vars = variants(quick);
+    if rungs {
+        println!("--rungs: p.era.rungs on in every variant with tasks on (each use's quality from its ladder)\n");
+    }
+    let vars = variants(quick, rungs);
     let runs: Vec<Run> = vars.iter().map(|(n, s)| run_one(n, s, land.as_ref(), works)).collect();
     let (off, on) = (&runs[0], &runs[1]);
     let mut csv = String::from("run,line,value\n");
@@ -425,7 +441,7 @@ fn main() {
         let by: Vec<String> = r.years.iter().zip(&r.me).filter(|(y, _)| *y % 50 == 0).map(|(y, m)| format!("{y} {}", fmt(m.iron_kg + m.steel_kg))).collect();
         println!("             by fifty years: {}", by.join(", "));
     }
-    println!("\n== oil and gas's share of energy in 1870, {region} (the ruler: under a tenth; England and Wales read 0.00037 of all energy, food in; NEVER met while matter's shallowest oil is at 1,000 m, fault 3)");
+    println!("\n== oil and gas's share of energy in 1870, {region} (the ruler: under a tenth; England and Wales read 0.00037 of all energy, food in; fault 3: deposits.toml puts {})", { let d = isostate_matter::Data::load(isostate_matter::World::default()); ["oil field", "natural gas field"].map(|n| d.deposits.iter().find(|t| t.name == n).map_or(format!("no {n}"), |t| { let b = isostate_matter::deposits::DEPTHS.iter().copied().find(|b| t.depth_m[0] >= b.0 && t.depth_m[0] < b.1).unwrap_or((0.0, 0.0)); format!("the shallowest {n} at {:.0} m, in the band {:.0} to {:.0} m", t.depth_m[0], b.0, b.1) })).join(" and ") });
     for r in &runs {
         if r.name == "all off" || r.name == "all on" || r.name == "reach off" {
             println!("  {:<10} oil {} gas {} together {}", r.name, fmt(r.get(1870, "oil_share")), fmt(r.at(1870).map(|j| r.me[j].energy.get("gas").copied().unwrap_or(0.0)).unwrap_or(f64::NAN)), fmt(r.oil_gas(1870)));

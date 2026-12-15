@@ -24,6 +24,7 @@
 //!   the edge of the largest town and a cell built in part.
 #![allow(non_snake_case)]
 
+use isostate_globe::m;
 use std::collections::BTreeMap;
 use std::time::Instant;
 
@@ -206,8 +207,8 @@ fn straight_on_eight(A: &State, deg: f32) -> (f64, f64) {
         }
         let Some(m) = traffic::other_end(W, H, l / 4, l % 4) else { continue };
         let (p, q) = (A.xs.table.middles[l / 4], A.xs.table.middles[m]);
-        let len = (q.0 - p.0).hypot(q.1 - p.1) as f64;
-        let a = (q.1 - p.1).atan2(q.0 - p.0).to_degrees().rem_euclid(45.0);
+        let len = m::hypotf(q.0 - p.0, q.1 - p.1) as f64;
+        let a = m::atan2f(q.1 - p.1, q.0 - p.0).to_degrees().rem_euclid(45.0);
         if a.min(45.0 - a) <= deg {
             on += len;
         }
@@ -342,7 +343,7 @@ fn windows(st: &State) -> Vec<(String, usize, usize, usize, usize)> {
     let mut out = Vec::new();
     let Some(big) = (0..st.town_ground.len()).filter(|&i| !st.town_ground[i].is_empty()).max_by(|&a, &b| st.urban_pop[a].total_cmp(&st.urban_pop[b])) else { return out };
     let node = st.town_node[big];
-    let far = |c: usize| ((c % W) as f32 - (node % W) as f32).hypot((c / W) as f32 - (node / W) as f32);
+    let far = |c: usize| m::hypotf((c % W) as f32 - (node % W) as f32, (c / W) as f32 - (node / W) as f32);
     let edge = st.town_ground[big].iter().copied().max_by(|&a, &b| far(a).total_cmp(&far(b)).then(b.cmp(&a))).unwrap_or(node);
     let win = |c: usize, r: usize| ((c % W).saturating_sub(r), (c / W).saturating_sub(r), (c % W + r).min(W - 1), (c / W + r).min(H - 1));
     let (x0, y0, x1, y1) = win(edge, 2);

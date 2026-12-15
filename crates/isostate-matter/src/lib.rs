@@ -237,6 +237,7 @@ pub mod cover;
 pub mod carriage;
 pub mod needs;
 pub mod draught;
+pub mod warmth;
 pub mod farms;
 
 // stage 2s: the crust from the planet (docs/designs/matter-crust.md): deposits laid from the game's

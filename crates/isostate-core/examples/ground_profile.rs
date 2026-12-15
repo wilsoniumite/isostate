@@ -11,6 +11,7 @@
 //! beside it. The largest town is the one with the most townsfolk in each year.
 #![allow(non_snake_case)]
 
+use isostate_globe::m;
 use std::io::Write;
 
 use isostate_core::sim;
@@ -65,7 +66,7 @@ fn main() {
         let know = frame.map_or(0.0, |m| st.know[(t, m)]);
         let top = P.ground.floors + (P.ground.floors_frame - P.ground.floors) * know;
         for &c in &st.town_ground[t] {
-            let d = ((c / W) as f64 - (node / W) as f64).hypot((c % W) as f64 - (node % W) as f64);
+            let d = m::hypot((c / W) as f64 - (node / W) as f64, (c % W) as f64 - (node % W) as f64);
             let dens = st.ground.dens.get(c).copied().unwrap_or(1.0);
             writeln!(
                 f,

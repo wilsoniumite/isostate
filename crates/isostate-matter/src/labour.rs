@@ -14,7 +14,7 @@
 //! The game's calibrations are inherited as they stand: the schedule's knots, each use's `from`, `reach`,
 //! `pace` and `cap` (data/task_rule.toml), and each use's `replaces`, `needs` and `switch` (`GAME_USES`,
 //! here). `pace` and `cap` are leaving the game for history's ladders; `quality` below is the one place
-//! that reads them, so that a later piece can read the rungs there instead.
+//! that reads them, and under `p.era.rungs` it reads each use's ladder instead.
 //!
 //! Which tasks go through this rule and which are bought as work (lifting, pumping, crushing, grinding,
 //! rolling) was decided on 11 December 2026 in planning matter's route, not by the designer, who may
@@ -45,7 +45,7 @@ pub struct GameUse {
 /// COPIED from the game's `data/tasks.toml`, use for use: the game's calibration, not a source.
 /// `tests/labour.rs` reads that file at test time and fails if this copy differs. `wide` is not copied:
 /// `tasks.tending_wide` is off in the game.
-pub const GAME_USES: [GameUse; 13] = [
+pub const GAME_USES: [GameUse; 15] = [
     GameUse { name: "hoist", replaces: None, needs: &[], switch: None },
     GameUse { name: "electric_drive", replaces: Some("hoist"), needs: &[], switch: None },
     GameUse { name: "tractor", replaces: None, needs: &[], switch: None },
@@ -59,6 +59,8 @@ pub const GAME_USES: [GameUse; 13] = [
     GameUse { name: "robot", replaces: None, needs: &["office_computing"], switch: Some("tending") },
     GameUse { name: "lights_out_line", replaces: None, needs: &["models"], switch: Some("tending") },
     GameUse { name: "lorry", replaces: None, needs: &[], switch: Some("lorry") },
+    GameUse { name: "pit_haulage", replaces: None, needs: &[], switch: None },
+    GameUse { name: "pit_minding", replaces: None, needs: &["pit_haulage"], switch: None },
 ];
 
 /// A use's copied `replaces`, `needs` and `switch`, by its name.
@@ -102,12 +104,26 @@ pub fn reaches(m: &TaskMachine, place: &str) -> bool {
     m.on.iter().any(|o| o == place)
 }
 
-/// THE QUALITY, in one place: a machine's quality in `year`, from the year it was found, by its use's
-/// copied `pace` and `cap` (the game's old calibration; history's ladders are to replace them, and this is
-/// where a later piece reads the rungs instead).
-pub fn quality(rule: &Rule, u: usize, found: i32, year: i32) -> f64 {
+/// THE QUALITY, in one place: a machine's quality in `year`. Under `p.era.rungs` (`rungs`), its use's
+/// ladder, each rung whole from its idea's year in history (`tasks_rule::ladder_quality`): the world's
+/// frontier, whatever year the machine itself was found. Otherwise from the year the machine was found, by its
+/// use's copied `pace` and `cap` (the game's old calibration); a use without them is not offered then
+/// (`offers`), and is taken here as quality 1.
+pub fn quality(rule: &Rule, u: usize, found: i32, year: i32, rungs: bool) -> f64 {
     let us = &rule.uses[u];
-    tasks_rule::quality(us.pace, us.cap, (year - found).max(0) as f64)
+    if rungs {
+        return tasks_rule::ladder_quality(&us.rungs, year);
+    }
+    match (us.pace, us.cap) {
+        (Some(pace), Some(cap)) => tasks_rule::quality(pace, cap, (year - found).max(0) as f64),
+        _ => 1.0,
+    }
+}
+
+/// Whether use `u` may be offered under these settings: every use with its `pace` and `cap`, and one without
+/// them (laid by the game only under its `tasks.rungs`) only under `p.era.rungs`.
+pub fn use_offered(s: &EraSettings, rule: &Rule, u: usize) -> bool {
+    s.rungs || (rule.uses[u].pace.is_some() && rule.uses[u].cap.is_some())
 }
 
 /// The hoist's hands, read as the handling around a lift (docs/designs/matter-labour.md, "The hoist"):
@@ -222,6 +238,9 @@ pub fn offers(cx: &EraCtx, m: &Menu) -> Vec<Option<Offer>> {
                 return None;
             }
             let u = rule.find(&mc.use_)?;
+            if !use_offered(cx.s, &rule, u) {
+                return None;
+            }
             let good = m.good(&mc.product())?;
             if !m.rows.iter().any(|row| row.main == good && row.class == "machine" && cx.cap.allows(&row.req)) {
                 return None;
@@ -251,7 +270,7 @@ pub fn offers(cx: &EraCtx, m: &Menu) -> Vec<Option<Offer>> {
                 }
                 (1.0 / (12.0 * mc.life), ch.interest_h / 12.0, value_h)
             };
-            let q = quality(&rule, u, mc.found, cx.year);
+            let q = quality(&rule, u, mc.found, cx.year, cx.s.rungs);
             let qeff = tasks_rule::qeff(q, DIAL, scale_of(&rule, u, mc));
             let unit_cost = tasks_rule::unit_cost(r.max(0.0), mc.life, plant_h, run_h, mc.minders, w, qeff);
             if !(unit_cost.is_finite() && unit_cost > 0.0) {

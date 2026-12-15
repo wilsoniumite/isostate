@@ -32,6 +32,7 @@
 //! settled island it can be thrown by its switch to try other growth and other
 //! pyramids of ages.
 
+use isostate_globe::m;
 use serde::{Deserialize, Serialize};
 
 use crate::ages::GROUPS;
@@ -126,7 +127,7 @@ pub fn shunned(st: &State, P: &Params, t: usize, year: i64) -> bool {
 /// The living abroad in `year`, in baskets a head.
 pub fn abroad(P: &Params, year: i64) -> f64 {
     let ip = &P.immigration;
-    ip.abroad * (1.0 + ip.abroad_growth).powf((year - ip.abroad_from).max(0) as f64)
+    ip.abroad * m::powf(1.0 + ip.abroad_growth, (year - ip.abroad_from).max(0) as f64)
 }
 
 /// The year's settlers, town by town: added to each port's rate `g` (a share of

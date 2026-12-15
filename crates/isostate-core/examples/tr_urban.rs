@@ -13,6 +13,7 @@
 //! seeds run side by side. Pooled figures are means over the seeds; `[lo .. hi]`
 //! is the least and greatest seed.
 #![allow(non_snake_case)]
+use isostate_globe::m;
 use isostate_core::accounts::{KL, KM, KT, TOWN_FIELDS};
 use isostate_core::*;
 
@@ -129,7 +130,7 @@ fn run(P: &Params) -> Out {
                         && probe.world.terrain[c] < 3
                         && act.iter().all(|&i| {
                             let n = probe.town_node[i];
-                            ((c / W) as f64 - (n / W) as f64).hypot((c % W) as f64 - (n % W) as f64) > pp.found_spacing
+                            m::hypot((c / W) as f64 - (n / W) as f64, (c % W) as f64 - (n % W) as f64) > pp.found_spacing
                         })
                 })
                 .count();
@@ -481,7 +482,7 @@ fn main() {
                     if w.len() < 10 || w[0].before < 3000.0 {
                         continue;
                     }
-                    let g = (w[9].after / w[0].before).powf(0.1) - 1.0;
+                    let g = m::powf(w[9].after / w[0].before, 0.1) - 1.0;
                     all.push(g);
                     if best.is_none_or(|(b, _)| g > b) {
                         best = Some((g, a));

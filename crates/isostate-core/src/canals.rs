@@ -38,6 +38,7 @@
 //! Railways supersede canals through the same cost graph: a cell of track costs
 //! half a cell of water to pass and has no wharf. Nothing closes a canal.
 
+use isostate_globe::m;
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
@@ -363,7 +364,7 @@ fn knowledge(st: &mut State, C: &Content, P: &Params, year: i64, events: &mut Ve
     let shown: Vec<f64> = (0..T).map(|t| if st.cn.book.lines.iter().any(|l| l.a == t || l.b == t) { 1.0 } else { P.canals.hearsay }).collect();
     let k = st.cn.know.clone();
     for &i in &act {
-        let row: Vec<f64> = (0..T).map(|j| if i != j && st.town_active[j] && st.town_cost[(i, j)].is_finite() { (-st.town_cost[(i, j)] / P.diffusion_dist).exp() } else { 0.0 }).collect();
+        let row: Vec<f64> = (0..T).map(|j| if i != j && st.town_active[j] && st.town_cost[(i, j)].is_finite() { m::exp(-st.town_cost[(i, j)] / P.diffusion_dist) } else { 0.0 }).collect();
         let rs: f64 = row.iter().sum();
         let contact: f64 = if rs > 0.0 { (0..T).map(|j| row[j] / rs * rs.min(1.0) * shown[j] * k[j]).sum() } else { 0.0 };
         let dk = P.diffusion_rate * (1.0 - k[i]) * (shown[i] * k[i] + 0.7 * contact);
@@ -423,7 +424,7 @@ pub fn digging(st: &State, P: &Params, g: &mut tr::Graph) {
     for pr in st.projects.iter().filter(|pr| pr.way == ways::CANAL) {
         g.wharf = crate::carting::carry(P).wharf;
         for p in pr.cells.windows(2) {
-            let step = ((p[0] / W) as f64 - (p[1] / W) as f64).hypot((p[0] % W) as f64 - (p[1] % W) as f64);
+            let step = m::hypot((p[0] / W) as f64 - (p[1] / W) as f64, (p[0] % W) as f64 - (p[1] % W) as f64);
             g.link_boats(p[0], p[1], crate::carting::carry(P).canal * step);
         }
     }
@@ -511,7 +512,7 @@ pub fn float(st: &State, P: &Params, g: &mut tr::Graph) {
     g.wharf = crate::carting::carry(P).wharf;
     let W = st.world.W;
     for l in &st.cn.links {
-        let step = ((l.a / W) as f64 - (l.b / W) as f64).hypot((l.a % W) as f64 - (l.b % W) as f64);
+        let step = m::hypot((l.a / W) as f64 - (l.b / W) as f64, (l.a % W) as f64 - (l.b % W) as f64);
         g.link_boats(l.a, l.b, crate::carting::carry(P).canal * step);
     }
 }
@@ -643,7 +644,7 @@ fn boat_tree(g: &tr::Graph, from: usize) -> BoatTree {
             let v = v as usize;
             if cost.get(&v).is_none_or(|&old| d + w < old) {
                 cost.insert(v, d + w);
-                let step = ((u / g.W) as f64 - (v / g.W) as f64).hypot((u % g.W) as f64 - (v % g.W) as f64);
+                let step = m::hypot((u / g.W) as f64 - (v / g.W) as f64, (u % g.W) as f64 - (v % g.W) as f64);
                 tree.insert(v, (len + step, u));
                 heap.push((Reverse((d + w).to_bits()), v));
             }

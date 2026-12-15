@@ -12,7 +12,7 @@
 //! digit or nearly (the tests hold them to 1e-12 where they can).
 //!
 //! The numbers of the rule (the classes, the knots of each class's schedule,
-//! and each use's `from`, `reach`, `pace` and `cap`) are the game's
+//! and each use's `from`, `reach`, `pace`, `cap` and ladder) are the game's
 //! calibration, copied from the game's `data/tasks.toml` into the crate's own
 //! `data/task_rule.toml`. They are not a source, and nothing here is aimed at a
 //! figure of history. What a machine's plant and running are made of, its
@@ -53,9 +53,37 @@ pub struct Use {
     /// It holds nothing below task `from` of its class, nor above `reach`.
     pub from: f64,
     pub reach: f64,
-    /// Its quality grows by `pace` a year from the year found, to `cap`.
-    pub pace: f64,
-    pub cap: f64,
+    /// Its quality grows by `pace` a year from the year found, to `cap`; neither is given for a use the
+    /// game lays only under its `tasks.rungs` (the pit's machines), which matter offers only under
+    /// `p.era.rungs`, where neither is read.
+    pub pace: Option<f64>,
+    pub cap: Option<f64>,
+    /// Its ladder of generations, copied from the game's `rungs` (idea and ceiling) with each idea's year
+    /// from the game's `data/abroad_history.toml`: read by `labour::quality` under `p.era.rungs` only.
+    pub rungs: Vec<Rung>,
+}
+
+/// One generation of a use: the game's idea and ceiling, and the year history first used it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Rung {
+    pub idea: String,
+    pub ceiling: f64,
+    pub year: i32,
+}
+
+/// A use's quality on its ladder in `year` (the core's `ladder::ceiling`, with every rung's know whole from
+/// its year and nothing before it): `1 + sum over the rungs known of (ceiling - the ceiling before)`, the
+/// first ceiling before being 1. The world's frontier, read as matter finds every machine in history's
+/// year: history's own figures are averages that lagged it.
+pub fn ladder_quality(rungs: &[Rung], year: i32) -> f64 {
+    let (mut c, mut below) = (1.0, 1.0);
+    for r in rungs {
+        if year >= r.year {
+            c += r.ceiling - below;
+        }
+        below = r.ceiling;
+    }
+    c
 }
 
 /// The rule's numbers: which classes are closed to machines, each open class's schedule, and the uses.
@@ -92,8 +120,20 @@ struct RawUse {
     class: String,
     from: f64,
     reach: f64,
-    pace: f64,
-    cap: f64,
+    #[serde(default)]
+    pace: Option<f64>,
+    #[serde(default)]
+    cap: Option<f64>,
+    #[serde(default)]
+    rungs: Vec<RawRung>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawRung {
+    idea: String,
+    ceiling: f64,
+    year: i32,
 }
 
 /// The crate's copy of the game's rule (`data/task_rule.toml`).
@@ -144,10 +184,22 @@ pub fn parse(text: &str) -> Result<Rule, String> {
         if closed[k] {
             return Err(format!("task rule: {:?} works in {:?}, which is closed to machines", u.name, u.class));
         }
-        if !(0.0 <= u.from && u.from < u.reach && u.reach <= 1.0) || !(u.cap >= 1.0) {
+        if !(0.0 <= u.from && u.from < u.reach && u.reach <= 1.0) || !u.cap.is_none_or(|c| c >= 1.0) {
             return Err(format!("task rule: {:?} needs 0 <= from < reach <= 1 and a cap of one or more", u.name));
         }
-        uses.push(Use { name: u.name.clone(), class: k, from: u.from, reach: u.reach, pace: u.pace, cap: u.cap });
+        if u.pace.is_some() != u.cap.is_some() {
+            return Err(format!("task rule: {:?} has a pace or a cap and not both", u.name));
+        }
+        // a ladder never falls (the core's `ladder::resolve`)
+        let mut below = 1.0;
+        for r in &u.rungs {
+            if !(r.ceiling >= below) {
+                return Err(format!("task rule: {:?}: the rung {:?} has a ceiling of {}, below the {below} under it", u.name, r.idea, r.ceiling));
+            }
+            below = r.ceiling;
+        }
+        let rungs = u.rungs.iter().map(|r| Rung { idea: r.idea.clone(), ceiling: r.ceiling, year: r.year }).collect();
+        uses.push(Use { name: u.name.clone(), class: k, from: u.from, reach: u.reach, pace: u.pace, cap: u.cap, rungs });
     }
     Ok(Rule { closed, spread, uses })
 }

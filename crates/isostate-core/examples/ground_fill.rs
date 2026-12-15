@@ -20,6 +20,7 @@
 //! state.
 #![allow(non_snake_case)]
 
+use isostate_globe::m;
 use std::collections::VecDeque;
 use std::io::Write;
 
@@ -355,7 +356,7 @@ fn main() {
                     p.iter().map(|r| r.per_room * r.squares as f64).sum::<f64>() / sq,
                     p.iter().map(|r| r.townsfolk).sum::<f64>() / k,
                     p.iter().map(|r| r.drawn + r.hole_built).sum::<f64>() / outl,
-                    (p.iter().filter(|r| r.outbid > 0.0).map(|r| r.outbid.ln()).sum::<f64>() / p.iter().filter(|r| r.outbid > 0.0).count().max(1) as f64).exp(),
+                    m::exp(p.iter().filter(|r| r.outbid > 0.0).map(|r| m::ln(r.outbid)).sum::<f64>() / p.iter().filter(|r| r.outbid > 0.0).count().max(1) as f64),
                 ];
                 for (a, b) in acc.iter_mut().zip(vals) {
                     *a += b;

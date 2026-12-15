@@ -24,6 +24,7 @@
 //! and the rents follow from the hands got, as they follow from the hands
 //! asked for in the port.
 
+use isostate_globe::m;
 use serde::{Deserialize, Serialize};
 
 use crate::params::Params;
@@ -85,7 +86,7 @@ pub fn short_towns(st: &State, P: &Params, hi: &[f64], supply: &[f64], demand: &
     for t in 0..w.len() {
         if st.town_active[t] && demand(t, hi[t]) > supply[t] {
             short[t] = true;
-            w[t] = hi[t].exp();
+            w[t] = m::exp(hi[t]);
             // the guard (docs/rules/landfall.md, "The trap"): a short town's wage rises
             // at most `short_rise` a month; at 2 nothing is read, and the month is as it was
             if P.hands.short_rise < 2.0 && st.wage[t] > 0.0 {

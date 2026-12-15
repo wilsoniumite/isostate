@@ -183,6 +183,12 @@ the plant product of a row in the chain is in the chain too; and a plant product
 not a process (plant's pass sets its hours whole), is left to plant. Without these two, the run with tasks and
 plant on lost its prices in 2030 and 2050, once models judged in plant's own rows.
 
+**Under `p.era.rungs`** (15 December 2026, off by default; it turns `tasks` and `hand` on): `labour::quality`
+reads every use's ladder, copied with each rung's year into `data/task_rule.toml`, each rung whole from its
+idea's year in the game's `data/abroad_history.toml`, in place of `pace` and `cap`; and the pit's haulage and
+minding, which the game lays only under its `tasks.rungs`, are offered. It is the world's frontier: history's
+rulers are averages that lagged it. Measured in [pit-machines.md](pit-machines.md), "Measured".
+
 ## What the island does now
 
 Printed by `cargo run --profile work -p isostate-matter --example labour -- [--set p.era.r=0.12]

@@ -259,6 +259,7 @@ The six faults found on 14 December, each beside its number above:
    siderite apply.
 3. **Shallow oil.** Matter's shallowest oil sits at 1,000 m; history's first came from 20 to 170 m. A piece on
    the deposits' shallow oil, sources first.
+   Done in `matter-deposits.md`: oil from 21 m and gas from 8 m, read from sources; the reach hides no fault now.
 4. **Warmth.** Energy a head is a quarter of the ruler counted as history counts it. Warmth's level, the open fire
    against the stove, and firewood are a piece of their own.
 5. **Farm size and lumpy machines.** The traction engine takes all draught from 1860. A piece on farm size and

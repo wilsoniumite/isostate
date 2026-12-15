@@ -38,6 +38,7 @@
 //! the same to the bit with the switch on or off. Switched off, `open` and
 //! `close_year` return at once and the book stays empty.
 
+use isostate_globe::m;
 use std::collections::BTreeMap;
 use std::f32::consts::TAU;
 
@@ -372,7 +373,7 @@ fn middle(c: usize, w: usize, k: usize) -> (f32, f32) {
 /// 12, rising as its square, at most 25) and wetness (0.6 on the flood plain,
 /// 2.5 in the marsh).
 fn ground_cost(grade: f32, wet: u8) -> f32 {
-    let steep = (grade / 0.083).powi(2).min(25.0);
+    let steep = m::powif(grade / 0.083, 2).min(25.0);
     steep + match wet {
         0 => 0.0,
         1 => 0.6,
@@ -386,7 +387,7 @@ fn seg_dist(px: f32, py: f32, s: &[f32; 4]) -> (f32, f32, f32) {
     let l2 = dx * dx + dy * dy;
     let t = if l2 > 0.0 { (((px - ax) * dx + (py - ay) * dy) / l2).clamp(0.0, 1.0) } else { 0.0 };
     let (qx, qy) = (ax + t * dx, ay + t * dy);
-    ((px - qx).hypot(py - qy), qx, qy)
+    (m::hypotf(px - qx, py - qy), qx, qy)
 }
 
 fn new_table(st: &State, book: &SquareBook, c: usize) -> Table {
@@ -438,13 +439,13 @@ fn new_table(st: &State, book: &SquareBook, c: usize) -> Table {
         let gx = (crossings::metres_at(&l, x + h, y) - crossings::metres_at(&l, x - h, y)) / METRES as f32;
         let gy = (crossings::metres_at(&l, x, y + h) - crossings::metres_at(&l, x, y - h)) / METRES as f32;
         t.wet[k] = lf.wet[n].min(2);
-        t.bad[k] = ground_cost(gx.hypot(gy), t.wet[k]);
+        t.bad[k] = ground_cost(m::hypotf(gx, gy), t.wet[k]);
         let mut d = 16.0f32;
         for s in &book.rivers[c] {
             d = d.min(seg_dist(x, y, s).0 * SIDE as f32);
         }
         for &(wx, wy) in &water_nodes {
-            d = d.min((wx - x).hypot(wy - y) * SIDE as f32);
+            d = d.min(m::hypotf(wx - x, wy - y) * SIDE as f32);
         }
         t.to_water[k] = d;
     }
@@ -540,7 +541,7 @@ impl Frame {
 
     fn to_mid(&self, k: usize) -> f32 {
         let (x, y) = Frame::xy(k);
-        (x - self.mid.0).hypot(y - self.mid.1)
+        m::hypotf(x - self.mid.0, y - self.mid.1)
     }
 
     /// A number from 0 to 1 for square k, the same in every run.
@@ -556,9 +557,9 @@ impl Frame {
         let (d, qx, qy, j) = self.to_way(k);
         let s = &self.ways[j];
         let (dx, dy) = if d > 1e-3 { (qx - x, qy - y) } else { (self.meet.0 - x, self.meet.1 - y) };
-        let face = if dx.hypot(dy) > 1e-6 { ((dy.atan2(dx) / TAU).rem_euclid(1.0) * 256.0).round() as u32 % 256 } else { 0 };
+        let face = if m::hypotf(dx, dy) > 1e-6 { ((m::atan2f(dy, dx) / TAU).rem_euclid(1.0) * 256.0).round() as u32 % 256 } else { 0 };
         let (ax, ay) = (s[2] - s[0], s[3] - s[1]);
-        let along = if ax.hypot(ay) > 1e-6 { ((ay.atan2(ax) / (TAU / 2.0)).rem_euclid(1.0) * 256.0).round() as u32 % 256 } else { 0 };
+        let along = if m::hypotf(ax, ay) > 1e-6 { ((m::atan2f(ay, ax) / (TAU / 2.0)).rem_euclid(1.0) * 256.0).round() as u32 % 256 } else { 0 };
         (face as u8, along as u8)
     }
 }
@@ -1165,7 +1166,7 @@ fn grow(st: &mut State, h: &mut Holding, tenant: Tenant, want: Want, need: usize
                     // that cannot grow where it stands takes ground over the way)
                     let near = |k: usize| {
                         let (x, y) = ((k % SIDE) as f32, (k / SIDE) as f32);
-                        h.squares.iter().map(|&q| ((q as usize % SIDE) as f32 - x).hypot((q as usize / SIDE) as f32 - y)).fold(f32::INFINITY, f32::min)
+                        h.squares.iter().map(|&q| m::hypotf((q as usize % SIDE) as f32 - x, (q as usize / SIDE) as f32 - y)).fold(f32::INFINITY, f32::min)
                     };
                     let k = (0..PER_CELL)
                         .filter(|&k| !mine[k] && displace(t.tenant[k]).is_some())

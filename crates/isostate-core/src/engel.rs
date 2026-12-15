@@ -44,6 +44,7 @@
 //! It also keeps the households' budget shares by need and their real income,
 //! which are the two axes of the curve.
 
+use isostate_globe::m;
 use serde::{Deserialize, Serialize};
 
 use crate::content::Content;
@@ -155,7 +156,7 @@ pub fn weight(y: f64, E: &EngelParams) -> f64 {
     if E.strength <= 0.0 || !(y > y_ref) {
         return 0.0;
     }
-    1.0 - (y_ref / y).powf(E.strength)
+    1.0 - m::powf(y_ref / y, E.strength)
 }
 
 /// The integral of `weight` from `y_ref` to `y`: of a household's income (in
@@ -169,10 +170,10 @@ pub fn richer_part(y: f64, E: &EngelParams) -> f64 {
     if E.strength <= 0.0 || !(y > y_ref) {
         return 0.0;
     }
-    let lx = (y / y_ref).ln();
+    let lx = m::ln(y / y_ref);
     let a = (1.0 - E.strength) * lx;
     // (x^(1-k) - 1) / (1 - k) = ln x * (e^a - 1) / a
-    let g = lx * if a.abs() < 1e-8 { 1.0 + 0.5 * a } else { a.exp_m1() / a };
+    let g = lx * if a.abs() < 1e-8 { 1.0 + 0.5 * a } else { m::exp_m1(a) / a };
     ((y - y_ref) - y_ref * g).clamp(0.0, y - y_ref)
 }
 
@@ -380,9 +381,9 @@ mod tests {
             for y in [2.0f64, 2.000_001, 2.3, 3.7, 5.5, 12.0, 80.0] {
                 // Simpson's rule on 20,000 slices of ln y (a steep curve does all its turning near y_ref)
                 let n = 20_000;
-                let h = (y / 2.0).ln() / n as f64;
+                let h = m::ln(y / 2.0) / n as f64;
                 let at = |i: usize| {
-                    let x = 2.0 * (h * i as f64).exp();
+                    let x = 2.0 * m::exp(h * i as f64);
                     weight(x, &E) * x
                 };
                 let mut sum = at(0) + at(n);
