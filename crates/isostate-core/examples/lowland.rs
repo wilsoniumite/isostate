@@ -93,6 +93,7 @@ use isostate_core::world::World;
 use isostate_core::{Params, Rules};
 use isostate_globe::picture::{Image, shading};
 use isostate_globe::rock::{Rich, Rock};
+use isostate_globe::m;
 use isostate_globe::{Kind, Planet, What, Worn};
 
 /// Earth's numbers beside the rulers, as words.
@@ -300,7 +301,7 @@ fn cause(p: &Planet, c: usize) -> u8 {
     let s = &p.settings;
     let past = p.past_of(c);
     let e = past.len();
-    let keep = (-s.era_myr / s.relax_myr).exp();
+    let keep = m::exp(-s.era_myr / s.relax_myr);
     let mut by = [0.0f64; 5];
     for (k, r) in past.iter().enumerate() {
         let g = r.gain_qkm as f64 / 4.0;
@@ -313,7 +314,7 @@ fn cause(p: &Planet, c: usize) -> u8 {
             What::Hotspot => 3,
             _ => 4,
         };
-        by[i] += g * keep.powi((e - 1 - k) as i32);
+        by[i] += g * m::powi(keep, (e - 1 - k) as i32);
     }
     if by.iter().sum::<f64>() < 1.0 {
         return 5;

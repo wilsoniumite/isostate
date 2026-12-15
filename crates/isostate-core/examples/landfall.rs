@@ -14,6 +14,7 @@
 //! money a head, the price level and the linked wage; every 25th year adds the
 //! maps.
 #![allow(non_snake_case)]
+use isostate_globe::m;
 use isostate_core::*;
 use std::io::Write;
 
@@ -52,7 +53,7 @@ fn main() {
     let mut sim = sim::start(&P, default_content());
     let (W, N, T) = (sim.st.world.W, sim.st.N, sim.st.T_max);
     let c0 = sim.st.town_node[0];
-    let dist = |c: usize| ((c / W) as f64 - (c0 / W) as f64).hypot((c % W) as f64 - (c0 % W) as f64);
+    let dist = |c: usize| m::hypot((c / W) as f64 - (c0 / W) as f64, (c % W) as f64 - (c0 % W) as f64);
     let land: Vec<u8> = sim.st.world.land.iter().map(|&l| l as u8).collect();
     let n_land = land.iter().filter(|&&l| l == 1).count();
     writeln!(

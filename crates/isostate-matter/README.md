@@ -134,6 +134,7 @@ cargo run --profile work -p isostate-matter --example depth -- [--set p.era.reac
 cargo run --profile work -p isostate-matter --example cover -- [--out DIR] [--dump FILE]
 cargo run --profile work -p isostate-matter --example dedup -- [--out DIR]
 cargo run --profile work -p isostate-matter --example draught -- [--out DIR]
+cargo run --profile work -p isostate-matter --example warmth -- [--world NAME] [--land FILE] [--set p.era.NAME=V ...] [--out DIR] [--woods]
 cargo run --profile work -p isostate-matter --example farms -- [--land FILE] [--set p.era.NAME=1 ...] [--out DIR]
         # p.era.farms off and on: tillage by the size of holding, the horse against the steam set
 cargo run --profile work -p isostate-matter --example open_check -- [--out DIR] [--shots DIR]

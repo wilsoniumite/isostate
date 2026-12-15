@@ -32,6 +32,7 @@
 //! hand over the product of its factors.
 #![allow(non_snake_case)]
 use isostate_core::*;
+use isostate_globe::m;
 use std::io::Write;
 
 fn main() {
@@ -149,11 +150,11 @@ fn main() {
                             let fc = field[cc];
                             let dug = st.mine_dug[(r, cc)];
                             let worn = if P.mines.reserve > 0.0 && fc > 0.0 && dug > 0.0 { fc / (1.0 + dug / (P.mines.reserve * fc)) } else { fc };
-                            x += (fc * hxj).powf(1.0 / alpha);
-                            xw += (worn * hxj).powf(1.0 / alpha);
+                            x += m::powf(fc * hxj, 1.0 / alpha);
+                            xw += m::powf(worn * hxj, 1.0 / alpha);
                         }
                         // scaled to this year's f, so that the ratio is the wear alone
-                        if xw > 0.0 { fu * (x / xw).powf(alpha) } else { fu }
+                        if xw > 0.0 { fu * m::powf(x / xw, alpha) } else { fu }
                     }
                     None => fu,
                 };
@@ -161,7 +162,7 @@ fn main() {
                 let fa = far::one_plus(far, c);
                 let wts = y;
                 for (k, v) in [A, tools, lift, fu, f0, hh, fa, 1.0, h].iter().enumerate() {
-                    lg[k] += wts * v.max(1e-300).ln();
+                    lg[k] += wts * m::ln(v.max(1e-300));
                 }
                 wsum += wts;
                 let hd = st.tasks.land_held.get(t).and_then(|x| x.get(s_coal)).map_or(0.0, |x| x[0]);
@@ -176,14 +177,14 @@ fn main() {
                 let field = st.world.field(&C.sector_field[s_coal]).unwrap();
                 for c in 0..N {
                     if st.mine_opened[r * N + c] != 0 && st.mine_rich[(r, c)] > 0.0 {
-                        leased += st.mine_rich[(r, c)].powf(1.0 / alpha);
+                        leased += m::powf(st.mine_rich[(r, c)], 1.0 / alpha);
                     }
                     if st.world.land[c] && field[c] > 0.0 {
                         let fc = field[c];
                         let dug = st.mine_dug[(r, c)];
                         let worn = if P.mines.reserve > 0.0 && dug > 0.0 { fc / (1.0 + dug / (P.mines.reserve * fc)) } else { fc };
-                        island_x += fc.powf(1.0 / alpha);
-                        island_w += worn.powf(1.0 / alpha);
+                        island_x += m::powf(fc, 1.0 / alpha);
+                        island_w += m::powf(worn, 1.0 / alpha);
                     }
                 }
             }
@@ -201,22 +202,22 @@ fn main() {
                 popw += pop;
             }
         }
-        let m = |k: usize| if wsum > 0.0 { (lg[k] / wsum).exp() } else { f64::NAN };
+        let gm = |k: usize| if wsum > 0.0 { m::exp(lg[k] / wsum) } else { f64::NAN };
         let (coal, hands, workings) = (coal / 12.0, hands / 12.0, workings / 12.0);
         let cah = if hands > 0.0 { coal / hands } else { f64::NAN };
         // coal a hand as the product of its factors, each the output-weighted geometric mean
-        let prod = m(0) * m(3) * m(8).powf(-alpha) * (m(5) * m(6)).powf(alpha - 1.0);
+        let prod = gm(0) * gm(3) * m::powf(gm(8), -alpha) * m::powf(gm(5) * gm(6), alpha - 1.0);
         writeln!(
             f,
             "{year},{coal:.1},{hands:.1},{cah:.4},{workings:.1},{:.1},{:.4},{:.4},{:.4},{:.5},{:.5},{:.4},{:.4},{:.4},{:.4},{:.5},{:.4},{:.5},{:.5},{:.4},{:.2},{:.6},{:.4},{:.4},{:.4}",
             if workings > 0.0 { hands / workings } else { f64::NAN },
-            m(0),
-            m(1),
-            m(2),
-            m(3),
-            m(4),
-            m(5),
-            m(6),
+            gm(0),
+            gm(1),
+            gm(2),
+            gm(3),
+            gm(4),
+            gm(5),
+            gm(6),
             if wsum > 0.0 { held / wsum } else { f64::NAN },
             if wsum > 0.0 { qc / wsum } else { f64::NAN },
             piw / popw.max(1e-9),
@@ -224,8 +225,8 @@ fn main() {
             wage / popw.max(1e-9),
             price / popw.max(1e-9),
             cah / prod,
-            m(8),
-            m(3).powf(1.0 / alpha) / m(8),
+            gm(8),
+            m::powf(gm(3), 1.0 / alpha) / gm(8),
             leased,
             island_x,
             island_w,

@@ -82,6 +82,14 @@ jobs:
             dist/isolated-state-*-linux-x64-trial.png
           if-no-files-found: error
           compression-level: 0
+      # The game the same on every system (docs/rules/README.md, "The same game everywhere"): the
+      # game's golden runs, whose hashes are taken on Windows, played here from the files in git (the
+      # planet is made on the way, a few minutes). A difference marks this step failed and leaves the
+      # archives as they are: the game still plays, it is only not Windows' game to the bit.
+      - name: The game's golden test, as on Windows
+        continue-on-error: true
+        timeout-minutes: 90
+        run: cargo test --locked --profile work -p isostate-core --test golden_game
 
   mac-program:
     name: Mac program (${{ matrix.target }})
@@ -118,6 +126,14 @@ jobs:
           path: dist/slices/${{ matrix.target }}/
           if-no-files-found: error
           retention-days: 7
+      # The game the same on every system (docs/rules/README.md, "The same game everywhere"): the
+      # game's golden runs, whose hashes are taken on Windows, played here from the files in git (the
+      # planet is made on the way, a few minutes). A difference marks this step failed and leaves the
+      # archives as they are: the game still plays, it is only not Windows' game to the bit.
+      - name: The game's golden test, as on Windows (${{ matrix.target }}; the Intel one under Rosetta)
+        continue-on-error: true
+        timeout-minutes: 90
+        run: cargo test --locked --profile work -p isostate-core --test golden_game --target ${{ matrix.target }}
 
   mac:
     name: Mac app (both programs in one)

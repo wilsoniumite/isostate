@@ -104,6 +104,6 @@ fn with_every_switch_on_a_step_s_prices_are_bit_identical_at_any_thread_count() 
 #[test]
 fn the_switches_named_here_are_the_route_s() {
     let s = all_on();
-    let want = EraSettings { hand: true, tasks: true, plant: true, carting: true, back: true, reach: true, drilling: true, tending: false, rungs: false, farms: false, r: 0.06 };
+    let want = EraSettings { hand: true, tasks: true, plant: true, carting: true, back: true, reach: true, drilling: true, tending: false, rungs: false, warmth: false, warmth_end: 0.0, farms: false, r: 0.06 };
     assert_eq!(s.era, want);
 }

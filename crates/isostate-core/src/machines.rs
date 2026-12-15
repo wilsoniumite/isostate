@@ -28,6 +28,7 @@
 //! Switched off, none of these functions does anything and the state they keep
 //! stays empty.
 
+use isostate_globe::m;
 use serde::{Deserialize, Serialize};
 
 use crate::content::Content;
@@ -189,7 +190,7 @@ pub fn quality(st: &State, C: &Content, P: &Params, town: usize) -> f64 {
     let Some(&learns) = C.good_index.get(&C.land_learns_on) else { return 1.0 };
     // what each method has made of it: its runs times its yield of the good
     let Q: f64 = (0..C.M).filter_map(|m| C.method_outputs[m].iter().find(|o| o.0 == learns).map(|&(_, y)| y * st.method_Q[m])).sum();
-    (1.0 + Q / M.quality_Q0.max(1e-9)).powf(M.quality_b).min(ceiling(st, C, P, town).max(1.0))
+    m::powf(1.0 + Q / M.quality_Q0.max(1e-9), M.quality_b).min(ceiling(st, C, P, town).max(1.0))
 }
 
 /// The land machines' ceiling in `town`. Under `machines.rungs` it is the

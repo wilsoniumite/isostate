@@ -3,6 +3,7 @@
 //! All fields are row-major (H, W) grids flattened to length N = H * W; cell index
 //! c = y * W + x.
 
+use isostate_globe::m;
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
 use std::f64::consts::PI;
@@ -101,7 +102,7 @@ pub fn smooth_noise(rng: &mut Rng, H: usize, W: usize, scale: f64, octaves: usiz
     let (mut amp, mut total) = (1.0, 0.0);
     for o in 0..octaves {
         // Python's round() rounds half to even
-        let step = 2usize.max((scale / 2f64.powi(o as i32)).round_ties_even() as usize);
+        let step = 2usize.max((scale / m::powi(2f64, o as i32)).round_ties_even() as usize);
         let (gh, gw) = (H / step + 4, W / step + 4);
         let grid = random_n(rng, gh * gw);
         let (z, _, zw) = ndimage::zoom_cubic(&grid, gh, gw, step);
@@ -124,14 +125,14 @@ pub fn smooth_noise(rng: &mut Rng, H: usize, W: usize, scale: f64, octaves: usiz
 }
 
 pub fn blob(H: usize, W: usize, cy: f64, cx: f64, sy: f64, sx: f64, angle: f64) -> Vec<f64> {
-    let (ca, sa) = (angle.cos(), angle.sin());
+    let (ca, sa) = (m::cos(angle), m::sin(angle));
     let mut out = vec![0.0; H * W];
     for y in 0..H {
         for x in 0..W {
             let (dy, dx) = (y as f64 - cy, x as f64 - cx);
             let u = (dx * ca + dy * sa) / sx;
             let v = (-dx * sa + dy * ca) / sy;
-            out[y * W + x] = (-(u * u + v * v)).exp();
+            out[y * W + x] = m::exp(-(u * u + v * v));
         }
     }
     out
@@ -149,7 +150,7 @@ pub fn bezier_distance(H: usize, W: usize, p0: (f64, f64), p1: (f64, f64), p2: (
         let px = a * p0.1 + b * p1.1 + c * p2.1;
         for y in 0..H {
             for x in 0..W {
-                let v = (y as f64 - py).hypot(x as f64 - px);
+                let v = m::hypot(y as f64 - py, x as f64 - px);
                 let e = &mut d[y * W + x];
                 if v < *e {
                     *e = v;
@@ -261,7 +262,7 @@ fn hypot_grid(H: usize, W: usize, ty: usize, tx: usize) -> Vec<f64> {
     let mut out = vec![0.0; H * W];
     for y in 0..H {
         for x in 0..W {
-            out[y * W + x] = (y as f64 - ty as f64).hypot(x as f64 - tx as f64);
+            out[y * W + x] = m::hypot(y as f64 - ty as f64, x as f64 - tx as f64);
         }
     }
     out
@@ -282,7 +283,7 @@ pub fn generate_world(rng: &mut Rng, W: usize, H: usize, n_towns: usize, land_fr
             let a = (fx + 0.22 * wx[c] - 0.5) / 0.5;
             let b = (fy + 0.22 * wy[c] - 0.52) / 0.47;
             let falloff = (a * a + b * b).sqrt();
-            island[c] = 1.0 - falloff.clamp(0.0, 1.4).powf(2.3);
+            island[c] = 1.0 - m::powf(falloff.clamp(0.0, 1.4), 2.3);
         }
     }
 
@@ -295,7 +296,7 @@ pub fn generate_world(rng: &mut Rng, W: usize, H: usize, n_towns: usize, land_fr
     let ridge: Vec<f64> = (0..N)
         .map(|c| {
             let r = ridge_d[c] / (0.07 * Wf);
-            (-(r * r)).exp() * (0.6 + 0.6 * base[c])
+            m::exp(-(r * r)) * (0.6 + 0.6 * base[c])
         })
         .collect();
 
@@ -353,7 +354,7 @@ pub fn generate_world(rng: &mut Rng, W: usize, H: usize, n_towns: usize, land_fr
     let h: Vec<f64> = (0..N)
         .map(|c| {
             let v = if land[c] { (elev[c] - sea_level) / (emax - sea_level) } else { 0.0 };
-            v.clamp(0.0, 1.0).powf(1.35)
+            m::powf(v.clamp(0.0, 1.0), 1.35)
         })
         .collect();
 
@@ -396,7 +397,7 @@ pub fn generate_world(rng: &mut Rng, W: usize, H: usize, n_towns: usize, land_fr
 
     let fertility: Vec<f64> = (0..N)
         .map(|c| {
-            let f = by_terrain(c, 0.78, 0.38, 0.06) * (0.6 + 0.55 * n1[c]) + 0.18 * (-near_river[c] / 2.0).exp() * landf(c);
+            let f = by_terrain(c, 0.78, 0.38, 0.06) * (0.6 + 0.55 * n1[c]) + 0.18 * m::exp(-near_river[c] / 2.0) * landf(c);
             f.clamp(0.0, 1.0) * landf(c)
         })
         .collect();
@@ -406,7 +407,7 @@ pub fn generate_world(rng: &mut Rng, W: usize, H: usize, n_towns: usize, land_fr
     let rock: Vec<f64> = (0..N).map(|c| (by_terrain(c, 0.08, 0.5, 0.85) * (0.6 + 0.6 * n2[c])).clamp(0.0, 1.0) * landf(c)).collect();
     let clay: Vec<f64> = (0..N)
         .map(|c| {
-            let base = if terrain[c] == LOWLAND { 0.25 + 0.55 * (-near_river[c] / 2.5).exp() } else { 0.08 };
+            let base = if terrain[c] == LOWLAND { 0.25 + 0.55 * m::exp(-near_river[c] / 2.5) } else { 0.08 };
             (base * (0.6 + 0.6 * n3[c])).clamp(0.0, 1.0) * landf(c)
         })
         .collect();
@@ -478,7 +479,7 @@ pub fn generate_world(rng: &mut Rng, W: usize, H: usize, n_towns: usize, land_fr
     for &c in &world.town_sites {
         let d = hypot_grid(H, W, c / W, c % W);
         for i in 0..N {
-            cleared[i] = cleared[i].max((-d[i] / 9.0).exp());
+            cleared[i] = cleared[i].max(m::exp(-d[i] / 9.0));
         }
     }
     world.forest0 = (0..N).map(|i| world.forest_pot[i] * (1.0 - 0.85 * cleared[i])).collect();

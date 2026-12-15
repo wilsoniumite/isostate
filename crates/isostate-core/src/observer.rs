@@ -9,6 +9,7 @@
 //!   - downturns on two clocks: a live alarm when output falls, and a historian's
 //!     verdict once the recovery is complete and the episode can be dated.
 
+use isostate_globe::m;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use serde::Serialize;
@@ -299,7 +300,7 @@ pub fn annual(series: &[f64], year0: i64, y: i64) -> f64 {
 
 /// numpy's `np.round(x, n)` (as `round()` does on a numpy float): scale, round half to even, unscale.
 fn np_round(x: f64, n: i32) -> f64 {
-    let s = 10f64.powi(n);
+    let s = m::powi(10f64, n);
     (x * s).round_ties_even() / s
 }
 
@@ -415,7 +416,7 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, year: i64, events: &mut V
         // chronicle: measured from the mean of the first few years, not from the first alone
         let Some((when, v0)) = crate::chronicle::baseline(P, s.get(name), y0, year, when, v0) else { continue };
         let ratio = v / v0;
-        let lvl = if ratio >= kind as f64 { (ratio.ln() / (kind as f64).ln() + 1e-9).floor() as i64 } else { 0 };
+        let lvl = if ratio >= kind as f64 { (m::ln(ratio) / m::ln(kind as f64) + 1e-9).floor() as i64 } else { 0 };
         let key = format!("{name}:{lvl}");
         if lvl >= 1 && !ob.milestones.contains(&key) {
             ob.milestones.insert(key);
@@ -499,8 +500,8 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, year: i64, events: &mut V
             if !q.iter().all(|x| x.is_finite()) || q.iter().cloned().fold(f64::INFINITY, f64::min) <= 1e-6 {
                 continue;
             }
-            let dq: Vec<f64> = q.windows(2).map(|w| w[1].ln() - w[0].ln()).collect();
-            let dp: Vec<f64> = p.windows(2).map(|w| w[1].ln() - w[0].ln()).collect();
+            let dq: Vec<f64> = q.windows(2).map(|w| m::ln(w[1]) - m::ln(w[0])).collect();
+            let dp: Vec<f64> = p.windows(2).map(|w| m::ln(w[1]) - m::ln(w[0])).collect();
             let (hist, now) = (&dq[..dq.len() - 1], dq[dq.len() - 1]);
             let mean = pairwise_sum(hist) / hist.len() as f64;
             let dev: Vec<f64> = hist.iter().map(|x| (x - mean) * (x - mean)).collect();
@@ -529,10 +530,10 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, year: i64, events: &mut V
             let text = format!(
                 "{label} output {} {} this year against a trend of {} a year, while prices {} {}: {why}.",
                 if up_q { "rose" } else { "fell" },
-                fmt_pct(now.exp_m1().abs(), 0),
-                fmt_pct_signed(mean.exp_m1(), 0),
+                fmt_pct(m::exp_m1(now).abs(), 0),
+                fmt_pct_signed(m::exp_m1(mean), 0),
                 if up_p { "rose" } else { "fell" },
-                fmt_pct(dp[dp.len() - 1].exp_m1().abs(), 0),
+                fmt_pct(m::exp_m1(dp[dp.len() - 1]).abs(), 0),
             );
             let weight = (0.35 + 2.0 * share + 0.05 * z.abs()).clamp(0.35, 0.8);
             let kind = title.split_whitespace().last().unwrap().to_string();

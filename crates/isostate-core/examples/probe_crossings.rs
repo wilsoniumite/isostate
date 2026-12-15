@@ -21,6 +21,7 @@
 //! `--places` lists, for each island in 1900, the places where a way between
 //! towns crosses a river again, with the rule off and on (for pointing a camera).
 #![allow(non_snake_case)]
+use isostate_globe::m;
 use isostate_core::crossings::{self, NOT_BUILT, OnLand, Table};
 use isostate_core::state::State;
 use isostate_core::*;
@@ -128,7 +129,7 @@ fn count(tab: &Table, built: &[i32], year: i64, st: &State, level: u8, rule: boo
     // meet, from one junction or end to the next. On each, the crossings in
     // order with how far along they lie, in km.
     let mid = &tab.middles;
-    let len = |a: usize, b: usize| 2.0 * ((mid[a].0 - mid[b].0).powi(2) + (mid[a].1 - mid[b].1).powi(2)).sqrt();
+    let len = |a: usize, b: usize| 2.0 * (m::powif(mid[a].0 - mid[b].0, 2) + m::powif(mid[a].1 - mid[b].1, 2)).sqrt();
     let mut seen = vec![false; segs.len()];
     for s0 in 0..segs.len() {
         if seen[s0] {

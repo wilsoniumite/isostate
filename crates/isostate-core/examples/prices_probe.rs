@@ -52,6 +52,7 @@
 //! month; if that function changes, change this with it.
 #![allow(non_snake_case)]
 
+use isostate_globe::m;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -280,7 +281,7 @@ fn metrics(run: &OneRun) -> Vec<(String, f64)> {
         let v = series(name);
         for (label, a, b) in PERIODS {
             let (i, j) = span(a.max(y0 + 1), b);
-            let d: Vec<f64> = (i..j.min(v.len())).map(|k| (v[k] / v[k - 1]).ln()).collect();
+            let d: Vec<f64> = (i..j.min(v.len())).map(|k| m::ln(v[k] / v[k - 1])).collect();
             m.push((format!("swing_{name}_{label}"), sd(&d)));
         }
     }
@@ -326,7 +327,7 @@ fn metrics(run: &OneRun) -> Vec<(String, f64)> {
     m.push(("years_output_falls_2pc".into(), falls(0.02)));
     m.push(("years_output_falls_4pc".into(), falls(0.04)));
     let pi = series("price_iron");
-    m.push(("years_iron_price_moves_20pc".into(), (1..pi.len()).filter(|&k| (pi[k] / pi[k - 1]).ln().abs() > 0.2).count() as f64));
+    m.push(("years_iron_price_moves_20pc".into(), (1..pi.len()).filter(|&k| m::ln(pi[k] / pi[k - 1]).abs() > 0.2).count() as f64));
 
     // markets, month by month
     for (k, good) in WATCHED.iter().enumerate() {
@@ -408,7 +409,7 @@ fn metrics(run: &OneRun) -> Vec<(String, f64)> {
 fn shock_paths(base: &OneRun, shocked: &OneRun) -> Vec<(&'static str, Vec<f64>)> {
     let y0 = base.result.content.start_year;
     let k0 = (SHOCK_YEAR - y0) as usize;
-    let path = |get: &dyn Fn(&OneRun, usize) -> f64| -> Vec<f64> { (1..=SHOCK_SPAN).map(|d| (get(shocked, k0 + d) / get(base, k0 + d)).ln()).collect() };
+    let path = |get: &dyn Fn(&OneRun, usize) -> f64| -> Vec<f64> { (1..=SHOCK_SPAN).map(|d| m::ln(get(shocked, k0 + d) / get(base, k0 + d))).collect() };
     let ann_b = facts::annual_means(&base.result);
     let ann_s = facts::annual_means(&shocked.result);
     let (ann_b, ann_s) = (&ann_b, &ann_s);

@@ -22,6 +22,7 @@
 //! `Eroder`, `build_relief`) make only the tests' frozen island
 //! (`params::test_island`, which says why it stays and what replaces it).
 
+use isostate_globe::m;
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
 use std::f64::consts::PI;
@@ -412,11 +413,11 @@ pub struct Blob {
 impl Blob {
     /// 1 at the centre, falling as a Gaussian.
     pub fn at(&self, x: f64, y: f64) -> f64 {
-        let (ca, sa) = (self.ang.cos(), self.ang.sin());
+        let (ca, sa) = (m::cos(self.ang), m::sin(self.ang));
         let (dx, dy) = (x - self.x, y - self.y);
         let u = (dx * ca + dy * sa) / self.sx;
         let v = (-dx * sa + dy * ca) / self.sy;
-        (-(u * u + v * v)).exp()
+        m::exp(-(u * u + v * v))
     }
 }
 
@@ -492,7 +493,7 @@ impl Design {
         let [p0, p1, p2] = self.spine;
         let tx = 2.0 * (1.0 - t) * (p1.0 - p0.0) + 2.0 * t * (p2.0 - p1.0);
         let ty = 2.0 * (1.0 - t) * (p1.1 - p0.1) + 2.0 * t * (p2.1 - p1.1);
-        let l = tx.hypot(ty).max(1e-9);
+        let l = m::hypot(tx, ty).max(1e-9);
         (-ty / l, tx / l)
     }
 
@@ -512,7 +513,7 @@ impl Design {
         let b = (y / H + 0.3 * wy - 0.52) / 0.47;
         let fall = (a * a + b * b).sqrt();
         // the belt and the tablelands stand out to sea a little; the basins draw it in
-        1.0 - fall.clamp(0.0, 1.4).powf(2.3) + 0.25 * (fbm01(x / 9.0, y / 9.0, self.seeds[2], 4, 0.55) - 0.5)
+        1.0 - m::powf(fall.clamp(0.0, 1.4), 2.3) + 0.25 * (fbm01(x / 9.0, y / 9.0, self.seeds[2], 4, 0.55) - 0.5)
     }
 }
 
@@ -530,7 +531,7 @@ pub fn draw_design(rng: &mut Rng, W: usize, H: usize, P: &LandParams) -> Design 
     }
     // the wind is westerly, give or take: from the south-west round to the north-west
     let wa = uniform(rng, -0.7, 0.7);
-    let wind = (wa.cos(), wa.sin());
+    let wind = (m::cos(wa), m::sin(wa));
     // the belt: the port's curved spine, which may lie the other way round and lean
     let mut p0 = (Wf * uniform(rng, 0.25, 0.4), Hf * uniform(rng, 0.12, 0.25));
     let mut p1 = (Wf * uniform(rng, 0.45, 0.7), Hf * uniform(rng, 0.4, 0.6));
@@ -543,8 +544,8 @@ pub fn draw_design(rng: &mut Rng, W: usize, H: usize, P: &LandParams) -> Design 
         }
         // lean the line about the middle of the map, a cell being as tall as it is wide
         let (dx, dy) = (p.0 - 0.5 * Wf, p.1 - 0.5 * Hf);
-        p.0 = (0.5 * Wf + dx * lean.cos() - dy * lean.sin()).clamp(0.15 * Wf, 0.85 * Wf);
-        p.1 = (0.5 * Hf + dx * lean.sin() + dy * lean.cos()).clamp(0.1 * Hf, 0.9 * Hf);
+        p.0 = (0.5 * Wf + dx * m::cos(lean) - dy * m::sin(lean)).clamp(0.15 * Wf, 0.85 * Wf);
+        p.1 = (0.5 * Hf + dx * m::sin(lean) + dy * m::cos(lean)).clamp(0.1 * Hf, 0.9 * Hf);
     }
     let belt_w = 0.07 * Wf * uniform(rng, 0.8, 1.15);
     let mut d = Design {
@@ -603,7 +604,7 @@ pub fn draw_design(rng: &mut Rng, W: usize, H: usize, P: &LandParams) -> Design 
         let s = if random(rng) < 0.5 { 1.0 } else { -1.0 };
         let (x, y) = d.beside(t, s * Wf * uniform(rng, 0.075, 0.15));
         let n = d.spine_normal(t);
-        let ang = n.0.atan2(-n.1) + uniform(rng, -0.4, 0.4);
+        let ang = m::atan2(n.0, -n.1) + uniform(rng, -0.4, 0.4);
         d.coal.push(Blob { x, y, sx: uniform(rng, 6.0, 9.0), sy: uniform(rng, 3.0, 4.5), ang, k: uniform(rng, 0.7, 1.0) });
     }
     for _ in 0..7 {
@@ -693,7 +694,7 @@ impl Design {
         // the belt's line, sampled, for each node's distance to it and place along it
         const NS: usize = 160;
         let line: Vec<(f64, f64)> = (0..NS).map(|k| self.spine_at(k as f64 / (NS - 1) as f64)).collect();
-        let band = (self.band_ang.cos(), self.band_ang.sin());
+        let band = (m::cos(self.band_ang), m::sin(self.band_ang));
         let (cx, cy) = (0.5 * Wf, 0.5 * Hf);
 
         let mut f = Fields {
@@ -727,14 +728,14 @@ impl Design {
             // massifs and passes along the belt
             let mut massif = 0.6 + 0.4 * (0.5 + 0.5 * perlin(t * 5.0, 0.37, self.seeds[3]));
             for &tg in &self.gaps {
-                massif *= 1.0 - 0.6 * (-((t - tg) / 0.05) * ((t - tg) / 0.05)).exp();
+                massif *= 1.0 - 0.6 * m::exp(-((t - tg) / 0.05) * ((t - tg) / 0.05));
             }
             let r = ds / self.belt_w;
-            let belt = (-r * r).exp() * massif;
-            let foot = (-(r / 2.3) * (r / 2.3)).exp();
+            let belt = m::exp(-r * r) * massif;
+            let foot = m::exp(-(r / 2.3) * (r / 2.3));
             let mtn = belt * (0.7 + 0.6 * fbm01(x / 9.0, y / 9.0, self.seeds[4], 3, 0.5));
             let hills = 0.3 * foot * (0.3 + 0.7 * fbm01(x / 7.0, y / 7.0, self.seeds[5], 3, 0.5));
-            let low = 0.03 + 0.13 * fbm01(x / 11.0, y / 11.0, self.seeds[6], 3, 0.5).powf(1.5);
+            let low = 0.03 + 0.13 * m::powf(fbm01(x / 11.0, y / 11.0, self.seeds[6], 3, 0.5), 1.5);
             let mut basin = 0.0f64;
             for b in &self.basins {
                 basin = basin.max(b.at(x, y));
@@ -742,8 +743,8 @@ impl Design {
             // a plain along the coast, wide in the lee of the island and narrow or
             // missing where the wind comes ashore
             let (ox, oy) = (x - cx, (y - cy) * Wf / Hf);
-            let lee = 0.5 + 0.5 * (ox * self.wind.0 + oy * self.wind.1) / ox.hypot(oy).max(1.0);
-            let plain_km = 1.5 + 16.0 * lee.powf(1.5) * fbm01(x / 13.0, y / 13.0, self.seeds[7], 2, 0.5);
+            let lee = 0.5 + 0.5 * (ox * self.wind.0 + oy * self.wind.1) / m::hypot(ox, oy).max(1.0);
+            let plain_km = 1.5 + 16.0 * m::powf(lee, 1.5) * fbm01(x / 13.0, y / 13.0, self.seeds[7], 2, 0.5);
             let shore = 0.05 + 0.95 * smoothstep(0.0, plain_km, f.coast_km[i] as f64);
             let T = (0.8 * mtn + hills + low) * (1.0 - 0.9 * basin) * shore;
 
@@ -751,15 +752,15 @@ impl Design {
             let (mut tm, mut th, mut cap) = (0.0f64, 0.0f64, 0.0f64);
             for tb in &self.tables {
                 let b = &tb.blob;
-                let (ca, sa) = (b.ang.cos(), b.ang.sin());
+                let (ca, sa) = (m::cos(b.ang), m::sin(b.ang));
                 let (u, v) = (((x - b.x) * ca + (y - b.y) * sa) / b.sx, (-(x - b.x) * sa + (y - b.y) * ca) / b.sy);
                 // an outline of bays and spurs, not an oval
-                let rr = u.hypot(v) + 0.9 * (fbm01(x / 9.0, y / 9.0, self.seeds[8], 4, 0.55) - 0.5);
+                let rr = m::hypot(u, v) + 0.9 * (fbm01(x / 9.0, y / 9.0, self.seeds[8], 4, 0.55) - 0.5);
                 let m = 1.0 - smoothstep(0.9, 1.06, rr);
                 if m > tm {
                     tm = m;
                     // the beds dip: a high scarp on one side, a long back slope on the other
-                    let tilt = 1.0 + tb.dip * (u * tb.dip_ang.cos() + v * tb.dip_ang.sin()).clamp(-1.0, 1.0);
+                    let tilt = 1.0 + tb.dip * (u * m::cos(tb.dip_ang) + v * m::sin(tb.dip_ang)).clamp(-1.0, 1.0);
                     // the top rolls a little
                     th = tb.height * tilt * (0.94 + 0.12 * fbm01(x / 3.0, y / 3.0, self.seeds[8] ^ 0x7AB, 3, 0.5));
                     cap = tb.cap;
@@ -777,7 +778,7 @@ impl Design {
 
             // rock: hard basement under the belt; in the lowland, strata in bands,
             // hard ridge and soft vale by turns; soft in the basins; the coal measures
-            let s = (2.0 * PI * (x * band.0 + y * band.1) / self.band_len + 5.0 * fbm01(x / 14.0, y / 14.0, self.seeds[10], 2, 0.5)).sin();
+            let s = m::sin(2.0 * PI * (x * band.0 + y * band.1) / self.band_len + 5.0 * fbm01(x / 14.0, y / 14.0, self.seeds[10], 2, 0.5));
             let ridge = smoothstep(0.35, 0.6, s);
             let k_low = mix(1.9, 0.55, ridge);
             let k_mtn = 0.42 * (0.75 + 0.5 * fbm01(x / 5.0, y / 5.0, self.seeds[11], 2, 0.5));

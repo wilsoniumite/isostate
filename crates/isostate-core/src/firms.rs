@@ -6,6 +6,7 @@
 //! current land use, and back the best returns. Every new firm keeps the numbers
 //! that justified it, so the map can say why a works stands where it does.
 
+use isostate_globe::m;
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::content::Content;
@@ -35,7 +36,7 @@ pub struct FirmsParams {
 impl crate::params::Rule for FirmsParams {}
 
 pub fn learning(C: &Content, P: &Params, Q: &[f64]) -> Vec<f64> {
-    (0..C.M).map(|m| crate::longrun::learn_cap(P).min(C.m_A0[m] * (1.0 + Q[m] / C.m_Q0[m]).powf(C.m_b[m]))).collect()
+    (0..C.M).map(|m| crate::longrun::learn_cap(P).min(C.m_A0[m] * m::powf(1.0 + Q[m] / C.m_Q0[m], C.m_b[m]))).collect()
 }
 
 /// Number of firms of each method within a 5x5 window of every cell.
@@ -69,7 +70,7 @@ pub fn update_productivity(st: &mut State, C: &Content, P: &Params) {
         if st.f_alive[f] {
             let (m, c, t) = (st.f_method[f], st.f_cell[f], st.f_town[f]);
             let k = st.know[(t, m)];
-            let agglo = 1.0 + P.agglo_same * (counts[(m, c)] - 1.0).max(0.0).ln_1p();
+            let agglo = 1.0 + P.agglo_same * m::ln_1p((counts[(m, c)] - 1.0).max(0.0));
             st.f_prod[f] = A[m] * (0.5 + 0.5 * k) * agglo;
             // city (docs/rules/city.md): after 1900, more productive in a larger town
             if let Some(s) = crate::city::scale(st, t) {
@@ -109,7 +110,7 @@ pub fn evaluate_sites(st: &State, C: &Content, P: &Params, i: usize, m: usize, c
     let A = st.method_A[m];
     let k = st.know[(i, m)];
     let n = cells.len();
-    let agglo: Vec<f64> = cells.iter().map(|&c| 1.0 + P.agglo_same * st.same_counts[(m, c)].ln_1p()).collect();
+    let agglo: Vec<f64> = cells.iter().map(|&c| 1.0 + P.agglo_same * m::ln_1p(st.same_counts[(m, c)])).collect();
     let mut prod: Vec<f64> = agglo.iter().map(|&g| A * (0.5 + 0.5 * k) * g).collect();
     // city (docs/rules/city.md): after 1900, more productive in a larger town
     if let Some(s) = crate::city::scale(st, i) {
@@ -190,7 +191,7 @@ pub fn candidate_cells(st: &State, C: &Content, P: &Params, i: usize, m: usize, 
         .iter()
         .map(|&c| {
             let water = if st.water[c] { 1.0 } else { 0.0 };
-            (-st.dcatch[c] / 10.0).exp() * (1.0 + 1.5 * water) * (1.0 + 2.0 * st.same_counts[(m, c)] + 0.5 * st.any_counts[c])
+            m::exp(-st.dcatch[c] / 10.0) * (1.0 + 1.5 * water) * (1.0 + 2.0 * st.same_counts[(m, c)] + 0.5 * st.any_counts[c])
                 + 1e-12
         })
         .collect();

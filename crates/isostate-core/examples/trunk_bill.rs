@@ -19,6 +19,7 @@
 //! hill, for a picture.
 #![allow(non_snake_case)]
 
+use isostate_globe::m;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 use std::time::Instant;
@@ -46,7 +47,7 @@ fn km_by_kind(st: &State) -> [f64; 3] {
         }
         let len: f64 = c.pts.windows(2).map(|p| {
             let (a, b) = (CourseBook::at(p[0]), CourseBook::at(p[1]));
-            ((b.0 - a.0) as f64).hypot((b.1 - a.1) as f64) * 2.0
+            m::hypot((b.0 - a.0) as f64, (b.1 - a.1) as f64) * 2.0
         }).sum();
         km[(c.kind as usize).min(2)] += len;
     }

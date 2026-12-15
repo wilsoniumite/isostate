@@ -30,6 +30,7 @@
 //! century is untouched by construction. Switched off, every function
 //! returns at once, nothing is drawn and `State::city` stays empty.
 
+use isostate_globe::m;
 use serde::{Deserialize, Serialize};
 
 use crate::facts::Kind;
@@ -144,7 +145,7 @@ pub fn year_scale(st: &mut State, P: &Params, year: i64) {
     let ramp = ((year - cp.from) as f64 / cp.ramp_years.max(1) as f64).min(1.0);
     let power = cp.power * ramp;
     st.city.scale = (0..st.T_max)
-        .map(|t| if st.town_active[t] { (st.urban_pop[t].max(1000.0) / cp.size.max(1.0)).powf(power) } else { 1.0 })
+        .map(|t| if st.town_active[t] { m::powf(st.urban_pop[t].max(1000.0) / cp.size.max(1.0), power) } else { 1.0 })
         .collect();
 }
 

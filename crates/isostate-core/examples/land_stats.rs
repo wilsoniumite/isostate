@@ -6,6 +6,7 @@
 //!
 //!     cargo run --release -p isostate-core --example land_stats -- [SEEDS, e.g. 1-12] [--set NAME=VALUE]...
 #![allow(non_snake_case)]
+use isostate_globe::m;
 use std::time::Instant;
 
 use isostate_core::landcells::make_world;
@@ -137,7 +138,7 @@ fn main() {
         let river_km: f64 = lf
             .rivers
             .iter()
-            .map(|r| (1..r.x.len()).map(|i| 2.0 * ((r.x[i] - r.x[i - 1]) as f64).hypot((r.y[i] - r.y[i - 1]) as f64)).sum::<f64>())
+            .map(|r| (1..r.x.len()).map(|i| 2.0 * m::hypot((r.x[i] - r.x[i - 1]) as f64, (r.y[i] - r.y[i - 1]) as f64)).sum::<f64>())
             .sum();
         let basin = lf.outlets.first().map_or(0.0, |o| o.area_km2 as f64) / (tn.land * 4.0);
         let sites: Vec<&str> = w.town_sites.iter().map(|&c| ["plain", "estuary", "confluence", "lake", "gap"][lf.site_kind[c] as usize]).collect();
@@ -159,7 +160,7 @@ fn main() {
             lf.lake.iter().filter(|&&l| l).count(),
             sites.join(" "),
         );
-        let node_km2 = (2.0 / lf.fine as f64).powi(2);
+        let node_km2 = m::powi(2.0 / lf.fine as f64, 2);
         let marsh = lf.wet.iter().filter(|&&v| v == WET_MARSH).count() as f64 * node_km2;
         let plain = lf.wet.iter().filter(|&&v| v == WET_PLAIN).count() as f64 * node_km2;
         let N = w.W * w.H;

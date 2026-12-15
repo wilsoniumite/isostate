@@ -25,6 +25,7 @@
 //! rungs the towns know of the machine's ladder (the same mean) and the
 //! ladder's length. Off, those two are 1 and 1 once the use is found.
 #![allow(non_snake_case)]
+use isostate_globe::m;
 use isostate_core::observer::annual;
 use isostate_core::*;
 
@@ -117,7 +118,7 @@ fn rows(r: &RunResult, seed: u64, from: i64) -> Vec<String> {
             (q, rungs, C.tasks.uses[w].rungs.len() as f64)
         } else {
             let f = st.tasks.found[w];
-            ((1.0 + C.tasks.uses[w].pace).powf((y - f) as f64).min(C.tasks.uses[w].cap), 1.0, 1.0)
+            (m::powf(1.0 + C.tasks.uses[w].pace, (y - f) as f64).min(C.tasks.uses[w].cap), 1.0, 1.0)
         };
         let bill = st.acct.years.iter().find(|a| a.year == y).map_or(f64::NAN, |a| a.wage_bill);
         // of the electricity made in the year, the share machines ran on (nothing without electricity)

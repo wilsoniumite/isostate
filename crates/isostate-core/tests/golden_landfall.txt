@@ -154,16 +154,18 @@
 # on 11 December (the arcs at Earth's yield, the 500 m wear's front, rivers
 # filling their drowned valleys, the ice-age sea's sawtooth), so every planet
 # and its played area are new and every hash moves
-# Taken: tasks::above_top: a use holding no part in its town (the pit's
-# haulage under tasks.rungs, office machines once office computing is cheaper)
-# no longer takes what a works or a land sector holds above the town's top,
-# the dearest use holding a part does; tasks::land_life: only found uses set a
-# land sector's plant life (the farms' plant wore at the combine's 12 years
-# before the combine was found). Both act only after 1900.
-1750-1900 economy  0x2c33f05cdde04a4e
-1750-1900 books    0x45f5c985dc26d704
-1750-1900 news     0x4fbcb4a99860bcf8
-1901-2050 economy  0xb0ecd5fe2258bfcb
-1901-2050 books    0x6a45f8cffb060715
-1901-2050 news     0x3f28c91b832961e2
-1901-2050 run.bin  0x95d4ab36fb90aa79
+# Taken: core-libm: every sine, exponential, logarithm and power in the core
+# is the pure-Rust libm's (isostate_globe::m), as the planet's already was, so
+# that the whole game is the same on Windows, Linux and the Mac; every result
+# moved in its last bits and the years carried that on. No rule changed.
+# Taken: after merging main (the pure-Rust libm in the core): tasks::above_top
+# gives what is held above a town's top to the dearest use holding a part
+# there, not one listed with a part of no width; tasks::land_life counts only
+# found uses. Both act only after 1900.
+1750-1900 economy  0xc16d49cae32bdc53
+1750-1900 books    0xe22fe337c93a0900
+1750-1900 news     0x9a42742efefdb08a
+1901-2050 economy  0xa67da912053259ad
+1901-2050 books    0x0c372fef3e8a22e1
+1901-2050 news     0xc12035b52e55e986
+1901-2050 run.bin  0xc8eae20dc254c98a

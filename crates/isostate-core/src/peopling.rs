@@ -13,6 +13,7 @@
 //! - `move_with_cells` replaces `people::resettle_new_towns`, every year, and what
 //!   the district was used to (its wage, the prices of its produce) goes with it.
 
+use isostate_globe::m;
 use serde::{Deserialize, Serialize};
 
 use crate::content::Content;
@@ -412,7 +413,7 @@ pub fn candidates(st: &State, C: &Content, P: &Params) -> Vec<Candidate> {
     for &i in &act {
         let (ty, tx) = ((st.town_node[i] / W) as f64, (st.town_node[i] % W) as f64);
         for c in 0..N {
-            ok[c] = ok[c] && ((c / W) as f64 - ty).hypot((c % W) as f64 - tx) > pp.found_spacing;
+            ok[c] = ok[c] && m::hypot((c / W) as f64 - ty, (c % W) as f64 - tx) > pp.found_spacing;
         }
     }
     // the busiest spots, a few cells apart, each settled on the best ground nearby
@@ -423,7 +424,7 @@ pub fn candidates(st: &State, C: &Content, P: &Params) -> Vec<Candidate> {
             break;
         }
         let (y, x) = ((c / W) as f64, (c % W) as f64);
-        if peaks.iter().all(|&p| ((p / W) as f64 - y).hypot((p % W) as f64 - x) > 5.0) {
+        if peaks.iter().all(|&p| m::hypot((p / W) as f64 - y, (p % W) as f64 - x) > 5.0) {
             peaks.push(c);
         }
     }
