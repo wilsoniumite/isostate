@@ -8,7 +8,6 @@
 //! edges are stored per cell in the order of `NEIGH8`, which is the column order
 //! scipy's CSR matrix uses.
 
-use isostate_globe::m;
 use crate::mat::Mat;
 use crate::world::{HILLS, LOWLAND, MOUNTAINS, NEIGH8, World};
 
@@ -222,10 +221,13 @@ pub fn neighbour(H: usize, W: usize, c: usize, k: usize) -> Option<usize> {
     if y >= 0 && y < H as isize && x >= 0 && x < W as isize { Some(y as usize * W + x as usize) } else { None }
 }
 
-/// Step length of direction k: 1 or sqrt(2), as `np.hypot(dy, dx)`.
+/// Step length of direction k: 1 or sqrt(2), as `np.hypot(dy, dx)`. Written
+/// out, since it is asked for a hundred million times in a run to 2050 (until
+/// 15 December 2026 by `m::hypot`, which gives these same two numbers to the
+/// bit: `tests/same_maths.rs` holds them).
 pub fn step_len(k: usize) -> f64 {
     let (dy, dx) = NEIGH8[k];
-    m::hypot(dy as f64, dx as f64)
+    if dy == 0 || dx == 0 { 1.0 } else { std::f64::consts::SQRT_2 }
 }
 
 /// Python: `build_graph(world, road, rail, port_mask)`, with the forest cover passed

@@ -70,3 +70,13 @@ fn the_test_sees_a_call() {
     assert!(calls("let a = m::exp(x) + m::powf(q, 1.5) + x.sqrt() + d.mul_add(2.0, 1.0);").is_empty());
     assert!(calls("    // x.ln() in a comment").is_empty());
 }
+
+/// Where a call was written out for speed (15 December 2026), it gives what
+/// `isostate_globe::m` gave, to the bit: a step's length of 1 or the root of 2.
+#[test]
+fn what_was_written_out_is_what_libm_gave() {
+    use isostate_globe::m;
+    for (k, &(dy, dx)) in isostate_core::world::NEIGH8.iter().enumerate() {
+        assert_eq!(isostate_core::transport::step_len(k).to_bits(), m::hypot(dy as f64, dx as f64).to_bits(), "step {k}");
+    }
+}
