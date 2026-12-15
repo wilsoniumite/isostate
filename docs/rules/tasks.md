@@ -1384,6 +1384,114 @@ town by town, none failed.
   area 21 runs 1.5 times as long (259 seconds against 174, and 243 against
   175 run again alone), the other seven 1.08.
 
+## Whole tasks
+
+A machine that takes the hauling takes with it some of the tending and judging
+that only served the hauling: when the face's coal rode out on a belt, the
+putters' minding and the deputies' watch over a face of hand-getters went too.
+The tasks rule as it stands cannot see that, since each class keeps its share
+of an hour whatever the other classes' machines hold, and so a pit can never
+come below its tending and judging however good its face machines get
+([pit-machines.md](../designs/pit-machines.md), "The ceiling-to-hands
+check"). The switch is `tasks.whole`, **off** by default and under the game's
+rules, read each month (it may be turned on in a game under way). Built on 15
+December 2026 as form A of that page's "Letting a whole task go to machines".
+
+**The form.** A `[[whole]]` line of `data/tasks.toml` names places (land
+sectors, "carting", or methods) and gives each class a `theta`. Where hauling
+machines hold a part `H` of a place's hauling, each other class's share of an
+hour of its work falls:
+
+```
+share_k  →  share_k × (1 − theta_k × H)
+```
+
+Hauling's own `theta` is always 0 (its tasks go one for one, as before) and so
+is presence's (no machine may take it). The part of each class left to hands is
+then `(1 − theta_k × H) × (1 − held_k)`, where `held_k` is what that class's own
+machines hold of what remains; every sum of the rule (hands an hour, the
+machines' part an hour, the year's work done by hand and by machine) reads the
+tasks freed as done by machine, so that an idle machine's freed tasks go back to
+hands as its own work does. It sits inside `tasks::hold` and
+`tasks::held_by_plant`, which the works, the land's sectors and the carters all
+go through, so it holds for every place the rule covers; only the collieries
+have a `theta` today, and every other place's is 0, not read.
+
+**The price.** Nothing is free: each hand freed is charged to the hauling
+machines at the machine units of the hauling task it served. The hauling
+machines an hour of work takes are multiplied by `1 + r`, with
+`r = Σ theta_k × share_k / share_haul` the hands freed for each hand of hauling
+taken, and their plant, run goods and minders with them. A hand freed so costs
+what the schedule says a hand of hauling costs there, so the town's target does
+not move and a machine is not taken up faster than its price allows: under the
+game's rules the collieries' hauling held is 0.548 in 2000 with the switch off
+and 0.548 with it on. Charging the freed tasks at their own class's worth was
+weighed and left: tending's mean over its schedule is 145 machine units a hand
+and judging's 3,746, which would make the face's machines a hundred times dearer
+than the work they do; the tasks that served hand-getting were not the hardest of
+their class.
+
+**The collieries' `theta`**, read in [pit-machines.md](../designs/pit-machines.md),
+"The pit after 1950, read": tend 0.81, judge 0.51, clerk 0, presence 0, the share
+of each class's hands a unit of coal that went from 1950 to 1973 over haul's own.
+They are upper bounds, since the pits' growth and the closures are in them too;
+half the judge's was measured beside them. They are carried whichever line the
+collieries read: the line they share with the woods under the game's rules (0.60,
+0.30, 0, 0.10, 0), their own under `tasks.rungs` (0.72, 0.19, 0.03, 0.04, 0.02).
+Off, nothing is read: the gate's sweep at 1900 is main's on both starts (1,284 and
+1,279 facts, none differs) and the game's golden hashes hold.
+
+### Measured (15 December 2026)
+
+The gate's eight areas, both starts, to 2050, with the switch off and on and with
+judging's `theta` halved (0.255, given as a copy of the file in `tasks.file`),
+under the game's rules and under the experimental rules (`--experimental`); 96
+runs of the sweep and 96 single runs of `examples/coal_hand.rs`, none failed:
+
+```bash
+isostate-core sweep --seeds gate --rules game --families 6 --start settled,landfall --end-year 2050 --standing [--experimental] --set tasks.whole=false,true --out DIR
+cargo run --profile work -p isostate-core --example coal_hand -- AREA OUT.csv --start START --set tasks.whole=true [--set tasks.file=HALF.toml]
+```
+
+Coal a colliery hand, each area over its own 1950 and the eight areas' geometric
+mean, against Britain's overall output a man-shift (Hansard): 1.87 in 1970 and 1.69
+to 2.04 in 1983 (hands a unit 0.49 to 0.59):
+
+| 1983 over 1950 | settled | landfall |
+|---|---|---|
+| the game's rules, off (main) | 0.86 | 0.73 |
+| on | 0.92 | 0.78 |
+| on, judging's `theta` halved | 0.91 | 0.79 |
+| the experimental rules, off | 0.84 | 0.71 |
+| on | 0.82 | 0.73 |
+| on, judging's `theta` halved | 0.80 | 0.70 |
+
+- **What the switch itself does.** The hands an hour of the collieries' work, the
+  tasks rule's own part, fall from 1950 to 1983 to 0.77 of 1950's on the settled
+  island and 0.73 at landfall with it on, against 0.85 and 0.84 off (the game's
+  rules); the hand check by hand gave 0.70. Under the experimental rules 0.86 and
+  0.82 against 0.89 and 0.86: the colliery's own line has less tending and judging
+  to free (0.19 and 0.04 against 0.30 and 0.10). By 2050 an hour takes 0.50 of
+  1900's hands (settled) with it on against 0.65 off.
+- **It does not bring coal a hand near Britain's.** Coal a hand stands still or
+  falls from 1950 in every arm: the deposit's wear, more hands on each lease and
+  coal's falling demand after 1950 outweigh the machines ("Coal a colliery hand,
+  traced", in the page). The switch lifts it by about a fifteenth.
+- **The island's own closures carry none of the gap.** Britain's pits fell from
+  about 900 in 1950 to 170 in 1983-84 and the survivors grew; the island's
+  collieries working are 0.88 to 1.02 of 1950's by 1983 in every arm, and each
+  raises less coal, not more.
+- **Halving judging's `theta`** moves little: judging is a tenth of the shared line
+  and a twenty-fifth of the colliery's.
+- The collieries' share of all hands in 1990 is 0.070 against 0.078 (the game's
+  rules, settled) and 0.071 against 0.078 at landfall; coal a head is a twelfth
+  higher; the chained real wage moves by a hundredth or two. The standing check is
+  12 of 12 inside on both starts under both rules; the written check loses one row
+  on the settled island (years with hunger after 1900: one area, three years) and
+  gains the same row at landfall; the colony's check is 12 of 24 off and on. No run
+  slumps that does not slump with the switch off. Processor time on over off: 1.00
+  settled and 0.89 at landfall.
+
 ## The numbers
 
 `TasksParams`, in `tasks.rs`: `enabled`, false by default and true under
@@ -1409,6 +1517,13 @@ content as the run begins (`tree::files`), left out of a run's `params.json`
 while empty, and fixed at the start (`params::Rule::AT_START`). A content with
 no table of tasks (one read from a file alone, `--content`) has nothing to lay
 it on, and the setting is then refused by its name.
+
+`tasks.whole` (since 15 December 2026), false by default and under `game()`:
+the whole tasks ("Whole tasks", above), read each month, left out of a run's
+`params.json` while off, and refused while `enabled` is off. Their `theta` are
+content: `[[whole]]` lines of `data/tasks.toml` (`TaskTable::whole_method`,
+`whole_sector` and `whole_carting`), a name the content lacks passed over, and
+a `theta` outside 0 to 1, or not 0 for hauling or a closed class, refused.
 
 The facts, at the sweep's marks and in 1890: `auto_haul_works_Y` (the share of the
 works' hauling done by machines in place, each class weighted by its work
