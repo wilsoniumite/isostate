@@ -54,10 +54,14 @@ pub enum Step {
     Transport,
     /// `rail::plan`.
     RailPlan,
+    /// Needs with an end (docs/rules/wants.md), inside the months: the room's
+    /// month, the owners' order and month's end, the households' and the
+    /// landlords' choice where the ends act, and the notes for the facts.
+    Wants,
 }
 
-const N: usize = 10;
-const NAMES: [&str; N] = ["months", "year's end", "yearly", "land use", "review", "entry", "update_productivity", "same_counts", "update_transport", "rail::plan"];
+const N: usize = 11;
+const NAMES: [&str; N] = ["months", "year's end", "yearly", "land use", "review", "entry", "update_productivity", "same_counts", "update_transport", "rail::plan", "wants"];
 
 /// Whether the turn is timed (read once from `ISOSTATE_TURN_TIMES`).
 pub fn on() -> bool {

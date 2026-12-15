@@ -121,7 +121,9 @@ year, a head and a year unless said:
   land, the lorries, the ways, the university and the houses' owners), in tonnes;
 - `wants_material_Y`: house material in tonnes: goods with a mass bought for shelter, and the building work
   bought for it at its builders' tonnes a unit;
-- `wants_food_Y`: food a head a month (grain's units); `wants_baskets_Y`: baskets a head;
+- `wants_food_Y`: the food need's quantity a head a month (grain's units), and `wants_food_all_Y`, all that the
+  goods that serve food served a head, whatever they were bought for (grain for home brewing among it: today's
+  `food_ratio` reads that); `wants_baskets_Y`: baskets a head;
 - `wants_building_made_Y`: building work made, units a head;
 - under room: `wants_room_hh_Y` and `wants_room_lords_Y` (m² a head), `wants_rent_share_Y` (households' room rent
   over their budget), `wants_rent_towns_Y` (the townsfolk's ground charge and room rent over their budget),

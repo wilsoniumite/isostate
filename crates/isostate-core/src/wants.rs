@@ -163,8 +163,9 @@ pub struct WantsYear {
     pub stone_builders: f64,
     pub stone_works: f64,
     pub stone_others: f64,
-    /// Food a head a month, summed over heads and months.
+    /// Food a head a month (the need's quantity, and all that served it), summed over heads and months.
     pub food: f64,
+    pub food_all: f64,
     /// Money the owners paid the builders.
     pub houses_paid: f64,
     /// The houses' value (m² standing at the price of a m² put up) and the
@@ -260,6 +261,8 @@ pub fn choose(pc: &[f64], unit: &Mat, gamma: &[f64], beta: &[f64], rich: Rich, E
             Rich::Rows(r) => crate::engel::les_rows(pc, unit, gamma, beta, r, E),
         };
     };
+    // (timed as the rule's part where the turn is timed: the system itself is not)
+    let _timed = crate::turn_times::timer(crate::turn_times::Step::Wants);
     let (T, S) = (unit.rows, unit.cols);
     let mut q = Mat::zeros(T, S);
     let mut sub = vec![0.0; T];
@@ -710,7 +713,10 @@ pub struct Seen<'a> {
     pub share: &'a Mat,
     pub fill: &'a Mat,
     pub lord_pop: &'a [f64],
+    /// The food need's quantity a head, and food served a head by every good
+    /// that serves it, whatever it was bought for (grain for home brewing among it).
     pub food: &'a [f64],
+    pub food_all: &'a [f64],
     pub prod_TG: &'a Mat,
     pub ledger: &'a crate::ledger::Ledger,
     pub fm: &'a [usize],
@@ -825,6 +831,7 @@ pub fn note_month(st: &mut State, C: &Content, P: &Params, s: &Seen) {
     let (mut country_rent, mut country_budget) = (0.0, 0.0);
     let (mut town_rent, mut town_budget, mut standing, mut let_room, mut renew_aim) = (0.0, 0.0, 0.0, 0.0, 0.0);
     let (mut food, mut value, mut rent_let, mut cost_wage, mut baskets) = (0.0, 0.0, 0.0, 0.0, 0.0);
+    let mut food_all = 0.0;
     for t in 0..T {
         let n = st.pop[t];
         if !st.town_active[t] || !(n > 0.0) {
@@ -832,6 +839,7 @@ pub fn note_month(st: &mut State, C: &Content, P: &Params, s: &Seen) {
         }
         pop += n;
         food += s.food[t] * n;
+        food_all += s.food_all[t] * n;
         let y = if s.subcost[t] > 0.0 { s.pc[t] / s.subcost[t] } else { 0.0 };
         baskets += y * n;
         budget_hh += s.budgets[t];
@@ -882,6 +890,7 @@ pub fn note_month(st: &mut State, C: &Content, P: &Params, s: &Seen) {
     y.stone_works += works_stone * stone_t;
     y.stone_others += stone_others * stone_t;
     y.food += food;
+    y.food_all += food_all;
     y.value += value;
     y.rent_let += rent_let;
     y.building_made += building_made;
@@ -927,6 +936,7 @@ pub fn facts(r: &RunResult) -> Vec<(String, Kind, f64)> {
         out.push((format!("wants_stone_others_{yr}"), Kind::Real, a_head_year(y.stone_others)));
         out.push((format!("wants_material_{yr}"), Kind::Real, a_head_year(y.material_t)));
         out.push((format!("wants_food_{yr}"), Kind::Real, ratio(y.food, y.pop)));
+        out.push((format!("wants_food_all_{yr}"), Kind::Real, ratio(y.food_all, y.pop)));
         out.push((format!("wants_baskets_{yr}"), Kind::Real, ratio(y.baskets, y.pop)));
         out.push((format!("wants_building_made_{yr}"), Kind::Real, a_head_year(y.building_made)));
         if !room {

@@ -502,7 +502,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     } else {
         Vec::new()
     };
-    let room_rent = crate::wants::room_month(st, C, P, &budgets, &urban_pay, &pc, &lord_budget, &lpc, &lord_pop, &full_sub);
+    let room_rent = crate::turn_times::time(crate::turn_times::Step::Wants, || crate::wants::room_month(st, C, P, &budgets, &urban_pay, &pc, &lord_budget, &lpc, &lord_pop, &full_sub));
     let goods_pc: Option<(Vec<f64>, Vec<f64>)> = room_rent.as_ref().map(|r| {
         let a = (0..T).map(|t| if st.pop[t] > 0.0 { pc[t] - r.hh[t] / st.pop[t].max(1.0) } else { 0.0 }).collect();
         let b = (0..T).map(|t| if lord_pop[t] > 0.0 { lpc[t] - r.lords[t] / lord_pop[t].max(1e-9) } else { 0.0 }).collect();
@@ -1097,7 +1097,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     }
     // wants (docs/rules/wants.md): the houses' owners order building work for
     // renewal, growth and repair, as far as their purse will pay
-    if let Some(line) = crate::wants::order(st, C, P, &subcost) {
+    if let Some(line) = crate::turn_times::time(crate::turn_times::Step::Wants, || crate::wants::order(st, C, P, &subcost)) {
         ledger.ask((Buyer::Houses, Trade::Plant), line);
     }
 
@@ -1462,7 +1462,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     // wants: the builders' work handed to the houses' owners and paid from the
     // purse; the room wears; what the purse need not keep goes to the owners as
     // house rent is paid (and is booked with it)
-    let house_rent = crate::wants::close_month(st, C, P, ledger.line((Buyer::Houses, Trade::Plant)), &mut merch, &mut sales_value);
+    let house_rent = crate::turn_times::time(crate::turn_times::Step::Wants, || crate::wants::close_month(st, C, P, ledger.line((Buyer::Houses, Trade::Plant)), &mut merch, &mut sales_value));
     if let Some(out) = &house_rent {
         if families::active(st) {
             let rest = families::take_urban_rents(st, out);
@@ -1827,10 +1827,14 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     // head in baskets added to the year's sum, read by nothing
     // wants (docs/rules/wants.md): the month noted for its facts (nothing unless watched)
     if crate::wants::watched(P) {
-        let food: Vec<f64> = (0..T).map(|t| serv_deliv[(t, 0)]).collect();
+        let _timed = crate::turn_times::timer(crate::turn_times::Step::Wants);
+        // the food need's quantity a head, and all that its goods served a head (grain for home brewing among it)
+        let fi_need = C.service_name.iter().position(|n| n == "food").unwrap_or(0);
+        let food: Vec<f64> = (0..T).map(|t| q_hh[(t, fi_need)]).collect();
+        let food_all: Vec<f64> = (0..T).map(|t| serv_deliv[(t, 0)]).collect();
         crate::wants::note_month(st, C, P, &crate::wants::Seen {
             budgets: &budgets, urban_pay: &urban_pay, pc: &pc, subcost: &subcost, q_hh: &q_hh, q_l: &q_l,
-            share: &share, fill: &ledger.fill, lord_pop: &lord_pop, food: &food, prod_TG: &prod_TG,
+            share: &share, fill: &ledger.fill, lord_pop: &lord_pop, food: &food, food_all: &food_all, prod_TG: &prod_TG,
             ledger: &ledger, fm: &fm, w: &w,
         });
     }
