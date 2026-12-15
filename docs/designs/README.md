@@ -137,7 +137,8 @@ partly. Each says at its head what it is for and where it stands.
   against open data). `matter-mended.md` is the round's overview: every switch
   on together read against history's rulers, each switch turned off in turn,
   the ten works and the bridge with every mend on, the defaults proposed, and
-  the faults that remain as pieces of their own.
+  the faults that remain as pieces of their own. `matter-energy-count.md`
+  counts matter's energy as history counts it: every fuel at its heating value.
 - `ground-look.md`: the ground's look across every biome, parked on
   14 December 2026 at Stella's word: a ground lab's four rules for painting the
   ground from a place's climate (on branch `night/ground-lab`), its pictures on

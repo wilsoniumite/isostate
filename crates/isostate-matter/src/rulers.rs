@@ -254,6 +254,19 @@ pub struct Measures {
     /// rents in), h/t
     pub coal_hours_row: f64,
     pub coal_hours_chain: f64,
+    /// energy as history counts it (`history::energy_as_history`, docs/designs/matter-energy-count.md), GJ a head: the primary
+    /// fuels drawn at their heating value, food and fodder at their heat, water and wind at their input, primary electricity;
+    /// and each carrier's share of it (coal, wood and peat, oil, gas, food, fodder, water, wind, primary electricity)
+    pub energy_hist_gj: f64,
+    pub hist: BTreeMap<&'static str, f64>,
+    /// the primary fuels drawn and the fuel burnt (`history::fuel_by_source`), at their heating value, GJ a head, and each
+    /// source's share of each (coal, wood and peat, oil, gas; burnt also hydrogen and other fuel)
+    pub fuel_drawn_gj: f64,
+    pub drawn: BTreeMap<&'static str, f64>,
+    pub fuel_burnt_gj: f64,
+    pub burnt: BTreeMap<&'static str, f64>,
+    /// the horses' hay, kg a head (in the fodder at its heat)
+    pub hay_kg: f64,
 }
 
 impl Measures {
@@ -262,6 +275,10 @@ impl Measures {
         let e = |k: &str| self.energy.get(k).copied().unwrap_or(0.0);
         let fuels = e("coal") + e("wood and peat") + e("oil") + e("gas");
         let of_fuels = |k: &str| if fuels > 0.0 { e(k) / fuels } else { f64::NAN };
+        let share = |m: &BTreeMap<&'static str, f64>, k: &str| if m.is_empty() { f64::NAN } else { m.get(k).copied().unwrap_or(0.0) };
+        let h = |k: &str| share(&self.hist, k);
+        let dr = |k: &str| share(&self.drawn, k);
+        let bu = |k: &str| share(&self.burnt, k);
         Some(match name {
             "steel_kg" => self.steel_kg,
             "iron_steel_kg" => self.steel_kg + self.iron_kg,
@@ -278,14 +295,45 @@ impl Measures {
             "oil_share_of_fuels" => of_fuels("oil"),
             "coal_hours_row" => self.coal_hours_row,
             "coal_hours_chain" => self.coal_hours_chain,
+            "energy_hist_gj" => self.energy_hist_gj,
+            "coal_share_hist" => h("coal"),
+            "wood_share_hist" => h("wood and peat"),
+            "oil_share_hist" => h("oil"),
+            "gas_share_hist" => h("gas"),
+            "food_share_hist" => h("food"),
+            "fodder_share_hist" => h("fodder"),
+            "muscle_share_hist" => h("food") + h("fodder"),
+            "water_share_hist" => h("water"),
+            "wind_share_hist" => h("wind"),
+            "elec_share_hist" => h("primary electricity"),
+            "fuel_drawn_gj" => self.fuel_drawn_gj,
+            "coal_share_of_drawn" => dr("coal"),
+            "wood_share_of_drawn" => dr("wood and peat"),
+            "oil_share_of_drawn" => dr("oil"),
+            "gas_share_of_drawn" => dr("gas"),
+            "fuel_burnt_gj" => self.fuel_burnt_gj,
+            "coal_share_of_burnt" => bu("coal"),
+            "wood_share_of_burnt" => bu("wood and peat"),
+            "oil_share_of_burnt" => bu("oil"),
+            "gas_share_of_burnt" => bu("gas"),
+            "hay_kg" => self.hay_kg,
             _ => return None,
         })
     }
 }
 
 /// The measures every ruler can name, for the tests.
-pub const MEASURES: [&str; 15] = ["steel_kg", "iron_steel_kg", "copper_kg", "aluminium_kg", "charcoal_iron_share", "iron_hull_share", "energy_gj",
-    "coal_share", "oil_share", "muscle_share", "coal_share_of_fuels", "wood_share_of_fuels", "oil_share_of_fuels", "coal_hours_row", "coal_hours_chain"];
+pub const MEASURES: [&str; 37] = ["steel_kg", "iron_steel_kg", "copper_kg", "aluminium_kg", "charcoal_iron_share", "iron_hull_share", "energy_gj",
+    "coal_share", "oil_share", "muscle_share", "coal_share_of_fuels", "wood_share_of_fuels", "oil_share_of_fuels", "coal_hours_row", "coal_hours_chain",
+    "energy_hist_gj", "coal_share_hist", "wood_share_hist", "oil_share_hist", "gas_share_hist", "food_share_hist", "fodder_share_hist", "muscle_share_hist",
+    "water_share_hist", "wind_share_hist", "elec_share_hist", "fuel_drawn_gj", "coal_share_of_drawn", "wood_share_of_drawn", "oil_share_of_drawn",
+    "gas_share_of_drawn", "fuel_burnt_gj", "coal_share_of_burnt", "wood_share_of_burnt", "oil_share_of_burnt", "gas_share_of_burnt", "hay_kg"];
+
+/// The shares of a map of MJ by key: each over the map's total (empty where the total is nothing).
+fn shares_of(m: &BTreeMap<&'static str, f64>) -> BTreeMap<&'static str, f64> {
+    let t: f64 = m.values().sum();
+    if t > 0.0 { m.iter().map(|(k, v)| (*k, v / t)).collect() } else { BTreeMap::new() }
+}
 
 /// Matter's good for coal: bituminous coal as mined, the ore the bridge's `counterpart` reads through
 /// `shallow_typical` (the shallowest typical ore of the bituminous coal field).
@@ -322,6 +370,7 @@ pub fn measures(e: &Setup, v: &Solve) -> Measures {
     let en = history::energy_by_source(m, &v.p, &v.x);
     let tot: f64 = en.values().sum();
     let (coal_row, coal_chain) = coal_good(e).map(|c| hours_a_tonne(m, &v.p, c)).unwrap_or((f64::NAN, f64::NAN));
+    let hc = history::energy_as_history(m, &e.d, &v.p, &v.x);
     Measures {
         year: v.year,
         steel_kg: steel / n,
@@ -334,6 +383,13 @@ pub fn measures(e: &Setup, v: &Solve) -> Measures {
         energy: en.iter().map(|(k, x)| (*k, x / tot.max(1e-300))).collect(),
         coal_hours_row: coal_row,
         coal_hours_chain: coal_chain,
+        energy_hist_gj: hc.total() / n / 1000.0,
+        hist: shares_of(&hc.parts),
+        fuel_drawn_gj: hc.fuel.drawn_total() / n / 1000.0,
+        drawn: shares_of(&hc.fuel.drawn),
+        fuel_burnt_gj: hc.fuel.burnt_total() / n / 1000.0,
+        burnt: shares_of(&hc.fuel.burnt),
+        hay_kg: hc.hay_kg / n,
     }
 }
 
