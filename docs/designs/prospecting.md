@@ -1,7 +1,7 @@
 # Prospecting and charting: how the island comes to know its ground
 
 Written on 15 December 2026, before any code. Its stage S0, a measure only, was built the same day ("S0 measured",
-below). No island has moved.
+below), and so was S1, the hand-over, which no rule reads ("S1 built"). No island has moved.
 
 **The question.** On 26 November Stella asked whether the game has deposit discovery, prospecting and charting. She
 also wanted "a new island which starts with a single town in one corner, which only has mapped it's surrounding area,
@@ -914,6 +914,49 @@ is a large lever once S3 has run. And on planets 3 and 7 the outcrop rule leaves
 - **Measures:** both hashes to the bit; `world.coal` and `world.ore` unchanged to the bit; the handed-over shares
   equal S0's.
 - **Refutes:** any hash moves.
+
+**S1 built, 15 December 2026.** Nothing moved: both golden hashes held to the bit, and `World::coal` and
+`World::ore` are the same to the bit on planets 1 to 8, the gate's other five and test islands 1 to 8 (the example
+below with `--hash`, built before and after).
+
+*What is handed over.* The globe reads each planet cell's column once, as before, and now also gives, for each of
+the nine riches, the depth below the ground to the top of the first layer holding it within reach, and whether it
+shows: that layer is the one at the worn rock surface and the loose cover over it is 5 m or less
+(`isostate_globe::flat::SHOW_M`, the "few metres" above, which S0 found harmless). Each node then keeps two numbers
+a kind (`Flat::top_m`, `Flat::shown`):
+- **its depth to the top**: the least over its sixteen points that hold any, so where under the node the deposit
+  begins;
+- **what shows**: the part of its riches read at points that show, so the share concealed keeps the points' detail.
+
+The core's `Area` carries these for coal and iron, so its format (`globeland::FORMAT`) is 3. That is in a kept
+planet's name, so every kept planet is made again, in about three minutes each on the shared machine. The ground is
+the same, so a save of 0.5.0 still stands on its own planet.
+
+*What the world keeps.* `prospect::Deposits`, in the land's `Landform::deposits`, holds for coal and ore over the
+fine grid: each node's **grade**, its own field on its square's scale (the square's field is the mean of its dry
+nodes' grades, floored and capped as before), its **depth to the top**, and the **share that shows**. A node
+**holds** workable deposit where its grade passes the floor, 0.18 for coal and 0.15 for ore; it **shows** where any
+of it shows. Each square's nodes give masks of both. It is not recorded or saved, since the world is made again from
+its seed. The wild ring, the sea and the lakes hold none. On the test island the coal comes from its seam, as
+summed into the square. Its ore has no depth in its rule, so a body in the old rocks lies at the surface, and
+ironstone lies with its coal.
+
+*What it measures.* The example reads the world as a game builds it:
+
+    cargo run --profile work -p isostate-core --example prospect_handed -- 1-8 --island 1-8 --pictures DIR
+    cargo run --profile work -p isostate-core --example prospect_handed -- gate --island none
+
+- **The concealed shares are S0's to the rounding.** For coal and ore, on all thirteen planets, the share concealed
+  at 5 m reads as S0's table does. Coal ranges from 23 per cent (planet 39) to 92 (planet 7); ore from 14 (planet
+  2) to 71 (planet 11). The world's own weights and S0's agree to 0.1 of a point everywhere.
+- **Every square's field is its nodes' mean,** to 6e-8, on every land.
+- **The bodies are S0's** to two or three in a hundred: planet 1 has 131 bodies of coal, planet 7 has 14 (the
+  largest 778 km² against S0's 784).
+- **By depth to the top, the shares are not S0's.** They are by node, at its shallowest point, where S0's are by
+  point. So they lean shallow: planet 1's coal reads 72 / 9 / 19 per cent at 0-50 / 50-150 / 150-300 m against
+  S0's 68 / 9 / 23, and planet 7's 31 / 52 / 17 against 26 / 52 / 22. The rules to come read a node's depth, so
+  this is the measure they will see.
+- **The test islands hide 0 to 16 per cent** of their coal, as in S0.
 
 **S2. The mask, charting and the hidden brush.** It is off in the game until S3, and on as an arm.
 - **What:**
