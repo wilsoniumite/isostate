@@ -39,6 +39,8 @@ pub const HELP_SANDBOX: &str = "Choose a tool under the clock and set its option
 pub const HELP_RUN_ON: &str = "Run on plays 1, 10 or 25 years and stops in January. Taking back an edit also undoes the time since it.";
 pub const HELP_RENAME: &str = "Click a town or family name to rename it.";
 pub const HELP_FOOT: &str = "H opens or closes this card. Esc puts a tool down, or closes a card or the inspection. A panel closes with its number. With nothing open, Esc opens help.";
+/// The foot of a game with no tools (the family game's).
+pub const HELP_FOOT_NO_TOOLS: &str = "H opens or closes this card. Esc closes a card or the inspection. A panel closes with its number. With nothing open, Esc opens help.";
 
 /// prices: warm for dearer than 1750, cool for cheaper; neither is good or bad
 pub const DEARER: Color = Color::srgb(0.80, 0.47, 0.22);
@@ -944,7 +946,7 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
                     small_button(row, f, "Quit", QuitGame);
                     small_button(row, f, "Close", CloseHelp);
                 });
-                c.spawn(text(f, HELP_FOOT, 13.0, MUTED));
+                c.spawn(text(f, if sandbox { HELP_FOOT } else { HELP_FOOT_NO_TOOLS }, 13.0, MUTED));
             });
         });
 
@@ -2469,7 +2471,7 @@ mod tests {
     /// most, none of the words kept out.
     #[test]
     fn the_help_cards_lines_keep_to_twelve_words() {
-        for text in [HELP_SANDBOX, HELP_RUN_ON, HELP_RENAME, HELP_FOOT] {
+        for text in [HELP_SANDBOX, HELP_RUN_ON, HELP_RENAME, HELP_FOOT, HELP_FOOT_NO_TOOLS] {
             assert_eq!(crate::words::kept_out_in(text), Vec::<&str>::new(), "{text}");
             for sentence in crate::words::sentences(text) {
                 assert!(sentence.split_whitespace().count() <= 12, "{sentence}");
