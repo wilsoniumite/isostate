@@ -2,11 +2,31 @@
 
 What changed for a player in each marked version, the newest first. The game shows the newest version's part at the head of its What's new card (H, then What's new), and the version's page on GitHub begins with it (docs/RELEASING.md). Each point is a bold lead and a few short sentences, in the interface's own words (docs/designs/words.md). The account of the work day by day is [DEVLOG.md](DEVLOG.md), which the same card lists below.
 
-## 0.4.2
+## 0.5.0
+
+**Lowland.** The land has coastal plains, deltas and valleys filled by their rivers. High ranges are fewer and lower, with less snow. Experimental rules no longer change the planet.
+
+**One planet on every system.** A planet's number makes the same world on Windows and Linux, to the last digit. Every planet is new ground, with new first towns. A game on it can still differ a little between machines.
+
+**A new region on planet 7.** The first game's region is now a dry plain at 21° N. Two thirds of its land is arid, and industry comes slowly.
+
+**Follow a train.** Click a train, an animal, a boat or a cart to follow it. The view holds it in the middle as it goes. A right click lets go.
+
+**Tab hides the windows.** Tab hides every window, label and bar, to look at the land. Tab again brings them back.
+
+**Woods from afar.** Far off, a wood takes the colour of its own trees in their season. The far ground matches the near.
+
+**The start page.** Begin with no planet chosen asks which planet to play. The page opens at the size it was left.
 
 **The globe.** Planet settings has On the globe, in the page's own window. Turn the whole planet, play its past, and click a region. Choose this region puts it on the page.
 
-**Lowland.** The land has coastal plains, deltas and valleys filled by their rivers. Every planet is new ground. Old saves play on the land they began on. Experimental rules no longer change the planet.
+**The showcase.** Woods have a floor under their trees. Flowers come out in drifts by season and rain. The year turns by the day, with no monthly steps.
+
+**Frame times.** Started with --measure, the game times its frames on your machine. It writes the times to the notes folder.
+
+**Saves from 0.4.** A game saved by 0.3 or 0.4 goes on, on its planet made anew. Its towns, their names and its years come out differently. The first time, it waits about a minute while the planet is made. Begin a new game to play on the lowland.
+
+## 0.4.2
 
 **Sea lanes.** The Traffic view draws shipping as ships sail it. Lanes run port to port in smooth courses, clear of the shore. The busiest are the widest. A landing is a short spur off its shore.
 
