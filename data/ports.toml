@@ -1,0 +1,116 @@
+# The berths of a coast (docs/rules/ports.md), read under `ports.enabled`: what loading or landing a ton
+# costs at each kind of berth, by year, what a berth costs to build, and the largest ship it takes. Every
+# number was written down before any island was played under the switch, and none is read off the game's
+# own islands. The years are a ruler for reading a run, never a target to fit it to.
+#
+# A berth's charge a ton is two parts, each in pence of 1830 a ton, which the cost graph reads beside the
+# road wagon's 7.5d a ton-mile of 1830 (`transport::Carry::sourced`; a penny a ton is 0.0322 of the graph's
+# units):
+#
+# - `handling`: putting the load aboard or taking it off, with the berth's dues. In 1830 at a harbour it is
+#   A's port fee, 22.9d (Alvarez-Palau, Bogart, Satchell and Shaw-Taylor, "Transport and urban growth in
+#   the First Industrial Revolution", 2024, table 1, read directly for docs/rules/modes.md); at a landing
+#   the Tyne's keels, 24.1d (House of Lords committee on the coal trade, March 1830, read directly for
+#   docs/rules/modes.md, "Landings"). The graph's units are a carter's work, which the lorry later cheapens
+#   by the labour it saves (`lorry::road_mult`), so a later year's handling is written as the 1830 figure
+#   times the share of 1830's hand-hours a ton that the year's gear still takes: the same unit.
+# - `time`: the ship's days at the berth, waiting for tide and weather and lying while it is worked, times
+#   what a day of the ship costs a ton of its burden. A ship of 66 tons in 1830 is taken to cost 2.7d a ton
+#   of burden a day (four hands at 2s 6d a day with their victuals, and the hull's interest, wear and
+#   insurance, about £90 a year on £600: from memory, no source read), a larger one less a ton as
+#   (tons / 66) to the power -0.4 (crew and hull grow more slowly than the hold: from memory), and a ship
+#   driven by steam or oil twice that a ton from 1870 (a dearer hull; John Bowes of 1852 cost about ten
+#   times a sailing brig and carried two or three brigs' loads, read through a summary of Tyne Built
+#   Ships). The products are worked out in each row's comment, so that the code multiplies nothing.
+#
+# Between two rows of a berth the year's figures are read straight between them; before its first row
+# and after its last they stay as that row has them. A berth is built only from its first row's year.
+#
+# Marked on each row: "read" for a source read directly, "summary" for one read through a page that
+# summarises it (named), "memory" for a number from memory with no source opened. Candidates named in the
+# brief and not opened: Armstrong and Bagwell on coastal shipping; Ville, English Shipowning; Skempton's
+# register; Jackson, The History and Archaeology of Ports; Harley 1988 on freight rates.
+
+# The coasting ships the world built, which the island buys: a ruler beside the berths' `ship` column,
+# never read by the code.
+ships = [
+    { year = 1800, tons = 113, note = "summary: the average ship registered in Great Britain and Ireland in 1800, all trades (a search summary of the registers' totals)" },
+    { year = 1841, tons = 66, note = "read: Sussex's beach ports' ships, against 100 at the improved harbours (Farrant, 'The seaborne trade of Sussex, 1720-1845', Sussex Archaeological Collections 114, 1976, as docs/rules/modes.md reads it)" },
+    { year = 1852, tons = 650, note = "summary: John Bowes, the first screw collier, 630 to 650 tons of coal, unloaded at London in 18 hours (Grace's Guide and Tyne Built Ships, as a search summarised them)" },
+    { year = 1900, tons = 500, note = "memory: a steam coaster of 300 to 1,000 tons gross" },
+    { year = 1950, tons = 1000, note = "memory: a motor coaster of 500 to 1,500 tons deadweight" },
+    { year = 2000, tons = 4000, note = "memory: a short-sea ship or a feeder of 3,000 to 5,000 tons deadweight" },
+]
+
+# A shore with no work: boats carry the load to a ship lying off, or a small ship takes the ground at low
+# water and is worked over the side into carts. It takes only small craft, and its gear never changes.
+[[berth]]
+name = "landing"
+from = 1600
+hand_months = 0.0
+months = 0.0
+source = "the Tyne's keels, 24.1d a ton with the custom house's charges, 1829 (read, docs/rules/modes.md); a third of Rye's coal landed on the open beach at Hastings in 1830 and its ships stayed small (read, Farrant 1976)"
+rows = [
+    # 3 days for tide and weather (memory) at 2.70d: 8.1d
+    { year = 1750, ship = 80, handling = 24.1, time = 8.1, note = "handling read; time memory; the ship Farrant's 66 tons, with room (read)" },
+]
+
+# A quay or pier in a harbour that dries at low water: ships lie alongside and are worked over it, but
+# wait for the tide to float in and out.
+[[berth]]
+name = "quay"
+from = 1600
+# £10,000 for a small harbour's stone pier of the later 18th century (memory: Smeaton's piers at St Ives,
+# 1767-70, and Aberdeen, 1775-81, of which a search summary gave £16,000 for the second), at 1s 6d a day
+# for 22 days, £1 13s a month: 6,060 hand-months
+hand_months = 6060.0
+months = 36.0
+source = "St Ives's pier built 1767 to 1770 (summary: cornwalls.co.uk and Historic England's list entry, as a search summarised them); its cost from memory"
+rows = [
+    # 2 days for the tide (memory) at 100 tons, 2.29d: 4.6d
+    { year = 1750, ship = 150, handling = 22.9, time = 4.6, note = "handling read (A's port fee, 1830); time memory; ship memory" },
+    { year = 1850, ship = 150, handling = 22.9, time = 4.6, note = "read: the same, worked by hand" },
+    # steam and hydraulic cranes take 0.6 of 1830's hand-hours (memory); 1.5 days at 300 tons by steam, 2 x 1.47d: 4.4d
+    { year = 1900, ship = 400, handling = 13.7, time = 4.4, note = "memory" },
+    # mobile cranes and slings, 0.4 (memory); a day at 500 tons, 2 x 1.20d: 2.4d
+    { year = 1950, ship = 800, handling = 9.2, time = 2.4, note = "memory" },
+]
+
+# A wet dock, or a quay in deep water: ships lie afloat at every state of the tide, larger ships come in,
+# and from the middle of the 19th century the gear is a machine's.
+[[berth]]
+name = "dock"
+from = 1778
+# Hull's first dock, the first of a statutory dock company, built from 19 October 1775 to 22 September
+# 1778 for £64,588 (summary: the Hull History Centre's page as a search summarised it), at 1s 6d a day for
+# 22 days, £1 13s a month: 39,140 hand-months
+hand_months = 39140.0
+months = 36.0
+source = "Hull's Old Dock, 1775 to 1778, £64,588 (summary: Hull History Centre); the wage memory"
+rows = [
+    # worked by hand as at a harbour (A's fee); 2 days at 300 tons, 1.47d: 2.9d
+    { year = 1800, ship = 400, handling = 22.9, time = 2.9, note = "handling read; time memory" },
+    # the first hydraulic cranes (Newcastle, 1846) and coal drops, 0.8 (memory); 1.5 days at 500 tons, half steam, 1.5 x 1.20 x 1.5: 2.7d
+    { year = 1850, ship = 700, handling = 18.3, time = 2.7, note = "memory; John Bowes unloaded 650 tons in 18 hours at London, 1852 (summary)" },
+    # hydraulic and steam cranes throughout, 0.4 (memory); a day at 1,500 tons by steam, 2 x 0.78d: 1.6d
+    { year = 1900, ship = 2000, handling = 9.2, time = 1.6, note = "memory" },
+    # break-bulk at its last: $5.83 a ton to load an ordinary ship in 1956 (read through summaries of Levinson, The Box, 2006), at a
+    # docker's $2.50 an hour (memory) 2.3 hand-hours, against 1830's 22.9d at 3d an hour, 7.6: 0.31; a day at 3,000 tons, 2 x 0.59d: 1.2d
+    { year = 1956, ship = 5000, handling = 7.1, time = 1.2, note = "handling summary (Levinson) and memory (the wages); time memory" },
+    { year = 2000, ship = 5000, handling = 6.9, time = 1.0, note = "memory: break-bulk hardly changed after the box came" },
+]
+
+# A deep-water berth for boxes and bulk, with its own cranes: a ship is turned round in hours.
+[[berth]]
+name = "terminal"
+from = 1966
+# a berth with one container crane, about £2.5 million in 1967 (memory: Felixstowe's first container berth
+# opened that year), at a labourer's £15 a week, £65 a month: 38,460 hand-months
+hand_months = 38460.0
+months = 24.0
+source = "the Ideal-X loaded at 15.8 cents a ton against $5.83 for break-bulk, 1956 (summary: Works That Work and others on Levinson, The Box); a terminal's handling charge about $150 a box of 12 tons around 2000 (memory)"
+rows = [
+    # $150 a box of 12 tons at $25 an hour (memory) is 0.5 hand-hours a ton, 0.05 of 1830's: 1.15d (loading alone, Levinson's 15.8 cents, would be 0.008);
+    # half a day at 5,000 tons, 2 x 0.48d: 0.5d
+    { year = 1966, ship = 10000, handling = 1.15, time = 0.5, note = "memory, beside Levinson's loading cost (summary)" },
+]

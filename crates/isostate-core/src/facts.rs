@@ -1433,6 +1433,10 @@ pub fn stylised_facts(r: &RunResult, g: &Gathered, seconds: f64) -> Facts {
     for (name, kind, v) in crate::traffic::facts(r) {
         b.num(name, kind, v);
     }
+    // ports (docs/rules/ports.md): berths built and the weight through the busiest, at the marks
+    for (name, kind, v) in crate::ports::facts(r) {
+        b.num(name, kind, v);
+    }
     // highways (docs/rules/highways.md): trunk roads, bypasses, through traffic and the treasury's works
     for (name, kind, v) in crate::highways::facts(r) {
         b.num(name, kind, v);

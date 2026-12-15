@@ -594,6 +594,8 @@ mod tests {
             "frontier: frontier.enabled On Off",
             "immigration: immigration.enabled On Off",
             "abroad: abroad.ideas On Off",
+            // (since 15 December 2026)
+            "ports: ports.enabled On Off",
         ];
         let said = switches_offered(&default_params());
         eprintln!("{said:#?}");
