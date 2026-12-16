@@ -264,7 +264,12 @@ pub fn asked(argv: &[String]) -> Result<Option<PathBuf>, String> {
 /// a line of its own: what `tools/release.py` packs. A planet whose file is
 /// there already and reads whole is left. Nothing is read from the planets
 /// kept beside the saved games, which an older build of the same version may
-/// have made by another rule.
+/// have made by another rule. A planet's file in `dir` that is none of these
+/// (made by other code, or of a planet no longer carried) is removed once
+/// they are made (`clear_others`), so that a folder kept from build to build,
+/// as the one beside Lexi's program is (Lexi, 16 December 2026: "Yeah, have
+/// [Local Claude] make them each time"; CONTRIBUTING.md), holds this
+/// program's planets and no more.
 pub fn carry(dir: &Path) -> Result<(), String> {
     std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     // (two regions of one planet share its views: each file is named once)
@@ -300,7 +305,21 @@ pub fn carry(dir: &Path) -> Result<(), String> {
             }
         }
     }
+    let gone = clear_others(dir, &named);
+    if gone > 0 {
+        eprintln!("{gone} planet files of other code or of planets no longer carried removed");
+    }
     Ok(())
+}
+
+/// Remove each planet's file in `dir` (`planet-*.bin` and `planet-*.views`)
+/// whose name is not in `keep`, and nothing else; how many went.
+fn clear_others(dir: &Path, keep: &std::collections::BTreeSet<String>) -> usize {
+    let Ok(list) = std::fs::read_dir(dir) else { return 0 };
+    list.filter_map(|e| e.ok())
+        .filter(|e| e.file_name().to_str().is_some_and(|f| f.starts_with("planet-") && (f.ends_with(".bin") || f.ends_with(".views")) && !keep.contains(f)))
+        .filter(|e| std::fs::remove_file(e.path()).is_ok())
+        .count()
 }
 
 #[cfg(test)]
@@ -334,6 +353,25 @@ mod tests {
         std::fs::create_dir_all(contents.join("MacOS")).unwrap();
         std::fs::create_dir_all(contents.join("Resources").join("planets")).unwrap();
         assert_eq!(folder_from(&contents.join("MacOS")), Some(contents.join("Resources").join("planets")));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A folder of carried planets kept from build to build loses the planets
+    /// of other code and of planets no longer carried, and nothing else.
+    #[test]
+    fn a_kept_folder_holds_this_programs_planets_alone() {
+        let dir = std::env::temp_dir().join(format!("isostate-carried-clear-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let files = ["planet-7-aaaa.bin", "planet-7-aaaa.views", "planet-7-bbbb.bin", "planet-7-bbbb.views", "planet-3-cccc-dddd.bin", "notes.txt", "planet-7-aaaa.making"];
+        for f in files {
+            std::fs::write(dir.join(f), b"x").unwrap();
+        }
+        let keep: std::collections::BTreeSet<String> = ["planet-7-aaaa.bin", "planet-7-aaaa.views"].map(String::from).into();
+        assert_eq!(clear_others(&dir, &keep), 3);
+        let mut left: Vec<String> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
+        left.sort();
+        assert_eq!(left, ["notes.txt", "planet-7-aaaa.bin", "planet-7-aaaa.making", "planet-7-aaaa.views"]);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
