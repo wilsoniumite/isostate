@@ -2,6 +2,50 @@
 
 Part of the [backlog](../BACKLOG.md). Where Stella writes to Lexi and her Claude: her words as she wrote them, newest first, and under them where each thing stands in the game today. Lexi's own notes are on [her page](from-lexi.md). A Claude working for Lexi reads this at the start of a session ([CONTRIBUTING.md](../../CONTRIBUTING.md), "A session on your branch"). Nothing here has to be built in the order it is written: Lexi picks.
 
+## 15 December 2026: goods, for when there are 300 of them
+
+Stella, on the goods to come and on who builds their interface. Her words are in quotation marks, as she wrote
+them; the rest is Claude's.
+
+"As for the goods, I love the idea of 300 goods, it will mean rethinking quite a bit of the UI, but that is the
+direction I want to go."
+
+Of the idea that the interface shows groups of goods and their chains rather than a list of 300: "Even thoug it
+is lexis to weigh in on, that does not stop us from working on it at all. Your idea sounds good, and i would be
+sad to see it not in because you are leaving it to lexi"
+
+*What is being built.* Claude builds it on main, in pieces, each landing with pictures. Every good belongs to
+one goods group by what it is (Iron and steel, Clay wares, Coal and charcoal), and the groups sit in nine
+sections (Farm goods, Wood and paper, Textiles, Stone and clay, Metals, Fuel and power, Chemicals, Made goods,
+Services). The first three pieces:
+
+1. The Markets panel's Goods half lists groups, each with its price change over ten years, its output and its
+   unmet demand. A group opens to its goods.
+2. A card for each goods group: its inputs and its buyers one step each way, where its value went, and where it
+   is made. Clicking a neighbour walks along the chain.
+3. The Making chart coloured by group, with a key that lists every group and a foot that says what was left
+   out.
+
+Later: the region's making, the map views by group, the news by group, and a Needs half.
+
+*Where you come in.* Weigh in on the pictures at each landing: what reads badly, and what you would lay out
+another way. A variant of your own on contrib/lexperimental is welcome, and it will be looked at beside ours.
+Nothing waits for you, and nothing of yours waits for this.
+
+*Files.* These pieces work in the viewer's `ui.rs` (the Markets panel), `town_flow.rs` (Making), `live.rs`,
+`replay.rs`, `words.rs`, `tips.rs` and `firm_card.rs`, two labels in `overlay.rs`, and a new file for the card;
+in `data/content.toml` (the groups and sections) and `data/words.toml` (new terms); and in the core's new
+`goods_groups.rs`, `making.rs`, `inspect.rs` and `record.rs`. If you start work in any of these, say so here
+or on your page, so that both sides merge cleanly.
+
+*Words.* Goods are in a goods group, never a family: family stays the great families. The map views Markets
+and Made here are now Market areas and Output, so the Markets panel's name has one meaning. The good Services
+sits in the goods group Shops and offices; the good keeps its own label for now, since renaming it moves the news.
+
+*Where your notes meet it.* Your notes 18 and 33 (the map view following what you change) meet this work at
+the map views' piece, after the first three. That piece is open to your ideas before it is briefed. Your note
+49 (more shown by hovering) runs through all of it: every number has a tooltip with its parts.
+
 ## 14 December 2026: the look
 
 Stella, after looking at the latest work on the scenery. Her words are in quotation marks, as she wrote them; the rest is Claude's.

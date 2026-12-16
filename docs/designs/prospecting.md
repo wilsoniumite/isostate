@@ -1,6 +1,7 @@
 # Prospecting and charting: how the island comes to know its ground
 
-Written on 15 December 2026, before any code. Nothing has been built from it yet, and no island has moved.
+Written on 15 December 2026, before any code. Its stage S0, a measure only, was built the same day ("S0 measured",
+below), and so was S1, the hand-over, which no rule reads ("S1 built"). No island has moved.
 
 **The question.** On 26 November Stella asked whether the game has deposit discovery, prospecting and charting. She
 also wanted "a new island which starts with a single town in one corner, which only has mapped it's surrounding area,
@@ -800,12 +801,162 @@ both starts. A refutation stops the stage and is reported. It does not lead to t
   - Concealed under 0.05, but much at 300 to 1,200 m: S6 comes before S3.
   - One blob a kind per island: there are no lumps to find. Back to the globe's noise scales before S3.
 
+**S0 measured, 15 December 2026.** The example `prospect_hidden` reads it:
+
+    cargo run --profile work -p isostate-core --example prospect_hidden -- 1-8 --island 1-8 --pictures DIR
+    cargo run --profile work -p isostate-core --example prospect_hidden -- gate --skip 1-8 --island none
+
+The second line reads the gate's planets that the first does not hold. Each planet is made and worn afresh, because the
+kept areas hold only the riches within 300 m and not the columns under them. That takes about a minute a planet on a
+quiet machine, and took 7 to 50 minutes on the shared one.
+
+*How it reads the ground.* The example reads each 500 m node's sixteen points as the hand-over reads them, from the
+worn rock surface down. It checks that its riches within 300 m equal the hand-over's to the bit at every node, so
+"today's coal" below is the game's own coal.
+- A point's coal **shows** where the first layer holding coal is the layer at the worn rock surface, and the loose
+  cover over it is at most the limit.
+- **Depth** is from the ground, under the cover, to the top of that first layer.
+- Each point weighs its share of its square's coal in the game, so the shares are of the game's coal.
+- A node is **workable** where its own riches pass the square's floor: 0.18 for coal, 0.15 for ore, as the code has
+  them.
+- **Bodies** are workable nodes joined at their sides or corners.
+- *Concealed in bodies with no show* is the share of the concealed coal within 300 m that lies in a body with no
+  showing point at all.
+- *Amount × m* weighs each layer's amount by its metres in the depth range, as a stand-in for tons, since the amount
+  alone is a grade.
+- **The ruler's two readings** are both of coal within 1,200 m, at a 5 m cover. *By point* counts all coal at points
+  that do not show, as if no working proved anything. *By body* counts only bodies with no show at all, as if every
+  body joined to a show had been proved by working along it.
+
+Coal, the cover's limit in the third column, the rest at 5 m:
+
+| land | coal squares | concealed at 2 / 5 / 10 m, % | top at 0-50 / 50-150 / 150-300 m, % | amount × m at 300-1,200 m, % | coal squares at a reach of 1,200 m | a square's nodes workable, mean % | bodies (largest, km²) | concealed in bodies with no show, % | within 1,200 m unproved: by body / by point, % |
+|---|---|---|---|---|---|---|---|---|---|
+| planet 1 | 478 | 39 / 38 / 37 | 68 / 9 / 23 | 67 | 478 → 1,174 | 73 | 131 (543) | 34 | 24 / 71 |
+| planet 2 | 33 | 59 / 59 / 58 | 59 / 22 / 19 | 46 | 33 → 48 | 67 | 59 (26) | 46 | 14 / 31 |
+| planet 3 | 199 | 92 / 91 / 89 | 22 / 27 / 51 | 72 | 199 → 349 | 72 | 41 (230) | 12 | 10 / 90 |
+| planet 4 | 548 | 29 / 27 / 26 | 81 / 9 / 10 | 50 | 548 → 838 | 75 | 84 (612) | 6 | 3 / 49 |
+| planet 5 | 604 | 34 / 34 / 34 | 83 / 11 / 6 | 35 | 604 → 793 | 75 | 103 (1,347) | 9 | 4 / 54 |
+| planet 6 | 99 | 55 / 54 / 54 | 55 / 29 / 16 | 87 | 99 → 646 | 72 | 51 (117) | 33 | 13 / 93 |
+| planet 7 | 216 | 93 / 92 / 92 | 26 / 52 / 22 | 35 | 216 → 240 | 90 | 14 (784) | 0 | 3 / 95 |
+| planet 8 | 504 | 44 / 43 / 42 | 72 / 13 / 15 | 58 | 504 → 948 | 73 | 76 (559) | 20 | 9 / 63 |
+| planet 11 | 164 | 46 / 46 / 45 | 61 / 12 / 28 | 79 | 164 → 560 | 63 | 113 (62) | 51 | 42 / 80 |
+| planet 17 | 1,149 | 50 / 48 / 48 | 67 / 15 / 18 | 69 | 1,149 → 2,322 | 66 | 218 (324) | 9 | 6 / 77 |
+| planet 33 | 725 | 47 / 46 / 46 | 64 / 14 / 23 | 70 | 725 → 1,475 | 73 | 87 (384) | 11 | 1 / 74 |
+| planet 39 | 6 | 25 / 23 / 23 | 77 / 0 / 23 | 36 | 6 → 9 | 66 | 31 (6) | 75 | 6 / 20 |
+| planet 4, radius 220 | 125 | 61 / 60 / 60 | 48 / 20 / 32 | 50 | 125 → 203 | 69 | 21 (70) | 2 | 11 / 82 |
+| test islands 1-8 | 269 to 526 | 0 to 16 | 91 to 100 / 0 to 9 / 0 | 0 | unchanged | 99 | 1 to 4 (573 to 1,434) | 0 | 0 / 0 to 17 |
+
+Ore, the game's iron, at 5 m:
+
+| land | ore squares | concealed, % | top at 0-50 / 50-150 / 150-300 m, % | amount × m at 300-1,200 m, % | ore squares at 1,200 m | bodies (largest, km²) | concealed in bodies with no show, % |
+|---|---|---|---|---|---|---|---|
+| planet 1 | 174 | 33 | 75 / 7 / 18 | 78 | 174 → 517 | 57 (106) | 31 |
+| planet 2 | 554 | 14 | 89 / 5 / 6 | 76 | 554 → 758 | 57 (630) | 9 |
+| planet 3 | 559 | 26 | 81 / 6 / 13 | 84 | 559 → 1,000 | 63 (1,233) | 36 |
+| planet 4 | 569 | 27 | 81 / 10 / 8 | 75 | 569 → 787 | 83 (294) | 7 |
+| planet 5 | 264 | 68 | 42 / 23 / 36 | 80 | 264 → 447 | 50 (219) | 60 |
+| planet 6 | 151 | 37 | 72 / 13 / 15 | 49 | 151 → 528 | 30 (150) | 36 |
+| planet 7 | 1,070 | 27 | 81 / 9 / 10 | 81 | 1,070 → 1,434 | 51 (894) | 22 |
+| planet 8 | 173 | 54 | 67 / 14 / 19 | 75 | 173 → 339 | 38 (134) | 47 |
+| planet 11 | 163 | 71 | 54 / 37 / 9 | 73 | 163 → 360 | 61 (172) | 31 |
+| planet 17 | 618 | 46 | 63 / 17 / 20 | 62 | 618 → 1,203 | 167 (96) | 25 |
+| planet 33 | 315 | 37 | 73 / 11 / 16 | 75 | 315 → 840 | 65 (204) | 33 |
+| planet 39 | 160 | 50 | 57 / 17 / 26 | 88 | 160 → 426 | 33 (180) | 3 |
+| planet 4, radius 220 | 59 | 57 | 51 / 19 / 30 | 55 | 59 → 101 | 16 (63) | 10 |
+
+The test island's ore has no depth in its rule (bodies in the old rocks, and ironstone as a share of the coal), so it
+is not read. Its coal is a seam laid 30 to 140 m under the first surface; it shows where the land has been worn down to
+the seam and the river's silt over it is thin.
+
+**What it says.**
+- **Today's coal is about half concealed.** The median planet has 46 per cent of its coal concealed at a 5 m cover; the
+  range is 23 to 92 per cent. Ore is a little less hidden: median 37, range 14 to 71.
+- **The cover's limit hardly matters.** From 2 m to 10 m the concealed share moves by at most 3 points for coal and 5
+  for ore, on any planet. What hides coal is the beds lying on it, not loose cover. So the hand-chosen "few metres" is
+  harmless, and 5 m can stand.
+- **Most concealed coal lies shallow and beside a show.** On most planets three-fifths or more of today's coal has its
+  top within 50 m. A median of 12 per cent of the concealed coal lies in bodies with no show at all; the rest is joined
+  to an outcrop. The Ruhr's mode, a seam followed under cover from its outcrop, is the common one here. That is the
+  page's own graft, "a working proves its reach" (S2's `workings`), and it will carry much of the finding. Boring
+  (S3) is left the cut-off part: none on planet 7, three-quarters of planet 39's few squares.
+- **There are lumps to find.** Planets hold 14 to 218 bodies of coal; most are small, a few square kilometres, and
+  the largest is 6 to 1,347 km².
+- **Much lies at 300 to 1,200 m on every planet.** It is 35 to 87 per cent of the coal's amount × m within 1,200 m.
+  With a reach of 1,200 m, the squares the game counts as coal would grow by a tenth (planet 7) to six and a half
+  times (planet 6).
+- **Britain in 1905 lies between the two readings on eleven of thirteen planets.** Within 1,200 m, coal unproved by
+  body has a median of 9 per cent (1 to 42), and coal concealed by point a median of 74 per cent (20 to 95). Britain's
+  28 per cent, after a century of working and boring, is where a rule that proves along the seams and bores some of
+  the rest should arrive. Planet 11 is above it by body (42); planet 39 is below it by point (20).
+- **Two planets are concealed basins.** On planet 3 (91 per cent) and planet 7 (92 per cent, the game's planet) the
+  coal lies mostly under younger beds at 50 to 300 m, with outcrops at the fields' edges. That is the Ruhr's case, a
+  field running on under the marl from its outcrop. On planet 7 every concealed body touches a show, so working alone
+  would trace it; Kent's case, a field cut off from every outcrop, is rarer here.
+- **The test island hides almost nothing.** It has 0 to 16 per cent concealed, all of it within 150 m, and nothing
+  below 300 m. On it, S2 and S3 can only be tried through the Hidden brush, which the page already plans.
+
+**Verdict: none of the four redirects applies.**
+- Concealed above 0.7 on most planets: no; on 2 of 13.
+- Concealed under 0.05: no planet. Six of the eight test islands are, but they carry no game.
+- One blob a kind: no planet. The fewest bodies of coal are planet 7's 14. Test island 3 has a single coal body, as
+  its rule draws whole fields.
+
+So the order stands: S1, then S2 with `workings`, then S3 before S6. The settled start would begin in 1750 knowing about
+half of the coal it knows today. Most of the rest is joined to an outcrop and is open to working along it, and a
+median eighth is open only to boring. Two readings temper this. Much coal lies at 300 to 1,200 m on every planet, so S6
+is a large lever once S3 has run. And on planets 3 and 7 the outcrop rule leaves only a tenth of the coal known in
+1750; S2 should measure what that does to coal's price there before the rule is switched on in the game.
+
 **S1. The depth handed over.** No rule reads it yet.
 - **What:** the globe hands over each node's depth to the deposit's top and its show. The core keeps the masks and
   depths, and the test island makes the same. The `Area` cache is made again.
 - **Measures:** both hashes to the bit; `world.coal` and `world.ore` unchanged to the bit; the handed-over shares
   equal S0's.
 - **Refutes:** any hash moves.
+
+**S1 built, 15 December 2026.** Nothing moved: both golden hashes held to the bit, and `World::coal` and
+`World::ore` are the same to the bit on planets 1 to 8, the gate's other five and test islands 1 to 8 (the example
+below with `--hash`, built before and after).
+
+*What is handed over.* The globe reads each planet cell's column once, as before, and now also gives, for each of
+the nine riches, the depth below the ground to the top of the first layer holding it within reach, and whether it
+shows: that layer is the one at the worn rock surface and the loose cover over it is 5 m or less
+(`isostate_globe::flat::SHOW_M`, the "few metres" above, which S0 found harmless). Each node then keeps two numbers
+a kind (`Flat::top_m`, `Flat::shown`):
+- **its depth to the top**: the least over its sixteen points that hold any, so where under the node the deposit
+  begins;
+- **what shows**: the part of its riches read at points that show, so the share concealed keeps the points' detail.
+
+The core's `Area` carries these for coal and iron, so its format (`globeland::FORMAT`) is 3. That is in a kept
+planet's name, so every kept planet is made again, in about three minutes each on the shared machine. The ground is
+the same, so a save of 0.5.0 still stands on its own planet.
+
+*What the world keeps.* `prospect::Deposits`, in the land's `Landform::deposits`, holds for coal and ore over the
+fine grid: each node's **grade**, its own field on its square's scale (the square's field is the mean of its dry
+nodes' grades, floored and capped as before), its **depth to the top**, and the **share that shows**. A node
+**holds** workable deposit where its grade passes the floor, 0.18 for coal and 0.15 for ore; it **shows** where any
+of it shows. Each square's nodes give masks of both. It is not recorded or saved, since the world is made again from
+its seed. The wild ring, the sea and the lakes hold none. On the test island the coal comes from its seam, as
+summed into the square. Its ore has no depth in its rule, so a body in the old rocks lies at the surface, and
+ironstone lies with its coal.
+
+*What it measures.* The example reads the world as a game builds it:
+
+    cargo run --profile work -p isostate-core --example prospect_handed -- 1-8 --island 1-8 --pictures DIR
+    cargo run --profile work -p isostate-core --example prospect_handed -- gate --island none
+
+- **The concealed shares are S0's to the rounding.** For coal and ore, on all thirteen planets, the share concealed
+  at 5 m reads as S0's table does. Coal ranges from 23 per cent (planet 39) to 92 (planet 7); ore from 14 (planet
+  2) to 71 (planet 11). The world's own weights and S0's agree to 0.1 of a point everywhere.
+- **Every square's field is its nodes' mean,** to 6e-8, on every land.
+- **The bodies are S0's** to two or three in a hundred: planet 1 has 131 bodies of coal, planet 7 has 14 (the
+  largest 778 km² against S0's 784).
+- **By depth to the top, the shares are not S0's.** They are by node, at its shallowest point, where S0's are by
+  point. So they lean shallow: planet 1's coal reads 72 / 9 / 19 per cent at 0-50 / 50-150 / 150-300 m against
+  S0's 68 / 9 / 23, and planet 7's 31 / 52 / 17 against 26 / 52 / 22. The rules to come read a node's depth, so
+  this is the measure they will see.
+- **The test islands hide 0 to 16 per cent** of their coal, as in S0.
 
 **S2. The mask, charting and the hidden brush.** It is off in the game until S3, and on as an arm.
 - **What:**
@@ -962,7 +1113,8 @@ two for each stage after.
   bores before 2050, and the fault is that number, not the search's.
 - **"A working proves its reach" is my own graft.** S2 measures the front with and without it. If working alone moves
   the settled start's front faster than the Ruhr's, S6 moves up.
-- **S0 decides the order:** the search before depth in the pit, or after it, or held until oil.
+- **S0 decides the order:** the search before depth in the pit, or after it, or held until oil. Measured on 15
+  December: none of the four redirects applies, so the search comes first ("S0 measured").
 - **Three things rest on memory or choice.** A day's travel (30 km) is chosen by hand. The Census density is a
   definition to be read. Discounting is cited from memory and is to be read before S3 is written up.
 - **The joins with the land's design** are to be agreed with that study: what shows, the one depth, the dip, the

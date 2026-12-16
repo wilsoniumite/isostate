@@ -74,7 +74,9 @@ pub const WILD: usize = 1;
 /// written by an earlier version stood on a planet that this version makes
 /// anew, with other ground, other towns and other names (`made_anew`, and
 /// `Save::planet_anew`, which the card of a game gone on with reads). Raised
-/// with `FORMAT`, to the version that will first carry the new format.
+/// with `FORMAT`, to the version that will first carry the new format, when
+/// the new format's ground is other than the old's (3 left it at 0.5.0: its
+/// planets are 2's with more handed over).
 pub const FORMAT_SINCE: &str = "0.5.0";
 
 /// Whether a game saved by `version` stood on a planet that this version
@@ -687,6 +689,26 @@ fn build_portably(a: &Area, seed: u64, W: usize, H: usize, n_towns: usize, P: &L
             lf.site_kind[c] = crate::landcells::SITE_NONE;
         }
     }
+    // the coal and ore node by node (prospecting's stage 1, `prospect::Deposits`): each
+    // dry node's own grade on its square's scale, whose mean over the square's dry nodes is
+    // the square's field above, with its depth to the top and the share of it that shows.
+    // None at sea, under a lake, on a square the economy takes for water, or in the wild ring
+    let mut ds = crate::prospect::Deposits::none(g.k, g.w, g.h);
+    for k in 0..n {
+        let c = g.cell(k);
+        if m.sea[k] || m.lake[k] != none || !world.land[c] || lf.wild[c] {
+            continue;
+        }
+        let kinds = [(&mut ds.coal, a.coal[k], a.coal_top_m[k], a.coal_shown[k], COAL_SCALE * rich.coal), (&mut ds.ore, a.iron[k], a.iron_top_m[k], a.iron_shown[k], IRON_SCALE * rich.ore)];
+        for (d, grade, top_m, shown, scale) in kinds {
+            if grade > 0.0 {
+                d.grade[k] = (grade as f64 / 255.0 * scale) as f32;
+                d.top_m[k] = top_m;
+                d.shown[k] = shown / grade;
+            }
+        }
+    }
+    lf.deposits = ds;
     lf.climate = Some(Box::new(a.months.clone()));
     if let Ok(mut p) = PLACE.lock() {
         *p = Some(Place { lat_deg: a.lat_deg, lon_deg: a.lon_deg, radius_km: a.radius_km });

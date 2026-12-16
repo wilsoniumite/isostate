@@ -56,6 +56,9 @@ pub enum Link {
     Method(usize),
     /// a good, by its place among the goods: clicking opens it on the Markets panel
     Good(usize),
+    /// a goods group, by its place in the run's key (`goods_list::Book`):
+    /// clicking opens it on the Markets panel (`tips::follow`)
+    Group(usize),
     /// an article of the English Wikipedia, by its title as the glossary has it
     Wiki(String),
 }
