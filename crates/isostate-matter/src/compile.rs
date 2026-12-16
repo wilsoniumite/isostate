@@ -209,8 +209,8 @@ pub struct Hand {
 }
 
 /// An alternative plant for a named method. Weigh the plant in the goods
-/// its builder buys. What a works consumes each month still comes from its
-/// row. Annual output is an estimate of capacity, independent of plant life.
+/// its builder buys. A part used up at each firing can also go into a
+/// fixed recipe. Annual output measures capacity, independent of plant life.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PlantBill {
@@ -218,11 +218,39 @@ pub struct PlantBill {
     pub row: String,
     pub annual_kg: f64,
     pub materials_kg: BTreeMap<String, f64>,
+    /// Additional material consumed in use, per kilogram of product.
+    /// Ordinary wear on installed plant is still paid separately.
+    #[serde(default)]
+    pub renewal_kg_per_kg: BTreeMap<String, f64>,
     pub estimate: String,
     pub left_out: String,
 }
 
 impl PlantBill {
+    fn mass(&self, game: &Game, name: &str) -> Result<f64, String> {
+        game.unit_kg(name).filter(|kg| kg.is_finite() && *kg > 0.0)
+            .ok_or_else(|| format!("plant_bill: {} needs a mass per unit for {name:?}", self.method))
+    }
+
+    fn add_renewal(&self, game: &Game, output: &str, fixed: bool, inputs: &mut BTreeMap<String, f64>) -> Result<(), String> {
+        let err = |why: &str| format!("plant_bill: {} {why}", self.method);
+        for (g, &kg) in &self.renewal_kg_per_kg {
+            if !fixed {
+                return Err(err("renewal needs fixed_inputs for this method"));
+            }
+            if g == output || !self.materials_kg.contains_key(g) {
+                return Err(err(&format!("renewal needs a material in the plant other than its own product, got {g:?}")));
+            }
+            let extra = kg * self.mass(game, output)? / self.mass(game, g)?;
+            let total = inputs.entry(g.clone()).or_default();
+            if !extra.is_finite() || extra <= 0.0 || !(*total + extra).is_finite() {
+                return Err(err(&format!("needs positive finite renewal of {g:?}")));
+            }
+            *total += extra;
+        }
+        Ok(())
+    }
+
     fn capital(&self, game: &Game, output: &str) -> Result<BTreeMap<String, f64>, String> {
         let err = |why: &str| format!("plant_bill: {} {why}", self.method);
         let positive = |v: f64| v.is_finite() && v > 0.0;
@@ -231,11 +259,10 @@ impl PlantBill {
         {
             return Err(err("needs annual output, materials, an estimate and its omissions"));
         }
-        let mass = |g: &str| game.unit_kg(g).filter(|v| positive(*v)).ok_or_else(|| err(&format!("needs a mass per unit for {g:?}")));
-        let annual = 12.0 * mass(output)?;
+        let annual = 12.0 * self.mass(game, output)?;
         let mut bill = BTreeMap::new();
         for (g, kg) in &self.materials_kg {
-            let units = kg / mass(g)? * annual / self.annual_kg;
+            let units = kg / self.mass(game, g)? * annual / self.annual_kg;
             if !positive(*kg) || !positive(units) {
                 return Err(err(&format!("needs a positive finite amount of {g:?}")));
             }
@@ -1117,6 +1144,13 @@ pub fn method_card(mx: &Matter, game: &Game, hand: &Hand, map: &Map, cache: &std
     if fixed_inputs && (share < 1.0 || hm.heat_as.is_some() || !acc.dropped.is_empty()) {
         return Err(format!("fixed_inputs: {} needs a complete bill without a value split or heat_as", gm.name));
     }
+    let trial = hand.plant_bill.iter().find(|b| b.method == gm.name);
+    if let Some(b) = trial {
+        if b.row != *rn || hm.finish.is_some() || share < 1.0 {
+            return Err(format!("plant_bill: {} needs the same unsplit row", gm.name));
+        }
+        b.add_renewal(game, &gm.output, fixed_inputs, &mut acc.inputs)?;
+    }
     let mut inputs: BTreeMap<String, f64> = acc.inputs.iter().filter(|(_, v)| **v > 0.0)
         .map(|(k, v)| (k.clone(), if fixed_inputs { *v } else { v * a0.powf(0.35) / 1.1 })).collect();
     if fixed_inputs && inputs.is_empty() {
@@ -1131,12 +1165,12 @@ pub fn method_card(mx: &Matter, game: &Game, hand: &Hand, map: &Map, cache: &std
     let labor = labour_at_usual_size(acc.labour_h() + acc.rent, a0);
     // the plant bill, its goods folded to the world's (their hours and heat left out: the core's plant is goods)
     let (mut capital, mut bill, mut bill_left) = (None, String::new(), Vec::new());
-    if let Some(trial) = hand.plant_bill.iter().find(|b| b.method == gm.name) {
-        if trial.row != *rn || hm.finish.is_some() || share < 1.0 {
-            return Err(format!("plant_bill: {} needs the same unsplit row", gm.name));
-        }
+    if let Some(trial) = trial {
         capital = Some(trial.capital(game, &gm.output)?);
         bill = format!("trial at {} kg a year (estimated, {})", trial.annual_kg, trial.estimate);
+        for (g, kg) in &trial.renewal_kg_per_kg {
+            let _ = write!(bill, ", plus {kg} kg {g} per kg of product for renewal");
+        }
         bill_left.push(trial.left_out.clone());
     } else if let Some(b) = crate::plant_bills::bill_for(&mx.e.m, &mx.e.d, &mx.e.pr, r) {
         let rowmain_per_world = s * row.out_of(row.main);
