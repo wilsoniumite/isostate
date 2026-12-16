@@ -11,6 +11,8 @@
 //! island learns to boil hard bars. Both then withdraw the old general
 //! wares credit of chemicals. Only one transfers part of the household
 //! goods budget to a specific purchase of soap for washing.
+//! If there is no full year after discovery, only the common history
+//! is written. The reason is reported on stderr.
 
 use isostate_core::{Content, Params, Sim, accounts, ages, content, default_content, default_params,
     globeland, island, landfall, mat::Mat, sim, tech, tree};
@@ -164,6 +166,9 @@ fn main() -> Result<(), String> {
     }
     let idea = c.tech_name.iter().position(|s| s == "soap_works").ok_or("no soap works idea")?;
     let mut run = sim::try_start(&p, c)?;
+    if run.end_year < run.year {
+        return Err(format!("end year precedes the opening in {}", run.year));
+    }
     run.check_money = true;
     println!("arm,year,heads,chemical_wares,wares_weight,wash_weight,rich_wash,lean_wash,lord_wash,cloth_kg_load,end_month,\
         chemical_orders_kg_pc,chemical_made_kg_pc,chemical_private_kg_pc,chemical_hh_kg_pc,chemical_works_kg_pc,chemical_land_kg_pc,\
@@ -173,7 +178,14 @@ fn main() -> Result<(), String> {
         year(&mut run, "common")?;
     }
     if run.year > run.end_year {
-        return Err("no full year after learning to make soap".into());
+        // The island can reach the requested year without an invention.
+        // Those years still count in a survey of how often the trade begins.
+        if tech::parent_known(&run.st, &run.content, idea) {
+            eprintln!("{} {start}, common history only. Soap works learned in the last year, {}.", p.seed, run.end_year);
+        } else {
+            eprintln!("{} {start}, common history only. No soap works idea by {}.", p.seed, run.end_year);
+        }
+        return Ok(());
     }
     eprintln!("{} {start}, six families. Soap works learned in {}, split before {}.", p.seed, run.st.tech_year[idea], run.year);
     let mut control = run.clone();
