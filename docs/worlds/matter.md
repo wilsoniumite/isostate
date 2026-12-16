@@ -1170,6 +1170,23 @@ households had set aside money for the bar even in the warm-up.
 That changes the whole course of the island before the method is
 known.
 
+The four shop trials tell us how much buyers took home.
+Count each year by the number of people buying in it.
+These are the medians across the sixteen runs, in kilograms
+a head a year in 1891–1900.
+
+| On offer as wares | Bars bought | Mixed chemicals bought |
+|---|---:|---:|
+| Chemicals alone | 0 | 1,253 |
+| Chemicals, and bars once known | 1.20 | 1,646 |
+| Chemicals and bars from the opening | 2.17 | 941 |
+| Bars alone from the opening | 13.80 | 0 |
+
+When both are on offer a household can meet its demand for
+wares by bringing home more than a tonne of the industrial
+ingredient a head a year. Selling bars alone still leaves a
+range from less than 4 grams to 57 kg.
+
 ### When a buyer asks for soap alone
 
 In [the washing example](../designs/matter-compile.md#soap-for-washing-at-home)
@@ -1191,3 +1208,16 @@ alone. In the comparison without a budget for washing, nobody
 bought a bar, yet on landfall the works made 16,101 kg by 1900.
 A founder can try the smallest works even when no orders have
 come in.
+
+With a separate allowance for washing, fifteen of the sixteen
+runs learnt to boil soap by 1900. In those fifteen the first
+sale followed one to five years later. All fifteen filled
+nine tenths of a year's orders at least once with either
+allowance. Taking the mean of the ten annual figures in
+1891–1900 in each run, the median purchase was 3.90 kg a
+head at one point and 4.76 kg at two. With no allowance
+fourteen made some soap and nobody bought any.
+
+The sixteenth, settled 3, learnt the method in 2012. With two
+points for washing, the first sale came in 2016 and purchases
+reached 4.85 kg a head in 2050.
