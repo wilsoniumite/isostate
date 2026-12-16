@@ -86,12 +86,20 @@ To repeat the check on another machine, set `ISOSTATE_GOLDEN_TRACE`
 to `1` for concurrent histories or `serial` for one at a time and run
 
 ```
-cargo test --locked --profile work -p isostate-core --test golden_game -- --nocapture
+cargo test --locked --profile work -p isostate-core --test golden_game --features wage-trace -- --nocapture
 ```
+
+The diagnostic build records the inputs to each town's wage search,
+its result and the wage after any shortage. In August 1751 and August
+1921, where earlier histories parted, it also settles the month again
+from the same opening with all forty bisections. The two searches
+must agree. This feature is left out of the game and the package checks.
 
 With tracing on, all three pairs report the first difference among
 the fields watched and separately the first difference among all
 eight random streams. Read December and the year's close separately.
+A year's accounts are copied back to January, so a January difference
+there can be the result of a change later in the year.
 A change in a price followed years later by a change in draws needs
 investigation back at the price. With tracing off, the usual test
 still compares all the monthly readings of the two long histories
