@@ -128,6 +128,131 @@ fn a_fixed_recipe_keeps_its_iron_as_the_smithy_grows_and_learns() {
 }
 
 #[test]
+fn whole_plant_is_a_starting_rule_and_a_size_separate_from_running_costs() {
+    let off = default_params();
+    assert!(!off.works.whole_plant);
+    assert!(serde_json::to_value(&off).unwrap()["works"].get("whole_plant").is_none());
+    assert!(rulebook::rulebook(&off).iter().any(|e| e.name == "works.whole_plant" && e.value == false && e.fixed.is_some()));
+    let on = sweep::set_field(&off, "works.whole_plant", &serde_json::json!(true)).unwrap();
+    assert!(on.works.whole_plant);
+    assert_eq!(sweep::set_field(&on, "works.whole_plant", &serde_json::json!(false)).unwrap(), off);
+
+    let base = default_content();
+    let size = |v| format!("[[method]]\nname = \"charcoal_furnace\"\nmin_capacity = {v}\n");
+    for bad in ["-1.0", "nan", "inf", "1e-9"] {
+        assert!(tree::lay(&base, &size(bad), 6).unwrap_err().contains("min_capacity"));
+    }
+    let C = tree::lay(&base, &size("3181.0"), 6).unwrap();
+    let m = method(&C, "charcoal_furnace");
+    assert_eq!(C.m_K0[m], base.m_K0[m]);
+    assert_eq!(tree::lay(&C, "", 6).unwrap().m_min_capacity, C.m_min_capacity);
+    assert_eq!(tree::lay(&C, &size("0.0"), 6).unwrap().m_min_capacity, base.m_min_capacity);
+    let mut st = State { outflow: Mat::zeros(1, C.G), works_added: Mat::zeros(1, C.M), cell_K_share: vec![0.0], ..State::default() };
+    assert_eq!(works::entry_K(&st, &C, &off, 0, m), off.entry_K_frac * C.m_K0[m]);
+    assert_eq!(works::year_budget(&st, &C, &on, 0, m), 3181.0);
+    assert_eq!(works::entry_K(&st, &C, &on, 0, m), 3181.0);
+    assert_eq!(works::within_purse(&C, &on, m, 5000.0, 100.0, 1.0), 3181.0);
+    assert_eq!(works::sister_K(&C, &on, m, 500.0), 3181.0);
+    assert_eq!(works::sites_with_room(&st, &C, &on, 0, m, 3181.0, vec![0]), vec![0]);
+    st.works_added[(0, m)] = 100.0;
+    assert!(works::sites_with_room(&st, &C, &on, 0, m, 3181.0, vec![0]).is_empty());
+}
+
+#[test]
+fn whole_plant_waits_for_the_first_set_even_if_more_is_ordered() {
+    let mut req = [0.0; 2];
+    let bill = [3.0, 0.5];
+    works::first_instalment(12.0, 1.0 / 12.0, &bill, &[36.0, 0.1], &mut req);
+    assert_eq!(req, [3.0, 0.1]);
+    assert_eq!(works::first_ready(12.0, 12.0, &bill, &[0.0, 1e-16]), 0.0);
+    assert_eq!(works::first_ready(1.0, 1e20, &[1.0], &[1e20]), 0.0);
+    assert_eq!(works::first_ready(12.0, 11.0, &bill, &[0.0, 0.0]), 0.0);
+    // The branch orders another 4 while still waiting for the last half
+    // load of iron. The bricks for the first 12 are already on site.
+    assert_eq!(works::first_ready(12.0, 16.0, &bill, &[12.0, 2.5]), 0.0);
+    assert_eq!(works::first_ready(12.0, 16.0, &bill, &[12.0, 2.0]), 12.0);
+    assert_eq!(works::first_ready(12.0, 16.0, &bill, &[3.0, 1.0]), 14.0);
+}
+
+#[test]
+fn whole_plant_never_gives_away_extra_starting_capacity() {
+    let mut P = params::test_island();
+    landfall::set_start(&mut P, "landfall").unwrap();
+    let mut C = default_content();
+    let m = method(&C, "brickworks");
+    C.m_K0[m] = 1.0; // split this town's trade over the six possible sites
+    let sizes = |C: &Content, P: &Params| {
+        let (st, _) = init_state(P, C);
+        alive(&st).into_iter().filter(|&f| st.f_method[f] == m).map(|f| st.f_K[f]).collect::<Vec<_>>()
+    };
+    let old = sizes(&C, &P);
+    assert_eq!(old.len(), 6);
+    let total = old.iter().sum::<f64>();
+    C.m_min_capacity[m] = 0.6 * total;
+    assert_eq!(sizes(&C, &P), old);
+    P.works.whole_plant = true;
+    let combined = sizes(&C, &P);
+    assert_eq!(combined.len(), 1);
+    assert!((combined[0] - total).abs() < 1e-8);
+    C.m_min_capacity[m] = 1.1 * total;
+    assert!(sizes(&C, &P).is_empty());
+}
+
+#[test]
+fn whole_plant_is_paid_once_and_the_unfinished_bill_can_be_abandoned() {
+    let mut P = params::test_island();
+    P.works.whole_plant = true;
+    P.works.plant_parts = false;
+    P.pace.enabled = false; // a quarter each month
+    landfall::set_start(&mut P, "landfall").unwrap();
+    let mut C = default_content();
+    let (m, stone, iron) = (method(&C, "smithy"), C.gi("stone"), C.gi("iron"));
+    C.m_cap.row_mut(m).fill(0.0);
+    C.m_cap[(m, stone)] = 3.0;
+    C.m_cap[(m, iron)] = 1.0;
+    C.m_min_capacity[m] = 100.0;
+    let (mut st, mut streams) = init_state(&P, &C);
+    let t = st.town_active.iter().position(|&a| a).unwrap();
+    let cell = st.town_node[t];
+    assert!(!alive(&st).iter().any(|&i| st.f_method[i] == m && st.f_K[i] < 100.0));
+    let n = st.F_count;
+    let mut found = |st: &mut State, K| firms::create_firm(
+        st, &C, &P, &mut streams.firms, t, m, cell, K, 0.0, state::Reason::default(), 1750, 1e5, Some("Test".into()), None,
+    );
+    assert!(found(&mut st, 99.0).is_none());
+    assert_eq!(st.F_count, n);
+    let f = found(&mut st, 100.0).unwrap();
+    for mo in 1..=8 {
+        st.inv[(t, stone)] = 1e6;
+        st.inv[(t, iron)] = if mo <= 4 { 0.0 } else { 1e6 };
+        let cash = st.f_cash[f];
+        let payment = if mo <= 4 { 75.0 * st.price[(t, stone)] } else { 25.0 * st.price[(t, iron)] };
+        step_month(&mut st, &C, &P);
+        assert!((st.f_cash[f] - (cash - payment)).abs() < 1e-8);
+        if mo < 8 {
+            assert_eq!((st.f_K[f], st.f_order_K[f]), (0.0, 100.0));
+        }
+        if mo == 4 {
+            assert_eq!((st.f_order[(f, stone)], st.f_order[(f, iron)]), (0.0, 100.0));
+            let mut failed = st.clone();
+            let stock = failed.inv.clone();
+            let money = econ::money_total(&failed);
+            let (prices, wages) = (failed.price.clone(), failed.wage.clone());
+            firms::review(&mut failed, &C, &P, &mut streams.firms, 1756, &prices, &wages);
+            assert!(failed.f_alive[f]);
+            firms::review(&mut failed, &C, &P, &mut streams.firms, 1757, &prices, &wages);
+            assert!(!failed.f_alive[f]);
+            assert_eq!(failed.f_order_K[f], 0.0);
+            assert!(failed.f_order.row(f).iter().all(|&x| x == 0.0));
+            assert_eq!(failed.inv, stock);
+            assert!((econ::money_total(&failed) - money).abs() < 1e-6);
+        }
+    }
+    assert_eq!((st.f_K[f], st.f_order_K[f]), (100.0, 0.0));
+    assert!(st.f_order.row(f).iter().all(|&x| x == 0.0));
+}
+
+#[test]
 fn plant_parts_can_be_tried_without_changing_the_default_record() {
     let off = default_params();
     assert!(!off.works.plant_parts);

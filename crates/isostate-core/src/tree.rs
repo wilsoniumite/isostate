@@ -252,6 +252,7 @@ struct OverMethod {
     capital: Option<BTreeMap<String, f64>>,
     #[serde(rename = "K0")]
     k0: Option<f64>,
+    min_capacity: Option<f64>,
     known: Option<bool>,
     #[serde(rename = "A0")]
     a0: Option<f64>,
@@ -326,6 +327,7 @@ fn raw_of(C: &Content) -> RawContent {
             labor: m.map(|m| C.m_labor[m]),
             capital: m.map(|m| line(C.m_cap.row(m))).unwrap_or_default(),
             k0: m.map(|m| C.m_K0[m]),
+            min_capacity: m.and_then(|m| C.m_min_capacity.get(m)).copied().filter(|&v| v > 0.0),
             known: C.tech_known[t],
             a0: m.map(|m| C.m_A0[m]),
             q0: m.map(|m| C.m_Q0[m]),
@@ -764,6 +766,7 @@ fn lay_raw(raw: &mut RawContent, over: &Overlay, (lo, hi): (u32, u32), bare: u32
             r.heat = o.heat.or(r.heat);
             r.labor = o.labor.or(r.labor);
             r.k0 = o.k0.or(r.k0);
+            r.min_capacity = o.min_capacity.or(r.min_capacity);
             r.a0 = o.a0.or(r.a0);
             r.q0 = o.q0.or(r.q0);
             r.b = o.b.or(r.b);

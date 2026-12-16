@@ -374,7 +374,8 @@ fn fit_orders(st: &mut State) {
     }
 }
 
-/// Open firm slot `F_count` and order its capacity. Returns the firm id, or None when the table is full.
+/// Open firm slot `F_count` and order its capacity. Return None if the
+/// table is full or the order is smaller than the method's first plant.
 #[allow(clippy::too_many_arguments)]
 pub fn create_firm(
     st: &mut State,
@@ -393,7 +394,7 @@ pub fn create_firm(
     parent: Option<usize>,
 ) -> Option<usize> {
     let fid = st.F_count;
-    if fid >= st.f_alive.len() {
+    if fid >= st.f_alive.len() || K < works::minimum(C, P, m) {
         return None;
     }
     st.F_count += 1;
@@ -803,6 +804,9 @@ pub fn spawn_sister(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, pare
     }
     // works: a sister works the size of the growth step, on a cell with room for it
     let K = works::sister_K(C, P, m, dK);
+    if works::minimum(C, P, m) > 0.0 && works::room_left(st, C, P, i, m) < 0.999 * K {
+        return None;
+    }
     cand.retain(|&c| works::cell_fits(st, C, P, c, m, K));
     if cand.is_empty() {
         return None;

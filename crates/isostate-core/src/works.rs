@@ -136,10 +136,16 @@ pub struct WorksParams {
     /// Off, each delivery builds its share of the remaining money value.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub plant_parts: bool,
+    /// Require the method's minimum capacity at a new site. For these
+    /// methods every part is needed, even with plant_parts off. Fixed at
+    /// the start because it affects the works a town can inherit.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub whole_plant: bool,
 }
 
 impl crate::params::Rule for WorksParams {
     const SWITCH: Option<&'static str> = Some("enabled");
+    const AT_START: crate::params::AtStart = crate::params::AtStart::These(&["whole_plant"]);
 }
 
 impl Default for WorksParams {
@@ -166,6 +172,7 @@ impl Default for WorksParams {
             block_m2: 65.0,
             block_weight: 4.0,
             plant_parts: false,
+            whole_plant: false,
         }
     }
 }
@@ -474,11 +481,22 @@ pub fn leaves_derelict(C: &Content, P: &Params, m: usize, K: f64) -> bool {
     if w.enabled && w.hands_per_cell > 0.0 { land_take(C, P, m, K) >= 0.25 } else { K >= C.m_K0[m] }
 }
 
+/// The first plant that will work at a new site, in runs a month.
+/// After commissioning, wear and further growth remain continuous.
+pub fn minimum(C: &Content, P: &Params, m: usize) -> f64 {
+    if P.works.whole_plant { C.m_min_capacity[m] } else { 0.0 }
+}
+
+/// The ordinary smallest order may already be larger than one plant.
+fn entry_floor(C: &Content, P: &Params, m: usize) -> f64 {
+    (P.entry_K_frac * C.m_K0[m]).max(minimum(C, P, m))
+}
+
 /// The capacity of a sister works that stands in for a growth step of dK. The
 /// port's is always the usual size; here it is the step itself, and never less
 /// than the smallest works anyone builds.
 pub fn sister_K(C: &Content, P: &Params, m: usize, dK: f64) -> f64 {
-    if P.works.enabled { dK.max(P.entry_K_frac * C.m_K0[m]) } else { C.m_K0[m] }
+    if P.works.enabled { dK.max(entry_floor(C, P, m)) } else { C.m_K0[m].max(minimum(C, P, m)) }
 }
 
 /// The works a concern is traced back to: the first of its line of sister works.
@@ -557,6 +575,29 @@ pub fn extend_sister(st: &mut State, C: &Content, P: &Params, parent: usize, dK:
 }
 
 // ---------------------------------------------------------------- A. building
+
+/// The first plant has to arrive in finite time. Ask for the usual
+/// monthly share of the original bill until it is in, capped by what
+/// is left. A share of the remainder alone would never finish, even
+/// with every material in stock, before the unbuilt works review.
+pub fn first_instalment(on_order: f64, share: f64, bill: &[f64], left: &[f64], ask: &mut [f64]) {
+    for ((a, &part), &due) in ask.iter_mut().zip(bill).zip(left) {
+        *a = (on_order * part * share).min(due);
+    }
+}
+
+/// The first plant can start when each part still due belongs to
+/// capacity beyond the minimum. Compare in material units: a tiny
+/// missing part on an exact order must not round away on subtraction.
+pub fn first_ready(min: f64, on_order: f64, bill: &[f64], left: &[f64]) -> f64 {
+    if on_order < min || bill.iter().zip(left).any(|(&part, &due)| due > (on_order - min) * part) {
+        return 0.0;
+    }
+    // At very different scales, subtracting min can leave on_order
+    // unchanged. Never round a missing delivery up to a whole plant.
+    let ready = plant_ready(on_order, bill, left);
+    if ready >= min { ready } else { 0.0 }
+}
 
 /// Capacity ready after deliveries have come off the order. The most
 /// outstanding units of capacity for any one part must wait. The rest can
@@ -639,7 +680,7 @@ pub fn town_trade(st: &State, C: &Content, i: usize, m: usize) -> f64 {
 /// The capacity method m may add in town i in a year: `year_room` of the trade,
 /// and never less than one smallest works, so a trade nobody is in yet can start.
 pub fn year_budget(st: &State, C: &Content, P: &Params, i: usize, m: usize) -> f64 {
-    (P.works.year_room * town_trade(st, C, i, m)).max(P.entry_K_frac * C.m_K0[m])
+    (P.works.year_room * town_trade(st, C, i, m)).max(entry_floor(C, P, m))
 }
 
 /// What is left of the year's room (without limit under the port). By month
@@ -659,7 +700,7 @@ pub fn room_left(st: &State, C: &Content, P: &Params, i: usize, m: usize) -> f64
 /// within the year's room and what a cell holds, and never below the port's size.
 /// Families found works of this size too, and their site sums are for it.
 pub fn entry_K(st: &State, C: &Content, P: &Params, i: usize, m: usize) -> f64 {
-    let base = P.entry_K_frac * C.m_K0[m];
+    let base = entry_floor(C, P, m);
     if sized_entry(P) {
         (P.works.entry_share * town_trade(st, C, i, m)).min(room_left(st, C, P, i, m)).min(max_K(C, P, m)).max(base)
     } else {
@@ -675,7 +716,7 @@ pub fn within_purse(C: &Content, P: &Params, m: usize, K: f64, purse: f64, unit_
     if !sized_entry(P) {
         return K;
     }
-    K.min(0.999 * purse.max(0.0) / (1.15 * unit_cost).max(1e-12)).max(P.entry_K_frac * C.m_K0[m])
+    K.min(0.999 * purse.max(0.0) / (1.15 * unit_cost).max(1e-12)).max(entry_floor(C, P, m))
 }
 
 /// The candidate cells entry may propose a works of capacity K on: none if the
@@ -688,7 +729,7 @@ pub fn sites_with_room(st: &State, C: &Content, P: &Params, i: usize, m: usize, 
         }
         return cells;
     }
-    if room_left(st, C, P, i, m) < 0.999 * P.entry_K_frac * C.m_K0[m] {
+    if room_left(st, C, P, i, m) < (0.999 * P.entry_K_frac * C.m_K0[m]).max(0.999 * minimum(C, P, m)) {
         cells.clear();
     } else {
         cells.retain(|&c| cell_fits(st, C, P, c, m, K));

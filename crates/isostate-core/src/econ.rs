@@ -1214,6 +1214,11 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     // pace (docs/rules/pace.md): a quarter of what is to come, or a builder's year's part of it
     let ask = crate::pace::share(st, P);
     for (r, &i) in oi.iter().enumerate() {
+        let m = st.f_method[i];
+        if crate::works::minimum(C, P, m) > 0.0 && st.f_K[i] == 0.0 {
+            crate::works::first_instalment(st.f_order_K[i], ask, C.m_cap.row(m), st.f_order.row(i), req_inv.row_mut(r));
+            continue;
+        }
         for g in 0..G {
             req_inv[(r, g)] = st.f_order[(i, g)] * ask;
         }
@@ -1588,8 +1593,12 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
             for g in 0..G {
                 st.f_order[(i, g)] = (st.f_order[(i, g)] - inv_got[(r, g)]).max(0.0);
             }
-            let addK = if parts {
-                crate::works::plant_ready(st.f_order_K[i], C.m_cap.row(st.f_method[i]), st.f_order.row(i))
+            let m = st.f_method[i];
+            let min = crate::works::minimum(C, P, m);
+            let addK = if min > 0.0 && st.f_K[i] == 0.0 {
+                crate::works::first_ready(min, st.f_order_K[i], C.m_cap.row(m), st.f_order.row(i))
+            } else if parts || min > 0.0 {
+                crate::works::plant_ready(st.f_order_K[i], C.m_cap.row(m), st.f_order.row(i))
             } else {
                 let frac = if remaining_value[r] > 1e-12 { inv_pay[r] / remaining_value[r].max(1e-12) } else { 1.0 };
                 st.f_order_K[i] * frac.clamp(0.0, 1.0)
@@ -1597,7 +1606,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
             st.f_K[i] += addK;
             st.f_order_K[i] -= addK;
             // A very small quantity can still hold up a whole works.
-            let done = if parts { st.f_order_K[i] <= 1e-9 } else { C.sum_goods_of(st.f_order.row(i)) < 1e-6 || st.f_order_K[i] < 1e-9 };
+            let done = if parts || min > 0.0 { st.f_order_K[i] <= 1e-9 } else { C.sum_goods_of(st.f_order.row(i)) < 1e-6 || st.f_order_K[i] < 1e-9 };
             if done {
                 st.f_order_K[i] = 0.0;
                 st.f_order.row_mut(i).iter_mut().for_each(|v| *v = 0.0);
