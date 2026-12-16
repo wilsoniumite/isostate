@@ -6,7 +6,8 @@
 //! other towns, out of store) equals what left it (bought, sold to other towns,
 //! into store or spoiled) within a hundredth, and the drawing's own ribbons
 //! carry exactly the books' figures. Each box's worth in and out is the sum of
-//! its ribbons, no more than the budget of boxes stands by name, the columns
+//! its ribbons, no more than the budget of boxes stands by name, the works
+//! past it are gathered by the section of what they make, the columns
 //! run from the sources on the left to the sinks on the right, and every word
 //! is a word. Before a year has closed, with the books switched off, and
 //! for a town that is not there, the question is refused in a sentence.
@@ -18,7 +19,7 @@
 
 use isostate_core::accounts;
 use isostate_core::inspect::{Thing, tell};
-use isostate_core::making::{Kind, MOST_LAND, MOST_WORKS, Making};
+use isostate_core::making::{Kind, MOST_LAND, MOST_SECTIONS, MOST_WORKS, Making};
 use isostate_core::params::Rules;
 use isostate_core::save::Game;
 
@@ -94,10 +95,22 @@ fn check(g: &Game) {
             assert!(!x.said.is_empty() && x.said.iter().all(|l| !l.is_empty() && !l.contains("NaN") && !l.contains("inf")), "{name}, {}: {:?}", x.label, x.said);
         }
         let named = |k: Kind| m.nodes.iter().filter(|x| x.kind == k).count();
-        assert!(named(Kind::Land) <= MOST_LAND + 1 && named(Kind::Works) <= MOST_WORKS + 1, "{name}: {} land and {} works by name", named(Kind::Land), named(Kind::Works));
-        assert!(named(Kind::OtherLand) <= 1 && named(Kind::OtherWorks) <= 1);
+        // past the cap the works are gathered by the section of what they make: a box a section
+        // (one of a single kind keeps its name), and past MOST_SECTIONS the smallest together
+        assert!(named(Kind::Land) <= MOST_LAND + 1, "{name}: {} land by name", named(Kind::Land));
+        assert!(named(Kind::Works) + named(Kind::OtherWorks) <= MOST_WORKS + MOST_SECTIONS, "{name}: {} works by name and {} gathered", named(Kind::Works), named(Kind::OtherWorks));
+        assert!(named(Kind::OtherLand) <= 1 && named(Kind::OtherWorks) <= MOST_SECTIONS);
+        assert!(m.nodes.iter().filter(|x| x.label == "Other works").count() <= 1);
+        for x in m.nodes.iter().filter(|x| x.kind == Kind::OtherWorks && x.label != "Other works") {
+            let section = x.label.split(", ").next().unwrap_or("");
+            assert!(m.key.sections.iter().any(|s| s.label == section) && x.label.ends_with(" kinds"), "{name}: a gathered box {}", x.label);
+            // what its kinds sold one another runs from the box to itself, and its words say so
+            let own: f64 = m.ribbons.iter().filter(|r| r.from == r.to && m.nodes[r.from].label == x.label).map(|r| r.value).sum();
+            assert_eq!(own > 0.0, x.said.iter().any(|l| l.starts_with("Own use ")), "{name}, {}: own use {own}", x.label);
+        }
         for r in &m.ribbons {
             let (a, b) = (&m.nodes[r.from], &m.nodes[r.to]);
+            assert!(r.carry.is_finite() && r.carry >= 0.0);
             assert!(r.qty > 0.0 && r.value.is_finite(), "{name}: a ribbon of {} from {} to {}", C.good_name[r.good], a.label, b.label);
             assert_eq!(r.back, r.from != r.to && a.col >= b.col, "{name}: {} to {}", a.label, b.label);
             assert!(!r.said.is_empty() && r.said.iter().all(|l| !l.contains("NaN")));
@@ -145,4 +158,53 @@ fn without_the_books_the_making_is_refused_in_a_sentence() {
     assert!(!g.sim.params.accounts.enabled);
     let e = tell(&g.sim, Thing::Making(0)).expect_err("no books");
     assert!(e.starts_with("The books of account are off") && e.ends_with('.'), "{e}");
+}
+
+/// A joint firm supplies both goods from the same box. Carting belongs
+/// with its goods even when the buyer is hidden in a gathered section.
+#[test]
+fn one_firm_can_send_two_goods_and_a_section_can_supply_itself() {
+    use accounts::{GoodBooks, MethodBooks, TownBooks, WorksInput};
+    use isostate_core::making::from_books;
+    let mut C = isostate_core::tree::game_content_at(isostate_core::tree::GAME_STAGE);
+    let g = |name| C.good_name.iter().position(|n| n == name).unwrap();
+    let (a, b, joint) = (g("iron"), g("steel"), g("coal"));
+    let mut tb = TownBooks {
+        goods: (0..C.G).map(|good| GoodBooks { good, price: 2.0, ..Default::default() }).collect(),
+        ..Default::default()
+    };
+    let top: Vec<_> = (0..C.G).filter(|i| ![a, b, joint].contains(i)).take(MOST_WORKS).collect();
+    for (m, &good) in top.iter().chain(&[a, b]).enumerate() {
+        let q = if m < MOST_WORKS { 100.0 } else { 5.0 };
+        C.method_outputs[m] = vec![(good, 1.0)];
+        C.method_out[m] = good;
+        tb.methods.push(MethodBooks { method: m, good, works: 1.0, out: q, value: 2.0 * q, ..Default::default() });
+        let gb = &mut tb.goods[good];
+        gb.made = q;
+        gb.bought = q;
+        gb.households = q;
+    }
+    C.method_outputs[0].push((joint, 0.5));
+    tb.goods[joint].made = 50.0;
+    tb.goods[joint].bought = 50.0;
+    tb.goods[joint].households = 50.0;
+    tb.methods[0].value += 100.0;
+    // The small steel firm buys iron from its own section.
+    tb.goods[a].households = 1.0;
+    tb.goods[a].works_inputs = 4.0;
+    let buyer = tb.methods.last_mut().unwrap();
+    buyer.cart_in = 1.25;
+    buyer.uses.push(WorksInput { good: a, used: 4.0, ..Default::default() });
+    let m = from_books(&C, &tb, &|_| false, &[]);
+    let own = m.ribbons.iter().find(|r| r.from == r.to).expect("a sale within Metals");
+    let section = &m.nodes[own.from];
+    assert_eq!(section.label, "Metals, 2 kinds");
+    assert_eq!((own.good, own.value, own.carry, own.back), (a, 8.0, 1.25, false));
+    assert!(section.said.iter().any(|s| s.starts_with("Own use £8")));
+    let flows: Vec<_> = m.ribbons.iter().filter(|r| m.nodes[r.from].good == Some(top[0])).collect();
+    assert_eq!(flows.len(), 2);
+    assert!(flows.iter().any(|r| r.good == joint && r.qty == 50.0));
+    assert!(flows.iter().any(|r| r.good == top[0] && r.qty == 100.0));
+    assert_eq!(m.said.matches('.').count(), 3);
+    assert!(m.said.split('.').all(|line| line.split_whitespace().count() <= 18));
 }

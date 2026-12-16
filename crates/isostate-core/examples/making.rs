@@ -9,8 +9,8 @@
 //! `--year` (`--to` the last year, 1900 unless said), as the viewer starts
 //! one, and the town's books of the year before are read. `--largest` takes
 //! the town with the most people; `--list` names the towns with their people
-//! and their hands on the land and in works; `--every` gives a line a town,
-//! its boxes of the land and the works by hands. `--said` prints what each box
+//! and their workers on the land and in works; `--every` gives a line a town,
+//! its boxes of the land and the works by workers. `--said` prints what each box
 //! and ribbon says under the pointer; `--all` prints every ribbon; `--hand`
 //! what the panel's menus offer the hand for each kind of works; `--edits
 //! FILE` gives a list of dated edits on the way, as the tell example does.
@@ -70,13 +70,13 @@ fn main() {
     let st = &g.sim.st;
     // the works built by hand on the way, and what became of them
     for f in (0..st.F_count).filter(|&f| st.f_reason[f].kind == "hand") {
-        let fate = if st.f_alive[f] { format!("standing, plant {:.1} a month, cash {:.0}", st.f_K[f], st.f_cash[f]) } else { format!("closed in {}", st.f_died[f]) };
+        let fate = if st.f_alive[f] { format!("at work, capacity {:.1} a month, cash {:.0}", st.f_K[f], st.f_cash[f]) } else { format!("closed in {}", st.f_died[f]) };
         println!("  built by hand: {} (works {f}), {} in {}: {fate}", st.f_name[f], g.sim.content.method_label[st.f_method[f]], st.f_born[f]);
     }
     let active: Vec<usize> = (0..st.town_name.len()).filter(|&t| st.town_active[t]).collect();
     if list {
         for &t in &active {
-            println!("  {t:3}  {:<16} {:>9.0} people, {:>7.0} on the land, {:>7.0} in works", st.town_name[t], st.pop[t], st.ag_labor[t], st.ind_labor[t]);
+            println!("  {t:3}  {:<16} {:>9.0} people, {:>7.0} on the land, {:>7.0} in firms", st.town_name[t], st.pop[t], st.ag_labor[t], st.ind_labor[t]);
         }
     }
     // --every: a line a town, its boxes of the land and the works with their hands
@@ -130,11 +130,11 @@ fn main() {
             }
         };
         println!("\n{}", m.said);
-        println!("{} boxes, {} ribbons ({} run back), {} faint kinds, {} columns; {:.0} hands", m.nodes.len(), m.ribbons.len(), m.ribbons.iter().filter(|r| r.back).count(), m.faint.len(), m.cols, m.hands);
+        println!("{} boxes, {} ribbons ({} run back), {} faint kinds, {} columns; {:.0} workers", m.nodes.len(), m.ribbons.len(), m.ribbons.iter().filter(|r| r.back).count(), m.faint.len(), m.cols, m.hands);
         for c in 0..m.cols {
             println!("  column {c}:");
             for n in m.nodes.iter().filter(|n| n.col == c) {
-                println!("    {:<34} {:>9.0} hands {:>6.1} works  in {:>12.0}  out {:>12.0}", n.label, n.hands, n.works, n.value_in, n.value_out);
+                println!("    {:<34} {:>9.0} workers {:>6.1} firms  in {:>12.0}  out {:>12.0}", n.label, n.hands, n.works, n.value_in, n.value_out);
                 if said {
                     for l in &n.said {
                         println!("        {l}");
@@ -182,12 +182,12 @@ fn main() {
                     Ok(o) => format!("build {} on {}, {}, for {:.0}, {:.0}% a year", o.label.to_lowercase(), o.cell % st.world.W, o.cell / st.world.W, o.cost, 100.0 * o.ret),
                     Err(why) => format!("none offered: {why}"),
                 };
-                println!("    {:<22} {} standing; {build}", m.good_label[k.good], k.standing.len());
+                println!("    {:<22} {} firms at work, {build}", m.good_label[k.good], k.standing.len());
                 for x in &k.methods {
                     let state = if x.forbidden {
                         "turned off by hand".to_string()
                     } else if x.standing > 0 {
-                        format!("in use, {} works", x.standing)
+                        format!("in use, {} firms", x.standing)
                     } else if x.known {
                         "known, used by none".to_string()
                     } else if x.discover.is_some() {

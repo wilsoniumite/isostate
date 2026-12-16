@@ -903,6 +903,38 @@ there is one field, one bid for it and one harvest. A reaper doing the
 cutting must take the place of the improvement for that job. A purchase
 order alone does no cutting.
 
+### Sharing the machinery
+
+`cargo run -p isostate-matter --example crops -- --service-out service.toml`
+writes a second table. The 59 hours of field labour per hectare assume
+both cutting and threshing by horse machinery. Read the mass of one
+whole reaper and one whole thresher from the two invention rows. Let
+the same pair work 100 acres of wheat a year, hired by several farms.
+This is assumed annual work. The two machines can wear out at quite
+different rates.
+
+The [reaper account](https://www.gutenberg.org/cache/epub/19547/pg19547-images.html)
+still had a sound machine after about 700 acres. Allow that much
+service and charge the reported repairs per hundred acres against
+the [smaller machine's price](https://ldsgenealogy.com/MD/books/The-Baltimore-directory-for-containing-the-names-of-the-inhabitants-their-places-of-business-and-dwelling-houses-the-City-register-1845-part-41.htm).
+For the horse thresher take [Sullivan's 1846 budget](https://electricscotland.com/agriculture/aberdeenshire04.pdf#page=8)
+for loss of value, oil and repairs. His crop was oats. Applying his
+annual charges to wheat is the weakest part of the estimate.
+
+| Bill per hectare of wheat | Units of machinery |
+|---|---:|
+| Replacement | 0.13562 |
+| Oil and repairs, at the same value | 0.03027 |
+| Total | 0.16589 |
+
+At 0.4135 a unit this costs 5.71 hours of wages per wheat hectare.
+It leaves about 57.6 hours of the saving after allowing for the
+horses' care and feed. At 4.59 a unit that advantage is gone.
+The calculation excludes interest and any further plant for the
+horses. The file gives both maker keys so a world with the two
+separate machines can require both. The combined bill is for a
+trial with the general machinery trade.
+
 ## Where things are
 
 - [matter-route.md](matter-route.md): the route this page serves.

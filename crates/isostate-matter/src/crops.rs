@@ -6,6 +6,7 @@ use crate::inventions::Top;
 use crate::{Capability, Menu, Row};
 use serde::{Deserialize, Serialize};
 
+pub mod service;
 pub mod staple;
 
 pub const NAMES: &str = include_str!("../data/crops.toml");
