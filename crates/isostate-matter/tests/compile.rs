@@ -95,6 +95,52 @@ fn a_plant_bill_prices_the_yard_in_loads_per_month_of_capacity() {
 }
 
 #[test]
+fn the_first_cast_can_buy_its_stack_and_kilns_without_castings_or_machinery() {
+    let stack = include_str!("../data/plant_trials/dry_stack.toml");
+    let mill = include_str!("../data/plant_trials/stone_mill.toml");
+    let kiln = include_str!("../data/plant_trials/field_kiln.toml");
+    let start = format!("{COKE}\n{FIREBRICK}\n{BARS}\n{SHAFT}\n{CLAMP}");
+    let old = with_trades(&start).unwrap();
+    let new = with_trades(&format!("{start}\n{stack}\n{mill}\n{kiln}")).unwrap();
+    let overlay = |w: &compile::Written| compile::read_game(&w.files.iter().find(|(k, _)| k == "content.toml").unwrap().1).unwrap();
+    let (a, b) = (overlay(&old), overlay(&new));
+    assert_eq!(a.methods.len(), b.methods.len());
+    for (before, after) in old.cards.iter().zip(&new.cards) {
+        assert_eq!((&before.method, &before.output, &before.inputs, before.heat, before.labor),
+            (&after.method, &after.output, &after.inputs, after.heat, after.labor));
+        if !matches!(after.method.as_str(), "charcoal_furnace" | "firebrick_kiln" | "lime_kiln") {
+            assert_eq!(before.capital, after.capital);
+        }
+    }
+
+    // Per monthly load of capacity. The stack still buys firebrick to
+    // run, and the yard still needs ordinary brick and sawn timber.
+    let stack_kg = [("bar_iron", 2862.0 + 2422.0, 18.1), ("stone", 339802.0 + 1019406.0, 39.9),
+        ("bricks", 28000.0, 29.0), ("clay", 7000.0, 36.3)];
+    let mill_kg = [("bricks", 259228.0 + 36000.0 + 135453.0, 29.0), ("lumber", 20000.0, 21.8), ("stone", 2000.0, 39.9)];
+    let kiln_kg = [("stone", 123000.0, 39.9), ("bar_iron", 1160.0, 18.1)];
+    for (name, output, annual, materials) in [
+        ("charcoal_furnace", 18.1, 690912.0, &stack_kg[..]),
+        ("firebrick_kiln", 29.0, 4380954.0, &mill_kg[..]),
+        ("lime_kiln", 27.2, 549000.0, &kiln_kg[..]),
+    ] {
+        let before = a.methods.iter().find(|m| m.name == name).unwrap();
+        let after = b.methods.iter().find(|m| m.name == name).unwrap();
+        assert_eq!(before.k0, after.k0);
+        assert_eq!(after.capital.len(), materials.len());
+        let card = new.cards.iter().find(|c| c.method == name).unwrap();
+        let bill = card.capital.as_ref().unwrap();
+        for &(material, kg, unit) in materials {
+            let expected = kg / unit * 12.0 * output / annual;
+            assert!((bill[material] - expected).abs() < 1e-12);
+            assert!((after.capital[material] / expected - 1.0).abs() < 0.0005);
+        }
+    }
+    let furnace = b.methods.iter().find(|m| m.name == "charcoal_furnace").unwrap();
+    assert!(furnace.inputs["firebrick"] > 0.0);
+}
+
+#[test]
 fn a_plant_bill_leaves_a_new_trades_least_size_alone() {
     // A synthetic change of bill. The new trade must already have an
     // ordinary plant with a minimum size. That plant still fixes K0.
