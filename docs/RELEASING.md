@@ -63,6 +63,8 @@ cargo test --locked --profile work -p isostate-core --test all -- same_maths:: t
 
 Investigate any change to the hashes before proceeding. After landing, try the workflow on main with `quick` and read the golden step for Linux and for each Mac target. A failed golden step still lets its job finish successfully.
 
+The run summary reports the [outcome before that allowance](https://docs.github.com/en/actions/reference/workflows-and-actions/contexts#steps-context) for each target. If two runs of the same start differ, look for the earliest month and column in the log. This compares the numbers before the CSV rounds them. To keep both runs locally, set `ISOSTATE_GOLDEN_DUMP` to an empty directory for the golden test. Compare `game6-2050` with `game6-2050-again` for settled, or `landfall6-2050` with `landfall6-2050-again` for landfall. Keep the existing hashes while investigating.
+
 ## What a player needs
 
 - **Windows** 10 or 11, 64-bit, with graphics that do DirectX 12 or Vulkan: nearly every card or laptop made since about 2015. The game finds whichever there is; it has not been tried on weak graphics (an old laptop's integrated chip), where it may be slow.
