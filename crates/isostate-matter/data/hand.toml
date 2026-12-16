@@ -120,7 +120,8 @@ why = "cloth of wool, a square metre; its kilograms are the wool its row takes"
 
 [good.bricks]
 counterpart = "mat:brick"
-why = "brick, fired clay"
+also = ["mat:fired_clay"]
+why = "brick and tile by weight, including the tiled roof of a kiln in plant.toml"
 
 [good.machinery]
 counterpart = "prod:machinery:general"
@@ -151,9 +152,8 @@ why = "lime and cement: quicklime, slaked lime, hydraulic lime and Portland ceme
 why = "no counterpart: matter has no fermentation"
 
 [good.pottery]
-counterpart = "mat:fired_clay"
-also = ["mat:porcelain"]
-why = "fired clay and porcelain"
+counterpart = "mat:porcelain"
+why = "porcelain for the table. The potbank makes earthenware but a kiln buys tiles as bricks."
 
 [good.gas]
 counterpart = "cpd:CH4"
