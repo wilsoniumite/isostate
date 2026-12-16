@@ -1586,6 +1586,42 @@ work of 300 days. The yard can still employ many breakers.
 It keeps the same least size as the mill so that a cheaper
 way to start a small business is a separate trial.
 
+### Learning to use the stamp mill
+
+A process learnt from `experience` waits on a multiple of the
+average annual output in the warm-up. If that output is zero
+the core uses a very large number, 10¹⁸. A new trade can be
+busy for a century without bringing the island any nearer
+to learning its next method in practice.
+
+A `[[technique]]` can give `loads` instead. Set exactly one
+of the two measures. One load means a unit of the good in
+the game. The core compares the island's cumulative production
+with this quantity. At the stated quantity the yearly chance
+of discovery has reached half its maximum under the ordinary
+rule. The quantity is an estimate. It sets no date.
+
+For example, keep the two arguments for hand breaking above
+and add these.
+
+```
+--trades crates/isostate-matter/data/trades/limestone_stamps.toml
+--fixed-inputs limestone_stamps
+```
+
+The island knows how to break stone by hand. It can learn to
+build a mill after gaining experience of the product. The
+trial sets `loads = 136440.0`, a year at a mill's capacity of
+11,370 loads a month. That is about 5,444 tonnes. Each method
+buys the same weight of stone. The stamp mill pays for its
+power and plant and needs about a fifth as much labour.
+
+This is the one case where two techniques may take the same
+row. The first is a hand breaker with its own tools and
+hours. The second names it as a parent and takes the whole
+original bill, including the drive. The two yards can go on
+competing once a town has learnt both methods.
+
 ## Where things are
 
 - [matter-route.md](matter-route.md): the route this page serves.

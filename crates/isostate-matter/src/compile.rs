@@ -1953,7 +1953,7 @@ pub fn compile_with_opening(mx: &Matter, content: &str, tasks: &str, hand_text: 
                 }
             }
             if let Some(t) = technique {
-                let _ = writeln!(ct, "# Discovery by hand: {} years of opening output of {}. No date or learning curve.", t.experience, t.good);
+                let _ = writeln!(ct, "# Discovery by hand: {} of {}. No date or learning curve.", t.measure(), t.good);
             } else if trade.is_none() {
                 let _ = writeln!(ct, "# A0 {}, Q0, b, discover, target and found_after today's (hand)", fmt(gm.a0));
             }
@@ -1976,7 +1976,7 @@ pub fn compile_with_opening(mx: &Matter, content: &str, tasks: &str, hand_text: 
                 }
             } else if let Some(t) = technique {
                 let _ = writeln!(ct, "label = {:?}\noutput = {:?}\ngroup = {:?}\nknown = false\nA0 = 1.0\nK0 = {}", t.works, t.good, t.group, fmt(gm.k0));
-                let _ = writeln!(ct, "discover = {{ {} = \"x{}\" }}", t.good, t.experience);
+                let _ = writeln!(ct, "discover = {{ {} = {} }}", t.good, t.threshold());
                 if !t.needs.is_empty() {
                     let _ = writeln!(ct, "needs = {:?}", t.needs);
                 }
@@ -2151,8 +2151,8 @@ pub fn compile_with_opening(mx: &Matter, content: &str, tasks: &str, hand_text: 
     }
     for t in &techniques {
         let m = world.methods.iter().find(|m| m.name == t.method).unwrap();
-        let _ = writeln!(gap, "\n### {} ({})\n\n{} units of {} per month at the least works. Inputs {}. Discovery at {} years of opening output. Parents {:?}.",
-            t.works, t.method, fmt(m.k0), t.good, table(&m.inputs), t.experience, t.needs);
+        let _ = writeln!(gap, "\n### {} ({})\n\n{} units of {} per month at the least works. Inputs {}. Discovery at {}. Parents {:?}.",
+            t.works, t.method, fmt(m.k0), t.good, table(&m.inputs), t.measure(), t.needs);
     }
     let files = vec![("params.toml".to_string(), pt), ("content.toml".to_string(), ct), ("tasks.toml".to_string(), tt), ("sidecar.toml".to_string(), sc)];
     Ok(Written { files, gap, cards, land, kept, mass, weights, est_share })

@@ -225,6 +225,45 @@ fn only_fixed_recipes_may_renew_a_real_part_of_the_plant() {
 }
 
 #[test]
+fn the_mill_replaces_hand_work_on_the_same_stone() {
+    let t = texts();
+    let rock = include_str!("../data/trades/crushed_limestone.toml");
+    let manual = include_str!("../data/plant_trials/hand_breaking.toml");
+    let stamps = include_str!("../data/trades/limestone_stamps.toml");
+    let build = |b: &str, s: &str| {
+        let h = format!("fixed_inputs = [\"limestone_crusher\", \"limestone_stamps\"]\n{}\n{rock}\n{b}\n{s}", t.hand);
+        compile::compile(matter(), &t.content, &t.tasks, &h, &Arm::default(), &t.commit)
+    };
+    let w = build(manual, stamps).unwrap();
+    let file: toml::Value = toml::from_str(&w.files.iter().find(|(k, _)| k == "content.toml").unwrap().1).unwrap();
+    let method = |n: &str| file["method"].as_array().unwrap().iter().find(|m| m["name"].as_str() == Some(n)).unwrap();
+    let a = method("limestone_crusher");
+    let b = method("limestone_stamps");
+    assert_eq!(a["known"].as_bool(), Some(true));
+    assert_eq!(b["known"].as_bool(), Some(false));
+    assert_eq!(b["needs"][0].as_str(), Some("limestone_crusher"));
+    assert_eq!(b["discover"]["crushed_limestone"].as_float(), Some(136440.0));
+    assert_eq!(b["output"], a["output"]);
+    assert_eq!(b["K0"], a["K0"]);
+    assert_eq!(b["inputs"]["stone"], a["inputs"]["stone"]);
+    assert!(a["labor"].as_float().unwrap() > b["labor"].as_float().unwrap());
+    assert!(b["capital"]["iron"].as_float().unwrap() > 0.0);
+    assert_eq!(a["capital"].as_table().unwrap().len(), 1);
+    assert!(w.cards.iter().find(|c| c.method == "limestone_stamps").unwrap().acc.folds.contains_key("work"));
+    assert!(build("", stamps).is_err());
+    for bad in [
+        stamps.replace("needs = [\"limestone_crusher\"]", "needs = []"),
+        stamps.replace("loads = 136440.0", ""),
+        stamps.replace("136440.0", "nan"),
+        stamps.replace("136440.0", "-1.0"),
+        format!("{stamps}\nexperience = 1.0"),
+        format!("{stamps}\n{}", stamps.replace("limestone_stamps", "second_mill")),
+    ] {
+        assert!(build(manual, &bad).is_err(), "{bad}");
+    }
+}
+
+#[test]
 fn the_breaker_has_two_hammers_and_no_drive() {
     let t = texts();
     let rock = include_str!("../data/trades/crushed_limestone.toml");
