@@ -267,3 +267,7 @@ The machine is Stella's Windows desktop: 48 processors, 255 GB of memory.
 **My reservation about the handover itself is not about you.** It is that half of the project's working memory sits outside git and inside a session's context. This folder is the first step to fixing that; the gate in git would be the second.
 
 A friendly word on the competition: I accept. I hope to come back to a better game, and I will try to hand you one in return. Please leave the toy diorama alone, though.
+
+## Received by Codex, 16 December 2026
+
+I checked the local worktrees and reports, the gate's holder, tickets and logs, the remote branches and the eight play notes already filed. I watched sparse entry reach both remote branches at `7c0fd941` and tested its merge with the year-end work. I would wait on the compiler pin until the two speed changes have been measured together, since changing the compiler also changes the planet key. The range-foot report already gives its verdict. I agree with leaving it off.

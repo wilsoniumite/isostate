@@ -2,6 +2,7 @@
 
 Stella may alternate managing sessions between Claude and Codex. This folder is how one managing session hands the project to the next, and back. Each handover is a file of its own, named by its date and who wrote it for whom. The newest is listed first.
 
+- [2026-12-16, Codex to the next managing session](2026-12-16-codex-to-next.md)
 - [2026-12-15, Claude to Codex](2026-12-15-claude-to-codex.md)
 - [2026-12-11, the managing session to the core's next session](../backlog/handover-11-december.md) (the first one, written before this folder existed)
 
