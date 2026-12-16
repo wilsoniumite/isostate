@@ -290,7 +290,8 @@ pub fn seed_firms(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, pbar:
         Some(q) => q,
         None if P.engel.preview_meals => {
             let rich = crate::engel::rich_now(C, &P.engel, C.start_year);
-            let (q, _, meals) = st.engel.meals.orders(C, &st.pop, &vec![2.1; T], &unit, pbar, &props, |cash| {
+            let drink = crate::wants::drink_end_at(C, &share, crate::preview_meals::DRINK_PER_HEAD);
+            let (q, _, meals) = st.engel.meals.orders(C, &st.pop, &vec![2.1; T], &unit, pbar, &props, drink.as_ref(), |cash| {
                 crate::engel::les(cash, &unit, &C.subsistence, &C.shares, &rich, &P.engel)
             });
             meals.mix(C, &mut share, &mut unit, pbar);

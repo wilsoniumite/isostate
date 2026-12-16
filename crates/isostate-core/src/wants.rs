@@ -340,12 +340,17 @@ pub fn mask_rows(rows: &Mat, s: usize) -> Mat {
 /// One unit of either counts once in the limit. Only the two-good drink
 /// need with no floor has this meaning, and a tighter authored end wins.
 pub(crate) struct DrinkEnd {
-    need: usize,
-    by_town: Vec<f64>,
+    pub(crate) need: usize,
+    pub(crate) by_town: Vec<f64>,
 }
 
 fn brewing(P: &Params) -> bool {
     P.wants.enabled && P.wants.ends && P.wants.brew_limit > 0.0
+}
+
+fn grain_and_beer(C: &Content, s: usize) -> bool {
+    C.subsistence[s] == 0.0 && C.servers[s].len() == 2
+        && C.servers[s].iter().all(|&(g, _)| matches!(C.good_name[g].as_str(), "grain" | "beer"))
 }
 
 /// Check the extra end against the world as laid, including the same
@@ -355,8 +360,7 @@ pub(crate) fn check_drink(C: &Content, P: &Params) -> Result<(), String> {
         return Ok(());
     }
     let s = C.service_name.iter().position(|v| v == "table").ok_or("wants.brew_limit needs the table service")?;
-    let servers = &C.servers[s];
-    if C.subsistence[s] != 0.0 || servers.len() != 2 || !servers.iter().all(|&(g, _)| matches!(C.good_name[g].as_str(), "grain" | "beer")) {
+    if !grain_and_beer(C, s) {
         return Err("wants.brew_limit needs a table with no floor served by grain and beer alone".into());
     }
     let room = room_on(C, P).then(|| shelter(C)).flatten();
@@ -372,11 +376,19 @@ pub(crate) fn drink_end(C: &Content, P: &Params, share: &Mat) -> Option<DrinkEnd
     if !brewing(P) {
         return None;
     }
+    drink_end_at(C, share, P.wants.brew_limit)
+}
+
+/// The ordinary meal budgets and the comparison world value drink in
+/// the same physical units. Other worlds can have different groceries.
+pub(crate) fn drink_end_at(C: &Content, share: &Mat, limit: f64) -> Option<DrinkEnd> {
     let s = C.service_name.iter().position(|v| v == "table")?;
-    let servers = &C.servers[s];
+    if !grain_and_beer(C, s) {
+        return None;
+    }
     let by_town = (0..share.rows).map(|t| {
-        let goods: f64 = servers.iter().map(|&(g, v)| share[(t, g * C.S + s)] / v).sum();
-        (P.wants.brew_limit / goods).min(C.ends[s])
+        let goods: f64 = C.servers[s].iter().map(|&(g, v)| share[(t, g * C.S + s)] / v).sum();
+        (limit / goods).min(C.ends[s])
     }).collect();
     Some(DrinkEnd { need: s, by_town })
 }

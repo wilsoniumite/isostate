@@ -217,6 +217,39 @@ pub struct Reading {
     pub closing: f64,
 }
 
+/// Provisional monthly appetite per person. A load of beer requires
+/// 0.92 or 1.2 loads of grain. Count it once, as for a load brewed at
+/// home. The service credits express how much people prefer bought beer.
+pub(crate) const DRINK_PER_HEAD: f64 = 1.0;
+
+/// Give the other purchases the money left after the kitchen's order.
+/// Keep their relative values, allowing the desire for drink to fall as
+/// the family buys more of it. Reassign what it saves to the other needs.
+fn spend_rest(row: &mut [f64], unit: &[f64], other: f64, left: f64, drink: Option<(usize, f64)>) {
+    if other <= 0. {
+        return;
+    }
+    if let Some((s, end)) = drink {
+        let cost = row[s] * unit[s];
+        if cost > 0. && other > cost && end.is_finite() && end > 0. {
+            let b = cost / other;
+            let mut spent = [0.; 2];
+            crate::wants::spend(&[b, 1. - b], &[b / (end * unit[s]), 0.], left, &mut spent);
+            for (j, x) in row.iter_mut().enumerate().skip(1) {
+                if j == s {
+                    *x = spent[0] / unit[s];
+                } else {
+                    *x *= spent[1] / (other - cost);
+                }
+            }
+            return;
+        }
+    }
+    for x in &mut row[1..] {
+        *x *= left / other;
+    }
+}
+
 impl Meals {
     pub(crate) fn peak_dearth(&self, t: usize) -> f64 {
         self.peak_dearth.get(t).copied().unwrap_or(0.)
@@ -258,10 +291,12 @@ impl Meals {
         }
     }
 
-    /// Preserve the mix of non-food purchases from each group's ordinary
-    /// choice. Landlords keep their own orders. Rent, if any, has been paid.
+    /// Start with each group's own mix of non-food purchases. Allow for
+    /// brewing after the kitchen has ordered. Landlords have their own orders.
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn orders(
         &self, c: &Content, pop: &[f64], money: &[f64], unit: &Mat, price: &Mat, props: &Mat,
+        drink: Option<&crate::wants::DrinkEnd>,
         choose: impl Fn(&[f64]) -> (Mat, Vec<f64>),
     ) -> (Mat, Vec<f64>, Orders) {
         assert_eq!(self.pantry.len(), pop.len(), "each town needs a cupboard for every budget");
@@ -285,12 +320,8 @@ impl Meals {
                 let orders = &mut by_food[t * width..(t + 1) * width];
                 let paid = menus[t].map_or(0., |menu| menu.order(cash[t], old, orders, i));
                 row[0] = c.subsistence[0] * orders.iter().map(|a| a[i]).sum::<f64>();
-                if other > 0. {
-                    let scale = (cash[t] - paid).max(0.) / other;
-                    for x in &mut row[1..] {
-                        *x *= scale;
-                    }
-                }
+                let end = drink.map(|d| (d.need, d.by_town[t]));
+                spend_rest(row, unit.row(t), other, (cash[t] - paid).max(0.), end);
                 for (avg, &x) in q.row_mut(t).iter_mut().zip(row.iter()) {
                     *avg += x / groups;
                 }
@@ -451,6 +482,19 @@ mod tests {
     }
 
     #[test]
+    fn the_money_left_over_from_brewing_goes_to_other_needs() {
+        let prices = [1., 2., 4., 1.];
+        for left in [0., 0.5, 1., 10., 1e5] {
+            let mut q = [1.12, 3., 1., 2.];
+            spend_rest(&mut q, &prices, 12., left, Some((2, 0.15)));
+            assert_eq!(q[0], 1.12);
+            assert!(q[2] >= 0. && q[2] < 0.15);
+            assert!((q[1] - q[3] * 1.5).abs() <= 1e-12 * left);
+            assert!((q[1] * 2. + q[2] * 4. + q[3] - left).abs() <= 1e-12 * left);
+        }
+    }
+
+    #[test]
     fn five_budgets_exhaust_the_same_money_and_divide_receipts_by_their_orders() {
         let mut c = crate::default_content();
         c.servers[0] = vec![(0, 1.)];
@@ -460,7 +504,7 @@ mod tests {
         prices[(0, 1)] = 3.;
         c.subsistence[0] = 1.;
         c.props[(0, 0)] = 1.;
-        let (q, _, plans) = m.orders(&c, &[50.], &[4.], &prices, &prices, &c.props, |cash| {
+        let (q, _, plans) = m.orders(&c, &[50.], &[4.], &prices, &prices, &c.props, None, |cash| {
             crate::econ::les(cash, &prices, &[1., 1.], &[0.5, 0.5])
         });
         assert!((q[(0, 0)] + 3. * q[(0, 1)] - 4.).abs() < 1e-12);

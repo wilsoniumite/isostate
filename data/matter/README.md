@@ -61,7 +61,18 @@ game's usual rules. Take back restores the state before the last edit.
   and salted meat satisfy one appetite, so the cheaper one per ration
   gets the order. The earlier trial's extra grain charge is gone. The
   food table also reports how much of each group's meal came from meat
-  and milk. These are shares of food energy, not shares of spending.
+  and milk. The measure is the share of food energy.
+* An increase in rent income used to let a handful of landlords buy
+  hundreds of people's worth of grain. Landlords now follow the food
+  appetite in the service table. At high incomes their purchases
+  approach 1.7 rations per person per month. That is a limit on
+  purchases. Their actual meals are outside the five household budgets.
+* The household groups decide what to brew after the kitchen's order.
+  The landlords decide on their food and drink together. As the cost
+  of grain falls, both tend towards one load per person a month for
+  brewing at home and buying beer combined. The brewhouse needs 1.2
+  loads of grain for a load of beer, the steam brewery 0.92. Counting
+  a load either way is an estimate. Spare money goes to other purchases.
 * Both starts limit mining to the merchants' orders. A service can
   be sold the month after it is made. The merchant cannot keep the
   unsold part for another month or aim at two months in reserve.

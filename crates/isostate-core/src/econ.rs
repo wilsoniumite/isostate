@@ -626,6 +626,14 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     // wants: the ends, where they act (the linear expenditure system itself, to the bit, without)
     let ends = crate::wants::ends(C, P);
     let drink = crate::wants::drink_end(C, P, &share);
+    // The five kitchens reckon drink out of what is left after ordering
+    // food. Apply the appetite once, at that point. The landlords have
+    // one budget for everything, including food.
+    let at_table = if P.engel.preview_meals && drink.is_none() {
+        crate::wants::drink_end_at(C, &share, crate::preview_meals::DRINK_PER_HEAD)
+    } else {
+        None
+    };
     // engel: past a reference income the households' marginal shares lean toward
     // a richer set (docs/rules/engel.md); landlords, below, keep their own. After
     // 1900 the richer set itself may lean toward comfort (engel's lean)
@@ -653,7 +661,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         crate::wants::choose_with_drink(hpc, &unit, gamma, beta, crate::wants::Rich::Off, &P.engel, ends, drink.as_ref())
     };
     let (q_hh, subcost, meal_orders) = if P.engel.preview_meals {
-        st.engel.meals.orders(C, &st.pop, hpc, &unit, &st.price, &props, choose)
+        st.engel.meals.orders(C, &st.pop, hpc, &unit, &st.price, &props, at_table.as_ref(), choose)
     } else {
         let (q, sub) = choose(hpc);
         (q, sub, crate::preview_meals::Orders::default())
@@ -661,7 +669,8 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     let subcost = if room_rent.is_some() { full_sub } else { subcost };
     // Landlords choose independently before the households' actual food
     // purchases replace the common mix in the spending accounts.
-    let (q_l, _) = crate::wants::choose_with_drink(lpcg, &unit, gamma, lord_beta, crate::wants::Rich::Off, &P.engel, ends, drink.as_ref());
+    let lord_ends = if P.engel.preview_meals { Some(C.ends.as_slice()) } else { ends };
+    let (q_l, _) = crate::wants::choose_with_drink(lpcg, &unit, gamma, lord_beta, crate::wants::Rich::Off, &P.engel, lord_ends, drink.as_ref().or(at_table.as_ref()));
     let mut d_lord = goods_from_services(&q_l, &share, &props);
     let (mut share, mut unit) = (share, unit);
     let lord_food = meal_orders.mix(C, &mut share, &mut unit, &st.price);

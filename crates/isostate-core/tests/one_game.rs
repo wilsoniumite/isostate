@@ -122,9 +122,22 @@ fn both_starts_use_the_same_world_and_replay_next_month() -> Result<(), String> 
         assert_eq!(scheduled, 245);
         // The last unrecorded December and the first January must agree on
         // what was put away. Every food is eaten, lost or kept.
+        // Even a very rich landlord cannot eat or brew an unlimited
+        // quantity. The family's purchases pass through this budget too.
+        let grain = c.gi("grain");
+        let beer = c.gi("beer");
+        let grain_limit = c.ends[0] / c.props[(grain, 0)] + 1.;
+        assert!(grain_limit.is_finite());
+        let n_goods = c.G;
+        let mut mouths = vec![0.; game.sim.st.T_max];
         let mut last = game.sim.st.engel.meals.month.closing;
         assert!(last > 0.);
         for month in 0..14 {
+            if month < 12 {
+                for (n, &pop) in mouths.iter_mut().zip(&game.sim.st.pop) {
+                    *n += pop * game.sim.params.lord_share;
+                }
+            }
             game.month()?;
             let st = &game.sim.st;
             if month < 2 {
@@ -162,6 +175,17 @@ fn both_starts_use_the_same_world_and_replay_next_month() -> Result<(), String> 
         let books = &game.sim.st.acct;
         let year = &books.years[0];
         let rec = books.year(0).expect("first year's accounts");
+        let fields = isostate_core::accounts::GOODS_FIELDS;
+        for (t, people) in mouths.into_iter().enumerate() {
+            let bought = |g: usize| {
+                let at = (t * n_goods + g) * fields.len();
+                let paid = |name| rec.goods[at + fields.iter().position(|&s| s == name).unwrap()] as f64;
+                paid("landlords") + paid("families")
+            };
+            let used = bought(grain) + bought(beer);
+            assert!(bought(beer) <= people * 1.000001 + 1e-6);
+            assert!(used <= grain_limit * people * 1.000001 + 1e-6, "town {t}: {used} grain and beer for {people} person months");
+        }
         for (i, paid) in [year.spend_households, year.spend_landlords + year.spend_families].into_iter().enumerate() {
             let needs = rec.needs.chunks_exact(2).map(|row| row[i] as f64).sum::<f64>();
             assert!((needs - paid).abs() <= 1e-5 * paid.abs() + 1e-3, "column {i} needs {needs}, paid {paid}");
