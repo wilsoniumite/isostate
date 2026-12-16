@@ -14,6 +14,7 @@
 //! measuring a new table. Comparisons keep the game's stocks unless given their own table.
 //!
 //! Add a trade with `--trades crates/isostate-matter/data/trades/coke.toml --out runs/coke`.
+//! Try a later method with `--trades crates/isostate-matter/data/trades/spinning_mule.toml --out runs/wool`.
 //! Measure opening sales for that world before adding `--opening FILE`.
 //! With `--keep-folded` the new works can still open but have no outside buyers.
 //! Repeat `--trades FILE` to combine trades. To leave a single good with its
@@ -88,10 +89,14 @@ fn main() {
         }
     }
     for file in &trades {
-        let before = compile::read_hand(&hand).unwrap().trade.len();
+        let count = |s: &str| {
+            let h = compile::read_hand(s).unwrap();
+            h.trade.len() + h.technique.len()
+        };
+        let before = count(&hand);
         hand.push('\n');
         hand.push_str(&read(Path::new(file)));
-        assert!(compile::read_hand(&hand).unwrap().trade.len() > before, "expected [[trade]] in {file}");
+        assert!(count(&hand) > before, "expected [[trade]] or [[technique]] in {file}");
     }
     let commit = compile::tasks_commit(&root);
     let sales = match get("--opening").as_deref() {

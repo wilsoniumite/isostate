@@ -1,5 +1,6 @@
 //! Take an intermediate product out of the works that consume it. For
 //! now each new trade adds one product and one known way of making it.
+//! A technique adds a later process for a good already on sale.
 //! The row supplies the inputs and the size of the works comes from
 //! the same bill as the materials used to put it up. A product that
 //! used to share another's name may already have makers of its own.
@@ -30,10 +31,84 @@ pub struct Separation {
     pub label: String,
 }
 
+fn id(s: &str) -> bool {
+    !s.is_empty() && s.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'_')
+}
+
+/// An extra way to supply an existing market, learned by making that good.
+/// Its plant sets the scale. The discovery is the hand choice in this file.
+/// The date of the row in matter is only a comparison for the reader.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Technique {
+    pub method: String,
+    pub works: String,
+    pub row: String,
+    pub good: String,
+    pub group: String,
+    /// Years of the island's own opening output of the good.
+    pub experience: f64,
+    /// Parents must already be in the world. File order rules out cycles.
+    #[serde(default)]
+    pub needs: Vec<String>,
+}
+
+impl Technique {
+    pub(super) fn add(&self, mx: &Matter, game: &mut Game, hand: &mut Hand) -> Result<(), String> {
+        let err = |why: &str| format!("technique {} ({}): {why}", self.method, self.good);
+        if !id(&self.method) || !id(&self.group) || !id(&self.good)
+            || self.works.trim().is_empty() || self.works.chars().any(char::is_control)
+            || !self.experience.is_finite() || self.experience <= 0.0
+        {
+            return Err(err("check the names and years of experience"));
+        }
+        let method = |name: &str| game.methods.iter().any(|m| m.name == name);
+        if method(&self.method) || hand.method.contains_key(&self.method) || hand.method.values().any(|h| h.row.as_ref() == Some(&self.row)) {
+            return Err(err("duplicate method or process"));
+        }
+        for (i, p) in self.needs.iter().enumerate() {
+            if !id(p) || !method(p) || self.needs[..i].contains(p) {
+                return Err(err("needs must name earlier methods once each"));
+            }
+        }
+        let mut rows = mx.hm.rows.iter().enumerate().filter(|(_, row)| row.name == self.row);
+        let (r, row) = rows.next().ok_or_else(|| err("no such row"))?;
+        if rows.next().is_some() || row.outs.len() != 1 || row.in_of(row.main) != 0.0 || row.out_of(row.main) <= 0.0
+            || mx.first_year(r).is_none_or(|y| y <= 1750) || row.ins.iter().any(|&(g, _)| !mx.p.p[g].is_finite())
+        {
+            return Err(err("need one later single-product row whose inputs can be supplied in 1750"));
+        }
+        let key = mx.key(row.main);
+        if !hand.good.get(&self.good).is_some_and(|h| h.counterpart.iter().chain(&h.also).any(|s| s == &key))
+            || !game.methods.iter().any(|m| m.output == self.good && m.known)
+        {
+            return Err(err("need the product of a market with a known maker"));
+        }
+        game.methods.push(GMethod {
+            name: self.method.clone(), output: self.good.clone(), a0: 1.0, known: false,
+            ..Default::default()
+        });
+        hand.method.insert(self.method.clone(), HandMethod { row: Some(self.row.clone()), ..Default::default() });
+        Ok(())
+    }
+
+    pub(super) fn size(&self, mx: &Matter, card: &super::Card) -> Result<f64, String> {
+        let r = mx.row(&self.row).unwrap();
+        let err = || format!("technique {} needs a complete bill and a positive least plant", self.method);
+        let b = crate::plant_bills::bill_for(&mx.e.m, &mx.e.d, &mx.e.pr, r).ok_or_else(err)?;
+        let k0 = b.least / (12.0 * card.per_unit);
+        if !k0.is_finite() || k0 <= 0.0 || !card.acc.dropped.is_empty() || card.inputs.contains_key(&self.good)
+            || card.capital.as_ref().is_none_or(|k| k.is_empty())
+        {
+            return Err(err());
+        }
+        Ok(k0)
+    }
+}
+
 impl Trade {
     pub(super) fn add(&self, mx: &Matter, game: &mut Game, hand: &mut Hand) -> Result<(), String> {
         let err = |why: &str| format!("trade {} ({}): {why}", self.good, self.method);
-        let id = |s: &str| !s.is_empty() && s.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'_');
         if !id(&self.good) || !id(&self.method) || !id(&self.group)
             || [self.label.as_str(), self.works.as_str()].iter().any(|s| s.trim().is_empty() || s.chars().any(char::is_control))
             || self.color.strip_prefix('#').is_none_or(|s| s.len() != 6 || !s.bytes().all(|c| c.is_ascii_hexdigit()))
