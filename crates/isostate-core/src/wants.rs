@@ -67,6 +67,9 @@ pub struct WantsParams {
     /// Ask for one month's work toward the current gap, including any
     /// shortfall from earlier months. Only read when room is rented.
     pub paced_orders: bool,
+    /// Only purchases for the food need count towards the food floor.
+    /// For instance, leave grain for home brewing out of the meal.
+    pub meals: bool,
 }
 
 impl Default for WantsParams {
@@ -84,6 +87,7 @@ impl Default for WantsParams {
             upkeep: 0.015,
             adjust_years: 5.0,
             paced_orders: false,
+            meals: false,
         }
     }
 }
@@ -238,6 +242,13 @@ pub fn ends_on(C: &Content, P: &Params) -> bool {
 /// The facts are kept: with the rule, or where asked for with it off.
 pub fn watched(P: &Params) -> bool {
     P.wants.enabled || P.wants.facts
+}
+
+/// Part of a household's order for one need delivered by the market.
+/// Each good fills the same fraction of every household use. Its
+/// service per unit cancels the division in goods_from_services.
+pub(crate) fn delivered_share(C: &Content, t: usize, need: usize, share: &Mat, fill: &Mat) -> f64 {
+    C.servers[need].iter().map(|&(g, _)| share[(t, g * C.S + need)] * fill[(t, g)]).sum()
 }
 
 /// A set of shares with shelter's taken out and the rest made to add up to
@@ -887,7 +898,7 @@ pub fn note_month(st: &mut State, C: &Content, P: &Params, s: &Seen) {
         // the food share of each purchase, excluding grain used for brewing.
         let asked = s.q_hh[(t, s.food)] * n;
         food_asked += asked;
-        food += asked * C.servers[s.food].iter().map(|&(g, _)| s.share[(t, g * S + s.food)] * s.fill[(t, g)]).sum::<f64>();
+        food += asked * delivered_share(C, t, s.food, s.share, s.fill);
         food_all += s.food_all[t] * n;
         let y = if s.subcost[t] > 0.0 { s.pc[t] / s.subcost[t] } else { 0.0 };
         baskets += y * n;

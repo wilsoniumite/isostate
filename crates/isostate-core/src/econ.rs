@@ -1980,7 +1980,16 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         }
     }
     // service 4 is implements, service 0 is food (as hard-coded in Python)
-    st.food_ratio = (0..T).map(|t| serv_deliv[(t, 0)] / C.subsistence[0]).collect();
+    st.food_ratio = if P.wants.enabled && P.wants.meals {
+        // Grain bought to brew is already spoken for. Keep serv_deliv
+        // intact for the comparison with all the grain brought home.
+        (0..T).map(|t| {
+            let eaten = q_hh[(t, 0)] * st.pop[t] * crate::wants::delivered_share(C, t, 0, &share, &ledger.fill);
+            eaten / st.pop[t].max(1.0) / C.subsistence[0]
+        }).collect()
+    } else {
+        (0..T).map(|t| serv_deliv[(t, 0)] / C.subsistence[0]).collect()
+    };
     for t in 0..T {
         st.imp_pc[t] = 0.9 * st.imp_pc[t] + 0.1 * serv_deliv[(t, 4)];
         st.tools_mult[t] = 1.0 + P.tools_boost * (1.0 - m::exp(-st.imp_pc[t] / P.tools_scale));

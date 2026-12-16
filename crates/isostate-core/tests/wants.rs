@@ -288,11 +288,50 @@ fn a_months_rent_is_kept_in_the_town_and_in_a_copy_of_it() {
 }
 
 #[test]
+fn brewing_at_home_does_not_supply_a_second_supper() {
+    let mut p = params(1751, false);
+    p.wants.enabled = true;
+    p.wants.room = false;
+    assert!(!p.wants.meals);
+    let all = sim::try_start(&p, default_content()).unwrap();
+    let mut found = false;
+    for stock in [1.0, 0.001] {
+        let mut a = all.clone();
+        let grain = a.content.gi("grain");
+        for t in 0..a.st.pop.len() {
+            a.st.inv[(t, grain)] *= stock;
+        }
+        let mut b = a.clone();
+        b.params.wants.meals = true;
+        sim::run_month(&mut a, 0).unwrap();
+        sim::run_month(&mut b, 0).unwrap();
+        let counted = |s: &sim::Sim| s.st.pop.iter().enumerate()
+            .filter(|&(t, _)| s.st.town_active[t])
+            .map(|(t, &n)| s.st.food_ratio[t] * s.content.subsistence[0] * n.max(1.0))
+            .sum::<f64>();
+        let y = b.st.wants.years.last().unwrap();
+        assert!((counted(&b) - y.food).abs() < 1e-10 * y.pop);
+        assert!((counted(&a) - y.food_all).abs() < 1e-10 * y.pop);
+        assert!(y.food <= y.food_asked * (1.0 + 1e-12));
+        if stock < 1.0 {
+            assert!(y.food < y.food_asked);
+        }
+        found |= counted(&b) < counted(&a) - 1e-8 * y.pop;
+        // The month has already been paid for. Do not lose or reassign a sale.
+        assert_eq!(a.st.inv.data, b.st.inv.data);
+        assert_eq!(a.st.hh_cash, b.st.hh_cash);
+        assert_eq!(a.st.merch_cash, b.st.merch_cash);
+    }
+    assert!(found, "the comparison needs some grain bought for brewing");
+}
+
+#[test]
 fn watching_an_island_with_both_parts_off_leaves_the_run_unchanged() {
     for landfall in [false, true] {
         let mut p = params(1751, landfall);
         let off = sim::run_with(&p, default_content(), false, true).unwrap();
         p.wants.facts = true;
+        p.wants.meals = true; // inert while the rule is off
         let watched = sim::run_with(&p, default_content(), false, true).unwrap();
         assert!(events_json(&off) == events_json(&watched) && series_csv(&off) == series_csv(&watched));
         assert!(!wants::facts(&watched).is_empty() && watched.state.wants.purse.is_empty());

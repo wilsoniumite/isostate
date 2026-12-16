@@ -98,6 +98,31 @@ end; warmth waits until light is a need of its own (gas, oil and electric light 
 Off, every hook returns at once, the state stays empty and nothing of the run changes. The rule draws no random
 number.
 
+### Grain for meals (`wants.meals`)
+
+A household can buy grain to eat and grain to brew. Both
+orders reach the merchant as one bill for grain. Ordinarily
+every unit that comes home counts towards the food floor.
+With `wants.enabled` and `wants.meals` on, only the part
+bought for meals counts. The trial can be run with or
+without a limit on food demand and with or without rent.
+
+For each good supplying food, take the town's share of its
+food order that went to that good. Multiply by the fraction
+of orders the merchants filled for the good. The sum gives
+the fraction of the meal delivered. If two thirds of the
+meal was to come from grain and only half the grain was
+available, that grain supplied a third of the meal.
+Nothing changes hands twice. The payments and quantities
+stay as they were. The change is in the food reading and
+hence in hunger and population. It gives no food credit to
+either home brew or bought beer.
+
+The two measures in the facts, `wants_food` for meals and
+`wants_food_all` for all uses, keep their meanings on either
+setting. As before, the food floor is reckoned for at least
+one head in a town with a fraction of a person.
+
 ## The numbers
 
 | name | value | what |

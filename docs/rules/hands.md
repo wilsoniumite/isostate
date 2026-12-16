@@ -329,3 +329,28 @@ The `bid` tests in `land.rs` and `tasks.rs` check a binding and a slack
 limit, the wage floor, a tractor on a distant pasture, yield records and
 the cases of no people and no required hands. The earlier sweeps on this
 page concern monthly hiring alone.
+
+### When a pasture bids with hands it cannot hire
+
+In the first [housing comparison](wants.md#what-a-sweep-showed)
+on Matter landfall 39, a pasture in Ethermouth bid on the
+strength of work for 1.2 × 10¹⁸ hands. The town had about
+42,050. Three works faced rents of about 211 trillion a
+month in an island with 3.78 million in money. The monthly
+money check failed in April 1964.
+
+Repeat both starts in both worlds with six families and both
+parts of the housing trial on. As a check, lifting just the
+limit on land bids gave the same annual readings on each of
+the 31 islands that had finished before, and the same failure
+on the last. With the limit all 32 reached 2050. In the game
+one history changed, landfall 3 from 1899. In Matter all
+fifteen completed histories changed. The limit also changes
+Matter in the absence of the housing trial. In the game
+alone all 4,816 annual readings were the same with and
+without it.
+
+The limit prevents one impossible rent. It does not keep a
+town prosperous. On Matter landfall 39 the population fell
+from 2,706,655 in 2000 to 433,157 in 2050. In 25 of the
+150 years after 1900 there was hunger.
