@@ -871,6 +871,38 @@ is not needed for the world of January, since `tree.world` re-keys every entry o
 - The card's numbers are not what a works uses: size and skill multiply them by 0.45 to 1.8, materials
   included, so the mass matter keeps holds at one size and skill only.
 
+## Two ways of harvesting the same wheat, 16 December 2026
+
+`cargo run -p isostate-matter --example crops` reads all 33 wheat
+rows. Add `-- --out field.toml` to write the first pair for a buyer
+to compare. The example uses calendar years to ask what a historical
+farmer could know. The file gives the requirements of each method and
+leaves the date of discovery to the island.
+
+Both ways give 1,500 kg per hectare. Keep 120 kg for seed and there
+are 1,380 to eat. At this yield the soil needs the same nutrients
+either way. The reaper cuts field work from 165 hours to 59 but needs
+400 MJ of draught against the sickle's 300. Someone feeds those horses.
+
+| Per unit of the mixed staple | Sickle | Horse reaper |
+|---|---:|---:|
+| Kilograms of wheat and foods it stands for | 11.632 | 11.632 |
+| Hours on the wheat and its horses | 1.9571 | 1.2524 |
+| Hours on the whole basket | 8.2597 | 7.5550 |
+| Hectare-years for the whole basket | 0.037202 | 0.038341 |
+
+This holds the rest of the diet and its own draught unchanged.
+At the reference rent of 150 hours per hectare-year the extra pasture
+costs 0.171 hours. Of the 0.705 hours saved, 0.534 remain to pay for
+equipment. A farmer facing different wages, rent or machinery prices
+may choose differently. The plant hours on the rows are estimates.
+A buyer who pays to keep a machine in service owes that bill once.
+
+The comparison leaves the compiled world as it was. For a live choice
+there is one field, one bid for it and one harvest. A reaper doing the
+cutting must take the place of the improvement for that job. A purchase
+order alone does no cutting.
+
 ## Where things are
 
 - [matter-route.md](matter-route.md): the route this page serves.
