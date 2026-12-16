@@ -93,11 +93,12 @@ The machine is Stella's Windows desktop: 48 processors, 255 GB of memory.
 1. **The gate's throughput first.** Get the viewer path, the gathered test programs and the toolchain pin landed. Every other piece waits on the gate, so an hour saved there is saved many times over.
 
 2. **The switch to matter's content, in this order.** Stella's direction of 15 December is quoted in section 3.
-   1. `switch-food`;
+   1. `switch-food` (landed 16 December);
    2. `switch-hours`: matter's made goods are 4 to 3,000 times too cheap in hours because making is priced at building hours; timber priced as delivered; the compile prices from a mature works; oil priced abroad; opening stocks from the world's own sales;
    3. `needs-wants` and `market-mends`;
-   4. `switch-played`, which plays the compiled world on sixteen seeds and judges it;
-   5. the content move itself.
+   4. the content move itself: matter's goods and its methods, each found in its own time.
+
+   **Changed on 16 December: `switch-played` is dropped, and the content move comes straight after the mends.** Stella asked whether the matter world's one way of farming meant matter running on today's content, adding: "If so, sounds like we should be switching to full matter sooner rather than later." It is: the matter world is today's 30 goods, 51 methods and 7 land sectors, with each card's numbers read from matter's rows for 1750 and compiled once. Matter's later methods are not carried, so farming in that world cannot improve the way matter says it did. My decision: stop judging the compiled 30-good world as a game to play, since its single-1750-card shape is exactly what the content move throws away. Keep it as a test bench. Every mend that lives in matter's data (the diet, the hours) or in the core (needs, the market) carries over and goes first. A fit of the 1750 compile alone (a tuned A, a better single card) does not carry over and is not worth doing.
 
    **Where I differ from the roadmap:** I put these content and core mends before step 5, capital as a market. The trace of 15 December (`.claude/night/reports/go/switch-trace/build.md`) showed that the game's own hand-set prices hide faults in the core: needs with no end in quantity, and a market that reads selling from stock as shortage. Capital measured on top of those would measure the faults.
 
