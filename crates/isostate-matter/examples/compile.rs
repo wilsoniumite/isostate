@@ -15,6 +15,7 @@
 //!
 //! Add a trade with `--trades crates/isostate-matter/data/trades/coke.toml --out runs/coke`.
 //! Try a later method with `--trades crates/isostate-matter/data/trades/spinning_mule.toml --out runs/wool`.
+//! Try laundry soap with `--trades crates/isostate-matter/data/trades/hard_soap.toml --fixed-inputs soap_works --out runs/soap`.
 //! Measure opening sales for that world before adding `--opening FILE`.
 //! With `--keep-folded` the new works can still open but have no outside buyers.
 //! Repeat `--trades FILE` to combine trades. To leave a single good with its
@@ -35,7 +36,7 @@ fn main() {
     let get = |k: &str| args.iter().position(|a| a == k).and_then(|i| args.get(i + 1)).cloned();
     let root = PathBuf::from(".");
     let t = std::time::Instant::now();
-    let mx = Matter::new();
+    let mut mx = Matter::new();
     eprintln!("matter at 1750 with its hand pass: {} goods, {} rows; {} rounds of the step's prices, {} ({:.1} s)", mx.m().goods.len(), mx.m().rows.len(),
         mx.rounds, if mx.settled { "settled" } else { "NOT settled" }, t.elapsed().as_secs_f64());
     if let Some(piece) = get("--rows") {
@@ -97,6 +98,9 @@ fn main() {
         hand.push('\n');
         hand.push_str(&read(Path::new(file)));
         assert!(count(&hand) > before, "expected [[trade]] or [[technique]] in {file}");
+    }
+    if compile::read_hand(&hand).unwrap().trade.iter().any(|t| t.row == isostate_matter::soap::ROW) {
+        isostate_matter::soap::add(&mut mx).unwrap();
     }
     let commit = compile::tasks_commit(&root);
     let sales = match get("--opening").as_deref() {

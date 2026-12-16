@@ -86,6 +86,33 @@ fn the_idea_and_the_supply_of_soda_are_different_tests() {
 }
 
 #[test]
+fn the_soap_trade_waits_for_soda_and_keeps_the_feed_in_the_bill() {
+    let extra = include_str!("../data/trades/hard_soap.toml");
+    let h = format!("fixed_inputs = [\"soap_works\"]\n{HAND}\n{extra}");
+    let w = compile::compile(matter(), CONTENT, TASKS, &h, &Arm::default(), "test").unwrap();
+    let overlay: toml::Value = toml::from_str(&w.files.iter().find(|(k, _)| k == "content.toml").unwrap().1).unwrap();
+    let good = overlay["meta"]["goods"].as_array().unwrap().last().unwrap();
+    assert_eq!(good["name"].as_str(), Some("hard_soap"));
+    assert_eq!(good["begins"].as_str(), Some("soap_works"));
+    assert!(good["price"].as_float().unwrap() > 0.0);
+    let services = &overlay["services"]["props"];
+    assert_eq!(services["hard_soap"]["wares"].as_float(), Some(1.3));
+    assert!(services.get("chemicals").is_none());
+    let m = overlay["method"].as_array().unwrap().last().unwrap();
+    assert_eq!(m["known"].as_bool(), Some(false));
+    assert_eq!(m["needs"][0].as_str(), Some("alkali_works"));
+    assert!(m.get("found_after").is_none() && m.get("discover").is_none());
+    assert_eq!(m["fixed_inputs"].as_bool(), Some(true));
+    assert_eq!(m["inputs"]["chemicals"].as_float(), Some(0.1164));
+    assert_eq!(m["inputs"]["lime"].as_float(), Some(0.04877));
+    assert!((m["K0"].as_float().unwrap() * 12.0 * 16.3 - 3000.0 * 0.45359237 * 40.0).abs() < 10.0);
+    let c = w.cards.last().unwrap();
+    assert_eq!(c.acc.folds["nat:grass"].0, "hay at 3 t a hectare by plough and sickle");
+    close(c.acc.folds["nat:grass"].1 / (7.0 * 16.3), 0.6528640451);
+    assert!(c.acc.rent > 0.0);
+}
+
+#[test]
 fn the_card_buys_soda_and_lime_and_pays_for_the_animals_keep() {
     let mx = matter();
     let r = mx.row(soap::ROW).unwrap();

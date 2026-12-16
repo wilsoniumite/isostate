@@ -1,0 +1,20 @@
+# A hard laundry bar sold by its wet weight. See data/soap.toml for
+# the pan, the charged ingredients and the hours. Use the same unit,
+# rate of loss and family trade as the existing soap and chemicals.
+# Use --fixed-inputs soap_works to keep the purchased ingredients
+# to their bill. The farm within the works grows the staple diet's hay.
+# Leave washing soda on sale. At the same mass per load, give the bar
+# the same household use as the composite it is compared with.
+[[trade]]
+good = "hard_soap"
+label = "Laundry soap"
+color = "#ead499"
+decay = 0.003
+kg = 16.3
+method = "soap_works"
+works = "Soap works"
+group = "coal"
+row = "boil tallow with causticised soda and cut into bars"
+needs = ["alkali_works"]
+fold = { "nat:grass" = "hay at 3 t a hectare by plough and sickle" }
+wares = { value = 1.3 }
