@@ -189,6 +189,9 @@ pub struct Hand {
     pub trade: Vec<Trade>,
     #[serde(default)]
     pub technique: Vec<Technique>,
+    /// Comparisons of the materials needed to build an existing works.
+    #[serde(default)]
+    pub plant_bill: Vec<PlantBill>,
     /// Matched comparison. Offer the extra trades, but leave the buyers'
     /// own bills as they were, with those processes still inside them.
     #[serde(default)]
@@ -203,6 +206,43 @@ pub struct Hand {
     /// at the core's ceiling. Keep the price from the card as their base.
     #[serde(default)]
     pub open_dear: bool,
+}
+
+/// An alternative plant for a named method. Weigh the plant in the goods
+/// its builder buys. What a works consumes each month still comes from its
+/// row. Annual output is an estimate of capacity, independent of plant life.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PlantBill {
+    pub method: String,
+    pub row: String,
+    pub annual_kg: f64,
+    pub materials_kg: BTreeMap<String, f64>,
+    pub estimate: String,
+    pub left_out: String,
+}
+
+impl PlantBill {
+    fn capital(&self, game: &Game, output: &str) -> Result<BTreeMap<String, f64>, String> {
+        let err = |why: &str| format!("plant_bill: {} {why}", self.method);
+        let positive = |v: f64| v.is_finite() && v > 0.0;
+        if !positive(self.annual_kg) || self.materials_kg.is_empty()
+            || [&self.estimate, &self.left_out].iter().any(|s| s.trim().is_empty() || s.chars().any(char::is_control))
+        {
+            return Err(err("needs annual output, materials, an estimate and its omissions"));
+        }
+        let mass = |g: &str| game.unit_kg(g).filter(|v| positive(*v)).ok_or_else(|| err(&format!("needs a mass per unit for {g:?}")));
+        let annual = 12.0 * mass(output)?;
+        let mut bill = BTreeMap::new();
+        for (g, kg) in &self.materials_kg {
+            let units = kg / mass(g)? * annual / self.annual_kg;
+            if !positive(*kg) || !positive(units) {
+                return Err(err(&format!("needs a positive finite amount of {g:?}")));
+            }
+            bill.insert(g.clone(), units);
+        }
+        Ok(bill)
+    }
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -1091,7 +1131,14 @@ pub fn method_card(mx: &Matter, game: &Game, hand: &Hand, map: &Map, cache: &std
     let labor = labour_at_usual_size(acc.labour_h() + acc.rent, a0);
     // the plant bill, its goods folded to the world's (their hours and heat left out: the core's plant is goods)
     let (mut capital, mut bill, mut bill_left) = (None, String::new(), Vec::new());
-    if let Some(b) = crate::plant_bills::bill_for(&mx.e.m, &mx.e.d, &mx.e.pr, r) {
+    if let Some(trial) = hand.plant_bill.iter().find(|b| b.method == gm.name) {
+        if trial.row != *rn || hm.finish.is_some() || share < 1.0 {
+            return Err(format!("plant_bill: {} needs the same unsplit row", gm.name));
+        }
+        capital = Some(trial.capital(game, &gm.output)?);
+        bill = format!("trial at {} kg a year (estimated, {})", trial.annual_kg, trial.estimate);
+        bill_left.push(trial.left_out.clone());
+    } else if let Some(b) = crate::plant_bills::bill_for(&mx.e.m, &mx.e.d, &mx.e.pr, r) {
         let rowmain_per_world = s * row.out_of(row.main);
         let mut ca = Acc::default();
         for (k, amt) in &b.goods {
@@ -1547,6 +1594,13 @@ pub fn compile_with_opening(mx: &Matter, content: &str, tasks: &str, hand_text: 
             return Err(format!("fixed_inputs: {name:?} must name one compiled method, once"));
         }
     }
+    for (i, b) in hand.plant_bill.iter().enumerate() {
+        if !arm.methods || hand.plant_bill[..i].iter().any(|old| old.method == b.method)
+            || !game.methods.iter().any(|m| m.name == b.method) || !hand.method.get(&b.method).is_some_and(|h| h.row.is_some())
+        {
+            return Err(format!("plant_bill: {:?} must name one existing compiled method, once", b.method));
+        }
+    }
     if hand.keep_folded || !hand.fold_good.is_empty() {
         map.of.retain(|_, (name, _)| {
             if hand.keep_folded { !trades.iter().any(|t| t.good == *name) } else { !hand.fold_good.contains(name) }
@@ -1822,7 +1876,13 @@ pub fn compile_with_opening(mx: &Matter, content: &str, tasks: &str, hand_text: 
             let technique = techniques.iter().find(|t| t.method == c.method);
             match &c.capital {
                 Some(_) => {
-                    let size = if trade.is_some() || technique.is_some() { "from the least plant, per month" } else { "today's (hand)" };
+                    let size = if trade.is_none() && technique.is_none() {
+                        "today's (hand)"
+                    } else if hand.plant_bill.iter().any(|b| b.method == c.method) {
+                        "from the original plant's least size, per month"
+                    } else {
+                        "from the least plant, per month"
+                    };
                     let _ = writeln!(ct, "# capital: matter's bill {}; K0 {size}{}", c.bill, if c.bill_left.is_empty() { String::new() } else { format!("; left out: {}", c.bill_left.join("; ")) });
                 }
                 None => {
