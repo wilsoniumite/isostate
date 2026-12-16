@@ -1,7 +1,7 @@
 //! Other worlds (docs/worlds/README.md): a run may read its own table of years
 //! abroad (`abroad.file`) and its own machines for tasks (`tasks.file`) in
 //! place of those built in, as it may read its own tree (`tree.file`). These
-//! tests read content only and play no run.
+//! tests read content. The farm purchase check also opens a working island.
 #![allow(non_snake_case)]
 
 use isostate_core::*;
@@ -187,6 +187,128 @@ fn played(P: &Params) -> Result<Content, String> {
 }
 
 const POWER: [&str; 4] = ["electricity", "electricals", "oil", "fertiliser"];
+
+// A trial on the same field. The line replaces the old machine in its
+// standing column, including the old way it rode on quality.
+const REAP: &str = r#"
+[[improvement]]
+name = "farm machinery"
+known_by = "farm_machinery"
+lift = { farm = 0.04 }
+buys = { machinery = 0.0003 }
+adds = true
+"#;
+
+#[test]
+fn the_worlds_machine_takes_the_place_of_the_old_one() {
+    let dir = TempDir::new("reaper");
+    let mut P = default_params();
+    let game = played(&P).unwrap();
+    let sector = game.sector_name.iter().position(|k| k == "farm").unwrap();
+    let slot = |c: &Content| machines::column_named(c, sector, "farm machinery").unwrap();
+    P.tree.world = dir.file("field.toml", REAP);
+    let world = played(&P).unwrap();
+    assert_eq!(slot(&world), slot(&game));
+    assert_eq!(world.improvements.len(), game.improvements.len());
+    let mut changed = 0;
+    for (old, new) in game.improvements.iter().zip(&world.improvements) {
+        if new.name == "farm machinery" {
+            changed += 1;
+            assert_eq!(new.lift_on(sector, &P, 8.0), Some(0.04));
+            assert_eq!(new.known_by, old.known_by);
+            assert_eq!(new.buys, [(world.good_index["machinery"], machines::Amount::Is(0.0003))]);
+            assert_eq!(new.rides, machines::Rides::No);
+        } else {
+            assert_eq!(new, old);
+        }
+    }
+    assert_eq!(changed, 1);
+}
+
+#[test]
+fn the_worlds_machine_needs_knowledge_a_buyer_and_delivery() {
+    // Change the one line in the file. The island supplies everything else.
+    let dir = TempDir::new("reaper-market");
+    let mut P = default_params();
+    P.tree.world = dir.file("field.toml", REAP);
+    P.machines.life_months = 2.0;
+    let mut sim = sim::start(&P, default_content());
+    let (st, C) = (&mut sim.st, &sim.content);
+    let s = C.sector_name.iter().position(|k| k == "farm").unwrap();
+    let t = st.town_active.iter().position(|&x| x).unwrap();
+    let g = C.good_index["machinery"];
+    let idea = C.improvements.iter().find(|u| u.name == "farm machinery").unwrap().known_by;
+    let col = C.land_goods.iter().position(|&x| x == g).unwrap();
+    let plan = |st: &State| {
+        let (m, bill) = machines::sector_tfp(st, C, &P, s, t, &st.pexp, 1.0);
+        (m, bill.units[col])
+    };
+    st.know.row_mut(t).fill(0.0);
+    st.machine_stock.row_mut(t).fill(0.0);
+    st.pexp[(t, C.sector_good[s])] = 1.0;
+    st.pexp[(t, g)] = 1.0;
+    assert_eq!(plan(st), (1.0, 0.0));
+    st.know[(t, idea)] = 1.0;
+    st.pexp[(t, g)] = 1000.0;
+    assert_eq!(plan(st), (1.0, 0.0));
+    st.pexp[(t, g)] = 1.0;
+    assert!(plan(st).1 > 0.0);
+    st.fill[(t, g)] = 0.0;
+    machines::end_month(st, C, &P);
+    assert_eq!(plan(st).0, 1.0);
+    st.fill[(t, g)] = 0.5;
+    machines::end_month(st, C, &P);
+    // Half the order on a two-month life equips one quarter of the farms.
+    assert!((plan(st).0 - 1.01).abs() < 1e-12);
+}
+
+#[test]
+fn the_worlds_machine_orders_a_good_from_the_same_file() {
+    let dir = TempDir::new("horse-gear");
+    let mut P = default_params();
+    P.tree.world = dir.file("gear.toml", r##"
+[[meta.goods]]
+name = "harness"
+label = "Harness"
+price = 2.0
+weight = 0.01
+unit_t = 0.01
+color = "#443322"
+
+[[improvement]]
+name = "cart harness"
+known_by = "farm_machinery"
+lift = { forestry = 0.02 }
+buys = { harness = 0.005 }
+adds = true
+"##);
+    let world = played(&P).unwrap();
+    let u = world.improvements.last().unwrap();
+    assert_eq!(u.name, "cart harness");
+    let g = world.good_index["harness"];
+    assert_eq!(u.buys, [(g, machines::Amount::Is(0.005))]);
+    assert!(world.land_goods.contains(&g));
+}
+
+#[test]
+fn the_worlds_machine_cannot_vanish_or_overrun_the_table() {
+    let dir = TempDir::new("bad-reaper");
+    let mut P = default_params();
+    for (text, what) in [
+        (REAP.replace("farm_machinery", "unheard_of"), "unheard_of"),
+        (REAP.replace("machinery =", "scythes ="), "scythes"),
+        (REAP.replace("0.04", "nan"), "lift"),
+        (REAP.replace("0.0003", "-0.1"), "buys"),
+        (REAP.repeat(2), "farm machinery"),
+        // The farm already uses three columns. Husbandry names no
+        // sector in the game and takes no column until it does.
+        (REAP.replace("farm machinery", "fourth") + &REAP.replace("farm machinery", "fifth"), "fifth"),
+    ] {
+        P.tree.world = dir.file("bad.toml", &text);
+        let Err(e) = played(&P) else { panic!("invalid machine accepted: {text}") };
+        assert!(e.contains(what), "{what}: {e}");
+    }
+}
 
 #[test]
 fn goods_left_out_take_their_works_and_whatever_names_them() {

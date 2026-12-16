@@ -65,6 +65,7 @@ mod families;
 mod far_cost;
 mod faults;
 mod flow_stock;
+mod fuel;
 mod gauges;
 mod goods_groups;
 mod ground;

@@ -56,6 +56,82 @@ pub fn hours(m: &Menu, p: &[f64], era: &str) -> Vec<(&'static str, f64)> {
     out
 }
 
+/// A kilogram for sale. The material row already pays for the basic body or melt, its kiln
+/// and its heat. The work here can take place before or between firings. None of the
+/// estimates below changes the composition or price of a tile, an insulator or a lamp.
+pub fn write_ware(c: &mut Ctx) {
+    // Staffordshire, Dingler 22 (1826) pp. 45-51, https://dingler.bbaw.de/articles/ar022009.html
+    // Both fired_clay and porcelain spend about 0.0054 h/kg on their industrial body and
+    // kiln with the hand pass on (compile --rows). Deduct that work from the shop totals.
+    // It only covers a fraction of the work of preparing paste and handling delicate ware.
+    let basic_body = 0.0054;
+    // Count 16 forming and helping, two preparing paste and five on the two firings.
+    // Exclude the six decorators and carter. Assume six 12-hour days on the week's 4.5 long
+    // tons of mixed clay. Estimate wet-to-finished mass from the modern undecorated ware line
+    // (1,709 kg shaped per 1,000 kg sold, or 1,316 kg dry). Includes rejects.
+    // EC, Ceramic Manufacturing Industry (2007), fig. 3.7, p.126
+    // https://bureau-industrial-transformation.jrc.ec.europa.eu/sites/default/files/2019-11/cer_bref_0807.pdf#page=154
+    let cream = 23.0 * 6.0 * 12.0 * 1.709 / (4.5 * 1016.0) - basic_body;
+    // Strezewski, Harmonist Redware Kiln Site (2013), pp.153-154, table 6.1
+    // https://www.academia.edu/4223135/_An_Exceedingly_Industrious_Race_of_People_Investigations_at_the_Harmonist_Redware_Kiln_Site_Posey_County_Indiana
+    // Oldham at Rising Sun in 1820, two people on 22 tons of clay a year. Assume short tons,
+    // 3,000 hours each, clay midway between dry and wet, both people on plain ware.
+    // The mix includes heavy jars and pans. The time of other family members is unknown.
+    let country = 2.0 * 3000.0 * (1.316 + 1.709) / 2.0 / (22.0 * 907.185) - basic_body;
+    // Leonhardt, KAHLA 150 Jahre Porzellan pp.21-22, 1851, 1852, 1854 and 1855.
+    // https://alt.kahlaporzellan.com/fileadmin/website/media/download/KAHLA_150_Jahre_Porzellan_Geschichte.pdf#page=22
+    // 123 factory worker-years and 89-94 home worker-years for 220-230 tonnes. Assume half
+    // time at home and 3,200 hours in Germany in 1850 (IGZA Datenhandbuch, fig.110 p.164).
+    // https://igza.org/wp-content/uploads/2024/05/MM_IGZA_Bd-7-Datenhandbuch-2023.pdf#page=164
+    // Tirschenreuth in 1839 had ten turners, five on body and kiln and about five others.
+    // Estimate that two of those five packed goods or cut wood outside the production crew.
+    // https://www.verein-porzellan-tir.de/historie.php
+    let china = (123.0 + 0.5 * 91.5) * 3200.0 / 225_000.0 * 18.0 / 20.0 - basic_body;
+    // Gerber et al., Court, Pâturage de l'Envers II (2012), pp.233-239. A reconstruction
+    // of the forest glasshouse of 1699-1714. Take 1.5 hands at each of ten openings, twelve
+    // hours as at La Planchotte, and 135 kg finished daily (120-150). Mixed ware and panes.
+    // Offcuts can go back into the pot. Do not buy their weight in new material again.
+    // https://www.academia.edu/36090927/Court_P%C3%A2turage_de_lEnvers_Volume_2
+    let forest = 15.0 * 12.0 / 135.0;
+    // US BLS Bulletin 441 (1927), pp.159-164. Hand-blown and flattened single-strength sheet,
+    // saleable 50 sq ft boxes per worker-hour. The tank changes the melt, not the blower.
+    // https://fraser.stlouisfed.org/files/docs/publications/bls/bls_0441_1927.pdf#page=163
+    // US Tariff Commission p.24, 58.64 lb a box.
+    // https://www.finance.senate.gov/wp-content/uploads/media/doc/71PrtGlass.pdf#page=28
+    let sheet = 1.0 / (0.709 * 58.64 * 0.45359237);
+    // BLS 441, table E p.136, blowing and finishing punch tumblers, 1925. The 9-10 ounces
+    // are capacity. Estimate the mass from a modern 280 ml hand-blown soda glass, 180 g.
+    // https://fraser.stlouisfed.org/files/docs/publications/bls/bls_0441_1927.pdf#page=140
+    // https://item.rakuten.co.jp/kubagasaya/churaumitaru/
+    let tumbler = 4.7 * 737.13 / (88_998.0 * 0.180);
+    for (key, material, hours, label) in [
+        ("earthenware", "fired_clay", country, "turn country earthenware"),
+        ("creamware", "fired_clay", cream, "form creamware and fire the glaze"),
+        ("china", "porcelain", china, "form porcelain tableware"),
+        ("forest_glass", "glass_potash", forest, "blow mixed forest glass"),
+        ("tumblers", "glass", tumbler, "blow and finish drinking glasses"),
+        ("sheet_glass", "glass", sheet, "blow and flatten window cylinders"),
+    ] {
+        let Some(&mi) = c.p.mat_index.get(material) else { continue };
+        let m = &c.p.mats[mi];
+        let mut ins = vec![(m.good, 1.0)];
+        let (_, plant) = build_hours(m, 1.0); // keep the previous allowance for small tools
+        let mut req = Req::default();
+        if key == "creamware" {
+            // Separate biscuit and glaze ovens in Dingler. Estimate the second firing as
+            // another firing of the same mass at the heat of fired_clay in materials.toml.
+            let firing = &m.spec.route[0];
+            req.t_c = firing.t_c;
+            ins.push((c.b.heat(crate::energy::band_for(req.t_c).unwrap()), firing.heat_mj));
+            if let Some(f) = crate::machines::furnace_good(c, req.t_c) {
+                ins.push((f, 0.001)); // a kilogram of biscuit wears one thousandth of a tonne's lining
+            }
+        }
+        let prod = c.product("forming", key.into(), format!("a kilogram of {}", key.replace('_', " ")), vec![]);
+        c.row("forming", prod, ins, 0.0, (hours, plant), vec![], req, Some(mi), None, label.into());
+    }
+}
+
 pub fn write(c: &mut Ctx) {
     // shelter: a square metre of dwelling for a year, a sixtieth of a built square metre in a building of
     // any height (the solver chooses the storeys against the town's rent)
@@ -65,18 +141,25 @@ pub fn write(c: &mut Ctx) {
         c.row("needs", shelter, vec![(b, 1.0 / 60.0)], 0.0, (0.05, 0.0), vec![], Req::default(), None, Some(b), format!("{n} storeys"));
     }
     // a household's table for a year (a kilogram's worth of plates, cups and spoons), and a kilogram of wares
-    // (pots, pans, pails) for a year: material over its life in years, shaped at the material's hours
+    // (pots, pans, pails) for a year. Buy the finished goods over their lives. Only the
+    // materials without a forming row still take the old allowance for shaping here.
     let table = c.product("needs", "tableware".into(), "a year of a table's ware".into(), vec![]);
-    for (k, life) in [("fired_clay", 1.0), ("porcelain", 3.0), ("pewter", 15.0), ("glass_potash", 1.0), ("glass", 1.5), ("stainless", 25.0), ("polyethylene", 3.0)] {
+    let wares = c.product("needs", "wares".into(), "a year of a kilogram of household wares".into(), vec![]);
+    for (use_in, k, life) in [(table, "earthenware", 1.0), (table, "creamware", 1.0), (table, "china", 3.0),
+        (table, "forest_glass", 1.0), (table, "tumblers", 1.5), (wares, "earthenware", 2.0)] {
+        let Some(g) = c.good(&format!("prod:{k}")) else { continue };
+        let usage = if use_in == table { "at table" } else { "in the kitchen" };
+        c.row("needs", use_in, vec![(g, 1.0 / life)], 0.0, (0.0, 0.0), vec![], Req::default(), None, Some(g), format!("{} {usage}", k.replace('_', " ")));
+    }
+    for (k, life) in [("pewter", 15.0), ("stainless", 25.0), ("polyethylene", 3.0)] {
         let Some(mi) = c.p.mat_index.get(k).copied() else { continue };
         let m = c.p.mats[mi].clone();
         let (l, p) = build_hours(&m, 1.0 / life);
         c.row("needs", table, vec![(m.good, 1.0 / life)], 0.0, (l * 5.0, p), vec![], Req::default(), Some(mi), None, format!("{} ware", m.name));
     }
-    let wares = c.product("needs", "wares".into(), "a year of a kilogram of household wares".into(), vec![]);
     let tin = c.good("el:Sn");
     for (k, life) in [("cast_iron", 20.0), ("wrought_iron", 15.0), ("copper", 30.0), ("brass", 30.0), ("steel_010", 5.0), ("aluminium", 20.0), ("stainless", 40.0),
-        ("polyethylene", 5.0), ("fired_clay", 2.0)] {
+        ("polyethylene", 5.0)] {
         let Some(mi) = c.p.mat_index.get(k).copied() else { continue };
         let m = c.p.mats[mi].clone();
         let mut ins = vec![(m.good, 1.0 / life)];

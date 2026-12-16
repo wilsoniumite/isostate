@@ -2026,6 +2026,19 @@ fn a_games_goods_figures_are_its_recordings() {
         assert_eq!(x, y, "year {j}: the figures differ");
         assert!(x.goods.iter().any(|f| f.output > 0.0));
     }
+    use isostate_core::{goods_groups::Set, inspect::{tell, Thing}};
+    let g = a.names.iter().position(|name| name == "steel").unwrap();
+    let group = Set::Group(a.key.group_of[g]);
+    eprintln!("goods card replay index: {} bytes for {} goods", b.record.as_ref().unwrap().bytes(), b.names.len());
+    for set in [group, Set::Good(g)] {
+        let card = tell(s, Thing::Goods(set, k)).unwrap().card.unwrap();
+        assert_eq!(*card, crate::goods_card::from_bytes(&bytes, &rec, k, set));
+    }
+    let t = std::time::Instant::now();
+    for _ in 0..20 {
+        std::hint::black_box(tell(s, Thing::Goods(group, k)).unwrap());
+    }
+    eprintln!("goods card: {:.3} ms an answer", t.elapsed().as_secs_f64() * 50.0);
     // one year side by side, for the notes: the groups' output, demand and unmet
     let y = a.years[k].as_ref().unwrap();
     for (gr, f) in y.groups.iter().enumerate() {

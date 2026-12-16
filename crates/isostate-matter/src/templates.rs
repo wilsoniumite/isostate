@@ -487,7 +487,9 @@ pub fn write_buildings(c: &mut Ctx) {
         let Some(mi) = c.p.mat_index.get(mk).copied() else { continue };
         let m = c.p.mats[mi].clone();
         let kg = m.rho * t;
-        let mut ins = vec![(m.good, kg)];
+        // Buy finished window glass. Fitting the panes in the frame still takes building work.
+        let facing = if mk == "glass" { c.need("prod:sheet_glass") } else { m.good };
+        let mut ins = vec![(facing, kg)];
         let mut hrs = build_hours(&m, kg);
         if let Some((fk, fkg)) = extra {
             let Some(f) = c.p.mat(fk).cloned() else { continue };

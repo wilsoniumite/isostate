@@ -497,6 +497,41 @@ pub(crate) fn lines_of(C: &Content, raw: &[RawImprovement]) -> Result<Vec<Improv
     Ok(out)
 }
 
+/// A world may replace a complete line by name, or add one of its own.
+/// Resolve against the world's finished tree: it may have brought the idea
+/// or the good with it. An explicit line must not disappear as an inherited
+/// one may when a world leaves out a good.
+pub(crate) fn world_lines(C: &mut Content, lines: Vec<RawImprovement>) -> Result<(), String> {
+    if lines.is_empty() {
+        return Ok(());
+    }
+    let mut seen = std::collections::BTreeSet::new();
+    for line in lines {
+        let name = &line.name;
+        if name.trim().is_empty() || !seen.insert(name.clone()) {
+            return Err(format!("world: empty or repeated improvement name {name:?}"));
+        }
+        if line.lift.is_empty() {
+            return Err(format!("world: improvement {name:?} has no sector in its lift"));
+        }
+        for (field, amounts) in [("lift", &line.lift), ("buys", &line.buys)] {
+            for (key, x) in amounts {
+                if matches!(x, RawAmount::Is(v) if !v.is_finite() || *v < 0.0) {
+                    return Err(format!("world: improvement {name:?} needs a finite, non-negative amount for {field}.{key}"));
+                }
+            }
+        }
+        resolve(C, &line)?.map_err(|why| format!("world: {why}"))?;
+        match C.improvement_lines.iter_mut().find(|r| r.name == *name) {
+            Some(old) => *old = line,
+            None => C.improvement_lines.push(line),
+        }
+    }
+    C.improvements = lines_of(C, &C.improvement_lines)?;
+    C.land_goods = machine_goods(&C.improvements);
+    check_columns(C)
+}
+
 /// One line resolved: Err outside for what is refused in any content, Err
 /// inside for an idea or a good this content does not have.
 fn resolve(C: &Content, r: &RawImprovement) -> Result<Result<Improvement, String>, String> {
@@ -622,6 +657,10 @@ pub fn lay(P: &Params, C: &mut Content) -> Result<(), String> {
         return check(P);
     }
     unlifted(&C.improvements)?;
+    check_columns(C)
+}
+
+fn check_columns(C: &Content) -> Result<(), String> {
     for sec in 0..C.NS {
         for i in 0..C.improvements.len() {
             if improvement_column(C, sec, i).is_some_and(|c| c >= SLOTS) {

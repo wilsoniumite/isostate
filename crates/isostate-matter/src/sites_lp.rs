@@ -139,10 +139,11 @@ pub struct Report {
     pub eta_nz: usize,
     /// Columns a reinversion found dependent on the others and left out of the basis.
     pub dropped: usize,
-    /// Whether the simplex lost its feasibility to rounding (and stopped), and how many times it
-    /// started again.
+    /// Whether the simplex lost its feasibility to rounding.
     pub lost: bool,
+    /// Cold restarts, and columns dropped in attempts other than the one returned.
     pub retries: usize,
+    pub retry_dropped: usize,
     /// The final basis, to start next year's solve from (`solve_warm`), and what a warm start did:
     /// whether it was taken (the basis given was used and phase one skipped) and the dual simplex's
     /// pivots that brought it back to feasibility (stage 4, `bench`).
@@ -166,17 +167,27 @@ pub fn solve_limited(p: &Problem, max_pivots: Option<usize>) -> (Solution, Repor
     // part in a million) stops, and starts again with the ties broken a hundred times harder: at
     // sixty sites one programme in about ten lost it with the first, and solved with the second
     let mut tries = 0;
+    let mut retry_dropped = 0;
     let mut out = attempt(p, max_pivots, 1e-9, None);
     for perturb in [1e-7, 1e-5] {
-        if !out.1.lost {
+        // A repaired basis may pass the final check even though a reinversion had to
+        // replace a dependent column. Try for a basis that kept them all. Preserve
+        // the checked optimum if the new attempt fails or needs as many repairs.
+        // A caller with a pivot budget only retries a lost solve, as before.
+        let repaired = max_pivots.is_none() && out.0.status == Status::Optimal && out.1.dropped > 0;
+        if !out.1.lost && !repaired {
             break;
         }
         tries += 1;
-        let secs = out.0.secs;
-        out = attempt(p, max_pivots, perturb, None);
-        out.0.secs += secs;
+        let mut next = attempt(p, max_pivots, perturb, None);
+        if out.1.lost || (next.0.status == Status::Optimal && next.1.dropped < out.1.dropped) {
+            std::mem::swap(&mut out, &mut next);
+        }
+        out.0.secs += next.0.secs;
+        retry_dropped += next.1.dropped;
     }
     out.1.retries = tries;
+    out.1.retry_dropped = retry_dropped;
     if out.1.lost && out.0.status == Status::Optimal {
         out.0.status = Status::IterationLimit;
     }

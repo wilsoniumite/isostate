@@ -482,6 +482,73 @@ since the glossary is part of the viewer's build.
 **(e) Waits for.** Roles part 2 for the sector's words. A world's own glossary needs the viewer to read one at
 run time, which nothing asks for yet.
 
+### Papermaking and masonry, 16 December 2026
+
+The [paper and stone comparison](../worlds/matter.md#paper-and-stone-16-december-2026)
+follows three more rows through the hand pass. For papermaking and for the
+cutting and laying of dressed stone, a return for the whole job supplies
+the hours. What can be read of the haul and the books divides up that total.
+Paper no longer reads its hours from a tanning pit. The vat and the machine
+already have separate rows, so matter's optional task rule leaves both at
+their own hours. For a mixture such as
+masonry the materials file can now give `mix_h_m3`. Divide by the density
+in kilograms per cubic metre for the labour per kilogram. The plant still
+costs one mixing operation. Only dressed limestone uses this measure.
+
+### From material to ware, 16 December 2026
+
+The [pottery and glass comparison](../worlds/matter.md#pottery-and-glass-16-december-2026)
+follows a kilogram from the works to the buyer. A glasshouse melts the
+batch and blows the glass. The two jobs have separate rows in matter and
+one card in the thirty-good world. The method's `row` owns the furnace
+and its `finish` names a forming row. Both supply their own hours by task
+per kilogram. The later date applies. A finish must make a single product
+from an equal weight of the works' own material. Only energy and wear of
+the furnace lining may go in with it. These are bought in the usual way.
+The works never buys its own output. A kiln roof takes the same weight
+of tiles as before. In this world they are sold with bricks.
+
+The material, the finished product and its use for a year have different
+keys. In matter a year's use of porcelain takes one third of a kilogram
+of finished china, with no second allowance for shaping it. A wall buys
+sheet glass and still takes work to fit the panes. When the material
+itself has a market, the two stages can be sold separately.
+
+### Prices and opening stocks, 16 December 2026
+
+The physical card still describes a new works of size K0. A base price
+sets the terms on which a town buys a good long after the works has grown.
+The cost recursion now uses the large-works limit of `econ::unit_factors`
+at the method's initial skill. This drops the extra labour, materials and
+heat of a small works. The wage, margin and charge for plant stay. Care
+homes use their stated labour at every scale. The comparison at K0 keeps
+this correction too. A delivered `import_price` in the hand file can price
+a good independently of its domestic card. The present island has no such
+seller of oil. It can turn coal into oil and its ports bring knowledge.
+
+The compiler takes one measurement from the core, made on this very
+world before warm-up. Measure the first month's orders with the shelves
+empty. Start that month again with each town supplied for its orders and
+read actual sales. If supplying an input causes a new order that exhausts
+stock, restore the start and increase that town's stock of that good.
+Fail if four such retries still leave a shortage. Goods unavailable at
+the start and goods the town cannot store get no stock. Average the
+sales per resident with equal weight for each area and each start.
+At the two-month target the core opens with twice that amount on the
+shelves and once that amount as the estimated monthly outflow.
+
+The [world page](../worlds/matter.md#the-files) gives the commands.
+The table can be measured again from the finished world. The probe
+clears the inherited stocks before it does anything with them.
+
+The hand file also sets `works_capacity` for the diagnostic world.
+The game's limit is 60,000 firms ever founded. Two areas still filled
+the table at 200,000, so the compiler writes `F_max = 500000` for this
+world. This limits the issue of new firm numbers. It has no bearing
+on the size of a works, the cost of its plant or the room for it at a
+site. Check `works_slots_used` and any `works_table_full` warning before
+using a result from the later years.
+
 ## What stays by hand
 
 The route keeps "needs, services and the classes of task" as hand data, "in named files that the gauge counts"
@@ -803,6 +870,202 @@ is not needed for the world of January, since `tree.world` re-keys every entry o
   railways at 0.06 (`params.rs`:833 and :869), so every comparison of the two gives both.
 - The card's numbers are not what a works uses: size and skill multiply them by 0.45 to 1.8, materials
   included, so the mass matter keeps holds at one size and skill only.
+
+## Two ways of harvesting the same wheat, 16 December 2026
+
+`cargo run -p isostate-matter --example crops` reads all 33 wheat
+rows. Add `-- --out field.toml` to write the first pair for a buyer
+to compare. The example uses calendar years to ask what a historical
+farmer could know. The file gives the requirements of each method and
+leaves the date of discovery to the island.
+
+Both ways give 1,500 kg per hectare. Keep 120 kg for seed and there
+are 1,380 to eat. At this yield the soil needs the same nutrients
+either way. The reaper cuts field work from 165 hours to 59 but needs
+400 MJ of draught against the sickle's 300. Someone feeds those horses.
+
+| Per unit of the mixed staple | Sickle | Horse reaper |
+|---|---:|---:|
+| Kilograms of wheat and foods it stands for | 11.632 | 11.632 |
+| Hours on the wheat and its horses | 1.9571 | 1.2524 |
+| Hours on the whole basket | 8.2597 | 7.5550 |
+| Hectare-years for the whole basket | 0.037202 | 0.038341 |
+
+This holds the rest of the diet and its own draught unchanged.
+At the reference rent of 150 hours per hectare-year the extra pasture
+costs 0.171 hours. Of the 0.705 hours saved, 0.534 remain to pay for
+equipment. A farmer facing different wages, rent or machinery prices
+may choose differently. The plant hours on the rows are estimates.
+A buyer who pays to keep a machine in service owes that bill once.
+
+The comparison leaves the compiled world as it was. For a live choice
+there is one field, one bid for it and one harvest. A reaper doing the
+cutting must take the place of the improvement for that job. A purchase
+order alone does no cutting.
+
+### Sharing the machinery
+
+`cargo run -p isostate-matter --example crops -- --service-out service.toml`
+writes a second table. The 59 hours of field labour per hectare assume
+both cutting and threshing by horse machinery. Read the mass of one
+whole reaper and one whole thresher from the two invention rows. Let
+the same pair work 100 acres of wheat a year, hired by several farms.
+This is assumed annual work. The two machines can wear out at quite
+different rates.
+
+The [reaper account](https://www.gutenberg.org/cache/epub/19547/pg19547-images.html)
+still had a sound machine after about 700 acres. Allow that much
+service and charge the reported repairs per hundred acres against
+the [smaller machine's price](https://ldsgenealogy.com/MD/books/The-Baltimore-directory-for-containing-the-names-of-the-inhabitants-their-places-of-business-and-dwelling-houses-the-City-register-1845-part-41.htm).
+For the horse thresher take [Sullivan's 1846 budget](https://electricscotland.com/agriculture/aberdeenshire04.pdf#page=8)
+for loss of value, oil and repairs. His crop was oats. Applying his
+annual charges to wheat is the weakest part of the estimate.
+
+| Bill per hectare of wheat | Units of machinery |
+|---|---:|
+| Replacement | 0.13562 |
+| Oil and repairs, at the same value | 0.03027 |
+| Total | 0.16589 |
+
+At 0.4135 a unit this costs 5.71 hours of wages per wheat hectare.
+It leaves about 57.6 hours of the saving after allowing for the
+horses' care and feed. At 4.59 a unit that advantage is gone.
+The calculation excludes interest and any further plant for the
+horses. The file gives both maker keys so a world with the two
+separate machines can require both. The combined bill is for a
+trial with the general machinery trade.
+
+### Let the farms choose
+
+From the repository root, write two trials and run each through
+1900. Use the same command with `reaper` in place of `sickle` for the
+second run. Each settings file sets the end year. Later on the task
+rules offer tractors and combines. Extending the trial would require
+deciding which machine does which job.
+
+```
+cargo run --profile work -p isostate-matter --example crops -- --trial runs/harvest
+cargo run --profile work -p isostate-core -- sweep --seeds gate --rules game --families 6 --start settled,landfall --params runs/harvest/sickle/params.toml --faults --standing --out runs/harvest/sickle/results
+```
+
+The two trials start with the compiled world's prices, stocks and
+tasks. Both can discover farm machinery as usual. On one island the
+farmer keeps the sickle. On the other a farmer who knows of the
+reaper may order machinery at the local price. Both replace the
+same line on the same field. There is one bid for the land.
+
+Call the hours and hectares for the whole basket `h` and `a`. At
+fixed supplies of both, the field's production rule gives the ratio
+
+```
+(h_sickle / h_reaper) ^ (1 - alpha) * (a_sickle / a_reaper) ^ alpha
+```
+
+The land share `alpha` is 0.4032. The ratio is 1.04192. Allowing
+for the horses' work and feed cuts the gain to 4.19% on the
+mixed staple. This expresses a change of technique as a change
+in output at the old land share. It cannot say which farmer has
+cheap pasture. Steel production makes no further change to a
+horse reaper.
+
+A farm keeping the pair in service orders 0.00139827 units of
+machinery per unit of its own output. A better equipped farm
+produces more than the average. The [machine rule](../rules/machines.md)
+allows for that when totalling the orders. The stock in use moves
+towards the share keeping machines up, reduced by any shortfall
+in deliveries, by one part in 96 each month. This common time to
+equip a farm is an approximation. The service bill already pays
+for wear on the two machines at their separate rates.
+
+See [the island runs](../worlds/matter.md#bringing-in-the-harvest-16-december-2026).
+
+## Which rows reach a market, 16 December 2026
+
+Run the catalogue from the root of the repository.
+
+```
+cargo run --profile work -p isostate-matter --example catalogue -- --out runs/catalogue
+```
+
+The catalogue follows 2,622 goods and 22,476 processes. A process
+can meet the requirements for knowing how to do it before anyone
+can supply all its inputs. To count it in the third column, require
+a finite price for each input and some product left over after
+deducting what the process itself uses. The dates are the decades of
+the compiler's history. A town on an island has to find its own way.
+
+| Year | Processes known | Processes with supplies | Goods with a price | Compiled methods with supplies |
+|---|---:|---:|---:|---:|
+| 1750 | 12,555 | 6,999 | 1,738 | 21 |
+| 1850 | 12,979 | 7,959 | 1,784 | 28 |
+| 1900 | 21,137 | 16,510 | 2,227 | 36 |
+| 2050 | 22,475 | 20,895 | 2,515 | 37 |
+
+The last column counts the methods selected for the thirty-good
+world whose rows meet those tests. A further fourteen methods keep
+their existing cards. To trace a product, start with its key in
+`goods.tsv`, follow the numbers in `flows.tsv` to `processes.tsv`,
+then look in `cards.tsv` for what the compiler did with it. Two
+processes can have the same name. The numbers identify them within
+one catalogue. Use the keys when comparing editions of the menu.
+
+### A supplier of lump coke
+
+Twenty furnace rows use `nat:coke`. The two that reach the island
+used to include the oven in the ironworks. In the trial, an oven
+can stand in another town, buy the coal and sell the coke. Freight
+and the chance of a shortage now enter twice, once on each journey.
+
+The gasworks gets its methane from another process. That process
+also yields carbon (`el:C`), tar and hydrogen. It supplies no lump
+coke. In the thirty-good world on area 7, iron from a coke furnace
+first appeared in 1784 on the settled start and 1778 on landfall.
+The first gas came in 1806 and 1813. Tying the supply to gas would
+have kept both furnaces waiting.
+
+One load is 29 kg, the same as coal. The [plant bill](../../crates/isostate-matter/data/plant.toml)
+estimates 403,879 kg a year for one oven. Divide by twelve and
+by 29 for a monthly capacity of 1,161 loads. The oven is known
+from the start and runs at the skill used for the bill. Its product
+keeps like coal and can be traded. It has no use for household
+warmth or general heat in this comparison.
+
+| At a new works of the usual size | Amount |
+|---|---:|
+| Loads of coal per load of coke, including preparation | 1.80187 |
+| Units of heat per load | 0.73774 |
+| Hours in the oven and its preparation per load | 0.74015 |
+| Loads of coke per 18.1 kg of iron, cold blast | 0.98497 |
+| Loads of coke per 18.1 kg of iron, hot blast | 0.57048 |
+
+For each furnace put its new bill beside the bill for making its
+coke. Together they need exactly as much coal, heat and labour in
+each of the five classes as before, before rounding. A separate
+oven also has to buy the materials to build it. The game still
+omits the labour and heat of erecting plant.
+
+### Running the two islands
+
+The new good needs its own opening measurement. From the repository
+root, run the three steps in order, then play the island.
+
+```
+cargo run --profile work -p isostate-matter --example compile -- --trades crates/isostate-matter/data/trades/coke.toml --out runs/coke
+cargo run --profile work -p isostate-core --example opening_sales -- --world runs/coke --out runs/coke/opening.toml
+cargo run --profile work -p isostate-matter --example compile -- --trades crates/isostate-matter/data/trades/coke.toml --opening runs/coke/opening.toml --out runs/coke
+cargo run --profile work -p isostate-core -- sweep --seeds gate --rules game --families 6 --start settled,landfall --end-year 2050 --params runs/coke/params.toml --faults --standing --out runs/coke/results
+```
+
+Repeat with `runs/inside` in place of `runs/coke` throughout and add
+`--keep-folded` to both compile commands. The oven is still known,
+so a town considering sites for new works draws sites for it in
+both runs. Without this check even the first year differs. In the
+second run every furnace continues to make its own coke.
+
+Both measurements gave the same sales for the thirty existing goods
+as in the smaller world. The oven opens with no coke in stock. The
+two runs agree on every observation of the opening and the warm-up.
+Only the two furnaces change their bills and tasks.
 
 ## Where things are
 

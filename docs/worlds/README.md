@@ -55,6 +55,40 @@ What a world cannot yet change is in [inventory.md](inventory.md): the
 rules that begin in a year of our calendar, the names the code needs, seven
 sectors exactly, and the limits of a long run.
 
+## A different machine on the same land
+
+A `[[improvement]]` in the file named by `tree.world` replaces
+the complete line of that name. It keeps its place in the list.
+An unfamiliar name adds a line. To try a different implement on the
+game's farms, use the existing name `"farm machinery"`. Giving the
+implement a new name would leave both machines asking for supplies.
+
+For example, here is a trial with a fixed four per cent gain and a
+small order of machinery for each unit of output. Both numbers are
+for testing the reader.
+
+```toml
+[[improvement]]
+name = "farm machinery"
+known_by = "farm_machinery"
+lift = { farm = 0.04 }
+buys = { machinery = 0.0003 }
+adds = true
+```
+
+With no `rides` the gain stays at four per cent even when other
+machines improve. The town must know the idea. Its farmers order
+machinery when the extra crop pays for it. The gain comes from
+what stands on the farms, so a short delivery matters.
+
+Write the line in full, including its sectors, the idea and any
+goods it buys. Goods and ideas can come from the same world file.
+The reader checks those names after laying the tree, refuses repeated
+names and checks that no sector needs more than four places for
+machines and improvements. A missing good or idea in an explicit line
+is an error. A line inherited from the game can still fall away when
+a world leaves its good out. See [the land's machines](../rules/machines.md).
+
 ## The worlds
 
 - [steampunk.md](steampunk.md): coal and steam forever, with the steam wagon,
