@@ -2,7 +2,8 @@
 
 16 December 2026. `fuel.ration`, off in the game. It changes what a
 works takes from the market after the town has divided the month's
-supplies. There is one switch and no fitted number.
+supplies. A separate trial, `fuel.fallback`, lets buyers seek a second
+fuel among what the same market still has to spare. Both are off in the game.
 
 ## Where the coal came from
 
@@ -121,3 +122,43 @@ It has wider effects that call for a deliberate change to the game.
 On the settled islands in the game the share of heat supplied by
 electricity in 2050 goes from 22.9% to 18.2%. Reports of prices far
 apart between towns rise on both starts. The game keeps the switch off.
+
+## A second choice on the same shelves
+
+The price of an empty shelf can still attract almost every order. On
+landfall area 39 in the compiled world, a trial with rent and paced
+building orders left 4.27 units of heat per head in unsold timber in an
+average month of 1950. Households asked for 2.85 units of warmth and
+light from gas and got 0.070. A unit of the service cost 0.018 local
+monthly wages by gas and 0.045 by timber. Trying timber would use more
+of a household's money for the same warmth.
+
+The experiment takes both `fuel.ration = true` and `fuel.fallback = true`.
+The market first divides its stocks as usual. Each town sets aside all
+first orders, even those for plant and any part a works may leave unused.
+Only the remainder of opening stock is available. The wood, coal and
+other fuels stay goods in their own units. There is no separate store
+of heat and nothing made this month is sold in this round.
+
+* Households and landlords can try another good for missing warmth and
+  light. They face the same prices and pay from their respective budgets.
+  Their food orders and other uses of timber keep their first allocations.
+* A works can try another fuel for its furnace, up to the heat its
+  materials would let it use. A named ingredient such as the coal that
+  goes into town gas still has to be coal. A motor still has to have its
+  own run good. The works' ordinary production limits and the delivered
+  mix then determine how much it buys.
+* Buyers apply their usual price rule to the fuels still available. They
+  ask for at most the missing heat and spend at most the money left on
+  the unfilled part of that order. If buyers together ask for too much
+  of a fuel they share it in proportion to these second requests. The
+  market divides physical units, since a unit of electricity does not
+  give the same service as light and as furnace heat.
+
+There is just one such division. The ledger keeps the first fill for
+the original allocations. It adds the replacements actually granted
+and retires the corresponding unmet orders. If the second fuel is dearer
+it retires enough to cover the money spent. If cheaper it retires enough
+to cover the heat. Thus a buyer cannot spend the original allowance twice
+or ask twice for the same warmth. Prices see the amended requests. All
+ordinary purchases and payments go through the same accounts.
