@@ -506,6 +506,9 @@ pub struct Params {
     /// Optional decisions for works and merchants from the agent study.
     #[serde(default, skip_serializing_if = "is_default")]
     pub agents: crate::agents::AgentParams,
+    /// Monthly post for prices, skills and survey reports (docs/rules/market-news.md).
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub market_news: crate::market_news::MarketNewsParams,
 }
 
 /// The plain numbers fixed when the island is made: those that size the run
@@ -655,6 +658,7 @@ pub const RULES: &[RuleSaid] = &[
     said::<crate::trade::TradeParams>("trade"),
     said::<crate::fuel::FuelParams>("fuel"),
     said::<crate::agents::AgentParams>("agents"),
+    said::<crate::market_news::MarketNewsParams>("market_news"),
 ];
 
 /// The rule listed under `name`, a field of `Params`.
@@ -992,6 +996,7 @@ pub fn default_params() -> Params {
         trade: crate::trade::TradeParams::game(),
         fuel: crate::fuel::FuelParams::game(),
         agents: crate::agents::AgentParams::default(),
+        market_news: crate::market_news::MarketNewsParams::game(),
     }
 }
 

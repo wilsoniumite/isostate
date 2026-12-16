@@ -1657,3 +1657,5 @@ Faults found since 19 November 2026 that wait for a round of mending, one to a l
 - In the household trial a small town flush with freight earnings ordered 216 units of grain a head for home brewing in one month. Serving meals first still lets the brewing order through. (from codex/yard-and-table, 2026-12-16)
 - The first working charcoal furnace in the trial with separate bars can be a small fraction of a stack. A trial with a full stack still needs a way to assemble all its bricks. (from codex/yard-and-table, 2026-12-16)
 - The same Intel program that matched Windows on Intel gave different histories under Rosetta on Apple silicon. The cause of the disagreement in the land calculations is still open. (from codex/native-macs, 2026-12-16)
+- In the farm experiment the town’s worst month can bring extra deaths and departures when a household chose the smaller meal. The town average can also conceal a shortage in the poorest fifth. (from codex/shared-study, 2026-12-16)
+- The shared decision trial still records merchants with negative balances. It also found a clay discrepancy in 1756 at the settled start on Matter 17. (from codex/shared-study, 2026-12-16)

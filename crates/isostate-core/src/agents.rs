@@ -103,7 +103,10 @@ fn clear(routes: &[Route], response: f64, cap: f64) -> f64 {
 
 /// Fill only the profitable lanes of the zeroed trade plan. The usual
 /// stock cap, freight payment and settlement follow in econ.rs.
-pub(crate) fn shipments(p: &Params, active: &[usize], goods: &[usize], prices: &Mat, stock: &Mat, tau: &[f64], want: &mut [f64]) {
+pub(crate) fn shipments(
+    p: &Params, active: &[usize], goods: &[usize], prices: &Mat, stock: &Mat, tau: &[f64], want: &mut [f64],
+    destination: impl Fn(usize, usize, usize) -> Option<f64>,
+) {
     let (cap, response) = (p.trade_cap, p.trade_k);
     if cap <= 0.0 || response <= 0.0 {
         return;
@@ -119,7 +122,7 @@ pub(crate) fn shipments(p: &Params, active: &[usize], goods: &[usize], prices: &
             for (j, &dst) in active.iter().enumerate() {
                 let index = (i * active.len() + j) * prices.cols + g;
                 let cost = prices[(src, g)] + tau[index];
-                let value = prices[(dst, g)];
+                let Some(value) = destination(src, dst, g) else { continue };
                 if i != j && value > cost {
                     routes.push(Route { index, value, cost });
                 }
@@ -187,7 +190,7 @@ mod tests {
         stock.row_mut(0).fill(100.0);
         let mut want = vec![0.0; 32];
         // Town 2 is inactive and good 0 is local. Town 1 cannot cover freight.
-        shipments(&p, &[0, 1, 3, 4], &[1], &prices, &stock, &[0.2; 32], &mut want);
+        shipments(&p, &[0, 1, 3, 4], &[1], &prices, &stock, &[0.2; 32], &mut want, |_, t, g| Some(prices[(t, g)]));
         near(want[5], 12.0);
         near(want[7], 18.0);
         near(want.iter().sum(), 30.0);
@@ -195,8 +198,15 @@ mod tests {
         prices[(3, 1)] = 1.32;
         prices[(4, 1)] = 1.2;
         want.fill(0.0);
-        shipments(&p, &[0, 1, 3, 4], &[1], &prices, &stock, &[0.2; 32], &mut want);
+        shipments(&p, &[0, 1, 3, 4], &[1], &prices, &stock, &[0.2; 32], &mut want, |_, t, g| Some(prices[(t, g)]));
         near(want[5], 6.0);
+        near(want.iter().sum(), 6.0);
+        // A letter comes from town 4 alone. Town 3's profitable
+        // current bid is invisible. Town 4's old price still draws stock.
+        want.fill(0.0);
+        shipments(&p, &[0, 1, 3, 4], &[1], &prices, &stock, &[0.2; 32], &mut want, |_, t, _| (t == 4).then_some(1.32));
+        near(want[5], 0.0);
+        near(want[7], 6.0);
         near(want.iter().sum(), 6.0);
     }
 }

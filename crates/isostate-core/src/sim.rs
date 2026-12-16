@@ -785,6 +785,9 @@ pub fn start_from(P: &Params, content: Content, mut st: State, mut rngs: Rngs) -
     if P.engel.preview_meals {
         st.engel.meals.pantry = vec![Default::default(); st.T_max];
     }
+    if P.market_news.enabled {
+        crate::market_news::start(&mut st, &C);
+    }
     Sim { st, content: C, params: P.clone(), rngs, events: Vec::new(), rec, year: y0, end_year: y1, t: 0, check_money: true }
 }
 

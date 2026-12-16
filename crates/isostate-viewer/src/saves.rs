@@ -843,7 +843,7 @@ mod tests {
         Save {
             format: 1,
             version: "0.1.0".into(),
-            rules: RulesId { name: "game".into(), fingerprint: "0".into() },
+            rules: RulesId { name: "game".into(), fingerprint: "0".into(), market_news: false },
             seed: 7,
             families: 6,
             started,

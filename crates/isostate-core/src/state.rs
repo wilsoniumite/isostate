@@ -156,6 +156,8 @@ pub struct MonthStats {
 
 #[derive(Clone, Debug, Default)]
 pub struct State {
+    /// Monthly market reports and public mineral proofs, empty until play begins.
+    pub market_news: Option<Box<crate::market_news::MarketNews>>,
     pub world: World,
     pub N: usize,
     pub T_max: usize,

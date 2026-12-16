@@ -533,6 +533,7 @@ impl WageTrace {
 /// each line asked and got, and what each market was asked and sold. For a
 /// test that the ledger agrees with the books (`tests/ledger.rs`).
 pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
+    crate::market_news::exchange(st);
     // the turn timed (`turn_times`, off unless asked): each section of the month on its own
     use crate::turn_times::{lap, Step};
     let mut laps = crate::turn_times::laps();
@@ -1860,6 +1861,12 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         // and of each town's want, the part the month's gaps asked for (empty while off)
         let mut by_gap = vec![0.0; if routes.is_empty() { 0 } else { na * G }];
         let p = &st.price;
+        // Both sorts of merchant see the same post. A missing edition
+        // gives neither merchant the current price in the other town.
+        let destination = |src: usize, dst: usize, g: usize| match &st.market_news {
+            Some(news) if src != dst => news.quote(src, dst, g),
+            _ => Some(p[(dst, g)]),
+        };
         for (i, &ti) in A_idx.iter().enumerate() {
             for (j, &tj) in A_idx.iter().enumerate() {
                 let c0 = st.town_cost[(ti, tj)];
@@ -1870,19 +1877,20 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
                     if P.agents.trade {
                         continue;
                     }
-                    let gap = p[(tj, g)] - p[(ti, g)] - tau[k];
-                    let mut frac = if i == j { 0.0 } else { (gap / p[(tj, g)].max(1e-9)).clamp(0.0, 0.5) * P.trade_k };
+                    let Some(quote) = destination(ti, tj, g) else { continue };
+                    let gap = quote - p[(ti, g)] - tau[k];
+                    let mut frac = if i == j { 0.0 } else { (gap / quote.max(1e-9)).clamp(0.0, 0.5) * P.trade_k };
                     // trade.routes: and what the route has come to send
                     if i != j && !routes.is_empty() {
                         by_gap[i * G + g] += frac * st.inv[(ti, g)];
-                        frac += crate::trade::route(&mut routes, P, st.T_max, G, ti, tj, g, gap / p[(tj, g)].max(1e-9));
+                        frac += crate::trade::route(&mut routes, P, st.T_max, G, ti, tj, g, gap / quote.max(1e-9));
                     }
                     want[k] = frac * st.inv[(ti, g)];
                 }
             }
         }
         if P.agents.trade {
-            crate::agents::shipments(P, &A_idx, &tg, p, &st.inv, &tau, &mut want);
+            crate::agents::shipments(P, &A_idx, &tg, p, &st.inv, &tau, &mut want, destination);
         }
         if P.trade.routes {
             crate::trade::put_back(st, routes);
