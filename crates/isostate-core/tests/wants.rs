@@ -131,6 +131,10 @@ fn the_content_refuses_a_set_whose_every_need_with_a_share_has_an_end() {
     assert!(text != DEFAULT_CONTENT_TOML, "the content's ends were found");
     let e = tree::lay(&default_content_of(&text).unwrap(), &text, tree::GAME_STAGE).err().expect("refused");
     assert!(e.contains("has an end"), "{e}");
+    // Shelter alone would be open, but room takes it out of the goods budget.
+    let text = text.replace(" shelter = 1.0,", "");
+    let e = tree::lay(&default_content_of(&text).unwrap(), &text, tree::GAME_STAGE).err().expect("refused");
+    assert!(e.contains("has an end"), "{e}");
     let text = DEFAULT_CONTENT_TOML.replace("ends = { food = 1.7 }", "ends = { food = 0.5 }");
     let e = tree::lay(&default_content_of(&text).unwrap(), &text, tree::GAME_STAGE).err().expect("an end under its floor is refused");
     assert!(e.contains("above its floor"), "{e}");
@@ -198,17 +202,92 @@ fn on_the_island_money_is_conserved_with_the_purses_and_no_purse_is_below_nought
         let r = sim::run_with(&P, default_content(), false, true).expect("money is conserved every month");
         let w = &r.state.wants;
         assert!(!w.rent.is_empty() && w.purse.iter().all(|&p| p >= 0.0), "a purse below nought: {:?}", w.purse);
+        assert_eq!(w.years.len(), r.state.acct.years.len(), "no warm-up in the observations");
+        let sh = wants::shelter(&r.content).unwrap();
+        let mut last_money: Option<f64> = None;
+        for (y, seen) in r.state.acct.years.iter().zip(&w.years) {
+            assert_eq!(y.year, seen.year);
+            assert!(y.balance_goods < 1e-9 && y.balance_income < 1e-9 && y.balance_spending < 1e-9,
+                "{} failed to close: {}, {}, {}", y.year, y.balance_goods, y.balance_income, y.balance_spending);
+            assert!(y.house_repairs >= 0.0 && y.dwellings >= 0.0 && y.dwellings <= y.invest);
+            assert!((y.house_repairs + y.dwellings - seen.houses_paid).abs() < 1e-9 * seen.houses_paid.max(1.0));
+            assert!((y.need_households[sh] - seen.rent_hh).abs() < 1e-9 * seen.rent_hh.max(1.0));
+            let m = &y.money;
+            let money = m.households + m.landlords + m.merchants + m.works + m.families + m.projects + m.fund + m.treasury + m.houses;
+            if let Some(last) = last_money {
+                assert!((money - last - y.issue).abs() < 1e-9 * money, "{}: the year's money does not add up", y.year);
+            }
+            last_money = Some(money);
+        }
+        let m = &r.state.acct.years.last().unwrap().money;
+        // A town can spend its last penny on deliveries that month.
+        assert_eq!(m.houses, wants::cash(&r.state));
+        assert!(r.state.acct.years.iter().any(|y| y.money.houses > 0.0), "no year-end saving to check");
+        assert!((last_money.unwrap() - econ::money_total(&r.state)).abs() < 1e-9 * last_money.unwrap());
+        assert!(r.state.acct.years.iter().any(|y| y.dwellings > 0.0 && y.house_repairs > 0.0));
+        assert!(r.state.far.shares.data.chunks(r.content.S).any(|s| s[sh] > 0.0));
         let facts = wants::facts(&r);
         let get = |n: &str| facts.iter().find(|f| f.0 == n).map(|f| f.2).unwrap_or(f64::NAN);
         let share = get("wants_rent_share_1760");
         assert!(share > 0.0 && share <= 0.5, "landfall {landfall}: rent's share {share}");
         assert!(get("wants_room_hh_1760") > 0.0);
+        assert!(get("wants_food_1760") <= get("wants_food_asked_1760") * (1.0 + 1e-12));
+        assert!(get("wants_food_asked_1760") < 1.7);
         // households buy no stone to live in
         assert!(get("wants_stone_hh_1760") == 0.0, "households bought stone: {}", get("wants_stone_hh_1760"));
     }
     // off, nothing is kept
     let r = sim::run_with(&params(1751, false), default_content(), false, true).unwrap();
     assert!(r.state.wants.rent.is_empty() && r.state.wants.years.is_empty() && wants::facts(&r).is_empty());
+}
+
+#[test]
+fn one_towns_purse_cannot_cover_anothers_shortfall() {
+    let mut st = State { money_now: 10.0, money_start: 10.0, ..State::default() };
+    st.wants.purse = vec![11.0, -1.0];
+    assert!(sim::check_money(&st, 1750, 3).unwrap_err().contains("houses' purse of town 1"));
+}
+
+#[test]
+fn a_room_rule_with_no_reference_price_or_negative_repair_is_refused() {
+    let p = default_params();
+    for (field, value) in [("s_ref", 0.0), ("h_ref", 0.0), ("sigma", 0.0), ("upkeep", -0.1)] {
+        let err = p.with_toml_overrides(&format!("[wants]\nenabled = true\n{field} = {value:?}")).unwrap_err();
+        assert!(err.contains(field), "{err}");
+    }
+}
+
+#[test]
+fn a_months_rent_is_kept_in_the_town_and_in_a_copy_of_it() {
+    let mut p = params(1751, false);
+    p.wants.enabled = true;
+    let mut sim = sim::try_start(&p, default_content()).unwrap();
+    sim::run_month(&mut sim, 0).unwrap();
+    let t = sim.st.town_active.iter().position(|&a| a).unwrap();
+    let told = inspect::tell(&sim, inspect::Thing::Town(t)).unwrap();
+    assert!(told.groups.iter().any(|g| g.name == "Houses" && g.rows.iter().any(|r| r.0.contains("rent paid"))));
+    let mut copy = sim.clone();
+    sim::run_month(&mut sim, 1).unwrap();
+    sim::run_month(&mut copy, 1).unwrap();
+    assert_eq!(copy.st.wants.room, sim.st.wants.room);
+    assert_eq!(copy.st.wants.order, sim.st.wants.order);
+    assert_eq!(copy.st.wants.rent, sim.st.wants.rent);
+    assert_eq!(copy.st.wants.purse, sim.st.wants.purse);
+}
+
+#[test]
+fn watching_an_island_with_both_parts_off_leaves_the_run_unchanged() {
+    for landfall in [false, true] {
+        let mut p = params(1751, landfall);
+        let off = sim::run_with(&p, default_content(), false, true).unwrap();
+        p.wants.facts = true;
+        let watched = sim::run_with(&p, default_content(), false, true).unwrap();
+        assert!(events_json(&off) == events_json(&watched) && series_csv(&off) == series_csv(&watched));
+        assert!(!wants::facts(&watched).is_empty() && watched.state.wants.purse.is_empty());
+        p.wants = wants::WantsParams { enabled: true, room: false, ends: false, ..Default::default() };
+        let neither = sim::run_with(&p, default_content(), false, true).unwrap();
+        assert!(events_json(&off) == events_json(&neither) && series_csv(&off) == series_csv(&neither));
+    }
 }
 
 // ---------------------------------------------------------------- room on two towns
@@ -307,6 +386,21 @@ fn a_town_at_rest_stays_at_rest_for_a_hundred_years() {
     let c = wants::build_cost(&s.C, &s.P, s.st.price.row(0)).0;
     let yp = c / (12.0 * s.st.wants.rent[0]);
     assert!((yp - 1.0 / (0.04 + 1.0 / 60.0 + 0.015)).abs() < 1e-6, "years' purchase {yp}");
+}
+
+#[test]
+fn a_new_town_takes_its_donors_rent_but_puts_up_its_own_room() {
+    let mut s = two([1000.0, 0.0]);
+    s.month([2.0, 2.0], 0.0, 1.0);
+    let old = s.st.clone();
+    s.st.pop[1] = 100.0;
+    wants::found_town(&mut s.st, 1, 0);
+    assert_eq!(s.st.wants.rent[1], old.wants.rent[0]);
+    assert_eq!(s.st.wants.room[1], 0.0);
+    assert_eq!(s.st.wants.purse, old.wants.purse);
+    s.month([2.0, 2.0], 0.0, 1.0);
+    assert_eq!(s.st.wants.years.last().unwrap().shacks, 100.0 * s.P.wants.h_ref);
+    assert_eq!(old.wants.room[1], 0.0);
 }
 
 #[test]

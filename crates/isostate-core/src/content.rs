@@ -716,7 +716,7 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
             let Some(s) = sname.iter().position(|n| n == name) else {
                 return Err(format!("content: [services] ends names {name:?}, which is not a need"));
             };
-            if !(v > svc.subsistence[s]) {
+            if !(v.is_finite() && v > svc.subsistence[s]) {
                 return Err(format!("content: the end of {name} ({v}) must be above its floor ({})", svc.subsistence[s]));
             }
             ends[s] = v;
@@ -725,7 +725,9 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
     if ends.iter().any(|e| e.is_finite()) {
         let lord = svc.lord_shares.clone().unwrap_or_else(|| svc.shares.clone());
         for (what, set) in [("shares", &svc.shares), ("shares_rich", &shares_rich), ("shares_lean", &shares_lean), ("lord_shares", &lord)] {
-            if !(0..S).any(|s| !ends[s].is_finite() && set.get(s).is_some_and(|&v| v > 0.0)) {
+            // Room takes shelter out of the flow budget. It cannot be the
+            // sole open need carrying a share when there are ends.
+            if !(0..S).any(|s| (svc.room.is_none() || sname[s] != "shelter") && !ends[s].is_finite() && set.get(s).is_some_and(|&v| v > 0.0)) {
                 return Err(format!("content: every need with a share in {what} has an end, so its money would have nowhere to go"));
             }
         }
@@ -733,12 +735,12 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
     let (room_life, room_builds) = match &svc.room {
         None => (0.0, Vec::new()),
         Some(r) => {
-            if !(r.life > 0.0) {
+            if !(r.life.is_finite() && r.life > 0.0) {
                 return Err(format!("content: [services.room] life must be above nought, not {}", r.life));
             }
             let mut b = Vec::new();
             for (g, &m2) in &r.builds {
-                if !(m2 > 0.0) {
+                if !(m2.is_finite() && m2 > 0.0) {
                     return Err(format!("content: [services.room] builds {g} at {m2} m2 a unit; it must be above nought"));
                 }
                 b.push((good(g)?, m2));

@@ -580,6 +580,13 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     let subcost = if room_rent.is_some() { full_sub } else { subcost };
     // the far cost (docs/rules/far-cost.md): the month's spending by need, each town's (nothing while off)
     crate::far::note_month(st, P, &q_hh, &unit);
+    if P.people.far_cost {
+        if let (Some(s), Some(r)) = (sh, &room_rent) {
+            for t in 0..T {
+                st.far.need_acc[(t, s)] += r.hh[t];
+            }
+        }
+    }
     let mut d_hh = goods_from_services(&q_hh, &share, &C.props);
     for t in 0..T {
         for v in d_hh.row_mut(t) {
@@ -1956,11 +1963,10 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         let _timed = crate::turn_times::timer(crate::turn_times::Step::Wants);
         // the food need's quantity a head, and all that its goods served a head (grain for home brewing among it)
         let fi_need = C.service_name.iter().position(|n| n == "food").unwrap_or(0);
-        let food: Vec<f64> = (0..T).map(|t| q_hh[(t, fi_need)]).collect();
         let food_all: Vec<f64> = (0..T).map(|t| serv_deliv[(t, 0)]).collect();
         crate::wants::note_month(st, C, P, &crate::wants::Seen {
             budgets: &budgets, urban_pay: &urban_pay, pc: &pc, subcost: &subcost, q_hh: &q_hh, q_l: &q_l,
-            share: &share, fill: &ledger.fill, lord_pop: &lord_pop, food: &food, food_all: &food_all, prod_TG: &prod_TG,
+            share: &share, fill: &ledger.fill, lord_pop: &lord_pop, food: fi_need, food_all: &food_all, prod_TG: &prod_TG,
             ledger: &ledger, fm: &fm, w: &w,
         });
     }
@@ -2034,7 +2040,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         share,
         hh_spend: pairwise_sum(&hh_spend),
         lord_spend: pairwise_sum(&lord_spend),
-        urban_rent: pairwise_sum(&urban_pay),
+        urban_rent: pairwise_sum(rent_booked.as_deref().unwrap_or(&urban_pay)),
         employment,
         ex_labor_by_sector: bincount(&sec, &st.ex_labor, NS),
         firm_labor_by_method: bincount(&fm, &labor_f, C.M),

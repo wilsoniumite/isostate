@@ -673,6 +673,7 @@ fn get_sim(bytes: &[u8], rules: Rules, seed: u64, families: usize, carry: &State
     st.ground = carry.ground.clone();
     st.linked = carry.linked.clone();
     st.joint = carry.joint.clone();
+    st.wants = carry.wants.clone();
     st.ages = carry.ages.clone();
     st.purse = carry.purse.clone();
     st.tf = carry.tf.clone();

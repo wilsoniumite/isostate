@@ -129,6 +129,7 @@ mod traffic;
 mod tree;
 mod units;
 mod university;
+mod wants;
 mod who_works;
 mod whole_tasks;
 mod woods;

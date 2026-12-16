@@ -1189,6 +1189,7 @@ impl Params {
         crate::prices::check(self).map_err(|e| format!("params: {e}"))?;
         crate::machines::check(self).map_err(|e| format!("params: {e}"))?;
         crate::tasks::check(self).map_err(|e| format!("params: {e}"))?;
+        crate::wants::check(self).map_err(|e| format!("params: {e}"))?;
         crate::globeland::check(self).map_err(|e| format!("params: {e}"))
     }
 

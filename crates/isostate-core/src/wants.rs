@@ -98,6 +98,28 @@ impl WantsParams {
     }
 }
 
+/// Nought in the reference rent, the return or the price elasticity would
+/// divide by nought in a town's first month.
+pub fn check(p: &Params) -> Result<(), String> {
+    let w = &p.wants;
+    if w.enabled && w.room {
+        for (name, value) in [
+            ("wants.h_ref", w.h_ref), ("wants.s_ref", w.s_ref), ("wants.sigma", w.sigma),
+            ("wants.adjust_years", w.adjust_years), ("years_purchase", p.years_purchase),
+        ] {
+            if !(value.is_finite() && value > 0.0) {
+                return Err(format!("{name} must be finite and above nought while room is let"));
+            }
+        }
+        for (name, value) in [("wants.eta", w.eta), ("wants.upkeep", w.upkeep)] {
+            if !(value.is_finite() && value >= 0.0) {
+                return Err(format!("{name} must be finite and at least nought while room is let"));
+            }
+        }
+    }
+    Ok(())
+}
+
 /// What the rule keeps: each town's room and the owners' purse, and the year's
 /// sums for the facts. Empty while the rule is off.
 #[derive(Clone, Debug, Default)]
@@ -119,6 +141,8 @@ pub struct WantsState {
     /// (T) this month's m² let, and the m² of repair asked.
     pub let_room: Vec<f64>,
     pub repair: Vec<f64>,
+    /// What the deliveries used for repairs cost this month, by town.
+    pub repair_paid: Vec<f64>,
     /// (T) this month's rent paid, households and landlords, money.
     pub paid: Vec<f64>,
     pub paid_l: Vec<f64>,
@@ -136,7 +160,7 @@ pub struct WantsYear {
     pub room_hh: f64,
     pub lord_pop: f64,
     pub room_l: f64,
-    /// Households' room rent and budget (after the town's ground charge), money.
+    /// Households' room rent and budget before the town's ground charge, money.
     pub rent_hh: f64,
     pub budget_hh: f64,
     /// Townsfolk's ground charge and room rent, and their budget.
@@ -165,6 +189,7 @@ pub struct WantsYear {
     pub stone_others: f64,
     /// Food a head a month (the need's quantity, and all that served it), summed over heads and months.
     pub food: f64,
+    pub food_asked: f64,
     pub food_all: f64,
     /// Money the owners paid the builders.
     pub houses_paid: f64,
@@ -182,6 +207,7 @@ pub struct WantsYear {
     pub town_rent_t: Vec<f64>,
     pub town_budget_t: Vec<f64>,
     pub town_y_t: Vec<f64>,
+    pub town_months: Vec<f64>,
 }
 
 /// The rule acts.
@@ -391,7 +417,7 @@ fn sized(st: &mut State, T: usize) {
     if w.rent.len() == T {
         return;
     }
-    for v in [&mut w.room, &mut w.order, &mut w.rent, &mut w.purse, &mut w.taken, &mut w.taken_l, &mut w.y, &mut w.y_l, &mut w.let_room, &mut w.repair, &mut w.paid, &mut w.paid_l] {
+    for v in [&mut w.room, &mut w.order, &mut w.rent, &mut w.purse, &mut w.taken, &mut w.taken_l, &mut w.y, &mut w.y_l, &mut w.let_room, &mut w.repair, &mut w.repair_paid, &mut w.paid, &mut w.paid_l] {
         v.resize(T, 0.0);
     }
 }
@@ -405,6 +431,7 @@ fn year_mut(st: &mut State, T: usize) -> &mut WantsYear {
             town_rent_t: vec![0.0; T],
             town_budget_t: vec![0.0; T],
             town_y_t: vec![0.0; T],
+            town_months: vec![0.0; T],
             ..WantsYear::default()
         });
     }
@@ -436,6 +463,8 @@ pub fn room_month(st: &mut State, C: &Content, P: &Params, budgets: &[f64], urba
         w.taken[t] = 0.0;
         w.taken_l[t] = 0.0;
         w.let_room[t] = 0.0;
+        w.paid[t] = 0.0;
+        w.paid_l[t] = 0.0;
         let n = st.pop[t];
         if !st.town_active[t] || !(n > 0.0) || !(subcost[t] > 0.0) {
             continue;
@@ -544,6 +573,7 @@ pub fn close_month(st: &mut State, C: &Content, P: &Params, line: Option<&Line>,
     let T = st.T_max;
     let life = C.room_life;
     let (mut built, mut repaired, mut paid_all) = (0.0, 0.0, 0.0);
+    st.wants.repair_paid.fill(0.0);
     // the room wears a month of its life, and then what came is put up, so
     // that a town at rest, whose renewal is its month's wear, stays at rest
     let wear = 1.0 / (12.0 * life);
@@ -569,13 +599,11 @@ pub fn close_month(st: &mut State, C: &Content, P: &Params, line: Option<&Line>,
             merch[t] += pay;
             sales_value[t] += pay;
             paid_all += pay;
-            if std::env::var_os("WANTS_DEBUG").is_some() && t == 0 {
-                let (c, _) = build_cost(C, P, st.price.row(t));
-                eprintln!("wants t0 year {} room {:.4e} order {:.4e} rent {:.4e} u {:.4e} purse {:.4e} ask {:.4e} got_m2 {:.4e} repair {:.4e} pop {:.4e} price_b {:.4e}",
-                    st.engel.year_now, w.room[t], w.order[t], w.rent[t], user_cost(C, P, c), w.purse[t], l.ask[(r, 0)] * C.room_builds[0].1, m2, w.repair[t], st.pop[t], st.price[(t, C.room_builds[0].0)]);
-            }
             let rep = m2.min(w.repair[t]);
             let add = m2 - rep;
+            // Both uses receive the same mix of the building goods delivered.
+            w.repair_paid[t] = pay * (rep / m2);
+            st.m_invest += pay - w.repair_paid[t];
             w.room[t] += add;
             w.order[t] = (w.order[t] - add).max(0.0);
             built += add;
@@ -611,6 +639,9 @@ pub fn close_month(st: &mut State, C: &Content, P: &Params, line: Option<&Line>,
 /// month's baskets, and its rent that rent; nothing is on order. The purse
 /// keeps its money.
 pub fn after_warmup(st: &mut State, C: &Content, P: &Params) {
+    // Warm-up months have no date and must not enter the charts or the
+    // five-year comparison of builders' output.
+    st.wants.years.clear();
     if !room_on(C, P) || st.wants.rent.is_empty() {
         return;
     }
@@ -715,7 +746,7 @@ pub struct Seen<'a> {
     pub lord_pop: &'a [f64],
     /// The food need's quantity a head, and food served a head by every good
     /// that serves it, whatever it was bought for (grain for home brewing among it).
-    pub food: &'a [f64],
+    pub food: usize,
     pub food_all: &'a [f64],
     pub prod_TG: &'a Mat,
     pub ledger: &'a crate::ledger::Ledger,
@@ -829,14 +860,18 @@ pub fn note_month(st: &mut State, C: &Content, P: &Params, s: &Seen) {
     let (mut country_rent, mut country_budget) = (0.0, 0.0);
     let (mut town_rent, mut town_budget, mut standing, mut let_room, mut renew_aim) = (0.0, 0.0, 0.0, 0.0, 0.0);
     let (mut food, mut value, mut rent_let, mut cost_wage, mut baskets) = (0.0, 0.0, 0.0, 0.0, 0.0);
-    let mut food_all = 0.0;
+    let (mut food_all, mut food_asked) = (0.0, 0.0);
     for t in 0..T {
         let n = st.pop[t];
         if !st.town_active[t] || !(n > 0.0) {
             continue;
         }
         pop += n;
-        food += s.food[t] * n;
+        // A need can ask for more than the merchants hand over. Count only
+        // the food share of each purchase, excluding grain used for brewing.
+        let asked = s.q_hh[(t, s.food)] * n;
+        food_asked += asked;
+        food += asked * (0..G).map(|g| s.share[(t, g * S + s.food)] * s.fill[(t, g)]).sum::<f64>();
         food_all += s.food_all[t] * n;
         let y = if s.subcost[t] > 0.0 { s.pc[t] / s.subcost[t] } else { 0.0 };
         baskets += y * n;
@@ -888,6 +923,7 @@ pub fn note_month(st: &mut State, C: &Content, P: &Params, s: &Seen) {
     y.stone_works += works_stone * stone_t;
     y.stone_others += stone_others * stone_t;
     y.food += food;
+    y.food_asked += food_asked;
     y.food_all += food_all;
     y.value += value;
     y.rent_let += rent_let;
@@ -898,12 +934,13 @@ pub fn note_month(st: &mut State, C: &Content, P: &Params, s: &Seen) {
         y.town_rent_t[t] += paid;
         y.town_budget_t[t] += b;
         y.town_y_t[t] += yy;
+        y.town_months[t] += 1.0;
     }
 }
 
-/// The years the facts are given for: 1751, then every fifty years, and the run's last.
+/// The opening, 1751, every fifty years, and the run's last year.
 fn fact_years(y0: i64, y1: i64) -> Vec<i64> {
-    let mut v: Vec<i64> = [1751, 1800, 1850, 1900, 1950, 2000].into_iter().filter(|&y| y >= y0 && y <= y1).collect();
+    let mut v: Vec<i64> = [1750, 1751, 1800, 1850, 1900, 1950, 2000].into_iter().filter(|&y| y >= y0 && y <= y1).collect();
     if y1 > *v.last().unwrap_or(&0) {
         v.push(y1);
     }
@@ -934,9 +971,31 @@ pub fn facts(r: &RunResult) -> Vec<(String, Kind, f64)> {
         out.push((format!("wants_stone_others_{yr}"), Kind::Real, a_head_year(y.stone_others)));
         out.push((format!("wants_material_{yr}"), Kind::Real, a_head_year(y.material_t)));
         out.push((format!("wants_food_{yr}"), Kind::Real, ratio(y.food, y.pop)));
+        out.push((format!("wants_food_asked_{yr}"), Kind::Real, ratio(y.food_asked, y.pop)));
         out.push((format!("wants_food_all_{yr}"), Kind::Real, ratio(y.food_all, y.pop)));
         out.push((format!("wants_baskets_{yr}"), Kind::Real, ratio(y.baskets, y.pop)));
         out.push((format!("wants_building_made_{yr}"), Kind::Real, a_head_year(y.building_made)));
+        // Match the trace's land-to-market component of the whole carting
+        // bill. Materials on their way out to works are a separate journey.
+        if let Some(b) = st.acct.year((yr - y0) as usize) {
+            use crate::accounts::{KL, KM, LAND_FIELDS, METHOD_FIELDS};
+            let c = &r.content;
+            let cart = LAND_FIELDS.iter().position(|&n| n == "carting").unwrap();
+            let bill = st.acct.years[(yr - y0) as usize].carting;
+            for name in ["stone", "clay", "grain"] {
+                if let Some(&g) = c.good_index.get(name) {
+                    let paid = b.land.chunks_exact(KL).enumerate().filter(|(i, _)| c.sector_good[i % c.NS] == g).map(|(_, row)| row[cart] as f64).sum();
+                    out.push((format!("wants_cart_{name}_{yr}"), Kind::Share, ratio(paid, bill)));
+                }
+            }
+            if let Some(&g) = c.good_index.get("building") {
+                let i = METHOD_FIELDS.iter().position(|&n| n == "hands").unwrap();
+                let builders = b.methods.chunks_exact(KM).enumerate().filter(|(m, _)| c.method_makes(m % c.M, g)).map(|(_, row)| row[i] as f64).sum();
+                if let Some(&j) = st.series.index.get("work_hands") {
+                    out.push((format!("wants_builder_share_{yr}"), Kind::Share, ratio(builders, crate::observer::annual(&st.series.data[j], y0, yr))));
+                }
+            }
+        }
         if !room {
             continue;
         }
@@ -952,13 +1011,14 @@ pub fn facts(r: &RunResult) -> Vec<(String, Kind, f64)> {
         out.push((format!("wants_years_purchase_{yr}"), Kind::Real, ratio(y.value, 12.0 * y.rent_let)));
         out.push((format!("wants_cost_wage_{yr}"), Kind::Real, ratio(y.cost_wage, y.pop)));
         if let Some(b) = st.acct.years.iter().find(|b| b.year == yr) {
-            out.push((format!("wants_invest_gdp_{yr}"), Kind::Share, ratio(y.houses_paid, b.income)));
+            out.push((format!("wants_invest_gdp_{yr}"), Kind::Share, ratio(b.dwellings, b.income)));
+            out.push((format!("wants_repairs_gdp_{yr}"), Kind::Share, ratio(b.house_repairs, b.income)));
         }
         // Schwabe: across towns at a date, rent's share against baskets a head
         // (the correlation of their logarithms; below nought where it falls)
         let rows: Vec<(f64, f64)> = (0..y.town_rent_t.len())
             .filter(|&t| y.town_budget_t[t] > 0.0 && y.town_rent_t[t] > 0.0 && y.town_y_t[t] > 0.0)
-            .map(|t| (m::ln(y.town_y_t[t] / y.months), m::ln(y.town_rent_t[t] / y.town_budget_t[t])))
+            .map(|t| (m::ln(y.town_y_t[t] / y.town_months[t]), m::ln(y.town_rent_t[t] / y.town_budget_t[t])))
             .collect();
         if rows.len() >= 3 {
             let n = rows.len() as f64;

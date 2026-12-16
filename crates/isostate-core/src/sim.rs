@@ -808,6 +808,11 @@ pub fn run_month(sim: &mut Sim, month: usize) -> Result<(), String> {
 /// the island's money is what it started with, and what was issued, and what the
 /// hand made or unmade, and nothing else.
 pub fn check_money(st: &State, year: i64, month: usize) -> Result<(), String> {
+    // A town's house owners cannot borrow from another town's purse. A
+    // shortfall in one is an error even if the island's total still agrees.
+    if let Some(t) = st.wants.purse.iter().position(|&p| !(p >= 0.0 && p.is_finite())) {
+        return Err(format!("invalid houses' purse of town {t} in {year}-{month}: {}", st.wants.purse[t]));
+    }
     // A value that is not a number (NaN) compares false with everything, so the
     // two tests below would let it through, and an island whose money had become
     // one would run on with it. Every term is looked at first, and a purse that
