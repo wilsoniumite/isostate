@@ -19,7 +19,7 @@ The question both merchants and households can ask is **where would one more uni
 
 ## What was at stake
 
-The part of [rustyecon's design](https://github.com/wilsoniumite/rustyecon/blob/f6147920979e0c4f826074525028f6ff05a20315/docs/architecture/kernel.md) worth trying was the separation between an owner and an activity. A merchant can serve ten destinations. The merchant owns one stock. Every route can make a good case for the same last sack of grain.
+The idea from rustyecon worth trying was the separation between an owner and an activity (see `docs/architecture/kernel.md` at revision `f6147920979e0c4f826074525028f6ff05a20315`). A merchant can serve ten destinations. The merchant owns one stock. Every route can make a good case for the same last sack of grain.
 
 The trial gave each activity a curve for what doing a little more would be worth. An owner raises the price it puts on its scarce resource until the activities together fit. That same calculation can put a price on a shilling of household spending or a sack at the source. When bidding for labour, a works faces the wage the town clears. A farm's diminishing return already fits the curve, so its wage factor gives an exact check on the representation.
 
