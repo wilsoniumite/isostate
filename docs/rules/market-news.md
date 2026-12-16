@@ -1,6 +1,6 @@
 # Monthly market news
 
-The monthly post is fixed when an island begins. It is off while the mechanism is being checked. Set `market_news.enabled=true` to try it. An old save that has no `rules.market_news` marker retains the previous rules on replay and on subsequent saves. The rule has no state or effect during warm-up or while off.
+The monthly post is fixed when an island begins. It is on for new games from both starts. Set `market_news.enabled=false` for the previous rules. An old save that has no `rules.market_news` marker retains the previous rules on replay and on subsequent saves. The rule has no state or effect during warm-up or while off.
 
 ## One edition per town
 

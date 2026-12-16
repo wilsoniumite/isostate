@@ -23,7 +23,7 @@ impl Rule for MarketNewsParams {
 
 impl MarketNewsParams {
     pub fn game() -> Self {
-        Self::default()
+        Self { enabled: true }
     }
 }
 
