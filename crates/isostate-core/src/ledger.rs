@@ -296,6 +296,25 @@ impl Ledger {
         self.fill_plant = fill_plant;
     }
 
+    /// Switch part of an unfilled heat order to another good. The first
+    /// division of stock stands. A negative change cancels only unmet
+    /// requests, a positive one is covered in full by spare stock. The
+    /// works write their own receipts at execution, as in the first round.
+    pub(crate) fn redirect(&mut self, buyer: Buyer, row: usize, g: usize, change: f64, day: Option<&mut Mat>) {
+        let l = self.lines[place((buyer, Trade::Day))].as_mut().expect("a day order");
+        debug_assert!(l.goods.is_none());
+        let t = l.town[row];
+        let change = change.max(-l.ask[(row, g)]);
+        l.ask[(row, g)] += change;
+        if !l.by_rule && change > 0.0 {
+            l.got[(row, g)] += change;
+        }
+        self.asked[(t, g)] = (self.asked[(t, g)] + change).max(0.0);
+        if let Some(first) = day {
+            first[(t, g)] = (first[(t, g)] + change).max(0.0);
+        }
+    }
+
     /// What a line that its own rule fills got.
     pub fn set_got(&mut self, kind: Kind, got: Mat) {
         let l = self.lines[place(kind)].as_mut().expect("ledger: set_got on a line not asked");

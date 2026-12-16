@@ -40,6 +40,8 @@
 //!   goes round a pit head at work, and works may fill the cell beside it
 //!   without ending it. An idle one is lost to a town that wants its cell
 //!   unless `mines.tenure` lets it keep the site until the usual idle review.
+//!   Under `mines.royalty_activity`, a pit paying a hand's wage in royalty
+//!   over the year also counts as working.
 //! - E. it goes deeper. Each unit raised from a cell lowers the richness the
 //!   hands meet there, `f / (1 + dug / (reserve * f))`, so the near deposits
 //!   are worked first and the workings move on as they tire.
@@ -116,6 +118,9 @@ pub struct MineParams {
     /// keeps its pit head until the review would give it up for idleness.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub tenure: bool,
+    /// D. A year's royalty covering a hand's wages also counts as activity.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub royalty_activity: bool,
 }
 
 impl crate::params::Rule for MineParams {
@@ -144,6 +149,7 @@ impl Default for MineParams {
             hands_per_cell: 8000.0,
             glut: false,
             tenure: false,
+            royalty_activity: false,
         }
     }
 }
@@ -159,10 +165,24 @@ impl MineParams {
     }
 }
 
-/// Count the year just ended, both when a town looks for land and at the
-/// review of the workings that follows it.
-fn idle_after(idle: u8, hands: f64) -> u8 {
-    if hands < 1.0 { idle.saturating_add(1) } else { 0 }
+/// The town looks before close_books and the review just after. Read a
+/// working's own hands and royalty from the same months on either side.
+fn active(st: &State, m: &MineParams, r: usize, c: usize) -> bool {
+    let running = st.mine_months > 0;
+    let hands = if running { st.mine_acc[(r, c)] / st.mine_months as f64 } else { st.mine_hands[(r, c)] };
+    if hands >= 1.0 {
+        return true;
+    }
+    if !m.royalty_activity || st.mine_wages.is_empty() {
+        return false;
+    }
+    let wage = st.mine_wages[c];
+    let paid = if running { st.mine_acc[(2 * st.mine_sectors.len() + r, c)] } else { st.mine_royalty[(r, c)] };
+    wage.is_normal() && wage > 0.0 && paid.is_finite() && paid >= wage
+}
+
+fn idle_after(idle: u8, active: bool) -> u8 {
+    if active { 0 } else { idle.saturating_add(1) }
 }
 
 /// A sector that works a deposit: one whose card in the content says `digs`
@@ -493,7 +513,7 @@ pub fn review(st: &mut State, C: &Content, P: &Params, year: i64, pbar: &Mat, wb
         for h in 0..N {
             if open[h] {
                 let k = r * N + h;
-                st.mine_idle[k] = idle_after(st.mine_idle[k], st.mine_hands[(r, h)]);
+                st.mine_idle[k] = idle_after(st.mine_idle[k], active(st, m, r, h));
                 if st.catch[h] < 0 || st.urban[h] || m.idle_too_long(st.mine_idle[k]) {
                     (open[h], shut[h]) = (false, true);
                 }
@@ -698,13 +718,11 @@ fn keeps_site(st: &State, m: &MineParams, r: usize, c: usize) -> bool {
     if opened == 0 {
         return false;
     }
-    let hands = if st.mine_months > 0 { st.mine_acc[(r, c)] / st.mine_months as f64 } else { st.mine_hands[(r, c)] };
     if !m.tenure {
-        return hands >= 1.0 || opened as i64 == st.mine_year;
+        return active(st, m, r, c) || opened as i64 == st.mine_year;
     }
-    // At year's end the town chooses before close_books. Between reviews
-    // with no new months the last year's hands have already been counted.
-    let idle = if st.mine_months > 0 { idle_after(st.mine_idle[k], hands) } else { st.mine_idle[k] };
+    // Between reviews with no new months the last year has already counted.
+    let idle = if st.mine_months > 0 { idle_after(st.mine_idle[k], active(st, m, r, c)) } else { st.mine_idle[k] };
     st.catch[c] >= 0 && st.mine_rich[(r, c)] > 0.0 && !m.idle_too_long(idle)
 }
 
@@ -867,17 +885,27 @@ pub fn royalty_cells(st: &State, P: &Params, town: &[usize], cell: &[usize], ren
 
 /// The month's books: hands (the sinkers among them), output and royalty of
 /// every working, added up until the year's review.
-pub fn note_month(st: &mut State, P: &Params, Y: &[f64], Lex: &[f64], rent_ex: &[f64]) {
+pub fn note_month(st: &mut State, P: &Params, Y: &[f64], Lex: &[f64], rent_ex: &[f64], wages: &[f64]) {
     if !P.mines.enabled || st.mine_crew_each.is_empty() {
         return;
     }
     let R = st.mine_sectors.len();
+    if P.mines.royalty_activity {
+        st.mine_wages.resize(st.N, 0.0);
+    }
     for u in 0..st.ex_cell.len() {
         if let Some(r) = row(st, st.ex_sector[u]) {
             let c = st.ex_cell[u];
             st.mine_acc[(r, c)] += Lex[u] + if sinking(st, u) { st.mine_crew_each[st.ex_town[u]] } else { 0.0 };
             st.mine_acc[(R + r, c)] += Y[u];
             st.mine_acc[(2 * R + r, c)] += rent_ex[u];
+            if P.mines.royalty_activity {
+                // Every working on this cell pays the same market's wage.
+                // Save this year's sum before the cell can change markets.
+                // econ adds the current month to wage_acc later in the step.
+                let t = st.ex_town[u];
+                st.mine_wages[c] = st.wage_acc[t] + wages[t];
+            }
         }
     }
     st.mine_months += 1;

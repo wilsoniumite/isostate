@@ -1365,6 +1365,13 @@ One transfers two percentage points of its budget
 above the floors from wares to washing. The other gives it none.
 Append `0.01` to try one point.
 
+The rows marked `common` run through the year of discovery.
+When the end year comes first, or is the year of discovery,
+only these rows appear. The example says which happened on
+standard error. Keep these islands in the count of how many
+found the method by the end year. Only the runs with a full
+year to compare have `control` and `washing` rows.
+
 The comparison counts the soap needed to wash a kilogram
 of cloth. It leaves out the water, heat and time taken to
 wash it. The hand washing row allows 15 g of tallow a

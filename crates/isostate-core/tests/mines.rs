@@ -445,6 +445,54 @@ fn mine_tenure_is_opt_in_and_visible_to_the_rules() {
 }
 
 #[test]
+fn royalty_activity_is_optional_and_compares_a_whole_hand_over_the_same_months() {
+    let off = default_params();
+    assert!(!off.mines.royalty_activity);
+    assert!(serde_json::to_value(&off).unwrap()["mines"].get("royalty_activity").is_none());
+    assert!(rulebook::rulebook(&off).iter().any(|e| e.name == "mines.royalty_activity" && e.value == false));
+    let mut P = sweep::set_field(&off, "mines.royalty_activity", &serde_json::json!(true)).unwrap();
+    assert!(P.mines.royalty_activity);
+    let back: Params = serde_json::from_value(serde_json::to_value(&P).unwrap()).unwrap();
+    assert_eq!(back.mines, P.mines);
+    assert_eq!(sweep::set_field(&P, "mines.royalty_activity", &serde_json::json!(false)).unwrap(), off);
+
+    // Two seams under one cell pay separate royalties at one market's wage.
+    // Only the second working is open. December's wage alone would be too low.
+    let mut st = State {
+        N: 2, catch: vec![1, 0], mine_year: 1928, mine_months: 11,
+        mine_sectors: vec![1, 2], mine_opened: vec![0, 0, 1834, 0], mine_idle: vec![9; 4],
+        mine_rich: mat::Mat::filled(2, 2, 1.0), mine_acc: mat::Mat::zeros(6, 2), mine_crew_each: vec![0.0; 2],
+        ex_town: vec![1], ex_cell: vec![0], ex_sector: vec![2], wage_acc: vec![0.0, 22.0],
+        ..State::default()
+    };
+    st.mine_acc[(4, 0)] = 100.0;
+    st.mine_acc[(5, 0)] = 24.0;
+    mines::note_month(&mut st, &P, &[500.0], &[0.5], &[-1.0], &[0.5, 1.0]);
+    assert_eq!(st.mine_wages[0], 23.0);
+    assert_eq!(st.mine_acc[(5, 0)], 23.0);
+    assert!(!mines::blocks_town(&st, &off, 0));
+    // The new catchment at review must not reprice last year's work.
+    st.catch[0] = 0;
+    for tenure in [false, true] {
+        P.mines.tenure = tenure;
+        for (bill, paid, working) in [
+            (23.0, 23.0, true), (23.0, 22.99, false), (23.0, 1e-70, false), (23.0, -1.0, false),
+            (0.0, 0.0, false), (0.0, 1.0, false), (-1.0, 1.0, false), (f64::NAN, 1.0, false),
+            (23.0, f64::INFINITY, false), (23.0, f64::NAN, false),
+        ] {
+            st.mine_wages[0] = bill;
+            st.mine_acc[(5, 0)] = paid;
+            assert_eq!(mines::blocks_town(&st, &P, 0), working, "tenure={tenure}, bill={bill}, paid={paid}");
+            assert_eq!(st.mine_idle[2], 9);
+        }
+        st.mine_acc[(1, 0)] = 12.0;
+        st.mine_acc[(5, 0)] = -100.0;
+        assert!(mines::blocks_town(&st, &P, 0));
+        st.mine_acc[(1, 0)] = 0.0;
+    }
+}
+
+#[test]
 fn mine_tenure_reads_the_workings_own_idle_count_once() {
     let mut P = default_params();
     let mut st = State {
@@ -546,6 +594,7 @@ fn mine_tenure_holds_the_lease_until_the_review_gives_it_up() {
     let opened = st.mine_opened[k];
     let deposit = (0..N).find(|&d| st.mine_head[r * N + d] == c as i32).unwrap();
     st.mine_acc[(r, c)] = 0.63 * st.mine_months as f64;
+    assert!(st.mine_wages.is_empty());
     st.urban_pop[t] = 1e9;
     st.pop[t] = 1e9;
     for towns in [true, false] {
@@ -562,6 +611,26 @@ fn mine_tenure_holds_the_lease_until_the_review_gives_it_up() {
             assert_eq!(a.mine_idle[k], if keeps { idle + 1 } else { 0 });
             assert_eq!(a.ex_cell.iter().zip(&a.ex_sector).any(|(&h, &sector)| h == c && sector == a.mine_sectors[r]), keeps);
         }
+        // A paid-up working resets the count on the very review that
+        // would otherwise end its lease, with either town allocation.
+        P.mines.royalty_activity = true;
+        for tenure in [false, true] {
+            P.mines.tenure = tenure;
+            for (multiple, keeps) in [(0.99, false), (1.0, true)] {
+                let mut a = st.clone();
+                a.mine_idle[k] = 9;
+                a.mine_wages = vec![0.0; N];
+                a.mine_wages[c] = st.wage_acc[t];
+                a.mine_acc[(2 * R + r, c)] = multiple * st.wage_acc[t];
+                assert_eq!(mines::blocks_town(&a, &P, c), keeps);
+                land::update_land_use(&mut a, C, &P, s.year, &st.pbar, &st.wbar, false);
+                assert_eq!(a.urban[c], !keeps);
+                assert_eq!(a.mine_opened[k], if keeps { opened } else { 0 });
+                assert_eq!(a.mine_idle[k], 0);
+                assert_eq!(mines::blocks_town(&a, &P, c), keeps);
+            }
+        }
+        P.mines.royalty_activity = false;
     }
 }
 

@@ -1191,6 +1191,9 @@ impl Params {
     /// port's stock target and cap on shipments). Called by every reader in
     /// this file. A `Params` built in code is not checked.
     pub fn check(&self) -> Result<(), String> {
+        if self.fuel.fallback && !self.fuel.ration {
+            return Err("params: fuel.fallback requires fuel.ration".into());
+        }
         crate::prices::check(self).map_err(|e| format!("params: {e}"))?;
         crate::machines::check(self).map_err(|e| format!("params: {e}"))?;
         crate::tasks::check(self).map_err(|e| format!("params: {e}"))?;

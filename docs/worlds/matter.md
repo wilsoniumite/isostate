@@ -1170,6 +1170,23 @@ households had set aside money for the bar even in the warm-up.
 That changes the whole course of the island before the method is
 known.
 
+The four shop trials tell us how much buyers took home.
+Count each year by the number of people buying in it.
+These are the medians across the sixteen runs, in kilograms
+a head a year in 1891–1900.
+
+| On offer as wares | Bars bought | Mixed chemicals bought |
+|---|---:|---:|
+| Chemicals alone | 0 | 1,253 |
+| Chemicals, and bars once known | 1.20 | 1,646 |
+| Chemicals and bars from the opening | 2.17 | 941 |
+| Bars alone from the opening | 13.80 | 0 |
+
+When both are on offer a household can meet its demand for
+wares by bringing home more than a tonne of the industrial
+ingredient a head a year. Selling bars alone still leaves a
+range from less than 4 grams to 57 kg.
+
 ### When a buyer asks for soap alone
 
 In [the washing example](../designs/matter-compile.md#soap-for-washing-at-home)
@@ -1191,3 +1208,53 @@ alone. In the comparison without a budget for washing, nobody
 bought a bar, yet on landfall the works made 16,101 kg by 1900.
 A founder can try the smallest works even when no orders have
 come in.
+
+With a separate allowance for washing, fifteen of the sixteen
+runs learnt to boil soap by 1900. In those fifteen the first
+sale followed one to five years later. All fifteen filled
+nine tenths of a year's orders at least once with either
+allowance. Taking the mean of the ten annual figures in
+1891–1900 in each run, the median purchase was 3.90 kg a
+head at one point and 4.76 kg at two. With no allowance
+fourteen made some soap and nobody bought any.
+
+The sixteenth, settled 3, learnt the method in 2012. With two
+points for washing, the first sale came in 2016 and purchases
+reached 4.85 kg a head in 2050.
+
+## The first smith in a world with 36 goods
+
+Put the [coke ovens](#a-separate-coke-trade-16-december-2026), firebrick, bar iron,
+crushed limestone, calcium carbonate and hard soap in the same
+world. Add the spinning mule as another way of making cloth.
+Keep the recipe fixed at the soap works and the ammonia soda
+works. This gives 36 goods, 58 methods and seven land sectors.
+
+Compare the usual equipment with the [clay shaft, brick clamp and
+lighter spinning mill](../designs/matter-compile.md#trying-a-different-bill-for-the-same-works)
+together. Take a new survey of opening sales for each set of
+bills. Play each with the usual rule for building a works and
+again with `works.plant_parts`, where the works waits for
+each material. Count an industry as established here if output
+averages at least a load a month over 1891–1900.
+
+| Bills | Builder waits for each part | Ore | Bars | Bricks | Tools | Cast iron | Machinery |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Usual | No | 16 | 16 | 16 | 16 | 16 | 16 |
+| Lighter | No | 16 | 16 | 16 | 16 | 16 | 16 |
+| Usual | Yes | 0 | 0 | 2 | 0 | 0 | 0 |
+| Lighter | Yes | 16 | 16 | 16 | 16 | 0 | 0 |
+
+All sixteen runs with the lighter bills and a wait for each
+part made ore, bars, bricks and tools at that rate in at least
+one year after 1850. Thirteen did so in all fifty years.
+No firebrick, cast iron or machinery came out in the last
+decade. Breaking the circle for the smith still leaves another
+at the foundry.
+
+In the first row alone, one island used the spinning mule.
+Settled 4 made cloth that way from 1860 to 1875, at most
+1.36% of its cloth in 1868. The share over those sixteen
+years was 0.34%. Changing all three bills and opening stocks
+together leaves the cost of the spinning mill only one of
+several possible reasons for the change.
