@@ -59,6 +59,7 @@ mod note;
 mod overlay;
 mod pick;
 mod plan;
+mod preview;
 mod ranges;
 mod rails;
 mod replay;
@@ -127,6 +128,7 @@ use year::mesh_sum;
 
 struct Args {
     run: String,
+    preview: Option<std::path::PathBuf>,
     year: Option<i32>,
     shot: Option<String>,
     size: (u32, u32),
@@ -457,7 +459,8 @@ pub const BRANCH: &str = env!("ISOSTATE_BRANCH");
 /// branch unless it is the main one (a contributor's `contrib/lexi` is "Lexi"), and the commit's
 /// first eight figures, a dot between each: "Isolated State 0.2.0 · Lexi · 4fc18fa1".
 pub fn build_line() -> String {
-    build_line_of(VERSION, BRANCH, note::COMMIT)
+    let title = build_line_of(VERSION, BRANCH, note::COMMIT);
+    if preview::path().is_some() { format!("{title} · Preview · No saves") } else { title }
 }
 
 fn build_line_of(version: &str, branch: &str, commit: &str) -> String {
@@ -492,7 +495,7 @@ fn parse_args() -> Args {
         println!("{}", version_line());
         std::process::exit(0);
     }
-    match parse(&v) {
+    match parse(&v).and_then(|a| preview::options(a, preview::path().as_deref())) {
         Ok(a) => a,
         // asked for
         Err(e) if e.is_empty() => {
@@ -553,6 +556,7 @@ fn named(opt: &str, s: String, what: &str) -> Result<String, String> {
 fn parse(v: &[String]) -> Result<Args, String> {
     let mut a = Args {
         run: "runs/landlords/run.bin".into(),
+        preview: None,
         year: None,
         shot: None,
         size: (1600, 1000),
@@ -925,6 +929,7 @@ fn opening(a: &Args) -> live::Opening {
     // the standard shots are pictures too
     let pictures = !a.views.is_empty() || a.shot.is_some() || a.describe.is_some() || a.class_map || a.shots.is_some();
     live::Opening {
+        preview: a.preview.clone(),
         seed: a.seed,
         families: a.families,
         advance: a.advance,
@@ -1384,7 +1389,7 @@ fn main() {
     // a map view whose good a game will not have is refused before its island is made: the
     // goods are the rules' own (those of a saved game, or the game's for a new one). A recorded
     // run's goods are known once it is read, which is quick, and are checked then.
-    if args.new {
+    if args.new && args.preview.is_none() {
         let rules = args.load.as_ref().and_then(|p| isostate_core::save::Save::from_text(&std::fs::read_to_string(p).ok()?).ok()).map_or(isostate_core::params::Rules::Game, |s| s.played_under());
         // (with the production tree laid as the rules lay it: town gas and beer are the tree's goods)
         let c = isostate_core::tree::content(&rules.params(), rules.content()).unwrap_or_else(|_| rules.content());
@@ -1839,6 +1844,7 @@ fn note_about(args: &Args, r: &Replay, families: Option<&family::FamilyView>, li
     let (island, kept_in) = if live {
         let rules = args.load.as_ref().and_then(|p| isostate_core::save::Save::from_text(&std::fs::read_to_string(p).ok()?).ok()).map_or(isostate_core::params::Rules::Game, |s| s.played_under());
         let rules = match rules {
+            _ if args.preview.is_some() => "the preview rules",
             isostate_core::params::Rules::Game => "the game's rules",
         };
         let n = families.map_or(args.families, |f| f.families.len());
@@ -1847,6 +1853,7 @@ fn note_about(args: &Args, r: &Replay, families: Option<&family::FamilyView>, li
             live::Keeping::Autosave => format!("kept in {}", saves::autosave(r.header.meta.seed, n).display()),
             live::Keeping::Trial(_) => format!("kept in {}", saves::trial(r.header.meta.seed, n).display()),
             live::Keeping::Session => format!("kept in {}", saves::session(r.header.meta.seed, n).display()),
+            live::Keeping::Nowhere if args.preview.is_some() => "a preview, played without saving".to_string(),
             live::Keeping::Nowhere => "not kept, since nobody is at it (a script or pictures)".to_string(),
         };
         (format!("Planet {} with {}, under {rules}, {land}", r.header.meta.seed, families_words(n)), kept)

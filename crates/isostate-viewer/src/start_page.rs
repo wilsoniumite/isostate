@@ -548,6 +548,7 @@ impl Field {
     /// (docs/designs/words.md: three sentences at most, 18 words each).
     pub fn says(self) -> &'static str {
         match self {
+            Field::Kind if crate::preview::path().is_some() => "In Sandbox you can watch the region grow and edit it. In a family game you control one family. Previews start afresh each time.",
             Field::Kind => "In Sandbox you can watch the region grow and edit it. In a family game you control one family. Both modes save automatically.",
             Field::Start => "Settled begins with farms and towns across the region. Landfall begins with one harbour town. Planet settings control the starting population.",
             Field::Abroad => "Choose whether settlers and technology can arrive by sea. Higher income per head attracts settlers. Ports can learn technology from towns overseas.",
@@ -1715,7 +1716,8 @@ fn go_on_card(row: &mut ChildSpawnerCommands, f: &Handle<Font>, page: &Page, now
         heading(c, f, "Saved games", &match n { 0 => String::new(), 1 => "1 game".to_string(), n => format!("{n} games, newest first") }, Some(GO_ON_SAYS));
         if n == 0 {
             c.spawn(ui::text(f, "No saved games yet.", 15.0, MUTED));
-            c.spawn(ui::text(f, "Start a new game. Progress saves automatically.", 15.0, MUTED));
+            let hint = if crate::preview::path().is_some() { "Start a new preview. Progress is never saved." } else { "Start a new game. Progress saves automatically." };
+            c.spawn(ui::text(f, hint, 15.0, MUTED));
             return;
         }
         ui::scroll_list(c, card, Node { flex_grow: 1.0, flex_shrink: 1.0, ..default() }, Node { flex_grow: 1.0, row_gap: Val::Px(3.0), padding: UiRect::right(Val::Px(ui::THUMB_ROOM)), ..default() }, (), |list| {
