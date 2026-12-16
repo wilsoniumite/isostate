@@ -169,6 +169,7 @@ fn plant_parts_rounding_cannot_start_a_works_without_its_iron() {
 
 #[test]
 fn plant_parts_are_paid_on_receipt_and_abandoned_when_the_works_closes() {
+    let order = (ledger::Buyer::WorksOrders, ledger::Trade::Plant);
     let mut P = params::test_island();
     P.works.plant_parts = true;
     landfall::set_start(&mut P, "landfall").unwrap();
@@ -190,7 +191,10 @@ fn plant_parts_are_paid_on_receipt_and_abandoned_when_the_works_closes() {
     let mut off = P.clone();
     off.works.plant_parts = false;
     step_month(&mut usual, &C, &off);
-    step_month(&mut st, &C, &P);
+    let first = econ::month_ledger(&mut st, &C, &P);
+    let line = first.line(order).unwrap();
+    assert_eq!(line.goods.as_deref(), Some([stone, iron].as_slice()));
+    assert_eq!(line.who, [f]);
     let received = 12.0 - st.f_order[(f, stone)];
     assert!(received > 0.0);
     assert!((st.f_cash[f] - (100.0 - received * stone_price)).abs() < 1e-10);
@@ -203,7 +207,8 @@ fn plant_parts_are_paid_on_receipt_and_abandoned_when_the_works_closes() {
     // hold up the whole works. No extra grace at the six-year review.
     st.f_order[(f, stone)] = 0.0;
     st.inv[(t, iron)] = 0.0;
-    step_month(&mut st, &C, &P);
+    let next = econ::month_ledger(&mut st, &C, &P);
+    assert_eq!(next.line(order).unwrap().goods.as_deref(), Some([iron].as_slice()));
     assert_eq!((st.f_K[f], st.f_order_K[f], st.f_order[(f, iron)]), (0.0, 4.0, 4.0e-8));
     let (prices, wages) = (st.price.clone(), st.wage.clone());
     firms::review(&mut st, &C, &P, &mut streams.firms, 1756, &prices, &wages);

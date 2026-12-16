@@ -333,7 +333,7 @@ impl Ledger {
 
     /// What the lines of `kinds` got, added into one in that order, with the
     /// first present line (for its rows); None if none was asked. The lines
-    /// must have the same rows.
+    /// must have the same rows and columns.
     pub fn together(&self, kinds: &[Kind]) -> Option<(&Line, Cow<'_, Mat>)> {
         let mut out: Option<(&Line, Cow<'_, Mat>)> = None;
         for &kind in kinds {
@@ -353,9 +353,17 @@ impl Ledger {
     }
 
     /// What each row of the lines of `kinds` (got together) is worth at its
-    /// town's prices; empty if none was asked. For lines over every good.
+    /// town's prices. Empty if none was asked. On a shorter line the
+    /// goods are priced in column order, just as on a full line.
     pub fn paid(&self, C: &Content, price: &Mat, kinds: &[Kind]) -> Vec<f64> {
         let Some((l, got)) = self.together(kinds) else { return Vec::new() };
+        if let Some(goods) = &l.goods {
+            return (0..got.rows).map(|r| {
+                let town = price.row(l.town[r]);
+                let row = got.row(r);
+                crate::util::sum_in_order(goods.len(), |j| row[j] * town[goods[j]])
+            }).collect();
+        }
         (0..got.rows).map(|r| C.sum_goods(|g| got[(r, g)] * price[(l.town[r], g)])).collect()
     }
 }

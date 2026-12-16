@@ -75,6 +75,41 @@ const BUILDING: [Kind; 2] = [(Buyer::WorksOrders, Trade::Plant), (Buyer::WorksTa
 const WAYS: Kind = (Buyer::Ways, Trade::Plant);
 const ROOMS: Kind = (Buyer::University, Trade::Plant);
 
+#[test]
+fn a_short_plant_line_has_the_same_receipts_and_payments_as_a_full_one() {
+    use isostate_core::ledger::{Fold, Line};
+    let C = default_content();
+    let kind = (Buyer::WorksOrders, Trade::Plant);
+    let goods = [1, 3, C.G - 1];
+    let mut price = Mat::filled(2, C.G, 1.0);
+    price[(1, goods[0])] = 2.0;
+    price[(0, goods[2])] = 7.0;
+    let mut fill = Mat::filled(2, C.G, 1.0);
+    fill[(0, goods[1])] = 0.25;
+    fill[(1, goods[2])] = 0.5;
+    // The last two pounds in the first payment would matter if added first.
+    let ask = Mat::from_vec(3, 3, vec![5e15, 1.0, 2.0, 0.0, 8.0, 3.0, 1e-10, 0.0, 0.0]);
+    let mut full = Mat::zeros(3, C.G);
+    for r in 0..3 {
+        for (j, &g) in goods.iter().enumerate() {
+            full[(r, g)] = ask[(r, j)];
+        }
+    }
+    let clear = |line| {
+        let mut ledger = Ledger::new(2, C.G);
+        ledger.ask(kind, line);
+        ledger.add_asks(true);
+        ledger.fill(Mat::zeros(2, C.G), fill.clone());
+        ledger.sell();
+        ledger
+    };
+    let short = clear(Line::of_goods(goods.to_vec(), vec![1, 0, 1], vec![0, 1, 2], Fold::ByTown, ask));
+    let wide = clear(Line::new(vec![1, 0, 1], vec![0, 1, 2], Fold::ByTown, full));
+    assert_eq!(short.asked, wide.asked);
+    assert_eq!(short.sold, wide.sold);
+    assert_eq!(short.paid(&C, &price, &[kind]), wide.paid(&C, &price, &[kind]));
+}
+
 /// One month played through `econ::month_ledger` on a copy of the island, and
 /// the ledger set against itself and against the books. Gives the kinds seen.
 fn check_month(sim: &sim::Sim, year: i64) -> Vec<String> {

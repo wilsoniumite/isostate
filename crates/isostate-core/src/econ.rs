@@ -470,6 +470,31 @@ pub fn step_month(st: &mut State, C: &Content, P: &Params) {
     month_ledger(st, C, P);
 }
 
+/// One row per works with an order, but only a column for a good still
+/// owed to some works. Keep both in their original order. Look at what
+/// remains, even a trace of a missing part, before applying the pace.
+fn capacity_orders(st: &State, C: &Content, P: &Params) -> Line {
+    let who: Vec<usize> = (0..st.F_count).filter(|&i| st.f_alive[i] && st.f_order_K[i] > 0.0).collect();
+    let town = who.iter().map(|&i| st.f_town[i]).collect();
+    let mut due = vec![false; C.G];
+    for &i in &who {
+        for (used, &x) in due.iter_mut().zip(st.f_order.row(i)) {
+            *used |= x != 0.0;
+        }
+    }
+    let goods: Vec<usize> = (0..C.G).filter(|&g| due[g]).collect();
+    let mut ask = Mat::zeros(who.len(), goods.len());
+    // pace (docs/rules/pace.md): a quarter of what is to come, or a builder's year's part of it
+    let share = crate::pace::share(st, P);
+    for (r, &i) in who.iter().enumerate() {
+        let order = st.f_order.row(i);
+        for (x, &g) in ask.row_mut(r).iter_mut().zip(&goods) {
+            *x = order[g] * share;
+        }
+    }
+    Line::of_goods(goods, town, who, Fold::ByTown, ask)
+}
+
 /// One active town's wage search in a diagnostic build. Read the
 /// inputs actually used, before and after the shortcut and rationing.
 #[cfg(feature = "wage-trace")]
@@ -1259,17 +1284,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     // machines asked for on an average year's yield. From here on Y is the crop
     // actually brought in.
     let mut Y = harvest::brought_in(st, C, P, Y);
-    let oi: Vec<usize> = (0..st.F_count).filter(|&i| st.f_alive[i] && st.f_order_K[i] > 0.0).collect();
-    let ot: Vec<usize> = oi.iter().map(|&i| st.f_town[i]).collect();
-    let mut req_inv = Mat::zeros(oi.len(), G);
-    // pace (docs/rules/pace.md): a quarter of what is to come, or a builder's year's part of it
-    let ask = crate::pace::share(st, P);
-    for (r, &i) in oi.iter().enumerate() {
-        for g in 0..G {
-            req_inv[(r, g)] = st.f_order[(i, g)] * ask;
-        }
-    }
-    ledger.ask((Buyer::WorksOrders, Trade::Plant), Line::new(ot.clone(), oi.clone(), Fold::ByTown, req_inv));
+    ledger.ask((Buyer::WorksOrders, Trade::Plant), capacity_orders(st, C, P));
     // tasks: the works' orders for their machines' plant, a quarter of each a
     // month, beside the orders for capacity (and like them, waiting under the tree)
     if let Some(line) = crate::tasks::orders(st, C, P) {
@@ -1642,22 +1657,24 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
 
     // Investment deliveries: pay for everything received, even where one
     // missing part keeps the plant from working yet.
-    if !oi.is_empty() {
+    let plant = ledger.line((Buyer::WorksOrders, Trade::Plant)).unwrap();
+    if !plant.who.is_empty() {
         let p = &st.price;
         let inv_pay = ledger.paid(C, p, &[(Buyer::WorksOrders, Trade::Plant)]);
-        let inv_got = ledger.got((Buyer::WorksOrders, Trade::Plant)).unwrap();
         let parts = P.works.plant_parts;
         let remaining_value: Vec<f64> = if parts {
             Vec::new()
         } else {
-            oi.iter().zip(&ot).map(|(&i, &t)| C.sum_goods(|g| st.f_order[(i, g)] * p[(t, g)])).collect()
+            plant.who.iter().zip(&plant.town).map(|(&i, &t)| C.sum_goods(|g| st.f_order[(i, g)] * p[(t, g)])).collect()
         };
-        for (r, &i) in oi.iter().enumerate() {
-            for g in 0..G {
-                st.f_order[(i, g)] = (st.f_order[(i, g)] - inv_got[(r, g)]).max(0.0);
+        for (r, &i) in plant.who.iter().enumerate() {
+            let left = st.f_order.row_mut(i);
+            for (j, &got) in plant.got.row(r).iter().enumerate() {
+                let g = plant.good(j);
+                left[g] = (left[g] - got).max(0.0);
             }
             let addK = if parts {
-                crate::works::plant_ready(st.f_order_K[i], C.m_cap.row(st.f_method[i]), st.f_order.row(i))
+                crate::works::plant_ready(st.f_order_K[i], C.m_cap.row(st.f_method[i]), left)
             } else {
                 let frac = if remaining_value[r] > 1e-12 { inv_pay[r] / remaining_value[r].max(1e-12) } else { 1.0 };
                 st.f_order_K[i] * frac.clamp(0.0, 1.0)
@@ -1665,14 +1682,14 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
             st.f_K[i] += addK;
             st.f_order_K[i] -= addK;
             // A very small quantity can still hold up a whole works.
-            let done = if parts { st.f_order_K[i] <= 1e-9 } else { C.sum_goods_of(st.f_order.row(i)) < 1e-6 || st.f_order_K[i] < 1e-9 };
+            let done = if parts { st.f_order_K[i] <= 1e-9 } else { C.sum_goods_of(left) < 1e-6 || st.f_order_K[i] < 1e-9 };
             if done {
                 st.f_order_K[i] = 0.0;
-                st.f_order.row_mut(i).iter_mut().for_each(|v| *v = 0.0);
+                left.fill(0.0);
             }
             st.f_cash[i] -= inv_pay[r];
         }
-        let by_town = bincount(&ot, &inv_pay, T);
+        let by_town = bincount(&plant.town, &inv_pay, T);
         add_to(&mut merch, &by_town);
         add_to(&mut sales_value, &by_town);
         st.m_invest = pairwise_sum(&inv_pay);
