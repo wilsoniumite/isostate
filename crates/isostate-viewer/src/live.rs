@@ -2160,10 +2160,9 @@ pub fn apply_year(r: &mut Replay, y: &LiveYear) {
         r.header.towns.push(Town { name: t.name.clone(), node: t.node, founded: t.founded as i32 });
     }
 
-    // firms: every firm gets a whole row of capacities, filled in as the years come
+    // Keep every works' ID, even one that closed before its first year's end.
     for f in &y.new_firms {
         debug_assert_eq!(f.id, r.header.firms.len());
-        let id = r.header.firms.len();
         r.header.firms.push(Firm {
             name: f.name.clone(),
             method: f.method,
@@ -2175,16 +2174,8 @@ pub fn apply_year(r: &mut Replay, y: &LiveYear) {
             reason: serde_json::to_value(&f.reason).ok(),
             owner: f.owner,
         });
-        r.firm_first.push(0);
-        r.firm_len.push(ny as i32);
-        r.firm_off.push((id * ny) as i32);
-        r.firm_k.extend(std::iter::repeat_n(0.0, ny));
     }
-    for &(f, kk) in &y.firm_K {
-        if f < r.header.firms.len() {
-            r.firm_k[f * ny + k] = kk;
-        }
-    }
+    replay::add_capacities(r, k, &y.firm_K);
     for &f in &y.closed_firms {
         if let Some(firm) = r.header.firms.get_mut(f) {
             firm.died = y.year as i32;

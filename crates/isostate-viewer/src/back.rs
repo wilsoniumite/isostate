@@ -77,15 +77,9 @@ pub fn forget(r: &mut Replay, to: &TakenBack) {
     // works: those sent after are gone, with their rows of plant; a works kept has no plant in a year
     // now forgotten, and one closed in such a year stands again
     let firms = to.firms.min(r.header.firms.len());
-    let (ny, last) = (r.ny, r.y0 + kept as i32 - 1);
+    let last = r.y0 + kept as i32 - 1;
     r.header.firms.truncate(firms);
-    r.firm_first.truncate(firms);
-    r.firm_len.truncate(firms);
-    r.firm_off.truncate(firms);
-    r.firm_k.truncate(firms * ny);
-    for f in 0..firms {
-        r.firm_k[f * ny + kept..(f + 1) * ny].fill(0.0);
-    }
+    crate::replay::cut_capacities(r, kept);
     for firm in &mut r.header.firms {
         if firm.died > last {
             firm.died = -1;
@@ -439,8 +433,8 @@ mod tests {
         let k = move |year: i32| (year - y0) as usize;
         let size = |r: &Replay, year: i32| crate::replay::firm_k(r, f, k(year));
         assert!(size(r, born - 1) == 0.0 && size(r, born) > 0.0 && size(r, 1906) > 0.0 && size(r, 1907) == 0.0, "{} {} {} {}", size(r, born - 1), size(r, born), size(r, 1906), size(r, 1907));
-        // the simulation's works before it are dense, one row of the run's years each, as the year writes them
-        assert_eq!(r.firm_off[f - 1] as usize, (f - 1) * r.ny);
+        // The university starts just after the packed rows of the simulation's works.
+        assert_eq!(r.firm_off[f], r.firm_len[..f].iter().sum::<i32>());
         let copy = r.clone();
         let to = p.taken_back();
         p.play_years(2);
