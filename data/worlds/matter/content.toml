@@ -31,7 +31,7 @@ goods = [
   { name = "machinery", weight = 1.2, price = 0.753 },  # price by the cards' recursion (millwright); weight its unit_t over grain's
   { name = "rails", weight = 1.3, price = 0.2356 },  # price by the cards' recursion (forge_rails); weight its unit_t over grain's
   { name = "services", price = 4.64 },  # price by the cards' recursion (services); weight today's (hand: no mass)
-  { name = "building", price = 0.006654 },  # price by the cards' recursion (masons); weight today's (hand: no mass)
+  { name = "building", price = 0.01111 },  # price by the cards' recursion (bricklayers); weight today's (hand: no mass)
   { name = "lumber", weight = 1.2, price = 1.347 },  # price by the cards' recursion (saw_pit); weight its unit_t over grain's
   { name = "lime", weight = 1.5, price = 0.02447 },  # price by the cards' recursion (lime_kiln); weight its unit_t over grain's
   { name = "beer", weight = 2.0, price = 0.6925 },  # price by the cards' recursion (brewhouse); weight its unit_t over grain's
@@ -40,9 +40,9 @@ goods = [
   { name = "chemicals", weight = 0.9, price = 2.175 },  # price by the cards' recursion (soap_boilers); weight its unit_t over grain's
   { name = "glass", weight = 1.0, price = 0.7012 },  # price by the cards' recursion (glasshouse); weight its unit_t over grain's
   { name = "paper", weight = 0.5, price = 0.3167 },  # price by the cards' recursion (paper_mill); weight its unit_t over grain's
-  { name = "electricity", price = 0.2286 },  # price by the cards' recursion (coal_power_station); weight today's (hand: no mass)
-  { name = "electricals", weight = 0.5, price = 2.431 },  # price by the cards' recursion (electrical_works); weight its unit_t over grain's
-  { name = "oil", weight = 1.0, price = 0.3794 },  # price by the cards' recursion (oil_from_coal); weight its unit_t over grain's
+  { name = "electricity", price = 0.2292 },  # price by the cards' recursion (coal_power_station); weight today's (hand: no mass)
+  { name = "electricals", weight = 0.5, price = 2.432 },  # price by the cards' recursion (electrical_works); weight its unit_t over grain's
+  { name = "oil", weight = 1.0, price = 0.38 },  # price by the cards' recursion (oil_from_coal); weight its unit_t over grain's
   { name = "fertiliser", weight = 1.0, price = 0.0558 },  # price by the cards' recursion (nitrogen_works); weight its unit_t over grain's
   { name = "care", price = 3.812 },  # price by the cards' recursion (care_homes); weight today's (hand: no mass)
 ]
@@ -119,7 +119,7 @@ capital = { bricks = 0.4587, iron = 0.4071, lime = 0.02445, lumber = 0.05448, st
 
 # charcoal_furnace: matter's "blast furnace 9 m, charcoal, cold blast" (from 1750), 18.1 of its units a unit; 1.3132 hours a unit, 66.1 per cent on estimates or fallbacks
 # folded: crushed:303 0.3431 by "crush anthracite field ore, rich, 50 m"; crushed:348 12.0667 by "crush limestone ore, rich"; crushed:354 1.1911 by "crush silica sand ore, rich"; crushed:357 0.5610 by "crush fireclay and kaolin ore, rich"; crushed:45 63.5929 by "crush banded iron formation ore, rich, 50 m"; heat:1200 1.4480 by "burn anthracite (dry and ash-free) with cold blast in fireclay at 1200 C"; mat:fireclay_brick 0.3620 by "fireclay brick (refractory) by fire kaolin and quartz"; mat:firestone 0.0040 by "firestone (dressed sandstone or ganister) by quarry and dress"; min:anthracite (dry and ash-free) 0.2964 by "wash coal of crushed anthracite field ore, rich, 50 m"; min:calcite 5.4300 by "hand-sorting of crushed limestone ore, rich"; min:hematite 24.7137 by "gravity separation of crushed banded iron formation ore, rich, 50 m"; min:kaolinite 0.2524 by "hand-sorting of crushed fireclay and kaolin ore, rich"; min:quartz 0.5360 by "hand-sorting of crushed silica sand ore, rich"; prod:furnace:1200 0.0004 by "lined with firestone (dressed sandstone or ganister)"; prod:furnace:1600 0.0362 by "lined with fireclay brick (refractory)"; work 35.0138 by "a water wheel"
-# capital: matter's bill ironworks:blast furnace:charcoal (life 20 years, least 6.909e5 of the row's good a year); K0 today's (hand); left out: 2.072 hours a unit of monthly capacity in the bill's materials; 2.318 hours to build and erect a unit of monthly capacity
+# capital: matter's bill ironworks:blast furnace:charcoal (life 20 years, least 6.909e5 of the row's good a year); K0 today's (hand); left out: 7.094 hours a unit of monthly capacity in the bill's materials; 2.318 hours to build and erect a unit of monthly capacity
 # A0 1.0, Q0, b, discover, target and found_after today's (hand)
 [[method]]
 name = "charcoal_furnace"
@@ -130,7 +130,7 @@ capital = { bricks = 0.3035, iron = 0.09177, lime = 0.3304, stone = 11.13 }
 
 # coke_furnace: matter's "blast furnace 12 m, coke, cold blast" (from 1750), 18.1 of its units a unit; 1.9797 hours a unit, 65.7 per cent on estimates or fallbacks
 # folded: crushed:294 51.4689 by "crush bituminous coal field ore, rich, 50 m"; crushed:303 9.1234 by "crush anthracite field ore, rich, 50 m"; crushed:348 12.0667 by "crush limestone ore, rich"; crushed:354 1.1911 by "crush silica sand ore, rich"; crushed:357 0.5610 by "crush fireclay and kaolin ore, rich"; crushed:45 63.5929 by "crush banded iron formation ore, rich, 50 m"; heat:1000 57.1284 by "burn anthracite (dry and ash-free) with cold blast in fireclay at 1000 C"; heat:1200 1.4480 by "burn anthracite (dry and ash-free) with cold blast in fireclay at 1200 C"; mat:fireclay_brick 0.3620 by "fireclay brick (refractory) by fire kaolin and quartz"; mat:firestone 0.0040 by "firestone (dressed sandstone or ganister) by quarry and dress"; min:anthracite (dry and ash-free) 7.8827 by "wash coal of crushed anthracite field ore, rich, 50 m"; min:bituminous coal (dry and ash-free) 44.4691 by "wash coal of crushed bituminous coal field ore, rich, 50 m"; min:calcite 5.4300 by "hand-sorting of crushed limestone ore, rich"; min:hematite 24.7137 by "gravity separation of crushed banded iron formation ore, rich, 50 m"; min:kaolinite 0.2524 by "hand-sorting of crushed fireclay and kaolin ore, rich"; min:quartz 0.5360 by "hand-sorting of crushed silica sand ore, rich"; nat:coke 28.5642 by "bake coal to lump coke"; prod:furnace:1200 0.0004 by "lined with firestone (dressed sandstone or ganister)"; prod:furnace:1600 0.0362 by "lined with fireclay brick (refractory)"; work 26.0105 by "a water wheel"
-# capital: matter's bill ironworks:blast furnace:coke (life 20 years, least 2.560e6 of the row's good a year); K0 today's (hand); left out: 0.509 hours a unit of monthly capacity in the bill's materials; 0.744 hours to build and erect a unit of monthly capacity
+# capital: matter's bill ironworks:blast furnace:coke (life 20 years, least 2.560e6 of the row's good a year); K0 today's (hand); left out: 1.789 hours a unit of monthly capacity in the bill's materials; 0.744 hours to build and erect a unit of monthly capacity
 # A0 0.55, Q0, b, discover, target and found_after today's (hand)
 [[method]]
 name = "coke_furnace"
@@ -160,7 +160,7 @@ labor = 0.2359
 
 # textile_mill: matter's "wool spun and woven by mule and power loom" (from 1830), 17.27 of its units a unit; 7.6290 hours a unit, 99.8 per cent on estimates or fallbacks; rent of its sites 0.0777 hours, in its labour
 # folded: prod:dye 0.1554 by "grow madder and woad for dye"; work 32.8127 by "a water wheel"
-# capital: matter's bill cloth:mill (life 33.3 years, least 4.838e5 of the row's good a year, estimated); K0 today's (hand); left out: 2.116 hours a unit of monthly capacity in the bill's materials; 18.629 hours to build and erect a unit of monthly capacity
+# capital: matter's bill cloth:mill (life 33.3 years, least 4.838e5 of the row's good a year, estimated); K0 today's (hand); left out: 7.445 hours a unit of monthly capacity in the bill's materials; 18.629 hours to build and erect a unit of monthly capacity
 # A0 0.5, Q0, b, discover, target and found_after today's (hand)
 [[method]]
 name = "textile_mill"
@@ -244,7 +244,7 @@ heat = 3.568
 labor = 0.001923
 capital = { bricks = 0.598, iron = 0.5308, lime = 0.03188, lumber = 0.07103, stone = 0.169 }
 
-# masons: matter's "mix stone masonry (dressed limestone in lime mortar)" (from 1750), 50.97 of its units a unit; 0.2380 hours a unit, 61.3 per cent on estimates or fallbacks
+# masons: matter's "mix stone masonry (dressed limestone in lime mortar)" (from 1750), 50.97 of its units a unit; 0.8371 hours a unit, 89.0 per cent on estimates or fallbacks
 # folded: crushed:354 5.6633 by "crush silica sand ore, rich"; min:quartz 2.5485 by "hand-sorting of crushed silica sand ore, rich"; work 0.0237 by "a water wheel"
 # capital and K0 today's (hand: no bill of matter's for this row)
 # A0 1.0, Q0, b, discover, target and found_after today's (hand)
@@ -252,7 +252,7 @@ capital = { bricks = 0.598, iron = 0.5308, lime = 0.03188, lumber = 0.07103, sto
 name = "masons"
 inputs = { lime = 0.03407, stone = 1.197 }
 heat = 0.0
-labor = 6.356e-4
+labor = 0.002236
 
 # bricklayers: matter's "mix brickwork in lime mortar" (from 1750), 21.75 of its units a unit; 0.1522 hours a unit, 65.8 per cent on estimates or fallbacks
 # folded: crushed:354 6.7679 by "crush silica sand ore, rich"; min:quartz 3.0456 by "hand-sorting of crushed silica sand ore, rich"; work 0.0283 by "a water wheel"
@@ -351,7 +351,7 @@ labor = 0.00426
 
 # hot_blast: matter's "blast furnace 15 m, coke, hot blast" (from 1830), 18.1 of its units a unit; 1.6413 hours a unit, 67.8 per cent on estimates or fallbacks
 # folded: crushed:294 29.8101 by "crush bituminous coal field ore, rich, 50 m"; crushed:303 5.4285 by "crush anthracite field ore, rich, 50 m"; crushed:348 12.0667 by "crush limestone ore, rich"; crushed:354 1.1911 by "crush silica sand ore, rich"; crushed:357 0.5610 by "crush fireclay and kaolin ore, rich"; crushed:45 63.5929 by "crush banded iron formation ore, rich, 50 m"; heat:1000 33.0880 by "burn anthracite (dry and ash-free) with cold blast in fireclay at 1000 C"; heat:1200 1.4480 by "burn anthracite (dry and ash-free) with cold blast in fireclay at 1200 C"; mat:fireclay_brick 0.3620 by "fireclay brick (refractory) by fire kaolin and quartz"; mat:firestone 0.0040 by "firestone (dressed sandstone or ganister) by quarry and dress"; min:anthracite (dry and ash-free) 4.6903 by "wash coal of crushed anthracite field ore, rich, 50 m"; min:bituminous coal (dry and ash-free) 25.7559 by "wash coal of crushed bituminous coal field ore, rich, 50 m"; min:calcite 5.4300 by "hand-sorting of crushed limestone ore, rich"; min:hematite 24.7137 by "gravity separation of crushed banded iron formation ore, rich, 50 m"; min:kaolinite 0.2524 by "hand-sorting of crushed fireclay and kaolin ore, rich"; min:quartz 0.5360 by "hand-sorting of crushed silica sand ore, rich"; nat:coke 16.5440 by "bake coal to lump coke"; prod:furnace:1200 0.0004 by "lined with firestone (dressed sandstone or ganister)"; prod:furnace:1600 0.0362 by "lined with fireclay brick (refractory)"; work 19.2087 by "a water wheel"
-# capital: matter's bill ironworks:blast furnace:coke, hot blast (life 20 years, least 2.560e6 of the row's good a year); K0 today's (hand); left out: 0.569 hours a unit of monthly capacity in the bill's materials; 1.008 hours to build and erect a unit of monthly capacity
+# capital: matter's bill ironworks:blast furnace:coke, hot blast (life 20 years, least 2.560e6 of the row's good a year); K0 today's (hand); left out: 1.849 hours a unit of monthly capacity in the bill's materials; 1.008 hours to build and erect a unit of monthly capacity
 # A0 1.0, Q0, b, discover, target and found_after today's (hand)
 [[method]]
 name = "hot_blast"

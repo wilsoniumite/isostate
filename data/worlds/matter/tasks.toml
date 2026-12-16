@@ -109,10 +109,10 @@ name = "steel_rolling"
 tasks = [0.4500, 0.4000, 0.0300, 0.1200, 0.0000]
 methods = ["steel_rolling"]
 
-# matter's "mix stone masonry (dressed limestone in lime mortar)", 57.8 per cent of its hours on estimates or fallbacks
+# matter's "mix stone masonry (dressed limestone in lime mortar)", 90.3 per cent of its hours on estimates or fallbacks
 [[kind]]
 name = "masons"
-tasks = [0.4215, 0.3800, 0.0985, 0.1000, 0.0000]
+tasks = [0.0968, 0.6971, 0.0226, 0.1835, 0.0000]
 methods = ["masons"]
 
 # today's kind "builders" (hand)

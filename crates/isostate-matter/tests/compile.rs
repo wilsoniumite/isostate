@@ -166,6 +166,25 @@ fn paper_keeps_the_mills_hours_and_leather_keeps_the_pits() {
 }
 
 #[test]
+fn dressing_stone_takes_the_masons_hours_by_volume() {
+    let mx = matter();
+    let kinds = isostate_matter::kinds::all();
+    let i = mx.row("mix stone masonry (dressed limestone in lime mortar)").unwrap();
+    let split = &mx.split[i];
+    assert_eq!(kinds[split.kind.unwrap()].name, "dressed stone");
+    // McAlpine's face stone. Twelve hours for half a cubic yard cut or three laid.
+    let hours = 12.0 * (1.0 / 0.50 + 1.0 / 3.0) / 0.9144_f64.powi(3) / 2400.0;
+    for labour in [mx.e.m.rows[i].labour, mx.hm.rows[i].labour, split.split.iter().sum()] {
+        assert!((labour / hours - 1.0).abs() < 0.0001);
+    }
+    for name in ["mix brickwork in lime mortar", "mix brickwork in cement mortar"] {
+        let j = mx.row(name).unwrap();
+        assert_eq!(kinds[mx.split[j].kind.unwrap()].name, "masonry and concrete");
+        assert_eq!(mx.e.m.rows[j].labour, isostate_matter::rules::H_OP / 1000.0);
+    }
+}
+
+#[test]
 fn every_row_the_hand_file_names_is_in_the_menu_of_1750() {
     let mx = matter();
     let hand = compile::read_hand(&texts().hand).unwrap();

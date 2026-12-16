@@ -634,6 +634,19 @@ reads = ["haul", "clerk"]
 fallback = { haul = 0.5, tend = 0.38, clerk = 0.02, judge = 0.1 }
 
 [[kind]]
+name = "dressed stone"
+classes = ["material"]
+makes = ["ashlar"]
+neighbour = "builders"
+flag = "schedule"
+note = "squaring, dressing and laying the facing stones in mortar"
+presence = 0.0
+total = "written"
+reads = ["haul", "clerk"]
+# Estimate the same division of fitting and judgement as for the other masonry, after the haul and books.
+fallback = { haul = 0.5, tend = 0.38, clerk = 0.02, judge = 0.1 }
+
+[[kind]]
 name = "polymers"
 classes = ["material"]
 makes = ["rubber", "plastic"]
