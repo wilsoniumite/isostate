@@ -815,3 +815,54 @@ landfall 17. In both runs the saving was small beside that of the
 game's general improvement. That grows with steelmaking and covers
 a succession of machines. A change to
 the harvest of one crop cannot stand in for all of them.
+
+## A separate coke trade, 16 December 2026
+
+A furnace can make its own coke or buy it. The [comparison](../designs/matter-compile.md#a-supplier-of-lump-coke)
+counts the same coal, heat and labour either way at the size and
+skill used for the bill. Buying means paying separately for the oven,
+paying to move the coke and sometimes waiting for a delivery. Later
+the oven has its own cost of working at scale. The furnace and the oven
+can grow to quite different sizes.
+
+Give both islands 31 goods and the same methods. Adding a known
+trade changes which sites people consider for other works. In all
+sixteen runs, going from thirty goods to 31 with no outside buyers
+already changed the first year's figures. With the oven in both,
+each pair agrees on every annual series through the discovery of
+the cold blast coke furnace. Every pair first differs the next year.
+
+| Start | Where coke is made | Iron per head 1881–1900 | Hours 1881–1900 | Iron per head 2031–50 | Hours 2031–50 |
+|---|---|---:|---:|---:|---:|
+| Settled | Inside | 3.30 | 5.37 | 5.01 | 1.96 |
+| Settled | Separate | 2.30 | 5.97 | 4.50 | 2.21 |
+| Landfall | Inside | 2.20 | 10.65 | 3.02 | 99.41 |
+| Landfall | Separate | 1.81 | 16.57 | 2.52 | 138.05 |
+
+Iron is in units of 18.1 kg per resident per month. Hours are
+208 times the year's mean price over the year's mean wage. Each
+area and each year counts equally.
+
+With separate works the first coke and the first iron smelted
+with it came in the same year on fifteen islands. On settled 17
+the oven was a year ahead. On eleven islands the oven was at work
+before the gasworks. Even without a buyer the ovens sometimes
+tried a batch. Across all 301 years the most any island made in
+that comparison was 38 loads, on landfall 5.
+
+Buying coke made iron dearer on fourteen islands in 1881–1900
+and ten in 2031–50. The landfall mean hides large differences.
+On area 3 with separate works a unit cost 16 hours in 2050.
+On area 5 it cost 492. On that island population fell from
+3.08 million in 1985 to 511,000 in 2050. Area 4 went from
+2.28 million in 1927 to 226,000. Each had sixteen years with
+hunger after 1900, against none and one respectively when the
+furnaces made their own coke. The busiest island had used
+276,266 places for works out of 500,000. All sixteen had a
+railway by 1877. Neither a full table nor the absence of rail
+explains those two falls.
+
+The trial leaves the thirty-good world as it was. The new chain
+can open and keep going. Why the price of iron runs away on
+some landfalls needs a closer look at the ore, the fuel and
+what happens to their buyers.
