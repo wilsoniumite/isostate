@@ -1,0 +1,41 @@
+# Names for the field reader. Quantities come from the rows in living.rs.
+# An operation's knowledge and the invention that supplies its equipment are
+# separate. The tractor row in Matter includes the combine's work.
+[[operation]]
+key = "sickle"
+drive = "draught"
+
+[[operation]]
+key = "reaper"
+drive = "draught"
+knowledge = "reaper"
+machine = "inv:reaper"
+
+[[operation]]
+key = "tractor"
+drive = "prod:work:ic"
+knowledge = "tractor"
+machine = "inv:tractor"
+
+# This is a check on the requirements in the rows. A threshold is exclusive.
+[[yield_gate]]
+above_kg_ha = 1500.0
+knowledge = "superphosphate"
+
+[[yield_gate]]
+above_kg_ha = 3500.0
+knowledge = "dwarf_wheat"
+
+# Only these two ways of working at this one yield have the same seed,
+# nutrients and drive. The other rows stay in the comparison.
+[staple]
+sector = "farm"
+good = "grain"
+gross_kg_ha = 1500.0
+first = "sickle"
+second = "reaper"
+
+# Matter's operation key to the name used by the game for the knowledge.
+# A buyer still needs the actual machinery.
+[staple.ideas]
+reaper = "farm_machinery"
