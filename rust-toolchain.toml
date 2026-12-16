@@ -1,0 +1,5 @@
+# The Mac and Linux builds read this same channel. The Mac jobs add their targets.
+# Changing the compiler changes every planet's key. See docs/RELEASING.md, “The toolchain”.
+[toolchain]
+channel = "1.100.1"
+profile = "minimal"
