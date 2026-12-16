@@ -173,21 +173,31 @@ fn main() -> Result<(), String> {
     initial.st.watch_markets = true;
     for name in policies.split(',') {
         let mut s = initial.clone();
-        // The population diagnostic has no imposed harvest or forks.
-        let harvest = if name.starts_with("nodearth_") {
-            s.params.people.dearth = 0.;
-            s.params.people.emigration = 0.;
-            None
-        } else {
-            Some(0)
+        // Population comparisons change the two dearth responses after
+        // warm-up. Keep the two original histories with neither response.
+        let (rule, deaths, exits, harvest) = match name.split_once('_') {
+            Some(("nodearth", rule)) => (rule, false, false, None),
+            Some(("mortality", rule)) => (rule, true, false, None),
+            Some(("emigration", rule)) => (rule, false, true, None),
+            Some(("both", rule)) => (rule, true, true, None),
+            _ => (name, true, true, Some(0)),
         };
-        s.st.trial.policy = match name {
+        if !deaths {
+            s.params.people.dearth = 0.;
+        }
+        if !exits {
+            s.params.people.emigration = 0.;
+        }
+        if harvest.is_none() && !matches!(rule, "split" | "rich") {
+            return Err(name.into());
+        }
+        s.st.trial.policy = match rule {
             "game" => Policy::Game,
             "counted" => Policy::Counted,
-            "split" | "nodearth_split" => Policy::Split,
+            "split" => Policy::Split,
             "meals" => Policy::Meals,
             "pantry" => Policy::Pantry,
-            "rich" | "nodearth_rich" => Policy::Rich,
+            "rich" => Policy::Rich,
             "pooled" => Policy::Pooled,
             _ => return Err(name.into()),
         };

@@ -69,6 +69,43 @@ The game's [dearth calculation](../../crates/isostate-core/src/peopling.rs) read
 
 We repeated both normal histories on all five ordinary settled starts, turning off only dearth deaths and dearth emigration after warm-up. With those responses on, the five ratios of mean 1768–69 population under richer meals to population under the existing rule with five budgets ranged from **79.4% to 91.5%**. With both off, the [ratios](../../tools/farm_trial/results/population.csv) ranged from **99.6% to 100.2%**. This isolates a consequential interaction with the demographic rules. It cannot apportion the difference between deaths, migration and the economic changes each causes.
 
+### Which response changes the population?
+
+Repeat those five comparisons on the game at `9dd9c2d9`.
+All twenty population figures above agree to the printed
+precision. Now switch off just one response at a time after
+the warm-up. Leave ordinary deaths and migration between
+towns alone. Each entry is population with richer meals as
+a percentage of population with the five-budget Engel rule.
+Take the mean of the last 24 months for each population.
+There is no imposed harvest loss.
+
+| Settled island | Both responses | Only emigration | Only extra deaths | Neither |
+|---|---:|---:|---:|---:|
+| 7 | 84.26% | 92.39% | 90.50% | 100.04% |
+| 5 | 79.41% | 89.05% | 86.50% | 99.60% |
+| 11 | 91.50% | 99.77% | 91.50% | 99.77% |
+| 17 | 84.01% | 92.29% | 90.37% | 100.21% |
+| 39 | 83.81% | 93.10% | 91.25% | 100.02% |
+
+On island 5, removing extra deaths alone raised the ratio by
+9.63 percentage points. Removing emigration alone raised it by
+7.09. Removing both raised it by 20.18, another 3.46 points
+beyond their sum. Each change also affects the later supply of
+labour, prices and the next bad month.
+
+Island 11 gives a check on the comparison. A [passage
+out](../../crates/isostate-core/src/peopling.rs) needs a
+reachable port. A count at each of the twenty annual reviews
+found no active coastal town under either diet. No one left
+by sea. Switching off that response made no difference.
+
+Both responses can magnify a change of appetite. Before
+changing the diet, check who wanted more food than they got
+and who ordered a smaller meal. The [separate runs](../../tools/farm_trial/README.md#separate-the-two-population-responses)
+and [population figures](../../tools/farm_trial/results/responses.csv)
+keep the two effects available for the next comparison.
+
 ## Decision and limits
 
 Keep the existing game rule. For the next experiment, distinguish a satisfactory meal from the threshold for physical deprivation, and pass the distribution of shortfalls to the population model. Then try a real competing use for farm output with its own inputs and delay. The evidence supports testing how richer diets sustain production. It gives little reason to introduce learned tastes yet.

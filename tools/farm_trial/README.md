@@ -52,6 +52,36 @@ choose another directory for the tables and `--html PATH` on the last
 to choose another filename. The HTML embeds observations from 1758–64
 and period averages. The sliders and selectors need no server.
 
+### Separate the two population responses
+
+To repeat the [follow-up](../../docs/probes/farm-trial.md#which-response-changes-the-population)
+on the current game, use this command at the root.
+
+```sh
+python3 tools/farm_trial/population.py
+```
+
+This runs the five ordinary settled starts. Each island has a
+single warm-up. For both the five-budget rule and the richer
+meals rule, play each combination of two responses to a dearth.
+The prefix on each directory names what remains on. These are
+`both`, `emigration`, `mortality` and `nodearth`. Ordinary deaths
+and moves within the island continue. No harvest loss is imposed.
+
+The file `target/farm-trial/responses/responses.csv` gives the
+mean monthly population in 1768–69 for each run, followed by
+four ratios of population with richer meals to population with
+five budgets. The last column is the change in the ratio from
+removing both responses less the sum of the changes from
+removing each separately. Each change starts at `both`.
+
+Use `--out PATH` for another directory or `--score-only` to
+repeat the checks on existing runs. The scorer checks that
+the four histories for each diet agree through December
+1750 before the first annual review. It checks every month's
+food account and stops on a money discrepancy. See the
+`faults-0.csv` files for all the other warnings.
+
 ## What changes
 
 [The driver](trial.rs) clones the game after its ordinary warm-up.
