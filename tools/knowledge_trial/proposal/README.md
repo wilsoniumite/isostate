@@ -20,6 +20,25 @@ The count of town and method pairs that produced away from the inventor by 1779 
 
 The proposal favours the one-month delay because it makes new information matter and limits the age of orders. It makes no claim that less information improves living standards. Read the [longer comparison](../results/through_1900.csv) before changing any reference values.
 
+## What happens through 1900?
+
+The follow-up compares the proposed monthly post with the existing game on three ordinary islands, each with a settled and a landfall start. It uses both proposed patches against `4d1d868d` with six families. The control explicitly turns the post off. Each history has 1,812 months. See the [levels and monthly file hashes](../results/through_1900.csv).
+
+Changes are relative to the existing game. GDP per person, real wages, coal and ore compare the 1891–1900 monthly averages. Population and rail length are December 1900 observations. The rail column shows kilometres before and after the switch.
+
+| Island | Start | GDP per person | Real wage | Coal | Iron ore | Population | Rail km |
+|---:|---|---:|---:|---:|---:|---:|---:|
+| 7 | settled | -20.3% | -16.5% | -19.0% | -37.2% | -5.7% | 1340 → 946 |
+| 5 | settled | +1.2% | +4.7% | -4.5% | -20.3% | +3.2% | 1672 → 1466 |
+| 39 | settled | +0.3% | +0.5% | -1.0% | +461.5% | -1.3% | 78 → 0 |
+| 7 | landfall | -0.9% | +1.2% | -1.7% | +7.0% | +0.9% | 1242 → 1318 |
+| 5 | landfall | -6.1% | -5.3% | +4.1% | +14.4% | +4.3% | 1576 → 1472 |
+| 39 | landfall | -2.1% | +7.1% | -1.0% | +26.1% | -0.6% | 324 → 274 |
+
+Settled 7 is the clearest warning about growth. Its late GDP per person fell from 11.42 to 9.11. Yet the same island from landfall had a difference below one percent. On settled 39 the two GDP figures differed by just 0.3%, even though the railway disappeared from the 1900 comparison. That island's large relative ore change is from a low base of 216 to 1,214 units a month. Inspect individual industries and transport as well as total output.
+
+These are six comparisons chosen to check the switch, with no attempt to estimate a population average. A shipment changes prices, which in turn affect whether a new method or a mine pays. The histories cannot assign the long-run differences to one reader alone. Repeat the gate comparisons before accepting a new baseline.
+
 ## Apply in two stages
 
 Work in a clean integration checkout with the contribution available. Keep the two changes separate so that the effect of introducing the switch can be distinguished from the effect of turning it on. Start with the unmodified game's reference sweeps.
