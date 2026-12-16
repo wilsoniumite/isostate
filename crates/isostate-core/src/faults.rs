@@ -479,7 +479,8 @@ pub fn card_mass(C: &Content, cap: f64) -> Vec<Found> {
     let mut out = Vec::new();
     for m in 0..C.M {
         let Some((made, inputs)) = card_masses(C, m) else { continue };
-        let points = [("at the card", 1.0), ("new works", 1.1 / m::powf(C.m_A0[m], 0.35)), ("fully learnt", 1.1 / m::powf(cap, 0.35))];
+        let factor = |prod| if C.m_fixed_inputs[m] { 1.0 } else { 1.1 / m::powf(prod, 0.35) };
+        let points = [("at the card", 1.0), ("new works", factor(C.m_A0[m])), ("fully learnt", factor(cap))];
         for (word, f) in points {
             let ratio = made / (inputs * f);
             if ratio > MASS_BOUND {
