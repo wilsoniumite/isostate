@@ -19,8 +19,8 @@
 #   timber    the share of the castings that a timber frame may stand for, in a row of its own that the
 #             capability allows from 1750: a frame of equal stiffness at the same depth, its mass in proportion
 #             to density over Young's modulus (hardwood against cast iron, from data/materials.toml)
-# Shaping hours (moulding and dressing the castings, smithing the forgings) are matter's build_hours of the
-# metal (25 hours a tonne over its workability).
+# The workshop hours for the castings, forgings and tools are below. The timber frame still takes the
+# hours of working its wood. The bill keeps fitting and the machining of chips separate.
 #
 # Machines: `[[machine]]`, one machine built and erected (`prod:machine:<key>`), with
 #   use       the game's use it stands for, spelt as data/tasks.toml spells it; a machine before 1901 names
@@ -145,12 +145,33 @@
 # after 1900, where no use of the game works); the steam crane is the hoist's own machine, so it is not
 # written twice.
 
+# Thirteenth Annual Report of the US Commissioner of Labor, Hand and Machine Labor (1898).
+# https://fraser.stlouisfed.org/files/docs/publications/dol/ar_laborcomm/ar_laborcomm_1898_vol1.pdf#page=42
+# https://fraser.stlouisfed.org/files/docs/publications/dol/ar_laborcomm/ar_laborcomm_1898_vol2.pdf#page=576
+# Vol. I, pp. 42-43, units 256 and 261, and vol. II, pp. 998-1001. These are aggregate worker-hours.
+# Unit 261, a dozen 6 lb grub mattocks, gives 132 h by hand (1894) and 7 h 9.9 min by machine (1895).
+# The machine total includes 1.3 minutes supplying power, charged separately as work in the row.
+# Unit 256, a dozen 4 lb woodmen's axes, gives 33 h by hand (1863). The edge takes its share by wear.
+# Estimates for the island: a mattock stands for the 3 kg implement and an axe for an edge. A survey
+# of a single hand-made mattock scaled to a dozen tells us little about the spread across smithies.
+[tools]
+hand_h_per_kg = 4.04181
+powered_h_per_kg = 0.21873
+edge_h_per_kg = 1.51568
+
+# Vol. II, pp. 1226-27, unit 391, a 150 lb anvil, the rows for the smith and his helpers together.
+# https://fraser.stlouisfed.org/files/docs/publications/dol/ar_laborcomm/ar_laborcomm_1898_vol2.pdf#page=804
+# Estimates for heavy machinery parts. Take just the moulding from the cast anvil of 1896 (2 x 2.5 h),
+# and hammering and welding from the forged one of 1855 (9 + 12 + 9 + 6 h). The metal has already paid
+# for melting. Leave out rough finishing, tempering, finishing, paint and supervision. One lb is 0.45359237 kg.
 [casting]
+hours_per_kg = 0.07349
 # cast iron taken for a kilogram of good casting: the runners and risers go back to the cupola, so what is
 # lost is the melting loss and the castings scrapped. Estimated, because no opened source gave a yield.
 metal = 1.10
 
 [forging]
+hours_per_kg = 0.52911
 # wrought iron or steel taken for a kilogram of forging: scale and crop ends. Estimated, as above.
 metal = 1.15
 
