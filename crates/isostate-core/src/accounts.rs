@@ -331,6 +331,9 @@ pub struct Money {
     /// The treasury (docs/rules/state.md); left out of the run file while it is nothing.
     #[serde(skip_serializing_if = "is_nothing")]
     pub treasury: f64,
+    /// Rent held for the outstanding orders and the next month's repairs.
+    #[serde(skip_serializing_if = "is_nothing")]
+    pub houses: f64,
 }
 
 /// The island's income account for one year. Money is the year's total.
@@ -401,13 +404,19 @@ pub struct IslandYear {
     pub spend_households: f64,
     pub spend_landlords: f64,
     pub spend_families: f64,
-    /// Households' spending on each need, in the content's order (goods only;
-    /// their house rent is `rent_town`).
+    /// Spending by need includes room rent where room is let. The spending
+    /// totals above are goods only. Owners' distributions are in `rent_town`.
     pub need_households: Vec<f64>,
     /// Landlords' and families' spending on each need.
     pub need_landlords: Vec<f64>,
-    /// Works' purchases of capital goods.
+    /// Works' purchases of capital goods and the owners' investment in dwellings.
     pub invest: f64,
+    /// Of investment, what paid for new and replacement floor space.
+    #[serde(skip_serializing_if = "is_nothing")]
+    pub dwellings: f64,
+    /// The rest of the owners' spending on builders, outside investment.
+    #[serde(skip_serializing_if = "is_nothing")]
+    pub house_repairs: f64,
     /// Railways' and canals' outlay: materials and navvies.
     pub projects: f64,
     // ---- the headlines
@@ -569,6 +578,8 @@ struct Acc {
     state_pay: f64,
     state_pensions: f64,
     state_tax: f64,
+    dwellings: f64,
+    house_repairs: f64,
     /// The worst month's income check.
     income_err: f64,
 }
@@ -834,6 +845,7 @@ fn reset(a: &mut Acc, dims: (usize, usize, usize, usize, usize), F: usize, n_fam
     a.month = 0;
     (a.fund_in, a.lords_in, a.hh_in, a.fund_div, a.issue, a.income_err) = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
     a.lords_div = 0.0;
+    (a.dwellings, a.house_repairs) = (0.0, 0.0);
     (a.state_pay, a.state_pensions, a.state_tax) = (0.0, 0.0, 0.0);
 }
 
@@ -1170,6 +1182,24 @@ pub fn note_month(st: &mut State, C: &Content, P: &Params, m: &Month) {
             }
         }
     }
+    // ---- the owners pay for repair first. Only the rest adds room and is
+    // investment. Their distributions are in town rent (`Month::urban_pay`).
+    if let Some(l) = lg.line((Buyer::Houses, Trade::Plant)) {
+        for (r, &t) in l.town.iter().enumerate() {
+            let mut pay = 0.0;
+            for j in 0..l.got.cols {
+                let (g, got) = (l.good(j), l.got[(r, j)]);
+                if got != 0.0 {
+                    a.goods[(t * G + g) * KG + G_BUILD] += got;
+                    pay += got * p[(t, g)];
+                }
+            }
+            let repair = st.wants.repair_paid[t];
+            a.house_repairs += repair;
+            a.dwellings += pay - repair;
+            a.towns[t * KT + T_INVEST] += pay - repair;
+        }
+    }
 
     // ---- households, landlords and families; the markets
     // (each good's decay as econ::step_month takes it: the content's, and all that is left of a good that does
@@ -1244,6 +1274,12 @@ pub fn note_month(st: &mut State, C: &Content, P: &Params, m: &Month) {
             }
             a.needs[(t * S + s) * 2] += m.q_hh[(t, s)] * st.pop[t] * paid;
             a.needs[(t * S + s) * 2 + 1] += m.q_l[(t, s)] * m.lord_pop[t] * paid;
+        }
+        if !st.wants.rent.is_empty() {
+            if let Some(s) = crate::wants::shelter(C) {
+                a.needs[(t * S + s) * 2] += st.wants.paid[t];
+                a.needs[(t * S + s) * 2 + 1] += st.wants.paid_l[t];
+            }
         }
     }
     // the families' land: the rents of its farms and pits, read as they were paid
@@ -1526,6 +1562,11 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
     let merchants = y.merchants_div + y.merchants_kept;
     y.wage_bill = y.pay_works + y.pay_land + y.pay_projects + y.carting + y.managers;
     y.spending = y.spend_households + y.spend_landlords + y.spend_families + y.rent_town + y.invest + y.projects;
+    y.dwellings = a.dwellings;
+    y.house_repairs = a.house_repairs;
+    if y.house_repairs != 0.0 {
+        y.spending += y.house_repairs;
+    }
     // state: the teachers are paid for work, and the treasury bought their work
     if y.pay_state != 0.0 {
         y.wage_bill += y.pay_state;
@@ -1563,6 +1604,7 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
         projects: st.projects.iter().map(|pr| pr.cash).sum(),
         fund: st.fund_cash,
         treasury: st.purse.treasury,
+        houses: crate::wants::cash(st),
     };
     let bill = if y.wage_bill > 1e-9 { y.wage_bill } else { f64::NAN };
     y.works_years = y.works_value / bill;
