@@ -482,6 +482,19 @@ since the glossary is part of the viewer's build.
 **(e) Waits for.** Roles part 2 for the sector's words. A world's own glossary needs the viewer to read one at
 run time, which nothing asks for yet.
 
+### Papermaking and masonry, 16 December 2026
+
+The [paper and stone comparison](../worlds/matter.md#paper-and-stone-16-december-2026)
+follows three more rows through the hand pass. For papermaking and for the
+cutting and laying of dressed stone, a return for the whole job supplies
+the hours. What can be read of the haul and the books divides up that total.
+Paper no longer reads its hours from a tanning pit. The vat and the machine
+already have separate rows, so matter's optional task rule leaves both at
+their own hours. For a mixture such as
+masonry the materials file can now give `mix_h_m3`. Divide by the density
+in kilograms per cubic metre for the labour per kilogram. The plant still
+costs one mixing operation. Only dressed limestone uses this measure.
+
 ## What stays by hand
 
 The route keeps "needs, services and the classes of task" as hand data, "in named files that the gauge counts"

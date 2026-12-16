@@ -432,3 +432,78 @@ has 46 years with a town short of food after 1900, against four with
 stock alone. The other seven together have one such year with both changes.
 Keep those two population questions apart. All these figures are for
 the thirty-good experiment. The game still uses its own woods and prices.
+
+## Paper and stone, 16 December 2026
+
+**Paper.** The hand pass gave the paper mill a tanner's pit to mind.
+It turned a written 13.605 hours of work for 9.07 kg of rag paper into
+0.468 hours. The mill now has its own kind. The time taken to make paper
+comes from the [two mill estimates](../../crates/isostate-matter/src/living.rs).
+The division of the remaining work after the haul and the books is still an
+estimate, four parts tending to one part judgement.
+
+For the vat, combine [eight people at Saltoun in the 1790s](https://era.ed.ac.uk/server/api/core/bitstreams/e8f9cf26-0f4c-4eca-b349-76ef667b532b/content#page=80),
+[a twelve-hour day](https://www.cambridge.org/core/journals/continuity-and-change/article/industriousness-and-its-discontents-wages-workloads-and-the-mechanisation-of-papermaking-17501820/11F76A7BA85B44C5A97DDEC863E35A5A)
+and [111.1 lb a day at a busy British vat](https://libraetd.lib.virginia.edu/downloads/ns0647295?filename=VanHoose_Michael_2023_Dissertation.pdf#page=116).
+That comes to 1.905 worker-hours per kg, or 17.28 per unit. The day is
+taken from French practice and the output from an estimate for 1804.
+No one mill supplied all three figures.
+
+For machine paper the [US census for 1909](https://www2.census.gov/library/publications/decennial/1910/volume-10/volume-10-p6.pdf#page=73)
+counts 75,978 wage earners in paper and pulp. At [the most common week
+of 60 hours](https://www2.census.gov/library/publications/decennial/1910/volume-10/volume-10-p6.pdf#page=76)
+for 52 weeks, divided by [4,216,708 tons of paper](https://www2.census.gov/library/publications/decennial/1910/volume-10/volume-10-p6.pdf#page=82),
+that is 0.062 hours per kg, taking a ton as 2,000 lb. The census includes
+other grades and pulp sold separately. It is also late for the first
+paper machines.
+
+**Stone.** A mason was paid the time it took to mix the ingredients.
+For dressed limestone, the [Erie Canal estimate for lock faces](https://upload.wikimedia.org/wikipedia/commons/0/0d/Engineering_News_1888-12-08-_Vol_20_%28IA_sim_enr_1888-12-08_20%29.pdf#page=8)
+gives half a cubic yard cut or three laid in a twelve-hour day. That is
+36.62 hours for a cubic metre both cut and laid, 15.26 hours a tonne at
+2,400 kg per cubic metre. This excludes quarrying and transport. A carved
+façade or the rough backing to a lock face would take different work.
+
+The [cost of a cubic yard of brickwork in a small reservoir](https://upload.wikimedia.org/wikipedia/commons/b/ba/Rural_water_supply_-_a_practical_handbook_on_the_supply_of_water_%26_construction_of_waterworks_for_small_country_districts_%28IA_b2810755x%29.pdf#page=97)
+allows five hours each for bricklayer and labourer. With the density
+of the cement brickwork in the [materials file](../../crates/isostate-matter/data/materials.toml),
+that is 6.54 hours a tonne. The existing card comes to 7.00 including
+the other work folded into it. We left both brickwork rows alone.
+
+The cards include making the goods for which this world has no market.
+One unit weighs 9.07 kg for paper. The masons put 50.97 kg in place.
+
+| Hours including the work folded in | Before, per unit | Now, per unit | Before, per tonne | Now, per tonne |
+|---|---:|---:|---:|---:|
+| Rag paper | 6.4889 | 23.2989 | 715 | 2,569 |
+| Machine paper | 0.5777 | 0.6215 | 63.7 | 68.5 |
+| Dressed stone | 0.2380 | 0.8371 | 4.67 | 16.42 |
+
+**What the islands made.** Each column uses the same eight areas, both
+starts, six families and the game's rules to 2050. “Before” includes the
+timber changes. The share of paper made by machine is pooled by volume.
+Output is monthly per 1,000 people, averaged over areas and years.
+All rows cover 1850–1900.
+
+| Measure | Game | Before | Paper alone | Paper and stone |
+|---|---:|---:|---:|---:|
+| Paper, settled | 29 | 326 | 51 | 46 |
+| Made by machine, settled | 99.8% | 15.1% | 74.1% | 63.8% |
+| Paper, landfall | 21 | 663 | 496 | 559 |
+| Made by machine, landfall | 99.8% | 50.0% | 87.6% | 87.0% |
+| Masons, settled | 71 | 24,828 | 25,297 | 6,165 |
+| Bricklayers in lime mortar, settled | 76 | 12,409 | 15,149 | 24,753 |
+| All building, settled | 284 | 50,400 | 51,563 | 49,545 |
+| Stone, settled | 484 | 57,674 | 60,106 | 43,924 |
+
+The price of building work starts at 0.01111 against 0.006654 before.
+Bricklayers now set it. On the settled islands the fall in the masons'
+work is largely made up by brickwork. Shelter still takes about a fifth
+of household spending on goods. The volume bought with that fifth needs
+a separate test. The mill still grows flax for paper when rags would
+have come from used linen. We have no market for rags here.
+
+On landfall area 39, a town goes short of food in 46 years after 1900
+before these changes, in 13 after paper and in one after both. Area 4
+goes from none to 24 such years. The results are sensitive to changes far
+from food. The game still uses its own cards.
