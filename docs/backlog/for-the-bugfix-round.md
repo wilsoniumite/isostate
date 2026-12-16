@@ -1588,3 +1588,8 @@ Faults found since 19 November 2026 that wait for a round of mending, one to a l
 - Matter has no rows for potatoes, oats, barley, pulses, pigs or sugar; the basket stands them in as wheat or as the cow's meat; see data/diet.toml (from night/g-switch-food, 2026-12-16)
 - The 1965 National Food Survey's Appendix C (its table by food group) was not found in the GOV.UK scan, so 1965's dairy and fats are not split (from night/g-switch-food, 2026-12-16)
 - The world's railway still almost never comes on the settled start (first railway in 1 of 8 areas, 2022); see arms.md (from night/g-switch-food, 2026-12-16)
+- The speed piece's timed.py (.claude/night/tmp/go/speed-rail-plan/tools) restarts its year clock at every stderr line, so a run printing anything else reads year times wrong. (from night/g-rail-water-on, 2026-12-16)
+- Before the rail-water mend, settled 3's link 27111 counted as found with 0 levels read at 1 in 100, though its points need 1 in 38 (seen in the ISOSTATE_RAIL_LINKS logs); gone now, the cause not traced. (from night/g-rail-water-on, 2026-12-16)
+- The slowest year of the rail-water runs (landfall 11, 1859, 3.1 s) is the year's end outside the yearly step; this is year-end-speed's piece. (from night/g-rail-water-on, 2026-12-16)
+- At landfall 17's link 26929 the railway stands on high banks and a viaduct along a steep coastal slope in every version. (from night/g-rail-water-on, 2026-12-16)
+- 60 links that a lake parts within their corridor keep a straight railway line with no quantities; no rule lays a bridge there. (from night/g-rail-water-on, 2026-12-16)
