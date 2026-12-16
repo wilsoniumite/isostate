@@ -6,11 +6,23 @@ the [follow-up results](holdout.csv) and the [shipping cross-check](trade.csv).
 
 ## Reproduce
 
-The published measurements use the game at `c0daec1b`.
-For that exact source, take the study at `720cc99a` in a
-separate directory and follow the commands below from there.
+The [report](../../docs/probes/agent-trial.md) measures the game
+at `aca89ca3`. The contributed branch also checked it at
+`c0daec1b`. To use the measured game and the original trial
+from a later checkout, run on Linux with both revisions available.
+
+```sh
+study=$(mktemp -d)
+git archive aca89ca3 Cargo.toml Cargo.lock rust-toolchain.toml crates data | tar -x -C "$study"
+git archive 720cc99a tools/agent_trial | tar -x -C "$study"
+cd "$study"
+```
+
 The processor time column (`cpu`) varies between runs. Check
-the other columns by world, seed, start and policy.
+the other columns by world, seed, start and policy. Use Python
+3.13 for the comparison with the printed results. Summing the
+same sales in an older interpreter can change the last places
+of the percentage unmet.
 
 The current experiment also works with the game's later
 household budgets. The trial starts with the room and meal
