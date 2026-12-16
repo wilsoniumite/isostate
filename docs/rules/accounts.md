@@ -580,8 +580,9 @@ between 5.7e-8 and 5.1e-5 under the game's rules. A town can feel it more
 than the island does: when the books were first tried (seed 7, the game's
 rules of that day), Mallowwick's works burnt 24 units of coal in 1756 that
 were never dug, six parts in ten thousand of the coal that passed through
-the town that year. Rationing each fuel on its own availability would
-end it; that is a change to the port, so it is not made here.
+the town that year. Since 16 December [fuel.md](fuel.md) describes the
+comparison with `fuel.ration`, which uses the mix the town could deliver.
+It is off in the game.
 
 **Under the port, a town's wage can run to the ceiling for months, and the
 land pays.** Rent on the land is what is left of the produce after wages,

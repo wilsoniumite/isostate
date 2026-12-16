@@ -495,6 +495,9 @@ pub struct Params {
     /// game; see docs/rules/trade.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub trade: crate::trade::TradeParams,
+    /// Limit each fuel a works burns to its share of that fuel in store.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub fuel: crate::fuel::FuelParams,
 }
 
 /// The plain numbers fixed when the island is made: those that size the run
@@ -641,6 +644,7 @@ pub const RULES: &[RuleSaid] = &[
     said::<crate::ports::PortParams>("ports"),
     said::<crate::joint::JointParams>("joint"),
     said::<crate::trade::TradeParams>("trade"),
+    said::<crate::fuel::FuelParams>("fuel"),
 ];
 
 /// The rule listed under `name`, a field of `Params`.
@@ -974,6 +978,7 @@ pub fn default_params() -> Params {
         joint: crate::joint::JointParams::game(),
         // trade (docs/rules/trade.md): off, and its game() is off
         trade: crate::trade::TradeParams::game(),
+        fuel: crate::fuel::FuelParams::game(),
     }
 }
 

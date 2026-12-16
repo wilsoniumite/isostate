@@ -1240,6 +1240,11 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
             }
         }
         let fill_heat = if h[i] > 0.0 { pairwise_sum_by(NF, |k| hshare[(i, k)] * fill[(t, fuels[k])]) } else { 1.0 };
+        // The output limit already counts only heat the works can get. Make
+        // both its purchases and the heat series use that same mix.
+        if P.fuel.ration && h[i] > 0.0 {
+            crate::fuel::delivered(hshare.row_mut(i), &fuels, fill.row(t), fill_heat);
+        }
         let phi = fill_in.min(fill_heat) * run.map_or(1.0, |r| r.output(fr));
         q[i] = q_des[i] * phi;
         for &g in &goods_of[i] {
