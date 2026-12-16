@@ -141,11 +141,11 @@ No band was aimed at and no number tuned.
 ## A month's trade at home
 
 The separate experiment `trade.local_first` is off in the game. It
-asks what happens if merchants keep enough for a repeat of this
-month's local requests and fill other towns' shortfalls before building
-stocks. Goods the merchants do not store keep their ordinary trade.
+asks whether a merchant already sending goods to a well stocked town
+could fill another town's shortage out of those shipments. Goods the
+merchants do not store keep their ordinary trade.
 
-### How a port lost its farms
+### How a market lost its farms
 
 On landfall 17 with six families, in the 500,000-place Matter trial
 with the horse reaper, Wyrford farmed 48,487 units of grain in December
@@ -166,38 +166,47 @@ July opened with 7,046 against requests of 19,209. Households asked for
 
 ### The experiment
 
-Under `--set trade.local_first=true`, use the existing offers at the
-month's prices. Allow each seller to send only the lesser of its usual
-cap and what remains above its local requests. Each buyer shares its
-shortfall among the offers in proportion to them. Then each seller
-shares its available stock among the resulting orders in proportion to
-them. Repeat for the room left up to the [stock target](prices.md)
-using only the stock and offers left after the first round. Imports
-never add to that month's export allowance.
+With `--set trade.local_first=true`, first work out the ordinary
+shipments. A town is short if it would close with less than its own
+buyers asked for this month. This forecasts the next month's local
+demand. A destination can give up only the deliveries above that line.
+Divide that surplus among its suppliers in proportion to their deliveries.
 
-With `trade.routes` the remembered routes contribute to the offers.
-Only the fresh share of the final unmet orders enters the seller's price
-calculation. The actual shipments still determine both merchants'
-payments, carting, and exports under `prices.exports_ask`. No new number
-or persistent state is needed.
+Each seller offers its movable shipments to short towns in proportion
+to its unfilled orders from them. Each buyer accepts at most its
+shortfall, sharing that across suppliers. If some offers come back,
+repeat with the remaining orders and shipments. Each refusal removes
+at least one short town. If a seller is still short itself, it keeps
+only what it needs out of the remaining movable shipments.
+
+A seller never ships more than planned or forwards an arrival that
+month. No route exceeds its original order. If no market is short the
+shipments are unchanged. The price gaps, freight and optional
+`trade.routes` memory and orders are calculated as before. The revised
+quantities govern the actual stocks, payments, carting, and exports
+under `prices.exports_ask`. No new number or persistent state is needed.
 
 ### Checks and costs
 
-The tests use two competing suppliers, a short town among seventeen
-buyers stocking up, and a route whose remembered part makes no fresh
-order. A two-month island test checks repeatability and money both ways.
 On landfall 17 the off run reproduced all 22,764 town-months in the
-original food trace from 1770 to 1900.
+original food trace from 1770 to 1900. Switching on at January 1866
+in that same history took Wyrford's months below 0.82 of need from 19
+to none over three years. January imports rose from 2,216 to 14,783 and
+stock closed at the 24,686 asked. Dalwell, Redgate and Brindelf shipped
+the same amounts in total as before that January. No other town fell
+below the line in those three years. At Stratstead from January 1851
+the same test took 12 months to 8. In February even the cheapest inward
+route cost more than the local price.
 
-Switching on at January 1866 in that same history took Wyrford's months
-below 0.82 of need from 19 to none over three years. The same test on
-Stratstead from January 1851 took 12 to 6. There, in February, even the
-cheapest inward route cost more than the local price.
+A first version reserved a month on every trade and then filled stores.
+On this reaper trial it took December 1900's trade in money from 55,254
+to 19,974. The narrower experiment above left 56,170. In the game's
+usual world on the same landfall, neither arm had a hungry older town in
+1770–75. Trade for all of 1775 rose from 11,982 to 13,445.
 
-With the switch on from the start, months below 0.82 in towns past their
-first two years fell from 46 to 2 on that one island. By the 1900 review
-the population fell from 751,233 to 697,609 and December's trade in money
-from 55,254 to 19,974. Under the game's usual rules on the same landfall
-neither arm had a hungry older town in 1770–75, but December 1775 trade
-fell from 983 to 134. Changing every trade to mend a few local shortages
-costs too much trade to recommend this version.
+There is a serious risk. With the narrower switch on from the start,
+months below 0.82 in towns past their first two years fell from 46 to
+10 on that one reaper island, but the worst month fell from 0.320 of
+need to 0.015. Keeping enough to repeat this month's requests cannot
+guarantee the next month's food, and a short town whose price is still
+low may have no route willing to sell to it.

@@ -37,7 +37,22 @@ fn local_first_is_independent_of_routes_and_repeatable() {
 
     // Two months from one state. Both arms are subject to the game's
     // monthly check that every payment reached another purse.
-    let start = sim::start(&off, default_content());
+    let mut start = sim::start(&off, default_content());
+    // A town loses its crop while its merchants still quote the low
+    // price and send the little they have to well stocked neighbours.
+    let g = start.content.good_name.iter().position(|v| v == "grain").unwrap();
+    let st = &mut start.st;
+    let t = st.ex_town[st.ex_sector.iter().position(|&s| start.content.sector_good[s] == g).unwrap()];
+    for (i, &v) in st.ex_town.iter().enumerate() {
+        if v == t && start.content.sector_good[st.ex_sector[i]] == g {
+            st.ex_field[i] *= 0.1;
+        }
+    }
+    for j in 0..st.T_max {
+        st.inv[(j, g)] *= 10.0;
+    }
+    st.inv[(t, g)] = 0.0;
+    st.price[(t, g)] *= 0.1;
     let play = |p: &Params| {
         let mut s = start.clone();
         s.params = p.clone();

@@ -1603,19 +1603,10 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         if P.trade.routes {
             crate::trade::put_back(st, routes);
         }
-        // Where the merchants reserve a month's trade, their allocation
-        // already includes the cap. Goods that do not keep go on as before.
-        let ordinary;
-        let capped = if P.trade.local_first {
-            ordinary = crate::trade::local_first(st, C, P, &A_idx, &tg, &ledger.asked, &mut want, &mut orders);
-            &ordinary
-        } else {
-            &tg
-        };
         let p = &st.price;
         let mut scale = vec![0.0; na * G];
         for i in 0..na {
-            for &g in capped {
+            for &g in &tg {
                 let mut tot = 0.0;
                 for j in 0..na {
                     tot += want[(i * na + j) * G + g];
@@ -1628,10 +1619,14 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
             }
         }
         let mut qt = want;
-        for i in 0..na {
-            for j in 0..na {
-                for &g in capped {
-                    qt[(i * na + j) * G + g] *= scale[i * G + g];
+        if P.trade.local_first {
+            crate::trade::local_first(st, C, P, &A_idx, &tg, &ledger.asked, &scale, &mut qt);
+        } else {
+            for i in 0..na {
+                for j in 0..na {
+                    for &g in &tg {
+                        qt[(i * na + j) * G + g] *= scale[i * G + g];
+                    }
                 }
             }
         }
