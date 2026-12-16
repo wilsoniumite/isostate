@@ -327,7 +327,8 @@ pub fn seed_firms(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, pbar:
             let mut best: Option<(f64, usize)> = None;
             for &m in &meths {
                 let K = target.min(2.0 * C.m_K0[m]);
-                let cells = firms::candidate_cells(st, C, P, i, m, &mut rng.firms);
+                let mut cells = firms::candidate_cells(st, C, P, i, m, &mut rng.firms);
+                cells.retain(|&c| works::water_fits(st, C, c, m, K));
                 if cells.is_empty() {
                     continue;
                 }
@@ -349,6 +350,10 @@ pub fn seed_firms(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, pbar:
                 }
                 if P.works.spread_first {
                     cells = crate::works::first_sites(st, i, cells, &taken);
+                }
+                cells.retain(|&c| works::water_fits(st, C, c, m, K_each));
+                if cells.is_empty() {
+                    break;
                 }
                 let ev = firms::evaluate_sites(st, C, P, i, m, &cells, K_each, pbar, wbar);
                 let j = crate::util::argmax(&ev.roi);

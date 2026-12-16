@@ -415,18 +415,47 @@ pub fn max_K(C: &Content, P: &Params, m: usize) -> f64 {
     }
 }
 
-/// Whether `cell` has room for K more capacity of method m. The port never
-/// asks (it looks only at how full the cell is already).
+/// A stream is shared by the works on its cell. Reserve the method's
+/// site rating at K0, scaled by the capacity already built and ordered.
+/// Read the live books so closure, growth and a second order this month
+/// all count immediately, without a second ledger of reservations.
+pub fn water_fits(st: &State, C: &Content, cell: usize, m: usize, K: f64) -> bool {
+    let kw = C.m_water_kw.get(m).copied().unwrap_or(0.0);
+    if kw == 0.0 {
+        return true;
+    }
+    let Some(&power) = st.world.landform.as_ref().and_then(|lf| lf.power.get(cell)) else { return false };
+    let mut load = kw * K / C.m_K0[m];
+    if !(power > 0.0 && load <= power as f64) {
+        return false;
+    }
+    for (f, &c) in st.f_cell[..st.F_count].iter().enumerate() {
+        if c == cell && st.f_alive[f] {
+            let other = st.f_method[f];
+            let kw = C.m_water_kw[other];
+            if kw > 0.0 {
+                load += kw * (st.f_K[f] + st.f_order_K[f]) / C.m_K0[other];
+            }
+        }
+    }
+    load <= power as f64
+}
+
+/// Whether `cell` has room for K more capacity of method m. A required
+/// water site binds even when the works' land rule is off.
 pub fn cell_fits(st: &State, C: &Content, P: &Params, cell: usize, m: usize, K: f64) -> bool {
     // J. the floor let in the cell's blocks is ground taken too
     let floor = st.cell_floor.get(cell).copied().unwrap_or(0.0);
-    !P.works.enabled || st.cell_K_share[cell] + floor + land_take(C, P, m, K) <= 1.0
+    (!P.works.enabled || st.cell_K_share[cell] + floor + land_take(C, P, m, K) <= 1.0)
+        && water_fits(st, C, cell, m, K)
 }
 
 /// `cell_fits` for someone who will be told why not (the family's site list).
 pub fn room_on_cell(st: &State, C: &Content, P: &Params, cell: usize, m: usize, K: f64) -> Result<(), String> {
     if cell_fits(st, C, P, cell, m, K) {
         Ok(())
+    } else if !water_fits(st, C, cell, m, K) {
+        Err(format!("the cell has too little water power left for {} of this size", C.method_label[m].to_lowercase()))
     } else {
         Err(format!("the cell has no room left for {} of this size", C.method_label[m].to_lowercase()))
     }
@@ -625,6 +654,9 @@ pub fn within_purse(C: &Content, P: &Params, m: usize, K: f64, purse: f64, unit_
 /// Under the port, all of them.
 pub fn sites_with_room(st: &State, C: &Content, P: &Params, i: usize, m: usize, K: f64, mut cells: Vec<usize>) -> Vec<usize> {
     if !P.works.enabled {
+        if C.m_water_kw.get(m).is_some_and(|&kw| kw > 0.0) {
+            cells.retain(|&c| water_fits(st, C, c, m, K));
+        }
         return cells;
     }
     if room_left(st, C, P, i, m) < 0.999 * P.entry_K_frac * C.m_K0[m] {
