@@ -1381,6 +1381,89 @@ are guesses. A share of the whole year's spending on soap
 does not tell us how much of the next penny would go to
 the wash.
 
+### Trying a different bill for the same works
+
+To test the cost of putting up a works, a `[[plant_bill]]`
+names the method and its row. Give the mass in kilograms
+of each material in the building and equipment, and the
+kilograms of product a year the works could turn out.
+These are the goods the builder buys in the compiled world.
+Each must have a weight per unit. To find the load of a
+material per unit of monthly capacity, divide its mass
+by the mass of one load of it. Multiply by twelve times
+the mass of one load of the product and divide by the
+annual capacity.
+
+Use `--plant-bill FILE` as often as needed on both passes
+of the compiler. Each method takes at most one bill. The
+row must supply the whole method. There is no new method
+or product. Operating costs still come from the row, the
+usual size from the original plant or the game's card,
+and wear from the game's rule. Base prices are calculated
+again, so take a fresh survey for an ordinary comparison.
+
+For example, with the coke, firebrick and bar iron trades,
+add both of these arguments.
+
+```
+--plant-bill crates/isostate-matter/data/plant_trials/clay_shaft.toml
+--plant-bill crates/isostate-matter/data/plant_trials/brick_clamp.toml
+```
+
+The [clay shaft](../../crates/isostate-matter/data/plant_trials/clay_shaft.toml)
+and [brick clamp](../../crates/isostate-matter/data/plant_trials/brick_clamp.toml)
+put an optimistic lower cost on the first buildings. The
+ordinary bloomery inherits the rolls and other equipment
+of a much later works. It needs both sorts of iron before
+it can make a bar. A smithy needs forty loads of bricks.
+The brickworks needs 28.32 loads of bricks for its kiln.
+Replacing just the equipment at the bloomery still leaves
+a smith short of bricks.
+
+The shaft comparison lets five kilograms of rough bloom
+stand for as much finished bar every week. It charges
+70 kg of clay to put up the shaft. At 4% wear that
+allows 2.8 kg of clay a year for renewal. Rebuilding
+it every week would take 3,640 kg. The clamp uses the
+bricks being fired and a shelter of rough poles.
+The estimates leave out lost metal, tools and extra work.
+
+On landfall 4 with the three trades and `works.plant_parts`,
+hold the opening stocks fixed at those of the original
+33 goods. Recalculate the base prices. These are loads
+a month in 1850, after the same ten years of warm-up and
+a century of play.
+
+| Plant | Ore | Bars | Bricks | Tools |
+|---|---:|---:|---:|---:|
+| Ordinary | 0 | 0 | 0 | 0 |
+| Shaft alone | 0 | 0 | 0 | 0 |
+| Clamp alone | 22.19 | 0 | 73.13 | 0 |
+| Both | 68.50 | 12.67 | 231.13 | 23.84 |
+| Both, with half the annual output per shaft | 43.95 | 16.27 | 293.52 | 31.05 |
+| Both, with sawn boards for the shelter | 12.79 | 5.44 | 0 | 0 |
+
+With both changes and the weekly shaft the first local ore
+came in 1830. From 1851 to 1900 there were 549 months
+with bars and 577 with tools out of 600. The island
+still went without cast iron and machinery.
+
+With the [spinning mule](#learning-a-further-method),
+try `--plant-bill crates/isostate-matter/data/plant_trials/spinning.toml`.
+The [bill](../../crates/isostate-matter/data/plant_trials/spinning.toml)
+keeps the cotton mill's shell and annual capacity but leaves
+out the power looms. It allows wood for hand looms outside
+the mill. The machinery bill falls from 2.427 loads to 1.312
+per unit of monthly capacity. Sawn timber rises from 0.7204
+to 1.163. On settled 7 no annual reading changed to 2050.
+
+Repeat [the smaller mill comparison](../worlds/matter.md#can-anyone-afford-the-mill)
+at a usual size of 150 loads a month. With the lighter plant
+the first output comes in 1788. Its share of cloth peaks at
+9.78% in 1852 but comes to just 0.283% over all the years
+to 1900. Neither size is a reading of the capacity of an
+actual woollen mill.
+
 ## Where things are
 
 - [matter-route.md](matter-route.md): the route this page serves.
