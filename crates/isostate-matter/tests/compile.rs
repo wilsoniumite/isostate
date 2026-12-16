@@ -54,6 +54,7 @@ const COKE: &str = include_str!("../data/trades/coke.toml");
 const FIREBRICK: &str = include_str!("../data/trades/firebrick.toml");
 const BARS: &str = include_str!("../data/trades/bar_iron.toml");
 const SHAFT: &str = include_str!("../data/plant_trials/clay_shaft.toml");
+const RENEWED: &str = include_str!("../data/plant_trials/renewed_shaft.toml");
 const CLAMP: &str = include_str!("../data/plant_trials/brick_clamp.toml");
 
 fn with_trades(extra: &str) -> Result<compile::Written, String> {
@@ -95,6 +96,52 @@ fn a_plant_bill_prices_the_yard_in_loads_per_month_of_capacity() {
 }
 
 #[test]
+fn the_first_cast_can_buy_its_stack_and_kilns_without_castings_or_machinery() {
+    let stack = include_str!("../data/plant_trials/dry_stack.toml");
+    let mill = include_str!("../data/plant_trials/stone_mill.toml");
+    let kiln = include_str!("../data/plant_trials/field_kiln.toml");
+    let start = format!("{COKE}\n{FIREBRICK}\n{BARS}\n{SHAFT}\n{CLAMP}");
+    let old = with_trades(&start).unwrap();
+    let new = with_trades(&format!("{start}\n{stack}\n{mill}\n{kiln}")).unwrap();
+    let overlay = |w: &compile::Written| compile::read_game(&w.files.iter().find(|(k, _)| k == "content.toml").unwrap().1).unwrap();
+    let (a, b) = (overlay(&old), overlay(&new));
+    assert_eq!(a.methods.len(), b.methods.len());
+    for (before, after) in old.cards.iter().zip(&new.cards) {
+        assert_eq!((&before.method, &before.output, &before.inputs, before.heat, before.labor),
+            (&after.method, &after.output, &after.inputs, after.heat, after.labor));
+        if !matches!(after.method.as_str(), "charcoal_furnace" | "firebrick_kiln" | "lime_kiln") {
+            assert_eq!(before.capital, after.capital);
+        }
+    }
+
+    // Per monthly load of capacity. The stack still buys firebrick to
+    // run, and the yard still needs ordinary brick and sawn timber.
+    let stack_kg = [("bar_iron", 2862.0 + 2422.0, 18.1), ("stone", 339802.0 + 1019406.0, 39.9),
+        ("bricks", 28000.0, 29.0), ("clay", 7000.0, 36.3)];
+    let mill_kg = [("bricks", 259228.0 + 36000.0 + 135453.0, 29.0), ("lumber", 20000.0, 21.8), ("stone", 2000.0, 39.9)];
+    let kiln_kg = [("stone", 123000.0, 39.9), ("bar_iron", 1160.0, 18.1)];
+    for (name, output, annual, materials) in [
+        ("charcoal_furnace", 18.1, 690912.0, &stack_kg[..]),
+        ("firebrick_kiln", 29.0, 4380954.0, &mill_kg[..]),
+        ("lime_kiln", 27.2, 549000.0, &kiln_kg[..]),
+    ] {
+        let before = a.methods.iter().find(|m| m.name == name).unwrap();
+        let after = b.methods.iter().find(|m| m.name == name).unwrap();
+        assert_eq!(before.k0, after.k0);
+        assert_eq!(after.capital.len(), materials.len());
+        let card = new.cards.iter().find(|c| c.method == name).unwrap();
+        let bill = card.capital.as_ref().unwrap();
+        for &(material, kg, unit) in materials {
+            let expected = kg / unit * 12.0 * output / annual;
+            assert!((bill[material] - expected).abs() < 1e-12);
+            assert!((after.capital[material] / expected - 1.0).abs() < 0.0005);
+        }
+    }
+    let furnace = b.methods.iter().find(|m| m.name == "charcoal_furnace").unwrap();
+    assert!(furnace.inputs["firebrick"] > 0.0);
+}
+
+#[test]
 fn a_plant_bill_leaves_a_new_trades_least_size_alone() {
     // A synthetic change of bill. The new trade must already have an
     // ordinary plant with a minimum size. That plant still fixes K0.
@@ -126,6 +173,54 @@ fn a_plant_bill_needs_a_matching_method_and_positive_masses() {
     ] {
         let err = with_trades(&bad).err().unwrap();
         assert!(err.contains("plant_bill"), "{err}");
+    }
+}
+
+#[test]
+fn the_bloomery_renews_clay_per_bar_without_buying_a_larger_furnace() {
+    let t = texts();
+    let trials = format!("{COKE}\n{FIREBRICK}\n{BARS}");
+    let build = |b: &str| {
+        let h = format!("fixed_inputs = [\"bloomery\"]\n{}\n{trials}\n{b}", t.hand);
+        compile::compile(matter(), &t.content, &t.tasks, &h, &Arm::default(), &t.commit).unwrap()
+    };
+    let before = build(SHAFT);
+    let after = build(RENEWED);
+    let c = before.cards.iter().find(|c| c.method == "bloomery").unwrap();
+    let d = after.cards.iter().find(|c| c.method == "bloomery").unwrap();
+    assert_eq!((&c.capital, c.heat, c.labor), (&d.capital, d.heat, d.labor));
+    let mut expected = c.inputs.clone();
+    expected.insert("clay".into(), 14.0 * 18.1 / 36.3);
+    assert_eq!(d.inputs, expected);
+    assert_eq!(d.inputs, d.acc.inputs);
+    let file = |w: &compile::Written| compile::read_game(&w.files.iter().find(|(k, _)| k == "content.toml").unwrap().1).unwrap();
+    let (a, b) = (file(&before), file(&after));
+    let written = b.methods.iter().find(|m| m.name == "bloomery").unwrap();
+    assert!(written.fixed_inputs);
+    assert!((written.inputs["clay"] * 36.3 / 18.1 - 14.0).abs() < 0.002);
+    assert!(b.good("bar_iron").unwrap().price > a.good("bar_iron").unwrap().price);
+    // Material already in the recipe is added to, not overwritten.
+    let mixed = build(&RENEWED.replace("clay =", "stone ="));
+    let e = mixed.cards.iter().find(|c| c.method == "bloomery").unwrap();
+    let unit = compile::read_game(&t.content).unwrap().unit_kg("stone").unwrap();
+    assert!(((e.inputs["stone"] - c.inputs["stone"]) * unit / 18.1 - 14.0).abs() < 1e-10);
+}
+
+#[test]
+fn only_fixed_recipes_may_renew_a_real_part_of_the_plant() {
+    assert!(with_trades(RENEWED).err().unwrap().contains("renewal needs fixed_inputs"));
+    let t = texts();
+    for bad in [
+        RENEWED.replace("clay = 14.0", "iron = 14.0"),
+        RENEWED.replace("clay = 14.0", "clay = -1.0"),
+        RENEWED.replace("clay = 14.0", "clay = 0.0"),
+        RENEWED.replace("clay = 14.0", "clay = nan"),
+        RENEWED.replace("clay = 14.0", "clay = 1e308"),
+        RENEWED.replace("clay =", "iron ="),
+    ] {
+        let h = format!("fixed_inputs = [\"bloomery\"]\n{}\n{bad}", t.hand);
+        let err = compile::compile(matter(), &t.content, &t.tasks, &h, &Arm::default(), &t.commit).err().unwrap();
+        assert!(err.contains("plant_bill") && err.contains("renewal"), "{err}");
     }
 }
 

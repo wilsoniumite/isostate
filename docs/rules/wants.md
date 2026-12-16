@@ -123,6 +123,49 @@ The two measures in the facts, `wants_food` for meals and
 setting. As before, the food floor is reckoned for at least
 one head in a town with a fraction of a person.
 
+### Eating before brewing
+
+Count a year with hunger when an established town gets less
+than 82% of its food floor in at least one month. Sum those
+years over the eight starts of each kind from 1901 to 2050.
+All four comparisons include rent and the limit on food
+orders. The last two columns refresh the building order.
+
+| World and start | All grain | Meals only | All grain, fresh order | Meals only, fresh order |
+|---|---:|---:|---:|---:|
+| Game, settled | 23 | 165 | 20 | 141 |
+| Game, landfall | 6 | 110 | 9 | 55 |
+| Matter, settled | 94 | 413 | 78 | 574 |
+| Matter, landfall | 46 | 118 | 37 | 190 |
+
+The meal order and the brewing order are filled in the same
+proportion. This can leave most of the grain in the kitchen
+earmarked for brewing when the family is short of food.
+In February 1964 on settled 7, Ivelstrand ordered 1.70 units
+of grain a head for meals and 216.53 to brew. Each person
+received 21.76 units. Only 0.17 went to food.
+
+In the 30-good world on this island with the ordinary building
+order, counting all grain gave two years with hunger. Counting
+only the meal on that same history gave 97. Allowing the change
+to affect population and trade gave 91. Most of the difference
+comes from the way we count the grain on the table.
+
+With `wants.enabled`, `wants.meals` and `wants.meals_first` all
+on, households may take grain they bought for brewing to make
+up the meal as far as the floor or the meal order, whichever
+is lower. Its cost moves from drink to food. No one can take
+another buyer's grain. The rule leaves purchased beer and
+grain sold to a brewer alone.
+
+This brought the count back to two years. Across all 97,680
+town-months of this comparison, purchases of grain, the price
+paid, population and the depth of any shortage agreed with
+the all-grain history. The use of the grain changed in 2,261
+town-months. The separate measure `share_table_grain` still
+counts the possible drink in all grain bought by households
+and landlords.
+
 ## The numbers
 
 | name | value | what |
