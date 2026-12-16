@@ -51,10 +51,70 @@ fn the_compile_gives_the_same_bytes_twice() {
 }
 
 const COKE: &str = include_str!("../data/trades/coke.toml");
+const FIREBRICK: &str = include_str!("../data/trades/firebrick.toml");
 
 fn with_trades(extra: &str) -> Result<compile::Written, String> {
     let t = texts();
     compile::compile(matter(), &t.content, &t.tasks, &format!("{}\n{extra}", t.hand), &Arm::default(), &t.commit)
+}
+
+#[test]
+fn a_furnace_can_buy_coke_and_its_lining_separately() {
+    let t = texts();
+    let both = format!("{COKE}\n{FIREBRICK}");
+    let control = compile::compile(matter(), &t.content, &t.tasks, &format!("fold_good = [\"firebrick\"]\n{}\n{both}", t.hand), &Arm::default(), &t.commit).unwrap();
+    let traded = with_trades(&both).unwrap();
+    let kiln = traded.cards.iter().find(|c| c.method == "firebrick_kiln").unwrap();
+    assert!(!kiln.inputs.contains_key("firebrick"));
+    assert!(kiln.inputs["clay"] > 0.0 && kiln.heat > 0.0);
+    let mut buyers = Vec::new();
+    let mut builders = Vec::new();
+    let close = |a: f64, b: f64| assert!((a - b).abs() < 1e-9, "{a} instead of {b}");
+    for (a, b) in control.cards.iter().zip(&traded.cards) {
+        assert_eq!(a.method, b.method);
+        assert_eq!(a.inputs.get("coke"), b.inputs.get("coke"));
+        if matches!(b.method.as_str(), "coke_furnace" | "hot_blast") {
+            assert!(b.inputs["coke"] > 0.0);
+        }
+        // A lining also goes into the plant of two trades. The plant
+        // bill used to charge only the clay and stone behind the brick.
+        if a.capital != b.capital {
+            builders.push(a.method.as_str());
+            let (before, after) = (a.capital.as_ref().unwrap(), b.capital.as_ref().unwrap());
+            let brick = after["firebrick"];
+            for g in before.keys().chain(kiln.acc.inputs.keys()) {
+                let used = |m: &std::collections::BTreeMap<String, f64>| m.get(g).copied().unwrap_or_default();
+                close(used(before), used(after) + brick * used(&kiln.acc.inputs));
+            }
+        }
+        let Some(&n) = b.acc.inputs.get("firebrick") else {
+            assert_eq!(a.acc.inputs, b.acc.inputs);
+            continue;
+        };
+        buyers.push(a.method.as_str());
+        close(n * kiln.per_unit, a.acc.folds["mat:fireclay_brick"].1);
+        assert!(!b.acc.folds.contains_key("mat:fireclay_brick"));
+        for g in a.acc.inputs.keys().chain(kiln.acc.inputs.keys()) {
+            let amount = |c: &compile::Card| c.acc.inputs.get(g).copied().unwrap_or_default();
+            close(amount(a), amount(b) + n * amount(kiln));
+        }
+        close(a.acc.heat, b.acc.heat + n * kiln.acc.heat);
+        for k in 0..5 {
+            close(a.acc.hours[k], b.acc.hours[k] + n * kiln.acc.hours[k]);
+        }
+    }
+    assert_eq!(buyers, ["charcoal_furnace", "coke_furnace", "crucible_steel", "bessemer", "hot_blast"]);
+    assert_eq!(builders, ["gasworks", "coke_oven"]);
+}
+
+#[test]
+fn a_comparison_must_only_name_new_goods_and_each_just_once() {
+    let t = texts();
+    for key in ["[\"coal\"]", "[\"coke\", \"coke\"]", "[\"coke\"]\nkeep_folded = true"] {
+        let hand = format!("fold_good = {key}\n{}\n{COKE}", t.hand);
+        let error = compile::compile(matter(), &t.content, &t.tasks, &hand, &Arm::default(), &t.commit).err().unwrap();
+        assert!(error.contains("fold_good"), "{error}");
+    }
 }
 
 #[test]

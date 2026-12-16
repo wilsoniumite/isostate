@@ -185,6 +185,9 @@ pub struct Hand {
     /// own bills as they were, with those processes still inside them.
     #[serde(default)]
     pub keep_folded: bool,
+    /// Keep just these goods inside their buyers in a comparison of several trades.
+    #[serde(default)]
+    pub fold_good: Vec<String>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -1447,11 +1450,18 @@ pub fn compile_with_opening(mx: &Matter, content: &str, tasks: &str, hand_text: 
     let opening = sales.map(toml::from_str::<Opening>).transpose().map_err(|e| format!("opening sales: {e}"))?;
     let stocks = opening.as_ref().map(|o| o.stocks(&game)).transpose()?;
     let (mut map, map_notes) = build_map(mx, &game, &hand)?;
-    if hand.keep_folded {
-        if trades.is_empty() {
-            return Err("keep_folded needs at least one new trade".into());
+    if hand.keep_folded && (trades.is_empty() || !hand.fold_good.is_empty()) {
+        return Err("keep_folded needs at least one new trade and no fold_good".into());
+    }
+    for (i, good) in hand.fold_good.iter().enumerate() {
+        if !trades.iter().any(|t| &t.good == good) || hand.fold_good[..i].contains(good) {
+            return Err(format!("fold_good: {good:?} must name one new trade, once"));
         }
-        map.of.retain(|_, (name, _)| !trades.iter().any(|t| t.good == *name));
+    }
+    if hand.keep_folded || !hand.fold_good.is_empty() {
+        map.of.retain(|_, (name, _)| {
+            if hand.keep_folded { !trades.iter().any(|t| t.good == *name) } else { !hand.fold_good.contains(name) }
+        });
     }
     let cache = std::cell::RefCell::new(BTreeMap::new());
     let ch = &hand.chosen;
@@ -1621,6 +1631,8 @@ pub fn compile_with_opening(mx: &Matter, content: &str, tasks: &str, hand_text: 
     }
     if hand.keep_folded {
         let _ = writeln!(ct, "# Comparison only. The extra trades are known but the buyers still do the work themselves.");
+    } else if !hand.fold_good.is_empty() {
+        let _ = writeln!(ct, "# Comparison only. The buyers still make these goods themselves: {}.", hand.fold_good.join(", "));
     }
     if let Some(o) = &opening {
         let _ = writeln!(ct, "# Opening stocks from this world's sales on both starts ({}). The core opens with twice stock0 per head.", o.fingerprint);
