@@ -55,8 +55,12 @@ been preventing.
 **The parts of a works** (`works.plant_parts`, off). Usually a delivery
 builds the share of the remaining capacity that it pays for at that
 month's prices. A forge can start on the value of its lumber alone,
-with all its iron still on order. This happened to the three bloomeries
-on landfall 4 in [the trial of two irons](../worlds/matter.md#where-the-first-bar-comes-from).
+with all its iron still on order. On landfall 4 in
+[the trial of two irons](../worlds/matter.md#where-the-first-bar-comes-from)
+the first bloomery gained capacity in January 1743 on lime and a trace
+of brick. The second started a year later on lumber and a trace of
+lime, the third in January 1745 on lumber alone. By the time they made
+the first bars in February, none had received either iron for its plant.
 
 Under the trial rule each part of a works must have its whole bill.
 Divide what is still to come of each material by what a unit of capacity
