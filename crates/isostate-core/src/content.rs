@@ -52,6 +52,8 @@ pub struct Content {
     pub shares_lean: Vec<f64>,
     /// (G, S): how much of each service one unit of each good provides.
     pub props: Mat,
+    /// For each need, the goods that serve it and how much, in goods order.
+    pub servers: Vec<Vec<(usize, f64)>>,
     pub heat: Vec<f64>,
     pub fuel_goods: Vec<usize>,
     pub NS: usize,
@@ -151,6 +153,15 @@ pub struct Content {
     pub opens_dear: Vec<bool>,
     /// The logit's width within each need; empty is `P.logit_theta` for all.
     pub theta: Vec<f64>,
+    /// WANTS (docs/rules/wants.md): each need's end, the quantity a head a
+    /// month at which one more unit is worth nothing (`[services] ends`);
+    /// infinite where the content gives none. Read only under `wants.ends`.
+    pub ends: Vec<f64>,
+    /// WANTS: the life of room in years (`[services.room] life`; nought where
+    /// the content says none), and the goods that put up room with the m² of
+    /// floor a unit puts up (`builds`). Read only under `wants.room`.
+    pub room_life: f64,
+    pub room_builds: Vec<(usize, f64)>,
     /// The family trade a method belongs to, by its name ("" where the content
     /// does not say, and the families' own list of the port's methods is used).
     pub method_group: Vec<String>,
@@ -527,6 +538,20 @@ pub(crate) struct RawServices {
     // tree
     pub(crate) theta: Option<Vec<f64>>,
     pub(crate) props: BTreeMap<String, BTreeMap<String, f64>>,
+    // wants (docs/rules/wants.md)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) ends: Option<BTreeMap<String, f64>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) room: Option<RawRoom>,
+}
+
+/// WANTS: room's table (`[services.room]`): its life in years and the m² of
+/// floor a unit of each good that builds puts up.
+#[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct RawRoom {
+    pub(crate) life: f64,
+    pub(crate) builds: BTreeMap<String, f64>,
 }
 
 #[derive(Clone, Deserialize, Serialize)]
@@ -696,6 +721,50 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
         }
     };
 
+    // wants (docs/rules/wants.md): each need's end, above its floor; and where
+    // any need has one, some need with no end keeps a share in every set
+    let mut ends = vec![f64::INFINITY; S];
+    if let Some(e) = &svc.ends {
+        for (name, &v) in e {
+            let Some(s) = sname.iter().position(|n| n == name) else {
+                return Err(format!("content: [services] ends names {name:?}, which is not a need"));
+            };
+            if !(v.is_finite() && v > svc.subsistence[s]) {
+                return Err(format!("content: the end of {name} ({v}) must be above its floor ({})", svc.subsistence[s]));
+            }
+            ends[s] = v;
+        }
+    }
+    if ends.iter().any(|e| e.is_finite()) {
+        let lord = svc.lord_shares.clone().unwrap_or_else(|| svc.shares.clone());
+        for (what, set) in [("shares", &svc.shares), ("shares_rich", &shares_rich), ("shares_lean", &shares_lean), ("lord_shares", &lord)] {
+            // Room takes shelter out of the flow budget. It cannot be the
+            // sole open need carrying a share when there are ends.
+            if !(0..S).any(|s| (svc.room.is_none() || sname[s] != "shelter") && !ends[s].is_finite() && set.get(s).is_some_and(|&v| v > 0.0)) {
+                return Err(format!("content: every need with a share in {what} has an end, so its money would have nowhere to go"));
+            }
+        }
+    }
+    let (room_life, room_builds) = match &svc.room {
+        None => (0.0, Vec::new()),
+        Some(r) => {
+            if !(r.life.is_finite() && r.life > 0.0) {
+                return Err(format!("content: [services.room] life must be above nought, not {}", r.life));
+            }
+            let mut b = Vec::new();
+            for (g, &m2) in &r.builds {
+                if !(m2.is_finite() && m2 > 0.0) {
+                    return Err(format!("content: [services.room] builds {g} at {m2} m2 a unit; it must be above nought"));
+                }
+                b.push((good(g)?, m2));
+            }
+            if b.is_empty() {
+                return Err("content: [services.room] names no good that builds room".to_string());
+            }
+            (r.life, b)
+        }
+    };
+
     let mut heat = vec![0.0; G];
     for (g, v) in &raw.heat {
         heat[good(g)?] = *v;
@@ -786,6 +855,7 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
         lord_shares: svc.lord_shares.clone().unwrap_or_else(|| svc.shares.clone()),
         shares_rich,
         shares_lean,
+        servers: (0..S).map(|s| (0..G).filter(|&g| props[(g, s)] > 0.0).map(|g| (g, props[(g, s)])).collect()).collect(),
         props,
         heat,
         fuel_goods,
@@ -833,6 +903,9 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
         stock_months: goods.iter().map(|g| g.stock_months).collect(),
         opens_dear: goods.iter().map(|g| g.opens_dear.unwrap_or(false)).collect(),
         theta: svc.theta.clone().unwrap_or_default(),
+        ends,
+        room_life,
+        room_builds,
         method_group: methods.iter().map(|d| d.group.clone().unwrap_or_default()).collect(),
         method_seed: methods.iter().map(|d| d.seed).collect(),
         tech_target: tech_list.iter().map(|(d, _)| d.target.unwrap_or(0)).collect(),

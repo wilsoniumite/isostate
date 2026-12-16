@@ -381,11 +381,6 @@ fn shares_of(acc: &Mat, C: &Content, T: usize, S: usize) -> Mat {
     out
 }
 
-/// For each need, the goods that serve it and how much (`props`).
-fn servers(C: &Content) -> Vec<Vec<(usize, f64)>> {
-    (0..C.S).map(|s| (0..C.G).filter(|&g| C.props[(g, s)] > 0.0).map(|g| (g, C.props[(g, s)])).collect()).collect()
-}
-
 /// A unit of a need at the prices `price(g)`, by the households' logit
 /// (`econ::service_mix_widths`, the same arithmetic): the share of the need on
 /// each of its goods is written into `share` beside each good's price a unit of
@@ -422,7 +417,7 @@ fn unit_of(serve: &[(usize, f64)], theta: f64, price: &dyn Fn(usize) -> f64, sv:
 /// (T, S): a unit of each need in each town at its prices `pbar`.
 fn town_units(C: &Content, P: &Params, pbar: &Mat) -> Mat {
     let widths = crate::tree::widths(C, P);
-    let serve = servers(C);
+    let serve = &C.servers;
     let (mut sv, mut sh) = (Vec::new(), Vec::new());
     let mut out = Mat::zeros(pbar.rows, C.S);
     for t in 0..pbar.rows {
@@ -468,11 +463,11 @@ fn reckoned(st: &State, cell: usize) -> bool {
 /// is not reckoned). The yearly field the switch keeps, without keeping it.
 pub fn reckon(st: &State, C: &Content, P: &Params) -> Vec<f64> {
     let widths = crate::tree::widths(C, P);
-    let serve = servers(C);
+    let serve = &C.servers;
     let (mut sv, mut sh) = (Vec::new(), Vec::new());
     // each town's log-sum of a need, kept for all its squares (`rise`)
     let mut town_lnz = vec![None; st.T_max * C.S];
-    (0..st.N).map(|cell| if reckoned(st, cell) { c_of(st, C, P, cell, &yields(st, C, cell), &widths, &serve, &mut sv, &mut sh, &mut town_lnz) } else { 0.0 }).collect()
+    (0..st.N).map(|cell| if reckoned(st, cell) { c_of(st, C, P, cell, &yields(st, C, cell), &widths, serve, &mut sv, &mut sh, &mut town_lnz) } else { 0.0 }).collect()
 }
 
 /// `c` on square `cell` as though it yielded the goods `y` (G) of itself: what
@@ -482,7 +477,7 @@ pub fn at(st: &State, C: &Content, P: &Params, cell: usize, y: &[bool]) -> f64 {
         return 0.0;
     }
     let (mut sv, mut sh) = (Vec::new(), Vec::new());
-    c_of(st, C, P, cell, y, &crate::tree::widths(C, P), &servers(C), &mut sv, &mut sh, &mut vec![None; st.T_max * C.S])
+    c_of(st, C, P, cell, y, &crate::tree::widths(C, P), &C.servers, &mut sv, &mut sh, &mut vec![None; st.T_max * C.S])
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -599,7 +594,7 @@ pub fn parts_away(st: &State, C: &Content, P: &Params, cell: usize, y: &[bool], 
         return (out, remix);
     }
     let widths = crate::tree::widths(C, P);
-    let serve = servers(C);
+    let serve = &C.servers;
     let t = st.catch[cell] as usize;
     let price = square_prices(st, C, P, cell, y, away);
     let town = |g: usize| st.far.prices[(t, g)];

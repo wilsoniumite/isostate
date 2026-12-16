@@ -290,6 +290,20 @@ fn town(sim: &Sim, t: usize) -> Result<(String, Vec<Group>), String> {
     }
     groups.push(g);
 
+    if let Some(&m2) = st.wants.room.get(t) {
+        let w = &st.wants;
+        let mut g = Group::new("Houses");
+        g.row("floor standing", format!("{} m²", whole(m2)));
+        g.row("floor on order", format!("{} m²", whole(w.order[t])));
+        g.row("monthly rent per m²", amount(w.rent[t]));
+        if sim.t > 0 {
+            g.row("room per household member last month", format!("{:.1} m²", w.taken[t]));
+            g.row("rent paid by households last month", whole(w.paid[t]));
+        }
+        g.row("held for orders and repairs", whole(w.purse[t]));
+        groups.push(g);
+    }
+
     if P.harvest.enabled && st.harvest_town_now.len() > t {
         let mut g = Group::new("This year's weather");
         g.row("the harvest on its farms", format!("{} of an average year", pct(st.harvest_town_now[t])));
@@ -602,6 +616,9 @@ fn island(sim: &Sim) -> (String, Vec<Group>) {
 
     let mut g = Group::new("Money");
     g.row("the region's money", whole(econ::money_total(st)));
+    if !st.wants.purse.is_empty() {
+        g.row("of which, held for building and repairs", whole(crate::wants::cash(st)));
+    }
     g.row(format!("issued since {}", sim.content.start_year), whole(st.issued));
     g.row(format!("at the start, {}", sim.content.start_year), whole(st.money_start));
     groups.push(g);

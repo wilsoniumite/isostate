@@ -1236,7 +1236,8 @@ away.
   highest wage the month allows leaves more hands wanted than the town has
   to spare, the wage stays there and every employer in the town is cut by
   the same share to the hands there are, and carries forward what it got.
-  [hands.md](hands.md), `hands.ration`.
+  [hands.md](hands.md), `hands.ration`. Separately, `hands.feasible_bids`
+  (off) limits each field's bid to work its town could supply.
 - **money**: the month's new money is reckoned on all the money there is
   when the month begins, at 0.0175 a year, so that it grows 1.764 per cent a
   year on every island, the rate today's islands had, where the port's count
@@ -1514,6 +1515,12 @@ hurdle, and the first year's shore inherits the berths its trade pays for. [port
   far as their stock of it lets them and the rest is thrown away where it was made, on works and land alike; and
   the price step reads what was offered. A card with one output keeps today's rule, so the game's content runs to
   the byte with it on. [joint.md](joint.md), `joint.enabled`.
+- **wants** (off, and off in the game; judged in the matter world first): needs with an end. Shelter leaves the
+  monthly budget: each town holds a stock of floor in m², let at a rent that clears it, wanted by the housing
+  literature's elasticities (income 0.7, price 0.5), and renewed, repaired and grown by the houses' owners out of
+  a purse of their own while rent pays for new room; only building work puts room up. Food gets an end, 1.7 a
+  head a month, inside the same linear expenditure system, which it is to the bit where no need has one.
+  [wants.md](wants.md), `wants.enabled` (with `wants.room` and `wants.ends` for the ablation pass).
 - **a stock sold down is not a shortage** (off, born asleep on 16 December 2026): the share of the shelves'
   draw that the merchants sold in place of the works their brake turned away counts, in the price's flow term,
   as come to market, so a market selling from a long stock no longer reads short and climbs to its ceiling
