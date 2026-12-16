@@ -240,6 +240,20 @@ fn order_queue_stays_in_its_market_and_buys_no_extra_parts_on_credit() {
     for g in 0..C.G {
         assert_eq!((0..6).map(|r| before[(r, g)]).sum::<f64>(), (0..6).map(|r| line.got[(r, g)]).sum::<f64>());
     }
+    // The same partial purchase at two different prices when only
+    // these two goods remain on order and the columns run iron first.
+    let narrow = |full: &Mat| {
+        let mut out = Mat::zeros(6, 2);
+        for r in 0..6 {
+            out[(r, 0)] = full[(r, y)];
+            out[(r, 1)] = full[(r, x)];
+        }
+        out
+    };
+    let mut short = ledger::Line::of_goods(vec![y, x], line.town.clone(), line.who.clone(), ledger::Fold::ByTown, narrow(&line.ask));
+    short.got = narrow(&before);
+    works::order_queue(&st, &C, &P, &mut short);
+    assert_eq!(short.got, narrow(&line.got));
     // At a site with a second plant on order too, transfer only
     // what the first one still needs. Its iron is already on site.
     C.m_cap[(a, x)] = 0.5;
@@ -329,10 +343,9 @@ fn whole_plant_is_a_starting_rule_and_a_size_separate_from_running_costs() {
 
 #[test]
 fn whole_plant_waits_for_the_first_set_even_if_more_is_ordered() {
-    let mut req = [0.0; 2];
     let bill = [3.0, 0.5];
-    works::first_instalment(12.0, 1.0 / 12.0, &bill, &[36.0, 0.1], &mut req);
-    assert_eq!(req, [3.0, 0.1]);
+    assert_eq!(works::first_instalment(12.0, 1.0 / 12.0, bill[0], 36.0), 3.0);
+    assert_eq!(works::first_instalment(12.0, 1.0 / 12.0, bill[1], 0.1), 0.1);
     assert_eq!(works::first_ready(12.0, 12.0, &bill, &[0.0, 1e-16]), 0.0);
     assert_eq!(works::first_ready(1.0, 1e20, &[1.0], &[1e20]), 0.0);
     assert_eq!(works::first_ready(12.0, 11.0, &bill, &[0.0, 0.0]), 0.0);
@@ -463,6 +476,7 @@ fn plant_parts_rounding_cannot_start_a_works_without_its_iron() {
 
 #[test]
 fn plant_parts_are_paid_on_receipt_and_abandoned_when_the_works_closes() {
+    let order = (ledger::Buyer::WorksOrders, ledger::Trade::Plant);
     let mut P = params::test_island();
     P.works.plant_parts = true;
     landfall::set_start(&mut P, "landfall").unwrap();
@@ -484,7 +498,10 @@ fn plant_parts_are_paid_on_receipt_and_abandoned_when_the_works_closes() {
     let mut off = P.clone();
     off.works.plant_parts = false;
     step_month(&mut usual, &C, &off);
-    step_month(&mut st, &C, &P);
+    let first = econ::month_ledger(&mut st, &C, &P);
+    let line = first.line(order).unwrap();
+    assert_eq!(line.goods.as_deref(), Some([stone, iron].as_slice()));
+    assert_eq!(line.who, [f]);
     let received = 12.0 - st.f_order[(f, stone)];
     assert!(received > 0.0);
     assert!((st.f_cash[f] - (100.0 - received * stone_price)).abs() < 1e-10);
@@ -497,7 +514,8 @@ fn plant_parts_are_paid_on_receipt_and_abandoned_when_the_works_closes() {
     // hold up the whole works. No extra grace at the six-year review.
     st.f_order[(f, stone)] = 0.0;
     st.inv[(t, iron)] = 0.0;
-    step_month(&mut st, &C, &P);
+    let next = econ::month_ledger(&mut st, &C, &P);
+    assert_eq!(next.line(order).unwrap().goods.as_deref(), Some([iron].as_slice()));
     assert_eq!((st.f_K[f], st.f_order_K[f], st.f_order[(f, iron)]), (0.0, 4.0, 4.0e-8));
     let (prices, wages) = (st.price.clone(), st.wage.clone());
     firms::review(&mut st, &C, &P, &mut streams.firms, 1756, &prices, &wages);

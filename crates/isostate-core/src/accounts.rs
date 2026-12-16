@@ -1141,9 +1141,9 @@ pub fn note_month(st: &mut State, C: &Content, P: &Params, m: &Month) {
     for l in [(Buyer::WorksOrders, Trade::Plant), (Buyer::WorksTasks, Trade::Plant)].into_iter().filter_map(|k| lg.line(k)) {
         for (r, (&f, &t)) in l.who.iter().zip(&l.town).enumerate() {
             let mut pay = 0.0;
-            for g in 0..G {
-                let got = l.got[(r, g)];
+            for (j, &got) in l.got.row(r).iter().enumerate() {
                 if got != 0.0 {
+                    let g = l.good(j);
                     a.goods[(t * G + g) * KG + G_BUILD] += got;
                     pay += got * p[(t, g)];
                 }

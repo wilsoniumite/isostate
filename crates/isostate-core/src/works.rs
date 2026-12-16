@@ -619,6 +619,9 @@ pub fn order_queue(st: &State, C: &Content, P: &Params, orders: &mut crate::ledg
     if !P.works.order_queue || !P.works.whole_plant {
         return;
     }
+    if orders.who.is_empty() {
+        return;
+    }
     let mut groups = std::collections::BTreeMap::<_, Vec<usize>>::new();
     for (r, &f) in orders.who.iter().enumerate() {
         let m = st.f_method[f];
@@ -626,6 +629,10 @@ pub fn order_queue(st: &State, C: &Content, P: &Params, orders: &mut crate::ledg
             groups.entry((orders.town[r], m)).or_default().push(r);
         }
     }
+    // The ledger leaves out goods no project still needs. Bills and
+    // prices use the original good number, deliveries use the column.
+    let good = |j| orders.goods.as_ref().map_or(j, |goods| goods[j]);
+    let n = orders.ask.cols;
     let got = &mut orders.got;
     for ((t, m), mut rows) in groups {
         if rows.len() < 2 {
@@ -652,26 +659,27 @@ pub fn order_queue(st: &State, C: &Content, P: &Params, orders: &mut crate::ledg
             ua.cmp(&ub).then(ca.total_cmp(&cb)).then(fb.cmp(&fa))
         });
         for (i, &r) in rows.iter().enumerate().take(rows.len() - 1) {
-            let mut spare = st.f_cash[orders.who[r]] - C.sum_goods(|g| got[(r, g)] * price[g]);
+            let paid = crate::util::sum_in_order(n, |j| got[(r, j)] * price[good(j)]);
+            let mut spare = st.f_cash[orders.who[r]] - paid;
             // Defer the last in line first. Share a limited purse
             // across the offered parts so column order gives no priority.
             for &later in rows[i + 1..].iter().rev() {
                 if spare <= 0.0 {
                     break;
                 }
-                let part = |got: &Mat, g| {
-                    let want = orders.ask[(r, g)].min(for_first(r, g));
-                    (want - got[(r, g)]).max(0.0).min(got[(later, g)])
+                let part = |got: &Mat, j| {
+                    let want = orders.ask[(r, j)].min(for_first(r, good(j)));
+                    (want - got[(r, j)]).max(0.0).min(got[(later, j)])
                 };
-                let extra = C.sum_goods(|g| part(got, g) * price[g]);
+                let extra = crate::util::sum_in_order(n, |j| part(got, j) * price[good(j)]);
                 if extra <= 0.0 {
                     continue;
                 }
                 let share = (spare / extra).min(1.0);
-                for g in 0..C.G {
-                    let moved = part(got, g) * share;
-                    got[(later, g)] -= moved;
-                    got[(r, g)] += moved;
+                for j in 0..n {
+                    let moved = part(got, j) * share;
+                    got[(later, j)] -= moved;
+                    got[(r, j)] += moved;
                 }
                 spare -= share * extra;
             }
@@ -683,10 +691,8 @@ pub fn order_queue(st: &State, C: &Content, P: &Params, orders: &mut crate::ledg
 /// monthly share of the original bill until it is in, capped by what
 /// is left. A share of the remainder alone would never finish, even
 /// with every material in stock, before the unbuilt works review.
-pub fn first_instalment(on_order: f64, share: f64, bill: &[f64], left: &[f64], ask: &mut [f64]) {
-    for ((a, &part), &due) in ask.iter_mut().zip(bill).zip(left) {
-        *a = (on_order * part * share).min(due);
-    }
+pub fn first_instalment(on_order: f64, share: f64, part: f64, due: f64) -> f64 {
+    (on_order * part * share).min(due)
 }
 
 /// The first plant can start when each part still due belongs to
