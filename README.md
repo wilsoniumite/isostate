@@ -20,7 +20,7 @@ Stella, whose game it is, puts it this way:
 
 **To play**, with no Rust and no repository: take the newest version from [the releases page](../../releases), for Windows, a Mac or Linux, unpack it and start the program. [docs/RELEASING.md](docs/RELEASING.md) says what each system needs, what it asks the first time, and where saved games are kept. [docs/WHATS-NEW.md](docs/WHATS-NEW.md) says what each version brought.
 
-**To build it**, you need a recent Rust toolchain (the workspace is edition 2024; everything here was built with Rust 1.97). On Linux you also need `pkg-config`, `libwayland-dev` and `libxkbcommon-dev`. Windows and macOS need nothing extra.
+**To build it**, use rustup. It selects the Rust version in [rust-toolchain.toml](rust-toolchain.toml) when you run Cargo in this checkout. On Linux you also need `pkg-config`, `libwayland-dev` and `libxkbcommon-dev`. Windows and macOS need nothing extra.
 
 ```bash
 cargo run -p isostate-viewer
@@ -283,7 +283,6 @@ What is wrong with it today:
 - A lake cut off from the sea is still drawn and used as fresh water.
 - Some lots by the towns of 1900 are left bare and pale.
 - There is no sound, and the political half of the game is not begun.
-- The golden hashes were taken on Windows with the MSVC toolchain. Another system's maths library may round a last digit the other way, and the tests have not been tried on one.
 
 [docs/BACKLOG.md](docs/BACKLOG.md) has the order of work, and [docs/backlog/found-along-the-way.md](docs/backlog/found-along-the-way.md) the long list these were drawn from. [PLAN.md](PLAN.md) says where it is all meant to go.
 
