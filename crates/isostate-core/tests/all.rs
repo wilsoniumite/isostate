@@ -64,6 +64,7 @@ mod families;
 mod far_cost;
 mod faults;
 mod gauges;
+mod goods_groups;
 mod ground;
 mod hands;
 mod hands_by_age;

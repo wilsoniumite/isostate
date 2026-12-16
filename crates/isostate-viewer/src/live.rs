@@ -26,7 +26,7 @@ use isostate_core::save::{Done, Game, Order, Outcome};
 use isostate_core::{self as iso, FamilyReport, LiveCursor, LiveMonth, LiveStatic, LiveYear, Prospect, SiteOption};
 
 use crate::family::FamilyView;
-use crate::replay::{self, Firm, Good, GoodKind, Header, Meta, Method, Replay, Town};
+use crate::replay::{self, Firm, Good, Header, Meta, Method, Replay, Town};
 use crate::saves::{self, Saver};
 
 /// The player's family is always the first.
@@ -255,6 +255,8 @@ pub struct YearEnd {
     pub standing: Standing,
     /// what the ground holds and what each town made in the year (`holds_year`)
     pub holds: replay::HoldsYear,
+    /// the year's figures by good, goods group and section (`goods_year`)
+    pub goods: Option<iso::goods_groups::Year>,
     /// the universities as they stand (`universities`)
     pub unis: Vec<replay::UniRecord>,
 }
@@ -267,6 +269,7 @@ impl YearEnd {
         apply_year(r, &self.year);
         let (ny, n, ng) = (r.ny, r.n, r.header.goods.len());
         r.holds.take_year(self.year.index, ny, n, ng, &self.holds);
+        r.goods.take_year(self.year.index, ny, self.goods.as_ref());
         let filled = r.filled;
         replay::stand_universities(r, &self.unis, filled);
     }
@@ -700,27 +703,6 @@ fn take_place(o: &Opening, seed: u64, families: usize) -> Result<(Option<Saver>,
     }
 }
 
-/// What kind each good is, as the content has it, for the three heads the
-/// Markets panel lists the goods under. From the land: the good of a land
-/// sector (grain, coal). For the household: made in a works, worth to a
-/// household a full unit or more of some need (the content rates a makeshift
-/// below one: iron for an implement, raw stone for shelter), and the plant of
-/// no works (which leaves tools, steel and machinery with the works). For the
-/// works: every other good.
-pub fn good_kinds(c: &iso::content::Content) -> Vec<GoodKind> {
-    (0..c.G)
-        .map(|g| {
-            if c.sector_good.contains(&g) {
-                GoodKind::Land
-            } else if (0..c.S).any(|s| c.props[(g, s)] >= 1.0) && !(0..c.M).any(|m| c.m_cap[(m, g)] > 0.0) {
-                GoodKind::Household
-            } else {
-                GoodKind::Works
-            }
-        })
-        .collect()
-}
-
 /// The goods each family trade yields, by `Group::index`: what the works of
 /// its methods make and what the land sectors it runs give, in the content's
 /// order. A trade's name alone no longer says it: brewing is with the
@@ -865,10 +847,7 @@ impl Board {
         let stat = iso::live_static(&sim.st, &sim.content);
         let method_group: Vec<Option<Group>> = stat.methods.iter().map(|m| m.group).collect();
         // what the content says of its goods and its trades, for the Markets panel and the decisions
-        let mut r = shell(&stat, &sim.content, sim.params.seed);
-        for (g, kind) in r.header.goods.iter_mut().zip(good_kinds(&sim.content)) {
-            g.kind = Some(kind);
-        }
+        let r = shell(&stat, &sim.content, sim.params.seed);
         Board { cursor: LiveCursor::new(&sim.content), r, view: FamilyView { method_group, trade_goods: trade_goods(&sim.content), ..default() }, learnt: Default::default() }
     }
 
@@ -882,6 +861,7 @@ impl Board {
         apply_year(&mut self.r, &y);
         let (ny, n, ng) = (self.r.ny, self.r.n, self.r.header.goods.len());
         self.r.holds.take_year(y.index, ny, n, ng, &holds_year(sim));
+        self.r.goods.take_year(y.index, ny, goods_year(sim).as_ref());
         let filled = self.r.filled;
         replay::stand_universities(&mut self.r, &universities(sim), filled);
         crate::game::year_families(&mut self.view, &y.families, y.year as i32);
@@ -1595,6 +1575,7 @@ fn run_thread(mut game: Game, mut cursor: LiveCursor, mut learnt: iso::inspect::
                                 learnt.year_end(s);
                                 let year = iso::live_year(&mut cursor, &s.st, &s.content, &s.params, &s.events);
                                 let holds = holds_year(s);
+                                let goods = goods_year(s);
                                 let unis = universities(s);
                                 let news = game.sim.events.len();
                                 let done = game.turn();
@@ -1611,7 +1592,7 @@ fn run_thread(mut game: Game, mut cursor: LiveCursor, mut learnt: iso::inspect::
                                     })
                                     .collect();
                                 let family = if done.is_empty() { None } else { family_now(&game) };
-                                Msg::Year(Box::new(YearEnd { year, prospects: all_prospects(s), carried, family, standing: standing(&game, &begun, back.as_ref()), holds, unis }))
+                                Msg::Year(Box::new(YearEnd { year, prospects: all_prospects(s), carried, family, standing: standing(&game, &begun, back.as_ref()), holds, goods, unis }))
                             }
                         }
                         Err(e) => Msg::Failed(e),
@@ -1792,7 +1773,7 @@ fn shell(stat: &LiveStatic, content: &iso::content::Content, seed: u64) -> Repla
         meta: Meta { label: "a new game".into(), lite: false, seed, w, h, start_year: stat.start_year as i32, n_years: ny, town_bytes: 0 },
         // (each good's bulk and price and each method's process are the run's own content's:
         // the works' site planner lays a works out from them; each good's kind is set by the caller)
-        goods: stat.goods.iter().enumerate().map(|(g, good)| Good { name: good.name.clone(), label: good.label.clone(), kind: None, weight: Some(good.weight as f32), price: content.base_price.get(g).map(|p| *p as f32), begins: crate::replay::Begins::of(content, g) }).collect(),
+        goods: stat.goods.iter().enumerate().map(|(g, good)| Good { name: good.name.clone(), label: good.label.clone(), weight: Some(good.weight as f32), price: content.base_price.get(g).map(|p| *p as f32), begins: crate::replay::Begins::of(content, g) }).collect(),
         methods: stat
             .methods
             .iter()
@@ -1822,8 +1803,15 @@ fn shell(stat: &LiveStatic, content: &iso::content::Content, seed: u64) -> Repla
         // (ports: each year brings them, `take_year`)
         ports: Vec::new(),
         techs: stat.techs.iter().map(|t| replay::TechName { name: t.name.clone() }).collect(),
+        // (the goods' key is the content's own, below)
+        goods_sections: Vec::new(),
+        goods_groups: Vec::new(),
     };
     let series_len = ny * 12;
+    let goods = {
+        let (sections, groups) = iso::goods_groups::Key::of(content).lines(&content.good_name);
+        crate::goods_list::Book::of_goods(&header.goods, &sections, &groups, ny)
+    };
     Replay {
         header,
         w,
@@ -1890,7 +1878,22 @@ fn shell(stat: &LiveStatic, content: &iso::content::Content, seed: u64) -> Repla
         },
         // traffic: what each link carried, by the year (`apply_year`)
         traffic: Default::default(),
+        // the goods by group; their figures by the year (`goods_year`)
+        goods,
     }
+}
+
+/// The year the simulation has just closed, by good, goods group and section
+/// (the core's goods_groups.rs), for the Markets panel: read off its books on
+/// the game's thread, as a recording's are read when it loads; None while it
+/// keeps no books. It only reads (`goods_list.rs` says what it costs).
+pub fn goods_year(sim: &iso::Sim) -> Option<iso::goods_groups::Year> {
+    let (st, c) = (&sim.st, &sim.content);
+    if !st.acct.on || st.acct.hist.n == 0 {
+        return None;
+    }
+    let key = iso::goods_groups::Key::of(c);
+    iso::goods_groups::year_of_books(&key, c, &st.acct.hist, st.acct.hist.n - 1)
 }
 
 /// What the ground holds and what each town made in the year the simulation

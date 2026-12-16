@@ -2621,17 +2621,10 @@ mod tests {
         assert_eq!(none, ["services", "care"]);
         assert!(owners.iter().all(|&n| n <= 1), "a good under two trades: {owners:?}");
         // and the line a decision shows is the content's labels, in the content's order
-        let all: Vec<crate::replay::Good> = (0..c.G).map(|g| crate::replay::Good { name: c.good_name[g].clone(), label: c.good_label[g].clone(), kind: None, weight: None, price: None, begins: crate::replay::Begins::of(&c, g) }).collect();
+        let all: Vec<crate::replay::Good> = (0..c.G).map(|g| crate::replay::Good { name: c.good_name[g].clone(), label: c.good_label[g].clone(), weight: None, price: None, begins: crate::replay::Begins::of(&c, g) }).collect();
         let fam = FamilyView { trade_goods: goods.clone(), ..default() };
         assert_eq!(goods_of_trade(&fam, &all, Group::CoalMining).as_deref(), Some("Iron ore \u{00b7} Coal \u{00b7} Charcoal \u{00b7} Town gas \u{00b7} Soap and chemicals \u{00b7} Electricity \u{00b7} Oil \u{00b7} Fertiliser"));
         // a recorded run, which does not say what each trade makes, shows no line
         assert_eq!(goods_of_trade(&FamilyView::default(), &all, Group::CoalMining), None);
-        // the Markets panel's three heads, where the content leaves no doubt (charcoal it does: see live::good_kinds)
-        use crate::replay::GoodKind::*;
-        let kinds = crate::live::good_kinds(&c);
-        let kind = |name: &str| kinds[c.good_index[name]];
-        assert_eq!([kind("grain"), kind("coal"), kind("stone")], [Land; 3]);
-        assert_eq!([kind("iron"), kind("tools"), kind("machinery"), kind("bricks")], [Works; 4]);
-        assert_eq!([kind("beer"), kind("cloth"), kind("gas")], [Household; 3]);
     }
 }

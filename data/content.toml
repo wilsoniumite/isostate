@@ -141,6 +141,182 @@ goods = [
 # electricity does, and begins with its method (`begins`), so that it moves nothing before the island finds
 # it. Its weight is small: people come to a hospital, the hospital is not carried to them.
 
+# ====================================================================================================
+# Goods groups (docs/designs/goods-ui.md): every good in one goods group, by what it is (its material or
+# its kind, never who makes or buys it), and every group in one of the sections. No rule of the game reads
+# them: the Markets panel lists the goods by them, and the core's reader of the books (goods_groups.rs)
+# sums its figures by them. They are read with stage 0 and kept by every stage laid over it, as the news's
+# groups are, and the record's header carries them as the run's content has them.
+#   [[goods_section]]  name, label, hue: the colour of its leading good, from which its groups are shaded.
+#   [[goods_group]]    name, label, section, and members: goods by name, in the order the list shows them.
+# A member the content does not have is skipped, and a group left with none is dropped. A good no group
+# names goes into a group of its own under "Other goods". Labels are one to three words, in sentence case.
+# ====================================================================================================
+[[goods_section]]
+name = "farm"
+label = "Farm goods"
+hue = "#d6b85a"
+
+[[goods_section]]
+name = "wood_paper"
+label = "Wood and paper"
+hue = "#7a5a32"
+
+[[goods_section]]
+name = "textiles"
+label = "Textiles"
+hue = "#a8476b"
+
+[[goods_section]]
+name = "stone_clay"
+label = "Stone and clay"
+hue = "#a4492f"
+
+[[goods_section]]
+name = "metals"
+label = "Metals"
+hue = "#5b6670"
+
+[[goods_section]]
+name = "fuel_power"
+label = "Fuel and power"
+hue = "#2e2b28"
+
+[[goods_section]]
+name = "chemicals"
+label = "Chemicals"
+hue = "#c9c23a"
+
+[[goods_section]]
+name = "made_goods"
+label = "Made goods"
+hue = "#2f4b3c"
+
+[[goods_section]]
+name = "services"
+label = "Services"
+hue = "#8a6fa8"
+
+[[goods_group]]
+name = "grain"
+label = "Grain"
+section = "farm"
+members = ["grain"]
+
+[[goods_group]]
+name = "beer"
+label = "Beer"
+section = "farm"
+members = ["beer"]
+
+[[goods_group]]
+name = "wood"
+label = "Wood"
+section = "wood_paper"
+members = ["timber", "lumber"]
+
+[[goods_group]]
+name = "paper"
+label = "Paper"
+section = "wood_paper"
+members = ["paper"]
+
+[[goods_group]]
+name = "wool_cloth"
+label = "Wool and cloth"
+section = "textiles"
+members = ["wool", "cloth"]
+
+[[goods_group]]
+name = "stone_lime"
+label = "Stone and lime"
+section = "stone_clay"
+members = ["stone", "lime"]
+
+[[goods_group]]
+name = "clay_wares"
+label = "Clay wares"
+section = "stone_clay"
+members = ["clay", "bricks", "pottery"]
+
+[[goods_group]]
+name = "glass"
+label = "Glass"
+section = "stone_clay"
+members = ["glass"]
+
+[[goods_group]]
+name = "iron_steel"
+label = "Iron and steel"
+section = "metals"
+members = ["iron_ore", "iron", "steel", "rails"]
+
+[[goods_group]]
+name = "coal_charcoal"
+label = "Coal and charcoal"
+section = "fuel_power"
+members = ["coal", "charcoal"]
+
+[[goods_group]]
+name = "gas_oil"
+label = "Gas and oil"
+section = "fuel_power"
+members = ["gas", "oil"]
+
+[[goods_group]]
+name = "electricity"
+label = "Electricity"
+section = "fuel_power"
+members = ["electricity"]
+
+[[goods_group]]
+name = "soap_chemicals"
+label = "Soap and chemicals"
+section = "chemicals"
+members = ["chemicals"]
+
+[[goods_group]]
+name = "fertiliser"
+label = "Fertiliser"
+section = "chemicals"
+members = ["fertiliser"]
+
+[[goods_group]]
+name = "tools"
+label = "Tools"
+section = "made_goods"
+members = ["tools"]
+
+[[goods_group]]
+name = "machinery"
+label = "Machinery"
+section = "made_goods"
+members = ["machinery"]
+
+[[goods_group]]
+name = "electrical_goods"
+label = "Electrical goods"
+section = "made_goods"
+members = ["electricals"]
+
+[[goods_group]]
+name = "building_work"
+label = "Building work"
+section = "services"
+members = ["building"]
+
+[[goods_group]]
+name = "shops_offices"
+label = "Shops and offices"
+section = "services"
+members = ["services"]
+
+[[goods_group]]
+name = "care"
+label = "Care"
+section = "services"
+members = ["care"]
+
 # Households buy *services*. Any good with a property for a service can supply
 # it, so iron can be used as a (bad) tool and wool spun at home is (bad) cloth.
 # Services are bought from the cheapest suppliers via a logit mix.
