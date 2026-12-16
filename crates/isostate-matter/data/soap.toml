@@ -1,0 +1,62 @@
+# A small, fire-heated pan and hand cutting. Only the opt-in menu in
+# src/soap.rs reads this file. The settled bar is weighed with its water.
+# The large steam kettle sets proportions. Scaling down and firing the
+# smaller pan under brickwork are estimates, as is its annual use.
+
+[[source]]
+id = "simmons-1908"
+cite = "W. H. Simmons and H. A. Appleton, The Handbook of Soap Manufacture, London, 1908"
+address = "https://www.gutenberg.org/files/21724/21724-h/21724-h.htm#Page_55"
+read = "pp. 6, 54–56. Tallow's stearin, caustic soda, soap and glycerol. The settled layer assays 62–63 per cent fatty acids. Settling alone takes four to six days."
+
+[[source]]
+id = "gathmann-1899"
+cite = "Henry Gathmann, American Soaps, New York, 1899"
+address = "https://upload.wikimedia.org/wikipedia/commons/7/76/American_soaps._A_complete_treatise_on_the_manufacture_of_soap%2C_with_special_reference_to_American_conditions_and_practice_%28IA_americansoapscom00gath%29.pdf"
+read = "pp. 97–98, 101–104, 251–254. Lye plant, fire and steam, pan sizes, Meltzer's kettle at Evansville, yield and frame dimensions. The rule of thumb is 150 lb of unfilled soap from 100 lb of tallow."
+
+[[source]]
+id = "labour-1898"
+cite = "US Commissioner of Labor, Thirteenth Annual Report, Hand and Machine Labor, 1898, vol. I"
+address = "https://fraser.stlouisfed.org/files/docs/publications/dol/ar_laborcomm/ar_laborcomm_1898_vol1.pdf#page=381"
+read = "Unit 588, pp. 70–71 and 383. For 25,000 lb of laundry soap the 1839 comparison has 288 hours melting, mixing and framing plus 144 wire cutting. The 1897 comparison including pressing has 21 hours 37½ minutes. These are operation totals, independent of the money wages and the number of people."
+
+[[bill]]
+key = "heavy chemicals:soap pan"
+kind = "heavy chemicals"
+refine = { class = "chemistry", name = "boil tallow with causticised soda and cut into bars" }
+unit = "kg of settled hard soap"
+works = "one small iron soap pan and its fireplace, three wooden frames"
+left_out = "the shed, small lye vessels, flues, ties, fittings and wire cutter"
+capacity = { value = 54431.0844, says = "kettles start at a few thousand pounds of finished soap", src = "gathmann-1899", page = "pp. 101–102", factor = "3,000 lb at 0.45359237 kg/lb, 40 charges a year", est = "estimated, because neither the smallest size nor a full cycle is given. Allow nine days with four to six settling (Simmons and Appleton, pp. 54–56)." }
+least = { value = 54431.0844, est = "estimated, because the small works is taken to run one such pan" }
+life = { value = 20.0, est = "estimated, because neither book gives the life of a pan at a fire" }
+
+[[bill.line]]
+good = "mat:wrought_iron"
+amount = 345.5
+says = "60,000 lb of settled soap. Iron pan 15 ft deep, 10 ft across the bottom and 15 at the rim. Quarter-inch bottom and lower four feet of wall, three-sixteenths above."
+src = "gathmann-1899"
+page = "p. 102, fig. 15"
+factor = "Conical frustum with flat base, (7.30 + 12.62) m2 at 6.35 mm and 42.85 m2 at 4.7625 mm. 0.3306 m3 at 7,700 kg/m3, times (3,000/60,000)^(2/3)."
+est = "estimated, because the smaller pan's proportions and plate gauges are taken from the steam kettle. Ignore seams and the dish."
+
+[[bill.line]]
+good = "mat:brick"
+amount = 1715.0
+factor = "Brick ring of bore 10 ft × (3,000/60,000)^(1/3), thickness 225 mm, height 900 mm, at 2,000 kg/m3."
+est = "estimated, because a fire-heated pan needs a seat and no fireplace dimensions are given"
+
+[[bill.line]]
+good = "mat:softwood"
+amount = 104.3
+says = "frames 48 by 42 by 15 inches, about 1,075 lb soap each"
+src = "gathmann-1899"
+page = "pp. 253–254"
+factor = "Three frames for 3,000 lb. Three times (48 × 42 + 2 × (48 + 42) × 15) cubic inches at 450 kg/m3."
+est = "estimated, because the open frames are taken to have one-inch bottoms and sides of softwood"
+
+[[bill.hours]]
+hours = 35.45
+factor = "1.715 tonnes of brick at 18.75 h/t and 0.1043 tonnes of wood at 31.6 h/t, as in the brickworks bill in plant.toml."
+est = "estimated, because no erection time is given. Excludes shaping and fitting the iron."
