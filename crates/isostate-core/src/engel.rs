@@ -75,16 +75,20 @@ pub struct EngelParams {
     pub lean_from: i64,
     /// Years from `lean_from` until the richer set is the leaned one.
     pub lean_years: i64,
+    /// Preview only. Five budgets, prepared meals and food kept at home.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub preview_meals: bool,
 }
 
 impl crate::params::Rule for EngelParams {
     const SWITCH: Option<&'static str> = Some("enabled");
+    const AT_START: crate::params::AtStart = crate::params::AtStart::These(&["preview_meals"]);
 }
 
 impl Default for EngelParams {
     /// Off: what the port runs with.
     fn default() -> EngelParams {
-        EngelParams { enabled: false, y_ref: 2.0, strength: 3.0, lean: false, lean_from: 1900, lean_years: 70 }
+        EngelParams { enabled: false, y_ref: 2.0, strength: 3.0, lean: false, lean_from: 1900, lean_years: 70, preview_meals: false }
     }
 }
 
@@ -236,11 +240,11 @@ pub fn fisher(p0: &[f64], q0: &[f64], p1: &[f64], q1: &[f64]) -> f64 {
     }
 }
 
-/// What the mechanism keeps between months (`st.engel`). All of it but
-/// `year_now` is the observer's: the simulation never reads it. Empty while the
-/// mechanism is off, but for `year_now`.
+/// What the mechanism keeps between months. Only the year and the
+/// preview's food stocks feed back into the simulation.
 #[derive(Clone, Debug, Default)]
 pub struct EngelState {
+    pub meals: crate::preview_meals::Meals,
     /// The year whose months are running, kept by `sim::end_year` whatever the
     /// switches (so that the lean thrown on in a running island knows the date):
     /// the lean reads it.

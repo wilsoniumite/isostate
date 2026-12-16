@@ -20,6 +20,44 @@ fn curve(strength: f64) -> EngelParams {
     EngelParams { strength, ..EngelParams::game() }
 }
 
+#[test]
+fn preview_meals_open_after_warmup_and_account_for_the_food_brought_home() {
+    let mut off = isostate_core::params::test_island();
+    off.end_year = Some(1750);
+    assert!(!off.engel.preview_meals);
+    assert!(serde_json::to_value(&off).unwrap()["engel"].get("preview_meals").is_none());
+    let on = isostate_core::sweep::set_field(&off, "engel.preview_meals", &serde_json::json!(true)).unwrap();
+    assert!(on.engel.preview_meals);
+    let old = sim::start(&off, default_content());
+    let mut s = sim::start(&on, default_content());
+    assert!(old.st.engel.meals.pantry.is_empty());
+    assert_eq!(s.st.inv, old.st.inv);
+    assert_eq!(s.st.hh_cash, old.st.hh_cash);
+    let mut stock = 0.;
+    for month in 0..12 {
+        sim::run_month(&mut s, month).unwrap();
+        let m = &s.st.engel.meals.month;
+        let eat = m.eaten.iter().sum::<f64>();
+        assert_eq!(stock, m.opening);
+        assert!((m.opening + m.delivered - eat - m.prepared - m.lost - m.closing).abs() < 1e-8 * (1. + m.delivered));
+        assert!(m.delivered <= m.ordered + 1e-7);
+        assert!((s.st.pop.iter().zip(&s.st.food_ratio).map(|(n, f)| n.max(1.) * f).sum::<f64>() - eat).abs() < 1e-7);
+        stock = m.closing;
+    }
+}
+
+#[test]
+fn preview_meals_do_not_redistribute_the_same_drink_order_twice() {
+    let mut p = default_params();
+    p.engel.preview_meals = true;
+    p.wants.enabled = true;
+    p.wants.ends = false;
+    assert!(p.check().is_ok());
+    p.wants.meals = true;
+    p.wants.meals_first = true;
+    assert!(p.check().unwrap_err().contains("preview_meals"));
+}
+
 /// One town's prices: the content's base prices, each good scaled by `scale`.
 fn prices(C: &Content, scale: impl Fn(usize) -> f64) -> Mat {
     Mat::from_vec(1, C.G, (0..C.G).map(|g| C.base_price[g] * scale(g)).collect())

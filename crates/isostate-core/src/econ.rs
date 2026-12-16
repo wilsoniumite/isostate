@@ -628,7 +628,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     // engel: past a reference income the households' marginal shares lean toward
     // a richer set (docs/rules/engel.md); landlords, below, keep their own. After
     // 1900 the richer set itself may lean toward comfort (engel's lean)
-    let (q_hh, subcost) = if P.engel.enabled {
+    let choose = |hpc: &[f64]| if P.engel.enabled {
         let rich = engel::rich_now(C, &P.engel, st.engel.year_now);
         // care (docs/rules/care.md): each town's richer set gives care room by
         // its want, once the town knows of care (None, and the set as it is, before)
@@ -651,6 +651,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     } else {
         crate::wants::choose_with_drink(hpc, &unit, gamma, beta, crate::wants::Rich::Off, &P.engel, ends, drink.as_ref())
     };
+    let (q_hh, subcost, meal_orders) = st.engel.meals.orders(&st.pop, hpc, &unit, C.subsistence[0], choose);
     let subcost = if room_rent.is_some() { full_sub } else { subcost };
     // the far cost (docs/rules/far-cost.md): the month's spending by need, each town's (nothing while off)
     crate::far::note_month(st, P, &q_hh, &unit);
@@ -2161,7 +2162,9 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         }
     }
     // service 4 is implements, service 0 is food (as hard-coded in Python)
-    st.food_ratio = if let Some(m) = &meals {
+    st.food_ratio = if !meal_orders.is_empty() {
+        st.engel.meals.receive(C, &st.pop, &meal_orders, &share, &ledger.fill, &decay)
+    } else if let Some(m) = &meals {
         (0..T).map(|t| m.eaten[t] / st.pop[t].max(1.0) / C.subsistence[0]).collect()
     } else if P.wants.enabled && P.wants.meals {
         // Grain bought to brew is already spoken for. Keep serv_deliv
