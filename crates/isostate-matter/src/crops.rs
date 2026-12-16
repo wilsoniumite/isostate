@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 
 pub mod service;
 pub mod staple;
+pub mod trial;
 
 pub const NAMES: &str = include_str!("../data/crops.toml");
 pub const WHEAT: &str = "nat:grain";
