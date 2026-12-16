@@ -69,7 +69,7 @@ Each builder writes `.claude/night/reports/go/<slug>/build.md`, and its brief is
 
 **The gate.** When I wrote this, seven landings were queued ahead of this page. A landing took 40 to 60 minutes on the loaded machine, and the gate lands one at a time.
 
-**A gate change in progress.** An agent was adding a "viewer path" to `land.sh`. On it, a branch that touches only the viewer, the planet view and the files only they read skips the core's tests and the sweeps. The agent edits a copy, tests it with DRY=1, and swaps it in by `mv`. It may or may not have finished; `land.sh.bak-viewer-path` is the old one.
+**A gate change in progress.** An agent was adding a "viewer path" to `land.sh`. On it, a branch that touches only the viewer, the planet view and the files only they read skips the core's tests and the sweeps. The agent edits a copy, tests it with DRY=1, and swaps it in by `mv`. It finished on 16 December: a DRY run of the interface handoff took about 30 minutes under the lock, against 50 to 60 for a full landing, and a branch touching the core was refused. The path allows `crates/isostate-viewer/`, `crates/isostate-planet/` (but not their `Cargo.toml`), `data/words.toml`, `tools/release.py`, `docs/RELEASING.md`, and the pages the docs fast path allows. It is proved after each merge by a walk of Cargo.lock from isostate-core and by greps for readers. Its header section is THE VIEWER PATH; `land.sh.bak-viewer-path` is the old script. A next step not taken: isostate-gen could join the path on the same proof.
 
 **Old branches.** Most other `night/*` branches are landed or abandoned. `git branch --merged origin/main` tells you which are landed. Do not delete the unmerged ones without reading them.
 
