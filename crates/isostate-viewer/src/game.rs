@@ -2344,7 +2344,13 @@ fn new_game_clicks(
         return;
     }
     // (this copy holds the place the game is kept in until it has closed: the new one is told to wait for it)
-    let started = std::env::current_exe().and_then(|exe| std::process::Command::new(exe).args(args).env("ISOSTATE_RESTARTED", "1").spawn());
+    let started = std::env::current_exe().and_then(|exe| {
+        let mut c = std::process::Command::new(exe);
+        c.args(args).env("ISOSTATE_RESTARTED", "1");
+        // (the sitting's log goes on in it: diagnostics.rs)
+        crate::diagnostics::hand_on(&mut c);
+        c.spawn()
+    });
     match started {
         Ok(_) => {
             eprintln!("starting again on a new {}", if sandbox.is_some() { "session" } else { "game" });

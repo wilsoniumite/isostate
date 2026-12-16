@@ -303,11 +303,13 @@ What is kept, in a small text file a note:
 - when it was kept, in Greenwich time, and which note of the day it is;
 - the planet and its rules (`Planet 7 with 6 families, under the game's rules`), the kind of game and where it is kept (the session, the autosave, a file named with `--save`, or the recorded run's file);
 - how the island was made (`settings: from landfall, no settlers, rain=600,lakes=0, played to 1950`), read from the saved game it goes on with or from the new game's command line (Lexi, 2 December 2026);
-- the date on the clock as the bar shows it, and the year the map is of;
+- the date on the clock as the bar shows it, the year the map is of, and the clock's speed ("running at Brisk", or "stopped");
+- the season drawn (0 midwinter, 0.5 midsummer, and its name) and what set it: the clock's date, the help card's slider, or the showcase's card (Lexi, 16 December 2026);
 - where the camera stood: the point it looks at in map cells, its turn and tilt in degrees and how far back it stands;
-- the town, works or square chosen, the side panel open (the Markets panel with its half and the good open), the map view (`price:coal`, `deposits:clay`), and the town whose Making panel is open;
+- the town, works or square chosen, what lay under the pointer, said the same way, what the view was following (a train, an animal, a boat or a cart), the side panel open (the Markets panel with its half and the good open), the map view (`price:coal`, `deposits:clay`), and the town whose Making panel is open;
+- the window: its size, full screen or not, the miniature focus on or off, and the frames' cap; how the frames of the last ten seconds came (how many, the median and the longest, from the sitting's log; see "The log of a sitting"); and the log's file, so that a note and the log of the sitting it was typed in can be read together;
 - the build's commit (`build.rs` asks git for it; "with changes not committed" if the viewer was built from a changed checkout);
-- the picture's name, and two lines to stand there again: the options for the start (`--at 89.400,60.200 --yaw 20.00 --pitch 44.00 --dist 8.000 --overlay rent`) and a `--view` for a picture of it without a window;
+- the picture's name, and two lines to stand there again: the options for the start (`--season 0.312 --at 89.400,60.200 --yaw 20.00 --pitch 44.00 --dist 8.000 --overlay rent`, with `--no-tilt` where the miniature focus was off), which hold the season drawn, and a `--view` for a picture of it without a window, in the same season;
 - at the showcase island, which it says in place of an island and a game (Lexi's notes of 5 December 2026 said a recorded run of island 1, which the showcase is made as), the thing clicked at the fair by its label, and both lines open the showcase in the season it showed (`--showcase --season 0.550 --at ...`; `--showcase --view NAME.png,1880,...,0.550`);
 - in a game, a third: the command that makes the same island anew and opens it at the note's year with the camera where it stood (`--new --sandbox --seed 39 --families 4 --landfall --settlers off --island rain=600,lakes=0 --to 1950 --advance 41 --year 1790 --at ...`), so a note about the land, the water or the towns is seen on its island without the saved game. What was chosen or done by hand in the game is not in it: only the saved game holds that.
 
@@ -545,6 +547,22 @@ cargo run -p isostate-viewer --release -- --new --measure
 The first goes round the showcase: the land of biomes, the real places with their flowers out (Pittsburgh in May, Doñana in April, Sundarbans, Manaus, Örnsköldsvik in its snow), the farms and the houses, and all the real places from afar. The second starts a new game on island 7 and looks at the island from afar, at the first town from where a game opens and from close by, and at a dozen seconds of years going by at the fast speed. Each writes `frames-DAY-TIME.txt`, with a `.csv` of every frame beside it, in the notes folder (`notes` in the saved games' folder, see "A note in your words": on Windows `%APPDATA%\Isolated State\saves\notes\`), and says where. The frames are not held to the screen's rate while it measures, so that a frame's time is the work in it and not the wait for the screen.
 
 The text ends with a table, a line for each view: the middle frame's time and the frames a second it makes, the slowest frame of twenty, and the time of the three that work side by side on a frame (the main thread, which runs the game and the camera; the render thread, which hands the picture to the graphics card; and the card itself) with the slowest of the three, which is what holds the frame up. Above it each view has its own lines, and among them the card's time pass by pass, the largest first: `main_opaque_pass_3d` is the ground, the trees and the houses, and the flowers are part of the ground's; `early prepass` is the depth drawn before it, and `bloom`, `ssao` and `smaa` are the glow, the shading in corners and the smoothing of edges, which cost the same whatever is in view. The card's own time needs a card and a driver that can time their work (Vulkan or DirectX 12 can, on most cards); where it cannot, the text says so and the table leaves it out. With `ISOSTATE_FRAMES_TRY=noflowers` beside it the ground is drawn with no flowers, so two runs set side by side say what the flowers cost on that card.
+
+### The log of a sitting
+
+The game keeps a log of each sitting by itself, for whoever looks afterwards at how it went on the machine it was played on: the start page and the games opened from it, until the last window closes, in one file in the `logs` folder beside the saved games (on Windows `%APPDATA%\Isolated State\saves\logs\`), named by the day and the time the sitting began (UTC). The newest twenty are kept. Nothing needs to be turned on, and what the game writes to the console window still goes there.
+
+A log holds, for each window of the sitting: what it is (the start page, a game, the showcase), the build, the system and its processor's threads, the command line and the folder of saved games; then everything the program wrote to standard error, each line after the time of day it came (what the game says it does, such as how long it took to prepare, and what the engine and the graphics card's driver say goes wrong, among them the card and its driver as the engine found them); in a game, a line a minute of how its frames went; and at the end how the window closed, with its frames over the whole of it. A fault (a panic) is in the log before the program goes. A path under the player's own folders is written as `%APPDATA%` or `%USERPROFILE%`, so a log can be passed on without the player's name in it.
+
+A minute's line reads like this:
+
+```text
+10:41:07 frames, the last minute: 1714 frames, 28.6 a second | own time ms: median 9.3, 95% 14.2, 99% 31.0, longest 212, over 100: 2 (1500 held to 30, 214 held to 60) | March 1784, Brisk | camera 420 | 1920 by 1080 full screen, in front | memory 2.1 GB
+```
+
+A frame's own time is the time from the frame before, less the pause the game takes on purpose to hold the frames to a rate (`held to`: the cap chosen on the help card, 30 a second when nothing moves, 10 when the window is behind; `the screen` where it waits for the screen). So the median is the work in a frame, and a frame over 100 ms is one a player would see as a stall. Beside them: the clock's date and speed, how far off the camera stands, the window, and how much memory the program holds.
+
+Only a run somebody is at keeps a log: not one that takes pictures or runs a script, and not the tools. A run whose folder of saved games is named by `ISOSTATE_SAVES`, as the tests' are, keeps none unless `ISOSTATE_LOG=on`; `ISOSTATE_LOG=off` keeps none at all. (diagnostics.rs)
 
 ### Checking the ground shader against the CPU
 
