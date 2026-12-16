@@ -1,9 +1,8 @@
-# Needs with an end: room let at rent, and food's end
+# Room let at rent and a limit to food demand
 
-`wants.enabled`, off in the game's rules, and not in the experimental set. The code is
-`crates/isostate-core/src/wants.rs`; the tests are `crates/isostate-core/tests/wants.rs`. Built on 15 December
-2026. It is judged in the matter world first (`data/worlds/matter`, docs/worlds/matter.md), and it joins the
-game when the game's content becomes the world's.
+`wants.enabled` is off in the game, in the experimental set and in the Matter world.
+The rule lives in `crates/isostate-core/src/wants.rs`, with tests in
+`crates/isostate-core/tests/wants.rs`. Its two parts can be tried separately in a run's parameters.
 
 ## Why
 
@@ -11,8 +10,8 @@ Households buy every need with a fixed share of their money above the floors: th
 (`econ::les`), with Engel's lean on it (engel.md). Above the floor every need then has a price elasticity of
 exactly one, and no need has an end in quantity. Shelter shows it worst. A house stands for sixty years and
 more, but here it is bought as a flow every month, at about a fifth of the budget whatever it costs. Where stone
-is cheap, households heap it up: in the matter world, whose hours make stone nearly free, they took 4.5 t of
-stone a head a year in 1751 and 9.4 t in 1800, against history's 0.2-0.5 t of house material a head about 1800.
+is cheap, households can heap it up. An early Matter world made 4.5 t of
+stone a head in 1751 and 9.4 t in 1800. Those totals included every buyer.
 And where building work costs more than twelve times stone (the logit's break-even), they heap raw stone at home
 instead of paying masons.
 
@@ -51,13 +50,16 @@ Shelter leaves the monthly budget. Each town holds a stock of floor, in m² (`St
   month's repair first and the rest is put up. A town at rest stays at rest to the last digits.
 - **The purse.** It pays the builders as they deliver, keeps the value of what is on order and of a month's
   repair, and pays the rest out to the owners as house rent is paid (the families' town cells first, then the
-  landlords, or the fund under the commons). `econ::money_total` counts it. The books take what the owners are
-  paid as town rent, and their building as investment.
+  landlords, or the fund under the commons). `econ::money_total` and the year-end books count it.
+  The books show households' and landlords' gross room rent against the shelter need. On the island's income
+  and spending accounts they count the owners' distribution as town rent, repairs as a separate outlay and
+  only added floor space as investment. The change in the purse is saving. Counting tenants' payments again
+  in spending would count the same money twice. The distant farms' spending weights also include room rent.
 - **The opening.** A town opens at rest in the first month it is played, at that month's budgets: its room what
   is wanted at rent `u`, its rent `u`; and again at the warm-up's end, at the prices the warm-up settled on and
-  its last month's baskets, with nothing on order (`wants::after_warmup`). The first month's prices are the
-  content's own, and in the matter world building work stood at about forty times its base price by the
-  warm-up's end: opened at the base price alone, the island had 47 m² a head in 1751. The first works are sized at 2.1 baskets a head (`sim::seed_firms`)
+  its last month's baskets, with nothing on order (`wants::after_warmup`). This keeps a short-lived starting
+  quote from setting the island's floor stock for decades. The owners keep the money in their purses.
+  The first works are sized at 2.1 baskets a head (`sim::seed_firms`)
   without shelter's floor and share, less the rent, and with the builders' rest order added. A town founded later
   takes its donor's rent and its first heads' shacks at `h_ref` a head (counted: `wants_shacks`).
 - **The town's ground charge is unchanged**, the towns' charge to 1900 and ground's clearing rent from 1901
@@ -101,48 +103,114 @@ world's content lays no needs of its own: its building work is defined as the ki
 in place (docs/worlds/matter.md, "Units"), so its m² a unit is the game's, and it keeps the game's food end,
 calorie for calorie.
 
-### Sources opened
+### Where the numbers come from
 
-- Food's end: Harris, Floud and Hong, "How many calories?", *Research in Economic History* 31 (2015): calories a
-  day *a person* (the whole population) 2,439-2,633 in 1800 and 2,977 in 1909/13; the United Kingdom's food
-  supply a head today, about 3,340 kcal (FAO's balances, as Our World in Data gives them). The end is the
-  asymptote of what a head buys, so it lies above both: 1.7 is kept.
-- Rent's share: Rowntree's York minimum of 1899, rent 4s of 21s 8d a week (18 per cent), and Shergold's
-  Birmingham budgets of 1901-14 (17.7 per cent), as summarised secondhand.
-- The elasticities: Carliner's income elasticities, about 0.5 for renters and 0.6-0.7 for owners on permanent
-  income, and Mayo (1981) and Quigley, both elasticities well under one, as summarised in the literature.
-- Room a head: Germany 47.4 m² in 2020 (Destatis, as the Umweltbundesamt tabulates it) and 18.4 m² in 1956 (DIW).
-
-None of them moved an anchor.
+- [Harris, Floud and Hong, Table 1](https://strathprints.strath.ac.uk/50435/) estimate 2,977 kcal a day
+  per person in 1909–13, including children. The [FAO supply series](https://ourworldindata.org/grapher/daily-per-capita-caloric-supply?country=~GBR)
+  puts the UK near 3,330 kcal in 2018. Food available includes waste. The 1.7-unit end is a round estimate for
+  purchases, and rich countries can exceed it.
+- [Davies, table 4.1](https://research-information.bris.ac.uk/files/34489335/288471.pdf#page=116)
+  finds rent took 6.43% of 78 southern English labouring families' spending in 1787–93.
+  [Engel's Belgian budgets, table 6 reproduced in Pope, table 1](https://website-files-bucket.s3.us-west-2.amazonaws.com/articles/article_pdfs/Engel%E2%80%99s_Law.pdf#page=7)
+  give housing 8.33–9.04% across three groups. [Glennerster and colleagues, table 6](https://eprints.lse.ac.uk/3913/1/One_hundred_years_of_poverty.pdf#page=56)
+  report 18% for York's poorest fifth in 1899 and 13% in the highest group.
+- [Mayo's review, p. 103](https://sites.socsci.uci.edu/~jkbrueck/course%20readings/mayo.pdf#page=9)
+  puts renters' permanent-income elasticity at 0.25–0.70, mostly 0.3–0.5. The rule takes the high end.
+  [Hanushek and Quigley, table 1](https://hanushek.stanford.edu/sites/default/files/publications/Hanushek%2BQuigley%201980%20REStat%2062%283%29_0.pdf)
+  find price elasticities of −0.36 and −0.41 in their extended model. The two powers are estimates for floor
+  area using studies of housing services, which include quality and location.
+- [Duncan, pp. 140–41](https://electricscotland.com/agriculture/The%20Scottish%20Journal%20Of%20Agricultre%20Vol-xiii1.pdf#page=158)
+  reports Scottish farm cottages around 1813 with footprints of 27–40 m². Four or five occupants would
+  have 5–10 m² each, with storage included. [DIW's German figures](https://www.diw.de/documents/publikationen/73/diw_01.c.993926.de/dwr-26-01.pdf#page=4)
+  give 18.4 m² per person in 1956 and 49.2 in 2024.
+- The [UK national accounts, tables 1 and 2](https://www.ons.gov.uk/economy/nationalaccounts/uksectoraccounts/articles/nationalaccountsarticles/changestothecapitalstockestimationmethodsforbluebook2019)
+  changed dwellings' assumed service life from 59 years to 50. The 60 years here is Matter's common
+  life. The annual loss of 1/60 of standing floor is an assumption about wear.
 
 ## Facts
 
-Given where the rule is on, or `wants.facts` is set: in 1751, 1800, 1850, 1900, 1950, 2000 and the run's last
-year, a head and a year unless said:
+The rule or `wants.facts` gives these figures in 1750, 1751, 1800, 1850, 1900, 1950, 2000 and the run's last
+year. Quantities are per head per year unless stated otherwise.
 
-- `wants_stone_made_Y`, and the stone bought by `wants_stone_hh_Y` (households and landlords), `_builders_Y`
-  (the works that make building work), `_works_Y` (every other works' inputs and plant) and `_others_Y` (the
-  land, the lorries, the ways, the university and the houses' owners), in tonnes;
-- `wants_material_Y`: house material in tonnes: goods with a mass bought for shelter, and the building work
-  bought for it at its builders' tonnes a unit;
-- `wants_food_Y`: the food need's quantity a head a month (grain's units), and `wants_food_all_Y`, all that the
-  goods that serve food served a head, whatever they were bought for (grain for home brewing among it: today's
-  `food_ratio` reads that); `wants_baskets_Y`: baskets a head;
-- `wants_building_made_Y`: building work made, units a head;
-- under room: `wants_room_hh_Y` and `wants_room_lords_Y` (m² a head), `wants_rent_share_Y` (households' room rent
+- `wants_stone_made_Y` counts stone output in tonnes. The purchases are split into `wants_stone_hh_Y`
+  (households and landlords), `_builders_Y` (the builders' inputs), `_works_Y` (other works' inputs and
+  all plant orders) and `_others_Y` (the land, the lorries, the ways, the university and the houses' owners).
+- `wants_material_Y` counts tonnes of house material bought for shelter. It includes building work
+  at the builders' tonnes of inputs a unit.
+- `wants_food_Y` counts what the food need received a head a month in grain units. `wants_food_asked_Y`
+  counts orders before shortages. `wants_food_all_Y` counts all purchases that could serve food,
+  including grain for brewing. This last quantity enters `food_ratio`.
+  `wants_baskets_Y` counts baskets a head.
+- `wants_building_made_Y` counts building work made in the year, in units a head.
+- With the books, `wants_cart_stone_Y`, `wants_cart_clay_Y` and `wants_cart_grain_Y` are the shares of the
+  carting bill for bringing each from its land sector to market. `wants_builder_share_Y` counts hands
+  making building work as a share of hands in work.
+- With room on, the figures include `wants_room_hh_Y` and `wants_room_lords_Y` (m² a head), `wants_rent_share_Y` (households' room rent
   over their budget), `wants_rent_towns_Y` (the townsfolk's ground charge and room rent over their budget),
-  `wants_rent_country_Y`, `wants_empty_Y`, `wants_built_Y`, `wants_renew_aim_Y` and `wants_repair_Y` (m²),
+  `wants_rent_country_Y`, `wants_empty_Y` (vacant share at letting, before wear and delivery),
+  `wants_built_Y`, `wants_renew_aim_Y` and `wants_repair_Y` (m² per head in the year),
   `wants_years_purchase_Y`, `wants_cost_wage_Y` (a m² put up, in months of the wage), `wants_invest_gdp_Y` (the
-  owners' building over the books' income), `wants_schwabe_Y` (across towns, the correlation of the logarithms
-  of rent's share and baskets a head: below nought where it falls with income), and `wants_shacks` (the room
-  given to new towns over the room standing at the end);
-- `wants_d_..._Y` every tenth year, for the charts; `wants_building_saw`, how far a year's building strays from
-  its five-year mean.
+  owners' investment in floor space over the books' income), `wants_repairs_gdp_Y` (repairs over the same
+  income), `wants_schwabe_Y` (across towns, the correlation of the logarithms
+  of rent's share and baskets a head, negative where it falls with income), and `wants_shacks` (the room
+  given to new towns over the room standing at the end).
+- `wants_d_..._Y` supplies the charts every tenth year. `wants_building_saw` is the root mean square
+  proportional departure of each year's building from its centred five-year mean.
 
 ## What a sweep showed
 
-(Filled in from the verdict's runs below.)
+In December 2026 we tried six families over the eight gate areas on both starts through 2050.
+The Matter trial used the established-works prices and opening stocks of 87db3f8c, with room for
+500,000 works. Both parts of the rule were tried together and separately. The comparisons below give
+settled then landfall. They use completed areas. One of the eight landfalls stopped when both parts
+were on. Watching the old rules alone changed no annual row in either the game or Matter.
+
+| Matter | Settled | Landfall |
+|---|---:|---:|
+| Stone made in 1800, old rules, tonnes a head | 10.16 | 4.70 |
+| Stone made in 1800, room alone | 1.55 | 0.63 |
+| Stone made in 1800, food's end alone | 8.28 | 5.56 |
+| Stone made in 1800, both changes | 1.01 | 0.43 |
+| Stone made in 1850, both changes | 1.36 | 1.41 |
+| Food received in 1751, old rules, grain units a head a month | 1.72 | 2.16 |
+| Food received in 1751, room alone | 1.76 | 2.05 |
+| Food received in 1751, food's end alone | 1.37 | 1.40 |
+| Food received in 1751, both changes | 1.37 | 1.39 |
+| Room let to households in 1800, both changes, m² a head | 6.33 | 3.81 |
+| Country rent in 1800, both changes, share of household budget | 24.8% | 29.8% |
+| Room let to households in 2050, both changes, m² a head | 119.5 | 107.3 |
+
+The old households and landlords bought 8.72 and 4.33 tonnes of stone a head in 1800.
+They buy none directly with room on. By 1900 other works and orders for plant still buy
+3.60 and 3.40 tonnes a head with both changes on. Stone's share of the carting bill for bringing
+it to market falls below 7% in 1800 and 1900. The carters' share of hands falls by less than a
+third on average on either start. Grain alone accounts for about a quarter of the bill in 1800.
+
+In the game the same rule gives too little room, just 2.08 and 1.80 m² a head in 1800. A square
+metre then costs 17.1 and 15.5 months' wages. The settled households ask for and receive only
+0.83 grain units a head in 1750, below the subsistence floor. Room alone gives 0.82 and food's
+end alone 1.12. The shortfall under room is already in what they can afford to order. With both
+parts on, four of the twelve standing facts remain inside their tolerances on settled and five
+on landfall. The switches stay off.
 
 ## What worries me
 
-(Filled in below.)
+- The amount of floor a unit of building buys is a guess. In Matter the cost of a square metre
+  falls from 2.47 and 3.48 months' wages in 1800 to 0.73 and 0.28 by 2050. Very high purchasing
+  power then buys enormous houses, especially for landlords. The rents exceed the historical shares
+  of early household budgets, and in 1900 their share tends to rise with income across towns on both starts.
+- The half-budget cap applies to households pooled across the town and its countryside. The
+  town reading apportions room rent with population and gives the ground charge to townsfolk
+  alone, so that subgroup's estimated rent share can exceed half.
+- A household buys grain for food and to brew at home. The food limit applies to the first order.
+  Once the orders are combined, `food_ratio` gives every raw grain unit a full unit of food credit.
+  Home brewing also serves 0.15 units of drink and groceries per grain unit. Bought beer serves
+  that need alone. With both changes on in Matter in 2050, households receive 1.52 and 1.45
+  grain units a head a month for food. Brewing adds 1.98 and 0.49 to the food reading.
+  These credits have no allowance for losses in brewing or the food value of bought drink.
+- Matter landfall 39 with both changes stops at the fourth money check in 1964. Pasture bids
+  counted on far more hands than the town could supply. Three established service works then
+  owed about 211 trillion a month in ground rents, against net island money of 3.78 million.
+  The discrepancy exceeded the money tolerance. The houses' purses remained positive.
+  In a separate trial bounding the bids by available labour, the same island reached 2050
+  but lost most of its population after 2000.
