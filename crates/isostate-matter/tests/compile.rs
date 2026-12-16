@@ -246,6 +246,36 @@ fn a_delivered_value_must_be_positive_and_finite() {
 }
 
 #[test]
+fn only_the_land_compile_sets_the_stock_of_wood_per_cell() {
+    let t = texts();
+    let capacity = |world: &compile::Written| {
+        let params = &world.files.iter().find(|f| f.0 == "params.toml").unwrap().1;
+        let v: toml::Value = toml::from_str(params).unwrap();
+        assert!(v.get("clearing_timber").is_none());
+        assert!(v.get("forest_regrow").is_none());
+        v.get("forest_capacity").map(|x| x.as_float().unwrap())
+    };
+    let kg = compile::read_game(&t.content).unwrap().unit_kg("timber").unwrap();
+    let stock = capacity(&world(&Arm::default())).unwrap();
+    assert!((stock * kg / 1000.0 / 400.0 - 118.57).abs() < 1e-6);
+    assert_eq!(capacity(&world(&Arm { land: true, methods: false, prices: Prices::Today })), Some(stock));
+    assert_eq!(capacity(&world(&Arm { land: false, ..Arm::default() })), None);
+    let field = "standing_timber_t_ha = 118.57";
+    let compile_with = |value: &str| compile::compile(matter(), &t.content, &t.tasks, &t.hand.replace(field, value), &Arm::default(), &t.commit);
+    assert_eq!(capacity(&compile_with("").unwrap()), None);
+    let less = compile_with("standing_timber_t_ha = 59.285").unwrap();
+    assert!((capacity(&less).unwrap() / stock - 0.5).abs() < 1e-10);
+    let tiny = compile_with("standing_timber_t_ha = 1e-13").unwrap();
+    assert!(capacity(&tiny).unwrap() > 0.0);
+    for bad in ["0.0", "-1.0", "nan", "inf"] {
+        let Err(err) = compile_with(&format!("standing_timber_t_ha = {bad}")) else {
+            panic!("accepted a timber stock of {bad}");
+        };
+        assert!(err.contains("standing_timber_t_ha"), "{err}");
+    }
+}
+
+#[test]
 fn every_arm_writes_a_world_and_today_s_prices_are_today_s() {
     for arm in [Arm { methods: true, land: false, prices: Prices::Compiled }, Arm { methods: false, land: true, prices: Prices::Compiled },
         Arm { methods: true, land: true, prices: Prices::Today }] {

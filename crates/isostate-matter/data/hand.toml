@@ -41,6 +41,15 @@ wage = 2.5
 # one over its life; both are on the sidecar.
 hurdle = 0.12
 wear = 0.04
+# Timber standing at full cover, in air-dry tonnes per hectare. Forestry Commission, Report on Forest
+# Research 1960, p. 195, table 58, https://cdn.forestresearch.gov.uk/2022/02/fcrfr_1960.pdf#page=220
+# Use all six coppice plots at least thirty years old (2, 3, 6, 7, 8, 9), ash, birch and oak. Take the
+# midpoints for dry wood including bark down to a two-inch top, as fuel can use the small wood too.
+# The figures in brackets are fresh weights. Taking the ton as 2,240 lb and allowing 20% water by
+# mass as for wood in minerals.csv gives (24.47 + 26.40 + 31.63 + 33.78 + 39.96 + 47.92 + 36.48 +
+# 42.99 + 44.94 + 52.58 + 34.30 + 37.92) / 12 x 1.0160469088 / 0.40468564224 / 0.8 = 118.57.
+# A guide to a fully stocked wood. The game accounts separately for the wooded area and its cover.
+standing_timber_t_ha = 118.57
 # Where a fold of matter's rows would go deeper than this, it stops and says so (a loop of goods).
 fold_depth = 24
 # The classes of material that decay: not used by this world, since every one of today's 30 goods keeps its

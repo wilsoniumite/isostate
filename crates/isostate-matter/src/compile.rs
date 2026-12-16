@@ -183,6 +183,8 @@ pub struct Chosen {
     pub wage: f64,
     pub hurdle: f64,
     pub wear: f64,
+    /// Air-dry tonnes of timber per hectare of fully stocked woodland.
+    pub standing_timber_t_ha: Option<f64>,
     pub fold_depth: usize,
     #[serde(default)]
     pub decay_classes: Vec<String>,
@@ -1641,6 +1643,17 @@ pub fn compile(mx: &Matter, content: &str, tasks: &str, hand_text: &str, arm: &A
     let _ = writeln!(pt, "#");
     let _ = writeln!(pt, "#   isostate-core sweep --seeds gate --rules game --families 6 --start settled,landfall --end-year 2050 \\");
     let _ = writeln!(pt, "#       --params data/worlds/matter/params.toml --out runs/worlds/matter");
+    if let Some(stock) = ch.standing_timber_t_ha.filter(|_| arm.land) {
+        // The core draws timber against this many units times the share of the cell and its cover
+        // (econ.rs). Each cell is two kilometres square (docs/rules/land.md).
+        let kg = game.unit_kg("timber").ok_or("timber has no mass")?;
+        let capacity = stock * 400.0 * 1000.0 / kg;
+        if !capacity.is_finite() || capacity <= 0.0 {
+            return Err("[chosen]: standing_timber_t_ha must give a positive finite forest capacity".into());
+        }
+        let _ = writeln!(pt, "\n# A full cell of woodland holds 400 ha at {stock} t/ha, in units of {kg} kg (data/hand.toml).");
+        let _ = writeln!(pt, "forest_capacity = {capacity:.12e}");
+    }
     let _ = writeln!(pt, "\n[tree]\n# the overlay: each of today's goods, sectors and methods, by name\nworld = \"data/worlds/matter/content.toml\"");
     let _ = writeln!(pt, "\n[tasks]\n# one kind for each method, with matter's split by class\nfile = \"data/worlds/matter/tasks.toml\"");
 
