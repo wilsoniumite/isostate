@@ -1,9 +1,10 @@
 //! The planets a release carries (docs/RELEASING.md). A planet takes about a
 //! minute to make, so the game a player starts first would wait that long
 //! before its land could be drawn. A marked version therefore carries the
-//! planet of the first game ready made, in a folder `planets` beside the
-//! program (inside the app on a Mac), and the game reads it from there when
-//! the folder of planets beside the saved games does not hold it.
+//! planet of the first game ready made, and the planets the start page offers
+//! ready made (`READY`), in a folder `planets` beside the program (inside the
+//! app on a Mac), and the game reads them from there when the folder of
+//! planets beside the saved games does not hold them.
 //!
 //! A carried planet is found by its file's name, which is made from the
 //! format, a key of the code that makes planets (taken at build time,
@@ -16,12 +17,225 @@
 use std::path::{Path, PathBuf};
 
 use isostate_core::globeland::{self, GlobeParams};
+use isostate_core::island::Island;
 
-/// The planets a release carries, each as the land comes with no knob turned:
-/// planet 7, which a game is on when nobody says (`--seed`) and which the
-/// start page offers first. Each adds 9.6 MB to the folder and about a minute
-/// to the making of a version.
-pub const PLANETS: [u64; 1] = [7];
+/// The planet a game is on when nobody says (`--seed`), and which the start
+/// page has before a planet is chosen on it: carried as the land comes, with
+/// no knob turned.
+pub const FIRST: u64 = 7;
+
+/// A planet the start page offers ready made, in a row of its own (Lexi, 16
+/// December 2026: "Sounds like we should have a few defaults with some
+/// labels"), and a release carries, so that a game on it begins at once: its
+/// number, the globe's knobs it is made with in the words of the island's
+/// settings (`Island::parse`, "" for none), its name on the page, what its
+/// tooltip says (docs/designs/words.md: three sentences at most), and what it
+/// was chosen for (`Trait`), which `--carry-planets` measures again each time
+/// it makes the planets.
+pub struct Ready {
+    pub seed: u64,
+    pub knobs: &'static str,
+    pub name: &'static str,
+    pub says: &'static str,
+    pub chosen_for: Trait,
+}
+
+/// What a ready planet was chosen for. The row is one plain planet to start
+/// on and a few that show off the land the globe can make (Lexi, 16 December
+/// 2026: "the general philosophy of having a 'default' and a few showing off
+/// some neat geography"). Each was the planet of the first 48 that has the
+/// most of its trait and still plays well to 2050, and is named for it, so a
+/// change to how planets are made can take the trait away and leave the name:
+/// "either test the worlds each time there's a sizeable update or simply be
+/// ready to ditch the titles of them when that happens". `--carry-planets`
+/// measures each again (`Measures`) and says whether it still has its trait,
+/// and so does the test `the_ready_planets_are_still_what_they_are_named_for`
+/// (ignored, as it makes the planets: run it with `--ignored` when the maker's
+/// key moves). The bounds are set below the chosen planet's own measure and
+/// above what all but a few of the 48 reach, so a planet that loses its trait
+/// is told, and a small change is not.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Trait {
+    /// near the middle of the 48 in everything: some land of each kind and no
+    /// kind the most of it by far, a little mountain, coal and iron enough
+    Average,
+    /// a fifth of its land or more mountains (the next of the 48 has 16 in a
+    /// hundred), the highest over 4,000 m
+    Mountains,
+    /// some 400 km² of lakes or more (the next of the 48 has 212)
+    Lakes,
+    /// a river of 140 m³/s or more coming in across its frontier (the next of
+    /// the 48 brings 120)
+    River,
+    /// four landmasses or more of 100 km² or more, the largest four fifths of
+    /// the land at most (of the 48 planets' own regions, 34 are one landmass
+    /// of that size, 11 two, two three, and the one with four has 84 in a
+    /// hundred of its land on the largest)
+    Islands,
+}
+
+/// What `Trait` reads of a planet's land, as the game has it (`globeland::build`).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Measures {
+    /// the land's share of the map, per cent
+    pub land: f64,
+    /// the land's share in each of Köppen's groups (tropical, dry, temperate,
+    /// cold, polar), per cent
+    pub groups: [f64; 5],
+    /// the land's share under mountains, per cent
+    pub mountains: f64,
+    /// the highest ground, m
+    pub highest: f64,
+    /// the lakes, together and the largest, km²
+    pub lakes: f64,
+    pub largest_lake: f64,
+    /// the most water a river brings in across the frontier, m³/s
+    pub river: f64,
+    /// the cells with coal and with ore
+    pub coal: usize,
+    pub ore: usize,
+    /// the landmasses of 25 cells (100 km²) or more, and the largest's share
+    /// of the land, per cent
+    pub masses: usize,
+    pub largest_mass: f64,
+}
+
+impl Measures {
+    /// The measures of a ready planet's land: `area` the planet's, made as
+    /// `knobs` lay the globe on the game's rules (`land_of`).
+    pub fn of(seed: u64, knobs: &str, area: &globeland::Area) -> Result<Measures, String> {
+        let mut p = isostate_core::params::Rules::Game.params();
+        Island::parse(knobs)?.set(&mut p)?;
+        let w = globeland::build(area, seed, p.W, p.H, p.n_towns, &p.land);
+        let n = w.land.len();
+        let land: Vec<usize> = (0..n).filter(|&c| w.land[c]).collect();
+        let pct = |k: usize| 100.0 * k as f64 / land.len().max(1) as f64;
+        let mut groups = [0usize; 5];
+        for &c in &land {
+            groups[match area.months.koppen_name(c).chars().next() {
+                Some('A') => 0,
+                Some('B') => 1,
+                Some('C') => 2,
+                Some('D') => 3,
+                _ => 4,
+            }] += 1;
+        }
+        let tilt = p.land.globe.settings().map_or(globeland::EARTH_TILT_DEG, |s| s.climate.tilt_deg);
+        let mended = globeland::Mended::of(area, tilt);
+        // the landmasses, the land's cells joined side by side
+        let (wide, mut seen, mut masses) = (w.W, vec![false; n], Vec::new());
+        for s in 0..n {
+            if !w.land[s] || seen[s] {
+                continue;
+            }
+            let (mut stack, mut k) = (vec![s], 0usize);
+            seen[s] = true;
+            while let Some(c) = stack.pop() {
+                k += 1;
+                let (x, y) = (c % wide, c / wide);
+                for (ok, d) in [(x > 0, c.wrapping_sub(1)), (x + 1 < wide, c + 1), (y > 0, c.wrapping_sub(wide)), (c + wide < n, c + wide)] {
+                    if ok && w.land[d] && !seen[d] {
+                        seen[d] = true;
+                        stack.push(d);
+                    }
+                }
+            }
+            masses.push(k);
+        }
+        Ok(Measures {
+            land: 100.0 * land.len() as f64 / n.max(1) as f64,
+            groups: groups.map(pct),
+            mountains: pct(land.iter().filter(|&&c| w.terrain[c] == isostate_core::world::MOUNTAINS).count()),
+            highest: area.ground_m.iter().copied().fold(f32::MIN, f32::max) as f64,
+            lakes: mended.lakes.iter().map(|l| l.area_km2).sum(),
+            largest_lake: mended.lakes.iter().map(|l| l.area_km2).fold(0.0, f64::max),
+            river: area.inflow.iter().map(|i| i.1).fold(0.0f32, f32::max) as f64,
+            coal: w.coal.iter().filter(|&&v| v > 0.0).count(),
+            ore: w.ore.iter().filter(|&&v| v > 0.0).count(),
+            masses: masses.iter().filter(|&&k| k >= 25).count(),
+            largest_mass: pct(masses.iter().copied().max().unwrap_or(0)),
+        })
+    }
+}
+
+impl Trait {
+    /// Whether a planet's measures still have the trait, and what they are, in a line.
+    pub fn holds(self, m: &Measures) -> (bool, String) {
+        match self {
+            Trait::Average => {
+                let most = m.groups.iter().copied().fold(0.0, f64::max);
+                (
+                    (45.0..=80.0).contains(&m.land) && most <= 65.0 && m.mountains <= 15.0 && m.coal >= 60 && m.ore >= 100,
+                    format!("land {:.0}% of the map, its largest climate {most:.0}% of it, mountains {:.0}%, coal on {} cells and ore on {}", m.land, m.mountains, m.coal, m.ore),
+                )
+            }
+            Trait::Mountains => (m.mountains >= 20.0 && m.highest >= 4000.0, format!("mountains {:.0}% of the land, the highest {:.0} m", m.mountains, m.highest)),
+            Trait::Lakes => (m.lakes >= 400.0, format!("lakes of {:.0} km², the largest {:.0} km²", m.lakes, m.largest_lake)),
+            Trait::River => (m.river >= 140.0, format!("the greatest river coming in brings {:.0} m³/s", m.river)),
+            Trait::Islands => (m.masses >= 4 && m.largest_mass <= 80.0, format!("{} landmasses of 100 km² or more, the largest {:.0}% of the land", m.masses, m.largest_mass)),
+        }
+    }
+}
+
+/// The ready planets, chosen on 16 December 2026 from the first 48: each
+/// planet's played area read for its climates, relief, rivers, lakes, coal and
+/// ore (`globe_areas 1-48`), and each played to 2050 by a sweep (`isostate-core
+/// sweep --rules game --families 6 --faults`) beside the landing gate's eight,
+/// whose good seven by 1900 had 360,000 to 500,000 people in 9 to 13 towns.
+/// Planet 30 is the most average of the 48 by far (its measures' mean
+/// distance from the middle 0.106, the next 0.181), and plays near the middle
+/// (356,000 people in 9 towns in 1900, 10 in 2050). Planet 21 has the most
+/// mountain (35 in a hundred of its land), the highest peak (4,648 m) and the
+/// only polar land (9 in a hundred); a game on it plays well (320,000 people
+/// in 10 towns in 1900) and has the best wages of all 48 by 2050. Planet 34
+/// is nine tenths land, with 712 km² of lakes, the largest 283 km² (the next
+/// planet has 212 km² in all), and plays well (395,000 in 12 towns). Planet 11
+/// has the greatest river of the 48 (163 m³/s at the frontier), a long coast
+/// and the richest ground, and is one of the gate's (449,000 in 9 towns).
+/// The archipelago is a region put by hand: the game puts a planet's region on
+/// land of a piece, and a region is to be half land, so none of the 48's own
+/// is one (planet 3's comes nearest, four islands with the largest 84 in a
+/// hundred of the land). Of every region of half land on eleven planets, as
+/// they come and with the globe's Islands and hotspots turned up
+/// (`islands=2,hotspots=40`, no better), the one with the most landmasses of
+/// 100 km² or more, none over four fifths of the land, is planet 3's at 32.75°
+/// N and 5.7° W: four, of some 14,900, 2,900, 1,350 and 960 km² (the largest 74
+/// in a hundred; the first the corner of a landmass of some 97,000 km², a fifth
+/// of the planet's land, and the second the end of an island of 11,300), with
+/// nine biomes and 570 of the core's cells of coast (planet
+/// 3's own region has the most of the 48's, 575, and the next 467); a game on
+/// it plays well (445,000
+/// people in 10 towns in 1900, wages 29 times 1750's by 2050). It is half land
+/// to a cell, so a change to the planet can move it (`globeland::chosen`
+/// moves a region with less land to the nearest that has enough), and its
+/// trait's check would say so. The globe makes land in continents with islets
+/// off them, and no more: even a region of 30 in a hundred land would find
+/// five islands of 100 km², none over two thirds of the land, on one of the
+/// six planets' worth searched (planet 40 made with the islands turned up, at
+/// 54° S).
+pub const READY: [Ready; 5] = [
+    Ready { seed: 30, knobs: "", name: "Average world", says: "A planet near the middle of the first 48 in climate, relief, rivers and riches. Half dry steppe and scrub, the rest savanna and forest.", chosen_for: Trait::Average },
+    Ready { seed: 21, knobs: "", name: "Mountainous", says: "The highest, barest land of the first 48 planets, with peaks over 4,600 m and the only tundra. A hard start that pays off.", chosen_for: Trait::Mountains },
+    Ready { seed: 34, knobs: "", name: "Lake", says: "Nearly all land, with some 700 km² of lakes and the rivers that feed them. The largest lake is near 300 km².", chosen_for: Trait::Lakes },
+    Ready { seed: 11, knobs: "", name: "River", says: "The greatest river of the first 48 planets comes in across warm, wet land. A long coast and the richest ground besides.", chosen_for: Trait::River },
+    Ready { seed: 3, knobs: "lat=32.75,lon=-5.7", name: "Archipelago", says: "The corner of a great island and two smaller ones across narrow seas, with islets between. The longest coast of the first 48 planets, and forest, steppe and desert side by side.", chosen_for: Trait::Islands },
+];
+
+/// Every planet a release carries, with its knobs: the first game's, then the
+/// ready ones. Each adds some 14 MB to the folder (4.5 MB to the download) and
+/// a minute or two to the making of a version.
+pub fn planets() -> Vec<(u64, &'static str)> {
+    std::iter::once((FIRST, "")).chain(READY.iter().map(|r| (r.seed, r.knobs))).collect()
+}
+
+/// The globe's settings a new game on planet `seed`'s land is made with, the
+/// island's settings `knobs` laid on the game's rules as the game lays them
+/// (`Island::set`), so that the carried planet has the name the game looks for.
+pub fn land_of(knobs: &str) -> Result<GlobeParams, String> {
+    let mut p = isostate_core::params::Rules::Game.params();
+    Island::parse(knobs)?.set(&mut p)?;
+    Ok(p.land.globe)
+}
 
 /// Where a release's planets are, if this program has any beside it: the
 /// folder `planets` beside the program, or in a Mac's app
@@ -53,25 +267,38 @@ pub fn asked(argv: &[String]) -> Result<Option<PathBuf>, String> {
 /// have made by another rule.
 pub fn carry(dir: &Path) -> Result<(), String> {
     std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    let land = GlobeParams::game();
-    for seed in PLANETS {
+    // (two regions of one planet share its views: each file is named once)
+    let mut named = std::collections::BTreeSet::new();
+    for (seed, knobs) in planets() {
+        let land = land_of(knobs)?;
         let name = globeland::cache_path(seed, &land)?.file_name().map(|n| n.to_os_string()).ok_or("a planet's file has no name")?;
         let path = dir.join(&name);
-        // (the planet's views beside it, for the start page's map of the whole planet: since 0.3.1)
-        let views = path.with_extension("views");
+        // (the planet's views beside it, for the start page's map of the whole planet: since 0.3.1;
+        // under the planet's own name, which a region put by hand has with its place's key after it)
+        let views = dir.join(format!("{}.views", globeland::planet_name(seed, &land)?));
         let there = std::fs::read(&path).ok().is_some_and(|b| globeland::from_bytes(&b).is_some()) && std::fs::read(&views).ok().is_some_and(|b| globeland::views_from_bytes(&b).is_some());
         if there {
             eprintln!("planet {seed} is kept already");
         } else {
             eprintln!("making planet {seed}: about a minute on a fast desktop");
             let t = std::time::Instant::now();
-            for (file, bytes) in globeland::make_carried(seed, &land)? {
+            let made = if land.at().is_some() { globeland::make_carried_at(seed, &land)? } else { globeland::make_carried(seed, &land)? };
+            for (file, bytes) in made {
                 std::fs::write(dir.join(&file), &bytes).map_err(|e| format!("{}: {e}", dir.join(&file).display()))?;
             }
             eprintln!("planet {seed} made in {:.0} s: {:.1} MB", t.elapsed().as_secs_f64(), std::fs::metadata(&path).map_or(0, |m| m.len()) as f64 / 1e6);
         }
-        println!("{}", name.to_string_lossy());
-        println!("{}", views.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default());
+        // a ready planet measured again: whether it still has what it is named for (`Trait`)
+        if let Some(r) = READY.iter().find(|r| (r.seed, r.knobs) == (seed, knobs)) {
+            let area = std::fs::read(&path).ok().and_then(|b| globeland::from_bytes(&b)).ok_or_else(|| format!("planet {seed} cannot be read back from {}", path.display()))?;
+            let (holds, line) = r.chosen_for.holds(&Measures::of(seed, knobs, &area)?);
+            eprintln!("planet {seed}, {}: {line}: {}", r.name, if holds { "still so" } else { "NO LONGER SO: choose another planet for it, or drop its name (carried.rs READY)" });
+        }
+        for file in [name.to_string_lossy().into_owned(), views.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()] {
+            if named.insert(file.clone()) {
+                println!("{file}");
+            }
+        }
     }
     Ok(())
 }
@@ -111,11 +338,72 @@ mod tests {
     }
 
     /// The first game's planet is carried: the planet a game is on when
-    /// nobody says, which is the one the start page offers first.
+    /// nobody says, which is the one the start page has before one is chosen.
     #[test]
     fn the_first_games_planet_is_carried() {
         let first = crate::parse(&[]).unwrap().seed;
-        assert!(PLANETS.contains(&first), "planet {first} is the first game's, and no release carries it");
-        assert!(PLANETS.contains(&crate::start_page::Choices::default().seed));
+        let carried: Vec<u64> = planets().iter().filter(|(_, k)| k.is_empty()).map(|&(s, _)| s).collect();
+        assert!(carried.contains(&first), "planet {first} is the first game's, and no release carries it");
+        assert!(carried.contains(&crate::start_page::Choices::default().seed));
+    }
+
+    /// Each ready planet still has what it was chosen for (`Trait`), made or
+    /// read as a game on it would be: ignored, as a planet not kept takes a
+    /// minute or more to make. Run it when the maker's key moves (a change to
+    /// how planets are made):
+    /// `cargo test -p isostate-viewer --profile work --bin isostate-viewer -- --ignored still_what`.
+    #[test]
+    #[ignore]
+    fn the_ready_planets_are_still_what_they_are_named_for() {
+        let mut lost = Vec::new();
+        for r in &READY {
+            let area = globeland::area(r.seed, &land_of(r.knobs).unwrap()).unwrap();
+            let (holds, line) = r.chosen_for.holds(&Measures::of(r.seed, r.knobs, &area).unwrap());
+            eprintln!("planet {}, {}: {line}", r.seed, r.name);
+            if !holds {
+                lost.push(format!("planet {} is no longer {}: {line}", r.seed, r.name));
+            }
+        }
+        assert!(lost.is_empty(), "{}", lost.join("\n"));
+    }
+
+    /// The traits' bounds: a planet with what the chosen one has holds, one
+    /// like the most of the 48 does not.
+    #[test]
+    fn a_trait_holds_where_the_planet_has_it() {
+        let plain = Measures { land: 58.0, groups: [22.0, 51.0, 22.0, 5.0, 0.0], mountains: 5.0, highest: 1332.0, lakes: 28.0, largest_lake: 14.0, river: 13.0, coal: 254, ore: 169, masses: 2, largest_mass: 90.0 };
+        assert!(Trait::Average.holds(&plain).0);
+        for t in [Trait::Mountains, Trait::Lakes, Trait::River, Trait::Islands] {
+            assert!(!t.holds(&plain).0, "{t:?}");
+        }
+        assert!(Trait::Mountains.holds(&Measures { mountains: 35.0, highest: 4648.0, ..plain.clone() }).0);
+        assert!(Trait::Lakes.holds(&Measures { lakes: 712.0, ..plain.clone() }).0);
+        assert!(Trait::River.holds(&Measures { river: 163.0, ..plain.clone() }).0);
+        assert!(Trait::Islands.holds(&Measures { masses: 4, largest_mass: 74.0, ..plain.clone() }).0);
+        // (planet 3's own region: four islands, but most of the land on one)
+        assert!(!Trait::Islands.holds(&Measures { masses: 4, largest_mass: 84.0, ..plain.clone() }).0);
+        assert!(!Trait::Average.holds(&Measures { mountains: 35.0, ..plain.clone() }).0);
+        assert!(Trait::River.holds(&plain).1.contains("13 m³/s"));
+    }
+
+    /// Each ready planet is carried, with its knobs read as the game reads
+    /// them: the first game's land is the game's as it comes, a planet with no
+    /// knob is the same land, and the archipelago's region, put by hand, is
+    /// its land and so its file's name. No two are the same region, and each
+    /// names itself and says what it is.
+    #[test]
+    fn the_ready_planets_are_carried_with_their_knobs() {
+        assert_eq!(land_of("").unwrap(), GlobeParams::game());
+        assert_eq!(planets().len(), 1 + READY.len());
+        let mut names = std::collections::HashSet::new();
+        for (seed, knobs) in planets() {
+            let land = land_of(knobs).unwrap();
+            assert_eq!(land == GlobeParams::game(), knobs.is_empty(), "planet {seed}: {knobs:?}");
+            assert!(names.insert(globeland::cache_path(seed, &land).unwrap()), "planet {seed} {knobs:?} is carried twice");
+        }
+        for r in &READY {
+            assert!(!r.name.is_empty() && r.name.len() <= 14, "{}", r.name);
+            assert!(r.says.split(". ").count() <= 3 && r.says.ends_with('.'), "{}", r.says);
+        }
     }
 }

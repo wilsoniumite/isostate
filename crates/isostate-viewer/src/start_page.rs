@@ -114,6 +114,9 @@ pub struct PictureAsk {
     /// (`PATH-back.png`)
     pub globe: bool,
     pub globe_pick: bool,
+    /// a ready-made planet of the row pressed once the page is up (`ready:N`, the first 1;
+    /// carried.rs `READY`)
+    pub ready: Option<usize>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -182,10 +185,14 @@ pub fn wanted(argv: &[String], set: &[String]) -> Result<Option<Asked>, String> 
                             pic.sets = pic.sets.and(&Island::parse(&said).map_err(|e| format!("--page-shot: {e}"))?);
                             pic.island = true;
                         }
+                        w if w.starts_with("ready:") => {
+                            let n: usize = w["ready:".len()..].parse().map_err(|_| format!("--page-shot: {w} needs the ready planet's place in the row after ready:"))?;
+                            pic.ready = Some(n.checked_sub(1).filter(|&k| k < crate::carried::READY.len()).ok_or_else(|| format!("--page-shot: {w}: the row has ready planets 1 to {}", crate::carried::READY.len()))?);
+                        }
                         w if w.starts_with("seed:") => pic.seed = Some(w["seed:".len()..].parse().map_err(|_| format!("--page-shot: {w} needs the planet's number after seed:"))?),
                         w if w.starts_with("tip:") => pic.tip = Some(w["tip:".len()..].to_string()),
                         w if w.starts_with("start:") && starts().iter().any(|s| s.word == &w["start:".len()..]) => pic.start = Some(w["start:".len()..].to_string()),
-                        w => return Err(format!("--page-shot: {w} is not a word it takes: more, family, begin, which, settlers:off, ideas-by-sea:off, experimental, island, island:NAME=VALUE, seed:N, time, still, slow, make, view:NAME, globe, globe-pick, tip:NAME, goon or start:WORD ({})", isostate_core::landfall::STARTS.join(", "))),
+                        w => return Err(format!("--page-shot: {w} is not a word it takes: more, family, begin, which, settlers:off, ideas-by-sea:off, experimental, island, island:NAME=VALUE, seed:N, ready:N, time, still, slow, make, view:NAME, globe, globe-pick, tip:NAME, goon or start:WORD ({})", isostate_core::landfall::STARTS.join(", "))),
                     }
                 }
                 asked.mode = Mode::Picture(pic);
@@ -695,6 +702,15 @@ impl Choices {
         out
     }
 
+    /// Which ready-made planet the choices are on (carried.rs `READY`): its number, and the land as
+    /// the planet comes but for that planet's knobs, in the region the planet chooses itself or the
+    /// one its knobs put by hand (`lat=`, `lon=`). The
+    /// people's settings are no part of the planet.
+    pub fn ready(&self) -> Option<usize> {
+        let planet = Island { people: None, towns: None, ..self.island_said() };
+        crate::carried::READY.iter().position(|r| r.seed == self.seed && Island::parse(r.knobs).ok().as_ref() == Some(&planet))
+    }
+
     /// The globe's knob `k` of `GLOBE_ON_PAGE` as the planet will be made with it.
     pub fn knob_value(&self, k: usize) -> f64 {
         self.island_said().knobs.get(GLOBE_ON_PAGE[k].key).copied().unwrap_or(knob(k).default)
@@ -1073,6 +1089,10 @@ const LATE_YEAR: f32 = 0.9;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Focus {
     Save(usize),
+    /// a ready-made planet of the row at the head of the new game's card (carried.rs `READY`)
+    Ready(usize),
+    /// New Planet, last in that row: a planet of one's own
+    NewPlanet,
     Field(Field),
     Draw,
     Begin,
@@ -1133,6 +1153,8 @@ pub struct Page {
     pub unchosen: Option<(u64, Island)>,
     /// the card that asks which planet, while it asks
     pub asking: bool,
+    /// the ready planet last pressed, and when: pressed again within `TWICE`, its game begins
+    ready_at: Option<(usize, std::time::Instant)>,
 }
 
 impl Page {
@@ -1165,6 +1187,8 @@ impl Page {
     /// Everything the keyboard reaches, in order.
     pub fn order(&self) -> Vec<Focus> {
         let mut v: Vec<Focus> = (0..self.saves.len()).map(Focus::Save).collect();
+        v.extend((0..crate::carried::READY.len()).map(Focus::Ready));
+        v.push(Focus::NewPlanet);
         v.extend(Field::NEW.iter().filter(|f| f.shown(&self.choices)).map(|&f| Focus::Field(f)));
         v.extend([Focus::Draw, Focus::Begin, Focus::Island]);
         if self.island {
@@ -1285,6 +1309,10 @@ enum Press {
     GoOn(usize),
     /// a saved game's name clicked: typed again in its place
     Rename(usize),
+    /// a ready-made planet chosen (carried.rs `READY`); pressed twice running, begun
+    Ready(usize),
+    /// New Planet: another number, its settings as the planet comes, opened on its map
+    NewPlanet,
     Draw,
     Begin,
     /// the page asked, and the new island is begun all the same
@@ -1496,7 +1524,7 @@ pub fn run(asked: Asked, t0: std::time::Instant) -> i32 {
     let island_open = picture.as_ref().is_some_and(|p| p.island);
     let unchosen = picture.is_none().then(|| (choices.seed, choices.island.clone()));
     let asking = picture.as_ref().is_some_and(|p| p.which);
-    let mut page = Page { choices, saves, focus, more: picture.as_ref().is_some_and(|p| p.more) && !island_open, island: island_open, said: None, copying: None, mode: asked.mode.clone(), typing: None, naming: None, go: None, confirm: None, t0, make: None, view: island_map::PlanetView::Height, unchosen, asking };
+    let mut page = Page { choices, saves, focus, more: picture.as_ref().is_some_and(|p| p.more) && !island_open, island: island_open, said: None, copying: None, mode: asked.mode.clone(), typing: None, naming: None, go: None, confirm: None, t0, make: None, view: island_map::PlanetView::Height, unchosen, asking, ready_at: None };
     if let Some(p) = &picture {
         if p.make {
             act(&mut page, Press::Make);
@@ -1506,6 +1534,9 @@ pub fn run(asked: Asked, t0: std::time::Instant) -> i32 {
         }
         if let Some(v) = p.view {
             act(&mut page, Press::View(v));
+        }
+        if let Some(r) = p.ready {
+            act(&mut page, Press::Ready(r));
         }
     }
 
@@ -1546,7 +1577,7 @@ pub fn run(asked: Asked, t0: std::time::Instant) -> i32 {
         // (the page asleep while the globe is open in its window: the keys go to the globe alone)
         .add_systems(PreUpdate, keys.after(bevy::input::InputSystems).after(bevy::ui::UiSystems::Focus).after(crate::tips::escape).run_if(globe::awake))
         .init_resource::<MapState>()
-        .add_systems(Update, (ui::button_colours, ui::row_colours, ui::wheel_lists, ui::scroll_thumbs, (copy_finished, pointer, presses, map_click, draw).chain().run_if(globe::awake), save_titles, draw_island, map_ask, map_take, planet_buttons, fit, news_count, up_after, go).chain());
+        .add_systems(Update, (ui::button_colours, ui::row_colours, ui::wheel_lists, ui::scroll_thumbs, (copy_finished, pointer, presses, map_click, draw, draw_ready).chain().run_if(globe::awake), save_titles, draw_island, map_ask, map_take, planet_buttons, fit, news_count, up_after, go).chain());
     globe::plugin(&mut app);
     if let Some(p) = picture {
         let globe = p.globe;
@@ -1789,9 +1820,85 @@ fn save_row(p: &mut ChildSpawnerCommands, f: &Handle<Font>, i: usize, s: &Listed
     });
 }
 
+/// What New Planet's tooltip says.
+pub const NEW_PLANET_SAYS: &str = "Make a planet of your own from another number. Planet settings open on its map to choose a region and turn its knobs.";
+
+/// What the line under the row of planets says.
+pub const READY_HINT: &str = "Ready-made planets begin at once. Double-click one to start.";
+
+/// How soon a ready planet pressed again begins its game, as a double click.
+const TWICE: std::time::Duration = std::time::Duration::from_millis(450);
+
+/// A ready planet's round chip, by its place in carried.rs `READY`; None is New Planet's.
+#[derive(Component)]
+struct ReadyDisc(Option<usize>);
+
+/// New Planet's plus, white on its chip while it is lit.
+#[derive(Component)]
+struct PlusSign;
+
+/// The row of ready-made planets at the head of the new game's card, each a round chip with its
+/// name under it, and last New Planet, an empty one with a plus, for a planet of one's own (Lexi,
+/// 16 December 2026: "I want to be able to boot up the game from a new download and have these five
+/// choices be easy to pick (we should give them all an icon each later in the shape of a circle)
+/// and the last one be an empty icon with a plus labelled "New Planet" or similar for making your
+/// own. I should be able to hop into a game immediately if I so choose"). A release carries each
+/// ready planet (carried.rs), so a game on one begins at once: Begin, Enter on its chip, or a
+/// double click on it. The chips are plain until each has its icon; the one the page is on is lit,
+/// as a chosen chip is, and New Planet is lit on a planet of one's own.
+fn planet_row(c: &mut ChildSpawnerCommands, f: &Handle<Font>) {
+    let ready = &crate::carried::READY;
+    c.spawn(Node { margin: UiRect::vertical(Val::Px(6.0)), justify_content: JustifyContent::SpaceBetween, ..default() }).with_children(|row| {
+        for i in 0..=ready.len() {
+            let r = ready.get(i);
+            let (focus, press) = if r.is_some() { (Focus::Ready(i), Press::Ready(i)) } else { (Focus::NewPlanet, Press::NewPlanet) };
+            let (name, says) = r.map_or(("New Planet", NEW_PLANET_SAYS), |r| (r.name, r.says));
+            row.spawn((Node { flex_direction: FlexDirection::Column, align_items: AlignItems::Center, row_gap: Val::Px(5.0), width: Val::Px(80.0), ..default() }, Interaction::default(), FocusPolicy::Block, press, tip(name, says)))
+                .with_children(|ch| {
+                    ch.spawn((
+                        Node { width: Val::Px(50.0), height: Val::Px(50.0), border: UiRect::all(Val::Px(2.0)), border_radius: BorderRadius::MAX, justify_content: JustifyContent::Center, align_items: AlignItems::Center, ..default() },
+                        BackgroundColor(BTN),
+                        BorderColor::all(Color::NONE),
+                        Focusable(focus),
+                        ReadyDisc(r.map(|_| i)),
+                    ))
+                    .with_children(|d| {
+                        if r.is_none() {
+                            d.spawn((ui::text(f, "+", 26.0, INK), PlusSign));
+                        }
+                    });
+                    ch.spawn(ui::text(f, name, 12.5, INK));
+                });
+        }
+    });
+    c.spawn(Node { margin: UiRect::bottom(Val::Px(6.0)), ..default() }).with_children(|h| {
+        h.spawn(ui::text(f, READY_HINT, 12.5, MUTED));
+    });
+}
+
+/// Light the ready planet the page is on, or New Planet on a planet of one's own, once a planet is
+/// chosen on the page; none before (Lexi 143: Begin then asks which).
+fn draw_ready(page: Res<Page>, mut discs: Query<(&ReadyDisc, &mut BackgroundColor)>, mut plus: Query<&mut TextColor, With<PlusSign>>) {
+    if !page.is_changed() {
+        return;
+    }
+    let on = page.world_chosen().then(|| page.choices.ready());
+    let lit = |d: Option<usize>| on.is_some_and(|r| r == d);
+    for (d, mut b) in &mut discs {
+        let colour = if lit(d.0) { CHOSEN } else { BTN };
+        if b.0 != colour {
+            b.0 = colour;
+        }
+    }
+    for mut t in &mut plus {
+        t.0 = if lit(None) { Color::WHITE } else { INK };
+    }
+}
+
 fn new_card(row: &mut ChildSpawnerCommands, f: &Handle<Font>) {
     row.spawn(ui::card(Node { flex_direction: FlexDirection::Column, width: Val::Px(540.0), padding: UiRect::axes(Val::Px(22.0), Val::Px(18.0)), row_gap: Val::Px(2.0), border_radius: BorderRadius::all(Val::Px(18.0)), flex_shrink: 0.0, ..default() })).with_children(|c| {
         heading(c, f, "New game", "From 1750", None);
+        planet_row(c, f);
         for field in Field::NEW {
             field_row(c, f, field);
         }
@@ -2232,6 +2339,37 @@ fn act(page: &mut Page, press: Press) {
                 None => page.go = Some(page.args()),
             }
         }
+        Press::Ready(i) => {
+            let Some(r) = crate::carried::READY.get(i) else { return };
+            // (pressed twice running, as a double click: its game begun)
+            let twice = page.ready_at.is_some_and(|(j, at)| j == i && at.elapsed() < TWICE);
+            page.ready_at = Some((i, std::time::Instant::now()));
+            page.choices.seed = r.seed;
+            // the planet as it is carried: its knobs and none of the land's settings, in the
+            // region it chooses itself; the people's settings are no part of the planet
+            let old = &page.choices.island;
+            page.choices.island = Island { globe: old.globe, people: old.people, towns: old.towns, ..Island::parse(r.knobs).unwrap_or_default() };
+            page.unchosen = None;
+            page.focus = Focus::Ready(i);
+            if twice {
+                page.ready_at = None;
+                begin(page);
+            }
+        }
+        Press::NewPlanet => {
+            // a planet of one's own: another number, none of the ready ones, its settings as the
+            // planet comes, and the planet's settings opened on its map to choose a region
+            draw_another(page);
+            while crate::carried::READY.iter().any(|r| r.seed == page.choices.seed) {
+                draw_another(page);
+            }
+            let old = &page.choices.island;
+            page.choices.island = Island { globe: old.globe, people: old.people, towns: old.towns, ..Island::default() };
+            page.unchosen = None;
+            page.island = true;
+            page.more = false;
+            page.focus = Focus::NewPlanet;
+        }
         Press::Draw => {
             draw_another(page);
             page.focus = Focus::Draw;
@@ -2457,6 +2595,15 @@ fn keys(
         if keys.just_pressed(key) {
             match page.focus {
                 Focus::Field(f) => page.choices.step(f, by),
+                // (along the row of planets, New Planet last)
+                Focus::Ready(_) | Focus::NewPlanet => {
+                    let at = match page.focus {
+                        Focus::Ready(i) => i as i32,
+                        _ => crate::carried::READY.len() as i32,
+                    };
+                    let to = (at + by).clamp(0, crate::carried::READY.len() as i32) as usize;
+                    page.focus = if to < crate::carried::READY.len() { Focus::Ready(to) } else { Focus::NewPlanet };
+                }
                 Focus::More if (by > 0) != page.more => act(&mut page, Press::More),
                 Focus::Island if (by > 0) != page.island => act(&mut page, Press::Island),
                 _ => {}
@@ -2466,6 +2613,12 @@ fn keys(
     if keys.any_just_pressed([KeyCode::Enter, KeyCode::NumpadEnter, KeyCode::Space]) {
         match page.focus {
             Focus::Save(i) => act(&mut page, Press::GoOn(i)),
+            // a ready planet: chosen, and its game begun, as Enter on a field begins
+            Focus::Ready(i) => {
+                act(&mut page, Press::Ready(i));
+                act(&mut page, Press::Begin);
+            }
+            Focus::NewPlanet => act(&mut page, Press::NewPlanet),
             // a field of the new island, or of More: Enter begins with the choices as they stand
             Focus::Field(_) | Focus::Begin => act(&mut page, Press::Begin),
             Focus::Draw => act(&mut page, Press::Draw),
@@ -3203,7 +3356,7 @@ mod tests {
     /// A page of these choices and saves, at Begin, with nothing open, asked or typed, and the
     /// planet chosen.
     pub(super) fn page_of(choices: Choices, saves: Vec<Listed>) -> Page {
-        Page { choices, saves, focus: Focus::Begin, more: false, island: false, said: None, copying: None, mode: Mode::Window { from_game: false }, typing: None, naming: None, go: None, confirm: None, t0: std::time::Instant::now(), make: None, view: island_map::PlanetView::Height, unchosen: None, asking: false }
+        Page { choices, saves, focus: Focus::Begin, more: false, island: false, said: None, copying: None, mode: Mode::Window { from_game: false }, typing: None, naming: None, go: None, confirm: None, t0: std::time::Instant::now(), make: None, view: island_map::PlanetView::Height, unchosen: None, asking: false, ready_at: None }
     }
 
     fn line(s: &str) -> Vec<String> {
@@ -3246,7 +3399,7 @@ mod tests {
         assert_eq!(wanted(&line("--start-page"), &[]), Ok(Some(Asked { mode: Mode::Window { from_game: true }, size: None, crop: None })));
         assert_eq!(
             wanted(&line("--page-shot out/p.png,more,begin --size 1280x720"), &[]),
-            Ok(Some(Asked { mode: Mode::Picture(PictureAsk { path: "out/p.png".into(), more: true, family: false, begin: true, which: false, tip: None, start: None, no_settlers: false, no_ideas: false, experimental: false, island: false, sets: Island::default(), seed: None, time: false, still: false, slow: false, make: false, view: None, goon: false, globe: false, globe_pick: false }), size: Some((1280, 720)), crop: None }))
+            Ok(Some(Asked { mode: Mode::Picture(PictureAsk { path: "out/p.png".into(), more: true, family: false, begin: true, which: false, tip: None, start: None, no_settlers: false, no_ideas: false, experimental: false, island: false, sets: Island::default(), seed: None, time: false, still: false, slow: false, make: false, view: None, goon: false, globe: false, globe_pick: false, ready: None }), size: Some((1280, 720)), crop: None }))
         );
         // Go on pressed for the newest saved game, the page waiting for its planet
         assert!(matches!(wanted(&line("--page-shot p.png,goon"), &[]), Ok(Some(Asked { mode: Mode::Picture(PictureAsk { goon: true, .. }), .. }))));
@@ -3814,6 +3967,7 @@ mod tests {
         let texts = [
             which_line(4_294_967_295),
             ENTER_HINT.to_string(),
+            READY_HINT.to_string(),
             backed_up.split("\n\n").nth(1).unwrap().to_string(),
             not.split("\n\n").nth(1).unwrap().to_string(),
             preview_hint(&page.map_ask().island),
@@ -3825,6 +3979,46 @@ mod tests {
             }
         }
         assert!(backed_up.contains("island-7-families-6.previous.json"), "{backed_up}");
+    }
+
+    /// The row of ready-made planets (Lexi, 16 December 2026): a press puts the page on the planet
+    /// as a release carries it and lights it, whatever was chosen before; its command line names its
+    /// number and knobs and is read back to the land the release carries; a second press begins it;
+    /// and New Planet puts the page on a number of its own, none of the row's, with the planet's
+    /// settings opened, and lights itself.
+    #[test]
+    fn a_ready_planet_is_chosen_and_begun_from_its_row() {
+        let ready = &crate::carried::READY;
+        let mut page = page_of(Choices::default(), vec![]);
+        page.choices.island.people = Some(200_000.0);
+        page.unchosen = Some((page.choices.seed, page.choices.island.clone()));
+        assert!(!page.world_chosen() && page.choices.ready().is_none());
+        for (i, r) in ready.iter().enumerate() {
+            page.choices.island.knobs.insert("warmth".into(), 5.0);
+            act(&mut page, Press::Ready(i));
+            assert!(page.world_chosen() && page.choices.ready() == Some(i) && page.go.is_none(), "{}", r.name);
+            // (the people's settings are kept: they are no part of the planet)
+            assert_eq!(page.choices.island.people, Some(200_000.0));
+            let a = crate::parse(&page.choices.args()).unwrap();
+            let mut p = isostate_core::params::Rules::Game.params();
+            a.island.set(&mut p).unwrap();
+            assert_eq!((a.seed, p.land.globe), (r.seed, crate::carried::land_of(r.knobs).unwrap()), "{}", r.name);
+            // (a press of another chip between two of this one's is no double click)
+            page.ready_at = None;
+        }
+        act(&mut page, Press::Ready(0));
+        assert!(page.go.is_none());
+        act(&mut page, Press::Ready(0));
+        assert_eq!(page.go, Some(page.choices.args()));
+        let mut page = page_of(Choices::default(), vec![]);
+        act(&mut page, Press::Ready(2));
+        act(&mut page, Press::NewPlanet);
+        assert!(page.island && page.focus == Focus::NewPlanet && page.world_chosen() && page.choices.ready().is_none());
+        assert!(!ready.iter().any(|r| r.seed == page.choices.seed) && page.choices.island_said().knobs.is_empty());
+        // the keyboard reaches the row before the new game's choices, New Planet last in it
+        let order = page.order();
+        let at = |f: Focus| order.iter().position(|&o| o == f).unwrap();
+        assert!(at(Focus::Ready(0)) < at(Focus::NewPlanet) && at(Focus::NewPlanet) < at(Focus::Field(Field::Kind)));
     }
 
     #[test]

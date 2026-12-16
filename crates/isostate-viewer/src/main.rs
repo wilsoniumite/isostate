@@ -48,6 +48,7 @@ mod inspector;
 // ISLAND-MAP: the start page's small map of a new island, made off the main thread (island_map.rs)
 mod island_map;
 mod lab;
+mod land_report;
 mod live;
 mod living;
 mod sites;
@@ -214,6 +215,9 @@ struct Args {
     /// print what the showcase grows and keeps at each of its places, and stop
     /// (showcase/report.rs)
     places: bool,
+    /// print what a game's land grows and keeps, by biome, kind of ground, plant, flower and
+    /// animal, and stop (land_report.rs)
+    wilds: bool,
     /// the family game was asked for (`--family`): a start with somebody at the window is
     /// otherwise a sandbox
     family: bool,
@@ -326,6 +330,10 @@ it was left, behind a short card (Go on, or Begin again). --family plays the fam
   --list               print everything at the showcase and where it is, and stop
   --places             print what the showcase grows and keeps at each of its places, the
                        months they go by, and what covers each kind of ground, and stop
+  --wilds              print what a new game's land grows and keeps: its biomes and kinds of
+                       ground, and the plants, flowers and animals on it, each with its share
+                       of the land, and stop, keeping no game (with --seed and --island for
+                       the planet)
   --go NAME            open the showcase with the camera on the thing NAME names: the first
                        whose name is NAME, or else the first whose name has every word of it
                        (\"coke furnace 1760 38\"; --list shows the names)
@@ -410,12 +418,13 @@ Pictures and checks with no window:
   --ground-debug       draw the ground as flat class colours and nothing else
   --class-map          write the CPU's land class under every pixel of each view, and stop
   --script STEPS       play keys and clicks and print what happens (see src/script.rs)
-  --page-shot PATH[,more][,family][,start:WORD][,settlers:off][,ideas-by-sea:off][,experimental][,tip:NAME][,begin][,goon]
+  --page-shot PATH[,more][,family][,start:WORD][,settlers:off][,ideas-by-sea:off][,experimental][,tip:NAME][,ready:N][,begin][,goon]
                        a picture of the start page, with More open, with the family game
-                       chosen, with a start chosen and landfall's switches off, and then
-                       Begin pressed: the game it starts takes a picture of its own
-                       (PATH-island.png). With goon, Go on pressed for the newest saved
-                       game: where its planet is not stored yet, the page as it waits for it
+                       chosen, with a start chosen and landfall's switches off, with the
+                       Nth ready-made planet of the row chosen, and then Begin pressed: the
+                       game it starts takes a picture of its own (PATH-island.png). With
+                       goon, Go on pressed for the newest saved game: where its planet is
+                       not stored yet, the page as it waits for it
 
 The standard shots (src/shots.rs) and the lab (src/lab.rs):
 
@@ -601,6 +610,7 @@ fn parse(v: &[String]) -> Result<Args, String> {
         town: None,
         list: false,
         places: false,
+        wilds: false,
         family: false,
         to: None,
         pick: None,
@@ -714,6 +724,7 @@ fn parse(v: &[String]) -> Result<Args, String> {
             "--town" => { a.town = Some(named(opt, next(i)?, "a town's name")?); i += 1; }
             "--list" => { a.list = true; a.showcase = true; }
             "--places" => { a.places = true; a.showcase = true; }
+            "--wilds" => { a.wilds = true; a.new = true; a.fresh = true; }
             "--family" => a.family = true,
             "--families" => {
                 a.families = number(opt, &next(i)?)?;
@@ -945,8 +956,9 @@ fn opening(a: &Args) -> live::Opening {
         // a scripted run is a check, not the player's game: it goes on with an autosave only
         // when ISOSTATE_SAVES names the folder to look in
         shots: pictures || (a.script.is_some() && std::env::var_os("ISOSTATE_SAVES").is_none_or(|v| v.is_empty())),
-        // and, like a run that takes pictures, it writes no game unless --save names the place
-        unattended: pictures || a.script.is_some(),
+        // and, like a run that takes pictures, it writes no game unless --save names the place; nor
+        // does a report of the land (--wilds), which would else write over the planet's session
+        unattended: pictures || a.script.is_some() || a.wilds,
         restarted: std::env::var_os("ISOSTATE_RESTARTED").is_some_and(|v| !v.is_empty()),
         keep: a.keep,
         landfall: a.landfall,
@@ -1413,7 +1425,7 @@ fn main() {
     }
     // a run somebody is at keeps the sitting's log from here (diagnostics.rs): not the tools above,
     // nor a run that takes pictures or runs a script, nor the showcase's lists
-    if !nobody_at_it(&args) && !args.places && !args.list {
+    if !nobody_at_it(&args) && !args.places && !args.list && !args.wilds {
         diagnostics::begin(if args.showcase { "the showcase" } else if args.new { "a game" } else { "a recorded run" });
     }
     let t0 = std::time::Instant::now();
@@ -1490,6 +1502,10 @@ fn main() {
         }
         g.sites = world::timed("the land's kinds of ground", || sites::SiteGrid::over_field(&g));
         eprintln!("the land's conditions: {} places over {} cells", g.conditions.places.len(), g.conditions.cells.iter().flatten().count());
+        if args.wilds {
+            print!("{}", land_report::of(&g, cat));
+            std::process::exit(0);
+        }
         // and what its waters do: how many of its cells a river's floods reach, the tides cover,
         // or lie on a hardpan or the forest-steppe's, as far as their places say
         let laid: Vec<&living::Place> = g.conditions.cells.iter().flatten().map(|&(k, _)| &g.conditions.places[k]).collect();
@@ -4981,7 +4997,7 @@ mod tests {
         // asking for the list
         assert_eq!(args("--help").err().unwrap(), "");
         // the list names every option the reader knows
-        for opt in ["--new", "--seed", "--landfall", "--settlers", "--ideas-by-sea", "--load", "--save", "--keep", "--sandbox", "--family", "--families", "--to", "--advance", "--demo", "--year", "--size", "--at", "--look", "--yaw", "--pitch", "--dist", "--no-tilt", "--season", "--pick", "--overlay", "--describe", "--probe", "--xray", "--bare", "--town", "--view", "--shot", "--wait", "--frames", "--time", "--fps", "--measure", "--relief", "--strip", "--pan", "--crop", "--ground-debug", "--class-map", "--script", "--shots", "--land-shots", "--shots-compare", "--shots-note", "--compare-shots", "--compare", "--lab", "--out", "--tilt", "--loupe", "--turn", "--census", "--places", "--version", "--help", "--start-page", "--page-shot", "--carry-planets"] {
+        for opt in ["--new", "--seed", "--landfall", "--settlers", "--ideas-by-sea", "--load", "--save", "--keep", "--sandbox", "--family", "--families", "--to", "--advance", "--demo", "--year", "--size", "--at", "--look", "--yaw", "--pitch", "--dist", "--no-tilt", "--season", "--pick", "--overlay", "--describe", "--probe", "--xray", "--bare", "--town", "--view", "--shot", "--wait", "--frames", "--time", "--fps", "--measure", "--relief", "--strip", "--pan", "--crop", "--ground-debug", "--class-map", "--script", "--shots", "--land-shots", "--shots-compare", "--shots-note", "--compare-shots", "--compare", "--lab", "--out", "--tilt", "--loupe", "--turn", "--census", "--places", "--wilds", "--version", "--help", "--start-page", "--page-shot", "--carry-planets"] {
             assert!(USAGE.contains(opt), "the usage text leaves out {opt}");
         }
     }

@@ -63,6 +63,24 @@ pub use planet::*;
 /// The key of the code that makes a planet, taken when the game is built.
 pub mod maker;
 
+/// `make_carried` for a region put where the knobs `g` say (`GlobeParams::at`):
+/// the region laid flat there as `area` lays it, under the name `cache_path`
+/// gives it (the planet's, with a key of the place after it), and the whole
+/// planet's views under the planet's own name, where the region's map looks
+/// for them (`planet_views`). A ready planet whose land is a region chosen
+/// by hand is carried so (the viewer's `carried.rs`). It is kept here and not
+/// in `planet.rs`, whose code is in the planet's key (`maker`), so that it
+/// moves no planet's name.
+pub fn make_carried_at(seed: u64, g: &GlobeParams) -> Result<[(String, Vec<u8>); 2], String> {
+    let s = g.settings()?;
+    let p = isostate_globe::make(seed, &s);
+    let w = isostate_globe::wear(&p);
+    let a = chosen(&p, &w, g.at()).ok_or_else(|| format!("planet {seed} has no area of 240 by 168 km that is half land"))?;
+    let area = Area::from_flat(&p, &w, &flat::hand_over(&p, &w, &a, &flat::Frame::CORE_GLOBE));
+    let file = cache_path(seed, g)?.file_name().map(|f| f.to_string_lossy().into_owned()).ok_or("a planet's file has no name")?;
+    Ok([(file, to_bytes(&area)), (format!("{}.views", planet_name(seed, g)?), views_to_bytes(&Views::of(&p, &w)))])
+}
+
 /// The map the globe's land is laid on: 84 cells across by 120 down, north
 /// up (`Frame::CORE_GLOBE`). The switch asks for it (`check`).
 pub const GLOBE_W: usize = 84;

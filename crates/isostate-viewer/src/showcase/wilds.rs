@@ -872,6 +872,11 @@ impl Keeps {
     pub fn any(&self) -> bool {
         self.suits.iter().any(|&s| s > 0.0)
     }
+
+    /// The animals it keeps, by their rows in the catalogue (the land's report: land_report.rs).
+    pub fn animals(&self) -> impl Iterator<Item = usize> + '_ {
+        self.suits.iter().enumerate().filter(|&(_, &s)| s > 0.0).map(|(i, _)| i)
+    }
 }
 
 /// A spot of a land that a group of animals may be set down on (`set_down`): its own number,
