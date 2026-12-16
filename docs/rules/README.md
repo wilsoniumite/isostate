@@ -432,12 +432,25 @@ file of tests is named in `tests/all.rs` as `mod name;`, in its place in the
 order, or, if it sets something for its whole program (where planets are
 kept, a variable of the environment, its heap), as a program of its own in
 `Cargo.toml`: the crate has `autotests = false`, so a file named nowhere would
-never run, and `every_file_of_tests_is_run` fails until it is named. `tests/all.rs` puts a
-heap under each thread (`heaps.rs`), as the core's command does: a test runs
-on each processor at once in the one program, and on the process's one heap
-they would queue for their memory, which made the whole set take more than
-half an hour. Until 15 December 2026 each file was its own program, ninety-nine
-of them, each linked with the whole core in it.
+never run, and `every_file_of_tests_is_run` fails until it is named.
+`tests/all.rs` puts a heap under each thread (`heaps.rs`), as the core's
+command does: a test runs on each processor at once in the one program, and on
+the process's one heap they would queue for their memory, which made the whole
+set take more than half an hour. Until 15 December 2026 each file was its own
+program, each compiled and linked with the whole core in it: ninety-nine that
+day, and a hundred and three by the next.
+Measured on 16 December 2026 on one commit of the core, on the shared machine
+(processor time, which the machine's load moves far less than the clock):
+building the tests after a change to the core, with nothing of the last build
+reused (`CARGO_INCREMENTAL=0`), took 1,618 and 1,758 seconds of processor time
+as a hundred and five test programs (157 and 387 by the clock) and 461 and 471
+as eight (88 and 93); with the compiler's incremental cache, as the gate builds,
+112 against 23 to 158, by how much of the cache a change leaves. The run
+itself is as long as before, 7 to 13 minutes by the clock, both ways: its
+longest tests set it. The examples, which `cargo test` builds only to see that
+they compile, are checked by `run_tests.py` instead (`cargo check
+--examples`): 17 to 28 seconds of processor time where building them took 93
+to 129.
 
 ### Where a test is played
 
