@@ -115,9 +115,18 @@ fn both_starts_use_the_same_world_and_replay_next_month() -> Result<(), String> 
         // what was put away. Account for meals, better preparation and spoilage.
         let mut last = game.sim.st.engel.meals.month.closing;
         assert!(last > 0.);
-        for _ in 0..14 {
+        for month in 0..14 {
             game.month()?;
             let st = &game.sim.st;
+            if month < 2 {
+                use isostate_core::inspect::{self, Thing};
+                let t = st.town_active.iter().position(|&a| a).unwrap();
+                let told = inspect::tell(&game.sim, Thing::Town(t))?;
+                let rows = &told.groups.iter().find(|g| g.name == "Money and prices").unwrap().rows;
+                let no_news = month == 0 || landfall;
+                assert_eq!(rows.iter().any(|(k, v)| k == "grain prices by post" && v == "none received"), no_news);
+                assert_eq!(rows.iter().any(|(k, _)| k == "lowest before freight"), !no_news);
+            }
             let n = st.f_alive.len();
             assert!(n > st.F_count);
             assert_eq!(st.f_owner.len(), n);

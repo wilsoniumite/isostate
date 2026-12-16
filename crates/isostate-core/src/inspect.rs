@@ -287,6 +287,19 @@ fn town(sim: &Sim, t: usize) -> Result<(String, Vec<Group>), String> {
     g.row("the merchants' money", whole(st.merch_cash[t]));
     if let Some(&grain) = C.good_index.get("grain") {
         g.row("the price of grain", format!("{} a unit", amount(st.price[(t, grain)])));
+        // Quote only the news that reached these merchants. A connected
+        // market can start sending the post before the first letter arrives.
+        if let Some(news) = &st.market_news {
+            let reports: Vec<_> = (0..st.T_max).filter_map(|j| news.quote(t, j, grain).map(|p| (j, p))).collect();
+            g.row("grain prices by post", match reports.len() {
+                0 => "none received".to_string(),
+                1 => "one market".to_string(),
+                n => format!("{n} markets"),
+            });
+            if let Some(&(j, price)) = reports.iter().min_by(|a, b| a.1.total_cmp(&b.1)) {
+                g.row("lowest before freight", format!("{} at {}", amount(price), st.town_name[j]));
+            }
+        }
     }
     groups.push(g);
 
@@ -314,13 +327,12 @@ fn town(sim: &Sim, t: usize) -> Result<(String, Vec<Group>), String> {
         groups.push(g);
     }
 
-    // what the town knows: a method or technique is known once half of it is
-    // (the share the record draws as known), and arriving from a fiftieth, the
-    // share at which a works may be built on it (`firms`, `families`)
+    // A works may already use a method while it is still spreading.
     let mut g = Group::new("What it knows");
-    let known = (0..C.NT).filter(|&k| st.know[(t, k)] >= 0.5).count();
-    g.row("methods and techniques known", format!("{known} of {}", C.NT));
-    let mut arriving: Vec<(f64, usize)> = (0..C.NT).map(|k| (st.know[(t, k)], k)).filter(|&(v, _)| v > 0.02 && v < 0.5).collect();
+    let known = |range: std::ops::Range<usize>| range.filter(|&k| st.know[(t, k)] > KNOWS).count();
+    g.row("methods known here", format!("{} of {}", known(0..C.M), C.M));
+    g.row("other ideas", format!("{} of {}", known(C.M..C.NT), C.NT - C.M));
+    let mut arriving: Vec<(f64, usize)> = (0..C.NT).map(|k| (st.know[(t, k)], k)).filter(|&(v, _)| v > KNOWS && v < 0.5).collect();
     arriving.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
     if arriving.is_empty() {
         g.row("arriving", "none");

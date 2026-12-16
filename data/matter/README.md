@@ -14,8 +14,11 @@ of this branch will change again while the new economy takes shape.
 ## What to try
 
 Start planet 7 as Settled in the sandbox. Open Markets, then Goods.
-Click a group and follow a buyer back to its inputs. To see the same
-trade from one town's end, select Bramham and press K for Making.
+Click a group and follow a buyer back to its inputs. Select Bramham.
+Its card compares the methods known here with those known elsewhere
+on the island in the selected year. The live town inspection also
+shows how many other markets sent grain prices that reached Bramham
+and the lowest of those prices before freight. Press K for Making.
 Compare what is wanted, what has been made, and what the town could
 actually buy. A listing is no promise that an island can make the good.
 

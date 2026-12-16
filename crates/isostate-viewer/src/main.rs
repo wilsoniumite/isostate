@@ -3981,6 +3981,10 @@ fn describe(r: &Replay, cen: &[(f32, f32)], what: Pick, k: usize, trades: &[Opti
             let i = k * r.n_towns + t;
             let since = if town.founded < r.y0 { format!("a market town before {}", r.y0) } else { format!("founded {}", town.founded) };
             let mut s = format!("{}\n{}\n{} people in its market area, {} in the town, in {}.", town.name, since, fmt_pop(r.town_pop[i]), fmt_pop(r.town_urban[i]), year);
+            if let Some(lines) = goods_card::town_methods(r, k, t) {
+                s.push_str("\n\n");
+                s.push_str(&lines);
+            }
             // traffic (the core's docs/rules/traffic.md): its five largest partners, from the books
             if let Some(lines) = traffic::trade_lines(r, k, t) {
                 s.push_str("\n\n");
