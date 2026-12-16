@@ -935,6 +935,50 @@ horses. The file gives both maker keys so a world with the two
 separate machines can require both. The combined bill is for a
 trial with the general machinery trade.
 
+### Let the farms choose
+
+From the repository root, write two trials and run each through
+1900. Use the same command with `reaper` in place of `sickle` for the
+second run. Each settings file sets the end year. Later on the task
+rules offer tractors and combines. Extending the trial would require
+deciding which machine does which job.
+
+```
+cargo run --profile work -p isostate-matter --example crops -- --trial runs/harvest
+cargo run --profile work -p isostate-core -- sweep --seeds gate --rules game --families 6 --start settled,landfall --params runs/harvest/sickle/params.toml --faults --standing --out runs/harvest/sickle/results
+```
+
+The two trials start with the compiled world's prices, stocks and
+tasks. Both can discover farm machinery as usual. On one island the
+farmer keeps the sickle. On the other a farmer who knows of the
+reaper may order machinery at the local price. Both replace the
+same line on the same field. There is one bid for the land.
+
+Call the hours and hectares for the whole basket `h` and `a`. At
+fixed supplies of both, the field's production rule gives the ratio
+
+```
+(h_sickle / h_reaper) ^ (1 - alpha) * (a_sickle / a_reaper) ^ alpha
+```
+
+The land share `alpha` is 0.4032. The ratio is 1.04192. Allowing
+for the horses' work and feed cuts the gain to 4.19% on the
+mixed staple. This expresses a change of technique as a change
+in output at the old land share. It cannot say which farmer has
+cheap pasture. Steel production makes no further change to a
+horse reaper.
+
+A farm keeping the pair in service orders 0.00139827 units of
+machinery per unit of its own output. A better equipped farm
+produces more than the average. The [machine rule](../rules/machines.md)
+allows for that when totalling the orders. The stock in use moves
+towards the share keeping machines up, reduced by any shortfall
+in deliveries, by one part in 96 each month. This common time to
+equip a farm is an approximation. The service bill already pays
+for wear on the two machines at their separate rates.
+
+See [the island runs](../worlds/matter.md#bringing-in-the-harvest-16-december-2026).
+
 ## Where things are
 
 - [matter-route.md](matter-route.md): the route this page serves.
