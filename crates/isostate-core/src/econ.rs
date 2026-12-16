@@ -652,7 +652,12 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     } else {
         crate::wants::choose_with_drink(hpc, &unit, gamma, beta, crate::wants::Rich::Off, &P.engel, ends, drink.as_ref())
     };
-    let (q_hh, subcost, meal_orders) = st.engel.meals.orders(&st.pop, hpc, &unit, C.subsistence[0], choose);
+    let (q_hh, subcost, meal_orders) = if P.engel.preview_meals {
+        st.engel.meals.orders(&st.pop, hpc, &unit, C.subsistence[0], choose)
+    } else {
+        let (q, sub) = choose(hpc);
+        (q, sub, Vec::new())
+    };
     let subcost = if room_rent.is_some() { full_sub } else { subcost };
     // the far cost (docs/rules/far-cost.md): the month's spending by need, each town's (nothing while off)
     crate::far::note_month(st, P, &q_hh, &unit);

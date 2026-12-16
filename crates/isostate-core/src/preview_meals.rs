@@ -1,4 +1,4 @@
-//! Preview of tools/farm_trial's Rich policy. Five equally numerous groups
+//! Household meals, from tools/farm_trial's Rich policy. Five equally numerous groups
 //! plan from shares of the town's one budget. Their averaged orders go
 //! into the ordinary market. Only food delivered to the food need can be
 //! eaten, spent on preparation, or kept in the town's cupboards.
@@ -73,7 +73,7 @@ fn allocate(available: f64) -> Uses {
 #[derive(Default, Debug, Clone)]
 pub struct Meals {
     /// Rations held by the five groups in each town. Absolute quantities
-    /// survive changes in population. No stock at the start of the preview.
+    /// survive changes in population and the turn of the year.
     pub pantry: Vec<Groups>,
     // When several goods supply food, keep their portions separate for
     // spoilage. Indexed by eligible food goods only, not every world good.
@@ -99,10 +99,7 @@ impl Meals {
         &self, pop: &[f64], money: &[f64], unit: &Mat, ration: f64,
         choose: impl Fn(&[f64]) -> (Mat, Vec<f64>),
     ) -> (Mat, Vec<f64>, Vec<Groups>) {
-        if self.pantry.is_empty() {
-            let (q, sub) = choose(money);
-            return (q, sub, Vec::new());
-        }
+        assert_eq!(self.pantry.len(), pop.len(), "each town needs a cupboard for every budget");
         let groups = BUDGETS.len() as f64;
         let mut orders = vec![Groups::default(); pop.len()];
         let mut q = Mat::zeros(unit.rows, unit.cols);

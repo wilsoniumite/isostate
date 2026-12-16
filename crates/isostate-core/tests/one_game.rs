@@ -18,8 +18,17 @@ fn both_starts_use_the_same_world_and_replay_next_month() -> Result<(), String> 
         for name in c.good_index.keys() {
             assert_eq!(members.iter().filter(|&&key| key == name).count(), 1, "{name}");
         }
+        // The last unrecorded December and the first January must agree on
+        // what was put away. Account for meals, better preparation and spoilage.
+        let mut last = game.sim.st.engel.meals.month.closing;
+        assert!(last > 0.);
         for _ in 0..14 {
             game.month()?;
+            let m = &game.sim.st.engel.meals.month;
+            assert!((m.opening - last).abs() < 1e-8);
+            let used = m.eaten.iter().sum::<f64>() + m.prepared + m.lost + m.closing;
+            assert!((m.opening + m.delivered - used).abs() < 1e-9 * used.max(1.));
+            last = m.closing;
         }
         let written = game.save(124);
         assert_eq!(written.format, 8);

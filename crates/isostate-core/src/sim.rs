@@ -251,6 +251,11 @@ pub fn init_before_firms(P: &Params, C: &Content, world: World, rng: &mut Rngs) 
     firms::update_productivity(&mut st, C, P);
     land::update_land_use(&mut st, C, P, C.start_year, &pbar, &wbar, true);
     land::delta_fields(&mut st, C, P);
+    // The first firms and the markets of the 1740s already serve the five
+    // budgets. Food bought in December stays in those same cupboards in January.
+    if P.engel.preview_meals {
+        st.engel.meals.pantry = vec![Default::default(); st.T_max];
+    }
     (st, pbar, wbar)
 }
 
@@ -304,6 +309,12 @@ pub fn seed_firms(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, pbar:
     // wants (docs/rules/wants.md): without shelter, less the room's rent, and bent toward the ends
     let q = match crate::wants::seed_choice(C, P, &unit, pbar, &share) {
         Some(q) => q,
+        None if P.engel.preview_meals => {
+            let rich = crate::engel::rich_now(C, &P.engel, C.start_year);
+            st.engel.meals.orders(&st.pop, &vec![2.1; T], &unit, C.subsistence[0], |cash| {
+                crate::engel::les(cash, &unit, &C.subsistence, &C.shares, &rich, &P.engel)
+            }).0
+        }
         None => econ::les(&vec![2.1; T], &unit, &C.subsistence, &C.shares).0,
     };
     let d = econ::goods_from_services(&q, &share, &props);
@@ -780,11 +791,6 @@ pub fn start_from(P: &Params, content: Content, mut st: State, mut rngs: Rngs) -
     crate::turn_times::start_run();
     // engel: the lean's date (the warm-up's months ran with none, and lean nowhere)
     st.engel.year_now = y0;
-    // The farm trial compares identical openings. The first month's
-    // households start with empty cupboards after the usual warm-up.
-    if P.engel.preview_meals {
-        st.engel.meals.pantry = vec![Default::default(); st.T_max];
-    }
     if P.market_news.enabled {
         crate::market_news::start(&mut st, &C);
     }
