@@ -82,3 +82,6 @@ What a managing session would otherwise take several sessions to find out again.
 - Count discovery and use separately. On settled 3 the trial with room and washing reached 1900 without discovering soap. Its history through 1900 agreed with the longer run which found it in 2012. A comparison requiring a full year after discovery would drop the island that took longest.
 - A discovery measured in years of output has a threshold of 10¹⁸ if the island made none of the good in the warm-up. Check the production, even if opening stocks or sales are nonzero. Use a fixed quantity to try an improvement to a new industry.
 - The money check in the core used to print the month number starting at zero. In old logs a suffix of 11 means December. Check the revision before comparing the date with a run file.
+- Check both merchant rules against a destination that sent no price. The rule that divides a stock across several routes can bypass the older calculation and see the current price even with a delayed post.
+- Compare the food a group bought, what it actually ate and the change in its cupboard. The share of a town below a ration cannot be read from a town average.
+- When a new rule is saved, try opening its file with the old reader too. A reader that drops an unknown field on saving can change the next replay even if it warned about the rules.
