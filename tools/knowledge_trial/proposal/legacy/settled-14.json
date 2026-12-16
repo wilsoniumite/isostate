@@ -1,0 +1,19 @@
+{
+  "format": 6,
+  "version": "0.5.0",
+  "rules": {"name":"game","fingerprint":"5682aa96ee06c0b4"},
+  "seed": 7,
+  "families": 6,
+  "started": 0,
+  "saved": "1970-01-01 00:00 UTC",
+  "year": 1750,
+  "month": 2,
+  "family": "Fairfax",
+  "seat": "Bramham",
+  "worth": 784798,
+  "check": "5d6bb543e13c2d89",
+  "land": true,
+  "land_model": 2,
+  "orders": [],
+  "waiting": []
+}

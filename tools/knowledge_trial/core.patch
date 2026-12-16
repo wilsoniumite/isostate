@@ -1,0 +1,86 @@
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -93,4 +93,5 @@
+ pub mod mat;
+ pub mod mines;
++pub mod news;
+ pub mod money;
+ pub mod names;
+--- a/src/state.rs
++++ b/src/state.rs
+@@ -157,4 +157,5 @@
+ #[derive(Clone, Debug, Default)]
+ pub struct State {
++    pub news: crate::news::News,
+     pub world: World,
+     pub N: usize,
+--- a/src/econ.rs
++++ b/src/econ.rs
+@@ -468,4 +468,5 @@
+ /// on that stream.
+ pub fn step_month(st: &mut State, C: &Content, P: &Params) {
++    crate::news::exchange(st, P);
+     month_ledger(st, C, P);
+ }
+@@ -1804,10 +1805,11 @@
+                     let k = (i * na + j) * G + g;
+                     tau[k] = crate::carriage::freight_at(st, P, ti) * C.weight[g] * c + P.handling * p[(ti, g)];
+-                    let gap = p[(tj, g)] - p[(ti, g)] - tau[k];
+-                    let mut frac = if i == j { 0.0 } else { (gap / p[(tj, g)].max(1e-9)).clamp(0.0, 0.5) * P.trade_k };
++                    let Some(quote) = st.news.price(ti, tj, g, p[(tj, g)]) else { continue };
++                    let gap = quote - p[(ti, g)] - tau[k];
++                    let mut frac = if i == j { 0.0 } else { (gap / quote.max(1e-9)).clamp(0.0, 0.5) * P.trade_k };
+                     // trade.routes: and what the route has come to send
+                     if i != j && !routes.is_empty() {
+                         by_gap[i * G + g] += frac * st.inv[(ti, g)];
+-                        frac += crate::trade::route(&mut routes, P, st.T_max, G, ti, tj, g, gap / p[(tj, g)].max(1e-9));
++                        frac += crate::trade::route(&mut routes, P, st.T_max, G, ti, tj, g, gap / quote.max(1e-9));
+                     }
+                     want[k] = frac * st.inv[(ti, g)];
+@@ -1845,4 +1847,5 @@
+             }
+         }
++        st.news.observe(&A_idx, &tg, G, &qt, &tau, p);
+         let mut ex_q = Mat::zeros(na, G);
+         let mut im_q = Mat::zeros(na, G);
+--- a/src/tech.rs
++++ b/src/tech.rs
+@@ -255,4 +255,5 @@
+     }
+     let k = st.know.clone();
++    st.news.announcements(&k);
+     let discovered: Vec<bool> = (0..C.NT).map(|t| st.tech_year[t] >= 0 || C.tech_known[t] || sea.is_some_and(|s| s.know[t] > 0.0)).collect();
+     for i in 0..T {
+@@ -260,6 +261,7 @@
+             let mut contact = 0.0;
+             for j in 0..T {
+-                contact += Wn[i * T + j] * k[(j, t)];
+-            }
++                contact += Wn[i * T + j] * st.news.skill(i, j, t, k[(j, t)]);
++            }
++            let domestic = contact;
+             if let Some(s) = sea {
+                 contact += Wa[i] * s.know[t];
+@@ -269,5 +271,10 @@
+             let on = if discovered[t] && act[i] { 1.0 } else { 0.0 };
+             st.know[(i, t)] = (kv + dk * on).clamp(0.0, 1.0);
+-        }
+-    }
+-}
++            if t < C.M && !C.tech_known[t] && kv <= 0.02 && st.know[(i, t)] > 0.02 {
++                let alone = kv + P.diffusion_rate * (1.0 - kv) * (kv + 0.7 * (contact - domestic)) * on;
++                st.news.readings.crossed += 1;
++                st.news.readings.needed += usize::from(domestic > 0.0 && alone <= 0.02);
++            }
++        }
++    }
++}
+--- a/src/mines.rs
++++ b/src/mines.rs
+@@ -438,5 +438,5 @@
+         let Some(field) = st.world.field(&C.sector_field[s]) else { continue };
+         let fx: Vec<f64> = (0..N)
+-            .map(|c| if st.world.land[c] && field[c] > 0.0 { m::powf(worn(P, field[c], st.mine_dug[(r, c)]), 1.0 / a) } else { 0.0 })
++            .map(|c| if st.world.land[c] && st.news.proved(r, c) && field[c] > 0.0 { m::powf(worn(P, field[c], st.mine_dug[(r, c)]), 1.0 / a) } else { 0.0 })
+             .collect();
+         let hx: Vec<f64> = offs.iter().map(|o| m::powf(1.0 / (1.0 + m.haul * o.2), 1.0 / a)).collect();

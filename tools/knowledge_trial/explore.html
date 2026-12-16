@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>When news travels faster · Isostate</title>
+<style>
+:root{--ink:#172f35;--muted:#52666a;--hair:#d8d6ca;--rust:#a3431a;--green:#00675e;--paper:#f6f3eb}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.48 system-ui,sans-serif}
+main{width:min(1120px,93%);margin:26px auto 55px}
+header,.row,.key{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{border-top:3px double var(--ink);padding:11px 0;border-bottom:1px solid var(--ink)}
+small,header,label span,.tag{font:600 11px/1.5 ui-monospace,monospace;text-transform:uppercase;letter-spacing:1.55px}
+header span:first-child{letter-spacing:2px}
+h1,h2,h3,p{margin:0}h1{font:normal clamp(38px,6.1vw,76px)/1.07 Georgia,serif;letter-spacing:-.043em;margin:28px 0 11px}
+h1 i{color:var(--green)} .lead{font:20px/1.44 Georgia,serif;max-width:755px;margin:0 0 26px}
+.controls{display:grid;grid-template-columns:1fr 1fr 1.15fr;align-items:end;gap:18px;border-top:1px solid var(--hair);padding-top:16px}
+select{font:inherit;background:#fffdf8;color:var(--ink);border:1px solid #b1b8b2;border-radius:4px;padding:8px 10px;width:100%}
+label span{display:block;color:var(--muted);margin:0 0 6px}
+input{width:100%;accent-color:var(--green);cursor:pointer}output{font:30px Georgia,serif}
+#description{color:var(--muted);font-size:14px;margin:13px 0 18px;min-height:1.45em}
+.key{justify-content:flex-start;gap:20px;font-size:14px;flex-wrap:wrap;font-weight:600;margin-bottom:12px}
+.key span:before{display:inline-block;width:25px;border-top:3px dashed;content:"";vertical-align:middle;margin-right:8px}
+.key span+span:before{border-top-style:solid}
+.a{color:var(--rust)}.b{color:var(--green)}
+#grid{display:grid;grid-template-columns:1fr 1fr;gap:15px}
+article{min-width:0;background:#fffefa;border:1px solid var(--hair);border-radius:7px;padding:17px 20px}
+article select{font-size:14px;width:auto;max-width:66%;border:0;border-bottom:1px solid var(--hair);border-radius:0;padding:4px 0}
+h2{font:26px/1.2 Georgia,serif}
+.reading{display:flex;gap:14px;align-items:baseline;font:32px/1.3 Georgia,serif;margin:10px 0 0;font-variant-numeric:tabular-nums}
+.reading i{color:#999;font:18px system-ui}
+svg{display:block;width:100%;margin:2px 0 6px;overflow:visible}
+svg text{font:13px system-ui;fill:var(--muted)}
+article p,.note{font-size:14px;color:var(--muted);line-height:1.5}
+.table{overflow:auto;margin:15px 0 12px}
+table{width:100%;white-space:nowrap;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:14px}
+td,th{text-align:right;border-bottom:1px solid var(--hair);padding:9px 10px}
+th:first-child,td:first-child{text-align:left}
+tbody tr.active{background:#e2eee7;color:#06534e}
+button{color:inherit;background:none;border:0;border-bottom:1px dotted;cursor:pointer;text-align:left;font:inherit;padding:0}
+section{margin-top:30px}
+#brewer{border-left:3px solid var(--green);padding:3px 16px}
+#brewer select{max-width:100%;margin:12px 0 8px;width:auto}
+#brewer h2{margin-bottom:6px}
+#example{font:20px/1.45 Georgia,serif}
+#example b{font-weight:normal;font-variant-numeric:tabular-nums}
+#scout{padding:10px 0}
+summary{cursor:pointer;font-weight:600}
+details{border-top:1px solid #aeb8b2;margin-top:22px;padding-top:16px}details p{max-width:850px;margin:10px 0}
+@media(max-width:780px){#grid,.controls{grid-template-columns:1fr}main{margin-top:12px}.controls{gap:10px}article{padding:14px 12px}.key{gap:12px}h2{font-size:22px}.lead{font-size:18px}article select{font-size:13px}header{font-size:10px}svg text{font-size:16px}}
+</style>
+<main>
+<header><span>Isostate &nbsp; / &nbsp; Field notes</span><span>1750 – 1779</span></header>
+<h1>When news travels <i>faster</i></h1>
+<p class="lead">What if a merchant’s quote, a brewer’s recipe and a surveyor’s field notes travelled together? Follow the same starting island through two histories.</p>
+<div class="controls">
+<label><span>Starting world</span><select id="world"></select></label>
+<label><span>Compare quarterly carriers with</span><select id="policy"></select></label>
+<label><span>Read the charts in</span><div class="row"><input aria-label="Year" id="year" type="range" min="1750" max="1779" value="1769"><output id="date" for="year"></output></div></label>
+</div>
+<p id="description"></p>
+<div class="key"><span class="a">Quarterly carriers</span><span class="b" id="alt"></span></div>
+<div id="grid"></div>
+<section id="brewer">
+<h2>From invention to first production</h2>
+<p class="note" id="matched"></p>
+<select aria-label="Choose a matched production method and town" id="which"></select>
+<p id="example"></p>
+<details><summary>All new methods produced outside the inventing town</summary>
+<p class="note">Each column counts receiving towns that ever produced with the method, summed across the selected worlds. This includes methods that spread in only one history.</p>
+<div class="table"><table><thead><tr><th>Method</th><th>Quarterly carriers</th><th id="other"></th></tr></thead><tbody id="recipes"></tbody></table></div>
+</details>
+</section>
+<section>
+<h2>Across all thirty years</h2>
+<p class="note">Select a row to compare it with the carriers above. Counts sum across the chosen islands. Income is the mean across months and islands.</p>
+<div class="table"><table><thead><tr><th>News service</th><th>No margin</th><th>Quote age</th><th>Recipe years</th><th>Ever made</th><th>Hit rate</th><th>Ever dug</th><th>Income</th></tr></thead><tbody id="record"></tbody></table></div>
+<p class="note">A recipe year counts one year in which one other town cleared the knowledge threshold for a new domestic method. “Ever made” counts distinct town and method pairs that actually produced. “Ever dug” counts mineral and square pairs where extraction began after a find.</p>
+<p class="note" id="scout"></p>
+</section>
+<details open><summary>What the comparison can tell us</summary>
+<p>Each run uses the Rust game with six families. The five settled Matter islands are the main comparison. Other starts and the ordinary rules are separate checks. In a group, percentages pool the underlying amounts. A dash means there were no observations. Survey measures do not apply to the unmodified game.</p>
+<p>The carriers leave quarterly and take one to four months, depending on travel cost. Each market gets the latest issue from every connected source. Freight is unchanged. Contact with teachers scales with the number of delivery months. Try “Study old reports” to remove that assumption.</p>
+<p>Each town can survey one nearby untested square per month. Known workings and surface shows are public from the start. Only after choosing a site does a survey read the hidden geology. It can prove coal or ore down to 150 m. There is no charge for a search. A find can be leased publicly at the next mine review.</p>
+<p>The service is assigned by the experiment. No one has to invent or fund it. Histories can diverge through migration, production, prices and the order of later random draws. Some merchants run negative balances and the game flags some accounting discrepancies. Treat income differences as exploratory.</p>
+</details>
+</main>
+<script>
+const data=__HISTORIES__;
+const matched=__MATCHED__;
+const production=__PRODUCTION__;
+const $=s=>document.getElementById(s);
+const rules={
+ carrier:['Quarterly carriers',''],
+ wire:['Instant news','Every connected market receives this month’s edition before orders. Prices, methods and survey reports all travel together.'],
+ post:['Monthly post','A new edition goes out every month and arrives one month later. All three readers use it.'],
+ upgrade:['Upgrade in 1760','Both histories use carriers through 1759. From January 1760 all three readers get instant news in the second history.'],
+ prices:['Instant prices only','Only merchants see up-to-date quotes. Teachers and surveyors still wait for the carriers.'],
+ skills:['Instant methods only','Only technical reports travel instantly, with monthly opportunities to learn. Everything else goes by carrier.'],
+ reports:['Instant surveys only','Surveyors can use the latest field notes from other markets. Prices and methods still arrive by carrier.'],
+ local:['Local surveys only','Surveyors use their own observations alone. Markets still share prices and technical reports by carrier.'],
+ reread:['Study old reports','The carriers follow their usual schedule. Once a technical report arrives it can be studied at full intensity between visits.'],
+ game:['Original game','The original game sees current prices and complete deposits, and uses its usual diffusion rule. Changing the deposit rule makes this a separate benchmark.']
+};
+const labels={
+ matter:'Matter · settled',ordinary:'Ordinary · settled',landfall:'Matter · landfall'
+};
+const groups={};
+for(const name of Object.keys(data)){
+ let [world,seed,start]=name.split('-'), key=start==='landfall'?start:world;
+ (groups[key]??=[]).push(name);
+}
+const option=(v,text)=>new Option(text,v);
+for(const [k,cases] of Object.entries(groups)){
+ $('world').add(option(k,labels[k]+' · all '+cases.length));
+ for(const name of cases) $('world').add(option(name,labels[k]+' · '+name.split('-')[1]));
+}
+const metrics={
+ wrong:['No margin','Share of shipment value whose destination price no longer covered the source price and freight. This checks prices at dispatch. Actual resale returns are unknown.','%',2],
+ age_value:['Quote age','Average age of the destination quote used at dispatch, weighted by shipment value.',' mo',2],
+ trade:['Shipment value','Goods shipped between towns, valued at source prices in millions of money units.','m',2],
+ eligible:['Recipes available','Town and method pairs outside the place of invention that cleared the game’s knowledge threshold at year end.','',0],
+ made:['Recipes put to use','Cumulative town and method pairs outside the place of invention that produced with a new domestic method.','',0],
+ discoveries:['Methods invented','New production methods first discovered on these islands by the end of the year.','',0],
+ hits:['Survey hit rate','Share of surveyed squares revealing previously hidden, workable coal or iron ore within reach.','%',1],
+ dug:['Discoveries mined','Cumulative mineral and square pairs from the surveys that have yielded actual output.','',0],
+ leased:['Discoveries leased','Mineral and square pairs proved by surveys and leased to a pit at year end.','',0],
+ redirected:['Searches redirected','Share of searches where using incoming reports changed the chosen square compared with local notes on the same day.','%',1],
+ income:['Real income','Mean monthly reading of the game’s real household income measure, averaged across the selected islands.','',2],
+ pop:['Population','Combined population at year end, in thousands of people.','k',1],
+ gdp_pc:['Real GDP per person','Monthly real GDP per person, averaged across months and selected islands.','',2],
+ towns:['Towns','Active markets across the selected islands at year end.','',0]
+};
+const panels=[['Trade','wrong','age_value','trade'],['Technology','made','eligible','discoveries'],['Prospecting','dug','hits','leased','redirected'],['Economy','income','pop','gdp_pc','towns']];
+panels.forEach(([title,...keys],i)=>{
+ const a=document.createElement('article');
+ a.innerHTML='<div class="row"><h2>'+title+'</h2><select aria-label="'+title+' measure" id="m'+i+'"></select></div><div id="c'+i+'"></div>';
+ $('grid').append(a);
+ for(const key of keys) $('m'+i).add(option(key,metrics[key][0]));
+ $('m'+i).onchange=render;
+});
+const cases=()=>groups[$('world').value]||[$('world').value];
+function series(rule,key,t){
+ const get=k=>cases().reduce((s,c)=>{
+    const a=data[c][rule][k];
+    return s+(t<0?a.reduce((a,b)=>a+b,0):a[t]);
+ },0);
+ if(['wrong','age_value'].includes(key))return get('trade')?get(key)/get('trade')*(key==='wrong'?100:1):null;
+ if(['hits','redirected'].includes(key))return get('tests')?100*get(key)/get('tests'):null;
+ if(['dug','leased'].includes(key)&&rule==='game')return null;
+ if(['income','gdp_pc'].includes(key))return get(key)/cases().length/(t<0?30:1);
+ return get(key)/({trade:1e6,pop:1000}[key]||1);
+}
+function fmt(v,key){return v===null?'—':v.toLocaleString('en-GB',{minimumFractionDigits:metrics[key][3],maximumFractionDigits:metrics[key][3]})+metrics[key][2];}
+function chart(key,rule,t){
+ const runs=['carrier',rule].map(r=>Array.from({length:30},(_,j)=>series(r,key,j)));
+ const valid=runs.flat().filter(x=>x!==null), ceiling=Math.max(...valid,0)||1;
+ const top=metrics[key][3]===0 ? Math.ceil(ceiling/2)*2 : ceiling>=10 ? Math.ceil(ceiling/2)*2 : Math.ceil(ceiling*10.2)/10, bottom=['pop','income','gdp_pc'].includes(key)&&valid.length?Math.min(...valid)*.95:0;
+ const x=i=>50+414*i/29, y=v=>126-(v-bottom)/(top-bottom)*112;
+ let s='<svg viewBox="0 0 484 151" role="img" aria-label="'+metrics[key][0]+' from 1750 to 1779">';
+ for(const v of [bottom,(top+bottom)/2,top]){
+   s+='<path d="M50 '+y(v)+' H464" stroke="#deded6"/><text text-anchor="end" x="44" y="'+(y(v)+4)+'">'+Number(v.toPrecision(3))+'</text>';
+ }
+ for(const i of [0,10,20,29])s+='<text x="'+x(i)+'" y="146" text-anchor="middle">'+(1750+i)+'</text>';
+ if(rule==='upgrade')s+='<rect x="'+x(10)+'" y="14" width="'+(464-x(10))+'" height="112" fill="#00675e" opacity=".055"/>';
+ s+='<path d="M'+x(t)+' 9 V130" stroke="#748486" stroke-width="1"/>';
+ runs.forEach((a,i)=>{
+   let d='',move=true;
+   a.forEach((v,j)=>{if(v===null){move=true;return;}d+=(move?'M':'L')+x(j)+' '+y(v)+' ';move=false;});
+   const color=i?'#00675e':'#a3431a';
+   s+='<path d="'+d+'" stroke="'+color+'" stroke-width="2.6" fill="none" stroke-linejoin="round" '+(i?'':'stroke-dasharray="6 4"')+'/>';
+   if(a[t]!==null)s+='<circle r="'+(i?3.6:5)+'" cx="'+x(t)+'" cy="'+y(a[t])+'" fill="'+color+'" stroke="white"/>';
+ });
+ if(!valid.length)s+='<text x="255" y="56" text-anchor="middle">No observations</text>';
+ return '<div class="reading"><span class="a">'+fmt(runs[0][t],key)+'</span><i>→</i><span class="b">'+fmt(runs[1][t],key)+'</span></div>'+s+'</svg><p>'+metrics[key][1]+'</p>';
+}
+function example(rule){
+ $('recipes').replaceChildren();
+ $('other').textContent=rules[rule][0];
+ const names=new Set();
+ const counts=['carrier',rule].map(r=>{
+   const sums={};
+   for(const c of cases())for(const [k,n] of Object.entries(production[c][r])){
+    names.add(k);sums[k]=(sums[k]||0)+n;
+   }
+   return sums;
+ });
+ for(const k of [...names].sort()){
+   const row=$('recipes').insertRow();
+   row.insertCell().textContent=k.replaceAll('_',' ');
+   for(const a of counts)row.insertCell().textContent=a[k]||0;
+ }
+ const entries=matched.filter(r=>r.rule===rule&&cases().includes(r.case));
+ const gains=entries.map(r=>+r.years_sooner).sort((a,b)=>a-b);
+ const n=gains.length;
+ $('which').hidden=!n;
+ $('example').hidden=!n;
+ if(!n){$('which').replaceChildren();$('example').replaceChildren();$('matched').textContent='No identical inventions reached production in the same receiving town in both histories.';return;}
+ const med=(gains[Math.floor((n-1)/2)]+gains[Math.floor(n/2)])/2;
+ const sooner=gains.filter(x=>x>0).length,later=gains.filter(x=>x<0).length;
+ $('matched').textContent='Only pairs with the same method, origin, invention year and receiving town in both runs are included. Of '+n+(n===1?' match, ':' matches, ')+sooner+' started earlier, '+(n-sooner-later)+' tied and '+later+' started later. The median was '+(med===0?'unchanged.':Math.abs(med)+(Math.abs(med)===1?' year':' years')+(med>0?' earlier.':' later.'));
+ const was=$('which').value;
+ $('which').replaceChildren();
+ const key=e=>[e.case,e.method,e.origin,e.town,e.discovered].join('|');
+ for(const e of entries)$('which').add(option(key(e),e.method.replaceAll('_',' ')+' · '+e.origin+' → '+e.town+' · seed '+e.case.split('-')[1]));
+ const pick=entries.find(e=>key(e)===was)||entries.find(e=>e.town==='Garthorpe'&&e.method==='steam_brewery')||entries[0];
+ $('which').value=key(pick);
+ $('which').onchange=()=>{
+   const e=entries[$('which').selectedIndex];
+   $('example').replaceChildren(e.origin+' discovered the method in '+e.discovered+'. '+e.town+' first produced with it in ');
+   for(const [cls,year,tail] of [['a',e.carrier,' with quarterly carriers and in '],['b',e.comparison,' in the second history.']]){
+     const b=document.createElement('b');b.className=cls;b.textContent=year;$('example').append(b,tail);
+   }
+ };
+ $('which').onchange();
+}
+function render(){
+ const rule=$('policy').value,t=+$('year').value-1750;
+ example(rule);
+ const whole=k=>series(rule,k,-1).toLocaleString('en-GB');
+ $('scout').textContent=rule==='game'?'':'Survey check for '+rules[rule][0].toLowerCase()+'. Incoming reports changed '+whole('redirected')+' of '+whole('tests')+' choices. They turned '+whole('gained')+' dry choices into hits and '+whole('missed')+' hits into dry choices compared with using local notes that day. An unchosen square can recur, so the counts measure decisions.';
+ $('alt').textContent=rules[rule][0];$('date').value=t+1750;
+ $('description').textContent=rules[rule][1];
+ panels.forEach((p,i)=>$('c'+i).innerHTML=chart($('m'+i).value,rule,t));
+ $('record').replaceChildren();
+ for(const r of Object.keys(rules)){
+  if(!data[cases()[0]][r])continue;
+  const row=$('record').insertRow(),cell=row.insertCell();
+  if(r===rule)row.className='active';
+  if(r==='carrier') cell.textContent=rules[r][0];
+  else{ const b=document.createElement('button');b.textContent=rules[r][0];b.onclick=()=>{$('policy').value=r;render();$('policy').focus();};cell.append(b); }
+  for(const key of ['wrong','age_value','eligible','made','hits','dug','income']){
+    row.insertCell().textContent=fmt(series(r,key,['made','dug'].includes(key)?29:-1),key);
+  }
+ }
+}
+function init(){
+ const was=$('policy').value;
+ $('policy').replaceChildren();
+ for(const [k,[name]] of Object.entries(rules))if(k!=='carrier'&&data[cases()[0]][k])$('policy').add(option(k,name));
+ if(was&&data[cases()[0]][was])$('policy').value=was;
+ render();
+}
+$('world').onchange=init;$('policy').onchange=render;$('year').oninput=render;init();
+</script>
+</html>
