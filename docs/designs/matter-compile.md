@@ -979,6 +979,94 @@ for wear on the two machines at their separate rates.
 
 See [the island runs](../worlds/matter.md#bringing-in-the-harvest-16-december-2026).
 
+## Which rows reach a market, 16 December 2026
+
+Run the catalogue from the root of the repository.
+
+```
+cargo run --profile work -p isostate-matter --example catalogue -- --out runs/catalogue
+```
+
+The catalogue follows 2,622 goods and 22,476 processes. A process
+can meet the requirements for knowing how to do it before anyone
+can supply all its inputs. To count it in the third column, require
+a finite price for each input and some product left over after
+deducting what the process itself uses. The dates are the decades of
+the compiler's history. A town on an island has to find its own way.
+
+| Year | Processes known | Processes with supplies | Goods with a price | Compiled methods with supplies |
+|---|---:|---:|---:|---:|
+| 1750 | 12,555 | 6,999 | 1,738 | 21 |
+| 1850 | 12,979 | 7,959 | 1,784 | 28 |
+| 1900 | 21,137 | 16,510 | 2,227 | 36 |
+| 2050 | 22,475 | 20,895 | 2,515 | 37 |
+
+The last column counts the methods selected for the thirty-good
+world whose rows meet those tests. A further fourteen methods keep
+their existing cards. To trace a product, start with its key in
+`goods.tsv`, follow the numbers in `flows.tsv` to `processes.tsv`,
+then look in `cards.tsv` for what the compiler did with it. Two
+processes can have the same name. The numbers identify them within
+one catalogue. Use the keys when comparing editions of the menu.
+
+### A supplier of lump coke
+
+Twenty furnace rows use `nat:coke`. The two that reach the island
+used to include the oven in the ironworks. In the trial, an oven
+can stand in another town, buy the coal and sell the coke. Freight
+and the chance of a shortage now enter twice, once on each journey.
+
+The gasworks gets its methane from another process. That process
+also yields carbon (`el:C`), tar and hydrogen. It supplies no lump
+coke. In the thirty-good world on area 7, iron from a coke furnace
+first appeared in 1784 on the settled start and 1778 on landfall.
+The first gas came in 1806 and 1813. Tying the supply to gas would
+have kept both furnaces waiting.
+
+One load is 29 kg, the same as coal. The [plant bill](../../crates/isostate-matter/data/plant.toml)
+estimates 403,879 kg a year for one oven. Divide by twelve and
+by 29 for a monthly capacity of 1,161 loads. The oven is known
+from the start and runs at the skill used for the bill. Its product
+keeps like coal and can be traded. It has no use for household
+warmth or general heat in this comparison.
+
+| At a new works of the usual size | Amount |
+|---|---:|
+| Loads of coal per load of coke, including preparation | 1.80187 |
+| Units of heat per load | 0.73774 |
+| Hours in the oven and its preparation per load | 0.74015 |
+| Loads of coke per 18.1 kg of iron, cold blast | 0.98497 |
+| Loads of coke per 18.1 kg of iron, hot blast | 0.57048 |
+
+For each furnace put its new bill beside the bill for making its
+coke. Together they need exactly as much coal, heat and labour in
+each of the five classes as before, before rounding. A separate
+oven also has to buy the materials to build it. The game still
+omits the labour and heat of erecting plant.
+
+### Running the two islands
+
+The new good needs its own opening measurement. From the repository
+root, run the three steps in order, then play the island.
+
+```
+cargo run --profile work -p isostate-matter --example compile -- --trades crates/isostate-matter/data/trades/coke.toml --out runs/coke
+cargo run --profile work -p isostate-core --example opening_sales -- --world runs/coke --out runs/coke/opening.toml
+cargo run --profile work -p isostate-matter --example compile -- --trades crates/isostate-matter/data/trades/coke.toml --opening runs/coke/opening.toml --out runs/coke
+cargo run --profile work -p isostate-core -- sweep --seeds gate --rules game --families 6 --start settled,landfall --end-year 2050 --params runs/coke/params.toml --faults --standing --out runs/coke/results
+```
+
+Repeat with `runs/inside` in place of `runs/coke` throughout and add
+`--keep-folded` to both compile commands. The oven is still known,
+so a town considering sites for new works draws sites for it in
+both runs. Without this check even the first year differs. In the
+second run every furnace continues to make its own coke.
+
+Both measurements gave the same sales for the thirty existing goods
+as in the smaller world. The oven opens with no coke in stock. The
+two runs agree on every observation of the opening and the warm-up.
+Only the two furnaces change their bills and tasks.
+
 ## Where things are
 
 - [matter-route.md](matter-route.md): the route this page serves.
