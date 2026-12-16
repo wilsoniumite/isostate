@@ -112,7 +112,7 @@ fn both_starts_use_the_same_world_and_replay_next_month() -> Result<(), String> 
         }
         assert_eq!(scheduled, 245);
         // The last unrecorded December and the first January must agree on
-        // what was put away. Account for meals, better preparation and spoilage.
+        // what was put away. Every food is eaten, lost or kept.
         let mut last = game.sim.st.engel.meals.month.closing;
         assert!(last > 0.);
         for month in 0..14 {
@@ -136,9 +136,21 @@ fn both_starts_use_the_same_world_and_replay_next_month() -> Result<(), String> 
             assert_eq!(st.bm.f_held.len(), n);
             let m = &game.sim.st.engel.meals.month;
             assert!((m.opening - last).abs() < 1e-8);
-            let used = m.eaten.iter().sum::<f64>() + m.prepared + m.lost + m.closing;
+            let used = m.eaten.iter().sum::<f64>() + m.lost + m.closing;
+            for i in 0..5 {
+                assert!(m.meat[i] + m.milk[i] <= m.eaten[i] + 1e-8);
+            }
             assert!((m.opening + m.delivered - used).abs() < 1e-9 * used.max(1.));
             last = m.closing;
+        }
+        // The two groups of buyers have different food mixes. Each column
+        // of the annual needs table must reconcile to its own receipts.
+        let books = &game.sim.st.acct;
+        let year = &books.years[0];
+        let rec = books.year(0).expect("first year's accounts");
+        for (i, paid) in [year.spend_households, year.spend_landlords + year.spend_families].into_iter().enumerate() {
+            let needs = rec.needs.chunks_exact(2).map(|row| row[i] as f64).sum::<f64>();
+            assert!((needs - paid).abs() <= 1e-5 * paid.abs() + 1e-3, "column {i} needs {needs}, paid {paid}");
         }
         let written = game.save(124);
         assert_eq!(written.format, 8);

@@ -608,6 +608,7 @@ fn cell(sim: &Sim, c: usize) -> Result<(String, Vec<Group>), String> {
 // ---------------------------------------------------------------- the island
 
 pub const FOOD_EATEN: &str = "Food eaten";
+pub const FOOD_VARIETY: &str = "Meat and milk";
 pub const BELOW_RATION: &str = "People below the food line";
 
 /// The last completed month, one share of a monthly ration per person
@@ -622,6 +623,17 @@ fn food_eaten(month: &crate::preview_meals::Reading, first_year: i64, played: us
     let heads = month.people / month.eaten.len() as f64;
     for (i, &rations) in month.eaten.iter().enumerate() {
         group.row(format!("Budget {}", i + 1), fmt_pct(rations / heads, 1));
+    }
+    for (i, &rations) in month.eaten.iter().enumerate() {
+        let part = month.meat[i] + month.milk[i];
+        let percent = if rations <= 0. {
+            "–".to_string()
+        } else if part > 0. && part < 0.0005 * rations {
+            "<0.1%".to_string()
+        } else {
+            fmt_pct(part / rations, 1)
+        };
+        group.row(FOOD_VARIETY, percent);
     }
     let share = month.hungry / month.people;
     let who = if share == 0. {
@@ -638,9 +650,15 @@ fn food_eaten(month: &crate::preview_meals::Reading, first_year: i64, played: us
 #[test]
 fn meals_use_the_population_at_the_table_and_the_month_just_finished() {
     let mut m = crate::preview_meals::Reading { people: 50., hungry: 30., eaten: [0., 4., 7.5, 10., 11.2], ..Default::default() };
+    m.meat[3] = 2.;
+    m.milk[3] = 1.;
+    m.milk[1] = 0.001;
     assert!(food_eaten(&m, 1750, 0).is_none());
     let rows = food_eaten(&m, 1750, 12).unwrap().rows;
-    assert_eq!(rows.iter().map(|(_, v)| v.as_str()).collect::<Vec<_>>(), ["December 1750", "0.0%", "40.0%", "75.0%", "100.0%", "112.0%", "60.0% ate less than 82% of a ration."]);
+    assert_eq!(rows.iter().map(|(_, v)| v.as_str()).collect::<Vec<_>>(), [
+        "December 1750", "0.0%", "40.0%", "75.0%", "100.0%", "112.0%",
+        "–", "<0.1%", "0.0%", "30.0%", "0.0%", "60.0% ate less than 82% of a ration.",
+    ]);
     assert_eq!(food_eaten(&m, 1750, 13).unwrap().rows[0].1, "January 1751");
     m.people = 0.;
     assert!(food_eaten(&m, 1750, 13).is_none());

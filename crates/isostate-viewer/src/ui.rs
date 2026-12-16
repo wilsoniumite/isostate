@@ -2199,12 +2199,21 @@ fn meals_row(p: &mut ChildSpawnerCommands, f: &Handle<Font>, meals: &isostate_co
             h.spawn(text(f, &meals.name, 16.0, INK));
             h.spawn(text(f, date, 14.0, MUTED));
         });
-        c.spawn(text(f, "Five equal groups, smallest budget first.", 13.0, MUTED));
-        c.spawn((Node { justify_content: JustifyContent::SpaceAround, padding: UiRect::vertical(Val::Px(3.0)), border_radius: BorderRadius::all(Val::Px(7.0)), ..default() }, BackgroundColor(PAPER_2))).with_children(|row| {
-            for (_, percent) in shares {
-                row.spawn(text(f, percent, 16.0, INK));
-            }
-        });
+        let split = shares.iter().position(|(key, _)| key == isostate_core::inspect::FOOD_VARIETY).unwrap_or(shares.len());
+        let (rations, variety) = shares.split_at(split);
+        for (caption, figures) in [
+            ("Share of a ration, smallest budget first", rations),
+            ("Share of food from meat and milk", variety),
+        ] {
+            if figures.is_empty() { continue; }
+            c.spawn(text(f, caption, 13.0, MUTED));
+            c.spawn((Node { padding: UiRect::vertical(Val::Px(3.0)), border_radius: BorderRadius::all(Val::Px(7.0)), ..default() }, BackgroundColor(PAPER_2))).with_children(|row| {
+                for (_, percent) in figures {
+                    row.spawn(Node { width: Val::Percent(100.0 / figures.len() as f32), justify_content: JustifyContent::Center, ..default() })
+                        .with_children(|cell| { cell.spawn(text(f, percent, 15.0, INK)); });
+                }
+            });
+        }
         if let Some(line) = hunger {
             c.spawn(text(f, line, 13.0, MUTED));
         }

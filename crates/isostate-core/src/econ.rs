@@ -653,12 +653,18 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         crate::wants::choose_with_drink(hpc, &unit, gamma, beta, crate::wants::Rich::Off, &P.engel, ends, drink.as_ref())
     };
     let (q_hh, subcost, meal_orders) = if P.engel.preview_meals {
-        st.engel.meals.orders(&st.pop, hpc, &unit, C.subsistence[0], choose)
+        st.engel.meals.orders(C, &st.pop, hpc, &unit, &st.price, &props, choose)
     } else {
         let (q, sub) = choose(hpc);
-        (q, sub, Vec::new())
+        (q, sub, crate::preview_meals::Orders::default())
     };
     let subcost = if room_rent.is_some() { full_sub } else { subcost };
+    // Landlords choose independently before the households' actual food
+    // purchases replace the common mix in the spending accounts.
+    let (q_l, _) = crate::wants::choose_with_drink(lpcg, &unit, gamma, lord_beta, crate::wants::Rich::Off, &P.engel, ends, drink.as_ref());
+    let mut d_lord = goods_from_services(&q_l, &share, &props);
+    let (mut share, mut unit) = (share, unit);
+    let lord_food = meal_orders.mix(C, &mut share, &mut unit, &st.price);
     // the far cost (docs/rules/far-cost.md): the month's spending by need, each town's (nothing while off)
     crate::far::note_month(st, P, &q_hh, &unit);
     if P.people.far_cost {
@@ -679,9 +685,6 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     let towns: Vec<usize> = (0..T).collect();
     ledger.ask((Buyer::Households, Trade::Day), Line::new(towns.clone(), towns.clone(), Fold::EachRow, d_hh));
 
-    // (the landlords' budgets are reckoned above, before the room's month)
-    let (q_l, _) = crate::wants::choose_with_drink(lpcg, &unit, gamma, lord_beta, crate::wants::Rich::Off, &P.engel, ends, drink.as_ref());
-    let mut d_lord = goods_from_services(&q_l, &share, &props);
     for t in 0..T {
         for v in d_lord.row_mut(t) {
             *v *= lord_pop[t];
@@ -1367,7 +1370,6 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     };
     // every line's got, at its trade's fill
     ledger.fill(fill, fill_plant);
-    let mut share = share;
     if P.fuel.ration && P.fuel.fallback {
         let market = crate::fuel::Market {
             stock: &st.inv, price: &st.price, people: &st.pop, lords: &lord_pop,
@@ -2023,6 +2025,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
             fam_by_town: &fam_by_town, lord_budget: &lord_budget,
             hh_spend: &hh_spend, lord_spend: &lord_spend, urban_pay: rent_booked.as_deref().unwrap_or(&urban_pay),
             q_hh: &q_hh, q_l: &q_l, share: &share, lord_pop: &lord_pop,
+            lord_food: &lord_food,
             meals: meals.as_ref(),
             ledger: &ledger,
             prod_TG: &prod_TG, exports: &exports, imports: &imports, w: &w, supply: &supply,
@@ -2178,8 +2181,8 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         }
     }
     // service 4 is implements, service 0 is food (as hard-coded in Python)
-    st.food_ratio = if !meal_orders.is_empty() {
-        st.engel.meals.receive(C, &P.people, &st.pop, &meal_orders, &share, &ledger.fill, &decay)
+    st.food_ratio = if !meal_orders.by_food.is_empty() {
+        st.engel.meals.receive(C, &P.people, &st.pop, &meal_orders, &ledger.fill, &decay)
     } else if let Some(m) = &meals {
         (0..T).map(|t| m.eaten[t] / st.pop[t].max(1.0) / C.subsistence[0]).collect()
     } else if P.wants.enabled && P.wants.meals {

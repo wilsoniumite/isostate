@@ -75,7 +75,7 @@ pub struct EngelParams {
     pub lean_from: i64,
     /// Years from `lean_from` until the richer set is the leaned one.
     pub lean_years: i64,
-    /// Preview only. Five budgets, prepared meals and food kept at home.
+    /// Five budgets, a choice of foods at local prices and food kept at home.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub preview_meals: bool,
 }

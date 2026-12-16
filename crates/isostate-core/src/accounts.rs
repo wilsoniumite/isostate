@@ -680,6 +680,8 @@ pub struct Month<'a> {
     pub q_l: &'a Mat,
     pub meals: Option<&'a crate::wants::Meals>,
     pub share: &'a Mat,
+    /// Town by food, in service order. Empty when both use the same mix.
+    pub lord_food: &'a [f64],
     pub lord_pop: &'a [f64],
     /// The month's ledger of buyers: what each line got, and what each market
     /// was asked and sold, and at what fill.
@@ -1274,6 +1276,12 @@ pub fn note_month(st: &mut State, C: &Content, P: &Params, m: &Month) {
                 }
             }
             a.needs[(t * S + s) * 2] += m.q_hh[(t, s)] * st.pop[t] * paid;
+            if s == 0 && !m.lord_food.is_empty() {
+                let foods = &C.servers[0];
+                paid = foods.iter().enumerate().map(|(j, &(g, prop))| {
+                    m.lord_food[t * foods.len() + j] / prop * lg.fill[(t, g)] * p[(t, g)]
+                }).sum();
+            }
             a.needs[(t * S + s) * 2 + 1] += m.q_l[(t, s)] * m.lord_pop[t] * paid;
         }
         if let Some(meals) = m.meals {

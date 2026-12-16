@@ -49,6 +49,12 @@ game's usual rules. Take back restores the state before the last edit.
   is the one with the deepest shortage averaged over its five groups.
   A large meal in one household cannot offset another household's hunger.
   Town hunger in the news still means the town as a whole ran short.
+  Families compare the price of a ration of each food in the market.
+  They can replace part of the cheapest one with milk or meat. Fresh
+  and salted meat satisfy one appetite, so the cheaper one per ration
+  gets the order. The earlier trial's extra grain charge is gone. The
+  food table also reports how much of each group's meal came from meat
+  and milk. These are shares of food energy, not shares of spending.
 * Both starts limit mining to the merchants' orders. A service can
   be sold the month after it is made. The merchant cannot keep the
   unsold part for another month or aim at two months in reserve.

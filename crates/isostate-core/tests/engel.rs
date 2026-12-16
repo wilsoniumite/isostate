@@ -39,7 +39,7 @@ fn preview_meals_open_after_warmup_and_account_for_the_food_brought_home() {
         let m = &s.st.engel.meals.month;
         let eat = m.eaten.iter().sum::<f64>();
         assert_eq!(stock, m.opening);
-        assert!((m.opening + m.delivered - eat - m.prepared - m.lost - m.closing).abs() < 1e-8 * (1. + m.delivered));
+        assert!((m.opening + m.delivered - eat - m.lost - m.closing).abs() < 1e-8 * (1. + m.delivered));
         assert!(m.delivered <= m.ordered + 1e-7);
         assert!((s.st.pop.iter().zip(&s.st.food_ratio).map(|(n, f)| n.max(1.) * f).sum::<f64>() - eat).abs() < 1e-7);
         stock = m.closing;

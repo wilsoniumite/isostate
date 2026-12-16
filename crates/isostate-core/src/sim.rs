@@ -284,15 +284,17 @@ pub fn after_transport(st: &mut State, C: &Content, P: &Params) {
 pub fn seed_firms(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, pbar: &Mat, wbar: &[f64]) {
     let T = st.T_max;
     let props = C.household_props(&st.tech_year);
-    let (share, unit) = econ::service_mix_widths(pbar, &props, &crate::tree::widths(C, P)); // tree: a width for each need
+    let (mut share, mut unit) = econ::service_mix_widths(pbar, &props, &crate::tree::widths(C, P)); // tree: a width for each need
     // wants (docs/rules/wants.md): without shelter, less the room's rent, and bent toward the ends
     let q = match crate::wants::seed_choice(C, P, &unit, pbar, &share) {
         Some(q) => q,
         None if P.engel.preview_meals => {
             let rich = crate::engel::rich_now(C, &P.engel, C.start_year);
-            st.engel.meals.orders(&st.pop, &vec![2.1; T], &unit, C.subsistence[0], |cash| {
+            let (q, _, meals) = st.engel.meals.orders(C, &st.pop, &vec![2.1; T], &unit, pbar, &props, |cash| {
                 crate::engel::les(cash, &unit, &C.subsistence, &C.shares, &rich, &P.engel)
-            }).0
+            });
+            meals.mix(C, &mut share, &mut unit, pbar);
+            q
         }
         None => econ::les(&vec![2.1; T], &unit, &C.subsistence, &C.shares).0,
     };
