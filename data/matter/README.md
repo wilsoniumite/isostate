@@ -48,7 +48,14 @@ game's usual rules. Take back restores the state before the last edit.
   than 82% of a ration. A town's worst month for deaths and emigration
   is the one with the deepest shortage averaged over its five groups.
   A large meal in one household cannot offset another household's hunger.
-  Town hunger in the news still means the town as a whole ran short.
+  The region names the market with the most people short of food.
+  Select that town in the sandbox to see the smallest meal there.
+  Compare what the group had in its cupboard and what it ordered
+  with what it received. The five budgets run from smallest to largest.
+  When a district changes markets, households take the same share of
+  their group's cupboard as they do of its cash. The food keeps its
+  original spoilage rate. Town hunger in the news still means the
+  town as a whole ran short.
   Families compare the price of a ration of each food in the market.
   They can replace part of the cheapest one with milk or meat. Fresh
   and salted meat satisfy one appetite, so the cheaper one per ration

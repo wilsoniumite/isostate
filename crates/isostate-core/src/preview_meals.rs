@@ -226,6 +226,38 @@ impl Meals {
         self.peak_dearth.fill(0.);
     }
 
+    /// A district changing markets keeps the food in its kitchens. Use
+    /// the same shares as household cash, all from the opening stocks.
+    /// Keep each food separate so it still spoils at its own rate.
+    pub(crate) fn move_with_cells(&mut self, share: &Mat) {
+        if self.by_food.is_empty() {
+            return;
+        }
+        let towns = self.pantry.len();
+        debug_assert_eq!((share.rows, share.cols), (towns, towns));
+        let width = self.by_food.len() / towns;
+        let before = self.by_food.clone();
+        for from in 0..towns {
+            for (to, &part) in share.row(from).iter().enumerate() {
+                if part <= 0. {
+                    continue;
+                }
+                for j in 0..width {
+                    for (i, &old) in before[from * width + j].iter().enumerate() {
+                        let amount = old * part;
+                        self.by_food[from * width + j][i] -= amount;
+                        self.by_food[to * width + j][i] += amount;
+                    }
+                }
+            }
+        }
+        for (total, foods) in self.pantry.iter_mut().zip(self.by_food.chunks_exact(width)) {
+            for (i, x) in total.iter_mut().enumerate() {
+                *x = foods.iter().map(|r| r[i]).sum();
+            }
+        }
+    }
+
     /// Preserve the mix of non-food purchases from each group's ordinary
     /// choice. Landlords keep their own orders. Rent, if any, has been paid.
     pub(crate) fn orders(
@@ -375,6 +407,23 @@ mod tests {
         m.by_food.clear();
         let ratio = m.receive(&c, &pp, &[50.], &Orders { by_food: vec![[0.8; 5]] }, &fill, &decay);
         assert!((m.peak_dearth(0) - dearth_depth(&pp, ratio[0])).abs() < 1e-10);
+    }
+
+    #[test]
+    fn new_markets_keep_each_groups_food_without_passing_on_new_receipts() {
+        let mut m = Meals {
+            pantry: vec![[12., 0., 0., 0., 0.], [0., 0., 0., 0., 8.], [0.; 5]],
+            by_food: vec![[8., 0., 0., 0., 0.], [4., 0., 0., 0., 0.], [0.; 5], [0., 0., 0., 0., 8.], [0.; 5], [0.; 5]],
+            ..Default::default()
+        };
+        let mut shares = Mat::zeros(3, 3);
+        shares[(0, 1)] = 0.25;
+        shares[(0, 2)] = 0.5;
+        shares[(1, 2)] = 0.5;
+        m.move_with_cells(&shares);
+        assert_eq!(m.pantry, [[3., 0., 0., 0., 0.], [3., 0., 0., 0., 4.], [6., 0., 0., 0., 4.]]);
+        assert_eq!(m.by_food[4], [4., 0., 0., 0., 0.]);
+        assert_eq!(m.by_food[5], [2., 0., 0., 0., 4.]);
     }
 
     #[test]
