@@ -43,18 +43,18 @@ jobs:
           restore-keys: ${{ env.TARGET }}-work-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}-
       - name: Build once
         id: build
-        run: cargo test --locked --profile work -p isostate-core --test golden_game --target "$TARGET" --no-run
+        run: cargo test --locked --profile work -p isostate-core --test golden_game --features wage-trace --target "$TARGET" --no-run
       - name: Run together under Rosetta
         id: together
         env:
           ISOSTATE_GOLDEN_TRACE: "1"
-        run: cargo test --locked --profile work -p isostate-core --test golden_game --target "$TARGET" -- --nocapture
+        run: cargo test --locked --profile work -p isostate-core --test golden_game --features wage-trace --target "$TARGET" -- --nocapture
       - name: Run one at a time under Rosetta
         id: serial
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         env:
           ISOSTATE_GOLDEN_TRACE: serial
-        run: cargo test --locked --profile work -p isostate-core --test golden_game --target "$TARGET" -- --nocapture --test-threads=1
+        run: cargo test --locked --profile work -p isostate-core --test golden_game --features wage-trace --target "$TARGET" -- --nocapture --test-threads=1
       - name: Report both schedules
         if: always()
         env:

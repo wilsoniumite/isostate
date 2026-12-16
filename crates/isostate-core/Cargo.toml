@@ -52,6 +52,10 @@ path = "tests/prospect.rs"
 name = "lists"
 path = "tests/lists.rs"
 
+[features]
+# Extra observations in the monthly market for the on-demand Mac comparison.
+wage-trace = []
+
 [dependencies]
 rand = { version = "0.10.3", default-features = false }
 rand_pcg = "0.10"

@@ -396,6 +396,9 @@ pub struct State {
     /// A test sets this to find each town's wage by the Python's plain bisection,
     /// every midpoint evaluated, with no Newton steps to say where the root is.
     pub plain_bisection: bool,
+    /// The latest market, only in a diagnostic build. No history in a game.
+    #[cfg(feature = "wage-trace")]
+    pub wage_trace: Vec<crate::econ::WageTrace>,
 
     // ---------------- engel (empty while `engel.enabled` is off)
     /// What the observer keeps for the chained price index and the budget shares.
