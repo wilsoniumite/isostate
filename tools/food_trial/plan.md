@@ -53,3 +53,23 @@ These thresholds are judgements for this experiment. Keep misses visible.
 A recommendation for an in-game trial needs sound accounting, the fixed
 price pattern, and a measurable effect of either flexible uses on nutrition
 or differences in income on hunger. Keep subsequent variations separate.
+
+## Follow-up after the first run
+
+The first run used 50 portions per ration. Its 25% crop test met the
+calorie bar in seven cases, and the staple share rose in only three.
+Checking 100, 200 and 400 portions moved some counts, including the
+memory test. Keep all four resolutions and use 400 for detailed flows.
+Check the six-month recovery gap both for total rations (the first
+measure) and for the sum of absolute changes in the four foods. The
+latter can reveal offsetting changes.
+
+Split the processor comparison into fixed feed alone and fixed brewing
+alone. Add a grain-only domestic yield cut of 25% with potatoes unaffected.
+Account for the meat that today's reduction in feed costs next month.
+Keep these exploratory comparisons separate from the predictions.
+
+To separate memory from physical inventories, also give two shoppers 60
+months on the bottom and top budgets, respectively. Then give both the
+same middle budget, an empty pantry and identical prices. Compare first
+purchases and repeat without memory. This is a mechanism check only.
