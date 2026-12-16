@@ -32,6 +32,12 @@ pub use trade::Trade;
 /// A hand-month, hours: 26 days of 8 (`haul::HOURS_A_MONTH`).
 pub const HOURS_A_MONTH: f64 = 208.0;
 
+/// Card coefficient in worker-months. At initial skill A0 and usual
+/// capacity K0 the works spends `hours` worker-hours per world unit.
+pub fn labour_at_usual_size(hours: f64, a0: f64) -> f64 {
+    hours / HOURS_A_MONTH * a0 / 1.8
+}
+
 /// Matter as the compile reads it: the world set up with the hand pass on and every other switch off, the
 /// 1750 menu with its hand hours, each row's hours by class, and the step's prices.
 pub struct Matter {
@@ -1052,7 +1058,7 @@ pub fn method_card(mx: &Matter, game: &Game, hand: &Hand, map: &Map, cache: &std
         *inputs.entry(fuel.clone()).or_insert(0.0) += heat / h;
         heat = 0.0;
     }
-    let labor = (acc.labour_h() + acc.rent) / HOURS_A_MONTH * a0 / 1.8;
+    let labor = labour_at_usual_size(acc.labour_h() + acc.rent, a0);
     // the plant bill, its goods folded to the world's (their hours and heat left out: the core's plant is goods)
     let (mut capital, mut bill, mut bill_left) = (None, String::new(), Vec::new());
     if let Some(b) = crate::plant_bills::bill_for(&mx.e.m, &mx.e.d, &mx.e.pr, r) {
