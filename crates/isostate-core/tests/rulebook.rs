@@ -16,7 +16,7 @@ use std::collections::BTreeSet;
 
 use isostate_core::edits::{self, Edit};
 use isostate_core::params::{default_params, switches, RULES};
-use isostate_core::rulebook::{rulebook, unfound, Entry, Kind, FIXED, PINNED, WIDE, WIDE_OFFERS};
+use isostate_core::rulebook::{player_names, rulebook, unfound, Entry, Kind, FIXED, WIDE, WIDE_OFFERS};
 use isostate_core::save::Game;
 use isostate_core::sweep::set_field;
 
@@ -92,9 +92,9 @@ fn a_number_the_run_does_not_read_is_not_walked() {
 }
 
 #[test]
-fn the_pinned_names_and_every_rules_switch_are_there() {
+fn the_player_choices_and_every_rules_switch_are_there() {
     let book = rulebook(&default_params());
-    for name in PINNED {
+    for name in player_names() {
         let e = entry(&book, name).unwrap_or_else(|| panic!("{name} is pinned and not a rule's name"));
         assert!(matches!(e.kind, Kind::Number | Kind::Choice), "{name} is pinned and is {:?}", e.kind);
         assert!(!e.offers.is_empty(), "{name} is pinned and offers nothing");
@@ -195,7 +195,7 @@ fn the_dial_is_offered_in_multiples_and_set_by_hand_to_tenfold() {
     // hundredfold, and stands among the most asked. Under default_params(): the dial's
     // offers are read from the rules, so the case leans on no island's history but
     // the dial being 1 under them (it says so if not).
-    assert!(PINNED.contains(&"tasks.dial") && WIDE.contains(&"tasks.dial"));
+    assert!(player_names().any(|n| n == "tasks.dial") && WIDE.contains(&"tasks.dial"));
     let P = default_params();
     assert_eq!(P.tasks.dial, 1.0, "the game's dial is no longer 1: the words below are of its multiples");
     let book = rulebook(&P);

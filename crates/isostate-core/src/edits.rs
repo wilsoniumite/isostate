@@ -685,13 +685,14 @@ fn rule(sim: &mut Sim, name: &str, value: &serde_json::Value) -> Result<(String,
     // the value before, as the rules write it (a rule that stands at its
     // default is not written out, so its numbers are not there to read), and
     // the value as it was given
-    let at = |doc: &serde_json::Value| name.split('.').try_fold(doc, |at, part| at.get(part)).map(|v| v.to_string());
+    let at = |doc: &serde_json::Value| name.split('.').try_fold(doc, |at, part| at.get(part)).map(|v| crate::rulebook::display_value(name, v));
     let old = serde_json::to_value(&sim.params).ok().as_ref().and_then(at).unwrap_or_else(|| "its default".to_string());
-    let new = value.to_string();
+    let new = crate::rulebook::display_value(name, value);
+    let label = crate::rulebook::label(name);
     sim.params = P;
-    let title = format!("By hand: the rule {name}, {old} to {new}");
+    let title = format!("By hand: {label}, {old} to {new}");
     let text = format!(
-        "The rule {name} was set by hand from {old} to {new}, and the region is run under it from this month on. A saved session keeps the change in its log, and plays it again in the same month."
+        "{label} changed from {old} to {new}. The change takes effect this month and stays in the saved game."
     );
     Ok((title, text, None))
 }

@@ -282,7 +282,7 @@ fn the_new_edits_saved_and_loaded_are_the_same_to_the_last_digit() {
     let news: Vec<&str> = a.sim.events.iter().filter(|e| e.kind == "hand").map(|e| e.title.as_str()).collect();
     eprintln!("the hand's news: {news:?}");
     assert_eq!(news.len(), 3);
-    assert!(news[1].contains("money.growth") && news[1].contains("0.0175 to 0.03"), "{}", news[1]);
+    assert!(news[1].contains("Annual growth of the money supply") && news[1].contains("1.75% to 3%"), "{}", news[1]);
     for _ in 0..3 {
         a.year().unwrap();
         a.turn();

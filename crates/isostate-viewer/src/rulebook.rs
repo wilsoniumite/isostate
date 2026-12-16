@@ -1,11 +1,8 @@
 //! The sandbox's Rules tab (`docs/designs/sandbox.md`, 4.6 and 6.6): the
 //! island's rules, to read and to change by hand.
 //!
-//! The rules come from the game's thread (`Cmd::Rules`), which walks every
-//! name the sweep's `--set` can set (`isostate_core::rulebook`) and answers
-//! between months with each name's value in this game, its value under the
-//! game's rules and what a click may set it to (`Msg::Rules`); `game::pump`
-//! hands the answer to `Known`, which keeps only the rows shown to players.
+//! The game's thread answers between months with just the player rules,
+//! their current values and the offers allowed by the simulation.
 //! They are asked for when the tab opens and
 //! after any order's answer, never every frame, and the tab is drawn again
 //! only when the answer differs from the one drawn.
@@ -27,7 +24,7 @@ use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 use bevy::ui::FocusPolicy;
 use isostate_core::edits::Edit;
-use isostate_core::rulebook::Entry;
+use isostate_core::rulebook::{display_value, label as plain, Entry, GROUPS};
 use serde_json::Value;
 
 use crate::family::chip_button;
@@ -91,28 +88,7 @@ impl Known {
     }
 
     /// Keep an answer (`game::pump`). The version is raised only when it differs.
-    pub fn keep(&mut self, mut now: RulesNow) {
-        // Keep the underlying name for saving and undo. Only the heading
-        // belongs to the viewer. Preserve the separate list of unfound ideas.
-        let mut book = std::mem::take(&mut now.entries);
-        for &(group, rows) in GROUPS {
-            for &(name, _) in rows {
-                if isostate_core::edits::fixed_by_game(name) {
-                    continue;
-                }
-                let Some(i) = book.iter().position(|e| e.name == name) else { continue };
-                let mut e = book.swap_remove(i);
-                e.rule = group.to_owned();
-                // A zero return or freight cost makes a divisor vanish. Very
-                // large machine multipliers are for sweeps.
-                e.offers.retain(|o| match name {
-                    "freight" | "hurdle" | "rail_hurdle" | "canals.hurdle" => o.value.as_f64() != Some(0.0),
-                    "tasks.dial" => o.value.as_f64().is_some_and(|x| (0.3..=3.0).contains(&x)),
-                    _ => true,
-                });
-                now.entries.push(e);
-            }
-        }
+    pub fn keep(&mut self, now: RulesNow) {
         if self.version == 0 {
             self.open = now.entries.first().map(|e| e.rule.clone());
         }
@@ -302,42 +278,6 @@ fn differs(e: &Entry) -> bool {
     e.fixed.is_none() && !same(&e.value, &e.game)
 }
 
-/// The choices players can make on a running island. System switches and
-/// calibration constants stay in the research tools.
-type Rows = &'static [(&'static str, &'static str)];
-const GROUPS: &[(&str, Rows)] = &[
-    ("Food and towns", &[
-        ("harvest.island_sd", "How much harvests vary from year to year"),
-        ("harvest.foreseen", "How much farmers know before hiring"),
-        ("migration_rate", "How readily people move for work"),
-        ("people.found_saving", "Transport savings needed to found a town"),
-    ]),
-    ("Money and trade", &[
-        ("money.growth", "Annual growth of the money supply"),
-        ("rent_regime", "Who receives the land rent"),
-        ("freight", "Cost of moving goods"),
-        ("trade_cap", "Share of stocks merchants can ship"),
-    ]),
-    ("Industry and transport", &[
-        ("tasks.dial", "How productive machines are"),
-        ("hurdle", "Return needed to invest in a business"),
-        ("canals.hurdle", "Return needed to build a canal"),
-        ("rail_hurdle", "Return needed to build a railway"),
-    ]),
-    ("Ideas and education", &[
-        ("discovery_rate", "Chance of discovery once ready"),
-        ("diffusion_rate", "How quickly knowledge spreads"),
-        ("state.school_years", "Years of public schooling"),
-        ("state.university_share", "Share of students going to university"),
-    ]),
-    ("Work and pensions", &[
-        ("pay.bend", "How strongly wages affect hiring"),
-        ("pay.follow_years", "Time to retrain for new work"),
-        ("state.pension_age", "Retirement age"),
-        ("state.pension_share", "Pension as a share of the local wage"),
-    ]),
-];
-
 fn dot(p: &mut ChildSpawnerCommands) {
     p.spawn((Node { width: Val::Px(7.0), height: Val::Px(7.0), border_radius: BorderRadius::all(Val::Px(4.0)), flex_shrink: 0.0, ..default() }, BackgroundColor(HAND_INK)));
 }
@@ -367,7 +307,7 @@ fn chips(p: &mut ChildSpawnerCommands, f: &Handle<Font>, e: &Entry) -> bool {
             chip_button(row, f, label, on, HAND_INK, RuleChip { name: e.name.clone(), word: o.word.clone(), value: o.value.clone(), acts: !on });
         }
         if none_at_value {
-            muted_chip(row, f, &figure(&e.value));
+            muted_chip(row, f, &display_value(&e.name, &e.value));
         }
     });
     true
@@ -382,7 +322,7 @@ fn name_row(p: &mut ChildSpawnerCommands, f: &Handle<Font>, e: &Entry, label: &s
             line.spawn(text(f, label, 13.0, if fixed { MUTED } else { INK }));
             if differs(e) {
                 dot(line);
-                line.spawn(text(f, &format!("game: {}", figure(&e.game)), 12.0, MUTED));
+                line.spawn(text(f, &format!("Usually {}", display_value(&e.name, &e.game)), 12.0, MUTED));
             }
         });
         let drew = !fixed && chips(col, f, e);
@@ -395,10 +335,6 @@ fn name_row(p: &mut ChildSpawnerCommands, f: &Handle<Font>, e: &Entry, label: &s
         }
         back_row(col, f, &e.name, undo);
     });
-}
-
-fn plain(name: &str) -> &'static str {
-    GROUPS.iter().flat_map(|(_, rows)| rows.iter()).find(|r| r.0 == name).expect("a rule on the tab").1
 }
 
 /// The two dials of the reckoning of pay, as the tab draws them, for the Work
@@ -488,7 +424,7 @@ pub fn said(world: &World) -> Option<String> {
 mod tests {
     use super::*;
     use isostate_core::params::default_params;
-    use isostate_core::rulebook::rulebook;
+    use isostate_core::rulebook::player_rules as rulebook;
 
     #[test]
     fn figures_display_the_game_values_without_rounding_changes_into_edits() {

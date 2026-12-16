@@ -637,20 +637,18 @@ fn the_thread_tells_of_a_thing_what_a_game_played_to_the_same_month_tells() {
 fn the_thread_tells_the_rules_and_a_rule_set_by_hand_is_in_its_next_answer() {
     // The sandbox's Rules tab (docs/designs/sandbox.md, 4.6 and 6.6): the
     // rules are asked for over the channel and come back walked
-    // (`isostate_core::rulebook`), with an entry for every pinned name; after
+    // (`isostate_core::rulebook`), with an entry for every player choice; after
     // money.growth is set to nothing by hand, the next answer has it at
     // nothing, differing from the game's. On island 7 with six families under
     // the game's rules as they stand: it asks for no history beyond the rule
     // of money's issue being there to set (`money.growth`, whose game value
     // it reads from the game's rules rather than writing down).
     use isostate_core::edits::Edit;
-    use isostate_core::rulebook::PINNED;
+    use isostate_core::rulebook::player_names;
     let mut a = Table::open(&Opening { seed: 7, families: 6, fresh: true, shots: true, sandbox: true, advance: 3, ..default() });
     assert!(!a.month());
     let before = a.rules();
-    for name in PINNED {
-        assert!(before.entries.iter().any(|e| e.name == name), "{name} is pinned and not in the answer");
-    }
+    assert!(before.entries.iter().map(|e| e.name.as_str()).eq(player_names()));
     assert!(!before.unfound.is_empty());
     let growth = |now: &RulesNow| now.entries.iter().find(|e| e.name == "money.growth").cloned().unwrap();
     let game = isostate_core::params::default_params().money.growth;

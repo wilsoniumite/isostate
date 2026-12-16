@@ -1047,7 +1047,7 @@ fn edit_words(edit: &isostate_core::edits::Edit, n: &Names) -> String {
         Edit::People { town: t, factor } => format!("By hand: {}'s people, times {factor}", town(*t)),
         Edit::Harvest { town: t, factor } => format!("By hand: the harvest round {}, times {factor}", place(*t, "the whole region")),
         Edit::Discover { tech, town: t } => format!("By hand: {tech} found in {}", town(*t)),
-        Edit::Rule { name, value } => format!("By hand: the rule {name} set to {value}"),
+        Edit::Rule { name, value } => format!("By hand: {} set to {}", iso::rulebook::label(name), iso::rulebook::display_value(name, value)),
         Edit::FoundTown { cell } => format!("By hand: a town ordered on square {cell}"),
         // NAMES (Lexi 22 and 25)
         Edit::RenameTown { town: t, name } => format!("By hand: {} renamed {name}", town(*t)),
@@ -1611,7 +1611,7 @@ fn run_thread(mut game: Game, mut cursor: LiveCursor, mut learnt: iso::inspect::
             // (a town's card dates its ideas by what the thread has watched: `inspect::Learnt`)
             Cmd::Ask(thing) => Msg::Told { thing, told: iso::inspect::tell_with(&game.sim, thing, Some(&learnt)) },
             // (it only reads, as Ask does; the walk takes a few milliseconds)
-            Cmd::Rules => Msg::Rules(Box::new(RulesNow { entries: iso::rulebook::rulebook(&game.sim.params), unfound: iso::rulebook::unfound(&game.sim) })),
+            Cmd::Rules => Msg::Rules(Box::new(RulesNow { entries: iso::rulebook::player_rules(&game.sim.params), unfound: iso::rulebook::unfound(&game.sim) })),
             Cmd::Keep => {
                 // the clock has stopped in the middle of a year: the months since the last save are kept
                 if std::mem::take(&mut unkept) && !write_save(&game, &mut saver, &mut saved, false, &tx) {

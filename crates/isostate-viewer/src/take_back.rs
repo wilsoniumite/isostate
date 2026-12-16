@@ -135,7 +135,7 @@ pub fn before_words(s: &isostate_core::Sim, edit: &Edit) -> String {
         Edit::People { town: t, factor } => format!("{}'s people were {}", town(*t), by(*factor)),
         Edit::Harvest { town: t, factor } => format!("the rest of the year's crop {} was {}", t.map_or_else(|| "in the whole region".to_string(), |t| format!("round {}", town(t))), by(*factor)),
         Edit::Discover { tech, town: t } => format!("{} was found in {} by hand", idea(tech), town(*t)),
-        Edit::Rule { name, value } => format!("the rule {name} was set to {}", crate::rulebook::figure(value)),
+        Edit::Rule { name, value } => format!("{} was set to {}", isostate_core::rulebook::label(name), isostate_core::rulebook::display_value(name, value)),
         Edit::FoundTown { cell } => match near(*cell) {
             Some(t) => format!("a town was ordered at {}, in {t}'s district", at(*cell)),
             None => format!("a town was ordered at {}", at(*cell)),

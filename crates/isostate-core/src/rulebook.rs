@@ -31,31 +31,68 @@ use crate::edits;
 use crate::params::{self, default_params, Params};
 use crate::sim::Sim;
 
-/// The numbers that matter most, pinned at the head of the tab (section 4.6),
-/// then the two dials of the reckoning of pay by class (docs/rules/pay.md),
-/// which change nothing but the Work panel's chart of pay, and last the state's
-/// four chips (docs/rules/state.md), each overriding the book of acts from the
-/// year it is set.
-pub const PINNED: [&str; 18] = [
-    "money.growth",
-    "rent_regime",
-    "hurdle",
-    "freight",
-    "discovery_rate",
-    "diffusion_rate",
-    "growth_cap",
-    "harvest.island_sd",
-    "harvest.foreseen",
-    "people.found_saving",
-    "rail_hurdle",
-    "tasks.dial",
-    "pay.bend",
-    "pay.follow_years",
-    "state.school_years",
-    "state.pension_age",
-    "state.pension_share",
-    "state.university_share",
+/// The choices players can make on a running island. System switches and
+/// calibration constants stay in the research tools.
+pub type Rows = &'static [(&'static str, &'static str)];
+pub const GROUPS: &[(&str, Rows)] = &[
+    ("Food and towns", &[
+        ("harvest.island_sd", "Yearly variation in harvests"),
+        ("harvest.foreseen", "Share of the harvest known before hiring"),
+        ("migration_rate", "Migration for work"),
+        ("people.found_saving", "Transport savings needed to found a town"),
+    ]),
+    ("Money and trade", &[
+        ("money.growth", "Annual growth of the money supply"),
+        ("rent_regime", "Recipient of land rent"),
+        ("freight", "Cost of moving goods"),
+        ("trade_cap", "Share of stocks merchants can ship"),
+    ]),
+    ("Industry and transport", &[
+        ("tasks.dial", "Productivity of machines"),
+        ("hurdle", "Return needed to invest in a business"),
+        ("canals.hurdle", "Return needed to build a canal"),
+        ("rail_hurdle", "Return needed to build a railway"),
+    ]),
+    ("Ideas and education", &[
+        ("discovery_rate", "Chance of discovery once ready"),
+        ("diffusion_rate", "Speed of learning from other towns"),
+        ("state.school_years", "Years of public schooling"),
+        ("state.university_share", "Share of students going to university"),
+    ]),
+    ("Work and pensions", &[
+        ("pay.bend", "Effect of wages on hiring"),
+        ("pay.follow_years", "Time to retrain for new work"),
+        ("state.pension_age", "Retirement age"),
+        ("state.pension_share", "Pension as a share of the local wage"),
+    ]),
 ];
+
+/// The small list used by games, in display order. Research tools can
+/// still inspect the whole parameter set through `rulebook`.
+pub fn player_names() -> impl Iterator<Item = &'static str> {
+    GROUPS.iter().flat_map(|(_, rows)| rows.iter().map(|r| r.0))
+}
+
+pub fn label(name: &str) -> &str {
+    GROUPS.iter().flat_map(|(_, rows)| rows.iter()).find(|r| r.0 == name).map_or(name, |r| r.1)
+}
+
+/// Use the same units in the panel, the news, the order and its undo.
+pub fn display_value(name: &str, value: &Value) -> String {
+    let Some(x) = value.as_f64() else {
+        return value.as_str().map_or_else(|| value.to_string(), str::to_owned);
+    };
+    if name.starts_with("state.") && x < 0.0 {
+        return "Automatic".into();
+    }
+    let rounded = |n: f64| (n * 1e6).round() / 1e6;
+    match name {
+        "money.growth" | "hurdle" | "canals.hurdle" | "rail_hurdle" | "state.pension_share"
+        | "state.university_share" | "harvest.foreseen" | "discovery_rate" | "trade_cap" => format!("{}%", rounded(100.0 * x)),
+        "pay.follow_years" | "state.school_years" => format!("{} years", rounded(x)),
+        _ => rounded(x).to_string(),
+    }
+}
 
 /// Numbers offered at figures of their own rather than as shares of the game's:
 /// the reckoning of pay's two dials (docs/rules/pay.md), at the figures the
@@ -327,12 +364,42 @@ pub fn rulebook(run: &Params) -> Vec<Entry> {
                 Some((r, _)) => r.to_string(),
                 None => "general".to_string(),
             };
-            let kind = kind_of(&name, &value);
-            let fixed = edits::fixed_at_start(&name).then(|| FIXED.to_string());
-            let offers = if fixed.is_some() { Vec::new() } else { offers_of(run, &name, kind, &game) };
-            Entry { name, rule, value, game, kind, offers, fixed }
+            entry(run, name, value, game, rule)
         })
         .collect()
+}
+
+fn entry(run: &Params, name: String, value: Value, game: Value, rule: String) -> Entry {
+    let kind = kind_of(&name, &value);
+    let fixed = edits::fixed_at_start(&name).then(|| FIXED.to_string());
+    let offers = if fixed.is_some() { Vec::new() } else { offers_of(run, &name, kind, &game) };
+    Entry { name, rule, value, game, kind, offers, fixed }
+}
+
+/// Prepare offers only for the choices shown to players. Retain the
+/// underlying parameter name for orders and replay.
+pub fn player_rules(run: &Params) -> Vec<Entry> {
+    let mut game: HashMap<_, _> = flat(&default_params()).into_iter().collect();
+    let mut current: HashMap<_, _> = flat(run).into_iter().collect();
+    let mut out = Vec::new();
+    for &(group, rows) in GROUPS {
+        for &(name, _) in rows {
+            if edits::fixed_by_game(name) || unread(run, name) {
+                continue;
+            }
+            let (Some(value), Some(default)) = (current.remove(name), game.remove(name)) else { continue };
+            let mut e = entry(run, name.into(), value, default, group.into());
+            // Zero freight or required returns can leave a zero divisor.
+            // Very large machine multipliers are for sweeps.
+            e.offers.retain(|o| match name {
+                "freight" | "hurdle" | "rail_hurdle" | "canals.hurdle" => o.value.as_f64() != Some(0.0),
+                "tasks.dial" => o.value.as_f64().is_some_and(|x| (0.3..=3.0).contains(&x)),
+                _ => true,
+            });
+            out.push(e);
+        }
+    }
+    out
 }
 
 /// The name and label of each method and technique not yet found on the
