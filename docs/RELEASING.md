@@ -43,10 +43,25 @@ A release published on GitHub starts `.github/workflows/mac-linux.yml` ("Mac and
 - If a job fails, the release keeps what it had, and nothing half-made is added. `gh run view NUMBER --log-failed` says why. After a mend that needs no new commit (a machine of GitHub's that broke), `gh run rerun NUMBER --failed` runs the failed jobs again; otherwise the mend is a commit, and the Mac and Linux builds come with the next version.
 - `gh workflow run mac-linux.yml -f tag=vVERSION` builds a version's tag again and adds its archives, replacing any there. It builds the tag's own code with the tag's own `tools/release.py`, so it cannot build a version older than the workflow: 0.1.0 has no Mac or Linux build.
 - `gh workflow run mac-linux.yml -f quick=true` tries the workflow on main and publishes nothing: built in the `work` profile, which is much sooner, and kept with the run. Without `quick` it is the full build of main, also kept with the run only.
-- The workflow builds with the Rust the workstation has (`RUST_VERSION` at its head, 1.97.1): raise it there when the workstation's Rust is raised.
+- Each build reads `rust-toolchain.toml` from the commit or tag it checks out. For old tags without that file the workflow uses Rust 1.97.1.
 - The builds are free: GitHub's machines cost nothing for a public repository. On 27 November 2026, for 0.2.0's commit, Linux's job took 17 minutes (the build 13, from nothing; the picture in software 2.5), the Mac's two programs 25 and 23 minutes side by side, and the app 2 (its two pictures 32 and 39 seconds): half an hour from publishing to the archives on the page. Linux's archive is 33 MiB (the program 123 MiB), the Mac's 62 MiB (the program, both kinds in one, 208 MiB). A run with `quick` took 24 minutes, and 10 when an earlier run on the same branch had left its build behind (a run started by a release keeps none: a cache made under a tag is never found again).
 
 What has not been done: neither build has been played at a real Mac or a real Linux desktop by us, only started on GitHub's machines. The Mac's app is not notarised (Apple's check of a developer-signed app, which needs a developer account at $99 a year), so macOS asks the player once, as below. A planet is the same on every machine since 0.5.0 (its mathematics is the pure-Rust `libm`'s). Until 15 December 2026 a game on it was not quite: the simulation's exponentials, logarithms and powers came from each system's own mathematics library, which may round a last digit differently, and the years carried such differences on. Planet 7's sandbox five years in had 133,122 people from the Mac's app on Apple silicon, 133,195 from its Intel program under Rosetta and 133,132 on Linux (0.5.0's commit, 15 December 2026; on 27 November, for 0.2.0, the Mac's two had 137,329 and 137,333). They are now the pure-Rust `libm`'s too, and the game is the same to the byte on Windows and Linux; the release workflow's golden test step says whether the Mac agrees. A save carried from one machine to another is played again there, and its opening card says if the region now stands differently.
+
+## The toolchain
+
+The checkout and the Mac and Linux workflow take the Rust version from `rust-toolchain.toml` at the repository root. Check `rustup show active-toolchain` and `rustc -V` in the checkout before building. A local override can take precedence over the file.
+
+Change the compiler on a branch of its own. Its version is part of every planet's key (see “The carried planet”). Each planet will be made again the next time it is needed, except where the new version already carries it. Make the carried planet with the viewer being shipped and check the archive's trial.
+
+Run both starts on Windows and Linux against the existing golden hashes. Check the arithmetic, island and planet key tests there too.
+
+```
+cargo test --locked --profile work -p isostate-core --test golden_game
+cargo test --locked --profile work -p isostate-core --test all -- same_maths:: test_island:: planet_key::
+```
+
+Investigate any change to the hashes before proceeding. After landing, try the workflow on main with `quick` and read the golden step for Linux and for each Mac target. A failed golden step still lets its job finish successfully.
 
 ## What a player needs
 

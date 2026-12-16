@@ -32,8 +32,8 @@ concurrency:
   group: mac-linux-${{ github.event.release.tag_name || inputs.tag || github.ref }}
 
 env:
-  # the workstation's toolchain (rustc --version there): raise it with hers
-  RUST_VERSION: "1.97.1"
+  # Older release tags have no rust-toolchain.toml. Use the compiler those builds used.
+  PRE_PIN_RUST: "1.97.1"
   # the version's tag, if this builds one
   TAG: ${{ github.event.release.tag_name || inputs.tag }}
   # what is checked out and built: that tag, or the commit the run was started on
@@ -56,8 +56,14 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-      - name: Rust ${{ env.RUST_VERSION }}
-        run: rustup toolchain install "$RUST_VERSION" --profile minimal --no-self-update && rustup default "$RUST_VERSION"
+      - name: Install Rust for this checkout
+        run: |
+          version=$PRE_PIN_RUST
+          if [ -f rust-toolchain.toml ]; then
+            version=$(python -c 'import tomllib; print(tomllib.load(open("rust-toolchain.toml", "rb"))["toolchain"]["channel"])')
+          fi
+          rustup toolchain install "$version" --profile minimal --no-self-update
+          echo "RUSTUP_TOOLCHAIN=$version" >> "$GITHUB_ENV"
       - name: Wayland's library to link against, and Vulkan drawn in software for the trial
         run: |
           sudo apt-get update
@@ -70,8 +76,8 @@ jobs:
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
             target
-          key: linux-x64-${{ env.RUST_VERSION }}-${{ env.PROFILE }}-${{ hashFiles('Cargo.lock') }}-${{ github.sha }}
-          restore-keys: linux-x64-${{ env.RUST_VERSION }}-${{ env.PROFILE }}-${{ hashFiles('Cargo.lock') }}-
+          key: linux-x64-${{ env.PROFILE }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}-${{ github.sha }}
+          restore-keys: linux-x64-${{ env.PROFILE }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}-
       - name: Build, pack and try
         run: python tools/release.py --ci linux-x64 $QUICK
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -107,8 +113,14 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-      - name: Rust ${{ env.RUST_VERSION }}
-        run: rustup toolchain install "$RUST_VERSION" --profile minimal --no-self-update --target ${{ matrix.target }} && rustup default "$RUST_VERSION"
+      - name: Install Rust for this checkout
+        run: |
+          version=$PRE_PIN_RUST
+          if [ -f rust-toolchain.toml ]; then
+            version=$(python -c 'import tomllib; print(tomllib.load(open("rust-toolchain.toml", "rb"))["toolchain"]["channel"])')
+          fi
+          rustup toolchain install "$version" --profile minimal --no-self-update --target "${{ matrix.target }}"
+          echo "RUSTUP_TOOLCHAIN=$version" >> "$GITHUB_ENV"
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: github.event_name != 'release'
         with:
@@ -116,8 +128,8 @@ jobs:
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
             target
-          key: ${{ matrix.target }}-${{ env.RUST_VERSION }}-${{ env.PROFILE }}-${{ hashFiles('Cargo.lock') }}-${{ github.sha }}
-          restore-keys: ${{ matrix.target }}-${{ env.RUST_VERSION }}-${{ env.PROFILE }}-${{ hashFiles('Cargo.lock') }}-
+          key: ${{ matrix.target }}-${{ env.PROFILE }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}-${{ github.sha }}
+          restore-keys: ${{ matrix.target }}-${{ env.PROFILE }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}-
       - name: Build
         run: python tools/release.py --ci macos --build-only ${{ matrix.target }} $QUICK
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -148,8 +160,14 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-      - name: Rust ${{ env.RUST_VERSION }} (for cargo's account of the crates in the program)
-        run: rustup toolchain install "$RUST_VERSION" --profile minimal --no-self-update && rustup default "$RUST_VERSION"
+      - name: Install Rust for this checkout
+        run: |
+          version=$PRE_PIN_RUST
+          if [ -f rust-toolchain.toml ]; then
+            version=$(python -c 'import tomllib; print(tomllib.load(open("rust-toolchain.toml", "rb"))["toolchain"]["channel"])')
+          fi
+          rustup toolchain install "$version" --profile minimal --no-self-update
+          echo "RUSTUP_TOOLCHAIN=$version" >> "$GITHUB_ENV"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: "*-apple-darwin"
