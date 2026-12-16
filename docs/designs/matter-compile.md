@@ -1337,10 +1337,12 @@ including 74.49 kg of hay a load. The site rent enters the
 labour bill. Neither pasture nor the number of cows on the
 island limits this supply yet.
 
-`wares = { value = 1.3 }` gives a load the same use to a
-household as a load of soap and chemicals. Omit the line to
-leave the bar out of household purchases. Write
-`wares = { value = 1.3, replaces = "chemicals" }` to take
+`wares = { value = 1.3, shop_when_known = true }` gives a load
+the same use to a household as a load of soap and chemicals
+once the island knows the method. Omit `shop_when_known` to
+offer the bar from the start. See [the opening orders](../rules/goods.md#when-households-can-order-a-new-good).
+Omit the whole line to leave the bar out of household purchases.
+Add `replaces = "chemicals"` inside the braces to take
 that use away from the previous good from the start. Its
 industrial uses remain. This comparison can change the
 opening as well as the later demand for soap. Measure sales

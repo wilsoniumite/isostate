@@ -94,6 +94,7 @@ fn the_soap_trade_waits_for_soda_and_keeps_the_feed_in_the_bill() {
     let good = overlay["meta"]["goods"].as_array().unwrap().last().unwrap();
     assert_eq!(good["name"].as_str(), Some("hard_soap"));
     assert_eq!(good["begins"].as_str(), Some("soap_works"));
+    assert_eq!(good["shop_when_known"].as_bool(), Some(true));
     assert!(good["price"].as_float().unwrap() > 0.0);
     let services = &overlay["services"]["props"];
     assert_eq!(services["hard_soap"]["wares"].as_float(), Some(1.3));

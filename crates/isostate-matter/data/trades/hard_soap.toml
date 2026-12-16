@@ -17,4 +17,4 @@ group = "coal"
 row = "boil tallow with causticised soda and cut into bars"
 needs = ["alkali_works"]
 fold = { "nat:grass" = "hay at 3 t a hectare by plough and sickle" }
-wares = { value = 1.3 }
+wares = { value = 1.3, shop_when_known = true }

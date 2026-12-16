@@ -23,6 +23,8 @@ pub struct Content {
     /// When each good begins: `Begins::Start` for a good every run has from the
     /// start (no `begins` in the file), or an idea (docs/rules/goods.md).
     pub good_begins: Vec<Begins>,
+    /// Household goods that wait on discovery, by good and idea.
+    pub shop_when_known: Vec<(usize, usize)>,
     pub good_name: Vec<String>,
     pub good_label: Vec<String>,
     pub good_color: Vec<String>,
@@ -403,6 +405,19 @@ impl Content {
         self.sector_outputs[s].iter().any(|&(o, _)| o == g)
     }
 
+    /// The household basket at this point in the island's history. A new
+    /// product can enter the choice of goods only once its idea is known.
+    /// Borrow the ordinary table unless a row actually has to be left out.
+    pub fn household_props(&self, tech_year: &[i64]) -> std::borrow::Cow<'_, Mat> {
+        let mut props = std::borrow::Cow::Borrowed(&self.props);
+        for &(g, t) in &self.shop_when_known {
+            if !self.tech_known[t] && !tech_year.get(t).is_some_and(|&y| y >= 0) {
+                props.to_mut().row_mut(g).fill(0.0);
+            }
+        }
+        props
+    }
+
     /// Whether good `g` has begun by `year` (with the ideas found so far in
     /// `tech_year`, `State::tech_year`: a year, or -1 while not found). The
     /// goods every run has from the start always have.
@@ -500,6 +515,7 @@ pub(crate) struct RawGood {
     pub(crate) traded: Option<bool>,
     pub(crate) stock_months: Option<f64>,
     pub(crate) opens_dear: Option<bool>,
+    pub(crate) shop_when_known: Option<bool>,
     /// goods (docs/rules/goods.md): the name of an idea
     #[serde(default)]
     pub(crate) begins: Option<RawBegins>,
@@ -765,11 +781,31 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
         });
     }
 
+    let mut shop_when_known = Vec::new();
+    for (g, item) in goods.iter().enumerate().filter(|(_, item)| item.shop_when_known == Some(true)) {
+        let Begins::Idea(t) = good_begins[g] else {
+            return Err(format!("content: {:?} needs begins for shop_when_known", item.name));
+        };
+        shop_when_known.push((g, t));
+    }
+    // The household price divides by the sum of the weights. Leave at
+    // least one choice for each need before the first discovery.
+    for &(g, _) in &shop_when_known {
+        for s in 0..S {
+            if props[(g, s)] > 0.0 && !(0..G).any(|i| props[(i, s)] > 0.0
+                && !shop_when_known.iter().any(|&(j, t)| i == j && !tech_list[t].0.known))
+            {
+                return Err(format!("content: shop_when_known leaves {:?} without a supplier at the opening", sname[s]));
+            }
+        }
+    }
+
     let mut c = Content {
         start_year: raw.meta.start_year,
         end_year: raw.meta.end_year,
         G,
         good_begins,
+        shop_when_known,
         good_name: gname.clone(),
         good_label: goods.iter().map(|g| g.label.clone()).collect(),
         good_color: goods.iter().map(|g| g.color.clone()).collect(),

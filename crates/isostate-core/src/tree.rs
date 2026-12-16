@@ -185,6 +185,7 @@ struct OverGood {
     traded: Option<bool>,
     stock_months: Option<f64>,
     opens_dear: Option<bool>,
+    shop_when_known: Option<bool>,
     /// When it begins (`Content::good_begins`, docs/rules/goods.md).
     begins: Option<RawBegins>,
     stage: Option<u32>,
@@ -365,6 +366,7 @@ fn raw_of(C: &Content) -> RawContent {
                     traded: C.traded.get(g).copied().filter(|&t| !t),
                     stock_months: C.stock_months.get(g).copied().flatten(),
                     opens_dear: C.opens_dear.get(g).copied().filter(|&d| d),
+                    shop_when_known: C.shop_when_known.iter().any(|&(i, _)| i == g).then_some(true),
                     begins: match C.good_begins.get(g).copied().unwrap_or_default() {
                         Begins::Start => None,
                         Begins::Idea(t) => Some(RawBegins::Idea(C.tech_name[t].clone())),
@@ -597,6 +599,7 @@ fn lay_raw(raw: &mut RawContent, over: &Overlay, (lo, hi): (u32, u32), bare: u32
                 r.traded = g.traded.or(r.traded);
                 r.stock_months = g.stock_months.or(r.stock_months);
                 r.opens_dear = g.opens_dear.or(r.opens_dear);
+                r.shop_when_known = g.shop_when_known.or(r.shop_when_known);
                 r.begins = g.begins.clone().or(r.begins.take());
             }
             None => raw.meta.goods.push(RawGood {
@@ -612,6 +615,7 @@ fn lay_raw(raw: &mut RawContent, over: &Overlay, (lo, hi): (u32, u32), bare: u32
                 traded: g.traded,
                 stock_months: g.stock_months,
                 opens_dear: g.opens_dear,
+                shop_when_known: g.shop_when_known,
                 begins: g.begins.clone(),
             }),
         }

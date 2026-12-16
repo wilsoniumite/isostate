@@ -299,9 +299,10 @@ pub fn after_transport(st: &mut State, C: &Content, P: &Params) {
 /// each takes a cell no works of its trade in its town has (`works::first_sites`).
 pub fn seed_firms(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, pbar: &Mat, wbar: &[f64]) {
     let T = st.T_max;
-    let (share, unit) = econ::service_mix_widths(pbar, &C.props, &crate::tree::widths(C, P)); // tree: a width for each need
+    let props = C.household_props(&st.tech_year);
+    let (share, unit) = econ::service_mix_widths(pbar, &props, &crate::tree::widths(C, P)); // tree: a width for each need
     let (q, _) = econ::les(&vec![2.1; T], &unit, &C.subsistence, &C.shares);
-    let d = econ::goods_from_services(&q, &share, &C.props);
+    let d = econ::goods_from_services(&q, &share, &props);
     let mut need = Mat::zeros(T, C.G);
     for t in 0..T {
         for g in 0..C.G {

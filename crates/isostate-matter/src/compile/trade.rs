@@ -37,6 +37,9 @@ pub struct Trade {
 #[serde(deny_unknown_fields)]
 pub struct Wares {
     pub value: f64,
+    /// Do not offer this product in the household basket before discovery.
+    #[serde(default)]
+    pub shop_when_known: bool,
     /// Remove this older good's household use. Its industrial uses stay.
     pub replaces: Option<String>,
 }
@@ -163,6 +166,9 @@ impl Trade {
             }
         }
         if let Some(w) = &self.wares {
+            if known && w.shop_when_known {
+                return Err(err("shop_when_known needs a learned trade"));
+            }
             if !w.value.is_finite() || w.value <= 0.0 || w.replaces.as_ref().is_some_and(|s| !id(s) || game.good(s).is_none()) {
                 return Err(err("expected a positive wares value and an existing good to replace"));
             }

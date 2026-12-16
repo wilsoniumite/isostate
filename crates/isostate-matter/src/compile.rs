@@ -1762,6 +1762,9 @@ pub fn compile_with_opening(mx: &Matter, content: &str, tasks: &str, hand_text: 
             }
             keys.push(format!("label = {:?}, color = {:?}, unit_t = {}, decay = {}, begins = {:?}",
                 t.label, t.color, t.kg / 1000.0, t.decay, t.method));
+            if t.wares.as_ref().is_some_and(|w| w.shop_when_known) {
+                keys.push("shop_when_known = true".into());
+            }
         }
         if let Some(values) = &stocks {
             keys.push(format!("stock0 = {:.12e}", values[&g.name]));
