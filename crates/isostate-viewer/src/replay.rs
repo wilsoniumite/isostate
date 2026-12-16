@@ -1022,6 +1022,9 @@ fn no_land_arrays(path: &str) -> String {
 pub fn load(path: &str) -> Result<Replay, String> {
     let buf = std::fs::read(path).map_err(|e| format!("cannot read {path}: {e}"))?;
     let mut r = parse(path, &buf)?;
+    if let Some(record) = r.goods.record.as_mut() {
+        crate::goods_card::Record::with_params(record);
+    }
     // the made-up goods, laid over a recorded game only, where asked (goods_list.rs)
     if let Some(fixture) = crate::goods_list::fixture_path() {
         let text = std::fs::read_to_string(&fixture).map_err(|e| format!("cannot read the goods fixture {fixture}: {e}"))?;
@@ -1267,6 +1270,7 @@ pub(crate) fn parse(path: &str, buf: &[u8]) -> Result<Replay, String> {
         if shape.len() == 4 {
             let books = (f32s("acct_goods")?, f32s("acct_methods")?, f32s("acct_land")?);
             let uses = (i32s("acct_use_off")?, i32s("acct_use_key")?, f32s("acct_use_val")?);
+            goods_book.record = crate::goods_card::Record::index(path, &header, &goods_book.key, &sector_good, first, base, buf.len());
             crate::goods_list::read_years(&mut goods_book, ny, first, &method_out, &sector_good, (shape[0], shape[1]), &books.0, &books.1, &books.2, &uses.0, &uses.1, &uses.2);
         }
     }

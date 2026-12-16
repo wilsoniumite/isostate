@@ -46,6 +46,7 @@ pub struct Fake {
 /// The goods the list shows, their key and each year's figures.
 #[derive(Clone, Default, Debug)]
 pub struct Book {
+    pub record: Option<Arc<crate::goods_card::Record>>,
     pub key: Key,
     pub names: Vec<String>,
     pub labels: Vec<String>,
@@ -219,7 +220,7 @@ impl Fake {
         self.factor * (1.0 + 0.04 * (y / p1 * std::f64::consts::TAU + a).sin() + 0.03 * (y / p2 * std::f64::consts::TAU + b).sin())
     }
 
-    fn made_in(&self, year: i32) -> bool {
+    pub(crate) fn made_in(&self, year: i32) -> bool {
         self.from.is_some_and(|f| f <= year)
     }
 }
@@ -241,7 +242,7 @@ pub fn fixture_key(text: &str) -> Result<(Key, Vec<Option<i32>>), String> {
 pub fn made_up(r: &Replay, text: &str) -> Result<Book, String> {
     let f: FixtureFile = toml::from_str(text).map_err(|e| format!("goods fixture: {e}"))?;
     let base = &r.goods;
-    let mut book = Book { made_up: true, years: vec![None; base.years.len()], ..Default::default() };
+    let mut book = Book { record: base.record.clone(), made_up: true, years: vec![None; base.years.len()], ..Default::default() };
     for g in &f.good {
         let real = r.header.goods.iter().position(|x| x.name == g.name);
         let fake = match real {
@@ -664,7 +665,7 @@ pub struct Ctx<'a> {
 /// The Price of a chain: the change over ten years in year `k` (or over twelve
 /// months to month `m`), from the chain's beginning where it begins later;
 /// and the years it is over.
-fn price_change(cx: &Ctx, chain: &gg::Chain) -> Option<f64> {
+pub(crate) fn price_change(cx: &Ctx, chain: &gg::Chain) -> Option<f64> {
     let begins = chain.begins()?;
     match cx.by_month {
         Some(m) => {
@@ -683,7 +684,7 @@ fn price_change(cx: &Ctx, chain: &gg::Chain) -> Option<f64> {
     }
 }
 
-fn mark(p: &mut ChildSpawnerCommands, cx: &Ctx, up: Option<bool>, size: f32, colour: Color) {
+pub(crate) fn mark(p: &mut ChildSpawnerCommands, cx: &Ctx, up: Option<bool>, size: f32, colour: Color) {
     let Some(icons) = cx.icons else { return };
     let h = match up {
         Some(true) => &icons.up,
@@ -696,7 +697,7 @@ fn mark(p: &mut ChildSpawnerCommands, cx: &Ctx, up: Option<bool>, size: f32, col
 /// The Price, Output and Unmet of a line, each with its tooltip, named for a
 /// script by the line's label and the column ("Clay wares unmet").
 #[allow(clippy::too_many_arguments)]
-fn figures(p: &mut ChildSpawnerCommands, cx: &Ctx, line: &str, chain: Option<&gg::Chain>, fig: Option<(&Figures, &Towns)>, tips: (Option<TipBody>, Option<TipBody>, Option<TipBody>), colour: Color) {
+pub(crate) fn figures(p: &mut ChildSpawnerCommands, cx: &Ctx, line: &str, chain: Option<&gg::Chain>, fig: Option<(&Figures, &Towns)>, tips: (Option<TipBody>, Option<TipBody>, Option<TipBody>), colour: Color) {
     let (price_tip, out_tip, unmet_tip) = tips;
     let ch = chain.and_then(|c| price_change(cx, c));
     let cell = |p: &mut ChildSpawnerCommands, w: f32, tip: Option<TipBody>, label: &str, body: &dyn Fn(&mut ChildSpawnerCommands)| {
@@ -761,7 +762,7 @@ fn year_label(cx: &Ctx, kf: usize) -> i32 {
 /// The tooltips of a line's figures: Price (the basket), Output (own use,
 /// net, the change at constant prices) and Unmet (demand, not filled, the
 /// most unmet good and towns).
-fn tips_of(cx: &Ctx, label: &str, chain: Option<&gg::Chain>, goods: &[usize], fig: Option<(&Figures, &Towns)>, y: Option<&Year>, kf: usize) -> (Option<TipBody>, Option<TipBody>, Option<TipBody>) {
+pub(crate) fn tips_of(cx: &Ctx, label: &str, chain: Option<&gg::Chain>, goods: &[usize], fig: Option<(&Figures, &Towns)>, y: Option<&Year>, kf: usize) -> (Option<TipBody>, Option<TipBody>, Option<TipBody>) {
     let g = words::glossary();
     let span = if cx.by_month.is_some() { "in 12 months" } else { "in 10 yr" };
     let ch = chain.and_then(|c| price_change(cx, c));
@@ -908,6 +909,11 @@ pub fn draw(p: &mut ChildSpawnerCommands, cx: &Ctx, folds: &Folds, open: Option<
                         name(r, cx, &group.label, 1, Some(opened), Some(n), None, Some(group_tip(cx, gr)));
                         figures(r, cx, &group.label, chain, fig, tips, INK);
                     });
+                    if opened {
+                        p.spawn(Node { justify_content: JustifyContent::FlexEnd, ..default() }).with_children(|row| {
+                            crate::ui::small_button(row, cx.f, "Card", crate::goods_card::Action::Open(gg::Set::Group(gr)));
+                        });
+                    }
                 }
                 Line::Good(gd, depth) => {
                     let gr = key.group_of[gd];

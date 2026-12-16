@@ -282,6 +282,12 @@ const NO_TOWNS: Towns = [(u16::MAX, 0.0); 3];
 /// One year's figures by good, group and section (the module's header says
 /// what each is). Tables of the wrong size give an empty year.
 pub fn year(key: &Key, makers: &Makers, b: &Books) -> Year {
+    year_with_outputs(key, makers, b, None)
+}
+
+/// Records name the first output only. Where we have all the yields, use
+/// their shares both for the list and for the rows of an individual card.
+fn year_with_outputs(key: &Key, makers: &Makers, b: &Books, out: Option<&Outputs>) -> Year {
     let G = key.group_of.len();
     let (M, NS) = (makers.method_out.len(), makers.sector_good.len());
     let (nt, ng, nr) = (key.groups.len(), G, key.sections.len());
@@ -302,9 +308,15 @@ pub fn year(key: &Key, makers: &Makers, b: &Books) -> Year {
     let mut own = vec![0.0; b.towns * G];
     for &(t, m, g, used, burnt) in b.uses {
         let (t, m, g) = (t as usize, m as usize, g as usize);
-        if t < b.towns && m < M && g < G && makers.method_out[m] < G && key.group_of[makers.method_out[m]] == key.group_of[g] {
-            own[t * G + g] += (used as f64 + burnt as f64) * price(t, g);
+        if t >= b.towns || m >= M || g >= G || makers.method_out[m] >= G {
+            continue;
         }
+        let same = |o| o < G && key.group_of[o] == key.group_of[g];
+        let share = match out {
+            Some(made) if made.methods[m].len() > 1 => share_in(&made.methods[m], |o| if o < G { price(t, o) } else { 0.0 }, same),
+            _ => if same(makers.method_out[m]) { 1.0 } else { 0.0 },
+        };
+        own[t * G + g] += (used as f64 + burnt as f64) * price(t, g) * share;
     }
     let mut unmet_group = vec![0.0; nt];
     let mut unmet_section = vec![0.0; nr];
@@ -312,17 +324,26 @@ pub fn year(key: &Key, makers: &Makers, b: &Books) -> Year {
         unmet_group.iter_mut().for_each(|v| *v = 0.0);
         unmet_section.iter_mut().for_each(|v| *v = 0.0);
         let mut f = vec![Figures::default(); G];
-        for m in 0..M {
-            let g = makers.method_out[m];
-            if g < G {
-                f[g].output += b.methods[(t * M + m) * KM + m_value] as f64;
+        let mut assign = |g: usize, outputs: Option<&crate::content::Outputs>, value: f64| {
+            if let Some(outs) = outputs.filter(|os| os.len() > 1) {
+                let p = |o| if o < G { price(t, o) } else { 0.0 };
+                let all = crate::content::revenue(outs, p);
+                if all > 0.0 {
+                    for &(o, q) in outs.iter().filter(|o| o.0 < G) {
+                        f[o].output += value * (q * p(o) / all);
+                    }
+                    return;
+                }
             }
+            if g < G {
+                f[g].output += value;
+            }
+        };
+        for m in 0..M {
+            assign(makers.method_out[m], out.map(|o| &o.methods[m]), b.methods[(t * M + m) * KM + m_value] as f64);
         }
         for s in 0..NS {
-            let g = makers.sector_good[s];
-            if g < G {
-                f[g].output += b.land[(t * NS + s) * KL + l_value] as f64;
-            }
+            assign(makers.sector_good[s], out.map(|o| &o.sectors[s]), b.land[(t * NS + s) * KL + l_value] as f64);
         }
         for g in 0..G {
             let row = &b.goods[(t * G + g) * KG..(t * G + g + 1) * KG];
@@ -446,7 +467,407 @@ pub fn with_books<R>(C: &Content, h: &crate::accounts::Hist, k: usize, f: impl F
 
 /// Year `k`'s figures from the books a run keeps (`with_books`, `year`).
 pub fn year_of_books(key: &Key, C: &Content, h: &crate::accounts::Hist, k: usize) -> Option<Year> {
-    with_books(C, h, k, |m, b| year(key, m, b))
+    let out = Outputs { methods: &C.method_outputs, sectors: &C.sector_outputs };
+    with_books(C, h, k, |m, b| year_with_outputs(key, m, b, Some(&out)))
+}
+
+// ---------------------------------------------------------------- the card
+
+/// What a card is of: a goods group, or one good, by its place in the key.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Set {
+    Group(usize),
+    Good(usize),
+}
+
+impl Set {
+    /// Its goods, in the key's order; none if the key has no such group or good.
+    pub fn goods(&self, key: &Key) -> Vec<usize> {
+        match *self {
+            Set::Group(gr) => key.groups.get(gr).map_or(Vec::new(), |g| g.goods.clone()),
+            Set::Good(g) if g < key.group_of.len() => vec![g],
+            Set::Good(_) => Vec::new(),
+        }
+    }
+}
+
+/// What each method and each land use makes: every output with its yield a
+/// run, the named output first (`Content::method_outputs`, `sector_outputs`).
+pub struct Outputs<'a> {
+    pub methods: &'a [crate::content::Outputs],
+    pub sectors: &'a [crate::content::Outputs],
+}
+
+/// One year's tables in full, in the record's form, for a card: `goods`
+/// `[towns][G][KG]`, `methods` `[towns][M][KM]`, `land` `[towns][NS][KL]`,
+/// the uses (with their delivered cost) and the flows between towns.
+pub struct Tables<'a> {
+    pub towns: usize,
+    pub goods: &'a [f32],
+    pub methods: &'a [f32],
+    pub land: &'a [f32],
+    pub uses: &'a [crate::accounts::Use],
+    pub trade: &'a [crate::accounts::Flow],
+}
+
+/// Where an input came from: a goods group, or a land use's own machinery
+/// and rails (the books keep those by land use, not by good).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Source {
+    Group(usize),
+    Land(usize),
+}
+
+/// Who bought: households (with landlords and families), the farms, pits and
+/// mines, works being built or enlarged, railways and canals being built, and
+/// the works, by the goods group of what they make.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Buyer {
+    Households,
+    Land,
+    Building,
+    Projects,
+    Works(usize),
+}
+
+/// Who made it: a method, or a land use.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Maker {
+    Method(usize),
+    Land(usize),
+}
+
+/// The set's goods between towns in the year: what was sent, at the sending
+/// towns' prices, and what arrived, at the receiving towns' (the year's mean
+/// prices), and the gain split into the transport paid on the flows (the trade
+/// table's carting, which holds carriage and handling) and the merchants'
+/// margin, the rest.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Between {
+    /// units carried
+    pub qty: f64,
+    pub sent: f64,
+    pub received: f64,
+    pub transport: f64,
+    /// Flows whose margin was negative beyond rounding: (from, to, good,
+    /// margin), the worst first.
+    pub below: Vec<(usize, usize, usize, f64)>,
+}
+
+impl Between {
+    /// What the goods gained on the road: received less sent.
+    pub fn gain(&self) -> f64 {
+        self.received - self.sent
+    }
+
+    /// The merchants' margin: the gain less the transport paid.
+    pub fn margin(&self) -> f64 {
+        self.gain() - self.transport
+    }
+}
+
+/// A goods group or a good for one year, with the same figures as the list,
+/// the value of its output by
+/// part, its inputs by the group they came from, its buyers by kind, what it
+/// gained between towns, where it was made and by what. Money is the year's.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Card {
+    pub set: Option<Set>,
+    /// the set's goods
+    pub goods: Vec<usize>,
+    /// the set's figures, and each good's, as `year` has them (the list's)
+    pub head: Figures,
+    pub rows: Vec<Figures>,
+    /// the three towns with most unmet
+    pub unmet_towns: Towns,
+    /// The value of the set's output: each method's and land use's value, a
+    /// works with outputs in more than one set split by each output's share of
+    /// its revenue at its town's prices, and timber cleared.
+    pub output: f64,
+    pub parts: Parts,
+    pub cleared: f64,
+    /// by the group they came from, at the works' delivered cost; the land's as one row each; largest
+    /// first
+    pub inputs: Vec<(Source, f64)>,
+    /// the uses' delivered cost against the methods' materials, fuel and carting in
+    pub inputs_check: (f64, f64),
+    /// by kind, at the buying towns' prices, largest first
+    pub buyers: Vec<(Buyer, f64)>,
+    /// households, landlords and families: the Households row's parts
+    pub households: [f64; 3],
+    /// the stock's change: above nothing into store, below it from store
+    pub store: f64,
+    pub spoiled: f64,
+    pub between: Between,
+    /// Output + from store + between towns − buyers − into store − spoiled:
+    /// stock moved with districts, goods oversold, prices that moved within the year.
+    pub remainder: f64,
+    /// each town's output of the set, largest first
+    pub by_town: Vec<(usize, f64)>,
+    /// each method's and land use's output of the set, largest first
+    pub makers: Vec<(Maker, f64)>,
+    /// Methods making the set's goods that some town knows and none used this
+    /// year; None where what the towns know was not given.
+    pub possible: Option<Vec<usize>>,
+}
+
+impl Card {
+    /// What the buyers bought, every kind.
+    pub fn bought(&self) -> f64 {
+        self.buyers.iter().map(|b| b.1).sum()
+    }
+
+    /// What the inputs cost, every source.
+    pub fn input_cost(&self) -> f64 {
+        self.inputs.iter().map(|i| i.1).sum()
+    }
+}
+
+/// The share of a run's revenue at the town's prices that falls to the goods
+/// `inside`: each output's yield times its price; the named output's alone
+/// where no output has a price.
+fn share_in(outputs: &[(usize, f64)], price: impl Fn(usize) -> f64, inside: impl Fn(usize) -> bool) -> f64 {
+    if outputs.is_empty() {
+        return 0.0;
+    }
+    let all = crate::content::revenue(outputs, &price);
+    if all > 0.0 && all.is_finite() {
+        outputs.iter().filter(|o| inside(o.0)).map(|&(g, y)| y * price(g)).sum::<f64>() / all
+    } else if inside(outputs[0].0) {
+        1.0
+    } else {
+        0.0
+    }
+}
+
+/// The card of `set` for one year (`Card`): `spread` is the merchants'
+/// (`Params::merchant_spread`), `known` says whether some town knows each
+/// method (None where it is not known). It reads no `State`. Tables of the
+/// wrong size give an empty card.
+pub fn card(key: &Key, out: &Outputs, b: &Tables, set: Set, spread: f64, known: Option<&[bool]>) -> Card {
+    let G = key.group_of.len();
+    let (M, NS) = (out.methods.len(), out.sectors.len());
+    let goods = set.goods(key);
+    let mut c = Card { set: Some(set), goods: goods.clone(), possible: known.map(|_| Vec::new()), ..Default::default() };
+    if goods.is_empty() || b.goods.len() != b.towns * G * KG || b.methods.len() != b.towns * M * KM || b.land.len() != b.towns * NS * KL {
+        return c;
+    }
+    let mut inside = vec![false; G];
+    for &g in &goods {
+        inside[g] = true;
+    }
+    // the list's figures
+    let method_out: Vec<usize> = out.methods.iter().map(|o| o.first().map_or(usize::MAX, |x| x.0)).collect();
+    let sector_good: Vec<usize> = out.sectors.iter().map(|o| o.first().map_or(usize::MAX, |x| x.0)).collect();
+    let uses4: Vec<(u32, u32, u32, f32, f32)> = b.uses.iter().map(|u| (u.town as u32, u.method as u32, u.good as u32, u.used, u.burnt)).collect();
+    let y = year_with_outputs(key, &Makers { method_out: &method_out, sector_good: &sector_good }, &Books { towns: b.towns, goods: b.goods, methods: b.methods, land: b.land, uses: &uses4 }, Some(out));
+    c.rows = goods.iter().map(|&g| y.goods.get(g).copied().unwrap_or_default()).collect();
+    (c.head, c.unmet_towns) = match set {
+        Set::Group(gr) => (y.groups[gr], y.group_towns[gr]),
+        Set::Good(g) => (y.goods[g], y.good_towns[g]),
+    };
+
+    let gc = |n: &str| column(&GOODS_FIELDS, n);
+    let mc = |n: &str| column(&METHOD_FIELDS, n);
+    let lc = |n: &str| column(&LAND_FIELDS, n);
+    let price = |t: usize, g: usize| -> f64 {
+        let p = b.goods[(t * G + g) * KG + gc("price")] as f64;
+        if p.is_finite() && p > 0.0 { p } else { 0.0 }
+    };
+    let grow = |t: usize, g: usize, col: usize| b.goods[(t * G + g) * KG + col] as f64;
+    // each works' and land use's share of its revenue that is the set's, town by town
+    let m_share = |t: usize, m: usize| share_in(&out.methods[m], |g| if g < G { price(t, g) } else { 0.0 }, |g| g < G && inside[g]);
+    let s_share = |t: usize, s: usize| share_in(&out.sectors[s], |g| if g < G { price(t, g) } else { 0.0 }, |g| g < G && inside[g]);
+    let makes = |o: &[(usize, f64)]| o.iter().any(|&(g, _)| g < G && inside[g]);
+
+    let mut by_town = vec![0.0; b.towns];
+    let mut makers: Vec<(Maker, f64)> = Vec::new();
+    let mut maker_v = |mk: Maker, v: f64| match makers.iter_mut().find(|x| x.0 == mk) {
+        Some(x) => x.1 += v,
+        None => makers.push((mk, v)),
+    };
+    let mut land_in: Vec<f64> = vec![0.0; NS];
+    let mut mat_fuel_in = 0.0;
+    let p = &mut c.parts;
+    for t in 0..b.towns {
+        for m in (0..M).filter(|&m| makes(&out.methods[m])) {
+            let s = m_share(t, m);
+            let row = &b.methods[(t * M + m) * KM..(t * M + m + 1) * KM];
+            let v = |n: &str| row[mc(n)] as f64 * s;
+            if row[mc("value")] == 0.0 && row[mc("works")] == 0.0 {
+                continue;
+            }
+            p.materials += v("inputs");
+            p.fuel += v("fuel");
+            p.transport += v("cart_in") + v("cart_out");
+            p.wages += v("wages");
+            p.rent += v("rent");
+            p.managers += v("managers");
+            p.profit += v("profit");
+            p.merchants += spread * v("value");
+            mat_fuel_in += v("inputs") + v("fuel") + v("cart_in");
+            by_town[t] += v("value");
+            maker_v(Maker::Method(m), v("value"));
+        }
+        for sct in (0..NS).filter(|&s| makes(&out.sectors[s])) {
+            let s = s_share(t, sct);
+            let row = &b.land[(t * NS + sct) * KL..(t * NS + sct + 1) * KL];
+            let v = |n: &str| row[lc(n)] as f64 * s;
+            if row[lc("value")] == 0.0 && row[lc("out")] == 0.0 {
+                continue;
+            }
+            p.land_inputs += v("inputs");
+            p.transport += v("carting");
+            p.wages += v("wages");
+            p.rent += v("rent");
+            p.merchants += spread * v("value");
+            land_in[sct] += v("inputs");
+            by_town[t] += v("value");
+            maker_v(Maker::Land(sct), v("value"));
+        }
+        for &g in &goods {
+            let cl = grow(t, g, gc("cleared")) * price(t, g);
+            c.cleared += cl;
+            by_town[t] += cl;
+        }
+    }
+    c.output = by_town.iter().sum();
+
+    // inputs by the group they came from, at the works' delivered cost
+    let mut inputs: Vec<(Source, f64)> = Vec::new();
+    let add = |v: &mut Vec<(Source, f64)>, s: Source, x: f64| match v.iter_mut().find(|e| e.0 == s) {
+        Some(e) => e.1 += x,
+        None => v.push((s, x)),
+    };
+    let mut uses_cost = 0.0;
+    for u in b.uses {
+        let (t, m, g) = (u.town as usize, u.method as usize, u.good as usize);
+        if t >= b.towns || m >= M || g >= G || !makes(&out.methods[m]) {
+            continue;
+        }
+        let x = u.cost as f64 * m_share(t, m);
+        uses_cost += x;
+        add(&mut inputs, Source::Group(key.group_of[g]), x);
+    }
+    for (s, &x) in land_in.iter().enumerate() {
+        if x != 0.0 {
+            add(&mut inputs, Source::Land(s), x);
+        }
+    }
+    c.inputs_check = (uses_cost, mat_fuel_in);
+
+    // buyers by kind, at the buying towns' prices
+    let mut buyers: Vec<(Buyer, f64)> = Vec::new();
+    let mut buy = |k: Buyer, x: f64| {
+        if x != 0.0 {
+            match buyers.iter_mut().find(|e| e.0 == k) {
+                Some(e) => e.1 += x,
+                None => buyers.push((k, x)),
+            }
+        }
+    };
+    for t in 0..b.towns {
+        for &g in &goods {
+            let pr = price(t, g);
+            let q = |n: &str| grow(t, g, gc(n)) * pr;
+            let hh = [q("households"), q("landlords"), q("families")];
+            for i in 0..3 {
+                c.households[i] += hh[i];
+            }
+            buy(Buyer::Households, hh.iter().sum());
+            buy(Buyer::Land, q("land"));
+            buy(Buyer::Building, q("building"));
+            buy(Buyer::Projects, q("projects"));
+            c.store += q("stock") - q("stock_open");
+            c.spoiled += q("spoiled");
+            c.between.sent += q("sent");
+            c.between.received += q("received");
+        }
+    }
+    // the works, by the group of what they make (a works with outputs in several groups split by revenue)
+    for u in b.uses {
+        let (t, m, g) = (u.town as usize, u.method as usize, u.good as usize);
+        if t >= b.towns || m >= M || g >= G || !inside[g] {
+            continue;
+        }
+        let x = (u.used as f64 + u.burnt as f64) * price(t, g);
+        let outs = &out.methods[m];
+        let all = crate::content::revenue(outs, |o| if o < G { price(t, o) } else { 0.0 });
+        if outs.len() > 1 && all > 0.0 {
+            for &(o, yl) in outs.iter().filter(|o| o.0 < G) {
+                buy(Buyer::Works(key.group_of[o]), x * yl * price(t, o) / all);
+            }
+        } else if let Some(&(o, _)) = outs.first().filter(|o| o.0 < G) {
+            buy(Buyer::Works(key.group_of[o]), x);
+        }
+    }
+    // between towns: the transport paid on the flows, and any flow whose margin fell below nothing
+    for f in b.trade {
+        let (from, to, g) = (f.from as usize, f.to as usize, f.good as usize);
+        if g >= G || !inside[g] || from >= b.towns || to >= b.towns {
+            continue;
+        }
+        c.between.qty += f.qty as f64;
+        c.between.transport += f.carting as f64;
+        let q = f.qty as f64;
+        let margin = q * (price(to, g) - price(from, g)) - f.carting as f64;
+        // Rounded once in each f32 operand, then shown to the nearest pound.
+        let noise = 4.0 * f32::EPSILON as f64 * q * price(to, g).max(price(from, g));
+        if margin < -0.5f64.max(noise) {
+            c.between.below.push((from, to, g, margin));
+        }
+    }
+    c.between.below.sort_by(|a, b| a.3.total_cmp(&b.3));
+
+    buyers.sort_by(|a, b| b.1.total_cmp(&a.1));
+    inputs.retain(|i| i.1 != 0.0);
+    inputs.sort_by(|a, b| b.1.total_cmp(&a.1));
+    makers.sort_by(|a, b| b.1.total_cmp(&a.1));
+    c.buyers = buyers;
+    c.inputs = inputs;
+    c.makers = makers;
+    c.by_town = by_town.into_iter().enumerate().filter(|x| x.1 != 0.0).collect();
+    c.by_town.sort_by(|a, b| b.1.total_cmp(&a.1));
+    c.remainder = c.output + c.between.gain() - c.bought() - c.store - c.spoiled;
+    // methods known somewhere that none used this year
+    if let Some(known) = known {
+        let used = |m: usize| (0..b.towns).any(|t| b.methods[(t * M + m) * KM + mc("works")] > 0.0 || b.methods[(t * M + m) * KM + mc("value")] > 0.0);
+        c.possible = Some((0..M).filter(|&m| makes(&out.methods[m]) && known.get(m).copied().unwrap_or(false) && !used(m)).collect());
+    }
+    c
+}
+
+/// The first ideas are methods. A town's recorded knowledge is a byte.
+/// Never offer a method discovered after the year the card is showing.
+pub fn methods_known(k: usize, towns: usize, ideas: usize, methods: usize, active: &[u8], knowledge: &[u8]) -> Option<Vec<bool>> {
+    if ideas < methods || towns == 0 {
+        return None;
+    }
+    let first = k.checked_mul(towns)?;
+    let end = first.checked_add(towns)?;
+    let active = active.get(first..end)?;
+    let knowledge = knowledge.get(first.checked_mul(ideas)?..end.checked_mul(ideas)?)?;
+    let threshold = crate::record::know_byte(crate::inspect::KNOWS);
+    Some((0..methods).map(|m| (0..towns).any(|t| active[t] != 0 && knowledge[t * ideas + m] > threshold)).collect())
+}
+
+/// Year `k`'s card of `set` from the books a run keeps (`card`), with what
+/// some active town knows of each method; None if the run keeps no such year.
+pub fn card_of_books(key: &Key, C: &Content, h: &crate::accounts::Hist, k: usize, set: Set, spread: f64, known: Option<&[bool]>) -> Option<Card> {
+    let (G, M, NS) = (C.G, C.M, C.NS);
+    if k >= h.n || G == 0 || h.goods.len() % (h.n * G * KG) != 0 || set.goods(key).is_empty() {
+        return None;
+    }
+    let slots = h.goods.len() / (h.n * G * KG);
+    fn cut(v: &[f32], k: usize, row: usize) -> Option<&[f32]> {
+        v.get(k * row..(k + 1) * row)
+    }
+    let (goods, methods, land) = (cut(&h.goods, k, slots * G * KG)?, cut(&h.methods, k, slots * M * KM)?, cut(&h.land, k, slots * NS * KL)?);
+    let rows = |off: &[u32]| -> Option<std::ops::Range<usize>> { Some(*off.get(k)? as usize..*off.get(k + 1)? as usize) };
+    let uses = h.uses.get(rows(&h.use_off)?)?;
+    let trade = h.trade.get(rows(&h.trade_off)?)?;
+    let out = Outputs { methods: &C.method_outputs, sectors: &C.sector_outputs };
+    Some(card(key, &out, &Tables { towns: slots, goods, methods, land, uses, trade }, set, spread, known))
 }
 
 // ---------------------------------------------------------------- the price index

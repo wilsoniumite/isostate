@@ -592,6 +592,7 @@ pub fn place_nested(src: Rect, parent: Rect, size: Vec2, view: Vec2) -> Vec2 {
 fn follow(link: &Link, data: &Data, picked: &mut Picked, orbit: &mut Orbit, ui: &mut UiState, ov: &mut crate::overlay::MapOverlay, window: bool) {
     match link {
         Link::Town(t) => {
+            ui.card = default();
             if let Some((x, z)) = data.r.header.towns.get(*t).and_then(|town| data.cen.get(town.node)).copied() {
                 orbit.target = Vec3::new(x, crate::world::height_at(&data.g, x, z).max(0.0), z);
                 orbit.dist = orbit.dist.min(8.0);
@@ -608,12 +609,12 @@ fn follow(link: &Link, data: &Data, picked: &mut Picked, orbit: &mut Orbit, ui: 
             if let Some(b) = book.of_real(*g) {
                 ui.goods_folds.show(&book.key, book.key.group_of[b]);
                 ui.good = Some(b);
+                ui.card.open(isostate_core::goods_groups::Set::Good(b));
             }
             ui.dirty += 1;
             ov.good = *g;
         }
-        // (piece 2 points this at the group's card: the one line to change)
-        Link::Group(gr) => crate::ui::open_group(ui, &data.r.goods, *gr),
+        Link::Group(gr) => ui.card.open(isostate_core::goods_groups::Set::Group(*gr)),
         Link::Wiki(title) => {
             // a picture or a script has no window, and never opens a browser
             if window {
