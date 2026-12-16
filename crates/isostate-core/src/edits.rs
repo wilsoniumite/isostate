@@ -1588,6 +1588,9 @@ fn ground(sim: &mut Sim, kind: Ground, lay: bool, size: u8, squares: &[usize]) -
         // what is laid down is fresh: nothing has been raised from it
         if let (true, Some(r)) = (lay, row) {
             st.mine_dug[(r, c)] = 0.0;
+            if let Some(news) = &mut st.market_news {
+                news.laid(r, c);
+            }
         }
         st.by_hand.ground.insert((kind.index(), c));
     }

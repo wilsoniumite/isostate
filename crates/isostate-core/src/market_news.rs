@@ -23,7 +23,7 @@ impl Rule for MarketNewsParams {
 
 impl MarketNewsParams {
     pub fn game() -> Self {
-        Self::default()
+        Self { enabled: true }
     }
 }
 
@@ -187,6 +187,14 @@ impl MarketNews {
             .iter()
             .find(|m| m.sector_row == row)
             .is_none_or(|m| m.public[cell])
+    }
+
+    /// A deposit laid by hand is known even on ground with no natural seam.
+    /// It tells surveyors nothing about other squares of the same rock.
+    pub(crate) fn laid(&mut self, row: usize, cell: usize) {
+        if let Some(m) = self.surveys.minerals.iter_mut().find(|m| m.sector_row == row) {
+            m.public[cell] = true;
+        }
     }
 
     fn evidence(&self, i: usize) -> Log {

@@ -1,6 +1,8 @@
 # Monthly market news
 
-The monthly post is fixed when an island begins. It is off while the mechanism is being checked. Set `market_news.enabled=true` to try it. An old save that has no `rules.market_news` marker retains the previous rules on replay and on subsequent saves. The rule has no state or effect during warm-up or while off.
+The monthly post is fixed when an island begins. It is on for new games from both starts. Set `market_news.enabled=false` for the previous rules. An old save that has no `rules.market_news` marker retains the previous rules on replay and on subsequent saves. The rule has no state or effect during warm-up or while off.
+
+Games begun with the post use save layout 7 and record `rules.market_news=true`. A reader from before the post refuses these saves, since it would replay them on the wrong terms. Games without the post still write layout 6.
 
 ## One edition per town
 
@@ -11,6 +13,8 @@ Every active market sends the opening prices of its goods, the skills its people
 * Once a month, each town may investigate one untested non-urban land square in its own catchment where at least one of the minerals is unproved. Each source reports tests and hits by the predominant dry surface rock. The most recent totals replace the previous ones. Repeating the news of a find adds no evidence. The score for a square is `(1 + hits) / (2 + tests) / (1 + cartage / 10)`, using that rock's counts summed over local and delivered logs. The best score wins and an exact tie goes to the first in map order.
 
 Only after selection does the probe see the physical deposit. A square with a positive economic field and a workable node within 150 m proves that mineral. The original economic grade is then public for the whole square, and the next annual review may lease it. A square with either mineral found is one hit. A miss remains in the tally. Existing leases and surface shows are public at the opening. The rule clears remembered promises for unopened coal and ore heads. Other minerals are unaffected. Where the map or mines have no such sectors, price reports and teaching still work.
+
+A sandbox player who lays coal or iron ore by hand makes just that mineral public on the squares changed. It can be worked at the next review even where the original ground held none. A stroke adds no survey to the log and tells prospectors nothing about similar rock elsewhere.
 
 ## Evidence and limits
 

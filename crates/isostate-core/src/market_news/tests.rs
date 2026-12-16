@@ -128,6 +128,40 @@ fn survey_choices_see_reports_but_only_the_probe_sees_the_seam() {
 }
 
 #[test]
+fn ground_laid_by_hand_is_public_without_a_survey() {
+    use crate::edits::{Edit, Ground};
+
+    let mut game = Game::new(7, 6, 0);
+    let st = &game.sim.st;
+    let news = st.market_news.as_ref().unwrap();
+    let row = |coal| {
+        news.surveys.minerals.iter().find(|m| m.coal == coal).unwrap().sector_row
+    };
+    let (coal, ore) = (row(true), row(false));
+    let ds = &st.world.landform.as_ref().unwrap().deposits;
+    let cell = (0..st.N).find(|&c| {
+        st.world.land[c] && !st.urban[c] && st.catch[c] >= 0
+            && !news.proved(coal, c) && !news.proved(ore, c)
+            && ds.nodes(c, st.world.W).all(|k| !ds.coal.holds(k) && !ds.ore.holds(k))
+    }).unwrap();
+    let before = news.surveys.local.clone();
+    for kind in [Ground::Coal, Ground::IronOre] {
+        let edit = Edit::Ground { kind, lay: true, size: 0, squares: vec![cell] };
+        game.give(save::Order::ByHand { edit }).unwrap();
+        let s = &game.sim.st;
+        let news = s.market_news.as_ref().unwrap();
+        assert!(news.proved(coal, cell));
+        assert_eq!(news.proved(ore, cell), kind == Ground::IronOre);
+        assert!(!news.surveys.tested[cell]);
+        assert_eq!(news.surveys.local, before);
+    }
+
+    let loaded = save::load(&game.save(0), |_| {}).unwrap();
+    assert!(!loaded.drifted && loaded.refused.is_empty());
+    assert_eq!(loaded.game.sim.st.market_news, game.sim.st.market_news);
+}
+
+#[test]
 fn off_is_absent_and_round_trips() {
     let p = default_params();
     let off = p
@@ -152,6 +186,8 @@ fn saved_opening_rule_survives_replay_and_a_second_save() {
         game.month().unwrap();
     }
     let file = game.save(0);
+    assert_eq!(file.format, 7);
+    assert!(file.rules.market_news);
     let read = Save::from_text(&file.to_text()).unwrap();
     let mut again = save::load(&read, |_| {}).unwrap();
     assert!(!again.drifted);
@@ -162,11 +198,16 @@ fn saved_opening_rule_survives_replay_and_a_second_save() {
 
     let mut old = serde_json::to_value(&file).unwrap();
     old["rules"].as_object_mut().unwrap().remove("market_news");
+    let why = Save::from_text(&old.to_string()).unwrap_err();
+    assert!(why.contains("rules.market_news"));
+    old["format"] = 6.into();
     let previous = Save::from_text(&old.to_string()).unwrap();
     assert!(!previous.params().unwrap().market_news.enabled);
     let legacy = save::load(&previous, |_| {}).unwrap().game;
     assert!(legacy.sim.st.market_news.is_none());
     let saved_again = legacy.save(0);
+    assert_eq!(saved_again.format, 6);
+    assert!(!saved_again.to_text().contains("market_news"));
     assert!(!saved_again.rules.market_news);
     assert!(!save::load(&saved_again, |_| {}).unwrap().drifted);
 }

@@ -1537,6 +1537,6 @@ hurdle, and the first year's shore inherits the berths its trade pays for. [port
 - **Fuel at the works** (off in the game). A works burns the mix of fuels
   the town can deliver to it. Any other input in short supply leaves some
   of each fuel in the shop. [fuel.md](fuel.md), `fuel.ration`.
-- **Monthly market news** (off for the first check). The same post carries
+- **Monthly market news** (on for new games). The same post carries
   prices, skills and survey results. [market-news.md](market-news.md),
   `market_news.enabled`, fixed at the start.

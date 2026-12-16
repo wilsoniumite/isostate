@@ -26,7 +26,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
-use isostate_core::save::Save;
+use isostate_core::save::{FORMAT, Save};
 
 /// How long a wait may go on, in seconds: `secs` times `ISOSTATE_TEST_PATIENCE`
 /// if that is set. (On 12 November a whole century that takes 45 s alone was
@@ -259,7 +259,8 @@ fn a_file_that_is_wrong_is_refused_before_anything_is_played() {
     let made = game(&saves, &["--new", "--save", &text(&good), "--describe", "30,30"]);
     assert_eq!(made.code, Some(0), "{}", made.err);
     let whole = std::fs::read_to_string(&good).unwrap();
-    assert!(whole.contains("\"year\": 1750,") && whole.contains("\"families\": 6,") && whole.contains("\"format\": 6,"), "{whole}");
+    let layout = format!("\"format\": {FORMAT},");
+    assert!(whole.contains("\"year\": 1750,") && whole.contains("\"families\": 6,") && whole.contains(&layout), "{whole}");
     let what_to_do = "; name another saved game after --load, or leave --load out to play the planet's own";
     let try_file = |name: &str, contents: Option<String>| {
         let file = dir.join(name);
@@ -290,8 +291,8 @@ fn a_file_that_is_wrong_is_refused_before_anything_is_played() {
     assert!(said.contains("not a saved game: "), "{said}");
     let said = try_file("notes.json", Some("{\"shopping\": [\"eggs\"]}".to_string()));
     assert!(said.contains("not a saved game: it does not say which layout it is in"), "{said}");
-    let said = try_file("later.json", Some(whole.replace("\"format\": 6,", "\"format\": 9,")));
-    assert!(said.contains("saved by a later version of the game (layout 9; this one reads up to 6)"), "{said}");
+    let said = try_file("later.json", Some(whole.replace(&layout, "\"format\": 9,")));
+    assert!(said.contains(&format!("saved by a later version of the game (layout 9; this one reads up to {FORMAT})")), "{said}");
     try_file("not-there.json", None);
     let said = try_file("empty.json", Some(String::new()));
     assert!(said.contains("not a saved game: "), "{said}");
@@ -602,8 +603,9 @@ fn a_save_in_the_first_layout_still_loads() {
     // island maker's: a file of an earlier layout that does not say so is played on that island;
     // the land's model's line is kept too, so that it is played on the game's planet, since layout 6)
     let model = format!("  \"land_model\": {},\n", isostate_core::globeland::GlobeParams::game().model());
-    assert!(whole.contains("\"format\": 6,") && whole.contains(&model) && whole.contains("  \"land\": true,\n") && !whole.contains("\"island\"") && whole.contains("  \"month\": 0,\n") && whole.contains(",\n  \"waiting\": []\n"), "{whole}");
-    let first = whole.replace("\"format\": 6,", "\"format\": 1,").replace("  \"land\": true,\n", "  \"land\": true,\n  \"island\": {\"globe\":true},\n").replace("  \"month\": 0,\n", "").replace(",\n  \"waiting\": []\n", "\n");
+    let layout = format!("\"format\": {FORMAT},");
+    assert!(whole.contains(&layout) && whole.contains(&model) && whole.contains("  \"land\": true,\n") && !whole.contains("\"island\"") && whole.contains("  \"month\": 0,\n") && whole.contains(",\n  \"waiting\": []\n"), "{whole}");
+    let first = whole.replace(&layout, "\"format\": 1,").replace("  \"land\": true,\n", "  \"land\": true,\n  \"island\": {\"globe\":true},\n").replace("  \"month\": 0,\n", "").replace(",\n  \"waiting\": []\n", "\n");
     assert!(!first.contains("month") && !first.contains("waiting"), "{first}");
     let old = dir.join("first-layout.json");
     std::fs::write(&old, &first).unwrap();
