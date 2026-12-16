@@ -1,0 +1,21 @@
+# Green bricks make the clamp itself. See ILO/UNIDO, Small-scale
+# Brickmaking, Technical Memorandum 5, III, kiln designs, on clamps,
+# https://www.unido.org/publications/ot/9650290/pdf#page=123
+# read 16 December 2026. The firing materials remain in the process.
+#
+# Keep a shelter. Take the estimated timber of the six moulders' hovel
+# and their annual make from data/plant.toml, ceramics and glass:brick.
+# That estimate uses Edward Dobson (1850), A Rudimentary Treatise on
+# the Manufacture of Bricks and Tiles, pp. 84, 88–89.
+# https://archive.org/details/rudimentarytrea00dobsgoog
+# Here assume rough poles at the same mass as the shed's sawn wood,
+# a bare floor, a temporary cover and hand preparation without a mill.
+# The timber scales with capacity. No measured minimum yard size,
+# extra hours for hand preparation or separate life of the shelter.
+[[plant_bill]]
+method = "brickworks"
+row = "brick (fired clay) by mould and burn in a clamp or kiln"
+annual_kg = 4380954.0
+materials_kg = { timber = 18000.0 }
+estimate = "earth clamp under rough timber at the Nottingham hovel's estimated mass per kg of capacity"
+left_out = "temporary cover, hand tools and hours of erection and additional hand preparation"

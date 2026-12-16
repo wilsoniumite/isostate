@@ -1,0 +1,29 @@
+# Estimate for the shaft alone. The regular bill gives the bloomery the
+# ironwork, rolls and shed of a nineteenth-century puddling works.
+#
+# M. Benvenuti et al., Journal of Archaeological Science 70 (2016), pp. 1–14,
+# section 4.1 and table 1, read 16 December 2026.
+# https://elearning.uniroma1.it/pluginfile.php/609056/course/section/78525/Benvenuti%20et%20al.%2C%202016.pdf
+# The Elba reconstruction used about 70 kg of local clay. One smelt gave
+# about 5 kg of rough bloom. There were eleven refractory bricks under
+# the shaft, a wooden former and compressed air. The shaft was partly
+# dismantled at extraction. For another clay shaft and clay tuyeres see
+# https://www.wealdeniron.org.uk/henry-cleeres-bloomery-smelting-experiments-1969/
+#
+# This comparison changes the initial plant bill only. One firing a week
+# for 52 weeks and the full rough weight credited as bar give an optimistic
+# 260 kg/year. Try 130 for one firing a fortnight. Neither the interval nor
+# finished yield was measured. For losses from bloom to bar see P. Crew,
+# Historical Metallurgy 25 (1991), pp. 21–36, https://hmsjournal.org/index.php/home/article/view/553
+# Retain the operating recipe, labour and common depreciation rule. They
+# cannot represent the cost of rebuilding the shaft between firings.
+# At 4% a year the game wears away the equivalent of 2.8 kg of clay
+# a year at that scale. Rebuilding every week would use 3,640 kg.
+# The reconstruction did not measure a service life of 25 years.
+[[plant_bill]]
+method = "bloomery"
+row = "wrought iron by bloomery"
+annual_kg = 260.0
+materials_kg = { clay = 70.0 }
+estimate = "Elba clay shaft alone, allowing the full 5 kg rough bloom as bar per firing"
+left_out = "plinth, former, air supply, tools, erection and shaft repairs between firings"

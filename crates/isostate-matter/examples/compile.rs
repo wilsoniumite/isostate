@@ -21,6 +21,8 @@
 //! Repeat `--trades FILE` to combine trades. To leave a single good with its
 //! buyers, use `--fold GOOD` for that good instead of `--keep-folded`.
 //! Repeat `--fixed-inputs METHOD` to keep those methods' material bills constant.
+//! Repeat `--plant-bill FILE` for alternative construction bills for existing methods,
+//! for example crates/isostate-matter/data/plant_trials/clay_shaft.toml.
 //! With `--open-dear` a good without a land sector or known maker starts at
 //! its ceiling price. Measure opening sales again for that comparison too.
 //!
@@ -68,6 +70,7 @@ fn main() {
         }).collect::<Vec<_>>()
     };
     let trades = values("--trades");
+    let bills = values("--plant-bill");
     let folded = values("--fold");
     let fixed = values("--fixed-inputs");
     if !fixed.is_empty() {
@@ -102,24 +105,31 @@ fn main() {
     if compile::read_hand(&hand).unwrap().trade.iter().any(|t| t.row == isostate_matter::soap::ROW) {
         isostate_matter::soap::add(&mut mx).unwrap();
     }
+    for file in &bills {
+        let before = compile::read_hand(&hand).unwrap().plant_bill.len();
+        hand.push('\n');
+        hand.push_str(&read(Path::new(file)));
+        assert!(compile::read_hand(&hand).unwrap().plant_bill.len() > before, "expected [[plant_bill]] in {file}");
+    }
     let commit = compile::tasks_commit(&root);
     let sales = match get("--opening").as_deref() {
         Some("game") => None,
         Some(file) => Some(read(Path::new(file))),
         None if args.iter().any(|k| k == "--opening") => panic!("--opening expects game or a file"),
-        None if arm.methods && arm.land && arm.prices == Prices::Compiled && get("--hand").is_none() && trades.is_empty() && fixed.is_empty() && !dear =>
+        None if arm.methods && arm.land && arm.prices == Prices::Compiled && get("--hand").is_none() && trades.is_empty() && bills.is_empty() && fixed.is_empty() && !dear =>
             Some(read(&root.join("crates/isostate-matter/data/opening.toml"))),
         None => None,
     };
     let mut w = compile::compile_with_opening(&mx, &content, &tasks, &hand, &arm, &commit, sales.as_deref()).unwrap_or_else(|e| panic!("{e}"));
-    if !trades.is_empty() || !fixed.is_empty() || dear {
+    if !trades.is_empty() || !bills.is_empty() || !fixed.is_empty() || dear {
         let dir = out.to_str().expect("expected an output path writable in TOML").replace('\\', "/");
         let flag = if keep { " --keep-folded" } else { "" };
         let files = trades.iter().map(|f| format!("--trades {f:?}")).collect::<Vec<_>>().join(" ");
         let folds = folded.iter().map(|g| format!(" --fold {g}")).collect::<String>();
         let open = if dear { " --open-dear" } else { "" };
         let methods = fixed.iter().map(|m| format!(" --fixed-inputs {m}")).collect::<String>();
-        let command = format!("{files}{flag}{folds}{methods}{open} --out {dir:?}").trim_start().to_string();
+        let plants = bills.iter().map(|f| format!(" --plant-bill {f:?}")).collect::<String>();
+        let command = format!("{files}{flag}{folds}{methods}{plants}{open} --out {dir:?}").trim_start().to_string();
         let command = match get("--opening") {
             Some(path) => format!("{command} --opening {path:?}"),
             None => command,

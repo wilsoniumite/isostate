@@ -53,10 +53,80 @@ fn the_compile_gives_the_same_bytes_twice() {
 const COKE: &str = include_str!("../data/trades/coke.toml");
 const FIREBRICK: &str = include_str!("../data/trades/firebrick.toml");
 const BARS: &str = include_str!("../data/trades/bar_iron.toml");
+const SHAFT: &str = include_str!("../data/plant_trials/clay_shaft.toml");
+const CLAMP: &str = include_str!("../data/plant_trials/brick_clamp.toml");
 
 fn with_trades(extra: &str) -> Result<compile::Written, String> {
     let t = texts();
     compile::compile(matter(), &t.content, &t.tasks, &format!("{}\n{extra}", t.hand), &Arm::default(), &t.commit)
+}
+
+#[test]
+fn a_plant_bill_prices_the_yard_in_loads_per_month_of_capacity() {
+    let irons = format!("{COKE}\n{FIREBRICK}\n{BARS}");
+    let old = with_trades(&irons).unwrap();
+    let new = with_trades(&format!("{irons}\n{SHAFT}\n{CLAMP}")).unwrap();
+    let file = |w: &compile::Written| compile::read_game(&w.files.iter().find(|(k, _)| k == "content.toml").unwrap().1).unwrap();
+    let (a, b) = (file(&old), file(&new));
+    assert_eq!(a.methods.len(), b.methods.len());
+    assert!(b.good("bar_iron").unwrap().price < a.good("bar_iron").unwrap().price);
+    assert!(b.good("bricks").unwrap().price < a.good("bricks").unwrap().price);
+    for (before, after) in old.cards.iter().zip(&new.cards) {
+        assert_eq!((&before.method, &before.output, &before.inputs, before.heat, before.labor),
+            (&after.method, &after.output, &after.inputs, after.heat, after.labor));
+        if !matches!(after.method.as_str(), "bloomery" | "brickworks") {
+            assert_eq!(before.capital, after.capital);
+        }
+    }
+    for (works, material, kg, unit, output, annual) in [
+        ("bloomery", "clay", 70.0, 36.3, 18.1, 260.0),
+        ("brickworks", "timber", 18000.0, 29.0, 29.0, 4380954.0),
+    ] {
+        let c = new.cards.iter().find(|c| c.method == works).unwrap();
+        let bill = c.capital.as_ref().unwrap();
+        let expected = kg / unit * 12.0 * output / annual;
+        assert_eq!(bill.len(), 1);
+        assert!((bill[material] - expected).abs() < 1e-12);
+        assert!(c.bill.contains("estimated") && !c.bill_left.is_empty());
+        let written = &b.methods.iter().find(|m| m.name == works).unwrap().capital;
+        assert_eq!(written.len(), 1);
+        assert!((written[material] / expected - 1.0).abs() < 0.0005);
+    }
+}
+
+#[test]
+fn a_plant_bill_leaves_a_new_trades_least_size_alone() {
+    // A synthetic change of bill. The new trade must already have an
+    // ordinary plant with a minimum size. That plant still fixes K0.
+    let bill = CLAMP.replace("brickworks", "firebrick_kiln")
+        .replace("brick (fired clay) by mould and burn in a clamp or kiln", "fireclay brick (refractory) by fire kaolin and quartz");
+    let kiln = |extra: &str| {
+        let w = with_trades(&format!("{FIREBRICK}\n{extra}")).unwrap();
+        let overlay = &w.files.iter().find(|(k, _)| k == "content.toml").unwrap().1;
+        compile::read_game(overlay).unwrap().methods.into_iter().find(|m| m.name == "firebrick_kiln").unwrap()
+    };
+    let (a, b) = (kiln(""), kiln(&bill));
+    assert!(a.k0 > 0.0);
+    assert_eq!(a.k0, b.k0);
+    assert_ne!(a.capital, b.capital);
+    assert_eq!(b.capital["timber"], 0.0493);
+}
+
+#[test]
+fn a_plant_bill_needs_a_matching_method_and_positive_masses() {
+    for bad in [
+        format!("{SHAFT}\n{SHAFT}"),
+        SHAFT.replace("method = \"bloomery\"", "method = \"missing\""),
+        SHAFT.replace("wrought iron by bloomery", "wrought iron by finery"),
+        SHAFT.replace("260.0", "0.0"),
+        SHAFT.replace("clay = 70.0", ""),
+        SHAFT.replace("clay = 70.0", "unknown = 70.0"),
+        SHAFT.replace("clay = 70.0", "clay = nan"),
+        SHAFT.replace("clay = 70.0", "clay = -1.0"),
+    ] {
+        let err = with_trades(&bad).err().unwrap();
+        assert!(err.contains("plant_bill"), "{err}");
+    }
 }
 
 #[test]
@@ -334,6 +404,33 @@ fn the_mule_joins_the_cloth_market_when_the_island_learns_it() {
     assert!((m["K0"].as_float().unwrap() * 12.0 * c.per_unit - 483835.0).abs() <= 0.5 * 12.0 * c.per_unit);
     let tasks = file(&extra, "tasks.toml");
     assert_eq!(tasks["kind"].as_array().unwrap().iter().filter(|k| k["name"].as_str() == Some("spinning_mule")).count(), 1);
+}
+
+#[test]
+fn a_spinning_mill_can_leave_the_weaving_to_hand_looms_at_the_same_capacity() {
+    let spinning = include_str!("../data/plant_trials/spinning.toml");
+    let old = with_trades(MULE).unwrap();
+    let new = with_trades(&format!("{MULE}\n{spinning}")).unwrap();
+    let content = |w: &compile::Written| -> toml::Value {
+        toml::from_str(&w.files.iter().find(|(k, _)| k == "content.toml").unwrap().1).unwrap()
+    };
+    let before = content(&old);
+    let mut after = content(&new);
+    let last = before["method"].as_array().unwrap().len() - 1;
+    let a = &before["method"][last]["capital"];
+    let b = &after["method"][last]["capital"];
+    assert_eq!(before["method"][last]["name"].as_str(), Some("spinning_mule"));
+    // The machinery in the ordinary bill wears out at one rate.
+    // Keep 60 t of spinning frames and 20 t of gearing.
+    let machines = a["machinery"].as_float().unwrap() * 80.0 / 148.0;
+    let lumber = a["lumber"].as_float().unwrap() * (110000.0 + 1454.0 * 46.5) / 110000.0;
+    assert!((b["machinery"].as_float().unwrap() - machines).abs() < 0.0005);
+    assert!((b["lumber"].as_float().unwrap() - lumber).abs() < 0.0005);
+    for k in ["machinery", "lumber"] {
+        after["method"][last]["capital"][k] = a[k].clone();
+    }
+    // Including the mill's least size, the wool and labour, and every other method.
+    assert_eq!(after, before);
 }
 
 #[test]
