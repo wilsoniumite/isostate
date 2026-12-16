@@ -4,7 +4,7 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.6.0
 
-**Room to let.** In a new simulation you can try a rule that lets households rent rooms. Owners pay for repairs and order building work when the rent will cover it. A slowly growing pile of rocks is not a house.
+**Room to let.** Under a trial rule, households rent rooms. Owners pay for repairs and order building work when the rent will cover it. A slowly growing pile of rocks is not a house.
 
 **Follow a ribbon.** In a sandbox, pick a town and press K for Making. Click a ribbon to see which goods travel that way. Click the underlined name in the key to open the group’s card. The wool and cloth trade has finally unravelled.
 
