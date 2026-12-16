@@ -93,10 +93,12 @@ cargo test --locked --profile work -p isostate-core --test golden_game --feature
 ```
 
 The diagnostic build records the inputs to each town's wage search,
-its result and the wage after any shortage. In August 1751 and August
-1921, where earlier histories parted, it also settles the month again
-from the same opening with all forty bisections. The two searches
-must agree. This feature is left out of the game and the package checks.
+its result and the wage after any shortage. It checks land hiring
+by plot before and after the machines and after rationing. In August
+1751, August 1921 and May 1932, where earlier histories parted, it
+also settles the month again from the same opening with all forty
+bisections. The two searches must agree. This feature is left out
+of the game and the package checks.
 
 With tracing on, all three pairs report the first difference among
 the fields watched and separately the first difference among all

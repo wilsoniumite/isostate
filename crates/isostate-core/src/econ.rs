@@ -477,6 +477,7 @@ pub fn step_month(st: &mut State, C: &Content, P: &Params) {
 pub struct WageTrace {
     pub town: usize,
     pub fields: [u64; 12],
+    pub land: [u64; 7],
 }
 
 #[cfg(feature = "wage-trace")]
@@ -484,6 +485,10 @@ impl WageTrace {
     pub const NAMES: [&'static str; 12] = [
         "supply", "lower", "upper", "land coefficients", "land carried", "land capped",
         "works", "midpoint demand", "root", "log wage", "before shortage", "after shortage",
+    ];
+    pub const LAND: [&'static str; 7] = [
+        "plot inputs", "plot coefficients", "wage powers", "base hires",
+        "task costs", "task hires", "rationed hires",
     ];
 
     fn fingerprint(xs: impl IntoIterator<Item = f64>) -> u64 {
@@ -928,7 +933,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
             _ => sum_x[et[u] * NS + sec[u]] += x_pow[u],
         }
         sum_l[et[u]] += Lprev_ex[u];
-        if !aggregate {
+        if !aggregate || cfg!(feature = "wage-trace") {
             town_units[et[u]].push(u);
         }
     }
@@ -1051,6 +1056,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
             let works = town_firms[t].iter().flat_map(|&i| [pout[i], nonlabor[i], l[i], take[i], K[i], phi_prev[i], Lprev_f[i]]);
             trace.push(WageTrace {
                 town: t,
+                land: [0; 7],
                 fields: [
                     supply[t].to_bits(), lo[t].to_bits(), hi[t].to_bits(),
                     WageTrace::fingerprint(sum_x[t * NS..(t + 1) * NS].iter().copied()), sum_l[t].to_bits(), cap_l[t].to_bits(),
@@ -1087,6 +1093,24 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     let mut Lex: Vec<f64> = (0..NE)
         .map(|u| (Lprev_ex[u] + kx * (x_pow[u] * wpow[et[u] * NS + sec[u]] - Lprev_ex[u])).max(0.0))
         .collect();
+    // The wage search works with sector totals. Two plots can differ
+    // without moving the rounded total. Keep the order of the plots.
+    #[cfg(feature = "wage-trace")]
+    for line in &mut st.wage_trace {
+        let t = line.town;
+        let units = &town_units[t];
+        line.land[0] = WageTrace::fingerprint(units.iter().flat_map(|&u| [
+            u as f64, sec[u] as f64, lam[u], Cc[u], inv_alpha[u], hands_of(u), Lprev_ex[u],
+        ]));
+        line.land[1] = WageTrace::fingerprint(units.iter().map(|&u| x_pow[u]));
+        line.land[2] = WageTrace::fingerprint(wpow[t * NS..(t + 1) * NS].iter().copied());
+        line.land[3] = WageTrace::fingerprint(units.iter().map(|&u| Lex[u]));
+        if let Some(l) = &lt {
+            line.land[4] = WageTrace::fingerprint((0..NS).flat_map(|s| {
+                l.mix_of(t, s, NS).map_or([0.0; 3], |m| [1.0, m.hands, m.cost_of_work(wq[t])])
+            }));
+        }
+    }
     // tasks: where machines or the ceiling act, the hands at the cost of an hour's work
     if let Some(l) = &lt {
         for u in 0..NE {
@@ -1100,6 +1124,10 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
             Lex[u] = (Lprev_ex[u] + kx * (want - Lprev_ex[u])).max(0.0);
         }
     }
+    #[cfg(feature = "wage-trace")]
+    for line in &mut st.wage_trace {
+        line.land[5] = WageTrace::fingerprint(town_units[line.town].iter().map(|&u| Lex[u]));
+    }
     let mut Lf = vec![0.0; NFI];
     let mut ufirm = vec![0.0; NFI];
     for i in 0..NFI {
@@ -1110,6 +1138,10 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     // hands: every employer of a short town gets the same share of what it asked
     // for, and carries into next month what it got
     crate::hands::ration(&short, &supply, &et, &ft, &mut Lex, &mut Lf);
+    #[cfg(feature = "wage-trace")]
+    for line in &mut st.wage_trace {
+        line.land[6] = WageTrace::fingerprint(town_units[line.town].iter().map(|&u| Lex[u]));
+    }
     st.ex_Lprev = Lex.clone();
     // Python: A * f * lam**alpha * Lex**(1 - alpha). lam > 0 on every unit, so
     // lam * (Lex / lam)**(1 - alpha) is the same number with one power instead of two.
