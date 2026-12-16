@@ -287,7 +287,7 @@ Measured on the gate's eight areas from both starts, played to 2050 under the ga
 
 The five were landfall 17's and settled 17's link 26929 (77 m apart over 3 km, the coil of "Round the water"), landfall 11's 21215, landfall 4's 17507 (the point in the lake) and settled 5's 33422; four are now found at the bank, 1 in 37.7, and one at 1 in 53, each with 51,000 to 117,000 levels read, none a spike (the costliest link of any run reads 399,000, the same before and after). A sixth link, settled 3's 27111, was taken as found with nothing read at 1 in 100, a grade at which its two points 66.5 m apart over 2.5 km cannot be joined; it is now found at the bank. The sixty links parted by water stand where a lake lies truly between the two points within the corridor, which no grade lays: they keep the straight line with no quantities, as before.
 
-So the switch is on under the game's rules. Nothing in the economy reads the course: of the game's golden hashes, only each start's `run.bin` of the run to 2050 moved, which carries the rail log.
+So the switch is on under the game's rules. Nothing in the economy reads the course: of the game's golden hashes, only each start's `run.bin` of the run to 2050 moved, which carries the rail log, and the colony's check (seeds 1 to 8 from both starts to 2050) differs from the switch off in none of its 4,846 and 4,855 facts. The sixteen runs above under the game's rules, each year's processor time read at its end (work builds, four at a time on a loaded machine): railway planning's worst year is landfall 17's 1842, 0.92 s, and 124 s over the sixteen, as with the switch alone; the slowest year of all is landfall 11's 1859, 3.1 s, nearly all of it the year's end outside the yearly step, as before.
 
 
 ## What the bank measured
