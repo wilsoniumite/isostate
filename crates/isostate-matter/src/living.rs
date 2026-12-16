@@ -284,7 +284,26 @@ pub fn write(c: &mut Ctx) {
         let pi = c.p.mat_index.get("paper").copied();
         let want = c.b.m.goods[paper].atoms.clone();
         let ec = c.d().el.idx("C");
-        for (src, name, lab, heat, keys) in [("cotton", "from rags", 1.5, 2.0, vec![]), ("flax", "from linen rags", 1.5, 2.0, vec![]), ("softwood", "from wood pulp", 0.1, 10.0, vec!["wood_pulp"])] {
+        // Estimate the whole mill's worker-hours per kg at the vat. J. P. Shaw (1980), on the
+        // 1790s at Saltoun, gives eight workers for one vat. Allow a twelve-hour day as in the
+        // French mills described by Rosenband. VanHoose (2023) works out 111.1 lb a vat-day from
+        // Spicer's estimate for Britain in 1804. This assumes a busy vat, as the core handles idle
+        // capacity separately. The three observations come from different mills.
+        // https://era.ed.ac.uk/server/api/core/bitstreams/e8f9cf26-0f4c-4eca-b349-76ef667b532b/content#page=80
+        // https://www.cambridge.org/core/journals/continuity-and-change/article/industriousness-and-its-discontents-wages-workloads-and-the-mechanisation-of-papermaking-17501820/11F76A7BA85B44C5A97DDEC863E35A5A
+        // https://libraetd.lib.virginia.edu/downloads/ns0647295?filename=VanHoose_Michael_2023_Dissertation.pdf#page=116
+        let vat = 8.0 * 12.0 / (111.1 * 0.45359237);
+        // US Census of Manufactures 1909, Paper and Wood Pulp, pp. 749, 752, 758. Estimate hours
+        // for making pulp AND paper from a year's average wage earners, the most common working
+        // week and all paper output in short tons. This includes other grades and pulp sold on
+        // its own. Machinery in the first wood-pulp mills was probably slower.
+        // https://www2.census.gov/library/publications/decennial/1910/volume-10/volume-10-p6.pdf#page=73
+        let machine = 75_978.0 * 60.0 * 52.0 / (4_216_708.0 * 2000.0 * 0.45359237);
+        for (src, name, lab, heat, keys) in [
+            ("cotton", "from rags", vat, 2.0, vec![]),
+            ("flax", "from linen rags", vat, 2.0, vec![]),
+            ("softwood", "from wood pulp", machine, 10.0, vec!["wood_pulp"]),
+        ] {
             let Some(g) = fibre(c, src) else { continue };
             if let Ok(mut ins) = supply(c, &want, &[(g, ec), (water, c.d().el.idx("H"))]) {
                 let hb = c.b.heat(200);

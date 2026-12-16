@@ -18,6 +18,8 @@
 #
 # What it is: `comp`, mass fractions of formulas (their atoms are the material's), or `mix`, kilograms of goods
 # in a kilogram (concrete, brickwork). A material made in code (timber, fibres, hides) has `made = "code"`.
+# Where the work of making a mix is known by volume, `mix_h_m3` gives worker-hours per cubic metre.
+# The kind must use the written total to carry those hours through the hand pass.
 #
 # Routes: each a way of making it. `from` pairs a good with the element it supplies: the good is taken in the
 # amount that supplies what is still wanted of that element, in the order listed, and whatever it brings that
@@ -930,6 +932,14 @@ work = 0.3
 src = "B;E"
 note = "ashlar of a sound limestone; granite ashlar stands twice the crushing and takes twice the dressing"
 mix = [["ore:limestone", 0.92], ["mat:slaked_lime", 0.02], ["min:quartz", 0.05], ["water", 0.01]]
+# Estimate from McAlpine's return for the Erie Canal enlargement, limestone from the lower Mohawk
+# valley. Engineering News, 8 December 1888, p. 446, The Cost of Masonry in Detail, table II,
+# https://upload.wikimedia.org/wikipedia/commons/0/0d/Engineering_News_1888-12-08-_Vol_20_%28IA_sim_enr_1888-12-08_20%29.pdf#page=8
+# Face stone in lock masonry, a twelve-hour day. One hand cuts 0.50 cubic yard or lays 3.00.
+# For a cubic metre, 12 x (1/0.50 + 1/3.00) / 0.9144^3 = 36.62 hours. Quarrying and carriage have
+# their own rows. The table gives money alone for mortar, so making the binder stays with lime.
+# A guide to dressed faces, with no allowance for carved work or a wall's rougher backing.
+mix_h_m3 = 36.62
 
 [[material]]
 read = "~"

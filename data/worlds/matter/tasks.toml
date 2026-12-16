@@ -109,10 +109,10 @@ name = "steel_rolling"
 tasks = [0.4500, 0.4000, 0.0300, 0.1200, 0.0000]
 methods = ["steel_rolling"]
 
-# matter's "mix stone masonry (dressed limestone in lime mortar)", 57.8 per cent of its hours on estimates or fallbacks
+# matter's "mix stone masonry (dressed limestone in lime mortar)", 90.3 per cent of its hours on estimates or fallbacks
 [[kind]]
 name = "masons"
-tasks = [0.4215, 0.3800, 0.0985, 0.1000, 0.0000]
+tasks = [0.0968, 0.6971, 0.0226, 0.1835, 0.0000]
 methods = ["masons"]
 
 # today's kind "builders" (hand)
@@ -265,16 +265,16 @@ name = "tank_furnace"
 tasks = [0.4322, 0.4949, 0.0729, 0.0000, 0.0000]
 methods = ["tank_furnace"]
 
-# matter's "paper from linen rags", 97.1 per cent of its hours on estimates or fallbacks
+# matter's "paper from linen rags", 99.9 per cent of its hours on estimates or fallbacks
 [[kind]]
 name = "paper_mill"
-tasks = [0.0288, 0.9615, 0.0097, 0.0000, 0.0000]
+tasks = [0.0008, 0.7991, 0.0003, 0.1998, 0.0000]
 methods = ["paper_mill"]
 
-# matter's "paper from wood pulp", 97.3 per cent of its hours on estimates or fallbacks
+# matter's "paper from wood pulp", 97.5 per cent of its hours on estimates or fallbacks
 [[kind]]
 name = "machine_paper"
-tasks = [0.0274, 0.9634, 0.0092, 0.0000, 0.0000]
+tasks = [0.0253, 0.7730, 0.0085, 0.1932, 0.0000]
 methods = ["machine_paper"]
 
 # today's kind "electrical works" (hand)
