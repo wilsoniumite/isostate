@@ -678,6 +678,7 @@ pub struct Month<'a> {
     pub urban_pay: &'a [f64],
     pub q_hh: &'a Mat,
     pub q_l: &'a Mat,
+    pub meals: Option<&'a crate::wants::Meals>,
     pub share: &'a Mat,
     pub lord_pop: &'a [f64],
     /// The month's ledger of buyers: what each line got, and what each market
@@ -1274,6 +1275,10 @@ pub fn note_month(st: &mut State, C: &Content, P: &Params, m: &Month) {
             }
             a.needs[(t * S + s) * 2] += m.q_hh[(t, s)] * st.pop[t] * paid;
             a.needs[(t * S + s) * 2 + 1] += m.q_l[(t, s)] * m.lord_pop[t] * paid;
+        }
+        if let Some(meals) = m.meals {
+            a.needs[t * S * 2] += meals.moved_cost[t];
+            a.needs[(t * S + meals.table) * 2] -= meals.moved_cost[t];
         }
         if !st.wants.rent.is_empty() {
             if let Some(s) = crate::wants::shelter(C) {
