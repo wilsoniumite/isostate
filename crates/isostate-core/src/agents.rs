@@ -1,6 +1,5 @@
-//! Two decisions from tools/agent_trial/decision.rs, with the matched
-//! elasticity for works. Orders and hiring still go through the ordinary
-//! market. Nothing here changes household preferences or makes new people.
+//! Works bid for labour. Sellers choose routes from the prices the post
+//! brought them. Buyers decide how much they can sell.
 
 use crate::mat::Mat;
 use crate::params::Params;
@@ -135,6 +134,49 @@ pub(crate) fn shipments(
     }
 }
 
+/// The exporting merchant's offer is not an order from the buyer.
+/// The town first makes room for local production, then buys enough
+/// to meet another month's requests and restore its normal stock.
+/// Offers from several towns compete for that same order.
+///
+/// The buyer knows its own demand. Refusals leave goods at the source
+/// and cannot be used to revise the seller's plan in the same month.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn accept_imports(
+    p: &Params, c: &crate::content::Content, active: &[usize], goods: &[usize],
+    stock: &Mat, asked: &Mat, outflow: &Mat, qty: &mut [f64],
+) {
+    let n = active.len();
+    let mut offered = Mat::zeros(n, c.G);
+    for i in 0..n {
+        for j in 0..n {
+            let base = (i * n + j) * c.G;
+            for &g in goods {
+                offered[(j, g)] += qty[base + g];
+            }
+        }
+    }
+    for (j, &dst) in active.iter().enumerate() {
+        for &g in goods {
+            let q = &mut offered[(j, g)];
+            if *q > 0. {
+                let sales = asked[(dst, g)].max(outflow[(dst, g)]);
+                let reserve = crate::tree::stock_target(c, p, g, sales).unwrap_or(0.);
+                let room = (sales + reserve - stock[(dst, g)]).max(0.);
+                *q = (room / *q).min(1.);
+            }
+        }
+    }
+    for i in 0..n {
+        for j in 0..n {
+            let base = (i * n + j) * c.G;
+            for &g in goods {
+                qty[base + g] *= offered[(j, g)];
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -145,24 +187,46 @@ mod tests {
     }
 
     #[test]
-    fn both_switches_can_be_set_and_replayed_separately() {
+    fn both_decisions_are_part_of_the_game_and_exclude_competing_routes() {
         let p = default_params();
-        assert!(serde_json::to_value(&p).unwrap().get("agents").is_none());
+        assert!(p.agents.trade && p.agents.works);
         let book = rulebook(&p);
         for field in ["agents.trade", "agents.works"] {
-            assert!(book.iter().any(|e| e.name == field && e.value == false));
-            let on = set_field(&p, field, &true.into()).unwrap();
-            assert_ne!(on.agents.works, on.agents.trade);
-            assert_eq!(Params::from_json_str(&serde_json::to_string(&on).unwrap()).unwrap(), on);
-            assert_eq!(set_field(&on, field, &false.into()).unwrap(), p);
+            assert!(book.iter().any(|e| e.name == field && e.value == true));
+            assert!(crate::edits::fixed_by_game(field));
         }
-        let mut both = p.with_toml_overrides("[agents]\ntrade=true\nworks=true").unwrap();
-        assert!(both.agents.trade && both.agents.works);
+        assert_eq!(Params::from_json_str(&serde_json::to_string(&p).unwrap()).unwrap(), p);
+        let mut both = p;
         for other in ["trade.routes", "trade.local_first"] {
             assert!(set_field(&both, other, &true.into()).unwrap().check().unwrap_err().contains("agents.trade"));
         }
         both.util_band = 0.0;
         assert!(both.check().unwrap_err().contains("agents.works"));
+    }
+
+    #[test]
+    fn offers_from_two_towns_share_one_order_at_the_destination() {
+        let p = default_params();
+        let c = crate::tree::content(&p, crate::default_content()).unwrap();
+        let (s, g) = (c.gi("services"), c.gi("grain"));
+        let mut stock = Mat::zeros(4, c.G);
+        let mut asked = stock.clone();
+        let mut outflow = stock.clone();
+        stock[(3, s)] = 1.;
+        asked[(3, s)] = 4.;
+        outflow[(3, g)] = 5.;
+        // The middle town is inactive. The other two offer twice the
+        // services town 3 can still sell after its own production.
+        let mut x = vec![0.; 9 * c.G];
+        x[2 * c.G + s] = 4.;
+        x[5 * c.G + s] = 2.;
+        x[2 * c.G + g] = 1.;
+        x[c.G + g] = 1.;
+        accept_imports(&p, &c, &[0, 2, 3], &[g, s], &stock, &asked, &outflow, &mut x);
+        near(x[2 * c.G + s], 2.);
+        near(x[5 * c.G + s], 1.);
+        near(x[2 * c.G + g], 1.);
+        near(x[c.G + g], 0.);
     }
 
     #[test]

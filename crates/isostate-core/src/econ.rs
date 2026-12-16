@@ -1927,6 +1927,9 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
                 }
             }
         }
+        if P.agents.trade {
+            crate::agents::accept_imports(P, C, &A_idx, &tg, &st.inv, &ledger.asked, &st.outflow, &mut qt);
+        }
         let mut ex_q = Mat::zeros(na, G);
         let mut im_q = Mat::zeros(na, G);
         for i in 0..na {
