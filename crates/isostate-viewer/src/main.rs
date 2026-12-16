@@ -270,15 +270,16 @@ const USAGE: &str = "Isolated State: the game, and a viewer for recorded runs.
 
   isostate-viewer [RUN.bin] [options]
 
-With nothing at all on the command line, the start page opens: the saved games to go on with,
-a new game, and the command line each choice runs. Any option skips it.
+With no arguments the main menu opens. Start game uses the last planet and region chosen.
+Generate planet opens the map with a fresh number. Continue resumes the newest compatible
+save. Load game lets you choose a save. The game shows any replay warnings before play.
 
 A game is played on a region of a small planet, which the planet's number (--seed) makes.
 With no run named, the game is a sandbox: nobody plays a family, and the region is watched
 and changed by hand. With nothing else asked for, the planet's session is gone on with where
 it was left, behind a short card (Go on, or Begin again). --family plays the family game instead.
 
-  --start-page         open the start page (with --size WxH, its window's size)
+  --start-page         open the main menu (with --size WxH, its window's size)
 
   --family             the family game: one family among six, its orders, its cards, the
                        ranking at the end. With nothing else asked for, the planet's saved
@@ -398,7 +399,7 @@ Pictures and checks with no window:
   --page-shot PATH[,new|planet|load|settings|credits][,family][,start:WORD][,tip:NAME][,begin][,goon]
                        a picture of the main menu or the requested page. With begin,
                        open the chosen game and take a picture (PATH-island.png).
-                       With goon, continue the newest compatible saved game.
+                       With goon, show the menu after pressing Continue without starting play.
 
 The standard shots (src/shots.rs) and the lab (src/lab.rs):
 

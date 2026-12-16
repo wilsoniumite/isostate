@@ -2651,12 +2651,29 @@ fn go(mut page: ResMut<Page>, mut exit: MessageWriter<AppExit>, shooting: Option
     }
 }
 
+/// The menu has already asked which save to play. Mark just that file in
+/// the child process so a terminal's --load still opens the welcome card.
+const MENU_SAVE: &str = "ISOSTATE_MENU_SAVE";
+
+fn load_path(args: &[String]) -> Option<&str> {
+    args.windows(2).find(|a| a[0] == "--load").map(|a| a[1].as_str())
+}
+
+pub fn loaded_from_menu() -> bool {
+    std::env::var(MENU_SAVE).is_ok_and(|file| load_path(&crate::command_line()) == Some(file.as_str()))
+}
+
 /// The program, started again with `args`. A copy started from a game's
 /// Start page (`from_game`) is told that it was restarted, so that a game
 /// gone on with waits for the one closing to let go of it.
 pub fn launch(args: &[String], from_game: bool) -> std::io::Result<std::process::Child> {
     let mut c = std::process::Command::new(std::env::current_exe()?);
     c.args(args);
+    if let Some(file) = load_path(args) {
+        c.env(MENU_SAVE, file);
+    } else {
+        c.env_remove(MENU_SAVE);
+    }
     if from_game {
         c.env("ISOSTATE_RESTARTED", "1");
     } else {
@@ -2888,7 +2905,7 @@ fn back_to_page(q: Query<&Interaction, (Changed<Interaction>, With<OpenStartPage
             return;
         }
     };
-    c.arg("--start-page").env_remove("ISOSTATE_RESTARTED");
+    c.arg("--start-page").env_remove("ISOSTATE_RESTARTED").env_remove(MENU_SAVE);
     match c.spawn() {
         Ok(_) => {
             eprintln!("closing the game for the start page");
@@ -3061,6 +3078,11 @@ mod tests {
         assert_eq!(crate::opening(&sb).keeping(), crate::live::Keeping::Session);
         let trial = crate::parse(&listed(Place::Trial, "s/trials/island-11-families-4.json").args()).unwrap();
         assert_eq!(crate::opening(&trial).keeping(), crate::live::Keeping::Named("s/trials/island-11-families-4.json".into()));
+        for place in [Place::Family, Place::Sandbox, Place::Trial] {
+            let args = listed(place, "a folder/game.json").args();
+            assert_eq!(load_path(&args), Some("a folder/game.json"));
+        }
+        assert_eq!(load_path(&Choices::default().args()), None);
         // the window's choices go with it
         let mut page = Page { focus: Focus::Save(0), ..page_of(Choices::default(), vec![listed(Place::Sandbox, "a b/x.json")]) };
         page.choices.step(Field::Size, -1);
