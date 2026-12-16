@@ -1,0 +1,64 @@
+# On demand only. Compare the same Intel executable on the same Mac in
+# two schedules, even if the first test fails. Nothing is packaged here.
+name: Trace the Intel game on Mac
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mac-history-${{ github.ref }}
+
+jobs:
+  histories:
+    runs-on: macos-15
+    timeout-minutes: 120
+    env:
+      CARGO_TERM_COLOR: never
+      TARGET: x86_64-apple-darwin
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install the pinned toolchain and the Intel target
+        run: |
+          version=$(python -c 'import tomllib; print(tomllib.load(open("rust-toolchain.toml", "rb"))["toolchain"]["channel"])')
+          rustup toolchain install "$version" --profile minimal --no-self-update --target "$TARGET"
+          export RUSTUP_TOOLCHAIN="$version"
+          echo "RUSTUP_TOOLCHAIN=$version" >> "$GITHUB_ENV"
+          rustc --version --verbose
+          uname -m
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target
+          key: ${{ env.TARGET }}-work-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}-${{ github.sha }}
+          restore-keys: ${{ env.TARGET }}-work-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}-
+      - name: Build once
+        id: build
+        run: cargo test --locked --profile work -p isostate-core --test golden_game --target "$TARGET" --no-run
+      - name: Run together under Rosetta
+        id: together
+        env:
+          ISOSTATE_GOLDEN_TRACE: "1"
+        run: cargo test --locked --profile work -p isostate-core --test golden_game --target "$TARGET" -- --nocapture
+      - name: Run one at a time under Rosetta
+        id: serial
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        env:
+          ISOSTATE_GOLDEN_TRACE: serial
+        run: cargo test --locked --profile work -p isostate-core --test golden_game --target "$TARGET" -- --nocapture --test-threads=1
+      - name: Report both schedules
+        if: always()
+        env:
+          TOGETHER: ${{ steps.together.outcome }}
+          SERIAL: ${{ steps.serial.outcome }}
+        run: |
+          echo "Intel Mac under Rosetta · together $TOGETHER · one at a time $SERIAL" >> "$GITHUB_STEP_SUMMARY"
