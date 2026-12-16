@@ -1089,11 +1089,21 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         .collect();
     // tasks: where machines or the ceiling act, the hands at the cost of an hour's work
     if let Some(l) = &lt {
+        // All plots of a sector in a town share its machine mix, wage and
+        // exponent. Reuse the table for the cost of work. Keep the two
+        // multiplications below in order, and pow_ln for the machine mix.
+        for t in 0..T {
+            for s in 0..NS {
+                if let Some(m) = l.mix_of(t, s, NS) {
+                    wpow[t * NS + s] = pow_ln(m.cost_of_work(wq[t]), -sector_inv_alpha[s]).min(limit(t, s));
+                }
+            }
+        }
         for u in 0..NE {
             let want = if l.capped[u] {
                 l.hands[u] * l.cap_work[u] * far_of(u)
             } else if let Some(m) = l.mix_of(et[u], sec[u], NS) {
-                x_pow[u] * m.hands * pow_ln(m.cost_of_work(wq[et[u]]), -inv_alpha[u]).min(limit(et[u], sec[u]))
+                x_pow[u] * m.hands * wpow[et[u] * NS + sec[u]]
             } else {
                 continue;
             };
