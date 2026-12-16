@@ -186,6 +186,8 @@ fn saved_opening_rule_survives_replay_and_a_second_save() {
         game.month().unwrap();
     }
     let file = game.save(0);
+    assert_eq!(file.format, 7);
+    assert!(file.rules.market_news);
     let read = Save::from_text(&file.to_text()).unwrap();
     let mut again = save::load(&read, |_| {}).unwrap();
     assert!(!again.drifted);
@@ -196,11 +198,16 @@ fn saved_opening_rule_survives_replay_and_a_second_save() {
 
     let mut old = serde_json::to_value(&file).unwrap();
     old["rules"].as_object_mut().unwrap().remove("market_news");
+    let why = Save::from_text(&old.to_string()).unwrap_err();
+    assert!(why.contains("rules.market_news"));
+    old["format"] = 6.into();
     let previous = Save::from_text(&old.to_string()).unwrap();
     assert!(!previous.params().unwrap().market_news.enabled);
     let legacy = save::load(&previous, |_| {}).unwrap().game;
     assert!(legacy.sim.st.market_news.is_none());
     let saved_again = legacy.save(0);
+    assert_eq!(saved_again.format, 6);
+    assert!(!saved_again.to_text().contains("market_news"));
     assert!(!saved_again.rules.market_news);
     assert!(!save::load(&saved_again, |_| {}).unwrap().drifted);
 }

@@ -2,6 +2,8 @@
 
 The monthly post is fixed when an island begins. It is on for new games from both starts. Set `market_news.enabled=false` for the previous rules. An old save that has no `rules.market_news` marker retains the previous rules on replay and on subsequent saves. The rule has no state or effect during warm-up or while off.
 
+Games begun with the post use save layout 7 and record `rules.market_news=true`. A reader from before the post refuses these saves, since it would replay them on the wrong terms. Games without the post still write layout 6.
+
 ## One edition per town
 
 Every active market sends the opening prices of its goods, the skills its people currently have and a tally of its own survey observations. Each active market one can reach over the existing travel costs receives that issue the following month if the connection still exists. Newly connected markets must wait one month. Local observations are available at once. Lost connections clear the contact count. Two sets of tables hold everything in transit and everything delivered. No new random draw, fee or physical road is involved.

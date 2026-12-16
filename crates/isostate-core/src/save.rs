@@ -61,12 +61,15 @@ use crate::state::{Event, State};
 /// the planet before the lowland, 2 the lowland, 3 the lowland with the
 /// shortening), so that the next change of the land is a number and not
 /// another line; a save of layout 5 reads its `lowland` as model 2 or 1.
+/// Layout 7 marks a game begun with monthly market news. An older reader
+/// would replay it without the post and lose the rule when saving again.
+/// Games without the post keep layout 6, including on subsequent saves.
 ///
 /// From 0.3.0 the game makes one land, and a save that stood on another is
 /// read (so that a list can say what it is) and not played: every file in
 /// layout 3 or earlier, which is every save of 0.2 and before, and a file in
 /// layout 4 that says its land is not a globe's (`Save::refused`).
-pub const FORMAT: u32 = 6;
+pub const FORMAT: u32 = 7;
 
 /// Why a save of another land is not played, as a clause after "it was" or a
 /// file's name: the game's one sentence for it, on the terminal and on the
@@ -663,10 +666,11 @@ impl Game {
     /// The game as a save, written at `now` (seconds since 1970).
     pub fn save(&self, now: u64) -> Save {
         let me = families::family_report(&self.sim.st, &self.sim.content, &self.sim.params, PLAYER).ok();
+        let rules = rules_for_news(self.rules, self.sim.params.market_news.enabled);
         Save {
-            format: FORMAT,
+            format: if rules.market_news { FORMAT } else { 6 },
             version: env!("CARGO_PKG_VERSION").to_string(),
-            rules: rules_for_news(self.rules, self.sim.params.market_news.enabled),
+            rules,
             seed: self.sim.params.seed,
             families: self.sim.params.n_families,
             started: self.started,
@@ -850,6 +854,9 @@ impl Save {
     pub fn sound(&self) -> Result<(), String> {
         if self.format == 0 {
             return Err("not a saved game the game wrote: it says it is in layout 0, and the first layout was 1".to_string());
+        }
+        if self.format == 7 && !self.rules.market_news {
+            return Err("not a saved game the game wrote: layout 7 requires monthly market news (rules.market_news)".to_string());
         }
         if let Err(why) = families_allowed(self.families) {
             return Err(format!("not a saved game the game wrote: it names {} families, and {why}", self.families));
