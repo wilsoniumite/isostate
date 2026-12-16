@@ -52,6 +52,51 @@ losing money while it stood nearly idle (a return below nothing and under 15
 per cent of its capacity used, the port's test), which the port's flag had
 been preventing.
 
+**The parts of a works** (`works.plant_parts`, off). Usually a delivery
+builds the share of the remaining capacity that it pays for at that
+month's prices. A forge can start on the value of its lumber alone,
+with all its iron still on order. On landfall 4 in
+[the trial of two irons](../worlds/matter.md#where-the-first-bar-comes-from)
+the first bloomery gained capacity in January 1743 on lime and a trace
+of brick. The second started a year later on lumber and a trace of
+lime, the third in January 1745 on lumber alone. By the time they made
+the first bars in February, none had received either iron for its plant.
+
+Under the trial rule each part of a works must have its whole bill.
+Divide what is still to come of each material by what a unit of capacity
+takes. The largest answer is how much capacity has to wait. If a works
+has stone for four units and iron for one, it can start one. The other
+three units' stone is already on site. When the iron comes it needn't
+buy stone again. An extension adds both capacity and its bill to the
+same order. The order and the capacity due thus keep track of the parts
+on site without another stock table (`works::plant_ready`).
+
+The rule covers ordinary orders for new works and extensions, including
+those of families. The artisans placed already built at the start keep
+their plant. Machinery for individual tasks has its own orders. The
+pace of orders and their place in the market stay the same. The works
+pays for every delivery when it arrives. A closing works gives up the
+unfinished plant and cancels what is still to come, with no refund.
+
+A tiny missing quantity can hold up the whole order. Only the capacity
+left to build ends an order under this rule. Gains up to the month's
+working threshold of `1e-9` accumulate on the order so that rounding
+alone cannot keep a works alive. The review still abandons a works with
+nothing built when more than six years have passed since its founding.
+A partially built works can therefore wait much longer. Where a trade
+needs its own product for its plant it may never start without a first
+stock or a works already standing.
+
+On landfall 4 with the two irons apart, the trial leaves the settlement
+with a smithy and a charcoal furnace. In the warm-up they make 0.81
+loads of tools and 0.000025 of cast iron. No bloomery gets going.
+In every year from 1750 to 1850 the island raises no ore and makes
+no bars, cast iron, tools or bricks. At the end of 1850 there are
+132 bloomeries and 137 smithies on order, all with nothing built.
+With capacity reckoned by value the island made 79 loads of bars and 40 of
+tools a month in 1850. This test leaves the opening stocks and the
+choice of trades already built unchanged.
+
 **B. Land by hands, and the cell as the size limit** (`hands_per_cell` 2,000,
 `cell_limit` 0.8). `works::land_take` is the one place that says how much land
 a works needs: its capacity times its trade's hands per unit, over the hands

@@ -1454,22 +1454,32 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         pay_rent(st, P, &urban_pay);
     }
 
-    // investment deliveries: firms pay for capital goods, capacity arrives pro rata
+    // Investment deliveries: pay for everything received, even where one
+    // missing part keeps the plant from working yet.
     if !oi.is_empty() {
         let p = &st.price;
         let inv_pay = ledger.paid(C, p, &[(Buyer::WorksOrders, Trade::Plant)]);
         let inv_got = ledger.got((Buyer::WorksOrders, Trade::Plant)).unwrap();
-        let remaining_value: Vec<f64> =
-            oi.iter().zip(&ot).map(|(&i, &t)| C.sum_goods(|g| st.f_order[(i, g)] * p[(t, g)])).collect();
+        let parts = P.works.plant_parts;
+        let remaining_value: Vec<f64> = if parts {
+            Vec::new()
+        } else {
+            oi.iter().zip(&ot).map(|(&i, &t)| C.sum_goods(|g| st.f_order[(i, g)] * p[(t, g)])).collect()
+        };
         for (r, &i) in oi.iter().enumerate() {
-            let frac = if remaining_value[r] > 1e-12 { inv_pay[r] / remaining_value[r].max(1e-12) } else { 1.0 };
-            let addK = st.f_order_K[i] * frac.clamp(0.0, 1.0);
-            st.f_K[i] += addK;
-            st.f_order_K[i] -= addK;
             for g in 0..G {
                 st.f_order[(i, g)] = (st.f_order[(i, g)] - inv_got[(r, g)]).max(0.0);
             }
-            let done = C.sum_goods_of(st.f_order.row(i)) < 1e-6 || st.f_order_K[i] < 1e-9;
+            let addK = if parts {
+                crate::works::plant_ready(st.f_order_K[i], C.m_cap.row(st.f_method[i]), st.f_order.row(i))
+            } else {
+                let frac = if remaining_value[r] > 1e-12 { inv_pay[r] / remaining_value[r].max(1e-12) } else { 1.0 };
+                st.f_order_K[i] * frac.clamp(0.0, 1.0)
+            };
+            st.f_K[i] += addK;
+            st.f_order_K[i] -= addK;
+            // A very small quantity can still hold up a whole works.
+            let done = if parts { st.f_order_K[i] <= 1e-9 } else { C.sum_goods_of(st.f_order.row(i)) < 1e-6 || st.f_order_K[i] < 1e-9 };
             if done {
                 st.f_order_K[i] = 0.0;
                 st.f_order.row_mut(i).iter_mut().for_each(|v| *v = 0.0);
