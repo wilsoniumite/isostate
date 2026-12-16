@@ -929,12 +929,17 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     // prices.flow_stock: town by good, the share of the works' capacity turned away (empty while off)
     let turned = prices::turned_away(&P.prices, T, G, &ft, &out, &K, &take);
 
-    // Firm demand at its town's wage w: utilisation follows the margin through a sigmoid.
-    let firm_demand = |w: f64, i: usize| -> (f64, f64) {
-        let m = pout[i] - nonlabor[i] - l[i] * w;
-        let u = sigmoid((m / pout[i].max(1e-9) - P.util_target_margin) / P.util_band) * bool_f(pout[i] > 0.0) * take[i];
+    // Both operating rules face the same merchant take, input fill and hiring lag.
+    let firm_demand = |w: f64, i: usize| -> (f64, f64, f64) {
+        let (u, du) = if P.agents.works {
+            let (q, slope) = crate::agents::plant(P, pout[i], nonlabor[i], l[i], w);
+            (q * take[i], slope)
+        } else {
+            let m = pout[i] - nonlabor[i] - l[i] * w;
+            (sigmoid((m / pout[i].max(1e-9) - P.util_target_margin) / P.util_band) * bool_f(pout[i] > 0.0) * take[i], 0.0)
+        };
         let Lf = Lprev_f[i] + kf * (K[i] * u * l[i] * phi_prev[i] - Lprev_f[i]);
-        (Lf.max(0.0), u)
+        (Lf.max(0.0), u, du)
     };
 
     // The bisection asks 40 times per town whether demand exceeds supply. The land part,
@@ -1054,9 +1059,13 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         }
         let mut df = 0.0;
         for &i in &town_firms[t] {
-            let (lf, u) = firm_demand(wt, i);
+            let (lf, u, du) = firm_demand(wt, i);
             df += lf;
             if slope && lf > 0.0 && u > 0.0 {
+                if P.agents.works {
+                    dd += kf * K[i] * l[i] * phi_prev[i] * take[i] * du;
+                    continue;
+                }
                 // dLf/dx = kf K l phi du/dx, du/dx = u (1 - u) dz/dx, dz/dx = -l w / (pout band)
                 let z = ((pout[i] - nonlabor[i] - l[i] * wt) / pout[i].max(1e-9) - P.util_target_margin) / P.util_band;
                 if z.abs() < 50.0 {
@@ -1175,7 +1184,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     let mut Lf = vec![0.0; NFI];
     let mut ufirm = vec![0.0; NFI];
     for i in 0..NFI {
-        let (x, u) = firm_demand(wq[ft[i]], i);
+        let (x, u, _) = firm_demand(wq[ft[i]], i);
         Lf[i] = x;
         ufirm[i] = u;
     }
@@ -1857,6 +1866,9 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
                 for &g in &tg {
                     let k = (i * na + j) * G + g;
                     tau[k] = crate::carriage::freight_at(st, P, ti) * C.weight[g] * c + P.handling * p[(ti, g)];
+                    if P.agents.trade {
+                        continue;
+                    }
                     let gap = p[(tj, g)] - p[(ti, g)] - tau[k];
                     let mut frac = if i == j { 0.0 } else { (gap / p[(tj, g)].max(1e-9)).clamp(0.0, 0.5) * P.trade_k };
                     // trade.routes: and what the route has come to send
@@ -1867,6 +1879,9 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
                     want[k] = frac * st.inv[(ti, g)];
                 }
             }
+        }
+        if P.agents.trade {
+            crate::agents::shipments(P, &A_idx, &tg, p, &st.inv, &tau, &mut want);
         }
         if P.trade.routes {
             crate::trade::put_back(st, routes);

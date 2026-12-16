@@ -1,0 +1,202 @@
+//! Two decisions from tools/agent_trial/decision.rs, with the matched
+//! elasticity for works. Orders and hiring still go through the ordinary
+//! market. Nothing here changes household preferences or makes new people.
+
+use crate::mat::Mat;
+use crate::params::Params;
+use isostate_globe::m;
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct AgentParams {
+    /// Merchants divide exportable stock by the marginal return to each route.
+    pub trade: bool,
+    /// Works bid for labour with a falling marginal return to operating capacity.
+    pub works: bool,
+}
+
+impl crate::params::Rule for AgentParams {}
+
+pub(crate) fn check(p: &Params) -> Result<(), &'static str> {
+    if p.agents.trade {
+        if p.trade.routes || p.trade.local_first {
+            return Err("agents.trade replaces the route calculation and requires trade.routes and trade.local_first off");
+        }
+        if !(0.0..=1.0).contains(&p.trade_cap) || !p.trade_k.is_finite() || p.trade_k < 0.0 {
+            return Err("agents.trade needs trade_cap between zero and one and nonnegative trade_k");
+        }
+    }
+    if p.agents.works && (!p.util_band.is_finite() || p.util_band <= 0.0 || !p.util_target_margin.is_finite() || p.util_target_margin >= 1.0) {
+        return Err("agents.works needs a positive util_band and util_target_margin below one");
+    }
+    Ok(())
+}
+
+/// Fraction to operate and derivative with respect to the log wage.
+/// At the target margin the plant runs at half capacity. Matching the
+/// old slope there fixes the elasticity, leaving the tails different.
+pub(crate) fn plant(p: &Params, revenue: f64, materials: f64, labour: f64, wage: f64) -> (f64, f64) {
+    let value = revenue * (1.0 - p.util_target_margin);
+    if value <= 0.0 {
+        return (0.0, 0.0);
+    }
+    let cost = materials + labour * wage;
+    if cost <= 0.0 {
+        return (1.0, 0.0);
+    }
+    let e = (1.0 - p.util_target_margin) / (4.0 * p.util_band);
+    let r = if e == 1.0 {
+        value / cost
+    } else if value == 1.0 {
+        m::powf(cost, -e)
+    } else {
+        m::powf(value / cost, e)
+    };
+    let q = r - 0.5;
+    if q <= 0.0 || q >= 1.0 {
+        (q.clamp(0.0, 1.0), 0.0)
+    } else {
+        (q, -r * e * labour * wage / cost)
+    }
+}
+
+struct Route {
+    index: usize,
+    value: f64,
+    cost: f64,
+}
+
+impl Route {
+    /// Fraction of the source's stock. The first unit earns the quoted
+    /// destination price. Each further unit earns a little less.
+    fn share(&self, price: f64, response: f64, cap: f64) -> f64 {
+        (response * (self.value / (self.cost + price) - 1.0)).clamp(0.0, cap)
+    }
+}
+
+/// A common opportunity price for all routes out of one town for one good.
+/// Above the highest margin no route pays. Settle on the feasible side.
+fn clear(routes: &[Route], response: f64, cap: f64) -> f64 {
+    let fits = |price| routes.iter().map(|r| r.share(price, response, cap)).sum::<f64>() <= cap;
+    if fits(0.0) {
+        return 0.0;
+    }
+    // Same upper bound and rounding as the study. Fall back to the
+    // highest margin if cancellation left the proposed bound too low.
+    let equal = cap / routes.len() as f64;
+    let mut hi = routes.iter().map(|r| r.value / (1.0 + equal / response) - r.cost).fold(0.0, f64::max) * (1.0 + 1e-10);
+    if !fits(hi) {
+        hi = routes.iter().map(|r| r.value).fold(0.0, f64::max);
+    }
+    let mut lo = 0.0;
+    for _ in 0..44 {
+        let mid = 0.5 * (hi + lo);
+        if fits(mid) {
+            hi = mid;
+        } else {
+            lo = mid;
+        }
+    }
+    hi
+}
+
+/// Fill only the profitable lanes of the zeroed trade plan. The usual
+/// stock cap, freight payment and settlement follow in econ.rs.
+pub(crate) fn shipments(p: &Params, active: &[usize], goods: &[usize], prices: &Mat, stock: &Mat, tau: &[f64], want: &mut [f64]) {
+    let (cap, response) = (p.trade_cap, p.trade_k);
+    if cap <= 0.0 || response <= 0.0 {
+        return;
+    }
+    let mut routes = Vec::with_capacity(active.len());
+    for (i, &src) in active.iter().enumerate() {
+        for &g in goods {
+            let available = stock[(src, g)];
+            if available <= 0.0 {
+                continue;
+            }
+            routes.clear();
+            for (j, &dst) in active.iter().enumerate() {
+                let index = (i * active.len() + j) * prices.cols + g;
+                let cost = prices[(src, g)] + tau[index];
+                let value = prices[(dst, g)];
+                if i != j && value > cost {
+                    routes.push(Route { index, value, cost });
+                }
+            }
+            let price = clear(&routes, response, cap);
+            for route in &routes {
+                want[route.index] = available * route.share(price, response, cap);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{default_params, rulebook::rulebook, sweep::set_field};
+
+    fn near(a: f64, b: f64) {
+        assert!((a - b).abs() < 1e-8, "{a} vs {b}");
+    }
+
+    #[test]
+    fn both_switches_can_be_set_and_replayed_separately() {
+        let p = default_params();
+        assert!(serde_json::to_value(&p).unwrap().get("agents").is_none());
+        let book = rulebook(&p);
+        for field in ["agents.trade", "agents.works"] {
+            assert!(book.iter().any(|e| e.name == field && e.value == false));
+            let on = set_field(&p, field, &true.into()).unwrap();
+            assert_ne!(on.agents.works, on.agents.trade);
+            assert_eq!(Params::from_json_str(&serde_json::to_string(&on).unwrap()).unwrap(), on);
+            assert_eq!(set_field(&on, field, &false.into()).unwrap(), p);
+        }
+        let mut both = p.with_toml_overrides("[agents]\ntrade=true\nworks=true").unwrap();
+        assert!(both.agents.trade && both.agents.works);
+        for other in ["trade.routes", "trade.local_first"] {
+            assert!(set_field(&both, other, &true.into()).unwrap().check().unwrap_err().contains("agents.trade"));
+        }
+        both.util_band = 0.0;
+        assert!(both.check().unwrap_err().contains("agents.works"));
+    }
+
+    #[test]
+    fn matched_wage_bid_has_the_right_slope_and_bounds() {
+        let p = default_params();
+        let bid = |w| plant(&p, 1.0, 0.37, 0.6, w);
+        let (q, slope) = bid(1.0);
+        near(q, 0.5);
+        near(slope, -0.6 / (4.0 * p.util_band));
+        near(slope, (bid(1.000001).0 - bid(0.999999).0) / 2e-6);
+        assert_eq!(bid(0.01), (1.0, 0.0));
+        assert_eq!(bid(100.0), (0.0, 0.0));
+        assert_eq!(plant(&p, -1.0, 0.0, 0.0, 1.0), (0.0, 0.0));
+        assert_eq!(plant(&p, 1.0, 0.0, 0.0, 1.0), (1.0, 0.0));
+    }
+
+    #[test]
+    fn destinations_compete_for_one_stock_after_freight() {
+        let p = default_params();
+        let mut prices = Mat::zeros(5, 2);
+        let mut stock = Mat::zeros(5, 2);
+        for (t, price) in [1.0, 1.1, 200.0, 3.0, 3.25].into_iter().enumerate() {
+            prices.row_mut(t).fill(price);
+        }
+        stock.row_mut(0).fill(100.0);
+        let mut want = vec![0.0; 32];
+        // Town 2 is inactive and good 0 is local. Town 1 cannot cover freight.
+        shipments(&p, &[0, 1, 3, 4], &[1], &prices, &stock, &[0.2; 32], &mut want);
+        near(want[5], 12.0);
+        near(want[7], 18.0);
+        near(want.iter().sum(), 30.0);
+        assert!(want.iter().sum::<f64>() <= 30.0);
+        prices[(3, 1)] = 1.32;
+        prices[(4, 1)] = 1.2;
+        want.fill(0.0);
+        shipments(&p, &[0, 1, 3, 4], &[1], &prices, &stock, &[0.2; 32], &mut want);
+        near(want[5], 6.0);
+        near(want.iter().sum(), 6.0);
+    }
+}

@@ -503,6 +503,9 @@ pub struct Params {
     /// Limit each fuel a works burns to its share of that fuel in store.
     #[serde(default, skip_serializing_if = "is_default")]
     pub fuel: crate::fuel::FuelParams,
+    /// Optional decisions for works and merchants from the agent study.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub agents: crate::agents::AgentParams,
 }
 
 /// The plain numbers fixed when the island is made: those that size the run
@@ -651,6 +654,7 @@ pub const RULES: &[RuleSaid] = &[
     said::<crate::wants::WantsParams>("wants"),
     said::<crate::trade::TradeParams>("trade"),
     said::<crate::fuel::FuelParams>("fuel"),
+    said::<crate::agents::AgentParams>("agents"),
 ];
 
 /// The rule listed under `name`, a field of `Params`.
@@ -987,6 +991,7 @@ pub fn default_params() -> Params {
         // trade (docs/rules/trade.md): off, and its game() is off
         trade: crate::trade::TradeParams::game(),
         fuel: crate::fuel::FuelParams::game(),
+        agents: crate::agents::AgentParams::default(),
     }
 }
 
@@ -1198,6 +1203,7 @@ impl Params {
         crate::machines::check(self).map_err(|e| format!("params: {e}"))?;
         crate::tasks::check(self).map_err(|e| format!("params: {e}"))?;
         crate::wants::check(self).map_err(|e| format!("params: {e}"))?;
+        crate::agents::check(self).map_err(|e| format!("params: {e}"))?;
         crate::globeland::check(self).map_err(|e| format!("params: {e}"))
     }
 

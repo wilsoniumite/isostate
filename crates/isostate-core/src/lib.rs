@@ -29,6 +29,7 @@
 pub mod ablate;
 pub mod abroad;
 pub mod accounts;
+pub mod agents;
 pub mod ages;
 pub mod atlas;
 pub mod atlas_ideas;
