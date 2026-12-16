@@ -866,3 +866,48 @@ The trial leaves the thirty-good world as it was. The new chain
 can open and keep going. Why the price of iron runs away on
 some landfalls needs a closer look at the ore, the fuel and
 what happens to their buyers.
+
+## A stream for the edge-tool works
+
+Run the following from the root, then use each of the four
+`params.toml` files on both starts of area 7 through 1900 with
+six families and the game's rules.
+
+```
+cargo run --profile work -p isostate-matter --example water_works -- --trial runs/water
+```
+
+`old` repeats the thirty-good island. `site` requires
+[enough water power](../rules/works.md#sharing-a-stream) at
+the old hours. The last two change the hours there as well.
+All four keep the steel bill, opening stocks and other methods.
+
+An American works took 20 hours 24 minutes to make a dozen grass
+scythes in 1835. Four operations used water. See *Hand and Machine
+Labor*, [unit 262, volume I, p. 230](https://fraser.stlouisfed.org/files/docs/publications/dol/ar_laborcomm/ar_laborcomm_1898_vol1.pdf#page=230)
+and [volume II, pp. 1000–01](https://fraser.stlouisfed.org/files/docs/publications/dol/ar_laborcomm/ar_laborcomm_1898_vol2.pdf#page=578).
+The return gives length but no weight. [Myrdal's Swedish
+examples, pp. 11–14](https://www.su.se/download/18.11777a0b1993704a0586b52/1758028100524/MyrdalJ15J15_myrdal.pdf#page=7)
+suggest about a kilogram for a blade that long. At that weight
+(`kilogram`) the works takes 1.70 hours per kg. At 700 g
+(`light`) it takes 2.43. Both estimates use a single implement
+to stand for a whole trade.
+
+| On landfall 7 through 1900 | First output | Share of tools made | Squares in use, summed over year ends | Of which over capacity |
+|---|---:|---:|---:|---:|
+| Old | 1770 | 3.87% | 2,873 | 2,381 |
+| Requiring water | 1770 | 2.01% | 2,204 | 0 |
+| Water and 1 kg | 1770 | 12.04% | 5,954 | 0 |
+| Water and 700 g | 1770 | 4.02% | 3,687 | 0 |
+
+In the first run 2,016 of the 2,873 observations were on dry
+ground. Count a square once at each year end, however many works
+share it. The limit held even as the works grew. In the 1 kg
+case there were 1,328 instances of an existing works ending the
+year with more capacity built or on order.
+
+On settled 7, all four knew the method by 1797. Neither of the
+first two opened such a works. The last two first made tools in
+1800 and 1802 and supplied just 0.108% and 0.034% of tools
+through 1900. The importance of the trade depends on much more
+than the hours saved at the hammer.
