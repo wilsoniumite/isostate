@@ -90,6 +90,7 @@ pub mod live;
 pub mod longrun;
 pub mod lorry;
 pub mod machines;
+pub mod market_news;
 pub mod mat;
 pub mod mines;
 pub mod money;

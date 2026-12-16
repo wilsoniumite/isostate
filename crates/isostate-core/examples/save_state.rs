@@ -514,6 +514,7 @@ macro_rules! state_parts {
                 wants: Default::default(),
                 // trade (docs/rules/trade.md; empty while trade.routes is off): carried across as the roads are
                 trade_routes: Default::default(),
+                market_news: Default::default(),
                 // city (docs/rules/city.md): carried across as the roads are
                 city: Default::default(),
                 // ages (docs/rules/ages.md): carried across as the roads are
@@ -674,6 +675,7 @@ fn get_sim(bytes: &[u8], rules: Rules, seed: u64, families: usize, carry: &State
     st.linked = carry.linked.clone();
     st.joint = carry.joint.clone();
     st.wants = carry.wants.clone();
+    st.market_news = carry.market_news.clone();
     st.ages = carry.ages.clone();
     st.purse = carry.purse.clone();
     st.tf = carry.tf.clone();

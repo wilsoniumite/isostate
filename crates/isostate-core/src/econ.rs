@@ -500,6 +500,7 @@ impl WageTrace {
 /// each line asked and got, and what each market was asked and sold. For a
 /// test that the ledger agrees with the books (`tests/ledger.rs`).
 pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
+    crate::market_news::exchange(st);
     // the turn timed (`turn_times`, off unless asked): each section of the month on its own
     use crate::turn_times::{lap, Step};
     let mut laps = crate::turn_times::laps();
@@ -1819,12 +1820,21 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
                 for &g in &tg {
                     let k = (i * na + j) * G + g;
                     tau[k] = crate::carriage::freight_at(st, P, ti) * C.weight[g] * c + P.handling * p[(ti, g)];
-                    let gap = p[(tj, g)] - p[(ti, g)] - tau[k];
-                    let mut frac = if i == j { 0.0 } else { (gap / p[(tj, g)].max(1e-9)).clamp(0.0, 0.5) * P.trade_k };
+                    // Use the last report only to decide what to ship. Settlement
+                    // and carriage below still use the actual goods and prices.
+                    let quote = match &st.market_news {
+                        Some(news) if ti != tj => match news.quote(ti, tj, g) {
+                            Some(q) => q,
+                            None => continue,
+                        },
+                        _ => p[(tj, g)],
+                    };
+                    let gap = quote - p[(ti, g)] - tau[k];
+                    let mut frac = if i == j { 0.0 } else { (gap / quote.max(1e-9)).clamp(0.0, 0.5) * P.trade_k };
                     // trade.routes: and what the route has come to send
                     if i != j && !routes.is_empty() {
                         by_gap[i * G + g] += frac * st.inv[(ti, g)];
-                        frac += crate::trade::route(&mut routes, P, st.T_max, G, ti, tj, g, gap / p[(tj, g)].max(1e-9));
+                        frac += crate::trade::route(&mut routes, P, st.T_max, G, ti, tj, g, gap / quote.max(1e-9));
                     }
                     want[k] = frac * st.inv[(ti, g)];
                 }

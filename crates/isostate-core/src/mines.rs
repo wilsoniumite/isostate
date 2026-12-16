@@ -437,7 +437,7 @@ pub fn review(st: &mut State, C: &Content, P: &Params, year: i64, pbar: &Mat, wb
         // (a field the world does not make is refused when the game is made)
         let Some(field) = st.world.field(&C.sector_field[s]) else { continue };
         let fx: Vec<f64> = (0..N)
-            .map(|c| if st.world.land[c] && field[c] > 0.0 { m::powf(worn(P, field[c], st.mine_dug[(r, c)]), 1.0 / a) } else { 0.0 })
+            .map(|c| if st.world.land[c] && st.market_news.as_ref().is_none_or(|n| n.proved(r, c)) && field[c] > 0.0 { m::powf(worn(P, field[c], st.mine_dug[(r, c)]), 1.0 / a) } else { 0.0 })
             .collect();
         let hx: Vec<f64> = offs.iter().map(|o| m::powf(1.0 / (1.0 + m.haul * o.2), 1.0 / a)).collect();
         // what a pit head would pay: the port's bid for land (`land::sector_bids`),

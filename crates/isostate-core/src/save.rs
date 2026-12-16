@@ -270,19 +270,28 @@ pub struct RulesId {
     /// content), so a mechanism added or retuned since the save shows. It does
     /// not see changes to the code; `Save::check` does.
     pub fingerprint: String,
+    /// Older games predate monthly post. Keep that choice when saving again.
+    #[serde(default, skip_serializing_if = "crate::params::is_default")]
+    pub market_news: bool,
 }
 
 /// The rules as a save names them, with their numbers as they are today.
 pub fn rules_id(rules: Rules) -> RulesId {
+    rules_for_news(rules, rules.params().market_news.enabled)
+}
+
+fn rules_for_news(rules: Rules, market_news: bool) -> RulesId {
+    let mut params = rules.params();
+    params.market_news.enabled = market_news;
     let mut h = Fnv::new();
-    h.bytes(serde_json::to_string(&rules.params()).unwrap_or_default().as_bytes());
+    h.bytes(serde_json::to_string(&params).unwrap_or_default().as_bytes());
     // the content has no serialised form, but it prints; its one table with
     // no order of its own (the goods by name) is left out
     // tree: with the tree's stages the rules lay over it, so a change to any stage of data/content.toml shows
-    let mut content = crate::tree::content(&rules.params(), rules.content()).unwrap_or_else(|_| rules.content());
+    let mut content = crate::tree::content(&params, rules.content()).unwrap_or_else(|_| rules.content());
     content.good_index.clear();
     h.bytes(format!("{content:?}").as_bytes());
-    RulesId { name: rules.as_str().to_string(), fingerprint: h.hex() }
+    RulesId { name: rules.as_str().to_string(), fingerprint: h.hex(), market_news }
 }
 
 /// The parameters of a game on island `seed` with `families` families.
@@ -310,19 +319,20 @@ pub fn params_to(rules: Rules, seed: u64, families: usize, to: i64) -> Result<Pa
 
 /// The parameters a game is begun on (`Game::begin_on`), and the start's
 /// switches as it was begun with them: the rules to the year `to`, the start,
-/// its switches, the island's settings, and the land's model where `model`
-/// names one (`GlobeParams::set_model`). `Save::params` asks the same of a
+/// its switches, the island's settings, and the saved land and news rules
+/// when reopening a game. `Save::params` asks the same of a
 /// save without playing it.
 #[allow(clippy::too_many_arguments)]
-fn params_on(rules: Rules, seed: u64, families: usize, to: i64, landfall: bool, switches: Switches, island: &crate::island::Island, model: Option<u32>) -> Result<(Params, Switches), String> {
+fn params_on(rules: Rules, seed: u64, families: usize, to: i64, landfall: bool, switches: Switches, island: &crate::island::Island, saved: Option<&Save>) -> Result<(Params, Switches), String> {
     let mut P = params_to(rules, seed, families, to)?;
     if landfall {
         crate::landfall::landfall(&mut P);
     }
     let begun = switches.set(&mut P);
     island.set(&mut P)?;
-    if let Some(m) = model {
-        P.land.globe.set_model(m)?;
+    if let Some(save) = saved {
+        P.land.globe.set_model(save.model())?;
+        P.market_news.enabled = save.rules.market_news;
     }
     Ok((P, begun))
 }
@@ -443,13 +453,11 @@ impl Game {
         Game::begin_on(rules, seed, families, started, to, landfall, switches, island, None)
     }
 
-    /// `begin_with`, on the land of the model `model` names
-    /// (`GlobeParams::model`), where it names one: how a save is played
-    /// again on the land it was begun on (`Save::model`). None is the
-    /// game's land as the rules have it, `begin_with` to the bit.
+    /// Replay on the same land and with the opening news rule in a save.
+    /// A new game uses the current defaults.
     #[allow(clippy::too_many_arguments)]
-    fn begin_on(rules: Rules, seed: u64, families: usize, started: u64, to: i64, landfall: bool, switches: Switches, island: &crate::island::Island, model: Option<u32>) -> Result<Game, String> {
-        let (P, begun) = params_on(rules, seed, families, to, landfall, switches, island, model)?;
+    fn begin_on(rules: Rules, seed: u64, families: usize, started: u64, to: i64, landfall: bool, switches: Switches, island: &crate::island::Island, saved: Option<&Save>) -> Result<Game, String> {
+        let (P, begun) = params_on(rules, seed, families, to, landfall, switches, island, saved)?;
         Ok(Game { sim: sim::try_start(&P, rules.content())?, rules, orders: Vec::new(), started, month: 0, waiting: Vec::new(), outcomes: Vec::new(), begun })
     }
 
@@ -658,7 +666,7 @@ impl Game {
         Save {
             format: FORMAT,
             version: env!("CARGO_PKG_VERSION").to_string(),
-            rules: rules_id(self.rules),
+            rules: rules_for_news(self.rules, self.sim.params.market_news.enabled),
             seed: self.sim.params.seed,
             families: self.sim.params.n_families,
             started: self.started,
@@ -900,7 +908,7 @@ impl Save {
     /// `land.globe`), and the start page to make that planet before the game
     /// is gone on with.
     pub fn params(&self) -> Result<Params, String> {
-        Ok(params_on(self.played_under(), self.seed, self.families, self.last_year_of_game(), self.landfall, self.switches(), &self.island, Some(self.model()))?.0)
+        Ok(params_on(self.played_under(), self.seed, self.families, self.last_year_of_game(), self.landfall, self.switches(), &self.island, Some(self))?.0)
     }
 
     /// Whether the game stood on a planet that this version makes anew, with
@@ -974,7 +982,7 @@ pub fn load(save: &Save, each_year: impl FnMut(&Sim)) -> Result<Loaded, String> 
     let to = save.last_year_of_game();
     // and from the start it says, with the start's switches as it began
     // and on the piece of a globe its settings made (island.rs), on the land's model it stood on
-    let game = Game::begin_on(save.played_under(), save.seed, save.families, save.started, to, save.landfall, save.switches(), &save.island, Some(save.model()))?;
+    let game = Game::begin_on(save.played_under(), save.seed, save.families, save.started, to, save.landfall, save.switches(), &save.island, Some(save))?;
     replay(save, game, each_year)
 }
 
