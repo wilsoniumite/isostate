@@ -1022,8 +1022,8 @@ markets apart.
 
 ### Where the first bar comes from
 
-The first forge has to buy bars to build with. The opening can
-get round this by having works already built and stock on hand.
+The first forge's building bill calls for bars. The opening can
+provide works already built and stock on hand.
 The island still guarantees a maker of `iron`, which now means
 cast iron. It makes no such promise for bars. Count a trade as
 under way when it averages at least a load a month for a year.
@@ -1038,6 +1038,31 @@ the rails made by works with their own refining still refer to
 the old good. Before making this the usual world, try providing
 the tools and bars that founding a works actually takes and
 check each of those uses.
+
+### The first three bloomeries on landfall 4
+
+With the irons apart, Larkness starts the warm-up with a smithy,
+a charcoal furnace and 0.352 loads of bars. The smiths use up the
+bars in October 1740. In February 1745 three bloomeries make
+0.0215 loads between them from ore brought ashore. The builders
+have received lumber and a little lime, with both irons still
+entirely on order. The game lets a works start in proportion to
+the value of plant delivered, even with an essential part
+missing. By May 1746 the ore is gone too.
+
+With one iron Penport opens a pit on cell 383 in 1777. The town
+builds over it after 1786, when 0.63 hands raised 65 loads of ore
+a month. The island raises none in 1787–1834. With two irons
+Stonewell opens the first pit on cell 272 in 1822. In 1833 it
+raises 431 loads a month with 0.90 hands. That is its tenth year
+running below one hand, so it closes. The town builds over its
+successor on 271 after 1837, when 0.52 hands raised 454 loads
+a month.
+
+With one iron the smiths reach a load a month in 1781–87, then
+fall short for fifty years. With two they reach it in 1837 and
+fall short again. They keep it up through 1850 from 1838 with
+one iron and from 1840 with two.
 
 ## Does a larger works need less limestone?
 
