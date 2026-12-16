@@ -24,6 +24,11 @@ use crate::solve::{self, Joint};
 use crate::tasks::{self, RowSplit};
 use crate::{history, kinds, worlds};
 
+// Shared with the small core program that measures the provisional world's sales.
+mod fingerprint;
+mod trade;
+pub use trade::Trade;
+
 /// A hand-month, hours: 26 days of 8 (`haul::HOURS_A_MONTH`).
 pub const HOURS_A_MONTH: f64 = 208.0;
 
@@ -174,6 +179,12 @@ pub struct Hand {
     pub sector: BTreeMap<String, HandSector>,
     #[serde(default)]
     pub measured: BTreeMap<String, Measured>,
+    #[serde(default)]
+    pub trade: Vec<Trade>,
+    /// Matched comparison. Offer the extra trades, but leave the buyers'
+    /// own bills as they were, with those processes still inside them.
+    #[serde(default)]
+    pub keep_folded: bool,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -185,6 +196,8 @@ pub struct Chosen {
     pub wear: f64,
     /// Air-dry tonnes of timber per hectare of fully stocked woodland.
     pub standing_timber_t_ha: Option<f64>,
+    /// Places for all works ever founded in this world, including those since closed.
+    pub works_capacity: Option<usize>,
     pub fold_depth: usize,
     #[serde(default)]
     pub decay_classes: Vec<String>,
@@ -205,6 +218,9 @@ pub struct HandGood {
     /// foods, not as its row's good alone
     #[serde(default)]
     pub diet: Option<String>,
+    /// Delivered quotation in this world's money per unit, where it buys this good abroad.
+    #[serde(default)]
+    pub import_price: Option<f64>,
     pub why: String,
 }
 
@@ -213,6 +229,9 @@ pub struct HandGood {
 pub struct HandMethod {
     #[serde(default)]
     pub row: Option<String>,
+    /// Work on the kilogram of material made by this same works, before it sells the good.
+    #[serde(default)]
+    pub finish: Option<String>,
     #[serde(default)]
     pub keep: Option<String>,
     #[serde(default)]
@@ -793,6 +812,11 @@ impl Matter {
         if q <= 0.0 {
             return None;
         }
+        if row.class == "forming" {
+            // Only the body or melt goes into the finished kilogram. The furnace lining wears out.
+            let mi = self.e.pr.info.get(&r)?.mat?;
+            return Some(row.in_of(self.e.pr.mats[mi].good) / q);
+        }
         let mut kg = 0.0;
         for &(i, a) in &row.ins {
             if i == g || self.hm.goods[i].is_free() || self.hm.goods[i].is_energy() {
@@ -851,6 +875,7 @@ pub struct Card {
     pub method: String,
     pub output: String,
     pub row: String,
+    pub finish: Option<String>,
     /// the row's first decade (its folds are chosen at 1750, or a good's first decade where 1750 makes none)
     pub year: i32,
     /// matter's units of the row's good in one of the world's
@@ -870,9 +895,18 @@ pub struct Card {
     pub bill: String,
     /// what the bill's goods and hours left out
     pub bill_left: Vec<String>,
-    /// the row's own hours by class (the tasks file's shares) and the share resting on estimates
+    /// own hours per world unit by class, including forming but excluding folds, and the share estimated
     pub own: [f64; 5],
     pub est_share: f64,
+}
+
+impl Card {
+    fn process(&self) -> String {
+        match &self.finish {
+            Some(name) => format!("{} + {name}", self.row),
+            None => self.row.clone(),
+        }
+    }
 }
 
 fn sig(x: f64, n: i32) -> f64 {
@@ -914,7 +948,7 @@ pub fn method_card(mx: &Matter, game: &Game, hand: &Hand, map: &Map, cache: &std
     let rn = hm.row.as_ref().ok_or_else(|| format!("[method.{}] has neither row nor keep", gm.name))?;
     let r = mx.row(rn).ok_or_else(|| format!("[method.{}]: no row {rn:?} in matter's menu", gm.name))?;
     let row = &mx.hm.rows[r];
-    let year = mx.first_year(r).unwrap_or(1750);
+    let mut year = mx.first_year(r).unwrap_or(1750);
     let main = match &hm.main {
         Some(k) => mx.good(k).ok_or_else(|| format!("[method.{}]: no good {k:?}", gm.name))?,
         None => row.main,
@@ -934,9 +968,40 @@ pub fn method_card(mx: &Matter, game: &Game, hand: &Hand, map: &Map, cache: &std
     let f = folder(mx, map, hand, Some(hm), game, 1750, cache)?;
     let mut acc = Acc::default();
     acc.add_row(mx, r, s);
-    let own = mx.split[r].split;
-    let own_sum: f64 = own.iter().sum();
-    let est_share = if own_sum > 0.0 { mx.split[r].est.iter().sum::<f64>() / own_sum } else { 1.0 };
+    // Both rows are done in the same works. Keep the kiln or furnace bill and take the
+    // material straight from it. Only inputs from outside the works go through the map.
+    // A finish is one kg for one kg. A joint product would need a separate cost split.
+    let mut extra = Vec::new();
+    if let Some(name) = &hm.finish {
+        let err = |why: &str| format!("[method.{}]: finish {name:?} {why}", gm.name);
+        let mut rows = mx.hm.rows.iter().enumerate().filter(|(_, x)| x.name == *name);
+        let (i, end) = rows.next().ok_or_else(|| err("is missing"))?;
+        if rows.next().is_some() {
+            return Err(err("is ambiguous"));
+        }
+        let out = end.out_of(end.main);
+        if end.class != "forming" || end.outs.len() != 1 || row.outs.len() != 1 || main != row.main
+            || out <= 0.0 || end.in_of(main) != out || end.in_of(end.main) != 0.0
+            || mx.e.pr.info.get(&i).and_then(|x| x.mat).map(|mi| mx.e.pr.mats[mi].good) != Some(main)
+            || end.ins.iter().any(|&(g, _)| g != main && !mx.hm.goods[g].is_energy() && !mx.key(g).starts_with("prod:furnace:"))
+            || map.of.get(&end.main).map(|(good, _)| good) != Some(&gm.output)
+        {
+            return Err(err("must form one kilogram of this method's material into one kilogram of its good"));
+        }
+        year = year.max(mx.first_year(i).ok_or_else(|| err("has no date"))?);
+        let scale = per_unit / out;
+        acc.add_row(mx, i, scale);
+        for &(g, a) in &end.ins {
+            if g != main {
+                extra.push((g, a * scale));
+            }
+        }
+    }
+    let own = acc.hours;
+    let est_share = if acc.labour_h() > 0.0 { acc.est_h() / acc.labour_h() } else { 1.0 };
+    for (g, a) in extra {
+        f.take(&mut acc, g, a, false, 1);
+    }
     for &(i, a) in &row.ins {
         if i != main {
             f.take(&mut acc, i, a * s, false, 1);
@@ -1019,7 +1084,7 @@ pub fn method_card(mx: &Matter, game: &Game, hand: &Hand, map: &Map, cache: &std
         capital = Some(ca.inputs.into_iter().filter(|(_, v)| *v > 0.0).collect());
         bill = format!("{} (life {} years, least {:.3e} of the row's good a year{})", b.key, b.life_years, b.least, if b.estimated { ", estimated" } else { "" });
     }
-    Ok(Card { method: gm.name.clone(), output: gm.output.clone(), row: rn.clone(), year, per_unit, acc, share, others, labor, inputs, heat, capital, bill, bill_left, own, est_share })
+    Ok(Card { method: gm.name.clone(), output: gm.output.clone(), row: rn.clone(), finish: hm.finish.clone(), year, per_unit, acc, share, others, labor, inputs, heat, capital, bill, bill_left, own, est_share })
 }
 
 /// A land sector's card: matter's hours a unit, the rent a unit, alpha and A.
@@ -1137,11 +1202,20 @@ pub struct Rule {
     pub wage: f64,
     pub margin: f64,
     pub plant: f64,
+    pub scale: Scale,
+}
+
+/// The two readings of core's unit_factors, both at the method's initial skill.
+/// At K0 the size term is one. In an established works it tends to zero.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Scale {
+    Usual,
+    Established,
 }
 
 /// Each good's cost a unit by Leontief's and Sraffa's sum over a world's cards (`game.methods` as the world
-/// has them), at the land's prices given: the least over the methods known in 1750 of what a new works of
-/// the usual size spends on a unit (labour, inputs, heat at the cheapest fuel's price a unit of heat, plant
+/// has them), at the given land and import prices: the least over the methods known in 1750 of what a works
+/// at the chosen scale spends on a unit (labour, inputs, heat at the cheapest fuel's price a unit of heat, plant
 /// at the hurdle and wear), grossed up by the margin, swept to its fixed point; then a good no method known
 /// in 1750 makes, by its first method (the least `target`) at those prices. Returns the prices and, for each
 /// good, the method that priced it.
@@ -1152,12 +1226,17 @@ pub fn recursion(game: &Game, land: &BTreeMap<String, f64>, rule: Rule) -> (BTre
     let cost = |m: &GMethod, p: &BTreeMap<String, f64>| -> f64 {
         let ph = fuels.iter().map(|(f, h)| p[f] / h).fold(f64::INFINITY, f64::min);
         let a0 = m.a0;
-        let mut c = m.labor * 1.8 / a0 * rule.wage;
+        // The size premium is part of the cost of operating a particular works. A base
+        // price also serves large producers and the towns that buy from them. Keep the
+        // initial productivity, so no experience is earned before a method is known.
+        let r = if rule.scale == Scale::Usual { 1.0 } else { 0.0 };
+        let labor = if m.name == "care_homes" { m.labor } else { m.labor * (1.0 + 0.8 * r) / a0 };
+        let mut c = labor * rule.wage;
         for (k, q) in &m.inputs {
-            c += q * 1.1 / a0.powf(0.35) * p[k];
+            c += q * (1.0 + 0.1 * r) / a0.powf(0.35) * p[k];
         }
         if m.heat > 0.0 {
-            c += m.heat * 1.2 / a0.sqrt() * ph;
+            c += m.heat * (1.0 + 0.2 * r) / a0.sqrt() * ph;
         }
         if rule.plant > 0.0 {
             // plant not yet priced costs nothing in this sweep; the fixed point prices it
@@ -1220,6 +1299,8 @@ pub fn recursion(game: &Game, land: &BTreeMap<String, f64>, rule: Rule) -> (BTre
 pub enum Prices {
     /// each good's base price from the cards' own cost recursion
     Compiled,
+    /// the size premium of a works at K0, for comparison
+    Usual,
     /// today's base prices, by name (the arm)
     Today,
 }
@@ -1301,14 +1382,77 @@ fn shares_text(s: &[f64; 5]) -> String {
     format!("[{}]", s.iter().map(|x| format!("{x:.4}")).collect::<Vec<_>>().join(", "))
 }
 
-/// Compile the world (see the module's head). `tasks_commit` names the commit `data/tasks.toml` was last
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Opening {
+    fingerprint: String,
+    sale: Vec<Sale>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Sale {
+    good: String,
+    per_head: f64,
+    target_months: f64,
+}
+
+impl Opening {
+    fn stocks(&self, game: &Game) -> Result<BTreeMap<String, f64>, String> {
+        let mut stocks = BTreeMap::new();
+        for s in &self.sale {
+            if game.good(&s.good).is_none() {
+                return Err(format!("opening sales: unknown good {}", s.good));
+            }
+            // sim::init_state sets inventory to twice stock0 per resident. For a two-month
+            // target, stock0 is one month's sales. A good that cannot be kept has target zero.
+            let stock = s.per_head * s.target_months / 2.0;
+            if !stock.is_finite() || s.per_head < 0.0 || s.target_months < 0.0 {
+                return Err(format!("opening sales: invalid rate or target for {}", s.good));
+            }
+            if stocks.insert(s.good.clone(), stock).is_some() {
+                return Err(format!("opening sales: duplicate good {}", s.good));
+            }
+        }
+        for g in &game.goods {
+            if !stocks.contains_key(&g.name) {
+                return Err(format!("opening sales: missing good {}", g.name));
+            }
+        }
+        Ok(stocks)
+    }
+}
+
+/// Compile the provisional world. `tasks_commit` names the commit `data/tasks.toml` was last
 /// changed in, for the comment above the uses copied from it.
 pub fn compile(mx: &Matter, content: &str, tasks: &str, hand_text: &str, arm: &Arm, tasks_commit: &str) -> Result<Written, String> {
+    compile_with_opening(mx, content, tasks, hand_text, arm, tasks_commit, None)
+}
+
+/// Compile with the measured opening of this exact world. Omitting the table keeps the
+/// game's opening stocks for comparison and for producing a new measurement.
+pub fn compile_with_opening(mx: &Matter, content: &str, tasks: &str, hand_text: &str, arm: &Arm, tasks_commit: &str, sales: Option<&str>) -> Result<Written, String> {
     // the same bytes whatever line endings the checkout gave the texts
     let (content, tasks, hand_text) = (&content.replace("\r\n", "\n"), &tasks.replace("\r\n", "\n"), &hand_text.replace("\r\n", "\n"));
-    let hand = read_hand(hand_text)?;
-    let game = read_game(content)?;
-    let (map, map_notes) = build_map(mx, &game, &hand)?;
+    let mut hand = read_hand(hand_text)?;
+    let base = read_game(content)?;
+    let mut game = base.clone();
+    let trades = std::mem::take(&mut hand.trade);
+    if !trades.is_empty() && (!arm.methods || !arm.land || arm.prices == Prices::Today) {
+        return Err("a new trade needs the whole world and prices from the cards".into());
+    }
+    for t in &trades {
+        t.add(mx, &mut game, &mut hand)?;
+    }
+    let opening = sales.map(toml::from_str::<Opening>).transpose().map_err(|e| format!("opening sales: {e}"))?;
+    let stocks = opening.as_ref().map(|o| o.stocks(&game)).transpose()?;
+    let (mut map, map_notes) = build_map(mx, &game, &hand)?;
+    if hand.keep_folded {
+        if trades.is_empty() {
+            return Err("keep_folded needs at least one new trade".into());
+        }
+        map.of.retain(|_, (name, _)| !trades.iter().any(|t| t.good == *name));
+    }
     let cache = std::cell::RefCell::new(BTreeMap::new());
     let ch = &hand.chosen;
     // every method and sector of the game is in the hand file
@@ -1316,6 +1460,9 @@ pub fn compile(mx: &Matter, content: &str, tasks: &str, hand_text: &str, arm: &A
         let hm = hand.method.get(&m.name).ok_or_else(|| format!("data/hand.toml: no [method.{}]", m.name))?;
         if hm.row.is_some() == hm.keep.is_some() {
             return Err(format!("data/hand.toml: [method.{}] must say row or keep, not both nor neither", m.name));
+        }
+        if hm.keep.is_some() && hm.finish.is_some() {
+            return Err(format!("data/hand.toml: [method.{}] cannot finish a kept method", m.name));
         }
     }
     let mut cards = Vec::new();
@@ -1358,7 +1505,8 @@ pub fn compile(mx: &Matter, content: &str, tasks: &str, hand_text: &str, arm: &A
             s.a = l.a;
         }
     }
-    let rule = Rule { wage: ch.wage, margin: ch.margin, plant: ch.hurdle + ch.wear };
+    let scale = if arm.prices == Prices::Usual { Scale::Usual } else { Scale::Established };
+    let rule = Rule { wage: ch.wage, margin: ch.margin, plant: ch.hurdle + ch.wear, scale };
     let land_price = |w: &Game, compiled: bool| -> BTreeMap<String, f64> {
         w.sectors.iter().map(|s| {
             let today = w.good(&s.good).map_or(f64::NAN, |g| g.price);
@@ -1373,7 +1521,23 @@ pub fn compile(mx: &Matter, content: &str, tasks: &str, hand_text: &str, arm: &A
             (s.good.clone(), p)
         }).collect()
     };
-    let (p_world, mut by_world) = recursion(&world, &land_price(&world, arm.land), rule);
+    let mut fixed = land_price(&world, arm.land);
+    let mut imports = Vec::new();
+    for (good, h) in &hand.good {
+        if let Some(price) = h.import_price {
+            if world.good(good).is_none() || !price.is_finite() || price <= 0.0 {
+                return Err(format!("[good.{good}]: import_price needs a known good and a positive finite price"));
+            }
+            if fixed.insert(good.clone(), price).is_some() {
+                return Err(format!("[good.{good}]: land already prices this good"));
+            }
+            imports.push(good);
+        }
+    }
+    let (p_world, mut by_world) = recursion(&world, &fixed, rule);
+    for g in imports {
+        by_world.insert(g.clone(), "delivered import price".into());
+    }
     if arm.land {
         for l in &land {
             if let Some(value) = l.delivered_h {
@@ -1381,10 +1545,10 @@ pub fn compile(mx: &Matter, content: &str, tasks: &str, hand_text: &str, arm: &A
             }
         }
     }
-    let (p_game, by_game) = recursion(&game, &land_price(&game, false), rule);
+    let (p_game, by_game) = recursion(&base, &land_price(&base, false), rule);
     // hours a unit: the same sum in hours, no margin and no plant; the land at matter's hours (the world)
     // or the labour's share of its base price at the base wage (the game: the bridge's reading)
-    let hrule = Rule { wage: HOURS_A_MONTH, margin: 0.0, plant: 0.0 };
+    let hrule = Rule { wage: HOURS_A_MONTH, margin: 0.0, plant: 0.0, scale: Scale::Usual };
     let h_land_world: BTreeMap<String, f64> = if arm.land {
         land.iter().map(|l| (l.good.clone(), l.h)).collect()
     } else {
@@ -1392,7 +1556,7 @@ pub fn compile(mx: &Matter, content: &str, tasks: &str, hand_text: &str, arm: &A
     };
     let h_land_game: BTreeMap<String, f64> = game.sectors.iter().map(|s| (s.good.clone(), (1.0 - s.alpha) * game.good(&s.good).unwrap().price / ch.wage * HOURS_A_MONTH)).collect();
     let (h_world, _) = recursion(&world, &h_land_world, hrule);
-    let (h_game, _) = recursion(&game, &h_land_game, hrule);
+    let (h_game, _) = recursion(&base, &h_land_game, hrule);
     // weights and mass
     let mut weights = Vec::new();
     for g in &game.goods {
@@ -1433,14 +1597,15 @@ pub fn compile(mx: &Matter, content: &str, tasks: &str, hand_text: &str, arm: &A
 
     // ---------------------------------------------------------------- content.toml
     let mut ct = String::new();
-    let _ = writeln!(ct, "# THE MATTER WORLD (docs/worlds/matter.md): today's 30 goods, 7 land sectors and 51 methods as matter writes");
+    let size = format!("{} goods, {} land sectors and {} methods", game.goods.len(), game.sectors.len(), game.methods.len());
+    let _ = writeln!(ct, "# THE MATTER WORLD (docs/worlds/matter.md): {}{size} as matter writes", if trades.is_empty() { "today's " } else { "" });
     let _ = writeln!(ct, "# them, laid over the game's tree by name (`tree.world`). Written by the compile; do not edit it by hand:");
     let _ = writeln!(ct, "#");
     let _ = writeln!(ct, "#   cargo run --profile work -p isostate-matter --example compile -- --out data/worlds/matter{}{}", match (arm.methods, arm.land) {
         (true, false) => " --only methods",
         (false, true) => " --only land",
         _ => "",
-    }, if arm.prices == Prices::Today { " --prices today" } else { "" });
+    }, match arm.prices { Prices::Compiled => "", Prices::Usual => " --prices usual", Prices::Today => " --prices today" });
     let _ = writeln!(ct, "#");
     let _ = writeln!(ct, "# Matter is read with its hand pass on and every other switch off, at 1750 ({} rounds of the step's prices, {}).", mx.rounds, if mx.settled { "settled" } else { "NOT settled" });
     let _ = writeln!(ct, "# Each card is written for a new works of the usual size (K0) at the skill it is found with (A0): labour is");
@@ -1451,15 +1616,36 @@ pub fn compile(mx: &Matter, content: &str, tasks: &str, hand_text: &str, arm: &A
     let _ = writeln!(ct, "# rows folded in for goods that are none of the world's, and its other outputs. \"hand\" marks a number kept by");
     let _ = writeln!(ct, "# hand from data/hand.toml; every key not written is today's, by name. No entry says `stage`: a world's entry");
     let _ = writeln!(ct, "# at stage 0 would be passed over.");
+    if arm.prices == Prices::Compiled {
+        let _ = writeln!(ct, "# Base prices use established works at A0 without the size premium. The physical cards still use K0.");
+    }
+    if hand.keep_folded {
+        let _ = writeln!(ct, "# Comparison only. The extra trades are known but the buyers still do the work themselves.");
+    }
+    if let Some(o) = &opening {
+        let _ = writeln!(ct, "# Opening stocks from this world's sales on both starts ({}). The core opens with twice stock0 per head.", o.fingerprint);
+    } else {
+        let _ = writeln!(ct, "# Opening stocks inherited from the game. Use --opening game for this comparison.");
+    }
     let _ = writeln!(ct, "\n[meta]\ngoods = [");
     for g in &game.goods {
         let mut keys = vec![format!("name = \"{}\"", g.name)];
         if let Some(t) = g.unit_t {
             keys.push(format!("weight = {}", fmt(sig(t / 0.0181, 2))));
         }
-        let price = if arm.prices == Prices::Compiled { p_world[&g.name] } else { g.price };
+        let price = if arm.prices == Prices::Today { g.price } else { p_world[&g.name] };
         keys.push(format!("price = {}", fmt(price)));
-        let why = if arm.prices == Prices::Compiled { format!("price by the cards' recursion ({})", by_world.get(&g.name).map(|s| s.as_str()).unwrap_or("-")) } else { "price today's, by name (hand)".into() };
+        if let Some(t) = trades.iter().find(|t| t.good == g.name) {
+            if !(price.is_finite() && price > 0.0) {
+                return Err(format!("trade {} has no positive base price", g.name));
+            }
+            keys.push(format!("label = {:?}, color = {:?}, unit_t = {}, decay = {}, begins = {:?}",
+                t.label, t.color, t.kg / 1000.0, t.decay, t.method));
+        }
+        if let Some(values) = &stocks {
+            keys.push(format!("stock0 = {:.12e}", values[&g.name]));
+        }
+        let why = if arm.prices == Prices::Today { "price today's, by name (hand)".into() } else { format!("price by the cards' recursion ({})", by_world.get(&g.name).map(|s| s.as_str()).unwrap_or("-")) };
         let wt = if g.unit_t.is_some() { "weight its unit_t over grain's" } else { "weight today's (hand: no mass)" };
         let _ = writeln!(ct, "  {{ {} }},  # {why}; {wt}", keys.join(", "));
     }
@@ -1490,7 +1676,7 @@ pub fn compile(mx: &Matter, content: &str, tasks: &str, hand_text: &str, arm: &A
         for c in &cards {
             let gm = game.methods.iter().find(|m| m.name == c.method).unwrap();
             let _ = writeln!(ct, "\n# {}: matter's {:?} (from {}), {} of its units a unit; {:.4} hours a unit, {:.1} per cent on estimates or fallbacks{}",
-                c.method, c.row, c.year, fmt(c.per_unit), c.acc.labour_h(), 100.0 * (c.acc.est_h() / c.acc.labour_h().max(1e-300)),
+                c.method, c.process(), c.year, fmt(c.per_unit), c.acc.labour_h(), 100.0 * (c.acc.est_h() / c.acc.labour_h().max(1e-300)),
                 if c.acc.rent > 0.0 { format!("; rent of its sites {:.4} hours, in its labour", c.acc.rent) } else { String::new() });
             let folds: Vec<String> = c.acc.folds.iter().map(|(g, (r, q))| format!("{g} {:.4} by {r:?}", q)).collect();
             if !folds.is_empty() {
@@ -1502,16 +1688,26 @@ pub fn compile(mx: &Matter, content: &str, tasks: &str, hand_text: &str, arm: &A
             if !c.acc.dropped.is_empty() {
                 let _ = writeln!(ct, "# dropped: {}", c.acc.dropped.keys().cloned().collect::<Vec<_>>().join("; "));
             }
+            let trade = trades.iter().find(|t| t.method == c.method);
             match &c.capital {
                 Some(_) => {
-                    let _ = writeln!(ct, "# capital: matter's bill {}; K0 today's (hand){}", c.bill, if c.bill_left.is_empty() { String::new() } else { format!("; left out: {}", c.bill_left.join("; ")) });
+                    let size = if trade.is_some() { "from the least plant, per month" } else { "today's (hand)" };
+                    let _ = writeln!(ct, "# capital: matter's bill {}; K0 {size}{}", c.bill, if c.bill_left.is_empty() { String::new() } else { format!("; left out: {}", c.bill_left.join("; ")) });
                 }
                 None => {
                     let _ = writeln!(ct, "# capital and K0 today's (hand: no bill of matter's for this row)");
                 }
             }
-            let _ = writeln!(ct, "# A0 {}, Q0, b, discover, target and found_after today's (hand)", fmt(gm.a0));
+            if trade.is_none() {
+                let _ = writeln!(ct, "# A0 {}, Q0, b, discover, target and found_after today's (hand)", fmt(gm.a0));
+            }
             let _ = writeln!(ct, "[[method]]\nname = \"{}\"\ninputs = {}\nheat = {}\nlabor = {}", c.method, table(&c.inputs), fmt(c.heat), fmt(c.labor));
+            if let Some(t) = trade {
+                if !c.acc.dropped.is_empty() || c.capital.as_ref().is_none_or(|k| k.is_empty()) || c.inputs.contains_key(&c.output) {
+                    return Err(format!("trade {} needs a complete bill without its own output", t.good));
+                }
+                let _ = writeln!(ct, "label = {:?}\noutput = {:?}\ngroup = {:?}\nknown = true\nA0 = 1.0\nK0 = {}", t.works, t.good, t.group, fmt(gm.k0));
+            }
             if let Some(k) = &c.capital {
                 let _ = writeln!(ct, "capital = {}", table(k));
             }
@@ -1532,7 +1728,7 @@ pub fn compile(mx: &Matter, content: &str, tasks: &str, hand_text: &str, arm: &A
     for m in &game.methods {
         let line = match cards.iter().find(|c| c.method == m.name) {
             Some(c) if c.own.iter().sum::<f64>() > 0.0 => {
-                let _ = writeln!(tt, "# matter's {:?}, {:.1} per cent of its hours on estimates or fallbacks", c.row, 100.0 * c.est_share);
+                let _ = writeln!(tt, "# matter's {:?}, {:.1} per cent of its hours on estimates or fallbacks", c.process(), 100.0 * c.est_share);
                 shares(&c.own)
             }
             _ => {
@@ -1633,7 +1829,7 @@ pub fn compile(mx: &Matter, content: &str, tasks: &str, hand_text: &str, arm: &A
 
     // ---------------------------------------------------------------- params.toml
     let mut pt = String::new();
-    let _ = writeln!(pt, "# THE MATTER WORLD (docs/worlds/matter.md): today's 30 goods, 7 land sectors and 51 methods as matter writes them.");
+    let _ = writeln!(pt, "# THE MATTER WORLD (docs/worlds/matter.md): {}{size} as matter writes them.", if trades.is_empty() { "today's " } else { "" });
     let _ = writeln!(pt, "# Laid over the game's rules with --params; the paths are from the repository's root, where the command is run.");
     let _ = writeln!(pt, "# Compiled by");
     let _ = writeln!(pt, "#");
@@ -1643,6 +1839,13 @@ pub fn compile(mx: &Matter, content: &str, tasks: &str, hand_text: &str, arm: &A
     let _ = writeln!(pt, "#");
     let _ = writeln!(pt, "#   isostate-core sweep --seeds gate --rules game --families 6 --start settled,landfall --end-year 2050 \\");
     let _ = writeln!(pt, "#       --params data/worlds/matter/params.toml --out runs/worlds/matter");
+    if let Some(cap) = ch.works_capacity {
+        if cap == 0 {
+            return Err("[chosen]: works_capacity must be positive".into());
+        }
+        let _ = writeln!(pt, "\n# A closed works keeps its number. Check works_slots_used at the end of the run.");
+        let _ = writeln!(pt, "F_max = {cap}");
+    }
     if let Some(stock) = ch.standing_timber_t_ha.filter(|_| arm.land) {
         // The core draws timber against this many units times the share of the cell and its cover
         // (econ.rs). Each cell is two kilometres square (docs/rules/land.md).
@@ -1657,8 +1860,20 @@ pub fn compile(mx: &Matter, content: &str, tasks: &str, hand_text: &str, arm: &A
     let _ = writeln!(pt, "\n[tree]\n# the overlay: each of today's goods, sectors and methods, by name\nworld = \"data/worlds/matter/content.toml\"");
     let _ = writeln!(pt, "\n[tasks]\n# one kind for each method, with matter's split by class\nfile = \"data/worlds/matter/tasks.toml\"");
 
+    if let Some(o) = &opening {
+        let found = fingerprint::fingerprint(content, tasks, &ct, &tt, &pt)?;
+        if o.fingerprint != found {
+            return Err(format!("opening sales: stale table for {} (world {found}). Compile with --opening game and measure it with the core's opening_sales example", o.fingerprint));
+        }
+    }
+
     // ---------------------------------------------------------------- the gap table
-    let gap = gap_table(mx, &game, &world, &cards, &land, &kept, arm, (&p_world, &p_game), (&h_world, &h_game), (&by_world, &by_game), &map_notes, &weights, &mass, est_share);
+    let mut gap = gap_table(mx, &base, &world, &cards, &land, &kept, arm, (&p_world, &p_game), (&h_world, &h_game), (&by_world, &by_game), &map_notes, &weights, &mass, est_share);
+    for t in &trades {
+        let m = world.methods.iter().find(|m| m.name == t.method).unwrap();
+        let _ = writeln!(gap, "\n### {} ({})\n\n{} kg per unit, {:.4} hours along the chain, base price {}. {} units per month at the least works. Inputs {}.",
+            t.label, t.method, t.kg, h_world[&t.good], fmt(p_world[&t.good]), fmt(m.k0), table(&m.inputs));
+    }
     let files = vec![("params.toml".to_string(), pt), ("content.toml".to_string(), ct), ("tasks.toml".to_string(), tt), ("sidecar.toml".to_string(), sc)];
     Ok(Written { files, gap, cards, land, kept, mass, weights, est_share })
 }
@@ -1695,7 +1910,7 @@ fn gap_table(mx: &Matter, game: &Game, world: &Game, cards: &[Card], land: &[Lan
         match cards.iter().find(|c| c.method == gm.name) {
             Some(c) if arm.methods => {
                 let _ = writeln!(s, "| {} | {}, {} | {} | {} | {}, {} | {} | {} | {} ({}) |", gm.name, f(gm.labor), f(wm.labor), tbl(&gm.inputs), tbl(&wm.inputs), f(gm.heat), f(wm.heat), tbl(&gm.capital),
-                    if c.capital.is_some() { tbl(&wm.capital) } else { "today's".into() }, c.row, f(c.acc.labour_h()));
+                    if c.capital.is_some() { tbl(&wm.capital) } else { "today's".into() }, c.process(), f(c.acc.labour_h()));
             }
             _ => {
                 let why = kept.iter().find(|k| k.0 == gm.name).map(|k| k.1.as_str()).unwrap_or("not compiled in this arm");
@@ -1717,7 +1932,8 @@ fn gap_table(mx: &Matter, game: &Game, world: &Game, cards: &[Card], land: &[Lan
         }
     }
     let _ = writeln!(s, "\n### Base prices three ways\n");
-    let _ = writeln!(s, "Today's; the world's by its cards' own recursion; the same recursion over the game's own cards (its land at today's base prices). The method that priced each.\n");
+    let scale = if arm.prices == Prices::Usual { "at K0" } else { "without a size premium" };
+    let _ = writeln!(s, "Today's prices beside the recursion over each set of cards, {scale} at initial skill. The game keeps its land prices. The world takes any import quotations as given.\n");
     let _ = writeln!(s, "| good | today's | the world's | by | the game's cards | by | the game's cards / today's |\n|---|---|---|---|---|---|---|");
     for g in &game.goods {
         let _ = writeln!(s, "| {} | {} | {} | {} | {} | {} | {} |", g.name, f(g.price), f(p.0[&g.name]), by.0.get(&g.name).map(|x| x.as_str()).unwrap_or("-"), f(p.1[&g.name]), by.1.get(&g.name).map(|x| x.as_str()).unwrap_or("-"), r(p.1[&g.name], g.price));

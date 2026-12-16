@@ -134,6 +134,7 @@ pub enum NewsShow {
 
 #[derive(Resource)]
 pub struct UiState {
+    pub card: crate::goods_card::Walk,
     pub tab: Option<Tab>,
     pub news: NewsShow,
     /// the pointer is over a panel, so the camera and map clicks leave it alone
@@ -169,7 +170,7 @@ const NEWS_ROWS: usize = 120;
 
 impl Default for UiState {
     fn default() -> Self {
-        UiState { tab: Some(Tab::News), news: NewsShow::Major, hover: false, dirty: 0, expanded: None, rival: None, news_rows: NEWS_ROWS, markets: MarketsShow::Prices, good: None, goods_folds: Default::default(), goods_long: false, by_month: false, months: 0, built: None, drawn_at: 0.0 }
+        UiState { card: Default::default(), tab: Some(Tab::News), news: NewsShow::Major, hover: false, dirty: 0, expanded: None, rival: None, news_rows: NEWS_ROWS, markets: MarketsShow::Prices, good: None, goods_folds: Default::default(), goods_long: false, by_month: false, months: 0, built: None, drawn_at: 0.0 }
     }
 }
 
@@ -873,12 +874,12 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
             height: Val::Px(46.0),
             padding: UiRect::axes(Val::Px(16.0), Val::Px(6.0)),
             align_items: AlignItems::Center,
-            column_gap: Val::Px(14.0),
+            justify_content: JustifyContent::SpaceBetween,
             border_radius: BorderRadius::all(Val::Px(14.0)),
             ..default()
         })))
         .with_children(|h| {
-            for (key, what) in [("H", "help"), ("Space", "play"), ("Drag", "look around"), ("Tab", "no windows")] {
+            for (key, what) in [("H", "help"), ("Space", "play"), ("Drag", "pan"), ("Tab", "map only")] {
                 h.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(5.0), ..default() }).with_children(|kv| {
                     keycap(kv, f, key);
                     kv.spawn(text(f, what, 13.5, MUTED));
@@ -1102,6 +1103,7 @@ fn help_buttons(quit: Query<&Interaction, (Changed<Interaction>, With<QuitGame>)
 /// nothing else is closed by the same press.
 #[allow(clippy::too_many_arguments)]
 pub fn esc_card(
+    mut ui: ResMut<UiState>,
     mut keys: ResMut<ButtonInput<KeyCode>>,
     picked: Res<crate::Picked>,
     cards: Res<crate::game::CardOpen>,
@@ -1120,6 +1122,11 @@ pub fn esc_card(
         for mut v in &mut help {
             *v = Visibility::Hidden;
         }
+        keys.clear_just_pressed(KeyCode::Escape);
+        return;
+    }
+    if ui.card.is_open() {
+        ui.card = default();
         keys.clear_just_pressed(KeyCode::Escape);
         return;
     }
@@ -1183,16 +1190,6 @@ pub fn row_colours(mut q: Query<(&Interaction, &RowHover, &mut BackgroundColor),
     }
 }
 
-/// Open a goods group on the Markets panel, its section open, as a link to it does.
-pub fn open_group(ui: &mut UiState, book: &crate::goods_list::Book, gr: usize) {
-    if gr < book.key.groups.len() {
-        ui.tab = Some(Tab::Markets);
-        ui.markets = MarketsShow::Prices;
-        ui.goods_folds.show(&book.key, gr);
-        ui.dirty += 1;
-    }
-}
-
 #[allow(clippy::too_many_arguments)]
 fn markets_clicks(
     mut ui: ResMut<UiState>,
@@ -1213,6 +1210,7 @@ fn markets_clicks(
     let book = &data.r.goods;
     for (i, g) in &rows {
         if *i == Interaction::Pressed {
+            ui.card.open(isostate_core::goods_groups::Set::Good(g.0));
             ui.good = if ui.good == Some(g.0) { None } else { Some(g.0) };
             ui.dirty += 1;
             // the price map follows: the good whose history is open is the good it shows (a made-up one has no map)
@@ -2568,6 +2566,14 @@ mod tests {
         };
         let advance = |g: usize| u16_at(hmtx + 4 * g.min(n_metrics - 1)) as f32;
         s.chars().map(|c| advance(glyph(c as usize))).sum::<f32>() * size / per_em
+    }
+
+    #[test]
+    fn a_goods_card_neighbour_fits_its_column() {
+        use crate::goods_card::{SIDE_GAP, SIZE, WIDTH};
+        let space = (WIDTH - 32.0 - THUMB_ROOM - SIDE_GAP) / 2.0;
+        let width = line_width("Chemicals and fertiliser", SIZE) + crate::goods_list::GAP + line_width("£9.99M", SIZE);
+        assert!(width <= space, "the label and amount need {width} px in {space}");
     }
 
     #[test]

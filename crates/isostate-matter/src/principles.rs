@@ -438,6 +438,7 @@ pub fn extend(d: &Data, m: Menu, s: &Settings) -> (Menu, Principles) {
     crate::machines::write_early(&mut c);
     crate::materials::write_routes(&mut c);
     crate::machines::write_wire(&mut c);
+    crate::needs::write_ware(&mut c);
     crate::templates::write(&mut c);
     crate::machines::write(&mut c);
     crate::carriage::write(&mut c);

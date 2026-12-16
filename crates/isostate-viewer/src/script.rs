@@ -87,6 +87,8 @@
 //!                     the note's line (key:N opens it, key:Enter keeps the
 //!                     note, key:Escape drops it, key:Backspace takes a letter
 //!                     back: note.rs); settle waits for the note's picture
+//!     card:GROUP      open a goods group or a good by name, or card:back or card:close
+//!     point:NAME      on a goods card, hover over a row or a method by label
 //!     point:NAME      in a sandbox's Making panel (town_flow.rs), rest the
 //!                     pointer on the box whose name starts so, or on the
 //!                     ribbon GOOD>BOX (point:coal>households); point:none
@@ -216,6 +218,7 @@ enum Step {
     Back,
     /// MAKING: the Making panel's pointer, on a box or a ribbon by name (town_flow.rs)
     Point(String),
+    GoodsCard(String),
     /// IDEAS-PLATE: a step for the panel of the island's ideas (ideas_plate.rs)
     Ideas(String),
     /// GROUND-BRUSH: the brush drawn through these spots on the map (ground.rs)
@@ -413,7 +416,7 @@ fn parse(s: &str) -> Result<Vec<Step>, String> {
             "go" if !arg.trim().is_empty() => Step::Go(arg.trim().to_string()),
             "go" => return Err(format!("{part}: go takes the name of a thing at the showcase, as go:a flat beach")),
             "scroll" => Step::Scroll(num("the pixels")?),
-            "card" => Step::Card(num("the pixels")?),
+            "card" if arg.parse::<f32>().is_ok() => Step::Card(num("the pixels")?),
             "naming" => Step::Naming,
             "follow" => match crate::follow::Kind::called(arg.trim()) {
                 Some(what) => Step::Follow(what),
@@ -455,7 +458,8 @@ fn parse(s: &str) -> Result<Vec<Step>, String> {
                 v if !v.is_empty() && v.len() % 2 == 0 => Step::Stroke(v.chunks(2).map(|p| (p[0], p[1])).collect()),
                 _ => return Err(format!("{part}: stroke takes x,z pairs, as stroke:40.5,30.5,44.5,31.5")),
             },
-            // MAKING: the Making panel's pointer (town_flow.rs)
+            // One step either way on a goods card.
+            "card" if !arg.is_empty() => Step::GoodsCard(arg.to_string()),
             "point" if !arg.is_empty() => Step::Point(arg.to_string()),
             "tip" if !arg.is_empty() => Step::Tip(arg.to_string()),
             // IDEAS-PLATE: the panel of the island's ideas (ideas_plate.rs)
@@ -1455,9 +1459,24 @@ fn step(world: &mut World, sc: &mut Script) {
                 crate::note::type_text(world, &text);
                 frame = true;
             }
-            // MAKING: the Making panel's pointer (town_flow.rs)
+            // One step either way on a goods card.
+            Step::GoodsCard(name) => {
+                let set = crate::goods_card::lookup(&world.resource::<crate::Data>().r.goods, &name);
+                let mut ui = world.resource_mut::<crate::ui::UiState>();
+                match name.as_str() {
+                    "back" => ui.card.back(),
+                    "close" => ui.card = default(),
+                    _ => match set {
+                        Some(s) => ui.card.open(s),
+                        None => eprintln!("card: no good or group called {name}"),
+                    },
+                }
+                frame = true;
+            }
             Step::Point(words) => {
-                if let Some(mut flow) = world.get_resource_mut::<crate::town_flow::Flow>() {
+                if world.get_resource::<crate::ui::UiState>().is_some_and(|ui| ui.card.is_open()) {
+                    world.resource_mut::<crate::tips::Tips>().aim = (!words.eq_ignore_ascii_case("none")).then(|| words.clone());
+                } else if let Some(mut flow) = world.get_resource_mut::<crate::town_flow::Flow>() {
                     flow.point = (!words.eq_ignore_ascii_case("none")).then(|| words.clone());
                 }
                 frame = true;

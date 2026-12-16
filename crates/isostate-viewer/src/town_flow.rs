@@ -1,6 +1,6 @@
 //! A town's making as a panel, in a sandbox: boxes for its works and the
 //! land round it, its households and the world outside the town, and ribbons
-//! between them as wide as the value of the goods that went, coloured by good
+//! between them as wide as the value of the goods that went, coloured by goods group
 //! (the designer's notes of 19 and 20 November 2026 in `docs/BACKLOG.md`:
 //! "Can I see a production flowchart?", "per town, with scaled flows and
 //! boxes").
@@ -20,17 +20,19 @@
 //!
 //! The drawing is plain arithmetic on pixels (`plan`, `paint`), so it can be
 //! tested without a window: the columns the core gave, each box as tall as the
-//! value through it and as wide as its hands (a square root), the boxes of a
+//! value through it and as wide as its workforce (a square root), the boxes of a
 //! column ordered so that ribbons cross little (a few passes of each box to
 //! the mean height of the boxes it trades with), and each ribbon leaving its
 //! box's right side and entering the next's left in the order of where it
-//! goes, so that a box's ribbons lie side by side. Each good has the colour the
-//! data gives it (`data/content.toml`), which the atlas's
-//! page uses too; a pale one is darkened a little so that it shows on paper.
+//! goes, so that a box's ribbons lie side by side. Goods travel together
+//! under their group's colour from the Markets key. A click on a swatch
+//! or flow separates that group into goods. The full values set the scale,
+//! including any flows too small to draw.
+//!
 //! Kinds of works the town knows the idea of and has none of are faint boxes
 //! with a dashed rule, under the others in the column the tree gives them.
 //!
-//! Under the pointer a box says what it is (its works, hands, what they made
+//! Under the pointer a box says what it is (its firms, workers, output
 //! and what it sold for, each method's recipe, and the methods known here and
 //! used by none) and a ribbon says its good, its amount, its price here and
 //! what it cost to carry; the words are the core's (`Node::said`,
@@ -40,6 +42,7 @@
 // see the note at the top of ui.rs
 #![allow(deprecated)]
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -47,14 +50,19 @@ use bevy::ecs::hierarchy::ChildSpawnerCommands;
 use bevy::prelude::*;
 use bevy::tasks::{futures::check_ready, AsyncComputeTaskPool, Task};
 use bevy::ui::{FocusPolicy, RelativeCursorPosition};
+use isostate_core::goods_groups::Key as GoodsKey;
 use isostate_core::inspect::Thing;
 use isostate_core::making::{Kind, Making};
 
+use crate::firm_card::money;
 use crate::game::{self, Game};
+use crate::goods_list;
 use crate::inspector::{at_present, thing_of, Answers};
 use crate::live::Live;
 use crate::sandbox::Sandbox;
+use crate::tips::{self, Tip, TipBody};
 use crate::ui::{text, INK, MUTED, PAPER, RULE};
+use crate::words::{self, Link, Piece};
 use crate::{Data, Picked, Timeline, UiFont};
 
 /// Where the chip that opens the panel stands in a town's card (main.rs).
@@ -83,6 +91,8 @@ struct FlowTip;
 /// the pointer.
 #[derive(Resource, Default)]
 pub struct Flow {
+    /// The group whose goods are drawn separately, if any.
+    opened: Option<usize>,
     /// the town whose making is shown, while the panel is open
     town: Option<usize>,
     plan: Option<Arc<Plan>>,
@@ -151,9 +161,9 @@ const PANEL_TOP: f32 = 86.0;
 const PANEL_RIGHT: f32 = 14.0 + 380.0 + 12.0;
 const PANEL_BOTTOM: f32 = 70.0;
 const PAD: f32 = 16.0;
-/// The panel's own lines above and below the chart: the title, the line on
-/// what the chart is, and the key of the goods.
-const HEAD: f32 = 74.0;
+/// Space above and below the chart for the title and the foot. The key
+/// takes as many extra lines as its sections need on this screen.
+const HEAD: f32 = 50.0;
 const FOOT: f32 = 30.0;
 
 /// The chart's size for a window of this size, in pixels of the interface.
@@ -215,6 +225,9 @@ pub struct Plan {
     /// one per faint kind; None where its column had no room
     pub faint: Vec<Option<Place>>,
     pub bands: Vec<Band>,
+    routes: Vec<Route>,
+    budget: Budget,
+    opened: Option<usize>,
     /// pixels a unit of value
     pub scale: f32,
 }
@@ -227,20 +240,137 @@ pub enum Hit {
     Ribbon(usize),
 }
 
-/// A good's colour as the data writes it ("#d6b85a"), 0 to 255, a pale one
-/// darkened so that it shows on the chart's paper.
-pub fn good_colour(hex: &str) -> [f32; 3] {
-    let h = hex.trim_start_matches('#');
-    let c = |i: usize| h.get(i..i + 2).and_then(|s| u8::from_str_radix(s, 16).ok()).unwrap_or(128) as f32;
-    let mut rgb = [c(0), c(2), c(4)];
-    let light = 0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2];
-    if light > 190.0 {
-        let k = 190.0 / light;
-        for v in rgb.iter_mut() {
-            *v *= k;
+/// A named flow is one goods group between two boxes, or one of its
+/// goods when open. An unnamed flow gathers the rest between that pair.
+/// The original ribbons carry the quantities, transport and town names.
+#[derive(Clone, Debug, Default, PartialEq)]
+struct Route {
+    from: usize,
+    to: usize,
+    group: Option<usize>,
+    good: Option<usize>,
+    value: f64,
+    ribbons: Vec<usize>,
+}
+
+impl Route {
+    fn add(&mut self, r: &Route) {
+        self.value += r.value;
+        self.ribbons.extend_from_slice(&r.ribbons);
+    }
+
+    fn words(&self, m: &Making) -> Vec<String> {
+        let group = self.group.map(|gr| &m.key.groups[gr]);
+        let name = group.map_or("Other flows", |g| g.label.as_str());
+        let to = &m.nodes[self.to].label;
+        let destination = to.strip_prefix("To ").unwrap_or(to);
+        let mut lines = vec![format!("{}  ·  {}", name, money(self.value)), format!("{} to {}", m.nodes[self.from].label, destination)];
+        let mut goods = BTreeMap::<usize, f64>::new();
+        let mut transport = 0.0;
+        for &i in &self.ribbons {
+            let r = &m.ribbons[i];
+            *goods.entry(r.good).or_default() += r.value;
+            transport += r.carry;
+        }
+        let mut goods: Vec<_> = goods.into_iter().collect();
+        goods.sort_by(|a, b| b.1.total_cmp(&a.1));
+        for (g, value) in goods {
+            lines.push(format!("{}  {}", m.good_label[g], money(value)));
+        }
+        lines.push(format!("Transport  {}", money(transport)));
+        // A single ribbon also has a quantity, price and the names of its trading partners.
+        if let [i] = self.ribbons[..] {
+            lines.extend(m.ribbons[i].said.iter().skip(1).cloned());
+        }
+        if group.is_some() {
+            lines.push(if self.good.is_some() { "Click to gather this group." } else { "Click to follow this group." }.into());
+        }
+        lines
+    }
+}
+
+/// Gather the town or region's flows. A sale within one box is already
+/// counted in its height and, for gathered firms, in the Own use line.
+fn gather(m: &Making, opened: Option<usize>) -> Vec<Route> {
+    let mut flows = BTreeMap::new();
+    for (i, r) in m.ribbons.iter().enumerate().filter(|(_, r)| r.from != r.to) {
+        let group = Some(m.key.group_of[r.good]);
+        let good = (group == opened).then_some(r.good);
+        let flow = flows.entry((r.from, r.to, group, good)).or_insert_with(|| Route { from: r.from, to: r.to, group, good, ..default() });
+        flow.value += r.value;
+        flow.ribbons.push(i);
+    }
+    flows.into_values().collect()
+}
+
+const MOST_FLOWS: usize = 60;
+const SHARE: f64 = 0.97;
+
+#[derive(Clone, Debug, Default, PartialEq)]
+struct Budget {
+    count: usize,
+    drawn: usize,
+    total: f64,
+    coloured: f64,
+    thin: f64,
+    dropped: f64,
+}
+
+impl Budget {
+    fn foot(&self) -> String {
+        let share = if self.total > 0.0 { 100.0 * self.coloured / self.total } else { 0.0 };
+        format!("Drawn {} of {} flows · {:.0}% of the value", self.drawn, self.count, share)
+    }
+}
+
+/// The largest flows in colour. When the player asks for a particular
+/// group it has first call on the same budget, even for its smallest goods.
+/// The pale thread for each pair carries the full value left over there.
+fn budget(mut all: Vec<Route>, scale: f32, opened: Option<usize>) -> (Vec<Route>, Budget) {
+    let mut b = Budget { count: all.len(), total: all.iter().map(|r| r.value).sum(), ..default() };
+    let focus = |r: &Route| r.group == opened;
+    all.sort_by(|a, b| focus(b).cmp(&focus(a)).then(b.value.total_cmp(&a.value)));
+    let mut routes = Vec::new();
+    let mut rest = BTreeMap::new();
+    for r in all {
+        if b.drawn < MOST_FLOWS && r.value > 0.0 && (focus(&r) || (b.coloured < b.total * SHARE && r.value as f32 * scale >= THINNEST)) {
+            b.coloured += r.value;
+            b.drawn += 1;
+            routes.push(r);
+        } else {
+            rest.entry((r.from, r.to)).or_insert_with(|| Route { from: r.from, to: r.to, ..default() }).add(&r);
         }
     }
+    for r in rest.into_values() {
+        if r.value as f32 * scale >= THINNEST {
+            b.thin += r.value;
+            routes.push(r);
+        } else {
+            b.dropped += r.value;
+        }
+    }
+    (routes, b)
+}
+
+fn rgb(colour: Color) -> [f32; 3] {
+    let c = colour.to_srgba();
+    [c.red, c.green, c.blue].map(|x| 255.0 * x)
+}
+
+fn on_paper(mut rgb: [f32; 3]) -> [f32; 3] {
+    let light = 0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2];
+    if light > 190.0 {
+        rgb = rgb.map(|x| x * 190.0 / light);
+    }
     rgb
+}
+
+fn colour(key: &GoodsKey, gr: usize, good: Option<usize>) -> [f32; 3] {
+    let base = on_paper(rgb(goods_list::group_colour(key, gr)));
+    let Some(i) = good.and_then(|g| key.groups[gr].goods.iter().position(|&x| x == g)) else { return base };
+    // Step between light and dark, stretching the same range over a long list.
+    let step = i.div_ceil(2) as f32 / (key.groups[gr].goods.len() as f32 * 0.8).max(6.0);
+    on_paper(base.map(|v| if i % 2 == 1 { v + (255.0 - v) * step } else { v * (1.0 - step) }))
 }
 
 /// The colour of a box, by what it stands for.
@@ -256,7 +386,8 @@ fn box_colour(k: Kind) -> [f32; 3] {
 }
 
 /// Lay a making out on a chart `w` by `h` pixels.
-pub fn plan(m: &Making, w: f32, h: f32) -> Plan {
+fn plan(m: &Making, w: f32, h: f32, opened: Option<usize>) -> Plan {
+    let flows = gather(m, opened);
     let n = m.nodes.len();
     let cols = m.cols.max(2);
     // the columns' places, the widest box room at each
@@ -309,7 +440,7 @@ pub fn plan(m: &Making, w: f32, h: f32) -> Plan {
     // a few passes: each box to the mean height of the boxes it trades with
     // on the side the pass comes from, weighted by value
     let mut links: Vec<(usize, usize, f64)> = Vec::new();
-    for r in m.ribbons.iter().filter(|r| r.from != r.to) {
+    for r in &flows {
         links.push((r.from, r.to, r.value));
     }
     for pass in 0..8 {
@@ -356,32 +487,36 @@ pub fn plan(m: &Making, w: f32, h: f32) -> Plan {
     // go, into each box's left side in the order of where they came from
     let mut out_at = vec![0.0f32; n];
     let mut in_at = vec![0.0f32; n];
-    let mut idx: Vec<usize> = (0..m.ribbons.len()).filter(|&k| m.ribbons[k].from != m.ribbons[k].to).collect();
+    let (routes, budget) = budget(flows, scale, opened);
+    let mut idx: Vec<usize> = (0..routes.len()).collect();
     idx.sort_by(|&a, &b| {
-        let (ra, rb) = (&m.ribbons[a], &m.ribbons[b]);
-        ra.from.cmp(&rb.from).then(boxes[ra.to].centre().total_cmp(&boxes[rb.to].centre())).then(ra.good.cmp(&rb.good))
+        let (ra, rb) = (&routes[a], &routes[b]);
+        ra.from.cmp(&rb.from).then(boxes[ra.to].centre().total_cmp(&boxes[rb.to].centre())).then(a.cmp(&b))
     });
-    let mut y0s = vec![0.0f32; m.ribbons.len()];
+    let mut y0s = vec![0.0f32; routes.len()];
     for &k in &idx {
-        let r = &m.ribbons[k];
+        let r = &routes[k];
         y0s[k] = boxes[r.from].y + out_at[r.from];
         out_at[r.from] += r.value as f32 * scale;
     }
     idx.sort_by(|&a, &b| {
-        let (ra, rb) = (&m.ribbons[a], &m.ribbons[b]);
-        ra.to.cmp(&rb.to).then(boxes[ra.from].centre().total_cmp(&boxes[rb.from].centre())).then(ra.good.cmp(&rb.good))
+        let (ra, rb) = (&routes[a], &routes[b]);
+        ra.to.cmp(&rb.to).then(boxes[ra.from].centre().total_cmp(&boxes[rb.from].centre())).then(a.cmp(&b))
     });
     let mut bands = Vec::new();
     for &k in &idx {
-        let r = &m.ribbons[k];
+        let r = &routes[k];
         let y1 = boxes[r.to].y + in_at[r.to];
-        in_at[r.to] += r.value as f32 * scale;
+        let t = r.value as f32 * scale;
+        in_at[r.to] += t;
         let (a, b) = (&boxes[r.from], &boxes[r.to]);
-        bands.push(Band { ribbon: k, x0: a.x + a.w, y0: y0s[k], x1: b.x, y1, t: r.value as f32 * scale, colour: good_colour(m.good_colour.get(r.good).map_or("#888888", |s| s.as_str())), back: r.back });
+        let colour = r.group.map_or_else(|| rgb(RULE), |gr| colour(&m.key, gr, r.good));
+        let back = m.nodes[r.from].col >= m.nodes[r.to].col;
+        bands.push(Band { ribbon: k, x0: a.x + a.w, y0: y0s[k], x1: b.x, y1, t: if r.group.is_none() { t.min(1.0) } else { t }, colour, back });
     }
     // the widest under the narrow, so that a thin ribbon is not hidden
     bands.sort_by(|a, b| b.t.total_cmp(&a.t).then(a.ribbon.cmp(&b.ribbon)));
-    Plan { w, h, making: m.clone(), boxes, faint, bands, scale }
+    Plan { w, h, making: m.clone(), boxes, faint, bands, scale, routes, budget, opened }
 }
 
 /// What is at a point of the chart: a box (with a little slack), a faint
@@ -395,7 +530,7 @@ pub fn hit(p: &Plan, at: Vec2) -> Option<Hit> {
     }
     p.bands
         .iter()
-        .filter(|b| b.t >= THINNEST && at.x >= b.x0.min(b.x1) && at.x <= b.x0.max(b.x1))
+        .filter(|b| at.x >= b.x0.min(b.x1) && at.x <= b.x0.max(b.x1))
         .filter(|b| {
             let top = b.top(at.x);
             at.y >= top - 1.5 && at.y <= top + b.t.max(1.0) + 1.5
@@ -411,13 +546,20 @@ pub fn find(p: &Plan, words: &str) -> Option<Hit> {
     let starts = |s: &str, with: &str| s.to_lowercase().starts_with(with);
     if let Some((good, to)) = w.split_once('>') {
         let (good, to) = (good.trim(), to.trim());
+        // Preserve the single-good script even if the group starts with
+        // the same word (Wool, Wool and cloth).
+        let exact = p.making.good_label.iter().position(|s| s.to_lowercase() == good);
         return p
             .bands
             .iter()
             .filter(|b| {
-                let r = &p.making.ribbons[b.ribbon];
-                let gname = p.making.good_label.get(r.good).map_or("", |s| s.as_str());
-                starts(gname, good) && starts(&p.making.nodes[r.to].label, to)
+                let r = &p.routes[b.ribbon];
+                if let Some(g) = exact {
+                    return starts(&p.making.nodes[r.to].label, to) && r.ribbons.iter().any(|&i| p.making.ribbons[i].good == g);
+                }
+                let named = r.group.is_some_and(|gr| starts(&p.making.key.groups[gr].label, good));
+                let includes = r.ribbons.iter().any(|&i| starts(&p.making.good_label[p.making.ribbons[i].good], good));
+                (named || includes) && starts(&p.making.nodes[r.to].label, to)
             })
             .max_by(|a, b| a.t.total_cmp(&b.t))
             .map(|b| Hit::Ribbon(b.ribbon));
@@ -479,8 +621,11 @@ impl Canvas {
         let t = b.t.max(0.8);
         let (xa, xb) = (b.x0.min(b.x1).floor().max(0.0) as usize, (b.x0.max(b.x1).ceil() as usize).min(self.w));
         for x in xa..xb {
-            let top = b.top(x as f32 + 0.5);
-            let bot = top + t;
+            // Leave a hairline of paper between adjacent wide bands. This
+            // separates neighbouring shades without moving either endpoint.
+            let inset = if t >= 2.5 { 0.4 } else { 0.0 };
+            let top = b.top(x as f32 + 0.5) + inset;
+            let bot = top + t - 2.0 * inset;
             for y in top.floor().max(0.0) as usize..(bot.ceil() as usize).min(self.h) {
                 let c = ((y as f32 + 1.0).min(bot) - (y as f32).max(top)).clamp(0.0, 1.0);
                 self.over(x, y, b.colour, a * c);
@@ -528,12 +673,12 @@ pub fn paint(p: &Plan, lit: Option<Hit>) -> (usize, usize, Vec<u8>) {
     let mut c = Canvas { w, h, px: vec![GROUND; w * h] };
     let m = &p.making;
     let lit_ribbon = |k: usize| match lit {
-        None => None,
+        None => p.opened.map(|gr| p.routes[k].group == Some(gr)),
         Some(Hit::Ribbon(r)) => Some(r == k),
-        Some(Hit::Box(i)) => Some(m.ribbons[k].from == i || m.ribbons[k].to == i),
+        Some(Hit::Box(i)) => Some(p.routes[k].from == i || p.routes[k].to == i),
         Some(Hit::Faint(_)) => Some(false),
     };
-    for b in p.bands.iter().filter(|b| b.t >= THINNEST) {
+    for b in &p.bands {
         let a = match lit_ribbon(b.ribbon) {
             None => if b.back { 0.30 } else { 0.62 },
             Some(true) => 0.88,
@@ -710,7 +855,7 @@ enum Shown {
     Shut,
     Asking(usize),
     Refused(String),
-    Chart(Box<Making>, (u32, u32), bool),
+    Chart(Box<Making>, (u32, u32), bool, Option<usize>),
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -721,19 +866,24 @@ fn draw(
     tl: Res<Timeline>,
     data: Res<Data>,
     live: Res<Live>,
-    windows: Query<&Window, With<bevy::window::PrimaryWindow>>,
+    cameras: Query<&Camera, With<crate::MainCam>>,
     mut flow: ResMut<Flow>,
     mut images: ResMut<Assets<Image>>,
     mut q: Query<(Entity, &mut Visibility, Option<&Children>), With<FlowPanel>>,
     mut drawn: Local<Option<Shown>>,
-    mut seen: Local<Option<(u64, Option<usize>, (u32, u32), bool)>>,
+    mut seen: Local<Option<(u64, Option<usize>, (u32, u32), bool, Option<usize>)>>,
     mut kept: Local<Option<(Handle<Image>, (usize, usize))>>,
 ) {
-    let win = windows.single().map(|w| Vec2::new(w.width(), w.height())).unwrap_or(Vec2::new(1600.0, 1000.0));
+    // The camera also knows the size of a scripted picture, which has no window.
+    let Some(win) = cameras.single().ok().and_then(Camera::logical_viewport_size) else { return };
     // nothing can have changed unless an answer came, the town or the window changed, or the
     // clock went to the past or came back (a making is a few hundred ribbons: it is not
     // copied and compared every frame)
-    let came = (answers.version, flow.town, (win.x as u32, win.y as u32), at_present(&tl, &data, &live));
+    if seen.as_ref().is_some_and(|s| s.1 != flow.town) {
+        flow.opened = None;
+        flow.menu = None;
+    }
+    let came = (answers.version, flow.town, (win.x as u32, win.y as u32), at_present(&tl, &data, &live), flow.opened);
     if *seen == Some(came) {
         return;
     }
@@ -744,7 +894,7 @@ fn draw(
             None => Shown::Asking(t),
             Some(Err(why)) => Shown::Refused(why.clone()),
             Some(Ok(told)) => match &told.making {
-                Some(m) if m.town == t => Shown::Chart(Box::new(m.clone()), (win.x as u32, win.y as u32), at_present(&tl, &data, &live)),
+                Some(m) if m.town == t => Shown::Chart(Box::new(m.clone()), came.2, came.3, flow.opened),
                 _ => Shown::Asking(t),
             },
         },
@@ -780,10 +930,12 @@ fn draw(
                 p.spawn(text(&f, why, 13.0, MUTED));
             });
         }
-        Shown::Chart(m, _, present) => {
+        Shown::Chart(m, _, present, opened) => {
             let t0 = Instant::now();
-            let size = chart_size(win);
-            let pl = plan(m, size.x, size.y);
+            let mut size = chart_size(win);
+            let layout = KeyLayout::new(m, size.x, *opened);
+            size.y = (size.y - layout.height()).max(160.0);
+            let pl = plan(m, size.x, size.y, *opened);
             let t1 = Instant::now();
             // the picture of the year before stays until the new painting comes (`painter`),
             // if it is of the same size; else a bare sheet of the chart's paper
@@ -808,9 +960,9 @@ fn draw(
                 m.cols,
                 1e3 * (t1 - t0).as_secs_f64()
             );
+            println!("making: {} flows by group, {}, {} thin, {} dropped", pl.budget.count, pl.budget.foot(), money(pl.budget.thin), money(pl.budget.dropped));
             commands.entity(e).with_children(|p| {
-                head(p, &f, &format!("How {} made its living in {}", m.name, m.year), Some(*present));
-                p.spawn(text(&f, &m.said, 11.5, MUTED));
+                head(p, &f, &format!("How {} made its living in {}", m.name, m.year), Some((*present, &m.said)));
                 p.spawn((
                     Node { width: Val::Px(size.x), height: Val::Px(size.y), margin: UiRect::top(Val::Px(4.0)), flex_shrink: 0.0, ..default() },
                     ImageNode { image: handle.clone(), ..default() },
@@ -819,7 +971,7 @@ fn draw(
                     FlowChart,
                 ))
                 .with_children(|c| labels(c, &f, &pl));
-                key(p, &f, m);
+                key(p, &f, &pl, &layout);
             });
             flow.plan = Some(Arc::new(pl));
             flow.generation += 1;
@@ -833,11 +985,15 @@ fn draw(
 }
 
 /// The panel's title, and its Close.
-fn head(p: &mut ChildSpawnerCommands, f: &Handle<Font>, title: &str, present: Option<bool>) {
+fn head(p: &mut ChildSpawnerCommands, f: &Handle<Font>, title: &str, info: Option<(bool, &str)>) {
     p.spawn(Node { justify_content: JustifyContent::SpaceBetween, align_items: AlignItems::Center, column_gap: Val::Px(12.0), ..default() }).with_children(|row| {
         row.spawn(Node { flex_direction: FlexDirection::Column, ..default() }).with_children(|col| {
-            col.spawn(text(f, title, 20.0, INK));
-            if present == Some(false) {
+            let mut name = col.spawn(text(f, title, 20.0, INK));
+            if let Some((_, said)) = info {
+                let tip = TipBody { term: "Making".into(), says: words::plain(said), ..default() };
+                name.insert((Interaction::default(), Tip::new(title, tip)));
+            }
+            if matches!(info, Some((false, _))) {
                 col.spawn(text(f, "The clock is looking back: the chart is of the last year closed, and follows the present.", 11.5, MUTED));
             }
         });
@@ -845,63 +1001,87 @@ fn head(p: &mut ChildSpawnerCommands, f: &Handle<Font>, title: &str, present: Op
     });
 }
 
-/// A name shortened to about `room` pixels of the interface's small type.
-fn fit(s: &str, room: f32) -> String {
-    let most = ((room / 6.1).floor() as usize).max(4);
-    if s.chars().count() <= most {
-        return s.to_string();
-    }
-    let cut: String = s.chars().take(most - 1).collect();
-    format!("{}…", cut.trim_end())
+/// Reserve a caption's actual line before allocating room to the left.
+/// In particular the labels at the right edge run towards the last firms,
+/// not away from them. Keep the count intact when a name has to shorten.
+struct Caption {
+    x: f32,
+    y: f32,
+    width: f32,
+    right: bool,
+    text: String,
+    ink: Color,
 }
 
-/// Each box's name above it, with its hands or its worth; a faint kind's in
-/// grey. The names of the last column end at its right edge.
-fn labels(c: &mut ChildSpawnerCommands, f: &Handle<Font>, p: &Plan) {
-    let cols = p.making.cols.max(2);
+fn captions(p: &Plan) -> Vec<Caption> {
+    let m = &p.making;
+    let cols = m.cols.max(2);
     let step = (p.w - 2.0 * SIDE - BOX_MAX) / (cols - 1) as f32;
-    let room = (step - 8.0).max(60.0);
-    let halo = PAPER.with_alpha(0.82);
-    let mut put = |b: &Place, words: String, ink: Color, right: bool| {
-        let mut node = Node { position_type: PositionType::Absolute, top: Val::Px(b.y - LABEL + 1.0), padding: UiRect::horizontal(Val::Px(2.0)), ..default() };
-        if right {
-            node.right = Val::Px(p.w - (b.x + b.w) - 2.0);
-        } else {
-            node.left = Val::Px(b.x - 2.0);
-        }
-        c.spawn((node, BackgroundColor(halo), FocusPolicy::Pass)).with_children(|t| {
-            t.spawn((text(f, &words, 11.0, ink), TextLayout::default().with_no_wrap()));
-        });
-    };
+    let mut names = Vec::new();
     for (i, b) in p.boxes.iter().enumerate() {
-        let x = &p.making.nodes[i];
+        let x = &m.nodes[i];
         let figure = if x.kind.makes() {
-            format!("{} hands", isostate_core::util::fmt_thousands_f0(x.hands))
+            format!("{} {}", sum(x.hands), if x.hands.round() == 1.0 { "worker" } else { "workers" })
         } else if x.kind == Kind::Households {
-            format!("{} people", isostate_core::util::fmt_thousands_f0(x.hands))
+            format!("{} people", sum(x.hands))
         } else {
-            isostate_core::util::fmt_thousands_f0(x.through())
+            money(x.through())
         };
-        let words = format!("{}  {figure}", x.label);
-        // (TOWN-FLOW-HAND: in the hand's ink where the hand has changed it)
-        let ink = if x.kind == Kind::Works && x.good.is_some_and(|g| marked(&p.making, g)) { HAND_INK } else { INK };
-        put(b, fit(&words, room), ink, x.col == cols - 1);
+        let ink = if x.kind == Kind::Works && x.good.is_some_and(|g| marked(m, g)) { HAND_INK } else { INK };
+        names.push((b, x.col, x.label.clone(), format!("  {figure}"), ink));
     }
     for (k, fp) in p.faint.iter().enumerate() {
         if let Some(b) = fp {
-            let fk = &p.making.faint[k];
-            // (a works of it may stand since the books closed: built by hand at the turn)
-            let since = p.making.hand_of(fk.good).map_or(0, |k| k.standing.len());
+            let fk = &m.faint[k];
+            let since = m.hand_of(fk.good).map_or(0, |k| k.standing.len());
             let words = if since > 0 {
-                format!("{} ({} standing since the books closed)", fk.label, since)
+                format!("{} ({} new)", fk.label, since)
             } else if fk.known {
                 format!("{} (none here)", fk.label)
             } else {
                 format!("{} (found nowhere yet)", fk.label)
             };
-            let ink = if marked(&p.making, fk.good) { HAND_INK } else { MUTED.with_alpha(if fk.known { 0.75 } else { 0.55 }) };
-            put(b, fit(&words, room), ink, false);
+            let ink = if marked(m, fk.good) { HAND_INK } else { MUTED.with_alpha(if fk.known { 0.8 } else { 0.68 }) };
+            names.push((b, fk.col, words, String::new(), ink));
         }
+    }
+    names.sort_by_key(|(_, col, ..)| std::cmp::Reverse(*col));
+    let measure = |s: &str| word_width(s, 11.0) + 4.0;
+    let mut labels: Vec<Caption> = Vec::new();
+    for (b, col, mut name, mut figure, ink) in names {
+        let y = b.y - LABEL + 1.0;
+        let edge = labels.iter().filter(|l| (l.y - y).abs() < LABEL).map(|l| l.x - 6.0).fold(p.w - SIDE, f32::min);
+        let last = col == cols - 1;
+        let left = if last { p.w - SIDE - step * 0.83 } else { (b.x - step * 0.42).max(SIDE) };
+        let room = edge - left;
+        if measure(&figure) + 32.0 > room {
+            figure.clear();
+        }
+        let mut text = format!("{name}{figure}");
+        while measure(&text) > room && name.pop().is_some() {
+            text = format!("{}…{figure}", name.trim_end());
+        }
+        let width = measure(&text);
+        let x = if last { edge - width } else { (b.x - 2.0).min(edge - width) };
+        labels.push(Caption { x, y, width, right: last, text, ink });
+    }
+    labels
+}
+
+fn labels(c: &mut ChildSpawnerCommands, f: &Handle<Font>, p: &Plan) {
+    for label in captions(p) {
+        let node = Node {
+            position_type: PositionType::Absolute,
+            top: Val::Px(label.y),
+            left: if label.right { Val::Auto } else { Val::Px(label.x) },
+            right: if label.right { Val::Px(p.w - label.x - label.width) } else { Val::Auto },
+            max_width: Val::Px(label.width),
+            padding: UiRect::horizontal(Val::Px(2.0)),
+            ..default()
+        };
+        c.spawn((node, BackgroundColor(PAPER.with_alpha(0.88)), FocusPolicy::Pass)).with_children(|t| {
+            t.spawn((text(f, &label.text, 11.0, label.ink), TextLayout::default().with_no_wrap()));
+        });
     }
     // the words under the pointer, hidden until it rests on something
     c.spawn((
@@ -926,26 +1106,170 @@ fn labels(c: &mut ChildSpawnerCommands, f: &Handle<Font>, p: &Plan) {
     ));
 }
 
-/// The goods drawn, the largest first, each with its colour.
-fn key(p: &mut ChildSpawnerCommands, f: &Handle<Font>, m: &Making) {
-    let mut by: Vec<(f64, usize)> = Vec::new();
-    for r in m.ribbons.iter().filter(|r| r.from != r.to) {
-        match by.iter_mut().find(|x| x.1 == r.good) {
-            Some(x) => x.0 += r.value,
-            None => by.push((r.value, r.good)),
-        }
+#[derive(Component)]
+struct Swatch(usize);
+
+/// Lay the key out before the picture. Keep a section together if it
+/// fits, repeat its name on a continuation, and reserve every line.
+/// The measurements include room for the space either side of a swatch.
+#[derive(Clone, Debug)]
+struct KeyPart {
+    section: usize,
+    groups: Vec<usize>,
+    width: f32,
+}
+
+#[derive(Clone, Debug, Default)]
+struct KeyLayout {
+    lines: Vec<Vec<KeyPart>>,
+    compact: bool,
+    focus: Vec<Vec<usize>>,
+}
+
+const ROW: f32 = 19.0;
+const KEY_GAP: f32 = 16.0;
+
+fn word_width(s: &str, size: f32) -> f32 {
+    let em: f32 = s.chars().map(|c| match c {
+        ' ' | 'i' | 'j' | 'l' | 'I' | '.' | ',' | '\'' => 0.30,
+        'f' | 't' | 'r' => 0.45,
+        'm' | 'w' | 'M' | 'W' => 0.93,
+        c if c.is_uppercase() => 0.75,
+        _ => 0.60,
+    }).sum();
+    (em * size).ceil()
+}
+
+impl KeyLayout {
+    fn height(&self) -> f32 {
+        ROW * (self.lines.len() + self.focus.len().saturating_sub(1)) as f32
     }
-    by.sort_by(|a, b| b.0.total_cmp(&a.0));
-    p.spawn(Node { flex_wrap: FlexWrap::Wrap, column_gap: Val::Px(10.0), row_gap: Val::Px(2.0), margin: UiRect::top(Val::Px(4.0)), ..default() }).with_children(|row| {
-        for &(_, g) in by.iter().take(16) {
-            let c = good_colour(m.good_colour.get(g).map_or("#888888", |s| s.as_str()));
-            row.spawn(Node { column_gap: Val::Px(4.0), align_items: AlignItems::Center, ..default() }).with_children(|k| {
-                k.spawn((Node { width: Val::Px(10.0), height: Val::Px(10.0), border_radius: BorderRadius::all(Val::Px(5.0)), ..default() }, BackgroundColor(Color::srgb_u8(c[0] as u8, c[1] as u8, c[2] as u8))));
-                k.spawn(text(f, m.good_label.get(g).map_or("", |s| s.as_str()), 11.5, INK));
+
+    fn new(m: &Making, width: f32, opened: Option<usize>) -> Self {
+        let k = &m.key;
+        let mut here = vec![false; k.groups.len()];
+        for r in &m.ribbons {
+            if r.from != r.to && r.value > 0.0 {
+                here[k.group_of[r.good]] = true;
+            }
+        }
+        let compact = here.iter().filter(|&&b| b).count() > 24;
+        let mut parts = Vec::new();
+        for (s, section) in k.sections.iter().enumerate() {
+            let title = word_width(&section.label, 12.0) + if compact { 22.0 } else { 6.0 };
+            let empty = || KeyPart { section: s, width: title, groups: Vec::new() };
+            let mut part = empty();
+            for &gr in section.groups.iter().filter(|&&gr| here[gr]) {
+                let w = word_width(&k.groups[gr].label, if compact { 10.5 } else { 11.5 }) + if compact { 18.0 } else { 25.0 };
+                if !part.groups.is_empty() && part.width + w > width {
+                    parts.push(part);
+                    part = empty();
+                }
+                part.width += w;
+                part.groups.push(gr);
+            }
+            if !part.groups.is_empty() {
+                parts.push(part);
+            }
+        }
+        let mut lines = Vec::new();
+        let mut line = Vec::new();
+        let mut used = 0.0;
+        for part in parts {
+            if !line.is_empty() && used + part.width > width {
+                lines.push(std::mem::take(&mut line));
+                used = 0.0;
+            }
+            used += part.width + KEY_GAP;
+            line.push(part);
+        }
+        if !line.is_empty() {
+            lines.push(line);
+        }
+        let mut focus = Vec::new();
+        if let Some(gr) = opened {
+            // The first row shares the foot with the count. Keep the plot
+            // still when a group opens, except for unusually long lists.
+            let mut used = 272.0;
+            let mut row = Vec::new();
+            for &g in &k.groups[gr].goods {
+                let w = 30.0 + word_width(&m.good_label[g], 12.0);
+                if used + w > width {
+                    focus.push(std::mem::take(&mut row));
+                    used = 0.0;
+                }
+                row.push(g);
+                used += w;
+            }
+            focus.push(row);
+        }
+        Self { lines, compact, focus }
+    }
+}
+
+fn key(p: &mut ChildSpawnerCommands, f: &Handle<Font>, pl: &Plan, layout: &KeyLayout) {
+    let k = &pl.making.key;
+    let compact = layout.compact;
+    let row = || Node { height: Val::Px(ROW), flex_shrink: 0.0, align_items: AlignItems::Center, ..default() };
+    let dash = |w: f32| Node { width: Val::Px(w), height: Val::Px(11.0), border_radius: BorderRadius::all(Val::Px(2.0)), ..default() };
+    p.spawn(Node { flex_direction: FlexDirection::Column, flex_shrink: 0.0, ..default() }).with_children(|table| {
+        for line in &layout.lines {
+            table.spawn(Node { column_gap: Val::Px(KEY_GAP), ..row() }).with_children(|r| {
+                for part in line {
+                    let s = part.section;
+                    let section = &k.sections[s];
+                    r.spawn(Node { column_gap: Val::Px(6.0), ..row() }).with_children(|items| {
+                        if compact {
+                            items.spawn((dash(10.0), BackgroundColor(goods_list::section_colour(k, s))));
+                        }
+                        items.spawn(text(f, &section.label, 12.0, INK));
+                        for &gr in &part.groups {
+                            let name = &k.groups[gr].label;
+                            let [red, green, blue] = colour(k, gr, None);
+                            let swatch = Color::srgb(red / 255.0, green / 255.0, blue / 255.0);
+                            let active = pl.opened == Some(gr);
+                            let fill = if active { crate::ui::BTN_DOWN } else { Color::NONE };
+                            items.spawn((Node { column_gap: Val::Px(2.0), border_radius: BorderRadius::all(Val::Px(4.0)), ..row() }, BackgroundColor(fill))).with_children(|g| {
+                                let prompt = if active { "Gather the goods in this group." } else { "Follow this group's goods separately." };
+                                let tip = TipBody { term: name.clone(), says: words::plain(prompt), ..default() };
+                                g.spawn((Interaction::default(), FocusPolicy::Block, Node { width: Val::Px(if compact { 10.0 } else { 17.0 }), justify_content: JustifyContent::Center, ..row() }, Swatch(gr), Tip::new(name, tip))).with_children(|b| {
+                                    let mut chip = dash(if compact { 6.0 } else { 13.0 });
+                                    if active {
+                                        chip.border = UiRect::all(Val::Px(1.0));
+                                    }
+                                    b.spawn((chip, BackgroundColor(swatch), BorderColor::all(INK)));
+                                });
+                                tips::spawn_pieces(g, f, &[Piece::Link(Link::Group(gr), name.clone())], if compact { 10.5 } else { 11.5 }, INK, None, Node { flex_shrink: 0.0, ..default() });
+                            });
+                        }
+                    });
+                }
             });
         }
-        if by.len() > 16 {
-            row.spawn(text(f, &format!("and {} more goods", by.len() - 16), 11.5, MUTED));
+    });
+    p.spawn(Node { flex_direction: FlexDirection::Column, flex_shrink: 0.0, ..default() }).with_children(|foot| {
+        let count = pl.budget.foot();
+        if let Some(gr) = pl.opened {
+            for (i, names) in layout.focus.iter().enumerate() {
+                foot.spawn(Node { justify_content: JustifyContent::FlexEnd, column_gap: Val::Px(10.0), ..row() }).with_children(|r| {
+                    if i == 0 {
+                        r.spawn(text(f, &count, 12.0, MUTED));
+                        r.spawn(Node { flex_grow: 1.0, ..default() });
+                    }
+                    for &g in names {
+                        let [red, green, blue] = colour(k, gr, Some(g));
+                        r.spawn(Node { column_gap: Val::Px(4.0), ..row() }).with_children(|item| {
+                            item.spawn((dash(11.0), BackgroundColor(Color::srgb(red / 255.0, green / 255.0, blue / 255.0))));
+                            item.spawn(text(f, &pl.making.good_label[g], 12.0, INK));
+                        });
+                    }
+                });
+            }
+        } else {
+            foot.spawn(Node { justify_content: JustifyContent::SpaceBetween, ..row() }).with_children(|r| {
+                r.spawn(text(f, &count, 12.0, MUTED));
+                r.spawn(text(f, "Click a colour to follow its flows or a name to open its card", 11.5, MUTED));
+            });
         }
     });
 }
@@ -988,7 +1312,7 @@ fn hover(
     let mut lines: Vec<String> = match hit_now {
         Some(Hit::Box(i)) => pl.making.nodes[i].said.clone(),
         Some(Hit::Faint(k)) => std::iter::once(format!("{} (none here)", pl.making.faint[k].label)).chain(pl.making.faint[k].said.iter().cloned()).collect(),
-        Some(Hit::Ribbon(k)) => pl.making.ribbons[k].said.clone(),
+        Some(Hit::Ribbon(k)) => pl.routes[k].words(&pl.making),
         None => Vec::new(),
     };
     // TOWN-FLOW-HAND: what the hand did to a kind, and that a click offers what it may do
@@ -1165,7 +1489,7 @@ pub fn menu_for(m: &Making, g: usize, faint: bool, width: usize) -> Option<Menu>
                 s.name,
                 s.label.to_lowercase(),
                 if s.plant < 0.05 {
-                    "with no plant yet".to_string()
+                    "with no equipment yet".to_string()
                 } else {
                     format!("up to {} {good} a month", if s.plant < 10.0 { format!("{:.1}", s.plant) } else { sum(s.plant) })
                 }
@@ -1195,10 +1519,10 @@ pub fn menu_for(m: &Making, g: usize, faint: bool, width: usize) -> Option<Menu>
             let off = Item { label: format!("Turn off {}", x.label), edit: Ok(Edit::Forbid { town: m.town, method: x.name.clone() }), tool: works, line: String::new() };
             if x.forbidden {
                 let on = Item { label: format!("Turn on {}", x.label), edit: Ok(Edit::Allow { town: m.town, method: x.name.clone() }), tool: works, line: String::new() };
-                let left = if x.standing > 0 { format!("; {} of it still stand", x.standing) } else { String::new() };
+                let left = match x.standing { 0 => String::new(), 1 => ", still used by one firm".into(), n => format!(", still used by {n} firms") };
                 (format!("{}: turned off here by hand{left}", x.label), Some(on))
             } else if x.standing > 0 {
-                (format!("{}: in use, {} works here", x.label, x.standing), Some(off))
+                (format!("{} in use, {} {} here", x.label, x.standing, if x.standing == 1 { "firm" } else { "firms" }), Some(off))
             } else if x.known {
                 (format!("{}: known here, used by none", x.label), Some(off))
             } else if let Some(idea) = &x.discover {
@@ -1211,7 +1535,7 @@ pub fn menu_for(m: &Making, g: usize, faint: bool, width: usize) -> Option<Menu>
             }
         })
         .collect();
-    let head = format!("Ways of making {good}. A works keeps its way all its life: one turned off is built here no more, and those standing go on until they close.");
+    let head = format!("Ways of making {good}. Turning off a method stops new firms using it. Existing firms keep it until they close.");
     Some(Menu { title, done: k.by_hand.clone(), items, head, ways })
 }
 
@@ -1231,6 +1555,7 @@ fn menus(
     mut flow: ResMut<Flow>,
     chart: Query<&Interaction, (Changed<Interaction>, With<FlowChart>)>,
     chips: Query<(&Interaction, &HandChip), Changed<Interaction>>,
+    swatches: Query<(&Interaction, &Swatch), Changed<Interaction>>,
     mut sb: ResMut<Sandbox>,
     tl: Res<Timeline>,
     data: Res<Data>,
@@ -1244,6 +1569,24 @@ fn menus(
         return;
     }
     let Some(pl) = flow.plan.clone() else { return };
+    // A swatch, or its ribbon, opens the group. The name links to the card.
+    if let Some(name) = flow.point.as_deref().and_then(|p| p.strip_prefix("group:")).map(|s| s.trim().to_lowercase()) {
+        flow.point = None;
+        flow.menu = None;
+        flow.opened = pl.making.key.groups.iter().position(|g| g.name == name || g.label.to_lowercase() == name);
+        return;
+    }
+    let on_chart = chart.iter().any(|i| *i == Interaction::Pressed);
+    let swatch = swatches.iter().find(|(i, _)| **i == Interaction::Pressed).map(|(_, s)| s.0);
+    let ribbon = match flow.hit {
+        Some(Hit::Ribbon(k)) if on_chart => pl.routes[k].group,
+        _ => None,
+    };
+    if let Some(gr) = swatch.or(ribbon) {
+        flow.opened = (flow.opened != Some(gr)).then_some(gr);
+        flow.menu = None;
+        return;
+    }
     // a script's menu
     if let Some(name) = flow.point.as_deref().and_then(|p| p.strip_prefix("menu:")).map(str::to_string) {
         flow.point = None;
@@ -1256,7 +1599,7 @@ fn menus(
         }
         return;
     }
-    if chart.iter().any(|i| *i == Interaction::Pressed) {
+    if on_chart {
         let key = flow.hit.and_then(|h| menu_key(&pl, h));
         flow.menu = if key == flow.menu { None } else { key };
     }
@@ -1363,7 +1706,7 @@ mod tests {
     }
 
     fn ribbon(from: usize, to: usize, good: usize, value: f64) -> Ribbon {
-        Ribbon { from, to, good, qty: value, value, back: false, said: vec!["a ribbon".into()] }
+        Ribbon { from, to, good, qty: value, value, back: false, carry: 0.0, said: vec!["a ribbon".into()] }
     }
 
     /// A small town: farms and a pit, a mill and a smithy, households and the outside.
@@ -1400,6 +1743,11 @@ mod tests {
             goods: vec![GoodFlow::default()],
             good_label: ["Grain", "Coal", "Iron", "Wool", "Cloth", "Tools", "Glass"].iter().map(|s| s.to_string()).collect(),
             good_colour: ["#d6b85a", "#2e2b28", "#5b6670", "#e8e1cf", "#a8476b", "#6e5b45", "#9fd0c8"].iter().map(|s| s.to_string()).collect(),
+            key: {
+                let names: Vec<_> = ["grain", "coal", "iron", "wool", "cloth", "tools", "glass"].into_iter().map(str::to_string).collect();
+                let c = isostate_core::tree::game_content_at(isostate_core::tree::GAME_STAGE);
+                GoodsKey::over(&names, &names, &c.goods_sections, &c.goods_groups)
+            },
             hands: 670.0,
             said: String::new(),
             hand: Vec::new(),
@@ -1409,7 +1757,7 @@ mod tests {
     #[test]
     fn a_plan_stacks_boxes_apart_and_each_boxs_ribbons_side_by_side_within_it() {
         let m = making();
-        let p = plan(&m, 900.0, 500.0);
+        let p = plan(&m, 900.0, 500.0, None);
         // every box inside the chart, none over another in its column, room for its name above
         for (i, b) in p.boxes.iter().enumerate() {
             assert!(b.x >= 0.0 && b.x + b.w <= p.w + 0.01 && b.y >= LABEL && b.y + b.h <= p.h + 0.01, "{}: {b:?}", m.nodes[i].label);
@@ -1423,8 +1771,8 @@ mod tests {
         }
         // a box's ribbons out lie within its right side, and its ribbons in within its left
         for (i, b) in p.boxes.iter().enumerate() {
-            let outs: Vec<&Band> = p.bands.iter().filter(|x| m.ribbons[x.ribbon].from == i).collect();
-            let ins: Vec<&Band> = p.bands.iter().filter(|x| m.ribbons[x.ribbon].to == i).collect();
+            let outs: Vec<&Band> = p.bands.iter().filter(|x| p.routes[x.ribbon].from == i).collect();
+            let ins: Vec<&Band> = p.bands.iter().filter(|x| p.routes[x.ribbon].to == i).collect();
             for x in &outs {
                 assert!(x.y0 >= b.y - 1e-3 && x.y0 + x.t <= b.y + b.h + 1e-3 && (x.x0 - (b.x + b.w)).abs() < 1e-3);
             }
@@ -1444,7 +1792,7 @@ mod tests {
     #[test]
     fn the_pointer_finds_a_box_a_ribbon_and_a_faint_kind_and_a_script_names_them() {
         let m = making();
-        let p = plan(&m, 900.0, 500.0);
+        let p = plan(&m, 900.0, 500.0, None);
         for i in 0..m.nodes.len() {
             let b = &p.boxes[i];
             assert_eq!(hit(&p, Vec2::new(b.x + 0.5 * b.w, b.centre())), Some(Hit::Box(i)));
@@ -1460,7 +1808,8 @@ mod tests {
                 other => panic!("ribbon {} found {other:?}", b.ribbon),
             }
         }
-        assert_eq!(find(&p, "grain>house"), Some(Hit::Ribbon(1)));
+        let Some(Hit::Ribbon(k)) = find(&p, "grain>house") else { panic!("no grain for the households") };
+        assert_eq!(p.routes[k].ribbons, [1]);
         assert_eq!(find(&p, "glass"), Some(Hit::Faint(0)));
         assert_eq!(find(&p, "nothing of the kind"), None);
         assert_eq!(hit(&p, Vec2::new(p.w - 1.0, 1.0)), None);
@@ -1513,7 +1862,7 @@ mod tests {
         assert_eq!(menu.items[2].edit, Ok(Edit::CloseKind { town: 0, good: "cloth".into() }));
         // each way: in use or known, turned off; found nowhere, found here (the Idea tool's edit)
         assert_eq!(menu.ways.len(), 3);
-        assert!(menu.ways[1].0.contains("in use, 2 works"), "{:?}", menu.ways[1]);
+        assert!(menu.ways[1].0.contains("in use, 2 firms"), "{:?}", menu.ways[1]);
         assert_eq!(menu.ways[1].1.as_ref().map(|i| i.edit.clone()), Some(Ok(Edit::Forbid { town: 0, method: "powered_mill".into() })));
         let find = menu.ways[2].1.as_ref().unwrap();
         assert_eq!((find.label.as_str(), find.tool), ("Discover power loom shed here", Tool::Idea));
@@ -1524,8 +1873,8 @@ mod tests {
         let menu = menu_for(&off, 4, false, 100).unwrap();
         assert_eq!(menu.ways[1].1.as_ref().map(|i| i.edit.clone()), Some(Ok(Edit::Allow { town: 0, method: "powered_mill".into() })));
         assert!(marked(&off, 4) && !marked(&m, 4));
-        let p = plan(&off, 900.0, 500.0);
-        assert_ne!(paint(&p, None).2, paint(&plan(&m, 900.0, 500.0), None).2, "the mark is painted");
+        let p = plan(&off, 900.0, 500.0, None);
+        assert_ne!(paint(&p, None).2, paint(&plan(&m, 900.0, 500.0, None), None).2, "the mark is painted");
         // a faint kind none would pay for: Build one here says why, in the core's words, when pressed
         let faint = menu_for(&m, 6, true, 100).unwrap();
         assert_eq!(faint.items.len(), 1);
@@ -1533,7 +1882,7 @@ mod tests {
         let why = faint.items[0].edit.clone().unwrap_err();
         assert!(why.starts_with("None would pay: the best, glass cone") && why.ends_with("nothing was built."), "{why}");
         // only a kind of works has a menu
-        let pl = plan(&m, 900.0, 500.0);
+        let pl = plan(&m, 900.0, 500.0, None);
         assert_eq!(menu_key(&pl, Hit::Box(3)), Some((4, false)));
         assert_eq!(menu_key(&pl, Hit::Box(1)), None, "the land has none");
         assert_eq!(menu_key(&pl, Hit::Faint(0)), Some((6, true)));
@@ -1542,13 +1891,241 @@ mod tests {
     #[test]
     fn a_painting_lights_what_is_pointed_at_and_a_pale_good_is_darkened() {
         let m = making();
-        let p = plan(&m, 600.0, 400.0);
+        let p = plan(&m, 600.0, 400.0, None);
         let (w, h, plain) = paint(&p, None);
         assert_eq!((w, h, plain.len()), (600, 400, 600 * 400 * 4));
         let (_, _, lit) = paint(&p, Some(Hit::Box(3)));
         assert_ne!(plain, lit);
         // wool's pale colour is made darker, grain's is kept
-        assert!(good_colour("#e8e1cf")[0] < 232.0);
-        assert_eq!(good_colour("#d6b85a"), [214.0, 184.0, 90.0]);
+        assert!(on_paper([232.0, 225.0, 207.0])[0] < 232.0);
+        assert_eq!(on_paper([214.0, 184.0, 90.0]), [214.0, 184.0, 90.0]);
+    }
+
+    #[test]
+    fn opening_a_group_separates_its_goods_but_never_changes_a_box() {
+        let mut m = making();
+        m.ribbons[5].carry = 1.25;
+        m.ribbons.push(ribbon(0, 5, 4, 8.0));
+        m.nodes[0].value_out += 8.0;
+        m.nodes[5].value_in += 8.0;
+        let gr = m.key.group_of[3];
+        let pl = plan(&m, 900.0, 500.0, None);
+        let Some(Hit::Ribbon(i)) = find(&pl, "wool>households") else { panic!("no wool and cloth") };
+        let together = &pl.routes[i];
+        assert_eq!((together.value, together.ribbons.len()), (18.0, 2));
+        let words = together.words(&m).join(" ");
+        assert!(words.find("Wool  £10").unwrap() < words.find("Cloth  £8").unwrap());
+        assert!(words.contains("Transport  £1.25"));
+        let apart = plan(&m, pl.w, pl.h, Some(gr));
+        assert_eq!(apart.boxes, pl.boxes);
+        assert_eq!(apart.budget.count, pl.budget.count + 1);
+        assert_ne!(colour(&m.key, gr, Some(3)), colour(&m.key, gr, Some(4)));
+        assert_ne!(paint(&pl, None).2, paint(&apart, None).2);
+    }
+
+    #[test]
+    fn the_small_flows_share_a_thread_for_each_pair_or_are_counted_but_not_painted() {
+        let route = |to, value| Route { from: 0, to, group: Some(0), value, ..default() };
+        let (routes, b) = budget(vec![route(1, 100.0), route(2, 0.3), route(2, 0.35), route(3, 0.15)], 1.0, None);
+        assert_eq!((routes.len(), b.drawn, b.count), (2, 1, 4));
+        assert_eq!((routes[1].group, routes[1].to), (None, 2));
+        assert!((b.thin - 0.65).abs() < 1e-8 && (b.dropped - 0.15).abs() < 1e-8);
+        assert!((b.total - b.coloured - b.thin - b.dropped).abs() < 1e-8);
+    }
+
+    /// The even-numbered goods have local makers. Most have a second source
+    /// outside the town. Each firm uses earlier goods, and a few also supply
+    /// a by-product. Rank the firms by output and give them their real boxes
+    /// before pooling each good. Include enough small trades to test both cuts.
+    fn large_town() -> Making {
+        use isostate_core::making::{WorksBox, works_boxes};
+        let fixture = include_str!("../tests/fixtures/goods300.toml");
+        let (key, _) = goods_list::fixture_key(fixture).unwrap();
+        let data: toml::Value = toml::from_str(fixture).unwrap();
+        let labels: Vec<_> = data["good"].as_array().unwrap().iter().map(|g| g["label"].as_str().unwrap().to_string()).collect();
+        let n = labels.len();
+        let mut seed = 7u64;
+        let mut draw = |range: usize| {
+            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1);
+            (seed >> 32) as usize % range
+        };
+        let mut firms: Vec<_> = (0..n).step_by(2).map(|g| (g, (10 + draw(100)) as f64)).collect();
+        firms.sort_by(|a, b| b.1.total_cmp(&a.1));
+        let mut nodes = vec![
+            node(Kind::FromTowns, "From other towns", 0, 0.0, 0.0, 0.0),
+            node(Kind::Households, "Households", 4, 32000.0, 0.0, 0.0),
+            node(Kind::ToTowns, "To other towns", 4, 0.0, 0.0, 0.0),
+        ];
+        let boxes = works_boxes(&firms, &key);
+        let mut supplies = vec![vec![0]; n];
+        let mut buyers = vec![vec![1, 2]; n];
+        for (&(g, v), &b) in firms.iter().zip(&boxes) {
+            let (kind, name) = match b {
+                WorksBox::Own => (Kind::Works, labels[g].clone()),
+                WorksBox::Section(s) => (Kind::OtherWorks, format!("{}, {} kinds", key.sections[s].label, boxes.iter().filter(|&&other| b == other).count())),
+                WorksBox::Other => (Kind::OtherWorks, "Other works".to_string()),
+            };
+            let i = nodes.iter().position(|node| node.label == name).unwrap_or_else(|| {
+                nodes.push(node(kind, &name, 1 + (g * 3 / n), 0.0, 0.0, 0.0));
+                nodes.len() - 1
+            });
+            nodes[i].hands += v;
+            supplies[g].push(i);
+            if g % 14 == 0 && g + 1 < n {
+                supplies[g + 1].push(i);
+            }
+            for _ in 0..10 {
+                if g > 0 {
+                    buyers[draw(g)].push(i);
+                }
+            }
+        }
+        let mut ribbons = Vec::new();
+        for g in 0..n {
+            buyers[g].sort_unstable();
+            buyers[g].dedup();
+            for &from in &supplies[g] {
+                for &to in &buyers[g] {
+                    let v = 100_000.0 / (1.0 + draw(100) as f64).powf(1.75);
+                    nodes[from].value_out += v;
+                    nodes[to].value_in += v;
+                    let mut r = ribbon(from, to, g, v);
+                    r.back = from != to && nodes[from].col >= nodes[to].col;
+                    ribbons.push(r);
+                }
+            }
+        }
+        Making { name: "Made-up goods".into(), year: 2049, nodes, ribbons, good_label: labels, cols: 5, key, ..default() }
+    }
+
+    fn check_captions(p: &Plan) {
+        let labels = captions(p);
+        for (i, a) in labels.iter().enumerate() {
+            assert!(a.x >= 0.0 && a.x + a.width <= p.w && a.y >= 0.0 && a.y + LABEL <= p.h, "{}", a.text);
+            for b in labels.iter().take(i) {
+                assert!((a.y - b.y).abs() >= LABEL || a.x + a.width <= b.x || b.x + b.width <= a.x, "{} and {}", a.text, b.text);
+            }
+        }
+    }
+
+    fn check_large(m: &Making, width: f32, height: f32) -> Plan {
+        assert!((1_700..2_500).contains(&m.ribbons.len()), "{} ribbons", m.ribbons.len());
+        let layout = KeyLayout::new(m, width, None);
+        assert!(layout.compact);
+        let mut named = Vec::new();
+        for line in &layout.lines {
+            let w = line.iter().map(|part| part.width).sum::<f32>() + KEY_GAP * line.len().saturating_sub(1) as f32;
+            assert!(w <= width, "{w} > {width}");
+            named.extend(line.iter().flat_map(|part| part.groups.iter().copied()));
+        }
+        assert_eq!(named, (0..m.key.groups.len()).collect::<Vec<_>>());
+        let p = plan(m, width, height - layout.height(), None);
+        check_captions(&p);
+        let total: f64 = m.ribbons.iter().filter(|r| r.from != r.to).map(|r| r.value).sum();
+        let drawn: f64 = p.routes.iter().filter(|r| r.group.is_some()).map(|r| r.value).sum();
+        let thin: f64 = p.routes.iter().filter(|r| r.group.is_none()).map(|r| r.value).sum();
+        assert_eq!(p.bands.len(), p.routes.len());
+        assert!(p.budget.drawn <= MOST_FLOWS && p.budget.drawn < p.budget.count);
+        assert!(p.budget.thin > 0.0 && p.budget.dropped > 0.0);
+        assert!((total - drawn - thin - p.budget.dropped).abs() < 1e-8 * total);
+        for (i, b) in p.boxes.iter().enumerate() {
+            assert!(b.y >= LABEL && b.y + b.h <= p.h);
+            for (j, o) in p.boxes.iter().enumerate().take(i) {
+                if m.nodes[i].col == m.nodes[j].col {
+                    assert!(b.y + b.h + LABEL <= o.y || o.y + o.h + LABEL <= b.y);
+                }
+            }
+        }
+        p
+    }
+
+    #[test]
+    fn three_hundred_goods_fit_and_every_flow_is_counted() {
+        let m = large_town();
+        for window in [Vec2::new(1280.0, 720.0), Vec2::new(1600.0, 1000.0)] {
+            let size = chart_size(window);
+            let p = check_large(&m, size.x, size.y);
+            let (w, h, rgba) = paint(&p, None);
+            assert_eq!(rgba.len(), w * h * 4);
+        }
+    }
+
+    /// ISOSTATE_MAKING_SHOTS points at the private directory for this check.
+    #[test]
+    #[ignore]
+    fn paint_the_made_up_town() {
+        let m = large_town();
+        let size = chart_size(Vec2::new(1600.0, 1000.0));
+        let p = check_large(&m, size.x, size.y);
+        let t = Instant::now();
+        for _ in 0..10 {
+            std::hint::black_box(plan(&m, p.w, p.h, None));
+        }
+        let layout = t.elapsed().as_secs_f64() * 100.0;
+        let t = Instant::now();
+        let (w, h, px) = paint(&p, None);
+        for _ in 1..10 {
+            std::hint::black_box(paint(&p, None));
+        }
+        let ms = t.elapsed().as_secs_f64() * 100.0;
+        println!("{} goods, {} boxes, {} ribbons ({} outside own use), {} groups, {:?}, plan {layout:.3} ms, paint {ms:.3} ms",
+            m.good_label.len(), m.nodes.len(), m.ribbons.len(), m.ribbons.iter().filter(|r| r.from != r.to).count(), m.key.groups.len(), p.budget);
+        if let Some(dir) = std::env::var_os("ISOSTATE_MAKING_SHOTS") {
+            let path = std::path::PathBuf::from(dir);
+            image(w, h, px).try_into_dynamic().unwrap().save(path.join("made-up-flows.png")).unwrap();
+            // The UI adds text and the key to this layer. Keep their geometry
+            // beside it for looking at the layout without starting a game.
+            let labels: Vec<_> = captions(&p).into_iter().map(|l| (l.x, l.y, l.width, l.right, l.text)).collect();
+            let key = KeyLayout::new(&m, p.w, None);
+            let mut rows = Vec::new();
+            for line in key.lines {
+                let mut row = Vec::new();
+                for part in line {
+                    let s = part.section;
+                    let groups: Vec<_> = part.groups.iter().map(|&g| (&m.key.groups[g].label, colour(&m.key, g, None))).collect();
+                    row.push((&m.key.sections[s].label, &m.key.sections[s].hue, part.width, groups));
+                }
+                rows.push(row);
+            }
+            let plate = serde_json::json!({ "title": m.name, "labels": labels, "key": rows, "foot": p.budget.foot() });
+            std::fs::write(path.join("made-up-layout.json"), plate.to_string()).unwrap();
+        }
+    }
+
+    /// The ordinary chart at the three window sizes, including the case
+    /// where the last firms' labels approach the sinks from the other side.
+    #[test]
+    #[ignore]
+    fn measure_the_towns_in_1900() {
+        use isostate_core::{making::town_making, params::Rules, save::Game};
+        let mut game = Game::under_to(Rules::Game, 7, 6, 0, 2050).unwrap();
+        while game.sim.year < 1901 {
+            if game.month().unwrap() {
+                game.turn();
+            }
+        }
+        let st = &game.sim.st;
+        for t in (0..st.town_name.len()).filter(|&t| st.town_active[t]) {
+            let m = town_making(&game.sim, t).unwrap();
+            for window in [Vec2::new(1280.0, 720.0), Vec2::new(1600.0, 1000.0), Vec2::new(1920.0, 1080.0)] {
+                let size = chart_size(window);
+                let key = KeyLayout::new(&m, size.x, None);
+                let h = size.y - key.height();
+                let start = Instant::now();
+                let p = plan(&m, size.x, h, None);
+                let layout = start.elapsed().as_secs_f64() * 1e3;
+                check_captions(&p);
+                if window.x == 1600.0 {
+                    let start = Instant::now();
+                    for _ in 0..5 {
+                        std::hint::black_box(paint(&p, None));
+                    }
+                    let ms = start.elapsed().as_secs_f64() * 200.0;
+                    let original = m.ribbons.iter().filter(|r| r.from != r.to).count();
+                    let other = m.nodes.iter().any(|n| n.label == "Other works");
+                    println!("{} {original} original, Other works {other}, {:?}, plan {layout:.3} ms, paint {ms:.3} ms", m.name, p.budget);
+                }
+            }
+        }
     }
 }

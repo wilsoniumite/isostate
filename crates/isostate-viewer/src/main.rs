@@ -34,6 +34,7 @@ mod fences;
 mod fields;
 mod frames;
 mod game;
+mod goods_card;
 mod goods_list;
 mod ground;
 mod hand_tab;
@@ -258,6 +259,8 @@ struct ShotSpec {
     dist: Option<f32>,
     /// phase of the year for this shot, overriding --season
     season: Option<f32>,
+    /// the good or goods group whose card is shown on the right
+    card: Option<String>,
     /// which side panel to show: Some(None) closes it
     tab: Option<Option<ui::Tab>>,
     /// the map overlay for this shot, as `overlay::parse` reads it
@@ -384,7 +387,8 @@ Pictures and checks with no window:
                        --overlay, and island
                        or open:GOOD or open:GROUP (a goods group, by its name or label)
                        for what the Markets panel shows (island:months and
-                       open:GOOD:months for its charts month by month)
+                       open:GOOD:months for its charts month by month),
+                       card:GROUP or card:GOOD for its card on the right
   --shot PATH          a picture of the opening view
   --wait S             the longest a picture waits for the renderer's shaders (45; 120 with --shots)
   --frames N           frames to let a picture settle (40)
@@ -793,7 +797,7 @@ fn parse(v: &[String]) -> Result<Args, String> {
                 let words: Vec<&String> = p.iter().skip(7).filter(|s| !s.is_empty() && s.parse::<f32>().is_err()).collect();
                 // a word that is none of these is refused, and not read as no panel: a mistyped map
                 // view would otherwise be taken of the plain map
-                let known = |s: &str| overlay::is_word(s) || ui::markets_word(s) || ui::Tab::parse(s).is_some() || s.eq_ignore_ascii_case("none");
+                let known = |s: &str| s.starts_with("card:") || overlay::is_word(s) || ui::markets_word(s) || ui::Tab::parse(s).is_some() || s.eq_ignore_ascii_case("none");
                 if let Some(w) = words.iter().find(|s| !known(s)) {
                     return Err(format!("{opt}: {w} is not a word a view takes: use a panel (family, holdings, markets, news, hand, rules, families or none), a map view as for --overlay, or island or open:GOOD for the Markets panel"));
                 }
@@ -805,7 +809,8 @@ fn parse(v: &[String]) -> Result<Args, String> {
                     pitch: num(5)?.unwrap_or(shots::PLAY_PITCH),
                     dist: num(6)?,
                     season: p.iter().skip(7).find_map(|s| s.parse::<f32>().ok()),
-                    tab: words.iter().find(|s| !overlay::is_word(s) && !ui::markets_word(s)).map(|s| ui::Tab::parse(s)),
+                    card: words.iter().find_map(|s| s.strip_prefix("card:").map(str::to_owned)),
+                    tab: words.iter().find(|s| !s.starts_with("card:") && !overlay::is_word(s) && !ui::markets_word(s)).map(|s| ui::Tab::parse(s)),
                     overlay: words.iter().find(|s| overlay::is_word(s)).map(|s| s.to_string()),
                     markets: words.iter().find(|s| ui::markets_word(s)).map(|s| s.to_string()),
                 });
@@ -1612,7 +1617,7 @@ fn main() {
     let mut app = App::new();
     let mut views = args.views.clone();
     if let Some(path) = args.shot.clone() {
-        views.insert(0, ShotSpec { path, year: args.year, look: args.at, yaw: args.yaw, pitch: args.pitch, dist: args.dist, season: None, tab: None, overlay: None, markets: None });
+        views.insert(0, ShotSpec { path, year: args.year, look: args.at, yaw: args.yaw, pitch: args.pitch, dist: args.dist, season: None, card: None, tab: None, overlay: None, markets: None });
     }
     // a picture (or a class map) whose directory is not there would be made and then not written
     for v in &views {
@@ -1742,6 +1747,7 @@ fn main() {
         .add_plugins(firm_card::plugin)
         .add_plugins(town_ideas::plugin)
         .add_plugins(town_flow::plugin)
+        .add_plugins(goods_card::plugin)
         .add_plugins(ideas_plate::plugin)
         .add_plugins(rulebook::plugin)
         .add_plugins(take_back::plugin)
@@ -3500,6 +3506,7 @@ fn toast_clicks(mut q: Query<(&Interaction, &ToastPlace, &mut BackgroundColor), 
 fn take_shot(
     mut commands: Commands,
     plan: Option<ResMut<ShotPlan>>,
+    card: Res<goods_card::Ready>,
     mut exit: MessageWriter<AppExit>,
     mut tl: ResMut<Timeline>,
     mut o: ResMut<Orbit>,
@@ -3551,6 +3558,17 @@ fn take_shot(
     if let Some(w) = v.markets.as_deref() {
         ui.show_markets(w, r);
     }
+    if let Some(name) = &v.card {
+        if let Some(set) = goods_card::lookup(&r.goods, name) {
+            ui.card.open(set);
+        } else {
+            eprintln!("{}: no good or group called {name}", v.path);
+            exit.write(AppExit::error());
+            return;
+        }
+    } else if ui.card.is_open() {
+        ui.card = default();
+    }
     let season = v.season.or(plan.default_season);
     if sm.forced != season {
         sm.forced = season;
@@ -3578,6 +3596,9 @@ fn take_shot(
     }
     // what a picture needs: first its year's scenery on screen
     if !scenery_ready(&tl, &data) {
+        return;
+    }
+    if v.card.is_some() && !card.showing(&ui.card, &r.goods, tl.t.floor() as usize) {
         return;
     }
     // then every shader it is drawn with: a pipeline still being put together means

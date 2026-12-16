@@ -40,6 +40,51 @@ fn method(C: &Content, name: &str) -> usize {
 }
 
 #[test]
+fn capital_orders_grow_by_permanent_id_up_to_the_founding_limit() {
+    let mut P = port(7, 0, 1750);
+    P.F_max = 65;
+    P.land.enabled = false;
+    let C = default_content();
+    let mut rngs = rng::make_rngs(P.seed);
+    let island = world::generate_world(&mut rngs.world, P.W, P.H, P.n_towns, 0.58);
+    let (mut st, _, _) = sim::init_before_firms(&P, &C, island, &mut rngs);
+    assert_eq!(st.f_order, Mat::zeros(0, C.G));
+    assert_eq!(st.f_order.data.capacity(), 0);
+    let m = method(&C, "smithy");
+    let cell = st.town_node[0];
+    let mut open = |st: &mut State, K| {
+        firms::create_firm(st, &C, &P, &mut rngs.firms, 0, m, cell, K, 0.0, state::Reason::default(), 1750, 0.0, Some("Smith".into()), None)
+    };
+    assert_eq!(open(&mut st, 1.0), Some(0));
+    assert_eq!(st.f_order.row(0), C.m_cap.row(m));
+    assert!(st.f_order.data.capacity() < P.F_max * C.G);
+    firms::close_firm(&mut st, &C, &P, 0, 1750);
+    assert!(st.f_order.row(0).iter().all(|&x| x == 0.0));
+    assert_eq!(open(&mut st, 2.0), Some(1));
+
+    // A copy can grow independently. The same calls on a state with all the
+    // old rows already allocated must write exactly the same orders.
+    let mut copy = st.clone();
+    let mut full = st.clone();
+    full.f_order.data.resize(P.F_max * C.G, 0.0);
+    full.f_order.rows = P.F_max;
+    for f in 2..P.F_max {
+        for s in [&mut copy, &mut full] {
+            assert_eq!(firms::table_full(s), None);
+            assert_eq!(open(s, f as f64 + 1.0), Some(f));
+        }
+        assert_eq!(copy.f_order.rows, f + 1);
+        assert_eq!(copy.f_order.data, full.f_order.data[..(f + 1) * C.G]);
+    }
+    assert_eq!(st.f_order.rows, 2);
+    assert_eq!(st.f_order.row(1), copy.f_order.row(1));
+    assert_eq!(firms::table_full(&copy), Some(1750));
+    assert_eq!(open(&mut copy, 1.0), None);
+    assert_eq!(copy.F_count, P.F_max);
+    assert_eq!(copy.f_order, full.f_order);
+}
+
+#[test]
 fn on_in_the_game_and_nothing_kept_when_off() {
     // (until 3 December 2026 this was the port's run, under which it was off)
     assert!(default_params().works.enabled, "the game has a life cycle");

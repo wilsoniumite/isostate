@@ -31,7 +31,7 @@ lines = [
   { entry = "method.potbank", says = "plant: ceramics and glass (life 25 years, least 7.302e5 of the row's good a year, estimated)", key = "step 5 (a plant's life and least size)" },
   { entry = "method.potbank", says = "heat at 1200 C", key = "a band on a method and a reach on a fuel; none agreed" },
   { entry = "method.pottery_works", says = "plant: ceramics and glass (life 25 years, least 7.302e5 of the row's good a year, estimated)", key = "step 5 (a plant's life and least size)" },
-  { entry = "method.pottery_works", says = "heat at 1400 C", key = "a band on a method and a reach on a fuel; none agreed" },
+  { entry = "method.pottery_works", says = "heat at 1200 C", key = "a band on a method and a reach on a fuel; none agreed" },
   { entry = "method.gasworks", says = "another output: el:C 24.6913 split off by its value at 1750 (0.0399 h a unit)", key = "interface 1's outputs; played with interface 2 (step 5)" },
   { entry = "method.gasworks", says = "another output: cpd:C30H62 1.7043 split off by its value at 1750 (0.5780 h a unit)", key = "interface 1's outputs; played with interface 2 (step 5)" },
   { entry = "method.gasworks", says = "another output: el:H 0.2942 split off by its value at 1750 (1.2937 h a unit)", key = "interface 1's outputs; played with interface 2 (step 5)" },
