@@ -119,29 +119,8 @@ pub fn init_before_firms(P: &Params, C: &Content, world: World, rng: &mut Rngs) 
 
     // firms
     st.F_count = 0;
-    st.f_alive = vec![false; Fm];
-    st.f_method = vec![0; Fm];
-    st.f_cell = vec![0; Fm];
-    st.f_town = vec![0; Fm];
-    st.f_born = vec![0; Fm];
-    st.f_died = vec![0; Fm];
-    st.f_loss_years = vec![0; Fm];
-    st.f_parent = vec![0; Fm];
-    for v in [
-        &mut st.f_K,
-        &mut st.f_order_K,
-        &mut st.f_cash,
-        &mut st.f_rent,
-        &mut st.f_u,
-        &mut st.f_fill,
-        &mut st.f_prod,
-        &mut st.f_profit_acc,
-        &mut st.f_out_acc,
-        &mut st.f_cost_m,
-        &mut st.f_labor,
-    ] {
-        *v = vec![0.0; Fm];
-    }
+    // Always leave a place for the next firm in an open-ended game.
+    firms::size_register(&mut st, Fm.max(1));
     st.f_order = Mat::zeros(0, G); // create_firm adds the rows as the works open
     works::init(&mut st, C, P); // works: its two tables (empty while it is off)
 

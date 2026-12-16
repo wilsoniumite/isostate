@@ -825,10 +825,9 @@ pub fn default_params() -> Params {
         n_towns: 6,
         pop0: 135_000,
         T_max: 48,
-        // longrun (docs/rules/longrun.md, "The works' table"): room for three
-        // centuries of works. A place is never given to a second works, so the
-        // table only fills; the months run over the places taken, not the room.
-        F_max: 500_000,
+        // Grow the register with the economy. A positive F_max can still
+        // reproduce a run with a fixed limit on the number of firms founded.
+        F_max: 0,
         warmup_years: 10,
         // people
         growth_slope: 0.03,

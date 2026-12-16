@@ -2,7 +2,7 @@
 //!
 //! The port's fields keep their first short names (`use` became `land_use`, a Rust keyword).
 //! Per-town arrays have length `T_max`, per-cell arrays length `N`, per-firm arrays
-//! usually length `F_max`. The table of orders grows with `F_count`.
+//! grow together as permanent IDs are issued. The order table has `F_count` rows.
 //! 2D arrays are `Mat` (row-major). The struct is built by
 //! `sim::init_state`; every module reads and writes it through free functions.
 

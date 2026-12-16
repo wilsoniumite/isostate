@@ -29,6 +29,9 @@ short, the other towns have to hear about it before they can respond.
 * Shops bid for hands according to how much the next shift can make.
   Merchants divide stock by the return from an extra shipment. Both
   use the same local labour and goods markets as other buyers.
+  If several towns offer to supply the same buyer, they share one
+  order. The buyer counts its own production before accepting offers.
+  Goods it declines stay with the seller.
 * Five household budgets in each town choose meals and keep food for
   later. They shape the first firms and the markets of the 1740s.
   What they put away in December 1749 is there in January 1750. Each
@@ -67,9 +70,12 @@ Opening prices, plant sizes, household service values and discovery
 thresholds are first estimates. A large return on a small shop can be
 a bad unit or a missing input. The first meals are almost all grain.
 An inactive market is worth investigating before adding a source of
-demand. Closed firms still occupy places in the register. If a run stops
-opening firms, look at `works_slots_used` and `works_table_full` before
-drawing conclusions about prices.
+demand. A merchant or firm can still spend more than it has.
+
+The register grows as firms open. Closed firms keep their numbers.
+To reproduce a past run with a fixed number of places, give `F_max`
+a positive value. In those runs, look at `works_slots_used` and
+`works_table_full` before drawing conclusions about prices.
 
 ## A quick check while changing a rule
 

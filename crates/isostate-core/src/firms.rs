@@ -356,8 +356,45 @@ pub fn table_full_message(year: i64, places: usize) -> String {
     )
 }
 
-/// The order table costs a row of every good per works. Keep the founding
-/// limit in f_alive as before, but pay for these rows as their ids are issued.
+/// Extend the columns indexed by permanent firm number together. A closed
+/// firm's records remain available for the history of the town and its owners.
+/// Optional tables open separately, some only after the warm-up.
+pub(crate) fn size_register(st: &mut State, n: usize) {
+    st.f_alive.resize(n, false);
+    for v in [&mut st.f_method, &mut st.f_cell, &mut st.f_town] {
+        v.resize(n, 0);
+    }
+    for v in [&mut st.f_born, &mut st.f_died, &mut st.f_loss_years, &mut st.f_parent] {
+        v.resize(n, 0);
+    }
+    for v in [
+        &mut st.f_K, &mut st.f_order_K, &mut st.f_cash, &mut st.f_rent,
+        &mut st.f_u, &mut st.f_fill, &mut st.f_prod, &mut st.f_profit_acc,
+        &mut st.f_out_acc, &mut st.f_cost_m, &mut st.f_labor,
+    ] {
+        v.resize(n, 0.);
+    }
+    if !st.f_owner.is_empty() {
+        st.f_owner.resize(n, -1);
+        st.f_paid.resize(n, 0.);
+    }
+    if !st.works_lease.is_empty() {
+        st.works_lease.resize(n, 0.);
+    }
+    if !st.works_hands.is_empty() {
+        st.works_hands.resize(n, 1.);
+    }
+    if !st.works_floor.is_empty() {
+        st.works_floor.resize(n, false);
+    }
+    if !st.bm.f_month.is_empty() {
+        st.bm.f_month.resize(n, 0);
+        st.bm.f_held.resize(n, 0);
+    }
+}
+
+/// The order table costs a row of every good per works. Only pay for
+/// these rows as their ids are issued.
 /// Reserve a quarter more rows at a time, capped at the limit. Only the rows
 /// already issued enter the matrix, so a clone copies no unused reserve.
 fn fit_orders(st: &mut State) {
@@ -398,6 +435,11 @@ pub fn create_firm(
         return None;
     }
     st.F_count += 1;
+    // The family, sandbox and private investors check for room before
+    // drawing funds. Make space before any of them sees a full register.
+    if P.F_max == 0 && st.F_count == st.f_alive.len() {
+        size_register(st, st.F_count * 2);
+    }
     fit_orders(st);
     st.f_alive[fid] = true;
     st.f_method[fid] = m;

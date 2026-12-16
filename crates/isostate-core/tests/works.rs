@@ -556,6 +556,34 @@ fn plant_parts_at_landfall_leave_open_orders_for_the_parts_still_due() {
 }
 
 #[test]
+fn closed_firms_keep_their_ids_when_the_register_grows() {
+    let mut P = port(7, 0, 1750);
+    P.F_max = 0;
+    P.land.enabled = false;
+    let C = default_content();
+    let mut rngs = rng::make_rngs(P.seed);
+    let world = world::generate_world(&mut rngs.world, P.W, P.H, P.n_towns, 0.58);
+    let (mut st, _, _) = sim::init_before_firms(&P, &C, world, &mut rngs);
+    let m = method(&C, "smithy");
+    let cell = st.town_node[0];
+    for f in 0..129 {
+        assert!(st.f_alive.len() > f);
+        let id = firms::create_firm(&mut st, &C, &P, &mut rngs.firms, 0, m, cell, 1., 0.,
+            state::Reason::default(), 1750, 0., Some("Smith".into()), None);
+        assert_eq!(id, Some(f));
+        if f == 0 {
+            firms::close_firm(&mut st, &C, &P, f, 1750);
+        }
+        assert!(firms::table_full(&st).is_none());
+    }
+    assert_eq!(st.F_count, 129);
+    assert!(!st.f_alive[0]);
+    assert_eq!(st.f_died[0], 1750);
+    assert_eq!(st.f_order.row(128), C.m_cap.row(m));
+    assert!(st.f_order.row(0).iter().all(|&q| q == 0.));
+}
+
+#[test]
 fn capital_orders_grow_by_permanent_id_up_to_the_founding_limit() {
     let mut P = port(7, 0, 1750);
     P.F_max = 65;

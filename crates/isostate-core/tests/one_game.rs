@@ -28,6 +28,14 @@ fn both_starts_use_the_same_world_and_replay_next_month() -> Result<(), String> 
         assert!(last > 0.);
         for _ in 0..14 {
             game.month()?;
+            let st = &game.sim.st;
+            let n = st.f_alive.len();
+            assert!(n > st.F_count);
+            assert_eq!(st.f_owner.len(), n);
+            assert_eq!(st.f_paid.len(), n);
+            assert_eq!(st.works_lease.len(), n);
+            assert_eq!(st.bm.f_month.len(), n);
+            assert_eq!(st.bm.f_held.len(), n);
             let m = &game.sim.st.engel.meals.month;
             assert!((m.opening - last).abs() < 1e-8);
             let used = m.eaten.iter().sum::<f64>() + m.prepared + m.lost + m.closing;
