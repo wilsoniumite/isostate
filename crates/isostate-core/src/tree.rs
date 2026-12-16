@@ -288,10 +288,9 @@ struct OverMethod {
     /// keep the old one (`Content::m_ground`, `m_ground_history`).
     ground: Option<f64>,
     ground_history: Option<f64>,
-    /// Where the works must stand. Read from stage 2; kept so that a stage 1
-    /// method may already say it.
-    #[allow(dead_code)]
+    /// A site declaration is descriptive until a world requires it.
     site: Option<toml::Value>,
+    require_site: Option<bool>,
     stage: Option<u32>,
 }
 
@@ -339,6 +338,10 @@ fn raw_of(C: &Content) -> RawContent {
             medicine: C.tech_medicine.get(t).copied().filter(|m| m.iter().any(|&v| v != 0.0)),
             ground: m.and_then(|m| C.m_ground.get(m)).copied().filter(|&v| v != 0.0),
             ground_history: m.and_then(|m| C.m_ground_history.get(m)).copied().filter(|&v| v != 0.0),
+            site: m.and_then(|m| C.m_water_kw.get(m)).filter(|&&kw| kw > 0.0)
+                .map(|&kw| toml::toml! { field = "power"
+                                          kw = kw }.into()),
+            require_site: m.is_some_and(|m| C.m_water_kw.get(m).is_some_and(|&kw| kw > 0.0)),
         }
     };
     RawContent {
@@ -757,6 +760,8 @@ fn lay_raw(raw: &mut RawContent, over: &Overlay, (lo, hi): (u32, u32), bare: u32
             r.medicine = o.medicine.or(r.medicine);
             r.ground = o.ground.or(r.ground);
             r.ground_history = o.ground_history.or(r.ground_history);
+            r.site = o.site.clone().or(r.site.take());
+            r.require_site = o.require_site.unwrap_or(r.require_site);
             if let Some(v) = &o.headline {
                 r.headline = v.clone();
             }

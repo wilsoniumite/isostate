@@ -967,7 +967,17 @@ pub fn prospect_works(st: &State, C: &Content, P: &Params, t: usize) -> [Prospec
         if share > P.family_max_share || ratio > P.family_max_price_ratio {
             continue;
         }
-        let ev = firms::evaluate_sites(st, C, P, t, m, &cells, K, prices(st), wages(st));
+        let sites;
+        let cells = if C.m_water_kw.get(m).is_some_and(|&kw| kw > 0.0) {
+            sites = cells.iter().copied().filter(|&c| works::water_fits(st, C, c, m, K)).collect::<Vec<_>>();
+            if sites.is_empty() {
+                continue;
+            }
+            &sites
+        } else {
+            &cells
+        };
+        let ev = firms::evaluate_sites(st, C, P, t, m, cells, K, prices(st), wages(st));
         let r = ev.roi.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
         if r > best[g.index()].roi {
             // what found_works would charge: the capacity at capital-goods prices, plus 15 per cent
