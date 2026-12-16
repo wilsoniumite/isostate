@@ -151,6 +151,10 @@ struct Overlay {
     /// The news's shares: the content's own, read with its stage 0 (they say
     /// no stage) and kept as they are by every stage laid over it.
     news: crate::content::RawNews,
+    /// The goods' sections and groups (`goods_groups.rs`): read with stage 0,
+    /// as the news's are, and kept by every stage laid over it.
+    goods_section: Vec<crate::goods_groups::SectionLine>,
+    goods_group: Vec<crate::goods_groups::GroupLine>,
 }
 
 #[derive(Default, Deserialize)]
@@ -407,6 +411,8 @@ fn raw_of(C: &Content) -> RawContent {
         },
         improvement: C.improvement_lines.clone(),
         land_machines: C.land_machines.clone(),
+        goods_section: C.goods_sections.clone(),
+        goods_group: C.goods_groups.clone(),
     }
 }
 
@@ -537,6 +543,8 @@ pub(crate) fn content_of(text: &str) -> Result<Content, String> {
         news: over.news.clone(),
         improvement: over.improvement.clone(),
         land_machines: over.land_machines.clone(),
+        goods_section: over.goods_section.clone(),
+        goods_group: over.goods_group.clone(),
     };
     lay_raw(&mut raw, &over, (0, 0), 0, "content", (false, false, false), &BTreeSet::new(), &BTreeSet::new())?;
     content_from_raw(&raw)
@@ -1367,9 +1375,9 @@ mod tests {
             zero.insert(list.into(), Value::Array(entries.iter().filter(|e| first(e)).map(unstaged).collect()));
             tree.insert(list.into(), Value::Array(entries.iter().filter(|e| !first(e)).cloned().collect()));
         }
-        // the news's shares, the land's lines and its machines' ladder are
-        // stage 0's (they say no stage)
-        for key in ["news", "improvement", "land_machines"] {
+        // the news's shares, the land's lines, its machines' ladder and the
+        // goods' groups are stage 0's (they say no stage)
+        for key in ["news", "improvement", "land_machines", "goods_section", "goods_group"] {
             if let Some(v) = all.get(key) {
                 zero.insert(key.into(), v.clone());
             }

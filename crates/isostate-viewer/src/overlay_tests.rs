@@ -5,7 +5,7 @@ use crate::replay::{Good, Header, Meta, Town};
 /// Ashby (which stands on the first of them), then one that trades at Brill.
 fn strip() -> Replay {
     let town = |name: &str, node: usize| Town { name: name.into(), node, founded: 1700 };
-    let good = |name: &str, label: &str| Good { name: name.into(), label: label.into(), kind: None, weight: None, price: None, begins: None };
+    let good = |name: &str, label: &str| Good { name: name.into(), label: label.into(), weight: None, price: None, begins: None };
     let header = Header {
         meta: Meta { label: String::new(), lite: false, seed: 1, w: 4, h: 1, start_year: 1750, n_years: 1, town_bytes: 0 },
         goods: vec![good("grain", "Grain"), good("coal", "Coal")],
@@ -21,6 +21,8 @@ fn strip() -> Replay {
         crossings: Vec::new(),
         ports: Vec::new(),
         techs: Vec::new(),
+        goods_sections: Vec::new(),
+        goods_groups: Vec::new(),
     };
     Replay {
         header,
@@ -69,6 +71,7 @@ fn strip() -> Replay {
         land: None,
         holds: Default::default(),
         traffic: Default::default(),
+        goods: Default::default(),
     }
 }
 
@@ -347,7 +350,7 @@ fn made_here_shares_a_crop_by_its_ground_and_takes_a_pit_as_it_is() {
     let w = wash_year(&r, 1, Overlay::Made, 1, None);
     assert_eq!(&tint(&w, 1)[..3], &rgb(BLANK));
     assert_eq!(w.legend.title, "Where coal was made in 1751");
-    assert_eq!(said(&r, 1, 3, Overlay::Made, 1, None).unwrap(), "Made here: about 5 of coal in the year, at the pit head.");
+    assert_eq!(said(&r, 1, 3, Overlay::Made, 1, None).unwrap(), "Output: about 5 of coal in the year, at the pit head.");
     // a good of the works goes over each town's own ground, here its middle
     let mut works = strip_years(2);
     works.holds.sectors.clear();

@@ -173,7 +173,7 @@ struct Making {
 fn globe_of(p: &Planet, w: &Worn, file: &Result<PathBuf, String>) -> Globe {
     isostate_globe::progress::say("the game's region");
     let home = isostate_globe::flat::played(p, w).map(|(a, _)| (a.lat.to_degrees(), a.lon.to_degrees()));
-    isostate_globe::progress::say("the globe");
+    isostate_globe::progress::say("the layers");
     let g = Globe::of(p, w, home);
     if let Ok(f) = file
         && let Err(e) = globe::keep(f, &g)
@@ -570,20 +570,20 @@ fn receive(mut commands: Commands, making: Option<ResMut<Making>>, view: Option<
                 making.done = true;
                 let secs = making.began.elapsed().as_secs_f32();
                 view.said = match making.from {
-                    Source::Made => format!("made in {secs:.0} s"),
-                    Source::Hand => format!("the page's planet, laid out in {secs:.1} s"),
-                    Source::Kept => format!("read from where it was kept in {secs:.1} s"),
+                    Source::Made => format!("Created planet in {secs:.0} s"),
+                    Source::Hand => format!("Opened planet in {secs:.1} s"),
+                    Source::Kept => format!("Loaded planet in {secs:.1} s"),
                 };
             }
             Made::Failed(e) => {
-                view.said = format!("the planet could not be made: {e}");
+                view.said = format!("Could not create planet. {e}");
                 making.done = true;
             }
         }
     }
     if !making.done {
         let now = isostate_globe::progress::now();
-        view.said = format!("making the planet: {}, {:.0} s", if now.is_empty() { "starting".into() } else { now }, making.began.elapsed().as_secs_f32());
+        view.said = format!("Creating planet · {} · {:.0} s", if now.is_empty() { "starting".into() } else { now }, making.began.elapsed().as_secs_f32());
     }
 }
 
@@ -1088,7 +1088,7 @@ pub fn pick(view: &mut View, la: f64, lo: f64) {
     let lg = g.land_grid();
     let land = |q: isostate_globe::grid::V3| g.land.get(lg.cell_of(q));
     let area = globeland::chosen_by(&land, g.radius_km, (la, lo));
-    let facts = area.as_ref().map(|a| facts(&g, a)).unwrap_or_else(|| vec!["no region of 240 by 168 km on this planet is half land with some sea".into()]);
+    let facts = area.as_ref().map(|a| facts(&g, a)).unwrap_or_else(|| vec!["a region is 240 by 168 km, at least half land, with some sea".into()]);
     view.region = Some(Region { asked: (la, lo), area, facts });
     view.redo.lines = true;
 }

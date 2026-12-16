@@ -7,9 +7,7 @@
 //!
 //! The chips: "Take back the last edit" in the tray's second row, beside Run
 //! on, with a muted line under the tray's tools saying where the island would
-//! go back to and before what ("Your last edit: Melbourne's people, 19,380 to
-//! 9,690. Taking it back puts the region back to January 1791."; until Lexi 36
-//! it began "The island goes back to", and read as being about the tool in hand); and "Take it
+//! go back to and what progress would be lost, and "Take it
 //! back" on the cards that carry a hand's edit, while that edit is the last:
 //! a town's ideas card after a discovery there (town_ideas.rs) and a rule's
 //! row on the Rules tab after it was set by hand (rulebook.rs). Every one of
@@ -22,8 +20,7 @@
 //! no year turning, no run on) and stops the clock; the order goes once no
 //! month is on its way (`Live::stepping`), since a month asked for before it
 //! would be played on the island taken back. The answer goes up as a toast in
-//! the hand's ink, "Taken back to January 1791: the island stands as it did
-//! before Melbourne's people were halved, and runs on from there without it.",
+//! the hand's ink, "Taken back to January 1791, before Melbourne's people were halved. Clock paused.",
 //! and a refusal as a red one in its own words.
 
 // see the note at the top of ui.rs
@@ -90,8 +87,11 @@ pub fn tray_line(s: &Standing) -> Option<String> {
     let (back, last) = (s.back?, s.last.as_ref()?);
     // (said as the last edit's, so that it is not read as being about the tool in hand: Lexi 36)
     let said = last.said.trim_end_matches('.');
-    let said = said.strip_prefix("Ordered by hand: ").or_else(|| said.strip_prefix("By hand: ")).unwrap_or(said);
-    Some(format!("Your last edit: {said}. Taking it back puts the region back to {}.", date_of(back)))
+    let said = match said.strip_prefix("Ordered by hand: ") {
+        Some(order) => order.replace(", at the year's turn, in January ", " · 1 January "),
+        None => said.strip_prefix("By hand: ").unwrap_or(said).to_string(),
+    };
+    Some(format!("Last edit · {said}\nTaking it back restores {} and removes all later progress.", date_of(back)))
 }
 
 /// The edit that would be taken back, while there is one.
@@ -179,6 +179,14 @@ fn may_take_back(tl: &Timeline, data: &Data, live: &Live, game: &Game, running: 
     Ok(())
 }
 
+/// Only the plain Undo shortcut can rewind the region. In particular,
+/// Ctrl+Shift+Z and Cmd+Shift+Z are commonly used to redo an edit.
+fn undo_shortcut(keys: &ButtonInput<KeyCode>) -> bool {
+    keys.just_pressed(KeyCode::KeyZ)
+        && (keys.any_pressed([KeyCode::ControlLeft, KeyCode::ControlRight]) != keys.any_pressed([KeyCode::SuperLeft, KeyCode::SuperRight]))
+        && !keys.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight, KeyCode::AltLeft, KeyCode::AltRight])
+}
+
 /// A take back chip pressed: under the tray's guards, the clock is stopped and
 /// the order armed, to go once no month is on its way.
 #[allow(clippy::too_many_arguments)]
@@ -196,9 +204,7 @@ fn press(
     time: Res<Time>,
 ) {
     // Ctrl+Z (Cmd+Z on a Mac) is the tray's chip pressed (Lexi 23), unless a note is being typed
-    let undo_key = keys.just_pressed(KeyCode::KeyZ)
-        && keys.any_pressed([KeyCode::ControlLeft, KeyCode::ControlRight, KeyCode::SuperLeft, KeyCode::SuperRight])
-        && !note.is_some_and(|n| n.open());
+    let undo_key = undo_shortcut(&keys) && !note.is_some_and(|n| n.open());
     if !undo_key && !q.iter().any(|i| *i == Interaction::Pressed) {
         return;
     }
@@ -262,7 +268,7 @@ fn answered(mut undo: ResMut<Undo>, game: Res<Game>, data: Res<Data>, live: Res<
 
 /// The toast of an edit taken back.
 pub fn taken_back_words(to: &str, before: &str) -> String {
-    format!("Taken back to {to}: the region stands as it did before {before}, and runs on from there without it.")
+    format!("Taken back to {to}, before {before}. Clock paused.")
 }
 
 #[cfg(test)]
@@ -271,19 +277,42 @@ mod tests {
     use crate::live::Last;
 
     #[test]
+    fn undo_never_rewinds_the_region_for_a_redo_shortcut() {
+        let mut keys = ButtonInput::default();
+        keys.press(KeyCode::KeyZ);
+        assert!(!undo_shortcut(&keys));
+        for modifier in [KeyCode::ControlLeft, KeyCode::ControlRight, KeyCode::SuperLeft, KeyCode::SuperRight] {
+            keys.press(modifier);
+            assert!(undo_shortcut(&keys));
+            for extra in [KeyCode::ShiftLeft, KeyCode::ShiftRight, KeyCode::AltLeft, KeyCode::AltRight] {
+                keys.press(extra);
+                assert!(!undo_shortcut(&keys));
+                keys.release(extra);
+            }
+            keys.release(modifier);
+        }
+        keys.press(KeyCode::ControlLeft);
+        keys.press(KeyCode::SuperLeft);
+        assert!(!undo_shortcut(&keys));
+        keys.release(KeyCode::SuperLeft);
+        keys.clear_just_pressed(KeyCode::KeyZ);
+        assert!(!undo_shortcut(&keys), "holding the keys down is not a second press");
+    }
+
+    #[test]
     fn the_tray_says_where_the_island_goes_back_to_and_before_what() {
         let mut s = Standing::default();
         assert_eq!((tray_line(&s), last_edit(&s)), (None, None), "nothing to take back");
         let edit = Edit::People { town: 3, factor: 0.5 };
         s.back = Some((1790, 0));
         s.last = Some(Last { edit: edit.clone(), said: "By hand: Melbourne's people, 19,380 to 9,690".into(), before: "Melbourne's people were halved".into() });
-        assert_eq!(tray_line(&s).unwrap(), "Your last edit: Melbourne's people, 19,380 to 9,690. Taking it back puts the region back to January 1791.");
+        assert_eq!(tray_line(&s).unwrap(), "Last edit · Melbourne's people, 19,380 to 9,690\nTaking it back restores January 1791 and removes all later progress.");
         assert_eq!(last_edit(&s), Some(&edit));
         // five months into 1791, and an answer that ends in a full stop already
         s.back = Some((1790, 5));
         s.last.as_mut().unwrap().said = "Ordered by hand: a works (brickworks) at 31, 40, at the year's turn, in January 1792.".into();
-        assert_eq!(tray_line(&s).unwrap(), "Your last edit: a works (brickworks) at 31, 40, at the year's turn, in January 1792. Taking it back puts the region back to June 1791.");
-        assert_eq!(taken_back_words("January 1791", "Melbourne's people were halved"), "Taken back to January 1791: the region stands as it did before Melbourne's people were halved, and runs on from there without it.");
+        assert_eq!(tray_line(&s).unwrap(), "Last edit · a works (brickworks) at 31, 40 · 1 January 1792\nTaking it back restores June 1791 and removes all later progress.");
+        assert_eq!(taken_back_words("January 1791", "Melbourne's people were halved"), "Taken back to January 1791, before Melbourne's people were halved. Clock paused.");
         // with no copy the edit is not offered, whatever was last said
         s.back = None;
         assert_eq!((tray_line(&s), last_edit(&s)), (None, None));

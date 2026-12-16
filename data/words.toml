@@ -25,12 +25,12 @@ wiki = ["Productive capacity"]
 
 [term.size]
 name = "Size"
-says = "Capacity as a multiple of the standard firm of its kind."
+says = "A firm's capacity relative to the standard for its method. At ×2 the firm can make twice the standard output each month."
 see = ["capacity", "method"]
 
 [term.utilisation]
 name = "Utilisation"
-says = "The share of its capacity a firm is using."
+says = "The share of capacity a firm plans to use after allowing for supply shortages. This figure averages recent months. Low utilisation can lead a firm to cut capacity."
 see = ["capacity"]
 wiki = ["Capacity utilization"]
 
@@ -53,14 +53,14 @@ wiki = ["Replacement value"]
 
 [term.return]
 name = "Return"
-says = "A year of margin at 85% of capacity, less ground rent, over the cost to build. Investors build where the expected return is highest."
+says = "Expected annual profit as a share of the cost to build. Investors estimate the margin at 85% of capacity and subtract ground rent. The money put up is the cost to build plus 15%, which the firm holds as cash."
 also = ["expected return"]
 see = ["margin", "ground_rent", "profit"]
 wiki = ["Rate of return"]
 
 [term.price]
 name = "Price"
-says = "What one unit sells for in a town's market. A firm gets the market's price less transport and the merchant's cut."
+says = "What one unit of a good sells for. A firm's price is the town's market price less transport and the merchant's cut."
 also = ["prices"]
 see = ["market_town", "transport"]
 wiki = ["Price"]
@@ -79,12 +79,12 @@ wiki = ["Raw material"]
 
 [term.supplied]
 name = "Supplied"
-says = "The share of the materials a firm asks for that it receives."
+says = "The share of planned output a firm's materials and fuel allow, averaged over recent months. A mill with half the wool it needs can make at most half the planned cloth."
 see = ["materials", "utilisation"]
 
 [term.heat]
 name = "Heat"
-says = "Fuel burned in kilns, furnaces and boilers, counted in units of heat. Its price mixes the fuels' prices, the cheaper weighing more."
+says = "Energy from fuel for kilns, furnaces and boilers. Firms favour fuels with a lower price per unit of heat."
 see = ["materials"]
 
 [term.labour]
@@ -95,21 +95,21 @@ wiki = ["Labour economics"]
 
 [term.worker]
 name = "Worker"
-says = "A person employed by a firm or on the land."
+says = "A person who earns a wage. Workers include firm employees, farm labourers, hauliers and teachers."
 also = ["workers"]
 see = ["wage", "labour"]
 wiki = ["Employment"]
 
 [term.wage]
 name = "Wage"
-says = "What one month of work pays in a town."
+says = "A worker's earnings for one month. Employers in the same town pay the same wage. A shortage of workers pushes the wage up."
 also = ["wages"]
 see = ["real_wage", "labour"]
 wiki = ["Wage"]
 
 [term.real_wage]
 name = "Real wage"
-says = "The wage measured in goods. It shows what a month of work buys, with 1750 as 1."
+says = "What a month's wage buys at current prices. A real wage of 2 means twice the purchasing power of 1750."
 see = ["wage", "price"]
 wiki = ["Real wages"]
 
@@ -121,13 +121,13 @@ wiki = ["Production (economics)"]
 
 [term.revenue]
 name = "Revenue"
-says = "What a firm's output sold for."
+says = "What a firm's output sells for at town prices, before transport and the merchant's cut."
 see = ["output", "profit"]
 wiki = ["Revenue"]
 
 [term.profit]
 name = "Profit"
-says = "A firm's income from sales minus its costs."
+says = "A firm's revenue less the merchant's cut, transport, materials, heat, wages and ground rent. The final accounts for the year also deduct any hired manager's fee."
 see = ["dividend", "return", "cash"]
 wiki = ["Profit (economics)"]
 
@@ -138,14 +138,14 @@ see = ["profit"]
 
 [term.dividend]
 name = "Dividend"
-says = "Profit a firm pays to its owners."
+says = "A monthly payment to a firm's owners from spare cash. The firm first sets money aside for running costs and equipment on order. Dividends can exceed the year's profit."
 also = ["dividends"]
 see = ["profit", "owner"]
 wiki = ["Dividend"]
 
 [term.owner]
 name = "Owner"
-says = "Who holds the firm and receives its dividends. An owner is a family or the savers of a town."
+says = "A family or the savers of a town hold the firm and receive its dividends. Town savers include households and landlords, each paid according to their share."
 also = ["owners"]
 see = ["dividend"]
 
@@ -197,7 +197,7 @@ wiki = ["Hill"]
 
 [term.rain]
 name = "Rain"
-says = "The rain of a year, brought by the west wind. Most falls on the windward hills and least in their lee. Farmland grows best with neither too much nor too little."
+says = "The year's rainfall in millimetres. Hills catch more rain on the side facing the wind. Farmland grows less grain in very wet or very dry conditions."
 see = ["farmland", "meander"]
 wiki = ["Rain shadow"]
 
@@ -216,13 +216,13 @@ wiki = ["Lake"]
 
 [term.coal]
 name = "Coal"
-says = "Fuel dug from the coalfields beside the hills. Firms burn it for heat."
+says = "A fuel that firms burn for heat. Ancient swamps leave coal seams under lowlands as well as hills."
 see = ["heat"]
 wiki = ["Coal mining"]
 
 [term.ore]
 name = "Ore"
-says = "Iron ore, dug in the hills and with the coal. Firms smelt it into iron."
+says = "Rock that firms smelt into iron. Miners can find iron ore in the hills or alongside seams of coal."
 wiki = ["Iron ore"]
 
 [term.stone]
@@ -242,26 +242,26 @@ see = ["bid_rent"]
 
 [term.distance_to_market]
 name = "Distance to market"
-says = "The cost of carrying goods to market, counted as kilometres of flat open country. Roads, rivers, railways and the sea shorten it. Hills and woods lengthen it."
+says = "The cost of transport to market in equivalent kilometres of open lowland. Roads and waterways can shorten this distance. A town across the hills can cost more to reach than a distant one by rail."
 see = ["transport", "market_area"]
 wiki = ["Location theory"]
 
 [term.market_area]
 name = "Market area"
-says = "The land that buys and sells in one town's market."
+says = "A town and the surrounding land its market serves. Each site belongs to the town it costs least to reach. A new railway can change which market a farm supplies."
 see = ["market_town", "distance_to_market"]
 wiki = ["Market area"]
 
 [term.market_town]
 name = "Market town"
-says = "A town with a market, where its market area buys and sells."
+says = "A town where local farmers and firms sell their output to merchants. The town's wage applies across its market area."
 also = ["market towns"]
 see = ["market_area", "price"]
 wiki = ["Market town"]
 
 [term.population]
 name = "Population"
-says = "The people living in the region. The people of 1750 are shared among the first towns by the farmland round each."
+says = "The number of people living in the region. In a Settled game, towns with more fertile farmland nearby start with more people. In Landfall, everyone starts in one port."
 see = ["market_town", "farmland"]
 wiki = ["Population density"]
 
@@ -280,14 +280,14 @@ wiki = ["Technology"]
 
 [term.settler]
 name = "Settler"
-says = "A person who comes to the region by ship to live. Ships bring settlers to a port while its income per head is above abroad."
+says = "A person who moves to the region by ship. Ports attract settlers when local incomes buy more than incomes abroad. Settlers avoid a port in a famine year and for the next 4 years."
 also = ["settlers"]
 see = ["abroad"]
 wiki = ["Settler", "Immigration"]
 
 [term.abroad]
 name = "Abroad"
-says = "The countries over the sea, ahead of the region in technology. A port learns technology from abroad as from a town across the water."
+says = "The countries across the sea from the region. In Landfall, ports can receive settlers and learn new technology from abroad. Inland towns can then learn that technology from the ports."
 see = ["settler", "technology"]
 wiki = ["Technology transfer"]
 
@@ -299,7 +299,7 @@ see = ["technology", "firm"]
 
 [term.frontier]
 name = "Frontier"
-says = "The wild land at the edge of the region. No town, farm, road or firm is built on the frontier. Rivers cross the frontier, and trade with the world goes by sea."
+says = "A strip of wild land 2 km wide along the edge of the region. Rivers cross the frontier. No town, farm, road or firm occupies it."
 see = ["region", "wild_land", "abroad"]
 wiki = ["Frontier"]
 
@@ -312,7 +312,7 @@ wiki = ["Region"]
 
 [term.planet]
 name = "Planet"
-says = "The small world a region is cut from. Its number makes its plates, climate, rock and rivers. The same number makes the same planet every time."
+says = "The world that contains the region. The planet's number and settings together determine its continents, climate, rocks and rivers."
 also = ["planets"]
 see = ["region"]
 
@@ -327,3 +327,47 @@ wiki = ["Productivity-improving technologies"]
 name = "Quality"
 says = "The work one machine for tasks does, as a multiple of its first generation. Quality rises as a town learns the machine's later rungs. A higher quality makes each unit of machine work cheaper."
 see = ["rung", "technology"]
+
+# Goods groups (15 December 2026, docs/designs/goods-ui.md): the Markets panel's Goods half.
+
+[term.goods_group]
+name = "Goods group"
+says = "Goods of one material or one kind, such as iron and steel. Every good belongs to exactly one goods group."
+also = ["goods groups"]
+see = ["section", "output", "price_index", "unmet_demand"]
+wiki = ["Standard International Trade Classification"]
+
+[term.section]
+name = "Section"
+says = "Goods groups of one broad kind, such as metals or fuel and power."
+also = ["sections"]
+see = ["goods_group"]
+
+[term.price_index]
+name = "Price index"
+says = "The cost of a fixed basket of goods against its cost at an earlier date. A goods group's basket is its output over the five years before the basket begins. A new basket begins every five years."
+see = ["price", "goods_group", "constant_prices"]
+wiki = ["Price index"]
+
+[term.unmet_demand]
+name = "Unmet demand"
+says = "Demand that sellers did not fill, counted town by town and month by month. When a market runs short, buyers for the day come first. Orders for equipment, railways and canals wait, and count again each month they wait."
+also = ["unmet"]
+see = ["on_order", "equipment", "goods_group"]
+wiki = ["Shortage"]
+
+[term.no_output_yet]
+name = "No output yet"
+says = "A good no firm or farm in the region has made so far. Its figures join its goods group with its first output."
+see = ["output", "goods_group"]
+
+[term.constant_prices]
+name = "Constant prices"
+says = "Values counted at the prices of one period. A change at constant prices is a change in quantity alone."
+see = ["price_index", "output"]
+wiki = ["Real and nominal value"]
+
+[term.own_use]
+name = "Own use"
+says = "What a goods group's firms buy of the group's own goods, such as iron for making steel."
+see = ["goods_group", "output"]
