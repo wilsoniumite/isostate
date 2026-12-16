@@ -267,7 +267,7 @@ pub fn pay_rent(st: &mut State, P: &Params, amount: &[f64]) {
 }
 
 /// Midpoints this close to the root of excess demand are evaluated, not predicted.
-/// Newton finds the root to about 1e-15; the final bisection interval is 1.3e-12 wide.
+/// The usual final bisection interval is about 1.3e-12 wide.
 pub const ROOT_MARGIN: f64 = 1e-11;
 
 /// Python's labour-market bisection for one town: 40 halvings of [lo, hi] in log
@@ -275,12 +275,12 @@ pub const ROOT_MARGIN: f64 = 1e-11;
 /// the midpoint of the last interval.
 ///
 /// Each halving needs only the sign of excess demand at its midpoint, and excess
-/// demand falls as the wage rises. Given `root`, the log wage where it changes
-/// sign, a midpoint further than `ROOT_MARGIN` below the root must move up and one
-/// further above must move down, so only the few midpoints within the margin are
-/// evaluated, exactly as the plain bisection evaluates every one. With `root` None
-/// every midpoint is evaluated.
+/// demand falls as the wage rises. Predict the sign at midpoints far from
+/// Newton's estimate of the root. Check the final bracket in case a change
+/// of slope at an order cap made the last Newton step misleadingly small.
+/// With `root` None every midpoint is evaluated.
 pub fn bisect_log_wage(mut lo: f64, mut hi: f64, too_much: &dyn Fn(f64) -> bool, root: Option<f64>) -> f64 {
+    let start = (lo, hi);
     for _ in 0..40 {
         let mid = 0.5 * (lo + hi);
         let up = match root {
@@ -292,6 +292,15 @@ pub fn bisect_log_wage(mut lo: f64, mut hi: f64, too_much: &dyn Fn(f64) -> bool,
             lo = mid;
         } else {
             hi = mid;
+        }
+    }
+    // Every earlier lower endpoint was below lo and every earlier upper
+    // endpoint above hi. Their signs follow from these two. Usually both
+    // were evaluated inside the margin already. An infinite estimate
+    // comes from an actual comparison at the end of the original interval.
+    if let Some(r) = root.filter(|r| r.is_finite()) {
+        if (lo < r - ROOT_MARGIN && !too_much(lo)) || (hi > r + ROOT_MARGIN && too_much(hi)) {
+            return bisect_log_wage(start.0, start.1, too_much, None);
         }
     }
     0.5 * (lo + hi)
