@@ -4,6 +4,9 @@ description = "Isolated State: an agent-based spatial economy on a procedural is
 edition.workspace = true
 version.workspace = true
 license.workspace = true
+# The files of tests/ are not each a program of their own: tests/all.rs gathers nearly all of them
+# into one, and the few programs below are named by hand (tests/all.rs says why).
+autotests = false
 
 [lib]
 name = "isostate_core"
@@ -12,6 +15,42 @@ path = "src/lib.rs"
 [[bin]]
 name = "isostate-core"
 path = "src/main.rs"
+
+# The tests: one program for nearly every file of tests/, each a module of tests/all.rs, so that a
+# build of the tests links six programs where it linked one for each file (ninety-nine on 15 December
+# 2026), each with the whole core in it (docs/rules/README.md, "Running the tests"). A file of tests/
+# named neither there nor here is run by nothing, which tests/all.rs's every_file_of_tests_is_run
+# catches.
+[[test]]
+name = "all"
+path = "tests/all.rs"
+
+# The game's golden test, a program of its own: the gate, its reanchor.py and the Mac and Linux
+# workflow run it by name (--test golden_game), and the gate takes the hashes again only when it is
+# the one program that failed.
+[[test]]
+name = "golden_game"
+path = "tests/golden_game.rs"
+
+# These three set where the program keeps its planets (globeland::set_cache_dir, for the whole
+# process, each to a folder of its own), and planet_hand holds a planet of about a gigabyte in hand:
+# among the others they would move where every other test's planets are read and kept.
+[[test]]
+name = "globeland"
+path = "tests/globeland.rs"
+
+[[test]]
+name = "planet_hand"
+path = "tests/planet_hand.rs"
+
+[[test]]
+name = "prospect"
+path = "tests/prospect.rs"
+
+# Run by name by the gate's quick path for a branch of docs alone (--test lists).
+[[test]]
+name = "lists"
+path = "tests/lists.rs"
 
 [dependencies]
 rand = { version = "0.10.3", default-features = false }

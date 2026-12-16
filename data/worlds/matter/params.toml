@@ -9,6 +9,9 @@
 #   isostate-core sweep --seeds gate --rules game --families 6 --start settled,landfall --end-year 2050 \
 #       --params data/worlds/matter/params.toml --out runs/worlds/matter
 
+# A full cell of woodland holds 400 ha at 118.57 t/ha, in units of 29 kg (data/hand.toml).
+forest_capacity = 1.635448275862e6
+
 [tree]
 # the overlay: each of today's goods, sectors and methods, by name
 world = "data/worlds/matter/content.toml"

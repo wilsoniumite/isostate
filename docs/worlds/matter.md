@@ -12,8 +12,9 @@ written by hand, and how far apart the two are. The design is
 
 `data/worlds/matter/`, all written by the compile; none is edited by hand:
 
-- `params.toml`: lays `content.toml` over the tree (`tree.world`) and reads
-  `tasks.toml` for the tasks.
+- `params.toml` lays `content.toml` over the tree (`tree.world`), reads
+  `tasks.toml` for the tasks and sets the timber stock per square when
+  the land is compiled.
 - `content.toml`: each good's weight (its mass over grain's) and base price;
   each compiled method's labour, inputs, heat and capital; each land sector's
   alpha and A. A comment above every card names matter's row, its hours a unit,
@@ -63,12 +64,14 @@ threads; the test `the_world_is_what_the_compile_writes_now` (run with
   hours; the others keep today's. A is set so that the hands the game puts on
   a unit of land in 1750 make what matter says they make there:
   A = 208 (L/lam)^alpha / (hours f mult), with L/lam, f and mult measured.
-  The world's grain is all the island's food; matter's row is wheat for bread.
+  The world's grain is all the island's food: a basket of matter's foods by
+  the diet of 1750 (see "Food", below), its cereal part matter's wheat.
 - **Base prices** come from the cards' own cost recursion, the method of
   Leontief and Sraffa: inputs at their prices, heat at the cheapest fuel's,
   labour at the wage, plant at its charge, land at its share, grossed by the
   margin; a fixed point over all goods, and a good no method of 1750 makes
-  priced by its first method.
+  priced by its first method. Since 16 December, the local value of timber
+  includes the wait for the trees to grow (see “Standing wood” below).
 
 Fourteen methods are kept as today's: services, the brewhouse and steam
 brewery, the emporium, oil from coal, offices and care homes (matter has no
@@ -250,3 +253,349 @@ machinery to speak of, and a quarter of the hands carting.
 The gap table's causes I expect switch-played's decomposition to find
 heaviest: the level of matter's hours (most resting on estimates), then
 the kept methods priced at today's hours beside matter's.
+
+## Food (15 December 2026)
+
+The game's grain is all the island's food in every rule of the core: a
+ration is a ration of food, famine a want of food, farms make it. Until
+today the compile costed a unit of it as matter's wheat alone, its field
+work by plough and sickle. Now it is costed as a diet, read from sources
+and kept in matter's data (`crates/isostate-matter/data/diet.toml`, every
+number with its table and page, or marked estimated with why):
+
+- **The diet by period**, calories a head a day by food: England and Wales
+  in 1700, 1750, 1800 and 1850 (Floud, Fogel, Harris and Hong's Estimate A
+  as Harris, Floud and Hong corrected it in 2015), working families of the
+  1890s (Oddy, 1970), the nation in 1909/13 (Harris, Floud and Hong's
+  Appendix 1) and food eaten at home in 1965 (the National Food Survey).
+  In 1750: bread grains 27 per cent of the calories, barley, oats and
+  pulses 31, potatoes 3, meat 22, dairy 12, sugar 3, the rest 2. By the
+  1890s a working family took 57 per cent from bread and flour, 11 from
+  meat and 11 from sugar.
+- **Calories, not spending**, because a unit of grain is a quantity eaten,
+  and prices are what the compile writes, not what it reads (in the 1890s
+  meat was 11 per cent of the calories and 29 of the food money).
+- **One basket, of 1750.** The compile reads all of matter at 1750, and the
+  core's grain is one good with one land card. The diet's later change is
+  mostly what richer people buy; a card that moved with it would put that
+  into what a farm makes. The later periods go to the sidecar, for the
+  content's era table when there is one.
+- **The island's own foods**: cereals, potatoes, meat and dairy at their
+  shares among themselves (sugar, wine and spirits came from abroad). A
+  unit is 49.2 Mcal, 18.1 kg of wheat eaten as bread. Barley, oats, pulses
+  and potatoes are grown as matter's wheat, calorie for calorie (matter has
+  none of them); mutton by the sheep's row, beef, pork and lard by the
+  dairy cow's (matter has no pig); milk, cheese and butter as milk. The
+  animals' hay is matter's row at 3 t a hectare, since its cheapest in 1750
+  is 12 t, which no meadow of the time gave.
+
+**What it does to the card**: a unit of grain takes 8.26 hours and 5.58
+of rent, where wheat alone took 3.19 and 2.76 (the game: 59.9); the farm's
+alpha 0.403 (0.464; the game 0.280), its A 93.5 (280; the game 22); the
+base price 0.166 (0.072; today 1.0). Meat is 23 per cent of the calories
+and 62 per cent of the hours.
+
+**What it does to the world** (the gate's eight areas, six families, both
+starts, to 2050: the game, the world before and after; 48 runs, none
+failed):
+
+| | the game | wheat alone | the diet |
+|---|---|---|---|
+| grain in hours, 1750, settled | 44 | 10 | 20 |
+| the same, 1900 | 9.0 | 2.6 | 10.7 |
+| the same, 2050 | 2.3 | 0.8 | 11.6 |
+| grain in hours, 1750, landfall | 19 | 3.3 | 7.2 |
+| hands on the land, 1750, settled | 0.55 | 0.31 | 0.39 |
+| the same, 1900 | 0.29 | 0.26 | 0.43 |
+| hands on the land, 1750, landfall | 0.43 | 0.21 | 0.25 |
+| carters' share of hands, 1900, settled | 0.06 | 0.25 | 0.23 |
+| the same, landfall | 0.05 | 0.29 | 0.25 |
+| people, settled, 1850 | 226,000 | 237,000 | 349,000 |
+| the same, 1950 | 703,000 | 212,000 | 580,000 |
+| the same, 2050 | 560,000 | 89,000 | 487,000 |
+| people, landfall, 2050 | 1,590,000 | 1,622,000 | 1,125,000 |
+| grain made a head a month, 1750, settled | 1.25 | 4.1 | 2.4 |
+| famine years 1901-2050, settled | 0.1 | 0.4 | 6.5 |
+| the same, landfall | 0 | 10.6 | 19.2 |
+
+Grain is twice as dear in hours as it was, and half the game's in 1750;
+more hands work the land, though still fewer than the game's in 1750. The
+settled island's people no longer fall from 1850: they rise to 1950 and
+fall to 2050 as the game's do. The carters' share hardly moves: carriage is
+still four times the game's, for goods other than food are still cheap.
+Late in the run the island meets its land: grain's price in hours stops
+falling after 1850, famine years rise from 1900 on both starts, and the
+landfall island ends with fewer people than the game's. What holds the
+farm back after 1850 is not traced here; on landfall grain's dearness late
+in the run was there with wheat alone too.
+
+## The workshops, 16 December 2026
+
+The smithy used to take 81 seconds to make 7.26 kg of tools. Two things went
+wrong. The metal carried the hours of putting it into a building. Then the
+hand pass inferred the whole job from moving the metal and keeping the books.
+It lost even the hours the smith had been given. Now the workshop sets the
+hours and the hand pass shares them out. An implement's life divides the
+metal and the labour alike. A tonne of tools takes the same work however
+many years of service that tonne gives.
+
+| Method | kg a unit | Hours a unit before | Hours a unit now | Hours a tonne now |
+|---|---:|---:|---:|---:|
+| Smithy | 7.26 | 0.0225 | 29.3435 | 4,042 |
+| Edge-tool works | 7.26 | 0.0225 | 29.3435 | 4,042 |
+| Tool factory | 7.26 | 0.0225 | 1.5950 | 220 |
+| Millwright | 21.8 | 1.4117 | 6.6620 | 306 |
+| Engine works | 21.8 | 1.4204 | 7.8391 | 360 |
+| Machine shop | 21.8 | 1.4202 | 8.3854 | 385 |
+
+These are the card's hours, including the work folded into it. Other goods
+bought by the workshop carry their own hours. The base price of tools rises
+from 0.02773 to 0.391 and machinery from 0.5895 to 0.6796. The game has 8 and
+70. It still uses its own cards.
+
+The [source and arithmetic](../../crates/isostate-matter/data/machines.toml)
+are estimates for the island. The US Commissioner of Labor's *Hand and Machine
+Labor* (1898), [units 256 and 261](https://fraser.stlouisfed.org/files/docs/publications/dol/ar_laborcomm/ar_laborcomm_1898_vol1.pdf#page=42),
+gives an axe for the woodcutting edge and a mattock for the implement.
+The [hand observation](https://fraser.stlouisfed.org/files/docs/publications/dol/ar_laborcomm/ar_laborcomm_1898_vol2.pdf#page=576)
+was one mattock scaled to a dozen. It cannot tell us the spread among smithies
+or how much faster an edge-tool works was. The two share a rate until we have
+better evidence. For machinery we take only the moulding, hammering and welding
+of [unit 391's anvils](https://fraser.stlouisfed.org/files/docs/publications/dol/ar_laborcomm/ar_laborcomm_1898_vol2.pdf#page=804)
+as guides to shaping parts. Cutting and fitting have their own hours.
+
+The factory's hammer takes 0.683 MJ at the shaft per unit of tools.
+The compound engine must supply 0.686 MJ because preparing its coal takes
+power too. The same calculation raises the coal power station's input from
+23.85 to 23.99 units of coal per unit of electricity. The station itself is
+still carried in the game's capital bill.
+
+## Standing wood, 16 December 2026
+
+By 2050, on the eight settled islands after the workshop change, 278
+railway lines had waited at least ten years. On 275 of them the timber
+alone still to come exceeded the allowance for opening a line. Of those,
+272 could pay for the next month's order at the prices at year's end.
+
+A full square held 16,000 units of wood. At 29 kg a unit on 400 hectares,
+that is 1.16 tonnes to the hectare. Matter allows a woodcutter to take
+five tonnes a hectare **each year**. These two measures cannot describe
+the same wood. The [hand file](../../crates/isostate-matter/data/hand.toml)
+now gives a stock of 118.57 air-dry tonnes a hectare, from the six plots
+of ash, birch and oak aged at least thirty in the Forestry Commission's
+[table 58](https://cdn.forestresearch.gov.uk/2022/02/fcrfr_1960.pdf#page=220).
+That is an estimate for a fully stocked square. Land use and cover reduce
+it. At half cover on a site that can carry full cover the existing rule
+grows 4.15 tonnes a hectare a year before managed woodland. We left the
+timber salvaged when land is cleared alone. That timber goes into the
+town's store without hiring a woodcutter.
+
+Felling takes 0.232 hours per unit as before. Waiting for the wood to grow
+and bringing it to a road also cost something. For the base price we use
+[Clark's estimate for English fuelwood in 1700–49](https://www.econ.ucdavis.edu/faculty/gclark/papers/Agprice.pdf#page=12)
+and his [farm wages for the same decades](https://www.econstor.eu/bitstream/10419/31320/1/50512257X.pdf#page=47).
+The raw wood serves both fires and saw pits. This gives one unit the value
+of 2.47 hours of wages and raises its base price from 0.003984 to 0.02972.
+It includes rent. The core charges for the onward journey as before.
+
+The same eight areas, six families, both starts, 1750 to 2050. “Prices”
+includes the goods that use timber. The first two rows divide sales by
+orders across all settled towns and months of the decade. The cover is the
+mean fraction of potential on woodland and wild land.
+
+| Measure | Before | Prices only | Stock only | Both |
+|---|---:|---:|---:|---:|
+| Timber orders filled in the 1750s | 41.87% | 99.50% | 98.46% | 97.70% |
+| Timber orders filled in the 1840s | 0.20% | 0.33% | 96.44% | 95.68% |
+| Settled cover in 1850 | 19.7% | 17.5% | 50.7% | 48.5% |
+| Settled islands with open track by 2050 | 2 | 4 | 8 | 8 |
+| Landfall islands with open track by 2050 | 2 | 7 | 8 | 8 |
+| Lines at least ten years unfinished in 2050, settled | 278 | 80 | 0 | 0 |
+| Same, landfall | 317 | 204 | 31 | 7 |
+| Settled hands in works in 1900 | 2.33% | 11.87% | 16.71% | 17.02% |
+| Settled carters in 1900 | 23.91% | 17.96% | 17.09% | 16.02% |
+| Settled people in 1900 | 484,739 | 375,034 | 599,742 | 516,964 |
+| Settled people in 2050 | 463,970 | 388,133 | 230,635 | 183,081 |
+
+Stock accounts for most of the difference in railways. Prices alone buy
+about thirty years. We keep the delivery estimate because a standing crop
+ties up land for years and the wood at the road has already travelled.
+The base price sets the starting price and the bounds within which the
+market sets later prices. In the 2040s, 97.55% of settled
+timber orders are filled. In 2050 cover is back to 94% of potential.
+
+The earlier loss of people on the settled islands needs explaining. In
+1900–24 there are already 12.5 births and 14.7 deaths per thousand a year
+and food takes only 7% of spending on goods. Stone per head in 1900
+almost doubles to 52.33, against 0.41 in the game. On landfall, area 39
+has 46 years with a town short of food after 1900, against four with
+stock alone. The other seven together have one such year with both changes.
+Keep those two population questions apart. All these figures are for
+the thirty-good experiment. The game still uses its own woods and prices.
+
+## Paper and stone, 16 December 2026
+
+**Paper.** The hand pass gave the paper mill a tanner's pit to mind.
+It turned a written 13.605 hours of work for 9.07 kg of rag paper into
+0.468 hours. The mill now has its own kind. The time taken to make paper
+comes from the [two mill estimates](../../crates/isostate-matter/src/living.rs).
+The division of the remaining work after the haul and the books is still an
+estimate, four parts tending to one part judgement.
+
+For the vat, combine [eight people at Saltoun in the 1790s](https://era.ed.ac.uk/server/api/core/bitstreams/e8f9cf26-0f4c-4eca-b349-76ef667b532b/content#page=80),
+[a twelve-hour day](https://www.cambridge.org/core/journals/continuity-and-change/article/industriousness-and-its-discontents-wages-workloads-and-the-mechanisation-of-papermaking-17501820/11F76A7BA85B44C5A97DDEC863E35A5A)
+and [111.1 lb a day at a busy British vat](https://libraetd.lib.virginia.edu/downloads/ns0647295?filename=VanHoose_Michael_2023_Dissertation.pdf#page=116).
+That comes to 1.905 worker-hours per kg, or 17.28 per unit. The day is
+taken from French practice and the output from an estimate for 1804.
+No one mill supplied all three figures.
+
+For machine paper the [US census for 1909](https://www2.census.gov/library/publications/decennial/1910/volume-10/volume-10-p6.pdf#page=73)
+counts 75,978 wage earners in paper and pulp. At [the most common week
+of 60 hours](https://www2.census.gov/library/publications/decennial/1910/volume-10/volume-10-p6.pdf#page=76)
+for 52 weeks, divided by [4,216,708 tons of paper](https://www2.census.gov/library/publications/decennial/1910/volume-10/volume-10-p6.pdf#page=82),
+that is 0.062 hours per kg, taking a ton as 2,000 lb. The census includes
+other grades and pulp sold separately. It is also late for the first
+paper machines.
+
+**Stone.** A mason was paid the time it took to mix the ingredients.
+For dressed limestone, the [Erie Canal estimate for lock faces](https://upload.wikimedia.org/wikipedia/commons/0/0d/Engineering_News_1888-12-08-_Vol_20_%28IA_sim_enr_1888-12-08_20%29.pdf#page=8)
+gives half a cubic yard cut or three laid in a twelve-hour day. That is
+36.62 hours for a cubic metre both cut and laid, 15.26 hours a tonne at
+2,400 kg per cubic metre. This excludes quarrying and transport. A carved
+façade or the rough backing to a lock face would take different work.
+
+The [cost of a cubic yard of brickwork in a small reservoir](https://upload.wikimedia.org/wikipedia/commons/b/ba/Rural_water_supply_-_a_practical_handbook_on_the_supply_of_water_%26_construction_of_waterworks_for_small_country_districts_%28IA_b2810755x%29.pdf#page=97)
+allows five hours each for bricklayer and labourer. With the density
+of the cement brickwork in the [materials file](../../crates/isostate-matter/data/materials.toml),
+that is 6.54 hours a tonne. The existing card comes to 7.00 including
+the other work folded into it. We left both brickwork rows alone.
+
+The cards include making the goods for which this world has no market.
+One unit weighs 9.07 kg for paper. The masons put 50.97 kg in place.
+
+| Hours including the work folded in | Before, per unit | Now, per unit | Before, per tonne | Now, per tonne |
+|---|---:|---:|---:|---:|
+| Rag paper | 6.4889 | 23.2989 | 715 | 2,569 |
+| Machine paper | 0.5777 | 0.6215 | 63.7 | 68.5 |
+| Dressed stone | 0.2380 | 0.8371 | 4.67 | 16.42 |
+
+**What the islands made.** Each column uses the same eight areas, both
+starts, six families and the game's rules to 2050. “Before” includes the
+timber changes. The share of paper made by machine is pooled by volume.
+Output is monthly per 1,000 people, averaged over areas and years.
+All rows cover 1850–1900.
+
+| Measure | Game | Before | Paper alone | Paper and stone |
+|---|---:|---:|---:|---:|
+| Paper, settled | 29 | 326 | 51 | 46 |
+| Made by machine, settled | 99.8% | 15.1% | 74.1% | 63.8% |
+| Paper, landfall | 21 | 663 | 496 | 559 |
+| Made by machine, landfall | 99.8% | 50.0% | 87.6% | 87.0% |
+| Masons, settled | 71 | 24,828 | 25,297 | 6,165 |
+| Bricklayers in lime mortar, settled | 76 | 12,409 | 15,149 | 24,753 |
+| All building, settled | 284 | 50,400 | 51,563 | 49,545 |
+| Stone, settled | 484 | 57,674 | 60,106 | 43,924 |
+
+The price of building work starts at 0.01111 against 0.006654 before.
+Bricklayers now set it. On the settled islands the fall in the masons'
+work is largely made up by brickwork. Shelter still takes about a fifth
+of household spending on goods. The volume bought with that fifth needs
+a separate test. The mill still grows flax for paper when rags would
+have come from used linen. We have no market for rags here.
+
+On landfall area 39, a town goes short of food in 46 years after 1900
+before these changes, in 13 after paper and in one after both. Area 4
+goes from none to 24 such years. The results are sensitive to changes far
+from food. The game still uses its own cards.
+
+## Pottery and glass, 16 December 2026
+
+A kiln roof needs tiles. It was buying them at the price of household
+pottery. Counting them with bricks keeps the weight of the roof and lets
+the potter charge for the work of making a dinner service. Nine bills for
+plant change. The change to tiles alone is measured below.
+
+| Works | Earlier hours per tonne | Now | What the estimate counts |
+|---|---:|---:|---|
+| Country pottery | 26 | 475 | A redware shop making pots, jars and dishes |
+| Pottery manufactory | 94 | 649 | Plain creamware with separate biscuit and glaze firings |
+| Glass cone | 118 | 1,452 | Vessels and windows at a forest glasshouse |
+| Sheet glass works | 66 | 119 | Blowing and flattening cylinders |
+| Tank glass furnace | 66 | 119 | The same work after the melt |
+
+These are hours on the card, including the work of inputs made on the
+premises. The records give the labour of parts of that work. The
+[rows](../../crates/isostate-matter/src/needs.rs) give the sums and their
+assumptions. In particular, labour per tonne depends on what the shop
+sold. A tonne of pitchers and a tonne of cups take quite different work.
+
+- **Country ware.** [The Indiana return of 1820, table 6.1](https://www.academia.edu/4223135/_An_Exceedingly_Industrious_Race_of_People_Investigations_at_the_Harmonist_Redware_Kiln_Site_Posey_County_Indiana)
+  gives two people at Rising Sun and 22 tons of clay a year. Assume
+  3,000 hours each, short tons and a weight of clay halfway between the
+  wet and dry weights below. This gives 455 hours per finished tonne.
+- **Creamware.** [Dingler, 1826, pp. 45–51](https://dingler.bbaw.de/articles/ar022009.html)
+  describes a Staffordshire shop working through 4½ tons of clay a week.
+  Count 23 people on paste, forming and firing. Leave out six decorating
+  and one carting. At six twelve-hour days and 1,709 kg of shaped clay
+  per tonne sold, this gives 619 hours. If the account weighed dry clay
+  it gives 477. The [modern mass balance, figure 3.7](https://bureau-industrial-transformation.jrc.ec.europa.eu/sites/default/files/2019-11/cer_bref_0807.pdf#page=154)
+  supplies both weights as estimates. The game's cream-coloured ware used
+  to take the body and heat of porcelain. It now takes ordinary fired clay
+  as a stand-in for the flint body, with another firing and its wear.
+  Both potteries deduct the 5.4 hours a tonne already in the kiln row.
+- **Forest glass.** [Gerber and others, pp. 233–239](https://www.academia.edu/36090927/Court_P%C3%A2turage_de_lEnvers_Volume_2)
+  reconstruct a glasshouse of 1699–1714. Take 15 people on ten openings,
+  a twelve-hour day and 135 kg of saleable glass. One or two people per
+  opening and 120 to 150 kg a day give a wide range, 800 to 2,000 hours
+  a tonne. The middle assumptions give 1,333. Offcuts can be melted again.
+- **Sheet glass.** The [US labour survey, pp. 159–164](https://fraser.stlouisfed.org/files/docs/publications/bls/bls_0441_1927.pdf#page=163)
+  gives 0.709 boxes of single-strength glass per worker-hour by the hand
+  process. At [58.64 lb a box, p. 24](https://www.finance.senate.gov/wp-content/uploads/media/doc/71PrtGlass.pdf#page=28)
+  the work after melting is 53 hours per tonne. Blowing stays manual with a
+  continuous tank. The two methods still share a melt
+  row, so the economy of a continuous furnace remains to be measured.
+
+Matter also has [porcelain](https://alt.kahlaporzellan.com/fileadmin/website/media/download/KAHLA_150_Jahre_Porzellan_Geschichte.pdf#page=22)
+and [drinking glasses](https://fraser.stlouisfed.org/files/docs/publications/bls/bls_0441_1927.pdf#page=140)
+in its household basket. The service life changes how much a household
+buys each year. It does not divide the work on a kilogram sold. Industrial
+glass and porcelain remain available for lamps and insulators.
+
+For 1850–1900 the quantities below are monthly units per thousand people,
+averaged over the eight islands of each start and the 51 years. Each unit
+weighs 18.1 kg. The share made at the manufactory divides its mean output
+by the mean for pottery. Hours of pay divide the price by the wage of the
+island that year, with 208 hours to a working month.
+
+| Measure | Game | Before | Tiles alone | Tiles and ware |
+|---|---:|---:|---:|---:|
+| Pottery, settled | 36 | 3,867 | 3,920 | 1,279 |
+| Made at the manufactory, settled | 100% | 0.0% | 1.1% | 99.7% |
+| Hours of pay for pottery, settled | 83 | 1.86 | 1.79 | 12.49 |
+| Glass, settled | 14 | 4,120 | 4,210 | 3,903 |
+| Hours of pay for glass, settled | 386 | 2.29 | 2.22 | 18.46 |
+| Pottery, landfall | 26 | 2,479 | 2,888 | 929 |
+| Made at the manufactory, landfall | 100% | 8.6% | 8.0% | 98.6% |
+| Glass, landfall | 12 | 2,057 | 2,311 | 1,471 |
+
+The later pottery now supplies most of the ware. It starts with more
+hours per kilogram than the country potter but can learn as output grows.
+The household in matter still gets the same service from a kilogram of
+either. The records give different mixes of vessels, so the comparison
+says little about the cost of the same dinner service in both places.
+A single market still lets window glass replace glasses at table in the
+thirty-good world. Once sheets arrive the cost of blowing other vessels
+barely limits how much glass an island buys.
+
+The averages conceal a remarkable pair of runs on area 39. The settled
+island never opens a railway or a creamware works, yet reaches 1.70 million
+people by 2050. The landfall island opens a railway in 1850 and falls from
+1.04 million people in 1900 to 40,515 in 2050. In 68 of those years a town
+goes short of food. Across the 150 years, 9.37% of person-months are in
+towns below the food line. For 29% of those person-months filling every
+order would have been enough. For 47% the shop has the stock but the
+household order falls short. The remaining 23% face both problems.
+Nearly all the exposure falls in 1951–2000. A count of years gives the
+late shortages much the same weight as the earlier ones when the island
+had far more people. These results belong to the thirty-good comparison.
+The playing game keeps its own cards.

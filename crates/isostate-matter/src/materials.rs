@@ -99,6 +99,8 @@ pub struct MatSpec {
     pub comp: Vec<(String, f64)>,
     #[serde(default)]
     pub mix: Vec<(String, f64)>,
+    /// Making and placing one cubic metre of the mix, in worker-hours.
+    pub mix_h_m3: Option<f64>,
     #[serde(default)]
     pub made: String,
     #[serde(default)]
@@ -502,7 +504,12 @@ pub fn write_routes(c: &mut Ctx) {
                 let Some(g) = c.good(gk) else { continue };
                 ins.push((g, *kg));
             }
-            let (l, p) = crate::rules::Builder::hours(1.0, 1.0);
+            let (mut l, p) = crate::rules::Builder::hours(1.0, 1.0);
+            // Mix rows make a kilogram. A mason's return by volume says nothing about plant hours.
+            if let Some(hours) = m.spec.mix_h_m3 {
+                l = hours / m.rho;
+                assert!(l.is_finite() && l > 0.0, "{}: check mix_h_m3 and density", m.key);
+            }
             c.make("material", format!("mix {}", m.name), ins, vec![(m.good, 1.0)], (l, p), vec![], Req { t_c: 0.0, keys: m.keys.clone(), engine: 0.0, ..Req::default() }, Some(mi));
             continue;
         }

@@ -1712,6 +1712,17 @@ fn check_of_save(file: &std::path::Path, year: i64, month: usize) -> String {
 }
 
 #[test]
+fn taking_back_a_rename_shows_the_original_town_name() {
+    let mut a = Table::open(&Opening { seed: 7, families: 6, fresh: true, shots: true, sandbox: true, ..default() });
+    let town = (0..a.r.n_towns).find(|&t| a.r.town_active[(a.r.filled - 1) * a.r.n_towns + t] != 0).unwrap();
+    let old = a.live.standing.town_names[town].clone();
+    assert!(a.order("by_hand", Cmd::ByHand(isostate_core::edits::Edit::RenameTown { town, name: "Newford".into() })), "{}", a.said);
+    assert_eq!(a.live.standing.town_names[town], "Newford");
+    assert_eq!(a.live.standing.last.as_ref().unwrap().before, format!("{old} was renamed Newford"));
+    assert_eq!(a.take_back().unwrap().standing.town_names[town], old);
+}
+
+#[test]
 fn an_edit_taken_back_leaves_the_island_that_never_had_it() {
     // Taking back (docs/designs/sandbox.md, 4.4 and 6.8). Island 7, six families,
     // the game's rules as they stand, played to January 1791 through the thread.
@@ -1988,4 +1999,44 @@ fn a_stroke_of_the_brush_shows_in_the_years_ground_and_taken_back_leaves_the_unt
     u.step();
     same(&a, &u, "a year after the stroke was taken back");
     assert!(a.r.holds.now.is_empty());
+}
+
+/// The goods list's figures (goods_list.rs) are the same whether a game hands
+/// them over year by year from its thread's books or its recording is read:
+/// for every year, good, goods group and section. Island 7 under the game's
+/// rules, six families, played to 1760 (the books kept, as the game keeps them).
+#[test]
+fn a_games_goods_figures_are_its_recordings() {
+    let mut game = isostate_core::save::Game::new(7, 6, 0);
+    assert!(game.sim.params.accounts.enabled, "the case is played with the books kept");
+    let mut board = Board::new(&game.sim);
+    while game.last_year() < 1760 {
+        game.year().unwrap();
+        board.year(&game.sim);
+        game.turn();
+    }
+    let s = &game.sim;
+    let bytes = isostate_core::record::pack(&s.st, &s.content, &s.params, &s.events, &s.rec, "test", false);
+    let rec = replay::parse("test.bin", &bytes).expect("the game's record reads");
+    let (a, b) = (&board.r.goods, &rec.goods);
+    assert_eq!(a.key, b.key, "the key the game has and the key its header carries");
+    let k = (game.last_year() - s.content.start_year) as usize;
+    for j in 0..=k {
+        let (x, y) = (a.years[j].as_ref().expect("a year the game handed over"), b.years[j].as_ref().expect("a year the recording holds"));
+        assert_eq!(x, y, "year {j}: the figures differ");
+        assert!(x.goods.iter().any(|f| f.output > 0.0));
+    }
+    // one year side by side, for the notes: the groups' output, demand and unmet
+    let y = a.years[k].as_ref().unwrap();
+    for (gr, f) in y.groups.iter().enumerate() {
+        eprintln!("{:<20} output {:>12.2} demand {:>12.2} unmet {:>10.2} (recorded {:>12.2} {:>12.2} {:>10.2})", a.key.groups[gr].label, f.output, f.demand, f.unmet, b.years[k].as_ref().unwrap().groups[gr].output, b.years[k].as_ref().unwrap().groups[gr].demand, b.years[k].as_ref().unwrap().groups[gr].unmet);
+    }
+    // what the replay keeps of them, a year
+    eprintln!("kept: {} bytes for {} years, {} a year", a.bytes(), k + 1, b.bytes() / rec.ny.max(1));
+    // and what working out a year costs on the game's thread
+    let t = std::time::Instant::now();
+    for _ in 0..20 {
+        std::hint::black_box(goods_year(s));
+    }
+    eprintln!("goods_year: {:.3} ms a year", t.elapsed().as_secs_f64() * 1000.0 / 20.0);
 }

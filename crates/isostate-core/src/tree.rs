@@ -151,6 +151,10 @@ struct Overlay {
     /// The news's shares: the content's own, read with its stage 0 (they say
     /// no stage) and kept as they are by every stage laid over it.
     news: crate::content::RawNews,
+    /// The goods' sections and groups (`goods_groups.rs`): read with stage 0,
+    /// as the news's are, and kept by every stage laid over it.
+    goods_section: Vec<crate::goods_groups::SectionLine>,
+    goods_group: Vec<crate::goods_groups::GroupLine>,
 }
 
 #[derive(Default, Deserialize)]
@@ -419,6 +423,8 @@ fn raw_of(C: &Content) -> RawContent {
         },
         improvement: C.improvement_lines.clone(),
         land_machines: C.land_machines.clone(),
+        goods_section: C.goods_sections.clone(),
+        goods_group: C.goods_groups.clone(),
     }
 }
 
@@ -551,6 +557,8 @@ pub(crate) fn content_of(text: &str) -> Result<Content, String> {
         news: over.news.clone(),
         improvement: over.improvement.clone(),
         land_machines: over.land_machines.clone(),
+        goods_section: over.goods_section.clone(),
+        goods_group: over.goods_group.clone(),
     };
     lay_raw(&mut raw, &over, (0, 0), 0, "content", (false, false, false), &BTreeSet::new(), &BTreeSet::new())?;
     content_from_raw(&raw)
@@ -1009,6 +1017,22 @@ pub fn price_gap(C: &Content, P: &Params, g: usize, stock: f64, outflow: f64, as
     }
 }
 
+/// The stock the merchants mean to hold of good `g` against smoothed sales of
+/// `outflow`, as [`price_gap`] reads it: `stock_months` (or the island's
+/// `price_target_months`) of them. None for a good that is not stocked (one
+/// that does not keep, and under `prices.spoils_unkept` one that spoils).
+/// `prices.flow_stock` reads whether it is some (docs/rules/prices.md, "A
+/// stock sold down is not a shortage").
+pub fn stock_target(C: &Content, P: &Params, g: usize, outflow: f64) -> Option<f64> {
+    let months = C.stock_months.get(g).copied().flatten();
+    let months = if P.prices.spoils_unkept && crate::prices::unkept(&P.prices, decay_of(C, g)) { Some(0.0) } else { months };
+    match months {
+        Some(m) if m == 0.0 => None,
+        Some(m) => Some(m * outflow),
+        None => Some(P.price_target_months * outflow),
+    }
+}
+
 /// The price a good opens at in every town: its base price, or its ceiling for
 /// a good the overlay marks `opens_dear`. Such a good is had nowhere in 1750
 /// and cannot be made for a century, and at its base price it would be bought
@@ -1378,9 +1402,9 @@ mod tests {
             zero.insert(list.into(), Value::Array(entries.iter().filter(|e| first(e)).map(unstaged).collect()));
             tree.insert(list.into(), Value::Array(entries.iter().filter(|e| !first(e)).cloned().collect()));
         }
-        // the news's shares, the land's lines and its machines' ladder are
-        // stage 0's (they say no stage)
-        for key in ["news", "improvement", "land_machines"] {
+        // the news's shares, the land's lines, its machines' ladder and the
+        // goods' groups are stage 0's (they say no stage)
+        for key in ["news", "improvement", "land_machines", "goods_section", "goods_group"] {
             if let Some(v) = all.get(key) {
                 zero.insert(key.into(), v.clone());
             }

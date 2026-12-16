@@ -56,6 +56,7 @@ use crate::family::chip_button;
 use crate::game::Game;
 use crate::icons::{icon, Icons};
 use crate::live::{Cmd, Live};
+use crate::replay::Replay;
 use crate::rulebook::Known;
 use crate::ui::{card, text, BTN, INK, MUTED};
 use crate::{clock, Data, Pick, Picked, Timeline, Toasts, UiFont};
@@ -137,11 +138,11 @@ impl Tool {
 /// game's thread told it (`SiteInfo::hand`, `edits::works_offered`).
 #[derive(Clone, Debug, PartialEq)]
 struct Offers {
-    /// "31, 40, in Melbourne's district"
+    /// "Site 63 km E · 81 km S · Melbourne market area"
     place: String,
     /// the methods a works by hand may be built of here, the best expected return first
     list: Vec<Offer>,
-    /// how many more the square's town knows, refused for want of room or of a market
+    /// other known methods, either refused or without a positive expected return
     more: usize,
 }
 
@@ -185,6 +186,22 @@ fn capital(s: &str) -> String {
 /// A sum of money as the core writes it, "12,400".
 fn sum(x: f64) -> String {
     isostate_core::util::fmt_thousands_f0(x)
+}
+
+/// A firm's quote, as the tray and the Making panel both give it:
+/// "Brickworks · Cost £622 · Expected return 42%/yr · Start 1 January 1792".
+pub fn quote(label: &str, cost: f64, ret: f64, when: &str) -> String {
+    // Every offer has a positive return. Don't round the smallest to zero.
+    let rate = if ret < 0.001 { "<0.1%".to_string() } else { isostate_core::util::fmt_pct(ret, usize::from(ret < 0.1)) };
+    format!("{label} · Cost £{} · Expected return {rate}/yr · Start {when}", sum(cost))
+}
+
+/// Where a site lies, as the firm's card says it: from the region's north-west corner to the
+/// middle of its square, "63 km E · 81 km S" (the core's `inspect`).
+pub fn site_words(cell: usize, width: usize) -> String {
+    let km = isostate_core::landform::CELL_M / 1000.0;
+    let w = width.max(1);
+    format!("{:.0} km E \u{b7} {:.0} km S", ((cell % w) as f64 + 0.5) * km, ((cell / w) as f64 + 0.5) * km)
 }
 
 /// What each size chip multiplies by.
@@ -279,11 +296,11 @@ impl Present {
 
 impl Sandbox {
     /// An edit taken back (back.rs): a run on stops, no edit is out, and the
-    /// ideas and the square's works are asked for again.
+    /// ideas are asked for again. The selection goes with the map's ring.
     pub fn forget(&mut self) {
         (self.run, self.sent, self.asking) = (None, None, false);
         (self.ideas, self.ideas_at) = (None, None);
-        (self.offers, self.turn) = (None, None);
+        (self.site, self.offers, self.turn) = (None, None, None);
         self.version += 1;
     }
 
@@ -424,6 +441,16 @@ impl Sandbox {
         }
     }
 
+    /// Closing the note or following a link can move the selection without
+    /// another map click. Don't leave Build it here aimed at the old site.
+    fn release_other_site(&mut self, what: Option<Pick>) {
+        let Some(site) = self.site else { return };
+        if !matches!(what, Some(Pick::Place { cell, .. }) if cell == site) {
+            (self.site, self.offers) = (None, None);
+            self.version += 1;
+        }
+    }
+
     /// The edit Build it here makes: the method chosen, on the cell under the spot taken.
     fn build(&self) -> Result<Edit, &'static str> {
         let Some(cell) = self.site else { return Err("Click the land first.") };
@@ -456,10 +483,10 @@ impl Sandbox {
         let Some(Ok(offers)) = &self.offers else { return None };
         let o = offers.list.iter().find(|o| Some(&o.name) == self.method.as_ref())?;
         let when = match self.turn {
-            Some(year) => format!("It is built at the year's turn, in January {year}."),
-            None => "It is built at the year's turn.".to_string(),
+            Some(year) => format!("1 January {year}"),
+            None => "now".to_string(),
         };
-        Some(format!("{} here: it costs {}, paid by hand, and should return {} a year. {when}", o.label, sum(o.cost), isostate_core::util::fmt_pct(o.ret, 0)))
+        Some(quote(&o.label, o.cost, o.ret, &when))
     }
 
     /// The label of the idea chosen, while it is among those not yet found.
@@ -514,7 +541,7 @@ impl Sandbox {
             Tool::Works if c[0] == 1 => "Click a works: it is closed at the year's turn, and its cash goes to its owners. The tool is put down after.".to_string(),
             Tool::Works if c[0] == 2 => "Click the land: a university is founded at the year's turn in the town whose district it is, paid for by the treasury. The tool is put down after.".to_string(),
             Tool::Works if c[0] == 3 => "Click in a town's district: its university is closed at the year's turn. The tool is put down after.".to_string(),
-            Tool::Works => "Click the land: the works that could stand there are listed here, each with what it costs and should return.".to_string(),
+            Tool::Works => "Select a site to compare costs and expected returns.".to_string(),
             Tool::Ground => crate::ground::hint(c[0], c[1], c[2] == 0),
         }
     }
@@ -676,8 +703,7 @@ fn tray_clicks(
 /// The town a click is on: the town clicked, or the one whose market the
 /// clicked works, pit or spot of open country trades in (as the inspector's
 /// own text reads it).
-fn town_of(data: &Data, what: Option<Pick>, k: usize) -> Option<usize> {
-    let r = &data.r;
+fn town_of(r: &Replay, what: Option<Pick>, k: usize) -> Option<usize> {
     match what? {
         Pick::Town(t) => Some(t),
         Pick::Firm(f) => r.header.firms.get(f).and_then(|f| usize::try_from(f.town).ok()),
@@ -690,7 +716,7 @@ fn town_of(data: &Data, what: Option<Pick>, k: usize) -> Option<usize> {
 /// where a pit stands on it, and building a works or founding a university
 /// where a town's ground does too, as the click on its square did; the cell
 /// under the spot is what the edit names. Anything else takes the thing.
-fn taken(sb: &Sandbox, data: &Data, what: Option<Pick>, at: Option<(f32, f32)>) -> Option<Pick> {
+fn taken(sb: &Sandbox, r: &Replay, what: Option<Pick>, at: Option<(f32, f32)>) -> Option<Pick> {
     let point = match sb.tool {
         Tool::Town => matches!(what, Some(Pick::Pit { .. })),
         Tool::Works => matches!(sb.chosen(Tool::Works, 0), 0 | 2) && matches!(what, Some(Pick::Pit { .. } | Pick::Town(_))),
@@ -698,16 +724,30 @@ fn taken(sb: &Sandbox, data: &Data, what: Option<Pick>, at: Option<(f32, f32)>) 
     };
     match at.filter(|_| point) {
         Some((x, z)) => {
-            let cell = crate::pick::cell_at(&data.r, x, z);
-            Some(if data.r.terrain[cell] > 0 { Pick::Place { x, z, cell } } else { what? })
+            let cell = crate::pick::cell_at(r, x, z);
+            Some(if r.terrain[cell] > 0 { Pick::Place { x, z, cell } } else { what? })
         }
         None => what,
     }
 }
 
+/// Build can select the land under a pit or a town. Keep that spot as the
+/// pick too, since game::ask_site only asks for offers for a picked place.
+fn map_click(sb: &mut Sandbox, r: &Replay, k: usize, picked: &mut Picked) -> Result<Option<Edit>, &'static str> {
+    let what = taken(sb, r, picked.what, picked.at);
+    let edit = sb.click(town_of(r, what, k), what)?;
+    if edit.is_none() {
+        picked.what = what;
+    }
+    Ok(edit)
+}
+
 /// A click on the map with a tool in hand: the edit goes to the simulation.
 #[allow(clippy::too_many_arguments)]
-fn use_tool(mut sb: ResMut<Sandbox>, picked: Res<Picked>, tl: Res<Timeline>, data: Res<Data>, live: Res<Live>, mut game: ResMut<Game>, mut toasts: ResMut<Toasts>, time: Res<Time>) {
+fn use_tool(mut sb: ResMut<Sandbox>, mut picked: ResMut<Picked>, tl: Res<Timeline>, data: Res<Data>, live: Res<Live>, mut game: ResMut<Game>, mut toasts: ResMut<Toasts>, time: Res<Time>) {
+    if sb.site.is_some() {
+        sb.release_other_site(picked.what);
+    }
     let first = sb.stamp.is_none();
     if sb.stamp == Some(picked.stamp) {
         return;
@@ -724,8 +764,7 @@ fn use_tool(mut sb: ResMut<Sandbox>, picked: Res<Picked>, tl: Res<Timeline>, dat
         return;
     }
     let tool = sb.tool;
-    let what = taken(&sb, &data, picked.what, picked.at);
-    let edit = match sb.click(town_of(&data, what, data.latest()), what) {
+    let edit = match map_click(&mut sb, &data.r, data.latest(), &mut picked) {
         Ok(Some(e)) => e,
         // a spot taken, with Build a works in hand: its list is asked for
         Ok(None) => return,
@@ -824,7 +863,8 @@ fn works_list(mut sb: ResMut<Sandbox>, game: Res<Game>, data: Res<Data>, live: R
         return;
     }
     // (the year in progress is the one after the newest worked out, and its turn the January after that)
-    let turn = (live.months > 0).then(|| data.r.y0 + data.latest() as i32 + 2);
+    // A month already requested will run before a new order, even while the clock still shows January.
+    let turn = (!live.at_turn()).then(|| data.r.y0 + data.latest() as i32 + 2);
     if sb.turn != turn {
         sb.turn = turn;
         sb.version += 1;
@@ -834,15 +874,15 @@ fn works_list(mut sb: ResMut<Sandbox>, game: Res<Game>, data: Res<Data>, live: R
     let r = &data.r;
     let at = format!("{}, {}", cell % r.w.max(1), cell / r.w.max(1));
     let place = match site.town.and_then(|t| r.header.towns.get(t)) {
-        Some(t) => format!("in {}'s district", t.name),
-        None => "in no town's district".to_string(),
+        Some(t) => format!("Site {} · {} market area", site_words(cell, r.w), t.name),
+        None => format!("Site {}", site_words(cell, r.w)),
     };
     let offers = Offers::of(&site.hand, place);
     if sb.keep_offers(offers.clone()) {
         match offers {
             Ok(o) => {
                 let each: Vec<String> = o.list.iter().map(|x| format!("{} {} {}", x.label.to_lowercase(), sum(x.cost), isostate_core::util::fmt_pct(x.ret, 0))).collect();
-                println!("sandbox: on {at}: {}{}", if each.is_empty() { "nothing offered".to_string() } else { each.join(", ") }, if o.more > 0 { format!("; {} more known, with no room, no market or no profit", o.more) } else { String::new() });
+                println!("sandbox: on {at}: {}{}", if each.is_empty() { "nothing offered".to_string() } else { each.join(", ") }, if o.more > 0 { format!("; {} other known methods", o.more) } else { String::new() });
             }
             Err(why) => println!("sandbox: on {at}: {why}"),
         }
@@ -1123,21 +1163,29 @@ fn choices(p: &mut ChildSpawnerCommands, f: &Handle<Font>, sb: &Sandbox) {
 /// With Build a works in hand and a square taken: where it is, the works that
 /// may stand there by their labels (the best expected return first, one
 /// chosen), how many more are known and refused, the line for the one chosen,
-/// and Build it here. "asking..." until the game's thread has said.
+/// and Build it here. "Checking site…" until the game's thread has said.
 fn works_offered(c: &mut ChildSpawnerCommands, f: &Handle<Font>, sb: &Sandbox) {
     match &sb.offers {
         None => {
             chip_row(c, |row| {
-                row.spawn(text(f, "asking...", 12.5, MUTED));
+                row.spawn(text(f, "Checking site…", 12.5, MUTED));
             });
         }
         Some(Err(why)) => {
             c.spawn(text(f, why, 12.5, INK));
         }
         Some(Ok(o)) => {
-            c.spawn(text(f, &format!("Here, {}:", o.place), 12.5, MUTED));
+            let tip = crate::tips::Tip::new("Site", crate::tips::TipBody {
+                term: "Site".into(),
+                says: crate::words::glossary().pieces(
+                    "The ground the new firm would occupy. Its town offers each method allowed on it with a positive expected return, at last year's prices. The edit creates the money to build it.",
+                    None,
+                ),
+                ..default()
+            });
+            c.spawn((text(f, &o.place, 12.5, MUTED), tip));
             if o.list.is_empty() {
-                c.spawn(text(f, "No works the town knows has room and a market here, and should pay.", 12.5, INK));
+                c.spawn(text(f, "No eligible methods", 12.5, INK));
             } else {
                 chip_row(c, |row| {
                     for x in &o.list {
@@ -1145,14 +1193,8 @@ fn works_offered(c: &mut ChildSpawnerCommands, f: &Handle<Font>, sb: &Sandbox) {
                     }
                 });
             }
-            match o.more {
-                0 => {}
-                1 => {
-                    c.spawn(text(f, "1 more is known here, with no room, no market or no profit for it.", 12.5, MUTED));
-                }
-                n => {
-                    c.spawn(text(f, &format!("{n} more are known here, with no room, no market or no profit for them."), 12.5, MUTED));
-                }
+            if o.more > 0 {
+                c.spawn(text(f, &format!("Other known methods · {}", o.more), 12.5, MUTED));
             }
             if let Some(line) = sb.offer_line() {
                 crate::ui::money_line(c, f, &line, 12.5, INK);
@@ -1165,6 +1207,32 @@ fn works_offered(c: &mut ChildSpawnerCommands, f: &Handle<Font>, sb: &Sandbox) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn build_asks_about_the_ground_under_a_town_or_pit_and_releases_a_dismissed_site() {
+        let r = crate::replay::tiny(1750);
+        let mut sb = Sandbox { tool: Tool::Works, ..default() };
+        for what in [Pick::Town(0), Pick::Pit { cell: 0, class: crate::world::QUARRY }] {
+            let mut picked = Picked { what: Some(what), at: Some((1.25, 0.5)), stamp: 3, ..default() };
+            assert_eq!(map_click(&mut sb, &r, 0, &mut picked), Ok(None));
+            assert_eq!(picked.what, Some(Pick::Place { x: 1.25, z: 0.5, cell: 1 }));
+            assert_eq!((sb.site, picked.stamp), (Some(1), 3));
+            sb.keep_offers(Ok(Offers { place: String::new(), list: vec![], more: 0 }));
+            sb.release_other_site(picked.what);
+            assert!(sb.offers.is_some());
+            sb.release_other_site(None);
+            assert!(sb.site.is_none() && sb.offers.is_none());
+        }
+        // A label has no map position. It cannot supply a building site.
+        let mut label = Picked { what: Some(Pick::Town(0)), ..default() };
+        assert!(map_click(&mut sb, &r, 0, &mut label).is_err());
+        assert_eq!((sb.site, label.what), (None, Some(Pick::Town(0))));
+        // Undo removes the selection, so there's no site awaiting an answer.
+        let mut land = Picked { what: Some(crate::pick::at_cell(1, r.w)), ..default() };
+        assert_eq!(map_click(&mut sb, &r, 0, &mut land), Ok(None));
+        sb.forget();
+        assert_eq!(sb.site, None);
+    }
 
     #[test]
     fn a_tool_makes_the_edit_its_chips_say() {
@@ -1215,7 +1283,7 @@ mod tests {
         assert_eq!(stands_from("By hand: a town to be founded at 31, 40, in Melbourne's district, at the end of 1791"), Some(1792));
         assert_eq!(stands_from("a town is already to be founded this year, at 31, 40"), None);
         // works (stage 7b). Build a works: a spot takes the site and makes no edit, and the
-        // list asked about it is "asking..." until it comes
+        // list asked about it is "Checking site…" until it comes
         sb.tool = Tool::Works;
         sb.choice[Tool::Works.index()] = [0, 0, 0];
         assert_eq!(sb.click(Some(1), Some(at(2950))), Ok(None));
@@ -1244,12 +1312,22 @@ mod tests {
         let o = sb.offers.clone().unwrap().unwrap();
         assert_eq!((o.list.iter().map(|x| x.name.as_str()).collect::<Vec<_>>(), o.more), (vec!["brickworks", "brewery"], 2));
         assert_eq!(sb.method.as_deref(), Some("brickworks"));
+        assert_eq!(sb.offer_line().unwrap(), "Brickworks · Cost £622 · Expected return 42%/yr · Start now");
         sb.turn = Some(1792);
-        assert_eq!(sb.offer_line().unwrap(), "Brickworks here: it costs 622, paid by hand, and should return 42% a year. It is built at the year's turn, in January 1792.");
+        let line = sb.offer_line().unwrap();
+        assert_eq!(line, "Brickworks · Cost £622 · Expected return 42%/yr · Start 1 January 1792");
+        let sums: Vec<_> = crate::ui::money_pieces(&line).into_iter().filter(|(_, ink)| ink.is_some()).collect();
+        assert_eq!(sums, [("£622".to_string(), Some(true)), ("42%/yr".to_string(), Some(false))]);
         // Build it here makes BuildWorks with the method chosen, on the cell under the spot taken
         assert_eq!(sb.build(), Ok(Edit::BuildWorks { method: "brickworks".into(), cell: 2950 }));
         sb.method = Some("brewery".into());
         assert_eq!(sb.build(), Ok(Edit::BuildWorks { method: "brewery".into(), cell: 2950 }));
+        let small = Ok(vec![option("brewery", 16999.0, 0.0004, Ok(()), true)]);
+        assert_eq!(site_words(2950, 100), "101 km E \u{b7} 59 km S", "the firm card's form, not the square's numbers");
+        sb.keep_offers(Offers::of(&small, format!("Site {}", site_words(2950, 100))));
+        let line = sb.offer_line().unwrap();
+        assert!(line.contains("Expected return <0.1%/yr"));
+        assert!(crate::ui::money_pieces(&line).contains(&("<0.1%/yr".to_string(), Some(false))));
         // a method no longer offered is not built
         sb.method = Some("ironworks".into());
         assert!(sb.build().is_err());

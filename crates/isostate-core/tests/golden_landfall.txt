@@ -169,10 +169,18 @@
 # exp(y ln x), which differs from libm's pow in the last few bits; every
 # history moves in its last bits from the first month and the years carry that
 # on. No rule changed.
+# Taken: the record's header carries the goods key; no number of the game
+# moves
+# Taken: ways.rail_round_water on in the game, with the steeper grade a link
+# needs across a lake (night/g-rail-water-on, merged with main): the railway
+# no longer coils in a box with a lake and every link a grade can lay is
+# found; nothing in the economy reads the course, so only the rail log
+# (run.bin) moves
+# Taken: the railway's least radius on in the game (ways.rail_radius): nothing in the economy reads the course, so only the rail log (run.bin) moves
 1750-1900 economy  0xeb295e7c2a155aa5
 1750-1900 books    0x24889836b7f4ac48
 1750-1900 news     0x25608abbac735220
 1901-2050 economy  0x00e9fc0bf7ab21c5
 1901-2050 books    0x07a98cd98ca67f65
 1901-2050 news     0x4ee8d6f4173be2da
-1901-2050 run.bin  0x4590606034818836
+1901-2050 run.bin  0xd1f876e5d9c716a2

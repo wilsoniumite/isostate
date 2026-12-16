@@ -1314,9 +1314,10 @@ impl Field {
     /// The least grade, from `g` up by 5 per cent at a time, at which the
     /// straight piece from `a` at level `ka` to `b` at level `kb` climbs from
     /// one to the other, as the search reads it (`least_grade`): `g` itself
-    /// where it does, or where the piece leaves the box or crosses standing water.
+    /// where it does, or where the piece leaves the box or crosses standing
+    /// water a ferry may cross (none, for a way that rounds it, `Card::round_water`).
     pub(crate) fn straight_grade<L: Fine + ?Sized>(&self, l: &L, a: (f32, f32), ka: i32, b: (f32, f32), kb: i32, g: f32) -> f32 {
-        self.piece(l, a, b).map_or(g, |pc| least_grade(&pc, ka, kb, g))
+        self.piece(l, a, b).map_or(g, |pc| least_grade(&pc, ka, kb, g, self.card.round_water))
     }
 
     /// The straight piece from `p` to `q`, the ground read on the line.
@@ -1669,9 +1670,13 @@ pub(crate) fn ladder_grade<L: Fine + ?Sized>(fd: &Field, l: &L, a: (f32, f32), k
 
 /// The least grade, from `g` up by 5 per cent at a time, at which the
 /// straight piece's two ends at levels `ka` and `kb` lie within reach of
-/// each other: `g` itself where they do.
-fn least_grade(pc: &Piece, ka: i32, kb: i32, g: f32) -> f32 {
-    let water = (0..pc.gaps.len()).any(|i| pc.water[i] || pc.water[i + 1]);
+/// each other: `g` itself where they do. Where the piece crosses standing
+/// water a ferried way's level is free there, so `g` itself; a way never
+/// ferried (`round`, `Card::round_water`) climbs over the water's gaps as
+/// over the land's, as its search holds its levels to the grade's climb over
+/// the straight distance left, so it reads the grade the land on either side needs.
+fn least_grade(pc: &Piece, ka: i32, kb: i32, g: f32, round: bool) -> f32 {
+    let water = !round && (0..pc.gaps.len()).any(|i| pc.water[i] || pc.water[i + 1]);
     let mut g = g;
     while !water && pc.gaps.iter().map(|&gap| reach(g, gap, false).unwrap_or(0)).sum::<i32>() < (ka - kb).abs() && g < 1e6 {
         g *= 1.05;
@@ -1912,7 +1917,7 @@ fn walk_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, f3
         let on = fd.within(a, b);
         return search_built(fd, land, a, b, known, f32::INFINITY, Quick::Within(&on), bs.g);
     }
-    let (guess, states) = quick_guess(fd, land, a, b, known, bs.g);
+    let (guess, states) = quick_guess(fd, land, a, b, known, bs.g, true);
     let mut got = search_built(fd, land, a, b, known, guess, Quick::Full, bs.g);
     got.states += states;
     got
@@ -1922,8 +1927,10 @@ fn walk_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, f3
 /// (`walk_built`), a little raised, and the levels they carried: a trunk
 /// road's link sought before is first sought over the squares of the way
 /// found then (`Quick::Along`), and where that finds none, each square's
-/// levels near its ground (`Quick::Near`). Infinite where neither finds a way.
-fn quick_guess<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, f32), known: f32, g: f32) -> (f32, u64) {
+/// levels near its ground (`Quick::Near`), and with `wider`, where that finds
+/// none, within four and then sixteen times as near. Infinite where none finds
+/// a way.
+fn quick_guess<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, f32), known: f32, g: f32, wider: bool) -> (f32, u64) {
     let mut quick = Sought::default();
     if !fd.along.is_empty() {
         // a trunk road's link sought before: first over the squares of the way found then
@@ -1938,6 +1945,22 @@ fn quick_guess<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, f
     }
     if !quick.found {
         let near = reach(g, 0.5 * CELL_M / FINE as f32, false).unwrap_or(0);
+        let states = quick.states;
+        quick = search_built(fd, land, a, b, known, f32::INFINITY, Quick::Near(near), g);
+        quick.states += states;
+    }
+    // where none is found that near, at the ruling grade (`wider`), each square's levels within
+    // four times as many, and then sixteen times: a way across ground too steep for a formation
+    // near it (a coast's cliff, a valley's side) is found there with some thousands of levels
+    // carried, and bounds the full search, which with no bound read every level of the box (3.1
+    // million levels, 1.6 s of one year's end on settled area 17 in 1848). Not at a steeper
+    // grade: there the straight line bounds the search already, and the wider searches found
+    // nothing under it on the runs measured (docs/rules/courses.md, "the year's end's spikes")
+    for wide in [4, 16] {
+        if quick.found || !wider {
+            break;
+        }
+        let near = reach(g, 0.5 * CELL_M / FINE as f32, false).unwrap_or(0).max(1) * wide;
         let states = quick.states;
         quick = search_built(fd, land, a, b, known, f32::INFINITY, Quick::Near(near), g);
         quick.states += states;
@@ -2284,7 +2307,7 @@ fn search_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, 
             path = Vec::new();
             break;
         }
-        let steeper = least_grade(&straight, ka, kb, g);
+        let steeper = least_grade(&straight, ka, kb, g, fd.card.round_water);
         if steeper <= g {
             return Sought { states, refused, ..none(false) };
         }
@@ -2292,7 +2315,7 @@ fn search_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, 
         steep = true;
         if !fd.card.plain && !matches!(quick, Quick::Within(_)) {
             // the quick searches' guess at the steeper grade
-            let (gs, more) = quick_guess(fd, land, a, b, known, g);
+            let (gs, more) = quick_guess(fd, land, a, b, known, g, false);
             guess = gs;
             states += more;
         }

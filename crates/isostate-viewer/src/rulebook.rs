@@ -602,6 +602,8 @@ mod tests {
             // (since 15 December 2026; fixed when the game begins, because the room's
             // state is made with the island: docs/rules/wants.md)
             "wants: wants.enabled off: fixed when the game begins",
+            // (since 16 December 2026: docs/rules/trade.md)
+            "trade: trade.routes On Off",
         ];
         let said = switches_offered(&default_params());
         eprintln!("{said:#?}");

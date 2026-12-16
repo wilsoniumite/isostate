@@ -51,6 +51,234 @@ fn the_compile_gives_the_same_bytes_twice() {
 }
 
 #[test]
+fn tool_hours_follow_the_shop_and_the_metal_used_up() {
+    let mx = matter();
+    let game = compile::read_game(&texts().content).unwrap();
+    let w = world(&Arm::default());
+    // The survey (machines.toml, unit 261) reports a dozen six-pound mattocks.
+    // The factory buys its power separately, so leave out the engineer's 1.3 minutes.
+    let kg = 12.0 * 6.0 * 0.45359237;
+    for (name, hours) in [("smithy", 132.0), ("edge_tool_works", 132.0), ("tool_factory", 7.0 + (9.9 - 1.3) / 60.0)] {
+        let card = w.cards.iter().find(|c| c.method == name).unwrap();
+        let r = mx.row(&card.row).unwrap();
+        let row = &mx.hm.rows[r];
+        let metal = mx.row_mass(r, row.main, 0).unwrap();
+        let h = row.labour / row.out_of(row.main);
+        assert!((h / metal - hours / kg).abs() < 0.00001, "{name}: {h} hours on {metal} kg");
+        // The lifetime of the implement changes how many implement-years a unit contains.
+        // It must not discount the metal or the work a second time.
+        assert!((card.per_unit * metal - game.unit_kg("tools").unwrap()).abs() < 1e-9);
+        if name == "tool_factory" {
+            assert!(!mx.allowed_1750[r]);
+            assert_eq!(card.acc.folds["work"].0, "compound engine");
+            assert!(card.heat > 0.0);
+        } else {
+            assert!(!card.acc.folds.contains_key("work"));
+        }
+    }
+}
+
+#[test]
+fn engines_also_drive_the_preparation_of_their_own_coal() {
+    let mx = matter();
+    let w = world(&Arm::default());
+    let work = mx.good("work").unwrap();
+    for name in ["tool_factory", "coal_power_station"] {
+        let card = w.cards.iter().find(|c| c.method == name).unwrap();
+        let gross = card.acc.folds["work"].1;
+        let drive = &mx.hm.rows[mx.row(&card.row).unwrap()];
+        let net = card.per_unit * drive.in_of(work) / drive.out_of(drive.main);
+        let mut own = 0.0;
+        for (key, (name, quantity)) in &card.acc.folds {
+            let r = &mx.hm.rows[mx.row(name).unwrap()];
+            let g = mx.good(key).unwrap();
+            if g != work {
+                own += quantity / (r.out_of(g) - r.in_of(g)) * r.in_of(work);
+            }
+        }
+        assert!(own > 0.0 && (gross - own - net).abs() < 1e-10 * net, "{name}: {gross} - {own} for {net} MJ");
+        assert!(!card.acc.dropped.keys().any(|k| k.starts_with("work ")));
+    }
+}
+
+#[test]
+fn a_fold_that_uses_up_its_whole_output_is_reported() {
+    // Give the engine a heater that needs one MJ of work per MJ the engine can turn out.
+    let mut mx = Matter::new();
+    let work = mx.good("work").unwrap();
+    let heat = mx.good("heat:200").unwrap();
+    let engine = mx.row("compound engine").unwrap();
+    let heater = mx.p.best[heat].unwrap();
+    mx.hm.rows[engine].ins = vec![(heat, mx.hm.rows[heater].out_of(heat))];
+    mx.hm.rows[heater].ins = vec![(work, mx.hm.rows[engine].out_of(work))];
+    let map = compile::Map { of: Default::default(), fuel: Default::default() };
+    let folder = compile::Folder {
+        mx: &mx, map: &map, fold: [(work, engine), (heat, heater)].into(),
+        count: Default::default(), depth: 24, year: 1850, best: &Default::default(),
+    };
+    let mut acc = compile::Acc::default();
+    folder.take(&mut acc, work, 1.0, false, 1);
+    assert_eq!(acc.dropped["work (a loop: its fold takes as much as it gives)"], 1.0);
+    assert_eq!(acc.folds["work"].1, 1.0);
+}
+
+#[test]
+fn the_hand_pass_keeps_shaping_fitting_and_cutting() {
+    let mx = matter();
+    let mut seen = [false; 2];
+    for (i, row) in mx.hm.rows.iter().enumerate() {
+        let key = mx.key(row.main);
+        let group = if key.starts_with("prod:machinery:") { 0 } else if key.starts_with("prod:machining:") { 1 } else { continue };
+        let written = mx.e.m.rows[i].labour;
+        assert!(written > 0.0 && (row.labour - written).abs() < 1e-10 * written, "{}", row.name);
+        seen[group] = true;
+    }
+    assert_eq!(seen, [true, true]);
+    // 0.64 kg cast, 0.30 forged at unit 391's hours per kg, then 0.06 h fitting.
+    // The chips cost extra in their own row. Metal lost in the foundry needs no fitting.
+    let i = mx.row("general: iron frame, forgings of wrought iron, bearings of brass (copper and 30% zinc)").unwrap();
+    let row = &mx.hm.rows[i];
+    let expected = (0.64 * 5.0 + 0.30 * 36.0) / (150.0 * 0.45359237) + 0.06;
+    assert!((row.labour / row.out_of(row.main) - expected).abs() < 0.00001);
+}
+
+#[test]
+fn paper_keeps_the_mills_hours_and_leather_keeps_the_pits() {
+    let mx = matter();
+    let kinds = isostate_matter::kinds::all();
+    let vat = 8.0 * 12.0 / (111.1 * 0.45359237);
+    let machine = 75_978.0 * 60.0 * 52.0 / (4_216_708.0 * 907.18474);
+    for (name, h_kg) in [("paper from rags", vat), ("paper from linen rags", vat), ("paper from wood pulp", machine)] {
+        let i = mx.row(name).unwrap();
+        let row = &mx.hm.rows[i];
+        let split = &mx.split[i];
+        assert_eq!(kinds[split.kind.unwrap()].name, "papermaking");
+        assert!(!isostate_matter::labour::through_rule(&kinds[split.kind.unwrap()]));
+        let expected = h_kg * row.out_of(row.main);
+        assert!((mx.e.m.rows[i].labour - expected).abs() < 1e-10, "{name}");
+        assert!((row.labour - expected).abs() < 1e-10, "{name}");
+        assert!((split.split.iter().sum::<f64>() - expected).abs() < 1e-10, "{name}");
+        assert!(split.split[1] > 0.0 && split.split[3] > 0.0);
+    }
+    let i = mx.row("tan hides with bark").unwrap();
+    let split = &mx.split[i];
+    assert_eq!(kinds[split.kind.unwrap()].name, "tanning and paper");
+    assert!((split.split[1] - 0.02 * 6205.0 / 2500.0).abs() < 1e-10);
+}
+
+#[test]
+fn dressing_stone_takes_the_masons_hours_by_volume() {
+    let mx = matter();
+    let kinds = isostate_matter::kinds::all();
+    let i = mx.row("mix stone masonry (dressed limestone in lime mortar)").unwrap();
+    let split = &mx.split[i];
+    assert_eq!(kinds[split.kind.unwrap()].name, "dressed stone");
+    // McAlpine's face stone. Twelve hours for half a cubic yard cut or three laid.
+    let hours = 12.0 * (1.0 / 0.50 + 1.0 / 3.0) / 0.9144_f64.powi(3) / 2400.0;
+    for labour in [mx.e.m.rows[i].labour, mx.hm.rows[i].labour, split.split.iter().sum()] {
+        assert!((labour / hours - 1.0).abs() < 0.0001);
+    }
+    for name in ["mix brickwork in lime mortar", "mix brickwork in cement mortar"] {
+        let j = mx.row(name).unwrap();
+        assert_eq!(kinds[mx.split[j].kind.unwrap()].name, "masonry and concrete");
+        assert_eq!(mx.e.m.rows[j].labour, isostate_matter::rules::H_OP / 1000.0);
+    }
+}
+
+#[test]
+fn each_works_forms_its_own_material_once_and_keeps_its_kiln() {
+    let mx = matter();
+    let game = compile::read_game(&texts().content).unwrap();
+    let hand = compile::read_hand(&texts().hand).unwrap();
+    let (map, _) = compile::build_map(mx, &game, &hand).unwrap();
+    let cache = std::cell::RefCell::default();
+    assert_eq!(map.of[&mx.good("mat:fired_clay").unwrap()].0, "bricks");
+    for k in ["mat:porcelain", "mat:glass", "mat:glass_potash"] {
+        assert!(!map.of.contains_key(&mx.good(k).unwrap()), "{k} is still an industrial material");
+    }
+    let sheet = 1.0 / (0.709 * 58.64 * 0.45359237);
+    for (name, rate) in [
+        ("potbank", 2.0 * 3000.0 * 1.5125 / (22.0 * 907.185) - 0.0054),
+        ("pottery_works", 23.0 * 72.0 * 1.709 / (4.5 * 1016.0) - 0.0054),
+        ("glasshouse", 180.0 / 135.0),
+        ("sheet_glass", sheet),
+        ("tank_furnace", sheet),
+    ] {
+        let gm = game.methods.iter().find(|m| m.name == name).unwrap();
+        let mut hm = hand.method[name].clone();
+        let make = |h: &compile::HandMethod| compile::method_card(mx, &game, &hand, &map, &cache, gm, h);
+        let c = make(&hm).unwrap();
+        let end = mx.row(hm.finish.take().unwrap().as_str()).unwrap();
+        let base = make(&hm).unwrap();
+        let kg = game.unit_kg(&gm.output).unwrap();
+        assert_eq!(c.per_unit, kg);
+        assert!(!c.inputs.contains_key(&gm.output));
+        assert!(!c.inputs.contains_key("bricks"));
+        assert_eq!(c.capital, base.capital);
+        let bill = c.capital.as_ref().unwrap();
+        assert!(bill["bricks"] > 0.0 && !bill.contains_key("pottery"));
+        // The two kilns, working floor and roof in plant.toml, per unit of monthly capacity.
+        let kg_in_brick = bill["bricks"] * game.unit_kg("bricks").unwrap();
+        let expected = kg * 12.0 * (259228.0 + 135453.0 + 36000.0) / 4380954.0;
+        assert!((kg_in_brick - expected).abs() < 1e-10);
+        let n = mx.hm.rows[end].out_of(mx.hm.rows[end].main);
+        for h in [mx.e.m.rows[end].labour, mx.hm.rows[end].labour, mx.split[end].split.iter().sum()] {
+            assert!((h / n - rate).abs() < 1e-10, "{name}");
+        }
+        for i in 0..5 {
+            assert!((c.own[i] - base.own[i] - kg * mx.split[end].split[i] / n).abs() < 1e-10);
+        }
+        if gm.output == "pottery" {
+            assert!((base.own.iter().sum::<f64>() / kg - 0.0054).abs() < 0.0001);
+        }
+        if name == "pottery_works" {
+            assert!((c.heat - 2.0 * base.heat).abs() < 1e-10);
+            let lining = |card: &compile::Card| card.acc.folds["prod:furnace:1200"].1;
+            assert!((lining(&c) - lining(&base) - kg / 1000.0).abs() < 1e-10);
+            assert_eq!(c.inputs["clay"], base.inputs["clay"]);
+            assert!(c.inputs["stone"] > base.inputs["stone"]);
+        } else {
+            assert_eq!(c.inputs, base.inputs);
+            assert_eq!(c.heat, base.heat);
+            assert!((c.acc.labour_h() - base.acc.labour_h() - kg * rate).abs() < 1e-10);
+        }
+        hm.finish = Some("form porcelain tableware".into());
+        assert!(make(&hm).unwrap_err().contains("must form"), "{name} cannot form porcelain");
+    }
+}
+
+#[test]
+fn a_year_at_table_pays_for_the_finished_ware_over_its_life() {
+    let mx = matter();
+    for (service, product, life) in [
+        ("tableware", "earthenware", 1.0), ("tableware", "creamware", 1.0), ("tableware", "china", 3.0),
+        ("tableware", "forest_glass", 1.0), ("tableware", "tumblers", 1.5), ("wares", "earthenware", 2.0),
+    ] {
+        let g = mx.good(&format!("prod:{product}")).unwrap();
+        let s = mx.good(&format!("prod:{service}")).unwrap();
+        let row = mx.hm.rows.iter().find(|r| r.main == s && r.in_of(g) > 0.0).unwrap();
+        assert_eq!(row.ins.len(), 1);
+        assert_eq!(row.in_of(g) * life, row.out_of(s));
+        assert_eq!(row.hours(), 0.0);
+        assert_eq!(mx.mass(g, 0), Some(1.0));
+    }
+    let sheet = mx.good("prod:sheet_glass").unwrap();
+    for (name, h) in [
+        ("form porcelain tableware", 168.75 * 3200.0 / 225_000.0 * 0.9 - 0.0054),
+        ("blow and finish drinking glasses", 737.13 * 4.7 / (88_998.0 * 0.180)),
+    ] {
+        let r = mx.row(name).unwrap();
+        for row in [&mx.e.m.rows[r], &mx.hm.rows[r]] {
+            assert!((row.labour / row.out_of(row.main) - h).abs() < 1e-10);
+        }
+    }
+    let env = mx.good("prod:envelope").unwrap();
+    let melt = mx.good("mat:glass").unwrap();
+    assert!(mx.hm.rows.iter().any(|r| r.main == env && r.in_of(sheet) > 0.0));
+    assert!(!mx.hm.rows.iter().any(|r| r.main == env && r.in_of(melt) > 0.0));
+}
+
+#[test]
 fn every_row_the_hand_file_names_is_in_the_menu_of_1750() {
     let mx = matter();
     let hand = compile::read_hand(&texts().hand).unwrap();
@@ -108,6 +336,82 @@ fn mass_is_kept_at_the_card_but_where_listed() {
 }
 
 #[test]
+fn local_delivery_prices_wood_once_and_keeps_the_fellers_hours() {
+    let t = texts();
+    let w = world(&Arm::default());
+    let wood = w.land.iter().find(|l| l.good == "timber").unwrap();
+    let hand = compile::read_hand(&t.hand).unwrap();
+    let game = compile::read_game(&t.content).unwrap();
+    let kg = game.unit_kg("timber").unwrap();
+    // Clark's price a dry pound over the mean of the five farm day wages in 1700-49.
+    let day = (10.2 + 9.9 + 9.6 + 10.8 + 10.8) / 5.0;
+    let days = kg * 0.8 / 0.45359237 * 0.062 / day;
+    let expected = days * hand.chosen.wage / 26.0;
+    let price = |world: &compile::Written, good: &str| {
+        let content = &world.files.iter().find(|f| f.0 == "content.toml").unwrap().1;
+        let v: toml::Value = toml::from_str(content).unwrap();
+        let item = v["meta"]["goods"].as_array().unwrap().iter().find(|g| g["name"].as_str() == Some(good)).unwrap();
+        item["price"].as_float().unwrap()
+    };
+    assert!((price(&w, "timber") - expected).abs() < 0.000005);
+    // Removing the value leaves the old labour-share price. No change in cutting time, land
+    // productivity or task shares, but the works making charcoal pays for the same dearer wood.
+    let without = t.hand.replace("delivered_h_t = 85.26", "");
+    let old = compile::compile(matter(), &t.content, &t.tasks, &without, &Arm::default(), &t.commit).unwrap();
+    let cut = old.land.iter().find(|l| l.good == "timber").unwrap();
+    assert_eq!((wood.h, wood.a, wood.alpha, wood.own), (cut.h, cut.a, cut.alpha, cut.own));
+    assert!(cut.delivered_h.is_none());
+    assert!((price(&old, "timber") - cut.h / compile::HOURS_A_MONTH * hand.chosen.wage / (1.0 - cut.alpha)).abs() < 1e-6);
+    assert!(price(&w, "charcoal") > price(&old, "charcoal"));
+    assert_eq!(price(&w, "grain"), price(&old, "grain"));
+    for arm in [Arm { methods: true, land: false, prices: Prices::Compiled }, Arm { prices: Prices::Today, ..Arm::default() }] {
+        assert_eq!(price(&world(&arm), "timber"), game.good("timber").unwrap().price);
+    }
+}
+
+#[test]
+fn a_delivered_value_must_be_positive_and_finite() {
+    let t = texts();
+    for bad in ["0.0", "-1.0", "nan", "inf"] {
+        let hand = t.hand.replace("delivered_h_t = 85.26", &format!("delivered_h_t = {bad}"));
+        let Err(err) = compile::compile(matter(), &t.content, &t.tasks, &hand, &Arm::default(), &t.commit) else {
+            panic!("accepted a delivered price of {bad}");
+        };
+        assert!(err.contains("[sector.forestry]") && err.contains("delivered_h_t"), "{err}");
+    }
+}
+
+#[test]
+fn only_the_land_compile_sets_the_stock_of_wood_per_cell() {
+    let t = texts();
+    let capacity = |world: &compile::Written| {
+        let params = &world.files.iter().find(|f| f.0 == "params.toml").unwrap().1;
+        let v: toml::Value = toml::from_str(params).unwrap();
+        assert!(v.get("clearing_timber").is_none());
+        assert!(v.get("forest_regrow").is_none());
+        v.get("forest_capacity").map(|x| x.as_float().unwrap())
+    };
+    let kg = compile::read_game(&t.content).unwrap().unit_kg("timber").unwrap();
+    let stock = capacity(&world(&Arm::default())).unwrap();
+    assert!((stock * kg / 1000.0 / 400.0 - 118.57).abs() < 1e-6);
+    assert_eq!(capacity(&world(&Arm { land: true, methods: false, prices: Prices::Today })), Some(stock));
+    assert_eq!(capacity(&world(&Arm { land: false, ..Arm::default() })), None);
+    let field = "standing_timber_t_ha = 118.57";
+    let compile_with = |value: &str| compile::compile(matter(), &t.content, &t.tasks, &t.hand.replace(field, value), &Arm::default(), &t.commit);
+    assert_eq!(capacity(&compile_with("").unwrap()), None);
+    let less = compile_with("standing_timber_t_ha = 59.285").unwrap();
+    assert!((capacity(&less).unwrap() / stock - 0.5).abs() < 1e-10);
+    let tiny = compile_with("standing_timber_t_ha = 1e-13").unwrap();
+    assert!(capacity(&tiny).unwrap() > 0.0);
+    for bad in ["0.0", "-1.0", "nan", "inf"] {
+        let Err(err) = compile_with(&format!("standing_timber_t_ha = {bad}")) else {
+            panic!("accepted a timber stock of {bad}");
+        };
+        assert!(err.contains("standing_timber_t_ha"), "{err}");
+    }
+}
+
+#[test]
 fn every_arm_writes_a_world_and_today_s_prices_are_today_s() {
     for arm in [Arm { methods: true, land: false, prices: Prices::Compiled }, Arm { methods: false, land: true, prices: Prices::Compiled },
         Arm { methods: true, land: true, prices: Prices::Today }] {
@@ -140,5 +444,48 @@ fn the_world_is_what_the_compile_writes_now() {
             .unwrap_or_else(|| format!("{} lines on disk, {} now", on_disk.lines().count(), text.lines().count()));
         assert!(on_disk == *text,
             "data/worlds/matter/{name} is not what the compile writes now ({first}); recompile it from the repository's root:\n  cargo run --profile work -p isostate-matter --example compile -- --out data/worlds/matter");
+    }
+}
+
+/// The staple food (data/diet.toml): each period's parts add up to its total and name a source that is there;
+/// each basket holds every food of its period once, in a part or left out; its rows are in the menu of 1750;
+/// and a unit's own food (bread grain) is counted at the unit's own Mcal a kilogram, so that a basket of bread
+/// grain alone would be today's 18.1 kg of wheat.
+#[test]
+fn the_diet_adds_up_and_each_basket_holds_every_food_once() {
+    let mx = matter();
+    let d = compile::read_diet(compile::DIET).unwrap();
+    for p in &d.period {
+        let sum: f64 = p.parts.iter().map(|f| f.kcal).sum();
+        assert!((sum - p.kcal).abs() < 0.05, "period {}: its parts add up to {sum}, not {}", p.key, p.kcal);
+        assert!(d.source.iter().any(|s| s.id == p.source), "period {}: no source {:?}", p.key, p.source);
+        for f in &p.parts {
+            assert!(f.status.is_none() || f.why.is_some(), "period {}, {}: estimated with no why", p.key, f.name);
+        }
+    }
+    for (key, b) in &d.basket {
+        let p = d.period(&b.period).unwrap();
+        for f in &p.parts {
+            let n = b.parts.iter().filter(|x| x.names.contains(&f.name)).count() + b.left.iter().filter(|x| x.name == f.name).count();
+            assert_eq!(n, 1, "basket {key}: {} is held {n} times", f.name);
+        }
+        for part in &b.parts {
+            let r = mx.row(&part.row).unwrap_or_else(|| panic!("basket {key}: no row {:?}", part.row));
+            assert!(mx.allowed_1750[r], "basket {key}: {:?} is not known in 1750", part.row);
+            assert!(mx.good(&part.good).is_some(), "basket {key}: no good {:?}", part.good);
+        }
+        for r in b.fold.values() {
+            assert!(mx.row(r).is_some(), "basket {key}: no row {r:?} to fold");
+        }
+        let bread = b.parts.iter().find(|x| x.names.iter().any(|n| n == "wheat")).unwrap();
+        assert_eq!(bread.mcal_kg, b.unit_mcal_kg, "basket {key}: the unit's own food at another Mcal a kilogram");
+        let shares: f64 = d.shares(b).unwrap().iter().map(|x| x.1).sum();
+        assert!((shares - 1.0).abs() < 1e-12);
+    }
+    let hand = compile::read_hand(&texts().hand).unwrap();
+    for (g, hg) in &hand.good {
+        if let Some(k) = &hg.diet {
+            assert!(d.basket.contains_key(k), "[good.{g}] names basket {k:?}, which data/diet.toml has not");
+        }
     }
 }

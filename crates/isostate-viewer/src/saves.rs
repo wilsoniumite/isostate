@@ -581,6 +581,8 @@ pub enum Place {
 #[derive(Clone, Debug)]
 pub struct Listed {
     pub path: PathBuf,
+    /// Whether replacing this save sets a copy aside (the same rule as Saver).
+    pub has_orders: bool,
     pub place: Place,
     pub seed: u64,
     pub families: usize,
@@ -672,6 +674,7 @@ pub fn listed_in(folder: &Path) -> Vec<Listed> {
             let when = entry.metadata().ok().and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_secs());
             match read(&path) {
                 Ok(s) => out.push(Listed {
+                    has_orders: holds_orders(&s),
                     place,
                     seed: s.seed,
                     families: s.families,

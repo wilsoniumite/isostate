@@ -15,6 +15,7 @@ where a hard name "goes with roles part 2", it is still in the code today.
 
 ## In short
 
+- **16 December 2026. A smith's hours survive the hand pass.** For tools and machinery the workshop sets the total. The hand pass divides those hours among tasks. Inferring the total from the tasks we could read had left almost nothing for forging. The smith and the powered shop now have separate rows. Where an engine powers the preparation of its own coal, the compile charges the gross work needed to give the net drive. For a fraction `f` spent on the fuel itself, each MJ delivered takes `1 / (1 - f)` MJ at the shaft. If the inputs use up the whole output, the compile records the unsatisfied demand. See [the workshops](../worlds/matter.md#the-workshops-16-december-2026).
 - **15 December 2026: the compile is built and its world played.** `data/worlds/matter/`, compiled from the hand file by `cargo run --profile work -p isostate-matter --example compile`, plays the gate's areas to 2050 on both starts with no failed run, and is not the game made richer: matter's goods cost 0.002 to 0.05 of the game's hours while carriage costs what it did, so carters take a quarter of the hands, and a kept saw pit that never hires starves the machinery and the railway ([../worlds/matter.md](../worlds/matter.md)).
 - **The form the core reads cannot hold most of what the route says matter writes.** Of the route's five
   contents (goods with a mass, methods with several outputs, plants with a life, deposits, ideas with parents
@@ -192,6 +193,16 @@ tallow and hide a tenth each).
   as now.
 - **The pasture** is written from matter's split row for wool: wool carries its quarter of the sheep, and the
   rest of the sheep goes to the sidecar. So food stays grain alone, as it is today.
+- **Standing wood** (16 December 2026). The thirty-good world writes `forest_capacity` when it writes
+  the land. Take the air-dry tonnes of wood standing on a hectare in full cover, multiply by 400 hectares
+  and divide by the tonnes in a unit of timber. The core applies the share of the square and its cover
+  when the woodmen cut. The yield each year, the initial stock and any salvage from clearing are three
+  different quantities. Only the stock per square is set here.
+- **Delivery** (16 December 2026). Where the hand file gives `delivered_h_t`, the good starts the price
+  calculation at this local value in hours of wages per tonne, converted by the unit's mass. It includes
+  the land. Keep the hours worked for the calculation of A and the table of labour. Only timber has
+  such an estimate so far. The [woodland comparison](../worlds/matter.md#standing-wood-16-december-2026)
+  separates its effect from the change in stock.
 
 **(d) Sidecar.** Each deposit type folded into a field, with its grade and depth (13 lines for today's four
 fields that dig); every type with no field (copper, tin, lead and zinc among them) as unplaced; the sheep's
@@ -470,6 +481,38 @@ since the glossary is part of the viewer's build.
 
 **(e) Waits for.** Roles part 2 for the sector's words. A world's own glossary needs the viewer to read one at
 run time, which nothing asks for yet.
+
+### Papermaking and masonry, 16 December 2026
+
+The [paper and stone comparison](../worlds/matter.md#paper-and-stone-16-december-2026)
+follows three more rows through the hand pass. For papermaking and for the
+cutting and laying of dressed stone, a return for the whole job supplies
+the hours. What can be read of the haul and the books divides up that total.
+Paper no longer reads its hours from a tanning pit. The vat and the machine
+already have separate rows, so matter's optional task rule leaves both at
+their own hours. For a mixture such as
+masonry the materials file can now give `mix_h_m3`. Divide by the density
+in kilograms per cubic metre for the labour per kilogram. The plant still
+costs one mixing operation. Only dressed limestone uses this measure.
+
+### From material to ware, 16 December 2026
+
+The [pottery and glass comparison](../worlds/matter.md#pottery-and-glass-16-december-2026)
+follows a kilogram from the works to the buyer. A glasshouse melts the
+batch and blows the glass. The two jobs have separate rows in matter and
+one card in the thirty-good world. The method's `row` owns the furnace
+and its `finish` names a forming row. Both supply their own hours by task
+per kilogram. The later date applies. A finish must make a single product
+from an equal weight of the works' own material. Only energy and wear of
+the furnace lining may go in with it. These are bought in the usual way.
+The works never buys its own output. A kiln roof takes the same weight
+of tiles as before. In this world they are sold with bricks.
+
+The material, the finished product and its use for a year have different
+keys. In matter a year's use of porcelain takes one third of a kilogram
+of finished china, with no second allowance for shaping it. A wall buys
+sheet glass and still takes work to fit the panes. When the material
+itself has a market, the two stages can be sold separately.
 
 ## What stays by hand
 

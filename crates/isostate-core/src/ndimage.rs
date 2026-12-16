@@ -38,7 +38,7 @@ fn extend(line: &[f64], i: isize, mode: Mode) -> f64 {
 
 /// scipy `uniform_filter1d` on one line: a running sum of the raw values updated by
 /// `entering - leaving`, divided by `size` on output (checked bit for bit against scipy 1.18).
-fn uniform_filter_line(line: &[f64], size: usize, mode: Mode, out: &mut [f64]) {
+pub(crate) fn uniform_filter_line(line: &[f64], size: usize, mode: Mode, out: &mut [f64]) {
     let n = line.len();
     let size1 = (size / 2) as isize;
     let size2 = size as isize - size1 - 1;

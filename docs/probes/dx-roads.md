@@ -193,7 +193,7 @@ cargo run --release -p isostate-core --example probe_roads -- --set roads.enable
 cargo run --release -p isostate-core --example probe_roads -- --seeds 9-10 --set roads.enabled=true
 cargo run --release -p isostate-core -- sweep --seeds 1-8 --rules game --families 6 --out BASE
 cargo run --release -p isostate-core -- sweep --seeds 1-8 --rules game --families 6 --set roads.enabled=true --out PROTO --compare BASE
-cargo test -p isostate-core --release --test roads
+cargo test -p isostate-core --release --test all roads::
 ```
 
 With the switch on, the probe ends with the rates, loans and dividends by decade, the bridges built, the road works open at each year's end and the oldest of them, and each trust's yield to its lenders over its life.

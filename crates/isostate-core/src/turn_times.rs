@@ -21,10 +21,18 @@
 //! the year's end, and the land's use (`land::update_land_use` and
 //! `land::delta_fields`) within the yearly step.
 //!
-//! Nothing here is read by a rule, and nothing reaches the record: a clock in
-//! the record would break the golden test's repeatability. With the switch
-//! off each timed step costs one test of a flag read once.
-
+//! Since the speed bar was read (December 2026) the two large parts are split
+//! too, so that the timer is how a slow year is read. The year's end outside
+//! `yearly` is timed system by system (`end: books`, `end: tasks`, and so on
+//! to `end: record`, the yearly snapshot), and the months section by section
+//! of the market's month (`econ::month_ledger`: `month: households` for what
+//! the households and landlords want, `month: clearing` for the asks laid
+//! against what each market holds, and so on), with what follows the market
+//! in `sim::run_month` as `month: after` (the ways' works, the money's check,
+//! the observer) and `month: by month` (`by_month::month` whole). The month's
+//! review and entry by month are `review` and `entry`, inside `month: by
+//! month`, as before.
+//!
 use std::cell::RefCell;
 use std::sync::OnceLock;
 use std::time::Instant;
@@ -58,10 +66,119 @@ pub enum Step {
     /// month, the owners' order and month's end, the households' and the
     /// landlords' choice where the ends act, and the notes for the facts.
     Wants,
+    // The year's end outside `yearly`, system by system (`sim::end_year`)
+    /// `accounts::close_year`: the books.
+    EndBooks,
+    /// `tasks::close_year`: the tasks' and machines' year.
+    EndTasks,
+    /// `machines::close_year`.
+    EndMachines,
+    /// `gauges::close_year`.
+    EndGauges,
+    /// `owners::close_year`.
+    EndOwners,
+    /// `pay::close_year`.
+    EndPay,
+    /// `ages::close_year`.
+    EndAges,
+    /// `purse::close_year`: the state's year.
+    EndPurse,
+    /// `who_works::close_year`.
+    EndWhoWorks,
+    /// `care::end_year`.
+    EndCare,
+    /// `courses::close_year`.
+    EndCourses,
+    /// `rail_course::close_year`.
+    EndRailCourse,
+    /// `squares::close_year`.
+    EndSquares,
+    /// `observer::yearly`.
+    EndObserver,
+    /// `chronicle::yearly`.
+    EndChronicle,
+    /// The yearly snapshot: `record::snapshot`, the harvest's and the mines'.
+    EndRecord,
+    // The market's month (`econ::month_ledger`), section by section
+    /// What the households and the landlords want to buy.
+    MonthHouseholds,
+    /// The land's units: what each would pay for hands.
+    MonthLand,
+    /// The works' coefficients at their own place.
+    MonthFirms,
+    /// The labour market: one wage a town.
+    MonthLabour,
+    /// The asks of every buyer, line by line (the firms' buying among them).
+    MonthAsks,
+    /// What each market was asked, and the share it could give.
+    MonthClearing,
+    /// The works make what their scarcest input allows.
+    MonthExecute,
+    /// The money's flows.
+    MonthMoney,
+    /// The inventories: sales out, the make in.
+    MonthStocks,
+    /// Trade between towns.
+    MonthTrade,
+    /// Prices answer the stocks.
+    MonthPrices,
+    /// Dividends, the common fund, the issue.
+    MonthDividends,
+    /// The bookkeeping for the year and for the observers.
+    MonthBookkeeping,
+    /// What follows the market in `sim::run_month`: the long run's note, the
+    /// ways' works, the money counted and checked, the observer.
+    MonthAfter,
+    /// `by_month::month` whole: the month's review and entry (also timed
+    /// as `review` and `entry`) and the room and the rings they read.
+    MonthByMonth,
 }
 
-const N: usize = 11;
-const NAMES: [&str; N] = ["months", "year's end", "yearly", "land use", "review", "entry", "update_productivity", "same_counts", "update_transport", "rail::plan", "wants"];
+const N: usize = 42;
+const NAMES: [&str; N] = [
+    "months",
+    "year's end",
+    "yearly",
+    "land use",
+    "review",
+    "entry",
+    "update_productivity",
+    "same_counts",
+    "update_transport",
+    "rail::plan",
+    "wants",
+    "end: books",
+    "end: tasks",
+    "end: machines",
+    "end: gauges",
+    "end: owners",
+    "end: pay",
+    "end: ages",
+    "end: purse",
+    "end: who works",
+    "end: care",
+    "end: courses",
+    "end: rail course",
+    "end: squares",
+    "end: observer",
+    "end: chronicle",
+    "end: record",
+    "month: households",
+    "month: land",
+    "month: firms",
+    "month: labour",
+    "month: asks",
+    "month: clearing",
+    "month: execute",
+    "month: money",
+    "month: stocks",
+    "month: trade",
+    "month: prices",
+    "month: dividends",
+    "month: bookkeeping",
+    "month: after",
+    "month: by month",
+];
 
 /// Whether the turn is timed (read once from `ISOSTATE_TURN_TIMES`).
 pub fn on() -> bool {
@@ -69,11 +186,17 @@ pub fn on() -> bool {
     *ON.get_or_init(|| std::env::var("ISOSTATE_TURN_TIMES").is_ok_and(|v| !v.is_empty() && v != "0"))
 }
 
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy)]
 struct Sums {
     secs: [f64; N],
     calls: [u32; N],
     years: u32,
+}
+
+impl Default for Sums {
+    fn default() -> Self {
+        Sums { secs: [0.0; N], calls: [0; N], years: 0 }
+    }
 }
 
 thread_local! {
@@ -116,6 +239,33 @@ pub struct Guard {
 impl Drop for Guard {
     fn drop(&mut self) {
         add(self.step, self.t0.elapsed().as_secs_f64());
+    }
+}
+
+/// A stopwatch of laps, for a long function timed section by section: each
+/// `lap` adds the time since the last (or since `laps()`) to its step. None
+/// when the turn is not timed, so that `lap` costs one test.
+pub fn laps() -> Option<Laps> {
+    on().then(|| Laps { t0: Instant::now() })
+}
+
+pub struct Laps {
+    t0: Instant,
+}
+
+impl Laps {
+    /// The time since the last lap, added to `step`.
+    pub fn lap(&mut self, step: Step) {
+        let now = Instant::now();
+        add(step, (now - self.t0).as_secs_f64());
+        self.t0 = now;
+    }
+}
+
+/// `lap` on an `Option<Laps>`, a no-op when the turn is not timed.
+pub fn lap(laps: &mut Option<Laps>, step: Step) {
+    if let Some(l) = laps {
+        l.lap(step);
     }
 }
 

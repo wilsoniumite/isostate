@@ -20,7 +20,7 @@
 //! so; then take the hashes again with
 //!
 //! ```text
-//! ISOSTATE_TEST_ISLAND_WRITE=1 cargo test -p isostate-core --test test_island -- --nocapture
+//! ISOSTATE_TEST_ISLAND_WRITE=1 cargo test -p isostate-core --test all test_island:: -- --nocapture
 //! ```
 //!
 //! which prints the sixteen lines to paste over `FROZEN` below.

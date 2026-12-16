@@ -49,6 +49,7 @@ use isostate_core::canals::{CanalState, CanalYear, Link};
 use isostate_core::chronicle::{ChronicleState, Why};
 use isostate_core::engel::EngelState;
 use isostate_core::landcells::Landform;
+use isostate_core::firms::SameCounts;
 use isostate_core::mat::Mat;
 use isostate_core::mines::Working;
 use isostate_core::observer::{ObserverState, Series, SeriesMeta};
@@ -290,6 +291,7 @@ macro_rules! bin_struct {
 }
 
 bin_struct!(Mat { rows, cols, data });
+bin_struct!(SameCounts { w, rows });
 bin_struct!(Reason { kind, year, town, cell, K, roi, margin, pout, inputs, heat, labor, rent, displaced, agglo, dist, n_cand });
 bin_struct!(Project { a, b, spur, target, town, cells, new, need, order, cash, start, roi, cost, length_km, way, months, serves, paid_in, subs, wages, navvy_pay });
 bin_struct!(RailOpened { year, a, b, km });
@@ -510,6 +512,8 @@ macro_rules! state_parts {
                 joint: Default::default(),
                 // wants (docs/rules/wants.md): carried across as the joint rule's table is
                 wants: Default::default(),
+                // trade (docs/rules/trade.md; empty while trade.routes is off): carried across as the roads are
+                trade_routes: Default::default(),
                 // city (docs/rules/city.md): carried across as the roads are
                 city: Default::default(),
                 // ages (docs/rules/ages.md): carried across as the roads are

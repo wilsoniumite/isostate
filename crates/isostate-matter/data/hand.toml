@@ -20,8 +20,10 @@
 #                   met in a fold (else the cheapest by matter's cost recursion); `count`, a good of matter
 #                   counted in this method as one of the world's goods; `main`, an output of the row other
 #                   than the one the row is written for, where the method stands for that one; `heat_as`,
-#                   the fuel the method's heat is written as, as a named input
-#   [sector.NAME]   each of the seven land sectors: matter's row
+#                   the fuel the method's heat is written as, as a named input. A 'finish' row forms
+#                   each kilogram of the method's own material into a kilogram of the good for sale.
+#   [sector.NAME]   each of the seven land sectors: matter's row and, where known, the value at local
+#                   delivery in hours of wages per tonne (delivered_h_t). This prices the good only.
 #   [measured.NAME] the game's own 1750, measured on main's binary before the compile read it: for each land
 #                   sector the median over worked units of hands over the unit's land (L/lam), the field f
 #                   and the multiplier mult, with the command and the commit that measured them
@@ -40,6 +42,15 @@ wage = 2.5
 # one over its life; both are on the sidecar.
 hurdle = 0.12
 wear = 0.04
+# Timber standing at full cover, in air-dry tonnes per hectare. Forestry Commission, Report on Forest
+# Research 1960, p. 195, table 58, https://cdn.forestresearch.gov.uk/2022/02/fcrfr_1960.pdf#page=220
+# Use all six coppice plots at least thirty years old (2, 3, 6, 7, 8, 9), ash, birch and oak. Take the
+# midpoints for dry wood including bark down to a two-inch top, as fuel can use the small wood too.
+# The figures in brackets are fresh weights. Taking the ton as 2,240 lb and allowing 20% water by
+# mass as for wood in minerals.csv gives (24.47 + 26.40 + 31.63 + 33.78 + 39.96 + 47.92 + 36.48 +
+# 42.99 + 44.94 + 52.58 + 34.30 + 37.92) / 12 x 1.0160469088 / 0.40468564224 / 0.8 = 118.57.
+# A guide to a fully stocked wood. The game accounts separately for the wooded area and its cover.
+standing_timber_t_ha = 118.57
 # Where a fold of matter's rows would go deeper than this, it stops and says so (a loop of goods).
 fold_depth = 24
 # The classes of material that decay: not used by this world, since every one of today's 30 goods keeps its
@@ -54,7 +65,8 @@ decay_classes = ["grain and beer: spoil", "fibre, timber and paper: rot slowly",
 
 [good.grain]
 counterpart = "nat:grain"
-why = "matter's wheat, its field work alone: the game's grain is all food, matter's is bread grain (the first content mend)"
+diet = "staple"
+why = "the island's staple food: a unit is a month's food of a head, costed on the farm sector as data/diet.toml's basket of 1750 (bread grains, oats, barley, pulses and potatoes as matter's wheat, mutton, beef, pork and dairy by the sheep's and the cow's rows), since the game's grain is all food in every rule of the core; as an input or an output of a row, matter's wheat counts as grain kilogram for kilogram. Mended 15 December 2026 (switch-food): it was matter's wheat, its field work alone"
 
 [good.wool]
 counterpart = "mat:wool"
@@ -109,7 +121,8 @@ why = "cloth of wool, a square metre; its kilograms are the wool its row takes"
 
 [good.bricks]
 counterpart = "mat:brick"
-why = "brick, fired clay"
+also = ["mat:fired_clay"]
+why = "brick and tile by weight, including the tiled roof of a kiln in plant.toml"
 
 [good.machinery]
 counterpart = "prod:machinery:general"
@@ -140,9 +153,9 @@ why = "lime and cement: quicklime, slaked lime, hydraulic lime and Portland ceme
 why = "no counterpart: matter has no fermentation"
 
 [good.pottery]
-counterpart = "mat:fired_clay"
-also = ["mat:porcelain"]
-why = "fired clay and porcelain"
+counterpart = "prod:earthenware"
+also = ["prod:creamware", "prod:china"]
+why = "finished household pottery. The country potter and the manufactory both make earthenware."
 
 [good.gas]
 counterpart = "cpd:CH4"
@@ -155,9 +168,9 @@ also = ["cp:Carbonate:K", "cp:Hydroxide:Na"]
 why = "soap and chemicals: soda, potash and caustic soda, the alkalis the game's chemicals stand for"
 
 [good.glass]
-counterpart = "mat:glass"
-also = ["mat:glass_potash"]
-why = "soda glass and the forest's potash glass"
+counterpart = "prod:sheet_glass"
+also = ["prod:forest_glass", "prod:tumblers"]
+why = "glass sold as sheets and vessels. The glass for a lamp or insulator is still a material."
 
 [good.paper]
 counterpart = "mat:paper"
@@ -285,12 +298,14 @@ keep = "matter has no fermentation (the map)"
 keep = "matter has no fermentation (the map)"
 
 [method.potbank]
-row = "fired clay (tiles, pipes, terracotta) by throw or press, glaze and fire"
-why = "the potbank's earthenware, thrown, glazed and fired"
+row = "fired clay (tiles, pipes, terracotta) by prepare clay and fire"
+finish = "turn country earthenware"
+why = "the potbank's ordinary pots and dishes"
 
 [method.pottery_works]
-row = "porcelain by body of kaolin, feldspar and quartz, fired hard"
-why = "the pottery works' fine ware"
+row = "fired clay (tiles, pipes, terracotta) by prepare clay and fire"
+finish = "form creamware and fire the glaze"
+why = "the manufactory's cream-coloured earthenware with a second firing. The body is a proxy for clay with flint."
 
 [method.gasworks]
 row = "coke bituminous coal (dry and ash-free)"
@@ -302,8 +317,9 @@ row = "steel, 0.8% carbon implement"
 why = "the edge-tool works' implements of steel"
 
 [method.tool_factory]
-row = "steel, 0.45% carbon implement"
-why = "the tool factory's implements of mild steel; matter writes one implement row a metal, so the factory and the forge differ only by their metal"
+row = "steel, 0.45% carbon implement by power hammer"
+fold = { "work" = "compound engine" }
+why = "the factory stamps steel by the machine process of machines.toml's mattock survey, its drive reckoned at the compound engine's efficiency"
 
 [method.hot_blast]
 row = "blast furnace 15 m, coke, hot blast"
@@ -336,15 +352,18 @@ why = "Solvay's soda"
 
 [method.glasshouse]
 row = "glass (potash, of the forest) by melt sand with wood ash and lime"
-why = "the glasshouse's potash glass"
+finish = "blow mixed forest glass"
+why = "the forest glasshouse's mixed vessels and windows"
 
 [method.sheet_glass]
 row = "glass (soda-lime) by melt sand with soda and lime"
-why = "soda glass"
+finish = "blow and flatten window cylinders"
+why = "sheet by the hand cylinder process"
 
 [method.tank_furnace]
 row = "glass (soda-lime) by melt sand with soda and lime"
-why = "soda glass at the furnace's reach: matter has no tank furnace of its own"
+finish = "blow and flatten window cylinders"
+why = "the same hand cylinders. A continuous melt alone does not automate blowing. Matter still shares the melt row."
 
 [method.paper_mill]
 row = "paper from linen rags"
@@ -384,7 +403,7 @@ keep = "care as a need met is not matter (the map)"
 
 [sector.farm]
 row = "wheat at 1.5 t a hectare by plough and sickle"
-why = "wheat by plough and sickle at 1.5 t a hectare, the field work of 1750's England"
+why = "wheat by plough and sickle at 1.5 t a hectare, the field work of 1750's England; since grain is a diet ([good.grain]), this row is the basket's cereal part, and the farm's card is the whole basket's"
 
 [sector.pasture]
 row = "keep sheep (a sheep a year): its wool"
@@ -392,7 +411,19 @@ why = "the sheep's split row for wool, a quarter of its keep (src/living.rs)"
 
 [sector.forestry]
 row = "cut wood"
-why = "wood cut on forest land"
+why = "wood cut on forest land, priced as local fuelwood since the same raw wood serves both fires and the saw pit"
+# Estimate for Earth at 1750. G. Clark, The Price History of English Agriculture, Wood Products,
+# https://www.econ.ucdavis.edu/faculty/gclark/papers/Agprice.pdf#page=12
+# reconstructs 0.062d per dry pound in 1700-49. His 14s an acre a year covers 9s rent, the cost of
+# waiting for the crop and an assumed quarter for cutting, binding and carting together. Use local
+# delivery as a guide to the price at the road. It is an estimate, not a quotation for a particular haul.
+# G. Clark, The Long March of History, Table 1, estimated English farm day wages in pence, 1700s-1740s,
+# https://www.econstor.eu/bitstream/10419/31320/1/50512257X.pdf#page=47
+# (10.2 + 9.9 + 9.6 + 10.8 + 10.8) / 5 = 10.26d. A tonne of matter's air-dry wood (minerals.csv)
+# has 800 kg dry. At eight hours to the compile's day, 0.062 x 800 / 0.45359237 / 10.26 x 8 = 85.26
+# hours of wages. This includes the cutting and the land. No part is added to the work of the fellers
+# or charged again as a journey. The core still pays for each actual journey at its own distance.
+delivered_h_t = 85.26
 
 [sector.quarry]
 row = "mine limestone ore, typical"
