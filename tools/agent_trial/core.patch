@@ -28,7 +28,7 @@
  use crate::families;
  use crate::harvest;
  use crate::ledger::{Buyer, Fold, Ledger, Line, Trade};
-@@ -506,7 +507,17 @@
+@@ -594,7 +595,17 @@
      // engel: past a reference income the households' marginal shares lean toward
      // a richer set (docs/rules/engel.md); landlords, below, keep their own. After
      // 1900 the richer set itself may lean toward comfort (engel's lean)
@@ -39,32 +39,30 @@
 +        let local = crate::care::town_rich(st, C, P, &rich);
 +        let pref = match policy {
 +            decision::Policy::Surplus => decision::Preference::Surplus,
-+            decision::Policy::Bridge | decision::Policy::Replica => decision::Preference::Engel(&C.shares, &P.engel),
++            decision::Policy::Bridge | decision::Policy::Replica => decision::Preference::Engel(beta, &P.engel),
 +            _ => decision::Preference::Total,
 +        };
-+        decision::basket(&pc, &unit, &C.subsistence, &rich, local.as_ref(), pref)
++        decision::basket(hpc, &unit, gamma, &rich, local.as_ref(), pref)
 +    } else if P.engel.enabled {
          let rich = engel::rich_now(C, &P.engel, st.engel.year_now);
          // care (docs/rules/care.md): each town's richer set gives care room by
          // its want, once the town knows of care (None, and the set as it is, before)
-@@ -545,7 +556,15 @@
-         lord_budget[t] = lbudget;
-         lpc[t] = if lord_pop[t] > 0.0 { lbudget / lord_pop[t].max(1e-9) } else { 0.0 };
-     }
--    let (q_l, _) = les(&lpc, &unit, &C.subsistence, &C.lord_shares);
+@@ -641,5 +652,13 @@
+     // (the landlords' budgets are reckoned above, before the room's month)
+-    let (q_l, _) = crate::wants::choose(lpcg, &unit, gamma, lord_beta, crate::wants::Rich::Off, &P.engel, ends);
 +    let (q_l, _) = if policy.consumption() {
 +        let pref = match policy {
 +            decision::Policy::Surplus | decision::Policy::Bridge | decision::Policy::Replica => decision::Preference::Surplus,
 +            _ => decision::Preference::Total,
 +        };
-+        decision::basket(&lpc, &unit, &C.subsistence, &C.lord_shares, None, pref)
++        decision::basket(lpcg, &unit, gamma, lord_beta, None, pref)
 +    } else {
-+        les(&lpc, &unit, &C.subsistence, &C.lord_shares)
++        crate::wants::choose(lpcg, &unit, gamma, lord_beta, crate::wants::Rich::Off, &P.engel, ends)
 +    };
-     let mut d_lord = goods_from_services(&q_l, &share, &C.props);
+     let mut d_lord = goods_from_services(&q_l, &share, &props);
      for t in 0..T {
          for v in d_lord.row_mut(t) {
-@@ -802,7 +821,13 @@
+@@ -896,7 +915,13 @@
      let turned = prices::turned_away(&P.prices, T, G, &ft, &out, &K, &take);
 
      // Firm demand at its town's wage w: utilisation follows the margin through a sigmoid.
@@ -78,7 +76,7 @@
          let m = pout[i] - nonlabor[i] - l[i] * w;
          let u = sigmoid((m / pout[i].max(1e-9) - P.util_target_margin) / P.util_band) * bool_f(pout[i] > 0.0) * take[i];
          let Lf = Lprev_f[i] + kf * (K[i] * u * l[i] * phi_prev[i] - Lprev_f[i]);
-@@ -815,6 +840,13 @@
+@@ -909,6 +934,13 @@
      // per (town, sector) once and each step costs NS powers instead of one per
      // unit. Python clamps Lx at zero, which never binds for 0 <= kx <= 1 (Lprev,
      // lam and Cc are not negative); otherwise the units are summed one by one.
@@ -92,7 +90,7 @@
      let aggregate = (0.0..=1.0).contains(&kx);
      let mut x_pow = vec![0.0; NE]; // lam * Cc^(1/alpha)
      let mut sum_x = vec![0.0; T * NS];
-@@ -882,7 +914,7 @@
+@@ -976,7 +1008,7 @@
                      // tasks: at the cost of an hour's work, and hands an hour of it
                      if let Some(m) = lt.as_ref().and_then(|l| l.mix_of(t, s, NS)) {
                          let cl = m.cost_of_work(wt);
@@ -101,7 +99,7 @@
                          if wp > limit(t, s) {
                              s_tw += sx * m.hands * limit(t, s);
                              continue;
-@@ -890,7 +922,7 @@
+@@ -984,7 +1016,7 @@
                          s_tw += sx * m.hands * wp;
                          dd -= kx * sector_inv_alpha[s] * sx * m.hands * wp * m.hands * wt / cl;
                      } else {
@@ -110,7 +108,7 @@
                          if wp > limit(t, s) {
                              s_tw += sx * limit(t, s);
                              continue;
-@@ -929,6 +961,10 @@
+@@ -1047,6 +1079,10 @@
              let (lf, u) = firm_demand(wt, i);
              df += lf;
              if slope && lf > 0.0 && u > 0.0 {
@@ -121,7 +119,7 @@
                  // dLf/dx = kf K l phi du/dx, du/dx = u (1 - u) dz/dx, dz/dx = -l w / (pout band)
                  let z = ((pout[i] - nonlabor[i] - l[i] * wt) / pout[i].max(1e-9) - P.util_target_margin) / P.util_band;
                  if z.abs() < 50.0 {
-@@ -969,7 +1005,7 @@
+@@ -1087,7 +1123,7 @@
      let mut wpow = vec![0.0; T * NS];
      for t in 0..T {
          for s in 0..NS {
@@ -130,7 +128,7 @@
          }
      }
      let mut Lex: Vec<f64> = (0..NE)
-@@ -1606,6 +1642,9 @@
+@@ -1819,6 +1855,9 @@
                  for &g in &tg {
                      let k = (i * na + j) * G + g;
                      tau[k] = crate::carriage::freight_at(st, P, ti) * C.weight[g] * c + P.handling * p[(ti, g)];
@@ -140,7 +138,7 @@
                      let gap = p[(tj, g)] - p[(ti, g)] - tau[k];
                      let mut frac = if i == j { 0.0 } else { (gap / p[(tj, g)].max(1e-9)).clamp(0.0, 0.5) * P.trade_k };
                      // trade.routes: and what the route has come to send
-@@ -1616,6 +1655,10 @@
+@@ -1829,6 +1868,10 @@
                      want[k] = frac * st.inv[(ti, g)];
                  }
              }

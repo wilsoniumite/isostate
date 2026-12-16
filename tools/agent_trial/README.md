@@ -6,7 +6,22 @@ the [follow-up results](holdout.csv) and the [shipping cross-check](trade.csv).
 
 ## Reproduce
 
-From the repository root with Python 3.11+, GNU patch, the pinned Rust
+The published measurements use the game at `c0daec1b`.
+For that exact source, take the study at `720cc99a` in a
+separate directory and follow the commands below from there.
+The processor time column (`cpu`) varies between runs. Check
+the other columns by world, seed, start and policy.
+
+The current experiment also works with the game's later
+household budgets. The trial starts with the room and meal
+rules off, as in the measurements. The control continues to
+use the game's own spending decision. A policy that replaces
+it takes the money available for goods and the household's
+or landlord's own allowances. A comparison that adds rent
+would need to account for the money paid for rooms and the
+change in the basket separately.
+
+From the repository root on Linux with Python 3.11+, GNU patch, the pinned Rust
 toolchain and the normal core build prerequisites, run
 
 ```sh

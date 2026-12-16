@@ -207,6 +207,7 @@ fn main() -> Result<(), String> {
     p.seed = seed.parse().unwrap();
     let mut initial = sim::try_start(&p, plan.content)?;
     assert!(initial.check_money && initial.st.acct.on && initial.params.engel.enabled);
+    assert!(!initial.params.wants.enabled, "this comparison needs the original household budgets");
     initial.st.watch_markets = true;
     for name in policies.split(',') {
         let mut s = initial.clone();

@@ -23,7 +23,13 @@ def build():
         (core / "examples/agent_trial").mkdir()
         shutil.copyfile(HERE / "checks.rs", core / "examples/agent_trial/checks.rs")
         shutil.copyfile(HERE / "decision.rs", core / "src/decision.rs")
-        subprocess.run(["patch", "--batch", "--fuzz=0", "-p1", "-i", HERE / "core.patch"],
+        # A Windows checkout read under Linux can have CRLF in the source,
+        # the patch or both. Normalise only the disposable copies.
+        patch = stage / "core.patch"
+        shutil.copyfile(HERE / "core.patch", patch)
+        for path in (patch, *(core / "src" / name for name in ("lib.rs", "state.rs", "econ.rs"))):
+            path.write_bytes(path.read_bytes().replace(b"\r\n", b"\n"))
+        subprocess.run(["patch", "--batch", "--fuzz=0", "-p1", "-i", patch],
                        cwd=core, check=True)
         env = dict(os.environ, CARGO_TARGET_DIR=str(OUT / "build"))
         for action, target in [("test", ["--example", "agent_trial"]), ("build", ["--example", "agent_trial"])]:
