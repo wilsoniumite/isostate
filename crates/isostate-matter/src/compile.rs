@@ -199,6 +199,10 @@ pub struct HandGood {
     pub deposits: Vec<String>,
     #[serde(default)]
     pub per_unit: Option<f64>,
+    /// a basket of data/diet.toml, by its key: the good's land sector is costed as that basket of matter's
+    /// foods, not as its row's good alone
+    #[serde(default)]
+    pub diet: Option<String>,
     pub why: String,
 }
 
@@ -244,6 +248,143 @@ pub struct Measured {
 
 pub fn read_hand(text: &str) -> Result<Hand, String> {
     toml::from_str(text).map_err(|e| format!("data/hand.toml: {e}"))
+}
+
+// ------------------------------------------------------------------------------------------------ the diet
+
+/// The staple food (data/diet.toml): the diet by period, with its sources, and the baskets of matter's foods a
+/// unit of a world's food is costed as.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Diet {
+    pub source: Vec<DietSource>,
+    pub period: Vec<Period>,
+    pub basket: BTreeMap<String, Basket>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DietSource {
+    pub id: String,
+    pub author: String,
+    pub title: String,
+    pub year: String,
+    pub place: String,
+    pub url: String,
+    pub read: String,
+}
+
+/// One period's diet: who ate it, its calories a head a day in all, and its parts.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Period {
+    pub key: String,
+    pub who: String,
+    pub kcal: f64,
+    pub source: String,
+    pub at: String,
+    pub parts: Vec<Food>,
+}
+
+/// A food or a group of foods of a period, calories a head a day.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Food {
+    pub name: String,
+    pub group: String,
+    pub kcal: f64,
+    pub at: String,
+    #[serde(default)]
+    pub status: Option<String>,
+    #[serde(default)]
+    pub why: Option<String>,
+}
+
+/// A basket: the period it is read from, the Mcal a kilogram of the unit's own food, the foods left out, the
+/// rows named for goods met in its folds, and its parts.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Basket {
+    pub period: String,
+    pub unit_mcal_kg: f64,
+    pub unit_why: String,
+    #[serde(default)]
+    pub left: Vec<Left>,
+    #[serde(default)]
+    pub fold: BTreeMap<String, String>,
+    pub parts: Vec<BasketPart>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Left {
+    pub name: String,
+    pub why: String,
+}
+
+/// A part of a basket: the period's foods it holds, matter's good and row that stand for them, and that good's
+/// Mcal a kilogram.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BasketPart {
+    pub names: Vec<String>,
+    pub good: String,
+    pub mcal_kg: f64,
+    pub row: String,
+    #[serde(default)]
+    pub status: Option<String>,
+    pub why: String,
+}
+
+/// matter's data/diet.toml as it stands.
+pub const DIET: &str = include_str!("../data/diet.toml");
+
+pub fn read_diet(text: &str) -> Result<Diet, String> {
+    let d: Diet = toml::from_str(text).map_err(|e| format!("data/diet.toml: {e}"))?;
+    for b in d.basket.values() {
+        if !d.period.iter().any(|p| p.key == b.period) {
+            return Err(format!("data/diet.toml: a basket reads period {:?}, which is not there", b.period));
+        }
+    }
+    Ok(d)
+}
+
+impl Diet {
+    pub fn period(&self, key: &str) -> Option<&Period> {
+        self.period.iter().find(|p| p.key == key)
+    }
+
+    /// Each part of basket `b` with its share of the basket's calories (the island's own foods among
+    /// themselves), in the basket's order.
+    pub fn shares(&self, b: &Basket) -> Result<Vec<(BasketPart, f64)>, String> {
+        let p = self.period(&b.period).ok_or("no period")?;
+        let kcal = |n: &String| p.parts.iter().find(|f| &f.name == n).map(|f| f.kcal).ok_or_else(|| format!("data/diet.toml: no food {n:?} in period {}", p.key));
+        let mut out = Vec::new();
+        for part in &b.parts {
+            let mut k = 0.0;
+            for n in &part.names {
+                k += kcal(n)?;
+            }
+            out.push((part.clone(), k));
+        }
+        let tot: f64 = out.iter().map(|x| x.1).sum();
+        if tot <= 0.0 {
+            return Err("data/diet.toml: a basket of no calories".into());
+        }
+        Ok(out.into_iter().map(|(p, k)| (p, k / tot)).collect())
+    }
+
+    /// Each period's calories by group, in the order the groups are first met.
+    pub fn groups(p: &Period) -> Vec<(String, f64)> {
+        let mut out: Vec<(String, f64)> = Vec::new();
+        for f in &p.parts {
+            match out.iter_mut().find(|g| g.0 == f.group) {
+                Some(g) => g.1 += f.kcal,
+                None => out.push((f.group.clone(), f.kcal)),
+            }
+        }
+        out
+    }
 }
 
 // ------------------------------------------------------------------------------------------------ the game's content
@@ -886,6 +1027,8 @@ pub struct Land {
     pub own: [f64; 5],
     /// the world's goods the row takes, which the core's sector cannot take
     pub left: Vec<String>,
+    /// where the sector's good is a basket of data/diet.toml: each part as costed, one line a part
+    pub basket: Vec<String>,
 }
 
 pub fn land_card(mx: &Matter, game: &Game, hand: &Hand, map: &Map, cache: &std::cell::RefCell<BTreeMap<i32, solve::Prices>>, gs: &GSector) -> Result<Land, String> {
@@ -895,14 +1038,54 @@ pub fn land_card(mx: &Matter, game: &Game, hand: &Hand, map: &Map, cache: &std::
     let main = row.main;
     let q = row.out_of(main) - row.in_of(main);
     let kg = game.unit_kg(&gs.good).ok_or("a land good with no mass")?;
-    let per_unit = kg / mx.row_mass(r, main, 0).unwrap_or(1.0);
-    let s = per_unit / q;
-    let f = folder(mx, map, hand, None, game, 1750, cache)?;
+    let mut per_unit = kg / mx.row_mass(r, main, 0).unwrap_or(1.0);
     let mut acc = Acc::default();
-    acc.add_row(mx, r, s);
-    for &(i, a) in &row.ins {
-        if i != main {
-            f.take(&mut acc, i, a * s, false, 1);
+    let mut basket = Vec::new();
+    match hand.good.get(&gs.good).and_then(|g| g.diet.as_ref()) {
+        // the good is a diet: each part's kilograms of matter's food by its own row, the rest folded
+        Some(key) => {
+            let diet = read_diet(DIET)?;
+            let b = diet.basket.get(key).ok_or_else(|| format!("data/hand.toml: [good.{}] names basket {key:?}, which data/diet.toml has not", gs.good))?;
+            let mut f = folder(mx, map, hand, None, game, 1750, cache)?;
+            for (gk, rn) in &b.fold {
+                let g = mx.good(gk).ok_or_else(|| format!("data/diet.toml: fold: no good {gk:?}"))?;
+                let fr = mx.row(rn).ok_or_else(|| format!("data/diet.toml: fold: no row {rn:?}"))?;
+                f.fold.insert(g, fr);
+            }
+            // the unit's food energy: its kilograms as the unit's own food
+            let mcal = kg * b.unit_mcal_kg;
+            per_unit = 0.0;
+            for (part, share) in diet.shares(b)? {
+                let g = mx.good(&part.good).ok_or_else(|| format!("data/diet.toml: no good {:?}", part.good))?;
+                let pr = mx.row(&part.row).ok_or_else(|| format!("data/diet.toml: no row {:?}", part.row))?;
+                let prow = &mx.hm.rows[pr];
+                let pq = prow.out_of(g) - prow.in_of(g);
+                if pq <= 0.0 {
+                    return Err(format!("data/diet.toml: row {:?} gives no {}", part.row, part.good));
+                }
+                let pkg = share * mcal / part.mcal_kg;
+                let x = pkg / mx.row_mass(pr, g, 0).unwrap_or(1.0) / pq;
+                let before = (acc.labour_h(), acc.rent);
+                acc.add_row(mx, pr, x);
+                for &(i, a) in &prow.ins {
+                    if i != g {
+                        f.take(&mut acc, i, a * x, false, 1);
+                    }
+                }
+                per_unit += pkg;
+                basket.push(format!("{}: {:.1} per cent of the calories, {:.3} kg of {} by {:?}, {:.4} hours and rent {:.4} hours{}", part.names.join(", "), 100.0 * share, pkg,
+                    part.good, part.row, acc.labour_h() - before.0, acc.rent - before.1, if part.status.is_some() { " (estimated)" } else { "" }));
+            }
+        }
+        None => {
+            let s = per_unit / q;
+            let f = folder(mx, map, hand, None, game, 1750, cache)?;
+            acc.add_row(mx, r, s);
+            for &(i, a) in &row.ins {
+                if i != main {
+                    f.take(&mut acc, i, a * s, false, 1);
+                }
+            }
         }
     }
     let left: Vec<String> = acc.inputs.iter().map(|(k, v)| format!("{v:.4} {k}")).chain(if acc.heat > 0.0 { Some(format!("{:.4} heat", acc.heat)) } else { None }).collect();
@@ -914,10 +1097,15 @@ pub fn land_card(mx: &Matter, game: &Game, hand: &Hand, map: &Map, cache: &std::
         Some(m) => HOURS_A_MONTH * m.l_over_lam.powf(alpha) / (h * m.f * m.mult),
         None => f64::NAN,
     };
-    let own = mx.split[r].split;
-    let own_sum: f64 = own.iter().sum();
-    let est_share = if own_sum > 0.0 { mx.split[r].est.iter().sum::<f64>() / own_sum } else { 1.0 };
-    Ok(Land { sector: gs.name.clone(), good: gs.good.clone(), row: hs.row.clone(), per_unit, acc, h, rent, alpha, alpha_from_rent: from_rent, a, est_share, own, left })
+    // the hours by class: the row's own, or for a basket, the whole basket's with its folds
+    let (own, est_share) = if basket.is_empty() {
+        let own = mx.split[r].split;
+        let own_sum: f64 = own.iter().sum();
+        (own, if own_sum > 0.0 { mx.split[r].est.iter().sum::<f64>() / own_sum } else { 1.0 })
+    } else {
+        (acc.hours, if h > 0.0 { acc.est_h() / h } else { 1.0 })
+    };
+    Ok(Land { sector: gs.name.clone(), good: gs.good.clone(), row: hs.row.clone(), per_unit, acc, h, rent, alpha, alpha_from_rent: from_rent, a, est_share, own, left, basket })
 }
 
 // ------------------------------------------------------------------------------------------------ the prices
@@ -1247,8 +1435,16 @@ pub fn compile(mx: &Matter, content: &str, tasks: &str, hand_text: &str, arm: &A
     let _ = writeln!(ct, "]");
     if arm.land {
         for l in &land {
-            let _ = writeln!(ct, "\n# {}: matter's {:?} ({} kg a unit); {:.4} hours a unit, {:.1} per cent on estimates or fallbacks; rent {:.4} hours a unit",
-                l.sector, l.row, fmt(l.per_unit), l.h, 100.0 * l.est_share, l.rent);
+            if l.basket.is_empty() {
+                let _ = writeln!(ct, "\n# {}: matter's {:?} ({} kg a unit); {:.4} hours a unit, {:.1} per cent on estimates or fallbacks; rent {:.4} hours a unit",
+                    l.sector, l.row, fmt(l.per_unit), l.h, 100.0 * l.est_share, l.rent);
+            } else {
+                let _ = writeln!(ct, "\n# {}: the staple food, a basket of matter's foods by the diet (data/diet.toml; {} kg a unit); {:.4} hours a unit, {:.1} per cent on estimates or fallbacks; rent {:.4} hours a unit",
+                    l.sector, fmt(l.per_unit), l.h, 100.0 * l.est_share, l.rent);
+                for b in &l.basket {
+                    let _ = writeln!(ct, "#   {b}");
+                }
+            }
             let m = &hand.measured[&l.sector];
             let _ = writeln!(ct, "# A from the game's 1750 (hand, measured): L/lam {}, f {}, mult {}; alpha {}", fmt(m.l_over_lam), fmt(m.f), fmt(m.mult),
                 if l.alpha_from_rent { "from matter's rent" } else { "today's, by name (hand: matter charges no rent here)" });
@@ -1363,6 +1559,21 @@ pub fn compile(mx: &Matter, content: &str, tasks: &str, hand_text: &str, arm: &A
             line(&format!("sector.{}", l.sector), &format!("the row takes {} that the sector cannot", l.left.join(", ")), "inputs on a land sector; none agreed");
         }
     }
+    // the staple food: what its basket leaves out, and the diets of the other periods, which one land card
+    // cannot hold
+    for gg in &game.goods {
+        let Some(key) = hand.good.get(&gg.name).and_then(|g| g.diet.as_ref()) else { continue };
+        let diet = read_diet(DIET)?;
+        let b = &diet.basket[key];
+        for lf in &b.left {
+            line(&format!("good.{}", gg.name), &format!("the diet of {} without {}: {}", b.period, lf.name, lf.why), "goods of the island's own (step 5's content move); none agreed");
+        }
+        for p in diet.period.iter().filter(|p| p.key != b.period) {
+            let tot: f64 = p.kcal;
+            let gs: Vec<String> = Diet::groups(p).iter().map(|(g, k)| format!("{g} {:.0} per cent", 100.0 * k / tot)).collect();
+            line(&format!("good.{}", gg.name), &format!("the diet of {} ({}, {:.0} kcal a head a day): {}", p.key, p.who, p.kcal, gs.join(", ")), "the content's era table (a land card by period); none agreed");
+        }
+    }
     if let Some(r) = mx.row("keep sheep (a sheep a year)") {
         let row = &mx.hm.rows[r];
         for &(g, q) in &row.outs {
@@ -1454,7 +1665,14 @@ fn gap_table(mx: &Matter, game: &Game, world: &Game, cards: &[Card], land: &[Lan
     let _ = writeln!(s, "| sector | matter's row | hours a unit | rent a unit (hours) | alpha: game, world | A: game, world | on estimates |\n|---|---|---|---|---|---|---|");
     for l in land {
         let gs = game.sectors.iter().find(|x| x.name == l.sector).unwrap();
-        let _ = writeln!(s, "| {} | {} | {} | {} | {}, {} | {}, {} | {:.0} per cent |", l.sector, l.row, f(l.h), f(l.rent), f(gs.alpha), f(l.alpha), f(gs.a), if arm.land { f(l.a) } else { "today's".into() }, 100.0 * l.est_share);
+        let row = if l.basket.is_empty() { l.row.clone() } else { "the staple food (data/diet.toml)".into() };
+        let _ = writeln!(s, "| {} | {} | {} | {} | {}, {} | {}, {} | {:.0} per cent |", l.sector, row, f(l.h), f(l.rent), f(gs.alpha), f(l.alpha), f(gs.a), if arm.land { f(l.a) } else { "today's".into() }, 100.0 * l.est_share);
+    }
+    for l in land.iter().filter(|l| !l.basket.is_empty()) {
+        let _ = writeln!(s, "\n### The staple food\n\nThe {} sector's {} is a basket of matter's foods by the diet (data/diet.toml), {} kg a unit:\n", l.sector, l.good, f(l.per_unit));
+        for b in &l.basket {
+            let _ = writeln!(s, "- {b}");
+        }
     }
     let _ = writeln!(s, "\n### Base prices three ways\n");
     let _ = writeln!(s, "Today's; the world's by its cards' own recursion; the same recursion over the game's own cards (its land at today's base prices). The method that priced each.\n");
