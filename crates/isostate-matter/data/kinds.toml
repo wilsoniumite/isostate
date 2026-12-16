@@ -706,7 +706,8 @@ name = "papermaking"
 classes = ["material"]
 makes = ["paper"]
 neighbour = "mills and factories"
-flag = "schedule"
+# The vat and the wood-pulp machine have their own rows. Price chooses between them.
+flag = "keyed"
 note = "forming, pressing and drying sheets, by vat or machine"
 presence = 0.0
 total = "written"

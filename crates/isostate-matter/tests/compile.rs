@@ -153,6 +153,7 @@ fn paper_keeps_the_mills_hours_and_leather_keeps_the_pits() {
         let row = &mx.hm.rows[i];
         let split = &mx.split[i];
         assert_eq!(kinds[split.kind.unwrap()].name, "papermaking");
+        assert!(!isostate_matter::labour::through_rule(&kinds[split.kind.unwrap()]));
         let expected = h_kg * row.out_of(row.main);
         assert!((mx.e.m.rows[i].labour - expected).abs() < 1e-10, "{name}");
         assert!((row.labour - expected).abs() < 1e-10, "{name}");
