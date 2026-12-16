@@ -80,8 +80,20 @@ impl Answers {
             let took = self.took.get(&thing).map_or(String::new(), |ms| format!(" (it came {ms:.1} ms after its question)"));
             println!("inspector: {}{took}", said(&told));
         }
+        // The goods card remembers its own last answer while the next
+        // arrives. Do not retain the entire chain across hundreds of years.
+        if matches!(thing, Thing::Goods(..)) {
+            self.told.retain(|q, _| !matches!(q, Thing::Goods(..)));
+            self.took.retain(|q, _| !matches!(q, Thing::Goods(..)) || *q == thing);
+            self.asked.retain(|q, times| !matches!(q, Thing::Goods(..)) || !times.is_empty());
+        }
         self.told.insert(thing, told);
         self.version += 1;
+    }
+
+    pub fn take_goods(&mut self, thing: Thing) -> Option<Result<isostate_core::goods_groups::Card, String>> {
+        debug_assert!(matches!(thing, Thing::Goods(..)));
+        Some(self.told.remove(&thing)?.and_then(|t| t.card.map(|c| *c).ok_or_else(|| "No goods card was returned.".to_string())))
     }
 
     pub fn get(&self, thing: Thing) -> Option<&Result<Told, String>> {
@@ -93,6 +105,9 @@ impl Answers {
 pub fn said(told: &Result<Told, String>) -> String {
     match told {
         Ok(t) => {
+            if let Some(c) = &t.card {
+                return format!("Goods {:?}, {} | Output {}, buyers {}, gained between towns {}", c.set, t.as_of, crate::firm_card::money(c.output), crate::firm_card::money(c.bought()), crate::firm_card::money(c.between.gain()));
+            }
             let mut s = format!("{}, {}", t.title, t.as_of);
             for g in &t.groups {
                 let rows: Vec<String> = g.rows.iter().map(|(n, f)| format!("{n} {f}")).collect();
