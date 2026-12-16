@@ -74,7 +74,16 @@ fn both_starts_use_the_same_world_and_replay_next_month() -> Result<(), String> 
         let mut game = Game::begin(Rules::Game, 7, 6, 123, 1900, landfall, Switches::default())?;
         let p = &game.sim.params;
         let c = &game.sim.content;
-        assert_eq!((c.G, c.M), (300, 322));
+        assert_eq!((c.G, c.M), (300, 321));
+        let hay = c.gi("m1691");
+        let meadow = c.sector_name.iter().position(|s| s == "meadow").unwrap();
+        assert!(c.grazed(meadow) && !c.sector_digs[meadow]);
+        assert_eq!(c.sector_good[meadow], hay);
+        assert!(!c.method_name.iter().any(|n| n == "craft_1691"));
+        // The staple is the flour milled from 18.1 kg of grain.
+        for (food, energy) in [("m1698", 18.1 * 2.5), ("m1699", 18.1 * 0.65), ("m1705", 48.)] {
+            assert!((c.props[(c.gi(food), 0)] * 18.1 * 2.72 - energy).abs() < 1e-6);
+        }
         assert!(p.tree.causes && p.tasks.rungs && p.tasks.whole && p.hands.feasible_bids);
         assert!(p.agents.trade && p.agents.works && p.engel.preview_meals && p.market_news.enabled);
         assert!(p.ports.enabled && p.firms.by_month);
@@ -94,7 +103,7 @@ fn both_starts_use_the_same_world_and_replay_next_month() -> Result<(), String> 
         // The schedule applies only to hours that Matter leaves to be
         // divided. Keyed recipes already account for their machines.
         let craft: Vec<_> = c.method_name.iter().enumerate().filter(|(_, n)| n.starts_with("craft_")).collect();
-        assert_eq!(craft.len(), 264);
+        assert_eq!(craft.len(), 263);
         let mut scheduled = 0;
         for (m, name) in craft {
             let shares = c.tasks.method[m];
@@ -103,7 +112,7 @@ fn both_starts_use_the_same_world_and_replay_next_month() -> Result<(), String> 
                 scheduled += 1;
             } else {
                 assert!(matches!(name.as_str(),
-                    "craft_1662" | "craft_1663" | "craft_1664" | "craft_1691" | "craft_1702"
+                    "craft_1662" | "craft_1663" | "craft_1664" | "craft_1702"
                     | "craft_1708" | "craft_1709" | "craft_1711" | "craft_1712" | "craft_1713"
                     | "craft_1714" | "craft_1715" | "craft_2395" | "craft_2437" | "craft_2438"
                     | "craft_2439" | "craft_2458" | "craft_1969" | "craft_2515"

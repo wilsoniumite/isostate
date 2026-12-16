@@ -639,7 +639,7 @@ name = "craft_1679"
 tasks = [0.0297, 0.9603, 0.0100, 0.0000, 0.0000]
 methods = ["craft_1679"]
 
-# craft_1691 kept as written (keyed)
+# m1691 grown on land (sector meadow)
 [[kind]]
 name = "craft_1696"
 tasks = [0.5500, 0.3000, 0.0000, 0.1500, 0.0000]

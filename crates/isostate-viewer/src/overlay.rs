@@ -1381,6 +1381,8 @@ pub fn wash(r: &Replay, k: usize, kind: Overlay, which: usize, month: Option<&Mo
             let under = if m.from_workings || m.by_land { Vec::new() } else { lie_built(r, &cells, |c| if m.cells[c] > 0.0 { Lie::Built } else { Lie::Land }, Under::Blank) };
             let note = if m.from_workings {
                 format!("What each working raised in the year, at its pit head, in the good's own units. {} made in the region, by {making} town{}.{most}", amount(m.total), if making == 1 { "" } else { "s" })
+            } else if m.by_land && r.holds.sectors.iter().any(|a| a.good == good && r.holds.sectors.iter().any(|b| b.class == a.class && b.good != good)) {
+                format!("The map groups hay meadows and grazing land together. Each town's output is spread across its pasture by area and fertility. {} made in the region.{most}", amount(m.total))
             } else if m.by_land {
                 format!("What each square grew or felled in the year, in the good's own units: each town's figure shared among the squares of its market by how much of each is given to it and how rich its ground is. {} made in the region.{most}", amount(m.total))
             } else {

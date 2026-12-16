@@ -14,8 +14,9 @@ def table():
         rows = list(csv.DictReader(f))
     names = {r["id"]: "craft_" + r["id"].removeprefix("m") for r in rows}
     cards = tomllib.loads((DATA / "content.toml").read_text(encoding="utf-8"))
+    fields = {s["good"]: s["name"] for s in cards["sector"] if s.get("good") in names}
     actual = {m["output"]: m["name"] for m in cards["method"] if m["name"].startswith("craft_")}
-    if len(names) != len(rows) or names != actual:
+    if len(names) != len(rows) or fields.keys() & actual.keys() or names != actual | {g: names[g] for g in fields}:
         raise ValueError("Check workshop identities in markets.csv against content.toml")
     request = "".join("\t".join(r[k] for k in ("id", "row", "matter", "method")) + "\n" for r in rows)
     run = subprocess.run(
@@ -28,6 +29,9 @@ def table():
     result = ["# Written by tools/market_tasks.py from markets.csv and Matter's direct hours.",
               "# Shares in order of haul, tend, clerk, judge and presence.", ""]
     for key, value in lines:
+        if key in fields:
+            result.append(f"# {key} grown on land (sector {fields[key]})")
+            continue
         if value in ("keyed", "no hours"):
             result.append(f"# {names[key]} kept as written ({value})")
             continue

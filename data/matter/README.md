@@ -95,14 +95,16 @@ are still missing.
 Run `python tools/market_tasks.py` to refresh `market_tasks.toml` from
 the process and output recorded in `markets.csv`. Add `--check` to check
 the table without overwriting it. The game now divides the direct work
-of 245 of the 264 added methods between hauling, tending, clerical work,
+of 245 of the 263 added methods between hauling, tending, clerical work,
 judgement and presence. The proportions come from Matter's estimate of
 hand work at 1750. They change which tasks a machine can perform, while
 the total cost of labour before mechanisation still comes from the recipe.
-Seventeen methods already distinguish hand and machine work in Matter.
+Sixteen methods already distinguish hand and machine work in Matter.
 Another two, Spanning floor and Motor ship, have no direct hours in that
-table. These nineteen keep the recipe's labour and acquire no further
+table. These eighteen keep the recipe's labour and acquire no further
 machines from this table.
+
+The other market, fodder, comes from land. See the [farm bills](#farm-bills).
 
 The crane maker supplies the works and the motor works supplies the
 carters. A household no longer buys either as a general implement.
@@ -129,6 +131,39 @@ The register grows as firms open. Closed firms keep their numbers.
 To reproduce a past run with a fixed number of places, give `F_max`
 a positive value. In those runs, look at `works_slots_used` and
 `works_table_full` before drawing conclusions about prices.
+
+## Farm bills
+
+Meat and milk have their own markets. The farm therefore grows cereal
+alone. Its coefficients and starting price come from the wheat card
+before the diet was folded into it (`dd580e19` in the foundry world).
+One load of grain is 18.1 kg before milling. Four fifths reach the table,
+at 3.4 Mcal/kg, so the common ration is 49.232 Mcal. An 18.1 kg load of
+fresh meat supplies 45.25 Mcal. Milk gives 11.765. A load of preserved
+meat supplies 48 Mcal, from 19.2 kg meat and 5.76 kg salt. Its freight
+uses the input mass as a first estimate. See `write_food` in
+`crates/isostate-matter/src/living.rs`.
+
+The meadow uses the ploughed hay at three tonnes per hectare in
+`crates/isostate-matter/data/diet.toml`. A 12 tonne fodder works with no
+land used to make the same good. Both cutting hay and grazing now bid
+for pasture. The map has one colour for that ground and distributes
+estimated output of both goods over it. Hay has the same task shares as
+grazing for now.
+
+The milk portion in the foundry diet uses 1.1040 hours of work and
+0.6607 hours of rent for 9.595306 kg. The cow's milk takes 0.0168
+hours of direct work and 0.98 kg of hay per kg. Deduct that work,
+divide the remainder and the rent by the hay consumed and scale to
+18.1 kg. This gives 1.8147 hours of work and 1.2718 hours of rent.
+The income share of land is 0.4120. At 2.5 per 208 hours the load
+costs 0.03710. Using the measurements of grazing land in `hand.toml`,
+the productivity coefficient is
+`208 × 5.24718^0.412 / (1.8147 × 0.418731 × 1.15839)`, about 468.
+The starting quotes for milk and meat include the change in feed cost
+at 0.98 and 6.5625 loads respectively. The salt house pays for the meat
+it uses. The herd itself is still costed in separate shares for each
+output. A single animal supplying several products remains to be modelled.
 
 ## A quick check while changing a rule
 

@@ -1,7 +1,7 @@
 # Isolated State. Matter world. Estimated prices, shop sizes and tastes.
 [meta]
 goods = [
-  { name = "grain", weight = 1.0, price = 0.1663, stock0 = 2.108823778697e0 },  # price by the cards' recursion (land); weight its unit_t over grain's
+  { name = "grain", weight = 1.0, price = 0.07155, stock0 = 2.108823778697e0 },  # price by the cards' recursion (land); weight its unit_t over grain's
   { name = "wool", weight = 0.6, price = 0.562, stock0 = 8.678550496339e-2 },  # price by the cards' recursion (land); weight its unit_t over grain's
   { name = "timber", weight = 1.6, price = 0.02972, stock0 = 1.100465528141e0 },  # price by the cards' recursion (land, delivered at 2.4725 hours of wages a unit); weight its unit_t over grain's
   { name = "stone", weight = 2.2, price = 9.152e-4, stock0 = 5.966715568976e1 },  # price by the cards' recursion (land); weight its unit_t over grain's
@@ -167,15 +167,15 @@ goods = [
   { name = "m1677", label = "Solar silicon", weight = 1, price = 2.08463028, color = "#c88579", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_1677" },
   { name = "m1678", label = "Electronic silicon", weight = 1, price = 5.27033479, color = "#cd9385", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_1678" },
   { name = "m1679", label = "Magnet steel", weight = 1, price = 0.170486086, color = "#d2a192", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_1679" },
-  { name = "m1691", label = "Fodder", weight = 0.99, price = 0.0146019051, color = "#8ec879", decay = 0.004, stock0 = 0.0, unit_t = 0.017919 },
+  { name = "m1691", label = "Fodder", weight = 1, price = 0.03710, color = "#8ec879", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
   { name = "m1696", label = "Beeswax", weight = 0.197316575, price = 0.780321232, color = "#8dbd5f", decay = 0.004, stock0 = 0.0, unit_t = 0.00357143 },
   { name = "m1697", label = "Pond ice", weight = 1, price = 0.00155158742, color = "#93c36c", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
-  { name = "m1698", label = "Meat", weight = 1, price = 0.145222656, color = "#99c879", decay = 0.04, stock0 = 0.0, unit_t = 0.0181 },
-  { name = "m1699", label = "Milk", weight = 1, price = 0.0216865832, color = "#a0cd85", decay = 0.04, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m1698", label = "Meat", weight = 1, price = 0.2928664, color = "#99c879", decay = 0.04, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m1699", label = "Milk", weight = 1, price = 0.0437347, color = "#a0cd85", decay = 0.04, stock0 = 0.0, unit_t = 0.0181 },
   { name = "m1700", label = "Tallow", weight = 1, price = 0.154904166, color = "#a8d292", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
   { name = "m1701", label = "A raw hide", weight = 1, price = 0.154904166, color = "#68b148", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
   { name = "m1702", label = "Oak bark", weight = 1, price = 0.00687235585, color = "#6eb853", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
-  { name = "m1705", label = "Preserved meat", weight = 1, price = 0.21230274, color = "#a5c879", decay = 0.04, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m1705", label = "Preserved meat", weight = 1.37900552, price = 0.3689184, color = "#a5c879", decay = 0.04, stock0 = 0.0, unit_t = 0.02496 },
   { name = "m1706", label = "Dye", weight = 1, price = 0.0791994432, color = "#bd85cd", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
   { name = "m1708", label = "Winter clothes", weight = 1, price = 1.04623436, color = "#a148b1", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
   { name = "m1709", label = "Canvas", weight = 1, price = 0.98614152, color = "#538eb8", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
@@ -330,10 +330,10 @@ m1666 = { wares = 0.515349741 }
 m1668 = { implements = 0.151571012 }
 m1696 = { wares = 0.600247102 }
 m1697 = { wares = 0.00119352879 }
-m1698 = { food = 0.735294118 }
-m1699 = { food = 0.191176471 }
+m1698 = { food = 0.919117647 }
+m1699 = { food = 0.238970588 }
 m1700 = { wares = 0.119157051 }
-m1705 = { food = 0.7799805 }
+m1705 = { food = 0.974975626 }
 m1708 = { clothing = 0.581241313 }
 m1709 = { wares = 0.7585704 }
 m1711 = { clothing = 0.274576065 }
@@ -446,8 +446,8 @@ m2620 = { comfort = 0.000363718034 }
 m2621 = { comfort = 0.000384796057 }
 [[sector]]
 name = "farm"
-alpha = 0.4032
-A = 93.53
+alpha = 0.4644
+A = 280.2
 
 [[sector]]
 name = "pasture"
@@ -473,6 +473,18 @@ A = 535.7
 [[sector]]
 name = "coalmine"
 A = 758.2
+
+# The meadow competes with the other uses of the same ground. See README.md.
+[[sector]]
+name = "meadow"
+label = "Hay meadow"
+good = "m1691"
+alpha = 0.4120
+A = 467.85
+field = "pasture"
+class = "pasture"
+square = "a hay meadow"
+district = "hay meadows"
 
 [[method]]
 name = "charcoal_burning"
@@ -2685,20 +2697,6 @@ known = false
 group = "iron"
 fixed_inputs = true
 discover = { iron = 15000 }
-
-[[method]]
-name = "craft_1691"
-label = "Fodder works"
-output = "m1691"
-inputs = { m864 = 0.0445864531, m928 = 0.0758495752, m970 = 0.0295537879 }
-heat = 0
-labor = 0.00310106007
-capital = { tools = 0.170933938, lumber = 0.0546988601 }
-K0 = 247.78
-A0 = 1.0
-known = true
-group = "estates"
-fixed_inputs = true
 
 [[method]]
 name = "craft_1696"

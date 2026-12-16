@@ -129,15 +129,15 @@ m1674,Polyethylene,mat:polyethylene,5498,"polyethylene by crack ethane, polymeri
 m1677,Solar silicon,mat:silicon_solar,5501,"silicon, solar (99.9999%) by reduce the chloride on hot rods with hydrogen",18.1,,,2.084630281232481,32.24,5.437052095576642,0.0,False,iron,craft_965,0,"electricity,m1716,m904,m965"
 m1678,Electronic silicon,mat:silicon_electronic,5502,"silicon, electronic (99.9999999%) by zone-refine and draw a single crystal",18.1,,,5.270334786342305,19.85,1.3637776705169307,0.0,False,iron,craft_1677,0,"electricity,m1677,m1718"
 m1679,Magnet steel,mat:steel_magnet,5503,"magnet steel (1% carbon, hardened) by harden and magnetise a carbon steel",18.1,,,0.17048608561277526,91.86,0.9478823776644718,0.0,False,iron,,0,"bar_iron,m1718,m18,m880"
-m1691,Fodder,nat:grass,5270,hay at 12 t a hectare by plough and sickle,18.1,,,0.014601905052608333,247.78,1.1610368906489785,0.0,True,,,0,"m864,m928,m970"
+m1691,Fodder,nat:grass,5261,hay at 3 t a hectare by plough and sickle,18.1,,,0.03710,,1.8147,0.0,True,,,0,
 m1696,Beeswax,nat:beeswax,5307,keep bees for their wax,3.57143,wares,0.6002471016033939,0.7803212320844121,3.75,117.85719,0.0,True,,,0,
 m1697,Pond ice,nat:ice,5308,cut and store ice,18.1,wares,0.0011935287880748522,0.001551587424497308,1841.62,0.20815000000000003,0.0,True,,,0,
-m1698,Meat,nat:meat,5316,keep a dairy cow (a year): its meat,18.1,food,0.7352941176470588,0.14522265554009042,31.33,2.03625,0.0,True,,,0,m1691
-m1699,Milk,nat:milk,5315,keep a dairy cow (a year): its milk,18.1,food,0.19117647058823528,0.021686583227320175,209.82,0.3040800000000001,0.0,True,,,0,m1691
+m1698,Meat,nat:meat,5316,keep a dairy cow (a year): its meat,18.1,food,0.9191176470588235,0.2928664,31.33,2.03625,0.0,True,,,0,m1691
+m1699,Milk,nat:milk,5315,keep a dairy cow (a year): its milk,18.1,food,0.2389705882352941,0.0437347,209.82,0.3040800000000001,0.0,True,,,0,m1691
 m1700,Tallow,nat:tallow,5317,keep a dairy cow (a year): its tallow,18.1,wares,0.1191570506995614,0.15490416590942982,29.37,2.172,0.0,True,,,0,m1691
 m1701,A raw hide,nat:hide,5318,keep a dairy cow (a year): its a raw hide,18.1,,,0.15490416590942982,29.37,2.172,0.0,True,,,0,m1691
 m1702,Oak bark,nat:bark,5320,strip oak bark,18.1,,,0.006872355854723078,414.36,0.9050000000000001,0.0,True,,,0,
-m1705,Preserved meat,prod:food:kept,5329,salted,48.0,food,0.7799805004874877,0.21230273967611155,28.43,0.4800000000000001,0.0,True,,,0,"m1698,m912"
+m1705,Preserved meat,prod:food:kept,5329,salted,48.0,food,0.9749756256093597,0.3689184,28.43,0.4800000000000001,0.0,True,,,0,"m1698,m912"
 m1706,Dye,prod:dye,5333,grow madder and woad for dye,1.0,,,0.07919944321153846,36.0,10.5,0.0,True,,,0,
 m1708,Winter clothes,prod:clothing,5340,clothing of wool,9.78694,clothing,0.5812413133252569,1.0462343639854623,3.75,4.89347,0.0,True,,,0,cloth
 m1709,Canvas,prod:canvas,5348,canvas of flax,14.5553,wares,0.7585704001004661,0.9861415201306059,3.75,1.45553,0.0,True,,,0,m1711

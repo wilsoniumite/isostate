@@ -416,9 +416,9 @@ pub fn gather_month(g: &mut Gathered, sim: &Sim, month: usize) {
     }
     n.last_wage = st.wage.clone();
     crate::longrun::gather_month(&mut n.bounds, st, &sim.content, P, sim.year);
-    // the observer's land is the first three sectors (farm, pasture, woods); the rest dig
+    // A field added after the mines still employs farm workers.
     let all: f64 = ms.employment.iter().sum();
-    let dig: f64 = ms.ex_labor_by_sector.iter().skip(3).sum();
+    let dig: f64 = ms.ex_labor_by_sector.iter().zip(&sim.content.sector_digs).filter_map(|(&hands, &digs)| digs.then_some(hands)).sum();
     n.diggings.push(if all > 0.0 { dig / all } else { f64::NAN });
     if month == 11 {
         // the year's flows, summed over its months until the year's end clears them
