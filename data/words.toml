@@ -273,7 +273,7 @@ wiki = ["Transport economics"]
 
 [term.technology]
 name = "Technology"
-says = "What a town knows how to make and do. A technology spreads from town to town, fastest where transport between them is cheap."
+says = "What a town knows how to make and do. Towns discover technologies through production. Connected towns can teach each other by post."
 also = ["technologies"]
 see = ["method"]
 wiki = ["Technology"]
@@ -287,9 +287,8 @@ wiki = ["Settler", "Immigration"]
 
 [term.abroad]
 name = "Abroad"
-says = "The countries across the sea from the region. In Landfall, ports can receive settlers and learn new technology from abroad. Inland towns can then learn that technology from the ports."
+says = "The countries across the sea. In Landfall, ships bring settlers to ports. Towns on the island discover and share technology themselves."
 see = ["settler", "technology"]
-wiki = ["Technology transfer"]
 
 [term.method]
 name = "Method"
@@ -320,7 +319,7 @@ see = ["region"]
 name = "Rung"
 says = "One generation of a machine for tasks. A town climbs a machine's rungs as it learns each generation's technology. Each rung raises the quality the machine can reach."
 also = ["rungs"]
-see = ["quality", "technology", "abroad"]
+see = ["quality", "technology"]
 wiki = ["Productivity-improving technologies"]
 
 [term.quality]
@@ -387,7 +386,7 @@ see = ["inputs", "goods_group", "equipment"]
 
 [term.trade_between_towns]
 name = "Trade between towns"
-says = "Merchants buy in one town and sell in another when the price difference covers transport. What remains after transport is the merchants' margin."
+says = "Merchants plan shipments using the latest prices they receive by post. The price difference less transport costs is the merchants' margin."
 see = ["transport", "market_town"]
 
 [term.merchants_cut]

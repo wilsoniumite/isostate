@@ -2,6 +2,20 @@
 
 What changed for a player in each marked version, the newest first. The game shows the newest version's part at the head of its What's new card (H, then What's new), and the version's page on GitHub begins with it (docs/RELEASING.md). Each point is a bold lead and a few short sentences, in the interface's own words (docs/designs/words.md). A point may end on a funny line when the change has one, and should: any funny changelog line makes it into the release notes (docs/RELEASING.md, step 8). The account of the work day by day is [DEVLOG.md](DEVLOG.md), which the same card lists below. A version's part is closed once its tag is published: a point for what lands later goes in the part of the version in the making, at the head, opened with the next number if it is not there yet.
 
+## 0.7.0-dev
+
+**One game.** Start game opens a short setup. Generate planet takes you straight to the map. Edit physics is coming later.
+
+**Markets.** The island has 300 goods. Follow a good to its buyers or find out which goods your towns have yet to make.
+
+**At home.** Five groups of households in each town have different budgets. They buy food, prepare meals and save some for later.
+
+**At work.** Firms decide how many workers to hire. Merchants plan shipments using the latest prices they receive by post.
+
+**Discoveries.** Towns learn through production and teach each other by post. In Landfall, ships bring settlers. The island develops its own technology.
+
+**Saved games.** Continue opens your most recent game. Load game lets you choose an earlier one. Open games from the previous economy in version 0.6.0.
+
 ## 0.6.0
 
 **The globe.** Planet settings has On the globe, in the page's own window. Turn the whole planet, play its past, and click a region. Choose this region puts it on the page.
