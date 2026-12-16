@@ -5,7 +5,8 @@
 //! name the sweep's `--set` can set (`isostate_core::rulebook`) and answers
 //! between months with each name's value in this game, its value under the
 //! game's rules and what a click may set it to (`Msg::Rules`); `game::pump`
-//! hands the answer to `Known`. They are asked for when the tab opens and
+//! hands the answer to `Known`, which keeps only the rows shown to players.
+//! They are asked for when the tab opens and
 //! after any order's answer, never every frame, and the tab is drawn again
 //! only when the answer differs from the one drawn.
 //!
@@ -96,7 +97,16 @@ impl Known {
     }
 
     /// Keep an answer (`game::pump`). The version is raised only when it differs.
-    pub fn keep(&mut self, now: RulesNow) {
+    pub fn keep(&mut self, mut now: RulesNow) {
+        // Keep the tab, its pinned rows and scripted clicks on the same list.
+        // Neither arrivals by sea nor the systems chosen at the start are
+        // player settings. The simulation still has the full list for sweeps.
+        now.entries.retain(|e| {
+            !matches!(e.rule.as_str(), "abroad" | "immigration")
+                && !matches!(e.name.as_str(),
+                    "tree.causes" | "tasks.rungs" | "agents.trade" | "agents.works"
+                    | "engel.preview_meals" | "market_news.enabled" | "hands.feasible_bids")
+        });
         self.out = false;
         if self.now.as_ref() != Some(&now) {
             self.now = Some(now);
@@ -104,7 +114,7 @@ impl Known {
         }
     }
 
-    /// Every name the sweep can set, as the thread last told them; none before the first answer.
+    /// Names on the Rules tab, empty before the first answer.
     pub fn entries(&self) -> &[Entry] {
         self.now.as_ref().map_or(&[], |n| &n.entries)
     }
@@ -542,12 +552,41 @@ mod tests {
         assert_eq!(switch_state(ration), "on");
     }
 
+    fn tab(params: &isostate_core::params::Params) -> Known {
+        let mut known = Known::default();
+        known.keep(RulesNow { entries: rulebook(params), unfound: Vec::new() });
+        known
+    }
+
+    #[test]
+    fn the_tab_leaves_out_arrivals_and_the_systems_of_a_new_game() {
+        let mut p = default_params();
+        p.tree.causes = true;
+        p.tasks.rungs = true;
+        p.agents.trade = true;
+        p.agents.works = true;
+        p.engel.preview_meals = true;
+        p.market_news.enabled = true;
+        p.hands.feasible_bids = true;
+        let known = tab(&p);
+        assert!(known.entries().iter().all(|e| e.rule != "abroad" && e.rule != "immigration"));
+        for name in ["tree.causes", "tasks.rungs", "agents.trade", "agents.works", "engel.preview_meals", "market_news.enabled", "hands.feasible_bids"] {
+            assert!(known.entry(name).is_none(), "{name}");
+        }
+        // Turning off tasks would also turn off the rungs. The simulation
+        // already refuses that edit, so the tab must honour the refusal.
+        assert!(known.entry("tasks.enabled").unwrap().offers.iter().all(|o| o.word != "Off" || o.refused.is_some()));
+        for name in ["tasks.dial", "engel.enabled", "hands.ration", "pay.bend"] {
+            assert!(known.entry(name).unwrap().offers.iter().any(|o| o.refused.is_none()), "{name}");
+        }
+    }
+
     /// The rules' own switches as the tab offers them, one line a rule in its
     /// order: the rule, its switch, and its chips where it may be thrown or its
     /// state in words where not (as `panel` draws them).
     fn switches_offered(params: &isostate_core::params::Params) -> Vec<String> {
-        let book = rulebook(params);
-        by_rule(&book)
+        let known = tab(params);
+        by_rule(known.entries())
             .into_iter()
             .filter_map(|(rule, switch, _)| {
                 let s = switch?;
@@ -592,8 +631,6 @@ mod tests {
             "woods: woods.enabled On Off",
             "pace: pace.enabled On Off",
             "frontier: frontier.enabled On Off",
-            "immigration: immigration.enabled On Off",
-            "abroad: abroad.ideas On Off",
             // (since 15 December 2026)
             "ports: ports.enabled On Off",
             // (since 15 December 2026; fixed when the game begins, because the content
