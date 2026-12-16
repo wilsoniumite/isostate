@@ -256,10 +256,13 @@ fn town_hands(g: &mut Group, stats: &crate::state::MonthStats, town: usize, play
     let month = MONTHS[last % 12];
     for (name, counts) in [("hands on the land", &stats.ex_labor_by_town), ("hands in works", &stats.firm_labor_by_town)] {
         if let Some(&n) = counts.get(town) {
-            let count = if n > 0. && n < 0.01 { "<0.01".to_string() } else { qty(n) };
-            g.row(name, format!("{count} in {month}"));
+            g.row(name, format!("{} in {month}", small_count(n)));
         }
     }
+}
+
+fn small_count(n: f64) -> String {
+    if n > 0. && n < 0.01 { "<0.01".to_string() } else { qty(n) }
 }
 
 #[test]
@@ -663,9 +666,15 @@ fn short_meal(month: &crate::preview_meals::Reading, town: usize, first_year: i6
         g.row("of that, from brewing", format!("{} of a ration", fmt_pct(meal.from_brewing, 1)));
     }
     if let Some(market) = month.grain.iter().find(|m| m.town == town) {
-        g.row("grain for sale", format!("{} loads", whole(market.stock)));
-        g.row("all buyers ordered", format!("{} loads", whole(market.asked)));
-        g.row("imports after the sale", format!("{} loads", whole(market.arrived)));
+        g.row("grain for sale", format!("{} loads", small_count(market.stock)));
+        g.row("all buyers ordered", format!("{} loads", small_count(market.asked)));
+        let trade = match (market.arrived > 0., market.sent > 0.) {
+            (true, true) => format!("{} in, {} out", small_count(market.arrived), small_count(market.sent)),
+            (true, false) => format!("{} loads in", small_count(market.arrived)),
+            (false, true) => format!("{} loads out", small_count(market.sent)),
+            (false, false) => "none".into(),
+        };
+        g.row("trade after the sale", trade);
     }
     Some(g)
 }
@@ -746,10 +755,24 @@ fn the_largest_shortage_and_the_smallest_meal_are_local() {
     stock[(1, 1)] = 0.;
     let mut imports = crate::mat::Mat::zeros(2, 2);
     imports[(1, 1)] = 42.;
-    m.after_trade(1, &imports);
+    let mut exports = crate::mat::Mat::zeros(2, 2);
+    m.after_trade(1, &imports, &exports);
     assert_eq!(m.grain.len(), 1);
     let card = short_meal(&m, 1, 1750, 12).unwrap();
-    assert_eq!(card.rows.iter().skip(7).map(|(_, v)| v.as_str()).collect::<Vec<_>>(), ["12 loads", "75 loads", "42 loads"]);
+    assert_eq!(card.rows.iter().skip(7).map(|(_, v)| v.as_str()).collect::<Vec<_>>(), ["12 loads", "75 loads", "42 loads in"]);
+    let trade = |m: &Reading| short_meal(m, 1, 1750, 12).unwrap().rows.pop().unwrap().1;
+    exports[(1, 1)] = 21.;
+    m.after_trade(1, &imports, &exports);
+    assert_eq!(trade(&m), "42 in, 21 out");
+    imports[(1, 1)] = 0.;
+    m.after_trade(1, &imports, &exports);
+    assert_eq!(trade(&m), "21 loads out");
+    exports[(1, 1)] = 0.001;
+    m.after_trade(1, &imports, &exports);
+    assert_eq!(trade(&m), "<0.01 loads out");
+    exports[(1, 1)] = 0.;
+    m.after_trade(1, &imports, &exports);
+    assert_eq!(trade(&m), "none");
     assert_eq!(short_meal(&m, 0, 1750, 12).unwrap().rows.len(), 6);
 }
 

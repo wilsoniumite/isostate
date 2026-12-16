@@ -2034,7 +2034,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     }
 
     if let Some(g) = short_grain {
-        st.engel.meals.month.after_trade(g, &imports);
+        st.engel.meals.month.after_trade(g, &imports, &exports);
     }
     // accounts: the month's goods and payments go into the books before prices
     // move. Everything handed over is a local of this function, and what was

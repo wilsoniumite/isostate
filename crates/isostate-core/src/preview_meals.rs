@@ -204,13 +204,14 @@ pub struct ShortMeal {
 }
 
 /// Grain at a market that ran short. Loads for all buyers, including
-/// works and landlords. Imports reach the shops after this month's sale.
+/// works and landlords. Trade follows the sale in the local shops.
 #[derive(Debug, Clone)]
 pub struct GrainMarket {
     pub town: usize,
     pub stock: f64,
     pub asked: f64,
     pub arrived: f64,
+    pub sent: f64,
 }
 
 #[derive(Default, Debug, Clone)]
@@ -245,14 +246,15 @@ impl Reading {
             }
             let (stock, asked) = (stock[(t, grain)], asked[(t, grain)]);
             if asked > stock {
-                self.grain.push(GrainMarket { town: t, stock, asked, arrived: 0. });
+                self.grain.push(GrainMarket { town: t, stock, asked, arrived: 0., sent: 0. });
             }
         }
     }
 
-    pub(crate) fn after_trade(&mut self, grain: usize, imports: &Mat) {
+    pub(crate) fn after_trade(&mut self, grain: usize, imports: &Mat, exports: &Mat) {
         for market in &mut self.grain {
             market.arrived = imports[(market.town, grain)];
+            market.sent = exports[(market.town, grain)];
         }
     }
 }
