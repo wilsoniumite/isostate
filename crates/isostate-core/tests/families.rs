@@ -71,6 +71,106 @@ fn families_conserve_money_and_runs_are_deterministic() {
     assert!(a.events.iter().any(|e| e.kind == "family" && e.title.contains("is born")));
 }
 
+fn weaving_family() -> (Sim, usize, usize) {
+    let mut s = sim::start(&params(1, 1751), default_content());
+    let (st, C, P) = (&mut s.st, &mut s.content, &s.params);
+    let d = &pending(st, 0)[0];
+    let textiles = d.options.iter().position(|o| o.choice == Choice::Trade { group: Group::Textiles }).unwrap();
+    decide(st, C, P, 0, d.id, textiles, &mut s.events).unwrap();
+    let t = st.families[0].seat;
+    st.families[0].cash = 1e9;
+    let m = content::method_index(C, "hand_loom");
+    st.know[(t, m)] = 1.0;
+    C.m_fixed_inputs[m] = true;
+    (s, t, m)
+}
+
+#[test]
+fn a_growing_branch_cannot_profit_by_discounting_the_wool() {
+    let (mut s, t, m) = weaving_family();
+    let (st, C, P) = (&mut s.st, &s.content, &mut s.params);
+    // Let only the return decide entry. Price wool high enough that changing
+    // the site cannot turn a loss on the wool alone into a profit.
+    P.family_max_share = f64::INFINITY;
+    P.family_max_price_ratio = f64::INFINITY;
+    P.works.enabled = false;
+    st.know[(t, content::method_index(C, "textile_mill"))] = 0.0;
+    st.pbar = st.price.clone();
+    let (wool, cloth) = (C.gi("wool"), C.gi("cloth"));
+    st.pbar[(t, wool)] = 1e6;
+    let cost = C.m_in[(m, wool)] * st.pbar[(t, wool)];
+    let b = families::branch_bonus(&st.families[0], P, Group::Textiles, t);
+    assert!(b > 0.0);
+    let before = st.F_count;
+    st.pbar[(t, cloth)] = cost * (1.0 - b / 2.0);
+    families::yearly(st, C, P, &mut s.rngs.misc, s.year, &mut s.events);
+    assert_eq!(st.F_count, before);
+    st.pbar[(t, cloth)] = cost * (1.0 + b / 2.0);
+    families::yearly(st, C, P, &mut s.rngs.misc, s.year + 1, &mut s.events);
+    assert!(st.F_count > before);
+    assert_eq!(st.f_method[before], m);
+}
+
+#[test]
+fn a_branch_saves_machine_running_goods_but_keeps_the_recipe() {
+    let (mut s, t, m) = weaving_family();
+    let (st, C, P) = (&mut s.st, &mut s.content, &s.params);
+    C.m_heat[m] = 0.2;
+
+    // Let a machine do half the hauling. Give the recipe a fixed need
+    // for the very good the machine runs on, as well as the loom's wool.
+    let u = C.tasks.uses.iter().position(|u| u.on_works && u.class == tasks::HAUL && u.allowed(P) && !u.run.is_empty()).unwrap();
+    let g = C.tasks.uses[u].run[0].0;
+    C.m_in[(m, g)] = 0.25;
+    st.tasks.found = vec![-1; C.tasks.uses.len()];
+    st.tasks.quality = vec![1.0; C.tasks.uses.len()];
+    st.tasks.found[u] = s.year;
+    tasks::end_month(st, C, P);
+    st.tasks.target[t][tasks::HAUL] = 0.5;
+    let (cell, sums) = (0..st.N)
+        .filter(|&c| st.catch[c] == t as i64)
+        .find_map(|c| {
+            let o = site_options(st, C, P, 0, c).ok()?.into_iter().find(|o| o.method == m && o.allowed.is_ok())?;
+            Some((c, o.sums.ok()?))
+        })
+        .unwrap();
+    assert!(sums.bonus > 0.0);
+    let f = found_works(st, C, P, 0, m, cell, s.year, &mut s.events).unwrap();
+    assert_eq!(st.f_order_K[f], sums.K);
+
+    // Use the capacity and productivity in the quote. Compare the first
+    // order for machines, then the running goods once the machines stand.
+    let prod = st.method_A[m] * sums.agglo * city::scale(st, t).unwrap_or(1.0);
+    let (mut a, mut h, mut l) = econ::firm_coefficients(C, &[m], &[sums.K], &[prod]);
+    works::walk_to_work(st, P, &[cell], &mut l);
+    let (heat, hands) = (h[0], l[0]);
+    families::scale_firm_inputs(st, C, P, &[f], &mut a, &mut h, &mut l);
+    assert_eq!(a.row(0), C.m_in.row(m));
+    assert_eq!(h[0], heat * (1.0 - sums.bonus));
+    assert_eq!(l[0], hands * (1.0 - sums.bonus));
+    tasks::works_month(st, C, P, &[f], &[sums.K], &mut a, &mut l);
+    assert_eq!(a.row(0), C.m_in.row(m));
+    let p = if st.pbar.rows > 0 { &st.pbar } else { &st.price };
+    let plant = sums.K * C.sum_goods(|g| C.m_cap[(m, g)] * p[(t, g)]);
+    let machines: f64 = C.tasks.plant_goods.iter().zip(&st.tasks.f_order[f]).map(|(&g, v)| v * p[(t, g)]).sum();
+    assert!(machines > 0.0);
+    assert!(rel(sums.capital_cost, (plant + machines) * 1.15) < 1e-12);
+    st.tasks.f_plant[f] = st.tasks.f_order[f].clone();
+    tasks::works_month(st, C, P, &[f], &[sums.K], &mut a, &mut l);
+    assert!(a[(0, g)] > 0.25);
+    assert_eq!(sums.heat, h[0]);
+    assert!(rel(sums.labor, l[0]) < 1e-12);
+    assert_eq!(sums.inputs.len(), a.row(0).iter().filter(|&&q| q > 0.0).count());
+    for &(g, q, _) in &sums.inputs {
+        assert!(rel(q, a[(0, g)]) < 1e-12, "{}", C.good_name[g]);
+    }
+    let inputs: f64 = sums.inputs.iter().map(|&(g, _, price)| a[(0, g)] * price).sum();
+    assert!(rel(sums.input_cost, inputs) < 1e-12);
+    let margin = sums.gate_price - inputs - h[0] * sums.heat_price - l[0] * sums.wage;
+    assert!(rel(sums.margin, margin) < 1e-12);
+    assert!(rel(sums.expected_return, firms::site_roi(sums.K, margin, sums.rent_bid, plant + machines)) < 1e-12);
+}
+
 #[test]
 fn the_player_chooses_from_short_lists() {
     let P = params(3, 1770);

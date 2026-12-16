@@ -182,6 +182,15 @@ pub struct SiteEval {
 
 /// Return ROI and the accounting behind it for method m on candidate cells.
 pub fn evaluate_sites(st: &State, C: &Content, P: &Params, i: usize, m: usize, cells: &[usize], K: f64, pbar: &Mat, wbar: &[f64]) -> SiteEval {
+    evaluate_branch_sites(st, C, P, i, m, cells, K, pbar, wbar, 0.0)
+}
+
+/// With fixed materials a branch saves hands and heat before the machines
+/// are sized, as in the month. That keeps the recipe intact even when the
+/// machines take some of the same good. On other methods the family still
+/// applies its bonus to the finished sums in its own order.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn evaluate_branch_sites(st: &State, C: &Content, P: &Params, i: usize, m: usize, cells: &[usize], K: f64, pbar: &Mat, wbar: &[f64], bonus: f64) -> SiteEval {
     let G = C.G;
     let A = st.method_A[m];
     let k = st.know[(i, m)];
@@ -192,8 +201,15 @@ pub fn evaluate_sites(st: &State, C: &Content, P: &Params, i: usize, m: usize, c
     if let Some(s) = crate::city::scale(st, i) {
         prod.iter_mut().for_each(|p| *p *= s);
     }
-    let (mut a, h, mut l) = firm_coefficients(C, &vec![m; n], &vec![K; n], &prod);
+    let (mut a, mut h, mut l) = firm_coefficients(C, &vec![m; n], &vec![K; n], &prod);
     works::walk_to_work(st, P, cells, &mut l); // works: hands walk out from the town
+    if bonus > 0.0 && C.m_fixed_inputs[m] {
+        let e = 1.0 - bonus;
+        for j in 0..n {
+            h[j] *= e;
+            l[j] *= e;
+        }
+    }
     // tasks (docs/rules/tasks.md): a works built here has the town's machines:
     // fewer hands a unit and their minders, their run goods among its inputs,
     // and their plant in what its capacity costs (at the sites' mean hands)
@@ -731,6 +747,18 @@ fn review_these(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i6
     closed
 }
 
+/// The branch staffing this works also staffs its sister of the same
+/// method and town. Only fixed recipes size the machines on the saved hands.
+fn fixed_branch_bonus(st: &State, C: &Content, P: &Params, f: usize) -> f64 {
+    let m = st.f_method[f];
+    if !C.m_fixed_inputs[m] {
+        return 0.0;
+    }
+    let Some(k) = families::owner_of_firm(st, f) else { return 0.0 };
+    let Some(g) = families::Group::of_method(C, m) else { return 0.0 };
+    families::branch_bonus(&st.families[k], P, g, st.f_town[f])
+}
+
 /// tasks (docs/rules/tasks.md): the plant of the machines a unit of works
 /// `fid`'s capacity takes at its town's target, at prices `pbar`; nothing
 /// while no machine would be held there.
@@ -739,6 +767,10 @@ fn machines_a_unit(st: &State, C: &Content, P: &Params, fid: usize, pbar: &Mat) 
     let Some(adj) = crate::tasks::at_target(st, C, P, i, m) else { return 0.0 };
     let (_, _, mut l) = firm_coefficients(C, &[m], &[st.f_K[fid]], &[st.f_prod[fid]]);
     works::walk_to_work(st, P, &[st.f_cell[fid]], &mut l);
+    let b = fixed_branch_bonus(st, C, P, fid);
+    if b > 0.0 {
+        l[0] *= 1.0 - b;
+    }
     crate::tasks::plant_cost(&adj, l[0], &|g| pbar[(i, g)])
 }
 
@@ -775,7 +807,7 @@ pub fn spawn_sister(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, pare
     if cand.is_empty() {
         return None;
     }
-    let ev = evaluate_sites(st, C, P, i, m, &cand, K, pbar, wbar);
+    let ev = evaluate_branch_sites(st, C, P, i, m, &cand, K, pbar, wbar, fixed_branch_bonus(st, C, P, parent));
     let j = argmax(&ev.roi);
     if ev.roi[j] < P.hurdle {
         return None;
