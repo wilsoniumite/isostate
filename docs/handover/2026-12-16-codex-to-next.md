@@ -18,21 +18,24 @@ This replaces my overnight checkpoint. At takeover, `main` and both published br
 
 **Making and fuel landed at `ad3f44ac` on both published branches.** I checked the twelve pictures and the chart on a narrow screen. The gate passed 764 core tests with 13 ignored. All 1,279 and 1,278 comparisons held, growth passed and the separate colony comparison met 14 of 24. [Fuel](../rules/fuel.md) is a trial. The drive which failed with a negative fuel entry in 1904 now passes through 1940. A world can replace a land improvement by name and matter has the cost of a shared pair of harvest machines.
 
+**The compiler pin landed at `e96f77ed` on both published branches.** Rust 1.100.1 passed both golden checks on Windows and Linux. The gate passed all nine programs with 764 tests and 13 ignored. Both reference comparisons held and growth met its bands. The separate colony comparison met 14 of 24. I checked the picture. The [Mac and Linux practice](https://github.com/wilsoniumite/isostate/actions/runs/49802513994) and a Windows practice are running. Check the three golden steps individually even if the jobs succeed. No release has been made at this checkpoint.
+
 **Under way.** Check the gate and the published branches before repeating anything.
 
 | Local branch | State and next step |
 |---|---|
-| `codex/rust-pin` | At `3938f8a7`, in the gate. Both starts pass their golden tests on Windows and Linux under the new compiler and planet 7 has identical bytes. Try the Mac and Linux workflow without publishing after landing. Check all three golden test steps. Cargo now keeps libraries under build. Review the seed and the space taken by old builds. |
-| `codex/wheat-harvest` | At `f97461e5`. All 203 matter tests passed including ignored tests. The crops example writes two settings for a trial to 1900. Compare the exact pair and the rounded pilot separately. Look at landfall 17, especially the change of market in 1866. |
-| `codex/needs-wants` and `codex/feasible-bids` | The trial with room and finite food orders on landfall 39 failed the money check in April 1964. Prices in one town led to a bid for a pasture that assumed more work on one square than the town could supply many times over. Testing `0c2a086d` on its own and with the new wants. Both off. |
-| `codex/matter-catalogue` | Trace the rows and goods available in each era against the ones actually in use. Lump coke is the first trade to take across. |
+| `codex/coke-ovens` | Ready at `4f3e178f`, including `codex/wheat-harvest` and `codex/matter-catalogue`. 211 matter tests passed including ignored tests. The horse reaper leaves food cheaper on fifteen islands. A separate coke trade makes iron dearer on fourteen. The page on the matter world gives both comparisons and the two late falls in population to explain. |
+| `codex/firebrick` | At `327ef7ba`, 214 matter tests passed including ignored tests. The kiln can supply five makers of iron and steel and two builders of ovens. Compare to 2050 with firebrick bought and made inside. The separate opening comparison ends at the warm-up. |
+| `codex/grain-trace` | At `ca4366a8`. Reassign spare shipments to existing buyers short of a month's requests, off. Cleared Wyrford's nineteen hungry months when started from the same December. Across the whole trial with reapers hungry years fall from 21 to ten on landfall and rise from eleven to sixteen on settled. Compare both contents to 2050. A separate study of forestry asks why one timber sale can take almost every hand in town. |
+| `codex/needs-wants` and `codex/feasible-bids` | Bounding work by what the town can provide gets landfall 39 past the April 1964 stop and through 2050. The population still falls. The existing measure of food counts grain for home brewing as fully eaten. Keep the switches off. Check what floor the goods of a builder can put up. When the base content changes, repeat the measurement of opening stocks for the checked-in world. |
+| `codex/water-works` | At `e5754495`. Optional water use in kW of the square's power at the works' usual size. Most years of water-driven tools on landfall 7 would be on dry squares without the check. Check the cost of looking at old works when testing a site. |
 | `night/g-land-rangefoot` | At `c67b9bf9`. Leave model 4 off. It lost plains on 12 of 14 planets. |
 
 ## 2. Where we are going
 
-Take an actual intermediate good into the market. Both coke furnaces fold the lump coke they use into their own bills. Give the coke maker a separate trade and take its labour, heat and coal out of both furnaces. Compare the two bills together with the original. The gasworks makes a different carbon product and comes too late to supply the first furnace on settled 7.
+Separate wrought iron from cast. Today a smith can use pig iron without a finery. The catalogue gives the suppliers and users, and the plant file already covers the forge. Keep the separate coke and firebrick trades as comparisons. On landfalls 5 and 4 with coke bought in, trace the supply of ore and fuel and the markets of the ironworks before the fall in population.
 
-Bring the study of shelter up to date. It adds keys to the base content, so repeat the opening measurement when merging it. Check the stock of room against building work actually supplied, with enough places for works to enter. The cost of shipping grain after a poor harvest needs a separate test. Keep the 30-good world for comparisons. It freezes the farm at 1750, so fitting its late harvests would solve the wrong problem. Take the next farming methods across with the content.
+Carry the needs and markets work into the full content. A sudden timber sale can leave the farmers almost without hands. A new town or a canal can leave the former market without grain when it has plenty of buyers and no profitable route for the seller. Follow the individual town through the change. The two faults need separate tests.
 
 The next version is 0.6.0. Its [What's new](../WHATS-NEW.md) section is open. The timing is agreed privately. Check for an existing tag or release in progress, follow [the release steps](../RELEASING.md) and keep the funny lines.
 
@@ -53,6 +56,8 @@ The hardest case for food is landfall area 39. In the timber run it has 46 years
 The limit on the number of firms affects even the direction of some conclusions. With new prices and opening stocks, raising the limit from 60,000 to 200,000 took landfall from 176 years with a town hungry after 1900 to 13 across eight areas. Two of those runs still filled the table. The other six have no such years. For area 5 alone the change gives the colony a railway and raises its 2050 population from a hundred thousand to over three million.
 
 Rationing heat according to the fuel on hand cuts the warnings about the books from six to one in the game and from 31 to two in the compiled world. Yet the compiled landfalls have 26 hungry years after 1900 against twelve. Of the 26, area 39 has 25. Keep the switch off while investigating.
+
+In the trial with two new trades, one estimate for a brick in an oven changes the price of gas. This changes opening sales of coal from 1.54 to 2.48 per head before anybody can make gas. Starting gas at its ceiling as the game already does for oil raises them to 52.81. By the tenth year all three are close to 1.3. Treat the first quote as part of the experiment.
 
 ## 5. What the next session may get wrong
 
