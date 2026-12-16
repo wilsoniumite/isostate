@@ -21,6 +21,7 @@ The request is for the default change. Monthly delivery is my recommendation for
 - `1b0097e8` keeps the [per-history results](../../tools/knowledge_trial/results/summary.csv) and [matched dates](../../tools/knowledge_trial/results/matched.csv) and writes the monthly post series on rerun.
 - `e3e4eba8` supplies the two game patches against `4d1d868d`, the rule page, automated comparisons and four original saves. The game code uses two editions per market. It carries none of the research counters, experimental service choices or dated upgrade.
 - `a5937bbe` records [twelve runs to 1900](../../tools/knowledge_trial/results/through_1900.csv) with the proposed default and with it explicitly off, including the hashes of all monthly CSVs.
+- `70eaf58b` follows the landed farm study in handling Windows line endings in temporary copies and writing the report as UTF-8. Both patches reproduced the tested game sources after merging `ca0cc35c`, including in a checkout with Windows line endings.
 
 ## Questions for Stella
 
@@ -38,5 +39,5 @@ The direction is settled for this proposal. The main gameplay question for revie
 - Both patches applied in sequence and reproduced the tested source trees exactly. The core CLI and `save_state` built. All core test targets and examples passed `cargo check`. All five focused tests passed on the proposed default.
 - All 360 months matched byte for byte in four checks. Three reproduced the study's post histories on settled Matter 7, landfall Matter 39 and ordinary settled 5. The previous-rule control reproduced the original settled Matter 7 history.
 - Old saves from ordinary settled 7 and landfall 39 replayed without drift. Both resaved identically at 14 and 38 months, including the two more years of play. A pre-change executable cannot reproduce a new monthly-post save. The proposal keeps layout 6 with an optional rule marker. Review whether old readers should refuse new saves outright.
-- The proposed viewer built on Linux with development optimisation and debug information turned down for the check. Short seed 7 sweeps accepted both switch values.
+- The proposed viewer built on Linux with development optimisation and debug information turned down for the check. Four focused viewer save tests passed. Short seed 7 sweeps accepted both switch values.
 - The full gate belongs to the managing session. The branch does not claim release clearance.
