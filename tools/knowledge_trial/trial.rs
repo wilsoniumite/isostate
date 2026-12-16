@@ -123,7 +123,7 @@ fn play(mut s: Sim, out: &Path, policy: Policy) -> Result<(), String> {
     let report = watcher.finish(&r);
     assert!(report.not_read.is_empty(), "{:?}", report.not_read);
     std::fs::create_dir_all(out).unwrap();
-    if matches!(policy, Policy::Game | Policy::Mirror) {
+    if matches!(policy, Policy::Game | Policy::Mirror | Policy::Post) {
         std::fs::write(out.join("series.csv"), cli::series_csv(&r)).unwrap();
     }
     let mut faults = String::from("year,kind,account,value,bound\n");
