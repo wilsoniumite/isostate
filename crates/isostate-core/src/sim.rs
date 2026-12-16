@@ -815,10 +815,12 @@ pub fn run_month(sim: &mut Sim, month: usize) -> Result<(), String> {
 /// the island's money is what it started with, and what was issued, and what the
 /// hand made or unmade, and nothing else.
 pub fn check_money(st: &State, year: i64, month: usize) -> Result<(), String> {
+    // run_month counts from zero. Show the calendar month in the report.
+    let month = month + 1;
     // A town's house owners cannot borrow from another town's purse. A
     // shortfall in one is an error even if the island's total still agrees.
     if let Some(t) = st.wants.purse.iter().position(|&p| !(p >= 0.0 && p.is_finite())) {
-        return Err(format!("invalid houses' purse of town {t} in {year}-{month}: {}", st.wants.purse[t]));
+        return Err(format!("invalid houses' purse of town {t} in {year}-{month:02}: {}", st.wants.purse[t]));
     }
     // A value that is not a number (NaN) compares false with everything, so the
     // two tests below would let it through, and an island whose money had become
@@ -826,11 +828,11 @@ pub fn check_money(st: &State, year: i64, month: usize) -> Result<(), String> {
     // is not a finite number is named.
     if !st.money_now.is_finite() {
         let place = money_not_finite(st).unwrap_or_else(|| "the island's money".into());
-        return Err(format!("{place} is {} in {year}-{month}, and a run cannot go on from there", not_finite(st.money_now)));
+        return Err(format!("{place} is {} in {year}-{month:02}, and a run cannot go on from there", not_finite(st.money_now)));
     }
     for (what, v) in [("the island's money at the start", st.money_start), ("the money issued", st.issued), ("the hand's account of money", st.by_hand.money)] {
         if !v.is_finite() {
-            return Err(format!("{what} is {} in {year}-{month}, and a run cannot go on from there", not_finite(v)));
+            return Err(format!("{what} is {} in {year}-{month:02}, and a run cannot go on from there", not_finite(v)));
         }
     }
     // A money stock below nothing is no leak: the month's issue of new money
@@ -842,7 +844,7 @@ pub fn check_money(st: &State, year: i64, month: usize) -> Result<(), String> {
     // the purses' rounding as money lost.
     if st.money_now < 0.0 {
         return Err(format!(
-            "the island's money went below nothing in {year}-{month} ({:.6e}), and a run cannot go on from there",
+            "the island's money went below nothing in {year}-{month:02} ({:.6e}), and a run cannot go on from there",
             st.money_now
         ));
     }
@@ -850,7 +852,7 @@ pub fn check_money(st: &State, year: i64, month: usize) -> Result<(), String> {
     // booked in its own account, which is 0.0 in a run with no edits
     let drift = st.money_now - (st.money_start + st.issued + st.by_hand.money);
     if drift.abs() >= 1e-6 * st.money_now.max(1.0) {
-        return Err(format!("money not conserved: drift {drift:.6e} in {year}-{month}"));
+        return Err(format!("money not conserved: drift {drift:.6e} in {year}-{month:02}"));
     }
     Ok(())
 }
