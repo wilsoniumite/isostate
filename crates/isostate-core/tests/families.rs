@@ -86,6 +86,59 @@ fn weaving_family() -> (Sim, usize, usize) {
 }
 
 #[test]
+fn whole_plant_a_family_can_sell_an_unfinished_works_with_its_bill() {
+    let (mut s, t, m) = weaving_family();
+    let (st, C, P) = (&mut s.st, &mut s.content, &mut s.params);
+    // Give this family a single new plant with a four-month stone bill.
+    P.works.whole_plant = true;
+    P.pace.enabled = false;
+    let stone = C.gi("stone");
+    C.m_cap.row_mut(m).fill(0.0);
+    C.m_cap[(m, stone)] = 1.0;
+    C.m_min_capacity[m] = 48.0;
+    for i in 0..st.F_count {
+        st.f_owner[i] = -1;
+    }
+    st.outflow[(t, C.method_out[m])] = 0.0;
+    st.families[0].cash = 0.0;
+    let (cell, sums) = (0..st.N)
+        .filter(|&c| st.catch[c] == t as i64)
+        .find_map(|c| {
+            let o = site_options(st, C, P, 0, c).ok()?.into_iter().find(|o| o.method == m && o.allowed.is_ok())?;
+            Some((c, o.sums.ok()?))
+        })
+        .unwrap();
+    assert_eq!(sums.K, 48.0);
+    assert!(found_works(st, C, P, 0, m, cell, s.year, &mut s.events).is_err());
+    st.families[0].cash = 1e5;
+    let before = econ::money_total(st);
+    let f = found_works(st, C, P, 0, m, cell, s.year, &mut s.events).unwrap();
+    assert_eq!(st.f_order_K[f], sums.K);
+    assert_eq!(st.f_cash[f], sums.capital_cost);
+    assert!(rel(econ::money_total(st), before) < 1e-12);
+    st.inv[(t, stone)] = 1e6;
+    step_month(st, C, P);
+    assert_eq!((st.f_K[f], st.f_order[(f, stone)]), (0.0, 36.0));
+
+    // A real sale to the town investors leaves parts and cash at the site.
+    set_stance(st, 0, Group::Textiles, t, Stance::WindDown).unwrap();
+    st.hh_cash[t] = 1e7;
+    let (cash, stock, money) = (st.f_cash[f], st.inv.clone(), econ::money_total(st));
+    families::yearly(st, C, P, &mut s.rngs.misc, s.year, &mut s.events);
+    assert_eq!(st.f_owner[f], -1);
+    assert_eq!((st.f_cash[f], st.f_order[(f, stone)]), (cash, 36.0));
+    assert_eq!(st.inv, stock);
+    assert!(rel(econ::money_total(st), money) < 1e-12);
+    for due in [24.0, 12.0, 0.0] {
+        let cash = st.f_cash[f] - 12.0 * st.price[(t, stone)];
+        step_month(st, C, P);
+        assert!(rel(st.f_cash[f], cash) < 1e-12);
+        assert_eq!(st.f_order[(f, stone)], due);
+    }
+    assert_eq!((st.f_K[f], st.f_order_K[f]), (48.0, 0.0));
+}
+
+#[test]
 fn a_growing_branch_cannot_profit_by_discounting_the_wool() {
     let (mut s, t, m) = weaving_family();
     let (st, C, P) = (&mut s.st, &s.content, &mut s.params);

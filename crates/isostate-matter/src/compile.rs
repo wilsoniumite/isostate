@@ -218,6 +218,11 @@ pub struct PlantBill {
     pub row: String,
     pub annual_kg: f64,
     pub materials_kg: BTreeMap<String, f64>,
+    /// Smallest complete first plant, in monthly units of the world's
+    /// output good. Only used with works.whole_plant. Neither the usual
+    /// size K0 nor the annual output used to price the bill implies it.
+    #[serde(default)]
+    pub min_capacity: Option<f64>,
     /// Additional material consumed in use, per kilogram of product.
     /// Ordinary wear on installed plant is still paid separately.
     #[serde(default)]
@@ -264,11 +269,17 @@ impl PlantBill {
             return Err(err("needs annual output, materials, an estimate and its omissions"));
         }
         let annual = 12.0 * self.mass(game, output)?;
+        if self.min_capacity.is_some_and(|k| !k.is_finite() || k <= 1e-9) {
+            return Err(err("needs a finite min_capacity above 1e-9"));
+        }
         let mut bill = BTreeMap::new();
         for (g, kg) in &self.materials_kg {
             let units = kg / self.mass(game, g)? * annual / self.annual_kg;
             if !positive(*kg) || !positive(units) {
                 return Err(err(&format!("needs a positive finite amount of {g:?}")));
+            }
+            if self.min_capacity.is_some_and(|k| !positive(k * sig(units, 4))) {
+                return Err(err(&format!("needs a positive finite delivery of {g:?} at min_capacity")));
             }
             bill.insert(g.clone(), units);
         }
@@ -525,6 +536,7 @@ pub struct GMethod {
     pub heat: f64,
     pub labor: f64,
     pub capital: BTreeMap<String, f64>,
+    pub min_capacity: f64,
     pub k0: f64,
     pub known: bool,
     pub a0: f64,
@@ -647,6 +659,9 @@ pub fn read_game(text: &str) -> Result<Game, String> {
         }
         if let Some(p) = pairs(t.get("capital")) {
             x.capital = p;
+        }
+        if let Some(k) = t.get("min_capacity").and_then(num) {
+            x.min_capacity = k;
         }
         for (k, slot) in [("heat", &mut x.heat), ("labor", &mut x.labor), ("K0", &mut x.k0), ("A0", &mut x.a0)] {
             if let Some(n) = t.get(k).and_then(num) {
@@ -991,6 +1006,7 @@ pub struct Card {
     pub heat: f64,
     /// the plant bill as goods a unit of monthly capacity, where matter has a bill for the row
     pub capital: Option<BTreeMap<String, f64>>,
+    pub min_capacity: Option<f64>,
     pub bill: String,
     /// what the bill's goods and hours left out
     pub bill_left: Vec<String>,
@@ -1230,7 +1246,8 @@ pub fn method_card(mx: &Matter, game: &Game, hand: &Hand, map: &Map, cache: &std
         capital = Some(ca.inputs.into_iter().filter(|(_, v)| *v > 0.0).collect());
         bill = format!("{} (life {} years, least {:.3e} of the row's good a year{})", b.key, b.life_years, b.least, if b.estimated { ", estimated" } else { "" });
     }
-    Ok(Card { method: gm.name.clone(), fixed_inputs, output: gm.output.clone(), row: rn.clone(), finish: hm.finish.clone(), year, per_unit, acc, share, others, labor, inputs, heat, capital, bill, bill_left, own, est_share })
+    let min_capacity = trial.and_then(|b| b.min_capacity);
+    Ok(Card { method: gm.name.clone(), fixed_inputs, output: gm.output.clone(), row: rn.clone(), finish: hm.finish.clone(), year, per_unit, acc, share, others, labor, inputs, heat, capital, min_capacity, bill, bill_left, own, est_share })
 }
 
 /// A land sector's card: matter's hours a unit, the rent a unit, alpha and A.
@@ -1717,6 +1734,9 @@ pub fn compile_with_opening(mx: &Matter, content: &str, tasks: &str, hand_text: 
             if let Some(k) = &c.capital {
                 m.capital = k.clone();
             }
+            if let Some(min) = c.min_capacity {
+                m.min_capacity = min;
+            }
         }
     }
     if arm.land {
@@ -1985,6 +2005,11 @@ pub fn compile_with_opening(mx: &Matter, content: &str, tasks: &str, hand_text: 
             }
             if let Some(k) = &c.capital {
                 let _ = writeln!(ct, "capital = {}", table(k));
+            }
+            if let Some(min) = c.min_capacity {
+                // This is a threshold, so keep its exact value even when
+                // the quantities per unit are rounded to four figures.
+                let _ = writeln!(ct, "min_capacity = {min:?}");
             }
         }
     }

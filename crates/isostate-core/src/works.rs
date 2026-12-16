@@ -136,10 +136,24 @@ pub struct WorksParams {
     /// Off, each delivery builds its share of the remaining money value.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub plant_parts: bool,
+    /// Require the method's minimum capacity at a new site. For these
+    /// methods every part is needed, even with plant_parts off. Fixed at
+    /// the start because it affects the works a town can inherit.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub whole_plant: bool,
+    /// Finish plants within one town and method's share of
+    /// deliveries for first plants. Only with whole_plant.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub order_queue: bool,
+    /// Give an unstarted, funded plant one further construction period
+    /// when at least half of every part for the first plant is on site.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub build_extension: bool,
 }
 
 impl crate::params::Rule for WorksParams {
     const SWITCH: Option<&'static str> = Some("enabled");
+    const AT_START: crate::params::AtStart = crate::params::AtStart::These(&["whole_plant"]);
 }
 
 impl Default for WorksParams {
@@ -166,6 +180,9 @@ impl Default for WorksParams {
             block_m2: 65.0,
             block_weight: 4.0,
             plant_parts: false,
+            whole_plant: false,
+            order_queue: false,
+            build_extension: false,
         }
     }
 }
@@ -474,11 +491,22 @@ pub fn leaves_derelict(C: &Content, P: &Params, m: usize, K: f64) -> bool {
     if w.enabled && w.hands_per_cell > 0.0 { land_take(C, P, m, K) >= 0.25 } else { K >= C.m_K0[m] }
 }
 
+/// The first plant that will work at a new site, in runs a month.
+/// After commissioning, wear and further growth remain continuous.
+pub fn minimum(C: &Content, P: &Params, m: usize) -> f64 {
+    if P.works.whole_plant { C.m_min_capacity[m] } else { 0.0 }
+}
+
+/// The ordinary smallest order may already be larger than one plant.
+fn entry_floor(C: &Content, P: &Params, m: usize) -> f64 {
+    (P.entry_K_frac * C.m_K0[m]).max(minimum(C, P, m))
+}
+
 /// The capacity of a sister works that stands in for a growth step of dK. The
 /// port's is always the usual size; here it is the step itself, and never less
 /// than the smallest works anyone builds.
 pub fn sister_K(C: &Content, P: &Params, m: usize, dK: f64) -> f64 {
-    if P.works.enabled { dK.max(P.entry_K_frac * C.m_K0[m]) } else { C.m_K0[m] }
+    if P.works.enabled { dK.max(entry_floor(C, P, m)) } else { C.m_K0[m].max(minimum(C, P, m)) }
 }
 
 /// The works a concern is traced back to: the first of its line of sister works.
@@ -557,6 +585,122 @@ pub fn extend_sister(st: &mut State, C: &Content, P: &Params, parent: usize, dK:
 }
 
 // ---------------------------------------------------------------- A. building
+
+/// The ordinary unstarted-works limit, in years. For a method that
+/// cannot start in fractions, a second period is a bounded test of
+/// whether the site is being built despite reporting zero capacity.
+const BUILD_YEARS: i64 = 6;
+
+pub fn unbuilt_too_long(st: &State, C: &Content, P: &Params, f: usize, age: i64, prices: &Mat) -> bool {
+    if age <= BUILD_YEARS {
+        return false;
+    }
+    let m = st.f_method[f];
+    let min = minimum(C, P, m);
+    if age > 2 * BUILD_YEARS || !P.works.build_extension || min <= 0.0 {
+        return true;
+    }
+    let order = st.f_order_K[f];
+    let bill = C.m_cap.row(m);
+    let left = st.f_order.row(f);
+    // At least as much of each part bought as still needed. The
+    // whole outstanding order, including any extension, must be
+    // covered at the prices used by this review. No new credit.
+    let remaining = C.sum_goods(|g| prices[(st.f_town[f], g)] * left[g]);
+    !(first_ready(min / 2.0, order, bill, left) > 0.0 && st.f_cash[f] >= remaining)
+}
+
+/// Between the market's allotment and the sale, concentrate scarce
+/// parts on the plants nearest completion. Only the deliveries
+/// for unstarted sites of one town and method are in play. Nobody
+/// surrenders materials already paid for or buys beyond this month's
+/// request. A site must have cash for any additional deliveries.
+pub fn order_queue(st: &State, C: &Content, P: &Params, orders: &mut crate::ledger::Line) {
+    if !P.works.order_queue || !P.works.whole_plant {
+        return;
+    }
+    let mut groups = std::collections::BTreeMap::<_, Vec<usize>>::new();
+    for (r, &f) in orders.who.iter().enumerate() {
+        let m = st.f_method[f];
+        if C.m_min_capacity[m] > 0.0 && st.f_K[f] == 0.0 {
+            groups.entry((orders.town[r], m)).or_default().push(r);
+        }
+    }
+    let got = &mut orders.got;
+    for ((t, m), mut rows) in groups {
+        if rows.len() < 2 {
+            continue;
+        }
+        let price = st.price.row(t);
+        // Prefer a first plant the firm can pay for, then the least
+        // expensive to finish. Break ties in favour of the site with
+        // most time left before closure. An identical series of projects
+        // served oldest first gives each only its final year.
+        let for_first = |r: usize, g: usize| {
+            let f = orders.who[r];
+            let excess = (st.f_order_K[f] - C.m_min_capacity[m]).max(0.0);
+            (st.f_order[(f, g)] - excess * C.m_cap[(m, g)]).max(0.0)
+        };
+        let remaining = |r: usize| {
+            let f = orders.who[r];
+            let cost = C.sum_goods(|g| price[g] * for_first(r, g));
+            (cost > st.f_cash[f], cost, f)
+        };
+        rows.sort_by(|&a, &b| {
+            let (ua, ca, fa) = remaining(a);
+            let (ub, cb, fb) = remaining(b);
+            ua.cmp(&ub).then(ca.total_cmp(&cb)).then(fb.cmp(&fa))
+        });
+        for (i, &r) in rows.iter().enumerate().take(rows.len() - 1) {
+            let mut spare = st.f_cash[orders.who[r]] - C.sum_goods(|g| got[(r, g)] * price[g]);
+            // Defer the last in line first. Share a limited purse
+            // across the offered parts so column order gives no priority.
+            for &later in rows[i + 1..].iter().rev() {
+                if spare <= 0.0 {
+                    break;
+                }
+                let part = |got: &Mat, g| {
+                    let want = orders.ask[(r, g)].min(for_first(r, g));
+                    (want - got[(r, g)]).max(0.0).min(got[(later, g)])
+                };
+                let extra = C.sum_goods(|g| part(got, g) * price[g]);
+                if extra <= 0.0 {
+                    continue;
+                }
+                let share = (spare / extra).min(1.0);
+                for g in 0..C.G {
+                    let moved = part(got, g) * share;
+                    got[(later, g)] -= moved;
+                    got[(r, g)] += moved;
+                }
+                spare -= share * extra;
+            }
+        }
+    }
+}
+
+/// The first plant has to arrive in finite time. Ask for the usual
+/// monthly share of the original bill until it is in, capped by what
+/// is left. A share of the remainder alone would never finish, even
+/// with every material in stock, before the unbuilt works review.
+pub fn first_instalment(on_order: f64, share: f64, bill: &[f64], left: &[f64], ask: &mut [f64]) {
+    for ((a, &part), &due) in ask.iter_mut().zip(bill).zip(left) {
+        *a = (on_order * part * share).min(due);
+    }
+}
+
+/// The first plant can start when each part still due belongs to
+/// capacity beyond the minimum. Compare in material units: a tiny
+/// missing part on an exact order must not round away on subtraction.
+pub fn first_ready(min: f64, on_order: f64, bill: &[f64], left: &[f64]) -> f64 {
+    if on_order < min || bill.iter().zip(left).any(|(&part, &due)| due > (on_order - min) * part) {
+        return 0.0;
+    }
+    // At very different scales, subtracting min can leave on_order
+    // unchanged. Never round a missing delivery up to a whole plant.
+    let ready = plant_ready(on_order, bill, left);
+    if ready >= min { ready } else { 0.0 }
+}
 
 /// Capacity ready after deliveries have come off the order. The most
 /// outstanding units of capacity for any one part must wait. The rest can
@@ -639,7 +783,7 @@ pub fn town_trade(st: &State, C: &Content, i: usize, m: usize) -> f64 {
 /// The capacity method m may add in town i in a year: `year_room` of the trade,
 /// and never less than one smallest works, so a trade nobody is in yet can start.
 pub fn year_budget(st: &State, C: &Content, P: &Params, i: usize, m: usize) -> f64 {
-    (P.works.year_room * town_trade(st, C, i, m)).max(P.entry_K_frac * C.m_K0[m])
+    (P.works.year_room * town_trade(st, C, i, m)).max(entry_floor(C, P, m))
 }
 
 /// What is left of the year's room (without limit under the port). By month
@@ -659,7 +803,7 @@ pub fn room_left(st: &State, C: &Content, P: &Params, i: usize, m: usize) -> f64
 /// within the year's room and what a cell holds, and never below the port's size.
 /// Families found works of this size too, and their site sums are for it.
 pub fn entry_K(st: &State, C: &Content, P: &Params, i: usize, m: usize) -> f64 {
-    let base = P.entry_K_frac * C.m_K0[m];
+    let base = entry_floor(C, P, m);
     if sized_entry(P) {
         (P.works.entry_share * town_trade(st, C, i, m)).min(room_left(st, C, P, i, m)).min(max_K(C, P, m)).max(base)
     } else {
@@ -675,7 +819,7 @@ pub fn within_purse(C: &Content, P: &Params, m: usize, K: f64, purse: f64, unit_
     if !sized_entry(P) {
         return K;
     }
-    K.min(0.999 * purse.max(0.0) / (1.15 * unit_cost).max(1e-12)).max(P.entry_K_frac * C.m_K0[m])
+    K.min(0.999 * purse.max(0.0) / (1.15 * unit_cost).max(1e-12)).max(entry_floor(C, P, m))
 }
 
 /// The candidate cells entry may propose a works of capacity K on: none if the
@@ -688,7 +832,7 @@ pub fn sites_with_room(st: &State, C: &Content, P: &Params, i: usize, m: usize, 
         }
         return cells;
     }
-    if room_left(st, C, P, i, m) < 0.999 * P.entry_K_frac * C.m_K0[m] {
+    if room_left(st, C, P, i, m) < (0.999 * P.entry_K_frac * C.m_K0[m]).max(0.999 * minimum(C, P, m)) {
         cells.clear();
     } else {
         cells.retain(|&c| cell_fits(st, C, P, c, m, K));

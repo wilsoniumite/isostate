@@ -324,6 +324,9 @@ pub fn seed_firms(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, pbar:
     let mut plan: Vec<usize> = ["tools", "cloth", "iron", "charcoal", "bricks", "services"].iter().map(|n| C.gi(n)).collect();
     // tree: the 1750 trades of the goods the port does not have (none under the port)
     plan.extend(crate::tree::seed_plan(C, P, &mut need));
+    let fits = |st: &State, cell, m, K| {
+        if works::minimum(C, P, m) > 0.0 { works::cell_fits(st, C, P, cell, m, K) } else { works::water_fits(st, C, cell, m, K) }
+    };
     for i in 0..T {
         if !st.town_active[i] {
             continue;
@@ -331,23 +334,32 @@ pub fn seed_firms(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, pbar:
         for &g in &plan {
             let target = need[(i, g)] * 1.25;
             let meths: Vec<usize> = (0..C.M).filter(|&m| C.method_makes(m, g) && C.tech_known[m]).collect();
-            let mut best: Option<(f64, usize)> = None;
+            let mut best: Option<(f64, usize, usize, f64)> = None;
             for &m in &meths {
-                let K = target.min(2.0 * C.m_K0[m]);
+                // Split the opening trade between fewer sites where needed.
+                // Never give the town extra plant to meet a method's floor.
+                let min = works::minimum(C, P, m);
+                if target < min {
+                    continue;
+                }
+                let mut n = (target / (2.0 * C.m_K0[m])).ceil().clamp(1.0, 6.0) as usize;
+                while n > 1 && target / (n as f64) < min {
+                    n -= 1;
+                }
+                let each = target / n as f64;
+                let K = if min > 0.0 { each } else { target.min(2.0 * C.m_K0[m]) };
                 let mut cells = firms::candidate_cells(st, C, P, i, m, &mut rng.firms);
-                cells.retain(|&c| works::water_fits(st, C, c, m, K));
+                cells.retain(|&c| fits(st, c, m, K));
                 if cells.is_empty() {
                     continue;
                 }
                 let ev = firms::evaluate_sites(st, C, P, i, m, &cells, K, pbar, wbar);
                 let j = crate::util::argmax(&ev.roi);
                 if best.is_none() || ev.roi[j] > best.unwrap().0 {
-                    best = Some((ev.roi[j], m));
+                    best = Some((ev.roi[j], m, n, each));
                 }
             }
-            let Some((_, m)) = best else { continue };
-            let n_firms = ((target / (2.0 * C.m_K0[m])).ceil().clamp(1.0, 6.0)) as usize;
-            let K_each = target / n_firms as f64;
+            let Some((_, m, n_firms, K_each)) = best else { continue };
             // works (docs/rules/works.md, part G): the cells this trade has taken in this town
             let mut taken: Vec<usize> = Vec::new();
             for _ in 0..n_firms {
@@ -358,7 +370,7 @@ pub fn seed_firms(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, pbar:
                 if P.works.spread_first {
                     cells = crate::works::first_sites(st, i, cells, &taken);
                 }
-                cells.retain(|&c| works::water_fits(st, C, c, m, K_each));
+                cells.retain(|&c| fits(st, c, m, K_each));
                 if cells.is_empty() {
                     break;
                 }

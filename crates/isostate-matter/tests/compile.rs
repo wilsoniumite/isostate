@@ -142,6 +142,37 @@ fn the_first_cast_can_buy_its_stack_and_kilns_without_castings_or_machinery() {
 }
 
 #[test]
+fn a_whole_stack_changes_only_the_first_size_on_its_own_bill() {
+    let stack = include_str!("../data/plant_trials/dry_stack.toml");
+    let extra = format!("{COKE}\n{FIREBRICK}\n{BARS}\n{stack}");
+    let unchanged = with_trades(&extra).unwrap();
+    let whole = with_trades(&format!("{extra}\nmin_capacity = 3181.125")).unwrap();
+    let card = whole.cards.iter().find(|c| c.method == "charcoal_furnace").unwrap();
+    assert_eq!(card.min_capacity, Some(3181.125));
+    assert!(whole.cards.iter().all(|c| c.method == card.method || c.min_capacity.is_none()));
+    let mut files = whole.files.clone();
+    let text = &mut files.iter_mut().find(|(k, _)| k == "content.toml").unwrap().1;
+    let g = compile::read_game(text).unwrap();
+    let m = g.methods.iter().find(|m| m.name == "charcoal_furnace").unwrap();
+    assert_eq!(m.min_capacity, 3181.125);
+    assert_eq!(m.capital["bar_iron"], 0.09177);
+    assert_eq!(text.matches("min_capacity = ").count(), 1);
+    *text = text.replace("min_capacity = 3181.125\n", "");
+    // Same stocks, tasks, input quantities, prices and K0.
+    assert_eq!(unchanged.files, files);
+}
+
+#[test]
+fn the_minimum_must_be_buildable_from_a_real_delivery() {
+    let stack = include_str!("../data/plant_trials/dry_stack.toml");
+    for size in ["-1.0", "0.0", "1e-9", "nan", "inf", "1e308"] {
+        let extra = format!("{COKE}\n{FIREBRICK}\n{BARS}\n{stack}\nmin_capacity = {size}");
+        let err = with_trades(&extra).err().unwrap();
+        assert!(err.contains("plant_bill") && err.contains("min_capacity"), "{err}");
+    }
+}
+
+#[test]
 fn a_plant_bill_leaves_a_new_trades_least_size_alone() {
     // A synthetic change of bill. The new trade must already have an
     // ordinary plant with a minimum size. That plant still fixes K0.

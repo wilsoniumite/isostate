@@ -112,6 +112,9 @@ pub struct Content {
     /// (M, G): goods per run a month of capacity.
     pub m_cap: Mat,
     pub m_K0: Vec<f64>,
+    /// Least capacity (runs a month) that can be commissioned at a new site.
+    /// Zero for a divisible plant. K0 remains the reference for running costs.
+    pub m_min_capacity: Vec<f64>,
     pub m_A0: Vec<f64>,
     pub m_Q0: Vec<f64>,
     pub m_b: Vec<f64>,
@@ -654,6 +657,8 @@ pub(crate) struct RawMethod {
     pub(crate) capital: BTreeMap<String, f64>,
     #[serde(rename = "K0")]
     pub(crate) k0: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) min_capacity: Option<f64>,
     #[serde(default)]
     pub(crate) known: bool,
     #[serde(rename = "A0")]
@@ -970,6 +975,7 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
         m_ground_history: methods.iter().map(|d| d.ground_history.unwrap_or(0.0)).collect(),
         m_water_kw: Vec::with_capacity(M),
         m_fixed_inputs: Vec::with_capacity(M),
+        m_min_capacity: Vec::with_capacity(M),
         tasks: Default::default(),
         abroad: crate::abroad::table().clone(),
         improvements: Vec::new(),
@@ -991,6 +997,12 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
         c.m_labor.push(need(d.labor, "labor", &d.name)?);
         let k0 = need(d.k0, "K0", &d.name)?;
         c.m_K0.push(k0);
+        let min = d.min_capacity.unwrap_or(0.0);
+        // The month ignores capacity at or below 1e-9.
+        if min != 0.0 && !(min.is_finite() && min > 1e-9) {
+            return Err(format!("method {:?} requires min_capacity zero or a finite number above 1e-9", d.name));
+        }
+        c.m_min_capacity.push(min);
         let kw = if d.require_site {
             #[derive(Deserialize)]
             #[serde(deny_unknown_fields)]
