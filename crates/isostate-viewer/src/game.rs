@@ -1931,9 +1931,25 @@ fn yours_words(last: i32) -> String {
     }
 }
 
-/// A new game opens on a card saying who the player is and how to begin; the
-/// first decision waits behind it. A game gone on with from a save opens on
-/// the same card saying how the family stands, with Continue and New game.
+/// A menu choice stands in for Continue on the opening card only when
+/// there is nothing on that card the player needs to know about replay.
+fn direct_resume(menu_load: bool, resumed: Option<&live::Resumed>) -> bool {
+    menu_load && resumed.is_some_and(|back| resumed_note(back, None).is_none())
+}
+
+fn opening_decisions(game: &mut Game, pending: impl Iterator<Item = u64>, direct: bool) {
+    for id in pending {
+        if game.seen.insert(id) {
+            game.queue.push_back(id);
+        }
+    }
+    if direct {
+        game.open = game.queue.pop_front();
+    }
+}
+
+/// A new family game opens on a card saying who the player is and how
+/// to begin. The first decision waits behind it.
 #[allow(clippy::too_many_arguments)]
 fn welcome(mut commands: Commands, fam: Res<FamilyView>, data: Res<Data>, live: Res<Live>, font: Res<UiFont>, mut game: ResMut<Game>, shots: Option<Res<crate::ShotPlanArgs>>, sandbox: Option<Res<crate::sandbox::Sandbox>>) {
     // works ordered since the last year (in a game gone on with) keep their pegs
@@ -1942,8 +1958,13 @@ fn welcome(mut commands: Commands, fam: Res<FamilyView>, data: Res<Data>, live: 
     if shots.is_some() && !cards_in_shots() {
         return;
     }
-    // a new sandbox opens on the island itself; one gone on with, on a short card of its own
+    let direct = shots.is_none() && live.kept && live.unread.is_none() && live.unsaved.is_none()
+        && direct_resume(crate::start_page::loaded_from_menu(), live.resumed.as_ref());
+    // A sandbox has no family decisions to put before the player.
     if sandbox.is_some() {
+        if direct {
+            return;
+        }
         if let Some(back) = &live.resumed {
             game.welcoming = true;
             let over = data.r.filled >= data.r.ny;
@@ -1956,15 +1977,9 @@ fn welcome(mut commands: Commands, fam: Res<FamilyView>, data: Res<Data>, live: 
         return;
     }
     let Some(me) = fam.player() else { return };
-    // the decisions already waiting open once the card is closed
-    for d in &me.rep.pending {
-        if game.seen.insert(d.id) {
-            game.queue.push_back(d.id);
-        }
-    }
-    // for screenshots of the first decision: no welcome
-    if shots.is_some() && std::env::var("ISOSTATE_WELCOME").is_ok_and(|v| v == "decision") {
-        game.open = game.queue.pop_front();
+    let decision_shot = shots.is_some() && std::env::var("ISOSTATE_WELCOME").is_ok_and(|v| v == "decision");
+    opening_decisions(&mut game, me.rep.pending.iter().map(|d| d.id), direct || decision_shot);
+    if direct || decision_shot {
         return;
     }
     game.welcoming = true;
@@ -2335,7 +2350,7 @@ fn new_game_clicks(
         return;
     }
     // (this copy holds the place the game is kept in until it has closed: the new one is told to wait for it)
-    let started = std::env::current_exe().and_then(|exe| std::process::Command::new(exe).args(args).env("ISOSTATE_RESTARTED", "1").spawn());
+    let started = crate::start_page::launch(&args, true);
     match started {
         Ok(_) => {
             eprintln!("starting again on a new {}", if sandbox.is_some() { "session" } else { "game" });
@@ -2411,6 +2426,36 @@ fn family_named(naming: Option<Res<crate::naming::Naming>>, game: Option<ResMut<
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_clean_menu_load_skips_the_welcome() {
+        let back = live::Resumed {
+            year: 1790, month: 5, orders: 2, refused: 0, drifted: false, passed_over: 0, by_hand: 1,
+            landfall: true, switches: Default::default(), island: Default::default(), anew: None, same_land: true,
+        };
+        assert!(direct_resume(true, Some(&back)));
+        assert!(!direct_resume(false, Some(&back)));
+        assert!(!direct_resume(true, None));
+        for warning in [
+            live::Resumed { refused: 1, ..back.clone() },
+            live::Resumed { drifted: true, ..back.clone() },
+            live::Resumed { passed_over: 1, ..back.clone() },
+            live::Resumed { anew: Some(live::Anew { version: "0.4.2".into(), seat: String::new() }), ..back },
+        ] {
+            assert!(!direct_resume(true, Some(&warning)));
+        }
+    }
+
+    #[test]
+    fn a_direct_load_opens_the_first_pending_decision_and_keeps_the_rest() {
+        for direct in [true, false] {
+            let mut game = Game::default();
+            opening_decisions(&mut game, [7, 9, 7].into_iter(), direct);
+            assert_eq!(game.open, direct.then_some(7));
+            assert_eq!(game.queue, if direct { vec![9] } else { vec![7, 9] });
+            assert_eq!(game.seen, BTreeSet::from([7, 9]));
+        }
+    }
 
     #[test]
     fn the_end_card_says_the_century_is_over_only_in_a_game_to_1900() {
