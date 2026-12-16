@@ -65,3 +65,27 @@ The change assumes a works can burn each of the fuels for which it
 already bids. A furnace built for one fuel may be unable to use another.
 When the plant determines the fuel, that restriction belongs in the
 order before the town divides the stock.
+
+## Motors and furnaces
+
+Electricity can run a drive, heat a furnace, or do both at the same
+works. The ledger deducts any current the drive could not buy before
+it adds the furnace bill. The old books still charged the drive for
+its full recipe. They attributed the rest of the purchases to heat.
+That could leave a negative purchase of fuel, even at a works with
+no furnace. In the trial with delivered fuel on landfall area 33 the
+first such town in 1904 appeared to burn −8.505 units of electricity.
+
+Under this switch the books now take the drive's share from what the
+ledger charged before it added heat. The test compares the annual
+purchases of each fuel for heating with the heat recorded by the works
+through 1940. The calculation reuses the table of material inputs as
+each works finishes with its recipe. With the switch off the old
+division between inputs and fuel stays in the record.
+
+The goods check can still flag a very small amount. In Cragpit in
+1973 the balance of town gas was out by 3.55 × 10⁻¹⁵ units. A change
+of market brought the town 16.1 units, while the opening stock, output
+and trade receipts together came to 0.00000241. Those three quantities
+are the denominator in the check. It reported a relative error of
+1.47 × 10⁻⁹. We have kept the same check.
