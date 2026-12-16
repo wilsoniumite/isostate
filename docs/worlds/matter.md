@@ -560,3 +560,42 @@ and [drinking glasses](https://fraser.stlouisfed.org/files/docs/publications/bls
 in its household basket. The service life changes how much a household
 buys each year. It does not divide the work on a kilogram sold. Industrial
 glass and porcelain remain available for lamps and insulators.
+
+For 1850–1900 the quantities below are monthly units per thousand people,
+averaged over the eight islands of each start and the 51 years. Each unit
+weighs 18.1 kg. The share made at the manufactory divides its mean output
+by the mean for pottery. Hours of pay divide the price by the wage of the
+island that year, with 208 hours to a working month.
+
+| Measure | Game | Before | Tiles alone | Tiles and ware |
+|---|---:|---:|---:|---:|
+| Pottery, settled | 36 | 3,867 | 3,920 | 1,279 |
+| Made at the manufactory, settled | 100% | 0.0% | 1.1% | 99.7% |
+| Hours of pay for pottery, settled | 83 | 1.86 | 1.79 | 12.49 |
+| Glass, settled | 14 | 4,120 | 4,210 | 3,903 |
+| Hours of pay for glass, settled | 386 | 2.29 | 2.22 | 18.46 |
+| Pottery, landfall | 26 | 2,479 | 2,888 | 929 |
+| Made at the manufactory, landfall | 100% | 8.6% | 8.0% | 98.6% |
+| Glass, landfall | 12 | 2,057 | 2,311 | 1,471 |
+
+The later pottery now supplies most of the ware. It starts with more
+hours per kilogram than the country potter but can learn as output grows.
+The household in matter still gets the same service from a kilogram of
+either. The records give different mixes of vessels, so the comparison
+says little about the cost of the same dinner service in both places.
+A single market still lets window glass replace glasses at table in the
+thirty-good world. Once sheets arrive the cost of blowing other vessels
+barely limits how much glass an island buys.
+
+The averages conceal a remarkable pair of runs on area 39. The settled
+island never opens a railway or a creamware works, yet reaches 1.70 million
+people by 2050. The landfall island opens a railway in 1850 and falls from
+1.04 million people in 1900 to 40,515 in 2050. In 68 of those years a town
+goes short of food. Across the 150 years, 9.37% of person-months are in
+towns below the food line. For 29% of those person-months filling every
+order would have been enough. For 47% the shop has the stock but the
+household order falls short. The remaining 23% face both problems.
+Nearly all the exposure falls in 1951–2000. A count of years gives the
+late shortages much the same weight as the earlier ones when the island
+had far more people. These results belong to the thirty-good comparison.
+The playing game keeps its own cards.
