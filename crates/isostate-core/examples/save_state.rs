@@ -618,7 +618,7 @@ state_parts! {
     town_ground_rent: "towns_kept", town_hands_acc: "towns_kept",
     mine_sectors: "mines", mine_opened: "mines", mine_left: "mines", mine_idle: "mines", mine_head: "mines", mine_heap: "mines",
     mine_districts: "mines", mine_dug: "mines", mine_share: "mines", mine_promise: "mines", mine_rich: "mines", mine_surface: "mines",
-    mine_hands: "mines", mine_out: "mines", mine_royalty: "mines", mine_acc: "mines", mine_months: "mines", mine_crew_each: "mines", mine_year: "mines",
+    mine_hands: "mines", mine_out: "mines", mine_royalty: "mines", mine_acc: "mines", mine_months: "mines", mine_wages: "mines", mine_crew_each: "mines", mine_year: "mines",
     canal: "canals",
 }
 

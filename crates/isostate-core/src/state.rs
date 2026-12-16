@@ -565,6 +565,9 @@ pub struct State {
     /// month, and the months counted.
     pub mine_acc: Mat,
     pub mine_months: usize,
+    /// One hand's wages at each pit head's market, summed over the same
+    /// months as its royalty. Empty unless mines.royalty_activity is on.
+    pub mine_wages: Vec<f64>,
     /// The sinkers each new working in each town has this month, and the year
     /// of the last review (a working it opened is being sunk).
     pub mine_crew_each: Vec<f64>,

@@ -1521,7 +1521,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         Some((towns, cells, parts)) => pay_cell_rents(st, P, towns, cells, parts, T),
         None => pay_cell_rents(st, P, &et, &ex, &rent_ex, T),
     }
-    crate::mines::note_month(st, P, &Y, &Lex, &rent_ex); // mines: each working's books for the year
+    crate::mines::note_month(st, P, &Y, &Lex, &rent_ex, &w); // mines: each working's books for the year
 
     // engel: what households spent on each need, noted for the observer before prices move
     if P.engel.enabled {
