@@ -132,6 +132,10 @@ pub struct WorksParams {
     /// J. A good is sold where it is made when it is not carted between towns
     /// or is carted at this weight or more (services, at 4).
     pub block_weight: f64,
+    /// An order for capacity needs every part of the method's plant bill.
+    /// Off, each delivery builds its share of the remaining money value.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub plant_parts: bool,
 }
 
 impl crate::params::Rule for WorksParams {
@@ -161,6 +165,7 @@ impl Default for WorksParams {
             in_blocks: false,
             block_m2: 65.0,
             block_weight: 4.0,
+            plant_parts: false,
         }
     }
 }
@@ -552,6 +557,30 @@ pub fn extend_sister(st: &mut State, C: &Content, P: &Params, parent: usize, dK:
 }
 
 // ---------------------------------------------------------------- A. building
+
+/// Capacity ready after deliveries have come off the order. The most
+/// outstanding units of capacity for any one part must wait. The rest can
+/// start. Parts ahead of the others are already paid for and on site:
+/// adding to the same order increases both the bill and the capacity due.
+pub fn plant_ready(on_order: f64, bill: &[f64], left: &[f64]) -> f64 {
+    let mut waiting = 0.0_f64;
+    for (&per_unit, &due) in bill.iter().zip(left) {
+        if per_unit > 0.0 {
+            // Compare a wholly missing part in its own units. Dividing a
+            // large untouched order back can round down by more than 1e-9.
+            if due >= on_order * per_unit {
+                return 0.0;
+            }
+            waiting = waiting.max(due / per_unit);
+        }
+    }
+    // A round trip through quantity and back may leave a trace with no
+    // delivery at all. The month only runs works above 1e-9 capacity.
+    // Keep smaller gains on the order until they add up, so a trace
+    // cannot rescue a never-built works at its review.
+    let ready = on_order - waiting;
+    if ready > 1e-9 { ready } else { 0.0 }
+}
 
 /// Whether a works with K built and `on_order` still to come counts as building
 /// (and so may not grow, shrink or be judged idle).

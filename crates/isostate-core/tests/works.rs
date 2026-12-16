@@ -128,6 +128,122 @@ fn a_fixed_recipe_keeps_its_iron_as_the_smithy_grows_and_learns() {
 }
 
 #[test]
+fn plant_parts_can_be_tried_without_changing_the_default_record() {
+    let off = default_params();
+    assert!(!off.works.plant_parts);
+    assert!(serde_json::to_value(&off).unwrap()["works"].get("plant_parts").is_none());
+    assert!(rulebook::rulebook(&off).iter().any(|e| e.name == "works.plant_parts" && e.value == false));
+    let on = sweep::set_field(&off, "works.plant_parts", &serde_json::json!(true)).unwrap();
+    assert!(on.works.plant_parts);
+    let read: Params = serde_json::from_value(serde_json::to_value(&on).unwrap()).unwrap();
+    assert_eq!(read.works, on.works);
+    assert_eq!(sweep::set_field(&on, "works.plant_parts", &serde_json::json!(false)).unwrap(), off);
+}
+
+#[test]
+fn plant_parts_can_arrive_in_different_months_and_the_order_can_grow() {
+    let bill = [3.0, 0.5, 0.0];
+    // Four units ordered. All the stone arrives, but only one unit's iron.
+    assert_eq!(works::plant_ready(4.0, &bill, &[0.0, 1.5, 0.0]), 1.0);
+    // Three still due. An extension adds two units to the same order.
+    assert_eq!(works::plant_ready(5.0, &bill, &[6.0, 2.5, 0.0]), 0.0);
+    // All the iron arrives. The stone on hand finishes the first three.
+    assert_eq!(works::plant_ready(5.0, &bill, &[6.0, 0.0, 0.0]), 3.0);
+    assert_eq!(works::plant_ready(2.0, &bill, &[0.0, 0.0, 0.0]), 2.0);
+    assert_eq!(works::plant_ready(2.0, &[0.0], &[0.0]), 2.0);
+}
+
+#[test]
+fn plant_parts_rounding_cannot_start_a_works_without_its_iron() {
+    // All of a forge's bars still to come. Dividing by the per-unit bill
+    // can round down by one bit even though none was delivered.
+    for per_unit in [0.03937, 0.04971, 0.01267, 1.0e-8] {
+        for order in [1.2, 8.0, 2339.0, 1.0e6, 15_000_007.0] {
+            assert_eq!(works::plant_ready(order, &[per_unit], &[order * per_unit]), 0.0);
+        }
+    }
+    // A gain smaller than what the month can run stays in the order.
+    assert_eq!(works::plant_ready(1.0, &[1.0], &[1.0 - 5e-10]), 0.0);
+    assert!(works::plant_ready(1.0, &[1.0], &[1.0 - 2e-9]) > 1e-9);
+}
+
+#[test]
+fn plant_parts_are_paid_on_receipt_and_abandoned_when_the_works_closes() {
+    let mut P = params::test_island();
+    P.works.plant_parts = true;
+    landfall::set_start(&mut P, "landfall").unwrap();
+    let mut C = default_content();
+    let (m, stone, iron) = (method(&C, "smithy"), C.gi("stone"), C.gi("iron"));
+    C.m_cap.row_mut(m).fill(0.0);
+    C.m_cap[(m, stone)] = 3.0;
+    C.m_cap[(m, iron)] = 1.0e-8;
+    let (mut st, mut streams) = init_state(&P, &C);
+    let t = st.town_active.iter().position(|&a| a).unwrap();
+    let cell = st.town_node[t];
+    let f = firms::create_firm(
+        &mut st, &C, &P, &mut streams.firms, t, m, cell, 4.0, 0.0, state::Reason::default(), 1750, 100.0, Some("Test".into()), None,
+    ).unwrap();
+    let stone_price = st.price[(t, stone)];
+    st.inv[(t, stone)] = 1.0e6;
+    st.inv[(t, iron)] = 0.0;
+    let mut usual = st.clone();
+    let mut off = P.clone();
+    off.works.plant_parts = false;
+    step_month(&mut usual, &C, &off);
+    step_month(&mut st, &C, &P);
+    let received = 12.0 - st.f_order[(f, stone)];
+    assert!(received > 0.0);
+    assert!((st.f_cash[f] - (100.0 - received * stone_price)).abs() < 1e-10);
+    assert_eq!(usual.f_cash[f], st.f_cash[f]);
+    assert_eq!(usual.f_order.row(f), st.f_order.row(f));
+    assert!(usual.f_K[f] > 0.0);
+    assert_eq!((st.f_K[f], st.f_order_K[f]), (0.0, 4.0));
+
+    // Even when all the stone is on site, a small missing quantity can
+    // hold up the whole works. No extra grace at the six-year review.
+    st.f_order[(f, stone)] = 0.0;
+    st.inv[(t, iron)] = 0.0;
+    step_month(&mut st, &C, &P);
+    assert_eq!((st.f_K[f], st.f_order_K[f], st.f_order[(f, iron)]), (0.0, 4.0, 4.0e-8));
+    let (prices, wages) = (st.price.clone(), st.wage.clone());
+    firms::review(&mut st, &C, &P, &mut streams.firms, 1756, &prices, &wages);
+    assert!(st.f_alive[f]);
+    let money = econ::money_total(&st);
+    let stock = st.inv.clone();
+    firms::review(&mut st, &C, &P, &mut streams.firms, 1757, &prices, &wages);
+    assert!(!st.f_alive[f]);
+    assert_eq!(st.f_order_K[f], 0.0);
+    assert!(st.f_order.row(f).iter().all(|&x| x == 0.0));
+    assert_eq!(stock, st.inv);
+    assert!((econ::money_total(&st) - money).abs() < 1e-6);
+}
+
+#[test]
+fn plant_parts_at_landfall_leave_open_orders_for_the_parts_still_due() {
+    let mut P = params::test_island();
+    P.seed = 4;
+    P.end_year = Some(1750);
+    P.n_families = 6;
+    P.works.plant_parts = true;
+    landfall::set_start(&mut P, "landfall").unwrap();
+    let mut s = sim::start(&P, default_content());
+    sim::run_year(&mut s).unwrap();
+    let st = &s.st;
+    let mut open = 0;
+    for i in alive(st) {
+        let due = st.f_order_K[i];
+        if due > 0.0 {
+            open += 1;
+            let bill = s.content.m_cap.row(st.f_method[i]);
+            for (&left, &part) in st.f_order.row(i).iter().zip(bill) {
+                assert!(left <= due * part + 1e-9);
+            }
+        }
+    }
+    assert!(open > 0 && alive(st).iter().any(|&i| st.f_K[i] > 0.0));
+}
+
+#[test]
 fn capital_orders_grow_by_permanent_id_up_to_the_founding_limit() {
     let mut P = port(7, 0, 1750);
     P.F_max = 65;

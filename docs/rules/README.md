@@ -1265,6 +1265,9 @@ away.
   still costs before it pays a dividend, so the money for an extension is not
   paid out to its owners while the plant is still to come and the works then
   closed for the debt. [works.md](works.md), part H, `works.keep_order`.
+- **parts of a works** (`works.plant_parts`, off). A works pays for each
+  delivery as usual, but starts only as much capacity as it has all the
+  materials for. [works.md](works.md), part A.
 - **longrun**: the bounds on every price and on the wage ride on a chained
   cost of living the simulation keeps for itself (the ceilings on the higher
   of it and the wage), and from 1900 the freight does too, so that the
