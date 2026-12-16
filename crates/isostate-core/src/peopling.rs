@@ -561,6 +561,8 @@ pub fn open_town(st: &mut State, C: &Content, P: &Params, cell: usize, donor: us
     }
     st.tools_mult[n] = st.tools_mult[donor];
     st.imp_pc[n] = st.imp_pc[donor];
+    // wants (docs/rules/wants.md): the donor's rent; its room is its first heads' shacks
+    crate::wants::found_town(st, n, donor);
     // and the living its young grew up in, which its cohorts' schooling is bought with and
     // their births are read against: else it climbs from nought a tenth a year, and its
     // young are schooled as if poor and have births at their most (docs/rules/births.md)

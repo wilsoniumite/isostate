@@ -1,6 +1,6 @@
 # Opening sales per resident for one month. Eight gate areas on each start, six families.
 # Equal weight per area and start. Each good's comment gives the two means and the range.
-fingerprint = "160a74975e217f16"
+fingerprint = "49b367f513b611bd"
 
 # Settled 2.162718e0, landfall 2.053980e0, range 2.052661e0 to 2.174446e0
 [[sale]]
