@@ -1223,6 +1223,41 @@ from actual sales on the provisional islands. Check the first
 years of production before reading a high price as a shortage
 of ore.
 
+### Keeping the ingredients fixed
+
+In the limestone comparison with both trades, add
+`--fixed-inputs ammonia_soda` to **both** compiler calls for
+one island. Repeat the flag for each additional method. Measure
+the opening again for each world. Use the same trades and the
+same opening procedure for the control. As with the trade files,
+write to a fresh directory.
+
+The [rule for a works](../rules/works.md#fixed-ingredients)
+takes the quantities on a fixed card as they stand. The compiler
+therefore writes the quantities in the bill directly. Usually
+it multiplies them by `A0^0.35 / 1.1` so they come out right
+after the size and skill adjustments at the reference works.
+The price calculation uses the same fixed quantities at both
+the usual size and the established works. Heat, labour and
+plant stay on their former rules.
+
+For instance the Solvay process takes 15.3923 kg of calcium
+carbonate for a 16.3 kg unit of soda. A load of carbonate
+weighs 39.9 kg. The ordinary card says 0.3507 loads, to be
+multiplied by 1.1 at the reference works and less as it learns.
+The fixed card says 0.3858 loads at any size, or 15.3934 kg
+after rounding.
+
+Only the inputs that reach the works as goods are fixed. The
+brine pan is still part of the works and the calcium chloride
+made alongside the soda has no price here. No share of material
+has been assigned to that chloride. The compiler refuses a
+bill split between outputs by value, any dropped inputs or a
+method with heat folded into the goods by `heat_as`. It also
+refuses a kept method, a method with no material input and
+a name given twice. The checked-in world uses the ordinary
+cards throughout.
+
 ## Where things are
 
 - [matter-route.md](matter-route.md): the route this page serves.

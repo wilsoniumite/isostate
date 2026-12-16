@@ -1486,3 +1486,22 @@ capacity. The trial leaves out seasonal low flow, changes to the
 river downstream and the cost of a race or a dam. See the
 [edge-tool comparison](../worlds/matter.md#a-stream-for-the-edge-tool-works)
 for the difference it makes on one island.
+
+## Fixed ingredients
+
+A method can say `fixed_inputs = true` in a world's content.
+To make one unit the works then takes exactly the quantities
+listed in `inputs`. A large works and a small one, an experienced
+manager and a beginner all need the same amount. Heat and hands
+still vary with size and skill. A branch of the family can save
+both before the works reckons the machines it needs. If a
+machine also consumes one of the ingredients, the works adds
+that purchase to the recipe. Only the machine's share changes
+with the work saved.
+
+The same amounts enter the monthly orders, the comparison of
+sites, the family agent's estimate, the estimates for automatic
+branches and the mass check. The flag defaults to false. A
+world can switch it off again by name. See [the soda
+comparison](../designs/matter-compile.md#keeping-the-ingredients-fixed)
+for how to write such a card from a physical process.
