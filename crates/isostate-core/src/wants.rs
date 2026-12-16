@@ -73,6 +73,9 @@ pub struct WantsParams {
     /// With meals, use paid home-brewing grain to cover missing food up
     /// to the household's floor before setting the rest aside to brew.
     pub meals_first: bool,
+    /// With ends, bend drink orders towards this many units of grain for
+    /// home brewing and bought beer combined a head a month. Zero is off.
+    pub brew_limit: f64,
 }
 
 impl Default for WantsParams {
@@ -92,6 +95,7 @@ impl Default for WantsParams {
             paced_orders: false,
             meals: false,
             meals_first: false,
+            brew_limit: 0.0,
         }
     }
 }
@@ -114,6 +118,9 @@ impl WantsParams {
 /// divide by nought in a town's first month.
 pub fn check(p: &Params) -> Result<(), String> {
     let w = &p.wants;
+    if w.enabled && w.ends && !(w.brew_limit.is_finite() && w.brew_limit >= 0.0) {
+        return Err("wants.brew_limit must be finite and at least nought".into());
+    }
     if w.enabled && w.room {
         for (name, value) in [
             ("wants.h_ref", w.h_ref), ("wants.s_ref", w.s_ref), ("wants.sigma", w.sigma),
@@ -318,6 +325,53 @@ pub fn mask_rows(rows: &Mat, s: usize) -> Mat {
 
 // ---------------------------------------------------------------- ends
 
+/// A head's drink end in units of service. The same service can take
+/// much more grain at home than at the brewhouse. At each town's current
+/// mix a unit takes sum(share / credit) units of grain and bought beer.
+/// One unit of either counts once in the limit. Only the two-good drink
+/// need with no floor has this meaning, and a tighter authored end wins.
+pub(crate) struct DrinkEnd {
+    need: usize,
+    by_town: Vec<f64>,
+}
+
+fn brewing(P: &Params) -> bool {
+    P.wants.enabled && P.wants.ends && P.wants.brew_limit > 0.0
+}
+
+/// Check the extra end against the world as laid, including the same
+/// requirement as authored ends that the spare money has somewhere to go.
+pub(crate) fn check_drink(C: &Content, P: &Params) -> Result<(), String> {
+    if !brewing(P) {
+        return Ok(());
+    }
+    let s = C.service_name.iter().position(|v| v == "table").ok_or("wants.brew_limit needs the table service")?;
+    let servers = &C.servers[s];
+    if C.subsistence[s] != 0.0 || servers.len() != 2 || !servers.iter().all(|&(g, _)| matches!(C.good_name[g].as_str(), "grain" | "beer")) {
+        return Err("wants.brew_limit needs a table with no floor served by grain and beer alone".into());
+    }
+    let room = room_on(C, P).then(|| shelter(C)).flatten();
+    for set in [&C.shares, &C.shares_rich, &C.shares_lean, &C.lord_shares] {
+        if !(0..C.S).any(|k| k != s && Some(k) != room && !C.ends[k].is_finite() && set[k] > 0.0) {
+            return Err("wants.brew_limit would leave no need with a share and no end".into());
+        }
+    }
+    Ok(())
+}
+
+pub(crate) fn drink_end(C: &Content, P: &Params, share: &Mat) -> Option<DrinkEnd> {
+    if !brewing(P) {
+        return None;
+    }
+    let s = C.service_name.iter().position(|v| v == "table")?;
+    let servers = &C.servers[s];
+    let by_town = (0..share.rows).map(|t| {
+        let goods: f64 = servers.iter().map(|&(g, v)| share[(t, g * C.S + s)] / v).sum();
+        (P.wants.brew_limit / goods).min(C.ends[s])
+    }).collect();
+    Some(DrinkEnd { need: s, by_town })
+}
+
 /// The richer set the households' choice leans toward, if any (`engel`).
 #[derive(Clone, Copy)]
 pub enum Rich<'a> {
@@ -344,7 +398,12 @@ pub enum Rich<'a> {
 /// the shares the system would spend the money by (the lean's included), and
 /// a need with no end has `c_s = 0`. Below the floors it is the system's.
 pub fn choose(pc: &[f64], unit: &Mat, gamma: &[f64], beta: &[f64], rich: Rich, E: &EngelParams, ends: Option<&[f64]>) -> (Mat, Vec<f64>) {
-    let Some(ends) = ends.filter(|e| e.iter().any(|x| x.is_finite())) else {
+    choose_with_drink(pc, unit, gamma, beta, rich, E, ends, None)
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn choose_with_drink(pc: &[f64], unit: &Mat, gamma: &[f64], beta: &[f64], rich: Rich, E: &EngelParams, ends: Option<&[f64]>, drink: Option<&DrinkEnd>) -> (Mat, Vec<f64>) {
+    if drink.is_none() && !ends.is_some_and(|e| e.iter().any(|x| x.is_finite())) {
         return match rich {
             Rich::Off => crate::econ::les(pc, unit, gamma, beta),
             Rich::One(r) => crate::engel::les(pc, unit, gamma, beta, r, E),
@@ -374,7 +433,11 @@ pub fn choose(pc: &[f64], unit: &Mat, gamma: &[f64], beta: &[f64], rich: Rich, E
             };
             b[s] = if extra > 0.0 { (beta[s] * extra + (r - beta[s]) * moved) / extra } else { beta[s] };
             let u = unit[(t, s)].max(1e-12);
-            let h = ends[s] - gamma[s];
+            let end = match drink {
+                Some(d) if d.need == s => d.by_town[t],
+                _ => ends.map_or(f64::INFINITY, |v| v[s]),
+            };
+            let h = end - gamma[s];
             c[s] = if h.is_finite() && h > 0.0 { b[s] / (u * h) } else { 0.0 };
         }
         spend(&b, &c, extra, &mut e);
@@ -765,10 +828,11 @@ pub fn cash(st: &State) -> f64 {
 /// with room, the floors and shares without shelter at 2.1 baskets less the
 /// rent of the room wanted at the rent that pays for new room; with ends,
 /// bent toward them. None while the rule does not act there.
-pub fn seed_choice(C: &Content, P: &Params, unit: &Mat, pbar: &Mat) -> Option<Mat> {
+pub fn seed_choice(C: &Content, P: &Params, unit: &Mat, pbar: &Mat, share: &Mat) -> Option<Mat> {
     let room = room_on(C, P);
     let ends = ends(C, P);
-    if !room && ends.is_none() {
+    let drink = drink_end(C, P, share);
+    if !room && ends.is_none() && drink.is_none() {
         return None;
     }
     let T = unit.rows;
@@ -786,7 +850,7 @@ pub fn seed_choice(C: &Content, P: &Params, unit: &Mat, pbar: &Mat) -> Option<Ma
             pc[t] -= (u * want(P, 2.1, u, sub[t])).min(0.5 * pc[t]);
         }
     }
-    Some(choose(&pc, unit, &gamma, &beta, Rich::Off, &P.engel, ends).0)
+    Some(choose_with_drink(&pc, unit, &gamma, &beta, Rich::Off, &P.engel, ends, drink.as_ref()).0)
 }
 
 /// The builders' work the first towns order at rest, added to what the first

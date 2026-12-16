@@ -962,6 +962,7 @@ pub fn files(P: &Params, mut C: Content) -> Result<Content, String> {
         crate::content::one_output_each(&C)?;
     }
     crate::world::fields_made(&C)?;
+    crate::wants::check_drink(&C, P)?;
     Ok(C)
 }
 

@@ -326,6 +326,101 @@ fn brewing_at_home_does_not_supply_a_second_supper() {
 }
 
 #[test]
+fn drink_is_limited_in_goods_at_the_towns_mix_and_spends_the_remaining_budget() {
+    let mut p = params(1751, false);
+    p.wants.enabled = true;
+    p.wants.room = false;
+    assert_eq!(p.wants.brew_limit, 0.0);
+    let mut C = game_content();
+    let g = C.gi("grain");
+    let b = C.gi("beer");
+    let s = C.service_name.iter().position(|v| v == "table").unwrap();
+    let mut price = Mat::from_vec(3, C.G, C.base_price.repeat(3));
+    // Cheap grain, a tie and cheap beer. Supply the same towns to
+    // the opening works as to the monthly chooser.
+    for (t, ratio) in [100.0, 1.0, 0.01].into_iter().enumerate() {
+        price[(t, g)] = 0.0015;
+        price[(t, b)] = ratio * 0.01;
+    }
+    let (share, unit) = econ::service_mix_widths(&price, &C.props, &tree::widths(&C, &p));
+    let start = |p: &Params, C: &Content| wants::seed_choice(C, p, &unit, &price, &share).unwrap();
+    let unbounded = start(&p, &C);
+    p = p.with_toml_overrides("[wants]\nbrew_limit = 1.0").unwrap();
+    let q = start(&p, &C);
+    for t in 0..3 {
+        let goods = |v: &Mat| v[(t, s)] * (share[(t, g * C.S + s)] / 0.15 + share[(t, b * C.S + s)]);
+        assert!(goods(&unbounded) > 1.0);
+        assert!(goods(&q) > 0.5 && goods(&q) < 1.0);
+        let spent = |v: &Mat| (0..C.S).map(|k| v[(t, k)] * unit[(t, k)]).sum::<f64>();
+        assert!((spent(&q) - spent(&unbounded)).abs() < 1e-12);
+    }
+    assert!(q[(0, s)] < q[(1, s)] && q[(1, s)] < q[(2, s)]);
+    C.ends[s] = 0.05;
+    p.wants.brew_limit = 0.0;
+    let tight = start(&p, &C);
+    p.wants.brew_limit = 1.0;
+    assert!(bits(&tight, &start(&p, &C)));
+    p.wants.ends = false;
+    assert!(wants::seed_choice(&C, &p, &unit, &price, &share).is_none());
+    p.wants.ends = true;
+    p.wants.enabled = false;
+    assert!(wants::seed_choice(&C, &p, &unit, &price, &share).is_none());
+}
+
+#[test]
+fn brewing_needs_a_drink_service_and_another_need_to_spend_on() {
+    let mut p = params(1751, false);
+    p.wants.enabled = true;
+    p.wants.brew_limit = 1.0;
+    let mut C = game_content();
+    assert!(tree::files(&p, C.clone()).is_ok());
+    let s = C.service_name.iter().position(|v| v == "table").unwrap();
+    C.ends.fill(2.0);
+    C.ends[s] = f64::INFINITY;
+    assert!(tree::files(&p, C.clone()).unwrap_err().contains("wants.brew_limit"));
+    C.ends.fill(f64::INFINITY);
+    C.servers[s].pop();
+    assert!(tree::files(&p, C.clone()).unwrap_err().contains("wants.brew_limit"));
+    p.wants.ends = false;
+    assert!(tree::files(&p, C).is_ok());
+}
+
+#[test]
+fn the_drink_limit_reaches_households_and_landlords_before_the_market() {
+    use isostate_core::ledger::{Buyer, Trade};
+    let mut p = params(1751, false);
+    p.wants.enabled = true;
+    p.wants.meals = true;
+    p.wants.meals_first = true;
+    let mut sim = sim::try_start(&p, default_content()).unwrap();
+    let g = sim.content.gi("grain");
+    let b = sim.content.gi("beer");
+    for t in 0..sim.st.T_max {
+        sim.st.price[(t, g)] = 1e-5;
+        sim.st.price[(t, b)] = 1e-5 / 0.15;
+    }
+    let before = econ::month_ledger(&mut sim.st.clone(), &sim.content, &p);
+    p.wants.brew_limit = 1.0;
+    let after = econ::month_ledger(&mut sim.st.clone(), &sim.content, &p);
+    for (buyer, ratio) in [(Buyer::Households, 1.0), (Buyer::Landlords, p.lord_share)] {
+        let mut binds = false;
+        for (t, &n) in sim.st.pop.iter().enumerate().filter(|&(t, _)| sim.st.town_active[t]) {
+            let a = &before.line((buyer, Trade::Day)).unwrap().ask;
+            let z = &after.line((buyer, Trade::Day)).unwrap().ask;
+            let grain_and_beer = |v: &Mat| (v[(t, g)] + v[(t, b)]) / (n * ratio);
+            binds |= grain_and_beer(a) > 2.7;
+            // At most 1.7 for meals and 1 of both drink goods together.
+            assert!(grain_and_beer(z) <= 2.7);
+            let quoted = |v: &Mat| (0..sim.content.G).map(|k| v[(t, k)] * sim.st.price[(t, k)]).sum::<f64>();
+            assert!((quoted(a) - quoted(z)).abs() < 1e-10 * quoted(a).max(1.0));
+        }
+        assert!(binds);
+    }
+    p.wants.brew_limit = -1.0;
+    assert!(wants::check(&p).is_err());
+}
+
+#[test]
 fn meals_first_moves_only_paid_grain_and_its_cost_up_to_the_floor() {
     let mut p = params(1751, false);
     p.wants.enabled = true;
