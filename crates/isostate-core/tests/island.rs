@@ -92,12 +92,12 @@ fn a_save_of_an_earlier_version_is_read_and_refused_in_one_sentence() {
     made.island.globe = None;
     made.land = false;
     assert_eq!(save::load(&made, |_| {}).err().as_deref(), Some(save::EARLIER_LAND));
-    // a save of the days between the globe's first stage and its becoming the land, in layout 3,
-    // says its globe and is played: it is the land's word that refuses, not the layout's number
+    // Naming a globe in an earlier layout cannot turn it into the current world.
     made.land = true;
     made.format = 3;
     made.island.globe = Some(true);
-    assert!(made.refused().is_none() && save::load(&made, |_| {}).is_ok());
+    assert_eq!(made.refused(), Some(save::EARLIER_WORLD));
+    assert_eq!(save::load(&made, |_| {}).unwrap_err(), save::EARLIER_WORLD);
     // (the same layout with no word of a globe is 0.2's, as the kept save above)
     made.island.globe = None;
     assert_eq!(save::load(&made, |_| {}).err().as_deref(), Some(save::EARLIER_LAND));
