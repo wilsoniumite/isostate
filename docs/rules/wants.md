@@ -52,6 +52,14 @@ Shelter leaves the monthly budget. Each town holds a stock of floor, in m² (`St
   (Tobin's q) over `adjust_years`, counting what is on order; repair is `upkeep` a year of the room let and adds
   no room. The order is asked of the town's builders as one line of the ledger (`Buyer::Houses`, an order for
   plant, served after the day's trade), as far as the purse and the month's rent will pay.
+- **Pacing orders** (`wants.paced_orders`, off by default) changes that request only when room is rented.
+  At each new market the owners drop last month's unfilled request. No builder has promised to carry it
+  out. Missing floor is already in the difference between the target and the room standing. The owners
+  ask for one month's renewal and repair, plus the positive difference divided by the months in
+  `adjust_years` (at least one month). The same fraction applies to both an old shortage and a new one.
+  This keeps a queue of several years' work from entering the price calculation as one month's demand.
+  The purse keeps money for the balance of this month's order and one month's repair. All other payment,
+  allocation and wear rules are unchanged.
 - **Delivery and wear.** The room wears a month of its life, then what the builders handed over meets the
   month's repair first and the rest is put up. A town at rest stays at rest to the last digits.
 - **The purse.** It pays the builders as they deliver, keeps the value of what is on order and of a month's

@@ -64,6 +64,9 @@ pub struct WantsParams {
     pub upkeep: f64,
     /// The years over which the owners close the gap to the room wanted.
     pub adjust_years: f64,
+    /// Ask for one month's work toward the current gap, including any
+    /// shortfall from earlier months. Only read when room is rented.
+    pub paced_orders: bool,
 }
 
 impl Default for WantsParams {
@@ -80,6 +83,7 @@ impl Default for WantsParams {
             sigma: 0.5,
             upkeep: 0.015,
             adjust_years: 5.0,
+            paced_orders: false,
         }
     }
 }
@@ -126,7 +130,8 @@ pub fn check(p: &Params) -> Result<(), String> {
 pub struct WantsState {
     /// (T) m² of floor standing.
     pub room: Vec<f64>,
-    /// (T) m² on order from the builders.
+    /// (T) m² on order from the builders. With paced orders the balance
+    /// covers only the work still wanted from this month's market.
     pub order: Vec<f64>,
     /// (T) the rent of a m² a month, money.
     pub rent: Vec<f64>,
@@ -534,6 +539,13 @@ pub fn order(st: &mut State, C: &Content, P: &Params, subcost: &[f64]) -> Option
     for t in 0..T {
         let w = &mut st.wants;
         w.repair[t] = 0.0;
+        if P.wants.paced_orders {
+            // Builders promise no future deliveries. Anything missing is
+            // still absent from the floor standing, so the gap below already
+            // includes it. Ask for one month's share of that gap and let an
+            // obsolete order lapse when the town needs less room.
+            w.order[t] = 0.0;
+        }
         if !st.town_active[t] || !(w.room[t] > 0.0) {
             continue;
         }

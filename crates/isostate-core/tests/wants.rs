@@ -206,9 +206,10 @@ fn with_room_off_and_no_end_given_the_island_is_the_games_to_the_byte() {
 
 #[test]
 fn on_the_island_money_is_conserved_with_the_purses_and_no_purse_is_below_nought() {
-    for landfall in [false, true] {
+    for (landfall, paced) in [(false, false), (true, false), (false, true), (true, true)] {
         let mut P = params(1760, landfall);
         P.wants.enabled = true;
+        P.wants.paced_orders = paced;
         P.accounts = accounts::AccountsParams::game();
         let r = sim::run_with(&P, default_content(), false, true).expect("money is conserved every month");
         let w = &r.state.wants;
@@ -295,7 +296,7 @@ fn watching_an_island_with_both_parts_off_leaves_the_run_unchanged() {
         let watched = sim::run_with(&p, default_content(), false, true).unwrap();
         assert!(events_json(&off) == events_json(&watched) && series_csv(&off) == series_csv(&watched));
         assert!(!wants::facts(&watched).is_empty() && watched.state.wants.purse.is_empty());
-        p.wants = wants::WantsParams { enabled: true, room: false, ends: false, ..Default::default() };
+        p.wants = wants::WantsParams { enabled: true, room: false, ends: false, paced_orders: true, ..Default::default() };
         let neither = sim::run_with(&p, default_content(), false, true).unwrap();
         assert!(events_json(&off) == events_json(&neither) && series_csv(&off) == series_csv(&neither));
     }
@@ -397,6 +398,71 @@ fn a_town_at_rest_stays_at_rest_for_a_hundred_years() {
     let c = wants::build_cost(&s.C, &s.P, s.st.price.row(0)).0;
     let yp = c / (12.0 * s.st.wants.rent[0]);
     assert!((yp - 1.0 / (0.04 + 1.0 / 60.0 + 0.015)).abs() < 1e-6, "years' purchase {yp}");
+}
+
+#[test]
+fn paced_orders_count_a_shortfall_once_and_release_the_cash_when_it_passes() {
+    let mut s = two([1000.0, 1000.0]);
+    assert!(!s.P.wants.paced_orders);
+    s.P = s.P.with_toml_overrides("[wants]\npaced_orders = true\n").unwrap();
+    assert!(s.P.wants.paced_orders);
+    let baskets = [2.0, 2.0];
+    s.month(baskets, 0.0, 1.0);
+    let cost = wants::build_cost(&s.C, &s.P, s.st.price.row(0)).0;
+    // Builders cannot deliver for ten years. More heads arrive in the first
+    // town. Each month's request includes just its share of the missing floor.
+    s.st.pop[0] *= 2.0;
+    s.P.wants.adjust_years = 3.0;
+    for _ in 0..120 {
+        let before = s.st.wants.room[0];
+        s.month(baskets, 0.0, 0.0);
+        let w = &s.st.wants;
+        let target = s.wanted_at_rest(0);
+        let renew = w.let_room[0] / (12.0 * s.C.room_life);
+        let want = renew + (target - before) / 36.0;
+        assert!(target > before && (w.order[0] - want).abs() < 1e-10 * want);
+    }
+    // A previous queue does not stand for contracted work. Once the heads
+    // leave, keep only the current month's renewal and repair in the purse.
+    let held = s.st.wants.purse[0];
+    s.st.pop[0] = 500.0;
+    s.month(baskets, 0.0, 0.0);
+    let w = &s.st.wants;
+    let target = s.wanted_at_rest(0);
+    assert!(target < w.room[0]);
+    let renew = w.let_room[0].min(target) / (12.0 * s.C.room_life);
+    assert!((w.order[0] - renew).abs() < 1e-10);
+    assert!((w.purse[0] - cost * (renew + w.repair[0])).abs() < 1e-8);
+    assert!(w.purse[0] < held);
+    // At full service the old expansion is gone. Repairs consume goods,
+    // while standing room changes only by wear and the new renewal.
+    let before = w.room[0];
+    s.month(baskets, 0.0, 1.0);
+    let w = &s.st.wants;
+    let renewed = w.let_room[0].min(target) / (12.0 * s.C.room_life);
+    assert!((w.room[0] - before * (1.0 - 1.0 / (12.0 * s.C.room_life)) - renewed).abs() < 1e-8);
+}
+
+#[test]
+fn only_paced_orders_let_an_old_request_lapse_before_the_market_sees_it() {
+    let mut s = two([1000.0, 1000.0]);
+    s.month([2.0, 2.0], 0.0, 1.0);
+    s.st.wants.order[0] = 500.0;
+    s.st.wants.purse[0] = 1e6;
+    let mut old = s.st.clone();
+    let queued = wants::order(&mut old, &s.C, &s.P, &s.sub).unwrap();
+    s.P.wants.paced_orders = true;
+    let paced = wants::order(&mut s.st, &s.C, &s.P, &s.sub).unwrap();
+    let m2 = s.C.room_builds[0].1;
+    assert!(((queued.ask[(0, 0)] - paced.ask[(0, 0)]) * m2 - 500.0).abs() < 1e-8);
+    assert_eq!(queued.ask[(1, 0)], paced.ask[(1, 0)]);
+    // Even a month's request can exceed the money on hand.
+    s.st.wants.paid[0] = 0.0;
+    s.st.wants.paid_l[0] = 0.0;
+    s.st.wants.purse[0] = 1.0;
+    let limited = wants::order(&mut s.st, &s.C, &s.P, &s.sub).unwrap();
+    let cost = wants::build_cost(&s.C, &s.P, s.st.price.row(0)).0;
+    assert!((limited.ask[(0, 0)] * m2 * cost - 1.0).abs() < 1e-12);
 }
 
 #[test]
