@@ -1,0 +1,1214 @@
+# THE MATTER WORLD's classes of task (docs/worlds/matter.md): data/tasks.toml with one kind for each method, named
+# by the method. A compiled method's shares are matter's hours by class over its row's total, at 1750 with the hand
+# pass; a method kept by hand keeps today's kind's. Written by the compile with content.toml; do not edit it by hand.
+# The classes, their spread and every machine for tasks are copied from data/tasks.toml as they stand (hand).
+
+[tasks]
+classes = ["haul", "tend", "clerk", "judge", "presence"]
+closed = ["presence"]
+
+[tasks.spread]
+haul = [[0.0, 0.3], [1.0, 100.0]]
+tend = [[0.0, 1.0], [1.0, 1000.0]]
+clerk = [[0.0, 1.0], [1.0, 3000.0]]
+judge = [[0.0, 10.0], [1.0, 30000.0]]
+
+# matter's "burn wood to lump charcoal", 68.2 per cent of its hours on estimates or fallbacks
+[[kind]]
+name = "charcoal_burning"
+tasks = [0.3184, 0.5720, 0.0296, 0.0800, 0.0000]
+methods = ["charcoal_burning"]
+
+# matter's "wrought iron by bloomery", 80.6 per cent of its hours on estimates or fallbacks
+[[kind]]
+name = "bloomery"
+tasks = [0.1940, 0.7861, 0.0199, 0.0000, 0.0000]
+methods = ["bloomery"]
+
+# matter's "blast furnace 9 m, charcoal, cold blast", 70.8 per cent of its hours on estimates or fallbacks
+[[kind]]
+name = "charcoal_furnace"
+tasks = [0.2921, 0.6771, 0.0308, 0.0000, 0.0000]
+methods = ["charcoal_furnace"]
+
+# matter's "blast furnace 12 m, coke, cold blast", 76.5 per cent of its hours on estimates or fallbacks
+[[kind]]
+name = "coke_furnace"
+tasks = [0.2352, 0.7411, 0.0237, 0.0000, 0.0000]
+methods = ["coke_furnace"]
+
+# today's kind "shops and trades" (hand)
+[[kind]]
+name = "services"
+tasks = [0.1500, 0.2500, 0.2500, 0.2500, 0.1000]
+methods = ["services"]
+
+# matter's "wrought iron implement", 100.0 per cent of its hours on estimates or fallbacks
+[[kind]]
+name = "smithy"
+tasks = [0.0002, 0.7351, 0.0001, 0.2646, 0.0000]
+methods = ["smithy"]
+
+# matter's "wool spun and woven by hand", 100.0 per cent of its hours on estimates or fallbacks
+[[kind]]
+name = "hand_loom"
+tasks = [0.1031, 0.8247, 0.0000, 0.0722, 0.0000]
+methods = ["hand_loom"]
+
+# matter's "wool spun and woven by mule and power loom", 100.0 per cent of its hours on estimates or fallbacks
+[[kind]]
+name = "textile_mill"
+tasks = [0.1031, 0.8246, 0.0002, 0.0721, 0.0000]
+methods = ["textile_mill"]
+
+# matter's "brick (fired clay) by mould and burn in a clamp or kiln", 56.6 per cent of its hours on estimates or fallbacks
+[[kind]]
+name = "brickworks"
+tasks = [0.4344, 0.4791, 0.0651, 0.0214, 0.0000]
+methods = ["brickworks"]
+
+# matter's "general: timber frame, forgings of wrought iron, bearings of brass (copper and 30% zinc)", 87.9 per cent of its hours on estimates or fallbacks
+[[kind]]
+name = "millwright"
+tasks = [0.0027, 0.8782, 0.0009, 0.1182, 0.0000]
+methods = ["millwright"]
+
+# matter's "general: iron frame, forgings of wrought iron, bearings of brass (copper and 30% zinc)", 88.9 per cent of its hours on estimates or fallbacks
+[[kind]]
+name = "engine_works"
+tasks = [0.0030, 0.8875, 0.0010, 0.1085, 0.0000]
+methods = ["engine_works"]
+
+# matter's "steel, 0.8% carbon by cementation and crucible", 100.0 per cent of its hours on estimates or fallbacks
+[[kind]]
+name = "crucible_steel"
+tasks = [0.0000, 0.9852, 0.0148, 0.0000, 0.0000]
+methods = ["crucible_steel"]
+
+# matter's "steel, 0.25% carbon by Bessemer converter", 100.0 per cent of its hours on estimates or fallbacks
+[[kind]]
+name = "bessemer"
+tasks = [0.0000, 0.9856, 0.0144, 0.0000, 0.0000]
+methods = ["bessemer"]
+
+# matter's "wrought iron by finery", 88.6 per cent of its hours on estimates or fallbacks
+[[kind]]
+name = "forge_rails"
+tasks = [0.1139, 0.8684, 0.0177, 0.0000, 0.0000]
+methods = ["forge_rails"]
+
+# matter's "wrought iron by puddling", 88.6 per cent of its hours on estimates or fallbacks
+[[kind]]
+name = "rolling_mill"
+tasks = [0.1139, 0.8684, 0.0177, 0.0000, 0.0000]
+methods = ["rolling_mill"]
+
+# today's kind "furnaces, forges and rolling mills" (hand)
+[[kind]]
+name = "steel_rolling"
+tasks = [0.4500, 0.4000, 0.0300, 0.1200, 0.0000]
+methods = ["steel_rolling"]
+
+# matter's "mix stone masonry (dressed limestone in lime mortar)", 90.3 per cent of its hours on estimates or fallbacks
+[[kind]]
+name = "masons"
+tasks = [0.0968, 0.6971, 0.0226, 0.1835, 0.0000]
+methods = ["masons"]
+
+# today's kind "builders" (hand)
+[[kind]]
+name = "carpenters"
+tasks = [0.4000, 0.4000, 0.0200, 0.1800, 0.0000]
+methods = ["carpenters"]
+
+# matter's "mix brickwork in lime mortar", 60.7 per cent of its hours on estimates or fallbacks
+[[kind]]
+name = "bricklayers"
+tasks = [0.3934, 0.3800, 0.1266, 0.1000, 0.0000]
+methods = ["bricklayers"]
+
+# matter's "mix brickwork in cement mortar", 60.7 per cent of its hours on estimates or fallbacks
+[[kind]]
+name = "contract_builders"
+tasks = [0.3934, 0.3800, 0.1266, 0.1000, 0.0000]
+methods = ["contract_builders"]
+
+# today's kind "hand trades" (hand)
+[[kind]]
+name = "saw_pit"
+tasks = [0.3000, 0.4500, 0.0000, 0.2500, 0.0000]
+methods = ["saw_pit"]
+
+# today's kind "mills and factories" (hand)
+[[kind]]
+name = "steam_sawmill"
+tasks = [0.2000, 0.6000, 0.0500, 0.1500, 0.0000]
+methods = ["steam_sawmill"]
+
+# matter's "quicklime by burn limestone in a kiln", 47.2 per cent of its hours on estimates or fallbacks
+[[kind]]
+name = "lime_kiln"
+tasks = [0.5279, 0.4074, 0.0647, 0.0000, 0.0000]
+methods = ["lime_kiln"]
+
+# matter's "Portland cement by burn limestone and clay to clinker and grind", 49.6 per cent of its hours on estimates or fallbacks
+[[kind]]
+name = "cement_works"
+tasks = [0.5042, 0.4308, 0.0650, 0.0000, 0.0000]
+methods = ["cement_works"]
+
+# today's kind "mills and factories" (hand)
+[[kind]]
+name = "brewhouse"
+tasks = [0.2000, 0.6000, 0.0500, 0.1500, 0.0000]
+methods = ["brewhouse"]
+
+# today's kind "mills and factories" (hand)
+[[kind]]
+name = "steam_brewery"
+tasks = [0.2000, 0.6000, 0.0500, 0.1500, 0.0000]
+methods = ["steam_brewery"]
+
+# matter's "fired clay (tiles, pipes, terracotta) by prepare clay and fire + turn country earthenware", 99.3 per cent of its hours on estimates or fallbacks
+[[kind]]
+name = "potbank"
+tasks = [0.0068, 0.7451, 0.0013, 0.2468, 0.0000]
+methods = ["potbank"]
+
+# matter's "fired clay (tiles, pipes, terracotta) by prepare clay and fire + form creamware and fire the glaze", 99.5 per cent of its hours on estimates or fallbacks
+[[kind]]
+name = "pottery_works"
+tasks = [0.0050, 0.7464, 0.0010, 0.2476, 0.0000]
+methods = ["pottery_works"]
+
+# matter's "coke bituminous coal (dry and ash-free)", 64.9 per cent of its hours on estimates or fallbacks
+[[kind]]
+name = "gasworks"
+tasks = [0.3515, 0.5148, 0.0537, 0.0800, 0.0000]
+methods = ["gasworks"]
+
+# matter's "steel, 0.8% carbon implement", 100.0 per cent of its hours on estimates or fallbacks
+[[kind]]
+name = "edge_tool_works"
+tasks = [0.0002, 0.7351, 0.0001, 0.2646, 0.0000]
+methods = ["edge_tool_works"]
+
+# matter's "steel, 0.45% carbon implement by power hammer", 99.7 per cent of its hours on estimates or fallbacks
+[[kind]]
+name = "tool_factory"
+tasks = [0.0034, 0.7320, 0.0011, 0.2635, 0.0000]
+methods = ["tool_factory"]
+
+# matter's "blast furnace 15 m, coke, hot blast", 79.7 per cent of its hours on estimates or fallbacks
+[[kind]]
+name = "hot_blast"
+tasks = [0.2031, 0.7772, 0.0197, 0.0000, 0.0000]
+methods = ["hot_blast"]
+
+# matter's "general: iron frame, forgings of steel, 0.25% carbon, bearings of brass (copper and 30% zinc)", 88.9 per cent of its hours on estimates or fallbacks
+[[kind]]
+name = "machine_shop"
+tasks = [0.0030, 0.8875, 0.0010, 0.1085, 0.0000]
+methods = ["machine_shop"]
+
+# today's kind "engine and machine works" (hand)
+[[kind]]
+name = "engineering_works"
+tasks = [0.2500, 0.5000, 0.0500, 0.2000, 0.0000]
+methods = ["engineering_works"]
+
+# matter's "brick (fired clay) by mould and burn in a clamp or kiln", 56.6 per cent of its hours on estimates or fallbacks
+[[kind]]
+name = "continuous_kiln"
+tasks = [0.4344, 0.4791, 0.0651, 0.0214, 0.0000]
+methods = ["continuous_kiln"]
+
+# today's kind "shops and trades" (hand)
+[[kind]]
+name = "emporium"
+tasks = [0.1500, 0.2500, 0.2500, 0.2500, 0.1000]
+methods = ["emporium"]
+
+# today's kind "mills and factories" (hand)
+[[kind]]
+name = "soap_boilers"
+tasks = [0.2000, 0.6000, 0.0500, 0.1500, 0.0000]
+methods = ["soap_boilers"]
+
+# matter's "black ash (Leblanc, second step)", 80.8 per cent of its hours on estimates or fallbacks
+[[kind]]
+name = "alkali_works"
+tasks = [0.1919, 0.7435, 0.0646, 0.0000, 0.0000]
+methods = ["alkali_works"]
+
+# matter's "the Solvay process", 78.1 per cent of its hours on estimates or fallbacks
+[[kind]]
+name = "ammonia_soda"
+tasks = [0.2188, 0.7075, 0.0737, 0.0000, 0.0000]
+methods = ["ammonia_soda"]
+
+# matter's "glass (potash, of the forest) by melt sand with wood ash and lime + blow mixed forest glass", 99.7 per cent of its hours on estimates or fallbacks
+[[kind]]
+name = "glasshouse"
+tasks = [0.0025, 0.7483, 0.0005, 0.2487, 0.0000]
+methods = ["glasshouse"]
+
+# matter's "glass (soda-lime) by melt sand with soda and lime + blow and flatten window cylinders", 94.4 per cent of its hours on estimates or fallbacks
+[[kind]]
+name = "sheet_glass"
+tasks = [0.0557, 0.7120, 0.0115, 0.2208, 0.0000]
+methods = ["sheet_glass"]
+
+# matter's "glass (soda-lime) by melt sand with soda and lime + blow and flatten window cylinders", 94.4 per cent of its hours on estimates or fallbacks
+[[kind]]
+name = "tank_furnace"
+tasks = [0.0557, 0.7120, 0.0115, 0.2208, 0.0000]
+methods = ["tank_furnace"]
+
+# matter's "paper from linen rags", 99.9 per cent of its hours on estimates or fallbacks
+[[kind]]
+name = "paper_mill"
+tasks = [0.0008, 0.7991, 0.0003, 0.1998, 0.0000]
+methods = ["paper_mill"]
+
+# matter's "paper from wood pulp", 97.5 per cent of its hours on estimates or fallbacks
+[[kind]]
+name = "machine_paper"
+tasks = [0.0253, 0.7730, 0.0085, 0.1932, 0.0000]
+methods = ["machine_paper"]
+
+# today's kind "electrical works" (hand)
+[[kind]]
+name = "electrical_works"
+tasks = [0.1500, 0.5500, 0.0500, 0.2500, 0.0000]
+methods = ["electrical_works"]
+
+# matter's "a central station's dynamos", 100.0 per cent of its hours on estimates or fallbacks
+[[kind]]
+name = "coal_power_station"
+tasks = [0.2125, 0.2550, 0.2550, 0.1275, 0.1500]
+methods = ["coal_power_station"]
+
+# today's kind "oil from coal" (hand)
+[[kind]]
+name = "oil_from_coal"
+tasks = [0.2500, 0.5000, 0.0500, 0.2000, 0.0000]
+methods = ["oil_from_coal"]
+
+# matter's "the Haber-Bosch process", 100.0 per cent of its hours on estimates or fallbacks
+[[kind]]
+name = "nitrogen_works"
+tasks = [0.0000, 0.9057, 0.0943, 0.0000, 0.0000]
+methods = ["nitrogen_works"]
+
+# today's kind "offices" (hand)
+[[kind]]
+name = "offices"
+tasks = [0.0500, 0.1000, 0.5500, 0.3000, 0.0000]
+methods = ["offices"]
+
+# matter's "mix reinforced concrete", 61.1 per cent of its hours on estimates or fallbacks
+[[kind]]
+name = "steel_frame"
+tasks = [0.3890, 0.3800, 0.1310, 0.1000, 0.0000]
+methods = ["steel_frame"]
+
+# today's kind "care" (hand)
+[[kind]]
+name = "care_homes"
+tasks = [0.0000, 0.0000, 0.0000, 0.0000, 1.0000]
+methods = ["care_homes"]
+
+# matter's "bake coal to lump coke", 65.4 per cent of its hours on estimates or fallbacks
+[[kind]]
+name = "coke_oven"
+tasks = [0.3460, 0.5293, 0.0447, 0.0800, 0.0000]
+methods = ["coke_oven"]
+
+# matter's "fireclay brick (refractory) by fire kaolin and quartz", 55.8 per cent of its hours on estimates or fallbacks
+[[kind]]
+name = "firebrick_kiln"
+tasks = [0.4425, 0.4918, 0.0657, 0.0000, 0.0000]
+methods = ["firebrick_kiln"]
+
+# matter's "wrought iron by finery", 88.6 per cent of its hours on estimates or fallbacks
+[[kind]]
+name = "finery"
+tasks = [0.1139, 0.8684, 0.0177, 0.0000, 0.0000]
+methods = ["finery"]
+
+# matter's "crush limestone ore, rich", 100.0 per cent of its hours on estimates or fallbacks
+[[kind]]
+name = "limestone_crusher"
+tasks = [1.0000, 0.0000, 0.0000, 0.0000, 0.0000]
+methods = ["limestone_crusher"]
+
+# matter's "purify calcite to CaCO3", 94.1 per cent of its hours on estimates or fallbacks
+[[kind]]
+name = "carbonate_works"
+tasks = [0.0586, 0.9281, 0.0133, 0.0000, 0.0000]
+methods = ["carbonate_works"]
+
+# matter's "boil tallow with causticised soda and cut into bars", 99.3 per cent of its hours on estimates or fallbacks
+[[kind]]
+name = "soap_works"
+tasks = [0.2489, 0.5554, 0.0508, 0.1449, 0.0000]
+methods = ["soap_works"]
+
+# matter's "wool spun and woven by mule and hand loom", 100.0 per cent of its hours on estimates or fallbacks
+[[kind]]
+name = "spinning_mule"
+tasks = [0.1031, 0.8247, 0.0000, 0.0722, 0.0000]
+methods = ["spinning_mule"]
+
+# The land: today's lines (hand), and after them, so that they stand in place of today's, matter's split for each
+# compiled sector whose row's split is read from a source and rests on no estimate or fallback.
+
+[[sector]]
+names = ["farm"]
+tasks = [0.45, 0.40, 0.0, 0.15, 0.0]
+
+[[sector]]
+names = ["pasture"]
+tasks = [0.30, 0.50, 0.0, 0.20, 0.0]
+
+# The colliery's own line (docs/designs/pit-machines.md, "Into the core's classes" and "For the build"),
+# read only under `tasks.rungs` (`rungs = true`), and then in place of the shared line below for the
+# collieries, wherever it stands in the file; with the switch off it is not read, and the collieries keep the
+# shared line. Read from Britain's wage-earners at the mines by group in December 1949 (HC Deb 5 March 1951,
+# c14W) and October 1924 (HC Deb 16 November 1927, c1064W): the face's two fifths and the surface's fifth;
+# the split inside each group estimated, because no answer parts it (the page's table says how); presence
+# the deputies' statutory examinations and the winders that carry men (Mines and Quarries Act 1954, s. 12
+# and s. 42). Written BEFORE the shared line on purpose: matter's examples/tasks.rs reads these lines into a
+# map in which a later line wins, so that the shared line stays its ruler for the pits.
+[[sector]]
+names = ["coalmine"]
+tasks = [0.72, 0.19, 0.03, 0.04, 0.02]
+rungs = true
+
+[[sector]]
+names = ["forestry", "quarry", "claypit", "ironmine", "coalmine"]
+tasks = [0.60, 0.30, 0.0, 0.10, 0.0]
+
+[[sector]]
+names = ["carting"]
+tasks = [0.70, 0.20, 0.0, 0.10, 0.0]
+
+# ----------------------------------------------------------------------------------------------------
+# Whole tasks (`tasks.whole`, docs/rules/tasks.md, "Whole tasks"; docs/designs/pit-machines.md, "Letting a
+# whole task go to machines", form A). Read only while that switch is on. Where a machine takes the hauling,
+# some of the tending, clerking and judging that served the hauling goes with it: the putters' minding, the
+# deputies' watch over a face of hand-getters. Each `[[whole]]` line names places (land sectors, "carting", or
+# methods by name) and gives each class a `theta` (haul, tend, clerk, judge, presence): where hauling machines
+# hold a part H of the hauling, the class's share of an hour of the place's work is `share * (1 - theta * H)`.
+# The hands so freed are charged to the hauling machines at the worth of the hauling tasks they served, so
+# that nothing is free. Hauling's own theta is always 0 (its tasks go one for one), and so is presence's (no
+# machine may take it). A place with no line has every theta 0: not read.
+#
+# The collieries (docs/designs/pit-machines.md, "theta for each of the pit's tasks"): of each class's hands a
+# unit of coal, the share that went from 1950 to 1973 over haul's own (0.453), put together from Britain's
+# groups of December 1949 (HC Deb 5 March 1951, c14W) and the face's and the underground's output a man-shift
+# of 1951 and 1973 (HC Deb 30 July 1952; HC Deb 25 October 1973; HC Deb 26 February 1975), without the overall
+# output a man-shift, which is the ruler: tend 0.37 / 0.453 = 0.81 and judge 0.23 / 0.453 = 0.51. Clerk 0
+# (not read), presence 0 (by law: Mines and Quarries Act 1954, s. 12). Fair in the groups, weak in the split
+# inside them, and upper bounds: the pits' growth and the closures of 1957 to 1983 are in them too, so judge's
+# may be half of 0.51 or less. Read against the colliery's own line, and carried whichever line the
+# collieries read.
+[[whole]]
+names = ["coalmine"]
+theta = [0.0, 0.81, 0.0, 0.51, 0.0]
+
+# Every [[use]] below is copied as text from data/tasks.toml as of commit 7ca8dbe6b (hand).
+
+# ----------------------------------------------------------------------------------------------------
+# Machines for tasks. Each `[[use]]` is one machine:
+#   class           the class it works in; it may hold the tasks from `from` to `reach` of it
+#   on              where it is used: "works", the land's sectors it reaches by name, and "carting", the
+#                   carters (the lorry: docs/rules/lorry.md)
+#   plant, run      goods bought once for one machine, and goods a month to keep one working
+#   minders         worker-months a month of minding one machine
+#   life            years a machine stands: a twelfth of this many years' part wears out a month
+#   pace, cap       quality grows by `pace` a year from the year found, up to `cap`; left out of a use laid
+#                   only under `tasks.rungs` (its idea a rung idea of data/content.toml), where neither is read.
+#                   A use laid with the switch off that lacks either is refused
+#   found_after     nothing is found before this year
+#   target          (may be left out) the year our own history had it, as the tree's `target`: a label for
+#                   the atlas (docs/atlas.md), read by nothing in a run; left out where history has none
+#   plural          (may be left out; false) true: its name names many things and takes a plural verb in
+#                   the news ("Office machines were pinned"); words only, read by nothing in a run
+#   discover        the island finds it at the first year's turn (from `found_after`) when it has made
+#                   at least this much of each good named, counted from 1750
+#   discover_per_head  (may be left out; false) true: `discover` is read per head, what the island has made
+#                   of each good over its people at the year's end, so that an island's size does not
+#                   decide its find (the tree's inventions reckon nothing per head; their "xN" counts years
+#                   of the island's own making in 1750, which is nothing for a good first made later)
+#   scale          one number, multiplying everything one machine takes (plant, run and minders),
+#                   refitted once in its first sweep so that it takes its first share when found
+#   replaces        (may be left out) the name of another use: where this one is laid, that one no
+#                   longer reaches the places this one is `on`
+#   switch          (may be left out) a switch of the rule the use stands behind, by name: while it is
+#                   off the use is never found, and has no cost, no part, no order and no plant, so the
+#                   run is the run without it. Today the names are "computing" (`tasks.computing`),
+#                   "models" (`tasks.models`), "office_machines" (`tasks.office_machines`), "tending"
+#                   (`tasks.tending`) and "lorry" (`tasks.lorry`); the file refuses any other
+#   idea            (may be left out) an idea of the tree, a [[tech]] of the content by name, that the use
+#                   waits on: it is found only at a year's turn after the island has found that idea, by
+#                   the tree's own rules; a use whose idea the content lacks is not laid
+#   needs           (may be left out) uses by name that must have been found before it
+#   wide            (may be left out) land sectors by name and "carting": places it reaches as well as
+#                   those `on` names, while `tasks.tending_wide` and its own switch are both on
+#                   (docs/rules/tending.md, "Where the hands go")
+#   (a `[[sector]]` line may carry `rungs = true`: it is read only under `tasks.rungs`, and then in place of
+#   any other line for the sectors it names; the colliery's line, above, is one)
+#   rungs           (may be left out) its generations, in the order their ceilings were read, each an
+#                   idea of the content (`idea`), the ceiling a unit reaches once that generation is known
+#                   in full (`ceiling`, never below the rung before it) and where it was read (`source`;
+#                   docs/designs/ladders.md gives each in full). Read only under `tasks.rungs` (step 4's
+#                   stage 3, docs/rules/tasks.md, "Rungs"), where a use's quality in a town is
+#                   1 + the sum over its rungs of (ceiling - the ceiling before) * the town's know of the
+#                   rung's idea, and `pace` and `cap` are not read. A rung whose idea the content lacks is
+#                   left out. Its first rung rides on the use's own idea; the later rungs' ideas are laid in
+#                   data/content.toml only under the switch.
+#
+# A use whose `plant` is empty is rented: its whole cost is its run goods, bought each month. It has
+# nothing to wait for, so a works or a land sector holds what it means to from the first month; it orders
+# nothing and keeps no book; and it may be dropped at once. Its `life` is not read.
+#
+# A use that names a good the content lacks (a good of a later stage of the tree's overlay) is not laid,
+# as the overlay drops an input of a later stage, and replaces nothing; so the electric drive and the
+# cutter, made of electrical goods and run on electricity, and the tractor, run on oil, are in the table
+# only with `tree.stage` at 6 or more, and where they are not the hoist keeps the works and the pits.
+# ----------------------------------------------------------------------------------------------------
+
+# The hoist: a STAND-IN, poor history and a fair test. It is made of machinery and burns coal, so it could
+# be proved on the island before there was anything after 1900 in the content. It hauls in the works and,
+# under `tasks.land`, at the quarries, the clay pits and the mines: winding, hauling underground, lifting
+# stone and clay. Where the content after 1900 is laid (stage 6 of the tree, the game's own) the electric
+# drive takes the works from it and the cutter below the pits, so it hauls nowhere. It stays in this file
+# as the machine of the island without the content after 1900, so that the run at `tree.stage = 1` is the
+# earlier island's to the byte.
+#
+# Sized from island 7's prices and wage of 1900 under the game's rules with six families (wage 8.18 a
+# month, machinery 4.40, coal 0.494): when found, a unit costs 1.04 of a month's wage, of which six
+# tenths is the return a works must see and the wear on its plant ((0.12 + 1/20) / 12 a month on 44
+# months' wages, 82 machinery), a tenth is its minders (0.104 of a hand) and the rest is coal (5.2 a
+# month). At that cost a hand is worth 0.96 units, so the hoist takes the hauling where a hand is worth
+# fewer: ln(0.96 / 0.3) / ln(100 / 0.3) = 0.20 of the class.
+#
+# The threshold: island 7 has made 4.07 million units of machinery by the end of 1901 and 4.18 million
+# by the end of 1902 (from the owners' sweep), so it finds the hoist in 1903. Islands 1, 2, 5, 6 and 8
+# have made more than that by 1900 and find it in 1901; islands 3 and 4 some years later.
+#
+# History's year (`target`, read by nothing in a run): 1850. Steam winding engines were at the pit heads
+# from the 1780s, and by the middle of the nineteenth century steam haulage below ground and steam cranes
+# on the quays and in the works were common. The stand-in is found from 1901 by design, so the atlas
+# draws it half a century late: its poor history, said out loud.
+[[use]]
+name = "hoist"
+target = 1850
+class = "haul"
+on = ["works", "quarry", "claypit", "ironmine", "coalmine"]
+from = 0.0
+reach = 1.0
+plant = { machinery = 82.0 }
+run = { coal = 5.2 }
+minders = 0.104
+life = 20.0
+pace = 0.03
+cap = 8.0
+found_after = 1901
+discover = { machinery = 4100000.0 }
+# Refitted once (19 November 2026): at 1.0 the towns' target in the year found was 0.223 on the mean of
+# islands 1 to 8 (0.196 to 0.244; found 1901 on five islands, 1903 on island 7, 1907 on islands 3 and 4),
+# so the unit was made exp(ln(100 / 0.3) * (0.223 - 0.2)) = 1.14 times as dear, to bring the mean to 0.20.
+scale = 1.14
+# Its generations (docs/designs/ladders.md; docs/rules/tasks.md, "Rungs"), read only under `tasks.rungs`:
+# each rung's idea, its ceiling and where the ceiling was read.
+rungs = [
+    { idea = "hoist", ceiling = 1.0, source = "reasoned, no measure of winding by steam after 1900 found: docs/designs/ladders.md, the hoist, rung 1" },
+]
+
+# The electric drive: the first machine of the design itself, no longer a stand-in. Motors on the line
+# shafts and the cranes, made of machinery and electrical goods and run on electricity; it hauls in the
+# works. Electricity goes no further than a town's own wires, so a works in a town with no station sees it
+# at its ceiling price, and there the drive holds nothing.
+#
+# Sized from island 7 in 1894, the year it finds the drive at the threshold below, in town 7, the only
+# town on the island with a station working that year (the island's mean price of electricity, 73.3, is
+# the ceiling in every other town): a wage of 8.41 a month, machinery 3.25, electrical goods 30.1 and
+# electricity 2.59, the year's means. When found a unit costs 1.04 of a month's wage (8.75), of which six
+# tenths is the return a works must see and the wear on its plant ((0.12 + 1/20) / 12 a month on 370 of
+# plant, 44 months' wages: six tenths of it machinery, 68.5, and four tenths electrical goods, 4.92), a
+# tenth its minders (0.104 of a hand) and the rest electricity (1.01 a month). At that cost a hand is
+# worth 0.96 units, which takes ln(0.96 / 0.3) / ln(100 / 0.3) = 0.20 of hauling.
+#
+# The threshold: island 7 has made 13,172 electrical goods by the end of 1892 and 20,189 by the end of
+# 1893, so at 15,000 it finds the drive in 1894. On the islands of stage 6 as they were before the drive,
+# islands 1 and 5 have made that much by 1889, island 6 by 1890, island 7 by 1893, islands 2 and 8 by
+# 1896, island 3 by 1898, and island 4, whose first electrical works comes late, about 1921.
+#
+# Found from 1901, not 1890 (docs/rules/tasks.md, "The standing check"): from 1890 the drive was found on
+# seven islands before 1900 and moved the played century, so that two of the twelve facts of the standing
+# check left the spread of seeds (the towns' share and land's share of income in 1900). So no island
+# finds it before 1901: islands 1, 2, 3, 5, 6, 7 and 8 find it in 1901, island 4 about 1922.
+[[use]]
+name = "electric_drive"
+class = "haul"
+on = ["works"]
+from = 0.0
+reach = 1.0
+plant = { machinery = 68.5, electricals = 4.92 }
+run = { electricity = 1.01 }
+minders = 0.104
+life = 20.0
+pace = 0.03
+cap = 8.0
+found_after = 1901
+target = 1901
+discover = { electricals = 15000.0 }
+# Refitted (19 November 2026). The towns' target in the year found reads nothing on an island with no
+# station that year (half the islands find the drive before their first), so the refit reads what the
+# towns that can run it give it: from the first year in which those towns do three quarters of the works'
+# hauling, the mean of the five years after, each taken back to a quality of one
+# (`use_share_run_electric_drive`). Found from 1890, at 1.0 that was 0.161 on the mean of islands 1 to 8
+# (0.146 to 0.172): the stations' electricity, at 3 to 4.5 a unit once they are settled, is dearer than
+# town 7's in 1894; so 0.80. Found from 1901, at 0.80 it was 0.194 (0.134 to 0.222), so the unit was made
+# exp(ln(100 / 0.3) * (0.194 - 0.2)) = 0.97 times as dear again, 0.77 in all, to bring the mean to 0.20.
+# On the three islands with a station working in the year found (1, 5 and 7) the towns' target that year
+# was 0.220, 0.201 and 0.204 at 0.80.
+scale = 0.77
+# Its generations (docs/designs/ladders.md; docs/rules/tasks.md, "Rungs"), read only under `tasks.rungs`:
+# each rung's idea, its ceiling and where the ceiling was read.
+rungs = [
+    { idea = "electric_drive", ceiling = 1.1, source = "Devine (1983), pp. 359-360: group drive a fifth to a quarter less coal, on electricity's three tenths of a unit's cost" },
+    { idea = "unit_drive", ceiling = 1.2, source = "Devine (1983), pp. 360-364: unit drive saved little in cost against group drive" },
+    { idea = "fork_lift", ceiling = 3.0, source = "Bogardus and Burt (1959), table 2: a ton assembled with fork truck and pallets, 2.4 times the hand truck, on 1.2" },
+    { idea = "thyristor_drive", ceiling = 3.2, source = "DOE, Hydraulic Institute and Europump (2004): a drive matched to its load, the low end for lifting and carrying" },
+]
+replaces = "hoist"
+
+# The tractor: hauling on the farms, the pastures and the woods (ploughing, carting the crop, dragging
+# timber), from the content after 1900 (`tree.stage` 6). It is made of machinery and steel, six tenths
+# and four tenths by value (motor vehicles are a later stage's good; when they come its plant moves to
+# them), and it runs on oil. The island has no oilfield, so its oil is made from coal at about three
+# times the price of the same heat from coal, and the tractor is found on oil made, not on a date: an
+# island with no oil of its own mechanises its fields late.
+#
+# PROVISIONAL: sized below from a first run.
+[[use]]
+name = "tractor"
+class = "haul"
+on = ["farm", "pasture", "forestry"]
+from = 0.0
+reach = 1.0
+plant = { machinery = 54.2, steel = 41.7 }
+run = { oil = 0.36 }
+minders = 0.117
+life = 10.0
+pace = 0.04
+cap = 6.0
+found_after = 1915
+target = 1915
+discover = { oil = 300.0 }
+scale = 0.87
+# Its generations (docs/designs/ladders.md; docs/rules/tasks.md, "Rungs"), read only under `tasks.rungs`:
+# each rung's idea, its ceiling and where the ceiling was read.
+rungs = [
+    { idea = "tractor", ceiling = 1.3, source = "White's quality-adjusted price of tractors, in Manuelli and Seshadri (2014); Olmstead and Rhode (2001), pp. 668-669" },
+    { idea = "tractor_tyres", ceiling = 1.8, source = "Nebraska Test 223 (1934): 8.18 hp-hours a gallon on rubber against 5.62 on steel; Olmstead and Rhode (2001), p. 669" },
+    { idea = "three_point_hitch", ceiling = 2.5, source = "reasoned; Manuelli and Seshadri (2014): tractor quality more than doubles 1920-1955" },
+    { idea = "four_wheel_drive", ceiling = 4.5, source = "USDA Statistical Bulletin 346 (1964), table 2: wheat 8.8 hours an acre in 1935-39, 2.9 in 1960-63; the tractor's part reasoned" },
+    { idea = "satellite_steering", ceiling = 4.6, source = "Digman and Shinners (2011): automatic steering halves an overlap of 5 per cent" },
+]
+
+# The cutter and conveyor: hauling at the quarries, the clay pits and the mines (cutting the face,
+# carrying it out, winding), from the content after 1900. Made of machinery and electrical goods, six
+# tenths and four tenths by value, and run on electricity. It takes the hoist's place in the pits.
+#
+# PROVISIONAL: sized below from a first run.
+[[use]]
+name = "cutter"
+class = "haul"
+on = ["quarry", "claypit", "ironmine", "coalmine"]
+from = 0.0
+reach = 1.0
+plant = { machinery = 87.7, electricals = 11.0 }
+run = { electricity = 1.10 }
+minders = 0.104
+life = 15.0
+pace = 0.03
+cap = 6.0
+found_after = 1920
+target = 1920
+discover = { electricals = 600000.0 }
+scale = 1.0
+# Its generations, read only under `tasks.rungs`: each rung's idea, its ceiling and where the ceiling was
+# read. Read again on 15 December 2026 (docs/designs/pit-machines.md, "The face's ladder read again") on the
+# face's own output a man-shift, on a base of 1938 (the first year an open answer gives for the face), where
+# docs/designs/ladders.md had read it on the whole pit's, a series that is now a ruler. Each ceiling is a lower
+# bound (the face's gain from about 1920 to 1938 is not seen). The overall output a man-shift, a ruler, comes
+# from some of the same answers (1952, 1976, 1979, 1986), never the same figure.
+rungs = [
+    { idea = "cutter", ceiling = 1.0, source = "the base: 2.96 tons a man-shift at the face in 1938, Hansard, HC Deb 3 December 1942, c1321W" },
+    { idea = "face_conveyor", ceiling = 1.08, source = "3.21 / 2.96: face workers' 3.19 and 3.23 tons a man-shift, Hansard, HC Deb 30 July 1952, cc148-9W (search engine's text)" },
+    { idea = "power_loader", ceiling = 1.52, source = "4.49 / 2.96: 89.8 cwt a man-shift at the face in the first half of 1962, Hansard, HC Deb 23 July 1962, c101W" },
+    { idea = "powered_supports", ceiling = 2.88, source = "8.53 / 2.96: 8.53 tonnes a man-shift at the face in 1978, Hansard, HC Deb 5 February 1979, c36W" },
+]
+replaces = "hoist"
+
+# The combine and the milking machine: tending on the farms and the pastures (reaping, threshing,
+# milking, driving the field's machines), from the content after 1900. Made of machinery and steel,
+# six tenths and four tenths by value (motor vehicles are a later stage's good, as for the tractor), and
+# run on oil. It may hold the easier three fifths of tending, never the whole of it: judging when to
+# reap, and the beasts' care, stay with hands.
+#
+# Sized as the tractor was, to the design's first share: when found a unit costs a quarter of a month's
+# wage, of which six tenths is return and wear ((0.12 + 1/12) / 12 a month on 8.85 months' wages of
+# plant), a tenth its minders (0.025 of a hand) and the rest oil. At that cost a hand is worth four
+# units, so the combine takes ln(4) / ln(1000) = 0.20 of tending. Read from island 7's means of 1940 under
+# the game's rules with six families (wage 10.55 a month, machinery 2.77, steel 2.53, oil 6.42): plant
+# 20.2 machinery and 14.8 steel, oil 0.123 a month.
+#
+# Found on oil made, from 1935: at 100,000 units of oil, which islands 1 to 16 had made between 1932
+# and 1951 (island 13, the last to make oil, is the late one); found from 1935 on the rest.
+[[use]]
+name = "combine"
+class = "tend"
+on = ["farm", "pasture"]
+from = 0.0
+reach = 0.6
+plant = { machinery = 20.2, steel = 14.8 }
+run = { oil = 0.123 }
+minders = 0.025
+life = 12.0
+pace = 0.04
+cap = 6.0
+found_after = 1935
+target = 1935
+discover = { oil = 100000.0 }
+# Refitted once (19 November 2026): at 1.0 the towns' share in the year found was 0.194 on the mean of
+# islands 1 to 16 (0.162 to 0.214), so the unit was made exp(ln(1000) * (0.194 - 0.2)) = 0.96 times as
+# dear, to bring the mean to 0.20.
+scale = 0.96
+# Its generations (docs/designs/ladders.md; docs/rules/tasks.md, "Rungs"), read only under `tasks.rungs`:
+# each rung's idea, its ceiling and where the ceiling was read.
+rungs = [
+    { idea = "combine", ceiling = 1.2, source = "Historical Statistics (1975), K 445-447: wheat's harvest hours an acre 4.5 in 1935-39, 3.7 in 1940-44" },
+    { idea = "self_propelled_combine", ceiling = 2.2, source = "Historical Statistics (1975), K 447: harvest hours 4.5 in 1935-39, 2.0 in 1950-54" },
+    { idea = "corn_head", ceiling = 4.1, source = "Historical Statistics (1975), K 445-452: harvest hours of wheat and maize both fall about 4.1 times, 1935-39 to 1965-69" },
+    { idea = "rotary_combine", ceiling = 5.0, source = "reasoned: hours an acre after 1970 not reached" },
+]
+
+# ----------------------------------------------------------------------------------------------------
+# Machines for clerks' tasks. Two uses share the class, and each month in each town they are taken
+# cheapest first, each holding what lies above the one before it: the office machines take the easy
+# quarter from 1901, and office computing, found from 1960 at about the cost an office machine has come
+# to by then, goes on from that quarter and soon takes the whole of what is held, as the computer took
+# the typewriter's tasks (docs/rules/tasks.md, "Office machines"; docs/rules/computing.md).
+# ----------------------------------------------------------------------------------------------------
+
+# Office machines: the typewriter, the adding machine and the telephone exchange, taking the easiest
+# quarter of clerking in the works and no more (`reach = 0.25`). Made of electrical goods, and they burn
+# nothing; behind their own switch, `tasks.office_machines`, on under the game's rules.
+#
+# Sized from island 7's prices and wage of 1901 under the game's rules with six families, on the new land,
+# the year it finds them (the year's island means: a wage of 8.82 a month, electrical goods 12.30). When
+# found, a unit costs 0.45 of a month's wage (3.97), of which eight tenths is the return a works must see
+# and the wear on its plant ((0.12 + 1/15) / 12 a month on 23.1 months' wages of plant, 204, which is 16.59
+# electrical goods), and two tenths is its minders (0.09 of a hand). At that cost a hand is worth 2.2
+# units, so they take ln(2.22) / ln(3000) = 0.10 of clerking. Quality grows two per cent a year to a cap of
+# 2, reached in 1936; after that only the wage rising on the price of electrical goods moves them on, to
+# the quarter on most islands by about 1950 (0.243 of the works' clerking on the mean of islands 1 to 8).
+#
+# Found from 1901 (nothing of the content after 1900 before it), on an island that has made at least 0.02
+# electrical goods a head since 1750, read per head as office computing's floor is: the drive's
+# threshold, 15,000 made, over island 7's 634,000 people in 1893, the year it would have found the drive.
+# A floor at half island 7's making a head in 1900 (0.94), office computing's rule, would leave islands 1,
+# 3, 11 and 14, which first made electrical goods in 1903 and 1904, thirty years late: at 0.47 a head they
+# find them in 1932, 1932, 1932 and 1930. At 0.02 a head islands 1, 3, 11 and 14 find them from 1910, the
+# rest in 1901 to 1903.
+[[use]]
+name = "office_machines"
+plural = true
+class = "clerk"
+on = ["works"]
+from = 0.0
+reach = 0.25
+plant = { electricals = 16.59 }
+run = {}
+minders = 0.09
+life = 15.0
+pace = 0.02
+cap = 2.0
+found_after = 1901
+discover = { electricals = 0.02 }
+discover_per_head = true
+switch = "office_machines"
+# Refitted once (20 November 2026): at 1.0 the towns' target in the year found was 0.032 on the mean of
+# islands 1 to 8 (0.000 to 0.094; found 1901 on islands 2, 4, 5, 6 and 7, 1903 on 8, 1910 on 1 and 3).
+# Island 7, which it was sized on, gave 0.094; elsewhere electrical goods were two to ten times dearer in
+# the year found, most islands having one electrical works or none. So the unit was made
+# exp(ln(3000) * (0.032 - 0.10)) = 0.58 times as dear, to bring the mean to 0.10.
+scale = 0.58
+# Its generations (docs/designs/ladders.md; docs/rules/tasks.md, "Rungs"), read only under `tasks.rungs`:
+# each rung's idea, its ceiling and where the ceiling was read.
+rungs = [
+    { idea = "office_machines", ceiling = 1.0, source = "by construction, not read from a measure: docs/designs/ladders.md, office machines, rung 1" },
+    { idea = "punched_cards", ceiling = 1.5, source = "Census Bureau (2016): Hollerith's cards counted 2.0 to 2.4 times as fast in the trial of 1888; 1.5 reasoned below it" },
+    { idea = "electric_typewriter", ceiling = 1.7, source = "Engler (1969), ch. VI: about a tenth more work from an electric typewriter, on 1.5" },
+]
+
+# ----------------------------------------------------------------------------------------------------
+# Machines that reckon (docs/rules/computing.md), behind their own switch, `tasks.computing`.
+# ----------------------------------------------------------------------------------------------------
+
+# Office computing: machines that reckon, taking clerks' tasks in the works (records, reckoning, routine
+# dealing), from the easiest to the hardest. A THIN SLICE: no computing good stands behind it yet, so it
+# is made of electrical goods and its running cost, which the full stage puts on computing and
+# electricity, goes on electricity alone; and its cost falls only by its pace, a twentieth a year in
+# quality, not by a falling price of computing. The land has no clerking, so it is used in the works.
+#
+# Sized from island 7's prices and wage of 1960 under the game's rules with six families, on the new land
+# (the game's island), the year it finds it (the year's island means: a wage of 16.69 a month, electrical
+# goods 10.74, electricity 4.86). When found, a unit costs 0.135 of a month's wage (2.253), of which six
+# tenths is the return a works must see and the wear on its plant ((0.12 + 1/8) / 12 a month on 3.97
+# months' wages of plant, 66.2, which is 6.17 electrical goods), a tenth is its minders (0.0135 of a hand)
+# and the rest, three tenths, is electricity (0.139 a month). At that cost a hand is worth 7.4 units, so
+# it takes ln(7.4) / ln(3000) = 0.25 of clerking. It starts from the easiest task (`from = 0`), not above
+# the office machines: the cheaper unit holds the class from the bottom, as the computer took the
+# typewriter's tasks. When it is found the office machines hold the quarter and are the cheaper, so its first
+# share starts where they stop; some twelve years on it is the cheaper (docs/rules/tasks.md, "Office
+# machines"). Its numbers were left as they were when the office machines came.
+#
+# Found from 1960, the year the machine is to be had, on an island that has made at least 5.4 electrical
+# goods a head since 1750: the floor is half of what island 7 had made a head when the year came (10.90
+# by the end of 1959; the sweep's yearly output summed, over its people). The floor is read per head so
+# that a small island is not made late by its size. It is low on purpose: the islands are near one size
+# (0.93 to 1.15 million people in 1959) but came to electrical goods 35 years apart (island 5 first made
+# them in 1868, island 14 in 1904), so a high threshold on their own making, by head or in all, found it
+# from 1960 to 1992 (at 10.5 million made) or to 1996 (at island 7's 10.90 a head). At 5.4 a head, islands
+# 1 and 3 find it in 1967 and the other six of the first eight in 1960 (islands 9 to 16: 11 in 1967, 14
+# in 1965, the rest in 1960). The refit below was read with the earlier, later finds; at 1.10 the towns'
+# target in the year found is now 0.249 on the mean of islands 1 to 8 (0.242 to 0.255).
+[[use]]
+name = "office_computing"
+class = "clerk"
+on = ["works"]
+from = 0.0
+reach = 1.0
+plant = { electricals = 6.17 }
+run = { electricity = 0.139 }
+minders = 0.0135
+life = 8.0
+pace = 0.05
+cap = 100.0
+found_after = 1960
+target = 1960
+discover = { electricals = 5.4 }
+discover_per_head = true
+switch = "computing"
+# Refitted once (19 November 2026): at 1.0 the towns' target in the year found was 0.262 on the mean of
+# islands 1 to 8 (0.259 to 0.266; found 1960 on islands 5 and 7, 1965 on 2, 1975 on 4 and 6, 1982 on 8,
+# 1983 on 1, 1986 on 3), so the unit was made exp(ln(3000) * (0.262 - 0.25)) = 1.10 times as dear, to
+# bring the mean to 0.25.
+scale = 1.10
+# Its generations (docs/designs/ladders.md; docs/rules/tasks.md, "Rungs"), read only under `tasks.rungs`:
+# each rung's idea, its ceiling and where the ceiling was read.
+rungs = [
+    { idea = "office_computing", ceiling = 6.0, source = "the bundle at a twelfth a year, 1960 to 1981: (12/11)^21 = 6.2; BEA price indexes (FRED B935RG3A086NBEA, B985RG3A086NBEA)" },
+    { idea = "desk_computer", ceiling = 20.0, source = "the bundle at a twelfth a year, 1960 to 1995: (12/11)^35 = 21" },
+    { idea = "web", ceiling = 50.0, source = "BEA price indexes at the page's weights: about 9 per cent a year, 1995 to 2005, 2.6 times rung 2" },
+    { idea = "rented_computing", ceiling = 70.0, source = "BEA price indexes at the page's weights: about 2.6 per cent a year, 2005 to 2018, 1.4 times rung 3" },
+]
+
+# Models: machines that see and decide, taking judging tasks (design, selling, managing, knowing when to
+# sow) from the easiest, in the works and on every land sector. A THIN SLICE: a model is RENTED, and
+# nothing stands behind the rent but goods. In the full stage a works rents it and its capital is the
+# model works that make computing; here neither exists, so it has no plant, no minders and no book, and its
+# whole cost is goods bought each month, seven tenths electricity and three tenths electrical goods by
+# value. The rent is paid to the power stations and the electrical works, and comes to rest as their
+# wages and their owners' return: where the model works' owners will stand when the full stage comes.
+# The carters are passed over, as for every use.
+#
+# Sized from island 7's prices and wage of 2022 under the game's rules with six families, on the new land,
+# with office computing on, the year it finds it (the year's island means: a wage of 44.49 a month,
+# electricity 8.562, electrical goods 26.58). When found, a unit costs 0.020 of a month's wage (0.890), all
+# of it goods: seven tenths electricity (0.623, which is 0.0727 a month) and three tenths electrical goods
+# (0.267, which is 0.0100 a month). At that cost a hand is worth 50 units, so models take
+# ln(50 / 10) / ln(30000 / 10) = 0.20 of judging. Its pace is eight per cent a year, with a cap of 1000
+# that is never in effect (1.08 a year for the 28 years to 2050 is 8.6).
+#
+# Two choices of the slice. First, rented with nothing behind the rent but goods (above). Second, judging
+# only: the design also gives models what is left of clerking, but by its own numbers that holds nothing
+# before 2050. When models are found a unit of office computing has had sixty years at five per cent a year
+# and is some three times cheaper than a unit of model; at eight against five per cent a year the gap
+# closes only about 2060, and cheapest first, models would hold none of clerking. So there is one entry,
+# for judging; the full stage adds the second.
+#
+# Found from 2022, the year the design gives, on an island that has made at least 11.6 electrical goods a
+# head since 1750 (read per head, as office computing's): the floor is half of what island 7 had made a
+# head when the year came (23.28 by the end of 2021, its yearly output summed over its people), rounded
+# down. Every island of sixteen had made 17.4 a head or more by then, so all find it in 2022.
+[[use]]
+name = "models"
+plural = true
+class = "judge"
+on = ["works", "farm", "pasture", "forestry", "quarry", "claypit", "ironmine", "coalmine"]
+from = 0.0
+reach = 1.0
+plant = {}
+run = { electricity = 0.0727, electricals = 0.0100 }
+minders = 0.0
+life = 1.0   # not read: a rented use has no plant to wear
+pace = 0.08
+cap = 1000.0
+found_after = 2022
+target = 2022
+discover = { electricals = 11.6 }
+discover_per_head = true
+switch = "models"
+# Refitted once (20 November 2026): at 1.0 the towns' target for judging in the year found was 0.195 on
+# the mean of islands 1 to 8 (0.181 to 0.203; found 2022 on all eight), so the unit was made
+# exp(ln(3000) * (0.195 - 0.20)) = 0.96 times as dear, to bring the mean to 0.20.
+scale = 0.96
+# Its generations (docs/designs/ladders.md; docs/rules/tasks.md, "Rungs"), read only under `tasks.rungs`:
+# each rung's idea, its ceiling and where the ceiling was read.
+rungs = [
+    { idea = "models", ceiling = 7.2, source = "Gundlach and others (2025): 3 times a year with hardware divided out, for 1.8 years: 3^1.8 = 7.2" },
+    { idea = "reasoning_models", ceiling = 30.0, source = "Gundlach and others (2025), 3 times a year for the 1.3 years to the end of 2025: 4.2 times rung 1" },
+]
+
+# ----------------------------------------------------------------------------------------------------
+# Machines that tend (docs/rules/tending.md), behind their own switch, `tasks.tending`, which is off
+# under the game's rules too (the page says why) and is turned on by hand: tending in the
+# works (feeding and minding a process, fitting, driving), the largest class of the works' hours, which
+# no machine took before them. Four uses, each found once the island has found its idea of the tree
+# (`idea`, a [[tech]] of data/content.toml, found by the tree's hazard on goods made) and the uses it
+# `needs`. Each starts from the easiest task (`from = 0`), so that the cheapest holds the class from the
+# bottom and each later one, when it is found, takes a little more than the one before had reached: the
+# robot took the line's tasks as the computer took the typewriter's. Each was sized from island 7's
+# prices of about the year it is found, on main's sweep to 2050 of 25 November 2026 (the year's island
+# means), as a unit cost a share of a month's wage when found, split between the return and wear on its
+# plant, its minders and its electricity; the sums are beside each.
+# ----------------------------------------------------------------------------------------------------
+
+# The moving line: the conveyor and the timed task. It may hold the easier 0.35 of tending and no more:
+# the line suits the work that can be cut small and brought to the hand; the fitting, the setting and the
+# minding of a process that will not wait stay with hands until the machines after it. Made of machinery
+# and electrical goods (six tenths and four tenths by value), run on electricity; it needs the electric
+# drive, which turns it.
+#
+# Sized from island 7 in 1915 (a wage of 10.39 a month, machinery 3.011, electrical goods 10.09,
+# electricity 3.421): when found a unit costs 0.25 of a month's wage (2.598), of which six tenths is the
+# return a works must see and the wear on its plant ((0.12 + 1/15) / 12 a month on 9.65 months' wages of
+# plant, 100.2: 19.97 machinery and 3.97 electrical goods), a tenth its minders (0.025 of a hand) and three
+# tenths electricity (0.228 a month). At that cost a hand is worth 4 units, so the line takes
+# ln(4) / ln(1000) = 0.20 of tending. Quality grows three per cent a year to a cap of 4 (reached some 47
+# years after the find): a line, once laid, is improved by small steps and then no more.
+[[use]]
+name = "moving_line"
+target = 1913
+class = "tend"
+on = ["works"]
+from = 0.0
+reach = 0.35
+plant = { machinery = 19.97, electricals = 3.97 }
+run = { electricity = 0.228 }
+minders = 0.025
+life = 15.0
+pace = 0.03
+cap = 4.0
+found_after = 1908
+discover = {}
+idea = "moving_line"
+needs = ["electric_drive"]
+switch = "tending"
+# Refitted once (25 November 2026): at 1.0 the towns' target in the year found was 0.166 on the mean of
+# islands 1 to 8 (0.135 to 0.209; found 1909 to 1936), so the unit was made exp(ln(1000) * (0.166 - 0.20))
+# = 0.79 times as dear, to bring the mean to 0.20.
+scale = 0.79
+# Its generations (docs/designs/ladders.md; docs/rules/tasks.md, "Rungs"), read only under `tasks.rungs`:
+# each rung's idea, its ceiling and where the ceiling was read.
+rungs = [
+    { idea = "moving_line", ceiling = 1.8, source = "the Model T's real price fell 2.6 times, 1915 to 1925 (Wikipedia, \"Ford Model T\"; Minneapolis Fed); the line's part a judgement" },
+    { idea = "lean_line", ceiling = 2.7, source = "MacDuffie and Pil (1995): 16.8 assembly hours a car in Japan's plants against 24.9 in America's in 1989, on 1.8" },
+]
+
+# The automatic machine: the transfer line and the machine tool set by a punched tape. It may hold 0.7 of
+# tending. Made of machinery and electrical goods (six tenths and four tenths), run on electricity.
+#
+# Sized from island 7 in 1958 (a wage of 21.87, machinery 3.861, electrical goods 10.87, electricity
+# 7.038): when found a unit costs 0.063 of a month's wage (1.380), so that it takes 0.40 of tending
+# (ln(15.85) / ln(1000)), a little more than the line has reached; seven tenths of it return and wear
+# ((0.12 + 1/12) / 12 a month on 2.61 months' wages of plant, 57.0: 8.86 machinery and 2.10 electrical
+# goods), a twentieth its minders (0.00316 of a hand) and a quarter electricity (0.0490 a month). Quality
+# grows four per cent a year to a cap of 10.
+[[use]]
+name = "automatic_machine"
+target = 1958
+class = "tend"
+on = ["works"]
+from = 0.0
+reach = 0.7
+plant = { machinery = 8.86, electricals = 2.10 }
+run = { electricity = 0.0490 }
+minders = 0.00316
+life = 12.0
+pace = 0.04
+cap = 10.0
+found_after = 1952
+discover = {}
+idea = "automatic_machine"
+switch = "tending"
+# Refitted once (25 November 2026): at 1.0 the towns' target in the year found was 0.437 on the mean of
+# islands 1 to 8 (0.397 to 0.463; found 1953 to 1973), so the unit was made exp(ln(1000) * (0.437 - 0.40))
+# = 1.30 times as dear, to bring the mean to 0.40.
+scale = 1.30
+# Its generations (docs/designs/ladders.md; docs/rules/tasks.md, "Rungs"), read only under `tasks.rungs`:
+# each rung's idea, its ceiling and where the ceiling was read.
+rungs = [
+    { idea = "automatic_machine", ceiling = 1.0, source = "set without a measure: docs/designs/ladders.md, the automatic machine, rung 1" },
+    { idea = "cnc", ceiling = 2.5, source = "reasoned: no measure found" },
+    { idea = "flexible_cell", ceiling = 5.0, source = "Darrow (1986), appendix C: unmanned shifts, FANUC's Fuji plant with 60 workers against 300" },
+]
+
+# The robot: the arm that welds, paints and lifts, worked by a computer. It may hold 0.9 of tending.
+# Computing is not a good of the island yet, so the robot is made of machinery and electrical goods (four
+# tenths and six tenths by value) and runs on electricity, and it needs office computing found, the
+# island's computers that work it.
+#
+# Sized from island 7 in 1982 (a wage of 41.19, machinery 5.835, electrical goods 19.27, electricity
+# 14.19): when found a unit costs 0.0224 of a month's wage (0.922), so that it takes 0.55 of tending
+# (ln(44.67) / ln(1000)); seven tenths of it return and wear ((0.12 + 1/12) / 12 a month on 0.92 months'
+# wages of plant, 38.1: 2.61 machinery and 1.186 electrical goods), a twentieth its minders (0.00112 of a
+# hand) and a quarter electricity (0.01624 a month). Quality grows five per cent a year to a cap of 30.
+[[use]]
+name = "robot"
+target = 1982
+class = "tend"
+on = ["works"]
+from = 0.0
+reach = 0.9
+plant = { machinery = 2.61, electricals = 1.186 }
+run = { electricity = 0.01624 }
+minders = 0.00112
+life = 12.0
+pace = 0.05
+cap = 30.0
+found_after = 1978
+discover = {}
+idea = "industrial_robot"
+needs = ["office_computing"]
+switch = "tending"
+# Under `tasks.tending_wide` (docs/rules/tending.md, "Where the hands go") the robot reaches the tending
+# of the land, the pits and the carts as well: the milking robot and the tractor that steers itself, the
+# shearer at the coal face, the depot's robots.
+wide = ["farm", "pasture", "forestry", "quarry", "claypit", "ironmine", "coalmine", "carting"]
+# Refitted once (25 November 2026): at 1.0 the towns' target in the year found was 0.611 on the mean of
+# islands 1 to 8 (0.561 to 0.698; found 1979 to 1994), so the unit was made exp(ln(1000) * (0.611 - 0.55))
+# = 1.52 times as dear, to bring the mean to 0.55.
+scale = 1.52
+# Its generations (docs/designs/ladders.md; docs/rules/tasks.md, "Rungs"), read only under `tasks.rungs`:
+# each rung's idea, its ceiling and where the ceiling was read.
+rungs = [
+    { idea = "industrial_robot", ceiling = 1.0, source = "assumed: the arm of 1990 is the arm of 1982" },
+    { idea = "cheaper_robot", ceiling = 4.0, source = "Graetz and Michaels (2018), pp. 753-768, from the IFR: robots' quality-adjusted prices, the cost a task about 3.8 times" },
+    { idea = "cobot", ceiling = 8.0, source = "reasoned: the step of two over rung 2 kept" },
+]
+
+# The line that runs itself: the works with its lights out, watched and mended by models and robots. It
+# may hold the whole of tending. Made of machinery and electrical goods (three tenths and seven tenths),
+# run on electricity; it needs models found.
+#
+# Sized from island 7 in 2033 (a wage of 182.8, machinery 23.15, electrical goods 77.26, electricity
+# 46.54): when found a unit costs 0.00174 of a month's wage (0.318), so that it takes 0.92 of tending
+# (ln(575) / ln(1000)), a little more than the robot reaches; seven tenths of it return and wear
+# ((0.12 + 1/8) / 12 a month on 0.060 months' wages of plant, 10.91: 0.1414 machinery and 0.0989
+# electrical goods), a fiftieth its minders (0.0000348 of a hand) and the rest electricity (0.00191 a
+# month). Quality grows eight per cent a year, as models' does, with a cap never in effect.
+[[use]]
+name = "lights_out_line"
+target = 2035
+class = "tend"
+on = ["works"]
+from = 0.0
+reach = 1.0
+plant = { machinery = 0.1414, electricals = 0.0989 }
+run = { electricity = 0.00191 }
+minders = 0.0000348
+life = 8.0
+pace = 0.08
+cap = 1000.0
+found_after = 2030
+discover = {}
+idea = "lights_out_line"
+needs = ["models"]
+switch = "tending"
+# Under `tasks.tending_wide`, as the robot: the field, the pit and the lorry that run themselves.
+wide = ["farm", "pasture", "forestry", "quarry", "claypit", "ironmine", "coalmine", "carting"]
+# Refitted once (25 November 2026): at 1.0 the towns' target in the year found was 0.967 on the mean of
+# islands 1 to 8 (0.924 to 0.999; found 2031 to 2044), pressed against the reach of the whole class, so
+# that this refit is rough, so the unit was made exp(ln(1000) * (0.967 - 0.92)) = 1.39 times as dear, to
+# bring the mean to 0.92.
+scale = 1.39
+# Its generations (docs/designs/ladders.md; docs/rules/tasks.md, "Rungs"), read only under `tasks.rungs`:
+# each rung's idea, its ceiling and where the ceiling was read.
+rungs = [
+    { idea = "lights_out_line", ceiling = 1.0, source = "no measured cost or output found: docs/designs/ladders.md, the line that runs itself, rung 1" },
+]
+
+# ----------------------------------------------------------------------------------------------------
+# The motor lorry (docs/rules/lorry.md), behind its own switch, `tasks.lorry`: the carters' hauling
+# (loading, carrying, the horses' work), the class that is seven tenths of the carting's hours. Each town's
+# carting means to hold a share of it and buys lorries for that share out of the carting it is paid, as a
+# land sector buys its machines; an hour of the carting's work then takes fewer hands and costs less, and
+# the freight by road falls where it is found (the cost graph's land squares, `lorry::road_mult`). It waits
+# on the motor vehicle (`idea`), an idea of the tree's stage 6, and is found at the year's turn after the
+# island has found it. Made of machinery and steel, six tenths and four tenths by value, as the tractor and
+# the combine are (no good stands for motor vehicles yet: docs/rules/lorry.md, "Why no motor works"), and
+# run on oil, which the island makes from coal.
+#
+# Sized, as the design's table of machines sizes it, to take a fifth of hauling when found: a unit costs
+# 1.04 of a month's wage, six tenths of it the return a works must see and the wear on its plant ((0.12 +
+# 1/10) / 12 a month on 34 months' wages of plant), 0.15 of a hand its driver and the rest oil. At the
+# island's prices of about 1925 (wage 10.5, machinery 3.0, steel 2.4, oil about 5): plant 357, 71.4
+# machinery and 59.5 steel; oil 2.8 a month, 0.56; minders 0.15. At that cost a hand is worth 0.96 units,
+# which takes ln(0.96 / 0.3) / ln(100 / 0.3) = 0.20 of hauling.
+# Quality grows nine per cent a year to a cap of 50, not the design's four to 6: a lorry of 1925 carried
+# three tons at twenty kilometres an hour and one of 1965 twenty at seventy, some twenty-three times the load
+# moved an hour by one driver in forty years, and the diesel engine of the 1930s took half the fuel a
+# ton-kilometre; together some thirty times a unit's work for its plant, fuel and driver (1.09^40 = 31).
+# RUN: at seven per cent to 30 the hands a load takes were halved 52 years after the find on the mean of
+# islands 1 to 8 (find 1923, half 1975), and at eight to 40, from the ton-kilometres alone, 46 years (44
+# to 49 on every island of sixteen), where the pass asks forty.
+# PROVISIONAL: sized by hand from prices read off main's sweep; not refitted.
+[[use]]
+name = "lorry"
+target = 1910
+class = "haul"
+on = ["carting"]
+from = 0.0
+reach = 1.0
+plant = { machinery = 71.4, steel = 59.5 }
+run = { oil = 0.56 }
+minders = 0.15
+life = 10.0
+pace = 0.09
+cap = 50.0
+found_after = 1905
+discover = {}
+idea = "motor_vehicle"
+switch = "lorry"
+scale = 1.0
+# Its generations (docs/designs/ladders.md; docs/rules/tasks.md, "Rungs"), read only under `tasks.rungs`:
+# each rung's idea, its ceiling and where the ceiling was read.
+rungs = [
+    { idea = "motor_vehicle", ceiling = 1.5, source = "4 to 5 tonnes at 12 mph (Daimler Truck; HC Deb 28 February 1928) over the unit's 60 tonne-km an hour" },
+    { idea = "pneumatic_tyre", ceiling = 2.5, source = "Road Traffic Act 1930 and Commercial Motor, 16 March 1934: 6 tonnes at the tyre's 25 km/h, over 60" },
+    { idea = "diesel_lorry", ceiling = 6.3, source = "Commercial Motor, 16 February 1934: AEC's eight-wheeler, 15.0 tonnes, at the vehicle's 25 km/h, over 60" },
+    { idea = "articulated_lorry", ceiling = 8.3, source = "Lyness (1992): 20 tonnes on a four-axle articulated lorry from 1964, at the vehicle's 25 km/h, over 60" },
+    { idea = "container", ceiling = 12.3, source = "Rybczynski (2006), reviewing Levinson (2006): loading 37 times cheaper; loading a third of carting's hauling, reasoned" },
+    { idea = "routed_lorry", ceiling = 19.0, source = "Commercial Motor, 1 February 2001: 29 tonnes at 44 t; DfT RFS0117, empty running; the container's saving carried on" },
+]
+
+# ----------------------------------------------------------------------------------------------------
+# The pit's own machines (docs/designs/pit-machines.md, "The new uses" and "For the build"), laid ONLY under
+# `tasks.rungs`: each waits on an idea of its own name that data/content.toml lays only under the switch
+# (`rungs = true`), so with the switch off neither use is laid, and nothing here is read. They carry no
+# `pace`, `cap`, `found_after` or `discover`, and stand behind no `switch`: `tasks.rungs`, through their
+# ideas, is their one switch. The minding sits outside `tasks.tending`: it is the pits' own.
+#
+# Sized against the game's cutter, the one machine of the pits the game had sized (plant 87.7 machinery and
+# 11.0 electrical goods, 1.10 electricity a month, minders 0.104, life 15, scale 1.0), and its physical twin
+# in matter, the chain cutter (1,067 kg, 26 kW at half the time, 9,734 MJ of electricity a month, two men,
+# 18 hands of haul), each by ratio, never absolutely (the game's unit of a cutter is not one machine):
+#   plant    the cutter's plant weighs 87.7 x 21.8 kg + 11.0 x 9.07 kg = 2,011.6 kg at docs/designs/units.md's
+#            units; the use's plant weighs that times its mass over 1,067 kg, in the goods its source gives
+#   run      the cutter's 1.10 electricity times the use's energy a month over 9,734 MJ; a run good other than
+#            electricity through units.md: electricity is what a station makes of 1.1 units of coal
+#   minders  0.104 times the use's crew over the cutter's two
+#   life     from the use's source (both outlive the cutter's 15 years, so the collieries' plant wears at
+#            their 20 under the switch: `tasks::land_life` wears a sector's plant at its longest life)
+#   scale    1.0 x (18 x 0.3) / (hands x lo), lo the lower knot of the use's class (0.3 haul, 1.0 tend):
+#            matter-labour's conversion carried over by ratio
+# Nothing here is refitted after a run.
+
+# The pit's haulage below ground: locomotives and belts in the roads, with bunkers, carrying the coal, men
+# and supplies from the face to the shaft. Its plant is not the face's, so it is a use of its own. It holds
+# from 0 to a third of haul: the haulage elsewhere below ground left to hands (13.4) and the surface's
+# carrying (11.5) of the colliery's haul as read (74.7), (13.4 + 11.5) / 74.7 = 0.33; estimated, because the
+# 1949 groups (HC Deb 5 March 1951) are split inside by estimate. On the collieries alone: no source opened
+# shows the machine in the iron mines, and the quarries' and clay pits' machines belong to the open pits.
+# Its first idea, 1912, is a bound (HC Deb 5 December 1912, c2488: engines below ground abroad by then).
+#
+# Its machine (the page's table "For the build"): a flameproof diesel locomotive of 15 tonnes (Hunslet's
+# "Brand", Wikipedia, "List of Hunslet narrow-gauge locomotive designs"), 100 hp, 75 kW (a 1940s film's
+# synopsis, unchecked); estimated, because no source opened gives them: its goods split as the tractor's,
+# its running a third of the time, its crew of one driver, its life of 20 years (as the hoist's), and its
+# ten hands of haul (the putters and pony-drivers of one main road, nothing read to count them).
+#   plant    2,011.6 kg x 15,000 / 1,067 = 28,280 kg, split as the tractor's plant is by mass (54.2 x 21.8 kg
+#            of machinery and 41.7 x 18.1 kg of steel: 0.610 machinery): 17,256 kg of machinery / 21.8 =
+#            791.6, and 11,023 kg of steel / 18.1 = 609.0
+#   run      75 kW x 0.33 x 208 h x 3.6 = 18,500 MJ of work a month: 1.10 x 18,500 / 9,734 = 2.091 of
+#            electricity's worth, which a station makes of 2.300 units of coal; into oil by the heat of a
+#            unit at the standard tonne of coal equivalent (29.3 GJ) and of oil equivalent (41.868 GJ): a unit
+#            of coal (29.0 kg) 849.7 MJ, a unit of oil (18.1 kg) 757.8 MJ, so 2.300 x 849.7 / 757.8 = 2.58
+#            oil a month. Estimated, because the page gives the work and not the fuel: the engine is taken to
+#            turn its oil into work as the station turns its coal into electricity
+#   minders  0.104 x 1 / 2 = 0.052
+#   life     20
+#   scale    1.0 x 5.4 / (10 x 0.3) = 1.8
+[[use]]
+name = "pit_haulage"
+target = 1912
+class = "haul"
+on = ["coalmine"]
+from = 0.0
+reach = 0.33
+plant = { machinery = 791.6, steel = 609.0 }
+run = { oil = 2.58 }
+minders = 0.052
+life = 20.0
+idea = "pit_haulage"
+scale = 1.8
+# Its generations (docs/designs/pit-machines.md), read only under `tasks.rungs`.
+rungs = [
+    { idea = "pit_haulage", ceiling = 1.0, source = "estimated, because no measure of haulage's cost below ground by generation was found: docs/designs/pit-machines.md, the pit's haulage" },
+]
+
+# The pit's minding: automatic winding, and the remote control and watching of the conveyors, pumps and
+# fans from one room, the machines that do the minding of the winders, haulage engines, conveyors, pumps and
+# fans. It holds from 0 to 0.55 of tend: the haulage engines' and conveyors' attendants (3.3), half the
+# minding below ground (3.0), the winding enginemen and banksmen (2.5) and half the washery's minding (2.5)
+# of the colliery's tend (20.3), (3.3 + 3.0 + 2.5 + 2.5) / 20.3 = 0.55; estimated, because every part rests
+# on the page's estimated splits. It needs the pit's haulage: what it controls from the surface is the
+# conveyor system (HC Deb 6 April 1976, c109W, its first year). On the collieries alone, as the haulage.
+#
+# Its machine (the page's table "For the build"): the controls of one shaft's automatic winding and its
+# conveyors; three hands of tend (about six winding enginemen a colliery, 2,661 at 438 collieries, HC Deb 5
+# December 1967 and HL Deb 24 February 1988: two shafts, one man a shift on each). Estimated, because no
+# source opened gives them: its mass (2 tonnes of electrical goods), its power (10 kW, all the time), its
+# crew (a control-room man shared by three such, 0.33) and its life (20 years).
+#   plant    2,011.6 kg x 2,000 / 1,067 = 3,770.6 kg of electrical goods / 9.07 = 415.7
+#   run      10 kW x 730 h x 3.6 = 26,300 MJ of electricity a month: 1.10 x 26,300 / 9,734 = 2.97
+#   minders  0.104 x 0.33 / 2 = 0.0172
+#   life     20
+#   scale    1.0 x 5.4 / (3 x 1.0) = 1.8
+[[use]]
+name = "pit_minding"
+target = 1976
+class = "tend"
+on = ["coalmine"]
+from = 0.0
+reach = 0.55
+plant = { electricals = 415.7 }
+run = { electricity = 2.97 }
+minders = 0.0172
+life = 20.0
+idea = "pit_minding"
+needs = ["pit_haulage"]
+scale = 1.8
+# Its generations (docs/designs/pit-machines.md), read only under `tasks.rungs`.
+rungs = [
+    { idea = "pit_minding", ceiling = 1.0, source = "estimated, because no measure was found: docs/designs/pit-machines.md, the pit's minding" },
+]

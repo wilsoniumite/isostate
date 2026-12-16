@@ -912,12 +912,22 @@ pub fn content(P: &Params, C: Content) -> Result<Content, String> {
     // the ideas of medicine only while the people are played (docs/rules/medicine.md)
     let cures = crate::ages::played(P);
     let read = |what: &str, path: &str| std::fs::read_to_string(path).map_err(|e| format!("{what}: {path}: {e}"));
-    let world = if P.tree.world.is_empty() { None } else { Some(read("tree.world", &P.tree.world)?) };
-    let laid = if P.tree.file.is_empty() {
-        lay_all(&C, DEFAULT_CONTENT_TOML, P.tree.stage, (cures, P.tree.causes, P.tasks.rungs), &P.tree.leave_out, world.as_deref())?
+    // Ship the same tables in the viewer, command-line game and replay.
+    // A named world supplies its own tables, as do earlier stages in the compiler.
+    let matter = P.tree.stage == GAME_STAGE && P.tree.file.is_empty() && P.tree.world.is_empty() && P.tree.leave_out.is_empty();
+    let external = if P.tree.world.is_empty() { None } else { Some(read("tree.world", &P.tree.world)?) };
+    let world = if matter { Some(include_str!("../../../data/matter/content.toml")) } else { external.as_deref() };
+    let mut laid = if P.tree.file.is_empty() {
+        lay_all(&C, DEFAULT_CONTENT_TOML, P.tree.stage, (cures, P.tree.causes, P.tasks.rungs), &P.tree.leave_out, world)?
     } else {
-        lay_all(&C, &read("tree", &P.tree.file)?, P.tree.stage, (cures, P.tree.causes, P.tasks.rungs), &P.tree.leave_out, world.as_deref())?
+        lay_all(&C, &read("tree", &P.tree.file)?, P.tree.stage, (cures, P.tree.causes, P.tasks.rungs), &P.tree.leave_out, world)?
     };
+    if matter {
+        if P.tasks.file.is_empty() {
+            laid.tasks = crate::tasks::table_from(&laid, include_str!("../../../data/matter/tasks.toml"))?;
+        }
+        crate::goods_groups::lay_matter(&mut laid)?;
+    }
     files(P, laid)
 }
 

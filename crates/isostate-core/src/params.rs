@@ -828,7 +828,7 @@ pub fn default_params() -> Params {
         // longrun (docs/rules/longrun.md, "The works' table"): room for three
         // centuries of works. A place is never given to a second works, so the
         // table only fills; the months run over the places taken, not the room.
-        F_max: 60_000,
+        F_max: 500_000,
         warmup_years: 10,
         // people
         growth_slope: 0.03,
@@ -894,7 +894,8 @@ pub fn default_params() -> Params {
         land_fixed_cost: 0.15,
         expect_rate: 0.3,
         // forests
-        forest_capacity: 16000.0,
+        // Forest stock in loads of 18.1 kg, as in the Matter timber card.
+        forest_capacity: 1_635_448.275862,
         forest_regrow: 0.12,
         clearing_timber: 3000.0,
         // tech
@@ -939,7 +940,7 @@ pub fn default_params() -> Params {
         prices: crate::prices::PriceParams::game(),
         // engel's lean (docs/rules/engel.md, "After 1900"): from 1901 a well-off household's
         // further shilling leans from shelter and clothing to comfort, complete in 1970
-        engel: crate::engel::EngelParams { lean: true, ..crate::engel::EngelParams::game() },
+        engel: crate::engel::EngelParams { lean: true, preview_meals: true, ..crate::engel::EngelParams::game() },
         machines: crate::machines::MachineParams::game(),
         harvest: crate::harvest::HarvestParams::game(),
         chronicle: crate::chronicle::ChronicleParams::game(),
@@ -951,16 +952,16 @@ pub fn default_params() -> Params {
         mines: crate::mines::MineParams::game(),
         canals: crate::canals::CanalParams::game(),
         land: crate::landform::LandParams::game(),
-        tree: crate::tree::TreeParams::game(),
+        tree: crate::tree::TreeParams { causes: true, ..crate::tree::TreeParams::game() },
         accounts: crate::accounts::AccountsParams::game(),
         gauges: crate::gauges::GaugesParams::game(),
         roads: crate::roads::RoadParams::default(),
         commons: crate::commons::CommonsParams::default(),
-        hands: crate::hands::HandsParams::game(),
+        hands: crate::hands::HandsParams { feasible_bids: true, ..crate::hands::HandsParams::game() },
         money: crate::money::MoneyParams::game(),
         longrun: crate::longrun::LongrunParams::game(),
         owners: crate::owners::OwnersParams::game(),
-        tasks: crate::tasks::TasksParams::game(),
+        tasks: crate::tasks::TasksParams { rungs: true, whole: true, ..crate::tasks::TasksParams::game() },
         woods: crate::woods::WoodsParams::game(),
         crossings: crate::crossings::CrossingParams::game(),
         ground: crate::ground::GroundParams::game(),
@@ -984,10 +985,10 @@ pub fn default_params() -> Params {
         courses: crate::courses::CourseParams::game(),
         abroad: crate::abroad::AbroadParams::default(),
         carriage: crate::carriage::CarriageParams::default(),
-        firms: crate::firms::FirmsParams::default(),
+        firms: crate::firms::FirmsParams { by_month: true },
         ways: crate::rail_course::WaysParams::game(),
         // ports (docs/rules/ports.md): off, and in the experimental rules
-        ports: crate::ports::PortParams::default(),
+        ports: crate::ports::PortParams { enabled: true, ..crate::ports::PortParams::default() },
         // joint (docs/rules/joint.md): off, and its game() is off
         joint: crate::joint::JointParams::game(),
         // wants (docs/rules/wants.md): off; judged in the matter world first
@@ -995,7 +996,7 @@ pub fn default_params() -> Params {
         // trade (docs/rules/trade.md): off, and its game() is off
         trade: crate::trade::TradeParams::game(),
         fuel: crate::fuel::FuelParams::game(),
-        agents: crate::agents::AgentParams::default(),
+        agents: crate::agents::AgentParams { trade: true, works: true },
         market_news: crate::market_news::MarketNewsParams::game(),
     }
 }

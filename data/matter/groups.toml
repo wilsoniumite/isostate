@@ -1,0 +1,161 @@
+[[goods_group]]
+name = "matter_elements"
+label = "Elements"
+section = "chemicals"
+members = ["m18", "m904", "m908", "m920"]
+
+[[goods_group]]
+name = "matter_oxides"
+label = "Oxides"
+section = "chemicals"
+members = ["m922", "m964", "m993", "m1058", "m1084", "m1262"]
+
+[[goods_group]]
+name = "matter_rubber_and_plastics"
+label = "Rubber and plastics"
+section = "chemicals"
+members = ["m1668", "m1669", "m1671", "m1673", "m1674"]
+
+[[goods_group]]
+name = "matter_salts_and_acids"
+label = "Salts and acids"
+section = "chemicals"
+members = ["m909", "m910", "m912", "m914", "m928", "m931", "m932", "m942", "m943", "m944", "m945", "m965", "m970", "m1165", "m1245", "calcium_carbonate"]
+
+[[goods_group]]
+name = "matter_livestock_and_food"
+label = "Livestock and food"
+section = "farm"
+members = ["m1691", "m1698", "m1699", "m1705"]
+
+[[goods_group]]
+name = "matter_rural_products"
+label = "Rural products"
+section = "farm"
+members = ["m1666", "m1696", "m1697", "m1700", "m1701", "m1702"]
+
+[[goods_group]]
+name = "matter_refined_fuels"
+label = "Refined fuels"
+section = "fuel_power"
+members = ["m352", "m712", "m721", "m879", "m880", "m884", "coke"]
+
+[[goods_group]]
+name = "matter_communications"
+label = "Communications"
+section = "made_goods"
+members = ["m2530", "m2535", "m2537", "m2539", "m2543", "m2544", "m2547", "m2549", "m2556", "m2557", "m2558", "m2562", "m2563", "m2564", "m2565", "m2608", "m2609"]
+
+[[goods_group]]
+name = "matter_components"
+label = "Components"
+section = "made_goods"
+members = ["m1677", "m1678", "m2486", "m2502", "m2550", "m2551", "m2552"]
+
+[[goods_group]]
+name = "matter_farm_machines"
+label = "Farm machines"
+section = "made_goods"
+members = ["m2527", "m2528", "m2585", "m2586", "m2587", "m2588", "m2589"]
+
+[[goods_group]]
+name = "matter_household_goods"
+label = "Household goods"
+section = "made_goods"
+members = ["m2404", "m2474", "m2498", "m2503", "m2575", "m2576", "m2577", "m2578", "m2579", "m2580", "m2581", "m2582", "m2583", "m2584", "hard_soap"]
+
+[[goods_group]]
+name = "matter_machine_tools"
+label = "Machine tools"
+section = "made_goods"
+members = ["m2529", "m2572", "m2573", "m2590", "m2591", "m2592", "m2593", "m2594", "m2596", "m2597", "m2610"]
+
+[[goods_group]]
+name = "matter_vehicles"
+label = "Vehicles"
+section = "made_goods"
+members = ["m2395", "m2504", "m2509", "m2515", "m2518", "m2519", "m2521", "m2522", "m2611", "m2612"]
+
+[[goods_group]]
+name = "matter_workshop_machines"
+label = "Workshop machines"
+section = "made_goods"
+members = ["m2410", "m2411", "m2412", "m2413", "m2414", "m2416", "m2417", "m2418", "m2419", "m2420", "m2421", "m2423", "m2424", "m2425"]
+
+[[goods_group]]
+name = "matter_alloys"
+label = "Alloys"
+section = "metals"
+members = ["m1627", "m1628", "m1629", "m1630", "m1631", "m1632", "m1634", "m1679"]
+
+[[goods_group]]
+name = "matter_broken_ores"
+label = "Broken ores"
+section = "metals"
+members = ["m463", "m472", "m487", "m511", "m532", "m553", "m589", "m601", "m622", "m679", "m688", "m742", "m748", "m763", "m771", "m778"]
+
+[[goods_group]]
+name = "matter_concentrates"
+label = "Concentrates"
+section = "metals"
+members = ["m981", "m1064", "m1081", "m1174", "m1567"]
+
+[[goods_group]]
+name = "matter_metalworking"
+label = "Metalworking"
+section = "metals"
+members = ["m1716", "m1717", "m1718", "m1726", "m2388", "m2390", "m2391", "m2392", "bar_iron", "firebrick"]
+
+[[goods_group]]
+name = "matter_ores_and_deposits"
+label = "Ores and deposits"
+section = "metals"
+members = ["m55", "m103", "m124", "m145", "m181", "m193", "m214", "m271", "m280", "m289", "m379", "m394", "m402", "m403", "m415"]
+
+[[goods_group]]
+name = "matter_refined_metals"
+label = "Refined metals"
+section = "metals"
+members = ["m974", "m975", "m988", "m1041", "m1046", "m1066", "m1093", "m1164", "m1168", "m1194", "m1214", "m1227", "m1233", "m1492", "m1510", "m1569", "m1612"]
+
+[[goods_group]]
+name = "matter_journeys_and_services"
+label = "Journeys and services"
+section = "services"
+members = ["m2437", "m2438", "m2439", "m2458", "m2615", "m2616", "m2617", "m2618", "m2619", "m2620", "m2621"]
+
+[[goods_group]]
+name = "matter_construction"
+label = "Construction"
+section = "stone_clay"
+members = ["m1877", "m1969", "m1970", "m1971", "m1972", "m1974", "m1978", "m1982", "m1990", "m2010", "m2050", "m2373", "m2386", "m2472"]
+
+[[goods_group]]
+name = "matter_glass_and_china"
+label = "Glass and china"
+section = "stone_clay"
+members = ["m1638", "m1639", "m1641", "m1643", "m1753", "m1754", "m1756", "m1757", "m2473"]
+
+[[goods_group]]
+name = "matter_masonry"
+label = "Masonry"
+section = "stone_clay"
+members = ["m1642", "m1653", "m1654", "m1655", "m1656", "m1657", "m1658", "m1734"]
+
+[[goods_group]]
+name = "matter_minerals"
+label = "Minerals"
+section = "stone_clay"
+members = ["m803", "m805", "m816", "m821", "m833", "m835", "m842", "m845", "m864", "m870", "m890", "m893", "m894", "m896", "m898", "crushed_limestone"]
+
+[[goods_group]]
+name = "matter_fabrics_and_dress"
+label = "Fabrics and dress"
+section = "textiles"
+members = ["m1706", "m1708", "m1709", "m1711", "m1712", "m1713", "m1714", "m1715"]
+
+[[goods_group]]
+name = "matter_fibres"
+label = "Fibres"
+section = "textiles"
+members = ["m1662", "m1663", "m1664", "m1665"]

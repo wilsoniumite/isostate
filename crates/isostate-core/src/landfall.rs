@@ -79,7 +79,7 @@ pub fn set_start(P: &mut Params, word: &str) -> Result<(), String> {
 /// The landfall start and the rules that come with it: births that answer to
 /// free land, hamlets, settlers from abroad, carriage that follows prices from
 /// 1750, pits at the size of their market, land that stays taken, no settlers
-/// to a hungry port and ideas by sea. The hands' rule is the game's on both
+/// to a hungry port. The hands' rule is the game's on both
 /// starts (docs/rules/landfall.md, "The trap").
 pub fn landfall(P: &mut Params) {
     P.start.landfall = true;
@@ -91,8 +91,7 @@ pub fn landfall(P: &mut Params) {
     // pits and quarries that work at the size of their market (docs/rules/mines.md,
     // "G. At the size of the market"); `--set mines.glut=false` puts it back
     P.mines.glut = true;
-    // ideas by sea (docs/rules/abroad.md): every port has abroad for a neighbour
-    P.abroad = crate::abroad::AbroadParams::game();
+    // The ships bring settlers. Knowledge travels between towns on this island.
 }
 
 /// The people the start shares among its towns.

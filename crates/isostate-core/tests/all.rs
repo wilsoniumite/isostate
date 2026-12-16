@@ -96,6 +96,7 @@ mod modes;
 mod money;
 mod names;
 mod new_good;
+mod one_game;
 mod outputs;
 mod owners;
 mod pace;
