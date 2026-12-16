@@ -15,7 +15,7 @@ written by hand, and how far apart the two are. The design is
 - `params.toml` lays `content.toml` over the tree (`tree.world`), reads
   `tasks.toml` for the tasks and sets the timber stock per square when
   the land is compiled.
-- `content.toml`: each good's weight (its mass over grain's) and base price;
+- `content.toml`: each good's weight (its mass over grain's), base price and opening stock,
   each compiled method's labour, inputs, heat and capital; each land sector's
   alpha and A. A comment above every card names matter's row, its hours a unit,
   the share of those hours resting on estimates or fallbacks, the rows folded
@@ -36,11 +36,30 @@ measured in the game at the end of 1750. The compile:
 
     cargo run --profile work -p isostate-matter --example compile -- --out data/worlds/matter
 
-`--only methods` or `--only land` writes one half over today's other;
-`--prices today` keeps today's base prices; `--gap` prints the gap table
-alone. The compile gives the same bytes every time and on any number of
-threads; the test `the_world_is_what_the_compile_writes_now` (run with
-`--ignored`) says when the world on disk is stale.
+`--only methods` or `--only land` writes one half over today's other.
+`--prices today` keeps today's base prices. `--prices usual` costs the
+goods at the size of a new works. `--hand FILE` reads a different set of
+choices. These comparisons keep the game's opening stocks unless given
+their own `--opening FILE`. `--gap FILE` saves the printed comparison.
+The compile gives the same bytes every time and on any number of threads.
+The test `the_world_is_what_the_compile_writes_now` (run with `--ignored`)
+says when the world on disk is stale.
+
+The full compile reads `crates/isostate-matter/data/opening.toml`. When
+the cards change, compile once with the game's stocks, measure sales
+on the gate's eight areas on each start and compile again. From the
+repository root, with the planets available, run
+
+    cargo run --profile work -p isostate-matter --example compile -- --opening game --out target/provisional
+    cargo run --profile work -p isostate-core --example opening_sales -- --world target/provisional --out crates/isostate-matter/data/opening.toml --csv target/observations.csv
+    cargo run --profile work -p isostate-matter --example compile -- --out data/worlds/matter
+
+Add `--warmup target/warmup.csv` to the middle command to check the first
+ten years with the new stocks. The table carries a fingerprint of both
+sets of content and tasks and the world's parameters. The compiler refuses
+a stale table. Comments, the two file paths and the stocks themselves can
+change without affecting it. Remeasure after a change to the game's opening
+rules or the planets too. The fingerprint cannot see those changes.
 
 ## How a card is written
 
@@ -72,6 +91,11 @@ threads; the test `the_world_is_what_the_compile_writes_now` (run with
   margin; a fixed point over all goods, and a good no method of 1750 makes
   priced by its first method. Since 16 December, the local value of timber
   includes the wait for the trees to grow (see “Standing wood” below).
+  Base prices use the scale of an established works at the initial skill.
+- **Opening stock** is the number of months the shops aim to keep, at
+  their sales per resident in the first month. The core doubles the
+  number on the card when it fills the shelves, so the compiler writes
+  half this quantity as `stock0`.
 
 Fourteen methods are kept as today's: services, the brewhouse and steam
 brewery, the emporium, oil from coal, offices and care homes (matter has no
