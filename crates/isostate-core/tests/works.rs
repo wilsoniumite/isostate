@@ -128,6 +128,175 @@ fn a_fixed_recipe_keeps_its_iron_as_the_smithy_grows_and_learns() {
 }
 
 #[test]
+fn build_extension_needs_every_part_funding_and_a_time_limit() {
+    let off = default_params();
+    assert!(!off.works.build_extension);
+    assert!(serde_json::to_value(&off).unwrap()["works"].get("build_extension").is_none());
+    assert!(rulebook::rulebook(&off).iter().any(|e| e.name == "works.build_extension" && e.value == false));
+    let mut P = sweep::set_field(&off, "works.build_extension", &serde_json::json!(true)).unwrap();
+    let mut C = default_content();
+    let (m, x, y) = (method(&C, "smithy"), C.gi("stone"), C.gi("iron"));
+    C.m_cap.row_mut(m).fill(0.0);
+    C.m_cap[(m, x)] = 2.0;
+    C.m_cap[(m, y)] = 1.0;
+    C.m_min_capacity[m] = 8.0;
+    let mut st = State {
+        f_town: vec![0],
+        f_method: vec![m],
+        f_order_K: vec![8.0],
+        f_order: Mat::zeros(1, C.G),
+        f_cash: vec![20.0],
+        ..State::default()
+    };
+    let mut price = Mat::zeros(1, C.G);
+    price[(0, x)] = 1.0;
+    price[(0, y)] = 3.0;
+    // Exactly half the materials paid for, enough cash to finish.
+    st.f_order[(0, x)] = 8.0;
+    st.f_order[(0, y)] = 4.0;
+    let stale = |st: &State, p: &Params, age| works::unbuilt_too_long(st, &C, p, 0, age, &price);
+    assert!(!stale(&st, &off, 6));
+    assert!(stale(&st, &off, 7));
+    assert!(stale(&st, &P, 7), "no minimum in force");
+    P.works.whole_plant = true;
+    assert!(!stale(&st, &P, 7));
+    assert!(!stale(&st, &P, 12));
+    assert!(stale(&st, &P, 13));
+    st.f_cash[0] -= 0.01;
+    assert!(stale(&st, &P, 7));
+    st.f_cash[0] = 100.0;
+    st.f_order[(0, x)] = 0.0;
+    st.f_order[(0, y)] = 4.01;
+    assert!(stale(&st, &P, 7), "all the stone cannot make up for missing iron");
+    // A second plant added to the order must be funded too. Only
+    // half of the first minimum must already be on site.
+    st.f_order_K[0] = 16.0;
+    st.f_order[(0, x)] = 24.0;
+    st.f_order[(0, y)] = 12.0;
+    st.f_cash[0] = 59.99;
+    assert!(stale(&st, &P, 7));
+    st.f_cash[0] = 60.0;
+    assert!(!stale(&st, &P, 7));
+    P.works.build_extension = false;
+    assert!(stale(&st, &P, 7));
+}
+
+#[test]
+fn order_queue_stays_in_its_market_and_buys_no_extra_parts_on_credit() {
+    let off = default_params();
+    assert!(!off.works.order_queue);
+    assert!(serde_json::to_value(&off).unwrap()["works"].get("order_queue").is_none());
+    assert!(rulebook::rulebook(&off).iter().any(|e| e.name == "works.order_queue" && e.value == false));
+    let mut P = sweep::set_field(&off, "works.order_queue", &serde_json::json!(true)).unwrap();
+    assert!(P.works.order_queue);
+    let mut C = default_content();
+    let (a, b) = (method(&C, "smithy"), method(&C, "charcoal_furnace"));
+    let (x, y) = (C.gi("stone"), C.gi("iron"));
+    C.m_min_capacity[a] = 4.0;
+    C.m_min_capacity[b] = 4.0;
+    let mut st = State {
+        price: Mat::zeros(2, C.G),
+        f_method: vec![a, a, a, a, b, a],
+        f_K: vec![0.0, 0.0, 0.0, 0.0, 0.0, 2.0],
+        f_order_K: vec![4.0; 6],
+        f_order: Mat::zeros(6, C.G),
+        f_cash: vec![7.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+        ..State::default()
+    };
+    st.price[(0, x)] = 2.0;
+    st.price[(0, y)] = 3.0;
+    for r in 0..6 {
+        st.f_order[(r, x)] = 3.0 + r as f64;
+        st.f_order[(r, y)] = 2.0;
+    }
+    let mut ask = Mat::zeros(6, C.G);
+    for r in 0..6 {
+        ask[(r, x)] = 3.0;
+        ask[(r, y)] = 2.0;
+    }
+    let mut line = ledger::Line::new(vec![0, 0, 0, 1, 0, 0], (0..6).collect(), ledger::Fold::ByTown, ask);
+    line.got = Mat::zeros(6, C.G);
+    for r in 0..6 {
+        line.got[(r, x)] = 1.0;
+    }
+    line.got[(2, x)] = 2.0;
+    line.got[(2, y)] = 2.0;
+    let before = line.got.clone();
+    works::order_queue(&st, &C, &P, &mut line);
+    assert_eq!(line.got, before, "whole_plant is off");
+    P.works.whole_plant = true;
+    C.m_min_capacity[a] = 0.0;
+    works::order_queue(&st, &C, &P, &mut line);
+    assert_eq!(line.got, before, "this method has no minimum");
+    C.m_min_capacity[a] = 4.0;
+    works::order_queue(&st, &C, &P, &mut line);
+    // Two already owed. The spare five buy half the newest site's
+    // allotment of two stone and two iron. No cash at the second site.
+    assert_eq!((line.got[(0, x)], line.got[(0, y)]), (2.0, 1.0));
+    assert_eq!((line.got[(2, x)], line.got[(2, y)]), (1.0, 1.0));
+    for r in [1, 3, 4, 5] {
+        assert_eq!(line.got.row(r), before.row(r));
+    }
+    for g in 0..C.G {
+        assert_eq!((0..6).map(|r| before[(r, g)]).sum::<f64>(), (0..6).map(|r| line.got[(r, g)]).sum::<f64>());
+    }
+    // At a site with a second plant on order too, transfer only
+    // what the first one still needs. Its iron is already on site.
+    C.m_cap[(a, x)] = 0.5;
+    st.f_order[(0, x)] = 4.0;
+    C.m_cap[(a, y)] = 0.5;
+    st.f_order_K[0] = 8.0;
+    st.f_cash[0] = 50.0;
+    line.got = before;
+    works::order_queue(&st, &C, &P, &mut line);
+    assert_eq!((line.got[(0, x)], line.got[(0, y)]), (2.0, 0.0));
+}
+
+#[test]
+fn order_queue_finishes_one_plant_in_four_months_without_taking_a_paid_delivery_back() {
+    let mut P = params::test_island();
+    P.works.whole_plant = true;
+    P.pace.enabled = false;
+    landfall::set_start(&mut P, "landfall").unwrap();
+    let C = tree::lay(&default_content(), r##"
+        [meta]
+        goods = [{ name = "braces", label = "Braces", weight = 1.0, price = 2.0, color = "#c8a060" }]
+        [[method]]
+        name = "charcoal_furnace"
+        capital = { braces = 1.0 }
+        min_capacity = 8.0
+    "##, 6).unwrap();
+    let (m, g) = (method(&C, "charcoal_furnace"), C.gi("braces"));
+    let (mut st, mut streams) = init_state(&P, &C);
+    let t = st.town_active.iter().position(|&a| a).unwrap();
+    let cell = st.town_node[t];
+    let [first, next] = ["First", "Next"].map(|name| firms::create_firm(
+        &mut st, &C, &P, &mut streams.firms, t, m, cell, 8.0, 0.0, state::Reason::default(), 1750, 1e5, Some(name.into()), None,
+    ).unwrap());
+    // Both sites have paid for some of the first delivery. The
+    // queue only changes sales from the following month on.
+    st.inv[(t, g)] = 4.0;
+    step_month(&mut st, &C, &P);
+    assert_eq!((st.f_order[(first, g)], st.f_order[(next, g)]), (6.0, 6.0));
+    // Both are equally close. The newest site has priority, then keeps
+    // it because its remaining bill is smaller.
+    let (preferred, waiting) = (next, first);
+    P.works.order_queue = true;
+    for due in [4.0, 2.0, 0.0] {
+        st.inv[(t, g)] = 2.0;
+        let cash = st.f_cash[preferred] - 2.0 * st.price[(t, g)];
+        let later = st.f_cash[waiting];
+        let lg = econ::month_ledger(&mut st, &C, &P);
+        assert_eq!((lg.asked[(t, g)], lg.sold[(t, g)]), (4.0, 2.0));
+        assert_eq!((st.f_order[(preferred, g)], st.f_order[(waiting, g)]), (due, 6.0));
+        assert!((st.f_cash[preferred] - cash).abs() < 1e-8);
+        assert_eq!(st.f_cash[waiting], later);
+    }
+    assert_eq!((st.f_K[preferred], st.f_K[waiting]), (8.0, 0.0));
+    assert_eq!((st.f_order_K[preferred], st.f_order_K[waiting]), (0.0, 8.0));
+}
+
+#[test]
 fn whole_plant_is_a_starting_rule_and_a_size_separate_from_running_costs() {
     let off = default_params();
     assert!(!off.works.whole_plant);

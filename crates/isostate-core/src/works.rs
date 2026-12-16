@@ -141,6 +141,14 @@ pub struct WorksParams {
     /// the start because it affects the works a town can inherit.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub whole_plant: bool,
+    /// Finish plants within one town and method's share of
+    /// deliveries for first plants. Only with whole_plant.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub order_queue: bool,
+    /// Give an unstarted, funded plant one further construction period
+    /// when at least half of every part for the first plant is on site.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub build_extension: bool,
 }
 
 impl crate::params::Rule for WorksParams {
@@ -173,6 +181,8 @@ impl Default for WorksParams {
             block_weight: 4.0,
             plant_parts: false,
             whole_plant: false,
+            order_queue: false,
+            build_extension: false,
         }
     }
 }
@@ -575,6 +585,99 @@ pub fn extend_sister(st: &mut State, C: &Content, P: &Params, parent: usize, dK:
 }
 
 // ---------------------------------------------------------------- A. building
+
+/// The ordinary unstarted-works limit, in years. For a method that
+/// cannot start in fractions, a second period is a bounded test of
+/// whether the site is being built despite reporting zero capacity.
+const BUILD_YEARS: i64 = 6;
+
+pub fn unbuilt_too_long(st: &State, C: &Content, P: &Params, f: usize, age: i64, prices: &Mat) -> bool {
+    if age <= BUILD_YEARS {
+        return false;
+    }
+    let m = st.f_method[f];
+    let min = minimum(C, P, m);
+    if age > 2 * BUILD_YEARS || !P.works.build_extension || min <= 0.0 {
+        return true;
+    }
+    let order = st.f_order_K[f];
+    let bill = C.m_cap.row(m);
+    let left = st.f_order.row(f);
+    // At least as much of each part bought as still needed. The
+    // whole outstanding order, including any extension, must be
+    // covered at the prices used by this review. No new credit.
+    let remaining = C.sum_goods(|g| prices[(st.f_town[f], g)] * left[g]);
+    !(first_ready(min / 2.0, order, bill, left) > 0.0 && st.f_cash[f] >= remaining)
+}
+
+/// Between the market's allotment and the sale, concentrate scarce
+/// parts on the plants nearest completion. Only the deliveries
+/// for unstarted sites of one town and method are in play. Nobody
+/// surrenders materials already paid for or buys beyond this month's
+/// request. A site must have cash for any additional deliveries.
+pub fn order_queue(st: &State, C: &Content, P: &Params, orders: &mut crate::ledger::Line) {
+    if !P.works.order_queue || !P.works.whole_plant {
+        return;
+    }
+    let mut groups = std::collections::BTreeMap::<_, Vec<usize>>::new();
+    for (r, &f) in orders.who.iter().enumerate() {
+        let m = st.f_method[f];
+        if C.m_min_capacity[m] > 0.0 && st.f_K[f] == 0.0 {
+            groups.entry((orders.town[r], m)).or_default().push(r);
+        }
+    }
+    let got = &mut orders.got;
+    for ((t, m), mut rows) in groups {
+        if rows.len() < 2 {
+            continue;
+        }
+        let price = st.price.row(t);
+        // Prefer a first plant the firm can pay for, then the least
+        // expensive to finish. Break ties in favour of the site with
+        // most time left before closure. An identical series of projects
+        // served oldest first gives each only its final year.
+        let for_first = |r: usize, g: usize| {
+            let f = orders.who[r];
+            let excess = (st.f_order_K[f] - C.m_min_capacity[m]).max(0.0);
+            (st.f_order[(f, g)] - excess * C.m_cap[(m, g)]).max(0.0)
+        };
+        let remaining = |r: usize| {
+            let f = orders.who[r];
+            let cost = C.sum_goods(|g| price[g] * for_first(r, g));
+            (cost > st.f_cash[f], cost, f)
+        };
+        rows.sort_by(|&a, &b| {
+            let (ua, ca, fa) = remaining(a);
+            let (ub, cb, fb) = remaining(b);
+            ua.cmp(&ub).then(ca.total_cmp(&cb)).then(fb.cmp(&fa))
+        });
+        for (i, &r) in rows.iter().enumerate().take(rows.len() - 1) {
+            let mut spare = st.f_cash[orders.who[r]] - C.sum_goods(|g| got[(r, g)] * price[g]);
+            // Defer the last in line first. Share a limited purse
+            // across the offered parts so column order gives no priority.
+            for &later in rows[i + 1..].iter().rev() {
+                if spare <= 0.0 {
+                    break;
+                }
+                let part = |got: &Mat, g| {
+                    let want = orders.ask[(r, g)].min(for_first(r, g));
+                    (want - got[(r, g)]).max(0.0).min(got[(later, g)])
+                };
+                let extra = C.sum_goods(|g| part(got, g) * price[g]);
+                if extra <= 0.0 {
+                    continue;
+                }
+                let share = (spare / extra).min(1.0);
+                for g in 0..C.G {
+                    let moved = part(got, g) * share;
+                    got[(later, g)] -= moved;
+                    got[(r, g)] += moved;
+                }
+                spare -= share * extra;
+            }
+        }
+    }
+}
 
 /// The first plant has to arrive in finite time. Ask for the usual
 /// monthly share of the original bill until it is in, capped by what

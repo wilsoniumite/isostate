@@ -15,7 +15,9 @@
 //! (`docs/rules/tree.md`) is served second. Its got is its ask times its
 //! market's fill for that trade, but for the works' inputs, which a works uses
 //! as its scarcest input allows (`econ::step_month`, "execute"), and which its
-//! own rule writes back.
+//! own rule writes back. The optional queue for the first plant at
+//! a new site can redistribute the works' allotment among unstarted
+//! sites in the same town and method before the sale is made.
 //!
 //! The order in which sums are added is part of the result, so it is written
 //! down here and nowhere else: what was asked and what was sold are both added
@@ -241,6 +243,11 @@ impl Ledger {
 
     pub fn line(&self, kind: Kind) -> Option<&Line> {
         self.lines[place(kind)].as_ref()
+    }
+
+    /// The order queue shares this month's allotment before sales are recorded.
+    pub(crate) fn works_orders_mut(&mut self) -> &mut Line {
+        self.lines[place((Buyer::WorksOrders, Trade::Plant))].as_mut().expect("works orders were asked")
     }
 
     pub fn got(&self, kind: Kind) -> Option<&Mat> {
