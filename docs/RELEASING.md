@@ -76,11 +76,14 @@ version.
 gh workflow run history-mac.yml --ref main
 ```
 
-It plays both starts twice under Rosetta on one Mac with the same
-executable. In the first pass, the run to 1900 and the two runs to
-2050 can play together. In the second, each has its own turn on a
-fresh thread. The second pass still runs after a failed comparison
-in the first. Either failure fails the job.
+The check runs one Intel executable on [two kinds of Mac](https://github.blog/changelog/2025-09-19-github-actions-macos-13-runner-image-is-closing-down/).
+One plays it on Intel and the other through Rosetta on Apple
+silicon. Both check the host architecture and the same SHA-256
+before starting. In the first pass, the run to 1900 and the two
+runs to 2050 can play together. In the second, each has its own
+turn on a fresh thread. The second pass still runs after a failed
+comparison in the first. Either failure fails the job. The other
+Mac finishes its checks independently.
 
 To repeat the check on another machine, set `ISOSTATE_GOLDEN_TRACE`
 to `1` for concurrent histories or `serial` for one at a time and run
