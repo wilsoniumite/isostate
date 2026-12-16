@@ -40,8 +40,8 @@ pub struct HandParams<'w> {
     pub sandbox: Option<Res<'w, crate::sandbox::Sandbox>>,
     /// edits done whose news has not come yet
     pub pending: Option<Res<'w, Pending>>,
-    /// what the simulation has said of things, among them the island, whose
-    /// group "By hand" is the tab's foot (`inspect`, the hand's ledger)
+    /// The island's answer supplies both the Hand ledger and the meals
+    /// in Markets, including in family games.
     pub told: Option<Res<'w, crate::inspector::Answers>>,
     /// what waits for the year's turn (`Live::standing`), whose edits head the tab
     pub live: Option<Res<'w, Live>>,
@@ -105,6 +105,7 @@ impl Pending {
 pub struct HandRow(pub usize);
 
 pub fn plugin(app: &mut App) {
+    app.add_systems(Update, ask_island.after(crate::game::pump).run_if(resource_exists::<Live>));
     app.init_resource::<Pending>().init_resource::<TakingBack>().add_systems(Update, hand_clicks).add_systems(
         Update,
         // (in the frame the answer comes, as the tray reads it, before a question about the
@@ -112,7 +113,6 @@ pub fn plugin(app: &mut App) {
         (
             order_out.before(crate::game::pump),
             catch_answers.after(crate::game::pump).before(crate::game::ask_site),
-            ask_island.after(crate::game::pump),
             (take_back, taken_back, waiting_changed).chain().after(crate::game::pump).before(crate::game::ask_site),
         )
             .run_if(resource_exists::<crate::sandbox::Sandbox>)
@@ -192,9 +192,8 @@ fn waiting_changed(live: Res<Live>, mut ui: ResMut<UiState>, mut seen: Local<Vec
     }
 }
 
-/// The foot's ledger is the island's group "By hand", asked of the simulation
-/// while the tab is open: when it opens, and again when a month, a year or an
-/// order's answer comes. The tab is drawn again when the answer changes.
+/// Ask once on opening the Hand ledger or the regional charts, then
+/// after each month, year or order. Both use the same island answer.
 #[allow(clippy::too_many_arguments)]
 fn ask_island(
     tl: Res<crate::Timeline>,
@@ -206,7 +205,8 @@ fn ask_island(
     mut seen: Local<Option<((u64, usize, u64), std::time::Instant)>>,
     mut drawn: Local<Option<Result<Told, String>>>,
 ) {
-    if ui.tab != Some(crate::ui::Tab::Hand) {
+    let region = ui.tab == Some(crate::ui::Tab::Markets) && ui.markets == crate::ui::MarketsShow::Island;
+    if ui.tab != Some(crate::ui::Tab::Hand) && !region {
         // asked afresh when the tab opens again
         *seen = None;
         return;

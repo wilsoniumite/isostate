@@ -83,6 +83,9 @@ pub struct Meals {
 
 #[derive(Default, Debug, Clone)]
 pub struct Reading {
+    /// People represented when these rations were eaten, before any
+    /// subsequent migration, population change or edit.
+    pub people: f64,
     pub opening: f64,
     pub ordered: f64,
     pub delivered: f64,
@@ -146,6 +149,7 @@ impl Meals {
         }
         for (t, &people) in pop.iter().enumerate() {
             let heads = people / BUDGETS.len() as f64;
+            month.people += people;
             let delivered = crate::wants::delivered_share(c, t, 0, share, fill);
             let mut eaten = 0.;
             for (i, stock) in self.pantry[t].iter_mut().enumerate() {
@@ -204,6 +208,7 @@ mod tests {
         let mut decay = vec![0.; c.G];
         decay[1] = 1.;
         let ratio = m.receive(&c, &[5.], &[[4.; 5]], &share, &fill, &decay);
+        assert_eq!(m.month.people, 5.);
         assert_eq!(m.month.delivered, 15.);
         assert!(ratio[0] <= 1.12 && m.month.prepared > 0.);
         assert!(m.month.lost > 0. && (2. * m.month.lost - m.month.closing).abs() < 1e-10);
@@ -213,6 +218,7 @@ mod tests {
         share[(0, 0)] = 0.;
         share[(0, c.S)] = 1.;
         m.receive(&c, &[0.], &[[0.; 5]], &share, &fill, &decay);
+        assert_eq!(m.month.people, 0.);
         assert_eq!(m.month.closing, old);
         assert_eq!(m.month.lost, 0.);
     }

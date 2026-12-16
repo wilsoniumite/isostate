@@ -595,6 +595,35 @@ fn cell(sim: &Sim, c: usize) -> Result<(String, Vec<Group>), String> {
 
 // ---------------------------------------------------------------- the island
 
+pub const FOOD_EATEN: &str = "Food eaten";
+
+/// The last completed month, one share of a monthly ration per person
+/// for each equally numerous group, ordered from smallest to largest budget.
+fn food_eaten(month: &crate::preview_meals::Reading, first_year: i64, played: usize) -> Option<Group> {
+    let last = played.checked_sub(1)?;
+    if month.people <= 0. {
+        return None;
+    }
+    let mut group = Group::new(FOOD_EATEN);
+    group.row("Month", format!("{} {}", MONTHS[last % 12], first_year + (last / 12) as i64));
+    let heads = month.people / month.eaten.len() as f64;
+    for (i, &rations) in month.eaten.iter().enumerate() {
+        group.row(format!("Budget {}", i + 1), fmt_pct(rations / heads, 1));
+    }
+    Some(group)
+}
+
+#[test]
+fn meals_use_the_population_at_the_table_and_the_month_just_finished() {
+    let mut m = crate::preview_meals::Reading { people: 50., eaten: [0., 4., 7.5, 10., 11.2], ..Default::default() };
+    assert!(food_eaten(&m, 1750, 0).is_none());
+    let rows = food_eaten(&m, 1750, 12).unwrap().rows;
+    assert_eq!(rows.iter().map(|(_, v)| v.as_str()).collect::<Vec<_>>(), ["December 1750", "0.0%", "40.0%", "75.0%", "100.0%", "112.0%"]);
+    assert_eq!(food_eaten(&m, 1750, 13).unwrap().rows[0].1, "January 1751");
+    m.people = 0.;
+    assert!(food_eaten(&m, 1750, 13).is_none());
+}
+
 fn island(sim: &Sim) -> (String, Vec<Group>) {
     let (st, P) = (&sim.st, &sim.params);
     let towns: Vec<usize> = (0..st.T_max.min(st.town_name.len())).filter(|&t| st.town_active[t]).collect();
@@ -608,6 +637,10 @@ fn island(sim: &Sim) -> (String, Vec<Group>) {
         g.row("gone overseas", whole(st.pp_emigrants));
     }
     groups.push(g);
+
+    if P.engel.preview_meals {
+        groups.extend(food_eaten(&st.engel.meals.month, sim.content.start_year, sim.t));
+    }
 
     let mut g = Group::new("Works");
     g.row("standing", whole((0..st.F_count).filter(|&f| st.f_alive[f]).count() as f64));
