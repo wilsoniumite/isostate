@@ -203,6 +203,16 @@ pub struct ShortMeal {
     pub eaten: f64,
 }
 
+/// Grain at a market that ran short. Loads for all buyers, including
+/// works and landlords. Imports reach the shops after this month's sale.
+#[derive(Debug, Clone)]
+pub struct GrainMarket {
+    pub town: usize,
+    pub stock: f64,
+    pub asked: f64,
+    pub arrived: f64,
+}
+
 #[derive(Default, Debug, Clone)]
 pub struct Reading {
     /// People represented when these rations were eaten, before any
@@ -217,10 +227,34 @@ pub struct Reading {
     /// People below the food line, counted before averaging across towns.
     pub hungry: f64,
     pub short: Vec<ShortMeal>,
+    pub grain: Vec<GrainMarket>,
     pub meat: Groups,
     pub milk: Groups,
     pub lost: f64,
     pub closing: f64,
+}
+
+impl Reading {
+    pub(crate) fn at_sale(&mut self, grain: usize, stock: &Mat, asked: &Mat) {
+        // The kitchens appear in town order. Keep one account per
+        // market even when every group there went short.
+        for meal in &self.short {
+            let t = meal.town;
+            if self.grain.last().is_some_and(|m| m.town == t) {
+                continue;
+            }
+            let (stock, asked) = (stock[(t, grain)], asked[(t, grain)]);
+            if asked > stock {
+                self.grain.push(GrainMarket { town: t, stock, asked, arrived: 0. });
+            }
+        }
+    }
+
+    pub(crate) fn after_trade(&mut self, grain: usize, imports: &Mat) {
+        for market in &mut self.grain {
+            market.arrived = imports[(market.town, grain)];
+        }
+    }
 }
 
 /// Provisional monthly appetite per person. A load of beer requires

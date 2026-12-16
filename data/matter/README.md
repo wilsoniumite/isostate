@@ -79,6 +79,9 @@ game's usual rules. Take back restores the state before the last edit.
   The grain has to reach that household. Bought beer stays beer.
   The food bill takes over that part of the drink bill at the sale price.
   The town's smallest meal shows how much came from brewing.
+  When grain also ran short in the town, compare the loads for sale
+  with the orders of all buyers. The last line shows imports after
+  the sale. Grain arriving then can feed people next month.
 * Both starts limit mining to the merchants' orders. A service can
   be sold the month after it is made. The merchant cannot keep the
   unsold part for another month or aim at two months in reserve.

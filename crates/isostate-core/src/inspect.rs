@@ -630,6 +630,11 @@ fn short_meal(month: &crate::preview_meals::Reading, town: usize, first_year: i6
     if meal.from_brewing > 0. {
         g.row("of that, from brewing", format!("{} of a ration", fmt_pct(meal.from_brewing, 1)));
     }
+    if let Some(market) = month.grain.iter().find(|m| m.town == town) {
+        g.row("grain for sale", format!("{} loads", whole(market.stock)));
+        g.row("all buyers ordered", format!("{} loads", whole(market.asked)));
+        g.row("imports after the sale", format!("{} loads", whole(market.arrived)));
+    }
     Some(g)
 }
 
@@ -699,6 +704,21 @@ fn the_largest_shortage_and_the_smallest_meal_are_local() {
     m.short[2].from_brewing = 0.15;
     let card = short_meal(&m, 1, 1750, 12).unwrap();
     assert_eq!(card.rows.last().unwrap(), &("of that, from brewing".into(), "15.0% of a ration".into()));
+    let mut stock = crate::mat::Mat::zeros(2, 2);
+    stock[(0, 1)] = 100.;
+    stock[(1, 1)] = 12.;
+    let mut asked = crate::mat::Mat::zeros(2, 2);
+    asked[(0, 1)] = 80.;
+    asked[(1, 1)] = 75.;
+    m.at_sale(1, &stock, &asked);
+    stock[(1, 1)] = 0.;
+    let mut imports = crate::mat::Mat::zeros(2, 2);
+    imports[(1, 1)] = 42.;
+    m.after_trade(1, &imports);
+    assert_eq!(m.grain.len(), 1);
+    let card = short_meal(&m, 1, 1750, 12).unwrap();
+    assert_eq!(card.rows.iter().skip(7).map(|(_, v)| v.as_str()).collect::<Vec<_>>(), ["12 loads", "75 loads", "42 loads"]);
+    assert_eq!(short_meal(&m, 0, 1750, 12).unwrap().rows.len(), 6);
 }
 
 #[test]

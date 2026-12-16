@@ -1648,6 +1648,16 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         let (rations, bills) = st.engel.meals.receive(C, &P.people, &st.pop, &meal_orders, fill, &decay, Some((&share, &st.price)));
         (Some(rations), bills)
     };
+    // Keep the market's position when the kitchens actually bought.
+    // Trade below brings supplies for the following month.
+    let short_grain = if rations.is_some() && !st.engel.meals.month.short.is_empty() {
+        C.good_index.get("grain").copied()
+    } else {
+        None
+    };
+    if let Some(g) = short_grain {
+        st.engel.meals.month.at_sale(g, &st.inv, &ledger.asked);
+    }
     // The warmth bill needs the sale prices, before they move.
     if crate::wants::watched(P) {
         crate::wants::note_warmth(st, C, &q_hh, &share, fill);
@@ -2023,6 +2033,9 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         merchants_month(st, C, &m);
     }
 
+    if let Some(g) = short_grain {
+        st.engel.meals.month.after_trade(g, &imports);
+    }
     // accounts: the month's goods and payments go into the books before prices
     // move. Everything handed over is a local of this function, and what was
     // bought, got and sold they read from the ledger; nothing comes back.
