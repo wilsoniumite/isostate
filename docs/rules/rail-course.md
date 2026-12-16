@@ -1,6 +1,6 @@
 # The railway's course: laid by the simulation and kept (`ways.rail_course`, on in the game)
 
-**10 December 2026, roads stage 5b; priced the same day; its points levelled within the bank on 11 December; a least radius, asleep, the same day ("The least radius").** Born asleep; **on under the game's rules since roads stage 5c (11 December 2026)**, when the viewer began to draw the line it lays, and off on the tests' island. Nothing in the economy reads what it lays. The code is `crates/isostate-core/src/rail_course.rs`; its test is `tests/rail_course.rs`.
+**10 December 2026, roads stage 5b; priced the same day; its points levelled within the bank on 11 December; a least radius, asleep, the same day, and on in the game since 16 December 2026 ("The least radius", "The least radius made the game's").** Born asleep; **on under the game's rules since roads stage 5c (11 December 2026)**, when the viewer began to draw the line it lays, and off on the tests' island. Nothing in the economy reads what it lays. The code is `crates/isostate-core/src/rail_course.rs`; its test is `tests/rail_course.rs`.
 
 ## Why
 
@@ -31,7 +31,7 @@ Laid on the same box as a road's (`finder::LandBox`), with the roads' reading of
 | a town's built square | 6 against open ground's 2 | the road card's `TOWN` |
 | standing water | refused | |
 | formations ridden | the railways' alone | |
-| least radius | 264 m in every year, where `ways.rail_radius` is on (asleep) | the median of three standard-gauge main lines on a bank: "The least radius" below |
+| least radius | 264 m in every year, where `ways.rail_radius` is on (on in the game since 16 December 2026) | the median of three standard-gauge main lines on a bank: "The least radius" below |
 | working a grade | where `ways.rail_bank_price` is on (asleep): a link held steeper than 1 in 100 pays E = 0.0693 km of its traffic's running for each metre it would climb beyond 1 in 100 at its grade (`E_KM`), once a link; each metre a gap climbs or falls beyond the free grade of 1 in 333 pays F = 0.0386 km (`F_KM`, `FREE`); a km of running is worth `working`, hand-months | Webb's banking engines (§204-208) and Wellington's (1887, ch. IX, XIII, XVI): "Working a grade" below |
 | the cover beyond the era's deepest shaft (interim) | where `ways.rail_bank_price` is on (asleep): a metre of tunnel under more cover than the deepest shaft of its year (`SHAFT`, 91 m before 1778 to 2,000 m from 1961) pays interest at the railway's hurdle on the years its face takes to reach it (`PACE`, 464 m a year by hand to 9,180 by boring machine); a tunnel's two ends 228 hand-months each (`END_HM`). Matter's card of structures (M1, docs/designs/matter-core.md) replaces it | the Pribram and Dolcoath shafts, the Mont Cenis, Gotthard, Simplon and Channel tunnels, Simms's Saltwood: "Working a grade" below |
 | curvature | read, measured and never charged: C = 0.00191 km of running a degree (`C_KM`) | Wellington, ch. VIII: "Working a grade" below |
@@ -89,7 +89,7 @@ Planet 6, settled, as `ISOSTATE_RAIL_CHECK=list` counts the drawn line (a cell 2
 | worked as inclines or banks, km (the viewer's own up to 1 in 0.5; the simulation's 1 in 45 to 1 in 37.7 for 3 km, many underground) | 238 | 267 | 412 | 390 |
 | the steepest track drawn where it can be seen | 1 in 4.4 | see below | 1 in 0.5 | see below |
 
-## The least radius (`ways.rail_radius`, asleep)
+## The least radius (`ways.rail_radius`, on in the game since 16 December 2026)
 
 **11 December 2026.** A train cannot turn tighter than its line's least radius. With the switch on, the railway's card carries that radius (`finder::Card::radius`, `rail_course::RADIUS_M`), and the builder's search refuses any step that turns from the step a level came by more sharply than a curve of the radius turns between the two steps' middles: a turn of θ radians over a step of length l₁ followed by one of l₂ is allowed where θ ≤ (l₁/2 + l₂/2) / r. The step straight back is the sharpest turn there is, so the old rule against it ("No level is carried straight back", docs/rules/courses.md) sits inside this one. A road's card has no radius and keeps the old rule, to the bit.
 
@@ -125,7 +125,7 @@ The coils go: 99.7 to 99.8 per cent of their length on both starts. What is left
 
 It is asleep because the line gets dearer where the coils go. The coils lost height for nothing but their length; without them, the straight line, in a tunnel or on a viaduct where the ground asks, is often the cheapest course that keeps the radius. Some six links in a hundred more are laid straight, and the km on viaducts rise by an eighth to a sixth: more than the tenth and the one in a hundred set beforehand as the bound of a cure that buries the line. Carrying the heading in the search's state took only 7 of planet 6's 62 extra straight links back, so the cause is the radius, not the search. The tunnels and viaducts are the cells' route's, which a price for working a grade and a route priced by the same card are to mend; the radius is to go on with them.
 
-## The corridor under the least radius (with `ways.rail_radius`, asleep)
+## The corridor under the least radius (with `ways.rail_radius`)
 
 **11 December 2026.** Under the radius some six links in a hundred more were laid straight than on main. The first thought was that a curve of 264 m round a spur does not fit 250 m either side of the straight line. So, with the radius only, a link the search lays straight or does not find is sought once more with its corridor widened beside the straight line to 2.9 squares, 362 m either side (`rail_course::WIDER`, `finder::Card::flank`), and the first way found under the straight line's bill is kept. Two things bound the width. A ring of the radius is some 750 m across, so a corridor of 375 m or more either side lets the course coil again. And the corridor is the distance to the straight line, so it reaches as far behind each point as beside the line: the widening is beside the line alone, between the two points, and behind them the corridor stays 250 m. A first try that widened the whole corridor to 375 m and then 500 m brought rings back round the points, with knots of grade and need among them. Roads have no corridor and no radius, and their log is the same byte for byte (planet 6, both starts, to 2050).
 
@@ -143,6 +143,33 @@ It measured as follows: the gate's eight areas from both starts to 2050, six fam
 The railway's search to 2050 took 23 s settled and 12 s from landfall, where main's took 40 s and 45 s and the radius alone's 8 s each.
 
 So the wider corridor takes back only a quarter to a third of the extra straight links, and the switch stays off: the bound set beforehand was one link in a hundred. For most of those links the corridor was never too narrow: within 362 m of the straight line, and within 500 m in the first try, no course that keeps the radius costs less than the straight line in a tunnel or on a viaduct. Main's cheaper courses there were the knots, which lost height for nothing but their length. The rest is for a price of working a grade and a route priced by the card. The few coils that come back are mostly spirals, which climb one way within their grade and pass over themselves, as the Gotthard's do; tests/rail_course.rs allows a coil only as such a spiral.
+
+## The least radius made the game's
+
+**16 December 2026.** `ways.rail_radius` is on under the game's rules (`WaysParams::game()`), on Stella's yes of that day, and Curves has left the experimental rules. It slept for the bound set before it was first measured: at most one link in a hundred more laid straight or not found than main. That bound read the radius against main's own courses, and on those links main's cheaper course was the knot, which lost height for nothing but its length and which no train could take. A link the radius lays straight is one where no curve of 264 m within the corridor costs less than the straight line in a tunnel or on a viaduct; the links not found do not rise. Nothing in the economy reads the course, so what the radius costs is in the line drawn, and the knots were the worse line. The pieces that were to come with it, working a grade and the route by the card, sleep for faults of their own ("What the bank's price measured", "What the route measured"), and the radius no longer waits on them.
+
+The bars, set before this measure: no knot left; no more links not found than main; no fact of the economy moved; the course's search no slower. Measured on the gate's eight areas as chosen on 15 December 2026, both starts, played to 2050 under the game's rules with six families, round the water on, one program with the radius off and on (`examples/rail_curves.rs`, sixteen runs at a time beside a landing). The measure is the one of `tests/rail_course.rs`, read on the formation as graded (`RailBook::made`, unrounded), so its counts of main's turns and coils are not those of "What the least radius measured", which read the rounded log on the planets of 11 December. Sums over the eight areas, off → on:
+
+| | settled 1900 | settled 2050 | landfall 1900 | landfall 2050 |
+|---|---|---|---|---|
+| km of line | 13,555 → 11,775 | 19,768 → 17,038 | 12,775 → 11,039 | 19,929 → 16,923 |
+| km coiling | 1,393.7 → 21.2 | 2,300.8 → 25.4 | 1,650.2 → 20.1 | 3,290.1 → 24.4 |
+| of it neither one way nor passing over itself 5 m apart, km | 310.6 → 0 | 507.3 → 0 | 296.1 → 12.1 | 622.0 → 12.1 |
+| turns sharper than 90 degrees | 8,334 → 2 | 12,799 → 3 | 8,024 → 5 | 13,740 → 7 |
+| corners tighter than 264 m | 10,273 → 2 | 15,806 → 2 | 10,066 → 0 | 17,059 → 1 |
+| links laid straight or not found, in 100 | 23.7 → 26.8 | 23.8 → 27.5 | 25.3 → 28.5 | 24.7 → 28.3 |
+| links not found | 23 → 23 | 31 → 31 | 19 → 18 | 29 → 27 |
+| km in tunnel | 1,390 → 1,509 | 2,483 → 2,669 | 1,346 → 1,470 | 2,253 → 2,455 |
+| km on viaducts | 119.5 → 145.2 | 172.1 → 210.0 | 167.1 → 194.7 | 415.6 → 490.3 |
+
+- **The knots go.** Without the radius a coil that falls one way is no spiral: its corners are tighter than any train takes (main's tightest are 27 to 30 m), so all of main's coiling is knots. 98.9 and 99.3 per cent of it goes by 2050. What is left is spirals (14 settled, 6 from landfall), which keep the radius, climb one way and pass over themselves, as the Gotthard's do, and four knots from landfall, 12.1 km in all, which the wider corridor's flank brings back round a point (as on 11 December, "The corridor under the least radius").
+- **Two corners of 207 m** stand on planet 11's settled run from 1900, under the radius by a fifth; not traced.
+- **The line is shorter by 14 to 15 per cent:** that much of main's length was the knots' doubling back.
+- **Straight links rise by 3.1 to 3.8 in 100** (6.6 to 7.4 on the planets of 11 December, which were upland), with the tunnel and viaduct km together 1.08 to 1.10 times main's. Links not found do not rise.
+- **The search is a third of main's:** the course's search to 2050, summed over the eight areas, 45.3 s → 14.6 s settled and 47.9 s → 14.9 s from landfall (`RailBook::secs`); the runs' processor time 715 s → 684 s and 849 s → 816 s.
+- **The economy does not move.** The gate's sweeps on both starts find no fact moved, and of the game's golden hashes only each start's `run.bin`, which carries the rail log, moved.
+
+The tests: `tests/rail_course.rs` plays planet 3 to 1850 under `default_params()`, so its first test now lays the radius's course; the test of the bank's price plays its case with the radius off, as that rule landed, since under the radius one link's bill parts from its search's sum by 0.12 per cent (link 39058), a fault for the bank's price to trace before it is switched on.
 
 ## Working a grade (`ways.rail_bank_price`, asleep)
 
@@ -378,7 +405,7 @@ What it says:
 
 ## What worries me
 
-- **The course coils in the game** (seen when it was first drawn, stage 5c). The builder's search carried a level with each square but no heading, so where losing height is cheaper than a bank or a tunnel it doubles back and forth over the same squares of 125 m, falling at the bank's grade on each pass: a knot some 60 m across that no train could take. Played to 1900, settled, 167 of planet 6's 744 links coiled, 250 of its 2,247 km (the most 369 m of height in one coil), on planet 22 220 of 2,477 km and on planet 21 58 of 767; over the eight areas, 1,579 km of 21,496 by 2050. The least radius ("The least radius") cures it: 99.7 per cent of the coils go. It sleeps because the line it leaves is dearer in viaducts and straight links than was allowed beforehand, and that is to be judged again once a grade is priced and the route is priced by the card. Until then the viewer draws the knots as laid. Round the water (on in the game since 15 December 2026, "Round the water") takes away the coils that a lake in the box allowed, which lose height beyond the grade's climb over the straight line; the knots that stay within it are the radius's to cure.
+- **The course coiled in the game** (seen when it was first drawn, stage 5c). The builder's search carried a level with each square but no heading, so where losing height is cheaper than a bank or a tunnel it doubles back and forth over the same squares of 125 m, falling at the bank's grade on each pass: a knot some 60 m across that no train could take. Played to 1900, settled, 167 of planet 6's 744 links coiled, 250 of its 2,247 km (the most 369 m of height in one coil), on planet 22 220 of 2,477 km and on planet 21 58 of 767; over the eight areas, 1,579 km of 21,496 by 2050. The least radius ("The least radius") cures it: 99.7 per cent of the coils go. It slept from 11 to 16 December because the line it leaves is dearer in viaducts and straight links than was allowed beforehand; it is on in the game since 16 December 2026 ("The least radius made the game's"), and the viewer no longer draws knots. Round the water (on in the game since 15 December 2026, "Round the water") takes away the coils that a lake in the box allowed, which lose height beyond the grade's climb over the straight line; the knots that stayed within it were the radius's to cure.
 - The price list is thin: six tunnels and four viaducts, built from 1835 to 1875, each turned into hand-months at one ordinary hand's wage of its year, three of them at a wage read for a nearby year or another trade. One price serves every rock and every year to 2050, and the rock drill and the steam shovel are not in it.
 - The haul of spoil is not priced (see "The price list"). Pricing it moves the earth's price for the roads too, so it is a planned move of its own.
 - The tunnels are still kilometres deep and long, though half as many with the points within the bank. The cells' route makes them; the route priced by the same card is the next step.
@@ -393,9 +420,9 @@ What it says:
 | setting | off | the game | what it does |
 |---|---|---|---|
 | `ways.rail_course` | false | true | the railway's course laid and kept, its quantities and the rail log |
-| `ways.rail_radius` | false | false | the course turns no tighter than its least radius, 264 m (`RADIUS_M`), so it no longer coils; only the rail log moves |
+| `ways.rail_radius` | false | true | the course turns no tighter than its least radius, 264 m (`RADIUS_M`), so it no longer coils; only the rail log moves |
 | `ways.rail_bank_price` | false | false | working a grade priced (the ruling grade once a link, rise and fall gap by gap), the interim cover term and a tunnel's two ends, and the points levelled by the builder's sum; only the rail log moves |
 | `ways.rail_route` | false | false | the promoters' route reads the course's card: each link priced by grading the straight piece between its two cells' points, a river at `BRIDGE_HM` a metre, standing water refused, in place of the cells' prices ("The route"); every fact moves from the first railway |
 | `ways.rail_round_water` | false | true | standing water the railway refuses (and a point's own square in it) no longer frees the course's levels from the grade's climb to the far point, so it does not coil in a box with a lake, and a link whose straight line crosses the lake is sought at the grade the land on either side needs ("Round the water"); only the rail log moves |
 
-The least radius is one of the experimental rules (docs/designs/experimental.md) since 11 December 2026: a game begun with Rules: Experimental plays it, under the name Curves, and the game's rules do not.
+The least radius was one of the experimental rules (docs/designs/experimental.md) from 11 December 2026, under the name Curves, until it became the game's on 16 December 2026.

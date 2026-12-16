@@ -26,7 +26,6 @@ its own piece landed with.
 | `tasks.rungs` | Rungs | each machine for tasks gets better in a town only as that town learns its generations, the rungs of its ladder read from history (`data/tasks.toml`, docs/designs/ladders.md), in place of a yearly pace up to a cap. Added 15 December 2026: see "Rungs joins" below | [../rules/tasks.md](../rules/tasks.md), "Rungs" |
 | `state.book = "history"` | Acts | history's book of acts: schools, pensions, the roads on the rates and the universities in the years they came, England's on the settled island and New Zealand's at landfall | [../rules/state.md](../rules/state.md), "History's book" |
 | `firms.by_month` | Reviews | each firm reviewed in its own month, each town's entry in its own month | [../rules/works.md](../rules/works.md), part K |
-| `ways.rail_radius` | Curves | the railway's course turns no tighter than 264 m, the least radius of the main lines on a bank its engines could take, so the knots in mountain lines are gone. Not the game's yet: the line it leaves is dearer than the bound set before it was measured, with 1.12 to 1.16 times the km on viaducts against 1.10 (the settled island by 2050, landfall from 1850), and 5.8 to 7.4 more links in a hundred laid straight or not found against 1. Added 11 December 2026 | [../rules/rail-course.md](../rules/rail-course.md), "The least radius" |
 | `ports.enabled` | Ports | every shore a landing unless a town's harbour trust has built a quay, a dock or a terminal there where its trade pays, each berth charging a ton by its kind and year from sourced rows. Added 15 December 2026 | [../rules/ports.md](../rules/ports.md) |
 | `tasks.whole` | Whole tasks | as hauling machines take a part of a place's hauling, the tending and judging that served it go with them (form A, `share × (1 − theta × H)`), each hand freed charged to the hauling machines; only the collieries have a `theta` (tend 0.81, judge 0.51, read from Britain's pits). Added 15 December 2026: see "Whole tasks joins" below | [../rules/tasks.md](../rules/tasks.md), "Whole tasks" |
 
@@ -59,6 +58,15 @@ A game begun under the experimental rules before this stood on the lowland,
 and is played again there; one begun under the game's rules stood on the
 planet without it, and is played again on that one (`save::Save::on_lowland`;
 saves since this day say `"lowland"` themselves).
+
+## Curves leaves the set, 16 December 2026
+
+The railway's least radius (`ways.rail_radius`) was switched on in the game's
+rules (`WaysParams::game()`, [../rules/rail-course.md](../rules/rail-course.md),
+"The least radius made the game's"), on Stella's yes of that day. Its line
+was taken out of the set in the same commit. Nothing in the economy reads the
+course it lays, so a game under either rules plays as it did; only the line
+drawn moves. "Curves joins" below stays as it was measured.
 
 ## Considered and left out
 

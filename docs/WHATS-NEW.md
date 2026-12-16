@@ -12,6 +12,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **Whole tasks.** Under experimental rules, machines at coal pits take whole tasks. As they take the hauling, the minding and overseeing it needed go too. A pit needs fewer hands for its coal.
 
+**Curves.** Railways turn no tighter than a train can, 264 m at the least. Lines that lost height by doubling back in knots on a hillside now curve round the hill or go through it. The railways have stopped knitting.
+
 ## 0.5.0
 
 **Lowland.** The land has coastal plains, deltas and valleys filled by their rivers. High ranges are fewer and lower, with less snow. Experimental rules no longer change the planet.
