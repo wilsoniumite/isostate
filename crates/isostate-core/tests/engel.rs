@@ -21,19 +21,22 @@ fn curve(strength: f64) -> EngelParams {
 }
 
 #[test]
-fn preview_meals_open_after_warmup_and_account_for_the_food_brought_home() {
-    let mut off = isostate_core::params::test_island();
-    off.end_year = Some(1750);
+fn the_five_budgets_buy_during_warmup_and_account_for_the_food_brought_home() {
+    let mut on = isostate_core::params::test_island();
+    on.end_year = Some(1750);
+    assert!(on.engel.preview_meals);
+    let off = isostate_core::sweep::set_field(&on, "engel.preview_meals", &serde_json::json!(false)).unwrap();
     assert!(!off.engel.preview_meals);
     assert!(serde_json::to_value(&off).unwrap()["engel"].get("preview_meals").is_none());
-    let on = isostate_core::sweep::set_field(&off, "engel.preview_meals", &serde_json::json!(true)).unwrap();
-    assert!(on.engel.preview_meals);
     let old = sim::start(&off, default_content());
     let mut s = sim::start(&on, default_content());
     assert!(old.st.engel.meals.pantry.is_empty());
-    assert_eq!(s.st.inv, old.st.inv);
-    assert_eq!(s.st.hh_cash, old.st.hh_cash);
-    let mut stock = 0.;
+    // Both markets have already spent the 1740s feeding their people.
+    // Their orders, the first workshops and their closing stocks differ.
+    assert_ne!(s.st.inv, old.st.inv);
+    assert_ne!(s.st.hh_cash, old.st.hh_cash);
+    let mut stock = s.st.engel.meals.month.closing;
+    assert!(stock > 0.);
     for month in 0..12 {
         sim::run_month(&mut s, month).unwrap();
         let m = &s.st.engel.meals.month;
