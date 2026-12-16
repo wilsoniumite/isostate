@@ -145,6 +145,9 @@ impl Menu {
 #[derive(Default)]
 pub(crate) struct Orders {
     pub by_food: Vec<Groups>,
+    /// Drink orders in service units. Only delivered home-brewing grain
+    /// can replace missing food. Beer already brewed cannot.
+    pub table: Vec<Groups>,
 }
 
 impl Orders {
@@ -196,6 +199,7 @@ pub struct ShortMeal {
     pub opening: f64,
     pub ordered: f64,
     pub delivered: f64,
+    pub from_brewing: f64,
     pub eaten: f64,
 }
 
@@ -207,6 +211,8 @@ pub struct Reading {
     pub opening: f64,
     pub ordered: f64,
     pub delivered: f64,
+    /// Included in delivered, paid by the same budget at this market.
+    pub from_brewing: f64,
     pub eaten: Groups,
     /// People below the food line, counted before averaging across towns.
     pub hungry: f64,
@@ -304,6 +310,7 @@ impl Meals {
         let width = c.servers[0].len();
         let menus: Vec<_> = (0..pop.len()).map(|t| Menu::at(c, t, price, props)).collect();
         let mut by_food = vec![Groups::default(); pop.len() * width];
+        let mut table = vec![Groups::default(); pop.len()];
         let mut q = Mat::zeros(unit.rows, unit.cols);
         let mut sub = Vec::new();
         for (i, factor) in BUDGETS.iter().enumerate() {
@@ -322,19 +329,35 @@ impl Meals {
                 row[0] = c.subsistence[0] * orders.iter().map(|a| a[i]).sum::<f64>();
                 let end = drink.map(|d| (d.need, d.by_town[t]));
                 spend_rest(row, unit.row(t), other, (cash[t] - paid).max(0.), end);
+                if let Some(d) = drink {
+                    table[t][i] = row[d.need];
+                }
                 for (avg, &x) in q.row_mut(t).iter_mut().zip(row.iter()) {
                     *avg += x / groups;
                 }
             }
         }
-        (q, sub, Orders { by_food })
+        (q, sub, Orders { by_food, table })
     }
 
-    /// Keep each group's own receipts, including when a meat order is
-    /// unfilled but grain is plentiful. Nothing bought for brewing enters.
+    /// Keep each group's own receipts. If an order came up short, the
+    /// group can cook some of the grain it actually bought for brewing.
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn receive(
         &mut self, c: &Content, pp: &PeopleParams, pop: &[f64], orders: &Orders, fill: &Mat, decay: &[f64],
-    ) -> Vec<f64> {
+        market: Option<(&Mat, &Mat)>,
+    ) -> (Vec<f64>, Option<crate::wants::Meals>) {
+        let home = market.and_then(|(shares, prices)| {
+            let g = *c.good_index.get("grain")?;
+            let j = c.servers[0].iter().position(|&(k, _)| k == g)?;
+            let s = c.service_name.iter().position(|name| name == "table")?;
+            let rations = c.props[(g, 0)] / c.subsistence[0];
+            let brew = c.props[(g, s)];
+            (rations > 0. && brew > 0.).then_some((j, g, s, rations, brew, shares, prices))
+        });
+        let mut account = home.map(|(_, _, table, ..)| crate::wants::Meals {
+            eaten: vec![0.; pop.len()], table, moved_cost: vec![0.; pop.len()],
+        });
         let mut month = Reading::default();
         let mut ratio = vec![0.; pop.len()];
         self.peak_dearth.resize(pop.len(), 0.);
@@ -360,6 +383,21 @@ impl Meals {
                     self.by_food[k][i] += bought;
                     available += self.by_food[k][i];
                 }
+                // Replace a missing purchase only up to the month's ration.
+                // Keep the original order, ledger payment and stocks sold.
+                let mut moved = 0.;
+                if available < heads && delivered < ordered {
+                    if let (Some((j, g, s, rations, brew, shares, prices)), Some(bill)) = (home, &mut account) {
+                        let grain = heads * orders.table[t][i] * shares[(t, g * c.S + s)] / brew * fill[(t, g)];
+                        moved = (grain * rations).min(ordered - delivered).min(heads - available);
+                        self.by_food[t * foods.len() + j][i] += moved;
+                        bill.moved_cost[t] += moved / rations * prices[(t, g)];
+                        delivered += moved;
+                        available += moved;
+                        month.from_brewing += moved;
+                        month.delivered += moved;
+                    }
+                }
                 let mut keep = 1.;
                 if heads > 0. {
                     let eat = eaten_from(available / heads);
@@ -368,7 +406,7 @@ impl Meals {
                         month.hungry += heads;
                         month.short.push(ShortMeal {
                             town: t, budget: i, people: heads, opening: *stock / heads,
-                            ordered: ordered / heads, delivered: delivered / heads, eaten: eat,
+                            ordered: ordered / heads, delivered: delivered / heads, from_brewing: moved / heads, eaten: eat,
                         });
                     }
                     depth += dearth_depth(pp, eat);
@@ -393,12 +431,15 @@ impl Meals {
                 month.closing += *stock;
             }
             ratio[t] = eaten / people.max(1.);
+            if let Some(bill) = &mut account {
+                bill.eaten[t] = eaten * c.subsistence[0];
+            }
             // A bigger dinner in another household cannot feed a hungry
             // family. Compare whole months without adding different famines.
             self.peak_dearth[t] = self.peak_dearth[t].max(depth / BUDGETS.len() as f64);
         }
         self.month = month;
-        ratio
+        (ratio, account)
     }
 }
 
@@ -421,7 +462,7 @@ mod tests {
             // Start the month with empty cupboards.
             m.pantry[0].fill(0.);
             m.by_food.clear();
-            let ratio = m.receive(&c, &pp, &[50.], &Orders { by_food: vec![plans] }, &fill, &decay);
+            let ratio = m.receive(&c, &pp, &[50.], &Orders { by_food: vec![plans], ..Orders::default() }, &fill, &decay, None).0;
             assert!(ratio[0] > 1.);
             assert_eq!(m.month.hungry, 10.);
             assert_eq!(m.month.short.len(), 1);
@@ -436,7 +477,7 @@ mod tests {
         assert_eq!(m.pantry[0], kept);
         m.pantry[0].fill(0.);
         m.by_food.clear();
-        let ratio = m.receive(&c, &pp, &[50.], &Orders { by_food: vec![[0.8; 5]] }, &fill, &decay);
+        let ratio = m.receive(&c, &pp, &[50.], &Orders { by_food: vec![[0.8; 5]], ..Orders::default() }, &fill, &decay, None).0;
         assert!((m.peak_dearth(0) - dearth_depth(&pp, ratio[0])).abs() < 1e-10);
     }
 
@@ -458,6 +499,38 @@ mod tests {
     }
 
     #[test]
+    fn only_a_groups_own_delivered_brewing_grain_can_cover_a_short_meal() {
+        let c = crate::tree::content(&crate::default_params(), crate::default_content()).unwrap();
+        let grain = c.gi("grain");
+        let s = c.service_name.iter().position(|k| k == "table").unwrap();
+        let j = c.servers[0].iter().position(|&(g, _)| g == grain).unwrap();
+        let mut plan = Orders { by_food: vec![[0.; 5]; c.servers[0].len()], table: vec![[0.; 5]] };
+        plan.by_food[j] = [1., 1., 1.8, 1., 0.];
+        // Half of the drink order is bought beer. Of the home-brewing
+        // grain only half arrives, exactly as with the food order.
+        plan.table[0] = [1., 0., 1., 1., 1.].map(|v| v * c.props[(grain, s)]);
+        let mut share = Mat::zeros(1, c.G * c.S);
+        share[(0, grain * c.S + s)] = 0.5;
+        let mut fill = Mat::zeros(1, c.G);
+        fill[(0, grain)] = 0.5;
+        let mut price = Mat::zeros(1, c.G);
+        price[(0, grain)] = 2.;
+        let mut m = Meals { pantry: vec![[0., 0., 0., 0.6, 0.]], ..Default::default() };
+        m.by_food = vec![[0.; 5]; c.servers[0].len()];
+        m.by_food[j][3] = 0.6;
+        let (_, bills) = m.receive(&c, &PeopleParams::default(), &[5.], &plan, &fill, &vec![0.; c.G], Some((&share, &price)));
+        let bill = bills.unwrap();
+        // One quarter to the first group, one tenth to the third, none
+        // where the cupboard was full or no food had been ordered.
+        assert!((m.month.from_brewing - 0.35).abs() < 1e-10);
+        assert!((bill.moved_cost[0] - 0.70).abs() < 1e-10);
+        assert!((m.month.eaten[0] - 0.75).abs() < 1e-10);
+        assert!((m.month.eaten[1] - 0.50).abs() < 1e-10);
+        assert_eq!(m.month.eaten[4], 0.);
+        assert!((m.month.opening + m.month.delivered - bill.eaten[0] - m.month.closing).abs() < 1e-10);
+    }
+
+    #[test]
     fn two_foods_keep_their_own_loss_in_the_cupboard() {
         let mut c = crate::default_content();
         c.servers[0] = vec![(0, 1.), (1, 0.5)];
@@ -467,7 +540,7 @@ mod tests {
         fill[(0, 1)] = 0.5;
         let mut decay = vec![0.; c.G];
         decay[1] = 1.;
-        let ratio = m.receive(&c, &PeopleParams::default(), &[5.], &Orders { by_food: vec![[2.; 5]; 2] }, &fill, &decay);
+        let ratio = m.receive(&c, &PeopleParams::default(), &[5.], &Orders { by_food: vec![[2.; 5]; 2], ..Orders::default() }, &fill, &decay, None).0;
         assert_eq!(m.month.people, 5.);
         assert_eq!(m.month.delivered, 15.);
         assert!(ratio[0] <= 1.12 && m.month.closing > 0.);
@@ -475,7 +548,7 @@ mod tests {
         let old = m.month.closing;
         // A change in the current basket cannot spoil the nonperishable
         // remainder. The absent population carries no new food away.
-        m.receive(&c, &PeopleParams::default(), &[0.], &Orders { by_food: vec![[0.; 5]; 2] }, &fill, &decay);
+        m.receive(&c, &PeopleParams::default(), &[0.], &Orders { by_food: vec![[0.; 5]; 2], ..Orders::default() }, &fill, &decay, None);
         assert_eq!(m.month.people, 0.);
         assert_eq!(m.month.closing, old);
         assert_eq!(m.month.lost, 0.);
@@ -511,7 +584,7 @@ mod tests {
         assert!(plans.by_food[0].windows(2).all(|pair| pair[0] < pair[1]));
         let mut fill = Mat::zeros(1, c.G);
         fill[(0, 0)] = 0.25;
-        m.receive(&c, &PeopleParams::default(), &[50.], &plans, &fill, &vec![0.; c.G]);
+        m.receive(&c, &PeopleParams::default(), &[50.], &plans, &fill, &vec![0.; c.G], None);
         assert!((m.month.delivered - 50. * 0.25 * q[(0, 0)]).abs() < 1e-10);
         assert!(m.month.eaten[0] < m.month.eaten[4]);
     }
@@ -549,11 +622,11 @@ mod tests {
         let mut c = crate::default_content();
         c.servers[0] = vec![(0, 1.), (1, 0.25)];
         c.good_name[1] = "m1699".into();
-        let plans = Orders { by_food: vec![[0.7, 0., 0., 0., 0.], [0., 0., 0., 0., 0.5]] };
+        let plans = Orders { by_food: vec![[0.7, 0., 0., 0., 0.], [0., 0., 0., 0., 0.5]], ..Orders::default() };
         let mut m = Meals { pantry: vec![[0.; 5]], ..Meals::default() };
         let mut fill = Mat::zeros(1, c.G);
         fill[(0, 1)] = 1.;
-        m.receive(&c, &PeopleParams::default(), &[5.], &plans, &fill, &vec![0.; c.G]);
+        m.receive(&c, &PeopleParams::default(), &[5.], &plans, &fill, &vec![0.; c.G], None);
         assert_eq!(m.month.delivered, 0.5);
         assert_eq!(m.month.eaten[0], 0.);
         assert!((m.month.milk[4] - 0.5).abs() < 1e-10);

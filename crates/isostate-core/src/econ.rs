@@ -1640,7 +1640,14 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     }
     crate::mines::note_month(st, P, &Y, &Lex, &rent_ex, &w); // mines: each working's books for the year
 
-    let meals = crate::wants::meals_first(st, C, P, &q_hh, &share, fill, hh_got);
+    // Account for grain put into dinner instead of drink at the sale price.
+    let decay = crate::tree::decay(C);
+    let (rations, meals) = if meal_orders.by_food.is_empty() {
+        (None, crate::wants::meals_first(st, C, P, &q_hh, &share, fill, hh_got))
+    } else {
+        let (rations, bills) = st.engel.meals.receive(C, &P.people, &st.pop, &meal_orders, fill, &decay, Some((&share, &st.price)));
+        (Some(rations), bills)
+    };
     // The warmth bill needs the sale prices, before they move.
     if crate::wants::watched(P) {
         crate::wants::note_warmth(st, C, &q_hh, &share, fill);
@@ -1826,7 +1833,6 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
             *x += y;
         }
     }
-    let decay = crate::tree::decay(C);
     // tree: and all that is left of a good that does not keep (electricity)
     let loss = crate::tree::month_loss(C, P);
     // a probe may ask for the merchants' month (`merchants_month`): the stock before sales
@@ -2190,8 +2196,8 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         }
     }
     // service 4 is implements, service 0 is food (as hard-coded in Python)
-    st.food_ratio = if !meal_orders.by_food.is_empty() {
-        st.engel.meals.receive(C, &P.people, &st.pop, &meal_orders, &ledger.fill, &decay)
+    st.food_ratio = if let Some(ratio) = rations {
+        ratio
     } else if let Some(m) = &meals {
         (0..T).map(|t| m.eaten[t] / st.pop[t].max(1.0) / C.subsistence[0]).collect()
     } else if P.wants.enabled && P.wants.meals {

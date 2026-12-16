@@ -73,6 +73,12 @@ game's usual rules. Take back restores the state before the last edit.
   brewing at home and buying beer combined. The brewhouse needs 1.2
   loads of grain for a load of beer, the steam brewery 0.92. Counting
   a load either way is an estimate. Spare money goes to other purchases.
+  If a food order comes up short and the cupboard cannot cover a
+  ration, a household can cook some of the grain it bought for brewing.
+  It can replace only the missing part of the order, up to one ration.
+  The grain has to reach that household. Bought beer stays beer.
+  The food bill takes over that part of the drink bill at the sale price.
+  The town's smallest meal shows how much came from brewing.
 * Both starts limit mining to the merchants' orders. A service can
   be sold the month after it is made. The merchant cannot keep the
   unsold part for another month or aim at two months in reserve.

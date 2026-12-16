@@ -627,6 +627,9 @@ fn short_meal(month: &crate::preview_meals::Reading, town: usize, first_year: i6
     for (name, value) in [("in the cupboard", meal.opening), ("ordered", meal.ordered), ("received", meal.delivered), ("eaten", meal.eaten)] {
         g.row(name, format!("{} of a ration", fmt_pct(value, 1)));
     }
+    if meal.from_brewing > 0. {
+        g.row("of that, from brewing", format!("{} of a ration", fmt_pct(meal.from_brewing, 1)));
+    }
     Some(g)
 }
 
@@ -678,8 +681,8 @@ fn food_eaten(month: &crate::preview_meals::Reading, first_year: i64, played: us
 #[test]
 fn the_largest_shortage_and_the_smallest_meal_are_local() {
     use crate::preview_meals::{Reading, ShortMeal};
-    let short = |town, budget, people, eaten| ShortMeal { town, budget, people, opening: 0.1, ordered: 0.9, delivered: eaten - 0.1, eaten };
-    let m = Reading {
+    let short = |town, budget, people, eaten| ShortMeal { town, budget, people, opening: 0.1, ordered: 0.9, delivered: eaten - 0.1, from_brewing: 0., eaten };
+    let mut m = Reading {
         people: 125., hungry: 35.,
         short: vec![short(0, 0, 15., 0.5), short(1, 0, 10., 0.8), short(1, 1, 10., 0.6)],
         ..Default::default()
@@ -693,6 +696,9 @@ fn the_largest_shortage_and_the_smallest_meal_are_local() {
     assert_eq!(card.rows.iter().map(|(_, v)| v.as_str()).collect::<Vec<_>>(), [
         "20", "budget 2 of 5", "10.0% of a ration", "90.0% of a ration", "50.0% of a ration", "60.0% of a ration",
     ]);
+    m.short[2].from_brewing = 0.15;
+    let card = short_meal(&m, 1, 1750, 12).unwrap();
+    assert_eq!(card.rows.last().unwrap(), &("of that, from brewing".into(), "15.0% of a ration".into()));
 }
 
 #[test]
