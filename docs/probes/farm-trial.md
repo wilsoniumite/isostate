@@ -4,6 +4,8 @@
 
 [Reproduce and explore](../../tools/farm_trial/README.md) · [Plan and follow-ups](../../tools/farm_trial/plan.md) · [World averages](../../tools/farm_trial/results/means.csv) · [Paired comparisons](../../tools/farm_trial/results/directions.csv) · [Decisions](../../tools/farm_trial/results/decisions.csv)
 
+The measurements use `aca89ca3`. Since then the game has gained a separate [experimental limit on food demand and accounting for meals](../rules/wants.md). The measured baseline here predates those switches. The results can inform that work, especially the separation of meals from home brewing.
+
 ## Give farmers time to respond
 
 Imagine that the island starts eating simpler meals in January, just as a bad harvest arrives. Its shops are still stocked for the old diet. Its farmers hired workers last month expecting to sell to people who ate that diet. Now imagine the same change happened ten years earlier. The island has spent a decade giving farmers less reason to employ those workers and merchants less reason to hold the extra stock.

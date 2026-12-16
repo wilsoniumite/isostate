@@ -11,8 +11,24 @@ calendar. There is no new game setting or save format.
 ## Reproduce
 
 The measurements use the game code and content at `aca89ca3`, also used
-in the first agent trial. Use Python 3.11+, GNU patch, Cargo and the
-repository's pinned Rust compiler on Linux. From the repository root run
+in the first agent trial. The trial reads both the code and the data of
+the checkout it runs in. To reproduce the recorded comparison from a
+later branch with that revision available, prepare a separate directory
+from the repository root on Linux.
+
+```sh
+study=$(mktemp -d)
+git archive aca89ca3 Cargo.toml Cargo.lock rust-toolchain.toml crates data | tar -x -C "$study"
+git archive HEAD tools/farm_trial | tar -x -C "$study"
+cd "$study"
+```
+
+For a new comparison on the current checkout, skip the export and
+stay at the repository root. Leave the separate [room and meal
+experiment](../../docs/rules/wants.md) off. The adapter assumes the
+usual after-rent budget and one food. Keep the two sets of results
+separate. Use Python 3.11+, GNU patch, Cargo and the repository's pinned
+Rust compiler. Run
 
 ```sh
 python3 tools/farm_trial/run.py --jobs 4
