@@ -550,7 +550,7 @@ fn a_whole_game_saved_left_and_loaded_again_lands_on_the_same_month_with_the_sam
     assert_eq!(left.0, "June 1899");
     assert!(left.2.contains(" to hold; "), "{left:?}");
     let saved = read(&a);
-    assert_eq!((saved.format, saved.year, saved.month, saved.waiting.len()), (2, 1898, 5, 1), "the second layout: the months played and the order that waits");
+    assert_eq!((saved.format, saved.year, saved.month, saved.waiting.len()), (FORMAT, 1898, 5, 1), "the months played and the order that waits");
     assert!(saved.orders.len() >= 2);
 
     // loaded again and saved at once in another file: the same month, the same island to the last digit
@@ -590,35 +590,25 @@ fn a_whole_game_saved_left_and_loaded_again_lands_on_the_same_month_with_the_sam
 }
 
 #[test]
-fn a_save_in_the_first_layout_still_loads() {
-    let dir = scratch("first-layout");
+fn earlier_worlds_are_refused_before_replay() {
+    let dir = scratch("earlier-world");
     let saves = dir.join("saves");
     let (file, _) = a_played_game(&saves);
     let whole = std::fs::read_to_string(&file).unwrap();
-    let now = Save::from_text(&whole).unwrap();
-    // as the game wrote it before the clock told the month: no months played, nothing waiting, layout 1
-    // (its line for the land is kept, so that it is the same game on the new land: a file of the first
-    // layout without it is the old island's, which the core's tests/save.rs holds; and it says its
-    // land is a piece of a globe, as a save did before layout 4, when the land as it came was the
-    // island maker's: a file of an earlier layout that does not say so is played on that island;
-    // the land's model's line is kept too, so that it is played on the game's planet, since layout 6)
-    let model = format!("  \"land_model\": {},\n", isostate_core::globeland::GlobeParams::game().model());
-    let layout = format!("\"format\": {FORMAT},");
-    assert!(whole.contains(&layout) && whole.contains(&model) && whole.contains("  \"land\": true,\n") && !whole.contains("\"island\"") && whole.contains("  \"month\": 0,\n") && whole.contains(",\n  \"waiting\": []\n"), "{whole}");
-    let first = whole.replace(&layout, "\"format\": 1,").replace("  \"land\": true,\n", "  \"land\": true,\n  \"island\": {\"globe\":true},\n").replace("  \"month\": 0,\n", "").replace(",\n  \"waiting\": []\n", "\n");
-    assert!(!first.contains("month") && !first.contains("waiting"), "{first}");
-    let old = dir.join("first-layout.json");
-    std::fs::write(&old, &first).unwrap();
-    // loaded, and saved at once in another file: the same year, the same orders, the same island to the last digit
-    let again = dir.join("again.json");
-    let ran = game(&saves, &["--load", &text(&old), "--save", &text(&again), "--describe", "30,30"]);
-    assert_eq!(ran.code, Some(0), "{}", ran.err);
-    assert!(ran.err.contains(&format!("playing 3 years again, with {} orders", now.orders.len())) && ran.err.contains("back at the end of 1752"), "{}", ran.err);
-    assert!(!ran.err.contains("does not stand quite as it was saved") && !ran.err.contains("could not be given again") && !ran.err.contains("saved under other rules"), "{}", ran.err);
-    let back = Save::from_text(&std::fs::read_to_string(&again).unwrap()).unwrap();
-    assert_eq!((back.format, back.year, back.month, &back.check, &back.orders, back.waiting.len(), back.started), (6, now.year, 0, &now.check, &now.orders, 0, now.started));
-    // and the file in the first layout is as it was
-    assert_eq!(std::fs::read_to_string(&old).unwrap(), first);
+    for layout in [6, 7] {
+        let mut earlier = Save::from_text(&whole).unwrap();
+        earlier.format = layout;
+        earlier.rules.market_news = layout == 7;
+        let old = dir.join(format!("earlier-{layout}.json"));
+        let text_before = earlier.to_text();
+        std::fs::write(&old, &text_before).unwrap();
+        let again = dir.join("again.json");
+        let ran = game(&saves, &["--load", &text(&old), "--save", &text(&again), "--describe", "30,30"]);
+        assert_ne!(ran.code, Some(0), "{}", ran.err);
+        assert!(ran.err.contains("0.6.0") && !ran.err.contains("playing 3 years again"), "{}", ran.err);
+        assert!(!again.exists());
+        assert_eq!(std::fs::read_to_string(&old).unwrap(), text_before);
+    }
     let _ = std::fs::remove_dir_all(&dir);
 }
 

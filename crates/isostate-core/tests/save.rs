@@ -157,14 +157,8 @@ fn thirty_years_saved_and_loaded_are_the_same_to_the_last_digit() {
     assert_eq!(read, saved);
     assert!(read.same_rules());
 
-    // a file in the first layout, which had no months and nothing waiting, reads as the same game
-    // (its line for the land is kept, so that the game is the one on the new land: a file of the
-    // first layout without it is the old island's, as `a_save_made_on_the_first_island_...` holds;
-    // and it says its land is a piece of a globe, as a save did before layout 4, when the land
-    // as it came was the island maker's: one that does not say so is refused, `Save::refused`;
-    // the land's model's line is kept too, so that it is played on the game's planet: a file of an
-    // earlier layout without it, or a lowland's line, is the planet's before the lowland, as tests/save.rs's
-    // `every_save_says_its_land_...` holds)
+    // The list can still read the old metadata. Even with the same planet
+    // and a valid-looking order log, the earlier game cannot be resumed.
     let first_layout: String = text.replace(&layout, "\"format\": 1,").replace("\"land\": true,", "\"land\": true,\n  \"island\": {\"globe\":true},").lines().filter(|l| !l.contains("\"month\": 0,") && !l.contains("\"waiting\": []")).collect::<Vec<_>>().join("\n");
     // (the orders were not the last field then, and now end the file)
     let first_layout = first_layout.replace("],\n}", "]\n}");
@@ -172,9 +166,8 @@ fn thirty_years_saved_and_loaded_are_the_same_to_the_last_digit() {
     let old = Save::from_text(&first_layout).unwrap();
     assert_eq!((old.format, old.month, old.waiting.len()), (1, 0, 0));
     assert_eq!(old.orders, saved.orders);
-    let again = save::load(&old, |_| {}).unwrap();
-    assert!(again.refused.is_empty() && !again.drifted, "a save in the first layout plays again as it was");
-    assert_eq!(save::check(&again.game.sim), save::check(&a.sim));
+    assert_eq!(old.refused(), Some(save::EARLIER_WORLD));
+    assert!(save::load(&old, |_| panic!("an earlier game was played")).is_err());
 
     // loading plays it again
     let mut years = Vec::new();
@@ -565,6 +558,8 @@ fn orders_that_name_anything_at_all_are_refused_or_carried_out_and_the_game_goes
     doctored.seed = u64::MAX;
     doctored.started = u64::MAX;
     doctored.rules.name = "rules nobody knows".to_string();
+    assert!(save::load(&doctored, |_| {}).is_err(), "an unknown world cannot supply the rules for the orders");
+    doctored.rules = good.rules.clone();
     let text = doctored.to_text();
     // the file is read and played: what cannot be done is refused, an order at a time, and nothing stops the program
     let played = std::panic::catch_unwind(|| {
@@ -615,39 +610,25 @@ fn every_save_says_its_land_and_only_a_globes_is_played_again() {
     assert_eq!(back.game.sim.st.world.terrain, g.sim.st.world.terrain);
     assert_eq!(save::check(&back.game.sim), save::check(&g.sim));
 
-    // the same file in layout 4, before the planet's lowland was the game's (14 December 2026),
-    // says nothing of the lowland: it stood on the planet without it, and is played again there,
-    // never on the lowland, since its orders name squares of that land. (It drifts: the save's
-    // check is the lowland's island's.) Begun under the experimental rules it stood on the lowland.
-    let mut four: serde_json::Value = serde_json::from_str(&text.replace(&layout, "\"format\": 4")).unwrap();
-    four.as_object_mut().unwrap().remove("land_model");
-    let four = Save::from_text(&four.to_string()).unwrap();
-    assert!(four.lowland.is_none() && four.land_model.is_none() && !four.on_lowland() && four.model() == 1 && four.refused().is_none());
-    assert!(Save { experimental: true, ..four.clone() }.on_lowland() && saved.on_lowland());
-    let old = save::load(&four, |_| {}).unwrap();
-    assert!(!old.game.sim.params.land.globe.arcshore && old.drifted);
-    assert_ne!(old.game.sim.st.world.terrain, g.sim.st.world.terrain, "the planet without the lowland");
-    assert_eq!((old.game.save(0).land_model, old.game.save(0).lowland), (Some(1), None), "and saved again it says so, as the land's model");
-    // a file of layout 5 says whether it stood on the lowland: model 2 or 1, whatever the game's land is now
-    let mut five: serde_json::Value = serde_json::from_str(&text.replace(&layout, "\"format\": 5")).unwrap();
-    five.as_object_mut().unwrap().remove("land_model");
-    five.as_object_mut().unwrap().insert("lowland".into(), serde_json::Value::Bool(true));
-    let five = Save::from_text(&five.to_string()).unwrap();
-    assert_eq!(five.model(), 2);
-    assert_eq!(Save { lowland: Some(false), ..five.clone() }.model(), 1);
-    let on_five = save::load(&five, |_| {}).unwrap();
-    assert!(on_five.game.sim.params.land.globe.arcshore && !on_five.game.sim.params.land.globe.shorten && on_five.game.save(0).land_model == Some(2));
-    // a save's parameters are those it is played again under, without a year played: the planet
-    // the start page makes before going on with it is the one the game then reads
+    // Earlier worlds are refused even if the land, fingerprint and orders
+    // happen to agree. The saved planet cannot be prepared for replay either.
     assert_eq!(saved.params().unwrap().land.globe, g.sim.params.land.globe);
-    assert_eq!(four.params().unwrap().land.globe, old.game.sim.params.land.globe);
-    // a new game on planet 7 stands on the land of today's save, and not on the land of the one
-    // without the lowland; a save of 0.4 stood on a planet this version makes anew
     assert!(!saved.planet_anew() && saved.same_land_anew());
-    assert!(!four.planet_anew() && !four.same_land_anew());
-    let of_04 = Save { version: "0.4.2".into(), ..four.clone() };
-    assert!(of_04.planet_anew() && !of_04.same_land_anew());
-    assert!(!Save { version: "0.5.0".into(), ..saved.clone() }.planet_anew());
+    for format in 4..save::FORMAT {
+        let earlier = Save { format, ..saved.clone() };
+        assert_eq!(earlier.refused(), Some(save::EARLIER_WORLD));
+        assert!(earlier.params().is_err());
+        assert_eq!(save::load(&earlier, |_| panic!("earlier world")).unwrap_err(), save::EARLIER_WORLD);
+        assert!(save::load_on_test_island(&earlier, |_| {}).is_err());
+    }
+    for incompatible in [
+        Save { experimental: true, ..saved.clone() },
+        Save { ideas_by_sea: Some(true), ..saved.clone() },
+        Save { land_model: None, ..saved.clone() },
+    ] {
+        assert!(incompatible.params().is_err());
+        assert!(save::load(&incompatible, |_| {}).is_err());
+    }
 
     // the same file in an earlier layout was made on the island maker's island, the land as it
     // came then: it reads, and is not played, here or on any other land
@@ -671,6 +652,7 @@ fn every_save_says_its_land_and_only_a_globes_is_played_again() {
         let s = t.save(0);
         assert_eq!((s.land, s.island.globe, s.refused()), (!old_island, (!old_island).then_some(false), Some(save::EARLIER_LAND)));
         let s = Save::from_text(&s.to_text()).unwrap();
+        assert!(s.params().is_err());
         assert_eq!(save::load(&s, |_| {}).err().as_deref(), Some(save::EARLIER_LAND));
         let back = save::load_on_test_island(&s, |_| {}).unwrap();
         assert!(!back.drifted && back.refused.is_empty());

@@ -1,15 +1,6 @@
-//! The start's two switches (docs/rules/landfall.md, "The start's switches"):
-//! settlers by ship (`immigration.enabled`) and ideas by sea (`abroad.ideas`),
-//! on at landfall and off on the settled island. A game may be begun with
-//! either the other way (`save::Switches`, `Game::begin`), its save remembers
-//! how it began, and either may be thrown in the middle of a game by an edit.
-//!
-//! Every case here is played under the game's rules from landfall
-//! (`landfall::landfall`: births that answer to free land, hamlets, settlers,
-//! the guard on a short town's wage, carriage from 1750, pits at their
-//! market's size, land that stays taken, no settlers to a hungry port, ideas
-//! by sea), or on the settled island under the game's rules, as each says.
-//! They lean on no island's history: only on a game being the same twice.
+//! Both starts have the post. Neither begins with ideas by sea or the old
+//! experimental overlay. A game can still choose settlers at the opening
+//! and the save carries that choice and any later edits.
 #![allow(non_snake_case)]
 
 use isostate_core::edits::Edit;
@@ -51,16 +42,16 @@ fn begun_with_the_starts_own_switches_a_game_is_the_one_the_old_ways_begin() {
         assert_eq!(save::check(&new.sim), save::check(&old.sim));
         assert_eq!(new.begun, plain);
         // a switch asked for as the start has it is the start's own
-        let same = Switches { settlers: Some(landfall), ideas_by_sea: Some(landfall), experimental: false };
+        assert!(new.sim.params.market_news.enabled && !new.sim.params.abroad.ideas);
+        let same = Switches { settlers: Some(landfall), ideas_by_sea: Some(false), experimental: false };
         let g = Game::begin(Rules::Game, seed, fam, 0, to, landfall, same).unwrap();
         assert_eq!((g.begun, &g.sim.params), (plain, &old.sim.params));
     }
     // and one asked for the other way is thrown, and nothing else is
     let g = Game::begin(Rules::Game, seed, fam, 0, to, true, Switches { settlers: Some(false), ideas_by_sea: Some(false), experimental: false }).unwrap();
     let mut P = Game::landfall_to(Rules::Game, seed, fam, 0, to).unwrap().sim.params;
-    assert!(P.immigration.enabled && P.abroad.ideas);
+    assert!(P.immigration.enabled && !P.abroad.ideas);
     P.immigration.enabled = false;
-    P.abroad.ideas = false;
     assert_eq!(g.sim.params, P);
     // on the settled island the colony's switches may be thrown on, as the Rules tab throws them
     let g = Game::begin(Rules::Game, seed, fam, 0, to, false, Switches { settlers: Some(true), ideas_by_sea: None, experimental: false }).unwrap();
@@ -91,17 +82,17 @@ fn a_save_of_a_start_as_it_comes_says_nothing_of_the_switches() {
 #[test]
 fn a_colony_begun_with_no_settlers_and_gone_on_with_is_the_one_played_straight_through() {
     // island 7, six families, from landfall with no settlers by ship, to 1780. Ideas by
-    // sea are thrown off by an edit five months into 1766, and on again at the turn of
+    // sea are turned on by an edit five months into 1766, and off again at the turn of
     // 1769: one game is played straight through, the other saved three months into
     // 1771, written to text, read back and played again from its save to the same end.
     let mut straight = Game::begin(Rules::Game, 7, 6, 1_000, 1900, true, NO_SETTLERS).unwrap();
-    assert!(!straight.sim.params.immigration.enabled && straight.sim.params.abroad.ideas);
+    assert!(!straight.sim.params.immigration.enabled && !straight.sim.params.abroad.ideas);
     let edits = |g: &mut Game| {
         if g.last_year() == 1765 && g.month == 5 {
-            g.give(throw("abroad.ideas", false)).unwrap();
+            g.give(throw("abroad.ideas", true)).unwrap();
         }
         if g.last_year() == 1768 && g.month == 0 {
-            g.give(throw("abroad.ideas", true)).unwrap();
+            g.give(throw("abroad.ideas", false)).unwrap();
         }
     };
     let mut saved = None;
