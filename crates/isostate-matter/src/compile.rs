@@ -27,7 +27,7 @@ use crate::{history, kinds, worlds};
 // Shared with the small core program that measures the provisional world's sales.
 mod fingerprint;
 mod trade;
-pub use trade::{Separation, Technique, Trade};
+pub use trade::{Separation, Technique, Trade, Wares};
 
 /// A hand-month, hours: 26 days of 8 (`haul::HOURS_A_MONTH`).
 pub const HOURS_A_MONTH: f64 = 208.0;
@@ -1476,10 +1476,34 @@ pub fn compile_with_opening(mx: &Matter, content: &str, tasks: &str, hand_text: 
     let mut game = base.clone();
     let trades = std::mem::take(&mut hand.trade);
     let techniques = std::mem::take(&mut hand.technique);
+    let mut wares = BTreeMap::new();
     if !techniques.is_empty() || !trades.is_empty() {
         // The core numbers discoveries and works in a single list. read_game
         // only carries the methods it prices, so check the other names here.
         let all: toml::Table = toml::from_str(content).map_err(|e| e.to_string())?;
+        for t in &trades {
+            if let Some(w) = &t.wares {
+                wares.insert(&t.good, w.value);
+                if let Some(g) = &w.replaces {
+                    let mut value = None;
+                    let mut stages: Vec<_> = all.get("services").into_iter().collect();
+                    while let Some(s) = stages.pop() {
+                        if s.get("stage").and_then(|v| v.as_integer()).is_some_and(|v| v > 6) {
+                            continue;
+                        }
+                        if let Some(q) = s.get("props").and_then(|v| v.get(g.as_str())).and_then(|v| v.get("wares")).and_then(num) {
+                            value = Some(q);
+                        }
+                        if let Some(changes) = s.get("change").and_then(|v| v.as_array()) {
+                            stages.extend(changes.iter().rev());
+                        }
+                    }
+                    if !value.is_some_and(|v| v > 0.0) || wares.insert(g, 0.0).is_some() {
+                        return Err(format!("trade {}: replace an existing supplier of wares only once", t.good));
+                    }
+                }
+            }
+        }
         for name in techniques.iter().map(|t| &t.method).chain(trades.iter().map(|t| &t.method)) {
             if ["method", "tech"].into_iter().filter_map(|k| all.get(k).and_then(|v| v.as_array())).flatten()
                 .any(|v| v.get("name").and_then(|v| v.as_str()) == Some(name.as_str()))
@@ -1747,6 +1771,12 @@ pub fn compile_with_opening(mx: &Matter, content: &str, tasks: &str, hand_text: 
         let _ = writeln!(ct, "  {{ {} }},  # {why}; {wt}", keys.join(", "));
     }
     let _ = writeln!(ct, "]");
+    if !wares.is_empty() {
+        let _ = writeln!(ct, "\n[services.props]");
+        for (g, value) in wares {
+            let _ = writeln!(ct, "{g} = {{ wares = {} }}", fmt(value));
+        }
+    }
     if arm.land {
         for l in &land {
             if l.basket.is_empty() {
@@ -1809,7 +1839,15 @@ pub fn compile_with_opening(mx: &Matter, content: &str, tasks: &str, hand_text: 
                 if !c.acc.dropped.is_empty() || c.capital.as_ref().is_none_or(|k| k.is_empty()) || c.inputs.contains_key(&c.output) {
                     return Err(format!("trade {} needs a complete bill without its own output", t.good));
                 }
-                let _ = writeln!(ct, "label = {:?}\noutput = {:?}\ngroup = {:?}\nknown = true\nA0 = 1.0\nK0 = {}", t.works, t.good, t.group, fmt(gm.k0));
+                for (g, name) in &t.fold {
+                    if c.acc.folds.get(g).is_none_or(|(used, _)| used != name) {
+                        return Err(format!("trade {}: fold of {g} did not reach the recipe", t.good));
+                    }
+                }
+                let _ = writeln!(ct, "label = {:?}\noutput = {:?}\ngroup = {:?}\nknown = {}\nA0 = 1.0\nK0 = {}", t.works, t.good, t.group, gm.known, fmt(gm.k0));
+                if !t.needs.is_empty() {
+                    let _ = writeln!(ct, "needs = {:?}", t.needs);
+                }
             } else if let Some(t) = technique {
                 let _ = writeln!(ct, "label = {:?}\noutput = {:?}\ngroup = {:?}\nknown = false\nA0 = 1.0\nK0 = {}", t.works, t.good, t.group, fmt(gm.k0));
                 let _ = writeln!(ct, "discover = {{ {} = \"x{}\" }}", t.good, t.experience);

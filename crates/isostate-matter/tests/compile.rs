@@ -366,6 +366,58 @@ fn only_distinct_later_processes_for_the_named_good_can_be_learned() {
     }
 }
 
+// A second fibre makes a market of its own. Use it as a fixture for
+// the transition from a single composite household good to two trades.
+const SECOND_CLOTH: &str = r##"
+[[trade]]
+good = "cotton_cloth"
+label = "Cotton cloth"
+color = "#cecfcc"
+decay = 0.003
+kg = 5.44
+method = "cotton_mill"
+works = "Cotton mill"
+group = "textiles"
+row = "cotton spun and woven by mule and power loom"
+needs = ["textile_mill"]
+fold = { "prod:dye" = "grow madder and woad for dye" }
+wares = { value = 1.3, replaces = "chemicals" }
+"##;
+
+#[test]
+fn the_first_method_for_a_new_market_can_be_learned() {
+    let written = with_trades(SECOND_CLOTH).unwrap();
+    let s = &written.files.iter().find(|(k, _)| k == "content.toml").unwrap().1;
+    let overlay: toml::Value = toml::from_str(s).unwrap();
+    let method = overlay["method"].as_array().unwrap().last().unwrap();
+    assert_eq!(method["known"].as_bool(), Some(false));
+    assert_eq!(method["needs"][0].as_str(), Some("textile_mill"));
+    assert!(method.get("found_after").is_none());
+    let good = overlay["meta"]["goods"].as_array().unwrap().last().unwrap();
+    assert_eq!(good["begins"].as_str(), Some("cotton_mill"));
+    assert!(good["price"].as_float().unwrap() > 0.0);
+    let services = &overlay["services"]["props"];
+    assert_eq!(services["chemicals"]["wares"].as_float(), Some(0.0));
+    assert_eq!(services["cotton_cloth"]["wares"].as_float(), Some(1.3));
+    let c = written.cards.last().unwrap();
+    assert_eq!(c.acc.folds["prod:dye"].0, "grow madder and woad for dye");
+}
+
+#[test]
+fn a_new_trade_cannot_rely_on_unknown_parents_or_an_unused_process() {
+    for h in [
+        SECOND_CLOTH.replace("textile_mill", "cotton_mill"),
+        SECOND_CLOTH.replace("textile_mill", "missing"),
+        SECOND_CLOTH.replace("needs = [\"textile_mill\"]", "needs = []"),
+        SECOND_CLOTH.replace("prod:dye", "nat:grass"),
+        SECOND_CLOTH.replace("chemicals", "wool"),
+        SECOND_CLOTH.replace("1.3,", "-1.0,"),
+        SECOND_CLOTH.replace("prod:dye", "nat:grass").replace("grow madder and woad for dye", "hay at 3 t a hectare by plough and sickle"),
+    ] {
+        assert!(with_trades(&h).is_err(), "{h}");
+    }
+}
+
 #[test]
 fn a_new_trade_has_its_own_price_plant_and_tasks() {
     let new = with_trades(COKE).unwrap();
