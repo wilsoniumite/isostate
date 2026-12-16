@@ -39,26 +39,102 @@ pub fn learning(C: &Content, P: &Params, Q: &[f64]) -> Vec<f64> {
     (0..C.M).map(|m| crate::longrun::learn_cap(P).min(C.m_A0[m] * m::powf(1.0 + Q[m] / C.m_Q0[m], C.m_b[m]))).collect()
 }
 
+/// The number of works of each method within a 5x5 window of every cell, as
+/// `ndimage::uniform_filter` of each method's count of works by cell (mode
+/// constant) times 25, to the bit, kept only on the rows of the grid where it
+/// can be other than nought: `same[(m, c)]` reads it.
+///
+/// It was a matrix of every method by every cell until December 2026: at 1,200
+/// methods on a grid of the new land's size that is a gigabyte and more, made
+/// anew every year (twice, with the matrix it replaced still held), where the
+/// works of a method stand on a few rows of it. The filter runs down each
+/// column and then along each row; down a column it sums whole counts, which is
+/// exact, so a row whose window holds no works of the method is nought to the
+/// bit, and a row that does is filtered along its whole length as the filter
+/// does it, so that the rounding of its running sum is the filter's.
+#[derive(Clone, Debug, Default)]
+pub struct SameCounts {
+    /// The grid's width.
+    pub w: usize,
+    /// By method, the rows that are not nought: (row, its W values), by row.
+    pub rows: Vec<Vec<(u32, Vec<f64>)>>,
+}
+
+impl SameCounts {
+    /// The count for method `m` at cell `c`.
+    pub fn get(&self, m: usize, c: usize) -> f64 {
+        let (y, x) = ((c / self.w) as u32, c % self.w);
+        match self.rows.get(m) {
+            Some(rows) => match rows.binary_search_by_key(&y, |r| r.0) {
+                Ok(i) => rows[i].1[x],
+                Err(_) => 0.0,
+            },
+            None => 0.0,
+        }
+    }
+
+    /// The values it keeps, for a measure of its size.
+    pub fn kept(&self) -> usize {
+        self.rows.iter().map(|r| r.len() * self.w).sum()
+    }
+}
+
+impl std::ops::Index<(usize, usize)> for SameCounts {
+    type Output = f64;
+    fn index(&self, (m, c): (usize, usize)) -> &f64 {
+        static NOUGHT: f64 = 0.0;
+        let (y, x) = ((c / self.w) as u32, c % self.w);
+        match self.rows.get(m).map(|rows| rows.binary_search_by_key(&y, |r| r.0)) {
+            Some(Ok(i)) => &self.rows[m][i].1[x],
+            _ => &NOUGHT,
+        }
+    }
+}
+
 /// Number of firms of each method within a 5x5 window of every cell.
-pub fn same_method_counts(st: &State, C: &Content) -> Mat {
+pub fn same_method_counts(st: &State, C: &Content) -> SameCounts {
     let (H, W) = (st.world.H, st.world.W);
-    let mut counts = Mat::zeros(C.M, H * W);
+    // each method's works by cell, in cell order
+    let mut by_method: Vec<Vec<usize>> = vec![Vec::new(); C.M];
     for f in 0..st.F_count {
         if st.f_alive[f] {
-            counts[(st.f_method[f], st.f_cell[f])] += 1.0;
+            by_method[st.f_method[f]].push(st.f_cell[f]);
         }
     }
-    let mut out = Mat::zeros(C.M, H * W);
-    for m in 0..C.M {
-        if counts.row(m).iter().all(|&v| v == 0.0) {
+    let mut rows = vec![Vec::new(); C.M];
+    let (mut col, mut line, mut out) = (vec![0.0; W], vec![0.0; W], vec![0.0; W]);
+    for (m, cells) in by_method.iter_mut().enumerate() {
+        if cells.is_empty() {
             continue; // no firms of this method: the filtered counts are all zero
         }
-        let filtered = ndimage::uniform_filter(counts.row(m), H, W, 5, Mode::Constant);
-        for (o, v) in out.row_mut(m).iter_mut().zip(filtered) {
-            *o = v * 25.0;
+        cells.sort_unstable();
+        // the rows whose window down the column holds a works (two either side)
+        let mut ys: Vec<usize> = Vec::new();
+        for &c in cells.iter() {
+            let y = c / W;
+            for yy in y.saturating_sub(2)..(y + 3).min(H) {
+                if ys.last().is_none_or(|&l| l < yy) {
+                    ys.push(yy);
+                }
+            }
+        }
+        for &y in &ys {
+            // the filter down each column: the whole count of works in rows y - 2 to y + 2,
+            // over the filter's size (a running sum of whole numbers is exact)
+            col.iter_mut().for_each(|v| *v = 0.0);
+            let lo = cells.partition_point(|&c| c / W + 2 < y);
+            for &c in cells[lo..].iter().take_while(|&&c| c / W <= y + 2) {
+                col[c % W] += 1.0;
+            }
+            for (l, &n) in line.iter_mut().zip(&col) {
+                *l = n / 5.0;
+            }
+            // and along the row, as the filter runs it
+            ndimage::uniform_filter_line(&line, 5, Mode::Constant, &mut out);
+            rows[m].push((y as u32, out.iter().map(|v| v * 25.0).collect::<Vec<f64>>()));
         }
     }
-    out
+    SameCounts { w: W, rows }
 }
 
 pub fn update_productivity(st: &mut State, C: &Content, P: &Params) {

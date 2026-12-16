@@ -1912,7 +1912,7 @@ fn walk_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, f3
         let on = fd.within(a, b);
         return search_built(fd, land, a, b, known, f32::INFINITY, Quick::Within(&on), bs.g);
     }
-    let (guess, states) = quick_guess(fd, land, a, b, known, bs.g);
+    let (guess, states) = quick_guess(fd, land, a, b, known, bs.g, true);
     let mut got = search_built(fd, land, a, b, known, guess, Quick::Full, bs.g);
     got.states += states;
     got
@@ -1922,8 +1922,10 @@ fn walk_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, f3
 /// (`walk_built`), a little raised, and the levels they carried: a trunk
 /// road's link sought before is first sought over the squares of the way
 /// found then (`Quick::Along`), and where that finds none, each square's
-/// levels near its ground (`Quick::Near`). Infinite where neither finds a way.
-fn quick_guess<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, f32), known: f32, g: f32) -> (f32, u64) {
+/// levels near its ground (`Quick::Near`), and with `wider`, where that finds
+/// none, within four and then sixteen times as near. Infinite where none finds
+/// a way.
+fn quick_guess<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, f32), known: f32, g: f32, wider: bool) -> (f32, u64) {
     let mut quick = Sought::default();
     if !fd.along.is_empty() {
         // a trunk road's link sought before: first over the squares of the way found then
@@ -1938,6 +1940,22 @@ fn quick_guess<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, f
     }
     if !quick.found {
         let near = reach(g, 0.5 * CELL_M / FINE as f32, false).unwrap_or(0);
+        let states = quick.states;
+        quick = search_built(fd, land, a, b, known, f32::INFINITY, Quick::Near(near), g);
+        quick.states += states;
+    }
+    // where none is found that near, at the ruling grade (`wider`), each square's levels within
+    // four times as many, and then sixteen times: a way across ground too steep for a formation
+    // near it (a coast's cliff, a valley's side) is found there with some thousands of levels
+    // carried, and bounds the full search, which with no bound read every level of the box (3.1
+    // million levels, 1.6 s of one year's end on settled area 17 in 1848). Not at a steeper
+    // grade: there the straight line bounds the search already, and the wider searches found
+    // nothing under it on the runs measured (docs/rules/courses.md, "the year's end's spikes")
+    for wide in [4, 16] {
+        if quick.found || !wider {
+            break;
+        }
+        let near = reach(g, 0.5 * CELL_M / FINE as f32, false).unwrap_or(0).max(1) * wide;
         let states = quick.states;
         quick = search_built(fd, land, a, b, known, f32::INFINITY, Quick::Near(near), g);
         quick.states += states;
@@ -2292,7 +2310,7 @@ fn search_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, 
         steep = true;
         if !fd.card.plain && !matches!(quick, Quick::Within(_)) {
             // the quick searches' guess at the steeper grade
-            let (gs, more) = quick_guess(fd, land, a, b, known, g);
+            let (gs, more) = quick_guess(fd, land, a, b, known, g, false);
             guess = gs;
             states += more;
         }

@@ -164,17 +164,19 @@ impl Town {
         if !counted && !checking() {
             return (false, 0.0);
         }
-        let row = st.same_counts.row(m);
+        // (the counts are kept by row: `get` reads what the whole matrix held, nought
+        // where no works of the method counts in a row)
+        let sc = &st.same_counts;
         // a number is other than nought where any bit but its sign is set
         let mut bits = 0u64;
         for &c in &self.cells {
-            bits |= row[c].to_bits();
+            bits |= sc.get(m, c).to_bits();
         }
         if bits & !(1u64 << 63) == 0 {
             return (false, 0.0);
         }
         assert!(counted, "same_counts holds works of method {m} near a town's sites, though no works of it stood since it was counted");
-        (true, self.cells.iter().fold(0.0f64, |most, &c| most.max(row[c])))
+        (true, self.cells.iter().fold(0.0f64, |most, &c| most.max(sc.get(m, c))))
     }
 
     fn drawn(&mut self, st: &State) -> &Drawn {
