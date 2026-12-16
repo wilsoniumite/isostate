@@ -186,6 +186,99 @@ fn dressing_stone_takes_the_masons_hours_by_volume() {
 }
 
 #[test]
+fn each_works_forms_its_own_material_once_and_keeps_its_kiln() {
+    let mx = matter();
+    let game = compile::read_game(&texts().content).unwrap();
+    let hand = compile::read_hand(&texts().hand).unwrap();
+    let (map, _) = compile::build_map(mx, &game, &hand).unwrap();
+    let cache = std::cell::RefCell::default();
+    assert_eq!(map.of[&mx.good("mat:fired_clay").unwrap()].0, "bricks");
+    for k in ["mat:porcelain", "mat:glass", "mat:glass_potash"] {
+        assert!(!map.of.contains_key(&mx.good(k).unwrap()), "{k} is still an industrial material");
+    }
+    let sheet = 1.0 / (0.709 * 58.64 * 0.45359237);
+    for (name, rate) in [
+        ("potbank", 2.0 * 3000.0 * 1.5125 / (22.0 * 907.185) - 0.0054),
+        ("pottery_works", 23.0 * 72.0 * 1.709 / (4.5 * 1016.0) - 0.0054),
+        ("glasshouse", 180.0 / 135.0),
+        ("sheet_glass", sheet),
+        ("tank_furnace", sheet),
+    ] {
+        let gm = game.methods.iter().find(|m| m.name == name).unwrap();
+        let mut hm = hand.method[name].clone();
+        let make = |h: &compile::HandMethod| compile::method_card(mx, &game, &hand, &map, &cache, gm, h);
+        let c = make(&hm).unwrap();
+        let end = mx.row(hm.finish.take().unwrap().as_str()).unwrap();
+        let base = make(&hm).unwrap();
+        let kg = game.unit_kg(&gm.output).unwrap();
+        assert_eq!(c.per_unit, kg);
+        assert!(!c.inputs.contains_key(&gm.output));
+        assert!(!c.inputs.contains_key("bricks"));
+        assert_eq!(c.capital, base.capital);
+        let bill = c.capital.as_ref().unwrap();
+        assert!(bill["bricks"] > 0.0 && !bill.contains_key("pottery"));
+        // The two kilns, working floor and roof in plant.toml, per unit of monthly capacity.
+        let kg_in_brick = bill["bricks"] * game.unit_kg("bricks").unwrap();
+        let expected = kg * 12.0 * (259228.0 + 135453.0 + 36000.0) / 4380954.0;
+        assert!((kg_in_brick - expected).abs() < 1e-10);
+        let n = mx.hm.rows[end].out_of(mx.hm.rows[end].main);
+        for h in [mx.e.m.rows[end].labour, mx.hm.rows[end].labour, mx.split[end].split.iter().sum()] {
+            assert!((h / n - rate).abs() < 1e-10, "{name}");
+        }
+        for i in 0..5 {
+            assert!((c.own[i] - base.own[i] - kg * mx.split[end].split[i] / n).abs() < 1e-10);
+        }
+        if gm.output == "pottery" {
+            assert!((base.own.iter().sum::<f64>() / kg - 0.0054).abs() < 0.0001);
+        }
+        if name == "pottery_works" {
+            assert!((c.heat - 2.0 * base.heat).abs() < 1e-10);
+            let lining = |card: &compile::Card| card.acc.folds["prod:furnace:1200"].1;
+            assert!((lining(&c) - lining(&base) - kg / 1000.0).abs() < 1e-10);
+            assert_eq!(c.inputs["clay"], base.inputs["clay"]);
+            assert!(c.inputs["stone"] > base.inputs["stone"]);
+        } else {
+            assert_eq!(c.inputs, base.inputs);
+            assert_eq!(c.heat, base.heat);
+            assert!((c.acc.labour_h() - base.acc.labour_h() - kg * rate).abs() < 1e-10);
+        }
+        hm.finish = Some("form porcelain tableware".into());
+        assert!(make(&hm).unwrap_err().contains("must form"), "{name} cannot form porcelain");
+    }
+}
+
+#[test]
+fn a_year_at_table_pays_for_the_finished_ware_over_its_life() {
+    let mx = matter();
+    for (service, product, life) in [
+        ("tableware", "earthenware", 1.0), ("tableware", "creamware", 1.0), ("tableware", "china", 3.0),
+        ("tableware", "forest_glass", 1.0), ("tableware", "tumblers", 1.5), ("wares", "earthenware", 2.0),
+    ] {
+        let g = mx.good(&format!("prod:{product}")).unwrap();
+        let s = mx.good(&format!("prod:{service}")).unwrap();
+        let row = mx.hm.rows.iter().find(|r| r.main == s && r.in_of(g) > 0.0).unwrap();
+        assert_eq!(row.ins.len(), 1);
+        assert_eq!(row.in_of(g) * life, row.out_of(s));
+        assert_eq!(row.hours(), 0.0);
+        assert_eq!(mx.mass(g, 0), Some(1.0));
+    }
+    let sheet = mx.good("prod:sheet_glass").unwrap();
+    for (name, h) in [
+        ("form porcelain tableware", 168.75 * 3200.0 / 225_000.0 * 0.9 - 0.0054),
+        ("blow and finish drinking glasses", 737.13 * 4.7 / (88_998.0 * 0.180)),
+    ] {
+        let r = mx.row(name).unwrap();
+        for row in [&mx.e.m.rows[r], &mx.hm.rows[r]] {
+            assert!((row.labour / row.out_of(row.main) - h).abs() < 1e-10);
+        }
+    }
+    let env = mx.good("prod:envelope").unwrap();
+    let melt = mx.good("mat:glass").unwrap();
+    assert!(mx.hm.rows.iter().any(|r| r.main == env && r.in_of(sheet) > 0.0));
+    assert!(!mx.hm.rows.iter().any(|r| r.main == env && r.in_of(melt) > 0.0));
+}
+
+#[test]
 fn every_row_the_hand_file_names_is_in_the_menu_of_1750() {
     let mx = matter();
     let hand = compile::read_hand(&texts().hand).unwrap();

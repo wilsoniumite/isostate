@@ -507,3 +507,56 @@ On landfall area 39, a town goes short of food in 46 years after 1900
 before these changes, in 13 after paper and in one after both. Area 4
 goes from none to 24 such years. The results are sensitive to changes far
 from food. The game still uses its own cards.
+
+## Pottery and glass, 16 December 2026
+
+A kiln roof needs tiles. It was buying them at the price of household
+pottery. Counting them with bricks keeps the weight of the roof and lets
+the potter charge for the work of making a dinner service. Nine bills for
+plant change. The change to tiles alone is measured below.
+
+| Works | Earlier hours per tonne | Now | What the estimate counts |
+|---|---:|---:|---|
+| Country pottery | 26 | 475 | A redware shop making pots, jars and dishes |
+| Pottery manufactory | 94 | 649 | Plain creamware with separate biscuit and glaze firings |
+| Glass cone | 118 | 1,452 | Vessels and windows at a forest glasshouse |
+| Sheet glass works | 66 | 119 | Blowing and flattening cylinders |
+| Tank glass furnace | 66 | 119 | The same work after the melt |
+
+These are hours on the card, including the work of inputs made on the
+premises. The records give the labour of parts of that work. The
+[rows](../../crates/isostate-matter/src/needs.rs) give the sums and their
+assumptions. In particular, labour per tonne depends on what the shop
+sold. A tonne of pitchers and a tonne of cups take quite different work.
+
+- **Country ware.** [The Indiana return of 1820, table 6.1](https://www.academia.edu/4223135/_An_Exceedingly_Industrious_Race_of_People_Investigations_at_the_Harmonist_Redware_Kiln_Site_Posey_County_Indiana)
+  gives two people at Rising Sun and 22 tons of clay a year. Assume
+  3,000 hours each, short tons and a weight of clay halfway between the
+  wet and dry weights below. This gives 455 hours per finished tonne.
+- **Creamware.** [Dingler, 1826, pp. 45–51](https://dingler.bbaw.de/articles/ar022009.html)
+  describes a Staffordshire shop working through 4½ tons of clay a week.
+  Count 23 people on paste, forming and firing. Leave out six decorating
+  and one carting. At six twelve-hour days and 1,709 kg of shaped clay
+  per tonne sold, this gives 619 hours. If the account weighed dry clay
+  it gives 477. The [modern mass balance, figure 3.7](https://bureau-industrial-transformation.jrc.ec.europa.eu/sites/default/files/2019-11/cer_bref_0807.pdf#page=154)
+  supplies both weights as estimates. The game's cream-coloured ware used
+  to take the body and heat of porcelain. It now takes ordinary fired clay
+  as a stand-in for the flint body, with another firing and its wear.
+  Both potteries deduct the 5.4 hours a tonne already in the kiln row.
+- **Forest glass.** [Gerber and others, pp. 233–239](https://www.academia.edu/36090927/Court_P%C3%A2turage_de_lEnvers_Volume_2)
+  reconstruct a glasshouse of 1699–1714. Take 15 people on ten openings,
+  a twelve-hour day and 135 kg of saleable glass. One or two people per
+  opening and 120 to 150 kg a day give a wide range, 800 to 2,000 hours
+  a tonne. The middle assumptions give 1,333. Offcuts can be melted again.
+- **Sheet glass.** The [US labour survey, pp. 159–164](https://fraser.stlouisfed.org/files/docs/publications/bls/bls_0441_1927.pdf#page=163)
+  gives 0.709 boxes of single-strength glass per worker-hour by the hand
+  process. At [58.64 lb a box, p. 24](https://www.finance.senate.gov/wp-content/uploads/media/doc/71PrtGlass.pdf#page=28)
+  the work after melting is 53 hours per tonne. Blowing stays manual with a
+  continuous tank. The two methods still share a melt
+  row, so the economy of a continuous furnace remains to be measured.
+
+Matter also has [porcelain](https://alt.kahlaporzellan.com/fileadmin/website/media/download/KAHLA_150_Jahre_Porzellan_Geschichte.pdf#page=22)
+and [drinking glasses](https://fraser.stlouisfed.org/files/docs/publications/bls/bls_0441_1927.pdf#page=140)
+in its household basket. The service life changes how much a household
+buys each year. It does not divide the work on a kilogram sold. Industrial
+glass and porcelain remain available for lamps and insulators.

@@ -20,7 +20,8 @@
 #                   met in a fold (else the cheapest by matter's cost recursion); `count`, a good of matter
 #                   counted in this method as one of the world's goods; `main`, an output of the row other
 #                   than the one the row is written for, where the method stands for that one; `heat_as`,
-#                   the fuel the method's heat is written as, as a named input
+#                   the fuel the method's heat is written as, as a named input. A 'finish' row forms
+#                   each kilogram of the method's own material into a kilogram of the good for sale.
 #   [sector.NAME]   each of the seven land sectors: matter's row and, where known, the value at local
 #                   delivery in hours of wages per tonne (delivered_h_t). This prices the good only.
 #   [measured.NAME] the game's own 1750, measured on main's binary before the compile read it: for each land
@@ -152,8 +153,9 @@ why = "lime and cement: quicklime, slaked lime, hydraulic lime and Portland ceme
 why = "no counterpart: matter has no fermentation"
 
 [good.pottery]
-counterpart = "mat:porcelain"
-why = "porcelain for the table. The potbank makes earthenware but a kiln buys tiles as bricks."
+counterpart = "prod:earthenware"
+also = ["prod:creamware", "prod:china"]
+why = "finished household pottery. The country potter and the manufactory both make earthenware."
 
 [good.gas]
 counterpart = "cpd:CH4"
@@ -166,9 +168,9 @@ also = ["cp:Carbonate:K", "cp:Hydroxide:Na"]
 why = "soap and chemicals: soda, potash and caustic soda, the alkalis the game's chemicals stand for"
 
 [good.glass]
-counterpart = "mat:glass"
-also = ["mat:glass_potash"]
-why = "soda glass and the forest's potash glass"
+counterpart = "prod:sheet_glass"
+also = ["prod:forest_glass", "prod:tumblers"]
+why = "glass sold as sheets and vessels. The glass for a lamp or insulator is still a material."
 
 [good.paper]
 counterpart = "mat:paper"
@@ -296,12 +298,14 @@ keep = "matter has no fermentation (the map)"
 keep = "matter has no fermentation (the map)"
 
 [method.potbank]
-row = "fired clay (tiles, pipes, terracotta) by throw or press, glaze and fire"
-why = "the potbank's earthenware, thrown, glazed and fired"
+row = "fired clay (tiles, pipes, terracotta) by prepare clay and fire"
+finish = "turn country earthenware"
+why = "the potbank's ordinary pots and dishes"
 
 [method.pottery_works]
-row = "porcelain by body of kaolin, feldspar and quartz, fired hard"
-why = "the pottery works' fine ware"
+row = "fired clay (tiles, pipes, terracotta) by prepare clay and fire"
+finish = "form creamware and fire the glaze"
+why = "the manufactory's cream-coloured earthenware with a second firing. The body is a proxy for clay with flint."
 
 [method.gasworks]
 row = "coke bituminous coal (dry and ash-free)"
@@ -348,15 +352,18 @@ why = "Solvay's soda"
 
 [method.glasshouse]
 row = "glass (potash, of the forest) by melt sand with wood ash and lime"
-why = "the glasshouse's potash glass"
+finish = "blow mixed forest glass"
+why = "the forest glasshouse's mixed vessels and windows"
 
 [method.sheet_glass]
 row = "glass (soda-lime) by melt sand with soda and lime"
-why = "soda glass"
+finish = "blow and flatten window cylinders"
+why = "sheet by the hand cylinder process"
 
 [method.tank_furnace]
 row = "glass (soda-lime) by melt sand with soda and lime"
-why = "soda glass at the furnace's reach: matter has no tank furnace of its own"
+finish = "blow and flatten window cylinders"
+why = "the same hand cylinders. A continuous melt alone does not automate blowing. Matter still shares the melt row."
 
 [method.paper_mill]
 row = "paper from linen rags"
