@@ -1585,9 +1585,15 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     }
     crate::mines::note_month(st, P, &Y, &Lex, &rent_ex, &w); // mines: each working's books for the year
 
+    let meals = crate::wants::meals_first(st, C, P, &q_hh, &share, fill, hh_got);
     // engel: what households spent on each need, noted for the observer before prices move
     if P.engel.enabled {
         engel::note_month(st, C, &pc, &subcost, &q_hh, &share, fill);
+        if let Some(m) = &meals {
+            let cost: f64 = m.moved_cost.iter().sum();
+            st.engel.need_spend[0] += cost;
+            st.engel.need_spend[m.table] -= cost;
+        }
         // wants: under room, what households spent on shelter is their room's rent
         if let (Some(s), Some(r)) = (sh, &room_rent) {
             st.engel.need_spend[s] = (0..T).filter(|&t| st.town_active[t]).map(|t| r.hh[t]).sum();
@@ -1947,6 +1953,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
             fam_by_town: &fam_by_town, lord_budget: &lord_budget,
             hh_spend: &hh_spend, lord_spend: &lord_spend, urban_pay: rent_booked.as_deref().unwrap_or(&urban_pay),
             q_hh: &q_hh, q_l: &q_l, share: &share, lord_pop: &lord_pop,
+            meals: meals.as_ref(),
             ledger: &ledger,
             prod_TG: &prod_TG, exports: &exports, imports: &imports, w: &w, supply: &supply,
         });
@@ -2101,7 +2108,9 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         }
     }
     // service 4 is implements, service 0 is food (as hard-coded in Python)
-    st.food_ratio = if P.wants.enabled && P.wants.meals {
+    st.food_ratio = if let Some(m) = &meals {
+        (0..T).map(|t| m.eaten[t] / st.pop[t].max(1.0) / C.subsistence[0]).collect()
+    } else if P.wants.enabled && P.wants.meals {
         // Grain bought to brew is already spoken for. Keep serv_deliv
         // intact for the comparison with all the grain brought home.
         (0..T).map(|t| {
@@ -2134,6 +2143,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         crate::wants::note_month(st, C, P, &crate::wants::Seen {
             budgets: &budgets, urban_pay: &urban_pay, pc: &pc, subcost: &subcost, q_hh: &q_hh, q_l: &q_l,
             share: &share, fill: &ledger.fill, lord_pop: &lord_pop, food: fi_need, food_all: &food_all, prod_TG: &prod_TG,
+            meals: meals.as_ref(),
             ledger: &ledger, fm: &fm, goods_of: &goods_of, w: &w,
         });
     }
