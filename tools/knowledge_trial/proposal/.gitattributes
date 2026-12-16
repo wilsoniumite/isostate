@@ -1,0 +1,2 @@
+*.patch text eol=lf
+legacy/*.json text eol=lf
