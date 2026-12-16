@@ -577,6 +577,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     };
     // wants: the ends, where they act (the linear expenditure system itself, to the bit, without)
     let ends = crate::wants::ends(C, P);
+    let drink = crate::wants::drink_end(C, P, &share);
     // engel: past a reference income the households' marginal shares lean toward
     // a richer set (docs/rules/engel.md); landlords, below, keep their own. After
     // 1900 the richer set itself may lean toward comfort (engel's lean)
@@ -590,18 +591,18 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
                     Some(s) => crate::wants::mask_rows(&rows, s),
                     None => rows,
                 };
-                crate::wants::choose(hpc, &unit, gamma, beta, crate::wants::Rich::Rows(&rows), &P.engel, ends)
+                crate::wants::choose_with_drink(hpc, &unit, gamma, beta, crate::wants::Rich::Rows(&rows), &P.engel, ends, drink.as_ref())
             }
             None => {
                 let rich = match sh {
                     Some(s) => crate::wants::mask(&rich, s),
                     None => rich,
                 };
-                crate::wants::choose(hpc, &unit, gamma, beta, crate::wants::Rich::One(&rich), &P.engel, ends)
+                crate::wants::choose_with_drink(hpc, &unit, gamma, beta, crate::wants::Rich::One(&rich), &P.engel, ends, drink.as_ref())
             }
         }
     } else {
-        crate::wants::choose(hpc, &unit, gamma, beta, crate::wants::Rich::Off, &P.engel, ends)
+        crate::wants::choose_with_drink(hpc, &unit, gamma, beta, crate::wants::Rich::Off, &P.engel, ends, drink.as_ref())
     };
     let subcost = if room_rent.is_some() { full_sub } else { subcost };
     // the far cost (docs/rules/far-cost.md): the month's spending by need, each town's (nothing while off)
@@ -625,7 +626,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     ledger.ask((Buyer::Households, Trade::Day), Line::new(towns.clone(), towns.clone(), Fold::EachRow, d_hh));
 
     // (the landlords' budgets are reckoned above, before the room's month)
-    let (q_l, _) = crate::wants::choose(lpcg, &unit, gamma, lord_beta, crate::wants::Rich::Off, &P.engel, ends);
+    let (q_l, _) = crate::wants::choose_with_drink(lpcg, &unit, gamma, lord_beta, crate::wants::Rich::Off, &P.engel, ends, drink.as_ref());
     let mut d_lord = goods_from_services(&q_l, &share, &props);
     for t in 0..T {
         for v in d_lord.row_mut(t) {

@@ -302,7 +302,7 @@ pub fn seed_firms(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, pbar:
     let props = C.household_props(&st.tech_year);
     let (share, unit) = econ::service_mix_widths(pbar, &props, &crate::tree::widths(C, P)); // tree: a width for each need
     // wants (docs/rules/wants.md): without shelter, less the room's rent, and bent toward the ends
-    let q = match crate::wants::seed_choice(C, P, &unit, pbar) {
+    let q = match crate::wants::seed_choice(C, P, &unit, pbar, &share) {
         Some(q) => q,
         None => econ::les(&vec![2.1; T], &unit, &C.subsistence, &C.shares).0,
     };
