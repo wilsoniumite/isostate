@@ -186,6 +186,16 @@ pub fn dearth_depth(pp: &PeopleParams, food_min: f64) -> f64 {
     ((pp.dearth_from - food_min) / (pp.dearth_from - pp.dearth_full).max(1e-9)).clamp(0.0, 1.0)
 }
 
+/// Deaths and sailings both answer to the same shortage. The newspaper
+/// separately reports whether the whole town ran short.
+pub(crate) fn town_dearth(st: &State, P: &Params, t: usize) -> f64 {
+    if P.engel.preview_meals {
+        st.engel.meals.peak_dearth(t)
+    } else {
+        dearth_depth(&P.people, st.food_min_acc[t])
+    }
+}
+
 /// How far drains and clean water have come at `y` baskets a head, 0 to 1:
 /// what they take off crowding's toll (`ages::year`).
 pub fn drains(pp: &PeopleParams, y: f64) -> f64 {
@@ -212,7 +222,7 @@ pub fn growth(st: &mut State, P: &Params, y: &[f64], year: i64, events: &mut Vec
         if !st.town_active[t] {
             continue;
         }
-        let depth = dearth_depth(pp, st.food_min_acc[t]);
+        let depth = town_dearth(st, P, t);
         let mut rate = 0.0;
         if depth > 0.0 && pp.emigration > 0.0 {
             let port = ports.iter().copied().filter(|&j| st.town_cost[(t, j)].is_finite()).min_by(|&a, &b| st.town_cost[(t, a)].total_cmp(&st.town_cost[(t, b)]));

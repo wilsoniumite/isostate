@@ -78,6 +78,7 @@ pub fn growth(st: &mut State, C: &Content, P: &Params, year: i64, events: &mut V
     crate::ages::year(st, C, P, &y, year);
     st.y_acc.iter_mut().for_each(|v| *v = 0.0);
     st.food_min_acc.iter_mut().for_each(|v| *v = 9.0);
+    st.engel.meals.new_year();
     g
 }
 

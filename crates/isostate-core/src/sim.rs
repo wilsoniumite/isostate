@@ -502,6 +502,7 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, year: i64
         st.y_ratio = st.y_acc.iter().map(|v| v / 12.0).collect();
         st.y_acc.iter_mut().for_each(|v| *v = 0.0);
         st.food_min_acc.iter_mut().for_each(|v| *v = 9.0);
+        st.engel.meals.new_year();
     }
     // abroad (docs/rules/abroad.md): with ideas by sea each port has abroad for a neighbour
     match crate::abroad::sea(st, C, P, year).filter(|_| !warm) {

@@ -2179,7 +2179,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     }
     // service 4 is implements, service 0 is food (as hard-coded in Python)
     st.food_ratio = if !meal_orders.is_empty() {
-        st.engel.meals.receive(C, &st.pop, &meal_orders, &share, &ledger.fill, &decay)
+        st.engel.meals.receive(C, &P.people, &st.pop, &meal_orders, &share, &ledger.fill, &decay)
     } else if let Some(m) = &meals {
         (0..T).map(|t| m.eaten[t] / st.pop[t].max(1.0) / C.subsistence[0]).collect()
     } else if P.wants.enabled && P.wants.meals {

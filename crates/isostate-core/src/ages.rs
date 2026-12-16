@@ -585,7 +585,7 @@ pub fn year(st: &mut State, C: &Content, P: &Params, y: &[f64], _year: i64) {
         st.ages.town_births[t] = b;
         let h = hazards(ap, P.people.y_still, yt, crowd(st, P, t, yt), &medicine(st, C, P, t));
         let mut dead = c.deaths(&h);
-        let x = P.people.dearth * crate::peopling::dearth_depth(&P.people, st.food_min_acc[t]) * n0;
+        let x = P.people.dearth * crate::peopling::town_dearth(st, P, t) * n0;
         let more = c.more_deaths(&dead, x, ap.dearth, frail);
         for (d, m) in dead.iter_mut().zip(&more) {
             *d += m;

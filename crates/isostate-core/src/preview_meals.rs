@@ -7,7 +7,7 @@
 //! zero (food), divided by the monthly ration. Another food can supply that
 //! need through the same mixture as the rest of the economy.
 
-use crate::{content::Content, mat::Mat};
+use crate::{content::Content, mat::Mat, peopling::{PeopleParams, dearth_depth}};
 
 const BUDGETS: [f64; 5] = [0.375, 0.525, 0.8, 1.25, 2.05];
 pub type Groups = [f64; BUDGETS.len()];
@@ -78,6 +78,8 @@ pub struct Meals {
     // When several goods supply food, keep their portions separate for
     // spoilage. Indexed by eligible food goods only, not every world good.
     by_food: Vec<Groups>,
+    /// Worst month in each town since the last reckoning of people.
+    peak_dearth: Vec<f64>,
     pub month: Reading,
 }
 
@@ -90,12 +92,22 @@ pub struct Reading {
     pub ordered: f64,
     pub delivered: f64,
     pub eaten: Groups,
+    /// People below the food line, counted before averaging across towns.
+    pub hungry: f64,
     pub prepared: f64,
     pub lost: f64,
     pub closing: f64,
 }
 
 impl Meals {
+    pub(crate) fn peak_dearth(&self, t: usize) -> f64 {
+        self.peak_dearth.get(t).copied().unwrap_or(0.)
+    }
+
+    pub(crate) fn new_year(&mut self) {
+        self.peak_dearth.fill(0.);
+    }
+
     /// Preserve the mix of non-food purchases from each group's ordinary
     /// choice. Landlords keep their own orders. Rent, if any, has been paid.
     pub(crate) fn orders(
@@ -139,10 +151,11 @@ impl Meals {
     /// grain for home brewing a second time. The groups use each food in
     /// proportion to what's available in the cupboard and this delivery.
     pub(crate) fn receive(
-        &mut self, c: &Content, pop: &[f64], orders: &[Groups], share: &Mat, fill: &Mat, decay: &[f64],
+        &mut self, c: &Content, pp: &PeopleParams, pop: &[f64], orders: &[Groups], share: &Mat, fill: &Mat, decay: &[f64],
     ) -> Vec<f64> {
         let mut month = Reading::default();
         let mut ratio = vec![0.; pop.len()];
+        self.peak_dearth.resize(pop.len(), 0.);
         let foods = &c.servers[0];
         if foods.len() > 1 {
             self.by_food.resize(pop.len() * foods.len(), Groups::default());
@@ -152,6 +165,7 @@ impl Meals {
             month.people += people;
             let delivered = crate::wants::delivered_share(c, t, 0, share, fill);
             let mut eaten = 0.;
+            let mut depth = 0.;
             for (i, stock) in self.pantry[t].iter_mut().enumerate() {
                 month.opening += *stock;
                 let mut available = *stock;
@@ -163,6 +177,10 @@ impl Meals {
                     month.delivered += heads * bought;
                     month.prepared += heads * uses.extra;
                     month.eaten[i] += heads * uses.eat;
+                    if uses.eat < crate::facts::FAMINE_LINE {
+                        month.hungry += heads;
+                    }
+                    depth += dearth_depth(pp, uses.eat);
                     eaten += heads * uses.eat;
                     *stock = heads * uses.keep;
                 }
@@ -184,6 +202,10 @@ impl Meals {
                 month.closing += *stock;
             }
             ratio[t] = eaten / people.max(1.);
+            // A bigger dinner in another household cannot feed a hungry
+            // family. Compare whole months, so hunger in different months
+            // never adds up to a single, fictitious famine.
+            self.peak_dearth[t] = self.peak_dearth[t].max(depth / BUDGETS.len() as f64);
         }
         self.month = month;
         ratio
@@ -193,6 +215,36 @@ impl Meals {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_full_town_average_can_hide_a_hungry_fifth() {
+        let mut c = crate::default_content();
+        c.servers[0] = vec![(0, 1.)];
+        let pp = PeopleParams::default();
+        let mut m = Meals { pantry: vec![[0.; 5]], ..Meals::default() };
+        let mut share = Mat::zeros(1, c.G * c.S);
+        let mut fill = Mat::zeros(1, c.G);
+        share[(0, 0)] = 1.;
+        fill[(0, 0)] = 1.;
+        let decay = vec![0.; c.G];
+        for short in [0, 1] {
+            let mut plans = [5.; 5];
+            plans[short] = 0.6;
+            // Start the month with empty cupboards.
+            m.pantry[0].fill(0.);
+            let ratio = m.receive(&c, &pp, &[50.], &[plans], &share, &fill, &decay);
+            assert!(ratio[0] > 1.);
+            assert_eq!(m.month.hungry, 10.);
+            assert!((m.peak_dearth(0) - 0.2).abs() < 1e-10);
+        }
+        let kept = m.pantry[0];
+        m.new_year();
+        assert_eq!(m.peak_dearth(0), 0.);
+        assert_eq!(m.pantry[0], kept);
+        m.pantry[0].fill(0.);
+        let ratio = m.receive(&c, &pp, &[50.], &[[0.8; 5]], &share, &fill, &decay);
+        assert!((m.peak_dearth(0) - dearth_depth(&pp, ratio[0])).abs() < 1e-10);
+    }
 
     #[test]
     fn two_foods_keep_their_own_loss_in_the_cupboard() {
@@ -207,7 +259,7 @@ mod tests {
         fill[(0, 1)] = 0.5;
         let mut decay = vec![0.; c.G];
         decay[1] = 1.;
-        let ratio = m.receive(&c, &[5.], &[[4.; 5]], &share, &fill, &decay);
+        let ratio = m.receive(&c, &PeopleParams::default(), &[5.], &[[4.; 5]], &share, &fill, &decay);
         assert_eq!(m.month.people, 5.);
         assert_eq!(m.month.delivered, 15.);
         assert!(ratio[0] <= 1.12 && m.month.prepared > 0.);
@@ -217,7 +269,7 @@ mod tests {
         // remainder. The absent population carries no new food away.
         share[(0, 0)] = 0.;
         share[(0, c.S)] = 1.;
-        m.receive(&c, &[0.], &[[0.; 5]], &share, &fill, &decay);
+        m.receive(&c, &PeopleParams::default(), &[0.], &[[0.; 5]], &share, &fill, &decay);
         assert_eq!(m.month.people, 0.);
         assert_eq!(m.month.closing, old);
         assert_eq!(m.month.lost, 0.);
@@ -240,7 +292,7 @@ mod tests {
         fill[(0, 0)] = 0.25;
         let mut share = Mat::zeros(1, c.G * c.S);
         share[(0, 0)] = 1.;
-        m.receive(&c, &[50.], &plans, &share, &fill, &vec![0.; c.G]);
+        m.receive(&c, &PeopleParams::default(), &[50.], &plans, &share, &fill, &vec![0.; c.G]);
         assert!((m.month.delivered - 50. * 0.25 * q[(0, 0)]).abs() < 1e-10);
         assert_eq!(m.month.prepared, 0.);
         assert!(m.month.eaten[0] < m.month.eaten[4]);

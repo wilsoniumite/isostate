@@ -2190,6 +2190,10 @@ fn region_meals(answers: Option<&crate::inspector::Answers>, live_now: bool) -> 
 
 fn meals_row(p: &mut ChildSpawnerCommands, f: &Handle<Font>, meals: &isostate_core::inspect::Group) {
     let Some(((_, date), shares)) = meals.rows.split_first() else { return };
+    let (shares, hunger) = match shares.split_last() {
+        Some(((label, value), rest)) if label == isostate_core::inspect::BELOW_RATION => (rest, Some(value)),
+        _ => (shares, None),
+    };
     p.spawn(Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(2.0), margin: UiRect::vertical(Val::Px(4.0)), flex_shrink: 0.0, ..default() }).with_children(|c| {
         c.spawn(Node { justify_content: JustifyContent::SpaceBetween, align_items: AlignItems::Baseline, ..default() }).with_children(|h| {
             h.spawn(text(f, &meals.name, 16.0, INK));
@@ -2201,7 +2205,9 @@ fn meals_row(p: &mut ChildSpawnerCommands, f: &Handle<Font>, meals: &isostate_co
                 row.spawn(text(f, percent, 16.0, INK));
             }
         });
-        c.spawn(text(f, "100% is one monthly ration per person.", 13.0, MUTED));
+        if let Some(line) = hunger {
+            c.spawn(text(f, line, 13.0, MUTED));
+        }
     });
 }
 

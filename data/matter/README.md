@@ -40,7 +40,12 @@ game's usual rules. Take back restores the state before the last edit.
 * Five household budgets in each town choose meals and keep food for
   later. They shape the first firms and the markets of the 1740s.
   What they put away in December 1749 is there in January 1750. Each
-  budget represents a fifth of the people in town.
+  budget represents a fifth of the people in town. In Markets, Region
+  shows how much each fifth ate last month and how many people had less
+  than 82% of a ration. A town's worst month for deaths and emigration
+  is the one with the deepest shortage averaged over its five groups.
+  A large meal in one household cannot offset another household's hunger.
+  Town hunger in the news still means the town as a whole ran short.
 * Both starts limit mining to the merchants' orders. A service can
   be sold the month after it is made. The merchant cannot keep the
   unsold part for another month or aim at two months in reserve.
