@@ -107,7 +107,11 @@ fn game_with(lines: &str, method: bool) -> Content {
 /// stage 0 as `default_content` makes it, and its tree laid over it.
 fn game_of(text: &str) -> Content {
     let base = default_content_of(text).expect("the scratch content is valid");
-    tree::lay(&base, text, default_params().tree.stage).expect("the scratch content's tree is valid")
+    // Lay the scratch world's own goods, with the same discoveries and
+    // machine improvements that the game uses when the run begins.
+    let p = default_params();
+    tree::lay_all(&base, text, p.tree.stage, (p.people.enabled, p.tree.causes, p.tasks.rungs), &[], None)
+        .expect("the scratch content's tree is valid")
 }
 
 /// A sweep as the command line runs it, on the content given (or the rules' own).
