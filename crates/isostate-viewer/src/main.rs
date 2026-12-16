@@ -59,7 +59,6 @@ mod note;
 mod overlay;
 mod pick;
 mod plan;
-mod preview;
 mod ranges;
 mod rails;
 mod replay;
@@ -128,7 +127,6 @@ use year::mesh_sum;
 
 struct Args {
     run: String,
-    preview: Option<std::path::PathBuf>,
     year: Option<i32>,
     shot: Option<String>,
     size: (u32, u32),
@@ -184,9 +182,7 @@ struct Args {
     /// the new game begins at landfall, one town in a corner (`--landfall`;
     /// docs/rules/landfall.md)
     landfall: bool,
-    /// the new game's settlers by ship and ideas by sea, where asked for
-    /// (`--settlers on|off`, `--ideas-by-sea on|off`; docs/rules/landfall.md,
-    /// "The start's switches"); None is the start's own
+    /// Both starts use their own fixed rules.
     switches: isostate_core::save::Switches,
     /// the new game's island's settings, where asked for (`--island hills=1400,rain=600`;
     /// isostate_core::island, docs/rules/land.md, "The island's settings")
@@ -293,14 +289,6 @@ it was left, behind a short card (Go on, or Begin again). --family plays the fam
   --landfall           a new game begun at landfall: one town of 5,000 settlers in a corner of
                        the region, its people answering to the free land, and settlers coming
                        by sea (docs/rules/landfall.md). A saved game says its start itself
-  --settlers on|off    a new game with settlers by ship or without (on at landfall, off in
-                       a settled start). A saved game says how it began
-  --ideas-by-sea on|off
-                       a new game whose ports learn from abroad, or not (on at landfall, off
-                       in a settled start). In a game both are switches of the Rules tab
-  --experimental       a new game under the experimental rules: the newest systems, not yet
-                       the game's and not through its checks (docs/designs/experimental.md),
-                       on the game's own planet. A saved game says its rules itself
   --island NAME=VALUE[,NAME=VALUE...]
                        a new game on a planet made otherwise. The region is a piece of a planet
                        made from the planet's number, and the planet's knobs are its settings:
@@ -407,12 +395,10 @@ Pictures and checks with no window:
   --ground-debug       draw the ground as flat class colours and nothing else
   --class-map          write the CPU's land class under every pixel of each view, and stop
   --script STEPS       play keys and clicks and print what happens (see src/script.rs)
-  --page-shot PATH[,more][,family][,start:WORD][,settlers:off][,ideas-by-sea:off][,experimental][,tip:NAME][,begin][,goon]
-                       a picture of the start page, with More open, with the family game
-                       chosen, with a start chosen and landfall's switches off, and then
-                       Begin pressed: the game it starts takes a picture of its own
-                       (PATH-island.png). With goon, Go on pressed for the newest saved
-                       game: where its planet is not stored yet, the page as it waits for it
+  --page-shot PATH[,planet|load|settings|credits][,family][,start:WORD][,tip:NAME][,begin][,goon]
+                       a picture of the main menu or the requested page. With begin,
+                       open the chosen game and take a picture (PATH-island.png).
+                       With goon, continue the newest compatible saved game.
 
 The standard shots (src/shots.rs) and the lab (src/lab.rs):
 
@@ -459,8 +445,7 @@ pub const BRANCH: &str = env!("ISOSTATE_BRANCH");
 /// branch unless it is the main one (a contributor's `contrib/lexi` is "Lexi"), and the commit's
 /// first eight figures, a dot between each: "Isolated State 0.2.0 · Lexi · 4fc18fa1".
 pub fn build_line() -> String {
-    let title = build_line_of(VERSION, BRANCH, note::COMMIT);
-    if preview::path().is_some() { format!("{title} · Preview · No saves") } else { title }
+    build_line_of(VERSION, BRANCH, note::COMMIT)
 }
 
 fn build_line_of(version: &str, branch: &str, commit: &str) -> String {
@@ -495,7 +480,7 @@ fn parse_args() -> Args {
         println!("{}", version_line());
         std::process::exit(0);
     }
-    match parse(&v).and_then(|a| preview::options(a, preview::path().as_deref())) {
+    match parse(&v) {
         Ok(a) => a,
         // asked for
         Err(e) if e.is_empty() => {
@@ -517,15 +502,6 @@ fn number<T: std::str::FromStr>(opt: &str, s: &str) -> Result<T, String> {
     // "nan" and "inf" read as numbers, and would hang a wait or blank a season
     let endless = s.parse::<f32>().is_ok_and(|x| !x.is_finite());
     s.parse().ok().filter(|_| !endless).ok_or_else(|| format!("{opt}: {s} is not a number it can take"))
-}
-
-/// A switch on the command line: on or off.
-fn on_off(opt: &str, s: &str) -> Result<bool, String> {
-    match s.trim() {
-        "on" => Ok(true),
-        "off" => Ok(false),
-        s => Err(format!("{opt} takes on or off, not {s}")),
-    }
 }
 
 /// Two numbers with `sep` between them, as in --look 31.5,29.5 and --size 1600x1000.
@@ -556,7 +532,6 @@ fn named(opt: &str, s: String, what: &str) -> Result<String, String> {
 fn parse(v: &[String]) -> Result<Args, String> {
     let mut a = Args {
         run: "runs/landlords/run.bin".into(),
-        preview: None,
         year: None,
         shot: None,
         size: (1600, 1000),
@@ -697,9 +672,6 @@ fn parse(v: &[String]) -> Result<Args, String> {
             // (until 0.3.0 `--old-land` began a game on the first island and `--new-land` did nothing)
             "--old-land" | "--new-land" => return Err(format!("{opt} is no longer an option: {}", isostate_core::island::ONE_LAND)),
             "--landfall" => { a.landfall = true; a.new = true; a.fresh = true; }
-            "--settlers" => { a.switches.settlers = Some(on_off(opt, &next(i)?)?); a.new = true; a.fresh = true; i += 1; }
-            "--ideas-by-sea" => { a.switches.ideas_by_sea = Some(on_off(opt, &next(i)?)?); a.new = true; a.fresh = true; i += 1; }
-            "--experimental" => { a.switches.experimental = true; a.new = true; a.fresh = true; }
             "--island" => { a.island = a.island.and(&isostate_core::island::Island::parse(&next(i)?)?); a.new = true; a.fresh = true; i += 1; }
             "--load" => { a.load = Some(named(opt, next(i)?, "the name of a saved game")?); i += 1; }
             "--save" => { a.save = Some(named(opt, next(i)?, "the name of a file to keep the game in")?); i += 1; }
@@ -840,9 +812,6 @@ fn parse(v: &[String]) -> Result<Args, String> {
     if let (true, Some(file)) = (a.landfall, &a.load) {
         return Err(format!("--landfall starts a new game, and --load goes on with one: a saved game is played again from the start it says without being told, so leave --landfall out to go on with {file}"));
     }
-    if let (false, Some(file)) = (a.switches.plain(), &a.load) {
-        return Err(format!("--settlers, --ideas-by-sea and --experimental begin a new game, and --load goes on with one: a saved game is played again as it began without being told, and in a game the first two are switches of the Rules tab, so leave them out to go on with {file}"));
-    }
     if let (false, Some(file)) = (a.island.plain(), &a.load) {
         return Err(format!("--island makes a new island, and --load goes on with one: a saved game is played again on the island it was made with without being told, so leave --island out to go on with {file}"));
     }
@@ -929,7 +898,6 @@ fn opening(a: &Args) -> live::Opening {
     // the standard shots are pictures too
     let pictures = !a.views.is_empty() || a.shot.is_some() || a.describe.is_some() || a.class_map || a.shots.is_some();
     live::Opening {
-        preview: a.preview.clone(),
         seed: a.seed,
         families: a.families,
         advance: a.advance,
@@ -1389,7 +1357,7 @@ fn main() {
     // a map view whose good a game will not have is refused before its island is made: the
     // goods are the rules' own (those of a saved game, or the game's for a new one). A recorded
     // run's goods are known once it is read, which is quick, and are checked then.
-    if args.new && args.preview.is_none() {
+    if args.new {
         let rules = args.load.as_ref().and_then(|p| isostate_core::save::Save::from_text(&std::fs::read_to_string(p).ok()?).ok()).map_or(isostate_core::params::Rules::Game, |s| s.played_under());
         // (with the production tree laid as the rules lay it: town gas and beer are the tree's goods)
         let c = isostate_core::tree::content(&rules.params(), rules.content()).unwrap_or_else(|_| rules.content());
@@ -1844,7 +1812,6 @@ fn note_about(args: &Args, r: &Replay, families: Option<&family::FamilyView>, li
     let (island, kept_in) = if live {
         let rules = args.load.as_ref().and_then(|p| isostate_core::save::Save::from_text(&std::fs::read_to_string(p).ok()?).ok()).map_or(isostate_core::params::Rules::Game, |s| s.played_under());
         let rules = match rules {
-            _ if args.preview.is_some() => "the preview rules",
             isostate_core::params::Rules::Game => "the game's rules",
         };
         let n = families.map_or(args.families, |f| f.families.len());
@@ -1853,7 +1820,6 @@ fn note_about(args: &Args, r: &Replay, families: Option<&family::FamilyView>, li
             live::Keeping::Autosave => format!("kept in {}", saves::autosave(r.header.meta.seed, n).display()),
             live::Keeping::Trial(_) => format!("kept in {}", saves::trial(r.header.meta.seed, n).display()),
             live::Keeping::Session => format!("kept in {}", saves::session(r.header.meta.seed, n).display()),
-            live::Keeping::Nowhere if args.preview.is_some() => "a preview, played without saving".to_string(),
             live::Keeping::Nowhere => "not kept, since nobody is at it (a script or pictures)".to_string(),
         };
         (format!("Planet {} with {}, under {rules}, {land}", r.header.meta.seed, families_words(n)), kept)
@@ -1916,7 +1882,7 @@ impl Begun {
         Begun { seed: s.seed, families: s.families, landfall: s.landfall, switches, island: s.island.clone(), to: Some(s.to.unwrap_or(1900)) }
     }
 
-    /// In words: "from landfall, no settlers, rain=600,lakes=0, played to 1950".
+    /// In words: "from landfall, rain=600,lakes=0, played to 1950".
     fn words(&self) -> String {
         let mut w = vec![if self.landfall { "from landfall".to_string() } else { "settled".to_string() }];
         w.extend(saves::switch_words(self.switches).into_iter().map(String::from));
@@ -1929,19 +1895,9 @@ impl Begun {
 
     /// The command line that begins the same game anew, a family game or a sandbox.
     fn command(&self, family: bool) -> String {
-        let on = |b: bool| if b { "on" } else { "off" };
         let mut c = format!("--new {} --seed {} --families {}", if family { "--family" } else { "--sandbox" }, self.seed, self.families);
         if self.landfall {
             c.push_str(" --landfall");
-        }
-        if let Some(b) = self.switches.settlers {
-            c.push_str(&format!(" --settlers {}", on(b)));
-        }
-        if let Some(b) = self.switches.ideas_by_sea {
-            c.push_str(&format!(" --ideas-by-sea {}", on(b)));
-        }
-        if self.switches.experimental {
-            c.push_str(" --experimental");
         }
         if !self.island.plain() {
             c.push_str(&format!(" --island {}", self.island.words()));
@@ -4679,17 +4635,10 @@ mod tests {
         for said in ["hills=1400", "lakes=0"] {
             assert!(args(&format!("--island {said}")).err().unwrap().contains("does nothing on a piece of a globe"), "{said}");
         }
-        // the start's two switches ask for a new game, on or off, and not a saved one
-        let a = args("--landfall --settlers off --ideas-by-sea on").unwrap();
-        assert!(a.new && a.fresh && a.landfall);
-        assert_eq!(a.switches, isostate_core::save::Switches { settlers: Some(false), ideas_by_sea: Some(true), experimental: false });
-        assert_eq!(args("--ideas-by-sea off").unwrap().switches, isostate_core::save::Switches { settlers: None, ideas_by_sea: Some(false), experimental: false });
-        let a = args("--experimental").unwrap();
-        assert!(a.new && a.switches.experimental && !a.switches.plain());
+        for retired in ["--settlers off", "--ideas-by-sea on", "--experimental"] {
+            assert!(args(retired).is_err(), "{retired}");
+        }
         assert!(args("--landfall").unwrap().switches.plain() && args("--new").unwrap().switches.plain());
-        assert_eq!(args("--settlers no").err().unwrap(), "--settlers takes on or off, not no");
-        assert_eq!(args("--settlers").err().unwrap(), "--settlers needs a value after it");
-        assert!(args("--settlers off --load mine.json").err().unwrap().starts_with("--settlers, --ideas-by-sea and --experimental begin a new game, and --load goes on with one"));
         // the island's settings (isostate_core::island) make a new game, are tried on the start
         // asked for before an island is made, and are refused beside --load
         // (the land is a piece of a globe: rain and coal are the planet's knobs)
@@ -4855,7 +4804,7 @@ mod tests {
         // asking for the list
         assert_eq!(args("--help").err().unwrap(), "");
         // the list names every option the reader knows
-        for opt in ["--new", "--seed", "--landfall", "--settlers", "--ideas-by-sea", "--load", "--save", "--keep", "--sandbox", "--family", "--families", "--to", "--advance", "--demo", "--year", "--size", "--at", "--look", "--yaw", "--pitch", "--dist", "--no-tilt", "--season", "--pick", "--overlay", "--describe", "--probe", "--xray", "--bare", "--town", "--view", "--shot", "--wait", "--frames", "--time", "--fps", "--measure", "--relief", "--strip", "--pan", "--crop", "--ground-debug", "--class-map", "--script", "--shots", "--land-shots", "--shots-compare", "--shots-note", "--compare-shots", "--compare", "--lab", "--out", "--tilt", "--loupe", "--turn", "--census", "--places", "--version", "--help", "--start-page", "--page-shot", "--carry-planets"] {
+        for opt in ["--new", "--seed", "--landfall", "--load", "--save", "--keep", "--sandbox", "--family", "--families", "--to", "--advance", "--demo", "--year", "--size", "--at", "--look", "--yaw", "--pitch", "--dist", "--no-tilt", "--season", "--pick", "--overlay", "--describe", "--probe", "--xray", "--bare", "--town", "--view", "--shot", "--wait", "--frames", "--time", "--fps", "--measure", "--relief", "--strip", "--pan", "--crop", "--ground-debug", "--class-map", "--script", "--shots", "--land-shots", "--shots-compare", "--shots-note", "--compare-shots", "--compare", "--lab", "--out", "--tilt", "--loupe", "--turn", "--census", "--places", "--version", "--help", "--start-page", "--page-shot", "--carry-planets"] {
             assert!(USAGE.contains(opt), "the usage text leaves out {opt}");
         }
     }
@@ -4938,11 +4887,11 @@ mod tests {
     /// command line as given, and read back from it the same.
     #[test]
     fn a_game_begun_says_how_and_begins_again_the_same() {
-        let a = args("--new --family --seed 39 --families 4 --landfall --settlers off --island rain=1.5,woods=0.5 --to 1950").unwrap();
+        let a = args("--new --family --seed 39 --families 4 --landfall --island rain=1.5,woods=0.5 --to 1950").unwrap();
         let b = begun(&a, 39, 4).unwrap();
-        assert_eq!(b.words(), "from landfall, no settlers, rain=1.5,woods=0.5, played to 1950");
+        assert_eq!(b.words(), "from landfall, rain=1.5,woods=0.5, played to 1950");
         let again = b.command(true);
-        assert!(again.starts_with("--new --family --seed 39 --families 4 --landfall --settlers off --island "), "{again}");
+        assert!(again.starts_with("--new --family --seed 39 --families 4 --landfall --island "), "{again}");
         // the command read as a command line begins the same game
         let a2 = args(&again).unwrap();
         assert_eq!(begun(&a2, 39, 4), Some(b));

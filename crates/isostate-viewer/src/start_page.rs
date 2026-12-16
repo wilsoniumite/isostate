@@ -648,7 +648,7 @@ impl Choices {
 
     /// The island the small map is of (its planet not to be made, drawn by height).
     pub fn map_ask(&self) -> MapAsk {
-        MapAsk { seed: self.seed, landfall: self.landfall(), island: self.island_said(), make: false, view: island_map::PlanetView::Height, experimental: false }
+        MapAsk { seed: self.seed, landfall: self.landfall(), island: self.island_said(), make: false, view: island_map::PlanetView::Height }
     }
 
     /// Put the region's middle at `lat`, `lon` (degrees), as a click on the planet does.
@@ -1304,17 +1304,6 @@ fn tip(name: &str, says: &str) -> crate::tips::Tip {
     crate::tips::Tip::new(name, crate::tips::TipBody { term: name.to_string(), says: g.pieces(says, g.key_of(name)), ..default() })
 }
 
-/// The tooltip of Rules: what the experimental rules are, then one row for
-/// each system they turn on, its name and a plain line, and a link for each
-/// to Wikipedia where it has one (`isostate_core::experimental::SET`).
-pub fn rules_tip() -> crate::tips::Tip {
-    use crate::words::{Link, plain};
-    let g = crate::words::glossary();
-    let set = isostate_core::experimental::SET;
-    let rows = set.iter().map(|l| (plain(l.label), g.pieces(l.says, None))).collect();
-    let links = set.iter().filter(|l| !l.wiki.is_empty()).map(|l| (Link::Wiki(l.wiki.to_string()), l.wiki.to_string())).collect();
-    crate::tips::Tip::new("Rules", crate::tips::TipBody { term: "Rules".to_string(), says: g.pieces("This saved game uses the experimental rules it started with.", None), rows, links, ..default() })
-}
 
 /// Run the page, and return the program's exit code.
 pub fn run(asked: Asked, t0: std::time::Instant) -> i32 {

@@ -13,11 +13,19 @@ fn both_starts_use_the_same_world_and_replay_next_month() -> Result<(), String> 
         assert!(p.ports.enabled && p.firms.by_month);
         assert!(!p.abroad.ideas && !game.begun.experimental);
         assert_eq!(p.immigration.enabled, landfall);
-        assert_eq!(c.goods_groups.iter().filter(|g| g.name.starts_with("matter_")).map(|g| g.members.len()).sum::<usize>(), 264);
+        // The six foundry goods also join the groups added by Matter.
+        let members: Vec<_> = c.goods_groups.iter().flat_map(|g| &g.members).collect();
+        for name in c.good_index.keys() {
+            assert_eq!(members.iter().filter(|&&key| key == name).count(), 1, "{name}");
+        }
         for _ in 0..14 {
             game.month()?;
         }
         let written = game.save(124);
+        assert_eq!(written.format, 8);
+        let mut earlier = written.clone();
+        earlier.format = 6;
+        assert!(earlier.params().is_err() && save::load(&earlier, |_| {}).is_err());
         let saved = Save::from_text(&written.to_text())?;
         let mut resumed = save::load(&saved, |_| {})?;
         assert!(!resumed.drifted && resumed.refused.is_empty());

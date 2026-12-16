@@ -61,19 +61,14 @@ pub const KEPT: usize = 3;
 pub const GAMES_KEPT: usize = 9;
 
 /// The folder for saved games: `ISOSTATE_SAVES` if set; else the usual place
-/// for a program's own files (on Windows under %APPDATA%); else `saves`
-/// beside the working directory.
+/// for a program's own files. The new economy keeps its own saves
+/// apart from 0.6. A local folder is the fallback without a home directory.
 pub fn folder() -> PathBuf {
     folder_from(|name| std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from))
 }
 
 /// `folder`, given how to look up an environment variable.
 fn folder_from(var: impl Fn(&str) -> Option<PathBuf>) -> PathBuf {
-    // Keep notes, planet cache and window settings apart as well. A
-    // preview has no game files, even in this separate folder.
-    if let Some(path) = var("ISOSTATE_PREVIEW") {
-        return path.with_file_name("preview-data");
-    }
     if let Some(dir) = var("ISOSTATE_SAVES") {
         return dir;
     }
@@ -85,8 +80,8 @@ fn folder_from(var: impl Fn(&str) -> Option<PathBuf>) -> PathBuf {
         var("XDG_DATA_HOME").or_else(|| var("HOME").map(|d| d.join(".local").join("share"))).map(|d| d.join("isolated-state"))
     };
     match home {
-        Some(dir) => dir.join("saves"),
-        None => PathBuf::from("saves"),
+        Some(dir) => dir.join("matter-saves"),
+        None => PathBuf::from("matter-saves"),
     }
 }
 
@@ -930,20 +925,18 @@ mod tests {
     fn the_folder_is_the_players_own_or_beside_the_working_directory() {
         let env = |pairs: &'static [(&'static str, &'static str)]| move |name: &str| pairs.iter().find(|(k, _)| *k == name).map(|(_, v)| PathBuf::from(v));
         // nothing to go by: beside the working directory
-        assert_eq!(folder_from(env(&[])), PathBuf::from("saves"));
+        assert_eq!(folder_from(env(&[])), PathBuf::from("matter-saves"));
         // the usual place for this system
         let usual = folder_from(env(&[("APPDATA", "C:/Users/x/AppData/Roaming"), ("HOME", "/home/x"), ("XDG_DATA_HOME", "/data/x")]));
         if cfg!(windows) {
-            assert_eq!(usual, Path::new("C:/Users/x/AppData/Roaming").join("Isolated State").join("saves"));
+            assert_eq!(usual, Path::new("C:/Users/x/AppData/Roaming").join("Isolated State").join("matter-saves"));
         } else if cfg!(target_os = "macos") {
-            assert_eq!(usual, Path::new("/home/x/Library/Application Support/Isolated State/saves"));
+            assert_eq!(usual, Path::new("/home/x/Library/Application Support/Isolated State/matter-saves"));
         } else {
-            assert_eq!(usual, Path::new("/data/x/isolated-state/saves"));
+            assert_eq!(usual, Path::new("/data/x/isolated-state/matter-saves"));
         }
         // a folder that was named wins
         assert_eq!(folder_from(env(&[("ISOSTATE_SAVES", "D:/games"), ("APPDATA", "C:/Users/x/AppData/Roaming")])), PathBuf::from("D:/games"));
-        let preview = folder_from(env(&[("ISOSTATE_PREVIEW", "world/params.toml"), ("ISOSTATE_SAVES", "games")]));
-        assert_eq!(preview, Path::new("world").join("preview-data"));
     }
 
     #[test]
