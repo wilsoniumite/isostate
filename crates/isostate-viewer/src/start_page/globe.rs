@@ -22,7 +22,7 @@ use bevy::render::view::screenshot::{save_to_disk, Screenshot};
 
 use isostate_planet::{Ask, PlanetDone};
 
-use super::{island_map, MapState, Page, Press, Root, Shooting, TIME_SECS};
+use super::{island_map, MapState, Page, Press, Root, Screen, Shooting, TIME_SECS};
 
 /// On the globe asked for: by its button, by Enter on it, or by the page's picture.
 #[derive(Message, Clone, Copy, Debug)]
@@ -55,7 +55,7 @@ fn pressed(q: Query<(&Interaction, &Press), Changed<Interaction>>, ask: Option<R
 /// as a guest in the page's window.
 pub(super) fn ask_of(page: &Page) -> Result<Ask, String> {
     let p = island_map::params_for(&page.choices.map_ask())?;
-    Ok(Ask { seed: p.seed, globe: p.land.globe.clone(), experimental: page.choices.experimental, fresh: false, guest: true })
+    Ok(Ask { seed: p.seed, globe: p.land.globe.clone(), experimental: false, fresh: false, guest: true })
 }
 
 /// The globe opened: its ask put in the world, drawing into the page's
@@ -84,8 +84,8 @@ fn back(mut commands: Commands, mut done: MessageReader<PlanetDone>, mut page: R
             page.choices.put_region(la, lo);
             eprintln!("the start page has the region chosen on the globe: {la}, {lo}");
         }
-        if !page.island {
-            page.island = true;
+        if page.screen != Screen::Planet {
+            page.show(Screen::Planet);
         }
         // The globe may have made the planet even when Back leaves the coordinates
         // unchanged. Let map_ask replace a placeholder, without restarting Make planet.
@@ -334,7 +334,7 @@ pub(super) fn shoot(
             eprintln!(
                 "the start page back at {secs:.1} s, its focus {:?}, settings open {}; its command line: {}; planets made {} by the page and {} by the globe",
                 page.focus,
-                page.island,
+                page.screen == Screen::Planet,
                 super::command_line(&super::program(), &page.args()),
                 isostate_core::globeland::planets_made(),
                 isostate_planet::planets_made()
@@ -370,8 +370,8 @@ mod tests {
     /// Every field of the page, as its words: two pages with the same words are the same page.
     fn every_field(p: &Page) -> String {
         format!(
-            "{:?} {:?} {:?} {} {} {:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?} {}",
-            p.choices, p.saves, p.focus, p.more, p.island, p.said, p.mode, p.typing, p.naming, p.go, p.confirm, p.t0, p.make, p.view, p.unchosen, p.asking
+            "{:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?}",
+            p.choices, p.saves, p.focus, p.screen, p.said, p.mode, p.typing, p.naming, p.go, p.confirm, p.t0, p.make, p.view
         )
     }
 
@@ -397,7 +397,6 @@ mod tests {
     #[test]
     fn clicking_the_globe_uses_the_planet_number_being_typed() {
         let mut page = crate::start_page::tests::page_of(Choices::default(), vec![]);
-        page.island = true;
         page.typing = Some((Field::Seed, "482".into()));
         let mut app = page_app(page);
         app.world_mut().spawn((Interaction::Pressed, Press::Globe));
@@ -409,7 +408,6 @@ mod tests {
     #[test]
     fn the_globe_stays_closed_while_begin_waits_for_a_planet() {
         let mut page = crate::start_page::tests::page_of(Choices::default(), vec![]);
-        page.island = true;
         page.go = Some(page.choices.args());
         let mut app = page_app(page);
         app.world_mut().spawn((Interaction::Pressed, Press::Globe));
@@ -421,7 +419,6 @@ mod tests {
     fn back_refreshes_a_placeholder_but_leaves_a_region_or_a_planet_being_made_alone() {
         for (made, making) in [(false, false), (true, false), (false, true)] {
             let mut page = crate::start_page::tests::page_of(Choices::default(), vec![]);
-            page.island = true;
             if making {
                 page.make = Some(island_map::planet_of(&page.map_ask()));
             }
@@ -438,8 +435,8 @@ mod tests {
 
     #[test]
     fn the_globe_opened_and_left_leaves_the_page_as_it_was_but_for_the_region_chosen() {
-        let choices = Choices { seed: 11, experimental: true, ..Choices::default() };
-        let mut page = Page { island: true, focus: Focus::Globe, ..crate::start_page::tests::page_of(choices, vec![]) };
+        let choices = Choices { seed: 11, ..Choices::default() };
+        let mut page = Page { focus: Focus::Globe, ..crate::start_page::tests::page_of(choices, vec![]) };
         page.choices.step(Field::Knob(1), 1);
         let before = every_field(&page);
         let mut app = page_app(page);
@@ -448,7 +445,7 @@ mod tests {
         app.world_mut().write_message(Open);
         app.update();
         let ask = app.world().get_resource::<Ask>().expect("On the globe puts the view's ask in the world").clone();
-        assert!(ask.guest && ask.seed == 11 && ask.experimental && !ask.fresh);
+        assert!(ask.guest && ask.seed == 11 && !ask.experimental && !ask.fresh);
         assert_eq!(ask.globe.knobs.get("land"), Some(&0.4), "the knob turned on the page is the globe's");
         assert!(ask.globe.arcshore, "the globe is the game's land");
         assert_eq!(every_field(app.world().resource::<Page>()), before, "opening the globe touched the page");
@@ -467,13 +464,13 @@ mod tests {
         let mut want = crate::start_page::tests::page_of(after.choices.clone(), vec![]);
         want.choices.island.lat = None;
         want.choices.island.lon = None;
-        let mut was = Page { island: true, focus: Focus::Globe, ..crate::start_page::tests::page_of(Choices { seed: 11, experimental: true, ..Choices::default() }, vec![]) };
+        let mut was = Page { focus: Focus::Globe, ..crate::start_page::tests::page_of(Choices { seed: 11, ..Choices::default() }, vec![]) };
         was.choices.step(Field::Knob(1), 1);
         assert_eq!(want.choices, was.choices, "a region chosen changed more than the region");
         assert_eq!((after.choices.island.lat, after.choices.island.lon), (Some(12.346), Some(-40.0)));
         let args = after.choices.args().join(" ");
         assert!(args.contains("--island land=0.4,lat=12.346,lon=-40"), "{args}");
-        assert!(after.island && after.focus == Focus::Globe && after.said.is_none() && after.go.is_none());
+        assert!(after.screen == Screen::Planet && after.focus == Focus::Globe && after.said.is_none() && after.go.is_none());
     }
 
     /// While the globe is busy (its film playing, its planet being made) the page keeps its full
