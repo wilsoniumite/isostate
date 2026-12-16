@@ -36,10 +36,6 @@ pub struct Meta {
 pub struct Good {
     pub name: String,
     pub label: String,
-    /// what kind of good it is, where the content at hand says (a live game's
-    /// does, `live::good_kinds`; a recorded run's header does not)
-    #[serde(default)]
-    pub kind: Option<GoodKind>,
     /// Its bulk in carting and its price at the start, as the run's own
     /// content has them: by these a works' site planner tells how the good
     /// is kept, in heaps, in stacks or under a roof (`scatter::process_of`).
@@ -70,31 +66,6 @@ impl Begins {
         match c.good_begins.get(g).copied().unwrap_or_default() {
             isostate_core::content::Begins::Start => None,
             isostate_core::content::Begins::Idea(t) => Some(Begins::Idea(c.tech_name[t].clone())),
-        }
-    }
-}
-
-/// The three kinds the Markets panel lists the goods under, so that a list
-/// of twenty-five reads as three short ones.
-#[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
-pub enum GoodKind {
-    /// grown, felled or dug: the good of a land sector
-    Land,
-    /// made in a works, for other works and for building
-    Works,
-    /// made in a works, for the household
-    Household,
-}
-
-impl GoodKind {
-    pub const ALL: [GoodKind; 3] = [GoodKind::Land, GoodKind::Works, GoodKind::Household];
-
-    /// The heading over its goods.
-    pub fn heading(self) -> &'static str {
-        match self {
-            GoodKind::Land => "From the land",
-            GoodKind::Works => "For the works",
-            GoodKind::Household => "For the household",
         }
     }
 }
@@ -229,10 +200,23 @@ pub struct Header {
     /// did not keep them, whose roads are bridged wherever they cross a river.
     #[serde(default)]
     pub crossings: Vec<CrossLink>,
+    /// ports (the core's docs/rules/ports.md): every berth that stands as the
+    /// run ended (a live game's as its last year ended), with the year it was
+    /// built (none for one that stood in the first recorded year). Empty for a
+    /// run played without the rule.
+    #[serde(default)]
+    pub ports: Vec<isostate_core::ports::PortOut>,
     /// the content's techs, by name, in the order of `town_know`'s last
     /// dimension (a run that lists none has its towns' knowledge unread)
     #[serde(default)]
     pub techs: Vec<TechName>,
+    /// the goods' sections and goods groups as the run's content had them
+    /// (the core's goods_groups.rs), from 15 December 2026; a record without
+    /// them takes the game's by the goods' names (`goods_list::Book::of_goods`)
+    #[serde(default)]
+    pub goods_sections: Vec<isostate_core::goods_groups::SectionLine>,
+    #[serde(default)]
+    pub goods_groups: Vec<isostate_core::goods_groups::GroupLine>,
 }
 
 /// A tech as the header lists it: its name is all the viewer reads.
@@ -349,6 +333,9 @@ pub struct Replay {
     /// What each way carried and how, and each year's trade between pairs
     /// of towns (`traffic.rs`); empty where the run does not keep them.
     pub traffic: crate::traffic::Traffic,
+    /// The goods by goods group, and each year's figures of the books by
+    /// good, group and section, for the Markets panel (goods_list.rs).
+    pub goods: crate::goods_list::Book,
 }
 
 /// `ISOSTATE_LOOK=plain`: draw a town after 1900 as it was drawn before the
@@ -1034,7 +1021,13 @@ fn no_land_arrays(path: &str) -> String {
 
 pub fn load(path: &str) -> Result<Replay, String> {
     let buf = std::fs::read(path).map_err(|e| format!("cannot read {path}: {e}"))?;
-    parse(path, &buf)
+    let mut r = parse(path, &buf)?;
+    // the made-up goods, laid over a recorded game only, where asked (goods_list.rs)
+    if let Some(fixture) = crate::goods_list::fixture_path() {
+        let text = std::fs::read_to_string(&fixture).map_err(|e| format!("cannot read the goods fixture {fixture}: {e}"))?;
+        r.goods = crate::goods_list::made_up(&r, &text)?;
+    }
+    Ok(r)
 }
 
 /// Read a run from the bytes of its file; `path` is for the messages.
@@ -1255,6 +1248,29 @@ pub(crate) fn parse(path: &str, buf: &[u8]) -> Result<Replay, String> {
             holds.hands = v;
         }
     }
+    // the goods by group, and each year's figures of the books (goods_list.rs): read once,
+    // nothing kept of the tables but the figures
+    let mut goods_book = crate::goods_list::Book::of_goods(&header.goods, &header.goods_sections, &header.goods_groups, ny);
+    if ["acct_goods", "acct_methods", "acct_land", "acct_use_off", "acct_use_key", "acct_use_val"].iter().all(|n| has(n)) {
+        let shape = find("acct_goods")?.shape.clone();
+        #[derive(Deserialize)]
+        struct BooksOnly {
+            accounts: Option<BooksStart>,
+        }
+        #[derive(Deserialize)]
+        struct BooksStart {
+            start_year: i32,
+        }
+        let start = serde_json::from_slice::<BooksOnly>(&buf[4..base]).ok().and_then(|b| b.accounts).map_or(header.meta.start_year, |b| b.start_year);
+        let first = (start - header.meta.start_year).max(0) as usize;
+        let method_out: Vec<usize> = header.methods.iter().map(|m| m.out).collect();
+        let sector_good: Vec<usize> = holds.sectors.iter().map(|s| s.good).collect();
+        if shape.len() == 4 {
+            let books = (f32s("acct_goods")?, f32s("acct_methods")?, f32s("acct_land")?);
+            let uses = (i32s("acct_use_off")?, i32s("acct_use_key")?, f32s("acct_use_val")?);
+            crate::goods_list::read_years(&mut goods_book, ny, first, &method_out, &sector_good, (shape[0], shape[1]), &books.0, &books.1, &books.2, &uses.0, &uses.1, &uses.2);
+        }
+    }
     // the books' table of goods, `[year, town, good, column]`: only its first column, what was made
     if has("acct_goods") {
         let shape = find("acct_goods")?.shape.clone();
@@ -1416,6 +1432,7 @@ pub(crate) fn parse(path: &str, buf: &[u8]) -> Result<Replay, String> {
     let mut r = Replay {
         traffic,
         builds,
+        goods: goods_book,
         w,
         h,
         n: w * h,
@@ -2293,5 +2310,6 @@ pub fn made_up(seed: u64, w: usize, h: usize, terrain: Vec<u8>, elev: Vec<u8>, r
         land: land.map(std::sync::Arc::new),
         holds: Default::default(),
         traffic: Default::default(),
+        goods: Default::default(),
     }
 }

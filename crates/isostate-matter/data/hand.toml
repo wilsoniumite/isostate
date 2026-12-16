@@ -1,0 +1,496 @@
+# The hand file of the compile (src/compile.rs, examples/compile.rs; docs/worlds/matter.md): what the compile
+# cannot read from matter's own data and takes by hand. Every number and every choice here is chosen, and the
+# compile counts them on the world's page. Written on 15 December 2026, before the first compiled world was
+# run for any year; after a run, a line here changes only to mend a mapping that stood for the wrong thing,
+# and each such mend is listed on the world's page with the run that showed it.
+#
+# Matter is read with its hand pass on and every other switch off, at 1750 (`history::capability(1750)`), on
+# Earth's generic endowment (data/worlds/others/earth.toml). Where this file names a row, it names it by its
+# exact name as matter writes it at 1750 (`--rows PIECE` lists rows by a piece of their name).
+#
+# Parts:
+#   [chosen]        the few values the compile's rules need, each with why
+#   [good.NAME]     each of the game's 30 goods: matter's counterpart, a good of matter's menu by its key
+#                   (a menu key; `mat:KEY`, a material; `ore:DEPOSIT`, a deposit's shallowest typical ore;
+#                   `inv:KEY`, an invention), the other goods of matter that count as the same good (`also`),
+#                   the deposits whose ores count as it (`deposits`, every grade and depth), and where its unit
+#                   is not counted in kilograms, how many of matter's units make one of the game's (`per_unit`)
+#   [method.NAME]   each of the game's 51 methods: `row`, matter's row that stands for it, or `keep`, why
+#                   matter cannot write it (today's card then stands whole); `fold`, a row named for a good
+#                   met in a fold (else the cheapest by matter's cost recursion); `count`, a good of matter
+#                   counted in this method as one of the world's goods; `main`, an output of the row other
+#                   than the one the row is written for, where the method stands for that one; `heat_as`,
+#                   the fuel the method's heat is written as, as a named input
+#   [sector.NAME]   each of the seven land sectors: matter's row and, where known, the value at local
+#                   delivery in hours of wages per tonne (delivered_h_t). This prices the good only.
+#   [measured.NAME] the game's own 1750, measured on main's binary before the compile read it: for each land
+#                   sector the median over worked units of hands over the unit's land (L/lam), the field f
+#                   and the multiplier mult, with the command and the commit that measured them
+
+[chosen]
+# The margin a base price is grossed up by: the core's own target margin, `util_target_margin` 0.03
+# (crates/isostate-core/src/params.rs), the margin at which a works runs at half its capacity
+# (docs/designs/matter-probe.md, "The core's wedge": m*(u) = 0.03 + 0.04 ln(u / (1 - u)), here at u = 1/2,
+# since a base price has no programme's use to read it at). A price is its cost over one less this.
+margin = 0.03
+# The wage the content reckons at, a hand-month (data/content.toml, its header's unit sums: "labour (at a
+# wage of 2.5)"); the base prices' unit is the content's money at that wage.
+wage = 2.5
+# The core's hurdle and wear on plant, a year (crates/isostate-core/src/params.rs, `hurdle` and
+# `depreciation`): a works' plant costs this share of its value a year. Matter prices plant at r = 0.06 plus
+# one over its life; both are on the sidecar.
+hurdle = 0.12
+wear = 0.04
+# Timber standing at full cover, in air-dry tonnes per hectare. Forestry Commission, Report on Forest
+# Research 1960, p. 195, table 58, https://cdn.forestresearch.gov.uk/2022/02/fcrfr_1960.pdf#page=220
+# Use all six coppice plots at least thirty years old (2, 3, 6, 7, 8, 9), ash, birch and oak. Take the
+# midpoints for dry wood including bark down to a two-inch top, as fuel can use the small wood too.
+# The figures in brackets are fresh weights. Taking the ton as 2,240 lb and allowing 20% water by
+# mass as for wood in minerals.csv gives (24.47 + 26.40 + 31.63 + 33.78 + 39.96 + 47.92 + 36.48 +
+# 42.99 + 44.94 + 52.58 + 34.30 + 37.92) / 12 x 1.0160469088 / 0.40468564224 / 0.8 = 118.57.
+# A guide to a fully stocked wood. The game accounts separately for the wooded area and its cover.
+standing_timber_t_ha = 118.57
+# Where a fold of matter's rows would go deeper than this, it stops and says so (a loop of goods).
+fold_depth = 24
+# The classes of material that decay: not used by this world, since every one of today's 30 goods keeps its
+# own decay by name. Kept here for a world that brings goods of its own: grain and beer spoil, cloth, wool,
+# timber and paper rot slowly, metals, stone, clay and glass barely.
+decay_classes = ["grain and beer: spoil", "fibre, timber and paper: rot slowly", "metal, stone, clay and glass: barely"]
+
+# ------------------------------------------------------------------------------------------------ goods
+# Weight: each carted good's weight is its unit_t over grain's 0.0181, to two figures (the compile checks that
+# today's come back); a good with no mass keeps today's weight by name (building 12, gas and electricity 20,
+# services 4, care 0.5), since its weight is a reason to stay at home, not a load.
+
+[good.grain]
+counterpart = "nat:grain"
+diet = "staple"
+why = "the island's staple food: a unit is a month's food of a head, costed on the farm sector as data/diet.toml's basket of 1750 (bread grains, oats, barley, pulses and potatoes as matter's wheat, mutton, beef, pork and dairy by the sheep's and the cow's rows), since the game's grain is all food in every rule of the core; as an input or an output of a row, matter's wheat counts as grain kilogram for kilogram. Mended 15 December 2026 (switch-food): it was matter's wheat, its field work alone"
+
+[good.wool]
+counterpart = "mat:wool"
+why = "wool from the sheep, its split row's quarter of the sheep's keep (src/living.rs)"
+
+[good.timber]
+counterpart = "min:wood (air-dry)"
+why = "wood as cut on forest land, air-dry, the woods' good before it is sawn"
+
+[good.stone]
+counterpart = "ore:limestone"
+deposits = ["limestone", "dolomite rock", "silica sand"]
+why = "stone as quarried; the rock field stands for limestone, dolomite and silica sand (the map, 'The seven land sectors')"
+
+[good.clay]
+counterpart = "ore:fireclay and kaolin"
+deposits = ["fireclay and kaolin"]
+why = "clay as dug"
+
+[good.iron_ore]
+counterpart = "ore:ironstone of the coal measures"
+deposits = ["ironstone of the coal measures", "oolitic ironstone", "banded iron formation", "titaniferous magnetite"]
+why = "iron ore as mined; the ore field stands for the ironstones and iron ores"
+
+[good.coal]
+counterpart = "ore:bituminous coal field"
+deposits = ["bituminous coal field", "sub-bituminous coal field", "anthracite field", "lignite field", "peat bog"]
+why = "coal as mined; the coal field stands for the five coals from peat to anthracite"
+
+[good.charcoal]
+counterpart = "nat:charcoal"
+why = "lump charcoal, wood burnt"
+
+[good.iron]
+counterpart = "mat:cast_iron"
+also = ["mat:wrought_iron"]
+why = "the game's iron is pig, cast and wrought together"
+
+[good.steel]
+counterpart = "mat:steel_025"
+also = ["mat:steel_010", "mat:steel_045", "mat:steel_080", "mat:steel_120"]
+why = "steel by its carbon; every plain carbon steel counts"
+
+[good.tools]
+counterpart = "prod:implement"
+why = "an implement for a year; its unit's kilograms are the metal its row takes (the rule for a product with no atoms)"
+
+[good.cloth]
+counterpart = "prod:cloth:wool"
+also = ["prod:cloth"]
+why = "cloth of wool, a square metre; its kilograms are the wool its row takes"
+
+[good.bricks]
+counterpart = "mat:brick"
+why = "brick, fired clay"
+
+[good.machinery]
+counterpart = "prod:machinery:general"
+also = ["prod:machinery:mill_gearing", "prod:machinery:textile_frame", "prod:machinery:machine_tool", "prod:machinery:winding_set"]
+per_unit = 21.8
+why = "machinery in general, a kilogram finished (matter-machines' good for the game's machinery): a unit is 21.8 kg, its unit_t"
+
+[good.rails]
+why = "no counterpart as an input: no method takes rails; the methods that make them are mapped by row"
+
+[good.services]
+why = "no counterpart: hours of service with nothing made"
+
+[good.building]
+why = "no counterpart as an input; a unit of building work is the kilograms the game's own card of its method puts in place (12 to 51 kg, its no_mass)"
+
+[good.lumber]
+counterpart = "mat:softwood"
+also = ["mat:hardwood"]
+why = "sawn timber is the timber material, softwood or oak"
+
+[good.lime]
+counterpart = "mat:quicklime"
+also = ["mat:slaked_lime", "mat:hydraulic_lime", "mat:portland"]
+why = "lime and cement: quicklime, slaked lime, hydraulic lime and Portland cement"
+
+[good.beer]
+why = "no counterpart: matter has no fermentation"
+
+[good.pottery]
+counterpart = "mat:fired_clay"
+also = ["mat:porcelain"]
+why = "fired clay and porcelain"
+
+[good.gas]
+counterpart = "cpd:CH4"
+per_unit = 3.88
+why = "coal gas as methane: a unit is the gas of 1.2 units of coal (its no_mass), 1.2 x 29 kg x 0.1115 kg of gas a kilogram of coal carbonised by matter's coking row (0.1571 kg of gas over 1.4089 kg of coal)"
+
+[good.chemicals]
+counterpart = "cp:Carbonate:Na"
+also = ["cp:Carbonate:K", "cp:Hydroxide:Na"]
+why = "soap and chemicals: soda, potash and caustic soda, the alkalis the game's chemicals stand for"
+
+[good.glass]
+counterpart = "mat:glass"
+also = ["mat:glass_potash"]
+why = "soda glass and the forest's potash glass"
+
+[good.paper]
+counterpart = "mat:paper"
+why = "paper"
+
+[good.electricity]
+counterpart = "electricity"
+per_unit = 927.7
+why = "energy by wire, a MJ in matter: a unit is its heat value, 5.0 units of heat, at timber's unit of heat in matter's hearth at 200 C (29 kg of air-dry wood at 0.1563 kg a MJ of heat, 185.5 MJ), so 927.7 MJ"
+
+[good.electricals]
+why = "no counterpart: motors, lamps and sets are matter's inventions, not a good a kilogram"
+
+[good.oil]
+counterpart = "cpd:C16H34"
+why = "oil as a heavy oil; no row of matter's makes it from coal"
+
+[good.fertiliser]
+counterpart = "cpd:NH3"
+why = "ammonia, nitrogen fixed from the air; not matter's nitrogen for plants (nat:N), which in 1750 is manure, clover and the like, and which the farm's own rows take"
+
+[good.care]
+why = "no counterpart: care as a need met is not matter"
+
+# ------------------------------------------------------------------------------------------------ methods
+# The seven the map names cannot be written by matter; the others are written from the row named, or kept
+# where matter's menu has no row that stands for them, each with why.
+
+[method.charcoal_burning]
+row = "burn wood to lump charcoal"
+why = "the charcoal burner's clamp, wood to lump charcoal"
+
+[method.bloomery]
+row = "wrought iron by bloomery"
+count = { "el:C" = "charcoal" }
+why = "the bloomery, iron reduced below its melting point; its carbon is charcoal, counted kilogram for kilogram"
+
+[method.charcoal_furnace]
+row = "blast furnace 9 m, charcoal, cold blast"
+why = "the charcoal blast furnace of the eighteenth century, some 9 m high"
+
+[method.coke_furnace]
+row = "blast furnace 12 m, coke, cold blast"
+why = "Darby's coke blast furnace, cold blast, some 12 m high"
+
+[method.services]
+keep = "hours of shop, trade and office work with nothing made: matter has no row for them (the map)"
+
+[method.smithy]
+row = "wrought iron implement"
+why = "the smith's implement of wrought iron"
+
+[method.hand_loom]
+row = "wool spun and woven by hand"
+why = "wool spun and woven by hand"
+
+[method.textile_mill]
+row = "wool spun and woven by mule and power loom"
+why = "the powered mill: the mule and the power loom"
+
+[method.brickworks]
+row = "brick (fired clay) by mould and burn in a clamp or kiln"
+why = "brick moulded and burnt in a clamp or kiln"
+
+[method.millwright]
+row = "general: timber frame, forgings of wrought iron, bearings of brass (copper and 30% zinc)"
+why = "the millwright's machinery: a timber frame, wrought-iron forgings, brass bearings"
+
+[method.engine_works]
+row = "general: iron frame, forgings of wrought iron, bearings of brass (copper and 30% zinc)"
+why = "the engine works' machinery: an iron frame and wrought-iron forgings"
+
+[method.crucible_steel]
+row = "steel, 0.8% carbon by cementation and crucible"
+why = "Huntsman's crucible: blister steel melted in clay pots"
+
+[method.bessemer]
+row = "steel, 0.25% carbon by Bessemer converter"
+why = "the air-blown converter"
+
+[method.forge_rails]
+row = "wrought iron by finery"
+why = "rails forged of wrought iron fined from pig: the iron's own row (matter's track rows lay sleepers too); the forging's own hours are not in it"
+
+[method.rolling_mill]
+row = "wrought iron by puddling"
+why = "Cort's puddled and rolled iron, the rolling mill's rails; the rolling's own hours are not in it"
+
+[method.steel_rolling]
+keep = "a steel rail counts as three iron rails (the core's machines_content): a counting rule of the game's one good of rails that no row of matter's can write"
+
+[method.masons]
+row = "mix stone masonry (dressed limestone in lime mortar)"
+why = "stone masonry in lime mortar put in place"
+
+[method.carpenters]
+keep = "a carpenter's building is timber members and floors, which matter writes only inside a whole building of storeys, by the square metre of floor; it has no row of timber put in place"
+
+[method.bricklayers]
+row = "mix brickwork in lime mortar"
+why = "brickwork in lime mortar put in place"
+
+[method.contract_builders]
+row = "mix brickwork in cement mortar"
+why = "the contract builders' brick in cement mortar"
+
+[method.saw_pit]
+keep = "matter grows, fells and saws its timber in one row on forest land and takes no timber as a good: written so, the saw pit would buy nothing of the woods"
+
+[method.steam_sawmill]
+keep = "as the saw pit: matter's mill-sawn timber is grown, felled and sawn in one row on forest land"
+
+[method.lime_kiln]
+row = "quicklime by burn limestone in a kiln"
+why = "limestone burnt to quicklime"
+
+[method.cement_works]
+row = "Portland cement by burn limestone and clay to clinker and grind"
+why = "Portland cement"
+
+[method.brewhouse]
+keep = "matter has no fermentation (the map)"
+
+[method.steam_brewery]
+keep = "matter has no fermentation (the map)"
+
+[method.potbank]
+row = "fired clay (tiles, pipes, terracotta) by throw or press, glaze and fire"
+why = "the potbank's earthenware, thrown, glazed and fired"
+
+[method.pottery_works]
+row = "porcelain by body of kaolin, feldspar and quartz, fired hard"
+why = "the pottery works' fine ware"
+
+[method.gasworks]
+row = "coke bituminous coal (dry and ash-free)"
+main = "cpd:CH4"
+why = "coal carbonised: the row is written for its coke, and the gasworks for its gas; the coke and the other outputs are split off by their value at 1750, as the game's gasworks' coal is net of the coke sold back"
+
+[method.edge_tool_works]
+row = "steel, 0.8% carbon implement"
+why = "the edge-tool works' implements of steel"
+
+[method.tool_factory]
+row = "steel, 0.45% carbon implement by power hammer"
+fold = { "work" = "compound engine" }
+why = "the factory stamps steel by the machine process of machines.toml's mattock survey, its drive reckoned at the compound engine's efficiency"
+
+[method.hot_blast]
+row = "blast furnace 15 m, coke, hot blast"
+why = "Neilson's hot blast on a coke furnace some 15 m high"
+
+[method.machine_shop]
+row = "general: iron frame, forgings of steel, 0.25% carbon, bearings of brass (copper and 30% zinc)"
+why = "the machine shop's machinery: an iron frame and steel forgings"
+
+[method.engineering_works]
+keep = "the engineering works of the 1870s differs from the machine shop by its machine tools, which matter writes as inventions of its top layer, not as a row of machinery a kilogram"
+
+[method.continuous_kiln]
+row = "brick (fired clay) by mould and burn in a clamp or kiln"
+why = "matter has no kiln of its own for it (the map): its brick is the brickworks' brick"
+
+[method.emporium]
+keep = "a shop sells and makes nothing: matter has no row for it (the map)"
+
+[method.soap_boilers]
+keep = "matter's potash is burnt and leached from wood on forest land in one row, and takes no timber as a good: written so, the soap boilers would buy nothing of the woods (as the saw pit)"
+
+[method.alkali_works]
+row = "black ash (Leblanc, second step)"
+why = "Leblanc's soda"
+
+[method.ammonia_soda]
+row = "the Solvay process"
+why = "Solvay's soda"
+
+[method.glasshouse]
+row = "glass (potash, of the forest) by melt sand with wood ash and lime"
+why = "the glasshouse's potash glass"
+
+[method.sheet_glass]
+row = "glass (soda-lime) by melt sand with soda and lime"
+why = "soda glass"
+
+[method.tank_furnace]
+row = "glass (soda-lime) by melt sand with soda and lime"
+why = "soda glass at the furnace's reach: matter has no tank furnace of its own"
+
+[method.paper_mill]
+row = "paper from linen rags"
+why = "rag paper"
+
+[method.machine_paper]
+row = "paper from wood pulp"
+why = "the paper machine on wood pulp"
+
+[method.electrical_works]
+keep = "motors, lamps and sets are inventions of matter's top layer, made whole; matter has no row of electrical goods a kilogram (the map: top)"
+
+[method.coal_power_station]
+row = "a central station's dynamos"
+fold = { "work" = "compound engine" }
+heat_as = "coal"
+why = "the central station of the 1880s: dynamos turned by a compound steam engine, its heat written as coal, the station's own fuel"
+
+[method.oil_from_coal]
+keep = "matter writes no row of coal to liquid fuel (the map)"
+
+[method.nitrogen_works]
+row = "the Haber-Bosch process"
+why = "Haber's ammonia"
+
+[method.offices]
+keep = "an office's work is not matter (the map)"
+
+[method.steel_frame]
+row = "mix reinforced concrete"
+why = "the steel-framed building's frame and floors, steel in concrete"
+
+[method.care_homes]
+keep = "care as a need met is not matter (the map)"
+
+# ------------------------------------------------------------------------------------------------ the land
+
+[sector.farm]
+row = "wheat at 1.5 t a hectare by plough and sickle"
+why = "wheat by plough and sickle at 1.5 t a hectare, the field work of 1750's England; since grain is a diet ([good.grain]), this row is the basket's cereal part, and the farm's card is the whole basket's"
+
+[sector.pasture]
+row = "keep sheep (a sheep a year): its wool"
+why = "the sheep's split row for wool, a quarter of its keep (src/living.rs)"
+
+[sector.forestry]
+row = "cut wood"
+why = "wood cut on forest land, priced as local fuelwood since the same raw wood serves both fires and the saw pit"
+# Estimate for Earth at 1750. G. Clark, The Price History of English Agriculture, Wood Products,
+# https://www.econ.ucdavis.edu/faculty/gclark/papers/Agprice.pdf#page=12
+# reconstructs 0.062d per dry pound in 1700-49. His 14s an acre a year covers 9s rent, the cost of
+# waiting for the crop and an assumed quarter for cutting, binding and carting together. Use local
+# delivery as a guide to the price at the road. It is an estimate, not a quotation for a particular haul.
+# G. Clark, The Long March of History, Table 1, estimated English farm day wages in pence, 1700s-1740s,
+# https://www.econstor.eu/bitstream/10419/31320/1/50512257X.pdf#page=47
+# (10.2 + 9.9 + 9.6 + 10.8 + 10.8) / 5 = 10.26d. A tonne of matter's air-dry wood (minerals.csv)
+# has 800 kg dry. At eight hours to the compile's day, 0.062 x 800 / 0.45359237 / 10.26 x 8 = 85.26
+# hours of wages. This includes the cutting and the land. No part is added to the work of the fellers
+# or charged again as a journey. The core still pays for each actual journey at its own distance.
+delivered_h_t = 85.26
+
+[sector.quarry]
+row = "mine limestone ore, typical"
+why = "limestone quarried"
+
+[sector.claypit]
+row = "mine fireclay and kaolin ore, typical"
+why = "fireclay dug"
+
+[sector.ironmine]
+row = "mine ironstone of the coal measures ore, typical, 50 m"
+why = "the coal measures' ironstone, the ore of eighteenth-century England, at 50 m"
+
+[sector.coalmine]
+row = "mine bituminous coal field ore, typical, 50 m"
+why = "bituminous coal at 50 m, the depth of 1750's pits"
+
+# ------------------------------------------------------------------------------------------------ measured
+# The game's own 1750, measured on main at dedcad8f (the core of this branch is main's to the byte) before the
+# compile read it: the gate's eight areas (--seeds gate), the game's rules, six families, both starts (settled
+# and landfall), pooled; each area played through its warm-up and the year 1750 by the core's own
+# sim::try_start and sim::run_year, as the sweep plays it, and read at the year's end. A worked unit is a land
+# unit with a hand or more (`ex_Lprev` >= 1). For each sector, the median over its worked units of: hands over
+# the unit's land (`ex_Lprev / ex_lam`), the field (`ex_field`, or the tree cover for the woods), and the
+# multiplier (`econ::sector_tfp`'s, at the towns' expected prices, times `families::land_boost` where it
+# runs). The program that read them is the builder's own, outside the repository, and is described here in
+# full: it calls nothing but those public functions. The far cost, the weather's harvest and the mines' glut
+# are not in mult: the brief's formula has none of them.
+
+[measured.farm]
+l_over_lam = 10.7381
+f = 0.599869
+mult = 1.16883
+command = "the gate's eight areas, both starts, game rules, six families: medians over 21429 worked units at the end of 1750"
+commit = "dedcad8f"
+
+[measured.pasture]
+l_over_lam = 5.24718
+f = 0.418731
+mult = 1.15839
+command = "the gate's eight areas, both starts, game rules, six families: medians over 21408 worked units at the end of 1750"
+commit = "dedcad8f"
+
+[measured.forestry]
+l_over_lam = 6.25855
+f = 0.409022
+mult = 1.15839
+command = "the gate's eight areas, both starts, game rules, six families: medians over 16010 worked units at the end of 1750"
+commit = "dedcad8f"
+
+[measured.quarry]
+l_over_lam = 4.3175
+f = 0.591164
+mult = 1.16376
+command = "the gate's eight areas, both starts, game rules, six families: medians over 1446 worked units at the end of 1750"
+commit = "dedcad8f"
+
+[measured.claypit]
+l_over_lam = 3.19477
+f = 0.809253
+mult = 1.16376
+command = "the gate's eight areas, both starts, game rules, six families: medians over 577 worked units at the end of 1750"
+commit = "dedcad8f"
+
+[measured.ironmine]
+l_over_lam = 2.64181
+f = 1.38142
+mult = 2.71567
+command = "the gate's eight areas, both starts, game rules, six families: medians over 10 worked units at the end of 1750"
+commit = "dedcad8f"
+
+[measured.coalmine]
+l_over_lam = 4.93161
+f = 0.975295
+mult = 2.55009
+command = "the gate's eight areas, both starts, game rules, six families: medians over 333 worked units at the end of 1750"
+commit = "dedcad8f"

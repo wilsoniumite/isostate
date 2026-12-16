@@ -327,7 +327,7 @@ fn a_game_saved_by_the_thread_comes_back_the_same() {
 
     // loaded as --load loads it; nothing is written, so the first game's file stays as it is
     let mut b = Table::open(&Opening { load: Some(name.clone()), shots: true, ..default() });
-    assert_eq!(b.live.resumed, Some(Resumed { year: 1779, month: 0, orders: saved.orders.len(), refused: 0, drifted: false, passed_over: 0, by_hand: 0, landfall: false, switches: Default::default(), island: Default::default() }));
+    assert_eq!(b.live.resumed, Some(Resumed { year: 1779, month: 0, orders: saved.orders.len(), refused: 0, drifted: false, passed_over: 0, by_hand: 0, landfall: false, switches: Default::default(), island: Default::default(), anew: None, same_land: true }));
     assert!(a.live.kept && !b.live.kept, "the first is saved where it was told to be; the second only takes pictures");
     same(&a, &b, "after loading");
     // the last year's months for the maps, as the books kept them
@@ -383,7 +383,7 @@ fn a_game_saved_by_the_thread_comes_back_the_same() {
     assert_eq!(c.year(), 1779);
     let back = c.live.resumed.clone().unwrap();
     assert!(back.refused >= 1 && back.drifted, "{back:?}");
-    let note = crate::game::resumed_note(&back).unwrap();
+    let note = crate::game::resumed_note(&back, None).unwrap();
     assert!(note.contains("could not be given again"), "{note}");
     assert!(note.ends_with(" The save as it was is kept."), "{note}");
     drop(c);
@@ -514,7 +514,7 @@ fn a_game_left_in_the_middle_of_a_year_is_gone_on_with_there() {
     let c = Table::open(&Opening { load: Some(name), shots: true, ..default() });
     assert_eq!(c.live.resumed.as_ref().unwrap().date(false), "April 1755");
     // a game that is over has no January after its last year
-    assert_eq!(Resumed { year: 1900, month: 0, orders: 0, refused: 0, drifted: false, passed_over: 0, by_hand: 0, landfall: false, switches: Default::default(), island: Default::default() }.date(true), "1900");
+    assert_eq!(Resumed { year: 1900, month: 0, orders: 0, refused: 0, drifted: false, passed_over: 0, by_hand: 0, landfall: false, switches: Default::default(), island: Default::default(), anew: None, same_land: true }.date(true), "1900");
     assert!(!c.live.resumed.as_ref().unwrap().drifted);
     drop(c);
     let _ = std::fs::remove_dir_all(&dir);
@@ -879,39 +879,79 @@ fn a_game_that_is_played_holds_the_books_figures_of_its_years() {
 
 #[test]
 fn the_card_says_what_could_not_be_brought_back() {
-    let back = |refused, drifted| Resumed { year: 1779, month: 0, orders: 41 - refused, refused, drifted, passed_over: 0, by_hand: 0, landfall: false, switches: Default::default(), island: Default::default() };
-    assert_eq!(crate::game::resumed_note(&back(0, false)), None);
+    let back = |refused, drifted| Resumed { year: 1779, month: 0, orders: 41 - refused, refused, drifted, passed_over: 0, by_hand: 0, landfall: false, switches: Default::default(), island: Default::default(), anew: None, same_land: true };
+    assert_eq!(crate::game::resumed_note(&back(0, false), None), None);
     assert_eq!(
-        crate::game::resumed_note(&back(0, true)).unwrap(),
+        crate::game::resumed_note(&back(0, true), None).unwrap(),
         "The rules have changed since this game was saved, so the years have played out a little differently."
     );
     assert_eq!(
-        crate::game::resumed_note(&back(3, true)).unwrap(),
+        crate::game::resumed_note(&back(3, true), None).unwrap(),
         "The rules have changed since this game was saved. Three of your 41 orders could not be given again, so some things stand differently. The save as it was is kept."
     );
-    assert!(crate::game::resumed_note(&Resumed { year: 1751, month: 0, orders: 0, refused: 1, drifted: false, passed_over: 0, by_hand: 0, landfall: false, switches: Default::default(), island: Default::default() }).unwrap().contains(" Your one order could not"));
-    assert!(crate::game::resumed_note(&Resumed { year: 1751, month: 0, orders: 0, refused: 4, drifted: true, passed_over: 0, by_hand: 0, landfall: false, switches: Default::default(), island: Default::default() }).unwrap().contains(" All four of your orders could not"));
+    assert!(crate::game::resumed_note(&Resumed { year: 1751, month: 0, orders: 0, refused: 1, drifted: false, passed_over: 0, by_hand: 0, landfall: false, switches: Default::default(), island: Default::default(), anew: None, same_land: true }, None).unwrap().contains(" Your one order could not"));
+    assert!(crate::game::resumed_note(&Resumed { year: 1751, month: 0, orders: 0, refused: 4, drifted: true, passed_over: 0, by_hand: 0, landfall: false, switches: Default::default(), island: Default::default(), anew: None, same_land: true }, None).unwrap().contains(" All four of your orders could not"));
     // an earlier save than the last, with or without the rules having changed
     assert_eq!(
-        crate::game::resumed_note(&Resumed { passed_over: 1, ..back(0, false) }).unwrap(),
+        crate::game::resumed_note(&Resumed { passed_over: 1, ..back(0, false) }, None).unwrap(),
         "The last save could not be read, so this is an earlier one, from 1779."
     );
     // what New game leaves behind: a game with orders in it, set aside; one without, nothing
-    assert_eq!(crate::game::new_game_hint(1750, true), "A new game begins again in 1750 and leaves this one saved beside it.");
-    assert_eq!(crate::game::new_game_hint(1750, false), "A new game begins again in 1750. No order was given in this one, so it is not kept beside the new game: the same planet makes it again.");
-    let both = crate::game::resumed_note(&Resumed { passed_over: 2, ..back(0, true) }).unwrap();
+    assert_eq!(crate::game::new_game_hint(1750, true, true), "A new game begins again in 1750 and leaves this one saved beside it.");
+    assert_eq!(crate::game::new_game_hint(1750, false, true), "A new game begins again in 1750. No order was given in this one, so it is not kept beside the new game: the same planet makes it again.");
+    let both = crate::game::resumed_note(&Resumed { passed_over: 2, ..back(0, true) }, None).unwrap();
     assert!(both.starts_with("The last save could not be read, so this is an earlier one, from 1779. The rules have changed"), "{both}");
     // a sandbox's short card: where the session was left and what was done by hand in it, and what Begin again leaves
-    let session = |month, by_hand| Resumed { year: 1790, month, orders: by_hand, refused: 0, drifted: false, passed_over: 0, by_hand, landfall: false, switches: Default::default(), island: Default::default() };
+    let session = |month, by_hand| Resumed { year: 1790, month, orders: by_hand, refused: 0, drifted: false, passed_over: 0, by_hand, landfall: false, switches: Default::default(), island: Default::default(), anew: None, same_land: true };
     assert_eq!(crate::game::session_left_words(&session(2, 2), false), "As you left it in March 1791, with two edits by hand.");
     assert_eq!(crate::game::session_left_words(&session(0, 1), false), "As you left it in January 1791, with one edit by hand.");
     assert_eq!(crate::game::session_left_words(&session(0, 0), false), "As you left it in January 1791, with nothing done by hand.");
     assert_eq!(crate::game::session_left_words(&session(5, 23), false), "As you left it in June 1791, with 23 edits by hand.");
-    assert_eq!(crate::game::begin_again_hint(7, 1750, true), "Begin again starts planet 7 anew in 1750 and keeps this session beside it.");
+    assert_eq!(crate::game::begin_again_hint(7, 1750, true, true), "Begin again starts planet 7 anew in 1750 and keeps this session beside it.");
     assert_eq!(
-        crate::game::begin_again_hint(7, 1750, false),
+        crate::game::begin_again_hint(7, 1750, false, true),
         "Begin again starts planet 7 anew in 1750. Nothing was done by hand in this session, so it is not kept beside the new one: the same planet makes it again."
     );
+}
+
+/// A game saved by 0.4 stood on a planet 0.5.0 makes anew (`Save::planet_anew`): its card says
+/// so, with the family's seat then and now, and what New game and Begin again leave says that
+/// the region on the table cannot be made again, since a new game stands on this version's
+/// planet. Every new sentence keeps the glossary's rules for a card: twelve words at most, none
+/// of the words kept out.
+#[test]
+fn a_card_of_a_game_from_0_4_says_its_planet_was_made_anew() {
+    use crate::live::Anew;
+    let old = |refused, seat: &str| Resumed { year: 1760, month: 0, orders: 3 - refused, refused, drifted: true, passed_over: 0, by_hand: 0, landfall: false, switches: Default::default(), island: Default::default(), anew: Some(Anew { version: "0.4.2".into(), seat: seat.into() }), same_land: false };
+    assert_eq!(
+        crate::game::resumed_note(&old(0, "Melgate"), Some("Grancombe")).unwrap(),
+        "Saved by version 0.4.2. This version makes its planet anew. The region, its towns and their names are new. The seat was Melgate and is now Grancombe."
+    );
+    // the same seat, or a sandbox's card (no seat), says nothing of it
+    assert_eq!(crate::game::resumed_note(&old(0, "Melgate"), Some("Melgate")).unwrap(), "Saved by version 0.4.2. This version makes its planet anew. The region, its towns and their names are new.");
+    assert_eq!(crate::game::resumed_note(&old(0, ""), None), crate::game::resumed_note(&old(0, "Melgate"), Some("Melgate")));
+    let refused = crate::game::resumed_note(&old(2, "Melgate"), Some("Grancombe")).unwrap();
+    assert!(refused.ends_with(" Two of your three orders could not be given again. The save as it was is set aside whole."), "{refused}");
+    // an earlier save than the last comes first, as before
+    assert!(crate::game::resumed_note(&Resumed { passed_over: 1, ..old(0, "") }, None).unwrap().starts_with("The last save could not be read, so this is an earlier one, from 1760. Saved by version 0.4.2."));
+    // New game and Begin again on a region that cannot be made again
+    assert_eq!(crate::game::new_game_hint(1750, false, false), "A new game begins in 1750 on this version's planet. This game had no orders, so the new one takes its place. Its region cannot be made again.");
+    assert_eq!(crate::game::new_game_hint(1750, true, false), crate::game::new_game_hint(1750, true, true));
+    assert_eq!(crate::game::begin_again_hint(7, 1750, false, false), "Begin again starts planet 7 in 1750, as this version makes it. This session had no edits, so the new one takes its place. Its region cannot be made again.");
+    assert_eq!(crate::game::begin_again_hint(7, 1750, true, false), "Begin again starts planet 7 in 1750, as this version makes it. This session is set aside beside it.");
+    let texts = [
+        crate::game::resumed_note(&old(2, "Melgate"), Some("Grancombe")).unwrap(),
+        crate::game::new_game_hint(1750, false, false),
+        crate::game::begin_again_hint(7, 1750, false, false),
+        crate::game::begin_again_hint(7, 1750, true, false),
+        crate::start_page::FIRST_OPEN.to_string(),
+    ];
+    for text in texts {
+        assert_eq!(crate::words::kept_out_in(&text), Vec::<&str>::new(), "{text}");
+        for sentence in crate::words::sentences(&text) {
+            assert!(sentence.split_whitespace().count() <= 12, "{sentence}");
+        }
+    }
 }
 
 /// `ISOSTATE_SAVES` names one folder for the whole program, so the tests that
@@ -1030,7 +1070,7 @@ fn only_a_plain_start_goes_on_with_the_autosave() {
 
     // a plain start goes on with it
     let b = Table::open(&Opening { seed: 7, families: 3, ..default() });
-    assert_eq!(b.live.resumed, Some(Resumed { year: 1752, month: 0, orders, refused: 0, drifted: false, passed_over: 0, by_hand: 0, landfall: false, switches: Default::default(), island: Default::default() }));
+    assert_eq!(b.live.resumed, Some(Resumed { year: 1752, month: 0, orders, refused: 0, drifted: false, passed_over: 0, by_hand: 0, landfall: false, switches: Default::default(), island: Default::default(), anew: None, same_land: true }));
     assert!(b.live.kept);
     assert_eq!(b.year(), 1752);
     drop(b);
@@ -1195,7 +1235,7 @@ fn only_a_plain_start_goes_on_with_the_autosave() {
     let back = f.live.resumed.clone().unwrap();
     assert_eq!((back.year, back.passed_over, back.refused, back.drifted), (1751, 1, 0, false));
     assert_eq!(f.year(), 1751);
-    assert!(crate::game::resumed_note(&back).unwrap().contains("could not be read"));
+    assert!(crate::game::resumed_note(&back, None).unwrap().contains("could not be read"));
     assert_eq!(f.live.unread, None, "there was a save to go on with");
     drop(f);
 
@@ -1672,6 +1712,17 @@ fn check_of_save(file: &std::path::Path, year: i64, month: usize) -> String {
 }
 
 #[test]
+fn taking_back_a_rename_shows_the_original_town_name() {
+    let mut a = Table::open(&Opening { seed: 7, families: 6, fresh: true, shots: true, sandbox: true, ..default() });
+    let town = (0..a.r.n_towns).find(|&t| a.r.town_active[(a.r.filled - 1) * a.r.n_towns + t] != 0).unwrap();
+    let old = a.live.standing.town_names[town].clone();
+    assert!(a.order("by_hand", Cmd::ByHand(isostate_core::edits::Edit::RenameTown { town, name: "Newford".into() })), "{}", a.said);
+    assert_eq!(a.live.standing.town_names[town], "Newford");
+    assert_eq!(a.live.standing.last.as_ref().unwrap().before, format!("{old} was renamed Newford"));
+    assert_eq!(a.take_back().unwrap().standing.town_names[town], old);
+}
+
+#[test]
 fn an_edit_taken_back_leaves_the_island_that_never_had_it() {
     // Taking back (docs/designs/sandbox.md, 4.4 and 6.8). Island 7, six families,
     // the game's rules as they stand, played to January 1791 through the thread.
@@ -1948,4 +1999,44 @@ fn a_stroke_of_the_brush_shows_in_the_years_ground_and_taken_back_leaves_the_unt
     u.step();
     same(&a, &u, "a year after the stroke was taken back");
     assert!(a.r.holds.now.is_empty());
+}
+
+/// The goods list's figures (goods_list.rs) are the same whether a game hands
+/// them over year by year from its thread's books or its recording is read:
+/// for every year, good, goods group and section. Island 7 under the game's
+/// rules, six families, played to 1760 (the books kept, as the game keeps them).
+#[test]
+fn a_games_goods_figures_are_its_recordings() {
+    let mut game = isostate_core::save::Game::new(7, 6, 0);
+    assert!(game.sim.params.accounts.enabled, "the case is played with the books kept");
+    let mut board = Board::new(&game.sim);
+    while game.last_year() < 1760 {
+        game.year().unwrap();
+        board.year(&game.sim);
+        game.turn();
+    }
+    let s = &game.sim;
+    let bytes = isostate_core::record::pack(&s.st, &s.content, &s.params, &s.events, &s.rec, "test", false);
+    let rec = replay::parse("test.bin", &bytes).expect("the game's record reads");
+    let (a, b) = (&board.r.goods, &rec.goods);
+    assert_eq!(a.key, b.key, "the key the game has and the key its header carries");
+    let k = (game.last_year() - s.content.start_year) as usize;
+    for j in 0..=k {
+        let (x, y) = (a.years[j].as_ref().expect("a year the game handed over"), b.years[j].as_ref().expect("a year the recording holds"));
+        assert_eq!(x, y, "year {j}: the figures differ");
+        assert!(x.goods.iter().any(|f| f.output > 0.0));
+    }
+    // one year side by side, for the notes: the groups' output, demand and unmet
+    let y = a.years[k].as_ref().unwrap();
+    for (gr, f) in y.groups.iter().enumerate() {
+        eprintln!("{:<20} output {:>12.2} demand {:>12.2} unmet {:>10.2} (recorded {:>12.2} {:>12.2} {:>10.2})", a.key.groups[gr].label, f.output, f.demand, f.unmet, b.years[k].as_ref().unwrap().groups[gr].output, b.years[k].as_ref().unwrap().groups[gr].demand, b.years[k].as_ref().unwrap().groups[gr].unmet);
+    }
+    // what the replay keeps of them, a year
+    eprintln!("kept: {} bytes for {} years, {} a year", a.bytes(), k + 1, b.bytes() / rec.ny.max(1));
+    // and what working out a year costs on the game's thread
+    let t = std::time::Instant::now();
+    for _ in 0..20 {
+        std::hint::black_box(goods_year(s));
+    }
+    eprintln!("goods_year: {:.3} ms a year", t.elapsed().as_secs_f64() * 1000.0 / 20.0);
 }

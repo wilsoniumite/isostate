@@ -6,9 +6,10 @@
 //! the folder of planets beside the saved games does not hold it.
 //!
 //! A carried planet is found by its file's name, which is made from the
-//! format, the version, the planet's number and every setting
-//! (`globeland::cache_path`): one carried by another version has another
-//! name, is not found, and the planet is made as ever. The name says nothing
+//! format, a key of the code that makes planets (taken at build time,
+//! `globeland::maker`), the planet's number and every setting
+//! (`globeland::cache_path`): one made by other code has another name, is
+//! not found, and the planet is made as ever. The name says nothing
 //! of the machine, and the file is numbers written the same way everywhere,
 //! so a planet made on one system is read on another.
 

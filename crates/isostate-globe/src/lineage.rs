@@ -31,6 +31,7 @@ use std::collections::{BTreeMap, BTreeSet, BinaryHeap};
 use std::f64::consts::FRAC_PI_2;
 
 use crate::grid::{Grid, angle};
+use crate::m;
 use crate::plates::Planet;
 
 /// A cell with no piece of land: under the sea.
@@ -116,7 +117,7 @@ pub struct History {
 }
 
 fn lat_deg(at: [f64; 3]) -> f32 {
-    at[2].clamp(-1.0, 1.0).asin().to_degrees() as f32
+    m::asin(at[2].clamp(-1.0, 1.0)).to_degrees() as f32
 }
 
 impl History {
@@ -436,7 +437,7 @@ pub fn spread(h: &History, lineages: &[Lineage], fit: &[f32], seed: u64, begin: 
         let far = walk(h, &here, lin.sea_rad, |b| f[b] >= PASS);
         for a in 0..nodes {
             if far[a].is_finite() {
-                placed[l * nodes + a] = f[a] * (-far[a] / REACH_RAD).exp();
+                placed[l * nodes + a] = f[a] * m::expf(-far[a] / REACH_RAD);
                 held[l * nodes + a] = old && here[a];
             }
         }
@@ -471,13 +472,13 @@ pub fn spread(h: &History, lineages: &[Lineage], fit: &[f32], seed: u64, begin: 
             let lives: Vec<bool> = (0..nodes).map(|a| out[a * nl + l] > 0.0).collect();
             let far = walk(h, &lives, f32::INFINITY, |_| true);
             for a in (0..nodes).filter(|&a| empty[a] && f[a] >= PASS && far[a] <= lineages[l].chance_rad) {
-                came[i * nodes + a] = f[a].ln() - far[a] / REACH_RAD;
+                came[i * nodes + a] = m::lnf(f[a]) - far[a] / REACH_RAD;
             }
         }
         for a in (0..nodes).filter(|&a| empty[a]) {
             let best = (0..of.len()).map(|i| came[i * nodes + a]).fold(f32::NEG_INFINITY, f32::max);
             for (i, &l) in of.iter().enumerate().filter(|_| best.is_finite()) {
-                out[a * nl + l] = band((came[i * nodes + a] - best).exp());
+                out[a * nl + l] = band(m::expf(came[i * nodes + a] - best));
             }
         }
     }
@@ -540,7 +541,7 @@ impl<'a> Beyond<'a> {
             let against = (0..nl).filter(|&m| m != l && lin[m].role == lin[l].role && holds(m)).map(|m| fit[m] * self.like[l * nl + m]).fold(0.0f32, f32::max);
             let near = self.h.ways(a).filter(|&(b, _, sea)| sea <= lin[l].sea_rad && self.out[b * nl + l] > 0.0).map(|(_, len, _)| len).fold(f32::INFINITY, f32::min);
             if near.is_finite() {
-                out[l] = band(fit[l] * (-near / REACH_RAD).exp() / against);
+                out[l] = band(fit[l] * m::expf(-near / REACH_RAD) / against);
             }
         }
         // the seeds carried by chance, to a role none of which is on the land
@@ -550,11 +551,11 @@ impl<'a> Beyond<'a> {
             if of.iter().any(|&l| out[l] > 0.0) {
                 continue;
             }
-            let came: Vec<f32> = of.iter().map(|&l| if fit[l] >= PASS && self.far[l * nodes + a] <= lin[l].chance_rad { fit[l].ln() - self.far[l * nodes + a] / REACH_RAD } else { f32::NEG_INFINITY }).collect();
+            let came: Vec<f32> = of.iter().map(|&l| if fit[l] >= PASS && self.far[l * nodes + a] <= lin[l].chance_rad { m::lnf(fit[l]) - self.far[l * nodes + a] / REACH_RAD } else { f32::NEG_INFINITY }).collect();
             let best = came.iter().copied().fold(f32::NEG_INFINITY, f32::max);
             if best.is_finite() {
                 for (&l, &c) in of.iter().zip(&came) {
-                    out[l] = band((c - best).exp());
+                    out[l] = band(m::expf(c - best));
                 }
             }
         }

@@ -1,0 +1,21 @@
+# THE MATTER WORLD (docs/worlds/matter.md): today's 30 goods, 7 land sectors and 51 methods as matter writes them.
+# Laid over the game's rules with --params; the paths are from the repository's root, where the command is run.
+# Compiled by
+#
+#   cargo run --profile work -p isostate-matter --example compile -- --out data/worlds/matter
+#
+# and played by
+#
+#   isostate-core sweep --seeds gate --rules game --families 6 --start settled,landfall --end-year 2050 \
+#       --params data/worlds/matter/params.toml --out runs/worlds/matter
+
+# A full cell of woodland holds 400 ha at 118.57 t/ha, in units of 29 kg (data/hand.toml).
+forest_capacity = 1.635448275862e6
+
+[tree]
+# the overlay: each of today's goods, sectors and methods, by name
+world = "data/worlds/matter/content.toml"
+
+[tasks]
+# one kind for each method, with matter's split by class
+file = "data/worlds/matter/tasks.toml"

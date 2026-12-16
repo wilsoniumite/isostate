@@ -23,6 +23,7 @@
 //! as entry would size it before the year's room is spent. Nothing here draws
 //! a random number of the run's or changes its state: the runs are the game's.
 #![allow(non_snake_case)]
+use isostate_globe::m;
 use std::fmt::Write as _;
 
 use isostate_core::accounts::{self, KM, METHOD_FIELDS};
@@ -266,7 +267,7 @@ fn trace(seed: u64, P: &Params, C: Content) -> Trace {
                 // the hazard each year's draw is made at while progress is short of the
                 // threshold, found or not: summed on past a find, so that the islands that
                 // had their fluke count as much as those that did not
-                let p4 = p.powi(4);
+                let p4 = m::powi(p, 4);
                 f.early_hazard += P.discovery_rate * p4 / (1.0 + p4);
             }
             if f.year.is_none() && st.tech_year[t] == year {
@@ -309,7 +310,7 @@ fn trace(seed: u64, P: &Params, C: Content) -> Trace {
         let n = act.len().max(1) as f64;
         row.price = (0..C.G).map(|g| act.iter().map(|&i| st.pbar[(i, g)]).sum::<f64>() / n).collect();
         row.wage = act.iter().map(|&i| st.wbar[i]).sum::<f64>() / n;
-        row.quality = machines::quality(st, &C, P);
+        row.quality = machines::island_quality(st, &C, P);
         // a steel rail mill where it would do best
         if st.tech_year[steel_rolling] >= 0 {
             let mut best: Option<Site> = None;
@@ -468,7 +469,7 @@ fn main() {
         let lag: Vec<f64> = fs.iter().filter_map(|f| Some((f.year? - f.whole?) as f64)).collect();
         let at: Vec<f64> = fs.iter().filter(|f| f.year.is_some()).map(|f| f.p_at).collect();
         let early = fs.iter().filter(|f| f.year.is_some() && f.p_at < 0.5).count();
-        let odds = mean(&fs.iter().map(|f| 1.0 - (-f.early_hazard).exp()).collect::<Vec<_>>());
+        let odds = mean(&fs.iter().map(|f| 1.0 - m::exp(-f.early_hazard)).collect::<Vec<_>>());
         let n = fs.iter().filter(|f| f.year.is_some()).count().max(1) as f64;
         let share = |b: &dyn Fn(&Found) -> bool| fs.iter().filter(|f| f.year.is_some() && b(f)).count() as f64 / n;
         let mut held: std::collections::BTreeMap<String, usize> = Default::default();

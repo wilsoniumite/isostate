@@ -18,9 +18,10 @@ publishing are done by hand (docs/RELEASING.md).
 
 Every archive carries the first game's planet ready made (planets/ beside the program, inside the
 app on a Mac), so that a player's first game does not wait a minute while it is made. The built
-program makes it itself (--carry-planets), after the version is set, since the version is part of
-the name a kept planet is found by; and the trial stops if the unpacked game made a planet all
-the same, which would mean the carried one was not read.
+program makes it itself (--carry-planets), so that the planet has the name this program would
+look for (a key of the code that makes planets, taken when the program is built, the planet's
+number and its settings; not the version); and the trial stops if the unpacked game made a
+planet all the same, which would mean the carried one was not read.
 
 The Mac and Linux builds are made on GitHub's machines by a workflow, once the version is
 published, with --ci: the same build, archive, search and trial for that platform, of the commit
@@ -211,8 +212,9 @@ def carried_planets(exe, dist, version, commit, fresh):
     that each has the name this version's game looks for: the files' paths and the seconds it
     took. They are made into a folder of the commit's own, and made again there unless this
     same commit, with nothing changed, made them before (`fresh`: make them again whatever is
-    there), since a planet kept from an earlier build of the same version has the same name and
-    may have been made by another rule."""
+    there). A planet made by other code has another name since 15 December 2026 (the key of the
+    code that makes planets is in it), so this is now a second guard: a folder of the commit's
+    own holds nothing another build left."""
     folder = os.path.join(dist, "planets", f"{version}-{commit}")
     if fresh:
         shutil.rmtree(folder, ignore_errors=True)
@@ -264,10 +266,13 @@ def third_party(root, triples, newline):
 
 
 # what every README says of the first game and of saves made by the version before
-FIRST_GAME = """  Planet 7, the first game's, comes ready made. Any other planet takes about a minute to
+FIRST_GAME = """  Planet 7, the first game's, comes ready made. Any other planet takes a minute or more to
   make the first time it is asked for, and is kept; the start page says how far it has got.
-  Games saved by version 0.2 were played on an island and do not carry over: the start page
-  lists them, marked Not played. Begin a new one.
+  Games saved by versions 0.3 and 0.4 go on, but on their planet made anew in this version's
+  arithmetic: their towns, the towns' names and the years come out differently, and the first
+  time one is opened the start page waits a minute or more while its planet is made, saying
+  how far it has got. A new game plays on the lowland. Games saved by version 0.2 were played on an island and do not carry over:
+  the start page lists them, marked Unavailable. Begin a new one.
 """
 
 

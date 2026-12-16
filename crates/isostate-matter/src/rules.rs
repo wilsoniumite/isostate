@@ -247,6 +247,15 @@ impl<'a> Builder<'a> {
     pub fn work(&mut self) -> usize {
         self.push("work".into(), Good { name: "work".into(), kind: Kind::Work, atoms: vec![] })
     }
+    /// Work given by something that walks or rides along, for what moves or works the field (draught.rs);
+    /// `work` is power at a shaft.
+    pub fn draught(&mut self) -> usize {
+        self.push("draught".into(), Good { name: "draught".into(), kind: Kind::Work, atoms: vec![] })
+    }
+    /// Work from steam raised aboard an engine that moves: the train, the steamship, the traction engine.
+    pub fn steam_aboard(&mut self) -> usize {
+        self.push("steam_aboard".into(), Good { name: "steam aboard".into(), kind: Kind::Work, atoms: vec![] })
+    }
     pub fn elec(&mut self) -> usize {
         self.push("electricity".into(), Good { name: "electricity".into(), kind: Kind::Electricity, atoms: vec![] })
     }
@@ -435,6 +444,17 @@ impl<'a> Builder<'a> {
 // Energy: furnaces, engines, falls of water, wind, men and horses
 // =====================================================================================
 
+/// The rows of power at a shaft that `energy_rows` writes, by the name each is written under, with the
+/// source history counts it as (`history::energy_by_source` reads this list, never a substring of a row's
+/// name): men and horses are muscle, the wheel and the turbine water, the mill and the wind turbine wind.
+pub const MAN_AT_A_SHAFT: (&str, &str) = ("a man's work", "muscle");
+pub const HORSE_GIN: (&str, &str) = ("a horse's work", "muscle");
+pub const WATER_WHEEL: (&str, &str) = ("a water wheel", "water");
+pub const WATER_TURBINE: (&str, &str) = ("a water turbine", "water");
+pub const WINDMILL: (&str, &str) = ("a windmill", "wind");
+pub const WIND_TURBINE: (&str, &str) = ("a wind turbine", "wind");
+pub const SHAFT_MAKERS: [(&str, &str); 6] = [MAN_AT_A_SHAFT, HORSE_GIN, WATER_WHEEL, WATER_TURBINE, WINDMILL, WIND_TURBINE];
+
 pub fn energy_rows(b: &mut Builder) {
     let d = b.d;
     let work = b.work();
@@ -447,20 +467,24 @@ pub fn energy_rows(b: &mut Builder) {
     // (the sky gives air: its atoms come from no input, the one exception to the books, by design)
     let water = b.water();
     b.add(Row { class: "free", name: "draw water".into(), ins: vec![], outs: vec![(water, 1.0)], waste: vec![], labour: 0.0, plant: 0.0, sites: vec![], req: Req::default(), main: water });
-    // a man's work: 75 W kept up, 0.27 MJ an hour
-    b.add(Row { class: "work", name: "a man's work".into(), ins: vec![], outs: vec![(work, 1.0)], waste: vec![], labour: 1.0 / 0.27, plant: 0.0, sites: vec![], req: Req::default(), main: work });
-    // a horse's: 750 W, 2.7 MJ an hour, a driver's third of an hour, and a hectare's fodder for 2,000 hours
+    // work here is power at a shaft, for what stands; what moves or works the field takes draught (draught.rs)
+    // a man's work at a crank or capstan: 75 W kept up, 0.27 MJ an hour (data/draught.toml says why it is kept)
+    let man_mj_h = crate::draught::table().man_at_a_shaft.watts * 3600.0 / 1e6;
+    b.add(Row { class: "work", name: MAN_AT_A_SHAFT.0.into(), ins: vec![], outs: vec![(work, 1.0)], waste: vec![], labour: 1.0 / man_mj_h, plant: 0.0, sites: vec![], req: Req::default(), main: work });
+    // a horse's work is the horse gin, walking round: 1.46 MJ an hour, the year's care and costs over the 1,020
+    // hours it works, fed from farmland of its own, its oats grown and its hay made: data/draught.toml
     let farm = b.m.add_site("farmland", Some(d.world.land_km2 * 100.0 * 0.1), "ha a year");
-    b.add(Row { class: "work", name: "a horse's work".into(), ins: vec![], outs: vec![(work, 1.0)], waste: vec![], labour: 0.3 / 2.7, plant: 0.02, sites: vec![(farm, 1.0 / (2.7 * 2000.0))], req: Req::default(), main: work });
+    let (gl, gp, gland) = crate::draught::gin();
+    b.add(Row { class: "work", name: HORSE_GIN.0.into(), ins: vec![], outs: vec![(work, 1.0)], waste: vec![], labour: gl, plant: gp, sites: vec![(farm, gland)], req: Req::default(), main: work });
     // falling water: a wheel takes 0.6 of the fall's work, a turbine 0.9; tending and the dam's plant
     let hydro = b.m.add_site("falling water", Some(d.world.land_km2 * 1e6 * 0.3 * 100.0 * 0.3), "t m a year");
-    for (eta, name, keys) in [(0.6, "a water wheel", vec![]), (0.9, "a water turbine", vec!["turbine"])] {
+    for (eta, name, keys) in [(0.6, WATER_WHEEL.0, vec![]), (0.9, WATER_TURBINE.0, vec!["turbine"])] {
         let per = 1.0 / (energy::hydro_mj_per_unit(d) * eta);
         b.add(Row { class: "work", name: name.into(), ins: vec![], outs: vec![(work, 1.0)], waste: vec![], labour: 0.0005, plant: 0.002, sites: vec![(hydro, per)], req: Req::new(0.0, &keys), main: work });
     }
     // wind: a mill's sails take 0.3 of the wind's work through them, a turbine 0.45
     let wind = b.m.add_site("wind", Some(d.world.land_km2 * 1e6 * 1e-3), "m2 swept a year");
-    for (cp, name, keys) in [(0.3, "a windmill", vec![]), (0.45, "a wind turbine", vec!["electricity"])] {
+    for (cp, name, keys) in [(0.3, WINDMILL.0, vec![]), (0.45, WIND_TURBINE.0, vec!["electricity"])] {
         let per = 1.0 / (energy::wind_mj_per_m2_year(d) * cp);
         b.add(Row { class: "work", name: name.into(), ins: vec![], outs: vec![(work, 1.0)], waste: vec![], labour: 0.0005, plant: 0.003, sites: vec![(wind, per)], req: Req::new(0.0, &keys), main: work });
     }
@@ -520,6 +544,16 @@ pub fn furnace_rows(b: &mut Builder) {
         if burn.lhv <= 1.0 || burn.o2 <= 0.0 {
             continue;
         }
+        // a liquid fuel, crude or refined, is burnt as a spray from an atomising burner (`oil_burner`, 1870: capability::KEYS).
+        // Crude is burnt raw too: the American trials burnt "the undistilled oil" (Hodgetts 1890, ch. IX), and crude "may be used
+        // in their crude form, but usually the superior value of the distillates leads to these being first separated" (Booth,
+        // Liquid Fuel and its Combustion, 1903, ch. III): whether refining pays better is for the prices to say. The natural gases
+        // take no key here: a gas well waits for the gas main (mine_rows), and the coke oven's gas keeps its own history
+        let liquid = match &b.m.goods[g].kind {
+            Kind::Mineral(i) => d.mins.list[*i].name == "crude oil",
+            Kind::Compound(ci) => matches!(d.cp.list[*ci].name.as_str(), "C8H18" | "C12H26" | "C16H34" | "C30H62"),
+            _ => false,
+        };
         for blast in Blast::ALL {
             let reach = energy::flame_reach(d, &burn, blast);
             for (lname, lmax, lkey) in energy::LININGS {
@@ -538,6 +572,9 @@ pub fn furnace_rows(b: &mut Builder) {
                     }
                     if let Some(k) = lkey {
                         keys.push(k);
+                    }
+                    if liquid {
+                        keys.push("oil_burner");
                     }
                     let o2_mol = burn.o2 * blast.excess();
                     let ins = if blast == Blast::Oxygen {
@@ -582,7 +619,7 @@ pub fn is_fuel(b: &Builder, g: usize) -> bool {
 
 /// Labour (h/t) and plant (h/t) of a way of mining, and how far the ore and its water are lifted
 /// as a share of the depth.
-fn mining(method: &str, depth: f64) -> (f64, f64, f64) {
+pub(crate) fn mining(method: &str, depth: f64) -> (f64, f64, f64) {
     match method {
         "open_pit" => (0.1, 0.05, 0.5),
         "quarry" => (0.08, 0.04, 0.5),
@@ -596,6 +633,21 @@ fn mining(method: &str, depth: f64) -> (f64, f64, f64) {
     }
 }
 
+/// The care of an oil well, its pumping and gauging, in hours a tonne of ore: data/reach.toml's `tend_oil_h_t` (hours a
+/// tonne of crude, the census of 1880's men caring for wells over the oil they drew) times the ore's share of crude oil.
+/// Nought for any ore not drawn by a well. Read by `mine_rows` and by the spatial programme's pricing of mines
+/// (`sites_solve::Spatial::build`), so that both give a well the same hours.
+pub(crate) fn well_care(d: &Data, o: &Ore) -> f64 {
+    if d.deposits[o.deposit].method != "well" {
+        return 0.0;
+    }
+    let crude: f64 = o.minerals.iter().filter(|&&(m, _)| d.mins.list[m].name == "crude oil").map(|x| x.1).sum();
+    if crude <= 0.0 {
+        return 0.0;
+    }
+    crate::reach::file().rate("any", "tend_oil_h_t").expect("data/reach.toml has no tend_oil_h_t") * crude
+}
+
 pub fn mine_rows(b: &mut Builder) {
     let d = b.d;
     let work = b.work();
@@ -606,6 +658,8 @@ pub fn mine_rows(b: &mut Builder) {
         }
         let dt = &d.deposits[o.deposit];
         let (lab, plant, lift) = mining(&dt.method, o.depth_m);
+        // an oil well is cared for, pumped and gauged, for each tonne of crude it gives, drilled or not
+        let lab = lab + well_care(d, o);
         // hoisting the ore and pumping its water: g x height x mass; gas wells flow by themselves
         let gas = d.mins.list[o.minerals[0].0].class == "gas";
         let water = if dt.method == "underground" || dt.method == "well" { dt.water * o.depth_m / 100.0 } else { dt.water };
@@ -616,8 +670,11 @@ pub fn mine_rows(b: &mut Builder) {
         if mj > 0.0 {
             ins.push((work, mj));
         }
+        // a well's key: a gas well's gas waits for the gas main (`gas_main`, 1884); an oil well, and native sulphur's, the
+        // refinery that makes crude worth drawing (1859). Drilling's method keys go on top (drilling.rs)
+        let well_keys: &[&str] = if dt.method != "well" { &[] } else if gas { &["gas_main"] } else { &["refinery"] };
         b.add(Row { class: "mine", name: format!("mine {}", o.name), ins, outs: vec![(og, 1.0)], waste: vec![], labour: lab / 1000.0, plant: plant / 1000.0,
-            sites: vec![(site, 1.0)], req: Req { depth_m: o.depth_m, dug: crate::capability::Dug::of_method(&dt.method), ..Req::new(0.0, if dt.method == "well" { &["refinery"] } else { &[] }) }, main: og });
+            sites: vec![(site, 1.0)], req: Req { depth_m: o.depth_m, dug: crate::capability::Dug::of_method(&dt.method), ..Req::new(0.0, well_keys) }, main: og });
     }
 }
 
@@ -692,7 +749,10 @@ pub fn concentrate_rows(b: &mut Builder) {
         } else if oil_ore {
             methods.push(("separate oil from water", 0.0, 0.1, vec!["refinery"], Box::new(|_, _| Some(0.99))));
         } else if coal {
-            methods.push(("wash coal", 2000.0, 0.3 / g_rel, vec![], Box::new(|_, _| Some(0.85))));
+            // the coal kept: 0.96 (was 0.85, stated with no source). Lincoln, Coal Washing in Illinois (University of Illinois
+            // Engineering Experiment Station Bulletin 69, 1913), p. 8: Illinois's washeries made 12.8 per cent of refuse on the
+            // raw coal in 1912, and the refuse ran 70 to 74 per cent ash, so about 4 per cent of the coal went with it
+            methods.push(("wash coal", 2000.0, 0.3 / g_rel, vec![], Box::new(|_, _| Some(0.96))));
             methods.push(("hand-pick coal", 50_000.0, 2.0, vec![], Box::new(|_, f| if f > 0.3 { Some(0.7) } else { None })));
         } else {
             let gr = gangue_rho;

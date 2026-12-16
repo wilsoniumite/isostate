@@ -20,7 +20,7 @@ cargo run -p isostate-core --release -- run --seed 7 --out runs/seed7           
 cargo run -p isostate-core --release -- run --seed 7 --rules game --families 6 --end-year 2050 --out runs/game7  # what a game is played under, the whole run
 cargo run -p isostate-core --release -- sweep --seeds 1-8 --rules game --families 6 --out runs/sweep-game
 python crates/isostate-core/run_tests.py   # the tests, every test program at once, in about four minutes
-cargo test -p isostate-core --test money   # one file of tests
+cargo test -p isostate-core --test all money::   # one file of tests, a module of tests/all.rs
 ```
 
 `run` and `sweep` stop at 1900 unless told `--end-year 2050`. A run of island 7

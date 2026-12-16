@@ -48,6 +48,14 @@ The film's frames (the start and each era's end, heights and plates) are kept on
 
 The same seed and settings give the same planet to the bit, whatever the number of threads: every parallel loop works out each cell's answer from the state before the step, every sum is taken in one order, and the distances over the grid (Dijkstra's way) break ties by cell. `tests/same.rs` makes two planets in one, five and sixteen threads and compares a fingerprint of every field, every cell's past and every frame.
 
+### The same planet everywhere
+
+Until 14 December 2026 the same planet was not the same on Windows, Linux and the Mac: 0.4.0's carried planet 7 was 9,586,496 bytes on Windows, 9,586,700 on Linux and 9,586,684 on the Mac, the files parting at their 81st byte, and the trials' first towns differed. The continents were the same; the heights, the rivers and where the towns fell were not. The cause was Rust's own `sin`, `exp`, `powf` and the like, which call the system's maths library, and each library rounds the last digit its own way; over the millions of such calls that make a planet, each fed by the last, the last digits grow into other ground.
+
+Now every such call on the planet's path goes through `src/m.rs`, a module of wrappers over the pure-Rust `libm` crate, which is the same code, giving the same bits, on every system (`powi` is written out as square and multiply). `tests/same_maths.rs` reads the crate's source and examples and fails, naming the line, if a call such as `x.sin()` or `f64::exp` comes back. What is exact by the IEEE standard (`sqrt`, `abs`, `floor`, `round`, `to_radians` and their like) is left as it is. In the core, `globeland.rs` uses the same functions, and the land built from an area (`globeland::build`) runs the water and the cells (`landwater.rs`, `landcells.rs`) in them too, through `landwater::maths`, a switch of the thread's own: libm's while a globe's land is built, Rust's own for the tests' frozen island, whose bits the mechanism tests' numbers were read from (tests/test_island.rs). Since 15 December 2026 the switch is gone: every such call in the core, the economy's too, goes through the same functions (docs/rules/README.md, "The same game everywhere"), the frozen island with them. The format of a kept area, `globeland::FORMAT`, went from 1 to 2, so every planet kept before is made again under a new name.
+
+Measured with `cargo run --profile work -p isostate-core --example planet_bytes -- 7,3 DIR`, built on Windows and, from a copy of the tree, in Linux under WSL, with the same toolchain (1.97.1): before, planet 7 was 9,586,496 bytes on Windows and 9,586,700 on Linux, and planet 3 9,594,296 and 9,594,664, with four and five of their six first towns elsewhere; after, planet 7 is 9,586,124 bytes and planet 3 9,594,380 on both, the same files to the byte (SHA-256 `40fdebb0…1b28` and `2652a143…18bf`), and the land the game builds from each is the same to the bit on both (`--land FILE SEED` prints its hash and each part's). The planets themselves look as they did: the same continents and the same played area, with other details and other first towns. The Mac was not tried here; libm has no code of the system's in it, so its planets should be the same files, and the release's Mac and Linux archives carry the planet under the same name as the Windows zip's, where `sha256sum` can set them side by side.
+
 ## Numbers (stage 1)
 
 All from `cargo run --profile work -p isostate-globe --example globe -- --seed 1 --seeds 1-8 --out DIR` at the defaults (n 256, cells of 1.98 km), 3 December 2026; the notes of the night (`build.md` in its report folder) have each command and its whole output.
@@ -1262,7 +1270,7 @@ Built on 4 December 2026, behind a switch born off: `land.globe`, turned on by t
 - **The frontier** is the map's outer ring of cells: land that keeps its woods and nothing else, which no way may enter, so no town's market reaches it. The open sea is flooded from every water cell of the map's edge, every piece of land is kept, and water the flood misses is sea if three cells or more. The first towns and landfall's harbour already keep three cells off the edge.
 - **Coal and iron** from the planet's rock columns (`Flat::riches`), a cell's mean over its dry nodes, times 4 (`COAL_SCALE`, `IRON_SCALE`), cut at the island's 0.18 and 0.15. Not calibrated beyond a look: see the numbers.
 - **The climate carried**: `Landform::climate`, a `globeland::Months` (temperature, rain and runoff by month, Köppen class, latitude, for every cell), kept out of saves and run files. For a catalogue of climates: for cell `c`, `m.season(c, tilt_deg)` with `m = world.landform.climate` (`globeland::season`, since stage 5c1; this line named `isostate_globe::Climate::of` until then, which is the catalogue's own and not the globe crate's).
-- **The cache**: the area a planet hands over, kept as `planet-<island>-<hash>.bin`, 9.5 to 9.7 MB, the hash of the format, the version, the island and every setting the knobs make. The viewer keeps it in `<saves>/planets`; elsewhere `ISOSTATE_GLOBE_CACHE` or the temporary folder. Read back in 0.01 s, the same land to the bit; a saved game is played again from it, and made again if it is gone. One planet at a time in a program.
+- **The cache**: the area a planet hands over, kept as `planet-<island>-<hash>.bin`, 9.5 to 9.7 MB, the hash of the format, the island, every setting the knobs make and (since 15 December 2026, in the version's place) a key of the code that makes a planet, taken at build time (docs/RELEASING.md, "How a planet is named"). The viewer keeps it in `<saves>/planets`; elsewhere `ISOSTATE_GLOBE_CACHE` or the temporary folder. Read back in 0.01 s, the same land to the bit; a saved game is played again from it, and made again if it is gone. One planet at a time in a program.
 - **The wait**: a planet took 63 to 74 s by the clock on seeds 1 to 8 (the work build, a busy machine). The planet crate is built at full speed in the viewer's dev build too (`[profile.dev.package.isostate-globe]`). Its progress is a line of its own (`isostate_globe::progress`): "the plates, era 3 of 5", "the rivers' wear, grid 2 of 3".
 - **The start page**: World (Island, or Piece of a globe) heads the Land group. On the globe nine knobs take the place of the island's hills, rain, meanders, lakes and coal: planet size, land, warmth, rain, young ranges, deep time, stiff crust and wandering rivers, and the planet's coal under Riches. Each has steps inside its range, a number can be typed, and its tooltip says what it does in three short sentences, its range, the planet's own value and its name in `--island`. Every other knob is reachable by name on the command line (`globe=1,tilt=40`) and kept with the page's choices. The small map draws the area north up at one scale (2.1 pixels a cell) at the left, the whole planet at the top right with the area outlined, and a line under it: where the area lies ("27° N, 160° E, on a planet of 350 km radius"), or while the planet is made, how far that has gone. Begin waits on the page until the planet is kept, saying so at the foot; Escape lets it go. The map's thread makes the planet, so it is not made twice.
 
@@ -1906,3 +1914,186 @@ What it says:
 **Which arms should make model 2.** My reading is the arcshore arm: the arcs at Earth's yield with no lift that is not isostatic, the 500 m wear's front, the river fill and the sawtooth (`arc_yield_km` 0.8, `arc_bump_m` 0, `rock.arc_km` 0.4, `wear.delta`, `ice.river_fill`, `ice.sawtooth`). It is the one arm whose heights fall inside Earth's band on planets 1 to 8 and just beside it on the gate's eight, overshooting on neither; it halves the rough low links and doubles the best square against today; its farmed land of 1800 steps over 53 m on a tenth of its links where today's does on a fifth; and it loses only the island arcs and half to two thirds of the land over 2 km, which the Andes by their cause would give back. The river fill and the sawtooth change little in the means, but each replaces a rule that made or kept ground by number (mass raised from nothing; a sea held 120 m down for 3.25 Myr) with one by cause, at no cost in time. Deep time's front should stay off until the shelves are spread along their coasts. The noises are a later question: with them off the land is the levellest, but lower than Earth's, and more than a quarter of the limestone and more than half the islands go. Switching model 2 on is the designer's decision, after the pictures.
 
 Pictures: `areas.png`, a row a planet and a column an arm, each played area at 500 m with a band every 50 m and the best 40 km square in red; `places.png`, every arm's land drawn over today's played area, so that the same ground is seen in each (in the arms that move the plates it is different ground: the continents lie elsewhere); `planets.png`, each planet whole.
+
+## The lowland made the game's, 14 December 2026
+
+The arcshore arm of the section above is now the game's land. `GlobeParams::game()` turns `arcshore` on, which lays its six settings: the arcs at Earth's yield (`arc_yield_km` 0.8, `arc_bump_m` 0, `rock.arc_km` 0.4), the 500 m wear's front (`wear.delta`), rivers filling their drowned valleys (`ice.river_fill`) and the ice-age sea's sawtooth (`ice.sawtooth`). `Default` keeps it off, so that parameters written before it read back as the land they were played on. From 11 to 14 December the switch was the experimental rules' first line; it has left the set, so the experimental rules no longer change the planet (`island_map::planet_of` adds " experimental" to a planet's name only while a line of the set is the land's, and the planet's own view's `--experimental` only begins a game under those rules).
+
+Every planet and its played area are new. A planet's name is made from its settings, so the lowland's planets are kept under new names beside the old ones. A save now says which land it stood on (`"lowland"`, the save's layout 5); a save of an earlier layout stood on the lowland only if it was begun under the experimental rules (`Save::on_lowland`). Two saves made on planet 7 before the change, one under each set of rules, replay to the bit after it, each on its own planet.
+
+### The land is the arm that was measured
+
+The rulers of the section above, taken again by the `lowland` example on the game's land (one arm, `today:`), give the means of the arcshore arm to the digit: on planets 1 to 8 land under 200 m 29.4 per cent, under 500 m 58.6 (58.4 measured on 11 December), the median 401 m, over 2 km 2.7 per cent, the highest point 4,294 m (4,291); on the gate's eight 25.4, 56.0 (55.8), 431 m, 2.3 and 4,519 m (4,516). The two that move do so on planet 7 alone (under 500 m 62.0 against 60.5 per cent, its top 4,359 m against 4,335). The cause is the libm maths of the section "The same planet everywhere": the planets of 11 December were made in the system's own sines and exponentials. The commit before libm, given the arm's six settings, makes planet 7 with all 31 of its land's rulers equal to 11 December's to the bit. Under libm the last bits differ, and a planet's history carries them further on 7 than on the rest, where the rulers agree to three or four figures.
+
+### What it moved in the game
+
+On the gate's eight to 2050, set beside the same eight on libm's planets without the lowland:
+
+- **Settled.** People in 1900 fall 6 per cent (407,700 to 382,100) and in 2050 5 per cent. Towns in 1900 fall from 10.6 to 9.5 and in 2050 from 14.5 to 10.6; the last town is founded in 1894, not 1932. The real wage over 1750 rises from 5.3 to 5.6 in 1900 and from 22 to 25 in 2050. Railways in 1900 are 3 per cent longer, and the first opens in 1838, not 1842. Canals carry seven times the tonne-kilometres of 1860 and reach more collieries (0.75 lines to 2.75), as a lowland with its rivers in drowned valleys should.
+- **Landfall.** People in 1900 fall 3.5 per cent and in 2050 rise 9. Towns fall a sixth on both dates. Railways in 2050 are 18 per cent longer, with 40 lines to farms where there were 15.
+- **Checks.** Every run finished on both starts, and every one kept its books. Against main's reference the standing check holds 9 of its twelve facts (12 of 12 by the mean); without the lowland it held 12. The colony's check is 15 of 24 (14 before); the written check 12 of 29 settled (13 before) and 13 of 25 from landfall (12 before).
+
+The three facts outside their tolerance are each moved by one or two areas, which lie on new ground. The real wage in 1900 (+21 per cent shared) and the share in towns (+10) are lifted by area 23, which was high and bare and is now a low plain (mountains 46 per cent of its land to 2): its wage rises 70 per cent and its towns' share 54. Railway km in 1900 (+40 per cent shared) is lifted by area 21, whose track goes from 310 to 1,780 km, and 22 (+46 per cent), while five of the eight build 11 to 23 per cent less and 23 none by 1900.
+
+Planet 7, the game's first, now lies in the dry belt at 21° N with two thirds of its land arid. No motor vehicle is found there by 1970, no tractor by 1955 and no lorry by 2050, so the tests that waited for those on planet 7 were moved to planets where they come (5, 4 and 3), each with a comment saying why.
+
+### The gate's eight on the new land
+
+The area the game plays on a planet is the one that crosses the most climates, and on a new planet it lies elsewhere: planet 6's moved from 23° N 14° W to 25° S 48° E. So the gate's eight areas are new ground, and five of them no longer have what `GATE_AREAS` names them for (measured with the `globe_areas` example):
+
+| area | named for | before the lowland | on the lowland | holds |
+|---|---|---|---|---|
+| 6 | temperate and wet, a long coast, a great river coming in | temperate 41 % of the land, rain 919 mm, coast 623 cells, river 116 m³/s | temperate 16 %, dry 66 %, rain 393 mm, coast 209, river 24 | no |
+| 7 | dry, with coal and ore | dry 67 %, coal 748 cells, ore 610 | dry 67 %, coal 216, ore 1,070 | yes |
+| 22 | tropical | tropical 33 % | tropical 23 % (11 and 13 have more) | weakly |
+| 11 | cold winters, rich ground | cold-winter 15 %, fertility 0.49 | cold-winter 11 % (the most of the eight), fertility 0.56 (the most) | yes |
+| 12, radius 220 | ice in sight | ice on 0.27 % of the land | no ice | no |
+| 21 | a long coast, rivers coming in, rich ground | coast 809, river 85 m³/s, fertility 0.55 | coast 154, river 4, fertility 0.27, mountains 35 % | no |
+| 13 | mostly inland, the most coal | land 85 % of the map, coal 1,409 (the most) | land 51 %, coal 178 | no |
+| 23 | poor ground, high and bare, next to no coal | mountains 46 %, highest 4,858 m, coal 8 | mountains 2 %, highest 1,385 m, coal 31 | no |
+
+The list is left as it is here: choosing again is a change of the gate's own. Of planets 1 to 24 on the lowland (12 left out at its own size), those that serve best are 15 for area 6 (temperate 35 per cent and rain 732 mm, the most of them, a river of 45 m³/s), 3 for 21 (coast 575 cells, 223 rivers coming in, fertility 0.50), 17 for 13 (land 77 per cent of the map and coal 1,149 cells, the most of them) and 18 for 23 (coal 24 cells, ore 42, fertility 0.35, the poorest of them but 21); none of them is both high and without coal. For area 12, planet 4 at radius 220 has ice on 0.32 per cent of its land and tundra on 15 per cent (planets 1 to 6 at that size measured; 4 alone has ice).
+
+### What is left
+
+- **The high mountains.** Land over 2 km is 2.3 to 2.7 per cent, against Earth's 6, and the highest points stand at 4.3 to 4.5 km where they stood near 5. The Andes by their cause, in the study's order of work, are what would bring them back.
+- **The gate's areas**, chosen again on the new planets.
+- **Planet 7** as the game's first planet: dry and slow to industrialise. Whether another number should open the start page is a question of the game's, not of the land's.
+
+## The high mountains by their cause (15 December 2026)
+
+The lowland took the top off the land: over 2 km fell from 6.0 and 6.7 per cent to 2.7 and 2.3 (planets 1 to 8, the gate's eight), against Earth's 5.9 without its ice sheets. Its arcs had been standing in for something the plates never made: where ocean goes down under a continent, the riding plate's crust was thickened by the arc's magma alone, never shortened. This section measures where the high land comes from, adds the shortening by its cause (`shorten`, a setting of the plates, off), and measures it. It stays off: it gives the mountains back, but takes the lowland with them.
+
+### The rulers
+
+The `lowland` example now measures land over 1 and 3 km beside over 2 km, on the whole planet and on the played area. Earth's, from the same ETOPO1 points: 19.9, 5.9 and 3.1 per cent of land without Antarctica and Greenland, 25.7, 11.0 and 5.0 with them. It also splits the land over 1, 2 and 3 km by the cause of its crust: each era's gain (`Era::gain_qkm`) by the era's mark, weighed by the plates' settling since (`relax_myr`), and the cause with the most: a collision belt, an arc on a continent (an Andean margin), an arc on crust an arc made from the ocean or on the ocean floor (an island arc), a hotspot, a bell's fringe (gain in an era marked otherwise), or none (less than 1 km weighed). It does so on the worn land and on the plates' land before the 500 m wear, the ice left out of both.
+
+### Where the high land comes from
+
+Means of the planets, as shares of all their land (worn):
+
+| | over 1 km | over 2 km | over 3 km |
+|---|---|---|---|
+| before the lowland, planets 1 to 8 | 24.9 % | 6.0 | 1.1 |
+| of which belt / Andean arc / hotspot / fringe / none | 11.8 / 1.1 / 1.1 / 1.6 / 9.2 | 3.9 / 0.3 / 0.3 / 0.3 / 1.2 | 0.9 / 0.0 / 0.0 / 0.0 / 0.1 |
+| the lowland (the game's), planets 1 to 8 | 16.3 | 2.7 | 0.6 |
+| of which belt / Andean arc / hotspot / fringe / none | 8.0 / 0.7 / 1.1 / 0.5 / 6.0 | 2.2 / 0.1 / 0.2 / 0.1 / 0.2 | 0.55 / 0.01 / 0.01 / 0 / 0 |
+| before the lowland, the gate's eight | 28.5 | 6.7 | 1.7 |
+| the lowland, the gate's eight | 18.5 | 2.3 | 0.5 |
+
+Island arcs hold none of it (under 0.1 everywhere). Before the 500 m wear the land over 2 km is 6.5 and 2.9 per cent on planets 1 to 8.
+
+- **The continental arcs held little of the 6 per cent themselves**: 0.3 points before the lowland, 0.1 on it. They held it at one remove. Of the 3.3 points lost, 1.7 are the belts' and 1.0 had no cause over 1 km: the arcs' five-fold magma made thicker margins and more floating crust, and a collision piles up the crust it meets, so thinner margins make lower belts.
+- **The wear takes little**: 0.2 to 0.5 points of the land over 2 km, the same with or without the lowland. The high land is lost in the plates, not in the wear, so nothing here calls for keeping high plateaus by their dryness.
+- **The belts stand as young belts do**, holding two thirds or more of the land over 2 km. What the planet lacks is mountains of the margins' own.
+
+### The rule
+
+**A riding continent shortens over its trench** (`Settings::shorten`, with `shorten_share` 0.14, `shorten_km` 165 and `shorten_width_km` 80; all off as the game comes and written into no planet's settings, so every kept planet keeps its name). At a trench cell where ocean goes down under floating crust, the riding plate's velocity in the plates' own frame (each plate's `spin`, the frame the hotspots stand still in) is set against the convergence of the two plates. If the riding plate moves toward the trench, the share of the floor going down there that its margin's shortening matches is 0.14 times that motion over the convergence (at most 1); a plate moving away from its trench (the Marianas) does not shorten. The volume is that share, times the floor going down (`trench_area`), times the riding crust's thickness: the collision belt's arithmetic. Each trench's volume (the pair of plates) is spread over a bell 165 ± 80 km behind the whole trench, on the riding plate's floating crust, held to the arcs' 70 km cap. A trench whose crust behind does not reach the bell's middle folds nothing.
+
+**Its sources.**
+
+- The share, read directly from Heuret and Lallemand (2005, *Physics of the Earth and Planetary Interiors* 149, 31-51), Table 1: in North Chile (19° to 27° S) the back-arc's shortening against South America's motion toward the trench in the hotspot frame, Vd / Vup, is 9.3/43.6, 6/47.9, 4.7/46.6, 5.8/46.9 and 5.5/45.1 mm a year, a mean of 0.137, taken as 0.14 (the present day: GPS of the 1990s and the hotspot frame's motion of the last few Myr). Checked against Colombia (0.21, 0.07 and 0.33, mean 0.20) and Juan Fernández (0.12, 0.11). Their finding, read directly: back-arc deformation follows the upper plate's motion in that frame, compression where it advances and spreading where it retreats (the Mariana upper plate retreats at 30 to 84 mm a year and spreads at 15 to 38). Over a longer span, from memory: some 300 km of shortening at 20° S since about 40 Myr ago (Kley and Monaldi 1998; McQuarrie 2002), about 8 mm a year, as the GPS gives.
+- That shortening, not the arc's magma, built most of the central Andes' crust: read through a summary (Allmendinger and others 1997, *Annual Review of Earth and Planetary Sciences* 25, and later work at the Puna): 70 to 90 per cent of the thickening.
+- The belt's place and width, from memory (the central Andes at about 21° S): the arc stands about 290 km behind the trench, the crust is thicker than 60 km from about 260 to 600 km, its root's middle about 430 km. So the bell's middle is 1.5 arc distances behind the trench and its half-width 0.7, scaled to this planet by its own arc (`arc_km` 110 km): 165 and 80 km.
+
+**The booking.** Shortening is folding, not magma. The fold is kept apart from the arcs' gain while an era runs, and booked at its end: where the era's mark is not an arc's, it joins the era's gain and the cell is marked a belt's (where the bell weighed more than 0.3), so the rock folds and the forelands take their coal; where the mark is an arc's, the record keeps the arc's magma alone, so copper and gold do not move from folding. Deep time's rise reads gain and fold together. The era's log books the belts', the arcs' and the folding's crust.
+
+**A fault found and mended before it was measured.** The first build spread each trench cell's volume over its own nearest cells, as the arcs do. A trench is several cells deep in a step, and every cell behind it is nearest its back row, so on planet 1 2.15 of the 2.21 million km³ asked for was dropped. Spreading each trench's volume over the bell behind the whole trench folds 1.96 million, beside the belts' 2.52 million and the arcs' 1.79 million. The arcs have the same fault (a front-row trench cell's magma is laid on the trench cell itself, not 110 km behind); it is not mended here.
+
+### What it does
+
+Planets 1 to 8 and the gate's eight, made with the lowland and with the lowland and the rule, played to 1800 (`lowland --arms "fold:shorten=true"`). Means; planets 1 to 8 first:
+
+| | before the lowland | the lowland (the game's) | with the rule | Earth |
+|---|---|---|---|---|
+| land under 200 m | 23.6 / 20.6 % | 29.4 / 25.4 | 24.4 / 22.4 | 28 to 30 |
+| land under 500 m | 49.2 / 45.1 % | 58.6 / 56.0 | 51.8 / 52.0 | 56 to 60 |
+| median height | 514 / 572 m | 401 / 431 | 480 / 483 | 376 to 417 |
+| land over 1 km | 24.9 / 28.4 % | 16.3 / 18.5 | 23.4 / 22.7 | 19.9 |
+| land over 2 km | 6.0 / 6.7 % | 2.7 / 2.3 | 5.3 / 4.5 | 5.9 |
+| land over 3 km | 1.1 / 1.6 % | 0.6 / 0.5 | 1.1 / 1.1 | 3.1 |
+| highest point | 4,837 / 5,366 m | 4,294 / 4,519 | 4,523 / 4,639 | |
+| low links over 53 m | 15.9 / 20.8 % | 7.4 / 7.8 | 9.8 / 9.7 | 0 to 1 |
+| level cells, best 40 km square | 32 / 28 % | 65 / 61 | 42 / 58 | Kantō 100 ... Saxony 13 |
+| level links at 9 km | 18.9 / 18.4 % | 31.4 / 28.4 | 28.1 / 26.1 | 16 to 71 |
+| lived-on links over 53 m, 1800 | 19.9 / 16.7 % | 9.6 / 11.6 | 15.7 / 13.0 | lowlands 0 to 7 |
+| broad tilt, lived on, 1800 | 19 / 18 m | 12 / 13 | 14 / 14 | lowlands 1 to 4 |
+| copper, gold within 300 m | 0.6, 0.3 ; 0.9, 0.5 % | 1.2, 0.5 ; 2.1, 0.8 | 1.4, 0.6 ; 2.0, 0.9 | |
+| limestone and chalk at the surface | 16.9 / 13.9 % | 15.0 / 13.6 | 14.2 / 11.4 | |
+| islands of 50 to 5,000 km² | 44 / 41 | 32 / 19 | 30 / 21 | |
+| young ranges' height | 1,284 / 1,296 m | 1,501 / 1,437 | 1,617 / 1,573 | |
+
+- **The mountains come back**: land over 2 km nearly doubles to 5.3 and 4.5 per cent, near Earth's 5.9, and over 3 km to 1.1 (Earth 3.1). On the gate's areas the forelands' coal comes back (area 13, "the most coal", from 178 cells to 1,118; area 7 from 216 to 845), and area 21 has ice in sight.
+- **The lowland goes with them**: under 200 m, under 500 m and the median all leave Earth's band, the rough low links rise by a third and the best square on planets 1 to 8 falls from 65 to 42 per cent. Land over 1 km overshoots Earth's (23.4 against 19.9). The folded crust raises the whole side of a continent behind its margin by a few hundred metres to a kilometre: broad plateaus, not narrow ranges.
+
+So the shortening stays off: by the brief's own measure, mountains won by losing the lowland are not a pass.
+
+### What is left
+
+- **The bell's width.** The plates move at Earth's speeds scaled by the planet's radius (1/18), and the collision belts' 40 km half-width is near that scale; the shortening's bell was scaled by the arc instead (0.38), and on a planet of 350 km it spreads its volume over much of a continent. A bell scaled as the belts are would put the same volume into ranges about half as wide and twice as high, and might leave the plains. That is a number to choose by a stated scale before a run, and to measure again.
+- **The arcs' front rows** lay their magma on the trench's edge, not under the volcanoes (above). Mending it moves every planet.
+- The split counts the folded margins as belts (they are marked so), so it cannot show the rule's own share; the era's log does.
+
+## The fold's second try (15 December 2026)
+
+The first try at the margins' shortening spread its volume over a bell 165 ± 80 km behind the trench, scaled by the planet's arc, and raised whole sides of continents. This try chose the bell's scale before any run, from how the globe scales its other widths, mended the arcs' own spreading fault first, and ran the shortening once. Both stay off: the game's land is unchanged.
+
+### The bell's scale, chosen before the run
+
+The globe shrinks some things by its radius (350 km against Earth's 6,371: 1/18.2) and keeps others at their true size, and the split follows a rule. What is set by depth keeps its true size: the arc stands where the slab going down reaches about 100 km of depth, so `arc_km` (110 km) is near Earth's 100 to 300; the crust's thickness, the heights and the settling time are Earth's. What the plates' motion carries is Earth's divided by 18: the plates move 50 to 140 km an era, the continents are 400 to 550 km across, and a collision belt's half-width (`belt_km`, 40 km) is near Tibet's 600 / 18 = 33. That is why the belts stand as high as Earth's: their volume a km of boundary is the convergence times the crust, an eighteenth of Earth's, spread over an eighteenth of Earth's width.
+
+The shortened belt takes both. Its width is the shortening's: a band thickened from 35 to 70 km of crust is as wide as the shortening that made it (the central Andes' 340 km band took some 300 to 350 km), and the shortening here is Earth's / 18, so the half-width is the Andes' 205 km / 18.2 = 11 km. Its place is the arc's: the Andes' thick crust begins at the arc, where the arc's heat weakens the crust behind it (260 km behind the trench, the arc at 290), a matter of depth, so its front scales with the planet's arc to 99 km, and its middle is half its 19 km band further on. So `shorten_km` is 108 and `shorten_width_km` 11 (they were 165 and 80).
+
+### The arcs' fault, mended behind a switch
+
+Each trench cell's arc magma was spread over the cells nearest it. A trench is several cells deep in a step, and every cell behind it is nearest its back row, so the front rows' magma fell on the trench cells themselves: on planets 1, 7 and 3 under the lowland, 93, 94 and 92 per cent of the arcs' crust was laid within 40 km of the trench's edge, not under the volcanoes 110 km behind it. `arc_whole` (a setting of the plates, off) pools each trench's yield, by its pair of plates, and lays it over the arc's bell behind the whole trench, as the fold already did: 1.1 to 1.4 per cent within 40 km. The volume is the same within 2 per cent. The era's log books the arcs' crust at the trench's edge (`arc_edge_km3`) and what the fold asked for (`fold_asked_km3`).
+
+### What they do
+
+The lowland example (`lowland --arms "arcs:arc_whole=true;fold2:arc_whole=true,shorten=true"`), planets 1 to 8 / the gate's eight:
+
+| | the lowland (the game's) | the first try | the arcs mended | the arcs mended and the fold | Earth |
+|---|---|---|---|---|---|
+| land under 200 m | 29.4 / 25.4 % | 24.4 / 22.4 | 27.9 / 24.1 | 24.2 / 21.7 | 28 to 30 |
+| land under 500 m | 58.6 / 56.0 % | 51.8 / 52.0 | 56.7 / 54.0 | 50.8 / 47.8 | 56 to 60 |
+| median height | 401 / 431 m | 480 / 483 | 422 / 453 | 490 / 541 | 376 to 417 |
+| land over 1 km | 16.3 / 18.5 % | 23.4 / 22.7 | 18.4 / 19.7 | 24.4 / 26.6 | 19.9 |
+| land over 2 km | 2.7 / 2.3 % | 5.3 / 4.5 | 3.4 / 3.3 | 6.3 / 6.1 | 5.9 |
+| land over 3 km | 0.6 / 0.5 % | 1.1 / 1.1 | 0.7 / 0.7 | 1.5 / 1.3 | 3.1 |
+| highest point | 4,294 / 4,519 m | 4,523 / 4,639 | 4,404 / 4,513 | 5,001 / 4,883 | |
+| level cells, best 40 km square | 65 / 61 % | 42 / 58 | 67 / 58 | 52 / 58 | Kantō 100 ... Saxony 13 |
+| copper, gold within 300 m | 1.2, 0.5 ; 2.1, 0.8 % | 1.4, 0.6 ; 2.0, 0.9 | 6.4, 2.8 ; 7.7, 3.6 | 6.6, 2.7 ; 8.3, 3.6 | |
+
+- **The fold stays off.** The narrow bell makes ranges where the first made plateaus (the highest points near 5 km, over 3 km 1.5 per cent), but land over 1 and 2 km passes Earth's and the lowland leaves Earth's band on all three of its rulers. The width was not what spread it: the volume is, 1.8 to 2.0 million km³ on planet 1, three quarters of the collision belts', and a range 20 km wide stands on a shoulder several times wider once the heights are smoothed, lifted and worn.
+- **The arcs' mend stays off.** Alone it takes the lowland just out of its band (under 200 m 27.9, the median 422 m) and multiplies copper and gold by five: the lowland's arcs were measured on the fault, nine tenths of their crust under the sea at the trench's edge, and `rock.arc_km` (0.4 km, scaled down with the yield) lays the arc's granite, copper and gold wherever an era's arc gain passes it, which is now the whole of the arc's bell.
+
+So the land's model 3 (`GlobeParams::shorten`) lays the mended arcs and the fold on the lowland, and is in no game.
+
+### What is left
+
+- **The fold's volume**, not its width: a share of 0.14 of the riding plate's motion gives the margins three quarters of the belts' thickening on a planet whose margins advance over their trenches 85 per cent of the time.
+- **The arcs' rock against their mend**: `rock.arc_km` read again against Earth's arcs, and the lowland measured again with the arcs where the volcanoes stand.
+- **Land over 3 km** stays at a half of Earth's or less in every arm.
+
+## The gate's eight chosen again (15 December 2026)
+
+Since the lowland became the game's land, five of the gate's eight areas no longer had what `GATE_AREAS` names them for ("The gate's eight on the new land", above). They are chosen again here on the lowland's planets, by the same words, from planets 1 to 11 and 13 to 40 as they come and 1 to 6 at a radius of 220 km (`examples/globe_areas`; the scans of 1 to 25 are the lowland's landing's, 25 to 40 this one's). The fold of the section above stays off, so this is the land the game has.
+
+| what it is for | was | is | what the new one has |
+|---|---|---|---|
+| temperate and wet, a long coast, a great river coming in | 6 (dry 66 %, temperate 16, rain 393 mm, coast 209 cells, river 24 m³/s) | 11, 27° N 26° E | temperate 30 %, rain 660 mm, coast 466 cells, a river of 163 m³/s coming in, the largest of the 39 |
+| dry, with coal and ore | 7 | 7, kept | dry 67 %, coal 216 cells, ore 1,070; it is the game's first planet |
+| tropical | 22 (tropical 23 %) | 33, 27° N 92° E | tropical 38 %, the most of the planets as they come |
+| cold winters, rich ground | 11 (cold winters 11 %, fertility 0.56) | 5, 27° N 116° E | cold winters 18 %, mean fertility 0.50, corn land 0.78 of an island's |
+| ice in sight (radius 220 km) | 12 (no ice) | 4 at radius 220, 40° S 172° E | ice on 0.32 % of the land, tundra 15 %, cold winters 32 %; the only one of 1 to 6 at that size with ice |
+| a long coast, rivers coming in, rich ground | 21 (coast 154 cells, a river of 4 m³/s, fertility 0.27) | 3, 31° N 5° W | coast 575 cells, the longest of the 39, 223 rivers coming in, fertility 0.50 |
+| mostly inland, the most coal | 13 (land 51 % of the map, coal 178 cells) | 17, 27° N 114° W | land 77 % of the map, coal 1,149 cells, the most |
+| poor ground, high and bare, next to no coal | 23 (mountains 2 %, highest 1,385 m, coal 31 cells) | 39, 25° S 171° E | coal 6 cells, mountains 16 % and hills 61 %, corn land 0.48 of an island's, fertility 0.36 |
+
+- **11 moves to the great river** because it has one: 163 m³/s coming in, where the next is 87. Its cold winters were the most of the old eight but few (11 per cent); 5 has more, on ground nearly as rich.
+- **The tropical area** could have been planet 6 at radius 220 (41 per cent), but a second knob would take a second planet of another size through the gate for one point of difference; 33 is the most tropical as it comes.
+- **Poor, high and bare** has no perfect answer on the lowland: no area as it comes is both high and coal-less. Planet 21 is the highest and barest (mountains 35 per cent, tundra 9, top 4,648 m, the poorest ground) but holds 357 coal cells, and would industrialise; 39 has next to no coal and the roughest ground of the rest (three quarters mountains and hills) and poor corn land, so it keeps what the area is in the gate for, a land that has little to industrialise with. Its highest point is 2,102 m, so "high" is the weakest of its words.
+- The ice area's planet is made at radius 220 km, as planet 12's was, so the gate still takes a knob through.
+
+The gate makes the five new planets and the new radius-220 planet once, in its own folder (about two minutes each). The golden hashes do not move: they are taken on planet 7, which keeps its place. The picture is `.claude/night/shots/go/globe-mountains-2/boards/gate-eight.png`, each area's small map as the start page draws it, old beside new.

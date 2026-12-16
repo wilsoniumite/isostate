@@ -20,6 +20,7 @@
 //! not scored more kindly for its islands differing more. What each means and how
 //! to read the card is in `docs/rules/scorecard.md`. There is no search yet.
 
+use isostate_globe::m;
 use std::collections::{BTreeSet, HashMap};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -541,7 +542,7 @@ fn fmt_tol(v: f64) -> String {
     } else if v == 0.0 {
         "0".to_string()
     } else {
-        let places = (2 - v.abs().log10().floor() as i64).max(0) as usize;
+        let places = (2 - m::log10(v.abs()).floor() as i64).max(0) as usize;
         format!("{v:.places$}")
     }
 }
@@ -623,7 +624,7 @@ mod tests {
         assert!(p.spread.is_none() && !p.met);
         // the loss: the aims with a tolerance, those with no value at ten each
         let in_loss = AIMS.iter().filter(|a| a.in_loss).count();
-        let want = u.misses_by.powi(2) + w.misses_by.powi(2) + t.misses_by.powi(2) + (in_loss - 5) as f64 * 100.0;
+        let want = m::powi(u.misses_by, 2) + m::powi(w.misses_by, 2) + m::powi(t.misses_by, 2) + (in_loss - 5) as f64 * 100.0;
         assert!((loss(&j) - want).abs() < 1e-9, "{} against {want}", loss(&j));
         // the two parts of an aim are met together
         let met = aims_met(&j);

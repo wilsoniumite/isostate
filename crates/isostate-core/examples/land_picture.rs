@@ -12,6 +12,7 @@
 //! Writes DIR/land-SEED[-FIELD][-zoom].png. The PNG is written here, uncompressed
 //! (stored blocks), so that nothing new is depended on.
 #![allow(non_snake_case)]
+use isostate_globe::m;
 use std::time::Instant;
 
 use isostate_core::landcells::{Landform, generate_land};
@@ -95,7 +96,7 @@ impl Canvas {
         for dy in -rr..=rr {
             for dx in -rr..=rr {
                 let (px, py) = (cx.floor() as isize + dx, cy.floor() as isize + dy);
-                let d = ((px as f64 + 0.5 - cx).hypot(py as f64 + 0.5 - cy) - r).clamp(-0.5, 0.5);
+                let d = (m::hypot(px as f64 + 0.5 - cx, py as f64 + 0.5 - cy) - r).clamp(-0.5, 0.5);
                 if d < 0.5 {
                     self.put(px, py, col, 0.5 - d);
                 }
@@ -105,7 +106,7 @@ impl Canvas {
 
     /// A line between two points in cell units, `wide` pixels across.
     fn line(&mut self, a: (f64, f64), b: (f64, f64), wide: f64, col: [u8; 3]) {
-        let len = ((b.0 - a.0).hypot(b.1 - a.1) / self.per_px).ceil().max(1.0);
+        let len = (m::hypot(b.0 - a.0, b.1 - a.1) / self.per_px).ceil().max(1.0);
         let n = (len * 1.5) as usize;
         for k in 0..=n {
             let t = k as f64 / n as f64;
@@ -148,9 +149,9 @@ fn field_colour(w: &World, lf: &Landform, name: &str, c: usize, node: usize) -> 
     }
     Some(match name {
         "rain" => ramp(&wetr, ((lf.rain[c] as f64 - 400.0) / 2400.0).clamp(0.0, 1.0)),
-        "flow" => ramp(&wetr, ((lf.flow[node] as f64).max(1e-3).log10() + 2.0) / 4.0),
+        "flow" => ramp(&wetr, (m::log10((lf.flow[node] as f64).max(1e-3)) + 2.0) / 4.0),
         "wetness" => ramp(&wetr, lf.wetness[c] as f64),
-        "power" => ramp(&heat, ((lf.power[c] as f64).max(1.0).log10() / 4.5).clamp(0.0, 1.0)),
+        "power" => ramp(&heat, (m::log10((lf.power[c] as f64).max(1.0)) / 4.5).clamp(0.0, 1.0)),
         "fertility" => ramp(&heat, w.fertility[c]),
         "pasture" => ramp(&heat, w.pasture[c]),
         "forest" => ramp(&heat, w.forest_pot[c]),
@@ -260,7 +261,7 @@ fn draw(w: &World, field: Option<&str>, zoom: Option<(f64, f64, f64)>, px: usize
     }
     for r in &lf.rivers {
         for i in 1..r.x.len() {
-            let wd = (r.width[i] as f64 / m_per_px).max(0.35 + 0.25 * (r.flow[i] as f64).max(0.1).log10().max(0.0));
+            let wd = (r.width[i] as f64 / m_per_px).max(0.35 + 0.25 * m::log10((r.flow[i] as f64).max(0.1)).max(0.0));
             let col = if r.braided[i] { [120, 150, 200] } else { [44, 84, 168] };
             cv.line((r.x[i - 1] as f64, r.y[i - 1] as f64), (r.x[i] as f64, r.y[i] as f64), wd, col);
         }

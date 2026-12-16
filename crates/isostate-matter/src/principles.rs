@@ -114,24 +114,33 @@ pub fn steps() -> Vec<Capability> {
     };
     let mut c = Capability::ancient(1600.0);
     add(&mut c, &["condenser", "coking", "steam_engine", "acids", "crucible", "rotation"]);
+    add(&mut c, &["hearth_grate"]);
     c.engine_eff = 0.01;
     out.push(c.clone().named("1750"));
     add(&mut c, &["alkali", "watt", "puddling", "hydraulic_lime", "mule", "argand"]);
+    add(&mut c, &["hearth_rumford", "hearth_range"]);
     c.engine_eff = 0.03;
     out.push(c.clone().named("1800"));
     add(&mut c, &["hot_blast", "parkes", "metallothermy", "fractional_crystallisation", "high_pressure", "gas_light", "canning", "macadam", "portland",
         "power_loom", "tunnel_shield", "superphosphate", "reaper", "gutta_percha", "vulcanisation", "wood_pulp", "steam_shovel"]);
+    add(&mut c, &["spring_pole"]);
+    add(&mut c, &["hearth_stove", "hearth_central"]);
     c.engine_eff = 0.08;
     out.push(c.clone().named("1850"));
     add(&mut c, &["converter", "pgm_refining", "refinery", "solvay", "contact_acid", "electricity", "turbine", "magnetic_separation", "cyanide", "bayer",
         "cryogenics", "elevator", "aniline", "rock_drill", "open_hearth", "dynamite", "compound", "refrigeration", "ic_engine", "carbon_filament",
         "chrome_tanning", "steel_frame", "gas_mantle", "reinforced", "diesel", "hss", "arc_steel", "tarmac"]);
+    add(&mut c, &["cable_tool", "rotary"]);
+    add(&mut c, &["oil_burner", "gas_main"]);
+    add(&mut c, &["traction_engine"]);
+    add(&mut c, &["hearth_gas_cooker", "hearth_gas_fire"]);
     c.engine_eff = 0.15;
     c.hottest_c = 2000.0;
     out.push(c.clone().named("1900"));
     add(&mut c, &["flotation", "haber", "chlorination", "hydrogen_reduction", "kroll", "aircraft", "age_hardening", "bakelite", "tungsten_filament",
         "stainless", "tractor", "carbide", "welding", "pvc", "alnico", "mineral_wool", "nylon", "fluorescent", "polyethylene", "jet", "synthetic_rubber",
         "vacuum_arc"]);
+    add(&mut c, &["hearth_electric_cooker", "hearth_electric_fire"]);
     c.engine_eff = 0.30;
     out.push(c.clone().named("1950"));
     add(&mut c, &["solvent_extraction", "zone_refining", "ferrite", "bof", "anfo", "siemens_silicon", "supercritical", "dwarf_wheat", "tbm", "ndfeb", "led"]);
@@ -435,6 +444,9 @@ pub fn extend(d: &Data, m: Menu, s: &Settings) -> (Menu, Principles) {
     crate::needs::write(&mut c);
     // the route's build-time rows (plant, carting, drilling), each only when its switch is on: era.rs
     crate::era::build(&mut c);
+    // every row filed again under its key as it now is, before stage 3 adds its rows: stage 1's burn rows
+    // take their hours, carting its leads and drilling its first methods in place, after add_row (menu.rs)
+    c.b.m.rekey();
     (c.b.m, c.p)
 }
 

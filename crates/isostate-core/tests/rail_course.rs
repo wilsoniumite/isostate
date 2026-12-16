@@ -26,6 +26,11 @@ fn params(on: bool) -> Params {
     P.squares.enabled = true;
     P.traffic.enabled = true;
     P.ways.rail_course = on;
+    // (round the water, on in the game since 15 December 2026, and the least radius, since 16
+    // December 2026, act only where the course is laid: off with it, so that the run without
+    // the course has every way's switch off)
+    P.ways.rail_round_water = on;
+    P.ways.rail_radius = on;
     P
 }
 
@@ -184,4 +189,123 @@ fn with_its_least_radius_no_course_turns_tighter_or_coils_but_in_spirals() {
     }
     assert!(found > 0, "planet 3 lays courses by 1850");
     println!("planet 3 to 1850 with the least radius: {found} courses found, the tightest corner {least:.0} m, {} steps refused, {} sought again wider, {spirals} samples on a spiral", rc.refused, rc.wider);
+}
+
+/// Planet 3 to 1850 as above, with `ways.rail_bank_price` on: every course
+/// meets its points at their kept levels (above, as without it); no two
+/// neighbouring points lie further apart in level than the bank climbs over
+/// the straight line between them, unless the link is held past the bank,
+/// which the levelling does only on the links between two points kept by
+/// earlier lines that the bank cannot join over the points between them; and
+/// a link's bill is its search's sum with its ruling price in it (within a
+/// thousandth, the sums' order). Played under the switches `params` sets by
+/// name, and this one, with the least radius off: the case as this rule
+/// landed, before the radius was the game's (16 December 2026). With the
+/// radius on, one link's bill parts from its search's sum by 0.12 per cent
+/// (link 39058), a fault of the bank's price under the radius, for it to
+/// trace before it is switched on (docs/backlog/for-the-bugfix-round.md).
+#[test]
+fn with_the_banks_price_points_keep_their_levels_and_a_bill_is_its_searchs_sum() {
+    assert!(!params::test_island().ways.rail_bank_price, "off on the tests' island");
+    assert!(!default_params().ways.rail_bank_price, "born off in the game");
+    let mut P = params(true);
+    P.ways.rail_bank_price = true;
+    P.ways.rail_radius = false;
+    let run = sim::run_with(&P, default_content(), false, true).expect("money is conserved");
+    let (st, rc) = (&run.state, &run.state.rc);
+    let (w, h) = (st.world.W, st.world.H);
+    let dm = |k: i32| (k as f32 * 0.25 * 10.0).round() as i16;
+    let bank = railways::BANK as f32;
+    let (mut found, mut priced, mut kept_apart) = (0, 0, 0);
+    for (&l, course) in &rc.courses {
+        let (c, m) = ((l / 4) as usize, traffic::other_end(w, h, (l / 4) as usize, (l % 4) as usize).unwrap());
+        assert_eq!((course.levels[0], *course.levels.last().unwrap()), (dm(rc.level[c]), dm(rc.level[m])), "link {l} meets its points at their kept levels");
+        let (a, b) = (CourseBook::at(rc.point[c]), CourseBook::at(rc.point[m]));
+        let dist = (b.0 - a.0).hypot(b.1 - a.1) * 2000.0;
+        let apart = (rc.level[c] - rc.level[m]).abs() as f32 * 0.25;
+        if course.q.held > bank * 1.001 {
+            kept_apart += (apart > bank * dist + 0.25) as usize;
+        } else {
+            assert!(apart <= bank * dist + 0.25, "link {l}'s points lie {apart} m apart over {dist} m (pointed {} and {}, laid {}, levels {} and {})", rc.pointed[c], rc.pointed[m], course.year, rc.level[c], rc.level[m]);
+        }
+        let q = &course.q;
+        if q.found {
+            found += 1;
+            priced += (q.ruling > 0.0 || q.rise > 0.0 || q.cover > 0.0) as usize;
+            assert!((q.bill - q.ruling - q.sum).abs() <= 1e-3 * q.bill.max(1.0), "link {l}: bill {} less its ruling price {} against the search's sum {}", q.bill, q.ruling, q.sum);
+            assert!(q.build <= q.bill * (1.0 + 1e-4), "link {l}'s bill");
+        }
+    }
+    assert!(found > 0, "planet 3 lays courses by 1850");
+    println!("planet 3 to 1850 with the bank's price: {found} courses found, {priced} with a price of working, {kept_apart} held past the bank between points kept further apart than it climbs");
+}
+
+/// Planet 17 from landfall to 1852, with `ways.rail_round_water` on and off:
+/// the economy, the books and the news are the same either way (only the rail
+/// log moves), with it no fewer courses are found than without it (a link
+/// whose straight line crosses a lake is sought at the steeper grade the land
+/// on either side needs, `finder::least_grade`, and not left unfound: one was
+/// before 15 December 2026), and with it no course found climbs or falls between its two
+/// points more than its grade climbs over the straight line between them and
+/// 750 m more (the search's reach is read from the squares' middles, and its
+/// first step may end a knight's move and half a square from the point, 364
+/// m): the standing water a railway refuses no longer lets its course coil to
+/// lose height. Without it such coils are counted and printed: one on this
+/// island when the test was written, in 1851, two points 3 km and 77 m apart
+/// with a lake across the straight line between them, laid as 7.7 km of line
+/// at 1 in 100 coiled in a corridor 500 m wide, whose search took two seconds
+/// (docs/rules/rail-course.md, "Round the water"). Played under the game's
+/// rules from landfall with six families, the switches the course leans on set
+/// by name as `params` sets them.
+#[test]
+fn round_water_no_course_coils_to_lose_height_and_nothing_else_moves() {
+    assert!(!params::test_island().ways.rail_round_water, "off on the tests' island");
+    assert!(default_params().ways.rail_round_water, "on in the game since 15 December 2026");
+    let runs: Vec<RunResult> = std::thread::scope(|sc| {
+        let hs: Vec<_> = [true, false]
+            .into_iter()
+            .map(|round| {
+                sc.spawn(move || {
+                    let mut P = params(true);
+                    P.seed = 17;
+                    landfall::landfall(&mut P);
+                    P.end_year = Some(1852);
+                    P.ways.rail_round_water = round;
+                    sim::run_with(&P, default_content(), false, true).expect("money is conserved")
+                })
+            })
+            .collect();
+        hs.into_iter().map(|h| h.join().unwrap()).collect()
+    });
+    let (on, off) = (&runs[0], &runs[1]);
+    assert!(series_csv(on) == series_csv(off), "the months (the economy and the books) moved with the switch");
+    assert!(events_json(on) == events_json(off), "the news moved with the switch");
+    // the fall between a found course's two points, in metres, beyond what its grade
+    // climbs over the straight line between them and 750 m more
+    let beyond = |run: &RunResult| -> (usize, usize, f32) {
+        let (st, rc) = (&run.state, &run.state.rc);
+        let (w, h) = (st.world.W, st.world.H);
+        let (mut found, mut coils, mut worst) = (0, 0, 0.0f32);
+        for (&l, course) in &rc.courses {
+            if !course.q.found {
+                continue;
+            }
+            found += 1;
+            let (c, m) = ((l / 4) as usize, traffic::other_end(w, h, (l / 4) as usize, (l % 4) as usize).unwrap());
+            let (a, b) = (CourseBook::at(rc.point[c]), CourseBook::at(rc.point[m]));
+            let dist = (b.0 - a.0).hypot(b.1 - a.1) * 2000.0;
+            let apart = (rc.level[c] - rc.level[m]).abs() as f32 * 0.25;
+            let over = apart - course.q.held * (dist + 750.0) - 0.25;
+            if over > 0.0 {
+                coils += 1;
+                worst = worst.max(over);
+            }
+        }
+        (found, coils, worst)
+    };
+    let ((found, coils, worst), (found_off, coils_off, worst_off)) = (beyond(on), beyond(off));
+    assert!(found > 0, "planet 17 lays courses by 1852");
+    assert!(coils == 0, "{coils} courses fall further than their grade allows, by up to {worst} m");
+    assert!(found >= found_off, "round the water {found} courses found, without it {found_off}");
+    println!("planet 17 from landfall to 1852: round the water {found} courses found, none coils; without it {found_off} found, {coils_off} coil, by up to {worst_off:.0} m");
 }

@@ -802,9 +802,9 @@ kind = "energy"
 unit = "GJ a head a year"
 compared_unit = "GJ a head a year"
 region = "England and Wales"
-definition = "per capita consumption of all carriers: food for people, fodder for draught animals, firewood, wind, water, coal, oil, gas and primary electricity, at their energy content"
-measure = "energy_gj"
-difference = "history's counts the food and fodder that muscle burns, and fuel at its heat; matter's counts muscle's work (a few per cent of its food) and fuel at its heat, and electricity from water, wind and sun as the electricity itself, so matter's is lower where muscle and firewood matter most"
+definition = "per capita consumption of all carriers: food for people, fodder for draught animals, firewood, wind, water, coal, oil, gas and primary electricity, at their energy content. Read on 15 December 2026 (page numbers the book's own): only primary energy is counted, firewood made into charcoal but not the charcoal, no electricity from coal or oil (pp. 17-18); what is counted is the input, the calories people eat, the feed working animals eat, the water driving a wheel, however well it is used (p. 18); lamp oil and candle wax are left out as negligible and peat is not quantified (pp. 21-22); water and wind by the direct method, not as the fuel a mill would have burnt (p. 22), water as its power in the mill race, not at the wheel's shaft (p. 55), wind as mills and as the wind on a ship's rig (pp. 45-48); food is the whole population's intake (pp. 23-24); fodder is the draught animals' (horses and oxen) daily intake, of which a little over half is digested (pp. 44-45, note 59); coal is production less exports, whatever its use (p. 58); oil is imports less exports, some of it not burnt (p. 61); hydro, wind and nuclear electricity are grouped as primary electricity with no turbine efficiency reckoned (p. 62). Unchecked: whether fuels are at their gross or net heating value, and how nuclear electricity is counted; the text read says neither"
+measure = "energy_hist_gj"
+difference = "matter's energy_hist_gj counts as the definition does: the primary fuels drawn at their heating value (so coal taken for coke or iron and wood made into charcoal once, as drawn), food and the horses' grain and hay at their heat, water and wind at the wheels' and sails' input, hydro, wind and solar electricity as the electricity, nuclear at three times it. What still differs: matter's heating value is the lower one, history's basis unchecked; matter's fodder is horses' only, from the draught and the gin rows (no oxen, no colts); wind on a ship's rig is not counted, since matter's sailing ships take no wind; lamp oil and wax are left out on both sides; matter's region is closed, history's coal is net of exports. Matter's own energy_gj (heat at first conversion, muscle's work) is kept beside it"
 status = "read"
 
 [[ruler.point]]
@@ -856,9 +856,9 @@ kind = "energy mix"
 unit = "share"
 compared_unit = "share"
 region = "England and Wales"
-definition = "coal's share of all energy consumed, food and fodder among it"
-measure = "coal_share"
-difference = "as energy_gj_ew: history's total holds food and fodder, matter's holds muscle's work"
+definition = "coal's share of all energy consumed, food and fodder among it; coal as production less exports, whatever its use (p. 58), within the total energy_gj_ew defines"
+measure = "coal_share_hist"
+difference = "as energy_gj_ew: coal drawn (the coals, coke's coal, kerogen) over the total energy_hist_gj counts"
 status = "read"
 
 [[ruler.point]]
@@ -916,9 +916,9 @@ kind = "energy mix"
 unit = "share"
 compared_unit = "share"
 region = "England and Wales"
-definition = "oil's share of all energy consumed, food and fodder among it"
-measure = "oil_share"
-difference = "as coal_share_ew"
+definition = "oil's share of all energy consumed, food and fodder among it; oil as imports less exports, some of it not burnt (p. 61)"
+measure = "oil_share_hist"
+difference = "as energy_gj_ew: crude oil drawn over the total energy_hist_gj counts; matter's refinery's joint products not taken are counted as drawn, as history's imports are"
 status = "read"
 
 [[ruler.point]]
@@ -953,9 +953,9 @@ kind = "energy mix"
 unit = "share"
 compared_unit = "share"
 region = "England and Wales"
-definition = "food for people and fodder for draught animals, as a share of all energy consumed"
-measure = "muscle_share"
-difference = "history's counts the food and fodder eaten; matter's the work men and horses give, a few per cent of it, so matter's share is bound to be far lower"
+definition = "food for people and fodder for draught animals, as a share of all energy consumed: the population's food intake (pp. 23-24) and the draught animals' feed intake (pp. 44-45)"
+measure = "muscle_share_hist"
+difference = "matter's is food made for people and the horses' grain and hay at their heat over the total energy_hist_gj counts; its fodder is horses' only"
 status = "read"
 
 [[ruler.point]]
@@ -965,6 +965,99 @@ source = "warde-2007"
 at = "Appendix I, part 1, 1870: draught livestock 56.4 PJ and population 77.0 PJ of 2,685.9"
 note = "(56.4 + 77.0) / 2,685.9"
 
+# England and Wales in 1750 by carrier, Warde 2007, Appendix I, part 2 (each carrier's share of the total), read on 15 December 2026.
+# Part 1 gives the same year in PJ: draught livestock 33.6, population 29.0, firewood 22.8, wind 2.5, water 1.3, coal 127.4.
+
+[[ruler]]
+key = "food_share_ew_1750"
+name = "food's share of energy"
+kind = "energy mix"
+unit = "share"
+compared_unit = "share"
+region = "England and Wales"
+definition = "food for people, the population's intake (pp. 23-24), as a share of all energy consumed"
+measure = "food_share_hist"
+difference = "matter's food made for people over the total energy_hist_gj counts"
+status = "read"
+
+[[ruler.point]]
+year = 1750
+value = 0.134
+source = "warde-2007"
+at = "Appendix I, part 2, 1750, population (part 1: 29.0 PJ of 216.6)"
+
+[[ruler]]
+key = "fodder_share_ew_1750"
+name = "fodder's share of energy"
+kind = "energy mix"
+unit = "share"
+compared_unit = "share"
+region = "England and Wales"
+definition = "fodder for draught animals, horses and oxen, their feed intake (pp. 44-45), as a share of all energy consumed"
+measure = "fodder_share_hist"
+difference = "matter's horses' grain and hay at their heat; no oxen"
+status = "read"
+
+[[ruler.point]]
+year = 1750
+value = 0.155
+source = "warde-2007"
+at = "Appendix I, part 2, 1750, draught livestock (part 1: 33.6 PJ of 216.6)"
+
+[[ruler]]
+key = "wood_share_ew_1750"
+name = "firewood's share of energy"
+kind = "energy mix"
+unit = "share"
+compared_unit = "share"
+region = "England and Wales"
+definition = "firewood, charcoal's wood among it, as a share of all energy consumed (pp. 17-18, 21)"
+measure = "wood_share_hist"
+difference = "matter's wood and peat drawn; history's leaves out peat"
+status = "read"
+
+[[ruler.point]]
+year = 1750
+value = 0.105
+source = "warde-2007"
+at = "Appendix I, part 2, 1750, firewood (part 1: 22.8 PJ of 216.6)"
+
+[[ruler]]
+key = "wind_share_ew_1750"
+name = "wind's share of energy"
+kind = "energy mix"
+unit = "share"
+compared_unit = "share"
+region = "England and Wales"
+definition = "wind on windmills' sails and ships' rigs, the input (pp. 45-49), as a share of all energy consumed"
+measure = "wind_share_hist"
+difference = "matter's wind on the windmills' and wind turbines' sails; matter's sailing ships take no wind, so none is counted for them"
+status = "read"
+
+[[ruler.point]]
+year = 1750
+value = 0.011
+source = "warde-2007"
+at = "Appendix I, part 2, 1750, wind (part 1: 2.5 PJ of 216.6)"
+
+[[ruler]]
+key = "water_share_ew_1750"
+name = "water's share of energy"
+kind = "energy mix"
+unit = "share"
+compared_unit = "share"
+region = "England and Wales"
+definition = "water in the mill race, the input (p. 55), as a share of all energy consumed"
+measure = "water_share_hist"
+difference = "matter's falling water on the wheels and turbines, at matter's own fall and efficiency"
+status = "read"
+
+[[ruler.point]]
+year = 1750
+value = 0.006
+source = "warde-2007"
+at = "Appendix I, part 2, 1750, water (part 1: 1.3 PJ of 216.6)"
+
 [[ruler]]
 key = "coal_share_fuels_us"
 name = "coal's share of fuel and hydroelectricity"
@@ -972,9 +1065,9 @@ kind = "energy mix"
 unit = "share"
 compared_unit = "share"
 region = "the United States"
-definition = "coal's share of primary energy as the EIA counts it before 1949: coal, natural gas, petroleum, hydroelectricity and fuelwood (no muscle, wind or water mills)"
-measure = "coal_share_of_fuels"
-difference = "matter's is coal's share of heat from burning (coal, wood and peat, oil, gas): it leaves out hydroelectricity, a hundredth of the EIA's 1900 total"
+definition = "coal's share of primary energy as the EIA counts it before 1949: coal, natural gas, petroleum, hydroelectricity and fuelwood (no muscle, wind or water mills). Read on 15 December 2026: coal is apparent consumption, production plus imports less exports (p. 3); hydroelectricity is converted at 3,412 Btu a kilowatt-hour, the electricity itself (p. 2); fuelwood is from cords at 20 million Btu a cord, fuelwood only through 1945 (p. 2 and note a). Unchecked: gross or net heating value; the table does not say"
+measure = "coal_share_of_drawn"
+difference = "matter's is coal's share of the primary fuels drawn at their heating value (coal, wood and peat, oil, gas): it leaves out hydroelectricity, a hundredth of the EIA's 1900 total; matter's wood and peat hold peat, the EIA's wood is fuelwood only"
 status = "read"
 
 [[ruler.point]]
@@ -998,9 +1091,9 @@ kind = "energy mix"
 unit = "share"
 compared_unit = "share"
 region = "the United States"
-definition = "fuelwood's share of primary energy as the EIA counts it before 1949"
-measure = "wood_share_of_fuels"
-difference = "as coal_share_fuels_us; matter's wood and peat"
+definition = "fuelwood's share of primary energy as the EIA counts it before 1949: fuelwood only, from cords at 20 million Btu a cord (p. 2 and note a)"
+measure = "wood_share_of_drawn"
+difference = "as coal_share_fuels_us; matter's wood and peat drawn, charcoal's wood among it"
 status = "read"
 
 [[ruler.point]]
@@ -1024,9 +1117,9 @@ kind = "energy mix"
 unit = "share"
 compared_unit = "share"
 region = "the United States"
-definition = "petroleum's share of primary energy as the EIA counts it before 1949"
-measure = "oil_share_of_fuels"
-difference = "as coal_share_fuels_us"
+definition = "petroleum's share of primary energy as the EIA counts it before 1949 (fossil fuels from Schurr and Netschert, Table VII, p. 2)"
+measure = "oil_share_of_drawn"
+difference = "as coal_share_fuels_us; matter's crude oil drawn, the refinery's joint products not taken among it"
 status = "read"
 
 [[ruler.point]]

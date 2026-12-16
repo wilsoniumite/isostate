@@ -27,6 +27,14 @@ fn sector(C: &Content, name: &str) -> usize {
     C.sector_name.iter().position(|n| n == name).unwrap_or_else(|| panic!("no sector {name}"))
 }
 
+/// `econ::sector_tfp` read as the land's two machine goods of the game's
+/// content: (the multiplier, machinery a unit, rails a unit, the cost a unit).
+fn tfp(st: &isostate_core::state::State, C: &Content, P: &Params, sec: usize, town: usize, price: &Mat, fill: &Mat) -> (f64, f64, f64, f64) {
+    let (mult, bill) = econ::sector_tfp(st, C, P, sec, town, price, fill);
+    let units = |good: &str| C.land_goods.iter().position(|&g| g == C.gi(good)).map_or(0.0, |c| bill.units[c]);
+    (mult, units("machinery"), units("rails"), bill.cost)
+}
+
 /// The town's prices with machinery at `p`.
 fn prices_with_machinery(s: &Sim, town: usize, p: f64) -> Mat {
     let mut price = s.st.price.clone();
@@ -45,7 +53,7 @@ fn on_in_the_game_and_nothing_kept_when_off() {
     P.end_year = Some(1753);
     let r = sim::run_with(&P, default_content(), false, true).expect("money conserved");
     assert_eq!(r.state.machine_stock.rows, 0, "no stock of machines is kept");
-    assert_eq!(machines::quality(&r.state, &r.content, &r.params), 1.0);
+    assert_eq!(machines::island_quality(&r.state, &r.content, &r.params), 1.0);
 }
 
 #[test]
@@ -64,7 +72,7 @@ fn a_farm_buys_machinery_only_where_it_pays() {
         let price = prices_with_machinery(&s, town, cost_over_gain * gain / P.farm_mach_input);
         let u = machines::uses(&s.st, &C, &P, farm, town, &price);
         assert_eq!(u.len(), 1, "a farm has one machine");
-        (u[0], econ::sector_tfp(&s.st, &C, &P, farm, town, &price, &s.st.fill))
+        (u[0], tfp(&s.st, &C, &P, farm, town, &price, &s.st.fill))
     };
     let span = P.machines.adopt_span;
     // dearer than it earns: nobody buys, and the farm asks the market for none
@@ -90,12 +98,12 @@ fn a_farm_buys_machinery_only_where_it_pays() {
     let mut port = P.clone();
     port.machines = MachineParams::default();
     let dear = prices_with_machinery(&s, town, 1.5 * gain / P.farm_mach_input);
-    let (_, mach, _, _) = econ::sector_tfp(&s.st, &C, &port, farm, town, &dear, &s.st.fill);
+    let (_, mach, _, _) = tfp(&s.st, &C, &port, farm, town, &dear, &s.st.fill);
     assert_eq!(mach, P.farm_mach_input);
     // and with half the know-how, however cheap the machine, half the farms at most
     s.st.know[(town, s.st.t_fmach)] = 0.5;
     let cheap = prices_with_machinery(&s, town, 1e-6);
-    let (_, mach, _, _) = econ::sector_tfp(&s.st, &C, &P, farm, town, &cheap, &s.st.fill);
+    let (_, mach, _, _) = tfp(&s.st, &C, &P, farm, town, &cheap, &s.st.fill);
     assert!((mach - 0.5 * P.farm_mach_input * equipped / average).abs() < 1e-12);
 }
 
@@ -121,9 +129,9 @@ fn machines_stand_for_years() {
     assert!((s.st.machine_stock[(town, column)] - standing).abs() < 1e-12);
     // what the machines add is what stands, not what is being bought
     let price = s.st.pexp.clone();
-    let (with, mach, _, _) = econ::sector_tfp(&s.st, &C, &P, farm, town, &price, &s.st.fill);
+    let (with, mach, _, _) = tfp(&s.st, &C, &P, farm, town, &price, &s.st.fill);
     s.st.machine_stock[(town, column)] = 0.0;
-    let (without, ..) = econ::sector_tfp(&s.st, &C, &P, farm, town, &price, &s.st.fill);
+    let (without, ..) = tfp(&s.st, &C, &P, farm, town, &price, &s.st.fill);
     assert!((with / without - (1.0 + P.farm_mach_boost * standing)).abs() < 1e-12);
     // while every farm buys for a farm fully equipped
     assert!((mach - P.farm_mach_input * (1.0 + P.farm_mach_boost) / (1.0 + P.farm_mach_boost * standing)).abs() < 1e-12);
@@ -160,10 +168,10 @@ fn mines_buy_as_the_port_does_unless_asked() {
     s.st.know[(town, s.st.t_pump)] = 1.0;
     s.st.know[(town, s.st.t_wagon)] = 1.0;
     let dear = prices_with_machinery(&s, town, 1e9);
-    let (_, mach, rails, _) = econ::sector_tfp(&s.st, &C, &P, coal, town, &dear, &s.st.fill);
+    let (_, mach, rails, _) = tfp(&s.st, &C, &P, coal, town, &dear, &s.st.fill);
     assert_eq!((mach, rails), (P.pump_input, P.wagon_input));
     P.machines.adopt_pumps = true;
-    let (_, mach, rails, _) = econ::sector_tfp(&s.st, &C, &P, coal, town, &dear, &s.st.fill);
+    let (_, mach, rails, _) = tfp(&s.st, &C, &P, coal, town, &dear, &s.st.fill);
     assert_eq!((mach, rails), (0.0, P.wagon_input));
 }
 
@@ -181,13 +189,13 @@ fn machines_improve_with_the_steel_poured_and_reach_the_quarries() {
     let cheap = prices_with_machinery(&s, town, 1e-6);
     // no steel yet: the engines of 1750, and none in a quarry
     s.st.method_Q.iter_mut().for_each(|q| *q = 0.0);
-    assert_eq!(machines::quality(&s.st, &C, &P), 1.0);
+    assert_eq!(machines::quality(&s.st, &C, &P, town), 1.0);
     assert!(machines::uses(&s.st, &C, &P, quarry, town, &cheap).is_empty());
-    let (mult_1750, ..) = econ::sector_tfp(&s.st, &C, &P, coal, town, &cheap, &s.st.fill);
+    let (mult_1750, ..) = tfp(&s.st, &C, &P, coal, town, &cheap, &s.st.fill);
     // steel by either method counts alike
     s.st.method_Q[crucible] = M.quality_Q0;
     s.st.method_Q[bessemer] = 2.0 * M.quality_Q0;
-    let q = machines::quality(&s.st, &C, &P);
+    let q = machines::quality(&s.st, &C, &P, town);
     assert!((q - 4f64.powf(M.quality_b)).abs() < 1e-12, "quality {q}");
     let u = machines::uses(&s.st, &C, &P, quarry, town, &cheap);
     assert_eq!(u.len(), 1);
@@ -195,12 +203,12 @@ fn machines_improve_with_the_steel_poured_and_reach_the_quarries() {
     assert!((u[0].boost - M.quarry_reach * (q - 1.0)).abs() < 1e-12);
     assert!((u[0].share - 1.0).abs() < 1e-12);
     // the mine's pump is better by as much
-    let (mult_later, ..) = econ::sector_tfp(&s.st, &C, &P, coal, town, &cheap, &s.st.fill);
+    let (mult_later, ..) = tfp(&s.st, &C, &P, coal, town, &cheap, &s.st.fill);
     let want = (1.0 + P.pump_boost * q) / (1.0 + P.pump_boost);
     assert!((mult_later / mult_1750 - want).abs() < 1e-9, "{} against {want}", mult_later / mult_1750);
     // and it stops at the cap
     s.st.method_Q[bessemer] = 1e15;
-    assert_eq!(machines::quality(&s.st, &C, &P), M.quality_cap);
+    assert_eq!(machines::quality(&s.st, &C, &P, town), M.quality_cap);
 }
 
 #[test]
@@ -316,5 +324,41 @@ fn money_is_conserved_and_runs_are_deterministic_with_machines_on() {
     let (st, C) = (&a.state, &a.content);
     let pumped = (0..st.T_max).filter(|&t| st.town_active[t]).map(|t| st.machine_stock[(t, sector(C, "coalmine") * machines::SLOTS)]).fold(0.0f64, f64::max);
     assert!(pumped > 0.5, "by 1790 some town's collieries are pumped: {pumped}");
-    assert!(machines::quality(st, C, &a.params) > 1.0, "forty years of steel have taught the engine builders something");
+    assert!(machines::island_quality(st, C, &a.params) > 1.0, "forty years of steel have taught the engine builders something");
+}
+
+/// The land's machines buy what their lines in the content say (interface 4:
+/// no rule's code names a good to ask for it). A content whose farm machinery
+/// buys tools in place of machinery runs with no change of code: the farm's
+/// bill is in tools, the land asks the market for tools, and a year of the
+/// island with every town knowing farm machinery keeps its books.
+#[test]
+fn a_content_whose_farm_machinery_buys_tools_runs_with_no_change_of_code() {
+    let text = isostate_core::content::DEFAULT_CONTENT_TOML.replace("\r\n", "\n");
+    let was = "buys = { machinery = \"farm_mach_input\" }";
+    assert_eq!(text.matches(was).count(), 1, "farm machinery's line");
+    let text = text.replace(was, "buys = { tools = \"farm_mach_input\" }");
+    let C = isostate_core::tree::lay(&isostate_core::content::default_content_of(&text).unwrap(), &text, isostate_core::tree::GAME_STAGE).unwrap();
+    let (tools, machinery, rails) = (C.gi("tools"), C.gi("machinery"), C.gi("rails"));
+    assert_eq!(C.land_goods, [machinery, rails, tools], "the goods the land's machines buy, in their lines' order");
+    let mut s = sim::start(&game(3, 1752), C);
+    let C = s.content.clone();
+    assert_eq!(C.land_goods, [machinery, rails, tools], "the content as the run laid it");
+    let farm = sector(&C, "farm");
+    let town = (0..s.st.T_max).find(|&t| s.st.town_active[t]).expect("a town");
+    for t in 0..s.st.T_max {
+        s.st.know[(t, s.st.t_fmach)] = 1.0;
+    }
+    // so cheap that every farm keeps it up, and bought in tools
+    let mut price = s.st.price.clone();
+    price[(town, tools)] = 1e-6;
+    let (_, bill) = econ::sector_tfp(&s.st, &C, &s.params, farm, town, &price, &s.st.fill);
+    assert_eq!(bill.units[0], 0.0, "no machinery for the farm");
+    assert!(bill.units[2] > 0.0, "the farm buys tools for its machines");
+    let u = machines::uses(&s.st, &C, &s.params, farm, town, &price);
+    assert_eq!((u[0].kind, u[0].good), ("farm machinery", tools));
+    // and a year of the island runs, its money kept, with the farms asking for tools
+    sim::run_year(&mut s).expect("money conserved");
+    let stood = (0..s.st.T_max).filter(|&t| s.st.town_active[t]).map(|t| s.st.machine_stock[(t, farm * machines::SLOTS)]).fold(0.0f64, f64::max);
+    assert!(stood > 0.0, "some town's farms keep machines bought in tools: {stood}");
 }

@@ -55,6 +55,7 @@
 //! parish's rate goes into the works' cash, and the works pays the market and
 //! the town's households as every other works does.
 
+use isostate_globe::m;
 use serde::{Deserialize, Serialize};
 
 use crate::content::Content;
@@ -642,7 +643,7 @@ pub fn footing<L: Fine + ?Sized>(l: &L, marks: &Marks, x: f32, y: f32) -> Footin
     let mut round = vec![(x, y)];
     for k in 0..8 {
         let a = k as f32 * std::f32::consts::FRAC_PI_4;
-        round.push((x + ROUND * a.cos(), y + ROUND * a.sin()));
+        round.push((x + ROUND * m::cosf(a), y + ROUND * m::sinf(a)));
     }
     let (mut water, mut low, mut shore, mut marsh) = (false, false, false, false);
     for (i, &(px, py)) in round.iter().enumerate() {
@@ -661,7 +662,7 @@ pub fn footing<L: Fine + ?Sized>(l: &L, marks: &Marks, x: f32, y: f32) -> Footin
         marsh |= l.wet(n) == WET_MARSH;
     }
     let e = 0.06;
-    let fall = (metres_at(l, x + e, y) - metres_at(l, x - e, y)).hypot(metres_at(l, x, y + e) - metres_at(l, x, y - e)) / (2.0 * e * CELL_M);
+    let fall = m::hypotf(metres_at(l, x + e, y) - metres_at(l, x - e, y), metres_at(l, x, y + e) - metres_at(l, x, y - e)) / (2.0 * e * CELL_M);
     Footing { water, low, shore, marsh, river: marks.near[marks.at(x, y)], slope: fall }
 }
 
@@ -712,7 +713,7 @@ pub fn meeting_place<L: Fine + ?Sized>(l: &L, marks: &Marks, terrain: &[u8], c: 
     let gentlest = found.iter().enumerate().filter(|&(i, f)| may(i) && f.tier() == best).map(|(_, f)| f.slope).fold(f32::MAX, f32::min);
     // level enough: level, or not much steeper than the gentlest the cell has
     let level = LEVEL.max(1.5 * gentlest + 0.01);
-    let d2 = |p: (f32, f32)| (p.0 - first.0).powi(2) + (p.1 - first.1).powi(2);
+    let d2 = |p: (f32, f32)| m::powif(p.0 - first.0, 2) + m::powif(p.1 - first.1, 2);
     let mut chosen = 0;
     let mut least = f32::MAX;
     for (i, f) in found.iter().enumerate() {
@@ -785,7 +786,7 @@ fn cross_line<L: Fine + ?Sized>(l: &L, index: &[Vec<(u32, u32)>], a: (f32, f32),
 
 /// Each drawn length of river (river, point it starts at) by every cell its
 /// box touches.
-fn river_index<L: Fine + ?Sized>(l: &L) -> Vec<Vec<(u32, u32)>> {
+pub(crate) fn river_index<L: Fine + ?Sized>(l: &L) -> Vec<Vec<(u32, u32)>> {
     let (w, h) = l.cells();
     let mut index: Vec<Vec<(u32, u32)>> = vec![Vec::new(); w * h];
     for r in 0..l.rivers() {
@@ -809,6 +810,22 @@ fn river_index<L: Fine + ?Sized>(l: &L) -> Vec<Vec<(u32, u32)>> {
         }
     }
     index
+}
+
+/// The metres of river the straight line from `a` to `b` crosses, at the
+/// width costs are reckoned in (`roads::WIDTH_PER_ROOT_FLOW` times the root of
+/// the flow there), every point where it meets a drawn river (one that
+/// carries `MIN_FLOW` and up) counted, as `links_for` counts them without
+/// going round (a railway's straight piece: `rail_course::route_prices`).
+/// `index` is `river_index`'s.
+pub(crate) fn river_metres<L: Fine + ?Sized>(l: &L, index: &[Vec<(u32, u32)>], a: (f32, f32), b: (f32, f32)) -> f32 {
+    let mut span = 0.0f64;
+    for (_, r, i, u) in cross_line(l, index, a, b) {
+        let flow = l.flow(r as usize);
+        let q = (flow[i as usize] + (flow[i as usize + 1] - flow[i as usize]) * u).max(0.0) as f64;
+        span += crate::roads::WIDTH_PER_ROOT_FLOW * q.sqrt();
+    }
+    span as f32
 }
 
 /// The table of crossings for a land: every link between two neighbouring
@@ -838,7 +855,7 @@ fn arc<L: Fine + ?Sized>(l: &L, r: usize, s0: f32, s1: f32) -> f32 {
         }
     }
     pts.push(at(hi));
-    pts.windows(2).map(|w| ((w[1].0 - w[0].0).powi(2) + (w[1].1 - w[0].1).powi(2)).sqrt()).sum()
+    pts.windows(2).map(|w| (m::powif(w[1].0 - w[0].0, 2) + m::powif(w[1].1 - w[0].1, 2)).sqrt()).sum()
 }
 
 /// What a way between two meeting places does about standing water
@@ -881,7 +898,7 @@ pub fn still_water<L: Fine + ?Sized>(l: &L, a: (f32, f32), b: (f32, f32), ferry:
     let wet = |s: (isize, isize)| standing_at(l, node_at(l, (s.0 as f32 + 0.5) / f, (s.1 as f32 + 0.5) / f));
     let (sa, sb) = (sq(a), sq(b));
     // the straight line, read every sixty-fourth of a cell: the water's first and last spot on it
-    let dist = (b.0 - a.0).hypot(b.1 - a.1);
+    let dist = m::hypotf(b.0 - a.0, b.1 - a.1);
     let k = ((dist * 64.0).ceil() as usize).max(1);
     let (mut t0, mut t1) = (f32::INFINITY, f32::NEG_INFINITY);
     for s in 0..=k {
@@ -1049,7 +1066,7 @@ pub fn links_for<L: Fine + ?Sized>(l: &L, land: &[bool], middles: Vec<(f32, f32)
                     let of: Vec<(f32, u32, u32, f32)> = found.iter().copied().filter(|f| f.1 == r).collect();
                     if of.len() >= 2 {
                         let (s0, s1) = (of[0].2 as f32 + of[0].3, of[of.len() - 1].2 as f32 + of[of.len() - 1].3);
-                        let chord = (of[of.len() - 1].0 - of[0].0) * ((middles[b].0 - middles[a].0).powi(2) + (middles[b].1 - middles[a].1).powi(2)).sqrt();
+                        let chord = (of[of.len() - 1].0 - of[0].0) * (m::powif(middles[b].0 - middles[a].0, 2) + m::powif(middles[b].1 - middles[a].1, 2)).sqrt();
                         detour += (arc(l, r as usize, s0, s1) - chord).max(0.0);
                     }
                     if of.len() % 2 == 1 {

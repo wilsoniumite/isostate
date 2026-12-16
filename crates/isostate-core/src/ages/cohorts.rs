@@ -360,6 +360,7 @@ impl Cohorts {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use isostate_globe::m;
 
     const MOVING: Range<usize> = 15..35;
 
@@ -369,7 +370,7 @@ mod tests {
 
     /// A row of fifths that is not flat, with schooling from fifteen.
     fn uneven() -> ([f64; GROUPS], [Carried; GROUPS]) {
-        let p = std::array::from_fn(|f| 1000.0 * (1.0 + 0.3 * (f as f64 * 1.7).sin()) * (0.96f64).powi(f as i32));
+        let p = std::array::from_fn(|f| 1000.0 * (1.0 + 0.3 * m::sin(f as f64 * 1.7)) * m::powi(0.96f64, f as i32));
         let c = std::array::from_fn(|f| Carried { school: if 5 * f >= SCHOOLED_AT { 2.0 + 0.1 * f as f64 } else { 0.0 }, raised: 0.0 });
         (p, c)
     }
@@ -447,7 +448,7 @@ mod tests {
             one = one.aged(&one.deaths(&none), sch);
         }
         assert!((one.row()[1] - 100.0).abs() < 1e-12 && one.row()[0] == 0.0);
-        assert!((five.row()[0] - 100.0 * 0.8f64.powi(5)).abs() < 1e-9, "{:?}", five.row());
+        assert!((five.row()[0] - 100.0 * m::powi(0.8f64, 5)).abs() < 1e-9, "{:?}", five.row());
         assert!((five.people() - one.people()).abs() < 1e-12);
         // and five years on from the uneven row under the hazards, with a
         // year's worth born each year, the fifths differ, by up to a quarter,

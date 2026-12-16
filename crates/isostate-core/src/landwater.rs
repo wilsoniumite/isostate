@@ -13,6 +13,12 @@ use std::f64::consts::PI;
 
 use crate::landform::{CELL_M, Design, Grid, LandParams, Relief, Routing, fbm01, hash01, sample, shore_nodes};
 use crate::rng::{Rng, integers, uniform};
+// The maths of the water and the cells (`landcells`), the pure-Rust `libm`'s
+// as all the core's is (`isostate_globe::m`), the same to the bit on every
+// system. (From 14 to 15 December 2026 a switch kept the tests' frozen island
+// on the system's own maths; since the economy's maths is libm's too, the
+// frozen island is the same everywhere as the planet's land is.)
+use isostate_globe::m as lm;
 
 /// Seconds in a year, for turning metres of runoff a year into cubic metres a second.
 const YEAR_S: f64 = 3.156e7;
@@ -172,7 +178,7 @@ fn carve_lakes(d: &Design, g: Grid, z: &mut [f64], rt: &Routing, sea: &[bool], r
         }
         let c = cand[pick];
         let (x, y) = g.xy(c);
-        if chosen.iter().any(|&(px, py)| (px - x).hypot(py - y) < 14.0) {
+        if chosen.iter().any(|&(px, py)| lm::hypot(px - x, py - y) < 14.0) {
             continue;
         }
         chosen.push((x, y));
@@ -196,8 +202,8 @@ fn carve_lakes(d: &Design, g: Grid, z: &mut [f64], rt: &Routing, sea: &[bool], r
         // its floor lies below the lip at its lower end, so the water stands the whole length
         let lip = z0[*path.last().unwrap()];
         for (s, &p) in path.iter().enumerate() {
-            let prof = (PI * (s as f64 + 0.5) / path.len() as f64).sin();
-            let deep = z0[p] - lip + depth * prof.powf(0.7);
+            let prof = lm::sin(PI * (s as f64 + 0.5) / path.len() as f64);
+            let deep = z0[p] - lip + depth * lm::powf(prof, 0.7);
             let rad = (0.45 + 0.75 * prof) * rad_km * 1000.0 / dx;
             let (pi, pj) = ((p % g.w) as isize, (p / g.w) as isize);
             let rr = rad.ceil() as isize;
@@ -229,7 +235,7 @@ fn carve_lakes(d: &Design, g: Grid, z: &mut [f64], rt: &Routing, sea: &[bool], r
         if cn != usize::MAX {
             let zc = z0[cn];
             let (cx, cy) = g.xy(cn);
-            let (ca, sa) = (b.ang.cos(), b.ang.sin());
+            let (ca, sa) = (lm::cos(b.ang), lm::sin(b.ang));
             for c in 0..g.n() {
                 if sea[c] {
                     continue;
@@ -237,7 +243,7 @@ fn carve_lakes(d: &Design, g: Grid, z: &mut [f64], rt: &Routing, sea: &[bool], r
                 let (x, y) = g.xy(c);
                 let (u, v) = (((x - cx) * ca + (y - cy) * sa) / (0.5 * b.sx), (-(x - cx) * sa + (y - cy) * ca) / (0.5 * b.sy));
                 // a shore of lobes and bays, not an oval
-                let rr = u.hypot(v)
+                let rr = lm::hypot(u, v)
                     + 1.5 * (fbm01(x / 9.0, y / 9.0, d.seeds[8] ^ 0x1A4E, 2, 0.5) - 0.5)
                     + 0.8 * (fbm01(x / 3.0, y / 3.0, d.seeds[8] ^ 0x2B5F, 3, 0.55) - 0.5);
                 if rr < 1.0 {
@@ -338,14 +344,14 @@ fn rainfall(d: &Design, P: &LandParams, hc: &[f64], landc: &[bool]) -> Vec<f64> 
 pub fn runoff_months(rain: &[f64], hc: &[f64]) -> Vec<f32> {
     let n = rain.len();
     let mut out = vec![0.0f32; 12 * n];
-    let pet_w: Vec<f64> = (0..12).map(|m| (1.0 + 1.1 * (2.0 * PI * (m as f64 - 6.0) / 12.0).cos()).max(0.0)).collect();
+    let pet_w: Vec<f64> = (0..12).map(|m| (1.0 + 1.1 * lm::cos(2.0 * PI * (m as f64 - 6.0) / 12.0)).max(0.0)).collect();
     let pet_sum: f64 = pet_w.iter().sum();
     for c in 0..n {
         let pet = (540.0 - 0.3 * hc[c]).max(260.0);
         let (mut soil, mut ground) = (100.0, 60.0);
         for year in 0..4 {
             for m in 0..12 {
-                let r = rain[c] * (1.0 + 0.28 * (2.0 * PI * (m as f64 + 0.5) / 12.0).cos()) / 12.0;
+                let r = rain[c] * (1.0 + 0.28 * lm::cos(2.0 * PI * (m as f64 + 0.5) / 12.0)) / 12.0;
                 let have = soil + r;
                 let et = (pet * pet_w[m] / pet_sum).min(have);
                 soil = have - et;
@@ -391,7 +397,7 @@ impl Course {
         let mut need = ds;
         for i in 1..n {
             let (a, b) = (self.p[i - 1], self.p[i]);
-            let seg = (b.0 - a.0).hypot(b.1 - a.1);
+            let seg = lm::hypot(b.0 - a.0, b.1 - a.1);
             let mut at = 0.0;
             while seg - at >= need {
                 at += need;
@@ -403,7 +409,7 @@ impl Course {
             need -= seg - at;
         }
         let last = *p.last().unwrap();
-        if (last.0 - self.p[n - 1].0).hypot(last.1 - self.p[n - 1].1) < 0.4 * ds && p.len() > 1 {
+        if lm::hypot(last.0 - self.p[n - 1].0, last.1 - self.p[n - 1].1) < 0.4 * ds && p.len() > 1 {
             p.pop();
             u.pop();
         }
@@ -469,7 +475,7 @@ fn meander(c: &mut Course, g: Grid, z: &[f64], P: &LandParams, ds: f64, oxbows: 
                 w.push(wi);
                 mob.push(m);
                 // the pull of a bend upstream fades over a width and a half
-                fade.push((-ds / (1.5 * wi.max(1.0))).exp());
+                fade.push(lm::exp(-ds / (1.5 * wi.max(1.0))));
             }
             if hi == 0 {
                 return;
@@ -482,7 +488,7 @@ fn meander(c: &mut Course, g: Grid, z: &[f64], P: &LandParams, ds: f64, oxbows: 
         r0.resize(n, 0.0);
         for i in lo..hi {
             let (a, b) = ((c.p[i].0 - c.p[i - 1].0, c.p[i].1 - c.p[i - 1].1), (c.p[i + 1].0 - c.p[i].0, c.p[i + 1].1 - c.p[i].1));
-            let (la, lb) = (a.0.hypot(a.1).max(1.0), b.0.hypot(b.1).max(1.0));
+            let (la, lb) = (lm::hypot(a.0, a.1).max(1.0), lm::hypot(b.0, b.1).max(1.0));
             // curvature times width: how tight the bend is for a river of this size
             r0[i] = (a.0 * b.1 - a.1 * b.0) / (la * lb) / (0.5 * (la + lb)) * w[i];
         }
@@ -501,7 +507,7 @@ fn meander(c: &mut Course, g: Grid, z: &[f64], P: &LandParams, ds: f64, oxbows: 
             }
             let r1 = -r0[i] + if tot > 0.0 { 2.5 * acc / tot } else { 0.0 };
             let (tx, ty) = (old[i + 1].0 - old[i - 1].0, old[i + 1].1 - old[i - 1].1);
-            let tl = tx.hypot(ty).max(1e-6);
+            let tl = lm::hypot(tx, ty).max(1e-6);
             // a left-hand bend eats into its right bank
             let rate = (0.3 * w[i] * r1 * mob[i]).clamp(-0.3 * ds, 0.3 * ds);
             let cand = (old[i].0 + ty / tl * rate, old[i].1 - tx / tl * rate);
@@ -519,8 +525,11 @@ fn meander(c: &mut Course, g: Grid, z: &[f64], P: &LandParams, ds: f64, oxbows: 
             while i + 8 < c.p.len() && i < hi {
                 let reach = (P.neck * w[i.min(w.len() - 1)]).max(0.9 * ds);
                 let mut cut = None;
+                // (the squares of the distance and the reach: no root to take, a
+                // hundred million times in making the land)
                 for j in (i + 6..(i + 130).min(c.p.len())).rev() {
-                    if (c.p[i].0 - c.p[j].0).hypot(c.p[i].1 - c.p[j].1) < reach {
+                    let (dx, dy) = (c.p[i].0 - c.p[j].0, c.p[i].1 - c.p[j].1);
+                    if dx * dx + dy * dy < reach * reach {
                         cut = Some(j);
                         break;
                     }
@@ -587,7 +596,7 @@ fn ease_bends(p: &mut [(f64, f64)], w: &[f64], mob: &[f64], lo: usize, hi: usize
             let (mut a, mut run) = (i, 0.0);
             let mut pa = None;
             while a > 0 {
-                let seg = (p[a].0 - p[a - 1].0).hypot(p[a].1 - p[a - 1].1);
+                let seg = lm::hypot(p[a].0 - p[a - 1].0, p[a].1 - p[a - 1].1);
                 if run + seg >= d {
                     let t = (d - run) / seg.max(1e-9);
                     pa = Some((p[a].0 + (p[a - 1].0 - p[a].0) * t, p[a].1 + (p[a - 1].1 - p[a].1) * t));
@@ -599,7 +608,7 @@ fn ease_bends(p: &mut [(f64, f64)], w: &[f64], mob: &[f64], lo: usize, hi: usize
             let (mut b, mut run) = (i, 0.0);
             let mut pb = None;
             while b + 1 < n {
-                let seg = (p[b + 1].0 - p[b].0).hypot(p[b + 1].1 - p[b].1);
+                let seg = lm::hypot(p[b + 1].0 - p[b].0, p[b + 1].1 - p[b].1);
                 if run + seg >= d {
                     let t = (d - run) / seg.max(1e-9);
                     pb = Some((p[b].0 + (p[b + 1].0 - p[b].0) * t, p[b].1 + (p[b + 1].1 - p[b].1) * t));
@@ -610,7 +619,7 @@ fn ease_bends(p: &mut [(f64, f64)], w: &[f64], mob: &[f64], lo: usize, hi: usize
             }
             let (Some(pa), Some(pb)) = (pa, pb) else { continue };
             let (u, v) = ((p[i].0 - pa.0, p[i].1 - pa.1), (pb.0 - p[i].0, pb.1 - p[i].1));
-            let den = u.0.hypot(u.1) * v.0.hypot(v.1) * (pb.0 - pa.0).hypot(pb.1 - pa.1);
+            let den = lm::hypot(u.0, u.1) * lm::hypot(v.0, v.1) * lm::hypot(pb.0 - pa.0, pb.1 - pa.1);
             let cross = (u.0 * v.1 - u.1 * v.0).abs();
             if den <= 0.0 || cross <= 0.0 {
                 continue;
@@ -705,7 +714,7 @@ pub fn make_water(d: &Design, P: &LandParams, relief: &Relief, rng: &mut Rng) ->
             if a < 25.0 || rt.fill[c] - zp[c] > 0.25 || (rt.fill[c] - if sea[r] { 0.0 } else { rt.fill[r] }) / g.step_m(c, r) > 0.006 {
                 continue;
             }
-            let half = (250.0 * (a / 50.0).powf(0.4) * (relief.khard[c] as f64).sqrt()).min(2500.0);
+            let half = (250.0 * lm::powf(a / 50.0, 0.4) * (relief.khard[c] as f64).sqrt()).min(2500.0);
             let rr = (half / dx).floor() as isize;
             let (ci, cj) = ((c % g.w) as isize, (c / g.w) as isize);
             for dj in -rr..=rr {
@@ -941,7 +950,7 @@ pub fn draw_water(d: &Design, P: &LandParams, relief: &Relief, wt: &mut Water, l
         };
         if let RiverEnd::River(main) = end {
             let line = &done[*main];
-            if let Some(best) = line.iter().min_by(|a, b| (a.0 - last.0).hypot(a.1 - last.1).total_cmp(&(b.0 - last.0).hypot(b.1 - last.1))) {
+            if let Some(best) = line.iter().min_by(|a, b| lm::hypot(a.0 - last.0, a.1 - last.1).total_cmp(&lm::hypot(b.0 - last.0, b.1 - last.1))) {
                 last = *best;
             }
         }
@@ -956,7 +965,7 @@ pub fn draw_water(d: &Design, P: &LandParams, relief: &Relief, wt: &mut Water, l
             let (a, b) = (k.saturating_sub(2), (k + 2).min(m));
             let mut len = 0.0;
             for j in a..b {
-                len += (c.p[j + 1].0 - c.p[j].0).hypot(c.p[j + 1].1 - c.p[j].1);
+                len += lm::hypot(c.p[j + 1].0 - c.p[j].0, c.p[j + 1].1 - c.p[j].1);
             }
             c.sl.push(if len > 0.0 { (c.lev[a] - c.lev[b]) / len } else { 0.0 });
         }
@@ -968,7 +977,7 @@ pub fn draw_water(d: &Design, P: &LandParams, relief: &Relief, wt: &mut Water, l
         // no bank is quite straight: a wobble of a fraction of the width for the bends to grow from
         for i in 1..c.p.len().saturating_sub(1) {
             let (tx, ty) = (c.p[i + 1].0 - c.p[i - 1].0, c.p[i + 1].1 - c.p[i - 1].1);
-            let tl = tx.hypot(ty).max(1e-6);
+            let tl = lm::hypot(tx, ty).max(1e-6);
             let wob = 0.3 * river_width(lerp_at(&c.q, c.u[i])) * (hash01(i as i64, id as i64, d.seeds[1] ^ 0x3EA) - 0.5);
             c.p[i] = (c.p[i].0 - ty / tl * wob, c.p[i].1 + tx / tl * wob);
         }
@@ -978,7 +987,7 @@ pub fn draw_water(d: &Design, P: &LandParams, relief: &Relief, wt: &mut Water, l
         for i in 0..c.p.len() {
             let (q, sl, lev) = (lerp_at(&c.q, c.u[i]), lerp_at(&c.sl, c.u[i]), lerp_at(&c.lev, c.u[i]));
             // gravel, a slope a river of this size cannot hold to one channel on (Leopold and Wolman)
-            let braided = q >= 1.5 && lerp_at(&c.sed, c.u[i]) > 1.5 && sl > 0.0044 * q.powf(-0.44);
+            let braided = q >= 1.5 && lerp_at(&c.sed, c.u[i]) > 1.5 && sl > 0.0044 * lm::powf(q, -0.44);
             r.x.push((c.p[i].0 / CELL_M) as f32);
             r.y.push((c.p[i].1 / CELL_M) as f32);
             r.width.push((river_width(q) * if braided { 2.2 } else { 1.0 }) as f32);
@@ -1080,7 +1089,7 @@ fn stretch_shape(pts: &[(f64, f64)], width: &[f64]) -> Shape {
     let mut need = h;
     for k in 1..pts.len() {
         let (a, b) = (pts[k - 1], pts[k]);
-        let seg = (b.0 - a.0).hypot(b.1 - a.1);
+        let seg = lm::hypot(b.0 - a.0, b.1 - a.1);
         let mut at = 0.0;
         while seg - at >= need {
             at += need;
@@ -1103,7 +1112,7 @@ fn stretch_shape(pts: &[(f64, f64)], width: &[f64]) -> Shape {
         run += h / w[k];
         if run >= 30.0 || k == m - 1 {
             if run >= 10.0 {
-                let chord = (p[k].0 - p[start].0).hypot(p[k].1 - p[start].1);
+                let chord = lm::hypot(p[k].0 - p[start].0, p[k].1 - p[start].1);
                 let wm = w[start..=k].iter().sum::<f64>() / (k - start + 1) as f64;
                 s.channel += run;
                 s.valley += chord / wm;
@@ -1115,7 +1124,7 @@ fn stretch_shape(pts: &[(f64, f64)], width: &[f64]) -> Shape {
     // signed curvature times width, through points a width either side, or a
     // segment and a half of the line where its points lie further apart than
     // that (a corner of the line is not a bend)
-    let mut segs: Vec<f64> = pts.windows(2).map(|q| (q[1].0 - q[0].0).hypot(q[1].1 - q[0].1)).collect();
+    let mut segs: Vec<f64> = pts.windows(2).map(|q| lm::hypot(q[1].0 - q[0].0, q[1].1 - q[0].1)).collect();
     segs.sort_by(|a, b| a.total_cmp(b));
     let seg = segs[segs.len() / 2];
     let mut kw = vec![0.0f64; m];
@@ -1126,7 +1135,7 @@ fn stretch_shape(pts: &[(f64, f64)], width: &[f64]) -> Shape {
         }
         let (a, b, c) = (p[k - off], p[k], p[k + off]);
         let (ux, uy, vx, vy) = (b.0 - a.0, b.1 - a.1, c.0 - b.0, c.1 - b.1);
-        let (la, lb, lc) = (ux.hypot(uy), vx.hypot(vy), (c.0 - a.0).hypot(c.1 - a.1));
+        let (la, lb, lc) = (lm::hypot(ux, uy), lm::hypot(vx, vy), lm::hypot(c.0 - a.0, c.1 - a.1));
         if la * lb * lc > 0.0 {
             kw[k] = 2.0 * (ux * vy - uy * vx) / (la * lb * lc) * w[k];
         }
@@ -1152,7 +1161,7 @@ fn stretch_shape(pts: &[(f64, f64)], width: &[f64]) -> Shape {
         if j >= 2 {
             let (a, b) = (p[infl[j - 2]], p[infl[j]]);
             let wm = w[infl[j - 2]..=infl[j]].iter().sum::<f64>() / (infl[j] - infl[j - 2] + 1) as f64;
-            s.wavelength.push((b.0 - a.0).hypot(b.1 - a.1) / wm);
+            s.wavelength.push(lm::hypot(b.0 - a.0, b.1 - a.1) / wm);
         }
     }
     // necks: a point that has run 8 widths or more along the channel and is back within 2 of an earlier one
@@ -1170,7 +1179,7 @@ fn stretch_shape(pts: &[(f64, f64)], width: &[f64]) -> Shape {
             if along[j] - along[k] > 200.0 {
                 break;
             }
-            if (p[j].0 - p[k].0).hypot(p[j].1 - p[k].1) < 2.0 * w[k] {
+            if lm::hypot(p[j].0 - p[k].0, p[j].1 - p[k].1) < 2.0 * w[k] {
                 found = Some(j);
                 break;
             }

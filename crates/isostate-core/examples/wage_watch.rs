@@ -25,6 +25,7 @@
 //!
 //! A run that fails the monthly money check stops there and says so.
 #![allow(non_snake_case)]
+use isostate_globe::m;
 use isostate_core::*;
 
 /// What one run showed.
@@ -74,7 +75,7 @@ fn watch(P: &Params, game: bool) -> Watch {
                 w.hot += (rel > 4.0) as usize;
                 if month > 0 && last[t] > 0.0 {
                     w.months += 1;
-                    w.flips += ((st.wage[t] / last[t]).ln().abs() >= 1.5f64.ln()) as usize;
+                    w.flips += (m::ln(st.wage[t] / last[t]).abs() >= m::ln(1.5f64)) as usize;
                 }
                 if rel > w.worst.0 {
                     w.worst = (rel, at());

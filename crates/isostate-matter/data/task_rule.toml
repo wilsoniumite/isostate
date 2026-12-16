@@ -2,11 +2,14 @@
 #
 # COPIED from the game's data/tasks.toml, number for number: the five classes in the core's order, the
 # class closed to machines, the knots of each open class's schedule, and for each use its name, class,
-# `from`, `reach`, and its quality's `pace` and `cap`. These are the game's calibration, not a source:
-# nothing here was read from history, and nothing is aimed at a figure of it. A test
-# (tests/tasks_rule.rs, "the copy holds") fails if any number here differs from the game's file, or if
-# a use is in one file and not the other. The comments on each use, and the reasons for its numbers,
-# are in the game's file.
+# `from`, `reach`, its quality's `pace` and `cap` (none for a use the game lays only under its
+# `tasks.rungs`: the pit's haulage and minding), and its ladder, each rung's idea and ceiling from the
+# use's `rungs`, with the idea's year from the game's data/abroad_history.toml (read by matter only under
+# `p.era.rungs`). The calibration is the game's, not a source, and nothing is aimed at a figure of
+# history; the ladders and years are history's, each with its source in the game's files. A test
+# (tests/tasks_rule.rs, "the copy holds") reads both of the game's files at test time and fails if any
+# number here differs from them, or if a use is in one file and not the other. The comments on each use,
+# and the reasons for its numbers, are in the game's files.
 #
 # Not copied, on purpose: what each machine's plant and running are made of, its minders, its life and
 # its scale. The game fitted those to a first share of each class; matter's machines bring their own.
@@ -33,6 +36,9 @@ from = 0.0
 reach = 1.0
 pace = 0.03
 cap = 8.0
+rungs = [
+    { idea = "hoist", ceiling = 1.0, year = 1763 },
+]
 
 [[use]]
 name = "electric_drive"
@@ -41,6 +47,12 @@ from = 0.0
 reach = 1.0
 pace = 0.03
 cap = 8.0
+rungs = [
+    { idea = "electric_drive", ceiling = 1.1, year = 1891 },
+    { idea = "unit_drive", ceiling = 1.2, year = 1891 },
+    { idea = "fork_lift", ceiling = 3.0, year = 1920 },
+    { idea = "thyristor_drive", ceiling = 3.2, year = 1965 },
+]
 
 [[use]]
 name = "tractor"
@@ -49,6 +61,13 @@ from = 0.0
 reach = 1.0
 pace = 0.04
 cap = 6.0
+rungs = [
+    { idea = "tractor", ceiling = 1.3, year = 1889 },
+    { idea = "tractor_tyres", ceiling = 1.8, year = 1932 },
+    { idea = "three_point_hitch", ceiling = 2.5, year = 1936 },
+    { idea = "four_wheel_drive", ceiling = 4.5, year = 1955 },
+    { idea = "satellite_steering", ceiling = 4.6, year = 1999 },
+]
 
 [[use]]
 name = "cutter"
@@ -57,6 +76,12 @@ from = 0.0
 reach = 1.0
 pace = 0.03
 cap = 6.0
+rungs = [
+    { idea = "cutter", ceiling = 1.0, year = 1887 },
+    { idea = "face_conveyor", ceiling = 1.08, year = 1905 },
+    { idea = "power_loader", ceiling = 1.52, year = 1934 },
+    { idea = "powered_supports", ceiling = 2.88, year = 1958 },
+]
 
 [[use]]
 name = "combine"
@@ -65,6 +90,12 @@ from = 0.0
 reach = 0.6
 pace = 0.04
 cap = 6.0
+rungs = [
+    { idea = "combine", ceiling = 1.2, year = 1835 },
+    { idea = "self_propelled_combine", ceiling = 2.2, year = 1938 },
+    { idea = "corn_head", ceiling = 4.1, year = 1954 },
+    { idea = "rotary_combine", ceiling = 5.0, year = 1975 },
+]
 
 [[use]]
 name = "office_machines"
@@ -73,6 +104,11 @@ from = 0.0
 reach = 0.25
 pace = 0.02
 cap = 2.0
+rungs = [
+    { idea = "office_machines", ceiling = 1.0, year = 1870 },
+    { idea = "punched_cards", ceiling = 1.5, year = 1890 },
+    { idea = "electric_typewriter", ceiling = 1.7, year = 1925 },
+]
 
 [[use]]
 name = "office_computing"
@@ -81,6 +117,12 @@ from = 0.0
 reach = 1.0
 pace = 0.05
 cap = 100.0
+rungs = [
+    { idea = "office_computing", ceiling = 6.0, year = 1951 },
+    { idea = "desk_computer", ceiling = 20.0, year = 1979 },
+    { idea = "web", ceiling = 50.0, year = 1995 },
+    { idea = "rented_computing", ceiling = 70.0, year = 2006 },
+]
 
 [[use]]
 name = "models"
@@ -89,6 +131,10 @@ from = 0.0
 reach = 1.0
 pace = 0.08
 cap = 1000.0
+rungs = [
+    { idea = "models", ceiling = 7.2, year = 2022 },
+    { idea = "reasoning_models", ceiling = 30.0, year = 2024 },
+]
 
 [[use]]
 name = "moving_line"
@@ -97,6 +143,10 @@ from = 0.0
 reach = 0.35
 pace = 0.03
 cap = 4.0
+rungs = [
+    { idea = "moving_line", ceiling = 1.8, year = 1913 },
+    { idea = "lean_line", ceiling = 2.7, year = 1962 },
+]
 
 [[use]]
 name = "automatic_machine"
@@ -105,6 +155,11 @@ from = 0.0
 reach = 0.7
 pace = 0.04
 cap = 10.0
+rungs = [
+    { idea = "automatic_machine", ceiling = 1.0, year = 1952 },
+    { idea = "cnc", ceiling = 2.5, year = 1972 },
+    { idea = "flexible_cell", ceiling = 5.0, year = 1979 },
+]
 
 [[use]]
 name = "robot"
@@ -113,6 +168,11 @@ from = 0.0
 reach = 0.9
 pace = 0.05
 cap = 30.0
+rungs = [
+    { idea = "industrial_robot", ceiling = 1.0, year = 1961 },
+    { idea = "cheaper_robot", ceiling = 4.0, year = 1990 },
+    { idea = "cobot", ceiling = 8.0, year = 2008 },
+]
 
 [[use]]
 name = "lights_out_line"
@@ -121,6 +181,9 @@ from = 0.0
 reach = 1.0
 pace = 0.08
 cap = 1000.0
+rungs = [
+    { idea = "lights_out_line", ceiling = 1.0, year = 2002 },
+]
 
 [[use]]
 name = "lorry"
@@ -129,3 +192,29 @@ from = 0.0
 reach = 1.0
 pace = 0.09
 cap = 50.0
+rungs = [
+    { idea = "motor_vehicle", ceiling = 1.5, year = 1886 },
+    { idea = "pneumatic_tyre", ceiling = 2.5, year = 1917 },
+    { idea = "diesel_lorry", ceiling = 6.3, year = 1924 },
+    { idea = "articulated_lorry", ceiling = 8.3, year = 1964 },
+    { idea = "container", ceiling = 12.3, year = 1956 },
+    { idea = "routed_lorry", ceiling = 19.0, year = 1983 },
+]
+
+[[use]]
+name = "pit_haulage"
+class = "haul"
+from = 0.0
+reach = 0.33
+rungs = [
+    { idea = "pit_haulage", ceiling = 1.0, year = 1912 },
+]
+
+[[use]]
+name = "pit_minding"
+class = "tend"
+from = 0.0
+reach = 0.55
+rungs = [
+    { idea = "pit_minding", ceiling = 1.0, year = 1976 },
+]

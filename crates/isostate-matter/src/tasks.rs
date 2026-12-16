@@ -10,7 +10,7 @@
 //!   each class it does not read takes its fallback share of the hours other than presence, so those hours
 //!   are the read ones over one less the unread shares; presence is its share of the whole.
 //! - **written** (every keyed kind, and the schedule kinds whose hours are already hand data stated by need:
-//!   the land's year, animals kept, food, the household, the ways): the row's written labour is the total.
+//!   the land's year, animals kept, food, the household, the ways, tools and machinery): the row's written labour is the total.
 //!   Presence takes its share; the classes read keep their hours (scaled down together if they come to more
 //!   than is left); what remains goes to the unread classes by their fallback shares.
 //!

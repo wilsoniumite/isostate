@@ -39,7 +39,7 @@
 #              read at its fallback share of them; "written": the row's written hours are its hand total,
 #              split by what is read and the fallback (every keyed kind, and the kinds whose hours are
 #              already hand data stated by need: the land's year, animals kept, food, the household, the
-#              ways). Unset, a schedule kind reads and a keyed kind is written.
+#              ways, tools and machinery). Unset, a schedule kind reads and a keyed kind is written.
 #   tend_crew, tend_charge_kg, tend_hold_h
 #              minders of one vessel while it is kept running, the charge it holds and how long it holds it:
 #              a row's tend is crew x hold / charge for each kilogram of the row's larger side (rows are
@@ -242,11 +242,17 @@ methods = ["underground"]
 neighbour = "coalmine"
 flag = "schedule"
 note = "hewing and putting below ground; winding and pumping are the row's work input"
-presence = 0.0
+# From docs/designs/pit-machines.md, "The same groups as matter's boundary puts them": Britain's colliery
+# wage-earners by group in December 1949 (HC Deb 5 March 1951, c14W) and October 1924 (HC Deb 16 November
+# 1927, c1064W), read by matter's boundary (the pit below ground and the shaft; lifting and pumping are
+# energy, the ponies' work draught): haul 0.77, tend 0.14, clerk 0.01, judge 0.05, presence 0.03, the splits
+# inside the groups estimated as the page's table says. Presence is the deputies' statutory examinations and
+# the winders that carry men (Mines and Quarries Act 1954, s. 12 and s. 42). The fallback is the other four
+# over their sum, 0.97, to three places (0.7938, 0.1443, 0.0103, 0.0515), judge taken up to 0.052 so that
+# they sum to one.
+presence = 0.03
 reads = ["haul", "clerk"]
-# estimated, because: hewing and putting are haul; the onsetters and banksmen at the shaft and the door
-# boys mind (tend); the viewer and his overmen judge
-fallback = { haul = 0.8, tend = 0.1, clerk = 0.03, judge = 0.07 }
+fallback = { haul = 0.794, tend = 0.144, clerk = 0.010, judge = 0.052 }
 
 [[kind]]
 name = "wells and brines"
@@ -256,7 +262,11 @@ neighbour = "oil from coal"
 flag = "schedule"
 note = "oil, gas, sulphur and brine drawn up a bore: minding a pump more than breaking rock"
 presence = 0.0
-reads = ["haul", "clerk"]
+# the well's written hours are its minding (tend_site): the pumping and gauging the census of 1880 counts
+# (data/reach.toml's tend_oil_h_t, matter-fuels-1860); before, the kind read only haul and clerk, both
+# nought for a fluid, so the hand pass set a well's hours to nought
+reads = ["haul", "tend", "clerk"]
+tend_site = true
 # estimated, because: a well is minded more than worked: its pump and its lines are tend
 fallback = { haul = 0.2, tend = 0.67, clerk = 0.05, judge = 0.08 }
 
@@ -324,6 +334,18 @@ tend_charge_kg = 5000.0
 tend_hold_h = 10.0
 # estimated, because: as picking
 fallback = { haul = 0.4, tend = 0.55, clerk = 0.05, judge = 0.0 }
+
+[[kind]]
+name = "coal preparation"
+classes = ["coal preparation"]
+neighbour = "coalmine"
+flag = "keyed"
+note = "coal as it comes from the pit, screened and picked, and washed for the coke oven (under p.era.coalprep): its ways are its hand and machine variants"
+presence = 0.0
+reads = ["clerk"]
+# the rows' written hours are their crews' (data/coalprep.toml); estimated, because: picking and riddling are minding
+# the coal as it passes (tend), barrowing and loading haul, the screen-man's eye for stone judge
+fallback = { haul = 0.35, tend = 0.55, clerk = 0.05, judge = 0.05 }
 
 [[kind]]
 name = "magnets and flotation"
@@ -769,6 +791,8 @@ neighbour = "hand trades"
 flag = "schedule"
 note = "edges, implements, drill bits, a lathe's tools and dies, made and worn"
 presence = 0.0
+# The row gives the workshop hours, including forging or cutting. Apportion them among the tasks.
+total = "written"
 reads = ["haul", "clerk"]
 # estimated, because: the smith's forging and grinding are tend, striking haul, the temper judged
 fallback = { haul = 0.3, tend = 0.5, clerk = 0.02, judge = 0.18 }
@@ -798,7 +822,7 @@ fallback = { haul = 0.1, tend = 0.8, clerk = 0.03, judge = 0.07 }
 
 [[kind]]
 name = "household"
-classes = ["needs", "warmth", "light"]
+classes = ["needs", "warmth", "light", "hearth"]
 neighbour = "shops and trades"
 flag = "schedule"
 note = "a home's shelter, table and wares, its warmth and its light"
@@ -873,6 +897,8 @@ neighbour = "engine and machine works"
 flag = "schedule"
 note = "machinery as a template: mill gearing, a textile frame, a machine tool, a winding set and machinery in general, of castings, forgings and fitting"
 presence = 0.0
+# The parts and fitting carry their own hours in machines.toml. The chips are a separate input.
+total = "written"
 reads = ["haul", "clerk", "judge"]
 drawn = true
 # estimated, because: as the inventions (the same neighbour): castings and forgings fitted and erected are
@@ -890,3 +916,17 @@ reads = ["haul", "clerk", "judge"]
 drawn = true
 # estimated, because: as machinery, a machine being machinery built and erected to a bill
 fallback = { haul = 0.25, tend = 0.55, clerk = 0.05, judge = 0.15 }
+
+# ---------------------------------------------------------------- matter-farm-size's template (p.era.farms)
+
+[[kind]]
+name = "tillage"
+classes = ["tillage"]
+neighbour = "farm"
+flag = "keyed"
+note = "a hectare ploughed and harrowed on a holding of each size, by horses, by the farm's own steam set or by a contractor's (under p.era.farms): its makers are its hand and machine variants"
+presence = 0.0
+reads = ["clerk"]
+# estimated, because: copied from crops, whose ploughing this is: the field's work taken from the crop rows, so its
+# hours split as theirs do (ploughing haul, minding the team and the set tend, knowing the season judge)
+fallback = { haul = 0.5, tend = 0.38, clerk = 0.02, judge = 0.1 }

@@ -78,3 +78,38 @@ automatic_machine = 1952  # numerical control's first commercial uses: Carlsson,
 industrial_robot = 1961  # the Unimate unloads a die-casting press at General Motors' Trenton plant: The Henry Ford, artifact 183434 (read December 2026)
 lights_out_line = 2002  # FANUC's robot cells put to use, running unattended for up to 720 hours: FANUC, corporate history (read December 2026)
 models = 2022  # the chat model, public from 30 November 2022: Wikipedia, "ChatGPT" (read December 2026)
+# the rungs of the machines for tasks (docs/designs/ladders.md, rungs 2 and on), laid on the content only under
+# `tasks.rungs` (step 4's stage 3, docs/rules/tasks.md, "Rungs"); while it is off no idea of the content has
+# these names and the lines are read by nothing. Each year is the page's year of first use, with the source
+# the page gives for it
+unit_drive = 1891  # the largest machines had motors of their own from the early 1890s, a few works ran every machine so before 1900: Devine, "From shafts to wires", Journal of Economic History (1983), pp. 361-362 and fig. 3
+fork_lift = 1920  # Yale and Towne's lift truck with tilting forks: Hyster-Yale's history (the maker's own claim); Clark's Tructractor of 1917 and its fork truck of 1924: Clark's history (read December 2026)
+thyristor_drive = 1965  # in mill drives "around 1965 ... the era of the thyristor, for reduced power ratings (~100 kW), began": Techniques de l'Ingenieur, "Control and regulation of rolling mills", D5345, read in the search engine's text of its open page (14 December 2026); the thyristor itself from General Electric in 1957 (IEEE Milestone)
+tractor_tyres = 1932  # Allis-Chalmers put rubber tyres on new tractors from 1932, 95 per cent of new American tractors on rubber six years later: Olmstead and Rhode, "Reshaping the landscape", Journal of Economic History (2001), p. 669
+three_point_hitch = 1936  # the Ferguson-Brown Model A, the first tractor made with Ferguson's hydraulic three-point linkage, built 1936 to 1939: Wikipedia, "Ferguson-Brown Company" (read December 2026)
+four_wheel_drive = 1955  # Wagner of Portland, Oregon, sold articulated four-wheel-drive farm tractors from 1955: Tractordata (read December 2026); Steiger's first of the winter of 1957 to 1958: Wikipedia, "Steiger Tractor" (read December 2026)
+satellite_steering = 1999  # AutoFarm's RTK AutoSteer sold to farmers from 1999: NASA Spinoff (2006); John Deere's AutoTrac from 2002 (IEEE Spectrum)
+face_conveyor = 1905  # Sutcliffe's belt conveyor tried and installed at Glasshoughton Colliery, West Yorkshire: National Coal Mining Museum, "Sutcliffe" (read 14 December 2026); Blackett's patent of a chain in a trough was 1902
+power_loader = 1934  # the Meco-Moore cutter-loader, first used in Lancashire: Wikipedia, "Meco-Moore Cutter Loader" (read December 2026); the Anderton shearer at work from 1954 (National Coal Mining Museum)
+powered_supports = 1958  # Dowty's Roof-master powered supports at work, "recently introduced": Hansard, HC Deb 7 July 1958 (read 14 December 2026)
+pit_haulage = 1912  # a bound, not a first year: internal combustion engines already below ground in many gaseous mines in Belgium and elsewhere on the Continent, Hansard, HC Deb 5 December 1912, c2488 (read 15 December 2026); the first flameproof diesel certified for British mines in 1939 (Ruston and Hornsby's history pages): docs/designs/pit-machines.md
+pit_minding = 1976  # "at one colliery control of the conveyor system from the surface is in operation": Hansard, HC Deb 6 April 1976, c109W (read 15 December 2026); automatic winding of coal perhaps twenty years before, unchecked: docs/designs/pit-machines.md
+self_propelled_combine = 1938  # Massey-Harris's No. 20, the first self-propelled combine to sell well: The Henry Ford (read December 2026); held: Holt's self-propelled harvesters from 1911 needed a crew of six (Farm Collector)
+corn_head = 1954  # John Deere sold the first corn head for a combine: Living History Farm (read December 2026); Farm Collector gives 1955
+rotary_combine = 1975  # Sperry-New Holland's twin-rotor TR70: CNH (read December 2026); Wikipedia, "Combine harvester" (read December 2026)
+punched_cards = 1890  # Hollerith's machines used for the American census of 1890, and in trade at the Prudential from 1890-91: IBM, "The punched card tabulator" (read December 2026); Census Bureau (2016)
+electric_typewriter = 1925  # Remington and Royal sold electric typewriters from 1925: Engler, The Typewriter Industry (1969), ch. VI; IBM's Model 01 in 1935: Wikipedia, "IBM Electric" (read December 2026)
+desk_computer = 1979  # VisiCalc on the Apple II from October 1979, which firms bought the machine to run: Wikipedia, "VisiCalc" (read December 2026); Computer History Museum, "Software: putting PCs to work" (read December 2026)
+web = 1995  # the network's commercial limits ended and Amazon and eBay opened in 1995, after web sites for the public from 1993-94: Wikipedia, "History of the World Wide Web" (read December 2026)
+rented_computing = 2006  # Amazon's EC2 rented computing by the hour from 24 August 2006: AWS (read December 2026); held: time-sharing firms rented computing from 1964 (Computer History Museum)
+reasoning_models = 2024  # OpenAI's o1-preview, sold from 12 September 2024: Wikipedia, "OpenAI o1" (read December 2026)
+lean_line = 1962  # kanban ran whole at Toyota's Motomachi plant in 1962 by Ohno's account (Gemba Academy's summary, read December 2026); Toyota's own history says 1963, and pull was first tried between two shops in 1954 (Toyota, 75 Years of Toyota)
+cnc = 1972  # machine tools with a computer of their own: Okuma's OSP2000 in 1972, Siemens's SINUMERIK 580 and General Electric's MC 8500 in 1973: Monoist (2024); American Machinist (read December 2026)
+flexible_cell = 1979  # ASEA ran a flexible system with one manned and two unmanned shifts from 1979: Darrow (1986), appendix C, as docs/designs/ladders.md cites it
+cheaper_robot = 1990  # the year the measured series of robots' prices begins, not a dated first use (no source read names a generation that began in 1990): Graetz and Michaels, "Robots at work", Review of Economics and Statistics (2018), pp. 753-768
+cobot = 2008  # Universal Robots' first UR5, sold in December 2008 to Linatex in Denmark to tend machine tools with no cage: Universal Robots (read December 2026); IFR (read December 2026)
+pneumatic_tyre = 1917  # Goodyear's Wingfoot Express carried freight between Akron and Connecticut on pneumatic tyres from 9 April 1917: Tyre Press (2007); trans.info (read December 2026)
+diesel_lorry = 1924  # Benz's diesel lorry, tried on 10 September 1923 and first sold in 1924, to Bosch: Daimler Truck (read December 2026); Motor Sport (1974)
+articulated_lorry = 1964  # Britain's limit for a four-axle articulated lorry rose from 24 to 32 tons in 1964: Lyness (1992), as docs/designs/ladders.md cites it; held: light articulated lorries are older (Scammell's of 1920)
+container = 1956  # McLean's Ideal X sailed from Newark on 26 April 1956 with 58 containers: Rodrigue, The Geography of Transport Systems (read December 2026); Rybczynski (2006)
+routed_lorry = 1983  # Britain allowed 38 tonnes on five axles from 1983: Lyness (1992), as docs/designs/ladders.md cites it; 44 tonnes on six axles from 1 February 2001 (Hansard, written answer of that day)

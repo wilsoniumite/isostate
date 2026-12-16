@@ -1654,6 +1654,30 @@ new game and sets the old one aside. The file is left as it was.
 word of a globe, which is every save 0.2 made. A recorded run (`run.bin`) of
 any land still opens: a record carries its own land and makes none.
 
+**The planet's lowland (14 December 2026).** The game's planet has the
+lowland ("arcshore", `land.globe.arcshore`, `globeland::ARCSHORE`): the
+plates' arcs yield at 0.8 km and stand no higher than their neighbours, the
+arcs' rock is narrower, the deltas build fronts in the 500 m wear, the rivers
+fill their drowned valleys, and the ice-age sea falls in a sawtooth
+(docs/designs/globe.md, "The lowland made the game's"). It is on in
+`GlobeParams::game()` and so in `default_params()`, and off in `Default`, so
+that parameters written before it read back as the land they were played on.
+The same number makes another planet with it, kept under a file's name of
+its own. A save says which it stood on (`"lowland"`, layout 5); a save of an
+earlier layout stood on it only if it was begun under the experimental rules,
+which held it from 11 December, and every other is played again on the
+planet without it, to the bit (`Save::on_lowland`).
+
+**The margins' fold and the arcs behind the whole trench (15 December
+2026), off.** The land's model 3 (`land.globe.shorten`) lays on the lowland
+the plates' `shorten` (a riding continent folds behind its arc, on a bell
+108 ± 11 km behind the trench) and `arc_whole` (each trench's arc magma laid
+behind the whole trench, not on its own edge). Both were measured and stay
+off: the fold passes Earth's land over 1 and 2 km and takes the lowland out
+of its band, and the arcs' mend alone takes it just out and multiplies copper
+and gold by five (docs/designs/globe.md, "The fold's second try"). No game is
+on model 3.
+
 **Why the island maker is still in the tree, and what replaces it.** The
 tests of a rule's own mechanism stand on the frozen island
 (docs/rules/README.md, "Where a test is played"): tests in some two dozen of
@@ -1707,8 +1731,7 @@ means what it meant, and an area with no land above 1,500 m plays exactly
 as before (planet 7, from both starts, to 2050). `h_ref` is not raised:
 every such price and the island's lowland mark are in its units.
 
-What reads it: the ways' route (`ways::build_graph`: the slope term, and
-`railways.climb`'s grade), the locks' materials (`ways::materials`), a
+What reads it: the ways' route (`ways::build_graph`: the slope term), the locks' materials (`ways::materials`), a
 canal's feeding (`ways::fed`, `canals.water`'s "a neighbour that stands
 higher"), the carts' cost graph (`transport::build_graph_trains`) and the
 port's rail graph (`transport::rail_build_graph`), and since it was

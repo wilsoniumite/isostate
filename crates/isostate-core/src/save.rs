@@ -49,13 +49,24 @@ use crate::state::{Event, State};
 /// line was made on the port's island. Layout 4 (stage 5c2 of the globe,
 /// when the game's land became a piece of a globe) changes no line: a save
 /// in it stands on a piece of a globe unless it says otherwise (`"land":
-/// false`, or `"globe": false` among its island's settings).
+/// false`, or `"globe": false` among its island's settings). Layout 5 (14
+/// December 2026, when the planet's lowland became the game's) writes in
+/// every save on a piece of a globe whether its planet has the lowland
+/// (`Save::lowland`); a save of an earlier layout stood on it only if it was
+/// begun under the experimental rules, and is played again on the land it
+/// stood on (`Save::on_lowland`). A version before it refuses a save of
+/// layout 5, which it would play on the other land. Layout 6 (15 December
+/// 2026, when the margins' shortening was added to the land) writes the
+/// land's model in its place (`Save::land_model`, `GlobeParams::model`: 1
+/// the planet before the lowland, 2 the lowland, 3 the lowland with the
+/// shortening), so that the next change of the land is a number and not
+/// another line; a save of layout 5 reads its `lowland` as model 2 or 1.
 ///
 /// From 0.3.0 the game makes one land, and a save that stood on another is
 /// read (so that a list can say what it is) and not played: every file in
 /// layout 3 or earlier, which is every save of 0.2 and before, and a file in
 /// layout 4 that says its land is not a globe's (`Save::refused`).
-pub const FORMAT: u32 = 4;
+pub const FORMAT: u32 = 6;
 
 /// Why a save of another land is not played, as a clause after "it was" or a
 /// file's name: the game's one sentence for it, on the terminal and on the
@@ -297,6 +308,25 @@ pub fn params_to(rules: Rules, seed: u64, families: usize, to: i64) -> Result<Pa
     Ok(P)
 }
 
+/// The parameters a game is begun on (`Game::begin_on`), and the start's
+/// switches as it was begun with them: the rules to the year `to`, the start,
+/// its switches, the island's settings, and the land's model where `model`
+/// names one (`GlobeParams::set_model`). `Save::params` asks the same of a
+/// save without playing it.
+#[allow(clippy::too_many_arguments)]
+fn params_on(rules: Rules, seed: u64, families: usize, to: i64, landfall: bool, switches: Switches, island: &crate::island::Island, model: Option<u32>) -> Result<(Params, Switches), String> {
+    let mut P = params_to(rules, seed, families, to)?;
+    if landfall {
+        crate::landfall::landfall(&mut P);
+    }
+    let begun = switches.set(&mut P);
+    island.set(&mut P)?;
+    if let Some(m) = model {
+        P.land.globe.set_model(m)?;
+    }
+    Ok((P, begun))
+}
+
 /// A game being played: the simulation, and every order carried out so far.
 #[derive(Clone, Debug)]
 pub struct Game {
@@ -410,12 +440,16 @@ impl Game {
     /// landfall, settings that say another land).
     #[allow(clippy::too_many_arguments)]
     pub fn begin_with(rules: Rules, seed: u64, families: usize, started: u64, to: i64, landfall: bool, switches: Switches, island: &crate::island::Island) -> Result<Game, String> {
-        let mut P = params_to(rules, seed, families, to)?;
-        if landfall {
-            crate::landfall::landfall(&mut P);
-        }
-        let begun = switches.set(&mut P);
-        island.set(&mut P)?;
+        Game::begin_on(rules, seed, families, started, to, landfall, switches, island, None)
+    }
+
+    /// `begin_with`, on the land of the model `model` names
+    /// (`GlobeParams::model`), where it names one: how a save is played
+    /// again on the land it was begun on (`Save::model`). None is the
+    /// game's land as the rules have it, `begin_with` to the bit.
+    #[allow(clippy::too_many_arguments)]
+    fn begin_on(rules: Rules, seed: u64, families: usize, started: u64, to: i64, landfall: bool, switches: Switches, island: &crate::island::Island, model: Option<u32>) -> Result<Game, String> {
+        let (P, begun) = params_on(rules, seed, families, to, landfall, switches, island, model)?;
         Ok(Game { sim: sim::try_start(&P, rules.content())?, rules, orders: Vec::new(), started, month: 0, waiting: Vec::new(), outcomes: Vec::new(), begun })
     }
 
@@ -641,6 +675,8 @@ impl Game {
             ideas_by_sea: self.begun.ideas_by_sea,
             experimental: self.begun.experimental,
             island: self.island(),
+            lowland: None,
+            land_model: (self.sim.params.land.enabled && self.sim.params.land.globe.enabled).then_some(self.sim.params.land.globe.model()),
             to: (self.to() != content_last_year(self.rules)).then_some(self.to()),
             orders: self.orders.clone(),
             waiting: self.waiting.clone(),
@@ -713,6 +749,20 @@ pub struct Save {
     /// it always was.
     #[serde(default, skip_serializing_if = "crate::island::Island::plain")]
     pub island: crate::island::Island,
+    /// Whether the planet the game stood on has the lowland
+    /// (`GlobeParams::arcshore`; docs/designs/globe.md, "The lowland made the
+    /// game's"): `"lowland": true` in every save of a game on a piece of a
+    /// globe in layout 5. A save of an earlier layout says nothing of it,
+    /// and one of a later layout says the land's model in its place
+    /// (`model` says what it stood on).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lowland: Option<bool>,
+    /// The land's model the game stood on (`GlobeParams::model`): 1 the
+    /// planet before the lowland, 2 the lowland, 3 the lowland with the
+    /// margins' shortening. Written in every save of a game on a piece of a
+    /// globe since layout 6 (`"land_model": 3`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub land_model: Option<u32>,
     /// The last year the game is played to, when it is not the content's
     /// (`Game::under_to`; docs/rules/longrun.md, "A game past 1900"). Left
     /// out of the file otherwise, so a game to 1900 is written as it always
@@ -821,6 +871,56 @@ impl Save {
         Ok(())
     }
 
+    /// Whether the game stood on a planet with the lowland, and is played
+    /// again on one: as the save says (layout 5 on), else as it was begun.
+    /// Until 14 December 2026 the lowland was the experimental rules' alone
+    /// (`experimental::SET` held it from 11 December), so a save of an
+    /// earlier layout stood on it only if it was begun under them; every
+    /// other stood on the planet without it, which its orders' squares name.
+    pub fn on_lowland(&self) -> bool {
+        self.model() >= 2
+    }
+
+    /// The land's model the game stood on, and is played again on
+    /// (`GlobeParams::model`): as the save says (layout 6 on); else 2 where
+    /// it stood on the lowland (`lowland`, layout 5, or `experimental`
+    /// before it) and 1 where it did not.
+    pub fn model(&self) -> u32 {
+        self.land_model.unwrap_or_else(|| if self.lowland.unwrap_or(self.experimental) { 2 } else { 1 })
+    }
+
+    /// The start's switches as the game was begun with them.
+    pub fn switches(&self) -> Switches {
+        Switches { settlers: self.settlers, ideas_by_sea: self.ideas_by_sea, experimental: self.experimental }
+    }
+
+    /// The parameters the game is played again under (`load`), without
+    /// playing a year: what a list of saved games asks to know whether the
+    /// planet it stands on is kept yet (`globeland::cached` of the seed and
+    /// `land.globe`), and the start page to make that planet before the game
+    /// is gone on with.
+    pub fn params(&self) -> Result<Params, String> {
+        Ok(params_on(self.played_under(), self.seed, self.families, self.last_year_of_game(), self.landfall, self.switches(), &self.island, Some(self.model()))?.0)
+    }
+
+    /// Whether the game stood on a planet that this version makes anew, with
+    /// other ground, other towns and other names: one saved by a version
+    /// before the planets' present format (`globeland::made_anew`). A save of
+    /// 0.4 is one: from 0.5.0 every planet is new ground.
+    pub fn planet_anew(&self) -> bool {
+        self.refused().is_none() && crate::globeland::made_anew(&self.version)
+    }
+
+    /// Whether a new game begun on the same planet number, with the game's
+    /// land as it is now, stands on the land this one is played again on: not
+    /// where the planet is made anew (`planet_anew`), nor where the save
+    /// stood on another land's model than a new game's (`model`: without the
+    /// lowland that a new game has, say). What the card of a game gone on with says of a new game
+    /// that takes its place rests on this.
+    pub fn same_land_anew(&self) -> bool {
+        !self.planet_anew() && params(self.played_under(), self.seed, self.families).land.globe.model() == self.model()
+    }
+
     /// The last year the game is played to: its own (`to`), or the content's.
     pub fn last_year_of_game(&self) -> i64 {
         self.to.unwrap_or_else(|| content_last_year(self.played_under()))
@@ -873,9 +973,8 @@ pub fn load(save: &Save, each_year: impl FnMut(&Sim)) -> Result<Loaded, String> 
     // played to the year it was begun to (a save that does not say is a game to 1900)
     let to = save.last_year_of_game();
     // and from the start it says, with the start's switches as it began
-    let switches = Switches { settlers: save.settlers, ideas_by_sea: save.ideas_by_sea, experimental: save.experimental };
-    // and on the piece of a globe its settings made (island.rs)
-    let game = Game::begin_with(save.played_under(), save.seed, save.families, save.started, to, save.landfall, switches, &save.island)?;
+    // and on the piece of a globe its settings made (island.rs), on the land's model it stood on
+    let game = Game::begin_on(save.played_under(), save.seed, save.families, save.started, to, save.landfall, save.switches(), &save.island, Some(save.model()))?;
     replay(save, game, each_year)
 }
 

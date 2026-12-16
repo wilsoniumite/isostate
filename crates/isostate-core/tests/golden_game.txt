@@ -446,10 +446,43 @@
 # Taken: Taken again on night/g-batch-clock-next with main at 22e4a46a merged
 # in: the railway's course on in the game meets roles part 2's sector field in
 # the record's header; husbandry bought and history's book are asleep
-1750-1900 economy  0x8818188b23af36a3
-1750-1900 books    0x0326926b0af05c44
-1750-1900 news     0x5bdd8d3378b205f5
-1901-2050 economy  0xc102bd67ad0a4b4f
-1901-2050 books    0xb992880ad9199be9
-1901-2050 news     0x275474fd99c9759e
-1901-2050 run.bin  0x809c558667a68bc0
+# Taken: on the branch of globe-libm (14 December 2026): the planet's maths
+# (sines, exponentials, powers) and the maths of the land built from it are
+# the pure-Rust libm's and no longer the system's, so that a planet and its
+# land are the same to the byte on Windows, Linux and the Mac;
+# globeland::FORMAT 2. Planet 7 is another in its details (its continents the
+# same, its heights, rivers and first towns not), so the whole run moves
+# Taken: land.globe.arcshore on in the game: the planet's lowland as measured
+# on 11 December (the arcs at Earth's yield, the 500 m wear's front, rivers
+# filling their drowned valleys, the ice-age sea's sawtooth), so every planet
+# and its played area are new and every hash moves
+# Taken: core-libm: every sine, exponential, logarithm and power in the core
+# is the pure-Rust libm's (isostate_globe::m), as the planet's already was, so
+# that the whole game is the same on Windows, Linux and the Mac; every result
+# moved in its last bits and the years carried that on. No rule changed.
+# Taken: after merging main (the pure-Rust libm in the core): tasks::above_top
+# gives what is held above a town's top to the dearest use holding a part
+# there, not one listed with a part of no width; tasks::land_life counts only
+# found uses. Both act only after 1900.
+# Taken: core-speed, after merging main: the core's maths made quicker where
+# it is spent, each rule's meaning kept: the top of a part of a task schedule
+# in closed form where sixty halvings sought it, and the land units' powers of
+# work and yield (and the far cost's, the mines' and the land's bids) taken as
+# exp(y ln x), which differs from libm's pow in the last few bits; every
+# history moves in its last bits from the first month and the years carry that
+# on. No rule changed.
+# Taken: the record's header carries the goods key; no number of the game
+# moves
+# Taken: ways.rail_round_water on in the game, with the steeper grade a link
+# needs across a lake (night/g-rail-water-on, merged with main): the railway
+# no longer coils in a box with a lake and every link a grade can lay is
+# found; nothing in the economy reads the course, so only the rail log
+# (run.bin) moves
+# Taken: the railway's least radius on in the game (ways.rail_radius): nothing in the economy reads the course, so only the rail log (run.bin) moves
+1750-1900 economy  0x790942e20910c146
+1750-1900 books    0x62721ce2a7a1850c
+1750-1900 news     0x697bde7265d1fd25
+1901-2050 economy  0x3115329a1d4c83a2
+1901-2050 books    0x8014ad532ec86da9
+1901-2050 news     0xb76460f4f2262e9f
+1901-2050 run.bin  0x5991d0c7693b37a2

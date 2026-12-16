@@ -49,6 +49,7 @@ use isostate_core::canals::{CanalState, CanalYear, Link};
 use isostate_core::chronicle::{ChronicleState, Why};
 use isostate_core::engel::EngelState;
 use isostate_core::landcells::Landform;
+use isostate_core::firms::SameCounts;
 use isostate_core::mat::Mat;
 use isostate_core::mines::Working;
 use isostate_core::observer::{ObserverState, Series, SeriesMeta};
@@ -290,6 +291,7 @@ macro_rules! bin_struct {
 }
 
 bin_struct!(Mat { rows, cols, data });
+bin_struct!(SameCounts { w, rows });
 bin_struct!(Reason { kind, year, town, cell, K, roi, margin, pout, inputs, heat, labor, rent, displaced, agglo, dist, n_cand });
 bin_struct!(Project { a, b, spur, target, town, cells, new, need, order, cash, start, roi, cost, length_km, way, months, serves, paid_in, subs, wages, navvy_pay });
 bin_struct!(RailOpened { year, a, b, km });
@@ -498,12 +500,18 @@ macro_rules! state_parts {
                 tasks: Default::default(),
                 // crossings (docs/rules/crossings.md): carried across as the roads are
                 xs: Default::default(),
+                // ports (docs/rules/ports.md): carried across as the roads are
+                ports: Default::default(),
                 // the land uses' numbers (land::Uses): made from the content, carried across as the roads are
                 uses: Default::default(),
                 // ground (docs/rules/ground.md): carried across as the roads are
                 ground: Default::default(),
                 // linked (docs/rules/measures.md): carried across as the roads are
                 linked: Default::default(),
+                // joint (docs/rules/joint.md): carried across as the roads are
+                joint: Default::default(),
+                // trade (docs/rules/trade.md; empty while trade.routes is off): carried across as the roads are
+                trade_routes: Default::default(),
                 // city (docs/rules/city.md): carried across as the roads are
                 city: Default::default(),
                 // ages (docs/rules/ages.md): carried across as the roads are
@@ -658,9 +666,11 @@ fn get_sim(bytes: &[u8], rules: Rules, seed: u64, families: usize, carry: &State
     st.owners = carry.owners.clone();
     st.tasks = carry.tasks.clone();
     st.xs = carry.xs.clone();
+    st.ports = carry.ports.clone();
     st.uses = carry.uses.clone();
     st.ground = carry.ground.clone();
     st.linked = carry.linked.clone();
+    st.joint = carry.joint.clone();
     st.ages = carry.ages.clone();
     st.purse = carry.purse.clone();
     st.tf = carry.tf.clone();

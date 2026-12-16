@@ -314,6 +314,11 @@ pub struct LiveYear {
     /// was built (none where it is forded or ferried). Empty unless the rule
     /// acts, which it does on the new land only.
     pub crossings: Vec<crate::crossings::LinkOut>,
+    /// ports (docs/rules/ports.md): every berth that stands, with the year it
+    /// was built (none for one that stood in the first recorded year). Empty,
+    /// and not written, unless the rule is on.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub ports: Vec<crate::ports::PortOut>,
     /// accounts: the island's income account for the year (None unless the books
     /// are kept). One town's or one works' books are asked for when wanted, with
     /// `accounts::town_books` and `accounts::works_books`.
@@ -625,6 +630,7 @@ pub fn live_year(cursor: &mut LiveCursor, st: &State, C: &Content, P: &Params, e
         workings: crate::mines::workings(st),
         canals: if P.canals.enabled { crate::canals::links_out(st) } else { Vec::new() },
         crossings: if crate::crossings::active(st, P) { crate::crossings::links_out(st) } else { Vec::new() },
+        ports: if crate::ports::active(P) { crate::ports::ports_out(st) } else { Vec::new() },
         accounts: crate::accounts::island_year(st).filter(|y| y.year == year),
         year_series: crate::accounts::year_series(st, year).into_iter().chain(crate::gauges::year_series(st, year)).chain(crate::pay::year_series(st, C, year)).chain(crate::ages::year_series(st, C, year)).collect(),
         gauges: crate::gauges::gauge_year(st).filter(|y| y.year == year),

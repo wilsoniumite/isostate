@@ -32,6 +32,7 @@
 //! harvest, and the town whose wage moved the island's most.
 #![allow(non_snake_case)]
 
+use isostate_globe::m;
 use std::collections::HashMap;
 
 use isostate_core::accounts::{GOODS_FIELDS, KG, KL, KM, KT, LAND_FIELDS, METHOD_FIELDS, TOWN_FIELDS};
@@ -111,7 +112,7 @@ fn gather(P: &Params, C: Content) -> Run {
     while s.year <= s.end_year {
         sim::run_year(&mut s).expect("money is conserved every month");
         learned.push(firms::learning(&s.content, &s.params, &s.st.method_Q));
-        quality.push(machines::quality(&s.st, &s.content, &s.params));
+        quality.push(machines::island_quality(&s.st, &s.content, &s.params));
     }
     let r = sim::finish(s);
     let (st, C) = (&r.state, &r.content);
@@ -653,7 +654,7 @@ fn worst(runs: &[Run], C: &Content) {
     for r in runs {
         let from = (1760 - r.y0).max(1) as usize;
         let p = |g: usize, k: usize| r.ann[&format!("price_{}", C.good_name[g])][k];
-        let d = |s: &[f64]| -> Vec<f64> { (from..r.n).map(|k| (s[k] / s[k - 1]).ln()).collect() };
+        let d = |s: &[f64]| -> Vec<f64> { (from..r.n).map(|k| m::ln(s[k] / s[k - 1])).collect() };
         let sd = |v: &[f64]| { let m = mean(v); mean(&v.iter().map(|x| (x - m) * (x - m)).collect::<Vec<_>>()).sqrt() };
         sd_rw += sd(&d(&r.ann["real_wage"])) / runs.len() as f64;
         sd_w += sd(&d(&r.ann["wage"])) / runs.len() as f64;

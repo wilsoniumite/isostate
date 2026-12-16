@@ -38,6 +38,7 @@
 //! that holds the record would hold, and what it would cost.
 #![allow(non_snake_case)]
 
+use isostate_globe::m;
 use std::hint::black_box;
 use std::time::Instant;
 
@@ -208,11 +209,11 @@ fn ranked(D: &[f64; 12]) -> [usize; 12] {
 /// A positive number on a log scale in two bytes: 0 for none, else 1 to 65535
 /// for 10^lo to 10^(lo + span).
 fn log16(x: f64, lo: f64, span: f64) -> u16 {
-    if x > 0.0 && x.is_finite() { (((x.log10() - lo) / span).clamp(0.0, 1.0) * 65534.0).round() as u16 + 1 } else { 0 }
+    if x > 0.0 && x.is_finite() { (((m::log10(x) - lo) / span).clamp(0.0, 1.0) * 65534.0).round() as u16 + 1 } else { 0 }
 }
 
 fn unlog16(v: u16, lo: f64, span: f64) -> f32 {
-    if v == 0 { 0.0 } else { 10f64.powf(lo + (v - 1) as f64 / 65534.0 * span) as f32 }
+    if v == 0 { 0.0 } else { m::powf(10f64, lo + (v - 1) as f64 / 65534.0 * span) as f32 }
 }
 
 fn u16s(v: impl Iterator<Item = u16>) -> Vec<u8> {
@@ -562,7 +563,7 @@ fn one(seed: u64, end_year: Option<i64>, keep: bool) -> Run {
             keep,
             || {
                 let mut b: Vec<u8> = st.machine_stock.data.iter().map(|&v| if v < 0.0 { 255 } else { (v.clamp(0.0, 1.0) * 254.0).round() as u8 }).collect();
-                b.extend_from_slice(&(machines::quality(st, &C, P) as f32).to_le_bytes());
+                b.extend_from_slice(&(machines::island_quality(st, &C, P) as f32).to_le_bytes());
                 b
             },
             |b| b.iter().filter(|&&v| v < 255).map(|&v| v as f64 / 254.0).sum(),

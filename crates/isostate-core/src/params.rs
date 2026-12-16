@@ -479,6 +479,22 @@ pub struct Params {
     /// stage 5c, off on the tests' island; see docs/rules/rail-course.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub ways: crate::rail_course::WaysParams,
+    /// Ports as built: every shore cell a berth, and quays, docks and
+    /// terminals built where a town's trade pays for them (off by default,
+    /// and in the experimental rules; see docs/rules/ports.md).
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub ports: crate::ports::PortParams,
+    /// Goods made together: a card may make several goods, a co-product's
+    /// price may fall to nought, and what the merchants refuse of it is thrown
+    /// away where it was made (off by default, and in the game; see
+    /// docs/rules/joint.md).
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub joint: crate::joint::JointParams,
+    /// Merchants who keep a route that pays and grow it until the gap between
+    /// two towns' prices is down to the carriage (off by default, and in the
+    /// game; see docs/rules/trade.md).
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub trade: crate::trade::TradeParams,
 }
 
 /// The plain numbers fixed when the island is made: those that size the run
@@ -622,6 +638,9 @@ pub const RULES: &[RuleSaid] = &[
     said::<crate::carriage::CarriageParams>("carriage"),
     said::<crate::firms::FirmsParams>("firms"),
     said::<crate::rail_course::WaysParams>("ways"),
+    said::<crate::ports::PortParams>("ports"),
+    said::<crate::joint::JointParams>("joint"),
+    said::<crate::trade::TradeParams>("trade"),
 ];
 
 /// The rule listed under `name`, a field of `Params`.
@@ -949,6 +968,12 @@ pub fn default_params() -> Params {
         carriage: crate::carriage::CarriageParams::default(),
         firms: crate::firms::FirmsParams::default(),
         ways: crate::rail_course::WaysParams::game(),
+        // ports (docs/rules/ports.md): off, and in the experimental rules
+        ports: crate::ports::PortParams::default(),
+        // joint (docs/rules/joint.md): off, and its game() is off
+        joint: crate::joint::JointParams::game(),
+        // trade (docs/rules/trade.md): off, and its game() is off
+        trade: crate::trade::TradeParams::game(),
     }
 }
 
@@ -1073,15 +1098,32 @@ pub const RETIRED: &[(&str, &str)] = &[
 /// read. Unlike a [`RETIRED`] setting, none of these can be put back as a
 /// number of its own. `decay` was the port's table of each good's monthly loss
 /// of stock, which since 10 December 2026 each good's card in the content
-/// carries with the same numbers (`decay`); `cluster_K_mult` was read by nothing.
-pub const FORGOTTEN: &[&str] = &["decay", "cluster_K_mult"];
+/// carries with the same numbers (`decay`); `cluster_K_mult` was read by nothing;
+/// `railways.climb` was the promoters' route winding at the ruling grade and
+/// refusing a link past the bank, never switched on, deleted on 14 December
+/// 2026 when the route came to read the course's card (`ways.rail_route`). A
+/// name with a dot is a setting inside a rule's table.
+pub const FORGOTTEN: &[&str] = &["decay", "cluster_K_mult", "railways.climb"];
 
 /// `doc` (a document of settings, JSON or TOML read as JSON) without the
 /// [`FORGOTTEN`] settings.
 fn forget(doc: &mut serde_json::Value) {
-    if let Some(top) = doc.as_object_mut() {
-        for key in FORGOTTEN {
-            top.remove(*key);
+    for key in FORGOTTEN {
+        let (path, last) = key.rsplit_once('.').map_or(("", *key), |(p, l)| (p, l));
+        let table = path.split('.').filter(|p| !p.is_empty()).try_fold(&mut *doc, |at, part| at.get_mut(part));
+        if let Some(t) = table.and_then(|t| t.as_object_mut()) {
+            t.remove(last);
+        }
+    }
+}
+
+/// `forget` for a TOML document.
+fn forget_toml(doc: &mut toml::Value) {
+    for key in FORGOTTEN {
+        let (path, last) = key.rsplit_once('.').map_or(("", *key), |(p, l)| (p, l));
+        let table = path.split('.').filter(|p| !p.is_empty()).try_fold(&mut *doc, |at, part| at.get_mut(part));
+        if let Some(t) = table.and_then(|t| t.as_table_mut()) {
+            t.remove(last);
         }
     }
 }
@@ -1113,11 +1155,7 @@ impl Params {
         if let Some(why) = serde_json::to_value(&doc).ok().as_ref().and_then(retired) {
             return Err(format!("params: {why}"));
         }
-        if let Some(top) = doc.as_table_mut() {
-            for key in FORGOTTEN {
-                top.remove(*key);
-            }
-        }
+        forget_toml(&mut doc);
         doc.try_into::<Params>().map_err(|e| format!("params: {e}")).and_then(Params::checked)
     }
 
@@ -1142,6 +1180,7 @@ impl Params {
     pub fn check(&self) -> Result<(), String> {
         crate::prices::check(self).map_err(|e| format!("params: {e}"))?;
         crate::machines::check(self).map_err(|e| format!("params: {e}"))?;
+        crate::tasks::check(self).map_err(|e| format!("params: {e}"))?;
         crate::globeland::check(self).map_err(|e| format!("params: {e}"))
     }
 

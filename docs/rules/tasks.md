@@ -1170,6 +1170,328 @@ frozen one, which on the long run's own measure (a point of investment
 takes about a point off work's measured share) is about the size of the
 fall; so it was investment, and the island going on, not the margin.
 
+## Rungs
+
+Step 4, stage 3 of the order toward a stable core (docs/BACKLOG.md,
+"Knowledge and the clock"): a machine for tasks gets better in a town only
+as that town comes to know its generations. The switch is `tasks.rungs`,
+fixed at the start of a run, **off** under the game's rules: born asleep, so
+that the game's golden hashes do not move. Built on 14 December 2026.
+
+**Off (the game today).** Each use's quality grows by its `pace` a year from
+the year the island found it, up to its `cap`, and the same number holds in
+every town (`TasksState::quality`; `tasks.freeze_from` holds it still for
+sweeps). Thirteen yearly gains from 0.02 to 0.09 are a clock with no cause.
+
+**On.** Each `[[use]]` of `data/tasks.toml` carries its ladder (`rungs`), the
+generations read from history in [docs/designs/ladders.md](../designs/ladders.md)
+before any code: each rung an idea of the content, the ceiling a unit reaches
+once that generation is known in full, and the work it was read from. At each
+year's end the use's quality in each town is the ladder's sum on the town's
+row of know (`ladder::ceiling`, the form and the sum stage 4 built for the
+land's machines):
+
+```
+quality(t, u) = 1 + Σ over u's rungs r: (ceiling_r − ceiling_(r−1)) × know(t, r),   ceiling_0 = 1
+```
+
+- **By town.** The quality is kept by town and use
+  (`TasksState::town_quality`). Every reader asks `tasks::quality_in`: a
+  unit's cost in the town (`qeff`, which takes the town now), the machines a
+  works, a land sector or the carters hold, the facts' reading of a share at
+  a quality of one, the record and the town's card.
+- **A use is still priced in every town once the island has found it**, as
+  off. It is its first rung, whose idea is the use's own, so in a town that
+  does not yet know that idea its quality is near 1.
+- **No `pace`, no `cap`, no `freeze_from`.** Neither number is read under the
+  switch, and the island's one quality stays at 1 from the find. Each cap's
+  place is taken by the ladder's last rung. `freeze_from` is refused with the
+  switch, and so is the switch without `tasks.enabled` or `tree.causes`.
+- **The rungs are ideas.** Each use's later rungs, 29 in all (and the pit's two
+  machines' first ideas: "The pit's machines", below), are ideas of
+  `data/content.toml` laid only under the switch (`rungs = true`, a third key
+  beside `causes = true`, so that `tree.causes` alone lays what stage 1 laid),
+  each with history's year in `data/abroad_history.toml` and its parents
+  (`needs`): the ideas or rungs the page says it was built from. Where the page
+  names none (the thyristor, the face conveyor, the pneumatic tyre, the diesel,
+  the container ship have no idea of their own in the content) the rung's
+  parent is its own machine's idea; nothing else is invented. They are named
+  in [causes.md](causes.md), "The rungs' ideas".
+- **How a rung is found.** By sea, in history's year, as every idea comes
+  (`abroad.ideas`). On the island alone, by the one chance (`tech::chance`)
+  once every parent is known on the island: a rung has no goods to wait on
+  until stage 2 gives the thresholds, so it is drawn at a progress of 1, 0.18
+  a year, a mean wait of 5.6 years, in the town that knows its parents best.
+  An idea with goods and parents waits on both. Only ideas with `needs` are
+  touched, and only the rungs have them. A rung is sought only while its
+  machine's switch is on, so the tending machines' rungs, like their first
+  ideas, are never found while `tasks.tending` is off.
+- **A rung whose idea the content lacks is left out** of its ladder (a world
+  that leaves the tyre out has a lorry of five rungs, the later steps as
+  written), and an idea whose parent the content lacks is left out with it.
+- **The record** (`record::use_known`): a town's rungs known are those whose
+  idea it knows past 0.02 (`abroad::USE`, the know at which an idea counts as
+  found and a works may first take a method), and its quality is the town's
+  own. Nothing is added to `run.bin`.
+- **The readers.** A town's card says, of each use found, the rungs the town
+  knows, its quality there, and the next rung with its ceiling and the town's
+  know of it. The ideas plate's data carries each use's ladder rung by rung
+  (`island_ideas::LadderRung`: idea, ceiling, source, history's year, the
+  year found, the towns that know it). A pin on a use pins its first rung's
+  idea, and a rung is pinned as any idea is.
+- **Drawn for a player** (15 December 2026): the ideas plate draws each
+  machine's ladder on its row as a stair, and a town's card a line for each
+  machine with a cell for each rung, the rungs known, the quality in the town
+  and the next ceiling (crates/isostate-viewer/README.md, "A machine's
+  ladder"; the card's data is `inspect::UseRungs`). Since that day the switch
+  is in the experimental rules (docs/designs/experimental.md).
+- **`examples/tasks.rs`** reads, under the switch, the towns' mean quality
+  and rungs known of the works' machine from the record, weighted by their
+  people, in place of the pace.
+
+What it gives up: learning by use within a generation (Wright's curve), for
+which nothing in the world can be read in the game's units. What the move
+will delete: the thirteen `pace`s, the caps, `freeze_from`, the island's one
+quality and `abroad::use_comes`' last reader. Matter's copy of this rule
+(`crates/isostate-matter`, `tasks_rule.rs`) reads `pace` and `cap`, and under
+its own `p.era.rungs` each use's ladder instead.
+
+```bash
+isostate-core sweep --seeds gate --rules game --families 6 --start settled,landfall --end-year 2050 --standing --set tree.causes=true --set abroad.ideas=true --set machines.rungs=true --set tasks.rungs=false,true --out DIR
+```
+
+### Measured (14 December 2026)
+
+The gate's eight areas, both starts, to 2050, with `tree.causes`, ideas by
+sea and the land's rungs on in both arms, as the move will have them; 32 runs
+of the sweep above and 48 single runs read town by town; none failed.
+
+The median town's quality, on the settled island (landfall within a tenth
+but where it says), today's pace against the rungs, beside the offline
+picture drawn before any switch ([ladders.md](../designs/ladders.md), "The
+quality path"):
+
+| use | 1925 | 1950 | 1975 | 2000 | 2050 |
+|---|---|---|---|---|---|
+| electric drive | 2.4 / 1.3 | 5.1 / 3.0 | 8.0 / 3.1 | 8.0 / 3.2 | 8.0 / 3.2 |
+| tractor | 2.9 / 1.3 | 6.0 / 2.0 | 6.0 / 4.5 | 6.0 / 4.5 | 6.0 / 4.6 |
+| cutter | 2.4 / 1.2 | 4.9 / 1.4 | 6.0 / 2.4 | 6.0 / 2.4 | 6.0 / 2.4 |
+| combine | 6.0 / 1.2 | 6.0 / 1.6 (1.7) | 6.0 / 4.1 | 6.0 / 5.0 | 6.0 / 5.0 |
+| office machines | 2.0 / 1.5 | 2.0 / 1.7 | 2.0 / 1.7 | 2.0 / 1.7 | 2.0 / 1.7 |
+| office computing | - | - | 2.4 / 6.0 | 8.2 / 20 | 93 / 70 |
+| models | - | - | - | - | 7.4 / 30 |
+| lorry | 13 / 1.6 | 50 / 6.3 | 50 / 10.5 | 50 / 18.9 | 50 / 19 |
+
+The paths are the offline picture's shape, a few years ahead of it, since
+each rung now comes by sea in its own year rather than at its use's lag. The
+cliffs are the page's: the fork-lift's step (the median town's drive from 1.2
+to 3.0 between about 1928 and 1935), the lorry's tyre and diesel five years
+apart (1.5 to 6.3 within the 1930s), office computing's first rung (1 to 6 in
+the 1960s) and the models' (to 30 between about 2030 and 2042). Each missing
+rung the page names waits to be read; nothing was tuned.
+
+Each rung reaches the island a few years after history's year (the median
+area finds the lorry's tyre in 1922, the articulated lorry in 1970, routing
+in 1984) and the median town about ten years after that. Routing never comes
+before networked computing on the island (1983 to 1992 against 1980 to
+1990); in one town of one area on each start it was known a year or two before the desk
+computer, brought by sea. The island alone (`abroad.ideas` off) finds each
+rung about five years after its parents, which on several ladders is decades
+before history (the thyristor drive in 1925, the web in 1980): it has no
+readiness for rungs until stage 2, so these years are reported, not judged.
+
+The island: the chained real wage over 1750 in 2050 is 15.9 off and 16.9 on
+(landfall 8.5 and 8.6), in 1950 11.8 and 12.0 (landfall 6.7 and 6.1). Hauling
+keeps more hands (0.14 to 0.18 of all hands in 2050) and judging fewer (0.17
+to 0.13): the hauling machines' ladders end far below their caps, the models'
+far above. The pits hold 0.12 and 0.14 of hands in 2050 (landfall 0.14 and
+0.15). The standing check is 12 of 12 inside on both starts; the written
+check meets 15 of 29 settled both ways and 13 then 12 of 25 at landfall, and
+the colony's check 12 then 11 of 24, the one row each being a year of hunger
+after 1900 in one area of eight. Processor time on over off: 1.02 settled,
+0.87 landfall.
+
+### The pit's machines
+
+Read from sources in [pit-machines.md](../designs/pit-machines.md) and laid
+under `tasks.rungs` alone, so with it off nothing moves (the gate's sweep at
+1900 and the eight islands to 2050: every fact equal):
+
+- **The face's ladder read again** on the face's own output a man-shift:
+  the cutter's rungs are 1.0, 1.08, 1.52 and 2.88, where they were 1.0, 1.2,
+  1.4 and 2.4.
+- **The colliery's own line**, haul 0.72, tend 0.19, clerk 0.03, judge 0.04,
+  presence 0.02: a `[[sector]]` line marked `rungs = true`, read under the
+  switch alone and then in place of the shared line for the collieries.
+- **Two uses at the collieries**, each waiting on a rung idea of its name:
+  `pit_haulage` (haul, reach 0.33; locomotives and belts below ground, 1912
+  abroad) and `pit_minding` (tend, reach 0.55; the pit run from one room,
+  1976, needing the haulage). Neither has `pace` or `cap`: these are now
+  optional, and a use laid with the switch off that lacks either is refused.
+  The minding sits outside `tasks.tending`.
+- **Sized against the cutter**, never absolutely: the plant is the cutter's
+  in proportion to the machine's mass (15 tonnes for the locomotive, 2 for
+  the minding's controls, against the cutter's 1,067 kg), the run the
+  machine's work in the game's goods, the minders its crew, the scale the
+  hands it holds over the cutter's 18. Each use's arithmetic is its comment
+  in `data/tasks.toml`; `tests/pit_rungs.rs` holds it.
+
+Measured on the gate's eight areas, both starts, to 2050, with `tree.causes`,
+ideas by sea and the land's rungs on in every arm: main with the switch off
+(a) and on (b), this build's face and colliery line without the two uses (c),
+and this build whole (d); 32 runs of the sweep above and 48 single runs read
+town by town, none failed.
+
+- **Neither new use holds anything**, in any town, area, start or year. Found
+  in 1913 to 1920 and 1977 to 1984, each is dearer than the hands it would
+  hold: in area 7 in 1914 a unit of haulage costs 63 months' wages, 49 of them
+  its oil, against the ten hands a unit holds; the minding in 1979 costs 7.3.
+  Sized absolutely (the locomotive's mass at units.md's units, its work in
+  oil at a third of its heat, one man), neither would hold anything either.
+- **The face read again** takes more of the collieries' haul: the cutter's
+  part in the median town is 0.43 in 2050 against 0.39 (both starts), after
+  a slower start (settled, 0.17 in 1930 against 0.19).
+- **The colliery's line** puts fewer hands at the pits: the collieries' share
+  of all hands in 2050 is 0.084 (d) against 0.097 (b) settled, 0.102 against
+  0.117 landfall; taken apart, coal a head is the same (0.69 and 0.68) and the
+  hands a unit fewer (0.074 against 0.088). The diggings' share in 2050 is
+  0.137 against 0.147 settled, 0.165 against 0.176 landfall.
+- **Coal a colliery hand falls** to about half its value in the cutter's
+  decade by 2000 in every arm, main's with the switch off among them, where
+  Britain's output a man-shift rose 2.36 times from June 1914 to 1983-84: the
+  pit's machines do not turn it, and the cause lies outside them. (Traced the
+  same day, docs/designs/pit-machines.md, "Coal a colliery hand, traced": every
+  arm had the land's rungs on, which stop the land machines' lift after 1900;
+  on main with nothing set it does not halve.)
+- **A slump with the switch on**, in four runs of sixteen about 1970 (the
+  chained real wage of settled area 22 from 13.4 in 1960 to 2.4 in 1970 and
+  13.5 in 1980; landfall area 23 to 0.0 in 1980): machinery's price rises
+  tenfold in four years and coal raised halves. It is the longer life, not a
+  machine bought: a land sector's plant wears at the longest life of the uses
+  that reach it, the two new uses' 20 years against the cutter's 15, from the
+  first year whether or not they are found; with their life set to 15, or
+  without them, area 22 runs smooth. What to mend is a question for
+  `tasks::land_life`, open. (Mended the same day, docs/designs/pit-machines.md,
+  "The slump about 1970": with the life at 15 three runs still slumped. The
+  cause was the part a sector holds above its town's falling top, which went
+  to the dearest use, the haulage, though it held nothing there; it now goes
+  to the dearest use holding a part, and none of the sixteen runs slumps.)
+- The standing check is 12 of 12 inside on both starts; the written check
+  meets 13 of 29 settled and 12 of 25 at landfall in (a), (b) and (d), 14 of
+  29 in (c); the colony's check 10 of 24 in every arm, and 15 of 24 on the
+  eight islands with nothing set, main and this build alike. Processor time
+  over (b): 1.03 settled and 1.15 landfall, over the bound of 1.1: landfall
+  area 21 runs 1.5 times as long (259 seconds against 174, and 243 against
+  175 run again alone), the other seven 1.08.
+
+## Whole tasks
+
+A machine that takes the hauling takes with it some of the tending and judging
+that only served the hauling: when the face's coal rode out on a belt, the
+putters' minding and the deputies' watch over a face of hand-getters went too.
+The tasks rule as it stands cannot see that, since each class keeps its share
+of an hour whatever the other classes' machines hold, and so a pit can never
+come below its tending and judging however good its face machines get
+([pit-machines.md](../designs/pit-machines.md), "The ceiling-to-hands
+check"). The switch is `tasks.whole`, **off** by default and under the game's
+rules, read each month (it may be turned on in a game under way). Built on 15
+December 2026 as form A of that page's "Letting a whole task go to machines".
+
+**The form.** A `[[whole]]` line of `data/tasks.toml` names places (land
+sectors, "carting", or methods) and gives each class a `theta`. Where hauling
+machines hold a part `H` of a place's hauling, each other class's share of an
+hour of its work falls:
+
+```
+share_k  →  share_k × (1 − theta_k × H)
+```
+
+Hauling's own `theta` is always 0 (its tasks go one for one, as before) and so
+is presence's (no machine may take it). The part of each class left to hands is
+then `(1 − theta_k × H) × (1 − held_k)`, where `held_k` is what that class's own
+machines hold of what remains; every sum of the rule (hands an hour, the
+machines' part an hour, the year's work done by hand and by machine) reads the
+tasks freed as done by machine, so that an idle machine's freed tasks go back to
+hands as its own work does. It sits inside `tasks::hold` and
+`tasks::held_by_plant`, which the works, the land's sectors and the carters all
+go through, so it holds for every place the rule covers; only the collieries
+have a `theta` today, and every other place's is 0, not read.
+
+**The price.** Nothing is free: each hand freed is charged to the hauling
+machines at the machine units of the hauling task it served. The hauling
+machines an hour of work takes are multiplied by `1 + r`, with
+`r = Σ theta_k × share_k / share_haul` the hands freed for each hand of hauling
+taken, and their plant, run goods and minders with them. A hand freed so costs
+what the schedule says a hand of hauling costs there, so the town's target does
+not move and a machine is not taken up faster than its price allows: under the
+game's rules the collieries' hauling held is 0.548 in 2000 with the switch off
+and 0.548 with it on. Charging the freed tasks at their own class's worth was
+weighed and left: tending's mean over its schedule is 145 machine units a hand
+and judging's 3,746, which would make the face's machines a hundred times dearer
+than the work they do; the tasks that served hand-getting were not the hardest of
+their class.
+
+**The collieries' `theta`**, read in [pit-machines.md](../designs/pit-machines.md),
+"The pit after 1950, read": tend 0.81, judge 0.51, clerk 0, presence 0, the share
+of each class's hands a unit of coal that went from 1950 to 1973 over haul's own.
+They are upper bounds, since the pits' growth and the closures are in them too;
+half the judge's was measured beside them. They are carried whichever line the
+collieries read: the line they share with the woods under the game's rules (0.60,
+0.30, 0, 0.10, 0), their own under `tasks.rungs` (0.72, 0.19, 0.03, 0.04, 0.02).
+Off, nothing is read: the gate's sweep at 1900 is main's on both starts (1,284 and
+1,279 facts, none differs) and the game's golden hashes hold.
+
+### Measured (15 December 2026)
+
+The gate's eight areas, both starts, to 2050, with the switch off and on and with
+judging's `theta` halved (0.255, given as a copy of the file in `tasks.file`),
+under the game's rules and under the experimental rules (`--experimental`); 96
+runs of the sweep and 96 single runs of `examples/coal_hand.rs`, none failed:
+
+```bash
+isostate-core sweep --seeds gate --rules game --families 6 --start settled,landfall --end-year 2050 --standing [--experimental] --set tasks.whole=false,true --out DIR
+cargo run --profile work -p isostate-core --example coal_hand -- AREA OUT.csv --start START --set tasks.whole=true [--set tasks.file=HALF.toml]
+```
+
+Coal a colliery hand, each area over its own 1950 and the eight areas' geometric
+mean, against Britain's overall output a man-shift (Hansard): 1.87 in 1970 and 1.69
+to 2.04 in 1983 (hands a unit 0.49 to 0.59):
+
+| 1983 over 1950 | settled | landfall |
+|---|---|---|
+| the game's rules, off (main) | 0.86 | 0.73 |
+| on | 0.92 | 0.78 |
+| on, judging's `theta` halved | 0.91 | 0.79 |
+| the experimental rules, off | 0.84 | 0.71 |
+| on | 0.82 | 0.73 |
+| on, judging's `theta` halved | 0.80 | 0.70 |
+
+- **What the switch itself does.** The hands an hour of the collieries' work, the
+  tasks rule's own part, fall from 1950 to 1983 to 0.77 of 1950's on the settled
+  island and 0.73 at landfall with it on, against 0.85 and 0.84 off (the game's
+  rules); the hand check by hand gave 0.70. Under the experimental rules 0.86 and
+  0.82 against 0.89 and 0.86: the colliery's own line has less tending and judging
+  to free (0.19 and 0.04 against 0.30 and 0.10). By 2050 an hour takes 0.50 of
+  1900's hands (settled) with it on against 0.65 off.
+- **It does not bring coal a hand near Britain's.** Coal a hand stands still or
+  falls from 1950 in every arm: the deposit's wear, more hands on each lease and
+  coal's falling demand after 1950 outweigh the machines ("Coal a colliery hand,
+  traced", in the page). The switch lifts it by about a fifteenth.
+- **The island's own closures carry none of the gap.** Britain's pits fell from
+  about 900 in 1950 to 170 in 1983-84 and the survivors grew; the island's
+  collieries working are 0.88 to 1.02 of 1950's by 1983 in every arm, and each
+  raises less coal, not more.
+- **Halving judging's `theta`** moves little: judging is a tenth of the shared line
+  and a twenty-fifth of the colliery's.
+- The collieries' share of all hands in 1990 is 0.070 against 0.078 (the game's
+  rules, settled) and 0.071 against 0.078 at landfall; coal a head is a twelfth
+  higher; the chained real wage moves by a hundredth or two. The standing check is
+  12 of 12 inside on both starts under both rules; the written check loses one row
+  on the settled island (years with hunger after 1900: one area, three years) and
+  gains the same row at landfall; the colony's check is 12 of 24 off and on. No run
+  slumps that does not slump with the switch off. Processor time on over off: 1.00
+  settled and 0.89 at landfall.
+
 ## The numbers
 
 `TasksParams`, in `tasks.rs`: `enabled`, false by default and true under
@@ -1195,6 +1517,13 @@ content as the run begins (`tree::files`), left out of a run's `params.json`
 while empty, and fixed at the start (`params::Rule::AT_START`). A content with
 no table of tasks (one read from a file alone, `--content`) has nothing to lay
 it on, and the setting is then refused by its name.
+
+`tasks.whole` (since 15 December 2026), false by default and under `game()`:
+the whole tasks ("Whole tasks", above), read each month, left out of a run's
+`params.json` while off, and refused while `enabled` is off. Their `theta` are
+content: `[[whole]]` lines of `data/tasks.toml` (`TaskTable::whole_method`,
+`whole_sector` and `whole_carting`), a name the content lacks passed over, and
+a `theta` outside 0 to 1, or not 0 for hauling or a closed class, refused.
 
 The facts, at the sweep's marks and in 1890: `auto_haul_works_Y` (the share of the
 works' hauling done by machines in place, each class weighted by its work

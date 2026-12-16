@@ -58,6 +58,7 @@
 //! what the ground yields (`yield_cap`, from 1950) and a control that holds
 //! every use's quality still (`freeze_from`).
 
+use isostate_globe::m;
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
@@ -173,12 +174,34 @@ pub struct TasksParams {
     /// of the params' file while empty, as `computing` is.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub file: String,
+    /// Step 4, stage 3 (docs/rules/tasks.md, "Rungs"): a use's quality is
+    /// kept town by town, read from its ladder of generations (`Use::rungs`)
+    /// on the town's know of each rung's idea, in place of `pace`, `cap` and
+    /// one quality for the island, none of which is read. The rungs' ideas are
+    /// laid on the content with it. Off by default, and left out of
+    /// params.json while off. Refused unless `enabled` and `tree.causes` are
+    /// on, and refused with `freeze_from` set.
+    #[serde(skip_serializing_if = "is_false")]
+    pub rungs: bool,
+    /// Machines that take a whole task (docs/rules/tasks.md, "Whole tasks";
+    /// docs/designs/pit-machines.md, "Letting a whole task go to machines",
+    /// form A): where a place's `[[whole]]` line gives a class a `theta`, that
+    /// class's share of an hour of the place's work falls as hauling machines
+    /// hold their part of hauling `H`, to `share * (1 - theta * H)`; the tasks
+    /// so freed are charged to the hauling machines at the worth of the hauling
+    /// tasks they served. Read each month, for the works, the land's sectors and
+    /// the carters alike; today only the collieries have a `theta`. Off by
+    /// default and under the game's rules, and left out of params.json while
+    /// off. Refused unless `enabled` is on.
+    #[serde(skip_serializing_if = "is_false")]
+    pub whole: bool,
 }
 
-/// Its file is read as the run begins, and is fixed then.
+/// Its file is read as the run begins, and is fixed then; and so is its
+/// ladder (`rungs`), whose ideas are laid on the content as the run begins.
 impl crate::params::Rule for TasksParams {
     const SWITCH: Option<&'static str> = Some("enabled");
-    const AT_START: crate::params::AtStart = crate::params::AtStart::These(&["file"]);
+    const AT_START: crate::params::AtStart = crate::params::AtStart::These(&["file", "rungs"]);
 }
 
 fn is_false(b: &bool) -> bool {
@@ -188,7 +211,7 @@ fn is_false(b: &bool) -> bool {
 impl Default for TasksParams {
     /// Off: what the port runs with.
     fn default() -> TasksParams {
-        TasksParams { enabled: false, adopt_years: 8.0, dial: 1.0, land: false, yield_cap: None, freeze_from: None, computing: false, models: false, office_machines: false, tending: false, lorry: false, tending_wide: false, own_run: false, ceiling_from: CEILING_FROM, file: String::new() }
+        TasksParams { enabled: false, adopt_years: 8.0, dial: 1.0, land: false, yield_cap: None, freeze_from: None, computing: false, models: false, office_machines: false, tending: false, lorry: false, tending_wide: false, own_run: false, ceiling_from: CEILING_FROM, file: String::new(), rungs: false, whole: false }
     }
 }
 
@@ -213,6 +236,30 @@ impl TasksParams {
             _ => false,
         }
     }
+}
+
+/// The switches' refusals, as params are read (`Params::check`): the whole
+/// tasks are a form of the rule, so they need it; the rungs
+/// are the machines' quality under step 4's form, so they need the rule and
+/// `tree.causes`, and the control that holds the island's one quality still
+/// has nothing to hold under them.
+pub fn check(P: &Params) -> Result<(), String> {
+    if P.tasks.whole && !P.tasks.enabled {
+        return Err("tasks.whole does nothing while tasks.enabled is off: it is a form of the machines for tasks, and with the rule off there are none".to_string());
+    }
+    if !P.tasks.rungs {
+        return Ok(());
+    }
+    if !P.tasks.enabled {
+        return Err("tasks.rungs does nothing while tasks.enabled is off: the rungs are the quality of the machines for tasks, and with the rule off there are none".to_string());
+    }
+    if !P.tree.causes {
+        return Err("tasks.rungs is refused while tree.causes is off: each rung is an idea found by its causes, and its parents and years are step 4's".to_string());
+    }
+    if P.tasks.freeze_from.is_some() {
+        return Err("tasks.rungs is refused with tasks.freeze_from set: the control holds the island's one quality still, and under the rungs each town has its own".to_string());
+    }
+    Ok(())
 }
 
 /// The switches of `TasksParams` a `[[use]]` of the file may stand behind
@@ -247,9 +294,15 @@ pub struct Use {
     pub minders: f64,
     /// Years a machine stands.
     pub life: f64,
-    /// Quality grows by `pace` a year from the year found, to `cap`.
+    /// Quality grows by `pace` a year from the year found, to `cap` (neither
+    /// read under `tasks.rungs`; a use the file gives neither, laid only under
+    /// the switch, has 0 and 1 here, which nothing reads).
     pub pace: f64,
     pub cap: f64,
+    /// Its ladder of generations (`rungs`), each rung an idea and a ceiling,
+    /// read under `tasks.rungs` only, and laid only then: a rung whose idea
+    /// the content lacks is left out. Empty while the switch is off.
+    pub rungs: Vec<crate::ladder::Rung>,
     /// Nothing is found before this year.
     pub found_after: i64,
     /// The year our own history had it (`target`, may be left out): a label
@@ -344,6 +397,14 @@ pub struct TaskTable {
     /// Every good some use's plant names, in the content's order: the columns
     /// of the works' machine orders.
     pub plant_goods: Vec<usize>,
+    /// Each class's `theta` under `tasks.whole` (`[[whole]]` in the file): the
+    /// part of the class that goes for each part of hauling machines hold, by
+    /// method, by land sector and for the carters; nothing where the file
+    /// gives no line (not read), and always nothing for hauling itself and for
+    /// a closed class.
+    pub whole_method: Vec<[f64; K]>,
+    pub whole_sector: Vec<[f64; K]>,
+    pub whole_carting: [f64; K],
 }
 
 impl TaskTable {
@@ -362,6 +423,17 @@ struct RawFile {
     sector: Vec<RawSector>,
     #[serde(default, rename = "use")]
     uses: Vec<RawUse>,
+    #[serde(default)]
+    whole: Vec<RawWhole>,
+}
+
+/// A `[[whole]]` line: the places it names (land sectors, "carting", methods)
+/// and each class's `theta` there (read under `tasks.whole` alone).
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawWhole {
+    names: Vec<String>,
+    theta: [f64; K],
 }
 
 #[derive(Deserialize)]
@@ -386,6 +458,12 @@ struct RawKind {
 struct RawSector {
     names: Vec<String>,
     tasks: [f64; K],
+    /// Read only under `tasks.rungs` (`Content::rungs`), and then in place of
+    /// any other line for the sectors it names, wherever it stands in the file
+    /// (the colliery's own line, docs/designs/pit-machines.md). Off, it is not
+    /// read at all.
+    #[serde(default)]
+    rungs: bool,
 }
 
 #[derive(Deserialize)]
@@ -400,8 +478,13 @@ struct RawUse {
     run: BTreeMap<String, f64>,
     minders: f64,
     life: f64,
-    pace: f64,
-    cap: f64,
+    /// May be left out of a use that is laid only under `tasks.rungs` (its
+    /// idea a rung idea of the content), where neither is read; a use laid
+    /// with the switch off that lacks either is refused.
+    #[serde(default)]
+    pace: Option<f64>,
+    #[serde(default)]
+    cap: Option<f64>,
     /// Nothing is found before this year; 0, any year, where it is left out.
     /// Not read under `tree.causes`.
     #[serde(default)]
@@ -439,6 +522,9 @@ struct RawUse {
     /// by name, and "carting".
     #[serde(default)]
     wide: Vec<String>,
+    /// Its generations (`Use::rungs`), read under `tasks.rungs`.
+    #[serde(default)]
+    rungs: Vec<crate::ladder::RawRung>,
 }
 
 /// The table of `text` for content `C`: methods and sectors by name (a name the
@@ -453,7 +539,7 @@ pub fn table_from(C: &Content, text: &str) -> Result<TaskTable, String> {
         return Err(format!("tasks: the classes must be {CLASSES:?}"));
     }
     let class = |n: &str| CLASSES.iter().position(|c| *c == n).ok_or_else(|| format!("tasks: no class {n:?}"));
-    let mut t = TaskTable { method: vec![[0.0; K]; C.M], sector: vec![[0.0; K]; C.NS], ..TaskTable::default() };
+    let mut t = TaskTable { method: vec![[0.0; K]; C.M], sector: vec![[0.0; K]; C.NS], whole_method: vec![[0.0; K]; C.M], whole_sector: vec![[0.0; K]; C.NS], ..TaskTable::default() };
     for n in &raw.tasks.closed {
         t.closed[class(n)?] = true;
     }
@@ -489,13 +575,34 @@ pub fn table_from(C: &Content, text: &str) -> Result<TaskTable, String> {
             }
         }
     }
-    for s in &raw.sector {
+    // a line marked `rungs` is read only under the switch, and after every other
+    // line, so that it stands in place of them for the sectors it names
+    let lines = raw.sector.iter().filter(|s| !s.rungs).chain(raw.sector.iter().filter(|s| s.rungs && C.rungs));
+    for s in lines {
         sums(&s.names.join(", "), &s.tasks)?;
         for n in &s.names {
             if n == "carting" {
                 t.carting = s.tasks;
             } else if let Some(i) = C.sector_name.iter().position(|x| x == n) {
                 t.sector[i] = s.tasks;
+            }
+        }
+    }
+    // the whole tasks' `theta` (read under `tasks.whole` alone): hauling's is never
+    // read, a closed class has none, and each lies between nothing and one; a
+    // name the content lacks (a method of a later stage) is passed over
+    for w in &raw.whole {
+        let what = w.names.join(", ");
+        if w.theta[HAUL] != 0.0 || (0..K).any(|k| !(0.0..=1.0).contains(&w.theta[k]) || (t.closed[k] && w.theta[k] != 0.0)) {
+            return Err(format!("tasks: the whole tasks' theta of {what} must lie between 0 and 1, and be 0 for haul and for a closed class"));
+        }
+        for n in &w.names {
+            if n == "carting" {
+                t.whole_carting = w.theta;
+            } else if let Some(i) = C.sector_name.iter().position(|x| x == n) {
+                t.whole_sector[i] = w.theta;
+            } else if let Some(i) = C.method_name.iter().position(|x| x == n) {
+                t.whole_method[i] = w.theta;
             }
         }
     }
@@ -539,9 +646,15 @@ pub fn table_from(C: &Content, text: &str) -> Result<TaskTable, String> {
         if t.closed[k] {
             return Err(format!("tasks: {:?} works in {:?}, which is closed to machines", u.name, u.class));
         }
-        if !(0.0 <= u.from && u.from < u.reach && u.reach <= 1.0) || !(u.life > 0.0) || !(u.scale > 0.0) || !(u.cap >= 1.0) {
+        if !(0.0 <= u.from && u.from < u.reach && u.reach <= 1.0) || !(u.life > 0.0) || !(u.scale > 0.0) || !u.cap.is_none_or(|c| c >= 1.0) {
             return Err(format!("tasks: {:?} needs 0 <= from < reach <= 1, a life and a scale above nothing and a cap of one or more", u.name));
         }
+        // `pace` and `cap` are read only with the switch off; a use laid then must have both
+        let (pace, cap) = match (u.pace, u.cap) {
+            (Some(p), Some(c)) => (p, c),
+            _ if C.rungs => (0.0, 1.0),
+            _ => return Err(format!("tasks: {:?} has no pace or no cap, and is laid with tasks.rungs off, where its quality is read from them: give it both, or lay it only under the switch (its idea a rung idea of the content)", u.name)),
+        };
         // where it is used: the works, a land sector the content has (one it lacks
         // is passed over, as a method of a later stage is), or the carters (the lorry)
         let mut on_sector = vec![false; C.NS];
@@ -561,6 +674,14 @@ pub fn table_from(C: &Content, text: &str) -> Result<TaskTable, String> {
                 return Err(format!("tasks: {:?} reaches {o:?} under `wide`, which is neither the carters nor a land sector", u.name));
             }
         }
+        // its ladder, under step 4's stage 3 alone: a rung whose idea the content
+        // lacks is left out, as a use whose idea it lacks is
+        let rungs = if C.rungs {
+            let have: Vec<crate::ladder::RawRung> = u.rungs.iter().filter(|r| r.idea.is_empty() || C.tech_name.contains(&r.idea)).cloned().collect();
+            crate::ladder::resolve(&have, &C.tech_name, &format!("tasks: {:?}", u.name))?
+        } else {
+            Vec::new()
+        };
         t.uses.push(Use {
             name: u.name.clone(),
             class: k,
@@ -573,8 +694,9 @@ pub fn table_from(C: &Content, text: &str) -> Result<TaskTable, String> {
             run,
             minders: u.minders,
             life: u.life,
-            pace: u.pace,
-            cap: u.cap,
+            pace,
+            cap,
+            rungs,
             found_after,
             target: u.target,
             plural: u.plural,
@@ -626,11 +748,17 @@ pub fn table_from(C: &Content, text: &str) -> Result<TaskTable, String> {
     Ok(t)
 }
 
-/// Whether idea `t` of the tree is one a use of the table waits on (`Use::idea`):
-/// then `tech::discovery` seeks it only while [`idea_sought`] says so, with draws
+/// Whether idea `t` of the tree is one a use of the table waits on (`Use::idea`),
+/// or a rung of a use's ladder under `tasks.rungs` (`Use::rungs`): then
+/// `tech::discovery` seeks it only while [`idea_sought`] says so, with draws
 /// of its own (`rng::idea_stream`).
 pub fn idea_of_use(C: &Content, t: usize) -> bool {
-    C.tasks.uses.iter().any(|u| u.idea == Some(t))
+    C.tasks.uses.iter().any(|u| u.idea == Some(t) || has_rung(u, t))
+}
+
+/// Whether idea `t` carries a rung of use `u`'s ladder.
+fn has_rung(u: &Use, t: usize) -> bool {
+    u.rungs.iter().any(|r| r.known == crate::ladder::Known::Idea(t))
 }
 
 /// Whether idea `t`, which a use waits on, may be sought: the rule is on and
@@ -638,7 +766,7 @@ pub fn idea_of_use(C: &Content, t: usize) -> bool {
 /// on. With `tasks.tending` off the tending machines' ideas draw nothing and
 /// are never found, and the run is the run without them.
 pub fn idea_sought(C: &Content, P: &Params, t: usize) -> bool {
-    P.tasks.enabled && C.tasks.uses.iter().any(|u| u.idea == Some(t) && u.allowed(P))
+    P.tasks.enabled && C.tasks.uses.iter().any(|u| (u.idea == Some(t) || has_rung(u, t)) && u.allowed(P))
 }
 
 /// The game's table, from the file built in, laid on `C` (`content::default_content`,
@@ -655,10 +783,15 @@ pub fn worth(kn: &[(f64, f64)], z: f64) -> f64 {
     for w in kn.windows(2) {
         let ((z0, v0), (z1, v1)) = (w[0], w[1]);
         if z <= z1 {
-            return v0 * (v1 / v0).powf((z - z0) / (z1 - z0));
+            return v0 * m::powf(v1 / v0, (z - z0) / (z1 - z0));
         }
     }
     kn[kn.len() - 1].1
+}
+
+thread_local! {
+    /// `ln(v1 / v0)` of a stretch of a schedule, by its knots' values (`util::Kept`).
+    static KNOT_LOG: std::cell::RefCell<crate::util::Kept> = std::cell::RefCell::new(crate::util::Kept::default());
 }
 
 /// Machine units that hold the tasks from `a` to `b` for an hour of the
@@ -676,8 +809,9 @@ pub fn units(kn: &[(f64, f64)], a: f64, b: f64) -> f64 {
         if e <= s {
             continue;
         }
-        let (d, r) = (z1 - z0, (v1 / v0).ln());
-        sum += if r.abs() < 1e-12 { v0 * (e - s) } else { v0 * d / r * ((r * (e - z0) / d).exp() - (r * (s - z0) / d).exp()) };
+        // (the knots are the content's: the logarithm of their ratio is kept by value)
+        let (d, r) = (z1 - z0, KNOT_LOG.with_borrow_mut(|kept| kept.by_value(v1, v0, || m::ln(v1 / v0))));
+        sum += if r.abs() < 1e-12 { v0 * (e - s) } else { v0 * d / r * (m::exp(r * (e - z0) / d) - m::exp(r * (s - z0) / d)) };
     }
     sum
 }
@@ -691,27 +825,51 @@ pub fn share_at(kn: &[(f64, f64)], ratio: f64) -> f64 {
     for w in kn.windows(2) {
         let ((z0, v0), (z1, v1)) = (w[0], w[1]);
         if ratio <= v1 {
-            return if v1 > v0 { z0 + (z1 - z0) * (ratio / v0).ln() / (v1 / v0).ln() } else { z1 };
+            return if v1 > v0 { z0 + (z1 - z0) * m::ln(ratio / v0) / m::ln(v1 / v0) } else { z1 };
         }
     }
     1.0
 }
 
-/// The top of a part beginning at `a` that holds `u` units an hour.
+/// The top of a part beginning at `a` that holds `u` units an hour: `units`
+/// turned inside out. Between two knots the schedule is `v0 (v1/v0)^((z - z0)/d)`,
+/// whose sum from `s` to `e` is `v0 d / r (exp(r (e - z0) / d) - exp(r (s - z0) / d))`
+/// with `r = ln(v1/v0)`, so the top is found in closed form in the stretch where
+/// the units run out. (Until 15 December 2026 it was sought by sixty halvings,
+/// each a sum of `units`: a tenth of the processor time of a run to 2050. The
+/// two agree to the last few bits.)
 fn top_for_units(kn: &[(f64, f64)], a: f64, u: f64) -> f64 {
-    let (mut lo, mut hi) = (a, 1.0);
-    if units(kn, a, hi) <= u {
-        return hi;
+    if units(kn, a, 1.0) <= u {
+        return 1.0;
     }
-    for _ in 0..60 {
-        let mid = 0.5 * (lo + hi);
-        if units(kn, a, mid) < u {
-            lo = mid;
-        } else {
-            hi = mid;
+    if !(u > 0.0) {
+        return a;
+    }
+    let mut left = u;
+    for w in kn.windows(2) {
+        let ((z0, v0), (z1, v1)) = (w[0], w[1]);
+        let s = a.clamp(0.0, 1.0).max(z0);
+        if z1 <= s {
+            continue;
         }
+        let (d, r) = (z1 - z0, m::ln(v1 / v0));
+        if r.abs() < 1e-12 {
+            let whole = v0 * (z1 - s);
+            if whole < left {
+                left -= whole;
+                continue;
+            }
+            return (s + left / v0).clamp(s, z1);
+        }
+        let from = m::exp(r * (s - z0) / d);
+        let whole = v0 * d / r * (m::exp(r) - from);
+        if whole < left {
+            left -= whole;
+            continue;
+        }
+        return (z0 + d / r * m::ln(left * r / (v0 * d) + from)).clamp(s, z1);
     }
-    0.5 * (lo + hi)
+    1.0
 }
 
 // ---------------------------------------------------------------- the state
@@ -781,6 +939,12 @@ pub struct TasksYear {
     /// run it gives it; and the part of the class's work done in those towns
     /// and months.
     pub use_run: Vec<[f64; 2]>,
+    /// Under `tasks.rungs` (docs/rules/tasks.md, "Rungs"), by use: the share
+    /// of `use_run`, each town's taken back to a quality of one by the town's
+    /// own quality, which the fact `use_share_run_NAME` reads (NaN where it
+    /// held none anywhere). Empty, and not written, while the switch is off.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub use_at_one: Vec<f64>,
     /// The farms over the year, for the facts of the land's twentieth century
     /// (docs/rules/machines.md, "Nitrogen and breeding"): their output and
     /// hands a month, and the output of the farms that keep nitrogen and
@@ -795,6 +959,11 @@ pub struct TasksYear {
     /// where it pays"); nothing, and not written, while it is off.
     #[serde(skip_serializing_if = "is_nothing")]
     pub husbandry_out: f64,
+    /// The land machines' ceiling over the year, the towns' mean weighted by
+    /// what their land makes, under `machines.rungs` (docs/rules/machines.md,
+    /// "The land's rungs"); nothing, and not written, while it is off.
+    #[serde(skip_serializing_if = "is_nothing")]
+    pub land_ceiling: f64,
     /// The carting, once a lorry is found (docs/rules/lorry.md; nothing before):
     /// its work a month (as by hand), the share of its hauling the lorries in
     /// place did and the share meant, the hands an hour of its work took (1 by
@@ -835,9 +1004,14 @@ struct Acc {
     land_value: f64,
     run_used: Vec<f64>,
     use_run: Vec<[f64; 2]>,
+    /// Under `tasks.rungs`: `use_run`'s share, each town's taken back to a
+    /// quality of one by its own quality.
+    use_one: Vec<f64>,
     /// The farms: output, hands, and output with nitrogen, with breeding and
     /// (under `machines.husbandry_bought`) with husbandry.
     farm: [f64; 5],
+    /// The land machines' ceiling, the towns' mean, under `machines.rungs`.
+    land_ceiling: f64,
     /// The carting (the lorry): its work, the part of its hauling held by the
     /// lorries in place and meant, its hands, its bill, and the bill times the
     /// cost of an hour of its work over the wage.
@@ -847,9 +1021,15 @@ struct Acc {
 /// What the rule keeps (`st.tasks`). Empty while it is off.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct TasksState {
-    /// Each use's year found (-1 until then) and quality.
+    /// Each use's year found (-1 until then) and quality (the island's one,
+    /// `pace` a year to `cap`; 1 from its find under `tasks.rungs`, where it is
+    /// not read).
     pub found: Vec<i64>,
     pub quality: Vec<f64>,
+    /// Under `tasks.rungs` (docs/rules/tasks.md, "Rungs"), by town and use:
+    /// the use's quality in the town, its ladder summed on the town's know of
+    /// each rung (`ladder::ceiling`) at the year's end. Empty while it is off.
+    pub town_quality: Vec<Vec<f64>>,
     /// By town and use: a unit's cost this month, and the share of its class
     /// it would hold (NaN where it is not known or not used in works).
     pub cost: Vec<Vec<f64>>,
@@ -979,10 +1159,21 @@ fn fit(st: &mut State, C: &Content) {
     }
 }
 
-/// A unit's effective quality: what one machine does, over everything it
-/// takes scaled.
-fn qeff(st: &State, C: &Content, P: &Params, u: usize) -> f64 {
-    st.tasks.quality[u] * P.tasks.dial / C.tasks.uses[u].scale
+/// A unit's effective quality in town `t`: what one machine does, over
+/// everything it takes scaled. The island's one quality, or under
+/// `tasks.rungs` the town's own (`quality_in`).
+fn qeff(st: &State, C: &Content, P: &Params, t: usize, u: usize) -> f64 {
+    quality_in(st, P, t, u) * P.tasks.dial / C.tasks.uses[u].scale
+}
+
+/// Use `u`'s quality in town `t`, before `dial` and `scale`: the island's
+/// (`TasksState::quality`), or under `tasks.rungs` the town's
+/// (`TasksState::town_quality`; 1 before its first year's end).
+pub fn quality_in(st: &State, P: &Params, t: usize, u: usize) -> f64 {
+    if P.tasks.rungs {
+        return st.tasks.town_quality.get(t).and_then(|r| r.get(u)).copied().unwrap_or(1.0);
+    }
+    st.tasks.quality[u]
 }
 
 /// The uses town `t` would put to class `k`, cheapest first, each with the
@@ -1030,7 +1221,7 @@ pub struct Adjust {
 /// held, so that the caller leaves its sums as they were.
 pub fn adjust(st: &State, C: &Content, P: &Params, t: usize, m: usize, auto: &[f64; K]) -> Option<Adjust> {
     let sh = C.tasks.method.get(m)?;
-    let (mach, held) = hold(st, C, P, sh, auto, &|k| parts(st, t, k))?;
+    let (mach, held) = hold(st, C, P, t, sh, &whole_of_method(C, P, m), auto, &|k| parts(st, t, k))?;
     let tb = &C.tasks;
     let mut factor: f64 = (0..K).map(|k| sh[k] * (1.0 - held[k])).sum();
     let mut run: BTreeMap<usize, f64> = BTreeMap::new();
@@ -1049,17 +1240,28 @@ pub fn adjust(st: &State, C: &Content, P: &Params, t: usize, m: usize, auto: &[f
 }
 
 /// The use whose machines hold what a works holds above its town's top of
-/// class `ps` (cheapest first), where it holds `x`: the dearest use, as it
-/// always has been, unless `x` is beyond its reach; then the cheapest whose
+/// class `ps` (cheapest first), where it holds `x`: the dearest use that holds
+/// a part in the town, unless `x` is beyond its reach; then the cheapest whose
 /// reach takes in `x`, or else the one that reaches highest. Some only where
 /// that is not the dearest. (Office machines reach a quarter of clerking: once
 /// office computing is cheaper they are the dearest use, and a works a little
 /// above its town's top would otherwise hold its hardest clerking with them,
 /// at some forty times the plant.) A class with one use is as it was.
+///
+/// A use listed with a part of no width holds nothing in the town, and so is
+/// not the one whose machines stand above its top (until 15 December 2026 it
+/// was, being the dearest: under `tasks.rungs` the pit's haulage, at some
+/// twenty times the cutter's cost a unit and holding nothing, was given every
+/// colliery's haul above a falling top, and the collieries ordered its plant;
+/// docs/designs/pit-machines.md, "The slump about 1970").
 fn above_top(tb: &TaskTable, ps: &[(usize, f64, f64)], x: f64) -> Option<usize> {
     let &(last, _, top) = ps.last()?;
-    if x <= top || tb.uses[last].reach >= x {
+    if x <= top {
         return None;
+    }
+    let holder = ps.iter().rev().find(|p| p.2 > p.1).map_or(last, |p| p.0);
+    if tb.uses[holder].reach >= x {
+        return (holder != last).then_some(holder);
     }
     let u = ps.iter().find(|p| tb.uses[p.0].reach >= x).or_else(|| ps.iter().max_by(|a, b| tb.uses[a.0].reach.total_cmp(&tb.uses[b.0].reach)))?.0;
     (u != last).then_some(u)
@@ -1069,7 +1271,8 @@ fn above_top(tb: &TaskTable, ps: &[(usize, f64, f64)], x: f64) -> Option<usize> 
 /// the part of each class they hold, when `auto` of each class is held and
 /// `ps_of(k)` are the uses that would hold class `k`; None where nothing is
 /// held. (The works' and the land's alike.)
-fn hold<'a>(st: &State, C: &Content, P: &Params, sh: &[f64; K], auto: &[f64; K], ps_of: &dyn Fn(usize) -> &'a [(usize, f64, f64)]) -> Option<(Vec<f64>, [f64; K])> {
+#[allow(clippy::too_many_arguments)]
+fn hold<'a>(st: &State, C: &Content, P: &Params, t: usize, sh: &[f64; K], th: &[f64; K], auto: &[f64; K], ps_of: &dyn Fn(usize) -> &'a [(usize, f64, f64)]) -> Option<(Vec<f64>, [f64; K])> {
     if auto.iter().all(|&x| x <= 0.0) || sh.iter().all(|&s| s == 0.0) {
         return None;
     }
@@ -1081,6 +1284,8 @@ fn hold<'a>(st: &State, C: &Content, P: &Params, sh: &[f64; K], auto: &[f64; K],
         if x <= 0.0 || sh[k] == 0.0 {
             continue;
         }
+        // (hauling comes first, so its part held is known to the classes after it)
+        let shk = whole_share(sh, th, k, held[HAUL]);
         let ps = ps_of(k);
         let n = ps.len();
         let over = above_top(tb, ps, x);
@@ -1091,18 +1296,76 @@ fn hold<'a>(st: &State, C: &Content, P: &Params, sh: &[f64; K], auto: &[f64; K],
             let e = b.min(x);
             if e > a {
                 held[k] += e - a;
-                mach[u] += sh[k] * units(&tb.spread[k], a, e) / qeff(st, C, P, u);
+                mach[u] += shk * units(&tb.spread[k], a, e) / qeff(st, C, P, t, u);
             }
         }
         if let (Some(u), Some(&(_, _, top))) = (over, ps.last()) {
             held[k] += x - top;
-            mach[u] += sh[k] * units(&tb.spread[k], top, x) / qeff(st, C, P, u);
+            mach[u] += shk * units(&tb.spread[k], top, x) / qeff(st, C, P, t, u);
         }
     }
+    whole_take(tb, sh, th, &mut mach, &mut held);
     if held.iter().all(|&h| h == 0.0) {
         return None;
     }
     Some((mach, held))
+}
+
+/// The whole tasks' `theta` of method `m`, land sector `s` and the carters
+/// under `P`: nothing while `tasks.whole` is off, or where the file gives the
+/// place no `[[whole]]` line.
+fn whole_of_method(C: &Content, P: &Params, m: usize) -> [f64; K] {
+    if P.tasks.whole { C.tasks.whole_method.get(m).copied().unwrap_or([0.0; K]) } else { [0.0; K] }
+}
+
+fn whole_of_sector(C: &Content, P: &Params, s: usize) -> [f64; K] {
+    if P.tasks.whole { C.tasks.whole_sector.get(s).copied().unwrap_or([0.0; K]) } else { [0.0; K] }
+}
+
+fn whole_of_carting(C: &Content, P: &Params) -> [f64; K] {
+    if P.tasks.whole { C.tasks.whole_carting } else { [0.0; K] }
+}
+
+/// Class `k`'s share of an hour of work whose classes are `sh`, where hauling
+/// machines hold `h` of hauling and the whole tasks' `theta` is `th`
+/// (`tasks.whole`, form A): `sh[k] * (1 - th[k] * h)`; hauling's own, and any
+/// class whose `theta` is nothing, as it is.
+pub fn whole_share(sh: &[f64; K], th: &[f64; K], k: usize, h: f64) -> f64 {
+    if k == HAUL || th[k] == 0.0 { sh[k] } else { sh[k] * (1.0 - th[k] * h) }
+}
+
+/// The hands of the other classes freed for each hand of hauling taken, where
+/// the whole tasks' `theta` is `th`: `sum over k of th[k] * sh[k] / sh[haul]`
+/// (nothing with no hauling). The hauling machines are charged for those too,
+/// at the worth of the hauling tasks they served, so a hand freed costs what
+/// the schedule says and the town's target does not move.
+pub fn whole_freed(sh: &[f64; K], th: &[f64; K]) -> f64 {
+    if !(sh[HAUL] > 0.0) {
+        return 0.0;
+    }
+    (0..K).filter(|&k| k != HAUL).map(|k| th[k] * sh[k]).sum::<f64>() / sh[HAUL]
+}
+
+/// The whole tasks, laid on what `hold` found (`tasks.whole`): the hauling
+/// machines charged for the tasks they free (`whole_freed`), and each other
+/// class's part held read as the part of its whole share that no hand does,
+/// `1 - (1 - th[k] * H) * (1 - held[k])`, so that every sum of hands and of
+/// machine work over `sh` reads the tasks freed as done by machine. Nothing
+/// while `th` is nothing.
+fn whole_take(tb: &TaskTable, sh: &[f64; K], th: &[f64; K], mach: &mut [f64], held: &mut [f64; K]) {
+    let h = held[HAUL];
+    let r = whole_freed(sh, th);
+    if !(h > 0.0 && r > 0.0) {
+        return;
+    }
+    for (u, n) in mach.iter_mut().enumerate() {
+        if tb.uses[u].class == HAUL {
+            *n *= 1.0 + r;
+        }
+    }
+    for k in (0..K).filter(|&k| k != HAUL && th[k] > 0.0 && sh[k] > 0.0) {
+        held[k] = 1.0 - (1.0 - th[k] * h) * (1.0 - held[k]);
+    }
 }
 
 /// The share of each class the plant in place (`plant`, by plant good) can do
@@ -1120,7 +1383,7 @@ fn hold<'a>(st: &State, C: &Content, P: &Params, sh: &[f64; K], auto: &[f64; K],
 /// with no plant (rented) takes none: the least over its empty set of plant
 /// goods is no limit, so its part is held whole from the first month.
 #[allow(clippy::too_many_arguments)]
-fn held_by_plant<'a>(st: &State, C: &Content, P: &Params, sh: &[f64; K], auto: &[f64; K], hours: f64, plant: &[f64], ps_of: &dyn Fn(usize) -> &'a [(usize, f64, f64)]) -> [f64; K] {
+fn held_by_plant<'a>(st: &State, C: &Content, P: &Params, t: usize, sh: &[f64; K], th: &[f64; K], auto: &[f64; K], hours: f64, plant: &[f64], ps_of: &dyn Fn(usize) -> &'a [(usize, f64, f64)]) -> [f64; K] {
     let mut out = [0.0; K];
     if !(hours > 0.0) || auto.iter().all(|&x| x <= 0.0) {
         return out;
@@ -1128,11 +1391,16 @@ fn held_by_plant<'a>(st: &State, C: &Content, P: &Params, sh: &[f64; K], auto: &
     let tb = &C.tasks;
     let col = |g: usize| tb.plant_goods.iter().position(|&p| p == g);
     let mut left: Vec<f64> = tb.plant_goods.iter().enumerate().map(|(j, _)| plant.get(j).copied().unwrap_or(0.0).max(0.0)).collect();
+    // the whole tasks (`tasks.whole`): hauling's machines are charged for the
+    // tasks they free, and the other classes' shares shrink with hauling's part
+    let r = whole_freed(sh, th);
     for k in 0..K {
         let x = auto[k];
         if x <= 0.0 || sh[k] == 0.0 {
             continue;
         }
+        let shk = whole_share(sh, th, k, out[HAUL]);
+        let shk = if k == HAUL && r > 0.0 { shk * (1.0 + r) } else { shk };
         let ps = ps_of(k);
         let n = ps.len();
         // as `hold`: the dearest use holds whatever is meant above the town's top,
@@ -1149,7 +1417,7 @@ fn held_by_plant<'a>(st: &State, C: &Content, P: &Params, sh: &[f64; K], auto: &
             }
             let us = &tb.uses[u];
             // machines for one machine unit an hour of the class, and for the part
-            let per = hours * sh[k] / qeff(st, C, P, u);
+            let per = hours * shk / qeff(st, C, P, t, u);
             let want = per * units(&tb.spread[k], a, e);
             // the least over the plant goods it takes: infinite (no limit) where it takes none
             let have = us.plant.iter().filter(|p| p.1 > 0.0).filter_map(|&(g, v)| col(g).map(|c| left[c] / v)).fold(f64::INFINITY, f64::min);
@@ -1212,7 +1480,7 @@ pub fn works_month(st: &mut State, C: &Content, P: &Params, fi: &[usize], cap: &
         let base = l[i];
         // what stands: the machines in place, at this month's capacity and hands a unit
         let sh = C.tasks.method.get(m).copied().unwrap_or([0.0; K]);
-        let held = held_by_plant(st, C, P, &sh, &auto, cap[i] * base, &st.tasks.f_plant[f], &|k| parts(st, t, k));
+        let held = held_by_plant(st, C, P, t, &sh, &whole_of_method(C, P, m), &auto, cap[i] * base, &st.tasks.f_plant[f], &|k| parts(st, t, k));
         let now = adjust(st, C, P, t, m, &held);
         let aim = adjust(st, C, P, t, m, &auto);
         let s = &mut st.tasks;
@@ -1433,14 +1701,15 @@ pub fn mix_at(st: &State, C: &Content, P: &Params, t: usize, s: usize, price: &d
 /// class; None where they hold nothing.
 fn mix_with(st: &State, C: &Content, P: &Params, t: usize, s: usize, auto: &[f64; K], price: &dyn Fn(usize) -> f64) -> Option<Mix> {
     let sh = C.tasks.sector.get(s)?;
-    mix_of(st, C, P, sh, auto, &|k| land_parts(st, t, s, k), price)
+    mix_of(st, C, P, t, sh, &whole_of_sector(C, P, s), auto, &|k| land_parts(st, t, s, k), price)
 }
 
 /// The mixture for an hour of work whose classes are `sh`, where machines hold
 /// `auto` of each class and `ps_of(k)` are the uses that would hold class `k`;
 /// None where they hold nothing. (The land's sectors' and the carters' alike.)
-fn mix_of<'a>(st: &State, C: &Content, P: &Params, sh: &[f64; K], auto: &[f64; K], ps_of: &dyn Fn(usize) -> &'a [(usize, f64, f64)], price: &dyn Fn(usize) -> f64) -> Option<Mix> {
-    let (mach, held) = hold(st, C, P, sh, auto, ps_of)?;
+#[allow(clippy::too_many_arguments)]
+fn mix_of<'a>(st: &State, C: &Content, P: &Params, t: usize, sh: &[f64; K], th: &[f64; K], auto: &[f64; K], ps_of: &dyn Fn(usize) -> &'a [(usize, f64, f64)], price: &dyn Fn(usize) -> f64) -> Option<Mix> {
+    let (mach, held) = hold(st, C, P, t, sh, th, auto, ps_of)?;
     let tb = &C.tasks;
     let mut hands: f64 = (0..K).map(|k| sh[k] * (1.0 - held[k])).sum();
     let machine_work: f64 = (0..K).map(|k| sh[k] * held[k]).sum();
@@ -1545,7 +1814,7 @@ pub fn land_month(st: &mut State, C: &Content, P: &Params, price: &Mat, ex: &[us
                 let sh = C.tasks.sector.get(s).copied().unwrap_or([0.0; K]);
                 let auto = st.tasks.land_auto[t][s];
                 let hours = st.tasks.land_work.get(t * NS + s).copied().unwrap_or(0.0);
-                let held = held_by_plant(st, C, P, &sh, &auto, hours, &st.tasks.land_plant[t][s], &|k| land_parts(st, t, s, k));
+                let held = held_by_plant(st, C, P, t, &sh, &whole_of_sector(C, P, s), &auto, hours, &st.tasks.land_plant[t][s], &|k| land_parts(st, t, s, k));
                 st.tasks.land_held[t][s] = held;
                 if let Some(m) = mix_with(st, C, P, t, s, &auto, &|g| price[(t, g)]) {
                     aim[t * NS + s] = Some(m.plant);
@@ -1591,7 +1860,7 @@ pub fn land_month(st: &mut State, C: &Content, P: &Params, price: &Mat, ex: &[us
                 capped[u] = st.tasks.at_ceiling.get(i) == Some(&true);
                 let yf = A[u] * f[u] * lam[u];
                 if capped[u] && yf > 0.0 {
-                    cap_work[u] = lam[u] * (ceiling[u] / yf).powf(1.0 / (1.0 - alpha[u]));
+                    cap_work[u] = lam[u] * m::powf(ceiling[u] / yf, 1.0 / (1.0 - alpha[u]));
                 }
             }
         }
@@ -1759,7 +2028,7 @@ pub fn end_month(st: &mut State, C: &Content, P: &Params) {
                     let p = |g: usize| st.price[(t, g)];
                     let plant: f64 = us.plant.iter().map(|&(g, v)| v * p(g)).sum();
                     let run: f64 = us.run.iter().map(|&(g, v)| v * p(g)).sum();
-                    let c = ((P.hurdle + 1.0 / us.life) / 12.0 * plant + run + us.minders * w) / qeff(st, C, P, u);
+                    let c = ((P.hurdle + 1.0 / us.life) / 12.0 * plant + run + us.minders * w) / qeff(st, C, P, t, u);
                     (c, share_at(&tb.spread[us.class], w / c).clamp(us.from, us.reach))
                 } else {
                     (f64::NAN, f64::NAN)
@@ -1806,9 +2075,17 @@ pub fn end_month(st: &mut State, C: &Content, P: &Params) {
     if acc.use_run.len() != nu {
         acc.use_run.resize(nu, [0.0; 2]);
     }
+    if P.tasks.rungs && acc.use_one.len() != nu {
+        acc.use_one.resize(nu, 0.0);
+    }
     acc.months += 1.0;
     for t in 0..T {
         acc.town_wage[t] += st.wage[t];
+    }
+    // the land machines' ceiling, the towns' mean, under its rungs
+    // (docs/rules/machines.md, "The land's rungs"); nothing while they are off
+    if P.machines.rungs {
+        acc.land_ceiling += crate::machines::island_ceiling(st, C, P);
     }
     // this month's work in the works by town and class, for `use_run`
     let mut month_work = vec![[0.0; K]; if on { T } else { 0 }];
@@ -1819,14 +2096,16 @@ pub fn end_month(st: &mut State, C: &Content, P: &Params) {
             let ms = &st.machine_stock;
             if ms.cols == NS * crate::machines::SLOTS && t < ms.rows { ms[(t, farm * crate::machines::SLOTS + slot)].max(0.0) } else { 0.0 }
         };
-        // husbandry's column, while its line is laid (docs/rules/machines.md)
-        let husbandry = C.improvements.iter().position(|i| i.kind == "husbandry").and_then(|i| crate::machines::improvement_column(C, farm, i));
+        // the farm's columns of nitrogen and breeding, found from their lines,
+        // and husbandry's, while its line is read (docs/rules/machines.md)
+        let (nitrogen, breeding) = (crate::machines::column_named(C, farm, "nitrogen"), crate::machines::column_named(C, farm, "breeding"));
+        let husbandry = if P.machines.husbandry_bought { C.improvements.iter().position(|i| i.kind == "husbandry").and_then(|i| crate::machines::improvement_column(C, farm, i)) } else { None };
         for u in (0..st.ex_sector.len().min(st.ex_out.len())).filter(|&u| st.ex_sector[u] == farm) {
             let (t, y) = (st.ex_town[u], st.ex_out[u]);
             acc.farm[0] += y;
             acc.farm[1] += st.ex_labor.get(u).copied().unwrap_or(0.0);
-            acc.farm[2] += y * stock(t, crate::machines::FARM_NITROGEN_SLOT);
-            acc.farm[3] += y * stock(t, crate::machines::FARM_BREEDING_SLOT);
+            acc.farm[2] += nitrogen.map_or(0.0, |c| y * stock(t, c));
+            acc.farm[3] += breeding.map_or(0.0, |c| y * stock(t, c));
             if let Some(c) = husbandry {
                 acc.farm[4] += y * stock(t, c);
             }
@@ -1843,7 +2122,7 @@ pub fn end_month(st: &mut State, C: &Content, P: &Params) {
         let base = st.f_labor[f] / st.tasks.f_factor[f].max(1e-12);
         let adj = if on { adjust(st, C, P, t, m, &st.tasks.f_held[f]) } else { None };
         let held = adj.as_ref().map_or([0.0; K], |a| a.held);
-        let aim = if on { hold(st, C, P, &sh, &st.tasks.f_auto[f], &|k| parts(st, t, k)).map_or([0.0; K], |h| h.1) } else { [0.0; K] };
+        let aim = if on { hold(st, C, P, t, &sh, &whole_of_method(C, P, m), &st.tasks.f_auto[f], &|k| parts(st, t, k)).map_or([0.0; K], |h| h.1) } else { [0.0; K] };
         for k in 0..K {
             let wk = base * sh[k];
             if wk <= 0.0 {
@@ -1911,6 +2190,11 @@ pub fn end_month(st: &mut State, C: &Content, P: &Params) {
                 if x > 0.0 && w > 0.0 {
                     acc.use_run[u][0] += x * w;
                     acc.use_run[u][1] += w;
+                    // and taken back to a quality of one by the town's own (stage 3)
+                    if P.tasks.rungs {
+                        let kn = &tb.spread[us.class];
+                        acc.use_one[u] += share_at(kn, worth(kn, x) / quality_in(st, P, t, u)).clamp(us.from, us.reach) * w;
+                    }
                 }
             }
         }
@@ -1977,10 +2261,17 @@ fn land_parts(st: &State, t: usize, s: usize, k: usize) -> &[(usize, f64, f64)] 
 }
 
 /// The life of the machines on sector `s`: the longest of the uses that reach
-/// it and have plant to wear.
-fn land_life(C: &Content, P: &Params, s: usize) -> f64 {
+/// it, have plant to wear and have been found. A use nobody has found has no
+/// plant on the sector, so it does not set the life of the plant there (until
+/// 15 December 2026 it did: under `tasks.rungs` the pit's two uses gave the
+/// collieries' plant their 20 years from 1750, where the cutter's is 15; and
+/// the farms' plant wore at the combine's 12 years before the combine was
+/// found, where the tractor's is 10; docs/designs/pit-machines.md, "The slump
+/// about 1970").
+fn land_life(st: &State, C: &Content, P: &Params, s: usize) -> f64 {
     let sh = C.tasks.sector.get(s).copied().unwrap_or([0.0; K]);
-    C.tasks.uses.iter().filter(|u| u.on_land(s, P) && sh[u.class] > 0.0 && !u.rented()).map(|u| u.life).fold(f64::NAN, f64::max).max(1.0)
+    let found = |u: usize| st.tasks.found.get(u).is_some_and(|&y| y >= 0);
+    C.tasks.uses.iter().enumerate().filter(|&(i, u)| u.on_land(s, P) && sh[u.class] > 0.0 && !u.rented() && found(i)).map(|(_, u)| u.life).fold(f64::NAN, f64::max).max(1.0)
 }
 
 /// The land's month's end (`end_month`): the year's sums at the part held this
@@ -2009,7 +2300,8 @@ fn land_end_month(st: &mut State, C: &Content, P: &Params, acc: &mut Acc, step: 
             let work = st.tasks.land_work.get(t * NS + s).copied().unwrap_or(0.0);
             if work > 0.0 {
                 // what the plant in place did this month, and what was meant
-                let now = hold(st, C, P, &sh, &st.tasks.land_held[t][s], &|k| land_parts(st, t, s, k));
+                let th = whole_of_sector(C, P, s);
+                let now = hold(st, C, P, t, &sh, &th, &st.tasks.land_held[t][s], &|k| land_parts(st, t, s, k));
                 if let Some((mach, _)) = &now {
                     for (u, &n) in mach.iter().enumerate().filter(|(_, n)| **n > 0.0) {
                         for &(g, v) in &tb.uses[u].run {
@@ -2018,7 +2310,7 @@ fn land_end_month(st: &mut State, C: &Content, P: &Params, acc: &mut Acc, step: 
                     }
                 }
                 let held = now.map_or([0.0; K], |h| h.1);
-                let aim = hold(st, C, P, &sh, &st.tasks.land_auto[t][s], &|k| land_parts(st, t, s, k)).map_or([0.0; K], |h| h.1);
+                let aim = hold(st, C, P, t, &sh, &th, &st.tasks.land_auto[t][s], &|k| land_parts(st, t, s, k)).map_or([0.0; K], |h| h.1);
                 let h = by_hand.get_or_insert([0.0; K]);
                 for k in 0..K {
                     acc.land_work[s][k] += work * sh[k];
@@ -2032,11 +2324,12 @@ fn land_end_month(st: &mut State, C: &Content, P: &Params, acc: &mut Acc, step: 
                 st.tasks.land_auto[t][s][k] = toward(tb, land_parts(st, t, s, k), k, x, target, step, st.tasks.land_fill[t][s]);
                 st.tasks.land_held[t][s][k] = st.tasks.land_held[t][s][k].min(st.tasks.land_auto[t][s][k]);
             }
+            let life = land_life(st, C, P, s);
             let plant = &mut st.tasks.land_plant[t][s];
             if plant.iter().any(|&v| v > 0.0) {
                 let value: f64 = tb.plant_goods.iter().enumerate().map(|(j, &g)| plant[j] * st.price[(t, g)]).sum();
                 acc.land_return += P.hurdle / 12.0 * value;
-                let wear = 1.0 / (12.0 * land_life(C, P, s));
+                let wear = 1.0 / (12.0 * life);
                 plant.iter_mut().for_each(|v| *v *= 1.0 - wear);
             }
         }
@@ -2130,9 +2423,9 @@ pub fn cart_hiring(st: &mut State, C: &Content, P: &Params) -> bool {
         if st.town_active[t] {
             let auto = st.tasks.cart_auto[t];
             let hours = st.tasks.cart_work[t];
-            let held = held_by_plant(st, C, P, &sh, &auto, hours, &st.tasks.cart_plant[t], &|k| cart_parts(st, t, k));
+            let held = held_by_plant(st, C, P, t, &sh, &whole_of_carting(C, P), &auto, hours, &st.tasks.cart_plant[t], &|k| cart_parts(st, t, k));
             st.tasks.cart_held[t] = held;
-            if let Some(mx) = mix_of(st, C, P, &sh, &held, &|k| cart_parts(st, t, k), &|g| st.price[(t, g)]) {
+            if let Some(mx) = mix_of(st, C, P, t, &sh, &whole_of_carting(C, P), &held, &|k| cart_parts(st, t, k), &|g| st.price[(t, g)]) {
                 // the carters are hired for last month's fill of the lorries' oil: the
                 // part of the lorries' work it left idle is done by hand, as on the land
                 h = mx.hands + mx.machine_work * (1.0 - st.tasks.cart_run_fill[t]);
@@ -2200,13 +2493,13 @@ pub fn cart_orders(st: &State, C: &Content, P: &Params, budgets: &[f64]) -> Opti
             continue;
         }
         let price = |g: usize| st.price[(t, g)];
-        if let Some(mx) = mix_of(st, C, P, &sh, &st.tasks.cart_held[t], &|k| cart_parts(st, t, k), &price) {
+        if let Some(mx) = mix_of(st, C, P, t, &sh, &whole_of_carting(C, P), &st.tasks.cart_held[t], &|k| cart_parts(st, t, k), &price) {
             for &(g, v) in &mx.run {
                 run[(t, g)] += w * v;
                 any = true;
             }
         }
-        if let Some(aim) = mix_of(st, C, P, &sh, &st.tasks.cart_auto[t], &|k| cart_parts(st, t, k), &price) {
+        if let Some(aim) = mix_of(st, C, P, t, &sh, &whole_of_carting(C, P), &st.tasks.cart_auto[t], &|k| cart_parts(st, t, k), &price) {
             for (j, &g) in C.tasks.plant_goods.iter().enumerate() {
                 let need = aim.plant.iter().find(|p| p.0 == g).map_or(0.0, |p| w * p.1);
                 let x = PORT_SHARE * (need - st.tasks.cart_plant[t][j]).max(0.0);
@@ -2339,7 +2632,7 @@ fn cart_end_month(st: &mut State, C: &Content, P: &Params, acc: &mut Acc, step: 
     for t in (0..st.T_max).filter(|&t| st.town_active[t]) {
         let work = st.tasks.cart_work[t];
         if work > 0.0 && st.wage[t] > 0.0 {
-            let aim = hold(st, C, P, &sh, &st.tasks.cart_auto[t], &|k| cart_parts(st, t, k)).map_or(0.0, |h| h.1[HAUL]);
+            let aim = hold(st, C, P, t, &sh, &whole_of_carting(C, P), &st.tasks.cart_auto[t], &|k| cart_parts(st, t, k)).map_or(0.0, |h| h.1[HAUL]);
             let (h, m) = (st.tasks.cart_hands[t], st.tasks.cart_cost[t]);
             let kappa = h + m / st.wage[t];
             let bill = work * (h * st.wage[t] + m);
@@ -2422,11 +2715,13 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
         land_value: acc.land_value,
         run_used: acc.run_used.clone(),
         use_run: C.tasks.uses.iter().zip(&acc.use_run).map(|(u, a)| [if a[1] > 0.0 { a[0] / a[1] } else { f64::NAN }, ratio(a[1], acc.work[u.class])]).collect(),
+        use_at_one: acc.use_one.iter().zip(&acc.use_run).map(|(&x, a)| if a[1] > 0.0 { x / a[1] } else { f64::NAN }).collect(),
         farm_out: acc.farm[0] / n,
         farm_hands: acc.farm[1] / n,
         nitrogen_out: acc.farm[2] / n,
         breeding_out: acc.farm[3] / n,
         husbandry_out: acc.farm[4] / n,
+        land_ceiling: acc.land_ceiling / n,
         cart_work: acc.cart[0] / n,
         cart_held: if acc.cart[0] > 0.0 { acc.cart[1] / acc.cart[0] } else { 0.0 },
         cart_aim: if acc.cart[0] > 0.0 { acc.cart[5] / acc.cart[0] } else { 0.0 },
@@ -2488,11 +2783,18 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
                 st.tasks.found[u] = next;
                 st.tasks.quality[u] = 1.0;
             }
-        } else {
+        } else if !P.tasks.rungs {
             // the control: held still from `freeze_from`
             let to = P.tasks.freeze_from.map_or(next, |y| next.min(y)).max(st.tasks.found[u]);
-            st.tasks.quality[u] = (1.0 + us.pace).powf((to - st.tasks.found[u]) as f64).min(us.cap);
+            st.tasks.quality[u] = m::powf(1.0 + us.pace, (to - st.tasks.found[u]) as f64).min(us.cap);
         }
+    }
+    // step 4's stage 3 (docs/rules/tasks.md, "Rungs"): each use's quality in each
+    // town, its ladder summed on the town's know of each rung; no `pace`, no `cap`
+    if P.tasks.rungs {
+        let T = st.T_max;
+        let tq: Vec<Vec<f64>> = (0..T).map(|t| C.tasks.uses.iter().map(|us| crate::ladder::ceiling(&us.rungs, |i| st.know[(t, i)])).collect()).collect();
+        st.tasks.town_quality = tq;
     }
 }
 
@@ -2556,8 +2858,8 @@ pub fn rank_correlation(x: &[f64], y: &[f64]) -> f64 {
     let (mut sxy, mut sxx, mut syy) = (0.0, 0.0, 0.0);
     for i in 0..n {
         sxy += (rx[i] - m) * (ry[i] - m);
-        sxx += (rx[i] - m).powi(2);
-        syy += (ry[i] - m).powi(2);
+        sxx += m::powi(rx[i] - m, 2);
+        syy += m::powi(ry[i] - m, 2);
     }
     ratio(sxy, (sxx * syy).sqrt())
 }
@@ -2595,8 +2897,10 @@ pub fn rank_correlation(x: &[f64], y: &[f64]) -> f64 {
 /// the machines in place ten years after the find); and while husbandry's
 /// line is laid (`machines.husbandry_bought`, docs/rules/machines.md),
 /// `husbandry_share_Y`, of the farms' output the share grown where husbandry
-/// stands, at every mark. A fact read past the run's end is none. None unless
-/// the rule was on.
+/// stands, at every mark; and under `machines.rungs`, `land_machine_ceiling_Y`,
+/// the land machines' ceiling, the towns' mean weighted by what their land
+/// makes, at the marks from 1900. A fact read past the run's end is none. None
+/// unless the rule was on.
 pub fn facts(r: &RunResult) -> Vec<(String, Kind, f64)> {
     let (st, C) = (&r.state, &r.content);
     let mut out = Vec::new();
@@ -2822,8 +3126,13 @@ pub fn facts(r: &RunResult) -> Vec<(String, Kind, f64)> {
         // first years read their fall)
         let run = found.and_then(|y| st.tasks.years.iter().find(|t| t.year >= y && t.use_run.get(u).is_some_and(|x| x[0].is_finite() && x[1] >= 0.75)));
         let at_one = |t: &TasksYear, y: i64| -> f64 {
+            // under step 4's stage 3 each town's share is taken back by its own
+            // quality as the year runs (`TasksYear::use_at_one`): no `pace` is read
+            if r.params.tasks.rungs {
+                return t.use_at_one.get(u).copied().unwrap_or(f64::NAN);
+            }
             let to = r.params.tasks.freeze_from.map_or(t.year, |z| t.year.min(z)).max(y);
-            let q = (1.0 + us.pace).powf((to - y) as f64).min(us.cap);
+            let q = m::powf(1.0 + us.pace, (to - y) as f64).min(us.cap);
             let kn = &C.tasks.spread[k];
             match t.use_run.get(u) {
                 Some(x) if x[0].is_finite() => share_at(kn, worth(kn, x[0]) / q).clamp(us.from, us.reach),
@@ -2882,9 +3191,16 @@ pub fn facts(r: &RunResult) -> Vec<(String, Kind, f64)> {
     out.extend(land_century_facts(r, &marks));
     // husbandry bought where it pays (docs/rules/machines.md), only while its
     // line is laid: of the farms' output, the share grown where it stands
-    if C.improvements.iter().any(|i| i.kind == "husbandry") {
+    if r.params.machines.husbandry_bought && C.improvements.iter().any(|i| i.kind == "husbandry") {
         for &y in &marks {
             out.push((format!("husbandry_share_{y}"), Kind::Share, at(y).map_or(f64::NAN, |t| ratio(t.husbandry_out, t.farm_out))));
+        }
+    }
+    // the land's rungs (docs/rules/machines.md), only under their switch: the
+    // land machines' ceiling, the towns' mean, at the marks from 1900
+    if r.params.machines.rungs {
+        for &y in marks.iter().filter(|&&y| y >= 1900) {
+            out.push((format!("land_machine_ceiling_{y}"), Kind::Real, at(y).map_or(f64::NAN, |t| t.land_ceiling)));
         }
     }
     out
@@ -2966,5 +3282,47 @@ mod tests {
         // one use alone, even beyond its reach, is as it was
         assert_eq!(above_top(&tb, &[(0, 0.0, 0.2)], 0.3), None);
         assert_eq!(above_top(&tb, &[], 0.3), None);
+        // the dearest holds nothing in the town (a part of no width), though it
+        // reaches: what is held above the top goes to the dearest that holds a
+        // part (the pit's haulage above the cutter, docs/designs/pit-machines.md)
+        tb.uses.push(Use { name: "third".into(), reach: 0.33, ..Use::default() });
+        let ps = [(1, 0.0, 0.3), (2, 0.3, 0.3)];
+        assert_eq!(above_top(&tb, &ps, 0.32), Some(1), "the third holds nothing, so the whole holds above the top");
+        assert_eq!(above_top(&tb, &ps, 0.3), None);
+        // and where it holds a part it is as it was
+        let ps = [(1, 0.0, 0.3), (2, 0.3, 0.31)];
+        assert_eq!(above_top(&tb, &ps, 0.32), None);
+    }
+
+    /// The top of a part in closed form is where the sixty halvings it took the
+    /// place of found it (to a few parts in a million million), on schedules
+    /// that rise, fall and stay flat, from a start inside a stretch and on a knot.
+    #[test]
+    fn the_top_in_closed_form_is_the_halvings_top() {
+        let halvings = |kn: &[(f64, f64)], a: f64, u: f64| {
+            let (mut lo, mut hi) = (a, 1.0);
+            if units(kn, a, hi) <= u {
+                return hi;
+            }
+            for _ in 0..60 {
+                let mid = 0.5 * (lo + hi);
+                if units(kn, a, mid) < u {
+                    lo = mid;
+                } else {
+                    hi = mid;
+                }
+            }
+            0.5 * (lo + hi)
+        };
+        let spreads: [&[(f64, f64)]; 4] = [&[(0.0, 1.0), (1.0, 40.0)], &[(0.0, 2.0), (0.3, 2.0), (0.7, 30.0), (1.0, 900.0)], &[(0.0, 5.0), (0.5, 0.5), (1.0, 3.0)], &[(0.0, 1.5), (1.0, 1.5)]];
+        for kn in spreads {
+            for a in [0.0, 0.1, 0.3, 0.55, 0.9] {
+                let all = units(kn, a, 1.0);
+                for f in [0.0, 1e-6, 0.01, 0.3, 0.5, 0.77, 0.999999, 1.0, 1.5] {
+                    let (got, want) = (top_for_units(kn, a, f * all), halvings(kn, a, f * all));
+                    assert!((got - want).abs() <= 1e-12, "{kn:?} from {a} for {f} of the units: {got} against {want}");
+                }
+            }
+        }
     }
 }

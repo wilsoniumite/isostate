@@ -327,6 +327,36 @@ fn the_steam_world_is_read_whole() {
     assert!(P.tasks.tending);
 }
 
+/// The matter world (docs/worlds/matter.md): today's goods, sectors and methods as
+/// matter writes them, laid over the game's by name, with a kind of task for every
+/// method. Read and played as content (no run): the world's files are the
+/// compile's, and this fails any change that stops them being laid.
+#[test]
+fn the_matter_world_is_read_whole() {
+    let P = world_params("matter");
+    let C = played(&P).unwrap();
+    let game = played(&default_params()).unwrap();
+    assert_eq!(C.good_name, game.good_name, "the world re-keys today's goods by name");
+    assert_eq!(C.method_name, game.method_name, "the world re-keys today's methods by name");
+    assert_eq!(C.sector_name, game.sector_name, "the world re-keys today's sectors by name");
+    assert_eq!((C.good_name.len(), C.method_name.len(), C.NS), (30, 51, 7));
+    // one output each
+    for m in 0..C.method_name.len() {
+        assert_eq!(C.method_outputs[m].len(), 1, "{} has more than one output", C.method_name[m]);
+    }
+    for s in 0..C.NS {
+        assert_eq!(C.sector_outputs[s].len(), 1, "{} has more than one output", C.sector_name[s]);
+    }
+    // a kind for every method: none is left with no classes
+    for m in 0..C.method_name.len() {
+        let total: f64 = C.tasks.method[m].iter().sum();
+        assert!((total - 1.0).abs() < 1e-9, "{} has no kind of task", C.method_name[m]);
+    }
+    // the world changes the cards: the bloomery is matter's, not today's
+    let b = C.method_name.iter().position(|n| n == "bloomery").unwrap();
+    assert!(C.m_labor[b] != game.m_labor[b], "the bloomery's labour is today's");
+}
+
 #[test]
 fn the_still_world_is_read_whole() {
     // every key of its params.toml is a parameter of the game (the reader refuses any other)
@@ -435,15 +465,18 @@ fn history_has_a_sourced_year_for_every_idea() {
 /// switch off and on.
 #[test]
 fn the_worlds_read_the_same_with_causes_off_and_on() {
-    for world in ["steampunk", "still"] {
+    for world in ["steampunk", "still", "matter"] {
         let mut P = world_params(world);
         let off = played(&P).unwrap();
         P.tree.causes = true;
         let on = played(&P).unwrap();
         // the same machines; the steam world's on the same ideas (the still world
         // reads the game's machines, which take ideas under the switch, and it
-        // finds none of them: no draw finds anything there, and its tasks are off)
-        let names = |C: &Content| C.tasks.uses.iter().map(|u| (u.name.clone(), if world == "still" { None } else { u.idea.map(|t| C.tech_name[t].clone()) })).collect::<Vec<_>>();
+        // finds none of them: no draw finds anything there, and its tasks are off;
+        // the matter world copies the game's machines as they stand, so it too
+        // has the same machines but not the same ideas: eight of them take an
+        // idea only under the switch, as the game's do)
+        let names = |C: &Content| C.tasks.uses.iter().map(|u| (u.name.clone(), if world != "steampunk" { None } else { u.idea.map(|t| C.tech_name[t].clone()) })).collect::<Vec<_>>();
         assert_eq!(names(&on), names(&off), "{world}");
     }
     // the steam world's machines each name their idea, so they do in either form

@@ -42,9 +42,10 @@ pub const STANDARD: &str = include_str!("../assets/living.toml");
 
 /// A catalogue's text with these plants' rows saying `in = "woods"` and no other plant's row
 /// saying it or `in = "shade"`, each named row found once: the tests' woods' floor, whatever the
-/// catalogue's own rows say (`&[]`: none on it).
+/// catalogue's own rows say (`&[]`: none on it). Its line ends are made `\n` first, as `with_line`'s are.
 #[cfg(test)]
 pub fn on_the_woods_floor(text: &str, names: &[&str]) -> String {
+    let text = text.replace("\r\n", "\n");
     let mut parts = text.split("[[plant]]\n");
     let mut out = parts.next().unwrap_or_default().to_string();
     let mut found = vec![0; names.len()];
@@ -65,10 +66,11 @@ pub fn on_the_woods_floor(text: &str, names: &[&str]) -> String {
     out
 }
 
-/// A catalogue's text with this line added to these plants' rows, each row found once.
+/// A catalogue's text with this line added to these plants' rows, each row found once. Its line
+/// ends are made `\n` first: a Windows checkout gives the built-in catalogue `\r\n`.
 #[cfg(test)]
 pub fn with_line<'a>(text: &str, names: impl IntoIterator<Item = &'a str>, line: &str) -> String {
-    names.into_iter().fold(text.to_string(), |t, name| {
+    names.into_iter().fold(text.replace("\r\n", "\n"), |t, name| {
         let row = format!("[[plant]]\nname = \"{name}\"\n");
         assert_eq!(t.matches(&row).count(), 1, "the plant \"{name}\"");
         t.replace(&row, &format!("{row}{line}\n"))

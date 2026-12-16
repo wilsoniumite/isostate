@@ -19,8 +19,10 @@ fn prints(s: &Settings) -> [u64; 3] {
 
 /// Taken from main before the three were settings (10 December 2026, at
 /// main's da98fe69): a change to how a planet is made moves them, and must
-/// say so here.
-const BEFORE: [u64; 3] = [0x5d06_4858_ac81_d2b3, 0x4925_8e23_0085_57a0, 0x4ac4_328a_7794_6560];
+/// say so here. The worn land's was taken again on 14 December 2026, when the
+/// planet's maths became `libm`'s (src/m.rs): it was 0x4ac4_328a_7794_6560
+/// with Windows' own; the plates' and the rock's did not move.
+const BEFORE: [u64; 3] = [0x5d06_4858_ac81_d2b3, 0x4925_8e23_0085_57a0, 0xf8a1_1006_269c_8e4b];
 
 #[test]
 fn the_three_at_todays_values_leave_the_planet_as_it_was() {
@@ -139,4 +141,37 @@ fn the_river_fill_and_the_sawtooth_move_only_the_worn_land() {
             assert!((out - b.to_sea_km3).abs() <= 1e-6 * b.to_sea_km3, "{name}: brought to the sea {} km³, on the front and in the deep {out}: {b:?}", b.to_sea_km3);
         }
     }
+}
+
+/// A riding continent shortens over its trench (`shorten`, docs/designs/
+/// globe.md, "The high mountains by their cause"): off as the game comes,
+/// with its three numbers at today's values, so the planet is as it was (the
+/// first test); on, the margins fold, so the plates' land moves and its
+/// floating crust holds more than without.
+#[test]
+fn the_margins_shortening_moves_the_plates_and_thickens_the_floating_crust() {
+    let s = small();
+    assert!(!s.shorten && (s.shorten_share, s.shorten_km, s.shorten_width_km) == (0.14, 108.0, 11.0) && !s.arc_whole);
+    let mut t = s.clone();
+    t.set("shorten", "true").unwrap();
+    let (p, q) = (make(3, &s), make(3, &t));
+    assert_ne!(q.fingerprint(), p.fingerprint(), "the shortening moved nothing");
+    let held = |p: &isostate_globe::Planet| (0..p.grid.cells()).filter(|&c| p.kind[c].floats()).map(|c| p.thickness_km[c] as f64 * p.grid.area_km2(c)).sum::<f64>();
+    assert!(held(&q) > held(&p), "floating crust {} km³ with the shortening, {} without", held(&q), held(&p));
+}
+
+/// The arcs' magma laid behind the whole trench (`arc_whole`, docs/designs/
+/// globe.md, "The fold's second try"): off as the game comes; on, the arcs'
+/// crust is laid under the volcanoes, and next to none of it on the trench's
+/// own edge, where the nearest-cell spreading laid the front rows' yield.
+#[test]
+fn the_arcs_laid_behind_the_whole_trench_leave_the_trenchs_edge() {
+    let s = small();
+    assert!(!s.arc_whole);
+    let mut t = s.clone();
+    t.set("arc_whole", "true").unwrap();
+    let (p, q) = (make(3, &s), make(3, &t));
+    let edge = |p: &isostate_globe::Planet| p.log.iter().map(|l| l.arc_edge_km3).sum::<f64>() / p.log.iter().map(|l| l.arc_km3).sum::<f64>().max(1e-9);
+    eprintln!("the arcs' crust within 40 km of the trench: {:.3} off, {:.3} on", edge(&p), edge(&q));
+    assert!(edge(&q) < 0.1 && edge(&q) < 0.5 * edge(&p), "the arcs' crust within 40 km of the trench: {} off, {} on", edge(&p), edge(&q));
 }

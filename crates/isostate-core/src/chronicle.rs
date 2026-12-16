@@ -24,6 +24,7 @@
 //! Switched off, every function here returns at once and `State::chron` stays
 //! empty, so a port run's `events.json` does not change by a byte.
 
+use isostate_globe::m;
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
@@ -190,7 +191,7 @@ fn sig6(x: f64) -> f64 {
     if !x.is_finite() || x == 0.0 {
         return x;
     }
-    let scale = 10f64.powi(5 - x.abs().log10().floor() as i32);
+    let scale = m::powi(10f64, 5 - m::log10(x.abs()).floor() as i32);
     // a number too small to scale is left as it is
     if scale.is_finite() && scale > 0.0 { (x * scale).round() / scale } else { x }
 }
@@ -549,7 +550,7 @@ pub fn grain_reason(st: &State, P: &Params, good: &str, rose: bool) -> Option<&'
     if !(now > 0.0 && last > 0.0) {
         return None;
     }
-    let (now, last) = (now.ln(), last.ln());
+    let (now, last) = (m::ln(now), m::ln(last));
     let (sd, news) = (H.island_sd, H.news_z * H.island_sd);
     let moved = now - last;
     match rose {
@@ -964,7 +965,7 @@ fn declines(st: &State, P: &Params, ch: &mut ChronicleState, year: i64, events: 
         }
     }
     if reason.is_empty() {
-        let g = P.growth_slope * st.y_ratio[t].max(1e-3).ln() + P.growth_base;
+        let g = P.growth_slope * m::ln(st.y_ratio[t].max(1e-3)) + P.growth_base;
         reason = if g < 0.0 {
             " Incomes there no longer keep a family: it buries more than it christens.".to_string()
         } else {

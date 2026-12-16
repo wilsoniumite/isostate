@@ -139,7 +139,9 @@ fn on_a_ship_loads_at_any_shore_for_a_landing() {
 /// "Why the colony moves"): history's rates are money a ton, and the far
 /// cost's journeys (`far::journey_paths`) weigh each step by river, at sea or
 /// by canal by the port's cost over the graph's. Played at landfall on planet
-/// 3 for a year, before the motor, with the switch on (and the far cost, as
+/// 7 for a year (planet 3 until 14 December 2026: on the planet with the
+/// lowland, planet 3's landfall harbour lies on a delta, and 2 of its 4,942
+/// squares are reached by ground alone; on planet 7, 826 of 6,126), before the motor, with the switch on (and the far cost, as
 /// the game has it): a square reached by ground alone is reached in its
 /// carting path's units, and a square reached over the water later than its
 /// path, never sooner. Off, the journey is the carting's path to the bit
@@ -147,7 +149,7 @@ fn on_a_ship_loads_at_any_shore_for_a_landing() {
 #[test]
 fn on_a_journey_on_the_water_takes_the_time_it_took() {
     let mut P = default_params();
-    P.seed = 3;
+    P.seed = 7;
     P.n_families = 6;
     P.end_year = Some(1752);
     landfall::set_start(&mut P, "landfall").unwrap();

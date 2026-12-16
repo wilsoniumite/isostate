@@ -94,7 +94,7 @@ fn a_game_on_a_piece_of_a_globe_is_saved_and_played_again_on_it() {
     assert!(g.on_land() && g.island() == island && g.sim.params.land.globe.enabled);
     g.year().unwrap();
     let text = g.save(0).to_text();
-    assert!(!text.contains("\"island\"") && text.contains("\"format\": 4"), "a piece of a globe is the land as it comes: the save says nothing of it");
+    assert!(!text.contains("\"island\"") && text.contains("\"format\": 6") && text.contains(&format!("\"land_model\": {}", GlobeParams::game().model())), "a piece of a globe is the land as it comes: the save says nothing of it but the land's model (layout 6)");
     let back = save::load(&save::Save::from_text(&text).unwrap(), |_| {}).unwrap();
     assert!(!back.drifted && back.refused.is_empty());
     assert_eq!(back.game.sim.st.world.terrain, g.sim.st.world.terrain);
@@ -573,4 +573,36 @@ fn the_region_is_put_where_asked_kept_on_land_and_saved() {
     R.land.globe.lon = Some(10.0);
     assert!(R.check().unwrap_err().contains("lat and lon together"));
     assert!(Island::parse("lat=20,lon=10").unwrap().set(&mut params::test_island()).is_err());
+}
+
+/// The planet's own view (`crates/isostate-planet`) outlines a region picked
+/// on its globe by `chosen_by`, run on the land it keeps, and keeps it for the
+/// game from the planet in hand by `keep_region`: the region is the one
+/// `chosen` gives, and the area kept is the one the game makes there, to the
+/// bit, read back where the game reads it. On a small planet, kept in the
+/// full one's place.
+#[test]
+fn a_region_picked_on_the_planets_own_view_is_the_games() {
+    let seed = 3;
+    globeland::set_cache_dir(small_globes());
+    let s = globeland::small_planet();
+    let p = isostate_globe::make(seed, &s);
+    let w = isostate_globe::wear(&p);
+    let land = |q: isostate_globe::grid::V3| {
+        let c = w.grid.cell_of(q);
+        w.height_m[c] + w.ice(c) > 0.0
+    };
+    for &(la, lo) in &[(0.0, 0.0), (25.0, 100.0), (-40.0, -150.0), (89.0, 10.0), (-10.0, 60.0)] {
+        assert_eq!(globeland::chosen_by(&land, w.climate.grid.radius_km, (la, lo)), globeland::chosen(&p, &w, Some((la, lo))), "at {la}, {lo}");
+    }
+    let mut g = GlobeParams::game();
+    (g.lat, g.lon) = (Some(-10.0), Some(60.0));
+    let path = globeland::cache_path(seed, &g).unwrap();
+    let _ = std::fs::remove_file(&path);
+    globeland::keep_region(seed, &g, &p, &w).unwrap();
+    assert!(path.is_file() && globeland::cached(seed, &g));
+    let kept = globeland::area(seed, &g).unwrap();
+    let made = globeland::make_at(seed, &s, g.at()).unwrap();
+    assert!(kept == made, "the region kept from the planet in hand is not the one made there");
+    assert!(globeland::planet_name(seed, &g).is_ok_and(|n| path.file_name().unwrap().to_string_lossy().starts_with(&format!("{n}-"))));
 }

@@ -5,6 +5,7 @@
 //! running-sum uniform filter is reproduced step by step, because its rounding
 //! leaks into firm agglomeration counts).
 
+use isostate_globe::m;
 use std::collections::VecDeque;
 
 /// Boundary handling of `uniform_filter`.
@@ -37,7 +38,7 @@ fn extend(line: &[f64], i: isize, mode: Mode) -> f64 {
 
 /// scipy `uniform_filter1d` on one line: a running sum of the raw values updated by
 /// `entering - leaving`, divided by `size` on output (checked bit for bit against scipy 1.18).
-fn uniform_filter_line(line: &[f64], size: usize, mode: Mode, out: &mut [f64]) {
+pub(crate) fn uniform_filter_line(line: &[f64], size: usize, mode: Mode, out: &mut [f64]) {
     let n = line.len();
     let size1 = (size / 2) as isize;
     let size2 = size as isize - size1 - 1;
@@ -236,7 +237,7 @@ fn spline_prefilter_line(c: &mut [f64]) {
     }
     // causal initialisation (mirror)
     let mut z_i = z;
-    let z_n_1 = z.powf((n - 1) as f64);
+    let z_n_1 = m::powf(z, (n - 1) as f64);
     c[0] += z_n_1 * c[n - 1];
     for i in 1..n - 1 {
         c[0] += z_i * (c[i] + z_n_1 * c[n - 1 - i]);

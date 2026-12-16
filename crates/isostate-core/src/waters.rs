@@ -10,6 +10,7 @@
 
 use std::collections::VecDeque;
 
+use isostate_globe::m;
 use isostate_globe::wear::{NONE, runoff_months, shares};
 
 use crate::globeland::{Area, Mended};
@@ -43,7 +44,7 @@ pub struct Waters {
 /// river `landwater::river_width` wide (11 √q) carries its water at 0.5 q^0.1
 /// m/s: 0.45 m at 10 m³/s, 2.9 m at 1,000, 24 m at the Amazon's 200,000.
 pub fn depth_m(q: f32) -> f32 {
-    DEPTH_M * q.max(0.0).powf(DEPTH_F)
+    DEPTH_M * m::powff(q.max(0.0), DEPTH_F)
 }
 const DEPTH_M: f32 = 0.18;
 const DEPTH_F: f32 = 0.4;
@@ -55,7 +56,7 @@ const DEPTH_F: f32 = 0.4;
 /// mean in June and half of it in November, a depth of 24 m) some 10 m from
 /// low water to high, as the Rio Negro rises.
 pub fn stage(share: f32) -> f32 {
-    share.max(0.0).powf(DEPTH_F) - 1.0
+    m::powff(share.max(0.0), DEPTH_F) - 1.0
 }
 
 /// How far over its drawn level a river of mean flow `q` stands at `stage`, m.
@@ -83,7 +84,7 @@ const NEAR_RESONANCE: f64 = 1.4;
 /// deep raises it by under one per cent, 200 km and 50 m by 3.4 times.
 pub fn range_m(l_m: f64, h_m: f64) -> f32 {
     let x = (M2 * l_m / (9.81 * h_m.max(1.0)).sqrt()).min(NEAR_RESONANCE);
-    OPEN_RANGE_M / x.cos() as f32
+    OPEN_RANGE_M / m::cos(x) as f32
 }
 
 /// How far a cell's level ground lies on a hardpan, 0 to 1, from its year
@@ -296,7 +297,7 @@ mod tests {
         assert!((range_m(30_000.0, 100.0) / OPEN_RANGE_M - 1.0).abs() < 0.01);
         let wide = range_m(200_000.0, 50.0) / OPEN_RANGE_M;
         assert!((3.2..3.6).contains(&wide), "{wide}");
-        assert!(range_m(1e7, 10.0) <= OPEN_RANGE_M / (NEAR_RESONANCE.cos() as f32) + 1e-3);
+        assert!(range_m(1e7, 10.0) <= OPEN_RANGE_M / (m::cos(NEAR_RESONANCE) as f32) + 1e-3);
         assert!(range_m(100_000.0, 30.0) > range_m(50_000.0, 30.0));
     }
 

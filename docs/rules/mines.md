@@ -304,7 +304,7 @@ down is fresh (its `mine_dug` is set back to nought); a square taken away
 keeps what was raised from it, which no longer matters.
 
 On island 7 under the game's rules (`cargo test --profile work -p
-isostate-core --test ground -- --nocapture`): coal laid on 26 squares by
+isostate-core --test all ground:: -- --nocapture`): coal laid on 26 squares by
 Glenwick, the most peopled town with no coal in its district, in January 1790
 was sunk at that year's review; three collieries stood on it by 1799, and coal
 in Glenwick cost 0.070 of a month's wage in December 1799 and 0.063 in
@@ -1421,7 +1421,7 @@ landlords' in 1750, 0.679 against 0.644, which the warm-up sets).
 
 ## Checking it
 
-`cargo test -p isostate-core --release --test mines`: off is the port and
+`cargo test -p isostate-core --release --test all mines::`: off is the port and
 fills nothing; money is conserved for forty years and for twenty with six
 families, and a run is deterministic; under the commons seed 3 is played
 past the years it stopped in (to 1763 with six families and 1765 with

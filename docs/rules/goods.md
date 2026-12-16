@@ -156,7 +156,7 @@ All with `--profile work`, on the shared machine.
 
 - Main's content, the mended code against main's: islands 1 to 8 to 1900 under the game's rules,
   0 of 12,208 facts differ, seed for seed; the port's golden test and the game's hold.
-- The whole proof (`cargo test --profile work -p isostate-core --test new_good -- --ignored
+- The whole proof (`cargo test --profile work -p isostate-core --test all -- new_good:: --ignored
   --nocapture --test-threads=1 --skip probe`, 493 seconds on the clock), every fact the sweep takes
   and every yearly mean of every series, bit for bit, the test goods' own aside:
   - eight test goods from 1750 (one opening at its ceiling, one like electricity, not carried and not

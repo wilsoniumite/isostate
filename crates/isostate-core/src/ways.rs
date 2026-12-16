@@ -35,6 +35,7 @@
 //! it and the ground), its locks take materials by the height climbed, it may
 //! start from any town or navigable river, and it keeps its own knowledge.
 
+use isostate_globe::m;
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::content::Content;
@@ -81,30 +82,12 @@ pub struct BuildCost {
     pub slope: f64,
     /// A cell that already carries the way.
     pub laid: f64,
-    /// climb (docs/rules/railways.md, "What a climb costs"): a way that climbs
-    /// by its grade. None prices height by `slope` alone.
-    pub grade: Option<Grade>,
     /// climb (docs/rules/canals.md, "What a climb costs"): the mean flow in
     /// cubic metres a second that a cell's stream, or a higher neighbour's,
     /// must have for the way to pass the cell (a canal's pound must be fed).
     /// Nought asks nothing of the water.
     pub fed: f64,
 }
-
-/// A way that climbs by its grade (`BuildCost::grade`): a link that rises h
-/// between two cells takes at least h / `ruling` of line, so where that is
-/// longer than the link the line winds and the link is priced by that length;
-/// a link steeper than `bank` straight is refused, as the sea is.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Grade {
-    /// The ruling grade, rise over length (1 in 100 is 0.01).
-    pub ruling: f64,
-    /// The steepest grade a link may have straight, worked with a banking engine.
-    pub bank: f64,
-}
-
-/// A cell's side in metres, for the climb's grades.
-pub const CELL_M: f64 = 2000.0;
 
 /// What `build_graph` charges for a link it refuses: the sea's price, which the
 /// promoters' route search takes as no way at all.
@@ -282,7 +265,7 @@ fn path_length(path: &[usize], W: usize) -> f64 {
         .windows(2)
         .map(|p| {
             let (dy, dx) = ((p[1] / W) as f64 - (p[0] / W) as f64, (p[1] % W) as f64 - (p[0] % W) as f64);
-            dy.hypot(dx)
+            m::hypot(dy, dx)
         })
         .collect();
     pairwise_sum(&steps)
@@ -290,7 +273,7 @@ fn path_length(path: &[usize], W: usize) -> f64 {
 
 /// Distance between two cells, in cells.
 fn apart(W: usize, a: usize, b: usize) -> f64 {
-    ((a / W) as f64 - (b / W) as f64).hypot((a % W) as f64 - (b % W) as f64)
+    m::hypot((a / W) as f64 - (b / W) as f64, (a % W) as f64 - (b % W) as f64)
 }
 
 /// The graph a route is searched on: what each step costs to build.
@@ -310,9 +293,8 @@ pub fn build_graph(world: &World, laid: &[bool], b: &BuildCost) -> tr::Graph {
             if laid[c] { b.laid } else { base + b.river * (world.river[c] as u8 as f64) }
         })
         .collect();
-    // climb: the cells a pound can be fed in, and a unit of height in metres
+    // climb: the cells a pound can be fed in
     let fed = if b.fed > 0.0 { fed(world, b.fed) } else { Vec::new() };
-    let metres = h_ref(world);
     // metres (docs/rules/land.md): the height read past `h_ref` where the rule is on
     let h = crate::landcells::way_heights(world);
     let mut w = vec![f64::INFINITY; N * 8];
@@ -321,13 +303,6 @@ pub fn build_graph(world: &World, laid: &[bool], b: &BuildCost) -> tr::Graph {
             let Some(n) = tr::neighbour(H, W, a, k) else { continue };
             let step = tr::step_len(k);
             let mut cost = step * 0.5 * (cell[a] + cell[n]) + b.slope * (h[a] - h[n]).abs();
-            // climb (docs/rules/railways.md): the line winds to climb at its
-            // ruling grade, and no link is steeper straight than the bank
-            if let Some(g) = b.grade {
-                let (rise, run) = ((h[a] - h[n]).abs() * metres, step * CELL_M);
-                let length = step.max(rise / g.ruling / CELL_M);
-                cost = if rise > g.bank * run { REFUSED } else { length * 0.5 * (cell[a] + cell[n]) + b.slope * (h[a] - h[n]).abs() };
-            }
             // climb (docs/rules/canals.md): no pound where no stream can feed it
             if !fed.is_empty() && !(fed[a] && fed[n]) {
                 cost = REFUSED;
@@ -422,7 +397,7 @@ fn take_up(g: &mut tr::Graph, laid: &Laid) {
 /// cheaper. Only what a cheaper edge can reach more cheaply is visited, so
 /// reckoning a short branch costs a search over its own neighbourhood and not
 /// over the whole map. The result is what a search from scratch would give.
-fn improve(g: &tr::Graph, base: &[f64], changed: &[(usize, f64)]) -> Vec<f64> {
+pub(crate) fn improve(g: &tr::Graph, base: &[f64], changed: &[(usize, f64)]) -> Vec<f64> {
     use std::cmp::Reverse;
     use std::collections::BinaryHeap;
     if g.has_boats() {
@@ -572,7 +547,12 @@ impl Net {
         let act: Vec<usize> = (0..st.T_max).filter(|&t| st.town_active[t]).collect();
         let nodes: Vec<(usize, f64)> = act.iter().map(|&t| (st.town_node[t], 0.0)).collect();
         let d = tr::distances(&g, &nodes);
-        let route = build_graph(&st.world, &laid, &way.build);
+        // (the railway's route reads the course's card where `ways.rail_route` acts)
+        let route = if way.id == RAILWAY && crate::rail_course::route_on(st, P) && !st.rc.route_works.is_empty() {
+            crate::rail_course::route_graph(st)
+        } else {
+            build_graph(&st.world, &laid, &way.build)
+        };
         let heads = way.heads.map_or_else(Vec::new, |heads| heads(st));
         let any = laid.iter().any(|&l| l) || !heads.is_empty();
         Net { laid, any, heads, g, act, d, from_town: BTreeMap::new(), route, reach: None }
@@ -932,6 +912,10 @@ fn promote(st: &mut State, C: &Content, P: &Params, way: &Way, book: &mut WayBoo
     book.pair_cooldown.retain(|_, until| *until > year);
     book.spot_cooldown.retain(|_, until| *until > year);
     let W = st.world.W;
+    // the railway's route on the course's card (docs/rules/rail-course.md, "The route"): off, nothing
+    if way.id == RAILWAY {
+        crate::rail_course::route_prices(st, C, P, year);
+    }
     let mut net = Net::new(st, P, way);
 
     // ---- trunks: pairs of towns, the busiest first
@@ -1326,55 +1310,18 @@ mod tests {
 
     /// A route between the first two towns, as the promoters would find it.
     fn a_line(st: &State, way: &Way) -> Vec<usize> {
+        a_line_to(st, way, 1)
+    }
+
+    /// A route between the first town and the `k`-th, as the promoters would find it.
+    fn a_line_to(st: &State, way: &Way, k: usize) -> Vec<usize> {
         let route = build_graph(&st.world, &vec![false; st.N], &way.build);
         let act: Vec<usize> = (0..st.T_max).filter(|&t| st.town_active[t]).collect();
-        let (na, nb) = (st.town_node[act[0]], st.town_node[act[1]]);
+        let (na, nb) = (st.town_node[act[0]], st.town_node[act[k]]);
         let paths = tr::dijkstra(&route, &[(na, 0.0)], Some(nb));
         let path = tr::path_cells(&paths.pred, na, nb);
         assert!(path.len() > 3, "the two towns are joined over land");
         path
-    }
-
-    /// climb (docs/rules/railways.md, "What a climb costs"): with `railways.climb`
-    /// a line found between two towns is nowhere steeper straight than the bank,
-    /// a link steeper than the ruling grade is priced by the length the line
-    /// winds, and the 40 cells for a unit of height are gone.
-    #[test]
-    fn a_railway_climbs_by_its_grade() {
-        let (P, C) = (default_params(), default_content());
-        let (st, _) = init_state(&P, &C);
-        let mut P = P;
-        P.railways.climb = true;
-        let way = crate::railways::way(&st, &C, &P);
-        let route = build_graph(&st.world, &vec![false; st.N], &way.build);
-        let (w, metres) = (&st.world, h_ref(&st.world));
-        let (mut wound, mut refused) = (0, 0);
-        for a in (0..st.N).filter(|&a| w.land[a]) {
-            for k in 0..8 {
-                let Some(n) = tr::neighbour(w.H, w.W, a, k) else { continue };
-                if !w.land[n] {
-                    continue;
-                }
-                let (rise, run) = ((w.h[a] - w.h[n]).abs() * metres, tr::step_len(k) * CELL_M);
-                let cost = route.w[a * 8 + k];
-                if rise > crate::railways::BANK * run {
-                    assert_eq!(cost, REFUSED);
-                    refused += 1;
-                } else if rise > crate::railways::RULING * run {
-                    let level = build_graph(&st.world, &vec![false; st.N], &BuildCost { grade: None, slope: 0.0, ..way.build.clone() });
-                    let ratio = cost / level.w[a * 8 + k];
-                    assert!((ratio - rise / crate::railways::RULING / run).abs() < 1e-9, "a link wound {ratio} times for {rise} m over {run} m");
-                    wound += 1;
-                }
-            }
-        }
-        assert!(wound > 0, "some link climbs faster than the ruling grade");
-        let path = a_line(&st, &way);
-        for p in path.windows(2) {
-            let run = apart(w.W, p[0], p[1]) * CELL_M;
-            assert!((w.h[p[0]] - w.h[p[1]]).abs() * metres <= crate::railways::BANK * run + 1e-9);
-        }
-        eprintln!("links wound {wound}, refused {refused}; a line of {} cells between the first two towns", path.len());
     }
 
     /// climb (docs/rules/canals.md, "What a climb costs"): with `canals.climb`
@@ -1624,9 +1571,13 @@ mod tests {
         let (mut P, C) = (default_params(), default_content());
         P.canals.enabled = false;
         let canal = crate::canals::way(&st, &C, &P);
-        let path = a_line(&st, &railway);
+        // the first town and the third, both inland: on the planet with the lowland (since 14
+        // December 2026) the first and the second are joined by water already, more cheaply than
+        // any canal could join them (6.64 apart with the canal and without it), where the first
+        // and the third come from 34.9 apart to 6.53 with it
+        let path = a_line_to(&st, &railway, 2);
         let act: Vec<usize> = (0..st.T_max).filter(|&t| st.town_active[t]).collect();
-        let (a, b) = (act[0], act[1]);
+        let (a, b) = (act[0], act[2]);
         let need = materials(&canal, &st.world, &path, &path);
         let W = st.world.W;
         st.projects.push(project(&canal, SERVES_TRUNK, a, b, path[path.len() - 1], a, path.clone(), path.clone(), need, 0.0, Vec::new(), 1800, 0.1, 1.0, W));

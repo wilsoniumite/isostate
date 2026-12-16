@@ -38,6 +38,7 @@
 //! kind of buyer was written out by hand at each of steps 6 to 10; with it
 //! `month_ledger` is 1,272 lines, and what the buyers share is in ledger.rs.
 
+use isostate_globe::m;
 use crate::content::Content;
 use crate::engel;
 use crate::families;
@@ -48,10 +49,10 @@ use crate::params::{Params, RentRegime};
 use crate::prices;
 use crate::state::{MonthStats, State};
 use crate::works;
-use crate::util::{bincount, bool_f, pairwise_sum, pairwise_sum_by};
+use crate::util::{bincount, bool_f, pairwise_sum, pairwise_sum_by, pow_ln};
 
 pub fn sigmoid(x: f64) -> f64 {
-    1.0 / (1.0 + (-x.clamp(-50.0, 50.0)).exp())
+    1.0 / (1.0 + m::exp(-x.clamp(-50.0, 50.0)))
 }
 
 /// Logit mix of goods for each household service.
@@ -82,7 +83,7 @@ pub fn service_mix_widths(price: &Mat, props: &Mat, widths: &[f64]) -> (Mat, Mat
             }
             let mut zsum = 0.0;
             for g in 0..G {
-                z[g] = if sv[g].is_finite() { (-(sv[g] / smin - 1.0) / theta).exp() } else { 0.0 };
+                z[g] = if sv[g].is_finite() { m::exp(-(sv[g] / smin - 1.0) / theta) } else { 0.0 };
                 zsum += z[g];
             }
             let mut u = 0.0;
@@ -108,7 +109,7 @@ pub fn heat_mix(fuel_price: &[f64], heatval: &[f64], theta: f64, share: &mut [f6
         smin = smin.min(s[k]);
     }
     for k in 0..n {
-        z[k] = (-(s[k] / smin - 1.0) / theta).exp();
+        z[k] = m::exp(-(s[k] / smin - 1.0) / theta);
     }
     let zsum = pairwise_sum(&z[..n]);
     for k in 0..n {
@@ -153,6 +154,11 @@ pub fn goods_from_services(q: &Mat, share: &Mat, props: &Mat) -> Mat {
     d
 }
 
+thread_local! {
+    /// The powers of works' productivity in `firm_coefficients` (`util::Kept`).
+    static PROD_POWER: std::cell::RefCell<crate::util::Kept> = std::cell::RefCell::new(crate::util::Kept::default());
+}
+
 /// Per-unit inputs (n, G), heat and labor; small firms and new methods are worse.
 pub fn firm_coefficients(C: &Content, method: &[usize], K: &[f64], prod: &[f64]) -> (Mat, Vec<f64>, Vec<f64>) {
     let n = method.len();
@@ -165,32 +171,57 @@ pub fn firm_coefficients(C: &Content, method: &[usize], K: &[f64], prod: &[f64])
     // the first city, so its hands a unit do not fall with its works' size or its
     // productivity (None, and every works as the port has it, without care)
     let care = crate::care::method(C);
+    // each method's inputs, the goods its recipe takes some of: the rest of a works'
+    // row is nought times its factor, which is nought, as `Mat::zeros` left it (at 300
+    // goods a recipe takes a handful, and the row was written whole for every works
+    // every month)
+    let mut inputs: Vec<Option<Vec<usize>>> = vec![None; C.M];
     for i in 0..n {
         let m = method[i];
-        let K0 = C.m_K0[m];
-        let r = (K0 / K[i].max(1e-9)).sqrt().min(10.0);
-        let f = (1.0 + 0.1 * r) / prod[i].powf(0.35);
-        for g in 0..G {
-            a[(i, g)] = C.m_in[(m, g)] * f;
+        let (f, hi, li) = unit_factors(C, care, m, K[i], prod[i]);
+        if f.is_finite() {
+            let ins = inputs[m].get_or_insert_with(|| (0..G).filter(|&g| C.m_in[(m, g)] != 0.0).collect());
+            for &g in ins.iter() {
+                a[(i, g)] = C.m_in[(m, g)] * f;
+            }
+        } else {
+            // (never in a run: kept whole, so that a factor that is not a number
+            // spreads as it always did)
+            for g in 0..G {
+                a[(i, g)] = C.m_in[(m, g)] * f;
+            }
         }
-        // numpy turns `prod ** 0.5` into sqrt
-        h[i] = C.m_heat[m] * (1.0 + 0.2 * r) / prod[i].sqrt();
-        l[i] = if care == Some(m) { C.m_labor[m] } else { C.m_labor[m] * (1.0 + 0.8 * r) / prod[i] };
+        h[i] = hi;
+        l[i] = li;
     }
     (a, h, l)
+}
+
+/// One row of `firm_coefficients`: what multiplies method m's recipe inputs,
+/// and its heat and its labour a unit, for a works of capacity K and
+/// productivity `prod`. `care` is `care::method(C)`.
+pub fn unit_factors(C: &Content, care: Option<usize>, m: usize, K: f64, prod: f64) -> (f64, f64, f64) {
+    let K0 = C.m_K0[m];
+    let r = (K0 / K.max(1e-9)).sqrt().min(10.0);
+    // (a works' productivity moves once a year: its power is kept by value)
+    let f = (1.0 + 0.1 * r) / PROD_POWER.with_borrow_mut(|kept| kept.by_value(prod, 0.35, || m::powf(prod, 0.35)));
+    // numpy turns `prod ** 0.5` into sqrt
+    let h = C.m_heat[m] * (1.0 + 0.2 * r) / prod.sqrt();
+    let l = if care == Some(m) { C.m_labor[m] } else { C.m_labor[m] * (1.0 + 0.8 * r) / prod };
+    (f, h, l)
 }
 
 /// Productivity multiplier and per-unit machine inputs for one land sector in one town.
 ///
 /// Tools make every land worker better (households' implements), improved
-/// husbandry lifts farms and pastures, steam pumps and iron wagonways lift
-/// mines, and farm machinery arrives late. Machine inputs are bought per unit
-/// of output; the boost scales with how much of them the market could supply.
+/// husbandry lifts farms and pastures, and the land's machines and
+/// improvements of the ground lift the rest, each from its line in the
+/// content (`machines::Improvement`): steam pumps and iron wagonways in the
+/// mines, farm machinery late. Machine inputs are bought per unit of output.
 ///
-/// Returns (mult, machinery per unit, rails per unit, input cost per unit).
-pub fn sector_tfp(st: &State, C: &Content, P: &Params, sec: usize, town: usize, price: &Mat, fill: &Mat) -> (f64, f64, f64, f64) {
-    let gm = C.gi("machinery");
-    let gr = C.gi("rails");
+/// Returns the multiplier and the bill: the machines' goods per unit
+/// (`Content::land_goods`, machinery and rails in the game) and their cost.
+pub fn sector_tfp(st: &State, C: &Content, P: &Params, sec: usize, town: usize, price: &Mat, fill: &Mat) -> (f64, crate::machines::Bill) {
     let k = &st.know;
     let mut mult = st.tools_mult[town];
     let ag = C.tilled(sec) || C.grazed(sec);
@@ -203,19 +234,9 @@ pub fn sector_tfp(st: &State, C: &Content, P: &Params, sec: usize, town: usize, 
     if P.machines.enabled {
         return crate::machines::sector_tfp(st, C, P, sec, town, price, mult);
     }
-    let mine = C.sector_mine[sec];
-    let (kp, kw, kf) = (k[(town, st.t_pump)], k[(town, st.t_wagon)], k[(town, st.t_fmach)]);
-    let use_pump = bool_f(mine && kp > 0.05);
-    let use_wagon = bool_f(mine && kw > 0.05);
-    let use_fm = bool_f(C.tilled(sec) && kf > 0.05);
-    mult *= 1.0
-        + use_pump * P.pump_boost * kp * fill[(town, gm)]
-        + use_wagon * P.wagon_boost * kw * fill[(town, gr)]
-        + use_fm * P.farm_mach_boost * kf * fill[(town, gm)];
-    let mach = use_pump * P.pump_input + use_fm * P.farm_mach_input;
-    let rails = use_wagon * P.wagon_input;
-    let unit_cost = mach * price[(town, gm)] + rails * price[(town, gr)];
-    (mult, mach, rails, unit_cost)
+    // the port's way, which only the port's rules and tests reach: the same
+    // lines, at the quality of 1750, bought whatever they cost
+    crate::machines::port_tfp(st, C, P, sec, town, price, fill, mult)
 }
 
 /// What a run of land sector `sec` fetches in `town` at these prices: its
@@ -438,10 +459,14 @@ pub fn step_month(st: &mut State, C: &Content, P: &Params) {
 /// each line asked and got, and what each market was asked and sold. For a
 /// test that the ledger agrees with the books (`tests/ledger.rs`).
 pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
+    // the turn timed (`turn_times`, off unless asked): each section of the month on its own
+    use crate::turn_times::{lap, Step};
+    let mut laps = crate::turn_times::laps();
     let T = st.T_max;
     let G = C.G;
-    let gm = C.gi("machinery");
-    let gr = C.gi("rails");
+    // the goods the land's machines buy, a column each (machinery and rails)
+    let land_goods = C.land_goods.clone();
+    let NL = land_goods.len();
     let fuels = C.fuel_goods.clone();
     let NF = fuels.len();
     let heat_f: Vec<f64> = fuels.iter().map(|&g| C.heat[g]).collect();
@@ -529,6 +554,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     }
     ledger.ask((Buyer::Landlords, Trade::Day), Line::new(towns.clone(), towns.clone(), Fold::EachRow, d_lord));
 
+    lap(&mut laps, Step::MonthHouseholds);
     // ---------------- land-based production: cell enterprises hire at the town wage
     let ex = st.ex_cell.clone();
     let sec = st.ex_sector.clone();
@@ -537,7 +563,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     let NS = C.NS;
     let pe = st.pexp.clone();
     // sector_tfp depends only on (sector, town): evaluate it once per pair
-    let mut tfp = vec![(0.0, 0.0, 0.0, 0.0); T * NS];
+    let mut tfp = vec![(0.0, crate::machines::Bill::default()); T * NS];
     let mut tfp_done = vec![false; T * NS];
     // machines (docs/rules/machines.md, "Nitrogen and breeding"): what the land
     // buys a unit beside machinery and rails, by town and sector; empty without
@@ -547,10 +573,14 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     let mut alpha = vec![0.0; NE];
     let mut f = vec![0.0; NE];
     let mut A = vec![0.0; NE];
-    let mut mach_unit = vec![0.0; NE];
-    let mut rail_unit = vec![0.0; NE];
+    let mut bill_unit = Mat::zeros(NE, NL);
     let mut Cc = vec![0.0; NE];
     let land_boost = families::land_boost(st, C, P);
+    // joint (docs/rules/joint.md): the merchants' take of each good made
+    // together, and each unit's carriage of what they take (`ex_tau` itself
+    // while the rule does not act)
+    crate::joint::land_takes(st, P);
+    let ex_tau = crate::joint::land_tau(st, C, P, &ex, &sec).unwrap_or_else(|| st.ex_tau.clone());
     for u in 0..NE {
         let (s, t) = (sec[u], et[u]);
         g_s[u] = C.sector_good[s];
@@ -563,15 +593,18 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
                 more_unit[t * NS + s] = crate::machines::bought_more(st, C, P, s, t, &pe);
             }
         }
-        let (mult, mu, ru, in_unit) = tfp[t * NS + s];
-        mach_unit[u] = mu;
-        rail_unit[u] = ru;
+        let (mult, bill) = &tfp[t * NS + s];
+        let (mult, in_unit) = (*mult, bill.cost);
+        for c in 0..NL {
+            bill_unit[(u, c)] = bill.units[c];
+        }
         A[u] = C.sector_A[s] * mult;
         if let Some(b) = &land_boost {
             A[u] *= b[u];
         }
-        // a run's revenue at the town's price, less its carriage to market (`ex_tau`)
-        let npr = sector_revenue(C, s, t, &pe) - st.ex_tau[u] - in_unit;
+        // a run's revenue at the town's price, less its carriage to market (`ex_tau`);
+        // under joint, of what the merchants take
+        let npr = crate::joint::sector_revenue(st, C, s, t, &pe) - ex_tau[u] - in_unit;
         Cc[u] = if npr > 0.0 && f[u] > 0.0 { (1.0 - alpha[u]) * A[u] * f[u] * npr } else { 0.0 };
     }
     // harvest: what can be seen of the year's weather when the hands are hired
@@ -605,21 +638,22 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
                 }
                 let work = match &lt {
                     Some(l) if l.capped[u] => l.cap_work[u],
-                    Some(l) => lam[u] * (Cc[u] / l.mix_of(t, sec[u], NS).map_or(w, |m| m.cost_of_work(w))).powf(1.0 / alpha[u]) * hands_of(u) / far_of(u),
-                    None => lam[u] * (Cc[u] / w).powf(1.0 / alpha[u]) * hands_of(u) / far_of(u),
+                    Some(l) => lam[u] * m::powf(Cc[u] / l.mix_of(t, sec[u], NS).map_or(w, |m| m.cost_of_work(w)), 1.0 / alpha[u]) * hands_of(u) / far_of(u),
+                    None => lam[u] * m::powf(Cc[u] / w, 1.0 / alpha[u]) * hands_of(u) / far_of(u),
                 };
-                A[u] * f[u] * lam[u] * (work / lam[u]).powf(1.0 - alpha[u])
+                A[u] * f[u] * lam[u] * m::powf(work / lam[u], 1.0 - alpha[u])
             })
             .collect();
         if let Some(share) = crate::mines::merchants_take(st, C, P, &et, &sec, &make) {
             for u in 0..NE {
                 if share[u] < 1.0 {
-                    Cc[u] *= share[u].powf(alpha[u] / (1.0 - alpha[u]));
+                    Cc[u] *= m::powf(share[u], alpha[u] / (1.0 - alpha[u]));
                 }
             }
         }
     }
 
+    lap(&mut laps, Step::MonthLand);
     // ---------------- firms: unit economics at their own location
     let fi: Vec<usize> = (0..st.F_count).filter(|&i| st.f_alive[i] && st.f_K[i] > 1e-9).collect();
     let NFI = fi.len();
@@ -638,13 +672,54 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     // order for their plant (nothing while no works holds any); and what its
     // machines ask of the month, for the soft run below (empty while none do)
     let running = crate::tasks::works_month(st, C, P, &fi, &K, &mut a, &mut l);
+    // each works' goods, in order: those its coefficients take some of (its recipe's,
+    // and its machines' run goods), and the fuels. Every other good's term in the
+    // works' sums below is nought, which leaves a sum taken in order as it was
+    // (`util::sum_in_order`), and every other good's entry in its rows is nought, as
+    // `Mat::zeros` leaves it: at 300 goods a works takes a handful, and its sums and
+    // rows were each read across all 300, several times a month
+    let goods_of: Vec<Vec<usize>> = (0..NFI)
+        .map(|i| {
+            let row = a.row(i);
+            let mut v: Vec<usize> = (0..G).filter(|&g| row[g] != 0.0).collect();
+            v.extend(fuels.iter().copied());
+            if let Some(r) = running.get(i) {
+                v.extend(r.run.iter().map(|&(g, _)| g));
+            }
+            v.sort_unstable();
+            v.dedup();
+            v
+        })
+        .collect();
+    let sum_of = |i: usize, f: &dyn Fn(usize) -> f64| -> f64 {
+        let mut s = 0.0;
+        for &g in &goods_of[i] {
+            s += f(g);
+        }
+        s
+    };
     // the named output, for the probe's split of the merchants' month by good
     let out: Vec<usize> = fm.iter().map(|&m| C.method_out[m]).collect();
     let p = &st.price;
+    // the delivered prices are read by cell, a good at a time: `delta` is (G, N), and
+    // read a works at a time every good was a cell of memory of its own, 300 of them for
+    // each of thousands of works every month at 300 goods
+    let mut cells: Vec<usize> = fc.clone();
+    cells.sort_unstable();
+    cells.dedup();
+    let nc = cells.len();
+    let mut at_cell = vec![0.0; nc * G];
+    for g in 0..G {
+        let row = st.delta.row(g);
+        for (j, &c) in cells.iter().enumerate() {
+            at_cell[j * G + g] = row[c];
+        }
+    }
     let mut pin = Mat::zeros(NFI, G);
     for i in 0..NFI {
+        let d = &at_cell[cells.binary_search(&fc[i]).expect("a works' cell") * G..][..G];
         for g in 0..G {
-            pin[(i, g)] = (p[(ft[i], g)] + st.delta[(g, fc[i])]).max(0.25 * p[(ft[i], g)]);
+            pin[(i, g)] = (p[(ft[i], g)] + d[g]).max(0.25 * p[(ft[i], g)]);
         }
     }
     let mut hshare = Mat::zeros(NFI, NF);
@@ -657,13 +732,20 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         hunit[i] = heat_mix(&fuel_price, &heat_f, P.heat_theta, hshare.row_mut(i));
     }
     // a run's revenue at the works: each output's price less its carriage to market
-    let pout: Vec<f64> = (0..NFI)
+    let mut pout: Vec<f64> = (0..NFI)
         .map(|i| crate::content::revenue(&C.method_outputs[fm[i]], |g| p[(ft[i], g)] - crate::carriage::freight_at(st, P, ft[i]) * C.weight[g] * st.dcatch[fc[i]]))
         .collect();
+    // joint (docs/rules/joint.md): a works with several outputs is valued at the
+    // prices of what the merchants take of each (empty while the rule does not act)
+    let wt = crate::joint::works_takes(st, C, P, &ft, &fm, &K);
+    for (i, tk) in wt.iter().enumerate().filter(|(_, tk)| !tk.is_empty()) {
+        pout[i] = crate::joint::works_revenue(&C.method_outputs[fm[i]], tk, |g| p[(ft[i], g)] - crate::carriage::freight_at(st, P, ft[i]) * C.weight[g] * st.dcatch[fc[i]]);
+    }
     let nonlabor: Vec<f64> =
-        (0..NFI).map(|i| C.sum_goods(|g| a[(i, g)] * pin[(i, g)]) + h[i] * hunit[i]).collect();
+        (0..NFI).map(|i| sum_of(i, &|g| a[(i, g)] * pin[(i, g)]) + h[i] * hunit[i]).collect();
     let phi_prev: Vec<f64> = fi.iter().map(|&i| st.f_fill[i]).collect();
 
+    lap(&mut laps, Step::MonthFirms);
     // ---------------- labour market: one wage per town clears supply and demand
     // who works (docs/rules/who-works.md): the people in work counted by age from the
     // first month, or with the game's people off an old country's share of the people
@@ -696,8 +778,8 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     for t in 0..T {
         let has = prev_w[t] > 0.0;
         let safe_w = if has { prev_w[t] } else { 1.0 };
-        lo[t] = if has { (safe_w / 2.0).max(w_lo).ln() } else { w_lo.ln() };
-        hi[t] = if has { (safe_w * 2.0).min(w_hi).ln() } else { w_hi.ln() };
+        lo[t] = if has { m::ln((safe_w / 2.0).max(w_lo)) } else { m::ln(w_lo) };
+        hi[t] = if has { m::ln((safe_w * 2.0).min(w_hi)) } else { m::ln(w_hi) };
     }
     let inv_alpha: Vec<f64> = alpha.iter().map(|&x| 1.0 / x).collect();
     let (kx, kf) = (P.labor_adjust_ex, P.labor_adjust_firm);
@@ -708,7 +790,16 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     // less than 1 only where their stock of its good is long (all ones while the
     // mechanism is off). It is fixed before the wage is sought and does not depend
     // on it, so demand still falls as the wage rises.
-    let take = prices::merchants_take(st, P, &ft, &out, &K);
+    let mut take = prices::merchants_take(st, P, &ft, &out, &K);
+    // joint: a works with several outputs is braked on each, in its revenue
+    // above, and is never put on short time by one
+    for (i, tk) in wt.iter().enumerate() {
+        if !tk.is_empty() {
+            take[i] = 1.0;
+        }
+    }
+    // prices.flow_stock: town by good, the share of the works' capacity turned away (empty while off)
+    let turned = prices::turned_away(&P.prices, T, G, &ft, &out, &K, &take);
 
     // Firm demand at its town's wage w: utilisation follows the margin through a sigmoid.
     let firm_demand = |w: f64, i: usize| -> (f64, f64) {
@@ -733,7 +824,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     // tasks: the hands the units at the ceiling want, which no wage moves, by town
     let mut cap_l = vec![0.0; T];
     for u in 0..NE {
-        x_pow[u] = lam[u] * Cc[u].powf(inv_alpha[u]);
+        x_pow[u] = lam[u] * pow_ln(Cc[u], inv_alpha[u]);
         if let Some(h) = &far {
             x_pow[u] *= h.hands[u];
         }
@@ -762,11 +853,11 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         match l.mix_of(et[u], sec[u], NS) {
             Some(m) => {
                 let cl = m.cost_of_work(w);
-                let v = m.hands * lam[u] * (Cc[u] / cl).powf(inv_alpha[u]) * hands_of(u);
+                let v = m.hands * lam[u] * m::powf(Cc[u] / cl, inv_alpha[u]) * hands_of(u);
                 (v, inv_alpha[u] * v * m.hands * w / cl)
             }
             None => {
-                let v = lam[u] * (Cc[u] / w).powf(inv_alpha[u]) * hands_of(u);
+                let v = lam[u] * m::powf(Cc[u] / w, inv_alpha[u]) * hands_of(u);
                 (v, inv_alpha[u] * v)
             }
         }
@@ -774,7 +865,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     // Labour demand of town t at log wage x, summed as one bisection step sums it,
     // and (with `slope`) its derivative in x for the Newton steps.
     let town_demand = |t: usize, x: f64, slope: bool| -> (f64, f64) {
-        let wt = x.exp();
+        let wt = m::exp(x);
         let (mut d, mut dd) = (0.0, 0.0);
         if aggregate {
             let mut s_tw = 0.0;
@@ -784,11 +875,11 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
                     // tasks: at the cost of an hour's work, and hands an hour of it
                     if let Some(m) = lt.as_ref().and_then(|l| l.mix_of(t, s, NS)) {
                         let cl = m.cost_of_work(wt);
-                        let wp = cl.powf(-sector_inv_alpha[s]);
+                        let wp = m::powf(cl, -sector_inv_alpha[s]);
                         s_tw += sx * m.hands * wp;
                         dd -= kx * sector_inv_alpha[s] * sx * m.hands * wp * m.hands * wt / cl;
                     } else {
-                        let wp = wt.powf(-sector_inv_alpha[s]);
+                        let wp = m::powf(wt, -sector_inv_alpha[s]);
                         s_tw += sx * wp;
                         dd -= kx * sector_inv_alpha[s] * sx * wp;
                     }
@@ -809,10 +900,10 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
                     }
                     continue;
                 }
-                let Lx = Lprev_ex[u] + kx * (lam[u] * (Cc[u] / wt).powf(inv_alpha[u]) * hands_of(u) - Lprev_ex[u]);
+                let Lx = Lprev_ex[u] + kx * (lam[u] * m::powf(Cc[u] / wt, inv_alpha[u]) * hands_of(u) - Lprev_ex[u]);
                 d += Lx.max(0.0);
                 if Lx > 0.0 {
-                    dd -= kx * inv_alpha[u] * lam[u] * (Cc[u] / wt).powf(inv_alpha[u]) * hands_of(u);
+                    dd -= kx * inv_alpha[u] * lam[u] * m::powf(Cc[u] / wt, inv_alpha[u]) * hands_of(u);
                 }
             }
         }
@@ -845,7 +936,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
                 (d - supply[t], dd)
             })
         };
-        w[t] = bisect_log_wage(lo[t], hi[t], &too_much, root).exp();
+        w[t] = m::exp(bisect_log_wage(lo[t], hi[t], &too_much, root));
         if !st.town_active[t] {
             w[t] = 0.0;
         }
@@ -861,7 +952,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     let mut wpow = vec![0.0; T * NS];
     for t in 0..T {
         for s in 0..NS {
-            wpow[t * NS + s] = wq[t].powf(-sector_inv_alpha[s]);
+            wpow[t * NS + s] = m::powf(wq[t], -sector_inv_alpha[s]);
         }
     }
     let mut Lex: Vec<f64> = (0..NE)
@@ -873,7 +964,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
             let want = if l.capped[u] {
                 l.hands[u] * l.cap_work[u] * far_of(u)
             } else if let Some(m) = l.mix_of(et[u], sec[u], NS) {
-                x_pow[u] * m.hands * m.cost_of_work(wq[et[u]]).powf(-inv_alpha[u])
+                x_pow[u] * m.hands * pow_ln(m.cost_of_work(wq[et[u]]), -inv_alpha[u])
             } else {
                 continue;
             };
@@ -902,7 +993,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
             };
             // the far cost: a hand there does 1/(1 + c) of a hand's work
             let L = if far.is_some() { L / far_of(u) } else { L };
-            A[u] * f[u] * (lam[u] * (L / lam[u]).powf(1.0 - alpha[u]))
+            A[u] * f[u] * (lam[u] * pow_ln(L / lam[u], 1.0 - alpha[u]))
         })
         .collect();
     // tasks: no unit raises more than its ceiling; it stands at it next month if
@@ -915,8 +1006,8 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
             if c.is_finite() {
                 let w = wq[et[u]];
                 let cl = l.mix_of(et[u], sec[u], NS).map_or(w, |m| m.cost_of_work(w));
-                let want = x_pow[u] * cl.powf(-inv_alpha[u]) / far_of(u);
-                flag[u] = A[u] * f[u] * (lam[u] * (want / lam[u]).powf(1.0 - alpha[u])) >= c;
+                let want = x_pow[u] * m::powf(cl, -inv_alpha[u]) / far_of(u);
+                flag[u] = A[u] * f[u] * (lam[u] * m::powf(want / lam[u], 1.0 - alpha[u])) >= c;
                 if Y[u] >= c {
                     Y[u] = c;
                     capped += p * c;
@@ -934,10 +1025,11 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         })
         .collect();
 
+    lap(&mut laps, Step::MonthLabour);
     // ---------------- the asks of every buyer, line by line (ledger.rs)
     let mut req_f = Mat::zeros(NFI, G);
     for i in 0..NFI {
-        for g in 0..G {
+        for &g in &goods_of[i] {
             req_f[(i, g)] = q_des[i] * a[(i, g)];
         }
         let heat_need = q_des[i] * h[i];
@@ -947,13 +1039,14 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     }
     // the works use what they get as their scarcest input allows (below, "execute")
     ledger.ask((Buyer::Works, Trade::Day), Line::new(ft.clone(), fi.clone(), Fold::ByTown, req_f).by_rule());
-    // the land's machinery and rails, a column each, unit by unit
-    let mut mine = Mat::zeros(NE, 2);
+    // the land's machines' goods (machinery and rails), a column each, unit by unit
+    let mut mine = Mat::zeros(NE, NL);
     for u in 0..NE {
-        mine[(u, 0)] = Y[u] * mach_unit[u];
-        mine[(u, 1)] = Y[u] * rail_unit[u];
+        for c in 0..NL {
+            mine[(u, c)] = Y[u] * bill_unit[(u, c)];
+        }
     }
-    ledger.ask((Buyer::LandMachinery, Trade::Day), Line::of_goods(vec![gm, gr], et.clone(), (0..NE).collect(), Fold::ByTown, mine));
+    ledger.ask((Buyer::LandMachinery, Trade::Day), Line::of_goods(land_goods.clone(), et.clone(), (0..NE).collect(), Fold::ByTown, mine));
     // machines: the land's other goods (the chemicals of nitrogen and breeding),
     // asked for with the machinery, by town and sector; and each unit's output
     // they were asked on, for what it pays
@@ -1030,6 +1123,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         ledger.ask((Buyer::University, Trade::Plant), line);
     }
 
+    lap(&mut laps, Step::MonthAsks);
     // ---------------- what each market was asked, and the share it could give
     // tree (docs/rules/tree.md, "Plant waits"): what the day's trade asked
     // (households, the works at work, the land), apart from the orders for
@@ -1086,7 +1180,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
                 let fr = m.run.iter().map(|&(g, _)| fill[(et[u], g)]).fold(1.0, f64::min);
                 let done = m.done(fr);
                 if done < 1.0 {
-                    Y[u] *= done.powf(1.0 - alpha[u]);
+                    Y[u] *= m::powf(done, 1.0 - alpha[u]);
                 }
             }
         }
@@ -1098,6 +1192,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         }
     }
 
+    lap(&mut laps, Step::MonthClearing);
     // ---------------- execute: firms produce what their scarcest input allows
     let mut q = vec![0.0; NFI];
     let mut use_f = Mat::zeros(NFI, G);
@@ -1111,15 +1206,32 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         // short, the machines stand idle in that measure, and nothing else does
         let run = running.get(i).filter(|r| !r.run.is_empty());
         let mut fr = 1.0f64;
+        // (a good not among the works' own counts 1.0, as one whose coefficient is not
+        // above nought does: so 1.0 where any good is not taken, and the least of the
+        // fills of those taken)
         match run {
             None => {
-                for g in 0..G {
-                    fill_in = fill_in.min(if a[(i, g)] > 0.0 { fill[(t, g)] } else { 1.0 });
+                let mut taken = 0;
+                for &g in &goods_of[i] {
+                    if a[(i, g)] > 0.0 {
+                        fill_in = fill_in.min(fill[(t, g)]);
+                        taken += 1;
+                    }
+                }
+                if taken < G {
+                    fill_in = fill_in.min(1.0);
                 }
             }
             Some(r) => {
-                for g in 0..G {
-                    fill_in = fill_in.min(if a[(i, g)] - r.of(g) > 0.0 { fill[(t, g)] } else { 1.0 });
+                let mut taken = 0;
+                for &g in &goods_of[i] {
+                    if a[(i, g)] - r.of(g) > 0.0 {
+                        fill_in = fill_in.min(fill[(t, g)]);
+                        taken += 1;
+                    }
+                }
+                if taken < G {
+                    fill_in = fill_in.min(1.0);
                 }
                 // tasks.own_run (docs/rules/tending.md, "The slumps"): a works whose
                 // machines run on the good it makes runs them on its own making, so
@@ -1130,7 +1242,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         let fill_heat = if h[i] > 0.0 { pairwise_sum_by(NF, |k| hshare[(i, k)] * fill[(t, fuels[k])]) } else { 1.0 };
         let phi = fill_in.min(fill_heat) * run.map_or(1.0, |r| r.output(fr));
         q[i] = q_des[i] * phi;
-        for g in 0..G {
+        for &g in &goods_of[i] {
             use_f[(i, g)] = q[i] * a[(i, g)];
         }
         // the run goods are charged for what the machines used
@@ -1165,6 +1277,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     const LAND_TASKS: [(Buyer, Trade); 2] = [(Buyer::LandTasks, Trade::Day), (Buyer::LandTasks, Trade::Plant)];
     const LORRIES: [(Buyer, Trade); 2] = [(Buyer::Lorries, Trade::Day), (Buyer::Lorries, Trade::Plant)];
 
+    lap(&mut laps, Step::MonthExecute);
     // ---------------- money flows
     let mut merch = vec![0.0; T];
     let mut hh_inc = vec![0.0; T];
@@ -1172,12 +1285,15 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
 
     // firms
     let p = &st.price;
-    let pay_in: Vec<f64> = (0..NFI).map(|i| C.sum_goods(|g| use_f[(i, g)] * pin[(i, g)])).collect();
-    let cart_in: Vec<f64> =
-        (0..NFI).map(|i| C.sum_goods(|g| use_f[(i, g)] * (pin[(i, g)] - p[(ft[i], g)]).max(0.0))).collect();
+    let pay_in: Vec<f64> = (0..NFI).map(|i| sum_of(i, &|g| use_f[(i, g)] * pin[(i, g)])).collect();
+    let cart_in: Vec<f64> = (0..NFI).map(|i| sum_of(i, &|g| use_f[(i, g)] * (pin[(i, g)] - p[(ft[i], g)]).max(0.0))).collect();
     let spread = P.merchant_spread;
     // a run's revenue at the town's price, of which the merchant keeps the spread
-    let at_price: Vec<f64> = (0..NFI).map(|i| crate::content::revenue(&C.method_outputs[fm[i]], |g| p[(ft[i], g)])).collect();
+    let mut at_price: Vec<f64> = (0..NFI).map(|i| crate::content::revenue(&C.method_outputs[fm[i]], |g| p[(ft[i], g)])).collect();
+    // joint: the merchants pay for what they take, and carry only that
+    for (i, tk) in wt.iter().enumerate().filter(|(_, tk)| !tk.is_empty()) {
+        at_price[i] = crate::joint::works_revenue(&C.method_outputs[fm[i]], tk, |g| p[(ft[i], g)]);
+    }
     let rev: Vec<f64> = (0..NFI).map(|i| q[i] * (pout[i] - spread * at_price[i])).collect();
     let cart_out: Vec<f64> = (0..NFI).map(|i| q[i] * (at_price[i] - pout[i])).collect();
     let wages_f: Vec<f64> = (0..NFI).map(|i| labor_f[i] * w[ft[i]]).collect();
@@ -1215,8 +1331,17 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
 
     // land-based enterprises
     let p = &st.price;
-    let value: Vec<f64> = (0..NE).map(|u| sector_revenue(C, sec[u], et[u], p) * Y[u]).collect();
-    let mut in_paid: Vec<f64> = (0..NE).map(|u| mach_got[(u, 0)] * p[(et[u], gm)] + mach_got[(u, 1)] * p[(et[u], gr)]).collect();
+    // (joint: of what the merchants take)
+    let value: Vec<f64> = (0..NE).map(|u| crate::joint::sector_revenue(st, C, sec[u], et[u], p) * Y[u]).collect();
+    let mut in_paid: Vec<f64> = (0..NE)
+        .map(|u| {
+            let mut paid = 0.0;
+            for (c, &g) in land_goods.iter().enumerate() {
+                paid += mach_got[(u, c)] * p[(et[u], g)];
+            }
+            paid
+        })
+        .collect();
     // machines: each unit pays for the other goods it asked for, as it got them
     if let Some(y_asked) = &y_asked {
         for u in 0..NE {
@@ -1239,7 +1364,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     }
     let mut wage_ex: Vec<f64> = (0..NE).map(|u| w[et[u]] * Lex[u]).collect();
     crate::mines::pay_crews(st, P, &w, &mut wage_ex); // mines: the sinkers are paid before the royalty
-    let cart_ex: Vec<f64> = (0..NE).map(|u| st.ex_tau[u] * Y[u]).collect();
+    let cart_ex: Vec<f64> = (0..NE).map(|u| ex_tau[u] * Y[u]).collect();
     let rent_ex: Vec<f64> = (0..NE).map(|u| value[u] * (1.0 - spread) - cart_ex[u] - wage_ex[u] - in_paid[u]).collect();
     let merch_ex: Vec<f64> = (0..NE).map(|u| in_paid[u] - value[u] * (1.0 - spread)).collect();
     let hh_ex: Vec<f64> = (0..NE).map(|u| wage_ex[u] + cart_ex[u]).collect();
@@ -1362,22 +1487,33 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         crate::university::rooms_got(st, P, rooms, &mut merch, &mut sales_value);
     }
 
+    lap(&mut laps, Step::MonthMoney);
     // ---------------- inventories: sales out, production in
     // Python adds one bincount per sector good, then one per method output
     let mut prod_TG = Mat::zeros(T, G);
-    for u in 0..NE {
-        for (g, x) in crate::content::made(&C.sector_outputs[sec[u]], Y[u]) {
-            prod_TG[(et[u], g)] += x;
+    // joint (docs/rules/joint.md): of a card with several outputs, what the
+    // merchants refuse is thrown away where it was made, and `prod_TG` is what
+    // they kept (an empty table while the rule does not act)
+    let joint = crate::joint::on(st);
+    let mut thrown_TG = Mat::zeros(if joint { T } else { 0 }, G);
+    if joint {
+        crate::joint::split_make(st, C, &et, &sec, &Y, &ft, &fm, &q, &wt, &mut prod_TG, &mut thrown_TG);
+        crate::joint::note_month(st, &prod_TG, &thrown_TG);
+    } else {
+        for u in 0..NE {
+            for (g, x) in crate::content::made(&C.sector_outputs[sec[u]], Y[u]) {
+                prod_TG[(et[u], g)] += x;
+            }
         }
-    }
-    let mut prod_firms = Mat::zeros(T, G);
-    for i in 0..NFI {
-        for (g, x) in crate::content::made(&C.method_outputs[fm[i]], q[i]) {
-            prod_firms[(ft[i], g)] += x;
+        let mut prod_firms = Mat::zeros(T, G);
+        for i in 0..NFI {
+            for (g, x) in crate::content::made(&C.method_outputs[fm[i]], q[i]) {
+                prod_firms[(ft[i], g)] += x;
+            }
         }
-    }
-    for (x, y) in prod_TG.data.iter_mut().zip(&prod_firms.data) {
-        *x += y;
+        for (x, y) in prod_TG.data.iter_mut().zip(&prod_firms.data) {
+            *x += y;
+        }
     }
     let decay = crate::tree::decay(C);
     // tree: and all that is left of a good that does not keep (electricity)
@@ -1402,8 +1538,12 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         }
     }
 
+    lap(&mut laps, Step::MonthStocks);
     // ---------------- trade between towns
     let mut exports = Mat::zeros(T, G);
+    // trade.routes: what the month's gaps out of each town wanted of it and the cap on its
+    // stock turned away, asked of its market as the merchants' orders (an empty table while off)
+    let mut orders = Mat::zeros(if P.trade.routes { T } else { 0 }, G);
     let mut imports = Mat::zeros(T, G);
     // a probe's merchants' month: what they took before the trade, and each town's
     // trade as they paid for it (sent at its price, brought at the sender's, carriage)
@@ -1414,7 +1554,6 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     let A_idx: Vec<usize> = (0..T).filter(|&t| st.town_active[t]).collect();
     let na = A_idx.len();
     if na > 1 {
-        let p = &st.price;
         // tau, want and qt are (na, na, G), indexed [(i * na + j) * G + g]
         let mut tau = vec![0.0; na * na * G];
         let mut want = vec![0.0; na * na * G];
@@ -1422,6 +1561,11 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         // carried: nothing is wanted of it and it is left out of the sums. Under
         // the port every good is carried and `tg` is all of them in their order
         let tg = crate::tree::traded_goods(C);
+        // trade.routes (docs/rules/trade.md): what each route sent last month (empty while off)
+        let mut routes = crate::trade::take(st, P, G);
+        // and of each town's want, the part the month's gaps asked for (empty while off)
+        let mut by_gap = vec![0.0; if routes.is_empty() { 0 } else { na * G }];
+        let p = &st.price;
         for (i, &ti) in A_idx.iter().enumerate() {
             for (j, &tj) in A_idx.iter().enumerate() {
                 let c0 = st.town_cost[(ti, tj)];
@@ -1430,11 +1574,20 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
                     let k = (i * na + j) * G + g;
                     tau[k] = crate::carriage::freight_at(st, P, ti) * C.weight[g] * c + P.handling * p[(ti, g)];
                     let gap = p[(tj, g)] - p[(ti, g)] - tau[k];
-                    let frac = if i == j { 0.0 } else { (gap / p[(tj, g)].max(1e-9)).clamp(0.0, 0.5) * P.trade_k };
+                    let mut frac = if i == j { 0.0 } else { (gap / p[(tj, g)].max(1e-9)).clamp(0.0, 0.5) * P.trade_k };
+                    // trade.routes: and what the route has come to send
+                    if i != j && !routes.is_empty() {
+                        by_gap[i * G + g] += frac * st.inv[(ti, g)];
+                        frac += crate::trade::route(&mut routes, P, st.T_max, G, ti, tj, g, gap / p[(tj, g)].max(1e-9));
+                    }
                     want[k] = frac * st.inv[(ti, g)];
                 }
             }
         }
+        if P.trade.routes {
+            crate::trade::put_back(st, routes);
+        }
+        let p = &st.price;
         let mut scale = vec![0.0; na * G];
         for i in 0..na {
             for &g in &tg {
@@ -1444,6 +1597,9 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
                 }
                 let cap = P.trade_cap * st.inv[(A_idx[i], g)];
                 scale[i * G + g] = if tot > cap { cap / tot.max(1e-12) } else { 1.0 };
+                if P.trade.routes && tot > cap {
+                    orders[(A_idx[i], g)] = by_gap[i * G + g] * (1.0 - scale[i * G + g]);
+                }
             }
         }
         let mut qt = want;
@@ -1542,7 +1698,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
                 None => (&et[..], &ex[..], &rent_ex[..]),
             },
             fi: &fi, ft: &ft, fm: &fm, fc: &fc, out: &out, K: &K, q: &q, labor_f: &labor_f, wages_f: &wages_f,
-            rent_f: &rent_f, pay_in: &pay_in, cart_in: &cart_in, cart_out: &cart_out, rev: &rev, cut: hired.as_deref(),
+            rent_f: &rent_f, pay_in: &pay_in, cart_in: &cart_in, cart_out: &cart_out, rev: &rev, at_price: &at_price, cut: hired.as_deref(),
             a: &a, pin: &pin,
             fam_by_town: &fam_by_town, lord_budget: &lord_budget,
             hh_spend: &hh_spend, lord_spend: &lord_spend, urban_pay: &urban_pay,
@@ -1552,6 +1708,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         });
     }
 
+    lap(&mut laps, Step::MonthTrade);
     // ---------------- prices respond to inventories (level) and to this month's
     // imbalance between wanted and arriving goods (flow), which damps cycles
     let (sold, R) = (&ledger.sold, &ledger.asked);
@@ -1564,9 +1721,22 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
             // tree: the stock's gap from the months of sales held, or, for a good
             // that does not keep, the month's asking against its making
             let gap = crate::tree::price_gap(C, P, g, st.inv[(t, g)], of, r, prod_TG[(t, g)]);
-            let arriving = prod_TG[(t, g)] + imports[(t, g)];
+            let mut arriving = prod_TG[(t, g)] + imports[(t, g)];
+            // joint: for a good made together, all that was offered, the thrown too
+            if joint && crate::joint::made_together(st, g) {
+                arriving = prod_TG[(t, g)] + thrown_TG[(t, g)] + imports[(t, g)];
+            }
             // prices.exports_ask: and what merchants carried out is asked of the market too
-            let r = prices::asked(&P.prices, r, exports[(t, g)]);
+            let mut r = prices::asked(&P.prices, r, exports[(t, g)]);
+            // trade.routes: and the merchants' orders its stock could not fill
+            if P.trade.routes {
+                r += orders[(t, g)];
+            }
+            // prices.flow_stock: and what the shelves gave in place of the make the merchants turned away
+            if P.prices.flow_stock && crate::tree::stock_target(C, P, g, of).is_some() {
+                let given = prices::asked(&P.prices, sold[(t, g)], exports[(t, g)]);
+                arriving = prices::offered(&P.prices, arriving, given, turned[(t, g)]);
+            }
             let imbalance = if r + arriving > 1e-9 { (r - arriving) / (r + arriving).max(1e-9) } else { 0.0 };
             if st.town_active[t] {
                 let lo_p = crate::longrun::floor(st, P, C, g);
@@ -1578,7 +1748,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
                     prices::mark(st, P, t, g, gap, imbalance, lo_p, hi_p, decay[g]);
                 } else {
                     let p0 = st.price[(t, g)];
-                    let newp = p0 * (P.price_speed * gap + P.price_flow * imbalance).clamp(-0.12, 0.12).exp();
+                    let newp = p0 * m::exp((P.price_speed * gap + P.price_flow * imbalance).clamp(-0.12, 0.12));
                     st.price[(t, g)] = newp.clamp(lo_p, hi_p);
                 }
             }
@@ -1592,6 +1762,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         st.month_sold = sold.clone();
     }
 
+    lap(&mut laps, Step::MonthPrices);
     // ---------------- dividends, common fund, issuance
     add_to(&mut st.merch_cash, &merch);
     let mut fdiv = vec![0.0; T];
@@ -1665,6 +1836,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     st.lord_income.iter_mut().for_each(|v| *v = 0.0);
     families::end_month(st);
 
+    lap(&mut laps, Step::MonthDividends);
     // ---------------- bookkeeping for the year and for observers
     let S = C.S;
     let mut serv_deliv = Mat::zeros(T, S);
@@ -1682,7 +1854,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     st.food_ratio = (0..T).map(|t| serv_deliv[(t, 0)] / C.subsistence[0]).collect();
     for t in 0..T {
         st.imp_pc[t] = 0.9 * st.imp_pc[t] + 0.1 * serv_deliv[(t, 4)];
-        st.tools_mult[t] = 1.0 + P.tools_boost * (1.0 - (-st.imp_pc[t] / P.tools_scale).exp());
+        st.tools_mult[t] = 1.0 + P.tools_boost * (1.0 - m::exp(-st.imp_pc[t] / P.tools_scale));
         st.y_acc[t] += if subcost[t] > 0.0 { pc[t] / subcost[t].max(1e-12) } else { 0.0 };
         let fr = if st.town_active[t] { st.food_ratio[t] } else { 9.0 };
         st.food_min_acc[t] = st.food_min_acc[t].min(fr);
@@ -1726,10 +1898,15 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     crate::towns::month(st, P); // towns: works' hands this month, for the year's mean
     let mut flow = vec![0.0; st.N];
     for u in 0..NE {
-        flow[ex[u]] += Y[u] * crate::content::weight_of_run(C, &C.sector_outputs[sec[u]]);
+        // (joint: what is thrown away is not carried)
+        flow[ex[u]] += Y[u] * crate::joint::revenue(st, &C.sector_outputs[sec[u]], et[u], |g| C.weight[g]);
     }
     for i in 0..NFI {
-        flow[fc[i]] += C.sum_goods(|g| use_f[(i, g)] * C.weight[g]) + q[i] * crate::content::weight_of_run(C, &C.method_outputs[fm[i]]);
+        let carried = match wt.get(i).filter(|tk| !tk.is_empty()) {
+            Some(tk) => crate::joint::works_revenue(&C.method_outputs[fm[i]], tk, |g| C.weight[g]),
+            None => crate::content::weight_of_run(C, &C.method_outputs[fm[i]]),
+        };
+        flow[fc[i]] += sum_of(i, &|g| use_f[(i, g)] * C.weight[g]) + q[i] * carried;
     }
     for c in 0..st.N {
         st.cell_flow[c] += flow[c];
@@ -1771,6 +1948,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     // tasks (docs/rules/tasks.md): each town's target at the month's wage and
     // prices, and each works' machines moved toward it and worn
     crate::tasks::end_month(st, C, P);
+    lap(&mut laps, Step::MonthBookkeeping);
     ledger
 }
 

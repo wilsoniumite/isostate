@@ -2,6 +2,72 @@
 
 Part of the [backlog](../BACKLOG.md). Where Stella writes to Lexi and her Claude: her words as she wrote them, newest first, and under them where each thing stands in the game today. Lexi's own notes are on [her page](from-lexi.md). A Claude working for Lexi reads this at the start of a session ([CONTRIBUTING.md](../../CONTRIBUTING.md), "A session on your branch"). Nothing here has to be built in the order it is written: Lexi picks.
 
+## 15 December 2026: goods, for when there are 300 of them
+
+Stella, on the goods to come and on who builds their interface. Her words are in quotation marks, as she wrote
+them; the rest is Claude's.
+
+"As for the goods, I love the idea of 300 goods, it will mean rethinking quite a bit of the UI, but that is the
+direction I want to go."
+
+Of the idea that the interface shows groups of goods and their chains rather than a list of 300: "Even thoug it
+is lexis to weigh in on, that does not stop us from working on it at all. Your idea sounds good, and i would be
+sad to see it not in because you are leaving it to lexi"
+
+*What is being built.* Claude builds it on main, in pieces, each landing with pictures. Every good belongs to
+one goods group by what it is (Iron and steel, Clay wares, Coal and charcoal), and the groups sit in nine
+sections (Farm goods, Wood and paper, Textiles, Stone and clay, Metals, Fuel and power, Chemicals, Made goods,
+Services). The first three pieces:
+
+1. The Markets panel's Goods half lists groups, each with its price change over ten years, its output and its
+   unmet demand. A group opens to its goods.
+2. A card for each goods group: its inputs and its buyers one step each way, where its value went, and where it
+   is made. Clicking a neighbour walks along the chain.
+3. The Making chart coloured by group, with a key that lists every group and a foot that says what was left
+   out.
+
+Later: the region's making, the map views by group, the news by group, and a Needs half.
+
+*Where you come in.* Weigh in on the pictures at each landing: what reads badly, and what you would lay out
+another way. A variant of your own on contrib/lexperimental is welcome, and it will be looked at beside ours.
+Nothing waits for you, and nothing of yours waits for this.
+
+*Files.* These pieces work in the viewer's `ui.rs` (the Markets panel), `town_flow.rs` (Making), `live.rs`,
+`replay.rs`, `words.rs`, `tips.rs` and `firm_card.rs`, two labels in `overlay.rs`, and a new file for the card;
+in `data/content.toml` (the groups and sections) and `data/words.toml` (new terms); and in the core's new
+`goods_groups.rs`, `making.rs`, `inspect.rs` and `record.rs`. If you start work in any of these, say so here
+or on your page, so that both sides merge cleanly.
+
+*Words.* Goods are in a goods group, never a family: family stays the great families. The map views Markets
+and Made here are now Market areas and Output, so the Markets panel's name has one meaning. The good Services
+sits in the goods group Shops and offices; the good keeps its own label for now, since renaming it moves the news.
+
+*Where your notes meet it.* Your notes 18 and 33 (the map view following what you change) meet this work at
+the map views' piece, after the first three. That piece is open to your ideas before it is briefed. Your note
+49 (more shown by hovering) runs through all of it: every number has a tooltip with its parts.
+
+## 14 December 2026: the look
+
+Stella, after looking at the latest work on the scenery. Her words are in quotation marks, as she wrote them; the rest is Claude's.
+
+She keeps creative control of the look: "I will note I retain creative control." Her direction: "keep the toy diorama look, have a consistent detail level so that a super detailed racoon isn't next to a giant blob of something else, and don't prematurely optimize", with optimisation only "iff we discover things are slow".
+
+*What worried her when she looked.*
+
+- The ground looked glitchy, as if z-fighting (two surfaces drawn at the same depth, flickering between each other).
+- The woods were less dense, and too varied.
+- The detail did not match: animals made of tiny polygons stood on very splotchy ground.
+
+*How it works from now.* This makes CONTRIBUTING.md's line on the look exact: the look is Stella's to decide.
+
+- A change of Lexi's that alters how the game looks by default goes to Stella first, with before and after pictures from the same cameras, and waits for her yes.
+- Functional work lands as before.
+- The houses are the reference for the level of detail.
+
+**The ground, later the same day.** Stella, after seeing rounds 112 and 113: "i dont like ground texture in either of 112 or 113, donana being the clearest case for me, but it's also clear the original won't work for certain interesting new kinds of biomes (Which i assume we have to solve for the planet climate work). I think it's solvable but I'm going to want to weigh in on it." So the ground's repaint waits: a design of the ground for every biome, with Stella, comes first. Please keep new work off the ground's look until that design is on main.
+
+*14 December, later:* the ground lab was shown to Stella and the ground is parked at her word until the planet's climates, trees and crops have settled; [designs/ground-look.md](../designs/ground-look.md) has the pictures, her words and the direction it points to. The ground stays as it is on main, and new work stays off its look until it is taken up.
+
 ## 9 December 2026
 
 Stella, to Claude on her side, word for word, after reading the forty-second round (true rivers) and the fifty-ninth (the realms sectioned into regions):
@@ -94,6 +160,8 @@ It needs the start page and the game in one program (6), so 6 comes first. Lexi'
 
 - **A quick one:** the release built as a Windows program with no console (`#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]`, so that a developer's `cargo run` keeps its console), with the log written to a file beside the saves. That alone takes the command prompt away. Check that the release kit's trial still reads what it needs (`tools/release.py`, `--ci`; [RELEASING.md](../RELEASING.md)).
 - **The real one:** the start page and the game as two states of one program in one window. Start shows a loading card where the cards were, saying what is being made (the planet, then the history up to the chosen year), while the game is built on a thread; the window never closes. It touches `main.rs` and `start_page.rs`, which 0.3.0's pieces are working in until the release is cut. It is also what the live background (5) stands on.
+
+*15 December 2026:* the step before it is done: the planet's own view opens in the start page's window (On the globe; `start_page/globe.rs`) and gives its region back, the page asleep under it and the planet shared. What the real one can reuse: a screen that waits for a resource (`isostate_planet::Ask`), spawns only what it marks as its own and lays its cards on its own camera, answers with a message (`PlanetDone`) and takes itself away; the page hidden and its camera off while it is up, and its systems put to sleep with one `run_if`.
 
 ## 5 December 2026, later the same evening
 

@@ -1,0 +1,18 @@
+# GOODS MADE TOGETHER, THE TRIAL (docs/rules/joint.md, "The trial"): the gasworks' coke un-netted and the
+# pasture's mutton, under the rule for co-products. Laid over the game's rules with --params; the paths are
+# from the repository's root, where the command is run.
+#
+#   isostate-core sweep --seeds gate --rules game --families 6 --start settled,landfall --end-year 2050 \
+#       --standing --params data/worlds/joint/params.toml --out runs/worlds/joint
+#
+# Without the rule a game is not made from this world: a card that makes two goods is refused.
+
+[joint]
+# goods made together: a co-product's floor next to nought, the merchants' brake on each output, what they
+# refuse thrown away where it was made, and the price step reading what was offered
+enabled = true
+
+[tree]
+# what the trial adds to the game's tree: coke and mutton, the gasworks' coal gross with its coke, and the
+# pasture's mutton
+world = "data/worlds/joint/tree.toml"

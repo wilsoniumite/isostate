@@ -1,0 +1,351 @@
+# A tunnel's cover (docs/designs/matter-cover.md), read by src/cover.rs and by the tunnels in src/templates.rs:
+# the rock's heat and weight at depth, how hot a heading may be and still be worked, how a heading is cooled,
+# how fast a heading is driven by each method, and how the spoil leaves the heading.
+#
+# Every figure has a source opened on 14 December 2026, named on its line by `source` (an id of a [[source]]
+# below) with what the source says in `says`, or is marked `estimated` with the reason. Nothing here was taken
+# from memory. History's deep tunnels (the Simplon, the first Gotthard and the Gotthard base tunnel) are rulers,
+# at the foot of this file, and give no figure above them: no rate is read from a ruler's own page. Prelini's
+# book gives the rates of advance; it also tells of the Simplon and the St. Gothard, and none of its words on
+# those two is used here.
+#
+# Units as written on each line; src/cover.rs turns them into matter's (m, s, J, MJ, hours).
+
+# ------------------------------------------------------------------------------------------ sources
+
+[[source]]
+id = "wp-geothermal-gradient"
+author = "Wikipedia"
+title = "Geothermal gradient"
+year = "last edited 8 September 2026"
+place = "CC BY-SA"
+url = "https://en.wikipedia.org/wiki/Geothermal_gradient"
+read = "2026-12-14"
+
+[[source]]
+id = "wp-wet-bulb"
+author = "Wikipedia, citing Sherwood and Huber (2010), PNAS, and Vecellio et al. (2022)"
+title = "Wet-bulb temperature"
+year = "last edited 10 December 2026"
+place = "CC BY-SA"
+url = "https://en.wikipedia.org/wiki/Wet-bulb_temperature"
+read = "2026-12-14"
+
+[[source]]
+id = "wp-thermal-conductivities"
+author = "Wikipedia"
+title = "List of thermal conductivities (revision 1391462148)"
+year = "read 2026"
+place = "CC BY-SA"
+url = "https://en.wikipedia.org/wiki/List_of_thermal_conductivities"
+read = "2026-12-14"
+
+[[source]]
+id = "wp-specific-heats"
+author = "Wikipedia"
+title = "Table of specific heat capacities"
+year = "last edited 17 July 2026"
+place = "CC BY-SA"
+url = "https://en.wikipedia.org/wiki/Table_of_specific_heat_capacities"
+read = "2026-12-14"
+
+[[source]]
+id = "wp-granite"
+author = "Wikipedia"
+title = "Granite (revision 1385690911)"
+year = "read 2026"
+place = "CC BY-SA"
+url = "https://en.wikipedia.org/wiki/Granite"
+read = "2026-12-14"
+
+[[source]]
+id = "alomari-2023"
+author = "E. M. Alomari, K. W. Ng, L. Khatri and S. S. Wulff"
+title = "Effect of Physical Properties on Mechanical Behaviors of Sandstone under Uniaxial and Triaxial Compressions, Materials 16(13): 4867, doi 10.3390/ma16134867"
+year = "2023"
+place = "CC BY 4.0, at PubMed Central (PMC10343586)"
+url = "https://pmc.ncbi.nlm.nih.gov/articles/PMC10343586"
+read = "2026-12-14"
+
+[[source]]
+id = "prelini-1912"
+author = "Charles Prelini"
+title = "Tunneling: A Practical Treatise, sixth edition, revised and enlarged"
+year = "1912"
+place = "New York: D. Van Nostrand; public domain, Project Gutenberg ebook 60043 (from the Internet Archive's scan)"
+url = "https://www.gutenberg.org/ebooks/60043"
+read = "2026-12-14"
+
+[[source]]
+id = "wp-tbm"
+author = "Wikipedia"
+title = "Tunnel boring machine"
+year = "last edited 13 November 2026"
+place = "CC BY-SA"
+url = "https://en.wikipedia.org/wiki/Tunnel_boring_machine"
+read = "2026-12-14"
+
+[[source]]
+id = "wp-simplon"
+author = "Wikipedia"
+title = "Simplon Tunnel"
+year = "read 2026"
+place = "CC BY-SA"
+url = "https://en.wikipedia.org/wiki/Simplon_Tunnel"
+read = "2026-12-14"
+
+[[source]]
+id = "wp-gotthard"
+author = "Wikipedia"
+title = "Gotthard Rail Tunnel"
+year = "read 2026"
+place = "CC BY-SA"
+url = "https://en.wikipedia.org/wiki/Gotthard_Rail_Tunnel"
+read = "2026-12-14"
+
+[[source]]
+id = "wp-gotthard-base"
+author = "Wikipedia"
+title = "Gotthard Base Tunnel"
+year = "read 2026"
+place = "CC BY-SA"
+url = "https://en.wikipedia.org/wiki/Gotthard_Base_Tunnel"
+read = "2026-12-14"
+
+# ------------------------------------------------------------------------------------------ the rock's heat
+
+[figure.gradient_k_km]
+value = 25.0
+unit = "K a km"
+source = "wp-geothermal-gradient"
+says = "temperature rises with depth at a rate of about 25-30 C/km near the surface in the continental crust (away from plate boundaries); the low end taken"
+
+[figure.k_granite]
+value = 2.85
+unit = "W/m K"
+source = "wp-thermal-conductivities"
+says = "granite 1.73 - 3.98; the middle of the range taken"
+
+[figure.k_sandstone]
+value = 2.5
+unit = "W/m K"
+source = "wp-thermal-conductivities"
+says = "sandstone 1.83 - 2.90 and 2.1 - 3.9; a round figure inside both ranges taken"
+
+[figure.k_clay]
+value = 1.5
+unit = "W/m K"
+estimated = "because the list has no clay: a round figure between its silt and clay soils at 80 per cent saturation (1.00) and its saturated mineral soil (2.09)"
+
+[figure.c_granite]
+value = 790.0
+unit = "J/kg K"
+source = "wp-specific-heats"
+says = "granite 0.790 J/g K"
+
+[figure.c_sandstone]
+value = 800.0
+unit = "J/kg K"
+estimated = "because the table has no sandstone: its soil's 0.800 J/g K, beside granite's 0.790"
+
+[figure.c_clay]
+value = 800.0
+unit = "J/kg K"
+source = "wp-specific-heats"
+says = "soil 0.800 J/g K (building materials table)"
+
+[figure.cp_air]
+value = 1005.0
+unit = "J/kg K"
+source = "wp-specific-heats"
+says = "air 1.0035 J/g K, dry, at sea level and 0 C; 1.012 at room conditions; rounded to 1.005"
+
+# ------------------------------------------------------------------------------------------ the heat a person can work in
+#
+# The heading's air is taken as saturated (wet rock, water laid on the dust), so its temperature is its wet-bulb
+# temperature.
+
+[figure.wall_wet_bulb_c]
+value = 35.0
+unit = "C, wet bulb"
+source = "wp-wet-bulb"
+says = "a sustained wet-bulb temperature exceeding 35 C is likely to be fatal even to fit and healthy people (Sherwood and Huber 2010): no work at all at or above it"
+
+[figure.work_wet_bulb_c]
+value = 27.5
+unit = "C, wet bulb"
+source = "wp-wet-bulb"
+says = "the critical wet-bulb temperature at which heat stress can no longer be compensated in young, healthy adults was 5-10 C below the theoretical limit (Vecellio et al. 2022): 35 less the middle of 5 to 10"
+
+[figure.hours_rise_shape]
+value = 1.0
+unit = "a straight line"
+estimated = "because no open source read gives the shape: the share of an hour worked falls in a straight line from 1 at the workable limit to nought at the wall, so a man's hours for a task rise as one over that share"
+
+# ------------------------------------------------------------------------------------------ cooling
+
+[figure.duct_friction]
+value = 0.02
+unit = "Darcy friction factor"
+estimated = "because no open source on mine ducts was opened: a round figure for a smooth sheet-metal duct at high Reynolds number"
+
+[figure.duct_m]
+value = 1.0
+unit = "m, the diameter of a ventilating pipe"
+estimated = "because no source was opened: a round figure, of the order of the pipes in the headings' cross-sections"
+
+[figure.duct_speed_m_s]
+value = 10.0
+unit = "m/s, the air's speed in the pipe"
+estimated = "because no source was opened: a round figure"
+
+[figure.fan_efficiency]
+value = 0.6
+unit = "share"
+estimated = "because no source was opened: a round figure for a fan or blower with its drive"
+
+[figure.chill_below_work_k]
+value = 10.0
+unit = "K, the chilled water below the workable limit"
+estimated = "because no source was opened: a round figure for the difference that drives heat from the air into the cooler"
+
+[figure.reject_above_ambient_k]
+value = 15.0
+unit = "K, the plant's condenser above the surface's air"
+estimated = "because no source was opened: a round figure"
+
+[figure.plant_share_of_ideal]
+value = 0.3
+unit = "share of the ideal (Carnot) coefficient"
+estimated = "because no open source on mine cooling was read (the search found Du Plessis 2006, which could not be read): the plant at about half the ideal, and half the cold lost in carrying chilled water to the face and pumping it"
+
+# The year of mechanical refrigeration is matter's own key `refrigeration` (src/principles.rs, 1873); the first
+# refrigerating plant in a mine (Morro Velho, Brazil, 1919) came up in a search and was not opened: unchecked, and
+# not used. Before the key, a heading is cooled by air and water only.
+
+# ------------------------------------------------------------------------------------------ the rock's weight
+
+[figure.ucs_granite_mpa]
+value = 200.0
+unit = "MPa, unconfined compressive strength"
+source = "wp-granite"
+says = "its compressive strength usually lies above 200 MPa"
+
+[figure.ucs_sandstone_mpa]
+value = 50.0
+unit = "MPa, unconfined compressive strength"
+estimated = "because sandstones' strengths run from about 2 to 243 MPa (Alomari et al. 2023, tables 1 to 3, CC BY 4.0): a round figure near the middle of their Wyoming and literature tests, for a sandstone neither weak nor quartzite"
+
+[figure.ucs_clay_mpa]
+value = 0.05
+unit = "MPa, unconfined compressive strength"
+estimated = "because it is the crate's own stiff clay: twice its cohesion of 25 kPa (templates.rs, SOIL_C), as a clay with no friction under load stands"
+
+[figure.lining_min_m]
+value = 0.5
+unit = "m, the thinnest ring in clay and sandstone"
+estimated = "because it is the crate's tunnels' own ring (templates.rs, write_tunnels): half a metre of masonry or concrete, kept as the least ring wherever the weight asks for less"
+
+# ------------------------------------------------------------------------------------------ the pace of a heading
+#
+# Metres a day at one face, the day a calendar day (Prelini's months taken as 30.4 days).
+
+[figure.pace_blasted_hand]
+value = 0.66
+unit = "m a day at a face"
+source = "prelini-1912"
+says = "Mount Cenis, bottom drift in schist: heading by hand 65.8 ft a month (20.1 m)"
+
+[figure.pace_blasted_machine]
+value = 1.89
+unit = "m a day at a face"
+source = "prelini-1912"
+says = "Mount Cenis, bottom drift in schist: heading by machine 188.7 ft a month (57.5 m)"
+
+[figure.pace_clay_hand]
+value = 2.03
+unit = "m a day at a face"
+source = "prelini-1912"
+says = "Milwaukee Water-Works Tunnel: averaging about 6 2/3 ft per day, all in the hard clay"
+
+[figure.pace_shield]
+value = 1.55
+unit = "m a day at a face"
+source = "prelini-1912"
+says = "Hudson River tunnels, Pennsylvania Railroad, by shield in sand and gravel: the average rate of progress in these materials was 5.1 ft per day"
+
+[figure.pace_tbm]
+value = 20.0
+unit = "m a day at a face"
+estimated = "because the page read gives only a best: TBM speeds in hard rock can, in the 21st century, reach over 700 m a week (Wikipedia, Tunnel boring machine); a fifth of that best week's 100 m a day taken for a working average"
+
+[figure.sink_share]
+value = 0.333
+unit = "share of the heading's pace"
+estimated = "because no source on sinking was opened: a shaft is sunk at a third of a heading's pace by the same method, its every round hoisted and its water drawn"
+
+# ------------------------------------------------------------------------------------------ the spoil's haul
+#
+# How the spoil leaves the heading, one mover for each way of digging (matter-draught's goods: draught for what
+# walks or rides along, steam_aboard and prod:work:ic for engines that move, work for what stands).
+
+[[haul]]
+way = "dug by hand"
+mover = "draught"
+source = "prelini-1912"
+says = "animal power is generally employed in short tunnels and in the advance headings and galleries; light cars propelled by handpower (the American method)"
+
+[[haul]]
+way = "dug in a shield"
+mover = "draught"
+source = "prelini-1912"
+says = "East Boston tunnel: the material in the drifts under the shield and the bench was removed by hand and carried away in small cars"
+
+[[haul]]
+way = "blasted"
+mover = "draught"
+source = "prelini-1912"
+says = "animal power is generally employed in short tunnels and in the advance headings and galleries; mechanical power (small steam, compressed-air and electric locomotives) is preferred in long tunnels, which one mover for each way leaves out"
+
+[[haul]]
+way = "bored by machine"
+mover = "work"
+source = "wp-tbm"
+says = "backup systems include conveyors or other systems for muck removal: a belt driven by a motor that stands, so power at a shaft, as the lift onto a bank is"
+
+# ------------------------------------------------------------------------------------------ rulers
+#
+# History's deep tunnels, set beside the card's price at their cover and year: rulers, never rates or targets.
+# `rock` is the crate's hard rock for each (the pages read name none: estimated, because the crate has three
+# rocks and these are crystalline Alpine rock); `year` is the card's step whose keys the work used (the
+# Gotthard's machine drills and dynamite are in 1900's step, not 1850's).
+
+[[ruler]]
+name = "the Simplon tunnel (first tube)"
+source = "wp-simplon"
+rock = "granite"
+cover_m = 2150.0
+length_km = 19.8
+year = 1900
+years = 7.5
+says = "east tunnel begun 22 November 1898, opened 19 May 1906, the halves met 24 February 1905; construction time 7 1/2 years; maximum rock overlay of about 2,150 m; up to 42 C expected and up to 56 C measured; a parallel tunnel 17 m off whose pipes supplied fresh air"
+
+[[ruler]]
+name = "the first Gotthard tunnel"
+source = "wp-gotthard"
+rock = "granite"
+cover_m = 0.0
+length_km = 15.0
+year = 1900
+years = 8.0
+says = "work began 13 September 1872, breakthrough 29 February 1880, opened 1882; 15,002.64 m; water jets used to cool the rockface; compressed-air trains carried the spoil; the page gives no cover"
+
+[[ruler]]
+name = "the Gotthard base tunnel"
+source = "wp-gotthard-base"
+rock = "granite"
+cover_m = 2450.0
+length_km = 57.1
+year = 2000
+years = 11.4
+says = "first blasting 4 November 1999, east tube through 15 October 2010, west 23 March 2011; 57.09 km; overburden up to 2,450 m; without ventilation the temperature inside the mountain reaches 46 C; four gripper TBMs, 25-30 m a day at best in excellent rock"

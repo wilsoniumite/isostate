@@ -75,10 +75,11 @@ impl Overlay {
     pub fn chip(self) -> &'static str {
         match self {
             Overlay::Rent => "Rent",
-            Overlay::Areas => "Markets",
+            // (the glossary's own term, so that "Markets" is the panel alone: docs/designs/goods-ui.md)
+            Overlay::Areas => "Market areas",
             Overlay::Reach => "Reach",
             Overlay::Price => "Prices",
-            Overlay::Made => "Made here",
+            Overlay::Made => "Output",
             Overlay::Wages => "Wages",
             Overlay::Growth => "Town growth",
             Overlay::Residents => "Residents",
@@ -1709,10 +1710,10 @@ pub fn said(r: &Replay, k: usize, c: usize, kind: Overlay, which: usize, month: 
             let label = g.label.to_lowercase();
             let m = made_map(r, k, good)?;
             match (m.by_land, town) {
-                (true, _) if m.cells[c] > 0.0 => format!("Made here: about {} of {label} in the year{}.", amount(m.cells[c]), if m.from_workings { ", at the pit head" } else { "" }),
-                (true, Some(t)) => format!("Made here: none of {label}; {} made {} in all.", town_name(r, t), amount(m.towns.get(t).copied().unwrap_or(0.0))),
-                (false, Some(t)) => format!("Made here: {} made {} of {label} in the year.", town_name(r, t), amount(m.towns.get(t).copied().unwrap_or(0.0))),
-                (_, None) => format!("Made here: none of {label}, and it trades in no town's market."),
+                (true, _) if m.cells[c] > 0.0 => format!("Output: about {} of {label} in the year{}.", amount(m.cells[c]), if m.from_workings { ", at the pit head" } else { "" }),
+                (true, Some(t)) => format!("Output: none of {label} here; {}'s was {} in all.", town_name(r, t), amount(m.towns.get(t).copied().unwrap_or(0.0))),
+                (false, Some(t)) => format!("Output: {}'s was {} of {label} in the year.", town_name(r, t), amount(m.towns.get(t).copied().unwrap_or(0.0))),
+                (_, None) => format!("Output: none of {label}, and it trades in no town's market."),
             }
         }
         Overlay::Wages => {

@@ -125,10 +125,19 @@ farm that stops sowing turnips loses their gain within a course. So the line kee
 
 ## What waits
 
-- **The rotation's stock is a second output of the farm.** Its sheep and cattle, fed on the turnips
-  and the clover, are where the rotation's gain lies (above). That is interface 1's case
-  (`docs/designs/core-interfaces.md`), refused until step 5's market is switched on. Until then a
-  farm makes one good, and in corn alone the rotation does not pay.
+- **The rotation's stock is in the farm's one good already; only its numbers are missing.** Its
+  sheep and cattle, fed on the turnips and the clover, are where the rotation's gain lies (above).
+  *Corrected on 14 December 2026:* this said that the stock is a second output of the farm, waiting
+  for interface 1. It is not. In the game grain stands for all food ([units.md](units.md): a unit of
+  grain is a month's food for one, and the island's grain is its only food), so the meat and milk
+  of the rotation's stock count as grain, and the whole farm's output at fixed prices is the farm's
+  grain. Nothing in the game's form stands in the way. What is missing is the numbers: the hands and
+  the output of the same farms with and without the rotation, most likely in Allen's *Enclosure and
+  the Yeoman* (1992), whose tables of labour were not opened (a library copy; below). Until they are
+  read, `machines.husbandry_bought` stays refused, and the free lift of 0.6 that every town gets the
+  moment improved husbandry comes by sea is kept as it is (with ideas by sea and history's year
+  abroad, 1645, it comes in 1753 or 1754 on the settled island and in 1751 at landfall, on the gate's
+  eight areas).
 - **Drainage of the heavy clays** is its own later improvement (Allen 1992, chapter 1), with tiles
   (bricks) for its cost. Not built.
 - **Managed woodland** (`woods.rs`, about line 88) has the same fault as husbandry had: a free lift
