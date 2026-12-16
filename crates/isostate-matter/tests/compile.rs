@@ -60,6 +60,45 @@ fn with_trades(extra: &str) -> Result<compile::Written, String> {
 }
 
 #[test]
+fn a_fixed_soda_works_buys_the_whole_carbonate_bill() {
+    let t = texts();
+    let rock = include_str!("../data/trades/crushed_limestone.toml");
+    let chalk = include_str!("../data/trades/calcium_carbonate.toml");
+    let extra = format!("{rock}\n{chalk}");
+    let ordinary = with_trades(&extra).unwrap();
+    let hand = format!("fixed_inputs = [\"ammonia_soda\", \"carbonate_works\"]\n{}\n{extra}", t.hand);
+    let w = compile::compile(matter(), &t.content, &t.tasks, &hand, &Arm::default(), &t.commit).unwrap();
+    let overlay = &w.files.iter().find(|(k, _)| k == "content.toml").unwrap().1;
+    let read = compile::read_game(overlay).unwrap();
+    for (a, b) in ordinary.cards.iter().zip(&w.cards) {
+        assert_eq!(a.method, b.method);
+        assert_eq!((a.heat, a.labor, &a.capital), (b.heat, b.labor, &b.capital));
+        assert!(!a.fixed_inputs);
+        let fixed = matches!(b.method.as_str(), "ammonia_soda" | "carbonate_works");
+        assert_eq!(b.fixed_inputs, fixed);
+        assert_eq!(read.methods.iter().find(|m| m.name == b.method).unwrap().fixed_inputs, fixed);
+        if fixed {
+            assert_ne!(a.inputs, b.inputs);
+            assert_eq!(b.inputs, b.acc.inputs);
+        } else {
+            assert_eq!(a.inputs, b.inputs);
+        }
+    }
+    let soda = w.cards.iter().find(|c| c.method == "ammonia_soda").unwrap();
+    assert!((soda.inputs["calcium_carbonate"] * 39.9 - 15.3923).abs() < 0.0001);
+}
+
+#[test]
+fn fixing_an_input_needs_one_compiled_physical_bill() {
+    let t = texts();
+    for names in [r#""no_method""#, r#""smithy", "smithy""#, r#""steel_rolling""#, r#""coal_power_station""#, r#""gasworks""#] {
+        let hand = format!("fixed_inputs = [{names}]\n{}", t.hand);
+        let e = compile::compile(matter(), &t.content, &t.tasks, &hand, &Arm::default(), &t.commit).err().unwrap();
+        assert!(e.contains("fixed_inputs"), "{e}");
+    }
+}
+
+#[test]
 fn a_furnace_can_buy_coke_and_its_lining_separately() {
     let t = texts();
     let both = format!("{COKE}\n{FIREBRICK}");
@@ -682,6 +721,12 @@ fn a_base_price_keeps_skill_and_capital_but_leaves_the_size_premium_to_the_works
         assert!((p["flour"] - bill / 0.97).abs() < 1e-10);
         assert_eq!(by["flour"], "mill");
         assert_eq!(p["care"], 0.5 * 2.5 / 0.97);
+        let mut fixed = game.clone();
+        fixed.methods[0].fixed_inputs = true;
+        let (p, _) = compile::recursion(&fixed, &given, rule);
+        let actual = labor * 0.5 * 2.5 / 0.64 + 1.25 * 2.0
+            + heat * 4.0 * 1.5 / 0.8 + 3.0 * 5.0 * 0.16 / 12.0;
+        assert!((p["flour"] - actual / 0.97).abs() < 1e-10);
     }
 }
 

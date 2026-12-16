@@ -15,6 +15,10 @@
 use isostate_core::*;
 
 fn checked_run(start: &str, seed: u64, end_year: i64, tasks: bool) -> entry::Counts {
+    checked_recipes(start, seed, end_year, tasks, false)
+}
+
+fn checked_recipes(start: &str, seed: u64, end_year: i64, tasks: bool, fixed: bool) -> entry::Counts {
     let mut P = default_params();
     P.tasks.enabled = tasks;
     landfall::set_start(&mut P, start).unwrap();
@@ -23,9 +27,21 @@ fn checked_run(start: &str, seed: u64, end_year: i64, tasks: bool) -> entry::Cou
     P.end_year = Some(end_year);
     entry::set_check(true);
     let _ = entry::take_counts();
-    sim::run_with(&P, default_content(), false, true).expect("the run finishes");
+    let mut C = default_content();
+    if fixed {
+        C = tree::content(&P, C).unwrap();
+        C.m_fixed_inputs.fill(true);
+    }
+    sim::run_with(&P, C, false, true).expect("the run finishes");
     entry::set_check(false);
     entry::take_counts()
+}
+
+#[test]
+fn the_bound_holds_when_no_site_can_save_on_materials() {
+    let c = checked_recipes("landfall", 17, 1790, false, true);
+    assert!(c.bounded > 0 && c.weighed > 0 && c.proposed > 0, "{c:?}");
+    assert_eq!(c.drawn, c.bounded + c.no_room + c.weighed, "{c:?}");
 }
 
 #[test]
