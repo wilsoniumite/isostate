@@ -108,6 +108,27 @@ fn a_furnace_can_buy_coke_and_its_lining_separately() {
 }
 
 #[test]
+fn opening_dear_does_not_change_base_prices_or_quote_an_oven_out_of_reach() {
+    let t = texts();
+    let ordinary = with_trades(COKE).unwrap();
+    let hand = format!("open_dear = true\n{}\n{COKE}", t.hand);
+    let dear = compile::compile(matter(), &t.content, &t.tasks, &hand, &Arm::default(), &t.commit).unwrap();
+    let overlay = |w: &compile::Written| -> toml::Value {
+        toml::from_str(&w.files.iter().find(|(k, _)| k == "content.toml").unwrap().1).unwrap()
+    };
+    let mut actual = overlay(&dear);
+    let mut changed = Vec::new();
+    for g in actual["meta"]["goods"].as_array_mut().unwrap() {
+        if let Some(flag) = g.as_table_mut().unwrap().remove("opens_dear") {
+            assert_eq!(flag.as_bool(), Some(true));
+            changed.push(g["name"].as_str().unwrap().to_string());
+        }
+    }
+    assert_eq!(changed, ["steel", "gas"]);
+    assert_eq!(overlay(&ordinary), actual);
+}
+
+#[test]
 fn a_comparison_must_only_name_new_goods_and_each_just_once() {
     let t = texts();
     for key in ["[\"coal\"]", "[\"coke\", \"coke\"]", "[\"coke\"]\nkeep_folded = true"] {

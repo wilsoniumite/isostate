@@ -188,6 +188,10 @@ pub struct Hand {
     /// Keep just these goods inside their buyers in a comparison of several trades.
     #[serde(default)]
     pub fold_good: Vec<String>,
+    /// In an opening comparison, start goods without a known producer
+    /// at the core's ceiling. Keep the price from the card as their base.
+    #[serde(default)]
+    pub open_dear: bool,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -423,6 +427,8 @@ pub struct GGood {
     pub price: f64,
     pub unit_t: Option<f64>,
     pub no_mass: bool,
+    /// This good already opens at the ceiling under the game's rules.
+    pub opens_dear: bool,
     /// units of heat a unit, where it is a fuel (`[heat]`)
     pub heat: f64,
 }
@@ -502,6 +508,9 @@ pub fn read_game(text: &str) -> Result<Game, String> {
         }
         if t.get("no_mass").is_some() {
             x.no_mass = true;
+        }
+        if let Some(b) = t.get("opens_dear").and_then(|v| v.as_bool()) {
+            x.opens_dear = b;
         }
         x.heat = heat.get(&name).copied().unwrap_or(0.0);
     }
@@ -1634,6 +1643,9 @@ pub fn compile_with_opening(mx: &Matter, content: &str, tasks: &str, hand_text: 
     } else if !hand.fold_good.is_empty() {
         let _ = writeln!(ct, "# Comparison only. The buyers still make these goods themselves: {}.", hand.fold_good.join(", "));
     }
+    if hand.open_dear {
+        let _ = writeln!(ct, "# Comparison only. Goods with no land sector or known maker open at the ceiling.");
+    }
     if let Some(o) = &opening {
         let _ = writeln!(ct, "# Opening stocks from this world's sales on both starts ({}). The core opens with twice stock0 per head.", o.fingerprint);
     } else {
@@ -1647,6 +1659,12 @@ pub fn compile_with_opening(mx: &Matter, content: &str, tasks: &str, hand_text: 
         }
         let price = if arm.prices == Prices::Today { g.price } else { p_world[&g.name] };
         keys.push(format!("price = {}", fmt(price)));
+        if hand.open_dear && !g.opens_dear
+            && !game.sectors.iter().any(|s| s.good == g.name)
+            && !game.methods.iter().any(|m| m.known && m.output == g.name)
+        {
+            keys.push("opens_dear = true".into());
+        }
         if let Some(t) = trades.iter().find(|t| t.good == g.name) {
             if !(price.is_finite() && price > 0.0) {
                 return Err(format!("trade {} has no positive base price", g.name));

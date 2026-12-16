@@ -1067,6 +1067,68 @@ as in the smaller world. The oven opens with no coke in stock. The
 two runs agree on every observation of the opening and the warm-up.
 Only the two furnaces change their bills and tasks.
 
+### A second trade, firebrick
+
+A furnace needs a lining. To offer another trade on the
+same island, add this argument to each of the two compile
+commands for coke.
+
+```
+--trades crates/isostate-matter/data/trades/firebrick.toml
+```
+
+Keep the coke argument. Use a fresh output directory for each
+comparison, including the sales measurement and the sweep. The
+first run has both trades. In the next, add `--fold firebrick` to
+the two compile commands. The furnaces still buy coke but make
+their own linings. `--keep-folded` would leave both trades inside the
+works. The compiler refuses a name absent from the extra trades.
+
+Like common bricks, firebricks come in loads of 29 kg. The kiln's
+bill is an estimate from that of a brickworks. At the smallest
+plant in the account the kiln makes 2,098 loads in a month.
+It fires clay and quartz. Its own lining at 1,200 °C can be
+firestone, so the first kiln can be built before there is a trade
+in firebrick.
+
+Three blast furnaces, the crucible works and the converter buy
+firebrick while running. The weight bought, put through the kiln,
+gives the clay, stone, heat and hours by class taken off their
+bills. The gasworks and the coke oven also buy it when building.
+Their old plant bills charged the clay and stone alone. Buying
+the finished brick pays for the kiln's work as well. The base
+price of gas rises from 0.002769 to 0.002980, that of coke from
+0.01129 to 0.01153.
+
+### A price for something nobody can yet make
+
+The game starts some goods at the highest price the market allows.
+Try that for every good with no land sector and no known maker
+by adding `--open-dear` to both compile commands. Repeat the sales
+measurement between them. The base price stays on the card. Only
+the opening price of steel and gas changes in these worlds.
+
+In the 32-good trial the first orders per resident, giving both
+starts and their eight islands equal weight, were as follows.
+
+| Firebrick | Opening prices | Gas | Steel | Coal | Tools |
+|---|---|---:|---:|---:|---:|
+| Made inside | Usual | 56.54 | 1.365 | 1.539 | <0.001 |
+| Bought | Usual | 51.58 | 1.365 | 2.477 | <0.001 |
+| Made inside | At the ceiling where unsupplied | <0.001 | <0.001 | 52.817 | 0.0449 |
+| Bought | At the ceiling where unsupplied | <0.001 | <0.001 | 52.817 | 0.0449 |
+
+Neither gas nor steel sells a unit. The order matters because a
+household that plans to heat its home with gas asks for less coal.
+At the higher opening prices the measured month calls for over
+a tonne and a half of coal per resident. In the tenth year of
+warm-up the shops sell just 1.30 and 1.40 loads a month,
+respectively. At the end of that year the shops have 12.79 and
+12.29 loads left per resident, against 14.25 and 11.47 with the
+usual prices. The opening quote explains the very different first
+orders. It does little to explain how much stays on the shelves.
+Keep this comparison separate from the thirty-good world.
+
 ## Where things are
 
 - [matter-route.md](matter-route.md): the route this page serves.
