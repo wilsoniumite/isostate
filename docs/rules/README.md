@@ -399,9 +399,9 @@ python crates/isostate-core/run_tests.py
 ```
 
 runs the core's tests: the same programs `cargo test -p isostate-core` builds
-(the library's own tests, the command's, one for each file in `tests/`, and
-the doc tests), built by cargo in the same way, but all at the same time, each
-in the package's folder as cargo runs it. It prints a line for each program as
+(the library's own tests, the command's, the programs of `tests/`, and the doc
+tests), built by cargo in the same way, but all at the same time, each in the
+package's folder as cargo runs it. It prints a line for each program as
 it finishes, the whole output of any that failed, and a last line counting the
 tests; it ends with a non-zero exit code when the build or any program failed.
 Anything after `--` is handed to every program (`-- --nocapture`, or a test's
@@ -417,8 +417,40 @@ shared machine, `cargo test -p isostate-core --release` took 19 minutes 30
 seconds (7 minutes 28 seconds of build, then about twelve of the programs one
 after another), and this took 5 minutes 6 seconds (95 seconds of build,
 including the core's few dependencies, then 210 seconds, about as long as the
-longest program, `tests/edits.rs`), with every test passing in both. One file
-alone is `cargo test -p isostate-core --test money`.
+longest program, `tests/edits.rs`), with every test passing in both.
+
+The files of `tests/` are gathered into one program, `tests/all.rs`, in which
+each file is a module under its own name: the test that was `money`'s
+`the_issue_is_never_below_nothing` is `money::the_issue_is_never_below_nothing`,
+and one file alone is `cargo test -p isostate-core --test all money::`. Five
+stay programs of their own, each for a reason the crate's `Cargo.toml` gives:
+`golden_game` (the gate, its re-anchoring and the Mac and Linux workflow name
+it, and the gate takes the hashes again only when it alone failed),
+`globeland`, `planet_hand` and `prospect` (each sets, for its whole program,
+where planets are kept), and `lists` (the gate's quick path names it). A new
+file of tests is named in `tests/all.rs` as `mod name;`, in its place in the
+order, or, if it sets something for its whole program (where planets are
+kept, a variable of the environment, its heap), as a program of its own in
+`Cargo.toml`: the crate has `autotests = false`, so a file named nowhere would
+never run, and `every_file_of_tests_is_run` fails until it is named.
+`tests/all.rs` puts a heap under each thread (`heaps.rs`), as the core's
+command does: a test runs on each processor at once in the one program, and on
+the process's one heap they would queue for their memory, which made the whole
+set take more than half an hour. Until 15 December 2026 each file was its own
+program, each compiled and linked with the whole core in it: ninety-nine that
+day, and a hundred and three by the next.
+Measured on 16 December 2026 on one commit of the core, on the shared machine
+(processor time, which the machine's load moves far less than the clock):
+building the tests after a change to the core, with nothing of the last build
+reused (`CARGO_INCREMENTAL=0`), took 1,618 and 1,758 seconds of processor time
+as a hundred and five test programs (157 and 387 by the clock) and 461 and 471
+as eight (88 and 93); with the compiler's incremental cache, as the gate builds,
+112 against 23 to 158, by how much of the cache a change leaves. The run
+itself is as long as before, 7 to 13 minutes by the clock, both ways: its
+longest tests set it. The examples, which `cargo test` builds only to see that
+they compile, are checked by `run_tests.py` instead (`cargo check
+--examples`): 17 to 28 seconds of processor time where building them took 93
+to 129.
 
 ### Where a test is played
 

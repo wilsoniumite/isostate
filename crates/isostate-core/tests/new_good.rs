@@ -25,7 +25,7 @@
 //! cores to spare):
 //!
 //! ```text
-//! cargo test --profile work -p isostate-core --test new_good -- --ignored --nocapture
+//! cargo test --profile work -p isostate-core --test all -- new_good:: --ignored --nocapture
 //! ```
 //!
 //! `probe` (ignored, run by name) is the tool the leaks were found with: two
@@ -339,7 +339,7 @@ fn one_idle_good_leaves_island_2_to_1800_as_it_was_wherever_it_stands() {
 /// (1-8), ZERO_START (settled), ZERO_END (1900):
 ///
 /// ```text
-/// ZERO_PLACE=middle ZERO_METHOD=1 cargo test --profile work -p isostate-core --test new_good one_good_against_main -- --ignored --nocapture
+/// ZERO_PLACE=middle ZERO_METHOD=1 cargo test --profile work -p isostate-core --test all new_good::one_good_against_main -- --ignored --nocapture
 /// ```
 #[test]
 #[ignore]
@@ -496,7 +496,7 @@ fn compare(a: &Sim, b: &Sim) -> Vec<String> {
 /// [`one_good`] writes it):
 ///
 /// ```text
-/// PROBE_GOODS=3 PROBE_BEGINS=none cargo test --profile work -p isostate-core --test new_good probe -- --ignored --nocapture
+/// PROBE_GOODS=3 PROBE_BEGINS=none cargo test --profile work -p isostate-core --test all new_good::probe -- --ignored --nocapture
 /// ```
 #[test]
 #[ignore]
