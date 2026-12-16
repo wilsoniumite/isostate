@@ -495,6 +495,25 @@ masonry the materials file can now give `mix_h_m3`. Divide by the density
 in kilograms per cubic metre for the labour per kilogram. The plant still
 costs one mixing operation. Only dressed limestone uses this measure.
 
+### From material to ware, 16 December 2026
+
+The [pottery and glass comparison](../worlds/matter.md#pottery-and-glass-16-december-2026)
+follows a kilogram from the works to the buyer. A glasshouse melts the
+batch and blows the glass. The two jobs have separate rows in matter and
+one card in the thirty-good world. The method's `row` owns the furnace
+and its `finish` names a forming row. Both supply their own hours by task
+per kilogram. The later date applies. A finish must make a single product
+from an equal weight of the works' own material. Only energy and wear of
+the furnace lining may go in with it. These are bought in the usual way.
+The works never buys its own output. A kiln roof takes the same weight
+of tiles as before. In this world they are sold with bricks.
+
+The material, the finished product and its use for a year have different
+keys. In matter a year's use of porcelain takes one third of a kilogram
+of finished china, with no second allowance for shaping it. A wall buys
+sheet glass and still takes work to fit the panes. When the material
+itself has a market, the two stages can be sold separately.
+
 ## What stays by hand
 
 The route keeps "needs, services and the classes of task" as hand data, "in named files that the gauge counts"

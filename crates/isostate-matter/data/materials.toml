@@ -569,7 +569,8 @@ work = 0.9
 src = "G"
 comp = [["Al2Si2O7", 0.45], ["SiO2", 0.50], ["Fe2O3", 0.05]]
 [[material.route]]
-name = "throw or press, glaze and fire"
+# Bulk fired body. The work of making household vessels is in needs.rs.
+name = "prepare clay and fire"
 t_c = 1050
 heat_mj = 4.0
 ops = 6

@@ -213,6 +213,9 @@ pub struct HandGood {
 pub struct HandMethod {
     #[serde(default)]
     pub row: Option<String>,
+    /// Work on the kilogram of material made by this same works, before it sells the good.
+    #[serde(default)]
+    pub finish: Option<String>,
     #[serde(default)]
     pub keep: Option<String>,
     #[serde(default)]
@@ -793,6 +796,11 @@ impl Matter {
         if q <= 0.0 {
             return None;
         }
+        if row.class == "forming" {
+            // Only the body or melt goes into the finished kilogram. The furnace lining wears out.
+            let mi = self.e.pr.info.get(&r)?.mat?;
+            return Some(row.in_of(self.e.pr.mats[mi].good) / q);
+        }
         let mut kg = 0.0;
         for &(i, a) in &row.ins {
             if i == g || self.hm.goods[i].is_free() || self.hm.goods[i].is_energy() {
@@ -851,6 +859,7 @@ pub struct Card {
     pub method: String,
     pub output: String,
     pub row: String,
+    pub finish: Option<String>,
     /// the row's first decade (its folds are chosen at 1750, or a good's first decade where 1750 makes none)
     pub year: i32,
     /// matter's units of the row's good in one of the world's
@@ -870,9 +879,18 @@ pub struct Card {
     pub bill: String,
     /// what the bill's goods and hours left out
     pub bill_left: Vec<String>,
-    /// the row's own hours by class (the tasks file's shares) and the share resting on estimates
+    /// own hours per world unit by class, including forming but excluding folds, and the share estimated
     pub own: [f64; 5],
     pub est_share: f64,
+}
+
+impl Card {
+    fn process(&self) -> String {
+        match &self.finish {
+            Some(name) => format!("{} + {name}", self.row),
+            None => self.row.clone(),
+        }
+    }
 }
 
 fn sig(x: f64, n: i32) -> f64 {
@@ -914,7 +932,7 @@ pub fn method_card(mx: &Matter, game: &Game, hand: &Hand, map: &Map, cache: &std
     let rn = hm.row.as_ref().ok_or_else(|| format!("[method.{}] has neither row nor keep", gm.name))?;
     let r = mx.row(rn).ok_or_else(|| format!("[method.{}]: no row {rn:?} in matter's menu", gm.name))?;
     let row = &mx.hm.rows[r];
-    let year = mx.first_year(r).unwrap_or(1750);
+    let mut year = mx.first_year(r).unwrap_or(1750);
     let main = match &hm.main {
         Some(k) => mx.good(k).ok_or_else(|| format!("[method.{}]: no good {k:?}", gm.name))?,
         None => row.main,
@@ -934,9 +952,40 @@ pub fn method_card(mx: &Matter, game: &Game, hand: &Hand, map: &Map, cache: &std
     let f = folder(mx, map, hand, Some(hm), game, 1750, cache)?;
     let mut acc = Acc::default();
     acc.add_row(mx, r, s);
-    let own = mx.split[r].split;
-    let own_sum: f64 = own.iter().sum();
-    let est_share = if own_sum > 0.0 { mx.split[r].est.iter().sum::<f64>() / own_sum } else { 1.0 };
+    // Both rows are done in the same works. Keep the kiln or furnace bill and take the
+    // material straight from it. Only inputs from outside the works go through the map.
+    // A finish is one kg for one kg. A joint product would need a separate cost split.
+    let mut extra = Vec::new();
+    if let Some(name) = &hm.finish {
+        let err = |why: &str| format!("[method.{}]: finish {name:?} {why}", gm.name);
+        let mut rows = mx.hm.rows.iter().enumerate().filter(|(_, x)| x.name == *name);
+        let (i, end) = rows.next().ok_or_else(|| err("is missing"))?;
+        if rows.next().is_some() {
+            return Err(err("is ambiguous"));
+        }
+        let out = end.out_of(end.main);
+        if end.class != "forming" || end.outs.len() != 1 || row.outs.len() != 1 || main != row.main
+            || out <= 0.0 || end.in_of(main) != out || end.in_of(end.main) != 0.0
+            || mx.e.pr.info.get(&i).and_then(|x| x.mat).map(|mi| mx.e.pr.mats[mi].good) != Some(main)
+            || end.ins.iter().any(|&(g, _)| g != main && !mx.hm.goods[g].is_energy() && !mx.key(g).starts_with("prod:furnace:"))
+            || map.of.get(&end.main).map(|(good, _)| good) != Some(&gm.output)
+        {
+            return Err(err("must form one kilogram of this method's material into one kilogram of its good"));
+        }
+        year = year.max(mx.first_year(i).ok_or_else(|| err("has no date"))?);
+        let scale = per_unit / out;
+        acc.add_row(mx, i, scale);
+        for &(g, a) in &end.ins {
+            if g != main {
+                extra.push((g, a * scale));
+            }
+        }
+    }
+    let own = acc.hours;
+    let est_share = if acc.labour_h() > 0.0 { acc.est_h() / acc.labour_h() } else { 1.0 };
+    for (g, a) in extra {
+        f.take(&mut acc, g, a, false, 1);
+    }
     for &(i, a) in &row.ins {
         if i != main {
             f.take(&mut acc, i, a * s, false, 1);
@@ -1019,7 +1068,7 @@ pub fn method_card(mx: &Matter, game: &Game, hand: &Hand, map: &Map, cache: &std
         capital = Some(ca.inputs.into_iter().filter(|(_, v)| *v > 0.0).collect());
         bill = format!("{} (life {} years, least {:.3e} of the row's good a year{})", b.key, b.life_years, b.least, if b.estimated { ", estimated" } else { "" });
     }
-    Ok(Card { method: gm.name.clone(), output: gm.output.clone(), row: rn.clone(), year, per_unit, acc, share, others, labor, inputs, heat, capital, bill, bill_left, own, est_share })
+    Ok(Card { method: gm.name.clone(), output: gm.output.clone(), row: rn.clone(), finish: hm.finish.clone(), year, per_unit, acc, share, others, labor, inputs, heat, capital, bill, bill_left, own, est_share })
 }
 
 /// A land sector's card: matter's hours a unit, the rent a unit, alpha and A.
@@ -1317,6 +1366,9 @@ pub fn compile(mx: &Matter, content: &str, tasks: &str, hand_text: &str, arm: &A
         if hm.row.is_some() == hm.keep.is_some() {
             return Err(format!("data/hand.toml: [method.{}] must say row or keep, not both nor neither", m.name));
         }
+        if hm.keep.is_some() && hm.finish.is_some() {
+            return Err(format!("data/hand.toml: [method.{}] cannot finish a kept method", m.name));
+        }
     }
     let mut cards = Vec::new();
     let mut kept = Vec::new();
@@ -1490,7 +1542,7 @@ pub fn compile(mx: &Matter, content: &str, tasks: &str, hand_text: &str, arm: &A
         for c in &cards {
             let gm = game.methods.iter().find(|m| m.name == c.method).unwrap();
             let _ = writeln!(ct, "\n# {}: matter's {:?} (from {}), {} of its units a unit; {:.4} hours a unit, {:.1} per cent on estimates or fallbacks{}",
-                c.method, c.row, c.year, fmt(c.per_unit), c.acc.labour_h(), 100.0 * (c.acc.est_h() / c.acc.labour_h().max(1e-300)),
+                c.method, c.process(), c.year, fmt(c.per_unit), c.acc.labour_h(), 100.0 * (c.acc.est_h() / c.acc.labour_h().max(1e-300)),
                 if c.acc.rent > 0.0 { format!("; rent of its sites {:.4} hours, in its labour", c.acc.rent) } else { String::new() });
             let folds: Vec<String> = c.acc.folds.iter().map(|(g, (r, q))| format!("{g} {:.4} by {r:?}", q)).collect();
             if !folds.is_empty() {
@@ -1532,7 +1584,7 @@ pub fn compile(mx: &Matter, content: &str, tasks: &str, hand_text: &str, arm: &A
     for m in &game.methods {
         let line = match cards.iter().find(|c| c.method == m.name) {
             Some(c) if c.own.iter().sum::<f64>() > 0.0 => {
-                let _ = writeln!(tt, "# matter's {:?}, {:.1} per cent of its hours on estimates or fallbacks", c.row, 100.0 * c.est_share);
+                let _ = writeln!(tt, "# matter's {:?}, {:.1} per cent of its hours on estimates or fallbacks", c.process(), 100.0 * c.est_share);
                 shares(&c.own)
             }
             _ => {
@@ -1695,7 +1747,7 @@ fn gap_table(mx: &Matter, game: &Game, world: &Game, cards: &[Card], land: &[Lan
         match cards.iter().find(|c| c.method == gm.name) {
             Some(c) if arm.methods => {
                 let _ = writeln!(s, "| {} | {}, {} | {} | {} | {}, {} | {} | {} | {} ({}) |", gm.name, f(gm.labor), f(wm.labor), tbl(&gm.inputs), tbl(&wm.inputs), f(gm.heat), f(wm.heat), tbl(&gm.capital),
-                    if c.capital.is_some() { tbl(&wm.capital) } else { "today's".into() }, c.row, f(c.acc.labour_h()));
+                    if c.capital.is_some() { tbl(&wm.capital) } else { "today's".into() }, c.process(), f(c.acc.labour_h()));
             }
             _ => {
                 let why = kept.iter().find(|k| k.0 == gm.name).map(|k| k.1.as_str()).unwrap_or("not compiled in this arm");

@@ -169,16 +169,16 @@ name = "steam_brewery"
 tasks = [0.2000, 0.6000, 0.0500, 0.1500, 0.0000]
 methods = ["steam_brewery"]
 
-# matter's "fired clay (tiles, pipes, terracotta) by throw or press, glaze and fire", 56.6 per cent of its hours on estimates or fallbacks
+# matter's "fired clay (tiles, pipes, terracotta) by prepare clay and fire + turn country earthenware", 99.3 per cent of its hours on estimates or fallbacks
 [[kind]]
 name = "potbank"
-tasks = [0.4342, 0.4794, 0.0650, 0.0214, 0.0000]
+tasks = [0.0068, 0.7451, 0.0013, 0.2468, 0.0000]
 methods = ["potbank"]
 
-# matter's "porcelain by body of kaolin, feldspar and quartz, fired hard", 55.8 per cent of its hours on estimates or fallbacks
+# matter's "fired clay (tiles, pipes, terracotta) by prepare clay and fire + form creamware and fire the glaze", 99.5 per cent of its hours on estimates or fallbacks
 [[kind]]
 name = "pottery_works"
-tasks = [0.4416, 0.4915, 0.0669, 0.0000, 0.0000]
+tasks = [0.0050, 0.7464, 0.0010, 0.2476, 0.0000]
 methods = ["pottery_works"]
 
 # matter's "coke bituminous coal (dry and ash-free)", 64.9 per cent of its hours on estimates or fallbacks
@@ -247,22 +247,22 @@ name = "ammonia_soda"
 tasks = [0.2188, 0.7075, 0.0737, 0.0000, 0.0000]
 methods = ["ammonia_soda"]
 
-# matter's "glass (potash, of the forest) by melt sand with wood ash and lime", 57.2 per cent of its hours on estimates or fallbacks
+# matter's "glass (potash, of the forest) by melt sand with wood ash and lime + blow mixed forest glass", 99.7 per cent of its hours on estimates or fallbacks
 [[kind]]
 name = "glasshouse"
-tasks = [0.4281, 0.4969, 0.0750, 0.0000, 0.0000]
+tasks = [0.0025, 0.7483, 0.0005, 0.2487, 0.0000]
 methods = ["glasshouse"]
 
-# matter's "glass (soda-lime) by melt sand with soda and lime", 56.8 per cent of its hours on estimates or fallbacks
+# matter's "glass (soda-lime) by melt sand with soda and lime + blow and flatten window cylinders", 94.4 per cent of its hours on estimates or fallbacks
 [[kind]]
 name = "sheet_glass"
-tasks = [0.4322, 0.4949, 0.0729, 0.0000, 0.0000]
+tasks = [0.0557, 0.7120, 0.0115, 0.2208, 0.0000]
 methods = ["sheet_glass"]
 
-# matter's "glass (soda-lime) by melt sand with soda and lime", 56.8 per cent of its hours on estimates or fallbacks
+# matter's "glass (soda-lime) by melt sand with soda and lime + blow and flatten window cylinders", 94.4 per cent of its hours on estimates or fallbacks
 [[kind]]
 name = "tank_furnace"
-tasks = [0.4322, 0.4949, 0.0729, 0.0000, 0.0000]
+tasks = [0.0557, 0.7120, 0.0115, 0.2208, 0.0000]
 methods = ["tank_furnace"]
 
 # matter's "paper from linen rags", 99.9 per cent of its hours on estimates or fallbacks

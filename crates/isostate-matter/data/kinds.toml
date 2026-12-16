@@ -600,6 +600,19 @@ tend_hold_h = 72.0
 fallback = { haul = 0.4, tend = 0.45, clerk = 0.05, judge = 0.1 }
 
 [[kind]]
+name = "forming ware"
+classes = ["forming"]
+neighbour = "hand trades"
+flag = "schedule"
+note = "throwing and trimming pottery, blowing glass and flattening cylinders"
+presence = 0.0
+total = "written"
+reads = ["haul", "clerk"]
+# Estimate three parts handling the wheel, pipe or tools to one judging the shape and finish
+# after the carrying and the books. The kiln or melt has its own row.
+fallback = { haul = 0.2, tend = 0.57, clerk = 0.04, judge = 0.19 }
+
+[[kind]]
 name = "lime and cement"
 classes = ["material"]
 makes = ["binder"]
