@@ -109,9 +109,8 @@ pub struct MineParams {
     pub hands_per_cell: f64,
     /// G. The merchants take a working's make only as far as its market asks
     /// (`merchants_take`), and a town sinks no working into a glut of its
-    /// good. Needs `prices.enabled`. On at landfall, off on the settled start
-    /// for now (docs/rules/mines.md, "G. At the size of the market"). Not
-    /// written out while off, so that the game's parameters read as they did.
+    /// good. Both starts use this rule (docs/rules/mines.md, "G. At the
+    /// size of the market"). Needs `prices.enabled`.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub glut: bool,
     /// D. When towns grow or find a new centre, a working with deposit
@@ -157,7 +156,7 @@ impl Default for MineParams {
 impl MineParams {
     /// The game's mines.
     pub fn game() -> MineParams {
-        MineParams { enabled: true, ..MineParams::default() }
+        MineParams { enabled: true, glut: true, ..MineParams::default() }
     }
 
     fn idle_too_long(&self, idle: u8) -> bool {

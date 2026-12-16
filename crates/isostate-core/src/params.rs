@@ -987,13 +987,13 @@ pub fn default_params() -> Params {
         carriage: crate::carriage::CarriageParams::default(),
         firms: crate::firms::FirmsParams { by_month: true },
         ways: crate::rail_course::WaysParams::game(),
-        // ports (docs/rules/ports.md): off, and in the experimental rules
+        // A landing can grow into a port on either start.
         ports: crate::ports::PortParams { enabled: true, ..crate::ports::PortParams::default() },
         // joint (docs/rules/joint.md): off, and its game() is off
         joint: crate::joint::JointParams::game(),
         // wants (docs/rules/wants.md): off; judged in the matter world first
         wants: crate::wants::WantsParams::default(),
-        // trade (docs/rules/trade.md): off, and its game() is off
+        // The merchants below make the shipping decisions.
         trade: crate::trade::TradeParams::game(),
         fuel: crate::fuel::FuelParams::game(),
         agents: crate::agents::AgentParams { trade: true, works: true },

@@ -11,6 +11,10 @@ fn both_starts_use_the_same_world_and_replay_next_month() -> Result<(), String> 
         assert!(p.tree.causes && p.tasks.rungs && p.tasks.whole && p.hands.feasible_bids);
         assert!(p.agents.trade && p.agents.works && p.engel.preview_meals && p.market_news.enabled);
         assert!(p.ports.enabled && p.firms.by_month);
+        assert!(p.prices.spoils_unkept && p.mines.glut);
+        let loss = isostate_core::tree::month_loss(c, p);
+        assert_eq!(loss[c.gi("services")], 1.);
+        assert!(loss[c.gi("grain")] < 1.);
         assert!(!p.abroad.ideas && !game.begun.experimental);
         assert_eq!(p.immigration.enabled, landfall);
         // The six foundry goods also join the groups added by Matter.

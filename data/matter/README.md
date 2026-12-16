@@ -30,8 +30,12 @@ short, the other towns have to hear about it before they can respond.
   Merchants divide stock by the return from an extra shipment. Both
   use the same local labour and goods markets as other buyers.
 * Five household budgets in each town choose meals and keep food for
-  later. They represent groups of people. There is no separate order
-  book for every person.
+  later. They shape the first firms and the markets of the 1740s.
+  What they put away in December 1749 is there in January 1750. Each
+  budget represents a fifth of the people in town.
+* Both starts limit mining to the merchants' orders. A service can
+  be sold the month after it is made. The merchant cannot keep the
+  unsold part for another month or aim at two months in reserve.
 * Production leads to discoveries, and machinery improves in steps in
   each town. Machines at a coal pit can take over a whole task.
 * Each firm has its own review month. Towns build berths where traffic

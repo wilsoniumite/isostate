@@ -82,8 +82,8 @@ pub struct PriceParams {
     /// services, town gas) is not stocked: its price moves on the month's
     /// asking against its making, and what is not sold in the month is lost at
     /// its end, as electricity's is ([`unkept`]; docs/rules/carriage.md,
-    /// "Services are not kept"). Off: merchants aim at two months of sales of
-    /// it, which rot. Off under the game's rules too; not written out while off.
+    /// "Services are not kept"). Both starts use this to prevent merchants
+    /// trying to hold two months of services in stock.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub spoils_unkept: bool,
     /// What the shelves gave in place of the works' make the merchants turned
@@ -172,7 +172,7 @@ pub const GLUT_FLOOR: f64 = 0.0;
 impl PriceParams {
     /// The game's merchants.
     pub fn game() -> PriceParams {
-        PriceParams { enabled: true, no_spoil_markup: true, crumb: CRUMB, ..PriceParams::default() }
+        PriceParams { enabled: true, no_spoil_markup: true, spoils_unkept: true, crumb: CRUMB, ..PriceParams::default() }
     }
 }
 
