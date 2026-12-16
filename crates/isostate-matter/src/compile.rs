@@ -222,6 +222,10 @@ pub struct PlantBill {
     /// Ordinary wear on installed plant is still paid separately.
     #[serde(default)]
     pub renewal_kg_per_kg: BTreeMap<String, f64>,
+    /// Breaking stone with hand tools instead of supplying power to a
+    /// stamp mill. An estimate of the full working time per tonne.
+    #[serde(default)]
+    pub hand_breaking_h_t: Option<f64>,
     pub estimate: String,
     pub left_out: String,
 }
@@ -1061,8 +1065,32 @@ pub fn method_card(mx: &Matter, game: &Game, hand: &Hand, map: &Map, cache: &std
     };
     let s = per_unit / q;
     let f = folder(mx, map, hand, Some(hm), game, 1750, cache)?;
+    let trial = hand.plant_bill.iter().find(|b| b.method == gm.name);
+    let fixed_inputs = gm.fixed_inputs || hand.fixed_inputs.contains(&gm.name);
     let mut acc = Acc::default();
-    acc.add_row(mx, r, s);
+    let mut skipped_power = None;
+    if let Some(hours) = trial.and_then(|b| b.hand_breaking_h_t) {
+        let err = |why: &str| format!("plant_bill: {} hand breaking {why}", gm.name);
+        let work = mx.good("work").ok_or_else(|| err("needs the work input"))?;
+        if row.class != "crush" || row.main != main || row.outs.len() != 1
+            || row.ins.len() != 2 || row.in_of(work) <= 0.0 || !row.sites.is_empty()
+            || !fixed_inputs || hm.finish.is_some() || hm.fold.contains_key("work")
+        {
+            return Err(err("needs a crushing row with stone and power, and fixed_inputs"));
+        }
+        let kg = game.unit_kg(&gm.output).ok_or_else(|| err("needs a mass per unit"))?;
+        let per_load = hours * kg / 1_000.0;
+        if !per_load.is_finite() || per_load <= 0.0 {
+            return Err(err("needs positive finite hours per tonne"));
+        }
+        // Hewing belongs to haul. Keep every blow in the hours even
+        // though this substitute has neither wheel nor stamp to drive.
+        acc.hours[0] = per_load;
+        acc.est[0] = per_load;
+        skipped_power = Some(work);
+    } else {
+        acc.add_row(mx, r, s);
+    }
     // Both rows are done in the same works. Keep the kiln or furnace bill and take the
     // material straight from it. Only inputs from outside the works go through the map.
     // A finish is one kg for one kg. A joint product would need a separate cost split.
@@ -1098,7 +1126,7 @@ pub fn method_card(mx: &Matter, game: &Game, hand: &Hand, map: &Map, cache: &std
         f.take(&mut acc, g, a, false, 1);
     }
     for &(i, a) in &row.ins {
-        if i != main {
+        if i != main && Some(i) != skipped_power {
             f.take(&mut acc, i, a * s, false, 1);
         }
     }
@@ -1140,11 +1168,9 @@ pub fn method_card(mx: &Matter, game: &Game, hand: &Hand, map: &Map, cache: &std
     }
     // size and skill: a new works of the usual size (K0) at the skill it is found with (A0) uses this
     let a0 = gm.a0;
-    let fixed_inputs = gm.fixed_inputs || hand.fixed_inputs.contains(&gm.name);
     if fixed_inputs && (share < 1.0 || hm.heat_as.is_some() || !acc.dropped.is_empty()) {
         return Err(format!("fixed_inputs: {} needs a complete bill without a value split or heat_as", gm.name));
     }
-    let trial = hand.plant_bill.iter().find(|b| b.method == gm.name);
     if let Some(b) = trial {
         if b.row != *rn || hm.finish.is_some() || share < 1.0 {
             return Err(format!("plant_bill: {} needs the same unsplit row", gm.name));
@@ -1168,6 +1194,9 @@ pub fn method_card(mx: &Matter, game: &Game, hand: &Hand, map: &Map, cache: &std
     if let Some(trial) = trial {
         capital = Some(trial.capital(game, &gm.output)?);
         bill = format!("trial at {} kg a year (estimated, {})", trial.annual_kg, trial.estimate);
+        if let Some(hours) = trial.hand_breaking_h_t {
+            let _ = write!(bill, ", breaking by hand at {hours} hours a tonne");
+        }
         for (g, kg) in &trial.renewal_kg_per_kg {
             let _ = write!(bill, ", plus {kg} kg {g} per kg of product for renewal");
         }

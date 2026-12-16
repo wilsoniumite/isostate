@@ -1556,6 +1556,36 @@ the new price and the orders for clay count it. To compare
 against no extra clay, give the bloomery the original shaft
 and keep `--fixed-inputs bloomery` in both runs.
 
+### A pair of hammers before the first stamp mill
+
+The lime kiln and charcoal furnace buy broken stone in the
+trial with the two quarry trades. A stamp mill to break the
+stone needs lime and iron. To put the work in the hands of
+labourers instead, give the compiler these two arguments as
+well as the trade in crushed limestone.
+
+```
+--fixed-inputs limestone_crusher
+--plant-bill crates/isostate-matter/data/plant_trials/hand_breaking.toml
+```
+
+[Boulnois, pp. 52 and 57](https://www.gutenberg.org/files/55935/55935-h/55935-h.htm)
+describes the hammers and quotes Codrington's rate of two
+cubic yards of hard limestone a day. Allow 55% solid stone
+at 2,700 kg to the cubic metre. That comes to about 2,271 kg
+a day of road stone. The ordinary ring is about 64 mm across.
+Our mill works to 10 mm. Try a quarter of the road rate for
+the finer work. That last adjustment is a guess.
+
+At ten hours a day this gives 17.62 hours a tonne, or 0.703
+hours for the 39.9 kg load. The breaker buys a load of stone
+for each load sold. The blows count as hand work in the same
+class as hewing. The works buys two hammers weighing 2.722 kg
+together for every 170 tonnes of yearly capacity, a year's
+work of 300 days. The yard can still employ many breakers.
+It keeps the same least size as the mill so that a cheaper
+way to start a small business is a separate trial.
+
 ## Where things are
 
 - [matter-route.md](matter-route.md): the route this page serves.
