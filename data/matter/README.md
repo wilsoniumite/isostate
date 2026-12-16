@@ -1,0 +1,84 @@
+# One island economy
+
+Start the viewer with no arguments. Start game uses the last planet and
+region chosen. Generate planet offers a fresh number first. Both routes
+lead to the same island settings and the same game. Edit physics is a
+placeholder. Continue takes the newest compatible save. Load game opens
+the list.
+
+This is the development line towards 1.0. Keep 0.6.0 for games begun in
+the earlier economy. This build keeps its games in `matter-saves`, beside
+the old game's `saves`. Neither can play the other's files. The contents
+of this branch will change again while the new economy takes shape.
+
+## What to try
+
+Start planet 7 as Settled in the sandbox. Open Markets, then Goods.
+Click a group and follow a buyer back to its inputs. To see the same
+trade from one town's end, select Bramham and press K for Making.
+Compare what is wanted, what has been made, and what the town could
+actually buy. A listing is no promise that an island can make the good.
+
+Then try Landfall. Ships can bring settlers to the harbour. The island
+has to learn for itself. Towns can teach and pass on survey results.
+Merchants have the last prices the post brought them. When a town runs
+short, the other towns have to hear about it before they can respond.
+
+## What a new game does
+
+* Shops bid for hands according to how much the next shift can make.
+  Merchants divide stock by the return from an extra shipment. Both
+  use the same local labour and goods markets as other buyers.
+* Five household budgets in each town choose meals and keep food for
+  later. They represent groups of people. There is no separate order
+  book for every person.
+* Production leads to discoveries, and machinery improves in steps in
+  each town. Machines at a coal pit can take over a whole task.
+* Each firm has its own review month. Towns build berths where traffic
+  can pay for them.
+* There is no Experimental mode, imported timetable of discoveries,
+  or historical calendar of laws in a new game. The two starts differ
+  in their people and settlement, and use the same economic rules.
+
+## Where to work
+
+`content.toml` is the Matter part of the ordinary game. It lays named
+goods, land uses, services and methods over the common tree in
+`../content.toml`. `tasks.toml` supplies task shares. `groups.toml`
+puts the new trades into Markets and Making. The core embeds all three
+so that a saved game, the viewer and the command-line programme agree
+even outside the checkout. The builder needs no path to a private world.
+
+The first 36 goods came from the foundry trial. For the other 264,
+`markets.csv` records the Matter key, process row, units in one load and
+the opening assumptions. Use the key when comparing catalogues. Row
+numbers can change. Start with a finished good that households or works
+want, follow its inputs upstream and check that somebody can make the
+first batch. The catalogue's cheapest available process in a sampled
+decade supplied the first recipe. Inputs with no market of their own were
+folded into their buyers where possible. Some components and co-products
+are still missing.
+
+Opening prices, plant sizes, household service values and discovery
+thresholds are first estimates. A large return on a small shop can be
+a bad unit or a missing input. The first meals are almost all grain.
+An inactive market is worth investigating before adding a source of
+demand. Closed firms still occupy places in the register. If a run stops
+opening firms, look at `works_slots_used` and `works_table_full` before
+drawing conclusions about prices.
+
+## A quick check while changing a rule
+
+Run from the root of the checkout.
+
+```text
+cargo test --profile work -p isostate-core --test all one_game::
+cargo run -p isostate-viewer
+```
+
+The test begins both starts, checks the rules and the groups for all
+300 goods, plays into the second year, saves and reloads, then compares
+the next month with uninterrupted play. It also checks refusal of the
+earlier layout. The economic history itself is free to change. The
+older release's full checks and historical expectations still need
+review before a landing.

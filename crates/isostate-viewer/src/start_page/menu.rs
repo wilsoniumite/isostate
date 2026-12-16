@@ -37,7 +37,7 @@ pub(super) fn home(root: &mut ChildSpawnerCommands, f: &Handle<Font>, page: &Pag
             .with_children(|title| {
                 title.spawn((ImageNode::new(art), Node { width: Val::Px(256.0), height: Val::Px(256.0), border_radius: BorderRadius::all(Val::Px(28.0)), ..default() }));
                 title.spawn(ui::text(f, "Isolated State", 44.0, INK));
-                title.spawn(ui::text(f, &format!("Version {}", crate::VERSION), 15.0, MUTED));
+                title.spawn(ui::text(f, "Development build · 300 goods", 15.0, MUTED));
             });
         c.spawn(Node { flex_direction: FlexDirection::Column, width: Val::Px(330.0), row_gap: Val::Px(9.0), ..default() }).with_children(|items| {
             let recent = page.latest().map(|i| {

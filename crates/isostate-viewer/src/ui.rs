@@ -630,7 +630,7 @@ fn tabs_fit(parts: Query<(&ComputedNode, &TopPart)>, mut labels: Query<&mut Node
     }
 }
 
-pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam: Option<Res<FamilyView>>, icons: Res<crate::icons::Icons>, sandbox: Option<Res<crate::sandbox::Sandbox>>, live: Option<Res<crate::live::Live>>) {
+pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam: Option<Res<FamilyView>>, icons: Res<crate::icons::Icons>, sandbox: Option<Res<crate::sandbox::Sandbox>>) {
     let f = &font.0;
     let sandbox = sandbox.is_some();
     // in a sandbox the hand's ink takes the family colour's place (docs/designs/sandbox.md, 4.1)
