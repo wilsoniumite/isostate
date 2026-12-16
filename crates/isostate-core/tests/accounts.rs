@@ -424,9 +424,13 @@ fn same_books(a: &sim::Sim, b: &sim::Sim, when: &str) {
         ("needs", &h.needs, &k.needs),
         ("works", &h.works, &k.works),
         ("the last year's months", &x.last_months, &y.last_months),
-        ("what the works used last year", &x.last_works_in, &y.last_works_in),
     ] {
         assert_eq!(f32bits(p), f32bits(q), "{when}: {name}");
+    }
+    assert_eq!(x.last_works_in.len(), y.last_works_in.len(), "{when}: input rows");
+    for (p, q) in x.last_works_in.iter().zip(&y.last_works_in) {
+        let inputs = |r: &[(usize, [f32; 3])]| r.iter().map(|&(g, v)| (g, v.map(f32::to_bits))).collect::<Vec<_>>();
+        assert_eq!(inputs(p), inputs(q), "{when}: what the works used last year");
     }
     assert_eq!((&h.trade_off, &h.use_off, &h.works_off, &h.works_id), (&k.trade_off, &k.use_off, &k.works_off, &k.works_id), "{when}");
     assert_eq!(format!("{:?}", (&h.trade, &h.uses)), format!("{:?}", (&k.trade, &k.uses)), "{when}: trade and what the works used");
@@ -787,13 +791,11 @@ fn a_copy_of_the_island_shares_the_years_put_away() {
     let room = |s: &sim::Sim| (s.st.acct.hist.goods.as_ptr(), s.st.acct.hist.goods.capacity(), s.st.acct.hist.methods.as_ptr());
     let before = room(&g.sim);
     assert!(before.1 >= 151 * g.sim.st.T_max * g.sim.content.G * KG, "room for every year of the run");
-    // what does go with a copy is the year in progress, whose works' rows are for the works there are
-    // (a few hundred here), not for the twenty thousand there is room for, which were 11 MB of nothing;
-    // with the production tree's 25 goods and 44 methods the year in progress is 4.3 MB on this island
-    // (it was under 3 with the port's 16 goods), so the bound was 5 MB; with the content after
-    // 1900's four goods, the last of them fertiliser, it is 5.13 MB, so the bound is 5.5 MB
+    // The current year and last year's months do go with a copy. At 300
+    // goods on this island, keeping a row per possible input and trade
+    // would cost another 127 MB before counting any individual firms.
     let copied = g.sim.st.acct.copied_bytes();
-    assert!(copied < 5_500_000, "a copy takes {copied} bytes of the books");
+    assert!(copied < 16_000_000, "a copy takes {copied} bytes of the books");
 
     // the copies an order makes come and go, and the game's history is where it was
     let seat = g.sim.st.families[0].seat;
@@ -1036,6 +1038,11 @@ fn a_town_and_a_works_can_be_asked_for() {
 
     // a works: every year it stood, and its sums add up
     let rec = st.acct.year(st.acct.hist.n - 1).unwrap();
+    assert_eq!(st.acct.last_works_in.len(), rec.works_id.len());
+    for row in &st.acct.last_works_in {
+        assert!(row.windows(2).all(|pair| pair[0].0 < pair[1].0));
+        assert!(row.iter().all(|&(g, v)| g < C.G && (v[0] > 0.0 || v[1] > 0.0)));
+    }
     let busiest = (0..rec.works_id.len()).max_by(|&a, &b| rec.works[a * KW + wcol("inputs")].total_cmp(&rec.works[b * KW + wcol("inputs")])).unwrap();
     let f = rec.works_id[busiest] as usize;
     let wb = accounts::works_books(st, C, f).expect("the works' books");
