@@ -89,3 +89,35 @@ of market brought the town 16.1 units, while the opening stock, output
 and trade receipts together came to 0.00000241. Those three quantities
 are the denominator in the check. It reported a relative error of
 1.47 × 10⁻⁹. We have kept the same check.
+
+## Both starts through 2050, 16 December 2026
+
+Eight areas of each start, with six families. The compiled world is
+the [thirty-good trial](../worlds/matter.md#what-a-shop-opens-with-16-december-2026).
+No island filled its table of works. Each column gives the result
+with the switch off, then on.
+
+| Measure | Game, settled | Game, landfall | Compiled, settled | Compiled, landfall |
+|---|---:|---:|---:|---:|
+| Warnings in the books | 3 → 0 | 3 → 1 | 14 → 0 | 17 → 2 |
+| Largest relative error in goods | 5.83e-9 → 8.89e-10 | 1.12e-8 → 1.47e-9 | 2.13e-6 → 1.09e-10 | 1.28e-6 → 1.73e-9 |
+| Coal's share of heat in 1850 | 96.5% → 97.3% | 93.0% → 93.1% | 67.7% → 68.6% | 71.3% → 71.1% |
+| Mean population in 2050 | 559,615 → 556,271 | 1,589,522 → 1,601,500 | 233,574 → 232,467 | 1,575,834 → 1,630,899 |
+| Years with hunger after 1900 | 1 → 2 | 0 → 0 | 22 → 29 | 12 → 26 |
+
+The last row counts years in which a town went hungry, summed over
+areas. On landfall in the compiled world, 25 of the 26 are on area
+39. All sixteen trials in each world open a railway either way.
+
+The two changes can be tried separately in the history of the work.
+Changing the mix alone leaves twelve warnings on settled area 39 in
+the compiled world, all for electricity. Using the deliveries to the
+motors in the books as well removes all twelve. The two runs have
+identical tables of employment. Some measures derived from the books
+change in their last digits when a purchase moves between columns.
+
+I would keep the delivered mix for further tests of physical inputs.
+It has wider effects that call for a deliberate change to the game.
+On the settled islands in the game the share of heat supplied by
+electricity in 2050 goes from 22.9% to 18.2%. Reports of prices far
+apart between towns rise on both starts. The game keeps the switch off.
