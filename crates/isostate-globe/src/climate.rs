@@ -36,6 +36,7 @@
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
+use crate::m;
 use crate::grid::{Grid, V3, add, cross, scale, unit};
 use crate::plates::blur;
 
@@ -167,7 +168,7 @@ impl Default for Sky {
 impl Sky {
     /// What the sky's distances are divided by on a planet of this radius.
     pub fn shrink(&self, radius_km: f64) -> f64 {
-        (EARTH_RADIUS_KM / radius_km).powf(self.squeeze)
+        m::powf(EARTH_RADIUS_KM / radius_km, self.squeeze)
     }
 }
 
@@ -392,7 +393,7 @@ pub struct Climate {
 /// together, the year's mean): 27 at the equator, 24 at 20 degrees, 20 at 30,
 /// 14.6 at 40, 7.6 at 50, 0 at 60, -8.5 at 70, -15 at 80, -17 at the pole.
 pub fn zonal_c(lat: f64) -> f64 {
-    let s2 = lat.sin().powi(2);
+    let s2 = m::powi(m::sin(lat), 2);
     let s4 = s2 * s2;
     27.0 - 24.0 * s2 - 12.0 * s4 - 8.0 * s4 * s4
 }
@@ -453,29 +454,29 @@ pub fn month_middle(m: usize) -> f64 {
 /// The sun's latitude (declination) in the middle of a month, radians.
 fn declination(m: usize, tilt: f64) -> f64 {
     // the June solstice falls at 0.47 of the year
-    tilt * (std::f64::consts::TAU * (month_middle(m) - 0.47)).cos()
+    tilt * m::cos(std::f64::consts::TAU * (month_middle(m) - 0.47))
 }
 
 /// Hours of daylight at a latitude in a month.
 fn day_hours(lat: f64, m: usize, tilt: f64) -> f64 {
-    let x = -lat.tan() * declination(m, tilt).tan();
-    24.0 * x.clamp(-1.0, 1.0).acos() / std::f64::consts::PI
+    let x = -m::tan(lat) * m::tan(declination(m, tilt));
+    24.0 * m::acos(x.clamp(-1.0, 1.0)) / std::f64::consts::PI
 }
 
 /// Thornthwaite's evaporation in each month, mm, from the twelve months' temperatures.
 pub fn thornthwaite(t: &[f32; 12], lat: f64, tilt: f64) -> [f64; 12] {
-    let i: f64 = t.iter().map(|&v| if v > 0.0 { (v as f64 / 5.0).powf(1.514) } else { 0.0 }).sum();
+    let i: f64 = t.iter().map(|&v| if v > 0.0 { m::powf(v as f64 / 5.0, 1.514) } else { 0.0 }).sum();
     let mut out = [0.0; 12];
     if i <= 0.0 {
         return out;
     }
-    let a = 6.75e-7 * i.powi(3) - 7.71e-5 * i * i + 1.792e-2 * i + 0.49239;
+    let a = 6.75e-7 * m::powi(i, 3) - 7.71e-5 * i * i + 1.792e-2 * i + 0.49239;
     for m in 0..12 {
         let tm = t[m] as f64;
         let base = if tm <= 0.0 {
             0.0
         } else if tm < 26.5 {
-            16.0 * (10.0 * tm / i).powf(a)
+            16.0 * m::powf(10.0 * tm / i, a)
         } else {
             -415.85 + 32.24 * tm - 0.43 * tm * tm
         };
@@ -582,10 +583,10 @@ pub fn run(grid: &Grid, height_m: &[f32], sky: &Sky, warmth_c: f64) -> Climate {
     let cell = grid.cell_km();
     // a step along the wind
     let d = 2.0 * cell;
-    let tiltf = sky.tilt_deg.to_radians().sin() / 23.4f64.to_radians().sin();
+    let tiltf = m::sin(sky.tilt_deg.to_radians()) / m::sin(23.4f64.to_radians());
     let land: Vec<bool> = height_m.iter().map(|&h| h > 0.0).collect();
     let pos: Vec<V3> = (0..n).map(|c| grid.centre(c)).collect();
-    let lat: Vec<f64> = pos.iter().map(|p| p[2].clamp(-1.0, 1.0).asin()).collect();
+    let lat: Vec<f64> = pos.iter().map(|p| m::asin(p[2].clamp(-1.0, 1.0))).collect();
     let frames: Vec<(V3, V3)> = pos.iter().map(|&p| east_north(p)).collect();
     let ground: Vec<f32> = height_m.iter().map(|&h| h.max(0.0)).collect();
     let landf: Vec<f32> = land.iter().map(|&l| l as u8 as f32).collect();
@@ -626,7 +627,7 @@ pub fn run(grid: &Grid, height_m: &[f32], sky: &Sky, warmth_c: f64) -> Climate {
                 for k in 1..=look {
                     let x = k as f64 * cell;
                     if land[grid.cell_of(moved(p, e, sign * x, rk))] {
-                        return (-x / cur_km).exp();
+                        return m::exp(-x / cur_km);
                     }
                 }
                 0.0
@@ -644,7 +645,7 @@ pub fn run(grid: &Grid, height_m: &[f32], sky: &Sky, warmth_c: f64) -> Climate {
     };
 
     // the months' winds, and the shifted latitude the belts are read at
-    let sun = |m: usize| (std::f64::consts::TAU * (month_middle(m) - 0.54)).cos();
+    let sun = |m: usize| m::cos(std::f64::consts::TAU * (month_middle(m) - 0.54));
     let mut wind = Vec::with_capacity(12);
     let mut shifted = Vec::with_capacity(12);
     for m in 0..12 {
@@ -655,13 +656,13 @@ pub fn run(grid: &Grid, height_m: &[f32], sky: &Sky, warmth_c: f64) -> Climate {
                 let phi = lat[c].to_degrees();
                 let itcz = tiltf * (sky.itcz_sea_deg + (sky.itcz_land_deg - sky.itcz_sea_deg) * landy[c] as f64);
                 let belts = tiltf * sky.belts_swing_deg;
-                let s = (belts + (itcz - belts) * (-(phi / 25.0).powi(2)).exp()) * sm;
+                let s = (belts + (itcz - belts) * m::exp(-m::powi(phi / 25.0, 2))) * sm;
                 let p2 = phi - s;
                 let (u, v) = belt_wind(p2);
                 let v = v * p2.signum();
                 // summer draws air onto the land, winter pushes it off
-                let summer = sm * (phi / 3.0).tanh();
-                let band = (-((phi.abs() - 18.0) / 14.0).powi(2)).exp();
+                let summer = sm * m::tanh(phi / 3.0);
+                let band = m::exp(-m::powi((phi.abs() - 18.0) / 14.0, 2));
                 let k = sky.monsoon * summer * band;
                 ([(u + k * grad[c][0] as f64) as f32, (v + k * grad[c][1] as f64) as f32], p2 as f32)
             })
@@ -693,7 +694,7 @@ pub fn run(grid: &Grid, height_m: &[f32], sky: &Sky, warmth_c: f64) -> Climate {
 
     // the sea's reach inland, carried on each month's wind, then the year's mean
     let in_km = sky.inland_km / q;
-    let a_in = (-d / in_km).exp() as f32;
+    let a_in = m::exp(-d / in_km) as f32;
     // the first month from the sea alone, each later one from the month before
     // (a fixed number of steps, enough to carry the air about 2.5 and 1.2
     // e-folding distances), but never farther than once round the planet for
@@ -728,13 +729,13 @@ pub fn run(grid: &Grid, height_m: &[f32], sky: &Sky, warmth_c: f64) -> Climate {
                 .into_par_iter()
                 .map(|c| {
                     let phi = lat[c];
-                    let s2 = phi.sin().powi(2);
+                    let s2 = m::powi(m::sin(phi), 2);
                     let k = inland[c] as f64;
                     // the year's swing grows to 60 degrees and falls back a third
                     // by the pole, where snow and the long night hold it (Yakutsk's
                     // half-range is 29 °C at 62 N, Eureka's about 22 at 80 N)
                     let deg = phi.to_degrees().abs();
-                    let amp_land = 32.0 * tiltf * phi.sin().abs().powf(1.5) * (1.0 - 0.35 * smooth(deg, 60.0, 90.0));
+                    let amp_land = 32.0 * tiltf * m::powf(m::sin(phi).abs(), 1.5) * (1.0 - 0.35 * smooth(deg, 60.0, 90.0));
                     let amp = amp_land * (0.25 + 0.75 * k);
                     let lag = 0.62 - 0.08 * k;
                     let hemi = if phi >= 0.0 { 1.0 } else { -1.0 };
@@ -742,7 +743,7 @@ pub fn run(grid: &Grid, height_m: &[f32], sky: &Sky, warmth_c: f64) -> Climate {
                     // tropics, a continent's heart colder
                     // (fading past 60 degrees, where the sea freezes)
                     let sea_mild = sky.maritime_c * s2 * (1.0 - 2.0 * k) * (1.0 - smooth(deg, 60.0, 85.0));
-                    let mut v = zonal_c(phi) + warmth_c * (1.0 + s2) + sea_mild + hemi * amp * (std::f64::consts::TAU * (t - lag)).cos();
+                    let mut v = zonal_c(phi) + warmth_c * (1.0 + s2) + sea_mild + hemi * amp * m::cos(std::f64::consts::TAU * (t - lag));
                     v -= lapse * ground[c] as f64 / 1000.0;
                     v += anomaly_near[c] as f64;
                     v as f32
@@ -753,7 +754,7 @@ pub fn run(grid: &Grid, height_m: &[f32], sky: &Sky, warmth_c: f64) -> Climate {
 
     // moisture and rain, month by month
     let pick_km = sky.pickup_km / q;
-    let a_sea = (-d / pick_km).exp() as f32;
+    let a_sea = m::exp(-d / pick_km) as f32;
     let moist_km = sky.moisture_km / q;
     let wettest = moist_km * (0.5 + 0.5 * belt_rain_mm(0.0) / 1000.0);
     let mut rain_mm = Vec::with_capacity(12);
@@ -768,9 +769,9 @@ pub fn run(grid: &Grid, height_m: &[f32], sky: &Sky, warmth_c: f64) -> Climate {
                 if land[c] {
                     let belt = belt_rain_mm(shifted[m][c] as f64);
                     let l = moist_km * (0.5 + 0.5 * belt / 1000.0);
-                    let warm = 1.0 / (1.0 + (-(temp_c[m][c] as f64 - 10.0) / 4.0).exp());
+                    let warm = 1.0 / (1.0 + m::exp(-(temp_c[m][c] as f64 - 10.0) / 4.0));
                     let fl = sky.recycle * ((belt - 600.0) / 1500.0).clamp(0.0, 1.0) * warm;
-                    (((-d / l).exp() * (-(rise[c].max(0.0) as f64) / sky.lift_dry_m).exp()) as f32, fl as f32)
+                    ((m::exp(-d / l) * m::exp(-(rise[c].max(0.0) as f64) / sky.lift_dry_m)) as f32, fl as f32)
                 } else {
                     (0.0, 0.0)
                 }
@@ -793,9 +794,9 @@ pub fn run(grid: &Grid, height_m: &[f32], sky: &Sky, warmth_c: f64) -> Climate {
                 let slope = rise[c] as f64 / d;
                 let lift = 1.0 + sky.lift * slope.max(0.0);
                 let lee = (1.0 - sky.lee * (-slope).max(0.0)).max(0.35);
-                let cold = 0.15 + 0.85 / (1.0 + (-(tm[c] as f64 + 10.0) / 8.0).exp());
+                let cold = 0.15 + 0.85 / (1.0 + m::exp(-(tm[c] as f64 + 10.0) / 8.0));
                 let sst = (1.0 + 0.1 * anomaly_near[c] as f64).clamp(0.3, 1.2);
-                let wet = (qf[c].max(0.0) as f64).powf(0.9);
+                let wet = m::powf(qf[c].max(0.0) as f64, 0.9);
                 (belt_rain_mm(shifted[m][c] as f64) / 12.0 * wet * lift * lee * cold * sst * sky.rain) as f32
             })
             .collect();
@@ -845,7 +846,7 @@ fn finish(
                 t[m] = temp_c[m][c];
                 p[m] = rain_mm[m][c];
             }
-            let lat = grid.centre(c)[2].clamp(-1.0, 1.0).asin();
+            let lat = m::asin(grid.centre(c)[2].clamp(-1.0, 1.0));
             let koppen = classify(&t, &p, lat >= 0.0);
             let pet: f64 = thornthwaite(&t, lat, tilt).iter().sum();
             let pann: f64 = p.iter().map(|&v| v as f64).sum();
@@ -952,7 +953,7 @@ impl Climate {
             if !self.land[c] {
                 continue;
             }
-            let lat = self.grid.centre(c)[2].clamp(-1.0, 1.0).asin().to_degrees();
+            let lat = m::asin(self.grid.centre(c)[2].clamp(-1.0, 1.0)).to_degrees();
             let b = (((lat + 90.0) / deg) as usize).min(k - 1);
             let a = self.grid.area_km2(c);
             out[b].0 += a;

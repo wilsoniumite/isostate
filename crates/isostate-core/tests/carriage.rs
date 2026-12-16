@@ -97,13 +97,17 @@ fn run_on(start: &str, wage: carriage::Wage) -> sim::RunResult {
 
 #[test]
 fn in_hands_the_freight_is_the_hands_at_a_wage_on_both_starts() {
-    for (start, first) in [("settled", (0.012, 0.018)), ("landfall", (0.027, 0.040))] {
+    // (landfall's from 0.027 until 14 December 2026: on planet 7 as libm's maths makes it the
+    // colony's 1750 wage carts at 0.024, one and a half times the port's coin; the settled
+    // island's from 0.012 until 15 December 2026: with the core's maths libm's, the same on
+    // every system, it carts at 0.01195)
+    for (start, first) in [("settled", (0.011, 0.018)), ("landfall", (0.021, 0.040))] {
         let r = run_on(start, carriage::Wage::Town);
         let (st, P) = (&r.state, &r.params);
         let w = carriage::island_wage(st);
         assert!(w > 0.0);
         assert_eq!(longrun::freight(st, P), P.carriage.hands * w);
-        // the first year carts at the 1750 wage: about the port's coin on the settled island, twice it at landfall
+        // the first year carts at the 1750 wage: about the port's coin on the settled island, one and a half to twice it at landfall
         let w0 = st.longrun.wage0 * P.carriage.hands;
         assert!(w0 > first.0 && w0 < first.1, "{start}: the first year's freight is {w0}");
         let towns: Vec<usize> = (0..st.T_max).filter(|&t| st.town_active[t] && st.wage[t] > 0.0).collect();

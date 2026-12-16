@@ -302,6 +302,15 @@
 //! abroad. A row whose main good the programme does not keep is named for its output of most worth at
 //! the recursion's prices. Every line of the bar reads a whole menu as it reads a case.
 //!
+//! # The verdict of 14 December, read on the bench
+//!
+//! Nothing in the bar above changed. Each month's record now keeps what the price rule read (each good's
+//! smoothed sales, gap and imbalance, each works' use at its margin), so that a run can be traced month by
+//! month (`probe -- trace`, `probe -- need`). Two diagnostics sit in `Settings`, each at the core's value
+//! unless a run names it: the flow term's asked and arriving smoothed (`flow_new`), and the merchants' markup
+//! on the gap (`markup`). They are there to find a cause, never as a cure; what they found is on the page,
+//! "The verdict, 14 December".
+//!
 //! # The rule as copied
 //!
 //! One town, one month a round, the wage the unit of account (one an hour, as the programme's duals
@@ -463,10 +472,15 @@ pub fn markup_for(loss: f64) -> f64 {
 
 /// `prices::mark`, prices.rs :203-212: the anchor and the price, each moved at most `MAX_STEP`.
 pub fn mark(anchor: &mut f64, price: &mut f64, gap: f64, imbalance: f64, lo: f64, hi: f64, loss: f64) {
+    mark_with(anchor, price, gap, imbalance, lo, hi, markup_for(loss));
+}
+
+/// `mark` with the merchants' markup on the gap given (the core's is `markup_for`; a diagnostic may lower it).
+pub fn mark_with(anchor: &mut f64, price: &mut f64, gap: f64, imbalance: f64, lo: f64, hi: f64, markup: f64) {
     let a = (*anchor * (PRICE_SPEED * gap + PRICE_FLOW * imbalance).clamp(-MAX_STEP, MAX_STEP).exp()).clamp(lo, hi);
     *anchor = a;
     let p0 = *price;
-    let want = a * (markup_for(loss) * gap).exp();
+    let want = a * (markup * gap).exp();
     let newp = p0 * (want / p0).ln().clamp(-MAX_STEP, MAX_STEP).exp();
     *price = newp.clamp(lo, hi);
 }
@@ -1050,12 +1064,17 @@ pub struct Settings {
     pub review: bool,
     /// a unit of capacity's plant, in months of the row's hours (the review's stand-in)
     pub plant_months: f64,
+    /// Two diagnostics of the verdict of 14 December, never cures and never the core's: the share of the new
+    /// month in the flow term's asked and arriving (1, the core's, reads the month's own; under one smooths
+    /// them as sales are smoothed), and the merchants' markup on the gap (the core's `MARKUP`, 0.5).
+    pub flow_new: f64,
+    pub markup: f64,
 }
 
 impl Settings {
-    /// Step 1's settings: 300 months (25 years), the review off.
+    /// Step 1's settings: 300 months (25 years), the review off, the core's flow term and markup.
     pub fn new(arm: Arm, flow: Flow) -> Settings {
-        Settings { arm, flow, months: 300, review: false, plant_months: 12.0 }
+        Settings { arm, flow, months: 300, review: false, plant_months: 12.0, flow_new: 1.0, markup: MARKUP }
     }
 }
 
@@ -1075,6 +1094,13 @@ pub struct Month {
     pub lost: Vec<f64>,
     /// what the flow term counted as arriving
     pub arriving: Vec<f64>,
+    /// the price rule's inputs this month, kept to trace how a price moves: each good's smoothed sales
+    /// after the month, its gap and its imbalance
+    pub sales: Vec<f64>,
+    pub gap: Vec<f64>,
+    pub imbalance: Vec<f64>,
+    /// each row's use at the month's margin, before the merchants' brake
+    pub use_sig: Vec<f64>,
     /// each row's activity, hours kept and capacity this month
     pub q: Vec<f64>,
     pub hours: Vec<f64>,
@@ -1192,6 +1218,8 @@ pub fn run_with(p: &Problem, main: &[usize], loss: &[f64], k: &[f64], s: &Settin
     let mut profit = vec![0.0; nr];
     let mut loss_years = vec![0usize; nr];
     let mut hands = vec![0.0; nr];
+    let mut fa = dwhole.clone();
+    let mut fr = dwhole.clone();
     {
         let m0 = margins(&sh, p, &price, &inv, &of, &kk, s.arm);
         for j in 0..nr {
@@ -1355,6 +1383,8 @@ pub fn run_with(p: &Problem, main: &[usize], loss: &[f64], k: &[f64], s: &Settin
         }
         // 10. prices, 11. the expected price
         let mut arriving = vec![0.0; ng];
+        let mut gaps = vec![0.0; ng];
+        let mut imbs = vec![0.0; ng];
         for g in 0..ng {
             of[g] = (1.0 - SALES_NEW) * of[g] + SALES_NEW * sold[g];
             let gap = price_gap(inv[g], of[g]);
@@ -1363,9 +1393,15 @@ pub fn run_with(p: &Problem, main: &[usize], loss: &[f64], k: &[f64], s: &Settin
                 (Flow::Offered, Arm::B) => made[g],
                 (Flow::Offered, Arm::A) => made[g] + held[g],
             };
-            let r = asked[g];
-            let imbalance = if r + arriving[g] > 1e-9 { (r - arriving[g]) / (r + arriving[g]).max(1e-9) } else { 0.0 };
-            mark(&mut anchor[g], &mut price[g], gap, imbalance, floor[g], ceil[g], loss[g]);
+            // the flow term's asked and arriving, smoothed only where a diagnostic asks for it (`flow_new` under
+            // one); at one they are the month's own, as the core reads them
+            fa[g] = (1.0 - s.flow_new) * fa[g] + s.flow_new * asked[g];
+            fr[g] = (1.0 - s.flow_new) * fr[g] + s.flow_new * arriving[g];
+            let (r, ar) = (fa[g], fr[g]);
+            let imbalance = if r + ar > 1e-9 { (r - ar) / (r + ar).max(1e-9) } else { 0.0 };
+            gaps[g] = gap;
+            imbs[g] = imbalance;
+            mark_with(&mut anchor[g], &mut price[g], gap, imbalance, floor[g], ceil[g], if loss[g] > SPOILS { 0.0 } else { s.markup });
             pexp[g] = (1.0 - EXPECT_RATE) * pexp[g] + EXPECT_RATE * price[g];
         }
         // the yearly review, off in step 1
@@ -1408,6 +1444,10 @@ pub fn run_with(p: &Problem, main: &[usize], loss: &[f64], k: &[f64], s: &Settin
             thrown,
             lost,
             arriving,
+            sales: of.clone(),
+            gap: gaps,
+            imbalance: imbs,
+            use_sig: mm.u_sig.clone(),
             q,
             hours,
             capacity: keff,

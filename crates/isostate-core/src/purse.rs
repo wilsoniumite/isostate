@@ -42,6 +42,7 @@
 //! and programme stays at nothing, and the run is again the same (the proof at
 //! the top of the page).
 
+use isostate_globe::m;
 use serde::{Deserialize, Serialize};
 
 use crate::content::Content;
@@ -975,7 +976,7 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
     // growth runs back the next)
     let h = &p.base_hist;
     let g = match (h.first(), h.last()) {
-        (Some(&a), Some(&z)) if h.len() > 1 && a > 0.0 && z > 0.0 => ((z / a).powf(1.0 / (h.len() - 1) as f64) - 1.0).clamp(-0.05, 0.1),
+        (Some(&a), Some(&z)) if h.len() > 1 && a > 0.0 && z > 0.0 => (m::powf(z / a, 1.0 / (h.len() - 1) as f64) - 1.0).clamp(-0.05, 0.1),
         _ => 0.0,
     };
     // next year's programmes at December's wages, at their whole law

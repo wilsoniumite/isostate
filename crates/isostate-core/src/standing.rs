@@ -53,6 +53,7 @@
 //! and the chained one, single years, where it does not; the other is printed
 //! beneath, not counted.
 
+use isostate_globe::m;
 use std::collections::HashMap;
 use std::fmt::Write as _;
 
@@ -648,7 +649,7 @@ pub fn growth_values_on(arm: &Then, stem: &str) -> [Vec<(u64, f64)>; 3] {
         out
     };
     [
-        pair(&format!("{stem}_1900_vs_1750"), &format!("{stem}_1970_vs_1750"), &|w00, w70| 100.0 * ((w70 / w00).powf(1.0 / 70.0) - 1.0)),
+        pair(&format!("{stem}_1900_vs_1750"), &format!("{stem}_1970_vs_1750"), &|w00, w70| 100.0 * (m::powf(w70 / w00, 1.0 / 70.0) - 1.0)),
         pair(&format!("{stem}_1970_vs_1750"), &format!("{stem}_2050_vs_1750"), &|w70, w50| w50 / w70),
         pair("farm_share_1900", "farm_share_2050", &|f00, f50| f50 - f00),
     ]
@@ -840,8 +841,8 @@ pub fn read_values(read: Read, arm: &Then, settled: Option<&Then>) -> Vec<(u64, 
         Read::Fact(name) => get(arm, name),
         Read::Over(a, b) => pair(&get(arm, a), &get(arm, b), &|x, y| x / y),
         Read::PerThousand(a, b) => pair(&get(arm, a), &get(arm, b), &|x, y| 1000.0 * x / y),
-        Read::Growth(a, b, years) => pair(&get(arm, a), &get(arm, b), &|x, y| 100.0 * ((y / x).powf(1.0 / years) - 1.0)),
-        Read::Rate(name, years) => get(arm, name).into_iter().map(|(s, x)| (s, 100.0 * (x.powf(1.0 / years) - 1.0))).collect(),
+        Read::Growth(a, b, years) => pair(&get(arm, a), &get(arm, b), &|x, y| 100.0 * (m::powf(y / x, 1.0 / years) - 1.0)),
+        Read::Rate(name, years) => get(arm, name).into_iter().map(|(s, x)| (s, 100.0 * (m::powf(x, 1.0 / years) - 1.0))).collect(),
         Read::Change(a, b) => pair(&get(arm, a), &get(arm, b), &|x, y| y - x),
         Read::OverSettled(name) => settled.map_or(Vec::new(), |s| pair(&get(arm, name), &get(s, name), &|x, y| x / y)),
         Read::LessSettled(name) => settled.map_or(Vec::new(), |s| pair(&get(arm, name), &get(s, name), &|x, y| x - y)),
@@ -1480,7 +1481,7 @@ mod tests {
         // a growth: (40,000 / 5,000)^(1/50) - 1 is 4.25 per cent a year, inside 3.5 to 8
         let f = find("people grow, births and ships");
         let v = colony_values(f, &colony, None);
-        assert!((v[0].1 - 100.0 * (8f64.powf(0.02) - 1.0)).abs() < 1e-9 && colony_met(f, &v) == Some(true), "{v:?}");
+        assert!((v[0].1 - 100.0 * (m::powf(8f64, 0.02) - 1.0)).abs() < 1e-9 && colony_met(f, &v) == Some(true), "{v:?}");
         // against the settled island island by island: 9/36 and 10/40 are a quarter, missed
         let f = find("wage in grain over the settled island's, 1900");
         let v = colony_values(f, &colony, Some(&settled));
@@ -1614,7 +1615,7 @@ mod tests {
             let mut put = |name: &str, v: [f64; 2]| {
                 t.values.insert(name.to_string(), vec![(1, v[0]), (2, v[1])]);
             };
-            let w70 = 4.0 * 1.015f64.powi(70);
+            let w70 = 4.0 * m::powi(1.015f64, 70);
             put("real_wage_chained_1900_vs_1750", [4.0, 4.0]);
             put("real_wage_chained_1970_vs_1750", [w70, w70]);
             put("real_wage_chained_2050_vs_1750", [w70 / 2.0, w70 / 2.0]);
@@ -1640,7 +1641,7 @@ mod tests {
         assert!(missed.len() == 2 && missed.iter().all(|m| m.ends_with("no value: the runs do not reach 2050")), "{missed:?}");
         // with the linked wage's facts the growth reads them, and prints the chained beneath
         let mut both = falls.clone();
-        for (y, v) in [(1900, 4.0), (1970, 4.0 * 1.012f64.powi(70)), (2050, 4.0 * 1.012f64.powi(70) * 1.1)] {
+        for (y, v) in [(1900, 4.0), (1970, 4.0 * m::powi(1.012f64, 70)), (2050, 4.0 * m::powi(1.012f64, 70) * 1.1)] {
             both.values.insert(format!("real_wage_linked_{y}_vs_1750"), vec![(1, v), (2, v)]);
         }
         assert_eq!(wage_read(&both), 0);

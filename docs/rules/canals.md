@@ -563,7 +563,7 @@ cell at 1,302 m. Britain's highest summit is the Huddersfield Narrow's, about
   reservoirs turn a stream's mean into the canal's supply.
 
 **What they do on the gate's eight areas**, to 2050 from both starts, with
-the railway's climb on as well (`railways.md`, "What a climb costs"); "climb"
+the railway's climb on as well (`railways.climb`, since deleted: `railways.md`, "What a climb cost"); "climb"
 is `climb` without `water`, "both" is the two. Canal km from the sweep's
 facts, the eight areas summed; the rest read from each run's record by the
 script of `ways-look-dec` (the summit is the highest canal cell's mean

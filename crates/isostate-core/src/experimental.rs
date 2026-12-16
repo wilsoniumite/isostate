@@ -37,17 +37,13 @@ pub struct Line {
     pub page: &'static str,
 }
 
-/// The experimental rules, as of 11 December 2026. Why each is in, and the
+/// The experimental rules, as of 15 December 2026. Why each is in, and the
 /// switches considered and left out, are in docs/designs/experimental.md.
+/// (The planet's lowland, `land.globe.arcshore`, was the set's first line
+/// from 11 December until it became the game's on 14 December; the
+/// railway's least radius, `ways.rail_radius`, was its Curves from 11
+/// December until it became the game's on 16 December.)
 pub const SET: &[Line] = &[
-    Line {
-        name: "land.globe.arcshore",
-        value: "true",
-        label: "Lowland",
-        says: "Coastal plains, deltas, and valleys filled by their rivers.",
-        wiki: "River delta",
-        page: "docs/designs/globe.md",
-    },
     Line {
         name: "abroad.ideas",
         value: "true",
@@ -63,6 +59,16 @@ pub const SET: &[Line] = &[
         says: "Technology is discovered by its causes, not after a year.",
         wiki: "Induced innovation",
         page: "docs/rules/causes.md",
+    },
+    // (after Causes: the rungs are ideas found by their causes, and the
+    // switch is refused without tree.causes)
+    Line {
+        name: "tasks.rungs",
+        value: "true",
+        label: "Rungs",
+        says: "Machines for tasks improve town by town, generation by generation.",
+        wiki: "Productivity-improving technologies",
+        page: "docs/rules/tasks.md",
     },
     Line {
         name: "state.book",
@@ -81,12 +87,27 @@ pub const SET: &[Line] = &[
         page: "docs/rules/works.md",
     },
     Line {
-        name: "ways.rail_radius",
+        name: "ports.enabled",
         value: "true",
-        label: "Curves",
-        says: "Railways turn no tighter than their engines could.",
-        wiki: "Minimum railway curve radius",
-        page: "docs/rules/rail-course.md",
+        label: "Ports",
+        says: "Quays and docks are built where trade pays for them.",
+        wiki: "Port",
+        page: "docs/rules/ports.md",
+    },
+    // (in since 15 December 2026: as hauling machines take a part of a place's
+    // hauling, the tending and judging that served it go with them, at the
+    // collieries' theta read from Britain's pits and 0 elsewhere. Measured
+    // when it landed, it harms no check on either start, under the game's
+    // rules or these, and costs no processor time; and it is the general form
+    // that later places' theta will need. Refused without tasks.enabled,
+    // which the game's rules have on.)
+    Line {
+        name: "tasks.whole",
+        value: "true",
+        label: "Whole tasks",
+        says: "Machines at coal pits take whole tasks, freeing minders and overseers.",
+        wiki: "Longwall mining",
+        page: "docs/rules/tasks.md",
     },
 ];
 

@@ -50,7 +50,12 @@ kept. No option of `run`, `sweep`, `lab` or the viewer chooses another land:
 `--island globe=0`, `--old-land` and a `--set` or `--params` that turns
 `land.enabled` or `land.globe.enabled` off are each refused in a sentence. A
 saved game says which land it is on, and one made by 0.2 or before on
-another land is read and not played.
+another land is read and not played. Since 14 December 2026 the planet has
+the lowland (`land.globe.arcshore`, on in the game; land.md, "One land"): a
+save made before it is played again on the planet it was begun on. A save
+keeps the land's model (1 before the lowland, 2 the lowland, 3 the lowland
+with the margins' shortening, `land.globe.shorten`, off; designs/globe.md,
+"The high mountains by their cause").
 
 Two more lands are kept for the tests alone, and say so in their names. The
 tests' frozen island (`params::test_island()`, `params::test_island_land(&mut
@@ -320,6 +325,73 @@ another fails it without saying why. That order is written down in the
 comment above `econ::step_month`: what is read from last month, the order the
 four takers of hands come in, and where chance enters.
 
+### The same game everywhere
+
+Since 15 December 2026 the game is the same to the byte on every system, and
+the golden hashes with it. Rust's own `x.exp()`, `x.ln()`, `x.powf(y)`,
+`x.sin()` and their like call the system's maths library (Microsoft's on
+Windows, glibc on Linux, Apple's on the Mac), and each rounds the last digit
+its own way; a game is millions of such calls, each fed by the last, so until
+then a game on Linux was another game from its first month, and the golden
+test failed there on all fourteen hashes. Now every such call in the core
+goes through `isostate_globe::m`, wrappers over the pure-Rust `libm` crate,
+the same code giving the same bits everywhere, as the planet's maths already
+did (docs/designs/globe.md, "The same planet everywhere"). What is exact by
+the IEEE standard (`sqrt`, `abs`, `floor`, `round`, `mul_add`) stays as it is.
+
+Write `m::exp(x)` where you would write `x.exp()` (`use isostate_globe::m;`;
+an `f32` has twins named with an `f` after them, `m::hypotf`). If a new
+function is wanted, add it to the globe's `src/m.rs`. `tests/same_maths.rs`
+reads the core's source and examples and fails, naming the line, on any call
+of the system's own; the tests in tests/ may still use them, to check against.
+
+The golden test passed on Linux under WSL with the hashes taken on Windows,
+both starts, all seven of each, and so did the frozen island's
+(`tests/test_island.rs`, which also moved to libm that day). The Mac is not
+tried here: the release workflow (`.github/workflows/mac-linux.yml`) runs the
+golden test on Linux and on both kinds of Mac (the Intel one under Rosetta)
+after building each, and a difference shows there as a failed step, the
+archives still made.
+
+It costs time. A settled run to 2050 in release took 77.2 seconds of
+processor before and 96.3 after (three runs of each, side by side on one
+machine; 25 per cent more). Nearly all of it is libm's `pow`, 2.6 times
+the time of Microsoft's (59 ns a call against 23), called 309 million
+times in the run, mostly in the wage's search and the works' shares
+(`econ.rs`): about 11 seconds; then `exp` (652 million calls, 16 ns against
+8: about 5 seconds) and `ln`, `hypot` and the f32 `hypotf` (about 2½
+seconds together).
+
+It was won back the same day, where it was spent (night/g-core-speed). A
+count of the calls by the line that made them found the wage's search no
+longer among them (since the tasks rule it sums by town and sector) and the
+time in a few places, each cured without changing what its rule means:
+
+- **Worked out once and kept.** A number asked for again with the same
+  arguments, as most are month after month, is kept beside its arguments
+  (`util::Kept`) and read, never worked out twice: a cell's nearness to its
+  town for the works' choice of site, the far cost's hiring factor, the
+  harvest's foreseen power, a works' productivity's power, a task schedule's
+  logarithms, and each town's log-sum of a need through the year's far cost.
+  These give exactly what the function gives.
+- **Written out.** A step's length is 1 or the root of 2, and the finder's
+  half step the root of 5 over 2, as `hypot` gave them to the bit; two
+  comparisons of distances compare their squares.
+- **Solved, not searched.** The top of a part of a task schedule that holds
+  so many machine units (`tasks::top_for_units`) is found in closed form,
+  where sixty halvings each summed the schedule.
+- **Powers in logarithms.** The land units' powers of work and yield, which
+  move every month, are `util::pow_ln`, `exp(y ln x)`: the same on every
+  system, half of `pow`'s time, and within about `1 + |y ln x|` units of the
+  last place of it.
+
+A settled run to 2050 in release then took 69.2 seconds of processor against
+68.0 for the program before libm and 83.7 for main with libm, three runs of
+each side by side (the machine's load that day; 2 per cent over the program
+before libm, and quicker than today's game with the system's maths, 72.2).
+The golden hashes moved in their last bits and were taken again; they pass
+on Linux as on Windows.
+
 ## Running the tests
 
 ```bash
@@ -327,9 +399,9 @@ python crates/isostate-core/run_tests.py
 ```
 
 runs the core's tests: the same programs `cargo test -p isostate-core` builds
-(the library's own tests, the command's, one for each file in `tests/`, and
-the doc tests), built by cargo in the same way, but all at the same time, each
-in the package's folder as cargo runs it. It prints a line for each program as
+(the library's own tests, the command's, the programs of `tests/`, and the doc
+tests), built by cargo in the same way, but all at the same time, each in the
+package's folder as cargo runs it. It prints a line for each program as
 it finishes, the whole output of any that failed, and a last line counting the
 tests; it ends with a non-zero exit code when the build or any program failed.
 Anything after `--` is handed to every program (`-- --nocapture`, or a test's
@@ -345,8 +417,40 @@ shared machine, `cargo test -p isostate-core --release` took 19 minutes 30
 seconds (7 minutes 28 seconds of build, then about twelve of the programs one
 after another), and this took 5 minutes 6 seconds (95 seconds of build,
 including the core's few dependencies, then 210 seconds, about as long as the
-longest program, `tests/edits.rs`), with every test passing in both. One file
-alone is `cargo test -p isostate-core --test money`.
+longest program, `tests/edits.rs`), with every test passing in both.
+
+The files of `tests/` are gathered into one program, `tests/all.rs`, in which
+each file is a module under its own name: the test that was `money`'s
+`the_issue_is_never_below_nothing` is `money::the_issue_is_never_below_nothing`,
+and one file alone is `cargo test -p isostate-core --test all money::`. Five
+stay programs of their own, each for a reason the crate's `Cargo.toml` gives:
+`golden_game` (the gate, its re-anchoring and the Mac and Linux workflow name
+it, and the gate takes the hashes again only when it alone failed),
+`globeland`, `planet_hand` and `prospect` (each sets, for its whole program,
+where planets are kept), and `lists` (the gate's quick path names it). A new
+file of tests is named in `tests/all.rs` as `mod name;`, in its place in the
+order, or, if it sets something for its whole program (where planets are
+kept, a variable of the environment, its heap), as a program of its own in
+`Cargo.toml`: the crate has `autotests = false`, so a file named nowhere would
+never run, and `every_file_of_tests_is_run` fails until it is named.
+`tests/all.rs` puts a heap under each thread (`heaps.rs`), as the core's
+command does: a test runs on each processor at once in the one program, and on
+the process's one heap they would queue for their memory, which made the whole
+set take more than half an hour. Until 15 December 2026 each file was its own
+program, each compiled and linked with the whole core in it: ninety-nine that
+day, and a hundred and three by the next.
+Measured on 16 December 2026 on one commit of the core, on the shared machine
+(processor time, which the machine's load moves far less than the clock):
+building the tests after a change to the core, with nothing of the last build
+reused (`CARGO_INCREMENTAL=0`), took 1,618 and 1,758 seconds of processor time
+as a hundred and five test programs (157 and 387 by the clock) and 461 and 471
+as eight (88 and 93); with the compiler's incremental cache, as the gate builds,
+112 against 23 to 158, by how much of the cache a change leaves. The run
+itself is as long as before, 7 to 13 minutes by the clock, both ways: its
+longest tests set it. The examples, which `cargo test` builds only to see that
+they compile, are checked by `run_tests.py` instead (`cargo check
+--examples`): 17 to 28 seconds of processor time where building them took 93
+to 129.
 
 ### Where a test is played
 
@@ -410,7 +514,7 @@ that took longest, which is how the list was made.
 cargo run --release -p isostate-core -- sweep --out DIR [--seeds 1-8 | 1,2,5] [--rules game]
     [--families N] [--end-year Y] [--start settled|landfall|settled,landfall]
     [--set key=v1[,v2...]]... [--params FILE] [--content FILE] [--jobs N] [--compare OTHER_DIR]
-    [--standing [--growth] [--colony] [--beside SETTLED_DIR]] [--quiet]
+    [--standing [--growth] [--colony] [--beside SETTLED_DIR]] [--faults] [--quiet]
 ```
 
 **Either start, or both.** `--start landfall` sweeps the landfall start
@@ -481,6 +585,12 @@ command makes a baseline again):
   was never built.
 - `summary.txt`: the table it prints.
 - `standing.txt`: with `--standing`, the standing check (below).
+- `faults.csv` and `labour.csv`: with `--faults`, the faults a watcher found
+  in each run and its labour report, a row for each run and tenth year; and a
+  section, "Faults and labour", at the end of `summary.txt`. The watcher only
+  reads: without the flag nothing is gathered, and with it every other file is
+  the bytes it would have been. What counts as a fault, its bounds and the
+  report's columns are in [faults.md](faults.md).
 - `README.txt`: the command line, the rules, `git describe`, how long it took.
 
 The table gives every fact's mean across the seeds in a column of its own,
@@ -927,12 +1037,16 @@ Read against PLAN.md's list of what is off, on eight seeds instead of one:
   450 under the game's rules): `8/0` comes up by chance once in 128, so in any
   comparison two to four such rows may mean nothing, and `7/1` means little. For
   anything close, run more seeds.
-- **The golden hashes are this machine's.** They were taken on Windows with
-  the MSVC toolchain. Logarithms, exponentials and powers come from the
-  platform's maths library, so another system may round a last digit the
-  other way, and over 150 years that grows into a different run. Not tried:
-  if the golden test fails on a fresh machine with no change to the code,
-  suspect this first.
+- **The golden hashes are taken on one machine.** They are taken on Windows
+  with the MSVC toolchain. Since 15 December 2026 every transcendental call
+  in the core and the globe is the pure-Rust `libm`'s, so the game is the
+  same to the byte on Windows and Linux ("The same game everywhere", above);
+  the Mac is checked only by the release workflow. What could still differ:
+  a new call of the system's own that `tests/same_maths.rs` cannot see (in a
+  crate other than the core and the globe, or written in a way its reading
+  misses), or another toolchain that forms fused multiply-adds on its own,
+  which Rust does not. If the golden test fails on a fresh machine with no
+  change to the code, suspect these first.
 - **The golden test watches the economy, not the map.** It hashes the monthly
   series and the news. A change that only moves what `run.bin` records for
   the viewer (a map layer, the works' table) passes it. The game's golden
@@ -1189,6 +1303,14 @@ away.
   from 1.07 to 1.13, but the hands it frees go to the carts and the fields and
   the towns' share falls seven points, so it stands off. [tending.md](tending.md),
   `tasks.tending`.
+- **whole tasks** (off, born asleep on 15 December 2026): a machine that takes
+  the hauling takes some of the tending and judging that served it, each class's
+  share of an hour falling to `share × (1 − theta × H)` as hauling machines hold
+  `H` of hauling, the hands freed charged to those machines at the hauling tasks'
+  worth. General to the works, the land and the carters; only the collieries have
+  a `theta` (tend 0.81, judge 0.51, read from Britain's pits 1950 to 1973). It
+  lifts coal a colliery hand by about a fifteenth, far short of Britain's after
+  1950. [tasks.md](tasks.md), "Whole tasks", `tasks.whole`.
 - **woods**: managed woodland, an invention of the tree's stage 6 found from
   1895 and spreading as every invention does, grows the woods back three times
   as fast where it is known, so that the island no longer runs out of timber
@@ -1321,9 +1443,19 @@ away.
   with a level it keeps), on the roads' finder with the railway's own card (1 in 100, a double line's
   formation, tunnels and viaducts counted), and keeps its quantities and a rail log in the record.
   [rail-course.md](rail-course.md), `ways.rail_course`.
-- **the railway's least radius** (read by no rule; off): the railway's course turns no tighter than
+- **the railway's least radius** (read by no rule; on since 16 December 2026): the railway's course turns no tighter than
   264 m, the median least radius of three main lines on a bank, so it no longer coils.
   [rail-course.md](rail-course.md), "The least radius", `ways.rail_radius`.
+- **working a grade** (read by no rule; off): the railway's ruling grade is priced once a link by its
+  banking engines, its rise and fall gap by gap, a tunnel beyond its year's deepest shaft pays interest
+  on its years of building and a tunnel's two ends are priced; the points are levelled by the same sum.
+  [rail-course.md](rail-course.md), "Working a grade", `ways.rail_bank_price`.
+- **round the water** (read by no rule; on since 15 December 2026): the standing water a railway refuses
+  no longer frees its course's levels from the grade's climb to the far point, so it does not coil to
+  lose height in a box with a lake, and its search no longer reads every level of the box there (railway
+  planning's single-year spikes); a link whose straight line crosses the lake is sought at the steeper
+  grade the land on either side needs. [rail-course.md](rail-course.md), "Round the water",
+  `ways.rail_round_water`.
 
 **Off under the game's rules, on with the landfall start.** The start itself is a choice, not a rule:
 the settled island under both sets of rules, and landfall, one town of 5,000 at a harbour in a corner,
@@ -1357,8 +1489,33 @@ that never bound taken out, a switch that begins made roads kept and the trunk r
 find (`lorry.from_motor`, off), and a table of what each does when it is set back to 1750:
 [years.md](years.md).
 
+**Entry's weighing.** Not a rule and no switch: since 15 December 2026 entry passes over, after its draw of
+sites, every method a bound shows cannot pay on any of a town's sites, and weighs the rest on their own goods
+only, choosing exactly what the full weighing chose (which stays in the code, with a check that runs both).
+At 300 goods it took entry from half the year to a tenth: [entry.md](entry.md).
+
 **Ideas by their causes** (off, step 4's first stage, born asleep): no idea or machine for tasks has a
 year before which it cannot be found; each machine waits on an idea of its own and on nothing else; one
 chance with a hard gate finds every idea, the canal among them; the years abroad are history's, each with
 its source, and while ideas come by sea the island finds nothing before the world has it.
 [causes.md](causes.md), `tree.causes`.
+
+**Ports as built** (off, in the experimental rules, born asleep on 15 December 2026): every shore cell is a
+berth, a landing unless a work stands there, and its edge to the water costs the berth's handling and the
+ship's time there in the year, read with their sources from `data/ports.toml`; a town's harbour trust builds a
+quay, a dock from 1778 or a terminal from 1966 where the carting it saves over the map pays the bridges'
+hurdle, and the first year's shore inherits the berths its trade pays for. [ports.md](ports.md),
+`ports.enabled`.
+- **joint** (off, and off in the game's `game()`): goods made together. A game may be made from a content in which
+  a card makes several goods; a co-product's floor is a millionth of its base; the merchants take each output as
+  far as their stock of it lets them and the rest is thrown away where it was made, on works and land alike; and
+  the price step reads what was offered. A card with one output keeps today's rule, so the game's content runs to
+  the byte with it on. [joint.md](joint.md), `joint.enabled`.
+- **a stock sold down is not a shortage** (off, born asleep on 16 December 2026): the share of the shelves'
+  draw that the merchants sold in place of the works their brake turned away counts, in the price's flow term,
+  as come to market, so a market selling from a long stock no longer reads short and climbs to its ceiling
+  (the glut lock). [prices.md](prices.md), "A stock sold down is not a shortage", `prices.flow_stock`.
+- **trade** (off, and off in the game's `game()`; born asleep on 16 December 2026): merchants keep their
+  routes. What a route between two towns sent is remembered and grown while the gap more than pays the
+  carriage, so a lasting flow needs no lasting gap; and what the month's gaps wanted of a town past the cap on
+  its stock is asked of its market, as orders on its makers. [trade.md](trade.md), `trade.routes`.

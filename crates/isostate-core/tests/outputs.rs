@@ -145,6 +145,10 @@ fn nothing_in_the_game_or_the_other_worlds_has_two() {
     let leave: Vec<String> = ["electricity", "electricals", "oil", "fertiliser"].iter().map(|s| s.to_string()).collect();
     let steam = tree::lay_world(&default_content(), DEFAULT_CONTENT_TOML, tree::GAME_STAGE, true, &leave, Some(&world)).unwrap();
     one_each(&steam, "the steam world");
+    // the matter world (docs/worlds/matter.md): its overlay laid over the game's tree, as its params lay it
+    let matter = std::fs::read_to_string(format!("{root}matter/content.toml")).unwrap();
+    let laid = tree::lay_world(&default_content(), DEFAULT_CONTENT_TOML, tree::GAME_STAGE, true, &[], Some(&matter)).unwrap();
+    one_each(&laid, "the matter world");
     // the still world changes rules and no content: it plays the game's
     let still = std::fs::read_to_string(format!("{root}still/params.toml")).unwrap();
     assert!(!still.contains("[tree]"), "the still world lays no tree of its own");

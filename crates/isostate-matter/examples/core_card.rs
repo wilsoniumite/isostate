@@ -18,10 +18,11 @@
 
 use std::io::Write;
 
+use isostate_matter::era;
 use isostate_matter::principles::{self, Settings};
 use isostate_matter::solve::{self, Joint};
 use isostate_matter::{history, inventions};
-use isostate_matter::templates::{self, EARTH_H, H_GRID, LOCK_LIFT, TUNNEL_LEN_KM, BRIDGE_SPANS, BRIDGE_KINDS};
+use isostate_matter::templates::{self, EARTH_H, H_GRID, LOCK_LIFT, TUNNEL_COVER, TUNNEL_LEN_KM, BRIDGE_SPANS, BRIDGE_KINDS};
 use isostate_matter::Data;
 
 const HOURS_A_MONTH: f64 = 208.0;
@@ -212,6 +213,7 @@ fn main() {
     }
 
     let works = ten_works(&d, &settings, &mut say);
+    extremes(&d, &settings, &mut say);
     if let Some(dir) = out {
         let dir = std::path::Path::new(&dir);
         std::fs::create_dir_all(dir).unwrap();
@@ -273,26 +275,26 @@ fn read_by_material(path: &std::path::Path) -> Vec<(String, Vec<(String, Vec<f64
 
 /// One of the railway's price list's ten works, as data/works.toml gives it with its sources.
 #[derive(serde::Deserialize, Clone, Debug)]
-struct Work {
-    name: String,
-    kind: String,
-    year: i32,
-    length_m: f64,
+pub struct Work {
+    pub name: String,
+    pub kind: String,
+    pub year: i32,
+    pub length_m: f64,
     #[serde(default)]
-    height_m: f64,
+    pub height_m: f64,
     #[serde(default)]
-    material: String,
+    pub material: String,
     #[serde(default)]
-    bores: f64,
+    pub bores: f64,
     #[serde(default)]
-    rock: String,
-    list_hm: f64,
+    pub rock: String,
+    pub list_hm: f64,
     #[allow(dead_code)]
-    wage: String,
+    pub wage: String,
     #[serde(default)]
-    floor: bool,
-    day_lo: f64,
-    day_hi: f64,
+    pub floor: bool,
+    pub day_lo: f64,
+    pub day_hi: f64,
 }
 
 #[derive(serde::Deserialize)]
@@ -302,53 +304,89 @@ struct WorksFile {
 
 /// A work priced in one reading: hours a metre of the work, the material chosen, and its deck if a viaduct.
 #[derive(Clone, Debug)]
-struct Reading {
-    hours_m: f64,
-    mat: String,
-    deck: String,
+pub struct Reading {
+    pub hours_m: f64,
+    pub mat: String,
+    pub deck: String,
 }
 
 /// A work in both readings.
-struct Priced {
-    work: Work,
-    own: Reading,
-    cheap: Reading,
+pub struct Priced {
+    pub work: Work,
+    pub own: Reading,
+    pub cheap: Reading,
 }
 
 impl Priced {
     /// The list's figure as hours a metre of the work, at a working day of `day` hours: its hand-months a metre
     /// (a viaduct's for each metre of its height) over 22 working days.
-    fn list_h(&self, day: f64) -> f64 {
+    pub fn list_h(&self, day: f64) -> f64 {
         let w = &self.work;
         let per_m = if w.kind == "viaduct" { w.list_hm * w.height_m } else { w.list_hm };
         per_m * 22.0 * day
     }
     /// Card over list, at the long day (the low ratio) and the short (the high).
-    fn ratios(&self, r: &Reading) -> (f64, f64) {
+    pub fn ratios(&self, r: &Reading) -> (f64, f64) {
         (r.hours_m / self.list_h(self.work.day_hi), r.hours_m / self.list_h(self.work.day_lo))
     }
 }
 
+/// The covers a work is read at, from the price list where it gives one (docs/rules/rail-course.md, "The price
+/// list": Blea Moor's "150 m of cover"). A work with none is read on the tunnels that stand for shafts from 200 m,
+/// as before matter-cover: neither the list nor data/works.toml gives the other five tunnels' covers.
+pub fn cover_of(w: &Work) -> Option<f64> {
+    if w.name.starts_with("Blea Moor") { Some(150.0) } else { None }
+}
+
+/// A price on the cover grid, read between its points in the logarithm (examples/cover.rs's `on_cover`):
+/// infinite past a point with no price.
+fn on_cover(vals: &[f64], x: f64) -> f64 {
+    let grid = &TUNNEL_COVER;
+    if x <= grid[0] {
+        return vals[0];
+    }
+    for i in 1..grid.len() {
+        if x <= grid[i] {
+            let (a, b) = (vals[i - 1], vals[i]);
+            if !a.is_finite() || !b.is_finite() {
+                return f64::INFINITY;
+            }
+            let t = (x.ln() - grid[i - 1].ln()) / (grid[i].ln() - grid[i - 1].ln());
+            return (a.ln() + t * (b.ln() - a.ln())).exp();
+        }
+    }
+    f64::INFINITY
+}
+
 /// The ten works of the railway's price list (docs/rules/rail-course.md, "The price list"), each at its year on
-/// the menu with inventions (`inventions::build`, `history::capability(year)`), at its size, in its own
-/// material (brick or stone piers on arches of the same, a brick-lined bore) and again at the card's cheapest,
-/// set against its own figure in the list. The card's hours become the list's hand-months by the working day of
-/// the hand whose wage the list used, 22 days a month, at each end of the day the sources give (data/works.toml).
-/// Its own section, so that later mends re-run it as it is.
-fn ten_works(d: &Data, s: &Settings, say: &mut dyn FnMut(String)) -> Vec<Priced> {
+/// the menu with inventions (`inventions::build`), at its size, in its own material (brick or stone piers on
+/// arches of the same, a brick-lined bore) and again at the card's cheapest, set against its own figure in the
+/// list. The card's hours become the list's hand-months by the working day of the hand whose wage the list used,
+/// 22 days a month, at each end of the day the sources give (data/works.toml). Its own section, so that later
+/// mends re-run it as it is (matter-mended's since 15 December 2026).
+///
+/// The year's menu is era's entry at the work's year (`era::step_prices` on `history::capability_with(year)`:
+/// the year priced with every switch off stands for the decade before, then the year's menu to its fixed
+/// point), so `--set p.era.*` reaches every work; both readings are the recursion on that menu. With every
+/// switch off the year's menu is the menu itself and the readings are what they were. A tunnel with a cover
+/// (`cover_of`) is read on matter-cover's tunnels at that cover.
+pub fn ten_works(d: &Data, s: &Settings, say: &mut dyn FnMut(String)) -> Vec<Priced> {
     let f: WorksFile = toml::from_str(include_str!("../data/works.toml")).unwrap_or_else(|e| panic!("works.toml: {e}"));
-    let (m, pr, top) = inventions::build(d, s);
-    let rent = principles::rents(&m, s);
+    let (m0, pr, top) = inventions::build(d, s);
     let vgrid: Vec<f64> = H_GRID[2..].to_vec();
-    say(format!("\nthe ten works of the railway's price list, each at its year on the menu with inventions ({} goods, {} rows), at its size, in its own material and at the card's cheapest;", m.goods.len(), m.rows.len()));
-    say("card over list at the long and the short end of the working day (hours a day in brackets); the card's rows are not yet read against sources (matter-sources-apply), so neither are these ratios:".into());
+    say(format!("\nthe ten works of the railway's price list, each at its year on the menu with inventions ({} goods, {} rows), at its size, in its own material and at the card's cheapest;", m0.goods.len(), m0.rows.len()));
+    say(format!("each year's menu through era's entry ({}); card over list at the long and the short end of the working day (hours a day in brackets); most of the card's rows are unread (data/SOURCES.md's marks), so are these ratios:",
+        if s.era.any() { format!("{:?}", s.era) } else { "every switch off".into() }));
     let mut out = Vec::new();
     for w in f.work {
-        let cap = history::capability(w.year, &top);
+        let cap = history::capability_with(w.year, &top, &s.era);
+        let at = era::step_prices(&m0, d, &pr, &cap);
+        let m: &isostate_matter::menu::Menu = &at.menu;
+        let rent = principles::rents(m, s);
         // the readings' allowed rows: in its own material, and every row
         let own_allowed = if w.kind == "viaduct" {
             let mi = pr.mat_index[&w.material];
-            let mut a = principles::allowed_only(&m, &pr, &cap, "viaduct", mi);
+            let mut a = principles::allowed_only(m, &pr, &cap, "viaduct", mi);
             // brick or stone piers on arches of the same: the viaduct's arch-decked rows, the arch's rows of the material
             for (ri, info) in &pr.info {
                 if (info.template == "viaduct" && !info.label.starts_with("prod:arch:")) || (info.template == "arch" && info.mat != Some(mi)) {
@@ -356,13 +394,24 @@ fn ten_works(d: &Data, s: &Settings, say: &mut dyn FnMut(String)) -> Vec<Priced>
                 }
             }
             a
+        } else if cover_of(&w).is_some() {
+            // at a cover the bore's rows carry no material of their own; its ring does: brick rings only
+            let mi = pr.mat_index["brickwork_lime"];
+            let mut a = m.allowed(&cap);
+            for (ri, info) in &pr.info {
+                if info.template == "tunnel" && info.mat.is_some() && info.mat != Some(mi) {
+                    a[*ri] = false;
+                }
+            }
+            a
         } else {
-            principles::allowed_only(&m, &pr, &cap, "tunnel", pr.mat_index["brickwork_lime"])
+            principles::allowed_only(m, &pr, &cap, "tunnel", pr.mat_index["brickwork_lime"])
         };
+        let cover = cover_of(&w);
         let read = |allowed: &[bool]| -> Reading {
-            let p = solve::recursion(&m, allowed, Joint::Whole, &rent, 50_000);
+            let p = solve::recursion(m, allowed, Joint::Whole, &rent, 50_000);
             let price = |k: &str| m.good(k).map(|g| p.p[g]).unwrap_or(f64::INFINITY);
-            let name_of = |g: Option<usize>| g.and_then(|g| principles::material_of(&m, &pr, &p, g)).map(|i| pr.mats[i].name.clone()).unwrap_or("none".into());
+            let name_of = |g: Option<usize>| g.and_then(|g| principles::material_of(m, &pr, &p, g)).map(|i| pr.mats[i].name.clone()).unwrap_or("none".into());
             if w.kind == "viaduct" {
                 let vals: Vec<f64> = vgrid.iter().map(|h| price(&format!("prod:viaduct:{}", fmt(*h)))).collect();
                 let key = format!("prod:viaduct:{}", fmt(templates::at_or_above(&vgrid, w.height_m)));
@@ -374,19 +423,36 @@ fn ten_works(d: &Data, s: &Settings, say: &mut dyn FnMut(String)) -> Vec<Priced>
                 Reading { hours_m: interp(&vals, &vgrid, w.height_m), mat: name_of(g), deck }
             } else {
                 let bore = if w.bores >= 2.0 { 30.0 } else { 60.0 };
-                let vals: Vec<f64> = TUNNEL_LEN_KM.iter().map(|l| price(&format!("prod:tunnel:{}:{}:{}", w.rock, fmt(bore), fmt(*l)))).collect();
-                let key = format!("prod:tunnel:{}:{}:{}", w.rock, fmt(bore), fmt(templates::at_or_above(&TUNNEL_LEN_KM, w.length_m / 1000.0)));
+                // at its cover where it has one (between the cover grid's points in the logarithm), else the tunnels
+                // that stand for shafts from 200 m
+                let at_len = |l: f64| -> f64 {
+                    match cover {
+                        Some(c) => on_cover(&TUNNEL_COVER.iter().map(|cv| price(&format!("prod:tunnel:{}:{}:{}:{}", w.rock, fmt(bore), fmt(l), fmt(*cv)))).collect::<Vec<f64>>(), c),
+                        None => price(&format!("prod:tunnel:{}:{}:{}", w.rock, fmt(bore), fmt(l))),
+                    }
+                };
+                let vals: Vec<f64> = TUNNEL_LEN_KM.iter().map(|l| at_len(*l)).collect();
+                let len_key = fmt(templates::at_or_above(&TUNNEL_LEN_KM, w.length_m / 1000.0));
+                // the material named: at a cover, its ring's (at the grid's cover at or above)
+                let key = match cover {
+                    Some(c) => format!("prod:tunnel_lining:{}:{}:{}", w.rock, fmt(bore), fmt(templates::at_or_above(&TUNNEL_COVER, c))),
+                    None => format!("prod:tunnel:{}:{}:{}", w.rock, fmt(bore), len_key),
+                };
                 let lined = if w.rock == "granite" { ", unlined".to_string() } else { String::new() };
                 Reading { hours_m: interp(&vals, &TUNNEL_LEN_KM, w.length_m / 1000.0) * w.bores.max(1.0), mat: format!("{}{lined}", name_of(m.good(&key))), deck: String::new() }
             }
         };
         let own = read(&own_allowed);
         let cheap = read(&m.allowed(&cap));
+        if s.era.passes() {
+            say(format!("  ({} at {}: the year's menu settled in {} rounds{})", w.name, w.year, at.rounds, if at.settled { "" } else { ", NOT settled" }));
+        }
         let pw = Priced { work: w.clone(), own, cheap };
         let size = if w.kind == "viaduct" {
             format!("{:.0} m long, priced at {} m{}", w.length_m, w.height_m, if w.name.starts_with("Lockwood") { " (its average)" } else { "" })
         } else {
-            format!("{:.0} m in {}, {}", w.length_m, w.rock, if w.bores >= 2.0 { "a single bore of 30 m2 counted twice" } else { "a double bore of 60 m2" })
+            format!("{:.0} m in {}, {}, {}", w.length_m, w.rock, if w.bores >= 2.0 { "a single bore of 30 m2 counted twice" } else { "a double bore of 60 m2" },
+                match cover { Some(c) => format!("at {c:.0} m of cover (the price list's)"), None => "its cover not given: shafts from 200 m".into() })
         };
         let (ol, oh) = pw.ratios(&pw.own);
         let (cl, ch) = pw.ratios(&pw.cheap);
@@ -414,6 +480,86 @@ fn ten_works(d: &Data, s: &Settings, say: &mut dyn FnMut(String)) -> Vec<Priced>
     say(summary("the cheapest, the long day", &|p: &Priced| p.ratios(&p.cheap).0));
     say(summary("the cheapest, the short day", &|p: &Priced| p.ratios(&p.cheap).1));
     out
+}
+
+/// One extreme priced: the step, the kind and its size, the card at its cheapest and in its own material
+/// (brick piers on brick arches; a tunnel has its cheapest only), and the list's straight line, hand-months
+/// (208 hours) a metre of length.
+#[derive(Clone, Debug)]
+pub struct Extreme {
+    pub step: String,
+    pub kind: String,
+    pub size_m: f64,
+    pub what: String,
+    pub cheap_hm: f64,
+    pub own_hm: f64,
+    pub list_hm: f64,
+}
+
+/// The extremes the game's railway builds (docs/rules/rail-course.md, "What the bank measured": viaducts to
+/// 2,358 m from 1950, tunnels under 1,709 m of rock by 1850 and 2,415 to 2,843 m by 1900 and 2050), and
+/// history's tallest and deepest beside them: the Viaduc des Fades (1901 to 1909, rail 132.5 m over the valley,
+/// masonry piers; French Wikipedia, read 15 December 2026), the Simplon (2,150 m of cover, 1898 to 1905) and
+/// the Gotthard base tunnel (2,450 m, 1999 to 2011; both as docs/designs/matter-cover.md read them). Each a
+/// metre, at the steps 1850, 1900 and 2000 (for 2050) through era's entry, beside the list's straight lines:
+/// 0.90 hand-months a metre of length for each metre of a viaduct's height, and 20.9 a metre of tunnel with
+/// 0.0111 more for each metre of cover. Tunnels are read 60 m2 and 5 km long, in granite and in sandstone.
+pub fn extremes(d: &Data, s: &Settings, say: &mut dyn FnMut(String)) -> Vec<Extreme> {
+    let (m0, pr, _top) = inventions::build(d, s);
+    let vgrid: Vec<f64> = H_GRID[2..].to_vec();
+    let heights = [(47.0, "the core's threshold"), (132.5, "the Viaduc des Fades, 1909"), (1067.0, "the game's tallest to 1850 and 1900, settled"), (1912.0, "the game's tallest to 2050, settled"),
+        (2358.0, "the game's tallest of all, from 1950")];
+    let covers = [(150.0, "Blea Moor, 1875"), (1709.0, "the game's deepest by 1850"), (2150.0, "the Simplon, 1905"), (2450.0, "the Gotthard base tunnel, 2011"), (2843.0, "the game's deepest by 1900 and 2050")];
+    say(format!("\nthe extremes the game's railway builds, a metre in hand-months of 208 hours, the card through era's entry ({}) against the list's straight lines:",
+        if s.era.any() { "the switches set" } else { "every switch off" }));
+    let mut out = Vec::new();
+    for step in ["1850", "1900", "2000"] {
+        let cap = era::step_capability(principles::step(step), &s.era);
+        let at = era::step_prices(&m0, d, &pr, &cap);
+        let m: &isostate_matter::menu::Menu = &at.menu;
+        let rent = principles::rents(m, s);
+        let cheap = solve::recursion(m, &m.allowed(&cap), Joint::Whole, &rent, 50_000);
+        let mi = pr.mat_index["brickwork_lime"];
+        let mut own_a = principles::allowed_only(m, &pr, &cap, "viaduct", mi);
+        for (ri, info) in &pr.info {
+            if (info.template == "viaduct" && !info.label.starts_with("prod:arch:")) || (info.template == "arch" && info.mat != Some(mi)) {
+                own_a[*ri] = false;
+            }
+        }
+        let own = solve::recursion(m, &own_a, Joint::Whole, &rent, 50_000);
+        let vals = |p: &isostate_matter::solve::Prices| -> Vec<f64> { vgrid.iter().map(|h| m.good(&format!("prod:viaduct:{}", fmt(*h))).map(|g| p.p[g]).unwrap_or(f64::INFINITY)).collect() };
+        let (vc, vo) = (vals(&cheap), vals(&own));
+        say(format!("  step {step} ({} rounds{}):", at.rounds, if at.settled { "" } else { ", NOT settled" }));
+        for (h, what) in heights {
+            let (c, o) = (interp(&vc, &vgrid, h) / HOURS_A_MONTH, interp(&vo, &vgrid, h) / HOURS_A_MONTH);
+            let l = 0.90 * h;
+            say(format!("    viaduct {h:>6.1} m ({what}): card {} cheapest, {} in brick; the list {l:.1}; card over list {} and {}", fmt2(c), fmt2(o), fmt2(c / l), fmt2(o / l)));
+            out.push(Extreme { step: step.into(), kind: "viaduct".into(), size_m: h, what: what.into(), cheap_hm: c, own_hm: o, list_hm: l });
+        }
+        for rock in ["granite", "sandstone"] {
+            for (cv, what) in covers {
+                let v: Vec<f64> = TUNNEL_COVER.iter().map(|x| m.good(&format!("prod:tunnel:{rock}:60:5:{}", fmt(*x))).map(|g| cheap.p[g]).unwrap_or(f64::INFINITY)).collect();
+                let c = on_cover(&v, cv) / HOURS_A_MONTH;
+                let l = 20.9 + 0.0111 * cv;
+                say(format!("    tunnel in {rock} under {cv:>6.0} m ({what}): card {} cheapest; the list {l:.1}; card over list {}", fmt2(c), fmt2(c / l)));
+                out.push(Extreme { step: step.into(), kind: format!("tunnel, {rock}"), size_m: cv, what: what.into(), cheap_hm: c, own_hm: f64::NAN, list_hm: l });
+            }
+        }
+    }
+    out
+}
+
+/// A number to three significant figures or so, "none" where the card has no price.
+fn fmt2(x: f64) -> String {
+    if !x.is_finite() {
+        "none".into()
+    } else if x.abs() >= 100.0 {
+        format!("{x:.0}")
+    } else if x.abs() >= 1.0 {
+        format!("{x:.2}")
+    } else {
+        format!("{x:.3}")
+    }
 }
 
 /// Hand-months a metre of viaduct against its height, by the material of its piers, at 1750 and 1850: after

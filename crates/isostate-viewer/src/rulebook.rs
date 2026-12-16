@@ -594,6 +594,13 @@ mod tests {
             "frontier: frontier.enabled On Off",
             "immigration: immigration.enabled On Off",
             "abroad: abroad.ideas On Off",
+            // (since 15 December 2026)
+            "ports: ports.enabled On Off",
+            // (since 15 December 2026; fixed when the game begins, because the content
+            // is filed against it then: docs/rules/joint.md)
+            "joint: joint.enabled off: fixed when the game begins",
+            // (since 16 December 2026: docs/rules/trade.md)
+            "trade: trade.routes On Off",
         ];
         let said = switches_offered(&default_params());
         eprintln!("{said:#?}");

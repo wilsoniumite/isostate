@@ -879,7 +879,8 @@ soda works' whole market (soap, glass, the electrical works' chemicals). And
 the numbers: the farms buy 0.03 of the works' good a unit of grain, and at
 the old recipe that good could never pay. So the works now make a good of
 their own, which nothing but the farms' nitrogen buys
-(`machines::NITROGEN_GOOD`; breeding's sprays are still soap and chemicals),
+(nitrogen's line in the content, `[[improvement]]`; breeding's sprays are
+still soap and chemicals),
 and a unit of it is a tenth of the old unit: the recipe, the plant and the
 usual size are the old ones over ten, so a farm's 0.03 a unit of grain is
 fertiliser a tenth as dear. On islands 1 to 16 the works are built on every

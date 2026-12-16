@@ -40,6 +40,7 @@
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
+use crate::m;
 use crate::climate::Climate;
 use crate::grid::{Grid, V3, add, cross, norm, scale, unit};
 
@@ -278,7 +279,7 @@ pub fn air(clim: &Climate, grid: &Grid) -> Air {
 fn degree_days(t: f64, sd: f64) -> f64 {
     let a = 0.576 * sd.max(0.01);
     let x = t / a;
-    30.4 * a * if x > 30.0 { x } else { x.exp().ln_1p() }
+    30.4 * a * if x > 30.0 { x } else { m::ln_1p(m::exp(x)) }
 }
 
 /// The year's balance of the ice at a surface `s_m` m high where the air is
@@ -337,7 +338,7 @@ pub fn sheet(grid: &Grid, centre: &[[f32; 3]], bed: &[f64], sea: &[bool], air: &
         let level = |d: usize| if sea[d] { 0.0 } else { fill[d] };
         let dist = |a: usize, d: usize| {
             let (p, o) = (centre[a], centre[d]);
-            (((p[0] - o[0]) as f64).powi(2) + ((p[1] - o[1]) as f64).powi(2) + ((p[2] - o[2]) as f64).powi(2)).sqrt() * rk * 1000.0
+            (m::powi((p[0] - o[0]) as f64, 2) + m::powi((p[1] - o[1]) as f64, 2) + m::powi((p[2] - o[2]) as f64, 2)).sqrt() * rk * 1000.0
         };
         let b: Vec<f64> = (0..n).into_par_iter().map(|c| if sea[c] { 0.0 } else { balance(air, c, surf[c], ice, lapse_c_km) * grid.area_km2(c) * 1e6 }).collect();
         // the flux, spread over every way down by its fall, as a sheet of ice
@@ -437,7 +438,7 @@ fn march(grid: &Grid, bed: &[f64], sea: &[bool], q: &[f64], width_m: f64, dist: 
         }
     }
     let thick = |s: f64, b: f64| (s - b).max(0.0);
-    let slope = |qw: f64, hm: f64| (qw / (ice.glen * hm.max(ice.min_m).powi(5))).cbrt();
+    let slope = |qw: f64, hm: f64| m::cbrt(qw / (ice.glen * m::powi(hm.max(ice.min_m), 5)));
     while let Some(Front(sc, c)) = heap.pop() {
         let c = c as usize;
         if done[c] || sc > s[c] {
@@ -494,7 +495,7 @@ pub fn dust(grid: &Grid, src: &[f32], air: &Air, ice: &Ice) -> Vec<f32> {
     let n = grid.cells();
     let rk = grid.radius_km;
     let d = 2.0 * grid.cell_km();
-    let keep = (-d / ice.loess_km.max(0.1)).exp();
+    let keep = m::exp(-d / ice.loess_km.max(0.1));
     let steps = ((3.0 * ice.loess_km / d).ceil() as usize).clamp(1, 60);
     let up: Vec<Option<([u32; 4], [f32; 4])>> = (0..n)
         .into_par_iter()

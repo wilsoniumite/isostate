@@ -45,6 +45,7 @@ use std::time::Instant;
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
+use crate::m;
 use crate::climate::{self, Climate, thornthwaite};
 use crate::grid::{Grid, V3};
 use crate::ice;
@@ -247,6 +248,24 @@ impl Stack {
         }
         best
     }
+
+    /// The first layer holding any of a rich that `within` reads, from the
+    /// same depth and reach: the depth of its top, m (`depth_m` where it is
+    /// the layer at that depth), and whether it is that layer. None where no
+    /// layer within reach holds any (prospecting's stage 1,
+    /// docs/designs/prospecting.md).
+    pub fn first(&self, depth_m: f32, r: Rich, reach_m: f32) -> Option<(f32, bool)> {
+        let k0 = self.at(depth_m)?;
+        for k in k0..self.len {
+            if self.top[k] >= depth_m + reach_m {
+                break;
+            }
+            if self.layer[k].holds(r) > 0 {
+                return Some((self.top[k].max(depth_m), k == k0));
+            }
+        }
+        None
+    }
 }
 
 /// Stage 3's columns read smoothly: each layer of the nearest column has its
@@ -435,7 +454,7 @@ impl Wander {
             return best.1;
         }
         let e = 1.0 / self.amount;
-        let w = |s: f64| (s / best.0).powf(e);
+        let w = |s: f64| m::powf(s / best.0, e);
         let sum: f64 = ways.iter().map(|&(s, _)| w(s)).sum();
         let mut at = self.draw(c) * sum;
         for &(s, d) in ways {
@@ -814,7 +833,7 @@ pub fn water_mm(clim: &Climate, tilt_deg: f64) -> (Vec<f32>, Vec<f32>) {
     (0..g.cells())
         .into_par_iter()
         .map(|c| {
-            let lat = g.centre(c)[2].clamp(-1.0, 1.0).asin();
+            let lat = m::asin(g.centre(c)[2].clamp(-1.0, 1.0));
             let mut t = [0f32; 12];
             let mut p = [0f32; 12];
             for m in 0..12 {
@@ -996,7 +1015,7 @@ fn uplift(p: &Planet, ws: &Wear) -> Vec<f32> {
             let mut g = 0.0f64;
             let mut rift = 0.0f64;
             for j in 0..3.min(e) {
-                let w = 0.5f64.powi(j as i32);
+                let w = m::powi(0.5f64, j as i32);
                 g += past[e - 1 - j].gain_qkm as f64 / 4.0 * w;
                 if j < 2 && past[e - 1 - j].what == What::Rift {
                     rift = rift.max(w);
@@ -1062,7 +1081,7 @@ fn erode(lv: &mut Level, r: &Routing, erod: &[f32], ws: &Wear, dt: f64, ice: Opt
                 }
             };
             let d = dist_m(&lv.centre, c, rc, rk);
-            let f = ws.k * erod[c] as f64 * dt * (r.q[c].max(0.0) as f64).powf(ws.m) / d;
+            let f = ws.k * erod[c] as f64 * dt * m::powf(r.q[c].max(0.0) as f64, ws.m) / d;
             if lifted > base {
                 zn = (lifted + f * base) / (1.0 + f);
             }
@@ -1149,10 +1168,10 @@ fn erode(lv: &mut Level, r: &Routing, erod: &[f32], ws: &Wear, dt: f64, ice: Opt
         // each mouth's load builds its front, the mouths in the order of
         // their cells; its top is the sea plus the flood depth of the rivers
         // that reach it (one bankfull depth)
-        let tan = ws.front_deg.to_radians().tan();
+        let tan = m::tan(ws.front_deg.to_radians());
         let mut s = Search::new(n);
         for (&mc, &(m3, q)) in &mouths {
-            let top = ws.depth_c * q.powf(ws.depth_f);
+            let top = ws.depth_c * m::powf(q, ws.depth_f);
             front(lv, &mut s, mc as usize, m3, top, tan);
         }
     }
@@ -1870,13 +1889,13 @@ pub(crate) fn deep_wear(grid: &Grid, z: Vec<f64>, cg: &Grid, run_mm: &[f32], ev_
                     q[rc as usize] += r.q[c].max(0.0) as f64;
                 }
             }
-            let tan = ws.front_deg.to_radians().tan();
+            let tan = m::tan(ws.front_deg.to_radians());
             let mut s = Search::new(n);
             let (f0, d0) = (lv.front, lv.deep);
             for c in 0..n {
                 let m3 = lv.lost[c];
                 if m3 > 0.0 {
-                    front(&mut lv, &mut s, c, m3, ws.depth_c * q[c].powf(ws.depth_f), tan);
+                    front(&mut lv, &mut s, c, m3, ws.depth_c * m::powf(q[c], ws.depth_f), tan);
                 }
             }
             shelf += lv.front - f0;
@@ -2197,7 +2216,7 @@ fn ice_on_fine(pg: &Grid, sh: &crate::ice::Sheet, lv: &Level, is: &crate::ice::I
                 return (0.0, 0.0);
             }
             // the balance speed spread across the glacier's width by its depth
-            let ub = is.slide * warm as f64 * u as f64 * (hf / (hc as f64).max(10.0)).powi(2).min(4.0);
+            let ub = is.slide * warm as f64 * u as f64 * m::powi(hf / (hc as f64).max(10.0), 2).min(4.0);
             (hf as f32, ub as f32)
         })
         .collect()
@@ -2258,7 +2277,7 @@ fn ice_at_500(pg: &Grid, sh: &crate::ice::Sheet, lv: &Level, is: &crate::ice::Ic
         })
         .collect();
     // each cell's weight, its thickness to the power, smoothed once over the ice round it
-    let pw: Vec<f64> = rows.iter().map(|r| if r.0 > 0.0 { r.0.powf(is.channel.max(0.0)) } else { 0.0 }).collect();
+    let pw: Vec<f64> = rows.iter().map(|r| if r.0 > 0.0 { m::powf(r.0, is.channel.max(0.0)) } else { 0.0 }).collect();
     let wt: Vec<f64> = (0..n)
         .into_par_iter()
         .map(|c| {
@@ -2630,7 +2649,7 @@ pub fn wear(p: &Planet) -> Worn {
             }
             cur.ice = hf;
             if steps > 0 && dt > 0.0 && is.wave_km > 0.0 {
-                waves(&mut cur, &erod, is.wave_km, dt, is.wave_base_m, ws.front_deg.to_radians().tan());
+                waves(&mut cur, &erod, is.wave_km, dt, is.wave_base_m, m::tan(ws.front_deg.to_radians()));
             }
             // loess: silt blown off the bare outwash in a glacial world, more where it is dry
             if glacial && dt > 0.0 && is.loess_m > 0.0 {
@@ -2888,11 +2907,11 @@ impl Worn {
 
     /// A river's width and depth, m, from its discharge.
     pub fn width_m(&self, c: usize) -> f32 {
-        (self.width.0 * (self.water.q[c] as f64).powf(self.width.1)) as f32
+        (self.width.0 * m::powf(self.water.q[c] as f64, self.width.1)) as f32
     }
 
     pub fn depth_m(&self, c: usize) -> f32 {
-        (self.depth.0 * (self.water.q[c] as f64).powf(self.depth.1)) as f32
+        (self.depth.0 * m::powf(self.water.q[c] as f64, self.depth.1)) as f32
     }
 
     /// The rock under a river's banks: the rock at the surface.

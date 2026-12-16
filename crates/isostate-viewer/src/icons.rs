@@ -40,6 +40,12 @@ pub struct Icons {
     pub rail: Handle<Image>,
     /// a link that leaves the game, to Wikipedia (tips.rs): an arrow up and to the right
     pub out: Handle<Image>,
+    /// triangles for the goods list (goods_list.rs), which the type lacks: a
+    /// price up and down, and a section or group shut (pointing right; open
+    /// points down)
+    pub up: Handle<Image>,
+    pub down: Handle<Image>,
+    pub right: Handle<Image>,
     /// the crests a family may bear on its shield, in the order of `CRESTS`, and how many pixels
     /// across they are drawn (`fit_crests`)
     pub crests: Vec<Handle<Image>>,
@@ -544,6 +550,18 @@ fn out() -> Image {
     c.image()
 }
 
+/// A triangle pointing up (0), down (1) or right (2).
+fn triangle(way: u8) -> Image {
+    let mut c = Canvas::new();
+    let pts = match way {
+        0 => vec![(0.5, 0.18), (0.88, 0.80), (0.12, 0.80)],
+        1 => vec![(0.12, 0.22), (0.88, 0.22), (0.5, 0.84)],
+        _ => vec![(0.22, 0.12), (0.84, 0.5), (0.22, 0.88)],
+    };
+    c.fill(&poly(pts), WHITE);
+    c.image()
+}
+
 fn rail() -> Image {
     let mut c = Canvas::new();
     // a railway going off to the skyline: the sleepers, and the two rails over them
@@ -667,6 +685,9 @@ pub fn setup(mut commands: Commands, mut images: ResMut<Assets<Image>>) {
         road: add(road()),
         rail: add(rail()),
         out: add(out()),
+        up: add(triangle(0)),
+        down: add(triangle(1)),
+        right: add(triangle(2)),
         crests: crests(CREST_SIZE as usize).into_iter().map(&mut add).collect(),
         crest_px: CREST_SIZE as usize,
     };
@@ -687,6 +708,7 @@ mod tests {
         vec![
             ("coin", coin()), ("works", works()), ("land", land()), ("people", people()), ("family", family()), ("holdings", holdings()), ("markets", markets()), ("news", news()), ("map", map()),
             ("pen", pen()), ("scales", scales()), ("eye", eye()), ("sheaf", sheaf()), ("lamp", lamp()), ("cross", market_cross()), ("road", road()), ("rail", rail()), ("out", out()),
+            ("up", triangle(0)), ("down", triangle(1)), ("right", triangle(2)),
         ]
         .into_iter()
         .chain(CRESTS.into_iter().zip(crests(N)))

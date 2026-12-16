@@ -19,8 +19,8 @@
 #   timber    the share of the castings that a timber frame may stand for, in a row of its own that the
 #             capability allows from 1750: a frame of equal stiffness at the same depth, its mass in proportion
 #             to density over Young's modulus (hardwood against cast iron, from data/materials.toml)
-# Shaping hours (moulding and dressing the castings, smithing the forgings) are matter's build_hours of the
-# metal (25 hours a tonne over its workability).
+# The workshop hours for the castings, forgings and tools are below. The timber frame still takes the
+# hours of working its wood. The bill keeps fitting and the machining of chips separate.
 #
 # Machines: `[[machine]]`, one machine built and erected (`prod:machine:<key>`), with
 #   use       the game's use it stands for, spelt as data/tasks.toml spells it; a machine before 1901 names
@@ -116,6 +116,20 @@
 #   wp-hopper       Wikipedia, "Hopper (microarchitecture)" (page of 1 December 2026): the H100 launched 20
 #                   September 2022; the SXM5 form draws 700 W; 80 billion transistors on 814 mm2.
 #                   https://en.wikipedia.org/wiki/Hopper_(microarchitecture)
+# Sources added on 15 December 2026 for the pit's machines (the game's uses `pit_haulage` and `pit_minding`,
+# laid only under its `tasks.rungs` and offered here only under `p.era.rungs`), each read that day for
+# docs/designs/pit-machines.md, whose table "For the build" gives every number of theirs below that is not
+# marked estimated:
+#   wp-hunslet-locos  Wikipedia, "List of Hunslet narrow-gauge locomotive designs" (last edited 14 October
+#                   2025): "Brand", a six-wheeled flameproof diesel locomotive of 15 tons for the National Coal
+#                   Board's mines. https://en.wikipedia.org/wiki/List_of_Hunslet_narrow-gauge_locomotive_designs
+#   ruston-underground  Ruston and Hornsby's locomotives below ground, a history kept by a preservation society:
+#                   the first certificate for a flameproof diesel locomotive in British mines in 1939.
+#                   https://ruston.avlr.org.uk/underground.htm
+#   hansard-pits    Hansard (historic Hansard, Open Parliament Licence): HC Deb 6 April 1976, c109W, "at one
+#                   colliery control of the conveyor system from the surface is in operation"; HC Deb 5 December
+#                   1967, cc256-8W, 2,661 winding enginemen in the year to March 1967, with HL Deb 24 February
+#                   1988, c1283WA, 438 collieries in March 1967. https://api.parliament.uk/historic-hansard/
 # Opened and not used, or not opened (unchecked, and nothing below rests on them): the Nebraska tractor test
 # of the Fordson (1920), whose report could not be opened, so the tractor's mass is estimated; a Texas
 # bulletin and the 1954 census of agriculture's graphic summary on hours an acre of wheat, which would not
@@ -125,16 +139,39 @@
 # (machine)", read for what is used above and giving nothing more.
 #
 # Machines the brief named and the sources left out: haulage below ground by engine and rope (no opened
-# source gave the year it was at work); the mechanical stoker (the opened source puts it on locomotives
+# source gave the year it was at work on 11 December; on 15 December docs/designs/pit-machines.md gives Curr's
+# fixed engine of 1805 from Galloway (1882), but carries it in matter as work bought from the engine rows, so
+# it is not written here as a machine of the pit's haulage, which would count it twice); the mechanical stoker (the opened source puts it on locomotives
 # after 1900, where no use of the game works); the steam crane is the hoist's own machine, so it is not
 # written twice.
 
+# Thirteenth Annual Report of the US Commissioner of Labor, Hand and Machine Labor (1898).
+# https://fraser.stlouisfed.org/files/docs/publications/dol/ar_laborcomm/ar_laborcomm_1898_vol1.pdf#page=42
+# https://fraser.stlouisfed.org/files/docs/publications/dol/ar_laborcomm/ar_laborcomm_1898_vol2.pdf#page=576
+# Vol. I, pp. 42-43, units 256 and 261, and vol. II, pp. 998-1001. These are aggregate worker-hours.
+# Unit 261, a dozen 6 lb grub mattocks, gives 132 h by hand (1894) and 7 h 9.9 min by machine (1895).
+# The machine total includes 1.3 minutes supplying power, charged separately as work in the row.
+# Unit 256, a dozen 4 lb woodmen's axes, gives 33 h by hand (1863). The edge takes its share by wear.
+# Estimates for the island: a mattock stands for the 3 kg implement and an axe for an edge. A survey
+# of a single hand-made mattock scaled to a dozen tells us little about the spread across smithies.
+[tools]
+hand_h_per_kg = 4.04181
+powered_h_per_kg = 0.21873
+edge_h_per_kg = 1.51568
+
+# Vol. II, pp. 1226-27, unit 391, a 150 lb anvil, the rows for the smith and his helpers together.
+# https://fraser.stlouisfed.org/files/docs/publications/dol/ar_laborcomm/ar_laborcomm_1898_vol2.pdf#page=804
+# Estimates for heavy machinery parts. Take just the moulding from the cast anvil of 1896 (2 x 2.5 h),
+# and hammering and welding from the forged one of 1855 (9 + 12 + 9 + 6 h). The metal has already paid
+# for melting. Leave out rough finishing, tempering, finishing, paint and supervision. One lb is 0.45359237 kg.
 [casting]
+hours_per_kg = 0.07349
 # cast iron taken for a kilogram of good casting: the runners and risers go back to the cupola, so what is
 # lost is the melting loss and the castings scrapped. Estimated, because no opened source gave a yield.
 metal = 1.10
 
 [forging]
+hours_per_kg = 0.52911
 # wrought iron or steel taken for a kilogram of forging: scale and crop ends. Estimated, as above.
 metal = 1.15
 
@@ -324,6 +361,47 @@ erect_h = 40.0
 keys = ["steam_engine"]
 src = ["graces-west-ardsley", "eb1911-coal"]
 est = "the split of its 762 kg; the run, 10 kW at the pick from an engine at the surface through air at three tenths, half the time; two minders; the life"
+
+[[machine]]
+key = "pit_haulage"
+use = "pit_haulage"
+name = "a flameproof diesel locomotive below ground"
+class = "haul"
+on = ["coalmine"]
+found = 1939
+did = "hauls the coal of a main road from the face to the shaft, about 300 tons on the level in first gear, where putters and ponies hauled it"
+hands = 10.0
+life = 20.0
+kw = 75.0
+run = [["prod:work:ic", 18500.0]]
+minders = 1.0
+mass_sourced = true
+keyed = false
+bill = [["mat:steel_025", 9000.0], ["mat:cast_iron", 4000.0], ["prod:machinery:general", 1500.0]]
+erect_h = 100.0
+keys = ["ic_engine"]
+src = ["wp-hunslet-locos", "ruston-underground"]
+est = "the split of its 15 tonnes (a frame and flameproof casings of steel, wheels and weights for grip of cast iron, the drive machinery), its engine of about 500 kg left out as the tractor's is, since its work is bought; 75 kW (100 hp, a 1940s film's synopsis, unchecked) at a third of the time; its one driver; the life (20 years, as the page takes the hoist's); ten hands, the putters and pony-drivers of one main road, nothing read to count them; the erecting hours. The year is the first flameproof diesel certified for Britain's mines; the use's first idea is of 1912, abroad"
+
+[[machine]]
+key = "pit_minding"
+use = "pit_minding"
+name = "the controls of a shaft's automatic winding and its conveyors, run from one room"
+class = "tend"
+on = ["coalmine"]
+found = 1976
+did = "a colliery's conveyor system controlled from the surface, where attendants stood at each belt and engine"
+hands = 3.0
+life = 20.0
+kw = 10.0
+run = [["electricity", 26300.0]]
+minders = 0.33
+keyed = false
+bill = [["mat:steel_010", 1200.0], ["mat:wire_copper", 500.0], ["prod:machinery:general", 200.0], ["mat:aluminium", 50.0], ["part:relay", 400.0], ["part:chip", 50.0]]
+erect_h = 1000.0
+keys = ["electricity"]
+src = ["hansard-pits"]
+est = "the mass, 2 tonnes, and its split (cabinets and racks of steel, signal and control cables of copper, the winder's automatic gear, relays and a minicomputer's chips); 10 kW all the time (730 hours a month); its crew, a control-room man shared by three such; the life; the erecting hours. hands = three, the winding enginemen of one shaft, one a shift: about six a colliery of two shafts (2,661 at 438 collieries)"
 
 [[machine]]
 key = "tractor"

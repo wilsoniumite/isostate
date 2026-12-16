@@ -20,7 +20,7 @@
 //! so; then take the hashes again with
 //!
 //! ```text
-//! ISOSTATE_TEST_ISLAND_WRITE=1 cargo test -p isostate-core --test test_island -- --nocapture
+//! ISOSTATE_TEST_ISLAND_WRITE=1 cargo test -p isostate-core --test all test_island:: -- --nocapture
 //! ```
 //!
 //! which prints the sixteen lines to paste over `FROZEN` below.
@@ -126,15 +126,25 @@ fn land_of(seed: u64, old: bool) -> World {
 
 /// The hashes as they were taken on 5 December 2026 for 0.3.0, the day the
 /// island maker left the game: (island, the island maker's land, the old island).
+/// Taken again on 15 December 2026, when every sine, exponential, logarithm
+/// and power in the core became the pure-Rust `libm`'s (`isostate_globe::m`,
+/// tests/same_maths.rs), so that the frozen island, like the game, is the
+/// same on every system: each moved in its last bits, nothing else. Before:
+/// (1, 0x7c5320352d616e78, 0xc335a31a5ab625a5), (2, 0x47ff6ef961c04e57,
+/// 0x17156f985139637f), (3, 0x1291bcd613d8c999, 0xb799a6860aeead39), (4,
+/// 0xcd460538dd4beeb7, 0x90a10c9c7fdd4e2e), (5, 0xf758cac85dace87f,
+/// 0x57eb4ac3f9694975), (6, 0x8a1fbb06307360d4, 0x85a499769a8fcc9a), (7,
+/// 0x1529a11444c9eb49, 0x42647aacba52b858), (8, 0x638b35f7ef4fd900,
+/// 0x2072c33e8c44a1e2).
 const FROZEN: [(u64, u64, u64); 8] = [
-    (1, 0x7c5320352d616e78, 0xc335a31a5ab625a5),
-    (2, 0x47ff6ef961c04e57, 0x17156f985139637f),
-    (3, 0x1291bcd613d8c999, 0xb799a6860aeead39),
-    (4, 0xcd460538dd4beeb7, 0x90a10c9c7fdd4e2e),
-    (5, 0xf758cac85dace87f, 0x57eb4ac3f9694975),
-    (6, 0x8a1fbb06307360d4, 0x85a499769a8fcc9a),
-    (7, 0x1529a11444c9eb49, 0x42647aacba52b858),
-    (8, 0x638b35f7ef4fd900, 0x2072c33e8c44a1e2),
+    (1, 0xc6d43a0ed60f011f, 0xe379b40ef1a6efc2),
+    (2, 0x4a8f756bb82d0002, 0x981dc75915da81f6),
+    (3, 0xfc251e9e52dad653, 0xed707edd143b2b6f),
+    (4, 0x19fd03e8f550173b, 0x41f1f97da846d473),
+    (5, 0x6d18e6506aebe1d6, 0xfad8dada7c6b4c77),
+    (6, 0x0b4a6372912ac19a, 0x469db3635417e00f),
+    (7, 0x95bf0eeaa5c09a8a, 0x590ae4335ac3b67d),
+    (8, 0x3b1463fe82a59a0f, 0xa27ff34812e8debd),
 ];
 
 #[test]

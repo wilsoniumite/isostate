@@ -31,6 +31,15 @@
 //! Idea tool's is: it is in the Hand tab's list and on the timeline at once,
 //! and a kept session keeps it, since it is one more order in the log.
 //!
+//! Under `tasks.rungs` (docs/rules/tasks.md, "Rungs"; in the experimental
+//! rules since 15 December 2026) each machine for tasks the region has
+//! discovered has a ladder line under its chips: the machine, a cell for each
+//! rung filled by how well the town knows it, the rungs known of the ladder,
+//! the machine's quality in the town and the next rung's ceiling
+//! (`Lorry ▮▮▮▯▯▯ 3/6 ×6.30 · next ×8.30`). Its tooltip says what a rung is and
+//! has a row for each rung: its ceiling and the town's know of it. Off the
+//! switch the core sends no ladder and the card is as it was.
+//!
 //! The view never waits: the ideas come with the card's answer, which the
 //! thread makes between months (a few tenths of a millisecond more for a town
 //! with sixty ideas), and the section is drawn again only when what it shows
@@ -41,15 +50,20 @@
 
 use bevy::ecs::hierarchy::ChildSpawnerCommands;
 use bevy::prelude::*;
+use std::sync::Arc;
+
 use bevy::ui::FocusPolicy;
 use isostate_core::edits::Edit;
-use isostate_core::inspect::{Ideas, Stands, Thing, TownIdea};
+use isostate_core::inspect::{Ideas, Stands, Thing, TownIdea, UseRungs};
 
 use crate::game::Game;
 use crate::inspector::{at_present, thing_of, Answers};
 use crate::live::Live;
+use crate::firm_card::times;
 use crate::sandbox::{self, Sandbox, Tool, HAND_INK};
+use crate::tips::{LitRow, Tip, TipBody};
 use crate::ui::{text, BTN, INK, MUTED, RULE};
+use crate::words::{self, Link, Piece};
 use crate::{Data, Picked, Timeline, Toasts, UiFont};
 
 /// Where the section stands in the card: after the inspector's block.
@@ -154,6 +168,48 @@ struct Look {
     /// as it read before the hand, where the card was the hand, and the month
     /// the island would go back to
     back: Option<(Option<String>, String)>,
+    /// under `tasks.rungs`, each use's ladder in the town, by the group its
+    /// chip is in (a technique of the tree may share a use's name)
+    ladders: Vec<(usize, Ladder)>,
+}
+
+/// A use's ladder line on the card (`tasks.rungs`): the use by its name and
+/// label, each rung's know in the town, and the words and tooltip of the line.
+#[derive(Clone, PartialEq, Debug)]
+struct Ladder {
+    name: String,
+    label: String,
+    /// the town's know of each rung, 0 to 1, and whether it counts as known
+    cells: Vec<(f32, bool)>,
+    /// the rungs known of the ladder, as `3/6`
+    count: String,
+    /// the quality in the town and the next rung's ceiling, as `×6.30 · next ×8.30`
+    /// (the interface's font has no arrow)
+    value: String,
+    tip: TipBody,
+}
+
+impl Ladder {
+    fn of(i: &TownIdea, l: &UseRungs) -> Ladder {
+        let g = words::glossary();
+        let count = format!("{}/{}", l.known, l.rungs.len());
+        let value = match l.next() {
+            Some((_, r)) => format!("{} \u{b7} next {}", times(l.quality), times(r.ceiling)),
+            None => times(l.quality),
+        };
+        let mut rows = vec![(vec![Piece::Link(Link::Term("quality".into()), "Quality".into())], words::plain(times(l.quality)))];
+        rows.extend(l.rungs.iter().map(|r| crate::tips::row(r.label.clone(), format!("{} \u{b7} {:.0}%", times(r.ceiling), 100.0 * r.know))));
+        let mut tip = TipBody::term(g, "rung", Some(format!("{} {count}", i.label)), rows);
+        // (the first row links quality already)
+        tip.links.retain(|(k, _)| !matches!(k, Link::Term(t) if t == "quality"));
+        Ladder { name: i.name.clone(), label: i.label.clone(), cells: l.rungs.iter().map(|r| (r.know.clamp(0.0, 1.0) as f32, r.know > isostate_core::abroad::USE)).collect(), count, value, tip }
+    }
+
+    /// The line's words, for the tests.
+    #[cfg(test)]
+    fn words(&self) -> String {
+        format!("{} {} {}", self.label, self.count, self.value)
+    }
 }
 
 impl Look {
@@ -168,6 +224,7 @@ impl Look {
                 .collect(),
             chosen: chosen.and_then(|n| ideas.all().find(|i| i.name == n)).map(|i| (i.name.clone(), card_words(&i.said).to_string())),
             back,
+            ladders: ideas.groups.iter().enumerate().flat_map(|(g, grp)| grp.ideas.iter().filter_map(move |i| i.rungs.as_ref().map(|l| (g, Ladder::of(i, l))))).collect(),
         }
     }
 }
@@ -292,7 +349,7 @@ fn section(p: &mut ChildSpawnerCommands, f: &Handle<Font>, l: &Look) {
         }
     }
     let chosen = l.chosen.as_ref().map(|c| c.0.as_str());
-    for (name, ideas) in &l.groups {
+    for (g, (name, ideas)) in l.groups.iter().enumerate() {
         p.spawn(Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(3.0), margin: UiRect::top(Val::Px(6.0)), ..default() }).with_children(|col| {
             col.spawn(text(f, name, 13.0, INK));
             col.spawn(Node { flex_wrap: FlexWrap::Wrap, column_gap: Val::Px(4.0), row_gap: Val::Px(3.0), ..default() }).with_children(|row| {
@@ -300,8 +357,42 @@ fn section(p: &mut ChildSpawnerCommands, f: &Handle<Font>, l: &Look) {
                     chip(row, f, idea, words, *stands, chosen == Some(idea.as_str()));
                 }
             });
+            // under the machines' chips, each one's ladder in the town (`tasks.rungs`)
+            for (_, lad) in l.ladders.iter().filter(|x| x.0 == g) {
+                ladder(col, f, lad);
+            }
         });
     }
+}
+
+/// The room for a ladder line's machine, and a rung's cell.
+const LADDER_LABEL_W: f32 = 112.0;
+const CELL_W: f32 = 9.0;
+const CELL_H: f32 = 11.0;
+
+/// A use's ladder line: its label, a cell for each rung filled from the
+/// bottom by the town's know of it (in ink once known, muted while it is
+/// learnt), the rungs known, and the quality and the next ceiling; the line's
+/// tooltip has the rungs as rows.
+fn ladder(p: &mut ChildSpawnerCommands, f: &Handle<Font>, l: &Ladder) {
+    p.spawn((
+        Node { align_items: AlignItems::Center, column_gap: Val::Px(8.0), padding: UiRect::axes(Val::Px(4.0), Val::Px(1.0)), border_radius: BorderRadius::all(Val::Px(6.0)), ..default() },
+        BackgroundColor(Color::NONE),
+        Tip { body: Arc::new(l.tip.clone()), label: l.label.clone(), id: format!("ladder/{}", l.name) },
+        LitRow,
+    ))
+    .with_children(|r| {
+        r.spawn((text(f, &l.label, 11.5, INK), Node { width: Val::Px(LADDER_LABEL_W), flex_shrink: 0.0, ..default() }));
+        r.spawn(Node { column_gap: Val::Px(2.0), align_items: AlignItems::FlexEnd, flex_shrink: 0.0, ..default() }).with_children(|cells| {
+            for &(know, known) in &l.cells {
+                cells.spawn((Node { width: Val::Px(CELL_W), height: Val::Px(CELL_H), border: UiRect::all(Val::Px(1.0)), align_items: AlignItems::FlexEnd, ..default() }, BorderColor::all(RULE))).with_children(|c| {
+                    c.spawn((Node { width: Val::Percent(100.0), height: Val::Percent(100.0 * know), ..default() }, BackgroundColor(if known { INK } else { MUTED.with_alpha(0.5) })));
+                });
+            }
+        });
+        r.spawn((text(f, &l.count, 11.5, INK), Node { flex_shrink: 0.0, ..default() }));
+        r.spawn((text(f, &l.value, 11.5, MUTED), Node { flex_shrink: 0.0, ..default() }));
+    });
 }
 
 /// A chip: ink on the buttons' paper for one known here, muted on a paler
@@ -370,7 +461,7 @@ mod tests {
     use isostate_core::inspect::IdeaGroup;
 
     fn idea(name: &str, stands: Stands, year: Option<i64>, discover: bool) -> TownIdea {
-        TownIdea { name: name.into(), label: name.replace('_', " "), kind: "method", stands, year, how: String::new(), share: 0.0, towns: 0, said: format!("{}: ...", name.replace('_', " ")), discover }
+        TownIdea { name: name.into(), label: name.replace('_', " "), kind: "method", stands, year, how: String::new(), share: 0.0, towns: 0, said: format!("{}: ...", name.replace('_', " ")), discover, rungs: None }
     }
 
     fn ideas() -> Ideas {
@@ -418,6 +509,37 @@ mod tests {
         assert_eq!(taking_back(&s, &chosen, 3, "bessemer"), None);
         s.last = last(Edit::People { town: 3, factor: 0.5 });
         assert_eq!(taking_back(&s, &chosen, 3, "steel_rail"), None);
+    }
+
+    #[test]
+    fn a_use_under_the_rungs_has_a_ladder_line_with_its_rungs_as_rows_and_off_none() {
+        use isostate_core::inspect::RungHere;
+        let mut lorry = idea("lorry", Stands::Here, Some(1905), false);
+        (lorry.label, lorry.kind) = ("Lorry".into(), "use");
+        let rung = |label: &str, ceiling: f64, know: f64| RungHere { label: label.into(), ceiling, know };
+        let off = Ideas { town: 3, from: 1750, to: 1960, groups: vec![IdeaGroup { name: "Machines for tasks".into(), ideas: vec![lorry.clone()] }] };
+        assert!(Look::of(&off, None, None).ladders.is_empty(), "off the switch the core sends no ladder");
+        lorry.rungs = Some(UseRungs { quality: 5.9, known: 2, rungs: vec![rung("Motor vehicle", 1.5, 1.0), rung("Pneumatic tyre", 2.5, 1.0), rung("Diesel lorry", 6.3, 0.85), rung("Articulated lorry", 8.3, 0.0)] });
+        // (a rung learnt past 0.02 counts as known: the third is on its way, so the core counts 2 of 4 only where it is told so)
+        // (a technique of the tree may share the use's name: its group has no ladder)
+        let ways = IdeaGroup { name: "Ways of working".into(), ideas: vec![idea("lorry", Stands::Here, Some(1900), false)] };
+        let on = Ideas { town: 3, from: 1750, to: 1960, groups: vec![ways, IdeaGroup { name: "Machines for tasks".into(), ideas: vec![lorry] }] };
+        let look = Look::of(&on, None, None);
+        assert_eq!(look.ladders.iter().map(|x| x.0).collect::<Vec<_>>(), [1], "one ladder, under the machines' chips");
+        let l = &look.ladders[0].1;
+        assert_eq!(l.words(), "Lorry 2/4 \u{d7}5.90 \u{b7} next \u{d7}8.30");
+        assert_eq!(l.cells.len(), 4);
+        assert!(l.cells[0].1 && l.cells[2].1 && !l.cells[3].1 && l.cells[3].0 == 0.0);
+        let tip = l.tip.words();
+        assert!(tip.starts_with("RUNG | Lorry 2/4 | One generation of a machine for tasks."), "{tip}");
+        assert!(tip.contains("| Quality: \u{d7}5.90 | Motor vehicle: \u{d7}1.50 \u{b7} 100% |"), "{tip}");
+        assert!(tip.contains("Articulated lorry: \u{d7}8.30 \u{b7} 0%"), "{tip}");
+        for (_, v) in &l.tip.rows {
+            assert!(v.iter().map(|p| p.text()).collect::<String>().split_whitespace().count() <= 3, "a row's value is a number or two");
+        }
+        // every rung known: no next ceiling
+        let all = UseRungs { quality: 8.3, known: 4, rungs: vec![rung("Motor vehicle", 1.5, 1.0), rung("Articulated lorry", 8.3, 1.0)] };
+        assert_eq!(Ladder::of(&on.groups[1].ideas[0], &all).value, "\u{d7}8.30");
     }
 
     #[test]

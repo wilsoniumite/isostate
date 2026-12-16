@@ -33,6 +33,7 @@
 //! town's ages in fifths through `AgesState::row`, or by `Cohorts::each`. Its
 //! series are counted among the books' own (`accounts::own_series`).
 
+use isostate_globe::m;
 use std::ops::Range;
 
 use serde::{Deserialize, Serialize};
@@ -385,11 +386,11 @@ pub fn by_hand(st: &mut State, P: &Params, t: usize, factor: f64) {
 /// is full. Nothing here reads the year: the same knowledge and food give the
 /// same hazards.
 pub fn hazards(ap: &AgesParams, y_still: f64, y: f64, crowd: f64, med: &[([f64; 3], f64)]) -> [f64; GROUPS] {
-    let food = ((y.max(1e-3) / y_still).ln() / ap.food_full.max(1.0001).ln()).clamp(0.0, 1.0);
+    let food = (m::ln(y.max(1e-3) / y_still) / m::ln(ap.food_full.max(1.0001))).clamp(0.0, 1.0);
     let mut hz = [0.0; 3];
     for g in 0..3 {
         let med: f64 = med.iter().map(|&(k, known)| k[g] * known * food).sum();
-        hz[g] = ap.hazard[g] * (-(ap.food[g] * food + med)).exp() + ap.toll[g] * crowd.max(0.0);
+        hz[g] = ap.hazard[g] * m::exp(-(ap.food[g] * food + med)) + ap.toll[g] * crowd.max(0.0);
     }
     let mut h = [0.0; GROUPS];
     for a in 0..GROUPS {
@@ -402,7 +403,7 @@ pub fn hazards(ap: &AgesParams, y_still: f64, y: f64, crowd: f64, med: &[([f64; 
 pub fn life_at_birth(h: &[f64; GROUPS]) -> f64 {
     let (mut e0, mut alive) = (0.0, 1.0);
     for &ha in &h[..GROUPS - 1] {
-        let s = (-5.0 * ha).exp();
+        let s = m::exp(-5.0 * ha);
         e0 += alive * 5.0 * (1.0 + s) / 2.0;
         alive *= s;
     }

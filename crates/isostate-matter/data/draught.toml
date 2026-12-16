@@ -1,0 +1,245 @@
+# Draught (docs/designs/matter-draught.md), read by src/draught.rs and by the horse gin in src/rules.rs: the work
+# that men and horses give over a working day, what a horse eats and costs to keep, and the year of the steam
+# traction engine. Work has a place: `work` is power at a shaft, for what stands (a mill, a pump, a winding
+# drum); `draught` is work given by something that walks or rides along, for what moves or works the field (the
+# plough, the cart, the wagonway, earth carried). Engines that move take their steam aboard (`steam aboard`, at
+# the era's engine efficiency); internal combustion keeps its own good, prod:work:ic.
+#
+# Every number has a source opened on 14 December 2026, named on its line by `source` (an id of a [[source]]
+# below) with the page or table it was read from, or is marked status = "estimated" with `why`. Nothing here was
+# taken from memory. The sources of the rulers this piece is set against (Warde 2007 for muscle's share of energy
+# in England and Wales; Olmstead and Rhode 2001 for the land fed to draught animals and the horses and tractors
+# on American farms) give no number here.
+#
+# Units as the sources give them (pounds, feet, short tons, dollars of 1911-14), turned into matter's (MJ, hours,
+# kg, hectares) by src/draught.rs, with the factors written there: a foot-pound is 1.3558179 J, a pound 0.45359237
+# kg, a short ton 907.18474 kg.
+
+# ------------------------------------------------------------------------------------------ sources
+
+[[source]]
+id = "rankine-1859"
+author = "W. J. Macquorn Rankine"
+title = "A Manual of the Steam Engine and Other Prime Movers"
+year = "1859"
+place = "London and Glasgow: Richard Griffin; public domain, scanned at the Internet Archive (amanualsteameng03rankgoog), checked against the edition of 1888 (amanualsteameng01millgoog). Part I, chapter II, article 83 (the work of men, after Coulomb, Navier and Poncelet) and chapter III, article 88 (the work of horses, after Navier and Poncelet)"
+url = "https://archive.org/details/amanualsteameng03rankgoog"
+read = "2026-12-14"
+
+[[source]]
+id = "usda-bulletin-560"
+author = "M. R. Cooper, Office of Farm Management, United States Department of Agriculture"
+title = "Cost of keeping farm horses and cost of horse labor: a study of records for 316 horses on 27 farms in Illinois, Ohio, and New York (Bulletin No. 560)"
+year = "1917"
+place = "Washington: Government Printing Office; public domain, scanned at the Internet Archive (costofkeepingfar560coop). The figures here are the New York farms' (90 horses, records of 1911 to 1914), whose horses were the most stabled of the three states, so the nearest to a horse fed from the barn"
+url = "https://archive.org/details/costofkeepingfar560coop"
+read = "2026-12-14"
+
+[[source]]
+id = "wikipedia-traction-engine"
+author = "Wikipedia"
+title = "Traction engine (Burrell's road engine offered in 1856; the commercially successful traction engine developed from Aveling's experiment of 1859)"
+year = "read 2026"
+place = "CC BY-SA"
+url = "https://en.wikipedia.org/wiki/Traction_engine"
+read = "2026-12-14"
+
+[[source]]
+id = "wikipedia-steam-plough"
+author = "Wikipedia"
+title = "Steam plough (Fowler and Smith's wire-driven ploughing engines, 1855 to 1857; about 600 pairs at the peak, in the First World War; none made after 1935)"
+year = "read 2026"
+place = "CC BY-SA"
+url = "https://en.wikipedia.org/wiki/Steam_plough"
+read = "2026-12-14"
+
+# ------------------------------------------------------------------------------------------ the movers
+#
+# Each mover's work over its working day, as Rankine's tables give it: a force (lb) at a speed (ft/s) for so many
+# hours a day, and the day's work (ft-lb). src/draught.rs takes the day's work over the day's hours: MJ an hour
+# of the mover's working time.
+
+# A man's draught: pushing or pulling horizontally, as at a capstan bar or an oar (line 7), the most a man gives
+# but by climbing his own weight. 71.9 W. It is his own hours that give it, so the row's hours are his.
+[man]
+force_lb = 26.5
+speed_ft_s = 2.0
+hours_a_day = 8.0
+ft_lb_a_day = 1526400.0
+source = "rankine-1859"
+at = "article 83, table I, line 7"
+
+# A man's work at a shaft (stage 1's "a man's work") is kept at 75 W, 0.27 MJ an hour, as rules.rs wrote it
+# before this piece: Rankine's line 7 gives 71.9 W (the capstan, a shaft), line 8 61.0 W (a crank or winch:
+# 18 lb at 2.5 ft/s for 8 hours, 1,296,000 ft-lb a day). Kept because matter-depth's data/reach.toml and
+# examples/hauling.rs read the 75 W, and it lies within 4 per cent of the capstan's.
+[man_at_a_shaft]
+watts = 75.0
+status = "estimated"
+why = "kept as rules.rs had it; Rankine's line 7 (71.9 W) and line 8 (61.0 W) bracket it, and other pieces read the 75 W"
+
+# A horse's draught: drawing a cart or a boat, walking (line 2), "the average of their ordinary performance under
+# the most favourable circumstances as to time of working and velocity". 585.7 W.
+[horse_draught]
+force_lb = 120.0
+speed_ft_s = 3.6
+hours_a_day = 8.0
+ft_lb_a_day = 12441600.0
+source = "rankine-1859"
+at = "article 88, table I, line 2"
+
+# A horse in a gin or mill, walking round (line 3): "a horse works less advantageously than in drawing a carriage
+# along a straight track" (article 90). This is stage 1's "a horse's work", power at a shaft. 406.7 W.
+[horse_gin]
+force_lb = 100.0
+speed_ft_s = 3.0
+hours_a_day = 8.0
+ft_lb_a_day = 8640000.0
+source = "rankine-1859"
+at = "article 88, table I, line 3"
+
+# No ox. Article 89 gives the ox the horse's load and a fraction of its speed and work, but the fraction cannot be
+# read in either scan. An ox also ends as beef, a joint product whose atoms a work row cannot give without breaking
+# the books, and by 1800 the horse drew most of England's ploughs.
+
+# ------------------------------------------------------------------------------------------ the horse's keep
+#
+# A year of a farm horse on the New York farms of Bulletin 560. src/draught.rs spreads the year's feed, care and
+# costs over the hours the horse worked, so a MJ of a horse's draught carries the idle days too, as the farmer's
+# books did.
+[keep]
+hours_worked_a_year = 1020.0
+hours_worked_source = "usda-bulletin-560"
+hours_worked_at = "Table 13, New York, average hours worked a year"
+care_h_a_year = 127.3
+care_source = "usda-bulletin-560"
+care_at = "Table 7, New York, man labor: feeding, care, cleaning stalls, hauling feed (the manure's hauling is the crops')"
+grain_lb_a_year = 2691.0
+grain_source = "usda-bulletin-560"
+grain_at = "Table 4, New York, grain (oats 42.6 bushels and corn 10.9 the most of it, Table 3); matter's grain good, wheat, stands for it"
+hay_short_tons_a_year = 3.28
+hay_source = "usda-bulletin-560"
+hay_at = "Table 3, New York, hay; the rest of the roughage (9,513 lb in all, Table 4) is straw and fodder, by-products of the grain whose land is the grain's, so left out"
+# 1.13 months on grass in New York (Table 3): left out, a twelfth of the year's feed or less; the land it took is
+# not counted, so the horse's land here is a little low
+pasture_months = 1.13
+# the year's costs other than feed and labour, dollars (Table 2, New York): kept as plant hours at the cost of an
+# hour of man labour. Interest ($9.43) is left out, since matter charges interest at r under p.era.plant, and so is
+# the manure's credit ($14.79), since the dung here is waste
+stabling = 12.98
+equipment = 5.85
+shoeing = 4.56
+depreciation = 11.56
+miscellaneous = 2.09
+costs_source = "usda-bulletin-560"
+costs_at = "Table 2, New York, gross costs"
+man_labour_dollars_an_hour = 0.164
+man_labour_source = "usda-bulletin-560"
+man_labour_at = "text under Table 7: man labour 16.5 cents an hour on the New York farms; Table 7 itself, 16.40 cents"
+
+# Where the horse's fodder sits: on farmland of its own, at stated yields, with the hours of growing its oats and
+# making its hay, and the draught its oats' field takes (the horse ploughs for its own oats, so each MJ it gives
+# others costs 1 / (1 - that share) of a MJ's keep). Its grain is oats grown as matter's wheat is by plough and
+# sickle; its hay is meadow's, mown and made, never ploughed.
+#
+# Feeding it through matter's own crop rows was tried first and set aside. With grain and hay from the crop rows,
+# 1850's solve with p.era.reach and p.era.drilling on took 150 rounds (270 from cold) where tests/depth.rs allows
+# 150: the potash for hay at 12 t a hectare came from drilled brine wells whose rents crept up slowly. With grain
+# from the crop rows and hay from meadow, the linear programme of tests/plant.rs (1900, test bills, the plant of an
+# ironworks wanted) met its limit of 40,000 pivots. The page says so; the loop is matter-mended's to try again.
+[oats]
+t_ha = 1.0
+h_ha = 120.0
+h_t = 30.0
+draught_mj_ha = 300.0
+status = "estimated"
+why = "no source opened gives a yield of oats or its hours; these are living.rs's wheat by plough and sickle at a tonne a hectare (its hours a hectare, its hours a tonne and its draught a hectare), the low end of its yields, about matter's own before 1800"
+
+[meadow]
+hay_t_ha = 2.5
+making_h_t = 30.0
+status = "estimated"
+why = "no source opened gives a meadow's yield or a ton of hay's making; 2.5 t a hectare is the middle of living.rs's hay yields (1 to 12), and 30 hours a tonne is living.rs's own hours a tonne for a crop cut by sickle"
+
+# ------------------------------------------------------------------------------------------ the drivers
+#
+# No driver is counted in a horse's draught. Each use that takes draught counts its own man: the crop's hours a
+# hectare hold the ploughman (living.rs), and carriage's hours a tonne-km the carter (carriage.rs: "a carter and a
+# horse draw a tonne on earth at 4 km/h"). Before this piece both the horse row (a driver's third of an hour for
+# each of the horse's) and the use counted him. The man's own draught is his pulling, not his steering, so it
+# keeps his hours.
+
+# ------------------------------------------------------------------------------------------ engines that move
+#
+# Steam aboard: heat at 200 C into work at each steam engine's efficiency in energy::ENGINES but the atmospheric
+# engine (no Newcomen engine ever moved itself), with carriage's keys for steam (steam_engine, high_pressure), so
+# the era's engine efficiency chooses among them as for the engines that stand. The train and the steamship take
+# it, and the traction engine turns it into draught.
+[[source]]
+id = "van-alen-1872"
+author = "J. H. Van Alen"
+title = "Steam Cultivation in England: a paper read before the Farmers' Club of the American Institute"
+year = "1872"
+place = "New York; public domain, scanned at the Internet Archive (steamcultivatio00alengoog). A visitor's report, warm to steam: its claims of cost against the horse are not used, only its prices, crews and days"
+url = "https://archive.org/details/steamcultivatio00alengoog"
+read = "2026-12-14"
+
+# The traction engine's own hours, a MJ of draught: a single-engine set of 13 nominal horse-power on the
+# roundabout system. Its crew, price and days are the source's; its power and life are estimated.
+[traction]
+nominal_hp = 13.0
+nominal_hp_source = "van-alen-1872"
+nominal_hp_at = "Cost of steam cultivating machinery: the 13 and 14 horse-power sets 'best adapted to our purposes'"
+# estimated, because: the nominal rating is taken as the power at the rope. Engines of the time gave more than
+# their nominal rating (the same report puts a nominal 20 horse-power at about 130 in a trial at overpressure),
+# so this is the cautious side, against steam
+power_status = "estimated"
+crew = 4.0
+crew_source = "van-alen-1872"
+crew_at = "to work the apparatus of the 13-horse-power double-cylinder portable engine on the roundabout system requires four men, beside porter boys (the boys not counted)"
+price_pounds = 1600.0
+price_source = "van-alen-1872"
+price_at = "the 13 horse-power set, £1,600, with all its implements: plough, cultivator, harrow, water-cart"
+days_a_year = 100.0
+hours_a_day = 12.0
+days_source = "van-alen-1872"
+days_at = "a set of tackle wants 20 to 30 acres daily for say 100 days in a year; the trials' rates are for a day of twelve hours"
+life_years = 15.0
+life_status = "estimated"
+life_why = "no source opened gives a set's life; fifteen years, a little over half a stationary engine's 25 in machines.rs, for an engine that travels the roads and the fields"
+# the pound in dollars at the gold par (113.0016 grains of fine gold to the pound, 23.22 to the dollar), so the
+# price can be read as hours at Bulletin 560's cost of man labour, as the horse's costs are; prices of 1872 and
+# 1911-14 are taken as equal (estimated, because no price index was opened)
+dollars_a_pound = 4.8665
+dollars_status = "estimated"
+
+[[mover]]
+key = "traction_engine"
+name = "the steam traction engine on road and field, and ploughing by steam with a cable"
+year = 1859
+source = "wikipedia-traction-engine"
+at = "the commercially successful traction engine developed from Aveling's experiment of 1859; Fowler and Smith's cable ploughing engines of 1855 to 1857 (wikipedia-steam-plough) ran on portable engines"
+
+# ------------------------------------------------------------------------------------------ rulers
+#
+# Rulers, never targets: what history says, set beside matter's measures by examples/draught.rs. No rate above
+# is read from these sources. (Muscle's share of energy in England and Wales is matter-rulers', in rulers.toml.)
+
+[[source]]
+id = "olmstead-rhode-2001"
+author = "Alan L. Olmstead and Paul W. Rhode"
+title = "Reshaping the Landscape: The Impact and Diffusion of the Tractor in American Agriculture, 1910-1960"
+year = "2001"
+place = "Journal of Economic History 61(3), pp. 663-698; the authors' open copy"
+url = "https://faculty.econ.ucdavis.edu/faculty/alolmstead/Recent_Publications/Reshaping_the_Landscape.pdf"
+read = "2026-12-14"
+
+[[ruler]]
+name = "the land fed to draught animals, the United States"
+source = "olmstead-rhode-2001"
+says = "farm draught animals ate the output of about 22 per cent of all cropland harvested over 1880 to 1920, those in towns and mines another 5 per cent; a mature farm horse needed about three acres (1.2 ha) of cropland for feed a year; 93 million acres in 1915, 65 million in 1930, 5 million in 1960; and about 80 million acres of pasture about 1910 (p. 664-665)"
+
+[[ruler]]
+name = "horses and tractors on American farms"
+source = "olmstead-rhode-2001"
+says = "horses and mules on farms peaked at 26.7 million head in 1918, work stock at 20.7 million in 1923; tractors rose to about one million by 1929 and above 4.5 million by 1960, when draught animals had fallen below 3 million (p. 669-671, Figure 1)"

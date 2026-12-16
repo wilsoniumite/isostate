@@ -581,6 +581,8 @@ pub enum Place {
 #[derive(Clone, Debug)]
 pub struct Listed {
     pub path: PathBuf,
+    /// Whether replacing this save sets a copy aside (the same rule as Saver).
+    pub has_orders: bool,
     pub place: Place,
     pub seed: u64,
     pub families: usize,
@@ -607,9 +609,23 @@ pub struct Listed {
     pub started: u64,
     /// its name: the one the player gave it, or its own (`save_name`)
     pub name: String,
+    /// the version that saved it, where its planet is one this version makes anew
+    /// (`Save::planet_anew`: a save of 0.4); None otherwise
+    pub anew: Option<String>,
+    /// the planet it is played again on, its number and the globe's knobs as the game reads
+    /// them (`Save::params`), where it stands on a piece of a globe: what the start page asks
+    /// of it to know whether going on first makes the planet (`unmade`)
+    pub planet: Option<(u64, isostate_core::globeland::GlobeParams)>,
 }
 
 impl Listed {
+    /// Whether going on with it makes its planet first, a minute or more: its region is not
+    /// kept beside the saves, nor carried by the release (`globeland::cached`). (A planet in
+    /// the page's hand is not the game's: the game is another program, and reads the disk.)
+    pub fn unmade(&self) -> bool {
+        self.planet.as_ref().is_some_and(|(seed, g)| !isostate_core::globeland::cached(*seed, g))
+    }
+
     /// The arguments that go on with it, as the start page runs them. A
     /// family game and a session are gone on with by name and kept where they
     /// are, as a plain start keeps them (`--load` keeps a family game in its
@@ -658,6 +674,7 @@ pub fn listed_in(folder: &Path) -> Vec<Listed> {
             let when = entry.metadata().ok().and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_secs());
             match read(&path) {
                 Ok(s) => out.push(Listed {
+                    has_orders: holds_orders(&s),
                     place,
                     seed: s.seed,
                     families: s.families,
@@ -672,6 +689,8 @@ pub fn listed_in(folder: &Path) -> Vec<Listed> {
                     when,
                     started: s.started,
                     name: save_name(names.iter().find(|(at, _)| *at == s.started).map(|(_, n)| n.as_str()), if place == Place::Sandbox { "" } else { &s.family }, s.seed),
+                    anew: s.planet_anew().then(|| s.version.clone()),
+                    planet: s.params().ok().filter(|p| s.refused().is_none() && p.land.enabled && p.land.globe.enabled).map(|p| (p.seed, p.land.globe)),
                     path,
                 }),
                 Err(e) => eprintln!("the start page passes over a saved game it cannot read: {e}"),
@@ -841,6 +860,8 @@ mod tests {
             ideas_by_sea: None,
             experimental: false,
             island: Default::default(),
+            lowland: None,
+            land_model: None,
             to: None,
             orders: vec![Given { year: 1750, month: 0, order: Order::MoveSeat { town: 1 } }],
             waiting: Vec::new(),

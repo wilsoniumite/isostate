@@ -241,6 +241,16 @@ must show, on a test island laid by a content overlay:
   could pay, and no rule of room is read;
 - the gate's islands on both starts with the switch on: no run fails and no money is lost.
 
+**What was built (15 December 2026).** The three rules for co-products are in the core behind `joint.enabled`, born
+off ([../rules/joint.md](../rules/joint.md)): a good made together has a floor of a millionth of its base (nought
+cannot be stepped from), the merchants take each output on its own stock and throw the rest away where it was made,
+on the land as on works, and the price step reads what was offered. A pit with two outputs is still refused. Off,
+and on with the game's content, the run is the game's to the byte. The trial world (`data/worlds/joint/`, the
+gasworks' coke and the pasture's mutton) met the route's bar, every year within a tenth, in 4 runs of 16 for coke
+and none for mutton; but its co-products missed the band in 1.8% and 3.0% of island-years, against 19.6% and 9.4%
+for the game's own pairs gas and coal, wool and grain, and its misses are the yearly review's teeth and the
+harvest. The full site's auction is still step 5's.
+
 **If it is left until after step 5.** Step 5 rewrites who invests, how much and where (its outline). If its
 plants are sized and sited on one good's price, by rules of room, the market for co-products and the rent
 auction each rewrite that decision a second time, which is what step 5's own outline warns against ("built

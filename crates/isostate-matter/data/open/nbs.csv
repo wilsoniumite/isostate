@@ -1,0 +1,441 @@
+# source: The NBS Tables of Chemical Thermodynamic Properties: Selected Values for Inorganic and C1 and C2 Organic Substances in SI Units (1982), with the erratum values; National Institute of Standards and Technology (NIST), open release mds2-2124, doi:10.18434/M32124, record https://data.nist.gov/od/id/mds2-2124
+# licence: NIST's open licence (https://www.nist.gov/open/license), as the release's record names it. Data from the National Institute of Standards and Technology, acknowledged here as the source. NOTICE: these data were changed: trimmed to the lines below and the columns below, commas replaced, nothing else. Provided by NIST as is
+# address: https://data.nist.gov/od/ds/mds2-2124/NBS_Tables_with_ErratumValues.csv
+# fetched: 2026-12-14
+# changed: kept only the lines matter's compounds and elements match (below), and of their columns the formula, state, name, state description, the enthalpy of formation and the entropy at 298.15 K and 0.1 MPa, with the line's number in the file; commas inside a name replaced by ';'; values as the file gives them (kJ/mol and J/(mol K)), a '-' where it has none
+# match: a compound of matter's to every line of the file with the same atoms (by composition, so the order of a formula's elements does not matter) and no solvent, in the state family of matter's phase: s to cr, cr2, cr3 and on; l to l, l2; g to g, g2. Among several, the one whose name or description holds a word matter's name gives in brackets; else the plain cr (or l or g), which the file gives as the form at 298.15 K; else the lowest number. pick=yes marks it, alt the others
+# match: an element to its reference state in the file: the line of the element alone (or its molecule, O2, Br2) with an enthalpy and a free energy of formation both nought, in state cr, l or g
+# match: 290 of 317 compounds and 92 of 92 elements found; fixed before the check was run
+kind,matter,formula,state,name,desc,dhf,s,pick,line
+compound,(NH4)2SO4,(NH4)2SO4,cr,,,-1180.85,220.1,yes,1212
+compound,Ag2O,Ag2O,cr,,,-31.05,121.3,yes,5050
+compound,Ag2S,Ag2S,cr,,α; orthorhombic,-32.59,144.01,yes,5105
+compound,Ag2S,Ag2S,cr2,,β,-29.41,150.6,alt,5106
+compound,Ag2SO4,Ag2SO4,cr,,,-715.88,200.4,yes,5113
+compound,AgCl,AgCl,cr,,,-127.068,96.2,yes,5073
+compound,Al2(SO4)3,Al2(SO4)3,cr,,,-3440.84,239.3,yes,3659
+compound,Al2O3,Al2O3,cr,,α. corundum,-1675.7,50.92,yes,3578
+compound,Al2O3,Al2O3,cr2,,δ,-1666.5,-,alt,3579
+compound,Al2O3,Al2O3,cr3,,ρ,-1657.,-,alt,3580
+compound,Al2O3,Al2O3,cr4,,κ,-1662.3,-,alt,3581
+compound,Al2O3,Al2O3,cr5,,γ,-1656.9,-,alt,3582
+compound,Al2Si2O5(OH)4,Al2Si2O7·2H2O,cr,kaolinite,,-4119.6,205.0,yes,3731
+compound,Al2Si2O5(OH)4,Al2Si2O7·2H2O,cr2,halloysite,,-4101.2,203.3,alt,3732
+compound,Al2Si2O5(OH)4,Al2Si2O7·2H2O,cr3,dickite,,-4118.3,197.1,alt,3733
+compound,Al4C3,Al4C3,cr,,,-208.8,88.95,yes,3718
+compound,AlCl3,AlCl3,cr,,,-704.2,110.67,yes,3608
+compound,AlF3,AlF3,cr,,,-1504.1,66.44,yes,3596
+compound,As2S3,As2S3,cr,,,-169.0,163.6,yes,1506
+compound,As4O6,As4O6,cr,,octahedral,-1313.94,214.2,yes,1478
+compound,As4O6,As4O6,cr2,,monoclinic,-1309.6,234.,alt,1479
+compound,B2O3,B2O3,cr,,,-1272.77,53.97,yes,3381
+compound,B4C,B4C,cr,,,-71.,27.11,yes,3496
+compound,BCl3,BCl3,l,,,-427.2,206.3,yes,3443
+compound,BaCO3,BaCO3,cr,witherite,,-1216.3,112.1,yes,10133
+compound,BaCl2,BaCl2,cr,,,-858.6,123.68,yes,9961
+compound,BaO,BaO,cr,,,-553.5,70.42,yes,9933
+compound,BaS,BaS,cr,,,-460.,78.2,yes,10052
+compound,BaSO4,BaSO4,cr,,,-1473.2,132.2,yes,10057
+compound,BaSO4,BaSO4,cr2,,precipitated,-1466.5,-,alt,10058
+compound,Be2C,Be2C,cr,,,-117.2,-,yes,8835
+compound,BeCl2,BeCl2,cr,,α,-490.4,82.68,yes,8777
+compound,BeCl2,BeCl2,cr2,,β,-495.8,75.81,alt,8778
+compound,BeF2,BeF2,cr,,α; quartz,-1026.8,53.35,yes,8762
+compound,BeF2,BeF2,cr2,,β; cristobalite,-1023.8,-,alt,8763
+compound,BeO,BeO,cr,,,-609.6,14.14,yes,8744
+compound,Bi2O3,Bi2O3,cr,,,-573.88,151.5,yes,1595
+compound,Bi2S3,Bi2S3,cr,,,-143.1,200.4,yes,1625
+compound,BiCl3,BiCl3,cr,,,-379.1,177.0,yes,1608
+compound,C2H2,C2H2,g,,,226.73,200.94,yes,2118
+compound,C2H4,C2H4,g,,,52.26,219.56,yes,2122
+compound,C2H6,C2H6,g,,,-84.68,229.60,yes,2128
+compound,CH4,CH4,g,,,-74.81,186.264,yes,1668
+compound,CO,CO,g,,,-110.525,197.674,yes,1647
+compound,CO2,CO2,g,,,-393.509,213.74,yes,1652
+compound,CS2,CS2,l,,,89.70,151.34,yes,1928
+compound,Ca(IO3)2,Ca(IO3)2,cr,,,-1002.5,230.,yes,9308
+compound,Ca(OH)2,Ca(OH)2,cr,,,-986.09,83.39,yes,9206
+compound,Ca3(PO4)2,Ca3(PO4)2,cr,,β; low temp. form,-4120.8,236.0,yes,9418
+compound,Ca3(PO4)2,Ca3(PO4)2,cr2,,α; high temp. form,-4109.9,240.91,alt,9419
+compound,CaAl2Si2O8,CaO·Al2O3·2SiO2,cr,,anorthite; triclinic,-4227.9,199.28,yes,9540
+compound,CaAl2Si2O8,CaO·Al2O3·2SiO2,cr2,,anorthite; hexagonal,-4209.5,214.6,alt,9541
+compound,CaC2,CaC2,cr,,,-59.8,69.96,yes,9451
+compound,CaCO3,CaCO3,cr,calcite,,-1206.92,92.9,yes,9452
+compound,CaCO3,CaCO3,cr2,aragonite,,-1207.13,88.7,alt,9453
+compound,CaCl2,CaCl2,cr,,,-795.8,104.6,yes,9215
+compound,CaF2,CaF2,cr,,,-1219.6,68.87,yes,9211
+compound,CaMg(CO3)2,CaCO3·MgCO3,cr,dolomite,,-2326.3,155.18,yes,9615
+compound,CaMoO4,CaMoO4,cr,,,-1541.4,122.6,yes,9597
+compound,CaO,CaO,cr,,,-635.09,39.75,yes,9197
+compound,CaS,CaS,cr,,,-482.4,56.5,yes,9314
+compound,CaSO4,CaSO4,cr,,insoluble; anhydrite,-1434.11,106.7,yes,9318
+compound,CaSO4,CaSO4,cr2,,soluble; α,-1425.24,108.4,alt,9319
+compound,CaSO4,CaSO4,cr3,,soluble; β,-1420.80,108.4,alt,9320
+compound,CaSO4.2H2O,CaSO4·2H2O,cr,,selenite,-2022.63,194.1,yes,9333
+compound,CaSiO3,CaO·SiO2,cr,wollastonite,,-1634.94,81.92,yes,9491
+compound,CaSiO3,CaO·SiO2,cr2,pseudowollastonite,,-1628.4,87.36,alt,9492
+compound,CaTiO3,CaO·TiO2,cr,perovskite,,-1660.6,93.64,yes,9607
+compound,CaWO4,CaWO4,cr,,,-1645.15,126.40,yes,9601
+compound,CdCO3,CdCO3,cr,,,-750.6,92.5,yes,4515
+compound,CdCl2,CdCl2,cr,,,-391.50,115.27,yes,4326
+compound,CdO,CdO,cr,,,-258.2,54.8,yes,4314
+compound,CdS,CdS,cr,,,-161.9,64.9,yes,4401
+compound,CdSO4,CdSO4,cr,,,-933.28,123.039,yes,4402
+compound,Ce2O3,Ce2O3,cr,,,-1796.2,150.6,yes,8069
+compound,CeCl3,CeCl3,cr,,,-1053.5,151.,yes,8076
+compound,CeF3,CeF3,cr,,,-,115.1,yes,8073
+compound,CeO2,CeO2,cr,,,-1088.7,62.30,yes,8068
+compound,Co3O4,Co3O4,cr,,,-891.,102.5,yes,5481
+compound,CoCl2,CoCl2,cr,,,-312.5,109.16,yes,5492
+compound,CoO,CoO,cr,,,-237.94,52.97,yes,5480
+compound,CoS,CoS,cr,,,-82.8,-,yes,5537
+compound,CoSO4,CoSO4,cr,,,-888.3,118.0,yes,5539
+compound,Cr2O3,Cr2O3,cr,,,-1139.7,81.2,yes,6517
+compound,Cr3C2,Cr3C2,cr,,,-80.8,85.44,yes,6625
+compound,CrCl3,CrCl3,cr,,,-556.5,123.0,yes,6553
+compound,Cs2O,Cs2O,cr,,,-345.77,146.86,yes,13940
+compound,CsCl,CsCl,cr,,,-443.04,101.17,yes,13974
+compound,Cu2CO3(OH)2,CuCO3·Cu(OH)2,cr,malachite,,-1051.4,186.2,yes,4986
+compound,Cu2O,Cu2O,cr,,,-168.6,93.14,yes,4777
+compound,Cu2S,Cu2S,cr,,α,-79.5,120.9,yes,4838
+compound,CuCl,CuCl,cr,,,-137.2,86.2,yes,4786
+compound,CuCl2,CuCl2,cr,,,-220.1,108.07,yes,4789
+compound,CuO,CuO,cr,,,-157.3,42.63,yes,4775
+compound,CuS,CuS,cr,,,-53.1,66.5,yes,4837
+compound,CuSO4,CuSO4,cr,,,-771.36,109.,yes,4840
+compound,Dy2O3,Dy2O3,cr,,,-1863.1,149.8,yes,7582
+compound,DyCl3,DyCl3,cr,,β,-1000.,-,yes,7585
+compound,DyCl3,DyCl3,cr2,,γ,-987.,-,alt,7586
+compound,Er2O3,Er2O3,cr,,,-1897.9,155.6,yes,7452
+compound,ErCl3,ErCl3,cr,,,-998.7,-,yes,7461
+compound,ErF3,ErF3,cr,,,-1711.,-,yes,7459
+compound,Eu2O3,Eu2O3,cr,,cubic,-1662.7,-,yes,7778
+compound,Eu2O3,Eu2O3,cr2,,monoclinic,-1651.4,146.,alt,7779
+compound,EuCl3,EuCl3,cr,,,-936.0,-,yes,7789
+compound,Fe(OH)3,Fe(OH)3,cr,,precipitated,-823.0,106.7,yes,5818
+compound,Fe2O3,Fe2O3,cr,hematite,,-824.2,87.40,yes,5809
+compound,Fe2SiO4,Fe2SiO4,cr,,fayalite,-1479.9,145.2,yes,6018
+compound,Fe3C,Fe3C,cr,,α; cementite,25.1,104.6,yes,5976
+compound,Fe3O4,Fe3O4,cr,magnetite,,-1118.4,146.4,yes,5810
+compound,FeCO3,FeCO3,cr,,siderite,-740.57,92.9,yes,5977
+compound,FeCl2,FeCl2,cr,,,-341.79,117.95,yes,5832
+compound,FeCl3,FeCl3,cr,,,-399.49,142.3,yes,5846
+compound,FeCr2O4,FeCr2O4,cr,,,-1444.7,146.0,yes,6642
+compound,FeO(OH),FeO(OH),cr,geothite,,-559.0,-,yes,5813
+compound,FeO,FeO,cr,,,-272.0,-,yes,5807
+compound,FeS,Fe1.000S,cr,,iron-rich pyrrhotite; α,-100.0,60.29,yes,5911
+compound,FeS2,FeS2,cr,,pyrite,-178.2,52.93,yes,5912
+compound,FeS2,FeS2,cr2,,markasite,-154.8,-,alt,5913
+compound,FeSO4,FeSO4,cr,,,-928.4,107.5,yes,5915
+compound,FeWO4,FeWO4,cr,,,-1155.,131.8,yes,6772
+compound,Ga2O3,Ga2O3,cr,,β; rhombic,-1089.1,84.98,yes,3758
+compound,GaCl3,GaCl3,cr,,,-524.7,142.,yes,3772
+compound,Gd2O3,Gd2O3,cr,,monoclinic,-1819.6,-,yes,7705
+compound,Gd2O3,Gd2O3,cr2,,cubic,-,150.6,alt,7706
+compound,GdCl3,GdCl3,cr,,,-1008.,-,yes,7713
+compound,GeCl4,GeCl4,l,,,-531.8,245.6,yes,3059
+compound,GeO2,GeO2,cr,,hexagonal,-551.0,55.27,yes,3040
+compound,H2O(l),H2O,l,,,-285.830,69.91,yes,41
+compound,H2O,H2O,g,,,-241.818,188.825,yes,42
+compound,H2S,H2S,g,,,-20.63,205.79,yes,586
+compound,H2SO4,H2SO4,l,,,-813.989,156.904,yes,620
+compound,H3BO3,H3BO3,cr,,,-1094.33,88.83,yes,3408
+compound,H3PO4,H3PO4,cr,,,-1279.0,110.50,yes,1306
+compound,HCN,HCN,g,,,135.1,201.78,yes,1955
+compound,HCl,HCl,g,,,-92.307,186.908,yes,194
+compound,HF,HF,g,,,-271.1,173.779,yes,128
+compound,HNO3,HNO3,l,,,-174.10,155.60,yes,892
+compound,HfC,HfC,cr,,,-251.5,-,yes,7137
+compound,HfCl4,HfCl4,cr,,,-990.35,190.8,yes,7132
+compound,HfO2,HfO2,cr,,,-1144.7,59.33,yes,7127
+compound,HfO2,HfO2,cr2,,hydrous precipitate,-1125.5,-,alt,7128
+compound,HgO,HgO,cr,,red; orthorhombic,-90.83,70.29,yes,4581
+compound,HgO,HgO,cr2,,yellow,-90.46,71.1,alt,4582
+compound,HgO,HgO,cr3,,hexagonal,-89.5,73.6,alt,4583
+compound,HgS,HgS,cr,,red,-58.2,82.4,yes,4633
+compound,HgS,HgS,cr2,,black,-53.6,88.3,alt,4634
+compound,Ho2O3,Ho2O3,cr,,,-1880.7,158.2,yes,7505
+compound,HoCl3,HoCl3,cr,,,-1005.4,-,yes,7512
+compound,HoF3,HoF3,cr,,,-1707.,-,yes,7510
+compound,In2(SO4)3,In2(SO4)3,cr,,,-2787.,272.,yes,3870
+compound,In2O3,In2O3,cr,,,-925.79,104.2,yes,3842
+compound,InCl3,InCl3,cr,,,-537.2,-,yes,3851
+compound,IrO2,IrO2,cr,,,-274.1,-,yes,6247
+compound,K2CO3,K2CO3,cr,,G-H-S constraint has been relaxed; see Introduction.,-1151.02,155.52,yes,12674
+compound,K2O,K2O,cr,,,-361.5,-,yes,12100
+compound,K2SO4,K2SO4,cr,,G-H-S constraint has been relaxed; see Introduction.,-1437.79,175.56,yes,12461
+compound,KAlSi3O8,KAlSi3O8,cr,sanidine,,-3959.7,232.88,yes,12906
+compound,KAlSi3O8,KAlSi3O8,cr2,microcline,,-3968.1,214.22,alt,12907
+compound,KBr,KBr,cr,,,-393.798,95.90,yes,12270
+compound,KCN,KCN,cr,,,-113.0,128.49,yes,12784
+compound,KCl,KCl,cr,,,-436.747,82.59,yes,12202
+compound,KF,KF,cr,,,-567.27,66.57,yes,12151
+compound,KNO3,KNO3,cr,,,-494.63,133.05,yes,12592
+compound,KOH,KOH,cr,,,-424.764,78.9,yes,12109
+compound,La2O3,La2O3,cr,,,-1793.7,127.32,yes,8171
+compound,LaCl3,LaCl3,cr,,,-1071.1,-,yes,8179
+compound,Li2CO3,Li2CO3,cr,,G-H-S constraint has been relaxed; see Introduction.,-1215.9,90.37,yes,10574
+compound,Li2O,Li2O,cr,,,-597.94,37.57,yes,10272
+compound,Li2SO4,Li2SO4,cr,,,-1436.49,115.1,yes,10469
+compound,LiAlSi2O6,LiAlSi2O6,cr,,α; spodumene,-3054.7,129.29,yes,10632
+compound,LiAlSi2O6,LiAlSi2O6,cr2,,β; spodumene,-3026.7,154.39,alt,10633
+compound,LiCl,LiCl,cr,,,-408.61,59.33,yes,10316
+compound,LiF,LiF,cr,,,-615.97,35.65,yes,10304
+compound,LiOH,LiOH,cr,,,-484.93,42.80,yes,10281
+compound,Lu2O3,Lu2O3,cr,,,-1878.2,109.96,yes,7288
+compound,LuCl3,LuCl3,cr,,,-945.6,-,yes,7291
+compound,Mg(OH)2,Mg(OH)2,cr,,,-924.54,63.18,yes,8871
+compound,Mg2SiO4,Mg2SiO4,cr,forsterite,,-2174.0,95.14,yes,9108
+compound,MgCO3,MgCO3,cr,magnesite,,-1095.8,65.7,yes,9085
+compound,MgCl2,MgCl2,cr,,,-641.32,89.62,yes,8880
+compound,MgF2,MgF2,cr,,,-1123.4,57.24,yes,8877
+compound,MgO,MgO,cr,macrocrystal (periclase),,-601.70,26.94,yes,8866
+compound,MgO,MgO,cr2,microcrystal,,-597.98,27.91,alt,8867
+compound,MgSO4,MgSO4,cr,,,-1284.9,91.6,yes,8990
+compound,Mn3C,Mn3C,cr,,,4.6,98.7,yes,6405
+compound,Mn3O4,Mn3O4,cr,,,-1387.8,155.6,yes,6299
+compound,MnCO3,MnCO3,cr,,natural,-894.1,85.8,yes,6407
+compound,MnCO3,MnCO3,cr2,,precipitated,-883.2,-,alt,6408
+compound,MnCl2,MnCl2,cr,,,-481.29,118.24,yes,6313
+compound,MnO,MnO,cr,,,-385.22,59.71,yes,6292
+compound,MnO2,MnO2,cr,,,-520.03,53.05,yes,6294
+compound,MnS,MnS,cr,,green,-214.2,78.2,yes,6339
+compound,MnSO4,MnSO4,cr,,,-1065.25,112.1,yes,6341
+compound,MnWO4,MnWO4,cr,,,-1305.0,-,yes,6775
+compound,Mo2C,Mo2C,cr,,,-45.6,-,yes,6695
+compound,MoO2,MoO2,cr,,,-588.94,46.28,yes,6656
+compound,MoO3,MoO3,cr,,,-745.09,77.74,yes,6658
+compound,MoS2,MoS2,cr,,,-235.1,62.59,yes,6691
+compound,NH3,NH3,g,,,-46.11,192.45,yes,860
+compound,NH4Cl,NH4Cl,cr,,,-314.43,94.6,yes,1039
+compound,NH4NO3,NH4NO3,cr,ammonium nitrate,,-365.56,151.08,yes,963
+compound,NO,NO,g,,,90.25,210.761,yes,840
+compound,NO2,NO2,g,,,33.18,240.06,yes,842
+compound,Na2B4O7,Na2B4O7,cr,,,-3291.1,189.54,yes,11683
+compound,Na2CO3,Na2CO3,cr,,G-H-S constraint has been relaxed; see Introduction.,-1130.68,134.98,yes,11429
+compound,Na2CrO4,Na2CrO4,cr,,,-1342.2,176.61,yes,11911
+compound,Na2MoO4,Na2MoO4,cr,,,-1468.12,159.70,yes,11931
+compound,Na2O,Na2O,cr,,,-414.22,75.06,yes,10740
+compound,Na2S,Na2S,cr,,,-364.8,83.7,yes,11062
+compound,Na2SO4,Na2SO4,cr,,c; V; orthorhombic G-H-S constraint has been relaxed; see Introduction.,-1387.08,149.58,yes,11097
+compound,Na2SO4,Na2SO4,cr2,,c; III; metastable,-,154.934,alt,11098
+compound,Na2SiO3,Na2SiO3,cr,,,-1554.90,113.85,yes,11639
+compound,Na2WO4,Na2WO4,cr,,,-1548.9,161.5,yes,11945
+compound,Na3AlF6,Na3AlF6,cr,,,-3301.2,238.5,yes,11713
+compound,Na3PO4,Na3PO4,cr,,,-1917.40,173.80,yes,11328
+compound,NaAlO2,NaAlO2,cr,,,-1135.12,70.71,yes,11708
+compound,NaAlSi3O8,NaAlSi3O8,cr,low albite,,-3935.1,207.40,yes,11731
+compound,NaAlSi3O8,NaAlSi3O8,cr2,analbite,,-3925.8,226.40,alt,11732
+compound,NaBr,NaBr,cr,,,-361.062,86.82,yes,10920
+compound,NaCN,NaCN,cr,,cr I; cubic,-87.49,115.60,yes,11574
+compound,NaCN,NaCN,cr2,,cr II; orthorhombic,-90.75,-,alt,11575
+compound,NaCl,NaCl,cr,,,-411.153,72.13,yes,10820
+compound,NaF,NaF,cr,,,-573.647,51.46,yes,10791
+compound,NaHCO3,NaHCO3,cr,,G-H-S constraint has been relaxed; see Introduction.,-950.81,101.7,yes,11468
+compound,NaI,NaI,cr,,G-H-S constraint has been relaxed; see Introduction.,-287.78,98.53,yes,10987
+compound,NaNO3,NaNO3,cr,,,-467.85,116.52,yes,11272
+compound,NaOH,NaOH,cr,,,-425.609,64.455,yes,10747
+compound,NaVO3,NaVO3,cr,,,-1145.79,113.68,yes,11964
+compound,NbC,NbC,cr,,,-138.9,35.40,yes,6905
+compound,NbCl5,NbCl5,cr,,,-797.5,210.5,yes,6893
+compound,Nd2O3,Nd2O3,cr,,hexagonal,-1807.9,158.6,yes,7900
+compound,NdCl3,NdCl3,cr,,,-1041.0,-,yes,7908
+compound,NdF3,NdF3,cr,,,-1657.,-,yes,7904
+compound,Ni(CO)4,Ni(CO)4,l,,,-633.0,313.4,yes,5430
+compound,Ni3S2,Ni3S2,cr,,,-202.9,133.9,yes,5345
+compound,NiCl2,NiCl2,cr,,,-305.332,97.65,yes,5306
+compound,NiO,NiO,cr,,,-239.7,37.99,yes,5295
+compound,NiS,NiS,cr,,,-82.0,52.97,yes,5343
+compound,NiS,NiS,cr2,,precipitated,-77.4,-,alt,5344
+compound,NiSO4,NiSO4,cr,,,-872.91,92.,yes,5348
+compound,OsO4,OsO4,cr,,yellow,-394.1,143.9,yes,6267
+compound,OsO4,OsO4,cr2,,white,-385.8,167.8,alt,6268
+compound,P4O10,P4O10,cr,,hexagonal,-2984.0,228.86,yes,1283
+compound,PbCO3,PbCO3,cr,,,-699.1,131.0,yes,3336
+compound,PbCl2,PbCl2,cr,,,-359.41,136.0,yes,3241
+compound,PbO,PbO,cr,,yellow,-217.32,68.70,yes,3220
+compound,PbO,PbO,cr2,,red,-218.99,66.5,alt,3221
+compound,PbO2,PbO2,cr,,,-277.4,68.6,yes,3223
+compound,PbS,PbS,cr,,,-100.4,91.2,yes,3275
+compound,PbSO4,PbSO4,cr,,,-919.94,148.57,yes,3277
+compound,PdO,PdO,cr,,,-85.4,-,yes,6051
+compound,Pr2O3,Pr2O3,cr,,hexagonal,-1809.6,-,yes,7978
+compound,Pr2O3,Pr2O3,cr2,,cubic,-1809.6,-,alt,7979
+compound,PrCl3,PrCl3,cr,,,-1056.9,-,yes,7991
+compound,RaO,RaO,cr,,,-523.,-,yes,10249
+compound,Rb2O,Rb2O,cr,,,-339.,-,yes,13443
+compound,RbCl,RbCl,cr,,,-435.35,95.90,yes,13483
+compound,Re2O7,Re2O7,cr,,,-1240.1,207.1,yes,6460
+compound,Rh2O3,Rh2O3,cr,,,-343.,-,yes,6105
+compound,RuO2,RuO2,cr,,,-305.0,-,yes,6118
+compound,SO2,SO2,g,,,-296.830,248.22,yes,548
+compound,SO3,SO3,g,,,-395.72,256.76,yes,572
+compound,Sb2S3,Sb2S3,cr,,black,-174.9,182.0,yes,1569
+compound,SbCl3,SbCl3,cr,,,-382.17,184.1,yes,1556
+compound,Sc2O3,Sc2O3,cr,,,-1908.82,77.0,yes,7163
+compound,ScCl3,ScCl3,cr,,,-925.1,-,yes,7176
+compound,ScF3,ScF3,cr,,,-1629.2,92.,yes,7170
+compound,SeO2,SeO2,cr,,,-225.35,-,yes,756
+compound,SiC,SiC,cr,,β; cubic,-65.3,16.61,yes,2995
+compound,SiC,SiC,cr2,,α; hexagonal,-62.8,16.48,alt,2996
+compound,SiCl4,SiCl4,l,,,-687.0,239.7,yes,2961
+compound,SiO2,SiO2,cr,,α quartz,-910.94,41.84,yes,2924
+compound,SiO2,SiO2,cr2,,α cristobalite,-909.48,42.68,alt,2925
+compound,SiO2,SiO2,cr3,,α tridymite,-909.06,43.5,alt,2926
+compound,Sm2O3,Sm2O3,cr,,monoclinic,-1823.0,151.0,yes,7829
+compound,Sm2O3,Sm2O3,cr2,,cubic,-,-,alt,7830
+compound,SmCl3,SmCl3,cr,,,-1025.9,-,yes,7837
+compound,SmF3,SmF3,cr,,,-1778.,-,yes,7832
+compound,SnCl4,SnCl4,l,,,-511.3,258.6,yes,3129
+compound,SnO,SnO,cr,,,-285.8,56.5,yes,3109
+compound,SnO2,SnO2,cr,,,-580.7,52.3,yes,3111
+compound,SnS,SnS,cr,,,-100.,77.0,yes,3161
+compound,SrCO3,SrCO3,cr,strontianite,,-1220.1,97.1,yes,9829
+compound,SrCl2,SrCl2,cr,,α,-828.9,114.85,yes,9656
+compound,SrO,SrO,cr,,,-592.0,54.4,yes,9636
+compound,SrSO4,SrSO4,cr,,,-1453.1,117.,yes,9757
+compound,SrSO4,SrSO4,cr2,,precipitated,-1449.8,-,alt,9758
+compound,Ta2O5,Ta2O5,cr,,β,-2046.0,143.1,yes,6925
+compound,TaC,TaC,cr,,,-146.4,42.30,yes,6945
+compound,TaCl5,TaCl5,cr,,,-859.0,-,yes,6936
+compound,TaF5,TaF5,cr,,,-1903.59,-,yes,6928
+compound,Tb2O3,Tb2O3,cr,,,-1865.2,-,yes,7643
+compound,TbCl3,TbCl3,cr,,,-997.0,-,yes,7646
+compound,TeO2,TeO2,cr,,,-322.6,79.5,yes,800
+compound,ThCl4,ThCl4,cr,,,-1186.6,190.4,yes,8619
+compound,ThF4,ThF4,cr,,,-2091.6,142.05,yes,8608
+compound,ThO2,ThO2,cr,,,-1226.4,65.23,yes,8593
+compound,TiC,TiC,cr,,,-184.5,24.23,yes,7025
+compound,TiCl4,TiCl4,l,,,-804.2,252.34,yes,6982
+compound,TiO2,TiO2,cr,anatase,,-939.7,49.92,yes,6966
+compound,TiO2,TiO2,cr2,brookite,,-941.8,-,alt,6967
+compound,TiO2,TiO2,cr3,rutile,,-944.7,50.33,alt,6968
+compound,TiO2,TiO2,cr4,hydrated ppt.,,-919.6,-,alt,6969
+compound,Tl2O,Tl2O,cr,,,-178.7,126.,yes,3915
+compound,Tm2O3,Tm2O3,cr,,,-1888.7,139.7,yes,7406
+compound,TmCl3,TmCl3,cr,,,-986.6,-,yes,7407
+compound,U3O8,U3O8,cr,,α; orthorhombic,-3574.8,282.59,yes,8308
+compound,UC,UC,cr,,,-98.3,59.20,yes,8518
+compound,UCl4,UCl4,cr,,,-1019.2,197.1,yes,8341
+compound,UF4,UF4,cr,,monoclinic,-1914.2,151.67,yes,8316
+compound,UF6,UF6,cr,,,-2197.0,227.6,yes,8324
+compound,UO2,UO2,cr,,,-1084.9,77.03,yes,8287
+compound,UO2SO4,UO2SO4,cr,,β,-1845.1,154.8,yes,8417
+compound,UO3,UO3,cr,,γ; orthorhombic,-1223.8,96.11,yes,8293
+compound,UO3,UO3,cr2,,ε; triclinic; red,-1217.5,-,alt,8294
+compound,UO3,UO3,cr3,,α; orthorhombic; prev. described as hexagonal,-1217.5,99.41,alt,8295
+compound,UO3,UO3,cr4,,β; orthorhombic; orange-red,-1220.26,96.32,alt,8296
+compound,UO3,UO3,cr5,,δ; cubic; dark red,-1219.6,-,alt,8297
+compound,V2O3,V2O3,cr,,,-1218.8,98.3,yes,6797
+compound,V2O5,V2O5,cr,,,-1550.6,131.0,yes,6799
+compound,VCl4,VCl4,l,,,-569.4,255.,yes,6821
+compound,WC,WC,cr,,,-40.54,-,yes,6753
+compound,WO3,WO3,cr,,,-842.87,75.90,yes,6721
+compound,Y2O3,Y2O3,cr,,,-1905.31,99.08,yes,7214
+compound,YCl3,YCl3,cr,,,-1000.0,-,yes,7231
+compound,YF3,YF3,cr,,,-1718.8,100.,yes,7225
+compound,Yb2O3,Yb2O3,cr,,,-1814.6,133.1,yes,7325
+compound,YbCl3,YbCl3,cr,,,-959.8,-,yes,7331
+compound,ZnCO3,ZnCO3,cr,,,-812.78,82.4,yes,4245
+compound,ZnCl2,ZnCl2,cr,,,-415.05,111.46,yes,4043
+compound,ZnO,ZnO,cr,,,-348.28,43.64,yes,4024
+compound,ZnS,ZnS,cr,wurtzite,,-192.63,-,yes,4113
+compound,ZnS,ZnS,cr2,sphalerite,,-205.98,57.7,alt,4114
+compound,ZnSO4,ZnSO4,cr,,,-982.8,110.5,yes,4115
+compound,ZrC,ZrC,cr,,,-202.9,33.30,yes,7106
+compound,ZrCl4,ZrCl4,cr,,,-980.52,181.6,yes,7072
+compound,ZrO2,ZrO2,cr,,α; monoclinic,-1100.56,50.38,yes,7053
+compound,ZrO2,ZrO2,cr2,,hydrated precipitate,-1089.5,-,alt,7054
+compound,ZrSiO4,ZrSiO4,cr,,,-2033.4,84.1,yes,7116
+element,Ac,Ac,cr,,,0,56.5,yes,8732
+element,Ag,Ag,cr,,,0,42.55,yes,5041
+element,Al,Al,cr,,,0,28.33,yes,3558
+element,Ar,Ar,g,,,0,154.843,yes,80
+element,As,As,cr,,α; gray; metallic,0,35.1,yes,1458
+element,At,At,cr,,,0,-,yes,504
+element,Au,Au,cr,,,0,47.40,yes,5223
+element,B,B,cr,,,0,5.86,yes,3369
+element,Ba,Ba,cr,,,0,62.8,yes,9927
+element,Be,Be,cr,,,0,9.50,yes,8737
+element,Bi,Bi,cr,,,0,56.74,yes,1584
+element,Br,Br2,l,,,0,152.231,yes,310
+element,C,C,cr,graphite; Acheson spectroscopic,,0,5.740,yes,1639
+element,Ca,Ca,cr,,α,0,41.42,yes,9186
+element,Cd,Cd,cr,,γ,0,51.76,yes,4307
+element,Ce,Ce,cr,,,0,72.0,yes,8057
+element,Cl,Cl2,g,,,0,223.066,yes,175
+element,Co,Co,cr,,α; hexagonal,0,30.04,yes,5471
+element,Cr,Cr,cr,,,0,23.77,yes,6489
+element,Cs,Cs,cr,,,0,85.23,yes,13931
+element,Cu,Cu,cr,,,0,33.150,yes,4765
+element,Dy,Dy,cr,,,0,74.77,yes,7574
+element,Er,Er,cr,,,0,73.18,yes,7444
+element,Eu,Eu,cr,,,0,77.78,yes,7767
+element,F,F2,g,,,0,202.78,yes,120
+element,Fe,Fe,cr,,,0,27.28,yes,5799
+element,Fr,Fr,cr,,,0,95.4,yes,14516
+element,Ga,Ga,cr,,,0,40.88,yes,3744
+element,Gd,Gd,cr,,,0,68.07,yes,7697
+element,Ge,Ge,cr,,,0,31.09,yes,3027
+element,H,H2,g,,,0,130.684,yes,27
+element,He,He,g,,,0,126.150,yes,66
+element,Hf,Hf,cr,,,0,43.56,yes,7120
+element,Hg,Hg,l,,,0,76.02,yes,4571
+element,Ho,Ho,cr,,,0,75.3,yes,7496
+element,I,I2,cr,,,0,116.135,yes,397
+element,In,In,cr,,,0,57.82,yes,3831
+element,Ir,Ir,cr,,,0,35.48,yes,6244
+element,K,K,cr,,,0,64.18,yes,12088
+element,Kr,Kr,g,,,0,164.082,yes,91
+element,La,La,cr,,,0,56.9,yes,8159
+element,Li,Li,cr,,,0,29.12,yes,10260
+element,Lu,Lu,cr,,,0,50.96,yes,7280
+element,Mg,Mg,cr,,,0,32.68,yes,8851
+element,Mn,Mn,cr,,α,0,32.01,yes,6284
+element,Mo,Mo,cr,,,0,28.66,yes,6645
+element,N,N2,g,,,0,191.61,yes,835
+element,Na,Na,cr,,,0,51.21,yes,10706
+element,Nb,Nb,cr,,,0,36.40,yes,6867
+element,Nd,Nd,cr,,,0,71.5,yes,7892
+element,Ne,Ne,g,,,0,146.328,yes,71
+element,Ni,Ni,cr,,,0,29.87,yes,5288
+element,O,O2,g,,,0,205.138,yes,15
+element,Os,Os,cr,,,0,32.6,yes,6261
+element,P,P,cr,,white,0,41.09,yes,1259
+element,Pa,Pa,cr,,,0,51.9,yes,8557
+element,Pb,Pb,cr,,,0,64.81,yes,3211
+element,Pd,Pd,cr,,,0,37.57,yes,6045
+element,Pm,Pm,cr,,,0,-,yes,7888
+element,Po,Po,cr,,,0,-,yes,818
+element,Pr,Pr,cr,,,0,73.2,yes,7967
+element,Pt,Pt,cr,,,0,41.63,yes,6141
+element,Ra,Ra,cr,,,0,71.,yes,10244
+element,Rb,Rb,cr,,,0,76.78,yes,13435
+element,Re,Re,cr,,,0,36.86,yes,6451
+element,Rh,Rh,cr,,,0,31.51,yes,6096
+element,Rn,Rn,g,,,0,176.21,yes,105
+element,Ru,Ru,cr,,,0,28.53,yes,6113
+element,S,S,cr,,rhombic,0,31.80,yes,507
+element,Sb,Sb,cr,,III,0,45.69,yes,1522
+element,Sc,Sc,cr,,,0,34.64,yes,7142
+element,Se,Se,cr,,hexagonal; black,0,42.442,yes,743
+element,Si,Si,cr,,,0,18.83,yes,2907
+element,Sm,Sm,cr,,,0,69.58,yes,7820
+element,Sn,Sn,cr,,I; white,0,51.55,yes,3099
+element,Sr,Sr,cr,,α,0,52.3,yes,9625
+element,Ta,Ta,cr,,,0,41.51,yes,6919
+element,Tb,Tb,cr,,,0,73.22,yes,7634
+element,Tc,Tc,cr,,,0,-,yes,6443
+element,Te,Te,cr,,,0,49.71,yes,788
+element,Th,Th,cr,,,0,53.39,yes,8583
+element,Ti,Ti,cr,,,0,30.63,yes,6952
+element,Tl,Tl,cr,,,0,64.18,yes,3907
+element,Tm,Tm,cr,,,0,74.01,yes,7398
+element,U,U,cr,,,0,50.21,yes,8279
+element,V,V,cr,,,0,28.91,yes,6778
+element,W,W,cr,,,0,32.64,yes,6714
+element,Xe,Xe,g,,,0,169.683,yes,98
+element,Y,Y,cr,,,0,44.43,yes,7201
+element,Yb,Yb,cr,,,0,59.87,yes,7318
+element,Zn,Zn,cr,,,0,41.63,yes,4017
+element,Zr,Zr,cr,,,0,38.99,yes,7044

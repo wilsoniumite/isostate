@@ -40,6 +40,45 @@ pub const KEYS: &[(&str, &str, i32)] = &[
     ("haber", "ammonia from nitrogen and hydrogen (Haber and Bosch)", 1913),
     ("kroll", "reactive metals reduced under argon (the Kroll process)", 1940),
     ("solvent_extraction", "like metals separated between two liquids in many stages", 1950),
+    ("spring_pole", "a well drilled by a bit on a spring pole, kicked down by a man's leg", 1806),
+    ("cable_tool", "a well drilled by heavy tools dropped on a rope, lifted by an engine", 1859),
+    ("rotary", "a well drilled by a turning bit, its cuttings washed up by mud", 1901),
+    // matter-1860-mend's (docs/designs/matter-fuels-1860.md): oil and gas used by their dated ways.
+    // A liquid fuel is burnt in a furnace or under a boiler as a spray from an atomising burner (rules::furnace_rows). The year is
+    // the first such burner in regular, lasting service: Lenz's slit-sprinkler "was first used in 1870" on the Caspian and lower
+    // Volga steamers (Hodgetts, Liquid Fuel for Mechanical and Industrial Purposes, 1890, ch. IV), and Spakovski's first sprinkler
+    // worked in 1870 on the steamship Ivan (ch. VI). Earlier ones were trials, patents or soon abandoned: Adams's locomotives in
+    // America 1863 (ch. V), Aydon's at South Lambeth 1866 (ch. VI), Kamenski's at Baku 1869 (ch. II)
+    ("oil_burner", "a liquid fuel sprayed into a furnace by an atomising burner", 1870),
+    // A gas well's gas carried to its users under pressure and let down through regulators: George Westinghouse, US patent 301,191,
+    // "System for conveying and utilizing gas under pressure", 1 July 1884 (gas at high pressure leaks unseen and is explosive mixed
+    // with air); the Haymaker well near Pittsburgh, 1878, burnt for a year and a half "with no way to cap the well and no pipeline"
+    // (AOGHS, Pennsylvania natural gas), and gas was piped into Pittsburgh about 1884; the EIA's US series (Schurr and Netschert)
+    // has no natural gas before 1885. Gas was burnt for heat at its own well before: a salt-block in the Kanawha Valley in 1842 and
+    // Rogers and Burchfield's rolling mill at Leechburg in 1874 (Popular Science Monthly 38, 1890-91, p. 598). Those are a works on
+    // its own well; a well row of matter stands for a region's gas drawn for any user, so it waits for the main
+    ("gas_main", "natural gas carried from its wells under pressure and let down to its users through regulators", 1884),
+    // matter-draught's: an engine that moves on road and field (data/draught.toml)
+    ("traction_engine", "the steam traction engine on road and field, and ploughing by steam with a cable", 1859),
+    // matter-warmth's: the hearths of a home, each from the year data/warmth.toml reads for it in Britain (tests/warmth.rs
+    // holds the two equal); written only under p.era.warmth
+    ("hearth_grate", "an iron grate in a home's fire, which burns coal", 1678),
+    ("hearth_rumford", "Rumford's fireplace: a narrowed throat and splayed sides", 1796),
+    ("hearth_range", "a closed kitchen range", 1799),
+    ("hearth_stove", "a closed cast-iron stove in a home", 1838),
+    ("hearth_central", "central heating: a boiler and radiators", 1855),
+    ("hearth_gas_cooker", "a gas cooker", 1880),
+    ("hearth_gas_fire", "a radiant gas fire", 1881),
+    ("hearth_electric_cooker", "an electric cooker", 1905),
+    ("hearth_electric_fire", "an electric fire", 1913),
+    ("hearth_condensing", "a boiler of today, condensing its flue gas", 2005),
+    // matter-coal-prep's: coal's ways of preparation, each from the year data/coalprep.toml reads for it (tests/coalprep.rs
+    // holds the two equal); written only under p.era.coalprep
+    ("picking_belt", "coal sized on shaking screens and picked on travelling belts", 1890),
+    ("coal_jig", "coal washed in piston jigs (the Luhrig system)", 1870),
+    ("coal_washery", "coal washed in a jig washery with elevators and conveyors", 1894),
+    ("dense_medium", "coal parted from stone in a heavy liquid", 1938),
+    ("coal_flotation", "coal's fines cleaned by froth flotation", 1946),
 ];
 
 #[derive(Clone, Debug)]
@@ -50,23 +89,27 @@ pub struct Capability {
     /// the steam engine's efficiency from heat to work (0 without `steam_engine`)
     pub engine_eff: f64,
     pub keys: BTreeSet<String>,
-    /// the deepest a shaft (or a pit) may be worked, m, and the deepest a well may be drilled, m: infinite
+    /// the deepest a shaft may be worked, m, and the deepest a well may be drilled, m: infinite
     /// unless `p.era.reach` asks `reach.rs` for the era's (docs/designs/matter-era.md)
     pub deepest_m: f64,
     pub deepest_well_m: f64,
+    /// the deepest an open pit may be dug, m: infinite unless `p.era.reach` asks `reach.rs` (a pit is dug
+    /// by earth-moving, not sunk, so its reach is its own: docs/designs/matter-depth.md)
+    pub deepest_pit_m: f64,
 }
 
 impl Capability {
     /// Everything known: every key, furnaces to 3000 C, a modern turbine's efficiency.
     pub fn all() -> Capability {
         Capability { name: "all".into(), hottest_c: 3000.0, engine_eff: 0.38, keys: KEYS.iter().map(|k| k.0.to_string()).collect(), deepest_m: f64::INFINITY,
-            deepest_well_m: f64::INFINITY }
+            deepest_well_m: f64::INFINITY, deepest_pit_m: f64::INFINITY }
     }
 
     /// Nothing but charcoal, a bellows and the oldest crafts, at a given hottest furnace.
     pub fn ancient(hottest_c: f64) -> Capability {
         let keys = ["bellows", "fire_refining", "cupellation", "amalgamation"].iter().map(|s| s.to_string()).collect();
-        Capability { name: format!("ancient {hottest_c:.0} C"), hottest_c, engine_eff: 0.0, keys, deepest_m: f64::INFINITY, deepest_well_m: f64::INFINITY }
+        Capability { name: format!("ancient {hottest_c:.0} C"), hottest_c, engine_eff: 0.0, keys, deepest_m: f64::INFINITY, deepest_well_m: f64::INFINITY,
+            deepest_pit_m: f64::INFINITY }
     }
 
     pub fn has(&self, k: &str) -> bool {
@@ -105,15 +148,15 @@ impl Capability {
     pub fn deepest(&self, dug: Dug) -> f64 {
         match dug {
             Dug::Well => self.deepest_well_m,
-            Dug::Surface | Dug::Shaft | Dug::Pit => self.deepest_m,
+            Dug::Pit => self.deepest_pit_m,
+            Dug::Surface | Dug::Shaft => self.deepest_m,
         }
     }
 }
 
 /// How a row reaches its depth. A well is drilled and a shaft is sunk, and the era limits each to a
 /// depth of its own (`Capability::deepest_m` and `deepest_well_m`), so `Req.depth_m` alone cannot tell
-/// them apart: this is the least more that can. A pit is named apart so that a reach of its own needs
-/// one arm in `Capability::deepest`; until then it is held to a shaft's.
+/// them apart: this is the least more that can. A pit has a reach of its own (`Capability::deepest_pit_m`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Dug {
     /// not dug: every row but a mine's (its depth is nought)

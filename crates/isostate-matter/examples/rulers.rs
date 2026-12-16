@@ -30,8 +30,8 @@ use isostate_matter::worlds::{self, Setup, WorldFile};
 use isostate_matter::{inventions, Data, World};
 
 /// A world set up with the settings: `worlds::setup`'s body with `Settings` passed to the menu and the
-/// world's constants from the command line under the world file. The hooks' `worlds::setup_with` takes
-/// this place once it is on main (docs/designs/matter-rulers.md, "The command").
+/// world's constants from the command line under the world file (`worlds::setup_with` takes the default
+/// constants, so this copy stays for `--set` of the world's constants).
 fn setup_with(wf: &WorldFile, base: &World, s: &Settings, land: Option<&Land>) -> Setup {
     let w = worlds::world(wf, base);
     let mut d = Data::load(w);
@@ -84,10 +84,11 @@ fn main() {
     println!("settings: {}", if sets.is_empty() { "as default".to_string() } else { sets.join(" ") });
     println!("every ratio rests on matter's rows, which nobody has yet read against a source (until matter-sources-apply lands);");
     println!("the rulers are rulers, never targets: a ratio is how far apart the two are, not a pass.");
-    println!("the world is set up by this example's copy of worlds::setup with the settings passed (the hooks' worlds::setup_with is not on main yet).");
 
     let t = Instant::now();
-    let solves = history::run(&e.m, &e.top, &Opts::default());
+    // the era's switches reach every decade (the year's menu, the carry), as examples/history.rs runs them
+    let opts = Opts { era: settings.era.clone(), ..Opts::default() };
+    let solves = history::run_with(&e.m, &e.top, &e.d, &e.pr, &opts);
     let run_secs = t.elapsed().as_secs_f64();
     let years: Vec<i32> = solves.iter().map(|v| v.year).collect();
     let me: Vec<Measures> = solves.iter().map(|v| rulers::measures(&e, v)).collect();
@@ -132,6 +133,14 @@ fn main() {
         if let Some(j) = years.iter().position(|&d| d == y) {
             let parts: Vec<String> = me[j].energy.iter().filter(|x| *x.1 >= 0.0005).map(|(k, v)| format!("{k} {v:.3}")).collect();
             println!("  {y} ({:.1} GJ a head): {}", me[j].energy_gj, parts.join(", "));
+        }
+    }
+    println!("\n== matter's energy as history counts it by carrier, {region} (shares; docs/designs/matter-energy-count.md)");
+    for y in [1750, 1800, 1850, 1870, 1900, 1950, 2000] {
+        if let Some(j) = years.iter().position(|&d| d == y) {
+            let parts: Vec<String> = me[j].hist.iter().filter(|x| *x.1 >= 0.0005).map(|(k, v)| format!("{k} {v:.3}")).collect();
+            println!("  {y} ({:.1} GJ a head; fuel drawn {:.1}, burnt {:.1}; hay {:.0} kg a head): {}", me[j].energy_hist_gj, me[j].fuel_drawn_gj, me[j].fuel_burnt_gj, me[j].hay_kg,
+                parts.join(", "));
         }
     }
 
@@ -198,16 +207,16 @@ fn main() {
     ];
     metal_series.extend(rulers_of(&["metals"], &["steel_kg", "iron_steel_kg", "copper_kg", "aluminium_kg"]));
     history::lines(&out.join("rulers-metals.png"), "Metals a head: matter beside history's rulers", "year", "kg a head a year", &metal_series, false, true, &note);
-    let mut energy_series = vec![("matter, GJ a head".to_string(), series_of("energy_gj"))];
+    let mut energy_series = vec![("matter's own, GJ a head".to_string(), series_of("energy_gj")), ("matter as history counts it".to_string(), series_of("energy_hist_gj"))];
     energy_series.extend(rulers_of(&["energy"], &[]));
     history::lines(&out.join("rulers-energy.png"), "Energy a head: matter beside history's ruler", "year", "GJ a head a year", &energy_series, false, true, &note);
     let mut mix_series = vec![
-        ("matter, coal's share".to_string(), series_of("coal_share")),
-        ("matter, oil's share".to_string(), series_of("oil_share")),
-        ("matter, muscle's share".to_string(), series_of("muscle_share")),
-        ("matter, coal of fuels".to_string(), series_of("coal_share_of_fuels")),
-        ("matter, wood of fuels".to_string(), series_of("wood_share_of_fuels")),
-        ("matter, oil of fuels".to_string(), series_of("oil_share_of_fuels")),
+        ("matter, coal's share".to_string(), series_of("coal_share_hist")),
+        ("matter, oil's share".to_string(), series_of("oil_share_hist")),
+        ("matter, food and fodder's share".to_string(), series_of("muscle_share_hist")),
+        ("matter, coal of fuels drawn".to_string(), series_of("coal_share_of_drawn")),
+        ("matter, wood of fuels drawn".to_string(), series_of("wood_share_of_drawn")),
+        ("matter, oil of fuels drawn".to_string(), series_of("oil_share_of_drawn")),
     ];
     mix_series.extend(rulers_of(&["energy mix"], &[]));
     // a share under a ten-thousandth is not drawn (matter's wood of fuels is 1e-12 or nothing, and would

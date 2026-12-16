@@ -141,11 +141,11 @@ fn the_constants_are_the_values_the_settings_had() {
 /// refused, as any name that is not a setting is.
 #[test]
 fn an_old_params_file_that_names_a_forgotten_setting_still_reads() {
-    assert_eq!(params::FORGOTTEN, &["decay", "cluster_K_mult"]);
+    assert_eq!(params::FORGOTTEN, &["decay", "cluster_K_mult", "railways.climb"]);
     let P = default_params();
     let mut old = serde_json::to_value(&P).unwrap();
     for key in params::FORGOTTEN {
-        assert!(old.get(*key).is_none(), "{key} is a setting again: take it off params::FORGOTTEN");
+        assert!(old.pointer(&format!("/{}", key.replace('.', "/"))).is_none(), "{key} is a setting again: take it off params::FORGOTTEN");
     }
     // a params.json written before 10 December 2026 held both, with these numbers
     let decay = [0.03, 0.01, 0.005, 0.002, 0.002, 0.002, 0.003, 0.01, 0.002, 0.002, 0.003, 0.005, 0.002, 0.003, 0.002, 0.5];
@@ -175,4 +175,26 @@ fn an_old_params_file_that_names_a_forgotten_setting_still_reads() {
     for key in params::FORGOTTEN {
         assert!(sweep::set_field(&P, key, &json!(1)).is_err(), "--set {key}");
     }
+}
+
+/// `railways.climb` (forgotten on 14 December 2026, when the railway's route
+/// came to read the course's card, `ways.rail_route`): a run's `params.json`
+/// written before then names it under `railways`, as `"climb": false`, and
+/// still reads, by every road a settings file is read, as the same file
+/// without it, the other railway settings kept; typed today it is refused.
+#[test]
+fn an_old_params_file_that_names_railways_climb_still_reads() {
+    let mut P = default_params();
+    P.railways.cool_years = 7;
+    let mut old = serde_json::to_value(&P).unwrap();
+    old["railways"]["climb"] = json!(false);
+    let json = serde_json::to_string_pretty(&old).unwrap();
+    assert!(json.contains("\"climb\": false"));
+    let toml = toml::to_string(&P).unwrap().replace("[railways]\n", "[railways]\nclimb = true\n");
+    assert!(toml.contains("climb = true"), "{toml}");
+    assert_eq!(Params::from_json_str(&json).unwrap(), P, "params.json");
+    assert_eq!(Params::from_toml_str(&toml).unwrap(), P, "TOML");
+    assert_eq!(default_params().with_json_overrides(&json).unwrap(), P, "laid over the game's rules");
+    assert_eq!(default_params().with_toml_overrides("[railways]\nclimb = true\ncool_years = 7\n").unwrap(), P);
+    assert!(sweep::set_field(&P, "railways.climb", &json!(true)).is_err());
 }

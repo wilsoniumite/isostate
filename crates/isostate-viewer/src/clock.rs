@@ -75,7 +75,8 @@ pub fn length_words(secs: f32) -> String {
     let unit = |n: u64, word: &str| count(n as usize, word);
     let two = |a: u64, aw: &str, b: u64, bw: &str| if b == 0 { unit(a, aw) } else { format!("{} {}", unit(a, aw), unit(b, bw)) };
     if s >= 3600 {
-        two(s / 3600, "hour", (s % 3600 + 30) / 60, "minute")
+        let minutes = s / 60 + u64::from(s % 60 >= 30);
+        two(minutes / 60, "hour", minutes % 60, "minute")
     } else if s >= 120 {
         two(s / 60, "minute", s % 60, "second")
     } else {
@@ -287,6 +288,8 @@ mod tests {
         for (i, (a, b)) in want.iter().enumerate() {
             assert_eq!((took[i].0.as_str(), took[i].1.as_str()), (*a, *b), "{}", SPEEDS[i].name);
         }
+        assert_eq!(length_words(7169.0), "1 hour 59 minutes");
+        assert_eq!(length_words(7170.0), "2 hours");
         assert_eq!(length_words(4500.0), "1 hour 15 minutes");
         assert_eq!(length_words(1.0), "1 second");
     }

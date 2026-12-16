@@ -33,6 +33,7 @@ The first build compiles Bevy and takes some minutes. Then the start page opens:
 - **Play**: a **Sandbox**, where you watch the region and change it with tools, or the **Family game**, where you are one of six great families.
 - **Start**: **Settled**, six towns and 135,000 people in 1750, or **Landfall**, one town of 5,000 at a harbour.
 - **Planet**: each number is another planet, with plates, a climate, rock, rivers and ice of its own. A game is played on a region of it, 168 km by 240 km. **Planet settings** opens the planet's nine settings, the region's riches and people, and a small map of the region beside the planet.
+- **The planet's own view**, from the command line for now: `cargo run -p isostate-planet --release -- 7` shows planet 7 as a globe turned in the hand, with its ground, height, climate, rock, coal, iron, plates, the crust's age and ice, the plates' film from its start to today, and a region picked by a click with Play here ([its README](crates/isostate-planet/README.md)).
 - Planet 7 comes with a marked version, so its first game begins at once. Any other planet, and planet 7 in a build of your own, is made the first time it is played: about a minute, once, and the terminal says so.
 - **Begin** starts the game. Every choice on the page is an option of the command line, shown at the page's foot, so `cargo run -p isostate-viewer -- --sandbox --new --seed 11` begins on planet 11 with no page.
 
@@ -236,6 +237,8 @@ crates/isostate-core/   the simulation, in Rust: a library and the isostate-core
   FAMILIES.md           how families work, the live API, and what the scripted players found
 crates/isostate-globe/  the planet a game is played on: its plates, climate, rock, rivers and ice, from its
                         number and its settings
+crates/isostate-planet/ the planet's own view: a globe turned in the hand, its layers, the plates' film,
+                        and a region picked on it (its README has the keys)
 crates/isostate-gen/    the generators: plain functions that turn what the simulation knows into
                         houses, works, churches, bridges and trees (no Bevy; its README says how)
 crates/isostate-viewer/ the game and the 3D viewer, in Bevy 0.20 (its README has the keys, the options

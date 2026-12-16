@@ -101,6 +101,13 @@ impl Carry {
     }
 }
 
+/// What a penny of 1830 a ton is in the cost graph's units under
+/// `carting.sourced`: the wagon's step on a turnpike over its pence
+/// (`Carry::sourced`; ports.rs reads its berths' charges with it).
+pub fn penny_a_ton() -> f64 {
+    TERRAIN_COST[LOWLAND as usize] * ROAD_MULT[3] / (ROAD_PENCE * STEP_MILES)
+}
+
 /// scipy's predecessor value for sources and unreachable nodes.
 pub const NO_PRED: i64 = -9999;
 
@@ -214,10 +221,13 @@ pub fn neighbour(H: usize, W: usize, c: usize, k: usize) -> Option<usize> {
     if y >= 0 && y < H as isize && x >= 0 && x < W as isize { Some(y as usize * W + x as usize) } else { None }
 }
 
-/// Step length of direction k: 1 or sqrt(2), as `np.hypot(dy, dx)`.
+/// Step length of direction k: 1 or sqrt(2), as `np.hypot(dy, dx)`. Written
+/// out, since it is asked for a hundred million times in a run to 2050 (until
+/// 15 December 2026 by `m::hypot`, which gives these same two numbers to the
+/// bit: `tests/same_maths.rs` holds them).
 pub fn step_len(k: usize) -> f64 {
     let (dy, dx) = NEIGH8[k];
-    (dy as f64).hypot(dx as f64)
+    if dy == 0 || dx == 0 { 1.0 } else { std::f64::consts::SQRT_2 }
 }
 
 /// Python: `build_graph(world, road, rail, port_mask)`, with the forest cover passed

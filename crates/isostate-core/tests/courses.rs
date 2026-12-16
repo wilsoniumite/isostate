@@ -316,7 +316,9 @@ fn a_replay_and_a_live_game_hold_the_ways_and_the_order_of_the_squares() {
         take(&mut stacks, &mut held, &sq.changes, &took, year);
         assert!(stacks == stacks_of(&s.st), "{year}: the reader's holdings are not the book's");
     }
-    assert!(found > 1000 && ways.places.len() > 800 && taken > 300, "{found} courses, {} places, {taken} takings", ways.places.len());
+    // (enough to mean something: on the planet with the lowland, since 14 December 2026, island 3
+    // finds 939 courses and 782 places by 1800, where the planet before found over 1,000 and 800)
+    assert!(found > 900 && ways.places.len() > 700 && taken > 300, "{found} courses, {} places, {taken} takings", ways.places.len());
     // the record as a reader finds it
     let blob = record::pack(&s.st, &s.content, &s.params, &s.events, &s.rec, "game", false);
     let n = u32::from_le_bytes([blob[0], blob[1], blob[2], blob[3]]) as usize;
@@ -396,19 +398,23 @@ fn a_place_never_moves_and_a_course_keeps_its_points_till_its_road_rises() {
 /// road the treasury put in hand was reckoned at the bills of its links'
 /// courses, at the month's wage, its bridges besides; and each billed link
 /// that opened was laid on the course it was billed for, at that bill.
-/// Island 5 to 1955, with `highways` and `state` set by name. Its first trunk
-/// road was put in hand in 1913 under the ground's planned move (to 1930 until
-/// then); with the people's planned move (S6, the bare living at the 1740s'
-/// reading) on the same tree island 5 finds the motor vehicle about 1944, not
-/// 1908, and its first trunk road is put in hand in 1949 and laid from 1950, so
-/// the case is played on to 1955 (since the two moves met, 4 December 2026).
+/// Island 6 to 1955 (island 5 until 15 December 2026), with `highways` and
+/// `state` set by name. Island 5's first trunk road was put in hand in 1913
+/// under the ground's planned move (to 1930 until then); with the people's
+/// planned move (S6, the bare living at the 1740s' reading) on the same tree
+/// island 5 found the motor vehicle about 1944, not 1908, and its first trunk
+/// road was put in hand in 1949 and laid from 1950, so the case is played on to
+/// 1955 (since the two moves met, 4 December 2026). With the land units' powers
+/// taken as `exp(y ln x)` (`util::pow_ln`, 15 December 2026) island 5 puts none
+/// in hand by 1960; island 6 puts its first in hand in 1937 and three more by
+/// 1950 (islands 1 to 4 their first between 1949 and 1958; 7 in 1959; 8 none).
 #[test]
 fn a_trunk_road_pays_the_bill_of_the_courses_it_is_laid_on() {
-    // (held back on the island maker's island 5, the tests' frozen island, at stage 5c2 of the globe: the case is
+    // (held back on the island maker's island, the tests' frozen island, at stage 5c2 of the globe: the case is
     // one history's year. Planet 5, poorer ground, finds the motor vehicle in 2042 and never lays
     // a trunk road; planet 4 put its first in hand in 1934 before the water's second pass and had
     // none by 1940 after it.)
-    let mut P = params(5, 1955);
+    let mut P = params(6, 1955);
     isostate_core::params::test_island_land(&mut P);
     P.highways = isostate_core::highways::HighwayParams::game();
     P.state.enabled = true;
@@ -449,24 +455,29 @@ fn the_quicker_search_finds_the_courses_the_plain_one_finds_to_the_bit() {
     // for it on: the treasury prices trunk links year after year, so the memo is read. The
     // book's `plain` searches every built way in full each time, without the memo, the quick
     // search's guess, the price bracket or the shared rows of a square's steps. Island 6 to
-    // 1968, where the memo is first read in 1943 and a link is first laid on the way found at
-    // the prices either side of its own in 1967 (island 2 to 1935 until 5 December 2026,
-    // when the births rule left island 2 with no trunk road before 1945). The island maker's
-    // island 6, whose land is frozen: the years are one history's (docs/rules/README.md, "Where
-    // a test is played").
+    // 1948, where the memo is first read in 1945 and a link is first laid on the way found at
+    // the prices either side of its own in 1948 (island 2 to 1935 until 5 December 2026,
+    // when the births rule left island 2 with no trunk road before 1945; island 6 to 1968
+    // until 15 December 2026, when what a works holds above its town's top went to the
+    // dearest use holding a part there, and island 6 laid no link at the prices either side
+    // by 2000; island 7 to 1966 for the rest of that day, until the land units' powers came
+    // to be taken as `exp(y ln x)`, `util::pow_ln`, after which island 7 laid none by 1985,
+    // and islands 1, 2 and 3 first did in 1954, 1966 and 1962). The island maker's island 6,
+    // whose land is frozen: the years are one history's (docs/rules/README.md, "Where a test
+    // is played").
     let runs: Vec<(State, String, String)> = std::thread::scope(|sc| {
         let hs: Vec<_> = [false, true]
             .into_iter()
             .map(|plain| {
                 sc.spawn(move || {
-                    let mut P = params(6, 1968);
+                    let mut P = params(6, 1948);
                     isostate_core::params::test_island_land(&mut P);
                     P.highways = isostate_core::highways::HighwayParams::game();
                     P.state.enabled = true;
                     // played with standing water carted over at dry land's price, as before
-                    // 10 December 2026: with `crossings.standing` on, island 6 lays no trunk
+                    // 10 December 2026: with `crossings.standing` on, island 6 laid no trunk
                     // link from the memo by 1968; and with the port's freight costs on the
-                    // water, as before 11 December 2026: with `carting.sourced` on, it lays
+                    // water, as before 11 December 2026: with `carting.sourced` on, it laid
                     // none by 1968 either
                     P.crossings.standing = false;
                     P.carting.sourced = false;

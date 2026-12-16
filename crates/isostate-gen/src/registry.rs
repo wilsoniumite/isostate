@@ -265,6 +265,10 @@ fn lighthouses(detail: Detail, pal: &Palette) -> Vec<Specimen> {
     vec![specimen("lighthouse", |m, site| town::lighthouse(&mut m.solid, site, detail, pal))]
 }
 
+fn quays(detail: Detail, pal: &Palette) -> Vec<Specimen> {
+    [(1, "quay"), (2, "dock"), (3, "terminal")].into_iter().map(|(k, name)| specimen(name, move |m, site| town::quay(&mut m.solid, site, k, detail, pal))).collect()
+}
+
 fn fords(_detail: Detail, pal: &Palette) -> Vec<Specimen> {
     let mut out = Vec::new();
     for (main, ferry) in [(true, false), (false, false), (false, true)] {
@@ -497,6 +501,7 @@ pub static REGISTRY: &[Entry] = &[
     Entry { name: "market hall", class: Class::Building, covers: &["town/market::market_hall"], build: market_halls, levels: true },
     Entry { name: "market cross", class: Class::Structure, covers: &["town/market::market_cross"], build: market_crosses, levels: true },
     Entry { name: "lighthouse", class: Class::Structure, covers: &["town/lighthouse::lighthouse"], build: lighthouses, levels: true },
+    Entry { name: "quay", class: Class::Structure, covers: &["town/quay::quay"], build: quays, levels: true },
     Entry { name: "pit", class: Class::Structure, covers: &["works/pit::pit"], build: pits, levels: true },
     Entry { name: "road bridge", class: Class::Structure, covers: &["bridge::road_bridge"], build: bridges, levels: true },
     Entry { name: "bridge over water", class: Class::Structure, covers: &["bridge::water_bridge"], build: water_bridges, levels: true },

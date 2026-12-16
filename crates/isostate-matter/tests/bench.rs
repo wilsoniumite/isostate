@@ -27,12 +27,19 @@ fn same_bits(a: &[f64], b: &[f64]) -> bool {
 
 /// The old rule on s1-4types at 1900's capability, 40 rounds at the example's defaults (lambda 0.5, no
 /// logit, by-products credited). The numbers were printed by `bench size s1-4types --rounds 40 --trace
-/// FILE --explain` on main before the textbook rule was written, and must not move.
+/// FILE --explain` on main before the textbook rule was written, and must not move. Pinned again on 14
+/// December 2026 when the source check corrected chalcopyrite's selenium (minerals.csv, Se 0.00033 to
+/// 0.00023 on each sulfur site, USGS PP 1802-Q): rounds 1 to 40 moved in the sixth figure or less. Pinned
+/// again on 15 December 2026, when the 1993 grade-tonnage data's types were read again (deposits.toml: the
+/// first four types are porphyry copper, volcanogenic massive sulfide, sediment-hosted copper and copper belt,
+/// and the first three took new grades): the menu fell from 302 goods to 281, the programme from 136 goods by
+/// 393 columns to 124 by 370, and every pinned number moved; the old rule's code did not change, and the old
+/// table's binary prints the old pins to the last figure.
 #[test]
 fn the_old_rule_keeps_its_numbers() {
     let b = bench::build("s1-4types", &bench::island_world());
     let st = step_programme(&b, "1900", 1.0);
-    assert_eq!((st.problem.demand.len(), st.problem.cap.len(), st.problem.cost.len()), (136, 33, 390));
+    assert_eq!((st.problem.demand.len(), st.problem.cap.len(), st.problem.cost.len()), (124, 33, 370));
     let sol = &st.solution;
     let mk = bench_market::run(&st.problem, &st.main, &sol.prices, sol.objective, 0.5, 0.0, true, 40);
     assert_eq!(mk.rounds, 40);
@@ -40,11 +47,11 @@ fn the_old_rule_keeps_its_numbers() {
     assert_eq!(mk.to_1pct, None);
     // (round, weighted price error, largest price error, hours error), as the trace printed them
     let pinned = [
-        (1, 9.653780e-1, 1.228618e2, 3.422196e-1),
-        (10, 8.224558e-1, 8.276613e2, 9.993451e-1),
-        (20, 9.865537e-1, 2.297090e2, 9.854456e-1),
-        (35, 9.845403e-1, 9.845500e-1, 6.636305e18),
-        (40, 9.958692e-1, 9.958783e-1, 8.186534e18),
+        (1, 9.913973e-1, 3.532029e2, 6.237180e-1),
+        (10, 8.004506e-1, 5.973207e2, 9.991826e-1),
+        (20, 9.060276e-1, 7.518687e1, 9.991782e-1),
+        (35, 9.541754e-1, 9.541775e-1, 2.580538e18),
+        (40, 9.438429e-1, 9.438447e-1, 1.847828e18),
     ];
     let near = |a: f64, b: f64| (a - b).abs() <= 1e-6 * b.abs();
     for (r, w, m, h) in pinned {
@@ -53,7 +60,7 @@ fn the_old_rule_keeps_its_numbers() {
     }
     // the demanded goods' prices at the end, as `--explain` printed them (iron, lead, zinc)
     let name = |k: usize| st.menu.goods[st.goods[k]].name.clone();
-    for (good, price) in [("iron", 1.1772e-1), ("lead", 1.0615e-2), ("zinc", 3.5763e-3)] {
+    for (good, price) in [("iron", 6.3583e0), ("lead", 9.3532e-3), ("zinc", 3.0324e-3)] {
         let k = (0..st.goods.len()).find(|&k| name(k) == good).unwrap();
         assert!((mk.prices[k] - price).abs() <= 1e-4 * price, "{good}: {} against {price}", mk.prices[k]);
     }

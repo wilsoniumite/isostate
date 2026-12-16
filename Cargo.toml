@@ -4,7 +4,7 @@ members = ["crates/*"]
 
 [workspace.package]
 edition = "2024"
-version = "0.4.2"
+version = "0.5.0"
 license = "MIT OR Apache-2.0"
 
 # Fast iteration: our own code lightly optimised, dependencies (Bevy) fully optimised.
@@ -21,6 +21,12 @@ opt-level = 3
 # A game on a piece of a globe (stage 5b) makes its planet inside the viewer: about a minute on
 # all threads optimised, many times that at the dev profile's level 1.
 [profile.dev.package.isostate-globe]
+opt-level = 3
+
+# The planet's own view, opened in the start page's window, lays out a globe of a million and a
+# half points from the planet in hand and lays the plates' film over them every frame it plays:
+# work for an optimised build, as the globe's own making is.
+[profile.dev.package.isostate-planet]
 opt-level = 3
 
 # The viewer keeps its full debugging information. `debug = "line-tables-only"` for it alone was

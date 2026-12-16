@@ -1,0 +1,355 @@
+//! The compile (src/compile.rs, docs/worlds/matter.md): the same bytes twice, every row the hand file names
+//! in matter's menu, every method at work in one kind of the world's tasks file, mass kept at the card, and,
+//! run by hand with `--ignored`, the world in data/worlds/matter/ being what the compile writes now.
+
+use std::path::PathBuf;
+use std::sync::OnceLock;
+
+use isostate_matter::compile::{self, Arm, Matter, Prices};
+
+fn root() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("..")
+}
+
+fn read(p: PathBuf) -> String {
+    std::fs::read_to_string(&p).unwrap_or_else(|e| panic!("{}: {e}", p.display()))
+}
+
+fn matter() -> &'static Matter {
+    static M: OnceLock<Matter> = OnceLock::new();
+    M.get_or_init(Matter::new)
+}
+
+struct Texts {
+    content: String,
+    tasks: String,
+    hand: String,
+    commit: String,
+}
+
+fn texts() -> &'static Texts {
+    static T: OnceLock<Texts> = OnceLock::new();
+    T.get_or_init(|| Texts {
+        content: read(root().join("data").join("content.toml")),
+        tasks: read(root().join("data").join("tasks.toml")),
+        hand: read(root().join("crates").join("isostate-matter").join("data").join("hand.toml")),
+        commit: compile::tasks_commit(&root()),
+    })
+}
+
+fn world(arm: &Arm) -> compile::Written {
+    let t = texts();
+    compile::compile(matter(), &t.content, &t.tasks, &t.hand, arm, &t.commit).unwrap()
+}
+
+#[test]
+fn the_compile_gives_the_same_bytes_twice() {
+    let a = world(&Arm::default());
+    let b = world(&Arm::default());
+    assert_eq!(a.files, b.files);
+    assert_eq!(a.gap, b.gap);
+}
+
+#[test]
+fn tool_hours_follow_the_shop_and_the_metal_used_up() {
+    let mx = matter();
+    let game = compile::read_game(&texts().content).unwrap();
+    let w = world(&Arm::default());
+    // The survey (machines.toml, unit 261) reports a dozen six-pound mattocks.
+    // The factory buys its power separately, so leave out the engineer's 1.3 minutes.
+    let kg = 12.0 * 6.0 * 0.45359237;
+    for (name, hours) in [("smithy", 132.0), ("edge_tool_works", 132.0), ("tool_factory", 7.0 + (9.9 - 1.3) / 60.0)] {
+        let card = w.cards.iter().find(|c| c.method == name).unwrap();
+        let r = mx.row(&card.row).unwrap();
+        let row = &mx.hm.rows[r];
+        let metal = mx.row_mass(r, row.main, 0).unwrap();
+        let h = row.labour / row.out_of(row.main);
+        assert!((h / metal - hours / kg).abs() < 0.00001, "{name}: {h} hours on {metal} kg");
+        // The lifetime of the implement changes how many implement-years a unit contains.
+        // It must not discount the metal or the work a second time.
+        assert!((card.per_unit * metal - game.unit_kg("tools").unwrap()).abs() < 1e-9);
+        if name == "tool_factory" {
+            assert!(!mx.allowed_1750[r]);
+            assert_eq!(card.acc.folds["work"].0, "compound engine");
+            assert!(card.heat > 0.0);
+        } else {
+            assert!(!card.acc.folds.contains_key("work"));
+        }
+    }
+}
+
+#[test]
+fn engines_also_drive_the_preparation_of_their_own_coal() {
+    let mx = matter();
+    let w = world(&Arm::default());
+    let work = mx.good("work").unwrap();
+    for name in ["tool_factory", "coal_power_station"] {
+        let card = w.cards.iter().find(|c| c.method == name).unwrap();
+        let gross = card.acc.folds["work"].1;
+        let drive = &mx.hm.rows[mx.row(&card.row).unwrap()];
+        let net = card.per_unit * drive.in_of(work) / drive.out_of(drive.main);
+        let mut own = 0.0;
+        for (key, (name, quantity)) in &card.acc.folds {
+            let r = &mx.hm.rows[mx.row(name).unwrap()];
+            let g = mx.good(key).unwrap();
+            if g != work {
+                own += quantity / (r.out_of(g) - r.in_of(g)) * r.in_of(work);
+            }
+        }
+        assert!(own > 0.0 && (gross - own - net).abs() < 1e-10 * net, "{name}: {gross} - {own} for {net} MJ");
+        assert!(!card.acc.dropped.keys().any(|k| k.starts_with("work ")));
+    }
+}
+
+#[test]
+fn a_fold_that_uses_up_its_whole_output_is_reported() {
+    // Give the engine a heater that needs one MJ of work per MJ the engine can turn out.
+    let mut mx = Matter::new();
+    let work = mx.good("work").unwrap();
+    let heat = mx.good("heat:200").unwrap();
+    let engine = mx.row("compound engine").unwrap();
+    let heater = mx.p.best[heat].unwrap();
+    mx.hm.rows[engine].ins = vec![(heat, mx.hm.rows[heater].out_of(heat))];
+    mx.hm.rows[heater].ins = vec![(work, mx.hm.rows[engine].out_of(work))];
+    let map = compile::Map { of: Default::default(), fuel: Default::default() };
+    let folder = compile::Folder {
+        mx: &mx, map: &map, fold: [(work, engine), (heat, heater)].into(),
+        count: Default::default(), depth: 24, year: 1850, best: &Default::default(),
+    };
+    let mut acc = compile::Acc::default();
+    folder.take(&mut acc, work, 1.0, false, 1);
+    assert_eq!(acc.dropped["work (a loop: its fold takes as much as it gives)"], 1.0);
+    assert_eq!(acc.folds["work"].1, 1.0);
+}
+
+#[test]
+fn the_hand_pass_keeps_shaping_fitting_and_cutting() {
+    let mx = matter();
+    let mut seen = [false; 2];
+    for (i, row) in mx.hm.rows.iter().enumerate() {
+        let key = mx.key(row.main);
+        let group = if key.starts_with("prod:machinery:") { 0 } else if key.starts_with("prod:machining:") { 1 } else { continue };
+        let written = mx.e.m.rows[i].labour;
+        assert!(written > 0.0 && (row.labour - written).abs() < 1e-10 * written, "{}", row.name);
+        seen[group] = true;
+    }
+    assert_eq!(seen, [true, true]);
+    // 0.64 kg cast, 0.30 forged at unit 391's hours per kg, then 0.06 h fitting.
+    // The chips cost extra in their own row. Metal lost in the foundry needs no fitting.
+    let i = mx.row("general: iron frame, forgings of wrought iron, bearings of brass (copper and 30% zinc)").unwrap();
+    let row = &mx.hm.rows[i];
+    let expected = (0.64 * 5.0 + 0.30 * 36.0) / (150.0 * 0.45359237) + 0.06;
+    assert!((row.labour / row.out_of(row.main) - expected).abs() < 0.00001);
+}
+
+#[test]
+fn every_row_the_hand_file_names_is_in_the_menu_of_1750() {
+    let mx = matter();
+    let hand = compile::read_hand(&texts().hand).unwrap();
+    let game = compile::read_game(&texts().content).unwrap();
+    for m in &game.methods {
+        let hm = hand.method.get(&m.name).unwrap_or_else(|| panic!("no [method.{}]", m.name));
+        assert!(hm.row.is_some() != hm.keep.is_some(), "{}: row or keep", m.name);
+        if let Some(r) = &hm.row {
+            assert!(mx.row(r).is_some(), "{}: no row {r:?}", m.name);
+        }
+        for r in hm.fold.values() {
+            assert!(mx.row(r).is_some(), "{}: no row {r:?} to fold", m.name);
+        }
+    }
+    for s in &game.sectors {
+        let hs = hand.sector.get(&s.name).unwrap_or_else(|| panic!("no [sector.{}]", s.name));
+        let r = mx.row(&hs.row).unwrap_or_else(|| panic!("{}: no row {:?}", s.name, hs.row));
+        assert!(mx.allowed_1750[r], "{}: its row is not known in 1750", s.name);
+        assert!(hand.measured.contains_key(&s.name), "{}: not measured", s.name);
+    }
+    for g in &game.goods {
+        assert!(hand.good.contains_key(&g.name), "no [good.{}]", g.name);
+    }
+}
+
+#[test]
+fn every_method_at_work_is_in_one_kind() {
+    let w = world(&Arm::default());
+    let tasks = &w.files.iter().find(|f| f.0 == "tasks.toml").unwrap().1;
+    let v: toml::Value = toml::from_str(tasks).unwrap();
+    let game = compile::read_game(&texts().content).unwrap();
+    let mut named: Vec<String> = Vec::new();
+    for k in v["kind"].as_array().unwrap() {
+        let s: f64 = k["tasks"].as_array().unwrap().iter().map(|x| x.as_float().unwrap()).sum();
+        assert!((s - 1.0).abs() < 1e-9, "{}: shares add to {s}", k["name"]);
+        for m in k["methods"].as_array().unwrap() {
+            named.push(m.as_str().unwrap().to_string());
+        }
+    }
+    for m in &game.methods {
+        assert_eq!(named.iter().filter(|n| **n == m.name).count(), 1, "{} is not in exactly one kind", m.name);
+    }
+}
+
+/// Mass at the card: a compiled method's unit weighs no more than its inputs by over 2 per cent, unless its row
+/// takes air or water; the cards that break it are the ones named here, each a finding of the compile's
+/// (docs/worlds/matter.md, "Mass"), so that a new one is seen.
+#[test]
+fn mass_is_kept_at_the_card_but_where_listed() {
+    let w = world(&Arm::default());
+    let broken: Vec<&str> = w.mass.iter().filter(|m| !m.3).map(|m| m.0.as_str()).collect();
+    // the millwright's brass, leather and machining fold to no world good; the rag paper's rags fold to flax
+    // grown on matter's farmland
+    assert_eq!(broken, ["millwright", "paper_mill"], "{:?}", w.mass);
+}
+
+#[test]
+fn local_delivery_prices_wood_once_and_keeps_the_fellers_hours() {
+    let t = texts();
+    let w = world(&Arm::default());
+    let wood = w.land.iter().find(|l| l.good == "timber").unwrap();
+    let hand = compile::read_hand(&t.hand).unwrap();
+    let game = compile::read_game(&t.content).unwrap();
+    let kg = game.unit_kg("timber").unwrap();
+    // Clark's price a dry pound over the mean of the five farm day wages in 1700-49.
+    let day = (10.2 + 9.9 + 9.6 + 10.8 + 10.8) / 5.0;
+    let days = kg * 0.8 / 0.45359237 * 0.062 / day;
+    let expected = days * hand.chosen.wage / 26.0;
+    let price = |world: &compile::Written, good: &str| {
+        let content = &world.files.iter().find(|f| f.0 == "content.toml").unwrap().1;
+        let v: toml::Value = toml::from_str(content).unwrap();
+        let item = v["meta"]["goods"].as_array().unwrap().iter().find(|g| g["name"].as_str() == Some(good)).unwrap();
+        item["price"].as_float().unwrap()
+    };
+    assert!((price(&w, "timber") - expected).abs() < 0.000005);
+    // Removing the value leaves the old labour-share price. No change in cutting time, land
+    // productivity or task shares, but the works making charcoal pays for the same dearer wood.
+    let without = t.hand.replace("delivered_h_t = 85.26", "");
+    let old = compile::compile(matter(), &t.content, &t.tasks, &without, &Arm::default(), &t.commit).unwrap();
+    let cut = old.land.iter().find(|l| l.good == "timber").unwrap();
+    assert_eq!((wood.h, wood.a, wood.alpha, wood.own), (cut.h, cut.a, cut.alpha, cut.own));
+    assert!(cut.delivered_h.is_none());
+    assert!((price(&old, "timber") - cut.h / compile::HOURS_A_MONTH * hand.chosen.wage / (1.0 - cut.alpha)).abs() < 1e-6);
+    assert!(price(&w, "charcoal") > price(&old, "charcoal"));
+    assert_eq!(price(&w, "grain"), price(&old, "grain"));
+    for arm in [Arm { methods: true, land: false, prices: Prices::Compiled }, Arm { prices: Prices::Today, ..Arm::default() }] {
+        assert_eq!(price(&world(&arm), "timber"), game.good("timber").unwrap().price);
+    }
+}
+
+#[test]
+fn a_delivered_value_must_be_positive_and_finite() {
+    let t = texts();
+    for bad in ["0.0", "-1.0", "nan", "inf"] {
+        let hand = t.hand.replace("delivered_h_t = 85.26", &format!("delivered_h_t = {bad}"));
+        let Err(err) = compile::compile(matter(), &t.content, &t.tasks, &hand, &Arm::default(), &t.commit) else {
+            panic!("accepted a delivered price of {bad}");
+        };
+        assert!(err.contains("[sector.forestry]") && err.contains("delivered_h_t"), "{err}");
+    }
+}
+
+#[test]
+fn only_the_land_compile_sets_the_stock_of_wood_per_cell() {
+    let t = texts();
+    let capacity = |world: &compile::Written| {
+        let params = &world.files.iter().find(|f| f.0 == "params.toml").unwrap().1;
+        let v: toml::Value = toml::from_str(params).unwrap();
+        assert!(v.get("clearing_timber").is_none());
+        assert!(v.get("forest_regrow").is_none());
+        v.get("forest_capacity").map(|x| x.as_float().unwrap())
+    };
+    let kg = compile::read_game(&t.content).unwrap().unit_kg("timber").unwrap();
+    let stock = capacity(&world(&Arm::default())).unwrap();
+    assert!((stock * kg / 1000.0 / 400.0 - 118.57).abs() < 1e-6);
+    assert_eq!(capacity(&world(&Arm { land: true, methods: false, prices: Prices::Today })), Some(stock));
+    assert_eq!(capacity(&world(&Arm { land: false, ..Arm::default() })), None);
+    let field = "standing_timber_t_ha = 118.57";
+    let compile_with = |value: &str| compile::compile(matter(), &t.content, &t.tasks, &t.hand.replace(field, value), &Arm::default(), &t.commit);
+    assert_eq!(capacity(&compile_with("").unwrap()), None);
+    let less = compile_with("standing_timber_t_ha = 59.285").unwrap();
+    assert!((capacity(&less).unwrap() / stock - 0.5).abs() < 1e-10);
+    let tiny = compile_with("standing_timber_t_ha = 1e-13").unwrap();
+    assert!(capacity(&tiny).unwrap() > 0.0);
+    for bad in ["0.0", "-1.0", "nan", "inf"] {
+        let Err(err) = compile_with(&format!("standing_timber_t_ha = {bad}")) else {
+            panic!("accepted a timber stock of {bad}");
+        };
+        assert!(err.contains("standing_timber_t_ha"), "{err}");
+    }
+}
+
+#[test]
+fn every_arm_writes_a_world_and_today_s_prices_are_today_s() {
+    for arm in [Arm { methods: true, land: false, prices: Prices::Compiled }, Arm { methods: false, land: true, prices: Prices::Compiled },
+        Arm { methods: true, land: true, prices: Prices::Today }] {
+        let w = world(&arm);
+        assert_eq!(w.files.len(), 4);
+        let content = &w.files.iter().find(|f| f.0 == "content.toml").unwrap().1;
+        let v: toml::Value = toml::from_str(content).unwrap();
+        assert_eq!(v.get("method").is_some(), arm.methods);
+        assert_eq!(v.get("sector").is_some(), arm.land);
+        if arm.prices == Prices::Today {
+            let grain = v["meta"]["goods"].as_array().unwrap().iter().find(|g| g["name"].as_str() == Some("grain")).unwrap();
+            assert_eq!(grain["price"].as_float(), Some(1.0));
+        }
+    }
+}
+
+/// The world in data/worlds/matter/ is what the compile writes now. Not in the gate: a core piece that changes
+/// data/content.toml or data/tasks.toml would fail here, in a crate its builder never opened, and every content
+/// mend of matter's data would leave the gate's fast path. Run it with `--ignored` before landing a piece that
+/// measures the world, and recompile the world when it fails.
+#[test]
+#[ignore = "the world is recompiled in batches by whoever measures it; run with --ignored before such a landing"]
+fn the_world_is_what_the_compile_writes_now() {
+    let dir = root().join("data").join("worlds").join("matter");
+    let w = world(&Arm::default());
+    for (name, text) in &w.files {
+        let p = dir.join(name);
+        let on_disk = std::fs::read_to_string(&p).unwrap_or_default().replace("\r\n", "\n");
+        let first = on_disk.lines().zip(text.lines()).position(|(a, b)| a != b).map(|i| format!("line {}: {:?} on disk, {:?} now", i + 1, on_disk.lines().nth(i).unwrap_or(""), text.lines().nth(i).unwrap_or("")))
+            .unwrap_or_else(|| format!("{} lines on disk, {} now", on_disk.lines().count(), text.lines().count()));
+        assert!(on_disk == *text,
+            "data/worlds/matter/{name} is not what the compile writes now ({first}); recompile it from the repository's root:\n  cargo run --profile work -p isostate-matter --example compile -- --out data/worlds/matter");
+    }
+}
+
+/// The staple food (data/diet.toml): each period's parts add up to its total and name a source that is there;
+/// each basket holds every food of its period once, in a part or left out; its rows are in the menu of 1750;
+/// and a unit's own food (bread grain) is counted at the unit's own Mcal a kilogram, so that a basket of bread
+/// grain alone would be today's 18.1 kg of wheat.
+#[test]
+fn the_diet_adds_up_and_each_basket_holds_every_food_once() {
+    let mx = matter();
+    let d = compile::read_diet(compile::DIET).unwrap();
+    for p in &d.period {
+        let sum: f64 = p.parts.iter().map(|f| f.kcal).sum();
+        assert!((sum - p.kcal).abs() < 0.05, "period {}: its parts add up to {sum}, not {}", p.key, p.kcal);
+        assert!(d.source.iter().any(|s| s.id == p.source), "period {}: no source {:?}", p.key, p.source);
+        for f in &p.parts {
+            assert!(f.status.is_none() || f.why.is_some(), "period {}, {}: estimated with no why", p.key, f.name);
+        }
+    }
+    for (key, b) in &d.basket {
+        let p = d.period(&b.period).unwrap();
+        for f in &p.parts {
+            let n = b.parts.iter().filter(|x| x.names.contains(&f.name)).count() + b.left.iter().filter(|x| x.name == f.name).count();
+            assert_eq!(n, 1, "basket {key}: {} is held {n} times", f.name);
+        }
+        for part in &b.parts {
+            let r = mx.row(&part.row).unwrap_or_else(|| panic!("basket {key}: no row {:?}", part.row));
+            assert!(mx.allowed_1750[r], "basket {key}: {:?} is not known in 1750", part.row);
+            assert!(mx.good(&part.good).is_some(), "basket {key}: no good {:?}", part.good);
+        }
+        for r in b.fold.values() {
+            assert!(mx.row(r).is_some(), "basket {key}: no row {r:?} to fold");
+        }
+        let bread = b.parts.iter().find(|x| x.names.iter().any(|n| n == "wheat")).unwrap();
+        assert_eq!(bread.mcal_kg, b.unit_mcal_kg, "basket {key}: the unit's own food at another Mcal a kilogram");
+        let shares: f64 = d.shares(b).unwrap().iter().map(|x| x.1).sum();
+        assert!((shares - 1.0).abs() < 1e-12);
+    }
+    let hand = compile::read_hand(&texts().hand).unwrap();
+    for (g, hg) in &hand.good {
+        if let Some(k) = &hg.diet {
+            assert!(d.basket.contains_key(k), "[good.{g}] names basket {k:?}, which data/diet.toml has not");
+        }
+    }
+}

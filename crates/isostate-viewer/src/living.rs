@@ -40,10 +40,11 @@ use serde::Deserialize;
 /// The catalogue the game has built in.
 pub const STANDARD: &str = include_str!("../assets/living.toml");
 
-/// A catalogue's text with this line added to these plants' rows, each row found once.
+/// A catalogue's text with this line added to these plants' rows, each row found once. Its line
+/// ends are made `\n` first: a Windows checkout gives the built-in catalogue `\r\n`.
 #[cfg(test)]
 pub fn with_line<'a>(text: &str, names: impl IntoIterator<Item = &'a str>, line: &str) -> String {
-    names.into_iter().fold(text.to_string(), |t, name| {
+    names.into_iter().fold(text.replace("\r\n", "\n"), |t, name| {
         let row = format!("[[plant]]\nname = \"{name}\"\n");
         assert_eq!(t.matches(&row).count(), 1, "the plant \"{name}\"");
         t.replace(&row, &format!("{row}{line}\n"))

@@ -21,26 +21,52 @@ its own piece landed with.
 
 | Switch | On the page | What it does | Its page |
 |---|---|---|---|
-| `land.globe.arcshore` | Lowland | the planet's lowland as measured on 11 December 2026: the plates' arcs yield at 0.8 km and stand no higher than their neighbours, their rock is narrower (0.4), the deltas build fronts in the 500 m wear, the rivers fill their own drowned valleys, and the ice-age sea falls in a sawtooth. Not deep time's deltas; the noises stay as they are | [globe.md](globe.md), "The arms measured together" |
 | `abroad.ideas` | Abroad | technology comes by sea to the settled island too (it is on at landfall already) | [../rules/abroad.md](../rules/abroad.md) |
 | `tree.causes` | Causes | technology discovered by its causes, not after a year; the years abroad are history's (`data/abroad_history.toml`, read against sources on 11 December) | [../rules/causes.md](../rules/causes.md) |
+| `tasks.rungs` | Rungs | each machine for tasks gets better in a town only as that town learns its generations, the rungs of its ladder read from history (`data/tasks.toml`, docs/designs/ladders.md), in place of a yearly pace up to a cap. Added 15 December 2026: see "Rungs joins" below | [../rules/tasks.md](../rules/tasks.md), "Rungs" |
 | `state.book = "history"` | Acts | history's book of acts: schools, pensions, the roads on the rates and the universities in the years they came, England's on the settled island and New Zealand's at landfall | [../rules/state.md](../rules/state.md), "History's book" |
 | `firms.by_month` | Reviews | each firm reviewed in its own month, each town's entry in its own month | [../rules/works.md](../rules/works.md), part K |
-| `ways.rail_radius` | Curves | the railway's course turns no tighter than 264 m, the least radius of the main lines on a bank its engines could take, so the knots in mountain lines are gone. Not the game's yet: the line it leaves is dearer than the bound set before it was measured, with 1.12 to 1.16 times the km on viaducts against 1.10 (the settled island by 2050, landfall from 1850), and 5.8 to 7.4 more links in a hundred laid straight or not found against 1. Added 11 December 2026 | [../rules/rail-course.md](../rules/rail-course.md), "The least radius" |
+| `ports.enabled` | Ports | every shore a landing unless a town's harbour trust has built a quay, a dock or a terminal there where its trade pays, each berth charging a ton by its kind and year from sourced rows. Added 15 December 2026 | [../rules/ports.md](../rules/ports.md) |
+| `tasks.whole` | Whole tasks | as hauling machines take a part of a place's hauling, the tending and judging that served it go with them (form A, `share × (1 − theta × H)`), each hand freed charged to the hauling machines; only the collieries have a `theta` (tend 0.81, judge 0.51, read from Britain's pits). Added 15 December 2026: see "Whole tasks joins" below | [../rules/tasks.md](../rules/tasks.md), "Whole tasks" |
 
 `abroad.ideas` and `tree.causes` together are "ideas that come by sea at
 history's years": the first alone reads the game's own table of years abroad,
 not history's.
 
-The lowland is a planet's setting, so an experimental game is on another
-planet than the game's: the same number makes a planet with the same plates
-and a lowland of its own. Its file has its own name (the planet's settings are
-in the name, `globeland::cache_path`), so the carried planet of a release and
-every planet made before are left as they were. The first experimental game
-on a number waits about a minute for its planet, and the start page says so,
-as it does for any planet not yet made. The planet is made only when an
-experimental game is begun, or Make planet is pressed with Experimental
-chosen: the program starts as fast as ever.
+No line of the set is the land's now, so an experimental game is on the
+game's own planet. From 11 to 14 December 2026 the set's first line was the
+planet's lowland (`land.globe.arcshore`, "Lowland"), and an experimental game
+was on another planet than the game's, kept under a name of its own. On 14
+December the lowland became the game's (see below), and that planet is now the
+game's: the same settings make the same file's name, so a player's kept
+experimental planet is read as the game's. Should a line of the land join the
+set again, the start page asks for its planet apart
+(`island_map::planet_of`).
+
+## The lowland leaves the set, 14 December 2026
+
+The planet's lowland was switched on in the game's rules
+(`GlobeParams::game()`, docs/designs/globe.md, "The lowland made the game's"),
+on Stella's yes of 11 December. In the set it would then set what is already
+set and tell the player nothing, so its line was taken out in the same commit,
+and the set has five lines. The sweep of 11 December below stays as it was
+measured, with the lowland among the five systems then; the game's own sweep
+on the lowland is in globe.md, which sets the lowland's part of those moves
+apart from the other four's.
+
+A game begun under the experimental rules before this stood on the lowland,
+and is played again there; one begun under the game's rules stood on the
+planet without it, and is played again on that one (`save::Save::on_lowland`;
+saves since this day say `"lowland"` themselves).
+
+## Curves leaves the set, 16 December 2026
+
+The railway's least radius (`ways.rail_radius`) was switched on in the game's
+rules (`WaysParams::game()`, [../rules/rail-course.md](../rules/rail-course.md),
+"The least radius made the game's"), on Stella's yes of that day. Its line
+was taken out of the set in the same commit. Nothing in the economy reads the
+course it lays, so a game under either rules plays as it did; only the line
+drawn moves. "Curves joins" below stays as it was measured.
 
 ## Considered and left out
 
@@ -48,6 +74,11 @@ Every switch off under the game's rules was read (the gauge's list,
 `docs/gauge.txt`, against the parameters a run writes), and those landed since
 1 December 2026 weighed:
 
+- `machines.rungs` (15 December): the land machines' ladder, landed with
+  `tasks.rungs` and measured beside it. Its own reading of the wheat series
+  gives 4, 4, 4 where the design asked 4, 6, 9, and switched on, farm output
+  a worker stands still to 1950 and the wage of 2050 is a fifth lower. Not
+  weighed for the set yet: a piece of its own.
 - `lorry.from_motor` (3 December): under history's book it is never read (the
   book decides when roads are kept and when the trunk roads begin), so in this
   set it would do nothing.
@@ -96,7 +127,7 @@ rules have changed where its orders could not all be given again.
 ## Where it shows
 
 - **The start page**: Rules, under Start, with its tooltip, and the line
-  under it ("6 newer systems on. Not yet through the checks."). The command at
+  under it ("8 newer systems on. Not yet through the checks."; 6 until 14 December 2026 with the lowland, 5 on 14 December, then 6 with Rungs, 7 with Ports and 8 with Whole tasks, all on 15 December). The command at
   the page's foot says `--experimental`.
 - **The command line**: `--experimental` for the viewer (a new game), and for
   `isostate-core run` and `sweep` (laid on the start, before `--params` and
@@ -182,3 +213,100 @@ proportions: fewer links are laid straight than on the game's planet (3.5 to
 4.0 more in a hundred, against 6.6 to 7.4), but the viaducts grow more (1.24
 to 1.34 times, against 1.10 to 1.16 at the same years), on a planet with far fewer of them to
 begin with.
+
+## Rungs joins, 15 December 2026
+
+The machines' ladders (`tasks.rungs`, [../rules/tasks.md](../rules/tasks.md),
+"Rungs") joined the set as its sixth line, after Causes. Each machine for
+tasks then gets better in a town only as that town learns its generations,
+read from history (docs/designs/ladders.md), where the game grows one quality
+for the whole region by a yearly pace up to a cap. It is the rule that a
+maturing switch is played in the set before it is the game's: it passed the
+standing check 12 of 12 on both starts when it landed, behind Causes and
+Abroad, and the set already has both.
+
+**How it leans on the others.** It is refused without `tree.causes`: each rung
+is an idea discovered by its causes, with its parents and history's year. With
+`abroad.ideas` the rungs come by sea in history's years, which is how every one
+of them arrives in the gate's areas. Without it the settled island finds a
+machine for tasks no sooner than 1950 (its facts with the rungs and without are
+the same to the digit until then), and a rung is drawn by the one chance once
+its parents are known. Acts, Reviews and Curves do not touch it.
+
+**Measured.** The gate's eight areas, both starts, six families, to 2050, the
+experimental rules with the line and with it set off, each with Abroad on and
+off:
+
+```bash
+isostate-core sweep --seeds gate --rules game --families 6 --start settled,landfall --end-year 2050 --standing --experimental --set tasks.rungs=false,true --set abroad.ideas=true,false --out DIR
+```
+
+64 runs, none failed. With Abroad on, as the set has it, the mean of the
+eight areas, without the line and then with it:
+
+| | settled | landfall |
+|---|---|---|
+| standing check, with against without | 12 of 12 inside | 12 of 12 inside |
+| written check | 13 → 14 of 29 | 13 → 14 of 25 |
+| the colony's 24 | | 11 → 12 |
+| real wage in 1900 over 1750 (chained) | 6.47 → 7.07 | 3.71 → 3.77 |
+| real wage in 1950 over 1750 | 16.50 → 15.97 | 8.57 → 8.19 |
+| real wage in 2050 over 1750 | 22.89 → 22.74 | 11.10 → 11.16 |
+| output a head in 1950 over 1750 | 6.44 → 5.83 | 1.44 → 1.27 |
+| people in 2050 | 493,000 → 499,000 | 1,623,000 → 1,478,000 |
+| processor time, eight runs | 1,069 → 1,046 s | 1,077 → 988 s |
+
+The written check gains "a town's prices over its city's, greatest,
+1750-1900" on the settled island, and "years with hunger, 1901-2050" at
+landfall (0.1 a run to none), which is also the colony's row it gains. The
+cost is the middle of the century: a machine's quality no longer runs up to
+its cap by a yearly pace but climbs as its generations come, and the electric
+drive's ladder ends at 3.2 where the pace took it to 8 by 1970, so output a
+head in 1950 is a tenth lower and the wage of 1950 three to four per cent
+lower; by 2050 the wage is where it was. Landfall has 9 per cent fewer people
+in 2050. Nothing was tuned. It goes in: the game's own rules and hashes do not
+move, and the ladders are the rule the game is meant to come to.
+
+## Whole tasks joins, 15 December 2026
+
+Machines that take a whole task (`tasks.whole`, [../rules/tasks.md](../rules/tasks.md),
+"Whole tasks") joined the set as its eighth line, after Ports. As hauling
+machines take a part of a place's hauling, the tending and judging that served
+it go with them, each hand freed charged to the hauling machines at the price
+of the hauling it served. Only the collieries have a `theta` (tend 0.81, judge
+0.51, read from Britain's pits after 1950); every other place's is 0. It is in
+because, measured when it landed, it harms no check on either start under the
+game's rules or these, it costs no processor time, and it is the general form
+that later places' `theta` will need. It is refused without `tasks.enabled`,
+which the game's rules have on; it leans on no other line of the set.
+
+**Measured.** The gate's eight areas, both starts, six families, to 2050, the
+experimental rules with the line and with it set off:
+
+```bash
+isostate-core sweep --seeds gate --rules game --families 6 --start settled,landfall --end-year 2050 --standing --experimental --set tasks.whole=false,true --out DIR
+```
+
+32 runs, none failed, and every fact the same to the digit as the arm the
+switch's own piece measured. The mean of the eight areas, without the line
+and then with it:
+
+| | settled | landfall |
+|---|---|---|
+| standing check, with against without | 12 of 12 inside | 12 of 12 inside |
+| written check | 16 → 16 of 29 | 16 → 16 of 25 |
+| the colony's 24 | | 12 → 12 |
+| coal a colliery hand, 1983 over 1950 (`examples/coal_hand.rs`) | 0.84 → 0.82 | 0.71 → 0.73 |
+| collieries' share of hands, 2050 | 0.085 → 0.080 | 0.094 → 0.092 |
+| real wage in 2050 over 1750 (chained) | 20.51 → 20.34 | 10.28 → 10.10 |
+| people in 2050 | 489,000 → 489,000 | 1,542,000 → 1,544,000 |
+| processor time, eight runs | 1,244 → 1,249 s | 1,292 → 1,269 s |
+
+Under these rules the collieries read their own line of tasks, which has less
+tending and judging to free than the line they share with the woods under the
+game's rules, so the switch does less here: the hands an hour of the
+collieries' work fall from 1950 to 1983 to 0.86 of 1950's on the settled
+island with it, against 0.89 without. Coal a colliery hand still stands still
+or falls after 1950, where Britain's nearly doubled by 1983, and the island's
+pits barely close; that is an open finding for the backlog, not a fault of
+this line. Nothing was tuned.

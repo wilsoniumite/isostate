@@ -273,6 +273,10 @@ pub struct State {
     /// (T, T): weight carted from town i to town j this year.
     pub trade_F: Mat,
     pub trade_F_year: Mat,
+    /// trade (docs/rules/trade.md; empty while `trade.routes` is off): what each
+    /// route, a pair of towns and a good, sent last month as a share of the
+    /// sender's stock, `(i * T_max + j) * G + g`.
+    pub trade_routes: Vec<f64>,
     pub food_min_acc: Vec<f64>,
     pub projects: Vec<Project>,
     pub rail_links: BTreeSet<(usize, usize)>,
@@ -319,8 +323,8 @@ pub struct State {
     pub town_cells: Vec<Vec<usize>>,
     pub any_counts: Vec<f64>,
     pub cell_firms: Vec<f64>,
-    /// (M, N)
-    pub same_counts: Mat,
+    /// (M, N), kept by row where it is not nought (`firms::SameCounts`)
+    pub same_counts: crate::firms::SameCounts,
 
     // ---------------- land::update_land_use
     /// (NS, N)
@@ -580,6 +584,9 @@ pub struct State {
     /// crossings (docs/rules/crossings.md; empty while it does not act): the
     /// table of where ways cross water, the bridges built, the works under way.
     pub xs: crate::crossings::CrossingState,
+    /// ports (docs/rules/ports.md; empty while it is off): each shore cell's
+    /// berth, the works under way and the berths built.
+    pub ports: crate::ports::PortState,
 
     // ---------------- longrun (docs/rules/longrun.md; empty while `longrun.enabled` is off)
     /// The chained cost of living and the wage scale the bounds and the freight ride on.
@@ -609,6 +616,11 @@ pub struct State {
     /// The link in hand of the linked cost of living and of what is made, and
     /// the years the next link's window is made from. The observer's alone.
     pub linked: crate::linked::LinkedState,
+
+    // ---------------- joint (docs/rules/joint.md; empty while `joint.enabled` is off, and with no good made together)
+    /// The goods made together, the merchants' take of each by town, and what
+    /// was thrown away of them, a table a year.
+    pub joint: crate::joint::JointState,
 
     // ---------------- city (docs/rules/city.md; empty while its rules are off)
     /// Each town's works' hands at the last yearly step, and its works'

@@ -38,8 +38,37 @@
 #   kilogram for kilns, furnaces, arc and electrolysis); ~ an estimate, a stated round number, with the reason
 #   in `note`.
 #
-# The numbers were written from the standard tables named here as they were remembered, not read from them, and are
-# not yet checked against them line by line.
+# What was read (the field `read` of each entry; docs/designs/matter-sources.md and data/SOURCES.md):
+#   The numbers were written from the tables the source codes above name, as they were remembered,
+#   not read from them. On 11 December 2026 (some on the 14th) a sample of rows was read against open
+#   witnesses, and every row's mark says whether it was read and against what. Its first word is one of:
+#     ~             unread: nobody has read this row against a source. This ~ stands alone and is not
+#                   the ~ of the source codes, which marks a number as estimated: an estimate can be
+#                   read, and an unread number can come from a good table
+#     confirmed     every property read agrees with its witness (within 5 per cent, or the stated tolerance)
+#     corrected     a witness showed a property wrong, and the value read is written here
+#     held          a witness showed a property wrong, but the value read breaks a test of matter's,
+#                   so matter's value stands for now (counted as corrected)
+#     source-wrong  a first witness disagreed and a second showed that witness wrong: matter's value stands
+#     unchecked     read for, and no open witness found or opened (the value stands)
+#   Then fields, separated by spaces (P a property, by its column or field name; W a witness's code):
+#     of=P+P        the properties read (absent: the row as a whole)
+#     by=W+W        the witnesses read      on=DATE  the day read, where it is not the head's
+#     fixed=P+P     the properties corrected (or held)    value=P:V  for held: the value read
+#     wrong=P:W/W   the property a witness got wrong: the witness that disagreed / the one that decides
+#     notfound=P+P  the properties read for and not found (in a row read otherwise)
+#     was=P:V       the old value, where the table has no note column
+#   and the old value of a corrected property is kept in a comment on its line, 'was ...'.
+# Witnesses (codes of their own, never a source code):
+#   WD     Wikidata (CC0), https://www.wikidata.org, read through its Query Service
+#   NBSP   papers of the National Bureau of Standards (its Journal of Research and Circulars), https://nvlpubs.nist.gov and archive.org
+#   WP     Wikipedia (CC BY-SA), the article named in data/SOURCES.md, with the date read
+#   NTRS   NACA's Technical Notes and NASA's handbooks on NASA's Technical Reports Server, https://ntrs.nasa.gov
+#   USBM   U.S. Bureau of Mines, Report of Investigations 8980 (1985), https://stacks.cdc.gov/view/cdc/10519
+#   NGA    National Glass Association, Glass Technical Paper FM05-12 (2023), https://www.glass.org
+#   BOOK   books and reports out of copyright (archive.org, Project Gutenberg, Wikisource, Grace's Guide), each named in data/SOURCES.md
+#   WEB    other public pages of makers, museums and public agencies, each named in data/SOURCES.md
+# read 2026-12-11: confirmed 7, corrected 9, source-wrong 1, unchecked 8, unread 46
 #
 # Pure metals (`pure = SYM`) take every property from data/elements.csv unless one is given here: the yield half the
 # annealed tensile strength, the highest service temperature 0.4 of the melting point in kelvin (where creep sets in),
@@ -50,11 +79,13 @@
 # per cent... the five grades below are written from it, not listed.
 
 [[steel]]
+read = "unchecked of=carbon+density+young_gpa by=NBSP+BOOK notfound=tens_mpa on=2026-12-14"
 carbon = [0.1, 0.25, 0.45, 0.8, 1.2]
 
 # ------------------------------------------------------------------ pure metals
 
 [[material]]
+read = "~"
 key = "copper"
 name = "copper"
 family = "metal"
@@ -62,6 +93,7 @@ pure = "Cu"
 src = "H"
 
 [[material]]
+read = "~"
 key = "aluminium"
 name = "aluminium"
 family = "metal"
@@ -69,6 +101,7 @@ pure = "Al"
 src = "H"
 
 [[material]]
+read = "source-wrong of=density+tens_mpa+comp_mpa by=NBSP+WP wrong=tens_mpa:WP/NBSP"
 key = "iron"
 name = "iron (pure)"
 family = "metal"
@@ -79,6 +112,7 @@ comp_mpa = 50
 src = "H"
 
 [[material]]
+read = "corrected of=density+uts_mpa by=WP+WD+BOOK fixed=uts_mpa"
 key = "lead"
 name = "lead"
 family = "metal"
@@ -86,6 +120,7 @@ pure = "Pb"
 src = "H"
 
 [[material]]
+read = "~"
 key = "tin"
 name = "tin"
 family = "metal"
@@ -93,6 +128,7 @@ pure = "Sn"
 src = "H"
 
 [[material]]
+read = "~"
 key = "zinc"
 name = "zinc"
 family = "metal"
@@ -100,6 +136,7 @@ pure = "Zn"
 src = "H"
 
 [[material]]
+read = "~"
 key = "tungsten"
 name = "tungsten"
 family = "metal"
@@ -107,6 +144,7 @@ pure = "W"
 src = "H"
 
 [[material]]
+read = "~"
 key = "silver"
 name = "silver"
 family = "metal"
@@ -114,6 +152,7 @@ pure = "Ag"
 src = "H"
 
 [[material]]
+read = "~"
 key = "gold"
 name = "gold"
 family = "metal"
@@ -121,6 +160,7 @@ pure = "Au"
 src = "H"
 
 [[material]]
+read = "~"
 key = "nickel"
 name = "nickel"
 family = "metal"
@@ -128,6 +168,7 @@ pure = "Ni"
 src = "H"
 
 [[material]]
+read = "~"
 key = "titanium"
 name = "titanium"
 family = "metal"
@@ -135,6 +176,7 @@ pure = "Ti"
 src = "H"
 
 [[material]]
+read = "~"
 key = "magnesium"
 name = "magnesium"
 family = "metal"
@@ -144,6 +186,7 @@ src = "H"
 # ------------------------------------------------------------------ irons and steels
 
 [[material]]
+read = "confirmed of=density+tens_mpa+comp_mpa+young_gpa by=BOOK+WP"
 key = "cast_iron"
 name = "cast iron (grey)"
 family = "metal"
@@ -172,6 +215,7 @@ extra = [["el:C", 0.2]]
 src = "Q"
 
 [[material]]
+read = "confirmed of=density+tens_mpa+comp_mpa+young_gpa by=BOOK on=2026-12-14"
 key = "wrought_iron"
 name = "wrought iron"
 family = "metal"
@@ -218,6 +262,7 @@ src = "B"
 # ------------------------------------------------------------------ tool materials (dies, edges, drills)
 
 [[material]]
+read = "~"
 key = "tool_steel"
 name = "tool steel (1.2% carbon, hardened)"
 family = "metal"
@@ -243,12 +288,13 @@ from = [["mat:steel_120", "Fe"]]
 src = "Q"
 
 [[material]]
+read = "corrected of=density+tens_mpa by=NBSP fixed=tens_mpa notfound=comp_mpa on=2026-12-14"
 key = "hss"
 name = "high-speed steel (18% tungsten)"
 family = "metal"
 density = 8700
 comp_mpa = 2000
-tens_mpa = 1000
+tens_mpa = 1680  # was 1000
 young_gpa = 220
 resist = 5.0e-7
 cond = 20
@@ -269,6 +315,7 @@ from = [["el:Fe", "Fe"], ["el:W", "W"], ["el:Cr", "Cr"], ["el:V", "V"], ["el:C",
 src = "Q"
 
 [[material]]
+read = "~"
 key = "carbide"
 name = "cemented carbide (tungsten carbide in cobalt)"
 family = "metal"
@@ -298,6 +345,7 @@ src = "Q"
 # ------------------------------------------------------------------ copper, tin, zinc, lead alloys
 
 [[material]]
+read = "~"
 key = "bronze"
 name = "bronze (copper and 12% tin)"
 family = "metal"
@@ -322,6 +370,7 @@ from = [["el:Cu", "Cu"], ["el:Sn", "Sn"]]
 src = "Q"
 
 [[material]]
+read = "~"
 key = "brass"
 name = "brass (copper and 30% zinc)"
 family = "metal"
@@ -346,6 +395,7 @@ from = [["el:Cu", "Cu"], ["el:Zn", "Zn"]]
 src = "Q"
 
 [[material]]
+read = "~"
 key = "pewter"
 name = "pewter (tin with antimony and copper)"
 family = "metal"
@@ -370,6 +420,7 @@ from = [["el:Sn", "Sn"], ["el:Sb", "Sb"], ["el:Cu", "Cu"]]
 src = "Q"
 
 [[material]]
+read = "~"
 key = "solder"
 name = "solder (tin and 40% lead)"
 family = "metal"
@@ -394,6 +445,7 @@ from = [["el:Sn", "Sn"], ["el:Pb", "Pb"]]
 src = "Q"
 
 [[material]]
+read = "~"
 key = "stainless"
 name = "stainless steel (18% chromium, 8% nickel)"
 family = "metal"
@@ -419,11 +471,12 @@ from = [["el:Fe", "Fe"], ["el:Cr", "Cr"], ["el:Ni", "Ni"]]
 src = "Q"
 
 [[material]]
+read = "corrected of=density+comp+young_gpa+tens_mpa+comp_mpa by=WP+NTRS fixed=comp_mpa"
 key = "duralumin"
 name = "aluminium alloy (duralumin)"
 family = "metal"
 density = 2780
-comp_mpa = 345
+comp_mpa = 310  # was 345
 tens_mpa = 345
 young_gpa = 73
 resist = 5.8e-8
@@ -444,6 +497,7 @@ from = [["el:Al", "Al"], ["el:Cu", "Cu"], ["el:Mg", "Mg"], ["el:Mn", "Mn"]]
 src = "Q"
 
 [[material]]
+read = "confirmed of=density+tens_mpa+comp_mpa+young_gpa+resist by=NTRS notfound=cond on=2026-12-14"
 key = "titanium_alloy"
 name = "titanium alloy (6% aluminium, 4% vanadium)"
 family = "metal"
@@ -472,10 +526,11 @@ note = "two vacuum arc remelts at about 1 kWh a kg each, and the losses of a tit
 # ------------------------------------------------------------------ fired clay, glass, refractories
 
 [[material]]
+read = "corrected of=density+comp_mpa by=WP fixed=density notfound=tens_mpa on=2026-12-14"
 key = "brick"
 name = "brick (fired clay)"
 family = "ceramic"
-density = 1800
+density = 2000  # was 1800
 comp_mpa = 20
 tens_mpa = 2
 young_gpa = 15
@@ -496,6 +551,7 @@ src = "Q;G"
 note = "a clamp or a Hoffmann kiln: 2 to 4 MJ a kg of brick"
 
 [[material]]
+read = "~"
 key = "fired_clay"
 name = "fired clay (tiles, pipes, terracotta)"
 family = "ceramic"
@@ -519,6 +575,7 @@ from = [["ore:fireclay and kaolin", "Al"], ["min:quartz", "Si"], ["min:hematite"
 src = "Q"
 
 [[material]]
+read = "~"
 key = "porcelain"
 name = "porcelain"
 family = "ceramic"
@@ -542,6 +599,7 @@ from = [["cpd:K2CO3", "K"], ["min:kaolinite", "Al"], ["min:quartz", "Si"]]
 src = "Q;G"
 
 [[material]]
+read = "~"
 key = "glass_potash"
 name = "glass (potash, of the forest)"
 family = "glass"
@@ -567,12 +625,13 @@ src = "Q;~"
 note = "pot furnaces fired with wood, about four times the heat of a modern tank"
 
 [[material]]
+read = "corrected of=density+comp_mpa+tens_mpa+young_gpa+cond by=NGA+WP fixed=tens_mpa on=2026-12-14"
 key = "glass"
 name = "glass (soda-lime)"
 family = "glass"
 density = 2500
 comp_mpa = 1000
-tens_mpa = 45
+tens_mpa = 41  # was 45
 young_gpa = 70
 cond = 1.0
 t_max_c = 500
@@ -591,6 +650,7 @@ from = [["cpd:Na2CO3", "Na"], ["cpd:CaCO3", "Ca"], ["min:magnesite", "Mg"], ["mi
 src = "Q"
 
 [[material]]
+read = "~"
 key = "firestone"
 name = "firestone (dressed sandstone or ganister)"
 family = "refractory"
@@ -612,6 +672,7 @@ from = [["min:quartz", "Si"]]
 src = "~"
 
 [[material]]
+read = "~"
 key = "glass_wool"
 name = "glass wool (insulation)"
 family = "glass"
@@ -634,10 +695,11 @@ from = [["mat:glass", "Si"]]
 src = "Q"
 
 [[material]]
+read = "corrected of=density by=WP fixed=density notfound=comp_mpa+t_max_c on=2026-12-14"
 key = "fireclay_brick"
 name = "fireclay brick (refractory)"
 family = "refractory"
-density = 2100
+density = 2000  # was 2100
 comp_mpa = 25
 young_gpa = 20
 cond = 1.2
@@ -656,6 +718,7 @@ from = [["min:kaolinite", "Al"], ["min:quartz", "Si"]]
 src = "Q;G"
 
 [[material]]
+read = "~"
 key = "silica_brick"
 name = "silica brick (refractory)"
 family = "refractory"
@@ -678,11 +741,12 @@ from = [["cpd:CaCO3", "Ca"], ["min:quartz", "Si"]]
 src = "Q;G"
 
 [[material]]
+read = "corrected of=density+comp_mpa by=USBM fixed=comp_mpa on=2026-12-14"
 key = "magnesite_brick"
 name = "magnesite brick (basic refractory)"
 family = "refractory"
 density = 2900
-comp_mpa = 50
+comp_mpa = 30  # was 50
 young_gpa = 40
 cond = 4.0
 t_max_c = 2000
@@ -700,6 +764,7 @@ from = [["min:magnesite", "Mg"], ["min:hematite", "Fe"], ["min:quartz", "Si"]]
 src = "Q;G"
 
 [[material]]
+read = "~"
 key = "alumina_brick"
 name = "high-alumina brick (refractory)"
 family = "refractory"
@@ -722,6 +787,7 @@ from = [["cpd:Al2O3", "Al"], ["min:quartz", "Si"]]
 src = "Q;G"
 
 [[material]]
+read = "~"
 key = "carbon_block"
 name = "carbon block (refractory and electrode)"
 family = "refractory"
@@ -748,6 +814,7 @@ src = "Q"
 # ------------------------------------------------------------------ binders, mortars, concrete, masonry
 
 [[material]]
+read = "~"
 key = "quicklime"
 name = "quicklime"
 family = "binder"
@@ -765,6 +832,7 @@ src = "Q"
 note = "the shaft kiln: 4 to 5 MJ a kg of lime, of which 3.2 is the reaction"
 
 [[material]]
+read = "confirmed of=density+comp by=WP+WD"
 key = "slaked_lime"
 name = "slaked lime (for lime mortar)"
 family = "binder"
@@ -779,6 +847,7 @@ from = [["mat:quicklime", "Ca"], ["water", "H"]]
 src = "Q"
 
 [[material]]
+read = "~"
 key = "hydraulic_lime"
 name = "hydraulic lime"
 family = "binder"
@@ -796,6 +865,7 @@ from = [["min:calcite", "Ca"], ["min:kaolinite", "Al"], ["min:quartz", "Si"]]
 src = "Q;B"
 
 [[material]]
+read = "~"
 key = "portland"
 name = "Portland cement"
 family = "binder"
@@ -815,6 +885,7 @@ src = "Q"
 note = "a dry kiln: 3 to 4 MJ a kg of clinker (the wet process of 1950: 6), and 110 kWh a tonne of grinding"
 
 [[material]]
+read = "confirmed of=density+comp_mpa by=BOOK on=2026-12-14"
 key = "brickwork_lime"
 name = "brickwork in lime mortar"
 family = "masonry"
@@ -830,6 +901,7 @@ note = "historic brickwork's crushing strength: 2 to 6 MPa"
 mix = [["mat:brick", 0.80], ["mat:slaked_lime", 0.04], ["min:quartz", 0.14], ["water", 0.02]]
 
 [[material]]
+read = "unchecked of=density by=BOOK notfound=comp_mpa"
 key = "brickwork_cement"
 name = "brickwork in cement mortar"
 family = "masonry"
@@ -844,6 +916,7 @@ src = "E"
 mix = [["mat:brick", 0.80], ["mat:portland", 0.04], ["min:quartz", 0.14], ["water", 0.02]]
 
 [[material]]
+read = "unchecked of=density by=BOOK notfound=comp_mpa"
 key = "ashlar"
 name = "stone masonry (dressed limestone in lime mortar)"
 family = "masonry"
@@ -859,6 +932,7 @@ note = "ashlar of a sound limestone; granite ashlar stands twice the crushing an
 mix = [["ore:limestone", 0.92], ["mat:slaked_lime", 0.02], ["min:quartz", 0.05], ["water", 0.01]]
 
 [[material]]
+read = "~"
 key = "lime_concrete"
 name = "lime concrete (hydraulic lime binder)"
 family = "concrete"
@@ -873,6 +947,7 @@ src = "B"
 mix = [["mat:hydraulic_lime", 0.15], ["min:quartz", 0.30], ["crushed:limestone", 0.48], ["water", 0.07]]
 
 [[material]]
+read = "confirmed of=density+comp_mpa+young_gpa by=WP+BOOK"
 key = "concrete"
 name = "concrete (Portland cement)"
 family = "concrete"
@@ -888,6 +963,7 @@ src = "E"
 mix = [["mat:portland", 0.13], ["min:quartz", 0.30], ["crushed:limestone", 0.50], ["water", 0.07]]
 
 [[material]]
+read = "unchecked of=density by=WEB notfound=comp_mpa+tens_mpa+bend_mpa on=2026-12-14"
 key = "reinforced_concrete"
 name = "reinforced concrete"
 family = "concrete"
@@ -910,6 +986,7 @@ keys = ["reinforced"]
 # ------------------------------------------------------------------ grown: timber, fibres, hides, latex
 
 [[material]]
+read = "unchecked of=density+young_gpa by=BOOK notfound=comp_mpa+tens_mpa on=2026-12-14"
 key = "softwood"
 name = "timber, softwood (pine, spruce)"
 family = "wood"
@@ -928,6 +1005,7 @@ comp = [["CH1.44O0.66·0.33H2O", 1.0]]
 made = "code"
 
 [[material]]
+read = "unchecked of=density+young_gpa by=BOOK notfound=comp_mpa+tens_mpa on=2026-12-14"
 key = "hardwood"
 name = "timber, hardwood (oak)"
 family = "wood"
@@ -946,6 +1024,7 @@ comp = [["CH1.44O0.66·0.33H2O", 1.0]]
 made = "code"
 
 [[material]]
+read = "confirmed of=density+fibre_mpa+tens_mpa by=BOOK on=2026-12-14"
 key = "wool"
 name = "wool"
 family = "fibre"
@@ -962,6 +1041,7 @@ comp = [["C5H8NO2", 1.0]]
 made = "code"
 
 [[material]]
+read = "unchecked of=density+fibre_mpa+young_gpa by=WP notfound=tens_mpa"
 key = "flax"
 name = "flax (linen)"
 family = "fibre"
@@ -978,6 +1058,7 @@ comp = [["C6H10O5", 1.0]]
 made = "code"
 
 [[material]]
+read = "~"
 key = "hemp"
 name = "hemp"
 family = "fibre"
@@ -995,6 +1076,7 @@ comp = [["C6H10O5", 1.0]]
 made = "code"
 
 [[material]]
+read = "~"
 key = "cotton"
 name = "cotton"
 family = "fibre"
@@ -1011,6 +1093,7 @@ comp = [["C6H10O5", 1.0]]
 made = "code"
 
 [[material]]
+read = "~"
 key = "silk"
 name = "silk"
 family = "fibre"
@@ -1027,6 +1110,7 @@ comp = [["C3H5NO2", 1.0]]
 made = "code"
 
 [[material]]
+read = "~"
 key = "leather"
 name = "leather"
 family = "leather"
@@ -1043,6 +1127,7 @@ comp = [["C5H9NO2", 1.0]]
 made = "code"
 
 [[material]]
+read = "~"
 key = "paper"
 name = "paper"
 family = "paper"
@@ -1058,6 +1143,7 @@ comp = [["C6H10O5", 1.0]]
 made = "code"
 
 [[material]]
+read = "~"
 key = "natural_rubber"
 name = "rubber, natural (vulcanised)"
 family = "rubber"
@@ -1080,6 +1166,7 @@ from = [["mat:latex", "C"], ["el:S", "S"]]
 src = "P"
 
 [[material]]
+read = "~"
 key = "latex"
 name = "latex (raw rubber)"
 family = "rubber"
@@ -1096,6 +1183,7 @@ comp = [["C5H8", 1.0]]
 made = "code"
 
 [[material]]
+read = "~"
 key = "gutta_percha"
 name = "gutta-percha"
 family = "rubber"
@@ -1112,6 +1200,7 @@ comp = [["C5H8", 1.0]]
 made = "code"
 
 [[material]]
+read = "~"
 key = "synthetic_rubber"
 name = "rubber, synthetic (styrene-butadiene)"
 family = "rubber"
@@ -1136,6 +1225,7 @@ src = "Q;~"
 # ------------------------------------------------------------------ plastics
 
 [[material]]
+read = "~"
 key = "bakelite"
 name = "Bakelite (phenol-formaldehyde)"
 family = "plastic"
@@ -1161,11 +1251,12 @@ src = "Q;~"
 note = "phenol from coal tar, written here from the refinery's fractions"
 
 [[material]]
+read = "corrected of=density+comp_mpa+tens_mpa+young_gpa+t_max_c+cond by=WP+WEB fixed=comp_mpa on=2026-12-14"
 key = "pvc"
 name = "PVC"
 family = "plastic"
 density = 1400
-comp_mpa = 60
+comp_mpa = 66  # was 60
 tens_mpa = 50
 young_gpa = 3
 cond = 0.19
@@ -1185,6 +1276,7 @@ from = [["el:Cl", "Cl"], ["cpd:C2H6", "C"]]
 src = "Q"
 
 [[material]]
+read = "~"
 key = "polyethylene"
 name = "polyethylene"
 family = "plastic"
@@ -1209,6 +1301,7 @@ from = [["cpd:C2H6", "C"]]
 src = "Q"
 
 [[material]]
+read = "~"
 key = "nylon"
 name = "nylon"
 family = "plastic"
@@ -1236,6 +1329,7 @@ src = "Q;~"
 # ------------------------------------------------------------------ silicon by purity
 
 [[material]]
+read = "~"
 key = "silicon_met"
 name = "silicon, metallurgical (98%)"
 family = "semiconductor"
@@ -1263,6 +1357,7 @@ src = "Q"
 note = "11 to 13 kWh a kg in the submerged arc"
 
 [[material]]
+read = "~"
 key = "silicon_solar"
 name = "silicon, solar (99.9999%)"
 family = "semiconductor"
@@ -1290,6 +1385,7 @@ src = "Q"
 note = "the Siemens reactor: 100 to 150 kWh a kg of polysilicon"
 
 [[material]]
+read = "~"
 key = "silicon_electronic"
 name = "silicon, electronic (99.9999999%)"
 family = "semiconductor"
@@ -1319,6 +1415,7 @@ note = "half the solar silicon is lost to the kerf and the crucible's ends (stat
 # ------------------------------------------------------------------ magnets
 
 [[material]]
+read = "unchecked of=density+young_gpa by=WP notfound=comp_mpa+bh_kj_m3 on=2026-12-14"
 key = "steel_magnet"
 name = "magnet steel (1% carbon, hardened)"
 family = "magnet"
@@ -1345,6 +1442,7 @@ from = [["mat:wrought_iron", "Fe"], ["el:C", "C"]]
 src = "Q"
 
 [[material]]
+read = "~"
 key = "alnico"
 name = "alnico (aluminium, nickel, cobalt, iron)"
 family = "magnet"
@@ -1371,17 +1469,18 @@ from = [["el:Fe", "Fe"], ["el:Co", "Co"], ["el:Ni", "Ni"], ["el:Al", "Al"], ["el
 src = "Q"
 
 [[material]]
+read = "corrected of=density+comp_mpa+tens_mpa+young_gpa+hv_mpa+bh_kj_m3+t_max_c by=WEB fixed=comp_mpa+hv_mpa on=2026-12-14"
 key = "ferrite_magnet"
 name = "ferrite magnet (barium ferrite)"
 family = "magnet"
 density = 4900
-comp_mpa = 600
+comp_mpa = 700  # was 600
 tens_mpa = 30
 young_gpa = 150
 cond = 4
 t_max_c = 250
 corrosion = 0.99
-hv_mpa = 6000
+hv_mpa = 5200  # was 6000
 work = 0.3
 bh_kj_m3 = 28
 src = "H"
@@ -1396,6 +1495,7 @@ from = [["cpd:BaCO3", "Ba"], ["min:hematite", "Fe"]]
 src = "Q"
 
 [[material]]
+read = "~"
 key = "ndfeb"
 name = "neodymium magnet"
 family = "magnet"

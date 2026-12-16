@@ -190,3 +190,49 @@ isostate-core sweep --seeds gate --rules game --families 6 --start settled,landf
   12 of 29 both times, landfall's 14 then 15 of 25, and the colony's check
   14 then 12 of 24 (people in 1900, the towns' share in 1850 over 1750 and
   the real wage's growth to 1850 leave their bands; years of hunger come in).
+
+## The rungs' ideas (step 4, stage 3)
+
+Under `tasks.rungs` ([tasks.md](tasks.md), "Rungs"; refused without this
+switch) 31 more ideas are laid (`rungs = true` in `data/content.toml`), 29 of them a
+later generation of a machine for tasks and two the first ideas of the pit's own machines, with history's year of first use in
+`data/abroad_history.toml` and its parents (`needs`, `Content::tech_needs`),
+all from [docs/designs/ladders.md](../designs/ladders.md). Their first rungs are
+the machines' own ideas above. By machine, each with its parents:
+
+- the electric drive: unit drive (electrical works), the fork-lift and the
+  pallet (the motor vehicle), variable-speed drives (the electric drive);
+- the tractor: rubber tyres and the power take-off (the lorry on pneumatic
+  tyres), the three-point hitch (the tractor), the large four-wheel-drive
+  tractor (the diesel lorry), steering by satellite (the computer on the desk);
+- the cutter: the face conveyor (the cutter), the power loader (the cutter and
+  the face conveyor), powered roof supports (the power loader);
+- the combine: the self-propelled combine (the tractor), the corn head and the
+  pipeline milker, and the rotary combine (both the self-propelled combine);
+- office machines: punched cards (electrical works), the electric typewriter
+  (unit drive);
+- office computing: the computer on the desk (office computing), the web (the
+  computer on the desk), computing by the hour (the web);
+- models: models that reason (models);
+- the moving line: the lean line (the moving line);
+- the automatic machine: computer numerical control (the automatic machine and
+  office computing), the flexible cell (computer numerical control and the
+  industrial robot);
+- the robot: the cheaper, faster arm (the industrial robot), the arm beside
+  people (the cheaper arm);
+- the lorry: the lorry on pneumatic tyres and the diesel lorry (the motor
+  vehicle), the heavy articulated lorry (the diesel lorry), the container (the
+  motor vehicle), lorries routed by computer (the articulated lorry and the
+  computer on the desk);
+- the pit's own machines ([docs/designs/pit-machines.md](../designs/pit-machines.md),
+  "The new uses"), each the first idea and the one rung of a use laid only under
+  the switch: locomotives and belts below ground, `pit_haulage`, 1912 (the face
+  conveyor and the motor vehicle), and the pit run from one room, `pit_minding`,
+  1976 (office computing).
+
+Where the page names no parent the rung's parent is its own machine's idea
+(five rungs). An idea with parents is found on the island only once every
+parent is known there, by the one chance at a progress of 1 where it has no
+goods to wait on (none of the rungs has until stage 2); by sea it comes in
+history's year whatever its parents.
+

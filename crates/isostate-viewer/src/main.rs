@@ -33,6 +33,7 @@ mod fences;
 mod fields;
 mod frames;
 mod game;
+mod goods_list;
 mod ground;
 mod hand_tab;
 mod handover;
@@ -151,6 +152,9 @@ struct Args {
     /// each picture as moments of the water side by side: how many, and how many seconds apart
     /// (`--strip`)
     strip: Option<(usize, f32)>,
+    /// a strip taken while the camera slides sideways, this many cells a frame to the right
+    /// (to the left if less than nought: `--pan`)
+    pan: Option<f32>,
     /// the part of each picture that is kept (`--crop`)
     crop: Option<Crop>,
     tilt: bool,
@@ -266,46 +270,47 @@ const USAGE: &str = "Isolated State: the game, and a viewer for recorded runs.
   isostate-viewer [RUN.bin] [options]
 
 With nothing at all on the command line, the start page opens: the saved games to go on with,
-a new island, and the command line each choice runs. Any option skips it.
+a new game, and the command line each choice runs. Any option skips it.
 
-With no run named, the game is a sandbox: nobody plays a family, and the island is watched
-and changed by hand. With nothing else asked for, the island's session is gone on with where
+A game is played on a region of a small planet, which the planet's number (--seed) makes.
+With no run named, the game is a sandbox: nobody plays a family, and the region is watched
+and changed by hand. With nothing else asked for, the planet's session is gone on with where
 it was left, behind a short card (Go on, or Begin again). --family plays the family game instead.
 
   --start-page         open the start page (with --size WxH, its window's size)
 
   --family             the family game: one family among six, its orders, its cards, the
-                       ranking at the end. With nothing else asked for, the island's saved
+                       ranking at the end. With nothing else asked for, the planet's saved
                        family game is gone on with
-  --new                a new game, whatever is saved (with nothing else asked for, the island's
+  --new                a new game, whatever is saved (with nothing else asked for, the planet's
                        session, or with --family its saved game, is gone on with)
-  --seed N             which island (7); a new game
+  --seed N             which planet (7); a new game
   --landfall           a new game begun at landfall: one town of 5,000 settlers in a corner of
-                       the island, its people answering to the free land, and settlers coming
+                       the region, its people answering to the free land, and settlers coming
                        by sea (docs/rules/landfall.md). A saved game says its start itself
-  --settlers on|off    a new game with settlers by ship or without (on at landfall, off on
-                       the settled island). A saved game says how it began
+  --settlers on|off    a new game with settlers by ship or without (on at landfall, off in
+                       a settled start). A saved game says how it began
   --ideas-by-sea on|off
                        a new game whose ports learn from abroad, or not (on at landfall, off
-                       on the settled island). In a game both are switches of the Rules tab
+                       in a settled start). In a game both are switches of the Rules tab
   --experimental       a new game under the experimental rules: the newest systems, not yet
-                       the game's and not through its checks, on a planet of their own
-                       (docs/designs/experimental.md). A saved game says its rules itself
+                       the game's and not through its checks (docs/designs/experimental.md),
+                       on the game's own planet. A saved game says its rules itself
   --island NAME=VALUE[,NAME=VALUE...]
-                       a new game on an island made otherwise. The land is a piece of a planet
-                       made from the island's number, and the planet's knobs are its settings:
+                       a new game on a planet made otherwise. The region is a piece of a planet
+                       made from the planet's number, and the planet's knobs are its settings:
                        radius (km, 350), land (the share of the planet that is land, 0.3), rain,
                        wander and coal (times as much, 1) and the rest; then ore, stone, clay
                        and woods (times as rich, 1), people (in 1750: 135000, or 5000 at
-                       landfall) and towns (the first towns of the settled island, 6). Each has
+                       landfall) and towns (the first towns of a settled start, 6). Each has
                        a range (docs/rules/land.md, \"The island's settings\"). lat and lon
                        (degrees north and east, both or neither) put the region's middle on the
                        planet, moved onto land where it would fall in the sea; left out, the
                        game puts it where the most climates meet. A saved game says its
-                       island's settings itself
+                       planet's settings itself
   --load FILE          go on with this saved game
-  --save FILE          keep the game in FILE instead of the island's autosave
-  --keep               keep the game in the island's autosave (a sandbox in its session) though
+  --save FILE          keep the game in FILE instead of the planet's autosave
+  --keep               keep the game in the planet's autosave (a sandbox in its session) though
                        the start is not plain play (--advance, --demo, --script); with nobody
                        at the game it needs ISOSTATE_SAVES to name the folder
   --showcase           the showcase island: everything the game can draw set out on a
@@ -316,23 +321,22 @@ it was left, behind a short card (Go on, or Begin again). --family plays the fam
   --go NAME            open the showcase with the camera on the thing NAME names: the first
                        whose name is NAME, or else the first whose name has every word of it
                        (\"coke furnace 1760 38\"; --list shows the names)
-  --town NAME          open with the camera on the town NAME names, as the island named it: the
+  --town NAME          open with the camera on the town NAME names, as the game named it: the
                        first whose name is NAME, or begins with it, or has it in it, in any
                        case (\"--town sand\" finds Sandmere); --at, --dist and the rest still move it
   --sandbox            a sandbox where the family game would open: pictures, a script and
                        --demo play the family game unless this is given. In a sandbox a tray
-                       of tools under the clock changes the island by hand (money, people,
+                       of tools under the clock changes the region by hand (money, people,
                        the harvest) or runs it on a year, ten or twenty-five. A sandbox is
-                       kept in its island's session (sandbox/island-7-families-6.json in the
+                       kept in its planet's session (sandbox/island-7-families-6.json in the
                        saved games' folder), never in the family's saved game; a plain start
-                       goes on with it, and any other start makes the island anew and sets
+                       goes on with it, and any other start makes the game anew and sets
                        the session before it aside (.previous.json)
   --families N         how many great families (6; from 1 to 30)
   --to YEAR            the last year a new game is played to (2050; from 1900 to 2050). Kept in
-                       its save: a game gone on with is played to its own. Past 1900 the island
-                       is hungry until the content after 1900 is written
+                       its save: a game gone on with is played to its own
   --advance N          play N years before the game opens (in the family game a trial: it is
-                       kept among the trials, apart from the island's own saved game)
+                       kept among the trials, apart from the planet's own saved game)
   --demo               the family builds a works and buys land in its first year (a trial too)
   --year Y             open on this year
   --size WxH           the size of the window or the pictures (1600x1000)
@@ -341,7 +345,7 @@ it was left, behind a short card (Go on, or Begin again). --family plays the fam
                        10 while the window is behind others
   --measure            measure how long a frame takes on this machine: the window goes to a
                        few set views (with --showcase the real places with the most on them;
-                       in a game the island from afar, its first town and years going by),
+                       in a game the region from afar, its first town and years going by),
                        counts each one's frames for six seconds, with no frame cap and no
                        waiting for the screen, and stops: a table of them is printed and kept
                        with the notes (frames-DAY-TIME.txt), with the graphics card's own time
@@ -363,10 +367,10 @@ it was left, behind a short card (Go on, or Begin again). --family plays the fam
                        the sea over ground under or above the tide, rivers, lakes, ground under
                        the tide with no water drawn, dry land, and the heights; and stop.
                        --probe shore counts the whole shore's ground under the tide with no water
-                       --probe marsh lists the island's marshes, the largest first, and where
+                       --probe marsh lists the region's marshes, the largest first, and where
   --xray               draw the water solid: the sea and the lakes red, the rivers blue, so a
                        picture shows what is water and what is ground painted like it
-  --bare               draw the island alone: no bars, panels, cards, labels or buttons over it.
+  --bare               draw the region alone: no bars, panels, cards, labels or buttons over it.
                        They are still there, unseen, for a script to press (bare:on and bare:off
                        turn it on and off within a script)
 
@@ -377,7 +381,8 @@ Pictures and checks with no window:
                        the opening view. WORDS, in any order: a panel (family, holdings,
                        markets, news, hand, rules, families or none), a map view as for
                        --overlay, and island
-                       or open:GOOD for what the Markets panel shows (island:months and
+                       or open:GOOD or open:GROUP (a goods group, by its name or label)
+                       for what the Markets panel shows (island:months and
                        open:GOOD:months for its charts month by month)
   --shot PATH          a picture of the opening view
   --wait S             the longest a picture waits for the renderer's shaders (45; 120 with --shots)
@@ -386,22 +391,27 @@ Pictures and checks with no window:
                        ripples), so that a picture of it is the same every time it is taken
   --strip N,STEP       each picture is N moments of the water, STEP seconds apart, from --time
                        (or 0), side by side in one picture, four to a row: its movement at a look
+  --pan CELLS          with --strip N,STEP, the moments are taken while the camera slides to the
+                       right, CELLS map cells a frame (to the left if less than nought), STEP
+                       frames apart (after 30 frames of sliding), the water moving unless
+                       --time holds it: how the picture holds up while the view moves
   --crop X,Y,W,H       keep only that part of each picture (--shot, --view, --shots, and
                        --page-shot), in its pixels from the top left; --crop WxH keeps that
                        much about its middle
   --ground-debug       draw the ground as flat class colours and nothing else
   --class-map          write the CPU's land class under every pixel of each view, and stop
   --script STEPS       play keys and clicks and print what happens (see src/script.rs)
-  --page-shot PATH[,more][,family][,start:WORD][,settlers:off][,ideas-by-sea:off][,experimental][,tip:NAME][,begin]
+  --page-shot PATH[,more][,family][,start:WORD][,settlers:off][,ideas-by-sea:off][,experimental][,tip:NAME][,begin][,goon]
                        a picture of the start page, with More open, with the family game
                        chosen, with a start chosen and landfall's switches off, and then
                        Begin pressed: the game it starts takes a picture of its own
-                       (PATH-island.png)
+                       (PATH-island.png). With goon, Go on pressed for the newest saved
+                       game: where its planet is not stored yet, the page as it waits for it
 
 The standard shots (src/shots.rs) and the lab (src/lab.rs):
 
   --shots DIR          play the whole game, take the standard shots into DIR, and stop
-  --land-shots DIR     the same for the far views of the land: five cameras (the whole island,
+  --land-shots DIR     the same for the far views of the land: five cameras (the whole region,
                        mid distance over lowland wood, a hill margin, a town's surroundings,
                        the snow line) in 1800 and 1900, in summer, in October and in midwinter
   --shots-compare DIR  with --shots: set each beside the shot of the same name in DIR
@@ -415,8 +425,9 @@ The standard shots (src/shots.rs) and the lab (src/lab.rs):
   --tilt               with --lab: through the miniature focus
   --loupe N            with --lab: enlarge the close picture N times (1 to 8)
   --turn D             with --lab: turn each thing D degrees about its middle
-  --census DIR         play five islands (or the one --seed names) from 1750 to 2050, build
-                       every year's scenery and count each kind of building it builds; write
+  --census DIR         play the games of five planets (or of the one --seed names) from 1750
+                       to 2050, build every year's scenery and count each kind of building
+                       it builds; write
                        each game and the census of every game in DIR, and stop. The showcase
                        paints red the bubble of a thing no game of its census built
                        (assets/census.txt, a copy of DIR/census.txt)
@@ -553,6 +564,7 @@ fn parse(v: &[String]) -> Result<Args, String> {
         measure: false,
         relief: 1.0,
         strip: None,
+        pan: None,
         crop: None,
         tilt: true,
         views: Vec::new(),
@@ -660,6 +672,14 @@ fn parse(v: &[String]) -> Result<Args, String> {
                     return Err(format!("{opt}: a strip is 2 to {STRIP_MOST} moments, more than nought seconds apart (--strip 6,0.4)"));
                 }
                 a.strip = Some((n, step));
+                i += 1;
+            }
+            "--pan" => {
+                let c: f32 = number(opt, &next(i)?)?;
+                if c == 0.0 {
+                    return Err(format!("{opt}: the camera slides some cells a frame, to the right or (less than nought) to the left, not {c}"));
+                }
+                a.pan = Some(c);
                 i += 1;
             }
             "--crop" => { a.crop = Some(Crop::parse(opt, &next(i)?)?); i += 1; }
@@ -837,6 +857,9 @@ fn parse(v: &[String]) -> Result<Args, String> {
     if a.strip.is_some() && a.script.is_some() {
         return Err("--strip is for --shot, --view and --shots: a script takes its moments with time:SECONDS and shot:PATH steps".into());
     }
+    if a.pan.is_some() && a.strip.is_none() {
+        return Err("--pan slides the camera while a strip is taken: give --strip N,STEP with it".into());
+    }
     if a.measure && (a.script.is_some() || a.shots.is_some() || a.shot.is_some() || !a.views.is_empty()) {
         return Err("--measure measures the frames of a window someone would play in: it does not go with --script, --shot, --view or --shots".into());
     }
@@ -1002,6 +1025,10 @@ struct ShotPlan {
     default_season: Option<f32>,
     /// each picture as moments of the water: how many, how many seconds apart, from what moment
     strip: Option<(usize, f32, f32)>,
+    /// a strip taken while the camera slides sideways, this many cells a frame (`--pan`)
+    pan: Option<f32>,
+    /// how far the camera has slid so far, and over how many frames
+    slid: (f32, u32),
     /// the part of each picture kept
     crop: Option<Crop>,
     /// the moment of the strip to be taken next, and those taken, as they come back
@@ -1356,7 +1383,7 @@ fn main() {
         let rules = args.load.as_ref().and_then(|p| isostate_core::save::Save::from_text(&std::fs::read_to_string(p).ok()?).ok()).map_or(isostate_core::params::Rules::Game, |s| s.played_under());
         // (with the production tree laid as the rules lay it: town gas and beer are the tree's goods)
         let c = isostate_core::tree::content(&rules.params(), rules.content()).unwrap_or_else(|_| rules.content());
-        let goods: Vec<replay::Good> = c.good_name.iter().zip(&c.good_label).map(|(name, label)| replay::Good { name: name.clone(), label: label.clone(), kind: None, weight: None, price: None, begins: None }).collect();
+        let goods: Vec<replay::Good> = c.good_name.iter().zip(&c.good_label).map(|(name, label)| replay::Good { name: name.clone(), label: label.clone(), weight: None, price: None, begins: None }).collect();
         refuse_map_views(&args, |w| overlay::complaint_among(w, &goods));
     }
     let t0 = std::time::Instant::now();
@@ -1453,14 +1480,20 @@ fn main() {
     }
     if let Some(me) = families.as_ref().and_then(|f| f.player()) {
         let at = r.header.towns.get(me.seat).map(|t| cen[t.node]).unwrap_or((0.0, 0.0));
-        eprintln!("you are the {} family of {} ({:.1},{:.1}), with {} in hand", me.name, me.seat_name, at.0, at.1, ui::money(me.cash));
+        // (a sandbox's family 0 is nobody's: no family is played there, and the others are listed alone)
+        if args.sandbox {
+            eprintln!("a sandbox: nobody plays a family; the families are");
+            eprintln!("  the {} family of {} ({:.1},{:.1})", me.name, me.seat_name, at.0, at.1);
+        } else {
+            eprintln!("you are the {} family of {} ({:.1},{:.1}), with {} in hand", me.name, me.seat_name, at.0, at.1, ui::money(me.cash));
+        }
         for fr in families.as_ref().map(|f| f.families.as_slice()).unwrap_or(&[]) {
             if fr.rep.index != me.rep.index {
                 let at = r.header.towns.get(fr.seat).map(|t| cen[t.node]).unwrap_or((0.0, 0.0));
                 eprintln!("  the {} family of {} ({:.1},{:.1})", fr.name, fr.seat_name, at.0, at.1);
             }
         }
-        for firm in me.rep.firms.iter().filter_map(|&f| r.header.firms.get(f)) {
+        for firm in me.rep.firms.iter().filter_map(|&f| r.header.firms.get(f)).filter(|_| !args.sandbox) {
             eprintln!("  {} at {},{}", firm.name, firm.cell % r.w, firm.cell / r.w);
         }
     }
@@ -1658,7 +1691,8 @@ fn main() {
     app.add_systems(Update, tell_pace.after(advance_time));
     terrain::register(&mut app);
     // the water held still (--time), and for a strip from its first moment
-    app.insert_resource(terrain::WaterClock(args.time.or(args.strip.map(|_| 0.0))));
+    // (a panning strip leaves the water moving, unless --time holds it)
+    app.insert_resource(terrain::WaterClock(args.time.or(args.strip.filter(|_| args.pan.is_none()).map(|_| 0.0))));
     built::register(&mut app);
     tree_fade::register(&mut app);
     let mut start_overlay = overlay::MapOverlay::new(None, 0);
@@ -1757,7 +1791,7 @@ fn main() {
         // some frames for it to settle (take_shot); for the shaders no longer than this, which a busy
         // machine taking the standard shots has been given more of (`--wait` says how long)
         let wait = args.wait.unwrap_or(if args.shots.is_some() { 120.0 } else { 45.0 });
-        app.insert_resource(ShotPlanArgs { views, size: args.size, frames: args.frames, wait, default_dist: dist, default_look: look_at, strip: args.strip.map(|(n, step)| (n, step, args.time.unwrap_or(0.0))), crop: args.crop });
+        app.insert_resource(ShotPlanArgs { views, size: args.size, frames: args.frames, wait, default_dist: dist, default_look: look_at, strip: args.strip.map(|(n, step)| (n, step, args.time.unwrap_or(0.0))), pan: args.pan, crop: args.crop });
         app.add_systems(Update, take_shot.after(toasts));
         watching = Some(PipelinesWaiting::watch(&mut app));
     }
@@ -1921,7 +1955,8 @@ fn refuse_map_views(args: &Args, complaint: impl Fn(&str) -> Option<String>) {
     let opened = |w: &String| {
         let lower = w.to_ascii_lowercase();
         let end = if lower.ends_with(":months") { w.len() - ":months".len() } else { w.len() };
-        lower[..end].starts_with("open:").then(|| format!("price:{}", &w["open:".len()..end]))
+        // (a goods group, "open:iron_steel", is no good to price, and is not asked about)
+        lower[..end].strip_prefix("open:").filter(|name| !goods_list::known_group(name)).map(|_| format!("price:{}", &w["open:".len()..end]))
     };
     let words = args.overlay.iter().map(|w| ("--overlay", w.clone()))
         .chain(args.views.iter().filter_map(|v| v.overlay.as_ref().map(|w| ("--view", w.clone()))))
@@ -2008,6 +2043,7 @@ struct ShotPlanArgs {
     default_look: (f32, f32),
     /// how many moments, how many seconds apart, from what moment (`--strip`, `--time`)
     strip: Option<(usize, f32, f32)>,
+    pan: Option<f32>,
     crop: Option<Crop>,
 }
 
@@ -2178,6 +2214,8 @@ fn setup_world(
             default_look: shot.default_look,
             default_season: forced.0,
             strip: shot.strip,
+            pan: shot.pan,
+            slid: (0.0, 0),
             crop: shot.crop,
             moment: 0,
             taken: Default::default(),
@@ -2246,6 +2284,21 @@ fn spawn_view_camera<'a>(commands: &'a mut Commands, lk: &Look, orbit: &Orbit, t
         },
         orbit_transform(orbit),
     ));
+    if lk.ambient_occlusion.temporal {
+        // the edges smoothed over the frames before, the camera nudged by a fraction of a
+        // pixel each frame, and the ambient occlusion's grain drawn afresh each frame (Bevy
+        // turns its noise with the jitter), so that the grain is resolved over frames and
+        // moves with the scene instead of standing still on the screen. It brings the
+        // depth and motion prepasses with it, and needs Msaa::Off, as above. It takes the
+        // place of SMAA, which would sharpen the jitter back in
+        cam.remove::<bevy::anti_alias::smaa::Smaa>();
+        cam.insert(bevy::anti_alias::taa::TemporalAntiAliasing::default());
+        // the smoothing softens the picture a little; this gives the edges back
+        let s = lk.ambient_occlusion.temporal_sharpening;
+        if s > 0.0 {
+            cam.insert(bevy::anti_alias::contrast_adaptive_sharpening::ContrastAdaptiveSharpening { enabled: true, sharpening_strength: s, denoise: false });
+        }
+    }
     if lk.post.bloom > 0.0 && !ground_debug {
         cam.insert(Bloom { intensity: lk.post.bloom, ..Bloom::NATURAL });
     }
@@ -3470,6 +3523,9 @@ fn take_shot(
         eprintln!("{}: the view looks down at {:.0} degrees, not {:.0}, to clear the ground behind it", v.path, clear.to_degrees(), v.pitch);
     }
     o.pitch = clear;
+    // (sideways, to the camera's right, as far as a panning strip has slid it)
+    let right = Vec3::new(o.yaw.cos(), 0.0, -o.yaw.sin());
+    o.target += right * plan.slid.0;
     if plan.capturing > 0 {
         plan.capturing -= 1;
         if plan.capturing == 0 {
@@ -3517,6 +3573,41 @@ fn take_shot(
         plan.capturing = 6;
         return;
     };
+    // a panning strip: the camera slides on every frame, and after PAN_WARM frames of it a moment
+    // is taken every `step` frames, so that whatever smooths the picture over frames has the
+    // camera's movement behind it, as in play
+    if let Some(cells) = plan.pan {
+        if plan.moment < n {
+            plan.slid.0 += cells;
+            plan.slid.1 += 1;
+            let every = (step.round() as u32).max(1);
+            let f = plan.slid.1;
+            if f < PAN_WARM || (f - PAN_WARM) % every != 0 {
+                return;
+            }
+            let (m, taken) = (plan.moment, plan.taken.clone());
+            if m == 0 {
+                *taken.lock().unwrap() = vec![None; n];
+            }
+            commands.spawn(Screenshot::image(plan.image.clone())).observe(move |c: On<ScreenshotCaptured>| {
+                if let Some(slot) = taken.lock().unwrap().get_mut(m) {
+                    *slot = Some(c.image.clone());
+                }
+            });
+            plan.moment += 1;
+            return;
+        }
+        let pictures: Option<Vec<Image>> = plan.taken.lock().unwrap().iter().cloned().collect();
+        let Some(pictures) = pictures else { return };
+        write_pictures(&v.path, &pictures, plan.crop);
+        eprintln!("{}: the camera slid {cells} cells a frame, the moments {} frames apart from the {PAN_WARM}th", v.path, (step.round() as u32).max(1));
+        plan.moment = 0;
+        plan.slid = (0.0, 0);
+        plan.taken.lock().unwrap().clear();
+        plan.index += 1;
+        plan.countdown = (plan.frames / 3).max(8);
+        return;
+    }
     // a strip: each moment in turn, the water held there and drawn so for a few frames, then taken
     if plan.moment < n {
         let at = from + plan.moment as f32 * step;
@@ -3548,6 +3639,9 @@ fn take_shot(
     plan.index += 1;
     plan.countdown = (plan.frames / 3).max(8);
 }
+
+/// The frames a panning strip slides the camera before its first moment (`--pan`).
+const PAN_WARM: u32 = 30;
 
 /// The most moments a strip of pictures may hold (`--strip`).
 const STRIP_MOST: usize = 16;
@@ -4733,7 +4827,7 @@ mod tests {
         // asking for the list
         assert_eq!(args("--help").err().unwrap(), "");
         // the list names every option the reader knows
-        for opt in ["--new", "--seed", "--landfall", "--settlers", "--ideas-by-sea", "--load", "--save", "--keep", "--sandbox", "--family", "--families", "--to", "--advance", "--demo", "--year", "--size", "--at", "--look", "--yaw", "--pitch", "--dist", "--no-tilt", "--season", "--pick", "--overlay", "--describe", "--probe", "--xray", "--bare", "--town", "--view", "--shot", "--wait", "--frames", "--time", "--fps", "--measure", "--relief", "--strip", "--crop", "--ground-debug", "--class-map", "--script", "--shots", "--land-shots", "--shots-compare", "--shots-note", "--compare-shots", "--compare", "--lab", "--out", "--tilt", "--loupe", "--turn", "--census", "--places", "--version", "--help", "--start-page", "--page-shot", "--carry-planets"] {
+        for opt in ["--new", "--seed", "--landfall", "--settlers", "--ideas-by-sea", "--load", "--save", "--keep", "--sandbox", "--family", "--families", "--to", "--advance", "--demo", "--year", "--size", "--at", "--look", "--yaw", "--pitch", "--dist", "--no-tilt", "--season", "--pick", "--overlay", "--describe", "--probe", "--xray", "--bare", "--town", "--view", "--shot", "--wait", "--frames", "--time", "--fps", "--measure", "--relief", "--strip", "--pan", "--crop", "--ground-debug", "--class-map", "--script", "--shots", "--land-shots", "--shots-compare", "--shots-note", "--compare-shots", "--compare", "--lab", "--out", "--tilt", "--loupe", "--turn", "--census", "--places", "--version", "--help", "--start-page", "--page-shot", "--carry-planets"] {
             assert!(USAGE.contains(opt), "the usage text leaves out {opt}");
         }
     }
@@ -4797,6 +4891,11 @@ mod tests {
         for bad in ["0x200", "10,10,0,5", "1,2,3", "big"] {
             assert!(args(&format!("--shot w.png --crop {bad}")).is_err(), "--crop {bad}");
         }
+        // a strip taken while the camera slides, either way, which needs a strip and a slide
+        assert_eq!(args("--shot w.png --strip 6,4 --pan 0.002").unwrap().pan, Some(0.002));
+        assert_eq!(args("--shot w.png --strip 6,4 --pan -0.002").unwrap().pan, Some(-0.002));
+        assert!(args("--shot w.png --pan 0.002").err().unwrap().contains("--strip"));
+        assert!(args("--shot w.png --strip 6,4 --pan 0").err().unwrap().contains("not 0"));
         // a part of a picture with no picture, or outside it, is refused
         assert!(args("--strip 4,0.5").err().unwrap().contains("--shot, --view or --shots"));
         assert!(args("--crop 200x100").err().unwrap().contains("--shot, --view or --shots"));

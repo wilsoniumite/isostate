@@ -5,6 +5,7 @@
 //! layer-major so consecutive years of the same layer sit next to each other and
 //! compress well.
 
+use isostate_globe::m;
 use serde_json::{Value, json};
 
 use crate::content::Content;
@@ -74,15 +75,15 @@ pub const HANDS_STEPS: f64 = 10.0;
 /// The `hands` byte of a square worked by `h` hands.
 pub fn hands_byte(h: f64) -> u8 {
     // below the floor by more than half a step is none
-    if !(h.is_finite() && h >= HANDS_FLOOR * (-0.5 / HANDS_STEPS).exp2()) {
+    if !(h.is_finite() && h >= HANDS_FLOOR * m::exp2(-0.5 / HANDS_STEPS)) {
         return 0;
     }
-    to_u8((1.0 + ((h / HANDS_FLOOR).log2() * HANDS_STEPS).round_ties_even()).clamp(1.0, 255.0))
+    to_u8((1.0 + (m::log2(h / HANDS_FLOOR) * HANDS_STEPS).round_ties_even()).clamp(1.0, 255.0))
 }
 
 /// The hands a `hands` byte stands for (0 for 0).
 pub fn hands_of_byte(b: u8) -> f64 {
-    if b == 0 { 0.0 } else { HANDS_FLOOR * ((b as f64 - 1.0) / HANDS_STEPS).exp2() }
+    if b == 0 { 0.0 } else { HANDS_FLOOR * m::exp2((b as f64 - 1.0) / HANDS_STEPS) }
 }
 
 /// The year's `hands` layer: one byte a square, 0 on the sea.
@@ -109,7 +110,7 @@ pub fn dens_byte(d: f64) -> u8 {
 
 /// The `value` byte of a land value `v` (0 for none).
 pub fn value_byte(v: f64) -> u8 {
-    if v.is_finite() && v > 0.0 { to_u8((1.0 + ((v.log2() + 4.0) * 20.0).round_ties_even()).clamp(1.0, 255.0)) } else { 0 }
+    if v.is_finite() && v > 0.0 { to_u8((1.0 + ((m::log2(v) + 4.0) * 20.0).round_ties_even()).clamp(1.0, 255.0)) } else { 0 }
 }
 /// People to one step of `res` in a record of the first layout (to 1900).
 pub const RES_UNIT: f64 = 8.0;
@@ -443,14 +444,22 @@ pub fn kept_uses(C: &Content, P: &Params) -> usize {
 
 /// Use `u` in town `t` as the year's end leaves it: the rungs of its ladder
 /// the town knows, and its quality there (not a number where it knows none).
-/// Today a use is one rung, itself, known in a town that stands once the
-/// island has found the use while its switch is on (as `tasks` prices it
-/// there), at the island's one quality (`TasksState::quality`, before
-/// `tasks.dial` and the use's `scale`).
+/// A use is known in a town that stands once the island has found the use
+/// while its switch is on (as `tasks` prices it there). Off, a use is one
+/// rung, itself, at the island's one quality (`TasksState::quality`, before
+/// `tasks.dial` and the use's `scale`). Under `tasks.rungs` (docs/rules/tasks.md,
+/// "Rungs") it is the rungs whose idea the town knows past `abroad::USE`
+/// (`ladder::known`), at the town's own quality (`TasksState::town_quality`).
 pub fn use_known(st: &State, C: &Content, P: &Params, t: usize, u: usize) -> (u8, f32) {
     let known = st.town_active.get(t).copied().unwrap_or(false)
         && st.tasks.found.get(u).is_some_and(|&y| y >= 0)
         && C.tasks.uses.get(u).is_some_and(|us| us.allowed(P));
+    if P.tasks.rungs {
+        return match C.tasks.uses.get(u) {
+            Some(us) if known => (crate::ladder::known(&us.rungs, |i| st.know[(t, i)]) as u8, crate::tasks::quality_in(st, P, t, u) as f32),
+            _ => (0, f32::NAN),
+        };
+    }
     match st.tasks.quality.get(u) {
         Some(&q) if known => (1, q as f32),
         _ => (0, f32::NAN),
@@ -543,7 +552,7 @@ pub fn layers(st: &State, C: &Content, rent_scale: f64) -> Vec<Vec<u8>> {
     let mut out: Vec<Vec<u8>> = (0..LAYERS.len()).map(|_| vec![0u8; N]).collect();
     for c in 0..N {
         let rent = st.cell_rent[c] / rent_scale;
-        let lr = rent.max(1e-3).log10();
+        let lr = m::log10(rent.max(1e-3));
         let rent_byte = if rent > 1e-3 { to_u8((((lr + 3.0) / 6.0).clamp(0.0, 1.0) * 255.0).round_ties_even()) } else { 0 };
         let d = if st.dcatch[c].is_finite() { st.dcatch[c] } else { 63.75 };
         let values = [
@@ -774,7 +783,7 @@ pub fn elev_bytes(world: &World) -> Vec<u8> {
 /// River size per cell: 0 for none, else 1 plus 20 times log2 of the upstream area.
 pub fn river_bytes(world: &World) -> Vec<u8> {
     (0..world.h.len())
-        .map(|c| if world.river[c] { to_u8(1.0 + (world.acc[c].max(1.0).log2() * 20.0).clamp(0.0, 253.0)) } else { 0 })
+        .map(|c| if world.river[c] { to_u8(1.0 + (m::log2(world.acc[c].max(1.0)) * 20.0).clamp(0.0, 253.0)) } else { 0 })
         .collect()
 }
 
@@ -1045,6 +1054,9 @@ pub fn pack(st: &State, C: &Content, P: &Params, events: &[Event], rec: &Record,
     for (gname, kind, members) in crate::observer::port_groups(C) {
         share_groups.insert(gname, json!({"kind": kind, "members": members}));
     }
+    // the goods' sections and groups as this run's content has them (goods_groups.rs), so that a
+    // recording of another content reads its own; written from 15 December 2026
+    let (goods_sections, goods_groups) = crate::goods_groups::Key::of(C).lines(&C.good_name);
     let mut table: Vec<Value> = Vec::new();
     let mut offset = 0usize;
     for a in &arrays {
@@ -1073,6 +1085,8 @@ pub fn pack(st: &State, C: &Content, P: &Params, events: &[Event], rec: &Record,
         "projects": serde_json::to_value(&rec.projects).unwrap(),
         "series": {"names": names, "meta": series_meta, "start_year": y0},
         "share_groups": share_groups,
+        "goods_sections": goods_sections,
+        "goods_groups": goods_groups,
         "arrays": table,
     });
     // canals (docs/rules/canals.md): the network as links from cell to cell, each with
@@ -1104,6 +1118,10 @@ pub fn pack(st: &State, C: &Content, P: &Params, events: &[Event], rec: &Record,
     // with the year its bridge was built (null where it is forded or ferried)
     if crate::crossings::active(st, P) {
         header["crossings"] = serde_json::to_value(crate::crossings::links_out(st)).unwrap();
+    }
+    // ports (docs/rules/ports.md): every berth that stands, with the year it was built
+    if crate::ports::active(P) {
+        header["ports"] = serde_json::to_value(crate::ports::ports_out(st)).unwrap();
     }
     // accounts: the tables' columns and the island's account of every year
     // towns (and longrun): how the towns' layers and the rent are packed, written

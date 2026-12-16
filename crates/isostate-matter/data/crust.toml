@@ -7,253 +7,253 @@
 
 [[k]]
 name = "porphyry copper"
-k = 4.460450e-6
+k = 1.319130e-6
 
 [[k]]
 name = "volcanogenic massive sulfide"
-k = 1.235756e-5
+k = 1.154763e-5
 
 [[k]]
 name = "sediment-hosted copper"
-k = 2.867928e-6
+k = 3.943150e-6
 
 [[k]]
 name = "copper belt cobalt and copper"
-k = 3.113742e-5
+k = 8.797326e-5
 
 [[k]]
 name = "oxidised copper"
-k = 9.599918e-8
+k = 6.837954e-8
 
 [[k]]
 name = "native copper in basalt"
-k = 5.221378e-7
+k = 8.134245e-7
 
 [[k]]
 name = "banded iron formation"
-k = 3.171128e-3
+k = 2.404910e-3
 
 [[k]]
 name = "ironstone of the coal measures"
-k = 5.351942e-4
+k = 4.483348e-4
 
 [[k]]
 name = "oolitic ironstone"
-k = 8.364341e-4
+k = 9.096841e-4
 
 [[k]]
 name = "titaniferous magnetite"
-k = 2.155993e-5
+k = 2.471621e-5
 
 [[k]]
 name = "magmatic nickel sulfide"
-k = 7.554751e-6
+k = 1.402188e-5
 
 [[k]]
 name = "nickel laterite"
-k = 5.549284e-6
+k = 3.648051e-5
 
 [[k]]
 name = "layered intrusion chromite and platinum reef"
-k = 1.179315e-9
+k = 9.957293e-10
 
 [[k]]
 name = "podiform chromite"
-k = 1.204368e-6
+k = 2.923740e-6
 
 [[k]]
 name = "bauxite"
-k = 1.230158e-3
+k = 1.887947e-3
 
 [[k]]
 name = "gold placer"
-k = 9.486311e-9
+k = 6.607756e-9
 
 [[k]]
 name = "tin placer"
-k = 2.012137e-6
+k = 2.929442e-6
 
 [[k]]
 name = "heavy mineral sands"
-k = 8.258052e-4
+k = 8.297561e-4
 
 [[k]]
 name = "lode tin"
-k = 2.023269e-8
+k = 2.462950e-8
 
 [[k]]
 name = "tungsten skarn"
-k = 7.150278e-7
+k = 9.738386e-7
 
 [[k]]
 name = "tungsten vein"
-k = 2.499251e-8
+k = 2.961426e-8
 
 [[k]]
 name = "lead and zinc in limestone"
-k = 1.236601e-6
+k = 1.934736e-6
 
 [[k]]
 name = "sedimentary exhalative lead, zinc and silver"
-k = 4.436286e-5
+k = 1.983355e-4
 
 [[k]]
 name = "zinc oxide ore"
-k = 2.772023e-6
+k = 5.517928e-6
 
 [[k]]
 name = "silver vein"
-k = 6.839602e-8
+k = 1.280176e-8
 
 [[k]]
 name = "epithermal gold and silver"
-k = 2.189487e-10
+k = 1.670856e-10
 
 [[k]]
 name = "orogenic gold"
-k = 2.032480e-10
+k = 7.644227e-11
 
 [[k]]
 name = "cobalt, nickel, arsenide and silver veins"
-k = 5.326698e-7
+k = 6.809022e-7
 
 [[k]]
 name = "mercury"
-k = 1.157539e-8
+k = 1.280040e-8
 
 [[k]]
 name = "antimony vein"
-k = 2.356939e-8
+k = 3.455801e-8
 
 [[k]]
 name = "molybdenum porphyry"
-k = 6.669195e-7
+k = 1.788389e-7
 
 [[k]]
 name = "rare-metal pegmatite"
-k = 4.025867e-7
+k = 4.489171e-7
 
 [[k]]
 name = "carbonatite"
-k = 9.262883e-5
+k = 9.573023e-5
 
 [[k]]
 name = "ion-adsorption clay"
-k = 1.658042e-6
+k = 2.308896e-6
 
 [[k]]
 name = "sandstone uranium"
-k = 1.950967e-7
+k = 1.892324e-7
 
 [[k]]
 name = "unconformity uranium"
-k = 1.874428e-7
+k = 1.398318e-7
 
 [[k]]
 name = "phosphorite"
-k = 2.472901e-4
+k = 2.783232e-4
 
 [[k]]
 name = "marine evaporite"
-k = 5.539729e-4
+k = 8.439322e-4
 
 [[k]]
 name = "lithium brine"
-k = 3.246975e-5
+k = 2.028096e-5
 
 [[k]]
 name = "nitrate caliche"
-k = 2.441210e-6
+k = 3.306481e-6
 
 [[k]]
 name = "borate lake beds"
-k = 1.217491e-3
+k = 8.368841e-4
 
 [[k]]
 name = "peat bog"
-k = 2.652950e-4
+k = 3.485469e-4
 
 [[k]]
 name = "lignite field"
-k = 1.171945e-1
+k = 6.193115e-2
 
 [[k]]
 name = "sub-bituminous coal field"
-k = 3.914807e-3
+k = 1.021366e-2
 
 [[k]]
 name = "bituminous coal field"
-k = 1.760753e-3
+k = 2.216690e-3
 
 [[k]]
 name = "anthracite field"
-k = 1.214776e-3
+k = 5.796884e-4
 
 [[k]]
 name = "oil shale"
-k = 1.573903e-3
+k = 2.572692e-3
 
 [[k]]
 name = "oil field"
-k = 8.167750e-4
+k = 4.255794e-4
 
 [[k]]
 name = "natural gas field"
-k = 4.860156e-3
+k = 1.920455e-3
 
 [[k]]
 name = "limestone"
-k = 1.219999e-3
+k = 1.271565e-3
 
 [[k]]
 name = "dolomite rock"
-k = 9.550608e-3
+k = 1.373967e-2
 
 [[k]]
 name = "silica sand"
-k = 1.887439e-4
+k = 1.727817e-4
 
 [[k]]
 name = "fireclay and kaolin"
-k = 1.049060e-4
+k = 6.938065e-5
 
 [[k]]
 name = "fluorspar vein"
-k = 1.861853e-5
+k = 2.234634e-5
 
 [[k]]
 name = "bedded barite"
-k = 3.528400e-4
+k = 8.190182e-4
 
 [[k]]
 name = "magnesite"
-k = 8.477185e-4
+k = 2.078328e-3
 
 [[k]]
 name = "gypsum bed"
-k = 2.753789e-4
+k = 3.185636e-4
 
 [[k]]
 name = "native sulfur in salt domes"
-k = 3.473625e-3
+k = 3.373496e-3
 
 [[k]]
 name = "flake graphite"
-k = 3.712611e-7
+k = 3.605399e-7
 
 [[k]]
 name = "cryolite pegmatite"
-k = 2.403643e-6
+k = 2.248187e-6
 
 [[k]]
 name = "celestine bed"
-k = 4.737261e-4
+k = 5.663203e-4
 
 [[k]]
 name = "beryllium tuff"
-k = 4.933505e-7
+k = 9.782784e-7
 
 [[k]]
 name = "thortveitite pegmatite"
-k = 3.458516e-7
+k = 4.119385e-7
 

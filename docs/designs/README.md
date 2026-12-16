@@ -122,3 +122,56 @@ partly. Each says at its head what it is for and where it stands.
   judging read from its process, presence set by hand, every row at work
   given its five classes; with both, coal at 1750 takes 19.4 hours a tonne
   by hand against 2.2 written).
+- The rest of matter's route, written from 11 to 15 December 2026, all in
+  `crates/isostate-matter` and read by nothing in the game. Behind the era's
+  switches (`matter-era.md`: the switches, the year's menu and a step's
+  prices): `matter-plant-bills.md` and `matter-plant.md` (plant as goods with
+  a life), `matter-carting.md` (carting from the pit, pipelines, the journey
+  back), `matter-depth.md` (how deep each era digs, and wells drilled as they
+  were) and `matter-labour.md` (machines taking tasks by the game's copied
+  rule), and `matter-farm-size.md` (a farm's tillage by the size of its
+  holding: by horses, its own steam set or a contractor's). With no switch: `matter-cover.md` (a tunnel's cost at its cover),
+  `matter-dedup.md` (the menu's wider dedup key), `matter-draught.md` (work
+  has a place: draught in the field and on the road, power at a shaft) and
+  `matter-solver.md` (the linear programme's check). The source checks:
+  `matter-sources.md` (the read marks) and `matter-open-data.md` (the tables
+  against open data). `matter-mended.md` is the round's overview: every switch
+  on together read against history's rulers, each switch turned off in turn,
+  the ten works and the bridge with every mend on, the defaults proposed, and
+  the faults that remain as pieces of their own. `matter-energy-count.md`
+  counts matter's energy as history counts it: every fuel at its heating value.
+  `matter-warmth.md` (behind `p.era.warmth`) warms a home and cooks on hearths
+  of their own, each from its year in Britain, reads warmth's level from the
+  winter, and proposes what the core should take of it.
+  `matter-deposits.md` reads the deposits from their sources, oil and gas first.
+  `matter-fuels-1860.md` mends coal's fall at 1860: liquid fuel burnt only
+  through the atomising burner (1870), gas wells only with the gas main (1884),
+  and the oil well's care and drilling as the Tenth Census counts them.
+  `matter-coal-price.md` measures each switch's part in coal's hours at the pit
+  and at the furnace (the hand pass is the whole of it), mends hewing's corf,
+  and sets coal by decade beside Britain's and America's.
+  `matter-coal-prep.md` (behind `p.era.coalprep`) gives coal its own
+  preparation: burnt as it comes from the pit, screened for a home's hearth and
+  washed for the coke oven by the ways of their time, from sources; and keeps
+  0.96 of the coal in the old wash, not 0.85.
+  `matter-discovery.md` reads how much oil and gas was found for each foot drilled,
+  1859 to 2000, sets matter's region against what America knew of, and checks by
+  hand whether a rule of discovery would move the energy mix (priced, no).
+- `prospecting.md`: how the island comes to know its ground, written 15 December
+  2026 before any code: what the world holds against what the island has seen;
+  charting, workings, cuttings and boring; the search chosen by the economy and
+  slowed by causes (a reason to look, reach, sight, being there); matter as
+  content only; stages S0 to S4, each landing switched off.
+- `ground-look.md`: the ground's look across every biome, parked on
+  14 December 2026 at Stella's word: a ground lab's four rules for painting the
+  ground from a place's climate (on branch `night/ground-lab`), its pictures on
+  the showcase and on a game's island, her words, the direction it points to,
+  and what must settle before it is taken up. Nothing in it is agreed.
+- `goods-ui.md`: goods for 300, made on 15 December 2026 from three readers
+  and three designs: every good in one goods group by what it is and every
+  group in one of nine sections, the spine every place that names goods reads;
+  the Markets panel's Goods half as a list of groups with Price, Output and
+  Unmet, each figure what it is in the books; a card for each group, the
+  Making chart by group, and the later pieces in order. Piece 1, the key and
+  the list, landed with it.
+- `pit-machines.md`: the colliery's work by task and each task's machines from 1750 to 2050, read from sources on 15 December 2026 before any code: the colliery's own shares, the face's ladder read again on the face's output a man-shift, two new uses (the pit's haulage and its minding), the check that the rule's form cannot carry the pit's history with the face alone, and a table of every number the build writes.

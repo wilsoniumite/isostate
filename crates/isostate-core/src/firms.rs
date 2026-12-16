@@ -6,6 +6,7 @@
 //! current land use, and back the best returns. Every new firm keeps the numbers
 //! that justified it, so the map can say why a works stands where it does.
 
+use isostate_globe::m;
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::content::Content;
@@ -35,29 +36,105 @@ pub struct FirmsParams {
 impl crate::params::Rule for FirmsParams {}
 
 pub fn learning(C: &Content, P: &Params, Q: &[f64]) -> Vec<f64> {
-    (0..C.M).map(|m| crate::longrun::learn_cap(P).min(C.m_A0[m] * (1.0 + Q[m] / C.m_Q0[m]).powf(C.m_b[m]))).collect()
+    (0..C.M).map(|m| crate::longrun::learn_cap(P).min(C.m_A0[m] * m::powf(1.0 + Q[m] / C.m_Q0[m], C.m_b[m]))).collect()
+}
+
+/// The number of works of each method within a 5x5 window of every cell, as
+/// `ndimage::uniform_filter` of each method's count of works by cell (mode
+/// constant) times 25, to the bit, kept only on the rows of the grid where it
+/// can be other than nought: `same[(m, c)]` reads it.
+///
+/// It was a matrix of every method by every cell until December 2026: at 1,200
+/// methods on a grid of the new land's size that is a gigabyte and more, made
+/// anew every year (twice, with the matrix it replaced still held), where the
+/// works of a method stand on a few rows of it. The filter runs down each
+/// column and then along each row; down a column it sums whole counts, which is
+/// exact, so a row whose window holds no works of the method is nought to the
+/// bit, and a row that does is filtered along its whole length as the filter
+/// does it, so that the rounding of its running sum is the filter's.
+#[derive(Clone, Debug, Default)]
+pub struct SameCounts {
+    /// The grid's width.
+    pub w: usize,
+    /// By method, the rows that are not nought: (row, its W values), by row.
+    pub rows: Vec<Vec<(u32, Vec<f64>)>>,
+}
+
+impl SameCounts {
+    /// The count for method `m` at cell `c`.
+    pub fn get(&self, m: usize, c: usize) -> f64 {
+        let (y, x) = ((c / self.w) as u32, c % self.w);
+        match self.rows.get(m) {
+            Some(rows) => match rows.binary_search_by_key(&y, |r| r.0) {
+                Ok(i) => rows[i].1[x],
+                Err(_) => 0.0,
+            },
+            None => 0.0,
+        }
+    }
+
+    /// The values it keeps, for a measure of its size.
+    pub fn kept(&self) -> usize {
+        self.rows.iter().map(|r| r.len() * self.w).sum()
+    }
+}
+
+impl std::ops::Index<(usize, usize)> for SameCounts {
+    type Output = f64;
+    fn index(&self, (m, c): (usize, usize)) -> &f64 {
+        static NOUGHT: f64 = 0.0;
+        let (y, x) = ((c / self.w) as u32, c % self.w);
+        match self.rows.get(m).map(|rows| rows.binary_search_by_key(&y, |r| r.0)) {
+            Some(Ok(i)) => &self.rows[m][i].1[x],
+            _ => &NOUGHT,
+        }
+    }
 }
 
 /// Number of firms of each method within a 5x5 window of every cell.
-pub fn same_method_counts(st: &State, C: &Content) -> Mat {
+pub fn same_method_counts(st: &State, C: &Content) -> SameCounts {
     let (H, W) = (st.world.H, st.world.W);
-    let mut counts = Mat::zeros(C.M, H * W);
+    // each method's works by cell, in cell order
+    let mut by_method: Vec<Vec<usize>> = vec![Vec::new(); C.M];
     for f in 0..st.F_count {
         if st.f_alive[f] {
-            counts[(st.f_method[f], st.f_cell[f])] += 1.0;
+            by_method[st.f_method[f]].push(st.f_cell[f]);
         }
     }
-    let mut out = Mat::zeros(C.M, H * W);
-    for m in 0..C.M {
-        if counts.row(m).iter().all(|&v| v == 0.0) {
+    let mut rows = vec![Vec::new(); C.M];
+    let (mut col, mut line, mut out) = (vec![0.0; W], vec![0.0; W], vec![0.0; W]);
+    for (m, cells) in by_method.iter_mut().enumerate() {
+        if cells.is_empty() {
             continue; // no firms of this method: the filtered counts are all zero
         }
-        let filtered = ndimage::uniform_filter(counts.row(m), H, W, 5, Mode::Constant);
-        for (o, v) in out.row_mut(m).iter_mut().zip(filtered) {
-            *o = v * 25.0;
+        cells.sort_unstable();
+        // the rows whose window down the column holds a works (two either side)
+        let mut ys: Vec<usize> = Vec::new();
+        for &c in cells.iter() {
+            let y = c / W;
+            for yy in y.saturating_sub(2)..(y + 3).min(H) {
+                if ys.last().is_none_or(|&l| l < yy) {
+                    ys.push(yy);
+                }
+            }
+        }
+        for &y in &ys {
+            // the filter down each column: the whole count of works in rows y - 2 to y + 2,
+            // over the filter's size (a running sum of whole numbers is exact)
+            col.iter_mut().for_each(|v| *v = 0.0);
+            let lo = cells.partition_point(|&c| c / W + 2 < y);
+            for &c in cells[lo..].iter().take_while(|&&c| c / W <= y + 2) {
+                col[c % W] += 1.0;
+            }
+            for (l, &n) in line.iter_mut().zip(&col) {
+                *l = n / 5.0;
+            }
+            // and along the row, as the filter runs it
+            ndimage::uniform_filter_line(&line, 5, Mode::Constant, &mut out);
+            rows[m].push((y as u32, out.iter().map(|v| v * 25.0).collect::<Vec<f64>>()));
         }
     }
-    out
+    SameCounts { w: W, rows }
 }
 
 pub fn update_productivity(st: &mut State, C: &Content, P: &Params) {
@@ -69,7 +146,7 @@ pub fn update_productivity(st: &mut State, C: &Content, P: &Params) {
         if st.f_alive[f] {
             let (m, c, t) = (st.f_method[f], st.f_cell[f], st.f_town[f]);
             let k = st.know[(t, m)];
-            let agglo = 1.0 + P.agglo_same * (counts[(m, c)] - 1.0).max(0.0).ln_1p();
+            let agglo = 1.0 + P.agglo_same * m::ln_1p((counts[(m, c)] - 1.0).max(0.0));
             st.f_prod[f] = A[m] * (0.5 + 0.5 * k) * agglo;
             // city (docs/rules/city.md): after 1900, more productive in a larger town
             if let Some(s) = crate::city::scale(st, t) {
@@ -109,7 +186,7 @@ pub fn evaluate_sites(st: &State, C: &Content, P: &Params, i: usize, m: usize, c
     let A = st.method_A[m];
     let k = st.know[(i, m)];
     let n = cells.len();
-    let agglo: Vec<f64> = cells.iter().map(|&c| 1.0 + P.agglo_same * st.same_counts[(m, c)].ln_1p()).collect();
+    let agglo: Vec<f64> = cells.iter().map(|&c| 1.0 + P.agglo_same * m::ln_1p(st.same_counts[(m, c)])).collect();
     let mut prod: Vec<f64> = agglo.iter().map(|&g| A * (0.5 + 0.5 * k) * g).collect();
     // city (docs/rules/city.md): after 1900, more productive in a larger town
     if let Some(s) = crate::city::scale(st, i) {
@@ -149,9 +226,10 @@ pub fn evaluate_sites(st: &State, C: &Content, P: &Params, i: usize, m: usize, c
         .collect();
     // a run's revenue on each cell: each output's price less its carriage to market
     let outs = &C.method_outputs[m];
-    let mut pout: Vec<f64> = cells.iter().map(|&c| crate::content::revenue(outs, |g| pbar[(i, g)] - crate::carriage::freight_at(st, P, i) * C.weight[g] * st.dcatch[c])).collect();
+    // (joint, docs/rules/joint.md: at the merchants' take of each, as the town's land has it)
+    let mut pout: Vec<f64> = cells.iter().map(|&c| crate::joint::revenue(st, outs, i, |g| pbar[(i, g)] - crate::carriage::freight_at(st, P, i) * C.weight[g] * st.dcatch[c])).collect();
     // works: the merchant's spread comes off the revenue at the price, as it will off the works'
-    let spread = works::entry_spread(P, crate::content::revenue(outs, |g| pbar[(i, g)]));
+    let spread = works::entry_spread(P, crate::joint::revenue(st, outs, i, |g| pbar[(i, g)]));
     if spread != 0.0 {
         pout.iter_mut().for_each(|p| *p -= spread);
     }
@@ -181,33 +259,69 @@ pub fn can_stand(st: &State, c: usize) -> bool {
     st.cell_K_share[c] < 0.9 && st.land_use[c] != 0 && st.land_use[c] != st.uses.derelict
 }
 
+thread_local! {
+    /// `exp(-dcatch / 10)` by cell, kept with the distance it was taken at (`util::Kept`).
+    static NEARNESS: std::cell::RefCell<crate::util::Kept> = std::cell::RefCell::new(crate::util::Kept::default());
+}
+
 pub fn candidate_cells(st: &State, C: &Content, P: &Params, i: usize, m: usize, rng: &mut Rng) -> Vec<usize> {
-    let cells: Vec<usize> = st.town_cells[i].iter().copied().filter(|&c| can_stand(st, c)).collect();
+    let cells = standable_cells(st, i);
     if cells.is_empty() {
         return cells;
     }
-    let w: Vec<f64> = cells
-        .iter()
-        .map(|&c| {
-            let water = if st.water[c] { 1.0 } else { 0.0 };
-            (-st.dcatch[c] / 10.0).exp() * (1.0 + 1.5 * water) * (1.0 + 2.0 * st.same_counts[(m, c)] + 0.5 * st.any_counts[c])
-                + 1e-12
-        })
-        .collect();
-    let total = pairwise_sum(&w);
-    let p: Vec<f64> = w.iter().map(|&x| x / total).collect();
+    let p = site_shares(&site_weights(st, &cells, Some(m)));
     let n = P.candidates.min(cells.len());
     let mut chosen: BTreeSet<usize> = choice_without_replacement(rng, n, &p).into_iter().map(|j| cells[j]).collect();
     // resource-oriented candidates: where the bulkiest input is cheapest
-    let a: Vec<f64> = (0..C.G).map(|g| C.m_in[(m, g)] * C.weight[g]).collect();
-    if a.iter().cloned().fold(f64::NEG_INFINITY, f64::max) > 0.0 {
-        let g = argmax(&a);
-        let d: Vec<f64> = cells.iter().map(|&c| st.delta[(g, c)]).collect();
-        for &j in argsort(&d).iter().take(8) {
-            chosen.insert(cells[j]);
-        }
+    if let Some(g) = bulkiest_input(C, m) {
+        chosen.extend(cheapest_cells(st, g, &cells));
     }
     chosen.into_iter().collect()
+}
+
+/// The cells of town i a new works may stand on (`can_stand`), the population
+/// `candidate_cells` draws from.
+pub fn standable_cells(st: &State, i: usize) -> Vec<usize> {
+    st.town_cells[i].iter().copied().filter(|&c| can_stand(st, c)).collect()
+}
+
+/// The weight `candidate_cells` gives each of `cells` for a works of method m:
+/// near the town, on the water, and among works, most of all works of its own
+/// method. With m None, the weights of a method no works of which stands near
+/// any of the cells (`same_counts` nothing on all of them), which are the same
+/// to the bit for every such method.
+pub fn site_weights(st: &State, cells: &[usize], m: Option<usize>) -> Vec<f64> {
+    // the nearness of each cell, kept by cell: it moves only when the ways do
+    // (asked for 170 million times in a run to 2050, by every trade of every town)
+    NEARNESS.with_borrow_mut(|kept| {
+        cells
+            .iter()
+            .map(|&c| {
+                let water = if st.water[c] { 1.0 } else { 0.0 };
+                let d = st.dcatch[c];
+                let same = m.map_or(0.0, |m| st.same_counts[(m, c)]);
+                kept.get(c, d, 0.0, || m::exp(-d / 10.0)) * (1.0 + 1.5 * water) * (1.0 + 2.0 * same + 0.5 * st.any_counts[c]) + 1e-12
+            })
+            .collect()
+    })
+}
+
+/// Weights as shares of their sum.
+pub fn site_shares(w: &[f64]) -> Vec<f64> {
+    let total = pairwise_sum(w);
+    w.iter().map(|&x| x / total).collect()
+}
+
+/// The input of method m that weighs most for a unit of output, if it has any.
+pub fn bulkiest_input(C: &Content, m: usize) -> Option<usize> {
+    let a: Vec<f64> = (0..C.G).map(|g| C.m_in[(m, g)] * C.weight[g]).collect();
+    (a.iter().cloned().fold(f64::NEG_INFINITY, f64::max) > 0.0).then(|| argmax(&a))
+}
+
+/// The eight of `cells` where good g is cheapest to bring (`delta`).
+pub fn cheapest_cells(st: &State, g: usize, cells: &[usize]) -> Vec<usize> {
+    let d: Vec<f64> = cells.iter().map(|&c| st.delta[(g, c)]).collect();
+    argsort(&d).iter().take(8).map(|&j| cells[j]).collect()
 }
 
 /// The year the works' table filled, if it did. A place in it is never given back,
@@ -364,14 +478,18 @@ pub fn draw_pool_parts(st: &mut State, P: &Params, i: usize, amount: f64) -> (f6
     (amount, [from_hh, from_lords, 0.0, 0.0])
 }
 
-struct Proposal {
-    roi: f64,
-    i: usize,
-    m: usize,
-    cells: Vec<usize>,
-    ev: SiteEval,
-    j: usize,
-    K: f64,
+/// A town's case for a new works of one method: its best site's return, the
+/// sites weighed (the best is `cells[j]`), the sums on the best (`ev` at
+/// `at`: the sums on every site, or on the best alone), and the works' size.
+pub(crate) struct Proposal {
+    pub(crate) roi: f64,
+    pub(crate) i: usize,
+    pub(crate) m: usize,
+    pub(crate) cells: Vec<usize>,
+    pub(crate) ev: SiteEval,
+    pub(crate) j: usize,
+    pub(crate) at: usize,
+    pub(crate) K: f64,
 }
 
 /// New firms where returns are best.
@@ -394,13 +512,77 @@ pub fn entry_month(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year:
 /// their return, drawing on its pool.
 #[allow(clippy::too_many_arguments)]
 fn entry_where(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i64, pbar: &Mat, wbar: &[f64], max_new: Option<usize>, due: &dyn Fn(usize) -> bool) -> usize {
-    let mut proposals: Vec<Proposal> = Vec::new();
     let mut n_tm = Mat::zeros(st.T_max, C.M);
     for f in 0..st.F_count {
         if st.f_alive[f] {
             n_tm[(st.f_town[f], st.f_method[f])] += 1.0;
         }
     }
+    // the sparse weighing (src/entry.rs), which proposes what the full one does
+    let mut proposals = if crate::entry::checking() {
+        crate::entry::checked(st, C, P, rng, year, pbar, wbar, due, &n_tm)
+    } else {
+        crate::entry::proposals(st, C, P, rng, year, pbar, wbar, due, &n_tm)
+    };
+    crate::entry::print_counts(year);
+    // a stable sort on -roi, as Python's list.sort
+    proposals.sort_by(|a, b| b.roi.total_cmp(&a.roi));
+    let mut made = 0;
+    let mut per_tm: BTreeMap<(usize, usize), usize> = BTreeMap::new();
+    let mut used_cells: BTreeSet<(usize, usize)> = BTreeSet::new();
+    for pr in proposals {
+        let Proposal { roi, i, m, cells, ev, j, at, mut K } = pr;
+        // works: a works sized to its market comes one at a time and is not doubled
+        let sized = works::sized_entry(P);
+        let limit = if sized { 1 } else { 1 + (roi > 0.8) as usize };
+        if per_tm.get(&(i, m)).copied().unwrap_or(0) >= limit {
+            continue;
+        }
+        let cell = cells[j];
+        if roi > 0.6 && !sized {
+            K *= 2.0;
+        }
+        if used_cells.contains(&(cell, m)) || st.cell_K_share[cell] >= 0.9 || !works::cell_fits(st, C, P, cell, m, K) {
+            continue;
+        }
+        let mut cost = K * C.sum_goods(|g| C.m_cap[(m, g)] * pbar[(i, g)]) * 1.15;
+        if ev.machines > 0.0 {
+            cost += K * ev.machines * 1.15; // tasks: and its machines' plant
+        }
+        if town_pool(st, P, i) < cost || st.F_count >= st.f_alive.len() {
+            continue;
+        }
+        // owners: what each purse paid is what it holds of the new works
+        let (got, paid) = if P.owners.enabled { draw_pool_parts(st, P, i, cost) } else { (draw_pool(st, P, i, cost), [0.0; 4]) };
+        let rent_bid_one = ev.rent_bid[at];
+        let mut reason = reason_record(st, i, m, cell, &ev, at, K, year, "new");
+        reason.n_cand = cells.len();
+        let Some(fid) = create_firm(st, C, P, rng, i, m, cell, K, rent_bid_one, reason, year, got, None, None) else {
+            break;
+        };
+        if P.owners.enabled {
+            crate::owners::founded(st, fid, paid);
+        }
+        used_cells.insert((cell, m));
+        *per_tm.entry((i, m)).or_insert(0) += 1;
+        made += 1;
+        st.new_firms_year.push(fid);
+        if max_new.is_some_and(|mx| made >= mx) {
+            break;
+        }
+    }
+    made
+}
+
+/// The full weighing: every method each town admitted by `due` knows, drawn,
+/// sized and weighed on every candidate site, and proposed where its best site
+/// passes the hurdle (three times it where the town already has 2 + pop/40,000
+/// works of the method). It is entry's definition; the sparse weighing
+/// (src/entry.rs) proposes the same to the bit and is what a run plays, and
+/// this is kept for its check (`entry::checked`).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn proposals_full(st: &State, C: &Content, P: &Params, rng: &mut Rng, pbar: &Mat, wbar: &[f64], due: &dyn Fn(usize) -> bool, n_tm: &Mat) -> Vec<Proposal> {
+    let mut proposals: Vec<Proposal> = Vec::new();
     for i in 0..st.T_max {
         if !st.town_active[i] || !due(i) {
             continue;
@@ -428,56 +610,11 @@ fn entry_where(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i64
             let j = argmax(&ev.roi);
             let need = P.hurdle * if n_tm[(i, m)] < cap_n { 1.0 } else { 3.0 };
             if ev.roi[j] > need {
-                proposals.push(Proposal { roi: ev.roi[j], i, m, cells, ev, j, K });
+                proposals.push(Proposal { roi: ev.roi[j], i, m, cells, ev, j, at: j, K });
             }
         }
     }
-    // a stable sort on -roi, as Python's list.sort
-    proposals.sort_by(|a, b| b.roi.total_cmp(&a.roi));
-    let mut made = 0;
-    let mut per_tm: BTreeMap<(usize, usize), usize> = BTreeMap::new();
-    let mut used_cells: BTreeSet<(usize, usize)> = BTreeSet::new();
-    for pr in proposals {
-        let Proposal { roi, i, m, cells, ev, j, mut K } = pr;
-        // works: a works sized to its market comes one at a time and is not doubled
-        let sized = works::sized_entry(P);
-        let limit = if sized { 1 } else { 1 + (roi > 0.8) as usize };
-        if per_tm.get(&(i, m)).copied().unwrap_or(0) >= limit {
-            continue;
-        }
-        let cell = cells[j];
-        if roi > 0.6 && !sized {
-            K *= 2.0;
-        }
-        if used_cells.contains(&(cell, m)) || st.cell_K_share[cell] >= 0.9 || !works::cell_fits(st, C, P, cell, m, K) {
-            continue;
-        }
-        let mut cost = K * C.sum_goods(|g| C.m_cap[(m, g)] * pbar[(i, g)]) * 1.15;
-        if ev.machines > 0.0 {
-            cost += K * ev.machines * 1.15; // tasks: and its machines' plant
-        }
-        if town_pool(st, P, i) < cost || st.F_count >= st.f_alive.len() {
-            continue;
-        }
-        // owners: what each purse paid is what it holds of the new works
-        let (got, paid) = if P.owners.enabled { draw_pool_parts(st, P, i, cost) } else { (draw_pool(st, P, i, cost), [0.0; 4]) };
-        let rent_bid_one = ev.rent_bid[j];
-        let reason = reason_record(st, i, m, cell, &ev, j, K, year, "new");
-        let Some(fid) = create_firm(st, C, P, rng, i, m, cell, K, rent_bid_one, reason, year, got, None, None) else {
-            break;
-        };
-        if P.owners.enabled {
-            crate::owners::founded(st, fid, paid);
-        }
-        used_cells.insert((cell, m));
-        *per_tm.entry((i, m)).or_insert(0) += 1;
-        made += 1;
-        st.new_firms_year.push(fid);
-        if max_new.is_some_and(|mx| made >= mx) {
-            break;
-        }
-    }
-    made
+    proposals
 }
 
 /// Grow profitable firms, shrink idle ones, close the hopeless.

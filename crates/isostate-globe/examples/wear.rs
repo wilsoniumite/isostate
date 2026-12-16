@@ -51,6 +51,7 @@ use std::time::Instant;
 
 use rayon::prelude::*;
 
+use isostate_globe::m;
 use isostate_globe::area::{self, Area};
 use isostate_globe::grid::{V3, angle, cross, dot, from_lat_lon, unit};
 use isostate_globe::picture::{Image, geology_colour, height_colour, map_point};
@@ -372,7 +373,7 @@ fn numbers(p: &Planet, w: &Worn, quiet: bool) -> Numbers {
         let (lat, lon) = g.lat_lon(b.mouth);
         say(&mut out, format!(
             "  basin {:>7.0} km2, longest river {:>4.0} km (Hack's law for that area {:>4.0} km), {:>6.1} m3/s at its end, {} at {:.0},{:.0}",
-            b.area_km2, b.length_km, 1.27 * b.area_km2.powf(0.6), b.q, if b.closed { "closed" } else { "to the sea" }, lat.to_degrees(), lon.to_degrees()
+            b.area_km2, b.length_km, 1.27 * m::powf(b.area_km2, 0.6), b.q, if b.closed { "closed" } else { "to the sea" }, lat.to_degrees(), lon.to_degrees()
         ));
     }
     let longest = bs.iter().map(|b| b.length_km).fold(0.0, f64::max);
@@ -907,7 +908,7 @@ fn main() {
                         (0..16).all(|k| {
                             let a = k as f64 * std::f64::consts::PI / 8.0;
                             let r = if k % 2 == 0 { 20.0 } else { 10.0 } / rk;
-                            let q = unit([p[0] + r * (a.cos() * e[0] + a.sin() * n[0]), p[1] + r * (a.cos() * e[1] + a.sin() * n[1]), p[2] + r * (a.cos() * e[2] + a.sin() * n[2])]);
+                            let q = unit([p[0] + r * (m::cos(a) * e[0] + m::sin(a) * n[0]), p[1] + r * (m::cos(a) * e[1] + m::sin(a) * n[1]), p[2] + r * (m::cos(a) * e[2] + m::sin(a) * n[2])]);
                             !w.is_ice(g.cell_of(q))
                         })
                     };
@@ -962,7 +963,7 @@ const SALT: [u8; 3] = [238, 238, 226];
 
 /// A river's colour: deeper blue as it grows.
 fn river_colour(q: f64) -> [u8; 3] {
-    let t = ((q.log10() - 0.3) / 2.7).clamp(0.0, 1.0);
+    let t = ((m::log10(q) - 0.3) / 2.7).clamp(0.0, 1.0);
     [(90.0 - 60.0 * t) as u8, (150.0 - 70.0 * t) as u8, (230.0 - 30.0 * t) as u8]
 }
 
@@ -1094,8 +1095,8 @@ fn planet_map(p: &Planet, w: &Worn, wpx: usize, hpx: usize, show: Show) -> Image
     let km_y = std::f64::consts::PI * rk / hpx as f64;
     let at = |x: usize, y: usize| map_point(x, y, wpx, hpx);
     let to_px = |q: V3| -> Option<(f64, f64)> {
-        let lat = q[2].clamp(-1.0, 1.0).asin();
-        let lon = q[1].atan2(q[0]);
+        let lat = m::asin(q[2].clamp(-1.0, 1.0));
+        let lon = m::atan2(q[1], q[0]);
         Some(((lon + std::f64::consts::PI) / std::f64::consts::TAU * wpx as f64 - 0.5, (std::f64::consts::FRAC_PI_2 - lat) / std::f64::consts::PI * hpx as f64 - 0.5))
     };
     let km_px = |_y: usize| km_y;
@@ -1195,7 +1196,7 @@ fn largest_continent(p: &Planet) -> (V3, f64) {
 }
 
 fn area_about(mid: V3, ns_km: f64, ew_km: f64, rk: f64) -> Area {
-    Area { lat: mid[2].clamp(-1.0, 1.0).asin(), lon: mid[1].atan2(mid[0]), ns_km, ew_km, radius_km: rk }
+    Area { lat: m::asin(mid[2].clamp(-1.0, 1.0)), lon: m::atan2(mid[1], mid[0]), ns_km, ew_km, radius_km: rk }
 }
 
 /// Two images side by side with a title over each.
