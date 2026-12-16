@@ -332,3 +332,24 @@ until the first new ledger. That can misplace orders in January. Also,
 a first export customer with no local requests or past shipments has no
 order here until some trade starts. These are reasons to keep measuring
 the rule separately.
+
+### All eight areas
+
+Repeat the horse reaper trial with six families on both starts.
+Here the unit is [a year with hunger](trade.md#following-the-same-islands)
+in 1770–1900. Count each island at most once a year. Area 17
+is included in the eight.
+
+| Rules | Settled | Landfall | Landfall 17 | Landfall 39 | Landfall 4 |
+|---|---:|---:|---:|---:|---:|
+| Ordinary | 11 | 21 | 10 | 8 | 1 |
+| `woods.orders` | 11 | 46 | 3 | 25 | 7 |
+| `trade.local_first` | 16 | 10 | 3 | 6 | 1 |
+| Both | 7 | 17 | 1 | 1 | 9 |
+
+On landfall 17 alone either experiment looks worth adopting.
+Across the eight, ordering timber on its own more than doubles
+the number of years with hunger, even as mean population at
+1900 rises from 1.02 to 1.17 million. Putting the two rules
+together removes sixteen years on 17 and 39 but adds eight on
+4 alone. Neither rule has earned a place in the game.

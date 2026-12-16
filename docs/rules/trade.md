@@ -210,3 +210,33 @@ months below 0.82 in towns past their first two years fell from 46 to
 need to 0.015. Keeping enough to repeat this month's requests cannot
 guarantee the next month's food, and a short town whose price is still
 low may have no route willing to sell to it.
+
+### Following the same islands
+
+Take the eight areas of the landing check, each with six families.
+Run each start with the game's rules, then repeat with just
+`--set trade.local_first=true`. These are years in which a town
+more than two years old fell below 0.82 of need in at least one
+month. Count each island at most once in a year. Sum over the
+eight islands of a start. The arrow shows the move from ordinary
+trade to the experiment.
+
+| Island | Settled 1770–1900 | Landfall 1770–1900 | Settled 1901–2050 | Landfall 1901–2050 |
+|---|---:|---:|---:|---:|
+| Game | 0 → 0 | 0 → 1 | 1 → 3 | 0 → 0 |
+| Thirty-good Matter | 8 → 8 | 14 → 12 | 22 → 24 | 12 → 26 |
+| Sickle | 12 → 14 | 14 → 9 | — | — |
+| Horse reaper | 11 → 16 | 21 → 10 | — | — |
+
+The [two harvest trials](../worlds/matter.md) end in 1900.
+On landfall 17 with the reaper the count fell from ten to three.
+The other four years saved across the eight landfalls came on
+3 and 39. Yet settled 11 alone went from two to six. After
+1900 on the thirty-good island all fourteen extra landfall
+years came on 4 and 39, five and nine respectively.
+
+The same thirty-good landfalls saw the mean grain price fall
+from 17.39 hours of work to 9.11 in 2031–50. Each year's
+price is reckoned at that year's mean wage and each area
+counts equally. A lower island price can go together with
+more years when a town runs out. Keep the experiment off.
