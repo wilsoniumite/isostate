@@ -24,7 +24,13 @@ def build():
         shutil.copyfile(HERE / "households.rs", core / "src/households.rs")
         (core / "src/households").mkdir()
         shutil.copyfile(HERE / "choice.rs", core / "src/households/choice.rs")
-        subprocess.run(["patch", "--batch", "--fuzz=0", "-p1", "-i", HERE / "core.patch"],
+        # A Windows checkout read under Linux can have CRLF in the source,
+        # the patch or both. Normalise only the disposable copies.
+        patch = stage / "core.patch"
+        shutil.copyfile(HERE / "core.patch", patch)
+        for path in (patch, *(core / "src" / name for name in ("lib.rs", "state.rs", "econ.rs"))):
+            path.write_bytes(path.read_bytes().replace(b"\r\n", b"\n"))
+        subprocess.run(["patch", "--batch", "--fuzz=0", "-p1", "-i", patch],
                        cwd=core, check=True)
         env = dict(os.environ, CARGO_TARGET_DIR=str(OUT / "build"))
         subprocess.run(["rustc", "--edition", "2024", "--test", HERE / "choice.rs",

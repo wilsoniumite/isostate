@@ -29,9 +29,9 @@ def bundle(folder):
     for name in ("history", "counter"):
         with (folder / f"{name}.csv").open() as f:
             data[name] = list(csv.DictReader(f))
-    template = Path(__file__).with_name("lesson.html").read_text()
+    template = Path(__file__).with_name("lesson.html").read_text(encoding="utf-8")
     raw = json.dumps(data, separators=(",", ":"), allow_nan=False).replace("<", r"\u003c")
-    (folder / "food-trial.html").write_text(template.replace("/*DATA*/null", raw))
+    (folder / "food-trial.html").write_text(template.replace("/*DATA*/null", raw), encoding="utf-8")
 
 
 if __name__ == "__main__":

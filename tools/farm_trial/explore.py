@@ -35,6 +35,6 @@ if __name__ == "__main__":
     parser.add_argument("--results", type=Path, default=OUT / "results")
     parser.add_argument("--html", type=Path, default=OUT / "farm-trial.html")
     args = parser.parse_args()
-    template = (HERE / "explore.html").read_text()
+    template = (HERE / "explore.html").read_text(encoding="utf-8")
     report = json.dumps(data(args.out, args.results), separators=(",", ":"), allow_nan=False)
-    args.html.write_text(template.replace("/*DATA*/", report))
+    args.html.write_text(template.replace("/*DATA*/", report), encoding="utf-8")
