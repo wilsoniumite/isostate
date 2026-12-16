@@ -1,7 +1,7 @@
 //! Wheat in Matter and the two operations carried across for the mixed staple.
 
 use isostate_matter::compile::{self, Matter};
-use isostate_matter::crops::{self, Method, Names, staple};
+use isostate_matter::crops::{self, Method, Names, service, staple};
 use isostate_matter::{Row, draught, history};
 use std::sync::OnceLock;
 
@@ -165,4 +165,63 @@ fn the_file_keeps_only_the_pair_in_stable_order_with_the_named_idea() {
     assert!(staple::field(matter(), &broken, &rows, CONTENT).is_err());
     let wrong_machine: Names = toml::from_str(&crops::NAMES.replace("inv:reaper", "inv:tractor")).unwrap();
     assert!(wrong_machine.wheat(matter().m(), &matter().e.top).is_err());
+}
+
+#[test]
+fn a_hiring_circle_replaces_one_pair_over_its_life_and_pays_for_repairs_separately() {
+    let mx = matter();
+    let field = staple::field(mx, &names(), &rows(), CONTENT).unwrap();
+    let game = compile::read_game(CONTENT).unwrap();
+    let bill = service::bill(mx, &field, &game).unwrap();
+    let [cut, thresh] = &bill.item;
+    assert_eq!((cut.machine, thresh.machine), ("inv:reaper", "inv:threshing_machine"));
+    let hand = compile::read_hand(include_str!("../data/hand.toml")).unwrap();
+    assert_eq!(hand.good[bill.good].per_unit, Some(bill.kg_unit));
+    close(bill.kg_unit, 21.8);
+    close(cut.kg_machine, 200.0 + 150.0 + 20.0 + 100.0);
+    close(thresh.kg_machine, 1000.0 + 300.0 + 200.0);
+    close(cut.life_years, 7.0);
+    close(thresh.life_years, 90.0 / 3.15);
+    for item in &bill.item {
+        close(item.renewal_units_year * item.life_years * bill.kg_unit, item.kg_machine);
+    }
+    // Three customers share the same two machines. Their combined bill
+    // in a year covers each machine's wear once, however the area splits.
+    let farms = [1.0, 10.0, 29.468564224];
+    close(farms.iter().sum(), bill.shared_ha_year);
+    let kg = |per_ha: f64| farms.iter().map(|ha| ha * per_ha * bill.kg_unit).sum::<f64>();
+    close(kg(bill.renewal_units_ha), 470.0 / 7.0 + 1500.0 * 3.15 / 90.0);
+    close(kg(bill.repair_equivalent_units_ha), 470.0 * 1.25 / 100.0 + 1500.0 * 1.25 / 90.0);
+    let file: toml::Table = toml::from_str(&bill.text().unwrap()).unwrap();
+    assert_eq!(file["item"].as_array().unwrap().len(), 2);
+    assert_eq!(file["operation"].as_str(), Some("reaper"));
+    assert_eq!(file["good"].as_str(), Some("machinery"));
+    close(file["renewal_units_ha"].as_float().unwrap() + file["repair_equivalent_units_ha"].as_float().unwrap(), bill.units_ha());
+}
+
+#[test]
+fn the_pair_pays_for_extra_feed_and_care_before_it_bids_for_machinery() {
+    let mx = matter();
+    let mut field = staple::field(mx, &names(), &rows(), CONTENT).unwrap();
+    let game = compile::read_game(CONTENT).unwrap();
+    let bill = service::bill(mx, &field, &game).unwrap();
+    let [hand, machine] = field.method.each_ref().map(|choice| field.unit(choice));
+    let available = (hand.labour_h - machine.labour_h) - field.rent_h_ha * (machine.land_ha - hand.land_ha);
+    close(available / machine.wheat_ha, 63.34026798127164);
+    let extra_keep = (400.0 - 300.0) * field.draught.plant_h_mj;
+    close(available / machine.wheat_ha - extra_keep, 50.68424140835360);
+    close(machine.wheat_ha * bill.units_ha(), 0.00139826870550339);
+    // At a quoted price of 0.4135 and a wage of 2.5 a month, in the
+    // same money, either way of expressing the bill gives the same bid.
+    let per_unit = machine.wheat_ha * bill.units_ha();
+    let wage = 2.5 / compile::HOURS_A_MONTH;
+    close(bill.units_ha() * 0.4135 / wage, 5.70717000715998);
+    close(available * wage / per_unit, 4.58917480597169);
+    close((available - machine.wheat_ha * extra_keep) * wage / per_unit, 3.67221123535155);
+    // Neither of the two indicative plant charges buys the machinery.
+    field.method[1].method.plant_h_ha = 900.0;
+    field.draught.plant_h_mj = 800.0;
+    assert_eq!(bill.text(), service::bill(mx, &field, &game).unwrap().text());
+    field.method[1].method.gross_kg_ha = 2000.0;
+    assert!(service::bill(mx, &field, &game).is_err());
 }
