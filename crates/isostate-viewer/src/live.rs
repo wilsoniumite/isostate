@@ -525,6 +525,8 @@ impl Drop for Live {
 /// How a game opens.
 #[derive(Clone, Debug, Default)]
 pub struct Opening {
+    /// A preview plays a custom world afresh, without loading or keeping a game.
+    pub preview: Option<std::path::PathBuf>,
     pub seed: u64,
     pub families: usize,
     /// years to play before the window opens, after the first (or after the saved ones)
@@ -588,7 +590,7 @@ pub enum Keeping {
     /// in its island's sandbox session (`saves::session`): a sandbox somebody
     /// is at, whatever its start, or one nobody is at that `--keep` asked for
     Session,
-    /// nowhere: nobody is at it
+    /// nowhere: nobody is at it, or this is a preview
     Nowhere,
 }
 
@@ -598,7 +600,7 @@ impl Opening {
     /// the switches that ask for a game of a certain shape or kept in a certain
     /// place, get a new one.
     pub fn plain(&self) -> bool {
-        !self.fresh && !self.landfall && self.switches.plain() && self.island.plain() && !self.shots && !self.demo && self.advance == 0 && self.load.is_none() && self.save.is_none()
+        self.preview.is_none() && !self.fresh && !self.landfall && self.switches.plain() && self.island.plain() && !self.shots && !self.demo && self.advance == 0 && self.load.is_none() && self.save.is_none()
     }
 
     /// Where the game is kept. Only play writes where a played game is kept:
@@ -612,6 +614,9 @@ impl Opening {
     /// named is the place, whatever the start, and so is the autosave or the
     /// session when it was asked for by name (`keep`).
     pub fn keeping(&self) -> Keeping {
+        if self.preview.is_some() {
+            return Keeping::Nowhere;
+        }
         match &self.save {
             Some(file) => Keeping::Named(file.into()),
             // a sandbox never touches the family's saved game, whatever else was asked
@@ -696,6 +701,7 @@ fn take_place(o: &Opening, seed: u64, families: usize) -> Result<(Option<Saver>,
                 }
             }
         }
+        Keeping::Nowhere if o.preview.is_some() => Ok((None, None)),
         Keeping::Nowhere => {
             eprintln!("nobody is at this game (it takes pictures or is played by a script), so it is not kept and no saved game is written over (--save FILE keeps it)");
             Ok((None, None))
@@ -1123,6 +1129,9 @@ fn planet_wait(o: &Opening) -> Option<String> {
 pub fn start(o: &Opening) -> Result<(Replay, Live, FamilyView), String> {
     let t0 = std::time::Instant::now();
     // said before any year is played, not after
+    if o.preview.is_some() && (o.load.is_some() || o.save.is_some() || o.keep) {
+        return Err("A preview starts afresh and cannot use --load, --save or --keep.".into());
+    }
     if o.load.as_ref().is_some_and(|file| file.is_empty()) {
         return Err("--load needs the name of a saved game".to_string());
     }
@@ -1238,11 +1247,14 @@ pub fn start(o: &Opening) -> Result<(Replay, Live, FamilyView), String> {
             // the land is a piece of a globe (docs/rules/land.md); landfall (docs/rules/landfall.md)
             // is one town in a corner of it; the start's two switches are as asked (`Game::begin`);
             // and the island's settings are as asked (`--island`)
-            let mut game = Game::begin_with(rules, o.seed, o.families, saves::now(), to, o.landfall, o.switches, &o.island)?;
+            let mut game = match &o.preview {
+                Some(path) => crate::preview::begin(o, to, path)?,
+                None => Game::begin_with(rules, o.seed, o.families, saves::now(), to, o.landfall, o.switches, &o.island)?,
+            };
             // For measuring what the books of account cost a game (docs/rules/accounts.md):
             // the same game without them. They only watch, so it is the same island
             // month for month, and a save of it is one the game with books goes on with.
-            if std::env::var_os("ISOSTATE_NO_BOOKS").is_some() {
+            if o.preview.is_none() && std::env::var_os("ISOSTATE_NO_BOOKS").is_some() {
                 let mut without = game.sim.params.clone();
                 without.accounts.enabled = false;
                 game.sim = iso::sim::start(&without, game.rules.content());

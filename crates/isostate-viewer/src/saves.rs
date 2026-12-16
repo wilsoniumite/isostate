@@ -69,6 +69,11 @@ pub fn folder() -> PathBuf {
 
 /// `folder`, given how to look up an environment variable.
 fn folder_from(var: impl Fn(&str) -> Option<PathBuf>) -> PathBuf {
+    // Keep notes, planet cache and window settings apart as well. A
+    // preview has no game files, even in this separate folder.
+    if let Some(path) = var("ISOSTATE_PREVIEW") {
+        return path.with_file_name("preview-data");
+    }
     if let Some(dir) = var("ISOSTATE_SAVES") {
         return dir;
     }
@@ -937,6 +942,8 @@ mod tests {
         }
         // a folder that was named wins
         assert_eq!(folder_from(env(&[("ISOSTATE_SAVES", "D:/games"), ("APPDATA", "C:/Users/x/AppData/Roaming")])), PathBuf::from("D:/games"));
+        let preview = folder_from(env(&[("ISOSTATE_PREVIEW", "world/params.toml"), ("ISOSTATE_SAVES", "games")]));
+        assert_eq!(preview, Path::new("world").join("preview-data"));
     }
 
     #[test]

@@ -458,7 +458,13 @@ impl Game {
     #[allow(clippy::too_many_arguments)]
     fn begin_on(rules: Rules, seed: u64, families: usize, started: u64, to: i64, landfall: bool, switches: Switches, island: &crate::island::Island, saved: Option<&Save>) -> Result<Game, String> {
         let (P, begun) = params_on(rules, seed, families, to, landfall, switches, island, saved)?;
-        Ok(Game { sim: sim::try_start(&P, rules.content())?, rules, orders: Vec::new(), started, month: 0, waiting: Vec::new(), outcomes: Vec::new(), begun })
+        Game::begin_prepared(rules, &P, started, begun)
+    }
+
+    /// Begin on parameters prepared by the caller. A custom world can be
+    /// played this way in memory only. Saves do not carry its overlay.
+    pub fn begin_prepared(rules: Rules, P: &Params, started: u64, begun: Switches) -> Result<Game, String> {
+        Ok(Game { sim: sim::try_start(P, rules.content())?, rules, orders: Vec::new(), started, month: 0, waiting: Vec::new(), outcomes: Vec::new(), begun })
     }
 
     /// FOR THE TESTS: a game on the tests' frozen island (`params::
