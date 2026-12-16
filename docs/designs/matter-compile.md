@@ -193,6 +193,16 @@ tallow and hide a tenth each).
   as now.
 - **The pasture** is written from matter's split row for wool: wool carries its quarter of the sheep, and the
   rest of the sheep goes to the sidecar. So food stays grain alone, as it is today.
+- **Standing wood** (16 December 2026). The thirty-good world writes `forest_capacity` when it writes
+  the land. Take the air-dry tonnes of wood standing on a hectare in full cover, multiply by 400 hectares
+  and divide by the tonnes in a unit of timber. The core applies the share of the square and its cover
+  when the woodmen cut. The yield each year, the initial stock and any salvage from clearing are three
+  different quantities. Only the stock per square is set here.
+- **Delivery** (16 December 2026). Where the hand file gives `delivered_h_t`, the good starts the price
+  calculation at this local value in hours of wages per tonne, converted by the unit's mass. It includes
+  the land. Keep the hours worked for the calculation of A and the table of labour. Only timber has
+  such an estimate so far. The [woodland comparison](../worlds/matter.md#standing-wood-16-december-2026)
+  separates its effect from the change in stock.
 
 **(d) Sidecar.** Each deposit type folded into a field, with its grade and depth (13 lines for today's four
 fields that dig); every type with no field (copper, tin, lead and zinc among them) as unplaced; the sheep's

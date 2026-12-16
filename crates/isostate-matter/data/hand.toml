@@ -21,7 +21,8 @@
 #                   counted in this method as one of the world's goods; `main`, an output of the row other
 #                   than the one the row is written for, where the method stands for that one; `heat_as`,
 #                   the fuel the method's heat is written as, as a named input
-#   [sector.NAME]   each of the seven land sectors: matter's row
+#   [sector.NAME]   each of the seven land sectors: matter's row and, where known, the value at local
+#                   delivery in hours of wages per tonne (delivered_h_t). This prices the good only.
 #   [measured.NAME] the game's own 1750, measured on main's binary before the compile read it: for each land
 #                   sector the median over worked units of hands over the unit's land (L/lam), the field f
 #                   and the multiplier mult, with the command and the commit that measured them
@@ -40,6 +41,15 @@ wage = 2.5
 # one over its life; both are on the sidecar.
 hurdle = 0.12
 wear = 0.04
+# Timber standing at full cover, in air-dry tonnes per hectare. Forestry Commission, Report on Forest
+# Research 1960, p. 195, table 58, https://cdn.forestresearch.gov.uk/2022/02/fcrfr_1960.pdf#page=220
+# Use all six coppice plots at least thirty years old (2, 3, 6, 7, 8, 9), ash, birch and oak. Take the
+# midpoints for dry wood including bark down to a two-inch top, as fuel can use the small wood too.
+# The figures in brackets are fresh weights. Taking the ton as 2,240 lb and allowing 20% water by
+# mass as for wood in minerals.csv gives (24.47 + 26.40 + 31.63 + 33.78 + 39.96 + 47.92 + 36.48 +
+# 42.99 + 44.94 + 52.58 + 34.30 + 37.92) / 12 x 1.0160469088 / 0.40468564224 / 0.8 = 118.57.
+# A guide to a fully stocked wood. The game accounts separately for the wooded area and its cover.
+standing_timber_t_ha = 118.57
 # Where a fold of matter's rows would go deeper than this, it stops and says so (a loop of goods).
 fold_depth = 24
 # The classes of material that decay: not used by this world, since every one of today's 30 goods keeps its
@@ -394,7 +404,19 @@ why = "the sheep's split row for wool, a quarter of its keep (src/living.rs)"
 
 [sector.forestry]
 row = "cut wood"
-why = "wood cut on forest land"
+why = "wood cut on forest land, priced as local fuelwood since the same raw wood serves both fires and the saw pit"
+# Estimate for Earth at 1750. G. Clark, The Price History of English Agriculture, Wood Products,
+# https://www.econ.ucdavis.edu/faculty/gclark/papers/Agprice.pdf#page=12
+# reconstructs 0.062d per dry pound in 1700-49. His 14s an acre a year covers 9s rent, the cost of
+# waiting for the crop and an assumed quarter for cutting, binding and carting together. Use local
+# delivery as a guide to the price at the road. It is an estimate, not a quotation for a particular haul.
+# G. Clark, The Long March of History, Table 1, estimated English farm day wages in pence, 1700s-1740s,
+# https://www.econstor.eu/bitstream/10419/31320/1/50512257X.pdf#page=47
+# (10.2 + 9.9 + 9.6 + 10.8 + 10.8) / 5 = 10.26d. A tonne of matter's air-dry wood (minerals.csv)
+# has 800 kg dry. At eight hours to the compile's day, 0.062 x 800 / 0.45359237 / 10.26 x 8 = 85.26
+# hours of wages. This includes the cutting and the land. No part is added to the work of the fellers
+# or charged again as a journey. The core still pays for each actual journey at its own distance.
+delivered_h_t = 85.26
 
 [sector.quarry]
 row = "mine limestone ore, typical"

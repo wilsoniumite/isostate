@@ -12,8 +12,9 @@ written by hand, and how far apart the two are. The design is
 
 `data/worlds/matter/`, all written by the compile; none is edited by hand:
 
-- `params.toml`: lays `content.toml` over the tree (`tree.world`) and reads
-  `tasks.toml` for the tasks.
+- `params.toml` lays `content.toml` over the tree (`tree.world`), reads
+  `tasks.toml` for the tasks and sets the timber stock per square when
+  the land is compiled.
 - `content.toml`: each good's weight (its mass over grain's) and base price;
   each compiled method's labour, inputs, heat and capital; each land sector's
   alpha and A. A comment above every card names matter's row, its hours a unit,
@@ -69,7 +70,8 @@ threads; the test `the_world_is_what_the_compile_writes_now` (run with
   Leontief and Sraffa: inputs at their prices, heat at the cheapest fuel's,
   labour at the wage, plant at its charge, land at its share, grossed by the
   margin; a fixed point over all goods, and a good no method of 1750 makes
-  priced by its first method.
+  priced by its first method. Since 16 December, the local value of timber
+  includes the wait for the trees to grow (see “Standing wood” below).
 
 Fourteen methods are kept as today's: services, the brewhouse and steam
 brewery, the emporium, oil from coal, offices and care homes (matter has no
@@ -367,3 +369,66 @@ The compound engine must supply 0.686 MJ because preparing its coal takes
 power too. The same calculation raises the coal power station's input from
 23.85 to 23.99 units of coal per unit of electricity. The station itself is
 still carried in the game's capital bill.
+
+## Standing wood, 16 December 2026
+
+By 2050, on the eight settled islands after the workshop change, 278
+railway lines had waited at least ten years. On 275 of them the timber
+alone still to come exceeded the allowance for opening a line. Of those,
+272 could pay for the next month's order at the prices at year's end.
+
+A full square held 16,000 units of wood. At 29 kg a unit on 400 hectares,
+that is 1.16 tonnes to the hectare. Matter allows a woodcutter to take
+five tonnes a hectare **each year**. These two measures cannot describe
+the same wood. The [hand file](../../crates/isostate-matter/data/hand.toml)
+now gives a stock of 118.57 air-dry tonnes a hectare, from the six plots
+of ash, birch and oak aged at least thirty in the Forestry Commission's
+[table 58](https://cdn.forestresearch.gov.uk/2022/02/fcrfr_1960.pdf#page=220).
+That is an estimate for a fully stocked square. Land use and cover reduce
+it. At half cover on a site that can carry full cover the existing rule
+grows 4.15 tonnes a hectare a year before managed woodland. We left the
+timber salvaged when land is cleared alone. That timber goes into the
+town's store without hiring a woodcutter.
+
+Felling takes 0.232 hours per unit as before. Waiting for the wood to grow
+and bringing it to a road also cost something. For the base price we use
+[Clark's estimate for English fuelwood in 1700–49](https://www.econ.ucdavis.edu/faculty/gclark/papers/Agprice.pdf#page=12)
+and his [farm wages for the same decades](https://www.econstor.eu/bitstream/10419/31320/1/50512257X.pdf#page=47).
+The raw wood serves both fires and saw pits. This gives one unit the value
+of 2.47 hours of wages and raises its base price from 0.003984 to 0.02972.
+It includes rent. The core charges for the onward journey as before.
+
+The same eight areas, six families, both starts, 1750 to 2050. “Prices”
+includes the goods that use timber. The first two rows divide sales by
+orders across all settled towns and months of the decade. The cover is the
+mean fraction of potential on woodland and wild land.
+
+| Measure | Before | Prices only | Stock only | Both |
+|---|---:|---:|---:|---:|
+| Timber orders filled in the 1750s | 41.87% | 99.50% | 98.46% | 97.70% |
+| Timber orders filled in the 1840s | 0.20% | 0.33% | 96.44% | 95.68% |
+| Settled cover in 1850 | 19.7% | 17.5% | 50.7% | 48.5% |
+| Settled islands with open track by 2050 | 2 | 4 | 8 | 8 |
+| Landfall islands with open track by 2050 | 2 | 7 | 8 | 8 |
+| Lines at least ten years unfinished in 2050, settled | 278 | 80 | 0 | 0 |
+| Same, landfall | 317 | 204 | 31 | 7 |
+| Settled hands in works in 1900 | 2.33% | 11.87% | 16.71% | 17.02% |
+| Settled carters in 1900 | 23.91% | 17.96% | 17.09% | 16.02% |
+| Settled people in 1900 | 484,739 | 375,034 | 599,742 | 516,964 |
+| Settled people in 2050 | 463,970 | 388,133 | 230,635 | 183,081 |
+
+Stock accounts for most of the difference in railways. Prices alone buy
+about thirty years. We keep the delivery estimate because a standing crop
+ties up land for years and the wood at the road has already travelled.
+The base price sets the starting price and the bounds within which the
+market sets later prices. In the 2040s, 97.55% of settled
+timber orders are filled. In 2050 cover is back to 94% of potential.
+
+The earlier loss of people on the settled islands needs explaining. In
+1900–24 there are already 12.5 births and 14.7 deaths per thousand a year
+and food takes only 7% of spending on goods. Stone per head in 1900
+almost doubles to 52.33, against 0.41 in the game. On landfall, area 39
+has 46 years with a town short of food after 1900, against four with
+stock alone. The other seven together have one such year with both changes.
+Keep those two population questions apart. All these figures are for
+the thirty-good experiment. The game still uses its own woods and prices.
