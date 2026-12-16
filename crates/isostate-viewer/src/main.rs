@@ -28,6 +28,7 @@ mod clock;
 mod conditions;
 mod course;
 mod cursor;
+mod diagnostics;
 mod family;
 mod fences;
 mod fields;
@@ -906,8 +907,13 @@ fn sandbox_wanted(a: &Args) -> bool {
     if a.sandbox || a.family {
         return a.sandbox;
     }
-    let nobody_at_it = a.shots.is_some() || a.shot.is_some() || !a.views.is_empty() || a.describe.is_some() || a.probe.is_some() || a.class_map || a.script.is_some();
-    !nobody_at_it && !a.demo
+    !nobody_at_it(a) && !a.demo
+}
+
+/// Whether nobody is at the run the command line asks for: it takes pictures, describes or probes
+/// what is drawn, or runs a script.
+fn nobody_at_it(a: &Args) -> bool {
+    a.shots.is_some() || a.shot.is_some() || !a.views.is_empty() || a.describe.is_some() || a.probe.is_some() || a.class_map || a.script.is_some()
 }
 
 /// The game the command line asks for, as `live::start` is to begin it or go
@@ -1288,7 +1294,13 @@ fn main() {
     }
     // nothing on the command line: the start page, which starts the program again with what is chosen
     match start_page::asked() {
-        Ok(Some(asked)) => std::process::exit(start_page::run(asked, t_start)),
+        Ok(Some(asked)) => {
+            // (its window, where somebody is at it, begins the sitting's log: diagnostics.rs)
+            if matches!(asked.mode, start_page::Mode::Window { .. }) {
+                diagnostics::begin("the start page");
+            }
+            std::process::exit(diagnostics::end(start_page::run(asked, t_start)))
+        }
         Ok(None) => {}
         Err(e) => {
             eprintln!("{e}\n\n{USAGE}");
@@ -1386,6 +1398,11 @@ fn main() {
         let goods: Vec<replay::Good> = c.good_name.iter().zip(&c.good_label).map(|(name, label)| replay::Good { name: name.clone(), label: label.clone(), weight: None, price: None, begins: None }).collect();
         refuse_map_views(&args, |w| overlay::complaint_among(w, &goods));
     }
+    // a run somebody is at keeps the sitting's log from here (diagnostics.rs): not the tools above,
+    // nor a run that takes pictures or runs a script, nor the showcase's lists
+    if !nobody_at_it(&args) && !args.places && !args.list {
+        diagnostics::begin(if args.showcase { "the showcase" } else if args.new { "a game" } else { "a recorded run" });
+    }
     let t0 = std::time::Instant::now();
     let mut showing = None;
     let (r, live, families) = if args.showcase {
@@ -1409,13 +1426,13 @@ fn main() {
         // a check may write an autosave, but never among the player's own saved games
         if let Some(why) = opening.keep_refused(std::env::var_os("ISOSTATE_SAVES").is_some_and(|v| !v.is_empty())) {
             eprintln!("the game could not start: {why}");
-            std::process::exit(1);
+            std::process::exit(diagnostics::end(1));
         }
         match live::start(&opening) {
             Ok((r, l, f)) => (r, Some(l), Some(f)),
             Err(e) => {
                 eprintln!("the game could not start: {e}");
-                std::process::exit(1);
+                std::process::exit(diagnostics::end(1));
             }
         }
     } else {
@@ -1430,7 +1447,7 @@ fn main() {
                 if !std::path::Path::new(&args.run).exists() {
                     eprintln!("Make a run first, for example:\n  cargo run --release -p isostate-core -- run --seed 7 --out runs/rust7\nor start a new game with --new");
                 }
-                std::process::exit(1);
+                std::process::exit(diagnostics::end(1));
             }
         }
     };
@@ -1554,7 +1571,7 @@ fn main() {
         None => {
             let some: Vec<&str> = r.header.towns.iter().take(12).map(|t| t.name.as_str()).collect();
             eprintln!("--town: no town of this game is called {words:?}; its towns include {}", some.join(", "));
-            std::process::exit(1);
+            std::process::exit(diagnostics::end(1));
         }
     });
     // --go: the camera on a thing at the showcase, found by its name
@@ -1566,7 +1583,7 @@ fn main() {
             }
             None => {
                 eprintln!("--go: nothing at the showcase is called {words:?}; --showcase --list lists everything there");
-                std::process::exit(1);
+                std::process::exit(diagnostics::end(1));
             }
         },
         _ => None,
@@ -1804,10 +1821,35 @@ fn main() {
     // nothing written where a scripted run or ISOSTATE_TIMING will ask what the frames cost
     frames::add(&mut app, args.script.is_some() || timing(), args.measure);
     bare::add(&mut app, args.bare);
+    if diagnostics::kept() {
+        app.add_systems(Last, diagnose);
+    }
     let exit = app.run();
     if let Some(w) = watching {
         std::process::exit(w.verdict(exit));
     }
+    diagnostics::end(match exit {
+        AppExit::Success => 0,
+        AppExit::Error(n) => n.get() as i32,
+    });
+}
+
+/// A game's frame, for the sitting's log (diagnostics.rs): how long the pause before it was and
+/// the rate it was held to (pace.rs), the clock's date and speed, how far off the camera stands,
+/// and the window.
+fn diagnose(pace: Option<Res<pace::Pace>>, tl: Option<Res<Timeline>>, data: Option<Res<Data>>, orbit: Option<Res<Orbit>>, windows: Query<&Window, With<bevy::window::PrimaryWindow>>) {
+    let clock = match (&tl, &data) {
+        (Some(tl), Some(d)) => {
+            let speed = clock::SPEEDS.iter().find(|s| s.rate == tl.speed).map_or(format!("{} years a second", tl.speed), |s| s.name.to_string());
+            format!("{}, {}", clock::month_year(clock::date(d.r.y0, tl.t)), if tl.playing { speed.as_str() } else { "stopped" })
+        }
+        _ => "no clock".to_string(),
+    };
+    let window = windows.single().map_or("no window".to_string(), |w| {
+        let how = if w.mode == bevy::window::WindowMode::Windowed { "in a window" } else { "full screen" };
+        format!("{} by {} {how}, {}", w.physical_width(), w.physical_height(), if w.focused { "in front" } else { "behind" })
+    });
+    diagnostics::frame(diagnostics::Sample { paused_ms: pace.as_ref().map_or(0.0, |p| p.paused_ms), held_to: pace.as_ref().and_then(|p| p.now), clock, camera: orbit.map_or(0.0, |o| o.dist), window });
 }
 
 /// What a note typed at the window says of the game it was typed in, and
