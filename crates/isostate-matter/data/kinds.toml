@@ -39,7 +39,7 @@
 #              read at its fallback share of them; "written": the row's written hours are its hand total,
 #              split by what is read and the fallback (every keyed kind, and the kinds whose hours are
 #              already hand data stated by need: the land's year, animals kept, food, the household, the
-#              ways, tools and machinery). Unset, a schedule kind reads and a keyed kind is written.
+#              ways, tools, paper and machinery). Unset, a schedule kind reads and a keyed kind is written.
 #   tend_crew, tend_charge_kg, tend_hold_h
 #              minders of one vessel while it is kept running, the charge it holds and how long it holds it:
 #              a row's tend is crew x hold / charge for each kilogram of the row's larger side (rows are
@@ -666,12 +666,13 @@ tend_hold_h = 24.0
 fallback = { haul = 0.15, tend = 0.6, clerk = 0.05, judge = 0.2 }
 
 [[kind]]
+# Keep the old kind's name. Only tanning has pits full of hides.
 name = "tanning and paper"
 classes = ["material"]
-makes = ["leather", "paper"]
+makes = ["leather"]
 neighbour = "mills and factories"
 flag = "schedule"
-note = "hides tanned in pits, and paper made from rags or pulp"
+note = "hides tanned in pits"
 presence = 0.0
 reads = ["haul", "tend", "clerk", "judge"]
 # estimated, because no source opened gives it: a pit is minded a fiftieth of a man's time while it holds
@@ -686,6 +687,20 @@ tend_charge_kg = 2500.0
 tend_hold_h = 6205.0
 # estimated, because: carrying hides and bark is haul, the pits' minding tend
 fallback = { haul = 0.45, tend = 0.45, clerk = 0.03, judge = 0.07 }
+
+[[kind]]
+name = "papermaking"
+classes = ["material"]
+makes = ["paper"]
+neighbour = "mills and factories"
+flag = "schedule"
+note = "forming, pressing and drying sheets, by vat or machine"
+presence = 0.0
+total = "written"
+reads = ["haul", "clerk"]
+# The mill totals in living.rs include sorting and finishing. Of the time left after moving material
+# and keeping the books, estimate four parts for working the plant to one for judging pulp and sheets.
+fallback = { haul = 0.2, tend = 0.6, clerk = 0.05, judge = 0.15 }
 
 # ---------------------------------------------------------------------------- the templates' products
 

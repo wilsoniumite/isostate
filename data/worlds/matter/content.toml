@@ -39,7 +39,7 @@ goods = [
   { name = "gas", price = 0.003951 },  # price by the cards' recursion (gasworks); weight today's (hand: no mass)
   { name = "chemicals", weight = 0.9, price = 2.175 },  # price by the cards' recursion (soap_boilers); weight its unit_t over grain's
   { name = "glass", weight = 1.0, price = 0.7012 },  # price by the cards' recursion (glasshouse); weight its unit_t over grain's
-  { name = "paper", weight = 0.5, price = 0.1084 },  # price by the cards' recursion (paper_mill); weight its unit_t over grain's
+  { name = "paper", weight = 0.5, price = 0.3167 },  # price by the cards' recursion (paper_mill); weight its unit_t over grain's
   { name = "electricity", price = 0.2286 },  # price by the cards' recursion (coal_power_station); weight today's (hand: no mass)
   { name = "electricals", weight = 0.5, price = 2.431 },  # price by the cards' recursion (electrical_works); weight its unit_t over grain's
   { name = "oil", weight = 1.0, price = 0.3794 },  # price by the cards' recursion (oil_from_coal); weight its unit_t over grain's
@@ -438,7 +438,7 @@ heat = 3.87
 labor = 0.003177
 capital = { bricks = 0.6747, lumber = 0.04094, machinery = 0.00855, pottery = 0.09861 }
 
-# paper_mill: matter's "paper from linen rags" (from 1750), 9.07 of its units a unit; 6.4889 hours a unit, 88.0 per cent on estimates or fallbacks; rent of its sites 1.9119 hours, in its labour
+# paper_mill: matter's "paper from linen rags" (from 1750), 9.07 of its units a unit; 23.2989 hours a unit, 96.7 per cent on estimates or fallbacks; rent of its sites 1.9119 hours, in its labour
 # folded: cp:Chloride:K 0.5188 by "evaporate lithium brine ore, rich, 50 m in pans in the sun"; cpd:NaNO3 1.6511 by "purify nitratine to NaNO3"; crushed:252 1.4379 by "crush phosphorite ore, rich"; crushed:270 24.0684 by "crush nitrate caliche ore, rich"; crushed:303 1.1592 by "crush anthracite field ore, rich, 50 m"; draught 2.7210 by "a horse's draught"; heat:200 18.1400 by "burn anthracite (dry and ash-free) with cold blast in fireclay at 200 C"; mat:flax 9.0700 by "flax at 1 t a hectare by plough and sickle"; min:anthracite (dry and ash-free) 1.0016 by "wash coal of crushed anthracite field ore, rich, 50 m"; min:francolite 0.6470 by "hand-sorting of crushed phosphorite ore, rich"; min:nitratine 1.6848 by "hand-sorting of crushed nitrate caliche ore, rich"; nat:K 0.2721 by "KCl spread"; nat:N 0.2721 by "Chile nitrate spread"; nat:P 0.0363 by "ground phosphate rock"; nat:co2 14.7709 by "draw carbon dioxide from the air"; nat:land 0.0091 by "a hectare of farmland, a year"; ore:252 1.4379 by "mine phosphorite ore, rich"; ore:261 21.6172 by "mine lithium brine ore, rich, 50 m"; ore:270 24.0684 by "mine nitrate caliche ore, rich"; work 0.1098 by "a water wheel"
 # capital and K0 today's (hand: no bill of matter's for this row)
 # A0 1.0, Q0, b, discover, target and found_after today's (hand)
@@ -446,9 +446,9 @@ capital = { bricks = 0.6747, lumber = 0.04094, machinery = 0.00855, pottery = 0.
 name = "paper_mill"
 inputs = { }
 heat = 0.07995
-labor = 0.02244
+labor = 0.06734
 
-# machine_paper: matter's "paper from wood pulp" (from 1850), 9.07 of its units a unit; 0.5777 hours a unit, 91.9 per cent on estimates or fallbacks
+# machine_paper: matter's "paper from wood pulp" (from 1850), 9.07 of its units a unit; 0.6215 hours a unit, 92.5 per cent on estimates or fallbacks
 # folded: crushed:303 5.7962 by "crush anthracite field ore, rich, 50 m"; heat:200 90.7000 by "burn anthracite (dry and ash-free) with cold blast in fireclay at 200 C"; min:anthracite (dry and ash-free) 5.0079 by "wash coal of crushed anthracite field ore, rich, 50 m"; work 0.0409 by "a water wheel"
 # capital and K0 today's (hand: no bill of matter's for this row)
 # A0 0.6, Q0, b, discover, target and found_after today's (hand)
@@ -456,7 +456,7 @@ labor = 0.02244
 name = "machine_paper"
 inputs = { lumber = 0.3508 }
 heat = 0.3096
-labor = 9.258e-4
+labor = 9.96e-4
 
 # coal_power_station: matter's "a central station's dynamos" (from 1890), 927.7 of its units a unit; 11.1085 hours a unit, 57.7 per cent on estimates or fallbacks
 # folded: crushed:303 834.6909 by "crush anthracite field ore, rich, 50 m"; heat:200 13061.4737 by "burn anthracite (dry and ash-free) with cold blast in fireclay at 200 C"; min:anthracite (dry and ash-free) 721.1729 by "wash coal of crushed anthracite field ore, rich, 50 m"; work 1044.9179 by "compound engine"

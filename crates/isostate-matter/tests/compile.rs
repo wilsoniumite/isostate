@@ -143,6 +143,29 @@ fn the_hand_pass_keeps_shaping_fitting_and_cutting() {
 }
 
 #[test]
+fn paper_keeps_the_mills_hours_and_leather_keeps_the_pits() {
+    let mx = matter();
+    let kinds = isostate_matter::kinds::all();
+    let vat = 8.0 * 12.0 / (111.1 * 0.45359237);
+    let machine = 75_978.0 * 60.0 * 52.0 / (4_216_708.0 * 907.18474);
+    for (name, h_kg) in [("paper from rags", vat), ("paper from linen rags", vat), ("paper from wood pulp", machine)] {
+        let i = mx.row(name).unwrap();
+        let row = &mx.hm.rows[i];
+        let split = &mx.split[i];
+        assert_eq!(kinds[split.kind.unwrap()].name, "papermaking");
+        let expected = h_kg * row.out_of(row.main);
+        assert!((mx.e.m.rows[i].labour - expected).abs() < 1e-10, "{name}");
+        assert!((row.labour - expected).abs() < 1e-10, "{name}");
+        assert!((split.split.iter().sum::<f64>() - expected).abs() < 1e-10, "{name}");
+        assert!(split.split[1] > 0.0 && split.split[3] > 0.0);
+    }
+    let i = mx.row("tan hides with bark").unwrap();
+    let split = &mx.split[i];
+    assert_eq!(kinds[split.kind.unwrap()].name, "tanning and paper");
+    assert!((split.split[1] - 0.02 * 6205.0 / 2500.0).abs() < 1e-10);
+}
+
+#[test]
 fn every_row_the_hand_file_names_is_in_the_menu_of_1750() {
     let mx = matter();
     let hand = compile::read_hand(&texts().hand).unwrap();
