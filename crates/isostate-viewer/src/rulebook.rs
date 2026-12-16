@@ -599,6 +599,8 @@ mod tests {
             // (since 15 December 2026; fixed when the game begins, because the content
             // is filed against it then: docs/rules/joint.md)
             "joint: joint.enabled off: fixed when the game begins",
+            // (since 16 December 2026: docs/rules/trade.md)
+            "trade: trade.routes On Off",
         ];
         let said = switches_offered(&default_params());
         eprintln!("{said:#?}");

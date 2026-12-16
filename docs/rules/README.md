@@ -1479,3 +1479,11 @@ hurdle, and the first year's shore inherits the berths its trade pays for. [port
   far as their stock of it lets them and the rest is thrown away where it was made, on works and land alike; and
   the price step reads what was offered. A card with one output keeps today's rule, so the game's content runs to
   the byte with it on. [joint.md](joint.md), `joint.enabled`.
+- **a stock sold down is not a shortage** (off, born asleep on 16 December 2026): the share of the shelves'
+  draw that the merchants sold in place of the works their brake turned away counts, in the price's flow term,
+  as come to market, so a market selling from a long stock no longer reads short and climbs to its ceiling
+  (the glut lock). [prices.md](prices.md), "A stock sold down is not a shortage", `prices.flow_stock`.
+- **trade** (off, and off in the game's `game()`; born asleep on 16 December 2026): merchants keep their
+  routes. What a route between two towns sent is remembered and grown while the gap more than pays the
+  carriage, so a lasting flow needs no lasting gap; and what the month's gaps wanted of a town past the cap on
+  its stock is asked of its market, as orders on its makers. [trade.md](trade.md), `trade.routes`.
