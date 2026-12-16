@@ -10,6 +10,68 @@ use isostate_core::mat::Mat;
 use isostate_core::works::{self, WorksParams};
 use isostate_core::*;
 
+#[test]
+fn water_sites_take_their_share_as_works_open_and_grow() {
+    let P = default_params();
+    let world = |overlay| tree::lay_world(&default_content(), content::DEFAULT_CONTENT_TOML, 6, false, &[], Some(overlay));
+    let prior = world("").unwrap();
+    assert!(prior.m_water_kw.iter().all(|&x| x == 0.0));
+    let C = world(r#"
+        [[method]]
+        name = "edge_tool_works"
+        require_site = true
+        [[method]]
+        name = "paper_mill"
+        require_site = true
+    "#).unwrap();
+    let edge = method(&C, "edge_tool_works");
+    let paper = method(&C, "paper_mill");
+    let smith = method(&C, "smithy");
+    let K = C.m_K0[edge];
+    assert_eq!((C.m_water_kw[edge], C.m_water_kw[paper]), (6.0, 8.0));
+    assert_eq!(tree::lay(&C, "", 6).unwrap().m_water_kw, C.m_water_kw);
+    let mut st = State { cell_K_share: vec![0.0; 2], ..State::default() };
+    assert!(works::cell_fits(&st, &prior, &P, 0, edge, K));
+    assert!(!works::cell_fits(&st, &C, &P, 0, edge, K));
+    st.world.landform = Some(Box::new(landcells::Landform { power: vec![7.0, 0.0], ..Default::default() }));
+    assert!(works::cell_fits(&st, &C, &P, 0, edge, K));
+    assert!(works::cell_fits(&st, &C, &P, 1, smith, K));
+    assert!(!works::cell_fits(&st, &C, &P, 1, edge, K));
+    st.F_count = 2;
+    st.f_alive = vec![true, true];
+    st.f_cell = vec![0, 0];
+    st.f_method = vec![edge, paper];
+    st.f_town = vec![0, 0];
+    st.f_owner = vec![0, 1];
+    st.f_K = vec![K / 4.0, C.m_K0[paper] / 2.0];
+    st.f_order_K = vec![0.0, 0.0];
+    // At 5.5 kW another quarter fits exactly. Even an unbuilt order
+    // must block a second claim on that 1.5 kW.
+    assert!(works::cell_fits(&st, &C, &P, 0, edge, K / 4.0));
+    assert_eq!(works::family_extension(&st, &C, &P, 0, 0, edge, K / 4.0), Some(0));
+    assert!(!works::cell_fits(&st, &C, &P, 0, edge, K / 4.0 + 1.0));
+    st.f_order_K[0] = K / 4.0;
+    assert_eq!(works::family_extension(&st, &C, &P, 0, 0, edge, K / 4.0), None);
+    assert!(works::room_on_cell(&st, &C, &P, 0, paper, 1.0).unwrap_err().contains("water power"));
+    let mut off = P.clone();
+    off.works.enabled = false;
+    assert!(works::sites_with_room(&st, &C, &off, 0, edge, K / 4.0, vec![0, 1]).is_empty());
+    st.f_alive[1] = false;
+    assert_eq!(works::sites_with_room(&st, &C, &off, 0, edge, K / 4.0, vec![0, 1]), [0]);
+    st.cell_K_share[0] = 1.0;
+    assert!(!works::cell_fits(&st, &C, &P, 0, edge, K / 4.0));
+}
+
+#[test]
+fn water_sites_reject_a_missing_or_bad_rating() {
+    for site in ["", "site = { field = 'power', kw = 0.0 }", "site = { field = 'power', kw = nan }",
+        "site = { field = 'power', kw = 2.0 }\nK0 = 0.0", "site = { field = 'other', kw = 6.0 }"] {
+        let overlay = format!("[[method]]\nname = 'smithy'\nrequire_site = true\n{site}\n");
+        let err = tree::lay_world(&default_content(), content::DEFAULT_CONTENT_TOML, 6, false, &[], Some(&overlay)).unwrap_err();
+        assert!(err.contains("power site") && err.contains("smithy"), "{err}");
+    }
+}
+
 /// The port with the life cycle switched on, as `--set works.enabled=true` runs it:
 /// the two mends of the pass over the rules (parts G and H) stay off.
 fn params(seed: u64, n_families: usize, end_year: i64) -> Params {

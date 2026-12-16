@@ -744,12 +744,17 @@ pub fn merchants_take(st: &State, C: &Content, P: &Params, et: &[usize], sec: &[
         if !(x > 0.0) {
             return 1.0;
         }
-        let a = asked(st, t, g);
-        let stock = st.inv[(t, g)].max(0.0);
-        let want = a * crate::prices::take_at(pp, stock, a) + (pp.glut_months * a - stock).max(0.0);
-        (want / x).clamp(0.0, 1.0)
+        (order(st, pp, t, g) / x).clamp(0.0, 1.0)
     };
     Some((0..make.len()).map(|u| if is_working[u] { share(et[u], C.sector_good[sec[u]]) } else { 1.0 }).collect())
+}
+
+/// The same quantity for mines and, separately, the woodcutters' orders.
+/// Buyers turned away at empty shelves still asked and still count.
+pub(crate) fn order(st: &State, pp: &crate::prices::PriceParams, t: usize, g: usize) -> f64 {
+    let a = asked(st, t, g);
+    let stock = st.inv[(t, g)].max(0.0);
+    a * crate::prices::take_at(pp, stock, a) + (pp.glut_months * a - stock).max(0.0)
 }
 
 /// Whether unit u is a working being sunk: one the last review opened.

@@ -1316,6 +1316,8 @@ away.
   as fast where it is known, so that the island no longer runs out of timber
   after 1950; and the woods' cover and timber's price in months of the wage
   recorded (`woods.record`). [woods.md](woods.md), `woods.enabled`.
+  The separate [woodcutters' orders](woods.md#the-woodcutters-orders)
+  (`woods.orders`, off) limit desired cutting to the town's market.
 - **crossings** (acts on the new land only, and does nothing on the old
   island): crossing water costs a ford's charge by its width, or a ferry's
   over 25 m, and a parish builds a bridge out of its rate, with its own men,
@@ -1519,6 +1521,7 @@ hurdle, and the first year's shore inherits the berths its trade pays for. [port
   routes. What a route between two towns sent is remembered and grown while the gap more than pays the
   carriage, so a lasting flow needs no lasting gap; and what the month's gaps wanted of a town past the cap on
   its stock is asked of its market, as orders on its makers. [trade.md](trade.md), `trade.routes`.
+  The separate `trade.local_first` trial (off) redirects spare deliveries to short towns.
 - **Fuel at the works** (off in the game). A works burns the mix of fuels
   the town can deliver to it. Any other input in short supply leaves some
   of each fuel in the shop. [fuel.md](fuel.md), `fuel.ration`.

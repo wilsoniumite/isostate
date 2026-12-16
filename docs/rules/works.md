@@ -1464,3 +1464,25 @@ years: a doubling of a town is worth 5 per cent on every works in it, and the
 reckoning of a site reads the same factor. The switch is `city.gather`, on
 under the game's rules, with `city.power`, `city.size` and `city.ramp_years`;
 the rule and what it does to the island are in [city.md](city.md).
+
+## Sharing a stream
+
+A world can set `require_site = true` on a method with a power
+site. The game leaves that requirement off. The edge-tool works
+already has `site = { field = "power", kw = 6.0 }`. At its usual
+capacity of 60 it needs 6 kW of the square's gross water power.
+A works half the size needs 3 kW. Without a survey of water
+power a required site cannot be found.
+
+Charge the stream for every living works on the square, in
+proportion to capacity built **and ordered**. A second order in
+the same month sees the first one's claim. The check applies to
+founding and enlargement, even where a world waives the usual
+ground limit. The calculation uses the works' own books. Closing
+a works frees its share of the stream.
+
+This assumes steady water and a constant requirement per unit of
+capacity. The trial leaves out seasonal low flow, changes to the
+river downstream and the cost of a race or a dam. See the
+[edge-tool comparison](../worlds/matter.md#a-stream-for-the-edge-tool-works)
+for the difference it makes on one island.
