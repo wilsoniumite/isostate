@@ -15,6 +15,7 @@ What a managing session would otherwise take several sessions to find out again.
 - **The sweep's references were made on the gate's eight areas** (`--seeds gate`). Comparing a `--seeds 1-8` sweep against them shows about a thousand false differences.
 - **A commit on main during a landing fails the landing.** Look at the gate's lock first.
 - **An untracked file in Stella's checkout blocks the gate's fast-forward** of her checkout when a landing adds the same path, even with identical content. Remove the untracked copy when such a landing lands.
+- **A new file in `crates/isostate-core/tests/` needs `mod its_name;` in `tests/all.rs`** (since 16 December the tests build as one program, with autotests off). Without it the guard `every_file_of_tests_is_run` fails at the gate. It caught two new files in the very landing that brought it. Five files stay programs of their own: `golden_game`, `lists`, `globeland`, `planet_hand` and `prospect`. Run one gathered file with `cargo test -p isostate-core --test all file_name::`.
 - **The docs and matter fast path skips the sweeps.** It was proven by asking the merged tree which crates read the changed files. Any new fast path needs the same proof.
 
 ### Speed and measurement
