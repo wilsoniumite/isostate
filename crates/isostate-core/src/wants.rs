@@ -169,7 +169,7 @@ pub struct WantsYear {
     /// Country folk's room rent and budget.
     pub country_rent: f64,
     pub country_budget: f64,
-    /// m² standing and let.
+    /// m² standing and let, both when the room is rented, before wear and delivery.
     pub standing: f64,
     pub let_room: f64,
     /// m² put up (added to the stock), the renewal of let room it aimed at, and repair.
@@ -457,7 +457,7 @@ pub fn room_month(st: &mut State, C: &Content, P: &Params, budgets: &[f64], urba
     sized(st, T);
     let sigma = P.wants.sigma.max(1e-6);
     let mut rent = Rent { hh: vec![0.0; T], lords: vec![0.0; T] };
-    let mut shacks = 0.0;
+    let (mut shacks, mut standing, mut let_room) = (0.0, 0.0, 0.0);
     for t in 0..T {
         let w = &mut st.wants;
         w.taken[t] = 0.0;
@@ -499,13 +499,20 @@ pub fn room_month(st: &mut State, C: &Content, P: &Params, budgets: &[f64], urba
         w.taken[t] = h * fill;
         w.taken_l[t] = hl * fill;
         w.let_room[t] = wn * fill;
+        // A tenant takes the room standing now. The builders' deliveries
+        // and this month's wear change only what can be let next month.
+        standing += w.room[t];
+        let_room += w.let_room[t].min(w.room[t]);
         rent.hh[t] = (r * w.taken[t] * n).min((0.5 * budgets[t] - urban_pay[t]).max(0.0));
         rent.lords[t] = (r * w.taken_l[t] * nl).min((0.5 * lord_budget[t]).max(0.0));
         w.paid[t] = rent.hh[t];
         w.paid_l[t] = rent.lords[t];
     }
-    if shacks > 0.0 && watched(P) {
-        year_mut(st, T).shacks += shacks;
+    if watched(P) {
+        let y = year_mut(st, T);
+        y.shacks += shacks;
+        y.standing += standing;
+        y.let_room += let_room;
     }
     Some(rent)
 }
@@ -751,27 +758,28 @@ pub struct Seen<'a> {
     pub prod_TG: &'a Mat,
     pub ledger: &'a crate::ledger::Ledger,
     pub fm: &'a [usize],
+    pub goods_of: &'a [Vec<usize>],
     pub w: &'a [f64],
+}
+
+/// What a line of the ledger got of good `g`, summed over its rows (its
+/// columns of `g` found first, so a wide line costs a column, not a sweep).
+fn got_of(l: &crate::ledger::Line, g: usize) -> f64 {
+    let column = |j| (0..l.got.rows).map(|r| l.got[(r, j)]).sum::<f64>();
+    match &l.goods {
+        None => column(g),
+        Some(goods) => goods.iter().enumerate().filter(|&(_, &good)| good == g).map(|(j, _)| column(j)).sum(),
+    }
 }
 
 /// The month noted for the facts: room, rent, stone by buyer, house material
 /// and food (nothing unless `watched`; read by nothing in the run).
-/// What a line of the ledger got of good `g`, summed over its rows (its
-/// columns of `g` found first, so a wide line costs a column, not a sweep).
-fn got_of(l: &crate::ledger::Line, g: usize) -> f64 {
-    let mut sum = 0.0;
-    for j in (0..l.got.cols).filter(|&j| l.good(j) == g) {
-        sum += (0..l.got.rows).map(|r| l.got[(r, j)]).sum::<f64>();
-    }
-    sum
-}
-
 pub fn note_month(st: &mut State, C: &Content, P: &Params, s: &Seen) {
     use crate::ledger::{Buyer, Trade};
     if !watched(P) {
         return;
     }
-    let (T, G, S) = (st.T_max, C.G, C.S);
+    let (T, S) = (st.T_max, C.S);
     let stone = C.good_index.get("stone").copied();
     let building = C.good_index.get("building").copied();
     let ut = |g: usize| C.unit_t.get(g).copied().flatten().unwrap_or(0.0);
@@ -782,7 +790,7 @@ pub fn note_month(st: &mut State, C: &Content, P: &Params, s: &Seen) {
         for (i, &mth) in s.fm.iter().enumerate() {
             let makes = building.is_some_and(|b| C.method_makes(mth, b));
             if makes {
-                builders_t += (0..G).map(|g| u[(i, g)] * ut(g)).sum::<f64>();
+                builders_t += s.goods_of[i].iter().map(|&g| u[(i, g)] * ut(g)).sum::<f64>();
             }
             if let Some(g) = stone {
                 if makes {
@@ -833,11 +841,7 @@ pub fn note_month(st: &mut State, C: &Content, P: &Params, s: &Seen) {
     let mut material = 0.0;
     if let Some(sh) = shelter(C) {
         for t in 0..T {
-            for g in 0..G {
-                let p = C.props[(g, sh)];
-                if !(p > 0.0) {
-                    continue;
-                }
+            for &(g, p) in &C.servers[sh] {
                 let q = (s.q_hh[(t, sh)] * st.pop[t] + s.q_l[(t, sh)] * s.lord_pop[t]) * s.share[(t, g * S + sh)] / p * s.fill[(t, g)];
                 material += q * if Some(g) == building { t_per_building } else { ut(g) };
             }
@@ -858,7 +862,7 @@ pub fn note_month(st: &mut State, C: &Content, P: &Params, s: &Seen) {
     let mut town_rows: Vec<(usize, f64, f64, f64)> = Vec::new();
     let (mut pop, mut room_hh, mut lord_pop, mut room_l, mut rent_hh, mut budget_hh) = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
     let (mut country_rent, mut country_budget) = (0.0, 0.0);
-    let (mut town_rent, mut town_budget, mut standing, mut let_room, mut renew_aim) = (0.0, 0.0, 0.0, 0.0, 0.0);
+    let (mut town_rent, mut town_budget, mut renew_aim) = (0.0, 0.0, 0.0);
     let (mut food, mut value, mut rent_let, mut cost_wage, mut baskets) = (0.0, 0.0, 0.0, 0.0, 0.0);
     let (mut food_all, mut food_asked) = (0.0, 0.0);
     for t in 0..T {
@@ -871,7 +875,7 @@ pub fn note_month(st: &mut State, C: &Content, P: &Params, s: &Seen) {
         // the food share of each purchase, excluding grain used for brewing.
         let asked = s.q_hh[(t, s.food)] * n;
         food_asked += asked;
-        food += asked * (0..G).map(|g| s.share[(t, g * S + s.food)] * s.fill[(t, g)]).sum::<f64>();
+        food += asked * C.servers[s.food].iter().map(|&(g, _)| s.share[(t, g * S + s.food)] * s.fill[(t, g)]).sum::<f64>();
         food_all += s.food_all[t] * n;
         let y = if s.subcost[t] > 0.0 { s.pc[t] / s.subcost[t] } else { 0.0 };
         baskets += y * n;
@@ -884,8 +888,6 @@ pub fn note_month(st: &mut State, C: &Content, P: &Params, s: &Seen) {
             lord_pop += s.lord_pop[t];
             room_l += w.taken_l[t] * s.lord_pop[t];
             paid = w.paid[t];
-            standing += w.room[t];
-            let_room += w.let_room[t];
             renew_aim += w.let_room[t] / (12.0 * C.room_life);
             let c = build_cost(C, P, st.price.row(t)).0;
             value += c * w.room[t];
@@ -913,8 +915,6 @@ pub fn note_month(st: &mut State, C: &Content, P: &Params, s: &Seen) {
     y.town_budget += town_budget;
     y.country_rent += country_rent;
     y.country_budget += country_budget;
-    y.standing += standing;
-    y.let_room += let_room;
     y.renew_aim += renew_aim;
     y.material_t += material;
     y.stone_made += stone_made * stone_t;
@@ -1047,8 +1047,7 @@ pub fn facts(r: &RunResult) -> Vec<(String, Kind, f64)> {
     }
     if room {
         let shacks: f64 = ys.iter().map(|y| y.shacks).sum();
-        let last = ys.iter().rev().find(|y| y.months > 0.0);
-        out.push(("wants_shacks".into(), Kind::Real, last.map_or(f64::NAN, |y| ratio(shacks, y.standing / y.months))));
+        out.push(("wants_shacks".into(), Kind::Real, ratio(shacks, st.wants.room.iter().sum())));
     }
     // the building's saw: how far the year's building work strays from its
     // five-year mean, over that mean (a swing of the clock's one to three years)

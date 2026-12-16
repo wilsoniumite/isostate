@@ -61,6 +61,17 @@ fn bits(a: &Mat, b: &Mat) -> bool {
 }
 
 #[test]
+fn service_lists_follow_the_goods_in_the_content_as_played() {
+    for C in [default_content(), game_content()] {
+        assert_eq!(C.servers.len(), C.S);
+        for s in 0..C.S {
+            let dense: Vec<_> = (0..C.G).filter_map(|g| (C.props[(g, s)] > 0.0).then_some((g, C.props[(g, s)]))).collect();
+            assert_eq!(C.servers[s], dense);
+        }
+    }
+}
+
+#[test]
 fn with_no_end_the_choice_is_the_linear_expenditure_system_to_the_bit() {
     let C = game_content();
     let E = EngelParams::game();
@@ -401,6 +412,22 @@ fn a_new_town_takes_its_donors_rent_but_puts_up_its_own_room() {
     s.month([2.0, 2.0], 0.0, 1.0);
     assert_eq!(s.st.wants.years.last().unwrap().shacks, 100.0 * s.P.wants.h_ref);
     assert_eq!(old.wants.room[1], 0.0);
+}
+
+#[test]
+fn vacancy_observes_the_stock_that_was_offered_before_wear_and_deliveries() {
+    let mut s = two([2000.0, 2000.0]);
+    s.month([2.0, 2.0], 0.0, 0.0);
+    let y = s.st.wants.years.last().unwrap();
+    assert!(y.standing >= y.let_room);
+    assert!(y.let_room > s.st.wants.room.iter().sum::<f64>());
+    assert!(y.let_room > 0.999999 * y.standing);
+    let standing = y.standing;
+    let before: f64 = s.st.wants.room.iter().sum();
+    s.month([2.0, 2.0], 0.0, 1.0);
+    let y = s.st.wants.years.last().unwrap();
+    assert_eq!(y.standing, standing + before);
+    assert!(y.standing >= y.let_room);
 }
 
 #[test]

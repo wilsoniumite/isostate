@@ -52,6 +52,8 @@ pub struct Content {
     pub shares_lean: Vec<f64>,
     /// (G, S): how much of each service one unit of each good provides.
     pub props: Mat,
+    /// For each need, the goods that serve it and how much, in goods order.
+    pub servers: Vec<Vec<(usize, f64)>>,
     pub heat: Vec<f64>,
     pub fuel_goods: Vec<usize>,
     pub NS: usize,
@@ -842,6 +844,7 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
         lord_shares: svc.lord_shares.clone().unwrap_or_else(|| svc.shares.clone()),
         shares_rich,
         shares_lean,
+        servers: (0..S).map(|s| (0..G).filter(|&g| props[(g, s)] > 0.0).map(|g| (g, props[(g, s)])).collect()).collect(),
         props,
         heat,
         fuel_goods,

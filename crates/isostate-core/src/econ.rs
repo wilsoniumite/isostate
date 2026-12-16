@@ -1967,7 +1967,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         crate::wants::note_month(st, C, P, &crate::wants::Seen {
             budgets: &budgets, urban_pay: &urban_pay, pc: &pc, subcost: &subcost, q_hh: &q_hh, q_l: &q_l,
             share: &share, fill: &ledger.fill, lord_pop: &lord_pop, food: fi_need, food_all: &food_all, prod_TG: &prod_TG,
-            ledger: &ledger, fm: &fm, w: &w,
+            ledger: &ledger, fm: &fm, goods_of: &goods_of, w: &w,
         });
     }
     crate::ages::rent_month(st, P, &subcost, &urban_pay);
