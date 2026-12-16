@@ -155,6 +155,25 @@ sinking and hiring stay the same. A pit that never works again may keep a
 valuable building site for several years. The trial asks what that
 costs alongside the cost of sinking a replacement.
 
+**A small pit that pays** (`mines.royalty_activity`, off). A pit with
+less than one hand can still supply a town. Counting any output would
+also save a pit whose last few hands are leaving by degrees, raising
+less each month. Try counting a year as active if the pit employed at
+least one hand on average **or** its royalty for the year covered one
+hand's wages for the same months. Use what the working actually paid,
+after carting, inputs, wages and any cost of sinking. A loss one month
+counts against a gain the next. The wages are the sum of the monthly
+wages in the market the working served, before a new town or road can
+change its market. Both sums must be positive and finite.
+
+The town and the annual review read the same test. As usual the review
+alone writes the idle count. With `mines.tenure` the town also waits
+through the years of slack work allowed by the lease. Without it a
+single slack year still leaves the square open to the town. Choosing
+a new town's centre still respects a lease only under tenure. The test
+changes neither a bid nor a payment. A royalty is earned when the
+merchants take the ore, even if it stays on their shelves.
+
 **E. Depth.** Everything raised from a cell is counted against it, and the
 richness the hands meet falls as they go deeper: `f / (1 + dug / (reserve *
 f))`. A rich deposit has more in it and tires more slowly. With `reserve` at
@@ -240,6 +259,7 @@ these.
 | `reserve` | 20,000,000 | output, per unit of richness, at which a cell's richness has halved; 0 and a deposit never tires |
 | `hands_per_cell` | 8,000 | hands that fill a cell with pit heads, yards and spoil |
 | `tenure` | false | a town leaves a working its pit head until the usual idle review |
+| `royalty_activity` | false | a working paying a hand's wages in royalty also counts as active |
 
 Two settings went in stage 5 of the pass over the rules
 (`docs/designs/rules-pass.md`, section 4.5). `payback` (4) was the years in
@@ -1499,6 +1519,30 @@ count rises from 27 to 33. Iron is cheaper on ten of the
 sixteen islands in 2031–50. The island-wide change can move
 the trouble a long way in time. It still leaves the furnace
 without a supply.
+
+### What a hand's wages in royalty change
+
+On landfall 4 with six families, compare four runs from the start
+through 1850. With the game's goods, the first working to stay open
+under `mines.royalty_activity` is a colliery on cell 367. It covers
+one hand's wages in royalty in 1742 and 1743. The idle count starts
+again in 1744. When it closes in 1751 under the usual rule, the new
+count is eight. This happens with or without tenure.
+
+| Monthly output in 1850 | Usual | Royalty | Tenure | Both |
+|---|---:|---:|---:|---:|
+| Iron, game's goods | 3,442 | 3,135 | 3,034 | 3,211 |
+| Bar iron, 33 goods | 12.67 | 15.16 | 18.60 | 16.63 |
+
+The second comparison uses the weekly clay shaft and brick clamp
+with `works.plant_parts`, trading coke, firebrick and bars separately.
+Here the first working saved by the royalty test is a quarry on
+cell 5949 in 1792. It had paid enough in 1783–85, though by 1792
+it barely raised two loads in a year. No iron mine below one hand
+earns enough in any of the four runs through 1850. The year without
+bars moves from 1845 to 1847 under the royalty test alone. With
+tenure, bars continue from their first full year to 1850 either way.
+The differences in output reflect the changes elsewhere on the island.
 
 ## Checking it
 

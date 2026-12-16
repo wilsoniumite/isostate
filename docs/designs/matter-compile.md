@@ -1365,6 +1365,13 @@ One transfers two percentage points of its budget
 above the floors from wares to washing. The other gives it none.
 Append `0.01` to try one point.
 
+The rows marked `common` run through the year of discovery.
+When the end year comes first, or is the year of discovery,
+only these rows appear. The example says which happened on
+standard error. Keep these islands in the count of how many
+found the method by the end year. Only the runs with a full
+year to compare have `control` and `washing` rows.
+
 The comparison counts the soap needed to wash a kilogram
 of cloth. It leaves out the water, heat and time taken to
 wash it. The hand washing row allows 15 g of tallow a
@@ -1397,7 +1404,8 @@ annual capacity.
 Use `--plant-bill FILE` as often as needed on both passes
 of the compiler. Each method takes at most one bill. The
 row must supply the whole method. There is no new method
-or product. Operating costs still come from the row, the
+or product. Apart from [repairs](#repairing-a-shaft-between-firings),
+operating costs still come from the row, the
 usual size from the original plant or the game's card,
 and wear from the game's rule. Base prices are calculated
 again, so take a fresh survey for an ordinary comparison.
@@ -1463,6 +1471,156 @@ the first output comes in 1788. Its share of cloth peaks at
 9.78% in 1852 but comes to just 0.283% over all the years
 to 1900. Neither size is a reading of the capacity of an
 actual woollen mill.
+
+### The first cast iron
+
+Take the shaft and clamp on landfall 4 above. To try the
+charcoal furnace without a bill for its own iron, add the
+[dry stack](../../crates/isostate-matter/data/plant_trials/dry_stack.toml).
+To grind the clay for firebrick before machinery is available,
+add the [stone mill](../../crates/isostate-matter/data/plant_trials/stone_mill.toml).
+To burn lime before buying machinery, add the
+[field kiln](../../crates/isostate-matter/data/plant_trials/field_kiln.toml).
+
+```
+--plant-bill crates/isostate-matter/data/plant_trials/dry_stack.toml
+--plant-bill crates/isostate-matter/data/plant_trials/stone_mill.toml
+--plant-bill crates/isostate-matter/data/plant_trials/field_kiln.toml
+```
+
+As before keep the opening stocks of the 33 goods, with new
+base prices. The table counts the first year with any cast
+output after the warm-up and the mean monthly output in loads
+in two years. A dash means the trial stopped in 1850.
+
+| Add to shaft and clamp | First cast | Cast in 1850 | Cast in 1900 |
+|---|---:|---:|---:|
+| Neither | None by 1850 | 0 | – |
+| Stack alone | None by 1850 | 0 | – |
+| Mill alone | None by 1850 | 0 | – |
+| Stack and mill | 1853 | 0 | 44.75 |
+| Stack and mill, heavier ironwork | 1848 | 2.97 | 32.41 |
+| Stack, mill and kiln | 1836 | 46.98 | 2,053.15 |
+| All three, half as many lime burns a year | 1837 | 141.27 | 3,877.18 |
+
+The furnace needs a little firebrick every month. At the old
+yard, 104,061 units of capacity to make that brick were waiting
+for machinery in 1850. With the new bills the first furnace
+can open while lime is still scarce. It takes lime to build
+a coke oven or a coke furnace. A change to the lime kiln can
+therefore make a great difference to how much iron the island
+makes. The earlier or smaller kiln need not give the lower
+output fifty years later.
+
+Do the three new works depend on stores of the very goods
+they make? Take away the starting ore, bar and cast iron,
+lime, steel, firebrick, machinery and rails. Start without
+the inherited charcoal furnace and lime kilns. Now no bars,
+cast iron, lime or firebrick are made in the warm-up. The
+first local ore comes in 1838, lime in 1839, firebrick in
+December 1840 and charcoal iron in January 1841. This test
+still has tools, fuel, stone and ordinary bricks. It still
+allows a builder to put up a fraction of a working furnace.
+
+### Repairing a shaft between firings
+
+An estimate for the material used up in a firing can go on
+the plant bill as `renewal_kg_per_kg`. Give the kilograms of
+each material used up per kilogram of product. Use materials
+already in the plant and keep the works' own product out.
+This requires `--fixed-inputs` for the method. Otherwise a
+more skilful smith would wear away less clay at every firing
+without our having made any estimate of the saving.
+
+For example, replace the clay shaft argument above with these
+two arguments.
+
+```
+--plant-bill crates/isostate-matter/data/plant_trials/renewed_shaft.toml
+--fixed-inputs bloomery
+```
+
+The [Elba experiment](https://elearning.uniroma1.it/pluginfile.php/609056/course/section/78525/Benvenuti%20et%20al.%2C%202016.pdf#page=5)
+used 70 kg of clay for a furnace. The researchers broke part
+of the front to get out about 5 kg of rough bloom. They give
+no weight for a repair. Try the whole mass after each smelt
+as a high allowance, keeping the optimistic yield of 5 kg
+of finished bar. That adds 14 kg of clay per kilogram of bar,
+or about 6.98 loads of clay for one load of bar. At 52 smelts
+a year it adds 3,640 kg a year. A tenth of that repair needs
+364 kg.
+
+The builder still buys the first shaft and allows for ordinary
+wear. The smith now buys the extra clay with the ore. Both
+the new price and the orders for clay count it. To compare
+against no extra clay, give the bloomery the original shaft
+and keep `--fixed-inputs bloomery` in both runs.
+
+### A pair of hammers before the first stamp mill
+
+The lime kiln and charcoal furnace buy broken stone in the
+trial with the two quarry trades. A stamp mill to break the
+stone needs lime and iron. To put the work in the hands of
+labourers instead, give the compiler these two arguments as
+well as the trade in crushed limestone.
+
+```
+--fixed-inputs limestone_crusher
+--plant-bill crates/isostate-matter/data/plant_trials/hand_breaking.toml
+```
+
+[Boulnois, pp. 52 and 57](https://www.gutenberg.org/files/55935/55935-h/55935-h.htm)
+describes the hammers and quotes Codrington's rate of two
+cubic yards of hard limestone a day. Allow 55% solid stone
+at 2,700 kg to the cubic metre. That comes to about 2,271 kg
+a day of road stone. The ordinary ring is about 64 mm across.
+Our mill works to 10 mm. Try a quarter of the road rate for
+the finer work. That last adjustment is a guess.
+
+At ten hours a day this gives 17.62 hours a tonne, or 0.703
+hours for the 39.9 kg load. The breaker buys a load of stone
+for each load sold. The blows count as hand work in the same
+class as hewing. The works buys two hammers weighing 2.722 kg
+together for every 170 tonnes of yearly capacity, a year's
+work of 300 days. The yard can still employ many breakers.
+It keeps the same least size as the mill so that a cheaper
+way to start a small business is a separate trial.
+
+### Learning to use the stamp mill
+
+A process learnt from `experience` waits on a multiple of the
+average annual output in the warm-up. If that output is zero
+the core uses a very large number, 10¹⁸. A new trade can be
+busy for a century without bringing the island any nearer
+to learning its next method in practice.
+
+A `[[technique]]` can give `loads` instead. Set exactly one
+of the two measures. One load means a unit of the good in
+the game. The core compares the island's cumulative production
+with this quantity. At the stated quantity the yearly chance
+of discovery has reached half its maximum under the ordinary
+rule. The quantity is an estimate. It sets no date.
+
+For example, keep the two arguments for hand breaking above
+and add these.
+
+```
+--trades crates/isostate-matter/data/trades/limestone_stamps.toml
+--fixed-inputs limestone_stamps
+```
+
+The island knows how to break stone by hand. It can learn to
+build a mill after gaining experience of the product. The
+trial sets `loads = 136440.0`, a year at a mill's capacity of
+11,370 loads a month. That is about 5,444 tonnes. Each method
+buys the same weight of stone. The stamp mill pays for its
+power and plant and needs about a fifth as much labour.
+
+This is the one case where two techniques may take the same
+row. The first is a hand breaker with its own tools and
+hours. The second names it as a parent and takes the whole
+original bill, including the drive. The two yards can go on
+competing once a town has learnt both methods.
 
 ## Where things are
 

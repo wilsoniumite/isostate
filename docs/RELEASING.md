@@ -76,11 +76,14 @@ version.
 gh workflow run history-mac.yml --ref main
 ```
 
-It plays both starts twice under Rosetta on one Mac with the same
-executable. In the first pass, the run to 1900 and the two runs to
-2050 can play together. In the second, each has its own turn on a
-fresh thread. The second pass still runs after a failed comparison
-in the first. Either failure fails the job.
+The check runs one Intel executable on [two kinds of Mac](https://github.blog/changelog/2025-09-19-github-actions-macos-13-runner-image-is-closing-down/).
+One plays it on Intel and the other through Rosetta on Apple
+silicon. Both check the host architecture and the same SHA-256
+before starting. In the first pass, the run to 1900 and the two
+runs to 2050 can play together. In the second, each has its own
+turn on a fresh thread. The second pass still runs after a failed
+comparison in the first. Either failure fails the job. The other
+Mac finishes its checks independently.
 
 To repeat the check on another machine, set `ISOSTATE_GOLDEN_TRACE`
 to `1` for concurrent histories or `serial` for one at a time and run
@@ -90,10 +93,12 @@ cargo test --locked --profile work -p isostate-core --test golden_game --feature
 ```
 
 The diagnostic build records the inputs to each town's wage search,
-its result and the wage after any shortage. In August 1751 and August
-1921, where earlier histories parted, it also settles the month again
-from the same opening with all forty bisections. The two searches
-must agree. This feature is left out of the game and the package checks.
+its result and the wage after any shortage. It checks land hiring
+by plot before and after the machines and after rationing. In August
+1751, August 1921 and May 1932, where earlier histories parted, it
+also settles the month again from the same opening with all forty
+bisections. The two searches must agree. This feature is left out
+of the game and the package checks.
 
 With tracing on, all three pairs report the first difference among
 the fields watched and separately the first difference among all

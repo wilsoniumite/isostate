@@ -70,6 +70,9 @@ pub struct WantsParams {
     /// Only purchases for the food need count towards the food floor.
     /// For instance, leave grain for home brewing out of the meal.
     pub meals: bool,
+    /// With meals, use paid home-brewing grain to cover missing food up
+    /// to the household's floor before setting the rest aside to brew.
+    pub meals_first: bool,
 }
 
 impl Default for WantsParams {
@@ -88,6 +91,7 @@ impl Default for WantsParams {
             adjust_years: 5.0,
             paced_orders: false,
             meals: false,
+            meals_first: false,
         }
     }
 }
@@ -249,6 +253,50 @@ pub fn watched(P: &Params) -> bool {
 /// service per unit cancels the division in goods_from_services.
 pub(crate) fn delivered_share(C: &Content, t: usize, need: usize, share: &Mat, fill: &Mat) -> f64 {
     C.servers[need].iter().map(|&(g, _)| share[(t, g * C.S + need)] * fill[(t, g)]).sum()
+}
+
+/// What households eat after setting aside the floor before they brew.
+/// The goods have been paid for. Only their use and the division of
+/// expenditure by need change. Landlords keep their own purchases.
+pub struct Meals {
+    pub(crate) eaten: Vec<f64>,
+    pub(crate) table: usize,
+    pub(crate) moved_cost: Vec<f64>,
+}
+
+pub(crate) fn meals_first(st: &State, C: &Content, P: &Params, q: &Mat, share: &Mat, fill: &Mat, got: &Mat) -> Option<Meals> {
+    if !(P.wants.enabled && P.wants.meals && P.wants.meals_first) {
+        return None;
+    }
+    let grain = C.good_name.iter().position(|g| g == "grain")?;
+    let table = C.service_name.iter().position(|s| s == "table")?;
+    // Food is service zero throughout econ::month_ledger.
+    let food = C.props[(grain, 0)];
+    let brew = C.props[(grain, table)];
+    if !(food > 0.0 && brew > 0.0) {
+        return None;
+    }
+    let only = C.servers[0].len() == 1 && (0..C.S).all(|s| s == 0 || s == table || C.props[(grain, s)] == 0.0);
+    let mut m = Meals { eaten: vec![0.0; st.T_max], table, moved_cost: vec![0.0; st.T_max] };
+    for (t, &n) in st.pop.iter().enumerate() {
+        let before = q[(t, 0)] * n * delivered_share(C, t, 0, share, fill);
+        let target = q[(t, 0)].min(C.subsistence[0]) * n;
+        m.eaten[t] = before;
+        if before >= target {
+            continue;
+        }
+        let grain_for_table = share[(t, grain * C.S + table)] / brew * fill[(t, grain)];
+        let brewing = q[(t, table)] * n * grain_for_table;
+        // When grain serves just these two needs and is the only staple,
+        // use the actual ledger receipt to avoid re-summing it in a different
+        // order. Otherwise only the brewing part can move across.
+        let available = if only { got[(t, grain)] * food } else { before + brewing * food };
+        m.eaten[t] = target.min(available);
+        let moved = ((m.eaten[t] - before) / food).max(0.0).min(brewing);
+        let p = st.price[(t, grain)];
+        m.moved_cost[t] = (moved * p).min(q[(t, table)] * n * (grain_for_table * p));
+    }
+    Some(m)
 }
 
 /// A set of shares with shelter's taken out and the rest made to add up to
@@ -778,6 +826,7 @@ pub struct Seen<'a> {
     /// that serves it, whatever it was bought for (grain for home brewing among it).
     pub food: usize,
     pub food_all: &'a [f64],
+    pub meals: Option<&'a Meals>,
     pub prod_TG: &'a Mat,
     pub ledger: &'a crate::ledger::Ledger,
     pub fm: &'a [usize],
@@ -898,7 +947,10 @@ pub fn note_month(st: &mut State, C: &Content, P: &Params, s: &Seen) {
         // the food share of each purchase, excluding grain used for brewing.
         let asked = s.q_hh[(t, s.food)] * n;
         food_asked += asked;
-        food += asked * delivered_share(C, t, s.food, s.share, s.fill);
+        food += match s.meals {
+            Some(m) => m.eaten[t],
+            None => asked * delivered_share(C, t, s.food, s.share, s.fill),
+        };
         food_all += s.food_all[t] * n;
         let y = if s.subcost[t] > 0.0 { s.pc[t] / s.subcost[t] } else { 0.0 };
         baskets += y * n;

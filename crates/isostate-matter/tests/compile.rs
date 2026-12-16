@@ -54,6 +54,7 @@ const COKE: &str = include_str!("../data/trades/coke.toml");
 const FIREBRICK: &str = include_str!("../data/trades/firebrick.toml");
 const BARS: &str = include_str!("../data/trades/bar_iron.toml");
 const SHAFT: &str = include_str!("../data/plant_trials/clay_shaft.toml");
+const RENEWED: &str = include_str!("../data/plant_trials/renewed_shaft.toml");
 const CLAMP: &str = include_str!("../data/plant_trials/brick_clamp.toml");
 
 fn with_trades(extra: &str) -> Result<compile::Written, String> {
@@ -173,6 +174,135 @@ fn a_plant_bill_needs_a_matching_method_and_positive_masses() {
         let err = with_trades(&bad).err().unwrap();
         assert!(err.contains("plant_bill"), "{err}");
     }
+}
+
+#[test]
+fn the_bloomery_renews_clay_per_bar_without_buying_a_larger_furnace() {
+    let t = texts();
+    let trials = format!("{COKE}\n{FIREBRICK}\n{BARS}");
+    let build = |b: &str| {
+        let h = format!("fixed_inputs = [\"bloomery\"]\n{}\n{trials}\n{b}", t.hand);
+        compile::compile(matter(), &t.content, &t.tasks, &h, &Arm::default(), &t.commit).unwrap()
+    };
+    let before = build(SHAFT);
+    let after = build(RENEWED);
+    let c = before.cards.iter().find(|c| c.method == "bloomery").unwrap();
+    let d = after.cards.iter().find(|c| c.method == "bloomery").unwrap();
+    assert_eq!((&c.capital, c.heat, c.labor), (&d.capital, d.heat, d.labor));
+    let mut expected = c.inputs.clone();
+    expected.insert("clay".into(), 14.0 * 18.1 / 36.3);
+    assert_eq!(d.inputs, expected);
+    assert_eq!(d.inputs, d.acc.inputs);
+    let file = |w: &compile::Written| compile::read_game(&w.files.iter().find(|(k, _)| k == "content.toml").unwrap().1).unwrap();
+    let (a, b) = (file(&before), file(&after));
+    let written = b.methods.iter().find(|m| m.name == "bloomery").unwrap();
+    assert!(written.fixed_inputs);
+    assert!((written.inputs["clay"] * 36.3 / 18.1 - 14.0).abs() < 0.002);
+    assert!(b.good("bar_iron").unwrap().price > a.good("bar_iron").unwrap().price);
+    // Material already in the recipe is added to, not overwritten.
+    let mixed = build(&RENEWED.replace("clay =", "stone ="));
+    let e = mixed.cards.iter().find(|c| c.method == "bloomery").unwrap();
+    let unit = compile::read_game(&t.content).unwrap().unit_kg("stone").unwrap();
+    assert!(((e.inputs["stone"] - c.inputs["stone"]) * unit / 18.1 - 14.0).abs() < 1e-10);
+}
+
+#[test]
+fn only_fixed_recipes_may_renew_a_real_part_of_the_plant() {
+    assert!(with_trades(RENEWED).err().unwrap().contains("renewal needs fixed_inputs"));
+    let t = texts();
+    for bad in [
+        RENEWED.replace("clay = 14.0", "iron = 14.0"),
+        RENEWED.replace("clay = 14.0", "clay = -1.0"),
+        RENEWED.replace("clay = 14.0", "clay = 0.0"),
+        RENEWED.replace("clay = 14.0", "clay = nan"),
+        RENEWED.replace("clay = 14.0", "clay = 1e308"),
+        RENEWED.replace("clay =", "iron ="),
+    ] {
+        let h = format!("fixed_inputs = [\"bloomery\"]\n{}\n{bad}", t.hand);
+        let err = compile::compile(matter(), &t.content, &t.tasks, &h, &Arm::default(), &t.commit).err().unwrap();
+        assert!(err.contains("plant_bill") && err.contains("renewal"), "{err}");
+    }
+}
+
+#[test]
+fn the_mill_replaces_hand_work_on_the_same_stone() {
+    let t = texts();
+    let rock = include_str!("../data/trades/crushed_limestone.toml");
+    let manual = include_str!("../data/plant_trials/hand_breaking.toml");
+    let stamps = include_str!("../data/trades/limestone_stamps.toml");
+    let build = |b: &str, s: &str| {
+        let h = format!("fixed_inputs = [\"limestone_crusher\", \"limestone_stamps\"]\n{}\n{rock}\n{b}\n{s}", t.hand);
+        compile::compile(matter(), &t.content, &t.tasks, &h, &Arm::default(), &t.commit)
+    };
+    let w = build(manual, stamps).unwrap();
+    let file: toml::Value = toml::from_str(&w.files.iter().find(|(k, _)| k == "content.toml").unwrap().1).unwrap();
+    let method = |n: &str| file["method"].as_array().unwrap().iter().find(|m| m["name"].as_str() == Some(n)).unwrap();
+    let a = method("limestone_crusher");
+    let b = method("limestone_stamps");
+    assert_eq!(a["known"].as_bool(), Some(true));
+    assert_eq!(b["known"].as_bool(), Some(false));
+    assert_eq!(b["needs"][0].as_str(), Some("limestone_crusher"));
+    assert_eq!(b["discover"]["crushed_limestone"].as_float(), Some(136440.0));
+    assert_eq!(b["output"], a["output"]);
+    assert_eq!(b["K0"], a["K0"]);
+    assert_eq!(b["inputs"]["stone"], a["inputs"]["stone"]);
+    assert!(a["labor"].as_float().unwrap() > b["labor"].as_float().unwrap());
+    assert!(b["capital"]["iron"].as_float().unwrap() > 0.0);
+    assert_eq!(a["capital"].as_table().unwrap().len(), 1);
+    assert!(w.cards.iter().find(|c| c.method == "limestone_stamps").unwrap().acc.folds.contains_key("work"));
+    assert!(build("", stamps).is_err());
+    for bad in [
+        stamps.replace("needs = [\"limestone_crusher\"]", "needs = []"),
+        stamps.replace("loads = 136440.0", ""),
+        stamps.replace("136440.0", "nan"),
+        stamps.replace("136440.0", "-1.0"),
+        format!("{stamps}\nexperience = 1.0"),
+        format!("{stamps}\n{}", stamps.replace("limestone_stamps", "second_mill")),
+    ] {
+        assert!(build(manual, &bad).is_err(), "{bad}");
+    }
+}
+
+#[test]
+fn the_breaker_has_two_hammers_and_no_drive() {
+    let t = texts();
+    let rock = include_str!("../data/trades/crushed_limestone.toml");
+    let manual = include_str!("../data/plant_trials/hand_breaking.toml");
+    let build = |b: &str| {
+        let h = format!("fixed_inputs = [\"limestone_crusher\"]\n{}\n{rock}\n{b}", t.hand);
+        compile::compile(matter(), &t.content, &t.tasks, &h, &Arm::default(), &t.commit)
+    };
+    let before = build("").unwrap();
+    let after = build(manual).unwrap();
+    let c = before.cards.iter().find(|c| c.method == "limestone_crusher").unwrap();
+    let d = after.cards.iter().find(|c| c.method == "limestone_crusher").unwrap();
+    assert_eq!(d.inputs, c.inputs);
+    assert_eq!(d.inputs.len(), 1);
+    assert!((d.inputs["stone"] - 1.0).abs() < 1e-12);
+    assert!(c.acc.folds.contains_key("work"));
+    assert!(d.acc.folds.is_empty() && d.acc.dropped.is_empty());
+    assert_eq!(d.heat, 0.0);
+    assert_eq!(d.acc.hours, d.acc.est);
+    assert_eq!(d.acc.hours, d.own);
+    assert_eq!(&d.own[1..], &[0.0; 4]);
+    assert!((d.own[0] - 17.6155 * 39.9 / 1000.0).abs() < 1e-12);
+    let kg = compile::read_game(&t.content).unwrap().unit_kg("tools").unwrap();
+    let kit = d.capital.as_ref().unwrap();
+    assert_eq!(kit.len(), 1);
+    assert!((kit["tools"] * kg * 170305.0 / (12.0 * 39.9) - 2.722).abs() < 1e-10);
+    let written = |w: &compile::Written| compile::read_game(&w.files.iter().find(|(k, _)| k == "content.toml").unwrap().1).unwrap();
+    let (a, b) = (written(&before), written(&after));
+    let size = |g: &compile::Game| g.methods.iter().find(|m| m.name == "limestone_crusher").unwrap().k0;
+    assert_eq!(size(&a), size(&b));
+    assert!(b.good("crushed_limestone").unwrap().price > a.good("crushed_limestone").unwrap().price);
+    let invalid = with_trades(&format!("{rock}\n{manual}")).err().unwrap();
+    assert!(invalid.contains("fixed_inputs"), "{invalid}");
+    for bad in ["0.0", "nan", "-5.0", "inf"] {
+        let err = build(&manual.replace("17.6155", bad)).err().unwrap();
+        assert!(err.contains("hand breaking"), "{err}");
+    }
+    let wrong = build(&format!("{SHAFT}\nhand_breaking_h_t = 3.0")).err().unwrap();
+    assert!(wrong.contains("hand breaking"), "{wrong}");
 }
 
 #[test]

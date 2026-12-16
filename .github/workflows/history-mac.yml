@@ -1,5 +1,4 @@
-# On demand only. Compare the same Intel executable on the same Mac in
-# two schedules, even if the first test fails. Nothing is packaged here.
+# On demand only. One Intel test binary, two machines, two schedules.
 name: Trace the Intel game on Mac
 
 on:
@@ -12,7 +11,7 @@ concurrency:
   group: mac-history-${{ github.ref }}
 
 jobs:
-  histories:
+  build:
     runs-on: macos-15
     timeout-minutes: 120
     env:
@@ -41,24 +40,79 @@ jobs:
             target
           key: ${{ env.TARGET }}-work-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}-${{ github.sha }}
           restore-keys: ${{ env.TARGET }}-work-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}-
-      - name: Build once
-        id: build
-        run: cargo test --locked --profile work -p isostate-core --test golden_game --features wage-trace --target "$TARGET" --no-run
-      - name: Run together under Rosetta
+      - name: Build one Intel test executable
+        id: binary
+        run: |
+          cargo test --locked --profile work -p isostate-core --test golden_game --features wage-trace --target "$TARGET" --no-run --message-format=json-render-diagnostics > build.jsonl
+          python3 - <<'PY'
+          import json, shutil
+          with open("build.jsonl") as stream:
+              entries = (json.loads(line) for line in stream)
+              path, = (m["executable"] for m in entries if m.get("executable") and m["target"]["name"] == "golden_game" and m["target"]["kind"] == ["test"])
+          shutil.copyfile(path, "golden-game-intel")
+          PY
+          echo "sha=$(shasum -a 256 golden-game-intel | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: intel-test
+          path: golden-game-intel
+          if-no-files-found: error
+          retention-days: 1
+    outputs:
+      sha: ${{ steps.binary.outputs.sha }}
+
+  histories:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            host: arm64
+            mode: Rosetta
+          - runner: macos-15-intel
+            host: x86_64
+            mode: Intel
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    env:
+      HOST_CPU: ${{ matrix.host }}
+      MODE: ${{ matrix.mode }}
+      SHA: ${{ needs.build.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: intel-test
+          path: ${{ runner.temp }}
+      - name: Check host and test executable
+        id: verify
+        working-directory: ${{ runner.temp }}
+        run: |
+          uname -m
+          test "$(uname -m)" = "$HOST_CPU"
+          echo "$SHA  golden-game-intel" | shasum -a 256 -c -
+          lipo golden-game-intel -verify_arch x86_64
+          chmod +x golden-game-intel
+      - name: Run together
         id: together
+        working-directory: crates/isostate-core
         env:
           ISOSTATE_GOLDEN_TRACE: "1"
-        run: cargo test --locked --profile work -p isostate-core --test golden_game --features wage-trace --target "$TARGET" -- --nocapture
-      - name: Run one at a time under Rosetta
+        run: '"$RUNNER_TEMP/golden-game-intel" --nocapture'
+      - name: Run one at a time
         id: serial
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.verify.outcome == 'success' }}
+        working-directory: crates/isostate-core
         env:
           ISOSTATE_GOLDEN_TRACE: serial
-        run: cargo test --locked --profile work -p isostate-core --test golden_game --features wage-trace --target "$TARGET" -- --nocapture --test-threads=1
+        run: '"$RUNNER_TEMP/golden-game-intel" --nocapture --test-threads=1'
       - name: Report both schedules
         if: always()
         env:
           TOGETHER: ${{ steps.together.outcome }}
           SERIAL: ${{ steps.serial.outcome }}
         run: |
-          echo "Intel Mac under Rosetta · together $TOGETHER · one at a time $SERIAL" >> "$GITHUB_STEP_SUMMARY"
+          echo "$MODE · $SHA · together $TOGETHER · one at a time $SERIAL" >> "$GITHUB_STEP_SUMMARY"

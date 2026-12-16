@@ -46,7 +46,7 @@ fn market_difference(a: &Point, b: &Point) -> Option<String> {
         if x.town != y.town {
             return Some(format!("{} active towns differ, {} vs {}", a.when, x.town, y.town));
         }
-        if x.fields != y.fields {
+        if x.fields != y.fields || x.land != y.land {
             let mut rows = Vec::new();
             for (i, name) in WageTrace::NAMES.iter().enumerate() {
                 let (p, q) = (x.fields[i], y.fields[i]);
@@ -56,6 +56,11 @@ fn market_difference(a: &Point, b: &Point) -> Option<String> {
                     } else {
                         format!("{name} {:?} vs {:?}", f64::from_bits(p), f64::from_bits(q))
                     });
+                }
+            }
+            for ((name, p), q) in WageTrace::LAND.iter().zip(x.land).zip(y.land) {
+                if p != q {
+                    rows.push(format!("{name} fingerprints {p:#018x} vs {q:#018x}"));
                 }
             }
             return Some(format!("{} town {} ({})", a.when, x.town, rows.join(", ")));
@@ -72,11 +77,11 @@ fn bits(xs: &[f64]) -> u64 {
     fingerprint(xs.iter().map(|x| x.to_bits()))
 }
 
-/// On the two months where an earlier comparison parted, settle the
+/// On the months where earlier comparisons parted, settle the
 /// labour market again from the same opening state. Evaluate all forty
 /// midpoints on this copy, even when Newton's shortcut would skip them.
 #[cfg(feature = "wage-trace")]
-fn check_plain(game: &sim::Sim, mut before: isostate_core::State) {
+fn check_plain(game: &sim::Sim, mut before: isostate_core::State, month: usize) {
     before.plain_bisection = true;
     isostate_core::econ::step_month(&mut before, &game.content, &game.params);
     let observed = &game.st.wage_trace;
@@ -84,14 +89,15 @@ fn check_plain(game: &sim::Sim, mut before: isostate_core::State) {
     assert_eq!(observed.len(), before.wage_trace.len());
     for (x, y) in observed.iter().zip(&before.wage_trace) {
         assert_eq!(x.town, y.town);
+        assert_eq!(x.land, y.land, "{}-{month:02} town {}, land hires", game.year, x.town);
         // The estimate of the root itself is absent on the plain path.
         for (i, label) in isostate_core::econ::WageTrace::NAMES.iter().enumerate() {
             if *label != "root" {
-                assert_eq!(x.fields[i], y.fields[i], "{}-08 town {} {label}, shortcut vs plain: {x:?} vs {y:?}", game.year, x.town);
+                assert_eq!(x.fields[i], y.fields[i], "{}-{month:02} town {} {label}, shortcut vs plain: {x:?} vs {y:?}", game.year, x.town);
             }
         }
     }
-    eprintln!("Golden wages {}-08: shortcut and plain agree in {} active towns.", game.year, observed.len());
+    eprintln!("Golden wages {}-{month:02}: shortcut and plain agree in {} active towns.", game.year, observed.len());
 }
 
 impl History {
@@ -104,11 +110,11 @@ impl History {
             let year = game.year;
             for month in 0..12 {
                 #[cfg(feature = "wage-trace")]
-                let before = (month == 7 && matches!(year, 1751 | 1921)).then(|| game.st.clone());
+                let before = matches!((year, month), (1751 | 1921, 7) | (1932, 4)).then(|| game.st.clone());
                 sim::run_month(&mut game, month).expect("money is conserved");
                 #[cfg(feature = "wage-trace")]
                 if let Some(state) = before {
-                    check_plain(&game, state);
+                    check_plain(&game, state, month + 1);
                 }
                 self.note(&game, format!("{year}-{:02}", month + 1));
             }
@@ -242,7 +248,7 @@ fn the_trace_separates_december_from_the_close_and_stops_at_the_shorter_run() {
 fn trace_finds_the_market_even_when_the_shortage_rule_hides_the_wage() {
     let history = || History(vec![Point {
         when: "1834-08".into(), fields: Vec::new(), rngs: isostate_core::rng::make_rngs(7),
-        market: vec![isostate_core::econ::WageTrace { town: 3, fields: [0; 12] }],
+        market: vec![isostate_core::econ::WageTrace { town: 3, fields: [0; 12], land: [0; 7] }],
     }]);
     let first = history();
     let mut second = history();
@@ -250,4 +256,8 @@ fn trace_finds_the_market_even_when_the_shortage_rule_hides_the_wage() {
     second.0[0].market[0].fields[10] = 4.0_f64.to_bits();
     let diff = first.difference(&second).unwrap();
     assert!(diff.contains("1834-08 town 3 (before shortage 0.0 vs 4.0)") && !diff.contains("after shortage"));
+    let mut later = history();
+    later.0[0].market[0].land[5] = 9;
+    let diff = first.difference(&later).unwrap();
+    assert!(diff.contains("1834-08 town 3 (task hires fingerprints") && !diff.contains("base hires"));
 }
