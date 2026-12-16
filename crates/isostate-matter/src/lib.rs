@@ -43,6 +43,7 @@ pub mod drilling;
 pub mod labour;
 // the compile: matter writes today's goods, sectors and methods as a world the game plays (docs/worlds/matter.md)
 pub mod compile;
+pub mod catalogue;
 
 use std::collections::HashMap;
 
