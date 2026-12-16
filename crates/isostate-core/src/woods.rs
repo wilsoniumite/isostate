@@ -33,6 +33,8 @@ use crate::content::Content;
 use crate::params::Params;
 use crate::state::State;
 
+pub(crate) mod orders;
+
 /// The invention's name in the overlay.
 pub const MANAGED: &str = "managed_woodland";
 
@@ -48,6 +50,10 @@ pub struct WoodsParams {
     /// The observer keeps the woods' cover and timber's price in months of the
     /// wage, and the facts read them. It watches and never touches the economy.
     pub record: bool,
+    /// Hire woodcutters for the town's orders and the merchants' shelves.
+    /// Independent of managed woodland. Off in the game.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub orders: bool,
 }
 
 impl crate::params::Rule for WoodsParams {
@@ -57,7 +63,7 @@ impl crate::params::Rule for WoodsParams {
 impl Default for WoodsParams {
     /// Off: what the port runs with.
     fn default() -> WoodsParams {
-        WoodsParams { enabled: false, regrow: 3.0, record: false }
+        WoodsParams { enabled: false, regrow: 3.0, record: false, orders: false }
     }
 }
 
