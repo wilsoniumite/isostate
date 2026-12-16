@@ -14,7 +14,8 @@ written by hand, and how far apart the two are. The design is
 
 - `params.toml` lays `content.toml` over the tree (`tree.world`), reads
   `tasks.toml` for the tasks and sets the timber stock per square when
-  the land is compiled.
+  the land is compiled. It reserves numbers for 500,000 works over the
+  run. The capital orders table grows as they open.
 - `content.toml`: each good's weight (its mass over grain's), base price and opening stock,
   each compiled method's labour, inputs, heat and capital; each land sector's
   alpha and A. A comment above every card names matter's row, its hours a unit,
@@ -623,3 +624,80 @@ Nearly all the exposure falls in 1951–2000. A count of years gives the
 late shortages much the same weight as the earlier ones when the island
 had far more people. These results belong to the thirty-good comparison.
 The playing game keeps its own cards.
+
+## What a shop opens with, 16 December 2026
+
+A town bases its first prices on an established works. It still has to
+build a small works and pay its full costs. At the usual starting size
+labour costs 1.8 times as much per unit of output as at large scale,
+materials 1.1 times and heat 1.2 times. Those differences belong in
+the works' accounts. If we also put them into a base price they affect
+the price limits faced by every buyer and seller for years to come.
+The new calculation keeps the starting skill, the wage, the return and
+wear on plant and the merchant's margin. Care homes already pay the
+same labour per resident at all sizes. Correcting that alone takes
+their base price from 3.812 to 2.162.
+
+With that correction in place, moving the cost calculation from a
+small works to a large one lowers the price of glass by 46.4% and care
+by 2.2%. The seven land prices stand. The cards use exactly the same
+hours and materials. Oil still comes from coal. An alternative quote
+of 1.0 instead of 0.2247 changed oil's price limits but brought no oil
+to the island. None of the eight settled areas produced any in either
+trial. Both used the game's opening stocks.
+
+### The first month
+
+Begin with empty shops and take orders. Play the same month again
+with each shop supplied for its orders. A town in area 11 on landfall
+now ordered rails. Filling its shelves a second time let it buy the
+rails too. Take the sales per resident, averaged over the eight areas
+of each start and then over the two starts. This gives one table for
+all the islands. A large settled island and a small colony count equally.
+
+| Good | Old stock per head | New stock per head | Sales per head in year 10, settled | Sales per head in year 10, landfall |
+|---|---:|---:|---:|---:|
+| Grain | 2.60 | 4.217 | 2.069 | 3.205 |
+| Timber | 0.90 | 2.193 | 3.010 | 7.956 |
+| Stone | 0.12 | 134.693 | 3.461 | 19.394 |
+| Clay | 0.06 | 0.01155 | 0.00716 | 0.02323 |
+| Iron ore | 0.04 | 0.00266 | 0.00227 | 0.00879 |
+| Coal | 0.06 | 3.078 | 0.909 | 1.622 |
+
+Stocks here are the units actually on the shelves. Sales are per month.
+The stock for a good that keeps is two months of the opening sales. The
+ten years of warm-up play out with those stocks. Their last year is a
+check on where the shops went from there.
+
+Stone shows why it matters when one measures. At the opening price
+the average customer buys 67 units in the first month. A year near
+the end of warm-up sees much less stone sold. The same stock per head
+can leave a town short. Only one area on one start wanted rails that
+month. At the average stock it gets an eighth of what it ordered.
+By month 120 all eight settled areas have over eight months of both
+clay and ore on hand, measured against the shops' smoothed outflow.
+Starting the shops closer to demand leaves the problem of a glut.
+
+### A closed works keeps its number
+
+The number of places in the works table proved more important than
+several of the prices. In the first comparison we kept the game's
+60,000 places. Six runs with the new opening stocks filled them all.
+No works could open after that, even in a town with buyers and hands
+to spare. In area 5 on landfall the last place went in 1917. The
+island reached 2050 with 100,890 people and no railway. With 200,000
+places it founded 140,489 works, opened a railway in 1943 and reached
+3,308,830 people. Its 77 years with a town hungry after 1900 fell to
+none. Nothing about the cost of a rail or the yield of a field changed.
+
+| Landfall area | Table full at 60,000 | Years of hunger after 1900 | Table full at 200,000 | Years of hunger after 1900 |
+|---|---:|---:|---:|---:|
+| 5 | 1917 | 77 | Never | 0 |
+| 4 | 1914 | 66 | 2028 | 3 |
+| 39 | 1918 | 33 | 2018 | 10 |
+
+The other five landfall areas had no such years in either trial.
+The extra places can change the outcome in either direction. On
+settled area 4 the count goes from two to eleven. With every version
+of the cards, islands that never filled the smaller table kept the
+same population, first railway and hunger counts in both trials.

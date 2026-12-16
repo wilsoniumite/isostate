@@ -541,6 +541,14 @@ The [world page](../worlds/matter.md#the-files) gives the commands.
 The table can be measured again from the finished world. The probe
 clears the inherited stocks before it does anything with them.
 
+The hand file also sets `works_capacity` for the diagnostic world.
+The game's limit is 60,000 firms ever founded. Two areas still filled
+the table at 200,000, so the compiler writes `F_max = 500000` for this
+world. This limits the issue of new firm numbers. It has no bearing
+on the size of a works, the cost of its plant or the room for it at a
+site. Check `works_slots_used` and any `works_table_full` warning before
+using a result from the later years.
+
 ## What stays by hand
 
 The route keeps "needs, services and the classes of task" as hand data, "in named files that the gauge counts"

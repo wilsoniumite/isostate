@@ -31,6 +31,10 @@
 #                   and the multiplier mult, with the command and the commit that measured them
 
 [chosen]
+# A place is taken forever when a firm opens. Four runs at the prices of an
+# established works used all 60,000. Two still ran out at 200,000. Allow room
+# for the turnover through 2050, then check works_slots_used on each run.
+works_capacity = 500000
 # The margin a base price is grossed up by: the core's own target margin, `util_target_margin` 0.03
 # (crates/isostate-core/src/params.rs), the margin at which a works runs at half its capacity
 # (docs/designs/matter-probe.md, "The core's wedge": m*(u) = 0.03 + 0.04 ln(u / (1 - u)), here at u = 1/2,

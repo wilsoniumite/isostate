@@ -503,6 +503,19 @@ fn measured_world(sales: &str) -> Result<compile::Written, String> {
 }
 
 #[test]
+fn room_for_firms_is_set_by_the_world() {
+    let t = texts();
+    let hand = t.hand.replace("works_capacity = 500000", "works_capacity = 350000");
+    let w = compile::compile(matter(), &t.content, &t.tasks, &hand, &Arm::default(), &t.commit).unwrap();
+    let params = &w.files.iter().find(|f| f.0 == "params.toml").unwrap().1;
+    let v: toml::Value = toml::from_str(params).unwrap();
+    assert_eq!(v["F_max"].as_integer(), Some(350000));
+    let no_room = hand.replace("works_capacity = 350000", "works_capacity = 0");
+    let e = compile::compile(matter(), &t.content, &t.tasks, &no_room, &Arm::default(), &t.commit).err().unwrap();
+    assert!(e.contains("works_capacity"), "{e}");
+}
+
+#[test]
 fn incomplete_invalid_or_stale_sales_are_never_silently_inherited() {
     let table = opening();
     let bad = |text: &str, message: &str| {
