@@ -808,7 +808,7 @@ impl Choices {
                     "Play begins after the first year.".into()
                 } else {
                     let trial = if self.kind == Kind::Family { " Separate trial save." } else { "" };
-                    format!("{} before play, {}.{trial}", crate::clock::count(self.advance + 1, "year"), play_words(self.advance + 1))
+                    format!("{}{trial}", play_words(self.advance + 1))
                 }
             }
             Field::Season => if self.season == 0 { "The seasons follow the clock.".into() } else { "Held all year.".into() },
@@ -933,32 +933,16 @@ pub fn kept_at() -> PathBuf {
     saves::folder().join("start-page.txt")
 }
 
-/// How long playing `years` from 1750 takes before the window opens, in
-/// words: measured with this build's simulation on island 7 (see the
-/// viewer's README, "The start page").
+/// Later turns cost more as firms accumulate. A precise time based on
+/// the old economy can be off by an order of magnitude on a large island.
 pub fn play_words(years: usize) -> String {
-    let secs = play_secs(years);
-    if secs < 90.0 {
-        format!("about {} s", (secs / 5.0).round().max(1.0) * 5.0)
-    } else {
-        format!("about {} min", (secs / 60.0).round())
+    let span = crate::clock::count(years, "year");
+    match years {
+        0..=24 => format!("Plays {span} first."),
+        25..=149 => format!("Plays {span}. Can take minutes."),
+        _ => format!("Plays {span}. Can take 10 min or more."),
     }
 }
-
-/// Seconds to play `years` from 1750 before a game opens. Fitted to
-/// `--advance` on island 7 (crates/isostate-viewer/README.md, "The start
-/// page"): the years to 1900 are quick, those after slower.
-pub fn play_secs(years: usize) -> f32 {
-    let early = years.min(150) as f32;
-    let late = years.saturating_sub(150) as f32;
-    early * EARLY_YEAR + late * LATE_YEAR
-}
-
-/// Seconds a year takes to play before the window opens, before 1900 and
-/// after: `--advance 149` took 56.3 s and `--advance 249` 147.3 s on island 7
-/// (the dev build, 26 November 2026, a machine busy with other builds).
-const EARLY_YEAR: f32 = 0.37;
-const LATE_YEAR: f32 = 0.9;
 
 // ------------------------------------------------------------------ the page's state
 
