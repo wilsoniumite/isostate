@@ -48,3 +48,25 @@ four years after each harvest. Keep the average shortfall below one ration withi
 Check each world separately for regressions and report any tradeoffs in other
 needs even on a pass. These are judgement calls for this comparison, with no claim
 to historical calibration. A cheaper meal or a bigger farm sector alone cannot win.
+
+## Follow-up during the run
+
+In the first five complete Matter pairs, richer meals raised prior production
+and reduced time below the line in the severe harvest relative to cupboards
+alone. Add a further fork in all histories. Let households demand richer meals
+through 1759 and then remove the option from January 1760, keeping every stock,
+price and job. Compare with cupboards throughout, so the rules from January
+onward are identical. Also compare with richer meals throughout, so the island
+inherited in January is identical. Run each comparison with and without the
+shock. This separates past and present demand, leaving all the effects of past
+demand together. Do not adjust the original pass criteria.
+
+## Population follow-up after scoring
+
+On four of the five ordinary settled starts, the rich rule lost over 10%
+of late population relative to split Engel even without an imposed failure.
+Repeat both normal paths on all five ordinary settled starts with the
+dearth death and emigration rates together set to zero after warm-up.
+Compare the same 1768–69 population ratios. This is a diagnostic of
+the link between the new meal scale and existing demographic rules.
+Keep the results out of the original decision count.
