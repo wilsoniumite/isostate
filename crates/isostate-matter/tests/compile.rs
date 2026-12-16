@@ -407,6 +407,33 @@ fn the_mule_joins_the_cloth_market_when_the_island_learns_it() {
 }
 
 #[test]
+fn a_spinning_mill_can_leave_the_weaving_to_hand_looms_at_the_same_capacity() {
+    let spinning = include_str!("../data/plant_trials/spinning.toml");
+    let old = with_trades(MULE).unwrap();
+    let new = with_trades(&format!("{MULE}\n{spinning}")).unwrap();
+    let content = |w: &compile::Written| -> toml::Value {
+        toml::from_str(&w.files.iter().find(|(k, _)| k == "content.toml").unwrap().1).unwrap()
+    };
+    let before = content(&old);
+    let mut after = content(&new);
+    let last = before["method"].as_array().unwrap().len() - 1;
+    let a = &before["method"][last]["capital"];
+    let b = &after["method"][last]["capital"];
+    assert_eq!(before["method"][last]["name"].as_str(), Some("spinning_mule"));
+    // The machinery in the ordinary bill wears out at one rate.
+    // Keep 60 t of spinning frames and 20 t of gearing.
+    let machines = a["machinery"].as_float().unwrap() * 80.0 / 148.0;
+    let lumber = a["lumber"].as_float().unwrap() * (110000.0 + 1454.0 * 46.5) / 110000.0;
+    assert!((b["machinery"].as_float().unwrap() - machines).abs() < 0.0005);
+    assert!((b["lumber"].as_float().unwrap() - lumber).abs() < 0.0005);
+    for k in ["machinery", "lumber"] {
+        after["method"][last]["capital"][k] = a[k].clone();
+    }
+    // Including the mill's least size, the wool and labour, and every other method.
+    assert_eq!(after, before);
+}
+
+#[test]
 fn a_new_technique_can_wait_on_an_earlier_method_and_keep_its_ingredients() {
     let t = texts();
     let h = format!("fixed_inputs = [\"spinning_mule\"]\n{}\n{COKE}\n{MULE}\nneeds = [\"hand_loom\"]", t.hand);
