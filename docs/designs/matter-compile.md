@@ -514,6 +514,41 @@ of finished china, with no second allowance for shaping it. A wall buys
 sheet glass and still takes work to fit the panes. When the material
 itself has a market, the two stages can be sold separately.
 
+### Prices and opening stocks, 16 December 2026
+
+The physical card still describes a new works of size K0. A base price
+sets the terms on which a town buys a good long after the works has grown.
+The cost recursion now uses the large-works limit of `econ::unit_factors`
+at the method's initial skill. This drops the extra labour, materials and
+heat of a small works. The wage, margin and charge for plant stay. Care
+homes use their stated labour at every scale. The comparison at K0 keeps
+this correction too. A delivered `import_price` in the hand file can price
+a good independently of its domestic card. The present island has no such
+seller of oil. It can turn coal into oil and its ports bring knowledge.
+
+The compiler takes one measurement from the core, made on this very
+world before warm-up. Measure the first month's orders with the shelves
+empty. Start that month again with each town supplied for its orders and
+read actual sales. If supplying an input causes a new order that exhausts
+stock, restore the start and increase that town's stock of that good.
+Fail if four such retries still leave a shortage. Goods unavailable at
+the start and goods the town cannot store get no stock. Average the
+sales per resident with equal weight for each area and each start.
+At the two-month target the core opens with twice that amount on the
+shelves and once that amount as the estimated monthly outflow.
+
+The [world page](../worlds/matter.md#the-files) gives the commands.
+The table can be measured again from the finished world. The probe
+clears the inherited stocks before it does anything with them.
+
+The hand file also sets `works_capacity` for the diagnostic world.
+The game's limit is 60,000 firms ever founded. Two areas still filled
+the table at 200,000, so the compiler writes `F_max = 500000` for this
+world. This limits the issue of new firm numbers. It has no bearing
+on the size of a works, the cost of its plant or the room for it at a
+site. Check `works_slots_used` and any `works_table_full` warning before
+using a result from the later years.
+
 ## What stays by hand
 
 The route keeps "needs, services and the classes of task" as hand data, "in named files that the gauge counts"
@@ -835,6 +870,38 @@ is not needed for the world of January, since `tree.world` re-keys every entry o
   railways at 0.06 (`params.rs`:833 and :869), so every comparison of the two gives both.
 - The card's numbers are not what a works uses: size and skill multiply them by 0.45 to 1.8, materials
   included, so the mass matter keeps holds at one size and skill only.
+
+## Two ways of harvesting the same wheat, 16 December 2026
+
+`cargo run -p isostate-matter --example crops` reads all 33 wheat
+rows. Add `-- --out field.toml` to write the first pair for a buyer
+to compare. The example uses calendar years to ask what a historical
+farmer could know. The file gives the requirements of each method and
+leaves the date of discovery to the island.
+
+Both ways give 1,500 kg per hectare. Keep 120 kg for seed and there
+are 1,380 to eat. At this yield the soil needs the same nutrients
+either way. The reaper cuts field work from 165 hours to 59 but needs
+400 MJ of draught against the sickle's 300. Someone feeds those horses.
+
+| Per unit of the mixed staple | Sickle | Horse reaper |
+|---|---:|---:|
+| Kilograms of wheat and foods it stands for | 11.632 | 11.632 |
+| Hours on the wheat and its horses | 1.9571 | 1.2524 |
+| Hours on the whole basket | 8.2597 | 7.5550 |
+| Hectare-years for the whole basket | 0.037202 | 0.038341 |
+
+This holds the rest of the diet and its own draught unchanged.
+At the reference rent of 150 hours per hectare-year the extra pasture
+costs 0.171 hours. Of the 0.705 hours saved, 0.534 remain to pay for
+equipment. A farmer facing different wages, rent or machinery prices
+may choose differently. The plant hours on the rows are estimates.
+A buyer who pays to keep a machine in service owes that bill once.
+
+The comparison leaves the compiled world as it was. For a live choice
+there is one field, one bid for it and one harvest. A reaper doing the
+cutting must take the place of the improvement for that job. A purchase
+order alone does no cutting.
 
 ## Where things are
 

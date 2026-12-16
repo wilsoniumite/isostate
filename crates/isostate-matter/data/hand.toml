@@ -15,6 +15,8 @@
 #                   `inv:KEY`, an invention), the other goods of matter that count as the same good (`also`),
 #                   the deposits whose ores count as it (`deposits`, every grade and depth), and where its unit
 #                   is not counted in kilograms, how many of matter's units make one of the game's (`per_unit`)
+#                   An imported good may have a delivered `import_price` per unit. That quotation fixes
+#                   its base price in the calculation. It supplies neither goods nor opening inventory.
 #   [method.NAME]   each of the game's 51 methods: `row`, matter's row that stands for it, or `keep`, why
 #                   matter cannot write it (today's card then stands whole); `fold`, a row named for a good
 #                   met in a fold (else the cheapest by matter's cost recursion); `count`, a good of matter
@@ -29,6 +31,10 @@
 #                   and the multiplier mult, with the command and the commit that measured them
 
 [chosen]
+# A place is taken forever when a firm opens. Four runs at the prices of an
+# established works used all 60,000. Two still ran out at 200,000. Allow room
+# for the turnover through 2050, then check works_slots_used on each run.
+works_capacity = 500000
 # The margin a base price is grossed up by: the core's own target margin, `util_target_margin` 0.03
 # (crates/isostate-core/src/params.rs), the margin at which a works runs at half its capacity
 # (docs/designs/matter-probe.md, "The core's wedge": m*(u) = 0.03 + 0.04 ln(u / (1 - u)), here at u = 1/2,
@@ -186,7 +192,7 @@ why = "no counterpart: motors, lamps and sets are matter's inventions, not a goo
 
 [good.oil]
 counterpart = "cpd:C16H34"
-why = "oil as a heavy oil; no row of matter's makes it from coal"
+why = "oil as a heavy oil. On this island it comes from coal. Ports bring ideas and no cargo of crude oil."
 
 [good.fertiliser]
 counterpart = "cpd:NH3"

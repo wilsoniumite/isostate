@@ -1,0 +1,183 @@
+# Opening sales per resident for one month. Eight gate areas on each start, six families.
+# Equal weight per area and start. Each good's comment gives the two means and the range.
+fingerprint = "160a74975e217f16"
+
+# Settled 2.162718e0, landfall 2.053980e0, range 2.052661e0 to 2.174446e0
+[[sale]]
+good = "grain"
+per_head = 2.108348998979e0
+target_months = 2.0
+
+# Settled 1.187113e-1, landfall 5.484320e-2, range 4.412096e-2 to 1.202794e-1
+[[sale]]
+good = "wool"
+per_head = 8.677723702141e-2
+target_months = 2.0
+
+# Settled 1.106997e0, landfall 1.086497e0, range 1.084912e0 to 1.115990e0
+[[sale]]
+good = "timber"
+per_head = 1.096747066531e0
+target_months = 2.0
+
+# Settled 6.750559e1, landfall 6.718738e1, range 6.700671e1 to 6.756145e1
+[[sale]]
+good = "stone"
+per_head = 6.734648263175e1
+target_months = 2.0
+
+# Settled 9.908743e-3, landfall 1.643866e-3, range 7.289577e-8 to 1.506509e-2
+[[sale]]
+good = "clay"
+per_head = 5.776304486868e-3
+target_months = 2.0
+
+# Settled 2.285237e-3, landfall 3.791023e-4, range 1.680726e-8 to 3.474485e-3
+[[sale]]
+good = "iron_ore"
+per_head = 1.332169605280e-3
+target_months = 2.0
+
+# Settled 1.576351e0, landfall 1.501192e0, range 1.468510e0 to 1.591050e0
+[[sale]]
+good = "coal"
+per_head = 1.538771377272e0
+target_months = 2.0
+
+# Settled 1.583263e-5, landfall 1.418627e-9, range 3.903188e-14 to 3.645357e-5
+[[sale]]
+good = "charcoal"
+per_head = 7.917025911048e-6
+target_months = 2.0
+
+# Settled 6.627226e-13, landfall 6.611011e-13, range 6.603078e-13 to 6.634907e-13
+[[sale]]
+good = "iron"
+per_head = 6.619118814433e-13
+target_months = 2.0
+
+# Settled 0.000000e0, landfall 0.000000e0, range 0.000000e0 to 0.000000e0
+[[sale]]
+good = "steel"
+per_head = 0.000000000000e0
+target_months = 2.0
+
+# Settled 6.074454e-10, landfall 6.059591e-10, range 6.052320e-10 to 6.081494e-10
+[[sale]]
+good = "tools"
+per_head = 6.067022430287e-10
+target_months = 2.0
+
+# Settled 4.328753e-1, landfall 4.319155e-1, range 4.314459e-1 to 4.333300e-1
+[[sale]]
+good = "cloth"
+per_head = 4.323954085772e-1
+target_months = 2.0
+
+# Settled 1.923438e0, landfall 1.918264e0, range 1.895139e0 to 1.928511e0
+[[sale]]
+good = "bricks"
+per_head = 1.920850874114e0
+target_months = 2.0
+
+# Settled 2.293105e-5, landfall 2.292856e-5, range 2.284750e-5 to 2.327638e-5
+[[sale]]
+good = "machinery"
+per_head = 2.292980660145e-5
+target_months = 2.0
+
+# Settled 0.000000e0, landfall 2.680537e-7, range 0.000000e0 to 2.144430e-6
+[[sale]]
+good = "rails"
+per_head = 1.340268711594e-7
+target_months = 2.0
+
+# Settled 1.975624e-1, landfall 1.969939e-1, range 1.967157e-1 to 1.978317e-1
+[[sale]]
+good = "services"
+per_head = 1.972781458983e-1
+target_months = 2.0
+
+# Settled 5.992961e1, landfall 5.979628e1, range 5.973105e1 to 5.999277e1
+[[sale]]
+good = "building"
+per_head = 5.986294447753e1
+target_months = 2.0
+
+# Settled 7.371093e-8, landfall 7.349423e-8, range 7.338821e-8 to 7.381358e-8
+[[sale]]
+good = "lumber"
+per_head = 7.360257893670e-8
+target_months = 2.0
+
+# Settled 1.025175e-1, landfall 1.022417e-1, range 1.010092e-1 to 1.027879e-1
+[[sale]]
+good = "lime"
+per_head = 1.023796153733e-1
+target_months = 2.0
+
+# Settled 2.782704e-1, landfall 2.774865e-1, range 2.771030e-1 to 2.786417e-1
+[[sale]]
+good = "beer"
+per_head = 2.778784655886e-1
+target_months = 2.0
+
+# Settled 7.278923e-1, landfall 7.257524e-1, range 7.247054e-1 to 7.289059e-1
+[[sale]]
+good = "pottery"
+per_head = 7.268223143340e-1
+target_months = 2.0
+
+# Settled 0.000000e0, landfall 0.000000e0, range 0.000000e0 to 0.000000e0
+[[sale]]
+good = "gas"
+per_head = 0.000000000000e0
+target_months = 2.0
+
+# Settled 1.096467e-3, landfall 4.646107e-4, range 4.182225e-4 to 1.557476e-3
+[[sale]]
+good = "chemicals"
+per_head = 7.805390244111e-4
+target_months = 2.0
+
+# Settled 8.515276e-2, landfall 8.490242e-2, range 8.477994e-2 to 8.527134e-2
+[[sale]]
+good = "glass"
+per_head = 8.502758581966e-2
+target_months = 2.0
+
+# Settled 3.060482e-1, landfall 3.051485e-1, range 3.047083e-1 to 3.064744e-1
+[[sale]]
+good = "paper"
+per_head = 3.055983550372e-1
+target_months = 2.0
+
+# Settled 0.000000e0, landfall 0.000000e0, range 0.000000e0 to 0.000000e0
+[[sale]]
+good = "electricity"
+per_head = 0.000000000000e0
+target_months = 0.0
+
+# Settled 0.000000e0, landfall 0.000000e0, range 0.000000e0 to 0.000000e0
+[[sale]]
+good = "electricals"
+per_head = 0.000000000000e0
+target_months = 2.0
+
+# Settled 0.000000e0, landfall 0.000000e0, range 0.000000e0 to 0.000000e0
+[[sale]]
+good = "oil"
+per_head = 0.000000000000e0
+target_months = 2.0
+
+# Settled 0.000000e0, landfall 0.000000e0, range 0.000000e0 to 0.000000e0
+[[sale]]
+good = "fertiliser"
+per_head = 0.000000000000e0
+target_months = 2.0
+
+# Settled 0.000000e0, landfall 0.000000e0, range 0.000000e0 to 0.000000e0
+[[sale]]
+good = "care"
+per_head = 0.000000000000e0
+target_months = 0.0
