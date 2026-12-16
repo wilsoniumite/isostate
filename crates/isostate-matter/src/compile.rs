@@ -205,6 +205,9 @@ pub struct HandGood {
     /// foods, not as its row's good alone
     #[serde(default)]
     pub diet: Option<String>,
+    /// Delivered quotation in this world's money per unit, where it buys this good abroad.
+    #[serde(default)]
+    pub import_price: Option<f64>,
     pub why: String,
 }
 
@@ -1186,11 +1189,20 @@ pub struct Rule {
     pub wage: f64,
     pub margin: f64,
     pub plant: f64,
+    pub scale: Scale,
+}
+
+/// The two readings of core's unit_factors, both at the method's initial skill.
+/// At K0 the size term is one. In an established works it tends to zero.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Scale {
+    Usual,
+    Established,
 }
 
 /// Each good's cost a unit by Leontief's and Sraffa's sum over a world's cards (`game.methods` as the world
-/// has them), at the land's prices given: the least over the methods known in 1750 of what a new works of
-/// the usual size spends on a unit (labour, inputs, heat at the cheapest fuel's price a unit of heat, plant
+/// has them), at the given land and import prices: the least over the methods known in 1750 of what a works
+/// at the chosen scale spends on a unit (labour, inputs, heat at the cheapest fuel's price a unit of heat, plant
 /// at the hurdle and wear), grossed up by the margin, swept to its fixed point; then a good no method known
 /// in 1750 makes, by its first method (the least `target`) at those prices. Returns the prices and, for each
 /// good, the method that priced it.
@@ -1201,12 +1213,17 @@ pub fn recursion(game: &Game, land: &BTreeMap<String, f64>, rule: Rule) -> (BTre
     let cost = |m: &GMethod, p: &BTreeMap<String, f64>| -> f64 {
         let ph = fuels.iter().map(|(f, h)| p[f] / h).fold(f64::INFINITY, f64::min);
         let a0 = m.a0;
-        let mut c = m.labor * 1.8 / a0 * rule.wage;
+        // The size premium is part of the cost of operating a particular works. A base
+        // price also serves large producers and the towns that buy from them. Keep the
+        // initial productivity, so no experience is earned before a method is known.
+        let r = if rule.scale == Scale::Usual { 1.0 } else { 0.0 };
+        let labor = if m.name == "care_homes" { m.labor } else { m.labor * (1.0 + 0.8 * r) / a0 };
+        let mut c = labor * rule.wage;
         for (k, q) in &m.inputs {
-            c += q * 1.1 / a0.powf(0.35) * p[k];
+            c += q * (1.0 + 0.1 * r) / a0.powf(0.35) * p[k];
         }
         if m.heat > 0.0 {
-            c += m.heat * 1.2 / a0.sqrt() * ph;
+            c += m.heat * (1.0 + 0.2 * r) / a0.sqrt() * ph;
         }
         if rule.plant > 0.0 {
             // plant not yet priced costs nothing in this sweep; the fixed point prices it
@@ -1269,6 +1286,8 @@ pub fn recursion(game: &Game, land: &BTreeMap<String, f64>, rule: Rule) -> (BTre
 pub enum Prices {
     /// each good's base price from the cards' own cost recursion
     Compiled,
+    /// the size premium of a works at K0, for comparison
+    Usual,
     /// today's base prices, by name (the arm)
     Today,
 }
@@ -1410,7 +1429,8 @@ pub fn compile(mx: &Matter, content: &str, tasks: &str, hand_text: &str, arm: &A
             s.a = l.a;
         }
     }
-    let rule = Rule { wage: ch.wage, margin: ch.margin, plant: ch.hurdle + ch.wear };
+    let scale = if arm.prices == Prices::Usual { Scale::Usual } else { Scale::Established };
+    let rule = Rule { wage: ch.wage, margin: ch.margin, plant: ch.hurdle + ch.wear, scale };
     let land_price = |w: &Game, compiled: bool| -> BTreeMap<String, f64> {
         w.sectors.iter().map(|s| {
             let today = w.good(&s.good).map_or(f64::NAN, |g| g.price);
@@ -1425,7 +1445,23 @@ pub fn compile(mx: &Matter, content: &str, tasks: &str, hand_text: &str, arm: &A
             (s.good.clone(), p)
         }).collect()
     };
-    let (p_world, mut by_world) = recursion(&world, &land_price(&world, arm.land), rule);
+    let mut fixed = land_price(&world, arm.land);
+    let mut imports = Vec::new();
+    for (good, h) in &hand.good {
+        if let Some(price) = h.import_price {
+            if world.good(good).is_none() || !price.is_finite() || price <= 0.0 {
+                return Err(format!("[good.{good}]: import_price needs a known good and a positive finite price"));
+            }
+            if fixed.insert(good.clone(), price).is_some() {
+                return Err(format!("[good.{good}]: land already prices this good"));
+            }
+            imports.push(good);
+        }
+    }
+    let (p_world, mut by_world) = recursion(&world, &fixed, rule);
+    for g in imports {
+        by_world.insert(g.clone(), "delivered import price".into());
+    }
     if arm.land {
         for l in &land {
             if let Some(value) = l.delivered_h {
@@ -1436,7 +1472,7 @@ pub fn compile(mx: &Matter, content: &str, tasks: &str, hand_text: &str, arm: &A
     let (p_game, by_game) = recursion(&game, &land_price(&game, false), rule);
     // hours a unit: the same sum in hours, no margin and no plant; the land at matter's hours (the world)
     // or the labour's share of its base price at the base wage (the game: the bridge's reading)
-    let hrule = Rule { wage: HOURS_A_MONTH, margin: 0.0, plant: 0.0 };
+    let hrule = Rule { wage: HOURS_A_MONTH, margin: 0.0, plant: 0.0, scale: Scale::Usual };
     let h_land_world: BTreeMap<String, f64> = if arm.land {
         land.iter().map(|l| (l.good.clone(), l.h)).collect()
     } else {
@@ -1492,7 +1528,7 @@ pub fn compile(mx: &Matter, content: &str, tasks: &str, hand_text: &str, arm: &A
         (true, false) => " --only methods",
         (false, true) => " --only land",
         _ => "",
-    }, if arm.prices == Prices::Today { " --prices today" } else { "" });
+    }, match arm.prices { Prices::Compiled => "", Prices::Usual => " --prices usual", Prices::Today => " --prices today" });
     let _ = writeln!(ct, "#");
     let _ = writeln!(ct, "# Matter is read with its hand pass on and every other switch off, at 1750 ({} rounds of the step's prices, {}).", mx.rounds, if mx.settled { "settled" } else { "NOT settled" });
     let _ = writeln!(ct, "# Each card is written for a new works of the usual size (K0) at the skill it is found with (A0): labour is");
@@ -1503,15 +1539,18 @@ pub fn compile(mx: &Matter, content: &str, tasks: &str, hand_text: &str, arm: &A
     let _ = writeln!(ct, "# rows folded in for goods that are none of the world's, and its other outputs. \"hand\" marks a number kept by");
     let _ = writeln!(ct, "# hand from data/hand.toml; every key not written is today's, by name. No entry says `stage`: a world's entry");
     let _ = writeln!(ct, "# at stage 0 would be passed over.");
+    if arm.prices == Prices::Compiled {
+        let _ = writeln!(ct, "# Base prices use established works at A0 without the size premium. The physical cards still use K0.");
+    }
     let _ = writeln!(ct, "\n[meta]\ngoods = [");
     for g in &game.goods {
         let mut keys = vec![format!("name = \"{}\"", g.name)];
         if let Some(t) = g.unit_t {
             keys.push(format!("weight = {}", fmt(sig(t / 0.0181, 2))));
         }
-        let price = if arm.prices == Prices::Compiled { p_world[&g.name] } else { g.price };
+        let price = if arm.prices == Prices::Today { g.price } else { p_world[&g.name] };
         keys.push(format!("price = {}", fmt(price)));
-        let why = if arm.prices == Prices::Compiled { format!("price by the cards' recursion ({})", by_world.get(&g.name).map(|s| s.as_str()).unwrap_or("-")) } else { "price today's, by name (hand)".into() };
+        let why = if arm.prices == Prices::Today { "price today's, by name (hand)".into() } else { format!("price by the cards' recursion ({})", by_world.get(&g.name).map(|s| s.as_str()).unwrap_or("-")) };
         let wt = if g.unit_t.is_some() { "weight its unit_t over grain's" } else { "weight today's (hand: no mass)" };
         let _ = writeln!(ct, "  {{ {} }},  # {why}; {wt}", keys.join(", "));
     }
@@ -1769,7 +1808,8 @@ fn gap_table(mx: &Matter, game: &Game, world: &Game, cards: &[Card], land: &[Lan
         }
     }
     let _ = writeln!(s, "\n### Base prices three ways\n");
-    let _ = writeln!(s, "Today's; the world's by its cards' own recursion; the same recursion over the game's own cards (its land at today's base prices). The method that priced each.\n");
+    let scale = if arm.prices == Prices::Usual { "at K0" } else { "without a size premium" };
+    let _ = writeln!(s, "Today's prices beside the recursion over each set of cards, {scale} at initial skill. The game keeps its land prices. The world takes any import quotations as given.\n");
     let _ = writeln!(s, "| good | today's | the world's | by | the game's cards | by | the game's cards / today's |\n|---|---|---|---|---|---|---|");
     for g in &game.goods {
         let _ = writeln!(s, "| {} | {} | {} | {} | {} | {} | {} |", g.name, f(g.price), f(p.0[&g.name]), by.0.get(&g.name).map(|x| x.as_str()).unwrap_or("-"), f(p.1[&g.name]), by.1.get(&g.name).map(|x| x.as_str()).unwrap_or("-"), r(p.1[&g.name], g.price));

@@ -412,6 +412,71 @@ fn only_the_land_compile_sets_the_stock_of_wood_per_cell() {
 }
 
 #[test]
+fn a_base_price_keeps_skill_and_capital_but_leaves_the_size_premium_to_the_works() {
+    use compile::{Game, GGood, GMethod, Rule, Scale};
+    let make = GMethod {
+        name: "mill".into(), output: "flour".into(), inputs: [("grain".into(), 1.25)].into(),
+        capital: [("plant".into(), 3.0)].into(), labor: 0.5, heat: 4.0, a0: 0.64, known: true,
+        ..Default::default()
+    };
+    let care = GMethod {
+        name: "care_homes".into(), output: "care".into(), labor: 0.5, a0: 0.64, known: true,
+        ..Default::default()
+    };
+    let goods = ["grain", "flour", "plant", "coal", "care"].map(|k| GGood {
+        name: k.into(), heat: if k == "coal" { 2.0 } else { 0.0 }, ..Default::default()
+    }).to_vec();
+    let game = Game { goods, methods: vec![make, care], sectors: vec![] };
+    let given = [("plant".into(), 5.0), ("grain".into(), 2.0), ("coal".into(), 3.0)].into();
+    for (scale, labor, input, heat) in [(Scale::Usual, 1.8, 1.1, 1.2), (Scale::Established, 1.0, 1.0, 1.0)] {
+        let rule = Rule { scale, wage: 2.5, margin: 0.03, plant: 0.16 };
+        let (p, by) = compile::recursion(&game, &given, rule);
+        let bill = labor * 0.5 * 2.5 / 0.64 + input * 1.25 * 2.0 / 0.64f64.powf(0.35)
+            + heat * 4.0 * 1.5 / 0.8 + 3.0 * 5.0 * 0.16 / 12.0;
+        assert!((p["flour"] - bill / 0.97).abs() < 1e-10);
+        assert_eq!(by["flour"], "mill");
+        assert_eq!(p["care"], 0.5 * 2.5 / 0.97);
+    }
+}
+
+#[test]
+fn a_price_comparison_does_not_change_physical_cards_or_the_hours_trace() {
+    let normal = world(&Arm::default());
+    let usual = world(&Arm { prices: Prices::Usual, ..Arm::default() });
+    let parsed = |w: &compile::Written| -> toml::Value {
+        toml::from_str(&w.files.iter().find(|f| f.0 == "content.toml").unwrap().1).unwrap()
+    };
+    let a = parsed(&normal);
+    let b = parsed(&usual);
+    assert_eq!(a["method"], b["method"]);
+    assert_eq!(a["sector"], b["sector"]);
+    assert_ne!(a["meta"]["goods"], b["meta"]["goods"]);
+    assert_eq!(normal.gap.split("### Base prices").next(), usual.gap.split("### Base prices").next());
+}
+
+#[test]
+fn a_delivered_quote_prices_the_good_without_suppressing_its_domestic_method() {
+    let t = texts();
+    let run = |g: &str, price: &str| {
+        let key = format!("[good.{g}]");
+        let hand = t.hand.replace(&key, &format!("{key}\nimport_price = {price}"));
+        compile::compile(matter(), &t.content, &t.tasks, &hand, &Arm::default(), &t.commit)
+    };
+    let quoted = run("oil", "1.25").unwrap();
+    let content = &quoted.files.iter().find(|f| f.0 == "content.toml").unwrap().1;
+    let v: toml::Value = toml::from_str(content).unwrap();
+    let oil = v["meta"]["goods"].as_array().unwrap().iter().find(|g| g["name"].as_str() == Some("oil")).unwrap();
+    assert_eq!(oil["price"].as_float(), Some(1.25));
+    assert!(quoted.kept.iter().any(|k| k.0 == "oil_from_coal"));
+    assert!(content.contains("delivered import price"));
+    assert!(!world(&Arm::default()).gap.contains("delivered import price"));
+    for p in ["-0.1", "0.0", "nan", "inf"] {
+        assert!(run("oil", p).err().unwrap().contains("import_price"));
+    }
+    assert!(run("timber", "1.0").err().unwrap().contains("land already prices"));
+}
+
+#[test]
 fn every_arm_writes_a_world_and_today_s_prices_are_today_s() {
     for arm in [Arm { methods: true, land: false, prices: Prices::Compiled }, Arm { methods: false, land: true, prices: Prices::Compiled },
         Arm { methods: true, land: true, prices: Prices::Today }] {

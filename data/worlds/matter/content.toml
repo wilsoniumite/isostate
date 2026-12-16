@@ -12,6 +12,7 @@
 # rows folded in for goods that are none of the world's, and its other outputs. "hand" marks a number kept by
 # hand from data/hand.toml; every key not written is today's, by name. No entry says `stage`: a world's entry
 # at stage 0 would be passed over.
+# Base prices use established works at A0 without the size premium. The physical cards still use K0.
 
 [meta]
 goods = [
@@ -22,29 +23,29 @@ goods = [
   { name = "clay", weight = 2.0, price = 6.225e-4 },  # price by the cards' recursion (land); weight its unit_t over grain's
   { name = "iron_ore", weight = 1.8, price = 0.002378 },  # price by the cards' recursion (land); weight its unit_t over grain's
   { name = "coal", weight = 1.6, price = 0.003057 },  # price by the cards' recursion (land); weight its unit_t over grain's
-  { name = "charcoal", weight = 0.9, price = 0.08537 },  # price by the cards' recursion (charcoal_burning); weight its unit_t over grain's
-  { name = "iron", weight = 1.0, price = 0.1435 },  # price by the cards' recursion (bloomery); weight its unit_t over grain's
-  { name = "steel", weight = 1.0, price = 0.157 },  # price by the cards' recursion (bessemer); weight its unit_t over grain's
-  { name = "tools", weight = 0.4, price = 0.4245 },  # price by the cards' recursion (smithy); weight its unit_t over grain's
-  { name = "cloth", weight = 0.3, price = 1.389 },  # price by the cards' recursion (hand_loom); weight its unit_t over grain's
-  { name = "bricks", weight = 1.6, price = 0.01089 },  # price by the cards' recursion (brickworks); weight its unit_t over grain's
-  { name = "machinery", weight = 1.2, price = 0.753 },  # price by the cards' recursion (millwright); weight its unit_t over grain's
-  { name = "rails", weight = 1.3, price = 0.2356 },  # price by the cards' recursion (forge_rails); weight its unit_t over grain's
-  { name = "services", price = 4.64 },  # price by the cards' recursion (services); weight today's (hand: no mass)
-  { name = "building", price = 0.0111 },  # price by the cards' recursion (bricklayers); weight today's (hand: no mass)
-  { name = "lumber", weight = 1.2, price = 1.347 },  # price by the cards' recursion (saw_pit); weight its unit_t over grain's
-  { name = "lime", weight = 1.5, price = 0.02446 },  # price by the cards' recursion (lime_kiln); weight its unit_t over grain's
-  { name = "beer", weight = 2.0, price = 0.6925 },  # price by the cards' recursion (brewhouse); weight its unit_t over grain's
-  { name = "pottery", weight = 1.0, price = 0.11 },  # price by the cards' recursion (potbank); weight its unit_t over grain's
-  { name = "gas", price = 0.003951 },  # price by the cards' recursion (gasworks); weight today's (hand: no mass)
-  { name = "chemicals", weight = 0.9, price = 2.175 },  # price by the cards' recursion (soap_boilers); weight its unit_t over grain's
-  { name = "glass", weight = 1.0, price = 1.0 },  # price by the cards' recursion (glasshouse); weight its unit_t over grain's
-  { name = "paper", weight = 0.5, price = 0.3167 },  # price by the cards' recursion (paper_mill); weight its unit_t over grain's
-  { name = "electricity", price = 0.2292 },  # price by the cards' recursion (coal_power_station); weight today's (hand: no mass)
-  { name = "electricals", weight = 0.5, price = 2.449 },  # price by the cards' recursion (electrical_works); weight its unit_t over grain's
-  { name = "oil", weight = 1.0, price = 0.38 },  # price by the cards' recursion (oil_from_coal); weight its unit_t over grain's
-  { name = "fertiliser", weight = 1.0, price = 0.0558 },  # price by the cards' recursion (nitrogen_works); weight its unit_t over grain's
-  { name = "care", price = 3.812 },  # price by the cards' recursion (care_homes); weight today's (hand: no mass)
+  { name = "charcoal", weight = 0.9, price = 0.07723 },  # price by the cards' recursion (charcoal_burning); weight its unit_t over grain's
+  { name = "iron", weight = 1.0, price = 0.111 },  # price by the cards' recursion (bloomery); weight its unit_t over grain's
+  { name = "steel", weight = 1.0, price = 0.1103 },  # price by the cards' recursion (bessemer); weight its unit_t over grain's
+  { name = "tools", weight = 0.4, price = 0.2448 },  # price by the cards' recursion (smithy); weight its unit_t over grain's
+  { name = "cloth", weight = 0.3, price = 0.876 },  # price by the cards' recursion (hand_loom); weight its unit_t over grain's
+  { name = "bricks", weight = 1.6, price = 0.006841 },  # price by the cards' recursion (brickworks); weight its unit_t over grain's
+  { name = "machinery", weight = 1.2, price = 0.4135 },  # price by the cards' recursion (millwright); weight its unit_t over grain's
+  { name = "rails", weight = 1.3, price = 0.1639 },  # price by the cards' recursion (forge_rails); weight its unit_t over grain's
+  { name = "services", price = 2.578 },  # price by the cards' recursion (services); weight today's (hand: no mass)
+  { name = "building", price = 0.006887 },  # price by the cards' recursion (bricklayers); weight today's (hand: no mass)
+  { name = "lumber", weight = 1.2, price = 0.7655 },  # price by the cards' recursion (saw_pit); weight its unit_t over grain's
+  { name = "lime", weight = 1.5, price = 0.01509 },  # price by the cards' recursion (lime_kiln); weight its unit_t over grain's
+  { name = "beer", weight = 2.0, price = 0.4655 },  # price by the cards' recursion (brewhouse); weight its unit_t over grain's
+  { name = "pottery", weight = 1.0, price = 0.06194 },  # price by the cards' recursion (potbank); weight its unit_t over grain's
+  { name = "gas", price = 0.002769 },  # price by the cards' recursion (gasworks); weight today's (hand: no mass)
+  { name = "chemicals", weight = 0.9, price = 1.24 },  # price by the cards' recursion (soap_boilers); weight its unit_t over grain's
+  { name = "glass", weight = 1.0, price = 0.5356 },  # price by the cards' recursion (glasshouse); weight its unit_t over grain's
+  { name = "paper", weight = 0.5, price = 0.1778 },  # price by the cards' recursion (paper_mill); weight its unit_t over grain's
+  { name = "electricity", price = 0.1569 },  # price by the cards' recursion (coal_power_station); weight today's (hand: no mass)
+  { name = "electricals", weight = 0.5, price = 1.352 },  # price by the cards' recursion (electrical_works); weight its unit_t over grain's
+  { name = "oil", weight = 1.0, price = 0.2247 },  # price by the cards' recursion (oil_from_coal); weight its unit_t over grain's
+  { name = "fertiliser", weight = 1.0, price = 0.03393 },  # price by the cards' recursion (nitrogen_works); weight its unit_t over grain's
+  { name = "care", price = 2.114 },  # price by the cards' recursion (care_homes); weight today's (hand: no mass)
 ]
 
 # farm: the staple food, a basket of matter's foods by the diet (data/diet.toml; 25.77 kg a unit); 8.2597 hours a unit, 76.2 per cent on estimates or fallbacks; rent 5.5804 hours a unit

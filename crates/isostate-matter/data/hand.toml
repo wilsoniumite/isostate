@@ -15,6 +15,8 @@
 #                   `inv:KEY`, an invention), the other goods of matter that count as the same good (`also`),
 #                   the deposits whose ores count as it (`deposits`, every grade and depth), and where its unit
 #                   is not counted in kilograms, how many of matter's units make one of the game's (`per_unit`)
+#                   An imported good may have a delivered `import_price` per unit. That quotation fixes
+#                   its base price in the calculation. It supplies neither goods nor opening inventory.
 #   [method.NAME]   each of the game's 51 methods: `row`, matter's row that stands for it, or `keep`, why
 #                   matter cannot write it (today's card then stands whole); `fold`, a row named for a good
 #                   met in a fold (else the cheapest by matter's cost recursion); `count`, a good of matter
@@ -186,7 +188,7 @@ why = "no counterpart: motors, lamps and sets are matter's inventions, not a goo
 
 [good.oil]
 counterpart = "cpd:C16H34"
-why = "oil as a heavy oil; no row of matter's makes it from coal"
+why = "oil as a heavy oil. On this island it comes from coal. Ports bring ideas and no cargo of crude oil."
 
 [good.fertiliser]
 counterpart = "cpd:NH3"
