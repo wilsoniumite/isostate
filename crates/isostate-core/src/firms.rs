@@ -393,24 +393,6 @@ pub(crate) fn size_register(st: &mut State, n: usize) {
     }
 }
 
-/// The order table costs a row of every good per works. Only pay for
-/// these rows as their ids are issued.
-/// Reserve a quarter more rows at a time, capped at the limit. Only the rows
-/// already issued enter the matrix, so a clone copies no unused reserve.
-fn fit_orders(st: &mut State) {
-    let orders = &mut st.f_order;
-    let n = st.F_count;
-    if n > orders.rows {
-        let len = n * orders.cols;
-        if len > orders.data.capacity() {
-            let rows = (n + n / 4).min(st.f_alive.len());
-            orders.data.reserve_exact(rows * orders.cols - orders.data.len());
-        }
-        orders.data.resize(len, 0.0);
-        orders.rows = n;
-    }
-}
-
 /// Open firm slot `F_count` and order its capacity. Return None if the
 /// table is full or the order is smaller than the method's first plant.
 #[allow(clippy::too_many_arguments)]
@@ -440,14 +422,14 @@ pub fn create_firm(
     if P.F_max == 0 && st.F_count == st.f_alive.len() {
         size_register(st, st.F_count * 2);
     }
-    fit_orders(st);
     st.f_alive[fid] = true;
     st.f_method[fid] = m;
     st.f_cell[fid] = cell;
     st.f_town[fid] = i;
     st.f_K[fid] = 0.0;
+    let order = st.f_order.open(fid);
     for g in 0..C.G {
-        st.f_order[(fid, g)] = K * C.m_cap[(m, g)];
+        order[g] = K * C.m_cap[(m, g)];
     }
     st.f_order_K[fid] = K;
     st.f_cash[fid] = funding;
@@ -931,7 +913,7 @@ pub fn close_firm(st: &mut State, C: &Content, P: &Params, fid: usize, year: i64
     let held = works::land_held(st, C, P, fid); // works: the land it gives up
     // unfinished orders: nothing more is bought
     st.f_cash[fid] = 0.0;
-    st.f_order.row_mut(fid).iter_mut().for_each(|v| *v = 0.0);
+    st.f_order.clear_row(fid);
     st.f_order_K[fid] = 0.0;
     st.f_alive[fid] = false;
     st.f_died[fid] = year;

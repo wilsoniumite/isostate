@@ -121,7 +121,7 @@ pub fn init_before_firms(P: &Params, C: &Content, world: World, rng: &mut Rngs) 
     st.F_count = 0;
     // Always leave a place for the next firm in an open-ended game.
     firms::size_register(&mut st, Fm.max(1));
-    st.f_order = Mat::zeros(0, G); // create_firm adds the rows as the works open
+    st.f_order = crate::mat::FirmOrders::zeros(0, G); // create_firm adds the rows as the works open
     works::init(&mut st, C, P); // works: its two tables (empty while it is off)
 
     // money and markets
@@ -390,7 +390,7 @@ pub fn seed_firms(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, pbar:
                     break;
                 };
                 st.f_K[fid] = K_each;
-                st.f_order.row_mut(fid).iter_mut().for_each(|v| *v = 0.0);
+                st.f_order.clear_row(fid);
                 st.f_order_K[fid] = 0.0;
                 st.f_u[fid] = 0.8;
                 taken.push(cells[j]);

@@ -37,7 +37,6 @@
 use std::collections::BTreeMap;
 
 use isostate_core::content::{Begins, Content, content_from_str, default_content_of, DEFAULT_CONTENT_TOML};
-use isostate_core::mat::Mat;
 use isostate_core::sim::{self, Sim};
 use isostate_core::sweep::{self, Sweep};
 use isostate_core::util::{pairwise_sum_by, sum_in_order};
@@ -486,11 +485,12 @@ impl Diff {
         }
     }
     /// (rows, goods) tables, the goods of `ca` found by name in `cb`
-    fn by_goods(&mut self, name: &str, a: &Mat, b: &Mat, ca: &Content, cb: &Content) {
-        if a.rows != b.rows || a.cols != ca.G || b.cols != cb.G {
-            return self.vec(name, &a.data, &b.data);
+    fn by_goods<T: std::ops::Index<(usize, usize), Output = f64>>(&mut self, name: &str, rows: (usize, usize), a: &T, b: &T, ca: &Content, cb: &Content) {
+        if rows.0 != rows.1 {
+            self.0.push(format!("{name}: {} rows against {}", rows.0, rows.1));
+            return;
         }
-        for r in 0..a.rows {
+        for r in 0..rows.0 {
             for g in 0..ca.G {
                 let h = cb.gi(&ca.good_name[g]);
                 if a[(r, g)].to_bits() != b[(r, h)].to_bits() {
@@ -528,9 +528,14 @@ fn compare(a: &Sim, b: &Sim) -> Vec<String> {
     d.vec("money", &[s.issued, s.fund_cash, s.money_now], &[t.issued, t.fund_cash, t.money_now]);
     d.vec("lam", &s.lam.data, &t.lam.data);
     d.vec("dist", &s.dist.data, &t.dist.data);
-    for (name, x, y) in [("price", &s.price, &t.price), ("inv", &s.inv, &t.inv), ("fill", &s.fill, &t.fill), ("pbar", &s.pbar, &t.pbar), ("f_order", &s.f_order, &t.f_order)] {
-        d.by_goods(name, x, y, ca, cb);
+    for (name, x, y) in [("price", &s.price, &t.price), ("inv", &s.inv, &t.inv), ("fill", &s.fill, &t.fill), ("pbar", &s.pbar, &t.pbar)] {
+        if x.cols != ca.G || y.cols != cb.G {
+            d.vec(name, &x.data, &y.data);
+        } else {
+            d.by_goods(name, (x.rows, y.rows), x, y, ca, cb);
+        }
     }
+    d.by_goods("f_order", (s.f_order.rows(), t.f_order.rows()), &s.f_order, &t.f_order, ca, cb);
     let cash = |st: &isostate_core::state::State| st.families.iter().map(|f| f.cash).collect::<Vec<f64>>();
     d.vec("family_cash", &cash(s), &cash(t));
     d.0

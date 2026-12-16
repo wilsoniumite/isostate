@@ -216,7 +216,7 @@ pub struct State {
     pub f_labor: Vec<f64>,
     /// Capital goods still on order. One row per works ever founded, including
     /// closed works, indexed by permanent id. A preallocated table also works.
-    pub f_order: Mat,
+    pub f_order: crate::mat::FirmOrders,
     pub f_name: Vec<String>,
     pub f_reason: Vec<Reason>,
     pub new_firms_year: Vec<usize>,

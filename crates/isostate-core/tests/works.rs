@@ -6,7 +6,7 @@
 //! works it has.
 #![allow(non_snake_case)]
 
-use isostate_core::mat::Mat;
+use isostate_core::mat::{FirmOrders, Mat};
 use isostate_core::works::{self, WorksParams};
 use isostate_core::*;
 
@@ -144,7 +144,7 @@ fn build_extension_needs_every_part_funding_and_a_time_limit() {
         f_town: vec![0],
         f_method: vec![m],
         f_order_K: vec![8.0],
-        f_order: Mat::zeros(1, C.G),
+        f_order: FirmOrders::zeros(1, C.G),
         f_cash: vec![20.0],
         ..State::default()
     };
@@ -199,7 +199,7 @@ fn order_queue_stays_in_its_market_and_buys_no_extra_parts_on_credit() {
         f_method: vec![a, a, a, a, b, a],
         f_K: vec![0.0, 0.0, 0.0, 0.0, 0.0, 2.0],
         f_order_K: vec![4.0; 6],
-        f_order: Mat::zeros(6, C.G),
+        f_order: FirmOrders::zeros(6, C.G),
         f_cash: vec![7.0, 0.0, 0.0, 0.0, 0.0, 0.0],
         ..State::default()
     };
@@ -592,8 +592,8 @@ fn capital_orders_grow_by_permanent_id_up_to_the_founding_limit() {
     let mut rngs = rng::make_rngs(P.seed);
     let island = world::generate_world(&mut rngs.world, P.W, P.H, P.n_towns, 0.58);
     let (mut st, _, _) = sim::init_before_firms(&P, &C, island, &mut rngs);
-    assert_eq!(st.f_order, Mat::zeros(0, C.G));
-    assert_eq!(st.f_order.data.capacity(), 0);
+    assert_eq!(st.f_order, FirmOrders::zeros(0, C.G));
+    assert_eq!(st.f_order.allocated_rows(), 0);
     let m = method(&C, "smithy");
     let cell = st.town_node[0];
     let mut open = |st: &mut State, K| {
@@ -601,8 +601,9 @@ fn capital_orders_grow_by_permanent_id_up_to_the_founding_limit() {
     };
     assert_eq!(open(&mut st, 1.0), Some(0));
     assert_eq!(st.f_order.row(0), C.m_cap.row(m));
-    assert!(st.f_order.data.capacity() < P.F_max * C.G);
+    assert_eq!(st.f_order.allocated_rows(), 1);
     firms::close_firm(&mut st, &C, &P, 0, 1750);
+    assert_eq!(st.f_order.allocated_rows(), 0);
     assert!(st.f_order.row(0).iter().all(|&x| x == 0.0));
     assert_eq!(open(&mut st, 2.0), Some(1));
 
@@ -610,22 +611,44 @@ fn capital_orders_grow_by_permanent_id_up_to_the_founding_limit() {
     // old rows already allocated must write exactly the same orders.
     let mut copy = st.clone();
     let mut full = st.clone();
-    full.f_order.data.resize(P.F_max * C.G, 0.0);
-    full.f_order.rows = P.F_max;
+    full.f_order = FirmOrders::zeros(P.F_max, C.G);
+    for f in 0..P.F_max {
+        let row = full.f_order.row_mut(f);
+        if f < st.F_count {
+            row.copy_from_slice(st.f_order.row(f));
+        }
+    }
+    assert_eq!(full.f_order.allocated_rows(), P.F_max);
     for f in 2..P.F_max {
         for s in [&mut copy, &mut full] {
             assert_eq!(firms::table_full(s), None);
             assert_eq!(open(s, f as f64 + 1.0), Some(f));
         }
-        assert_eq!(copy.f_order.rows, f + 1);
-        assert_eq!(copy.f_order.data, full.f_order.data[..(f + 1) * C.G]);
+        assert_eq!(copy.f_order.rows(), f + 1);
+        assert_eq!(copy.f_order.allocated_rows(), f);
+        for id in 0..=f {
+            assert_eq!(copy.f_order.row(id), full.f_order.row(id));
+        }
     }
-    assert_eq!(st.f_order.rows, 2);
+    assert_eq!(st.f_order.rows(), 2);
     assert_eq!(st.f_order.row(1), copy.f_order.row(1));
     assert_eq!(firms::table_full(&copy), Some(1750));
     assert_eq!(open(&mut copy, 1.0), None);
     assert_eq!(copy.F_count, P.F_max);
     assert_eq!(copy.f_order, full.f_order);
+
+    // Every closed ID reads zero. Reusing the order storage on a copy
+    // must not write through to another closed ID or the original state.
+    for f in 1..P.F_max {
+        firms::close_firm(&mut copy, &C, &P, f, 1750);
+    }
+    assert_eq!(copy.f_order.allocated_rows(), 0);
+    assert_eq!(copy.f_order, FirmOrders::zeros(P.F_max, C.G));
+    copy.f_order[(0, 0)] = 2.0;
+    assert_eq!(copy.f_order.allocated_rows(), 1);
+    assert_eq!(copy.f_order[(1, 0)], 0.0);
+    assert_eq!(st.f_order[(0, 0)], 0.0);
+    assert_eq!(st.f_order.row(1), full.f_order.row(1));
 }
 
 #[test]
