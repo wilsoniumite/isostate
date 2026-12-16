@@ -1691,7 +1691,7 @@ impl Mix {
 
 /// The mixture on sector `s` of town `t` at the part it means to hold
 /// (`land_auto`), at prices `price`; None where that is nothing. (What the
-/// sector's bids and a prospect's review read: `land_cost`.)
+/// sector's bids and a prospect's review read via `land_work_parts` and `land_cost`.)
 pub fn mix_at(st: &State, C: &Content, P: &Params, t: usize, s: usize, price: &dyn Fn(usize) -> f64) -> Option<Mix> {
     let auto = st.tasks.land_auto.get(t)?.get(s)?;
     mix_with(st, C, P, t, s, auto, price)
@@ -1734,8 +1734,7 @@ fn mix_of<'a>(st: &State, C: &Content, P: &Params, t: usize, sh: &[f64; K], th: 
 
 /// The cost of an hour of sector `s`'s work in town `t` at wage `w` and
 /// prices `price`, done the cheapest way: `w` itself wherever no machine
-/// holds any part of it (`land::sector_bids` and `mines::review` read it in
-/// place of the wage).
+/// holds any part of it (`mines::review` reads it in place of the wage).
 pub fn land_cost(st: &State, C: &Content, P: &Params, t: usize, s: usize, w: f64, price: &dyn Fn(usize) -> f64) -> f64 {
     if !land_on(P) || !active(st, P) {
         return w;
@@ -1761,9 +1760,26 @@ pub fn land_work_parts(st: &State, C: &Content, P: &Params, t: usize, s: usize, 
     }
 }
 
-/// The ceiling on yield is in force this year.
-fn ceiling_live(st: &State, P: &Params) -> bool {
-    P.tasks.yield_cap.is_some() && st.tasks.year_now >= P.tasks.ceiling_from && !st.tasks.best.is_empty()
+/// Output limit on a whole cell, for both monthly hiring and a bid for
+/// open ground. New fields use the sector's mean best yield. If even the
+/// sector has no record there is no ceiling to impose.
+pub(crate) fn yield_limits<'a>(st: &'a State, C: &Content, P: &Params) -> Option<impl Fn(usize, usize) -> Option<f64> + 'a> {
+    let k = P.tasks.yield_cap?;
+    if st.tasks.year_now < P.tasks.ceiling_from || st.tasks.best.is_empty() {
+        return None;
+    }
+    let mut mean = vec![[0.0f64; 2]; C.NS];
+    for (i, &b) in st.tasks.best.iter().enumerate() {
+        if b > 0.0 {
+            mean[i / st.N][0] += b;
+            mean[i / st.N][1] += 1.0;
+        }
+    }
+    Some(move |s: usize, c: usize| {
+        let b = st.tasks.best[s * st.N + c];
+        let [total, count] = mean[s];
+        if b > 0.0 { Some(k * b) } else if count > 0.0 { Some(k * (total / count)) } else { None }
+    })
 }
 
 /// The land's month (`econ::step_month`, before the hands are hired). None
@@ -1834,29 +1850,18 @@ pub fn land_month(st: &mut State, C: &Content, P: &Params, price: &Mat, ex: &[us
         }
     }
     let st = &*st;
-    let cap = ceiling_live(st, P);
-    if !any && !cap {
+    let limits = yield_limits(st, C, P);
+    if !any && limits.is_none() {
         return None;
     }
     let NE = ex.len();
     let hands: Vec<f64> = (0..NE).map(|u| mix[et[u] * NS + sec[u]].as_ref().map_or(1.0, |m| m.hands)).collect();
     let (mut ceiling, mut capped, mut cap_work) = (vec![f64::INFINITY; NE], vec![false; NE], vec![0.0; NE]);
-    if cap {
-        let k = P.tasks.yield_cap.unwrap_or(f64::INFINITY);
-        // ground with no record before 1950 (a working sunk since, a field
-        // ploughed since) is held to its sector's mean best yield
-        let mut mean = vec![[0.0f64; 2]; NS];
-        for (i, &b) in st.tasks.best.iter().enumerate() {
-            if b > 0.0 {
-                mean[i / N][0] += b;
-                mean[i / N][1] += 1.0;
-            }
-        }
+    if let Some(limit) = limits {
         for u in 0..NE {
             let i = sec[u] * N + ex[u];
-            let b = if st.tasks.best[i] > 0.0 { st.tasks.best[i] } else if mean[sec[u]][1] > 0.0 { mean[sec[u]][0] / mean[sec[u]][1] } else { 0.0 };
-            if b > 0.0 {
-                ceiling[u] = k * b * lam[u];
+            if let Some(yield_per_cell) = limit(sec[u], ex[u]) {
+                ceiling[u] = yield_per_cell * lam[u];
                 capped[u] = st.tasks.at_ceiling.get(i) == Some(&true);
                 let yf = A[u] * f[u] * lam[u];
                 if capped[u] && yf > 0.0 {
@@ -3259,6 +3264,93 @@ fn land_century_facts(r: &RunResult, marks: &[i64]) -> Vec<(String, Kind, f64)> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// One field with a tractor in the town's intended mix. Set the mix
+    /// here so the test needs no historical run to discover the tractor.
+    #[test]
+    fn a_bid_can_hire_the_towns_hands_once_and_pays_for_the_machine_too() {
+        use crate::{land, sim, who_works};
+        let mut P = crate::params::test_island();
+        P.tasks.enabled = true;
+        P.tasks.land = true;
+        P.tasks.rungs = false;
+        P.tasks.whole = false;
+        P.people.far_cost = true;
+        let mut C = crate::tree::content(&P, crate::content::default_content()).unwrap();
+        let (mut st, _) = sim::init_state(&P, &C);
+        let s = C.sector_name.iter().position(|name| name == "pasture").unwrap();
+        let fields = land::sector_fields(&st, &C);
+        let c = (0..st.N).find(|&c| st.catch[c] >= 0 && fields[s][c] > 0.1).unwrap();
+        let t = st.catch[c] as usize;
+        let u = C.tasks.uses.iter().position(|x| x.name == "tractor").unwrap();
+        st.tasks.found = vec![-1; C.tasks.uses.len()];
+        st.tasks.found[u] = 1917;
+        st.tasks.quality = vec![1.0; C.tasks.uses.len()];
+        st.tasks.land_auto = vec![vec![[0.0; K]; C.NS]; st.T_max];
+        st.tasks.land_auto[t][s][HAUL] = 0.5;
+        st.tasks.land_parts = vec![vec![Default::default(); C.NS]; st.T_max];
+        st.tasks.land_parts[t][s][HAUL].push((u, 0.0, 0.5));
+        st.pop[t] = 20.0;
+        st.dcatch[c] = 0.0; // no freight, isolate the hands' journey
+        st.far.c = vec![0.0; st.N];
+        st.far.c[c] = 1.0;
+        let mut prices = Mat::filled(st.T_max, C.G, 1.0);
+        prices[(t, C.sector_outputs[s][0].0)] = 100.0;
+        let wages = vec![2.5; st.T_max];
+        let bid = |st: &State, C: &Content, P: &Params| land::sector_bids(st, C, P, &prices, &wages)[(s, c)];
+        assert!(!P.hands.feasible_bids);
+        let old = bid(&st, &C, &P);
+        P.hands.feasible_bids = true;
+        let (h, goods) = land_work_parts(&st, &C, &P, t, s, &|g| prices[(t, g)]);
+        assert!(h > 0.0 && h < 1.0 && goods > 0.0);
+        let cost = 2.0 * h * wages[t] + goods;
+        let x = who_works::hands(&st, &P, t) / (2.0 * h);
+        let (mult, bill) = crate::econ::sector_tfp(&st, &C, &P, s, t, &prices, &st.fill);
+        let output = |work: f64| C.sector_A[s] * mult * fields[s][c] * m::powf(work, 1.0 - C.sector_alpha[s]);
+        let net = crate::joint::revenue(&st, &C.sector_outputs[s], t, |g| prices[(t, g)]) - bill.cost;
+        let surplus = |work: f64| net * output(work) - cost * work;
+        let check = |got: f64, expected: f64| assert!((got - expected).abs() <= 1e-10 * expected.abs(), "{got} vs {expected}");
+        let at_supply = bid(&st, &C, &P);
+        assert!(old > at_supply && at_supply > 0.0);
+        check(at_supply, surplus(x));
+        // On a far field the existing wage floor applies to the hands
+        // alone. The tractor's own bill is unchanged.
+        let floor = land::sector_bids(&st, &C, &P, &prices, &vec![0.0; st.T_max])[(s, c)];
+        check(floor, net * output(x) - (2.0 * h * 1e-6 + goods) * x);
+        // If the labour fits, preserve the old bid to the bit.
+        let a = C.sector_alpha[s];
+        let wanted = (1.0 - a) * old / (a * cost);
+        st.pop[t] *= 2.0 * wanted / x;
+        assert_eq!(bid(&st, &C, &P), old);
+        st.pop[t] = 20.0;
+
+        // A new cell has no limit until the sector has a record. Then
+        // its fallback and its own record agree with monthly production.
+        P.tasks.yield_cap = Some(2.0);
+        st.tasks.year_now = P.tasks.ceiling_from;
+        st.tasks.best = vec![0.0; st.N * C.NS];
+        assert_eq!(bid(&st, &C, &P), at_supply);
+        st.tasks.best[s * st.N + (c + 1) % st.N] = output(x / 2.0) / 2.0;
+        check(bid(&st, &C, &P), surplus(x / 2.0));
+        st.tasks.best[s * st.N + c] = output(x / 4.0) / 2.0;
+        check(bid(&st, &C, &P), surplus(x / 4.0));
+        st.tasks.year_now -= 1;
+        assert_eq!(bid(&st, &C, &P), at_supply);
+        st.pop[t] = 0.0;
+        assert_eq!(bid(&st, &C, &P), 0.0);
+
+        // A hypothetical task requiring no hands can still earn rent.
+        C.tasks.uses[u].minders = 0.0;
+        C.tasks.sector[s] = [0.0; K];
+        C.tasks.sector[s][HAUL] = 1.0;
+        st.tasks.land_auto[t][s][HAUL] = 1.0;
+        st.tasks.land_parts[t][s][HAUL][0].2 = 1.0;
+        assert_eq!(land_work_parts(&st, &C, &P, t, s, &|g| prices[(t, g)]).0, 0.0);
+        let automated = bid(&st, &C, &P);
+        assert!(automated.is_finite() && automated > 0.0);
+        P.hands.feasible_bids = false;
+        assert_eq!(automated, bid(&st, &C, &P));
+    }
 
     /// Two uses on one class (the office machines, reaching a quarter of
     /// clerking, and office computing, reaching all of it): what a works holds

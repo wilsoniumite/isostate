@@ -1235,7 +1235,8 @@ away.
   highest wage the month allows leaves more hands wanted than the town has
   to spare, the wage stays there and every employer in the town is cut by
   the same share to the hands there are, and carries forward what it got.
-  [hands.md](hands.md), `hands.ration`.
+  [hands.md](hands.md), `hands.ration`. Separately, `hands.feasible_bids`
+  (off) limits each field's bid to work its town could supply.
 - **money**: the month's new money is reckoned on all the money there is
   when the month begins, at 0.0175 a year, so that it grows 1.764 per cent a
   year on every island, the rate today's islands had, where the port's count
