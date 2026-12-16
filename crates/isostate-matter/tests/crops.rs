@@ -225,3 +225,46 @@ fn the_pair_pays_for_extra_feed_and_care_before_it_bids_for_machinery() {
     field.method[1].method.gross_kg_ha = 2000.0;
     assert!(service::bill(mx, &field, &game).is_err());
 }
+
+#[test]
+fn one_field_and_one_order_with_the_extra_pasture_counted() {
+    let mx = matter();
+    let field = staple::field(mx, &names(), &rows(), CONTENT).unwrap();
+    let bill = service::bill(mx, &field, &compile::read_game(CONTENT).unwrap()).unwrap();
+    let [old, new] = crops::trial::pair(&field, &bill, 0.4032).unwrap();
+    let [a, b] = field.method.each_ref().map(|c| field.unit(c));
+    for line in [&old, &new] {
+        let file: toml::Table = toml::from_str(&line.text().unwrap()).unwrap();
+        let rows = file["improvement"].as_array().unwrap();
+        assert_eq!(rows.len(), 1);
+        let row = &rows[0];
+        assert_eq!(row["name"].as_str(), Some("farm machinery"));
+        assert_eq!(row["known_by"].as_str(), Some("farm_machinery"));
+        assert_eq!(file["tech"][0]["name"], row["known_by"]);
+        assert!(file["tech"][0]["story"].as_str().unwrap().contains("horses"));
+        assert_eq!(row["adds"].as_bool(), Some(true));
+        assert!(row.get("rides").is_none());
+        close(row["lift"]["farm"].as_float().unwrap(), line.lift["farm"]);
+        close(row["buys"]["machinery"].as_float().unwrap(), line.buys["machinery"]);
+    }
+    assert_eq!((old.lift["farm"], old.buys["machinery"]), (0.0, 0.0));
+    close(new.buys["machinery"], bill.units_ha() * b.wheat_ha);
+    let hands_only = (a.labour_h / b.labour_h).powf(1.0 - 0.4032);
+    assert!(1.0 + new.lift["farm"] < hands_only);
+    close(new.lift["farm"], 0.0419198648230832);
+}
+
+#[test]
+fn the_comparison_refuses_a_mismatched_bill_or_an_impossible_share() {
+    let mx = matter();
+    let mut field = staple::field(mx, &names(), &rows(), CONTENT).unwrap();
+    let mut bill = service::bill(mx, &field, &compile::read_game(CONTENT).unwrap()).unwrap();
+    for a in [f64::NAN, 0.0, 1.0, -0.5, 1.2] {
+        assert!(crops::trial::pair(&field, &bill, a).is_err());
+    }
+    bill.gross_kg_ha *= 2.0;
+    assert!(crops::trial::pair(&field, &bill, 0.4).is_err());
+    bill.gross_kg_ha *= 0.5;
+    field.method[1].idea = None;
+    assert!(crops::trial::pair(&field, &bill, 0.4).is_err());
+}
