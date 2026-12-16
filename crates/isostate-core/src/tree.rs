@@ -924,7 +924,11 @@ pub fn content(P: &Params, C: Content) -> Result<Content, String> {
     };
     if matter {
         if P.tasks.file.is_empty() {
-            laid.tasks = crate::tasks::table_from(&laid, include_str!("../../../data/matter/tasks.toml"))?;
+            let tasks = concat!(
+                include_str!("../../../data/matter/tasks.toml"), "\n",
+                include_str!("../../../data/matter/market_tasks.toml"),
+            );
+            laid.tasks = crate::tasks::table_from(&laid, tasks)?;
         }
         crate::goods_groups::lay_matter(&mut laid)?;
     }

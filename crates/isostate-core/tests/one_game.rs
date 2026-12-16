@@ -24,6 +24,26 @@ fn both_starts_use_the_same_world_and_replay_next_month() -> Result<(), String> 
         for name in c.good_index.keys() {
             assert_eq!(members.iter().filter(|&&key| key == name).count(), 1, "{name}");
         }
+        // The schedule applies only to hours that Matter leaves to be
+        // divided. Keyed recipes already account for their machines.
+        let craft: Vec<_> = c.method_name.iter().enumerate().filter(|(_, n)| n.starts_with("craft_")).collect();
+        assert_eq!(craft.len(), 264);
+        let mut scheduled = 0;
+        for (m, name) in craft {
+            let shares = c.tasks.method[m];
+            if shares.iter().sum::<f64>() > 0.0 {
+                assert!((shares.iter().sum::<f64>() - 1.0).abs() < 1e-9, "{name}");
+                scheduled += 1;
+            } else {
+                assert!(matches!(name.as_str(),
+                    "craft_1662" | "craft_1663" | "craft_1664" | "craft_1691" | "craft_1702"
+                    | "craft_1708" | "craft_1709" | "craft_1711" | "craft_1712" | "craft_1713"
+                    | "craft_1714" | "craft_1715" | "craft_2395" | "craft_2437" | "craft_2438"
+                    | "craft_2439" | "craft_2458" | "craft_1969" | "craft_2515"
+                ), "missing tasks for {name}");
+            }
+        }
+        assert_eq!(scheduled, 245);
         // The last unrecorded December and the first January must agree on
         // what was put away. Account for meals, better preparation and spoilage.
         let mut last = game.sim.st.engel.meals.month.closing;

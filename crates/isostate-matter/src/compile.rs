@@ -1533,7 +1533,7 @@ fn kinds_of(tasks: &str) -> Result<BTreeMap<String, (String, [f64; 5])>, String>
 }
 
 /// Shares to four figures that add up to one exactly: the largest takes what the others leave.
-fn shares(h: &[f64; 5]) -> [f64; 5] {
+pub fn shares(h: &[f64; 5]) -> [f64; 5] {
     let tot: f64 = h.iter().sum();
     let mut s = h.map(|x| (x / tot * 1e4).round() / 1e4);
     let big = (0..5).fold(0, |b, i| if s[i] > s[b] { i } else { b });
@@ -1542,7 +1542,8 @@ fn shares(h: &[f64; 5]) -> [f64; 5] {
     s
 }
 
-fn shares_text(s: &[f64; 5]) -> String {
+/// The task table records four decimal places for each class.
+pub fn shares_text(s: &[f64; 5]) -> String {
     format!("[{}]", s.iter().map(|x| format!("{x:.4}")).collect::<Vec<_>>().join(", "))
 }
 

@@ -64,7 +64,7 @@ game's usual rules. Take back restores the state before the last edit.
 `content.toml` is the Matter part of the ordinary game. It lays named
 goods, land uses, services and methods over the common tree in
 `../content.toml`. `tasks.toml` supplies task shares. `groups.toml`
-puts the new trades into Markets and Making. The core embeds all three
+puts the new trades into Markets and Making. The core embeds the tables
 so that a saved game, the viewer and the command-line programme agree
 even outside the checkout. The builder needs no path to a private world.
 
@@ -77,6 +77,18 @@ first batch. The catalogue's cheapest available process in a sampled
 decade supplied the first recipe. Inputs with no market of their own were
 folded into their buyers where possible. Some components and co-products
 are still missing.
+
+Run `python tools/market_tasks.py` to refresh `market_tasks.toml` from
+the process and output recorded in `markets.csv`. Add `--check` to check
+the table without overwriting it. The game now divides the direct work
+of 245 of the 264 added methods between hauling, tending, clerical work,
+judgement and presence. The proportions come from Matter's estimate of
+hand work at 1750. They change which tasks a machine can perform, while
+the total cost of labour before mechanisation still comes from the recipe.
+Seventeen methods already distinguish hand and machine work in Matter.
+Another two, Spanning floor and Motor ship, have no direct hours in that
+table. These nineteen keep the recipe's labour and acquire no further
+machines from this table.
 
 Opening prices, plant sizes, household service values and discovery
 thresholds are first estimates. A large return on a small shop can be
