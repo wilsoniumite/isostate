@@ -230,6 +230,8 @@ pub struct HandMethod {
 pub struct HandSector {
     pub row: String,
     pub why: String,
+    /// Full local value in hours of wages a tonne, including the land and getting the good to a road.
+    pub delivered_h_t: Option<f64>,
 }
 
 /// The game's own 1750 on one land sector, measured before the compile read it.
@@ -1029,6 +1031,8 @@ pub struct Land {
     /// hours a unit (no rent) and the rent a unit, hours
     pub h: f64,
     pub rent: f64,
+    /// Value at local delivery, in hours of wages per game unit. This is a price, not a labour input.
+    pub delivered_h: Option<f64>,
     pub alpha: f64,
     /// alpha from the rent (farm and pasture) or today's by name
     pub alpha_from_rent: bool,
@@ -1048,6 +1052,10 @@ pub fn land_card(mx: &Matter, game: &Game, hand: &Hand, map: &Map, cache: &std::
     let main = row.main;
     let q = row.out_of(main) - row.in_of(main);
     let kg = game.unit_kg(&gs.good).ok_or("a land good with no mass")?;
+    let delivered_h = hs.delivered_h_t.map(|v| v * kg / 1000.0);
+    if delivered_h.is_some_and(|v| !v.is_finite() || v <= 0.0) {
+        return Err(format!("[sector.{}]: delivered_h_t must give a positive finite value", gs.name));
+    }
     let mut per_unit = kg / mx.row_mass(r, main, 0).unwrap_or(1.0);
     let mut acc = Acc::default();
     let mut basket = Vec::new();
@@ -1115,7 +1123,7 @@ pub fn land_card(mx: &Matter, game: &Game, hand: &Hand, map: &Map, cache: &std::
     } else {
         (acc.hours, if h > 0.0 { acc.est_h() / h } else { 1.0 })
     };
-    Ok(Land { sector: gs.name.clone(), good: gs.good.clone(), row: hs.row.clone(), per_unit, acc, h, rent, alpha, alpha_from_rent: from_rent, a, est_share, own, left, basket })
+    Ok(Land { sector: gs.name.clone(), good: gs.good.clone(), row: hs.row.clone(), per_unit, acc, h, rent, delivered_h, alpha, alpha_from_rent: from_rent, a, est_share, own, left, basket })
 }
 
 // ------------------------------------------------------------------------------------------------ the prices
@@ -1353,13 +1361,24 @@ pub fn compile(mx: &Matter, content: &str, tasks: &str, hand_text: &str, arm: &A
         w.sectors.iter().map(|s| {
             let today = w.good(&s.good).map_or(f64::NAN, |g| g.price);
             let p = match land.iter().find(|l| l.sector == s.name) {
-                Some(l) if compiled => l.h / HOURS_A_MONTH * ch.wage / (1.0 - l.alpha),
+                // A delivered value already includes rent. Otherwise infer it from the labour share.
+                Some(l) if compiled => match l.delivered_h {
+                    Some(value) => value / HOURS_A_MONTH * ch.wage,
+                    None => l.h / HOURS_A_MONTH * ch.wage / (1.0 - l.alpha),
+                },
                 _ => today,
             };
             (s.good.clone(), p)
         }).collect()
     };
-    let (p_world, by_world) = recursion(&world, &land_price(&world, arm.land), rule);
+    let (p_world, mut by_world) = recursion(&world, &land_price(&world, arm.land), rule);
+    if arm.land {
+        for l in &land {
+            if let Some(value) = l.delivered_h {
+                by_world.insert(l.good.clone(), format!("land, delivered at {value:.4} hours of wages a unit"));
+            }
+        }
+    }
     let (p_game, by_game) = recursion(&game, &land_price(&game, false), rule);
     // hours a unit: the same sum in hours, no margin and no plant; the land at matter's hours (the world)
     // or the labour's share of its base price at the base wage (the game: the bridge's reading)

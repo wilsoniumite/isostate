@@ -200,6 +200,52 @@ fn mass_is_kept_at_the_card_but_where_listed() {
 }
 
 #[test]
+fn local_delivery_prices_wood_once_and_keeps_the_fellers_hours() {
+    let t = texts();
+    let w = world(&Arm::default());
+    let wood = w.land.iter().find(|l| l.good == "timber").unwrap();
+    let hand = compile::read_hand(&t.hand).unwrap();
+    let game = compile::read_game(&t.content).unwrap();
+    let kg = game.unit_kg("timber").unwrap();
+    // Clark's price a dry pound over the mean of the five farm day wages in 1700-49.
+    let day = (10.2 + 9.9 + 9.6 + 10.8 + 10.8) / 5.0;
+    let days = kg * 0.8 / 0.45359237 * 0.062 / day;
+    let expected = days * hand.chosen.wage / 26.0;
+    let price = |world: &compile::Written, good: &str| {
+        let content = &world.files.iter().find(|f| f.0 == "content.toml").unwrap().1;
+        let v: toml::Value = toml::from_str(content).unwrap();
+        let item = v["meta"]["goods"].as_array().unwrap().iter().find(|g| g["name"].as_str() == Some(good)).unwrap();
+        item["price"].as_float().unwrap()
+    };
+    assert!((price(&w, "timber") - expected).abs() < 0.000005);
+    // Removing the value leaves the old labour-share price. No change in cutting time, land
+    // productivity or task shares, but the works making charcoal pays for the same dearer wood.
+    let without = t.hand.replace("delivered_h_t = 85.26", "");
+    let old = compile::compile(matter(), &t.content, &t.tasks, &without, &Arm::default(), &t.commit).unwrap();
+    let cut = old.land.iter().find(|l| l.good == "timber").unwrap();
+    assert_eq!((wood.h, wood.a, wood.alpha, wood.own), (cut.h, cut.a, cut.alpha, cut.own));
+    assert!(cut.delivered_h.is_none());
+    assert!((price(&old, "timber") - cut.h / compile::HOURS_A_MONTH * hand.chosen.wage / (1.0 - cut.alpha)).abs() < 1e-6);
+    assert!(price(&w, "charcoal") > price(&old, "charcoal"));
+    assert_eq!(price(&w, "grain"), price(&old, "grain"));
+    for arm in [Arm { methods: true, land: false, prices: Prices::Compiled }, Arm { prices: Prices::Today, ..Arm::default() }] {
+        assert_eq!(price(&world(&arm), "timber"), game.good("timber").unwrap().price);
+    }
+}
+
+#[test]
+fn a_delivered_value_must_be_positive_and_finite() {
+    let t = texts();
+    for bad in ["0.0", "-1.0", "nan", "inf"] {
+        let hand = t.hand.replace("delivered_h_t = 85.26", &format!("delivered_h_t = {bad}"));
+        let Err(err) = compile::compile(matter(), &t.content, &t.tasks, &hand, &Arm::default(), &t.commit) else {
+            panic!("accepted a delivered price of {bad}");
+        };
+        assert!(err.contains("[sector.forestry]") && err.contains("delivered_h_t"), "{err}");
+    }
+}
+
+#[test]
 fn every_arm_writes_a_world_and_today_s_prices_are_today_s() {
     for arm in [Arm { methods: true, land: false, prices: Prices::Compiled }, Arm { methods: false, land: true, prices: Prices::Compiled },
         Arm { methods: true, land: true, prices: Prices::Today }] {
