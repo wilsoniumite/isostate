@@ -874,12 +874,12 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
             height: Val::Px(46.0),
             padding: UiRect::axes(Val::Px(16.0), Val::Px(6.0)),
             align_items: AlignItems::Center,
-            column_gap: Val::Px(14.0),
+            justify_content: JustifyContent::SpaceBetween,
             border_radius: BorderRadius::all(Val::Px(14.0)),
             ..default()
         })))
         .with_children(|h| {
-            for (key, what) in [("H", "help"), ("Space", "play"), ("Drag", "look around"), ("Tab", "no windows")] {
+            for (key, what) in [("H", "help"), ("Space", "play"), ("Drag", "pan"), ("Tab", "map only")] {
                 h.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(5.0), ..default() }).with_children(|kv| {
                     keycap(kv, f, key);
                     kv.spawn(text(f, what, 13.5, MUTED));
