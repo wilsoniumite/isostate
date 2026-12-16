@@ -49,11 +49,14 @@ fn colour(a: usize) -> [u8; 3] {
 }
 
 /// The island's seventeen groups in the last year at or before `k` that has
-/// them all, with that year's place: None in a run without them.
+/// them all, with that year's place. Shares need a positive population.
 pub fn pyramid(r: &Replay, k: usize) -> Option<(usize, [f32; GROUPS])> {
     let rows: Vec<Vec<f32>> = (0..GROUPS).map(|a| replay::yearly(r, &isostate_core::ages::group_name(a))).collect();
     let n = rows.iter().map(|v| v.len()).min().unwrap_or(0);
-    (0..n.min(k + 1)).rev().find(|&y| rows.iter().all(|v| v[y].is_finite())).map(|y| (y, std::array::from_fn(|a| rows[a][y])))
+    let y = (0..n.min(k.saturating_add(1))).rev().find(|&y| rows.iter().all(|v| v[y].is_finite()))?;
+    let groups = std::array::from_fn(|a| rows[a][y]);
+    let people = groups.iter().sum::<f32>();
+    (people.is_finite() && people > 0.0 && groups.iter().all(|&n| n >= 0.0)).then_some((y, groups))
 }
 
 /// The pyramid painted: each group a bar about a middle line, as wide as its
@@ -122,6 +125,16 @@ pub fn said(r: &Replay, k: usize) -> Option<String> {
     ))
 }
 
+/// What the headings' tooltips say: how a town's people are counted by age (docs/rules/played.md),
+/// and who of them works (docs/rules/who-works.md).
+pub const AGES_SAYS: &str = "Each town's people by single years of age. Births come from its women aged 15 to 44. Deaths come from each age's death rate.";
+pub const WORK_SAYS: &str = "The share of each age group available for work, year by year. Children at school, university students and pensioners do not work.";
+
+/// A heading's tooltip.
+pub fn heading_tip(term: &str, says: &str) -> crate::tips::Tip {
+    crate::tips::Tip::new(term, crate::tips::TipBody { term: term.to_string(), says: crate::words::glossary().pieces(says, None), ..default() })
+}
+
 /// The two charts, under the island's others, at the year `k` on the clock.
 pub fn spawn(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets<Image>, r: &Replay, k: usize) {
     let Some((y, groups)) = pyramid(r, k) else { return };
@@ -129,7 +142,7 @@ pub fn spawn(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets
     let share = |rg: std::ops::Range<usize>| groups[rg].iter().sum::<f32>() / all;
     p.spawn(Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(3.0), margin: UiRect::top(Val::Px(12.0)), ..default() }).with_children(|col| {
         col.spawn(Node { justify_content: JustifyContent::SpaceBetween, align_items: AlignItems::Baseline, padding: UiRect::right(Val::Px(4.0)), ..default() }).with_children(|row| {
-            row.spawn(text(f, &format!("People by age in {}", r.y0 + y as i32), 15.0, INK));
+            row.spawn((text(f, &format!("People by age in {}", r.y0 + y as i32), 15.0, INK), heading_tip("People by age", AGES_SAYS)));
         });
         col.spawn(Node { flex_wrap: FlexWrap::Wrap, column_gap: Val::Px(12.0), padding: UiRect::left(Val::Px(4.0)), ..default() }).with_children(|keys| {
             for (words, rg) in [("under 15", isostate_core::ages::YOUNG), ("15 to 64", isostate_core::ages::WORKING), ("over 64", isostate_core::ages::OLD)] {
@@ -159,7 +172,6 @@ pub fn spawn(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets
             let c = Lines { width: CHART_W, height: 70.0, lines: &lines, mark: k, years: young.len().max(old.len()), first_year: r.y0, from_zero: true };
             chart::spawn_lines(col, f, images, &c, &pct);
         }
-        col.spawn(text(f, "Each town's people are kept by single years of age: births come from its women of 15 to 44, deaths from each age's hazard (docs/rules/played.md).", 12.5, MUTED));
         // who works, by age (docs/rules/who-works.md), beside the people by age
         spawn_work(col, f, images, r, k);
     });
@@ -171,7 +183,14 @@ pub fn spawn(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets
 pub fn work(r: &Replay) -> Option<[Vec<f32>; 5]> {
     let all = replay::yearly(r, "work_share");
     let first = all.iter().position(|v| v.is_finite() && *v > 0.0)?;
-    let cut = |v: Vec<f32>| -> Vec<f32> { v.into_iter().enumerate().map(|(y, x)| if y < first { f32::NAN } else { x }).collect() };
+    // A missing age series is empty. Keep its gaps aligned with the total,
+    // including the years skipped at the left of the chart.
+    let years = all.len();
+    let cut = |mut v: Vec<f32>| {
+        v.resize(years, f32::NAN);
+        v[..first].fill(f32::NAN);
+        v
+    };
     Some([cut(all), cut(replay::yearly(r, "work_under15")), cut(replay::yearly(r, "work_15_24")), cut(replay::yearly(r, "work_25_64")), cut(replay::yearly(r, "work_over64"))])
 }
 
@@ -194,7 +213,10 @@ pub fn said_work(r: &Replay, k: usize) -> Option<String> {
     let w = work(r)?;
     let v = |i: usize| w[i].get(k).copied().filter(|x| x.is_finite());
     v(0)?;
-    let parts: Vec<String> = (0..5).map(|i| format!("{} {:.4}", WORK_LINES[i], v(i).unwrap_or(f32::NAN))).collect();
+    let parts: Vec<String> = (0..5).map(|i| {
+        let value = v(i).map_or_else(|| "none".to_string(), |x| format!("{x:.4}"));
+        format!("{} {value}", WORK_LINES[i])
+    }).collect();
     Some(format!("who works: {} | {}", r.y0 + k as i32, parts.join(" | ")))
 }
 
@@ -202,8 +224,8 @@ pub fn said_work(r: &Replay, k: usize) -> Option<String> {
 fn spawn_work(col: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets<Image>, r: &Replay, k: usize) {
     let Some(w) = work(r) else { return };
     col.spawn(Node { margin: UiRect::top(Val::Px(10.0)), justify_content: JustifyContent::SpaceBetween, align_items: AlignItems::Baseline, padding: UiRect::right(Val::Px(4.0)), ..default() }).with_children(|row| {
-        row.spawn(text(f, "Who works", 15.0, INK));
-        row.spawn(text(f, "share in work, by age", 13.0, MUTED));
+        row.spawn((text(f, "Who works", 15.0, INK), heading_tip("Who works", WORK_SAYS)));
+        row.spawn(text(f, "Available for work", 13.0, MUTED));
     });
     col.spawn(Node { flex_wrap: FlexWrap::Wrap, column_gap: Val::Px(12.0), padding: UiRect::left(Val::Px(4.0)), ..default() }).with_children(|keys| {
         for (i, words) in WORK_LINES.iter().enumerate() {
@@ -211,7 +233,7 @@ fn spawn_work(col: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Ass
             let at = w[i].get(k).copied().filter(|x| x.is_finite());
             let said = match at {
                 Some(v) => format!("{words} {}", pct(v)),
-                None => (*words).to_string(),
+                None => format!("{words} —"),
             };
             keys.spawn(text(f, &said, 13.0, Color::srgb_u8(c[0], c[1], c[2])));
         }
@@ -223,12 +245,40 @@ fn spawn_work(col: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Ass
         let c = Lines { width: CHART_W, height: 90.0, lines: &lines, mark: k - from, years: w[0].len() - from, first_year: r.y0 + from as i32, from_zero: true };
         chart::spawn_lines(col, f, images, &c, &pct);
     }
-    col.spawn(text(f, "A town's workers are counted by age from 1750: children at school, students at the university and the old a pension reaches do not work (docs/rules/who-works.md).", 12.5, MUTED));
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_empty_population_has_no_age_shares() {
+        let mut r = replay::tiny(1750);
+        r.series_names = (0..GROUPS).map(isostate_core::ages::group_name).collect();
+        r.series_len = 12;
+        r.series = vec![0.0; GROUPS * 12];
+        assert_eq!(said(&r, 0), None);
+        r.series[..12].fill(1.0);
+        assert!(said(&r, 0).unwrap().contains("under 15 1.0000"));
+    }
+
+    #[test]
+    fn missing_age_lines_leave_gaps_after_a_late_start() {
+        let mut r = replay::tiny(1750);
+        r.ny = 3;
+        r.filled = 3;
+        r.series_names = vec!["work_share".into(), "work_over64".into()];
+        r.series_len = 36;
+        r.series = vec![0.0; 72];
+        r.series[24..36].fill(0.5);
+        r.series[60..].fill(0.125);
+        let lines = work(&r).unwrap();
+        assert!(lines.iter().all(|v| v.len() == 3 && v[1].is_nan()));
+        assert!(lines[1][2].is_nan());
+        assert_eq!(said_work(&r, 1), None);
+        assert_eq!(said_work(&r, 2).unwrap(),
+            "who works: 1752 | all 0.5000 | under 15 none | 15 to 24 none | 25 to 64 none | over 64 0.1250");
+    }
 
     #[test]
     fn the_broadest_group_is_the_widest_bar_and_the_old_sit_on_top() {

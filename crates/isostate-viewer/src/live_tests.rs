@@ -1712,6 +1712,17 @@ fn check_of_save(file: &std::path::Path, year: i64, month: usize) -> String {
 }
 
 #[test]
+fn taking_back_a_rename_shows_the_original_town_name() {
+    let mut a = Table::open(&Opening { seed: 7, families: 6, fresh: true, shots: true, sandbox: true, ..default() });
+    let town = (0..a.r.n_towns).find(|&t| a.r.town_active[(a.r.filled - 1) * a.r.n_towns + t] != 0).unwrap();
+    let old = a.live.standing.town_names[town].clone();
+    assert!(a.order("by_hand", Cmd::ByHand(isostate_core::edits::Edit::RenameTown { town, name: "Newford".into() })), "{}", a.said);
+    assert_eq!(a.live.standing.town_names[town], "Newford");
+    assert_eq!(a.live.standing.last.as_ref().unwrap().before, format!("{old} was renamed Newford"));
+    assert_eq!(a.take_back().unwrap().standing.town_names[town], old);
+}
+
+#[test]
 fn an_edit_taken_back_leaves_the_island_that_never_had_it() {
     // Taking back (docs/designs/sandbox.md, 4.4 and 6.8). Island 7, six families,
     // the game's rules as they stand, played to January 1791 through the thread.

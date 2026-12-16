@@ -31,6 +31,17 @@ pub const BTN_HOVER: Color = Color::srgb(0.915, 0.86, 0.75);
 pub const BTN_DOWN: Color = Color::srgb(0.86, 0.79, 0.65);
 pub const GOOD: Color = Color::srgb(0.27, 0.52, 0.30);
 pub const BAD: Color = Color::srgb(0.72, 0.28, 0.24);
+
+/// The help card's lines (H): a sandbox's tools and Run on, renaming in a live game, and its foot.
+/// Escape puts a tool down and closes the inspection and the cards; the panels close by their
+/// number, and with nothing open Escape opens this card (`esc_card`).
+pub const HELP_SANDBOX: &str = "Choose a tool under the clock and set its options. Then click a town or the map. Esc puts the tool down.";
+pub const HELP_RUN_ON: &str = "Run on plays 1, 10 or 25 years and stops in January. Taking back an edit also undoes the time since it.";
+pub const HELP_RENAME: &str = "Click a town or family name to rename it.";
+pub const HELP_FOOT: &str = "H opens or closes this card. Esc puts a tool down, or closes a card or the inspection. A panel closes with its number. With nothing open, Esc opens help.";
+/// The foot of a game with no tools (the family game's).
+pub const HELP_FOOT_NO_TOOLS: &str = "H opens or closes this card. Esc closes a card or the inspection. A panel closes with its number. With nothing open, Esc opens help.";
+
 /// prices: warm for dearer than 1750, cool for cheaper; neither is good or bad
 pub const DEARER: Color = Color::srgb(0.80, 0.47, 0.22);
 pub const CHEAPER: Color = Color::srgb(0.24, 0.47, 0.66);
@@ -514,7 +525,7 @@ pub fn money_pieces(s: &str) -> Vec<(String, Option<bool>)> {
     for (n, &(b, e)) in words.iter().enumerate() {
         let w = &s[b..e];
         let first = w.chars().next().unwrap_or(' ');
-        if !(first == '\u{00a3}' || first.is_ascii_digit() || (first == '-' && w[1..].starts_with('\u{00a3}'))) {
+        if !(first == '\u{00a3}' || first.is_ascii_digit() || (first == '<' && w[1..].starts_with(|c: char| c.is_ascii_digit())) || (first == '-' && w[1..].starts_with('\u{00a3}'))) {
             continue;
         }
         let before = words[n.saturating_sub(3)..n].iter().map(|&(b, e)| plain(&s[b..e])).collect::<Vec<_>>().join(" ");
@@ -888,52 +899,71 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
             // (a card is on layer 10 of its own, which would put it under the sandbox's tray and the
             // toasts beside it; the help card is above them all)
             wrap.spawn(card(Node { flex_direction: FlexDirection::Column, padding: UiRect::axes(Val::Px(26.0), Val::Px(20.0)), row_gap: Val::Px(7.0), border_radius: BorderRadius::all(Val::Px(18.0)), ..default() })).insert(GlobalZIndex(30)).with_children(|c| {
-                c.spawn((text(f, "How to look around", 22.0, INK), Node { margin: UiRect::bottom(Val::Px(6.0)), ..default() }));
+                c.spawn(text(f, "How to look around", 22.0, INK));
                 if sandbox {
-                    // what the tray is, in a few lines, before the keys
-                    for line in [
-                        "The tray under the clock holds the hand's tools. Take one (Money, People, Harvest),",
-                        "choose from its chips, then click the map: a town, or anywhere in its district.",
-                        "Escape puts the tool down. Run on plays 1, 10 or 25 years and stops in January.",
-                        "Take back the last edit, beside Run on, puts the region back as it stood before it.",
-                    ] {
-                        c.spawn(text(f, line, 14.5, MUTED));
-                    }
-                    c.spawn(Node { height: Val::Px(4.0), ..default() });
+                    c.spawn(text(f, HELP_SANDBOX, 14.5, MUTED));
+                    c.spawn(text(f, HELP_RUN_ON, 14.5, MUTED));
                 }
-                let keys: &[(&str, &str)] = &[
-                    ("Drag", "move across the map"),
-                    ("Right-drag", "turn and tilt the view"),
-                    ("Scroll", "come closer to the pointer or stand back (Shift: to the middle)"),
-                    ("W A S D", "walk the view (Shift: three times as fast), Q and E to turn"),
-                    ("Click", "ask about a works, a pit, a town or the country round it; a right click puts the note away (a town's or a family's name: click it to rename)"),
-                    // follow.rs (Lexi 153, and hers of 13 December: only a right click lets go)
-                    ("Click a train", "follow it, or an animal, a boat or a cart: scroll and turn about it, open what you like; a right click lets go"),
-                    ("Space", "start or stop the clock"),
-                    ("Right", "one month on, then stop"),
-                    ("Page Up", "on to the year's turn, in January"),
-                    ("Left", "back a year (Page Down: ten)"),
-                    ("Up, Down", "faster or slower"),
-                ];
-                let tabs: (&str, &str) = if sandbox { ("1 to 6", "hand, rules, markets, news, families, towns") } else { ("1 to 5", "family, holdings, markets, news, towns") };
-                let more: &[(&str, &str)] = &[
-                    // (task A) two more: when town ground joined its town, and who lives on it
-                    ("M", "map views: rent, markets, reach, prices, made here, wages, town growth, residents, deposits, traffic"),
-                    ("G", "the next good, or kind of ground, when one is mapped"),
-                    ("T", "miniature focus on or off"),
-                    // bare.rs: hers of 11 December
-                    ("Tab", "every window, label and bar out of sight, to look at the land; Tab again or Esc and they are back"),
-                    ("F11", "fullscreen on or off, kept for the next game; the strip at the top has the build and a red \u{00d7} to quit"),
-                    // note.rs: her words, kept where she stands
-                    ("N", "a note in your words, with a picture of the screen if you tick it"),
-                    ("Esc", if sandbox { "put the tool down, or close the note about what you clicked; with nothing open, this card" } else { "close the note about what you clicked; with nothing open, this card" }),
-                ];
-                let f3: &[(&str, &str)] = if sandbox { &[("K", "the making of the town picked"), ("Ctrl+Z", "take back the last edit by hand"), ("F3", "how long each frame takes to draw, as a strip")] } else { &[] };
-                for &(key, what) in keys.iter().chain(std::iter::once(&tabs)).chain(more).chain(f3) {
-                    c.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(12.0), ..default() }).with_children(|row| {
-                        row.spawn(Node { width: Val::Px(120.0), justify_content: JustifyContent::End, ..default() }).with_children(|kc| keycap(kc, f, key));
-                        row.spawn(text(f, what, 15.0, INK));
+                let group = |column: &mut ChildSpawnerCommands, title: &str, keys: &[(&str, &str)]| {
+                    column.spawn((text(f, title, 16.0, INK), Node { margin: UiRect::top(Val::Px(6.0)), ..default() }));
+                    for &(key, what) in keys {
+                        column.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(10.0), ..default() }).with_children(|row| {
+                            row.spawn(Node { width: Val::Px(106.0), flex_shrink: 0.0, justify_content: JustifyContent::End, ..default() }).with_children(|kc| keycap(kc, f, key));
+                            row.spawn(text(f, what, 14.5, INK));
+                        });
+                    }
+                };
+                let column = || Node { width: Val::Px(464.0), flex_direction: FlexDirection::Column, row_gap: Val::Px(5.0), ..default() };
+                c.spawn(Node { column_gap: Val::Px(24.0), ..default() }).with_children(|both| {
+                    both.spawn(column()).with_children(|left| {
+                        group(left, "Move around", &[
+                            ("Drag", "Move across the map"),
+                            ("Right-drag", "Turn and tilt the view"),
+                            ("Scroll", "Zoom at the pointer. Hold Shift to zoom at centre"),
+                            ("W A S D", "Move the view. Hold Shift to go faster"),
+                            ("Q / E", "Turn left or right"),
+                            ("R / F", "Zoom in or out"),
+                            ("Click", "Inspect a site or follow a moving animal or vehicle"),
+                            ("Right-click", "Close the inspection or stop following"),
+                        ]);
+                        group(left, "Read the map", &[
+                            ("M", "Next map view. Shift+M goes back"),
+                            ("G", "Next good or deposit. Shift+G goes back"),
+                            ("T", "Toggle miniature focus"),
+                        ]);
                     });
+                    both.spawn(column()).with_children(|right| {
+                        group(right, "Control time", &[
+                            ("Space", "Pause or resume"),
+                            ("Up / Down", "Speed up or slow down"),
+                            ("Right", if data.live { "Next month, or next January in past years" } else { "Next January" }),
+                            ("Page Up", if data.live { "Next January, or 10 years ahead in past years" } else { "Forward 10 years" }),
+                            ("Left", "Back to January, then back a year"),
+                            ("Page Down", "Back 10 years"),
+                        ]);
+                        let tabs = Tab::bar(sandbox);
+                        let numbers = format!("1 to {}", tabs.len());
+                        let panels = tabs.iter().map(|t| t.label(sandbox)).collect::<Vec<_>>().join(", ");
+                        group(right, "Panels and display", &[
+                            (&numbers, &panels),
+                            ("N", "Write a note with an optional screenshot"),
+                            ("Tab", "Hide or show the interface"),
+                            ("F11", "Toggle fullscreen"),
+                            ("F3", "Show or hide the time each frame takes"),
+                        ]);
+                    });
+                });
+                // renaming is open in any live game at the present (naming.rs); K and the undo are the sandbox's
+                let mut more = Vec::new();
+                if data.live {
+                    more.push(HELP_RENAME.to_string());
+                }
+                if sandbox {
+                    let undo = if cfg!(target_os = "macos") { "Cmd+Z" } else { "Ctrl+Z" };
+                    more.push(format!("K shows what the selected town makes. {undo} takes back the last edit."));
+                }
+                if !more.is_empty() {
+                    c.spawn(text(f, &more.join(" "), 14.5, MUTED));
                 }
                 // the most frames a second (pace.rs; Lexi 109)
                 crate::pace::row(c, f);
@@ -943,13 +973,13 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
                 // and hers of 26 November: what the game has that is new, read from docs/DEVLOG.md (whats_new.rs)
                 c.spawn(Node { margin: UiRect::top(Val::Px(8.0)), column_gap: Val::Px(8.0), ..default() }).with_children(|row| {
                     small_button(row, f, "What's new", crate::whats_new::OpenWhatsNew);
-                    small_button(row, f, "The backlog and your notes of today", crate::backlog_seen::OpenBacklog);
+                    small_button(row, f, "Backlog and today’s notes", crate::backlog_seen::OpenBacklog);
                     // the way back to the start page (start_page.rs): the game is saved as it closes
                     small_button(row, f, "Start page", crate::start_page::OpenStartPage);
                     small_button(row, f, "Quit", QuitGame);
                     small_button(row, f, "Close", CloseHelp);
                 });
-                c.spawn((text(f, "H or Esc closes this. With nothing else open, Esc opens it. The game saves itself as you play, and as it closes. The frames a second (kept for the next game) and the seasons (for this sitting only) are the settings so far; changing the keys is not in the game yet.", 13.0, MUTED), Node { margin: UiRect::top(Val::Px(8.0)), max_width: Val::Px(560.0), ..default() }));
+                c.spawn(text(f, if sandbox { HELP_FOOT } else { HELP_FOOT_NO_TOOLS }, 13.0, MUTED));
             });
         });
 
@@ -2381,6 +2411,18 @@ fn investors_foot(kinds: usize) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The help card's lines keep the glossary's rules for a card: twelve words a sentence at
+    /// most, none of the words kept out.
+    #[test]
+    fn the_help_cards_lines_keep_to_twelve_words() {
+        for text in [HELP_SANDBOX, HELP_RUN_ON, HELP_RENAME, HELP_FOOT, HELP_FOOT_NO_TOOLS] {
+            assert_eq!(crate::words::kept_out_in(text), Vec::<&str>::new(), "{text}");
+            for sentence in crate::words::sentences(text) {
+                assert!(sentence.split_whitespace().count() <= 12, "{sentence}");
+            }
+        }
+    }
 
     #[test]
     fn a_lines_costs_and_pays_are_found_and_nothing_else() {

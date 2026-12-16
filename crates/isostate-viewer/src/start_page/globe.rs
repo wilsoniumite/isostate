@@ -29,10 +29,13 @@ use super::{island_map, MapState, Page, Press, Root, Shooting, TIME_SECS};
 pub(super) struct Open;
 
 /// The tooltip of On the globe.
-pub const GLOBE_SAYS: &str = "The whole planet as a globe, with its ground, height, climate, rock, riches, plates and ice. Its plates' past plays as a film. A click on it picks a region.";
+pub const GLOBE_SAYS: &str = "The planet shows its terrain, climate and mineral deposits. Click the present-day planet to preview a region. “Choose this region” confirms the selection and “Back” leaves the current region unchanged.";
 
 pub(super) fn plugin(app: &mut App) {
-    app.add_plugins(isostate_planet::PlanetPlugin).add_message::<Open>().add_systems(Update, (pressed, open, back, shown, pace).chain());
+    // A click also commits a number being typed. Read the choices after the page handles it.
+    app.add_plugins(isostate_planet::PlanetPlugin)
+        .add_message::<Open>()
+        .add_systems(Update, (pressed, open.after(super::presses), back, shown, pace).chain());
 }
 
 /// Whether the globe is open over the page: the page's own systems sleep while it is.
@@ -58,7 +61,7 @@ pub(super) fn ask_of(page: &Page) -> Result<Ask, String> {
 /// The globe opened: its ask put in the world, drawing into the page's
 /// picture where the page takes one. The page is hidden by `shown`.
 fn open(mut commands: Commands, mut asked: MessageReader<Open>, mut page: ResMut<Page>, ask: Option<Res<Ask>>, shooting: Option<Res<Shooting>>) {
-    if asked.read().count() == 0 || ask.is_some() {
+    if asked.read().count() == 0 || ask.is_some() || page.go.is_some() {
         return;
     }
     match ask_of(&page) {
@@ -75,7 +78,7 @@ fn open(mut commands: Commands, mut asked: MessageReader<Open>, mut page: ResMut
 
 /// The view gone: a region chosen goes into the page's choices; in every
 /// case the page is as it was, with its settings open.
-fn back(mut commands: Commands, mut done: MessageReader<PlanetDone>, mut page: ResMut<Page>) {
+fn back(mut commands: Commands, mut done: MessageReader<PlanetDone>, mut page: ResMut<Page>, mut map: ResMut<MapState>) {
     for d in done.read() {
         if let Some((la, lo)) = d.picked {
             page.choices.put_region(la, lo);
@@ -83,6 +86,12 @@ fn back(mut commands: Commands, mut done: MessageReader<PlanetDone>, mut page: R
         }
         if !page.island {
             page.island = true;
+        }
+        // The globe may have made the planet even when Back leaves the coordinates
+        // unchanged. Let map_ask replace a placeholder, without restarting Make planet.
+        if !map.made && map.asked.as_ref().is_some_and(|a| !a.make) {
+            map.asked = None;
+            page.set_changed();
         }
         commands.remove_resource::<isostate_planet::Target>();
     }
@@ -356,7 +365,7 @@ pub(super) fn shoot(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::start_page::{Choices, Field, Focus};
+    use crate::start_page::{Choices, Field, Focus, presses};
 
     /// Every field of the page, as its words: two pages with the same words are the same page.
     fn every_field(p: &Page) -> String {
@@ -372,7 +381,9 @@ mod tests {
         let mut app = App::new();
         app.add_plugins(MinimalPlugins);
         app.add_message::<Open>().add_message::<PlanetDone>().init_resource::<isostate_planet::Busy>();
-        app.add_systems(Update, (pressed, open, back, shown, pace).chain());
+        app.add_systems(Update, (pressed, open.after(presses), back, shown, pace).chain());
+        app.add_systems(Update, presses.run_if(awake));
+        app.init_resource::<MapState>();
         app.insert_resource(page);
         app
     }
@@ -381,6 +392,48 @@ mod tests {
         app.world_mut().remove_resource::<Ask>();
         app.world_mut().write_message(PlanetDone { picked });
         app.update();
+    }
+
+    #[test]
+    fn clicking_the_globe_uses_the_planet_number_being_typed() {
+        let mut page = crate::start_page::tests::page_of(Choices::default(), vec![]);
+        page.island = true;
+        page.typing = Some((Field::Seed, "482".into()));
+        let mut app = page_app(page);
+        app.world_mut().spawn((Interaction::Pressed, Press::Globe));
+        app.update();
+        assert_eq!(app.world().resource::<Ask>().seed, 482);
+        assert_eq!(app.world().resource::<Page>().choices.seed, 482);
+    }
+
+    #[test]
+    fn the_globe_stays_closed_while_begin_waits_for_a_planet() {
+        let mut page = crate::start_page::tests::page_of(Choices::default(), vec![]);
+        page.island = true;
+        page.go = Some(page.choices.args());
+        let mut app = page_app(page);
+        app.world_mut().spawn((Interaction::Pressed, Press::Globe));
+        app.update();
+        assert!(!app.world().contains_resource::<Ask>());
+    }
+
+    #[test]
+    fn back_refreshes_a_placeholder_but_leaves_a_region_or_a_planet_being_made_alone() {
+        for (made, making) in [(false, false), (true, false), (false, true)] {
+            let mut page = crate::start_page::tests::page_of(Choices::default(), vec![]);
+            page.island = true;
+            if making {
+                page.make = Some(island_map::planet_of(&page.map_ask()));
+            }
+            let ask = page.map_ask();
+            let mut app = page_app(page);
+            app.insert_resource(MapState { made, asked: Some(ask.clone()), ..default() });
+            app.update();
+            leave(&mut app, None);
+            let map = app.world().resource::<MapState>();
+            assert_eq!(map.asked.is_none(), !made && !making);
+            assert_eq!(app.world().resource::<Page>().map_ask(), ask);
+        }
     }
 
     #[test]

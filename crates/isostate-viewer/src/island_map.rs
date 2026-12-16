@@ -197,8 +197,13 @@ pub fn making() -> String {
 
 /// Where a piece of a globe lies: "41° N, 12° E, on a planet 350 km across".
 pub fn place_words(a: &isostate_core::globeland::Area) -> String {
-    let (ns, ew) = (if a.lat_deg < 0.0 { "S" } else { "N" }, if a.lon_deg < 0.0 { "W" } else { "E" });
-    format!("{:.0}\u{00b0} {ns}, {:.0}\u{00b0} {ew}, on a planet of {} km radius", a.lat_deg.abs(), a.lon_deg.abs(), a.radius_km.round())
+    format!("{}, on a planet of {} km radius", lat_lon_words(a.lat_deg, a.lon_deg), a.radius_km.round())
+}
+
+/// A latitude and longitude in degrees as the page writes them: "21° N, 142° E".
+pub fn lat_lon_words(lat: f64, lon: f64) -> String {
+    let (ns, ew) = (if lat < 0.0 { "S" } else { "N" }, if lon < 0.0 { "W" } else { "E" });
+    format!("{:.0}\u{00b0} {ns}, {:.0}\u{00b0} {ew}", lat.abs(), lon.abs())
 }
 
 // ------------------------------------------------------------------ the drawing

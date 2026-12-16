@@ -85,8 +85,11 @@ pub fn range(vals: &[f32]) -> Option<(f32, f32)> {
     } else if hi == 0.0 && lo == 0.0 {
         Some((0.0, 1.0))
     } else {
-        let mid = 0.5 * (lo + hi);
-        Some((mid - 0.5 * least, mid + 0.5 * least))
+        // The midpoint of two large readings still fits, even if their sum
+        // does not. A tiny constant must also get two distinct scale ends.
+        let mid = lo + 0.5 * (hi - lo);
+        let half = (0.5 * least).max(f32::from_bits(1));
+        Some(((mid - half).max(f32::MIN), (mid + half).min(f32::MAX)))
     }
 }
 
@@ -241,7 +244,9 @@ const PAD_Y: f32 = 7.0 * SS;
 
 /// Where a figure `v` stands up a plot `h` image pixels high, on the scale `(lo, hi)`.
 fn y_at(h: usize, v: f32, (lo, hi): (f32, f32)) -> f32 {
-    h as f32 - PAD_Y - (v - lo) / (hi - lo) * (h as f32 - 2.0 * PAD_Y)
+    // Opposite extremes can be more than f32::MAX apart.
+    let fraction = (v as f64 - lo as f64) / (hi as f64 - lo as f64);
+    h as f32 - PAD_Y - fraction as f32 * (h as f32 - 2.0 * PAD_Y)
 }
 
 /// The paper of a plot `w` by `h` image pixels, with rounded corners, the
@@ -258,7 +263,7 @@ fn paper(w: usize, h: usize, years: usize, first_year: i32, months: bool, mark: 
             cv.px[y * w + x][3] = (0.5 - d).clamp(0.0, 1.0);
         }
     }
-    let last = years.max(2) - 1;
+    let last = years.saturating_sub(1);
     for j in 0..=4 {
         cv.rule(false, PAD_Y + j as f32 / 4.0 * (h as f32 - 2.0 * PAD_Y), SS * 0.5, GRID, if j == 0 || j == 4 { 1.0 } else { 0.6 });
     }
@@ -280,7 +285,7 @@ fn paper(w: usize, h: usize, years: usize, first_year: i32, months: bool, mark: 
 #[allow(clippy::too_many_arguments)]
 fn draw_line(cv: &mut Canvas, vals: &[f32], rg: (f32, f32), col: [f32; 3], half: f32, filled: bool, years: usize, mark: usize) -> Option<(f32, f32)> {
     let (w, h) = (cv.w, cv.h);
-    let mark = mark.min(years.max(2) - 1);
+    let mark = mark.min(years.saturating_sub(1));
     let x_of = |i: usize| x_at(w, years, i);
     let n = vals.len().min(years);
     let mut i = 0;
@@ -326,8 +331,9 @@ pub fn plot(c: &Chart) -> Plot {
     let h = (c.height * SS).round().max(8.0) as usize;
     let mut cv = paper(w, h, c.years, c.first_year, c.months, c.mark);
     let accent = [c.accent[0] as f32, c.accent[1] as f32, c.accent[2] as f32];
-    let range2 = c.second.and_then(range);
-    let range1 = range(c.line);
+    let visible_range = |vals: &[f32]| range(&vals[..vals.len().min(c.years)]);
+    let range2 = c.second.and_then(visible_range);
+    let range1 = visible_range(c.line);
     let mut dots = Vec::new();
     // the second line first, so the ink lies over it where they cross
     for (vals, rg, col, half, filled) in [(c.second, range2, accent, 0.7 * SS, true), (Some(c.line), range1, INK, 0.9 * SS, false)] {
@@ -580,6 +586,36 @@ mod tests {
         let none = [f32::NAN; 11];
         let empty = [(&none[..], cols[0])];
         assert_eq!(plot_lines(&Lines { lines: &empty, ..l }).range, None);
+    }
+
+    #[test]
+    fn extreme_finite_values_have_a_finite_position() {
+        for v in [f32::MIN, f32::MAX, f32::from_bits(1)] {
+            let (lo, hi) = range(&[v]).unwrap();
+            assert!(lo.is_finite() && hi.is_finite() && lo < hi && lo <= v && v <= hi);
+            assert!(y_at(120, v, (lo, hi)).is_finite());
+        }
+        let ends = (f32::MIN, f32::MAX);
+        assert_eq!(y_at(120, 0.0, ends), 60.0);
+        assert_eq!(y_at(120, f32::MAX, ends), PAD_Y);
+    }
+
+    #[test]
+    fn only_visible_years_set_the_scales_and_marker() {
+        let mut c = chart(&[1.0, 2.0, 900.0]);
+        c.second = Some(&[30.0, 40.0, -900.0]);
+        c.years = 2;
+        let p = plot(&c);
+        assert_eq!(p.range, Some((1.0, 2.0)));
+        assert_eq!(p.range2, Some((30.0, 40.0)));
+        c.years = 1;
+        let p = plot(&c);
+        // An out-of-range mark is pinned to the only year, on the left.
+        assert!(light(&p, PAD_X, p.h as f32 * 0.5) < 90.0);
+        assert!(light(&p, p.w as f32 - PAD_X, p.h as f32 * 0.5) > 180.0);
+        c.years = 0;
+        let p = plot(&c);
+        assert_eq!((p.range, p.range2), (None, None));
     }
 
     #[test]
