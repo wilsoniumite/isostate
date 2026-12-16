@@ -780,6 +780,11 @@ pub fn start_from(P: &Params, content: Content, mut st: State, mut rngs: Rngs) -
     crate::turn_times::start_run();
     // engel: the lean's date (the warm-up's months ran with none, and lean nowhere)
     st.engel.year_now = y0;
+    // The farm trial compares identical openings. The first month's
+    // households start with empty cupboards after the usual warm-up.
+    if P.engel.preview_meals {
+        st.engel.meals.pantry = vec![Default::default(); st.T_max];
+    }
     Sim { st, content: C, params: P.clone(), rngs, events: Vec::new(), rec, year: y0, end_year: y1, t: 0, check_money: true }
 }
 

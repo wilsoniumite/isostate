@@ -118,6 +118,9 @@ impl WantsParams {
 /// divide by nought in a town's first month.
 pub fn check(p: &Params) -> Result<(), String> {
     let w = &p.wants;
+    if p.engel.preview_meals && w.enabled && w.meals && w.meals_first {
+        return Err("engel.preview_meals already assigns each meal and cannot use wants.meals_first".into());
+    }
     if w.enabled && w.ends && !(w.brew_limit.is_finite() && w.brew_limit >= 0.0) {
         return Err("wants.brew_limit must be finite and at least nought".into());
     }

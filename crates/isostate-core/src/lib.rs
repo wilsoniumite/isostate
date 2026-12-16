@@ -50,6 +50,7 @@ pub mod edits;
 pub mod elegance;
 pub mod entry;
 pub mod engel;
+pub mod preview_meals;
 pub mod experimental;
 pub mod facts;
 pub mod faults;
