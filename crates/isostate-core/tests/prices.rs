@@ -274,6 +274,42 @@ fn merchants_with_long_stocks_take_less_and_the_works_hire_less() {
     assert!(hands_glut > 0.5 * hands_short && hands_glut < 0.8 * hands_short, "{hands_glut} against {hands_short}");
 }
 
+#[test]
+fn an_order_cap_can_make_a_tiny_newton_step_miss_the_clearing_wage() {
+    use isostate_core::econ::{bisect_log_wage, excess_demand_root};
+    use isostate_globe::m;
+
+    // Two land sectors with alpha 1/2. The larger one reaches its order
+    // at wage one. The slope there looks steep, but only the smaller
+    // sector asks for extra hands below that wage.
+    let demand = |x: f64| {
+        let v = m::powf(m::exp(x), -2.0);
+        let hands = 1.0 + 0.15 * (v.min(1.0) + 1e-8 * v - 1.0);
+        let slope = if v > 1.0 { -0.3e-8 * v } else { -0.3 * v - 0.3e-8 * v };
+        (hands, slope)
+    };
+    let supply = demand(0.0).0.next_up();
+    let too_much = |x| demand(x).0 > supply;
+    let (lo, hi) = (m::ln(0.5), m::ln(2.0));
+    let root = excess_demand_root(lo, hi, &too_much, |x| {
+        let (d, dd) = demand(x);
+        (d - supply, dd)
+    });
+    let plain = bisect_log_wage(lo, hi, &too_much, None);
+    assert!(plain < -1e-8);
+    assert_eq!(bisect_log_wage(lo, hi, &too_much, root).to_bits(), plain.to_bits());
+}
+
+#[test]
+fn the_wage_search_checks_predictions_on_both_sides_of_the_root() {
+    use isostate_core::econ::bisect_log_wage;
+    let demand = |x| x < 0.0;
+    let plain = bisect_log_wage(-1.0, 1.0, &demand, None);
+    for estimate in [-0.5, 0.5] {
+        assert_eq!(bisect_log_wage(-1.0, 1.0, &demand, Some(estimate)).to_bits(), plain.to_bits());
+    }
+}
+
 /// The wage root-finder (`econ::excess_demand_root`) takes Newton steps on excess
 /// demand and tells the bisection which way to go at midpoints far from the root.
 /// That is only right if excess demand falls as the wage rises. The merchants'
