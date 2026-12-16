@@ -233,6 +233,7 @@ impl Data {
 pub mod principles;
 pub mod materials;
 pub mod living;
+pub mod crops;
 pub mod machines;
 pub mod templates;
 pub mod cover;
