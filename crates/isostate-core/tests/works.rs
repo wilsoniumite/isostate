@@ -102,6 +102,32 @@ fn method(C: &Content, name: &str) -> usize {
 }
 
 #[test]
+fn a_fixed_recipe_keeps_its_iron_as_the_smithy_grows_and_learns() {
+    let world = |value| format!("[[method]]\nname = \"smithy\"\nfixed_inputs = {value}\n");
+    let base = default_content();
+    assert_eq!(base.m_fixed_inputs, vec![false; base.M]);
+    let C = tree::lay(&base, &world(true), 6).unwrap();
+    let m = method(&C, "smithy");
+    assert!(C.m_fixed_inputs[m]);
+    assert_eq!(C.m_fixed_inputs.iter().filter(|&&b| b).count(), 1);
+    assert_eq!(tree::lay(&C, "", 6).unwrap().m_fixed_inputs, C.m_fixed_inputs);
+    let old = tree::lay(&C, &world(false), 6).unwrap();
+    assert_eq!(old.m_fixed_inputs, vec![false; C.M]);
+    let capacity = [C.m_K0[m] / 4.0, C.m_K0[m] * 4.0];
+    let prod = [0.64, 3.0];
+    let inputs = |c| econ::firm_coefficients(c, &[m, m], &capacity, &prod);
+    let (a, h, l) = inputs(&C);
+    let (other, heat, labour) = inputs(&old);
+    assert!(C.m_in.row(m).iter().any(|&v| v > 0.0));
+    for i in 0..2 {
+        assert_eq!(a.row(i), C.m_in.row(m));
+        assert_ne!(other.row(i), a.row(i));
+    }
+    assert!(h[0] > h[1] && l[0] > l[1]);
+    assert_eq!((h, l), (heat, labour));
+}
+
+#[test]
 fn capital_orders_grow_by_permanent_id_up_to_the_founding_limit() {
     let mut P = port(7, 0, 1750);
     P.F_max = 65;

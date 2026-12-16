@@ -201,6 +201,9 @@ pub struct Content {
     /// Water power reserved at the usual capacity K0, gross kW of the
     /// cell's flow and fall. Zero unless a world requires the method's site.
     pub m_water_kw: Vec<f64>,
+    /// Where true, each unit takes the ingredients as written. Learning,
+    /// scale and management can still save heat, labour and machine time.
+    pub m_fixed_inputs: Vec<bool>,
     /// TASKS (docs/rules/tasks.md): the classes of task and the machines for
     /// them (`data/tasks.toml`), filled by `default_content`; empty in a
     /// content read from a file alone.
@@ -632,6 +635,8 @@ pub(crate) struct RawMethod {
     pub(crate) site: Option<toml::Value>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub(crate) require_site: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) fixed_inputs: bool,
 }
 
 /// Parse content from TOML text: its stage 0 (`tree::content_of`). An entry
@@ -840,6 +845,7 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
         m_ground: methods.iter().map(|d| d.ground.unwrap_or(0.0)).collect(),
         m_ground_history: methods.iter().map(|d| d.ground_history.unwrap_or(0.0)).collect(),
         m_water_kw: Vec::with_capacity(M),
+        m_fixed_inputs: Vec::with_capacity(M),
         tasks: Default::default(),
         abroad: crate::abroad::table().clone(),
         improvements: Vec::new(),
@@ -878,6 +884,7 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
             0.0
         };
         c.m_water_kw.push(kw);
+        c.m_fixed_inputs.push(d.fixed_inputs);
     }
     // machines (docs/rules/machines.md): the land's lines, and its ladder
     c.improvements = crate::machines::lines_of(&c, &raw.improvement)?;

@@ -1038,3 +1038,43 @@ the rails made by works with their own refining still refer to
 the old good. Before making this the usual world, try providing
 the tools and bars that founding a works actually takes and
 check each of those uses.
+
+## Does a larger works need less limestone?
+
+Try the [fixed ingredients](../designs/matter-compile.md#keeping-the-ingredients-fixed)
+at the Solvay works, with coke, firebrick, crushed limestone and
+calcium carbonate all sold separately. Run the eight islands of
+each start to 1900 with six families. Read the carbonate used by
+that method in the works accounts, since the glasshouses buy the
+same good.
+
+On area 7 in 1900, making a 16.3 kg load of soda takes 8.52 kg
+of calcium carbonate settled and 8.26 kg on landfall. The fixed
+bill asks for 15.39342 kg. In all 350 island years making at
+least one load under that rule the amount used per load comes
+within 0.000002 kg of the bill.
+
+The table gives medians across the eight islands in 1900.
+Count a works as making soda at one load a year. Take the
+carbonate per load over the islands making it. The price
+and household purchases cover the whole chemicals trade.
+
+| Start | Bill | Islands making Solvay soda | kg carbonate per load | Solvay share of chemicals | Hours for a load of chemicals | kg bought by households per head |
+|---|---|---:|---:|---:|---:|---:|
+| Settled | Usual | 6 | 10.57 | 22% | 2.37 | 279 |
+| Settled | Fixed | 6 | 15.39 | 13% | 2.87 | 257 |
+| Landfall | Usual | 8 | 8.31 | 89% | 0.72 | 829 |
+| Landfall | Fixed | 5 | 15.39 | 53% | 0.97 | 551 |
+
+On landfalls 33, 5 and 17 the fixed works have all made soda
+by 1900 and all three have stopped that year. On settled 33
+and 4 neither version makes any and the printed annual figures
+agree throughout. Chemicals cost more on twelve of the sixteen
+islands. The median change in price across the pairs is a rise
+of 12%.
+
+Fixing the ingredient keeps a large works from saving half
+the stone. It still leaves households buying bulk chemicals
+as soap. It also leaves discovery in the island's hands.
+Landfall 7 makes its first Solvay soda in 1852. The date of
+1870 on the row in matter is no bar to finding it earlier.

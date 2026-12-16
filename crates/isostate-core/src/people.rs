@@ -160,7 +160,9 @@ pub fn found_towns(st: &mut State, _C: &Content, P: &Params, rng: &mut Rng, year
         }
     }
     let near: Vec<f64> = ndimage::uniform_filter(&work, H, W, 7, Mode::Constant).iter().map(|v| v * 49.0).collect();
-    let land: Vec<bool> = (0..N).map(|c| st.world.land[c] && st.world.terrain[c] < 3).collect();
+    // The pit's hands still count towards a settlement. With mines.tenure
+    // the centre itself must stand clear of its pit head.
+    let land: Vec<bool> = (0..N).map(|c| st.world.land[c] && st.world.terrain[c] < 3 && !(P.mines.tenure && crate::mines::blocks_town(st, P, c))).collect();
     let mut far: Vec<bool> = st.dcatch.iter().map(|&d| d > P.found_distance).collect();
     for &i in &act {
         let (ty, tx) = ((st.town_node[i] / W) as f64, (st.town_node[i] % W) as f64);

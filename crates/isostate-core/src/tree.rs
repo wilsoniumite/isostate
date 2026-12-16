@@ -291,6 +291,7 @@ struct OverMethod {
     /// A site declaration is descriptive until a world requires it.
     site: Option<toml::Value>,
     require_site: Option<bool>,
+    fixed_inputs: Option<bool>,
     stage: Option<u32>,
 }
 
@@ -342,6 +343,7 @@ fn raw_of(C: &Content) -> RawContent {
                 .map(|&kw| toml::toml! { field = "power"
                                           kw = kw }.into()),
             require_site: m.is_some_and(|m| C.m_water_kw.get(m).is_some_and(|&kw| kw > 0.0)),
+            fixed_inputs: m.is_some_and(|m| C.m_fixed_inputs[m]),
         }
     };
     RawContent {
@@ -762,6 +764,7 @@ fn lay_raw(raw: &mut RawContent, over: &Overlay, (lo, hi): (u32, u32), bare: u32
             r.ground_history = o.ground_history.or(r.ground_history);
             r.site = o.site.clone().or(r.site.take());
             r.require_site = o.require_site.unwrap_or(r.require_site);
+            r.fixed_inputs = o.fixed_inputs.unwrap_or(r.fixed_inputs);
             if let Some(v) = &o.headline {
                 r.headline = v.clone();
             }

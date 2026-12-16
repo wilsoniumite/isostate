@@ -432,6 +432,140 @@ fn a_working_left_idle_is_abandoned_and_one_at_work_is_not() {
 }
 
 #[test]
+fn mine_tenure_is_opt_in_and_visible_to_the_rules() {
+    let off = default_params();
+    assert!(!off.mines.tenure);
+    assert!(serde_json::to_value(&off).unwrap()["mines"].get("tenure").is_none());
+    assert!(rulebook::rulebook(&off).iter().any(|e| e.name == "mines.tenure" && e.value == false));
+    let on = sweep::set_field(&off, "mines.tenure", &serde_json::json!(true)).unwrap();
+    assert!(on.mines.tenure);
+    let back: Params = serde_json::from_value(serde_json::to_value(&on).unwrap()).unwrap();
+    assert_eq!(back.mines, on.mines);
+    assert_eq!(sweep::set_field(&on, "mines.tenure", &serde_json::json!(false)).unwrap(), off);
+}
+
+#[test]
+fn mine_tenure_reads_the_workings_own_idle_count_once() {
+    let mut P = default_params();
+    let mut st = State {
+        N: 2, catch: vec![0, 0], mine_year: 1928, mine_months: 12,
+        mine_sectors: vec![1, 2], mine_opened: vec![0, 0, 1834, 0], mine_idle: vec![0; 4],
+        mine_rich: mat::Mat::zeros(2, 2), mine_acc: mat::Mat::zeros(6, 2), mine_hands: mat::Mat::zeros(2, 2),
+        ..State::default()
+    };
+    st.mine_rich[(1, 0)] = 0.8;
+    st.mine_hands[(1, 0)] = 15.0;
+    st.mine_acc[(1, 0)] = 0.63 * 12.0;
+    assert!(!mines::blocks_town(&st, &P, 0));
+    P.mines.tenure = true;
+    assert!(mines::blocks_town(&st, &P, 0));
+    assert!(!mines::blocks_town(&st, &P, 1));
+    st.mine_idle[2] = 9;
+    assert!(!mines::blocks_town(&st, &P, 0));
+    assert_eq!(st.mine_idle[2], 9);
+    st.mine_acc[(1, 0)] = 12.0;
+    assert!(mines::blocks_town(&st, &P, 0), "a full hand breaks the run of idle years");
+    st.mine_acc[(1, 0)] = 0.0;
+    st.mine_months = 0;
+    st.mine_hands[(1, 0)] = 0.0;
+    assert!(mines::blocks_town(&st, &P, 0), "nine idle years already on the books");
+    st.mine_months = 12;
+    st.mine_idle[2] = 0;
+    for (years, kept) in [(0, false), (1, false), (2, true)] {
+        P.mines.idle_years = years;
+        assert_eq!(mines::blocks_town(&st, &P, 0), kept);
+    }
+    st.mine_rich[(1, 0)] = 0.0;
+    assert!(!mines::blocks_town(&st, &P, 0));
+    st.mine_rich[(1, 0)] = 0.8;
+    st.catch[0] = -1;
+    assert!(!mines::blocks_town(&st, &P, 0));
+    st.catch[0] = 0;
+    P.mines.enabled = false;
+    assert!(!mines::blocks_town(&st, &P, 0));
+}
+
+/// Both ways of founding a town always build on its centre, even when
+/// its other ground avoids the pit. Put a working on the preferred site.
+#[test]
+fn mine_tenure_keeps_a_new_market_beside_the_pit() {
+    let mut P = params(3, 0, 1752);
+    params::test_island_land(&mut P);
+    P.found_activity = 0.0;
+    P.found_distance = 0.0;
+    let mut s = sim::start(&P, default_content());
+    for month in 0..12 {
+        sim::run_month(&mut s, month).unwrap();
+    }
+    s.st.cell_flow_year = s.st.cell_flow.clone();
+    let centre = |st: &State, p: &Params| {
+        if p.people.enabled {
+            peopling::candidates(st, &s.content, p)[0].cell
+        } else {
+            let mut a = st.clone();
+            let made = people::found_towns(&mut a, &s.content, p, &mut s.rngs.people.clone(), s.year, &mut Vec::new());
+            a.town_node[made[0]]
+        }
+    };
+    for people in [true, false] {
+        P.people.enabled = people;
+        P.mines.tenure = false;
+        let mut st = s.st.clone();
+        let c = centre(&st, &P);
+        st.mine_opened[c] = 1700;
+        st.mine_rich[(0, c)] = 1.0;
+        st.mine_idle[c] = 0;
+        st.mine_acc[(0, c)] = 0.0;
+        assert_eq!(centre(&st, &P), c);
+        P.mines.tenure = true;
+        assert!(mines::blocks_town(&st, &P, c));
+        assert_ne!(centre(&st, &P), c);
+    }
+}
+
+/// Give an actual working a lean year and let the town grow to every
+/// available square. Test the allocation and the review in their real order.
+#[test]
+fn mine_tenure_holds_the_lease_until_the_review_gives_it_up() {
+    let mut P = params(3, 0, 1752);
+    params::test_island_land(&mut P);
+    let mut s = sim::start(&P, default_content());
+    for month in 0..12 {
+        sim::run_month(&mut s, month).unwrap();
+    }
+    let (st, C) = (&mut s.st, &s.content);
+    let (N, R) = (st.N, st.mine_sectors.len());
+    let k = (0..R * N).find(|&k| {
+        let c = k % N;
+        st.mine_opened[k] != 0 && st.mine_opened[k] as i64 != st.mine_year && st.mine_rich[(k / N, c)] > 0.0
+            && !st.urban[c] && st.land_use[c] != st.uses.industry && !land::mine_use(C, st.land_use[c])
+            && (0..R).all(|r| r == k / N || st.mine_opened[r * N + c] == 0)
+    }).expect("a single pit head outside a town");
+    let (r, c) = (k / N, k % N);
+    let t = st.catch[c] as usize;
+    let opened = st.mine_opened[k];
+    let deposit = (0..N).find(|&d| st.mine_head[r * N + d] == c as i32).unwrap();
+    st.mine_acc[(r, c)] = 0.63 * st.mine_months as f64;
+    st.urban_pop[t] = 1e9;
+    st.pop[t] = 1e9;
+    for towns in [true, false] {
+        P.towns.enabled = towns;
+        for (tenure, idle, keeps) in [(false, 0, false), (true, 0, true), (true, 8, true), (true, 9, false)] {
+            let mut a = st.clone();
+            a.mine_idle[k] = idle;
+            P.mines.tenure = tenure;
+            land::update_land_use(&mut a, C, &P, s.year, &st.pbar, &st.wbar, false);
+            assert_eq!(a.urban[c], !keeps, "towns {towns}, tenure {tenure}, idle {idle}, cell {c}");
+            assert_eq!(a.mine_opened[k], if keeps { opened } else { 0 });
+            assert_eq!(a.mine_left[k], if keeps { 0 } else { s.year as i32 });
+            assert_eq!(a.mine_head[r * N + deposit] == c as i32, keeps);
+            assert_eq!(a.mine_idle[k], if keeps { idle + 1 } else { 0 });
+            assert_eq!(a.ex_cell.iter().zip(&a.ex_sector).any(|(&h, &sector)| h == c && sector == a.mine_sectors[r]), keeps);
+        }
+    }
+}
+
+#[test]
 fn works_beside_a_pit_head_do_not_end_it_and_a_town_goes_round() {
     // (held back on the island maker's island 3, the tests' frozen island, at stage 5c2 of the globe: the case is
     // two workings of fifty hands each in that island's third year. Planet 3 had them until the

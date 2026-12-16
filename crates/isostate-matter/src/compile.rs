@@ -194,6 +194,9 @@ pub struct Hand {
     /// Keep just these goods inside their buyers in a comparison of several trades.
     #[serde(default)]
     pub fold_good: Vec<String>,
+    /// Methods whose material inputs stay at the amounts in the physical bill.
+    #[serde(default)]
+    pub fixed_inputs: Vec<String>,
     /// In an opening comparison, start goods without a known producer
     /// at the core's ceiling. Keep the price from the card as their base.
     #[serde(default)]
@@ -445,6 +448,7 @@ pub struct GMethod {
     pub name: String,
     pub output: String,
     pub inputs: BTreeMap<String, f64>,
+    pub fixed_inputs: bool,
     pub heat: f64,
     pub labor: f64,
     pub capital: BTreeMap<String, f64>,
@@ -564,6 +568,9 @@ pub fn read_game(text: &str) -> Result<Game, String> {
         }
         if let Some(p) = pairs(t.get("inputs")) {
             x.inputs = p;
+        }
+        if let Some(b) = t.get("fixed_inputs").and_then(|x| x.as_bool()) {
+            x.fixed_inputs = b;
         }
         if let Some(p) = pairs(t.get("capital")) {
             x.capital = p;
@@ -891,6 +898,7 @@ pub fn build_map(mx: &Matter, game: &Game, hand: &Hand) -> Result<(Map, Vec<Stri
 #[derive(Clone, Debug, Default)]
 pub struct Card {
     pub method: String,
+    pub fixed_inputs: bool,
     pub output: String,
     pub row: String,
     pub finish: Option<String>,
@@ -1063,7 +1071,15 @@ pub fn method_card(mx: &Matter, game: &Game, hand: &Hand, map: &Map, cache: &std
     }
     // size and skill: a new works of the usual size (K0) at the skill it is found with (A0) uses this
     let a0 = gm.a0;
-    let mut inputs: BTreeMap<String, f64> = acc.inputs.iter().filter(|(_, v)| **v > 0.0).map(|(k, v)| (k.clone(), v * a0.powf(0.35) / 1.1)).collect();
+    let fixed_inputs = gm.fixed_inputs || hand.fixed_inputs.contains(&gm.name);
+    if fixed_inputs && (share < 1.0 || hm.heat_as.is_some() || !acc.dropped.is_empty()) {
+        return Err(format!("fixed_inputs: {} needs a complete bill without a value split or heat_as", gm.name));
+    }
+    let mut inputs: BTreeMap<String, f64> = acc.inputs.iter().filter(|(_, v)| **v > 0.0)
+        .map(|(k, v)| (k.clone(), if fixed_inputs { *v } else { v * a0.powf(0.35) / 1.1 })).collect();
+    if fixed_inputs && inputs.is_empty() {
+        return Err(format!("fixed_inputs: {} has no material inputs", gm.name));
+    }
     let mut heat = acc.heat * a0.sqrt() / 1.2;
     if let Some(fuel) = &hm.heat_as {
         let h = map.fuel.get(fuel).copied().ok_or_else(|| format!("[method.{}]: heat_as {fuel:?} is not a fuel", gm.name))?;
@@ -1102,7 +1118,7 @@ pub fn method_card(mx: &Matter, game: &Game, hand: &Hand, map: &Map, cache: &std
         capital = Some(ca.inputs.into_iter().filter(|(_, v)| *v > 0.0).collect());
         bill = format!("{} (life {} years, least {:.3e} of the row's good a year{})", b.key, b.life_years, b.least, if b.estimated { ", estimated" } else { "" });
     }
-    Ok(Card { method: gm.name.clone(), output: gm.output.clone(), row: rn.clone(), finish: hm.finish.clone(), year, per_unit, acc, share, others, labor, inputs, heat, capital, bill, bill_left, own, est_share })
+    Ok(Card { method: gm.name.clone(), fixed_inputs, output: gm.output.clone(), row: rn.clone(), finish: hm.finish.clone(), year, per_unit, acc, share, others, labor, inputs, heat, capital, bill, bill_left, own, est_share })
 }
 
 /// A land sector's card: matter's hours a unit, the rent a unit, alpha and A.
@@ -1251,7 +1267,8 @@ pub fn recursion(game: &Game, land: &BTreeMap<String, f64>, rule: Rule) -> (BTre
         let labor = if m.name == "care_homes" { m.labor } else { m.labor * (1.0 + 0.8 * r) / a0 };
         let mut c = labor * rule.wage;
         for (k, q) in &m.inputs {
-            c += q * (1.0 + 0.1 * r) / a0.powf(0.35) * p[k];
+            let amount = if m.fixed_inputs { *q } else { q * (1.0 + 0.1 * r) / a0.powf(0.35) };
+            c += amount * p[k];
         }
         if m.heat > 0.0 {
             c += m.heat * (1.0 + 0.2 * r) / a0.sqrt() * ph;
@@ -1481,6 +1498,13 @@ pub fn compile_with_opening(mx: &Matter, content: &str, tasks: &str, hand_text: 
             return Err(format!("fold_good: {good:?} must name one new trade, once"));
         }
     }
+    for (i, name) in hand.fixed_inputs.iter().enumerate() {
+        if !arm.methods || hand.fixed_inputs[..i].contains(name)
+            || !game.methods.iter().any(|m| &m.name == name) || !hand.method.get(name).is_some_and(|h| h.row.is_some())
+        {
+            return Err(format!("fixed_inputs: {name:?} must name one compiled method, once"));
+        }
+    }
     if hand.keep_folded || !hand.fold_good.is_empty() {
         map.of.retain(|_, (name, _)| {
             if hand.keep_folded { !trades.iter().any(|t| t.good == *name) } else { !hand.fold_good.contains(name) }
@@ -1524,6 +1548,7 @@ pub fn compile_with_opening(mx: &Matter, content: &str, tasks: &str, hand_text: 
         for c in &cards {
             let m = world.methods.iter_mut().find(|m| m.name == c.method).unwrap();
             m.inputs = c.inputs.clone();
+            m.fixed_inputs = c.fixed_inputs;
             m.heat = c.heat;
             m.labor = c.labor;
             if let Some(k) = &c.capital {
@@ -1649,6 +1674,9 @@ pub fn compile_with_opening(mx: &Matter, content: &str, tasks: &str, hand_text: 
     let _ = writeln!(ct, "# rows folded in for goods that are none of the world's, and its other outputs. \"hand\" marks a number kept by");
     let _ = writeln!(ct, "# hand from data/hand.toml; every key not written is today's, by name. No entry says `stage`: a world's entry");
     let _ = writeln!(ct, "# at stage 0 would be passed over.");
+    if arm.methods && cards.iter().any(|c| c.fixed_inputs) {
+        let _ = writeln!(ct, "# Exception for fixed_inputs. Materials use the bill directly, whatever the size, skill or management.");
+    }
     if arm.prices == Prices::Compiled {
         let _ = writeln!(ct, "# Base prices use established works at A0 without the size premium. The physical cards still use K0.");
     }
@@ -1749,6 +1777,9 @@ pub fn compile_with_opening(mx: &Matter, content: &str, tasks: &str, hand_text: 
                 let _ = writeln!(ct, "# A0 {}, Q0, b, discover, target and found_after today's (hand)", fmt(gm.a0));
             }
             let _ = writeln!(ct, "[[method]]\nname = \"{}\"\ninputs = {}\nheat = {}\nlabor = {}", c.method, table(&c.inputs), fmt(c.heat), fmt(c.labor));
+            if c.fixed_inputs {
+                let _ = writeln!(ct, "fixed_inputs = true");
+            }
             if let Some(t) = trade {
                 if !c.acc.dropped.is_empty() || c.capital.as_ref().is_none_or(|k| k.is_empty()) || c.inputs.contains_key(&c.output) {
                     return Err(format!("trade {} needs a complete bill without its own output", t.good));

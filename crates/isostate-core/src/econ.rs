@@ -204,7 +204,11 @@ pub fn unit_factors(C: &Content, care: Option<usize>, m: usize, K: f64, prod: f6
     let K0 = C.m_K0[m];
     let r = (K0 / K.max(1e-9)).sqrt().min(10.0);
     // (a works' productivity moves once a year: its power is kept by value)
-    let f = (1.0 + 0.1 * r) / PROD_POWER.with_borrow_mut(|kept| kept.by_value(prod, 0.35, || m::powf(prod, 0.35)));
+    let f = if C.m_fixed_inputs[m] {
+        1.0
+    } else {
+        (1.0 + 0.1 * r) / PROD_POWER.with_borrow_mut(|kept| kept.by_value(prod, 0.35, || m::powf(prod, 0.35)))
+    };
     // numpy turns `prod ** 0.5` into sqrt
     let h = C.m_heat[m] * (1.0 + 0.2 * r) / prod.sqrt();
     let l = if care == Some(m) { C.m_labor[m] } else { C.m_labor[m] * (1.0 + 0.8 * r) / prod };
