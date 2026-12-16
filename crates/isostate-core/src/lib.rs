@@ -57,6 +57,7 @@ pub mod families;
 pub mod far;
 pub mod finder;
 pub mod firms;
+pub mod fuel;
 pub mod frontier;
 pub mod gauges;
 pub mod globeland;

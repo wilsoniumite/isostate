@@ -188,6 +188,8 @@ pub struct Chosen {
     pub wear: f64,
     /// Air-dry tonnes of timber per hectare of fully stocked woodland.
     pub standing_timber_t_ha: Option<f64>,
+    /// Places for all works ever founded in this world, including those since closed.
+    pub works_capacity: Option<usize>,
     pub fold_depth: usize,
     #[serde(default)]
     pub decay_classes: Vec<String>,
@@ -1794,6 +1796,13 @@ pub fn compile_with_opening(mx: &Matter, content: &str, tasks: &str, hand_text: 
     let _ = writeln!(pt, "#");
     let _ = writeln!(pt, "#   isostate-core sweep --seeds gate --rules game --families 6 --start settled,landfall --end-year 2050 \\");
     let _ = writeln!(pt, "#       --params data/worlds/matter/params.toml --out runs/worlds/matter");
+    if let Some(cap) = ch.works_capacity {
+        if cap == 0 {
+            return Err("[chosen]: works_capacity must be positive".into());
+        }
+        let _ = writeln!(pt, "\n# A closed works keeps its number. Check works_slots_used at the end of the run.");
+        let _ = writeln!(pt, "F_max = {cap}");
+    }
     if let Some(stock) = ch.standing_timber_t_ha.filter(|_| arm.land) {
         // The core draws timber against this many units times the share of the cell and its cover
         // (econ.rs). Each cell is two kilometres square (docs/rules/land.md).

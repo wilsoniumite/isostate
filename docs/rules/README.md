@@ -1235,7 +1235,8 @@ away.
   highest wage the month allows leaves more hands wanted than the town has
   to spare, the wage stays there and every employer in the town is cut by
   the same share to the hands there are, and carries forward what it got.
-  [hands.md](hands.md), `hands.ration`.
+  [hands.md](hands.md), `hands.ration`. Separately, `hands.feasible_bids`
+  (off) limits each field's bid to work its town could supply.
 - **money**: the month's new money is reckoned on all the money there is
   when the month begins, at 0.0175 a year, so that it grows 1.764 per cent a
   year on every island, the rate today's islands had, where the port's count
@@ -1525,3 +1526,6 @@ hurdle, and the first year's shore inherits the berths its trade pays for. [port
   routes. What a route between two towns sent is remembered and grown while the gap more than pays the
   carriage, so a lasting flow needs no lasting gap; and what the month's gaps wanted of a town past the cap on
   its stock is asked of its market, as orders on its makers. [trade.md](trade.md), `trade.routes`.
+- **Fuel at the works** (off in the game). A works burns the mix of fuels
+  the town can deliver to it. Any other input in short supply leaves some
+  of each fuel in the shop. [fuel.md](fuel.md), `fuel.ration`.

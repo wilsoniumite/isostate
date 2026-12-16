@@ -12,17 +12,18 @@ This replaces my overnight checkpoint. At takeover, `main` and both published br
 
 **Household ware landed at `4ea49992` on both published branches.** The [comparison](../worlds/matter.md#pottery-and-glass-16-december-2026) covers the finished ware and the roof tiles. All 187 matter tests passed, including the extended solver check which needed a fresh basis in 1950. The gate passed all nine test programs. All 1,279 and 1,278 comparisons held, growth passed and the separate colony comparison met 14 of 24. I checked the picture. The gate is clear at this checkpoint.
 
-**Under way.** `codex/opening-stocks` at `a8c3165e` includes the price and sales work. The core measurement passed all four checks and reproduced the table byte for byte from the finished world. All 192 matter tests passed with ignored tests included. The comparison is between `household-ware/lining`, `works-prices/scale` and `opening-stocks/sales`. The two price controls are `usual` and `quoted`. Compare each of the three main runs again with room for 200,000 works before attributing the late results to the prices. These extra runs have names ending in `-room`. Check for a later landing before repeating anything.
+**Goods and records landed at `39976286` on both published branches.** The goods card shows the makers and buyers. I checked the goods and shortcut hints at three sizes and the twelve pictures from the gate. All nine core test programs passed. Both comparisons held, growth passed and the separate colony comparison met 14 of 24. A 301-year record on 300 goods stayed identical to the byte when written a works and a year at a time. Peak private memory fell by 4,297 MiB. Orders for machines now take space as firms open. Their numbers stay permanent.
+
+**Under way.** The gate is free. Check for a newer landing before repeating anything.
 
 | Local branch | State and next step |
 |---|---|
-| `night/g-needs-wants` | Study at `289e0b3a`. Read the ledger and the report before changing shelter demand. |
+| `codex/opening-stocks` | At `b9390e05`, includes prices, opening sales, room for 500,000 firms in the compiled world and the first comparison of ways of growing wheat. All 199 matter tests passed including ignored tests. The sales example passed all four checks and reproduced the table. Read the comparison under opening-stocks, especially `large`, against `sales-room`. The two price controls under works-prices are `usual` and `quoted`. Complete the comparison with the extra runs for landfall 4 and 39 before interpreting the late years. |
+| `codex/fuel-fill` | At `f687946a`, the trial with fuel actually supplied. Check both versions against the off runs under fuel-fill. The second version also keeps unsupplied electricity out of the furnace account. The test which failed on a negative purchase in 1904 now passes through 1940. |
+| `codex/needs-wants` | Resumed from `289e0b3a`. The trial with room and finite food orders on landfall 39 failed the money check in April 1964. Isolate that first. |
+| `codex/goods-making` | Following the card. The new key groups products. Checking the labels in busy towns on a narrow screen. |
+| `codex/rust-pin` | Resumed from `26493dc4`. Both golden runs pass with the new compiler on Windows. The layout of a build folder changes. Check the gate's seed and expiry of old outputs before landing it. |
 | `night/g-land-rangefoot` | At `c67b9bf9`. Leave model 4 off. It lost plains on 12 of 14 planets. |
-| `night/g-toolchain-1100` | Work in progress at `26493dc4`. Measure 300 goods on the landed speed changes before changing the compiler and the planet key. |
-| `codex/goods-card` | Resumed the draft at `214e6262` on `night/g-goods-ui-2-card`. The live and recorded books agree. Check the revised Steel picture, trade tooltips and value bar, then land it with the player notes. |
-| `codex/matter-scale` | Saving a large record one year at a time. Compare the output bytes and the peak memory before landing. |
-| `codex/works-capacity` | Grow only the capital orders table as works open. Keep the existing limit and permanent numbers. Check a large world against the earlier run and verify save and replay. |
-| `night/g-goods-ui-3-making` | At the list, `50d2d23d`. Wait for the card. |
 
 ## 2. Where we are going
 
@@ -45,6 +46,8 @@ The workshop hours exposed two errors in series. Replacing construction hours al
 I expected delivery to matter more. In the 1840s the price change alone left less than 1% of demand for timber met. Giving each square its stock alone restored 96%. On both starts all sixteen runs now open railways. The old 595 lines ten years unfinished fall to seven. This leaves an earlier decline of the settled population and an enormous amount of stone going into shelter. Check the wage in goods before touching births or the ages.
 
 The hardest case for food is landfall area 39. In the timber run it has 46 years with a town hungry after 1900. In about three quarters of its hungry person-months the grain requested by households would have been enough if supplied. In the other quarter the order itself falls short. The same area has 13 such years after changing paper alone. With paper and masonry together it has one, while area 4 goes from none to 24. A change to a small trade can send an island down a different course. In the household ware run area 39 has 68 hungry years on landfall. It is also one of three runs to exhaust the works table. Look at the runs one by one.
+
+The limit on the number of firms affects even the direction of some conclusions. With new prices and opening stocks, raising the limit from 60,000 to 200,000 took landfall from 176 years with a town hungry after 1900 to 13 across eight areas. Two of those runs still filled the table. The other six have no such years. For area 5 alone the change gives the colony a railway and raises its 2050 population from a hundred thousand to over three million.
 
 ## 5. What the next session may get wrong
 

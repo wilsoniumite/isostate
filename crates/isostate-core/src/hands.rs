@@ -37,6 +37,10 @@ pub struct HandsParams {
     /// at the month's highest wage shares out the hands there are. Off (the
     /// port): everyone asked for is hired.
     pub ration: bool,
+    /// Limit a whole cell's annual bid to work its town could supply.
+    /// Separate from rationing the hands actually hired each month.
+    #[serde(skip_serializing_if = "crate::params::is_default")]
+    pub feasible_bids: bool,
     /// The most a short town's wage may rise in a month, as a multiple of last
     /// month's (docs/rules/landfall.md, "The trap"). 2, the month's own bound,
     /// leaves the rule as it was: a town short several months running then
@@ -62,7 +66,7 @@ fn at_bound(v: &f64) -> bool {
 impl Default for HandsParams {
     /// Off: what the port runs with.
     fn default() -> HandsParams {
-        HandsParams { ration: false, short_rise: 2.0 }
+        HandsParams { ration: false, feasible_bids: false, short_rise: 2.0 }
     }
 }
 

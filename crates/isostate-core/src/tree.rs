@@ -145,6 +145,7 @@ struct Overlay {
     tech: Vec<OverMethod>,
     /// The land's machines and improvements (`machines::Improvement`): read
     /// with stage 0 (they say no stage), and kept by every stage laid over it.
+    /// A world can replace a whole line by name after the last stage.
     improvement: Vec<crate::machines::RawImprovement>,
     /// The land machines' quality (`[land_machines]`): read with stage 0.
     land_machines: crate::machines::RawLandMachines,
@@ -484,6 +485,7 @@ pub fn lay_all(base: &Content, over: &str, stage: u32, (cures, causes, rungs): (
     let mut skip: BTreeSet<String> = leave.iter().cloned().collect();
     with_their_makers(&mut skip, &over);
     lay_raw(&mut raw, &over, (1, stage), 1, "tree", (cures, causes, rungs), &skip, &skip)?;
+    let mut improvements = Vec::new();
     if let Some(text) = world {
         let world: Overlay = toml::from_str(text).map_err(|e| format!("world: {e}"))?;
         // the world's own entries are all laid, a name left out of the tree
@@ -493,6 +495,7 @@ pub fn lay_all(base: &Content, over: &str, stage: u32, (cures, causes, rungs): (
         let gone: BTreeSet<String> =
             skip.iter().cloned().chain(over.meta.goods.iter().filter(|g| !raw.meta.goods.iter().any(|r| r.name == g.name)).map(|g| g.name.clone())).collect();
         lay_raw(&mut raw, &world, (1, stage), 1, "world", (cures, causes, rungs), &BTreeSet::new(), &gone)?;
+        improvements = world.improvement;
     }
     // an idea whose parent the content lacks (left out, or of a later stage) is
     // left out too, as a machine whose idea it lacks is; and so on down
@@ -511,6 +514,7 @@ pub fn lay_all(base: &Content, over: &str, stage: u32, (cures, causes, rungs): (
         }
     }
     let mut C = content_from_raw(&raw).map_err(|e| format!("tree: {e}"))?;
+    crate::machines::world_lines(&mut C, improvements)?;
     C.stage = stage;
     C.causes = causes;
     C.rungs = rungs;

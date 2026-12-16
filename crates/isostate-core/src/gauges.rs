@@ -763,14 +763,18 @@ pub fn facts(r: &RunResult) -> Vec<(String, Kind, f64)> {
     out
 }
 
-/// The gauges' part of the run file's header: every year's. None unless the
-/// run kept them.
-pub fn header(st: &State) -> Option<serde_json::Value> {
+/// The part common to all years. The record writer appends the years one at a time.
+pub(crate) fn header_fields(st: &State) -> Option<serde_json::Value> {
     if !st.gauges.on || st.gauges.years.is_empty() {
         return None;
     }
-    Some(serde_json::json!({
-        "presence": st.gauges.presence,
-        "years": serde_json::to_value(&st.gauges.years).expect("the gauges serialise"),
-    }))
+    Some(serde_json::json!({"presence": st.gauges.presence}))
+}
+
+/// The gauges' part of the run file's header: every year's. None unless the
+/// run kept them.
+pub fn header(st: &State) -> Option<serde_json::Value> {
+    let mut fields = header_fields(st)?;
+    fields["years"] = serde_json::to_value(&st.gauges.years).expect("the gauges serialise");
+    Some(fields)
 }

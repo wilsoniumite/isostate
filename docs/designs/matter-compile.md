@@ -541,6 +541,14 @@ The [world page](../worlds/matter.md#the-files) gives the commands.
 The table can be measured again from the finished world. The probe
 clears the inherited stocks before it does anything with them.
 
+The hand file also sets `works_capacity` for the diagnostic world.
+The game's limit is 60,000 firms ever founded. Two areas still filled
+the table at 200,000, so the compiler writes `F_max = 500000` for this
+world. This limits the issue of new firm numbers. It has no bearing
+on the size of a works, the cost of its plant or the room for it at a
+site. Check `works_slots_used` and any `works_table_full` warning before
+using a result from the later years.
+
 ## What stays by hand
 
 The route keeps "needs, services and the classes of task" as hand data, "in named files that the gauge counts"
@@ -862,6 +870,70 @@ is not needed for the world of January, since `tree.world` re-keys every entry o
   railways at 0.06 (`params.rs`:833 and :869), so every comparison of the two gives both.
 - The card's numbers are not what a works uses: size and skill multiply them by 0.45 to 1.8, materials
   included, so the mass matter keeps holds at one size and skill only.
+
+## Two ways of harvesting the same wheat, 16 December 2026
+
+`cargo run -p isostate-matter --example crops` reads all 33 wheat
+rows. Add `-- --out field.toml` to write the first pair for a buyer
+to compare. The example uses calendar years to ask what a historical
+farmer could know. The file gives the requirements of each method and
+leaves the date of discovery to the island.
+
+Both ways give 1,500 kg per hectare. Keep 120 kg for seed and there
+are 1,380 to eat. At this yield the soil needs the same nutrients
+either way. The reaper cuts field work from 165 hours to 59 but needs
+400 MJ of draught against the sickle's 300. Someone feeds those horses.
+
+| Per unit of the mixed staple | Sickle | Horse reaper |
+|---|---:|---:|
+| Kilograms of wheat and foods it stands for | 11.632 | 11.632 |
+| Hours on the wheat and its horses | 1.9571 | 1.2524 |
+| Hours on the whole basket | 8.2597 | 7.5550 |
+| Hectare-years for the whole basket | 0.037202 | 0.038341 |
+
+This holds the rest of the diet and its own draught unchanged.
+At the reference rent of 150 hours per hectare-year the extra pasture
+costs 0.171 hours. Of the 0.705 hours saved, 0.534 remain to pay for
+equipment. A farmer facing different wages, rent or machinery prices
+may choose differently. The plant hours on the rows are estimates.
+A buyer who pays to keep a machine in service owes that bill once.
+
+The comparison leaves the compiled world as it was. For a live choice
+there is one field, one bid for it and one harvest. A reaper doing the
+cutting must take the place of the improvement for that job. A purchase
+order alone does no cutting.
+
+### Sharing the machinery
+
+`cargo run -p isostate-matter --example crops -- --service-out service.toml`
+writes a second table. The 59 hours of field labour per hectare assume
+both cutting and threshing by horse machinery. Read the mass of one
+whole reaper and one whole thresher from the two invention rows. Let
+the same pair work 100 acres of wheat a year, hired by several farms.
+This is assumed annual work. The two machines can wear out at quite
+different rates.
+
+The [reaper account](https://www.gutenberg.org/cache/epub/19547/pg19547-images.html)
+still had a sound machine after about 700 acres. Allow that much
+service and charge the reported repairs per hundred acres against
+the [smaller machine's price](https://ldsgenealogy.com/MD/books/The-Baltimore-directory-for-containing-the-names-of-the-inhabitants-their-places-of-business-and-dwelling-houses-the-City-register-1845-part-41.htm).
+For the horse thresher take [Sullivan's 1846 budget](https://electricscotland.com/agriculture/aberdeenshire04.pdf#page=8)
+for loss of value, oil and repairs. His crop was oats. Applying his
+annual charges to wheat is the weakest part of the estimate.
+
+| Bill per hectare of wheat | Units of machinery |
+|---|---:|
+| Replacement | 0.13562 |
+| Oil and repairs, at the same value | 0.03027 |
+| Total | 0.16589 |
+
+At 0.4135 a unit this costs 5.71 hours of wages per wheat hectare.
+It leaves about 57.6 hours of the saving after allowing for the
+horses' care and feed. At 4.59 a unit that advantage is gone.
+The calculation excludes interest and any further plant for the
+horses. The file gives both maker keys so a world with the two
+separate machines can require both. The combined bill is for a
+trial with the general machinery trade.
 
 ## Where things are
 

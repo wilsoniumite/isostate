@@ -666,7 +666,9 @@ pub struct Month<'a> {
     pub at_price: &'a [f64],
     /// The hired managers' share of each works' profit (None without families).
     pub cut: Option<&'a [f64]>,
-    pub a: &'a Mat,
+    /// Material quantities for this month's output, before furnace fuel.
+    /// Under fuel.ration this includes only the drive inputs bought.
+    pub materials: &'a Mat,
     pub pin: &'a Mat,
     // buyers
     pub fam_by_town: &'a [f64],
@@ -1066,7 +1068,7 @@ pub fn note_month(st: &mut State, C: &Content, P: &Params, m: &Month) {
         for &g in &b.mgoods[me] {
             let used = use_f[(i, g)];
             if used > 0.0 {
-                let mat = m.q[i] * m.a[(i, g)];
+                let mat = m.materials[(i, g)];
                 let at_town = m.pin[(i, g)].min(p[(t, g)]);
                 mat_cost += mat * at_town;
                 all_cost += used * at_town;

@@ -1255,6 +1255,9 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     // ---------------- execute: firms produce what their scarcest input allows
     let mut q = vec![0.0; NFI];
     let mut use_f = Mat::zeros(NFI, G);
+    // The recipe is last read here. Reuse each row for the quantities
+    // bought before adding heat, so the books need no second copy.
+    let mut materials = a;
     let mut labor_f = vec![0.0; NFI];
     let own_run = P.tasks.own_run;
     for i in 0..NFI {
@@ -1272,7 +1275,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
             None => {
                 let mut taken = 0;
                 for &g in &goods_of[i] {
-                    if a[(i, g)] > 0.0 {
+                    if materials[(i, g)] > 0.0 {
                         fill_in = fill_in.min(fill[(t, g)]);
                         taken += 1;
                     }
@@ -1284,7 +1287,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
             Some(r) => {
                 let mut taken = 0;
                 for &g in &goods_of[i] {
-                    if a[(i, g)] - r.of(g) > 0.0 {
+                    if materials[(i, g)] - r.of(g) > 0.0 {
                         fill_in = fill_in.min(fill[(t, g)]);
                         taken += 1;
                     }
@@ -1299,10 +1302,17 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
             }
         }
         let fill_heat = if h[i] > 0.0 { pairwise_sum_by(NF, |k| hshare[(i, k)] * fill[(t, fuels[k])]) } else { 1.0 };
+        // The output limit already counts only heat the works can get. Make
+        // both its purchases and the heat series use that same mix.
+        if P.fuel.ration && h[i] > 0.0 {
+            crate::fuel::delivered(hshare.row_mut(i), &fuels, fill.row(t), fill_heat);
+        }
         let phi = fill_in.min(fill_heat) * run.map_or(1.0, |r| r.output(fr));
         q[i] = q_des[i] * phi;
         for &g in &goods_of[i] {
-            use_f[(i, g)] = q[i] * a[(i, g)];
+            let amount = q[i] * materials[(i, g)];
+            use_f[(i, g)] = amount;
+            materials[(i, g)] = amount;
         }
         // the run goods are charged for what the machines used
         if let Some(r) = run {
@@ -1311,6 +1321,12 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
                 // fill; the rest its machines take from what it makes
                 let f = if own_run && C.method_makes(fm[i], g) { fill[(t, g)].min(fr) } else { fr };
                 use_f[(i, g)] -= q[i] * v * (1.0 - f);
+                // A drive can get less current than the recipe allowed.
+                // Count only what it bought as input, or the difference
+                // appears in the books as a negative purchase of fuel.
+                if P.fuel.ration {
+                    materials[(i, g)] = use_f[(i, g)];
+                }
             }
         }
         if !running.is_empty() {
@@ -1785,7 +1801,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
             },
             fi: &fi, ft: &ft, fm: &fm, fc: &fc, out: &out, K: &K, q: &q, labor_f: &labor_f, wages_f: &wages_f,
             rent_f: &rent_f, pay_in: &pay_in, cart_in: &cart_in, cart_out: &cart_out, rev: &rev, at_price: &at_price, cut: hired.as_deref(),
-            a: &a, pin: &pin,
+            materials: &materials, pin: &pin,
             fam_by_town: &fam_by_town, lord_budget: &lord_budget,
             hh_spend: &hh_spend, lord_spend: &lord_spend, urban_pay: rent_booked.as_deref().unwrap_or(&urban_pay),
             q_hh: &q_hh, q_l: &q_l, share: &share, lord_pop: &lord_pop,

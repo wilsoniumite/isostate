@@ -6,6 +6,7 @@
 //! compress well.
 
 use isostate_globe::m;
+use serde::{Serialize, Serializer, ser::SerializeMap};
 use serde_json::{Value, json};
 
 use crate::content::Content;
@@ -735,6 +736,50 @@ pub fn events_value(events: &[Event]) -> Value {
     v
 }
 
+/// One JSON value at a time, cleaned just as it was when we built the entire
+/// array first. At 300 goods the gauges alone have 27 million input shares.
+struct Rows<I>(I);
+
+impl<I: Iterator<Item = Value> + Clone> Serialize for Rows<I> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_seq(self.0.clone().map(|mut row| {
+            clean(&mut row);
+            row
+        }))
+    }
+}
+
+/// Keep the header's field order, filling in the two large arrays as we go.
+/// The returned bytes still need the length and padding of the container.
+fn header_bytes(mut header: Value, firms: impl Iterator<Item = Value> + Clone, years: &[crate::gauges::GaugeYear]) -> Vec<u8> {
+    #[derive(Serialize)]
+    struct Gauges<'a, Y> {
+        #[serde(flatten)]
+        fields: &'a Value,
+        years: Y,
+    }
+
+    clean(&mut header);
+    let fields = header.as_object().expect("record header");
+    let mut bytes = Vec::new();
+    let mut serializer = serde_json::Serializer::new(&mut bytes);
+    let mut map = serializer.serialize_map(Some(fields.len())).unwrap();
+    let firms = Rows(firms);
+    for (name, value) in fields {
+        match name.as_str() {
+            "firms" => map.serialize_entry(name, &firms),
+            "gauges" => {
+                let years = Rows(years.iter().map(|y| serde_json::to_value(y).expect("the gauges serialise")));
+                map.serialize_entry(name, &Gauges { fields: value, years })
+            }
+            _ => map.serialize_entry(name, value),
+        }
+        .unwrap();
+    }
+    map.end().unwrap();
+    ensure_ascii(std::str::from_utf8(&bytes).unwrap()).into_bytes()
+}
+
 /// One typed array of the container.
 struct Array {
     name: String,
@@ -943,6 +988,7 @@ pub fn pack(st: &State, C: &Content, P: &Params, events: &[Event], rec: &Record,
             acc += lens[f];
         }
     }
+    drop(fk);
     arrays.push(i32_array("firm_first", vec![F], &first));
     arrays.push(i32_array("firm_len", vec![F], &lens));
     arrays.push(i32_array("firm_off", vec![F], &offs));
@@ -951,6 +997,7 @@ pub fn pack(st: &State, C: &Content, P: &Params, events: &[Event], rec: &Record,
     let n_months = st.series.data.first().map_or(0, |d| d.len());
     let ser: Vec<f32> = st.series.data.iter().flat_map(|d| d.iter().map(|&v| v as f32)).collect();
     arrays.push(f32_array("series", vec![names.len(), n_months], &ser));
+    drop(ser);
     // harvest: only a run with the mechanism on has these two
     if !rec.town_harvest.is_empty() {
         arrays.push(f32_array("town_harvest", vec![n_years, T], &rec.town_harvest));
@@ -997,15 +1044,13 @@ pub fn pack(st: &State, C: &Content, P: &Params, events: &[Event], rec: &Record,
     let towns: Vec<Value> = (0..st.town_name.len())
         .map(|i| json!({"name": st.town_name[i], "node": st.town_node[i], "founded": st.town_founded[i]}))
         .collect();
-    let firms: Vec<Value> = (0..F)
-        .map(|f| {
-            json!({
-                "name": st.f_name[f], "method": st.f_method[f], "cell": st.f_cell[f], "town": st.f_town[f],
-                "born": st.f_born[f], "died": if st.f_alive[f] { -1 } else { st.f_died[f] },
-                "parent": st.f_parent[f], "reason": st.f_reason[f],
-            })
+    let firms = (0..F).map(|f| {
+        json!({
+            "name": st.f_name[f], "method": st.f_method[f], "cell": st.f_cell[f], "town": st.f_town[f],
+            "born": st.f_born[f], "died": if st.f_alive[f] { -1 } else { st.f_died[f] },
+            "parent": st.f_parent[f], "reason": st.f_reason[f],
         })
-        .collect();
+    });
     let goods: Vec<Value> = (0..C.G)
         .map(|g| {
             let mut v = json!({"name": C.good_name[g], "label": C.good_label[g], "color": C.good_color[g], "weight": C.weight[g], "price": C.base_price[g]});
@@ -1079,7 +1124,7 @@ pub fn pack(st: &State, C: &Content, P: &Params, events: &[Event], rec: &Record,
         "uses": st.uses.names,
         "disp": DISP,
         "towns": towns,
-        "firms": firms,
+        "firms": [], // header_bytes writes the firms here
         "events": serde_json::to_value(events).unwrap(),
         "rail_opened": serde_json::to_value(&st.rail_opened).unwrap(),
         "projects": serde_json::to_value(&rec.projects).unwrap(),
@@ -1146,7 +1191,7 @@ pub fn pack(st: &State, C: &Content, P: &Params, events: &[Event], rec: &Record,
         header["accounts"] = books;
     }
     // gauges: every year's, read off the books
-    if let Some(gauges) = crate::gauges::header(st) {
+    if let Some(gauges) = crate::gauges::header_fields(st) {
         header["gauges"] = gauges;
     }
     // squares: how the log in sq_log is laid out, written only where there is one
@@ -1170,8 +1215,7 @@ pub fn pack(st: &State, C: &Content, P: &Params, events: &[Event], rec: &Record,
             "lines": ["year", "new_cells", "paid", "links"],
         });
     }
-    clean(&mut header);
-    let hjson = ensure_ascii(&serde_json::to_string(&header).unwrap()).into_bytes();
+    let hjson = header_bytes(header, firms, &st.gauges.years);
     let pad = (8 - (4 + hjson.len()) % 8) % 8;
     let mut blob = Vec::with_capacity(4 + hjson.len() + pad + offset);
     blob.extend_from_slice(&((hjson.len() + pad) as u32).to_le_bytes());
@@ -1182,4 +1226,48 @@ pub fn pack(st: &State, C: &Content, P: &Params, events: &[Event], rec: &Record,
         blob.extend(std::iter::repeat_n(0u8, (8 - a.bytes.len() % 8) % 8));
     }
     blob
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn streamed_rows_keep_the_headers_bytes() {
+        use crate::gauges::{GaugeYear, GoodCost};
+
+        let years = [
+            GaugeYear {
+                year: 1750,
+                work_gross: 0.12345678,
+                goods: vec![GoodCost {
+                    name: "Kärl 🏺".into(),
+                    inputs: vec![f64::NAN, f64::INFINITY, -0.0, -0.000006],
+                    ..GoodCost::default()
+                }],
+                ..GaugeYear::default()
+            },
+            GaugeYear { year: 1751, work_gross: -0.0000001, ..GaugeYear::default() },
+        ];
+        let firms = [json!({"name": "Ås \"Mill\"\n", "cell": 1}), json!({"name": "二", "cell": 2})];
+        for rich in [true, false] {
+            for gauges in [true, false] {
+                let rows = firms.iter().take(if rich { 2 } else { 0 }).cloned();
+                let mut fields = json!({"meta": {"lite": !rich}, "firms": [], "events": [0.123456]});
+                if gauges {
+                    fields["gauges"] = json!({"presence": [["shop", 0.123456]]});
+                }
+                fields["tail"] = json!("ø");
+                // The previous writer constructed the whole tree and cleaned it in one pass.
+                let mut old = fields.clone();
+                old["firms"] = Value::Array(rows.clone().collect());
+                if gauges {
+                    old["gauges"]["years"] = serde_json::to_value(&years).unwrap();
+                }
+                clean(&mut old);
+                let expected = ensure_ascii(&serde_json::to_string(&old).unwrap());
+                assert_eq!(header_bytes(fields, rows, &years), expected.as_bytes());
+            }
+        }
+    }
 }
