@@ -1450,10 +1450,12 @@ away.
   banking engines, its rise and fall gap by gap, a tunnel beyond its year's deepest shaft pays interest
   on its years of building and a tunnel's two ends are priced; the points are levelled by the same sum.
   [rail-course.md](rail-course.md), "Working a grade", `ways.rail_bank_price`.
-- **round the water** (read by no rule; off): the standing water a railway refuses no longer frees its
-  course's levels from the grade's climb to the far point, so it does not coil to lose height in a box
-  with a lake, and its search no longer reads every level of the box there (railway planning's
-  single-year spikes). [rail-course.md](rail-course.md), "Round the water", `ways.rail_round_water`.
+- **round the water** (read by no rule; on since 15 December 2026): the standing water a railway refuses
+  no longer frees its course's levels from the grade's climb to the far point, so it does not coil to
+  lose height in a box with a lake, and its search no longer reads every level of the box there (railway
+  planning's single-year spikes); a link whose straight line crosses the lake is sought at the steeper
+  grade the land on either side needs. [rail-course.md](rail-course.md), "Round the water",
+  `ways.rail_round_water`.
 
 **Off under the game's rules, on with the landfall start.** The start itself is a choice, not a rule:
 the settled island under both sets of rules, and landfall, one town of 5,000 at a harbour in a corner,
@@ -1509,3 +1511,11 @@ hurdle, and the first year's shore inherits the berths its trade pays for. [port
   far as their stock of it lets them and the rest is thrown away where it was made, on works and land alike; and
   the price step reads what was offered. A card with one output keeps today's rule, so the game's content runs to
   the byte with it on. [joint.md](joint.md), `joint.enabled`.
+- **a stock sold down is not a shortage** (off, born asleep on 16 December 2026): the share of the shelves'
+  draw that the merchants sold in place of the works their brake turned away counts, in the price's flow term,
+  as come to market, so a market selling from a long stock no longer reads short and climbs to its ceiling
+  (the glut lock). [prices.md](prices.md), "A stock sold down is not a shortage", `prices.flow_stock`.
+- **trade** (off, and off in the game's `game()`; born asleep on 16 December 2026): merchants keep their
+  routes. What a route between two towns sent is remembered and grown while the gap more than pays the
+  carriage, so a lasting flow needs no lasting gap; and what the month's gaps wanted of a town past the cap on
+  its stock is asked of its market, as orders on its makers. [trade.md](trade.md), `trade.routes`.

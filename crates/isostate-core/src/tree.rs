@@ -990,6 +990,22 @@ pub fn price_gap(C: &Content, P: &Params, g: usize, stock: f64, outflow: f64, as
     }
 }
 
+/// The stock the merchants mean to hold of good `g` against smoothed sales of
+/// `outflow`, as [`price_gap`] reads it: `stock_months` (or the island's
+/// `price_target_months`) of them. None for a good that is not stocked (one
+/// that does not keep, and under `prices.spoils_unkept` one that spoils).
+/// `prices.flow_stock` reads whether it is some (docs/rules/prices.md, "A
+/// stock sold down is not a shortage").
+pub fn stock_target(C: &Content, P: &Params, g: usize, outflow: f64) -> Option<f64> {
+    let months = C.stock_months.get(g).copied().flatten();
+    let months = if P.prices.spoils_unkept && crate::prices::unkept(&P.prices, decay_of(C, g)) { Some(0.0) } else { months };
+    match months {
+        Some(m) if m == 0.0 => None,
+        Some(m) => Some(m * outflow),
+        None => Some(P.price_target_months * outflow),
+    }
+}
+
 /// The price a good opens at in every town: its base price, or its ceiling for
 /// a good the overlay marks `opens_dear`. Such a good is had nowhere in 1750
 /// and cannot be made for a century, and at its base price it would be bought

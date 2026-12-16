@@ -798,6 +798,8 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
             take[i] = 1.0;
         }
     }
+    // prices.flow_stock: town by good, the share of the works' capacity turned away (empty while off)
+    let turned = prices::turned_away(&P.prices, T, G, &ft, &out, &K, &take);
 
     // Firm demand at its town's wage w: utilisation follows the margin through a sigmoid.
     let firm_demand = |w: f64, i: usize| -> (f64, f64) {
@@ -1539,6 +1541,9 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     lap(&mut laps, Step::MonthStocks);
     // ---------------- trade between towns
     let mut exports = Mat::zeros(T, G);
+    // trade.routes: what the month's gaps out of each town wanted of it and the cap on its
+    // stock turned away, asked of its market as the merchants' orders (an empty table while off)
+    let mut orders = Mat::zeros(if P.trade.routes { T } else { 0 }, G);
     let mut imports = Mat::zeros(T, G);
     // a probe's merchants' month: what they took before the trade, and each town's
     // trade as they paid for it (sent at its price, brought at the sender's, carriage)
@@ -1549,7 +1554,6 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     let A_idx: Vec<usize> = (0..T).filter(|&t| st.town_active[t]).collect();
     let na = A_idx.len();
     if na > 1 {
-        let p = &st.price;
         // tau, want and qt are (na, na, G), indexed [(i * na + j) * G + g]
         let mut tau = vec![0.0; na * na * G];
         let mut want = vec![0.0; na * na * G];
@@ -1557,6 +1561,11 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         // carried: nothing is wanted of it and it is left out of the sums. Under
         // the port every good is carried and `tg` is all of them in their order
         let tg = crate::tree::traded_goods(C);
+        // trade.routes (docs/rules/trade.md): what each route sent last month (empty while off)
+        let mut routes = crate::trade::take(st, P, G);
+        // and of each town's want, the part the month's gaps asked for (empty while off)
+        let mut by_gap = vec![0.0; if routes.is_empty() { 0 } else { na * G }];
+        let p = &st.price;
         for (i, &ti) in A_idx.iter().enumerate() {
             for (j, &tj) in A_idx.iter().enumerate() {
                 let c0 = st.town_cost[(ti, tj)];
@@ -1565,11 +1574,20 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
                     let k = (i * na + j) * G + g;
                     tau[k] = crate::carriage::freight_at(st, P, ti) * C.weight[g] * c + P.handling * p[(ti, g)];
                     let gap = p[(tj, g)] - p[(ti, g)] - tau[k];
-                    let frac = if i == j { 0.0 } else { (gap / p[(tj, g)].max(1e-9)).clamp(0.0, 0.5) * P.trade_k };
+                    let mut frac = if i == j { 0.0 } else { (gap / p[(tj, g)].max(1e-9)).clamp(0.0, 0.5) * P.trade_k };
+                    // trade.routes: and what the route has come to send
+                    if i != j && !routes.is_empty() {
+                        by_gap[i * G + g] += frac * st.inv[(ti, g)];
+                        frac += crate::trade::route(&mut routes, P, st.T_max, G, ti, tj, g, gap / p[(tj, g)].max(1e-9));
+                    }
                     want[k] = frac * st.inv[(ti, g)];
                 }
             }
         }
+        if P.trade.routes {
+            crate::trade::put_back(st, routes);
+        }
+        let p = &st.price;
         let mut scale = vec![0.0; na * G];
         for i in 0..na {
             for &g in &tg {
@@ -1579,6 +1597,9 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
                 }
                 let cap = P.trade_cap * st.inv[(A_idx[i], g)];
                 scale[i * G + g] = if tot > cap { cap / tot.max(1e-12) } else { 1.0 };
+                if P.trade.routes && tot > cap {
+                    orders[(A_idx[i], g)] = by_gap[i * G + g] * (1.0 - scale[i * G + g]);
+                }
             }
         }
         let mut qt = want;
@@ -1706,7 +1727,16 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
                 arriving = prod_TG[(t, g)] + thrown_TG[(t, g)] + imports[(t, g)];
             }
             // prices.exports_ask: and what merchants carried out is asked of the market too
-            let r = prices::asked(&P.prices, r, exports[(t, g)]);
+            let mut r = prices::asked(&P.prices, r, exports[(t, g)]);
+            // trade.routes: and the merchants' orders its stock could not fill
+            if P.trade.routes {
+                r += orders[(t, g)];
+            }
+            // prices.flow_stock: and what the shelves gave in place of the make the merchants turned away
+            if P.prices.flow_stock && crate::tree::stock_target(C, P, g, of).is_some() {
+                let given = prices::asked(&P.prices, sold[(t, g)], exports[(t, g)]);
+                arriving = prices::offered(&P.prices, arriving, given, turned[(t, g)]);
+            }
             let imbalance = if r + arriving > 1e-9 { (r - arriving) / (r + arriving).max(1e-9) } else { 0.0 };
             if st.town_active[t] {
                 let lo_p = crate::longrun::floor(st, P, C, g);
