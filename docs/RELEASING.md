@@ -65,6 +65,43 @@ Investigate any change to the hashes before proceeding. After landing, try the w
 
 The run summary reports the [outcome before that allowance](https://docs.github.com/en/actions/reference/workflows-and-actions/contexts#steps-context) for each target. If two runs of the same start differ, look for the earliest month and column in the log. This compares the numbers before the CSV rounds them. To keep both runs locally, set `ISOSTATE_GOLDEN_DUMP` to an empty directory for the golden test. Compare `game6-2050` with `game6-2050-again` for settled, or `landfall6-2050` with `landfall6-2050-again` for landfall. Keep the existing hashes while investigating.
 
+### When the two Intel histories disagree
+
+The [Intel history check](../.github/workflows/history-mac.yml)
+runs on request. Start it on the branch that has the change under
+test. It builds just the game test, makes no package and marks no
+version.
+
+```
+gh workflow run history-mac.yml --ref main
+```
+
+It plays both starts twice under Rosetta on one Mac with the same
+executable. In the first pass, the run to 1900 and the two runs to
+2050 can play together. In the second, each has its own turn on a
+fresh thread. The second pass still runs after a failed comparison
+in the first. Either failure fails the job.
+
+To repeat the check on another machine, set `ISOSTATE_GOLDEN_TRACE`
+to `1` for concurrent histories or `serial` for one at a time and run
+
+```
+cargo test --locked --profile work -p isostate-core --test golden_game -- --nocapture
+```
+
+With tracing on, all three pairs report the first difference among
+the fields watched and separately the first difference among all
+eight random streams. Read December and the year's close separately.
+A change in a price followed years later by a change in draws needs
+investigation back at the price. With tracing off, the usual test
+still compares all the monthly readings of the two long histories
+before rounding. `--test-threads=1` alone lets the three histories
+of each start play together.
+
+A disagreement under Rosetta concerns the Intel program translated
+on Apple silicon. Check on Intel hardware as well before drawing a
+conclusion about play there.
+
 ## What a player needs
 
 - **Windows** 10 or 11, 64-bit, with graphics that do DirectX 12 or Vulkan: nearly every card or laptop made since about 2015. The game finds whichever there is; it has not been tried on weak graphics (an old laptop's integrated chip), where it may be slow.
