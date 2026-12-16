@@ -480,29 +480,14 @@ theta = [0.0, 0.81, 0.0, 0.51, 0.0]
 # only with `tree.stage` at 6 or more, and where they are not the hoist keeps the works and the pits.
 # ----------------------------------------------------------------------------------------------------
 
-# The hoist: a STAND-IN, poor history and a fair test. It is made of machinery and burns coal, so it could
-# be proved on the island before there was anything after 1900 in the content. It hauls in the works and,
-# under `tasks.land`, at the quarries, the clay pits and the mines: winding, hauling underground, lifting
-# stone and clay. Where the content after 1900 is laid (stage 6 of the tree, the game's own) the electric
-# drive takes the works from it and the cutter below the pits, so it hauls nowhere. It stays in this file
-# as the machine of the island without the content after 1900, so that the run at `tree.stage = 1` is the
-# earlier island's to the byte.
-#
-# Sized from island 7's prices and wage of 1900 under the game's rules with six families (wage 8.18 a
-# month, machinery 4.40, coal 0.494): when found, a unit costs 1.04 of a month's wage, of which six
-# tenths is the return a works must see and the wear on its plant ((0.12 + 1/20) / 12 a month on 44
-# months' wages, 82 machinery), a tenth is its minders (0.104 of a hand) and the rest is coal (5.2 a
-# month). At that cost a hand is worth 0.96 units, so the hoist takes the hauling where a hand is worth
-# fewer: ln(0.96 / 0.3) / ln(100 / 0.3) = 0.20 of the class.
-#
-# The threshold: island 7 has made 4.07 million units of machinery by the end of 1901 and 4.18 million
-# by the end of 1902 (from the owners' sweep), so it finds the hoist in 1903. Islands 1, 2, 5, 6 and 8
-# have made more than that by 1900 and find it in 1901; islands 3 and 4 some years later.
-#
-# History's year (`target`, read by nothing in a run): 1850. Steam winding engines were at the pit heads
-# from the 1780s, and by the middle of the nineteenth century steam haulage below ground and steam cranes
-# on the quays and in the works were common. The stand-in is found from 1901 by design, so the atlas
-# draws it half a century late: its poor history, said out loud.
+# Works can buy the steam hoist from the crane makers (m2410), even after
+# electric drives have been devised. The cutter still replaces it at the pit.
+# At 0.0111786 units per load a crane takes 89.45664 loads. Allow a crane
+# operator and thirty years of service, as in Matter's machines.toml.
+# The handling calculation gives 18.558 hands. Divide by the low end of
+# haul's schedule as in labour::scale_of. Keep the existing coal bill
+# until the useful work in Matter can be converted to fuel at the boiler.
+
 [[use]]
 name = "hoist"
 target = 1850
@@ -510,18 +495,15 @@ class = "haul"
 on = ["works", "quarry", "claypit", "ironmine", "coalmine"]
 from = 0.0
 reach = 1.0
-plant = { machinery = 82.0 }
+plant = { m2410 = 89.4566403664 }
 run = { coal = 5.2 }
-minders = 0.104
-life = 20.0
+minders = 1.0
+life = 30.0
 pace = 0.03
 cap = 8.0
 found_after = 1901
 discover = { machinery = 4100000.0 }
-# Refitted once (19 November 2026): at 1.0 the towns' target in the year found was 0.223 on the mean of
-# islands 1 to 8 (0.196 to 0.244; found 1901 on five islands, 1903 on island 7, 1907 on islands 3 and 4),
-# so the unit was made exp(ln(100 / 0.3) * (0.223 - 0.2)) = 1.14 times as dear, to bring the mean to 0.20.
-scale = 1.14
+scale = 0.179617056436
 # Its generations (docs/designs/ladders.md; docs/rules/tasks.md, "Rungs"), read only under `tasks.rungs`:
 # each rung's idea, its ceiling and where the ceiling was read.
 rungs = [
@@ -585,7 +567,6 @@ rungs = [
     { idea = "fork_lift", ceiling = 3.0, source = "Bogardus and Burt (1959), table 2: a ton assembled with fork truck and pallets, 2.4 times the hand truck, on 1.2" },
     { idea = "thyristor_drive", ceiling = 3.2, source = "DOE, Hydraulic Institute and Europump (2004): a drive matched to its load, the low end for lifting and carrying" },
 ]
-replaces = "hoist"
 
 # The tractor: hauling on the farms, the pastures and the woods (ploughing, carting the crop, dragging
 # timber), from the content after 1900 (`tree.stage` 6). It is made of machinery and steel, six tenths
@@ -1058,30 +1039,12 @@ rungs = [
 ]
 
 # ----------------------------------------------------------------------------------------------------
-# The motor lorry (docs/rules/lorry.md), behind its own switch, `tasks.lorry`: the carters' hauling
-# (loading, carrying, the horses' work), the class that is seven tenths of the carting's hours. Each town's
-# carting means to hold a share of it and buys lorries for that share out of the carting it is paid, as a
-# land sector buys its machines; an hour of the carting's work then takes fewer hands and costs less, and
-# the freight by road falls where it is found (the cost graph's land squares, `lorry::road_mult`). It waits
-# on the motor vehicle (`idea`), an idea of the tree's stage 6, and is found at the year's turn after the
-# island has found it. Made of machinery and steel, six tenths and four tenths by value, as the tractor and
-# the combine are (no good stands for motor vehicles yet: docs/rules/lorry.md, "Why no motor works"), and
-# run on oil, which the island makes from coal.
-#
-# Sized, as the design's table of machines sizes it, to take a fifth of hauling when found: a unit costs
-# 1.04 of a month's wage, six tenths of it the return a works must see and the wear on its plant ((0.12 +
-# 1/10) / 12 a month on 34 months' wages of plant), 0.15 of a hand its driver and the rest oil. At the
-# island's prices of about 1925 (wage 10.5, machinery 3.0, steel 2.4, oil about 5): plant 357, 71.4
-# machinery and 59.5 steel; oil 2.8 a month, 0.56; minders 0.15. At that cost a hand is worth 0.96 units,
-# which takes ln(0.96 / 0.3) / ln(100 / 0.3) = 0.20 of hauling.
-# Quality grows nine per cent a year to a cap of 50, not the design's four to 6: a lorry of 1925 carried
-# three tons at twenty kilometres an hour and one of 1965 twenty at seventy, some twenty-three times the load
-# moved an hour by one driver in forty years, and the diesel engine of the 1930s took half the fuel a
-# ton-kilometre; together some thirty times a unit's work for its plant, fuel and driver (1.09^40 = 31).
-# RUN: at seven per cent to 30 the hands a load takes were halved 52 years after the find on the mean of
-# islands 1 to 8 (find 1923, half 1975), and at eight to 40, from the ton-kilometres alone, 46 years (44
-# to 49 on every island of sixteen), where the pass asks forty.
-# PROVISIONAL: sized by hand from prices read off main's sweep; not refitted.
+# The carters buy the lorry from its works (m2417), paying from their till.
+# The works has already bought the machinery, steel, wood and rubber.
+# One truck is 1 / 0.420158 loads. As in Matter, allow one driver, eight
+# years of service and three hands of hauling. The scale is 1 / (3 * 0.3).
+# The fuel allowance and the subsequent quality ladder remain estimates.
+
 [[use]]
 name = "lorry"
 target = 1910
@@ -1089,17 +1052,17 @@ class = "haul"
 on = ["carting"]
 from = 0.0
 reach = 1.0
-plant = { machinery = 71.4, steel = 59.5 }
+plant = { m2417 = 2.3800570262 }
 run = { oil = 0.56 }
-minders = 0.15
-life = 10.0
+minders = 1.0
+life = 8.0
 pace = 0.09
 cap = 50.0
 found_after = 1905
 discover = {}
 idea = "motor_vehicle"
 switch = "lorry"
-scale = 1.0
+scale = 1.11111111111
 # Its generations (docs/designs/ladders.md; docs/rules/tasks.md, "Rungs"), read only under `tasks.rungs`:
 # each rung's idea, its ceiling and where the ceiling was read.
 rungs = [

@@ -212,13 +212,13 @@ goods = [
   { name = "m2392", label = "Hard metal cutting", weight = 1, price = 0.00368313105, color = "#85adcd", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2392", shop_when_known = true },
   { name = "m2395", label = "Light petrol engine", weight = 1, price = 0.0275766457, color = "#537fb8", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2395" },
   { name = "m2404", label = "Lighting", weight = 1, price = 0.0111148769, color = "#6c98c3", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
-  { name = "m2410", label = "Steam hoist", weight = 1, price = 5.61235941, color = "#5fa1bd", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
+  { name = "m2410", label = "Steam hoist", weight = 18.09574475, price = 5.61235941, color = "#5fa1bd", decay = 0.004, stock0 = 0.0, unit_t = 0.32753298, begins = "craft_2410" },
   { name = "m2411", label = "Electric crane", weight = 1, price = 8.38435456, color = "#6ca5c3", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2411", shop_when_known = true },
   { name = "m2412", label = "Electric coal cutter", weight = 1, price = 5.37414535, color = "#79aac8", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2412", shop_when_known = true },
   { name = "m2413", label = "Coal cutter", weight = 1, price = 4.63607199, color = "#85afcd", decay = 0.004, stock0 = 0.0, unit_t = 0.0181 },
   { name = "m2414", label = "Pit locomotive", weight = 1, price = 11.4749738, color = "#92b5d2", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2414", shop_when_known = true },
   { name = "m2416", label = "Farm tractor", weight = 1, price = 9.2873841, color = "#5383b8", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2416", shop_when_known = true },
-  { name = "m2417", label = "Lorry", weight = 1, price = 12.6728859, color = "#5f89bd", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2417", shop_when_known = true },
+  { name = "m2417", label = "Lorry", weight = 25.53446409, price = 12.6728859, color = "#5f89bd", decay = 0.004, stock0 = 0.0, unit_t = 0.4621738, begins = "craft_2417" },
   { name = "m2418", label = "Horse-drawn combine", weight = 1, price = 10.5806506, color = "#6c8fc3", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2418", shop_when_known = true },
   { name = "m2419", label = "Moving line", weight = 1, price = 7.83251696, color = "#7996c8", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2419", shop_when_known = true },
   { name = "m2420", label = "Automatic machine", weight = 1, price = 5.17346467, color = "#85bacd", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "craft_2420", shop_when_known = true },
@@ -362,13 +362,11 @@ m2390 = { implements = 0.000925209989 }
 m2391 = { implements = 0.0115061702 }
 m2392 = { implements = 0.00460391382 }
 m2404 = { comfort = 0.00336814453 }
-m2410 = { implements = 7.01544926 }
 m2411 = { implements = 10.4804432 }
 m2412 = { implements = 6.71768169 }
 m2413 = { implements = 5.79508999 }
 m2414 = { implements = 14.3437173 }
 m2416 = { implements = 11.6092301 }
-m2417 = { implements = 15.8411074 }
 m2418 = { implements = 13.2258133 }
 m2419 = { implements = 9.7906462 }
 m2420 = { implements = 6.46683084 }
@@ -3333,9 +3331,10 @@ labor = 0.0372125095
 capital = { tools = 6, lumber = 1.92 }
 K0 = 3.75
 A0 = 1.0
-known = true
+known = false
 group = "engineering"
 fixed_inputs = true
+needs = ["hoist"]
 
 [[method]]
 name = "craft_2411"
@@ -3425,7 +3424,7 @@ A0 = 1.0
 known = false
 group = "engineering"
 fixed_inputs = true
-needs = ["craft_1668"]
+needs = ["craft_1668", "motor_vehicle"]
 discover = { machinery = 16000 }
 
 [[method]]

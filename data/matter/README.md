@@ -90,6 +90,21 @@ Another two, Spanning floor and Motor ship, have no direct hours in that
 table. These nineteen keep the recipe's labour and acquire no further
 machines from this table.
 
+The crane maker supplies the works and the motor works supplies the
+carters. A household no longer buys either as a general implement.
+The motor vehicle and the use of rubber precede building a lorry. The
+steam winder precedes building the hoist. A workshop compares the
+available drives by cost. Learning about electricity leaves the steam
+hoist available to a town with no power.
+
+For these two trades, a market load holds the fraction of a machine
+in `markets.csv`. Use the reciprocal for the plant bill. Multiply the
+machine bill's material mass by that fraction for freight. As in Matter,
+divide the first hauling task by the machine's hands and the low end
+of the hauling schedule. The crane's 18.558 hands come from the handling
+calculation in `labour::hoist_handling_hands`. Each machine has one
+operator. The existing coal and oil allowances are provisional.
+
 Opening prices, plant sizes, household service values and discovery
 thresholds are first estimates. A large return on a small shop can be
 a bad unit or a missing input. The first meals are almost all grain.

@@ -2,6 +2,73 @@
 use isostate_core::{params::Rules, save::{self, Game, Save, Switches}};
 
 #[test]
+fn firms_and_carters_buy_the_machines_the_workshops_make() {
+    let p = isostate_core::default_params();
+    let c = isostate_core::tree::content(&p, isostate_core::default_content()).unwrap();
+    let tech = |name: &str| c.tech_name.iter().position(|k| k == name).unwrap();
+    let machine = |name: &str| c.tasks.uses.iter().find(|u| u.name == name).unwrap();
+    assert!(machine("hoist").on_works && machine("electric_drive").on_works);
+    assert!(machine("lorry").on_carting);
+    for (name, id, idea, per_load, tonnes, hands) in [
+        ("hoist", "2410", "hoist", 0.0111786, 29.3, 18.558),
+        ("lorry", "2417", "motor_vehicle", 0.420158, 1.1, 3.0),
+    ] {
+        let u = machine(name);
+        let g = c.gi(&format!("m{id}"));
+        let recipe = tech(&format!("craft_{id}"));
+        assert!(c.tech_needs[recipe].contains(&tech(idea)) && !c.tech_known[recipe]);
+        assert_eq!(u.idea, Some(tech(idea)));
+        assert_eq!(u.plant.len(), 1);
+        assert_eq!(u.plant[0].0, g);
+        assert!((u.plant[0].1 * per_load - 1.0).abs() < 1e-8);
+        assert!((u.plant[0].1 * c.unit_t[g].unwrap() - tonnes).abs() < 1e-8);
+        assert!((c.tasks.spread[u.class][0].1 * u.scale * hands - 1.0).abs() < 1e-8);
+        assert!(c.props.row(g).iter().all(|&x| x == 0.0));
+    }
+}
+
+#[test]
+fn knowing_how_to_haul_does_not_give_a_town_the_plant() -> Result<(), String> {
+    use isostate_core::{edits::{self, Edit}, sim, tasks::HAUL};
+    let mut island = Game::begin(Rules::Game, 7, 6, 123, 1900, false, Switches::default())?.sim;
+    let town = (0..island.st.T_max).max_by(|&a, &b| island.st.pop[a].total_cmp(&island.st.pop[b])).unwrap();
+    for tech in ["hoist", "motor_vehicle", "craft_2410", "craft_2417"] {
+        edits::carry_out(&mut island, &Edit::Discover { tech: tech.into(), town })?;
+    }
+    // Both markets have the knowledge and fuel. Only one can sell plant.
+    // The test adds stock directly to isolate the buyer from the makers.
+    for supplied in [false, true] {
+        let mut s = island.clone();
+        let c = &island.content;
+        for t in (0..s.st.T_max).filter(|&t| s.st.town_active[t]) {
+            for name in ["coal", "oil", "m2410", "m2417"] {
+                if supplied || !name.starts_with('m') {
+                    s.st.inv[(t, c.gi(name))] = s.st.pop[t];
+                }
+            }
+        }
+        for m in 0..12 {
+            sim::run_month(&mut s, m)?;
+        }
+        sim::end_year(&mut s);
+        for m in 0..4 {
+            sim::run_month(&mut s, m)?;
+        }
+        let st = &s.st;
+        let column = |name| c.tasks.plant_goods.iter().position(|&g| g == c.gi(name)).unwrap();
+        let (crane, truck) = (column("m2410"), column("m2417"));
+        assert!(st.tasks.f_order.iter().any(|r| r[crane] > 0.0));
+        assert_eq!(st.tasks.f_plant.iter().any(|r| r[crane] > 0.0), supplied);
+        assert_eq!(st.tasks.cart_plant.iter().any(|r| r[truck] > 0.0), supplied);
+        assert_eq!(st.tasks.cart_held.iter().any(|r| r[HAUL] > 0.0), supplied);
+        assert_eq!(st.tasks.f_held.iter().enumerate().any(|(f, part)| {
+            st.f_alive[f] && c.method_name[st.f_method[f]].starts_with("craft_") && part[HAUL] > 0.0
+        }), supplied);
+    }
+    Ok(())
+}
+
+#[test]
 fn both_starts_use_the_same_world_and_replay_next_month() -> Result<(), String> {
     for landfall in [false, true] {
         let mut game = Game::begin(Rules::Game, 7, 6, 123, 1900, landfall, Switches::default())?;
