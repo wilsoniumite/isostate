@@ -17,6 +17,12 @@ instead of paying masons.
 
 ## What the switch does
 
+Where a town lets room, its fields can bid only for work its people can
+supply. The [limit on land bids](hands.md#what-a-whole-field-can-bid)
+also applies to competing uses of a square. Set `hands.feasible_bids=true`
+for a comparison with the old households under the same auction. Merely
+watching the households or limiting food alone leaves the auction as chosen.
+
 Two parts, each with a lesser switch of its own for the ablation pass, as ground has `room` and `reach`.
 
 ### Room (`wants.room`)
@@ -159,7 +165,8 @@ year. Quantities are per head per year unless stated otherwise.
 
 ## What a sweep showed
 
-In December 2026 we tried six families over the eight gate areas on both starts through 2050.
+In December 2026, before putting the limit on land bids into the housing trial,
+we tried six families over the eight gate areas on both starts through 2050.
 The Matter trial used the established-works prices and opening stocks of 87db3f8c, with room for
 500,000 works. Both parts of the rule were tried together and separately. The comparisons below give
 settled then landfall. They use completed areas. One of the eight landfalls stopped when both parts

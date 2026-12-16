@@ -295,7 +295,9 @@ With `--set hands.feasible_bids=true`, `land::sector_bids` asks what
 each sector could earn on a whole clear cell if it could hire **all** the
 town's working people. The month's reservations for other jobs and the
 sharing of hands among employers still happen when people go to work.
-The switch is independent of `hands.ration`.
+The switch is independent of `hands.ration`. [Rented housing](wants.md)
+always uses this limit. Switch `hands.feasible_bids` on to give the old
+households the same land auction, or to test it with the food limit alone.
 
 For a cell with land share `a` in the production function, write the
 monthly surplus on `x` units of work as `B x^(1−a) − w x`. Here `B` is

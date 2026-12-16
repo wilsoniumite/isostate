@@ -37,7 +37,8 @@ pub struct HandsParams {
     /// at the month's highest wage shares out the hands there are. Off (the
     /// port): everyone asked for is hired.
     pub ration: bool,
-    /// Limit a whole cell's annual bid to work its town could supply.
+    /// Limit a whole cell's annual bid to work its town could supply
+    /// even without rented housing. With room let, this limit always holds.
     /// Separate from rationing the hands actually hired each month.
     #[serde(skip_serializing_if = "crate::params::is_default")]
     pub feasible_bids: bool,

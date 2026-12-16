@@ -208,6 +208,13 @@ fn feasible_bid(bid: f64, a: f64, B: f64, w: f64, work: f64) -> f64 {
     (B * crate::util::pow_ln(work, 1.0 - a) - w * work).max(0.0)
 }
 
+/// With rented housing, a whole field bidding on imaginary hands can
+/// swamp the town's money in ground rents. Price only feasible work
+/// there. The separate switch lets the old households face the same bids.
+fn bound_bids(C: &Content, P: &Params) -> bool {
+    P.hands.feasible_bids || crate::wants::room_on(C, P)
+}
+
 /// Monthly land rent each land-based sector could pay on every cell.
 pub fn sector_bids(st: &State, C: &Content, P: &Params, pbar: &Mat, wbar: &[f64]) -> Mat {
     // At the town before allowing for the journey to each cell. The
@@ -234,7 +241,7 @@ pub fn sector_bids(st: &State, C: &Content, P: &Params, pbar: &Mat, wbar: &[f64]
     let far = crate::far::read(st, P);
     // A hypothetical whole cell may bid for every hand in its town.
     // Which employers actually get them is settled each month.
-    let limits = P.hands.feasible_bids.then(|| (crate::who_works::supply(st, P), crate::tasks::yield_limits(st, C, P)));
+    let limits = bound_bids(C, P).then(|| (crate::who_works::supply(st, P), crate::tasks::yield_limits(st, C, P)));
     for s in 0..NS {
         let outs = &C.sector_outputs[s];
         let a = C.sector_alpha[s];
@@ -558,6 +565,27 @@ mod tests {
         assert_eq!(rent(1.0), 9.0);
         assert_eq!(rent(4.0), 12.0);
         assert_eq!(rent(10.0), 12.0);
+    }
+
+    #[test]
+    fn charging_for_room_always_uses_a_feasible_bid() {
+        let raw = crate::content::default_content();
+        let mut c = crate::tree::lay(&raw, crate::content::DEFAULT_CONTENT_TOML, crate::tree::GAME_STAGE).unwrap();
+        let mut p = crate::params::default_params();
+        assert!(!bound_bids(&c, &p));
+        p.wants.facts = true;
+        assert!(!bound_bids(&c, &p));
+        p.wants.enabled = true;
+        // The housing table is added when the game's tree is laid.
+        assert!(!bound_bids(&raw, &p));
+        assert!(bound_bids(&c, &p));
+        p.wants.room = false;
+        assert!(!bound_bids(&c, &p));
+        p.wants.room = true;
+        c.room_builds.clear();
+        assert!(!bound_bids(&c, &p));
+        p.hands.feasible_bids = true;
+        assert!(bound_bids(&c, &p));
     }
 
     #[test]
