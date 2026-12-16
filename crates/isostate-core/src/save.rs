@@ -303,14 +303,11 @@ fn params_on(rules: Rules, seed: u64, families: usize, to: i64, landfall: bool, 
             return Err(why.to_string());
         }
     }
-    if switches.experimental || switches.ideas_by_sea == Some(true) {
-        return Err("this game begins without experimental rules or ideas by sea".to_string());
-    }
     let mut P = params_to(rules, seed, families, to)?;
     if landfall {
         crate::landfall::landfall(&mut P);
     }
-    let begun = switches.set(&mut P);
+    let begun = switches.for_start(landfall)?;
     island.set(&mut P)?;
     if let Some(save) = saved {
         P.land.globe.set_model(save.model())?;
@@ -342,16 +339,13 @@ pub struct Game {
     pub begun: Switches,
 }
 
-/// Settlers can be chosen at the start. Only earlier games and isolated
-/// tests can start with ideas by sea or the experimental overlay. Changes
-/// during play are orders in the log.
+/// Older files can describe a start with different rules. Keep the
+/// fields for the inventory and refuse incompatible games before replay.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Switches {
     pub settlers: Option<bool>,
     pub ideas_by_sea: Option<bool>,
-    /// The experimental rules (`experimental.rs`, docs/designs/experimental.md):
-    /// the newest switches, not yet the game's, laid on the start before the
-    /// two above. Off as every game comes.
+    /// Recognise a retired ruleset in metadata without applying it.
     pub experimental: bool,
 }
 
@@ -361,23 +355,12 @@ impl Switches {
         self.settlers.is_none() && self.ideas_by_sea.is_none() && !self.experimental
     }
 
-    /// `P`, a start already made, with these switches set, and the switches
-    /// as they then differ from the start's own: one asked for as the start
-    /// already has it is the start's own, None. Only the switch is thrown, as
-    /// the Rules tab throws it; the rule's numbers are the start's.
-    pub fn set(self, P: &mut Params) -> Switches {
-        if self.experimental {
-            crate::experimental::lay(P).expect("the experimental rules are set as --set sets them (tests/experimental.rs)");
+    /// A ship can bring people to Landfall. Neither start imports ideas.
+    fn for_start(self, landfall: bool) -> Result<Self, String> {
+        if self.experimental || self.ideas_by_sea == Some(true) || self.settlers.is_some_and(|on| on != landfall) {
+            return Err("this game uses different opening rules".into());
         }
-        let settlers = self.settlers.filter(|&on| on != P.immigration.enabled);
-        if let Some(on) = settlers {
-            P.immigration.enabled = on;
-        }
-        let ideas_by_sea = self.ideas_by_sea.filter(|&on| on != P.abroad.ideas);
-        if let Some(on) = ideas_by_sea {
-            P.abroad.ideas = on;
-        }
-        Switches { settlers, ideas_by_sea, experimental: self.experimental }
+        Ok(Self::default())
     }
 }
 
@@ -455,7 +438,7 @@ impl Game {
         if landfall {
             crate::landfall::landfall(&mut P);
         }
-        let begun = switches.set(&mut P);
+        let begun = switches.for_start(landfall)?;
         island.set(&mut P)?;
         Ok(Game { sim: sim::try_start(&P, rules.content())?, rules, orders: Vec::new(), started, month: 0, waiting: Vec::new(), outcomes: Vec::new(), begun })
     }
@@ -791,7 +774,7 @@ impl Save {
         if self.format < FORMAT {
             return Some(EARLIER_WORLD);
         }
-        if self.land_model.is_none() || self.rules.name != Rules::Game.as_str() || self.experimental || self.ideas_by_sea == Some(true) {
+        if self.land_model.is_none() || self.rules.name != Rules::Game.as_str() || self.switches().for_start(self.landfall).is_err() {
             return Some("made with a different land or set of opening rules");
         }
         None

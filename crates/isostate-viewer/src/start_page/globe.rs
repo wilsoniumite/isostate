@@ -55,7 +55,7 @@ fn pressed(q: Query<(&Interaction, &Press), Changed<Interaction>>, ask: Option<R
 /// as a guest in the page's window.
 pub(super) fn ask_of(page: &Page) -> Result<Ask, String> {
     let p = island_map::params_for(&page.choices.map_ask())?;
-    Ok(Ask { seed: p.seed, globe: p.land.globe.clone(), experimental: false, fresh: false, guest: true })
+    Ok(Ask { seed: p.seed, globe: p.land.globe.clone(), fresh: false, guest: true })
 }
 
 /// The globe opened: its ask put in the world, drawing into the page's
@@ -445,7 +445,7 @@ mod tests {
         app.world_mut().write_message(Open);
         app.update();
         let ask = app.world().get_resource::<Ask>().expect("On the globe puts the view's ask in the world").clone();
-        assert!(ask.guest && ask.seed == 11 && !ask.experimental && !ask.fresh);
+        assert!(ask.guest && ask.seed == 11 && !ask.fresh);
         assert_eq!(ask.globe.knobs.get("land"), Some(&0.4), "the knob turned on the page is the globe's");
         assert!(ask.globe.arcshore, "the globe is the game's land");
         assert_eq!(every_field(app.world().resource::<Page>()), before, "opening the globe touched the page");

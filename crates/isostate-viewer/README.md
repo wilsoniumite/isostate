@@ -1,5 +1,10 @@
 # isostate-viewer
 
+For the [300-good development game](../../data/matter/README.md), open the viewer
+without arguments. Start game opens the short form. Generate planet goes straight
+to the map. Continue and Load game use the new save folder. References below to
+Experimental, Abroad and their command-line options apply to earlier versions.
+
 The game, and a 3D viewer for Isolated State runs, in Bevy 0.20. It draws the island as a small diorama and plays it from 1750 to 2050 on a clock that tells the month; the map itself is redrawn once a year. It either runs the simulation live, with you playing one of the island's great families, or plays back a `run.bin` written by the core.
 
 ![Melgate, the home town of a game on planet 7, in the summer of 1900](../../docs/shots/melgate-1900-close.jpg)

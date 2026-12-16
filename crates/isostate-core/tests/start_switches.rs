@@ -1,6 +1,5 @@
-//! Both starts have the post. Neither begins with ideas by sea or the old
-//! experimental overlay. A game can still choose settlers at the opening
-//! and the save carries that choice and any later edits.
+//! Both starts have the post. Ships bring settlers only on Landfall.
+//! Neither rule is a player setting. Other sandbox orders still replay.
 #![allow(non_snake_case)]
 
 use isostate_core::edits::Edit;
@@ -47,16 +46,13 @@ fn begun_with_the_starts_own_switches_a_game_is_the_one_the_old_ways_begin() {
         let g = Game::begin(Rules::Game, seed, fam, 0, to, landfall, same).unwrap();
         assert_eq!((g.begun, &g.sim.params), (plain, &old.sim.params));
     }
-    // and one asked for the other way is thrown, and nothing else is
-    let g = Game::begin(Rules::Game, seed, fam, 0, to, true, Switches { settlers: Some(false), ideas_by_sea: Some(false), experimental: false }).unwrap();
-    let mut P = Game::landfall_to(Rules::Game, seed, fam, 0, to).unwrap().sim.params;
-    assert!(P.immigration.enabled && !P.abroad.ideas);
-    P.immigration.enabled = false;
-    assert_eq!(g.sim.params, P);
-    // on the settled island the colony's switches may be thrown on, as the Rules tab throws them
-    let g = Game::begin(Rules::Game, seed, fam, 0, to, false, Switches { settlers: Some(true), ideas_by_sea: None, experimental: false }).unwrap();
-    assert!(g.sim.params.immigration.enabled && !g.sim.params.abroad.ideas && !g.sim.params.start.landfall);
-    assert_eq!(g.begun, Switches { settlers: Some(true), ideas_by_sea: None, experimental: false });
+    assert!(Game::begin(Rules::Game, seed, fam, 0, to, true, NO_SETTLERS).is_err());
+    let arrive = Switches { settlers: Some(true), ..plain };
+    assert!(Game::begin(Rules::Game, seed, fam, 0, to, false, arrive).is_err());
+    for start in [false, true] {
+        let import = Switches { ideas_by_sea: Some(true), ..plain };
+        assert!(Game::begin(Rules::Game, seed, fam, 0, to, start, import).is_err());
+    }
 }
 
 #[test]
@@ -72,27 +68,20 @@ fn a_save_of_a_start_as_it_comes_says_nothing_of_the_switches() {
         let back = save::load(&Save::from_text(&text).unwrap(), |_| {}).unwrap();
         assert!(!back.drifted && back.game.begun.plain(), "{what}");
     }
-    // a colony begun with no ships says so, and nothing of the switch it has as it comes
-    let mut alone = Game::begin(Rules::Game, 7, 2, 0, 1900, true, NO_SETTLERS).unwrap();
-    years(&mut alone, 1);
-    let text = alone.save(0).to_text();
-    assert!(text.contains("\"settlers\": false") && !text.contains("ideas_by_sea"), "{text}");
 }
 
 #[test]
-fn a_colony_begun_with_no_settlers_and_gone_on_with_is_the_one_played_straight_through() {
-    // island 7, six families, from landfall with no settlers by ship, to 1780. Ideas by
-    // sea are turned on by an edit five months into 1766, and off again at the turn of
-    // 1769: one game is played straight through, the other saved three months into
-    // 1771, written to text, read back and played again from its save to the same end.
-    let mut straight = Game::begin(Rules::Game, 7, 6, 1_000, 1900, true, NO_SETTLERS).unwrap();
-    assert!(!straight.sim.params.immigration.enabled && !straight.sim.params.abroad.ideas);
+fn the_colony_replays_midyear_and_year_end_orders_with_the_same_arrivals() {
+    // Change the fuel rule partway through the year and again at the turn.
+    // The ships stay open throughout, and ideas still pass between towns.
+    let mut straight = Game::landfall_to(Rules::Game, 7, 6, 1_000, 1900).unwrap();
+    assert!(straight.sim.params.immigration.enabled && !straight.sim.params.abroad.ideas);
     let edits = |g: &mut Game| {
         if g.last_year() == 1765 && g.month == 5 {
-            g.give(throw("abroad.ideas", true)).unwrap();
+            g.give(throw("fuel.ration", true)).unwrap();
         }
         if g.last_year() == 1768 && g.month == 0 {
-            g.give(throw("abroad.ideas", false)).unwrap();
+            g.give(throw("fuel.ration", false)).unwrap();
         }
     };
     let mut saved = None;
@@ -106,11 +95,11 @@ fn a_colony_begun_with_no_settlers_and_gone_on_with_is_the_one_played_straight_t
         }
     }
     let text = saved.unwrap();
-    assert!(text.contains("\"settlers\": false") && text.contains("\"landfall\": true"), "{text}");
+    assert!(!text.contains("\"settlers\"") && text.contains("\"landfall\": true"), "{text}");
     let back = save::load(&Save::from_text(&text).unwrap(), |_| {}).unwrap();
     assert!(!back.drifted && back.refused.is_empty(), "{:?}", back.refused);
     let mut again = back.game;
-    assert_eq!((again.last_year(), again.month, again.begun), (1770, 3, NO_SETTLERS));
+    assert_eq!((again.last_year(), again.month, again.begun), (1770, 3, Switches::default()));
     assert_eq!(again.orders.len(), 2);
     while again.last_year() < 1780 {
         if again.month().unwrap() {
@@ -120,41 +109,25 @@ fn a_colony_begun_with_no_settlers_and_gone_on_with_is_the_one_played_straight_t
     assert_eq!(save::check(&again.sim), save::check(&straight.sim));
     assert_eq!(series_bits(&again), series_bits(&straight));
     assert_eq!(again.sim.params, straight.sim.params);
-    // nobody came by ship in either
-    assert_eq!(straight.sim.st.immigration.total, 0.0);
-    // where a colony as it comes had settlers in those years
-    let mut ships = Game::landfall_to(Rules::Game, 7, 6, 1_000, 1900).unwrap();
-    years(&mut ships, 31);
-    assert_eq!(ships.last_year(), 1780);
-    let came = ships.sim.st.immigration.total;
+    let came = straight.sim.st.immigration.total;
     assert!(came > 1_000.0, "settlers by 1780 in the colony with ships: {came}");
-    eprintln!("island 7 to 1780 from landfall: {came:.0} settlers came with ships, none without; people {:.0} against {:.0}", ships.sim.st.pop.iter().sum::<f64>(), straight.sim.st.pop.iter().sum::<f64>());
+    assert_eq!(came, again.sim.st.immigration.total);
 }
 
 #[test]
-fn the_ships_may_stop_and_come_again_in_the_middle_of_a_colony() {
-    // island 7, six families, from landfall as it comes, played to 1760; on a copy each
-    // switch is thrown off by an edit (at the turn, and on another copy five months
-    // into 1761), five years are played, it is thrown on again, five more: no money
-    // check fails (`sim::run_month` checks it every month) and the money is a number
-    let mut base = Game::landfall_to(Rules::Game, 7, 6, 1_000, 1900).unwrap();
-    years(&mut base, 11);
-    assert_eq!(base.last_year(), 1760);
-    for name in ["immigration.enabled", "abroad.ideas"] {
-        for into in [0, 5] {
-            let mut g = base.clone();
-            months(&mut g, into);
-            g.give(throw(name, false)).unwrap();
-            for _ in 0..5 {
-                g.year().unwrap();
-                g.turn();
-            }
-            g.give(throw(name, true)).unwrap();
-            years(&mut g, 5);
-            let money = isostate_core::econ::money_total(&g.sim.st);
-            assert!(money.is_finite() && money > 0.0, "{name} thrown {into} months into 1761: money {money}");
-            assert_eq!(g.orders.len(), 2, "{name}");
+fn an_order_cannot_replace_the_rules_of_the_game() {
+    let mut game = Game::landfall_to(Rules::Game, 7, 6, 1_000, 1900).unwrap();
+    for step in [0, 5] {
+        months(&mut game, step);
+        let before = game.sim.params.clone();
+        for (name, value) in [("immigration.enabled", false), ("abroad.ideas", true),
+            ("agents.trade", false), ("agents.works", false), ("market_news.enabled", false),
+            ("tasks.whole", false), ("ports.enabled", false), ("firms.by_month", false),
+            ("engel.preview_meals", false), ("tree.causes", false), ("tasks.rungs", false)] {
+            assert!(game.give(throw(name, value)).is_err(), "{name}");
         }
+        assert_eq!(before, game.sim.params);
+        assert!(game.orders.is_empty());
     }
 }
 

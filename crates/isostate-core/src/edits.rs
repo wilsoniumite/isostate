@@ -621,11 +621,25 @@ fn pin(sim: &mut Sim, name: &str, year: i64, when: PinWhen) -> Result<(String, S
     Ok((title, text, None))
 }
 
+/// The player cannot replace the island's economy partway through a
+/// saved game. Use one list for the sandbox, scripts and replay.
+pub fn fixed_by_game(name: &str) -> bool {
+    matches!(name.split('.').next(), Some("abroad" | "immigration"))
+        || matches!(name,
+            "tree.causes" | "tasks.enabled" | "tasks.rungs" | "tasks.whole"
+            | "firms.by_month" | "ports.enabled" | "agents.trade" | "agents.works"
+            | "trade.routes" | "trade.local_first" | "engel.enabled" | "engel.preview_meals"
+            | "market_news.enabled" | "hands.feasible_bids")
+}
+
 /// Whether a name is fixed when the island is made (section 2.7), as the rules
 /// say beside their structs (`params::Rule::AT_START`): a plain number of
 /// `Params` that says so (and anything under it), a rule fixed whole, or a
 /// field its rule names.
 pub fn fixed_at_start(name: &str) -> bool {
+    if fixed_by_game(name) {
+        return true;
+    }
     let (first, field) = match name.split_once('.') {
         Some((first, field)) => (first, Some(field)),
         None => (name, None),

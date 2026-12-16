@@ -101,12 +101,7 @@ impl Known {
         // Keep the tab, its pinned rows and scripted clicks on the same list.
         // Neither arrivals by sea nor the systems chosen at the start are
         // player settings. The simulation still has the full list for sweeps.
-        now.entries.retain(|e| {
-            !matches!(e.rule.as_str(), "abroad" | "immigration")
-                && !matches!(e.name.as_str(),
-                    "tree.causes" | "tasks.rungs" | "agents.trade" | "agents.works"
-                    | "engel.preview_meals" | "market_news.enabled" | "hands.feasible_bids")
-        });
+        now.entries.retain(|e| !isostate_core::edits::fixed_by_game(&e.name));
         self.out = false;
         if self.now.as_ref() != Some(&now) {
             self.now = Some(now);
@@ -570,13 +565,12 @@ mod tests {
         p.hands.feasible_bids = true;
         let known = tab(&p);
         assert!(known.entries().iter().all(|e| e.rule != "abroad" && e.rule != "immigration"));
-        for name in ["tree.causes", "tasks.rungs", "agents.trade", "agents.works", "engel.preview_meals", "market_news.enabled", "hands.feasible_bids"] {
+        for name in ["tree.causes", "tasks.enabled", "tasks.rungs", "tasks.whole", "firms.by_month", "ports.enabled",
+                     "agents.trade", "agents.works", "trade.routes", "trade.local_first", "engel.enabled",
+                     "engel.preview_meals", "market_news.enabled", "hands.feasible_bids"] {
             assert!(known.entry(name).is_none(), "{name}");
         }
-        // Turning off tasks would also turn off the rungs. The simulation
-        // already refuses that edit, so the tab must honour the refusal.
-        assert!(known.entry("tasks.enabled").unwrap().offers.iter().all(|o| o.word != "Off" || o.refused.is_some()));
-        for name in ["tasks.dial", "engel.enabled", "hands.ration", "pay.bend"] {
+        for name in ["tasks.dial", "hands.ration", "pay.bend"] {
             assert!(known.entry(name).unwrap().offers.iter().any(|o| o.refused.is_none()), "{name}");
         }
     }
@@ -607,7 +601,6 @@ mod tests {
     fn the_tab_offers_the_switches_it_offered() {
         let game = [
             "prices: prices.enabled On Off",
-            "engel: engel.enabled On Off",
             "machines: machines.enabled On Off",
             "harvest: harvest.enabled On Off",
             "chronicle: chronicle.enabled On Off",
@@ -627,20 +620,15 @@ mod tests {
             "money: money.true_total On Off",
             "longrun: longrun.enabled On Off",
             "owners: owners.enabled On Off",
-            "tasks: tasks.enabled On Off",
             "woods: woods.enabled On Off",
             "pace: pace.enabled On Off",
             "frontier: frontier.enabled On Off",
-            // (since 15 December 2026)
-            "ports: ports.enabled On Off",
             // (since 15 December 2026; fixed when the game begins, because the content
             // is filed against it then: docs/rules/joint.md)
             "joint: joint.enabled off: fixed when the game begins",
             // (since 15 December 2026; fixed when the game begins, because the room's
             // state is made with the island: docs/rules/wants.md)
             "wants: wants.enabled off: fixed when the game begins",
-            // (since 16 December 2026: docs/rules/trade.md)
-            "trade: trade.routes On Off",
             "fuel: fuel.ration On Off",
         ];
         let said = switches_offered(&default_params());

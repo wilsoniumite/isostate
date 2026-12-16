@@ -1,5 +1,9 @@
 # The experimental rules
 
+Historical design through 0.6.0. The [new game](../../data/matter/README.md)
+has one economy. Causes, Rungs, Reviews, Ports and Whole tasks are in it.
+Abroad and Acts are out. The preset and its command-line option have been retired.
+
 One choice on the start page, **Rules: Game or Experimental**, off as the page
 comes, that plays the newest switches before they are the game's. Built on 11
 December 2026, on Stella's ask of that day for "an experimental build

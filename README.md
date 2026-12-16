@@ -1,5 +1,9 @@
 # Isolated State
 
+This development branch starts every game with [one island economy](data/matter/README.md).
+Start there for the new menu, rules, save location and a short way to try the game.
+The release instructions below describe the earlier game.
+
 An agent-based spatial economy on a region of a small procedural planet, one run from 1750 to 2050, and a game played on it: a sandbox to watch and to change, or one family among six.
 
 Nothing on the map is placed by hand. Households, landlords, investors and railway promoters act on the prices they can see, and the geography comes out of those choices: farm belts around market towns, ironworks moving onto the coalfields, roads where the carts go, railways where the roads are busiest. A separate observer watches the numbers and writes the news.

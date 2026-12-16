@@ -1,7 +1,7 @@
 //! The machines for tasks on some islands, a line a year (docs/rules/tasks.md).
 //!
 //!     cargo run --release -p isostate-core --example tasks -- [--seeds 1-8] [--end-year 2050]
-//!         [--families 6] [--off] [--experimental] [--json '{"hurdle": 0.15}'] [--from 1895] [--csv FILE]
+//!         [--families 6] [--off] [--json '{"hurdle": 0.15}'] [--from 1895] [--csv FILE]
 //!
 //! Each island is played under the game's rules on a thread of its own. For
 //! every year from `--from` it prints, and writes to `--csv`: the quality of
@@ -13,13 +13,11 @@
 //! waterline), the margin's gap, the machines' book in years of the wage
 //! bill, the shares of hands on the land and in the works, the share living
 //! in towns, and the island's mean wage and price of machinery and coal.
-//! `--off` plays with the rule off; `--experimental` lays the experimental
-//! rules (experimental.rs) on the game's; `--json` lays settings over both.
+//! `--off` plays without the task system. `--json` supplies individual settings.
 //!
 //! The quality: off `tasks.rungs`, the island's one quality, grown by the
 //! use's `pace` from its find up to its `cap`. Under `tasks.rungs`
-//! (docs/rules/tasks.md, "Rungs"; in the experimental rules since 15 December
-//! 2026) no pace is read: each town has its own quality from the rungs it
+//! (docs/rules/tasks.md, "Rungs") each town has its own quality from the rungs it
 //! knows, and the column is the towns' mean weighted by their people, read
 //! from the record (`Record::use_quality`), as are the two last columns, the
 //! rungs the towns know of the machine's ladder (the same mean) and the
@@ -31,7 +29,7 @@ use isostate_core::*;
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let (mut seeds, mut families, mut end_year, mut csv, mut off, mut json, mut from, mut experimental) = (vec![7u64], 6usize, None, None::<String>, false, None::<String>, 1895i64, false);
+    let (mut seeds, mut families, mut end_year, mut csv, mut off, mut json, mut from) = (vec![7u64], 6usize, None, None::<String>, false, None::<String>, 1895i64);
     let mut i = 0;
     while i < args.len() {
         let next = || args.get(i + 1).cloned().expect("a value after the option");
@@ -53,25 +51,19 @@ fn main() {
                 i += 1;
                 continue;
             }
-            "--experimental" => {
-                experimental = true;
-                i += 1;
-                continue;
-            }
             other => panic!("unknown option {other}"),
         }
         i += 2;
     }
     let mut P = Rules::Game.params();
-    if experimental {
-        experimental::lay(&mut P).expect("the experimental rules are laid");
-    }
     if let Some(j) = &json {
         P = P.with_json_overrides(j).expect("the settings are known");
     }
     P.n_families = families;
     P.end_year = end_year;
     if off {
+        P.tasks.rungs = false;
+        P.tasks.whole = false;
         P.tasks.enabled = false;
     }
     let handles: Vec<_> = seeds

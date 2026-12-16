@@ -1111,7 +1111,6 @@ fn carried_words(s: &iso::Sim, o: &Outcome, what: &str) -> (bool, String) {
 fn planet_wait(o: &Opening) -> Option<String> {
     let mut p = iso::params::default_params();
     p.seed = o.seed;
-    o.switches.set(&mut p);
     o.island.set(&mut p).ok()?;
     iso::globeland::wait_line(&[(o.seed, &p)])
 }
