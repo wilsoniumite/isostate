@@ -186,6 +186,19 @@ pub struct Meals {
     pub month: Reading,
 }
 
+/// One budget group that went short in a market area last month.
+/// Food figures are monthly rations per person at the time of the meal.
+#[derive(Debug, Clone)]
+pub struct ShortMeal {
+    pub town: usize,
+    pub budget: usize,
+    pub people: f64,
+    pub opening: f64,
+    pub ordered: f64,
+    pub delivered: f64,
+    pub eaten: f64,
+}
+
 #[derive(Default, Debug, Clone)]
 pub struct Reading {
     /// People represented when these rations were eaten, before any
@@ -197,6 +210,7 @@ pub struct Reading {
     pub eaten: Groups,
     /// People below the food line, counted before averaging across towns.
     pub hungry: f64,
+    pub short: Vec<ShortMeal>,
     pub meat: Groups,
     pub milk: Groups,
     pub lost: f64,
@@ -270,6 +284,7 @@ impl Meals {
             let mut depth = 0.;
             for (i, stock) in self.pantry[t].iter_mut().enumerate() {
                 month.opening += *stock;
+                let (mut ordered, mut delivered) = (0., 0.);
                 let mut available = 0.;
                 for (j, &(g, _)) in foods.iter().enumerate() {
                     let k = t * foods.len() + j;
@@ -277,6 +292,8 @@ impl Meals {
                     let bought = asked * fill[(t, g)];
                     month.ordered += asked;
                     month.delivered += bought;
+                    ordered += asked;
+                    delivered += bought;
                     self.by_food[k][i] += bought;
                     available += self.by_food[k][i];
                 }
@@ -286,6 +303,10 @@ impl Meals {
                     month.eaten[i] += heads * eat;
                     if eat < crate::facts::FAMINE_LINE {
                         month.hungry += heads;
+                        month.short.push(ShortMeal {
+                            town: t, budget: i, people: heads, opening: *stock / heads,
+                            ordered: ordered / heads, delivered: delivered / heads, eaten: eat,
+                        });
                     }
                     depth += dearth_depth(pp, eat);
                     eaten += heads * eat;
@@ -340,6 +361,10 @@ mod tests {
             let ratio = m.receive(&c, &pp, &[50.], &Orders { by_food: vec![plans] }, &fill, &decay);
             assert!(ratio[0] > 1.);
             assert_eq!(m.month.hungry, 10.);
+            assert_eq!(m.month.short.len(), 1);
+            let meal = &m.month.short[0];
+            assert_eq!((meal.town, meal.budget, meal.people), (0, short, 10.));
+            assert_eq!((meal.opening, meal.ordered, meal.delivered), (0., 0.6, 0.6));
             assert!((m.peak_dearth(0) - 0.2).abs() < 1e-10);
         }
         let kept = m.pantry[0];

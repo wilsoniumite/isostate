@@ -146,6 +146,11 @@ fn both_starts_use_the_same_world_and_replay_next_month() -> Result<(), String> 
             let m = &game.sim.st.engel.meals.month;
             assert!((m.opening - last).abs() < 1e-8);
             let used = m.eaten.iter().sum::<f64>() + m.lost + m.closing;
+            assert_eq!(m.hungry, m.short.iter().map(|r| r.people).sum::<f64>());
+            for r in &m.short {
+                assert!(r.eaten < 0.82 && r.delivered <= r.ordered + 1e-10);
+                assert!(r.eaten <= r.opening + r.delivered + 1e-10);
+            }
             for i in 0..5 {
                 assert!(m.meat[i] + m.milk[i] <= m.eaten[i] + 1e-8);
             }

@@ -280,6 +280,10 @@ fn town(sim: &Sim, t: usize) -> Result<(String, Vec<Group>), String> {
     }
     groups.push(g);
 
+    if P.engel.preview_meals {
+        groups.extend(short_meal(&st.engel.meals.month, t, C.start_year, sim.t));
+    }
+
     let mut g = Group::new("Money and prices");
     g.row("the wage", format!("{} a month", amount(st.wage[t])));
     g.row("the households' money", whole(st.hh_cash[t]));
@@ -611,9 +615,24 @@ pub const FOOD_EATEN: &str = "Food eaten";
 pub const FOOD_VARIETY: &str = "Meat and milk";
 pub const BELOW_RATION: &str = "People below the food line";
 
+/// Focus the town card on the group that ate the least. A short order
+/// and an order that went unfilled are different things.
+fn short_meal(month: &crate::preview_meals::Reading, town: usize, first_year: i64, played: usize) -> Option<Group> {
+    let last = played.checked_sub(1)?;
+    let meal = month.short.iter().filter(|m| m.town == town).min_by(|a, b| a.eaten.total_cmp(&b.eaten))?;
+    let mut g = Group::new(format!("Food in {} {}", MONTHS[last % 12], first_year + (last / 12) as i64));
+    let hungry: f64 = month.short.iter().filter(|m| m.town == town).map(|m| m.people).sum();
+    g.row("people short of food", whole(hungry));
+    g.row("smallest meal", format!("budget {} of 5", meal.budget + 1));
+    for (name, value) in [("in the cupboard", meal.opening), ("ordered", meal.ordered), ("received", meal.delivered), ("eaten", meal.eaten)] {
+        g.row(name, format!("{} of a ration", fmt_pct(value, 1)));
+    }
+    Some(g)
+}
+
 /// The last completed month, one share of a monthly ration per person
 /// for each equally numerous group, ordered from smallest to largest budget.
-fn food_eaten(month: &crate::preview_meals::Reading, first_year: i64, played: usize) -> Option<Group> {
+fn food_eaten(month: &crate::preview_meals::Reading, first_year: i64, played: usize, towns: &[String]) -> Option<Group> {
     let last = played.checked_sub(1)?;
     if month.people <= 0. {
         return None;
@@ -643,8 +662,37 @@ fn food_eaten(month: &crate::preview_meals::Reading, first_year: i64, played: us
     } else {
         fmt_pct(share, 1)
     };
-    group.row(BELOW_RATION, format!("{who} ate less than {} of a ration.", fmt_pct(crate::facts::FAMINE_LINE, 0)));
+    let mut line = format!("{who} ate less than {} of a ration.", fmt_pct(crate::facts::FAMINE_LINE, 0));
+    // The groups are in town order. Give the player a market to look at.
+    if let Some(hit) = month.short.chunk_by(|a, b| a.town == b.town)
+        .max_by(|a, b| (a[0].people * a.len() as f64).total_cmp(&(b[0].people * b.len() as f64)))
+    {
+        if let Some(name) = towns.get(hit[0].town) {
+            line.push_str(&format!(" {name} had the most people short of food."));
+        }
+    }
+    group.row(BELOW_RATION, line);
     Some(group)
+}
+
+#[test]
+fn the_largest_shortage_and_the_smallest_meal_are_local() {
+    use crate::preview_meals::{Reading, ShortMeal};
+    let short = |town, budget, people, eaten| ShortMeal { town, budget, people, opening: 0.1, ordered: 0.9, delivered: eaten - 0.1, eaten };
+    let m = Reading {
+        people: 125., hungry: 35.,
+        short: vec![short(0, 0, 15., 0.5), short(1, 0, 10., 0.8), short(1, 1, 10., 0.6)],
+        ..Default::default()
+    };
+    let names = ["Easton".into(), "Weston".into()];
+    assert!(food_eaten(&m, 1750, 12, &names).unwrap().rows.last().unwrap().1.contains("Weston"));
+    assert!(short_meal(&m, 1, 1750, 0).is_none());
+    assert!(short_meal(&m, 2, 1750, 12).is_none());
+    let card = short_meal(&m, 1, 1750, 12).unwrap();
+    assert_eq!(card.name, "Food in December 1750");
+    assert_eq!(card.rows.iter().map(|(_, v)| v.as_str()).collect::<Vec<_>>(), [
+        "20", "budget 2 of 5", "10.0% of a ration", "90.0% of a ration", "50.0% of a ration", "60.0% of a ration",
+    ]);
 }
 
 #[test]
@@ -653,15 +701,15 @@ fn meals_use_the_population_at_the_table_and_the_month_just_finished() {
     m.meat[3] = 2.;
     m.milk[3] = 1.;
     m.milk[1] = 0.001;
-    assert!(food_eaten(&m, 1750, 0).is_none());
-    let rows = food_eaten(&m, 1750, 12).unwrap().rows;
+    assert!(food_eaten(&m, 1750, 0, &[]).is_none());
+    let rows = food_eaten(&m, 1750, 12, &[]).unwrap().rows;
     assert_eq!(rows.iter().map(|(_, v)| v.as_str()).collect::<Vec<_>>(), [
         "December 1750", "0.0%", "40.0%", "75.0%", "100.0%", "112.0%",
         "–", "<0.1%", "0.0%", "30.0%", "0.0%", "60.0% ate less than 82% of a ration.",
     ]);
-    assert_eq!(food_eaten(&m, 1750, 13).unwrap().rows[0].1, "January 1751");
+    assert_eq!(food_eaten(&m, 1750, 13, &[]).unwrap().rows[0].1, "January 1751");
     m.people = 0.;
-    assert!(food_eaten(&m, 1750, 13).is_none());
+    assert!(food_eaten(&m, 1750, 13, &[]).is_none());
 }
 
 fn island(sim: &Sim) -> (String, Vec<Group>) {
@@ -679,7 +727,7 @@ fn island(sim: &Sim) -> (String, Vec<Group>) {
     groups.push(g);
 
     if P.engel.preview_meals {
-        groups.extend(food_eaten(&st.engel.meals.month, sim.content.start_year, sim.t));
+        groups.extend(food_eaten(&st.engel.meals.month, sim.content.start_year, sim.t, &st.town_name));
     }
 
     let mut g = Group::new("Works");
