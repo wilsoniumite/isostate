@@ -233,6 +233,40 @@ end alone 1.12. The shortfall under room is already in what they can afford to o
 parts on, four of the twelve standing facts remain inside their tolerances on settled and five
 on landfall. The switches stay off.
 
+## Repeating the trial with the limit on land bids
+
+Every island here reached 2050 with the [new bids](hands.md#when-a-pasture-bids-with-hands-it-cannot-hire).
+The world, six families and two starts are as above. Turn on
+`wants.enabled` and leave the other settings alone. Then repeat
+with `wants.paced_orders = true`. The table gives the mean across
+the eight areas. The rent here is for room alone. The count of
+years with hunger is the total over all eight histories.
+
+| Matter | Settled | Orders paced | Landfall | Orders paced |
+|---|---:|---:|---:|---:|
+| Floor occupied in 1800, m² a head | 5.82 | 6.88 | 3.66 | 4.39 |
+| Cost of a m² in 1800, months of wages | 2.56 | 2.26 | 3.65 | 3.26 |
+| Rent as a share of the household budget in 1800 | 23.7% | 23.7% | 30.1% | 28.3% |
+| Floor occupied in 2050, m² a head | 118 | 193 | 107 | 115 |
+| Years with hunger from 1901 to 2050 | 94 | 78 | 46 | 37 |
+
+A new order each month keeps a builder from counting the same
+shortfall over and over. On settled 7, in 1800, the order in hand
+fell from 301 months of deliveries to less than two. The household
+got 6.07 m² a head in place of 4.93. Across the islands the lower
+cost of a square metre bought more room on average, with little
+change in the share of the budget spent on rent.
+
+The food limit matters to this result. With room alone, refreshing
+orders moved the settled average in 1800 from 6.50 to 6.47 m².
+On landfall it moved from 4.09 to 4.47. There were 52 years with
+hunger after 1900 on landfall in place of 47.
+
+In the game with the food limit, the same change gave settled
+households 2.07 m² in place of 2.08 in 1800. They received 0.835
+units of food a head a month in 1751 in place of 0.837. A shorter
+order book does little for a household short of food there.
+
 ## What worries me
 
 - The amount of floor a unit of building buys is a guess. In Matter the cost of a square metre
@@ -248,7 +282,7 @@ on landfall. The switches stay off.
   that need alone. With both changes on in Matter in 2050, households receive 1.52 and 1.45
   grain units a head a month for food. Brewing adds 1.98 and 0.49 to the food reading.
   These credits have no allowance for losses in brewing or the food value of bought drink.
-- Matter landfall 39 with both changes stops at the fourth money check in 1964. Pasture bids
+- Before the limit on bids, Matter landfall 39 with both changes stopped at the fourth money check in 1964. Pasture bids
   counted on far more hands than the town could supply. Three established service works then
   owed about 211 trillion a month in ground rents, against net island money of 3.78 million.
   The discrepancy exceeded the money tolerance. The houses' purses remained positive.

@@ -1348,6 +1348,39 @@ industrial uses remain. This comparison can change the
 opening as well as the later demand for soap. Measure sales
 afresh in each world.
 
+### Soap for washing at home
+
+Use the opening survey for the bar without any wares use.
+Give its world folder to the example.
+
+```
+cargo run --profile work -p isostate-core --example washing -- WORLD 7 settled 1900
+```
+
+The example plays one island with rent and limits to demand.
+At the first year after the island learns to boil a bar, it
+makes a copy. Both copies stop counting sacks of chemicals
+as household wares. They keep the industrial uses of soda.
+One transfers two percentage points of its budget
+above the floors from wares to washing. The other gives it none.
+Append `0.01` to try one point.
+
+The comparison counts the soap needed to wash a kilogram
+of cloth. It leaves out the water, heat and time taken to
+wash it. The hand washing row allows 15 g of tallow a
+kilogram. Each kilogram of wet bar contains 0.653 kg of
+tallow, enough for about 43.5 kg of cloth. The trial uses
+matter's high example of 300 kg of washing a head a year
+as the upper limit to demand. That would take just under
+6.9 kg of bars a head a year.
+
+A [household budget of 1852](https://radar.brookes.ac.uk/radar/file/e6330d00-0efd-0710-c9fe-92f7f2b2900e/1/dubber1997making.pdf#page=168)
+allowed three pence a week for soap for five people. That
+is 2.18% of the total including rent. The trial weights
+are guesses. A share of the whole year's spending on soap
+does not tell us how much of the next penny would go to
+the wash.
+
 ## Where things are
 
 - [matter-route.md](matter-route.md): the route this page serves.
