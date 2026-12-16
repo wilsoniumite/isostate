@@ -95,6 +95,14 @@
 //! ready for a diff. The second long run goes to `game6-2050-again/`
 //! or `landfall6-2050-again/`. A disagreement within the pair also
 //! reports the first different monthly reading before rounding.
+//!
+//! `ISOSTATE_GOLDEN_TRACE=1` compares selected state and every random stream
+//! after warm-up, each month and each year's close, over all three histories.
+//! `ISOSTATE_GOLDEN_TRACE=serial` does the same one run at a time, each still
+//! on a fresh thread. Use `--nocapture` to see the reports on success too.
+
+#[path = "golden_game/trace.rs"]
+mod trace;
 
 use isostate_core::cli::{events_json, label_for, python_json_pretty, series_csv};
 use isostate_core::observer::Series;
@@ -352,7 +360,7 @@ fn run_bin(r: &RunResult) -> Vec<u8> {
 /// era's hashes are those of every run before the second era was added) or on
 /// to 2050.
 #[allow(non_snake_case)]
-fn run(start: &Start, to_2050: bool) -> RunResult {
+fn run(start: &Start, to_2050: bool, history: &mut Option<trace::History>) -> RunResult {
     let mut P = default_params();
     landfall::set_start(&mut P, start.word).expect("the start is one of the two");
     P.seed = 7;
@@ -360,7 +368,10 @@ fn run(start: &Start, to_2050: bool) -> RunResult {
     if to_2050 {
         P.end_year = Some(END);
     }
-    sim::run_with(&P, default_content(), false, true).expect("money is conserved")
+    match history {
+        Some(h) => h.run(&P),
+        None => sim::run_with(&P, default_content(), false, true).expect("money is conserved"),
+    }
 }
 
 fn dump(dir: &std::path::Path, csv: &str, news: &str, bin: &[u8]) {
@@ -374,8 +385,8 @@ fn dump(dir: &std::path::Path, csv: &str, news: &str, bin: &[u8]) {
 /// (`blind_series`, `blind_news`); and, to set against the run to 2050, its
 /// months hashed strictly and its news without the chronicle's marks
 /// (`news_unmarked`).
-fn first_era(start: &Start, dump_to: Option<&std::path::Path>) -> ([u64; FIRST], [u64; 3]) {
-    let r = run(start, false);
+fn first_era(start: &Start, dump_to: Option<&std::path::Path>, history: &mut Option<trace::History>) -> ([u64; FIRST], [u64; 3]) {
+    let r = run(start, false, history);
     let csv = series_csv(&r);
     if let Some(dir) = dump_to {
         dump(dir, &csv, &events_json(&r), &run_bin(&r));
@@ -389,8 +400,8 @@ fn first_era(start: &Start, dump_to: Option<&std::path::Path>) -> ([u64; FIRST],
 /// The run to 2050: the second era's four (its months and news after 1900,
 /// and its whole run.bin), and, to set against the run to 1900, the hashes of
 /// its months up to 1900 and of its news up to 1900 without the marks.
-fn to_2050(start: &Start, dump_to: Option<&std::path::Path>) -> ([u64; 4], [u64; 3], Series) {
-    let r = run(start, true);
+fn to_2050(start: &Start, dump_to: Option<&std::path::Path>, history: &mut Option<trace::History>) -> ([u64; 4], [u64; 3], Series) {
+    let r = run(start, true, history);
     let csv = series_csv(&r);
     let bin = run_bin(&r);
     if let Some(dir) = dump_to {
@@ -535,18 +546,30 @@ fn check(start: &Start) {
     let want = stored(start);
     let (file, what) = (start.file, start.what);
     let dump_to = std::env::var("ISOSTATE_GOLDEN_DUMP").ok().map(std::path::PathBuf::from);
-    // the run to 1900 and two runs to 2050 at once: each has its own state, so the two
-    // runs to 2050 must agree to the last bit
+    let mode = trace::Mode::read();
+    let (mut short, mut one, mut two) = (mode.history(), mode.history(), mode.history());
+    // Rust's harness may run the two starts together. Serial excludes the
+    // other start as well, but keeps a fresh thread for each simulation.
+    static SERIAL: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let serial = mode == trace::Mode::Serial;
+    let turn = serial.then(|| SERIAL.lock().unwrap_or_else(|e| e.into_inner()));
     let ((early, early_strict), (late, late_early, one_series), (again, again_early, two_series)) = std::thread::scope(|s| {
-        let a = s.spawn(|| first_era(start, dump_to.as_ref().map(|d| d.join(start.dump)).as_deref()));
-        let b = s.spawn(|| to_2050(start, dump_to.as_ref().map(|d| d.join(format!("{}-2050", start.dump))).as_deref()));
-        let c = s.spawn(|| to_2050(start, dump_to.as_ref().map(|d| d.join(format!("{}-2050-again", start.dump))).as_deref()));
-        (
-            a.join().expect("the run to 1900 finished"),
-            b.join().expect("the first run to 2050 finished"),
-            c.join().expect("the second run to 2050 finished"),
-        )
+        let a = || first_era(start, dump_to.as_ref().map(|d| d.join(start.dump)).as_deref(), &mut short);
+        let b = || to_2050(start, dump_to.as_ref().map(|d| d.join(format!("{}-2050", start.dump))).as_deref(), &mut one);
+        let c = || to_2050(start, dump_to.as_ref().map(|d| d.join(format!("{}-2050-again", start.dump))).as_deref(), &mut two);
+        let (a, b, c) = if serial {
+            (s.spawn(a).join(), s.spawn(b).join(), s.spawn(c).join())
+        } else {
+            let (a, b, c) = (s.spawn(a), s.spawn(b), s.spawn(c));
+            (a.join(), b.join(), c.join())
+        };
+        (a.expect("the run to 1900 finished"), b.expect("the first run to 2050 finished"), c.expect("the second run to 2050 finished"))
     });
+    drop(turn);
+    let traced_difference = match (short, one, two) {
+        (Some(short), Some(one), Some(two)) => trace::report(start.word, mode, &short, &one, &two),
+        _ => false,
+    };
     let glue = |e: [u64; FIRST], l: [u64; 4]| -> Hashes { std::array::from_fn(|i| if i < FIRST { e[i] } else { l[i - FIRST] }) };
     let first = glue(early, late);
     let difference = first_difference(&one_series, &two_series);
@@ -554,7 +577,7 @@ fn check(start: &Start) {
         let one = glue(late_early, late);
         let two = glue(again_early, again);
         panic!(
-            "\n\nThe game's run is not repeatable: two runs of {what} to 2050, side by side in one process, \
+            "\n\nThe game's run is not repeatable: two runs of {what} to 2050, {} in one process, \
              disagree. {}\n\
              Differences in the stored series and records: {}.\n\
              first\n{}second\n{}\n\
@@ -563,6 +586,7 @@ fn check(start: &Start) {
              This is a fault whatever the stored hashes say. Something in the run reads what is not the rules and the \
              island: a clock, a thread, an environment variable, a global, or the order of a hash map that is walked. \
              The date in run.bin is already set aside. Find it before taking any hash.\n",
+            if serial { "one after the other" } else { "side by side" },
             difference.as_deref().unwrap_or("All unrounded monthly readings agree."),
             which(&one, &two),
             lines(&one),
@@ -584,6 +608,7 @@ fn check(start: &Start) {
             start.dump
         );
     }
+    assert!(!traced_difference, "The state or random streams diverged for {what}. See the first differences in the trace.");
     if let Ok(why) = std::env::var("ISOSTATE_GOLDEN_WRITE") {
         assert!(!why.trim().is_empty(), "ISOSTATE_GOLDEN_WRITE must say what moved the hashes and why");
         // a start whose seven did not move keeps its file, and its history, as it was
