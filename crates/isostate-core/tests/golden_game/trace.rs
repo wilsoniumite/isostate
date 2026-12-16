@@ -33,6 +33,35 @@ struct Point {
     when: String,
     fields: Vec<(&'static str, u64)>,
     rngs: Rngs,
+    #[cfg(feature = "wage-trace")]
+    market: Vec<isostate_core::econ::WageTrace>,
+}
+
+/// The first different market may precede the first difference in a
+/// recorded price. Keep the candidate wage apart from a shortage ruling.
+#[cfg(feature = "wage-trace")]
+fn market_difference(a: &Point, b: &Point) -> Option<String> {
+    use isostate_core::econ::WageTrace;
+    for (x, y) in a.market.iter().zip(&b.market) {
+        if x.town != y.town {
+            return Some(format!("{} active towns differ, {} vs {}", a.when, x.town, y.town));
+        }
+        if x.fields != y.fields {
+            let mut rows = Vec::new();
+            for (i, name) in WageTrace::NAMES.iter().enumerate() {
+                let (p, q) = (x.fields[i], y.fields[i]);
+                if p != q {
+                    rows.push(if matches!(*name, "land coefficients" | "works") {
+                        format!("{name} fingerprints {p:#018x} vs {q:#018x}")
+                    } else {
+                        format!("{name} {:?} vs {:?}", f64::from_bits(p), f64::from_bits(q))
+                    });
+                }
+            }
+            return Some(format!("{} town {} ({})", a.when, x.town, rows.join(", ")));
+        }
+    }
+    (a.market.len() != b.market.len()).then(|| format!("{} number of active towns", a.when))
 }
 
 fn fingerprint(words: impl Iterator<Item = u64>) -> u64 {
@@ -41,6 +70,28 @@ fn fingerprint(words: impl Iterator<Item = u64>) -> u64 {
 
 fn bits(xs: &[f64]) -> u64 {
     fingerprint(xs.iter().map(|x| x.to_bits()))
+}
+
+/// On the two months where an earlier comparison parted, settle the
+/// labour market again from the same opening state. Evaluate all forty
+/// midpoints on this copy, even when Newton's shortcut would skip them.
+#[cfg(feature = "wage-trace")]
+fn check_plain(game: &sim::Sim, mut before: isostate_core::State) {
+    before.plain_bisection = true;
+    isostate_core::econ::step_month(&mut before, &game.content, &game.params);
+    let observed = &game.st.wage_trace;
+    assert!(!observed.is_empty());
+    assert_eq!(observed.len(), before.wage_trace.len());
+    for (x, y) in observed.iter().zip(&before.wage_trace) {
+        assert_eq!(x.town, y.town);
+        // The estimate of the root itself is absent on the plain path.
+        for (i, label) in isostate_core::econ::WageTrace::NAMES.iter().enumerate() {
+            if *label != "root" {
+                assert_eq!(x.fields[i], y.fields[i], "{}-08 town {} {label}, shortcut vs plain: {x:?} vs {y:?}", game.year, x.town);
+            }
+        }
+    }
+    eprintln!("Golden wages {}-08: shortcut and plain agree in {} active towns.", game.year, observed.len());
 }
 
 impl History {
@@ -52,7 +103,13 @@ impl History {
         while game.year <= game.end_year {
             let year = game.year;
             for month in 0..12 {
+                #[cfg(feature = "wage-trace")]
+                let before = (month == 7 && matches!(year, 1751 | 1921)).then(|| game.st.clone());
                 sim::run_month(&mut game, month).expect("money is conserved");
+                #[cfg(feature = "wage-trace")]
+                if let Some(state) = before {
+                    check_plain(&game, state);
+                }
                 self.note(&game, format!("{year}-{:02}", month + 1));
             }
             sim::end_year(&mut game);
@@ -71,6 +128,13 @@ impl History {
             ("pop", bits(&st.pop)),
             ("wage", bits(&st.wage)),
             ("price", bits(&st.price.data)),
+            ("expected prices", bits(&st.pexp.data)),
+            ("outflow", bits(&st.outflow.data)),
+            ("previous land labour", bits(&st.ex_Lprev)),
+            ("cart bill", bits(&st.cart_bill)),
+            ("carters", bits(&st.carters)),
+            ("implements", bits(&st.imp_pc)),
+            ("tools multiplier", bits(&st.tools_mult)),
             ("inv", bits(&st.inv.data)),
             ("fill", bits(&st.fill.data)),
             ("hh_cash", bits(&st.hh_cash)),
@@ -83,12 +147,18 @@ impl History {
             ("f_K", bits(&st.f_K[..n])),
             ("f_cash", bits(&st.f_cash[..n])),
             ("f_prod", bits(&st.f_prod[..n])),
+            ("f_fill", bits(&st.f_fill[..n])),
+            ("f_labor", bits(&st.f_labor[..n])),
             ("method_A", bits(&st.method_A)),
             ("know", bits(&st.know.data)),
             ("harvest_town", bits(&st.harvest_town)),
             ("monthly readings", if game.t == 0 { 0 } else { fingerprint(st.series.data.iter().map(|v| v[game.t - 1].to_bits())) }),
         ];
-        self.0.push(Point { when, fields, rngs: game.rngs.clone() });
+        self.0.push(Point {
+            when, fields, rngs: game.rngs.clone(),
+            #[cfg(feature = "wage-trace")]
+            market: st.wage_trace.clone(),
+        });
     }
 
     /// Compare only the shared span. The number of points is checked in
@@ -121,10 +191,15 @@ impl History {
                 break;
             }
         }
-        if state.is_none() && draws.is_none() {
+        #[cfg(feature = "wage-trace")]
+        let market = self.0.iter().zip(&other.0).find_map(|(a, b)| market_difference(a, b));
+        #[cfg(not(feature = "wage-trace"))]
+        let market: Option<String> = None;
+        if state.is_none() && draws.is_none() && market.is_none() {
             return None;
         }
-        Some(format!("First state difference {}. First RNG difference {}.", state.as_deref().unwrap_or("none"), draws.as_deref().unwrap_or("none")))
+        let extra = market.map_or_else(String::new, |v| format!(" First labour market difference {v}."));
+        Some(format!("First state difference {}. First RNG difference {}.{extra}", state.as_deref().unwrap_or("none"), draws.as_deref().unwrap_or("none")))
     }
 }
 
@@ -145,7 +220,11 @@ pub(super) fn report(start: &str, mode: Mode, short: &History, one: &History, tw
 
 #[test]
 fn the_trace_separates_december_from_the_close_and_stops_at_the_shorter_run() {
-    let point = |when: &str| Point { when: when.to_owned(), fields: vec![("wage", 1)], rngs: isostate_core::rng::make_rngs(7) };
+    let point = |when: &str| Point {
+        when: when.to_owned(), fields: vec![("wage", 1)], rngs: isostate_core::rng::make_rngs(7),
+        #[cfg(feature = "wage-trace")]
+        market: Vec::new(),
+    };
     let short = History(vec![point("1900-12"), point("1900 close")]);
     let mut long = History(vec![point("1900-12"), point("1900 close"), point("1901-01")]);
     long.0[2].fields[0].1 = 2;
@@ -156,4 +235,19 @@ fn the_trace_separates_december_from_the_close_and_stops_at_the_shorter_run() {
     long.0[0].fields[0].1 = 2;
     let diff = short.difference(&long).unwrap();
     assert!(diff.contains("1900-12 (wage)") && diff.contains("1900 close (harvest)"));
+}
+
+#[cfg(feature = "wage-trace")]
+#[test]
+fn trace_finds_the_market_even_when_the_shortage_rule_hides_the_wage() {
+    let history = || History(vec![Point {
+        when: "1834-08".into(), fields: Vec::new(), rngs: isostate_core::rng::make_rngs(7),
+        market: vec![isostate_core::econ::WageTrace { town: 3, fields: [0; 12] }],
+    }]);
+    let first = history();
+    let mut second = history();
+    assert!(first.difference(&second).is_none());
+    second.0[0].market[0].fields[10] = 4.0_f64.to_bits();
+    let diff = first.difference(&second).unwrap();
+    assert!(diff.contains("1834-08 town 3 (before shortage 0.0 vs 4.0)") && !diff.contains("after shortage"));
 }

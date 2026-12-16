@@ -459,6 +459,27 @@ pub fn step_month(st: &mut State, C: &Content, P: &Params) {
     month_ledger(st, C, P);
 }
 
+/// One active town's wage search in a diagnostic build. Read the
+/// inputs actually used, before and after the shortcut and rationing.
+#[cfg(feature = "wage-trace")]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WageTrace {
+    pub town: usize,
+    pub fields: [u64; 12],
+}
+
+#[cfg(feature = "wage-trace")]
+impl WageTrace {
+    pub const NAMES: [&'static str; 12] = [
+        "supply", "lower", "upper", "land coefficients", "land carried", "land capped",
+        "works", "midpoint demand", "root", "log wage", "before shortage", "after shortage",
+    ];
+
+    fn fingerprint(xs: impl IntoIterator<Item = f64>) -> u64 {
+        xs.into_iter().fold(0xcbf2_9ce4_8422_2325, |h, x| (h ^ x.to_bits()).wrapping_mul(0x0000_0100_0000_01b3))
+    }
+}
+
 /// `step_month`, giving back the month's ledger of buyers (ledger.rs): what
 /// each line asked and got, and what each market was asked and sold. For a
 /// test that the ledger agrees with the books (`tests/ledger.rs`).
@@ -946,6 +967,8 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         (d + df, dd)
     };
     let mut w = vec![0.0; T];
+    #[cfg(feature = "wage-trace")]
+    let mut trace = Vec::new();
     for t in 0..T {
         let too_much = |x: f64| town_demand(t, x, false).0 > supply[t];
         // prices: a test may ask for the plain bisection, to check the shortcut against it
@@ -957,7 +980,21 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
                 (d - supply[t], dd)
             })
         };
-        w[t] = m::exp(bisect_log_wage(lo[t], hi[t], &too_much, root));
+        let log_wage = bisect_log_wage(lo[t], hi[t], &too_much, root);
+        w[t] = m::exp(log_wage);
+        #[cfg(feature = "wage-trace")]
+        if st.town_active[t] {
+            let works = town_firms[t].iter().flat_map(|&i| [pout[i], nonlabor[i], l[i], take[i], K[i], phi_prev[i], Lprev_f[i]]);
+            trace.push(WageTrace {
+                town: t,
+                fields: [
+                    supply[t].to_bits(), lo[t].to_bits(), hi[t].to_bits(),
+                    WageTrace::fingerprint(sum_x[t * NS..(t + 1) * NS].iter().copied()), sum_l[t].to_bits(), cap_l[t].to_bits(),
+                    WageTrace::fingerprint(works), town_demand(t, 0.5 * (lo[t] + hi[t]), false).0.to_bits(),
+                    root.map_or(f64::NAN.to_bits(), f64::to_bits), log_wage.to_bits(), w[t].to_bits(), 0,
+                ],
+            });
+        }
         if !st.town_active[t] {
             w[t] = 0.0;
         }
@@ -966,6 +1003,13 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     // highest wage is held at that wage, and below its employers are cut to the
     // hands it has (no town is short, and nothing is asked, while the rule is off)
     let short = crate::hands::short_towns(st, P, &hi, &supply, &|t, x| town_demand(t, x, false).0, &mut w);
+    #[cfg(feature = "wage-trace")]
+    {
+        for line in &mut trace {
+            line.fields[11] = w[line.town].to_bits();
+        }
+        st.wage_trace = trace;
+    }
     // final demand at the clearing wage, unit by unit. Python evaluates
     // lam * (Cc / w)^(1/alpha); lam * Cc^(1/alpha) * w^(-1/alpha) is the same number
     // (to an ulp or two) and reuses the power already taken for the bisection.
