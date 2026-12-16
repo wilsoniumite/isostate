@@ -1,0 +1,15 @@
+# Wrought iron made directly in a bloomery or from pig iron in a finery.
+# The two irons keep the same weight per unit and loss in storage as
+# iron had when sold together. The bill for the finery is the estimate
+# for a forge in data/plant.toml, as it is for the bloomery.
+[[trade]]
+good = "bar_iron"
+label = "Wrought iron"
+color = "#879aa7"
+decay = 0.002
+kg = 18.1
+method = "finery"
+works = "Finery forge"
+group = "iron"
+row = "wrought iron by finery"
+separate_from = { good = "iron", label = "Cast iron" }

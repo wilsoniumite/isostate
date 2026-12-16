@@ -911,3 +911,130 @@ first two opened such a works. The last two first made tools in
 1800 and 1802 and supplied just 0.108% and 0.034% of tools
 through 1900. The importance of the trade depends on much more
 than the hours saved at the hammer.
+
+## The furnace lining, 16 December 2026
+
+Add [a kiln for firebrick](../designs/matter-compile.md) to the
+coke trial. Both islands have the same 32 goods and the same
+list of works. In one, five makers of iron and steel buy their
+lining. An oven or gasworks also buys firebrick to build with.
+In the comparison those works do the extra work themselves.
+Each has its own opening prices and stocks, so the two histories
+can part in 1750. Measure a load of iron as above.
+
+| Start | Firebrick | Iron per head 1881–1900 | Hours 1881–1900 | Iron per head 2031–50 | Hours 2031–50 |
+|---|---|---:|---:|---:|---:|
+| Settled | Made inside | 2.19 | 11.19 | 4.22 | 3.76 |
+| Settled | Bought | 2.45 | 5.01 | 4.42 | 2.16 |
+| Landfall | Made inside | 1.76 | 16.16 | 3.07 | 99.31 |
+| Landfall | Bought | 2.33 | 14.14 | 2.58 | 167.14 |
+
+On fifteen islands the separate kiln made firebrick in 1750.
+On landfall 5 it started in 1753. The eight landfalls together
+went from fifteen years with hunger to ten in 1770–1900, and
+from one to 73 in 1901–2050. Of those 73 years, 70 were on
+area 4. The most places for works used on any island came to
+275,781 out of 500,000.
+
+### Oakham loses its ore
+
+On landfall 4 with the separate kiln, the cold and hot blast
+furnaces burning coke in Oakham made 32,913 loads of iron a
+month in 1927. In 1928 they had capacity for 122,141 loads a
+month and made less than one. The town could fill their orders
+for coke, ore and stone. Almost no firebrick reached them. When
+the lining came back the furnaces made over 32,000 loads a
+month in both 1929 and 1930.
+
+The mine had opened in 1834. In 1928 the town held over a
+million loads of ore. The merchants ordered no more from the
+pit that year. The men still on the books raised 23,300 loads
+a month. In 1929 the mine raised 7,250 with 0.63 of a hand
+on average. Below one hand the pit ceased to reserve its square.
+The town took it at the end of 1929, in the first year of
+slack work. The usual ten idle years before abandonment never
+came into play. By 1931 the furnaces had their lining but no
+ore. They made nothing. The island
+still had over a million loads of ore on hand.
+
+The island's population peaked at 2.67 million in 1941.
+In 2050 it had 9,182 people, against 2.92 million with
+firebrick made inside. The comparison from 1750 alone cannot
+tell us how much of that fall came from the loss of one pit.
+
+### What one more December buys
+
+Take a copy of that island after December's work in 1929, before
+the yearly review. In one copy let the town grow as usual. In a
+second mark just that square as mine ground for the review. In a
+third do so every December the pit still has its lease and the
+town could take the site. Leave the workers, wages, stores,
+machinery and random draws alone. The copy left alone repeats
+every year's population and output of ore and iron to the
+precision of the survey.
+
+With the ground kept, the mine hired 18.86 hands in 1930 and
+raised 79,545 loads a month. In 1931 Oakham made 62,050 loads
+of iron a month. The island went on growing past three million
+people. In the second copy the town took the pit at the end of
+1955. In the third the pit closed after ten slack years at the
+end of 1964. Even with the ground secure the last year's output
+was under one load.
+
+| Keep the ground | Peak year | Peak population | Population in 2050 | Years with hunger from 1929 |
+|---|---:|---:|---:|---:|
+| As usual | 1941 | 2,672,566 | 9,182 | 70 |
+| December 1929 | 1957 | 3,104,966 | 17,103 | 69 |
+| While leased | 1958 | 3,108,386 | 17,948 | 67 |
+
+Taking the ground explains the loss of this supply in 1931.
+Keeping it buys another generation. Look next at why it paid
+so little to mine the ore still there. On landfall 5 with a
+separate oven, following the [shortage of iron](../designs/iron-supply.md)
+leads all the way back to orders for ordinary bricks.
+
+## Two kinds of iron, 16 December 2026
+
+[Give wrought iron a market of its own](../designs/matter-compile.md)
+alongside coke and firebrick. Keep all 33 goods in both runs. With
+the irons pooled the finery can still open and put bars in store.
+No works orders them separately. With the irons apart the bloomery
+and finery supply the smiths and the builders of new ironworks.
+
+### What the smith charges
+
+Hours of wages for a unit of tools, averaged over 1881–1900 on
+each island. Give the eight islands of each start equal weight.
+
+| Start | Iron market | Mean hours | Median hours | Years with hunger 1770–1900 | Years with hunger 1901–2050 |
+|---|---|---:|---:|---:|---:|
+| Settled | Pooled | 14.13 | 9.45 | 7 | 12 |
+| Settled | Separate | 13.32 | 6.08 | 5 | 26 |
+| Landfall | Pooled | 27.09 | 3.92 | 7 | 57 |
+| Landfall | Separate | 102.34 | 1.44 | 3 | 71 |
+
+On ten of the sixteen islands tools became cheaper. On landfall 39
+the price rose from 70.46 hours to 715.54. That one island is
+enough to turn the mean for the landfalls. The figures for hunger
+are sums of island years. Area 4 accounts for 54 of the 57 late
+years on landfall with pooled iron and 69 of the 71 with the
+markets apart.
+
+### Where the first bar comes from
+
+The first forge has to buy bars to build with. The opening can
+get round this by having works already built and stock on hand.
+The island still guarantees a maker of `iron`, which now means
+cast iron. It makes no such promise for bars. Count a trade as
+under way when it averages at least a load a month for a year.
+With two irons the finery reached that mark between 1761 and
+1849. On landfall 4 the bloomery reached it in 1825, the smiths
+in 1837 and the finery in 1849. With one iron the smiths reached
+it in 1781.
+
+The split also leaves some old uses of `iron` in place. The
+household price of implements, the names read by discoveries and
+the rails made by works with their own refining still refer to
+the old good. Before making this the usual world, try providing
+the tools and bars that founding a works actually takes and
+check each of those uses.

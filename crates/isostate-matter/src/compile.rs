@@ -27,7 +27,7 @@ use crate::{history, kinds, worlds};
 // Shared with the small core program that measures the provisional world's sales.
 mod fingerprint;
 mod trade;
-pub use trade::Trade;
+pub use trade::{Separation, Trade};
 
 /// A hand-month, hours: 26 days of 8 (`haul::HOURS_A_MONTH`).
 pub const HOURS_A_MONTH: f64 = 208.0;
@@ -191,6 +191,13 @@ pub struct Hand {
     /// own bills as they were, with those processes still inside them.
     #[serde(default)]
     pub keep_folded: bool,
+    /// Keep just these goods inside their buyers in a comparison of several trades.
+    #[serde(default)]
+    pub fold_good: Vec<String>,
+    /// In an opening comparison, start goods without a known producer
+    /// at the core's ceiling. Keep the price from the card as their base.
+    #[serde(default)]
+    pub open_dear: bool,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -426,6 +433,8 @@ pub struct GGood {
     pub price: f64,
     pub unit_t: Option<f64>,
     pub no_mass: bool,
+    /// This good already opens at the ceiling under the game's rules.
+    pub opens_dear: bool,
     /// units of heat a unit, where it is a fuel (`[heat]`)
     pub heat: f64,
 }
@@ -505,6 +514,9 @@ pub fn read_game(text: &str) -> Result<Game, String> {
         }
         if t.get("no_mass").is_some() {
             x.no_mass = true;
+        }
+        if let Some(b) = t.get("opens_dear").and_then(|v| v.as_bool()) {
+            x.opens_dear = b;
         }
         x.heat = heat.get(&name).copied().unwrap_or(0.0);
     }
@@ -1447,17 +1459,32 @@ pub fn compile_with_opening(mx: &Matter, content: &str, tasks: &str, hand_text: 
     if !trades.is_empty() && (!arm.methods || !arm.land || arm.prices == Prices::Today) {
         return Err("a new trade needs the whole world and prices from the cards".into());
     }
+    let mut renamed = BTreeMap::new();
     for t in &trades {
+        if let Some(s) = &t.separate_from {
+            if !hand.keep_folded && !hand.fold_good.contains(&t.good)
+                && renamed.insert(&s.good, &s.label).is_some_and(|label| label != &s.label)
+            {
+                return Err(format!("separate_from: conflicting names for the remaining {}", s.good));
+            }
+        }
         t.add(mx, &mut game, &mut hand)?;
     }
     let opening = sales.map(toml::from_str::<Opening>).transpose().map_err(|e| format!("opening sales: {e}"))?;
     let stocks = opening.as_ref().map(|o| o.stocks(&game)).transpose()?;
     let (mut map, map_notes) = build_map(mx, &game, &hand)?;
-    if hand.keep_folded {
-        if trades.is_empty() {
-            return Err("keep_folded needs at least one new trade".into());
+    if hand.keep_folded && (trades.is_empty() || !hand.fold_good.is_empty()) {
+        return Err("keep_folded needs at least one new trade and no fold_good".into());
+    }
+    for (i, good) in hand.fold_good.iter().enumerate() {
+        if !trades.iter().any(|t| &t.good == good) || hand.fold_good[..i].contains(good) {
+            return Err(format!("fold_good: {good:?} must name one new trade, once"));
         }
-        map.of.retain(|_, (name, _)| !trades.iter().any(|t| t.good == *name));
+    }
+    if hand.keep_folded || !hand.fold_good.is_empty() {
+        map.of.retain(|_, (name, _)| {
+            if hand.keep_folded { !trades.iter().any(|t| t.good == *name) } else { !hand.fold_good.contains(name) }
+        });
     }
     let cache = std::cell::RefCell::new(BTreeMap::new());
     let ch = &hand.chosen;
@@ -1627,6 +1654,11 @@ pub fn compile_with_opening(mx: &Matter, content: &str, tasks: &str, hand_text: 
     }
     if hand.keep_folded {
         let _ = writeln!(ct, "# Comparison only. The extra trades are known but the buyers still do the work themselves.");
+    } else if !hand.fold_good.is_empty() {
+        let _ = writeln!(ct, "# Comparison only. The buyers still make these goods themselves: {}.", hand.fold_good.join(", "));
+    }
+    if hand.open_dear {
+        let _ = writeln!(ct, "# Comparison only. Goods with no land sector or known maker open at the ceiling.");
     }
     if let Some(o) = &opening {
         let _ = writeln!(ct, "# Opening stocks from this world's sales on both starts ({}). The core opens with twice stock0 per head.", o.fingerprint);
@@ -1636,11 +1668,20 @@ pub fn compile_with_opening(mx: &Matter, content: &str, tasks: &str, hand_text: 
     let _ = writeln!(ct, "\n[meta]\ngoods = [");
     for g in &game.goods {
         let mut keys = vec![format!("name = \"{}\"", g.name)];
+        if let Some(label) = renamed.get(&g.name) {
+            keys.push(format!("label = {label:?}"));
+        }
         if let Some(t) = g.unit_t {
             keys.push(format!("weight = {}", fmt(sig(t / 0.0181, 2))));
         }
         let price = if arm.prices == Prices::Today { g.price } else { p_world[&g.name] };
         keys.push(format!("price = {}", fmt(price)));
+        if hand.open_dear && !g.opens_dear
+            && !game.sectors.iter().any(|s| s.good == g.name)
+            && !game.methods.iter().any(|m| m.known && m.output == g.name)
+        {
+            keys.push("opens_dear = true".into());
+        }
         if let Some(t) = trades.iter().find(|t| t.good == g.name) {
             if !(price.is_finite() && price > 0.0) {
                 return Err(format!("trade {} has no positive base price", g.name));
@@ -1713,6 +1754,8 @@ pub fn compile_with_opening(mx: &Matter, content: &str, tasks: &str, hand_text: 
                     return Err(format!("trade {} needs a complete bill without its own output", t.good));
                 }
                 let _ = writeln!(ct, "label = {:?}\noutput = {:?}\ngroup = {:?}\nknown = true\nA0 = 1.0\nK0 = {}", t.works, t.good, t.group, fmt(gm.k0));
+            } else if base.methods.iter().any(|m| m.name == c.method && m.output != c.output) {
+                let _ = writeln!(ct, "output = {:?}", c.output);
             }
             if let Some(k) = &c.capital {
                 let _ = writeln!(ct, "capital = {}", table(k));

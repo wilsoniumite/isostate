@@ -51,10 +51,174 @@ fn the_compile_gives_the_same_bytes_twice() {
 }
 
 const COKE: &str = include_str!("../data/trades/coke.toml");
+const FIREBRICK: &str = include_str!("../data/trades/firebrick.toml");
+const BARS: &str = include_str!("../data/trades/bar_iron.toml");
 
 fn with_trades(extra: &str) -> Result<compile::Written, String> {
     let t = texts();
     compile::compile(matter(), &t.content, &t.tasks, &format!("{}\n{extra}", t.hand), &Arm::default(), &t.commit)
+}
+
+#[test]
+fn a_furnace_can_buy_coke_and_its_lining_separately() {
+    let t = texts();
+    let both = format!("{COKE}\n{FIREBRICK}");
+    let control = compile::compile(matter(), &t.content, &t.tasks, &format!("fold_good = [\"firebrick\"]\n{}\n{both}", t.hand), &Arm::default(), &t.commit).unwrap();
+    let traded = with_trades(&both).unwrap();
+    let kiln = traded.cards.iter().find(|c| c.method == "firebrick_kiln").unwrap();
+    assert!(!kiln.inputs.contains_key("firebrick"));
+    assert!(kiln.inputs["clay"] > 0.0 && kiln.heat > 0.0);
+    let mut buyers = Vec::new();
+    let mut builders = Vec::new();
+    let close = |a: f64, b: f64| assert!((a - b).abs() < 1e-9, "{a} instead of {b}");
+    for (a, b) in control.cards.iter().zip(&traded.cards) {
+        assert_eq!(a.method, b.method);
+        assert_eq!(a.inputs.get("coke"), b.inputs.get("coke"));
+        if matches!(b.method.as_str(), "coke_furnace" | "hot_blast") {
+            assert!(b.inputs["coke"] > 0.0);
+        }
+        // A lining also goes into the plant of two trades. The plant
+        // bill used to charge only the clay and stone behind the brick.
+        if a.capital != b.capital {
+            builders.push(a.method.as_str());
+            let (before, after) = (a.capital.as_ref().unwrap(), b.capital.as_ref().unwrap());
+            let brick = after["firebrick"];
+            for g in before.keys().chain(kiln.acc.inputs.keys()) {
+                let used = |m: &std::collections::BTreeMap<String, f64>| m.get(g).copied().unwrap_or_default();
+                close(used(before), used(after) + brick * used(&kiln.acc.inputs));
+            }
+        }
+        let Some(&n) = b.acc.inputs.get("firebrick") else {
+            assert_eq!(a.acc.inputs, b.acc.inputs);
+            continue;
+        };
+        buyers.push(a.method.as_str());
+        close(n * kiln.per_unit, a.acc.folds["mat:fireclay_brick"].1);
+        assert!(!b.acc.folds.contains_key("mat:fireclay_brick"));
+        for g in a.acc.inputs.keys().chain(kiln.acc.inputs.keys()) {
+            let amount = |c: &compile::Card| c.acc.inputs.get(g).copied().unwrap_or_default();
+            close(amount(a), amount(b) + n * amount(kiln));
+        }
+        close(a.acc.heat, b.acc.heat + n * kiln.acc.heat);
+        for k in 0..5 {
+            close(a.acc.hours[k], b.acc.hours[k] + n * kiln.acc.hours[k]);
+        }
+    }
+    assert_eq!(buyers, ["charcoal_furnace", "coke_furnace", "crucible_steel", "bessemer", "hot_blast"]);
+    assert_eq!(builders, ["gasworks", "coke_oven"]);
+}
+
+#[test]
+fn smiths_take_wrought_iron_and_the_converter_still_takes_pig() {
+    let old = world(&Arm::default());
+    let new = with_trades(BARS).unwrap();
+    let card = |name: &str| new.cards.iter().find(|c| c.method == name).unwrap();
+    let finery = card("finery");
+    let bloomery = card("bloomery");
+    assert_eq!(finery.output, "bar_iron");
+    assert_eq!(bloomery.output, "bar_iron");
+    assert!(finery.acc.inputs["iron"] > 1.0);
+    assert!(!bloomery.inputs.contains_key("iron"));
+    assert!(bloomery.inputs["iron_ore"] > 0.0);
+    for maker in ["charcoal_furnace", "coke_furnace", "hot_blast"] {
+        assert_eq!(card(maker).output, "iron");
+    }
+    for maker in ["smithy", "crucible_steel"] {
+        let before = old.cards.iter().find(|c| c.method == maker).unwrap();
+        let after = card(maker);
+        assert_eq!(before.acc.inputs["iron"], after.acc.inputs["bar_iron"]);
+        assert!(!after.acc.inputs.contains_key("iron"));
+    }
+    for maker in ["bessemer", "forge_rails", "rolling_mill"] {
+        assert!(card(maker).inputs["iron"] > 0.0);
+        assert!(!card(maker).inputs.contains_key("bar_iron"));
+    }
+    let overlay: toml::Value = toml::from_str(&new.files.iter().find(|(k, _)| k == "content.toml").unwrap().1).unwrap();
+    let lines = overlay["method"].as_array().unwrap();
+    let outputs: Vec<_> = lines.iter().filter(|m| m.get("output").and_then(|v| v.as_str()) == Some("bar_iron"))
+        .map(|m| m["name"].as_str().unwrap()).collect();
+    assert_eq!(outputs, ["bloomery", "finery"]);
+}
+
+#[test]
+fn separating_the_two_irons_conserves_both_the_materials_and_the_plant() {
+    let old = with_trades(&format!("{COKE}\n{FIREBRICK}")).unwrap();
+    let new = with_trades(&format!("{COKE}\n{FIREBRICK}\n{BARS}")).unwrap();
+    let reunite = |bill: &std::collections::BTreeMap<String, f64>| {
+        let mut bill = bill.clone();
+        if let Some(bars) = bill.remove("bar_iron") {
+            *bill.entry("iron".into()).or_default() += bars;
+        }
+        bill
+    };
+    for (a, b) in old.cards.iter().zip(&new.cards) {
+        assert_eq!(a.method, b.method);
+        assert_eq!((a.heat, a.labor), (b.heat, b.labor));
+        assert_eq!(a.capital.is_some(), b.capital.is_some());
+        let plant = a.capital.as_ref().zip(b.capital.as_ref());
+        for (before, after) in std::iter::once((&a.inputs, &b.inputs)).chain(plant) {
+            let joined = reunite(after);
+            assert!(before.keys().eq(joined.keys()), "{}", a.method);
+            for (g, n) in before {
+                assert!((n - joined[g]).abs() < 1e-10, "{}: {g}", a.method);
+            }
+        }
+    }
+}
+
+#[test]
+fn the_comparison_keeps_both_old_irons_under_one_name() {
+    let t = texts();
+    let old = with_trades(COKE).unwrap();
+    let hand = format!("fold_good = [\"bar_iron\"]\n{}\n{COKE}\n{BARS}", t.hand);
+    let control = compile::compile(matter(), &t.content, &t.tasks, &hand, &Arm::default(), &t.commit).unwrap();
+    assert_eq!(control.cards.last().unwrap().method, "finery");
+    for (a, b) in old.cards.iter().zip(&control.cards) {
+        assert_eq!((&a.method, &a.output, &a.inputs, &a.capital), (&b.method, &b.output, &b.inputs, &b.capital));
+        assert_eq!((a.heat, a.labor), (b.heat, b.labor));
+    }
+}
+
+#[test]
+fn separating_a_product_keeps_the_old_unit_and_the_principal_good() {
+    for extra in [
+        BARS.replace("kg = 18.1", "kg = 29"),
+        BARS.replace("good = \"iron\"", "good = \"steel\""),
+        BARS.replace("wrought iron by finery", "blast furnace 9 m, charcoal, cold blast"),
+    ] {
+        assert!(with_trades(&extra).is_err());
+    }
+}
+
+#[test]
+fn opening_dear_does_not_change_base_prices_or_quote_an_oven_out_of_reach() {
+    let t = texts();
+    let ordinary = with_trades(COKE).unwrap();
+    let hand = format!("open_dear = true\n{}\n{COKE}", t.hand);
+    let dear = compile::compile(matter(), &t.content, &t.tasks, &hand, &Arm::default(), &t.commit).unwrap();
+    let overlay = |w: &compile::Written| -> toml::Value {
+        toml::from_str(&w.files.iter().find(|(k, _)| k == "content.toml").unwrap().1).unwrap()
+    };
+    let mut actual = overlay(&dear);
+    let mut changed = Vec::new();
+    for g in actual["meta"]["goods"].as_array_mut().unwrap() {
+        if let Some(flag) = g.as_table_mut().unwrap().remove("opens_dear") {
+            assert_eq!(flag.as_bool(), Some(true));
+            changed.push(g["name"].as_str().unwrap().to_string());
+        }
+    }
+    assert_eq!(changed, ["steel", "gas"]);
+    assert_eq!(overlay(&ordinary), actual);
+}
+
+#[test]
+fn a_comparison_must_only_name_new_goods_and_each_just_once() {
+    let t = texts();
+    for key in ["[\"coal\"]", "[\"coke\", \"coke\"]", "[\"coke\"]\nkeep_folded = true"] {
+        let hand = format!("fold_good = {key}\n{}\n{COKE}", t.hand);
+        let error = compile::compile(matter(), &t.content, &t.tasks, &hand, &Arm::default(), &t.commit).err().unwrap();
+        assert!(error.contains("fold_good"), "{error}");
+    }
 }
 
 #[test]

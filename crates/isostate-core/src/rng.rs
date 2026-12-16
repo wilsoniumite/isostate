@@ -11,7 +11,7 @@ use rand_pcg::Pcg64;
 /// One random stream: a PCG64 generator. (Until 3 December 2026 it could also
 /// replay a recorded list of draws, for the tests that held the port's draws;
 /// they went with the port.)
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Rng {
     pcg: Pcg64,
 }
@@ -25,7 +25,7 @@ impl Rng {
 /// Python: `RNG_STREAMS = ["world", "names", "firms", "tech", "people", "rail", "misc"]`.
 pub const RNG_STREAMS: [&str; 7] = ["world", "names", "firms", "tech", "people", "rail", "misc"];
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Rngs {
     pub world: Rng,
     pub names: Rng,
@@ -352,6 +352,22 @@ thread_local! {
 mod tests {
     use super::*;
 
+    /// Pcg64's Debug hides the state. Compare the generators themselves,
+    /// including the weather stream kept beside the seven named streams.
+    #[test]
+    fn one_extra_draw_changes_the_stream() {
+        let mut a = make_rngs(7);
+        let mut b = a.clone();
+        assert_eq!(a, b);
+        let first = random(&mut a.firms);
+        assert_ne!(a.firms, b.firms);
+        assert_ne!(a, b);
+        assert_eq!(first, random(&mut b.firms));
+        assert_eq!(a, b);
+        random(&mut a.harvest);
+        assert_ne!(a, b);
+    }
+
     /// The quicker draw is numpy's to the bit: the same entries in the same
     /// order, and the stream left in the same state, for shares flat and
     /// steep, with zeros among them, drawing few or nearly all, with the first
@@ -375,8 +391,8 @@ mod tests {
             let want = choice_as_numpy(&mut a, size, &p, nonzero);
             assert_eq!(choice_without_replacement(&mut b, size, &p), want, "case {case}");
             assert_eq!(Drawn::new(p.clone()).choose(&mut c, size), want, "case {case}, the first round's sums given");
-            assert_eq!(format!("{a:?}"), format!("{b:?}"));
-            assert_eq!(format!("{a:?}"), format!("{c:?}"));
+            assert!(a == b, "case {case}, the draw left the stream elsewhere");
+            assert!(a == c, "case {case}, the draw with the first round's sums given left the stream elsewhere");
         }
     }
 }

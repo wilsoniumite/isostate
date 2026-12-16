@@ -93,9 +93,19 @@ jobs:
       # planet is made on the way, a few minutes). A difference marks this step failed and leaves the
       # archives as they are: the game still plays, it is only not Windows' game to the bit.
       - name: The game's golden test, as on Windows
+        id: golden
         continue-on-error: true
         timeout-minutes: 90
         run: cargo test --locked --profile work -p isostate-core --test golden_game
+      - name: Report the two starts
+        if: always() && steps.golden.outcome != 'skipped'
+        env:
+          RESULT: ${{ steps.golden.outcome }}
+        run: |
+          echo "**Linux x64** · game repeatability and Windows comparisons · $RESULT" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$RESULT" != success ]; then
+            echo "::warning::The Linux game check did not pass. Inspect the golden test log before marking a version."
+          fi
 
   mac-program:
     name: Mac program (${{ matrix.target }})
@@ -143,9 +153,20 @@ jobs:
       # planet is made on the way, a few minutes). A difference marks this step failed and leaves the
       # archives as they are: the game still plays, it is only not Windows' game to the bit.
       - name: The game's golden test, as on Windows (${{ matrix.target }}; the Intel one under Rosetta)
+        id: golden
         continue-on-error: true
         timeout-minutes: 90
         run: cargo test --locked --profile work -p isostate-core --test golden_game --target ${{ matrix.target }}
+      - name: Report the two starts
+        if: always() && steps.golden.outcome != 'skipped'
+        env:
+          RESULT: ${{ steps.golden.outcome }}
+          TARGET: ${{ matrix.target }}
+        run: |
+          echo "**$TARGET** · game repeatability and Windows comparisons · $RESULT" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$RESULT" != success ]; then
+            echo "::warning::The $TARGET game check did not pass. Inspect the golden test log before marking a version."
+          fi
 
   mac:
     name: Mac app (both programs in one)
