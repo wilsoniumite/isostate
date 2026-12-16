@@ -4,13 +4,14 @@ use isostate_core::ledger::{Buyer, Trade};
 use isostate_core::*;
 
 #[test]
-fn rationing_is_optional_and_round_trips() {
-    let p = default_params();
+fn new_games_burn_the_fuels_delivered_and_the_sweep_can_compare_both_rules() {
+    let enabled = default_params();
+    assert!(enabled.fuel.ration && !enabled.fuel.fallback);
+    let p = enabled.with_toml_overrides("[fuel]\nration = false").unwrap();
     assert!(!p.fuel.ration);
     let json = serde_json::to_value(&p).unwrap();
     assert!(json.get("fuel").is_none());
-    let enabled = p.with_toml_overrides("[fuel]\nration = true").unwrap();
-    assert!(enabled.fuel.ration);
+    assert_eq!(p.with_toml_overrides("[fuel]\nration = true").unwrap(), enabled);
     assert_eq!(Params::from_json_str(&serde_json::to_string(&enabled).unwrap()).unwrap(), enabled);
     assert!(p.with_toml_overrides("[fuel]\nrations = true").is_err());
     assert!(p.with_toml_overrides("[fuel]\nfallback = true").is_err());
@@ -163,6 +164,7 @@ fn a_short_fuel_stays_within_the_works_allocation() {
         }
     }
     let mut old = sim.st.clone();
+    p.fuel.ration = false;
     let before = econ::month_ledger(&mut old, c, &p);
     p.fuel.ration = true;
     let after = econ::month_ledger(&mut sim.st, c, &p);

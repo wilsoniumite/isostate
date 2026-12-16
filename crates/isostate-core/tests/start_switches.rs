@@ -72,16 +72,20 @@ fn a_save_of_a_start_as_it_comes_says_nothing_of_the_switches() {
 
 #[test]
 fn the_colony_replays_midyear_and_year_end_orders_with_the_same_arrivals() {
-    // Change the fuel rule partway through the year and again at the turn.
+    // Change the rate of discovery partway through the year and again at the turn.
     // The ships stay open throughout, and ideas still pass between towns.
     let mut straight = Game::landfall_to(Rules::Game, 7, 6, 1_000, 1900).unwrap();
     assert!(straight.sim.params.immigration.enabled && !straight.sim.params.abroad.ideas);
+    let rate = straight.sim.params.discovery_rate;
+    let discover = |value: f64| Order::ByHand { edit: Edit::Rule {
+        name: "discovery_rate".into(), value: serde_json::json!(value),
+    }};
     let edits = |g: &mut Game| {
         if g.last_year() == 1765 && g.month == 5 {
-            g.give(throw("fuel.ration", true)).unwrap();
+            g.give(discover(rate * 2.0)).unwrap();
         }
         if g.last_year() == 1768 && g.month == 0 {
-            g.give(throw("fuel.ration", false)).unwrap();
+            g.give(discover(rate)).unwrap();
         }
     };
     let mut saved = None;
@@ -123,6 +127,8 @@ fn an_order_cannot_replace_the_rules_of_the_game() {
         for (name, value) in [("immigration.enabled", false), ("abroad.ideas", true),
             ("agents.trade", false), ("agents.works", false), ("market_news.enabled", false),
             ("tasks.whole", false), ("ports.enabled", false), ("firms.by_month", false),
+            ("machines.donor_stock", false), ("commons.carry_debt", false),
+            ("mines.royalty_activity", false), ("fuel.ration", false), ("fuel.fallback", true),
             ("engel.preview_meals", false), ("tree.causes", false), ("tasks.rungs", false)] {
             assert!(game.give(throw(name, value)).is_err(), "{name}");
         }

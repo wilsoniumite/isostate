@@ -156,7 +156,7 @@ impl Default for MineParams {
 impl MineParams {
     /// The game's mines.
     pub fn game() -> MineParams {
-        MineParams { enabled: true, glut: true, ..MineParams::default() }
+        MineParams { enabled: true, glut: true, royalty_activity: true, ..MineParams::default() }
     }
 
     fn idle_too_long(&self, idle: u8) -> bool {

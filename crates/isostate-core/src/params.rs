@@ -333,8 +333,7 @@ pub struct Params {
     pub roads: crate::roads::RoadParams,
     /// A common fund in debt that charges nobody and pays no dividend until its
     /// rents repay it (see docs/rules/commons.md). Under the
-    /// landlords the fund never holds a penny. Off under both sets of rules
-    /// since 20 November 2026.
+    /// landlords the fund never holds a penny.
     #[serde(default, skip_serializing_if = "is_default")]
     pub commons: crate::commons::CommonsParams,
     /// A town cannot hire hands it does not have (see
@@ -955,7 +954,7 @@ pub fn default_params() -> Params {
         accounts: crate::accounts::AccountsParams::game(),
         gauges: crate::gauges::GaugesParams::game(),
         roads: crate::roads::RoadParams::default(),
-        commons: crate::commons::CommonsParams::default(),
+        commons: crate::commons::CommonsParams::carrying(),
         hands: crate::hands::HandsParams { feasible_bids: true, ..crate::hands::HandsParams::game() },
         money: crate::money::MoneyParams::game(),
         longrun: crate::longrun::LongrunParams::game(),

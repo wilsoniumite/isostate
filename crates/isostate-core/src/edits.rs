@@ -629,7 +629,8 @@ pub fn fixed_by_game(name: &str) -> bool {
             "tree.causes" | "tasks.enabled" | "tasks.rungs" | "tasks.whole"
             | "firms.by_month" | "ports.enabled" | "agents.trade" | "agents.works"
             | "trade.routes" | "trade.local_first" | "engel.enabled" | "engel.preview_meals"
-            | "mines.glut" | "prices.spoils_unkept"
+            | "mines.glut" | "prices.spoils_unkept" | "mines.royalty_activity"
+            | "machines.donor_stock" | "commons.carry_debt" | "fuel.ration" | "fuel.fallback"
             | "market_news.enabled" | "hands.feasible_bids")
 }
 

@@ -45,8 +45,8 @@ fn mine_area(st: &State, C: &Content) -> f64 {
 fn on_in_the_game_and_nothing_kept_when_off() {
     // (until 3 December 2026 this was the port's run, under which it was off)
     assert!(default_params().mines.enabled, "the game's mines are workings");
-    // the numbers are the same either way, so --set mines.enabled=true measures the game's
-    assert_eq!(MineParams { enabled: false, ..MineParams::game() }, MineParams::default());
+    // Both starts dig to order and count a mechanised pit paying royalties as active.
+    assert_eq!(MineParams::game(), MineParams { enabled: true, glut: true, royalty_activity: true, ..MineParams::default() });
     // and a run with them off never fills the state's tables or the record
     let r = run(&port(3, 0, 1752));
     assert!(r.state.mine_sectors.is_empty() && r.state.mine_opened.is_empty() && r.state.mine_districts.is_empty());
@@ -69,17 +69,13 @@ fn money_is_conserved_and_a_run_is_deterministic() {
     assert!(f.state.families.len() == 6 && f.state.mine_opened.iter().any(|&y| y != 0));
 }
 
-/// The game's rules under the commons, as `--rules game --regime commons` runs them,
-/// with the fund that carries its debt switched on by name: the game's rules
-/// turned it off on 20 November 2026 (docs/rules/commons.md), and these cases
-/// are the rule's own.
+/// The game's rules under the commons, as `--rules game --regime commons` runs them.
 fn commons(seed: u64, n_families: usize, end_year: i64) -> Params {
     let mut P = default_params();
     P.seed = seed;
     P.n_families = n_families;
     P.end_year = Some(end_year);
     P.rent_regime = RentRegime::Commons;
-    P.commons = CommonsParams::carrying();
     P
 }
 
@@ -163,15 +159,11 @@ fn under_the_commons_a_fund_in_debt_levies_nobody() {
 }
 
 #[test]
-fn the_fund_has_a_switch_of_its_own() {
-    // off under the game's rules since 20 November 2026 (docs/rules/commons.md);
-    // on by name; and the mines' switch does not move it
-    assert_eq!(default_params().commons, CommonsParams::default());
-    assert!(!default_params().commons.carry_debt);
-    assert!(CommonsParams::carrying().carry_debt);
+fn the_fund_carries_its_own_debt_even_without_mines() {
     let mut P = default_params();
+    assert_eq!(P.commons, CommonsParams::carrying());
     P.mines = MineParams::default();
-    assert!(!P.commons.carry_debt, "with the mines switched off the fund is as it was");
+    assert!(P.commons.carry_debt);
 }
 
 #[test]
@@ -202,6 +194,7 @@ fn repaid_by_rents_alone(P: &Params) {
         s.st.hh_cash[t] += debt * s.st.pop[t] / people;
     }
     s.st.fund_cash -= debt;
+    let mut owed = -s.st.fund_cash;
     let (mut months, mut clear) = (0, false);
     while s.year <= s.end_year {
         for month in 0..12 {
@@ -209,6 +202,12 @@ fn repaid_by_rents_alone(P: &Params) {
             let cash = s.st.hh_cash.clone();
             sim::run_month(&mut s, month).unwrap();
             let st = &s.st;
+            // The first dividend must wait for rents to repay the last penny,
+            // however many months this economy takes to earn it.
+            if owed > 0.0 {
+                owed -= st.m_rent;
+                assert_eq!(st.fund_cash < 0.0, owed > 0.0);
+            }
             if before < 0.0 && st.fund_cash < 0.0 {
                 // nothing went out of it and nothing but the month's rents came in
                 months += 1;
@@ -228,8 +227,7 @@ fn repaid_by_rents_alone(P: &Params) {
         }
         sim::end_year(&mut s);
     }
-    // rents of about a hundred thousand a month repay half a million in a few months
-    assert!(clear && (2..=12).contains(&months), "in debt for {months} months, clear: {clear}");
+    assert!(months >= 2 && clear && owed <= 0.0, "in debt for {months} months, clear: {clear}, outstanding: {owed}");
 }
 
 /// Played on planet 6 to 1770 (planet 3 until 15 December 2026: there the
@@ -445,12 +443,13 @@ fn mine_tenure_is_opt_in_and_visible_to_the_rules() {
 }
 
 #[test]
-fn royalty_activity_is_optional_and_compares_a_whole_hand_over_the_same_months() {
-    let off = default_params();
+fn royalty_activity_compares_a_whole_hand_over_the_same_months() {
+    let mut P = default_params();
+    let off = sweep::set_field(&P, "mines.royalty_activity", &serde_json::json!(false)).unwrap();
     assert!(!off.mines.royalty_activity);
     assert!(serde_json::to_value(&off).unwrap()["mines"].get("royalty_activity").is_none());
     assert!(rulebook::rulebook(&off).iter().any(|e| e.name == "mines.royalty_activity" && e.value == false));
-    let mut P = sweep::set_field(&off, "mines.royalty_activity", &serde_json::json!(true)).unwrap();
+    assert_eq!(sweep::set_field(&off, "mines.royalty_activity", &serde_json::json!(true)).unwrap(), P);
     assert!(P.mines.royalty_activity);
     let back: Params = serde_json::from_value(serde_json::to_value(&P).unwrap()).unwrap();
     assert_eq!(back.mines, P.mines);
@@ -734,7 +733,8 @@ fn the_viewer_is_given_the_workings() {
 fn a_working_is_taken_at_the_size_of_its_market() {
     let C = default_content();
     let mut P = default_params();
-    assert!(!P.mines.glut, "off on the settled start");
+    assert!(P.mines.glut);
+    P.mines.glut = false;
     let s_coal = C.sector_name.iter().position(|n| n == "coalmine").unwrap();
     let s_farm = C.sector_name.iter().position(|n| n == "farm").unwrap();
     let coal = C.gi("coal");

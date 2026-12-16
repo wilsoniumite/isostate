@@ -118,7 +118,8 @@ fn a_new_market_inherits_the_share_equipped_before_its_first_bid() {
     let column = farm * machines::SLOTS;
     let mine = sector(&C, "coalmine") * machines::SLOTS;
     let gm = C.gi("machinery");
-    assert!(!P.machines.donor_stock);
+    assert!(P.machines.donor_stock);
+    P.machines.donor_stock = false;
     st.method_Q.fill(0.0);
     st.town_node[next] = node;
     st.catch[node] = town as i64;

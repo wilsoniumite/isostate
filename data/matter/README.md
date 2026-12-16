@@ -24,6 +24,11 @@ has to learn for itself. Towns can teach and pass on survey results.
 Merchants have the last prices the post brought them. When a town runs
 short, the other towns have to hear about it before they can respond.
 
+Open Rules in a sandbox. The five groups cover food and towns, money
+and trade, industry and transport, ideas and education, and work and
+pensions. Each offers four decisions. A dot marks a departure from the
+game's usual rules. Take back restores the state before the last edit.
+
 ## What a new game does
 
 * Shops bid for hands according to how much the next shift can make.
@@ -43,9 +48,16 @@ short, the other towns have to hear about it before they can respond.
   each town. Machines at a coal pit can take over a whole task.
 * Each firm has its own review month. Towns build berths where traffic
   can pay for them.
+* A works burns the fuel it received. It cannot burn missing coal and
+  leave the wood behind. A new market starts with the share of machinery
+  already serving its district. A mechanised pit paying royalties worth
+  a whole wage still counts as working even when it hires less than one
+  person. If rents go to the common fund, debts come out of future
+  dividends. Households keep the dividends they have already received.
 * There is no Experimental mode, imported timetable of discoveries,
   or historical calendar of laws in a new game. The two starts differ
-  in their people and settlement, and use the same economic rules.
+  in their people and settlement. At Landfall freight still follows
+  local prices from the first year, earlier than on the settled start.
 
 ## Where to work
 
