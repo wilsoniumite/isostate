@@ -2,7 +2,8 @@
 //!
 //! The port's fields keep their first short names (`use` became `land_use`, a Rust keyword).
 //! Per-town arrays have length `T_max`, per-cell arrays length `N`, per-firm arrays
-//! length `F_max`; 2D arrays are `Mat` (row-major). The struct is built by
+//! usually length `F_max`. The table of orders grows with `F_count`.
+//! 2D arrays are `Mat` (row-major). The struct is built by
 //! `sim::init_state`; every module reads and writes it through free functions.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -211,7 +212,8 @@ pub struct State {
     pub f_out_acc: Vec<f64>,
     pub f_cost_m: Vec<f64>,
     pub f_labor: Vec<f64>,
-    /// (F_max, G): capital goods still on order.
+    /// Capital goods still on order. One row per works ever founded, including
+    /// closed works, indexed by permanent id. A preallocated table also works.
     pub f_order: Mat,
     pub f_name: Vec<String>,
     pub f_reason: Vec<Reason>,

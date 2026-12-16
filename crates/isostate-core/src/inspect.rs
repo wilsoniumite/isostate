@@ -58,6 +58,11 @@ pub enum Thing {
     /// IDEAS-PLATE (island_ideas.rs): the island's ideas as a timeline, for
     /// the panel that draws them. Asked for only while the panel is open.
     Ideas,
+    /// GOODS-CARD (goods_groups.rs): a goods group's or a good's card for a
+    /// year the books closed (counted from the start of the game), in the
+    /// content's key (`goods_groups::Key::of`). Asked for only while the card
+    /// is open.
+    Goods(crate::goods_groups::Set, usize),
 }
 
 /// What the simulation knows of a thing: a title, the month it stands at, and
@@ -75,6 +80,8 @@ pub struct Told {
     pub making: Option<crate::making::Making>,
     /// IDEAS-PLATE (island_ideas.rs): the island's ideas, for `Thing::Ideas` alone.
     pub timeline: Option<crate::island_ideas::IslandIdeas>,
+    /// GOODS-CARD (goods_groups.rs): a goods group's or a good's card, for `Thing::Goods` alone.
+    pub card: Option<Box<crate::goods_groups::Card>>,
 }
 
 /// A group of rows under a heading: each row a name and a figure in words.
@@ -111,25 +118,50 @@ pub fn tell_with(sim: &Sim, thing: Thing, learnt: Option<&Learnt>) -> Result<Tol
     // MAKING (making.rs): a town's making is a chart, not rows
     if let Thing::Making(t) = thing {
         let m = crate::making::town_making(sim, t)?;
-        return Ok(Told { title: m.name.clone(), as_of: as_of(sim), groups: Vec::new(), ideas: None, making: Some(m), timeline: None });
+        return Ok(Told { title: m.name.clone(), as_of: as_of(sim), groups: Vec::new(), ideas: None, making: Some(m), timeline: None, card: None });
+    }
+    // GOODS-CARD (goods_groups.rs): a card, not rows
+    if let Thing::Goods(set, k) = thing {
+        let c = goods_card(sim, set, k)?;
+        return Ok(Told { title: String::new(), as_of: as_of(sim), card: Some(Box::new(c)), ..Told::default() });
     }
     // IDEAS-PLATE (island_ideas.rs): the island's ideas are a timeline, not rows
     if thing == Thing::Ideas {
         let i = crate::island_ideas::island_ideas(sim, learnt);
-        return Ok(Told { title: "The region's ideas".to_string(), as_of: as_of(sim), groups: Vec::new(), ideas: None, making: None, timeline: Some(i) });
+        return Ok(Told { title: "The region's ideas".to_string(), as_of: as_of(sim), groups: Vec::new(), ideas: None, making: None, timeline: Some(i), card: None });
     }
     let (title, groups) = match thing {
         Thing::Town(t) => town(sim, t)?,
         Thing::Works(f) => works(sim, f)?,
         Thing::Cell(c) => cell(sim, c)?,
         Thing::Island => island(sim),
-        Thing::Making(_) | Thing::Ideas => unreachable!("told above"),
+        Thing::Making(_) | Thing::Ideas | Thing::Goods(..) => unreachable!("told above"),
     };
     let ideas = match thing {
         Thing::Town(t) => Some(town_ideas(sim, t, learnt)?),
         _ => None,
     };
-    Ok(Told { title, as_of: as_of(sim), groups, ideas, making: None, timeline: None })
+    Ok(Told { title, as_of: as_of(sim), groups, ideas, making: None, timeline: None, card: None })
+}
+
+/// GOODS-CARD: the card of `set` in year `k` from the start of the game, with the
+/// methods some active town knows (above `KNOWS`, as the making's).
+fn goods_card(sim: &Sim, set: crate::goods_groups::Set, k: usize) -> Result<crate::goods_groups::Card, String> {
+    let (st, C) = (&sim.st, &sim.content);
+    if !st.acct.on {
+        return Err("The books of account are off in this game, and a goods group's card is drawn from them.".to_string());
+    }
+    let h = &st.acct.hist;
+    let year = C.start_year.saturating_add(k as i64);
+    let j = year.saturating_sub(st.acct.start_year);
+    if j < 0 || j as usize >= h.n {
+        return Err(format!("The books have no figures for {year}."));
+    }
+    let key = crate::goods_groups::Key::of(C);
+    // For an earlier year use what was known then. The record rounds a
+    // town's share to a byte. Use the same threshold here and in replays.
+    let known = crate::goods_groups::methods_known(k, st.T_max, C.NT, C.M, &sim.rec.town_active, &sim.rec.town_know);
+    crate::goods_groups::card_of_books(&key, C, h, j as usize, set, sim.params.merchant_spread, known.as_deref()).ok_or_else(|| "That goods group or good is not in this game's goods.".to_string())
 }
 
 /// The month about to be played, from the months played so far.

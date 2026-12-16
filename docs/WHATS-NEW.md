@@ -4,6 +4,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.6.0
 
+**Follow a good.** In Markets, open Goods and choose a group or a single good. Follow the links from coal to steel to machinery and back. Between towns shows how much the journey adds to the price. Even coal goes up in the world.
+
 **The globe.** Planet settings has On the globe, in the page's own window. Turn the whole planet, play its past, and click a region. Choose this region puts it on the page.
 
 **Ports.** Under experimental rules, towns build quays and docks where trade pays. A shore without one is a landing, dearer and for small craft. A town's card shows its berth and year. Quays are drawn at the water.

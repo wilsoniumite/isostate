@@ -242,7 +242,8 @@ pub fn good_tip(r: &Replay, g: usize, k: usize) -> Option<TipBody> {
         rows.push(row("Lowest price", format!("{} \u{b7} {}", money(lo.0 as f64), name(lo.1))));
         rows.push(row("Highest price", format!("{} \u{b7} {}", money(hi.0 as f64), name(hi.1))));
     }
-    // its goods group, a link that opens it on the Markets panel
+    // The individual card and the group are separate destinations.
+    rows.push((words::plain("Good"), vec![Piece::Link(Link::Good(g), label.clone())]));
     if let Some(b) = r.goods.of_real(g) {
         let gr = r.goods.key.group_of[b];
         rows.push((words::plain("Goods group"), crate::goods_list::group_link(&r.goods, gr)));
