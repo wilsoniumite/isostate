@@ -5,6 +5,9 @@
 `crates/isostate-core/tests/trade_routes.rs`. Built on 16 December 2026 to mend a fault the sweep's watcher
 counts ([faults.md](faults.md), "Prices apart by more than carriage"), with no number of its own.
 
+There is a separate trial of [a month's trade at home](#a-months-trade-at-home),
+`trade.local_first`, off too.
+
 ## What was wrong
 
 Each month the trade sends from a cheaper town to a dearer one a share of the cheaper town's stock: the gap
@@ -134,3 +137,67 @@ No band was aimed at and no number tuned.
   two years (`tests/trade_routes.rs`'s case): 254 pairs apart off, 182 with the routes and their orders;
   in an exploration with the first build's orders, 168 with the routes and 187 with `exports_ask` beside
   them, so the two do not simply add.
+
+## A month's trade at home
+
+The separate experiment `trade.local_first` is off in the game. It
+asks what happens if merchants keep enough for a repeat of this
+month's local requests and fill other towns' shortfalls before building
+stocks. Goods the merchants do not store keep their ordinary trade.
+
+### How a port lost its farms
+
+On landfall 17 with six families, in the 500,000-place Matter trial
+with the horse reaper, Wyrford farmed 48,487 units of grain in December
+1865 and 1,504 in January. Of the December crop, 47,044 had come from
+fields reassigned to Redgate at the review. Recomputing the same paths
+with the previous year's canal links instead left Wyrford all but 0.18
+of its crop. The stores [moved with the people](shelves.md), but the
+people remaining in Wyrford needed a new supply.
+
+By June 1866 Redgate had 139,964 units after sales and production. A
+unit brought from there cost 0.00743 delivered and sold for 0.01861 in
+Wyrford. The gap exceeded half the selling price there and at all 17
+other destinations. Each therefore wanted three tenths of Redgate's
+stock. Between them they got three tenths, 2,333 each. Wyrford sold out,
+made 2,007, sent 602 away again and brought in 5,642 from all sources.
+July opened with 7,046 against requests of 19,209. Households asked for
+14,999 and got 5,502 for 7,840 people.
+
+### The experiment
+
+Under `--set trade.local_first=true`, use the existing offers at the
+month's prices. Allow each seller to send only the lesser of its usual
+cap and what remains above its local requests. Each buyer shares its
+shortfall among the offers in proportion to them. Then each seller
+shares its available stock among the resulting orders in proportion to
+them. Repeat for the room left up to the [stock target](prices.md)
+using only the stock and offers left after the first round. Imports
+never add to that month's export allowance.
+
+With `trade.routes` the remembered routes contribute to the offers.
+Only the fresh share of the final unmet orders enters the seller's price
+calculation. The actual shipments still determine both merchants'
+payments, carting, and exports under `prices.exports_ask`. No new number
+or persistent state is needed.
+
+### Checks and costs
+
+The tests use two competing suppliers, a short town among seventeen
+buyers stocking up, and a route whose remembered part makes no fresh
+order. A two-month island test checks repeatability and money both ways.
+On landfall 17 the off run reproduced all 22,764 town-months in the
+original food trace from 1770 to 1900.
+
+Switching on at January 1866 in that same history took Wyrford's months
+below 0.82 of need from 19 to none over three years. The same test on
+Stratstead from January 1851 took 12 to 6. There, in February, even the
+cheapest inward route cost more than the local price.
+
+With the switch on from the start, months below 0.82 in towns past their
+first two years fell from 46 to 2 on that one island. By the 1900 review
+the population fell from 751,233 to 697,609 and December's trade in money
+from 55,254 to 19,974. Under the game's usual rules on the same landfall
+neither arm had a hungry older town in 1770–75, but December 1775 trade
+fell from 983 to 134. Changing every trade to mend a few local shortages
+costs too much trade to recommend this version.

@@ -13,15 +13,46 @@ use isostate_core::*;
 
 #[test]
 fn off_by_default_and_not_written_while_off() {
-    assert!(!default_params().trade.routes);
+    assert!(!default_params().trade.routes && !default_params().trade.local_first);
     let j = serde_json::to_string(&default_params()).unwrap();
     assert!(!j.contains("\"trade\""), "the parameters name the rule while it is off");
     let mut P = default_params();
     P.trade.routes = true;
     let j = serde_json::to_string(&P).unwrap();
     assert!(j.contains("\"routes\":true"));
+    assert!(!j.contains("local_first"));
     let back: Params = serde_json::from_str(&j).unwrap();
     assert!(back.trade.routes);
+}
+
+#[test]
+fn local_first_is_independent_of_routes_and_repeatable() {
+    let off = params::test_island();
+    let set = |p, value| sweep::set_field::<Params>(p, "trade.local_first", &serde_json::json!(value)).unwrap();
+    let on = set(&off, true);
+    assert!(on.trade.local_first && !on.trade.routes);
+    assert!(rulebook::rulebook(&off).iter().any(|e| e.name == "trade.local_first" && e.value.as_bool() == Some(false)));
+    let again = set(&on, false);
+    assert_eq!(serde_json::to_string(&again).unwrap(), serde_json::to_string(&off).unwrap());
+
+    // Two months from one state. Both arms are subject to the game's
+    // monthly check that every payment reached another purse.
+    let start = sim::start(&off, default_content());
+    let play = |p: &Params| {
+        let mut s = start.clone();
+        s.params = p.clone();
+        assert!(s.check_money);
+        for month in 0..2 {
+            sim::run_month(&mut s, month).unwrap();
+        }
+        assert!(s.st.trade_routes.is_empty());
+        (s.st.inv, s.st.trade_F, s.st.merch_cash)
+    };
+    let traded = play(&on);
+    assert_eq!(traded, play(&on));
+    let stayed = play(&off);
+    assert_eq!(stayed, play(&again));
+    assert_ne!(traded.1, stayed.1);
 }
 
 #[test]
