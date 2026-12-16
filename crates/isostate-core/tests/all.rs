@@ -58,6 +58,7 @@ mod edits;
 mod eighth_sector;
 mod elegance;
 mod engel;
+mod entry_sparse;
 mod experimental;
 mod exports_ask;
 mod families;

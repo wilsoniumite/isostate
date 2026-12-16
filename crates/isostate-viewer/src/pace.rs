@@ -257,7 +257,7 @@ pub fn row(p: &mut ChildSpawnerCommands, f: &Handle<Font>) {
                     b.spawn(text(f, cap.label(), 13.0, INK));
                 });
             }
-            chips.spawn(text(f, "fewer while the clock is stopped and nothing is touched, and behind other windows", 12.5, crate::ui::MUTED));
+            chips.spawn(text(f, "The frame rate drops when paused and idle or in the background.", 12.5, crate::ui::MUTED));
         });
     });
 }

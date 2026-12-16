@@ -1147,14 +1147,9 @@ pub fn menu_for(m: &Making, g: usize, faint: bool, width: usize) -> Option<Menu>
                 label: label.into(),
                 edit: Ok(Edit::BuildWorks { method: o.method.clone(), cell: o.cell }),
                 tool: works,
-                line: format!(
-                    "{} on {}, {}: it costs {}, paid by hand, and should return {} a year. It is built at the year's turn.",
-                    o.label,
-                    o.cell % width.max(1),
-                    o.cell / width.max(1),
-                    sum(o.cost),
-                    isostate_core::util::fmt_pct(o.ret, 0)
-                ),
+                // the tray's own quote (an edit given at 1 January is carried out then, and any
+                // other waits for the next 1 January), and where the site is
+                line: format!("{} · Site {}", crate::sandbox::quote(&o.label, o.cost, o.ret, "1 January"), crate::sandbox::site_words(o.cell, width)),
             },
             Err(why) => Item { label: label.into(), edit: Err(format!("{}: nothing was built.", cap(why))), tool: works, line: format!("None is offered: {why}.") },
         });
@@ -1513,7 +1508,8 @@ mod tests {
         let (build, close) = crate::sandbox::works_tool_edits(207, "powered_mill", 17);
         assert_eq!(menu.items[0].edit, Ok(build));
         assert_eq!(menu.items[1].edit, Ok(close), "the smallest is closed");
-        assert!(menu.items[0].line.starts_with("Powered mill on 7, 2: it costs 9,000"), "{}", menu.items[0].line);
+        assert!(menu.items[0].line.starts_with("Powered mill · Cost £9,000 · Expected return "), "{}", menu.items[0].line);
+        assert!(menu.items[0].line.ends_with("Start 1 January · Site 15 km E \u{b7} 5 km S"), "{}", menu.items[0].line);
         assert_eq!(menu.items[2].edit, Ok(Edit::CloseKind { town: 0, good: "cloth".into() }));
         // each way: in use or known, turned off; found nowhere, found here (the Idea tool's edit)
         assert_eq!(menu.ways.len(), 3);

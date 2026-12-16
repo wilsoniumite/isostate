@@ -381,7 +381,7 @@ impl Dials {
 /// It is cheap (a few hundred sums), so it runs again whenever it is drawn.
 pub fn reckoned(r: &Replay, k: usize, dials: Dials) -> Option<(usize, Vec<isostate_core::pay::Reckoned>, Vec<f32>)> {
     let from = usize::try_from(isostate_core::pay::FROM - r.y0 as i64).ok()?;
-    if k < from {
+    if k < from || k >= r.ny {
         return None;
     }
     let rows: Vec<Vec<f32>> = HAND_ROWS.iter().map(|name| replay::yearly(r, name)).collect();
@@ -409,12 +409,12 @@ pub fn reckoned(r: &Replay, k: usize, dials: Dials) -> Option<(usize, Vec<isosta
 pub fn pay_charts(r: &Replay, k: usize, dials: Dials) -> Option<(usize, Vec<Plan>)> {
     let (from, rows, w) = reckoned(r, k, dials)?;
     let c = colours();
-    let w0 = w.first().copied().unwrap_or(f32::NAN);
+    let w0 = w.first().copied().filter(|v| v.is_finite() && *v > 0.0).unwrap_or(f32::NAN);
     let class = |j: usize, vals: Vec<f32>| Line { words: CLASS_WORDS[j], short: CLASS_WORDS[j], colour: c[j], vals, drawn: true };
     let over: Vec<Line> = (0..4).map(|j| class(j, rows.iter().map(|x| x.pay[j] as f32).collect())).collect();
     let real: Vec<Line> = (0..4).map(|j| class(j, rows.iter().zip(&w).map(|(x, w)| x.pay[j] as f32 * w / w0).collect())).collect();
     let kinds = vec![Line { words: "schooled over plain", short: "", colour: c[0], vals: rows.iter().map(|x| x.schooled_over_plain() as f32).collect(), drawn: true }];
-    let plans = vec![
+    let mut plans = vec![
         Plan { title: "Each class's pay over the mean", tag: "over the mean", lines: over, unit: Unit::Ratio, from_zero: false, notes: Vec::new() },
         Plan {
             title: "Each class's real pay (1900 = 1)",
@@ -433,6 +433,11 @@ pub fn pay_charts(r: &Replay, k: usize, dials: Dials) -> Option<(usize, Vec<Plan
             notes: vec!["The schooled clerk and judge; the plain haul and tend. Reckoned as two markets of their own.".to_string()],
         },
     ];
+    // The reckoning stops at the first missing year. Keep the marker and
+    // printout on the clock's year instead of repeating an earlier wage.
+    for line in plans.iter_mut().flat_map(|p| &mut p.lines) {
+        line.vals.resize(k - from + 1, f32::NAN);
+    }
     Some((from, plans))
 }
 
@@ -457,7 +462,7 @@ fn figure(x: f64) -> String {
 pub fn said_pay(r: &Replay, k: usize, dials: Dials) -> Vec<String> {
     let Some((from, plans)) = pay_charts(r, k, dials) else { return Vec::new() };
     let n = plans[0].lines[0].vals.len();
-    let mut years: Vec<usize> = (0..n).filter(|&i| (from + i) as i32 % 50 == 0).collect();
+    let mut years: Vec<usize> = (0..n).filter(|&i| (r.y0 + (from + i) as i32) % 50 == 0).collect();
     if !years.contains(&(n - 1)) {
         years.push(n - 1);
     }
@@ -529,13 +534,14 @@ pub fn panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets
         dial_chips(p);
         match pay_charts(r, k, dials) {
             Some((first, plans)) => {
-                for plan in &plans {
+                for plan in plans.iter().filter(|p| p.shown()) {
                     let mark = plan.lines[0].vals.len().saturating_sub(1);
                     draw_plan(p, f, images, r, plan, first, mark);
                 }
             }
             None => {
-                p.spawn(text(f, "Reckoned from 1900: the clock has not reached it.", 13.0, MUTED));
+                let label = if year < 1900 { "From 1900" } else { "No figures" };
+                p.spawn(text(f, label, 13.0, MUTED));
             }
         }
         p.spawn((
@@ -719,6 +725,25 @@ mod tests {
         assert!(said[1].starts_with("pay: 1920 |"), "{}", said[1]);
         // no Rules told: the game's dials
         assert_eq!(Dials::of(None), Dials { bend: 0.3, follow_years: 10.0 });
+    }
+
+    #[test]
+    fn a_gap_in_the_class_counts_does_not_move_the_pay_marker_back() {
+        let mut r = run(5, &HAND_ROWS, |name, y| {
+            if y == 3 && name == HAND_ROWS[0] { f32::NAN } else { 100.0 }
+        });
+        r.y0 = 1899;
+        let (from, plans) = pay_charts(&r, 4, Dials::default()).unwrap();
+        assert_eq!(from, 1);
+        assert!(plans[0].shown() && !plans[1].shown());
+        let values = &plans[0].lines[0].vals;
+        assert_eq!(values.len(), 4);
+        assert_eq!(values[1], 1.0);
+        assert!(values[2].is_nan() && values[3].is_nan());
+        let lines = said_pay(&r, 4, Dials::default());
+        assert_eq!(lines.len(), 2);
+        assert!(lines[0].starts_with("pay: 1900 |"));
+        assert!(lines[1].starts_with("pay: 1903 |") && lines[1].contains("hauling none"));
     }
 
     #[test]

@@ -319,8 +319,8 @@ pub struct State {
     pub town_cells: Vec<Vec<usize>>,
     pub any_counts: Vec<f64>,
     pub cell_firms: Vec<f64>,
-    /// (M, N)
-    pub same_counts: Mat,
+    /// (M, N), kept by row where it is not nought (`firms::SameCounts`)
+    pub same_counts: crate::firms::SameCounts,
 
     // ---------------- land::update_land_use
     /// (NS, N)

@@ -47,10 +47,22 @@ pub fn read(r: &Replay, k: usize) -> Option<Purse> {
     }
     let cut = |name: &str| -> Vec<f32> { replay::yearly(r, name).into_iter().skip(from).collect() };
     let rate = cut("state_rate");
-    if rate.is_empty() {
+    let mark = k - from;
+    if mark >= rate.len() {
         return None;
     }
-    Some(Purse { rate, schools: cut("state_schools_share"), pensions: cut("state_pensions_share"), held: cut("state_months_held"), mark: k - from, first_year: r.y0 + from as i32 })
+    let schools = cut("state_schools_share");
+    let pensions = cut("state_pensions_share");
+    let mut held = cut("state_months_held");
+    // record_month stores zero both when the treasury runs dry and when
+    // there is no spending to divide by. Only the former is zero cover.
+    let university = cut("state_university_share");
+    for (i, months) in held.iter_mut().enumerate() {
+        if *months == 0.0 && ![&schools, &pensions, &university].iter().any(|v| v.get(i).is_some_and(|&x| x > 0.0)) {
+            *months = f32::NAN;
+        }
+    }
+    Some(Purse { rate, schools, pensions, held, mark, first_year: r.y0 + from as i32 })
 }
 
 /// The figure for a share: per cent to one place.
@@ -62,16 +74,21 @@ fn pct(v: f32) -> String {
 /// (`purse: YEAR | rate .. | schools .. | pensions .. | held .. months`), or None.
 pub fn said(r: &Replay, k: usize) -> Option<String> {
     let p = read(r, k)?;
-    let at = |v: &[f32]| v.get(p.mark).copied().unwrap_or(f32::NAN);
+    let at = |v: &[f32]| v.get(p.mark).filter(|x| x.is_finite()).copied();
+    let share = |v: &[f32]| at(v).map_or_else(|| "none".to_string(), |x| format!("{x:.4}"));
+    let held = at(&p.held).map_or_else(|| "none".to_string(), |x| format!("{x:.2} months"));
     Some(format!(
-        "purse: {} | rate on pay {:.4} | schools {:.4} | pensions {:.4} of income | held {:.2} months",
+        "purse: {} | rate on pay {} | schools {} | pensions {} of income | held {held}",
         p.first_year + p.mark as i32,
-        at(&p.rate),
-        at(&p.schools),
-        at(&p.pensions),
-        at(&p.held)
+        share(&p.rate),
+        share(&p.schools),
+        share(&p.pensions)
     ))
 }
+
+/// What the heading's tooltip says (docs/rules/state.md): the reserve is the rules' own, so no
+/// number of months is written in it.
+pub const PURSE_SAYS: &str = "Schools and pensions as shares of the region's income, with the tax on wages that pays for them. The rate is set each year to keep a reserve of the year's spending. The reserve is what the treasury holds, in months of spending.";
 
 /// The chart, under the island's others, at the year `k` on the clock.
 pub fn spawn(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets<Image>, r: &Replay, k: usize) {
@@ -81,19 +98,57 @@ pub fn spawn(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets
     let ink = |c: [u8; 3]| Color::srgb_u8(c[0], c[1], c[2]);
     p.spawn(Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(3.0), margin: UiRect::top(Val::Px(12.0)), ..default() }).with_children(|col| {
         col.spawn(Node { justify_content: JustifyContent::SpaceBetween, align_items: AlignItems::Baseline, padding: UiRect::right(Val::Px(4.0)), ..default() }).with_children(|row| {
-            row.spawn(text(f, "The state's purse", 15.0, INK));
+            row.spawn((text(f, "The state's purse", 15.0, INK), crate::ages_chart::heading_tip("The state's purse", PURSE_SAYS)));
             let held = at(&pu.held);
-            let said = if held > 0.0 { format!("{held:.1} months in hand") } else { "nothing paid yet".to_string() };
+            let said = if held.is_finite() { format!("Mean reserve {held:.1} months") } else { "Mean reserve —".to_string() };
             row.spawn(text(f, &said, 13.0, MUTED));
         });
         col.spawn(Node { flex_wrap: FlexWrap::Wrap, column_gap: Val::Px(12.0), padding: UiRect::left(Val::Px(4.0)), ..default() }).with_children(|keys| {
-            for (words, v, c) in [("rate on pay", at(&pu.rate), c_rate), ("schools", at(&pu.schools), c_school), ("pensions", at(&pu.pensions), c_pens)] {
-                keys.spawn(text(f, &format!("{words} {}", if v.is_finite() { pct(v) } else { "-".into() }), 13.0, ink(c)));
+            for (words, v, c) in [("Tax on wages", at(&pu.rate), c_rate), ("Schools / income", at(&pu.schools), c_school), ("Pensions / income", at(&pu.pensions), c_pens)] {
+                keys.spawn(text(f, &format!("{words} {}", if v.is_finite() { pct(v) } else { "\u{2014}".into() }), 13.0, ink(c)));
             }
         });
         let lines: Vec<(&[f32], [u8; 3])> = vec![(&pu.rate[..], c_rate), (&pu.schools[..], c_school), (&pu.pensions[..], c_pens)];
         let c = Lines { width: CHART_W, height: 70.0, lines: &lines, mark: pu.mark, years: pu.rate.len(), first_year: pu.first_year, from_zero: true };
         chart::spawn_lines(col, f, images, &c, &pct);
-        col.spawn(text(f, "Schools and pensions over the region's income, and the rate on pay that pays for them, set each year so that the treasury keeps two months of its spending (docs/rules/state.md).", 12.5, MUTED));
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The headings' tooltips keep the glossary's rules for a tooltip: three sentences at most,
+    /// eighteen words each, none of the words kept out, and no path to a document.
+    #[test]
+    fn the_headings_tooltips_keep_the_rules() {
+        for says in [PURSE_SAYS, crate::ages_chart::AGES_SAYS, crate::ages_chart::WORK_SAYS] {
+            let sentences = crate::words::sentences(says);
+            assert!(sentences.len() <= 3, "{says}");
+            for s in sentences {
+                assert!(s.split_whitespace().count() <= 18, "{s}");
+            }
+            assert_eq!(crate::words::kept_out_in(says), Vec::<&str>::new(), "{says}");
+            assert!(!says.contains("docs/") && !says.contains(".md"), "{says}");
+        }
+    }
+
+    #[test]
+    fn zero_months_can_mean_the_last_penny_was_spent() {
+        let mut r = replay::tiny(1900);
+        r.series_names = ["state_rate", "state_schools_share", "state_pensions_share",
+                          "state_months_held", "state_university_share"].map(String::from).to_vec();
+        r.series_len = 12;
+        r.series = vec![0.0; r.series_names.len() * 12];
+        assert!(read(&r, 0).is_none());
+        r.series[..12].fill(0.125);
+        assert!(read(&r, 0).unwrap().held[0].is_nan());
+        assert!(said(&r, 0).unwrap().ends_with("held none"));
+        r.series[12..24].fill(0.125);
+        assert!(said(&r, 0).unwrap().ends_with("held 0.00 months"));
+        r.series[12..24].fill(0.0);
+        r.series[48..60].fill(0.125);
+        assert_eq!(read(&r, 0).unwrap().held[0], 0.0);
+        assert!(read(&r, 1).is_none());
+    }
 }

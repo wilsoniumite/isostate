@@ -766,6 +766,8 @@ pub fn run_month(sim: &mut Sim, month: usize) -> Result<(), String> {
         crate::purse::announce(st, P, *year, events);
     }
     econ::step_month(st, C, P);
+    // the turn timed (`turn_times`, off unless asked): what follows the market, apart
+    let mut laps = crate::turn_times::laps();
     // longrun (docs/rules/longrun.md): the month goes into the year's link of the
     // chain, and December's closes it and sets next year's anchor
     crate::longrun::note_month(st, C, P);
@@ -780,13 +782,16 @@ pub fn run_month(sim: &mut Sim, month: usize) -> Result<(), String> {
     crate::ports::month(st, C, P, sim.year as f64 + (month as f64 + 0.5) / 12.0, events);
     // highways (docs/rules/highways.md): the treasury pays its works, and finished ones open
     crate::highways::month(st, C, P, sim.year as f64 + (month as f64 + 0.5) / 12.0, events);
+    crate::turn_times::lap(&mut laps, crate::turn_times::Step::MonthAfter);
     // by month (src/by_month.rs): the works whose month it is are reviewed on their own twelve months
-    crate::by_month::month(st, C, P, &mut rngs.firms, sim.year, month);
+    crate::turn_times::time(crate::turn_times::Step::MonthByMonth, || crate::by_month::month(st, C, P, &mut rngs.firms, sim.year, month));
+    laps = crate::turn_times::laps();
     st.money_now = econ::money_total(st);
     if sim.check_money {
         check_money(st, sim.year, month)?;
     }
     observer::record_month(st, C, P, sim.t);
+    crate::turn_times::lap(&mut laps, crate::turn_times::Step::MonthAfter);
     sim.t += 1;
     Ok(())
 }
@@ -883,46 +888,52 @@ pub fn end_year(sim: &mut Sim) {
     // the turn timed (`turn_times`, off unless asked): the year's line goes to stderr at its end
     let timed = crate::turn_times::timer(crate::turn_times::Step::YearEnd);
     let Sim { st, content: C, params: P, rngs, events, rec, .. } = sim;
+    // each system of the year's end timed on its own (`turn_times`, off unless asked)
+    use crate::turn_times::{time, Step};
     crate::turn_times::time(crate::turn_times::Step::Yearly, || yearly(st, C, P, rngs, year, events, false));
     // accounts: the year's books close on the year's prices, works and owners
-    crate::accounts::close_year(st, C, P, year);
-    // joint (docs/rules/joint.md): the year's table of goods thrown away
-    crate::joint::close_year(st, year);
+    // joint (docs/rules/joint.md): the year's table of goods thrown away, timed with the books
+    time(Step::EndBooks, || {
+        crate::accounts::close_year(st, C, P, year);
+        crate::joint::close_year(st, year);
+    });
     // tasks (docs/rules/tasks.md): the year's machines, before the gauges read
     // their book; and what is found for the next year
-    crate::tasks::close_year(st, C, P, year);
+    time(Step::EndTasks, || crate::tasks::close_year(st, C, P, year));
     // machines: the ceiling's ramp for the next year (a stand-in, off unless set)
-    crate::machines::close_year(st, P, year + 1);
+    time(Step::EndMachines, || crate::machines::close_year(st, P, year + 1));
     // gauges: read off the books just closed
-    crate::gauges::close_year(st, C, P, year);
+    time(Step::EndGauges, || crate::gauges::close_year(st, C, P, year));
     // owners: who holds the works and who was paid by them (docs/rules/owners.md)
-    crate::owners::close_year(st, C, P, year);
+    time(Step::EndOwners, || crate::owners::close_year(st, C, P, year));
     // pay (docs/rules/pay.md): each class's pay reckoned from the tasks' record, watched only
-    crate::pay::close_year(st, C, P, year);
+    time(Step::EndPay, || crate::pay::close_year(st, C, P, year));
     // ages (docs/rules/ages.md): every row held to its town's people, and the year's figures
-    crate::ages::close_year(st, C, P, year);
+    time(Step::EndAges, || crate::ages::close_year(st, C, P, year));
     // state (docs/rules/state.md): the year put away, the book read, and next
     // year's laws, teachers, pensioners and rate on pay, on the ages just closed
-    crate::purse::close_year(st, C, P, year);
+    time(Step::EndPurse, || crate::purse::close_year(st, C, P, year));
     // who works (docs/rules/who-works.md): each town's people in work for next
     // year, counted by age on the ages, the schools and the pension just set
-    crate::who_works::close_year(st, P, year);
+    time(Step::EndWhoWorks, || crate::who_works::close_year(st, P, year));
     // care (docs/rules/care.md): the watcher's year, after December's month
-    crate::care::end_year(st, C, P, year);
+    time(Step::EndCare, || crate::care::end_year(st, C, P, year));
     // squares (docs/rules/squares.md): the place of what the books now hold; read by no rule
     // courses (docs/rules/courses.md): the ways the carts wore, their places and courses; read by no rule
-    crate::courses::close_year(st, C, P, year);
+    time(Step::EndCourses, || crate::courses::close_year(st, C, P, year));
     // the railway's course (docs/rules/rail-course.md): the year's points and courses; read by no rule
-    crate::rail_course::close_year(st, P, year);
-    crate::squares::close_year(st, C, P, year);
-    observer::yearly(st, C, P, year, events);
+    time(Step::EndRailCourse, || crate::rail_course::close_year(st, P, year));
+    time(Step::EndSquares, || crate::squares::close_year(st, C, P, year));
+    time(Step::EndObserver, || observer::yearly(st, C, P, year, events));
     // engel: the date the lean reads in next year's months, whatever the switches
     st.engel.year_now = year + 1;
     // chronicle: the towns' stories, and the decades ranked with what the year added
-    crate::chronicle::yearly(st, C, P, year, events);
-    record::snapshot(rec, st, C, P, (year - C.start_year) as usize);
-    harvest::snapshot(rec, st, P, (year - C.start_year) as usize);
-    crate::mines::snapshot(rec, st, P, (year - C.start_year) as usize); // mines: the year's workings
+    time(Step::EndChronicle, || crate::chronicle::yearly(st, C, P, year, events));
+    time(Step::EndRecord, || {
+        record::snapshot(rec, st, C, P, (year - C.start_year) as usize);
+        harvest::snapshot(rec, st, P, (year - C.start_year) as usize);
+        crate::mines::snapshot(rec, st, P, (year - C.start_year) as usize); // mines: the year's workings
+    });
     sim.year += 1;
     drop(timed);
     crate::turn_times::year_done(year);

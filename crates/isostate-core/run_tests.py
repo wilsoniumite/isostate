@@ -149,6 +149,11 @@ QUICK_SKIPS = [
     'engel::richer_households_buy_less_bread_and_more_comfort',
     'engel::the_curve_conserves_money_and_runs_are_deterministic',
 
+    # entry_sparse
+    'entry_sparse::the_bound_passes_over_only_what_the_full_weighing_refuses',
+    'entry_sparse::the_sparse_weighing_chooses_what_the_full_one_does_landfall',
+    'entry_sparse::the_sparse_weighing_chooses_what_the_full_one_does_settled',
+
     # families
     'families::a_passive_family_trains_its_children_in_different_trades',
     'families::ai_families_play_by_the_same_rules',

@@ -272,7 +272,7 @@ FIRST_GAME = """  Planet 7, the first game's, comes ready made. Any other planet
   arithmetic: their towns, the towns' names and the years come out differently, and the first
   time one is opened the start page waits a minute or more while its planet is made, saying
   how far it has got. A new game plays on the lowland. Games saved by version 0.2 were played on an island and do not carry over:
-  the start page lists them, marked Not played. Begin a new one.
+  the start page lists them, marked Unavailable. Begin a new one.
 """
 
 
