@@ -1455,6 +1455,51 @@ same within 5 per cent in 1800, 1850 and 1900, stone 18 per cent less in
 1900. Of 1,239 facts 1,021 differ, one starred (the owners' dividends over the
 landlords' in 1750, 0.679 against 0.644, which the warm-up sets).
 
+### What reserving the pit head changes
+
+Try `--set mines.tenure=true` from the start on both sets of eight
+game islands with six families. The comparison covers all open
+pits. It already changes the land occupied during the opening
+years, before anybody can choose a new town. Fourteen pairs
+differ in 1750. Landfall 5 changes the next year. Landfall 39
+agrees through 2050.
+
+Iron per head is in units per resident per month. Its price is
+in hours of wages per unit. Both are means over 2031–50, giving
+each island equal weight. Population is the mean in 2050.
+
+| Start | Keep the pit head | Iron per head | Hours | People |
+|---|---|---:|---:|---:|
+| Settled | As usual | 0.1488 | 21.06 | 559,615 |
+| Settled | Until review | 0.1500 | 23.16 | 561,751 |
+| Landfall | As usual | 0.1567 | 22.23 | 1,589,522 |
+| Landfall | Until review | 0.1482 | 26.05 | 1,546,063 |
+
+Eleven islands pay more for iron. On settled 4 ore goes from
+2.29 hours to 10.84. On landfall 3 ore gets cheaper but coal
+rises from 50.40 hours to 93.43. Across the sixteen islands,
+the years with hunger from 1770 rise from one to five. Keep
+the rule off. A working pit with a small crew and an abandoned
+square with an unexpired lease may warrant different treatment.
+
+### The furnace that bought its firebrick
+
+Repeat the comparison in the [world with a coke oven and a
+firebrick kiln](../worlds/matter.md). On landfall 4 the first
+annual figures to change are those for 1776, over a century
+before Oakham lost its mine. The island has 31 years with hunger
+after 1900 instead of 70. There are 285,099 people in 2050
+against 9,182. In both runs the island makes less than a
+millionth of a unit of iron per head per month over the last
+twenty years.
+
+Of the 41 years with hunger saved across the landfalls, 39
+belong to this one island. Across the settled islands the
+count rises from 27 to 33. Iron is cheaper on ten of the
+sixteen islands in 2031–50. The island-wide change can move
+the trouble a long way in time. It still leaves the furnace
+without a supply.
+
 ## Checking it
 
 `cargo test -p isostate-core --release --test all mines::`: off is the port and
