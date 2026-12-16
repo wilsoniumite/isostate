@@ -142,7 +142,7 @@ pub fn init_before_firms(P: &Params, C: &Content, world: World, rng: &mut Rngs) 
     ] {
         *v = vec![0.0; Fm];
     }
-    st.f_order = Mat::zeros(Fm, G);
+    st.f_order = Mat::zeros(0, G); // create_firm adds the rows as the works open
     works::init(&mut st, C, P); // works: its two tables (empty while it is off)
 
     // money and markets
