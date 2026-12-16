@@ -1,0 +1,17 @@
+# A trade in lump coke. This is the solid input named by the two blast
+# furnaces. The gasworks' other products stay with the gasworks.
+# Use coal's mass per load, its rate of decay and the colour of the coke
+# in data/worlds/joint. Leave this coke out of general heating.
+# The bill in data/plant.toml gives an oven's estimated annual capacity.
+# Coking is already possible at the opening. The furnace that buys the
+# lumps has its own discovery, just as in the smaller world.
+[[trade]]
+good = "coke"
+label = "Lump coke"
+color = "#5a5550"
+decay = 0.003
+kg = 29.0
+method = "coke_oven"
+works = "Coke oven"
+group = "coal"
+row = "bake coal to lump coke"

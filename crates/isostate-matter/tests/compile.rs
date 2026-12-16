@@ -50,6 +50,88 @@ fn the_compile_gives_the_same_bytes_twice() {
     assert_eq!(a.gap, b.gap);
 }
 
+const COKE: &str = include_str!("../data/trades/coke.toml");
+
+fn with_trades(extra: &str) -> Result<compile::Written, String> {
+    let t = texts();
+    compile::compile(matter(), &t.content, &t.tasks, &format!("{}\n{extra}", t.hand), &Arm::default(), &t.commit)
+}
+
+#[test]
+fn the_oven_and_the_furnace_together_still_need_the_same_coal_heat_and_work() {
+    let old = world(&Arm::default());
+    let new = with_trades(COKE).unwrap();
+    let oven = new.cards.iter().find(|c| c.method == "coke_oven").unwrap();
+    let close = |a: f64, b: f64| assert!((a - b).abs() < 1e-9, "{a} instead of {b}");
+    assert!(oven.capital.as_ref().unwrap()["bricks"] > 0.0);
+    for a in &old.cards {
+        let b = new.cards.iter().find(|c| c.method == a.method).unwrap();
+        if !matches!(a.method.as_str(), "coke_furnace" | "hot_blast") {
+            assert_eq!(a.inputs, b.inputs, "{}", a.method);
+            assert_eq!((a.heat, a.labor, &a.capital), (b.heat, b.labor, &b.capital));
+            continue;
+        }
+        let n = b.acc.inputs["coke"];
+        close(n * oven.per_unit, a.acc.folds["nat:coke"].1);
+        assert!(!b.acc.folds.contains_key("nat:coke"));
+        assert!(!b.acc.inputs.contains_key("coal"));
+        close(a.acc.inputs["coal"], n * oven.acc.inputs["coal"]);
+        close(a.acc.heat, b.acc.heat + n * oven.acc.heat);
+        for k in 0..5 {
+            close(a.acc.hours[k], b.acc.hours[k] + n * oven.acc.hours[k]);
+        }
+    }
+}
+
+#[test]
+fn the_comparison_offers_the_same_oven_but_keeps_both_furnace_bills() {
+    let t = texts();
+    let old = world(&Arm::default());
+    let control = compile::compile(matter(), &t.content, &t.tasks, &format!("keep_folded = true\n{}\n{COKE}", t.hand), &Arm::default(), &t.commit).unwrap();
+    let traded = with_trades(COKE).unwrap();
+    assert_eq!(control.cards.len(), old.cards.len() + 1);
+    for (a, b) in old.cards.iter().zip(&control.cards) {
+        assert_eq!((&a.method, &a.inputs, a.labor, a.heat, &a.capital), (&b.method, &b.inputs, b.labor, b.heat, &b.capital));
+    }
+    let oven = |w: &compile::Written| -> toml::Value {
+        let text = &w.files.iter().find(|(k, _)| k == "content.toml").unwrap().1;
+        let file: toml::Value = toml::from_str(text).unwrap();
+        file["method"].as_array().unwrap().last().unwrap().clone()
+    };
+    assert_eq!(oven(&control), oven(&traded));
+    assert_eq!(oven(&control)["name"].as_str(), Some("coke_oven"));
+}
+
+#[test]
+fn a_new_trade_has_its_own_price_plant_and_tasks() {
+    let new = with_trades(COKE).unwrap();
+    let file = |name| -> toml::Value {
+        toml::from_str(&new.files.iter().find(|(k, _)| k == name).unwrap().1).unwrap()
+    };
+    let c = file("content.toml");
+    let goods = c["meta"]["goods"].as_array().unwrap();
+    let g = goods.iter().find(|g| g["name"].as_str() == Some("coke")).unwrap();
+    assert_eq!(g["unit_t"].as_float(), Some(0.029));
+    assert_eq!(g["begins"].as_str(), Some("coke_oven"));
+    assert!(g["price"].as_float().unwrap() > 0.0);
+    let oven = c["method"].as_array().unwrap().iter().find(|m| m["name"].as_str() == Some("coke_oven")).unwrap();
+    assert_eq!(oven["output"].as_str(), Some("coke"));
+    assert_eq!(oven["known"].as_bool(), Some(true));
+    // The bill's capacity is annual and in kg. Allow for printing to four figures.
+    assert!((oven["K0"].as_float().unwrap() * 12.0 * 29.0 - 403879.0).abs() < 174.0);
+    let tasks = file("tasks.toml");
+    assert_eq!(tasks["kind"].as_array().unwrap().iter().filter(|k| k["name"].as_str() == Some("coke_oven")).count(), 1);
+    assert_eq!(new.files, with_trades(COKE).unwrap().files);
+}
+
+#[test]
+fn a_second_name_for_an_existing_trade_or_a_joint_row_is_refused() {
+    assert!(with_trades(&format!("{COKE}\n{COKE}")).err().unwrap().contains("duplicate"));
+    assert!(with_trades(&COKE.replace("kg = 29.0", "kg = -1.0")).is_err());
+    assert!(with_trades(&COKE.replace("bake coal to lump coke", "coke bituminous coal (dry and ash-free)"))
+        .err().unwrap().contains("single-product"));
+}
+
 #[test]
 fn tool_hours_follow_the_shop_and_the_metal_used_up() {
     let mx = matter();
