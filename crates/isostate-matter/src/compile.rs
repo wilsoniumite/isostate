@@ -686,7 +686,8 @@ impl<'a> Folder<'a> {
         self.take_on(acc, g, need, in_heat, depth, &mut Vec::new());
     }
 
-    fn take_on(&self, acc: &mut Acc, g: usize, need: f64, in_heat: bool, depth: usize, path: &mut Vec<usize>) {
+    // Each good on the way down keeps a tally of how much of it its own inputs call for.
+    fn take_on(&self, acc: &mut Acc, g: usize, need: f64, in_heat: bool, depth: usize, path: &mut Vec<(usize, f64)>) {
         if need == 0.0 {
             return;
         }
@@ -715,8 +716,8 @@ impl<'a> Folder<'a> {
             *acc.dropped.entry(format!("{key} (a fold deeper than {}: cut)", self.depth)).or_insert(0.0) += need;
             return;
         }
-        if path.contains(&g) {
-            *acc.dropped.entry(format!("{key} (a loop: its fold needs itself)")).or_insert(0.0) += need;
+        if let Some((_, own)) = path.iter_mut().find(|(i, _)| *i == g) {
+            *own += need;
             return;
         }
         let r = match self.fold.get(&g) {
@@ -737,18 +738,27 @@ impl<'a> Folder<'a> {
             *acc.dropped.entry(format!("{} (its row {:?} takes as much as it gives)", mx.key(g), row.name)).or_insert(0.0) += need;
             return;
         }
-        let x = need / q;
-        let e = acc.folds.entry(mx.key(g)).or_insert((row.name.clone(), 0.0));
-        e.1 += need;
-        acc.add_row(mx, r, x);
         let heat = in_heat || matches!(good.kind, Kind::Heat(_));
-        path.push(g);
-        for &(i, a) in &row.ins {
-            if i != g {
-                self.take_on(acc, i, a * x, heat, depth + 1, path);
+        let mut make = |amount: f64| {
+            let x = amount / q;
+            acc.folds.entry(mx.key(g)).or_insert_with(|| (row.name.clone(), 0.0)).1 += amount;
+            acc.add_row(mx, r, x);
+            path.push((g, 0.0));
+            for &(i, a) in &row.ins {
+                if i != g {
+                    self.take_on(acc, i, a * x, heat, depth + 1, path);
+                }
             }
+            path.pop().unwrap().1
+        };
+        // An engine drives the crusher for its own coal. Each further MJ costs the same fraction
+        // again, so supply the whole remainder in one pass. No finite amount suffices at or above one.
+        let own = make(need);
+        if own > 0.0 && own < need {
+            make(own / (1.0 - own / need));
+        } else if own > 0.0 {
+            *acc.dropped.entry(format!("{key} (a loop: its fold takes as much as it gives)")).or_insert(0.0) += own;
         }
-        path.pop();
     }
 }
 

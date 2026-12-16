@@ -79,6 +79,50 @@ fn tool_hours_follow_the_shop_and_the_metal_used_up() {
 }
 
 #[test]
+fn engines_also_drive_the_preparation_of_their_own_coal() {
+    let mx = matter();
+    let w = world(&Arm::default());
+    let work = mx.good("work").unwrap();
+    for name in ["tool_factory", "coal_power_station"] {
+        let card = w.cards.iter().find(|c| c.method == name).unwrap();
+        let gross = card.acc.folds["work"].1;
+        let drive = &mx.hm.rows[mx.row(&card.row).unwrap()];
+        let net = card.per_unit * drive.in_of(work) / drive.out_of(drive.main);
+        let mut own = 0.0;
+        for (key, (name, quantity)) in &card.acc.folds {
+            let r = &mx.hm.rows[mx.row(name).unwrap()];
+            let g = mx.good(key).unwrap();
+            if g != work {
+                own += quantity / (r.out_of(g) - r.in_of(g)) * r.in_of(work);
+            }
+        }
+        assert!(own > 0.0 && (gross - own - net).abs() < 1e-10 * net, "{name}: {gross} - {own} for {net} MJ");
+        assert!(!card.acc.dropped.keys().any(|k| k.starts_with("work ")));
+    }
+}
+
+#[test]
+fn a_fold_that_uses_up_its_whole_output_is_reported() {
+    // Give the engine a heater that needs one MJ of work per MJ the engine can turn out.
+    let mut mx = Matter::new();
+    let work = mx.good("work").unwrap();
+    let heat = mx.good("heat:200").unwrap();
+    let engine = mx.row("compound engine").unwrap();
+    let heater = mx.p.best[heat].unwrap();
+    mx.hm.rows[engine].ins = vec![(heat, mx.hm.rows[heater].out_of(heat))];
+    mx.hm.rows[heater].ins = vec![(work, mx.hm.rows[engine].out_of(work))];
+    let map = compile::Map { of: Default::default(), fuel: Default::default() };
+    let folder = compile::Folder {
+        mx: &mx, map: &map, fold: [(work, engine), (heat, heater)].into(),
+        count: Default::default(), depth: 24, year: 1850, best: &Default::default(),
+    };
+    let mut acc = compile::Acc::default();
+    folder.take(&mut acc, work, 1.0, false, 1);
+    assert_eq!(acc.dropped["work (a loop: its fold takes as much as it gives)"], 1.0);
+    assert_eq!(acc.folds["work"].1, 1.0);
+}
+
+#[test]
 fn the_hand_pass_keeps_shaping_fitting_and_cutting() {
     let mx = matter();
     let mut seen = [false; 2];
