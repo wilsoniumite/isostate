@@ -3,19 +3,30 @@
 //!
 //!     cargo run -p isostate-matter --example crops
 //!     cargo run -p isostate-matter --example crops -- --out field.toml
+//!     cargo run -p isostate-matter --example crops -- --out field.toml --service-out equipment.toml
 
-use isostate_matter::compile::Matter;
-use isostate_matter::crops::{self, Names, staple};
+use isostate_matter::compile::{self, Matter};
+use isostate_matter::crops::{self, Names, service, staple};
 use isostate_matter::history;
 use std::path::PathBuf;
 
+const CONTENT: &str = include_str!("../../../data/content.toml");
+
 fn main() -> Result<(), String> {
-    let args: Vec<_> = std::env::args_os().skip(1).collect();
-    let out = match args.as_slice() {
-        [] => None,
-        [flag, file] if flag == "--out" => Some(PathBuf::from(file)),
-        _ => return Err("usage: crops [--out FILE]".into()),
-    };
+    const USAGE: &str = "usage: crops [--out FILE] [--service-out FILE]";
+    let mut args = std::env::args_os().skip(1);
+    let (mut out, mut service_out) = (None, None);
+    while let Some(flag) = args.next() {
+        let file = PathBuf::from(args.next().filter(|x| !x.to_string_lossy().starts_with("--")).ok_or(USAGE)?);
+        match flag.to_str() {
+            Some("--out") if out.is_none() => out = Some(file),
+            Some("--service-out") if service_out.is_none() => service_out = Some(file),
+            _ => return Err(USAGE.into()),
+        }
+    }
+    if out.is_some() && out == service_out {
+        return Err("give the field and the machinery bill different files".into());
+    }
     let mx = Matter::new();
     let names: Names = toml::from_str(crops::NAMES).map_err(|e| e.to_string())?;
     let rows = names.wheat(mx.m(), &mx.e.top)?;
@@ -33,7 +44,7 @@ fn main() -> Result<(), String> {
         let keys = r.operation_keys.iter().chain(&r.yield_keys).cloned().collect::<Vec<_>>().join("+");
         println!("  {}   {}   {}", r.key, if keys.is_empty() { "none" } else { &keys }, r.machine.as_deref().unwrap_or("none"));
     }
-    let field = staple::field(&mx, &names, &rows, include_str!("../../../data/content.toml"))?;
+    let field = staple::field(&mx, &names, &rows, CONTENT)?;
     let horse = &field.draught;
     println!("A horse supplies a MJ at {:.9} hours, {:.9} plant hours and {:.12} hectare-years of feed.",
         horse.labour_h_mj, horse.plant_h_mj, horse.feed_ha_mj);
@@ -43,6 +54,13 @@ fn main() -> Result<(), String> {
         let b = field.unit(c);
         println!("{}  field {:.12} ha, feed {:.12} ha, wheat with draught {:.12} h, whole basket {:.12} h and {:.12} ha",
             c.method.key, b.wheat_ha, b.feed_ha, b.wheat_labour_h, b.labour_h, b.land_ha);
+    }
+    if let Some(path) = service_out {
+        let bill = service::bill(&mx, &field, &compile::read_game(CONTENT)?)?;
+        let area = field.unit(&field.method[1]).wheat_ha;
+        println!("{} per wheat hectare, {:.9} for renewal and {:.9} equivalent for repairs. Together {:.9} per mixed staple.",
+            bill.good, bill.renewal_units_ha, bill.repair_equivalent_units_ha, bill.units_ha() * area);
+        std::fs::write(&path, bill.text()?).map_err(|e| format!("{}: {e}", path.display()))?;
     }
     if let Some(path) = out {
         std::fs::write(&path, field.text()?).map_err(|e| format!("{}: {e}", path.display()))?;
