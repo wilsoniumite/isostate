@@ -1258,3 +1258,119 @@ Settled 4 made cloth that way from 1860 to 1875, at most
 years was 0.34%. Changing all three bills and opening stocks
 together leaves the cost of the spinning mill only one of
 several possible reasons for the change.
+
+### Where to put the first hammers
+
+Carry the last row of the previous table through 2050.
+All sixteen starts still make at least a load of both bars
+and tools a month in some year after 1900. None does so
+for firebrick, broken limestone, lime or cast iron. Waiting
+longer does not get the foundry started.
+
+Keep the same 36 goods. Add the [lighter stack, stone mill
+and field kiln](../designs/matter-compile.md#the-first-cast-iron).
+The 33-good world could buy stone for its lime and iron.
+Here both the kiln and the furnace need broken limestone.
+The building bill of the stamp mill includes lime, iron
+and steel. Try a [yard of hand breakers](../designs/matter-compile.md#a-pair-of-hammers-before-the-first-stamp-mill).
+Keep the same least size and charge the full weight of
+stone to both yards. Measure opening stocks afresh for
+each world. Count starts averaging a load a month over
+1891–1900 as before.
+
+| Additions to the lighter bills | Firebrick | Broken stone | Lime | Cast iron | Steel | Machinery |
+|---|---:|---:|---:|---:|---:|---:|
+| Stack and mill for clay | 10 | 0 | 0 | 0 | 0 | 0 |
+| Also the field kiln | 13 | 0 | 0 | 0 | 0 | 0 |
+| Also the full weight of stone at the stamp mill | 12 | 0 | 0 | 0 | 0 | 0 |
+| Two hammers in place of the stamps | 16 | 16 | 16 | 16 | 16 | 14 |
+| Hammers and a fresh shaft at every firing | 16 | 16 | 16 | 16 | 15 | 15 |
+
+The hand breaker costs more per load at the start, 0.005785
+against 0.002266. The island can buy the tools. On landfall
+4 annual output reached a load a month of bars in 1837,
+lime in 1838 and both tools and cast iron in 1839. The
+first machinery reached that rate in 1897. Landfall 39
+still had none by 1900.
+
+The last row fixes the bloomery's material inputs and adds
+[14 kg of clay for each kg of bar](../designs/matter-compile.md#repairing-a-shaft-between-firings).
+Without hand breaking, even the smallest allowance for repairs
+left the furnace without limestone. In twelve replays on
+islands 4 and 7 the quantities of extra clay bought agreed
+with the three recipes to within 0.000002 kg per kg of bar
+in every year that made at least one load.
+
+These comparisons allow a fraction of a working stack.
+A steelworks can also save iron as its productivity rises.
+Count the metal it buys before accepting its output.
+
+### How much iron went into the steel?
+
+Take the fourth row of the previous table. In settled and
+landfall starts on islands 4 and 7, compare each steelworks'
+orders filled with its output. Count years making at least
+one load by that method. Across the four histories the
+converters bought less than a kilogram of cast iron per kg
+of steel in 100 of 126 such years. For the crucibles it was
+298 of 333 years with less than a kilogram of bars per kg.
+Across those years the converter bought 0.435 kg per kg of
+steel and the crucible works bought 0.419 kg.
+
+The source of the saving is the fall in material per unit
+as a works grows more productive. Keep the two [steel
+recipes](../../crates/isostate-matter/src/materials.rs)
+fixed. The converter now buys 1.045 kg of cast iron per kg
+of steel and the crucible works 0.9939 kg of bars. The
+crucible recipe also adds carbon. The change to the bill
+reaches actual purchases. Both rates hold to within 0.000001
+kg per kg across all 454 qualifying years in the second trial.
+
+To repeat that comparison, add `--fixed-inputs bessemer`
+and `--fixed-inputs crucible_steel`. Then use the same
+option for `bloomery`, `charcoal_furnace` and `coke_furnace`
+as well. Keep the same hammers and no extra clay at the
+shaft. Measure opening stocks afresh for each set of prices.
+
+| Further fixed recipes | Ore | Bars | Cast iron | Steel | Machinery |
+|---|---:|---:|---:|---:|---:|
+| None | 1,296,624 | 10,102 | 876,398 | 1,940,257 | 48,271 |
+| Both steelworks | 1,967,995 | 35,466 | 1,271,770 | 935,176 | 219,436 |
+| Also the three iron works | 2,118,417 | 40,800 | 1,108,947 | 710,427 | 204,157 |
+
+Each entry is the median across sixteen starts of mean
+monthly output in loads over 1891–1900. All sixteen still
+make steel at a load a month or more in all three trials.
+Each column takes its own median. For a material balance
+use the purchases of the individual works as above.
+
+### When did the island learn to drive the stamps?
+
+Keep the hammers and give each island the same new method
+for [driving the stamps](../designs/matter-compile.md#learning-to-use-the-stamp-mill).
+Use the fourth row of the hand breaking comparison, before
+fixing the five iron and steel recipes. Set the quantity of
+broken stone at which the yearly chance of discovery reaches
+half its maximum in three different ways.
+
+| Quantity | Islands that learnt by 1900 | First discoveries | Used stamps | Still broke stone by hand |
+|---|---:|---|---:|---:|
+| Beyond reach | 0 | – | 0 | 16 |
+| One year's output in the warm-up | 13 | 1750–1763 | 12 | 9 |
+| A year at full capacity, 136,440 loads | 16 | 1755–1889 | 14 | 8 |
+
+The last two columns count islands averaging at least a load
+a month by that method over 1891–1900. In the last row six
+islands used both methods. Landfalls 4 and 39 learnt to drive
+the stamps but neither used them by 1900. Both made less
+than a tenth of a load of machinery a month in that decade.
+
+In the middle row the three islands that missed the discovery
+had made no broken stone in the warm-up. All three drew the
+fallback quantity of 10¹⁸ loads. Landfall 7 went on to break
+about 262 million loads by hand. With the last rule, an island
+can learn from the work it does after the game begins.
+
+All three trials had identical opening sales. Up to the year
+before each discovery the annual figures agreed with the
+first row on every island.
