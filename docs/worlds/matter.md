@@ -701,3 +701,58 @@ The extra places can change the outcome in either direction. On
 settled area 4 the count goes from two to eleven. With every version
 of the cards, islands that never filled the smaller table kept the
 same population, first railway and hunger counts in both trials.
+
+The compiled world now has 500,000 places. Landfall area 4 used
+229,602, area 39 used 246,582 and no other island used as many.
+Against the run with 200,000 places every annual series agreed until
+the year the smaller table filled, 2028 and 2018 respectively. The
+other fourteen runs agreed throughout. Landfall finished with twelve
+years of hunger after 1900, three on area 4 and nine on area 39.
+The game's own limit stays at 60,000. The most it used was 8,948.
+
+### The same islands with room to open
+
+Eight areas of each start, with six families, through 2050. Each area
+has equal weight. Before means the pottery and glass cards with the
+old prices and stocks. The middle column changes the prices and the
+last also sets stocks from sales. The comparison uses runs where
+every works could open. All changes through 1900 precede even the
+first limit of 60,000 in the runs with new stocks.
+
+| Measure | Game | Before | New prices | New prices and stocks |
+|---|---:|---:|---:|---:|
+| Settled, carters in 1850 | 5.15% | 18.74% | 27.60% | 27.55% |
+| Settled, hands at works in 1850 | 27.72% | 17.65% | 15.60% | 21.93% |
+| Settled, stone per head in 1900 | 0.41 | 34.21 | 40.38 | 40.31 |
+| Settled, baskets per head in 1900 | 8.40 | 58.50 | 57.36 | 51.93 |
+| Settled, people in 1900 | 408,856 | 624,335 | 570,020 | 563,877 |
+| Settled, people in 2050 | 559,615 | 387,313 | 226,362 | 233,574 |
+| Settled, years of hunger after 1900 | 1 | 42 | 22 | 22 |
+| Landfall, carters in 1850 | 6.29% | 25.50% | 27.63% | 28.72% |
+| Landfall, hands at works in 1850 | 23.73% | 18.89% | 16.79% | 16.50% |
+| Landfall, stone per head in 1900 | 0.55 | 39.58 | 33.96 | 30.28 |
+| Landfall, baskets per head in 1900 | 7.43 | 45.81 | 40.20 | 39.94 |
+| Landfall, people in 1900 | 560,024 | 885,656 | 1,054,495 | 1,028,033 |
+| Landfall, people in 2050 | 1,589,522 | 1,347,346 | 1,370,957 | 1,575,834 |
+| Landfall, years of hunger after 1900 | 0 | 21 | 65 | 12 |
+
+Years of hunger are summed over the eight areas. A year counts once
+per island if any town went hungry. The old opening stocks with the
+new prices give the worst result of the three compiled worlds on
+landfall. Measuring the stocks at those same prices takes 53 years
+off that count. On settled islands the total holds at 22, although
+the years and the places change.
+
+All sixteen islands with the new stocks have a railway by 1951. On
+landfall area 4 there are also forty lines unfinished for at least ten
+years. The mean first year of rail is 1866 on settled islands and
+1851 on landfall. Area 5 brings both means up by opening so late.
+
+Three problems remain large. The island still buys enormous amounts
+of stone. Carters still take over a tenth of the hands even in 2050.
+And a unit of grain on landfall costs 7.62 hours of wages on average
+in 1850–1900 and 16.40 in 2001–2050. In the game the same averages
+are 14.27 and 2.61. Keeping the doors open has removed much of the
+late hunger. Food still gets dearer. The [comparison of two ways of
+harvesting wheat](../designs/matter-compile.md#two-ways-of-harvesting-the-same-wheat-16-december-2026)
+asks what a farmer could save on one part of that bill.
