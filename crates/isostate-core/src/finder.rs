@@ -1314,9 +1314,10 @@ impl Field {
     /// The least grade, from `g` up by 5 per cent at a time, at which the
     /// straight piece from `a` at level `ka` to `b` at level `kb` climbs from
     /// one to the other, as the search reads it (`least_grade`): `g` itself
-    /// where it does, or where the piece leaves the box or crosses standing water.
+    /// where it does, or where the piece leaves the box or crosses standing
+    /// water a ferry may cross (none, for a way that rounds it, `Card::round_water`).
     pub(crate) fn straight_grade<L: Fine + ?Sized>(&self, l: &L, a: (f32, f32), ka: i32, b: (f32, f32), kb: i32, g: f32) -> f32 {
-        self.piece(l, a, b).map_or(g, |pc| least_grade(&pc, ka, kb, g))
+        self.piece(l, a, b).map_or(g, |pc| least_grade(&pc, ka, kb, g, self.card.round_water))
     }
 
     /// The straight piece from `p` to `q`, the ground read on the line.
@@ -1669,9 +1670,13 @@ pub(crate) fn ladder_grade<L: Fine + ?Sized>(fd: &Field, l: &L, a: (f32, f32), k
 
 /// The least grade, from `g` up by 5 per cent at a time, at which the
 /// straight piece's two ends at levels `ka` and `kb` lie within reach of
-/// each other: `g` itself where they do.
-fn least_grade(pc: &Piece, ka: i32, kb: i32, g: f32) -> f32 {
-    let water = (0..pc.gaps.len()).any(|i| pc.water[i] || pc.water[i + 1]);
+/// each other: `g` itself where they do. Where the piece crosses standing
+/// water a ferried way's level is free there, so `g` itself; a way never
+/// ferried (`round`, `Card::round_water`) climbs over the water's gaps as
+/// over the land's, as its search holds its levels to the grade's climb over
+/// the straight distance left, so it reads the grade the land on either side needs.
+fn least_grade(pc: &Piece, ka: i32, kb: i32, g: f32, round: bool) -> f32 {
+    let water = !round && (0..pc.gaps.len()).any(|i| pc.water[i] || pc.water[i + 1]);
     let mut g = g;
     while !water && pc.gaps.iter().map(|&gap| reach(g, gap, false).unwrap_or(0)).sum::<i32>() < (ka - kb).abs() && g < 1e6 {
         g *= 1.05;
@@ -2302,7 +2307,7 @@ fn search_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, 
             path = Vec::new();
             break;
         }
-        let steeper = least_grade(&straight, ka, kb, g);
+        let steeper = least_grade(&straight, ka, kb, g, fd.card.round_water);
         if steeper <= g {
             return Sought { states, refused, ..none(false) };
         }

@@ -26,6 +26,9 @@ fn params(on: bool) -> Params {
     P.squares.enabled = true;
     P.traffic.enabled = true;
     P.ways.rail_course = on;
+    // (round the water, on in the game since 15 December 2026, acts only where the course is
+    // laid: off with it, so that the run without the course has every way's switch off)
+    P.ways.rail_round_water = on;
     P
 }
 
@@ -232,7 +235,10 @@ fn with_the_banks_price_points_keep_their_levels_and_a_bill_is_its_searchs_sum()
 
 /// Planet 17 from landfall to 1852, with `ways.rail_round_water` on and off:
 /// the economy, the books and the news are the same either way (only the rail
-/// log moves), and with it no course found climbs or falls between its two
+/// log moves), with it no fewer courses are found than without it (a link
+/// whose straight line crosses a lake is sought at the steeper grade the land
+/// on either side needs, `finder::least_grade`, and not left unfound: one was
+/// before 15 December 2026), and with it no course found climbs or falls between its two
 /// points more than its grade climbs over the straight line between them and
 /// 750 m more (the search's reach is read from the squares' middles, and its
 /// first step may end a knight's move and half a square from the point, 364
@@ -247,7 +253,7 @@ fn with_the_banks_price_points_keep_their_levels_and_a_bill_is_its_searchs_sum()
 #[test]
 fn round_water_no_course_coils_to_lose_height_and_nothing_else_moves() {
     assert!(!params::test_island().ways.rail_round_water, "off on the tests' island");
-    assert!(!default_params().ways.rail_round_water, "born off in the game");
+    assert!(default_params().ways.rail_round_water, "on in the game since 15 December 2026");
     let runs: Vec<RunResult> = std::thread::scope(|sc| {
         let hs: Vec<_> = [true, false]
             .into_iter()
@@ -293,5 +299,6 @@ fn round_water_no_course_coils_to_lose_height_and_nothing_else_moves() {
     let ((found, coils, worst), (found_off, coils_off, worst_off)) = (beyond(on), beyond(off));
     assert!(found > 0, "planet 17 lays courses by 1852");
     assert!(coils == 0, "{coils} courses fall further than their grade allows, by up to {worst} m");
+    assert!(found >= found_off, "round the water {found} courses found, without it {found_off}");
     println!("planet 17 from landfall to 1852: round the water {found} courses found, none coils; without it {found_off} found, {coils_off} coil, by up to {worst_off:.0} m");
 }

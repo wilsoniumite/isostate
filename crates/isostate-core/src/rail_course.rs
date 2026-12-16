@@ -100,9 +100,10 @@ impl Default for WaysParams {
 
 impl WaysParams {
     /// The game's: the railway's course laid and kept, which the viewer
-    /// draws (roads stage 5c, 11 December 2026).
+    /// draws (roads stage 5c, 11 December 2026), and round the water (15
+    /// December 2026).
     pub fn game() -> WaysParams {
-        WaysParams { rail_course: true, rail_radius: false, rail_bank_price: false, rail_route: false, rail_round_water: false }
+        WaysParams { rail_course: true, rail_radius: false, rail_bank_price: false, rail_route: false, rail_round_water: true }
     }
 }
 
@@ -823,7 +824,8 @@ fn lay_link(st: &mut State, l: usize, year: i16, lp: f32, radius: Option<f32>, b
         bs.g = g;
     }
     // (where standing water parts the two points within the corridor, no search is run)
-    let (mut got, mut fd) = if fd.reachable(a, b) { seek(st, fd, a, b, None) } else { (crate::finder::Sought::default(), fd) };
+    let parted = !fd.reachable(a, b);
+    let (mut got, mut fd) = if !parted { seek(st, fd, a, b, None) } else { (crate::finder::Sought::default(), fd) };
     if radius.is_some() {
         // with a least radius, a link the search lays straight or not at all is sought again
         // in a wider corridor (`WIDER`), where a curve that the radius allows may fit
@@ -853,7 +855,7 @@ fn lay_link(st: &mut State, l: usize, year: i16, lp: f32, radius: Option<f32>, b
     st.rc.refused += got.refused;
     st.rc.secs += t0.elapsed().as_secs_f64();
     if std::env::var_os("ISOSTATE_RAIL_LINKS").is_some() {
-        eprintln!("rail_link {l} {:.4} s {} states g {:.4} steep {} found {} dk {} dist {:.3} sq {}", t0.elapsed().as_secs_f64(), got.states, got.g, got.steep, got.found, kb - ka, m::hypotf(b.0 - a.0, b.1 - a.1), fd.nx * fd.ny);
+        eprintln!("rail_link {l} {:.4} s {} states g {:.4} steep {} found {} parted {} dk {} dist {:.3} sq {} a {:.3},{:.3} b {:.3},{:.3}", t0.elapsed().as_secs_f64(), got.states, got.g, got.steep, got.found, parted, kb - ka, m::hypotf(b.0 - a.0, b.1 - a.1), fd.nx * fd.ny, a.0, a.1, b.0, b.1);
     }
     let lf = st.world.landform.as_deref().expect("the new land");
     let land = OnLand { lf, w, h };

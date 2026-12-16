@@ -1418,10 +1418,12 @@ away.
   banking engines, its rise and fall gap by gap, a tunnel beyond its year's deepest shaft pays interest
   on its years of building and a tunnel's two ends are priced; the points are levelled by the same sum.
   [rail-course.md](rail-course.md), "Working a grade", `ways.rail_bank_price`.
-- **round the water** (read by no rule; off): the standing water a railway refuses no longer frees its
-  course's levels from the grade's climb to the far point, so it does not coil to lose height in a box
-  with a lake, and its search no longer reads every level of the box there (railway planning's
-  single-year spikes). [rail-course.md](rail-course.md), "Round the water", `ways.rail_round_water`.
+- **round the water** (read by no rule; on since 15 December 2026): the standing water a railway refuses
+  no longer frees its course's levels from the grade's climb to the far point, so it does not coil to
+  lose height in a box with a lake, and its search no longer reads every level of the box there (railway
+  planning's single-year spikes); a link whose straight line crosses the lake is sought at the steeper
+  grade the land on either side needs. [rail-course.md](rail-course.md), "Round the water",
+  `ways.rail_round_water`.
 
 **Off under the game's rules, on with the landfall start.** The start itself is a choice, not a rule:
 the settled island under both sets of rules, and landfall, one town of 5,000 at a harbour in a corner,
