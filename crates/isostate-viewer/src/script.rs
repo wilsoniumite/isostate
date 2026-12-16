@@ -846,9 +846,26 @@ fn print_map(world: &World, note: &str) {
 /// The thing of one kind that the pointer could reach, chosen by `want`: on
 /// screen, and not under an open card.
 fn find_marked<C: Component>(world: &mut World, what: &str, want: impl Fn(&C) -> bool) -> Result<Entity, String> {
+    let e = visible_mark::<C>(world, want);
+    pressable(world, what, e)
+}
+
+fn visible_mark<C: Component>(world: &mut World, want: impl Fn(&C) -> bool) -> Option<Entity> {
     let mut q = world.query::<(Entity, &C)>();
-    let all: Vec<Entity> = q.iter(world).filter(|(_, c)| want(c)).map(|(e, _)| e).collect();
-    let Some(e) = all.into_iter().find(|&e| shown(world, e)) else { return Err(format!("{what}: nothing to press")) };
+    q.iter(world).find_map(|(e, c)| (want(c) && shown(world, e)).then_some(e))
+}
+
+/// A good and its group can have the same name. When the group is
+/// closed only its own row can be clicked, likewise a closed section.
+fn market_row(world: &mut World, name: &str, good: Option<usize>, group: Option<usize>, section: Option<usize>) -> Result<Entity, String> {
+    let e = good.and_then(|i| visible_mark::<GoodRow>(world, |g| g.0 == i))
+        .or_else(|| group.and_then(|i| visible_mark::<crate::goods_list::GroupRow>(world, |g| g.0 == i)))
+        .or_else(|| section.and_then(|i| visible_mark::<crate::goods_list::SectionRow>(world, |s| s.0 == i)));
+    pressable(world, &format!("row:{name}"), e)
+}
+
+fn pressable(world: &mut World, what: &str, e: Option<Entity>) -> Result<Entity, String> {
+    let Some(e) = e else { return Err(format!("{what}: nothing to press")) };
     if root_z(world, e) < cover_z(world) {
         return Err(format!("{what} is under an open card and cannot be clicked"));
     }
@@ -1418,12 +1435,7 @@ fn step(world: &mut World, sc: &mut Script) {
                 let good = (0..book.names.len()).find(|&i| is(&book.names[i], &book.labels[i]));
                 let group = book.key.groups.iter().position(|g| is(&g.name, &g.label));
                 let section = book.key.sections.iter().position(|s| is(&s.name, &s.label));
-                let found = match (good, group, section) {
-                    (Some(_), _, _) => find_marked::<GoodRow>(world, &format!("row:{name}"), |g| Some(g.0) == good),
-                    (None, Some(_), _) => find_marked::<crate::goods_list::GroupRow>(world, &format!("row:{name}"), |g| Some(g.0) == group),
-                    _ => find_marked::<crate::goods_list::SectionRow>(world, &format!("row:{name}"), |s| Some(s.0) == section),
-                };
-                match found {
+                match market_row(world, &name, good, group, section) {
                     Ok(e) => press(world, sc, e),
                     Err(why) => println!("script: no click: {why}"),
                 }
@@ -1568,6 +1580,19 @@ fn step(world: &mut World, sc: &mut Script) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_named_market_row_opens_the_visible_parent_before_its_good() {
+        let mut world = World::new();
+        let press = |w: &mut World| market_row(w, "grain", Some(8), Some(3), Some(1));
+        assert!(press(&mut world).is_err());
+        let section = world.spawn(crate::goods_list::SectionRow(1)).id();
+        assert_eq!(press(&mut world), Ok(section));
+        let group = world.spawn(crate::goods_list::GroupRow(3)).id();
+        assert_eq!(press(&mut world), Ok(group));
+        let good = world.spawn(GoodRow(8)).id();
+        assert_eq!(press(&mut world), Ok(good));
+    }
 
     #[test]
     fn the_steps_of_both_kinds_are_read() {

@@ -1,0 +1,19 @@
+# Use with --fixed-inputs bloomery. Same opening shaft as clay_shaft.toml.
+# Benvenuti et al. (2016), Journal of Archaeological Science 70, pp. 1–14,
+# section 4.1 and table 1. The experiment used 70 kg of clay and yielded
+# about 5 kg of rough bloom. Extraction damaged the front and plinth.
+# https://elearning.uniroma1.it/pluginfile.php/609056/course/section/78525/Benvenuti%20et%20al.%2C%202016.pdf
+#
+# An upper trial for this yield. Allow an entire new shaft after each
+# smelt and no recovery of clay. 70 / 5 = 14 kg per kg of output.
+# Credit the whole rough bloom as finished bar as in the original trial.
+# The amount renewed was not measured. Try 1.4 for one tenth renewed.
+# This is additional to the ordinary wear on installed capacity.
+[[plant_bill]]
+method = "bloomery"
+row = "wrought iron by bloomery"
+annual_kg = 260.0
+materials_kg = { clay = 70.0 }
+renewal_kg_per_kg = { clay = 14.0 }
+estimate = "Elba shaft, renewing the full clay mass per firing at 5 kg rough bloom counted as bar"
+left_out = "plinth, former, air supply, tools, erection and labour for repairs"

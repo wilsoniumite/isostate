@@ -1,0 +1,34 @@
+# A charcoal furnace before local castings are for sale. Use with
+# --trades bar_iron.toml and --plant-bill dry_stack.toml. The furnace
+# still buys firebrick for its lining when that trade is separate.
+#
+# Retain the scale of Overman's cold charcoal stack in data/plant.toml,
+# ironworks:blast furnace:charcoal. Its annual 690,912 kg is estimated
+# from 17 long tons a week for 40 weeks. The foundation and wall use
+# 339,802 + 1,019,406 kg of stone. The 35,000 kg of brickwork above the
+# stack and in its arches are estimates too.
+# F. Overman, The Manufacture of Iron (1851), pp. 154–165
+# https://archive.org/details/manufactureofiro00overrich
+#
+# The Vesuvius stack had a dry outer wall, with sand and clay mortar
+# on the inside. Historic American Engineering Record OH-116, Vesuvius
+# https://tile.loc.gov/storage-services/master/pnp/habshaer/oh/oh1700/oh1795/data/oh1795data.pdf#page=6
+# Read 16 December 2026. For this comparison allow dry stone and take
+# the 35 tonnes as four parts brick and one part clay by mass. This
+# applies the mortar choice to the brickwork by analogy.
+#
+# Charge all 2,862 kg of bar ties and all 2,422 kg allowed for plates
+# as wrought iron. Equal plate mass is a test of material demand. The
+# sources do not establish that these plates were forged that way or
+# give the loss and cost of making them. Try 7,706 kg in total for
+# twice the metal in the plates. Keep the operating row, its water
+# power and the game's depreciation. The estimated 20-year life
+# in plant.toml comes from a 5% rate. The game's common 4% rate gives
+# 25 years instead. Neither measures the life of this variant.
+[[plant_bill]]
+method = "charcoal_furnace"
+row = "blast furnace 9 m, charcoal, cold blast"
+annual_kg = 690912.0
+materials_kg = { stone = 1359208.0, bar_iron = 5284.0, bricks = 28000.0, clay = 7000.0 }
+estimate = "Overman with dry masonry, clay joints and all metal charged as wrought iron at equal weight"
+left_out = "blowing and casting house, cost of fitting wrought in place of cast plates, reconstruction"
