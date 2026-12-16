@@ -1189,7 +1189,8 @@ away.
   cells it works under and taking land by its hands, so the diggings hold a
   few cells of the island instead of a fifth of it. [mines.md](mines.md),
   `mines.enabled`. Under `mines.tenure` (off), a town leaves a pit head
-  standing through a short spell of idleness.
+  standing through a short spell of idleness. Under `mines.royalty_activity`
+  (off), a pit paying a hand's wages in royalty also counts as active.
 - **canals**: a canal age before the railways. Somebody surveys a canal once
   enough coal and stone are dug, towns learn from the canals that work, and
   promoters dig where the carting saved pays: a layer of water over the map
