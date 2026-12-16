@@ -18,7 +18,7 @@ mod warmup;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 use std::path::Path;
-use isostate_core::{Content, Params, ages, content, default_content, default_params, econ, globeland, init_state, island, landfall, tasks, tree};
+use isostate_core::{Content, Params, State, ages, content, default_content, default_params, econ, globeland, init_state, island, landfall, mat::Mat, tasks, tree};
 
 struct World {
     overlay: String,
@@ -106,7 +106,42 @@ struct Observation {
     pilot: f64,
     asked: f64,
     sold: f64,
-    short_towns: usize,
+    retries: usize,
+    restocks: usize,
+}
+
+// A change in the initial outflow can put a mine to work on landfall and
+// create another order. Allow four more trials, then refuse a censored quote.
+const MAX_RETRIES: usize = 4;
+
+fn reserve(st: &mut State, c: &Content, months: &[f64], asked: &Mat, pass: usize, restocks: &mut [usize]) -> Result<bool, String> {
+    let mut changed = false;
+    for (g, &target) in months.iter().enumerate() {
+        if target == 0.0 || !available(c, g) {
+            continue;
+        }
+        for t in 0..st.T_max {
+            let order = asked[(t, g)];
+            if !order.is_finite() || order < 0.0 {
+                return Err(format!("{} in town {t}: invalid order", c.good_name[g]));
+            }
+            if pass > 0 {
+                // econ::month_ledger fills orders <= 1e-12 in full.
+                if order <= st.inv[(t, g)].max(1e-12) {
+                    continue;
+                }
+                if pass > MAX_RETRIES {
+                    return Err(format!("{} in town {t}: {order} ordered against {} after {MAX_RETRIES} retries", c.good_name[g], st.inv[(t, g)]));
+                }
+                restocks[g] += 1;
+            }
+            let flow = order.max(st.outflow[(t, g)]);
+            st.outflow[(t, g)] = flow;
+            st.inv[(t, g)] = target * flow;
+            changed = true;
+        }
+    }
+    Ok(changed)
 }
 
 fn observe(p: &Params, c: &Content, months: &[f64]) -> Result<Vec<Observation>, String> {
@@ -120,20 +155,21 @@ fn observe(p: &Params, c: &Content, months: &[f64]) -> Result<Vec<Observation>, 
     // incomes, land and works. Equip each market for those orders before measuring
     // sales. No carry-over of wages, prices or output from the first pass.
     let pilot = econ::month_ledger(&mut opening.clone(), c, p).asked;
-    for (g, &target) in months.iter().enumerate() {
-        if target > 0.0 && available(c, g) {
-            for t in 0..opening.T_max {
-                opening.outflow[(t, g)] = pilot[(t, g)];
-                opening.inv[(t, g)] = target * pilot[(t, g)];
-            }
-        }
-    }
+    let mut restocks = vec![0; c.G];
+    reserve(&mut opening, c, months, &pilot, 0, &mut restocks)?;
     // All towns open at the same prices. There is no profitable shipment.
     // The ledger records sales net of what a works short of another input declined.
-    let replay = econ::month_ledger(&mut opening, c, p);
+    let mut retries = 0;
+    let replay = loop {
+        let ledger = econ::month_ledger(&mut opening.clone(), c, p);
+        if !reserve(&mut opening, c, months, &ledger.asked, retries + 1, &mut restocks)? {
+            break ledger;
+        }
+        retries += 1;
+    };
     let mut result = Vec::new();
     for (g, &target) in months.iter().enumerate() {
-        let mut obs = Observation::default();
+        let mut obs = Observation { retries, restocks: restocks[g], ..Observation::default() };
         for t in 0..opening.T_max {
             let (order, ask, sold) = (pilot[(t, g)], replay.asked[(t, g)], replay.sold[(t, g)]);
             if [order, ask, sold].iter().any(|v| !v.is_finite() || *v < 0.0) {
@@ -142,11 +178,6 @@ fn observe(p: &Params, c: &Content, months: &[f64]) -> Result<Vec<Observation>, 
             obs.pilot += order;
             obs.asked += ask;
             obs.sold += sold;
-            // Under landfall's mines.glut, the trial outflow changes extraction,
-            // wages and sometimes orders. Check whether the trial stock bound.
-            if target > 0.0 && available(c, g) && ask > target * order + 1e-12 {
-                obs.short_towns += 1;
-            }
         }
         obs.pilot /= residents;
         obs.asked /= residents;
@@ -162,7 +193,7 @@ fn measure(world: &World) -> Result<(String, String), String> {
     let mut toml = format!("# Opening sales per resident for one month. Eight gate areas on each start, six families.\n\
         # Equal weight per area and start. Each good's comment gives the two means and the range.\n\
         fingerprint = {:?}\n", world.fingerprint()?);
-    let mut csv = String::from("start,seed,good,available,target_months,pilot_orders_per_head,replay_orders_per_head,sales_per_head,short_towns\n");
+    let mut csv = String::from("start,seed,good,available,target_months,pilot_orders_per_head,replay_orders_per_head,sales_per_head,area_retries,good_restocks\n");
     let mut goods = Vec::new();
     let mut months = Vec::new();
     let mut samples = Vec::new();
@@ -183,9 +214,9 @@ fn measure(world: &World) -> Result<(String, String), String> {
             let observed = observe(&area, &c, &months).map_err(|e| format!("{start}, area {seed}: {e}"))?;
             for (g, o) in observed.iter().enumerate() {
                 let name = &goods[g];
-                writeln!(csv, "{start},{seed},{name},{},{},{},{},{},{}", available(&c, g), months[g], o.pilot, o.asked, o.sold, o.short_towns).unwrap();
-                if o.short_towns > 0 {
-                    eprintln!("{start}, area {seed}: {name} orders exceed trial stock in {} towns", o.short_towns);
+                writeln!(csv, "{start},{seed},{name},{},{},{},{},{},{},{}", available(&c, g), months[g], o.pilot, o.asked, o.sold, o.retries, o.restocks).unwrap();
+                if o.restocks > 0 {
+                    eprintln!("{start}, area {seed}: {name} restocked {} times over {} retries", o.restocks, o.retries);
                 }
             }
             samples.push(observed);
@@ -265,6 +296,34 @@ mod tests {
         goods.push(goods[0].clone());
         world.overlay = toml::to_string(&t).unwrap();
         assert!(world.prepare("settled", &empty).err().unwrap().contains("repeats"));
+    }
+
+    #[test]
+    fn a_new_order_for_rails_rewinds_only_the_short_market() {
+        let (p, c) = example().prepare("landfall", &BTreeMap::new()).unwrap();
+        let months: Vec<_> = (0..c.G).map(|g| tree::stock_target(&c, &p, g, 1.0).unwrap_or(0.0)).collect();
+        let rails = c.gi("rails");
+        let gas = c.gi("gas");
+        let mut st = State { T_max: 2, inv: Mat::zeros(2, c.G), outflow: Mat::zeros(2, c.G), ..State::default() };
+        let mut restocks = vec![0; c.G];
+        let mut orders = Mat::zeros(2, c.G);
+        orders[(1, rails)] = 10.0;
+        reserve(&mut st, &c, &months, &orders, 0, &mut restocks).unwrap();
+        // The extra rail order on the established-works prices, area 11, landfall.
+        let extra = 2.144429938549626e-6 * 5000.0;
+        orders[(0, rails)] = extra;
+        orders[(1, rails)] = 11.0;
+        orders[(0, gas)] = 100.0;
+        assert!(reserve(&mut st, &c, &months, &orders, 1, &mut restocks).unwrap());
+        assert_eq!(st.outflow[(0, rails)], extra);
+        assert_eq!(st.inv[(0, rails)], 2.0 * extra);
+        assert_eq!(st.inv[(1, rails)], 20.0);
+        assert_eq!(st.inv[(0, gas)], 0.0);
+        assert_eq!(restocks.iter().sum::<usize>(), 1);
+        assert!(!reserve(&mut st, &c, &months, &orders, 2, &mut restocks).unwrap());
+        orders[(0, rails)] = 3.0 * extra;
+        let err = reserve(&mut st, &c, &months, &orders, MAX_RETRIES + 1, &mut restocks).unwrap_err();
+        assert!(err.contains("rails in town 0"));
     }
 
     /// Two full passes on the gate, so run explicitly using an existing planet cache.
