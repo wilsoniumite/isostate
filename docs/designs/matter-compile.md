@@ -15,6 +15,7 @@ where a hard name "goes with roles part 2", it is still in the code today.
 
 ## In short
 
+- **16 December 2026. A smith's hours survive the hand pass.** For tools and machinery the workshop sets the total. The hand pass divides those hours among tasks. Inferring the total from the tasks we could read had left almost nothing for forging. The smith and the powered shop now have separate rows. Where an engine powers the preparation of its own coal, the compile charges the gross work needed to give the net drive. For a fraction `f` spent on the fuel itself, each MJ delivered takes `1 / (1 - f)` MJ at the shaft. If the inputs use up the whole output, the compile records the unsatisfied demand. See [the workshops](../worlds/matter.md#the-workshops-16-december-2026).
 - **15 December 2026: the compile is built and its world played.** `data/worlds/matter/`, compiled from the hand file by `cargo run --profile work -p isostate-matter --example compile`, plays the gate's areas to 2050 on both starts with no failed run, and is not the game made richer: matter's goods cost 0.002 to 0.05 of the game's hours while carriage costs what it did, so carters take a quarter of the hands, and a kept saw pit that never hires starves the machinery and the railway ([../worlds/matter.md](../worlds/matter.md)).
 - **The form the core reads cannot hold most of what the route says matter writes.** Of the route's five
   contents (goods with a mass, methods with several outputs, plants with a life, deposits, ideas with parents

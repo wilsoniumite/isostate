@@ -303,8 +303,9 @@ row = "steel, 0.8% carbon implement"
 why = "the edge-tool works' implements of steel"
 
 [method.tool_factory]
-row = "steel, 0.45% carbon implement"
-why = "the tool factory's implements of mild steel; matter writes one implement row a metal, so the factory and the forge differ only by their metal"
+row = "steel, 0.45% carbon implement by power hammer"
+fold = { "work" = "compound engine" }
+why = "the factory stamps steel by the machine process of machines.toml's mattock survey, its drive reckoned at the compound engine's efficiency"
 
 [method.hot_blast]
 row = "blast furnace 15 m, coke, hot blast"

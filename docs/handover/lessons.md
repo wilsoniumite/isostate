@@ -57,3 +57,10 @@ What a managing session would otherwise take several sessions to find out again.
 - **Her look is judged in context:** towns, fields, thick woods. The ground's look is parked. In a lab of candidates on 14 December she first said "I kinda like the today look as it is", then, after seeing them in a game, "I guess I do like C", and asked to wait until other moving parts are stable.
 - **Silence is not refusal.** After a day, decide and tell her.
 - **A design talk with her goes better in a session of its own,** away from the managing session's crowded context.
+
+## Codex, 16 December 2026
+
+- Rehearse queued changes together. Sparse entry and the year-end work conflicted in `econ.rs`, but the second break was in a file Git merged cleanly. The year-end work replaced a dense matrix with `SameCounts` while entry added a reader of the old matrix. Compile the two together and compare the full and sparse choices on both starts.
+- Match a gate result to its own run. The same interface branch had a successful dry run while the real landing still waited. Check the holder and tickets, then the log's final result and the remote commit.
+- Check the workshop row, the hand pass and the compiled card separately. A schedule can replace the hours written in the row with a total inferred from just the tasks it reads. A correct number in a data file may never reach a run.
+- When a drive needs fuel and the fuel needs a drive, compare gross shaft work less the fuel's own work with the drive required. A positive heat bill alone missed this.

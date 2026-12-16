@@ -38,8 +38,9 @@ fn off_is_main() {
         assert!(m.good(k).is_none(), "{k} is written with the switch off");
     }
     assert!(!m.rows.iter().any(|r| r.class == "hearth"), "a hearth row with the switch off");
-    // main's menu on Earth: the menu without warmth (see the pins below)
-    assert_eq!((m.goods.len(), m.rows.len()), (MAIN_GOODS, MAIN_ROWS), "the menu's counts");
+    // The powered mattock adds one tool row to the menu pinned below.
+    assert_eq!(m.rows.iter().filter(|r| r.class == "tool" && r.name.ends_with(" implement by power hammer")).count(), 1);
+    assert_eq!((m.goods.len(), m.rows.len()), (MAIN_GOODS, MAIN_ROWS + 1), "the menu's counts");
     let close = |a: f64, b: f64| (a - b).abs() <= 1e-9 * a.abs().max(b.abs()).max(1.0);
     let (n, q, h) = sum_of(&m, |r| r.class == "warmth");
     assert!(n == MAIN_WARMTH.0 && close(q, MAIN_WARMTH.1) && close(h, MAIN_WARMTH.2), "warmth rows: {n} {q:.12e} {h:.12e}");

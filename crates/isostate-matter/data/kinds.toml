@@ -39,7 +39,7 @@
 #              read at its fallback share of them; "written": the row's written hours are its hand total,
 #              split by what is read and the fallback (every keyed kind, and the kinds whose hours are
 #              already hand data stated by need: the land's year, animals kept, food, the household, the
-#              ways). Unset, a schedule kind reads and a keyed kind is written.
+#              ways, tools and machinery). Unset, a schedule kind reads and a keyed kind is written.
 #   tend_crew, tend_charge_kg, tend_hold_h
 #              minders of one vessel while it is kept running, the charge it holds and how long it holds it:
 #              a row's tend is crew x hold / charge for each kilogram of the row's larger side (rows are
@@ -791,6 +791,8 @@ neighbour = "hand trades"
 flag = "schedule"
 note = "edges, implements, drill bits, a lathe's tools and dies, made and worn"
 presence = 0.0
+# The row gives the workshop hours, including forging or cutting. Apportion them among the tasks.
+total = "written"
 reads = ["haul", "clerk"]
 # estimated, because: the smith's forging and grinding are tend, striking haul, the temper judged
 fallback = { haul = 0.3, tend = 0.5, clerk = 0.02, judge = 0.18 }
@@ -895,6 +897,8 @@ neighbour = "engine and machine works"
 flag = "schedule"
 note = "machinery as a template: mill gearing, a textile frame, a machine tool, a winding set and machinery in general, of castings, forgings and fitting"
 presence = 0.0
+# The parts and fitting carry their own hours in machines.toml. The chips are a separate input.
+total = "written"
 reads = ["haul", "clerk", "judge"]
 drawn = true
 # estimated, because: as the inventions (the same neighbour): castings and forgings fitted and erected are

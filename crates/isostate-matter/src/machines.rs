@@ -381,7 +381,7 @@ pub fn write_vessels(c: &mut Ctx) {
 
 /// Tools and edges: an edge must be harder than what it cuts.
 /// - An axe's or a saw's edge, a year of cutting wood (oak: 450 MPa): an edge at least one and a half
-///   times as hard, worn at 2 kg x (450 / its hardness)^2 a year, forged at the metal's hours.
+///   times as hard, worn at 2 kg x (450 / its hardness)^2 a year, forged at the axe's hours.
 /// - Machining, a kilogram cut from a metal of a class of hardness: a tool at least two and a half times as
 ///   hard as the class's hardest; it cuts faster the hotter it keeps its edge (in proportion to its highest
 ///   service temperature over 200 C: carbon tool steel one, high-speed steel three, carbide four and a
@@ -389,7 +389,10 @@ pub fn write_vessels(c: &mut Ctx) {
 ///   0.002 kg x (the class's hardness / its own)^2 a kilogram cut.
 /// - An implement for a year (a spade, a scythe, a plough's share): 3 kg of it, lasting 3 x sqrt(hardness /
 ///   1,500 MPa) years, half that if it is brittle (pulls at less than half what it crushes at).
+///   The smith and the powered shop take the separate hours of the mattock survey in machines.toml.
 pub fn write_tools(c: &mut Ctx) {
+    let tools = machines_file().tools;
+    let work = c.need("work");
     let edge = c.product("tool", "edge:wood".into(), "an edge cutting wood for a year".into(), vec![]);
     let implement = c.product("tool", "implement".into(), "an implement for a year".into(), vec![]);
     for mi in 0..c.p.mats.len() {
@@ -399,15 +402,32 @@ pub fn write_tools(c: &mut Ctx) {
         }
         if m.family == "metal" && m.hv >= 1.5 * 450.0 && m.tens >= 20.0 {
             let wear = 2.0 * (450.0 / m.hv).powi(2);
-            let (l, p) = build_hours(&m, wear);
-            c.row("tool", edge, vec![(m.good, wear)], 0.0, (l * 4.0, p), vec![], Req::default(), Some(mi), None, format!("{} edge", m.name));
+            let h = tools.edge_h_per_kg * wear;
+            c.row("tool", edge, vec![(m.good, wear)], 0.0, (h, 0.5 * h), vec![], Req::default(), Some(mi), None, format!("{} edge", m.name));
         }
         if (m.family == "metal" && m.tens >= 20.0) || m.key == "hardwood" {
             let brittle = m.tens < 0.5 * m.comp;
             let life = 3.0 * (m.hv / 1500.0).sqrt() * if brittle { 0.5 } else { 1.0 };
             let kg = 3.0 / life;
-            let (l, p) = build_hours(&m, kg);
-            c.row("tool", implement, vec![(m.good, kg)], 0.0, (l * 4.0, p), vec![], Req::default(), Some(mi), None, format!("{} implement", m.name));
+            // The iron mattock tells us nothing about carving wood. Keep the old allowance there.
+            let hours = if m.family == "metal" {
+                let h = tools.hand_h_per_kg * kg;
+                (h, 0.5 * h)
+            } else {
+                let (l, p) = build_hours(&m, kg);
+                (l * 4.0, p)
+            };
+            c.row("tool", implement, vec![(m.good, kg)], 0.0, hours, vec![], Req::default(), Some(mi), None, format!("{} implement", m.name));
+            if m.key == "steel_045" {
+                // The factory's medium-carbon stock, with the same wear. Estimate the hammer's work
+                // as in wire drawing: one unit of strain at the metal's strength (MPa = MJ/m³),
+                // half the drive's work reaching the stock. The survey measured time, not energy.
+                let mj = kg * m.tens / m.rho / 0.5;
+                let h = tools.powered_h_per_kg * kg;
+                let hammer = Req { engine: 0.08, ..req(&["steam_engine", "high_pressure"]) }; // compound engine (energy::ENGINES)
+                c.row("tool", implement, vec![(m.good, kg), (work, mj)], 0.0, (h, 0.5 * h), vec![], hammer,
+                    Some(mi), None, format!("{} implement by power hammer", m.name));
+            }
         }
     }
     for (ci, (cname, chv)) in HARD_CLASSES.iter().enumerate() {
@@ -661,6 +681,15 @@ pub const MACHINERY_KINDS: [&str; 5] = ["mill_gearing", "textile_frame", "machin
 pub struct Metal {
     /// kilograms of metal taken for a kilogram of good casting or forging
     pub metal: f64,
+    /// worker-hours for shaping a kilogram of the finished part
+    pub hours_per_kg: f64,
+}
+
+#[derive(Clone, Debug, serde::Deserialize)]
+pub struct Tools {
+    pub hand_h_per_kg: f64,
+    pub powered_h_per_kg: f64,
+    pub edge_h_per_kg: f64,
 }
 
 /// A kind of machinery: a kilogram of it, by its parts (data/machines.toml's head says what each is).
@@ -744,6 +773,7 @@ impl TaskMachine {
 /// The crate's file of machinery and machines.
 #[derive(Clone, Debug, serde::Deserialize)]
 pub struct MachinesFile {
+    pub tools: Tools,
     pub casting: Metal,
     pub forging: Metal,
     pub kind: Vec<MachineryKind>,
@@ -769,8 +799,8 @@ fn mat_of(c: &Ctx, key: &str) -> Option<crate::materials::Mat> {
 }
 
 /// Machinery as a template: `prod:machinery:<kind>`, a kilogram of finished machinery, from castings (cast iron
-/// with its loss, the cupola's iron already in mat:cast_iron, moulded and dressed at the metal's build hours),
-/// forgings (wrought iron or steel of 0.25 per cent carbon, with their loss, smithed at the metal's build hours),
+/// with its loss, the cupola's iron already in mat:cast_iron, moulded at the foundry's hours),
+/// forgings (wrought iron or steel of 0.25 per cent carbon, with their loss, smithed at the forge's hours),
 /// the kilograms machined away (prod:machining:* by the hardness of what is cut), bearings of bronze or brass,
 /// belts of leather, a timber frame where the kind may have one, and the hours of fitting and erecting. No
 /// engine: an engine's body is in matter's work rows. Each kind's rows: iron or timber frame, wrought or steel
@@ -804,8 +834,10 @@ pub fn write_machinery(c: &mut Ctx) {
                         ins.push((cut_cast, chips_cast));
                         ins.push((cut_forged, chips_forged));
                     }
-                    let parts = [build_hours(&ci, cast_kg), build_hours(fm, k.forged), build_hours(&wood, wood_kg), (k.fit_h, 0.5 * k.fit_h)];
-                    let hours = (parts.iter().map(|x| x.0).sum(), parts.iter().map(|x| x.1).sum());
+                    // Charge only for good parts. The extra metal lost to scale and scrap is in the inputs.
+                    let shaping = cast_kg * f.casting.hours_per_kg + k.forged * f.forging.hours_per_kg;
+                    let h = shaping + build_hours(&wood, wood_kg).0 + k.fit_h;
+                    let hours = (h, 0.5 * h);
                     let frame = if tim > 0.0 { "timber frame" } else { "iron frame" };
                     let fi = c.p.mat_index.get(&fm.key).copied();
                     c.row("machinery", prod, ins, 0.0, hours, vec![], Req::default(), fi, None,

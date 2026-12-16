@@ -326,3 +326,44 @@ falling after 1850, famine years rise from 1900 on both starts, and the
 landfall island ends with fewer people than the game's. What holds the
 farm back after 1850 is not traced here; on landfall grain's dearness late
 in the run was there with wheat alone too.
+
+## The workshops, 16 December 2026
+
+The smithy used to take 81 seconds to make 7.26 kg of tools. Two things went
+wrong. The metal carried the hours of putting it into a building. Then the
+hand pass inferred the whole job from moving the metal and keeping the books.
+It lost even the hours the smith had been given. Now the workshop sets the
+hours and the hand pass shares them out. An implement's life divides the
+metal and the labour alike. A tonne of tools takes the same work however
+many years of service that tonne gives.
+
+| Method | kg a unit | Hours a unit before | Hours a unit now | Hours a tonne now |
+|---|---:|---:|---:|---:|
+| Smithy | 7.26 | 0.0225 | 29.3435 | 4,042 |
+| Edge-tool works | 7.26 | 0.0225 | 29.3435 | 4,042 |
+| Tool factory | 7.26 | 0.0225 | 1.5950 | 220 |
+| Millwright | 21.8 | 1.4117 | 6.6620 | 306 |
+| Engine works | 21.8 | 1.4204 | 7.8391 | 360 |
+| Machine shop | 21.8 | 1.4202 | 8.3854 | 385 |
+
+These are the card's hours, including the work folded into it. Other goods
+bought by the workshop carry their own hours. The base price of tools rises
+from 0.02773 to 0.391 and machinery from 0.5895 to 0.6796. The game has 8 and
+70. It still uses its own cards.
+
+The [source and arithmetic](../../crates/isostate-matter/data/machines.toml)
+are estimates for the island. The US Commissioner of Labor's *Hand and Machine
+Labor* (1898), [units 256 and 261](https://fraser.stlouisfed.org/files/docs/publications/dol/ar_laborcomm/ar_laborcomm_1898_vol1.pdf#page=42),
+gives an axe for the woodcutting edge and a mattock for the implement.
+The [hand observation](https://fraser.stlouisfed.org/files/docs/publications/dol/ar_laborcomm/ar_laborcomm_1898_vol2.pdf#page=576)
+was one mattock scaled to a dozen. It cannot tell us the spread among smithies
+or how much faster an edge-tool works was. The two share a rate until we have
+better evidence. For machinery we take only the moulding, hammering and welding
+of [unit 391's anvils](https://fraser.stlouisfed.org/files/docs/publications/dol/ar_laborcomm/ar_laborcomm_1898_vol2.pdf#page=804)
+as guides to shaping parts. Cutting and fitting have their own hours.
+
+The factory's hammer takes 0.683 MJ at the shaft per unit of tools.
+The compound engine must supply 0.686 MJ because preparing its coal takes
+power too. The same calculation raises the coal power station's input from
+23.85 to 23.99 units of coal per unit of electricity. The station itself is
+still carried in the game's capital bill.

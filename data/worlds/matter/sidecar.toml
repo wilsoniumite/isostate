@@ -37,6 +37,7 @@ lines = [
   { entry = "method.gasworks", says = "another output: el:H 0.2942 split off by its value at 1750 (1.2937 h a unit)", key = "interface 1's outputs; played with interface 2 (step 5)" },
   { entry = "method.gasworks", says = "plant: charcoal and coke:coke (life 25 years, least 4.039e5 of the row's good a year, estimated)", key = "step 5 (a plant's life and least size)" },
   { entry = "method.gasworks", says = "heat at 1000 C", key = "a band on a method and a reach on a fuel; none agreed" },
+  { entry = "method.tool_factory", says = "heat at 200 C", key = "a band on a method and a reach on a fuel; none agreed" },
   { entry = "method.hot_blast", says = "plant: ironworks:blast furnace:coke, hot blast (life 20 years, least 2.560e6 of the row's good a year)", key = "step 5 (a plant's life and least size)" },
   { entry = "method.hot_blast", says = "heat at 1000, 1200 C", key = "a band on a method and a reach on a fuel; none agreed" },
   { entry = "method.machine_shop", says = "heat at 1000, 1200, 400, 600 C", key = "a band on a method and a reach on a fuel; none agreed" },

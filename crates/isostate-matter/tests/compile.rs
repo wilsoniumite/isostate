@@ -51,6 +51,98 @@ fn the_compile_gives_the_same_bytes_twice() {
 }
 
 #[test]
+fn tool_hours_follow_the_shop_and_the_metal_used_up() {
+    let mx = matter();
+    let game = compile::read_game(&texts().content).unwrap();
+    let w = world(&Arm::default());
+    // The survey (machines.toml, unit 261) reports a dozen six-pound mattocks.
+    // The factory buys its power separately, so leave out the engineer's 1.3 minutes.
+    let kg = 12.0 * 6.0 * 0.45359237;
+    for (name, hours) in [("smithy", 132.0), ("edge_tool_works", 132.0), ("tool_factory", 7.0 + (9.9 - 1.3) / 60.0)] {
+        let card = w.cards.iter().find(|c| c.method == name).unwrap();
+        let r = mx.row(&card.row).unwrap();
+        let row = &mx.hm.rows[r];
+        let metal = mx.row_mass(r, row.main, 0).unwrap();
+        let h = row.labour / row.out_of(row.main);
+        assert!((h / metal - hours / kg).abs() < 0.00001, "{name}: {h} hours on {metal} kg");
+        // The lifetime of the implement changes how many implement-years a unit contains.
+        // It must not discount the metal or the work a second time.
+        assert!((card.per_unit * metal - game.unit_kg("tools").unwrap()).abs() < 1e-9);
+        if name == "tool_factory" {
+            assert!(!mx.allowed_1750[r]);
+            assert_eq!(card.acc.folds["work"].0, "compound engine");
+            assert!(card.heat > 0.0);
+        } else {
+            assert!(!card.acc.folds.contains_key("work"));
+        }
+    }
+}
+
+#[test]
+fn engines_also_drive_the_preparation_of_their_own_coal() {
+    let mx = matter();
+    let w = world(&Arm::default());
+    let work = mx.good("work").unwrap();
+    for name in ["tool_factory", "coal_power_station"] {
+        let card = w.cards.iter().find(|c| c.method == name).unwrap();
+        let gross = card.acc.folds["work"].1;
+        let drive = &mx.hm.rows[mx.row(&card.row).unwrap()];
+        let net = card.per_unit * drive.in_of(work) / drive.out_of(drive.main);
+        let mut own = 0.0;
+        for (key, (name, quantity)) in &card.acc.folds {
+            let r = &mx.hm.rows[mx.row(name).unwrap()];
+            let g = mx.good(key).unwrap();
+            if g != work {
+                own += quantity / (r.out_of(g) - r.in_of(g)) * r.in_of(work);
+            }
+        }
+        assert!(own > 0.0 && (gross - own - net).abs() < 1e-10 * net, "{name}: {gross} - {own} for {net} MJ");
+        assert!(!card.acc.dropped.keys().any(|k| k.starts_with("work ")));
+    }
+}
+
+#[test]
+fn a_fold_that_uses_up_its_whole_output_is_reported() {
+    // Give the engine a heater that needs one MJ of work per MJ the engine can turn out.
+    let mut mx = Matter::new();
+    let work = mx.good("work").unwrap();
+    let heat = mx.good("heat:200").unwrap();
+    let engine = mx.row("compound engine").unwrap();
+    let heater = mx.p.best[heat].unwrap();
+    mx.hm.rows[engine].ins = vec![(heat, mx.hm.rows[heater].out_of(heat))];
+    mx.hm.rows[heater].ins = vec![(work, mx.hm.rows[engine].out_of(work))];
+    let map = compile::Map { of: Default::default(), fuel: Default::default() };
+    let folder = compile::Folder {
+        mx: &mx, map: &map, fold: [(work, engine), (heat, heater)].into(),
+        count: Default::default(), depth: 24, year: 1850, best: &Default::default(),
+    };
+    let mut acc = compile::Acc::default();
+    folder.take(&mut acc, work, 1.0, false, 1);
+    assert_eq!(acc.dropped["work (a loop: its fold takes as much as it gives)"], 1.0);
+    assert_eq!(acc.folds["work"].1, 1.0);
+}
+
+#[test]
+fn the_hand_pass_keeps_shaping_fitting_and_cutting() {
+    let mx = matter();
+    let mut seen = [false; 2];
+    for (i, row) in mx.hm.rows.iter().enumerate() {
+        let key = mx.key(row.main);
+        let group = if key.starts_with("prod:machinery:") { 0 } else if key.starts_with("prod:machining:") { 1 } else { continue };
+        let written = mx.e.m.rows[i].labour;
+        assert!(written > 0.0 && (row.labour - written).abs() < 1e-10 * written, "{}", row.name);
+        seen[group] = true;
+    }
+    assert_eq!(seen, [true, true]);
+    // 0.64 kg cast, 0.30 forged at unit 391's hours per kg, then 0.06 h fitting.
+    // The chips cost extra in their own row. Metal lost in the foundry needs no fitting.
+    let i = mx.row("general: iron frame, forgings of wrought iron, bearings of brass (copper and 30% zinc)").unwrap();
+    let row = &mx.hm.rows[i];
+    let expected = (0.64 * 5.0 + 0.30 * 36.0) / (150.0 * 0.45359237) + 0.06;
+    assert!((row.labour / row.out_of(row.main) - expected).abs() < 0.00001);
+}
+
+#[test]
 fn every_row_the_hand_file_names_is_in_the_menu_of_1750() {
     let mx = matter();
     let hand = compile::read_hand(&texts().hand).unwrap();
