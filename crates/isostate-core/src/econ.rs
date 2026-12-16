@@ -2296,8 +2296,10 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         st.cell_flow[c] += flow[c];
     }
 
-    let mut employment = bincount(&et, &st.ex_labor, T);
-    add_to(&mut employment, &bincount(&ft, &labor_f, T));
+    let ex_labor_by_town = bincount(&et, &st.ex_labor, T);
+    let firm_labor_by_town = bincount(&ft, &labor_f, T);
+    let mut employment = ex_labor_by_town.clone();
+    add_to(&mut employment, &firm_labor_by_town);
     // carting: carters are at work too
     crate::carting::count_carters(st, P, &mut employment);
     // canals: and so are the navvies
@@ -2322,6 +2324,8 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         lord_spend: pairwise_sum(&lord_spend),
         urban_rent: pairwise_sum(rent_booked.as_deref().unwrap_or(&urban_pay)),
         employment,
+        ex_labor_by_town,
+        firm_labor_by_town,
         ex_labor_by_sector: bincount(&sec, &st.ex_labor, NS),
         firm_labor_by_method: bincount(&fm, &labor_f, C.M),
         heat_use,

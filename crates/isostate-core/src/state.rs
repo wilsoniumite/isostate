@@ -148,6 +148,10 @@ pub struct MonthStats {
     pub lord_spend: f64,
     pub urban_rent: f64,
     pub employment: Vec<f64>,
+    /// Where the hands were employed that month, before a district
+    /// can change market or a works can close at the turn of the year.
+    pub ex_labor_by_town: Vec<f64>,
+    pub firm_labor_by_town: Vec<f64>,
     pub ex_labor_by_sector: Vec<f64>,
     pub firm_labor_by_method: Vec<f64>,
     pub heat_use: Vec<f64>,

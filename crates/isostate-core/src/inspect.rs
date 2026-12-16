@@ -246,6 +246,39 @@ fn family_name(sim: &Sim, k: usize) -> String {
 
 // ---------------------------------------------------------------- a town
 
+/// The yearly counts are for founding and growth. A market founded at
+/// the turn of the year has no December payroll of its own.
+fn town_hands(g: &mut Group, stats: &crate::state::MonthStats, town: usize, played: usize, founded: i64, first_year: i64) {
+    let Some(last) = played.checked_sub(1) else { return };
+    if last % 12 == 11 && founded == first_year + (last / 12) as i64 {
+        return;
+    }
+    let month = MONTHS[last % 12];
+    for (name, counts) in [("hands on the land", &stats.ex_labor_by_town), ("hands in works", &stats.firm_labor_by_town)] {
+        if let Some(&n) = counts.get(town) {
+            let count = if n > 0. && n < 0.01 { "<0.01".to_string() } else { qty(n) };
+            g.row(name, format!("{count} in {month}"));
+        }
+    }
+}
+
+#[test]
+fn a_new_market_shows_its_first_months_hands_before_its_first_december() {
+    let stats = crate::state::MonthStats {
+        ex_labor_by_town: vec![1800., 606.14], firm_labor_by_town: vec![500., 0.13],
+        ..Default::default()
+    };
+    let mut g = Group::default();
+    town_hands(&mut g, &stats, 1, 0, 1764, 1764);
+    town_hands(&mut g, &stats, 1, 12, 1764, 1764);
+    assert!(g.rows.is_empty());
+    town_hands(&mut g, &stats, 1, 16, 1764, 1764);
+    assert_eq!(g.rows[0].1, "606 in April");
+    assert_eq!(g.rows[1].1, "0.13 in April");
+    town_hands(&mut g, &stats, 0, 12, 1763, 1764);
+    assert_eq!(g.rows[2].1, "1,800 in December");
+}
+
 fn town(sim: &Sim, t: usize) -> Result<(String, Vec<Group>), String> {
     let (st, C, P) = (&sim.st, &sim.content, &sim.params);
     if t >= st.town_name.len() || t >= st.T_max {
@@ -260,8 +293,7 @@ fn town(sim: &Sim, t: usize) -> Result<(String, Vec<Group>), String> {
     g.row("a market town since", since(sim, st.town_founded[t]));
     g.row("people in its market area", whole(st.pop[t]));
     g.row("people in the town", whole(st.urban_pop[t]));
-    g.row("hands on the land", whole(st.ag_labor[t]));
-    g.row("hands in works", whole(st.ind_labor[t]));
+    town_hands(&mut g, &st.month_stats, t, sim.t, st.town_founded[t], C.start_year);
     // state (docs/rules/state.md, "The university"): the island's seat, and its university
     let u = &st.purse.uni;
     if u.seat == Some(t) {
