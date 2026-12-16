@@ -340,6 +340,24 @@ pub fn table_full_message(year: i64, places: usize) -> String {
     )
 }
 
+/// The order table costs a row of every good per works. Keep the founding
+/// limit in f_alive as before, but pay for these rows as their ids are issued.
+/// Reserve a quarter more rows at a time, capped at the limit. Only the rows
+/// already issued enter the matrix, so a clone copies no unused reserve.
+fn fit_orders(st: &mut State) {
+    let orders = &mut st.f_order;
+    let n = st.F_count;
+    if n > orders.rows {
+        let len = n * orders.cols;
+        if len > orders.data.capacity() {
+            let rows = (n + n / 4).min(st.f_alive.len());
+            orders.data.reserve_exact(rows * orders.cols - orders.data.len());
+        }
+        orders.data.resize(len, 0.0);
+        orders.rows = n;
+    }
+}
+
 /// Open firm slot `F_count` and order its capacity. Returns the firm id, or None when the table is full.
 #[allow(clippy::too_many_arguments)]
 pub fn create_firm(
@@ -363,6 +381,7 @@ pub fn create_firm(
         return None;
     }
     st.F_count += 1;
+    fit_orders(st);
     st.f_alive[fid] = true;
     st.f_method[fid] = m;
     st.f_cell[fid] = cell;
