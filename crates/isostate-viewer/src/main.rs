@@ -395,7 +395,7 @@ Pictures and checks with no window:
   --ground-debug       draw the ground as flat class colours and nothing else
   --class-map          write the CPU's land class under every pixel of each view, and stop
   --script STEPS       play keys and clicks and print what happens (see src/script.rs)
-  --page-shot PATH[,planet|load|settings|credits][,family][,start:WORD][,tip:NAME][,begin][,goon]
+  --page-shot PATH[,new|planet|load|settings|credits][,family][,start:WORD][,tip:NAME][,begin][,goon]
                        a picture of the main menu or the requested page. With begin,
                        open the chosen game and take a picture (PATH-island.png).
                        With goon, continue the newest compatible saved game.

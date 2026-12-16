@@ -1,8 +1,8 @@
 # One island economy
 
 Start the viewer with no arguments. Start game uses the last planet and
-region chosen. Generate planet offers a fresh number first. Both routes
-lead to the same island settings and the same game. Edit physics is a
+region chosen. Planet settings opens the map on that planet. Generate
+planet offers a fresh number and opens the map straight away. Edit physics is a
 placeholder. Continue takes the newest compatible save. Load game opens
 the list.
 

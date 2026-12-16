@@ -142,6 +142,7 @@ pub fn wanted(argv: &[String], set: &[String]) -> Result<Option<Asked>, String> 
                         "credits" => pic.screen = Screen::Credits,
                         "family" => pic.family = true,
                         "begin" => pic.begin = true,
+                        "new" => pic.screen = Screen::NewGame,
                         "planet" | "island" => pic.island = true,
                         "time" => pic.time = true,
                         "still" => pic.still = true,
@@ -171,7 +172,7 @@ pub fn wanted(argv: &[String], set: &[String]) -> Result<Option<Asked>, String> 
                         w if w.starts_with("seed:") => pic.seed = Some(w["seed:".len()..].parse().map_err(|_| format!("--page-shot: {w} needs the planet's number after seed:"))?),
                         w if w.starts_with("tip:") => pic.tip = Some(w["tip:".len()..].to_string()),
                         w if w.starts_with("start:") && starts().iter().any(|s| s.word == &w["start:".len()..]) => pic.start = Some(w["start:".len()..].to_string()),
-                        w => return Err(format!("--page-shot: {w} is not a word it takes: planet, load, settings, credits, family, begin, island, island:NAME=VALUE, seed:N, time, still, slow, make, view:NAME, globe, globe-pick, tip:NAME, goon or start:WORD ({})", isostate_core::landfall::STARTS.join(", "))),
+                        w => return Err(format!("--page-shot: {w} is not a word it takes: new, planet, load, settings, credits, family, begin, island, island:NAME=VALUE, seed:N, time, still, slow, make, view:NAME, globe, globe-pick, tip:NAME, goon or start:WORD ({})", isostate_core::landfall::STARTS.join(", "))),
                     }
                 }
                 asked.mode = Mode::Picture(pic);
@@ -965,6 +966,7 @@ const LATE_YEAR: f32 = 0.9;
 enum Screen {
     #[default]
     Home,
+    NewGame,
     Planet,
     Load,
     Settings,
@@ -979,6 +981,7 @@ pub enum Focus {
     Draw,
     Begin,
     Start,
+    PlanetSettings,
     Generate,
     Continue,
     Load,
@@ -1063,7 +1066,7 @@ impl Page {
         self.screen = screen;
         self.focus = match screen {
             Screen::Home => if self.latest().is_some() { Focus::Continue } else { Focus::Start },
-            Screen::Planet => Focus::Begin,
+            Screen::NewGame | Screen::Planet => Focus::Begin,
             Screen::Load => self.latest().map_or(Focus::Back, Focus::Save),
             Screen::Settings => Focus::Field(Field::Season),
             Screen::Credits => Focus::Back,
@@ -1081,6 +1084,10 @@ impl Page {
             Screen::Load => v.extend((0..self.saves.len()).map(Focus::Save)),
             Screen::Settings => v.extend(Field::DISPLAY.into_iter().map(Focus::Field)),
             Screen::Credits => v.extend([Focus::WhatsNew, Focus::Backlog, Focus::Showcase, Focus::Notes]),
+            Screen::NewGame => {
+                v.extend(Field::NEW.into_iter().map(Focus::Field));
+                v.extend([Focus::Draw, Focus::Begin, Focus::PlanetSettings]);
+            }
             Screen::Planet => {
                 v.extend(Field::NEW.into_iter().map(Focus::Field));
                 v.extend([Focus::Draw, Focus::Begin, Focus::Copy, Focus::Globe, Focus::Reset]);
@@ -1335,8 +1342,10 @@ pub fn run(asked: Asked, t0: std::time::Instant) -> i32 {
     eprintln!("the start page: {} saved game{} in {}", saves.len(), if saves.len() == 1 { "" } else { "s" }, saves::folder().display());
     let mut page = Page { choices, saves, focus: Focus::Start, screen: Screen::Home, said: None, copying: None, mode: asked.mode.clone(), typing: None, naming: None, go: None, confirm: None, t0, make: None, view: island_map::PlanetView::Height };
     page.show(picture.as_ref().map_or(Screen::Home, |p| {
-        if p.island || p.start.is_some() || p.seed.is_some() || p.family || p.begin {
+        if p.island {
             Screen::Planet
+        } else if p.start.is_some() || p.seed.is_some() || p.family || p.begin {
+            Screen::NewGame
         } else {
             p.screen
         }
@@ -1440,7 +1449,7 @@ fn spawn_page(commands: &mut Commands, f: &Handle<Font>, page: &Page, map: Handl
         ))
         .with_children(|root| {
             menu::home(root, f, page, art);
-            root.spawn((Node { column_gap: Val::Px(14.0), align_items: AlignItems::FlexStart, ..default() }, Screen::Planet)).with_children(|row| {
+            root.spawn((Node { column_gap: Val::Px(14.0), align_items: AlignItems::FlexStart, ..default() }, Screen::NewGame)).with_children(|row| {
                 new_card(row, f);
                 island_card(row, f, map);
             });
@@ -1609,9 +1618,11 @@ fn new_card(row: &mut ChildSpawnerCommands, f: &Handle<Font>) {
             .with_children(|t| {
                 t.spawn(ui::text(f, "Start game", 18.0, Color::WHITE));
             });
-            b.spawn(ui::text(f, "Your game saves automatically.", 13.5, MUTED));
+            b.spawn(ui::text(f, "Saves automatically", 13.5, MUTED));
+            b.spawn((ui_button(), BackgroundColor(BTN), BorderColor::all(Color::NONE), Interaction::default(), FocusPolicy::Block, ui::Hoverable, Focusable(Focus::PlanetSettings), Press::Menu(Focus::PlanetSettings), menu::ChangePlanet))
+                .with_children(|t| { t.spawn(ui::text(f, "Planet settings", 14.0, INK)); });
             b.spawn(Node { flex_grow: 1.0, ..default() });
-            b.spawn((ui_button(), BackgroundColor(BTN), BorderColor::all(Color::NONE), Interaction::default(), FocusPolicy::Block, ui::Hoverable, Focusable(Focus::Copy), Press::Copy, tip("Copy command", COMMAND_SAYS)))
+            b.spawn((ui_button(), BackgroundColor(BTN), BorderColor::all(Color::NONE), Interaction::default(), FocusPolicy::Block, ui::Hoverable, Focusable(Focus::Copy), Press::Copy, tip("Copy command", COMMAND_SAYS), Screen::Planet))
                 .with_children(|t| { t.spawn(ui::text(f, "Copy command", 14.0, INK)); });
         });
     });
@@ -1645,6 +1656,7 @@ fn setting_tip(i: usize) -> crate::tips::Tip {
 /// island they make, with its legend and its two numbers.
 fn island_card(row: &mut ChildSpawnerCommands, f: &Handle<Font>, map: Handle<Image>) {
     row.spawn((
+        Screen::Planet,
         ui::card(Node { flex_direction: FlexDirection::Column, padding: UiRect::axes(Val::Px(18.0), Val::Px(14.0)), row_gap: Val::Px(6.0), border_radius: BorderRadius::all(Val::Px(18.0)), flex_shrink: 0.0, ..default() }),
     ))
     .with_children(|c| {
@@ -1999,7 +2011,8 @@ fn act(page: &mut Page, press: Press) {
                 return;
             }
             match item {
-                Focus::Start => page.show(Screen::Planet),
+                Focus::Start => page.show(Screen::NewGame),
+                Focus::PlanetSettings => page.show(Screen::Planet),
                 Focus::Generate => {
                     // A fresh number to try. The world is only made once the
                     // player approves it or starts a game on it.
@@ -2214,7 +2227,7 @@ fn keys(
             Focus::Save(i) => act(&mut page, Press::GoOn(i)),
             Focus::Field(_) if page.screen == Screen::Settings => act(&mut page, Press::Menu(Focus::Back)),
             Focus::Field(_) | Focus::Begin => act(&mut page, Press::Begin),
-            f @ (Focus::Start | Focus::Generate | Focus::Load | Focus::Continue | Focus::Settings | Focus::Credits | Focus::Back) => act(&mut page, Press::Menu(f)),
+            f @ (Focus::Start | Focus::PlanetSettings | Focus::Generate | Focus::Load | Focus::Continue | Focus::Settings | Focus::Credits | Focus::Back) => act(&mut page, Press::Menu(f)),
             Focus::Draw => act(&mut page, Press::Draw),
             Focus::Reset => act(&mut page, Press::Reset),
             Focus::Make => act(&mut page, Press::Make),
@@ -2305,17 +2318,19 @@ fn draw(
 }
 
 /// Only the active screen takes up space or accepts input.
-fn draw_island(page: Res<Page>, mut q: Query<(&mut Node, Option<&Screen>, Option<&GroupHead>, Has<menu::Back>), Or<(With<Screen>, With<GroupHead>, With<menu::Back>)>>) {
+fn draw_island(page: Res<Page>, mut q: Query<(&mut Node, Option<&Screen>, Option<&GroupHead>, Has<menu::Back>, Has<menu::ChangePlanet>), Or<(With<Screen>, With<GroupHead>, With<menu::Back>, With<menu::ChangePlanet>)>>) {
     if !page.is_changed() {
         return;
     }
-    for (mut node, screen, head, back) in &mut q {
-        let visible = if back {
+    for (mut node, screen, head, back, change) in &mut q {
+        let visible = if change {
+            page.screen == Screen::NewGame
+        } else if back {
             page.screen != Screen::Home
         } else if let Some(h) = head {
             Field::island().iter().any(|f| f.part() == Some(h.0) && f.shown(&page.choices))
         } else {
-            screen == Some(&page.screen)
+            screen == Some(&page.screen) || (screen == Some(&Screen::NewGame) && page.screen == Screen::Planet)
         };
         let display = if visible { Display::Flex } else { Display::None };
         if node.display != display {
@@ -3161,7 +3176,7 @@ mod tests {
     fn every_choice_is_reached_without_the_mouse() {
         let listed = Listed { has_orders: false, path: PathBuf::from("x.json"), place: Place::Sandbox, seed: 7, families: 6, year: 1790, month: 0, to: 2050, family: String::new(), refused: None, landfall: false, switches: Default::default(), island: Default::default(), when: 0, started: 0, name: "Fairfax Family".into(), anew: None, planet: None };
         let mut page = page_of(Choices::default(), vec![listed.clone(), listed]);
-        for (screen, start) in [(Screen::Home, 0), (Screen::Planet, 0), (Screen::Planet, 1), (Screen::Settings, 0), (Screen::Load, 0), (Screen::Credits, 0)] {
+        for (screen, start) in [(Screen::Home, 0), (Screen::NewGame, 0), (Screen::Planet, 0), (Screen::Planet, 1), (Screen::Settings, 0), (Screen::Load, 0), (Screen::Credits, 0)] {
             page.show(screen);
             page.choices = Choices { start, ..Choices::default() };
             assert_eq!(page.order().contains(&Focus::Reset), screen == Screen::Planet);
@@ -3181,6 +3196,7 @@ mod tests {
             assert_eq!(order.contains(&Focus::Save(1)), screen == Screen::Load);
             let fields: Vec<Field> = match screen {
                 Screen::Settings => Field::DISPLAY.to_vec(),
+                Screen::NewGame => Field::NEW.to_vec(),
                 Screen::Planet => Field::NEW.into_iter().chain(Field::island()).filter(|f| f.shown(&page.choices)).collect(),
                 _ => Vec::new(),
             };
@@ -3507,7 +3523,12 @@ mod tests {
             assert!(page.go.is_none());
         }
         act(&mut page, Press::Menu(Focus::Start));
+        assert_eq!((page.screen, page.choices.seed), (Screen::NewGame, SEED));
+        assert!(page.order().contains(&Focus::PlanetSettings));
+        assert!(!page.order().contains(&Focus::Globe));
+        act(&mut page, Press::Menu(Focus::PlanetSettings));
         assert_eq!((page.screen, page.choices.seed), (Screen::Planet, SEED));
+        assert!(page.order().contains(&Focus::Globe));
         assert!(page.go.is_none());
         act(&mut page, Press::Menu(Focus::Back));
         act(&mut page, Press::Menu(Focus::Generate));

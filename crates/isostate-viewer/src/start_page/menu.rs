@@ -6,6 +6,9 @@ use super::*;
 #[derive(Component)]
 pub(super) struct Back;
 
+#[derive(Component)]
+pub(super) struct ChangePlanet;
+
 /// Lexi's painting of the red house and the thatched cottage is the
 /// largest entry in the game's icon, stored as a 256-pixel PNG.
 pub(super) fn art(images: &mut Assets<Image>) -> Handle<Image> {
