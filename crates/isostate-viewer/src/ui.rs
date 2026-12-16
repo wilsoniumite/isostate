@@ -1878,7 +1878,10 @@ fn panel_rebuild(
     commands.entity(be).with_children(|p| match tab {
         // (in a sandbox nobody's family is "Your family")
         Tab::News => news_panel(p, &f, r, news_to, ui.news, ui.news_rows, fam.and_then(|v| v.player).filter(|_| sandbox.is_none())),
-        Tab::Markets => goods_long = Some(markets_panel(p, &f, &mut images, icons.as_deref(), r, k, (ui.markets, ui.good, &ui.goods_folds), by_month, accent, &rules)),
+        Tab::Markets => {
+            let meals = region_meals(hand.told.as_deref(), live.is_some() && k >= data.latest());
+            goods_long = Some(markets_panel(p, &f, &mut images, icons.as_deref(), r, k, (ui.markets, ui.good, &ui.goods_folds), by_month, accent, &rules, meals));
+        }
         Tab::Family => family::family_panel(p, &f, fam, r, k, past, ui.expanded, ui.rival, stands),
         Tab::Holdings => family::holdings_panel(p, &f, fam, r, k, past),
         Tab::Hand => crate::hand_tab::panel(p, &f, r, k, &hand),
@@ -2174,14 +2177,42 @@ fn key_dot(p: &mut ChildSpawnerCommands, c: Color) {
     p.spawn((Node { width: Val::Px(8.0), height: Val::Px(8.0), border_radius: BorderRadius::all(Val::Px(4.0)), flex_shrink: 0.0, ..default() }, BackgroundColor(c)));
 }
 
+/// The inspector has the latest month only. An earlier year or a
+/// recording can still show the charts, but has no such reading.
+fn region_meals(answers: Option<&crate::inspector::Answers>, live_now: bool) -> Option<&isostate_core::inspect::Group> {
+    use isostate_core::inspect::{FOOD_EATEN, Thing};
+    if !live_now {
+        return None;
+    }
+    let told = answers?.get(Thing::Island)?.as_ref().ok()?;
+    told.groups.iter().find(|g| g.name == FOOD_EATEN)
+}
+
+fn meals_row(p: &mut ChildSpawnerCommands, f: &Handle<Font>, meals: &isostate_core::inspect::Group) {
+    let Some(((_, date), shares)) = meals.rows.split_first() else { return };
+    p.spawn(Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(2.0), margin: UiRect::vertical(Val::Px(4.0)), flex_shrink: 0.0, ..default() }).with_children(|c| {
+        c.spawn(Node { justify_content: JustifyContent::SpaceBetween, align_items: AlignItems::Baseline, ..default() }).with_children(|h| {
+            h.spawn(text(f, &meals.name, 16.0, INK));
+            h.spawn(text(f, date, 14.0, MUTED));
+        });
+        c.spawn(text(f, "Five equal groups, smallest budget first.", 13.0, MUTED));
+        c.spawn((Node { justify_content: JustifyContent::SpaceAround, padding: UiRect::vertical(Val::Px(3.0)), border_radius: BorderRadius::all(Val::Px(7.0)), ..default() }, BackgroundColor(PAPER_2))).with_children(|row| {
+            for (_, percent) in shares {
+                row.spawn(text(f, percent, 16.0, INK));
+            }
+        });
+        c.spawn(text(f, "100% is one monthly ration per person.", 13.0, MUTED));
+    });
+}
+
 /// The island as a whole, a chart each: its people, what a wage buys, what is
 /// made a head, how many live in towns, the railway and the works.
 fn island_charts(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets<Image>, r: &Replay, k: usize, by_month: Option<usize>, accent: Color) {
     let year = r.y0 + k as i32;
     let span = by_month.map(|m| MonthSpan::of(r, m));
     match &span {
-        Some(sp) => p.spawn(text(f, &format!("The region as a whole, month by month over five years. The marker and the figures are {}.", sp.marked()), 13.0, MUTED)),
-        None => p.spawn(text(f, &format!("The region as a whole, year by year. The marker and the figures are {year}."), 13.0, MUTED)),
+        Some(sp) => p.spawn(text(f, &format!("The charts show five years by month. The marker is at {}.", sp.marked()), 13.0, MUTED)),
+        None => p.spawn(text(f, &format!("The charts show each year. The marker is at {year}."), 13.0, MUTED)),
     };
     let acc = accent.to_srgba().to_u8_array();
     let pct = |v: f32| format!("{:.0}%", v * 100.0);
@@ -2314,7 +2345,7 @@ fn unsold_until_made(price: &mut [f32], made: &[f32]) {
 /// is open and the goods list's sections and groups opened. Whether the goods
 /// list is past its fold, as drawn (`goods_list::FOLD_AT`).
 #[allow(clippy::too_many_arguments)]
-fn markets_panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets<Image>, icons: Option<&crate::icons::Icons>, r: &Replay, k: usize, (show, open, folds): (MarketsShow, Option<usize>, &crate::goods_list::Folds), by_month: Option<usize>, accent: Color, rules: &crate::rulebook::RulesParams) -> bool {
+fn markets_panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets<Image>, icons: Option<&crate::icons::Icons>, r: &Replay, k: usize, (show, open, folds): (MarketsShow, Option<usize>, &crate::goods_list::Folds), by_month: Option<usize>, accent: Color, rules: &crate::rulebook::RulesParams, meals: Option<&isostate_core::inspect::Group>) -> bool {
     // three halves, chosen by a chip: the goods, the island as a whole, or its work; and the
     // first two either by the year or by the month (the Work half's figures are whole years')
     p.spawn(Node { column_gap: Val::Px(5.0), margin: UiRect::bottom(Val::Px(2.0)), align_items: AlignItems::Center, ..default() }).with_children(|row| {
@@ -2330,6 +2361,9 @@ fn markets_panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut As
     });
     match show {
         MarketsShow::Island => {
+            if let Some(meals) = meals {
+                meals_row(p, f, meals);
+            }
             island_charts(p, f, images, r, k, by_month, accent);
             return false;
         }
@@ -2399,6 +2433,19 @@ fn investors_foot(kinds: usize) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_live_meal_reading_stays_out_of_the_past() {
+        use isostate_core::inspect::{FOOD_EATEN, Group, Thing, Told};
+        let mut answers = crate::inspector::Answers::default();
+        assert!(region_meals(Some(&answers), true).is_none());
+        let group = Group { name: FOOD_EATEN.into(), rows: vec![("Month".into(), "December 1750".into()), ("Budget 1".into(), "107.5%".into())] };
+        answers.keep(Thing::Island, Ok(Told { groups: vec![group.clone()], ..default() }));
+        assert_eq!(region_meals(Some(&answers), true), Some(&group));
+        assert!(region_meals(Some(&answers), false).is_none());
+        answers.forget();
+        assert!(region_meals(Some(&answers), true).is_none());
+    }
 
     /// The help card's lines keep the glossary's rules for a card: twelve words a sentence at
     /// most, none of the words kept out.
