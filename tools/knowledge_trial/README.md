@@ -1,12 +1,14 @@
 # When news travels faster
 
-A research build of Isostate at `bbd15dd3`. The question is whether one market communication system can change actual orders, the spread and use of production methods, and the search for coal and ore. The build applies [the hooks](core.patch) only to a private copy under `target`. This branch makes no change to the shipped game, save format or default rules.
+**For the managing session, [make monthly market news the default for new games](proposal/README.md).** The proposal includes two applicable patches. Introduce the mechanism with the switch off, then turn it on for both starts. Old saves keep their original information rules. The contribution alone leaves the live game unchanged.
 
-**Recommendation.** Share the delivery of evidence. Keep the decision about what evidence means with the reader. A price goes out of date, learning takes practice, and evidence about a patch of ground can remain useful for generations. Reusing the same transport appears worthwhile. Treat the teaching and geological assumptions as open experiments.
+The [findings](RESULTS.md), [67 histories](results/summary.csv) and [matched observations](results/matched.csv) come from a research build of Isostate at `bbd15dd3`. One market communication system changes actual orders, the spread and use of production methods, and the search for coal and ore. The build applies [the research hooks](core.patch) only to a private copy under `target`.
+
+The same service delivers evidence to all three readers. A price goes out of date, learning takes practice, and evidence about a patch of ground can remain useful for generations. The teaching and geological assumptions remain open to revision.
 
 ## Reproduce
 
-From the repository root on Linux, with the repository Rust toolchain, Python 3 and `patch` available, run
+Use a checkout of the study before either proposal patch is applied. For the original measurements use `git worktree add --detach ../knowledge-study a8af0c48`. That revision contains the research tools on the recorded base. Later revisions also write the post series for verification. From the repository root on Linux, with the repository Rust toolchain, Python 3 and `patch` available, run
 
 ```sh
 python3 tools/knowledge_trial/run.py
