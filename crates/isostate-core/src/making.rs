@@ -53,17 +53,22 @@ use std::collections::HashMap;
 
 use crate::accounts::{self, TownBooks};
 use crate::content::Content;
+use crate::goods_groups::Key as GoodsKey;
 use crate::inspect::{KNOWS, amount, and_list, lower, qty, whole};
 use crate::sim::Sim;
 use crate::util::fmt_pct;
 
 /// At most this many boxes of the land's uses and of kinds of works by name;
-/// past them the smallest by the value they made are gathered into "Other
-/// land" and "Other works". With the outside, the households, building and the store, a chart
-/// has at most twenty-one boxes, and the seven not of the land or the works
-/// are at its edges.
+/// past them the smallest by the value they made are gathered: the land's into
+/// "Other land", and the works' by the section of the good they make, a box
+/// for each section ("Metals, 3 kinds"; a section of one kind keeps its own
+/// name), at most `MOST_SECTIONS` of them. Past that the smallest sections go
+/// together into "Other works". With the outside, the households, building and
+/// the store, a chart has at most twenty-six boxes, and the seven not of the
+/// land or the works are at its edges.
 pub const MOST_LAND: usize = 4;
 pub const MOST_WORKS: usize = 8;
+pub const MOST_SECTIONS: usize = 6;
 
 /// What a box stands for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -78,7 +83,8 @@ pub enum Kind {
     OtherLand,
     /// a kind of works: the methods that make one good
     Works,
-    /// the smaller kinds of works, together
+    /// the smaller kinds of works, together: those of one section, or (past
+    /// `MOST_SECTIONS`) the smallest sections' as "Other works"
     OtherWorks,
     /// the households, the landlords and the families
     Households,
@@ -148,8 +154,11 @@ pub struct Ribbon {
     /// at the town's price in the year
     pub value: f64,
     /// it runs from a column to one no further right (a cycle cut); a box to
-    /// itself is neither, and is not drawn
+    /// itself is neither, and is not drawn: it is the box's own use
     pub back: bool,
+    /// what carrying it cost, as its words say: from other towns, to other
+    /// towns, to the firms that took it, or from the land to market
+    pub carry: f64,
     pub said: Vec<String>,
 }
 
@@ -257,6 +266,9 @@ pub struct Making {
     /// each good's name on the chart and its colour as the data gives it ("#d6b85a")
     pub good_label: Vec<String>,
     pub good_colour: Vec<String>,
+    /// the goods' groups and sections (`goods_groups::Key`), over the same goods:
+    /// the chart draws its ribbons by group and gathers works by section
+    pub key: GoodsKey,
     /// hands at work in the town's works and on its land, a mean over the year
     pub hands: f64,
     /// a line on what the chart is
@@ -364,6 +376,8 @@ enum Key {
     Land(usize),
     OtherLand,
     Works(usize),
+    /// the kinds of one section past the cap, together
+    Section(usize),
     OtherWorks,
     Households,
     LandBuys,
@@ -380,7 +394,7 @@ impl Key {
             Key::Land(_) => Kind::Land,
             Key::OtherLand => Kind::OtherLand,
             Key::Works(_) => Kind::Works,
-            Key::OtherWorks => Kind::OtherWorks,
+            Key::Section(_) | Key::OtherWorks => Kind::OtherWorks,
             Key::Households => Kind::Households,
             Key::LandBuys => Kind::LandBuys,
             Key::Building => Kind::Building,
@@ -398,7 +412,8 @@ fn rank(k: Key) -> (usize, usize) {
         Key::Land(s) => (2, s),
         Key::OtherLand => (3, 0),
         Key::Works(g) => (4, g),
-        Key::OtherWorks => (5, 0),
+        Key::Section(s) => (5, s),
+        Key::OtherWorks => (5, usize::MAX),
         Key::Households => (6, 0),
         Key::LandBuys => (7, 0),
         Key::Building => (8, 0),
@@ -414,21 +429,72 @@ pub fn recipe(C: &Content, m: usize) -> String {
     if C.m_heat[m] > 0.0 {
         parts.push(format!("fuel for {} of heat", qty(C.m_heat[m])));
     }
-    parts.push(format!("{} of a hand", qty(C.m_labor[m])));
+    parts.push(if C.m_labor[m] == 1.0 { "one month of labour".into() } else { format!("{} months of labour", qty(C.m_labor[m])) });
     let plant: Vec<String> = (0..C.G).filter(|&k| C.m_cap[(m, k)] > 0.0).map(|k| format!("{} {}", qty(C.m_cap[(m, k)]), lower(&C.good_label[k]))).collect();
-    let plant = if plant.is_empty() { String::new() } else { format!(", on plant of {} for each unit a month", and_list(&plant)) };
-    format!("for 1 {}: {}{plant}", lower(&C.good_label[C.method_out[m]]), and_list(&parts))
+    let plant = if plant.is_empty() { String::new() } else { format!(", with equipment of {} for each unit a month", and_list(&plant)) };
+    let outputs: Vec<_> = C.method_outputs[m].iter().map(|&(g, q)| format!("{} {}", if q == 1.0 { "1".into() } else { qty(q) }, lower(&C.good_label[g]))).collect();
+    format!("{} for {}{plant}", and_list(&parts), and_list(&outputs))
 }
 
 /// The largest few of a list of (value, name), as "Kelside 1,200, Glenwick 800 and 3 more".
 fn largest(mut v: Vec<(f64, String)>, few: usize) -> String {
     v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
     let n = v.len();
-    let mut out: Vec<String> = v.iter().take(few).map(|(x, s)| format!("{s} {}", whole(*x))).collect();
+    let mut out: Vec<String> = v.iter().take(few).map(|(x, s)| format!("{s} £{}", whole(*x))).collect();
     if n > few {
         out.push(if n - few == 1 { "1 more".to_string() } else { format!("{} more", n - few) });
     }
     and_list(&out)
+}
+
+/// Where a kind of works stands on the chart: in a box of its own, in its
+/// section's box, or in "Other works".
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WorksBox {
+    Own,
+    Section(usize),
+    Other,
+}
+
+/// The gathering of the kinds of works (each the good it makes, with the value
+/// it made), ranked largest first, as `from_books` does it: the first
+/// `MOST_WORKS` stand by name, and all do where one more would; the rest are
+/// gathered by the section of the good they make (`key`), a section of one
+/// kind keeping its name; and where that gives more than `MOST_SECTIONS`
+/// sections the largest `MOST_SECTIONS - 1` keep their box and the rest go
+/// into "Other works". One answer a kind, in the order given. A pure function,
+/// so that the region's making and the viewer's tests gather alike.
+pub fn works_boxes(kinds: &[(usize, f64)], key: &GoodsKey) -> Vec<WorksBox> {
+    let mut out = vec![WorksBox::Own; kinds.len()];
+    if kinds.len() <= MOST_WORKS + 1 {
+        return out;
+    }
+    // each section past the cap, worth the value its kinds made, with its kinds
+    let mut sections: Vec<(usize, f64, Vec<usize>)> = Vec::new();
+    for (i, &(g, v)) in kinds.iter().enumerate().skip(MOST_WORKS) {
+        let s = key.section_of(g);
+        match sections.iter_mut().find(|x| x.0 == s) {
+            Some(x) => {
+                x.1 += v;
+                x.2.push(i);
+            }
+            None => sections.push((s, v, vec![i])),
+        }
+    }
+    sections.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    let keep = if sections.len() > MOST_SECTIONS { MOST_SECTIONS - 1 } else { sections.len() };
+    for (n, (s, _, is)) in sections.iter().enumerate() {
+        for &i in is {
+            out[i] = if n >= keep {
+                WorksBox::Other
+            } else if is.len() == 1 {
+                WorksBox::Own
+            } else {
+                WorksBox::Section(*s)
+            };
+        }
+    }
+    out
 }
 
 /// A town's making from its books for a year: `knows` says whether the town
@@ -459,15 +525,38 @@ pub fn from_books(C: &Content, tb: &TownBooks, knows: &dyn Fn(usize) -> bool, na
     // (by the value they made: a gasworks of sixty hands that lights a town is not a small kind)
     cands.sort_by(|a, b| b.1.total_cmp(&a.1).then(b.0.total_cmp(&a.0)).then(rank(a.2).cmp(&rank(b.2))));
     // the land and the works each in their own budget; a gathering of one would only rename it
-    let mut gathered: Vec<Key> = Vec::new();
-    for (land, most) in [(true, MOST_LAND), (false, MOST_WORKS)] {
-        let these: Vec<Key> = cands.iter().map(|c| c.2).filter(|k| matches!(k, Key::Land(_)) == land).collect();
-        if these.len() > most + 1 {
-            gathered.extend_from_slice(&these[most..]);
+    let gk = GoodsKey::of(C);
+    let mut land: Vec<usize> = cands.iter().filter_map(|&(_, _, k)| if let Key::Land(s) = k { Some(s) } else { None }).collect();
+    if land.len() <= MOST_LAND + 1 {
+        land.clear();
+    } else {
+        land.drain(..MOST_LAND);
+    }
+    let land_key = |s: usize| if land.contains(&s) { Key::OtherLand } else { Key::Land(s) };
+    let kinds: Vec<_> = cands.iter().filter_map(|&(_, v, k)| if let Key::Works(g) = k { Some((g, v)) } else { None }).collect();
+    let mut wkey: Vec<_> = (0..G).map(Key::Works).collect();
+    for (&(g, _), b) in kinds.iter().zip(works_boxes(&kinds, &gk)) {
+        wkey[g] = match b {
+            WorksBox::Own => Key::Works(g),
+            WorksBox::Section(s) => Key::Section(s),
+            WorksBox::Other => Key::OtherWorks,
+        };
+    }
+
+    // A firm has one box (its named output) but can supply several goods.
+    // The books count runs. The recipe gives their yields. Use these as
+    // weights within each good's actual total, as for a single output.
+    let mut makers = vec![Vec::new(); G];
+    for lb in &tb.land {
+        for &(g, q) in &C.sector_outputs[lb.sector] {
+            makers[g].push((land_key(lb.sector), lb.out.max(0.0) * q));
         }
     }
-    let land_key = |s: usize| if gathered.contains(&Key::Land(s)) { Key::OtherLand } else { Key::Land(s) };
-    let works_key = |g: usize| if gathered.contains(&Key::Works(g)) { Key::OtherWorks } else { Key::Works(g) };
+    for mb in &tb.methods {
+        for &(g, q) in &C.method_outputs[mb.method] {
+            makers[g].push((wkey[mb.good], mb.out.max(0.0) * q));
+        }
+    }
 
     // ---- each good through the town's pool
     let mut flows: HashMap<(Key, Key, usize), f64> = HashMap::new();
@@ -476,8 +565,7 @@ pub fn from_books(C: &Content, tb: &TownBooks, knows: &dyn Fn(usize) -> bool, na
         let g = gb.good;
         let mut src: Vec<(Key, f64)> = Vec::new();
         // made: by the land and the works that make it, in the books' total
-        let mut makers: Vec<(Key, f64)> = tb.land.iter().filter(|l| l.good == g && l.out > 0.0).map(|l| (land_key(l.sector), l.out)).collect();
-        makers.extend(by_good[g].iter().map(|&i| (works_key(g), tb.methods[i].out.max(0.0))));
+        let makers = &makers[g];
         let sum: f64 = makers.iter().map(|m| m.1).sum();
         if gb.made > 0.0 {
             if sum > 0.0 {
@@ -494,7 +582,7 @@ pub fn from_books(C: &Content, tb: &TownBooks, knows: &dyn Fn(usize) -> bool, na
         let mut sink: Vec<(Key, f64)> = vec![(Key::Households, gb.households + gb.landlords + gb.families)];
         // the works' materials and fuel, shared by what each kind used
         let works = gb.works_inputs + gb.works_fuel;
-        let users: Vec<(Key, f64)> = tb.methods.iter().flat_map(|mb| mb.uses.iter().filter(|u| u.good == g).map(move |u| (mb.good, u.used + u.burnt))).map(|(o, q)| (works_key(o), q.max(0.0))).collect();
+        let users: Vec<(Key, f64)> = tb.methods.iter().flat_map(|mb| mb.uses.iter().filter(|u| u.good == g).map(move |u| (mb.good, u.used + u.burnt))).map(|(o, q)| (wkey[o], q.max(0.0))).collect();
         let sum: f64 = users.iter().map(|u| u.1).sum();
         if works > 0.0 {
             if sum > 0.0 {
@@ -540,7 +628,7 @@ pub fn from_books(C: &Content, tb: &TownBooks, knows: &dyn Fn(usize) -> bool, na
     let price = |g: usize| tb.goods.get(g).map_or(0.0, |b| b.price);
     let mut flows: Vec<((Key, Key, usize), f64)> = flows.into_iter().collect();
     flows.sort_by_key(|&((a, b, g), _)| (rank(a), rank(b), g));
-    let mut ribbons: Vec<Ribbon> = flows.iter().map(|&((a, b, g), q)| Ribbon { from: index[&a], to: index[&b], good: g, qty: q, value: q * price(g), back: false, said: Vec::new() }).collect();
+    let mut ribbons: Vec<Ribbon> = flows.iter().map(|&((a, b, g), q)| Ribbon { from: index[&a], to: index[&b], good: g, qty: q, value: q * price(g), back: false, carry: 0.0, said: Vec::new() }).collect();
 
     // ---- the columns: the land and the outside at 0; each kind of works one
     // to the right of the deepest kind that supplies it with a tenth or more
@@ -613,12 +701,12 @@ pub fn from_books(C: &Content, tb: &TownBooks, knows: &dyn Fn(usize) -> bool, na
     let year = tb.year;
     let gl = |g: usize| lower(&C.good_label[g]);
     // each kind's methods, and those the town knows for its good and leaves unused
-    let unused = |g: usize| -> Vec<usize> { (0..C.M).filter(|&m| C.method_makes(m, g) && knows(m) && !by_good[g].iter().any(|&i| tb.methods[i].method == m)).collect() };
+    let unused = |g: usize| -> Vec<usize> { (0..C.M).filter(|&m| C.method_makes(m, g) && knows(m) && !tb.methods.iter().any(|mb| mb.method == m)).collect() };
     let works_words = |gs: &[usize], said: &mut Vec<String>| {
         for &g in gs {
             for &i in &by_good[g] {
                 let mb = &tb.methods[i];
-                said.push(format!("{}: {} standing, {} hands; {}.", C.method_label[mb.method], works_n(mb.works), whole(mb.hands), recipe(C, mb.method)));
+                said.push(format!("{}  ·  {} at work, {}. Uses {}.", C.method_label[mb.method], works_n(mb.works), workers(mb.hands), recipe(C, mb.method)));
             }
         }
     };
@@ -630,59 +718,86 @@ pub fn from_books(C: &Content, tb: &TownBooks, knows: &dyn Fn(usize) -> bool, na
                 let v: f64 = tb.received.iter().map(|f| f.value).sum();
                 let c: f64 = tb.received.iter().map(|f| f.carting).sum();
                 let towns = partners(&tb.received, &town_name);
-                said.push(format!("Came in from {} in {year}: worth {} where it left and {} at the prices here; {} was paid to carry it.", n_towns(towns.len()), whole(v), whole(value_out[i]), whole(c)));
-                said.push(format!("The most from {}.", largest(towns, 4)));
+                said.push(format!("From {} in {year}, worth £{} at origin and £{} here. Transport cost £{}.", n_towns(towns.len()), whole(v), whole(value_out[i]), whole(c)));
+                said.push(format!("Largest suppliers  ·  {}", largest(towns, 4)));
                 (Kind::FromTowns, "From other towns".to_string(), 0.0, 0.0, None)
             }
             Key::ToTowns => {
                 let c: f64 = tb.sent.iter().map(|f| f.carting).sum();
                 let towns = partners(&tb.sent, &town_name);
-                said.push(format!("Sold to {} in {year}: worth {} at the prices here; their merchants paid {} to carry it.", n_towns(towns.len()), whole(value_in[i]), whole(c)));
-                said.push(format!("The most to {}.", largest(towns, 4)));
+                said.push(format!("Sales to {} in {year} came to £{} at local prices. Merchants paid £{} for transport.", n_towns(towns.len()), whole(value_in[i]), whole(c)));
+                said.push(format!("Largest buyers  ·  {}", largest(towns, 4)));
                 (Kind::ToTowns, "To other towns".to_string(), 0.0, 0.0, None)
             }
             Key::FromStore => {
-                said.push(format!("Taken out of the merchants' stocks in {year}, worth {}: what they held less than at the year's start, with what came over with districts that joined the market and what was sold before it was in store.", whole(value_out[i])));
+                said.push(format!("Taken out of the merchants' stocks in {year}, worth £{}. This includes stock in districts that joined the market and goods sold before delivery.", whole(value_out[i])));
                 (Kind::FromStore, "Out of store".to_string(), 0.0, 0.0, None)
             }
             Key::ToStore => {
-                said.push(format!("Added to the merchants' stocks in {year}, or spoiled in them, worth {}.", whole(value_in[i])));
+                said.push(format!("Added to the merchants' stocks in {year}, or spoiled in them, worth £{}.", whole(value_in[i])));
                 (Kind::ToStore, "Into store, or spoiled".to_string(), 0.0, 0.0, None)
             }
             Key::Land(s) => {
                 let lb = &tb.land[s];
                 let label = C.sector_label[s].clone();
-                said.push(format!("{label}, which brings in {}: {} hands.", gl(lb.good), whole(lb.hands)));
-                said.push(format!("Brought in {} {} in {year}, sold for {} ({} a unit); paid {} in wages and {} in rent.", qty(lb.out), gl(lb.good), whole(lb.value), amount(if lb.out > 0.0 { lb.value / lb.out } else { 0.0 }), whole(lb.wages), whole(lb.rent)));
+                said.push(format!("{label}  ·  {} producing {}", workers(lb.hands), gl(lb.good)));
+                let outputs = &C.sector_outputs[s];
+                let out = lb.out * outputs[0].1;
+                if outputs.len() > 1 {
+                    said.push(format!("Combined output worth £{} in {year}.", whole(lb.value)));
+                } else {
+                    said.push(format!("Output of {} {} in {year}, worth £{} (£{} a unit).", qty(out), gl(lb.good), whole(lb.value), amount(if out > 0.0 { lb.value / out } else { 0.0 })));
+                }
+                said.push(format!("Paid £{} in wages and £{} in rent.", whole(lb.wages), whole(lb.rent)));
                 (Kind::Land, label, lb.hands, 0.0, Some(lb.good))
             }
             Key::OtherLand => {
-                let ls: Vec<&accounts::LandBooks> = tb.land.iter().filter(|l| gathered.contains(&Key::Land(l.sector))).collect();
+                let ls: Vec<&accounts::LandBooks> = tb.land.iter().filter(|l| land.contains(&l.sector)).collect();
                 let hands: f64 = ls.iter().map(|l| l.hands).sum();
-                said.push(format!("The smaller uses of the land, together: {}; {} hands.", and_list(&ls.iter().map(|l| lower(&C.sector_label[l.sector])).collect::<Vec<_>>()), whole(hands)));
+                said.push(format!("Other land  ·  {} in {}", workers(hands), and_list(&ls.iter().map(|l| lower(&C.sector_label[l.sector])).collect::<Vec<_>>())));
                 (Kind::OtherLand, "Other land".to_string(), hands, 0.0, None)
             }
             Key::Works(g) => {
                 let ms: Vec<&accounts::MethodBooks> = by_good[g].iter().map(|&i| &tb.methods[i]).collect();
                 let (hands, works) = (ms.iter().map(|m| m.hands).sum::<f64>(), ms.iter().map(|m| m.works).sum::<f64>());
-                let (out, value) = (ms.iter().map(|m| m.out).sum::<f64>(), ms.iter().map(|m| m.value).sum::<f64>());
+                let (out, value) = (ms.iter().map(|m| m.out * C.method_outputs[m.method][0].1).sum::<f64>(), ms.iter().map(|m| m.value).sum::<f64>());
                 let label = if ms.len() == 1 { C.method_label[ms[0].method].clone() } else { format!("{} ({} kinds)", C.good_label[g], ms.len()) };
-                said.push(format!("{}: {} standing (a mean over {year}), {} hands.", if ms.len() == 1 { label.clone() } else { format!("Works that make {}", gl(g)) }, works_n(works), whole(hands)));
-                said.push(format!("Made {} {} in {year}, sold for {} ({} a unit); paid {} in wages and {} for materials and fuel.", qty(out), gl(g), whole(value), amount(if out > 0.0 { value / out } else { 0.0 }), whole(ms.iter().map(|m| m.wages).sum::<f64>()), whole(ms.iter().map(|m| m.inputs + m.fuel).sum::<f64>())));
+                said.push(format!("{label}  ·  {} at work and {} on average in {year}", works_n(works), workers(hands)));
+                if ms.iter().any(|m| C.method_outputs[m.method].len() > 1) {
+                    said.push(format!("Combined output worth £{} in {year}.", whole(value)));
+                } else {
+                    said.push(format!("Output of {} {} in {year}, worth £{} (£{} a unit).", qty(out), gl(g), whole(value), amount(if out > 0.0 { value / out } else { 0.0 })));
+                }
+                said.push(format!("Paid £{} in wages and £{} for materials and fuel.", whole(ms.iter().map(|m| m.wages).sum::<f64>()), whole(ms.iter().map(|m| m.inputs + m.fuel).sum::<f64>())));
                 works_words(&[g], &mut said);
                 let idle: Vec<String> = unused(g).iter().map(|&m| format!("{} ({})", C.method_label[m], recipe(C, m))).collect();
                 if !idle.is_empty() {
-                    said.push(format!("Known here and used by none: {}.", idle.join("; ")));
+                    said.push(format!("Known here but unused  ·  {}", idle.join("  ·  ")));
                 }
                 (Kind::Works, label, hands, works, Some(g))
             }
-            Key::OtherWorks => {
-                let gs: Vec<usize> = (0..G).filter(|&g| gathered.contains(&Key::Works(g))).collect();
+            Key::Section(_) | Key::OtherWorks => {
+                let gs: Vec<usize> = (0..G).filter(|&g| wkey[g] == k && !by_good[g].is_empty()).collect();
                 let hands: f64 = gs.iter().flat_map(|&g| by_good[g].iter()).map(|&i| tb.methods[i].hands).sum();
                 let works: f64 = gs.iter().flat_map(|&g| by_good[g].iter()).map(|&i| tb.methods[i].works).sum();
-                said.push(format!("The smaller kinds of works, together: {} standing, {} hands.", works_n(works), whole(hands)));
+                let label = match k {
+                    Key::Section(s) => format!("{}, {} kinds", gk.sections[s].label, gs.len()),
+                    _ => "Other works".to_string(),
+                };
+                let what = and_list(&gs.iter().map(|&g| gl(g)).collect::<Vec<_>>());
+                said.push(match k {
+                    Key::Section(_) => format!("{label}  ·  {} at work and {} producing {what}", works_n(works), workers(hands)),
+                    _ if gs.is_empty() => "Firms whose use of a good the books do not split by kind.".to_string(),
+                    _ => format!("Other works  ·  {} at work and {} producing {what}", works_n(works), workers(hands)),
+                });
+                // Own use: what these kinds sold one another, a ribbon from the box to itself, not drawn
+                let own: Vec<_> = ribbons.iter().filter(|r| r.from == i && r.to == i).map(|r| (r.value, gl(r.good))).collect();
+                let own_all: f64 = own.iter().map(|x| x.0).sum();
+                if own_all > 0.0 {
+                    said.push(format!("Own use £{}  ·  {}", amount(own_all), largest(own, 4)));
+                }
                 works_words(&gs, &mut said);
-                (Kind::OtherWorks, "Other works".to_string(), hands, works, None)
+                (Kind::OtherWorks, label, hands, works, None)
             }
             Key::Households => {
                 let people = fig("pop");
@@ -691,22 +806,37 @@ pub fn from_books(C: &Content, tb: &TownBooks, knows: &dyn Fn(usize) -> bool, na
                 let mut by: Vec<(f64, usize)> = tb.needs.iter().map(|nb| (nb.households + nb.landlords, nb.need)).filter(|x| x.0 > 0.0).collect();
                 by.sort_by(|a, b| b.0.total_cmp(&a.0));
                 let shares: Vec<String> = by.iter().take(5).map(|&(v, s)| format!("{} {}", lower(&C.service_label[s]), fmt_pct(v / all.max(1e-12), 0))).collect();
-                said.push(format!("{} people at the year's end; their goods worth {} at the prices here in {year}.", whole(people), whole(value_in[i])));
+                said.push(format!("{} people at the end of {year}. Their purchases came to £{} at local prices.", whole(people), whole(value_in[i])));
                 if !shares.is_empty() {
-                    said.push(format!("Their spending by need: {}.", and_list(&shares)));
+                    said.push(format!("Spending by need  ·  {}", and_list(&shares)));
                 }
                 (Kind::Households, "Households".to_string(), people, 0.0, None)
             }
             Key::LandBuys => {
-                said.push(format!("What the farms, woods and pits bought in {year}, worth {}: machines and what they run on, fertiliser, and rails for the pits.", whole(value_in[i])));
+                said.push(format!("Farms, woods and pits spent £{} on machines, fuel, fertiliser and rails in {year}.", whole(value_in[i])));
                 (Kind::LandBuys, "Bought by farms and pits".to_string(), 0.0, 0.0, None)
             }
             Key::Building => {
-                said.push(format!("Plant for works being built, and the materials of railways, canals and the university, in {year}: worth {}.", whole(value_in[i])));
+                said.push(format!("New equipment and materials for railways, canals and the university cost £{} in {year}.", whole(value_in[i])));
                 (Kind::Building, "Building".to_string(), 0.0, 0.0, None)
             }
         };
         nodes.push(Node { kind, label, col: col[i], hands, works, value_in: value_in[i], value_out: value_out[i], good, said });
+    }
+
+    // A gathered box carries its firms' or farms' costs too. Share each
+    // box's carting over its ribbons by value just as for one kind.
+    let mut cart_in = vec![0.0; n];
+    let mut cart_out = vec![0.0; n];
+    for mb in &tb.methods {
+        if let Some(&i) = index.get(&wkey[mb.good]) {
+            cart_in[i] += mb.cart_in;
+        }
+    }
+    for lb in &tb.land {
+        if let Some(&i) = index.get(&land_key(lb.sector)) {
+            cart_out[i] += lb.carting;
+        }
     }
 
     // ---- what each ribbon says
@@ -716,31 +846,26 @@ pub fn from_books(C: &Content, tb: &TownBooks, knows: &dyn Fn(usize) -> bool, na
         let (a, b) = (&nodes[r.from], &nodes[r.to]);
         let p = price(r.good);
         r.said.push(format!("{}, from {} to {}", C.good_label[r.good], lower_box(&a.label), lower_box(&b.label)));
-        r.said.push(format!("{} a year in {year}, worth {} at {} a unit here.", qty(r.qty), whole(r.value), amount(p)));
+        r.said.push(format!("{} units in {year}, worth £{} at £{} a unit here.", qty(r.qty), whole(r.value), amount(p)));
         if keys[r.from] == Key::FromTowns {
             let (q, v, c) = recv_of(r.good);
             let share = if q > 0.0 { r.qty / q } else { 0.0 };
             let from: Vec<(f64, String)> = tb.received.iter().filter(|f| f.good == r.good).map(|f| (f.value, town_name(f.town))).collect();
-            r.said.push(format!("{} of the {} that came in, from {}; worth {} where it left, and {} paid to carry it.", fmt_pct(share, 0), gl(r.good), largest(from, 3), whole(share * v), whole(share * c)));
+            r.carry += share * c;
+            r.said.push(format!("{} of the incoming {} from {}. This was worth £{} at origin and cost £{} to transport.", fmt_pct(share, 0), gl(r.good), largest(from, 3), whole(share * v), whole(share * c)));
         }
         if keys[r.to] == Key::ToTowns {
             let (q, c) = sent_of(r.good);
             let share = if q > 0.0 { r.qty / q } else { 0.0 };
             let to: Vec<(f64, String)> = tb.sent.iter().filter(|f| f.good == r.good).map(|f| (f.value, town_name(f.town))).collect();
-            r.said.push(format!("Sold to {}; their merchants paid {} to carry it.", largest(to, 3), whole(share * c)));
+            r.carry += share * c;
+            r.said.push(format!("Sold to {}. Merchants paid £{} to carry it.", largest(to, 3), whole(share * c)));
         }
-        // carting within the market area: a kind's carting of its materials,
-        // shared by value among what it took in; the land's of its crop
-        if let Key::Works(g) = keys[r.to] {
-            let cart: f64 = by_good[g].iter().map(|&i| tb.methods[i].cart_in).sum();
-            if cart > 0.0 && nodes[r.to].value_in > 0.0 {
-                r.said.push(carried(cart * r.value / nodes[r.to].value_in, r.value, "to the works"));
-            }
-        }
-        if let Key::Land(s) = keys[r.from] {
-            let cart = tb.land[s].carting;
-            if cart > 0.0 && nodes[r.from].value_out > 0.0 {
-                r.said.push(carried(cart * r.value / nodes[r.from].value_out, r.value, "to market"));
+        for (cart, total, whither) in [(cart_in[r.to], b.value_in, "to the firms"), (cart_out[r.from], a.value_out, "to market")] {
+            if cart > 0.0 && total > 0.0 {
+                let cost = cart * r.value / total;
+                r.carry += cost;
+                r.said.push(carried(cost, r.value, whither));
             }
         }
         if r.back {
@@ -752,7 +877,7 @@ pub fn from_books(C: &Content, tb: &TownBooks, knows: &dyn Fn(usize) -> bool, na
     let (_, depth) = crate::atlas::depths(C);
     let mut faint = Vec::new();
     for g in 0..G {
-        if !by_good[g].is_empty() {
+        if tb.methods.iter().any(|mb| C.method_makes(mb.method, g)) {
             continue;
         }
         let ms: Vec<usize> = (0..C.M).filter(|&m| C.method_makes(m, g) && knows(m)).collect();
@@ -761,13 +886,14 @@ pub fn from_books(C: &Content, tb: &TownBooks, knows: &dyn Fn(usize) -> bool, na
         }
         let d = ms.iter().map(|&m| depth[m]).min().unwrap_or(1).clamp(1, last - 1);
         let label = if ms.len() == 1 { C.method_label[ms[0]].clone() } else { format!("{} ({} kinds)", C.good_label[g], ms.len()) };
-        let mut said = vec![format!("None stands here, though the town knows how: it would make {}.", gl(g))];
+        let mut said = vec![format!("The town knows how to produce {} but no firm did so that year.", gl(g))];
         said.extend(ms.iter().map(|&m| format!("{}: {}.", C.method_label[m], recipe(C, m))));
         faint.push(Faint { good: g, label, col: d, said, known: true });
     }
 
     let hands = fig("hands_land") + fig("hands_works");
-    let said = "A box for each kind of works and use of the land, as tall as the value through it and as wide as its hands; a ribbon for each good, as wide as its value in the year at the town's prices. Each good is pooled in the town's market, so a ribbon is its maker's share of what the town had, times what its buyer took.".to_string();
+    // (the head's tooltip: three sentences of at most 18 words, in the glossary's words)
+    let said = "Box height shows value and width shows the number of workers. Ribbon width shows the yearly value of goods at local prices. Each buyer takes from each producer in proportion to that producer's share of local supply.".to_string();
     Making {
         town: tb.town,
         name: tb.name.clone(),
@@ -779,6 +905,7 @@ pub fn from_books(C: &Content, tb: &TownBooks, knows: &dyn Fn(usize) -> bool, na
         goods,
         good_label: C.good_label.clone(),
         good_colour: C.good_color.clone(),
+        key: gk,
         hands,
         said,
         hand: Vec::new(),
@@ -791,12 +918,16 @@ fn carried(cost: f64, value: f64, whither: &str) -> String {
     if cost < 0.01 * value {
         format!("Carrying it {whither} cost next to nothing.")
     } else {
-        format!("About {} to carry it {whither}.", whole(cost))
+        format!("About £{} to carry it {whither}.", whole(cost))
     }
 }
 
 fn works_n(n: f64) -> String {
-    if (n - 1.0).abs() < 0.05 { "1 works".to_string() } else if n < 10.0 { format!("{n:.1} works") } else { format!("{} works", whole(n)) }
+    if (n - 1.0).abs() < 0.05 { "1 firm".to_string() } else if n < 10.0 && (n - n.round()).abs() >= 0.05 { format!("{n:.1} firms") } else { format!("{} firms", whole(n)) }
+}
+
+fn workers(n: f64) -> String {
+    if n.round() == 1.0 { "1 worker".to_string() } else { format!("{} workers", whole(n)) }
 }
 
 fn n_towns(n: usize) -> String {
