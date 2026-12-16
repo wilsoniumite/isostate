@@ -1258,6 +1258,96 @@ refuses a kept method, a method with no material input and
 a name given twice. The checked-in world uses the ordinary
 cards throughout.
 
+### Learning a further method
+
+A file given to `--trades` can add a `[[technique]]` to an
+existing trade. For example, use the same opening procedure as
+for coke with this argument on both compiles.
+
+```
+--trades crates/isostate-matter/data/trades/spinning_mule.toml
+```
+
+The island knows how to spin and weave wool by hand. The new
+row spins on the mule but still weaves by hand. A third row,
+already in the world, drives the loom too. All three sell the
+same load of cloth, 17.27 square metres. Their bills give
+88.25, 49.08 and 7.63 hours per load respectively before the
+rent of the site. Nearly all those hours are estimates. The
+middle works uses the same estimate from a cotton mill as the
+last, including the looms. Its usual size comes from the
+bill's least plant of 483,835 square metres a year, or 2,335
+loads a month. The old powered mill keeps its usual 150.
+
+`experience = 40.0` means the amount of cloth made in forty
+years at the island's own rate in the warm-up. The chance of
+finding the method rises with the amount actually made.
+This is the powered mill's test for cloth, without its test
+for machinery. If there was no output the core sets the
+amount required to 10¹⁸. A list such as
+`needs = ["hand_loom"]` adds parents. Name each method once,
+after it has been added. On the island the mule and the
+powered mill can be found in either order. Only the powered
+mill is in the table of ideas from abroad.
+
+The first decade in matter is a note on the card. It sets
+no year for discovery. The compiler checks that the new
+process has one product, a plant bill and inputs available
+at the opening. It folds the dye and the water wheel as on
+the existing cards. A row needing a new fuel or a new
+source of power will need that supply accounted for first.
+The new method begins with ordinary skill and has no separate
+learning curve. Its task mix comes from its own work.
+
+### A trade that starts with an invention
+
+A new `[[trade]]` may name the methods the island must learn
+first. With no `needs` it must be possible in 1750 as before.
+With parents the island starts without the method or the
+trade. When the last parent is known it can find the new
+method by the ordinary chance for an idea with parents.
+The works still has to pay its way. The opening price is
+reckoned from the first maker, as for the other goods
+missing at the start. Try this pair of arguments.
+
+```
+--trades crates/isostate-matter/data/trades/hard_soap.toml --fixed-inputs soap_works
+```
+
+The [soap card](../../crates/isostate-matter/data/trades/hard_soap.toml)
+asks for a single addition to matter's menu. The example
+installs it on reading the row. A library caller can use
+`soap::add(&mut mx)` before compiling. The process waits on
+`alkali_works`. The dates for knowing about alkali and for
+being able to supply soda in matter can be decades apart.
+Here any works selling the good called chemicals can supply
+the soda, even one burning wood for potash.
+
+The [pan and its sources](../../crates/isostate-matter/data/soap.toml)
+give a wet bar. A 16.3 kg load takes 10.64 kg of tallow
+and buys 0.1164 loads of soda and 0.04877 loads of lime.
+The lye is made in the works. There is no credit for spent
+lye or precipitated chalk. The small pan is an estimate,
+3,000 lb a charge and forty charges a year, or 278 loads a
+month. Its brickwork, iron and timber enter the bill.
+
+The `fold` names the hay crop in the staple diet. The
+compiler charges for the tallow's share of keeping a cow,
+including 74.49 kg of hay a load. The site rent enters the
+labour bill. Neither pasture nor the number of cows on the
+island limits this supply yet.
+
+`wares = { value = 1.3, shop_when_known = true }` gives a load
+the same use to a household as a load of soap and chemicals
+once the island knows the method. Omit `shop_when_known` to
+offer the bar from the start. See [the opening orders](../rules/goods.md#when-households-can-order-a-new-good).
+Omit the whole line to leave the bar out of household purchases.
+Add `replaces = "chemicals"` inside the braces to take
+that use away from the previous good from the start. Its
+industrial uses remain. This comparison can change the
+opening as well as the later demand for soap. Measure sales
+afresh in each world.
+
 ## Where things are
 
 - [matter-route.md](matter-route.md): the route this page serves.

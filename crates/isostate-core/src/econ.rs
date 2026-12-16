@@ -489,7 +489,8 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
 
     // ---------------- households: what they want to buy
     // tree: a width for each need where the content gives one, else the port's one
-    let (share, unit) = service_mix_widths(&st.price, &C.props, &crate::tree::widths(C, P));
+    let props = C.household_props(&st.tech_year);
+    let (share, unit) = service_mix_widths(&st.price, &props, &crate::tree::widths(C, P));
     let mut urban_pay = vec![0.0; T];
     let mut pc = vec![0.0; T];
     let budgets: Vec<f64> = (0..T)
@@ -591,7 +592,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
             }
         }
     }
-    let mut d_hh = goods_from_services(&q_hh, &share, &C.props);
+    let mut d_hh = goods_from_services(&q_hh, &share, &props);
     for t in 0..T {
         for v in d_hh.row_mut(t) {
             *v *= st.pop[t];
@@ -604,7 +605,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
 
     // (the landlords' budgets are reckoned above, before the room's month)
     let (q_l, _) = crate::wants::choose(lpcg, &unit, gamma, lord_beta, crate::wants::Rich::Off, &P.engel, ends);
-    let mut d_lord = goods_from_services(&q_l, &share, &C.props);
+    let mut d_lord = goods_from_services(&q_l, &share, &props);
     for t in 0..T {
         for v in d_lord.row_mut(t) {
             *v *= lord_pop[t];
