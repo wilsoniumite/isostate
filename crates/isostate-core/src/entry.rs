@@ -484,6 +484,11 @@ fn same_sums(a: &firms::SiteEval, ja: usize, b: &firms::SiteEval, jb: usize) -> 
         && row(a, ja) == row(b, jb)
 }
 
+fn check_stream(full: &Rng, sparse: &Rng, year: i64) {
+    // Pcg64's Debug hides the state even when one weighing drew more sites.
+    assert!(full == sparse, "{year}: entry's sparse weighing left the firms' stream elsewhere than the full one");
+}
+
 /// The check (`ISOSTATE_ENTRY_CHECK`): the full weighing on a copy of the
 /// random stream, then the sparse one on the stream itself; the run stops
 /// where their proposals or the streams differ.
@@ -492,11 +497,23 @@ pub(crate) fn checked(st: &State, C: &Content, P: &Params, rng: &mut Rng, year: 
     let mut copy = rng.clone();
     let full = firms::proposals_full(st, C, P, &mut copy, pbar, wbar, due, n_tm);
     let sparse = proposals(st, C, P, rng, year, pbar, wbar, due, n_tm);
-    assert_eq!(format!("{copy:?}"), format!("{rng:?}"), "entry's sparse weighing left the firms' stream elsewhere than the full one");
+    check_stream(&copy, rng, year);
     assert_eq!(full.len(), sparse.len(), "entry's sparse weighing made {} proposals where the full one made {}", sparse.len(), full.len());
     for (a, b) in full.iter().zip(&sparse) {
         let same = a.i == b.i && a.m == b.m && a.j == b.j && a.cells == b.cells && a.roi.to_bits() == b.roi.to_bits() && a.K.to_bits() == b.K.to_bits() && same_sums(&a.ev, a.at, &b.ev, b.at);
         assert!(same, "entry's sparse weighing proposed {} in town {} where the full one proposed {} in town {}", C.method_name[b.m], b.i, C.method_name[a.m], a.i);
     }
     sparse
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    #[should_panic(expected = "1901: entry's sparse weighing left the firms' stream elsewhere")]
+    fn the_check_detects_an_extra_draw() {
+        let full = crate::rng::make_rngs(7).firms;
+        let mut sparse = full.clone();
+        crate::rng::random(&mut sparse);
+        super::check_stream(&full, &sparse, 1901);
+    }
 }
