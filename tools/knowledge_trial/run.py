@@ -19,7 +19,7 @@ REPLAY = ("wire", "carrier")
 
 
 def read(path):
-    with path.open() as f:
+    with path.open(encoding="utf-8", newline="") as f:
         return list(csv.DictReader(f))
 
 

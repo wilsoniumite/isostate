@@ -81,12 +81,12 @@ def matches(folder, case, rule):
 def write(folder):
     check(folder)
     data = compare(folder)
-    with (folder / "summary.csv").open("w", newline="") as f:
+    with (folder / "summary.csv").open("w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=["case", "rule", *next(iter(data.values()))])
         w.writeheader()
         for (case, rule), values in data.items():
             w.writerow(dict(case=case, rule=rule, **values))
-    with (folder / "matched.csv").open("w", newline="") as f:
+    with (folder / "matched.csv").open("w", newline="", encoding="utf-8") as f:
         writer = csv.writer(f)
         writer.writerow("case,rule,stage,method,town,origin,discovered,carrier,comparison,years_sooner".split(","))
         for case, rule in data:
@@ -108,10 +108,10 @@ def write(folder):
             k: [round(float(r[k]), 6) for r in annual] for k in annual[0] if k != "year"
         }
     payload = json.dumps(table, separators=(",", ":"), allow_nan=False)
-    page = (HERE / "explore.html").read_text().replace("__HISTORIES__", payload)
+    page = (HERE / "explore.html").read_text(encoding="utf-8").replace("__HISTORIES__", payload)
     page = page.replace("__MATCHED__", json.dumps(pairs, separators=(",", ":")).replace("<", r"\u003c"))
     page = page.replace("__PRODUCTION__", json.dumps(production, separators=(",", ":")).replace("<", r"\u003c"))
-    (folder / "knowledge-trial.html").write_text(page)
+    (folder / "knowledge-trial.html").write_text(page, encoding="utf-8")
 
 
 if __name__ == "__main__":
