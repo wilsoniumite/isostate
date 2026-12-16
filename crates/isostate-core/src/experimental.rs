@@ -40,7 +40,9 @@ pub struct Line {
 /// The experimental rules, as of 15 December 2026. Why each is in, and the
 /// switches considered and left out, are in docs/designs/experimental.md.
 /// (The planet's lowland, `land.globe.arcshore`, was the set's first line
-/// from 11 December until it became the game's on 14 December.)
+/// from 11 December until it became the game's on 14 December; the
+/// railway's least radius, `ways.rail_radius`, was its Curves from 11
+/// December until it became the game's on 16 December.)
 pub const SET: &[Line] = &[
     Line {
         name: "abroad.ideas",
@@ -83,14 +85,6 @@ pub const SET: &[Line] = &[
         says: "Each firm is reviewed in its own month.",
         wiki: "",
         page: "docs/rules/works.md",
-    },
-    Line {
-        name: "ways.rail_radius",
-        value: "true",
-        label: "Curves",
-        says: "Railways turn no tighter than their engines could.",
-        wiki: "Minimum railway curve radius",
-        page: "docs/rules/rail-course.md",
     },
     Line {
         name: "ports.enabled",

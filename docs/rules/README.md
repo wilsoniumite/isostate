@@ -1443,7 +1443,7 @@ away.
   with a level it keeps), on the roads' finder with the railway's own card (1 in 100, a double line's
   formation, tunnels and viaducts counted), and keeps its quantities and a rail log in the record.
   [rail-course.md](rail-course.md), `ways.rail_course`.
-- **the railway's least radius** (read by no rule; off): the railway's course turns no tighter than
+- **the railway's least radius** (read by no rule; on since 16 December 2026): the railway's course turns no tighter than
   264 m, the median least radius of three main lines on a bank, so it no longer coils.
   [rail-course.md](rail-course.md), "The least radius", `ways.rail_radius`.
 - **working a grade** (read by no rule; off): the railway's ruling grade is priced once a link by its

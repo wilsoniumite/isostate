@@ -478,10 +478,11 @@
 # no longer coils in a box with a lake and every link a grade can lay is
 # found; nothing in the economy reads the course, so only the rail log
 # (run.bin) moves
+# Taken: the railway's least radius on in the game (ways.rail_radius): nothing in the economy reads the course, so only the rail log (run.bin) moves
 1750-1900 economy  0x790942e20910c146
 1750-1900 books    0x62721ce2a7a1850c
 1750-1900 news     0x697bde7265d1fd25
 1901-2050 economy  0x3115329a1d4c83a2
 1901-2050 books    0x8014ad532ec86da9
 1901-2050 news     0xb76460f4f2262e9f
-1901-2050 run.bin  0xed6df30e79bde073
+1901-2050 run.bin  0x5991d0c7693b37a2

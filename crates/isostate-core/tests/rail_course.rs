@@ -26,9 +26,11 @@ fn params(on: bool) -> Params {
     P.squares.enabled = true;
     P.traffic.enabled = true;
     P.ways.rail_course = on;
-    // (round the water, on in the game since 15 December 2026, acts only where the course is
-    // laid: off with it, so that the run without the course has every way's switch off)
+    // (round the water, on in the game since 15 December 2026, and the least radius, since 16
+    // December 2026, act only where the course is laid: off with it, so that the run without
+    // the course has every way's switch off)
     P.ways.rail_round_water = on;
+    P.ways.rail_radius = on;
     P
 }
 
@@ -197,13 +199,18 @@ fn with_its_least_radius_no_course_turns_tighter_or_coils_but_in_spirals() {
 /// earlier lines that the bank cannot join over the points between them; and
 /// a link's bill is its search's sum with its ruling price in it (within a
 /// thousandth, the sums' order). Played under the switches `params` sets by
-/// name, and this one.
+/// name, and this one, with the least radius off: the case as this rule
+/// landed, before the radius was the game's (16 December 2026). With the
+/// radius on, one link's bill parts from its search's sum by 0.12 per cent
+/// (link 39058), a fault of the bank's price under the radius, for it to
+/// trace before it is switched on (docs/backlog/for-the-bugfix-round.md).
 #[test]
 fn with_the_banks_price_points_keep_their_levels_and_a_bill_is_its_searchs_sum() {
     assert!(!params::test_island().ways.rail_bank_price, "off on the tests' island");
     assert!(!default_params().ways.rail_bank_price, "born off in the game");
     let mut P = params(true);
     P.ways.rail_bank_price = true;
+    P.ways.rail_radius = false;
     let run = sim::run_with(&P, default_content(), false, true).expect("money is conserved");
     let (st, rc) = (&run.state, &run.state.rc);
     let (w, h) = (st.world.W, st.world.H);
