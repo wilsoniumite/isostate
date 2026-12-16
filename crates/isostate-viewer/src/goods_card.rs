@@ -622,6 +622,20 @@ fn signed(v: f64) -> String {
     if v >= 0.5 { format!("+{}", money_short(v)) } else { money_short(v) }
 }
 
+/// A headline cannot rely on the table's blank cells. Distinguish no
+/// orders, full supply, and shortages smaller than one decimal place.
+fn unmet_head(f: &gg::Figures) -> String {
+    if f.demand <= 0.0 {
+        "—".into()
+    } else if f.unmet <= 0.0 {
+        "0%".into()
+    } else if f.unmet_share() < 0.001 {
+        "<0.1%".into()
+    } else {
+        goods_list::unmet_words(f.unmet_share())
+    }
+}
+
 fn body(p: &mut ChildSpawnerCommands, cx: &goods_list::Ctx, c: &Card, walk: &Walk, images: &mut Assets<Image>) {
     let set = walk.here.unwrap();
     let f = cx.f;
@@ -640,7 +654,7 @@ fn body(p: &mut ChildSpawnerCommands, cx: &goods_list::Ctx, c: &Card, walk: &Wal
     let at = |k: usize| chain.constant(k, |g| cx.prices.out[g].get(k).copied().unwrap_or(f64::NAN));
     let (a, b) = (at(from), at(cx.k));
     let growth = (years > 0 && a > 0.0 && b.is_finite()).then(|| b / a - 1.0);
-    let worst = c.goods.iter().zip(&c.rows).map(|(&g, row)| (g, row.unmet_share())).filter(|(_, s)| *s >= 0.001).max_by(|a, b| a.1.total_cmp(&b.1));
+    let worst = c.goods.iter().zip(&c.rows).filter(|(_, f)| f.unmet > 0.0).max_by(|a, b| a.1.unmet_share().total_cmp(&b.1.unmet_share()));
     let colour = goods_list::group_colour(&cx.book.key, group);
     p.spawn((Node { column_gap: Val::Px(12.0), ..line() }, BackgroundColor(PAPER_2))).with_children(|h| {
         h.spawn(Node { width: Val::Px(4.0), align_self: AlignSelf::Stretch, ..default() }).insert(BackgroundColor(colour));
@@ -673,8 +687,8 @@ fn body(p: &mut ChildSpawnerCommands, cx: &goods_list::Ctx, c: &Card, walk: &Wal
             };
             item(info, "Price", amount.as_deref().unwrap_or(if price.is_some() { "" } else { "–" }), price, "", tips.0);
             item(info, "Output", &money_short(c.head.output), growth, if growth.is_some() { "at constant prices" } else { "" }, tips.1);
-            let detail = worst.filter(|_| c.goods.len() > 1).map_or(String::new(), |(g, s)| format!("{}  {}", cx.book.labels[g], goods_list::unmet_words(s)));
-            item(info, "Unmet", &goods_list::unmet_words(c.head.unmet_share()), None, &detail, tips.2);
+            let detail = worst.filter(|_| c.goods.len() > 1).map_or(String::new(), |(&g, row)| format!("{}  {}", cx.book.labels[g], unmet_head(row)));
+            item(info, "Unmet", &unmet_head(&c.head), None, &detail, tips.2);
         });
         let series: Vec<f32> = (0..=cx.k)
             .map(|k| {
@@ -883,6 +897,15 @@ fn between(p: &mut ChildSpawnerCommands, f: &Handle<Font>, c: &Card) {
     });
 }
 
+/// Choose by size, then label in the same order as the colours on the bar.
+fn legend(parts: &[(&str, f64, [u8; 3])]) -> Vec<usize> {
+    let mut keys: Vec<usize> = (0..parts.len()).filter(|&i| parts[i].1.abs() >= 0.5).collect();
+    keys.sort_by(|&a, &b| parts[b].1.abs().total_cmp(&parts[a].1.abs()));
+    keys.truncate(4);
+    keys.sort_unstable();
+    keys
+}
+
 fn breakdown(p: &mut ChildSpawnerCommands, f: &Handle<Font>, c: &Card) {
     let a = c.parts;
     let parts = [
@@ -931,10 +954,9 @@ fn breakdown(p: &mut ChildSpawnerCommands, f: &Handle<Font>, c: &Card) {
             });
     });
     // The paint is a guide. Name the largest parts in ink as well.
-    let mut ordered = parts;
-    ordered.sort_by(|x, y| y.1.abs().total_cmp(&x.1.abs()));
     p.spawn(line()).with_children(|r| {
-        for (i, (name, value, [red, green, blue])) in ordered.into_iter().filter(|x| x.1.abs() >= 0.5).take(4).enumerate() {
+        for (i, key) in legend(&parts).into_iter().enumerate() {
+            let (name, value, [red, green, blue]) = parts[key];
             if i != 0 {
                 fill(r);
             }
@@ -948,38 +970,41 @@ fn sources(p: &mut ChildSpawnerCommands, cx: &goods_list::Ctx, c: &Card) {
     let f = cx.f;
     let mut towns = Vec::new();
     let mut methods = Vec::new();
-    let append = |pieces: &mut Vec<Piece>, link: Piece, v: f64| {
-        if !pieces.is_empty() {
-            pieces.push(Piece::Text("  ·  ".into()));
-        }
-        pieces.push(link);
+    // Wrap between towns or makers. A percentage belongs beside its name.
+    let share = |link: Piece, v: f64| {
+        let mut pieces = vec![link];
         if c.output > 0.0 {
-            pieces.push(Piece::Text(format!("\u{a0}{:.0}%", 100.0 * v / c.output)));
+            pieces.push(Piece::Text(format!(" {:.0}%", 100.0 * v / c.output)));
         }
+        pieces
     };
     for &(t, value) in c.by_town.iter().take(5) {
         if let Some(town) = cx.r.header.towns.get(t) {
-            append(&mut towns, Piece::Link(Link::Town(t), town.name.clone()), value);
+            towns.push(share(Piece::Link(Link::Town(t), town.name.clone()), value));
         }
     }
     if c.by_town.len() > 5 {
-        towns.push(Piece::Text(format!("  and {} more", c.by_town.len() - 5)));
+        towns.push(words::plain(format!("and {} more", c.by_town.len() - 5)));
     }
     for &(maker, value) in &c.makers {
         let item = match maker {
             Maker::Method(m) => Piece::Link(Link::Method(m), cx.r.header.methods[m].label.clone()),
             Maker::Land(s) => Piece::Text(cx.r.holds.sectors[s].label.replace(' ', "\u{a0}")),
         };
-        append(&mut methods, item, value);
+        methods.push(share(item, value));
     }
     if c.cleared > 0.0 {
-        append(&mut methods, Piece::Text("Timber cleared".into()), c.cleared);
+        methods.push(share(Piece::Text("Timber cleared".into()), c.cleared));
     }
     for (name, pieces) in [("Output by town", towns), ("Methods", methods)] {
         if !pieces.is_empty() {
             p.spawn(rule()).with_children(|r| {
                 r.spawn((text(f, name, 13.5, INK), Node { width: Val::Px(104.0), align_self: AlignSelf::Start, ..default() }));
-                tips::spawn_pieces(r, f, &pieces, 13.0, INK, None, column());
+                r.spawn(Node { flex_direction: FlexDirection::Row, flex_wrap: FlexWrap::Wrap, column_gap: Val::Px(12.0), ..column() }).with_children(|items| {
+                    for one in &pieces {
+                        tips::spawn_pieces(items, f, one, 13.0, INK, None, Node { flex_shrink: 0.0, ..default() });
+                    }
+                });
             });
         }
     }
@@ -1002,6 +1027,23 @@ fn sources(p: &mut ChildSpawnerCommands, cx: &goods_list::Ctx, c: &Card) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_head_separates_full_supply_from_a_tiny_shortage_or_no_demand() {
+        let f = |demand, unmet| unmet_head(&gg::Figures { demand, unmet, ..default() });
+        assert_eq!(f(0.0, 0.0), "—");
+        assert_eq!(f(1_000.0, 0.0), "0%");
+        assert_eq!(f(1_000.0, 0.9), "<0.1%");
+        assert_eq!(f(1_000.0, 1.0), "0.1%");
+        assert_eq!(f(1_000.0, 35.0), "3.5%");
+    }
+
+    #[test]
+    fn the_four_largest_labels_follow_the_bar_from_left_to_right() {
+        let parts = [877.0, 0.0, 9.0, 969.0, 350.0, 147.0].map(|v| ("", v, [0; 3]));
+        assert_eq!(legend(&parts), [0, 3, 4, 5]);
+        assert_eq!(legend(&parts[..3]), [0, 2]);
+    }
 
     #[test]
     fn six_rows_each_way_until_opened() {
