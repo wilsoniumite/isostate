@@ -1,0 +1,35 @@
+# Use with --trades crates/isostate-matter/data/trades/spinning_mule.toml.
+# Compare plant alone. A mill prepares and spins the wool, and the weavers
+# work on hand looms outside. Edward Baines, On the Woollen Manufacture of
+# England (1859), pp. 26-27, table Q, and p. 30, describes this arrangement.
+# Waterloo Mills at Pudsey had 4,920 mule spindles and 120 hand weavers
+# off site. Its 62 hp served more than spinning, including fulling.
+# https://www.niph.go.jp/toshokan/koten/Britain/PDF/100716820001.pdf#page=21
+#
+# Hold the shell, annual capacity and least size of plant.toml's cloth:mill
+# fixed for comparison. The buildings and counts come from James Montgomery,
+# A Practical Detail of the Cotton Manufacture (1840), pp. 190-191, Matoaca,
+# Virginia. The cotton throughput is an estimate based on p. 202. None of
+# these is a measure of output or building size at Pudsey.
+# https://upload.wikimedia.org/wikipedia/commons/9/99/A_practical_detail_of_the_cotton_manufacture_of_the_United_States_of_America_%28microform%29_-_and_the_state_of_the_cotton_manufacture_of_that_country_contrasted_and_compared_with_that_of_Great_Britain_%28IA_cihm_38363%29.pdf#page=200
+# 1,451,496 m2 at the wool row's 0.30 x 1.05 kg per m2 on the compiler's
+# scale. For the walls take the ordinary card's 11.72 stone and 0.3333 lime
+# per monthly unit back to kg at this capacity. Its floors and roof take
+# 110,000 kg of sawn timber. The row still buys the work of a water wheel.
+#
+# Keep the bill's estimated 15 kg per spindle (including preparation) and
+# 20,000 kg of gearing, leaving out the 170 power looms at 400 kg each.
+# Include renewals as in plant_bills.rs, (4,000 x 15 + 20,000) x 33.3/13.3.
+# Count one hand loom per full-time weaver at the row's 2.5 hours per m2
+# and 208 hours a month, or 1,454 looms. Treat each as 46.5 kg of sawn
+# timber lasting the life of the building. Only the weight is observed,
+# for a different hand loom with a dobby, Science Museum Group 1908-188,
+# excluding the pallet. All sources read 16 December 2026.
+# https://collection.sciencemuseumgroup.org.uk/objects/co44898/hand-loom-with-dobby-mechanism
+[[plant_bill]]
+method = "spinning_mule"
+row = "wool spun and woven by mule and hand loom"
+annual_kg = 457221.24
+materials_kg = { stone = 3275000.0, lime = 63500.0, lumber = 177611.0, machinery = 200300.75 }
+estimate = "the cotton mill's shell, capacity, spinning frames and gearing with wooden hand looms outside"
+left_out = "erection, home workshops and loom fittings, with hand looms taken to last as long as the mill"
